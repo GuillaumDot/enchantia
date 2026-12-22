@@ -88,10 +88,10 @@ export function envMods(s, ai, a, ti, d, w, res) {
   return pen;
 }
 
-// Coût d'un pas en PA : 2 en montée ou dans la neige, 1 sinon ; un boiteux (idx) paie 1 ou 2 de plus.
+// Coût d'un pas en PA : 2 en montée, dans la neige ou dans l'eau, 1 sinon ; un boiteux (idx) paie 1 ou 2 de plus.
 export function moveCost(s, x0, y0, x, y, idx = -1) {
   const v = cell(s, x, y);
-  return ((v & 15) === 7 || ((v >> 12) & 3) > ((cell(s, x0, y0) >> 12) & 3) ? ENV.hard : C.AP_FLOOR_STEP) + (idx >= 0 ? limp(s, idx) + (loadOf(getNpc(s, idx, {})).lvl >= 2 ? 1 : 0) : 0); // surchargé : un PA de plus par pas
+  return ((v & 15) === 7 || (v & 15) === 4 || ((v >> 12) & 3) > ((cell(s, x0, y0) >> 12) & 3) ? ENV.hard : C.AP_FLOOR_STEP) + (idx >= 0 ? limp(s, idx) + (loadOf(getNpc(s, idx, {})).lvl >= 2 ? 1 : 0) : 0); // surchargé : un PA de plus par pas
 }
 
 // Y a-t-il une pierre à lancer ? Dans le sac, sinon sous les pieds (roche, minerai, terre battue, route).

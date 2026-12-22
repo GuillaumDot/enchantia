@@ -2,10 +2,10 @@
 // Hors combat : Soif, Faim, Sommeil (plein = hydraté, rassasié, reposé : 100 − besoin / 2,55, comme l'endurance du HUD ; les besoins
 // vont de 0 à 255, paliers 128 « gêne » et 190 « grave » de body.js). Dès qu'un combat commence : ces trois barres disparaissent et
 // laissent la place à la Vie (déjà dans le portrait) et à l'Initiative (initOf, 1 à ~30, pleine à BARS.initMax). Fin du combat : retour.
-import { getNpc } from './state.js'; import { isMate } from './squad.js'; import { initOf } from './initiative.js';
+import { getNpc } from './state.js'; import { mates } from './squad.js'; import { initOf } from './initiative.js';
 
 const el = (tag, cls, parent) => { const e = document.createElement(tag); e.className = cls; if (parent) parent.appendChild(e); return e; };
-const ROWS = [['thirst', 'Soif'], ['hunger', 'Faim'], ['fatigue', 'Sommeil']], N = {}, IDS = [-1, -1, -1, -1];
+const ROWS = [['thirst', 'Soif'], ['hunger', 'Faim'], ['fatigue', 'Sommeil']], N = {}, IDS = [-1, -1, -1, -1], LIST = 0.5;
 export const BARS = Object.freeze({ warn: 128, bad: 190, initMax: 30 });
 
 // Part restante d'un besoin (0..255, haut = manque) en % de barre pleine quand tout va bien.
@@ -34,15 +34,12 @@ export function mountBars(hud) {
 
 function setW(b, j, node, w) { if (b.w[j] !== w) { b.w[j] = w; node.style.width = w; } }
 
-// Chaque image, sans allocation : IDS reçoit le héros puis les alliés dans l'ordre des portraits (même ordre que ui_squad.js).
+// Chaque image, sans allocation : IDS reçoit le héros puis les alliés dans l'ordre des portraits (squad.mates, relu deux fois par seconde).
 export function updateBars(hud, v) {
   const s = v.s; if (!s || s.playerIdx < 0 || !hud.portraits) return;
   const B = mountBars(hud), fight = !!v.inCombat;
-  IDS[0] = s.playerIdx; IDS[1] = IDS[2] = IDS[3] = -1; // alliés triés par indice, comme squad.mates, sans tableau neuf
-  for (const key in s.ext) { const i = +key; if (!isMate(s, i)) continue;
-    if (IDS[1] < 0 || i < IDS[1]) { IDS[3] = IDS[2]; IDS[2] = IDS[1]; IDS[1] = i; }
-    else if (IDS[2] < 0 || i < IDS[2]) { IDS[3] = IDS[2]; IDS[2] = i; }
-    else if (IDS[3] < 0 || i < IDS[3]) IDS[3] = i; }
+  const now = performance.now() / 1000; IDS[0] = s.playerIdx;
+  if (B.of !== s || now - B.at > LIST || now < B.at) { B.of = s; B.at = now; const L = mates(s); for (let k = 1; k < 4; k++) IDS[k] = L[k - 1] ?? -1; }
   for (let k = 0; k < B.length; k++) {
     const b = B[k], i = IDS[k]; if (i < 0) continue;
     if (b.nd.hidden === !fight) { b.nd.hidden = fight; b.ft.hidden = !fight; }

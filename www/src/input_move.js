@@ -10,7 +10,7 @@ import { pathTo, swapAfterStep } from './collide.js';
 import { stepGripUi } from './ui_grip.js'; import { totePace } from './tote.js'; // bouton Action ; ce qu'il porte à bras
 import { makeWay } from './crowd.js';
 import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_interior.js'; import { stepWardFx } from './ward_fx.js'; import { stepNightFx } from './night_fx.js';
-import { paceOf, stagger } from './body.js';
+import { paceOf, stagger } from './body.js'; import { waterDrag } from './elem_water.js';
 import { bumpPush, dragPace, dragAfterStep } from './movables.js';
 import { climbStick, climbBump, stepClimbUi } from './ui_climb.js';
 import { steedOf } from './steed.js';
@@ -143,7 +143,7 @@ export function stepMoveInput(app, dt) {
   if (v.m >= DEAD) app.move = null; // le stick annule le trajet au tap
   const tired = p.fatigue > 225, post = p.posture % 3, pace = paceOf(p); // charge, froid, faim, maladie : le corps décide de l'allure (body.js)
   if (pace.stop) { if (s.tick - (J.pin | 0) > 50) { J.pin = s.tick; s.events.push({ t: 'body', idx: s.playerIdx, k: 'pinned', tick: s.tick }); } app.move = null; J.walking = false; return; }
-  const drag = dragPace(s, s.playerIdx) * totePace(s, s.playerIdx).k; // un objet tenu ou porté ralentit (1 = mains libres) et interdit la course (movables.js, tote.js)
+  const drag = dragPace(s, s.playerIdx) * totePace(s, s.playerIdx).k / waterDrag(s, s.playerIdx); // un objet tenu ou porté, l'eau d'un gué ralentissent (1 = mains libres, au sec) et interdisent la course (movables.js, tote.js, elem_water.js)
   J.sprint = !tap && v.run && !tired && post === 0 && pace.run && drag === 1;
   if (J.zone) J.zone.classList.toggle('run', J.sprint);
   const amp = tap ? 1 : Math.min(1, 0.6 + (v.m - DEAD) / (RUN - DEAD) * 0.4); // stick à mi-course : marche lente

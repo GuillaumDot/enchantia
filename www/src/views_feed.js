@@ -12,6 +12,7 @@ import { VT, VIEWS, learnView } from './views.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, A = {};
 const BAD = /^(kill|rob|theft|burn|beat|broke|lie)$/, GOOD = /^(save|help|gift|spare|kept|teach|avenge)$/, TAKE = /^(kill|rob|theft|burn)$/;
+const N0 = Object.freeze({ want: 0 }); // bourg absent de l'économie (economy.townOf rend null) : pas de disette à lui reprocher
 const adult = (s, i) => { if (i < 0 || i >= s.npcCount || i === s.playerIdx) return false; const n = getNpc(s, i, N); return !!(n.bitFlags & FL.ALIVE) && !(n.bitFlags & (FL.BEAST | FL.GHOST)) && (n.ageLife & 7) >= 2; };
 const roleOf = (s, a) => (a === s.playerIdx ? 'hero' : a >= 0 && a < s.npcCount ? npcRole(getNpc(s, a, A), s.ext[a]) : a <= -10 ? 'beast' : '');
 
@@ -48,7 +49,7 @@ export function stepViewsDay(s) {
   }
   for (let i = 0; i < s.npcCount; i++) { // ce qu'il a vécu hier : la faim, les verres, l'ouvrage qui use
     const e = s.ext[i]; if (!e || e.town === undefined || e.follow || !adult(s, i)) continue; const n = getNpc(s, i, N);
-    if (n.hunger > VIEWS.hungry && e.town < 100 && (townOf(s, e.town) || N).want >= 1) learnt += learnView(s, i, VT.king, -1, 'hunger');
+    if (n.hunger > VIEWS.hungry && e.town < 100 && (townOf(s, e.town) || N0).want >= 1) learnt += learnView(s, i, VT.king, -1, 'hunger');
     if (n.intox > VIEWS.drunk) learnt += learnView(s, i, VT.inn, 1, 'drink');
     if (n.fatigue > VIEWS.tired) learnt += learnView(s, i, VT.work, -1, 'tired');
   }

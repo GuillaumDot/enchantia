@@ -19,7 +19,7 @@ const O = {};
 // Niches au plus par espèce ; R : portée de la recherche autour du départ ; écarts entre gîtes ; d : distance au départ du héros ;
 // game : gibier (têtes) à 60 cases d'un gîte de lynx ; come : un jour sur `come`, une niche vide reçoit un arrivant ; graves : tombes à fouiller d'un charnier au départ (+ près d'un champ de stèles).
 // roe : cantons de bois ; roeApart : écart entre deux cantons ; roeR : portée de la recherche ; roeQuiet : calme d'un canton (cases).
-export const NICHE = Object.freeze({ chamois: 3, lynx: 3, fox: 4, ghoul: 2, roe: 20, R: 240, herd: 40, lynxApart: 60, roeApart: 28, roeR: 200, roeQuiet: 9, game: Object.freeze([60, 4]),
+export const NICHE = Object.freeze({ chamois: 5, lynx: 4, fox: 8, ghoul: 3, roe: 56, R: 240, herd: 40, lynxApart: 60, roeApart: 17, roeR: 200, roeQuiet: 9, game: Object.freeze([60, 4]),
   d: Object.freeze({ chamois: 30, lynx: 45, fox: 15, ghoul: 90, roe: 12 }), come: 4, graves: 12, stele: 18 });
 const ORDER = ['chamois', 'lynx', 'fox', 'ghoul', 'roe'], ST0 = { chamois: 'graze', roe: 'graze', lynx: 'hunt', fox: 'hunt', ghoul: 'den' }; // le chevreuil en dernier : un lynx de plus viendra (faunaArrivals) s'il fait son gibier
 const bioOk = (s, k, x, y) => FAUNA[k].bio.includes(sampleBiome(s.seed, x, y, O).b);
@@ -75,13 +75,16 @@ export function settle(s, k, c, n, young = 0, come = false) {
     if (i >= 0) ids.push(i);
   }
   if (!ids.length) return null;
-  C.n++;
-  const r = C.g[id] = { k: FAUNA[k].cause, sp: k, st: ST0[k], d: s.day, p: den };
-  if (c.farm !== undefined) r.t = ['t', c.farm];
-  if (k === 'ghoul') { r.gv = NICHE.graves + (c.stele ? NICHE.stele : 0); if (c.stele) r.site = c.stele; } // tombes à fouiller : le charnier qui les a fait venir
+  C.n++; C.g[id] = settle.rec(s, k, c);
   if (come) note(s, 'come', id, { sp: k, x: c.x, y: c.y, n: ids.length });
   return { id, ids };
 }
+settle.rec = (s, k, c) => { // la fiche d'un groupe de l'espèce k au gîte c (aussi pour ceux repris d'une partie v22.3 à v22.5 : wild_adopt.js)
+  const r = { k: FAUNA[k].cause, sp: k, st: ST0[k], d: s.day, p: [c.x, c.y] };
+  if (c.farm !== undefined) r.t = ['t', c.farm];
+  if (k === 'ghoul') { r.gv = NICHE.graves + (c.stele ? NICHE.stele : 0); if (c.stele) r.site = c.stele; } // tombes à fouiller : le charnier qui les a fait venir
+  return r;
+};
 
 // Monde neuf (installCauses, après le peuplement) : chaque niche reçoit son groupe. Retourne le nombre de bêtes placées.
 export function seedFauna(s, I) {

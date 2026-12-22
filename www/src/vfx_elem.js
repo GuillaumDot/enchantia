@@ -111,7 +111,7 @@ function wadeOne(m, id) { // un être qui avance dans l'eau : rond + gouttes à 
   const dx = m.position.x - (u.wadeX ?? m.position.x), dz = m.position.z - (u.wadeZ ?? m.position.z); u.wadeX = m.position.x; u.wadeZ = m.position.z;
   if (dx * dx + dz * dz < 0.01) return;
   const d = wadeDepth(s, id - 1); if (!d) return;
-  const y = m.position.y + Math.min(d, 1);
+  const w = E.ctx.wmap ? groundSmooth.cell(E.ctx.wmap, Math.round(m.position.x / 2), Math.round(m.position.z / 2)) : NaN, y = w === w ? w : m.position.y + Math.min(d, 1); // à la surface
   spawnPuff.ring(E, m.position.x, y, m.position.z, 0.9 + d * 1.2); spawnPuff(E, 'drop', m.position.x, y, m.position.z, d >= LOOK.wadeStep ? 3 : 2, 0.25);
 }
 

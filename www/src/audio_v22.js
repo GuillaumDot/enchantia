@@ -99,7 +99,7 @@ function touchV22(name, m, clip) {
   if ((m.position.x - (A.lx || 0)) ** 2 + (m.position.z - (A.lz || 0)) ** 2 > 28 * 28) return false;
   if (name === 'grip' && /^climb/.test(c)) { const cl = V.app.state.up && V.app.state.up.on && V.app.state.up.on[(u.entityId | 0) - 1]; return at(WOOD.test((cl && cl.k) || '') ? 'act_climb_grip_wood' : 'act_climb_grip_stone', m, 1.4, 0.6); }
   const W = WORK[name + ':' + c]; if (!W) return false;
-  const wk = activeWork(V.app.state, (u.entityId | 0) - 1), eng = !!wk && /^(chop|mine|farm)$/.test(wk.kind); // à l'ouvrage par le moteur (work_act ; la forge et les autres postes gardent le son du geste) : le coup sonne quand l'étape aboutit (audio_elem), pas deux fois
+  const wk = activeWork(V.app.state, (u.entityId | 0) - 1), eng = !!wk && !!wk.hero; // à l'ouvrage coup par coup (work_act : le héros ; les habitants, la forge et les autres postes gardent le son du geste) : le coup sonne quand l'étape aboutit (audio_elem), pas deux fois
   if (!eng && !at(W[0], m, 0.9, 0.8)) return false;
   if (W[1] && !eng) fx(W[1], m, W[1] === 'forge_sparks' ? 10 : 6, 0.8, 1);
   if (W[0] === 'act_anvil' && (u.anv22 = (u.anv22 | 0) + 1) % 6 === 0) setTimeout(() => at('act_forge_bellows', m, 0.8, 0.6), 500); // le soufflet toutes les 6 frappes

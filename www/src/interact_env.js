@@ -5,7 +5,7 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell, setCell } from './grid.js';
 import { occupantAt } from './collide.js';
 import { sampleBiome } from './biome.js';
-import { fishAction, mineAction } from './ecology.js'; import { emitSound } from './npc_sense.js'; import { recordWork } from './job_quota.js';
+import { fishAction, mineAction } from './ecology.js'; import { emitSound } from './npc_sense.js';
 import { cookMeal } from './crafting.js';
 import { inspectSecretSite, updateFieldGuide } from './explore.js';
 import { itemInfo } from './inventory.js';
@@ -23,7 +23,7 @@ const HERB_FR = { sage: 'Sauge', nightshade: 'Belladone', yarrow: 'Achillée', m
 // Cueillette par biome : [objet, quantité, herbe de l'herbier]
 const GATHER = [[['berries', 3, 'yarrow'], ['herb', 2, 'sage']], [['mushroom', 2, 'moss'], ['resin', 1, 'sage']], [['mushroom', 3, 'nightshade'], ['herb', 2, 'wolfsbane']],
   [['reed', 3, 'mandrake'], ['herb', 2, 'moss']], [['herb', 2, 'saffron'], ['berries', 2, 'ember_root']], [['berries', 3, 'yarrow'], ['honey', 1, 'sage']]];
-const REGROW = { tree: 5, bush: 2, grass: 3, rubble: 8 }; // jours ; arbres, buissons, herbe et rochers/filons
+const REGROW = { tree: 5, bush: 2, grass: 3 }; // jours ; la roche cassée ne revient pas
 const COOK = [['roast', 'Rôtir la viande', { meat: 2 }], ['fish', 'Griller le poisson', { fish: 1 }], ['bread', 'Cuire du pain', { wheat: 2 }]];
 
 export const itemName = (k) => FR[k] || (itemInfo(k).label || k).toLowerCase();
@@ -34,9 +34,9 @@ const key = (x, y) => x + ',' + y;
 // s.cut garde [nature, valeur d'origine, jour de repousse] (fauché deux fois : la valeur d'origine reste la première).
 const MASK = { grass: 7 << 17 }, mask = (k) => MASK[k] || (OCC | (3 << 10));
 function fell(s, x, y, kind, ore = 0, by = -1) { // ore : la roche cassée était un filon (gfx_flora en montre le reste entamé)
-  const v = getCell(s.grid, x, y), cut = s.cut || (s.cut = {}), c0 = cut[key(x, y)], v0 = kind === 'rubble' ? ((v & ~15) | (ore ? 6 : 3)) >>> 0 : (c0 && c0[0] === kind ? c0[1] : v);
+  const v = getCell(s.grid, x, y), cut = s.cut || (s.cut = {}), c0 = cut[key(x, y)], v0 = c0 && c0[0] === kind ? c0[1] : v;
   if (kind !== 'rubble') setCell(s.grid, x, y, (v & ~mask(kind)) >>> 0);
-  cut[key(x, y)] = kind === 'rubble' ? [kind, ore ? 1 : 0, s.day + REGROW.rubble, v0] : [kind, v0, s.day + REGROW[kind]];
+  cut[key(x, y)] = kind === 'rubble' ? [kind, ore ? 1 : 0, 0] : [kind, v0, s.day + REGROW[kind]];
   s.grid.cut = cut; // lu par gfx_flora (souche, branches cassées, gravats)
   const ev = { t: 'placed', kind: 'harvest', sub: kind, x, y, tick: s.tick };
   if (by >= 0) ev.by = by;
@@ -48,15 +48,9 @@ function regrowAll(s) {
   const cut = s.cut; if (!cut) return 0;
   let n = 0;
   for (const k in cut) {
-    const rc = cut[k], [kind, v0, d] = rc; if (!d || d > s.day) continue;
+    const rc = cut[k], [kind, v0, d] = rc; if (kind === 'rubble' && d) { cut[k] = [kind, v0, 0]; continue; } // partie v22.2 à v22.5 : la roche devait y repousser
+    if (!d || d > s.day) continue;
     const i = k.indexOf(','), x = +k.slice(0, i), y = +k.slice(i + 1);
-    if (kind === 'rubble') {
-      const cv = getCell(s.grid, x, y);
-      if ((cv >>> 24) || occupantAt(s, x, y) >= 0) continue;
-      const rSurf = rc[3] != null ? (rc[3] & 15) : (v0 ? 6 : 3);
-      setCell(s.grid, x, y, ((cv & ~15) | rSurf) >>> 0);
-      delete cut[k]; n++; continue;
-    }
     if ((v0 & OCC) && occupantAt(s, x, y) >= 0) continue; // arbre qui revient (coupe, chablis, semis de forest_life.js) : jamais sous les pieds de quelqu'un
     const m = mask(kind); setCell(s.grid, x, y, ((getCell(s.grid, x, y) & ~m) | (v0 & m)) >>> 0);
     delete cut[k]; n++;
@@ -132,7 +126,7 @@ export function useEnv(s, idx, it, opt) {
   if (useEnv.more) { const r = useEnv.more(s, idx, it, o); if (r) return r; } // boire et remplir la gourde (water_hero.js)
   if (o.startsWith('groom_')) return groomAct(s, idx, o);
   if (o === 'cook') return { ok: false, text: 'Rien à cuire : 2 viandes, 1 poisson ou 2 blés.' };
-  if (o === 'deadwood') { const r = pickDeadwood(s, idx, it.x, it.y); if (r && r.ok) { emitSound(s, it.x, it.y, 6, 'work', idx); recordWork(s, idx, 'wood', 1); } return r; }
+  if (o === 'deadwood') { const r = pickDeadwood(s, idx, it.x, it.y); if (r && r.ok) { emitSound(s, it.x, it.y, 6, 'work', idx); } return r; }
   if (o.startsWith('cook_')) {
     const r = cookMeal(s, idx, o.slice(5));
     if (r.ok || r.reason === 'burnt') { practice(s, idx, D.TERRE, XP.cook); knackUse(s, idx, 'pot', KN.pts.tool); } if (r.ok) featMeal(s, idx, r.out); // la main du cuisinier (knack.js)
@@ -178,12 +172,12 @@ function act(s, idx, it, o, tool, e, n) {
   if (o === 'fish') {
     const r = fishAction(s, idx, it.x, it.y, 'line');
     setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + 4) });
-    if (r.ok && r.fish) { practice(s, idx, D.TERRE, XP.fish); knackUse(s, idx, tool, KN.pts.tool); recordWork(s, idx, 'fish', 1); }
+    if (r.ok && r.fish) { practice(s, idx, D.TERRE, XP.fish); knackUse(s, idx, tool, KN.pts.tool); }
     return r.ok && r.fish ? { ok: true, text: gain({ fish: 1 }), clip: 'loot_chest', loot: { fish: 1 } } : { ok: false, text: r.reason === 'not_water' ? 'Pas d\'eau ici.' : 'Rien n\'a mordu…' };
   }
   if (o === 'mine') {
     const r = mineAction(s, idx, it.x, it.y, false);
-    if (r.ok) { emitSound(s, it.x, it.y, 11, 'work', idx); recordWork(s, idx, r.item || 'ore', r.amt || 1); const more = jobFx(s, idx, 'pickaxe', 'more'); if (more) add(e, r.item, more); knackUse(s, idx, tool, KN.pts.tool); if (/^ore_(gold|silver|starsteel)$/.test(r.item)) knackFeat(s, idx, 'pickaxe'); fell(s, it.x, it.y, 'rubble', /^ore_/.test(r.item) ? 1 : 0); return { ok: true, text: gain({ [r.item]: r.amt + more }) + ' — la roche vole en éclats', clip: 'forge_hammer', loot: { [r.item]: r.amt + more } }; } // le doué trouve le bon filon
+    if (r.ok) { emitSound(s, it.x, it.y, 11, 'work', idx); const more = jobFx(s, idx, 'pickaxe', 'more'); if (more) add(e, r.item, more); knackUse(s, idx, tool, KN.pts.tool); if (/^ore_(gold|silver|starsteel)$/.test(r.item)) knackFeat(s, idx, 'pickaxe'); fell(s, it.x, it.y, 'rubble', /^ore_/.test(r.item) ? 1 : 0); return { ok: true, text: gain({ [r.item]: r.amt + more }) + ' — la roche vole en éclats', clip: 'forge_hammer', loot: { [r.item]: r.amt + more } }; } // le doué trouve le bon filon
     return { ok: false, text: r.reason === 'cave_in' ? 'Éboulement ! Tu es blessé.' : r.reason === 'firedamp' ? 'Une odeur de grisou… recule !' : 'La roche résiste.' };
   }
   if (o === 'search') {

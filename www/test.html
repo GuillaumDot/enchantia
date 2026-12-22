@@ -867,7 +867,7 @@ Object.assign(EXPORTS, {
 CORE.push('boss', 'boss_lines', 'boss_day', 'boss_talk', 'boss_npc', 'travel_with', 'boss_tick'); ALL.push('boss', 'boss_lines', 'boss_day', 'boss_talk', 'boss_npc', 'travel_with', 'boss_tick');
 Object.assign(EXPORTS, {
   boss: 'POST TKEYS JOB jobsOf heroJob handOf tradeOfPost tradeFr bossTrade workSpot shiftOf onShift hhmm handsOf wageOf tolOf roomAt askRoom hireAt leaveJob',
-  boss_lines: 'TECH MIS YES NO IDLE busyLine terms STRIKE EARLY LAST FIRE PAY GREET QUIT SEEK ROAD WHERE',
+  boss_lines: 'TECH MIS YES NO IDLE busyLine terms STRIKE EARLY LAST FIRE PAY GREET QUIT SEEK ROAD WHERE PRIME',
   boss_day: 'bossName jobSay atWork jobClip payOwed giveMission teach endJob strike stepBossDay jobAct useJob jobCard',
   boss_talk: 'bossChoices bossChoose',
   boss_npc: 'SEEKER bossNpcDay seekGoal askVerb lateAct stepBossNpc seekLine',
@@ -1006,23 +1006,18 @@ Object.assign(EXPORTS, {
 CORE.push('elem_phys', 'elem_water', 'elem_decay'); ALL.push('elem_phys', 'elem_water', 'elem_decay');
 Object.assign(EXPORTS, {
   elem_phys: 'ELEM_AIR ELEM_FIRE windVec windDrift firesOf fireState lightFire feedFire extinguishFire stepElemFire',
-  elem_water: 'WATER_PHYS hollowAt puddlesOf isPersistentWater waterDepthAt maxWadeDepth waterWalkable waterDrag moistureAt addPuddle stepWaterPools',
-  elem_decay: 'DECAY foodLifeHours freshnessStage freshnessOf stepFoodDecay wetnessOf addWetness stepDryActors stepElemTime' });
+  elem_water: 'WATER_PHYS waterDepthAt waterDrag moistureAt wadeLimit wadeAt',
+  elem_decay: 'DECAY freshnessOf wetnessOf stepElemTime soak' });
 // <<< elements
 // >>> sense : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('npc_sense'); ALL.push('npc_sense');
 Object.assign(EXPORTS, {
-  npc_sense: 'NPC_SENSE facingOf setFacing hasLineOfSight visionScore canSee emitSound hearScore canHear recordSense senseOf senseReaction stepNpcSense' });
+  npc_sense: 'NPC_SENSE hasLineOfSight emitSound hearScore heardAt noticedBy' });
 // <<< sense
-// >>> work : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('work_act'); ALL.push('work_act');
-Object.assign(EXPORTS, {
-  work_act: 'WORK_ACT activeWork targetStage canWorkTarget stopWork startWork releaseWork stepWork' });
-// <<< work
 // >>> boss : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('job_quota'); ALL.push('job_quota');
 Object.assign(EXPORTS, {
-  job_quota: 'QUOTA bossNeed assignQuota quotaOf recordWork settleQuota quotaLine quotaHud' });
+  job_quota: 'QUOTA bossNeed feedTown dayGoal' });
 // <<< boss
 // >>> hud besoins combat : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 ALL.push('ui_bars');
@@ -1033,31 +1028,29 @@ Object.assign(EXPORTS, {
 CORE.push('flora_hydro', 'elem_look'); ALL.push('flora_hydro', 'elem_look', 'gfx_water22', 'vfx_elem', 'audio_elem');
 Object.assign(EXPORTS, {
   flora_hydro: 'HYDRO hydroAt hydroLook',
-  elem_look: 'LOOK fieldLook workLook fireLife fireLook windLevel wadeDepth noticedBy cueOf',
+  elem_look: 'LOOK fieldLook workLook fireLife fireLook windLevel wadeDepth cueOf',
   gfx_water22: 'W22 loadWater22 stepWater22 WATER22',
   vfx_elem: 'createElemFx spawnPuff feedElemFx stepElemFx',
   audio_elem: 'ELEM_MIX stepElemAudio feedElemAudio wireElemAudio' });
 // <<< assets v22.2
 // >>> dialogues-mobs-lits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('talk_vary', 'interact_more', 'mob_spawn', 'bed_life'); ALL.push('talk_vary', 'interact_more', 'mob_spawn', 'bed_life');
+CORE.push('talk_vary', 'interact_more', 'bed_life'); ALL.push('talk_vary', 'interact_more', 'bed_life');
 Object.assign(EXPORTS, {
-  talk_vary: 'pickFresh timeSlot weatherSlot contextGreet chatLine ambientBark',
-  interact_more: 'moreNpcChoices moreNpcChoose moreBeastChoices moreBeastUse findMobAction useMob',
-  mob_spawn: 'MOB_CFG isNightHour nearTownSafe isValidMobSpot mobCounts spawnMobUnit stepMobSpawn',
-  bed_life: 'BED_CFG bedMenu bedOccupant useBed findBedStruct homeBedFor wakeNpcInBed stepNpcBeds' });
+  talk_vary: 'skyOf dayPart smallTalk',
+  interact_more: 'moreNpcChoices moreNpcChoose MORE canShoo shooBeast',
+  bed_life: 'bedMenu useBed BED ownBed rentBed' });
 // <<< dialogues-mobs-lits
 // >>> Métiers réels : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('job_world'); ALL.push('job_world', 'gfx_plots');
 Object.assign(EXPORTS, {
-  job_world: 'JOB_WORLD fieldStage4 initTownFields stepFieldGrowth findJobTarget stepJobWorld',
+  job_world: 'JOB_WORLD findJobTarget stepJobWorld',
   gfx_plots: 'PLOTS_CFG stepPlots disposePlots' });
 // <<< Métiers réels
 // >>> construction : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('build_world', 'civic_gov'); ALL.push('build_world', 'civic_gov', 'gfx_civic');
+CORE.push('build_world'); ALL.push('build_world');
 Object.assign(EXPORTS, {
-  build_world: 'BUILD_CFG BUILD_CATALOG bldOf canBuildAt buildNow startBuildSite advanceSite buildInfo findBuildSite stepBuildSites',
-  civic_gov: 'CIVIC_CFG civicEdictAt stepKingExpansion stepMayorRegulation stepCivicGov',
-  gfx_civic: 'CIVIC_GFX stepCivicGfx disposeCivicGfx' });
+  build_world: 'BUILD_CFG BUILD_CATALOG bldOf canBuildAt advanceSite buildInfo stepBuildSites siteOf planWork openSite helpSite sweepOldWorks',
+  });
 // <<< construction
 // >>> collisions corps : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('body_col'); ALL.push('body_col');
@@ -1067,26 +1060,38 @@ Object.assign(EXPORTS, {
 // >>> interiors : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('room_profile'); ALL.push('room_profile');
 Object.assign(EXPORTS, {
-  room_profile: 'PROFILE_KINDS DOOR_CLEAR_M canonicalKind roomFactors profileOf adaptivePlan validateLayout' });
+  room_profile: 'profileOf' });
 // <<< interiors
 // >>> dialogue lecture : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('talk_read'); ALL.push('talk_read');
+CORE.push('talk_read'); ALL.push('talk_read', 'talk_css');
 Object.assign(EXPORTS, {
-  talk_read: 'SCROLL_CFG isAtBottom scrollState shouldAutoScroll isScrollDrag pushExchange DLG_CSS' });
+  talk_read: 'SCROLL_CFG isAtBottom scrollState shouldAutoScroll isScrollDrag pushExchange',
+  talk_css: 'DLG_CSS' });
 // <<< dialogue lecture
-// >>> foyers mobs : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('mob_lair'); ALL.push('mob_lair');
+// >>> faune : parties v22.3 à v22.5 : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('wild_adopt'); ALL.push('wild_adopt');
 Object.assign(EXPORTS, {
-  mob_lair: 'LAIR_CFG LAIR_KINDS lairsOf isValidLairSpot sproutLair initMobLairs stepMobLairs' });
-// <<< foyers mobs
+  wild_adopt: 'adoptStrays' });
+// <<< faune : parties v22.3 à v22.5
+// >>> champs de blé : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('farm_crop'); ALL.push('farm_crop');
+Object.assign(EXPORTS, {
+  farm_crop: 'farmCrops cropStage sweepOldFields cropLook' });
+// <<< champs de blé
 // >>> moteur v22.2 branché : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('hearth', 'sense_react', 'work_hero'); ALL.push('hearth', 'sense_react', 'work_hero', 'hero_work_fx');
+CORE.push('hearth', 'sense_react', 'work_hero', 'work_act'); ALL.push('hearth', 'sense_react', 'work_hero', 'hero_work_fx', 'work_act');
 Object.assign(EXPORTS, {
   hearth: 'HEARTH isHearth hearthLit hearthOf woodOf feedHearth relight tenderOf stepHearths',
   sense_react: 'SREACT heardNow stepSenseReact',
   work_hero: 'HERO_WORK heroWork stepHeroWork',
-  hero_work_fx: 'workTry feedWorkFx' });
+  hero_work_fx: 'workTry feedWorkFx',
+  work_act: 'WORK_ACT activeWork canWorkTarget startWork stopWork stepWork' });
 // <<< moteur v22.2 branché
+// >>> Reprise des vieilles parties : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('save_mend'); ALL.push('save_mend');
+Object.assign(EXPORTS, {
+  save_mend: 'mendOldSave' });
+// <<< Reprise des vieilles parties
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -9351,8 +9356,9 @@ await test('Sol sous les objets : hors de la fenêtre du relief (64 cases), la h
   const check = (cx, cy, tag) => { // tout ce que gfx_world pose jusqu'à FAR = 36 cases (et les ruines jusqu'à 60), lu cellule par cellule et entre les cellules
     let bad = 0, worst = 0;
     for (let y = cy - 60; y <= cy + 60; y += 3) for (let x = cx - 60; x <= cx + 60; x += 3) {
-      R.reliefCell(g, x, y, o);
-      if (L.groundSmooth.cell(ctx.hmap, x, y) !== o.walk || L.groundSmooth.cell(ctx.gmap, x, y) !== o.ground || !same(L.groundSmooth.cell(ctx.wmap, x, y), o.water)) bad++;
+      R.reliefCell(g, x, y, o); const wet = (a, b) => (M.grid.getCell(g, a, b) & 15) === 4; // dans l'eau, les pieds sont sur le lit
+      if (L.groundSmooth.cell(ctx.hmap, x, y) !== (wet(x, y) ? o.ground : o.walk) || L.groundSmooth.cell(ctx.gmap, x, y) !== o.ground || !same(L.groundSmooth.cell(ctx.wmap, x, y), o.water)) bad++;
+      let near = 0; for (let j = -1; j <= 2; j++) for (let i = -1; i <= 2; i++) near |= wet(x + i, y + j); if (near) continue;
       const d = Math.abs(L.groundSmooth(ctx.hmap, x * 2 + 0.7, y * 2 + 1.3) - R.heightAt(g, x + 0.35, y + 0.65)); if (d > worst) worst = d;
     }
     assert(bad === 0 && worst < 1e-3, tag + ' : ' + bad + ' cases fausses, ' + worst.toFixed(2) + ' m d\'écart entre cases');
@@ -9478,6 +9484,7 @@ await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs,
   const kits = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].grp === pair.id && s.ext[i].cub != null && getNpc(s, i).bitFlags & FL.ALIVE) kits.push(i);
   assert(kits.length >= 1 && kits.every((i) => s.ext[i].kind === 'fox' && !(getNpc(s, i).stage | 0)), 'des renardeaux au printemps : ' + kits.length);
   s.day = s.ext[kits[0]].cub + FA.GROW; FF.growFauna(s); assert(kits.every((i) => getNpc(s, i).stage === 1 && s.ext[i].cub === undefined), 'ils ont grandi');
+  for (const g of G('fox').filter((q) => q.id !== pair.id).slice(1)) for (const i of g.ids) setNpc(s, i, { bitFlags: FL.BEAST, hp: 0 }); // des lisières se libèrent : sans coin libre, le jeune reste avec les siens
   s.events.length = 0; for (const i of pair.ids) setNpc(s, i, { hunger: 20 }); FF.stepFaunaDay(s, Z.groupsOf(s, true), R);
   assert(s.events.some((e) => e.t === 'cause' && (e.k === 'split' || e.k === 'quit') && e.g === pair.id), 'un jeune part chercher sa lisière');
   const other = G('fox').filter((g) => g.ad >= 2 && g.id !== pair.id), n0 = other.map((g) => g.n); s.day = 12; s.events.length = 0;
@@ -9524,6 +9531,12 @@ await test('Puits : de vraies sources qui se vident et se remplissent ; la cruch
   s.weather = 0; s.w.cl.dry = 0; const k0 = W.stepWellsHour(s); s.w.cl.dry = 12; const k1 = W.stepWellsHour(s); s.w.cl.dry = 0; s.weather = 2; const k2 = W.stepWellsHour(s); s.weather = 0;
   assert(k0 > 0 && k1 < k0 * 0.2 && k2 > k0, 'la nappe rend l\'eau : moins en sécheresse, plus sous la pluie : ' + [k0, k1, k2].map((v) => v.toFixed(2)));
   const HH = [...H.hhOf(s).values()], h = HH.find((q) => q.who >= 0 && q.L.length >= 2 && !M.tavern_meal.dinerOf(s, q.who)); assert(HH.length >= 60 && h, 'des foyers au puits : ' + HH.length);
+  { // une maison loin de toute eau : son puits bâti la sert dès l'heure suivante ; détruit, il ne la sert plus
+    let c = null; for (let k = 0; k < 4000 && !c; k++) { const x = -400 + (k % 63) * 13, y = -400 + ((k / 63) | 0) * 13; if (A.every((q) => Math.hypot(q.x - x, q.y - y) > W.WELL.reach + 12) && M.grid.checkClearance(s.grid, x, y, 3) && !W.waterNear(s, x, y, W.WELL.water + 2)) c = [x, y]; } assert(c, 'une case loin de l\'eau');
+    const i = h.L[0], e = s.ext[i], hs = e.house, hm = e.home, m0 = s.minute, k = H.houseKey({ house: c }); e.house = c; e.home = c; s.minute = m0 + 60; assert(!H.hhOf(s).has(k), 'sans eau à portée : pas de corvée');
+    const pl = M.building.placeModule(s, -1, 'well', c[0] + 3, c[1], { free: true }); s.minute = m0 + 120; assert(pl.ok && H.hhOf(s).has(k), 'puits bâti : le foyer y va'); s.structures[pl.sidx - 1].broken = true; s.minute = m0 + 180; assert(!H.hhOf(s).has(k), 'puits détruit : il n\'y va plus');
+    e.house = hs; e.home = hm; s.minute = m0; delete s.ext[-1];
+  }
   const j = h.L.find((q) => q !== h.who) ?? h.who, nj = getNpc(s, j), e = s.ext[j]; setNpc(s, j, { gridX: e.home[0], gridY: e.home[1] });
   const v0 = H.jarOf(s, h.k), t = H.quench(s, j, getNpc(s, j), e, 60); assert(t === 0 && H.jarOf(s, h.k) === v0 - H.HOME.sip, 'chez lui, il boit à la cruche');
   H.takeJar(s, h.k, H.jarOf(s, h.k)); assert(H.quench(s, j, getNpc(s, j), e, 60) === 60 && H.quench(s, j, getNpc(s, j), e, 999) === H.HOME.cap, 'cruche vide : la soif reste (bornée hors-champ)');
@@ -9581,7 +9594,7 @@ await test('Casernes, famille royale, gouvernement du roi, maires : lits du dort
   const LV = await X('livelihood'), NR = await X('npc_routine'), BD = await X('boards'), BS = await X('board_spot'), IR = await X('interact_realm'), NM = await X('npc_names'), GE = await X('gesture'), WQ = await X('world_quests'), NL = await X('npc_look'), RN = await X('realm_news'), RE = await X('realm');
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
   const R = s.w.rk, T0 = M.settlement.SETTLEMENTS[0], nm = (i) => NM.personOf(s, i).full; let ro = AR.rosters(s, R);
-  assert(NR.stepNpcRoutines.drill === D.drillPlan && NR.stepNpcRoutines.bed === B.bunkFor && CR.stepCrownDay.heir === RY.heirOf && CR.stepCrownDay.bounds && CR.stepCrownDay.court, 'branchements (npc_routine, crown)');
+  assert(NR.stepNpcRoutines.drill === D.drillPlan && (await import(SRC + 'room_walk.js')).pickSpot.own === (await import(SRC + 'bed_life.js')).ownBed && CR.stepCrownDay.heir === RY.heirOf && CR.stepCrownDay.bounds && CR.stepCrownDay.court, 'branchements (npc_routine, crown)');
   // grades et solde : recrue, soldat, sergent, capitaine
   const u1 = R.u.findIndex((u) => u && !u.r && (ro[R.u.indexOf(u)] || []).length >= 2), cap = R.u[u1].c, man = ro[u1].find((i) => i !== cap);
   assert(B.gradeOf(s, cap) === 3 && B.gradeOf(s, man) >= 1 && B.BARRACKS.pay.every((p, k) => !k || p > B.BARRACKS.pay[k - 1]), 'capitaine, soldat, et la solde suit le grade');
@@ -10364,7 +10377,7 @@ await test('Puits du héros : boire, remplir la gourde, se laver, abreuver, au b
   setNpc(s, h, { disease: 0 }); WU.useWell(s, h, iF, 'drink'); assert(BO.illOf(getNpc(s, h)).kind === 2, 'y boire quand même : le flux de ventre, comme l\'habitant');
   W.drawWater(s, w, 999); const dr = WU.useWell(s, h, iF, 'drink'); assert(!dr.ok && /sec/.test(dr.text), 'à sec : le seau remonte vide');
   setNpc(s, h, { gridX: side[0] + 4 * (side[0] - w.x), gridY: side[1] + 4 * (side[1] - w.y) }); assert(!WU.findWellAction(s, getNpc(s, h)) && !WU.useWell(s, h, it, 'drink').ok && WU.findWellAction.of(s, h, w.id).id === w.id, 'de loin : rien, sauf au doigt (le menu à l\'arrivée)');
-  assert(IE.useEnv.kindAt && /wellsAll\(\)/.test(await src('tap_pick')) && /findWellAction\.of/.test(await src('interact_fx')) && /verb === 'well'/.test(await src('ui_grip')), 'tap sur la margelle, menu à l\'arrivée, bouton Action avec le geste');
+  assert(IE.useEnv.kindAt && /wellsAll\(s\)/.test(await src('tap_pick')) && /findWellAction\.of/.test(await src('interact_fx')) && /verb === 'well'/.test(await src('ui_grip')), 'tap sur la margelle, menu à l\'arrivée, bouton Action avec le geste');
 });
 // <<< tests puits du héros
 // >>> tests survie
@@ -10480,7 +10493,7 @@ await test('Desseins du roi et des maires : chaque roi a le sien (humeur, tempé
   const a = AK.kingAim(s, R); assert(AK.KING_AIM.includes(a) && AK.KING_AIM_FR[a].length > 5, 'le dessein du roi : ' + a);
   for (const k of AK.KING_AIM) assert(RN.NEWS_SAY['aim_' + k] && RL.CHRON_FR['aim_' + k], 'nouvelle et chronique : ' + k);
   // le maire d'un bourg menacé, sans garnison, et de nature douce : il paie tribut à la bande ; elle va rôder ailleurs
-  const I = Z.groupsOf(s, true), G = s.w.cz.g, bands = [...I.G.values()].filter((g) => G[g.id] && G[g.id].k === 'band' && g.n);
+  const I = Z.groupsOf(s, true), G = s.w.cz.g, bands = [...I.G.values()].filter((g) => G[g.id] && ['band', 'camp'].includes(G[g.id].k) && g.n); // bande de route ou pègre : la plus proche touche le tribut
   const T = M.settlement.SETTLEMENTS.filter((x) => x.r > 0 && x.kind !== 'cross' && x.id !== 0 && MY.mayorOf(s, x.id) >= 0).map((x) => [x, Math.min(...bands.map((g) => Math.hypot(g.x - x.x, g.y - x.y) - x.r))]).sort((p, q) => p[1] - q[1])[0][0];
   const m = MY.mayorOf(s, T.id); s.ext[m].tmp = tmp('gentle'); const ctx = { threats: { [T.id]: 1 }, held: {}, cost: 40 };
   assert(AM.mayorAim(s, R, T.id, ctx) === 'yield', 'menacé sans garnison, le maire doux achète la paix');
@@ -11110,37 +11123,21 @@ await test('Murs et portails : portail dans l\'axe du rempart et sur la rue, pan
 });
 // <<< tests murs et portails
 // >>> tests v22.1 world systems (perception PNJ, éléments/temps, travail borné, objectifs métier)
-await test('v22.1 — Perception unifiée de tous les PNJ : cône, occlusion murs/relief, écoute + vent, mémoire et réaction', async () => {
-  const NS = M.npc_sense, EP = M.elem_phys, G = M.grid;
-  const s = createWorldState(42); M.collide.installCollide(s, G.getCell);
-  s.minute = 12 * 60; s.weather = 0;
-  // Prépare une zone dégagée autour de (10, 10)
-  for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) G.setCell(s.grid, 10 + dx, 10 + dy, 0);
-  const obs = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE });
-  const guard = spawn(s, { gridX: 10, gridY: 11, faction: 1, bitFlags: FL.ALIVE }); s.ext[guard] = { role: 'guard' };
-  const tgt = spawn(s, { gridX: 10, gridY: 15, bitFlags: FL.ALIVE | FL.PLAYER });
-  s.playerIdx = tgt;
-  NS.setFacing(s, obs, 0, 1); // regarde vers +y (face à tgt)
-  assert(NS.canSee(s, obs, tgt) && NS.visionScore(s, obs, tgt) > 0.1, 'voit la cible dans son cône de vision');
-  NS.setFacing(s, obs, 0, -1); // tourne le dos
-  assert(!NS.canSee(s, obs, tgt), 'ne voit pas derrière lui à 5 cases');
-  NS.setFacing(s, obs, 0, 1);
-  // Mur opaque entre obs (10,10) et tgt (10,15)
-  G.setCell(s.grid, 10, 12, ((3 << 10) | (1 << 20)) >>> 0);
-  assert(!NS.hasLineOfSight(s, 10, 10, 10, 15) && !NS.canSee(s, obs, tgt), 'mur opaque bloque la ligne de vue');
-  G.setCell(s.grid, 10, 12, 0);
-  // Écoute modulée par la dérive du vent
-  const wv = EP.windVec(s, 10, 10);
-  const wx = Math.sign(Math.round(wv.vx)) || 1, wy = Math.sign(Math.round(wv.vz));
-  const down = spawn(s, { gridX: 10 + wx * 6, gridY: 10 + wy * 6, bitFlags: FL.ALIVE });
-  const up = spawn(s, { gridX: 10 - wx * 6, gridY: 10 - wy * 6, bitFlags: FL.ALIVE });
-  const snd = NS.emitSound(s, 10, 10, 6, 'shout', tgt);
-  assert(NS.canHear(s, down, snd) && NS.hearScore(s, down, snd) >= NS.hearScore(s, up, snd), 'le son porte mieux sous le vent que face au vent');
-  // Mémoire courte & réaction cohérente (civil fuit le feu, garde donne l'alerte)
-  EP.lightFire(s, 12, 10, 70);
-  NS.stepNpcSense(s, 1);
-  const rCiv = NS.senseReaction(s, obs), rGrd = NS.senseReaction(s, guard);
-  assert(NS.senseOf(s, obs).length > 0 && (rCiv.act === 'flee' || rCiv.act === 'turn') && rGrd.act === 'alert', 'mémoire courte et réaction selon rôle : ' + rCiv.act + '/' + rGrd.act);
+await test('Bruits : entendus une fois, au moment où ils partent (oreille, vent, mur) ; ils réveillent, font tourner la tête et le dos, trahissent qui les fait', async () => {
+  const NS = M.npc_sense, G = M.grid, P = M.perceive, s = createWorldState(42); M.collide.installCollide(s, G.getCell); s.minute = 12 * 60; s.weather = 0; s.tick = 500;
+  for (let y = -12; y <= 12; y++) for (let x = -12; x <= 12; x++) G.setCell(s.grid, 10 + x, 10 + y, 0);
+  const hero = spawn(s, { gridX: 10, gridY: 15, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero; const mk = (x, y, f = 0) => { const i = spawn(s, { gridX: x, gridY: y, bitFlags: FL.ALIVE | FL.CIVIL | f }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }; return i; };
+  s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const a = mk(10, 10), z = mk(12, 10, FL.ASLEEP), far = mk(10, 200);
+  assert(NS.hasLineOfSight(s, 10, 10, 10, 15), 'rien entre eux'); G.setCell(s.grid, 10, 12, ((3 << 10) | (1 << 20)) >>> 0); assert(!NS.hasLineOfSight(s, 10, 10, 10, 15), 'un mur coupe la vue'); G.setCell(s.grid, 10, 12, 0);
+  const r0 = P.noticeR(s, a, hero), n0 = P.noiseOf(s, hero); assert(NS.heardAt(s, a) === null, 'silence');
+  const n = NS.emitSound(s, 10, 6, 10, 'distract', -1), q = NS.heardAt(s, a); assert(n >= 2 && q && q.x === 10 && q.y === 6 && NS.heardAt(s, far) === null, 'entendu de près, pas de loin ' + n + ' ' + JSON.stringify(q));
+  assert(!(getNpc(s, z).bitFlags & FL.ASLEEP) && s.events.some((e) => e.t === 'woken' && e.idx === z), 'un bruit fort réveille celui qui dort à côté');
+  assert(P.noticeR(s, a, hero) < r0, 'la tête tournée vers le caillou, il voit moins bien le héros dans son dos : ' + P.noticeR(s, a, hero) + ' < ' + r0);
+  s.tick += NS.NPC_SENSE.hold + 1; assert(NS.heardAt(s, a) === null && P.noticeR(s, a, hero) === r0, 'puis il oublie');
+  NS.emitSound(s, 10, 15, 11, 'work', hero); assert(P.noiseOf(s, hero) > n0 + 3 && NS.noticedBy(s, a) >= 1, 'à la pioche, on s\'entend de loin'); s.tick += 100; assert(P.noiseOf(s, hero) === n0, 'le silence revient');
+  assert(!/npc_sense/.test((await src('sim_core')).replace(/\/\/.*$/gm, '')), 'aucune boucle d\'écoute dans simTick : le bruit coûte quand il part');
+  const sc = (await src('life_anim')) + (await src('npc_life')); assert(/heardAt\(s, i\)/.test(sc), 'à l\'écran, il tourne la tête');
 });
 
 await test('Écoute : un son hors de portée ne coûte ni vent, ni relief, ni ligne de vue ; à portée il s\'entend comme avant', async () => {
@@ -11153,112 +11150,71 @@ await test('Écoute : un son hors de portée ne coûte ni vent, ni relief, ni li
   assert(NS.hearScore(s, obs, { x: 10 + top + 0.01, y: 10, power: 6, kind: 'noise', src: -1 }) === 0 && top > 6, 'au-delà de la plus longue portée possible (plein sous le vent, rien entre les deux) : rien, par définition');
 });
 
-await test('v22.1 — Éléments (Eau, Feu, Air/Vent) & dégradation temporelle : gué mi-corps, creux/lacs, évaporation, flore humide, feu et aliments', async () => {
-  const EW = M.elem_water, EP = M.elem_phys, ED = M.elem_decay, G = M.grid;
-  const s = createWorldState(7); M.collide.installCollide(s, G.getCell);
-  s.minute = 13 * 60; s.weather = 0; s.season = 0;
-  const hero = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
-  s.ext[hero] = { perks: [], traits: [], inv: { meat: 2, bread: 1 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
-  // Limite mi-corps exacte
-  assert(EW.maxWadeDepth(1.7) === 0.85, 'gué max = moitié du corps (0.85 m)');
-  // Trouve une eau peu profonde (berge/mare) et une eau profonde (lac/rivière)
-  let shallow = null, deep = null;
-  for (let y = -80; y <= 80 && (!shallow || !deep); y++) {
-    for (let x = -80; x <= 80 && (!shallow || !deep); x++) {
-      if ((G.getCell(s.grid, x, y) & 15) !== 4) continue;
-      const d = EW.waterDepthAt(s, x, y);
-      if (!shallow && d > 0.05 && d <= 0.85) shallow = [x, y, d];
-      if (!deep && d > 0.9) deep = [x, y, d];
-    }
+await test('Éléments : on passe un gué à pied selon sa taille, plus lentement et trempé, jamais la glace en été ; l\'eau profonde barre ; un feu sèche ; la fraîcheur suit la date de la denrée', async () => {
+  const EW = M.elem_water, EP = M.elem_phys, ED = M.elem_decay, G = M.grid, Co = M.collide, X = async (m) => M[m] || await import(SRC + m + '.js'), B = await X('body'), TR = await X('tracks'), NP = await X('npc_path'), EC = await X('ecology');
+  const s = createWorldState(7); Co.installCollide(s, G.getCell); s.minute = 13 * 60; s.weather = 0; s.season = 0; s.day = 5;
+  const wat = (x, y) => (G.getCell(s.grid, x, y) & 15) === 4, free = (x, y) => !s.blocked(x, y), lim = 0.85;
+  let bank = null, deep = null, two = null, n = 0, bad = 0; // la rive (à sec, puis dans l'eau), le large, deux cases d'eau basse qui se touchent
+  for (let y = -80; y <= 80; y++) for (let x = -80; x <= 80; x++) {
+    if (!wat(x, y)) continue; const d = EW.waterDepthAt(s, x, y); n++; if (!(d > 0 && d < 3)) bad++;
+    if (!bank && d <= lim && free(x - 1, y) && free(x - 2, y)) bank = [x, y]; if (!deep && d > lim && wat(x - 1, y)) deep = [x, y];
+    if (!two && d <= lim && d > 0.4 && wat(x + 1, y) && EW.waterDepthAt(s, x + 1, y) <= lim) two = [x, y];
   }
-  assert(shallow && deep, 'trouve berge peu profonde et eau profonde');
-  setNpc(s, hero, { gridX: shallow[0] + 1, gridY: shallow[1] }); assert(EW.waterWalkable(s, shallow[0], shallow[1]) && !M.collide.blockedAt(s, shallow[0], shallow[1], hero) && EW.waterDrag(s, shallow[0], shallow[1]) < 1, 'eau <= mi-corps accessible à pied avec freinage');
-  setNpc(s, hero, { gridX: deep[0] + 1, gridY: deep[1] }); assert(!EW.waterWalkable(s, deep[0], deep[1]) && M.collide.blockedAt(s, deep[0], deep[1], hero), 'eau > mi-corps bloque la marche'); setNpc(s, hero, { gridX: 0, gridY: 0 });
-  // Humidité nourrit la végétation près de l'eau
-  assert(EW.moistureAt(s, shallow[0], shallow[1]) >= 0.8, 'eau persistante = humidité max');
-  // Flaques temporaires : créées dans un creux, s'évaporent au soleil + vent tandis que le lac persiste
-  EW.addPuddle(s, 5, 5, 0.25);
-  assert(EW.waterDepthAt(s, 5, 5) > 0.2, 'flaque stagnante créée');
-  for (let k = 0; k < 40; k++) EW.stepWaterPools(s, 30);
-  assert(EW.waterDepthAt(s, 5, 5) === 0 && EW.waterDepthAt(s, deep[0], deep[1]) > 0.9, 'flaque évaporée, lac persistant toujours plein');
-  // Feu : s'éteint avec le temps, éteint plus vite sous la pluie
-  const f1 = EP.lightFire(s, 15, 15, 25);
-  assert(f1 && EP.fireState(s, 15, 15).stage === 'flame', 'feu allumé');
-  for (let k = 0; k < 30; k++) EP.stepElemFire(s, 15);
-  assert(!EP.fireState(s, 15, 15) && s.events.some((e) => e.t === 'fire_out'), 'feu consumé et éteint avec le temps');
-  // Aliments périssent avec le temps (frais -> rassis -> avarié -> rot)
-  assert(ED.freshnessOf(s, hero, 'meat').stage === 'fresh', 'viande fraîche au départ');
-  ED.stepFoodDecay(s, 26);
-  assert(ED.freshnessOf(s, hero, 'meat').stage === 'stale', 'viande rassie après 26h');
-  ED.stepFoodDecay(s, 35);
-  assert((s.ext[hero].inv.rot | 0) >= 1 && s.ext[hero].inv.meat === 1, 'viande périe convertie en rot');
-  // Humidité du personnage sèche avec soleil/vent/feu
-  ED.addWetness(s, hero, 0.7);
-  EP.lightFire(s, 1, 0, 80);
-  for (let k = 0; k < 20; k++) ED.stepDryActors(s, 20);
-  assert(ED.wetnessOf(s, hero) < 0.1, 'personnage séché près du feu et au soleil');
+  assert(n > 500 && bad === 0 && bank && deep && two, n + ' cases d\'eau, toutes d\'une profondeur connue (' + bad + ' fausses)');
+  const me = spawn(s, { gridX: bank[0] - 1, gridY: bank[1], hp: 80, bitFlags: FL.PLAYER | FL.ALIVE }), bag = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }; s.playerIdx = me; s.ext[me] = bag;
+  const who = spawn(s, { gridX: bank[0] - 1, gridY: bank[1] + 40, bitFlags: FL.ALIVE | FL.CIVIL }), kid = spawn(s, { gridX: 300, gridY: 300, ageLife: 0 }), nag = spawn(s, { gridX: 302, gridY: 300, bitFlags: FL.ALIVE | FL.BEAST }); s.ext[nag] = { kind: 'horse' };
+  assert(EW.wadeLimit(s, kid) < EW.wadeLimit(s, me) && EW.wadeLimit(s, me) === lim && EW.wadeLimit(s, nag) > lim, 'pied jusqu\'à mi-corps : l\'enfant moins, le cheval plus');
+  // Le héros entre dans l'eau basse, pas dans la profonde ; en été rien ne se brise, il en sort trempé
+  assert(!s.blocked(bank[0], bank[1], me) && s.blocked(bank[0], bank[1]), 'le gué s\'ouvre au héros ; pour le décor, l\'eau reste l\'eau');
+  setNpc(s, me, { gridX: deep[0] - 1, gridY: deep[1] }); assert(s.blocked(deep[0], deep[1], me), 'eau profonde : barrée');
+  setNpc(s, me, { gridX: bank[0] - 1, gridY: bank[1] }); TR.stepFooting(s); s.events.length = 0; const hp = getNpc(s, me).hp; assert(EW.waterDrag(s, me) === 1, 'au sec : son pas');
+  setNpc(s, me, { gridX: bank[0], gridY: bank[1] }); TR.stepFooting(s);
+  assert(!s.events.some((e) => e.t === 'ice_break') && getNpc(s, me).hp === hp && getNpc(s, me).gridX === bank[0], 'un gué d\'été : pas de glace qui cède, pas de blessure');
+  assert(ED.wetnessOf(s, me) > 0.1 && EW.waterDrag(s, me) < 1 && EW.waterDrag(s, me) >= 0.42, 'trempé et ralenti (' + EW.waterDrag(s, me).toFixed(2) + ')');
+  // Un habitant au calme garde les pieds au sec ; qui fuit, se bat ou suit le héros passe ; qui est dans l'eau en sort
+  setNpc(s, me, { gridX: 300, gridY: 304 }); setNpc(s, who, { gridX: bank[0] - 1, gridY: bank[1] }); const can = () => !s.blocked(bank[0], bank[1], who);
+  assert(!can(), 'au calme, il cherche un pont'); for (const f of [FL.FLEE, FL.COMBAT]) { setNpc(s, who, { bitFlags: FL.ALIVE | FL.CIVIL | f }); assert(can(), 'qui fuit ou se bat passe le gué'); }
+  setNpc(s, who, { bitFlags: FL.ALIVE | FL.CIVIL }); s.ext[who] = { ...bag, inv: {}, follow: true }; assert(can(), 'le compagnon suit dans l\'eau'); s.ext[who].follow = false;
+  setNpc(s, who, { gridX: two[0], gridY: two[1] }); assert(!s.blocked(two[0] + 1, two[1], who), 'pris dans l\'eau, il peut en sortir');
+  const walk = (x, y) => { const r = { tx: x + 1, ty: y }, away = { gridX: 9999, gridY: 9999 }; setNpc(s, who, { gridX: x, gridY: y }); let k = 0, t = 0; for (; k < 20 && t < 4; k++) if (NP.stepPath(s, who, getNpc(s, who), r, away)) { setNpc(s, who, { gridX: x, gridY: y }); r.path = null; t++; } return k; };
+  const wet = walk(two[0], two[1]), dry = walk(bank[0] - 2, bank[1]); assert(dry === 4 && wet > dry, 'quatre pas : ' + dry + ' temps à sec, ' + wet + ' dans l\'eau');
+  // Trempé : le froid mord plus fort par temps frais, un feu sèche bien plus vite que l'air
+  s.day = 17; s.minute = 3 * 60; assert(B.exposure(s, 1) > B.exposure(s), 'trempé, la nuit d\'arrière-saison glace'); s.day = 8; s.minute = 14 * 60; assert(B.exposure(s, 1) - B.exposure(s) <= 3, 'en plein été, à peine');
+  const left = (fire) => { const c = createWorldState(7); Co.installCollide(c, G.getCell); c.minute = 13 * 60; const h = spawn(c, { gridX: bank[0] - 2, gridY: bank[1], bitFlags: FL.PLAYER | FL.ALIVE }); c.playerIdx = h; c.ext[h] = { ...bag, inv: {} };
+    if (fire) M.building.placeModule(c, h, 'campfire', bank[0] - 3, bank[1], { free: true }); ED.soak(c, h, 1); ED.stepElemTime.pass(c, 30); return ED.wetnessOf(c, h); };
+  const air = left(false), hot = left(true); assert(air < 1 && hot < air - 0.2, 'une demi-heure : ' + air.toFixed(2) + ' à l\'air, ' + hot.toFixed(2) + ' près du feu');
+  // Fraîcheur : lue sur la date sauvegardée, jamais sur un compteur à part ; un seul pourrissement
+  s.day = 5; s.minute = 0; s.season = 0; s.ext[me].inv.meat = 2; s.ext[me].perish = { meat: 7 }; assert(ED.freshnessOf(s, me, 'meat').stage === 'fresh', 'viande du jour');
+  s.day = 6; s.minute = 12 * 60; const f0 = ED.freshnessOf(s, me, 'meat'); s.wt = null; assert(f0.stage === 'stale' && ED.freshnessOf(s, me, 'meat').value === f0.value && !ED.freshnessOf(s, me, 'stone').perishable, 'entamée, la même après rechargement (' + f0.value + ')');
+  s.day = 7; s.minute = 0; EC.stepSpoilage(s); assert(s.ext[me].inv.meat === 1 && s.ext[me].inv.rot === 1, 'à sa date, une pièce se perd, une seule');
+  // Feu : il meurt faute de bois, plus vite sous la pluie ; le vent contourne la pente
+  const burn = (w) => { const c = createWorldState(7); Co.installCollide(c, G.getCell); c.weather = w; EP.lightFire(c, bank[0] - 2, bank[1], 60); let k = 0; while (EP.fireState(c, bank[0] - 2, bank[1]) && k < 400) { EP.stepElemFire(c, 10); k++; } return k; };
+  const sec = burn(0), rain = burn(2); assert(rain < sec && sec < 400, 'feu mort en ' + sec + ' pas à sec, ' + rain + ' sous la pluie');
+  const W0 = M.climate.windOf(s), len = Math.hypot(W0.dx, W0.dy); let turn = 0; for (let x = -60; x < 60; x += 2) { const w = EP.windVec(s, x, 20, {}); turn = Math.max(turn, 1 - (w.vx * W0.dx + w.vz * W0.dy) / (len * w.speed)); } assert(turn > 0.01, 'le relief dévie le vent');
+  assert(M.flora_hydro.hydroAt(s, bank[0] - 1, bank[1]) > 0.8 && EW.moistureAt(s, bank[0], bank[1]) === 1, 'la rive est humide');
 });
 
-await test('v22.1 — Travail champ/mine/bois strictement borné à l\'objet actif', async () => {
-  const WA = M.work_act, G = M.grid, NS = M.npc_sense;
-  const s = createWorldState(19); M.collide.installCollide(s, G.getCell);
-  const w = spawn(s, { gridX: 20, gridY: 20, bitFlags: FL.ALIVE | FL.PLAYER }); s.playerIdx = w;
-  s.ext[w] = { perks: [], traits: [], inv: { wheat_seed: 2 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
-  const ear = spawn(s, { gridX: 23, gridY: 20, bitFlags: FL.ALIVE });
-  // Prépare une parcelle d'herbe (21,20), un filon de minerai (20,21) et un arbre (19,20)
-  G.setCell(s.grid, 21, 20, 0);
-  G.setCell(s.grid, 20, 21, 6);
-  G.setCell(s.grid, 19, 20, ((2 << 10) | (1 << 20)) >>> 0);
-  // Hors portée : refusé
-  setNpc(s, w, { gridX: 25, gridY: 20 });
-  assert(!WA.startWork(s, w, 'farm', 21, 20).ok, 'refuse de travailler un champ hors portée');
-  setNpc(s, w, { gridX: 20, gridY: 20 });
-  // Démarre labour puis s'éloigne : arrêt net sans action fantôme
-  assert(WA.startWork(s, w, 'farm', 21, 20).ok && WA.activeWork(s, w).stage === 'till', 'démarre labour sur parcelle');
-  setNpc(s, w, { gridX: 23, gridY: 20 });
-  const movedOut = WA.stepWork(s, w, 0.5);
-  assert(!movedOut.active && movedOut.reason === 'range' && !WA.activeWork(s, w) && s.fields.length === 0, 'éloignement stoppe net sans labour fantôme');
-  // Relâche explicite : arrêt net
-  setNpc(s, w, { gridX: 20, gridY: 20 });
-  WA.startWork(s, w, 'farm', 21, 20);
-  assert(WA.releaseWork(s, w) && !WA.activeWork(s, w), 'relâche stoppe net');
-  // Cycle complet champ : till -> sow -> tend -> harvest
-  WA.startWork(s, w, 'farm', 21, 20); for (let k = 0; k < 20 && WA.activeWork(s, w); k++) WA.stepWork(s, w, 0.2);
-  assert(s.fields.length === 1 && WA.targetStage(s, 'farm', 21, 20) === 'sow', 'parcelle labourée');
-  WA.startWork(s, w, 'farm', 21, 20, { cropIdx: 0 }); for (let k = 0; k < 20 && WA.activeWork(s, w); k++) WA.stepWork(s, w, 0.2);
-  assert(s.fields[0].crop === 0 && WA.targetStage(s, 'farm', 21, 20) === 'tend', 'parcelle semée');
-  // Bois : notch -> fell -> split (arbre abattu et bois récolté + son émis)
-  WA.startWork(s, w, 'chop', 19, 20);
-  let steps = 0; while (WA.activeWork(s, w) && steps++ < 40) { s.tick += 5; WA.stepWork(s, w, 0.2); }
-  assert(!WA.activeWork(s, w) && (s.ext[w].inv.wood | 0) >= 2 && ((G.getCell(s.grid, 19, 20) >> 10) & 3) === 0, 'arbre entaillé, abattu et débité en bois');
-  NS.stepNpcSense(s, 1);
-  assert(NS.senseOf(s, ear).some((m) => m.kind === 'work'), 'le bruit de coupe est entendu par le PNJ voisin');
-});
 
-await test('v22.1 — Objectifs de métier, rendement & besoins réels du patron', async () => {
-  const JQ = M.job_quota, EC = M.economy;
-  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell);
-  M.town_life.populateTowns(s);
-  const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER | FL.ALIVE, copper: 20 }); s.playerIdx = hero;
-  s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
-  const boss = spawn(s, { gridX: 31, gridY: 96, bitFlags: FL.ALIVE, copper: 50 });
-  s.ext[boss] = { town: 0, trade: 'woodcutter', perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
-  // Crée une pénurie de bois dans le bourg 0
-  const t0 = EC.townOf(s, 0); if (t0) { t0.c = 200; t0.g[EC.GOODS.indexOf('wood')] = 2; }
-  const need = JQ.bossNeed(s, boss);
-  assert(need.good === 'wood' && need.urgency >= 1.4, 'détecte la pénurie réelle de bois du bourg : ' + JSON.stringify(need));
-  const q = JQ.assignQuota(s, hero, boss);
-  assert(q.g === 'wood' && q.tgt >= 8 && JQ.quotaHud(s, hero).includes('0/' + q.tgt), 'objectif adapté à la pénurie : ' + JQ.quotaHud(s, hero));
-  JQ.recordWork(s, hero, 'chop', q.tgt + 3);
-  assert(q.rate >= 1.2, 'rendement dépassé suivi en temps réel : ' + q.rate);
-  const c0 = getNpc(s, hero).copper;
-  const res = JQ.settleQuota(s, hero);
-  assert(res.grade === 'exceed' && res.deltaPay > 0 && getNpc(s, hero).copper > c0 && /prime/.test(JQ.quotaLine(s, boss, hero)), 'prime et réplique patron sur rendement dépassé');
-  // Sous-rendement le lendemain : retenue
-  s.day++;
-  JQ.assignQuota(s, hero, boss);
-  const resLow = JQ.settleQuota(s, hero);
-  assert(resLow.grade === 'fail' && resLow.deltaPay < 0 && /Sous-rendement/.test(JQ.quotaLine(s, boss, hero)), 'retenue sur sous-rendement');
+await test('Patron : un seul objectif du jour, tiré de ce qui manque au bourg ; le rapporter remplit la réserve et vaut une prime', async () => {
+  const X = async (m) => M[m] || await import(SRC + m + '.js'), SC = await X('sim_core'), BO = M.boss, BD = M.boss_day, JQ = M.job_quota, EC = M.economy, IN = await X('interact_npc'), Q = await X('quests');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); const hero = s.playerIdx;
+  const b = s.ext.map((e, i) => i).find((i) => BO.roomAt(s, i).ok && /^(smith|miner|farmer|logger|innkeeper|herbalist)$/.test(BO.bossTrade(s, i))), t = BO.bossTrade(s, b), tn = s.ext[b].town, T = EC.townOf(s, tn), sh = BO.shiftOf(s, b);
+  for (let k = 0; k < T.g.length; k++) T.g[k] = 5000; assert(JQ.bossNeed(s, tn, t) === null, 'réserves pleines : rien ne manque');
+  for (const k of ['coal', 'ore', 'wood', 'meat', 'fish', 'herb']) T.g[EC.GOODS.indexOf(k)] = 0;
+  const need = JQ.bossNeed(s, tn, t); assert(need && need.rare >= JQ.QUOTA.scarce && need.n > 0, 'réserve vide : pénurie ' + JSON.stringify(need));
+  assert(JQ.dayGoal(s) === null, 'sans place, pas d\'objectif');
+  s.minute = sh.z + 30; IN.npcChoose(s, b, 'jb:ask'); IN.npcChoose(s, b, 'jb:yes'); const h = BO.heroJob(s), W = BO.workSpot(s, b); assert(h, 'embauché');
+  s.day++; setNpc(s, hero, { gridX: W.x, gridY: W.y }); s.minute = sh.a - 40; BD.stepBossDay(s); s.minute = sh.a; BD.stepBossDay(s);
+  const qs = (s.quests || []).filter((x) => x.jb && !x.done), q = qs[0]; assert(qs.length === 1 && q.good === need.good && q.n === need.n, 'une seule tâche, celle qui manque : ' + JSON.stringify(qs));
+  const g0 = JQ.dayGoal(s); assert(g0 && g0.what === 'task' && g0.done === 0 && g0.tgt === q.n && g0.state === 0, 'à l\'écran : ' + JSON.stringify(g0));
+  s.ext[hero].inv[q.key.endsWith('_') ? q.key + 'iron' : q.key] = q.n; assert(JQ.dayGoal(s).state === 1 && JQ.dayGoal(s).done === q.n, 'tâche prête : en avance');
+  Q.turnInQuest(s, b); assert(q.done && !q.fail, 'rendue');
+  for (let m = sh.a + 1; m < sh.z; m++) { s.minute = m; if (!s.wt.jw && BO.onShift(sh, m)) BD.useJob(s); BD.stepBossDay(s); }
+  const gi = EC.GOODS.indexOf(need.good), g1 = T.g[gi], c0 = getNpc(s, hero).copper; s.minute = sh.z; s.events = []; s.qnews = []; BD.stepBossDay(s);
+  const day = s.events.find((x) => x.t === 'job_day'), wage = BO.wageOf(s, t, tn, 0), pay = getNpc(s, hero).copper - c0 + h.ow;
+  assert(T.g[gi] > g1 && T.g[gi] - g1 <= q.n + 1, 'la réserve du bourg a pris ce qu\'il a rapporté : ' + g1 + ' -> ' + T.g[gi]);
+  assert(day && pay > 0 && s.events.some((x) => x.t === 'quota_done' && x.ok), 'payé, journée tenue : ' + pay + ' pour un gage de ' + wage);
+  assert(!s.w.jq, 'rien de plus dans la sauvegarde');
 });
 // <<< tests v22.1 world systems
 
@@ -11289,8 +11245,10 @@ await test('HUD besoins / combat : Soif, Faim, Sommeil à droite du portrait du 
     const n = getNpc(s, k, {}), rows = bars[idx][0].children;
     assert(vis(bars[idx][0]) && !vis(bars[idx][1]), 'hors combat ' + idx + ' : besoins visibles, initiative masquée');
     assert(rows.length === 3 && w(rows[0]) === B.needFill(n.thirst) + '%' && w(rows[1]) === B.needFill(n.hunger) + '%' && w(rows[2]) === B.needFill(n.fatigue) + '%', 'hors combat ' + idx + ' : soif, faim, sommeil = vraies valeurs');
-    assert(!vis(hud.portraits[idx].querySelector('.pp-hp')), 'hors combat ' + idx + ' : barre de vie masquée');
+    assert(vis(hud.portraits[idx].querySelector('.pp-hp')), 'hors combat, blessé ' + idx + ' : sa vie reste visible');
   }
+  H.updateHud(hud, Object.assign({}, view, { party: party.map((m) => (m.name ? Object.assign({}, m, { hp: m.maxHp }) : m)) }));
+  assert([0, 1].every((i) => !vis(hud.portraits[i].querySelector('.pp-hp')) && vis(bars[i][0])), 'hors combat, indemne : la barre de vie cède la place aux besoins'); H.updateHud(hud, view);
   assert(bars[0][0].children[1].classList.contains('warn') && bars[0][0].children[2].classList.contains('crit') && bars[1][0].children[1].classList.contains('crit'), 'alerte sobre : gêne puis grave');
   assert(w(bars[1][0].children[0]) === '100%' && w(bars[0][0].children[0]) === '80%', 'valeurs propres à chacun (allié hydraté 100 %, héros 80 %)');
   H.updateHud(hud, Object.assign({}, view, { inCombat: true }));
@@ -11301,7 +11259,7 @@ await test('HUD besoins / combat : Soif, Faim, Sommeil à droite du portrait du 
   }
   assert(hud.portraits[1].querySelector('.pp-hp b').style.width === '50%', 'combat : vie de l\'allié 20/40');
   H.updateHud(hud, view);
-  assert(vis(bars[0][0]) && !vis(bars[0][1]) && vis(bars[1][0]) && !vis(bars[1][1]) && !vis(hud.portraits[0].querySelector('.pp-hp')), 'fin du combat : retour aux besoins');
+  assert(vis(bars[0][0]) && !vis(bars[0][1]) && vis(bars[1][0]) && !vis(bars[1][1]) && vis(hud.portraits[0].querySelector('.pp-hp')), 'fin du combat : retour aux besoins, la vie du blessé avec');
   root.remove(); cssL.remove();
 });
 // <<< tests hud besoins combat
@@ -11322,7 +11280,7 @@ await test('Assets v22.2 : modèles, eau et sol humide, feu, vapeur, vent, inter
     const v = G.getCell(s.grid, x, y); if ((v & 15) !== 4 || ((v >> 10) & 3) === 3) continue; const d = EW.waterDepthAt(s, x, y);
     if (!shallow && d >= 0.3 && d <= 0.8) shallow = [x, y]; if (!deep && d > 1.2) deep = [x, y];
   }
-  assert(shallow && deep, 'eau guéable et eau profonde trouvées');
+  assert(shallow && deep, 'eau guéable et eau profonde trouvées'); let land = null; for (let x = 0; !land; x++) if ((G.getCell(s.grid, x, 3) & 15) !== 4) land = [x, 3];
   const h1 = FH.hydroAt(s, shallow[0], shallow[1]), h0 = FH.hydroAt(s, 0, 0); assert(h1 >= 0.8 && FH.hydroAt(s, shallow[0], shallow[1]) === h1 && FH.hydroAt.size() >= 2, 'humidité lue au moteur, gardée en cache (' + h0.toFixed(2) + ' / ' + h1.toFixed(2) + ')');
   // Ce que le travail et les champs montrent
   assert(EL.fieldLook({ crop: null }) === 'prop_field_tilled' && EL.fieldLook({ crop: 'wheat', stage: 0.05 }) === 'prop_field_sprouts' && EL.fieldLook({ crop: 'wheat', stage: 0.9 }) === 'crop_stage3', 'champ : labouré, germé, puis épis');
@@ -11334,19 +11292,14 @@ await test('Assets v22.2 : modèles, eau et sol humide, feu, vapeur, vent, inter
   assert(EL.windLevel.tier(0.34, 0) === 0 && EL.windLevel.tier(0.4, 0) === 1 && EL.windLevel.tier(0.9) === 2, 'paliers du vent avec marge (pas d\'oscillation au seuil)');
   // Gué : profondeur où l'on patauge, pas lourd dès 0,22 m
   setNpc(s, hero, { gridX: shallow[0], gridY: shallow[1] }); const wd = EL.wadeDepth(s, hero);
-  assert(wd >= EL.LOOK.wadeStep && AE.stepElemAudio.wade(s, shallow[0], shallow[1]) === 'step_wade' && AE.stepElemAudio.wade(s, 0, 0) === '', 'dans le gué (' + wd.toFixed(2) + ' m) : pas lourd ; au sec : pas ordinaire');
-  setNpc(s, hero, { gridX: 0, gridY: 0 }); assert(EL.wadeDepth(s, hero) === 0, 'au sec : pas de gerbe');
+  assert(wd >= EL.LOOK.wadeStep && AE.stepElemAudio.wade(s, shallow[0], shallow[1]) === 'step_wade' && AE.stepElemAudio.wade(s, land[0], land[1]) === '', 'dans le gué (' + wd.toFixed(2) + ' m) : pas lourd ; au sec : pas ordinaire');
+  setNpc(s, hero, { gridX: land[0], gridY: land[1] }); assert(EL.wadeDepth(s, hero) === 0, 'au sec : pas de gerbe');
   // Signaux des événements du moteur
-  const out = EL.cueOf({ t: 'fire_out', x: 0, y: 0 }, s), drown = EL.cueOf({ t: 'fire_out', x: shallow[0], y: shallow[1] }, s);
+  const out = EL.cueOf({ t: 'fire_out', x: land[0], y: land[1] }, s), drown = EL.cueOf({ t: 'fire_out', x: shallow[0], y: shallow[1] }, s);
   assert(out.snd === 'el_fire_die' && out.fx === 'ash' && drown.snd === 'el_fire_quench' && drown.fx === 'steam', 'feu mort : cendres ; feu noyé : vapeur');
   assert(EL.cueOf({ t: 'work_stage', kind: 'chop', stage: 'fell' }, s).snd === 'work_axe_wood' && EL.cueOf({ t: 'work_stage', kind: 'chop', stage: 'notch' }, s) === null, 'le travail sonne quand l\'étape aboutit, pas au début');
   assert(EL.cueOf({ t: 'quota_done', idx: hero }, s).ui === 1 && EL.cueOf({ t: 'placed' }, s) === null, 'objectif du métier : signal d\'interface');
   assert(EL.cueOf({ t: 'work_stop', reason: 'done', kind: 'station', idx: hero }, s, 'craft') === null && EL.cueOf({ t: 'work_stop', reason: 'done', kind: 'station', idx: hero }, s) === null, 'la forge ne sonne pas comme une houe');
-  // Sens : vu, entendu, rien (souvenirs frais de npc_sense)
-  const npc = spawn(s, { gridX: 3, gridY: 0, bitFlags: FL.ALIVE }); s.wt = s.wt || {}; s.tick = 500;
-  s.wt.sense = { mem: new Map([[npc, [{ src: hero, kind: 'sound', t: 490 }]]]) }; assert(EL.noticedBy(s, npc) === 1, 'entendu');
-  s.wt.sense.mem.get(npc).push({ src: hero, kind: 'sight', t: 495 }); assert(EL.noticedBy(s, npc) === 2, 'vu');
-  s.tick = 900; assert(EL.noticedBy(s, npc) === 0, 'souvenir trop vieux : rien');
   // Sons EAV-6 : familles déclarées, boucles sans couture, niveaux réglés, vent par beau temps
   for (const k of ['el_fire_die', 'el_fire_quench', 'el_wind_gust', 'sig_job_done', 'sig_job_tick', 'sig_perc_heard', 'sig_perc_seen', 'step_wade', 'work_axe_wood', 'work_harvest', 'work_hoe', 'work_pick_ore', 'work_tree_fall'])
     assert(AF.REAL[k] === 4 && AE.ELEM_MIX[k] > 0 && AE.ELEM_MIX[k] <= 1, k + ' : 4 variantes, niveau réglé');
@@ -11422,8 +11375,6 @@ await test('Moteur v22.2 branché : le feu de camp brûle, se nourrit, meurt et 
   for (let m = 0; m < 10; m++) { s.minute = (s.minute + 1) % 1440; H.stepHearths(s, 1); }
   assert(!st.out && !s.ext[mate].inv.twig && s.events.slice(ke).some((e) => e.t === 'hearth' && e.k === 'light' && e.idx === mate) && H.hearthLit.camp(s, wt, 4) === st && NW.waitOf(s, mate) === 'fire', 'l\'averse passée, son gardien le rallume de son bois');
   s.wt.wait = null; delete s.ext[mate].follow;
-  for (let k = 0; k < 4; k++) NS.stepNpcSense(s, 1); assert(!NS.senseOf(s, mate).some((q) => q.kind === 'fire'), 'le feu de camp n\'alarme pas celui qui le garde');
-  EP.lightFire(s, st.x - 3, st.y, 60); for (let k = 0; k < 4; k++) NS.stepNpcSense(s, 1); assert(NS.senseOf(s, mate).some((q) => q.kind === 'fire'), 'un feu dans l\'herbe, si'); EP.extinguishFire(s, st.x - 3, st.y, 1e3);
   // Le sommeil (rest.passTime) : gardé, le feu tient la nuit ; seul et par grand vent ou faute de bois, on se réveille devant des cendres
   const SC = M.sim_core || await import(SRC + 'sim_core.js'); SC.installSim(s); assert(typeof R.passTime.more === 'function', 'le temps passé d\'un bloc rattrape les feux');
   EP.fireState(s, st.x, st.y).fuel = 20; R.passTime.more(s, 480); assert(!st.out && EP.fireState(s, st.x, st.y).fuel > 20, 'gardé : nourri pendant la nuit');
@@ -11439,25 +11390,23 @@ await test('Moteur v22.2 branché : qui entend un bruit se tourne vers lui et le
   const hero = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero; s.ext[hero] = { inv: {} };
   const a = spawn(s, { gridX: 3, gridY: 0, bitFlags: FL.ALIVE }), b = spawn(s, { gridX: 4, gridY: 1, bitFlags: FL.ALIVE | FL.ASLEEP }), c = spawn(s, { gridX: 2, gridY: 2, bitFlags: FL.ALIVE });
   for (const i of [a, b, c]) s.ext[i] = { inv: {} };
-  const hear = () => { for (let k = 0; k < 3; k++) NS.stepNpcSense(s, 1); const k0 = s.events.length, n = SR.stepSenseReact(s, 1); return [n, s.events.slice(k0).filter((e) => e.t === 'sense_turn')]; };
+  const hear = () => { const k0 = s.events.length, n = SR.stepSenseReact(s, 1); return [n, s.events.slice(k0).filter((e) => e.t === 'sense_turn')]; };
   assert(SR.stepSenseReact(s, 1) === 0, 'rien entendu : personne ne bouge');
   NS.emitSound(s, 3, 4, 10, 'distract', -1); let [n, ev] = hear();
   assert(n >= 1 && ev.some((e) => e.idx === a && e.x === 3 && e.y === 4 && e.kind === 'distract'), 'un caillou lancé : celui qui l\'entend se tourne vers le bruit');
-  const fa = NS.facingOf(s, a, {}); assert(fa.z > 0.9 && Math.abs(fa.x) < 0.2, 'son regard suit (il peut alors voir qui l\'a lancé)');
+  const fa = NS.heardAt(s, a); assert(fa && fa.x === 3 && fa.y === 4, 'son regard suit (il peut alors voir qui l\'a lancé)');
   assert(!ev.some((e) => e.idx === b), 'celui qui dort ne se retourne pas'); assert(!ev.some((e) => e.idx === hero), 'ni le héros');
   assert(ev.filter((e) => e.text).length <= 1, 'une seule voix à la fois');
   [n, ev] = hear(); assert(!ev.some((e) => e.idx === a), 'pas deux fois pour le même bruit');
   s.tick += 200; NS.emitSound(s, 6, 0, 9, 'work', c); [n, ev] = hear(); assert(!ev.some((e) => e.idx === a), 'l\'ouvrage d\'un voisin : bruit de tous les jours');
   s.tick += 200; NS.emitSound(s, 0, 0, 9, 'work', hero); [n, ev] = hear(); assert(ev.some((e) => e.idx === a && e.kind === 'work'), 'l\'ouvrage d\'un inconnu, le héros : on se retourne');
-  assert(SR.heardNow(s, a, [{ kind: 'sight', src: hero, t: s.tick, sal: 1 }], 0) === null, 'la vue n\'est pas un bruit');
   let said = 0; for (let k = 0; k < 40; k++) { s.tick += 700; NS.emitSound(s, 3, 4, 10, 'shout', -1); [n, ev] = hear(); said += ev.filter((e) => e.text).length; for (const e of ev) if (e.text) assert(/\?|!|\./.test(e.text), 'une phrase'); }
   assert(said >= 5 && said <= 40, 'on le dit parfois, pas à chaque fois (' + said + '/40)');
   // Mille êtres : un bruit bref (cri, caillou) est entendu avant de s'éteindre ; le moteur passe tout le monde en revue à temps
   const q = createWorldState(7); M.collide.installCollide(q, G.getCell); q.playerIdx = spawn(q, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE });
   for (let i = 0; i < 900; i++) spawn(q, { gridX: 300 + (i % 30), gridY: 300 + ((i / 30) | 0), bitFlags: FL.ALIVE });
-  const far = spawn(q, { gridX: 3, gridY: 0, bitFlags: FL.ALIVE }); q.tick = 500; NS.emitSound(q, 2, 2, 10, 'shout', -1); let got = 0;
-  for (let k = 0; k < NS.NPC_SENSE.soundTtl - 2 && !got; k++) { q.tick++; NS.stepNpcSense(q, 0); if (NS.senseOf(q, far).some((m) => m.kind === 'shout')) got = k + 1; }
-  assert(got > 0, 'le dernier des ' + q.npcCount + ' êtres entend le cri avant qu\'il ne s\'éteigne');
+  const far = spawn(q, { gridX: 3, gridY: 0, bitFlags: FL.ALIVE }); q.tick = 500; NS.emitSound(q, 2, 2, 10, 'shout', -1);
+  const m = NS.heardAt(q, far); assert(m && m.kind === 'shout', 'le dernier des ' + q.npcCount + ' êtres entend le cri, tout de suite');
 });
 
 await test('Moteur v22.2 branché : le héros coupe et mine par le moteur, coup par coup ; même récolte qu\'avant, arrêt net s\'il s\'éloigne', async () => {
@@ -11473,7 +11422,7 @@ await test('Moteur v22.2 branché : le héros coupe et mine par le moteur, coup 
   assert(WH.heroWork(s, it, 'gather') === null && WH.heroWork(s, { kind: 'env', x: tr[0] + 9, y: tr[1] }, 'chop') === null, 'ni cueillette, ni arbre hors de portée');
   const w = WH.heroWork(s, it, 'chop'); assert(w && w.hero === 1 && w.stage === 'notch' && WA.activeWork(s, hero) === w && WH.heroWork(s, it, 'chop') === w, 'à l\'ouvrage, une seule fois');
   assert(IE.useEnv.kindAt(s, tr[0], tr[1]) === 'tree' && !s.ext[hero].inv.plank, 'rien n\'est gagné au premier geste');
-  let ticks = 0; const k0 = s.events.length; while (WA.activeWork(s, hero) && ticks < 200) { s.tick++; ticks++; WH.stepHeroWork(s); WA.stepWork.all(s, 0.1); }
+  let ticks = 0; const k0 = s.events.length; while (WA.activeWork(s, hero) && ticks < 200) { s.tick++; ticks++; WH.stepHeroWork(s); WA.stepWork(s, hero, 0.1); }
   const ev = s.events.slice(k0), hits = ev.filter((e) => e.t === 'res_hit' && e.by === hero), done = ev.find((e) => e.t === 'hero_work');
   assert(hits.length === 3 && hits.map((e) => e.hp).join() === '2,1,0', 'trois coups, l\'arbre encaisse (' + hits.map((e) => e.hp).join() + ')');
   assert(ev.filter((e) => e.t === 'work_stage').length === 2 && ev.some((e) => e.t === 'work_stop' && e.reason === 'done'), 'entailler, abattre, puis l\'arbre tombe');
@@ -11483,13 +11432,13 @@ await test('Moteur v22.2 branché : le héros coupe et mine par le moteur, coup 
   // Le coup porté par l'animation fait aboutir l'étape ; un corps animé : les durées ne sont qu'un filet
   const q1 = mk(), h1 = setup(q1), w1 = WH.heroWork(q1, it, 'chop', { anim: true, loot: true }); assert(w1.k === WH.HERO_WORK.slow && w1.loot, 'corps animé : filet lent');
   assert(WA.stepWork.strike(q1, h1) === false, 'un coup trop tôt ne compte pas'); let n1 = 0;
-  for (let k = 0; k < 3; k++) { for (let j = 0; j < 8; j++) { q1.tick++; WA.stepWork.all(q1, 0.1); } assert(WA.stepWork.strike(q1, h1), 'coup ' + (k + 1)); q1.tick++; WA.stepWork.all(q1, 0.1); n1 += 9; }
+  for (let k = 0; k < 3; k++) { for (let j = 0; j < 8; j++) { q1.tick++; WA.stepWork(q1, h1, 0.1); } assert(WA.stepWork.strike(q1, h1), 'coup ' + (k + 1)); q1.tick++; WA.stepWork(q1, h1, 0.1); n1 += 9; }
   const d1 = q1.events.find((e) => e.t === 'hero_work'); assert(d1 && d1.items && d1.items.plank === q0.ext[h0].inv.plank && !q1.ext[h1].inv.plank, 'trois frappes : la récolte attend dans la fenêtre de fouille');
   // S'éloigner arrête net ; l'entaille reste : il ne faut plus que deux coups
-  const q2 = mk(), h2 = setup(q2); WH.heroWork(q2, it, 'chop'); for (let k = 0; k < 14; k++) { q2.tick++; WH.stepHeroWork(q2); WA.stepWork.all(q2, 0.1); }
+  const q2 = mk(), h2 = setup(q2); WH.heroWork(q2, it, 'chop'); for (let k = 0; k < 14; k++) { q2.tick++; WH.stepHeroWork(q2); WA.stepWork(q2, h2, 0.1); }
   setNpc(q2, h2, { gridX: tr[0] - 2 }); q2.tick++; assert(WH.stepHeroWork(q2) === false && !WA.activeWork(q2, h2) && q2.events.some((e) => e.t === 'work_stop' && e.reason === 'moved'), 'un pas de côté : il lâche');
   assert(IE.useEnv.kindAt(q2, tr[0], tr[1]) === 'tree' && !q2.ext[h2].inv.plank, 'rien de gagné');
-  setNpc(q2, h2, { gridX: tr[0] - 1 }); WH.heroWork(q2, it, 'chop'); const k2 = q2.events.length; for (let k = 0; k < 100 && WA.activeWork(q2, h2); k++) { q2.tick++; WH.stepHeroWork(q2); WA.stepWork.all(q2, 0.1); }
+  setNpc(q2, h2, { gridX: tr[0] - 1 }); WH.heroWork(q2, it, 'chop'); const k2 = q2.events.length; for (let k = 0; k < 100 && WA.activeWork(q2, h2); k++) { q2.tick++; WH.stepHeroWork(q2); WA.stepWork(q2, h2, 0.1); }
   assert(q2.events.slice(k2).filter((e) => e.t === 'res_hit').length === 2 && q2.ext[h2].inv.plank > 0, 'l\'entaille est restée : deux coups suffisent');
   // Miner : entamer puis extraire, deux coups ; la roche rend ce que rend le geste du héros (ou résiste, comme avant)
   const q4 = mk(); let rk = null;
@@ -11497,7 +11446,7 @@ await test('Moteur v22.2 branché : le héros coupe et mine par le moteur, coup 
   assert(rk, 'un rocher abordable');
   const h4 = spawn(q4, { gridX: rk[0] - 1, gridY: rk[1], bitFlags: FL.PLAYER | FL.ALIVE }); q4.playerIdx = h4; q4.ext[h4] = { perks: [], traits: [], inv: { pickaxe: 1 }, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
   const it4 = { kind: 'env', sub: 'rock', name: 'Rocher', x: rk[0], y: rk[1] }, w4 = WH.heroWork(q4, it4, 'mine'); assert(w4 && w4.stage === 'chip', 'à la roche : entamer');
-  for (let k = 0; k < 100 && WA.activeWork(q4, h4); k++) { q4.tick++; WH.stepHeroWork(q4); WA.stepWork.all(q4, 0.1); }
+  for (let k = 0; k < 100 && WA.activeWork(q4, h4); k++) { q4.tick++; WH.stepHeroWork(q4); WA.stepWork(q4, h4, 0.1); }
   const d4 = q4.events.find((e) => e.t === 'hero_work'), inv4 = q4.ext[h4].inv;
   assert(q4.events.filter((e) => e.t === 'res_hit' && e.by === h4).length === 2 && d4 && d4.o === 'mine' && d4.text, 'deux coups, puis le geste du héros : ' + (d4 && d4.text));
   assert(!d4.ok || Object.keys(inv4).some((k) => k !== 'pickaxe' && inv4[k] > 0), 'extraite : la pierre est au sac');
@@ -11506,300 +11455,246 @@ await test('Moteur v22.2 branché : le héros coupe et mine par le moteur, coup 
 });
 // <<< tests moteur v22.2 branché
 // >>> tests dialogues-mobs-lits v22.3
-await test('Dialogues variés : anti-répétition déterministe et variation contexte (heure/météo/métier/relation)', async () => {
-  const TV = M.talk_vary, s = createWorldState(7);
-  const hero = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
-  const npc = spawn(s, { gridX: 1, gridY: 0, bitFlags: FL.ALIVE | FL.CIVIL, fatigue: 20 });
-  s.ext[npc] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, op: 0, job: 'guard' };
-  const pool = ['A', 'B', 'C', 'D'], picks = [];
-  for (let k = 0; k < 6; k++) picks.push(TV.pickFresh(s, npc, 'demo', pool, 1));
-  for (let k = 1; k < picks.length; k++) assert(picks[k] !== picks[k - 1], 'anti-répétition consécutive (' + picks.join(',') + ')');
-  assert(TV.timeSlot(6 * 60) === 'dawn' && TV.timeSlot(12 * 60) === 'day' && TV.timeSlot(19 * 60) === 'eve' && TV.timeSlot(23 * 60) === 'night', 'créneaux horaires');
-  s.weather = 2; assert(TV.weatherSlot(s, 0, 0) === 'rain', 'météo pluie');
-  s.weather = 4; assert(TV.weatherSlot(s, 0, 0) === 'fog', 'météo brouillard');
-  s.minute = 22 * 60; s.weather = 2;
-  const g1 = TV.contextGreet(s, npc, 'Salut.'), g2 = TV.contextGreet(s, npc, 'Salut.');
-  assert(g1.length > 6 && g2.length > 6 && g1 !== g2, 'salutations contextuelles variées');
-  const c1 = TV.chatLine(s, npc), c2 = TV.chatLine(s, npc);
-  assert(c1 && c2 && c1 !== c2, 'causeries variées sans répétition');
+await test('Causette : « Comment vas-tu ? » dit vrai (corps, temps qu\'il fait, accords), reste stable, coûte de la patience ; faire la paix une fois par jour', async () => {
+  const TV = M.talk_vary, NP = M.npc_patience, I = M.interact_npc || await import(SRC + 'interact_npc.js'), Hi = await import(SRC + 'npc_names.js');
+  const s = createWorldState(7); s.minute = 720; s.weather = 0; const bare = (o) => Object.assign({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, o);
+  const hero = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero; s.ext[hero] = bare({ inv: { bread: 2 } });
+  const mk = (o, e) => { const i = spawn(s, Object.assign({ gridX: 1, gridY: 0, faction: 1, hp: 40, maxHp: 40, ageLife: 3, bitFlags: FL.ALIVE | FL.CIVIL }, o)); s.ext[i] = bare(Object.assign({ op: 0, job: 'guard' }, e)); return i; };
+  const g = mk({}, {}), t = TV.smallTalk(s, g); assert(t.length > 20 && TV.smallTalk(s, g) === t && !s.wt?.tv, 'même instant, même réponse, rien de retenu : ' + t);
+  const day = new Set(); for (let k = 0; k < 40; k++) { s.minute = 480 + k * 14; day.add(TV.smallTalk(s, g)); } assert(day.size >= 6, 'varié au fil du jour : ' + day.size); s.minute = 720;
+  const sky = [1, 2, 3, 4].map((w) => { s.weather = w; return TV.skyOf(s); }); assert(sky.join() === 'fog,rain,storm,snow', 'temps de life.js (1 brume, 4 neige) : ' + sky);
+  s.weather = 4; const all = []; for (let k = 0; k < 60; k++) { s.day = 1 + k; all.push(TV.smallTalk(s, g)); } assert(all.some((l) => /neige/i.test(l)) && !all.some((l) => /brume|brouillard|ciel est clair/i.test(l)), 'neige : ni brume ni ciel clair'); s.day = 1; s.weather = 0;
+  assert(/ventre|pain/.test(TV.smallTalk(s, mk({ hunger: 200 }, {}))) && /fatigue|lit/.test(TV.smallTalk(s, mk({ fatigue: 220 }, {}))) && /tient|debout/.test(TV.smallTalk(s, mk({ hp: 9 }, {}))), 'faim, fatigue, blessure d\'abord');
+  let f = 0, m = 0; for (let k = 0; k < 60; k++) { const i = mk({ cold: 220 }, {}), l = TV.smallTalk(s, i), fem = !!Hi.personOf(s, i).sex; assert(!/\{/.test(l) && (!/gelé/.test(l) || /gelée /.test(l) === fem), 'accord avec lui : ' + l); if (/gelé/.test(l)) fem ? f++ : m++; } assert(f && m, 'les deux accords vus');
+  const hf = !!Hi.personOf(s, hero).sex; for (let k = 0; k < 40; k++) { const l = TV.smallTalk(s, mk({}, { op: 80 })); assert(!/bienvenu/.test(l) || /bienvenue ici/.test(l) === hf, 'accord avec le héros : ' + l); }
+  const L = I.npcChoices(s, g).map((c) => c.k); assert(L.includes('m_chat') && !L.some((k) => /^m_(share|rumor|help|dare|calm|peace)$/.test(k)) && L.includes('gift'), 'un verbe par geste : ' + L);
+  assert(NP.talkTurn.chat('m_chat') && NP.talkTurn.chat('m_peace'), 'la causette coûte de la patience (bouderie : elle disparaît)'); const c0 = getNpc(s, hero).copper; I.npcChoose(s, g, 'm_chat'); assert(getNpc(s, hero).copper === c0 && (s.ext[g].op | 0) === 0, 'causer ne rapporte ni cuivre ni avis');
+  const soft = mk({}, { op: -20, tmp: M.hero_traits.TEMPERS.findIndex((q) => q.k === 'gentle') }), hard = mk({}, { op: -40, tmp: M.hero_traits.TEMPERS.findIndex((q) => q.k === 'hot') });
+  assert(I.npcChoices(s, soft).some((c) => c.k === 'm_peace') && !I.npcChoices(s, mk({}, { op: -80 })).some((c) => c.k === 'm_peace'), 'brouille : on peut parler de paix, pas après un crime');
+  I.npcChoose(s, soft, 'm_peace'); const o1 = s.ext[soft].op; I.npcChoose(s, soft, 'm_peace'); I.npcChoose(s, hard, 'm_peace'); assert(o1 > -20 && o1 < 0 && s.ext[soft].op === o1 && s.ext[hard].op === -40, `une fois par jour ${o1}, le sanguin refuse des mots`);
+  const wt = s.wt; s.wt = null; I.npcChoose(s, soft, 'm_peace'); assert(s.ext[soft].op === o1, 'recharger la partie ne rouvre pas la question'); s.wt = wt;
+  s.day++; for (let k = 0; k < 9; k++) { I.npcChoose(s, soft, 'm_peace'); s.day++; } assert(s.ext[soft].op === 0, 'jamais au-dessus de zéro : l\'amitié se gagne autrement');
 });
 
-await test('Interactions enrichies : PNJ, animaux (pister/apaiser/offrir/effrayer) et mobs (jauger/distraire/intimider/parlementer)', async () => {
-  const IM = M.interact_more, s = createWorldState(7);
-  const hero = spawn(s, { gridX: 0, gridY: 0, hp: 60, maxHp: 60, copper: 40, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
-  s.ext[hero] = { perks: [], traits: [], inv: { bread: 2, meat: 2 }, gear: { weapon: 'sword_iron', armor: null }, spells: {}, points: 0 };
-  // PNJ
-  const npc = spawn(s, { gridX: 1, gridY: 0, hp: 40, maxHp: 40, hunger: 120, thirst: 100, bitFlags: FL.ALIVE | FL.CIVIL });
-  s.ext[npc] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, op: -10 };
-  const ch = IM.moreNpcChoices(s, npc, 'root').map((x) => x.k);
-  assert(ch.includes('m_chat') && ch.includes('m_share') && ch.includes('m_rumor') && ch.includes('m_calm'), 'choix PNJ enrichis présents');
-  const sh = IM.moreNpcChoose(s, npc, 'm_share');
-  assert(sh && sh.text && s.ext[hero].inv.bread === 1 && s.ext[npc].op === -2, 'partage de vivres réduit la faim et améliore la relation');
-  const cl = IM.moreNpcChoose(s, npc, 'm_calm');
-  assert(cl && s.ext[npc].op > -2, 'apaiser la tension augmente la relation');
-  // Animal
-  const wolf = spawn(s, { gridX: 2, gridY: 0, hp: 28, maxHp: 28, beastVar: 0, bitFlags: FL.ALIVE | FL.BEAST });
-  s.ext[wolf] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, kind: 'wolf', den: [10, 10] };
-  assert(IM.moreBeastChoices(s, wolf, 2).some((x) => x.k === 'b_shoo'), 'choix animal enrichis');
-  const tr = IM.moreBeastUse(s, hero, wolf, 'b_track');
-  assert(tr && tr.ok && tr.text.includes('Loup'), 'observer/pister bête');
-  const so = IM.moreBeastUse(s, hero, wolf, 'b_soothe');
-  assert(so && so.ok && s.ext[wolf].calm > s.tick, 'apaiser bête');
-  const sf = IM.moreBeastUse(s, hero, wolf, 'b_shoo');
-  assert(sf && sf.ok && (getNpc(s, wolf).bitFlags & FL.FLEE), 'effrayer bête sans combat + fuite');
-  // Mob hostile
-  const mob = spawn(s, { gridX: 3, gridY: 0, hp: 15, maxHp: 40, moral: 70, copper: 5, bitFlags: FL.ALIVE | FL.HOSTILE });
-  s.ext[mob] = { perks: [], traits: [], inv: {}, gear: { weapon: 'sword_iron', armor: null }, spells: {}, points: 0, kind: 'brigand', mobRole: 'raider' };
-  const act = IM.findMobAction(s, getNpc(s, hero));
-  assert(act && act.kind === 'mob' && act.menu.length === 4, 'action mob hostile trouvée avec 4 choix');
-  const gg = IM.useMob(s, hero, act, 'mob_gauge');
-  assert(gg.ok && gg.text.includes('15/40'), 'jauger mob révèle PV et état');
-  const ds = IM.useMob(s, hero, act, 'mob_distract');
-  assert(ds.ok && s.wt && s.wt.sense && s.wt.sense.sounds.length > 0, 'distraire mob émet un son dans npc_sense');
-  const pl = IM.useMob(s, hero, act, 'mob_parley');
-  assert(pl.ok && getNpc(s, hero).copper === 25 && !(getNpc(s, mob).bitFlags & FL.HOSTILE), 'parlementer paie le passage et calme le bandit');
-  setNpc(s, mob, { bitFlags: FL.ALIVE | FL.HOSTILE }); s.ext[mob].calm = 0;
-  const it = IM.useMob(s, hero, act, 'mob_intimidate');
-  assert(it.ok && (getNpc(s, mob).bitFlags & FL.FLEE), 'intimider un mob blessé le fait fuir');
+await test('Bêtes au bouton : sans vivres on attaque d\'abord, un cri chasse celle qui hésite, le bétail garde son calme, cueillir passe avant une bête qui passe', async () => {
+  const G = await import(SRC + 'gameplay.js'), B = M.interact_beast || await import(SRC + 'interact_beast.js'), IM = M.interact_more, Th = M.threat || await import(SRC + 'threat.js'), R = M.act_rank || await import(SRC + 'act_rank.js'), Bm = await import(SRC + 'beast_mood.js');
+  const s = createWorldState(777); s.minute = 720; s.tick = 400; s.blocked = () => false; const bare = (o) => Object.assign({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, o);
+  let x = -1, y = 0; for (let k = 0; k < 40000 && x < 0; k++) { const a = 10 + (k % 200), c = 10 + ((k / 200) | 0); if (M.grid.checkClearance(s.grid, a, c, 6)) { x = a; y = c; } } assert(x >= 0, 'clairière');
+  const p = spawn(s, { gridX: x, gridY: y, hp: 60, maxHp: 60, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = p; s.ext[p] = bare();
+  const beast = (dx, v, o, e) => { const i = spawn(s, Object.assign({ gridX: x + dx, gridY: y, faction: 3, hp: 30, maxHp: 30, beastVar: v, bitFlags: FL.BEAST | FL.ALIVE }, o)); s.ext[i] = bare(e); return i; };
+  const w = beast(2, 0, { hunger: 230 }, { grp: 5 }); assert(Th.isThreat(getNpc(s, w, {}), s, w), 'loup affamé : une menace');
+  const it = G.findInteraction(s); assert(it && it.idx === w && it.menu[0].k === 'attack' && it.menu.some((m) => m.k === 'shoo') && R.tierOf(it) === R.PRIO.attack, 'sans viande : Attaquer d\'abord (Guigui, 2026-12-17)');
+  const at = [getNpc(s, w).gridX, getNpc(s, w).gridY], r0 = B.useBeast(s, p, it, 'shoo'); assert(r0.ok && !(getNpc(s, w).bitFlags & FL.FLEE) && /recule pas/.test(r0.text), 'affamé, il ne cède pas : ' + r0.text);
+  setNpc(s, w, { hunger: 0 }); const mate = beast(4, 0, {}, { grp: 5 }); s.ext[w].grp = 5; assert(Bm.beastTemper(s, w, getNpc(s, w, {})) < 2, 'repu, à deux et de jour : il hésite');
+  const r1 = B.useBeast(s, p, G.findInteraction(s), 'shoo'), n = getNpc(s, w); assert(r1.ok && n.bitFlags & FL.FLEE && getNpc(s, mate).bitFlags & FL.FLEE && n.gridX === at[0] && n.gridY === at[1] && s.eco[w].st === 'flee', 'le cri : il détale avec les siens, sur ses pattes (aucune case écrite)');
+  for (const i of [w, mate]) setNpc(s, i, { gridX: x + 60 });
+  const cow = beast(1, 3, {}, { kind: 'cow', calm: 1e12 }), c = G.findInteraction(s); assert(!c || c.idx !== cow, 'vache, rien en poche : aucun bouton'); assert(!IM.canShoo(s, cow, 1) && s.ext[cow].calm === 1e12, 'le bétail garde son calme'); setNpc(s, cow, { gridX: x + 50 });
+  const b2 = beast(3, 2, {}, { grp: 9, den: [x + 40, y] }), L = [B.findBeastAction(s, getNpc(s, p, {})), { kind: 'env', sub: 'bush', dist: 1 }]; assert(!Th.isThreat(getNpc(s, b2, {}), s, b2) && L[0] && L[0].idx === b2, 'ours à distance : il ne menace pas');
+  assert(R.pickTop(L).kind === 'env', 'un buisson sous la main passe avant une bête qui ne fait que passer');
 });
 
-await test('Génération mobs : sécurité bourgs, eau profonde, jour/nuit, rôles et caps', async () => {
-  const MS = M.mob_spawn, EW = M.elem_water, G = M.grid, ST = M.settlement;
-  const s = createWorldState(7); M.collide.installCollide(s, G.getCell);
-  const hero = spawn(s, { gridX: 120, gridY: 120, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = hero;
-  assert(MS.isNightHour(22 * 60) && MS.isNightHour(3 * 60) && !MS.isNightHour(12 * 60), 'détection jour/nuit');
-  const t0 = ST.SETTLEMENTS[0];
-  assert(MS.nearTownSafe(t0.x, t0.y) && !MS.isValidMobSpot(s, t0.x, t0.y, 1.7, false), 'jamais de spawn hostile dans un bourg');
-  // Eau profonde rejetée
-  let deep = null;
-  for (let y = -90; y <= 90 && !deep; y++) for (let x = -90; x <= 90 && !deep; x++) {
-    if (EW.waterDepthAt(s, x, y) > 1.2 && !MS.nearTownSafe(x, y)) deep = [x, y];
+await test('Bouton du contexte : chaque genre trouvé a son geste et son rang ; réserve de bois, chantier, panneau planté', async () => {
+  const G = await import(SRC + 'gameplay.js'), R = await import(SRC + 'act_rank.js'), W = await import(SRC + 'interact.js'), Sg = await import(SRC + 'signpost.js'), Bw = await import(SRC + 'build_world.js'), run = await src('gameplay'), rank = await src('act_rank');
+  const inter = run.slice(run.indexOf('export function interact(')), from = [...run.matchAll(/from '\.\/(\w+)\.js'/g)].map((m) => m[1]), kinds = new Map(); // tous les modules que le bouton interroge
+  for (const f of [...new Set(from)]) for (const m of String(await src(f)).matchAll(/\{ kind: '(\w+)',[^{}\n]*label[:,]/g)) kinds.set(m[1], f);
+  for (const k of ['chest', 'door', 'rest', 'store', 'site', 'grave', 'sign', 'well']) assert(kinds.has(k), 'genre lu dans le code : ' + k + ' / ' + [...kinds.keys()]);
+  const dead = [...kinds].filter(([k]) => !new RegExp(`kind === '${k}'|[(|]${k}[|)]`).test(inter)); assert(!dead.length, 'bouton sans geste : ' + dead.join(' · '));
+  assert(!/mob_|useMob|findMobAction/.test(run + (await src('interact')) + (await src('interact_more'))) && R.tierOf({ kind: 'store' }) === R.PRIO.use && R.tierOf({ kind: 'site' }) === R.PRIO.use && /store: 1, site: 1/.test(rank), 'plus de bouton mort sur un brigand ; réserve et chantier au rang de « se servir »');
+  const s = createWorldState(7); s.minute = 600; s.blocked = () => false; const T0 = (await import(SRC + 'settlement.js')).SETTLEMENTS[0], bare = () => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+  let c = null; for (let r = 60; r < 200 && !c; r += 7) for (let a = 0; a < 6.28 && !c; a += 0.3) { const x = Math.round(T0.x + Math.cos(a) * r), y = Math.round(T0.y + Math.sin(a) * r); if (M.grid.checkClearance(s.grid, x, y, 4)) c = [x, y]; } assert(c, 'une clairière');
+  const p = spawn(s, { gridX: c[0], gridY: c[1], hp: 60, maxHp: 60, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = p; s.ext[p] = bare();
+  const put = (k, dx) => { const r = M.building.placeModule(s, p, k, c[0] + dx, c[1], { free: true }); assert(r.ok, k + ' posé'); return s.structures[r.sidx - 1]; };
+  const wp = put('wood_pile', 1), i1 = G.findInteraction(s); assert(i1 && i1.kind === 'store' && !i1.menu, 'réserve de bois : ' + JSON.stringify(i1)); const t1 = G.interact(s, null, i1); assert(/1 bûche/.test(t1) && s.ext[p].inv.log === 1 && wp.logs === 3, 'on y prend une bûche : ' + t1); wp.taken = true;
+  setNpc(s, p, { gridX: c[0] - 2 }); const sp = put('signpost', -3), i2 = G.findInteraction(s); assert(i2 && i2.kind === 'sign' && i2.menu.length && Sg.signposts().every((g) => g.st === undefined), 'panneau planté : lu comme les autres, ' + (i2 && i2.kind)); const t2 = G.interact(s, null, Object.assign({}, i2, { opt: i2.menu[0].k })); assert(/^Cap /.test(t2) && s.settings.wp, 'il donne un cap : ' + t2); sp.taken = true; assert(!Sg.findSignpost(s, getNpc(s, p, {})), 'arraché, il ne se lit plus');
+  setNpc(s, p, { gridX: c[0] + 3 }); M.climate.worldOf(s); Bw.bldOf(s).sites.push({ id: 77, kind: 'well', x: c[0] + 4, y: c[1], tid: T0.id, p: 0 }); const i3 = G.findInteraction(s); assert(i3 && i3.kind === 'site' && i3.id === 77 && !i3.menu, 'chantier : ' + JSON.stringify(i3)); const t3 = G.interact(s, null, i3); assert(/chantier avance/.test(t3) && Bw.siteOf ? Bw.bldOf(s).sites[0].p === 1 : true, 'une heure d\'ouvrage : ' + t3);
+});
+
+
+await test('Lits : chacun le sien, on y va à pied ; le héros dort chez lui, loue à l\'auberge, est refusé chez autrui ; s\'allonger laisse un état propre', async () => {
+  const BL = M.bed_life, I = M.interiors, RU = M.room_use || await import(SRC + 'room_use.js'), NS = M.npc_sense, OU = M.obj_use || await import(SRC + 'obj_use.js'), OW = M.owner || await import(SRC + 'owner.js'), GP = await import(SRC + 'gameplay.js');
+  const SC = M.sim_core || await import(SRC + 'sim_core.js'), NR = M.npc_routine || await import(SRC + 'npc_routine.js'), BK = M.barracks || await import(SRC + 'barracks.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const h = s.playerIdx, at = (i) => { const n = getNpc(s, i, {}); return [n.gridX, n.gridY]; }, asleep = (i) => !!(getNpc(s, i, {}).bitFlags & FL.ASLEEP);
+  // un lit chacun dans son foyer ; au dortoir, la couchette de la chambrée
+  let rm = null, who = -1, double = 0, units = 0;
+  for (const r of I.ROOMS) {
+    const L = OW.residents(s, r.id), beds = I.roomSpots(r, 'bed').map(String), got = L.map((i) => BL.ownBed(s, i, r)).filter((b) => b && b.length).map(String);
+    if (r.type === 'barracks') { for (const i of L) { const b = BK.bunkFor(s, i, r); if (b) { units++; assert(String(BL.ownBed(s, i, r)) === String(b), 'le soldat garde sa couchette'); } } continue; }
+    if (r.type === 'prison') continue;
+    assert(got.every((b) => beds.includes(b)), 'de vrais lits ' + r.type); double += got.length - new Set(got).size;
+    if (!rm && r.type === 'house' && got.length && r.items.some((q) => q.use === 'chest')) { rm = r; who = L[0]; }
   }
-  assert(deep && !MS.isValidMobSpot(s, deep[0], deep[1], 1.7, false), 'jamais de spawn mob en eau profonde (> 0,5 * hauteur corps)');
-  s.minute = 23 * 60; s.day = 2;
-  const n1 = MS.stepMobSpawn(s, 1);
-  assert(n1 >= 0 && n1 <= MS.MOB_CFG.maxPerCycle, 'renouvellement nocturne borné par maxPerCycle (' + n1 + ')');
-  const cnt = MS.mobCounts(s);
-  assert(cnt.wolf <= MS.MOB_CFG.caps.wolf && cnt.bandit <= MS.MOB_CFG.caps.bandit && cnt.ghoul <= MS.MOB_CFG.caps.ghoul, 'effectifs sous les plafonds MOB_CFG.caps');
-});
-
-await test('Lits héros & PNJ avec maison : dormir/sieste/allongé pour le héros, coucher nocturne et réveil matin/bruit pour les PNJ', async () => {
-  const BL = M.bed_life, IN = M.interiors, RU = M.room_use || await import(SRC + 'room_use.js'), NS = M.npc_sense, G = M.grid, SC = M.sim_core || await import(SRC + 'sim_core.js'), NL = M.npc_look || await import(SRC + 'npc_look.js');
-  const s = createWorldState(7); M.collide.installCollide(s, G.getCell);
-  SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
-  const hero = s.playerIdx;
-  // Trouve un PNJ civil possédant une maison avec au moins un lit
-  let owner = -1, rm = null, bed = null;
-  for (let i = 0; i < s.npcCount; i++) {
-    if (i === hero) continue;
-    const e = s.ext[i]; if (!e || !e.house || !(getNpc(s, i).bitFlags & FL.CIVIL)) continue;
-    if (NL.npcRole(getNpc(s, i), e) === 'guard') continue;
-    const r = IN.roomAt(e.house[0], e.house[1]);
-    const b = r && BL.homeBedFor(s, i, r);
-    if (b) { owner = i; rm = r; bed = b; break; }
-  }
-  assert(owner >= 0 && rm && bed, 'PNJ avec maison et lit attitré trouvé');
-  // Nuit : le PNJ ayant une maison va dormir dans son lit et récupère sa fatigue
-  s.minute = 23 * 60; s.tick = 100;
-  setNpc(s, owner, { gridX: rm.in[0], gridY: rm.in[1], fatigue: 160, bitFlags: getNpc(s, owner).bitFlags & ~FL.ASLEEP });
-  const sleeping = BL.stepNpcBeds(s);
-  const onNight = getNpc(s, owner);
-  assert(sleeping >= 1 && onNight.gridX === bed[0] && onNight.gridY === bed[1] && (onNight.bitFlags & FL.ASLEEP), 'PNJ avec maison couché dans son lit la nuit');
-  s.tick = 110; BL.stepNpcBeds(s);
-  assert(getNpc(s, owner).fatigue < 160, 'fatigue du PNJ réduite pendant le sommeil dans son lit');
-  // Bruit fort via npc_sense réveille le PNJ couché
-  NS.emitSound(s, bed[0] + 1, bed[1], 10, 'shout', hero);
-  BL.stepNpcBeds(s);
-  assert(!(getNpc(s, owner).bitFlags & FL.ASLEEP), 'bruit fort réveille le PNJ endormi dans son lit');
-  // Matin : le PNJ quitte l'état endormi
-  setNpc(s, owner, { bitFlags: getNpc(s, owner).bitFlags | FL.ASLEEP });
-  s.minute = 8 * 60; s.tick = 300;
-  BL.stepNpcBeds(s);
-  assert(!(getNpc(s, owner).bitFlags & FL.ASLEEP), 'réveil propre le matin');
-  // Héros utilise le lit (menu, s'allonger, dormir) + lit construit
-  setNpc(s, owner, { gridX: rm.in[0], gridY: rm.in[1] });
-  setNpc(s, hero, { gridX: bed[0] + 1, gridY: bed[1], fatigue: 180, hp: 30, maxHp: 60, cold: 80 });
-  s.minute = 22 * 60;
-  const menu = BL.bedMenu(s);
-  assert(menu.length === 3 && menu.some((m) => m.k === 'lie') && menu.some((m) => m.k === 'nap'), 'menu du lit complet');
-  const lie = BL.useBed(s, hero, bed[0], bed[1], 'lie');
-  assert(lie.ok && getNpc(s, hero).gridX === bed[0] && getNpc(s, hero).gridY === bed[1] && (getNpc(s, hero).bitFlags & FL.ASLEEP), 'héros allongé sur le lit');
-  const slp = RU.useRoom(s, hero, { kind: 'room', sub: 'bed', rid: rm.id, x: bed[0], y: bed[1] }, 'sleep');
-  assert(slp.ok && getNpc(s, hero).fatigue === 0 && getNpc(s, hero).hp > 30 && getNpc(s, hero).cold === 0, 'dormir dans le lit restaure fatigue/vie/froid');
-  s.structures.push({ uid: 99999, kind: 'bed', x: bed[0] + 2, y: bed[1], broken: false });
-  setNpc(s, hero, { gridX: bed[0] + 1, gridY: bed[1] });
-  assert(BL.findBedStruct(s, getNpc(s, hero)) !== null, 'lit construit par le joueur détecté et utilisable');
+  assert(double === 0 && units > 0 && rm, 'jamais deux au même lit (' + double + '), soldats logés ' + units);
+  // le soir venu il rentre, marche case par case jusqu'à son lit et s'y endort ; un bruit le réveille à l'instant
+  const bed = BL.ownBed(s, who, rm), n0 = getNpc(s, who, {}); s.minute = 23 * 60 + 30; s.weather = 0;
+  for (let i = 0; i < s.npcCount; i++) if (i !== who && i !== h && I.roomAt(...at(i)) === rm) setNpc(s, i, { gridX: 5000 + i, gridY: 5000 }); // seul chez lui
+  setNpc(s, h, { gridX: rm.out[0] + rm.d[0] * 4, gridY: rm.out[1] + rm.d[1] * 4 }); setNpc(s, who, { gridX: rm.out[0], gridY: rm.out[1], bitFlags: n0.bitFlags & ~FL.ASLEEP, fatigue: 160 });
+  let jump = 0, was = at(who), t = 0; for (; t < 900 && !(asleep(who) && String(at(who)) === String(bed)); t++) { s.tick++; NR.stepNpcRoutines(s); const c = at(who); jump = Math.max(jump, Math.abs(c[0] - was[0]), Math.abs(c[1] - was[1])); was = c; }
+  assert(asleep(who) && String(at(who)) === String(bed) && jump <= 2, 'couché dans son lit en ' + t + ' pas, sans saut (' + jump + ' cases au plus : le seuil)');
+  NS.emitSound(s, bed[0] + 2, bed[1], 10, 'shout', h); assert(!asleep(who), 'un cri le réveille');
+  // le héros : refusé chez autrui sous ses yeux, sans bouger ; chez lui, le lit rend plus qu'une nuit par terre et il se relève à côté
+  const free = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => [bed[0] + x, bed[1] + y]).find((c) => I.roomAt(...c) === rm && !I.furnAt(...c));
+  setNpc(s, who, { gridX: rm.in[0], gridY: rm.in[1] }); s.minute = 22 * 60; setNpc(s, h, { gridX: free[0], gridY: free[1], fatigue: 180, hp: 30, maxHp: 60, hunger: 0, thirst: 0, copper: 50 });
+  const it = { kind: 'room', sub: 'bed', rid: rm.id, x: bed[0], y: bed[1] }, no = RU.useRoom(s, h, it, 'sleep');
+  assert(!no.ok && /pas ton lit/.test(no.text) && String(at(h)) === String(free) && s.minute === 22 * 60, 'refusé, sans bouger ni dormir (' + no.text + ')');
+  s.domains.push({ owner: h, room: rm.id }); assert(BL.bedMenu(s, rm).map((m) => m.k).join() === 'sleep,nap,lie', 'menu du lit');
+  s.combat = {}; assert(!RU.useRoom(s, h, it, 'sleep').ok && !OU.seatOf(s, h) && String(at(h)) === String(free), 'en combat : refusé, sans bouger'); s.combat = null;
+  const lie = RU.useRoom(s, h, it, 'lie'); assert(lie.ok && OU.seatOf(s, h)[1] === 1 && !asleep(h) && String(at(h)) === String(free) && OU.seatOf.thing(s, OU.seatOf(s, h)[0]).x === bed[0], 'allongé, éveillé');
+  const up = GP.findInteraction(s, getNpc(s, h, {})); assert(up && up.kind === 'use' && up.sub === 'up', 'le bouton propose de se lever'); assert(M.room_walk.pickSpot.busy(s, bed[0], bed[1]), 'personne ne s\'y couche en même temps');
+  setNpc(s, h, { gridX: rm.out[0], gridY: rm.out[1] }); OU.stepUse(s, 0); assert(!OU.seatOf(s, h) && !s.ext[h].bedAt && !asleep(h), 'un pas : debout, rien ne reste');
+  const CA = M.camp || await import(SRC + 'camp.js'), nap = (f) => { s.minute = 14 * 60; setNpc(s, h, { gridX: free[0], gridY: free[1], hp: 20, fatigue: 180, hunger: 0, thirst: 0, cold: 0 }); const q = f(); assert(q.ok && q.sleep === 180, 'sieste de 3 h'); return getNpc(s, h, {}).hp; };
+  const soft = nap(() => RU.useRoom(s, h, it, 'nap')), hard = nap(() => CA.sleepAt(s, h, null, 180)); assert(soft > hard && soft < 60, 'le lit repose mieux que le plancher (' + hard + ' -> ' + soft + ' PV)');
+  setNpc(s, h, { hp: 30, fatigue: 180, hunger: 0, thirst: 0 }); s.minute = 22 * 60; const z = RU.useRoom(s, h, it); assert(z.ok && z.sleep >= 420 && getNpc(s, h).fatigue < 60 && getNpc(s, h).hp >= 45 && String(at(h)) === String(free) && !OU.seatOf(s, h), 'une nuit au lit (' + getNpc(s, h).hp + ' PV, fatigue ' + getNpc(s, h).fatigue + ')');
+  // l'auberge : au comptoir ou dans ses lits, le même prix, payé à la caisse du bourg ; rien sans argent
+  const tv = I.ROOMS.find((r) => r.type === 'tavern'), T = s.w.eco.t[tv.town], c0 = T.c; s.minute = 22 * 60;
+  setNpc(s, h, { gridX: tv.in[0], gridY: tv.in[1], copper: 3, hunger: 0, thirst: 0 }); const bar = { kind: 'room', sub: 'bar', rid: tv.id, x: tv.x, y: tv.y };
+  assert(!RU.useRoom(s, h, bar, 'sleep').ok, 'pas un sou, pas de paillasse'); setNpc(s, h, { copper: 50 }); assert(RU.useRoom(s, h, bar, 'sleep').ok && getNpc(s, h).copper === 50 - BL.BED.rent && T.c !== c0, 'payé à l\'auberge');
 });
 // <<< tests dialogues-mobs-lits v22.3
-// >>> tests métiers réels v22.4 (arbres, rochers, carrés de terre Minecraft, autres métiers)
-await test('Métiers réels : bûcheron abat vraiment un arbre (PV -> souche 3D -> bois -> repousse)', async () => {
-  const { getCell, setCell } = await import(SRC + 'grid.js'), JW = await import(SRC + 'job_world.js'), WA = await import(SRC + 'work_act.js'), IE = await import(SRC + 'interact_env.js');
-  const s = createWorldState(101);
-  const lumber = spawn(s, { gridX: 40, gridY: 40, faction: 1, bitFlags: FL.ALIVE | FL.CIVIL });
-  s.ext[lumber] = { perks: [], traits: [], inv: {}, work: [40, 40], job: 'logger' };
-  const OCC = 1 << 20;
-  setCell(s.grid, 41, 40, (OCC | (2 << 10)) >>> 0);
-  const tgt = JW.findJobTarget(s, lumber, 'logger', 40, 40);
-  assert(tgt && tgt.kind === 'chop' && tgt.tx === 41 && tgt.ty === 40, 'bûcheron cible le vrai arbre debout');
-  const st = WA.startWork(s, lumber, 'chop', 41, 40);
-  assert(st.ok && WA.activeWork(s, lumber).stage === 'notch', 'démarre abattage (notch)');
-  let done = false;
-  for (let k = 0; k < 50 && !done; k++) { s.tick++; const r = WA.stepWork(s, lumber, 0.15); if (r.done) done = true; }
-  assert(done, 'abattage terminé');
-  const hits = s.events.filter((e) => e.t === 'res_hit' && e.kind === 'tree' && e.x === 41 && e.y === 40);
-  assert(hits.length === 3 && hits[0].hp === 2 && hits[1].hp === 1 && hits[2].hp === 0, 'coups de hache décrémentent les PV (2->1->0)');
-  const vAfter = getCell(s.grid, 41, 40);
-  assert(!(vAfter & OCC) && (((vAfter >> 10) & 3) === 0), 'tronc et collision retirés de la grille');
-  assert(s.cut && s.cut['41,40'] && s.cut['41,40'][0] === 'tree' && s.cut['41,40'][2] === s.day + 5, 'souche réelle enregistrée dans s.cut avec repousse J+5');
-  assert((s.ext[lumber].inv.wood | 0) >= 2, 'bois réellement produit dans inventaire');
-  assert(s.events.some((e) => e.t === 'placed' && e.kind === 'harvest' && e.sub === 'tree' && e.x === 41 && e.y === 40), 'événement placed/harvest émis pour chute 3D & resync');
-  s.day += 5; const reg = IE.useEnv.regrow(s);
-  assert(reg >= 1 && !s.cut['41,40'] && (getCell(s.grid, 41, 40) & OCC) && (((getCell(s.grid, 41, 40) >> 10) & 3) === 2), 'arbre repoussé à J+5');
-});
-await test('Métiers réels : mineur casse vraiment un rocher et un filon (PV -> gravats -> minerai -> régénération)', async () => {
-  const { getCell, setCell } = await import(SRC + 'grid.js'), JW = await import(SRC + 'job_world.js'), WA = await import(SRC + 'work_act.js'), IE = await import(SRC + 'interact_env.js');
-  const s = createWorldState(202);
-  const miner = spawn(s, { gridX: 50, gridY: 50, faction: 1, bitFlags: FL.ALIVE | FL.CIVIL });
-  s.ext[miner] = { perks: [], traits: [], inv: {}, work: [50, 50], job: 'miner' };
-  setCell(s.grid, 51, 50, 3);
-  setCell(s.grid, 50, 51, 6);
-  const tgt = JW.findJobTarget(s, miner, 'miner', 50, 50);
-  assert(tgt && tgt.kind === 'mine' && tgt.tx === 50 && tgt.ty === 51, 'mineur priorise le filon (surf=6)');
-  assert(WA.startWork(s, miner, 'mine', 51, 50).ok, 'mineur peut aussi casser un vrai rocher (surf=3)');
-  let done = false;
-  for (let k = 0; k < 40 && !done; k++) { s.tick++; if (WA.stepWork(s, miner, 0.15).done) done = true; }
-  assert(done && (getCell(s.grid, 51, 50) & 15) === 1, 'rocher réellement cassé sur la grille');
-  assert(s.events.filter((e) => e.t === 'res_hit' && e.kind === 'rock').length === 2, 'coups de pioche émettent res_hit');
-  assert(s.cut && s.cut['51,50'] && s.cut['51,50'][0] === 'rubble' && s.cut['51,50'][2] === s.day + 8, 'gravats enregistrés avec régénération J+8');
-  assert((s.ext[miner].inv.stone | 0) >= 2, 'pierre réellement produite');
-  s.day += 8; const reg = IE.useEnv.regrow(s);
-  assert(reg >= 1 && !s.cut['51,50'] && (getCell(s.grid, 51, 50) & 15) === 3, 'rocher régénéré à J+8');
-});
-await test('Métiers réels : fermier & carrés de terre façon Minecraft (0->1->2->3 -> récolte -> 0)', async () => {
-  const { getCell, setCell } = await import(SRC + 'grid.js'), JW = await import(SRC + 'job_world.js'), WA = await import(SRC + 'work_act.js');
-  const s = createWorldState(303);
-  const added = JW.initTownFields(s);
-  assert(added >= 40 && s.fields.length === added, 'grilles de carrés de terre initialisées sur les fermes du monde : ' + added);
-  assert(JW.initTownFields(s) === 0, 'initTownFields est idempotent');
-  const farmer = spawn(s, { gridX: 60, gridY: 60, faction: 1, bitFlags: FL.ALIVE | FL.CIVIL });
-  s.ext[farmer] = { perks: [], traits: [], inv: { wheat_seed: 3 }, work: [60, 60], job: 'farmer' };
-  setCell(s.grid, 61, 60, 0);
-  assert(WA.startWork(s, farmer, 'farm', 61, 60).ok, 'démarre le labour');
-  for (let k = 0; k < 20; k++) { s.tick++; if (WA.stepWork(s, farmer, 0.15).done) break; }
-  const f = s.fields.find((q) => q.x === 61 && q.y === 60);
-  assert(f && JW.fieldStage4(f) === 0 && (getCell(s.grid, 61, 60) & 15) === 5, 'carré labouré stade 0');
-  assert(WA.startWork(s, farmer, 'farm', 61, 60).ok, 'démarre le semis');
-  for (let k = 0; k < 20; k++) { s.tick++; if (WA.stepWork(s, farmer, 0.15).done) break; }
-  assert(f.crop === 0 && JW.fieldStage4(f) === 1, 'semé -> stade 1 (pousses)');
-  s.season = 0; s.weather = 0; const st0 = f.stage; JW.stepFieldGrowth(s, 1); const dryDelta = f.stage - st0;
-  s.weather = 2; const st1 = f.stage; JW.stepFieldGrowth(s, 1); const rainDelta = f.stage - st1;
-  assert(rainDelta > dryDelta && dryDelta > 0, 'pluie accélère la pousse du blé');
-  let saw2 = false;
-  for (let m = 0; m < 700 && JW.fieldStage4(f) < 3; m++) { JW.stepFieldGrowth(s, 1); if (JW.fieldStage4(f) === 2) saw2 = true; }
-  assert(saw2 && JW.fieldStage4(f) === 3 && f.stage >= 1, 'croissance complète 1 -> 2 -> 3 (mûr)');
-  assert(WA.startWork(s, farmer, 'farm', 61, 60).ok, 'démarre la récolte');
-  for (let k = 0; k < 20; k++) { s.tick++; if (WA.stepWork(s, farmer, 0.15).done) break; }
-  assert(JW.fieldStage4(f) === 0 && f.crop === null && (s.ext[farmer].inv.wheat | 0) >= 1, 'blé récolté et carré remis à stade 0');
-});
-await test('Métiers réels : intégrité work_act et tous les autres métiers (pêcheur, herboriste, forgeron, boulanger, pilotage PNJ)', async () => {
-  const { getCell, setCell } = await import(SRC + 'grid.js'), JW = await import(SRC + 'job_world.js'), WA = await import(SRC + 'work_act.js');
-  const s = createWorldState(404);
-  const npc = spawn(s, { gridX: 70, gridY: 70, faction: 1, bitFlags: FL.ALIVE | FL.CIVIL });
-  s.ext[npc] = { perks: [], traits: [], inv: {}, work: [70, 70], wf: [71, 70] };
-  setCell(s.grid, 71, 70, 4);
-  const tf = JW.findJobTarget(s, npc, 'fisher', 70, 70);
-  assert(tf && tf.kind === 'fish' && tf.tx === 71 && tf.ty === 70, 'pêcheur cible vraie case eau');
-  assert(WA.startWork(s, npc, 'fish', 71, 70).ok, 'work_act fish démarre sur eau');
-  WA.stopWork(s, npc);
-  setCell(s.grid, 69, 70, (1 << 10) >>> 0);
-  const th = JW.findJobTarget(s, npc, 'herbalist', 70, 70);
-  assert(th && th.kind === 'forage' && th.tx === 69 && th.ty === 70, 'herboriste cible vrai buisson');
-  assert(WA.startWork(s, npc, 'forage', 69, 70).ok, 'work_act forage démarre');
-  for (let k = 0; k < 20; k++) { s.tick++; if (WA.stepWork(s, npc, 0.15).done) break; }
-  assert(s.cut && s.cut['69,70'] && s.cut['69,70'][0] === 'bush' && (s.ext[npc].inv.herb | 0) >= 2, 'buisson réellement cueilli par herboriste');
-  for (const [tr, good] of [['smith', 'tool'], ['baker', 'bread'], ['carpenter', 'plank'], ['merchant', 'cloth'], ['innkeeper', 'ale']]) {
-    const ts = JW.findJobTarget(s, npc, tr, 70, 70);
-    assert(ts && ts.kind === 'station' && ts.good === good, 'métier ' + tr + ' lié à son poste (' + good + ')');
+// >>> tests monde de Grok harmonisé v22.6 : faune au registre, blé des fermes, métiers sur leur objet, chantiers des bourgs
+await test('Faune dense, toute au registre : chaque bête et chaque brigand a son groupe et sa fiche, aucun en ville ; plus de proies que de chasseurs', async () => {
+  const C = await import(SRC + 'sim_core.js'), { townAt } = M.settlement;
+  for (const sd of [7, 99]) {
+    const s = createWorldState(sd); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+    const R = s.w.cz.g; let prey = 0, hunt = 0, wild = 0;
+    for (let i = 0; i < s.npcCount; i++) {
+      const n = getNpc(s, i), e = s.ext[i] || {}; if (!(n.bitFlags & FL.ALIVE)) continue; assert(n.entityId === i + 1, 'numéro d\'être = rang + 1 : ' + i + ' / ' + n.entityId);
+      if (!(n.bitFlags & (FL.BEAST | FL.HOSTILE)) || e.tamed || e.site !== undefined || (n.bitFlags & FL.BEAST && /^(pig|goat|sheep|horse|cow|chicken)$/.test(e.kind || ''))) continue;
+      const c = M.causes.causeOf(s, i); if (e.grp === undefined) continue; wild++;
+      assert(R[e.grp] && c && c.line.length > 20, 'sans raison d\'être : ' + i + ' ' + (e.kind || n.beastVar)); assert(e.mobRole === undefined && e.lair === undefined, 'plus de repaire hors du registre');
+      if (n.bitFlags & FL.BEAST) { if (/^(stag|roe|chamois|boar)$/.test(e.kind || ['wolf', 'boar', 'bear', 'stag'][n.beastVar & 3])) prey++; else hunt++; }
+    }
+    assert(wild >= 200 && prey > hunt * 2, `graine ${sd} : ${wild} au registre, ${prey} proies pour ${hunt} chasseurs`);
+    assert(C.worldCheck(s) === '', C.worldCheck(s)); setNpc(s, 5, { entityId: 4242 }); assert(/numéro/.test(C.worldCheck(s)), 'worldCheck voit un être mal numéroté');
   }
-  assert(WA.startWork(s, npc, 'station', 71, 70, { good: 'tool' }).ok, 'station de forge démarre');
-  for (let k = 0; k < 25; k++) { s.tick++; if (WA.stepWork(s, npc, 0.15).done) break; }
-  assert(s.events.some((e) => e.t === 'work_station' && e.good === 'tool'), 'cycle artisanat réellement complété');
-  const OCC = 1 << 20; setCell(s.grid, 70, 71, (OCC | (2 << 10)) >>> 0);
-  s.ext[npc].job = 'logger'; s.rt = []; s.rt[npc] = { act: 'work', hx: 70, hy: 70, tx: 70, ty: 70 };
-  s.tick = 20; const started = JW.stepJobWorld(s, 0);
-  assert(started >= 1 && WA.activeWork(s, npc) && WA.activeWork(s, npc).kind === 'chop', 'stepJobWorld lance automatiquement le bûcheron sur le vrai arbre');
 });
-// <<< tests métiers réels v22.4
-// >>> tests construction complète & gouvernance Roi/Maire v22.4
-await test('Construction complète : catalogue 8 structures, coûts, collisions et portes/portails ouvrables', async () => {
-  const BW = await import(SRC + 'build_world.js'), CB = await import(SRC + 'craft_book.js');
-  const COL = await import(SRC + 'collide.js'), COMB = await import(SRC + 'combat.js');
-  const { getCell, setCell } = await import(SRC + 'grid.js');
-  const kinds = ['castle_wall', 'castle_gate', 'house', 'well', 'wood_pile', 'signpost', 'road', 'door'];
-  for (const k of kinds) {
-    assert(BW.BUILD_CATALOG[k], 'catalogue contient ' + k);
-    assert(CB.recipeBook().some((r) => r.id === k && r.cat === 'build'), 'recette Construction présente pour ' + k);
-  }
-  const s = createWorldState(505); COL.installCollide(s, getCell);
-  const hero = spawn(s, { gridX: 40, gridY: 40, faction: 0, bitFlags: FL.ALIVE });
-  s.playerIdx = hero;
-  s.ext[hero] = { perks: [], traits: [], inv: { stone_block: 40, plank: 40, ingot_iron: 10, log: 15, stone: 10 }, gear: { weapon: 'fists', armor: null } };
-  // Sans matériaux -> refus
-  const broke = spawn(s, { gridX: 40, gridY: 39, faction: 0, bitFlags: FL.ALIVE });
-  s.ext[broke] = { perks: [], traits: [], inv: {} };
-  setCell(s.grid, 42, 40, 1);
-  assert(!BW.buildNow(s, broke, 'castle_wall', 42, 40).ok, 'refus sans matériaux');
-  // Construction de chaque type sur cases libres
-  let cx = 42;
-  for (const k of kinds) {
-    setCell(s.grid, cx, 40, 1);
-    const r = BW.buildNow(s, hero, k, cx, 40, { text: k === 'signpost' ? 'Nord : Brumeval' : '' });
-    assert(r.ok && r.st && r.st.kind === k, 'joueur bâtit ' + k);
-    cx += 2;
-  }
-  assert(COL.solidAt(s, 42, 40), 'mur du château bloque le passage');
-  assert(!COL.solidAt(s, 52, 40), 'panneau ne bloque pas le passage');
-  assert(!COL.solidAt(s, 54, 40) && (getCell(s.grid, 54, 40) & 15) === 2, 'route pavée traversable et surface=2');
-  // Portail & porte ouvrables/fermables
-  assert(COL.solidAt(s, 44, 40), 'portail fermé bloque');
-  const openGate = COMB.resolveDoorAction(s, hero, 44, 40, 'open');
-  assert(openGate.ok && openGate.open && !COL.solidAt(s, 44, 40), 'portail ouvert devient traversable');
-  const openDoor = COMB.resolveDoorAction(s, hero, 56, 40, 'open');
-  assert(openDoor.ok && openDoor.open && !COL.solidAt(s, 56, 40), 'porte ouverte devient traversable');
+await test('Partie v22.3 à v22.5 : bêtes hors registre adoptées ou reparties, parcelles et pans de mur semés retirés, ceux du héros gardés', async () => {
+  const C = await import(SRC + 'sim_core.js'), WA = M.wild_adopt, BW = M.build_world, FC = M.farm_crop, G = M.grid;
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+  const h = getNpc(s, s.playerIdx, {}), ids = [];
+  for (let k = 0; k < 90; k++) { const i = spawn(s, { gridX: h.gridX + 60 + k * 3, gridY: h.gridY + 200, faction: 3, beastVar: k & 3, hp: 20, maxHp: 20, bitFlags: FL.ALIVE | FL.BEAST }); setNpc(s, i, { entityId: 90000 + k }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, mobRole: 'wild', lair: 1 + (k >> 2), den: [h.gridX + 60 + k * 3, h.gridY + 200] }; ids.push(i); }
+  s.w.lairs = [[1, 0, 0, 0]]; s.w.jwInit = 1; const F = M.settlement.SETTLEMENTS.find((T) => T.farms && T.farms.length).farms[0], fx = Math.round(F.x), fy = Math.round(F.y);
+  for (let k = 0; k < 9; k++) s.fields.push({ x: fx + k % 3 - 1, y: fy + (k / 3 | 0) - 1, soil: 0, crop: 0, stage: 0.4, water: 0 }); s.fields.push({ x: h.gridX + 3, y: h.gridY, soil: 0, crop: 0, stage: 0.2, water: 0 });
+  const wall = M.building.placeModule(s, -1, 'castle_wall', h.gridX + 9, h.gridY + 9, { free: true }), mine = M.building.placeModule(s, s.playerIdx, 'castle_wall', h.gridX + 11, h.gridY + 9, { free: true }); s.structures[wall.sidx - 1].town = 0;
+  s.w.bld = { sites: [{ id: 1, kind: 'house', x: 1, y: 1, tid: 0, p: 0, max: 7 }], n: 1, built: 1, edicts: { 0: 'x' }, reg: { 0: {} } };
+  assert(WA.adoptStrays.any(s), 'partie reconnue'); s.simOn = false; C.installSim(s);
+  assert(!WA.adoptStrays.any(s) && !s.w.lairs && C.worldCheck(s) === '', 'plus rien hors du registre : ' + C.worldCheck(s));
+  let kept = 0, gone = 0; for (const i of ids) { const n = getNpc(s, i), e = s.ext[i]; if (n.bitFlags & FL.ALIVE) { kept++; assert(e.grp !== undefined && s.w.cz.g[e.grp] && n.entityId === i + 1, 'adoptée avec sa fiche'); } else gone++; }
+  assert(kept > 0 && kept + gone === 90, `${kept} adoptées, ${gone} reparties`);
+  assert(s.fields.length === 1 && s.fields[0].x === h.gridX + 3 && s.w.jwInit === undefined, 'la parcelle du héros reste seule');
+  assert(s.structures[wall.sidx - 1].taken && !(G.getCell(s.grid, h.gridX + 9, h.gridY + 9) & (1 << 20)) && !s.structures[mine.sidx - 1].taken && G.getCell(s.grid, h.gridX + 11, h.gridY + 9) & (1 << 20), 'le pan de mur semé s\'en va, celui du héros reste');
+  assert(s.w.bld.sites.length === 0 && !s.w.bld.reg && FC.sweepOldFields(s) === 0 && BW.sweepOldWorks(s) === 0, 'une seule fois');
 });
-await test('Construction PNJ : chantier créé -> avancement par maçon/charpentier -> structure réelle persistée', async () => {
-  const BW = await import(SRC + 'build_world.js');
-  const { getCell, setCell } = await import(SRC + 'grid.js');
-  const s = createWorldState(606);
-  const mason = spawn(s, { gridX: 60, gridY: 60, faction: 1, bitFlags: FL.ALIVE | FL.CIVIL });
-  s.ext[mason] = { perks: [], traits: [], inv: {}, job: 'mason', town: 0, work: [60, 60] };
-  setCell(s.grid, 61, 60, 1);
-  const st0 = BW.startBuildSite(s, 'house', 61, 60, { tid: 0, free: true, text: 'Maison neuve' });
-  assert(st0.ok && st0.site && BW.buildInfo(s, 61, 60) === st0.site, 'chantier créé sur case libre');
-  let finished = false;
-  for (let k = 1; k <= 12 && !finished; k++) {
-    s.tick = k * BW.BUILD_CFG.stepEvery;
-    BW.stepBuildSites(s);
-    if (!BW.buildInfo(s, 61, 60)) finished = true;
-  }
-  assert(finished, 'maçon PNJ achève réellement le chantier');
-  const built = s.structures.find((m) => m.kind === 'house' && m.x === 61 && m.y === 60 && !m.broken);
-  assert(built && built.town === 0 && (getCell(s.grid, 61, 60) & (1 << 20)), 'maison achevée, persistée et OCC mis à jour');
+await test('Blé des fermes : il pousse au rythme de la moisson de l\'économie, dans la moitié sans bêtes, et ne pèse rien dans la sauvegarde', async () => {
+  const FC = M.farm_crop, EC = M.economy, { townCell, TC, SETTLEMENTS } = M.settlement, L = FC.farmCrops();
+  assert(L.length >= 12 && L.length === SETTLEMENTS.reduce((a, T) => a + (T.farms || []).length, 0), 'chaque ferme a son blé : ' + L.length);
+  for (const C of L) { const F = SETTLEMENTS[C.t].farms[C.i]; for (const [x, y] of C.cells) { assert(townCell(x, y) === TC.FARM, 'dans le champ'); if (!F.twin) assert((x - F.x) * Math.cos(F.a) + (y - F.y) * Math.sin(F.a) > 0, 'du côté sans bêtes'); } }
+  const s = createWorldState(7); M.town_life.populateTowns(s); const C = L.find((q) => EC.townOf(s, q.t)), t = EC.townOf(s, C.t), seen = [];
+  for (const f of [0, 5, 25, 60, 100]) { t.f[C.i] = f; seen.push(FC.cropLook(s, C, 0)); }
+  assert(seen[0] === '' && seen[1] === 'prop_field_sprouts' && seen[2] === 'crop_stage1' && seen[3] === 'crop_stage2' && seen[4] === 'crop_stage3', seen.join(' '));
+  s.season = 1; assert(FC.cropStage(s, C) === 0 && FC.cropLook(s, C, 0) === '', 'l\'hiver, la terre est nue'); assert(s.fields.length === 0, 'rien n\'est écrit');
+  assert(/farmCrops/.test(await src('gfx_plots')) && !/hash2D\(x, y, \(s\.seed/.test(await src('gfx_plots')), 'le rendu lit la même liste');
 });
-await test('Gouvernance dynamique : Roi agrandit sa cité & Maire régule son village', async () => {
-  const CG = await import(SRC + 'civic_gov.js'), BW = await import(SRC + 'build_world.js');
-  const { SETTLEMENTS } = await import(SRC + 'settlement.js');
-  const s = createWorldState(707);
-  const kRes = CG.stepKingExpansion(s, true);
-  assert(kRes && kRes.ok && kRes.ruler === 'king' && kRes.site, 'Roi lance un chantier d\'agrandissement de la cité');
-  assert(CG.civicEdictAt(s, kRes.tid).includes('Édit royal'), 'édit royal lisible enregistré');
-  const village = SETTLEMENTS.find((t) => t.kind === 'village') || SETTLEMENTS[1];
-  const mRes = CG.stepMayorRegulation(s, village.id, true);
-  assert(mRes && mRes.ok && mRes.ruler === 'mayor' && mRes.focus, 'Maire régule son village et fixe une priorité métier');
-  assert(CG.civicEdictAt(s, village.id).includes('Édit du maire'), 'édit du maire lisible enregistré');
-  assert(BW.bldOf(s).sites.length >= 1 && BW.bldOf(s).reg[village.id].focus === mRes.focus, 'état de gouvernance et chantiers persistés dans s.w.bld');
+await test('Métiers sur leur objet : le bûcheron abat un arbre hors du bourg, le fermier avance dans son blé, le mineur ouvre la roche ; rien n\'est créé', async () => {
+  const JW = M.job_world, C = await import(SRC + 'sim_core.js'), G = M.grid, LV = M.livelihood, EC = M.economy, { townCell, TC } = M.settlement;
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+  const who = (tr) => { for (let i = 0; i < s.npcCount; i++) if (i !== s.playerIdx && LV.tradeOf(s, i) === tr && s.ext[i].work && JW.findJobTarget(s, i, tr)) return i; return -1; };
+  s.rt = s.rt || []; const run = (tr) => { // le héros à deux pas de l'ouvrier, une matinée de travail, minute par minute
+    const i = who(tr); assert(i >= 0, 'un ' + tr); const e = s.ext[i], [x, y] = e.work; setNpc(s, s.playerIdx, { gridX: x + 6, gridY: y + 6 }); setNpc(s, i, { gridX: x, gridY: y, bitFlags: FL.ALIVE | FL.CIVIL }); s.rt[i] = { act: 'work' };
+    s.events.length = 0; const seen = [], clips = new Set(); let one = null;
+    for (let m = 0; m < 200 && !s.events.some((v) => v.t === 'work_stop' && v.idx === i && v.reason === 'done'); m++) {
+      s.minute = 480 + m; s.tick += 10; JW.stepJobWorld(s, 1); const r = s.rt[i]; if (r.tx !== undefined && !r.go) setNpc(s, i, { gridX: r.tx, gridY: r.ty }); // il marche (npc_routine) : ici, d'un trait
+      const w = M.work_act.activeWork(s, i); if (w) { one = { ...w }; clips.add(w.clip); if (seen[seen.length - 1] !== w.stage) seen.push(w.stage); }
+    }
+    assert(one && s.events.some((v) => v.t === 'work_stop' && v.idx === i && v.reason === 'done'), tr + ' : ouvrage mené à bien ' + JSON.stringify(s.events.filter((v) => v.idx === i).slice(-3)));
+    return { i, seen: seen.join('>'), clips, one };
+  };
+  const g0 = JSON.stringify(EC.townOf(s, 0).g), inv = (i) => JSON.stringify(s.ext[i].inv);
+  const a = who('logger'), i0 = inv(a), L = run('logger'), v = G.getCell(s.grid, L.one.x, L.one.y);
+  assert(L.seen === 'notch>fell>split' && L.clips.has('chop') && ((v >> 10) & 3) !== 2 && townCell(L.one.x, L.one.y) <= TC.CLEAR, 'arbre abattu hors du bourg : ' + L.seen);
+  assert(inv(L.i) === i0 && JSON.stringify(EC.townOf(s, 0).g) === g0 && s.events.filter((q) => q.t === 'work_stage').every((q) => q.idx === L.i), 'ni bûche tombée du ciel, ni stock crédité deux fois');
+  const F = run('farmer'); assert(M.farm_crop.farmCrops().some((c) => c.cells.some((k) => k[0] === F.one.x && k[1] === F.one.y)) && /^(till|sow|tend|harvest)$/.test(F.seen), 'le fermier dans son blé : ' + F.seen);
+  const mi = who('miner'); if (mi >= 0) { const K = run('miner'), c = G.getCell(s.grid, K.one.x, K.one.y); assert(K.seen === 'chip>extract' && ((c & 15) === 3 || (c & 15) === 6), 'le filon s\'ouvre à l\'œil, la roche reste'); }
+  setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 }); JW.stepJobWorld(s, 1); assert(JW.stepJobWorld(s, 1) === 0, 'loin du héros : rien à calculer');
+  const f = JW.JOB_WORLD.day; s.wt.jobDay = { d: s.day, n: { [s.ext[a].town]: f } }; s.rt[a] = { act: 'work' }; const [ax, ay] = s.ext[a].work; setNpc(s, a, { gridX: ax, gridY: ay }); setNpc(s, s.playerIdx, { gridX: ax + 3, gridY: ay }); JW.stepJobWorld(s, 1); assert(!s.wt.workAct.has(a), 'pas plus de ' + f + ' arbres par bourg et par jour');
 });
-// <<< tests construction complète & gouvernance Roi/Maire v22.4
+await test('Vieille partie (v22.3 à v22.5) : le héros resté allongé se relève, la maison d\'une case est rendue en matériaux, chaque artisan retrouve son poste', async () => {
+  const C = await import(SRC + 'sim_core.js'), G = M.grid, mk = () => { const s = createWorldState(7); M.collide.installCollide(s, G.getCell); C.populateWorld(s, { name: 'Veilleur' }); return s; };
+  const s = mk(), h = s.playerIdx, e = s.ext[h], p = getNpc(s, h, {}); M.climate.worldOf(s);
+  e.bedAt = [1, 1]; e.chatDay = 3; setNpc(s, h, { bitFlags: p.bitFlags | FL.ASLEEP }); e.inv.house = 1; const pk = e.inv.plank | 0, sb = e.inv.stone_block | 0;
+  const at = [p.gridX + 6, p.gridY]; s.structures.push({ uid: 9001, kind: 'house', x: at[0], y: at[1], owner: h, hp: 360, max: 360, dt: 8 }); G.setCell(s.grid, at[0], at[1], G.getCell(s.grid, at[0], at[1]) | 1 << 20);
+  const L = []; for (let i = 0; i < s.npcCount && L.length < 6; i++) { const q = s.ext[i]; if (i !== h && q && q.wf && q.work && q.house && q.town !== undefined && q.site === undefined) { L.push([i, String(q.work), String(q.wf)]); q.wf = [900, 900]; q.work = [901, 900]; } }
+  assert(L.length === 6, 'six artisans'); s.ext[L[5][0]].house = [1, 2]; // celui-ci a changé de toit depuis
+  s.w.bld = { n: 1, sites: [{ id: 1, kind: 'road', x: 900, y: 900, tid: 0, p: 0 }], reg: { 0: {} } };
+  C.installSim(s);
+  assert(!e.bedAt && e.chatDay === undefined && !(getNpc(s, h, {}).bitFlags & FL.ASLEEP), 'debout, la partie reprend');
+  assert(e.inv.house === undefined && e.inv.plank === pk + 16 && e.inv.stone_block === sb + 8 && s.structures.every((o) => o.kind !== 'house' || o.taken) && !(G.getCell(s.grid, ...at) >> 20 & 1), 'une maison posée, une en sac : seize planches et huit pierres, la case est libre');
+  for (const [i, w, f] of L.slice(0, 5)) assert(String(s.ext[i].work) === w && String(s.ext[i].wf) === f, 'poste rendu à ' + i); assert(!s.ext[L[5][0]].work, 'qui a déménagé repart de chez lui');
+  const s2 = mk(); C.installSim(s2); const w0 = JSON.stringify(s2.ext.map((q) => q && q.work)); M.save_mend.mendOldSave(s2); assert(JSON.stringify(s2.ext.map((q) => q && q.work)) === w0, 'une partie neuve ne bouge pas');
+});
+await test('Gué dans une partie installée : le chemin et la table de combat le traversent encore ; la recrue sans pied n\'y est pas poussée', async () => {
+  const C = await import(SRC + 'sim_core.js'), EW = M.elem_water, G = M.grid, NP = M.npc_path || await import(SRC + 'npc_path.js'), CA = M.combat_ai || await import(SRC + 'combat_ai.js');
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); const h = s.playerIdx, wat = (x, y) => (G.getCell(s.grid, x, y) & 15) === 4;
+  let c = null; for (let y = -80; y <= 80 && !c; y++) for (let x = -80; x <= 80 && !c; x++) if (wat(x, y) && !s.blocked(x - 1, y) && !s.blocked(x - 2, y) && EW.waterDepthAt(s, x, y) <= 0.8 && EW.waterDepthAt(s, x, y) > 0.4) c = [x, y]; assert(c, 'une rive');
+  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, {}); if (Math.abs(n.gridX - c[0]) < 14 && Math.abs(n.gridY - c[1]) < 14) setNpc(s, i, { gridX: 3000 + i, gridY: 3000 }); }
+  setNpc(s, h, { gridX: c[0], gridY: c[1] }); const out = NP.findPath(s, h, c[0], c[1], c[0] - 2, c[1]), back = NP.findPath(s, h, c[0] - 2, c[1], c[0], c[1]);
+  assert(out.slice(-2).join() === [c[0] - 2, c[1]].join() && back.slice(-2).join() === c.join(), 'il en sort et y entre par le chemin : ' + back); setNpc(s, h, { gridX: c[0] - 1, gridY: c[1] }); assert(CA.reachable(s, h, 6).some(([x, y]) => wat(x, y)), 'le gué est sur la table de combat');
+  const pet = getNpc(s, h, {}), i = spawn(s, { gridX: c[0] - 1, gridY: c[1], hp: 20, maxHp: 20, faction: pet.faction, beastVar: 0, bitFlags: FL.ALIVE | FL.BEAST }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, kind: 'fox', tamed: h, follow: 1, small: 1 };
+  assert(EW.wadeLimit(s, i) < EW.waterDepthAt(s, c[0], c[1]) && M.collide.swapAfterStep(s, h, c[0], c[1]), 'le héros sort de l\'eau sur sa petite bête'); const n = getNpc(s, i, {}); assert(!wat(n.gridX, n.gridY) && n.gridX !== c[0] - 1, 'elle s\'écarte au sec : ' + [n.gridX, n.gridY]);
+});
+await test('Bourg vivant : la course d\'un habitant passe avant l\'ouvrage, le chantier attend qu\'on s\'écarte, l\'ouvrage du bourg est entretenu, le garde répond, aucune ruine ne casse le pas', async () => {
+  const C = await import(SRC + 'sim_core.js'), BW = M.build_world, JW = M.job_world, EC = M.economy, EN = M.entropy || await import(SRC + 'entropy.js'), IN = await import(SRC + 'interact_npc.js'), WD = await import(SRC + 'interact_ward.js'), RP = M.ruin_past || await import(SRC + 'ruin_past.js'), { SETTLEMENTS } = M.settlement;
+  for (const seed of [1, 14, 7]) assert(RP.ruinList(seed).length > 0, 'ruines de la graine ' + seed); // un gardien sans aucun mort à garder arrêtait le pas entier
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); const h = s.playerIdx;
+  // l'ouvrage et la course
+  const f = s.ext.findIndex((e, i) => e && i !== h && e.town === 1 && /farm|peasant/.test((M.livelihood || {}).tradeOf ? M.livelihood.tradeOf(s, i, getNpc(s, i, {}), e) : '')), n = f >= 0 && getNpc(s, f, {});
+  if (n) { setNpc(s, h, { gridX: n.gridX + 3, gridY: n.gridY }); s.minute = 600; s.rt = s.rt || []; s.rt[f] = { act: 'work', in: 0, tx: 5, ty: 6 }; s.mind[f] = { k: 'market' }; JW.stepJobWorld(s, 1); assert(s.rt[f].tx === 5 && s.rt[f].ty === 6 && !(s.wt.workAct && s.wt.workAct.has(f)), 'il va au marché : l\'ouvrage attend'); delete s.mind[f]; }
+  // le chantier où l'on se tient
+  const H = SETTLEMENTS.find((T) => BW.planWork(s, T)), t = EC.townOf(s, H.id); t.g[6] = 20; t.c = 9; const q = BW.openSite(s, H.id); q.p = 31; setNpc(s, h, { gridX: q.x, gridY: q.y, fatigue: 0, copper: 0 });
+  assert(!BW.helpSite(s, h, q.id).ok && getNpc(s, h).copper === 0 && !BW.advanceSite(s, q.id).done && BW.siteOf(s, H.id), 'personne n\'est emmuré dans le puits'); setNpc(s, h, { gridX: q.x + 1 }); assert(BW.advanceSite(s, q.id).done && !BW.siteOf(s, H.id), 'il s\'écarte : fini');
+  // la réserve du bourg ne pourrit pas comme un ouvrage abandonné du héros
+  const mk = (x, own, town) => { const r = M.building.placeModule(s, own, 'wood_pile', x, q.y + 40, { free: true }), st = s.structures[r.sidx - 1]; if (town !== undefined) st.town = town; return st; }, a = mk(q.x + 40, -1, H.id), b = mk(q.x + 44, h);
+  setNpc(s, h, { gridX: q.x - 200, gridY: q.y }); s.weather = 2; for (let d = 0; d < 40; d++) EN.stepEntropyDay(s); assert(!a.broken && b.broken, 'celle du bourg tient, celle qu\'on a laissée tombe');
+  // les phrases du guet arrivent jusqu'au garde
+  let g = -1, key = ''; for (let i = 0; i < s.npcCount && g < 0; i++) { if (i === h || !s.ext[i] || !(getNpc(s, i, {}).bitFlags & FL.ALIVE)) continue; const c = WD.wardChoices(s, i).find((o) => /^w_(perm|fund)$/.test(o.k)); if (c) { g = i; key = c.k; } }
+  assert(g >= 0 && IN.npcChoose(s, g, key).text, 'le garde répond à « ' + key + ' »');
+});
+await test('Nuit chez soi et à l\'auberge : on enjambe qui dort par terre, un lit par taverne, dormir une fois allongé, le détenu a sa paillasse, le garde réveillé le reste', async () => {
+  const C = await import(SRC + 'sim_core.js'), I = M.interiors, RU = M.room_use || await import(SRC + 'room_use.js'), RW = M.room_walk, BL = M.bed_life, NS = M.npc_sense, OU = M.obj_use || await import(SRC + 'obj_use.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); const h = s.playerIdx, off = (rm, keep = []) => { for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, {}); if (!keep.includes(i) && I.roomAt(n.gridX, n.gridY) === rm) setNpc(s, i, { gridX: 5000 + i, gridY: 5000 }); } };
+  const tv = I.ROOMS.filter((r) => r && /^(tavern|tavern_port|inn)$/.test(r.type)); assert(tv.length && tv.every((r) => ['bed', 'bar', 'hearth', 'seat'].every((u) => I.roomSpots(r, u).length)), 'chaque taverne : comptoir, âtre, siège et un lit à louer');
+  // un dormeur sur le seul passage
+  const rm = I.ROOMS.find((r) => r && r.type === 'cottage' && I.roomSpots(r, 'bed').length), bed = I.roomSpots(rm, 'bed')[0], nx = RW.nextStep(rm, rm.in[0], rm.in[1], bed[0], bed[1]), civ = []; for (let i = 0; i < s.npcCount && civ.length < 2; i++) if (i !== h && getNpc(s, i, {}).bitFlags & FL.CIVIL && getNpc(s, i, {}).bitFlags & FL.ALIVE) civ.push(i);
+  off(rm); const [a, b] = civ, act = getNpc(s, a, {}).bitFlags; setNpc(s, b, { gridX: nx[0], gridY: nx[1], bitFlags: getNpc(s, b, {}).bitFlags | FL.ASLEEP }); setNpc(s, a, { gridX: rm.in[0], gridY: rm.in[1], bitFlags: act & ~FL.ASLEEP });
+  s.rt = s.rt || []; const r = s.rt[a] = { act: 'sleep', in: 1, rw: { rid: rm.id, to: [...bed], use: 'bed', go: 1, t: s.tick } }; for (let k = 0; k < 60; k++) { s.tick++; RW.roomStay(s, a, getNpc(s, a, {}), r, 'sleep'); }
+  assert(String([getNpc(s, a).gridX, getNpc(s, a).gridY]) === String(bed) && String([getNpc(s, b).gridX, getNpc(s, b).gridY]) === String(nx), 'il enjambe le dormeur et atteint son lit');
+  // allongé, on peut encore choisir de dormir
+  off(rm); const side = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => [bed[0] + x, bed[1] + y]).find((c) => I.roomAt(...c) === rm && !I.furnAt(...c)); (s.ext[h].kl = s.ext[h].kl || []).push(rm.id);
+  s.minute = 14 * 60; setNpc(s, h, { gridX: side[0], gridY: side[1], fatigue: 150, hunger: 0, thirst: 0 }); const it = { kind: 'room', sub: 'bed', rid: rm.id, x: bed[0], y: bed[1] }; assert(RU.useRoom(s, h, it, 'lie').ok && RU.useRoom(s, h, it, 'nap').sleep === 180, 'allongé puis endormi'); OU.standUp(s, h);
+  // en cellule, sous l'œil du geôlier
+  const pr = I.ROOMS.find((q) => q && q.type === 'prison' && I.roomSpots(q, 'bed').length); if (pr) { off(pr); const pb = I.roomSpots(pr, 'bed')[0], c = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => [pb[0] + x, pb[1] + y]).find((k) => I.roomAt(...k) === pr && !I.furnAt(...k)); setNpc(s, h, { gridX: c[0], gridY: c[1] }); setNpc(s, a, { gridX: pr.in[0], gridY: pr.in[1], bitFlags: act & ~FL.ASLEEP }); s.minute = 23 * 60;
+    assert(!BL.useBed(s, h, pb[0], pb[1], 'lie').ok, 'visiteur : refusé'); const J = s.soc.jail; s.soc.jail = { rid: pr.id }; assert(BL.useBed(s, h, pb[0], pb[1], 'lie').ok, 'détenu : la paillasse est à lui'); s.soc.jail = J; OU.standUp(s, h); }
+  // le garde assoupi
+  s.wd.doze = s.wd.doze || {}; const g = b, at = getNpc(s, h, {}); setNpc(s, g, { gridX: at.gridX + 1, gridY: at.gridY, bitFlags: getNpc(s, g, {}).bitFlags | FL.ASLEEP }); s.wd.doze[g] = s.tick + 400; NS.emitSound(s, at.gridX, at.gridY, 12, 'shout', h); assert(!s.wd.doze[g] && !(getNpc(s, g, {}).bitFlags & FL.ASLEEP), 'un cri : debout pour de bon');
+  setNpc(s, g, { bitFlags: getNpc(s, g, {}).bitFlags | FL.ASLEEP }); s.ext[g].ko = s.tick + 400; const op = s.ext[g].op | 0; NS.emitSound(s, at.gridX, at.gridY, 12, 'shout', h); assert(getNpc(s, g, {}).bitFlags & FL.ASLEEP && (s.ext[g].op | 0) === op, 'assommé : aucun bruit ne le relève');
+});
+await test('Chantiers des bourgs : le dessein du maire creuse le puits du hameau, la caisse et les planches le paient, le héros aide, on y puise', async () => {
+  const BW = M.build_world, AM = M.ambition_mayor, W = M.wells, C = await import(SRC + 'sim_core.js'), EC = M.economy, { SETTLEMENTS } = M.settlement, I = await import(SRC + 'interact.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+  const H = SETTLEMENTS.find((T) => T.kind === 'hamlet' && !(T.props || []).some((p) => p.k === 'prop_well')); assert(H, 'un hameau sans puits');
+  const w = BW.planWork(s, H); assert(w && w.kind === 'well' && !s.blocked(w.x, w.y) && Math.hypot(w.x - H.x, w.y - H.y) <= H.r + 6, 'il lui faut un puits, sur une case libre');
+  const t = EC.townOf(s, H.id); t.g[6] = 0; assert(!BW.openSite(s, H.id) && BW.bldOf(s).sites.length === 0, 'sans planches, pas de chantier'); t.g[6] = 10;
+  const q = BW.openSite(s, H.id); assert(q && Math.abs(t.g[6] - 7) < 0.01 && !BW.openSite(s, H.id), 'trois planches sorties du stock, un chantier par bourg');
+  s.minute = 600; s.weather = 0; BW.stepBuildSites(s, 1); assert(q.p === 1, 'une heure de travail'); s.minute = 23 * 60; BW.stepBuildSites(s, 1); s.minute = 660; s.weather = 3; BW.stepBuildSites(s, 1); assert(q.p === 1, 'ni la nuit, ni sous l\'orage'); s.weather = 0;
+  const P = s.playerIdx; setNpc(s, P, { gridX: w.x + 1, gridY: w.y, fatigue: 0, copper: 0 }); const it = I.findWorldObject.all(s, getNpc(s, P)).find((o) => o.name === 'Chantier'); assert(it, 'Bâtir proposé au héros'); t.c = 5;
+  const r = I.useWorldObject(s, P, it); assert(r.ok && /avance/.test(r.text) && q.p === 2 && getNpc(s, P).copper === 1 && t.c === 4 && getNpc(s, P).fatigue > 0, 'une heure donnée, un cuivre de la caisse : ' + r.text);
+  const before = W.wellsAll(s).length; for (let k = 0; k < 40 && BW.siteOf(s, H.id); k++) { s.minute = 600; BW.stepBuildSites(s, 1); }
+  const L = W.wellsAll(s), nw = L[L.length - 1]; assert(L.length === before + 1 && nw.x === w.x && nw.town === H.id && W.wellsAll().length === before && W.levelOf(s, nw) === nw.cap, 'le puits est une vraie source');
+  assert(W.wellNear(s, H.x, H.y, 12) === nw && W.sourceFor(s, H.x, H.y).w === nw, 'les gens du hameau y vont'); assert(/puits/i.test((M.well_use || await import(SRC + 'well_use.js')).findWellAction(s, getNpc(s, P)).name), 'le héros s\'en sert comme des autres');
+  assert(BW.planWork(s, H) === null || BW.planWork(s, H).kind !== 'well', 'un seul puits'); const st = s.structures.find((o) => o.kind === 'well'); st.broken = true; assert(W.wellNear(s, H.x, H.y, 12) === null, 'détruit : on n\'y puise plus');
+  assert(/openSite\(s, o\.id\)/.test(await src('ambition_mayor')) && /openSite\(s, best\)/.test(await src('ambition_king')) && AM.MAIM.hamlet > 0, 'décidé par le dessein du maire et du roi, nulle part ailleurs');
+});
+// <<< tests monde de Grok harmonisé v22.6
 // >>> tests anti-collision corps au gabarit v22.4
 await test('Anti-collision corps : rayon limité à la structure réelle (porte, âge, espèce, indépendant de l\'équipement)', async () => {
   const BC = await import(SRC + 'body_col.js'), Co = await import(SRC + 'collide.js');
@@ -11868,163 +11763,63 @@ await test('Anti-collision corps : passage étroit sans blocage mutuel + PNJ au 
   for (let k = 0; k < 25; k++) BC.separateBodies(s2, pos2, [u, v], 2, 1 / 30);
   assert(Math.hypot(pos2[2] - pos2[0], pos2[3] - pos2[1]) >= ra + rb - 0.02, 'deux PNJ face-à-face dans un couloir étroit se séparent sans blocage');
   // PNJ couché au lit ou mort : non bloquant
-  const sleeper = spawn(s, { gridX: 20, gridY: 20, bitFlags: FL.ALIVE | FL.CIVIL | FL.ASLEEP });
-  s.ext[sleeper] = { bedAt: [20, 20] };
+  const [lx, ly] = M.interiors.roomSpots(M.interiors.ROOMS.find((q) => q.items.some((z) => z.use === 'bed')), 'bed')[0], sleeper = spawn(s, { gridX: lx, gridY: ly, bitFlags: FL.ALIVE | FL.CIVIL | FL.ASLEEP }); s.ext[sleeper] = {};
   const corpse = spawn(s, { gridX: 21, gridY: 20, bitFlags: FL.DEAD | FL.CIVIL });
   assert(!BC.isBodySolid(s, sleeper) && !BC.isBodySolid(s, corpse), 'PNJ au lit et mort ne sont pas solides');
-  assert(Co.occupantAt(s, 20, 20, a) < 0 && !Pa.occupied(s, 20, 20, a), 'PNJ couché au lit ne bloque pas le passage');
+  assert(Co.occupantAt(s, lx, ly, a) < 0 && !Pa.occupied(s, lx, ly, a), 'PNJ couché au lit ne bloque pas le passage');
   assert(Co.occupantAt(s, 21, 20, a) < 0 && !Pa.occupied(s, 21, 20, a), 'PNJ mort ne bloque pas le passage');
   assert(!BC.resolveBodyPair(s, a, sleeper, 40, 40, 40, 40, 1 / 60, out) && !BC.resolveBodyPair(s, a, corpse, 42, 40, 42, 40, 1 / 60, out), 'aucune poussée contre un PNJ au lit ou mort');
 });
 // <<< tests anti-collision corps au gabarit v22.4
 // >>> tests intérieurs adaptatifs v22.5
-await test('Intérieurs adaptatifs (7 types) : scaling richesse, grandeur du lieu et fréquentation (dimensions, mobilier, lits, éclairage)', async () => {
-  const RP = M.room_profile, PL = M.room_plan;
-  assert(!/three|document\.|window\./.test(await src('room_profile')), 'room_profile.js CORE pur');
-  assert(RP.PROFILE_KINDS.length === 7, '7 types canoniques');
-  const lowOpts = { wealth: 0.1, scale: 0.15, traffic: 0.1, placeKind: 'hamlet' };
-  const midOpts = { wealth: 0.5, scale: 0.55, traffic: 0.5, placeKind: 'town' };
-  const hiOpts = { wealth: 0.95, scale: 0.95, traffic: 0.95, placeKind: 'city' };
-  for (const kind of RP.PROFILE_KINDS) {
-    const r0 = { id: 900, x: 40, y: 40, type: kind, town: -1, col: 0, d: [0, 1] };
-    const pLow = RP.profileOf(r0, null, lowOpts);
-    const pMid = RP.profileOf(r0, null, midOpts);
-    const pHi = RP.profileOf(r0, null, hiOpts);
-    assert(pLow.kind === kind && pHi.kind === kind, 'type canonique ' + kind);
-    assert(pHi.w * pHi.dp > pLow.w * pLow.dp, kind + ' : surface croît (' + pLow.w + 'x' + pLow.dp + ' -> ' + pHi.w + 'x' + pHi.dp + ')');
-    assert(pHi.h > pLow.h && pMid.h >= pLow.h, kind + ' : hauteur croît (' + pLow.h + ' -> ' + pHi.h + ')');
-    assert(pHi.light > pLow.light && pHi.decorTier > pLow.decorTier, kind + ' : éclairage et richesse décor croissent');
-    assert(pHi.plan.length > pLow.plan.length, kind + ' : mobilier plus fourni (' + pLow.plan.length + ' -> ' + pHi.plan.length + ')');
-    const itemsHi = PL.planRoom({ ...r0, w: pHi.w, dp: pHi.dp }, 1, pHi);
-    const ks = new Set(itemsHi.map((it) => it.k));
-    if (kind === 'castle') assert(ks.has('throne_z5') && ks.has('int_bed') && ks.has('prop_brazier'), 'château : trône, lits, brasero');
-    if (kind === 'townhall') assert(ks.has('int_table_wood') && ks.has('int_bookshelf') && ks.has('int_chest'), 'mairie : table du conseil, archives, coffre');
-    if (kind === 'chapel') assert(ks.has('shrine_z1') && ks.has('int_bench') && ks.has('int_candelabra'), 'chapelle : autel, bancs, candélabres');
-    if (kind === 'forge') assert(itemsHi.filter((it) => it.use === 'forge').length >= 3, 'grande forge : double foyer/enclume');
-    if (kind === 'inn') assert(itemsHi.some((it) => it.use === 'bar') && itemsHi.filter((it) => it.use === 'bed').length >= 2, 'grande auberge : comptoir et lits');
-    if (kind === 'barracks') assert(itemsHi.filter((it) => it.use === 'bed').length >= 4 && ks.has('int_cupboard'), 'grande caserne : dortoir et râteliers');
-    if (kind === 'house') assert(itemsHi.filter((it) => it.use === 'bed').length >= 2 && ks.has('int_rug') && ks.has('int_bookshelf'), 'riche maison : lits, tapis, étagère');
-  }
-});
-await test('Intérieurs adaptatifs : zéro chevauchement meubles/murs et dégagement porte garanti (>= body_col 0,22 m)', async () => {
-  const RP = M.room_profile, PL = M.room_plan, I = M.interiors, BC = M.body_col;
-  assert(RP.DOOR_CLEAR_M >= BC.BODY_COL.humanAdult * 2, 'dégagement porte >= diamètre adulte body_col');
-  const presets = [
-    { wealth: 0.08, scale: 0.15, traffic: 0.1, placeKind: 'hamlet' },
-    { wealth: 0.5, scale: 0.6, traffic: 0.55, placeKind: 'town' },
-    { wealth: 0.95, scale: 0.95, traffic: 0.95, placeKind: 'city' }
-  ];
-  for (const kind of RP.PROFILE_KINDS) {
-    for (const opts of presets) {
-      const base = { id: 950, x: 50, y: 50, type: kind, town: -1, col: 0, d: [0, 1] };
-      const prof = RP.profileOf(base, null, opts);
-      const rm = { ...base, w: prof.w, dp: prof.dp, h: prof.h, profile: prof };
-      for (const mir of [-1, 1]) {
-        const items = PL.planRoom(rm, mir, prof);
-        const v = RP.validateLayout(rm, items, mir);
-        assert(v.ok, kind + ' mir=' + mir + ' grade=' + prof.grade + ' invalide : ' + v.errs.join(','));
-      }
-    }
-  }
+await test('Intérieurs selon le rang du bourg : un âtre par taverne, un coffre par forge et par maison, meubles en plus chez les riches, tout s\'atteint depuis la porte', async () => {
+  const I = M.interiors, P = M.room_plan, RP = M.room_profile, has = (r, u) => r.items.some((q) => q.use === u), by = (g) => ({ id: 900, x: 40, y: 40, type: 'manor', town: -1, col: 0, d: [0, 1], w: 5, dp: 4, grade: g });
+  assert(I.ROOMS.every((r) => r.h >= 2.5 && r.h <= 4 && r.grade >= 0 && r.grade <= 3 && RP.profileOf(r).grade === r.grade), 'grade, plafond et clarté sur chaque pièce');
   for (const r of I.ROOMS) {
-    assert(r.profile && r.h >= 2.5, 'profil attaché sur ROOM ' + r.id);
-    assert(!I.furnAt(r.in[0], r.in[1]) && !I.furnAt(r.in[0] - r.d[0], r.in[1] - r.d[1]), 'porte et case devant libres ROOM ' + r.id);
+    if (/^(tavern|tavern_port|inn)$/.test(r.type)) assert(has(r, 'hearth') && has(r, 'bar'), 'taverne : âtre et comptoir ' + r.id);
+    if (/^(smithy|house|cottage|manor|farm)$/.test(r.type)) assert(has(r, 'chest'), 'coffre ' + r.type + ' ' + r.id);
+    if (/^(house|manor|farm|cabin|cottage|shack|barracks)$/.test(r.type)) assert(has(r, 'bed'), 'un lit ' + r.type);
+    assert(!I.furnAt(r.in[0], r.in[1]) && !I.furnAt(r.in[0] - r.d[0], r.in[1] - r.d[1]), 'porte et case devant libres ' + r.id);
+    const seen = new Set([r.in + '']), q = [r.in]; while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = [x + dx, y + dy]; if (I.roomAt(...c) === r && !(I.furnAt(...c) && I.furnAt(...c).use) && !seen.has(c + '')) { seen.add(c + ''); q.push(c); } } }
+    for (const it of r.items) if (it.use && it.use !== 'table') assert([-1, 0, 1].some((j) => [-1, 0, 1].some((i) => seen.has([it.cx + i, it.cy + j] + ''))), it.k + ' s\'atteint depuis la porte ' + r.type + ' ' + r.id);
   }
-});
-await test('Intérieurs adaptatifs : compatibilité bed_life (maison, auberge, caserne, château) et déterminisme strict', async () => {
-  const RP = M.room_profile, PL = M.room_plan, BL = M.bed_life, s = createWorldState(77);
-  s.minute = 23 * 60; s.tick = 100;
-  for (const kind of ['house', 'inn', 'barracks', 'castle']) {
-    const base = { id: 980, x: 60, y: 60, type: kind, town: -1, col: 0, d: [0, 1] };
-    const p1 = RP.profileOf(base, null, { wealth: 0.85, scale: 0.9, traffic: 0.85, placeKind: 'city' });
-    const p2 = RP.profileOf(base, null, { wealth: 0.85, scale: 0.9, traffic: 0.85, placeKind: 'city' });
-    assert(JSON.stringify(p1) === JSON.stringify(p2), kind + ' : profil 100% déterministe');
-    const rm = { ...base, w: p1.w, dp: p1.dp, h: p1.h, profile: p1, items: [] };
-    const raw1 = PL.planRoom(rm, 1, p1), raw2 = PL.planRoom(rm, 1, p1);
-    assert(JSON.stringify(raw1) === JSON.stringify(raw2), kind + ' : planRoom 100% déterministe');
-    rm.items = raw1.map((q) => ({ k: q.k, x: rm.x + q.px, y: rm.y + q.pz, cx: rm.x + q.lx, cy: rm.y + q.lz, use: q.use, sc: q.sc || 1 }));
-    const beds = rm.items.filter((it) => it.use === 'bed');
-    assert(beds.length >= 2, kind + ' : au moins 2 lits utilisables (' + beds.length + ')');
-    const a = spawn(s, { gridX: rm.x, gridY: rm.y, bitFlags: FL.ALIVE | FL.CIVIL }); s.ext[a] = { house: [rm.x, rm.y], inv: {} };
-    const b = spawn(s, { gridX: rm.x, gridY: rm.y, bitFlags: FL.ALIVE | FL.CIVIL }); s.ext[b] = { house: [rm.x, rm.y], inv: {} };
-    const occ = new Map();
-    const ba = BL.homeBedFor(s, a, rm, occ);
-    assert(ba && beds.some((q) => q.cx === ba[0] && q.cy === ba[1]), kind + ' : homeBedFor assigne un vrai lit à a');
-    occ.set(((ba[0] + 32768) << 16) | ((ba[1] + 32768) & 0xffff), a);
-    const bb = BL.homeBedFor(s, b, rm, occ);
-    assert(bb && (bb[0] !== ba[0] || bb[1] !== ba[1]), kind + ' : homeBedFor assigne un lit distinct à b');
-    const hero = spawn(s, { gridX: ba[0] + 1, gridY: ba[1], bitFlags: FL.ALIVE | FL.PLAYER }); s.playerIdx = hero; s.ext[hero] = { inv: {} };
-    const res = BL.useBed(s, hero, ba[0], ba[1], 'lie');
-    assert(res.ok, kind + ' : useBed utilisable par le héros');
-  }
+  const lo = P.planRoom(by(0)), hi = P.planRoom(by(3)); assert(hi.length > lo.length && lo.every((q) => hi.some((z) => z.k === q.k)), 'une demeure de cité a tout ce qu\'a celle d\'un hameau, et davantage (' + lo.length + ' -> ' + hi.length + ')');
 });
 // <<< tests intérieurs adaptatifs v22.5
 // >>> tests dialogues lisibles & faune dense v22.5
 await test('Dialogues lisibles : auto-scroll intelligent, indicateur Lire la suite, glisser vs toucher et fil d\'échanges', async () => {
   const TR = M.talk_read || await import(SRC + 'talk_read.js');
   assert(TR.isAtBottom(0, 200, 180) && TR.isAtBottom(190, 200, 400) && !TR.isAtBottom(50, 200, 400), 'isAtBottom distingue haut, bas et texte court');
-  const stTop = TR.scrollState(0, 150, 420, true);
+  const stTop = TR.scrollState(0, 150, 420);
   assert(stTop.overflow && !stTop.hasUp && stTop.hasDown && !stTop.atBottom, 'en haut d\'un long texte : hasDown actif (Lire la suite visible)');
-  const stMid = TR.scrollState(100, 150, 420, true);
+  const stMid = TR.scrollState(100, 150, 420);
   assert(stMid.hasUp && stMid.hasDown, 'au milieu : fondu haut et bas');
-  const stEnd = TR.scrollState(270, 150, 420, true);
+  const stEnd = TR.scrollState(270, 150, 420);
   assert(stEnd.hasUp && !stEnd.hasDown && stEnd.atBottom, 'en bas : Lire la suite masqué');
-  assert(TR.shouldAutoScroll(true, false, false) && TR.shouldAutoScroll(false, true, false), 'auto-scroll actif si en bas ou après un choix');
-  assert(!TR.shouldAutoScroll(false, false, false) && !TR.shouldAutoScroll(true, true, true), 'jamais d\'auto-scroll si le lecteur a remonté ou fait défiler au doigt');
+  assert(TR.shouldAutoScroll(true, false) && !TR.shouldAutoScroll(false, false) && !TR.shouldAutoScroll(true, true), 'la page suit la voix, sauf si le lecteur a remonté ou a le doigt dessus');
   assert(!TR.isScrollDrag(100, 104) && TR.isScrollDrag(100, 118), 'glisser >= 10px distingué d\'un toucher');
   let log = [];
   for (let i = 0; i < 8; i++) log = TR.pushExchange(log, i % 2 ? 'you' : 'npc', 'Tour ' + i);
   assert(log.length === TR.SCROLL_CFG.maxHistory && log[0].text === 'Tour 2' && log[log.length - 1].who === 'you', 'fil d\'échanges borné et alterné Vous/PNJ');
   const dup = TR.pushExchange(log, 'you', 'Tour 7');
   assert(dup.length === log.length, 'dédoublonnage de la dernière réplique');
-  assert(TR.DLG_CSS.includes('.dlg-more[hidden]{display:none}') && TR.DLG_CSS.includes('touch-action:pan-y'), 'CSS mobile-first et [hidden] conforme');
-});
-await test('Foyers de mobs harmonieux : hors villes/eau, espacement minDist, cohérence biome, spawn et renouvellement borné', async () => {
-  const SC = await import(SRC + 'sim_core.js'), ML = M.mob_lair, MS = M.mob_spawn, BM = M.biome, EW = M.elem_water, IN = M.interiors;
-  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
-  const lairs = ML.lairsOf(s);
-  assert(lairs.length >= 15 && lairs.length <= ML.LAIR_CFG.maxLairs, 'foyers initiaux créés (' + lairs.length + ')');
-  const bo = {};
-  for (let i = 0; i < lairs.length; i++) {
-    const [, ki, x, y] = lairs[i], K = ML.LAIR_KINDS[ki];
-    assert(!MS.nearTownSafe(x, y, ML.LAIR_CFG.townPad), 'foyer hors ville (' + x + ',' + y + ')');
-    assert(!IN.roomAt(x, y) && !BM.zoneAt.sea(s.seed, x, y) && EW.waterDepthAt(s, x, y) <= 0.4, 'foyer hors intérieur/mer/eau profonde');
-    assert(K.bio.includes(BM.sampleBiome(s.seed, x, y, bo).b), 'foyer cohérent avec son biome : ' + K.key);
-    for (let j = i + 1; j < lairs.length; j++) {
-      assert(Math.hypot(x - lairs[j][2], y - lairs[j][3]) >= ML.LAIR_CFG.minDist - 0.01, 'espacement minDist respecté entre foyers');
-    }
-  }
-  // Épuisement d'un foyer vidé de ses occupants + renouvellement borné
-  const target = lairs.find((L) => L[6] > 0);
-  assert(target, 'au moins un foyer peuplé');
-  const tid = target[0];
-  for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].lair === tid) setNpc(s, i, { bitFlags: FL.DEAD, hp: 0 });
-  s.day++; s.minute = 22 * 60; s.wt.lairSlot = -1;
-  const added = ML.stepMobLairs(s, 1);
-  assert(!ML.lairsOf(s).some((L) => L[0] === tid), 'foyer vidé automatiquement retiré');
-  assert(ML.lairsOf(s).length <= ML.LAIR_CFG.maxLairs && added >= 0 && added <= ML.LAIR_CFG.maxSpawnPerTick, 'renouvellement strictement borné (' + added + ')');
+  const css = (await import(SRC + 'talk_css.js')).DLG_CSS, ui = await src('ui_dialog'); assert(css.includes('.dlg-more[hidden]{display:none}') && css.includes('touch-action:pan-y') && /\.dlg-say>p\{[^}]*0 0 10px #000a/.test(css) && !/scrollbar-width:thin/.test(css), 'CSS mobile-first, [hidden] conforme, ombre double sans fond, pas de barre de défilement');
+  assert(/if \(D\.hand\) D\.pin = /.test(ui) && /D\.hand = false; D\.to = top; q\.scrollTo/.test(ui) && !/D\.picked/.test(ui), 'seul un geste du lecteur décroche la page : le défilement du programme ne compte pas');
 });
 await test('Bornes NPC : getNpc/setNpc hors capacité (-1, cap, cap+5) ne lèvent jamais RangeError (WebKit)', async () => {
   const s = createWorldState(3, 4);
   for (const i of [-1, 4, 9]) { setNpc(s, i, { hp: 9 }); const n = getNpc(s, i, {}); assert(n.entityId === 0 && n.bitFlags === 0, 'slot hors bornes neutre ' + i); }
   const j = dispatchIntent(s, { type: 'spawn', npc: { gridX: 1, gridY: 1 } }); setNpc(s, j, { hp: 42 }); assert(getNpc(s, j).hp === 42, 'slot valide intact');
+  setNpc(s, j, { gridX: 37, gridY: 46 }); const N = {}; getNpc(s, j, N); const was = getNpc.oob | 0; getNpc(s, -1, N); // objet réutilisé : rien de l'être lu juste avant ne doit rester
+  assert(N.gridX === 0 && N.gridY === 0 && N.hp === 0 && N.maxHp === 0 && N.idx === -1, 'hors bornes, l\'objet réutilisé est entièrement neutre : ' + JSON.stringify([N.gridX, N.gridY, N.hp, N.idx]));
+  assert((getNpc.oob | 0) === was + 1, 'un appel hors bornes se compte (getNpc.oob) : les outils et le soak le voient');
 });
-await test('Faune & mobs denses dans la nature : hausse réelle des effectifs, équilibre écologique et caps respectés', async () => {
-  const SC = await import(SRC + 'sim_core.js'), MS = M.mob_spawn;
-  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
-  const c1 = MS.mobCounts(s);
-  assert(c1.total >= 240, 'faune + mobs nettement plus dense dès J1 (' + c1.total + ')');
-  const peaceful = c1.stag + c1.roe + c1.chamois;
-  const hostiles = c1.wolf + c1.bear + c1.bandit + c1.ghoul + c1.lynx;
-  assert(peaceful > hostiles, 'équilibre écologique : faune paisible (' + peaceful + ') > prédateurs/hostiles (' + hostiles + ')');
-  for (const k of ['wolf', 'boar', 'bear', 'stag', 'roe', 'chamois', 'fox', 'lynx', 'bandit', 'ghoul']) {
-    assert(c1[k] >= 1 && c1[k] <= MS.MOB_CFG.caps[k], 'espèce ' + k + ' présente et sous cap (' + c1[k] + '/' + MS.MOB_CFG.caps[k] + ')');
-  }
-  s.day++; s.minute = 23 * 60; s.wt.mobSlot = -1;
-  const sp = MS.stepMobSpawn(s, 1);
-  const c2 = MS.mobCounts(s);
-  assert(sp >= 0 && sp <= MS.MOB_CFG.maxPerCycle && c2.total >= c1.total, 'stepMobSpawn actif et borné (' + sp + ')');
-  for (const k of Object.keys(MS.MOB_CFG.caps)) assert((c2[k] | 0) <= MS.MOB_CFG.caps[k], 'cap respecté après spawn : ' + k);
+await test('Avis : un affamé dont le bourg n\'est pas dans l\'économie ne fait pas planter le changement de jour', async () => {
+  const VF = await import(SRC + 'views_feed.js'), s = await rsvWorld();
+  let w = -1; for (let i = 0; i < s.npcCount && w < 0; i++) { const e = s.ext[i], n = getNpc(s, i, {}); if (e && e.town !== undefined && e.town < 100 && !e.follow && i !== s.playerIdx && (n.bitFlags & 1) && !(n.bitFlags & (256 | 65536)) && (n.ageLife & 7) >= 2) w = i; }
+  assert(w >= 0, 'un adulte logé dans un bourg'); s.ext[w].town = 77; setNpc(s, w, { hunger: 250 }); // 77 : aucun bourg de l\'économie ne porte ce numéro (economy.townOf rend null)
+  let err = ''; try { VF.stepViewsDay(s); } catch (e) { err = String(e && e.message); }
+  assert(err === '', 'stepViewsDay passe sur un bourg inconnu : ' + err);
 });
 // <<< tests dialogues lisibles & faune dense v22.5
 const ok = results.filter((r) => r[0]).length;

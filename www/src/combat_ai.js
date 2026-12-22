@@ -33,7 +33,7 @@ function foeNear(s, idx, me, x, y) { // un ennemi vivant collé à la case (x, y
 // Un pas vers (gx, gy) en contournant le décor ; si la case du chemin est prise, une voisine qui rapproche. true si le pas est fait.
 export function walkToward(s, idx, gx, gy) {
   const me = getNpc(s, idx, S), x0 = me.gridX, y0 = me.gridY, d0 = Math.max(Math.abs(gx - x0), Math.abs(gy - y0));
-  const p = pathTo(s, x0, y0, gx, gy, 16)[0];
+  const p = pathTo(s, x0, y0, gx, gy, 16, idx)[0];
   if (p && act(s, idx, { kind: 'move', x: p[0], y: p[1] })) return true;
   let best = null, bd = d0 * 10;
   for (const [dx, dy] of D8) {
@@ -133,7 +133,7 @@ export function overwatch(s, idx, best) {
 // Cases que idx peut atteindre avec ap PA (coût du terrain compris) : [[x, y, coût], …], au plus 96, sans la case de départ.
 export function reachable(s, idx, ap) {
   const me = getNpc(s, idx, S), x0 = me.gridX, y0 = me.gridY, out = [], cost = new Map([[0, 0]]), open = [[x0, y0, 0]], taken = new Set();
-  const key = (x, y) => (x - x0) * 64 + (y - y0), wall = (x, y) => !!(s.blocked && s.blocked(x, y));
+  const key = (x, y) => (x - x0) * 64 + (y - y0), wall = (x, y) => !!(s.blocked && s.blocked(x, y) && !(s.ford && s.ford(x, y, idx))); // l'eau où il a pied se traverse
   for (let j = 0; j < s.npcCount; j++) { const n = getNpc(s, j, O); if (j !== idx && n.bitFlags & FL.ALIVE && Math.abs(n.gridX - x0) <= 12 && Math.abs(n.gridY - y0) <= 12) taken.add(key(n.gridX, n.gridY)); }
   while (open.length && out.length < 96) {
     let bi = 0; for (let j = 1; j < open.length; j++) if (open[j][2] < open[bi][2]) bi = j;

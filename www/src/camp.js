@@ -49,11 +49,11 @@ function save(s, st) { // retient le feu comme point de réveil, puis écrit l'e
 }
 
 // Dort `mins` minutes (au feu, au lit, ou là où l'on est si st est nul) : l'horloge avance, la loi du corps s'applique à tous (rest.js).
-// On se réveille reposé mais affamé ; le froid, la soif ou la faim peuvent écourter la nuit.
-export function sleepAt(s, idx, st, mins = sleepMinutes(s.minute)) {
+// On se réveille reposé mais affamé ; le froid, la soif ou la faim peuvent écourter la nuit. soft : le confort d'un vrai lit (rest.sleepFor).
+export function sleepAt(s, idx, st, mins = sleepMinutes(s.minute), soft = 0) {
   const bad = danger(s, idx);
   if (bad) return { ok: false, text: bad };
-  const r = sleepFor(s, mins);
+  const r = sleepFor(s, mins, soft);
   if (r.state !== 'dead') save(s, st);
   return { ok: true, text: sleepFor.text(r, hhmm(s.minute)) + (r.state === 'dead' ? '' : ' Partie sauvegardée.'), clip: 'wake', sleep: r.mins, state: r.state };
 }

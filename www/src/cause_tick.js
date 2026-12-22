@@ -16,7 +16,10 @@ import { stepFoodChain } from './food_chain.js';
 import { stepWildFate } from './wild_fate.js';
 import { seedOutlaws, stepOutlawsMinute, stepOutlawsHour, stepOutlawsDay } from './outlaws.js';
 import { seedRetreats, stepRetreatsHour, stepRetreatsDay } from './retreats.js';
-import { seedFauna } from './fauna_seed.js';
+import { seedFauna, settle, NICHE } from './fauna_seed.js';
+import { FAUNA } from './fauna.js';
+import { WILD, populateWild } from './wild_life.js';
+import { adoptStrays } from './wild_adopt.js';
 import { stepFaunaHour } from './fauna_life.js';
 import { stepFaunaDay } from './fauna_fate.js';
 import { ghoulTap } from './fauna_ghoul.js';
@@ -51,10 +54,20 @@ function seed(s, I, g, k, e) { // la fiche d'un groupe déjà là au moment où 
   return r;
 }
 
+function adopt(s, C) { // bêtes et brigands d'une partie v22.3 à v22.5 : une place au registre pour ceux que le pays peut nourrir, les autres repartent
+  if (!adoptStrays.any(s)) return;
+  const room = {}, have = {}; for (const g of groupsOf(s, true).G.values()) if (g.farm === undefined) have[g.sp] = (have[g.sp] | 0) + 1;
+  for (const w of WILD) room[w.k] = Math.round(w.n * (populateWild.more[w.k] || 1)) - (have[w.k] | 0);
+  for (const k in FAUNA) room[k] = (NICHE[k] | 0) - (have[k] | 0);
+  const A = adoptStrays(s, C, room), I = groupsOf(s, true);
+  for (const id of A.ids) { const g = I.G.get(id), e = g && s.ext[g.lead]; if (g) C.g[id] = FAUNA[g.sp] ? settle.rec(s, g.sp, g) : seed(s, I, g, kindOf(s, g, e), e); }
+  s.czi = null;
+}
+
 // Ouvre le registre (une fois par partie, après le peuplement et installWorld). Sans effet s'il est déjà ouvert.
 export function installCauses(s) {
   if (!(s.taps || (s.taps = [])).includes(ghoulTap)) s.taps.push(ghoulTap); // chaque mort compte pour les goules (fauna_ghoul.js), aussi dans un monde repris
-  const W = worldOf(s); if (W.cz) return W.cz;
+  const W = worldOf(s); if (W.cz) { adopt(s, W.cz); return W.cz; }
   const C = registry(s);
   for (let i = 0; i < s.npcCount; i++) { // gens des lieux-dits (repaires, ermitage) : un groupe par lieu
     const e = s.ext[i]; if (!e || e.site === undefined || e.grp !== undefined) continue;

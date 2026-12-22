@@ -83,7 +83,7 @@ function make(seed, f, id, taken) {
   if (taken) taken.add(name);
   const dead = folk.filter((q) => q.fate === 1 || q.fate === 2), ghosts = [], gk = kind === RUIN.FIELD || ((kind === RUIN.TOWER || kind === RUIN.MANOR || kind === RUIN.FORT) && fall === FALL.WAR) ? GHOST_KIND.WARDEN
     : fall === FALL.PLAGUE ? GHOST_KIND.WAILING : VIOLENT[fall] && fall !== FALL.BEAST ? GHOST_KIND.REVENANT : GHOST_KIND.LOST;
-  const nG = ago > 90 ? (gk === GHOST_KIND.WARDEN ? 1 : 0) : Math.min(GHN[fall], dead.length);
+  const nG = Math.min(dead.length, ago > 90 ? (gk === GHOST_KIND.WARDEN ? 1 : 0) : GHN[fall]);
   for (let i = 0; i < nG; i++) {
     const q = dead[i], a = (h >>> (i * 3)) % 8;
     const tmp = ruinTemper(h, i, q.role);

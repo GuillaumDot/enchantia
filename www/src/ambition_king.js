@@ -18,6 +18,7 @@ import { familyOf } from './royals.js';
 import { groupsOf, setState, note } from './causes.js';
 import { slay, inView, relocate } from './cause_acts.js';
 import { needsOf } from './world_quests.js';
+import { planWork, openSite } from './build_world.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const KING_AIM = Object.freeze(['grow', 'closed', 'purge', 'battue', 'selfish', 'tyrant', 'beloved']);
@@ -66,11 +67,12 @@ function sortie(s, R, kinds, cause, code, held) { // la troupe (ou la battue) va
   chronicle(s, R, code, o.town); return code;
 }
 
-function grow(s, R, cost, held) { // agrandir : le plus petit bourg gardé reçoit de quoi bâtir
+function grow(s, R, cost, held) { // agrandir : le hameau qui manque de tout, sinon le plus petit bourg gardé, reçoit de quoi bâtir (build_world.js)
   if (R.c < cost * AIM.spare) return '';
-  let best = -1, bp = 1e9; for (const id in held) { const t = townOf(s, +id); if (t && +id !== CROWN.seat && t.pop < bp) { bp = t.pop; best = +id; } }
+  let best = -1, bp = 1e9; const lack = SETTLEMENTS.find((T) => T.kind === 'hamlet' && planWork(s, T)); // d'abord le hameau à qui il manque un puits, du bois ou un panneau
+  if (lack) best = lack.id; else for (const id in held) { const t = townOf(s, +id); if (t && +id !== CROWN.seat && t.pop < bp) { bp = t.pop; best = +id; } }
   if (best < 0) return '';
-  const p = crownPay(s, R, AIM.grow); townPay(s, best, p); const t = townOf(s, best); if (t && t.g[2] !== undefined) t.g[2] += AIM.planks;
+  const p = crownPay(s, R, AIM.grow); townPay(s, best, p); const t = townOf(s, best); if (t && t.g[2] !== undefined) t.g[2] += AIM.planks; openSite(s, best);
   chronicle(s, R, 'grow', best); return 'grow';
 }
 

@@ -3,17 +3,19 @@
 // caisse, un tonneau, au milieu, tourné vers sa case d'origine ; sur une charrette, au bord du plateau, les jambes dans le vide ; couché,
 // dans la longueur, sur le dos. L'objet poussé ou en plein glissement (gfx_heft) emmène son assis. Tenue par u.seat (loco.js), comme le
 // roulier sur son banc (cart_fx.js) : gfx_world.carts l'appelle avant releaseDrivers, qui rend la marche à ceux qu'on ne tient plus.
-import { objById } from './movables.js';
+import { seatOf } from './obj_use.js';
 import { footOf } from './foot.js';
 import { stepHeftGfx } from './gfx_heft.js';
 import { boxOf } from './gfx_contact.js';
 import { heightAt } from './relief.js';
+import { groundSmooth } from './loco.js';
 
 const C = 2, HIP = 0.45, LIE = 0.15; // HIP : des fesses à la racine dans le clip assis (sit_tavern, comme cart_fx) ; LIE : de la couche à la racine (lit : gfx_interior)
 const meshOf = (ctx, s, i) => (i >= 0 && i < s.npcCount ? ctx.entityMeshes.get(s.dv.getUint32(i * 64, true)) : null);
 
 // Pose monde de l'objet affiché : [x, y, z, cap, sx, sz] (glissement compris), ou la case nue s'il n'est pas monté.
 function pose(ctx, s, o) {
+  if (o.bed) return [o.it.x * C, (ctx.hmap ? groundSmooth.cell(ctx.hmap, o.room.x, o.room.y) : 0.1) + 0.05, o.it.y * C, o.it.rot, o.it.sc, o.it.sc]; // lit d'une pièce : posé sur son sol (gfx_interior.open)
   const H = stepHeftGfx.H, h = H && H.handle(ctx, o);
   if (!h) return [o.x * C, ctx.grid ? heightAt(ctx.grid, o.x, o.y) : 0.1, o.y * C, 0, 1, 1];
   const P = boxOf.pos(ctx, H, o, h), a = h.a;
@@ -26,7 +28,7 @@ export function seatUsers(ctx, s, G) {
   if (U && U.on.size) {
     const slot = new Map(); // places déjà prises sur chaque objet (dans l'ordre où l'on s'est assis)
     for (const [i, on] of U.on) {
-      const m = meshOf(ctx, s, i), o = m && m.visible ? objById(s, on[0]) : null, f = o && footOf(o.k); if (!f) continue;
+      const m = meshOf(ctx, s, i), o = m && m.visible ? seatOf.thing(s, on[0]) : null, f = o && footOf(o.k); if (!f) continue;
       const [px, py, pz, r, sx, sz] = pose(ctx, s, o), c = Math.cos(r), sn = Math.sin(r);
       const x0 = f.x0 * sx, x1 = f.x1 * sx, z0 = f.z0 * sz, z1 = f.z1 * sz, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lx = x1 - x0, lz = z1 - z0, alongX = lx >= lz;
       const ox = on[2] * C - px, oz = on[3] * C - pz, qx = ox * c - oz * sn, qz = ox * sn + oz * c; // sa case d'origine dans le repère de l'objet

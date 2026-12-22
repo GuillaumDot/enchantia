@@ -12,10 +12,10 @@ import { spawnDecal } from './vfx3d.js';
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 import { workLook } from './elem_look.js';
 import { stepPlots } from './gfx_plots.js';
-import { stepCivicGfx } from './gfx_civic.js';
+import { BUILD_CATALOG } from './build_world.js';
 
 const FL = MATH_CAPS.FLAGS, FAR = 22, N = {};
-export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', castle_wall: 'castle_wall_z5', castle_gate: 'castle_gate_z5', house: 'house_z1_01', well: 'prop_well', wood_pile: 'woodpile', signpost: 'signpost', door: 'prop_door_wood', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
+export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', castle_wall: 'castle_wall_z5', castle_gate: 'castle_gate_z5', well: 'prop_well', wood_pile: 'woodpile', signpost: 'signpost', door: 'prop_door_wood', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
   chair: 'int_chair_wood', rug: 'int_rug', candelabra: 'int_candelabra', bookshelf: 'int_bookshelf', cupboard: 'int_cupboard', alchemy_table: 'int_alchemy_table' }); // structure -> modèle (plus de cube)
 const LIT = { forge_master: [0, 1.0, 0, 0.7] }; // foyer de la grande forge : flammes + lumière (gfx_fire)
 const TAU = Math.PI * 2;
@@ -56,7 +56,15 @@ function syncStructures(ctx, B, s, p) {
   }
 }
 
-function syncWork(ctx, B, s, p) { // travail en cours (work_act.js) : le filon s'ouvre sous la pioche, les bûches débitées attendent au pied de l'arbre
+function syncSites(ctx, B, s, p) { // chantier (build_world.js) : pierres et planches au bord, l'ouvrage qui monte heure par heure
+  for (const q of (s.w && s.w.bld && s.w.bld.sites) || []) {
+    const D = BUILD_CATALOG[q.kind]; if (!D || Math.abs(q.x - p.gridX) > FAR || Math.abs(q.y - p.gridY) > FAR) continue;
+    const y = groundY(ctx, q.x, q.y), k = q.p / D.hours; want(ctx, B, 'sm' + q.id, q.kind === 'well' ? 'rubble_pile' : 'prop_fresh_logs_pile', q.x * 2 + 1.25, y, q.y * 2 + 0.9, q.id, 0.55);
+    if (k > 0.1) { const o = want(ctx, B, 'sb' + q.id, D.model, q.x * 2, y, q.y * 2); if (o) o.scale.y = 0.15 + 0.7 * k; }
+  }
+}
+
+function syncWork(ctx, B, s, p) { // travail en cours (job_world.js) : le filon s'ouvre sous la pioche, les bûches débitées attendent au pied de l'arbre
   B.mined.clear(); const W = s.wt && s.wt.workAct; if (!W || !W.size) return;
   for (const r of W.values()) {
     const k = workLook(r); if (!k || Math.abs(r.x - p.gridX) > FAR || Math.abs(r.y - p.gridY) > FAR) continue;
@@ -115,7 +123,7 @@ function syncPort(ctx, B, s, p) {
 
 function syncWater(ctx, B, s, p) { // barque du joueur (explore.craftWatercraft) + anguilles dans l'eau proche
   const e = s.ext[s.playerIdx], onWater = (getCell(s.grid, p.gridX, p.gridY) & 15) === 4, m = ctx.entityMeshes.get(p.entityId);
-  B.boat = e && e.boat && onWater && m ? want(ctx, B, 'boat', 'boat_barque', m.position.x, waterY(ctx, p.gridX, p.gridY, m.position.y), m.position.z, m.rotation.y) : null;
+  B.boat = e && e.afloat && onWater && m ? want(ctx, B, 'boat', 'boat_barque', m.position.x, waterY(ctx, p.gridX, p.gridY, m.position.y), m.position.z, m.rotation.y) : null;
   let k = 0;
   for (let y = p.gridY - 9; y <= p.gridY + 9 && k < 3; y += 3) for (let x = p.gridX - 9; x <= p.gridX + 9 && k < 3; x += 3) {
     const h = hash2D(x, y, s.seed ^ 0xee1); if (h % 7 || (getCell(s.grid, x, y) & 15) !== 4) continue;
@@ -138,12 +146,12 @@ export function stepBuild(ctx, s, p, dt) { // par frame : pivots ; 2 fois par se
   if ((B.t += dt) > 0.5 && ctx.hmap) {
     B.t = 0; B.seen.clear();
     if ((B.ore += 0.5) > 4 || Math.abs(B.cx - p.gridX) + Math.abs(B.cy - p.gridY) > 3) { B.ore = 0; B.cx = p.gridX; B.cy = p.gridY; syncOres(ctx, B, s, p); }
-    syncStructures(ctx, B, s, p); syncCorpses(ctx, B, s, p); syncWork(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); leafLitter(ctx, B, s, p);
+    syncStructures(ctx, B, s, p); syncCorpses(ctx, B, s, p); syncWork(ctx, B, s, p); syncSites(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); leafLitter(ctx, B, s, p);
     for (const [id, o] of B.objs) if (!B.seen.has(id)) drop(ctx, B, id, o);
     B.mills = (ctx.setPieces || []).filter((a) => a.userData.key === 'bldg_mill');
   }
   stepPlots(ctx, s, p, dt);
-  stepCivicGfx(ctx, s, p);
+ 
   for (const a of B.mills || []) { if (!a.visible || a.userData.procedural) continue; const pv = pivot(a, 'Pivot_Sails'); if (pv) pv.rotation.z += dt * 0.6; } // ≈ 0,6 rad/s
   const m = ctx.entityMeshes.get(p.entityId);
   for (const o of B.objs.values()) {

@@ -16,7 +16,7 @@ import { voiced, voicePair, hello } from './voice.js'; import { barkOf, chatOf }
 import { hear, takeSaid, MEET } from './npc_meet.js'; // qui vient parler au héros, et ce que le héros entend
 import { GAZE, gazeStep, torsoOf, aversion } from './body_lang.js';
 import { lookOf, sceneLook, circleLook, chatLook, faceOf, pitchStep } from './body_focus.js'; // regard tenu sur l'ouvrage, l'autre, la chose
-import { USE_CLIP } from './room_walk.js';
+import { USE_CLIP } from './room_walk.js'; import { heardAt } from './npc_sense.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M;
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
@@ -157,7 +157,8 @@ export function updateNpcLife(ctx, s, p, dt) {
       u.faceT = u.fwT;
     } else if (u.spd > 0.4) u.fwK = -1;
     const fo = faceOf(u, mesh); if (fo !== undefined && alive) u.faceT = fo; // il se tourne vers celui avec qui il parle (debout)
-    if (alive && s.th && s.th[i] && s.th[i].st) u.faceT = Math.atan2(dx, dz); // menace annoncée (threat.js) : elle fixe le joueur
+    const hq = alive && !asleep && !fight ? heardAt(s, i) : null; if (hq && (hq.x !== n.gridX || hq.y !== n.gridY)) u.faceT = Math.atan2(hq.x - n.gridX, hq.y - n.gridY); // un bruit : il tourne la tête (npc_sense.js)
+    if (!hq && alive && s.th && s.th[i] && s.th[i].st) u.faceT = Math.atan2(dx, dz); // menace annoncée (threat.js) : elle fixe le joueur
     if (u.tkT > 0) { u.tkT -= dt; u.faceT = Math.atan2(dx, dz); } // en dialogue avec le héros (body_fx.stepTalkBody) : il lui fait face, même au travail
     const near = d2 < BARK_M * BARK_M && alive && !fight && !u.beast;
     if (near && !u.near && L.gap <= 0 && !(u.talkT > 0) && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }

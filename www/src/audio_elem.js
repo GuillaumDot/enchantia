@@ -8,14 +8,14 @@
 import { getCell } from './grid.js';
 import { windVec, fireState } from './elem_phys.js';
 import { waterDepthAt } from './elem_water.js';
-import { windLevel, cueOf, noticedBy, fireLife, LOOK } from './elem_look.js';
+import { windLevel, cueOf, fireLife, LOOK } from './elem_look.js'; import { noticedBy } from './npc_sense.js'; import { getNpc } from './state.js';
 import { heardShown } from './heard.js';
 import { loopIt } from './audio_files.js';
 
 export const ELEM_MIX = Object.freeze({ work_axe_wood: 0.4, work_pick_ore: 0.4, work_hoe: 0.4, work_harvest: 0.6, work_tree_fall: 0.7, step_wade: 0.45,
   el_fire_die: 0.5, el_fire_quench: 0.6, el_wind_gust: 0.35, sig_job_tick: 0.4, sig_job_done: 0.5, sig_perc_seen: 0.4, sig_perc_heard: 0.4, fire: 0.45, lake: 0.25 });
 const FIRE_R = 14, KEEP = 30, G = [0, 0];
-const L = { A: null, play: null, loops: {}, gustT: 0, gust: 0, cd: 0, seen: new Map(), last: {}, sense: null };
+const L = { A: null, play: null, loops: {}, gustT: 0, gust: 0, cd: 0, seen: new Map(), last: {} };
 
 function loopTo(A, slot, key, gain, dt) { // boucle stéréo sur le bus Ambiance ; muette 30 s : arrêtée, tampon rendu
   let o = L.loops[slot]; const url = `./audio/${key}.mp3`;
@@ -40,8 +40,10 @@ function stillWater(s, gx, gy) { // part d'eau dans les 9 × 9 cases autour : un
   let n = 0; for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if ((getCell(s.grid, gx + x, gy + y) & 15) === 4) n++;
   return n < 30 ? 0 : Math.min(1, (n - 30) / 30);
 }
-function senseOne(list, idx) { // à l'affût : un habitant qui vient de vous voir, ou de vous entendre (front montant, 0,5 s entre deux signaux)
-  const s = L.sense, k = noticedBy(s, idx), was = L.seen.get(idx) | 0; L.seen.set(idx, k);
+const SENSE_R = 14, NS = {};
+function senseOne(s, idx, p) { // à l'affût : un habitant qui vient de vous voir, ou de vous entendre (front montant, 0,5 s entre deux signaux)
+  const n = getNpc(s, idx, NS); if (idx === s.playerIdx || Math.abs(n.gridX - p.gridX) > SENSE_R || Math.abs(n.gridY - p.gridY) > SENSE_R) return;
+  const k = noticedBy(s, idx), was = L.seen.get(idx) | 0; L.seen.set(idx, k);
   if (k > was && L.cd <= 0) { L.play.ui(k === 2 ? 'sig_perc_seen' : 'sig_perc_heard', ELEM_MIX.sig_perc_seen); L.cd = 0.5; }
 }
 
@@ -60,7 +62,7 @@ export function stepElemAudio(A, s, p, dt) {
   const on = loopTo(A, 'fire', 'amb_fire_bright', k * G[0], dt) | loopTo(A, 'ember', 'amb_fire_embers', k * G[1], dt);
   A.elemFire = !!on && k > 0; // audio.js : le crépitement de synthèse (audio_amb) se tait près d'un feu qui a ses boucles
   A.lakeK = A.indoor ? 0 : stillWater(s, p.gridX, p.gridY); loopTo(A, 'lake', 'amb_water_lake', A.lakeK * ELEM_MIX.lake * (s.weather === 2 || s.weather === 3 ? 0.6 : 1), dt);
-  const st = s.wt && s.wt.sense; if (st && st.mem && heardShown(s)) { L.sense = s; st.mem.forEach(senseOne); } else L.seen.clear();
+  if (heardShown(s)) for (let i = 0; i < s.npcCount; i++) senseOne(s, i, p); else L.seen.clear();
   return A.windTier;
 }
 

@@ -86,6 +86,7 @@ export const LAST = ' Encore une fois, et c\'est la porte.';
 export const FIRE = Object.freeze({ late: 'Encore en retard. Ça suffit : prends tes affaires et va-t\'en.', left: 'Tu files avant la fin, encore. Ne reviens pas demain.',
   absent: 'Tu ne viens même plus. Ne compte plus sur moi.', idle: 'Tu ne fais rien. Va traîner ailleurs.', mission: 'Je ne peux pas compter sur toi. C\'est fini.',
   early: 'Tu fais à ta tête, à n\'importe quelle heure. Va faire ça chez toi.' });
+export const PRIME = (c) => ` Dont ${c} de prime : le bourg en manquait.`; // ce qu'il a rapporté était rare
 export const PAY = (p, low) => (p > 0 ? `${low ? 'C\'est tout ce que vaut ta journée' : 'Tiens, ta journée'} : ${p} cuivre${p > 1 ? 's' : ''}.` : 'Rien aujourd\'hui. Tu n\'as rien fait.');
 export const GREET = Object.freeze(['Te voilà. Au travail.', 'Bonjour. On a de quoi faire aujourd\'hui.', 'Ah, tu es là. Bien.', 'Tu tombes bien, j\'ai besoin de toi.']);
 export const QUIT = Object.freeze({ yes: 'Comme tu voudras. Tu as été payé de ta dernière journée. Bonne route.', owe: (p) => `Tiens, ce que je te dois : ${p} cuivre${p > 1 ? 's' : ''}.` });

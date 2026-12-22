@@ -1,216 +1,90 @@
-// www/src/job_world.js — Métiers réels dans le monde : parcelles Minecraft, ciblage arbres/rochers/champs/postes (CORE pur, 0 Three/DOM/aléa).
+// www/src/job_world.js — Les métiers travaillent un vrai objet du pays, sous les yeux du héros (pur, 0 DOM/Three/aléa).
+// Le bûcheron va à un arbre hors du bourg, l'entaille, l'abat (la souche reste, l'arbre repousse : interact_env) et le débite ; le mineur
+// ouvre un filon ou une roche ; l'herboriste cueille un buisson ; le fermier passe de case en case dans son blé (farm_crop.js), à la
+// houe, à la semaille ou à la faucille selon la pousse. Un chantier ouvert (build_world.js) prend
+// d'abord les maçons, à défaut les autres. Les autres métiers gardent leur poste (npc_routine, gesture.js).
+// Ce qu'ils rapportent est déjà compté par l'économie (economy.produce) : ici, ni denrée créée, ni stock crédité.
+// s.wt.workAct : idx -> { kind, x, y, sx, sy, stage, clip, active, m } (transitoire), lu par life_anim (geste), elem_look (filon, bûches).
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, hash2D } from './state.js';
-import { getCell, setCell } from './grid.js';
-import { SETTLEMENTS } from './settlement.js';
-import { worldOf, transientOf } from './climate.js';
-import { moistureAt } from './elem_water.js';
+import { getNpc } from './state.js';
+import { getCell } from './grid.js';
+import { townCell, TC } from './settlement.js';
+import { transientOf } from './climate.js';
 import { tradeOf } from './livelihood.js';
-import { MJ } from './mine_jobs.js';
-import { activeWork, startWork, WORK_ACT } from './work_act.js';
-import { recordWork } from './job_quota.js';
-
-export const JOB_WORLD = Object.freeze({
-  plotCols: 3, plotRows: 3, searchR: 12, nearNpcR: 26,
-  growPerMin: 0.0014, rainMult: 1.75, moistMult: 0.9, waterMult: 1.35,
-  stepEvery: 20, growStep: 15, scanCool: 60,
-});
+import { farmCrops, cropStage } from './farm_crop.js';
+import { siteOf } from './build_world.js';
+import { useEnv } from './interact_env.js';
 
 const FL = MATH_CAPS.FLAGS, OCC = 1 << 20, N = {}, P = {};
+// near : portée autour du héros ; scan : cases fouillées autour du poste ; rest : pause (min) entre deux ouvrages ; late : minutes pour
+// rejoindre l'ouvrage ; day : arbres et buissons abattus au plus par bourg et par jour. Étapes : [nom, minutes, geste].
+export const JOB_WORLD = Object.freeze({ near: 26, reach: 1.5, scan: 12, rest: 12, late: 45, day: 4,
+  stages: Object.freeze({ chop: [['notch', 5, 'chop'], ['fell', 5, 'chop'], ['split', 6, 'chop']], mine: [['chip', 7, 'mine'], ['extract', 7, 'mine']], forage: [['pick', 6, 'gather']],
+    till: [['till', 5, 'hoe']], sow: [['sow', 4, 'sow']], tend: [['tend', 5, 'hoe']], harvest: [['harvest', 5, 'harvest']], build: [['dig', 8, 'hoe'], ['lay', 8, 'lay_stone'], ['raise', 8, 'build']] }), hands: 2 }); // hands : bras à la fois sur un chantier
+const KIND = { logger: 'chop', woodcutter: 'chop', miner: 'mine', herbalist: 'forage', farmer: 'farm', peasant: 'farm', mason: '' }; // maçon : au chantier, sinon à son poste
 const ADJ = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-const STATION = Object.freeze({
-  smith: ['tool', 'forge_hammer'], miller: ['bread', 'work_homemaker'], baker: ['bread', 'work_homemaker'],
-  mason: ['plank', 'forge_hammer'], carpenter: ['plank', 'chop'], hunter: ['meat', 'crouch'],
-  merchant: ['cloth', 'talk'], innkeeper: ['ale', 'talk'], groom: ['herb', 'work_homemaker'],
-  priest: ['herb', 'talk'], mage: ['herb', 'talk'], mayor: ['cloth', 'talk'],
-});
+const HIT = { // la case (v) convient-elle ? 2 : mieux
+  chop: (v) => (v & OCC && ((v >> 10) & 3) === 2 ? 1 : 0), mine: (v) => ((v & 15) === 6 ? 2 : (v & 15) === 3 && !(v & OCC) ? 1 : 0), forage: (v) => (((v >> 10) & 3) === 1 && !(v & OCC) ? 1 : 0) };
 
-// 4 stades discrets façon Minecraft : 0 terre labourée nue, 1 pousses vertes, 2 blé en croissance, 3 blé mûr doré.
-export function fieldStage4(f) {
-  if (!f || f.crop === null || f.crop === undefined) return 0;
-  if (f.stage < 0.34) return 1;
-  if (f.stage < 1) return 2;
-  return 3;
+const works = (s) => { const w = transientOf(s); return w.workAct || (w.workAct = new Map()); };
+
+function stand(s, x, y, i, n) { // où se tenir pour travailler (x, y) : la case libre d'à côté la plus proche
+  let b = null, bd = 1e9;
+  for (const [dx, dy] of ADJ) { const q = x + dx, w = y + dy, d = (q - n.gridX) ** 2 + (w - n.gridY) ** 2; if (d < bd && !s.blocked(q, w, i)) { bd = d; b = [q, w]; } }
+  return b;
 }
 
-function soilKind(s, x, y) { return (hash2D(x, y, (s.seed | 0) ^ 0x5011) >>> 0) % 3; }
-
-// Initialise les grilles rectangulaires de carrés de terre labourée autour des fermes du monde (idempotent).
-export function initTownFields(s) {
-  if (!s || !s.grid) return 0;
-  const W = worldOf(s);
-  if (W.jwInit) return 0;
-  W.jwInit = 1;
-  if (!s.fields) s.fields = [];
-  const have = new Set(s.fields.map((f) => f.x + ',' + f.y));
-  const cols = JOB_WORLD.plotCols, rows = JOB_WORLD.plotRows;
-  let added = 0;
-  for (const T of SETTLEMENTS) {
-    for (const fm of T.farms || []) {
-      const cx = Math.round(fm.x), cy = Math.round(fm.y);
-      const x0 = cx - (cols >> 1), y0 = cy - (rows >> 1);
-      for (let ry = 0; ry < rows; ry++) {
-        for (let rx = 0; rx < cols; rx++) {
-          const x = x0 + rx, y = y0 + ry, k = x + ',' + y;
-          if (have.has(k)) continue;
-          const v = getCell(s.grid, x, y), surf = v & 15;
-          if ((v >>> 24) || (v & OCC) || surf === 3 || surf === 4 || surf === 6) continue;
-          setCell(s.grid, x, y, ((v & ~15) | 5) >>> 0);
-          const h = hash2D(x, y, (s.seed | 0) ^ 0xfa12) >>> 0;
-          const st4 = h & 3;
-          const crop = st4 === 0 ? null : 0;
-          const stage = st4 === 0 ? 0 : st4 === 1 ? 0.14 : st4 === 2 ? 0.62 : 1;
-          s.fields.push({ x, y, soil: soilKind(s, x, y), crop, stage, water: st4 > 0 ? 1 : 0, chassis: false, frost: 0 });
-          have.add(k); added++;
-        }
-      }
-    }
+// L'ouvrage du métier pour l'habitant i, autour de son poste : { kind, x, y, sx, sy }, ou null.
+export function findJobTarget(s, i, trade) {
+  const k = KIND[trade], e = s.ext[i], n = getNpc(s, i, N), at = (e && (e.work || e.home)) || [n.gridX, n.gridY]; if (k === undefined) return null;
+  const B = trade === 'miner' || !e || e.town === undefined ? null : siteOf(s, e.town);
+  if (B) { let h = 0; for (const o of works(s).values()) if (o.x === B.x && o.y === B.y) h++; const q = h < JOB_WORLD.hands ? stand(s, B.x, B.y, i, n) : null; if (q) return { kind: 'build', x: B.x, y: B.y, sx: q[0], sy: q[1] }; }
+  if (!k) return null;
+  if (k === 'farm') {
+    let F = null, fd = 400; for (const C of farmCrops()) { const d = (C.x - at[0]) ** 2 + (C.y - at[1]) ** 2; if (d < fd) { fd = d; F = C; } } if (!F) return null;
+    const c = F.cells[(i * 5 + Math.floor((s.day * 1440 + s.minute) / 17)) % F.cells.length], st = cropStage(s, F), q = stand(s, c[0], c[1], i, n); // il avance dans la pièce, case après case
+    return q && { kind: st >= 0.87 ? 'harvest' : st >= 0.12 ? 'tend' : st > 0 ? 'sow' : 'till', x: c[0], y: c[1], sx: q[0], sy: q[1] };
   }
-  return added;
-}
-
-function cachedMoist(s, x, y) {
-  const wt = transientOf(s), M = wt.plotMoist || (wt.plotMoist = new Map()), k = x + ',' + y;
-  let m = M.get(k);
-  if (m === undefined) { m = moistureAt(s, x, y); M.set(k, m); }
-  return m;
-}
-
-// Croissance déterministe en temps de jeu (mins minutes), accélérée par l'humidité (elem_water) et la pluie.
-export function stepFieldGrowth(s, mins = 1) {
-  if (!mins || !s || !s.fields || !s.fields.length) return 0;
-  const winter = s.season === 1, rain = s.weather === 2 || s.weather === 3;
-  const base = JOB_WORLD.growPerMin * mins;
-  let grew = 0;
-  for (let i = 0; i < s.fields.length; i++) {
-    const f = s.fields[i];
-    if (f.crop === null || f.crop === undefined || f.stage >= 1) continue;
-    if (winter && !f.chassis) continue;
-    let mult = 1 + cachedMoist(s, f.x, f.y) * JOB_WORLD.moistMult;
-    if (rain) mult *= JOB_WORLD.rainMult;
-    if (f.water > 0) mult *= JOB_WORLD.waterMult;
-    const next = Math.min(1, +(f.stage + base * mult).toFixed(4));
-    if (next !== f.stage) { f.stage = next; grew++; }
+  const R = JOB_WORLD.scan, ok = HIT[k], L = [];
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const x = at[0] + dx, y = at[1] + dy, v = getCell(s.grid, x, y), g = v >>> 24 ? 0 : ok(v); if (!g || (k !== 'mine' && townCell(x, y) > TC.CLEAR)) continue; // ni verger, ni jardin, ni haie du bourg
+    L.push([dx * dx + dy * dy - (g > 1 ? 400 : 0), x, y]);
   }
-  return grew;
-}
-
-function walkableStand(s, tx, ty, nx, ny) {
-  let bx = tx, by = ty, bd = 1e9;
-  for (let k = 0; k < ADJ.length; k++) {
-    const x = tx + ADJ[k][0], y = ty + ADJ[k][1];
-    const v = getCell(s.grid, x, y), surf = v & 15;
-    if (surf === 4 || (v & OCC)) continue;
-    if (s.blocked && s.blocked(x, y)) continue;
-    const d = (x - nx) ** 2 + (y - ny) ** 2;
-    if (d < bd) { bd = d; bx = x; by = y; }
-  }
-  return bd < 1e9 ? [bx, by] : null;
-}
-
-function scanCell(s, cx, cy, nx, ny, R, pred) {
-  let best = null, bd = 1e9;
-  for (let dy = -R; dy <= R; dy++) {
-    for (let dx = -R; dx <= R; dx++) {
-      const x = cx + dx, y = cy + dy, v = getCell(s.grid, x, y);
-      const prio = pred(v, x, y);
-      if (prio <= 0) continue;
-      const d = dx * dx + dy * dy + (prio > 1 ? -16 : 0);
-      if (d >= bd) continue;
-      const st = walkableStand(s, x, y, nx, ny);
-      if (!st) continue;
-      bd = d; best = { tx: x, ty: y, sx: st[0], sy: st[1] };
-    }
-  }
-  return best;
-}
-
-export function findJobTarget(s, idx, trade, cx, cy) {
-  const n = getNpc(s, idx, N), e = (s.ext && s.ext[idx]) || {}, R = JOB_WORLD.searchR;
-  if (trade === 'logger' || trade === 'woodcutter') {
-    const hit = scanCell(s, cx, cy, n.gridX, n.gridY, R, (v) => ((v & OCC) && ((v >> 10) & 3) === 2 && !(v >>> 24)) ? 1 : 0);
-    return hit ? { kind: 'chop', ...hit, good: 'wood', clip: 'chop' } : null;
-  }
-  if (trade === 'miner' || MJ[trade]) {
-    const hit = scanCell(s, cx, cy, n.gridX, n.gridY, R, (v) => {
-      if (v >>> 24) return 0;
-      const sf = v & 15;
-      return sf === 6 ? 2 : sf === 3 ? 1 : 0;
-    });
-    return hit ? { kind: 'mine', ...hit, good: 'ore', clip: 'mine' } : null;
-  }
-  if (trade === 'farmer' || trade === 'peasant') {
-    let best = null, bs = 1e9;
-    const fields = s.fields || [];
-    for (let i = 0; i < fields.length; i++) {
-      const f = fields[i], dx = f.x - cx, dy = f.y - cy, d2 = dx * dx + dy * dy;
-      if (d2 > R * R) continue;
-      const st4 = fieldStage4(f), prio = st4 === 3 ? 0 : st4 === 0 ? 12 : 36;
-      const sc = d2 + prio;
-      if (sc >= bs) continue;
-      const st = walkableStand(s, f.x, f.y, n.gridX, n.gridY) || [f.x, f.y];
-      bs = sc; best = { kind: 'farm', tx: f.x, ty: f.y, sx: st[0], sy: st[1], good: 'grain', clip: st4 === 3 ? 'harvest' : 'hoe' };
-    }
-    if (best) return best;
-    const raw = scanCell(s, cx, cy, n.gridX, n.gridY, 6, (v) => { const sf = v & 15; return !(v >>> 24) && !(v & OCC) && (sf === 0 || sf === 1) ? 1 : 0; });
-    return raw ? { kind: 'farm', ...raw, good: 'grain', clip: 'hoe' } : null;
-  }
-  if (trade === 'fisher') {
-    const hit = scanCell(s, cx, cy, n.gridX, n.gridY, R, (v) => ((v & 15) === 4 && !(v >>> 24)) ? 1 : 0);
-    return hit ? { kind: 'fish', ...hit, good: 'fish', clip: 'loot_chest' } : null;
-  }
-  if (trade === 'herbalist') {
-    const hit = scanCell(s, cx, cy, n.gridX, n.gridY, R, (v) => (((v >> 10) & 3) === 1 && !(v & OCC) && !(v >>> 24)) ? 1 : 0);
-    return hit ? { kind: 'forage', ...hit, good: 'herb', clip: 'loot_chest' } : null;
-  }
-  const st = STATION[trade];
-  if (st) {
-    const w = e.work || [cx, cy], wf = e.wf || [w[0] + 1, w[1]];
-    return { kind: 'station', tx: wf[0], ty: wf[1], sx: n.gridX, sy: n.gridY, good: st[0], clip: st[1] };
-  }
+  L.sort((a, b) => a[0] - b[0]);
+  for (let q = 0; q < L.length && q < 12; q++) { const p = stand(s, L[q][1], L[q][2], i, n); if (p) return { kind: k, x: L[q][1], y: L[q][2], sx: p[0], sy: p[1] }; }
   return null;
 }
 
-// Pilote tous les PNJ actifs en routine 'work' vers un vrai objet concret du monde.
+const spent = (s, town) => { const w = transientOf(s), D = w.jobDay && w.jobDay.d === s.day ? w.jobDay : (w.jobDay = { d: s.day, n: {} }); return (add) => (D.n[town] = (D.n[town] | 0) + add); };
+function stop(s, W, i, r, reason) { W.delete(i); s.events.push({ t: 'work_stop', idx: i, kind: r.kind, stage: r.stage, x: r.x, y: r.y, reason, tick: s.tick }); }
+function next(s, W, i, r) { // l'étape est finie : l'objet change, puis la suivante
+  const S = JOB_WORLD.stages[r.kind], k = r.k + 1, own = spent(s, (s.ext[i] || {}).town ?? -1);
+  if (r.stage === 'fell' || r.stage === 'pick') { const q = s.events.length; useEnv.fell(s, r.x, r.y, r.kind === 'chop' ? 'tree' : 'bush', 0, i); own(1); for (let j = q; j < s.events.length; j++) s.events[j].by = i; } // l'abattage est le sien, pas celui du héros
+  if (k >= S.length) { stop(s, W, i, r, 'done'); return; }
+  Object.assign(r, { k, stage: S[k][0], clip: S[k][2], m: 0 }); s.events.push({ t: 'work_stage', idx: i, kind: r.kind, stage: r.stage, x: r.x, y: r.y, tick: s.tick });
+}
+
+// Une fois par minute : chacun, à son heure de travail, rejoint son ouvrage et le mène à bien. Retourne le nombre d'ouvrages en cours.
 export function stepJobWorld(s, clk) {
-  if (!s || !s.grid) return 0;
-  initTownFields(s);
-  if (clk && (s.minute % JOB_WORLD.growStep) === 0) stepFieldGrowth(s, JOB_WORLD.growStep);
-  if ((s.tick % JOB_WORLD.stepEvery) !== 0) return 0;
-  const p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null;
-  let started = 0;
+  if (!clk || !s.grid || !s.rt || s.playerIdx < 0 || !s.blocked) return 0;
+  const W = works(s), p = getNpc(s, s.playerIdx, P), now = s.day * 1440 + s.minute, px = p.gridX, py = p.gridY;
+  const busy = (i) => !!(s.mind && s.mind[i]); // il a une course à lui (marché, malade à veiller : mind.js) : l'ouvrage attend
+  for (const [i, r] of W) { if (r.hero) continue; const q = s.rt[i], f = getNpc(s, i, N).bitFlags; if (!q || busy(i) || q.act !== 'work' || q.in || !(f & FL.ALIVE) || f & (FL.COMBAT | FL.FLEE | FL.ASLEEP | FL.PRISON)) stop(s, W, i, r, 'left'); }
   for (let i = 0; i < s.npcCount; i++) {
-    if (i === s.playerIdx) continue;
-    const n = getNpc(s, i, N);
-    if (!(n.bitFlags & FL.ALIVE) || (n.bitFlags & (FL.BEAST | FL.COMBAT | FL.DEAD | FL.FLEE | FL.PRISON))) continue;
-    if (p && Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) > JOB_WORLD.nearNpcR) continue;
-    const r = s.rt && s.rt[i];
-    if (!r) continue;
-    const e = s.ext && s.ext[i];
-    if (r.act === 'patrol' || r.act === 'watch') {
-      if (clk && (s.minute % 15) === (i % 15)) recordWork(s, i, 'patrol', 1);
-      continue;
+    const q = s.rt[i]; if (!q || q.act !== 'work' || q.in || i === s.playerIdx || busy(i)) continue;
+    const n = getNpc(s, i, N), e = s.ext[i], r = W.get(i); if (!(n.bitFlags & FL.CIVIL) || !(n.bitFlags & FL.ALIVE) || Math.abs(n.gridX - px) > JOB_WORLD.near || Math.abs(n.gridY - py) > JOB_WORLD.near) { if (r) stop(s, W, i, r, 'far'); continue; }
+    if (!r) {
+      if (q.jobAt > now || !e || e.follow || e.jb !== undefined || e.bs !== undefined) continue; q.jobAt = now + JOB_WORLD.rest;
+      const k = KIND[tradeOf(s, i, n, e)]; if (k === undefined || ((k === 'chop' || k === 'forage') && spent(s, e.town ?? -1)(0) >= JOB_WORLD.day)) continue;
+      const t = findJobTarget(s, i, tradeOf(s, i, getNpc(s, i, N), e)); if (!t) continue;
+      if (t.kind !== 'build') for (const o of W.values()) if (o.x === t.x && o.y === t.y) { t.kind = ''; break; } if (!t.kind) continue; // chacun son arbre
+      const S = JOB_WORLD.stages[t.kind][0]; W.set(i, { idx: i, ...t, k: 0, stage: S[0], clip: S[2], m: 0, t0: now, active: false });
+      Object.assign(q, { tx: t.sx, ty: t.sy, fx: t.x, fy: t.y, face: 1, path: null, stuck: 0 }); continue;
     }
-    if (r.act !== 'work' || activeWork(s, i)) continue;
-    const rawT = tradeOf(s, i, n, e || {}), trade = (rawT === 'site' && e && e.job) ? e.job : rawT;
-    if (r.jtAt && s.tick < r.jtAt && !r.jt) continue;
-    let tgt = r.jt;
-    if (!tgt || s.tick >= (r.jtAt | 0)) {
-      const ax = e && e.work ? e.work[0] : r.hx, ay = e && e.work ? e.work[1] : r.hy;
-      tgt = findJobTarget(s, i, trade, ax, ay);
-      r.jt = tgt; r.jtAt = s.tick + JOB_WORLD.scanCool;
-    }
-    if (!tgt) continue;
-    if (Math.hypot(tgt.tx - n.gridX, tgt.ty - n.gridY) <= WORK_ACT.reach) {
-      if (tgt.kind === 'farm' && e) {
-        const inv = e.inv || (e.inv = {});
-        if ((inv.wheat_seed | 0) < 1) inv.wheat_seed = 4;
-      }
-      const res = startWork(s, i, tgt.kind, tgt.tx, tgt.ty, { good: tgt.good, clip: tgt.clip, cropIdx: 0 });
-      if (res.ok) { started++; r.jt = null; } else { r.jt = null; }
-    } else if (tgt.kind !== 'station') {
-      r.tx = tgt.sx; r.ty = tgt.sy; r.fx = tgt.tx; r.fy = tgt.ty; r.face = 1;
-    }
+    if (q.tx !== r.sx || q.ty !== r.sy) { stop(s, W, i, r, 'moved'); continue; } // la routine l'a repris
+    r.active = n.gridX === r.sx && n.gridY === r.sy;
+    if (!r.active) { if (now - r.t0 > JOB_WORLD.late) stop(s, W, i, r, 'late'); continue; }
+    if (++r.m >= JOB_WORLD.stages[r.kind][r.k][1]) { next(s, W, i, r); if (!W.has(i)) q.jobAt = now + JOB_WORLD.rest * (r.kind === 'chop' || r.kind === 'mine' ? 2 : r.kind === 'forage' ? 1 : 0); }
   }
-  return started;
+  return W.size;
 }
