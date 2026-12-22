@@ -84,7 +84,7 @@ export function chooseGoal(s, i, act) {
   // le métier et le caractère
   if (W.role === 'priest' && e.town !== undefined && !(e.nu && (e.nu[0] === 'remedy' || e.nu[0] === 'salve'))) { const j = sickNear(s, i, n, e); if (j >= 0) add('nurse', 55 + 30 * W.kind, [{ k: 'nurse', to: j }], { tg: j }); } // promis à un malade : il y va avec les herbes (use)
   if (W.role === 'hunter' && !C.tools.skin && (n.copper | 0) >= 6 && M.tool !== s.day) add('tool', 40, [{ k: 'buy', key: 'dagger_iron' }], { mem: 'tool' });
-  const keys = SELL.filter((k) => (inv[k] | 0) > 0 && !(M.q && M.q.key && (k === M.q.key || k.startsWith(M.q.key)))), worth = keys.reduce((a, k) => a + value(k) * inv[k], 0);
+  const keys = W.role === 'merchant' ? [] : SELL.filter((k) => (inv[k] | 0) > 0 && !(chooseGoal.keep && chooseGoal.keep(s, i, k)) && !(M.q && M.q.key && (k === M.q.key || k.startsWith(M.q.key)))), worth = keys.reduce((a, k) => a + value(k) * inv[k], 0);
   if (worth >= 8 && M.sell !== s.day) { const to = near(s, i, e, 'merchant', 6); if (to >= 0) add('sell', 30 + 35 * W.greed + Math.min(20, worth / 3), [{ k: 'sell', keys, to }], { mem: 'sell' }); else M.sell = s.day; }
   if (act !== 'eat' && (n.level | 0) < 12 && (n.copper | 0) >= 28 && W.curious >= 0.5 && !(M.learn > s.day - 3)) { const to = want === 'learn' && said.of >= 0 ? said.of : masterFor(s, i); if (to >= 0) add('learn', 25 + 40 * W.curious, [{ k: 'learn', to }], { mem: 'learn' }); else M.learn = s.day; }
   if (W.pious >= 0.6 && M.pray !== s.day && act !== 'work') add('pray', 20 + 40 * W.pious, [{ k: 'pray' }], { mem: 'pray' });
@@ -129,4 +129,5 @@ function beggarNear(s, i, n) {
   return -1;
 }
 chooseGoal.mem = mem;
+chooseGoal.keep = null; // (s, i, objet) -> vrai : gardé pour les voisins, pas pour l'étal (barter_life.js)
 chooseGoal.more = []; // buts proposés par d'autres modules : f(s, i, act, W, C) -> { k, sc, S, o } ou null

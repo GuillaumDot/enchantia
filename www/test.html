@@ -1153,6 +1153,18 @@ Object.assign(EXPORTS, {
   gear_pack: 'gearPack',
   gfx_gear_show: 'gearShow' });
 // <<< équipement modelé
+// >>> échanges entre habitants : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('barter_need', 'barter', 'barter_tips', 'barter_lines', 'barter_day', 'barter_goals', 'barter_life', 'barter_talk'); ALL.push('barter_need', 'barter', 'barter_tips', 'barter_lines', 'barter_day', 'barter_goals', 'barter_life', 'barter_talk');
+Object.assign(EXPORTS, {
+  barter_need: 'NEED WORDS FOODS FUEL TOOL MATS isFood isTool worth shareOf likeOf trader wantsOf spareOf meets',
+  barter: 'BARTER askPrice dealOf doDeal loansOf repay stepLoansDay',
+  barter_tips: 'TIPS tipsOf learnTip dropTip observe whoFor badPayer priceGap tipBetween installTips',
+  barter_lines: 'the count coins dealLines backLines lateLines tipLines cry',
+  barter_day: 'PART setAside handOut stowEvening',
+  barter_goals: 'FAIR fairDay fairAt fairFolk settle giveLoan installBarterGoals',
+  barter_life: 'LIFE meetDeal stepBarter installBarter',
+  barter_talk: 'heroSpare barterChoices barterChoose' });
+// <<< échanges entre habitants
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -10265,9 +10277,10 @@ await test('Entre passants : chacun dit ce qu\'il pense, l\'autre est d\'accord,
   const v = run((x) => x.k === 'view'); assert(v && v.line.length > 12 && v.reply.length > 2, 'un avis et sa réponse : ' + (v && v.line + ' / ' + v.reply));
   const sw = run((x) => x.k === 'view' && x.agree === 'sway' && (s.ext[b].vw || []).some((y, j) => j % 3 === 2 && y === VW.VW.heard), 6000);
   assert(sw, 'l\'indécis se laisse gagner et retient l\'avis de l\'autre : ' + JSON.stringify(s.ext[b].vw));
-  // amitié : le pain partagé à qui a faim
-  MW.favor(s, a, b, 80); setNpc(s, b, { hunger: 200 }); (s.ext[a].inv || (s.ext[a].inv = {})).bread = 2; const ib = (s.ext[b].inv || (s.ext[b].inv = {})).bread | 0, e0 = s.events.length;
-  const sh = run((x) => x.k === 'share', 5); assert(sh && s.ext[a].inv.bread === 1 && s.ext[b].inv.bread === ib + 1 && s.events.slice(e0).some((e) => e.t === 'share' && e.a === a && e.b === b), 'il partage son pain : ' + (sh && sh.line));
+  // amitié : le pain partagé à qui a faim passe avant la causerie (barter_life.js)
+  const BL = await import(SRC + 'barter_life.js'); MW.favor(s, a, b, 80); setNpc(s, b, { hunger: 200 }); for (const i of [a, b]) for (const k in s.ext[i].inv) delete s.ext[i].inv[k];
+  (s.ext[a].inv || (s.ext[a].inv = {})).bread = 2; const e0 = s.events.length; BL.meetDeal(s, a, b, 5);
+  assert((s.ext[a].inv.bread | 0) === 1 && ((s.ext[b].inv || {}).bread | 0) === 1 && s.events.slice(e0).some((e) => e.t === 'gift' && e.from === a && e.idx === b && e.need === 1) && s.events.slice(e0).some((e) => e.t === 'cross' && e.k === 'gift' && e.line), 'il partage son pain : ' + JSON.stringify(s.events.slice(e0)));
   setNpc(s, b, { hunger: 20 }); MW.favor(s, a, b, -400); const jb = run((x) => x.k === 'jab', 5); assert(jb && jb.line && jb.reply, 'il ne peut pas le voir : une pique, une réponse : ' + (jb && jb.line + ' / ' + jb.reply));
   MW.favor(s, a, b, 320);
   // un avis par rencontre : l'autre répond sans renchérir
@@ -10275,6 +10288,93 @@ await test('Entre passants : chacun dit ce qu\'il pense, l\'autre est d\'accord,
   // au coin du feu et en bulle, sans rien changer
   const vw0 = JSON.stringify(s.ext[b].vw), cv = VT.chatViews(s, a, b, 77); assert(JSON.stringify(s.ext[b].vw) === vw0 && (!cv.length || cv[0][0] && cv[0][1]), 'le coin du feu ne change rien');
   VW.learnView(s, a, VW.VT.inn, 6, 'drink'); VW.learnView(s, a, VW.VT.work, 6, 'skill'); let bk = 0; for (let h = 0; h < 60; h++) if (VT.barkView(s, a, { h: h << 6 })) bk++; assert(bk > 0 && bk < 60, 'en bulle, une fois sur trois au plus : ' + bk);
+});
+// Échanges entre habitants (barter_*.js) : deux adultes d'un même bourg, sac vidé, rassasiés, sans besoin caché.
+const btPair = async () => {
+  const s = await rsvWorld(), R = await import(SRC + 'reserve.js'), NL = await import(SRC + 'npc_look.js'), BN = await import(SRC + 'barter_need.js'), MT = await import(SRC + 'market_trip.js'), WH = await import(SRC + 'water_home.js'), MW = await import(SRC + 'mind_will.js');
+  const folk = rsvFolk(s, R, NL, (i, r) => !/^(merchant|innkeeper|smith|priest)$/.test(r)).filter((i) => BN.trader(s, i)), tw = s.ext[folk[0]].town, L = folk.filter((i) => s.ext[i].town === tw);
+  const calm = (i, copper = 40) => { const e = s.ext[i]; e.tmp = 10; e.inv = {}; delete e.lz; delete e.ln; delete e.nu; e.jt = 'peasant'; e.inv.sickle = 1; setNpc(s, i, { hunger: 10, cold: 0, disease: 0, injuryFlags: 0, copper, hp: getNpc(s, i, {}).maxHp }); if (s.mind) s.mind[i] = null; const H = WH.homeOf(s, i, e); if (H) MT.pantryOf.add(s, H.k, 60); };
+  for (const i of L) calm(i);
+  const like = (i, j, v) => { const d = v - MW.affOf(s, i, j); if (d) MW.favor(s, i, j, d); };
+  return { s, L, calm, like, BN };
+};
+const btSum = (s, L) => { const o = { copper: 0 }; for (const i of L) { o.copper += getNpc(s, i, {}).copper; const v = s.ext[i].inv || {}; for (const k in v) o[k] = (o[k] | 0) + v[k]; } return JSON.stringify(Object.fromEntries(Object.entries(o).sort())); };
+await test('Échanges entre habitants : on donne aux siens, on prête l\'outil à un ami, on troque, on vend à un prix discuté, on refuse à qui l\'on ne peut pas voir ; rien ne se crée ni ne se perd', async () => {
+  const { s, L, calm, like, BN } = await btPair(), B = await import(SRC + 'barter.js'), BL = await import(SRC + 'barter_lines.js'), [a, b] = L; assert(a >= 0 && b >= 0, 'deux voisins');
+  const inv = (i) => s.ext[i].inv, go = (aff, pre) => { calm(a); calm(b); like(a, b, aff); like(b, a, aff); pre(); const s0 = btSum(s, [a, b]), d = B.dealOf(s, a, b); if (!d) return null; const x = BL.dealLines(s, d, 6), e0 = s.events.length, ok = B.doDeal(s, d); assert(btSum(s, [a, b]) === s0, 'rien ne se crée ni ne se perd : ' + s0 + ' -> ' + btSum(s, [a, b])); assert(x.line.length > 3 && x.reply.length > 3 && !/undefined|NaN|null/.test(x.line + x.reply), 'des mots justes : ' + x.line + ' / ' + x.reply); return { ...d, ok, ev: s.events.slice(e0) }; };
+  const gift = go(75, () => { inv(a).bread = 2; setNpc(s, b, { hunger: 200, copper: 0 }); });
+  assert(gift && gift.v === 'gift' && gift.x === a && (inv(b).bread | 0) >= 1 && gift.ev[0].t === 'gift' && gift.ev[0].need === 1, 'aux siens qui ont faim, on donne : ' + JSON.stringify(gift));
+  const lend = go(40, () => { inv(a).sickle = 2; delete inv(b).sickle; });
+  assert(lend && lend.v === 'lend' && lend.k === 'sickle' && inv(b).sickle === 1 && s.ext[b].ln.length === 1 && B.loansOf(s, b)[0][0] === a, 'à un ami, on prête l\'outil : ' + JSON.stringify(lend));
+  assert(!BN.spareOf(s, b).some((x) => x[0] === 'sickle'), 'ce qu\'on lui a prêté n\'est pas à vendre');
+  assert(B.repay(s, b, s.ext[b].ln[0]) && inv(a).sickle === 2 && !inv(b).sickle && !s.ext[b].ln && s.events[s.events.length - 1].why === 'back', 'et l\'outil revient'); s.day += 4; // il vient de la rendre : il ne la redemande pas de trois jours
+  const swap = go(0, () => { inv(a).sickle = 2; delete inv(b).sickle; inv(b).cheese = 4; setNpc(s, b, { copper: 0 }); });
+  assert(swap && swap.v === 'swap' && swap.k === 'sickle' && swap.k2 === 'cheese' && inv(b).sickle === 1 && inv(a).cheese === swap.n2 && swap.n2 >= 2 && swap.ev[0].t === 'barter', 'pas un sou mais du fromage : on troque ' + JSON.stringify(swap));
+  const sell = go(0, () => { inv(a).sickle = 2; delete inv(b).sickle; });
+  assert(sell && sell.v === 'sell' && sell.c >= 4 && sell.c <= 24 && getNpc(s, a, {}).copper === 40 + sell.c && getNpc(s, b, {}).copper === 40 - sell.c && sell.ev[0].t === 'npc_trade' && sell.ev[0].item === 'sickle' && sell.ev[0].from === b, 'au voisin, on vend : ' + JSON.stringify(sell));
+  const dear = B.askPrice(s, a, b, 'sickle'); like(a, b, 90); assert(B.askPrice(s, a, b, 'sickle') < dear, 'l\'ami paie moins cher');
+  const no = go(-60, () => { inv(a).sickle = 2; delete inv(b).sickle; }); assert(no && no.v === 'no' && !no.ok && inv(a).sickle === 2, 'à qui l\'on ne peut pas voir : rien ' + JSON.stringify(no));
+  calm(a); calm(b); assert(!B.dealOf(s, a, b) || B.dealOf(s, a, b).w < 40, 'personne ne manque de rien : pas d\'échange pressé');
+  for (const k in BN.WORDS) for (const v of ['sell', 'swap', 'gift', 'lend', 'no', 'dear']) for (let h = 0; h < 48; h += 5) { const x = BL.dealLines(s, { v, x: a, y: b, k, n: BN.isTool(k) ? 1 : 1 + h % 3, c: 1 + h % 20, k2: 'egg', n2: 1 + h % 2, w: h * 2 }, h); if (/undefined|NaN|null|\bque un/.test(x.line + x.reply)) assert(false, k + ' ' + v + ' : ' + x.line + ' / ' + x.reply); }
+});
+await test('Prêts : gardé trop longtemps, un outil fâche le prêteur, le bourg l\'apprend et on ne prête plus au mauvais payeur ; l\'honnête va le rendre de lui-même', async () => {
+  const { s, L, calm, like } = await btPair(), B = await import(SRC + 'barter.js'), T = await import(SRC + 'barter_tips.js'), G = await import(SRC + 'barter_goals.js'), MW = await import(SRC + 'mind_will.js'), MG = await import(SRC + 'mind_goals.js'), [a, b, c] = L;
+  s.ext[a].inv.sickle = 2; delete s.ext[b].inv.sickle; like(a, b, 40); B.doDeal(s, B.dealOf(s, a, b)); const r = B.loansOf(s, b)[0]; assert(r, 'prêté');
+  s.day += 3; const goal = MG.chooseGoal.more.map((f) => f(s, b, 'wander', MW.willOf(s, b))).find((x) => x && x.k === 'repay'); assert(goal && goal.S[0].to === a && goal.S[0].key === 'sickle', 'il pense à le rendre : ' + JSON.stringify(goal));
+  const v0 = MW.affOf(s, a, b); s.day = r[4] + B.BARTER.days + 1; assert(B.stepLoansDay(s) === 1 && B.stepLoansDay(s) === 0 && MW.affOf(s, a, b) < v0, 'le prêteur se fâche, une fois');
+  assert(T.badPayer(s, a, b) && !T.badPayer(s, c, b), 'le prêteur le sait, pas encore le voisin'); like(c, a, 20); like(a, c, 20);
+  let x = null; for (let h = 0; h < 4 && !(x && x.kind === 'debt'); h++) x = T.tipBetween(s, a, c, h); assert(x && x.kind === 'debt' && x.j === b && T.badPayer(s, c, b), 'il met en garde le voisin : ' + JSON.stringify(x));
+  s.ext[c].inv.hatchet = 1; s.ext[b].inv.log = 0; like(c, b, 40); const d = B.dealOf.trust(s, c, b); assert(d === false, 'on ne prête plus à qui ne rend pas');
+  assert(G.giveLoan(s, b, r) && !s.ext[b].ln && s.ext[a].inv.sickle === 2, 'rendu, même tard');
+  s.ext[a].inv.sickle = 2; const r2 = [a, getNpc(s, a, {}).entityId, 'hatchet', 1, s.day, 0]; s.ext[b].ln = [r2]; B.stepLoansDay(s); assert(!s.ext[b].ln, 'perdu ou vendu : la dette s\'efface, pas la rancune');
+});
+await test('Tuyaux : « tu ne saurais pas qui a… ? » apprend où aller, et on y va ; le prix d\'ailleurs change le prix ; les mots sont justes', async () => {
+  const { s, L, calm, like, BN } = await btPair(), T = await import(SRC + 'barter_tips.js'), BL = await import(SRC + 'barter_lines.js'), MG = await import(SRC + 'mind_goals.js'), MW = await import(SRC + 'mind_will.js'), B = await import(SRC + 'barter.js');
+  const near = L.filter((i) => { const p = getNpc(s, i, {}), q = getNpc(s, L[0], {}); return Math.max(Math.abs(p.gridX - q.gridX), Math.abs(p.gridY - q.gridY)) <= 40; }), [a, b, c] = near; assert(c >= 0, 'trois voisins');
+  delete s.ext[a].inv.sickle; s.ext[c].inv.sickle = 2; like(a, c, 10); like(c, a, 10); like(b, a, 10); T.observe(s, b, c);
+  assert(T.tipsOf(s, b).some((x) => x.t === 'has' && x.j === c && x.k === 'sickle') && !T.whoFor(s, a, 'has', 'sickle'), 'b a vu la serpe de c, a l\'ignore');
+  const x = T.tipBetween(s, a, b, 0); assert(x && x.kind === 'ask' && x.j === c && x.k === 'sickle', 'a demande, b sait : ' + JSON.stringify(x)); const l = BL.tipLines(s, x, 0); assert(/serpe/.test(l.line) && l.reply.length > 5, l.line + ' / ' + l.reply);
+  const goal = MG.chooseGoal.more.map((f) => f(s, a, 'wander', MW.willOf(s, a))).find((g) => g && g.k === 'swap'); assert(goal && goal.S[0].to === c, 'il va chez c : ' + JSON.stringify(goal));
+  T.learnTip(s, b, { t: 'need', j: a, k: 'herb' }); s.ext[c].inv.herb = 3; const y = T.tipBetween(s, b, c, 0); assert(y && y.kind === 'need' && y.j === a, 'et il dit à qui en a que a en cherche : ' + JSON.stringify(y));
+  const p0 = B.askPrice(s, c, a, 'fish'); T.learnTip(s, c, { t: 'price', j: s.ext[c].town, k: 'fish', p: p0 * 4 }); assert(B.askPrice(s, c, a, 'fish') > p0, 'qui sait que ça vaut plus ailleurs demande plus');
+  s.day += T.TIPS.days + 1; assert(T.tipsOf(s, b).length === 0, 'un tuyau s\'use');
+  for (const kind of ['ask', 'need', 'debt', 'price']) for (const k in BN.WORDS) for (let h = 0; h < 40; h += 7) { const z = BL.tipLines(s, { kind, a, b, k, j: kind === 'price' ? -1 : c, town: s.ext[c].town, r: h % 2 ? 2 : 0.5, up: h % 2, own: h & 1 }, h); if (/undefined|NaN|null/.test(z.line + z.reply)) assert(false, kind + ' ' + k + ' : ' + z.line + ' / ' + z.reply); }
+});
+await test('La journée des denrées : la nuit, la part de chaque métier ; à l\'aube on la paie ; le soir on range ; ni denrée ni cuivre créés ; le marché du bourg tous les quatre jours', async () => {
+  const { s, L } = await btPair(), D = await import(SRC + 'barter_day.js'), G = await import(SRC + 'barter_goals.js'), E = await import(SRC + 'economy.js'), BN = await import(SRC + 'barter_need.js'), CL = await import(SRC + 'climate.js');
+  const id = s.ext[L[0]].town, t = E.townOf(s, id); for (let g = 0; g < t.g.length; g++) t.g[g] = 200; t.want = 0; const g0 = t.g.slice();
+  const n = D.setAside(s, id, t), due = CL.transientOf(s).due; assert(n > 0 && due.length === n, 'des parts mises de côté : ' + n);
+  assert(t.g.every((v, i) => v === g0[i]), 'rien ne quitte le stock avant l\'aube : une partie relue la nuit ne perd rien'); const took = {}; for (const [, , , g, u] of due) took[g] = (took[g] || 0) + u;
+  const cash = () => { let c = 0; for (let i = 0; i < s.npcCount; i++) c += getNpc(s, i, {}).copper; return c; }, c0 = cash(), k0 = t.c, cost = due.reduce((a, x) => a + x[5], 0), who = due[0][0], what = due[0][1];
+  assert(D.handOut(s) === n && c0 - cash() === cost && Math.abs(t.c - k0 - cost) < 1, 'à l\'aube, chacun paie sa part à la caisse : ' + cost + ' / ' + (t.c - k0));
+  for (const g in took) { const i = E.GOODS.indexOf(g); assert(Math.abs(g0[i] - t.g[i] - took[g]) < 1e-6, g + ' : pris au stock du bourg'); }
+  assert(s.ext[who].inv[what] > 0 && BN.shareOf(s, who)[what] > 0 && BN.spareOf(s, who).some((x) => x[0] === what), 'et peut la céder : ' + what);
+  D.stowEvening(s); assert(!CL.transientOf(s).sh.size && !BN.spareOf(s, who).some((x) => x[0] === what && x[1] > 0), 'le soir, c\'est rangé');
+  // le héros dort de 19 h à 9 h : le soir, minuit et l'aube se rattrapent au premier pas
+  const BL = await import(SRC + 'barter_life.js'), T = CL.transientOf(s); s.minute = 19 * 60; BL.stepBarter(s, 1); BN.shareOf.add(s, who, what, 1); s.ext[who].inv[what] = (s.ext[who].inv[what] | 0) + 1;
+  const debt = [L[1], getNpc(s, L[1], {}).entityId, 'copper', 5, s.day - 8, 0]; s.ext[who].ln = [debt]; s.day++; s.minute = 540; const m = D.setAside(s, id, t); assert(m > 0 && BL.stepBarter(s, 1) >= 1 && debt[5] === 1 && !T.due.length && !BN.shareOf(s, who)['+' + what], 'nuit sautée : rangé, prêt en retard vu, parts distribuées'); delete s.ext[who].ln;
+  t.want = 1; assert(D.setAside(s, id, t) === 0, 'en disette, tout va au bourg'); t.want = 0; t.pop = Math.max(t.pop, 20);
+  let f = 0; for (let d = 0; d < 8; d++) if (G.fairDay(s, id, d)) f++; const B = G.fairAt(id); assert(f === 2 && B.x1 > B.x0 && B.y1 > B.y0, 'marché tous les quatre jours : ' + f);
+});
+await test('Échanger avec le héros : « Tu as quelque chose à échanger ? » (troquer, acheter, vendre, emprunter, prêter), « Qui vend quoi, par ici ? » ; butin volé reconnu, prêt rapporté au héros', async () => {
+  const { s, L, calm, like } = await btPair(), IN = await import(SRC + 'interact_npc.js'), B = await import(SRC + 'barter.js'), T = await import(SRC + 'barter_tips.js'), G = await import(SRC + 'barter_goals.js'), TS = await import(SRC + 'talk_show.js'), MG = await import(SRC + 'mind_goals.js'), MW = await import(SRC + 'mind_will.js'), me = s.playerIdx, [a, b] = L;
+  const E = s.ext[me], ks = (m) => IN.npcChoices(s, a, m).map((c) => c.k), pick = (re, m = 'barter') => IN.npcChoices(s, a, m).find((c) => re.test(c.k) && !c.off), say = (k) => IN.npcChoose(s, a, k); E.gear = { weapon: 'fists', armor: null }; E.inv = {}; setNpc(s, me, { copper: 100 }); s.ext[a].op = 40; like(a, me, 40);
+  const sh = IN.npcChoose.market.STOCK, role = IN.npcChoose.roleOf(s, a), st0 = sh[role]; delete sh[role]; try { // un habitant sans étal
+  assert(ks().includes('bt:ask') && ks().includes('bt:tip') && TS.famOf({ k: 'bt:ask' }) === 'deal' && TS.famOf({ k: 'bt:tip' }) === 'news', 'à la racine du dialogue');
+  s.ext[a].inv.cheese = 2; const r = say('bt:ask'); assert(r.mode === 'barter' && /fromage/.test(r.text), 'il dit ce qu\'il a : ' + r.text);
+  const buy = pick(/^bt:b:cheese/); assert(buy && /Acheter un fromage — \d+ c/.test(buy.label), 'acheter : ' + JSON.stringify(ks('barter'))); const s0 = btSum(s, [a, me]); say(buy.k); assert(E.inv.cheese === 1 && getNpc(s, me, {}).copper < 100 && btSum(s, [a, me]) === s0, 'acheté, rien de créé');
+  E.inv = { bread: 3 }; const sw = pick(/^bt:x:cheese/); assert(sw && /^Troquer .+ contre un fromage$/.test(sw.label), 'troquer : ' + (sw && sw.label)); const s1 = btSum(s, [a, me]); say(sw.k); assert(E.inv.cheese === 1 && E.inv.bread < 3 && btSum(s, [a, me]) === s1, 'troqué'); assert(!pick(/^bt:x:cheese/) && /non/.test(say(sw.k).text), 'une offre passée ne se rejoue pas');
+  setNpc(s, a, { hunger: 220 }); s.ext[a].inv = { sickle: 1 }; const give = pick(/^bt:d:/); assert(give, 'il a faim : lui donner ' + JSON.stringify(ks('barter'))); const op = s.ext[a].op; say(give.k); assert(s.ext[a].op > op, 'il s\'en souviendra'); setNpc(s, a, { hunger: 10 });
+  E.inv = {}; s.ext[a].inv = { sickle: 2 }; const bor = pick(/^bt:e:sickle/); assert(bor && bor.label === 'Emprunter sa serpe', 'emprunter : ' + JSON.stringify(ks('barter'))); say(bor.k); assert(E.inv.sickle === 1 && B.loansOf(s, me).length === 1, 'prêté au héros');
+  delete E.inv.sickle; assert(/pas sur toi/.test(say('bt:r:sickle').text) && B.loansOf(s, me).length === 1, 'laissée au coffre : il la doit toujours'); E.inv.sickle = 1; const af = MW.affOf(s, a, me);
+  const back = pick(/^bt:r:sickle/, 'root'); assert(back && TS.famOf(back) === 'now', 'à rendre, en tête du dialogue'); say(back.k); assert(!E.inv.sickle && !E.ln && s.ext[a].inv.sickle === 2, 'rendu'); assert(MW.affOf(s, a, me) === af, 'emprunter et rendre dans l\'heure ne fait pas un ami');
+  E.inv = { sickle: 1 }; s.ext[a].inv = {}; const pr = pick(/^bt:p:sickle/), se = pick(/^bt:v:sickle/) || IN.npcChoices(s, a, 'barter').find((c) => /^bt:v:sickle/.test(c.k)); assert(pr && se && /Lui vendre une serpe — \d+ c/.test(se.label), 'lui prêter ou lui vendre la sienne : ' + JSON.stringify(ks('barter')));
+  say(pr.k); assert(s.ext[a].inv.sickle === 1 && !E.inv.sickle && B.loansOf(s, a)[0][0] === me, 'prêté à l\'habitant'); s.day += 3;
+  const goal = MG.chooseGoal.more.map((f) => f(s, a, 'wander', MW.willOf(s, a))).find((x) => x && x.k === 'repay'); assert(goal && goal.S[0].to === me, 'il viendra le rendre au héros'); assert(G.giveLoan(s, a, B.loansOf(s, a)[0]) && E.inv.sickle === 1, 'et le lui rend');
+  s.day += 4; delete s.ext[a].inv.sickle; const law = await import(SRC + 'interact_social.js'), S = s.soc || null; E.inv = { sickle: 1 }; const hot = law.socialChoose.hot; law.socialChoose.hot = () => 'Je connais cet objet.'; const h = say('bt:v:sickle'); law.socialChoose.hot = hot; assert(/connais/.test(h.text) && E.inv.sickle === 1, 'butin reconnu : pas d\'affaire');
+  s.ext[b].inv.herb = 3; T.observe(s, a, b); const tp = say('bt:tip'); assert(tp.text.length > 8 && !/undefined|NaN/.test(tp.text), 'un tuyau pour le héros : ' + tp.text);
+  like(a, me, -80); assert(/chemin/.test(say('bt:ask').text), 'à qui il ne peut pas voir : rien'); } finally { if (st0) sh[role] = st0; }
+  if (st0) { like(a, me, 20); s.ext[a].inv.cheese = 2; assert(ks('barter').includes('trade') && !ks('barter').some((k) => k.startsWith('bt:b:')), 'qui tient un étal vend à son étal'); }
 });
 await test('Dialogue : « Que penses-tu de… ? » (le roi, le guet, son bourg, les siens, toi), « Où habites-tu ? » ; le logis du commanditaire et du maître au journal et sur la carte', async () => {
   const R = await import(SRC + 'reserve.js'), NL = await import(SRC + 'npc_look.js'), IN = await import(SRC + 'interact_npc.js'), QH = await import(SRC + 'quest_home.js'), MD = await import(SRC + 'map_data.js'), Q = await import(SRC + 'quests.js'), Mn = await import(SRC + 'npc_names.js');

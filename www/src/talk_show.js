@@ -10,10 +10,10 @@ export const FAM = Object.freeze({ flat: 7 }); // jusqu'à 7 réponses (sans l'a
 
 // Clé exacte d'abord (jb:work), puis sa racine avant « : » (lore:ask -> lore). Inconnue : en tête (un fil qui ajoute un sujet le voit).
 const KEYS = { know: 'who why doing r_life r_rank home vw w_trip w_docs mate:past cart:load bd:who bd:why rd:where fy:lord',
-  news: 'news said past way r_king r_audience mem:tell mem:heroes lore tell boast',
+  news: 'news said past way bt:tip r_king r_audience mem:tell mem:heroes lore tell boast',
   us: 'look mem:me gift hire s_court marry s_wed s_home s_key r_alms bd:join bd:share bd:leave bd:come fy:lure l_soul l_confess l_penance',
   team: 'come stay dismiss ms fy',
-  deal: 'trade market change tools heal w_paper w_readme s_buy',
+  deal: 'trade market change tools heal w_paper w_readme s_buy bt',
   work: 'work turnin jb ap s_job s_report s_fire lesson show w_lesson cart:push cart:mend',
   ward: 'w_ask w_fund w_perm w_pass w_look w_down r_denounce r_lend s_law l_laws',
   hot: 'rob s_fight heist cart:rob strike h_fight defy threat menace',
