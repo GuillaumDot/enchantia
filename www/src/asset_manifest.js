@@ -12,7 +12,7 @@ import { heightAt } from './relief.js';
 const E = (src, cat, zone = 0, extra = {}) => Object.freeze({ src, cat, zone, ...extra });
 const HM_PIECES = ('hood cowl kettle nasal horned skullcap fur cap straw circlet bandana hair_short hair_long hair_pony hair_bun hair_topknot hair_wild beard_full beard_short beard_mustache beard_goatee '
   + 'tunic vest tabard apron robe rags gambeson mail pauldrons_leather plate pauldrons_plate greaves gloves cloak cloak_fur quiver pack bigpack basket satchel bedroll '
-  + 'tool_staff tool_hammer tool_hoe tool_lantern tool_dagger tool_mace tool_stick gambeson_f mail_f robe_f').split(' '); // 52 pièces hm_* (+ _lod1)
+  + 'tool_staff tool_hammer tool_hoe tool_lantern tool_dagger tool_mace tool_stick gambeson_f mail_f robe_f plate_f leather hide scale brigandine coif bascinet greathelm').split(' '); // 60 pièces hm_* (+ _lod1)
 const NO_FALLBACK = new Set(['beast', 'flora', 'human', 'piece']); // pas de cube gris : l'appelant garde son repli procédural
 const SHARED = {}, SURF_CAT = /^(common|set|interactive|gear|armor|prosthetic|beast|ambient)$/; // atlas de feuilles partagé (GLTFLoader en crée un par .glb)
 // cat : common (InstancedMesh) | set (décor) | building (* toit escamotable) | interactive | gear | armor | prosthetic | beast | ambient | flora | human | piece
@@ -27,7 +27,7 @@ export const ASSET_MANIFEST = Object.freeze({
   tree_twisted_01: E('kenney', 'set', 3), reeds_01: E('kenney', 'set', 3), boat_row: E('kenney', 'set', 3), bridge_wood: E('kenney', 'set', 3),
   ruin_wall_01: E('kaykit', 'set', 4), pillar_broken: E('kaykit', 'set', 4), archway_stone: E('kaykit', 'set', 4), rubble_pile: E('kaykit', 'set', 4),
   castle_wall_z5: E('kenney', 'set', 5), castle_gate_z5: E('kenney', 'set', 5), throne_z5: E('kaykit', 'set', 5), banner_z5: E('kaykit', 'set', 5, { sway: true }),
-  int_table_wood: E('kaykit', 'interactive'), int_bench: E('kaykit', 'interactive'), int_bed: E('kaykit', 'interactive'), int_chest: E('kaykit', 'interactive', 0, { pivot: 'Pivot_Lid' }),
+  int_table_wood: E('kaykit', 'interactive'), int_bench: E('kaykit', 'interactive'), int_bed: E('kaykit', 'interactive'), int_straw_bed: E('custom', 'interactive'), int_chest: E('kaykit', 'interactive', 0, { pivot: 'Pivot_Lid' }),
   int_hearth: E('avramania', 'interactive', 0, { light: true }), prop_door_wood: E('avramania', 'interactive', 0, { pivot: 'Pivot_Hinge' }),
   prop_portcullis: E('kaykit', 'interactive', 0, { pivot: 'Pivot_Lift' }), prop_barricade: E('kaykit', 'interactive', 0, { destructible: true }),
   wpn_sword: E('avramania', 'gear', 0, { socket: 'Socket_HandR' }), wpn_axe: E('avramania', 'gear', 0, { socket: 'Socket_HandR' }), wpn_spear: E('avramania', 'gear', 0, { socket: 'Socket_HandR' }),
@@ -43,6 +43,7 @@ export const ASSET_MANIFEST = Object.freeze({
   stilt_hut: E('custom', 'building', 3, { roof: true }), dead_tree_swamp: E('custom', 'set', 3), statue_broken: E('custom', 'set', 4), brazier_ruin: E('custom', 'set', 4, { light: true }),
   // Bloc 5 : bâtiments dédiés (toit escamotable), construction joueur, kit intérieur, cultures, filons, bétail, créatures, cadavres
   ...Object.fromEntries(['temple', 'barracks', 'stable', 'baths', 'forge'].map((k) => ['bldg_' + k, E('custom', 'building', 0, { roof: true, light: k === 'forge' || k === 'baths' })])),
+  ...Object.fromEntries(['shack', 'cottage', 'manor', 'farm', 'cabin', 'workshop', 'granary', 'store', 'barn', 'shed', 'herbalist', 'black_market', 'smithy', 'inn', 'townhall', 'chapel', 'prison', 'castle'].map((k) => ['bldg_' + k, E('custom', 'building', 0, { roof: true })])), // un modèle par fonction (scripts/make_decor.mjs)
   bldg_mill: E('custom', 'building', 0, { roof: true, pivot: 'Pivot_Sails' }), bldg_dock: E('custom', 'set'), cave_entrance: E('custom', 'set'), boat_barque: E('custom', 'set', 0, { pivot: 'Pivot_OarL' }),
   wall_wood: E('custom', 'interactive'), wall_stone: E('custom', 'interactive'), roof: E('custom', 'interactive'), forge_master: E('custom', 'interactive', 0, { light: true }), mill: E('custom', 'interactive', 0, { pivot: 'Pivot_Stone' }),
   int_candelabra: E('custom', 'interactive', 0, { light: true }), int_alchemy_table: E('custom', 'interactive', 0, { light: true }),
@@ -108,7 +109,7 @@ export function getAssetSync(key) { // immédiat : glb si déjà chargé, sinon 
   const src = c ? c.scene : NO_FALLBACK.has(def.cat) ? null : applyDarkDioramaRecipe(buildFallbackAsset(key), def);
   if (!src) return null;
   const inst = src.clone(true); inst.userData = { key, def, procedural: !c || c.procedural, roofs: [], roofK: 1 };
-  inst.traverse((o) => { if (o.isMesh && /roof_detachable/i.test(namePath(o, inst))) { const m0 = o.material, m = o.material = m0.clone(); m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = m0.customProgramCacheKey; m.transparent = true; inst.userData.roofs.push(o); } });
+  inst.traverse((o) => { if (o.isMesh && /roof_detachable/i.test(namePath(o, inst))) { const m0 = o.material, m = o.material = m0.clone(); m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = m0.customProgramCacheKey; m.transparent = true; m.userData = { ...m0.userData, roof: 1 }; inst.userData.roofs.push(o); } });
   return inst;
 }
 

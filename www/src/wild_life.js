@@ -11,7 +11,7 @@ import { SITES } from './settle_sites.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { placeModule } from './building.js';
 import { gatherSpots } from './biome_feat.js';
-import { livable } from './wild_water.js';
+import { livable, wetFor } from './wild_water.js';
 const SPOT = { stag: [1, 2], boar: [1, 5], wolf: [8, 4], bear: [8, 4] }; // curiosités où l'espèce se rassemble : étang / clairière / bosquet, tanière / chaos rocheux
 
 const FL = MATH_CAPS.FLAGS, B = BIOME;
@@ -24,6 +24,7 @@ export const WILD = [
   { k: 'bandit', n: 2, bio: [B.MEADOW, B.HEATH, B.PINEWOOD, B.DEEPWOOD], d: [28, 170], sz: [3, 5], road: [3, 18] },
   { k: 'hunter', n: 2, bio: [B.PINEWOOD, B.DEEPWOOD, B.MEADOW], d: [16, 150], sz: [2, 2] }
 ];
+const ORDER = [4, 5, 3, 0, 1, 2]; // les plus exigeants d'abord (un camp veut une route, un ours une hauteur), puis le gibier ; les meutes prennent le reste
 const RING = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, 2], [2, -2]];
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
@@ -60,8 +61,8 @@ function site(s, g, gi, sx, sy, dens) {
     cand.push({ x, y, road });
   }
   let best = null, bv = -1e9;
-  for (const c of cand) { const v = livable(s, g.k, c.x, c.y) + (c.feat ? SITE.feat : 0); if (v > bv) { bv = v; best = c; } }
-  return best;
+  for (const c of cand) { if (!wetFor(s, g.k, c.x, c.y)) continue; const v = livable(s, g.k, c.x, c.y) + (c.feat ? SITE.feat : 0); if (v > bv) { bv = v; best = c; } }
+  return best; // aucun lieu où boire : ce groupe-là ne naît pas
 }
 
 function spawnAt(s, x, y, taken, npc) {
@@ -112,7 +113,7 @@ function group(s, g, gid, at, taken) {
 export function populateWild(s, sx, sy) {
   const taken = new Set([sx * 4096 + sy]), dens = [[sx, sy]];
   let n = 0, gid = 1;
-  WILD.forEach((g, gi) => {
+  ORDER.forEach((gi) => { const g = WILD[gi];
     for (let k = 0, m = Math.round(g.n * (populateWild.more[g.k] || 1)); k < m; k++) { // plus de groupes : la faune compte vraiment dans le biome (fil « êtres autonomes »)
       const at = site(s, g, gi * 10 + k, sx, sy, dens);
       if (!at) continue;
@@ -121,4 +122,4 @@ export function populateWild(s, sx, sy) {
   });
   return n;
 }
-populateWild.more = { stag: 2, boar: 1.5, wolf: 1.5, bear: 1.5, bandit: 1.5, hunter: 1.5 }; // groupes de départ par espèce, en plus de WILD.n (mesuré par tools/crowd.mjs et tools/fauna.mjs)
+populateWild.more = { stag: 4, boar: 4, wolf: 2, bear: 3, bandit: 2, hunter: 1.5 }; // groupes de départ par espèce, en plus de WILD.n (mesuré par tools/crowd.mjs et tools/fauna.mjs)

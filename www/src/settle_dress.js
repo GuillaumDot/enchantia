@@ -68,8 +68,8 @@ function props(t, st, k) { // place : puits / braseros / étals ; grand-rue : la
   for (const l of t.lots) {
     if (!l.yard || l.loc) continue;
     const fx = Math.sin(l.rot), fy = Math.cos(l.rot), h = hf(l.x, l.y, 6), list = t.kind === 'city' ? CITY : RURAL;
-    if (!l.yard.veg || h < 0.5) P(list[(h * 4) | 0], l.yard.x + fy * 0.8, l.yard.y - fx * 0.8, l.rot + Math.PI / 2);
-    if (t.kind !== 'city') fenceRun.piece(t, l.x - fx * 3.6, l.y - fy * 3.6, l.rot, 2.8); // clôture du fond de jardin (fence_line.js)
+    if (!l.yard.veg || h < 0.5) l.yp = P(list[(h * 4) | 0], l.yard.x + fy * 0.8, l.yard.y - fx * 0.8, l.rot + Math.PI / 2) - 1; // rang de son objet : il suit la cour quand elle est close (settle_garden.js)
+    if (t.kind !== 'city') l.bk = fenceRun.piece(t, l.x - fx * 3.6, l.y - fy * 3.6, l.rot, 2.8); // clôture du fond de jardin (fence_line.js)
   }
 }
 

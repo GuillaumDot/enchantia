@@ -9,14 +9,16 @@ import { getNpc, hash2D } from './state.js';
 import { groundOf, lookOf, heldWeapon } from './ground.js';
 import { buildParts, HEAPS, sack, level } from './gfx_ground_kit.js';
 import { itemParts } from './gfx_ground_items.js';
+import { gearShow } from './gfx_gear_show.js'; import { gearPack } from './gear_pack.js'; // armes, boucliers et outils modelés, à leur vraie taille
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 import { getAssetSync } from './asset_manifest.js'; import { LOOK } from './elem_look.js';
 
 const FAR = 24, MAX = 48, SCALE = 1.45, HOLD = 5, LIFT = 0.14, FL = MATH_CAPS.FLAGS, P = {}, N = {}, TAU = Math.PI * 2;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 const groundY = (ctx, x, y) => { const h = ctx.hmap ? groundSmooth.cell(ctx.hmap, x, y) : 0; return Number.isFinite(h) ? h : 0.1; };
-const sigOf = (g) => (logsOn(g) && getAssetSync.ready('prop_fresh_logs_pile') ? 'glb:' : '') + g.shape + ':' + (g.shape === 'item' ? g.key : g.shape === 'sack' ? (g.n <= 3 ? 1 : g.n <= 8 ? 2 : 3) : Object.keys(g.mix).sort().map((k) => k + Math.min(g.mix[k], 8)).join(',') + ':' + level(g.n));
-const partObj = (g) => logsPile(g) || buildParts(sigOf(g), () => (g.shape === 'item' ? itemParts(g.key) : g.shape === 'sack' ? sack(g.n) : HEAPS[g.shape](g)), SCALE);
+const sigOf = (g) => (logsOn(g) && getAssetSync.ready('prop_fresh_logs_pile') ? 'glb:' : '') + g.shape + ':' + (g.shape === 'item' ? g.key + (gearPack.rev ? '' : '~') : g.shape === 'sack' ? (g.n <= 3 ? 1 : g.n <= 8 ? 2 : 3) : Object.keys(g.mix).sort().map((k) => k + Math.min(g.mix[k], 8)).join(',') + ':' + level(g.n));
+const itemObj = (k) => gearShow.group(k, 'ground') || buildParts('item:' + k, () => itemParts(k), SCALE);
+const partObj = (g) => logsPile(g) || (g.shape === 'item' ? itemObj(g.key) : 0) || buildParts(sigOf(g), () => (g.shape === 'sack' ? sack(g.n) : HEAPS[g.shape](g)), SCALE);
 // Six bûches et plus, sans planches : le tas de bûches fraîches du pack v22.2 (prop_fresh_logs_pile) ; tant que le .glb n'est pas là, la pyramide de main.
 const logsOn = (g) => g.shape === 'wood' && (g.mix.log | 0) >= LOOK.logs && !(g.mix.plank | 0);
 function logsPile(g) {
@@ -63,7 +65,7 @@ function sync(ctx, s, p, R, G) {
     const f = s.dv.getUint32(i * 64 + 32, true); if (!(f & FL.DEAD) || f & (FL.ALIVE | FL.BEAST) || i === s.playerIdx) continue;
     const c = getNpc(s, i, N); if (Math.abs(c.gridX - p.gridX) > FAR || Math.abs(c.gridY - p.gridY) > FAR || (c.ageLife & 7) < 2) continue;
     const w = heldWeapon(s, i), a = ((c.entityId * 2.399) % TAU) + 1.9;
-    const o = w ? place(ctx, R, 'c' + i, 'item:' + w, () => buildParts('item:' + w, () => itemParts(w), SCALE), c.gridX, c.gridY, Math.cos(a) * 0.75, Math.sin(a) * 0.75, a * 3, false) : null;
+    const o = w ? place(ctx, R, 'c' + i, 'item:' + w + (gearPack.rev ? '' : '~'), () => itemObj(w), c.gridX, c.gridY, Math.cos(a) * 0.75, Math.sin(a) * 0.75, a * 3, false) : null;
     if (s.ext[i] && !s.ext[i].bare) R.hits.push({ x: c.gridX, y: c.gridY, w: o ? o.position : _p.set(c.gridX * 2, groundY(ctx, c.gridX, c.gridY), c.gridY * 2).clone(), top: 0.5, it: { kind: 'search', idx: i, x: c.gridX, y: c.gridY, label: 'Fouiller' } });
   }
   for (const [id, o] of R.objs) if (!R.seen.has(id) && !(o.userData.held > 0)) { ctx.scene.remove(o); R.objs.delete(id); }

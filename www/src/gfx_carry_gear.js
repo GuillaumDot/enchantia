@@ -2,6 +2,8 @@
 // repère local, +Y vers le haut ou vers le fer, fusionnées par os). Sacs centrés, face contre le corps vers +Z. Objets de ceinture :
 // origine au passant, ce qui pend descend (bourse, gourde, couteau), ce qui se glisse dans la ceinture a le fer en haut (hachette,
 // marteau, faucille, torche). Longs objets centrés (sanglés au sac). Fardeaux du dessus : origine au pied, couchés le long de X.
+import { gearPack } from './gear_pack.js';
+import { GEAR_DATA } from './gear_data.js';
 import { put, place, BOX, CYL, SPH, TOR, KC, METAL, armParts } from './gfx_carry_kit.js';
 
 const PI = Math.PI, IRON = METAL.iron;
@@ -41,5 +43,21 @@ const B = {
   hide: (L) => { put(L, CYL(8, 0.1, 0.1), 0x5e4a38, 0, 0.1, 0, 1, 0.56, 1, 0, 0, PI / 2); for (const x of [-0.18, 0.18]) put(L, TOR(0.1, 10), KC.leather2, x, 0.1, 0, 0.105, 0.105, 0.105, 0, PI / 2, 0); }
 };
 // Pièces d'un objet porté (clé d'objet du sac ou nom de gfx_carry : satchel, pack, big, basket, roll, purse, flask…). null si inconnu.
-export function gearParts(key, o = {}) { const f = B[key]; if (!f) return null; const L = []; f(L, o); return L; }
+export function gearParts(key, o = {}) { const p = packed(key, o); if (p) return p; const f = B[key]; if (!f) return null; const L = []; f(L, o); return L; }
 gearParts.has = (k) => !!B[k];
+
+// L'objet modelé (gear_pack.js) ramené aux conventions ci-dessus : sac et couverture tournés face au corps et centrés en profondeur, outil
+// de ceinture le fer juste au-dessus du passant, long objet centré (tranchant vers +X), couteau au fourreau pointe en bas.
+const BAGS = { satchel: 1, pack: 1, big: 1, basket: 1, roll: 1 }, AT_BELT = { hatchet: 't_hatchet', hammer: 't_hammer', sickle: 't_sickle', tongs: 't_tongs' };
+const LONGS = { pickaxe: 't_pick', rod: 't_rod', staff: 'staff', shovel: 't_shovel', scythe: 't_scythe', pitchfork: 'pitchfork', hoe: 't_hoe' }, SAME = { torch: 't_torch', lantern: 't_lantern', purse_big: 'purse' };
+function packed(key, o) {
+  const k = key === 'roll' && o.long ? 'roll_long' : AT_BELT[key] || LONGS[key] || SAME[key] || key, p = GEAR_DATA[k] ? gearPack(k, { sheath: k === 'knife' ? 1 : 0 }) : null; if (!p) return null;
+  const b = GEAR_DATA[k].box;
+  if (BAGS[key]) return place([], p, 0, 0, b[5] / 2, 0, PI, 0);
+  if (AT_BELT[key]) return place([], p, 0, 0.12 - b[4], 0, 0, PI / 2, 0);
+  if (key === 'knife') return place([], p, 0, -0.03, 0, PI, PI / 2, 0);
+  if (LONGS[key]) return gearParts.mid(place([], p, 0, 0, 0, 0, key === 'shovel' ? 0 : PI / 2, 0), k);
+  return key === 'purse_big' ? place([], p, 0, 0, 0, 0, 0, 0, 1.4) : p;
+}
+// Pièces d'un long objet, centrées sur sa mi-longueur ; au-delà de 2 m il monte au lieu de traîner par terre.
+gearParts.mid = (parts, k) => { const b = GEAR_DATA[k].box, h = (b[4] - b[1]) / 2; return place([], parts, 0, -(b[4] + b[1]) / 2 + Math.max(0, h - 1), 0); };

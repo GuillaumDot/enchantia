@@ -10,7 +10,7 @@ import { pathTo, swapAfterStep } from './collide.js';
 import { stepGripUi } from './ui_grip.js'; import { totePace } from './tote.js'; // bouton Action ; ce qu'il porte à bras
 import { makeWay } from './crowd.js';
 import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_interior.js'; import { stepWardFx } from './ward_fx.js'; import { stepNightFx } from './night_fx.js';
-import { paceOf, stagger } from './body.js';
+import { paceOf, stagger } from './body.js'; import { waterDrag } from './elem_water.js';
 import { bumpPush, dragPace, dragAfterStep } from './movables.js';
 import { climbStick, climbBump, stepClimbUi } from './ui_climb.js';
 import { steedOf } from './steed.js';
@@ -143,7 +143,7 @@ export function stepMoveInput(app, dt) {
   if (v.m >= DEAD) app.move = null; // le stick annule le trajet au tap
   const tired = p.fatigue > 225, post = p.posture % 3, pace = paceOf(p); // charge, froid, faim, maladie : le corps décide de l'allure (body.js)
   if (pace.stop) { if (s.tick - (J.pin | 0) > 50) { J.pin = s.tick; s.events.push({ t: 'body', idx: s.playerIdx, k: 'pinned', tick: s.tick }); } app.move = null; J.walking = false; return; }
-  const drag = dragPace(s, s.playerIdx) * totePace(s, s.playerIdx).k; // un objet tenu ou porté ralentit (1 = mains libres) et interdit la course (movables.js, tote.js)
+  const drag = dragPace(s, s.playerIdx) * totePace(s, s.playerIdx).k / waterDrag(s, s.playerIdx); // un objet tenu ou porté, l'eau d'un gué ralentissent (1 = mains libres, au sec) et interdisent la course (movables.js, tote.js, elem_water.js)
   J.sprint = !tap && v.run && !tired && post === 0 && pace.run && drag === 1;
   if (J.zone) J.zone.classList.toggle('run', J.sprint);
   const amp = tap ? 1 : Math.min(1, 0.6 + (v.m - DEAD) / (RUN - DEAD) * 0.4); // stick à mi-course : marche lente
@@ -158,7 +158,7 @@ export function stepMoveInput(app, dt) {
   if (!J.walking) { J.walking = true; J.acc = stepS; }
   J.acc += dt;
   // Pas suivant quand le mesh arrive à la case (vitesse constante, sans à-coup) ; demi-tour / virage : tout de suite s'il est proche.
-  const so = u.spot, lag = !mesh ? 0 : Math.min(Math.hypot(mesh.position.x - p.gridX * CELL, mesh.position.z - p.gridY * CELL), so && so.hx !== undefined ? Math.hypot(mesh.position.x - so.hx, mesh.position.z - so.hz) : 9); // contre un objet qu'il pousse, tire ou prend, il se tient à son contact (gfx_contact.js, gfx_tote.js : hx, hz)
+  const lag = mesh ? stepMoveInput.lag(mesh, p) : 0;
   const lead = Math.max(0.35, (u.vmax * u.vmax) / 22 + 0.25), rev = J.dir && d.dx === -J.dir.dx && d.dy === -J.dir.dy;
   if (mesh ? !(lag <= lead || rev || (turned && lag < 1) || J.acc >= stepS * 3) : J.acc < stepS) return;
   if (!mesh || J.acc >= stepS) J.acc = Math.min(J.acc - stepS, stepS); else J.acc = 0;
@@ -168,9 +168,13 @@ export function stepMoveInput(app, dt) {
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: 0, dy: d.dy })) && r.t !== 'reject';
   if (!ok && bumpDoor(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS * 0.6; return; } // porte poussée : elle s'ouvre, on entre au pas suivant
   if (!ok && !tap && bumpPush(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS; return; } // contre un objet : il s'arc-boute, l'objet cède ou non (movables.js) ; les bras chargés, c'est la charge qui le pousse
-  const way = !ok && r && r.reason === 'blocked' && makeWay(s, s.playerIdx, p.gridX + d.dx, p.gridY + d.dy); // « Pardon ! » (crowd.js)
+  const [ex, ey] = ok ? [d.dx, d.dy] : makeWay.on(s, s.playerIdx, d.dx, d.dy), way = !ok && r && r.reason === 'blocked' && makeWay(s, s.playerIdx, p.gridX + ex, p.gridY + ey); // « Pardon ! » (crowd.js)
   if (way === 'aside') { J.acc = stepS; return; } // l'autre s'écarte : on passe au pas suivant
-  if (way === 'swap') { ok = true; r = { x: p.gridX + d.dx, y: p.gridY + d.dy }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); } // coincé : on échange
+  if (way === 'swap') { ok = true; r = { x: p.gridX + ex, y: p.gridY + ey }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); } // coincé : on échange
+  if (!ok && !way && r && r.reason === 'blocked') { // un dormeur, un cavalier, quelqu'un qui ne bouge pas : au deuxième essai, on passe à côté si l'on tient de front
+    const hk = p.gridX * 4096 + p.gridY + (ex + 2) * 1e8 + (ey + 2) * 1e9, to = J.hk === hk ? makeWay.past(s, s.playerIdx, p.gridX + ex, p.gridY + ey) : null; J.hk = hk;
+    if (to) { ok = true; r = { x: to[0], y: to[1] }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); J.acc = -stepS; } // deux cases : deux temps de marche
+  }
   if (!ok && !tap && r && r.reason === 'blocked' && climbBump(app, p, d)) return; // poussée contre la paroi : bouton « Grimper », on enjambe ce qui arrive à la taille
   if (!ok) { if (tap) J.path = null; if (tap && (J.fail = (J.fail | 0) + 1) > 3) app.move = null; return; }
   J.fail = 0; dragAfterStep(s, s.playerIdx, p.gridX, p.gridY); swapAfterStep(s, s.playerIdx, p.gridX, p.gridY); // une recrue sous les pas du héros prend sa place
@@ -195,3 +199,10 @@ function tapDir(J, s, p, tap) {
   while (P.length && P[0][0] === p.gridX && P[0][1] === p.gridY) P.shift();
   return P.length ? { dx: P[0][0] - p.gridX, dy: P[0][1] - p.gridY } : null;
 }
+
+// Retard du corps (m) sur la case où il doit être. Au repos il n'est pas toujours au centre : écarté d'un étal ou d'un puits (loco.js mv.cs),
+// au contact de l'objet qu'il pousse ou prend (gfx_contact.js, gfx_tote.js : hx, hz), rangé devant quelqu'un (mv.qx) : là, il est arrivé.
+stepMoveInput.lag = (mesh, p) => {
+  const u = mesh.userData, so = u.spot, mv = u.mv || {}, cs = mv.cs, tx = p.gridX * CELL, tz = p.gridY * CELL, x = mesh.position.x - (mv.qx || 0) - (mv.cx || 0), z = mesh.position.z - (mv.qz || 0) - (mv.cz || 0);
+  return Math.min(Math.hypot(x - tx, z - tz), so && so.hx !== undefined ? Math.hypot(x - so.hx, z - so.hz) : 9, cs && cs[2] === tx && cs[3] === tz ? Math.hypot(x - cs[0], z - cs[1]) : 9);
+};

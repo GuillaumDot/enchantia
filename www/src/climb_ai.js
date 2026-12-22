@@ -75,7 +75,7 @@ function pursue(s, i, hero, p, hc, A) {
   if (st.n < CLIMB_AI.stuck || d <= 1 || d > 9) return false;
   const dx = Math.sign(p.gridX - n.gridX), dy = Math.sign(p.gridY - n.gridY);
   for (const [ax, ay] of dx && dy ? [[dx, 0], [0, dy]] : [[dx, dy]]) {
-    const pl = siteAt(s, n.gridX + ax, n.gridY + ay) ? climbPlan(s, i, n.gridX + ax, n.gridY + ay, n) : null;
+    const pl = s.blocked(n.gridX + ax, n.gridY + ay) && siteAt(s, n.gridX + ax, n.gridY + ay, n.gridX, n.gridY) ? climbPlan(s, i, n.gridX + ax, n.gridY + ay, n) : null;
     if (pl && pl.cross && startClimb(s, i, n.gridX + ax, n.gridY + ay, [ax, ay])) { st.n = 0; return true; }
   }
   if (st.n >= CLIMB_AI.stuck * 3 && canFly(s, i, n) && takeOff(s, i)) { st.n = 0; return true; }
@@ -107,8 +107,8 @@ function refuge(s, p) {
   for (let i = 0; i < s.npcCount; i++) {
     const f = s.dv.getUint32(i * 64 + 32, true); if (!(f & FL.FLEE) || !(f & FL.ALIVE) || f & (FL.BEAST | FL.COMBAT | FL.PLAYER) || on[i]) continue;
     const n = getNpc(s, i, N); if (cheb(n.gridX, n.gridY, p.gridX, p.gridY) > CLIMB_AI.flee) continue;
-    for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const o = siteAt(s, n.gridX + ax, n.gridY + ay); if (!o || o.k !== 'tree') continue;
+    for (const [ax, ay] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { // l'arbre qu'il longe d'abord
+      const o = siteAt(s, n.gridX + ax, n.gridY + ay, n.gridX, n.gridY); if (!o || o.k !== 'tree') continue;
       const pl = climbPlan(s, i, n.gridX + ax, n.gridY + ay, n), c = pl && pl.safe ? startClimb(s, i, n.gridX + ax, n.gridY + ay) : null;
       if (c) { c.flee = 1; k++; break; }
     }

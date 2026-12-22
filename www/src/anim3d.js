@@ -6,6 +6,7 @@ import { buildFallbackAsset } from './gfx_props.js';
 import { deriveNpcLook } from './npc_look.js';
 import { buildHumanModel } from './gfx_human.js';
 import { rigBeastProc } from './beast_quad.js';
+import { bodyRadius } from './body_col.js';
 import { createAnimState, setClip, evalPose, stepSpring, loadAnimClips, ANIM_HOOKS, hasClip } from './anim_blend.js';
 
 const G = {}, M = {}, packs = [];
@@ -37,7 +38,7 @@ function part(name, g, m, x, y, z, parent) {
 }
 function socket(name, x, y, z, parent) { const o = new THREE.Object3D(); o.name = name; o.position.set(x, y, z); parent.add(o); return o; }
 
-function buildBeast(variant, stage) {
+function buildBeast(variant, stage, kind) {
   const root = new THREE.Group(), body = new THREE.Group(); body.name = 'Body'; root.add(body);
   const fur = mat('fur' + variant, [0x4a4038, 0x3a2a20, 0x2b2420, 0x6a5440, 0x2a3a30][variant % 5]);
   part('Mesh_Torso', geo('btorso', () => new THREE.BoxGeometry(0.7, 0.6, 1.4)), fur, 0, 0.8, 0, body);
@@ -47,7 +48,7 @@ function buildBeast(variant, stage) {
     const piv = new THREE.Group(); piv.name = 'Pivot_' + l; piv.position.set(x, 0.55, z); body.add(piv);
     part('Mesh_' + l, lg, fur, 0, -0.27, 0, piv);
   }
-  root.scale.setScalar([1, 1.3, 1.7][Math.min(2, stage)]);
+  root.scale.setScalar(bodyRadius.stageK(kind, stage)); // la même taille que dans la simulation (body_col.js)
   return root;
 }
 
@@ -55,7 +56,7 @@ export function buildEntityMesh(npc, opts = {}) {
   const beast = !!opts.beast, asset = resolveVisualAsset(beast ? 'beast_' + (opts.kind || 'wolf') : 'human');
   const look = beast ? null : opts.look || deriveNpcLook(npc, opts.ext, opts.day, opts.s); // rôle, tenue, coiffe, arme : déterministes par entityId
   if (look && opts.tint !== undefined) look.shirt = opts.tint;
-  const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0) : buildHumanModel(look);
+  const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0, opts.kind || 'wolf') : buildHumanModel(look);
   root.userData = { entityId: npc.entityId, faction: npc.faction | 0, beast, kind: opts.kind || 'wolf', hostile: beast || !!((npc.bitFlags | 0) & 4096) || (npc.faction | 0) === 2, asset, anim: 'idle', t: 0, st: createAnimState(), morph: 0, effects: 0, injury: 0, tick: tickAnim,
     look, role: look ? look.role : 'beast', auto: true, spd: 0, it: 0, lx: NaN, lz: 0 };
   if (!beast) applyMorphology(root, npc.rig | 0);

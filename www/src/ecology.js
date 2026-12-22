@@ -3,7 +3,7 @@ import { MATH_CAPS, CROPS, LIVESTOCK, ORES } from './data_world.js';
 import { COOKING_MATRIX } from './data_gear.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell, setCell } from './grid.js'; import { bodyDay } from './physique.js';
-import { frozen } from './climate.js'; import { moistureAt } from './elem_water.js'; import { jobFx } from './knack_jobs.js'; import { fishOdds, takeFish } from './fish_stock.js';
+import { frozen, airTemp } from './climate.js'; import { hydroAt } from './flora_hydro.js'; import { jobFx } from './knack_jobs.js'; import { fishOdds, takeFish } from './fish_stock.js';
 
 const FL = MATH_CAPS.FLAGS;
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -19,7 +19,7 @@ export function stepDayEcology(s) {
     if (f.stage >= 1) continue;
     if (winter && !f.chassis) { f.frost = (f.frost | 0) + 1; if (f.frost > 2) { f.crop = null; f.stage = 0; } continue; }
     const c = CROPS[f.crop], terroir = c.soil[f.soil];
-    const moist = moistureAt(s, f.x, f.y); if (moist >= 0.65 && f.water < 1) f.water = 1;
+    const moist = Math.max(0, hydroAt(s, f.x, f.y)); if (moist >= 0.65 && f.water < 1) f.water = 1;
     const water = f.water > 0 ? 1 : 0.35 + moist * 0.35;
     f.stage = Math.min(1, f.stage + (terroir * water * (winter ? 0.5 : 1)) / c.days);
     f.water = Math.max(0, f.water - (s.weather === 2 ? 0 : 1));
@@ -38,13 +38,13 @@ export function stepDayEcology(s) {
 const RAW = { meat: 2, fish: 2, milk: 2, bread: 5, berries: 4, mushroom: 4 }; // jours avant de se gâter, vivres crus du sac (viande 2 j, pain 5 j)
 export function stepSpoilage(s) {
   let spoiled = 0;
-  const me = s.playerIdx >= 0 ? s.ext[s.playerIdx] : null, cold = s.season === 1 && s.day % 2 === 1; // le gel conserve : un jour sur deux ne compte pas
+  const me = s.playerIdx >= 0 ? s.ext[s.playerIdx] : null, odd = s.day % 2 === 1, cold = s.season === 1 && odd, hot = odd && airTemp(s, 15) >= 24; // le gel conserve : un jour sur deux ne compte pas ; la canicule en mange un de plus aux vivres crus
   if (me && me.inv) for (const k in RAW) if (me.inv[k] > 0 && !(me.perish && me.perish[k])) (me.perish || (me.perish = {}))[k] = s.day + RAW[k]; // tout vivre du sac a sa date
   for (const e of s.ext) {
     if (!e || !e.perish) continue;
     for (const k in e.perish) {
       const m = COOKING_MATRIX[k] || {};
-      if (cold) { e.perish[k] += 1; continue; }
+      if (cold) { e.perish[k] += 1; continue; } if (hot && RAW[k]) e.perish[k] -= 1;
       if (m.affine && e.cellar) { e.perish[k] += 1; e.aged = e.aged || {}; e.aged[k] = (e.aged[k] | 0) + 1; continue; } // Affinage cave
       if (s.day >= e.perish[k]) {
         if ((e.inv[k] | 0) > 0) { e.inv[k]--; spoiled++; e.inv.rot = (e.inv.rot | 0) + 1; }
@@ -54,6 +54,7 @@ export function stepSpoilage(s) {
   }
   return spoiled;
 }
+stepSpoilage.life = (k) => (COOKING_MATRIX[k] || {}).spoilDays || RAW[k] || 0; // jours que tient une denrée fraîche (0 : elle ne se gâte pas)
 
 export function stepAging(s) {
   for (let i = 0; i < s.npcCount; i++) {

@@ -1,5 +1,5 @@
 // www/sw.js — Offline-first : cache relatif (GitHub Pages /enchantia/www/ et Capacitor).
-const CACHE = 'enchantia-v22.5.2';
+const CACHE = 'enchantia-v22.6.0';
 const MODULES = ['combat_body', 'combat_react', 'combat_chem', 'combat_fx', 'ui_anatomy', 'combat_env', 'combat_ai', 'ui_tactics', 'main', 'sim_worker', 'state', 'biome', 'biome_feat', 'gfx_feat', 'settle_feat', 'settle_camps', 'settlement', 'settle_plan', 'settle_urban', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'interiors', 'doors', 'room_use', 'gfx_interior', 'collide', 'crowd', 'road_marks', 'gfx_town', 'gfx_road_marks', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building',
   'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud',
   'ui_menus', 'ui_views', 'bridge_pvp', 'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'hero_start', 'ui_create', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'gfx_fire', 'combat_flow', 'ui_combat', 'combat_guard', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost', 'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'relations', 'fight_ai', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'sim_core', 'gfx_passes', 'hero_traits', 'hints', 'intro', 'audio_macro', 'ui_system', 'body', 'rest', 'dynasty', 'ui_body', 'ui_dynasty', 'justice', 'repute', 'household', 'fief', 'ashes', 'society', 'interact_social', 'ui_society', 'ui_fief'];
@@ -87,17 +87,28 @@ MODULES.push('audio_soft'); // sons adoucis
 MODULES.push('gate_frame'); // murs et portails
 MODULES.push('elem_phys', 'elem_water', 'elem_decay'); // elements
 MODULES.push('npc_sense'); // sense
-MODULES.push('work_act'); // work
 MODULES.push('job_quota'); // boss
 MODULES.push('ui_bars'); // hud besoins combat
 MODULES.push('flora_hydro', 'elem_look', 'gfx_water22', 'vfx_elem', 'audio_elem'); // assets v22.2
-MODULES.push('talk_vary', 'interact_more', 'mob_spawn', 'bed_life'); // dialogues-mobs-lits
+MODULES.push('talk_vary', 'interact_more', 'bed_life'); // dialogues-mobs-lits
 MODULES.push('job_world', 'gfx_plots'); // Métiers réels
-MODULES.push('build_world', 'civic_gov', 'gfx_civic'); // construction
+MODULES.push('build_world'); // construction
 MODULES.push('body_col'); // collisions corps
 MODULES.push('room_profile'); // interiors
-MODULES.push('talk_read'); // dialogue lecture
-MODULES.push('mob_lair'); // foyers mobs
+MODULES.push('talk_read', 'talk_css'); // dialogue lecture
+MODULES.push('wild_adopt'); // faune : parties v22.3 à v22.5
+MODULES.push('farm_crop'); // champs de blé
+MODULES.push('hearth', 'sense_react', 'work_hero', 'hero_work_fx', 'work_act'); // moteur v22.2 branché
+MODULES.push('save_mend'); // Reprise des vieilles parties
+MODULES.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at', 'abord'); // décor
+MODULES.push('biome_var'); // biomes variés
+MODULES.push('bridge_plan', 'gfx_bridge_kit'); // ponts tracés
+MODULES.push('settle_garden', 'gfx_garden', 'garden_fill'); // jardins clos
+MODULES.push('settle_path', 'settle_grove'); // villages reliés
+MODULES.push('flora_patch', 'gfx_flora_edge', 'flora_cap', 'flora_kind', 'gfx_flora_meadow'); // flore des lieux
+MODULES.push('settle_trail'); // ponts et sentiers
+MODULES.push('body_data', 'body_sep'); // corps au gabarit
+MODULES.push('gear_data', 'gear_pack', 'gfx_gear_show'); // équipement modelé
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

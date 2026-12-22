@@ -4,11 +4,13 @@
 //   strip  la pièce de labour classique, maison et meule côté bourg, clôture côté campagne
 //   long   lanières étroites et profondes (deux pièces jumelles séparées par un chemin d'exploitation)
 //   court  ferme à cour : maison, meule et cour de terre battue, la pièce derrière
+// Partout, la fermette ouvre sur une petite cour d'où part son sentier, jamais sur les sillons.
 // Contrat pour les voisins : t.farms[] = { x, y, a, w, dp, house, hay, path, form, twin } ; la clôture (trois côtés, ouverte vers la
 // maison et la meule) est un tracé de t.fences (fence_line.js), ajusté aux chemins une fois tout posé.
 import { TC, hf, put, at, freeRect, fillRect, track } from './settle_grid.js';
 import { bestSpot } from './settle_land.js';
 import { fenceRun } from './fence_line.js';
+import { pathFrom } from './settle_path.js';
 
 const TAU = Math.PI * 2, off = (a, b) => Math.abs(((a - b) % TAU + TAU * 1.5) % TAU - Math.PI);
 const FORMS = ['strip', 'long', 'court'];
@@ -20,6 +22,15 @@ function hedge(t, cx, cy, dx, dy, w, dp) { // clôture en U autour de la pièce 
 function room(cx, cy, dx, dy, w, dp) { // la pièce tient-elle entière sur un sol libre (ni rue, ni parcelle, ni autre champ) ?
   for (let v = -dp / 2; v <= dp / 2; v += 0.5) for (let u = -w / 2; u <= w / 2; u += 0.5) if (at(cx + dx * v - dy * u, cy + dy * v + dx * u) > TC.CLEAR) return false;
   return true;
+}
+
+function yard(fm) { // petite cour de ferme devant le seuil, prise sur le bord du labour (jamais sur les 3 x 3 cases cultivées du milieu : job_world.js) ; rend la case du seuil, d'où part le sentier
+  const h = fm.house, c = Math.sin(h.rot), s = Math.cos(h.rot), [dx, dy] = Math.abs(c) > Math.abs(s) ? [Math.sign(c), 0] : [0, Math.sign(s)];
+  for (let b = 2; b <= 3; b++) for (let u = -1; u <= 1; u++) {
+    const x = h.x + dx * b + dy * u, y = h.y + dy * b - dx * u;
+    if (at(x, y) <= TC.FARM && Math.max(Math.abs(x - Math.round(fm.x)), Math.abs(y - Math.round(fm.y))) > 1) put(x, y, TC.YARD);
+  }
+  fm.door = [h.x + dx * 2, h.y + dy * 2]; return fm.door;
 }
 
 export function farms(t, st, k) { // champs labourés entre les routes, ferme + meule côté bourg, clôture côté campagne, chemin vers la porte
@@ -56,8 +67,8 @@ export function farms(t, st, k) { // champs labourés entre les routes, ferme + 
     if (g) {
       const mx = (g.x + fm.hay[0]) / 2 - t.x, my = (g.y + fm.hay[1]) / 2 - t.y, ml = Math.hypot(mx, my) || 1, R = Math.max(ml, t.r + 2.5);
       const wx = t.x + mx / ml * R, wy = t.y + my / ml * R;
-      fm.path = [...track(fm.hay[0] - dx, fm.hay[1] - dy, wx, wy, t.id * 9 + f), ...track(wx, wy, g.x, g.y, t.id * 9 + f + 1)];
-      if (fm.path.length < 4) fm.path = [Math.round(fm.hay[0] - dx), Math.round(fm.hay[1] - dy), Math.round(g.x), Math.round(g.y)]; // ferme collée au bourg : la cour touche la rue
+      const hx = fm.hay[0] - dx, hy = fm.hay[1] - dy; fm.path = [Math.round(hx), Math.round(hy)];
+      pathFrom.ask(t, hx, hy, { k: 'farm', open: () => fm.house && yard(fm), done: (P) => { if (P) fm.path = P; } }, () => { track(hx, hy, wx, wy, t.id * 9 + f); track(wx, wy, g.x, g.y, t.id * 9 + f + 1); });
     }
     t.farms.push(fm);
   }

@@ -7,7 +7,7 @@
 // Au retour du verrouillage, rien n'a bougé dans le monde (rest.dozeOff) : le camp est simplement là, chacun à sa place.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
-import { placeCampfire } from './camp.js';
+import { placeCampfire } from './camp.js'; import { hearthLit, relight } from './hearth.js';
 import { cookMeal } from './crafting.js';
 import { useEnv } from './interact_env.js';
 import { mates } from './squad.js';
@@ -28,11 +28,6 @@ const RING = [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -
 // L'état de l'attente (le même que npc_wait.js, créé ici s'il n'existe pas encore : retour du verrouillage).
 export function waitState(s) { const T = transientOf(s); return T.wait || (T.wait = { x: 0, y: 0, m: 0, fire: null, said: {}, lit: {} }); }
 
-function fireNear(s, x, y, r = CAMPSET.warm) {
-  for (const m of s.structures || []) if (m.kind === 'campfire' && !m.broken && !m.taken && Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r) return m;
-  return null;
-}
-
 function lay(s, w, i, quiet) { // le feu du sac posé à côté de lui ; celui qui le pose le reprendra au départ (npc_wait.packUp)
   const r = placeCampfire(s, i); if (!r.ok) return false;
   const st = s.structures[r.sidx - 1]; w.fire = { by: i, uid: st ? st.uid : 0, x: r.x, y: r.y };
@@ -44,7 +39,9 @@ const deadNear = (s, x, y) => { for (let d = 1; d <= 9; d++) for (let dy = -d; d
 // Faire du feu au camp : 'fire' (sorti du sac), 'built' (monté sur place : planches et pierres, ou bois mort), 'deadwood' (parti ramasser
 // le bois tombé), 'chop' (parti couper du bois, hache en main) ou ''.
 export function makeFire(s, w, who, by = -1) {
-  if (w.fire || fireNear(s, w.x, w.y) || (s.structures || []).length >= CAMPSET.room) return '';
+  if (hearthLit.camp(s, w, CAMPSET.warm)) return '';
+  const old = hearthLit.own(s, w); if (old) return who.some((i) => !(getNpc(s, i, N).bitFlags & FL.BEAST) && relight(s, i, old).ok) ? 'fire' : ''; // le nôtre est mort : on le rallume, on n'en pose pas un second
+  if ((s.structures || []).length >= CAMPSET.room) return '';
   for (const i of who) if (((s.ext[i].inv || {}).campfire | 0) > 0 && lay(s, w, i, i === by)) return 'fire';
   for (const i of who) {
     const v = s.ext[i].inv || {}, n = getNpc(s, i, N), wood = (v.plank | 0) >= 2 ? 'plank' : (v.log | 0) >= 2 ? 'log' : '';
@@ -104,6 +101,6 @@ export function campResume(s, away) {
   const w = waitState(s); w.x = p.gridX; w.y = p.gridY; w.m = Math.max(w.m | 0, CAMPSET.idle + 5); w.camp = null; w.role = null;
   let k = 0; for (const i of who) { if (cheb(getNpc(s, i, N), p) <= CAMPSET.ring) continue; const c = freeRing(s, p.gridX, p.gridY, k++, i); if (c) setNpc(s, i, { gridX: c[0], gridY: c[1] }); }
   campSet(s, w, who, 'resume');
-  stepCamp(s, w, who, night(s), !!(w.fire || fireNear(s, w.x, w.y))); // chacun à sa place tout de suite
+  stepCamp(s, w, who, night(s), !!hearthLit.camp(s, w, CAMPSET.warm)); // chacun à sa place tout de suite
   return true;
 }

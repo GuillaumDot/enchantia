@@ -28,6 +28,7 @@ export function feedMateFx(app, e) {
     const to = e.to !== undefined && e.to >= 0 ? meshOf(app, e.to) : e.t !== 'mate_go' ? hero : null, go = () => { say(app, m, e.text); if (to && R && R.flow && !R.flow.stance) faceToward(m, to.position.x, to.position.z); };
     if (e.late > 0) setTimeout(go, e.late * 1000); else go(); return;
   }
+  if (e.t === 'sense_turn') { say(app, m, e.text, e.kind === 'fire'); look(m, e.x * CM, e.y * CM, 2.6, 1); return; } // un bruit entendu : la tête et le buste vers lui (sense_react.js)
   if (e.t === 'mate_eye') {
     say(app, m, e.text, WARN.test(e.k));
     if (e.x !== undefined) { look(m, e.x * CM, e.y * CM, 2.4, WARN.test(e.k) ? 3 : 1); if (POINT.test(e.k) && R && R.has && R.has('point') && !(R.flow && R.flow.stance)) R.play(m, 'point'); }
@@ -39,4 +40,4 @@ export function feedMateFx(app, e) {
   if (e.t === 'camp_set') { say(app, m, e.text); if (hero && R && R.flow && !R.flow.stance) faceToward(m, hero.position.x, hero.position.z); if (e.why === 'resume') toast(app, 'Pendant ton absence, les tiens ont monté le camp.'); return; }
   if (e.t === 'camp_shift') { say(app, m, e.text); const o = meshOf(app, e.to); if (o) { look(m, o.position.x, o.position.z, 2, 2); const r = o.userData.rig; if (r && r.has && r.has('nod')) setTimeout(() => r.play(o, 'nod'), 900); } }
 }
-feedMateFx.reads = /^(mate_(say|go|eye|ask)|pet_(ask|act)|camp_(set|shift)|job_say)$/;
+feedMateFx.reads = /^(mate_(say|go|eye|ask)|pet_(ask|act)|camp_(set|shift)|job_say|sense_turn)$/;

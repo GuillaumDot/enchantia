@@ -18,7 +18,7 @@ import { gearStats } from './inventory.js';
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, NONE = Object.freeze({});
 export const BODY = Object.freeze({
   hunger: NEEDS.human, thirst: 8, tire: 8, sleep: 26, lie: 6, sober: 6, // par heure de jeu (1 h = 1 min réelle)
-  warn: 128, bad: 190, harm: 240, chill: 150, npcCap: 200, // paliers (les mêmes que la fiche et le HUD) ; hors hiver le froid ne tue pas
+  warn: 128, bad: 190, harm: 240, chill: 150, npcCap: 200, wet: 8, // paliers (les mêmes que la fiche et le HUD) ; hors hiver le froid ne tue pas ; trempé : huit degrés de moins
   coin: 4, heavy: 1, over: 1.5, pinned: 2.2, // grammes par pièce de cuivre ; charge portée / charge max : chargé, surchargé, cloué sur place
   drunk: 90, wasted: 200, collapse: 250, // ivre ; ivre mort (on s'écroule) ; épuisé au point de tomber
   ILL: ['', 'Fièvre', 'Flux de ventre', 'Plaie infectée'], grave: 7, npcIll: 5 // gravité 1-9 ; à 7 le mal ronge la vie ; un habitant hors-champ n'en meurt pas
@@ -55,8 +55,8 @@ export function warmthOf(n, e) {
 
 // Rudesse du dehors à cette heure (points de froid par heure, avant les vêtements) : le thermomètre et le vent de l'almanach (climate.js),
 // plus ce qui mouille. Un seul froid pour le corps et pour le monde : mêmes chiffres qu'avant au cœur de l'hiver, mais une nuit de gel d'arrière-saison mord, et le dégel adoucit.
-export function exposure(s) {
-  return Math.max(0, Math.round((10 - airTemp(s) + windOf(s).f * 1.3) * 0.9)) + [0, 1, 4, 5, 6][s.weather | 0];
+export function exposure(s, wet = 0) { // wet : trempé (0..1, elem_decay.js), l'eau qui sèche sur lui le glace
+  return Math.max(0, Math.round((10 - airTemp(s) + windOf(s).f * 1.3 + wet * BODY.wet) * 0.9)) + [0, 1, 4, 5, 6][s.weather | 0];
 }
 
 // Abri : 2 = près d'un feu allumé (3 cases), 1 = sous un toit, 0 = dehors.
@@ -113,7 +113,7 @@ function human(s, i, n, e, mine, expo, hour) {
   else if (!mine && n.fatigue >= BODY.bad - 10) p.fatigue = n.fatigue - BODY.lie; // l'habitant qui veille trop finit par somnoler à son poste
   else p.fatigue = clamp(n.fatigue + Math.round(BODY.tire * [1, 1.4, 2, 2][L]) + (n.cold > BODY.warn ? 2 : 0) + (ill.sev >> 1));
   // froid : le feu et le toit réchauffent, sinon la rudesse du dehors moins ce qu'on porte
-  const d = expo - warmthOf(n, e), cap = !mine ? BODY.npcCap : s.season === 1 ? 255 : BODY.chill;
+  const wt = s.wt && s.wt.wet && s.wt.wet.get(i), d = (wt ? exposure(s, wt) : expo) - warmthOf(n, e), cap = !mine ? BODY.npcCap : s.season === 1 ? 255 : BODY.chill;
   let cold = n.cold;
   if (sh === 2) cold -= 60; else if (sh) cold -= 30;
   else if (d > 0) cold = cold >= cap ? Math.max(cap, cold - 12) : Math.min(cap, cold + Math.round(d * (asleep ? 1.4 : 1)));

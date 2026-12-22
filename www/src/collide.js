@@ -1,30 +1,41 @@
 // www/src/collide.js — Collisions de la simulation (pur, sans Three) : chaque être vivant occupe sa case de 2 m.
-// Décor solide = drapeau Occ (arbres, remparts, maisons, mobilier : town_solid.js), eau libre. Pas d'angle coupé en diagonale
+// Décor solide = drapeau Occ (remparts, maisons, mobilier : town_solid.js ; arbres : leur tronc seulement, tree_pose.js), eau libre. Pas d'angle coupé en diagonale
 // le long d'un obstacle (on ne frôle plus un coin de mur). Les recrues / bêtes apprivoisées s'effacent devant le héros
 // (échange de place), un villageois bousculé fait un pas de côté ; chemin A* pour le déplacement au tap.
 import { MATH_CAPS } from './data_world.js';
 import { roomBlock } from './doors.js';
 import { roomAt } from './interiors.js';
 import { iceAt } from './climate.js';
-import { waterWalkable } from './elem_water.js';
+import { waterDepthAt, wadeLimit } from './elem_water.js';
 import { getCell } from './grid.js';
+import { treeShut } from './tree_pose.js';
 import { isBodySolid, entityBodyR } from './body_col.js';
 
-const FL = MATH_CAPS.FLAGS, ST = 64, OCC = 1 << 20;
-const SOFT_ST = { drop: 1, trap: 1, marker: 1, roof: 1, road: 1, signpost: 1 }; // structures traversables (objets au sol, pièges, toits, routes, panneaux)
+const FL = MATH_CAPS.FLAGS, ST = 64;
+const SOFT_ST = { drop: 1, trap: 1, marker: 1, roof: 1, road: 1, signpost: 1 }, DOOR_ST = { door_wood: 1, door: 1, castle_gate: 1 }; // structures traversables (objets au sol, pièges, toits, routes, panneaux)
 
-// Décor seul (sans les êtres) : arbre, mur, maison, eau, meuble / coffre / feu posé.
-export function solidAt(s, x, y, wade = false) {
+// Case d'un arbre (couvert 2, sans structure) où un corps tient à côté du tronc : on y passe (tree_pose.js).
+const trunk = (g, x, y, v) => ((v >> 10) & 3) === 2 && !(v >>> 24) && !treeShut(g.seed, x, y);
+// Décor seul (sans les êtres) : arbre, mur, maison, eau, meuble / coffre / feu posé. who : l'être qui passerait là à pied dans l'eau (fords), sinon l'eau barre.
+export function solidAt(s, x, y, who = -1) {
   const g = s.grid; if (!g) return false;
   const v = s.cellAt ? s.cellAt(x, y) : 0;
-  if ((v >> 20) & 1 || ((v & 15) === 4 && !iceAt(s, x, y, v) && !(wade && waterWalkable(s, x, y)))) return true; // eau profonde bloque (> mi-corps), gué <= mi-corps accessible à pied ou sur glace
+  if (((v >> 20) & 1 && !trunk(g, x, y, v)) || ((v & 15) === 4 && !iceAt(s, x, y, v) && !fords(s, who, x, y))) return true;
   const sidx = getCell.sidx(v), st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;
-  return !!(st && !st.broken && !SOFT_ST[st.kind] && !((st.kind === 'door_wood' || st.kind === 'door' || st.kind === 'castle_gate') && st.open));
+  return !!(st && !st.broken && !SOFT_ST[st.kind] && !(DOOR_ST[st.kind] && st.open)); // une porte ouverte a rendu sa case (building.js)
+}
+
+// Qui entre dans l'eau, et jusqu'où : le héros, ses compagnons, qui fuit, se bat ou s'y trouve déjà, tant qu'il a pied (elem_water.js).
+// Un passant ou une bête au calme garde les pieds au sec : il prend le pont.
+function fords(s, i, x, y) {
+  if (!(i >= 0) || i >= s.npcCount) return false;
+  const b = i * ST, e = s.ext && s.ext[i];
+  const goes = i === s.playerIdx || s.dv.getUint32(b + 32, true) & (FL.COMBAT | FL.FLEE) || (e && (e.follow || e.tamed)) || (s.cellAt(s.dv.getInt16(b + 4, true), s.dv.getInt16(b + 6, true)) & 15) === 4;
+  return !!goes && waterDepthAt(s, x, y) <= wadeLimit(s, i);
 }
 
 // Décor vu depuis la case (x0, y0) : dans une maison les murs ne se passent qu'à la porte, les meubles bloquent (doors.js).
-const canWade = (s, i) => i >= 0 && (i === s.playerIdx || !!(s.ext && s.ext[i] && s.ext[i].wade));
-function hit(s, x0, y0, x, y, self, plan) { const r = roomBlock(s, x0, y0, x, y, self, plan); return r === 1 || (r === 0 && solidAt(s, x, y, canWade(s, self))); }
+function hit(s, x0, y0, x, y, self, plan, who = self) { const r = roomBlock(s, x0, y0, x, y, self, plan); return r === 1 || (r === 0 && solidAt(s, x, y, who)); }
 
 function mateOf(s, j) { const e = s.ext && s.ext[j]; return !!(e && (e.follow || e.tamed)); }
 
@@ -53,6 +64,7 @@ blockedAt.bodyR = entityBodyR;
 export function installCollide(s, getCell) {
   s.cellAt = (x, y) => getCell(s.grid, x, y);
   s.blocked = (x, y, self) => blockedAt(s, x, y, self);
+  s.ford = (x, y, i) => (s.cellAt(x, y) & 15) === 4 && !solidAt(s, x, y, i); // seule l'eau barre (x, y), et i y a pied (npc_path.js) ; sur l'état : s.blocked est remplacé par d'autres règles (society, ward_wall, flight)
   return s;
 }
 
@@ -60,7 +72,7 @@ export function installCollide(s, getCell) {
 export function swapAfterStep(s, idx, ox, oy) {
   const b = idx * ST, x = s.dv.getInt16(b + 4, true), y = s.dv.getInt16(b + 6, true), o = occupantAt(s, x, y, idx);
   if (o < 0 || !mateOf(s, o)) return false;
-  if (roomAt(ox, oy) && !roomAt(x, y)) { // le héros sort d'une maison : la recrue du seuil s'écarte, elle n'entre pas
+  if ((roomAt(ox, oy) && !roomAt(x, y)) || ((s.cellAt(ox, oy) & 15) === 4 && solidAt(s, ox, oy, o))) { // le héros sort d'une maison, ou d'une eau où elle n'a pas pied : la recrue s'écarte, elle n'y va pas
     for (const [dx, dy] of D8) if (!blockedAt(s, x + dx, y + dy, o)) { ox = x + dx; oy = y + dy; break; }
     if (roomAt(ox, oy)) return false;
   }
@@ -87,7 +99,7 @@ export function nudge(s, x, y, by) {
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 // Chemin case par case de (x0, y0) vers (gx, gy) : A* 8 directions sur le décor (coût √2 en diagonale, pas de coin coupé),
 // rayon R, 2500 nœuds max. Si le but est solide ou hors d'atteinte : chemin vers la case atteignable la plus proche.
-export function pathTo(s, x0, y0, gx, gy, R = 40) {
+export function pathTo(s, x0, y0, gx, gy, R = 40, who = s.playerIdx) { // who : celui qui marche (son gué n'est pas celui d'un autre)
   if (x0 === gx && y0 === gy) return [];
   const me = s.playerIdx; // trajet du héros : les portes de maison sont franchissables (elles s'ouvrent en les poussant)
   const W = 2 * R + 1, key = (x, y) => (x - x0 + R) * W + (y - y0 + R), from = new Map(), g = new Map();
@@ -101,7 +113,7 @@ export function pathTo(s, x0, y0, gx, gy, R = 40) {
     if (h < bh) { bh = h; best = k; } if (!h) break;
     for (const [dx, dy] of D8) {
       const nx = x + dx, ny = y + dy; if (Math.abs(nx - x0) > R || Math.abs(ny - y0) > R) continue;
-      if (hit(s, x, y, nx, ny, me, 1) || (dx && dy && (hit(s, x, y, x + dx, y, me, 1) || hit(s, x, y, x, y + dy, me, 1)))) continue;
+      if (hit(s, x, y, nx, ny, me, 1, who) || (dx && dy && (hit(s, x, y, x + dx, y, me, 1, who) || hit(s, x, y, x, y + dy, me, 1, who)))) continue;
       const nk = key(nx, ny), c = gc + (dx && dy ? 1.414 : 1); if (g.has(nk) && g.get(nk) <= c) continue;
       g.set(nk, c); from.set(nk, k); push([c + hh(nx, ny), nx, ny]);
     }

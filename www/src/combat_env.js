@@ -31,8 +31,8 @@ export function staggered(s, idx) { const cb = s.combat, k = cb && cb.env ? slot
 
 function structAt(s, x, y) { const v = cell(s, x, y), i = getCell.sidx(v); return i && (v >> 20) & 3 && s.structures ? s.structures[i - 1] || null : null; }
 // Feu allumé sur la case (feu de camp posé) : on s'y brûle si on y est poussé.
-export function fireAt(s, x, y) { const st = structAt(s, x, y); return !!st && st.kind === 'campfire' && !st.broken && !st.taken; }
-function fireNear(s, x, y, r) { for (const m of s.structures || []) if (m.kind === 'campfire' && !m.broken && !m.taken && Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r) return true; return false; }
+export function fireAt(s, x, y) { const st = structAt(s, x, y); return !!st && st.kind === 'campfire' && !st.broken && !st.taken && !st.out; }
+function fireNear(s, x, y, r) { for (const m of s.structures || []) if (m.kind === 'campfire' && !m.broken && !m.taken && !m.out && Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r) return true; return false; }
 
 // Une case arrête le regard : mur, maison, rocher, meuble (couvert 3 + occupé), porte fermée, mur bâti.
 function opaque(s, x, y) {
@@ -88,10 +88,10 @@ export function envMods(s, ai, a, ti, d, w, res) {
   return pen;
 }
 
-// Coût d'un pas en PA : 2 en montée ou dans la neige, 1 sinon ; un boiteux (idx) paie 1 ou 2 de plus.
+// Coût d'un pas en PA : 2 en montée, dans la neige ou dans l'eau, 1 sinon ; un boiteux (idx) paie 1 ou 2 de plus.
 export function moveCost(s, x0, y0, x, y, idx = -1) {
   const v = cell(s, x, y);
-  return ((v & 15) === 7 || ((v >> 12) & 3) > ((cell(s, x0, y0) >> 12) & 3) ? ENV.hard : C.AP_FLOOR_STEP) + (idx >= 0 ? limp(s, idx) + (loadOf(getNpc(s, idx, {})).lvl >= 2 ? 1 : 0) : 0); // surchargé : un PA de plus par pas
+  return ((v & 15) === 7 || (v & 15) === 4 || ((v >> 12) & 3) > ((cell(s, x0, y0) >> 12) & 3) ? ENV.hard : C.AP_FLOOR_STEP) + (idx >= 0 ? limp(s, idx) + (loadOf(getNpc(s, idx, {})).lvl >= 2 ? 1 : 0) : 0); // surchargé : un PA de plus par pas
 }
 
 // Y a-t-il une pierre à lancer ? Dans le sac, sinon sous les pieds (roche, minerai, terre battue, route).

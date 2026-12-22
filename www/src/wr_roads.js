@@ -1,7 +1,10 @@
-// www/src/wr_roads.js — Le réseau des chemins, pour qui voyage à pied (pur, 0 DOM/Three/aléa) : routes (ROADS, trous comblés) et
+// www/src/wr_roads.js — Le réseau des chemins, pour qui voyage à pied (pur, 0 DOM/Three/aléa) : routes (ROADS) et
 // sentiers des lieux-dits (SITES[].path) forment un seul graphe de cases ; un plus court chemin s'y cherche en largeur. Hors du réseau
-// (repaire sans sentier, ruines perdues), on finit à travers champs, en ligne droite. Construit une fois, au premier voyage.
-import { SETTLEMENTS, ROADS } from './settlement.js';
+// (repaire sans sentier, ruines perdues), on finit à travers champs, en ligne droite. Dans un bourg, on suit les rues, la place et les
+// sentiers des maisons, jamais droit à travers murs et jardins. Construit une fois, au premier voyage.
+import { SETTLEMENTS, ROADS, townCell } from './settlement.js';
+import { TC } from './settle_grid.js';
+import { townSolid } from './town_solid.js';
 import { SITES } from './settle_sites.js';
 import { placeById } from './repute.js';
 
@@ -10,11 +13,27 @@ const K = (x, y) => (x + 4096) * 8192 + (y + 4096);
 function line(out, x0, y0, x1, y1) { let x = x0, y = y0; while (x !== x1 || y !== y1) { x += Math.sign(x1 - x); y += Math.sign(y1 - y); out.push(x, y); } }
 function net() {
   if (NET) return NET;
-  const cells = new Map(), add = (x, y) => { const k = K(x, y); if (!cells.has(k)) cells.set(k, [x, y]); };
-  for (const r of ROADS) { const c = r.cells, p = [c[0], c[1]]; for (let j = 2; j < c.length; j += 2) line(p, p[p.length - 2], p[p.length - 1], c[j], c[j + 1]); for (let j = 0; j < p.length; j += 2) add(p[j], p[j + 1]); }
-  for (const t of SITES) { const c = t.path; if (!c || c.length < 2) continue; const p = [c[0], c[1]]; for (let j = 2; j < c.length; j += 2) line(p, p[p.length - 2], p[p.length - 1], Math.round(c[j]), Math.round(c[j + 1])); for (let j = 0; j < p.length; j += 2) add(Math.round(p[j]), Math.round(p[j + 1])); }
+  const cells = new Map(), holes = [], add = (x, y) => { const k = K(x, y); if (!cells.has(k)) cells.set(k, [x, y]); };
+  const run = (c) => { for (let j = 0, px = 0, py = 0; j < c.length; j += 2) { const x = Math.round(c[j]), y = Math.round(c[j + 1]); add(x, y); if (j && Math.max(Math.abs(x - px), Math.abs(y - py)) > 1) holes.push([px, py, x, y]); px = x; py = y; } };
+  for (const r of ROADS) run(r.cells);
+  for (const t of SITES) if (t.path && t.path.length > 1) run(t.path);
+  for (const t of SETTLEMENTS) for (let r = (t.r || 0) + 14, y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const wx = Math.round(t.x) + x, wy = Math.round(t.y) + y; if (townCell(wx, wy) >= TC.ROAD && !townSolid(wx, wy)) add(wx, wy); }
+  let P = parts(cells); // un trou dans une route : là où elle en suit une autre ; il ne se comble tout droit que si rien d'autre n'y mène
+  for (const [ax, ay, bx, by] of holes) if (P.of.get(K(ax, ay)) !== P.of.get(K(bx, by))) { const p = []; line(p, ax, ay, bx, by); for (let j = 0; j < p.length; j += 2) add(p[j], p[j + 1]); P = parts(cells); }
+  for (const [k, n] of P.of) if (n !== P.main) cells.delete(k); // un seul tenant : le passage d'une haie, une ruelle murée ne mènent nulle part
   NET = { cells, list: [...cells.values()] };
   return NET;
+}
+// Les morceaux du réseau : à quel morceau tient chaque case (of), et le plus grand (main).
+function parts(cells) {
+  const of = new Map(); let main = 0, big = 0, n = 0;
+  for (const k0 of cells.keys()) {
+    if (of.has(k0)) continue;
+    const q = [k0]; of.set(k0, ++n);
+    for (let h = 0; h < q.length; h++) for (let j = 0; j < 9; j++) { const k = q[h] + (j % 3 - 1) * 8192 + ((j / 3) | 0) - 1; if (cells.has(k) && !of.has(k)) { of.set(k, n); q.push(k); } }
+    if (q.length > big) { big = q.length; main = n; }
+  }
+  return { of, main };
 }
 // Case du réseau la plus proche de (x, y), et sa distance (cases).
 export function nearestNet(x, y) {

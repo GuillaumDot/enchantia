@@ -6,9 +6,10 @@ import { getCell, setCell } from './grid.js';
 import { placeModule } from './building.js';
 import { sleepFor, warmUp } from './rest.js';
 import { saveLocalTlv } from './save.js';
+import { feedHearth, relight } from './hearth.js'; import { extinguishFire } from './elem_phys.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, OCC = 1 << 20, INT = 1 << 21;
-export const CAMP_OPTS = ['rest', 'sleep', 'take'];
+export const CAMP_OPTS = ['rest', 'sleep', 'take', 'fire_feed', 'fire_light'];
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const hhmm = (m) => `${String((m / 60) | 0).padStart(2, '0')}h${String(m % 60).padStart(2, '0')}`;
 
@@ -20,8 +21,9 @@ export function sleepMinutes(minute) {
 
 // Options du feu (hors cuisine, ajoutée par interact_env.fireMenu). Ramasser : seulement un feu à soi (ou sans maître).
 export function campMenu(s, idx, it) {
-  const st = it && it.sidx ? s.structures[it.sidx - 1] : null, mine = st && (st.owner === idx || st.owner === -1 || st.owner == null);
-  const out = [{ k: 'sleep', label: sleepMinutes(s.minute) === 480 ? 'Dormir 8 h' : 'Dormir jusqu\'à l\'aube' }, { k: 'rest', label: 'Se réchauffer une heure' }];
+  const st = it && it.sidx ? s.structures[it.sidx - 1] : null, mine = st && (st.owner === idx || st.owner === -1 || st.owner == null), dead = !!(st && st.out);
+  const sl = { k: 'sleep', label: (sleepMinutes(s.minute) === 480 ? 'Dormir 8 h' : 'Dormir jusqu\'à l\'aube') + (dead ? ' (sans feu)' : '') };
+  const out = dead ? [{ k: 'fire_light', label: 'Rallumer le feu' }, sl] : [sl, { k: 'rest', label: 'Se réchauffer une heure' }, { k: 'fire_feed', label: 'Remettre du bois' }]; // feu mort : on le rallume d'abord (hearth.js)
   if (mine) out.push({ k: 'take', label: 'Ramasser le feu' });
   return out;
 }
@@ -47,11 +49,11 @@ function save(s, st) { // retient le feu comme point de réveil, puis écrit l'e
 }
 
 // Dort `mins` minutes (au feu, au lit, ou là où l'on est si st est nul) : l'horloge avance, la loi du corps s'applique à tous (rest.js).
-// On se réveille reposé mais affamé ; le froid, la soif ou la faim peuvent écourter la nuit.
-export function sleepAt(s, idx, st, mins = sleepMinutes(s.minute)) {
+// On se réveille reposé mais affamé ; le froid, la soif ou la faim peuvent écourter la nuit. soft : le confort d'un vrai lit (rest.sleepFor).
+export function sleepAt(s, idx, st, mins = sleepMinutes(s.minute), soft = 0) {
   const bad = danger(s, idx);
   if (bad) return { ok: false, text: bad };
-  const r = sleepFor(s, mins);
+  const r = sleepFor(s, mins, soft);
   if (r.state !== 'dead') save(s, st);
   return { ok: true, text: sleepFor.text(r, hhmm(s.minute)) + (r.state === 'dead' ? '' : ' Partie sauvegardée.'), clip: 'wake', sleep: r.mins, state: r.state };
 }
@@ -68,7 +70,7 @@ export function takeCampfire(s, idx, st) {
   if (!st || st.kind !== 'campfire' || st.broken || st.taken) return { ok: false, text: 'Plus rien ici.' };
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
   if (!(st.owner === idx || st.owner === -1 || st.owner == null)) return { ok: false, text: 'Ce feu n\'est pas à toi.' };
-  st.taken = true; st.broken = true; // jamais retiré de s.structures (sidx stocké dans la grille)
+  st.taken = true; st.broken = true; extinguishFire(s, st.x, st.y, 1e3); // jamais retiré de s.structures (sidx stocké dans la grille) ; son feu du moteur s'éteint avec lui
   const v = getCell(s.grid, st.x, st.y);
   if (getCell.sidx(v) && s.structures[getCell.sidx(v) - 1] === st) setCell(s.grid, st.x, st.y, (v & 0x00ffffff & ~INT) >>> 0);
   const e = ext(s, idx); e.inv.campfire = (e.inv.campfire | 0) + 1;
@@ -121,6 +123,9 @@ export function campAct(s, idx, it, opt) {
   const st = it && it.sidx ? s.structures[it.sidx - 1] : null;
   if (!st || st.kind !== 'campfire' || st.broken || st.taken) return { ok: false, text: 'Plus rien ici.' };
   if (opt === 'take') return takeCampfire(s, idx, st);
+  if (opt === 'fire_feed') return feedHearth(s, idx, st);
+  if (opt === 'fire_light') return relight(s, idx, st);
   if (opt === 'sleep') return sleepAt(s, idx, st);
+  if (st.out) return { ok: false, text: 'Le feu est mort : rallume-le pour te réchauffer.' };
   return restAt(s, idx, st);
 }

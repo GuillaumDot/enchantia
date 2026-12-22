@@ -14,15 +14,17 @@ import { around, probe } from './settle_land.js';
 import { LAND } from './land.js';
 import { layoutFeats } from './settle_feat.js';
 import { fenceRun } from './fence_line.js';
+import { pathFrom } from './settle_path.js';
 
 const TAU = Math.PI * 2, O = {}, H = layoutFeats.h;
 const face = (dx, dy) => Math.atan2(dx, dy); // rot d'un bâtiment ou d'un décor dont la façade regarde vers (dx, dy)
 const P = (t, k, x, y, rot = 0, sx = 1) => { if (at(x, y) <= TC.YARD && H.dry(x, y)) t.props.push({ k, x, y, rot, sx }); }; // jamais dans une rue, une maison ou l'eau
-function work(t, k, x, y, rot, sx, kit) { // bâtiment de travail : 3x3 cases pleines sur un sol libre et sec, dégagé autour
+function work(t, k, x, y, rot, kit) { // bâtiment de travail : 3x3 cases pleines sur un sol libre et sec, dégagé autour ; le modèle les remplit (room_fit.modelFor.block)
   x = Math.round(x); y = Math.round(y);
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (at(x + dx, y + dy) > TC.TOWN || !H.dry(x + dx, y + dy)) return null;
   fillRect(x, y, 2, TC.TOWN); fillRect(x, y, 1, TC.LOT);
-  const w = { k, x, y, rot, sx, kit }; t.works.push(w); return w;
+  if (kit !== 'castle') pathFrom.ask(t, x + Math.sin(rot) * 2, y + Math.cos(rot) * 2, { k: kit }); // un sentier jusqu'à sa porte (settle_path.js)
+  const w = { k, x, y, rot, kit }; t.works.push(w); return w;
 }
 
 function env(t, k, wall) { // ce que le pays offre en plus de ce que le nom du bourg promet (une chose, deux pour une ville)
@@ -41,7 +43,7 @@ function env(t, k, wall) { // ce que le pays offre en plus de ce que le nom du b
 
 function logger(t, s) { // bûcheron : ce qui se bâtit à la coupe, du côté de la forêt (s.dx, s.dy s'éloigne du bourg)
   const v = Math.floor(hf(t.id, 0x41, 1) * 3), bx = s.x + s.dx * 5.6, by = s.y + s.dy * 5.6, nx = -s.dy, ny = s.dx;
-  if (v === 0 && work(t, 'house_z1_03', bx, by, face(-s.dx, -s.dy), 0.78, 'logger')) {
+  if (v === 0 && work(t, 'bldg_cabin', bx, by, face(-s.dx, -s.dy), 'logger')) {
     P(t, 'woodpile', bx + nx * 2.7, by + ny * 2.7, s.a); P(t, 'stump_01', bx - nx * 2.5 - s.dx * 1.2, by - ny * 2.5 - s.dy * 1.2); return 'cabane';
   }
   if (v === 1) { // scierie de long : deux grumes sur chevalets, planches en caisse
@@ -54,10 +56,10 @@ function logger(t, s) { // bûcheron : ce qui se bâtit à la coupe, du côté d
 
 function herd(t, s) { // élevage : l'enclos (7 x 6, barrière côté bourg) reçoit ses bâtiments selon la graine et l'eau du pays
   const v = Math.floor(hf(t.id, 0x42, 1) * 3), nx = -s.dy, ny = s.dx, sd = hf(t.id, 0x42, 2) < 0.5 ? 1 : -1;
-  if (v === 0 && work(t, 'bldg_stable', s.x + s.dx * 5.8, s.y + s.dy * 5.8, face(-s.dx, -s.dy), 0.72, 'herd')) {
+  if (v === 0 && work(t, 'bldg_stable', s.x + s.dx * 5.8, s.y + s.dy * 5.8, face(-s.dx, -s.dy), 'herd')) {
     P(t, 'haystack', s.x + s.dx * 5.6 + nx * sd * 3, s.y + s.dy * 5.6 + ny * sd * 3, s.a); return 'bergerie';
   }
-  if (v === 1 && work(t, 'bldg_stable', s.x + nx * sd * 6.4, s.y + ny * sd * 6.4, face(-nx * sd, -ny * sd), 0.66, 'herd')) { // étable sur le flanc, basse-cour devant elle
+  if (v === 1 && work(t, 'bldg_barn', s.x + nx * sd * 6.4, s.y + ny * sd * 6.4, face(-nx * sd, -ny * sd), 'herd')) { // étable sur le flanc, basse-cour devant elle
     const cx = s.x + nx * sd * 6.4 - s.dx * 3.4, cy = s.y + ny * sd * 6.4 - s.dy * 3.4;
     const Q = (v, u) => [cx + s.dx * v + nx * u, cy + s.dy * v + ny * u]; fenceRun(t, [Q(1, -1.5), Q(-1.4, -1.5), Q(-1.4, 1.5), Q(1, 1.5)]); // basse-cour ouverte sur l'étable
     P(t, 'prop_crate', cx, cy, s.a + 0.5); return 'étable';
@@ -70,14 +72,14 @@ function herd(t, s) { // élevage : l'enclos (7 x 6, barrière côté bourg) re�
 function grave(t, k, wall, a0) { // cimetière au sec sur une hauteur, tourné vers le bourg : sa taille et sa clôture disent qui y repose
   const big = !!k.plan, vil = t.kind === 'village', R = big ? 4 : 3, s = H.spot(t, R, a0, t.r + (wall ? 9 : 5), 'high'); if (!s) return null;
   const b = probe(s.x, s.y).b, sad = b === LAND.MARSH || b === LAND.BOG || b === LAND.HEATH, nx = -s.dy, ny = s.dx, home = face(-s.dx, -s.dy);
-  disk(s.x, s.y, R + 1.6, TC.TOWN); H.link(t, s, R + 0.5, wall);
+  disk(s.x, s.y, R + 1.6, TC.TOWN); H.link(t, s, R + 0.5, wall, 'grave');
   H.fence(t, s, R * 2, R * 2, 1, big || vil ? 'stone' : 'wood'); // vieux muret de pierre ou enclos de bois, entrée côté bourg
   for (let v = -R + 1.2, j = 0; v <= R - 2.2; v += 1.7, j++) for (let u = -R + 1; u <= R - 1; u += 1.5) { // rangs de tombes, allée au milieu
     if (Math.abs(u) < 0.8 || hf(t.id * 7 + j, Math.round(u * 10), 0x43) < 0.18) continue;
     P(t, 'tombstone_01', s.x + s.dx * v + nx * u, s.y + s.dy * v + ny * u, home + (hf(j, Math.round(u * 10), t.id) - 0.5) * 0.5);
   }
   const ex = s.x + s.dx * (R - 0.9), ey = s.y + s.dy * (R - 0.9); // le fond de l'enclos : chapelle, oratoire ou monument
-  if (vil && work(t, 'bldg_temple', s.x + s.dx * (R + 3), s.y + s.dy * (R + 3), home, 0.55, 'grave')) s.chapel = 1; else P(t, 'shrine_z1', ex, ey, home, big ? 1.5 : 1.15);
+  if (vil && work(t, 'bldg_chapel', s.x + s.dx * (R + 3), s.y + s.dy * (R + 3), home, 'grave')) s.chapel = 1; else P(t, 'shrine_z1', ex, ey, home, big ? 1.5 : 1.15);
   if (big) { P(t, 'archway_stone', s.x - s.dx * (R + 0.4), s.y - s.dy * (R + 0.4), home); if (hf(t.id, 0x44) < 0.5) P(t, 'statue_broken', s.x + nx * (R - 1.4), s.y + ny * (R - 1.4), home); }
   for (const u of [-1, 1]) { const x = s.x + s.dx * (R - 0.6) + nx * u * (R - 0.8), y = s.y + s.dy * (R - 0.6) + ny * u * (R - 0.8); if (sad) P(t, u > 0 ? 'tree_dead_02' : 'dead_tree_swamp', x, y, u); else if (big || vil) H.tree(x, y); } // ifs du fond, ou arbres morts
   t.flats.push([s.x, s.y, R + 3, R + 1]); s.R = R; return s;
@@ -95,11 +97,11 @@ function castle(t, a0) { // château de la cité : sur la butte qui domine, ence
   const gx = s.x + Math.cos(g) * R, gy = s.y + Math.sin(g) * R;
   t.props.push({ k: 'castle_gate_z5', x: gx, y: gy, rot: -g - Math.PI / 2, sx: 1.15 });
   for (let u = 0; u <= R + 2.4; u += 0.5) put(s.x + Math.cos(g) * u, s.y + Math.sin(g) * u, TC.STREET); // de la cour à la porte, puis le sentier de la ville
-  H.link(t, { ...s, x: gx + Math.cos(g) * 2.4 - s.dx * 0.5, y: gy + Math.sin(g) * 2.4 - s.dy * 0.5 }, 0, true);
+  H.link(t, { ...s, x: gx + Math.cos(g) * 2.4 - s.dx * 0.5, y: gy + Math.sin(g) * 2.4 - s.dy * 0.5 }, 0, true, 'castle');
   disk(s.x, s.y, 1, TC.PLAZA);
   const q = Math.round(Math.atan2(s.dy, s.dx) / (Math.PI / 4)), dg = q & 1, ux = Math.round(Math.cos(q * Math.PI / 4)), uy = Math.round(Math.sin(q * Math.PI / 4)), d = dg ? 2 : 3; // cour sur la grille : 8 caps, les bâtiments tiennent dans l'enceinte quel que soit le cap de la butte
-  work(t, 'watchtower_z2', s.x + ux * d, s.y + uy * d, face(-ux, dg ? 0 : -uy), 1.6, 'castle'); // donjon au fond de la cour
-  work(t, 'bldg_barracks', s.x - uy * d, s.y + ux * d, face(uy, dg ? 0 : -ux), 0.62, 'castle'); // logis
+  work(t, 'bldg_castle', s.x + ux * d, s.y + uy * d, face(-ux, dg ? 0 : -uy), 'castle'); // donjon au fond de la cour
+  work(t, 'bldg_manor', s.x - uy * d, s.y + ux * d, face(uy, dg ? 0 : -ux), 'castle'); // logis
   const l = Math.hypot(ux, uy); s.dx = ux / l; s.dy = uy / l;
   for (const u of [-1, 1]) t.props.push({ k: 'banner_z5', x: gx + Math.cos(g) * 1.3 - Math.sin(g) * u * 1.7, y: gy + Math.sin(g) * 1.3 + Math.cos(g) * u * 1.7, rot: face(Math.cos(g), Math.sin(g)), sx: 1 });
   t.props.push({ k: 'brazier_ruin', x: s.x + s.dy * 2, y: s.y - s.dx * 2, rot: 0, sx: 1 }, { k: 'prop_well', x: s.x + s.dy * 3.2 + s.dx * 1.6, y: s.y - s.dx * 3.2 + s.dy * 1.6, rot: 0, sx: 1 });
@@ -112,7 +114,7 @@ function keep(t) { // donjon du fort : la plus haute place libre dans ses murs
     if (Math.hypot(x - t.x, y - t.y) > t.r - 2.6 || !freeRect(x, y, 1)) continue;
     const e = probe(x, y).e + hf(x, y, 0x45) * 0.002; if (e > bh) { bh = e; best = [x, y]; }
   }
-  return best && work(t, 'watchtower_z2', best[0], best[1], face(t.x - best[0], t.y - best[1]), 1.45, 'castle') ? { x: best[0], y: best[1], keep: best } : null;
+  return best && work(t, 'bldg_castle', best[0], best[1], face(t.x - best[0], t.y - best[1]), 'castle') ? { x: best[0], y: best[1], keep: best } : null;
 }
 
 export function layoutKits(towns, KIND) {

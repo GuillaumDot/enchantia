@@ -50,16 +50,19 @@ export function passTime(s, mins, o = {}) {
     if (o.wake) woke = o.wake(s) || '';
   }
   s.bunk = null; flag(s, who, false); s.sub = 0;
-  return { mins: s.day * 1440 + s.minute - t0, woke };
+  const dm = s.day * 1440 + s.minute - t0; if (passTime.more) passTime.more(s, dm); // les feux brûlent, les flaques sèchent pendant ce temps (sim_core)
+  return { mins: dm, woke };
 }
 
 // Dort (héros et les siens) : { mins, woke, state } — state : 'rested' | 'weary' | 'cold' | 'thirst' | 'hunger' | 'pain' | 'alert' | 'dead'.
 // Un compagnon veille pendant ce temps (s.handlers.ward : mate_watch.js, branché par sim_core) : il ne dort pas avec les autres,
-// se fait relever, et réveille tout le monde si un hostile approche ('alert').
-export function sleepFor(s, mins) {
+// se fait relever, et réveille tout le monde si un hostile approche ('alert'). soft : dans un vrai lit, la part de vie qu'une nuit de 8 h
+// rend au héros en plus de la loi du corps (0 : par terre, sur un banc).
+export function sleepFor(s, mins, soft = 0) {
   const W = s.handlers && s.handlers.ward, who = party(s);
   const r = passTime(s, mins, { asleep: W ? W.who(s, who) : who, wake: W ? (st) => wakeCause(st) || W.wake(st) : wakeCause }), n = getNpc(s, s.playerIdx, N);
   if (W) W.done(s, r);
+  if (soft && r.woke !== 'dead') setNpc(s, s.playerIdx, { hp: Math.min(n.maxHp, n.hp + Math.ceil(n.maxHp * soft * Math.min(1, r.mins / 480))) });
   r.state = r.woke || (n.fatigue > 60 ? 'weary' : 'rested');
   s.events.push({ t: 'sleep', idx: s.playerIdx, mins: r.mins, tick: s.tick });
   return r;

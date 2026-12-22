@@ -1,0 +1,34 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "wait": 14,
+  "eval": "Promise.all(['state','interact_env','work_act','npc_sense'].map((m) => import('./src/' + m + '.js'))).then(([S, IE, WA, NS]) => { const h = s.playerIdx, p = S.getNpc(s, h, {}); s.minute = 600; const P = []; for (let i = 0; i < s.npcCount; i++) { const n = S.getNpc(s, i, {}); if (i !== h && (n.bitFlags & 1)) P.push([n.gridX, n.gridY]); } let T = null, bd = 1e9; for (let y = p.gridY - 45; y <= p.gridY + 45; y++) for (let x = p.gridX - 45; x <= p.gridX + 45; x++) { if (IE.useEnv.kindAt(s, x, y) !== 'tree' || s.blocked(x - 1, y, h) || s.blocked(x - 2, y, h) || s.blocked(x - 4, y + 2, h) || P.some((q) => Math.max(Math.abs(q[0] - x), Math.abs(q[1] - y)) < 9)) continue; const d = Math.abs(x - p.gridX) + Math.abs(y - p.gridY); if (d < bd) { bd = d; T = [x, y]; } } S.setNpc(s, h, { gridX: T[0] - 1, gridY: T[1], fatigue: 0 }); const inv = s.ext[h].inv; inv.hatchet = 1; inv.log = 2; inv.twig = 3; let mate = -1; for (let i = 0; i < s.npcCount && mate < 0; i++) { const n = S.getNpc(s, i, {}); if (i !== h && (n.bitFlags & 1) && s.ext[i] && s.ext[i].town === 0 && !(n.bitFlags & (2048 | 256)) && (n.bitFlags & 512)) mate = i; } if (mate >= 0) { S.setNpc(s, mate, { gridX: T[0] - 4, gridY: T[1] + 2 }); NS.setFacing(s, mate, -1, 0); } window.__T = T; window.__mate = mate; window.__log = []; s.taps.push((st, ev) => { for (const e of ev) if (/^(res_hit|hero_work|work_stage|work_stop|sense_turn|hearth|fire_out)$/.test(e.t)) window.__log.push([e.t, st.tick, e.by ?? e.idx ?? '', e.hp ?? e.k ?? e.reason ?? e.kind ?? e.stage ?? '', e.text || '']); }); ctx.needsResync = true; return { T, mate, hp: WA.WORK_ACT.hp }; })",
+  "zoom": -2
+ },
+ {
+  "wait": 6,
+  "eval": "(() => { const a = document.querySelector('.joy-act'), lab = a && !a.hidden && a.textContent; if (lab) a.click(); return lab; })()"
+ },
+ {
+  "wait": 0.6,
+  "eval": "(() => { const b = [...document.querySelectorAll('.dlg button, .sheet button')].filter((x) => !x.closest('[hidden]')); const c = b.find((x) => /Couper|Abattre/.test(x.textContent)); if (c) c.click(); return [b.map((x) => x.textContent), !!c]; })()"
+ },
+ {
+  "wait": 1.2,
+  "eval": "import('./src/work_act.js').then((WA) => { const w = WA.activeWork(s, s.playerIdx); return { stage: w && w.stage, prog: w && +w.prog.toFixed(2), log: window.__log }; })",
+  "shot": "/mnt/project-files/rendu/v22_moteur_coupe_1.png"
+ },
+ {
+  "wait": 1.3,
+  "eval": "import('./src/work_act.js').then((WA) => { const w = WA.activeWork(s, s.playerIdx); return { stage: w && w.stage, log: window.__log.slice(-4) }; })",
+  "shot": "/mnt/project-files/rendu/v22_moteur_coupe_2.png"
+ },
+ {
+  "wait": 3.5,
+  "eval": "({ log: window.__log, inv: s.ext[s.playerIdx].inv, toast: (app.hud.toast || {}).textContent })",
+  "shot": "/mnt/project-files/rendu/v22_moteur_coupe_3_recolte.png"
+ }
+]

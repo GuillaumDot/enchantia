@@ -33,6 +33,9 @@ const errs = []; let at = 0;
 await Promise.all(Array.from({ length: Math.max(2, os.cpus().length) }, async () => { while (at < files.length) { const f = files[at++], e = await check(f); if (e) errs.push(e); } }));
 errs.length ? errs.forEach((e) => fail('syntaxe : ' + e)) : ok(`syntaxe : ${files.length} fichiers`);
 
+// 1 bis. Gabarit des êtres : body_data.js égal aux modèles, squelettes au contrat, harnais posé sur le cheval (tools/bodies.mjs).
+{ const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'bodies.mjs'), '--check'], { encoding: 'utf8' }); if (r.status) fail('gabarits (tools/bodies.mjs) :\n' + r.stdout.trim()); else ok('gabarits : tailles des êtres mesurées sur leurs modèles'); }
+
 // 2. 220 lignes, Math.random, pureté du CORE.
 const T = Object.fromEntries(mods.map((m) => [m, srcText(m)]));
 const long = mods.filter((m) => lineCount(T[m]) > 220);
@@ -84,6 +87,7 @@ if (mb) {
 
 // 5. Suites (processus séparés, sortie en direct).
 const run = (label, cmd, a) => { console.log(`— ${label} : ${[path.relative(ROOT, cmd) || cmd, ...a].join(' ')}`); const r = spawnSync(process.execPath, [cmd, ...a], { cwd: ROOT, stdio: 'inherit' }); if (r.status !== 0) fail(`${label} en échec (code ${r.status})`); };
+run('formes mesurées sur les modèles', path.join(ROOT, 'tools', 'foot.mjs'), ['--check']); run('perchoirs', path.join(ROOT, 'tools', 'foot.mjs'), ['--perch']); // un .glb refait sans remesurer : on se cogne ou l'on grimpe dans le vide
 if (!has('--fast')) run('suite test.html (Node)', path.join(ROOT, 'tools', 'test.mjs'), ['--quiet']);
 if (has('--browser')) run('navigateur', path.join(ROOT, 'tools', 'pw', 'browser.mjs'), []);
 if (has('--soak')) run('soak', path.join(ROOT, 'scripts', 'soak.mjs'), [arg('--soak', '7'), argv[argv.indexOf('--soak') + 2] && !argv[argv.indexOf('--soak') + 2].startsWith('--') ? argv[argv.indexOf('--soak') + 2] : '70']);

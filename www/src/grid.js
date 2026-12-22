@@ -4,11 +4,14 @@
 import { hash2D } from './state.js';
 import { sampleBiome, treeChance, BIOME } from './biome.js';
 import { townCell, TC } from './settlement.js';
-import { paved } from './settle_grid.js';
+import { paved, hf } from './settle_grid.js';
+import { bridgeAt } from './bridge_plan.js';
 import { townSolid } from './town_solid.js';
-import { featAt, featCode, FC } from './biome_feat.js';
+import { featAt, featCode, FEAT, FC } from './biome_feat.js';
+import { wildShut } from './wild_solid.js';
 import { townWet } from './settle_feat.js';
 import { wildStatic } from './wild.js';
+import { landAt } from './land.js'; import { variantOf } from './biome_var.js';
 
 const CS = 32;
 const SURF = { GRASS: 0, DIRT: 1, ROAD: 2, ROCK: 3, WATER: 4, FARM: 5, ORE: 6, SNOW: 7, INTERIOR: 8, PAVE: 9 }; // PAVE : dalles des places et avenues (settle_grid.pave)
@@ -30,9 +33,9 @@ function genCell(seed, x, y) {
   let surf = SURF.GRASS, cover = 0, h = ef < 0.5 ? 0 : ef < 0.61 ? 1 : ef < 0.72 ? 2 : 3, flags = 0;
   const tw = tc ? townWet(x, y) : 0; // mare, bief du moulin, bassin du port (settle_feat.js) : 1 eau, 2 verger
   const ft = tc ? null : featAt(seed, x, y), fc = ft ? featCode(ft, x, y, featAt.d) : 0, st = wildStatic(x, y); // stade de reconquête (wild.js)
-  const pool = (bi === BIOME.MARSH && b.r < 0.24) || (bi === BIOME.BOG && b.r < 0.36); // mares du marais, trous d'eau noire de la tourbière
+  const pool = !tc && st > 3 && landAt.pool(seed, x, y, b); // mares du marais, trous d'eau noire de la tourbière (land.js) : jamais au pied d'une clôture ni d'un chemin
   const wet = e < 0.2 || b.rv || (pool && b.c < 0.5 && !fc) || fc === FC.WATER; // une curiosité assèche les mares sous elle
-  if (road) { surf = paved(x, y) ? SURF.PAVE : SURF.ROAD; flags |= 4; if (wet || tw === 1) { cover = 3; h = 0; } } // couvert 3 = pont (gfx_town pose bridge_wood + garde-corps)
+  if (road) { surf = paved(x, y) ? SURF.PAVE : SURF.ROAD; flags |= 4; if (wet || tw === 1) { const br = seed === hf.seed && bridgeAt(x, y); cover = br && br.quay && br.id >= 0 ? 0 : 3; h = 0; } } // couvert 3 = pont ou quai ; une berge remblayée (bridge_plan.js) est une route comme une autre
   else if (tw === 1) { surf = SURF.WATER; h = 0; }
   else if (built) { // bourg aplani, sans arbres : parcelles en terre battue, champs labourés, remparts bloquants
     surf = tc === TC.FARM ? SURF.FARM : tc === TC.TOWN ? SURF.GRASS : SURF.DIRT;
@@ -41,7 +44,8 @@ function genCell(seed, x, y) {
   } else if (wet) { surf = SURF.WATER; h = 0; }
   else if (fc && fc !== FC.TREE && fc !== FC.ASH) { // curiosité : sol et obstacles propres, jamais d'arbre au hasard
     surf = fc === FC.SHORE || fc === FC.FLOOR ? SURF.DIRT : fc === FC.ROCK || fc === FC.BLOCK ? (u < 0.07 && fc === FC.ROCK ? SURF.ORE : SURF.ROCK) : fc === FC.WALL ? SURF.DIRT : SURF.GRASS;
-    if (fc === FC.BLOCK || fc === FC.WALL) { flags |= 1; cover = 3; } else if (fc === FC.SHORE && u < 0.6) cover = 1;
+    if (fc === FC.WALL || (fc === FC.BLOCK && ft.k !== FEAT.STONES && ft.k !== FEAT.RUIN)) { flags |= 1; cover = 3; } // pan de ruine, chaos, tanière ; pierres levées, puits, autels, chariots des ruines : là où leur modèle ferme (wildShut, plus bas)
+    else if (fc === FC.SHORE && u < 0.6) cover = 1;
   } else {
     if (e < 0.24 || (b.w > 0.82 && u < 0.55) || bi === BIOME.SHORE) surf = bi === BIOME.SHORE && b.r > 0.62 ? SURF.ROCK : SURF.DIRT; // berge boueuse, grève de galets
     else if (b.s > 0.62 && b.c < 0.4) surf = u < 0.04 && e > 0.6 ? SURF.ORE : SURF.ROCK; // éboulis, falaises
@@ -49,14 +53,16 @@ function genCell(seed, x, y) {
     else if (bi === BIOME.ALPINE) surf = b.r > 0.42 ? SURF.SNOW : u < 0.08 ? SURF.ORE : SURF.ROCK; // névés entre les dalles nues
     else if (bi === BIOME.HIGHLAND) surf = e > 0.82 ? (u < 0.06 ? SURF.ORE : SURF.ROCK) : b.r > 0.62 ? SURF.ROCK : SURF.DIRT;
     else if (bi === BIOME.HEATH && b.r > 0.55) surf = SURF.DIRT;
+    const vg = tc ? -1 : variantOf.ground(b); if (vg >= 0 && surf !== SURF.ORE) surf = vg; // pierrier, alpage (biome_var.js)
     if ((fc === FC.ASH && u < 0.7) || (b.z >= 5 && surf === SURF.GRASS && u < 0.6)) surf = SURF.DIRT; // bois brûlé ; Frontière Maudite : terre de cendre
     if (surf !== SURF.ROCK && surf !== SURF.ORE && surf !== SURF.SNOW && tc !== TC.CLEAR) { // accotements des routes dégagés
       const t = fc === FC.TREE ? 1 : treeChance(b) * TK[st], k = (hash2D(x, y, seed ^ 0x7f1) & 0xffff) / 65536; // près des hommes : pas d'arbre adulte, jeunes arbres au fourré
       if (k < t) { cover = 2; flags |= 1; }
-      else if (cover === 0 && fc !== FC.ASH && k < t + (bi === BIOME.HEATH ? 0.14 : bi === BIOME.SHORE ? 0.2 : b.f * 0.12 + (b.w > 0.6 ? 0.1 : 0)) + BR[st] * (0.4 + b.m)) cover = 1; // broussailles, roseaux ; ronces et fourrés là où l'on n'entretient plus
+      else if (cover === 0 && fc !== FC.ASH && k < t + (bi === BIOME.HEATH ? 0.14 : bi === BIOME.SHORE ? 0.2 : b.f * 0.12 + (b.w > 0.6 ? 0.1 : 0)) + BR[st] * (0.4 + b.m) + (st > 2 ? variantOf.brush(b) : 0)) cover = 1; // broussailles, roseaux ; ronces et fourrés là où l'on n'entretient plus
     }
   }
   if (townSolid.walk(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, charrette… : ferme le passage là où son modèle le couvre (town_solid.js, foot.js)
+  if (ft && surf !== SURF.WATER && wildShut(ft, x, y)) { flags |= 1; cover = 3; } // curiosité du dehors (wild_solid.js)
   const moist = surf === SURF.WATER ? 7 : Math.min(7, (b.m * 7 + (bi === BIOME.MARSH || bi === BIOME.BOG ? 2 : 0) + (b.w > 0.6 ? 1 : 0)) | 0);
   return pack(surf, 0, moist, cover, h, (r >> 8) & 7, surf === SURF.WATER ? (e >= 0.2 ? 1 : 0) : st, flags, 0); // bits 17-19 : eau = 1 si eau vive peu profonde (gèle l'hiver, climate.js), 0 lac ou mer ; sinon stade de reconquête
 }

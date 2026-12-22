@@ -104,14 +104,14 @@ const LIGHT = /* glsl */`
 // par la zone de l'os (0 torse, 1 tête, 2-3 bras, 4-5 jambes) et la hauteur de repos (coude 1,15 m, genou 0,55 m). Attribut _tuck : 1 sur
 // le corps, 0 sur les pièces (human_rig.js) ; un seul matériau par PNJ pour le corps et l'étoffe (deux matériaux du même programme
 // qui alternent sur un même squelette étirent les pièces dans swiftshader).
-const TUCK = 'float tkA = _zone < .5 ? uTk.x : _zone < 1.5 ? 0. : _zone < 3.5 ? (position.y > 1.15 ? uTk.y : uTk.z) : (position.y > .55 ? uTk.w : uTk2);\ntransformed -= normal * (tkA * _tuck);\n';
+const TUCK = 'float tkA = _zone < .5 ? uTk.x : _zone < 1.5 ? 0. : _zone < 3.5 ? (position.y > 1.15 * uTk2.y ? uTk.y : uTk.z) : (position.y > .55 * uTk2.y ? uTk.w : uTk2.x);\ntransformed -= normal * (tkA * _tuck);\n';
 
 export function createClothMaterial(tint, style, metal = false, mk = markUniforms(), sg = signUniforms()) { // matériau par PNJ : uTint[14] + uStyle + marques, programme partagé par tous
   const m = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: metal ? 0.42 : 0.88, metalness: metal ? 0.85 : 0.12 }), { rimLight: true, grain: false });
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), tk = { value: new THREE.Vector4() }, tk2 = { value: 0 }, cap = { value: new Float32Array(CAP_N * 8 + 8) }, capK = { value: metal ? 0 : 1 }, capS = { value: 1 }; // capsules (gfx_caps.js) : rayons à 0 tant que le corps n'est pas proche ; plaques rigides
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), tk = { value: new THREE.Vector4() }, tk2 = { value: new THREE.Vector2(0, 1) }, cap = { value: new Float32Array(CAP_N * 8 + 8) }, capK = { value: metal ? 0 : 1 }, capS = { value: 1 }; // capsules (gfx_caps.js) : rayons à 0 tant que le corps n'est pas proche ; plaques rigides
   m.onBeforeCompile = (sh, r) => {
     prev(sh, r); sh.uniforms.uTint = { value: tint }; sh.uniforms.uStyle = { value: style }; sh.uniforms.uMk = mk.uMk; sh.uniforms.uMk0 = mk.uMk0; sh.uniforms.uTk = tk; sh.uniforms.uTk2 = tk2; sh.uniforms.uCap = cap; sh.uniforms.uCapK = capK; sh.uniforms.uCapS = capS; Object.assign(sh.uniforms, sg, hmUniforms(), faceUniforms(m));
-    sh.vertexShader = HM_VERT_PARS + 'attribute float _region; attribute float _tuck;\nvarying float vReg; varying vec3 vBP;\nuniform vec4 uTk; uniform float uTk2;\n' + CAPS_GLSL.pars + MARK_GLSL.vert + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = _region; vBP = position; ' + HM_VERT + MARK_GLSL.vbody + TUCK)
+    sh.vertexShader = HM_VERT_PARS + 'attribute float _region; attribute float _tuck;\nvarying float vReg; varying vec3 vBP;\nuniform vec4 uTk; uniform vec2 uTk2;\n' + CAPS_GLSL.pars + MARK_GLSL.vert + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvReg = _region; vBP = position; ' + HM_VERT + MARK_GLSL.vbody + TUCK)
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + CAPS_GLSL.vert);
     sh.fragmentShader = PARS + HM_PARS + MARK_GLSL.pars + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + ALBEDO)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + ROUGH).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + METAL)

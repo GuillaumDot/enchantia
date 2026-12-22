@@ -5,7 +5,7 @@
 // Trois fenêtres de 64 x 64 cases (indices repliés) : ctx.hmap = là où l'on marche, ctx.gmap = sol nu, ctx.wmap = niveau d'eau ou NaN.
 import * as THREE from '../vendor/three.module.min.js';
 import { reliefCell, cubic } from './relief.js';
-import { groundSmooth } from './loco.js';
+import { groundSmooth } from './loco.js'; import { iceAt } from './climate.js'; import { getCell } from './grid.js';
 import { createTerrainMaterial, createWaterMaterial, writeSurfCell, commitSurfMap } from './gfx_materials.js';
 
 const MAXN = 44, MAXV = MAXN * 2 + 1, MARGIN = 2, C = 2;
@@ -28,12 +28,15 @@ export function createTerrain(ctx) {
   return terrain;
 }
 
+// Où posent les pieds : dans l'eau, sur le lit (on s'y enfonce) ; sur la glace, sur un pont et au sec, sur la surface.
+function footY(h, x, y, r) { const v = getCell(h.grid, x, y); return (v & 15) === 4 && !(h.st && iceAt(h.st, x, y, v)) ? r.ground : r.walk; }
+
 // Relief de la fenêtre (vue + marge pour le lissage) : hmap, gmap, wmap. À appeler avant de poser quoi que ce soit sur le sol.
 export function fillRelief(ctx, cache, cx, cy, half) {
-  const h = ctx.hmap, g = ctx.gmap, w = ctx.wmap;
+  const h = ctx.hmap, g = ctx.gmap, w = ctx.wmap; h.grid = cache; h.st = ctx.state; h.foot = footY;
   for (let y = cy - half - MARGIN; y <= cy + half + MARGIN; y++) for (let x = cx - half - MARGIN; x <= cx + half + MARGIN; x++) {
     const i = ((y & 63) << 6) | (x & 63); reliefCell(cache, x, y, R);
-    h[i] = R.walk; g[i] = R.ground; w[i] = R.water;
+    h[i] = footY(h, x, y, R); g[i] = R.ground; w[i] = R.water;
   }
   const W = h.win || new Int32Array(4); W[0] = cx - half - MARGIN; W[1] = cy - half - MARGIN; W[2] = cx + half + MARGIN; W[3] = cy + half + MARGIN; // ce que la fenêtre tient vraiment (loco.groundSmooth.cell)
   for (const [a, k] of [[h, 'walk'], [g, 'ground'], [w, 'water']]) { a.win = W; a.grid = cache; a.pick = k; }

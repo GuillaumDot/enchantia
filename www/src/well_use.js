@@ -67,15 +67,15 @@ function itemOf(s, i, w) {
 // Le bouton du contexte : le puits contre lequel se tient le héros (p = sa fiche), sinon null.
 export function findWellAction(s, p) {
   let best = null, bd = 2;
-  for (const w of wellsAll()) { const d = cheb(p.gridX, p.gridY, w.x, w.y); if (d < bd) { bd = d; best = w; } }
+  for (const w of wellsAll(s)) { if (w.dead) continue; const d = cheb(p.gridX, p.gridY, w.x, w.y); if (d < bd) { bd = d; best = w; } }
   return best && s.playerIdx >= 0 ? itemOf(s, s.playerIdx, best) : null;
 }
 // Le puits id vu par i, à toute distance (le tap le désigne de loin ; le menu se fait à l'arrivée).
-findWellAction.of = (s, i, id) => { const w = wellsAll()[id]; return w ? itemOf(s, i, w) : null; };
+findWellAction.of = (s, i, id) => { const w = wellsAll(s)[id]; return w && !w.dead ? itemOf(s, i, w) : null; };
 
 // i se sert du puits (it.id) : opt = drink | fill | wash | pet (défaut : le premier du menu). { ok, text, clip }.
 export function useWell(s, i, it, opt) {
-  const w = it && wellsAll()[it.id], n = getNpc(s, i, N);
+  const w = it && wellsAll(s)[it.id], n = getNpc(s, i, N);
   if (!w || cheb(n.gridX, n.gridY, w.x, w.y) > 1) return { ok: false, text: 'Trop loin du puits.' };
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
   const k = opt || (menuOf(s, i, w)[0] || {}).k, bad = fouled(s, w);

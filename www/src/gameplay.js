@@ -96,7 +96,7 @@ export function interact(s, hud, it) {
   if (it.kind === 'climb') return useClimb(s, it).text; // grimper, descendre, lâcher prise, s'envoler, se poser (climb_use.js)
   if (it.kind === 'nap') return sleepAt(s, s.playerIdx, null, it.opt === 'doze' ? 60 : undefined).text; // à la belle étoile (rest.js)
   if (it.kind === 'rest') return useEnv(s, s.playerIdx, it, it.opt || 'rest').text; // feu : dormir, sauvegarder, cuisiner, ramasser (camp.js)
-  if (it.kind === 'door' || it.kind === 'chest' || it.kind === 'pickup' || it.kind === 'rest' || it.kind === 'grave') return useWorldObject(s, s.playerIdx, it).text;
+  if (/^(door|chest|pickup|grave|store|site)$/.test(it.kind)) return useWorldObject(s, s.playerIdx, it).text; // store : réserve de bois ; site : chantier public
   if (it.kind === 'search') { const pile = stripCorpse(s, it.idx, it.name || 'Dépouille'); return pile ? useWorldObject(s, s.playerIdx, { kind: 'pickup', x: pile.x, y: pile.y }).text : 'Il ne porte plus rien.'; } // ses biens passent au sol, on se sert
   if (it.kind === 'ward') return useWard(s, s.playerIdx, it, it.opt).text; // rempart, tour, herse (interact_ward.js)
   if (it.kind === 'room') return useRoom(s, s.playerIdx, it, it.opt).text;

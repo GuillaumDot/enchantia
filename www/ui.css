@@ -240,7 +240,8 @@ body.diorama .hud-hint { top: auto; bottom: calc(var(--pad-b) + 10px); max-width
 .pb-init .pb-fill { background: linear-gradient(90deg, #7a5a22, #f0d28a); transition: width .25s; }
 .pb-row.warn .pb-track { box-shadow: 0 0 0 1px var(--stam); } .pb-row.crit .pb-track { box-shadow: 0 0 0 1px var(--blood-hi), 0 0 6px rgba(216,67,44,.7); }
 .pb-row.crit .pb-fill { background: linear-gradient(90deg, #6a120c, var(--blood-hi)); }
-#hud:not(.in-combat) .pp-hp { display: none; } /* hors combat, la Vie cède la place aux besoins */
+#hud:not(.in-combat) .hud-portrait:not(.hurt) .pp-hp { display: none; } /* hors combat, indemne : la Vie cède la place aux besoins ; blessé, elle revient (ui_hud.js) */
+#hud:not(.in-combat) .pp-st, #hud:not(.in-combat):not(.calm) .pp-needs, body:not(.diorama) #hud:not(.in-combat) .pp-needs { display: none; } /* la barre Sommeil dit l'endurance ; les icônes ne servent que là où les barres sont cachées */
 @media (max-height: 380px) { .hud-hero .pb-track { width: 96px; } .pb-track { width: 48px; } }
 /* v22.2 : objectif du patron sous l'heure, fraîcheur des vivres, sens des habitants (icônes ui_job_*, ui_food_*, ui_sense_*) ; [hidden] gagne (règle globale) */
 .hud-job-goal { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; padding: 2px 7px; background: rgba(14,16,20,.84); border: 1px solid rgba(217,138,60,.42); border-radius: 3px;

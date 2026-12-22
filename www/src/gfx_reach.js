@@ -11,6 +11,7 @@
 // STOW reprend les places de gfx_carry.layout sans habit épais (os, position, angles) ; aim() y ajoute l'épaisseur de la tenue. Un test
 // compare la saisie à ce que layout pose, place par place et habit par habit. Zéro allocation par image.
 import * as THREE from '../vendor/three.module.min.js';
+import { GEAR_DATA } from './gear_data.js';
 
 // emplacement -> [os, x, y, z, rx, ry, rz, main, ox, oy, site, cap] ; z des objets du dos : compté depuis le dos (sac, bouclier : voir aim) ;
 // (ox, oy) : où la main saisit, dans le repère de l'objet (m) — 0, 0 = sa prise. (site, cap) : port d'une longue arme hors de sa place,
@@ -20,25 +21,32 @@ import * as THREE from '../vendor/three.module.min.js';
 // Épée à la ceinture (hanche gauche, +X) : la chape du fourreau pendue au ceinturon (BELT y), la garde juste au-dessus, la poignée en avant,
 // le fourreau couché vers l'arrière (back rad), plat contre la hanche et la garde dans l'axe du corps ; sur un habit épais (pad.h) il
 // s'écarte (hx) et son bas sort de l'étoffe qui s'évase (out + ho·h rad). Rend [x, y, z, rx, ry, rz] de la prise (repère des hanches).
-const BELT = { x: 0.205, y: 0.085, z: 0.03, back: 0.75, out: 0.05, hx: 0.9, ho: 0.6, guard: 0.13 };
+const BELT = { x: 0.205, y: 0.085, z: 0.03, back: 0.75, out: 0.05, hx: 0.9, ho: 0.6 }, MOUTH = (w) => { const d = GEAR_DATA[w]; return d && d.sh ? d.sh[0] : 0.09; }; // MOUTH : de la prise à la chape du fourreau
 const qI = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, Math.PI / 2, 0)), qH = new THREE.Quaternion(), eH = new THREE.Euler(), vH = new THREE.Vector3();
-function beltSlot(h, o) {
-  qH.setFromEuler(eH.set(BELT.back, 0, BELT.out + BELT.ho * h)).multiply(qI); eH.setFromQuaternion(qH); vH.set(0, BELT.guard, 0).applyQuaternion(qH);
+function beltSlot(h, o, w = 'sword') {
+  qH.setFromEuler(eH.set(BELT.back, 0, BELT.out + BELT.ho * h)).multiply(qI); eH.setFromQuaternion(qH); vH.set(0, MOUTH(w), 0).applyQuaternion(qH);
   o[0] = BELT.x + BELT.hx * h - vH.x; o[1] = BELT.y - vH.y; o[2] = BELT.z - vH.z; o[3] = eH.x; o[4] = eH.y; o[5] = eH.z; return o;
 }
 const HIP0 = beltSlot(0, []);
+// Arme passée à la ceinture : le fer à 20 cm au-dessus du passant, quelle que soit sa longueur, et la main la prend sous le fer. Hampe du dos :
+// le talon à 1,08 m sous la poitrine (il ne traîne pas), la main la prend derrière la nuque. Rend [y de la prise, où la main saisit].
+function hangAt(at, w) {
+  const d = GEAR_DATA[w] || GEAR_DATA.axe; if (at === 'belt') return [0.2 - d.box[4], Math.max(0.05, d.box[4] - 0.36)];
+  const y = Math.max(-0.55, -1.08 - (GEAR_DATA[w] || GEAR_DATA.spear).butt); return [y, 0.35 - y];
+}
+const BELT0 = hangAt('belt', 'axe'), POLE0 = hangAt('shoulder', 'spear');
 export const STOW = Object.freeze({
   hip: ['hips', ...HIP0, 'R', 0, 0], small: ['hips', -0.1, 0.12, 0.15, -2.89, 0, 0, 'R', 0, 0],
-  belt: ['hips', -0.21, -0.5, 0.03, 0.1, 0, 0.08, 'R', 0, 0.34], back: ['chest', -0.24, 0.36, -0.04, 0, 0, -2.56, 'R', 0, 0, 0.47, 2.8],
-  shoulder: ['chest', -0.1, -0.55, -0.02, 0, 0, -0.18, 'R', 0, 0.9, 0.5, 0.25], shield: ['chest', 0, 0, -0.03, 0, Math.PI, 0, 'L', -0.3, 0],
+  belt: ['hips', -0.21, BELT0[0], 0.03, 0.1, -Math.PI / 2, 0, 'R', 0, BELT0[1]], back: ['chest', -0.24, 0.36, -0.04, 0, 0, -2.56, 'R', 0, 0, 0.47, 2.8],
+  shoulder: ['chest', -0.1, POLE0[0], -0.02, 0, 0, -0.18, 'R', 0, POLE0[1], 0.5, 0.25], shield: ['chest', 0, 0, -0.03, 0, Math.PI, 0, 'L', -0.3, 0],
   buckler: ['hips', 0.22, -0.08, -0.12, 0, Math.PI / 2, 0, 'L', 0, 0]
 });
-export const REACH = Object.freeze({ in: 0.3, out: 0.22, ease: 0.18, catch: 0.3, back: -0.15, bag: [0, 0, 0.2, 0.34, 0.4], over: 0.06, lane: 0.215, roll: 0.14 }); // s de clip ; dos, sacs, arme par-dessus le bouclier, couloir du bras, couverture roulée sans sac (gfx_carry)
+export const REACH = Object.freeze({ in: 0.3, out: 0.22, ease: 0.18, catch: 0.3, back: -0.15, bag: [0, 0, GEAR_DATA.pack.box[5], GEAR_DATA.big.box[5], GEAR_DATA.basket.box[5]], over: 0.11, lane: 0.215, roll: GEAR_DATA.roll_long.box[5] }); // s de clip ; dos, sacs, arme par-dessus le bouclier, couloir du bras, couverture roulée sans sac (gfx_carry)
 const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eA = new THREE.Euler();
 const sm = (x) => x * x * (3 - 2 * x), EV = (x) => x[1] === 'draw' || x[1] === 'sheathe';
 let KIT = null; // { ik, placeWorld, wrap } de gfx_grip.js
 export const reachKit = (k) => { KIT = k; };
-const side = () => ({ w: 0, slot: null, P: new THREE.Vector3(), H: new THREE.Vector3(), Q: new THREE.Quaternion(), A: new THREE.Quaternion(), o: null, was: false, eT: 0, eA: 0, lA: 0, wa: 0, x: 0, eP: new THREE.Vector3(), eQ: new THREE.Quaternion(), lP: new THREE.Vector3(), lQ: new THREE.Quaternion() });
+const side = () => ({ w: 0, slot: null, P: new THREE.Vector3(), H: new THREE.Vector3(), Q: new THREE.Quaternion(), A: new THREE.Quaternion(), o: null, was: false, eT: 0, eA: 0, lA: 0, wa: 0, oy: 0, x: 0, eP: new THREE.Vector3(), eQ: new THREE.Quaternion(), lP: new THREE.Vector3(), lQ: new THREE.Quaternion() });
 
 // Ce que la main `hand` va chercher pour ce que porte c (carry.carryOf) : l'arme à sa place, le bouclier du dos ou la bocle ; null sinon.
 export function slotOf(c, hand) {
@@ -46,7 +54,7 @@ export function slotOf(c, hand) {
   if (hand === 'R') return c.wk && c.w !== 'crossbow' && c.w !== 'bow' ? STOW[c.at] || null : null;
   return c.sh && !(c.two || c.w === 'bow' || c.w === 'crossbow') && !c.lit ? STOW[c.shAt === 'belt' ? 'buckler' : 'shield'] : null;
 }
-slotOf.hip = beltSlot; // la même place pour gfx_carry.layout (l'épée rangée) et pour la main qui va la chercher
+slotOf.hip = beltSlot; slotOf.hang = hangAt; // la même place pour gfx_carry.layout (l'épée rangée) et pour la main qui va la chercher
 const HS = [];
 // Poids de la saisie à l'instant x (s de clip, 0 = l'objet change de place) : monte avant, retombe après.
 export const reachW = (x) => { const k = x < 0 ? 1 + x / REACH.in : 1 - x / REACH.out; return k <= 0 ? 0 : sm(Math.min(1, k)); };
@@ -57,11 +65,12 @@ export const reachW = (x) => { const k = x < 0 ? 1 + x / REACH.in : 1 - x / REAC
 function aim(rs, c, L, pad) {
   const s = rs.slot, A = L.reachA || (L.reachA = { chest: L.root.getObjectByName('Chest'), hips: L.root.getObjectByName('Hips') }), b = A[s[0]]; if (!b) return false;
   let x = s[1], y = s[2], z = s[3], rx = s[4], ry = s[5], rz = s[6]; const h = (pad && pad.h) || 0;
-  if (s === STOW.hip) { beltSlot(h, HS); x = HS[0]; y = HS[1]; z = HS[2]; rx = HS[3]; ry = HS[4]; rz = HS[5]; }
+  rs.oy = s[9]; if (s === STOW.belt || s === STOW.shoulder) { const q = hangAt(s === STOW.belt ? 'belt' : 'shoulder', c.w); y = q[0]; rs.oy = q[1]; }
+  if (s === STOW.hip) { beltSlot(h, HS, c.w); x = HS[0]; y = HS[1]; z = HS[2]; rx = HS[3]; ry = HS[4]; rz = HS[5]; }
   else if (s[0] === 'chest') z += REACH.back - ((pad && pad.b) || 0) - (REACH.bag[c.bag] || 0) - (c.roll && c.bag < 2 ? REACH.roll : 0) - (s[7] === 'R' && c.sh && c.shAt !== 'belt' ? REACH.over : 0);
   else if (h) { const r = Math.hypot(x, z) || 1; x += (x / r) * h; z += (z / r) * h; const e = Math.abs(x) - REACH.lane; if (e > 0) { x = Math.sign(x) * REACH.lane; z += (z < 0 ? -1.5 : 1.5) * e; } }
   qA.setFromEuler(eA.set(rx, ry, rz, 'XYZ')); b.updateWorldMatrix(true, false);
-  rs.P.set(x, y, z); rs.H.set(s[8], s[9], 0).applyQuaternion(qA).add(rs.P); b.localToWorld(rs.P); b.localToWorld(rs.H);
+  rs.P.set(x, y, z); rs.H.set(s[8], rs.oy, 0).applyQuaternion(qA).add(rs.P); b.localToWorld(rs.P); b.localToWorld(rs.H);
   b.getWorldQuaternion(rs.Q).multiply(qA); if (s[10] !== undefined) L.root.getWorldQuaternion(rs.A).multiply(qA.setFromEuler(eA.set(Math.PI / 2 - s[10], s[11], 0, 'YXZ'))); return true;
 }
 
@@ -100,13 +109,13 @@ export function reachPose(u, hd, o, two, dt, B, sock, G) {
   if (long && !two) hold = vC.subVectors(sock.getWorldPosition(vC), vA).dot(vB.set(0, 1, 0).applyQuaternion(qB)) / vB.setFromMatrixScale(o.matrixWorld).x; // d'une main : là où le poing la tient vraiment (poignet, port droit)
   if (on && long) qB.copy(r.A).slerp(r.Q, r.w); // de la sangle (pointe au ciel) au port devant soi : par l'avant
   else if (on && hd === 'L') { vA.lerp(r.P, r.w); qB.slerp(r.Q, r.w); } // le bouclier quitte le dos pour l'avant-bras
-  else if (on) { const s = r.slot, k = r.w * vB.setFromMatrixScale(o.matrixWorld).x; qB.slerp(r.Q, r.w); vA.sub(vB.set(s[8] * k, s[9] * k, 0).applyQuaternion(qB)); } // l'arme reste dans la main : elle y glisse de l'endroit saisi jusqu'à sa prise
+  else if (on) { const s = r.slot, k = r.w * vB.setFromMatrixScale(o.matrixWorld).x; qB.slerp(r.Q, r.w); vA.sub(vB.set(s[8] * k, r.oy * k, 0).applyQuaternion(qB)); } // l'arme reste dans la main : elle y glisse de l'endroit saisi jusqu'à sa prise
   if ((two || long) && on !== r.was) { r.eT = E; r.eP.copy(r.lP); r.eQ.copy(r.lQ); r.eA = on ? hold : r.lA; } // d'une main à deux mains (ou l'inverse) : sans saut
   r.was = on; const ke = r.eT > 0 ? sm(Math.min(1, r.eT / E)) : 0;
   if (ke > 0) { vA.lerp(r.eP, ke); qB.slerp(r.eQ, ke); r.eT -= dt; }
   if (long && (on || ke > 0)) { // le poing d'abord (à l'instant de la saisie, l'objet est exactement à sa place), puis la hampe qui y passe
     const s = r.slot, sc = vB.setFromMatrixScale(o.matrixWorld).x, a = on && two ? two.a || 0 : hold, t = on && S.live && r.x > 0 ? sm(Math.max(0, 1 - r.x / (REACH.out + REACH.catch))) : r.w;
-    r.wa = t >= r.wa ? t : Math.max(t, r.wa - dt * 7); const al = a + (s[9] - a) * r.wa; r.lA = al + (r.eA - al) * ke; // la hampe file dans le poing jusqu'à ce que l'autre main l'ait reçue
+    r.wa = t >= r.wa ? t : Math.max(t, r.wa - dt * 7); const al = a + (r.oy - a) * r.wa; r.lA = al + (r.eA - al) * ke; // la hampe file dans le poing jusqu'à ce que l'autre main l'ait reçue
     sock.getWorldPosition(vA); if (KIT.wrap) { KIT.wrap(B, hd, sock, vC.set(0, 1, 0).applyQuaternion(qB), G); vA.lerp(sock.getWorldPosition(vC), 1 - r.w); }
     vA.sub(vB.set(s[8] * r.w * sc, r.lA * sc, 0).applyQuaternion(qB));
   }

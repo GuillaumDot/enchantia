@@ -4,7 +4,7 @@
 //   green  village-rond : maisons en couronne autour d'un pré commun (arbres, puits), les chemins le traversent
 //   shore  village de berge : la rue suit la rive de l'eau toute proche (lac, rivière)
 // Le fort (o.wall) garde son enceinte, ovale et tournée selon la graine. Sortie : t.form, t.lots, t.walls, t.gates, t.green, rues.
-import { TC, hf, put, at, disk, freeRect, plant } from './settle_grid.js';
+import { TC, hf, put, at, disk, freeRect, plant, planted } from './settle_grid.js';
 import { toward } from './settle_land.js';
 
 const TAU = Math.PI * 2, off = (a, b) => Math.abs(((a - b) % TAU + TAU * 1.5) % TAU - Math.PI); // écart entre deux caps, 0..π
@@ -106,7 +106,7 @@ export function villagePlan(t, k, roads) {
     const L = s.road ? t.r + 2 : t.r * (k.wall ? 0.86 : s.axis ? 1.12 : 1.05), pt = curve(t, s, L);
     for (let u = 0; u <= 1; u += 0.5 / L) { const p = pt(u); put(p[0], p[1], TC.STREET); if (s.road && k.wall) put(p[0] - Math.sin(s.a) * 0.8, p[1] + Math.cos(s.a) * 0.8, TC.STREET); }
     s.end = pt(1); if (s.road) t.gates.push({ x: s.end[0], y: s.end[1], a: s.a });
-    s.pt = pt; s.L = L;
+    s.pt = pt; s.L = L; if (s.rank === 1) (t.high || (t.high = [])).push({ pt, L }); // la grand-rue : élargie par endroits (villagePlan.wear)
   });
   const g = f === 'green' ? common(t, k) : 0, axial = f === 'street' || f === 'shore';
   st.forEach((s, si) => { // village-rue : maisons serrées sur l'axe, rares sur les chemins de traverse ; village-rond : au-delà de la couronne
@@ -117,3 +117,24 @@ export function villagePlan(t, k, roads) {
   if (t.kind !== 'cross' && t.lots.length < (t.kind === 'village' ? 7 : 5)) infill(t, k, 1); // bourg trop maigre : on bâtit partout où passe une rue
   return st;
 }
+
+// Une fois tout posé (settlement.js) : la place perd son rond parfait, la grand-rue s'élargit par tronçons, le coin des
+// croisements s'use. Seulement sur l'herbe du bourg (put ne fait que monter un code) : rien de bâti ne bouge.
+villagePlan.wear = (t) => {
+  const soft = (x, y) => { // herbe libre, à une case au moins des maisons (une grande pièce s'étend : room_fit.js)
+    const c = at(x, y); if (c > TC.TOWN || c === TC.NONE || planted(Math.round(x), Math.round(y))) return false;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (at(x + i, y + j) === TC.LOT) return false; return true;
+  }, rim = (a) => { // rayon de la place selon le cap : bruit lent fermé sur lui-même
+    const u = ((a / TAU) % 1 + 1) % 1 * 7, i = Math.floor(u), f = u - i, s = f * f * (3 - 2 * f); return hf(t.id, i % 7, 0x51) * (1 - s) + hf(t.id, (i + 1) % 7, 0x51) * s; };
+  const R = t.pr * 1.75 + 1, out = [];
+  for (let y = Math.ceil(t.y - R); y <= t.y + R; y++) for (let x = Math.ceil(t.x - R); x <= t.x + R; x++) if (Math.hypot(x - t.x, y - t.y) <= t.pr * (0.95 + rim(Math.atan2(y - t.y, x - t.x)) * 0.8) && soft(x, y)) out.push(x, y, TC.PLAZA);
+  for (const h of t.high || []) for (let u = (t.pr + 1) / h.L; u < 0.97; u += 0.4 / h.L) { // tronçons à deux cases
+    const n = Math.floor(u * h.L / 4), p = h.pt(u), q = h.pt(Math.min(1, u + 0.03)), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, sd = hf(t.id, n >> 1, 0x52) < 0.5 ? 1 : -1; if (hf(t.id, n, 0x53) < 0.45) continue;
+    const x = Math.round(p[0] - (q[1] - p[1]) / l * sd), y = Math.round(p[1] + (q[0] - p[0]) / l * sd); if (soft(x, y)) out.push(x, y, TC.STREET);
+  }
+  for (let y = Math.ceil(t.y - t.r); y <= t.y + t.r; y++) for (let x = Math.ceil(t.x - t.r); x <= t.x + t.r; x++) { // angle rentrant de deux chemins : l'herbe y est usée
+    if (!soft(x, y)) continue; const g = (i, j) => (at(x + i, y + j) >= TC.ROAD && at(x + i, y + j) !== TC.GATE ? 1 : 0);
+    if ((g(1, 0) + g(-1, 0) === 1 && g(0, 1) + g(0, -1) === 1 && g(1, 1) + g(1, -1) + g(-1, 1) + g(-1, -1) >= 2 && hf(x, y, 0x54) < 0.6) || g(1, 0) + g(-1, 0) + g(0, 1) + g(0, -1) >= 3) out.push(x, y, TC.STREET);
+  }
+  for (let i = 0; i < out.length; i += 3) put(out[i], out[i + 1], out[i + 2]);
+};

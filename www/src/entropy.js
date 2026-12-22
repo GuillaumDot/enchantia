@@ -105,9 +105,9 @@ export function stepEntropyDay(s) {
       if (w > 0 && w < ENTROPY.ruin && (mine || (t && t.g[6] >= 0.5))) { if (!mine) t.g[6] = Math.round((t.g[6] - 0.5) * 10) / 10; addWear(s, key, -(mine ? ENTROPY.mend : 2 * ENTROPY.mend)); k++; }
     } else if (w < ENTROPY.ruin && (w > 0 || lived.has(key) || D[key])) { addWear(s, key, ENTROPY.idle + (bad ? 1 : 0)); k++; } // seule une maison qu'on a quittée se dégrade (les maisons jamais ouvertes au jeu restent closes)
   }
-  for (const st of s.structures) { // ouvrages du joueur
+  for (const st of s.structures) { // ouvrages du joueur ; ceux d'un bourg sont entretenus
     const def = placeModule.kinds[st.kind]; if (!def || st.broken || def.roof) continue;
-    if (bad && def.burn && st.owner !== undefined && p && (Math.abs(p.gridX - st.x) > ENTROPY.far || Math.abs(p.gridY - st.y) > ENTROPY.far)) { damageModule(s, st.uid, Math.ceil(st.max * 0.04) + st.dt); k++; }
+    if (bad && def.burn && st.owner !== undefined && st.town === undefined && p && (Math.abs(p.gridX - st.x) > ENTROPY.far || Math.abs(p.gridY - st.y) > ENTROPY.far)) { damageModule(s, st.uid, Math.ceil(st.max * 0.04) + st.dt); k++; }
   }
   return k + stepEntropyDay.roofs(s);
 }

@@ -19,6 +19,11 @@ import { layRoad } from './settle_road.js';
 import { layoutKits } from './settle_kits.js';
 import { layoutCorons } from './settle_coron.js';
 import { probe, toward } from './settle_land.js';
+import { gardens } from './settle_garden.js';
+import { fillGardens } from './garden_fill.js';
+import { groves } from './settle_grove.js';
+import { pathFrom } from './settle_path.js';
+import { trail } from './settle_trail.js';
 export const TC = T0;
 const DEFS = [ // x, y : emplacement de principe (le site réel est cherché autour) ; r en cases (1 case = 2 m) ; need : ce que le lieu attend du pays ; o = écarts au gabarit KIND
   { key: 'brumeval', name: 'Brumeval', kind: 'city', x: 58, y: 50, r: 24, need: { river: 1, meadow: 1 }, locs: ['market', 'temple', 'tavern', 'smithy', 'barracks', 'prison', 'bathhouse'], feat: ['orchard', 'pasture', 'pond'] },
@@ -50,6 +55,8 @@ const DRAW = { mill: 'wet', tavern_port: 'wet', smithy: 'rock', herbalist: 'fore
 
 export function townCell(x, y) { return cellAt(x, y); }
 townCell.seed = hf.seed; // graine du monde dont ces bourgs sont nés : main.js crée la partie avec elle (boot.js l'a posée avant l'import)
+townCell.base = cellAt.base; // la case avant les derniers sentiers (settle_grid.js) : la porte d'une maison ne change jamais de colonne
+townCell.lane = (x, y) => cellAt(x, y) === TC.STREET && !SETTLEMENTS.some((t) => t.plan && Math.hypot(t.x - x, t.y - y) < t.r + 2); // sentier ou rue de village en terre battue ; routes, places et rues des villes à plan restent pavées (rendu : render3d)
 
 const grow = (d, i) => (d.kind === 'village' || d.kind === 'hamlet' ? Math.round((hf(i, 0x77, 5) - 0.5) * 2.4) : 0); // un bourg plus ou moins gros d'une partie à l'autre
 export const SETTLEMENTS = DEFS.map((d, i) => ({ ...d, r: d.r + grow(d, i), locs: d.locs || [], id: i, zone: d.zone || 1, lots: [], walls: [], props: [], farms: [], gates: [], flats: [] }));
@@ -104,10 +111,16 @@ layoutSites(SETTLEMENTS, ROADS); // auberge-relais, camps, autel, repaire (settl
 layoutFeats(SETTLEMENTS, KIND); // mares, port, vergers, pâtures, chantier de coupe, mine, tour de guet (settle_feat.js)
 layoutKits(SETTLEMENTS, KIND); // motifs selon le pays : bûcheron, bergerie, chapelle et cimetière, moulin, rucher, donjon (settle_kits.js)
 layoutCorons(SETTLEMENTS, SITES); // une mine, un coron : les maisonnettes des mineurs près du carreau (settle_coron.js)
+trail.all(SITES, layoutSites.fork, townWet); // sentiers des lieux-dits qui trempaient : leur vrai tracé, autour de tout ce qui est posé (settle_trail.js)
+pathFrom.all(SETTLEMENTS, ROADS, townWet); // tout est posé : les sentiers des bourgs, d'un seul réseau avec la place (settle_path.js)
+for (const t of SETTLEMENTS) if (!t.plan) villagePlan.wear(t); // place au contour irrégulier, grand-rue élargie par tronçons, croisements usés (settle_village.js)
 layRoad.mend(ROADS); // jonctions des sentiers sur les routes : chaussée sans trou, même sur l'eau
 for (const t of SETTLEMENTS) if (t.plan) posterns(t); // sentier qui traverse l'enceinte : poterne (settle_plan.js)
-fitFences([...SETTLEMENTS, ...SITES], townWet); // clôtures et murets ajustés : poteaux sur chaque coin, ouverts où passe un chemin, jamais dans l'eau (fence_line.js)
 useLots(SETTLEMENTS); // aucun bâtiment vide : logis des foyers, et pour les autres grenier, entrepôts, ateliers, granges (town_use.js)
+gardens(SETTLEMENTS); // jardins clos des maisons : enclos, portillon, sentier jusqu'à la rue (settle_garden.js), tracés avant l'ajustement des clôtures
+fitFences([...SETTLEMENTS, ...SITES], townWet); // clôtures et murets ajustés : poteaux sur chaque coin, ouverts où passe un chemin, jamais dans l'eau (fence_line.js)
+groves(SETTLEMENTS); // bosquets et arbres de village, une fois chemins et clôtures posés (settle_grove.js)
+fillGardens(SETTLEMENTS); // contenu des cours et jardins selon l'usage du bâtiment (garden_fill.js)
 
 export const LOC_POS = {}; // clé de lieu -> case devant la porte (accessible), lue par data_world LOCATIONS
 for (const t of SETTLEMENTS) {

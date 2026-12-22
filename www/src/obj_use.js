@@ -4,6 +4,7 @@
 // vol, et ce qu'on prend quitte vraiment le stock) ; une lanterne : on la prend dans son sac (elle éclaire, obj_light) ; un brasero : on
 // s'y réchauffe ; l'enclume, la table d'alchimie : on y travaille. Même règle pour le héros et les PNJ (useObj). Le bouton Action
 // (grip_act) et le bouton du contexte (interact_heft) proposent l'usage AVANT de soulever, saisir, pousser, tirer ou grimper.
+// Le lit d'une pièce (bed_life.js) se sert pareil : seatOf.bed(x, y) est son id, seatOf.thing(s, id) le rend.
 // État : ext.on = [id de l'objet, 0 assis | 1 couché, x, y] (la case d'où il s'est assis : la quitter, c'est se lever). Une lanterne prise
 // reste notée hors place (movables MOVE.GONE) ; au bout de USE.back jours, le bourg en a remis une.
 import { MATH_CAPS } from './data_world.js';
@@ -17,19 +18,21 @@ import { barterTrade } from './locations.js';
 import { sleepAt } from './camp.js';
 import { warmUp } from './rest.js';
 import { canLift } from './tote.js';
+import { roomAt, furnAt } from './interiors.js';
 import { useHeft } from './interact_heft.js'; import { aimAt } from './act_rank.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 // back : jours avant qu'une lanterne prise soit remplacée ; rest : fatigue rendue par minute assis ; near : cases autour du héros où
-// les habitants s'assoient ; look : cases où un habitant va chercher un siège.
-export const USE = Object.freeze({ back: 7, rest: 0.25, near: 16, look: 3 });
+// les habitants s'assoient ; look : cases où un habitant va chercher un siège ; nap : minutes d'une sieste ; soft : part de vie que rend en plus
+// une nuit de 8 h dans un vrai lit.
+export const USE = Object.freeze({ back: 7, rest: 0.25, near: 16, look: 3, nap: 180, soft: 0.25 });
 const KIND = { int_bench: 'bench', log_fallen_01: 'bench', chair: 'chair', bed: 'bed', prop_crate: 'crate', prop_crate_02: 'crate', prop_barrel: 'barrel',
   prop_barrel_02: 'barrel', prop_cart: 'cart', prop_cart_02: 'cart', market_stall: 'stall', prop_lantern: 'lantern', prop_brazier: 'brazier', brazier_ruin: 'brazier',
   forge_anvil: 'anvil', int_alchemy_table: 'alch', alchemy_table: 'alch', cupboard: 'cupboard' };
-const DO = { bench: ['sit', 'sleep'], chair: ['sit'], bed: ['sleep', 'sit'], crate: ['look', 'sit'], barrel: ['look', 'sit'], cart: ['look', 'sit', 'sleep'], stall: ['look'],
+const DO = { bench: ['sit', 'sleep'], chair: ['sit'], bed: ['sleep', 'nap', 'lie', 'sit'], crate: ['look', 'sit'], barrel: ['look', 'sit'], cart: ['look', 'sit', 'sleep'], stall: ['look'],
   lantern: ['take'], brazier: ['warm'], anvil: ['forge'], alch: ['alch'], cupboard: ['look'] };
 const CAP = { bench: 2, cart: 2 }; // places assises (couché : une seule, et personne d'autre)
-export const USE_FR = Object.freeze({ sit: 'S\'asseoir', sleep: 'Dormir', look: 'Regarder dedans', take: 'Prendre', warm: 'Se réchauffer', forge: 'Forger', alch: 'Préparer', up: 'Se lever' });
+export const USE_FR = Object.freeze({ sit: 'S\'asseoir', sleep: 'Dormir', nap: 'Sieste, 3 h', lie: 'S\'allonger', look: 'Regarder dedans', take: 'Prendre', warm: 'Se réchauffer', forge: 'Forger', alch: 'Préparer', up: 'Se lever' });
 // Ce qu'on range dedans selon le métier de qui y tient (ligne '*' sinon) : [objet du sac, combien au plus].
 const HOLD = {
   crate: { merchant: [['wool', 2], ['bread', 2], ['rope', 1]], smith: [['ingot_iron', 1], ['ore_iron', 2]], farmer: [['wheat', 3], ['cheese', 1]], '*': [['plank', 2], ['rope', 1], ['bread', 1]] },
@@ -40,23 +43,30 @@ const HOLD = {
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 const st = (s) => { const W = s.wt || (s.wt = {}); if (W.use) return W.use; const U = W.use = { on: new Map(), box: {}, open: null, day: -1 }; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.on) U.on.set(i, e.on); } return U; };
 export const kindOf = (k) => KIND[k] || null;
+const LIE = /^(sleep|nap|lie)$/, BED0 = 2 ** 33; // ids des lits d'une pièce : au-dessus de tous ceux des objets déplaçables
 
 // Qui est assis ou couché sur l'objet id : [[idx, comment], …].
 export function usersOf(s, id) { const L = []; for (const [i, on] of st(s).on) if (on[0] === id) L.push([i, on[1]]); return L; }
 // L'objet où i est assis (ou couché) : ext.on, ou null.
 export const seatOf = (s, i) => (s.ext[i] && s.ext[i].on) || null;
+seatOf.bed = (x, y) => BED0 + (x & 0xffff) * 65536 + (y & 0xffff);
+seatOf.thing = (s, id) => { // l'objet de cet id : déplaçable, meuble bâti, ou lit d'une pièce (it : sa fiche dans la pièce)
+  if (!(id >= BED0)) return objById(s, id);
+  const v = id - BED0, x = Math.floor(v / 65536) << 16 >> 16, y = (v % 65536) << 16 >> 16, it = furnAt(x, y), r = it && it.use === 'bed' ? roomAt(x, y) : null;
+  return r ? { id, k: it.k, bed: true, x, y, hx: x, hy: y, t: r.town, rec: null, st: null, it, room: r } : null;
+};
 // Se lever (ou se réveiller du banc) : rend vrai s'il était assis.
 export function standUp(s, i) { const e = s.ext[i]; if (!e || !e.on) return false; const on = e.on; delete e.on; st(s).on.delete(i); s.events.push({ t: 'obj_up', idx: i, id: on[0], tick: s.tick }); return true; }
 
 // Ce que i peut faire de l'objet o (vu par objAt / objById), dans l'ordre où le bouton le propose : [{ k, label }].
 export function usesOf(s, i, o) {
-  const K = o && kindOf(o.k); if (!K || (o.rec && o.rec[4] & (MOVE.HELD | MOVE.GONE))) return [];
+  const K = o && (o.bed ? 'bed' : kindOf(o.k)); if (!K || (o.rec && o.rec[4] & (MOVE.HELD | MOVE.GONE))) return [];
   const n = getNpc(s, i, N); if (cheb(n.gridX, n.gridY, o.x, o.y) > 1) return [];
   const on = seatOf(s, i), U = usersOf(s, o.id), lying = U.some((u) => u[1] === 1), out = [];
   for (const k of DO[K]) {
-    if ((k === 'sit' || k === 'sleep') && on && on[0] === o.id) continue;
+    if (on && on[0] === o.id && k === (on[1] ? 'lie' : 'sit')) continue; // il y est déjà ainsi
     if (k === 'sit' && (lying || U.length >= (CAP[K] || 1))) continue;
-    if (k === 'sleep' && U.length) continue;
+    if (LIE.test(k) && U.some((u) => u[0] !== i)) continue;
     out.push({ k, label: k === 'look' && K === 'stall' ? 'Regarder l\'étal' : USE_FR[k] });
   }
   return out;
@@ -67,7 +77,7 @@ export function usesOf(s, i, o) {
 // name : ce qu'est l'objet (« Banc »), pour l'étiquette au-dessus de lui ; le verbe (label) est sur les boutons, pas une troisième fois.
 export function findUseAction(s, p) {
   const i = s.playerIdx, on = seatOf(s, i);
-  if (on) { const o = objById(s, on[0]); return { kind: 'use', sub: 'up', label: USE_FR.up, name: o ? objInfo(o.k).fr : '', x: o ? o.x : p.gridX, y: o ? o.y : p.gridY, id: on[0], dist: 0 }; }
+  if (on) { const o = seatOf.thing(s, on[0]); return { kind: 'use', sub: 'up', label: USE_FR.up, name: !o ? '' : o.bed ? 'Lit' : objInfo(o.k).fr, x: o ? o.x : p.gridX, y: o ? o.y : p.gridY, id: on[0], dist: 0 }; }
   let o = null, L = null, bd = 9;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const q = objAt(s, p.gridX + dx, p.gridY + dy), d = aimAt(p, p.gridX + dx, p.gridY + dy); if (!q || d >= bd) continue; // sa case, puis celui qu'il regarde, puis les côtés, puis les coins (act_rank.js)
@@ -103,12 +113,12 @@ const stockOf = (t, g) => t.g[GI[g]] | 0;
 export function useObj(s, i, o, k) {
   if (!o || !usesOf(s, i, o).some((u) => u.k === k)) return { ok: false, text: o ? 'Pas d\'ici.' : 'Plus rien ici.' };
   if (s.combat && k !== 'take') return { ok: false, text: 'Pas le moment !' };
-  const n = getNpc(s, i, N), K = kindOf(o.k), le = objInfo(o.k).le || 'ça';
-  if (k === 'sit' || k === 'sleep') {
-    standUp(s, i); const on = [o.id, k === 'sleep' ? 1 : 0, n.gridX, n.gridY], e = s.ext[i] || (s.ext[i] = {}); e.on = on; st(s).on.set(i, on);
+  const n = getNpc(s, i, N), K = o.bed ? 'bed' : kindOf(o.k), le = o.bed ? 'le lit' : objInfo(o.k).le || 'ça';
+  if (k === 'sit' || LIE.test(k)) {
+    standUp(s, i); const on = [o.id, k === 'sit' ? 0 : 1, n.gridX, n.gridY], e = s.ext[i] || (s.ext[i] = {}); e.on = on; st(s).on.set(i, on);
     s.events.push({ t: 'obj_sit', idx: i, id: o.id, k: o.k, how: on[1], x: o.x, y: o.y, tick: s.tick });
-    if (k === 'sit' || i !== s.playerIdx) return { ok: true, text: i === s.playerIdx ? `Tu t'assois sur ${le}. Un pas, ou Action : tu te lèves.` : '' };
-    const r = sleepAt(s, i, null); standUp(s, i); return r; // le héros : la nuit passe d'un coup (camp.js), allongé sur le banc ou dans la charrette
+    if (k === 'sit' || k === 'lie' || i !== s.playerIdx) return { ok: true, text: i === s.playerIdx ? `Tu ${k === 'lie' ? 't\'allonges' : 't\'assois'} sur ${le}. Un pas, ou Action : tu te lèves.` : '' };
+    const r = sleepAt(s, i, null, k === 'nap' ? USE.nap : undefined, K === 'bed' ? USE.soft : 0); standUp(s, i); return r; // le héros : la nuit passe d'un coup (camp.js), allongé sur le banc ou dans la charrette
   }
   if (k === 'look') {
     const b = boxOf(s, i, o); st(s).open = { id: o.id, x: b.x, y: b.y, idx: i, t: s.tick };
@@ -150,7 +160,7 @@ export function feedUse(s, evs) {
 export function stepUse(s, clk) {
   const U = st(s);
   for (const [i, on] of U.on) {
-    const n = getNpc(s, i, N), o = objById(s, on[0]);
+    const n = getNpc(s, i, N), o = seatOf.thing(s, on[0]);
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.DEAD | FL.COMBAT | FL.FLEE) || n.gridX !== on[2] || n.gridY !== on[3] || !o || (o.rec && o.rec[4] & (MOVE.HELD | MOVE.GONE)) || cheb(n.gridX, n.gridY, o.x, o.y) > 1) standUp(s, i);
     else if (clk && n.fatigue > 0) setNpc(s, i, { fatigue: Math.max(0, n.fatigue - USE.rest) });
   }

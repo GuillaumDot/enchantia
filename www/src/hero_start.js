@@ -96,7 +96,7 @@ export function pickStart(s, salt = 0) { // salt : génération (un nouveau surv
   const marks = []; for (const c of ROAD_MARKS) for (const k in c.batch) for (const m of c.batch[k]) marks.push(m); // tirage malchanceux : on part des jalons eux-mêmes
   for (let i = 0, o = (rng() * marks.length) | 0; i < marks.length; i++) {
     const m = marks[(i + o) % marks.length];
-    for (const R of [4, 7, 10]) for (let a = 0; a < 8; a++) { const x = Math.round(m.x + Math.cos(a * 0.7854) * R), y = Math.round(m.y + Math.sin(a * 0.7854) * R), k = startKind(s, x, y); if (k > 1) return { x, y, kind: k }; } // au-delà des accotements dégagés
+    for (const R of [4, 7, 10, 11.4]) for (let a = 0; a < 16; a++) { const x = Math.round(m.x + Math.cos(a * 0.3927) * R), y = Math.round(m.y + Math.sin(a * 0.3927) * R), k = startKind(s, x, y); if (k > 1 && landmark(x, y)) return { x, y, kind: k }; } // au-delà des accotements dégagés
   }
   if (soft) return soft;
   for (let r = 0; r < 60; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { // dernier recours : première case libre autour du carrefour

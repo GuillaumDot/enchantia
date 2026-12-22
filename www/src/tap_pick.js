@@ -80,7 +80,7 @@ export function pickAt(app, sx, sy) {
     const sc = score(ctx, r, sx, sy, st.x * 2, wy, st.y * 2, o[1]) + 0.12; // un PNJ devant un coffre reste prioritaire
     if (sc < bs) { bs = sc; best = { kind: 'obj', sidx: i + 1, x: st.x, y: st.y, w: [st.x * 2, wy, st.y * 2], it: { kind: o[0], sidx: i + 1, x: st.x, y: st.y, label: '', name: '' } }; }
   }
-  for (const w of wellsAll()) { // les puits : on tape sur la margelle, le héros y va et s'en sert (well_use.js)
+  for (const w of wellsAll(s)) { // les puits : on tape sur la margelle, le héros y va et s'en sert (well_use.js)
     if (cheb(w.x, w.y, p.gridX, p.gridY) > 30) continue;
     const wy = groundAt(ctx, w.x * 2, w.y * 2), sc = score(ctx, r, sx, sy, w.x * 2, wy, w.y * 2, 2.6) + 0.12;
     if (sc < bs) { bs = sc; best = { kind: 'obj', sidx: 'w' + w.id, x: w.x, y: w.y, w: [w.x * 2, wy, w.y * 2], it: { kind: 'well', id: w.id, x: w.x, y: w.y, label: '', name: '' } }; }

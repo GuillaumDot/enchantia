@@ -17,13 +17,15 @@ import { isRoyal } from './royals.js';
 import { groupsOf, setState, note } from './causes.js';
 import { inView, relocate } from './cause_acts.js';
 import { viewOf, stanceOf } from './band_view.js';
+import { openSite } from './build_world.js'; // le chantier que la caisse ouvre
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const MAYOR_AIM = Object.freeze(['grow', 'expel', 'yield', 'rebel', 'loyal']);
 export const MAYOR_AIM_FR = Object.freeze({ grow: 'agrandir son bourg', expel: 'chasser les indésirables', yield: 'acheter la paix aux brigands', rebel: 'tenir tête au roi', loyal: 'servir le roi' });
 // every : jours entre deux actes ; tribute : tribut versé à la bande ; reach : cases du bourg au camp ; ire : colère qui fait un maire
-// rebelle ; gift : part de la caisse (au-dessus de deux réserves) envoyée au roi ; build : cuivres de planches ; planks.
-export const MAIM = Object.freeze({ every: 5, tribute: 12, food: 3, reach: 80, ire: 40, gift: 0.1, build: 15, planks: 3, shame: 3 });
+// rebelle ; gift : part de la caisse (au-dessus de deux réserves) envoyée au roi ; build : cuivres d'un chantier ; planks : planches
+// achetées quand il ne manque rien ; hamlet : cases jusqu'aux hameaux dont le maire se soucie.
+export const MAIM = Object.freeze({ every: 5, tribute: 12, food: 3, reach: 80, ire: 40, gift: 0.1, build: 15, planks: 3, shame: 3, hamlet: 160 });
 const YIELD = ['gentle', 'wary', 'thrifty', 'dreamy', 'jovial'], REBEL = ['proud', 'hot', 'bold', 'grim'], LOYAL = ['loyal', 'pious', 'stoic'], HARD = ['grim', 'wary', 'proud', 'thrifty'];
 const towns = () => SETTLEMENTS.filter((T) => T.r > 0 && T.kind !== 'cross' && T.id !== CROWN.seat);
 
@@ -70,8 +72,12 @@ function expel(s, R, T) { // chasser : un ami des brigands, ou un mendiant, part
   chronicle(s, R, 'expel', T.id); return 'expel';
 }
 
-function grow(s, R, T, t) { // agrandir : la caisse achète des planches ; sans le sou, le maire les demande au roi
-  if (t.c > MAYOR.keep * t.pop * 2 + MAIM.build) { t.c -= MAIM.build; if (t.g[2] !== undefined) t.g[2] += MAIM.planks; chronicle(s, R, 'town_grow', T.id); return 'grow'; }
+function grow(s, R, T, t) { // agrandir : la caisse paie un chantier (ce qui manque au bourg, sinon au hameau voisin), des planches s'il ne manque rien ; sans le sou, le maire demande au roi
+  if (t.c > MAYOR.keep * t.pop * 2 + MAIM.build) {
+    t.c -= MAIM.build; const near = SETTLEMENTS.filter((o) => o.kind === 'hamlet' && Math.hypot(o.x - T.x, o.y - T.y) < MAIM.hamlet).sort((a, b) => Math.hypot(a.x - T.x, a.y - T.y) - Math.hypot(b.x - T.x, b.y - T.y));
+    if (![T, ...near].some((o) => openSite(s, o.id)) && t.g[2] !== undefined) t.g[2] += MAIM.planks;
+    chronicle(s, R, 'town_grow', T.id); return 'grow';
+  }
   return petition(s, R, T.id, 2, mayorOf(s, T.id)) ? 'grow' : '';
 }
 

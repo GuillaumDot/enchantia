@@ -95,7 +95,7 @@ export function deriveNpcLook(npc, ext, day = 0, s = null) { // day : jour du mo
   if (g && g.weapon && role !== 'child' && !R.tool) { const a = armOf(g.weapon); if (a && a.look) { L.weapon = a.look; if (a.fam === 'bow' || a.fam === 'xbow') L.back = 'quiver'; } } // modèle de repli : arms.js
   if (L.weapon && !L.weapon.startsWith('wpn_')) { L.tool = L.weapon; L.weapon = null; } // dague, masse, marteau, bâton, fouet : pièce hm_tool_*
   if (L.weapon === 'wpn_bow' || L.weapon === 'wpn_spear') L.off = null;
-  if (g && g.armor && (me || role === 'wanderer' || role === 'guard' || role === 'bandit')) { const [b, m] = String(g.armor).split('_'), t = (armOf(g.armor) || {}).look ?? ARMOR_TIER[b]; if (t !== undefined) { L.armor = Math.max(L.armor, t); L.gloves = L.gloves || +(t >= 2); if (t >= 2 && GEAR_TINT[m]) L.metal = GEAR_TINT[m]; } }
+  if (g && g.armor && (me || role === 'wanderer' || role === 'guard' || role === 'bandit')) { const [b, m] = String(g.armor).split('_'), t = (armOf(g.armor) || {}).look ?? ARMOR_TIER[b]; if (t !== undefined) { if (t >= L.armor || me) L.armK = b; L.armor = Math.max(L.armor, t); L.gloves = L.gloves || +(t >= 2); if (t >= 2 && GEAR_TINT[m]) L.metal = GEAR_TINT[m]; } }
   if (role === 'child') { L.build.sh *= 0.9; L.weapon = L.off = L.tool = null; L.beard = 'none'; }
   // Étoffes (gfx_cloth.js) : livrée du bourg, galon, motif de la surcouche (1 rayures, 2 carreaux, 3 mi-parti, 4 + ourlet/2 galon d'ourlet, 5 pièces) et de la chemise, crasse, graine
   if (role === 'guard') { const lv = LIVERY[hs(ext && ext.town != null ? +ext.town || 0 : id, 21) % LIVERY.length]; L.overCol = lv[0]; L.trim = lv[1]; } else if (!L.trim) L.trim = pick(TRIM, h(22));

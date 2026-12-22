@@ -8,7 +8,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { POST, TKEYS, JOB, heroJob, workSpot, shiftOf, onShift, hhmm, wageOf, tolOf, leaveJob, tradeOfPost } from './boss.js';
-import { TECH, MIS, STRIKE, LAST, FIRE, PAY, GREET, EARLY } from './boss_lines.js';
+import { TECH, MIS, STRIKE, LAST, FIRE, PAY, GREET, EARLY, PRIME } from './boss_lines.js';
 import { knackUse, rankOf } from './knack.js';
 import { learnLore, LKEY } from './lore.js';
 import { TRADE_WORK } from './gest_trade.js';
@@ -18,7 +18,7 @@ import { questLog, trackQuest, MAX_QUESTS } from './quests.js';
 import { placeOf, townNear } from './quest_data.js';
 import { inBubble } from './mind_go.js';
 import { shortName } from './npc_names.js';
-import { assignQuota, quotaOf, recordWork, settleQuota, quotaLine, quotaHud } from './job_quota.js';
+import { bossNeed, feedTown, QUOTA } from './job_quota.js';
 
 const FL = MATH_CAPS.FLAGS, B = {}, P = {}, USE = 8; // act_rank.PRIO.use
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -57,8 +57,8 @@ export function payOwed(s, h) {
 // Tâche du jour : une quête du métier (fetch : rapporter ; visit, deliver : un lieu à 30-160 cases), comptée dans la journée.
 export function giveMission(s, h) {
   if (h.ms || questLog(s).length >= MAX_QUESTS) return null;
-  const L = MIS[TKEYS[h.t]]; if (!L || !L.length) return null;
-  const r = hash2D(s.day, h.be, s.seed | 0), d = L[r % L.length], g = getNpc(s, h.b, B);
+  const L = MIS[TKEYS[h.t]], w = bossNeed(s, (s.ext[h.b] || {}).town, TKEYS[h.t]); if (!w && (!L || !L.length)) return null;
+  const r = hash2D(s.day, h.be, s.seed | 0), d = w ? ['fetch', w.item, w.n, w.say] : L[r % L.length], g = getNpc(s, h.b, B); // ce qui manque au bourg passe avant les ouvrages ordinaires
   const q = { giver: h.be, idx: h.b, role: 'job', key: d[1], n: d[2], reward: 0, done: false, day: h.d, kind: d[0], ch: 0, have: 0, jb: 1, say: d[3],
     who: bossName(s, h.b), at: townNear(g.gridX, g.gridY), rwT: 'compté dans ta journée', endT: 'Bien. Je le compte dans ta journée.' };
   if (Array.isArray(d[1])) {
@@ -67,7 +67,7 @@ export function giveMission(s, h) {
     if (!pl) return null;
     Object.assign(q, { x: pl.x, y: pl.y, r: pl.r, place: pl.name });
   }
-  q.ti = 'Ouvrage : ' + (q.place || q.who);
+  q.ti = 'Ouvrage : ' + (q.place || q.who); if (w) q.good = w.good;
   (s.quests || (s.quests = [])).push(q); h.ms = 1;
   if (!questLog(s).some((x) => x.tr)) trackQuest(s, q);
   jobSay(s, h.b, s.playerIdx, d[3]);
@@ -108,10 +108,11 @@ function closeDay(s, h, here) {
   const len = Math.max(60, sh.len), came = h.in >= 0 || h.pr > 0;
   const why = first ? '' : !came ? 'absent' : h.lp < sh.z - JOB.gone ? 'left' : q && q.fail ? 'mission' : h.wk < len * JOB.idle ? 'idle' : '';
   const frac = Math.max(0, Math.min(1, (h.wk + 0.3 * Math.max(0, h.pr - h.wk)) / (len * 0.75)));
-  const due = came ? Math.round(wageOf(s, t, (s.ext[h.b] || {}).town, rankOf(s, s.playerIdx, POST[t][1])) * frac) : 0;
-  if (here && due) { const p = payHero(s, h.b, due); h.ow += due - p; jobSay(s, h.b, s.playerIdx, PAY(p, frac < 0.8)); } else h.ow += due;
-  const qr = !first && here ? settleQuota(s, s.playerIdx) : null; if (qr) jobSay(s, h.b, s.playerIdx, quotaLine(s, h.b, s.playerIdx));
-  s.events.push({ t: 'job_day', idx: s.playerIdx, by: h.b, pay: Math.max(0, due + (qr ? qr.deltaPay : 0)), why, tick: s.tick });
+  const tn = (s.ext[h.b] || {}).town, wage = wageOf(s, t, tn, rankOf(s, s.playerIdx, POST[t][1])), prime = came && q && !q.fail && feedTown(s, tn, q) ? Math.max(1, Math.round(wage * QUOTA.prime)) : 0; // il a rapporté ce qui manquait au bourg
+  const due = came ? Math.round(wage * frac) + prime : 0;
+  if (here && due) { const p = payHero(s, h.b, due); h.ow += due - p; jobSay(s, h.b, s.playerIdx, PAY(p, frac < 0.8) + (prime ? PRIME(prime) : '')); } else h.ow += due;
+  if (came) s.events.push({ t: 'quota_done', idx: s.playerIdx, by: h.b, ok: !why, tick: s.tick });
+  s.events.push({ t: 'job_day', idx: s.playerIdx, by: h.b, pay: due, why, tick: s.tick });
   if (came && h.wk >= len * JOB.idle) { h.dw++; if (h.dw === 1 || h.dw === 3 || h.dw === 6) { const c = teach(s, s.playerIdx, t, h.b); if (c) { jobSay(s, h.b, s.playerIdx, c[1]); news(s, `Tour de main appris : ${c[0]}`); } } }
   if (why) return strike(s, h, why);
   if (!first && h.st > 0 && ++h.gs >= JOB.mend) { h.st--; h.gs = 0; news(s, `${bossName(s, h.b)} te fait de nouveau confiance.`); }
@@ -135,7 +136,7 @@ export function stepBossDay(s) {
   if (here && h.in < 0) {
     h.in = m;
     if (h.d !== h.d0 && m > sh.a + JOB.late) { if (strike(s, h, 'late')) return; } else jobSay(s, h.b, s.playerIdx, GREET[hash2D(s.day, h.be, 7) % GREET.length]);
-    payOwed(s, h); giveMission(s, h); assignQuota(s, s.playerIdx, h.b); jobSay(s, h.b, s.playerIdx, quotaLine(s, h.b, s.playerIdx));
+    payOwed(s, h); giveMission(s, h);
   }
   const q = h.ms === 1 ? mission(s, h) : null;
   if (q && q.done) { h.ms = 2; if (!q.fail) h.wk += 60; }
@@ -145,7 +146,7 @@ export function stepBossDay(s) {
   if (p.gridX !== jw.x || p.gridY !== jw.y || !on) { w.jw = null; if (!on && m >= sh.l0 && m < sh.l1) jobSay(s, h.b, s.playerIdx, 'On mange. On reprend à ' + hhmm(sh.l1) + '.'); return; }
   h.wk++;
   if (h.wk % 15 === 0) knackUse(s, s.playerIdx, POST[TKEYS[h.t]][1], 1);
-  if (h.wk % 25 === 0) { const jq = quotaOf(s, s.playerIdx); if (jq) recordWork(s, s.playerIdx, jq.g, 1); }
+  if (h.wk % 60 === 0) s.events.push({ t: 'quota_prog', idx: s.playerIdx, tick: s.tick }); // une heure de faite
   if ((m - jw.m0) % 3 === 0) { const W = workSpot(s, h.b), f = W.f || [n.gridX, n.gridY], c = jobClip(s, h); s.events.push({ t: 'npc_act', idx: s.playerIdx, kind: 'job', o: c, sub: c, x: f[0], y: f[1], tick: s.tick }); }
 }
 
@@ -173,5 +174,5 @@ export function jobCard(s) {
   const h = heroJob(s); if (!h) return null;
   const t = TKEYS[h.t], sh = shiftOf(s, h.b), e = s.ext[s.playerIdx] || {};
   return { who: bossName(s, h.b), t, hours: `${hhmm(sh.a)} - ${hhmm(sh.z)}, repas ${hhmm(sh.l0)} - ${hhmm(sh.l1)}`, st: h.st, tol: tolOf(s, h.b), dw: h.dw, ow: h.ow,
-    tech: (TECH[t] || []).slice(0, (e.tq && e.tq[t]) | 0).map((c) => c[0]), working: !!(s.wt && s.wt.jw), quota: quotaHud(s, s.playerIdx) };
+    tech: (TECH[t] || []).slice(0, (e.tq && e.tq[t]) | 0).map((c) => c[0]), working: !!(s.wt && s.wt.jw) };
 }

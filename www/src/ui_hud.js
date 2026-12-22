@@ -5,7 +5,7 @@ import { renderCharcoalMap } from './ui_views.js';
 import { initCompass, updateCompass, drawMiniOverlay } from './ui_compass.js'; import { attachSeal, petalInfo } from './ui_seal.js';
 import { initThumb, drawThumb, closeAll } from './ui_thumb.js';
 import { clockOf, workLine, workMark } from './work_clock.js'; import { updateBars } from './ui_bars.js'; import { compassMarks } from './map_data.js';
-import { quotaOf, QUOTA } from './job_quota.js';
+import { dayGoal } from './job_quota.js';
 
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'], ORDER_ICON = ['flank', 'guard', 'attack', 'retreat'];
@@ -76,8 +76,7 @@ export function initHud(root, h = {}) {
 function clockText(hud, s, sky) { // « J3 9 h 05 ☾ », puis « Ouvrage dans 40 min » sous l'heure tant qu'on sert un patron
   const c = clockOf(s, sky), w = workLine(s); hud.ckDay.textContent = c.d; hud.ckT.textContent = c.t; hud.ckSky.textContent = c.g;
   hud.ckWork.hidden = !w; if (w) { hud.ckWork.textContent = w.t; hud.ckWork.dataset.k = w.k; }
-  const q = w && quotaOf(s, s.playerIdx), on = q && !q.st; // objectif du jour chez le patron : barre, compte, rendement (en avance / en retard l'après-midi)
-  initHud.updateJobGoal(hud, on ? Math.floor(q.done) : 0, on ? q.tgt : 0, !on ? 0 : q.rate >= QUOTA.passRate ? 1 : s.minute >= 840 && q.rate < QUOTA.warnRate ? -1 : 0);
+  const g = w && dayGoal(s); initHud.updateJobGoal(hud, g ? g.done : 0, g ? g.tgt : 0, g ? g.state : 0); // objectif du jour chez le patron : la tâche, sinon les heures
 }
 function setText(hud, key, node, txt) { if (hud.last[key] !== txt) { hud.last[key] = txt; node.textContent = txt; } }
 function setFlag(hud, key, node, cls, on) { if (hud.last[key] !== on) { hud.last[key] = on; node.classList.toggle(cls, on); } }
@@ -92,7 +91,7 @@ export function updateHud(hud, v) {
     const info = p.children[1];
     setText(hud, 'pn' + i, info.children[0], m.name);
     const w = Math.round(100 * m.hp / Math.max(1, m.maxHp)) + '%';
-    if (hud.last['ph' + i] !== w) { hud.last['ph' + i] = w; info.children[1].firstChild.style.width = w; setFlag(hud, 'pl' + i, p, 'low', parseInt(w, 10) < 30); }
+    if (hud.last['ph' + i] !== w) { hud.last['ph' + i] = w; info.children[1].firstChild.style.width = w; setFlag(hud, 'pl' + i, p, 'low', parseInt(w, 10) < 30); setFlag(hud, 'pw' + i, p, 'hurt', m.hp < m.maxHp); }
     setFlag(hud, 'ps' + i, p, 'sel', !!m.selected);
     if (hud.last['pv' + i] !== !!m.name) { hud.last['pv' + i] = !!m.name; p.style.display = m.name ? '' : 'none'; }
   });

@@ -5,6 +5,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { iceAt, groundHolds, transientOf } from './climate.js';
+import { wadeAt, wadeLimit } from './elem_water.js'; import { soak } from './elem_decay.js';
 import { beastKind } from './herd.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, ST = 64, CAP = 160, NEAR = 40;
@@ -39,7 +40,7 @@ function plunge(s, i, n, x, y, ox, oy, kind) { // la glace cède : bain glacé, 
   transientOf(s).holes.set(x * 4096 + y, s.tick + TRACKS.hole);
   const back = iceAt(s, ox, oy) > 0 || !(s.blocked && s.blocked(ox, oy));
   setNpc(s, i, { cold: Math.min(255, n.cold + 90), fatigue: Math.min(255, n.fatigue + 25), hp: Math.max(1, n.hp - (kind === 'hero' || kind === 'human' ? 8 : 15)), ...(back ? { gridX: ox, gridY: oy } : null) });
-  s.events.push({ t: 'ice_break', idx: i, x, y, tick: s.tick });
+  soak(s, i, 1); s.events.push({ t: 'ice_break', idx: i, x, y, tick: s.tick });
 }
 
 // À chaque pas de simulation : qui a changé de case près du héros ? Traces, glace mince, pas étouffés. Retourne le nombre d'empreintes posées.
@@ -54,7 +55,8 @@ export function stepFooting(s) {
     if (ox === -32768 || Math.abs(x - px) > NEAR || Math.abs(y - py) > NEAR || Math.abs(x - ox) > 1 || Math.abs(y - oy) > 1) continue; // apparition, téléport, hors-champ
     const f = dv.getUint32(b + 32, true); if (!(f & FL.ALIVE)) continue;
     const v = s.cellAt(x, y), n = getNpc(s, i, N), kind = kindOf(s, i, n);
-    if ((v & 15) === 4) { // sur l'eau : glace franche, glace mince (peut céder), ou plus de glace du tout
+    if ((v & 15) === 4) { // sur l'eau : gué, glace franche, glace mince (peut céder), ou plus de glace du tout
+      const deep = wadeAt(s, i); if (deep > 0 && deep <= wadeLimit(s, i)) { soak(s, i, deep / wadeLimit(s, i)); continue; } // un gué : il a pied, il en sort trempé
       const ice = iceAt(s, x, y, v), roll = (hash2D(x * 31 + i, y * 17 + s.tick, s.seed ^ 0x1ce) & 1023) / 1024;
       const load = i === s.playerIdx ? Math.min(0.5, n.carryGrams / 120000) : 0;
       if (ice === 0 || (ice === 1 && roll < (WEIGHT[kind] || 0.2) + load)) plunge(s, i, n, x, y, ox, oy, kind);

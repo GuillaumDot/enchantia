@@ -8,7 +8,7 @@ import { stepPath, occupied } from './npc_path.js';
 import { reactOf } from './npc_react.js';
 import { haulOf } from './haul.js';
 import { roomAt } from './interiors.js';
-import { roomEnter, roomStay, roomLeave, roomWalkUse, pickSpot } from './room_walk.js'; import { homeBedFor } from './bed_life.js';
+import { roomEnter, roomStay, roomLeave, roomWalkUse } from './room_walk.js';
 import { WATCH_SCHED, wardKind, isGuardKind, isSentryKind, dozing } from './ward.js';
 import { postOf } from './ward_posts.js';
 import { goUp } from './ward_wall.js';
@@ -123,8 +123,8 @@ function goInside(s, i, n, r, e, inside) { // entrer chez soi par la porte, marc
     if (rm && rm.in) { roomEnter(s, i, n, r, rm, r.act, stepNpcRoutines.knock && stepNpcRoutines.knock(s, i, rm)); return; } // sans clé : il toque (knock.js)
     setNpc(s, i, { gridX: e.house[0], gridY: e.house[1] }); r.in = 1; r.sa = r.act; return;
   }
-  if (occupied(s, r.hx, r.hy, i) || (s.wt && s.wt.cartAt && s.wt.cartAt.get(r.hx * 4096 + r.hy))) return; // le seuil est pris (quelqu'un, une charrette garée) : on attend
-  if (roomLeave(s, i, n, r, r.hx, r.hy) === null) { setNpc(s, i, { gridX: r.hx, gridY: r.hy }); r.in = 0; }
+  if (s.wt && s.wt.cartAt && s.wt.cartAt.get(r.hx * 4096 + r.hy)) return; // une charrette garée sur le seuil : on attend
+  if (roomLeave(s, i, n, r, r.hx, r.hy) === null && !occupied(s, r.hx, r.hy, i)) { setNpc(s, i, { gridX: r.hx, gridY: r.hy }); r.in = 0; }
 }
 
 // À appeler à chaque pas de simulation (100 ms ; 1 minute de jeu = 10 pas). Retourne le nombre de PNJ qui ont marché.
@@ -186,8 +186,6 @@ export function npcActivity(s, idx) {
 }
 
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)
-pickSpot.own = (s, i, rm) => (stepNpcRoutines.bed && stepNpcRoutines.bed(s, i, rm)) || homeBedFor(s, i, rm); // dortoir ou lit attitré de sa maison
-
 stepNpcRoutines.sleeps = (s, i, n) => {
   const e = s.ext && s.ext[i]; if (e && (e.follow || e.tamed || e.go)) return false; // éclaireur en route, compagnon : il vit au rythme du héros, pas à celui de son espèce
   if (e && e.cart > 0 && stepNpcRoutines.cart) { const z = stepNpcRoutines.cart(s, i, n); if (z !== undefined) return z; } // roulier au bivouac (cart_camp.cartSleeps, posé par sim_core)

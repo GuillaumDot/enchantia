@@ -21,7 +21,7 @@ const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
 function wet(s, T, k, x, y) { // le foyer a-t-il de l'eau à portée (puits à WELL.reach, ou eau vive) ? une fois par maison
   const W = T.hin || (T.hin = new Map()); if (W.has(k)) return W.get(k);
-  let ok = wellsAll().some((w) => Math.hypot(w.x - x, w.y - y) <= WELL.reach); if (!ok) ok = !!waterNear(s, x, y, WELL.water);
+  let ok = wellsAll(s).some((w) => !w.dead && Math.hypot(w.x - x, w.y - y) <= WELL.reach); if (!ok) ok = !!waterNear(s, x, y, WELL.water);
   W.set(k, ok); return ok;
 }
 
@@ -30,6 +30,8 @@ function wet(s, T, k, x, y) { // le foyer a-t-il de l'eau à portée (puits à W
 export function hhOf(s) {
   const T = transientOf(s), now = s.day * 24 + Math.floor(s.minute / 60);
   if (T.hh && T.hhT === now && T.hhN === s.npcCount) return T.hh;
+  let live = 0; for (const w of wellsAll(s)) if (!w.dead) live++;
+  if (T.hinN !== live) { T.hinN = live; T.hin = null; } // un puits bâti ou détruit : chaque foyer regarde de nouveau d'où vient son eau
   const M = new Map(), pe = s.playerIdx >= 0 ? s.ext[s.playerIdx] : null, pk = houseKey(pe);
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e || !e.house || e.follow || e.go || e.cart !== undefined) continue;

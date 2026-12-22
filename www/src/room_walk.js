@@ -8,6 +8,8 @@ import { getNpc, setNpc } from './state.js';
 import { roomAt, roomById, furnAt } from './interiors.js';
 import { setDoor } from './doors.js';
 import { occupied } from './npc_path.js';
+import { makeWay } from './crowd.js';
+import { BODY_COL } from './body_col.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 // pace : pas de simulation par case (0,7 s) ; stay : pas à un meuble avant d'en changer (90 s) ; wait : pas devant la porte après avoir toqué.
@@ -21,7 +23,7 @@ const NB = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]
 const K = (x, y) => (x & 0xffff) * 65536 + (y & 0xffff);
 
 function taken(s, rm, x, y, i) { // quelqu'un s'y tient, ou y va
-  if (occupied(s, x, y, i)) return true;
+  if (occupied(s, x, y, i) || (pickSpot.busy && pickSpot.busy(s, x, y))) return true;
   const rt = s.rt || [];
   for (let j = 0; j < rt.length; j++) { const w = j !== i && rt[j] && rt[j].rw; if (w && w.rid === rm.id && w.to[0] === x && w.to[1] === y) return true; }
   return false;
@@ -38,9 +40,9 @@ function spotOf(s, i, rm, it) {
 
 // Meuble et case visés pour l'activité act (ordre de WANTS, chacun commence par un meuble à lui) ; sinon une case libre.
 export function pickSpot(s, i, rm, act, not = '') {
-  const own = act === 'sleep' && pickSpot.own ? pickSpot.own(s, i, rm) : null; // son lit à lui (dortoir : barracks.bunkFor, branché par npc_routine)
-  if (own && !taken(s, rm, own[0], own[1], i)) return { to: [own[0], own[1]], use: 'bed', x: own[0], y: own[1] };
-  const want = WANTS[act] || BUSY, items = rm.items.filter((q) => q.use && q.use !== 'table'), o = i % Math.max(1, items.length);
+  const own = act === 'sleep' && pickSpot.own ? pickSpot.own(s, i, rm) : null; // son lit à lui, ou par terre si les lits du foyer sont tous à d'autres (bed_life.ownBed)
+  if (own && own.length && !taken(s, rm, own[0], own[1], i)) return { to: [own[0], own[1]], use: 'bed', x: own[0], y: own[1] };
+  const want = own && !own.length ? [] : WANTS[act] || BUSY, items = rm.items.filter((q) => q.use && q.use !== 'table'), o = i % Math.max(1, items.length);
   for (const use of want) for (let k = 0; k < items.length; k++) {
     const it = items[(k + o) % items.length]; if (it.use !== use || (not && it.use === not && want.length > 1)) continue;
     const to = spotOf(s, i, rm, it); if (to) return { to, use, x: it.cx, y: it.cy };
@@ -48,7 +50,13 @@ export function pickSpot(s, i, rm, act, not = '') {
   for (const c of rm.free || []) if (floor(rm, c[0], c[1]) && !taken(s, rm, c[0], c[1], i)) return { to: [c[0], c[1]], use: '', x: c[0], y: c[1] };
   return { to: [rm.in[0], rm.in[1]], use: '', x: rm.in[0], y: rm.in[1] };
 }
-pickSpot.own = null; // (s, i, rm) -> [x, y] : le lit attitré, s'il en a un
+// Un dormeur couché par terre barre une petite pièce : on l'enjambe. nx : prochaine case ; rend la première où poser le pied, null s'il dort sur le but.
+function stepOver(s, rm, nx, to, i) {
+  const down = ([x, y]) => { const d = s.dv; for (let j = 0, b = 0; j < s.npcCount; j++, b += 64) if (j !== i && d.getInt16(b + 4, true) === x && d.getInt16(b + 6, true) === y && d.getUint32(b + 32, true) & FL.ASLEEP) return true; return false; };
+  while (nx && down(nx)) nx = nextStep(rm, nx[0], nx[1], to[0], to[1]);
+  return nx;
+}
+pickSpot.own = pickSpot.busy = null; // posés par bed_life.js : (s, i, rm) -> son lit [x, y], [] (par terre) ou null ; (s, x, y) -> quelqu'un y est allongé
 
 // Prochaine case de (x, y) vers (tx, ty) dans la pièce : parcours en largeur depuis le but, sur le sol libre (8-voisinage, sans couper un coin de meuble, sauf le dernier pas).
 export function nextStep(rm, x, y, tx, ty) {
@@ -79,8 +87,8 @@ export function roomEnter(s, i, n, r, rm, act, guest) {
     const w = r.kw; if (!w || w.rid !== rm.id || s.tick - w.t > 600) { r.kw = { rid: rm.id, t: s.tick, ans: guest(s, i, rm) }; return false; } // il toque
     if (r.kw.ans !== 'in' || s.tick - w.t < WALK.wait) return false; // on vient ouvrir (ou personne : il patiente, puis repart)
   }
-  if (occupied(s, rm.in[0], rm.in[1], i)) return false;
-  setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: rm.in[0], gridY: rm.in[1] }); r.in = 1; r.sa = act; r.kw = null;
+  const at = occupied(s, rm.in[0], rm.in[1], i) ? makeWay.beyond(s, i, n.gridX, n.gridY, rm.in[0], rm.in[1], BODY_COL.doorWidth) : rm.in; if (!at) return false; // quelqu'un dans l'entrée : on passe à côté si l'on tient de front, sinon on attend
+  setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: at[0], gridY: at[1] }); r.in = 1; r.sa = act; r.kw = null;
   aim(s, i, r, rm, act);
   return true;
 }
@@ -97,11 +105,13 @@ export function roomStay(s, i, n, r, act) {
   if ((s.tick + i * 3) % WALK.pace) return true;
   if (!w.go && !STILL.test(act) && s.tick - w.t > WALK.stay + (i % 7) * 60) { aim(s, i, r, rm, act === 'social' || act === 'shelter' ? '' : act, w.use); return true; } // on s'affaire ailleurs
   if (!w.go) return true;
-  const nx = nextStep(rm, n.gridX, n.gridY, w.to[0], w.to[1]);
+  const nx = nextStep(rm, n.gridX, n.gridY, w.to[0], w.to[1]); let go = nx && stepOver(s, rm, nx, w.to, i);
   if (!nx) { if (n.gridX === w.to[0] && n.gridY === w.to[1]) { w.go = 0; w.t = s.tick; } else aim(s, i, r, rm, act, w.use); return true; } // arrivé, ou plus de chemin : autre meuble
-  if (occupied(s, nx[0], nx[1], i)) return true; // quelqu'un passe : on le laisse
-  setNpc(s, i, { gridX: nx[0], gridY: nx[1] });
-  if (nx[0] === w.to[0] && nx[1] === w.to[1]) { w.go = 0; w.t = s.tick; }
+  if (!go) return true; // on dort sur le but : il attend
+  if (!occupied(s, go[0], go[1], i)) w.bk = 0;
+  else if ((w.bk = (w.bk | 0) + 1) < 3 || go !== nx || !(go = makeWay.beyond(s, i, n.gridX, n.gridY, nx[0], nx[1]))) return true; // quelqu'un passe : on le laisse ; il reste planté là : on passe à côté
+  setNpc(s, i, { gridX: go[0], gridY: go[1] });
+  if (go[0] === w.to[0] && go[1] === w.to[1]) { w.go = 0; w.t = s.tick; }
   return true;
 }
 
@@ -112,13 +122,13 @@ export function roomLeave(s, i, n, r, hx, hy) {
   const w = r.rw && r.rw.rid === rm.id ? r.rw : aim(s, i, r, rm, r.act);
   if (!w.out) { w.out = 1; w.go = 1; w.to = [rm.in[0], rm.in[1]]; w.use = ''; }
   if ((s.tick + i * 3) % WALK.pace) return false;
-  if (n.gridX === rm.in[0] && n.gridY === rm.in[1]) {
+  const nx = nextStep(rm, n.gridX, n.gridY, rm.in[0], rm.in[1]), go = nx && stepOver(s, rm, nx, rm.in, i);
+  if ((n.gridX === rm.in[0] && n.gridY === rm.in[1]) || (nx && !go)) { // sur le pas de la porte, ou juste devant quand on y dort
     const ox = hx === undefined ? rm.out[0] : hx, oy = hy === undefined ? rm.out[1] : hy;
-    if (occupied(s, ox, oy, i)) return false;
-    setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: ox, gridY: oy }); r.in = 0; r.rw = null; return true;
+    const at = occupied(s, ox, oy, i) ? makeWay.beyond(s, i, n.gridX, n.gridY, ox, oy, BODY_COL.doorWidth) : [ox, oy]; if (!at) return false; // le seuil est pris : on passe à côté si l'on tient de front
+    setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: at[0], gridY: at[1] }); r.in = 0; r.rw = null; return true;
   }
-  const nx = nextStep(rm, n.gridX, n.gridY, rm.in[0], rm.in[1]);
-  if (nx && !occupied(s, nx[0], nx[1], i)) setNpc(s, i, { gridX: nx[0], gridY: nx[1] });
+  if (go && !occupied(s, go[0], go[1], i)) setNpc(s, i, { gridX: go[0], gridY: go[1] });
   else if (!nx) setNpc(s, i, { gridX: rm.in[0], gridY: rm.in[1] }); // muré par un meuble déplacé : on le pose sur le pas de la porte
   return false;
 }

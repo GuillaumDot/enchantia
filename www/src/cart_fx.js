@@ -13,6 +13,8 @@ import { showBark } from './npc_barks.js';
 import { openLootWindow } from './ui_loot.js';
 import { mountOf } from './riders.js';
 import { steedOf } from './steed.js';
+import { TACK } from './gfx_harness.js';
+import { BODY_DATA } from './body_data.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, _i = new THREE.Matrix4(), _t = new THREE.Matrix4(), _b = new THREE.Box3(), TOWN = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t.name]));
 const meshOf = (ctx, s, i) => (i >= 0 && i < s.npcCount ? ctx.entityMeshes.get(s.dv.getUint32(i * 64, true)) : null);
@@ -48,10 +50,11 @@ export function seatDriver(ctx, s, o, c, G) {
   u.faceT = undefined; G.drv.add(m);
   return m;
 }
+const beastSaddle = (k) => (k === 'horse' || !BODY_DATA[k] ? TACK.seat : BODY_DATA[k].h * 0.72); // autre monture : aux trois quarts de sa hauteur
 // Une image : les cavaliers en selle, assis sur le dos de leur bête (riders.js) ; à la porte où ils attendent, la nuit, ils mettent pied à terre.
 function astride(ctx, s, i, h, G) { // l'être i assis sur le dos de la bête h
   const m = meshOf(ctx, s, i), hm = h >= 0 ? meshOf(ctx, s, h) : null; if (!m || !hm || !m.visible || !hm.visible) return;
-  const U = hm.userData; if (U.back === undefined) { _b.makeEmpty(); hm.updateMatrixWorld(true); hm.traverse((o) => { if (o.isMesh && !o.isSprite && o.visible && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _b.union(_t.copy(o.matrixWorld) && new THREE.Box3().copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); U.back = _b.isEmpty() || _b.max.y - hm.position.y > 2.6 ? 1.35 : (_b.max.y - hm.position.y) * 0.8; } // le dos de la bête : 80 % de sa hauteur
+  const U = hm.userData; if (U.back === undefined) U.back = beastSaddle(U.kind) * hm.scale.x; // le creux du dos de la bête (gfx_harness.js)
   const u = m.userData, st = u.seat || (u.seat = {}); st.x = hm.position.x; st.y = hm.position.y + U.back - 0.42; st.z = hm.position.z; st.yaw = hm.rotation.y;
   u.act = 'ride'; u.faceT = undefined; G.drv.add(m); G.held.add(m);
 }

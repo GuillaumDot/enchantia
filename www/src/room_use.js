@@ -7,7 +7,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { roomAt, furnAt, roomById, roomByOut } from './interiors.js';
 import { isOpen, setDoor } from './doors.js';
-import { sleepAt, sleepMinutes } from './camp.js'; import { warmUp } from './rest.js'; import { bedMenu, useBed } from './bed_life.js';
+import { sleepAt, sleepMinutes } from './camp.js'; import { warmUp } from './rest.js'; import { BED, bedMenu, useBed, rentBed } from './bed_life.js';
 import { weddingAt, homeOf } from './household.js';
 import { homeChest } from './outfit.js'; import { townFor, townTake, townPay } from './economy.js';
 import { doorLock, chestLock, pickLock, bumpLocked } from './locks.js';
@@ -26,7 +26,6 @@ function witness(s, r, idx) { // habitant éveillé dans la pièce
   }
   return -1;
 }
-function sleeper(s, x, y, idx) { for (let i = 0; i < s.npcCount; i++) { if (i === idx) continue; const n = getNpc(s, i, N); if (n.gridX === x && n.gridY === y && n.bitFlags & FL.ALIVE) return true; } return false; }
 
 // Coffre de la pièce : objet vivant { inv, n0 } (fenêtre de fouille), vide s'il a déjà été entamé dans cette partie.
 export function roomChest(s, rid) {
@@ -48,11 +47,11 @@ function actionAt(s, p, x, y) {
   const f = furnAt(x, y), r = roomAt(p.gridX, p.gridY);
   if (!f || !r || f.room !== r.id || !VERB[f.use]) return null;
   const it = { kind: 'room', sub: f.use, label: VERB[f.use], name: NAME[f.use], rid: r.id, x, y, dist: 1 };
-  if (f.use === 'bar') it.menu = barMenu(s); else if (f.use === 'altar') it.menu = altarMenu(s); else if (f.use === 'bed') it.menu = bedMenu(s);
+  if (f.use === 'bar') it.menu = barMenu(s); else if (f.use === 'altar') it.menu = altarMenu(s); else if (f.use === 'bed') it.menu = bedMenu(s, r);
   return locked(s, it);
 }
 const altarMenu = (s) => { const f = (s.ext[s.playerIdx] || {}).fiance; return f != null && getNpc(s, f, N).bitFlags & FL.ALIVE ? [{ k: 'wed', label: 'Se marier' }, { k: 'pray', label: 'Prier' }] : null; }; // fiancé : la noce se dit ici
-const barMenu = (s) => [{ k: 'drink', label: 'Boire une chope (3 cuivres)' }, { k: 'sleep', label: `Louer une paillasse (10 cuivres) — ${sleepMinutes(s.minute) === 480 ? '8 h' : 'jusqu\'à l\'aube'}` }];
+const barMenu = (s) => [{ k: 'drink', label: 'Boire une chope (3 cuivres)' }, { k: 'sleep', label: `Louer une paillasse (${BED.rent} cuivres) — ${sleepMinutes(s.minute) === 480 ? '8 h' : 'jusqu\'à l\'aube'}` }];
 
 // Coffre fermé à clé -> geste « Crocheter » (ou simple constat sans crochet) ; porte close la nuit, vue du seuil, de même.
 function locked(s, it) {
@@ -72,13 +71,13 @@ export function findRoomAction(s, p) {
     return it;
   }
   if (!r || !r.in) return null;
-  let best = null, bs = 99;
+  let best = null, bs = 99; const late = (p.fatigue >= 128 || s.minute >= 1200 || s.minute < 360) && useBed.free(s, s.playerIdx, r); // las, ou la nuit (20 h à 6 h), là où l'on a son lit : il passe devant (dans une petite pièce, coffre et âtre sont toujours plus près)
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
     const f = furnAt(x + i, y + j); if (!f || f.room !== r.id || !VERB[f.use]) continue;
-    const sc = (i && j ? 4 : i || j ? 1 : 0) + PRI[f.use];
+    const sc = (i && j ? 4 : i || j ? 1 : 0) + PRI[f.use] - (late && f.use === 'bed' ? 6 : 0);
     if (sc < bs) { bs = sc; best = { kind: 'room', sub: f.use, label: VERB[f.use], name: NAME[f.use], rid: r.id, x: x + i, y: y + j, dist: 1 }; }
   }
-  if (best && best.sub === 'bar') best.menu = barMenu(s); else if (best && best.sub === 'altar') best.menu = altarMenu(s); else if (best && best.sub === 'bed') best.menu = bedMenu(s);
+  if (best && best.sub === 'bar') best.menu = barMenu(s); else if (best && best.sub === 'altar') best.menu = altarMenu(s); else if (best && best.sub === 'bed') best.menu = bedMenu(s, r);
   if (!best && x === r.in[0] && y === r.in[1] && !isOpen(s, r.id)) best = { kind: 'room', sub: 'door', door: 1, label: 'Ouvrir', name: 'Porte', rid: r.id, x: r.out[0], y: r.out[1], dist: 1, inside: true };
   return locked(s, best);
 }
@@ -102,10 +101,9 @@ export function useRoom(s, idx, it, opt) {
   }
   if (it.sub === 'bed') return useBed(s, idx, it.x, it.y, opt || 'sleep');
   if (it.sub === 'bar') {
-    const k = opt || 'drink', cost = k === 'sleep' ? 10 : 3;
+    const k = opt || 'drink', cost = 3; if (k === 'sleep') return rentBed(s, idx, r, k, () => sleepAt(s, idx, { x: n.gridX, y: n.gridY }));
     if ((n.copper | 0) < cost) return { ok: false, text: `Il te faut ${cost} cuivres.` };
     const tid = townFor(s, { town: r.town, work: [r.x, r.y] }); // les fûts et la caisse du bourg qui fournit la salle
-    if (k === 'sleep') { const q = sleepAt(s, idx, { x: n.gridX, y: n.gridY }); if (q.ok) { setNpc(s, idx, { copper: getNpc(s, idx, N).copper - cost }); townPay(s, tid, cost); } return q; }
     if (tid >= 0 && !townTake(s, tid, 'ale', 1)) return { ok: false, text: 'Les fûts sont vides. Plus une goutte avant le prochain brassin.' };
     setNpc(s, idx, { copper: n.copper - cost, thirst: Math.max(0, n.thirst - 120), moral: Math.min(255, n.moral + 10) }); townPay(s, tid, cost);
     return { ok: true, text: 'Une chope bien fraîche. Ça va mieux.', clip: 'drink_potion' };

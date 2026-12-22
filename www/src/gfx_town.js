@@ -3,7 +3,7 @@
 // fermes (maison, meule, clôture), poteaux aux portes, ponts posés à la volée là où une route coupe l'eau.
 // Le monde compte une vingtaine de bourgs et de lieux : seuls ceux proches du joueur existent dans la scène (streaming).
 import * as THREE from '../vendor/three.module.min.js';
-import { SETTLEMENTS, ROADS } from './settlement.js';
+import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { roadMarksTick } from './gfx_road_marks.js';
 import { featTick } from './gfx_feat.js';
@@ -17,34 +17,27 @@ import { boardAt } from './board_spot.js';
 import { footBumps } from './foot_bumps.js';
 import { bumpReg, bumpReset } from './bumps.js';
 import { fenceMesh } from './gfx_fence.js';
-import { modelFor } from './room_fit.js';
+import { gardenPieces } from './gfx_garden.js';
+import { BLDG, lotCells, modelFor } from './room_fit.js';
+import { townSolid } from './town_solid.js';
+import { footOf as emprise } from './foot.js';
 import { wallsOf } from './gate_frame.js';
+import { thingAt } from './thing_at.js';
 
 const C = 2;
-const HOUSES = ['house_z1_01', 'house_z1_02', 'house_z1_03'];
-const TIER = [[0, 0.84], [0, 0.96], [1, 1.1]]; // [variante, échelle] : masures en lisière, maisons, demeures de notables au coeur
-const LOC = { // bâtiment + accessoire devant la porte : la fonction se lit de loin
-  tavern: ['tavern_z1', 'prop_barrel'], tavern_port: ['tavern_z1_02', 'boat_row'], smithy: ['bldg_forge', 'forge_anvil'],
-  temple: ['bldg_temple', 'shrine_z1'], barracks: ['bldg_barracks', 'banner_z5'], prison: ['house_z1_03', 'prop_barricade'],
-  bathhouse: ['bldg_baths', 'prop_well'], mill: ['bldg_mill', 'prop_cart'], herbalist: ['house_z1_01', 'mushroom_cluster_01'],
-  stable: ['bldg_stable', 'haystack'], black_market: ['house_z1_01', 'prop_crate_02'], cemetery: ['shrine_z1', 'tombstone_01']
-};
 const SMALL = /int_|prop_|fence|tomb|wood|laundry|hay|anvil|mushroom|boat|banner|sign/;
-const WALL = { wall: ['castle_wall_z5', 2.05], gate: ['castle_gate_z5', 1.15], tower: ['watchtower_z2', 1], pal: ['wall_wood', 1.03] }; // pal : palissade des villes de bois
+const WALL = thingAt.WALL, WOODY = thingAt.WOODY; // pièces de rempart, architecture par région : les mêmes pour l'œil et pour la grimpe (thing_at.js)
 const ALL = [...SETTLEMENTS, ...SITES];
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
 // Décors répétés (remparts, clôtures, étals, tonneaux…) : 1 InstancedMesh par sous-maillage et par bourg -> quelques draw calls
-const BATCH = /castle_wall|wall_wood|watchtower|fence|market_stall|prop_well|tomb|haystack|woodpile|prop_barrel|prop_crate|laundry|signpost|prop_lantern|stump|log_fallen|pillar_broken|palisade|int_bench|prop_cart|ore_|boat_row|ruin_wall|rubble/;
-const HOUSE = /^house_z1|^stilt_hut/, ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const BATCH = { test: emprise.batch }; // même liste que l'emprise au sol : ces instances ne s'étirent qu'en largeur (foot.js)
+const HOUSE = { test: (k) => !!BLDG[k] }, ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const NEAR = 58, FAR = 100; // streaming : un bourg est instancié à moins de r + NEAR cases du joueur, libéré au-delà de r + FAR (RAM iPhone)
-const STYLE = { // architecture par région : [modèles de maison, échelle de base] — bois des marais (plus de pilotis : room_fit.js) et des forêts, pierre des marches
-  stilt: [['house_z1_03', 'house_z1_01', 'house_z1_03'], 0.86], wood: [['house_z1_03', 'house_z1_01', 'house_z1_03'], 0.88], stone: [['house_z1_02', 'house_z1_01', 'house_z1_02'], 1]
-};
 let curT = null, cur = null, lotId = 0; // lotId : pièce visitable du bâtiment en cours de pose (interiors.js) -> masqué quand on y entre
 function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx, pi = -1, sy = 1) { // pi : rang de l'objet déplaçable (movables.js), suivi par gfx_heft
   const fb = curT && footBumps(ctx.bumps || (ctx.bumps = ctx.hmap.bumps = bumpReg()), key, x * C, y * C, rot, sx, sz, pi >= 0 ? curT.id * 1024 + pi : -1, curT.id) && pi >= 0 ? [key, rot, sx, sz, curT.id] : null; // ses pleins, boîtes dures que les corps contournent (foot_bumps.js) ; fb : elles le suivent quand on le déplace (gfx_heft)
-  if (curT && (BATCH.test(key) || (lotId && HOUSE.test(key)))) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sy, sz, lot: lotId, pi, h: heightAt(ctx.grid, x, y), fb }); return null; } // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
+  if (curT && (BATCH.test(key) || HOUSE.test(key))) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sy, sz, lot: lotId, pi, h: heightAt(ctx.grid, x, y), fb }); return null; } // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
   const a = spawn(ctx, key, x * C, y * C, rot); if (!a) return null;
   a.position.y = heightAt(ctx.grid, x, y); if (sx !== 1 || sz !== 1 || sy !== 1) a.scale.set(sx, sy, sz); // chaque pièce à l'altitude de son replat (relief.js)
   if (cur) cur.solo.push({ key, a, x, y, rot, sx, sz }); // fondations posées au chargement du modèle (found.js)
@@ -53,10 +46,9 @@ function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx, pi = -1, sy = 1) { // 
   return a;
 }
 
-function room(spawn, ctx, x, y, k0, rot, sx, style) { // bâtiment visitable : le modèle a la taille, l'orientation et la façade de sa pièce (room_fit.js)
-  const r = roomAt(Math.round(x), Math.round(y));
-  if (!r || !r.in || r.x !== Math.round(x) || r.y !== Math.round(y)) return put(spawn, ctx, k0 === 'stilt_hut' ? 'house_z1_03' : k0, x, y, rot, sx); // pas de pilotis : ce qu'on voit dehors se visite
-  const m = modelFor(r, style); return put(spawn, ctx, m.k, m.x, m.y, m.rot, m.sx, m.sz, -1, m.sy);
+function room(spawn, ctx, x, y, type, rot, style, k = '') { // bâtiment : le modèle de sa fonction, à la taille et à l'équerre de ses cases closes (room_fit.js)
+  const m = thingAt.block(x, y, type, rot, style, k);
+  return put(spawn, ctx, m.k, m.x, m.y, m.rot, m.sx, m.sz, -1, m.sy);
 }
 
 function big(spawn, ctx, p, i) { // pièce d'un point remarquable (settle_marks.js) : seule, à l'échelle entière, vue de plus loin qu'un décor
@@ -71,28 +63,20 @@ function big(spawn, ctx, p, i) { // pièce d'un point remarquable (settle_marks.
 
 export function placeTowns(ctx, spawn, load) { // à l'init : rien n'est instancié ; townTick construit les bourgs proches (streaming)
   ctx.townTick = townTick; ctx.townLoad = load; ctx.townSpawn = spawn; ctx.townObjs = new Map(); ctx.setPieces = ctx.setPieces || []; // liste vide : updateSetPieces appelle quand même townTick
-  ctx.bridgeScan = ROADS.map((r) => new Uint8Array(r.cells.length >> 1)); ctx.bridgeSpawn = spawn;
+  ctx.bridgeSpawn = spawn;
   return SETTLEMENTS.length + SITES.length;
 }
 
+const openWay = (ctx, a) => { if (a) (ctx.gateProps || (ctx.gateProps = [])).push({ a, d: a }); }; // porte du château : on y passe à toute heure, ses battants peints ne la ferment pas (gfx_gate.js)
 function buildTown(ctx, t) {
   const spawn = ctx.townSpawn, rec = { t, pieces: [], groups: [], batch: {}, solo: [], lots: [], mv: new Map(), dead: false }; curT = t; cur = rec; ctx.townObjs.set(t.id, rec);
   if (t.farms) { // bourg (settlement.js)
-    const [HS, base] = STYLE[t.style] || [HOUSES, 0];
+    const st = WOODY[t.style] || '';
     for (const l of t.lots) {
-      const fx = Math.sin(l.rot), fy = Math.cos(l.rot), j = (hv(l.x, l.y, 1) - 0.5) * 0.12, fn = l.loc || l.shop; // légère irrégularité d'alignement
+      const type = modelFor.type(l);
       lotId = (roomAt(l.x, l.y) || cur).id | 0;
-      if (fn && LOC[fn]) {
-        const [b, acc] = LOC[fn];
-        room(spawn, ctx, l.x, l.y, b, l.rot + j, 1, t.style); lotId = 0;
-        put(spawn, ctx, acc, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9, l.rot + 0.4, 1, 1, t.props.length + t.lots.indexOf(l));
-        if (fn === 'cemetery') for (let i = 0; i < 6; i++) put(spawn, ctx, 'tombstone_01', l.x - fx * (2.4 + (i >> 1) * 1.1) + fy * ((i & 1) * 1.6 - 0.8), l.y - fy * (2.4 + (i >> 1) * 1.1) - fx * ((i & 1) * 1.6 - 0.8), l.rot + (hv(i, l.x, 3) - 0.5) * 0.5);
-      } else if (l.kind === 'shack') room(spawn, ctx, l.x, l.y, 'house_z1_03', l.rot + j * 2, 0.8 + hv(l.x, l.y, 4) * 0.1, 'wood'); // faubourg
-      else if (base) room(spawn, ctx, l.x, l.y, HS[(hv(l.x, l.y, 2) * 3) | 0], l.rot + j, base + (l.tier | 0) * 0.07 + hv(l.x, l.y, 4) * 0.08, t.style);
-      else {
-        const [v, sc] = TIER[l.tier | 0], k = l.tier === 2 ? 'house_z1_02' : HOUSES[(hv(l.x, l.y, 2) * 3 + v) % 3 | 0];
-        room(spawn, ctx, l.x, l.y, k, l.rot + j, sc + hv(l.x, l.y, 4) * 0.08, l.tier === 2 ? 'stone' : '');
-      }
+      if (type !== 'cemetery') room(spawn, ctx, l.x, l.y, type, l.rot, st);
+      lotId = 0; for (const [k, x, y, rot, i] of townSolid.dress(t, l)) put(spawn, ctx, k, x, y, rot, 1, 1, i); // accessoire de façade, tombes
     }
     lotId = 0;
     const tg = GATES.filter((g) => g.town === t.id); // portails dans l'axe du rempart, sur le passage réel de la rue + herse mobile (gfx_interior)
@@ -103,16 +87,17 @@ function buildTown(ctx, t) {
     }
     for (const f of t.farms) {
       lotId = f.house ? (roomAt(f.house.x, f.house.y) || cur).id | 0 : 0;
-      if (f.house) room(spawn, ctx, f.house.x, f.house.y, HS[(hv(f.house.x, f.house.y, 5) * 3) | 0], f.house.rot, base || 1, t.style);
+      if (f.house) room(spawn, ctx, f.house.x, f.house.y, 'farm', f.house.rot, st);
       lotId = 0; put(spawn, ctx, 'haystack', f.hay[0], f.hay[1], f.a);
     }
-    for (const w of t.works || []) put(spawn, ctx, w.k, w.x, w.y, w.rot, w.sx, w.sx); // bâtiments de travail des motifs (settle_kits.js)
-  } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; if (lotId && /^(house|tavern|stilt)/.test(l.key)) room(spawn, ctx, l.x, l.y, l.key, l.rot, l.sx, 'wood'); else put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); } // lieu de regroupement (settle_sites.js)
+    for (const w of t.works || []) room(spawn, ctx, w.x, w.y, '', w.rot, st, w.k); // bâtiments de travail des motifs (settle_kits.js)
+  } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; if (l.key === 'stilt_hut' && !lotCells.room(l.x, l.y)) put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); else room(spawn, ctx, l.x, l.y, 'cabin', l.rot, 'wood'); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
   const cg = wallsOf.castle(t); // porte du château élargie sur l'escalier de sa rue (gate_frame.js)
-  t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : cg && p.k === 'castle_gate_z5' ? put(spawn, ctx, p.k, p.x, p.y, p.rot, cg.sx, cg.sx, i) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
+  t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : cg && p.k === 'castle_gate_z5' ? openWay(ctx, put(spawn, ctx, p.k, p.x, p.y, p.rot, cg.sx, cg.sx, i)) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
   const fz = fenceMesh(ctx, t); for (const w of fz.stones) put(spawn, ctx, 'ruin_wall_01', w.x, w.y, w.rot, w.sx, 1); // clôtures et murets tracés (fence_line.js, gfx_fence.js)
   if (fz.g) { ctx.scene.add(fz.g); rec.groups.push(fz.g); }
+  for (const q of gardenPieces(t)) put(spawn, ctx, q.m, q.x, q.y, q.rot, q.s, q.s); // cours, potagers et haies (gfx_garden.js), en proportion : town_solid ferme à la même taille
   const bd = boardAt(t.id); if (bd) put(spawn, ctx, 'notice_board', bd.x, bd.y, bd.rot); // panneau d'affichage de la place (boards.js), hors t.props : les rangs des objets déplaçables ne bougent pas
   curT = cur = null;
   const pl = [], keys = new Set([...Object.keys(rec.batch), ...rec.solo.map((q) => q.key)]); // chaque construction épouse le relief (found.js)

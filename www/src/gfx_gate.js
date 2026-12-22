@@ -42,6 +42,7 @@ const linked = (o, a) => { for (; o; o = o.parent) if (o === a) return true; ret
 // Par frame : battants (vers l'intérieur), barre (posée quand c'est clos), herse ; grincement à portée d'oreille.
 export function stepGates(ctx, s, dt, px, py) {
   for (const q of ctx.gateProps || []) {
+    if (!q.g) { hideBaked(q.d); continue; } // porte de château, sans herse ni horaire (gfx_town.openWay)
     const on = isOpen(s, 'g' + q.g.id), near = Math.abs(q.g.x - px) < 14 && Math.abs(q.g.y - py) < 14;
     if (q.on !== undefined && q.on !== on && near) resolveSoundAsset('door_creak')();
     q.on = on;

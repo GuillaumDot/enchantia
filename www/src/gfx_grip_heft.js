@@ -98,12 +98,12 @@ export function carryUp(e, G, B, mesh, sock, dt, rest, L) {
   const an = W.at === undefined ? W.lean + (e.hv ? e.hv.droop * 0.5 : 0) : W.lean * sm(Math.max(0, (k - 0.85) / 0.15)), ax = vB.copy(UP).multiplyScalar(Math.cos(an)).addScaledVector(fw, Math.sin(an)); // trop lourde : elle penche ; sur l'épaule : dressée d'abord, couchée une fois la main montée (sinon le manche traverse le buste)
   qO.slerp(KIT.basis(ax, vA.copy(fw).multiplyScalar(G.upE || 1), qT), k); ax.set(0, 1, 0).applyQuaternion(qO);
   if (KIT.wrap) KIT.wrap(B, 'R', sock, ax, G, e.g.one ? k : 1); // à deux mains le poing était déjà fermé dans l'axe
-  const P = partsOf(e.key), z = P && partsOf.zone(P, 'butt'), butt = z ? z[1] : -0.6, top = W.at !== undefined ? 9 : butt + (sock.getWorldPosition(vA).y - y0) / (sc * Math.max(0.3, ax.y)); // place du poing qui pose le talon au sol
-  const want = W.at !== undefined ? butt + W.at : Math.max(butt + UPC.min, Math.min(UPC.max, top - UPC.clear)); G.upG = G.upG === undefined ? want : G.upG + (want - G.upG) * Math.min(1, (dt || 1) * 2);
+  const P = partsOf(e.key), z = P && partsOf.zone(P, 'butt'), own = o.userData.butt, butt = own !== undefined ? own : z ? z[1] : -0.6, top = W.at !== undefined ? 9 : butt + (sock.getWorldPosition(vA).y - y0) / (sc * Math.max(0.3, ax.y)); // place du poing qui pose le talon au sol
+  const want = W.at !== undefined ? butt + W.at : Math.max(butt + UPC.min, Math.min(own !== undefined ? 9 : UPC.max, top - UPC.clear)); G.upG = G.upG === undefined ? want : G.upG + (want - G.upG) * Math.min(1, (dt || 1) * 2);
   KIT.placeWorld(o, sock.getWorldPosition(vA).addScaledVector(ax, -(h0 + (Math.min(G.upG, top) - h0) * k) * sc), qO); return true;
 }
 // Prises (grip.js) portées au repos : 'up' = arme d'hast droite, talon près du sol ; 'shoulder' = long manche lourd couché sur l'épaule ; '' = aucune.
-carryUp.how = (kind) => (kind === 'haft2' ? 'shoulder' : kind === 'pole1' || kind === 'pole2' || kind === 'pike' || kind === 'staff' ? 'up' : '');
+carryUp.how = (kind) => (kind === 'haft2' ? 'shoulder' : kind === 'pole1' || kind === 'pole2' || kind === 'pike' || kind === 'staff' || kind === 'walk' ? 'up' : '');
 
 // Vitesse du geste `n` pour celui dont u.hvRate dit le maniement : seuls les coups, dégainer et rengainer en dépendent.
 export function heftRate(u, n) {

@@ -10,7 +10,7 @@ import { sideOf, startSide } from './climb_side.js';
 import { boostBy, boostPlan, boostStart } from './climb_boost.js';
 
 const P = {};
-export const CLIMB_FR = Object.freeze({ sheer: 'La pierre de taille n\'offre aucune prise. Il faudrait voler.', load: 'Trop chargé pour grimper : pose du poids.', body: 'Il te faut tes deux bras pour grimper.',
+export const CLIMB_FR = Object.freeze({ sheer: 'Aucune prise où poser la main. Il faudrait voler.', skill: 'Ces prises demandent plus de métier que tu n\'en as.', load: 'Trop chargé pour grimper : pose du poids.', body: 'Il te faut tes deux bras pour grimper.',
   busy: 'Pas maintenant.', boost: 'On te fait la courte échelle.', beast: '', weight: 'Ça pliera sous ton poids.', short: 'C\'est plus haut que ton souffle.', over: 'Rien où redescendre par là.', edge: 'Plus de prise de ce côté.', feather: 'Il te faut une plume pour t\'envoler.' });
 export const PUSH_TICKS = 25; // la poussée contre la paroi compte encore 2,5 s
 export const AUTO_TICKS = 4; // poussée tenue 0,4 s contre ce qui arrive à la taille, ou contre un rocher : on y monte sans bouton
@@ -27,10 +27,10 @@ export function findClimbAction(s, p = getNpc(s, s.playerIdx, P)) {
   if (c) return c.ph === 'fly' ? (c.land ? null : { kind: 'climb', sub: 'land', label: 'Se poser', x: p.gridX, y: p.gridY, dist: 0 }) : { kind: 'climb', sub: c.ph === 'top' ? 'down' : 'drop', label: c.ph === 'top' ? 'Descendre' : 'Lâcher prise', x: c.x, y: c.y, dist: 0 };
   const b = s.bump; if (!b || s.tick - b.t > PUSH_TICKS || b.fx !== p.gridX || b.fy !== p.gridY) return null;
   let x = b.x, y = b.y; const dx = x - p.gridX, dy = y - p.gridY;
-  if (dx && dy) { if (s.blocked(p.gridX + dx, p.gridY)) y = p.gridY; else if (s.blocked(p.gridX, p.gridY + dy)) x = p.gridX; } // en biais contre un coin : la paroi droit devant
-  const pl = climbPlan(s, hero, x, y, p), base = { kind: 'climb', x, y, dx: x - p.gridX, dy: y - p.gridY, dist: 1 };
+  if (dx && dy && s.blocked(x, y)) { if (s.blocked(p.gridX + dx, p.gridY)) y = p.gridY; else if (s.blocked(p.gridX, p.gridY + dy)) x = p.gridX; } // en biais contre un coin : la paroi droit devant
+  const pl = climbPlan(s, hero, x, y, p, b.face), F = pl ? pl.foot : [p.gridX, p.gridY], base = { kind: 'climb', x, y, dx: x - F[0], dy: y - F[1], face: b.face, dist: 1 };
   if (!pl || pl.site.sheer || !pl.ok) {
-    const f = (!pl || pl.site.sheer) && s.blocked(x, y) ? flightPlan(s, hero, p) : null;
+    const f = (!pl || pl.site.sheer || pl.why === 'skill') && s.blocked(x, y) ? flightPlan(s, hero, p) : null;
     if (f && (f.ok || f.why === 'feather')) return Object.assign(base, { sub: f.ok ? 'fly' : 'no', label: 'Envol', why: f.why });
     return pl ? Object.assign(base, { sub: 'no', label: 'Grimper', why: pl.site.sheer ? 'sheer' : pl.why }) : null;
   }
@@ -43,7 +43,7 @@ export function useClimb(s, it) {
   const hero = s.playerIdx;
   if (it.sub === 'up') {
     const pl = climbPlan(s, hero, it.x, it.y), j = pl && !pl.safe ? boostBy(s, hero, it.x, it.y) : -1, bp = j >= 0 ? boostPlan(pl) : null; // trop haut : une recrue fait la courte échelle (climb_boost.js)
-    const c = startClimb(s, hero, it.x, it.y, it.low || !it.hold ? [it.dx, it.dy] : null); if (c && bp && bp.safe) boostStart(s, hero, c, j);
+    const c = startClimb(s, hero, it.x, it.y, it.low || !it.hold ? [it.dx, it.dy] : null, it.face); if (c && bp && bp.safe) boostStart(s, hero, c, j);
     return { ok: !!c, text: c ? (c.bst ? CLIMB_FR.boost : CLIMB_FR[it.risk] || '') : CLIMB_FR.busy };
   }
   if (it.sub === 'fly') return { ok: !!takeOff(s, hero), text: '' };

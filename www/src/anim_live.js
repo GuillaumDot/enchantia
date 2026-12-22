@@ -8,6 +8,7 @@
 // Tout passe par le moteur de fondu (anim_flow.js) : un geste se pose sur ce que le corps fait déjà et le lui rend ensuite.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
+import { BODY_DATA } from './body_data.js';
 import { playAction } from './anim3d.js';
 import { faceToward } from './loco.js';
 import { joltBody, reachFor, TOUCH } from './anim_touch.js';
@@ -15,10 +16,10 @@ import { libInfo } from './anim_lib.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js'; import { talkGesture } from './restraint_fx.js';
 import { holdLook } from './body_focus.js'; import { fightLate } from './fight_fx.js'; import { feedSimAnim, stepSimAnim } from './anim_sim.js'; // gestes que réclame la simulation, contact du corps avec le décor
-import { bearingOf } from './bearing.js';
+import { bearingOf } from './bearing.js'; import { abordAt } from './abord.js';
 import { takeHit } from './hit_body.js'; import { stagger } from './stagger_fx.js'; // la zone touchée réagit, un coup lourd fait tituber
 
-const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, TALL = /^(horse|stag|cow|bear)$/;
+const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, LOOSE = /^(pickup|search|doc|drop|beast|butcher)$/; // LOOSE : posé au sol ou vivant, on va droit dessus
 const SND = { chop: 'syn_chop', mine: 'syn_mine', build: 'syn_chop', saw: 'syn_chop' }; // le son tombe avec le coup de hache, de pic, de marteau
 const rel = (m, x, z) => { const a = Math.atan2(x - m.position.x, z - m.position.z) - m.rotation.y; return Math.atan2(Math.sin(a), Math.cos(a)); }; // d'où ça vient, vu du corps
 const flowOf = (m) => (m && m.userData.rig && m.userData.rig.flow ? m.userData.rig : null);
@@ -37,19 +38,24 @@ function face(m, o) { if (m && o && m !== o) faceToward(m, o.position.x, o.posit
 export function playGesture(app, pm, it, o, legacy, x, y, z, opt) {
   if (!pm) return false;
   const s = app.state, u = pm.userData, tm = it.idx !== undefined ? app.ctx.entityMeshes.get(getNpc(s, it.idx, N).entityId) : null;
-  const g = flowOf(pm) ? actGesture(it.kind, o, it.sub, !!(tm && TALL.test(tm.userData.kind || ''))) : null;
+  const g = flowOf(pm) ? actGesture(it.kind, o, it.sub, tm && tm.userData.beast && BODY_DATA[tm.userData.kind] ? BODY_DATA[tm.userData.kind].h * tm.scale.x : false) : null;
   if (!g) { if (legacy) playAction(pm, legacy); return false; }
   const far = (it.kind === 'pickup' || it.kind === 'search' || it.kind === 'board') && !(s.blocked && s.blocked(it.x, it.y, s.playerIdx)), touch = opt && opt.touch;
-  const dx = x - pm.position.x, dz = z - pm.position.z, d = Math.hypot(dx, dz), sh = d < (far ? 5 : 3.4) && !s.combat ? Math.min(far ? 3 : 0.95, d - g[3]) : 0;
+  const P = it.idx === undefined && it.x !== undefined && g[3] < 5 && !s.combat && o !== 'push' && !LOOSE.test(it.kind) ? playGesture.at(s, it, pm, g[3]) : null; // le décor : à la place que prévoit son modèle, sinon au bord vrai de sa forme (abord.js)
+  if (P) { x = P.hx; z = P.hz; }
+  const dx = (P ? P.x : x) - pm.position.x, dz = (P ? P.z : z) - pm.position.z, d = Math.hypot(dx, dz), sh = P ? d : d < (far ? 5 : 3.4) && !s.combat ? Math.min(far ? 3 : 0.95, d - g[3]) : 0;
   if (sh > 0.15) u.spot = { x: pm.position.x + (dx / d) * sh, z: pm.position.z + (dz / d) * sh }; // le pas vers la chose (loco.js), tenu jusqu'au prochain déplacement
   for (let k = Q.length - 1; k >= 0; k--) if (Q[k].m === pm) { if (Q[k].touch) Q[k].touch(); Q.splice(k, 1); }
-  Q.push({ m: pm, g, x, y, z, t: sh > 0.15 ? 0.5 + sh / 1.6 : 0, tm, legacy, o, touch, keep: opt && opt.keep });
+  Q.push({ m: pm, g, x, y, z, t: sh > 0.15 ? (P ? 1 + sh / 0.6 : 0.5 + sh / 1.6) : 0, tm, legacy, o, touch, at: !!P, keep: opt && opt.keep });
   holdLook(pm, tm ? { m: tm, sec: 2.2 + (sh > 0.15 ? sh / 1.6 : 0), pri: 1 } : { x, z, h: (y || 0) - pm.position.y + Math.max(0, g[1]), sec: 2 + (sh > 0.15 ? sh / 1.6 : 0), pri: 1 }); // les yeux sur la chose, du premier pas à la fin du geste
   return true;
 }
 
+playGesture.at = (s, it, pm, stop) => { const h = getNpc(s, s.playerIdx, N); return abordAt(s, it.x, it.y, h.gridX, h.gridY, pm.position.x, pm.position.z, Math.max(0.35, Math.min(0.9, stop - 0.45))); };
+
 function start(q) { // le héros est en place : le geste part, la main ira sur la cible à l'instant du contact
-  const m = q.m, g = q.g, u = m.userData, e = act(m, g[0], g[2] ? { for: g[2] } : null);
+  const m = q.m, g = q.g, u = m.userData, sp = u.spot; if (sp && sp.tx !== undefined && q.at) { const v = u.mv || {}; sp.x = m.position.x - (v.cx || 0); sp.z = m.position.z - (v.cz || 0); v.vx = v.vz = 0; } // empêché d'aller jusqu'au bout : il agit d'où il est, tourné vers la chose
+  const e = act(m, g[0], g[2] ? { for: g[2] } : null);
   if (u.onTouch) { u.onTouch('grab', m); u.onTouch = null; } // un geste chasse l'autre : ce qu'il tenait est pris
   if (!e) { if (q.legacy) playAction(m, q.legacy); if (q.touch) q.touch(); return; }
   if (q.touch) u.onTouch = q.touch; // rendu par l'événement « grab » du clip (anim_touch.js)
@@ -129,8 +135,8 @@ export function stepAnimLive(ctx, s, p, dt) {
   const L = ctx.npcLife, pm = ctx.entityMeshes.get(p.entityId), hr = s.minute / 60, A = ctx.animLive || (ctx.animLive = { t: 0, st: 6 });
   A.t += dt;
   for (let k = Q.length - 1; k >= 0; k--) { // gestes du héros en attente : il arrive devant la chose
-    const q = Q[k], sp = q.m.userData.spot;
-    if ((q.t -= dt) > 0 && sp && Math.hypot(sp.x - q.m.position.x, sp.z - q.m.position.z) > 0.12) continue;
+    const q = Q[k], sp = q.m.userData.spot, mv = q.m.userData.mv;
+    if ((q.t -= dt) > 0 && sp && (Math.hypot(sp.x - q.m.position.x + ((mv && mv.cx) || 0), sp.z - q.m.position.z + ((mv && mv.cz) || 0)) > 0.12 || q.m.userData.spd > 0.2)) continue; // arrêté, puis tourné vers elle : loco.js finit le pas d'aplomb dans le sens de la marche
     Q.splice(k, 1); if (q.m.parent) start(q);
   }
   for (let k = KEEP.length - 1; k >= 0; k--) { // tenue gardée tant que sa raison dure (fenêtre de fouille ouverte) ; il se relève ensuite de lui-même
