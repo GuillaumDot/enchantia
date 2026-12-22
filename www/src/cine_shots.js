@@ -3,6 +3,8 @@
 // qui glissent un peu pendant sa durée (travelling). Règle des 180° : on reste du côté de l'axe le plus proche de la vue de jeu.
 // Repère : la caméra est en (tx + sin(yaw)·cos(el)·d, ty + sin(el)·d, tz + cos(yaw)·cos(el)·d) et regarde (tx, ty, tz), comme gfx_camera.
 
+import { BODY_DATA } from './body_data.js';
+
 export const CINE = Object.freeze({
   FOV: 30, // focale de la vue de jeu (render3d)
   HOLD: 0.95, // tenue après le coup (s)
@@ -23,7 +25,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Hauteur des yeux d'un être (m) : adulte, enfant, bête ; o = { beast, kind, age, sy }.
 export function standH(o) {
-  const k = o && o.beast ? (/bear/.test(o.kind || '') ? 1.25 : /stag|deer|horse|boar/.test(o.kind || '') ? 1.15 : 0.75) : o && (o.age | 0) < 2 && o.age !== undefined ? 0.95 : 1.62;
+  const k = o && o.beast ? (BODY_DATA[o.kind] || BODY_DATA.wolf).eye : o && (o.age | 0) < 2 && o.age !== undefined ? BODY_DATA.child.eye : 1.62;
   return k * (o && o.sy > 0 ? o.sy : 1);
 }
 

@@ -5,7 +5,7 @@
 // s.th[idx] = { st, sus, t, see, m, w, d0 } et s.thm[idx] = { m, u } (décision tenue), jamais sauvegardés.
 import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX } from './data_gear.js';
-import { getNpc, setNpc } from './state.js';
+import { getNpc, setNpc } from './state.js'; import { occupantAt } from './collide.js';
 import { enterCombat } from './combat.js';
 import { isCalm } from './interact_beast.js';
 import { beastTemper } from './beast_mood.js';
@@ -40,12 +40,7 @@ export function threatReach(s, i) {
 export function threatOf(s, i) { return (s.th && s.th[i]) || null; }
 
 function free(s, x, y, self) {
-  if (s.blocked && s.blocked(x, y, self)) return false; // décor, êtres, coins (collide.js)
-  for (let j = 0; j < s.npcCount; j++) {
-    if (j === self) continue;
-    const o = getNpc(s, j, O); if (o.gridX === x && o.gridY === y && o.bitFlags & FL.ALIVE) return false;
-  }
-  return true;
+  return !(s.blocked && s.blocked(x, y, self)) && occupantAt(s, x, y, self) < 0; // décor, êtres, coins : une seule règle (collide.js)
 }
 
 function stepTo(s, i, n, p) { // un pas vers le joueur, contournement sur un axe sinon

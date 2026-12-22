@@ -22,7 +22,7 @@ import { clip, perchOf, roofOf } from '../scripts/decor/perch.mjs';
 
 const LO = 0.3, HI = 1.8, CELL = 0.04, argv = process.argv.slice(2), has = (k) => argv.includes(k), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const DIR = path.join(www(), 'models'), OUT = path.join(ROOT, 'www', 'src', 'foot_data.js');
-const SKIP = /^(beast_|human_|hm_|wpn_|armor_|prost_|ambient_|corpse_|crop_)/, MASK = 0.2; // êtres, pièces portées, cultures (on marche dedans)
+const SKIP = /^(beast_|human_|hm_|wpn_|armor_|prost_|gear_|ambient_|corpse_|crop_)/, MASK = 0.2; // êtres, pièces portées, cultures (on marche dedans)
 
 function raster(poly, M, x0, z0, nx, nz) { // remplit les carreaux couverts par le polygone (vu de dessus) ; un trait fin compte aussi
   let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
@@ -74,7 +74,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 // Ce qui se grimpe, lu sur la forme : par côté (+X, -X, +Z, -Z) les hauteurs où poser la main ou le pied (un dessus, un rebord, un
 // about de poutre : la silhouette recule d'au moins HOLD au-dessus), le plus grand écart entre deux prises du sol au perchoir, la
 // matière dominante, le perchoir (sock_perch du modèle, sinon son dessus s'il est plat) et les points d'abord (sock_*).
-const SIDES = [[0, 1], [0, -1], [2, 1], [2, -1]], STEP = 0.05, BAND = 0.4, HOLD = 0.04, SMP = 0.025, DECOR = /^(beast_|human_|hm_|wpn_|armor_|prost_|ambient_|corpse_)/;
+const SIDES = [[0, 1], [0, -1], [2, 1], [2, -1]], STEP = 0.05, BAND = 0.4, HOLD = 0.04, SMP = 0.025, DECOR = /^(beast_|human_|hm_|wpn_|armor_|prost_|gear_|ambient_|corpse_)/;
 const MATS = [['bark', /bark|trunk|root|branch/], ['straw', /straw|thatch|hay|reed/], ['tile', /tile|slate|shingle/], ['metal', /iron|steel|metal|brass|hoop|band|anvil/], ['cloth', /cloth|linen|sack|awning|banner|rope|sails|canvas/],
   ['stone', /stone|rock|rubble|pillar|castle|ruin|grave|ore|coal|statue|brick|plaster|daub|earth|clay/], ['wood', /./]];
 // Parapet d'une pièce de rempart du côté s : au plus bas de ses créneaux, la hauteur à passer entre ce flanc et le chemin de ronde (0 : rien).

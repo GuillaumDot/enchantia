@@ -9,10 +9,10 @@
 import { cutGrid, seenAt, deepOf } from './layer_cut.js';
 
 const GAP = 0.006, CELL = 0.04, IN = 0.05, COVER = 0.12, RHO = 0.02;
-const SOFT_CLOSED = /^(mail|gambeson|tunic|vest|robe|rags)$/, RIGID = /^(plate|pauldrons_leather|pauldrons_plate|greaves|kettle|nasal|horned)$/;
-const LAYER = { body: 0, mail: 1, gambeson: 1, plate: 1, greaves: 1.5, gloves: 1.5, pauldrons_leather: 2.5, pauldrons_plate: 2.5,
+const SOFT_CLOSED = /^(mail|gambeson|tunic|vest|robe|rags|leather|hide|scale|brigandine)$/, RIGID = /^(plate|pauldrons_leather|pauldrons_plate|greaves|kettle|nasal|horned|bascinet|greathelm|skullcap)$/;
+const LAYER = { body: 0, mail: 1, gambeson: 1, plate: 1, leather: 1, hide: 1, scale: 1, brigandine: 1, greaves: 1.5, gloves: 1.5, pauldrons_leather: 2.5, pauldrons_plate: 2.5,
   tunic: 2, vest: 2, robe: 2, rags: 2, apron: 2, tabard: 2, cloak: 3, cloak_fur: 3, hood: 3.5, cowl: 3.5, bandana: 3.5, cap: 3.5,
-  skullcap: 3.5, straw: 3.5, fur: 3.5, kettle: 3.5, nasal: 3.5, horned: 3.5 };
+  skullcap: 3.5, straw: 3.5, fur: 3.5, kettle: 3.5, nasal: 3.5, horned: 3.5, coif: 3.5, bascinet: 3.5, greathelm: 3.5 };
 // zones du corps : 0 torse, 1 tête, 2 bras, 3 jambe, 4 main — [marge de mouvement, profondeur cachée sous une pièce fermée, plafond]
 // puis portée de la couverture : au-delà, la pièce ne cache pas (jambes : la jupe d'une robe pend loin du mollet ; main : le gantelet)
 export const ZONES = Object.freeze([[0.006, 0.03, 0.05, 0.12], [0.004, 0, 0.03, 0], [0.012, 0.02, 0.03, 0.12], [0.02, 0.04, 0.06, 0.3], [0.003, 0, 0.012, 0.05]]);

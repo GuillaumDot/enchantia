@@ -8,6 +8,8 @@ import { getNpc, setNpc } from './state.js';
 import { roomAt, roomById, furnAt } from './interiors.js';
 import { setDoor } from './doors.js';
 import { occupied } from './npc_path.js';
+import { makeWay } from './crowd.js';
+import { BODY_COL } from './body_col.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 // pace : pas de simulation par case (0,7 s) ; stay : pas à un meuble avant d'en changer (90 s) ; wait : pas devant la porte après avoir toqué.
@@ -85,8 +87,8 @@ export function roomEnter(s, i, n, r, rm, act, guest) {
     const w = r.kw; if (!w || w.rid !== rm.id || s.tick - w.t > 600) { r.kw = { rid: rm.id, t: s.tick, ans: guest(s, i, rm) }; return false; } // il toque
     if (r.kw.ans !== 'in' || s.tick - w.t < WALK.wait) return false; // on vient ouvrir (ou personne : il patiente, puis repart)
   }
-  if (occupied(s, rm.in[0], rm.in[1], i)) return false;
-  setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: rm.in[0], gridY: rm.in[1] }); r.in = 1; r.sa = act; r.kw = null;
+  const at = occupied(s, rm.in[0], rm.in[1], i) ? makeWay.beyond(s, i, n.gridX, n.gridY, rm.in[0], rm.in[1], BODY_COL.doorWidth) : rm.in; if (!at) return false; // quelqu'un dans l'entrée : on passe à côté si l'on tient de front, sinon on attend
+  setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: at[0], gridY: at[1] }); r.in = 1; r.sa = act; r.kw = null;
   aim(s, i, r, rm, act);
   return true;
 }
@@ -103,9 +105,11 @@ export function roomStay(s, i, n, r, act) {
   if ((s.tick + i * 3) % WALK.pace) return true;
   if (!w.go && !STILL.test(act) && s.tick - w.t > WALK.stay + (i % 7) * 60) { aim(s, i, r, rm, act === 'social' || act === 'shelter' ? '' : act, w.use); return true; } // on s'affaire ailleurs
   if (!w.go) return true;
-  const nx = nextStep(rm, n.gridX, n.gridY, w.to[0], w.to[1]), go = nx && stepOver(s, rm, nx, w.to, i);
+  const nx = nextStep(rm, n.gridX, n.gridY, w.to[0], w.to[1]); let go = nx && stepOver(s, rm, nx, w.to, i);
   if (!nx) { if (n.gridX === w.to[0] && n.gridY === w.to[1]) { w.go = 0; w.t = s.tick; } else aim(s, i, r, rm, act, w.use); return true; } // arrivé, ou plus de chemin : autre meuble
-  if (!go || occupied(s, go[0], go[1], i)) return true; // quelqu'un passe : on le laisse
+  if (!go) return true; // on dort sur le but : il attend
+  if (!occupied(s, go[0], go[1], i)) w.bk = 0;
+  else if ((w.bk = (w.bk | 0) + 1) < 3 || go !== nx || !(go = makeWay.beyond(s, i, n.gridX, n.gridY, nx[0], nx[1]))) return true; // quelqu'un passe : on le laisse ; il reste planté là : on passe à côté
   setNpc(s, i, { gridX: go[0], gridY: go[1] });
   if (go[0] === w.to[0] && go[1] === w.to[1]) { w.go = 0; w.t = s.tick; }
   return true;
@@ -121,8 +125,8 @@ export function roomLeave(s, i, n, r, hx, hy) {
   const nx = nextStep(rm, n.gridX, n.gridY, rm.in[0], rm.in[1]), go = nx && stepOver(s, rm, nx, rm.in, i);
   if ((n.gridX === rm.in[0] && n.gridY === rm.in[1]) || (nx && !go)) { // sur le pas de la porte, ou juste devant quand on y dort
     const ox = hx === undefined ? rm.out[0] : hx, oy = hy === undefined ? rm.out[1] : hy;
-    if (occupied(s, ox, oy, i)) return false;
-    setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: ox, gridY: oy }); r.in = 0; r.rw = null; return true;
+    const at = occupied(s, ox, oy, i) ? makeWay.beyond(s, i, n.gridX, n.gridY, ox, oy, BODY_COL.doorWidth) : [ox, oy]; if (!at) return false; // le seuil est pris : on passe à côté si l'on tient de front
+    setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: at[0], gridY: at[1] }); r.in = 0; r.rw = null; return true;
   }
   if (go && !occupied(s, go[0], go[1], i)) setNpc(s, i, { gridX: go[0], gridY: go[1] });
   else if (!nx) setNpc(s, i, { gridX: rm.in[0], gridY: rm.in[1] }); // muré par un meuble déplacé : on le pose sur le pas de la porte

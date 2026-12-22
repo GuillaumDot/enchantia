@@ -8,6 +8,7 @@
 //   node tools/pw/grip.mjs planche.png --axes --dist 3 --info        (--info : positions monde des mains et des objets)                                       repères des mains (X rouge, Y vert, Z bleu)
 //   node tools/pw/grip.mjs avant.png --root /tmp/mainwt               même planche sur un autre arbre (avant/après)
 // « at » : instant du clip (0-1) ; « tool » : outil de travail forcé (sinon celui que gfx_grip tire du clip) ; « look » : champs du look ;
+// « carry » : ce qui est porté en plus { "bag": 2, "long": ["pickaxe"], "belt": ["flask"], "roll": 1, "top": "wood" } ; « drawn »: 0 arme rangée ;
 // « rank » : rang de la case ; « yaw » : angle de la case ; « id » : même personne d'une planche à l'autre (tenue, cadence du geste) ;
 // « min » : nombre d'images au moins (12 ; 1 pour l'instant exact d'un geste court) ; « lit » : torche allumée en main ; « heft » : poids imposé { tau, droop, two } (gfx_grip_heft) ; look { tool: 'lantern' } : lanterne pendue.
 import fs from 'fs';
@@ -47,8 +48,8 @@ const r = await g.page.evaluate(async ([cells, RANK, COLS, cw, ch, SIDE, AXES, B
     const mesh = GH.buildHumanModel(L), u = mesh.userData; u.look = L; u.entityId = o.id ?? 11 + k; u.lodNear = true; u.age = 3;
     const ok = await HA.upgradeHuman(mesh); if (!ok) { errs.push('pas de modèle : ' + o.t); continue; }
     const A = o.w ? CA.armInfo(o.w) : null, S = o.sh ? CA.shieldInfo(o.sh) : null;
-    const c = { kid: 0, wk: A ? o.w : '', w: A ? A.base : '', at: A ? A.at : '', two: A ? A.two : false, sheath: A ? A.sheath : 0, len: A ? A.len : 0, sh: S ? o.sh : '', shAt: S ? S.at : '', lit: o.lit ? 1 : 0, bag: 0, roll: 0, quiv: 0, belt: [], long: [], top: '', kg: 0 };
-    if (A || S || o.lit) await GC.stepCarryGfx.show(mesh, c, o.drawn ?? 1);
+    const c = { kid: 0, wk: A ? o.w : '', w: A ? A.base : '', at: A ? A.at : '', two: A ? A.two : false, sheath: A ? A.sheath : 0, len: A ? A.len : 0, sh: S ? o.sh : '', shAt: S ? S.at : '', lit: o.lit ? 1 : 0, bag: 0, roll: 0, quiv: 0, belt: [], long: [], top: '', kg: 0, ...(o.carry || {}) };
+    if (A || S || o.lit || o.carry) await GC.stepCarryGfx.show(mesh, c, o.drawn ?? 1);
     u.gripRank = o.rank ?? RANK; if (o.heft) u.gripHeft = { tau: 0, droop: 0, two: 0, rate: 1, h: 0, ...o.heft }; if (o.tool) u.gripTool = o.tool;
     const R = u.rig, clip = o.clip || 'fight_idle'; for (let f = 0; f < (o.idle || 0); f++) { R.update(1 / 30, mesh); if (GG.stepGrip.one) GG.stepGrip.one(mesh, 1 / 30); } // « idle » : images de repos avant le geste (port de repos installé)
     if (/^(guard_|fight_idle)/.test(clip)) { u.fight = 1; u.guard = clip === 'fight_idle' ? null : clip; } else R.play(mesh, clip);

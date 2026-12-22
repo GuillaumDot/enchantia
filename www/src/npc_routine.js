@@ -123,8 +123,8 @@ function goInside(s, i, n, r, e, inside) { // entrer chez soi par la porte, marc
     if (rm && rm.in) { roomEnter(s, i, n, r, rm, r.act, stepNpcRoutines.knock && stepNpcRoutines.knock(s, i, rm)); return; } // sans clé : il toque (knock.js)
     setNpc(s, i, { gridX: e.house[0], gridY: e.house[1] }); r.in = 1; r.sa = r.act; return;
   }
-  if (occupied(s, r.hx, r.hy, i) || (s.wt && s.wt.cartAt && s.wt.cartAt.get(r.hx * 4096 + r.hy))) return; // le seuil est pris (quelqu'un, une charrette garée) : on attend
-  if (roomLeave(s, i, n, r, r.hx, r.hy) === null) { setNpc(s, i, { gridX: r.hx, gridY: r.hy }); r.in = 0; }
+  if (s.wt && s.wt.cartAt && s.wt.cartAt.get(r.hx * 4096 + r.hy)) return; // une charrette garée sur le seuil : on attend
+  if (roomLeave(s, i, n, r, r.hx, r.hy) === null && !occupied(s, r.hx, r.hy, i)) { setNpc(s, i, { gridX: r.hx, gridY: r.hy }); r.in = 0; }
 }
 
 // À appeler à chaque pas de simulation (100 ms ; 1 minute de jeu = 10 pas). Retourne le nombre de PNJ qui ont marché.

@@ -64,7 +64,17 @@ function deq(a) { // positions Grok quantifiées (Int16 normalisé, entrelacé) 
   return new THREE.BufferAttribute(o, 3);
 }
 
+// .glb déjà articulé (scripts/make_beings.mjs) : un corps d'un seul tenant, les 12 os ci-dessous livrés sans rotation de repos, poids de
+// peau fondus aux articulations, mesures du corps dans extras.quad. L'instance du cache sert de gabarit : ses peaux sont reliées à ses os.
+function readyTemplate(src) {
+  let quad = null, n = 0; src.traverse((o) => { if (o.userData.quad) quad = o.userData.quad; if (o.isSkinnedMesh) n++; });
+  if (!quad || !n) return null;
+  src.traverse((o) => { if (!o.isSkinnedMesh) return; o.bind(new THREE.Skeleton(o.skeleton.bones.map((b) => src.getObjectByName(b.name)), o.skeleton.boneInverses), o.bindMatrix); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; });
+  src.name = 'GlbBeast'; src.userData.quad = quad; return src;
+}
+
 function buildTemplate(src) { // .glb statique -> groupe skinné (géométries cuites dans l'espace racine)
+  const ready = readyTemplate(src); if (ready) return ready;
   src.updateMatrixWorld(true);
   const prims = [];
   src.traverse((o) => { if (o.isMesh) { const g = o.geometry.clone(); for (const k of ['position', 'normal']) if (g.attributes[k]) g.setAttribute(k, deq(g.attributes[k])); g.applyMatrix4(o.matrixWorld); prims.push({ o, g, ...comps(g, o.material) }); } });

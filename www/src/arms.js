@@ -69,8 +69,8 @@ const H = (dt, dr, g, fr, f, look, metal = 0) => Object.freeze({ dt, dr, g, fr, 
 export const HELMS = Object.freeze({
   hood: H(1, 0.02, 400, 'Capuche', 1, 'hood'), cap: H(1, 0.03, 500, 'Bonnet de cuir', 0, 'cap'), skullcap: H(3, 0.05, 1200, 'Calotte de fer', 1, 'skullcap', 1),
   nasal: H(4, 0.08, 1800, 'Casque à nasal', 0, 'nasal', 1), kettle: H(5, 0.1, 2200, 'Chapel de fer', 0, 'kettle', 1), horned: H(6, 0.12, 2600, 'Casque à cornes', 0, 'horned', 1),
-  straw: H(0, 0, 150, 'Chapeau de paille', 0, 'straw'), fur: H(1, 0.02, 350, 'Bonnet de fourrure', 0, 'fur'), coif: H(3, 0.06, 2500, 'Camail', 0, 'hood', 1),
-  bascinet: H(6, 0.11, 2400, 'Bassinet', 0, 'skullcap', 1), greathelm: H(8, 0.15, 3600, 'Heaume', 0, 'nasal', 1)
+  straw: H(0, 0, 150, 'Chapeau de paille', 0, 'straw'), fur: H(1, 0.02, 350, 'Bonnet de fourrure', 0, 'fur'), coif: H(3, 0.06, 2500, 'Camail', 0, 'coif', 1),
+  bascinet: H(6, 0.11, 2400, 'Bassinet', 0, 'bascinet', 1), greathelm: H(8, 0.15, 3600, 'Heaume', 0, 'greathelm', 1)
 });
 
 const baseOf = (k) => { const i = k.lastIndexOf('_'); return i < 0 ? k : k.slice(0, i); };

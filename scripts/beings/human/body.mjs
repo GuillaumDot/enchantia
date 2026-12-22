@@ -1,0 +1,62 @@
+// scripts/beings/human/body.mjs — Assemble un corps humain : chair maillée, coupée aux limites de matière et de membre, membres fermés
+// (un bras tranché se retire sans trou), moignons et prothèses au même diamètre, poids, corpulences, puis greffe sur le squelette servi.
+import { skinOf, border, nearest, centre, shade } from './form.mjs';
+import { makeWeights, makeMorphs, pack, shareOf, LIMBS } from './skin.mjs';
+import { graft, readGlb, accessor } from './hglb.mjs';
+import { worlds } from '../../../tools/lib/glb.mjs';
+
+const PARTS = [...LIMBS, 'Torso', 'Head'];
+const inv4 = (m) => { // inverse d'une matrice affine 4×4 (colonnes)
+  const [a, b, c, , d, e, f, , g, h, i, , x, y, z] = m, A = e * i - f * h, B = f * g - d * i, C = d * h - e * g, D = a * A + b * B + c * C, r = [A, c * h - b * i, b * f - c * e, B, a * i - c * g, c * d - a * f, C, b * g - a * h, a * e - b * d].map((v) => v / D);
+  return [r[0], r[1], r[2], 0, r[3], r[4], r[5], 0, r[6], r[7], r[8], 0, -(r[0] * x + r[3] * y + r[6] * z), -(r[1] * x + r[4] * y + r[7] * z), -(r[2] * x + r[5] * y + r[8] * z), 1];
+};
+const mul = (a, b) => { const r = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let l = 0; l < 4; l++) for (let k = 0; k < 4; k++) r[c * 4 + l] += a[k * 4 + l] * b[c * 4 + k]; return r; };
+
+// o : { src, out, B, J, h, tris, m échelle des jointures, unit (17/18 pour la femme), bind (enfant : pose de repos -> repère de liaison), weight }
+export function buildBody(o) {
+  const { B, J } = o, m = o.m || 1, unit = o.unit || 1, g = readGlb(o.src), names = g.json.skins[0].joints.map((j) => g.json.nodes[j].name);
+  const levels = [...[0, 2, 3].map((t) => border(B, 'tag', t)), ...LIMBS.map((L) => border(B, 'part', L)), border(B, 'part', 'Head')], S = skinOf(B, { h: o.h, tris: o.tris, weight: o.weight, levels });
+  const W = makeWeights(B, J, m), Mo = makeMorphs(o.morphSrc ? readGlb(o.morphSrc) : g, o.bind ? 1 : unit), nt = S.tri.length / 3, part = [], reg = [];
+  for (let t = 0; t < nt; t++) { const c = centre(S.pos, S.tri, t * 3), q = nearest(B, ...c); part.push(q.part); reg.push(q.tag); }
+  let toBind = null, unHead = (x, y) => [x / unit, y / unit]; if (o.bind) { const Wd = worlds(g), sk = g.json.skins[0], ib = accessor(g, sk.inverseBindMatrices), P = {}; sk.joints.forEach((j, k) => { P[names[k]] = mul(Wd[j], Array.from(ib.subarray(k * 16, k * 16 + 16))); });
+    toBind = (list) => { const A = new Array(16).fill(0); let s = 0; for (const [, w] of list) s += w; for (const [b, w] of list) for (let k = 0; k < 16; k++) A[k] += P[b][k] * w / s; return [A, inv4(A)]; }; const H = P.Head; unHead = (x, y) => [H[0] * x + H[4] * y + H[12], H[1] * x + H[5] * y + H[13]]; }
+  const cache = new Map(), vert = (key, x, y, z, n0, list0) => { // un sommet complet : place, normale, ombre, os, corpulences
+    let v = cache.get(key); if (v) return v; const n = n0 || B.grad(x, y, z, 0.0015 * (m < 1 ? 0.7 : 1), [0, 0, 0]), list = list0 || W(x, y, z), jw = [[], []]; pack(list, names, jw[0], jw[1]);
+    let p = [x, y, z], nb = n; if (toBind) { const [A, I] = toBind(list); p = [0, 1, 2].map((c) => I[c] * x + I[4 + c] * y + I[8 + c] * z + I[12 + c]); nb = [0, 1, 2].map((c) => A[c * 4] * n[0] + A[c * 4 + 1] * n[1] + A[c * 4 + 2] * n[2]); const l = Math.hypot(...nb); nb = nb.map((q) => q / l); }
+    v = { p: p.map((q) => q * unit), n: nb, c: 0.5 + 0.34 * shade(B.dist, x, y, z, n, 0.045 * m), j: jw[0], w: jw[1], d: Mo(...p, shareOf(list, y, J.Head[1])), uv: [0.5 + Math.atan2(x, z) / (2 * Math.PI), Math.max(0, Math.min(1, y / 1.8))] }; cache.set(key, v); return v;
+  };
+  const out = {}, make = () => ({ pos: [], nor: [], uv: [], col: [], jnt: [], wgt: [], reg: [], morph: Array.from({ length: 8 }, () => []), idx: [], n: 0, map: new Map() });
+  const push = (G, key, v, r) => { let i = G.map.get(key); if (i !== undefined) return i; i = G.n++; G.map.set(key, i); G.pos.push(...v.p); G.nor.push(...v.n); G.uv.push(...v.uv); G.col.push(v.c); G.jnt.push(...v.j); G.wgt.push(...v.w); G.reg.push(r); v.d.forEach((d, k) => G.morph[k].push(...d)); return i; };
+  const at = (i) => [S.pos[i * 3], S.pos[i * 3 + 1], S.pos[i * 3 + 2]], rings = {};
+  for (const L of PARTS) {
+    const G = (out[L] = make()), edge = new Map();
+    for (let t = 0; t < nt; t++) { if (part[t] !== L) continue; const T = [S.tri[t * 3], S.tri[t * 3 + 1], S.tri[t * 3 + 2]]; for (const i of T) G.idx.push(push(G, i + '|' + reg[t], vert('s' + i, ...at(i)), reg[t])); for (let k = 0; k < 3; k++) { const a = T[k], b = T[(k + 1) % 3]; if (edge.has(b + '_' + a)) edge.delete(b + '_' + a); else edge.set(a + '_' + b, [a, b, reg[t]]); } }
+    const next = new Map([...edge.values()].map((e) => [e[0], e])), loops = []; while (next.size) { const s = next.keys().next().value, lp = []; let v = s; while (next.has(v)) { const e = next.get(v); next.delete(v); lp.push(e); v = e[1]; } loops.push(lp); }
+    rings[L] = loops;
+    for (const lp of loops) { // ferme la coupe par un éventail un peu en retrait
+      const c = [0, 0, 0]; for (const e of lp) at(e[0]).forEach((q, k) => { c[k] += q / lp.length; }); const list = W(...c), v = vert('f' + L + lp[0][0], ...c, [0, 1, 0], list);
+      for (const [a, b, r] of lp) G.idx.push(push(G, 'c' + lp[0][0], v, r), push(G, b + '|' + r, vert('s' + b, ...at(b)), r), push(G, a + '|' + r, vert('s' + a, ...at(a)), r));
+    }
+  }
+  const meshes = {}; for (const L of PARTS) meshes['Mesh_' + L] = out[L];
+  if (!o.bind) for (const L of LIMBS) { // moignon : la boucle du tronc prolongée de 5 cm le long du membre, arrondie ; prothèse : pilon ou crochet
+    const arm = L[0] === 'A', A = J[(arm ? 'UpperArm_' : 'UpperLeg_') + L[3]], E = J[(arm ? 'LowerArm_' : 'LowerLeg_') + L[3]], F = J[(arm ? 'Hand_' : 'Foot_') + L[3]], ax = [0, 1, 2].map((k) => E[k] - A[k]), al = Math.hypot(...ax), bone = [[arm ? 'Chest' : 'Hips', 1]], lp = rings[L].slice().sort((a, b) => b.length - a.length)[0], G = make();
+    const c = [0, 0, 0]; for (const e of lp) at(e[0]).forEach((q, k) => { c[k] += q / lp.length; });
+    const ring = lp.map((e) => e[0]), lay = [[0, 1], [0.03, 0.9], [0.052, 0.6]], V = lay.map(([d, k], j) => ring.map((i) => { const p = at(i).map((q, a) => c[a] + (q - c[a]) * k + ax[a] / al * d), n = p.map((q, a) => q - c[a] + ax[a] * 0.02 * j), l = Math.hypot(...n); return push(G, j + '_' + i, vert('m' + L + j + '_' + i, ...p, n.map((q) => q / l), bone), j ? 0 : arm ? 1 : 2); }));
+    const tip = push(G, 'tip', vert('m' + L + 'tip', ...c.map((q, a) => q + ax[a] / al * 0.062), ax.map((q) => q / al), bone), 0), nr = ring.length;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < nr; i++) { const b = (i + 1) % nr; G.idx.push(V[j][i], V[j][b], V[j + 1][i], V[j + 1][i], V[j][b], V[j + 1][b]); } for (let i = 0; i < nr; i++) G.idx.push(V[2][i], V[2][(i + 1) % nr], tip);
+    meshes['Mesh_Stump_' + L] = G;
+    const Q = make(), s0 = c.map((q, a) => q + ax[a] / al * 0.02), end = arm ? F : [F[0], 0.0, F[2]], dir = end.map((q, a) => q - s0[a]), dl = Math.hypot(...dir), u = [dir[2], 0, -dir[0]], ul = Math.hypot(...u) || 1, U = ul > 0.02 ? u.map((q) => q / ul) : [1, 0, 0], X = [dir[1] * U[2] - dir[2] * U[1], dir[2] * U[0] - dir[0] * U[2], dir[0] * U[1] - dir[1] * U[0]].map((q) => q / dl);
+    const pr = arm ? [[0, 0.05, 3], [0.3, 0.043, 3], [0.62, 0.032, 3], [0.64, 0.02, 9], [0.8, 0.014, 9], [1, 0.012, 9]] : [[0, 0.075, 3], [0.22, 0.07, 3], [0.24, 0.046, 10], [0.7, 0.03, 10], [0.97, 0.026, 10], [1, 0.034, 9]], N = 8;
+    const R = pr.map(([k, r, rg], j) => Array.from({ length: N }, (_, i) => { const a = i / N * Math.PI * 2, n = U.map((q, d) => q * Math.cos(a) + X[d] * Math.sin(a)), p = s0.map((q, d) => q + dir[d] * k + n[d] * r); return push(Q, j + '_' + i, vert('p' + L + j + '_' + i, ...p, n, bone), rg); }));
+    for (let j = 0; j + 1 < R.length; j++) for (let i = 0; i < N; i++) { const b = (i + 1) % N; Q.idx.push(R[j][i], R[j][b], R[j + 1][i], R[j + 1][i], R[j][b], R[j + 1][b]); }
+    const e0 = push(Q, 'e', vert('p' + L + 'e', ...end, dir.map((q) => q / dl), bone), 9); for (let i = 0; i < N; i++) Q.idx.push(R[R.length - 1][i], R[R.length - 1][(i + 1) % N], e0); meshes['Mesh_Prosthetic_' + L] = Q;
+  }
+  for (const k in meshes) orient(meshes[k], k);
+  const bytes = graft(o.src, o.out, meshes); let tris = 0; for (const L of PARTS) tris += out[L].idx.length / 3;
+  return { bytes, tris, verts: PARTS.reduce((n, L) => n + out[L].n, 0), out, unHead };
+}
+function orient(G, k) { // moignons et prothèses : faces tournées vers leurs normales
+  if (!/Stump|Prosthetic/.test(k)) return; const { pos: P, nor: N, idx: I } = G;
+  for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], u = [0, 1, 2].map((q) => P[b + q] - P[a + q]), v = [0, 1, 2].map((q) => P[c + q] - P[a + q]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; if (n[0] * (N[a] + N[b] + N[c]) + n[1] * (N[a + 1] + N[b + 1] + N[c + 1]) + n[2] * (N[a + 2] + N[b + 2] + N[c + 2]) < 0) { const s = I[t + 1]; I[t + 1] = I[t + 2]; I[t + 2] = s; } }
+}

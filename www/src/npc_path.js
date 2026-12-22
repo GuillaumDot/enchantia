@@ -1,7 +1,7 @@
 // www/src/npc_path.js — Chemins des PNJ et des bêtes (pur, 0 DOM/Three/aléa) : pas direct si la voie est libre, sinon
 // parcours en largeur borné sur les cases statiques (murs, maisons, eau) mis en cache dans l'état de routine r.path.
 // Les autres PNJ ne bloquent qu'au moment du pas (on attend ou on contourne), jamais le calcul du chemin.
-import { setNpc } from './state.js';
+import { getNpc, setNpc } from './state.js';
 import { politeStep } from './crowd.js';
 import { isBodySolid } from './body_col.js';
 import { waterDrag } from './elem_water.js';
@@ -59,7 +59,9 @@ export function stepPath(s, i, n, r, p) {
   const x = P[r.pi], y = P[r.pi + 1];
   if (busy(x, y)) { // quelqu'un sur le chemin : on patiente un pas, puis on contourne ou il s'écarte (crowd.js)
     const nx = r.pi + 2 < P.length ? P[r.pi + 2] : null, ny = nx === null ? null : P[r.pi + 3];
-    if (politeStep(s, i, x, y, nx, ny, r.stuck | 0, (a, b) => a === p.gridX && b === p.gridY)) { r.pi += 2; r.stuck = 0; return true; }
+    const how = politeStep(s, i, x, y, nx, ny, r.stuck | 0, (a, b) => a === p.gridX && b === p.gridY);
+    if (how === 'past') { const o = getNpc(s, i, {}); if (o.gridX === nx && o.gridY === ny) r.pi += 4; else r.path = null; r.stuck = 0; return true; } // passé à côté de lui
+    if (how) { r.pi += 2; r.stuck = 0; return true; }
     if ((r.stuck = (r.stuck | 0) + 1) > 6) { r.path = null; r.stuck = 0; } return false;
   }
   if (Math.max(Math.abs(x - n.gridX), Math.abs(y - n.gridY)) > 1 || wall(s, x, y, i)) { r.path = null; return false; } // déplacé entre-temps, ou un objet poussé en travers (movables.js)

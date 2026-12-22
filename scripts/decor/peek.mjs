@@ -18,7 +18,7 @@ for (const k of A) {
   }
   const col = new Map(); // teinte moyenne par matière
   for (const me of J.meshes || []) for (const p of me.primitives) if (p.attributes.COLOR_0 !== undefined) {
-    const n = J.accessors[p.attributes.COLOR_0].type === 'VEC4' ? 4 : 3, C = read(g, p.attributes.COLOR_0, n), nm = ((J.materials || [])[p.material] || {}).name || '', a = col.get(nm) || col.set(nm, [0, 0, 0, 0]).get(nm);
+    const n = J.accessors[p.attributes.COLOR_0].type === 'VEC4' ? 4 : 3, C = read(g, p.attributes.COLOR_0), nm = ((J.materials || [])[p.material] || {}).name || '', a = col.get(nm) || col.set(nm, [0, 0, 0, 0]).get(nm);
     for (let i = 0; i < C.length; i += n) { a[0] += C[i]; a[1] += C[i + 1]; a[2] += C[i + 2]; a[3]++; }
   }
   console.log(`${k} : ${r2(b[3] - b[0])} x ${r2(b[5] - b[2])} x ${r2(b[4] - b[1])} m (l x p x h), x ${r2(b[0])}..${r2(b[3])}, z ${r2(b[2])}..${r2(b[5])}, y ${r2(b[1])}..${r2(b[4])} ; ${T.length} triangles`);

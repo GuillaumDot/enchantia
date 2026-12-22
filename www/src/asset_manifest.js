@@ -12,7 +12,7 @@ import { heightAt } from './relief.js';
 const E = (src, cat, zone = 0, extra = {}) => Object.freeze({ src, cat, zone, ...extra });
 const HM_PIECES = ('hood cowl kettle nasal horned skullcap fur cap straw circlet bandana hair_short hair_long hair_pony hair_bun hair_topknot hair_wild beard_full beard_short beard_mustache beard_goatee '
   + 'tunic vest tabard apron robe rags gambeson mail pauldrons_leather plate pauldrons_plate greaves gloves cloak cloak_fur quiver pack bigpack basket satchel bedroll '
-  + 'tool_staff tool_hammer tool_hoe tool_lantern tool_dagger tool_mace tool_stick gambeson_f mail_f robe_f').split(' '); // 52 pièces hm_* (+ _lod1)
+  + 'tool_staff tool_hammer tool_hoe tool_lantern tool_dagger tool_mace tool_stick gambeson_f mail_f robe_f plate_f leather hide scale brigandine coif bascinet greathelm').split(' '); // 60 pièces hm_* (+ _lod1)
 const NO_FALLBACK = new Set(['beast', 'flora', 'human', 'piece']); // pas de cube gris : l'appelant garde son repli procédural
 const SHARED = {}, SURF_CAT = /^(common|set|interactive|gear|armor|prosthetic|beast|ambient)$/; // atlas de feuilles partagé (GLTFLoader en crée un par .glb)
 // cat : common (InstancedMesh) | set (décor) | building (* toit escamotable) | interactive | gear | armor | prosthetic | beast | ambient | flora | human | piece

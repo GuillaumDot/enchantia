@@ -15,9 +15,10 @@ import { mountOf } from './riders.js';
 const CAP = 720, ROPE = 0x8a7a5c, HIDE = 0x35271b, UP = new THREE.Vector3(0, 1, 0);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _p = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _col = new THREE.Color(), _tl = new THREE.Vector3(), _tr = new THREE.Vector3();
-// Repère du modèle de cheval (m) : sangle où tiennent les brancards, dossière, collier, mors, clés des guides, garrot.
-export const TACK = Object.freeze({ girth: [0.3, 1.3, 0.34], back: [0.27, 1.735, 0.34], belly: [0.2, 1.11, 0.34], collar: [0.27, 1.49, 0.865, 0.355, 0.36], hame: [0.28, 1.42, 0.87], bit: [0.1, 1.87, 1.6],
-  neck: [0.19, 1.8, 0.95], key: [0.16, 1.77, 0.36], hip: [0.27, 1.27, -0.55], rump: [0.21, 1.24, -1.01], croup: [0, 1.665, -0.6], hand: [0.07, 1.98, 0.45], chin: [0, 1.84, 1.58], lead: 2.6 });
+// Repère du modèle de cheval (m) : sangle où tiennent les brancards, dossière, collier, mors, clés des guides, garrot, creux du dos (seat).
+// Relevé sur beast_horse.glb (scripts/beings/species/horse.mjs) : à reprendre si ses mesures changent (un test le vérifie).
+export const TACK = Object.freeze({ girth: [0.31, 1.2, 0.34], back: [0.19, 1.6, 0.33], belly: [0.17, 0.83, 0.33], collar: [0.265, 1.42, 0.63, 0.37, 0.36], hame: [0.27, 1.3, 0.66], bit: [0.07, 1.6, 1.17],
+  neck: [0.14, 1.66, 0.64], key: [0.12, 1.63, 0.33], hip: [0.32, 1.2, -0.5], rump: [0.2, 1.2, -0.9], croup: [0, 1.61, -0.52], hand: [0.07, 1.86, 0.38], chin: [0, 1.52, 1.16], lead: 2.6, seat: 1.54 });
 
 function bonesOf(hm) { // os du dos et de l'encolure, et leur matrice de repos (modèle -> os) ; bête pas encore riggée : on y revient
   const U = hm.userData; let H = U.hns;
@@ -57,7 +58,7 @@ function hands(ctx, i, sg, out) { // la main (gauche : -1, droite : 1) de l'êtr
 function collar(R, hm) { // l'anneau de cuir rembourré, penché comme l'épaule
   const C = TACK.collar, n = 10, cs = Math.cos(C[4]), sn = Math.sin(C[4]);
   for (let i = 0; i <= n; i++) {
-    const t = (i / n) * Math.PI * 2, y = Math.cos(t) * C[3]; horsePt(hm, Math.sin(t) * C[0], C[1] + y * cs, C[2] - y * sn, _b); _b.x += R.px; _b.z += R.pz;
+    const t = (i / n) * Math.PI * 2, y = Math.cos(t) * C[3]; horsePt(hm, Math.sin(t) * C[0] * (1 - 0.28 * Math.cos(t)), C[1] + y * cs, C[2] - y * sn, _b); _b.x += R.px; _b.z += R.pz;
     if (i) seg(R, _a, _b, 0.055, HIDE); _a.copy(_b);
   }
 }

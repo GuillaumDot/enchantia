@@ -10,7 +10,8 @@ export const BUMP = Object.freeze({
   pebble: 0.12, // en dessous : rien que les pieds
   step: 0.55, // jusque-là, on enjambe ou on pose le pied dessus sans s'arrêter
   mantle: 1.35, // jusque-là, le héros (et qui sait grimper) se hisse dessus d'un mouvement ; au-delà on contourne
-  clear: 0.34, // m laissés entre le corps et la bosse qu'on contourne
+  clear: 0.34, // m laissés entre le corps et la bosse qu'on contourne (défaut)
+  reg: 0.5, // marge d'inscription d'une bosse : le plus gros corps qui la contourne (loco.js borne son rayon à cette marge)
   look: 3.2, // m regardés devant soi
   hard: 50 // hauteur prêtée à une boîte dure : seul qui vise exprès son contact (lim >= hard : u.spot, gfx_contact) s'en approche
 });
@@ -33,7 +34,7 @@ bumpReset.town = (B, tw) => { if (B) for (const [k, l] of B.g) { const r = l.fil
 export function bumpAdd(B, src, wx, wz, yaw, ax, az, h, shape = 'dome', id = 0) {
   if (!B || !(h > BUMP.pebble * 0.5) || !(ax > 0.05)) return null;
   const sh = SHAPE[shape] || 0, e = { x: wx, z: wz, c: Math.cos(yaw), s: Math.sin(yaw), ax, az: Math.max(0.05, az), h, sh, r: sh === 3 || sh === 1.5 ? Math.hypot(ax, az) : Math.max(ax, az), id };
-  const M = src === 'g' ? B.g : B.f, m = e.r + BUMP.clear, x0 = Math.round((wx - m) / 2), x1 = Math.round((wx + m) / 2), z0 = Math.round((wz - m) / 2), z1 = Math.round((wz + m) / 2); // marge du corps qui frôle
+  const M = src === 'g' ? B.g : B.f, m = e.r + BUMP.reg, x0 = Math.round((wx - m) / 2), x1 = Math.round((wx + m) / 2), z0 = Math.round((wz - m) / 2), z1 = Math.round((wz + m) / 2); // marge du corps qui frôle
   for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) { const k = key(cx, cz), l = M.get(k); if (l) l.push(e); else M.set(k, [e]); }
   B.n++; return e;
 }
@@ -55,6 +56,14 @@ export function topOf(e, wx, wz) {
 export function bumpTop(B, wx, wz) { let t = 0; each(B, wx, wz, (e) => { const h = e.sh >= 3 ? 0 : topOf(e, wx, wz); if (h > t) t = h; }); return t; }
 bumpTop.at = (B, wx, wz) => { let t = 0, w = null; each(B, wx, wz, (e) => { const h = e.sh >= 3 ? 0 : topOf(e, wx, wz); if (h > t) { t = h; w = e; } }); return w; };
 
+// Il s'en va : son pas (ux, uz) ne l'enfonce pas dans la forme e gonflée du corps. Elle est convexe : ce qui s'en éloigne au départ s'en
+// éloigne jusqu'au bout. Sans cela, qui partait tout droit de l'étal où il se tenait en faisait d'abord le tour.
+function leaves(e, dx, dz, ux, uz, rad) {
+  if (e.sh < 3) return dx * ux + dz * uz >= 0;
+  const lx = dx * e.s + dz * e.c, lz = dx * e.c - dz * e.s, vx = ux * e.s + uz * e.c, vz = ux * e.c - uz * e.s, A = e.ax + rad, Z = e.az + rad;
+  if (e.sh === 4) return lx * vx / (A * A) + lz * vz / (Z * Z) >= 0;
+  const a = Math.abs(lx) / A, b = Math.abs(lz) / Z, sx = lx * vx >= 0, sz = lz * vz >= 0; return Math.abs(a - b) < 1e-3 ? sx || sz : a > b ? sx : sz;
+}
 // Première bosse plus haute que lim que croise le chemin de (x0, z0) vers (x1, z1), corps de rayon rad (vue comme un disque
 // de rayon r : un rondin bas ne se contourne pas, il s'enjambe). Retourne { e, d (distance à son centre), t (0..1 sur le trajet) } ou null.
 export function bumpAhead(B, x0, z0, x1, z1, lim, rad = BUMP.clear, out = {}) {
@@ -64,6 +73,7 @@ export function bumpAhead(B, x0, z0, x1, z1, lim, rad = BUMP.clear, out = {}) {
   for (let t = 0; t <= n + 1; t += 1.6) each(B, x0 + ux * Math.min(t, n), z0 + uz * Math.min(t, n), (e) => {
     if (hi(e) <= lim || e === best) return;
     const cx = e.x - x0, cz = e.z - z0, along = cx * ux + cz * uz, Ra = ext(e, ux, uz) + rad;
+    if (leaves(e, -cx, -cz, ux, uz, rad)) return;
     if (along < -Ra || along > n + Ra) return;
     const lat = Math.abs(cx * uz - cz * ux); if (lat >= ext(e, uz, -ux) + rad) return;
     const tt = Math.max(0, along) / L; if (tt < bt) { bt = tt; best = e; }

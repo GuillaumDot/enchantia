@@ -18,14 +18,14 @@ import { updateNpcLife } from './npc_life.js'; import { stepDecor } from './gfx_
 import { createFlora, beginFlora, addFloraCell, commitFlora, upgradeFlora } from './gfx_flora.js';
 import { preloadZone, placeLocationSets, updateSetPieces, attachGear, upgradeBeast } from './asset_manifest.js';
 import { stepLocomotion } from './loco.js';
-import { resolveBodyPair } from './body_col.js';
+import { stepBodySep } from './body_sep.js';
 import { stepBuild } from './gfx_build.js'; import { stepWeatherFx } from './vfx_weather.js';
 
 import { stepWorldGfx } from './gfx_world.js'; import { createTerrain, fillRelief, buildTerrain, groundMatrix } from './gfx_terrain.js';
 import { stepHeftGfx } from './gfx_heft.js'; import { capsFrame } from './gfx_caps.js'; import './arm_clear.js';
 import { carryLook, stepCarryGfx } from './gfx_carry.js'; import { redressMesh } from './dress_fx.js';
 redressMesh.carry = carryLook; // un habitant rhabillé (dress_fx) rend mains et dos à gfx_carry : fourreaux, arc, bouclier, sacs
-const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15, SHY = { stag: 1, roe: 1, chamois: 1 }, _sepM = [], _sepI = [], _sepO = [0, 0, 0, 0]; // gibier qui fuit : caché par les arbres, jamais en silhouette « ennemi »
+const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15, SHY = { stag: 1, roe: 1, chamois: 1 }, _sepM = [], _sepI = []; // gibier qui fuit : caché par les arbres, jamais en silhouette « ennemi »
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 function inst(geo, mat, n, cast, recv) {
@@ -133,7 +133,7 @@ function prepEntity(mesh) { // une seule fois par entité : ombres portées + li
   return parts;
 }
 
-export function renderFrame(ctx, snap, dt) {
+export function renderFrame(ctx, snap, dt, s = null) {
   if (ctx.lost) return;
   ctx.time += dt; ctx.frame = (ctx.frame | 0) + 1;
   let cs = 0, xr = 0, xb = 0;
@@ -162,6 +162,7 @@ export function renderFrame(ctx, snap, dt) {
         ctx.contact.setMatrixAt(cs++, groundMatrix(ctx, _m, mesh.position.x, mesh.position.z, 0.03, 0, mesh.scale.x)); // ombre de contact couchée sur la pente
       }
     }
+  if (sepN > 1) stepBodySep(s, _sepM, _sepI, sepN, dt, ctx.hmap.bumps); // les corps se croisent sans se traverser
   }
   ctx.contact.count = cs; ctx.contact.instanceMatrix.needsUpdate = true; ctx.xrayCount = xr; ctx.xrayBits = xb;
   const rotA = ctx.rot * Math.PI / 2 + Math.PI / 4;

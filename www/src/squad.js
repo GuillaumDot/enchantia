@@ -3,7 +3,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { enterCombat, execAction } from './combat.js'; import { comboAct } from './combo_ai.js';
-import { politeStep } from './crowd.js';
+import { politeStep } from './crowd.js'; import { occupantAt } from './collide.js';
 import { foes, aggress, isFeud } from './relations.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, P = {};
@@ -67,9 +67,7 @@ function spot(s, x, y, rank, self) {
   return [x, y];
 }
 function busy(s, x, y, self) {
-  if (s.blocked && s.blocked(x, y, self)) return true;
-  for (let j = 0; j < s.npcCount; j++) { if (j === self) continue; const o = getNpc(s, j, A); if (o.gridX === x && o.gridY === y && o.bitFlags & FL.ALIVE) return true; }
-  return false;
+  return !!(s.blocked && s.blocked(x, y, self)) || occupantAt(s, x, y, self) >= 0; // une seule règle d'occupation (collide.js)
 }
 
 // Premier pas vers (gx, gy) : direct si possible, sinon A* borné (rayon 14, 600 nœuds) sur les cases libres.

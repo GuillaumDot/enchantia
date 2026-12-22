@@ -8,6 +8,7 @@
 // Tout passe par le moteur de fondu (anim_flow.js) : un geste se pose sur ce que le corps fait déjà et le lui rend ensuite.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
+import { BODY_DATA } from './body_data.js';
 import { playAction } from './anim3d.js';
 import { faceToward } from './loco.js';
 import { joltBody, reachFor, TOUCH } from './anim_touch.js';
@@ -18,7 +19,7 @@ import { holdLook } from './body_focus.js'; import { fightLate } from './fight_f
 import { bearingOf } from './bearing.js'; import { abordAt } from './abord.js';
 import { takeHit } from './hit_body.js'; import { stagger } from './stagger_fx.js'; // la zone touchée réagit, un coup lourd fait tituber
 
-const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, TALL = /^(horse|stag|cow|bear)$/, LOOSE = /^(pickup|search|doc|drop|beast|butcher)$/; // LOOSE : posé au sol ou vivant, on va droit dessus
+const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, LOOSE = /^(pickup|search|doc|drop|beast|butcher)$/; // LOOSE : posé au sol ou vivant, on va droit dessus
 const SND = { chop: 'syn_chop', mine: 'syn_mine', build: 'syn_chop', saw: 'syn_chop' }; // le son tombe avec le coup de hache, de pic, de marteau
 const rel = (m, x, z) => { const a = Math.atan2(x - m.position.x, z - m.position.z) - m.rotation.y; return Math.atan2(Math.sin(a), Math.cos(a)); }; // d'où ça vient, vu du corps
 const flowOf = (m) => (m && m.userData.rig && m.userData.rig.flow ? m.userData.rig : null);
@@ -37,7 +38,7 @@ function face(m, o) { if (m && o && m !== o) faceToward(m, o.position.x, o.posit
 export function playGesture(app, pm, it, o, legacy, x, y, z, opt) {
   if (!pm) return false;
   const s = app.state, u = pm.userData, tm = it.idx !== undefined ? app.ctx.entityMeshes.get(getNpc(s, it.idx, N).entityId) : null;
-  const g = flowOf(pm) ? actGesture(it.kind, o, it.sub, !!(tm && TALL.test(tm.userData.kind || ''))) : null;
+  const g = flowOf(pm) ? actGesture(it.kind, o, it.sub, tm && tm.userData.beast && BODY_DATA[tm.userData.kind] ? BODY_DATA[tm.userData.kind].h * tm.scale.x : false) : null;
   if (!g) { if (legacy) playAction(pm, legacy); return false; }
   const far = (it.kind === 'pickup' || it.kind === 'search' || it.kind === 'board') && !(s.blocked && s.blocked(it.x, it.y, s.playerIdx)), touch = opt && opt.touch;
   const P = it.idx === undefined && it.x !== undefined && g[3] < 5 && !s.combat && o !== 'push' && !LOOSE.test(it.kind) ? playGesture.at(s, it, pm, g[3]) : null; // le décor : à la place que prévoit son modèle, sinon au bord vrai de sa forme (abord.js)

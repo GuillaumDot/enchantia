@@ -14,7 +14,7 @@ import { townSolid } from './town_solid.js';
 import { getCell, setCell } from './grid.js';
 import { worldOf, transientOf } from './climate.js';
 import { roomAt } from './interiors.js';
-import { occupantAt } from './collide.js';
+import { occupantAt } from './collide.js'; import { canYield, sideStep, makeWay } from './crowd.js';
 import { cartAt } from './caravan.js';
 import { objInfo, invKg, gripOf, effort, strain } from './heft.js';
 import { slopeAt } from './relief.js';
@@ -162,7 +162,9 @@ export function tryPush(s, who, o, dx, dy) {
 }
 // Pousse pour de bon : l'objet avance d'une case, chacun y laisse de la fatigue et y gagne de la force (heft.strain).
 export function pushObj(s, who, o, dx, dy) {
-  const list = typeof who === 'number' ? [who] : who, r = tryPush(s, list, o, dx, dy); if (!r.ok) return r;
+  const list = typeof who === 'number' ? [who] : who; let r = tryPush(s, list, o, dx, dy);
+  if (r.why === 'being') { const b = occupantAt(s, r.x, r.y, list[0]); if (canYield(s, b, list[0]) && sideStep(s, b, list[0])) r = tryPush(s, list, o, dx, dy); } // « Attention ! » : qui se tient derrière la caisse s'écarte (crowd.js)
+  if (!r.ok) return r;
   shift(s, o, r.x, r.y, list[0]); for (const i of list) strain(s, i, r.ratio);
   return r;
 }
@@ -197,6 +199,7 @@ export function grabbed(s, idx) {
   if (!o || (o.st && (o.st.broken || o.st.taken)) || Math.max(Math.abs(o.x - p.gridX), Math.abs(o.y - p.gridY)) > 1) { I.grab = null; return null; }
   return o;
 }
+makeWay.tied = (s, i) => !!grabbed(s, i); // crowd.js ne connaît pas les objets
 // Allure de celui qui tire : multiplicateur du temps par case (1 = rien en main ; 1,4 une caisse ; 2,5 à la limite de ses forces).
 export function dragPace(s, idx) {
   const o = grabbed(s, idx); if (!o) return 1;
