@@ -3,6 +3,7 @@
 //   arrivee   : il arrive aux portes de Brumeval (lieu remis à découvrir)     contrechamp : on lui pose une question, la caméra passe sur lui
 //   calme     : téléphone posé (dernier toucher vieux de 40 s), 1er et 2e plan   panorama : un point remarquable vu de près
 //   victoire  : le dernier ennemi tombe (tour), puis le vainqueur debout         mort : la grue au-dessus du héros
+//   --trace : l'état du combat pendant « victoire »
 //   node tools/pw/scenes.mjs /tmp/sc              écrit /tmp/sc_arrivee.png, _contrechamp.png, _calme.png, _calme2.png…
 // Options : --only 'arrivee|calme', --dpr 2 (pour l'user), --size 844x390, --hour 17, --seed 7, --root <arbre>.
 // Sous swiftshader une seconde de caméra en dure 5 à 10 : on attend l'état du réalisateur (ctx.cine.kind, t), pas une durée.
@@ -11,7 +12,7 @@ import { openGame, tp, hour, run, shot, sleep, openEyes } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const out = argv.find((a, i) => !a.startsWith('--') && (i === 0 || !argv[i - 1].startsWith('--')));
-if (!out) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 9).join('\n')); process.exit(1); }
+if (!out) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 10).join('\n')); process.exit(1); }
 const [w, h] = opt('--size', '844x390').split('x').map(Number), only = new RegExp(opt('--only', '.'));
 const g = await openGame({ w, h, scenes: true, dpr: +opt('--dpr', 1), root: opt('--root') || undefined, seed: +opt('--seed', 7) }), { page } = g, t0 = Date.now(), miss = [];
 const state = () => run(page, "JSON.stringify((({ on, kind, mode, t, life, title }) => ({ on, kind, mode, t: +t.toFixed(1), life, title }))(app.ctx.cine || { t: 0 }))");
@@ -19,6 +20,7 @@ const until = async (js, sec = 90) => { for (const end = Date.now() + sec * 1000
 const kind = (k, t = 1.5, sec = 90) => until(`!!(app.ctx.cine && app.ctx.cine.on && app.ctx.cine.kind === '${k}' && app.ctx.cine.t > ${t})`, sec);
 const snap = async (name, k, t, sec) => { if (await kind(k, t, sec)) console.log('capture : ' + await shot(page, `${out}_${name}.png`), await state()); else { miss.push(name); console.log(`pas atteint : ${name} (${k})`, await state()); } };
 const quiet = "(() => { const c = app.ctx.cine; if (c) c.on = false; app.touchT = performance.now(); return 1; })()"; // rend la vue de jeu
+const hold = () => run(page, "(clearInterval(window.__touch), app.touchT = performance.now(), window.__touch = setInterval(() => { app.touchT = performance.now(); }, 2000), 1)"); // l'écran est tenu, sauf pour la scène « calme »
 const SCN = {
   async arrivee() {
     await run(page, "import('./src/repute.js').then((R) => { s.settings.vu = R.PLACES.map((p) => p.id); const t = R.PLACES.find((p) => p.name === 'Brumeval') || R.PLACES[0], k = Math.ceil((t.r + 5) / Math.SQRT2); window.__pl = [t.x + k, t.y + k, t.id]; return 1; })");
@@ -37,14 +39,15 @@ const SCN = {
     await tp(page, 41, 58); await sleep(18000); await openEyes(page); await run(page, '(clearInterval(window.__touch), app.touchT = performance.now() - 40000, 1)');
     await until("app.ctx.cine && app.ctx.cine.sc && app.ctx.cine.sc.calm && app.ctx.cine.t > 5", 120); console.log('capture : ' + await shot(page, out + '_calme.png'), await state()); await run(page, '(app.ctx.cine.t = 99, 1)'); // plan suivant tout de suite
     await until("app.ctx.cine.calmN > 0 && app.ctx.cine.t > 6", 150); console.log('capture : ' + await shot(page, out + '_calme2.png'), await state());
-    await page.touchscreen.tap(w / 2, h / 2); await sleep(1500); console.log('après un toucher :', await state(), 'ordre de marche :', await run(page, '!!app.move'));
+    await page.touchscreen.tap(w / 2, h / 2); await sleep(1500); console.log('après un toucher :', await state(), 'ordre de marche :', await run(page, '!!app.move')); await hold();
   },
   async victoire() {
     await tp(page, -52, 14); await hour(page, 11, 90); await sleep(18000); await openEyes(page);
     await page.evaluate(fs.readFileSync(new URL('../lib/fight_page.js', import.meta.url), 'utf8')); await run(page, 'window.__fightKit.setup({ pace: 0.3 })');
     await run(page, `Promise.all(['state', 'combat', 'data_world'].map((m) => import('./src/' + m + '.js'))).then(([S, C, D]) => { const FL = D.MATH_CAPS.FLAGS, p = S.getNpc(s, s.playerIdx, {}); s.rng = () => 0.02;
       const f = S.dispatchIntent(s, { type: 'spawn', npc: { gridX: p.gridX + 1, gridY: p.gridY, faction: 3, bitFlags: FL.HOSTILE, hp: 1, maxHp: 60, level: 1, ageLife: 3 } }); window.__fight.foe = f; app.ctx.needsResync = true; setTimeout(() => C.enterCombat(s, s.playerIdx), 1500); return f; })`);
-    await until('!!s.combat', 30); run(page, '(async () => { for (let i = 0; i < 12 && s.combat; i++) { await window.__fightKit.play(); await new Promise((r) => setTimeout(r, 400)); } })()').catch(() => 0);
+    console.log('combat :', await until('!!s.combat', 60)); run(page, "(async () => { const F = await import('./src/combat_flow.js'); for (const t = Date.now(); s.combat && Date.now() - t < 170000; await new Promise((r) => setTimeout(r, 400))) if (F.myTurn(app) && app.cflow && app.cflow.phase === 'play' && !app.cflow.queue && !app.cflow.todo) F.combatApproach(app, window.__fight.foe, { kind: 'attack', targetIdx: window.__fight.foe, part: 1 }); return 1; })()").catch((e) => console.log('jeu :', String(e).slice(0, 160)));
+    if (argv.includes('--trace')) for (let k = 0; k < 20; k++) { console.log(await state(), await run(page, "JSON.stringify([!!s.combat, window.__fight.last.slice(-2), app.cflow && app.cflow.phase, app.slow])")); await sleep(3000); }
     await snap('dernier', 'orbite', 0.9, 150); await snap('victoire', 'vainqueur', 1.2, 120);
   },
   async mort() {
@@ -53,7 +56,7 @@ const SCN = {
   }
 };
 try {
-  await run(page, "(window.__touch = setInterval(() => { app.touchT = performance.now(); }, 2000), 1)"); // l'écran est tenu, sauf pour la scène « calme »
+  await hold();
   await hour(page, +opt('--hour', 17), 90);
   for (const k of Object.keys(SCN)) if (only.test(k)) await SCN[k]();
 } finally {

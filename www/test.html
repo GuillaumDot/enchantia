@@ -12280,6 +12280,9 @@ await test('Réalisateur : arrivée qui se regarde en marchant, tour du dernier 
   // dernier ennemi
   setNpc(s, foes[0], { gridX: 22, gridY: 20 }); s.combat = { n: 2, slots: Int32Array.from([me, foes[0]]), turn: 0 }; W.run(1); setNpc(s, foes[0], { hp: 0, bitFlags: FL.DEAD });
   W.GS.feedShots(app, [{ t: 'hit', a: me, d: foes[0], dmg: 60 }, { t: 'death', idx: foes[0], by: me }]); assert(S.kind === 'orbite' && app.slow > 0.5, 'le dernier tombe : la caméra tourne, le temps ralentit (' + S.kind + ')');
+  { // le coup se résout après la lecture des événements : une image se dessine avant l'annonce de la mort, le corps ne doit pas s'y éteindre (sinon ni plan, ni chute vue)
+    const st = (M.loco || await import(SRC + 'loco.js')).stepLocomotion.stays, u = {}; assert(!st(u, 0) && st(u, 1) && st(u, 0) && st(u, 0), 'mort déjà à l\'arrivée : jamais montré ; tué à l\'instant : il reste'); for (let k = 0; k < 6; k++) st(u, 0); assert(!st(u, 0) && st(u, 1), 'sans annonce, il s\'efface');
+    assert(/stepLocomotion\.stays\(u, /.test(await src('render3d')), 'le rendu s\'en sert'); }
   W.run(0.5); s.combat = null; W.GS.feedShots(app, [{ t: 'combat_end', rounds: 1 }]); W.run(1); assert(S.on && S.beat === 'vainqueur', 'puis le vainqueur debout : ' + S.beat); W.run(14); assert(!S.on && !S.live, 'et la vue de jeu');
   // ralenti : la caméra garde son temps
   app.tk = 0.3; const t0 = S.t; S.on = false; W.GS.focusOn(app, W.pal, 2); W.run(0.3); assert(S.t > 0.9, 'au ralenti, la caméra avance en temps réel : ' + S.t.toFixed(2) + ' s pour 0,3 s de jeu'); app.tk = 1; W.run(6);
