@@ -13,6 +13,7 @@ import { loadAsset } from './asset_manifest.js';
 import { cutLot } from './gfx_town.js';
 import { resolveSoundAsset } from './native_bridge.js';
 import { decorOf } from './decor.js';
+import { gearShow } from './gfx_gear_show.js'; import { gearPack } from './gear_pack.js'; // armes, outils et paniers modelés
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 import { roomWalkUse } from './room_walk.js';
 import { bumpReg, bumpReset } from './bumps.js';
@@ -64,17 +65,17 @@ function open(ctx, r, s) {
   const y0 = (ctx.hmap ? groundSmooth.cell(ctx.hmap, r.x, r.y) : 0.1) || 0.1, A = { r, objs: [], cut: [], mats: [], hung: [], y0, t: 0, door: null, scan: 0, dead: false };
   const prof = r.profile || profileOf(r, s); A.shell = shell(r, prof); A.shell.position.set(r.x * 2, y0, r.y * 2); A.shell.scale.y = 0.2; ctx.scene.add(A.shell); A.objs.push(A.shell);
   const B = ctx.bumps || (ctx.hmap && (ctx.bumps = ctx.hmap.bumps = bumpReg()));
-  const add = (k, fn) => loadAsset(k).then((o) => { if (!o || A.dead) return; fn(o); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); ctx.scene.add(o); A.objs.push(o); });
+  const add = (k, fn, own = 0) => (own ? own.then((o) => o || loadAsset(k)) : loadAsset(k)).then((o) => { if (!o || A.dead) return; fn(o); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); ctx.scene.add(o); A.objs.push(o); });
   for (const it of r.items) { if (B) footBumps(B, it.k, it.x * 2, it.y * 2, it.rot, it.sc, it.sc, -1, -2); add(it.k, (o) => {
     o.position.set(it.x * 2, y0 + 0.05, it.y * 2); o.rotation.y = it.rot; o.scale.setScalar(it.sc);
     if ((it.use === 'hearth' || it.k === 'prop_brazier') && ctx.fireFx) ctx.fireFx.sp.push({ a: o, an: it.k === 'campfire_01' ? [0, 0.3, 0, 0.6] : it.k === 'prop_brazier' ? [0, 0.95, 0, 0.45] : [0, 0.4, 0.22, 0.5] });
   }); }
   for (const d of decorOf(s, r)) { if (B && !d.wall && !(d.h > 0.2)) footBumps(B, d.k, d.x * 2, d.y * 2, d.rot, d.sc, d.sc, -1, -2); add(d.k, (o) => { // ce que le foyer a choisi d'y mettre (decor.js) : armes au mur, autel, plantes, tonneaux, tapis teint…
-    o.position.set(d.x * 2, y0 + 0.05 + d.h, d.y * 2); o.rotation.set(0, d.rot, d.tilt); o.scale.setScalar(d.sc);
-    if (d.tint !== null) o.traverse((m) => { if (!m.isMesh) return; const m0 = m.material, m1 = m.material = m0.clone(); m1.onBeforeCompile = m0.onBeforeCompile; m1.customProgramCacheKey = m0.customProgramCacheKey; if (m1.color) m1.color.setHex(d.tint); A.mats.push(m1); });
+    const own = o.userData.gear; o.position.set(d.x * 2, y0 + 0.05 + (own ? d.gh || o.userData.half : d.h), d.y * 2); o.rotation.set(0, d.rot, d.tilt); o.scale.setScalar(own ? 1 : d.sc);
+    if (d.tint !== null && !own) o.traverse((m) => { if (!m.isMesh) return; const m0 = m.material, m1 = m.material = m0.clone(); m1.onBeforeCompile = m0.onBeforeCompile; m1.customProgramCacheKey = m0.customProgramCacheKey; if (m1.color) m1.color.setHex(d.tint); A.mats.push(m1); });
     if (d.wall) A.hung.push(o);
     if (d.k === 'torch_wall' && ctx.fireFx) ctx.fireFx.sp.push(o.userData.fire = { a: o, an: [0, 0.62, 0.42, 0.22] });
-  }); }
+  }, d.g ? gearPack.load().then(() => gearShow(d.g, 'wall')) : 0); }
   add('prop_door_wood', (o) => { // battant : charnière sur le montant, s'ouvre vers l'extérieur
     const th = Math.atan2(r.d[0], r.d[1]), lx = (r.col | 0) * 2 - DW, cs = Math.cos(th), sn = Math.sin(th);
     o.position.set(r.x * 2 + lx * cs + R * sn, y0 + 0.05, r.y * 2 - lx * sn + R * cs); o.rotation.y = th; o.scale.set(DW * 2 / 0.89, DH / 1.9, 1.4);

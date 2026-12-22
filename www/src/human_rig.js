@@ -10,6 +10,7 @@ import { signUniforms, setSigns } from './gfx_signs.js';
 import { markUniforms, zoneAttr } from './gfx_marks.js';
 import { childKey, childClips } from './rig_child.js';
 import { clothTexAttrs, setFace } from './gfx_cloth_tex.js';
+import { gearShow } from './gfx_gear_show.js'; import { gearPack } from './gear_pack.js'; // l'outil de rôle : le même modèle qu'au travail, au sol et au mur
 
 const cache = new Map(), REG10 = new Map(), SPHERE = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3); // sphère fixe : poses couchées comprises
 let loader = null;
@@ -124,16 +125,17 @@ function mountTool(src, body, key, mats, morphs) { // outil rigide : origine = p
   const left = key === 'hm_tool_lantern', s = body.getObjectByName(left ? 'Socket_HandL' : 'Socket_HandR'); if (!s) return null;
   const mount = new THREE.Object3D(), g = GRIP[key.slice(8)], sd = left ? 1 : -1; mount.name = 'ToolMount'; mount.position.copy(s.position); mount.quaternion.copy(s.quaternion); s.parent.add(mount);
   if (g) { mount.translateX(sd * g[0]); mount.translateZ(g[1]); mount.rotateZ(-sd * g[2]); }
-  const t = src.clone(true); t.name = 'Tool';
-  t.traverse((o) => { if (o.isMesh) dress(o, mats, morphs); });
+  const own = gearShow.role(key.slice(8)), t = own || src.clone(true); t.name = 'Tool';
+  if (!own) t.traverse((o) => { if (o.isMesh) dress(o, mats, morphs); });
   mount.add(t);
   return t;
 }
+const loadPiece = (k, sfx) => { const g = loadHumanGlb(k + sfx); return /^hm_tool_/.test(k) && gearShow.role.has(k.slice(8)) ? Promise.all([g, gearPack.load()]).then((r) => r[0]) : g; };
 
 export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps + pièces liées, prêt pour AnimationMixer
   const kid = childKey(L), sfx = lod ? '_lod1' : '', bodyKey = kid || (L.sex ? 'human_base_f' : 'human_base_m') + sfx, keys = humanPieces(L);
   if (kid && lod) return Promise.resolve(null); // pas de LOD1 enfant : le LOD0 (léger) sert à toute distance
-  return Promise.all([loadHumanGlb(bodyKey), ...keys.map((k) => loadHumanGlb(k + sfx))]).then(([b, ...pieces]) => {
+  return Promise.all([loadHumanGlb(bodyKey), ...keys.map((k) => loadPiece(k, sfx))]).then(([b, ...pieces]) => {
     if (!b) return null;
     const tint = humanTints(L), style = clothStyle(L), mats = humanMats(L, tint, style), morphs = humanMorphs(L), pm = {};
     setFace(mats, bodyKey); // décal du visage selon le corps (gfx_cloth_tex.js)
@@ -157,7 +159,7 @@ buildRiggedHuman.redress = (body, L) => {
   u.mats[0].userData.tint.forEach((c, k) => c.copy(tint[k])); for (const m of u.mats) m.userData.style.copy(clothStyle(L)); setTuck(u.mats[0], L); setSigns(u.mats[0].userData.sg, L);
   unfitRig(body); for (const k in pm) if (!keys.includes(k)) { for (const o of pm[k]) o.removeFromParent(); delete pm[k]; }
   const add = keys.filter((k) => !pm[k]);
-  return Promise.all(add.map((k) => loadHumanGlb(k + sfx))).then((ps) => {
+  return Promise.all(add.map((k) => loadPiece(k, sfx))).then((ps) => {
     ps.forEach((p, j) => { pm[add[j]] = addPiece(p, body, rig, add[j], u.mats, morphs); });
     clothApron(pm.hm_apron, L.apron);
     u.pieces = keys; u.cape = body.getObjectByName('Cape'); if (!u.kid) { u.armOut = 0.18 * morphs.Fat; fitRig(body, L); }

@@ -23,6 +23,9 @@ const WPN = { sword: 'wpn_sword', dagger: 'wpn_sword', knife: 'wpn_sword', seax:
   trident: 'wpn_spear', javelin: 'wpn_spear', pitchfork: 'wpn_spear', bow: 'wpn_bow', longbow: 'wpn_bow', crossbow: 'wpn_bow', mace: 'hm_tool_mace', morningstar: 'hm_tool_mace',
   warhammer: 'hm_tool_hammer', maul: 'hm_tool_hammer', club: 'hm_tool_stick', staff: 'hm_tool_staff' };
 const ARM = { mail: 'armor_mail', scale: 'armor_mail', brigandine: 'armor_mail', plate: 'armor_plate', gambeson: 'armor_gambeson', leather: 'armor_tunic', hide: 'armor_tunic' };
+// Ce qui a son modèle propre (gear_pack.js) est montré tel quel, centré : hauteur du milieu au mur ; au sol, posé. `g` = l'objet, `k` garde la
+// silhouette de l'ancien modèle (emprise au sol, repli tant que le fichier n'est pas là).
+const OWN = { hm_tool_hoe: 'hoe', hm_basket: 'basket', hm_bedroll: 'roll', hm_quiver: 'quiver', hm_tool_hammer: 'hammer' }, MIDH = { wpn_spear: 1.95, wpn_shield: 1.6, hm_tool_staff: 1.5, hm_quiver: 1.5 };
 // Pose des modèles (mesurés) : place, hauteur de l'origine, échelle, inclinaison.
 const FIT = { wpn_sword: ['wall', 1.2, 1, 0.5], wpn_axe: ['wall', 1.25, 1, -0.45], wpn_spear: ['wall', 1.95, 0.8, 1.5708], wpn_bow: ['wall', 1.55, 1, 0.3], wpn_shield: ['wall', 1.6, 0.8, 0],
   hm_tool_mace: ['wall', 1.75, 1.2, 0.4], hm_tool_hammer: ['wall', 1.75, 1.3, 0.3], hm_tool_stick: ['wall', 1.7, 1, 0.3], hm_tool_staff: ['wall', 0.9, 1, 0.12], hm_tool_hoe: ['floor', 0.8, 1, 0.18],
@@ -52,16 +55,16 @@ export function tasteOf(s, r) {
     if (((n.ageLife ?? 3) & 7) < 2) continue;
     P.tmp[t] = (P.tmp[t] | 0) + 1; P.roles[role] = (P.roles[role] | 0) + 1; P.purse += n.copper | 0;
     const g = e.gear || {}, inv = e.inv || {}, spare = (k) => (inv[k] | 0) > 0;
-    for (const k of [g.weapon, ...Object.keys(inv)]) { const w = k && WEAPON_MATRIX[k], m = w && WPN[w.base]; if (m && !P.wpn.some((q) => q[0] === m)) { P.wpn.push([m, i]); P.who[m] = name; } }
+    for (const k of [g.weapon, ...Object.keys(inv)]) { const w = k && WEAPON_MATRIX[k], m = w && WPN[w.base]; if (m && !P.wpn.some((q) => q[0] === m)) { P.wpn.push([m, i, k]); P.who[m] = name; } }
     for (const k of Object.keys(inv)) {
-      const a = ARMOR_MATRIX[k]; if (a && spare(k)) { if (a.base === 'shield') P.shield = 1; else if (ARM[a.base] && !P.arm.includes(ARM[a.base])) P.arm.push(ARM[a.base]); }
+      const a = ARMOR_MATRIX[k]; if (a && spare(k)) { if (a.base === 'shield') P.shield = k; else if (ARM[a.base] && !P.arm.includes(ARM[a.base])) P.arm.push(ARM[a.base]); }
       if (k.startsWith('wr_') || k === 'book') P.books += inv[k] | 0;
       else if (k.startsWith('ore_')) P.ore[k] = (P.ore[k] | 0) + inv[k];
       else if (/^(pelt|hide|fur)$/.test(k)) P.pelt += inv[k] | 0;
       else if (/herb|mushroom|sage|yarrow|moss|mandrake|nightshade/.test(k)) P.herb += inv[k] | 0;
       else if (/^(bread|meat|jerky|fish|wheat|cheese|ale|wine|honey|apple|turnip)$/.test(k)) P.food += inv[k] | 0;
     }
-    if (g.off && ARMOR_MATRIX[g.off] && ARMOR_MATRIX[g.off].base === 'shield') P.shield = 1;
+    if (g.off && ARMOR_MATRIX[g.off] && ARMOR_MATRIX[g.off].base === 'shield') P.shield = g.off;
   }
   const b = s.w && s.w.bg && s.w.bg[r.town]; P.burgled = !!(b && b[1] === r.id && !b[2] && s.day - b[0] <= DECOR.burgled); // [jour, pièce, pris] (burglary.js)
   P.rich = P.purse + P.tier * 60 >= DECOR.rich; P.poor = P.purse + P.tier * 60 < DECOR.poor && !P.L.includes(s.playerIdx);
@@ -70,9 +73,9 @@ export function tasteOf(s, r) {
 
 // Ce que le foyer veut montrer, par ordre d'envie : [modèle, envie, raison, teinte].
 function wants(s, r, P) {
-  const W = [], T = (k) => P.tmp[k] | 0, R = (k) => P.roles[k] | 0, has = (k) => r.items.some((it) => it.k === k), add = (k, w, why, tint = null) => { if (w > 0) W.push([k, w, why, tint]); };
-  for (const [m, i] of P.wpn) add(m, 3 + 2 * (T('proud') + T('bold') + T('hot')) + R('guard') + R('hunter') + (i === s.playerIdx ? 2 : 0), `${P.who[m] ? 'la ' + (LOOK[m] || 'arme') + ' de ' + P.who[m] : 'une arme'}, au mur`);
-  if (P.shield || R('guard')) add('wpn_shield', 3 + R('guard') + T('loyal'), 'un bouclier aux couleurs du bourg', 0x6a2a24 + ((r.town * 0x1f3d) & 0x3f3f3f));
+  const W = [], T = (k) => P.tmp[k] | 0, R = (k) => P.roles[k] | 0, has = (k) => r.items.some((it) => it.k === k), add = (k, w, why, tint = null, g = OWN[k] || '') => { if (w > 0) W.push([k, w, why, tint, 0, g]); };
+  for (const [m, i, k] of P.wpn) add(m, 3 + 2 * (T('proud') + T('bold') + T('hot')) + R('guard') + R('hunter') + (i === s.playerIdx ? 2 : 0), `${P.who[m] ? 'la ' + (LOOK[m] || 'arme') + ' de ' + P.who[m] : 'une arme'}, au mur`, null, k);
+  if (P.shield || R('guard')) add('wpn_shield', 3 + R('guard') + T('loyal'), 'un bouclier aux couleurs du bourg', 0x6a2a24 + ((r.town * 0x1f3d) & 0x3f3f3f), P.shield || 'shield_wood');
   for (const a of P.arm) add(a, 4, 'une armure de rechange, pendue à sa patère');
   if (R('hunter') || P.pelt) add('hm_cloak_fur', 3 + R('hunter') + Math.min(3, P.pelt), 'une peau tendue au mur'), add('hm_quiver', R('hunter') * 2, 'le carquois');
   if (R('smith')) add('hm_tool_hammer', 5, 'le marteau du forgeron'), add('ore_iron', 3, 'un morceau de minerai qu\'on garde');
@@ -123,7 +126,7 @@ export function decorOf(s, r) {
   const hearth = r.items.find((it) => it.use === 'hearth');
   const seen = (L, k0) => L.map(([lx, lz, nx, nz], j) => ({ ...loc(r, lx, lz, nx, nz), j: (j + L.length - k0 % L.length) % L.length })).sort((a, b) => (Math.sin(b.rot) + Math.cos(b.rot) > 0) - (Math.sin(a.rot) + Math.cos(a.rot) > 0) || a.j - b.j);
   const walls = seen(WALLS, rot0), sides = seen(SIDE, 0); // d'abord les murs qu'on voit en entrant (la vue regarde le nord-ouest), puis les autres
-  for (const [k, , why, tint] of W) {
+  for (const [k, , why, tint, , g] of W) {
     if (out.length >= cap || out.some((d) => d.k === k)) continue;
     const [where, h, sc, tilt] = FIT[k] || ['floor', 0, 1, 0]; let at = null, wall = false;
     if (where === 'wall') { for (const p of walls) if (!at && wallFree(p)) { at = p; wall = true; } }
@@ -135,7 +138,7 @@ export function decorOf(s, r) {
     else for (let j = 0; j < FLOOR.length && !at; j++) { const [lx, lz] = FLOOR[(j + rot0) % FLOOR.length], p = loc(r, lx, lz, -lx, -lz); if (free(p, 0.7, TALL.test(k) || k === 'banner_z5' || k === 'throne_z5')) at = p; }
     if (!at) continue;
     const d = { k, x: at.x, y: at.y, h: (at.top || 0) + h, rot: at.rot, sc, tilt: wall ? tilt : where === 'floor' && k === 'hm_tool_hoe' ? tilt : 0, tint: tint ?? null, why };
-    if (at.top) d.top = 1; if (wall) d.wall = 1;
+    if (at.top) d.top = 1; if (wall) d.wall = 1; if (g) { d.g = g; d.gh = wall ? MIDH[k] || 1.65 : 0; }
     out.push(d); used.push(d);
   }
   return out;

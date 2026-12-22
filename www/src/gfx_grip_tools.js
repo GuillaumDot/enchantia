@@ -2,6 +2,7 @@
 // (cuiller large qui charge), houe, fourche à trois dents, pioche, faux, cognée, balai, scie, marteau, truelle, couteau, pinces, pilon,
 // battoir, canne, louche, étrille, serpe, hachette. Volumes simples fusionnés (gfx_carry_kit : un appel de dessin par matière).
 // Repère de grip.js : origine = prise de la main d'arrière (ou de la seule main), +Y vers le fer, +Z = face de la lame ou tranchant.
+import { gearPack } from './gear_pack.js'; // l'outil modelé d'abord ; ces volumes tant que le fichier n'est pas arrivé
 import { put, place, bakeKit, kitMesh, BOX, CYL, SPH, CONE, TOR, KC, METAL } from './gfx_carry_kit.js';
 
 const PI = Math.PI, IRON = METAL.iron, ASH = 0x8a6a44, OLD = 0x6e5638;
@@ -40,8 +41,8 @@ const T = {
 
 // Mesh neuf de l'outil `kind` (géométrie partagée) ; null si l'outil n'a pas de forme. userData.grip = kind.
 export function toolMesh(kind) {
-  const f = T[kind]; if (!f) return null;
-  const L = []; f(L); const o = kitMesh(bakeKit('grip|' + kind, place([], L, 0, 0, 0)), 'GripTool'); o.userData.grip = kind;
+  const f = T[kind], pk = gearPack(kind === 'knife' ? kind : 't_' + kind); if (!f && !pk) return null;
+  const L = []; if (!pk) f(L); const o = kitMesh(bakeKit('grip|' + kind, pk || place([], L, 0, 0, 0)), 'GripTool'); o.userData.grip = kind;
   return o;
 }
 toolMesh.has = (kind) => !!T[kind];

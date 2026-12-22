@@ -1085,6 +1085,13 @@ Object.assign(EXPORTS, {
   body_data: 'BODY_DATA',
   body_sep: 'BODY_SEP stepBodySep' });
 // <<< corps au gabarit
+// >>> équipement modelé : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('gear_data'); ALL.push('gear_data', 'gear_pack', 'gfx_gear_show');
+Object.assign(EXPORTS, {
+  gear_data: 'GEAR_DATA',
+  gear_pack: 'gearPack',
+  gfx_gear_show: 'gearShow' });
+// <<< équipement modelé
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -6101,7 +6108,18 @@ await test('Prises en main : l\'outil du geste (bêche, pelle, houe, fourche, pi
   assert(/import '\.\/anim_inert\.js'/.test(gg) && /ANIM_HOOKS\.rigLast = /.test(gg) && /ANIM_HOOKS\.rigFirst = /.test(gg) && /stepGrip\(ctx, s, dt\)/.test(gc), 'prises posées après le rattrapage des poses, défaites les premières ; branchées au rendu');
   assert(!/startWeaponTrail/.test(fr) && /solidMat/.test(gg) && /stencil: true/.test(r3) && /stencilBuffer: true/.test(pf) && /NotEqualStencilFunc/.test(ps) && /drawPasses\.solid = /.test(ps), 'plus de traînée translucide, armes en main pleines, silhouettes jamais sur un corps');
 });
-await test('Prise et zones : chaque arme, bouclier, outil, la torche et la lanterne ont un endroit où on les prend et des endroits qui blessent, chacun à sa façon ; le geste dit la zone qui touche', async () => {
+await test('Équipement modelé : chaque arme, bouclier, outil et sac a son modèle dans le fichier servi, à la taille que lit la simulation, et n\'élargit personne', async () => {
+  const G = (M.gear_data || await import(SRC + 'gear_data.js')).GEAR_DATA, A = M.arms || await import(SRC + 'arms.js'), AP = await import(SRC + 'arm_parts.js'), BC = await import(SRC + 'body_col.js');
+  const f = 'models/gear_pack.glb', b = globalThis.__readBin ? globalThis.__readBin(f) : new Uint8Array(await (await fetch('./' + f)).arrayBuffer()), dv = new DataView(b.buffer, b.byteOffset);
+  const j = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + dv.getUint32(12, true)))), it = j.nodes.concat(j.scenes, j.meshes, [j.asset, j]).map((n) => n && n.extras && n.extras.items).find(Boolean);
+  assert(it && Object.keys(it).length === Object.keys(G).length && Object.keys(G).every((k) => it[k] && it[k].v[1] > 0), 'mêmes objets dans le modèle et dans les mesures');
+  const miss = Object.keys(A.ARMS).concat(Object.keys(A.ARMOR_INFO).filter((k) => A.ARMOR_INFO[k].part === 'shield' || /shield|buckler|kite|pavise/.test(k))).filter((k) => k !== 'fists' && !G[k]); assert(!miss.length, 'sans modèle : ' + miss.join(' '));
+  for (const k in A.ARMS) { const P = AP.partsOf(k), g = G[k]; if (!g || !P || /bow|sling|whip/.test(k)) continue; // arcs et cordes : la zone suit le trait, pas le bois
+    const hi = Math.max(...P.z.map((x) => x[2])), lo = Math.min(P.g[0], ...P.z.map((x) => x[1]));
+    assert(Math.abs(hi - g.tip) < 0.1 && Math.abs(lo - g.butt) < 0.1, k + ' : ce qui frappe est là où on le voit (' + [lo, hi, g.butt, g.tip].map((x) => x.toFixed(2)) + ')'); }
+  const s = createWorldState(815), i = spawn(s, { gridX: 5, gridY: 5, bitFlags: FL.ALIVE | FL.CIVIL }); s.ext[i] = {}; const r = BC.entityBodyR(s, i); s.ext[i] = { gear: { weapon: 'pike_iron', shield: 'pavise', armor: 'plate_iron', bag: 'bag3' } }; assert(BC.entityBodyR(s, i) === r, 'chargé ou nu, la même emprise');
+});
+test('Prise et zones : chaque arme, bouclier, outil, la torche et la lanterne ont un endroit où on les prend et des endroits qui blessent, chacun à sa façon ; le geste dit la zone qui touche', async () => {
   const P = M.arm_parts, G = M.grip, A = M.arms, D = M.data_gear, keys = Object.keys(D.WEAPON_MATRIX).concat(Object.keys(D.ARMOR_MATRIX).filter((k) => (A.armOf(k) || {}).kind === 'shield'));
   const bases = new Set(), HOLD = /^(haft|face|boss|fist|shot|body)$/, hands = (g) => (g.line || g.rigid ? [g.a, g.f] : [g.y || 0]);
   for (const k of keys) { const a = A.armOf(k), p = P.partsOf(k); assert(p && p.z.length && p.g[0] <= p.g[1] && p.kg >= 0 && Object.isFrozen(p) && P.partsOf(k) === p, 'anatomie : ' + k); bases.add(a.base);
@@ -6209,7 +6227,7 @@ await test('Dégainer et rengainer : chaque objet a son geste (bouclier du dos, 
   k = mk({ wk: 'axe_iron', w: 'axe', at: 'belt' }, 'draw_belt', 0.3); go(k); const P0 = hips.localToWorld(V(-0.21, -0.5, 0.03));
   assert(Math.abs(calls[0][1].distanceTo(P0) - 0.34) < 1e-6 && calls[0][1].y > P0.y + 0.3, 'la hache pend sous la ceinture : on la prend sous son fer');
   delete o.userData.p; RC.reachPose(k.u, 'R', o, false, 1 / 60); assert(Math.abs(o.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) - 0.34) < 1e-6, 'elle glisse dans la main jusqu\'à sa prise');
-  k = mk({ wk: 'greatsword_iron', w: 'greatsword', at: 'back', two: true, bag: 2 }, 'draw_great', 0.3); go(k); assert(calls[0][1].distanceTo(chest.localToWorld(V(-0.24, 0.36, -0.04 - 0.15 - 0.2))) < 1e-6, 'l\'espadon par-dessus le sac');
+  k = mk({ wk: 'greatsword_iron', w: 'greatsword', at: 'back', two: true, bag: 2 }, 'draw_great', 0.3); go(k); assert(calls[0][1].distanceTo(chest.localToWorld(V(-0.24, 0.36, -0.04 - 0.15 - RC.REACH.bag[2]))) < 1e-6, 'l\'espadon par-dessus le sac');
   k = mk({ sh: 'shield_wood', shAt: 'back' }, 'draw_shield', 0.3); assert(go(k) === 2 && calls[0][0] === 'L' && calls[0][1].distanceTo(chest.localToWorld(V(0.3, 0, -0.18))) < 1e-6, 'la main gauche prend le bouclier du dos par son bord');
   k = mk({ wk: 'sword_iron', w: 'sword', at: 'hip', sh: 'shield_wood', shAt: 'back' }, 'sheathe_sh', 0.25); assert(go(k) === 3 && calls.length === 2 && calls[0][2] > 0.5 && calls[0][2] < 1, 'arme et bouclier : les deux mains, déjà en route avant l\'instant');
   // mêmes places que gfx_carry.layout, sur tout habit : la robe écarte le fourreau et le redresse, la cape, la cuirasse et le ventre reculent le dos (carryLook.pad, gardé dans carryS par mount)
@@ -6231,10 +6249,10 @@ await test('Dégainer et rengainer : chaque objet a son geste (bouclier du dos, 
     assert(tip().dot(fwd) > 0.15 && tip().y > 0.3, nm + ' : la pointe de la lance passe par l\'avant (' + tip().dot(fwd).toFixed(2) + ')');
     assert(wraps.length === 1 && wraps[0][0] === 'R' && wraps[0][1].distanceTo(tip()) < 1e-6, 'le poing se referme dans l\'axe de la hampe');
     const v = 1 - x / (RC.REACH.out + RC.REACH.catch), w = x > 0 ? v * v * (3 - 2 * v) : RC.reachW(x), at = o2.userData.p.clone().sub(sR.getWorldPosition(V(0, 0, 0))).dot(tip()); // où est la prise de la hampe, comptée du poing ; en sortant elle file jusqu'à ce que l'autre main l'ait reçue
-    assert(Math.abs(at - (0.45 - 1.35 * w)) < 1e-6 && (x < 0 || w > RC.reachW(x)) && Math.abs(o2.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) - Math.abs(at)) < 1e-6, nm + ' : la hampe glisse dans le poing sans le quitter');
+    assert(Math.abs(at - (0.45 - (0.45 + S.shoulder[9]) * w)) < 1e-6 && (x < 0 || w > RC.reachW(x)) && Math.abs(o2.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) - Math.abs(at)) < 1e-6, nm + ' : la hampe glisse dans le poing sans le quitter');
   }
   for (const nm of ['draw_pole', 'sheathe_pole']) { k = mk({ wk: 'spear_iron', w: 'spear', at: 'shoulder', two: true }, nm, 0.3); go(k); RC.reachPose(k.u, 'R', o2, { a: -0.45 }, 1 / 60, {}, sR, {});
-    assert(o2.userData.q.angleTo(wq(chest, S.shoulder)) < 1e-5 && Math.abs(o2.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) - 0.9) < 1e-6, nm + ' : à l\'instant de la saisie, la lance est à sa place dans le dos, prise à 90 cm de son talon'); }
+    assert(o2.userData.q.angleTo(wq(chest, S.shoulder)) < 1e-5 && Math.abs(o2.userData.p.distanceTo(sR.getWorldPosition(V(0, 0, 0))) - S.shoulder[9]) < 1e-6, nm + ' : à l\'instant de la saisie, la lance est à sa place dans le dos, prise derrière la nuque'); }
   // grande arme du dos : hors de sa place elle se couche sur l'épaule, fer en arrière et levé (jamais pendante devant le buste)
   k = mk({ wk: 'greataxe_iron', w: 'greataxe', at: 'back', two: true }, 'draw_haft', 0.3 + RC.REACH.out * 0.85); go(k); RC.reachPose(k.u, 'R', o2, { a: 0.3, f: -0.16, line: 1 }, 1 / 60, {}, sR, {});
   assert(tip().dot(fwd) < -0.5 && tip().y > 0.2, 'la grande hache quitte le dos fer en arrière, par-dessus l\'épaule (' + tip().dot(fwd).toFixed(2) + ', ' + tip().y.toFixed(2) + ')');
@@ -6260,7 +6278,7 @@ await test('Lance à une main hors de la garde : portée droite, talon près du 
   assert(fist.clone().sub(p).cross(tip).length() < 1e-6 && wraps.length && wraps[wraps.length - 1][0] === 'R' && wraps[wraps.length - 1][1].distanceTo(tip) < 1e-6, 'la hampe passe dans le poing, fermé dans son axe');
   const n0 = placed.length; let k = 0; while (GH.carryUp(e, G, {}, mesh, sock, 1 / 30, false) && k < 90) k++;
   assert(k > 3 && k < 60 && GH.carryUp(e, G, {}, mesh, sock, 1 / 30, false) === false && placed.length === n0 + k, 'en garde : elle revient au poignet en douceur (' + k + ' images), puis la prise de garde reprend seule');
-  assert(['pole1', 'pole2', 'pike', 'staff'].every((x) => GH.carryUp.how(x) === 'up') && GH.carryUp.how('haft2') === 'shoulder' && !['blade2', 'blade1', 'haft1', 'walk', 'spade', ''].some(GH.carryUp.how), 'au repos : toute arme d\'hast droite, grande hache et maillet sur l\'épaule ; ni les lames, ni les outils');
+  assert(['pole1', 'pole2', 'pike', 'staff', 'walk'].every((x) => GH.carryUp.how(x) === 'up') && GH.carryUp.how('haft2') === 'shoulder' && !['blade2', 'blade1', 'haft1', 'spade', ''].some(GH.carryUp.how), 'au repos : toute arme d\'hast droite, grande hache et maillet sur l\'épaule ; ni les lames, ni les outils');
   const G2 = {}, e2 = { obj: o, g: { kind: 'haft2' }, key: 'greataxe_iron' }, m0 = placed.length; o.rotation.set(1.2, 0.4, 0); o.position.set(0, 0, 0); for (let i = 0; i < 90; i++) GH.carryUp(e2, G2, {}, mesh, sock, 1 / 30, true);
   const [p2, q2] = placed[placed.length - 1], t2 = V(0, 1, 0).applyQuaternion(q2), fwd = V(0, 0, 1).applyQuaternion(mesh.getWorldQuaternion(new T3.Quaternion())), bt2 = AP.partsOf.zone(AP.partsOf('greataxe_iron'), 'butt')[1];
   assert(placed.length === m0 + 90 && t2.y > 0.7 && t2.dot(fwd) < -0.45 && Math.abs(V(0, 0, 1).applyQuaternion(q2).y) > 0.3 && Math.abs(V(0, 0, 1).applyQuaternion(q2).dot(V(0, 1, 0).cross(fwd))) < 0.05 && Math.abs(fist.clone().sub(p2).dot(t2) - (bt2 + 0.3)) < 1e-3 && fist.clone().sub(p2).cross(t2).length() < 1e-6, 'grande hache : couchée sur l\'épaule, fer en arrière et en haut, tranchant dans le plan du corps (jamais vers le cou), le poing sur le bas du manche');
@@ -6616,7 +6634,7 @@ await test('Couches sans traversée : chaque pièce rangée sur ou sous ses vois
   assert(p0.b === 0 && p0.h === 0 && p0.k === '0:0' && pad({}).k === '0:0' && pr.h === 0.08 && pr.b > 0 && pc.cape === 1 && pc.b > pr.b + 0.1 && pf.b > pr.b && pf.h > pr.h && pc.k !== pr.k, `recul : robe ${pr.k}, cape ${pc.k}, gros ${pf.k}`);
   const bag = { bag: 2, belt: [], long: [] }, sw = { wk: 'sword_iron', w: 'sword', at: 'hip', sheath: 1, belt: [], long: [] }, lay = GY.carryLook.layout;
   assert(eq(lay(bag, 0, '', pc).chest[0][3] - lay(bag, 0, '').chest[0][3], -pc.b), 'sac : reculé de l\'épaisseur de la cape');
-  const swd = (it) => { const q = new T.Quaternion().setFromEuler(new T.Euler(it[4], it[5], it[6])), g = new T.Vector3(0, 0.13, 0).applyQuaternion(q).add(new T.Vector3(it[1], it[2], it[3]));
+  const swd = (it) => { const q = new T.Quaternion().setFromEuler(new T.Euler(it[4], it[5], it[6])), g = new T.Vector3(0, M.gear_data.GEAR_DATA.sword.sh[0], 0).applyQuaternion(q).add(new T.Vector3(it[1], it[2], it[3]));
     return { g, d: new T.Vector3(0, 1, 0).applyQuaternion(q), n: new T.Vector3(0, 0, 1).applyQuaternion(q), x: new T.Vector3(1, 0, 0).applyQuaternion(q) }; }; // garde, fourreau, plat, garde en travers
   const h0 = swd(lay(sw, 0, '').hips[0]), h1 = swd(lay(sw, 0, '', pr).hips[0]), ht = swd(lay(sw, 0, '', pad({ over: 'tunic' })).hips[0]);
   assert(h0.g.x > 0.18 && Math.abs(h0.g.y - 0.085) < 0.01 && Math.abs(h0.g.z) < 0.06 && h0.d.y < -0.6 && h0.d.z < -0.5 && Math.abs(h0.n.x) > 0.95 && Math.abs(h0.x.x) < 0.1 && lay(sw, 0, '', p0).hips[0][1] === lay(sw, 0, '').hips[0][1],

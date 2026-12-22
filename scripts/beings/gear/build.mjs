@@ -2,14 +2,15 @@
 // case de texture : solides de l'établi (kit.mjs) -> normales par coin (arêtes vives gardées) -> nappes rangées dans la case carrée
 // de la fiche (les longues nappes sont coupées en bandes : une épée d'un mètre tient dans 192 texels) -> texture peinte texel par
 // texel (paint(c, P)) avec l'ombre de contact entre pièces (rayons courts, objet et fourreau chacun pour soi) -> sommets (position,
-// normale, UV dans la case, teinte 0 | 1) -> points nommés et mesures (extras du nœud). L'atlas et le .glb : pack.mjs.
+// normale, UV dans la case, teinte et métal : _TINT) -> points nommés et mesures (extras du nœud). L'atlas et le .glb : pack.mjs.
 // Le point peint c : { p [x, y, z], n [nx, ny, nz] (et x, y, z, nx, ny, nz), tag, mat, node 'arm' | 'sheath', part (rang du solide),
 //   ao (1 dégagé … 0 enfoui), edge (0 au plat … 1 sur une arête vive saillante, sur edgeW mètres), u, v (mètres dans la nappe :
 //   déroulé = u autour, v le long ; à plat = les deux axes du plan), s, t (0..1 autour et le long, nappes déroulées seulement) }.
 import { makeKit, V } from './kit.mjs';
 import * as PAINT from './paint.mjs';
 
-export const GUTTER = 2, PAD = 2, SIZES = [96, 128, 192, 256], FAMILIES = ['weapon', 'shield', 'tool', 'bag'], BUDGET = { weapon: 700, shield: 700, tool: 700, bag: 900 }, SHEATH_MAX = 300;
+export const GUTTER = 2, PAD = 2, SIZES = [96, 128, 192, 256], FAMILIES = ['weapon', 'shield', 'tool', 'bag'], BUDGET = { weapon: 800, shield: 800, tool: 520, bag: 1160 }, SHEATH_MAX = 300;
+const METALS = new Set(['steel', 'iron', 'bronze', 'brass', 'silver']); // sommet _TINT : bit 0 teinté par la matière de l'objet, bit 1 métal (brillant)
 const { add, sub, mul, dot, cross, len, norm, sstep } = V, cl = (x) => Math.max(-1, Math.min(1, x)), r4 = (v) => Math.round(v * 1e4) / 1e4;
 
 function shade(s) { // normales par coin, et par arête : saillie (0 plate ou rentrante … 1 fil de lame) lue par c.edge
@@ -104,7 +105,7 @@ function bake(solids, def, size) {
 
 function assemble(solids, node, size, tintOf) { // sommets uniques par (solide, point, normale, texel)
   const key = new Map(), pos = [], nor = [], uv = [], tint = [], tri = [], mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
-  for (const s of solids) { if (s.node !== node) continue; const tv = tintOf(s.tag) ? 1 : 0;
+  for (const s of solids) { if (s.node !== node) continue; const tv = tintOf(s) | (METALS.has(s.mat) ? 2 : 0);
     for (const t of s.tris) for (let j = 0; j < 3; j++) { const p = s.pos[t.v[j]], n = t.n[j], q = t.px[j], k = s.uid + ',' + t.v[j] + ',' + Math.round(n[0] * 127) + ',' + Math.round(n[1] * 127) + ',' + Math.round(n[2] * 127) + ',' + Math.round(q[0] * 32) + ',' + Math.round(q[1] * 32); let i = key.get(k);
       if (i === undefined) { i = pos.length / 3; key.set(k, i); pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]); uv.push(q[0] / size, q[1] / size); tint.push(tv); for (let a = 0; a < 3; a++) { if (p[a] < mn[a]) mn[a] = p[a]; if (p[a] > mx[a]) mx[a] = p[a]; } }
       tri.push(i); } }
@@ -129,7 +130,7 @@ export function buildItem(def) {
   const t0 = Date.now(), K = makeKit('arm'); def.parts(K); let KS = null; if (def.sheath) { KS = makeKit('sheath', K); def.sheath.parts(KS, K); }
   const solids = [...K.S, ...(KS ? KS.S : [])]; if (!K.S.length) bad('parts() n\'a rien fabriqué');
   solids.forEach((s, i) => { s.uid = i; if (!s.closed || !(s.vol > 0)) bad('solide « ' + s.tag + ' » (n° ' + i + ') ouvert ou retourné'); shade(s); });
-  const L = layout(solids, def.tex), tex = bake(solids, def, def.tex), tintOf = (tag) => (def.tint(tag) ? 1 : 0), arm = assemble(solids, 'arm', def.tex, tintOf), sheath = KS ? assemble(solids, 'sheath', def.tex, tintOf) : null;
+  const L = layout(solids, def.tex), tex = bake(solids, def, def.tex), tintOf = (q) => (def.tint(q.tag, q.mat) ? 1 : 0), arm = assemble(solids, 'arm', def.tex, tintOf), sheath = KS ? assemble(solids, 'sheath', def.tex, tintOf) : null;
   if (arm.tri.length / 3 > def.tris) bad(arm.tri.length / 3 + ' triangles pour un budget de ' + def.tris);
   if (sheath && sheath.tri.length / 3 > (def.sheath.tris || SHEATH_MAX)) bad('fourreau : ' + sheath.tri.length / 3 + ' triangles pour un budget de ' + (def.sheath.tris || SHEATH_MAX));
   // points nommés : règles automatiques, puis repères posés par les aides (K.mark), puis points(G) de la fiche

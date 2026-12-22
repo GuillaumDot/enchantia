@@ -138,12 +138,12 @@ export function makeKit(node = 'arm', from = null) {
   // Lame le long de +Y, de y0 (talon) à y1 (pointe) : largeur w sur Z (le tranchant du coup vers +Z), épaisseur t sur X.
   // section 'diamond' (losange), 'lens' (méplat), 'fuller' (gouttière : { w part de la largeur, d part de la demi-épaisseur, to part
   // de la longueur }), 'single' (un seul tranchant, dos épais côté -Z) ; taper : part de largeur perdue du talon à la naissance de
-  // la pointe ; tipLen : longueur de la pointe ; curve(f) : déport du milieu de la lame sur Z (sabre) ; widen(f) : largeur × (fauchon).
+  // la pointe ; tipLen : longueur de la pointe ; hold 'back' | 'edge' : le dos (couteau) ou le fil (scramasaxe) reste droit ; curve(f) : déport du milieu de la lame sur Z (sabre) ; widen(f) : largeur × (fauchon).
   K.blade = (o) => {
     const { y0, y1, w, t = 0.006, section = 'diamond', taper = 0.22, stations = 5, curve = null, widen = null, tag = 'blade', mat = 'steel' } = o, L = y1 - y0, tipLen = o.tipLen ?? Math.min(0.12, L * 0.14), ft = 1 - tipLen / L, fu = { w: 0.34, d: 0.55, to: 0.72, ...(o.fuller || {}) };
     const fs = []; for (let i = 0; i < stations; i++) fs.push(ft * i / (stations - 1)); if (section === 'fuller') { fs.push(fu.to - 0.06, fu.to + 0.02); fs.sort((a, b) => a - b); } fs.push(ft + (1 - ft) * 0.5, ft + (1 - ft) * 0.82);
     const F = [...new Set(fs.filter((f) => f >= 0 && f < 1).map((f) => +f.toFixed(4)))].sort((a, b) => a - b);
-    const wAt = (f) => w * (widen ? widen(f) : 1) * (f <= ft ? 1 - taper * f / ft : (1 - taper) * (1 - ((f - ft) / (1 - ft)) ** 1.8)), tAt = (f) => t * (1 - 0.3 * f) * (f <= ft ? 1 : 1 - 0.55 * (f - ft) / (1 - ft)), zc = (f) => (curve ? curve(f) : 0);
+    const wAt = (f) => w * (widen ? widen(f) : 1) * (f <= ft ? 1 - taper * f / ft : (1 - taper) * (1 - ((f - ft) / (1 - ft)) ** 1.8)), hs = o.hold === 'back' ? 0.5 : o.hold === 'edge' ? -0.5 : 0, tAt = (f) => t * (1 - 0.3 * f) * (f <= ft ? 1 : 1 - 0.55 * (f - ft) / (1 - ft)), zc = (f) => (curve ? curve(f) : 0) + hs * (wAt(f) - w);
     const ring = (f) => { const y = y0 + L * f, a = wAt(f) / 2, b = tAt(f) / 2, z = zc(f), P = (dz, dx) => [dx, y, z + dz];
       if (section === 'lens') return [P(a, 0), P(a * 0.4, b), P(-a * 0.4, b), P(-a, 0), P(-a * 0.4, -b), P(a * 0.4, -b)];
       if (section === 'single') return [P(a, 0), P(-a * 0.3, b), P(-a, b), P(-a, -b), P(-a * 0.3, -b)];
@@ -219,6 +219,17 @@ export function makeKit(node = 'arm', from = null) {
   // Cerclage qui coiffe le chant : r rayon des planches, w largeur prise sur chaque face, t surépaisseur, de z0 à z1 (dos et face au bord).
   K.rim = (o = {}) => { const { r = 0.376, w = 0.026, t = 0.004, z0 = 0.03, z1 = 0.05, seg = 24, tag = 'rim', mat = 'iron' } = o;
     return K.lathe([[r - w, z0 - t], [r + t, z0 - t], [r + t, z1 + t], [r - w, z1 + t]], { axis: [0, 0, 1], side: [1, 0, 0], seg, closed: true, uv: 'roll', crease: 50, tag, mat, ...o }); };
+  // Écu, pavois : coque cintrée autour de Y. ys : hauteurs du pied au sommet ; half(y) demi-largeur ; bow flèche du cintre au bord (m) ;
+  // th épaisseur ; z0 dos au milieu ; ridge(q, y) relief ajouté en face (q -1..1). Rend le solide ; K.info.shell sert au cerclage.
+  K.shell = (o) => { const { ys, half, bow = 0.05, th = 0.018, z0 = 0.03, n = 6, ridge = null, tag = 'planks', mat = 'wood' } = o, zAt = (x, w) => z0 - bow * (x / (o.wmax || 0.32)) ** 2;
+    const ring = (y) => { const w = half(y), F = [], B = []; for (let i = 0; i <= n; i++) { const q = i / n * 2 - 1; F.push([q * w, y, zAt(q * w) + th + (ridge ? ridge(q, y) : 0)]); B.push([-q * w, y, zAt(q * w)]); } return [...F, ...B]; };
+    K.info.shell = { zAt, half, th, ys }; return K.loft(ys.map(ring), { tag, mat, crease: 40, uv: 'planar', axis: [0, 0, 1], side: [1, 0, 0], ...o }); };
+  // Cerclage d'un écu : jonc r le long de son contour (à droite en montant, à gauche en descendant).
+  K.shellRim = (o = {}) => { const { r = 0.008, tag = 'rim', mat = 'steel', seg = 4 } = o, { zAt, half, th, ys } = K.info.shell, P = (x, y) => [x, y, zAt(x) + th / 2], R = [];
+    const top = ys[ys.length - 1], wt = half(top); for (const y of ys) if (half(y) > 0.01) R.push(P(half(y), y)); if (wt > 0.1) for (const q of [0.5, 0, -0.5]) R.push(P(q * wt, top)); for (const y of ys.slice().reverse()) if (half(y) > 0.01) R.push(P(-half(y), y)); if (half(ys[0]) <= 0.01) R.push(P(0, ys[0])); else if (half(ys[0]) > 0.1) for (const q of [-0.5, 0, 0.5]) R.push(P(q * half(ys[0]), ys[0]));
+    return K.tube(R, [r, r * 1.4 + th * 0.35], { section: 'rect', side: [1, 0, 0], perPoint: false, loop: true, mitre: true, crease: 50, tag, mat, ...o, r: undefined }); };
+  // Pique, clou : petit cône à seg pans planté en p vers d (vecteur), long de h, rayon r au pied.
+  K.spike = (p, d, h, r, o = {}) => K.lathe([[r, -r * 0.5], [r * 0.9, 0], [0, h]], { o: p, axis: d, seg: 4, crease: 20, uv: 'roll', tag: 'spike', mat: 'steel', ...o });
   // Umbo : calotte de rayon r et de hauteur h posée en z, avec sa collerette rivetée (flange).
   K.boss = (o = {}) => { const { r = 0.07, h = 0.045, flange = 0.022, z = 0.06, seg = 10, tag = 'boss', mat = 'iron' } = o, c = o.c || [0, 0];
     return K.lathe([[r + flange, z - 0.004], [r + flange, z + 0.004], [r * 1.02, z + 0.006], [r * 0.93, z + h * 0.5], [r * 0.6, z + h * 0.88], [0, z + h]], { o: [c[0], c[1], 0], axis: [0, 0, 1], side: [1, 0, 0], seg, crease: 55, tag, mat, ...o }); };

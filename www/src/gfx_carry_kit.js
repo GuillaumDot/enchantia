@@ -6,6 +6,7 @@
 // tout ce qu'un os porte en une seule géométrie (un appel de dessin par os), gardée en cache par empreinte.
 import * as THREE from '../vendor/three.module.min.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
+import { gearPack } from './gear_pack.js'; // les objets modelés ; ici, les volumes simples qui les remplacent tant que le fichier n'est pas arrivé
 
 const G = {}, BAKED = new Map(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _sc = new THREE.Vector3(), _c = new THREE.Color(), _nm = new THREE.Matrix3();
 let MATS = null;
@@ -13,8 +14,8 @@ export const KC = Object.freeze({ wood: 0x4e3e2e, dark: 0x2a2018, leather: 0x4a3
 export const METAL = Object.freeze({ wood: 0x8a6a42, bronze: 0xb07a3c, iron: 0x80848a, steel: 0xa2a8b0, silver: 0xccd0d8, starsteel: 0x90aee0 });
 
 export function kitMats() {
-  return MATS || (MATS = [patchDarkDioramaMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }), { rimLight: true }),
-    patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.65 }), { rimLight: true })]);
+  return MATS || (MATS = [patchDarkDioramaMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, map: gearPack.map }), { rimLight: true }),
+    patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, map: gearPack.map, roughness: 0.4, metalness: 0.65 }), { rimLight: true })]);
 }
 const geo = (k, f) => G[k] || (G[k] = f());
 export const BOX = () => geo('b', () => new THREE.BoxGeometry(1, 1, 1));
@@ -34,12 +35,14 @@ export function place(out, L, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) {
   return out;
 }
 
-// Fusion : une géométrie, deux groupes (0 cuir/bois, 1 métal), ombrage vertical léger. Cache par clé (borné).
+// Fusion : une géométrie, deux groupes (0 cuir/bois, 1 métal), ombrage vertical léger. Cache par clé (borné). Un volume simple prend le
+// coin blanc de l'atlas (uv 1, 1) : seule sa couleur compte ; un objet modelé (geo.userData.atlas) garde ses uv.
+gearPack.on(() => BAKED.clear());
 export function bakeKit(key, L) {
   let g = BAKED.get(key); if (g) return g;
   L.sort((a, b) => a[3] - b[3]);
   let nv = 0, ni = 0; for (const p of L) { nv += p[0].attributes.position.count; ni += p[0].index.count; }
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), uv = new Float32Array(nv * 2).fill(1), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   g = new THREE.BufferGeometry(); let v = 0, i = 0, g0 = 0, cur = L.length ? L[0][3] : 0, y0 = 1e9, y1 = -1e9;
   for (const p of L) {
     if (p[3] !== cur) { g.addGroup(g0, i - g0, cur); g0 = i; cur = p[3]; }
@@ -49,12 +52,13 @@ export function bakeKit(key, L) {
       _v.fromBufferAttribute(s.attributes.normal, j).applyMatrix3(_nm).normalize(); nor[(v + j) * 3] = _v.x; nor[(v + j) * 3 + 1] = _v.y; nor[(v + j) * 3 + 2] = _v.z;
       col[(v + j) * 3] = _c.r; col[(v + j) * 3 + 1] = _c.g; col[(v + j) * 3 + 2] = _c.b;
     }
+    if (s.userData.atlas) uv.set(s.attributes.uv.array, v * 2);
     for (let j = 0; j < s.index.count; j++) idx[i++] = s.index.array[j] + v;
     v += n;
   }
   g.addGroup(g0, i - g0, cur);
   for (let j = 0; j < nv; j++) { const k = 0.82 + 0.18 * Math.min(1, Math.max(0, (pos[j * 3 + 1] - y0) / (y1 - y0 || 1))); col[j * 3] *= k; col[j * 3 + 1] *= k; col[j * 3 + 2] *= k; }
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
   if (BAKED.size > 160) { for (const [k, o] of BAKED) { BAKED.delete(k); o.dispose(); if (BAKED.size <= 100) break; } }
   BAKED.set(key, g); return g;
@@ -109,5 +113,12 @@ const W = {
   }
 };
 // Pièces d'une arme (repère local). kind : base d'arme ; o : { met, wood, sh (au fourreau), empty (fourreau vide), paint, bolt }.
-export function armParts(kind, o = {}) { const L = [], f = W[kind] || W.mace; f(L, o); return L; }
-armParts.has = (k) => !!W[k];
+// L'objet modelé d'abord, tourné dans le repère du kit : tranchant vers +X (il est vers +Z dans gear_pack) ; boucliers, arcs, arbalète et
+// carquois ont déjà la bonne face. La fronde rangée est sa forme repliée.
+const FACE = /^(shield|buckler|kite|pavise|bow|longbow|crossbow|quiver)/;
+export function armParts(kind, o = {}) {
+  const p = gearPack(kind === 'quiver' && o.bolt ? 'quiver_bolt' : kind, { met: o.met, wood: o.wood, sheath: o.empty || kind === 'sling' ? 2 : o.sh ? 1 : 0 });
+  if (p) return FACE.test(kind) ? p : place([], p, 0, 0, 0, 0, Math.PI / 2, 0);
+  const L = [], f = W[kind] || W.mace; f(L, o); return L;
+}
+armParts.has = (k) => !!W[k] || gearPack.has(k);
