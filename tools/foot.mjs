@@ -9,15 +9,18 @@
 // Par clé : [x0, x1, z0, z1, top, fill, seat, mask] en m, repère du modèle (façade +Z, pied à Y = 0) : boîte de la tranche, hauteur
 // du modèle, part de la boîte vraiment pleine (rond ≈ 0,78), dessus plat le plus large entre 0,3 et 1,1 m (assise ; 0 : aucun), et
 // la carte de ce qui est plein en carreaux de MASK m (hexadécimal, ligne par ligne de z0 à z1, bit de poids faible = x0).
-// Bâtiments, murs et remparts n'y sont pas : ils restent posés par cases entières (town_solid.js).
+// Tout le décor y est : objets, meubles, bâtiments, murs, troncs (le feuillage et la toile n'arrêtent personne). shape_data.js, à côté :
+// ce qui se grimpe et s'aborde (lu par shape.js).
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
+import crypto from 'crypto';
 import { ROOT, www } from './lib/repo.mjs';
 import { glb, tris, socks } from './lib/glb.mjs';
 
 const LO = 0.12, HI = 1.8, CELL = 0.04, argv = process.argv.slice(2), has = (k) => argv.includes(k), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const DIR = path.join(www(), 'models'), OUT = path.join(ROOT, 'www', 'src', 'foot_data.js');
-const SKIP = /^(beast_|human_|hm_|wpn_|armor_|prost_|ambient_|crop_|corpse_|tree_|bush_|fern_|grass_|reeds_|bldg_|house_|tavern_|stilt_|castle_|watchtower|palisade|wall_|roof|cave_|archway|bridge_|throne|prop_door|prop_portcullis|prop_reeds_|prop_wetland_|prop_water_lil|prop_field_)/, MASK = 0.2; // êtres, pièces portées, végétation (gfx_flora a ses bosses)
+const SKIP = /^(beast_|human_|hm_|wpn_|armor_|prost_|ambient_|corpse_|crop_)/, MASK = 0.2; // êtres, pièces portées, cultures (on marche dedans)
 
 function clip(poly, y, keepAbove) { // Sutherland-Hodgman contre le plan horizontal y
   const out = [], inS = (p) => (keepAbove ? p[1] >= y : p[1] <= y);
@@ -39,7 +42,7 @@ function raster(poly, M, x0, z0, nx, nz) { // remplit les carreaux couverts par 
 const polyArea = (p) => { let s = 0; for (let k = 0; k < p.length; k++) { const a = p[k], b = p[(k + 1) % p.length]; s += a[0] * b[2] - b[0] * a[2]; } return s / 2; };
 
 export function measure(file) {
-  const T = tris(glb(file)); if (!T.length) return null;
+  const T = tris(glb(file)).filter((t) => !t.soft); if (!T.length) return null; // feuillage et toile ne retiennent personne
   let top = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const t of T) for (const p of t) { top = Math.max(top, p[1]); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
   const nx = Math.ceil((x1 - x0) / CELL) + 1, nz = Math.ceil((z1 - z0) / CELL) + 1, M = new Uint8Array(nx * nz), hi = Math.min(HI, top);
@@ -96,8 +99,12 @@ export function climb(file) {
   });
   return { top, perch: r2(perch), mat: MATS.find((q) => q[1].test(mat))[0], sides, so };
 }
+// Mesures gardées par contenu (dossier temporaire) : un modèle inchangé ne se remesure pas ; --fresh les refait toutes.
+const SELF = crypto.createHash('md5').update(fs.readFileSync(new URL(import.meta.url))).digest('hex').slice(0, 8), CACHE = path.join(os.tmpdir(), `enchantia-foot-${SELF}.json`);
+let KEPT = {}; try { if (!has('--fresh')) KEPT = JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch { KEPT = {}; }
+const kept = (what, k, fn) => { const f = path.join(DIR, k + '.glb'), h = what + crypto.createHash('md5').update(fs.readFileSync(f)).digest('hex'); if (!(h in KEPT)) KEPT[h] = fn(f) ?? null; return KEPT[h]; };
 function shapes() { // toutes les clés du décor, bâtiments, murs et arbres compris
-  const S = {}; for (const k of fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/_lod1\.glb$/.test(f)).map((f) => f.slice(0, -4)).filter((k) => !DECOR.test(k)).sort()) { const c = climb(path.join(DIR, k + '.glb')); if (c) S[k] = c; }
+  const S = {}; for (const k of fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/_lod1\.glb$/.test(f)).map((f) => f.slice(0, -4)).filter((k) => !DECOR.test(k)).sort()) { const c = kept('c', k, climb); if (c) S[k] = c; }
   return S;
 }
 function shapeText(S) {
@@ -109,7 +116,7 @@ function shapeText(S) {
 }
 function all() {
   const keys = fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/_lod1\.glb$/.test(f)).map((f) => f.slice(0, -4)).filter((k) => !SKIP.test(k)).sort(), F = {};
-  for (const k of keys) { const m = measure(path.join(DIR, k + '.glb')); if (m) F[k] = [...[...m.box, m.top, m.fill, m.seat].map(r2), m.mask]; }
+  for (const k of keys) { const m = kept('f', k, (f) => { const q = measure(f); return q && { box: q.box, top: q.top, fill: q.fill, seat: q.seat, mask: q.mask }; }); if (m) F[k] = [...[...m.box, m.top, m.fill, m.seat].map(r2), m.mask]; }
   return F;
 }
 function text(F) {
@@ -127,7 +134,7 @@ if (opt('--show')) {
   if (has('--map')) for (let j = 0; j < m.nz; j += 2) { let l = ''; for (let i = 0; i < m.nx; i += 2) l += m.M[j * m.nx + i] ? '#' : '.'; console.log(l); }
   if (has('--climb')) { const c = climb(path.join(DIR, k + '.glb')); console.log(`  matière ${c.mat}, perchoir ${c.perch || 'aucun'}, abords ${JSON.stringify(c.so)}`); c.sides.forEach((q, i) => console.log(`  côté ${['+X', '-X', '+Z', '-Z'][i]} : écart max ${q.gap} m ; prises à ${q.L.join(' ')}`)); }
 } else {
-  const t = text(all()), OUT2 = path.join(ROOT, 'www', 'src', 'shape_data.js'), t2 = shapeText(shapes());
+  const t = text(all()), OUT2 = path.join(ROOT, 'www', 'src', 'shape_data.js'), t2 = shapeText(shapes()); fs.writeFileSync(CACHE, JSON.stringify(KEPT));
   if (has('--check')) { const ok = fs.existsSync(OUT) && fs.readFileSync(OUT, 'utf8') === t, ok2 = fs.existsSync(OUT2) && fs.readFileSync(OUT2, 'utf8') === t2; console.log(ok && ok2 ? 'foot_data.js et shape_data.js à jour' : `${ok ? 'shape_data.js' : 'foot_data.js'} à refaire : node tools/foot.mjs`); process.exit(ok && ok2 ? 0 : 1); }
   fs.writeFileSync(OUT, t); console.log(`${OUT} : ${t.split('\n').length - 1} lignes`);
   fs.writeFileSync(OUT2, t2); console.log(`${OUT2} : ${t2.split('\n').length - 1} lignes`);
