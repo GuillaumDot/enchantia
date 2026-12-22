@@ -23,7 +23,7 @@ import { noteMethod, adaptOf, ADAPT } from './ward_adapt.js';
 import { stepCheckpoint } from './gate_rule.js';
 import { stepLookout } from './lookout.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, O = {}, T = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, HIDE = [0, 3, 4], POP = 16;
+const FL = MATH_CAPS.FLAGS, N = {}, O = {}, T = {}, P = {}, F = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, HIDE = [0, 3, 4], POP = 16;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const awake = (n) => (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.DEAD)) === FL.ALIVE;
 
@@ -77,12 +77,19 @@ function rouse(s, id, tg, what) {
   }
 }
 
+// L'ennemi contourne les murs : la place du danger (a = [x, y, qui]) suit celui qui a fait sonner, ou un autre s'il est mort ou nettement plus loin.
+function follow(s, a, tg, q, t) {
+  if (!a) return; const x = q.gridX, y = q.gridY;
+  if (a[2] !== tg) { const o = getNpc(s, a[2], F), far = (n) => Math.hypot(n.gridX - t.x, n.gridY - t.y); if (o.bitFlags & FL.ALIVE && far(o) < far(q) + 8) return; a[2] = tg; }
+  if (Math.max(Math.abs(x - a[0]), Math.abs(y - a[1])) >= 3) { a[0] = x; a[1] = y; }
+}
+
 // L'alerte au lieu id, donnée par le guetteur by contre tg. Retourne vrai si elle est nouvelle (sinon : prolongée).
 export function raiseAlarm(s, id, by, tg, what) {
   const W = wd(s), fresh = !(W.al[id] > s.tick), w = wardOf(s, id);
   W.al[id] = s.tick + WARD.alarmT; if (w.bar) W.bar[id] = s.tick + WARD.barT;
-  if (!fresh) return false;
-  raiseWard(s, id); const q = getNpc(s, tg, T); (W.at || (W.at = {}))[id] = [q.gridX, q.gridY]; // où est le danger : le rempart y court (ward_wall.js)
+  const q = getNpc(s, tg, T), A = W.at || (W.at = {}); if (!fresh) { follow(s, A[id], tg, q, placeById(id)); return false; }
+  raiseWard(s, id); A[id] = [q.gridX, q.gridY, tg]; // où est le danger : le rempart y court (ward_wall.js)
   s.events.push({ t: 'ward', k: 'alarm', p: id, idx: by, tg, what, x: q.gridX, y: q.gridY, horn: w.u >= 3 || w.kind === 'hamlet', tick: s.tick });
   rouse(s, id, tg, what);
   return true;

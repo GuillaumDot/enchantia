@@ -51,7 +51,7 @@ export function goUp(s, i, id, post) {
 export function goDown(s, i, fall = false) {
   const W = s.wd, u = W && W.up[i]; if (!u) return false;
   const n = getNpc(s, i, N), P = postsOf(s, u.p);
-  let bx = u.bx, by = u.by; if (u.k >= 0 && !fall && !u.out) { const q = accessNear(P, u.k); if (q) { bx = q.x; by = q.y; } } // l'escalier le plus proche de là où il est
+  let bx = u.bx, by = u.by; if (u.k >= 0 && !fall && !u.out) { const q = accessNear(P, u.k); if (q) { bx = u.bx = q.x; by = u.by = q.y; } } // l'escalier le plus proche de là où il est ; le corps (rampart_fx.leave) prend le même
   if (bx === undefined || fall) { let bd = 1e9; for (const q of P.posts) if (q.x !== undefined && q.k !== 'gate') { const d = (q.x - n.gridX) ** 2 + (q.y - n.gridY) ** 2; if (d < bd) { bd = d; bx = q.x; by = q.y; } } }
   if (bx === undefined) { bx = n.gridX; by = n.gridY + 1; }
   delete W.up[i]; W.n = Math.max(0, W.n - 1);
