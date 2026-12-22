@@ -16,6 +16,10 @@ export const TALK_CLIPS = {
   talk_close: { d: 5.6, loop: 1, in: 0.4, out: 0.4, k: K(`0|uaL:-.12,-.5,.06 faL:-1.3 uaR:-.14,-.55,.06 faR:-1.35 ch:.05 hd:.06;.8|uaR:-.24,-.1,.1 faR:-1.5 haR:-.25 ch:.04,.04 hd:.02,-.04;1.4|uaR:-.2,-.2,.08 faR:-1.3 haR:-.1 hd:.08;
     2.2|uaL:-.12,-.5,.06 faL:-1.3 uaR:-.14,-.55,.06 faR:-1.35 ch:.06 hd:.09,.05;3.2|uaL:-.22,-.12,.1 faL:-1.5 haL:-.25 ch:.04,-.04 hd:.02,.05;3.8|uaL:-.18,-.22,.08 faL:-1.3 haL:-.1 hd:.08;
     4.6|uaL:-.12,-.5,.06 faL:-1.3 haL:0 uaR:-.14,-.55,.06 faR:-1.35 haR:0 ch:.06 hd:.06,-.05`) },
+  // Houe, bâton, marteau ou lame dans la main droite : elle ne lâche rien, la gauche parle ; à l'écoute, la tête seule
+  talk_tool: { d: 5.8, loop: 1, in: 0.4, out: 0.4, k: K(`0|uaL:-.18,-.1,.12 faL:-1.25 haL:-.1 ch:0 hd:.02;.7|uaL:-.58,.12,.18 faL:-1.35 haL:-.32 ch:.02,.06 hd:.05,-.05;1.2|uaL:-.52,.04,.16 faL:-1 haL:-.12 hd:-.03,-.02;
+    1.9|uaL:-.54,.26,.2 faL:-1.28 haL:-.35 hd:.05,.03,-.05;2.9|uaL:-.16,-.1,.1 faL:-1.15 haL:0 ch:-.02 hd:-.03,-.05;3.9|uaL:-.42,-.26,.1 faL:-1.7 haL:.1 ch:.02,-.04 hd:.05,.04;4.5|uaL:-.44,-.16,.12 faL:-1.3 hd:-.02`) },
+  listen_tool: { d: 6, loop: 1, in: 0.4, out: 0.4, k: '0|hd:.02,0,.12 ch:.03;2|hd:.03,.04,.13;2.35|hd:.14,.04,.11;2.7|hd:.02,.03,.12;4.4|hd:.04,-.04,.09 ch:.02' },
   // Écouter : la tête penchée vers celui qui parle, un petit oui de loin en loin
   listen: { d: 6.4, loop: 1, in: 0.4, out: 0.4, k: K(`0|uaL:-.1,-.62,.06 faL:-1.02 uaR:-.12,-.66,.08 faR:-1.1 haR:.15 ch:.04 hd:.02,0,.13;2.2|hd:.03,.04,.14 ch:.05;2.55|hd:.14,.04,.12;2.9|hd:.02,.03,.13;3.2|uaL:-.12,-.62,.06 faL:-1.05 uaR:-.14,-.66,.08 faR:-1.13;
     4.6|hd:.04,-.04,.1 ch:.03`) },

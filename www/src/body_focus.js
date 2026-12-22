@@ -50,7 +50,7 @@ const NOLO = { nolo: true }, upright = (m) => !TASK_EYES.test(m.userData.act || 
 chatLook.say = (A, text, tone, h) => { // le geste d'une phrase ; rend le nom joué, ou null
   const u = A && A.userData, R = u && u.rig, F = R && R.flow; if (!F || u.beast || u.fight) return null;
   const a = F.act; if (a && !a.out && (a.then || a.lock || a.W || a.keep)) return null; // un passage (s'asseoir, se relever), un coup, un salut ne se coupent pas
-  const g = speechGesture(text, tone || '', h >>> 0, u.spG), f = g ? fitGesture(g, u.act, u.spd > 0.3) : null;
+  const g = speechGesture(text, tone || '', h >>> 0, u.spG), f = g ? fitGesture(g, u.act, u.spd > 0.3, fitGesture.held(u)) : null;
   if (!f || !R.has(f.g)) return null;
   u.spG = g; R.play(A, f.g, undefined, f.nolo ? NOLO : undefined); return f.g;
 };

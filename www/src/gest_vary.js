@@ -35,7 +35,9 @@ const TEMPER = { wary: 'look_back', dreamy: 'gaze_up', hot: 'tap_foot', jolly: '
 // name : geste demandé ; u : userData du corps (u.bear, u.vk compteur) ; has(n) : clip présent. Rend le nom à jouer.
 export function varyOf(name, u, has) {
   const b = u && u.bear; if (!b) return name;
-  let v = BY[name] ? BY[name](b) : null;
+  if (name.endsWith('@l')) return left(name.slice(0, -2), b, has); // demandé de la main gauche (la droite est prise, hands_free.js)
+  const t0 = u.look && u.look.tool, tool = (name === 'talk' || name === 'listen') && (u.armed > 0 || (t0 && t0 !== 'lantern') ? name + '_tool' : t0 ? name : ''); // houe, bâton en main : l'autre main parle (lanterne à gauche : « talk », de la droite)
+  let v = tool || (BY[name] ? BY[name](b) : null);
   if (!v && FIDGET.test(name)) {
     const k = (u.vk = ((u.vk | 0) + 1) & 1023), L = PROF[b.prof], t = TEMPER[b.tmp] && b.prof !== 'old' ? TEMPER[b.tmp] : null; // le vieux ne sautille pas
     const pick = ((k + ((b.sd * 97) | 0)) >>> 0) % 4; // une fois sur deux le sien, une fois sur quatre son tempérament
@@ -57,5 +59,9 @@ function handed(name, b, has) {
   if (!MIR) cat();
   const f = (b.hand === 'l' && MIR.has(name) ? 'l' : '') + (b.amp && AMPL.has(name) ? b.amp : '');
   return f && has(name + '@' + f) ? name + '@' + f : name;
+}
+function left(q, b, has) { // sa façon à lui, de cette main-là
+  if (!MIR) cat();
+  const v = BY[q] ? BY[q](b) : null, m = (v && MIR.has(v) && has(v + '@l') ? v : q) + '@l'; return b.amp && AMPL.has(m.slice(0, -2)) && has(m + b.amp) ? m + b.amp : m;
 }
 varyOf.handed = handed; // aide des tests : la main et l'ampleur seules
