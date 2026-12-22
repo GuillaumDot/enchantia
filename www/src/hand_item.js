@@ -60,7 +60,7 @@ function pose(S, m, c, h) {
   const dn = S.dn >= 0 ? sm(clamp(S.dn / ITEM.down)) : 0; let x = 0, y, z;
   if (S.k === 'pail') { const P = m.worldToLocal(vH.copy(h)); x = P.x; z = P.z + 0.02; y = P.y - 0.07; y += (0.41 - y) * dn; }
   else if (S.k === 'log' || S.k === 'pour') {
-    const l = handL(m.userData.rig), P = m.worldToLocal(vH.copy(h)); if (l) P.add(m.worldToLocal(l.getWorldPosition(vL))).multiplyScalar(0.5); else P.x = 0; x = P.x; y = P.y; z = P.z + (S.k === 'log' ? 0.02 : 0.05);
+    const l = handL(m.userData.rig), P = m.worldToLocal(vH.copy(h)); if (l) { m.worldToLocal(l.getWorldPosition(vL)); o.rotation.y = Math.atan2(P.z - vL.z, vL.x - P.x); P.add(vL).multiplyScalar(0.5); } else P.x = 0; x = P.x; y = P.y; z = P.z + (S.k === 'log' ? 0.02 : 0.05);
     const e = S.k === 'pour' && m.userData.rig.flow.stance; if (e) o.rotation.x = 0.95 * sm(clamp(e.t < 1.6 ? e.t / 0.8 : (2.4 - e.t) / 0.7)); // le sac bascule avec les bras
   } else if (S.k === 'sack') { x = C.x - 0.25; y = C.y + 0.23; z = C.z - 0.02; o.rotation.z = 0.06; }
   else { z = C.z + 0.27 + Z.d / 2 + 0.1 * dn; x = C.x; const y0 = C.y + Z.hy; y = y0 + (Z.h / 2 + 0.02 - y0) * dn; }
