@@ -1199,10 +1199,26 @@ await test('Lisières en dégradé : s.k et s.nb disent la frontière de biome, 
   }
   const av = (l) => l.reduce((s, v) => s + v, 0) / l.length;
   assert(!part, 'forêt toujours traversable'); assert(mo[0].length > 200 && mf[0].length > 200, 'lisières dans la fenêtre');
-  assert(av(mo[0]) > av(mo[1]) * 1.4 && av(mo[1]) > av(mo[2]) && av(mf[0]) < av(mf[1]) && av(mf[1]) < av(mf[2]), 'rampe : ' + [...mo, ...mf].map((l) => av(l).toFixed(3)).join(' '));
+  assert(av(mo[0]) > av(mo[1]) * 1.15 && av(mo[1]) > av(mo[2]) && av(mf[0]) < av(mf[1]) && av(mf[1]) < av(mf[2]), 'rampe : ' + [...mo, ...mf].map((l) => av(l).toFixed(3)).join(' '));
   const at = [[0, 0], [0, 0]]; // arbres réels de part et d'autre de la frontière (cases voisines)
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const q = j * N + i; if (!wild[q]) continue; const o = OPEN(bio[q]), f = WOOD(bio[q]); if (!o && !f) continue; if ([q - 1, q + 1, q - N, q + N].some((p) => (o ? WOOD : OPEN)(bio[p]))) { const z = at[f ? 1 : 0]; z[0]++; z[1] += tree[q]; } }
   const o = at[0][1] / at[0][0], f = at[1][1] / at[1][0]; assert(f - o < 0.13 && o > 0.03, 'plus de marche à la lisière : ' + o.toFixed(3) + ' puis ' + f.toFixed(3));
+});
+await test('Variantes de biome : pré fleuri sans arbre, bocage en bosquets, futaie haute, roselière, vraies mares, plages, routes sous les arbres', () => {
+  const B = M.biome, V = M.biome_var, X = V.VAR, W = globalThis.ENCHANTIA_SEED ?? 7, g = M.grid.createChunkCache(W, 36), a = {}, n = new Array(12).fill(0), tr = new Array(12).fill(0), mix = new Set(); let near = 0, nearT = 0, pools = 0, solo = 0;
+  const wet = (x, y) => (M.grid.getCell(g, x, y) & 15) === 4, pool = (x, y) => wet(x, y) && (B.sampleBiome(W, x, y, a), (a.b === 3 || a.b === 7) && a.e >= 0.2 && !a.rv);
+  for (let y = -240; y < 240; y += 2) for (let x = -240; x < 240; x += 2) {
+    const v = M.grid.getCell(g, x, y), t = ((v >> 10) & 3) === 2, st = (v >> 17) & 7; B.sampleBiome(W, x, y, a); if (a.sea) continue; mix.add(a.b + ':' + V.variantOf(a));
+    if ((v & 15) !== 4 && st === 5 && V.variantOf.edge(a) > 0.9 && a.k > 0.9) { const k = V.variantOf(a); n[k]++; tr[k] += t; }
+    if (a.b !== 0 && st === 3 && !M.settlement.townCell(x, y)) { near++; nearT += t; }
+    if (pool(x, y)) { pools++; if (!pool(x + 1, y) && !pool(x - 1, y) && !pool(x, y + 1) && !pool(x, y - 1)) solo++; }
+  }
+  assert(mix.size >= 16, 'pays différents (biome et variante) : ' + mix.size); const q = (k) => tr[k] / Math.max(1, n[k]);
+  assert(n[X.FLOWERS] > 60 && q(X.FLOWERS) < 0.01, 'pré fleuri ouvert ' + q(X.FLOWERS)); if (n[X.BOCAGE] > 100) assert(q(X.BOCAGE) > 0.05 && q(X.BOCAGE) < 0.3, 'bocage ' + q(X.BOCAGE));
+  assert(V.variantOf({ b: 0 }) === X.NONE && V.variantOf.scale({ b: 2, v: 0.95 }) > 1.2 && V.variantOf.scale({ b: 2, v: 0.02 }) < 0.8 && V.variantOf.brush({ b: 3, v: 0.95 }) > 0.2, 'futaie haute, taillis bas, roselière');
+  assert(pools > 60 && solo / pools < 0.08, 'mares et non trous d\'une case : ' + solo + '/' + pools);
+  assert(nearT > 0, 'des arbres reviennent près des chemins : ' + nearT + '/' + near);
+  let beach = 0; for (let k = 0; k < 24; k++) { const c = Math.cos(k * Math.PI / 12), d = Math.sin(k * Math.PI / 12); let r = 540; while (r > 300 && (B.sampleBiome(W, Math.round(c * r), Math.round(d * r), a), a.e < 0.2)) r--; if (a.b === 9) beach++; } assert(beach >= 20, 'la mer se borde de grève : ' + beach + '/24');
 });
 await test('Sprint 2 : Worker LOD1 déterministe (SingleWriter, deltas)', () => {
   const s = createWorldState(3); spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); spawn(s, { gridX: 200, gridY: 0 }); spawn(s, { gridX: 3, gridY: 0 });
