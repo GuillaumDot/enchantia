@@ -9,9 +9,10 @@ import { groundSmooth } from './loco.js';
 import { bodyRadius } from './body_col.js';
 import { playAction } from './anim3d.js';
 import { flowPlay } from './anim_flow.js';
+import { BUMP, clearSpot } from './bumps.js';
 import { poseOf } from './anim_graph.js';
 
-const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, B = { x: 0, y: 0, z: 0, yaw: 0, spd: 0, gy: 0 }, CHAIR = 'chair';
+const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, B = { x: 0, y: 0, z: 0, yaw: 0, spd: 0, gy: 0 }, CHAIR = 'chair', CL = [0, 0];
 const flow = (u) => (u.rig && u.rig.flow) || null;
 
 function drop(G, m) { // rendu à sa marche
@@ -43,6 +44,11 @@ sitHold.hid = (G, m, key) => {
   if (S && S.ph === 'on' && S.key === key && (!u.seat || u.seat === S.P)) { u.seat = S.P; G.drv.add(m); G.held.add(m); return 1; }
   if (S) drop(G, m); return 0;
 };
+// Où il se retrouve debout : hors des boîtes dures (une caisse contre le banc), sinon la marche l'en éjecterait d'un coup en le reprenant.
+function standAt(ctx, m, S) {
+  const A = S.A, B = ctx.hmap && ctx.hmap.bumps, r = Math.min(BUMP.reg, bodyRadius.fromMesh(m) + 0.02); if (!B) return;
+  clearSpot.hard(B, A.x, A.z, 2 * A.x - S.R.x, 2 * A.z - S.R.z, r, CL); if (Math.hypot(CL[0] - A.x, CL[1] - A.z) < 0.9) { A.x = CL[0]; A.z = CL[1]; }
+}
 const ground = (ctx, R, y) => (ctx.hmap ? groundSmooth(ctx.hmap, R.fx, R.fz) : y);
 
 function step(ctx, s, G, m, S, want, dt) {
@@ -56,7 +62,7 @@ function step(ctx, s, G, m, S, want, dt) {
   if (u.spot === S.sp) u.spot = null;
   u.seat = S.P; u.faceT = undefined; G.drv.add(m); G.held.add(m); u.lift = R.lie && R.hi ? 0.5 : 0; // u.lift : couché en hauteur (anim_graph : sleep_bed, sur le dos)
   if (ph === 'out') {
-    if (S.ev) { const far = Math.hypot((s.dv.getInt16(S.i * 64 + 4, true)) * CM - S.A.x, (s.dv.getInt16(S.i * 64 + 6, true)) * CM - S.A.z) > 1.2; S.rate = far ? 1.25 : 1; play(m, far ? 'walk' : 'idle'); } // il a où aller : il se lève plus vite
+    if (S.ev) { standAt(ctx, m, S); const far = Math.hypot((s.dv.getInt16(S.i * 64 + 4, true)) * CM - S.A.x, (s.dv.getInt16(S.i * 64 + 6, true)) * CM - S.A.z) > 1.2; S.rate = far ? 1.25 : 1; play(m, far ? 'walk' : 'idle'); } // il a où aller : il se lève plus vite
     u.act = 'idle'; return 1;
   }
   const was = u.act, c = R.lie ? 'sleep_curled' : poseOf(was) === CHAIR ? was : sitClip(S.act, S.slot);
