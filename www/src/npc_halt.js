@@ -25,14 +25,14 @@ const FL = MATH_CAPS.FLAGS, A = {}, B = {}, P = {};
 const OFF = FL.PLAYER | FL.BEAST | FL.HOSTILE | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS | FL.GHOST | FL.ASLEEP;
 const NO = /^(sleep|mourn|busy|haul|tend|rally|shelter|rest|hide|drill)$/, URGENT = /^(eat|heal|nurse)$/, CHAT = /^(cross|meet|spat|memo_told)$/, REST = /^(cross|memo_told)$/;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
-const live = (s, r) => (r && r.halt && r.halt.t > s.tick ? r.halt : null);
+const live = (s, r) => (r && r.halt && r.halt.t > s.tick ? r.halt : null), told = (s, i) => !!(s.rt && s.rt[i] && (s.rt[i].hsay | 0) > s.tick); // il vient de parler au héros, il attend sa réponse (npc_meet.js)
 
 // i peut-il s'arrêter pour parler ? Rend son état de routine, ou null.
 function ready(s, i, n, why, loud) {
   const r = s.rt && s.rt[i], e = s.ext[i] || {}, T = s._tc && s._tc.get(i);
   if (!r || r.in || s.tick - r.seen > 5 || NO.test(r.act || '') || !(n.bitFlags & FL.ALIVE) || n.bitFlags & OFF || reactOf(s, i)) return null;
   if (e.follow || e.tamed || e.go || e.cart !== undefined || (s.th && s.th[i] && s.th[i].st) || (s.eco && s.eco[i]) || (s.up && s.up.on[i]) || (s.wd && s.wd.up[i] !== undefined)) return null;
-  if ((s.arrest && s.arrest.by === i) || (T && T.open) || (s._mt && s._mt.who === i)) return null; // il arrête quelqu'un, parle avec le héros, ou va le trouver
+  if (told(s, i) || (s.arrest && s.arrest.by === i) || (T && T.open) || (s._mt && s._mt.who === i)) return null; // il arrête quelqu'un, parle avec le héros, ou va le trouver
   if ((!loud && REST.test(why) && (r.hr | 0) > s.tick) || (CHAT.test(why) && why !== 'spat' && s.mind && s.mind[i] && URGENT.test(s.mind[i].k))) return null; // il vient de causer (le héros ne l'entend pas), ou il court à plus pressé
   return r;
 }
@@ -131,8 +131,8 @@ function stage(s, c, late) { // une paire : halte, puis ses répliques à la sui
   const me = s.playerIdx, Q = (s._mt && s._mt.q) || [], find = (l) => Q.find((q) => q.i === l[0] && q.to === undefined && q.text === l[2]);
   if (c.a === me || c.b === me) { for (const l of c.L) { const q = find(l); if (q) { q.to = l[1]; if (l[3]) q.g = l[3]; if (l[4].t === 'spat') l[4].at = q.t; } } return false; }
   const p = getNpc(s, me, P), na = getNpc(s, c.a, A), nb = getNpc(s, c.b, B); if (Math.min(cheb(na, p), cheb(nb, p)) > HALT.near) return false;
-  const d = cheb(na, nb), wall = walled(s, c.a, c.b, na, nb), say = MEET.reply, rival = c.why === 'cross' && bondOf(s, c.a, c.b) === 'rival';
-  if (wall) { for (const l of c.L) { const q = find(l); if (q) Q.splice(Q.indexOf(q), 1); if (l[4].t === 'spat') l[4].at = s.tick; } return false; } // on ne cause pas à travers un mur
+  const d = cheb(na, nb), wall = told(s, c.a) || told(s, c.b) || walled(s, c.a, c.b, na, nb), say = MEET.reply, rival = c.why === 'cross' && bondOf(s, c.a, c.b) === 'rival';
+  if (wall) { for (const l of c.L) { const q = find(l); if (q) Q.splice(Q.indexOf(q), 1); if (l[4].t === 'spat') l[4].at = s.tick; } return false; } // on ne cause pas à travers un mur, ni quand on parle au héros
   let t = s.tick + HALT.lead + late + (d > 1 ? HALT.step : 0); for (const q of s._hq ? Q.concat(s._hq) : Q) if (q.t > s.tick && q.to !== undefined && (q.i === c.a || q.i === c.b || q.to === c.a || q.to === c.b)) t = Math.max(t, q.t + say); // l'un des deux parle déjà : après lui ; q.t <= s.tick : dite avec le rendu, encore là sans lui ; la halte ne doit pas en dépendre
   const on = haltPair(s, c.a, c.b, Math.max(c.n, c.L.length ? t - s.tick + c.L.length * say + HALT.pad : 0, rival ? HALT.rival : 0), c.why, c.L.some(find)), H = s._hq || (s._hq = []);
   for (const l of c.L) {

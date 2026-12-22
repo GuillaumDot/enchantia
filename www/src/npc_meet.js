@@ -69,12 +69,12 @@ export function stepMeet(s) {
   return { by: best.i, to: best.to, k: best.k };
 }
 
-// Des trois cases devant le héros, celle libre la plus proche de qui vient (la sienne s'il y est) ; null : il n'a pas encore marché, ou rien n'est libre.
+// Des trois cases devant le héros, celle libre la plus proche de qui vient (la sienne s'il y est), droit devant plutôt qu'en biais ; null : il n'a pas encore marché, ou rien n'est libre.
 function front(s, i, n, p, M) {
   if (!M.vx && !M.vy) return null; let best = null, bd = 99;
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
     if ((!dx && !dy) || (dx * M.vx + dy * M.vy) / Math.hypot(dx, dy) / Math.hypot(M.vx, M.vy) < 0.7) continue;
-    const x = p.gridX + dx, y = p.gridY + dy, d = Math.hypot(x - n.gridX, y - n.gridY); if (d < bd && (!d || !s.blocked || (!s.blocked(x, y) && !s.blocked(x, y, i)))) { bd = d; best = [x, y]; }
+    const x = p.gridX + dx, y = p.gridY + dy, e = Math.hypot(x - n.gridX, y - n.gridY), d = e + (dx && dy ? 0.8 : 0); if (d < bd && (!e || !s.blocked || (!s.blocked(x, y) && !s.blocked(x, y, i)))) { bd = d; best = [x, y]; }
   }
   return best;
 }

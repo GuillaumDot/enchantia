@@ -17,8 +17,8 @@ export function saidFx(ctx, L, s, dt) {
   for (const q of takeSaid(s)) W.push({ q, t: 0 });
   for (const q of haltPair.mute(s)) W.push({ q, t: 0 });
   for (let k = 0; k < W.length; k++) {
-    const w = W[k], q = w.q, m = of(q.i), o = of(q.to), pair = m && o && m.visible && o.visible && !s.combat && !q.call && q.i !== s.playerIdx && q.to !== s.playerIdx;
-    if (pair && (w.t += dt) < SAID.wait && (m.userData.spd > SAID.still || o.userData.spd > SAID.still || dist(m, o) > SAID.near)) continue; // il finit son pas
+    const w = W[k], q = w.q, m = of(q.i), o = of(q.to), hero = q.to === s.playerIdx, pair = m && o && m.visible && o.visible && !s.combat && !q.call && q.i !== s.playerIdx && (!hero || q.meet);
+    if (pair && (w.t += dt) < SAID.wait && (m.userData.spd > SAID.still || (!hero && o.userData.spd > SAID.still) || dist(m, o) > SAID.near)) continue; // il finit son pas
     W.splice(k--, 1); if (m && m.visible && q.text) say(ctx, L, s, q, m, o && o.visible ? o : null);
   }
 }
