@@ -26,9 +26,10 @@ import { GUARD_CLIPS } from './clips_guard.js'; // gardes tournées vers la mena
 import { FALL_CLIPS } from './clips_fall.js'; // assommé, se relever vite ou blessé, hors d'haleine (hit_read, fight_tire)
 import { PNJ_CLIPS } from './clips_pnj.js'; // pied qui se replace, frappe de forge (idle_vary, work_fx)
 import { P2_CLIPS } from './clips_p2.js'; // souffler dans ses mains, sidéré, se tourner en dormant, main sur l'épaule, mains sur les genoux (lot P2)
+import { TALK_CLIPS } from './clips_talk.js'; // parler, écouter, gestes d'une phrase (body_lang.speechGesture)
 import { FIGHT2_CLIPS } from './clips_fight2.js'; // roulade, garde à terre, coup de pied d'en bas, ramper, achever par arme (lot P2)
 
-export const LIB = Object.assign({}, MOVE, LIFE, WORK, ACTS, FIGHT, HURT, SIM, TASK, FLOW, DEF, TOTE_CLIPS, COMBO_CLIPS, VARY_CLIPS, TRADE_CLIPS, DRAW_CLIPS, GUARD_CLIPS, FALL_CLIPS, PNJ_CLIPS, P2_CLIPS, FIGHT2_CLIPS);
+export const LIB = Object.assign({}, MOVE, LIFE, WORK, ACTS, FIGHT, HURT, SIM, TASK, FLOW, DEF, TOTE_CLIPS, COMBO_CLIPS, VARY_CLIPS, TRADE_CLIPS, DRAW_CLIPS, GUARD_CLIPS, FALL_CLIPS, PNJ_CLIPS, P2_CLIPS, FIGHT2_CLIPS, TALK_CLIPS);
 export const PARTS = ['lo', 'to', 'al', 'ar'];
 const CODE = { hp: 'Hips', sp: 'Spine', ch: 'Chest', nk: 'Neck', hd: 'Head', ua: 'UpperArm', fa: 'LowerArm', ha: 'Hand', th: 'UpperLeg', sh: 'LowerLeg', ft: 'Foot' };
 const BONES = { lo: ['Hips', 'Spine', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R'], to: ['Chest', 'Neck', 'Head'], al: ['UpperArm_L', 'LowerArm_L', 'Hand_L'], ar: ['UpperArm_R', 'LowerArm_R', 'Hand_R'] };
@@ -112,7 +113,8 @@ function varied(B, name, f) {
   if (!B) return null;
   let tr = f.includes('l') ? mirror(B.tr) : B.tr; const k = AMP[f.replace('l', '')] || 1;
   if (k !== 1) { const o = new Map(); for (const [b, a] of tr) o.set(b, TRUNK.test(b) ? a.map(([t, v]) => [t, v.map((x) => x * k)]) : a); tr = o; }
-  return { name, d: B.d, loop: B.loop, hold: B.hold, tr, parts: B.parts, ev: B.ev, src: Object.assign({}, B.src, { mir: B.src.mir || B.name }) }; // mir : le bruitage du geste d'origine
+  const P = B.parts, parts = f.includes('l') ? Object.assign({}, P, { al: P.ar, ar: P.al }) : P; // en miroir, l'autre bras : sans cela le gaucher ne levait aucune main
+  return { name, d: B.d, loop: B.loop, hold: B.hold, tr, parts, ev: B.ev, src: Object.assign({}, B.src, { mir: B.src.mir || B.name }) }; // mir : le bruitage du geste d'origine
 }
 
 function specOf(name) {

@@ -13,6 +13,7 @@ import { SIM } from './clips_sim.js';
 import { TASK } from './clips_task.js';
 import { VARY_CLIPS } from './clips_vary.js';
 import { TRADE_CLIPS } from './clips_trade.js';
+import { TALK_CLIPS } from './clips_talk.js';
 const BY = {
   wave: (b) => (b.prof === 'old' || b.prof === 'poor' || b.tmp === 'shy' ? 'wave_low' : b.prof === 'rich' || b.tmp === 'proud' ? 'raise_hand' : b.prof === 'child' || b.tmp === 'jolly' || b.tmp === 'hot' ? 'wave_big' : b.sd < 0.35 ? 'wave_low' : null),
   nod: (b) => (b.prof === 'rich' || b.prof === 'soldier' || b.tmp === 'proud' ? 'nod_curt' : b.prof === 'old' || b.tmp === 'shy' ? 'nod_slow' : b.sd > 0.7 ? 'nod_slow' : null),
@@ -21,7 +22,9 @@ const BY = {
   shrug: (b) => (b.prof === 'old' || b.tmp === 'shy' || b.tmp === 'dreamy' ? 'shrug_small' : null),
   arms_crossed: (b) => (b.prof === 'scholar' || b.prof === 'rich' ? 'hands_behind' : b.prof === 'soldier' && b.sd > 0.5 ? 'hand_on_hilt' : null),
   hands_hips: (b) => (b.armed && b.sd > 0.4 ? 'hand_on_hilt' : b.prof === 'scholar' ? 'hands_behind' : null),
-  cheer: (b) => (b.prof === 'old' || b.prof === 'rich' ? 'clap' : null)
+  cheer: (b) => (b.prof === 'old' || b.prof === 'rich' ? 'clap' : null),
+  talk: (b) => (b.prof === 'child' || b.tmp === 'hot' || b.tmp === 'jolly' ? 'talk_open' : b.prof === 'old' || b.tmp === 'shy' || b.tmp === 'dreamy' ? 'talk_close' : b.prof === 'rich' || b.prof === 'soldier' || b.prof === 'rough' || b.tmp === 'proud' ? 'talk_hip' : b.prof === 'poor' ? 'talk_close' : b.sd < 0.3 ? 'talk_open' : b.sd < 0.55 ? 'talk_hip' : b.sd < 0.75 ? 'talk_close' : null), // parler : mains ouvertes, main sur la hanche, bras près du corps (clips_talk.js)
+  listen: (b) => (b.prof === 'rich' || b.prof === 'soldier' || b.tmp === 'proud' || b.tmp === 'wary' || (b.prof !== 'old' && b.prof !== 'child' && b.tmp !== 'shy' && b.sd > 0.6) ? 'listen_cross' : null)
 };
 const FIDGET = /^(look_around|scratch_head|stretch|shrug)$/;
 const PROF = { old: ['rub_back', 'stretch_back', 'scratch_neck'], rich: ['check_purse', 'adjust_collar', 'rub_hands'], scholar: ['chin_stroke', 'adjust_collar', 'gaze_up'],
@@ -46,8 +49,8 @@ const NOMIR = /^(eat|sit_eat|sit_drink|chair_|drink|read|write|seal|hold_|torch|
 let MIR = null, AMPL = null;
 function cat() {
   MIR = new Set(); AMPL = new Set();
-  for (const F of [LIFE, SIM, VARY_CLIPS]) for (const k in F) if (!NOMIR.test(k) && /(ua|fa|ha)[LR]:/.test((F[F[k].mir] || F[k]).k || '')) MIR.add(k); // un geste d'un seul bras
-  for (const F of [WORK, LIFE, SIM, TASK, VARY_CLIPS, TRADE_CLIPS]) for (const k in F) AMPL.add(k);
+  for (const F of [LIFE, SIM, VARY_CLIPS, TALK_CLIPS]) for (const k in F) if (!NOMIR.test(k) && /(ua|fa|ha)[LR]:/.test((F[F[k].mir] || F[k]).k || '')) MIR.add(k); // un geste d'un seul bras
+  for (const F of [WORK, LIFE, SIM, TASK, VARY_CLIPS, TRADE_CLIPS, TALK_CLIPS]) for (const k in F) AMPL.add(k);
 }
 function handed(name, b, has) {
   if (!b || !name || name.includes('@')) return name;

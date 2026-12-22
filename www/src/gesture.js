@@ -42,17 +42,24 @@ export function richClip(base, a, i, minute, mood, trade) {
   return base;
 }
 
-// Salut d'un PNJ au passage du héros. tone : 'warm', '', 'cold', 'fear' (npc_bonds.toneOf) ; busy : au travail, à table ; h : hachage.
-export function greetFor(role, tone, h, busy) {
+// Salut d'un PNJ au passage du héros. tone : 'warm', '', 'cold', 'fear' (npc_bonds.toneOf) ; busy : au travail, à table ; h : hachage (autre à
+// chaque rencontre) ; o : { walk (il marche : rien qui prenne les jambes), last (son salut d'avant, jamais redit), high (le héros est noble :
+// on s'incline), both (les deux mains prises : la tête seule) }. Tous durent une seconde au moins et se lisent de la caméra du jeu.
+const NOPT = {}, HI = { hail: ['wave', 'raise_hand', 'wave', 'hand_heart'], day: ['wave', 'nod_slow', 'raise_hand'], armed: ['salute', 'raise_hand', 'nod_slow'], calm: ['nod_slow', 'raise_hand', 'salute'], bow: ['bow', 'hand_heart', 'nod_slow'],
+  shop: ['wave', 'beckon', 'hand_heart'], kid: ['wave', 'cheer', 'wave_big'], kidly: ['wave', 'wave_big'], work: ['raise_hand', 'wave_low', 'nod_slow'], some: ['raise_hand', 'nod_slow'], head: ['nod_slow', 'nod_up'],
+  vow: ['hand_heart', 'raise_hand', 'nod_slow'], go: ['wave_big', 'raise_hand', 'wave'], pass: ['raise_hand', 'nod_slow', 'wave_low'] };
+export function greetFor(role, tone, h, busy, o = NOPT) {
   if (tone === 'fear' || tone === 'cold' || /^(bandit|raider_bow|beggar)$/.test(role || '')) return null;
-  if (busy) return 'nod';
-  const warm = tone === 'warm';
-  if (/^(guard|scout|warlord)$/.test(role)) return warm ? 'salute' : 'nod';
-  if (/^(priest|scholar|cultist)$/.test(role)) return 'bow';
-  if (role === 'merchant') return warm ? (h & 1 ? 'beckon' : 'wave') : 'nod';
-  if (role === 'child') return warm && h & 1 ? 'cheer' : 'wave';
-  return warm ? 'wave' : h & 1 ? 'nod' : 'wave';
+  const warm = tone === 'warm', arm = /^(guard|scout|warlord)$/.test(role);
+  if (busy) return greetFor.pick(o.both ? HI.head : warm ? HI.work : HI.some, h, o.last);
+  if (o.walk) return greetFor.pick(o.high ? HI.vow : warm ? HI.go : HI.pass, h, o.last);
+  if (arm || o.high) return greetFor.pick(!arm ? HI.bow : warm || o.high ? HI.armed : HI.calm, h, o.last);
+  return greetFor.pick(/^(priest|scholar|cultist)$/.test(role) ? HI.bow : role === 'merchant' ? (warm ? HI.shop : HI.some) : role === 'child' ? (warm ? HI.kid : HI.kidly) : warm ? HI.hail : HI.day, h, o.last);
 }
+greetFor.pick = (L, h, last) => { const x = Math.imul(h >>> 0, 2654435761) >>> 0, k = (x ^ (x >>> 15)) >>> 0; for (let j = 0; j < L.length; j++) if (L[(k + j) % L.length] !== last) return L[(k + j) % L.length]; return L[0]; }; // pas deux fois de suite le même
+greetFor.list = HI;
+// Celui qui n'aime pas ou qui craint : il fixe froidement ('stare') ou détourne la tête ('away') ; g : un geste de tête ou null.
+greetFor.cold = (tone, h) => (tone === 'fear' ? { look: 'away', g: 'eyes_down' } : tone === 'cold' ? { look: greetFor.pick(['away', 'stare', 'away'], h), g: null } : null);
 
 // Petit geste d'attente d'un PNJ debout sans rien à faire (ou null : il reste tranquille). hour : heure du jour ; ill : malade.
 export function fidgetFor(hour, mood, role, h, ill) {

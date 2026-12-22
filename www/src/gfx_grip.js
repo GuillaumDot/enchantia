@@ -157,9 +157,10 @@ const first = ANIM_HOOKS.rigFirst, last = ANIM_HOOKS.rigLast;
 ANIM_HOOKS.rigFirst = (R, L) => { rigFirst(R, L); if (first) first(R, L); };
 ANIM_HOOKS.rigLast = (R, L, u, dt, mesh) => { if (last) last(R, L, u, dt, mesh); rigLast(R, L, u, dt, mesh); };
 
-// L'outil du geste en cours (acte ou tenue d'anim_flow) : monté dans la main droite le temps du geste, l'outil de rôle s'efface.
+// L'outil du geste en cours (acte ou tenue d'anim_flow) : monté dans la main droite le temps du geste, l'outil de rôle s'efface. Un
+// geste qui ne prend pas le bras droit (hochement, main gauche libre) laisse l'outil de la tenue en main.
 function work(G, u, R, L) {
-  const F = R.flow, a = F && F.act && !F.act.out ? F.act.D.name : F && F.stance && !F.stance.out ? F.stance.D.name : '';
+  const F = R.flow, a = F && F.act && !F.act.out && F.act.D.mask.ar ? F.act.D.name : F && F.stance && !F.stance.out ? F.stance.D.name : '';
   const k = G.armed ? '' : u.gripTool || (a === G.wa ? G.wt : (G.wa = a, G.wt = workTool(a, G.hand))), B = bones(L), tool = u.look && u.look.tool;
   if (k === G.wk && (!G.wo || G.wo.parent === L.sock.Socket_HandR)) return;
   if (G.wo) { G.wo.removeFromParent(); G.wo = null; if (G.R && G.R.work) G.R = null; }

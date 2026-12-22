@@ -5,12 +5,14 @@
 //  - holdLook(m, tg) : tenir le regard de m sur tg = { m: mesh | x, z, h (hauteur au-dessus de ses pieds), sec, pri (0 ambiance, 1 geste,
 //    2 échange), face (se tourner du corps), open (rad : le corps tourné de côté, les yeux sur la cible), spk (s de parole), nod, nodAt } ; une cible plus forte n'est pas chassée ;
 //  - chatLook(L, A, B, text, h, tone) : A dit text à B (bavardage, rencontre) : B et le cercle regardent A, A parle avec le corps ;
+//    chatLook.say(A, text, tone, h) : le geste de sa phrase, avec les mains qui lui restent (hands_free.js), jamais deux fois le même ;
 //  - sceneLook(u, a, aware, d2, px, pz, dt) : par image et par PNJ proche (npc_life) : héros à portée, ouvrage ; circleLook(L) : le cercle ;
 //  - lookOf(u, m, dt, out) : par image (npc_life.npcPost) : la cible du regard, son code, le tangage voulu ; faceOf : se tourner du corps ;
 //  - feedFocusFx(app, ev) : approche et rencontre entre gens (npc_meet.js), par body_fx.feedBodyFx.
 import { BODY_DATA } from './body_data.js';
 import { getNpc } from './state.js';
 import { FOCUS, TASK_EYES, peekAt, taskGlance, pitchTo, listenBeat, speechGesture } from './body_lang.js';
+import { fitGesture } from './hands_free.js';
 
 const LOW = /^(sit_|sleep|lie_|kneel|crouch|beg|mourn|pray|rest|mend)/, N = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const seedOf = (u) => ((u.entityId | 0) * 0.6180339887) % 1, live = (f) => f && f.t < f.sec;
@@ -33,15 +35,25 @@ export function holdLook(m, tg) {
 export function chatLook(L, A, B, text, h, tone) {
   if (!A || !B || A === B) return;
   const op = chatLook.stand ? chatLook.stand(A, B, tone, h >>> 0) : 0; // la bonne distance, les corps ouverts en V (talk_body.js)
-  holdLook(A, { m: B, sec: FOCUS.TURN, pri: 2, face: true, spk: FOCUS.LINE, open: op });
-  holdLook(B, { m: A, sec: FOCUS.TURN, pri: 2, face: true, nod: listenBeat(text, h >>> 0), nodAt: FOCUS.LINE, open: -op }); // il écoute, réagit à la fin
-  const R = A.userData.rig, g = speechGesture(text, tone || '', h >>> 0);
-  if (g && R && R.flow && R.has(g) && !LOW.test(A.userData.act || '') && !(A.userData.spd > 0.3)) R.play(A, g); // debout : la main appuie ce qu'il dit
+  holdLook(A, { m: B, sec: FOCUS.TURN, pri: 2, face: upright(A), spk: FOCUS.LINE, open: op });
+  holdLook(B, { m: A, sec: FOCUS.TURN, pri: 2, face: upright(B), nod: listenBeat(text, h >>> 0), nodAt: FOCUS.LINE, open: -op }); // il écoute, réagit à la fin
+  const v = B.userData; A.userData.lsT = 0; v.lsT = FOCUS.LINE + 0.6; // il écoute avec le corps (hands_free.talkHold), le poids sur une jambe (idle_vary.js)
+  if (v.ivS && v.ivS.next > 0.4) v.ivS.next = 0.4;
+  chatLook.say(A, text, tone, h); // la main appuie ce qu'il dit : debout, assis, à l'ouvrage, en marchant
   if (L && L.near) for (const it of L.near) { // le cercle tourne les yeux vers celui qui parle
     const m = it.mesh, u = m.userData; if (m === A || m === B || u.beast || !u.look || !m.visible) continue;
     if (Math.hypot(m.position.x - A.position.x, m.position.z - A.position.z) < 3.6 && it.a && it.a.arrived && /^(social|eat)$/.test(it.a.act)) holdLook(m, { m: A, sec: FOCUS.LINE, pri: 1 });
   }
 }
+
+const NOLO = { nolo: true }, upright = (m) => !TASK_EYES.test(m.userData.act || ''); // penché sur l'ouvrage, la tête seule se tourne
+chatLook.say = (A, text, tone, h) => { // le geste d'une phrase ; rend le nom joué, ou null
+  const u = A && A.userData, R = u && u.rig, F = R && R.flow; if (!F || u.beast || u.fight) return null;
+  const a = F.act; if (a && !a.out && (a.then || a.lock || a.W || a.keep)) return null; // un passage (s'asseoir, se relever), un coup, un salut ne se coupent pas
+  const g = speechGesture(text, tone || '', h >>> 0, u.spG), f = g ? fitGesture(g, u.act, u.spd > 0.3) : null;
+  if (!f || !R.has(f.g)) return null;
+  u.spG = g; R.play(A, f.g, undefined, f.nolo ? NOLO : undefined); return f.g;
+};
 
 export function sceneLook(u, a, aware, d2, px, pz, dt) {
   u.gaze = aware && d2 < 49 ? (u.gz0 || (u.gz0 = { x: 0, z: 0 })) : null; // le héros à 7 m (celui qui n'a rien à faire le regarde)
