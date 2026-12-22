@@ -34,6 +34,7 @@ export function richClip(base, a, i, minute, mood, trade) {
   if (mood) return base; // peur, garde, alerte : life_anim a déjà choisi
   if (act === 'work') { const w = trade !== undefined ? workOf(a.role, trade, i, slot) : null; if (w) return w; const j = JOBS[a.role]; return j ? j[slot % j.length] : base; }
   if (act === 'drill') return drillClip(a.dr, minute);
+  if (act === 'eat' && (a.use || base === 'sit_tavern')) return base === 'sit_tavern' ? (slot % 3 === 2 ? 'chair_drink' : 'chair_eat') : base; // sur un siège (pas en tailleur au travers), ou debout à l'âtre, au comptoir
   if (act === 'eat') return slot % 3 === 2 ? 'sit_drink' : 'sit_eat';
   if (act === 'social' && base === 'sit_ground') return SEATED[slot % SEATED.length];
   if (act === 'social' && base === 'talk') return slot % 4 === 3 ? 'arms_crossed' : 'talk';

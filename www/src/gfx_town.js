@@ -66,6 +66,7 @@ export function placeTowns(ctx, spawn, load) { // à l'init : rien n'est instanc
   return SETTLEMENTS.length + SITES.length;
 }
 
+const openWay = (ctx, a) => { if (a) (ctx.gateProps || (ctx.gateProps = [])).push({ a, d: a }); }; // porte du château : on y passe à toute heure, ses battants peints ne la ferment pas (gfx_gate.js)
 function buildTown(ctx, t) {
   const spawn = ctx.townSpawn, rec = { t, pieces: [], groups: [], batch: {}, solo: [], lots: [], mv: new Map(), dead: false }; curT = t; cur = rec; ctx.townObjs.set(t.id, rec);
   if (t.farms) { // bourg (settlement.js)
@@ -92,7 +93,7 @@ function buildTown(ctx, t) {
   } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; if (l.key === 'stilt_hut' && !lotCells.room(l.x, l.y)) put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); else room(spawn, ctx, l.x, l.y, 'cabin', l.rot, 'wood'); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
   const cg = wallsOf.castle(t); // porte du château élargie sur l'escalier de sa rue (gate_frame.js)
-  t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : cg && p.k === 'castle_gate_z5' ? put(spawn, ctx, p.k, p.x, p.y, p.rot, cg.sx, cg.sx, i) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
+  t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : cg && p.k === 'castle_gate_z5' ? openWay(ctx, put(spawn, ctx, p.k, p.x, p.y, p.rot, cg.sx, cg.sx, i)) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
   const fz = fenceMesh(ctx, t); for (const w of fz.stones) put(spawn, ctx, 'ruin_wall_01', w.x, w.y, w.rot, w.sx, 1); // clôtures et murets tracés (fence_line.js, gfx_fence.js)
   if (fz.g) { ctx.scene.add(fz.g); rec.groups.push(fz.g); }
   const bd = boardAt(t.id); if (bd) put(spawn, ctx, 'notice_board', bd.x, bd.y, bd.rot); // panneau d'affichage de la place (boards.js), hors t.props : les rangs des objets déplaçables ne bougent pas

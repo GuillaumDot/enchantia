@@ -1080,13 +1080,14 @@ Object.assign(EXPORTS, {
   mob_lair: 'LAIR_CFG LAIR_KINDS lairsOf isValidLairSpot sproutLair initMobLairs stepMobLairs' });
 // <<< foyers mobs
 // >>> décor : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at'); ALL.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at');
+CORE.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at', 'abord'); ALL.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at', 'abord');
 Object.assign(EXPORTS, {
-  shape_data: 'SHAPE_DATA',
+  shape_data: 'SHAPE_DATA ROOF_DATA',
   shape: 'REACH shapeOf',
   tree_pose: 'TREE_KEY treeHash treePose treeShut',
   wild_solid: 'wildShut',
-  thing_at: 'BUILT thingAt' });
+  thing_at: 'BUILT thingAt',
+  abord: 'ABORD useSpot seatSpot abordAt' });
 // <<< décor
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -7364,6 +7365,27 @@ await test('Formes : ce qu\'on voit est ce qui bloque et ce qui se grimpe — to
   const D = Ft.footDiscs('archway_stone', 0, 0, 0, 1, 1); assert(!Ft.cellShut.close(D, 0, 0), 'on passe sous l\'arche'); assert(Ft.footOf.soft('log_fallen_01') === 'log' && !Ft.footOf.soft('pillar_broken'), 'souple ou dur');
   const st = BF.featsIn(sd, -600, -600, 600, 600, []).filter((f) => f.k === BF.FEAT.STONES); let cl = 0, al = 0; for (const f of st) BF.featProps(f, []).forEach((q, i) => { if (q.k !== 'pillar_broken') return; al++; if (WS.wildShut.cells(f, i).length) cl++; }); assert(al > 10 && cl > al * 0.8, `pierres levées pleines : ${cl} / ${al}`);
   assert(/thingAt\.block\(/.test(await src('gfx_town')) && /thingAt\.rot\(/.test(await src('gfx_build')) && /treePose\(/.test(await src('gfx_flora')), 'le rendu pose ce que la grimpe lit');
+});
+await test('Abord : chacun se sert d\'une chose à la place que prévoit son modèle, sinon au bord vrai de sa forme, tourné vers elle ; assis sur le siège, couché dans le lit', async () => {
+  const A = M.abord, { shapeOf } = M.shape, T = M.settlement, GE = M.gesture || await import(SRC + 'gesture.js'), near = (a, b, e = 0.02) => Math.abs(a - b) < e, D = Math.PI / 180;
+  // devant : la place du modèle ; de côté : au bord, à portée de main ; au milieu de la chose : on en sort
+  const h = { k: 'int_hearth', x: 5, y: 7, rot: 0, sc: 1 }, u = shapeOf('int_hearth').socks.use, f = M.foot.footOf.any('int_hearth'); let P = A.useSpot(h, 10, 16.5);
+  assert(near(P.x, 10 + u[0]) && near(P.z, 14 + u[2]) && near(Math.cos(P.yaw - u[3] * D), 1), 'devant l\'âtre : ' + JSON.stringify(P));
+  P = A.useSpot(h, 13, 14); assert(near(P.x, 10 + f.x1 + A.ABORD.gap) && near(P.yaw, -Math.PI / 2) && near(P.hx, 10 + f.x1), 'de côté : au bord, face à lui : ' + JSON.stringify(P));
+  P = A.useSpot(h, 10, 16.5, 0.6, true); assert(near(P.z, 14 + f.z1 + 0.6), 'au bord, à la distance du geste'); P = A.useSpot(h, 10.01, 14); assert(Math.hypot(P.x - P.hx, P.z - P.hz) > 0.4, 'dedans : il en sort');
+  assert(A.useSpot({ k: 'inconnu', x: 0, y: 0, rot: 0 }, 0, 0) === null && A.seatSpot({ k: 'int_hearth', x: 0, y: 0, rot: 0 }) === null, 'rien de mesuré, rien pour s\'asseoir');
+  // assis et couché : la place la plus proche sur un banc, la hauteur vraie, le cap du meuble
+  const b = { k: 'int_bench', x: 0, y: 0, rot: 0, sc: 1 }, x0 = A.seatSpot(b, false, 0, -1, 0).x, x1 = A.seatSpot(b, false, 0, 1, 0).x; assert(x0 < 0 && x1 > 0 && A.seatSpot(b, false, 1).x !== A.seatSpot(b, false, 0).x, 'deux places sur le banc');
+  P = A.seatSpot({ k: 'int_bed', x: 3, y: 4, rot: Math.PI / 2, sc: 1 }, true); assert(near(P.x, 6) && near(P.z, 8) && P.y > 0.4 && near(P.yaw, Math.PI / 2), 'couché au milieu du lit : ' + JSON.stringify(P));
+  // sur un siège, on mange assis sur le siège, plus en tailleur au travers ; à l'âtre, au comptoir, debout
+  const eat = (base, use) => [0, 20, 40].map((m) => GE.richClip(base, { act: 'eat', arrived: true, use }, 0, m, '')); assert(eat('sit_tavern', 'seat').every((c) => /^chair_/.test(c)) && eat('stir', 'hearth').every((c) => c === 'stir') && eat('sit_ground', '').every((c) => /^sit_/.test(c)), 'repas');
+  // dans le monde : de presque toute case libre voisine, une place, hors de la chose, tournée vers elle ; jamais pour un bâtiment ni un rempart
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); let n = 0, ok = 0; const bad = [];
+  for (const t of T.SETTLEMENTS.slice(0, 3)) for (let y = t.y - 14; y <= t.y + 14; y++) for (let x = t.x - 14; x <= t.x + 14; x++) { const th = M.thing_at.thingAt(s, x, y); if (!th || M.interiors.roomAt(x, y)) continue;
+    for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) { const X = x + a, Y = y + c; if (s.blocked(X, Y) || M.interiors.roomAt(X, Y)) continue; const Q = A.abordAt(s, x, y, X, Y, X * 2, Y * 2, 0.6); if (/roof|wall|tower|pal/.test(th.sort)) { if (Q) bad.push('bâti ' + th.k); continue; }
+      n++; if (!Q) continue; ok++; const d = Math.hypot(Q.hx - Q.x, Q.hz - Q.z), e = Math.cos(Math.atan2(Q.hx - Q.x, Q.hz - Q.z) - Q.yaw); if (d < 0.2 || d > 1.7 || e < 0.6) bad.push(`${th.k} ${d.toFixed(2)} ${e.toFixed(2)}`); } }
+  assert(!bad.length && n > 300 && ok / n > 0.93, `${ok}/${n} places ; ` + [...new Set(bad)].slice(0, 8).join(', '));
+  assert(/abordAt\(s, it\.x/.test(await src('anim_live')) && /workSpot\(s, u, mesh, n, a\)/.test(await src('npc_life')) && /seatSpot\(it/.test(await src('gfx_interior')), 'héros, habitants à l\'ouvrage, meubles : la même règle');
 });
 await test('Emprise au modèle près (foot.js) : une lanterne laisse sa case ouverte, un étal la ferme ; boîtes dures contournées sauf contact voulu (bumps.js)', async () => {
   const F = M.foot, Bm = M.bumps, Mv = M.movables, St = M.state, G = M.grid, SC = await import(SRC + 'sim_core.js'), { SETTLEMENTS } = M.settlement;

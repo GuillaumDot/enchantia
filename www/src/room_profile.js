@@ -144,7 +144,7 @@ function buildPlan(kind, f, type) {
   }
   if (kind === 'barracks') {
     const beds = Math.min(6, Math.max(2, 2 + Math.round(t * 3 + f.scale)));
-    for (let i = 0; i < beds; i++) list.push(i === beds - 1 && g === 0 ? W('haystack', 'bed', 'SC', 0.42) : BED);
+    for (let i = 0; i < beds; i++) list.push(i === beds - 1 && g === 0 ? W('int_straw_bed', 'bed', 'CS') : BED);
     list.push(CHEST, CUP, TABLE(g >= 2 ? 3 : 2));
     if (g >= 2) list.push(CUP, CHEST, BRAZIER);
     if (w >= 0.55) list.push(BANNER);

@@ -33,7 +33,12 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Chronique d'une partie sous Node : ce dont l'île se souvient après N jours (memo.js), héros et noirs… | `node tools/chronicle.mjs` (options : en-tête du fichier) |
 | Écrit www/credits.html (page Crédits du jeu, servie hors ligne par sw.js)… | `node tools/credits.mjs` (options : en-tête du fichier) |
 | Combien d'êtres l'île tient-elle ? Monde complet sous Node (sim_core), population multipliée… | `node tools/crowd.mjs` (options : en-tête du fichier) |
-| Emprise au sol de chaque modèle du jeu (www/models/*.glb), mesurée sur ses vrais triangles… | `node tools/foot.mjs` (options : en-tête du fichier) |
+| Fabriquer les modèles du décor (arbres, maisons, murs, meubles, objets) : une recette par famille dans `scripts/decor/`, contrat vérifié (emprise, hauteur, triangles, points d'abord) ; ensuite `foot.mjs` | `node scripts/make_decor.mjs ['barrel\|oak'] [--only trees] [--list]` |
+| Emprise, prises et points d'abord de chaque modèle, mesurés sur ses vrais triangles (`foot_data.js`, `shape_data.js`) ; `--check` à jour ? ; `--perch` chaque perchoir porte-t-il un corps ? | `node tools/foot.mjs [--check] [--perch] [--show prop_well --climb]` |
+| Planche des modèles du décor avec corps témoin | `node tools/pw/decor.mjs` (options : en-tête) |
+| Ce qui bloque le pas contre ce qui se voit, case par case, en vraie partie (mur invisible, corps au travers) | `node tools/pw/solid.mjs --at 40,52 [--r 16] [--root arbre]` |
+| Escalades en vraie partie : écart à la paroi, pieds posés en haut | `node tools/pw/scale.mjs --at 40,52 [--only 'tree\|well'] [--shots dossier]` |
+| Abord : habitants à leurs meubles, héros et ouvriers dehors (distance au bon point, cap) | `node tools/pw/abord.mjs [--type 'inn\|smithy'] [--out] [--work] [--shots dossier]` |
 | L'argent total de l'île, jour par jour : il ne doit ni fondre ni gonfler sans raison… | `node tools/money.mjs` (options : en-tête du fichier) |
 | Comment circulent les nouvelles (s.w.nv, news.js) : monde complet sous Node… | `node tools/news.mjs` (options : en-tête du fichier) |
 | Poids des pièces portées (www/models/hm_*.glb, LOD0 et LOD1) après cloth_fit.fitSkirt… | `node tools/skin.mjs` (options : en-tête du fichier) |
@@ -45,4 +50,3 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Planche des humains riggés (human_rig.buildRiggedHuman) posés par un clip… | `node tools/pw/rig.mjs` (options : en-tête du fichier) |
 | Murs traversés et murs invisibles, dans une vraie partie (Chromium)… | `node tools/pw/walls.mjs` (options : en-tête du fichier) |
 | Le combat de tools/pw/fight.mjs rejoué dans WebKitGTK (moteur de l'iPhone)… | `/usr/bin/python3.12 tools/wk/fight.py` (options : en-tête du fichier) |
-| Fabrique www/models/notice_board.glb : le panneau d'affichage des bourgs… | `node scripts/make_notice_board.mjs` (options : en-tête du fichier) |

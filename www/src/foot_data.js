@@ -57,6 +57,7 @@ export const FOOT_DATA = Object.freeze({
   int_cupboard: [-0.67, 0.65, -0.27, 0.33, 2.15, 1, 0.95, 'fffff1'],
   int_hearth: [-0.92, 0.96, -0.34, 0.5, 2.48, 0.93, 0.3, 'fffffffff'],
   int_rug: [0, 0, 0, 0, 0.02, 0, 0, ''],
+  int_straw_bed: [-0.37, 0.39, -0.82, -0.7, 0.31, 1, 0, 'f'],
   int_table_wood: [-0.7, 0.74, -0.4, 0.4, 0.95, 1, 0.8, 'fffffff'],
   laundry_line: [-1.85, 1.87, -0.06, 0.14, 2.8, 0.12, 0, '30006'],
   log_fallen_01: [-1.53, 1.51, -0.43, 0.45, 0.54, 0.77, 0.55, 'fffffffffffffff'],
