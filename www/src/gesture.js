@@ -3,6 +3,7 @@
 // (anim_lib.js) le montre : le métier par tranches de 20 min, le repas assis, la veillée, le salut selon le rôle et l'opinion, les
 // petits gestes d'attente selon l'heure, la force d'un coup et la zone touchée, le geste du héros pour chaque interaction.
 import { actMore } from './gest_more.js';
+import { waitBeat } from './duo.js';
 import { workOf, fitList } from './gest_trade.js'; // les gestes du métier réel, chacun dans son ordre
 
 // Gestes de métier qui alternent toutes les 20 min de jeu (deux voisins ne font pas le même au même moment) ; des boucles seulement
@@ -36,6 +37,7 @@ export function richClip(base, a, i, minute, mood, trade, o) {
   if (mood === 'hurt') return CALM.test(base || '') ? 'hold_wound' : base;
   if (mood) return base; // peur, garde, alerte : life_anim a déjà choisi
   if (act && a.use === 'chest' && base === 'loot_chest') return chest(((minute | 0) + i * 5) % 16);
+  if (act === 'work' && !(o && o.job) && a.verb && waitBeat.hold(a.verb)) return waitBeat.hold(a.verb); // une course, un but à lui : le geste de la chose, ou il attend debout ; pas son métier (duo.js)
   if (act === 'work') { if (o && o.job && base) return base; const w = trade !== undefined ? workOf(a.role, trade, i, slot, o) : null; if (w) return w; const j = JOBS[a.role]; return j ? workOf.from(o ? fitList(j, o.th) : j, slot, 1, o) : base; }
   if (base === 'guard' && a && /^(watch|patrol)$/.test(a.act) && /^(guard|scout)$/.test(a.role || '')) return workOf(a.role, a.role === 'scout' ? 'scout' : 'watch', i, slot); // de garde le jour : il change de pose, pas une boucle de 1,2 s
   if (act === 'drill') return drillClip(a.dr, minute);

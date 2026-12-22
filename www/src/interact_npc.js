@@ -107,16 +107,17 @@ export function npcChoices(s, i, mode = 'root') {
   return out;
 }
 
+const hand = (s, i, k, from, to, key, pay) => s.events.push({ t: 'hand', idx: i, from, to, k, key, pay: pay ? 1 : 0, tick: s.tick }); // de la main à la main, avec le héros : les deux corps le jouent (duo_fx.js)
 function trade(s, i, k) {
   const [act, key] = k.split(':'), me = ext(s, s.playerIdx), e = ext(s, i), p = getNpc(s, s.playerIdx, P), n = getNpc(s, i, N);
   if (act === 'buy') {
     const c = buyPrice(s, i, key); if (p.copper < c || !(e.inv[key] > 0)) return 'Pas de cuivre, pas d\'affaire.';
-    e.inv[key]--; me.inv[key] = (me.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper - c }); setNpc(s, i, { copper: n.copper + c }); s.events.push({ t: 'coin', idx: i, tick: s.tick }); knackUse(s, s.playerIdx, 'haggle', KN.pts.trade);
+    e.inv[key]--; me.inv[key] = (me.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper - c }); setNpc(s, i, { copper: n.copper + c }); s.events.push({ t: 'coin', idx: i, tick: s.tick }); hand(s, i, 'buy', i, s.playerIdx, key, 1); knackUse(s, s.playerIdx, 'haggle', KN.pts.trade);
     return `Marché conclu : ${itemName(key)} pour ${c} cuivre.`;
   }
   const hot = socialChoose.hot(s, i, key); if (hot) return hot;
   const c = sellPrice(s, i, key); if (n.copper < c || !(me.inv[key] > 0)) return 'Je n\'ai plus de quoi te payer.';
-  me.inv[key]--; e.inv[key] = (e.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper + c }); setNpc(s, i, { copper: n.copper - c }); s.events.push({ t: 'coin', idx: i, tick: s.tick }); knackUse(s, s.playerIdx, 'haggle', KN.pts.trade); if (c >= 100) knackFeat(s, s.playerIdx, 'haggle'); // cent cuivres : l'épreuve du marchand
+  me.inv[key]--; e.inv[key] = (e.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper + c }); setNpc(s, i, { copper: n.copper - c }); s.events.push({ t: 'coin', idx: i, tick: s.tick }); hand(s, i, 'sell', s.playerIdx, i, key, 1); knackUse(s, s.playerIdx, 'haggle', KN.pts.trade); if (c >= 100) knackFeat(s, s.playerIdx, 'haggle'); // cent cuivres : l'épreuve du marchand
   return `Je t'en donne ${c} cuivre. Affaire faite.`;
 }
 
@@ -152,8 +153,8 @@ function answer(s, i, k) {
   if (k.startsWith('buy:') || k.startsWith('sell:')) return { text: trade(s, i, k), mode: 'trade' };
   if (k === 'market') return { text: marketReport.say(s, e.town) };
   if (k === 'tools') return { text: 'Un cuivre par jour et par outil, pris à l\'aube. Rends-le quand tu veux. Garde-le sans payer, et tout le bourg saura que tu voles.', mode: 'rent' };
-  if (k.startsWith('unrent:')) { const t = k.slice(7); return { text: ext(s, s.playerIdx).inv[t] > 0 && giveBack(s, s.playerIdx, t) ? 'Bien. Il a servi, à ce que je vois.' : 'Tu ne l\'as pas sur toi. Rapporte-le, ou paie.', mode: 'rent' }; }
-  if (k.startsWith('rent:')) { const t = k.slice(5), ok = (e.inv[t] > 0 || provide(s, i, t, 1, { keep: 6 })) && rentOut(s, i, s.playerIdx, t); // de son râtelier, sinon pris sur les outils du bourg
+  if (k.startsWith('unrent:')) { const t = k.slice(7), ok = ext(s, s.playerIdx).inv[t] > 0 && giveBack(s, s.playerIdx, t); if (ok) hand(s, i, 'back', s.playerIdx, i, t); return { text: ok ? 'Bien. Il a servi, à ce que je vois.' : 'Tu ne l\'as pas sur toi. Rapporte-le, ou paie.', mode: 'rent' }; }
+  if (k.startsWith('rent:')) { const t = k.slice(5), ok = (e.inv[t] > 0 || provide(s, i, t, 1, { keep: 6 })) && rentOut(s, i, s.playerIdx, t); if (ok) hand(s, i, 'lend', i, s.playerIdx, t); // de son râtelier, sinon pris sur les outils du bourg
     return { text: ok ? `Tiens : ${itemName(t)}. Prends-en soin, il est à moi.` : 'Je n\'en ai pas sous la main, et le bourg n\'a plus d\'outils en réserve.', mode: 'rent' }; }
   if (k === 'change') { const c = changeCoins(s, s.playerIdx, (fee) => townPay(s, e.town, fee)); return { text: c.ok ? `Voilà : ${coinText(c.purse.total)}. Ta bourse pèse ${c.saved} g de moins. Le change me fait ${c.fee} c.` : 'Tu n\'as pas de quoi faire une pièce d\'argent.' }; }
   if (k === 'news') { const told = [], text = talkNews(s, i, told); for (const f of told) hear(s, i, f, 'dialog'); return { text }; } // ce qu'il sait vraiment : son bourg, son métier, ses deuils, ce qu'on dit du héros (npc_news.js)
@@ -175,14 +176,14 @@ function answer(s, i, k) {
     e.inv.bandage--; setNpc(s, i, { copper: getNpc(s, i, N).copper + 6 }); // les six cuivres sont pour le soigneur
     setNpc(s, s.playerIdx, { copper: p.copper - 6, hp: Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp * jobFx(s, i, 'bandage', 'heal') / 100)), injuryFlags: p.injuryFlags & ~32 }); // la main du guérisseur, de novice à génie (knack_jobs.js)
     for (let z = 0; z < 6 && bandageWound(s, s.playerIdx) >= 0; z++); // chaque plaie ouverte a son bandage (wounds.js)
-    return { text: 'Je nettoie, je recouds, je bande. Ne bouge pas.' };
+    hand(s, i, 'heal', i, s.playerIdx, 'bandage', 1); return { text: 'Je nettoie, je recouds, je bande. Ne bouge pas.' };
   }
   if (k === 'hire') {
     if (followers(s) >= MAX_FOLLOW) return { text: 'Tu as déjà trop de monde avec toi.' };
     if (p.copper < HIRE[r]) return { text: 'Paie d\'abord, on causera ensuite.' };
     setNpc(s, s.playerIdx, { copper: p.copper - HIRE[r] }); setNpc(s, i, { copper: n.copper + HIRE[r], faction: 0, bitFlags: n.bitFlags & ~FL.CIVIL, loyalty: Math.max(n.loyalty, 150) });
-    e.follow = 1; e.hired = s.day; if (!(e.inv.bandage > 0)) provide(s, i, 'bandage', 1); // de quoi panser le héros au combat (fight_ai.js) : acheté au bourg sur sa solde
-    return { text: 'Entendu. Je te suis. Montre-moi le chemin.', close: true };
+    e.follow = 1; e.hired = s.day; if (s.rt && s.rt[i]) s.rt[i].gvT = s.tick + 42; if (!(e.inv.bandage > 0)) provide(s, i, 'bandage', 1); // de quoi panser le héros au combat (fight_ai.js) : acheté au bourg sur sa solde
+    hand(s, i, 'hire', s.playerIdx, i, '', 0); return { text: 'Entendu. Je te suis. Montre-moi le chemin.', close: true };
   }
   if (k === 'stay') { e.order = 'hold'; e.ax = n.gridX; e.ay = n.gridY; return { text: 'Je t\'attends ici. Ne tarde pas.', close: true }; }
   if (k === 'come') {
@@ -194,6 +195,7 @@ function answer(s, i, k) {
   if (k === 'gift') {
     const me = ext(s, s.playerIdx), g = GIFTS.find((x) => me.inv[x] > 0), r2 = courtNpc(s, s.playerIdx, i, g);
     if (!r2.ok) return { text: r2.reason === 'married' ? 'C\'est gentil, mais mon cœur est déjà pris.' : 'Merci… mais non.' };
+    if (g) hand(s, i, 'gift', s.playerIdx, i, g);
     return { text: r2.affection >= 60 ? `Pour moi ? (${itemName(g)}) Tu sais parler à mon cœur.` : r2.affection >= 30 ? `Oh… merci. (${itemName(g)})` : `Hm. Merci. (${itemName(g)})` };
   }
   if (k === 'rob') {

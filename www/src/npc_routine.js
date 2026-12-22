@@ -153,7 +153,7 @@ export function stepNpcRoutines(s) {
     const bucket = Math.floor(s.minute / 45);
     const gd = !ov && !dr && (isGuardKind(r.kind) || isSentryKind(r.kind) || r.kind === 'hostile') && guardStep(s, i, n, r, act); // ronde, fouille, « je vais voir » (patrol.js)
     if (gd) r.dv = 0;
-    else if (dr) { const k = dr.tx * 4096 + dr.ty + 1; if (act !== r.act || r.dv !== k) { r.act = act; r.dv = k; r.tx = dr.tx; r.ty = dr.ty; r.path = null; r.stuck = 0; } r.face = dr.fx === undefined ? 0 : 1; if (r.face) { r.fx = dr.fx; r.fy = dr.fy; } }
+    else if (dr) { const k = dr.tx * 4096 + dr.ty + 1; if (act !== r.act || r.dv !== k) { r.act = act; r.dv = k; r.tx = dr.tx; r.ty = dr.ty; r.path = null; r.stuck = 0; } r.face = dr.fx === undefined ? 0 : 1; if (r.face) { r.fx = dr.fx; r.fy = dr.fy; } r.wit = dr.with ?? -1; r.vb = dr.verb || ''; }
     else if (act !== r.act || r.dv || (bucket !== r.leg && RADIUS[act])) { r.dv = 0; r.act = act; r.leg = bucket; plan(s, i, n, r, act); }
     else if (act === 'patrol' && s.minute % 40 === 0 && !(s.sub | 0)) plan(s, i, n, r, act);
     else if (RADIUS[act] && e && (e.lead >= 0 || act === 'play') && !(s.tick % 30)) plan(s, i, n, r, act); // la meute recolle au chef
@@ -168,6 +168,7 @@ export function stepNpcRoutines(s) {
     if (r.in === 1 && indoor && !sleep) roomStay(s, i, getNpc(s, i, N), r, act); // dans la pièce : il marche, se sert des meubles (room_walk.js)
     if (r.in) continue;
     const talking = n.bitFlags & FL.CIVIL && Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= 1 && act !== 'sleep' && act !== 'haul';
+    if (r.gvT > s.tick) continue; // il remet son cadeau au héros (npc_bonds.greetGift) : quatre secondes sur place
     if (talking && !(stepNpcRoutines.pass && stepNpcRoutines.pass(s, i)) && !(stepNpcRoutines.tire && stepNpcRoutines.tire(s, i, n, r))) continue; // 3 à 4 s, deux personnes au plus à la fois (npc_halt.js) ; le joueur est à côté : on s'arrête pour lui parler (Gothic), sauf pressé ou qui vient de le planter là (talk_clock.js)
     if (sleep) continue;
     if (e && e.on && stepNpcRoutines.seated && stepNpcRoutines.seated(s, i, act)) continue; // assis au repas ou à la veillée (obj_use.js)
@@ -184,7 +185,7 @@ export function npcActivity(s, idx) {
   const n = getNpc(s, idx, N), home = n.gridX === r.tx && n.gridY === r.ty, w = r.halt && r.halt.t > s.tick && !r.in ? r.halt.w : -1;
   if (w >= 0) { const on = s.ext[idx] && s.ext[idx].on, o = getNpc(s, w, P); return { act: on ? r.act : 'talk', was: r.act, with: w, role: r.role, kind: r.kind, arrived: true, inside: false, use: '', fx: o.gridX, fy: o.gridY, dr: 0, wat: 0 }; } // en halte avec w (npc_halt.js) ; assis, il le reste
   const u = r.in ? roomWalkUse(s, idx) : null; // le meuble dont il se sert (room_walk.js) : geste et regard
-  return { act: r.act, role: r.role, kind: r.kind, arrived: home || (!!r.in && !roomWalkUse.moving(r)), inside: !!r.in, use: u ? u.use : '', fx: u ? u.x : r.face ? r.fx : null, fy: u ? u.y : r.face ? r.fy : null, dr: r.act === 'drill' ? r.drl | 0 : 0, wat: r.wat | 0 }; // dr : rôle à l'exercice (drill.js) ; wat : la bête boit à la berge (wild_water.js)
+  return { act: r.act, role: r.role, kind: r.kind, arrived: home || (!!r.in && !roomWalkUse.moving(r)), inside: !!r.in, use: u ? u.use : '', fx: u ? u.x : r.face ? r.fx : null, fy: u ? u.y : r.face ? r.fy : null, dr: r.act === 'drill' ? r.drl | 0 : 0, wat: r.wat | 0, with: r.dv && r.wit >= 0 ? r.wit : -1, verb: (r.dv && r.vb) || '' }; // with, verb : à qui il a affaire, ce qu'il fait là (mind.driveNpc.at) ; dr : rôle à l'exercice (drill.js) ; wat : la bête boit à la berge (wild_water.js)
 }
 
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)

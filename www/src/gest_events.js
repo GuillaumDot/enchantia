@@ -20,7 +20,7 @@ const HAIL_ANS = { pay: 'give', haggle: 'shrug', poor: 'shake_head', plead: 'beg
 const HAIL_RE = { take: 'take', accept: 'take', strip: 'take', search: 'take', spare: 'shrug', mock: 'laugh', back: 'back_off', insist: 'point', attack: 'war_cry', chase: 'point' };
 const WARD = { alarm: 'call_out', challenge: 'halt', doubt: 'size_up', woken: 'startle' }; // ward.js, ward_watch.js : les autres sortes (tir, chute, fonds) n'ont pas de geste ici
 
-// Les deux êtres d'un échange se font face et font chacun leur geste.
+// Les deux êtres d'un échange se font face et font chacun leur geste. Ce qui se passe de main à main (marché, don, soin, leçon, embauche) : duo.js.
 function pair(a, ca, b, cb, oa, ob) { const r = []; if (ok(a)) r.push(G(a, ca, oa, b)); if (ok(b)) r.push(G(b, cb, ob, a)); return r; }
 
 // Ordres de geste d'un événement (tableau vide s'il ne dit rien au corps). P : indice du héros.
@@ -62,13 +62,9 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'tamed': return ok(P) ? [G(P, 'fist_pump', null, i, { cd: 10 })] : [];
     case 'force_up': return ok(i) ? [G(i, 'fist_pump', null, -1, { cd: 20 })] : [];
     case 'knack_up': return ok(i) ? [G(i, (e.r | 0) >= 4 ? 'raise_blade' : 'fist_pump', null, -1, { cd: 15 })] : [];
-    case 'quest_done': return pair(i, 'handshake', P, e.major ? 'fist_pump' : 'nod');
     case 'betrothal': return pair(e.a, 'propose', e.b, 'gasp', { for: 3 });
     // --- apprendre, échanger, écrire ---
-    case 'lesson': case 'npc_lesson': case 'knack_lesson': return pair(e.by, 'point', i, 'nod'); // knack_lesson : fil Rangs (PR 102)
     case 'lesson_letters': return pair(e.by, 'point', i, 'read', null, { for: 2 });
-    case 'npc_trade': return pair(i, 'handshake', e.from, 'handshake');
-    case 'crafted_for': return pair(i, 'give', e.by, 'take'); // idx : l'artisan, by : l'acheteur (npc_trade)
     case 'coin': return ok(i) && i !== P ? [G(i, 'nod', null, P, { cd: 30 })] : [];
     case 'title_deed': return ok(i) ? [G(i, 'read', { for: 2 }, -1, { cd: 10 })] : [];
     case 'doc_written': return ok(i) ? [G(i, 'write_desk', { for: 3 }, -1, { act: 1, cd: 10 })] : [];
@@ -109,10 +105,10 @@ export function simGestures(e, s, P = s.playerIdx) {
 // Les événements qu'on lit (pour les tests et pour merge.mjs : un nom repris par un autre fil avec un autre sens se voit ici).
 simGestures.reads = ['hit', 'shove', 'nudge', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'cart_pull', 'cart_flee', 'ally_heal',
   'fracture', 'gash', 'trap', 'splint', 'prosthetic', 'mended', 'ghost_chill', 'mourn', 'ritual', 'weapon_named', 'feat', 'disc_up', 'talent',
-  'tamed', 'force_up', 'knack_up', 'quest_done', 'betrothal', 'lesson', 'npc_lesson', 'lesson_letters', 'npc_trade', 'crafted_for', 'coin',
+  'tamed', 'force_up', 'knack_up', 'betrothal', 'lesson_letters', 'coin',
   'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'ice_creak', 'ice_break', 'ghost_rise',
   'ghost_banish', 'climb_over', 'climb_fall', 'fly_end', 'climb_giveup', 'obj_stuck', 'cart_heave', 'cart_drv', 'cart_bog', 'carter_eat',
-  'lock', 'light', 'fumble', 'knack_lesson', 'hail'];
+  'lock', 'light', 'fumble', 'hail'];
 
 // Vivant et réveillé : un mort ou un dormeur ne fait pas de geste (sauf se rattraper, qui ne vient que d'un coup reçu éveillé).
 simGestures.able = (s, i) => { if (!ok(i)) return false; const f = getNpc(s, i, N).bitFlags; return !!(f & FL.ALIVE) && !(f & FL.ASLEEP); };
