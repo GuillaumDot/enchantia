@@ -23,7 +23,7 @@ export function vaultOver(s, i, n, dx, dy) {
   if (i === s.playerIdx || (!dx && !dy) || (dx && dy) || aloft(s, i)) return false; // droit devant seulement : pas d'angle de mur
   if (!n) n = getNpc(s, i, N);
   if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.COMBAT | FL.PRISON | FL.ASLEEP)) return false;
-  const x = n.gridX + dx, y = n.gridY + dy, o = siteAt(s, x, y);
+  const x = n.gridX + dx, y = n.gridY + dy, o = s.blocked && s.blocked(x, y) ? siteAt(s, x, y) : null;
   if (!o || !VAULT.kinds.test(o.k) || o.top > VAULT.top || o.sheer) return false;
   const bx = x + dx, by = y + dy; if (!s.blocked || s.blocked(bx, by) || s.blocked(bx, by, i)) return false; // il faut où retomber
   const pl = climbPlan(s, i, x, y, n); if (!pl || !pl.cross) return false;

@@ -75,7 +75,7 @@ function pursue(s, i, hero, p, hc, A) {
   if (st.n < CLIMB_AI.stuck || d <= 1 || d > 9) return false;
   const dx = Math.sign(p.gridX - n.gridX), dy = Math.sign(p.gridY - n.gridY);
   for (const [ax, ay] of dx && dy ? [[dx, 0], [0, dy]] : [[dx, dy]]) {
-    const pl = siteAt(s, n.gridX + ax, n.gridY + ay) ? climbPlan(s, i, n.gridX + ax, n.gridY + ay, n) : null;
+    const pl = s.blocked(n.gridX + ax, n.gridY + ay) && siteAt(s, n.gridX + ax, n.gridY + ay) ? climbPlan(s, i, n.gridX + ax, n.gridY + ay, n) : null;
     if (pl && pl.cross && startClimb(s, i, n.gridX + ax, n.gridY + ay, [ax, ay])) { st.n = 0; return true; }
   }
   if (st.n >= CLIMB_AI.stuck * 3 && canFly(s, i, n) && takeOff(s, i)) { st.n = 0; return true; }

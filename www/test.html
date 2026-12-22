@@ -1080,10 +1080,11 @@ Object.assign(EXPORTS, {
   mob_lair: 'LAIR_CFG LAIR_KINDS lairsOf isValidLairSpot sproutLair initMobLairs stepMobLairs' });
 // <<< foyers mobs
 // >>> décor : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('shape_data', 'shape'); ALL.push('shape_data', 'shape');
+CORE.push('shape_data', 'shape', 'tree_pose'); ALL.push('shape_data', 'shape', 'tree_pose');
 Object.assign(EXPORTS, {
   shape_data: 'SHAPE_DATA',
-  shape: 'REACH shapeOf' });
+  shape: 'REACH shapeOf',
+  tree_pose: 'TREE_KEY treeHash treePose treeShut' });
 // <<< décor
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -10784,7 +10785,7 @@ await test('Refonte v22 : matières peintes des PNJ (atlas hm_*, visages), sons 
 // <<< tests refonte v22
 // >>> tests sang versé
 // Un coin dégagé du bourg 0 (rue, hors maisons) où poser une scène : cases (x .. x + 8, y) libres.
-const bloodSpot = (s) => { const T = M.repute.placeById(0), I = M.interiors; for (let r = 0; r < 30; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const x = T.x + dx, y = T.y + dy; let ok = true; for (let k = 0; k <= 8 && ok; k++) ok = !s.blocked(x + k, y) && !I.roomAt(x + k, y) && !s.blocked(x + k, y + 1); if (ok) return [x, y]; } return [T.x, T.y]; };
+const bloodSpot = (s) => { const T = M.repute.placeById(0), I = M.interiors; for (let r = 0; r < 30; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const x = T.x + dx, y = T.y + dy; let ok = true; for (let k = 0; k <= 8 && ok; k++) ok = !s.blocked(x + k, y) && !I.roomAt(x + k, y) && !s.blocked(x + k, y + 1) && !((s.cellAt(x + k, y) | s.cellAt(x + k, y + 1)) >> 20 & 1); if (ok) return [x, y]; } return [T.x, T.y]; }; // terrain ouvert : ni mur, ni tronc qui cache la vue
 const bloodFolk = (s, x, y, n) => { const A = []; for (let k = 0; k < n; k++) { const i = spawn(s, { gridX: x - 40 - k, gridY: y, faction: 1, ageLife: 3, moral: 100 }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, cls: 5, town: 0 }; A.push(i); } return A; };
 const bloodPut = (s, i, x, y) => { setNpc(s, i, { gridX: x, gridY: y, bitFlags: getNpc(s, i).bitFlags & ~(FL.ASLEEP | FL.COMBAT | FL.FLEE) }); if (s.rt && s.rt[i]) s.rt[i].in = 0; };
 await test('Sang versé : qui a blessé qui (souvenir daté, vu par qui), bien ou mal (agresseur, riposte, brigand, bête, garde), sauvegardé', async () => {

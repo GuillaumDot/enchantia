@@ -177,7 +177,7 @@ export function climbOver(s, i, dx, dy) {
   const c = aloft(s, i); if (!c || c.ph !== 'top' || c.cliff || (!dx && !dy)) return false;
   let x = c.x, y = c.y, top = c.top, o = null;
   for (let k = 0; k < 5; k++) {
-    const qx = x + dx, qy = y + dy; o = siteAt(s, qx, qy);
+    const qx = x + dx, qy = y + dy; o = s.blocked(qx, qy) ? siteAt(s, qx, qy) : null; // une case où l'on tient debout (à côté d'un tronc) : on y descend
     if (!o) {
       if ((qx === c.x0 && qy === c.y0) || s.blocked(qx, qy) || occupantAt(s, qx, qy, i) >= 0) return false;
       const from = [c.x0, c.y0]; setNpc(s, i, { gridX: qx, gridY: qy });
