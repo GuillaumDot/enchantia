@@ -113,7 +113,8 @@ export function driveNpc(s, i, n, r, act) {
   if (act === 'drink' && !URGENT[m.k]) return null; // son soir à la taverne (habits.js) : ce qui n'est pas pressé attendra demain
   if (act === 'sleep' || act === 'wake') return URGENT[m.k] || Math.hypot(n.gridX - h[0], n.gridY - h[1]) < 30 ? null : { act: 'rest', tx: n.gridX, ty: n.gridY }; // loin de chez lui : il veille sur place
   if (m.tx === undefined) return { act: 'work', tx: n.gridX, ty: n.gridY };
-  if (!m.wp || m.wk !== m.tx * 4096 + m.ty || (n.gridX === m.wp[0] && n.gridY === m.wp[1])) { m.wp = waypoint(s, n, m.tx, m.ty); m.wk = m.tx * 4096 + m.ty; }
+  const w = m.wp, by = w ? Math.max(Math.abs(n.gridX - w[0]), Math.abs(n.gridY - w[1])) : 9; // une étape est passée dès qu'il la touche : quelqu'un peut s'y tenir (npc_path.settle)
+  if (!w || m.wk !== m.tx * 4096 + m.ty || by === 0 || (by === 1 && Math.max(Math.abs(m.tx - w[0]), Math.abs(m.ty - w[1])) > 2)) { m.wp = waypoint(s, n, m.tx, m.ty); m.wk = m.tx * 4096 + m.ty; }
   return { act: 'work', tx: m.wp[0], ty: m.wp[1], fx: m.c ? m.c[0] : undefined, fy: m.c ? m.c[1] : undefined };
 }
 
