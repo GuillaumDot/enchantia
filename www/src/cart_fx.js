@@ -16,7 +16,7 @@ import { steedOf } from './steed.js';
 import { TACK } from './gfx_harness.js';
 import { BODY_DATA } from './body_data.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, _i = new THREE.Matrix4(), TOWN = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t.name]));
+const FL = MATH_CAPS.FLAGS, N = {}, _i = new THREE.Matrix4(), _t = new THREE.Matrix4(), _b = new THREE.Box3(), TOWN = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t.name]));
 const meshOf = (ctx, s, i) => (i >= 0 && i < s.npcCount ? ctx.entityMeshes.get(s.dv.getUint32(i * 64, true)) : null);
 
 function bench(o) { // banc, plancher et flanc de la charrette dans son repère (une fois par modèle) : +z vers le cheval

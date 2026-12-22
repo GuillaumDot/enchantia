@@ -46,7 +46,7 @@ const r = await g.page.evaluate(async ([keys, COLS, cw, ch, TOP, GAIT, T, BG]) =
     root.traverse((o) => { if (o.isMesh) { const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
     box.makeEmpty(); root.traverse((o) => { if (o.isMesh) { const p = o.geometry.attributes.position; for (let n = 0; n < p.count; n++) { v.fromBufferAttribute(p, n); if (o.isSkinnedMesh) o.applyBoneTransform(n, v); v.applyMatrix4(o.matrixWorld); box.expandByPoint(v); } } });
     const sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), R = Math.max(sz.x, sz.y, sz.z) * 0.5 + 0.05;
-    const data = BD && BD.BODY_DATA && BD.BODY_DATA[kind], rr = data ? data.r : BC && BC.BODY_COL.species[kind];
+    const data = BD && BD.BODY_DATA && BD.BODY_DATA[kind], rr = data ? data.r : BC && BC.BODY_COL.species && BC.BODY_COL.species[kind];
     ground.scale.setScalar(R * 1.15); ground.position.set(c.x, 0, c.z); scene.add(ground);
     if (rr) { ring.scale.setScalar(rr); ring.position.x = c.x; ring.position.z = data && data.cz ? data.cz : c.z; scene.add(ring); }
     const x = (i % COLS) * cw, y = Math.floor(i / COLS) * ch, hw = cw / 2, vh = ch - 34;
