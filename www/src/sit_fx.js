@@ -23,7 +23,7 @@ function play(m, name) { playAction(m, name); m.userData.actOn = name; m.userDat
 // m veut l'assise key ; ask(R, x, z, rad) remplit la demande (sitAsk). act : son activité ; slot : sa tranche. Rend 1 si le corps est tenu.
 export function sitHold(ctx, s, G, m, i, key, ask, act, slot, dt) {
   const u = m.userData, H = G.sit || (G.sit = new Set()); let S = u.sitS; u.sitF = G.sitN;
-  if (!m.visible) { if (S) drop(G, m); u.sitD = G.sitN; return 0; }
+  if (!m.visible) return sitHold.hid(G, m, key);
   const fl = s.dv.getUint32(i * 64 + 32, true); if (!(fl & FL.ALIVE) || fl & (FL.COMBAT | FL.DEAD | FL.FLEE)) { if (S) drop(G, m); return 0; }
   if (u.seat && !(S && u.seat === S.P)) return 0; // un autre le porte (roulier, cavalier)
   const want = !S || S.key === key, p = m.position, mv = u.mv;
@@ -36,6 +36,13 @@ export function sitHold(ctx, s, G, m, i, key, ask, act, slot, dt) {
   S.i = i; if (want) { S.act = act; S.slot = slot; }
   return step(ctx, s, G, m, S, want, dt);
 }
+// Pas dessiné (hors champ, budget d'affichage) : assis, il garde sa place (rendu à sa case, son éloignement changeait et il clignotait) ; sinon,
+// quand on le verra il sera déjà assis.
+sitHold.hid = (G, m, key) => {
+  const u = m.userData, S = u.sitS; u.sitD = G.sitN; u.sitF = G.sitN;
+  if (S && S.ph === 'on' && S.key === key && (!u.seat || u.seat === S.P)) { u.seat = S.P; G.drv.add(m); G.held.add(m); return 1; }
+  if (S) drop(G, m); return 0;
+};
 const ground = (ctx, R, y) => (ctx.hmap ? groundSmooth(ctx.hmap, R.fx, R.fz) : y);
 
 function step(ctx, s, G, m, S, want, dt) {

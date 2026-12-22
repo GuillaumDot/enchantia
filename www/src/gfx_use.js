@@ -32,7 +32,7 @@ export function seatUsers(ctx, s, G, dt = 1 / 60) {
   if (U && U.on.size) {
     const slot = new Map(); // places déjà prises sur chaque objet (dans l'ordre où l'on s'est assis)
     for (const [i, on] of U.on) {
-      const m0 = meshOf(ctx, s, i); if (m0 && !m0.visible) m0.userData.sitD = G.sitN; // hors de vue : découvert, il sera déjà assis
+      const m0 = meshOf(ctx, s, i); if (m0 && !m0.visible) n += sitHold.hid(G, m0, on[0] * 2 + on[1]); // hors de vue : découvert, il sera déjà assis
       const m = meshOf(ctx, s, i), o = m && m.visible ? seatOf.thing(s, on[0]) : null, f = o && footOf(o.k); if (!f) continue;
       const [px, py, pz, r, sx, sz, sy] = pose(ctx, s, o), c = Math.cos(r), sn = Math.sin(r);
       const x0 = f.x0 * sx, x1 = f.x1 * sx, z0 = f.z0 * sz, z1 = f.z1 * sz, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lx = x1 - x0, lz = z1 - z0, alongX = lx >= lz;
