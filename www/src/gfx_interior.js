@@ -103,7 +103,7 @@ const uncut = (a) => { if (a.parts) cutLot(a, false); else a.userData.cut = fals
 // Pose le corps u de la case (x, y) à la place que prévoit le meuble it (use : 'bed', 'seat' : dessus ; sinon devant) ; it null : il reprend sa case.
 // Le siège et le lit se prennent à pied, en deux temps (sit_down.js) : on ne fait ici que le demander (sit_fx.js tient le corps). a : la pièce ouverte.
 function place(u, it, x, y, use, a, i, act) {
-  const on = use === 'bed' || use === 'seat', P = !it ? null : on ? seatSpot(it, use === 'bed') : useSpot(it, x * 2, y * 2);
+  const on = use === 'bed' || use === 'seat', P = !it ? null : on ? seatSpot(it, use === 'bed', 0, x * 2, y * 2) : useSpot(it, x * 2, y * 2);
   if (!P || Math.max(Math.abs(P.x - x * 2), Math.abs(P.z - y * 2)) > 2) { if (u.offU) { u.off = null; u.offU = 0; u.lift = 0; } return; }
   u.offY = P.yaw; if (on) { u.off = null; u.offU = 2; sitOn(u, it, use === 'bed', P, a, i, act); return; }
   if (!u.off) u.off = [0, 0]; u.off[0] = P.x - x * 2; u.off[1] = P.z - y * 2; u.offU = 1; if (!u.sitS) u.lift = 0;
