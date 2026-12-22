@@ -10,7 +10,7 @@
 // monte ou si une empreinte « = » change. Sans --base : code 0, les défauts sont seulement affichés.
 import fs from 'fs';
 import path from 'path';
-import { spawnSync } from 'child_process';
+import { spawn } from 'child_process';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2);
@@ -33,15 +33,19 @@ if (opt('--one')) { // enfant : une graine, un arbre
 }
 
 const seeds = String(opt('--seeds', '7,4242,99,123')).split(',').map(Number), base = opt('--base'), JSONOUT = opt('--json');
-const run = (seed, root) => {
+let slots = 4; const wait = []; // 4 processus à la fois
+const run = async (seed, root) => {
   const a = [fileURLToPath(import.meta.url), '--one', '--seed', String(seed)]; if (root) a.push('--root', root); if (opt('--only')) a.push('--only', opt('--only'));
-  const r = spawnSync(process.execPath, a, { encoding: 'utf8', maxBuffer: 1 << 26 }), m = (r.stdout || '').match(/@@GEN(.*)\n/);
+  if (slots) slots--; else await new Promise((ok) => wait.push(ok));
+  const r = await new Promise((ok) => { const o = { stdout: '', stderr: '' }, p = spawn(process.execPath, a); for (const k of ['stdout', 'stderr']) p[k].setEncoding('utf8').on('data', (d) => { o[k] += d; }); p.on('close', () => ok(o)); });
+  if (wait.length) wait.shift()(); else slots++;
+  const m = (r.stdout || '').match(/@@GEN(.*)\n/);
   if (process.env.GEN_LIST && r.stderr) console.error(r.stderr.trim());
   if (!m) { console.error(`graine ${seed}${root ? ' (base)' : ''} : échec\n${(r.stderr || '').slice(-600)}`); return null; }
   return JSON.parse(m[1]);
 };
 const res = {}; let fail = 0;
-for (const s of seeds) res[s] = { now: run(s), base: base ? run(s, path.resolve(base)) : null };
+await Promise.all(seeds.map(async (s) => { const [now, old] = await Promise.all([run(s), base ? run(s, path.resolve(base)) : null]); res[s] = { now, base: old }; }));
 if (JSONOUT) { console.log(JSON.stringify(res, null, 1)); process.exit(0); }
 const keys = [...new Set(seeds.flatMap((s) => Object.keys(res[s].now || {})))], val = (o, k) => (o && k in o ? (Array.isArray(o[k]) ? o[k][1] : o[k]) : '—'), kind = (k) => { for (const s of seeds) { const v = (res[s].now || {})[k]; if (Array.isArray(v)) return v[0]; } return ''; };
 const W0 = Math.max(...keys.map((k) => k.length)) + 2;

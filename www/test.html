@@ -1104,10 +1104,13 @@ Object.assign(EXPORTS, {
   settle_grove: 'groves' });
 // <<< villages reliés
 // >>> flore des lieux : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('flora_patch'); ALL.push('flora_patch', 'gfx_flora_edge');
+CORE.push('flora_patch', 'flora_cap', 'flora_kind'); ALL.push('flora_patch', 'gfx_flora_edge', 'flora_cap', 'flora_kind', 'gfx_flora_meadow');
 Object.assign(EXPORTS, {
   flora_patch: 'meadowPatch',
-  gfx_flora_edge: 'edgeFlora' });
+  gfx_flora_edge: 'edgeFlora',
+  flora_cap: 'floraCap',
+  flora_kind: 'treeLook lowBiome',
+  gfx_flora_meadow: 'groundFlora' });
 // <<< flore des lieux
 // >>> ponts et sentiers : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('settle_trail'); ALL.push('settle_trail');
@@ -5828,6 +5831,46 @@ await test('Forêt vivante : chablis, semis et chicot de foudre passent par s.cu
   const vt = M.grid.getCell(s.grid, fx, fy), vs = M.grid.getCell(s.grid, sx, sy); assert(((vt >> 10) & 3) === 2 && ((vs >> 10) & 3) === 2 && !by('fall').length && !by('seed').length && !by('snag').length, 'la trouée s\'est refermée, le semis est un arbre');
   const t = mk(), day = +sc[2] - Fo.FOREST.SEED; t.w.pa[P.pastureAt.key(sx, sy)] = [80, 0]; t.day = day; Fo.stepForestDay(t);
   assert(!(t.cut && t.cut[sk]), 'sur un pré brouté, la graine ne lève pas');
+});
+await test('Flore des lieux : fleurs en taches d\'une espèce, champs, cours, rues et seuils propres, pieds de mur et clôtures habillés, arbres plantés feuillus, calque plein éclairci partout', async () => {
+  const P = M.flora_patch.meadowPatch, K = M.flora_kind, CAP = M.flora_cap.floraCap, G = M.grid, TW = M.settlement, TC = TW.TC, B = M.biome, SF = M.settle_feat, seed = 7;
+  // taches : cœur dense, vide entre elles, une espèce qui domine ; deux cases voisines se ressemblent ; tirage stable
+  const o = {}, on = new Map(); let n = 0, pair = 0, same = 0;
+  for (let y = -70; y < 70; y++) for (let x = -70; x < 70; x++) { P(seed, x, y, o); n++; assert(o.fl >= 0 && o.fl <= 1 && o.tall >= 0 && o.tall <= 1 && o.dn >= -1 && o.dn <= 1.4 && o.hue >= 0 && o.hue < 5 && o.mix <= 0.5, 'bornes en ' + x + ',' + y); if (o.fl > 0.35) on.set(x * 4096 + y, o.hue); }
+  for (const [k, h] of on) if (on.has(k + 1)) { pair++; if (on.get(k + 1) === h) same++; }
+  const p = on.size / n; assert(p > 0.04 && p < 0.35, 'part fleurie ' + p.toFixed(3)); assert(pair / on.size > 0.7 && same / pair > 0.9, 'taches : voisines ' + (pair / on.size).toFixed(2) + ', même espèce ' + (same / pair).toFixed(2));
+  const a = { ...P(seed, 31, -12, {}) }; P(seed, 400, 90, {}); assert(JSON.stringify(P(seed, 31, -12, {})) === JSON.stringify(a), 'stable');
+  // calque plein : éclaircie sans ordre de balayage, pas une coupure (le sud vide)
+  const T3 = await import('./vendor/three.module.min.js'), im = new T3.InstancedMesh(new T3.BufferGeometry(), new T3.MeshBasicMaterial(), CAP('flower', 9)), l = { name: 'flower', im, max: CAP('flower', 9), n: 0 }, c1 = { tier: 0, flora: [l] }, mm = new T3.Matrix4();
+  for (let r = 0; r < 2; r++) { l.n = 0; CAP.begin(c1); for (let y = 0; y < 60; y++) for (let x = 0; x < 60; x++) if (CAP.room(l, x, y, 1)) { mm.makeTranslation(x, 0, y); im.setMatrixAt(l.n, mm); l.n++; } }
+  const zz = []; for (let i = 0; i < l.n; i++) zz.push(im.instanceMatrix.array[i * 16 + 14]); const lo = zz.filter((z) => z < 20).length, hi = zz.filter((z) => z >= 40).length;
+  assert(l.n <= CAP.TIER.flower[0] && l.n > CAP.TIER.flower[0] * 0.8 && hi > lo * 0.75 && hi < lo * 1.33, 'éclaircie : ' + l.n + ' dont nord ' + lo + ', sud ' + hi);
+  // dans un vrai bourg : ce que gfx_flora dessine case par case
+  const [F, GT, FL, I, W, GM] = await Promise.all(['gfx_flora', 'gfx_terrain', 'fence_line', 'interiors', 'wild', 'gfx_materials'].map((m) => import(SRC + m + '.js')));
+  const s = M.state.createWorldState(TW.townCell.seed ?? seed), ctx = { scene: { add() {} }, hmap: new Float32Array(4096), gmap: new Float32Array(4096), wmap: new Float32Array(4096).fill(NaN), tier: 1, view: 36, grid: s.grid, state: s };
+  const wf = GM.GLOBAL_UNIFORMS.uWinterFactor.value; GM.GLOBAL_UNIFORMS.uWinterFactor.value = 0; s.grid.day = 1; s.grid.fs = 1; F.createFlora(ctx);
+  let cur = []; for (const q of ctx.flora) q.im.setMatrixAt = () => { cur.push(q.name); };
+  const wild = [], sill = [], bad = [], mark = new Set(), key = (x, y) => x * 8192 + y; let fence = 0, fenceOn = 0, trees = 0;
+  const towns = TW.SETTLEMENTS.filter((t) => t.r > 0).slice(0, 6);
+  for (const t of towns) for (let cy = Math.round(t.y) - Math.ceil(t.r) + 10; cy - 18 < t.y + t.r; cy += 36) for (let cx = Math.round(t.x) - Math.ceil(t.r) + 10; cx - 18 < t.x + t.r; cx += 36) {
+    GT.fillRelief(ctx, s.grid, cx, cy, 18); F.beginFlora(ctx);
+    for (let y = cy - 18; y < cy + 18; y++) for (let x = cx - 18; x < cx + 18; x++) {
+      cur = []; const v = G.getCell(s.grid, x, y); F.addFloraCell(ctx, s.seed, x, y, v, ctx.gmap[((y & 63) << 6) | (x & 63)]); const c = TW.townCell(x, y), cover = (v >> 10) & 3, L = cur;
+      if (cover === 2 && SF.townWet(x, y) === 2) { trees++; const b = B.sampleBiome(s.seed, x, y, o); if (L.some((q) => /^(swamp|twisted|dead)/.test(q) || (/^pine/.test(q) && b.b !== B.BIOME.PINEWOOD && b.b !== B.BIOME.HIGHLAND))) bad.push(x + ',' + y); continue; }
+      if ((v & 15) === 4 || cover === 1 || cover === 2) continue;
+      if ((c === TC.FARM || c === TC.YARD || c >= TC.ROAD) && W.wildCell(s.grid, x, y, v) === 0 && L.some((q) => /^(fern|reeds|reedbank|stump|log|mush|tuft|brush)$/.test(q))) wild.push(x + ',' + y);
+      if (I.roomByOut(x, y) && L.some((q) => q !== 'pebble')) sill.push(x + ',' + y + ' ' + L);
+      const f = FL.fenceAt(x, y); if (f && f.k !== 'hedge') { fence++; if (L.length) fenceOn++; }
+      if (L.some((q) => /^bush/.test(q)) || L.filter((q) => q === 'flower').length > 1) mark.add(key(x, y));
+    }
+  }
+  GM.GLOBAL_UNIFORMS.uWinterFactor.value = wf;
+  assert(!wild.length, 'plantes sauvages chez l\'homme : ' + wild.slice(0, 5).join(' ')); assert(!sill.length, 'seuil encombré : ' + sill.slice(0, 5).join(' ')); assert(trees && !bad.length, 'arbres plantés (' + trees + ') en sapin, mort ou tordu : ' + bad.slice(0, 5).join(' '));
+  assert(fence && fenceOn / fence > 0.4, 'clôtures habillées ' + fenceOn + '/' + fence);
+  let homes = 0, on2 = 0; for (const r of I.ROOMS) { if (!towns.some((t) => t.id === r.town)) continue; homes++; let q = false; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (mark.has(key(Math.round(r.x) + dx, Math.round(r.y) + dy))) q = true; if (q) on2++; }
+  assert(on2 / homes > 0.5, 'maisons fleuries ou à buisson ' + on2 + '/' + homes);
+  // lisière : l'herbe d'un biome passe chez l'autre par degrés ; hors lisière, chacun chez soi ; un arbre planté vit toujours
+  assert(K.lowBiome.t({ b: 0, nb: 1, k: 0 }) === 0.5 && K.lowBiome.t({ b: 0, nb: 1, k: 1 }) === 0 && K.lowBiome.t({ b: 0 }) === 0 && K.lowBiome({ b: 3, nb: 5, k: 1 }, 4, 4) === 3, 'lisière');
 });
 await test('Poissons comptés, petite faune, abeilles et corbeaux : l\'eau trop pêchée ne mord plus, le gibier s\'épuise et revient', async () => {
   const Fi = M.fish_stock, Sm = M.small_life, P = M.pasture, Ec = await import(SRC + 'ecology.js'), Li = await import(SRC + 'life.js'), E = await import(SRC + 'interact_env.js');
