@@ -12,6 +12,7 @@ export const FACES = {
   adult_f: at(1.697, 1.05, { ew: 0.0148, eh: 0.0074, brow: 0.62, lip: 1, beard: 0, lash: 1, iris: [0.32, 0.38, 0.24] }),
   child: { ex: 0.0295, ey: 0.9395, by: 0.9575, my: 0.894, mw: 0.0135, ny: 0.918, jy: 0.888, k: 0.92, ew: 0.0142, eh: 0.0082, brow: 0.55, lip: 0.6, beard: 0, iris: [0.42, 0.29, 0.17] },
   child_f: { ex: 0.0295, ey: 0.9395, by: 0.958, my: 0.894, mw: 0.013, ny: 0.918, jy: 0.888, k: 0.92, ew: 0.0146, eh: 0.0088, brow: 0.45, lip: 0.85, beard: 0, lash: 1, iris: [0.28, 0.38, 0.42] },
+  infant: { ex: 0.0205, ey: 0.4955, by: 0.5085, my: 0.4665, mw: 0.0095, ny: 0.4815, jy: 0.466, k: 0.62, ew: 0.0092, eh: 0.0058, brow: 0.2, lip: 0.75, beard: 0, iris: [0.24, 0.32, 0.42] },
 };
 // f : fiche ; box : { w, h, top } de la tête dans le fichier ; un : (X, Y du fichier) -> [x, y] de la fiche
 export function paintFace(f, box, un, S = 512) {

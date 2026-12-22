@@ -11763,7 +11763,7 @@ await test('Gabarit : une seule source, mesurée sur les modèles (body_data.js)
   const D = M.body_data.BODY_DATA, BC = M.body_col, BIG = ['wyrm'];
   for (const m of ['body_data', 'body_sep']) assert(!/three|document\.|window\.|Math\.random/.test(await src(m)), m + ' CORE pur');
   for (const k of ['wolf', 'boar', 'bear', 'stag', 'hound', 'horse', 'chicken', 'goat', 'sheep', 'pig', 'cow', 'wyrm', 'eel', 'fox', 'lynx', 'chamois', 'roe', 'ghoul', 'human', 'human_f', 'child', 'child_f', 'infant']) {
-    const d = D[k]; assert(d && d.r > 0.05 && d.r < (BIG.includes(k) ? 1.3 : 0.4) && d.zf > 0 && d.zb > 0 && d.h > 0.2 && d.eye > 0.15 && d.eye <= d.h, 'gabarit plausible : ' + k);
+    const d = D[k]; assert(d && d.r > 0.05 && d.r < (BIG.includes(k) ? 1.3 : 0.4) && d.zf > 0 && d.zb > 0 && d.h > (k === 'infant' ? 0.15 : 0.2) && d.eye > 0.15 && d.eye <= d.h, 'gabarit plausible : ' + k);
   }
   assert(D.child.r < D.human_f.r && D.human_f.r < D.human.r && D.fox.r < D.wolf.r && D.wolf.r < D.bear.r && D.roe.h < D.stag.h && D.stag.h < D.horse.h, 'chacun à sa taille');
   assert(M.foot.FOOTR.body >= D.human.r && M.room_profile.DOOR_CLEAR_M === 2 * D.human.r, 'décor et portes calés sur la même carrure');

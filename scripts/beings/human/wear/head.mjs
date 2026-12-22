@@ -62,12 +62,13 @@ export function horned(K) {
 }
 // Chapeau de paille : calotte ronde, large bord ondulé, ruban.
 export function straw(K) {
-  const s = [0.1, 0.118], c = [0, 0, -0.008], n = K.n(26), w = (a, j) => (j >= 5 ? 0.09 * Math.sin(a * 3 + 1) * (j === 6 || j === 7 ? 1 : 0) : 0), dy = (a, j) => (j >= 6 && j <= 7 ? 0.014 * Math.sin(a * 2 + 0.6) + 0.007 * Math.sin(a * 5) : 0), rgb = [0.46, 0.33, 0.12];
+  const s = [0.106, 0.125], c = [0, 0, -0.008], n = K.n(26), w = (a, j) => (j >= 5 ? 0.09 * Math.sin(a * 3 + 1) * (j === 6 || j === 7 ? 1 : 0) : 0), dy = (a, j) => (j >= 6 && j <= 7 ? 0.014 * Math.sin(a * 2 + 0.6) + 0.007 * Math.sin(a * 5) : 0), rgb = [0.46, 0.33, 0.12];
   return { trim: [{ ...lathe([[0, 1.868], [0.5, 1.862], [0.84, 1.838], [0.98, 1.79], [1.03, 1.752], [1.08, 1.737], [2.55, 1.704, 10, 1], [2.52, 1.697, 10, 1], [1.02, 1.727]], { n, s, c, reg: 10, rim: 0, wob: w, dy }), rgb }, lathe([[1.035, 1.782, 3, 1], [1.06, 1.767, 3], [1.085, 1.742, 3, 1]], { n, s, c, reg: 3, rim: 0.01 })].map(head) };
 }
 // Bonnet de cuir : quatre quartiers cousus, oreillettes, cordons.
 export function cap(K) {
-  const G = skull(0.013, {}, true), line = (x, y, z) => { const a = Math.abs(Math.atan2(x, z)); return (1.738 - 0.112 * Math.exp(-((a - 1.68) ** 2) / 0.16) - 0.075 * ss(1.9, 2.7, a)) - y; }, relief = (x, y, z) => 0.0035 * Math.exp(-(Math.sin(2 * Math.atan2(x, z + 0.012)) ** 2) / 0.01), T = [];
+  const G = skull(0.0185, {}, true), line = (x, y, z) => { const a = Math.abs(Math.atan2(x, z)); return (1.738 - 0.112 * Math.exp(-((a - 1.68) ** 2) / 0.16) - 0.075 * ss(1.9, 2.7, a)) - y; }, relief = (x, y, z) => 0.0035 * Math.exp(-(Math.sin(2 * Math.atan2(x, z + 0.012)) ** 2) / 0.01), T = [];
+  G.ball([0.012, 1.778, 0.045], [0.074, 0.037, 0.058], { k: 0.03 }); // la mèche du front tient dessous
   if (!K.lod) { T.push(block([0, 1.815, -0.013], [0, 1, 0], [0, 0, 1], [0.009, 0.009, 0.006], 3, 0.8, 0.7)); for (const q of [1, -1]) T.push(horn([[0.092 * q, 1.64, 0.003], [0.082 * q, 1.59, 0.03], [0.07 * q, 1.535, 0.05]], [0.0035, 0.0035, 0.003], { n: 4, reg: 3 })); }
   return { soft: { G, h: 0.004, tris: K.lod ? 150 : 370, relief, open: [line], marks: K.lod ? [] : [[(x, y, z) => line(x, y, z) + 0.011, 3]], rim: 0.007 }, trim: T };
 }

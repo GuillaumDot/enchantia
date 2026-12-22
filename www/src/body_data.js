@@ -24,5 +24,5 @@ export const BODY_DATA = Object.freeze({
   human_f: { r: 0.25, zf: 0.17, zb: 0.12, h: 1.71, eye: 1.58, w: 0.61, fat: 0.04 },
   child: { r: 0.09, zf: 0.11, zb: 0.1, h: 1.06, eye: 0.98, w: 0.38, fat: 0.03 },
   child_f: { r: 0.09, zf: 0.11, zb: 0.1, h: 1.06, eye: 0.98, w: 0.38, fat: 0.03 },
-  infant: { r: 0.12, zf: 0.32, zb: 0.36, h: 0.25, eye: 0.23, w: 0.25, fat: 0 }
+  infant: { r: 0.1, zf: 0.29, zb: 0.3, h: 0.17, eye: 0.16, w: 0.22, fat: 0 }
 });

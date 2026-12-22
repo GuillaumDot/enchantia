@@ -8,6 +8,7 @@
 //   --nocaps : sans les capsules de l'étoffe (gfx_caps.js), pour l'avant/après
 //   node tools/pw/rig.mjs planche.png --looks looks.json                [{ "t": "titre", "fat": 220, "armor": 2, "over": "robe", … }, …]
 // Chaque entrée surcharge un look de base (npc_look.deriveNpcLook d'un paysan), puis passe par wear.wearLook si --wear (règles de couches).
+//   { "age": 0 } : le nourrisson couché, vu de près ; { "age": 1 } : l'enfant
 //   node tools/pw/rig.mjs gens.png --world 'guard@rochefer,trade:miller,unit,rank,rich,poor' [--seed 7 --days 2] [--root /tmp/mainwt]
 // --world : tenues de vrais habitants d'un monde simulé sous Node avec le code de --root (tools/lib/world_looks.mjs) : avant/après.
 import fs from 'fs';
@@ -43,18 +44,18 @@ const r = await g.page.evaluate(async ([looks, CLIP, T, COLS, BACK, SIDE, WEAR, 
   const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xfff0d8, 0x3a3028, 2.2)); const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(2, 4, 5); scene.add(sun);
   const base = (sex) => NL.deriveNpcLook({ entityId: 11 + sex, bitFlags: 512, faction: 1, level: 3, ageLife: 3 }, { cls: 5, town: 0, sex });
   const labels = [], errs = [];
-  await H.buildRiggedHuman(base(0), 0); await H.buildRiggedHuman({ ...base(1), sex: 1 }, 0); await new Promise((ok) => setTimeout(ok, 3000)); // matières peintes v22 (atlas, visages) : chargées avant la planche
+  await H.buildRiggedHuman(base(0), 0); await H.buildRiggedHuman({ ...base(1), sex: 1 }, 0); if (looks.some((o) => o.age === 0)) await H.buildRiggedHuman.infant(base(0)); await new Promise((ok) => setTimeout(ok, 3000)); // matières peintes v22 (atlas, visages) : chargées avant la planche
   for (let k = 0; k < looks.length; k++) {
     const o = looks[k], L = { ...base(o.sex | 0), head: 'none', over: 'none', back: 'none', tool: null, cloak: 0, armor: 0, gloves: 0, beard: 'none', sex: o.sex | 0, hair: { style: o.sex ? 'long' : 'short', color: 0x4a3020 }, ...o };
     if (W8) W8.wearLook(L);
-    const root = await H.buildRiggedHuman(L, 0); if (!root) { errs.push('pas de modèle : ' + o.t); continue; }
+    const baby = L.age === 0, root = baby ? await H.buildRiggedHuman.infant(L) : await H.buildRiggedHuman(L, 0); if (!root) { errs.push('pas de modèle : ' + o.t); continue; }
     if (HIDE) root.traverse((m) => { if (m.isMesh && new RegExp(HIDE).test(m.name)) m.visible = false; });
     const clips = root.userData.clips || [], c = clips.find((x) => x.name === CLIP) || clips.find((x) => x.name === 'idle');
     const mixer = new THREE.AnimationMixer(root); if (c) { mixer.clipAction(c).play(); mixer.setTime(T * c.duration); }
     const ao = root.userData.armOut; if (ao && c) for (const [n, sg] of [['UpperArm_L', -1], ['UpperArm_R', 1]]) root.getObjectByName(n).quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sg * ao)); // gros : bras écartés, comme en jeu (human_pose.postPose)
     root.updateMatrixWorld(true); root.rotation.y = SIDE ? Math.PI / 2 : BACK ? Math.PI + 0.35 : -0.35;
-    const cam = new THREE.PerspectiveCamera(26, cw / (ch - 40), 0.1, 50); if (BUST) { cam.position.set(0, 1.62, 2.5); cam.lookAt(0, 1.5, 0); } else { cam.position.set(0, 1.2, 5.4); cam.lookAt(0, 0.95, 0); }
-    const x = (k % COLS) * cw, y = Math.floor(k / COLS) * ch; scene.add(root); scene.updateMatrixWorld(true); if (CP) CP.capsFrame.one(root); // capsules de l'étoffe (gfx_caps.js), comme en jeu près de la caméra
+    const cam = new THREE.PerspectiveCamera(26, cw / (ch - 40), 0.1, 50); if (baby) { root.rotation.y = SIDE ? Math.PI / 2 : 0.5; cam.position.set(0, 1.25, 1); cam.lookAt(0, 0.05, 0); } else if (BUST) { const u = L.age === 1 ? 0.62 : 0; cam.position.set(0, 1.62 - u, 2.5 - u * 1.3); cam.lookAt(0, 1.5 - u, 0); } else { cam.position.set(0, 1.2, 5.4); cam.lookAt(0, 0.95, 0); }
+    const x = (k % COLS) * cw, y = Math.floor(k / COLS) * ch; scene.add(root); scene.updateMatrixWorld(true); if (CP && !baby) CP.capsFrame.one(root); // capsules de l'étoffe (gfx_caps.js), comme en jeu près de la caméra
     rd.setViewport(x, Hh - y - ch + 40, cw, ch - 40); rd.setScissor(x, Hh - y - ch + 40, cw, ch - 40); rd.render(scene, cam); scene.remove(root);
     labels.push({ x, y: y + ch - 36, t: o.t + (W8 ? ' → ' + [L.over, L.armor, L.head, L.hair && L.hair.style, L.back, L.cloak ? 'cape' : ''].filter((v) => v && v !== 'none').join(' ') : '') });
   }

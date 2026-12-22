@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { man, woman, child, ADULT, CHILD } from './beings/human/flesh.mjs';
 import { buildBody } from './beings/human/body.mjs';
 import { writeFace } from './beings/human/face.mjs';
+import { buildInfant } from './beings/human/infant.mjs';
 import { spawn } from 'node:child_process';
 import { WEAR, sewPiece } from './beings/human/wear/build.mjs';
 
@@ -16,7 +17,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), DIR 
 const head = (x, y) => (y > 1.55 ? 4 : Math.abs(x) > 0.255 && y < 0.92 ? 2.5 : 1), small = (x, y) => (y > 0.86 ? 4 : Math.abs(x) > 0.14 && y < 0.52 ? 2 : 1);
 const BODY = {
   human_base_m: { sheet: man, tris: 5200, face: 'adult_m' }, human_base_m_lod1: { sheet: man, tris: 1700 }, human_base_f: { sheet: woman, tris: 5200, unit: 17 / 18, face: 'adult_f' }, human_base_f_lod1: { sheet: woman, tris: 1700, unit: 17 / 18 },
-  human_child: { sheet: () => child(), tris: 2300, kid: 1, face: 'child' }, human_child_f: { sheet: () => child(true), tris: 2300, kid: 1, face: 'child_f' },
+  human_child: { sheet: () => child(), tris: 2300, kid: 1, face: 'child' }, human_child_f: { sheet: () => child(true), tris: 2300, kid: 1, face: 'child_f' }, human_infant: { infant: 1 },
 };
 const JOBS = +opt('--jobs', 0) || 0, words = argv.filter((a) => a[0] !== '-'), all = [...Object.keys(BODY), ...Object.keys(WEAR)], want = words.length ? all.filter((k) => words.includes(k) || words.includes(k in BODY ? 'corps' : 'habits')) : all;
 for (const w of words) if (!/^(corps|habits)$/.test(w) && !all.includes(w)) { console.error('clé inconnue : ' + w); process.exit(1); }
@@ -28,6 +29,7 @@ for (const k of want) {
   const t = Date.now(), said = (r, n) => console.log(`${n} : ${r.tris} triangles, ${r.verts} sommets, ${(r.bytes / 1024).toFixed(0)} Ko, ${((Date.now() - t) / 1000).toFixed(1)} s`);
   if (WEAR[k]) { for (const lod of [0, 1]) said(sewPiece(k, lod, FROM, DIR), k + (lod ? '_lod1' : '')); continue; }
   const d = BODY[k], f = path.join(FROM, k + '.glb');
+  if (d.infant) { said(buildInfant(f, path.join(DIR, k + '.glb'), path.join(DIR, '../textures/humans/face_infant_albedo.webp')), k); continue; }
   const r = buildBody({ src: f, morphSrc: path.join(FROM, k.replace('_lod1', '') + '.glb'), out: path.join(DIR, k + '.glb'), B: d.sheet(), J: d.kid ? CHILD : ADULT, h: d.kid ? 0.0028 : 0.004, tris: d.tris, m: d.kid ? 0.58 : 1, unit: d.unit, bind: !!d.kid, weight: d.kid ? small : head });
   if (d.face) writeFace(d.face, r, path.join(DIR, '../textures/humans', `face_${d.face}_albedo.webp`)); said(r, k);
 }

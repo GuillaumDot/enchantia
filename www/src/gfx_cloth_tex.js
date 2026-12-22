@@ -14,7 +14,7 @@ const NAT = [[/^hm_tool_lantern/, -1], [/^hm_tool_|^hm_quiver/, 10], [/^hm_(bask
 export const natCell = (key) => { const r = NAT.find((x) => x[0].test(key)); return r ? r[1] : -1; };
 const FACE_OF = [[/^human_base_m/, 'adult_m'], [/^human_base_f/, 'adult_f'], [/^human_child_f/, 'child_f'], [/^human_child/, 'child'], [/^human_infant/, 'infant']];
 export const faceKind = (key) => { const r = FACE_OF.find((x) => x[0].test(key)); return r ? r[1] : null; };
-const INFANT = [[-0.0635, 0.1066, 0.168], [0.0635, 0.2182, 0.2844]]; // boîte du visage du nourrisson (repère du modèle), face vers +Z
+const INFANT = [[-0.0575, 0.442, 0], [0.0575, 0.5685, 0.08]]; // boîte du visage du nourrisson (repère du maillage, modelé debout, face vers +Z : scripts/beings/human/infant.mjs)
 
 // Attribut _hm (une fois par géométrie, au chargement comme _tuck) : x = cellule de la région 10 + 1 (0 : aucune), y = u du visage,
 // z = v du visage + 1 (0 : hors visage). Tout à 0 = ni atlas ni visage : un mesh sans l'attribut retombe sur le rendu d'avant.
@@ -27,7 +27,7 @@ export function clothTexAttrs(key, scene) {
     const p = g.attributes.position, n = p.count, out = new Float32Array(n * 3), reg = g.getAttribute('_region');
     for (let i = 0; i < n; i++) out[i * 3] = nat;
     if (reg && g.getAttribute('color')) natColor(key, g.getAttribute('color'), reg);
-    if (face === 'infant') faceInfant(o, p, reg, out);
+    if (face === 'infant') faceInfant(p, reg, out);
     else if (face && o.name === 'Mesh_Head') faceHead(p, out);
     g.setAttribute('_hm', new THREE.BufferAttribute(out, 3));
   });
@@ -51,14 +51,11 @@ function faceHead(p, out) { // u = 0,5 + x / W ; v = (ymax − y) / H, boîte de
   const W = x1 - x0 || 1, H = y1 - y0 || 1;
   for (let i = 0; i < p.count; i++) { out[i * 3 + 1] = 0.5 + p.getX(i) / W; out[i * 3 + 2] = 1 + (y1 - p.getY(i)) / H; }
 }
-const _w = new THREE.Vector3();
-function faceInfant(o, p, reg, out) { // sommets de peau (région 0) dans la boîte du visage, position dans le repère du modèle
+function faceInfant(p, reg, out) { // sommets de peau (région 0) dans la boîte du visage (le poing n'y est pas)
   const [lo, hi] = INFANT, W = hi[0] - lo[0], H = hi[1] - lo[1];
   for (let i = 0; i < p.count; i++) {
-    if (reg && Math.round(reg.getX(i)) !== 0) continue;
-    _w.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(o.matrixWorld);
-    if (_w.x < lo[0] || _w.x > hi[0] || _w.y < lo[1] || _w.y > hi[1] || _w.z < lo[2] || _w.z > hi[2]) continue;
-    out[i * 3 + 1] = 0.5 + _w.x / W; out[i * 3 + 2] = 1 + (hi[1] - _w.y) / H;
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if ((reg && Math.round(reg.getX(i)) !== 0) || y < lo[1] || z < lo[2]) continue;
+    out[i * 3 + 1] = 0.5 + x / W; out[i * 3 + 2] = 1 + (hi[1] - y) / H;
   }
 }
 

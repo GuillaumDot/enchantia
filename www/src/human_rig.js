@@ -56,7 +56,7 @@ export function humanMorphs(L) { // bodyFat / bodyFitness / âge -> influences (
 }
 
 const tintMaterial = (metal, tint, style, L, sg) => createClothMaterial(tint, style, metal, L.mk || (L.mk = markUniforms()), sg); // matières par région (gfx_cloth.js) : un seul programme partagé
-const setTuck = (m, L) => { const k = L.tk || [0, 0, 0, 0, 0]; m.userData.tk.value.set(k[0], k[1], k[2], k[3]); m.userData.tk2.value = k[4]; }; // corps rentré sous les habits (wear.js)
+const setTuck = (m, L) => { const k = L.tk || [0, 0, 0, 0, 0]; m.userData.tk.value.set(k[0], k[1], k[2], k[3]); m.userData.tk2.value.set(k[4], childKey(L) ? 0.45 : 1); }; // corps rentré sous les habits (wear.js) ; enfant : tout le bras, genou à sa taille
 const humanMats = (L, tint, style) => { const sg = setSigns(signUniforms(), L), m = [tintMaterial(false, tint, style, L, sg), tintMaterial(true, tint, style, L, sg)]; setTuck(m[0], L); return m; }; // [étoffe et corps, métal] ; signes partagés (gfx_signs.js)
 const TK = [new WeakMap(), new WeakMap()];
 function tuckAttr(o, v) { // 1 : sommet du corps qui rentre sous l'étoffe ; 0 : pièce (gfx_cloth.js)

@@ -8,7 +8,7 @@ const SZ = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }, NC = { SCAL
 
 // src : fichier modèle ; meshes : { nom du nœud: geo | null (retiré) } ; un nœud absent de meshes garde son maillage.
 // geo : { pos, nor, uv, col (gris 0..1 ou RVB), jnt, wgt, reg, morph [8 × Float32Array | null], idx, mat } ; rename : { ancien: nouveau } (nœuds, mailles, matières)
-export function graft(src, out, meshes, { rename = {}, extras = null, mats = null } = {}) {
+export function graft(src, out, meshes, { rename = {}, extras = null, mats = null, nodes = {} } = {}) {
   const g = readGlb(src), J = JSON.parse(JSON.stringify(g.json)), A = [], V = [], bufs = []; let len = 0;
   const put = (buf, target) => { const p = (4 - (len % 4)) % 4; if (p) { bufs.push(Buffer.alloc(p)); len += p; } V.push({ buffer: 0, byteOffset: len, byteLength: buf.length, ...(target ? { target } : {}) }); bufs.push(buf); len += buf.length; return V.length - 1; };
   const raw = (i, target) => { // accesseur gardé : recopié serré, sans conversion
@@ -39,7 +39,7 @@ export function graft(src, out, meshes, { rename = {}, extras = null, mats = nul
   });
   for (const s of J.skins || []) s.inverseBindMatrices = keep(s.inverseBindMatrices);
   for (const a of J.animations || []) for (const s of a.samplers) { s.input = keep(s.input); s.output = keep(s.output); }
-  for (const n of J.nodes) { if (rename[n.name]) n.name = rename[n.name]; if (n.children) n.children = n.children.filter((c) => !drop.has(c)); }
+  for (const n of J.nodes) { if (nodes[n.name]) Object.assign(n, nodes[n.name]); if (rename[n.name]) n.name = rename[n.name]; if (n.children) n.children = n.children.filter((c) => !drop.has(c)); }
   if (mats) J.materials = mats; for (const m of J.materials || []) if (rename[m.name]) m.name = rename[m.name];
   J.meshes = M; J.accessors = A; J.bufferViews = V; if (extras) J.scenes[0].extras = extras;
   while (len % 4) { bufs.push(Buffer.alloc(1)); len++; } J.buffers = [{ byteLength: len }];
