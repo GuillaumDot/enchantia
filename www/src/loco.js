@@ -88,7 +88,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const tc = cm === 2 ? beatOf(u, mv) : 0, vmax = (u.push > 0 ? 6 : sg ? sg[2] : u.vmax || mv.cv || LOCO.vNpc) + Math.max(0, dist - (cm === 2 ? 4.2 : 3.2)) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance
   const want0 = dist > 1e-3 && !u.lock ? Math.min(vmax, cm === 2 ? paceTo(G, mv, dist, !u.spot && u.enR !== 0, tc) : Math.sqrt(2 * G.dec * dist)) : 0; // freinage pour s'arrêter pile sur la case ; u.lock : il se relève d'abord (anim_flow.js)
   const y0 = mesh.rotation.y, sp0 = wk ? Math.max(0, mv.vx * Math.sin(y0) + mv.vz * Math.cos(y0)) : Math.hypot(mv.vx, mv.vz), near = wk && dist <= TURN.near; if (wk) mv.hd = y0; if (!Number.isFinite(mv.hd)) mv.hd = sp0 > 0.05 ? Math.atan2(mv.vx, mv.vz) : mesh.rotation.y;
-  const ht = dist > 1e-3 ? (blim < 99 && dist > 0.3 ? steerBy(B, p.x, p.z, tx, tz, Math.atan2(dx, dz), hlim, mv, rad) : Math.atan2(dx, dz)) : mv.hd, da = wrap(ht - mv.hd), tr = (direct ? 99 : turnRate(G, sp0) * (u.fight ? 2 : 1)) * dt; mv.ah = ht; // cap voulu (la tête le devance : npc_life.npcPost)
+  const ht = dist > 1e-3 ? (blim < 99 && dist > 0.3 ? steerBy(B, p.x, p.z, tx, tz, Math.atan2(dx, dz), hlim, mv, rad) : Math.atan2(dx, dz)) : mv.hd, da = wrap(ht - mv.hd), tr = (direct ? 99 : u.fight ? turnRate(G, sp0) * 2 : Math.min(TURN.live, turnRate(G, sp0))) * dt; mv.ah = ht; // cap voulu (la tête le devance : npc_life.npcPost)
   if (wk) { if (want0 > 0 && !near) mv.yaw = ht; } else mv.hd = wrap(mv.hd + (da > tr ? tr : da < -tr ? -tr : da)); // au pas, il va où son corps regarde, et le corps se tourne ; le cap tourne à sa vitesse : un arc en marche, un pivot à l'arrêt
   const ck = direct ? 1 : near ? (Math.cos(da) > 0 ? 1 : 0) : cornerK(wrap(ht - mv.hd)), want = want0 * (sp0 < 0.6 ? ck * ck * ck : ck) * (mv.bu ? 0.4 : 1), lim = (u.push > 0 ? 40 : want > sp0 ? (cm === 2 ? G.wa : G.acc) : cm === 2 ? (ck < 0.9 || mv.lt > tc ? TURN.late + 1 : G.wd * 1.2) : G.dec) * dt; // il ralentit avant un virage serré ; à l'arrêt il pivote d'abord, puis part
   const sp1 = want > sp0 ? Math.min(want, sp0 + lim) : Math.max(want, sp0 - lim);
@@ -108,7 +108,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const sp = Math.hypot(mv.vx, mv.vz), ss = hit ? Math.min(sp, TURN.push) : sp;
   if (sp > 0.25 && !direct && !wk) mv.yaw = Math.atan2(mv.vx, mv.vz);
   const sh = u.shaft, held = !!sh && sh[1]-- > 0; if (held) mv.yaw = sh[0]; // cheval entre ses brancards (cart_rig.js) : le corps garde le cap de l'attelage, quel que soit son pas
-  const dy = wrap(mv.yaw - mesh.rotation.y), turn = (cm || G.beast) && !held ? turnStep(G, mv, dy, sp, dt, cm || 1) : (mv.tw = 0, dy * Math.min(1, dt * (held ? 12 : G.body)));
+  const dy = wrap(mv.yaw - mesh.rotation.y), turn = held ? (mv.tw = 0, dy * Math.min(1, dt * 12)) : turnStep(G, mv, dy, sp, dt, cm || (G.beast ? 1 : 0), u.fight);
   mesh.rotation.y = wrap(mesh.rotation.y + turn);
   const yawRate = dt > 0 ? turn / dt : 0, accel = dt > 0 ? (ss - (u.spd || 0)) / dt : 0;
   mv.lean = leanStep(mv, Math.min(0.15, sp * G.lean + Math.max(-0.06, Math.min(0.07, accel * 0.012))), G.settle, dt); // buste en avant en course ; à l'arrêt il continue sur sa lancée puis revient
