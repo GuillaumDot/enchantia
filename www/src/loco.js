@@ -34,10 +34,19 @@ groundSmooth.level = (h, box) => { h.lv = box; }; // { x0, x1, z0, z1, y } en m 
 
 function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
+// L'état de marche d'un corps (vitesse, cap, penchés) : créé ICI seulement, et réparé s'il arrive incomplet ou non fini. Un module qui
+// posait `u.mv = {}` avant le premier pas (garde déjà sur le rempart quand le héros était loin) donnait une vitesse NaN : corps sans
+// position pour de bon, invisible, et son d'alerte qui levait une exception. stepLocomotion.mv(mesh) pour qui en a besoin avant la marche.
+function mvOf(mesh) {
+  const u = mesh.userData, m = u.mv; if (m && Number.isFinite(m.vx + m.vz + m.yaw + m.lean + m.bank)) return m;
+  if (!Number.isFinite(mesh.rotation.y)) mesh.rotation.y = 0;
+  return (u.mv = Object.assign(m || {}, { vx: 0, vz: 0, yaw: mesh.rotation.y, lean: 0, bank: 0 }));
+}
+
 // Se tourner vers un point (x, z monde) : l'orientation tient à l'arrêt, la marche la reprend ensuite.
 export function faceToward(mesh, x, z) {
   if (!mesh || !Number.isFinite(x) || !Number.isFinite(z)) return;
-  const u = mesh.userData, mv = u.mv || (u.mv = { vx: 0, vz: 0, yaw: mesh.rotation.y, lean: 0, bank: 0 });
+  const u = mesh.userData, mv = mvOf(mesh);
   if (!(Math.hypot(x - mesh.position.x, z - mesh.position.z) > 0.05)) return;
   mv.yaw = Math.atan2(x - mesh.position.x, z - mesh.position.z);
   if (u.faction !== 0 && !u.fight && !u.beast) { const f = u.fcY || (u.fcY = { yaw: 0, t: 0 }); f.yaw = mv.yaw; f.t = TURN.hold; } // un habitant : ce cap tient (npc_life.npcPost le lit), sa routine ne le reprend pas aussitôt
@@ -54,7 +63,7 @@ faceToward.ready = (mesh, q, dt, o) => {
 // Une frame pour une entité : suit la cible (tx, tz), oriente, colle au sol, fixe u.spd (m/s) et u.rate (cadence d'anim).
 export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const u = mesh.userData, p = mesh.position;
-  const mv = u.mv || (u.mv = { vx: 0, vz: 0, yaw: mesh.rotation.y, lean: 0, bank: 0 });
+  const mv = mvOf(mesh);
   if (mesh.rotation.order !== 'YXZ') mesh.rotation.order = 'YXZ';
   if (mv.cx || mv.cz) { p.x -= mv.cx; p.z -= mv.cz; mv.cx = mv.cz = 0; } if (mv.qx || mv.qz) { p.x -= mv.qx; p.z -= mv.qz; mv.qx = mv.qz = 0; } // l'écart au décor et aux autres corps (body_sep.js) de l'image d'avant est rendu : le pas se calcule sur la vraie route
   const fc = u.fcY; if (fc && fc.t > 0 && dt > 0) fc.t = u.fight ? 0 : fc.t - dt;
@@ -125,3 +134,4 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
 // Le corps reste-t-il montré ? Un coup mortel se résout après la lecture des événements : une image se dessine avant l'annonce de la mort (fx_router pose
 // alors keepVisible). Sans ce délai de trois images, il s'éteignait un instant et le plan du coup décisif n'avait plus de sujet. Mort dès l'arrivée : jamais.
 stepLocomotion.stays = (u, alive) => { u.staysN = alive ? 3 : Math.max(0, (u.staysN | 0) - 1); return u.staysN > 0; };
+stepLocomotion.mv = mvOf;

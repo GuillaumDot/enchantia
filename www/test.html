@@ -6078,6 +6078,29 @@ await test('Remparts : rondes de jour et de nuit, on se croise et se relève, da
   const c = createWorldState(7); c.blocked = (x, y) => y !== 0 && !(y === 1 && x >= 2 && x <= 4) ; setNpc(c, c.playerIdx, { gridX: 0, gridY: 0 }); const direct = NP.findPath(c, c.playerIdx, 0, 0, 6, 0), round = NP.findPath(c, c.playerIdx, 0, 0, 6, 0, 3 * 4096 + 0);
   const has = (L, x, y) => JSON.stringify(L).includes(JSON.stringify([x, y]).slice(1, -1)); assert(direct && round && JSON.stringify(direct) !== JSON.stringify(round) && !has(round, 3, 0), 'détour : ' + JSON.stringify(round));
 });
+await test('Remparts : un garde déjà en haut quand le héros est loin garde un corps valide quand on s\'approche (état de marche complet, créé à un seul endroit), un son à une position invalide ne lève rien', async () => {
+  const SC = await import(SRC + 'sim_core.js'), L = await import(SRC + 'loco.js'), RF = await import(SRC + 'rampart_fx.js'), AS = await import(SRC + 'audio_space.js'), WP = M.ward_posts, WW = M.ward_wall, ST = M.settlement, C = M.data_world.MATH_CAPS.CELL_M;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Guetteur' }); SC.installSim(s);
+  const fin = (m) => [m.position.x, m.position.y, m.position.z, m.rotation.y, m.userData.mv.vx, m.userData.mv.vz, m.userData.mv.yaw].every(Number.isFinite);
+  let seen = 0; for (const [id, t] of ST.SETTLEMENTS.entries()) { // chaque lieu à chemin de ronde : un garde y monte pendant que le héros est loin (corps au repos, jamais passé par la marche)
+    if (!t.walls.length) continue; const P = WP.postsOf(s, id), q = P.ups.find((x) => x.k === 'ronde'); let g = -1; for (let i = 0; i < s.npcCount && g < 0; i++) if (i !== s.playerIdx && s.ext[i] && s.ext[i].town === id && s.ext[i].qt !== undefined && getNpc(s, i).bitFlags & FL.ALIVE) g = i; if (!q || g < 0) continue;
+    if (WW.upOf(s, g)) WW.goDown(s, g); setNpc(s, g, { gridX: q.x, gridY: q.y, bitFlags: getNpc(s, g).bitFlags & ~(FL.ASLEEP | FL.COMBAT) }); if (!WW.goUp(s, g, id, q)) continue; seen++;
+    const n = getNpc(s, g, {}), m = { position: { x: n.gridX * C, y: 0, z: n.gridY * C }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ' }, userData: { entityId: n.entityId }, visible: false, parent: {} }, app = { state: s, ctx: { hmap: new Float32Array(4096), grid: s.grid, entityMeshes: new Map([[n.entityId, m]]) } };
+    for (let k = 0; k < 5; k++) RF.stepRampartFx(app, 1 / 30); m.visible = true; // loin : seul le rempart le tient ; puis le héros arrive, la marche le prend
+    for (let k = 0; k < 90; k++) { const e = getNpc(s, g, {}); RF.stepRampartFx(app, 1 / 30); L.stepLocomotion(m, e.gridX * C, e.gridY * C, 1 / 30, app.ctx.hmap); assert(fin(m), `${t.name} : corps invalide à l'image ${k} : ${[m.position.x, m.position.y, m.position.z, m.rotation.y, m.userData.mv.vx]}`); }
+    assert(m.userData.lift > 1 && m.position.y > 1, `${t.name} : il est sur le mur, à ${m.position.y.toFixed(2)} m`); WW.goDown(s, g);
+  }
+  assert(seen >= 3, seen + ' lieux essayés');
+  // un état de marche abîmé (venu d'ailleurs) se répare à l'image suivante
+  { const m = { position: { x: 4, y: 0, z: 4 }, rotation: { x: 0, y: NaN, z: 0, order: 'YXZ' }, userData: { mv: { garde: 1 } } }, mv0 = m.userData.mv; L.stepLocomotion(m, 4, 4, 1 / 30, null); L.stepLocomotion(m, 6, 4, 1 / 30, null); assert(fin(m) && m.userData.mv === mv0 && mv0.garde === 1 && m.position.x > 4, 'état incomplet réparé, le reste gardé : ' + [m.position.x, m.rotation.y, m.userData.mv.vx]); m.userData.mv.vx = NaN; m.position.x = NaN; L.stepLocomotion(m, 6, 4, 1 / 30, null); assert(fin(m), 'vitesse invalide réparée'); m.userData.mv = { vx: 0, vz: 0, yaw: 0 }; for (let k = 0; k < 4; k++) L.stepLocomotion(m, 9, 7, 1 / 30, null); assert(fin(m) && Number.isFinite(m.rotation.x + m.rotation.z + m.userData.mv.lean + m.userData.mv.bank), 'penchés absents réparés : ' + [m.rotation.x, m.rotation.z, m.userData.mv.lean]); }
+  // l'état de marche d'un corps ne se crée qu'à un endroit (loco.js : stepLocomotion.mv)
+  assert(typeof L.stepLocomotion.mv === 'function' && Number.isFinite(L.stepLocomotion.mv({ rotation: { y: 0.5 }, userData: {} }).vx), 'stepLocomotion.mv');
+  for (const k of ALL) { if (k === 'loco') continue; const t = await src(k), bad = t.match(/(\b[uU]|userData)\.mv\s*=\s*\{[^\n]{0,40}/); assert(!bad, k + '.js crée un état de marche à part : ' + (bad && bad[0])); }
+  // un son posé à une position invalide : joué près de l'auditeur, sans exception (un AudioParam refuse toute valeur non finie)
+  const par = () => { let v = 0; return { get value() { return v; }, set value(x) { if (!Number.isFinite(x)) throw new TypeError('non-finite'); v = x; } }; }, ch = { in: { gain: par() }, p: { positionX: par(), positionY: par(), positionZ: par() }, lp: { frequency: par() }, w: null };
+  AS.SP.lx = 12; AS.SP.lz = 30; AS.moveSpatial(ch, NaN, 4, NaN, 1, true); assert(ch.p.positionX.value === 12 && ch.p.positionZ.value === 30 && Number.isFinite(ch.lp.frequency.value), 'son sans position : chez l\'auditeur');
+  AS.moveSpatial(ch, 20, 1, 31, 1, true); assert(ch.p.positionX.value === 20, 'son placé');
+});
 // <<< tests guet de nuit
 // >>> tests nuit et voleurs
 await test('Nuit et voleurs : vraie nuit (lune, torches, lanternes), témoins dans le noir, serrures et crochets, poternes, cambriolages des repaires', async () => {
