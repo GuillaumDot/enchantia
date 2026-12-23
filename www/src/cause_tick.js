@@ -110,11 +110,11 @@ function crisisLog(s, C) { // une meute ou une bande qui frappe fort entre au jo
 // Un pas de simulation (clk : 0, 1 minute passée, 2 jour nouveau). Retourne le nombre d'heures traitées.
 export function stepCauses(s, clk) {
   if (!clk || !causesOn(s)) return 0;
-  const C = s.w.cz, hour = Math.floor(s.minute / 60), h = s.day * 24 + hour;
+  const C = s.w.cz, h = s.day * 24 + Math.floor(s.minute / 60);
   stepOutlawsMinute(s);
   if (C.h >= h) return 0;
   const I = groupsOf(s, true); let done = 0;
-  for (let n = Math.min(36, h - C.h); n > 0; n--, done++) { stepFoodChain(s, I, C.g, hour); stepFaunaHour(s, I, C.g, hour); stepOutlawsHour(s, I, C.g, hour); stepRetreatsHour(s, I, C.g, hour); }
+  for (let n = Math.min(36, h - C.h); n > 0; n--, done++) { const hour = (h - n + 1) % 24; stepFoodChain(s, I, C.g, hour); stepFaunaHour(s, I, C.g, hour); stepOutlawsHour(s, I, C.g, hour); stepRetreatsHour(s, I, C.g, hour); }
   C.h = h;
   if (C.d !== s.day) { stepWildFate(s, I, C.g); stepHomesDay(s, I, C.g); stepFaunaDay(s, I, C.g); stepOutlawsDay(s, I, C.g); stepBandRanks(s, I, C.g); stepBandViews(s, I, C.g); stepNpcTame(s, I, C.g); stepRetreatsDay(s, I, C.g); wildReturn(s, I, C.g); stepLegends(s, I, C.g); pasture(s, I, C); C.d = s.day; s.czi = null; } // une espèce éteinte revient de loin (wild_return.js) ; chef, lieutenant, essaimage des bandes (band_rank.js) ; qui les rejoint, les ravitaille, les dénonce, les trahit (band_view.js) ; chasseurs, éclaireurs, chefs de bande, enfants prennent un petit (npc_tame.js)
   crisisLog(s, C);
