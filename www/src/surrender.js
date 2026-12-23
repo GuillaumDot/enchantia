@@ -113,6 +113,7 @@ export function plead(s, who) {
   const to = yes.length ? spoken(yes) : null, rob = yes.find((x) => x[1].r === 'take');
   yieldTo(s, who, to ? to[0] : -1);
   let left = PURSUE.pack; for (const [j, v] of yes) standDown(s, j, who, v.r === 'hunt' && left-- > 0 && hunt(s, j, who, PURSUE.lead) ? PURSUE.lead : 0);
+  for (let k = 0; k < cb.n; k++) { const j = cb.slots[k]; if (cb.ko && cb.ko[j] > cb.round && !inParty(s, j) && foes(s, who, j)) standDown(s, j, who); } // l'assommé se réveille dans la trêve des siens
   (s.prw || (s.prw = {}))[who] = s.tick; // il a donné sa parole
   const c = rob ? purse(s, rob[0], who) : 0; if (to) accept(s, rob ? rob[0] : to[0], who, rob ? (rob[1].line ? rob[1] : { r: 'take', line: mercyLine('take', rob[0]) }) : to[1]);
   return { ok: true, hit: true, kind: 'yield', c, no: 0, hunt: hot.length };
@@ -131,7 +132,8 @@ export function giveIn(s, who, to) {
 
 // Hors du combat tactique (npc_react.fight) : who demande grâce à by. Même verdict ; rend 'refuse' s'il faut continuer.
 export function begOff(s, by, who) {
-  const v = mercyOf(s, by, who), no = v.r === 'refuse', e = xt(s, who); s.events.push({ t: 'yield', idx: who, to: by, no: no ? 1 : 0, tick: s.tick });
+  const v = inParty(s, by) ? { r: 'spare', why: '', line: mercyLine('spare', by) } : mercyOf(s, by, who), no = v.r === 'refuse', e = xt(s, who); // une recrue épargne, comme son maître : ni bourse ni chasse sans ordre
+  s.events.push({ t: 'yield', idx: who, to: by, no: no ? 1 : 0, tick: s.tick });
   if (no) { refuse(s, null, by, who, v); return 'refuse'; }
   e.calm = Math.max(e.calm | 0, s.tick + REL.routT); accept(s, by, who, v); if (v.r === 'take') purse(s, by, who); if (v.r === 'hunt') hunt(s, by, who, PURSUE.lead);
   return v.r;
@@ -139,7 +141,7 @@ export function begOff(s, by, who) {
 
 // Fin du combat tactique (combat.endTurn) : qui a refusé la grâce poursuit ; le héros qui a fui est couru par ceux qui ne l'auraient pas épargné.
 export function afterFight(s, cb) {
-  const H = s.playerIdx, fled = H >= 0 && up(getNpc(s, H, O)) && !(cb.out && cb.out.has(H)); let k = 0, left = PURSUE.pack;
+  const H = s.playerIdx, fled = H >= 0 && cb.slots.subarray(0, cb.n).includes(H) && up(getNpc(s, H, O)) && !(cb.out && cb.out.has(H)); let k = 0, left = PURSUE.pack;
   for (let a = 0; a < cb.n; a++) {
     const j = cb.slots[a], n = getNpc(s, j, B); if (j === H || !up(n) || n.bitFlags & (FL.BEAST | FL.FLEE) || inParty(s, j) || stillFighting.quit(cb, j) || hunt.count(s, j, H) >= PURSUE.again) continue;
     let t = -1; for (let b = 0; b < cb.n && t < 0; b++) { const w = cb.slots[b]; if (w !== H && cb.nq && cb.nq[j + '>' + w] && up(getNpc(s, w, O))) t = w; }

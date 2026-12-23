@@ -17,11 +17,12 @@ const able = (n) => (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.FLEE)) === FL.ALIVE
 
 // by partira à la chasse de t dans lead pas. Rend false s'il l'a déjà assez couru.
 export function hunt(s, by, t, lead) {
-  const k = by + '>' + t, C = s.prn || (s.prn = {}); if ((C[k] | 0) >= PURSUE.again) return false;
+  if (!s.prn || s.prnD !== s.day) { s.prn = {}; s.prnD = s.day; } // le compte repart chaque jour
+  const k = by + '>' + t, C = s.prn; if ((C[k] | 0) >= PURSUE.again) return false;
   C[k] = (C[k] | 0) + 1; (s.prs || (s.prs = {}))[by] = { t, at: s.tick + lead, u: s.tick + lead + PURSUE.last, on: 0 };
   return true;
 }
-hunt.count = (s, by, t) => (s.prn && s.prn[by + '>' + t]) | 0; // combien de fois il l'a déjà couru
+hunt.count = (s, by, t) => (s.prn && s.prnD === s.day && s.prn[by + '>' + t]) | 0; // combien de fois il l'a déjà couru
 hunt.off = (s, by) => { if (s.prs) delete s.prs[by]; };
 hunt.on = (s, t) => { let k = 0; for (const i in s.prs || {}) if (s.prs[i].t === t) k++; return k; }; // combien en ont après t
 
@@ -59,7 +60,7 @@ export function packOff(s, R, until = s.tick + PURSUE.last) {
   let k = 0;
   for (const key in s.prs || {}) {
     const i = +key, o = s.prs[key]; if (o.t === s.playerIdx || s.tick < o.at) continue; hunt.off(s, i);
-    const n = getNpc(s, i, N), q = getNpc(s, o.t, Q); if (!able(n) || (n.bitFlags | q.bitFlags) & FL.COMBAT || !(q.bitFlags & FL.ALIVE) || cheb(n, q) > PURSUE.npc) continue;
+    const n = getNpc(s, i, N), q = getNpc(s, o.t, Q); if (!able(n) || inParty(s, i) || (n.bitFlags | q.bitFlags) & FL.COMBAT || !(q.bitFlags & FL.ALIVE) || cheb(n, q) > PURSUE.npc) continue;
     if (s.ext[i]) s.ext[i].calm = 0;
     R[i] = { act: 'engage', tg: o.t, t: until, hunt: 1 }; s.events.push({ t: 'hunt', idx: i, d: o.t, tick: s.tick }); k++;
   }

@@ -117,7 +117,7 @@ export function stepThreats(s, st, dt, sprint = false) {
     const n = getNpc(s, i, N);
     if (!isThreat(n, s, i)) { const t0 = th[i]; if (t0 && t0.m === 'hail' && t0.h.r) hailStep(s, i, n, t0, cheb(n, p), p, dt, out); if (t0) delete th[i]; continue; } // payé, il se calme : l'issue du hèlement se dit encore
     let d = cheb(n, p), t = th[i], go = 0;
-    if (d > THREAT.far + (t && t.pu | 0) || roomAt.apart(n.gridX, n.gridY, p.gridX, p.gridY)) { if (t) { if (t.st >= ST.ALERT && t.m !== 'stalk' && !t.pu) out.push({ k: 'lost', idx: i }); delete th[i]; } continue; }
+    if (d > THREAT.far + ((t && t.pu) | 0) || roomAt.apart(n.gridX, n.gridY, p.gridX, p.gridY)) { if (t) { if (t.st >= ST.ALERT && t.m !== 'stalk' && !t.pu) out.push({ k: 'lost', idx: i }); delete th[i]; } continue; }
     const R = noticeR(s, i, s.playerIdx, sprint); // vue, ouïe, flair, sens du Cercle de i ; bruit et discrétion du héros
     if (thm && thm[i]) { if (thm[i].u > s.tick && d > 1) { if (t) delete th[i]; continue; } delete thm[i]; } // il a déjà choisi de le laisser
     if (!t) { if (d > Math.max(R, H)) continue; t = th[i] = { st: ST.IDLE, sus: 0, t: 0, see: 0, m: '', w: 0, d0: d, x: n.gridX, y: n.gridY }; }
