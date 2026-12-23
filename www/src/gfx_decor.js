@@ -68,14 +68,22 @@ function fellTree(ctx, wx, wz, px, pz) {
 }
 const _c = new THREE.Color();
 
-// Événements du cœur (main.onEvents) : 'placed' / 'harvest' d'interact_env.fell. Retourne le nombre d'effets lancés.
+// Le rang d'un arbre dans son calque ne tient que jusqu'au prochain tracé (syncChunks) : l'arbre abattu en sort, le suivant prend sa
+// place. Écrire à ce rang sans vérifier plantait le voisin sur la souche, debout, pendant que l'arbre coupé tombait.
+function rooted(sh) { // l'instance au rang sh.i est-elle encore l'arbre qu'on a frappé (même pied) ?
+  const a = sh.l.im.instanceMatrix.array, o = sh.i * 16, e = sh.m0.elements;
+  return sh.i < sh.l.n && a[o + 12] === e[12] && a[o + 14] === e[14];
+}
+
 function shakeRes(ctx, wx, wz) {
   const D = ctx.decor || (ctx.decor = { falls: [], shakes: [] }), h = findTree(ctx, wx, wz);
   if (!h || D.shakes.length >= 12) return;
+  const on = D.shakes.find((q) => q.l === h.l && q.i === h.i); if (on && rooted(on)) { on.t = 0; return; } // il tremble encore du coup d'avant : sa pose droite est déjà notée
   h.l.im.getMatrixAt(h.i, _m);
   D.shakes.push({ l: h.l, i: h.i, m0: _m.clone(), t: 0, dur: 0.28 });
 }
 
+// Événements du cœur (main.onEvents) : 'res_hit' de work_act, 'placed' / 'harvest' d'interact_env.fell. Retourne le nombre d'effets lancés.
 export function feedDecorFx(app, ev) {
   const ctx = app.ctx; let k = 0; if (!ctx || !ctx.scene) return 0;
   for (const e of ev) {
@@ -106,11 +114,11 @@ export function stepDecor(ctx, dt) {
   const D = ctx.decor; if (!D) return 0;
   if (D.shakes && D.shakes.length) {
     for (let i = D.shakes.length - 1; i >= 0; i--) {
-      const sh = D.shakes[i]; sh.t += dt;
+      const sh = D.shakes[i]; sh.t += dt; if (!rooted(sh)) { D.shakes.splice(i, 1); continue; } // décor redessiné entre-temps : tout y est déjà droit
       sh.m0.decompose(_p, _q, _s);
       if (sh.t < sh.dur) { _ax.set(0, 0, 1); _f.setFromAxisAngle(_ax, Math.sin(sh.t * 55) * 0.045 * (1 - sh.t / sh.dur)); _q.premultiply(_f); }
       _m.compose(_p, _q, _s);
-      for (const im of [sh.l.im, sh.l.im2]) { if (im && sh.i < sh.l.n) { im.setMatrixAt(sh.i, _m); im.instanceMatrix.needsUpdate = true; } }
+      for (const im of [sh.l.im, sh.l.im2]) { if (im) { im.setMatrixAt(sh.i, _m); im.instanceMatrix.needsUpdate = true; } }
       if (sh.t >= sh.dur) D.shakes.splice(i, 1);
     }
   }

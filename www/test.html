@@ -2803,6 +2803,28 @@ await test('Animations vivantes : cadence calée sur la simulation, humeurs, all
   let moved = 0; for (let k = 0; k < 14; k++) { s.tick++; if (EH.default ? 0 : EH.strike.toward(s, dog, getNpc(s, dog), 5, 9)) moved++; }
   const d = getNpc(s, dog); assert(d.gridY >= 8 && moved >= 8, `contourne le mur (${d.gridX},${d.gridY})`);
 });
+await test('Arbre abattu : il tombe, rien ne reste debout à sa place, aucun autre arbre ne bouge', async () => {
+  const THREE = await import(SRC + '../vendor/three.module.min.js'), F = await import(SRC + 'gfx_flora.js'), GD = await import(SRC + 'gfx_decor.js'), GT = await import(SRC + 'gfx_terrain.js'), IE = M.interact_env || await import(SRC + 'interact_env.js');
+  const s = createWorldState(7), { getCell } = M.grid, half = 18, ctx = { scene: new THREE.Scene(), tier: 2, state: s, grid: s.grid, hmap: new Float32Array(4096), gmap: new Float32Array(4096), wmap: new Float32Array(4096), focus: { x: 0, z: 0 }, entityMeshes: new Map() };
+  s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); F.createFlora(ctx);
+  const draw = (cx, cy) => { GT.fillRelief(ctx, s.grid, cx, cy, half); F.beginFlora(ctx); for (let y = cy - half; y < cy + half; y++) for (let x = cx - half; x < cx + half; x++) F.addFloraCell(ctx, s.grid.seed, x, y, getCell(s.grid, x, y), ctx.gmap[((y & 63) << 6) | (x & 63)]); F.commitFlora(ctx); }; // ce que fait render3d.syncChunks
+  const shot = () => ctx.flora.map((l) => [l.im, l.im2].map((im) => (im ? Array.from(im.instanceMatrix.array.subarray(0, l.n * 16)) : []))), same = (A, B) => A.every((a, k) => a.every((m, j) => m.length === B[k][j].length && m.every((v, i) => Math.abs(v - B[k][j][i]) < 1e-5)));
+  const run = (sec) => { for (let t = 0; t < sec; t += 0.05) GD.stepDecor(ctx, 0.05); }, hit = (x, y, hp) => ({ t: 'res_hit', kind: 'tree', x, y, hp, maxHp: 3, by: s.playerIdx });
+  let cx = 0, cy = 0, L = []; // un bois : au moins 40 arbres dans la fenêtre
+  for (let r = 0; r < 60 && L.length < 40; r++) { cx = 40 + r * 9; cy = 90; L = []; for (let y = cy - 12; y < cy + 12; y++) for (let x = cx - 12; x < cx + 12; x++) if (IE.useEnv.kindAt(s, x, y) === 'tree') L.push([x, y]); }
+  assert(L.length >= 40, 'un bois à couper : ' + L.length);
+  let felled = 0;
+  for (let k = 0; k < 12; k++) {
+    const [x, y] = L[(k * 7) % L.length]; draw(cx, cy); const rest = shot();
+    GD.feedDecorFx({ ctx, state: s }, [hit(x, y, 2)]); run(0.1); GD.feedDecorFx({ ctx, state: s }, [hit(x, y, 1)]); run(0.5); assert(same(shot(), rest), 'deux coups serrés : l\'arbre tremble puis se redresse');
+    GD.feedDecorFx({ ctx, state: s }, [hit(x, y, 1)]); run(0.1); draw(cx, cy); run(0.5); assert(same(shot(), rest), 'décor redessiné pendant qu\'il tremble : chacun reste à sa place');
+    IE.useEnv.fell(s, x, y, 'tree', 0, s.playerIdx); const ev = s.events.splice(0).filter((e) => e.t === 'placed'), n = GD.feedDecorFx({ ctx, state: s }, [hit(x, y, 0), ...ev]);
+    felled += ctx.decor.falls.length; assert(n >= 1 && ctx.decor.falls.length <= 1, 'un seul arbre tombe'); run(0.05); draw(cx, cy); const after = shot();
+    run(0.6); assert(same(shot(), after), `arbre ${x},${y} abattu : un double reste debout à sa place, ou un voisin a bougé`);
+    run(3); assert(!ctx.decor.falls.length && same(shot(), after), 'la chute finie, il ne reste que la souche');
+  }
+  assert(felled >= 8, 'les arbres abattus se voient tomber : ' + felled);
+});
 await test('Début du jeu : héros créé (nom, teint, pilosité), vagabond au strict minimum, départ sûr tiré par la graine en zone 1', async () => {
   for (const m of ['hero_start', 'npc_look', 'inventory', 'interact', 'ui_menus', 'collide']) M[m] = M[m] || await import(SRC + m + '.js');
   const H = M.hero_start, S = M.state, L = M.npc_look, { SETTLEMENTS, townCell } = M.settlement, { SITES } = M.settle_sites, { zoneAt } = M.biome, FL = M.data_world.MATH_CAPS.FLAGS;
