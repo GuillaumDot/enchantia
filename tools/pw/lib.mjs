@@ -60,9 +60,11 @@ export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {
   await page.waitForFunction(() => window.__app && window.__app.intro, null, { timeout: wait }); // boot.js tire la graine puis charge le jeu : attendre que le titre soit branché avant de cliquer
   await page.evaluate(() => document.getElementById('create').click());
   await page.waitForFunction(() => document.getElementById('begin'), null, { timeout: wait });
+  if (o.create) { await page.evaluate(() => window.__unfreeze()); return g; } // rester sur l'écran de création (teint, mem, leak --create)
   if (!o.wake) await page.evaluate(() => import('./src/wake_view.js').then((m) => { m.WAKEV.d = 0.05; m.WAKEV.wait = 0; })); // paupières (PR 106) : 1 à 3 images/s en swiftshader -> plus d'une minute d'écran noir ; wake: true pour les garder
   await page.evaluate(() => { document.getElementById('begin').click(); window.__unfreeze(); });
   await page.waitForFunction(() => window.__app && window.__app.running && !window.__app.creating && window.__app.ctx, null, { timeout: wait });
+  if (!o.entry) await page.evaluate(() => { const a = window.__app, s = a.state, e = a.entry; a.move = a.entry = null; if (!e) return; return import('./src/state.js').then((S) => { S.setNpc(s, s.playerIdx, { gridX: e.to.x, gridY: e.to.y }); a.ctx.needsResync = true; a.ctx.cam.panX = a.ctx.cam.panZ = 0; a.ctx.cam.zoomT = 1.1; s.ext[s.playerIdx].inv.satchel = 1; }); }); // il est déjà arrivé, avec une besace (les scénarios remplissent son sac) ; entry : garder l'entrée à pied, sans sac
   if (!o.scenes) await page.evaluate(() => { window.__app.sceneOff = true; }); // ni arrivée dans un lieu ni caméra contemplative (gfx_scene.js) pendant une capture ; scenes: true pour les garder (tools/pw/scenes.mjs)
   // Le héros ouvre les yeux (wake_view.js) : image par image sous swiftshader cela prend des minutes, la capture est noire et la caméra
   // du réveil écrase le zoom demandé. On laisse les paupières se fermer, puis on joue le réveil d'un trait (deux passes : voile, réveil).

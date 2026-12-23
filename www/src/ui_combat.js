@@ -113,7 +113,7 @@ export function combatBanner(app, e, end) {
   else if (e.t === 'turn' && U.open) { [big, small] = U.open; if (e.player) small += (small ? ' ' : '') + 'À vous.'; U.open = null; kept = true; } // le premier tour ne masque pas qui a pris l'avance
   else if (e.t === 'nomercy') { big = 'Pas de quartier !'; small = `${combatName(s, e.idx)} refuse votre reddition : battez-vous, ou fuyez.`; } // surrender.js
   else if (e.t === 'combat_end') { const p = getNpc(s, s.playerIdx, N); if (!e.rounds && !(end && end.k === 'ceded')) return false; const w = end && taleWords(end); big = w ? w.title : p.bitFlags & 1 ? 'Combat terminé' : 'Défaite'; small = w ? w.sub : ''; }
-  else if (e.player) { big = 'À vous'; small = (U.tips = (U.tips | 0) + 1) <= 2 ? 'Touchez un ennemi pour viser, une case pour avancer.' : ''; } // l'aide ne revient pas à chaque tour ; les PA sont sur le gros bouton
+  else if (e.player) { big = 'À vous'; small = ''; } // pas de mode d'emploi (hints.js : un seul indice dans tout le jeu) ; les PA sont sur le gros bouton
   else { big = `Tour : ${combatName(s, e.idx)}`; small = ''; }
   if (e.t !== 'combat_start') U.aim.classList.remove('on');
   U.banner.className = 'cbt-banner on ' + (e.t === 'turn' ? (e.player ? 'me' : side(s, e.idx)) : 'big');

@@ -29,6 +29,7 @@ function tap(app) {
   const G = app.grip, s = app.state; if (!G || !s || s.combat) return;
   const face = faceOf(app, s), it = findGrip(s, face); G.t = 0;
   if (!it) { say(app, 'Rien à attraper ni à gravir ici.'); return; }
+  app.acted = 1; // première interaction : l'indice (hints.js)
   if (it.verb === 'well') { G.t0 = G.clock; G.t1 = -9; say(app, actInteract(app, Object.assign({}, it.it, { menu: null, opt: it.it.menu[0].k }))); return; } // le puits : la manivelle, puis le premier geste du menu (well_use.js)
   if (!it.end) { const t0 = s.day * 1440 + s.minute, r = useGrip(s, it, face); G.t0 = G.clock; G.t1 = -9; say(app, it.verb === 'use' ? showUse(app, r, t0) : r && r.text); return; } // usage : fouille, Atelier, nuit (use_fx.js)
   if (G.clock - G.t1 < TWO && G.clock - G.t0 > CALM) { G.t1 = -9; G.hint = 0; const r = endGrip(s, face); say(app, r && r.text); return; }

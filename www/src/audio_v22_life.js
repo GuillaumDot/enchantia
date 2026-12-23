@@ -21,13 +21,13 @@ export function locNear(px, py) {
   return best;
 }
 
-const spUrls = (sp) => { const r = []; BEAST_STATES.forEach((st, k) => { for (let v = 1; v <= BEASTS[sp][k]; v++) r.push(`./audio/beast_${sp}_${st}_${v}.mp3`); }); return r; };
+const URLS = {}, spUrls = (sp) => { if (URLS[sp]) return URLS[sp]; const r = URLS[sp] = []; BEAST_STATES.forEach((st, k) => { for (let v = 1; v <= BEASTS[sp][k]; v++) r.push(`./audio/beast_${sp}_${st}_${v}.mp3`); }); return r; };
 // Cris des bêtes : l'espèce vue à moins de 40 m se charge (tous ses cris), celle qu'on n'a plus vue depuis 60 s est rendue.
 export function stepBeastPacks(A, meshes, x, z, dt) {
   const sp = A.bsp || (A.bsp = new Map()); // espèce -> secondes sans être vue ; audio_fx y inscrit aussi une espèce qui crie
   const seen = new Set();
   if (meshes) for (const m of meshes.values()) { const u = m.userData, k = u.beast ? cryKey.kin(u.kind) : ''; if (BEASTS[k] && (m.position.x - x) ** 2 + (m.position.z - z) ** 2 < NEAR_SP) seen.add(k); }
-  for (const k of seen) if (!sp.has(k) && sp.size < MAX_SP && A.load) { sp.set(k, 0); for (const u of spUrls(k)) A.load(u); }
+  for (const k of seen) if (A.load && (sp.has(k) || sp.size < MAX_SP)) { sp.set(k, 0); for (const u of spUrls(k)) A.load(u); } // redemandés tant que l'espèce est en vue (audio_mem.js)
   for (const [k, t] of sp) {
     if (seen.has(k)) { sp.set(k, 0); continue; }
     if (t + dt > KEEP_SP) { for (const u of spUrls(k)) A.buf.delete(u); sp.delete(k); } else sp.set(k, t + dt);

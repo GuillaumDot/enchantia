@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
 import { getPhysique } from './ecology.js';
 import { buildEntityMesh } from './anim3d.js';
-import { upgradeHuman } from './human_anim.js';
+import { upgradeHuman } from './human_anim.js'; import { freeBody } from './body_reap.js';
 import { iconSvg } from './ui_icons.js';
 import { ITEM_SLOTS, itemInfo, itemRarity, gearStats, beltState } from './inventory.js';
 
@@ -36,7 +36,7 @@ function rig() { // renderer unique, réutilisé à chaque ouverture
 function setHero(app) { // reconstruit le héros si l'équipement a changé (même look que le mesh en jeu)
   const s = app.state, idx = s.playerIdx, ext = s.ext[idx] || {}, sig = idx + JSON.stringify(ext.gear || {}) + JSON.stringify(ext.hg || 0);
   if (sig === P.sig && P.mesh) return;
-  P.sig = sig; if (P.mesh) P.pivot.remove(P.mesh);
+  P.sig = sig; if (P.mesh) freeBody(P.mesh);
   const m = buildEntityMesh(getNpc(s, idx), { beast: false, ext, day: s.day, s }); m.userData.auto = false; P.mesh = m; P.pivot.add(m);
   upgradeHuman(m).then((ok) => { m.traverse((o) => { for (const q of o.isMesh ? [].concat(o.material) : []) if (q.userData.skinK) q.userData.skinK.value = 0; }); if (ok && m.userData.rig) m.userData.rig.play(m, 'idle'); }).catch(() => {}); // petit rendu sans étalonnage : la peau y garde sa pleine lumière (gfx_cloth SKIN)
 }

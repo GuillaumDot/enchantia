@@ -1,11 +1,11 @@
 // www/src/main.js — Composition root : GlobalCrashGuard, boucle rAF Zéro-GC, ports (rendu, audio, UI, stockage, Worker).
 import { installCollide } from './collide.js'; import { feedProgressFx } from './progress_fx.js';
 import { MATH_CAPS, I18N, MILESTONES } from './data_world.js';
-import { createWorldState, getNpc, setNpc, getRenderSnapshot, drainSimEvents } from './state.js';
+import { getNpc, setNpc, getRenderSnapshot, drainSimEvents } from './state.js';
 import { getCell } from './grid.js'; import { townCell } from './settlement.js'; import { bootSeed } from './boot.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
-import { openTitle } from './ui_create.js'; import { introStart, stepIntro, introRestyle, introEnd } from './intro.js'; import { hintDue } from './hints.js'; import { populateWorld, installSim, simDay, simTick } from './sim_core.js'; import { createPerfMonitor } from './gfx_perf.js';
-import { buildEntityMesh, playAction } from './anim3d.js';
+import { openTitle } from './ui_create.js'; import { introStart, stepIntro, introRestyle, introEnd } from './intro.js'; import { firstHint } from './hints.js'; import { installSim, simDay, simTick } from './sim_core.js'; import { makeWorld } from './world_gen.js'; import { createPerfMonitor } from './gfx_perf.js';
+import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js'; import { headShot } from './gfx_portrait.js'; import { freeBody, stepReap } from './body_reap.js'; import { stepAutosave } from './autosave.js';
 import { closeEyes, stepWake } from './wake_view.js';
 import { routeFxEvents } from './fx_router.js';
 import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct, pickAt } from './tap_pick.js'; import { initAnatomyPress } from './ui_anatomy.js'; import { feedBodyFx, stepBodyFx } from './combat_fx.js'; import { feedWoundFx, stepWoundFx } from './gfx_wounds.js';
@@ -18,10 +18,10 @@ import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc
 import { beastKind } from './herd.js';
 import { feedLifeFx } from './life_fx.js'; import { feedNemesisFx } from './nemesis_fx.js'; import { feedDecorFx } from './gfx_decor.js'; import { feedWorldFx } from './world_fx.js'; import { feedHeftFx } from './gfx_heft.js'; import { feedWardFx } from './ward_fx.js'; import { feedNightFx } from './night_fx.js'; import { feedStealthFx } from './stealth_fx.js'; import { feedHomeFx } from './home_fx.js'; import { feedPickFx } from './pick_fx.js'; import { feedHailFx } from './hail_fx.js'; import { feedSpatFx } from './spat_fx.js'; import { feedDress } from './dress_fx.js';
 import { feedFealtyFx } from './fealty_fx.js'; // la fidélité des tiens : mots, bulles, fiche, escouade
-import { feedElemFx } from './vfx_elem.js'; import { feedWorkFx } from './hero_work_fx.js'; import { stepWayFx, feedWayFx } from './way_fx.js'; import { feedMineFx } from './mine_fx.js'; // les éléments v22.2 : feu éteint, cendres, impact du travail
+import { feedElemFx } from './vfx_elem.js'; import { feedWorkFx } from './hero_work_fx.js'; import { stepWayFx, feedWayFx } from './way_fx.js'; import { feedMineFx } from './mine_fx.js'; import { stepCareFx, feedCareFx } from './cart_care_fx.js'; // les éléments v22.2 : feu éteint, cendres, impact du travail
 import { feedSocietyFx } from './ui_society.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign } from './save.js';
-import { dozeOff, wakeUp } from './rest.js'; import { campResume } from './camp_set.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
+import { dozeOff, wakeUp } from './rest.js'; import { campResume } from './camp_set.js'; import { openRest, riseUp } from './rest_open.js'; import { restMenu } from './ui_rest.js'; import { readPrefs, savePrefs } from './prefs.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
 import { hapticTap, unlockAudio, resolveSoundAsset, requestPersistentStorage, lockLandscape, deleteCloudAccount } from './native_bridge.js';
 
 const FL = MATH_CAPS.FLAGS, T = I18N.fr, PARTY = [{}, {}, {}, {}], VIEW = { party: PARTY, actions: [], ap: 10 }, N = {};
@@ -37,7 +37,7 @@ function crashGuard() { // GlobalCrashGuard
     try { localStorage.setItem('enchantia.lastError', (msg + '\n' + (stack || '')).slice(0, 1500)); } catch (e) { /* stockage plein */ }
     const now = performance.now(); if (msg === last && now - lastT < 5000) return; last = msg; lastT = now; // pas de rafale à chaque frame
     const t = $('toast'); if (t) { t.textContent = T.crash; const d = document.createElement('small'); d.textContent = msg.slice(0, 90); t.appendChild(d); t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 4500); }
-    if (appState.state) saveLocalTlv(appState.state).catch(() => {});
+    if (appState.state) keep(appState.state).catch(() => {}); // jamais le monde provisoire de la création, ni une reprise pas encore reprise
   };
   window.addEventListener('error', (e) => { if (e.message || e.error) onErr(e.message || e.error, e.error && e.error.stack); });
   window.addEventListener('unhandledrejection', (e) => { const r = e.reason; onErr(r && r.message ? r.name + ': ' + r.message : r, r && r.stack); });
@@ -60,20 +60,21 @@ function onEvents(app) {
   feedSocietyFx(app, ev); // bandeaux, interpellation, geôle (ui_society.js) ; les actes eux-mêmes sont jugés dans le cœur (sim_core.installSim)
   routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedNemesisFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedWoundFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); feedHeftFx(app, ev); feedWardFx(app, ev); feedNightFx(app, ev); feedStealthFx(app, ev); feedHomeFx(app, ev); feedPickFx(app, ev); feedHailFx(app, ev); feedSpatFx(app, ev); feedDress(app, ev); // VFX, physique, textes flottants, anim, audio
   feedFealtyFx(app, ev); // paliers et actes de fidélité (fealty_fx.js)
-  feedElemFx(app, ev); feedWorkFx(app, ev); feedWayFx(app, ev); feedMineFx(app, ev); // feu éteint, cendres, impact du travail (vfx_elem.js, assets v22.2)
+  feedElemFx(app, ev); feedWorkFx(app, ev); feedWayFx(app, ev); feedCareFx(app, ev); feedMineFx(app, ev); // feu éteint, cendres, impact du travail (vfx_elem.js, assets v22.2)
   for (const e of ev) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;
     else if (e.t === 'haptic') hapticTap(e.style);
     else if (e.t === 'death' && e.idx === s.playerIdx) openSuccession(app, e); // mort définitive : la partie continue avec un des siens, ou un inconnu (ui_dynasty.js)
-    else if (e.t === 'spawn') { const id = s.dv.getUint32(e.idx * 64, true), m = e.again && app.ctx.entityMeshes.get(id); if (m) { app.ctx.scene.remove(m); app.ctx.entityMeshes.delete(id); } buildMeshes(app); } // place de bête reprise (cause_acts.bring) : peut-être une autre espèce, modèle refait
+    else if (e.t === 'spawn') { const id = s.dv.getUint32(e.idx * 64, true), m = e.again && app.ctx.entityMeshes.get(id); if (m) { freeBody(m); app.ctx.entityMeshes.delete(id); } buildMeshes(app); } // place de bête reprise (cause_acts.bring) : peut-être une autre espèce, modèle refait
     else if (e.t === 'placed' || e.t === 'collapse' || e.t === 'camp_take' || e.t === 'bash' || e.t === 'hearth' || (e.t === 'fire_out' && e.camp) || e.t === 'ice') app.ctx.needsResync = true; // feu mort ou rallumé : cendres ou flammes (hearth.js) ; la glace prend ou rompt : on marche dessus ou dans le lit (gfx_terrain.js)
     else if (e.t === 'day') newDay(s); // nuit dormie au feu (camp.js)
     else if (e.t === 'milestone' || e.t === 'crisis') { app.hud.toast.textContent = e.key ? MILESTONES.fr[e.key] || e.key : e.crisis.replace(/_/g, ' '); app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2500); }
   }
 }
 
-const keep = (s) => (appState.creating ? Promise.resolve() : saveLocalTlv(s)).catch(() => {}); // création ouverte : la partie précédente reste intacte
+const keep = (s) => { stepAutosave.done(appState); return (appState.creating || appState.leaving ? Promise.resolve() : saveLocalTlv(s)).catch(() => {}); }; // création ou reprise ouverte, partie remplacée (import, effacement) : la partie gardée reste intacte
+const leave = async (job) => { appState.leaving = true; try { await job(); location.reload(); } catch (e) { appState.leaving = false; throw e; } };
 const newDay = (s) => { simDay(s); keep(s); }; // nuit dormie au feu : même passage de jour que minuit (sim_core.js)
 const simStep = (app) => { if (simTick(app.state) === 2) keep(app.state); stepIntro.tick(app); }; // un pas de 100 ms du cœur headless
 
@@ -89,14 +90,14 @@ function frame(t) {
   if (app.hitstop > 0) { app.hitstop -= dt; return; } // TactileJuice hitstop 40 ms
   const s = app.state;
   s.idleIn = (t - app.touchT) / 1000; // secondes sans toucher l'écran : au-delà de 45, les compagnons montent le camp (camp_set.js)
-  if (!app.dead) { app.acc += dt; while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); } } // héros mort : le monde retient son souffle le temps de choisir qui continue
+  if (!app.dead && !(app.creating && app.creating.hold)) { app.acc += dt; while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); } } // héros mort : le monde retient son souffle le temps de choisir qui continue
   onEvents(app);
-  if (app.dead) app.move = null; else if (app.creating) stepIntro(app, dt); else { stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); stepWayFx(app, dt); } // joystick / manette / clavier + détection + action contextuelle
+  if (app.dead) app.move = null; else if (app.creating) stepIntro(app, dt); else { stepIntro.walk(app, dt); stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); stepWayFx(app, dt); stepCareFx(app, dt); } // joystick / manette / clavier + détection + action contextuelle
   stepBodyFx(app, dt); stepWoundFx(app, dt); // sol qui brûle, mots flottants du corps (combat_fx.js) ; sang, bandages, cicatrices à l'écran (gfx_wounds.js)
   const p = getNpc(s, s.playerIdx, N), ctx = app.ctx;
   renderFrame.world(ctx, s, p, dt, s.settings.shake === false ? 0 : app.shake); app.shake *= 0.85; // caméra cinématique, lumière Z1-Z5, météo
   syncChunks(ctx, s.grid, p.gridX, p.gridY);
-  renderFrame(ctx, getRenderSnapshot(s), dt, s);
+  renderFrame(ctx, getRenderSnapshot(s), dt, s); stepReap(app, dt); stepAutosave(app, dt, p, keep); // corps lointains rendus (body_reap.js) ; partie écrite toutes les deux minutes (autosave.js)
   if ((app.lod += dt) > 2 && app.worker && !app.lodBusy) { app.lod = 0; app.lodBusy = true; const buf = s.npcBuf.slice(0), an = stepNpcRoutines.anchors(s).buffer; app.worker.postMessage({ cmd: 'stepOffscreenLod1', npcBuf: buf, count: s.npcCount, seed: s.seed, tick: s.tick, px: p.gridX, py: p.gridY, anchors: an }, [buf, an]); }
   hudView(app, p);
 }
@@ -107,19 +108,20 @@ function hudView(app, p) { // par image, sans allocation : VIEW et PARTY sont r�
   V.s = s; V.day = s.day; V.minute = s.minute; V.weather = WEATHER[s.weather]; V.bearing = -((app.ctx && app.ctx.rotA) || 0); V.noise = (p.fatigue >> 6) + (cb ? 2 : 0); V.inCombat = !!cb;
   V.ap = cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10; V.hint = s.tick < app.hintT ? app.hint : '';
   V.actions = cb ? combatActions(app) : IDLE; V.undo = !!(cb && cb.undo && cb.undo.idx === s.playerIdx); V.mine = !cb || myTurn(app); V.fast = !!app.fast; // tous les gestes du tour (ui_tactics.js) ; ui_thumb n'en montre que quatre
-  if ((app.hudN = (app.hudN + 1) % 12) === 1) { // 5 fois par seconde : recrues dans l'équipe + badge d'ordre, micro-indice dû (hints.js)
+  if ((app.hudN = (app.hudN + 1) % 12) === 1) { // 5 fois par seconde : recrues dans l'équipe + badge d'ordre, le seul indice du jeu à la première interaction (hints.js)
     updateSquadHud(app, PARTY);
-    if (s.tick >= app.hintT + 30) { FLAGS.talk = app.talkIdx >= 0; FLAGS.win = app.gpuPaused; const k = hintDue(s, p, FLAGS); if (k) { app.hint = k; app.hintT = s.tick + 80; } }
+    if (app.talkIdx >= 0) app.acted = 1;
+    const k = !app.tapAct && !(app.dlg && app.dlg.src) && !(app.ctx.cine && app.ctx.cine.on) && firstHint(s, app.acted); if (k) { app.hint = k; app.hintT = s.tick + 90; }
   }
   updateHud(app.hud, V);
 }
-const FLAGS = { talk: false, win: false }, IDLE = [{ key: 'map', label: 'Carte', ap: 0 }, { key: 'craft', label: 'Atelier', ap: 0 }, { key: 'book', label: 'Livre', ap: 0 }], WEATHER = ['☀', '🌫', '🌧', '⛈', '❄'];
+const IDLE = [{ key: 'map', label: 'Carte', ap: 0 }, { key: 'craft', label: 'Atelier', ap: 0 }, { key: 'book', label: 'Livre', ap: 0 }], WEATHER = ['☀', '🌫', '🌧', '⛈', '❄'];
 
 export function pauseGpuForMenu(on) { appState.gpuPaused = !!on; if (!on) appState.last = performance.now(); return appState.gpuPaused; }
 
 const awayOf = (s) => { const t = s.settings.napAt; delete s.settings.napAt; return t ? (Date.now() - t) / 1000 : 0; }; // secondes passées hors du jeu (téléphone verrouillé, partie quittée)
 export async function resumeFromSleep() {
-  if (appState.state && !appState.dead) { const away = awayOf(appState.state); wakeUp(appState.state); campResume(appState.state, away); } // le héros et les siens se relèvent là où ils se sont endormis : 3 s de grâce (rest.js) ; absent longtemps : le camp est monté (camp_set.js)
+  if (appState.state && !appState.dead && !appState.creating) { const away = awayOf(appState.state); wakeUp(appState.state); campResume(appState.state, away); } // le héros et les siens se relèvent là où ils se sont endormis : 3 s de grâce (rest.js) ; absent longtemps : le camp est monté (camp_set.js)
   appState.touchT = performance.now();
   unlockAudio.wake(); // sans l'attendre : hors d'un geste, l'iPhone ne rend jamais la main (le prochain toucher le relance, native_bridge.js)
   if (appState.ctx) appState.ctx.needsResync = true;
@@ -127,18 +129,14 @@ export async function resumeFromSleep() {
   return true;
 }
 
-export async function startGame(mode = 'new', hero = null) {
-  const app = appState;
-  let s = mode === 'resume' ? await loadLocalTlv() : null;
-  if (mode === 'resume' && !s) throw new Error('Sauvegarde illisible'); // jamais de monde neuf à la place d'une reprise (l'autosauvegarde écraserait la partie)
-  const fresh = !s; if (fresh) s = createWorldState(townCell.seed); // graine du monde : celle dont les bourgs sont nés (boot.js l'a tirée avant le chargement) ; seule source d'aléa, puis Mulberry32
-  installCollide(s, getCell); // s.blocked : décor solide + êtres vivants + coins (collide.js)
-  if (fresh) populateWorld(s, hero); // après s.blocked : personne ne naît dans un mur ni dans une maison
-  installSim(s); // règles branchées sur l'état, monde neuf ou rechargé (sim_core.js)
+export async function startGame(mode = 'new', hero = null, born = null) { // born : le monde neuf, déjà demandé au premier toucher
+  const app = appState, fresh = mode !== 'resume', s = fresh ? await (born || makeWorld(townCell.seed, hero)) : await loadLocalTlv(); // graine : celle dont les bourgs sont nés (boot.js l'a tirée avant le chargement) ; seule source d'aléa, puis Mulberry32
+  if (!s) throw new Error('Sauvegarde illisible'); // jamais de monde neuf à la place d'une reprise (l'autosauvegarde écraserait la partie)
+  if (!fresh) { installCollide(s, getCell); installSim(s); } // décor solide + êtres vivants + coins (collide.js), puis les règles (sim_core.js) ; un monde neuf arrive avec les siennes (world_gen.js)
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
-  app.state = s;
-  app.ctx = initRenderer($('game'), { tier: s.settings.tier });
-  bindContextRecovery(app.ctx); wireGameAudio(app); // Web Audio spatialisé + stems
+  app.state = s; Object.assign(s.settings, app.prefs); // les réglages de l'appareil suivent le joueur d'une partie à l'autre (prefs.js)
+  app.ctx = initRenderer($('game'), { tier: s.settings.low ?? s.settings.tier });
+  bindContextRecovery(app.ctx); app.ctx.onLost = () => keep(app.state); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
     onMenu: () => openWindow(app, 'sheet'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),
     onAction: (k) => (/^(inv|map|craft|book|quests|sheet|kin|sys)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'aim' ? doAttack(app, true) : k === 'use' ? doUse(app) : k === 'fast' ? (app.fast = !app.fast) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : doTactic(app, k)),
@@ -147,8 +145,8 @@ export async function startGame(mode = 'new', hero = null) {
   });
   setTouchOffset(app.hud, s.settings.touchOffset ?? 36); applySettings(app); // lecture du monde (Diorama / Guidé), son, vibrations (ui_system.js)
   Object.assign(app, { pauseGpuForMenu, legacySound: (k) => resolveSoundAsset(k)(), setQuality: (q) => setQualityTier(app.ctx, q), setTouchOffset: (v) => setTouchOffset(app.hud, v),
-    exportSave: () => exportSaveFile(s), importSave: async (f) => { const st = await importSaveFile(f); if (st) { await saveLocalTlv(st); location.reload(); } },
-    reset: async () => { await resetCampaign(); location.reload(); }, deleteAccount: () => deleteCloudAccount(s.settings.bridgeUrl) });
+    exportSave: () => exportSaveFile(s), importSave: async (f) => { const st = await importSaveFile(f); if (st) { st.saveSeq = Math.max(st.saveSeq | 0, s.saveSeq | 0); await leave(() => saveLocalTlv(st)); } }, // au numéro suivant, et la partie en cours ne s'écrit plus par-dessus
+    reset: () => leave(resetCampaign), deleteAccount: () => deleteCloudAccount(s.settings.bridgeUrl) });
   try {
     app.worker = new Worker(new URL('./sim_worker.js', import.meta.url), { type: 'module' });
     app.worker.onmessage = (e) => { // SingleWriterBoundary : seul le thread principal écrit
@@ -158,22 +156,28 @@ export async function startGame(mode = 'new', hero = null) {
       for (let i = 0; i < e.data.n; i++) { const o = i * 6, n = getNpc(s, d[o], N); if (n.bitFlags & (FL.COMBAT | FL.PLAYER) || n.gridX > 1024 || d[o] === app.talkIdx || (s.ext[d[o]] && s.ext[d[o]].follow)) continue; const mv = (d[o + 1] || d[o + 2]) && !s.blocked(n.gridX + d[o + 1], n.gridY + d[o + 2], d[o]); setNpc(s, d[o], { gridX: n.gridX + (mv ? d[o + 1] : 0), gridY: n.gridY + (mv ? d[o + 2] : 0) }); } // besoins : body.js / needs.js seuls (le Worker ajoutait ~30 de faim par heure aux PNJ lointains)
     };
   } catch (e) { app.worker = null; }
+  if (fresh) introStart(app); const how = fresh ? '' : openRest(s, awayOf(s)); // il attend hors du champ (intro.js) ; ou bien les siens et lui dorment où on les a laissés, ou le combat est figé à son tour (rest_open.js)
   buildMeshes(app); app.buildMeshes = () => buildMeshes(app);
   { const p = getNpc(s, s.playerIdx, N); renderFrame.world(app.ctx, s, p, 1 / 60, 0); syncChunks(app.ctx, s.grid, p.gridX, p.gridY); await closeEyes.ready(app); } // lumière, ciel, terrain, puis les programmes compilés ensemble (wake_view.js)
-  if (!fresh) { const away = awayOf(s); wakeUp(s); campResume(s, away); } // partie reprise : le camp a été monté pendant l'absence (camp_set.js)
-  const pm = app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId); closeEyes(app, fresh ? { soft: true } : { pm }); // yeux fermés le temps que tout soit prêt (wake_view.js) ; reprise : il se réveille
-  if (!(getNpc(s, s.playerIdx, N).bitFlags & FL.ALIVE)) openSuccession(app, null); // partie quittée devant l'écran de succession
-  resolveSoundAsset('wake')();
+  closeEyes(app, { soft: true }); // le noir se lève quand tout est prêt (wake_view.js)
+  if (how === 'dead') openSuccession(app, null); // partie quittée devant l'écran de succession
+  else if (how) introStart.rest(app, how);
   revealFog(s, getNpc(s, s.playerIdx, N).gridX, getNpc(s, s.playerIdx, N).gridY, 10);
-  app.ctx.canvas.addEventListener('pointerup', (ev) => handleTap(app, ev)); initAnatomyPress(app, pickAt); // appui long sur un ennemi : viser un membre
-  const sleepSave = () => { if (!appState.creating) { dozeOff(s); s.settings.napAt = Date.now(); } return keep(s); }; // quitter le jeu endort le groupe sur place (rest.js) ; création ouverte : rien n'est écrit
+  app.ctx.canvas.addEventListener('pointerup', (ev) => { if (!app.creating) handleTap(app, ev); }); // création ou reprise ouverte : le monde se regarde, on n'y agit pas
+  initAnatomyPress(app, pickAt); // appui long sur un ennemi : viser un membre
+  const sleepSave = () => { savePrefs(s.settings); if (!appState.creating) { dozeOff(s); s.settings.napAt = Date.now(); } return keep(s); }; // quitter le jeu endort le groupe sur place (rest.js) ; création ouverte : rien n'est écrit
   window.addEventListener('pagehide', sleepSave);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sleepSave(); else resumeFromSleep(); });
-  app.hint = s.settings.hint || T.hint_first; app.hintT = fresh ? 600 : 0; // phrase du réveil (départ direct) ; la création la rejoue à sa fermeture
   app.running = true; app.last = app.touchT = performance.now();
   for (const k of ['pointerdown', 'keydown']) window.addEventListener(k, () => { app.touchT = performance.now(); }, { capture: true, passive: true }); // le joueur a-t-il lâché l'écran ? (s.idleIn, lu par npc_wait)
   requestAnimationFrame(frame);
   return s;
+}
+
+const heroMesh = (app) => app.ctx.entityMeshes.get(getNpc(app.state, app.state.playerIdx, N).entityId);
+function openRestMenu(app) { // reprise : trois mots sur les dormeurs (ui_rest.js)
+  if (!app.creating) return null;
+  return restMenu({ settings: () => openWindow(app, 'sys'), again: () => bootSeed.again(), resume: () => { introEnd.rest(app); if (riseUp(app.state)) { playWakeUp(heroMesh(app)); resolveSoundAsset('wake')(); } } }); // ils se relèvent sous nos yeux, 3 s de grâce ; en combat : on reprend au même tour
 }
 
 async function boot() {
@@ -183,11 +187,14 @@ async function boot() {
   let n = 0, t0 = 0; const ds = [], tick = (t) => { if (t0) ds.push(t - t0); t0 = t; if (++n < 24) requestAnimationFrame(tick); else createPerfMonitor.hz = 1000 / ds.sort((a, b) => a - b)[ds.length >> 1]; };
   requestAnimationFrame(tick); // cadence réelle de l'écran, mesurée sur le titre : 30 = mode économie d'énergie (gfx_perf.js)
   const has = await loadLocalTlv().catch(() => null), again = !!globalThis.ENCHANTIA_NEW; // again : monde neuf redemandé, la page vient d'être rechargée (boot.js)
-  appState.intro = openTitle(w, { resume: !!has, stale: !has && await loadLocalTlv.stale().catch(() => false), restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => introEnd(appState, hero, buildMeshes), // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
+  if ((appState.prefs = readPrefs(has && has.settings)).sound === false) unlockAudio.off = true; // son du jeu coupé : aucun contexte audio, la musique du téléphone continue
+  appState.ver = ($('ver') || {}).textContent; if (!has && !again) makeWorld.warm(townCell.seed); // pendant le titre, le Worker apprend les règles (world_gen.js)
+  appState.intro = openTitle(w, { resume: !!has, stale: !has && await loadLocalTlv.stale().catch(() => false), restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => { introEnd(appState, hero, buildMeshes); keep(appState.state); }, rest: () => openRestMenu(appState), again: () => bootSeed.again(), face: () => { const m = heroMesh(appState); return m && m.userData.rig ? headShot(appState.ctx, m) : null; }, // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
     start: async (mode, hero) => {
       if (mode === 'new' && has && has.seed === townCell.seed && bootSeed.again()) return new Promise(() => {}); // les bourgs chargés sont ceux de la partie gardée : un autre monde demande une autre graine
-      await Promise.race([unlock(), new Promise((r) => setTimeout(r, again ? 300 : 1500))]); // la partie n'attend jamais le son : sans geste (rechargement, appel en cours), il naît au toucher suivant
-      requestPersistentStorage(); lockLandscape(); hapticTap(); const s = await startGame(mode, hero); if (mode === 'new') introStart(appState); return s; } });
+      const born = mode === 'new' ? makeWorld(townCell.seed, hero) : null; // tout de suite : le monde naît dans le Worker pendant que le son s'éveille
+      if (!unlockAudio.off) await Promise.race([unlock(), new Promise((r) => setTimeout(r, again ? 300 : 1500))]); // la partie n'attend jamais le son : sans geste (rechargement, appel en cours), il naît au toucher suivant
+      requestPersistentStorage(); lockLandscape(); hapticTap(); const s = await startGame(mode, hero, born); if (born && has) s.saveSeq = has.saveSeq; return s; } }); // la suite des sauvegardes continue : sinon l'ancienne partie, au numéro plus haut, reviendrait au prochain lancement
   if (bootSeed.ready) bootSeed.ready(); // titre armé : boot.js retire sa ligne d'état et ses secours (un boot.js d'avant ne l'a pas)
   if (again) $('create').click(); // pas de geste : le son attend le premier toucher (unlockAudio.arm)
 }

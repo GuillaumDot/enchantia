@@ -17,7 +17,7 @@ import { GOODS, townOf, goodPrice } from './economy.js';
 import { NODE, CARGO, roadLen as len, wetOf, mudAt, mudCell, climbs, bogRoll, detour, shutRoad, roadShut } from './cart_road.js';
 import { LOAD, pullOf, rigKg, tire, breathe } from './cart_load.js';
 import { bornCarter, stepCarter, stepWalkers, stepCartersDay, relieve, strand, dig, lend, CARTER } from './carter.js';
-import { stuckOf, wearStep, cartHeld, mendAt } from './cart_wear.js';
+import { stuckOf, wearStep, cartHeld } from './cart_wear.js'; import { roomOf } from './cart_body.js'; import { careStep, shopIn } from './cart_care.js'; import { salvageDay } from './cart_rescue.js';
 import { spawnHorse, firstLv, buildCart, smithOf, stepStudDay } from './cart_make.js';
 import { lanePath, narrowAhead, overtake, trot } from './cart_lane.js';
 import { CPV, migrate, aimAt, turnBack, rejoin, meet, giveWay } from './cart_turn.js';
@@ -74,13 +74,13 @@ function towns(key, from, out = [], hop = 0) { // bourgs atteignables depuis le 
 // Troc au bourg T avant de repartir vers U : la charrette cède ce qui manque ici, prend ce qui manque là-bas, valeur contre valeur
 // aux prix du lieu ; la caisse du bourg (ou une ardoise limitée) ne règle que la différence. Retourne la valeur échangée.
 function trade(s, c, T, U) {
-  const t = townOf(s, T.id), buy = []; let room = CARAVAN.load, cost = 0, sold = 0;
+  const t = townOf(s, T.id), buy = [], max = roomOf(c, CARAVAN.load); let room = max, cost = 0, sold = 0;
   for (const k of GOODS.map((_, k) => k).filter((k) => margin(s, T, U, k) > 0).sort((a, b) => margin(s, T, U, b) - margin(s, T, U, a)).slice(0, 3)) {
     const p = goodPrice(s, T.id, k), n = Math.floor(Math.min(room, t.g[k] - keep(t, k), k === 0 ? 30 : 18)); if (n > 0) { buy.push([k, n, p]); room -= n; cost += n * p; } // le grain à pleine charge
   }
   let budget = cost + Math.max(0, t.c + (t.pop | 0) * 6); // ce que le bourg peut régler : ses propres marchandises, sa caisse, une ardoise
   for (const k in c.g) { const p = goodPrice(s, T.id, +k), n = Math.min(c.g[k], Math.floor(budget / Math.max(0.1, p))); if (n <= 0) continue; c.g[k] -= n; t.g[+k] += n; budget -= n * p; sold += n * p; if (!(c.g[k] > 0)) delete c.g[k]; }
-  let purse = c.c + sold, free = CARAVAN.load - load(c), paid = 0;
+  let purse = c.c + sold, free = max - load(c), paid = 0;
   for (const [k, n0, p] of buy) { const n = Math.floor(Math.min(n0, free, purse / Math.max(0.1, p))); if (n <= 0) continue; t.g[k] -= n; c.g[k] = (c.g[k] | 0) + n; purse -= n * p; paid += n * p; free -= n; }
   t.c += paid - sold; c.c = purse;
   if (c.c > CARAVAN.float) { const spend = (c.c - CARAVAN.float) * 0.5; c.c -= spend; t.c += spend; } // auberge, charron, fourrage : les gains du roulier reviennent aux bourgs
@@ -105,7 +105,7 @@ function depart(s, c, key) { // au bourg (ou au carrefour) : choisir la destinat
 }
 
 function wreck(s, c, left = 0) { // cheval mort (left : dételé et emmené, steed.js) : la charrette reste où elle est, sa cargaison devient un tas fouillable ; le roulier rentre à pied
-  strand(s, c, 'wreck'); delete c.bog; delete c.by;
+  strand(s, c, 'wreck'); for (const k of ['bog', 'by', 'jb', 'sh', 'cw']) delete c[k];
   c.st = 2; c.h = -1; c.rot = 0;
   const inv = {}; for (const k in c.g) if (c.g[k] >= 1) inv[ITEM_OF[k]] = Math.floor(c.g[k]); if (c.c >= 1) inv.copper = Math.floor(c.c);
   c.g = {}; c.c = 0;
@@ -129,7 +129,7 @@ function shove(s, w, from) { // l'épave est poussée sur le bas-côté (premiè
 }
 
 function arrive(s, c, T, hour) { // au relais (ou garé dans la rue derrière lui) : réparé, déchargé vite, le troc se fait avant de repartir
-  mendAt(s, c, T); delete c.hv; c.stuck = 0; c.st = 1; c.w = s.day * 24 + hour + (relayOf(T.key) ? 0.5 + (c.id % 2) * 0.5 : 1 + (c.id % 3)); // relais : collecte rapide
+  delete c.hv; c.stuck = 0; c.st = 1; c.w = s.day * 24 + hour + shopIn(s, c, T) / 60 + (relayOf(T.key) ? 0.5 + (c.id % 2) * 0.5 : 1 + (c.id % 3)); // relais : collecte rapide
   if (s.playerIdx >= 0 && Math.abs(c.x - s.dv.getInt16(s.playerIdx * 64 + 4, true)) < 40 && Math.abs(c.y - s.dv.getInt16(s.playerIdx * 64 + 6, true)) < 40) s.events.push({ t: 'cart_in', id: c.id, town: T.id, x: c.x, y: c.y, tick: s.tick });
 }
 
@@ -140,11 +140,11 @@ export function stepCarts(s) {
   const at = index(s); s.wt.cartSeq = (s.wt.cartSeq | 0) + 1; stepWalkers(s); // cartSeq : l'horloge des manœuvres (la minute est rattrapée d'un bloc loin du héros)
   for (const c of L) {
     if (c.st >= 2) continue;
-    const n = c.h >= 0 ? getNpc(s, c.h, N) : null;
-    const he = (c.h >= 0 && s.ext[c.h]) || {};
+    const n = c.h >= 0 ? getNpc(s, c.h, N) : null, he = (c.h >= 0 && s.ext[c.h]) || {};
     if (!n || !(n.bitFlags & FL.ALIVE) || he.cart !== c.id || he.follow || he.tamed) { delete he.cart; wreck(s, c, n && n.bitFlags & FL.ALIVE ? 1 : 0); continue; } // cheval mort, ou dételé et emmené : la charrette reste là
     const dv = stepCarter(s, c, hour), end = c.k === 0 || c.k === len(c.r) - 1 || c.pk; // 2 : le roulier mène ; 1 : il dort, se bat ou fuit ; 0 : personne (pk : garé derrière le relais)
     if (n.bitFlags & (FL.COMBAT | FL.FLEE)) continue; // attaqué : l'attelage s'immobilise
+    const held = careStep(s, c, dv, day); if (held) { if (held > 1) wreck(s, c); else breathe(c); continue; } // chez le charron, à l'ouvrage, essieu rompu (cart_care.js) ; abandonnée : épave
     if (c.st === 1 || dv < 2) { // à l'arrêt, le cheval reste dans ses brancards ; on repart au jour, roulier éveillé
       if (dv === 2 && day && s.day * 24 + hour >= c.w) { if (end && !c.by) { if (depart(s, c, nodeOf(c))) continue; } else c.st = 0; }
       else { if (n.gridX !== c.x || n.gridY !== c.y) setNpc(s, c.h, { gridX: c.x, gridY: c.y }); if (c.bog > 0) dig(s, c, 0, false); breathe(c); continue; }
@@ -185,19 +185,19 @@ export function stepCarts(s) {
     advance(s, c, at, nx, ny, back ? P[a] : ox, back ? P[a + 1] : oy);
     const b = bogRoll(s, c, mud, ld, up); if (b) { c.bog = b; c.bt = 0; s.events.push({ t: 'cart_bog', id: c.id, x: c.cx, y: c.cy, mud, tick: s.tick }); } // les roues s'enfoncent
     if (wearStep(s, c, mud, ld, side) === 3) { wreck(s, c); continue; } // usure, roue qui cède, charrette qui verse ; perdue : épave
-    const q = !b && !back && !haltsOf(c.r).some((h) => h.k === c.k) && trot(s, c, pl, mud); if (q) { c.k += c.d; advance(s, c, at, q[0], q[1], c.x, c.y); if (wearStep(s, c, mud, ld, 0) === 3) wreck(s, c); } // bonne route, peu de charge, droit devant, pas de halte ici : il trotte
+    const q = !b && !back && !stuckOf(c) && !haltsOf(c.r).some((h) => h.k === c.k) && trot(s, c, pl, mud); if (q) { c.k += c.d; advance(s, c, at, q[0], q[1], c.x, c.y); if (wearStep(s, c, mud, ld, 0) === 3) wreck(s, c); } // bonne route, peu de charge, droit devant, pas de halte ici : il trotte
   }
   index(s);
   return moving;
 }
 stepCarts.items = ITEM_OF; // clé d'objet de chaque marchandise (cart_jobs.js : le chargement ouvert comme un coffre)
-stepCarts.index = index; // reprise de partie : refaire la table des cases occupées
+stepCarts.index = index; stepCarts.place = place; // reprise de partie : refaire la table des cases occupées
 stepCarts.shove = (s, w, from) => { const ok = shove(s, w, from); index(s); return ok; }; // le héros pousse l'épave (interact_world.js)
 stepCarts.rot = (s) => stepCartsDay(s, true); // épave démontée : elle disparaît tout de suite
 
 // Un jour de jeu : les épaves pourrissent (pluie x3) puis ne sont plus qu'un tas de bois ; une écurie rachète un cheval.
 // Sauvegarde : les compteurs à zéro ne s'écrivent pas (lus avec | 0), l'usure garde un dixième.
-function tidy(c) { for (const k of ['idle', 'due', 'aid']) if (!c[k]) delete c[k]; if (c.wr) c.wr = Math.round(c.wr * 10) / 10; }
+function tidy(c) { for (const k of ['idle', 'due', 'aid']) if (!c[k]) delete c[k]; for (const k of ['wr', 'bd', 'dry']) if (c[k]) c[k] = Math.round(c[k] * 10) / 10; }
 export function stepCartsDay(s, only = false) {
   const L = cartsOf(s), rain = s.weather === 2 || s.weather === 3; let alive = 0;
   if (!only) for (const c of stepCartersDay(s, L)) { const he = s.ext[c.h]; if (he) delete he.cart; s.events.push({ t: 'cart_left', id: c.id, x: c.cx, y: c.cy, tick: s.tick }); } // six aubes sans meneur : on dételle, la charrette est perdue
@@ -210,7 +210,7 @@ export function stepCartsDay(s, only = false) {
     L.splice(i, 1);
   }
   if (!only) stepStudDay(s); // les poulains des écuries deviennent chevaux
-  index(s); if (only || alive >= CARAVAN.start || s.day % 3) return alive;
+  index(s); if (only || salvageDay(s, alive < CARAVAN.start) || alive >= CARAVAN.start || s.day % 3) return alive; // une épave encore saine vaut mieux qu'une neuve
   const B = buildCart(s), e = B && NODE[B.T.key][0]; if (!e) return alive; // un bourg à charrons fait une charrette, le cheval vient d'un éleveur
   const c = { id: L.reduce((m, q) => Math.max(m, q.id), 0) + 1, r: e[0], d: e[1], k: 0, g: {}, c: 40, st: 1, w: 0, rot: 0, h: -1, ax: B.ax };
   if (B.rim) c.rim = 1;

@@ -7,7 +7,7 @@ import { playAction, playWakeUp } from './anim3d.js';
 import { ZOOM_TIERS } from './gfx_camera.js';
 import { shadowMerge } from './gfx_shadow.js';
 
-export const WAKEV = { ready: 5, d: 3.6, wait: 2.6, okMs: 38, okN: 5, blur: 9, pitch0: 0.44, zoom0: 2.1 }; // durée (s), attente max des images régulières, seuil (ms), nombre, flou (px), caméra de départ
+export const WAKEV = { near: 60, ready: 5, d: 3.6, wait: 2.6, okMs: 38, okN: 5, blur: 9, pitch0: 0.44, zoom0: 2.1 }; // préchauffage : corps simples à moins de near m ; durée (s), attente max des images régulières, seuil (ms), nombre, flou (px), caméra de départ
 const W = { el: null, top: null, bot: null, veil: null, t: -1, wait: 0, ok: 0, app: null, pm: null, woke: false, then: null, soft: false };
 const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const lid = (top) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:-10%;width:120%;height:52%;background:#000;${top ? 'top:0;border-radius:0 0 50% 50%/0 0 26% 26%' : 'bottom:0;border-radius:50% 50% 0 0/26% 26% 0 0'};will-change:transform`; return d; };
@@ -23,8 +23,21 @@ export function lidsAt(k) { return k < 0.22 ? sm(k / 0.22) * 0.32 : k < 0.34 ? 0
 
 function warm(app) { // tout compiler pendant que les yeux sont fermés : pas de saccade à la première image
   const c = app.ctx; if (!c || !c.renderer || c.warmAt === (c.frame | 0)) return; c.warmAt = c.frame | 0; // déjà fait, aucune image dessinée depuis
-  try { c.renderer.compile(c.scene, c.camera); shadowMerge.warm(c.renderer, c.scene, c.camera); } catch (e) { /* contexte perdu : il se refera */ }
+  const far = warm.far(c);
+  try { c.renderer.compile(c.scene, c.camera); shadowMerge.warm(c.renderer, c.scene, c.camera); } catch (e) { /* contexte perdu : il se refera */ } finally { for (const o of far) o.isMesh = true; }
 }
+// Compiler lit la géométrie de tout ce qui est dans la scène : les 800 corps simples étaient alors cuits d'un coup au lancement (30 Mo,
+// une demi-seconde), pour rien. Les pièces lointaines jamais regardées (raw, gfx_human.js) sont sautées, sauf ce qu'il faut pour voir passer
+// leurs deux matières. Rend les pièces sautées, à remettre après.
+warm.far = (c) => {
+  const far = [], seen = new Set(), f = c.focus || { x: 0, z: 0 };
+  for (const m of (c.entityMeshes || new Map()).values()) {
+    const near = Math.hypot(m.position.x - f.x, m.position.z - f.z) < WAKEV.near;
+    m.traverse((o) => { if (!o.raw) return; if (near || seen.size < 2) for (const k of [].concat(o.material)) seen.add(k); else { o.isMesh = false; far.push(o); } });
+  }
+  return far;
+};
+closeEyes.far = warm.far;
 
 // Avant la toute première image (main.startGame) : tous les programmes demandés d'un coup, le navigateur les compile en parallèle et le
 // titre reste vivant ; sans cela la première image les compilait un par un, écran figé. Lumières et ciel doivent être posés : ils font

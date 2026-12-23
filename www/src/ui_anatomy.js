@@ -81,10 +81,10 @@ export function initAnatomyPress(app, pick) {
   c.addEventListener('pointerdown', (e) => {
     stop(); L.id = e.pointerId; L.x = e.clientX; L.y = e.clientY;
     L.timer = setTimeout(() => {
-      const s = app.state, pk = L.id >= 0 ? pick(app, L.x, L.y) : null; L.id = -1; if (!pk || pk.kind !== 'npc' || !s) return;
+      const s = app.state, pk = L.id >= 0 ? pick(app, L.x, L.y) : null; L.id = -1; if (app.creating || !pk || pk.kind !== 'npc' || !s) return;
       const n = getNpc(s, pk.idx, P), e2 = s.ext[pk.idx] || {}, hostile = !e2.follow && !e2.tamed && (n.faction >= 2 || (n.bitFlags & (4096 | 256)) !== 0);
       if (!hostile || (n.ageLife & 7) < 2) return; // jamais un passant, jamais un enfant
-      app.pressAt = performance.now(); hapticTap('medium');
+      app.pressAt = performance.now(); app.acted = 1; hapticTap('medium');
       if (!s.combat) { aggress(s, pk.idx); enterCombat(s, s.playerIdx); }
       if (app.cflow) app.cflow.aim = pk.idx;
       openAnatomy(app, pk.idx, L.x, L.y);

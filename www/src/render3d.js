@@ -86,7 +86,7 @@ export function setQualityTier(ctx, tier) {
 export function setPostFxHook(ctx, fn) { ctx.postFx = typeof fn === 'function' ? fn : null; }
 
 export function bindContextRecovery(ctx, onRestore) {
-  ctx.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctx.lost = true; }, false);
+  ctx.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctx.lost = true; if (ctx.onLost) ctx.onLost(); }, false); // souvent le dernier signe avant un arrêt : la partie est écrite
   ctx.canvas.addEventListener('webglcontextrestored', () => {
     ctx.lost = false; ctx.needsResync = true;
     if (onRestore) onRestore(ctx);
@@ -138,7 +138,7 @@ export function renderFrame(ctx, snap, dt, s = null) {
   ctx.time += dt; ctx.frame = (ctx.frame | 0) + 1;
   let cs = 0, xr = 0, xb = 0;
   const fx = ctx.cam ? ctx.cam.focusX : ctx.focus.x, fz = ctx.cam ? ctx.cam.focusZ : ctx.focus.z;
-  const cull = (26 + 24 / ((ctx.cam && ctx.cam.zoomV) || 1.1)) * (ctx.tier === 0 ? 0.8 : 1), cull2 = cull * cull, far2 = cull2 * 1.45; // ~48 m en vue standard ; au-delà de ~58 m : au repos
+  const cull = (26 + 24 / ((ctx.cam && ctx.cam.zoomV) || 1.1)) * (ctx.tier === 0 ? 0.8 : 1), cull2 = cull * cull, far2 = cull2 * 1.45; ctx.cull2 = cull2; // ~48 m en vue standard ; au-delà de ~58 m : au repos
   if (snap) {
     let sepN = 0;
     for (let i = 0; i < snap.count; i++) {
@@ -176,7 +176,7 @@ export function renderFrame(ctx, snap, dt, s = null) {
 // Environnement par frame (appelé par main) : uniforms globaux, caméra cinématique, lumière Z1-Z5, fondus. Hors liste d'exports figée.
 renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   ctx.grid = s.grid; ctx.state = s; ctx.combatOn = !!s.combat; // ctx.state : l'humidité du sol nourrit la flore (flora_hydro.js, lu par gfx_flora au prochain syncChunks)
-  stepPerf(ctx, dt, (t) => { setQualityTier(ctx, t); s.settings.tier = t; }); // garde 60 FPS : baisse auto du Tier
+  stepPerf(ctx, dt, (t) => { setQualityTier(ctx, t); s.settings.low = t; }); // garde 60 FPS : baisse auto du Tier, pour cette partie seulement (le choix du joueur, settings.tier, ne bouge pas)
   updateWorldUniforms(s, dt);
   updateCamera.frame(ctx, s, p); if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
   updateLighting(ctx, s, p.zone || 1, dt);

@@ -1,0 +1,137 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 10,
+  "wait": 10,
+  "eval": "Promise.all(['state','caravan','cart_road','cart_lane','sim_core','cart_hands'].map((m) => import('./src/' + m + '.js'))).then(([ST, CV, CR, LN, SC, CH]) => { const h = s.playerIdx, L = CV.cartsOf(s), c = L.find((q) => q.st < 2 && q.drv >= 0 && q.h >= 0 && !q.hs); let b = null; for (let r = 0; r < CR.PATHS.length && !b; r++) for (let q = 25; q < CR.roadLen(r) - 25 && !b; q++) { const P = LN.lanePath(s, r, 1), p = (j) => [P[(q + j) * 2], P[(q + j) * 2 + 1]], [x, y] = p(0), [cx, cy] = p(-1), sx = -(y - cy), sy = x - cx; if ((sx && sy) || Math.hypot(x - 40, y - 52) < 25) continue; let ok = true; for (let j = -7; j <= 7 && ok; j++) for (let i = -7; i <= 7 && ok; i++) if (s.blocked(x + i, y + j, h)) ok = false; if (ok) b = { r, q, x, y, cx, cy, hx: cx + sx, hy: cy + sy }; } const F = ['bog','tip','fix','wh','ws','bk','jb','sh','hs','cp','by','kb','off','pt','bd','dry','wr','ok','rot']; window.__set = (o) => { for (const k of F) delete c[k]; Object.assign(c, { r: b.r, d: 1, k: b.q, x: b.x, y: b.y, cx: b.cx, cy: b.cy, st: 1, w: 9e5, stuck: 0, t: 0, c: 60 }, o); for (const [i, x, y] of [[c.drv, c.cx, c.cy], [c.h, c.x, c.y]]) ST.setNpc(s, i, { gridX: x, gridY: y, fatigue: 0, hunger: 0, thirst: 0, bitFlags: ST.getNpc(s, i, {}).bitFlags & ~(4 | 2048 | 8192) }); return o; }; window.__set({ wh: 2, ws: 1, wr: 60, ax: 0 }); ST.setNpc(s, h, { gridX: b.hx, gridY: b.hy, fatigue: 0, hunger: 0, thirst: 0, cold: 0 }); s.weather = 0; Object.assign(s.ext[h].inv, { plank: 12, log: 4, fat: 3, hatchet: 1 }); app.ctx.needsResync = true; window.__c = c; window.__near = () => ST.setNpc(s, h, { gridX: b.hx, gridY: b.hy, fatigue: 0 }); window.__wreck = () => { const [d, z] = [c.drv, c.h]; window.__set({ st: 2, rot: 1, g: {} }); for (const i of [d, z]) { delete s.ext[i].cart; ST.setNpc(s, i, { gridX: b.x + 40, gridY: b.y + 40 }); } c.drv = -1; c.h = -1; }; window.__care = () => { const W = CH.careOf(s), B = document.querySelector('.care-bar'), p = ST.getNpc(s, h, {}); return { W: W && { k: W.k, m: W.m, need: W.need, on: W.on, x: W.x, y: W.y }, hero: [p.gridX, p.gridY], move: app.move, bar: B && !B.hidden && B.textContent, toast: app.hud.toast.className + ':' + app.hud.toast.textContent, wh: c.wh, wr: c.wr, bd: c.bd, dry: c.dry, bk: c.bk, st: c.st, ok: c.ok, inv: [s.ext[h].inv.plank, s.ext[h].inv.log, s.ext[h].inv.fat] }; }; window.__min = (n) => { for (let k = 0; k < n * 10; k++) SC.simTick(s); return window.__care(); }; window.__btn = () => { const a = document.querySelector('.joy-act'), g = document.querySelector('.ia-tag'); return { act: a && !a.hidden && a.textContent, tag: g && g.style.display !== 'none' && g.textContent }; }; window.__act = () => { const a = document.querySelector('.joy-act'); if (a && !a.hidden) a.click(); return 1; }; window.__opts = () => [...document.querySelectorAll('.dlg button, .sheet button')].filter((x) => !x.closest('[hidden]')).map((x) => x.textContent); window.__pick = (re) => { const b = [...document.querySelectorAll('.dlg button, .sheet button')].filter((x) => !x.closest('[hidden]') && new RegExp(re).test(x.textContent))[0]; if (b) b.click(); return b ? b.textContent : null; }; return { r: b.r, at: [b.cx, b.cy], h: [b.hx, b.hy], id: c.id }; })"
+ },
+ {
+  "wait": 14,
+  "eval": "window.__btn()",
+  "shot": "/mnt/project-files/rendu/charrettes_roue_casse.png"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__act()"
+ },
+ {
+  "wait": 2,
+  "eval": "window.__opts()",
+  "shot": "/mnt/project-files/rendu/charrettes_roue_menu.png"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__pick('charrette|Réparer|roue')"
+ },
+ {
+  "wait": 1.5,
+  "eval": "[window.__opts(), window.__care()]",
+  "shot": "/mnt/project-files/rendu/charrettes_roue_debut.png"
+ },
+ {
+  "wait": 4,
+  "eval": "window.__care()",
+  "shot": "/mnt/project-files/rendu/charrettes_roue_ouvrage.png"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__min(5)"
+ },
+ {
+  "wait": 3,
+  "eval": "window.__care()",
+  "shot": "/mnt/project-files/rendu/charrettes_roue_clous.png"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__min(8)"
+ },
+ {
+  "wait": 2,
+  "eval": "window.__care()",
+  "shot": "/mnt/project-files/rendu/charrettes_roue_finie.png"
+ },
+ {
+  "wait": 12,
+  "eval": "(window.__set({ bk: 5, c: 60, g: {} }), window.__near(), 1)"
+ },
+ {
+  "wait": 5,
+  "eval": "window.__btn()",
+  "shot": "/mnt/project-files/rendu/charrettes_essieu_rompu.png"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__act()"
+ },
+ {
+  "wait": 2,
+  "eval": "window.__opts()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__pick('essieu')"
+ },
+ {
+  "wait": 7,
+  "eval": "window.__care()",
+  "shot": "/mnt/project-files/rendu/charrettes_essieu_ouvrage.png"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__min(12)"
+ },
+ {
+  "wait": 3,
+  "eval": "window.__care()",
+  "shot": "/mnt/project-files/rendu/charrettes_essieu_clous.png"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__min(14)"
+ },
+ {
+  "wait": 3,
+  "eval": "window.__care()",
+  "shot": "/mnt/project-files/rendu/charrettes_essieu_remonte.png"
+ },
+ {
+  "wait": 0.3,
+  "eval": "(window.__wreck(), window.__near(), 1)"
+ },
+ {
+  "wait": 5,
+  "eval": "window.__btn()",
+  "shot": "/mnt/project-files/rendu/charrettes_epave.png"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__act()"
+ },
+ {
+  "wait": 2,
+  "eval": "window.__opts()",
+  "shot": "/mnt/project-files/rendu/charrettes_epave_menu.png"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__pick('Remettre en état')"
+ },
+ {
+  "wait": 5,
+  "eval": "window.__care()",
+  "shot": "/mnt/project-files/rendu/charrettes_epave_ouvrage.png"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__min(40)"
+ },
+ {
+  "wait": 3,
+  "eval": "window.__care()",
+  "shot": "/mnt/project-files/rendu/charrettes_epave_debout.png"
+ }
+]

@@ -44,12 +44,17 @@ function bake(key, L, ao = 0.3) { // fusion + couleurs de sommets + occlusion ve
   out.addGroup(g0, i - g0, cur);
   for (let j = 0; j < nv; j++) { const k = 1 - ao + ao * Math.min(1, Math.max(0, (pos[j * 3 + 1] - y0) / (y1 - y0 || 1))); col[j * 3] *= k; col[j * 3 + 1] *= k; col[j * 3 + 2] *= k; }
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3)); out.setIndex(new THREE.BufferAttribute(idx, 1));
-  out.computeBoundingSphere(); BAKED.set(key, out);
-  return out;
+  out.computeBoundingSphere(); if (BAKED.size > 96) for (const [k, o] of BAKED) { BAKED.delete(k); o.dispose(); if (BAKED.size <= 64) break; } // encore portée : three la renvoie d'elle-même
+  BAKED.set(key, out); return out;
 }
-function mesh(name, g, parent, x = 0, y = 0, z = 0) {
-  const M = mats(), o = new THREE.Mesh(g, g.groups.length > 1 || g.groups[0].materialIndex ? [M[0], M[1]] : M[0]);
-  o.name = name; o.position.set(x, y, z); parent.add(o); return o;
+// Une pièce du corps simple, cuite seulement si on la regarde : la plupart des habitants sont loin, et le corps détaillé (.glb) prend la
+// place du simple avant qu'on ne le voie. Cuire les 800 au départ coûtait 25 Mo et un tiers de seconde.
+const EMPTY = new THREE.BufferGeometry();
+function mesh(name, key, fill, ao, parent, x = 0, y = 0, z = 0) {
+  const M = mats(), o = new THREE.Mesh(EMPTY, M[0]), put = (k, v) => Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true });
+  const cook = () => { let g = BAKED.get(key); if (!g) { const L = []; fill(L); g = bake(key, L, ao); } o.raw = false; put('geometry', g); put('material', g.groups.length > 1 || g.groups[0].materialIndex ? [M[0], M[1]] : M[0]); };
+  for (const k of ['geometry', 'material']) Object.defineProperty(o, k, { enumerable: true, configurable: true, get() { cook(); return o[k]; }, set(v) { cook(); o[k] = v; } });
+  o.raw = true; o.name = name; o.position.set(x, y, z); parent.add(o); return o; // raw : pas encore cuite (le préchauffage de wake_view.js saute les lointaines)
 }
 
 const LONG = /^(robe|gown|habit)$/; // jusqu'aux pieds
@@ -150,14 +155,13 @@ function tool(k) { // outil tenu (si pas d'arme .glb) : bâton, marteau, houe, l
 export function buildHumanModel(k) {
   const root = new THREE.Group(), body = new THREE.Group(), M = mats(); body.name = 'Body'; root.add(body);
   const sig = (o) => JSON.stringify(o), b = k.build, kb = sig([k.build, k.skin, k.shirt, k.pants, k.belt, k.over, k.overCol, k.armor, k.metal, k.trim, k.cloak, k.fur, k.back, k.bare, k.sex]);
-  const T = []; torso(T, k); mesh('Mesh_Torso', bake('t' + kb, T), body);
-  const H = []; headParts(H, k); mesh('Mesh_Head', bake('h' + sig([k.skin, k.hair, k.beard, k.head, k.headCol, k.paint, k.scar, k.metal, k.armor, k.sex, k.overCol]), H, 0.2), body, 0, 1.84, 0);
+  mesh('Mesh_Torso', 't' + kb, (L) => torso(L, k), 0.3, body);
+  mesh('Mesh_Head', 'h' + sig([k.skin, k.hair, k.beard, k.head, k.headCol, k.paint, k.scar, k.metal, k.armor, k.sex, k.overCol]), (L) => headParts(L, k), 0.2, body, 0, 1.84, 0);
   const kl = sig([b.thick, b.hip, k.sex, k.skin, k.shirt, k.pants, k.boots, k.over, k.overCol, k.armor, k.metal, k.bare, k.rolled, k.gloves, k.poor]);
-  const A = []; limb(A, k, true); const ga = bake('a' + kl, A, 0.25); const Lg = []; limb(Lg, k, false); const gl = bake('l' + kl, Lg, 0.35);
   const ax = 0.3 * b.sh, lx = 0.11 * b.hip;
-  for (const [l, x, y, g] of [['ArmL', ax, 1.53, ga], ['ArmR', -ax, 1.53, ga], ['LegL', lx, 0.8, gl], ['LegR', -lx, 0.8, gl]]) {
+  for (const [l, x, y, arm] of [['ArmL', ax, 1.53, 1], ['ArmR', -ax, 1.53, 1], ['LegL', lx, 0.8, 0], ['LegR', -lx, 0.8, 0]]) {
     const piv = new THREE.Group(); piv.name = 'Pivot_' + l; piv.position.set(x, y, 0); body.add(piv);
-    mesh('Mesh_' + l, g, piv);
+    mesh('Mesh_' + l, (arm ? 'a' : 'l') + kl, (L) => limb(L, k, !!arm), arm ? 0.25 : 0.35, piv);
     const st = new THREE.Mesh(CYL(0.1, 0.11, 7), M[2]); st.scale.y = 0.16; st.name = 'Mesh_Stump_' + l; st.position.y = -0.05; st.visible = false; piv.add(st);
     const pr = new THREE.Mesh(CYL(0.05, 0.08, 6), M[3]); pr.scale.y = 0.66; pr.name = 'Mesh_Prosthetic_' + l; pr.position.y = -0.38 - (l[0] === 'L' ? 0.05 : 0); pr.visible = false; piv.add(pr);
   }

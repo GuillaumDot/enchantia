@@ -7,13 +7,15 @@
 //   node tools/check.mjs --base origin/main   base des lignes modifiées (défaut : merge-base avec origin/main)
 //   node tools/check.mjs --fast --all    cherche les commentaires suspects dans tous les modules, pas seulement les lignes modifiées
 // Règles : syntaxe (node --check), 220 lignes par module, chaque module dans sw.js ET test.html (ALL + EXPORTS exacts),
-// CORE pur (0 three/DOM/audio/fetch), 0 Math.random même en commentaire, versions sw.js = index.html, doublons de listes.
+// CORE pur (0 three/DOM/audio/fetch), 0 Math.random même en commentaire, versions sw.js = index.html, doublons de listes,
+// aucun nombre invalide (NaN) dans un .glb.
 // Avertissements (n'échouent pas) : commentaire `//` qui semble avaler du code sur une ligne modifiée, clé ext d'une lettre majuscule,
 // champ d'ext rangé sous deux genres par deux modules dont un modifié (ext.kn : {points} contre 5 : plantage au premier mélange).
 import { spawn, spawnSync } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
+import { glb, badFloats } from './lib/glb.mjs';
 import { ROOT, srcDir, srcModules, srcText, lineCount, exportsOf, testLists, swLists, versions, dups, extFieldsOf, ok, ko, warn } from './lib/repo.mjs';
 
 const argv = process.argv, has = (k) => argv.includes(k), arg = (k, d) => { const i = argv.indexOf(k); return i > 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
@@ -37,6 +39,8 @@ errs.length ? errs.forEach((e) => fail('syntaxe : ' + e)) : ok(`syntaxe : ${file
 { const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'bodies.mjs'), '--check'], { encoding: 'utf8' }); if (r.status) fail('gabarits (tools/bodies.mjs) :\n' + r.stdout.trim()); else ok('gabarits : tailles des êtres mesurées sur leurs modèles'); }
 // 1 ter. Réglage renommé par une PR, encore lu par une autre : undefined, puis NaN (tools/keys.mjs).
 { const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'keys.mjs')], { encoding: 'utf8' }); if (r.status) fail('réglages (tools/keys.mjs) :\n' + (r.stdout + r.stderr).trim()); else ok('réglages : ' + r.stdout.trim()); }
+// 1 quater. Nombre invalide (NaN, infini) dans un modèle : chaque puce le lit à sa façon (peau juste sous Chromium, blanche sur iPhone).
+{ const D = path.join(ROOT, 'www', 'models'), L = fs.readdirSync(D, { recursive: true }).filter((f) => f.endsWith('.glb')), n0 = fails; for (const f of L) { const b = badFloats(glb(path.join(D, f))); if (b) fail(`modèle ${f} : nombres invalides, ${Object.entries(b).map(([k, n]) => k + ' ' + n).join(', ')}`); } if (fails === n0) ok(`modèles : ${L.length} .glb sans nombre invalide`); }
 
 // 2. 220 lignes, Math.random, pureté du CORE.
 const T = Object.fromEntries(mods.map((m) => [m, srcText(m)]));

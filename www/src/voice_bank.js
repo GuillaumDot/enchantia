@@ -10,11 +10,12 @@ import { getNpc } from './state.js';
 
 export const VB = { tr: new Map(), out: new Map(), sec: 0, banks: new Map(), use: new Map(), q: [], t: 0, cries: false, loan: new Map(), turn: new Map() };
 const KEEP = 7, IDLE = 45, OUT_S = 70, NEAR = 26, N = {}, ORDER = ['greet', 'chat', 'ask', 'yes', 'no', 'long', 'call', 'alarm'], SHOUT = ['call', 'alarm'], url = (k) => `./audio/${k}.mp3`;
+const CRY_MAX = 48; // rires, toux, sanglots… gardés prêts en plus de FIRST ; les plus anciens sont rendus
 const FIRST = ['pain', 'effort', 'attack', 'death', 'laugh', 'cough', 'fear', 'sigh']; // d'avance : ce qui ne peut pas attendre un décodage
 
 // Analyse d'un fichier (null : pas encore décodé, il se charge). Un tampon sans échantillons (tests) est joué tel quel.
 export function tractAt(A, key) {
-  const got = VB.tr.get(key); if (got) return got;
+  const got = VB.tr.get(key); if (got) { if (!part(key)) { VB.tr.delete(key); VB.tr.set(key, got); } return got; } // le dernier entendu en dernier (trimCries)
   const u = url(key), b = A.buf && A.buf.get(u); if (!b) { if (A.load && A.buf && !A.buf.has(u)) A.load(u); return null; }
   if (!b.duration) return null;
   const T = b.getChannelData ? tractOf(b.getChannelData(0), b.sampleRate) : { raw: b, f0: 0, dur: b.duration };
@@ -82,6 +83,7 @@ const rank = (k) => { const m = part(k); return !m ? 1.5 : lent(m) ? -1 : ORDER.
 const line = (keys) => { for (const k of keys) if (!VB.tr.has(k) && !VB.q.includes(k)) VB.q.push(k); VB.q.sort((x, y) => rank(x) - rank(y)); };
 function wantBank(id) { if (!BANKS[id]) return; if (!VB.banks.has(id)) { VB.banks.set(id, VB.t); line(keysOf(id, ORDER)); } VB.banks.set(id, VB.t); }
 function free(A, keys) { for (const key of keys) { if (held(key)) continue; const u = url(key), b = A.buf.get(u); VB.tr.delete(key); if (b && b.then) b.then(() => { if (!held(key)) A.buf.delete(u); }); else A.buf.delete(u); } VB.q = VB.q.filter((k) => !part(k) || held(k)); } // un décodage en route se rend à l'arrivée
+function trimCries() { const L = []; for (const k of VB.tr.keys()) if (!part(k) && !FIRST.includes(k.split('_')[1])) L.push(k); for (let i = 0; i < L.length - CRY_MAX; i++) VB.tr.delete(L[i]); }
 function drop(A, id) { VB.banks.delete(id); free(A, keysOf(id, ORDER)); } // un cri qu'un autre lui emprunte encore reste
 // Son comédien n'a ni appel ni alarme (12 sur 19) : il emprunte ceux du plus proche en hauteur, ces deux genres seuls, chargés en tête de file.
 function needShout(A, v) { let b = '', bs = 9; for (const k in BANKS) { const B = BANKS[k]; if (B.sex !== v.sex || !B.alarm) continue; const d = Math.abs(Math.log2(B.f0 / v.f0)); if (d < bs) { bs = d; b = k; } } if (!b) return; const fresh = !VB.loan.has(b); VB.loan.set(b, VB.t); if (fresh) line(keysOf(b, SHOUT)); }
@@ -97,7 +99,7 @@ export function stepBanks(A, s, meshes, dt) {
     for (const id of ids) wantBank(id);
     if (!VB.cries && (ids.size || VB.t > 6)) { VB.cries = true; line(FIRST.flatMap((g) => ['m', 'f'].flatMap((x) => Array.from({ length: Math.min(4, CRIES[`vo_${g}_${x}`] || 0) }, (_, k) => `vo_${g}_${x}_${k + 1}`)))); }
     for (const [id, t] of VB.banks) if (!ids.has(id) && VB.banks.size > 2 && VB.t - t > IDLE) drop(A, id); // les rendre plus tôt fait recharger sans fin les mêmes : en ville, les sept plus proches changent à chaque pas
-    for (const [id, t] of VB.loan) if (VB.t - t > IDLE) { VB.loan.delete(id); free(A, keysOf(id, SHOUT)); }
+    trimCries(); for (const [id, t] of VB.loan) if (VB.t - t > IDLE) { VB.loan.delete(id); free(A, keysOf(id, SHOUT)); }
   }
   let got = 0, ask = 0; const t0 = performance.now(); for (let j = 0; j < VB.q.length && ask < 4; j++) { // la file : demander, puis analyser ce qui est décodé (3 fichiers ou 4 ms par passe)
     const k = VB.q[j], u = url(k); if (VB.tr.has(k)) { VB.q.splice(j--, 1); continue; }

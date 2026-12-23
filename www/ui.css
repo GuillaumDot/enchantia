@@ -50,7 +50,7 @@ button:active { filter: brightness(1.35); transform: translateY(1px); } button:d
 .hud-clock .ck-w { display: block; font-size: 11px; font-style: italic; color: #d2c296; white-space: nowrap; text-align: center; } /* l'ouvrage du patron, sous l'heure */
 .ck-w[data-k=soon], .ck-w[data-k=call] { color: var(--gold-hi); font-style: normal; } .ck-w[data-k=late] { color: #ff9f86; font-style: normal; } .ck-w[data-k=done] { color: #b5d3a2; }
 body.diorama .hud-top:has(.ck-w:not([hidden])) { opacity: .85; } /* Diorama : le bandeau reste discret, un peu plus net quand il y a l'ouvrage à lire */
-.hud-hint { position: absolute; top: calc(var(--pad-t) + 36px); left: 50%; transform: translateX(-50%); max-width: 40vw; text-align: center; color: #d8c8a4; font-style: italic; font-size: 13px; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+.hud-hint { position: absolute; top: calc(var(--pad-t) + 36px); left: 50%; transform: translateX(-50%); max-width: 40vw; text-align: center; color: #c9c9c4; font-style: italic; font-size: 13px; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
 /* ── Haut-droite : menus + mini-carte ─────────────────────────────── */
 .hud-tr { position: absolute; right: var(--pad-r); top: var(--pad-t); display: flex; gap: 10px; align-items: flex-start; }
 .hud-menu-bar { display: flex; flex-direction: column; gap: 12px; padding-top: 2px; }
@@ -211,13 +211,14 @@ select, input[type=range] { font: inherit; color: var(--enc-text); background: #
 /* ── Lecture du monde « Diorama » (réglage par défaut, ui_system.js) : 85 % de l'écran rendus au monde, rien ne flotte sur les
    têtes ni sur les bords. Le réglage « Guidé » retire la classe body.diorama et tout ce qui suit : l'ancien HUD revient tel quel. ── */
 body.diorama .q-layer, body.diorama .thr-layer, body.diorama .q-track, body.diorama .cmp-wp, body.diorama .hud-minimap { display: none !important; } /* « ! », « ? », flèches de bord, suivi de quête, cap GPS, mini-carte */
+body.diorama .ia-tag.unk, body.diorama .ia-tag.be i, body.diorama .cbt-tag, body.diorama .enc-float img { display: none !important; } /* aucune icône au-dessus d'un être : un connu a son nom, un inconnu rien, le geste est sur le bouton ; en combat, qui agit et sur qui est dit par le journal */
 body.diorama .joy-zone:not(.on) .joy-base { opacity: 0; } /* le joystick naît sous le pouce, puis s'efface */
 body.diorama .hud-top { background: none; border: 0; box-shadow: none; border-image: none; opacity: .7; padding: 0 8px; min-width: 0; } body.diorama .hud-top::before, body.diorama .hud-top::after { display: none; }
 body.diorama .hud-hero .pp-face { width: 46px; height: 46px; border-width: 2px; } body.diorama .pp-lvl { left: 30px; top: 30px; transform: scale(.8); }
 body.diorama .hud-hero .pp-info { transition: opacity .8s; } body.diorama #hud.calm .hud-hero .pp-info { opacity: 0; } /* indemne et au calme : ni nom ni jauges, le corps parle */
 body.diorama #hud.calm .hud-hero .pp-needs { opacity: 1; } body.diorama .hud-hero { transition: opacity .8s; } body.diorama #hud.calm .hud-hero { opacity: .72; }
 body.diorama .hud-menu-bar { flex-direction: row; gap: 8px; } body.diorama .hud-mb { width: 44px; height: 44px; min-height: 44px; opacity: .8; } body.diorama .hud-mb .hud-ib-l { display: none; }
-body.diorama .hud-hint { top: auto; bottom: calc(var(--pad-b) + 10px); max-width: 42vw; font-size: 12.5px; letter-spacing: .02em; color: #e6d6ae; opacity: .85; text-shadow: 0 1px 0 #000, 0 0 12px #000, 0 0 3px #000; } /* une ligne gravée, en bas, hors du regard */
+body.diorama .hud-hint { top: auto; bottom: calc(var(--pad-b) + 10px); max-width: 42vw; font-size: 12.5px; letter-spacing: .02em; color: #cfcfca; opacity: .85; text-shadow: 0 1px 0 #000, 0 0 12px #000, 0 0 3px #000; } /* une ligne gravée, en bas, hors du regard */
 .hud-left { position: absolute; left: var(--pad-l); bottom: var(--pad-b); display: flex; flex-direction: column; gap: 8px; z-index: 1; } /* pouce gauche : posture, ordres */
 .hud-left .hud-sat { position: static; width: 46px; height: 46px; opacity: .85; } .hud-left .hud-ib-l { font-size: 9px; } .hud-left:empty { display: none; }
 #hud.in-combat .hud-left .hud-sat:not(.hud-order) { display: none; }
