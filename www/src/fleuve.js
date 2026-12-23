@@ -17,7 +17,7 @@ export const FLEUVE = Object.freeze({
   NEAR: 25, FAR: 60, // passage en Z1 : distance à l'origine (cases)
   AWAY: 40, // écart minimal (degrés) de la source et de l'embouchure avec la direction de l'île PvP
   W: [1.25, 2.1, 3.25, 5.4], // demi-largeur : source, entrée de la Z2, Z1, embouchure (chenal de 2-3, 4, 6-7 puis 10-12 cases)
-  LOW: 0.206, // lit en plaine : au ras de l'eau des lacs et de la mer (0,2), assez haut pour rester une eau qui gèle
+  LOW: 0.206, // lit en plaine : juste au-dessus de l'eau des lacs et de la mer (0,2) : un chenal ne se confond pas avec un lac
   SPAN: 22 // largeur maximale d'un versant de la vallée
 });
 // SALT : choisi sur 60 essais, celui qui déplace le moins de bourgs et de lieux des graines 7, 5, 4242, 99 et 123 (les changer refait les pays).
