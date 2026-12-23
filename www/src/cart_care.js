@@ -38,7 +38,7 @@ export function doCare(s, c, k, by = 'self') {
   if (k === 'grease') delete c.dry;
   else if (k === 'nail') { c.bd = Math.max(0, (c.bd || 0) - CARE.heal); c.pt = 1; }
   else if (k === 'wheel') { delete c.wh; delete c.ws; delete c.fix; c.wr = Math.min(c.wr || 0, 4); }
-  else if (k === 'axle') { delete c.bk; c.bd = Math.min(c.bd || 0, 55); delete c.dry; c.pt = 1; }
+  else if (k === 'axle') { delete c.bk; delete c.jb; c.bd = Math.min(c.bd || 0, 55); delete c.dry; c.pt = 1; }
   else if (k === 'wreck') { c.ok = 1; c.rot = 0; c.bd = Math.min(c.bd || 0, 45); c.wr = Math.min(c.wr || 0, 45); c.pt = 1; for (const q of ['wh', 'ws', 'bk', 'dry', 'tip', 'fix', 'jb', 'sh']) delete c[q]; }
   s.events.push({ t: 'cart_care', id: c.id, k, by, drv: c.drv, x: c.cx, y: c.cy, tick: s.tick });
 }

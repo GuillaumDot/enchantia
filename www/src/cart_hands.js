@@ -1,7 +1,7 @@
 // www/src/cart_hands.js — Le héros à l'ouvrage sur une charrette (pur, 0 DOM/Three/aléa) : les mêmes réparations que les rouliers et
 // les charrons (cart_care.JOB), de ses mains, minute par minute (s.wt.care). Il lui faut les matériaux : ceux de son sac d'abord, puis ceux
 // que le roulier éveillé tire de son chargement ; un essieu ou une roue se taille aussi à la hache, un arbre à portée. Il se tient
-// contre la charrette et n'en bouge pas ; un compagnon à côté fait gagner la moitié du temps. S'il s'en va, ses planches lui reviennent.
+// contre la charrette et n'en bouge pas ; un compagnon à côté fait gagner la moitié du temps. Le bois n'est pris qu'à la fin : rien de perdu s'il s'en va.
 // Le roulier est déjà à l'ouvrage : on lui prête la main, c'est bien plus vite fait. L'ouvrage fini, le roulier paie sur sa bourse et le
 // dira chez lui (cart_jobs.thank). Une épave remise en état n'attend plus qu'un cheval : le sien (cart_rescue.hitchCart), ou celui du bourg.
 import { MATH_CAPS } from './data_world.js';
@@ -22,7 +22,7 @@ export const HANDS = Object.freeze({ mate: 0.5, help: 5, late: 14, tired: 235 })
 const cheb = (n, x, y) => Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y));
 const awake = (s, c) => { const n = driverOf(s, c, N); return !!n && !(n.bitFlags & (FL.ASLEEP | FL.COMBAT | FL.FLEE)) && c.fl === undefined && c.rob === undefined; };
 const list = (o) => Object.keys(o).map((k) => `${o[k]} ${FR[k][o[k] > 1 ? 1 : 0]}`).join(' et ');
-export const careOf = (s) => (s.wt && s.wt.care) || null; // l'ouvrage en cours : { id, k, m, need, x, y, hold, own, load }
+export const careOf = (s) => (s.wt && s.wt.care) || null; // l'ouvrage en cours : { id, k, m, need, x, y, hold }
 
 // De quoi faire k ? -> { ok, text, own (tiré du sac), load (tiré du chargement), wood (à la hache) }.
 function stuff(s, c, k) {
@@ -36,11 +36,11 @@ function stuff(s, c, k) {
   if ((k === 'axle' || k === 'wheel') && mendCart.axe(s, i) && treeNear(s, c.cx, c.cy, WEAR.wood)) return { ok: true, wood: 1 };
   return { ok: false, text: `Il te manque ${list(miss)}${k === 'axle' || k === 'wheel' ? ', ou une hache et un arbre à portée' : ''}.` };
 }
-function pay(s, c, F, sign) { // -1 : on les prend ; 1 : on les rend
+function pay(s, c, F) { // l'ouvrage fini, le bois est dans la charrette
   const e = s.ext[s.playerIdx], inv = e.inv || (e.inv = {});
-  for (const q in F.own || {}) { inv[q] = (inv[q] | 0) + sign * F.own[q]; if (!(inv[q] > 0)) delete inv[q]; }
-  for (const q in F.load || {}) { const g = GOOD[q]; c.g[g] = (c.g[g] || 0) + sign * F.load[q]; if (!(c.g[g] > 0)) delete c.g[g]; }
-  if (F.pot) c.pot = Math.max(0, (c.pot ?? 1) + sign);
+  for (const q in F.own || {}) { inv[q] = (inv[q] | 0) - F.own[q]; if (!(inv[q] > 0)) delete inv[q]; }
+  for (const q in F.load || {}) { const g = GOOD[q]; c.g[g] = (c.g[g] || 0) - F.load[q]; if (!(c.g[g] > 0)) delete c.g[g]; }
+  if (F.pot) c.pot = Math.max(0, (c.pot ?? 1) - 1);
 }
 
 // Ce que le héros peut faire de c, pour les menus : [{ k: 'do:…', label }].
@@ -67,24 +67,23 @@ export function startCare(s, c, k) {
   const F = hold ? { ok: true } : stuff(s, c, k); if (!F.ok) return F;
   let at = null, bd = 1e9; for (const [dx, dy] of ADJ) { const x = c.cx + dx, y = c.cy + dy, d = Math.hypot(x - p.gridX, y - p.gridY) + (x === c.x && y === c.y ? 9 : 0); if (d < bd && !(s.blocked && s.blocked(x, y, i))) { bd = d; at = [x, y]; } }
   const w = sideOf(s, c, k, hold); if (cheb(p, c.cx, c.cy) === 1) at = [p.gridX, p.gridY]; if (w) at = w; if (!at) return { ok: false, text: 'Pas la place de travailler autour.' };
-  pay(s, c, F, -1);
-  transientOf(s).care = { id: c.id, k, m: 0, need: JOB[k].go * (F.wood ? 1.5 : 1), x: at[0], y: at[1], t: 0, on: 0, hold: hold ? 1 : 0, own: F.own, load: F.load, pot: F.pot, tire: (k === 'mend' ? 0 : JOB[k].tire) * (F.wood ? 1.5 : 1) };
+  transientOf(s).care = { id: c.id, k, m: 0, need: JOB[k].go * (F.wood ? 1.5 : 1), x: at[0], y: at[1], t: 0, on: 0, hold: hold ? 1 : 0, tire: (k === 'mend' ? 0 : JOB[k].tire) * (F.wood ? 1.5 : 1) };
   s.events.push({ t: 'cart_work', id: c.id, k, on: 1, x: c.cx, y: c.cy, tick: s.tick });
   return { ok: true, text: hold ? 'Tu lui prêtes la main.' : F.wood ? 'Tu équarris le bois à la hache.' : F.load && Object.keys(F.load).length ? '« Sers-toi dans la charge ! » Tu te mets à l\'ouvrage.' : 'Tu te mets à l\'ouvrage.' };
 }
-// Il s'arrête avant la fin : ses planches lui reviennent, celles du chargement aussi.
+// Il s'arrête avant la fin : l'ouvrage est à refaire, le bois est toujours là.
 export function stopCare(s, why = 'left') {
   const W = careOf(s); if (!W) return false; delete s.wt.care;
-  const c = cartsOf(s).find((q) => q.id === W.id); if (c) pay(s, c, W, 1); else pay(s, { g: {} }, W, 1);
-  s.events.push({ t: 'cart_work', id: W.id, k: W.k, on: 0, why, text: why === 'left' ? 'Tu laisses l\'ouvrage : tu reprends ton bois.' : why === 'late' ? 'Tu n\'as pas pu rejoindre la charrette.' : '', x: W.x, y: W.y, tick: s.tick }); return true;
+  s.events.push({ t: 'cart_work', id: W.id, k: W.k, on: 0, why, text: why === 'left' ? 'Tu laisses l\'ouvrage.' : why === 'late' ? 'Tu n\'as pas pu rejoindre la charrette.' : '', x: W.x, y: W.y, tick: s.tick }); return true;
 }
 
 function finish(s, c, W) { // l'ouvrage est fait : la charrette change, le roulier remercie
-  delete s.wt.care; let r;
+  delete s.wt.care; let r; const F = W.hold ? { ok: true } : stuff(s, c, W.k); if (!F.ok) { s.events.push({ t: 'cart_work', id: c.id, k: W.k, on: 0, why: 'cut', text: F.text, x: c.cx, y: c.cy, tick: s.tick }); return false; } // le bois est parti entre-temps
+  pay(s, c, F);
   if (W.k === 'mend' && !W.hold) r = mendCart(s, c).text;
   else {
     if (W.k !== 'mend') { delete c.jb; doCare(s, c, W.k, 'hero'); }
-    const dn = awake(s, c), n = dn ? Math.max(0, Math.min(W.k === 'mend' ? 6 : Math.round(JOB[W.k].pay * (W.hold ? 0.5 : 1)) + Object.values(W.own || {}).reduce((a, v) => a + v * 2, 0), Math.floor(c.c / 2))) : 0; if (dn) mendCart.thank(s, c, n);
+    const dn = awake(s, c), n = dn ? Math.max(0, Math.min(W.k === 'mend' ? 6 : Math.round(JOB[W.k].pay * (W.hold ? 0.5 : 1)) + Object.values(F.own || {}).reduce((a, v) => a + v * 2, 0), Math.floor(c.c / 2))) : 0; if (dn) mendCart.thank(s, c, n);
     r = DONE[W.k] + (dn ? ` « ${WORD[W.k]} ${n ? `Tiens, ${n} cuivre${n > 1 ? 's' : ''}.` : 'Je m\'en souviendrai.'} »` : W.k === 'wreck' ? ' Il ne lui manque qu\'un cheval.' : '');
   }
   s.events.push({ t: 'cart_work', id: c.id, k: W.k, on: 0, why: 'done', text: r, x: c.cx, y: c.cy, tick: s.tick }); return true;

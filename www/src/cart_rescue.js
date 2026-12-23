@@ -62,7 +62,7 @@ export function reviveCart(s, c, h, i = -1) {
 export function hitchCart(s, c) {
   const h = steedOf(s); if (!c.ok || c.st !== 2) return { ok: false, text: 'Il faut d\'abord la remettre en état.' }; if (h < 0) return { ok: false, text: 'Il te faudrait un cheval à atteler.' };
   if (steedOf.up(s) >= 0) return { ok: false, text: 'Mets d\'abord pied à terre.' };
-  const he = s.ext[h], keep = { ...he }; takeHorse.release(s, h); if (!reviveCart(s, c, h)) { s.ext[h] = keep; s.wt.steed = h; return { ok: false, text: 'Un attelage occupe la route : attends qu\'il passe.' }; }
+  const keep = { ...s.ext[h] }, fac = getNpc(s, h, H).faction; takeHorse.release(s, h); if (!reviveCart(s, c, h)) { s.ext[h] = keep; s.wt.steed = h; setNpc(s, h, { faction: fac }); return { ok: false, text: 'Un attelage occupe la route : attends qu\'il passe.' }; }
   const T = SETTLEMENTS.find((q) => q.id === c.own); if (T) addRepute(s, T.id, RESCUE.rep, 0);
   return { ok: true, text: `Le cheval est dans les brancards.${T ? ` ${T.name} ${c.drv >= 0 ? 'a trouvé un roulier' : 'enverra un roulier'} : on saura à qui l'on doit cet attelage.` : ''}` };
 }

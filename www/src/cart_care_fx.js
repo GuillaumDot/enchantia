@@ -1,7 +1,7 @@
 // www/src/cart_care_fx.js — Le héros répare et entretient une charrette, à l'écran (rendu et interface). L'ouvrage choisi (menu du roulier,
 // bouton de l'épave), il gagne sa place contre la caisse, puis ses mains suivent l'ouvrage : scier, ajuster, clouer, graisser à genoux. Un
-// bandeau dit ce qu'il fait et où il en est ; « Arrêter », le stick ou un toucher ailleurs, et il laisse là : ses planches lui reviennent
-// (cart_hands.stopCare). Autour : l'essieu à sec grince au passage de l'attelage, une casse soulève la poussière.
+// bandeau dit ce qu'il fait et où il en est ; « Arrêter », le stick ou un toucher ailleurs, et il laisse là, sans rien
+// perdre (cart_hands.stopCare). Autour : l'essieu à sec grince au passage de l'attelage, une casse soulève la poussière.
 import { getNpc } from './state.js';
 import { cartsOf } from './caravan.js';
 import { careOf, stopCare } from './cart_hands.js';
