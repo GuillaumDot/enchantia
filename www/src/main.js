@@ -111,7 +111,7 @@ function hudView(app, p) { // par image, sans allocation : VIEW et PARTY sont r�
   if ((app.hudN = (app.hudN + 1) % 12) === 1) { // 5 fois par seconde : recrues dans l'équipe + badge d'ordre, le seul indice du jeu à la première interaction (hints.js)
     updateSquadHud(app, PARTY);
     if (app.talkIdx >= 0) app.acted = 1;
-    const k = !(app.dlg && app.dlg.src) && !(app.ctx.cine && app.ctx.cine.on) && firstHint(s, app.acted); if (k) { app.hint = k; app.hintT = s.tick + 90; }
+    const k = !app.tapAct && !(app.dlg && app.dlg.src) && !(app.ctx.cine && app.ctx.cine.on) && firstHint(s, app.acted); if (k) { app.hint = k; app.hintT = s.tick + 90; }
   }
   updateHud(app.hud, V);
 }
@@ -135,7 +135,7 @@ export async function startGame(mode = 'new', hero = null, born = null) { // bor
   if (!fresh) { installCollide(s, getCell); installSim(s); } // décor solide + êtres vivants + coins (collide.js), puis les règles (sim_core.js) ; un monde neuf arrive avec les siennes (world_gen.js)
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
   app.state = s; Object.assign(s.settings, app.prefs); // les réglages de l'appareil suivent le joueur d'une partie à l'autre (prefs.js)
-  app.ctx = initRenderer($('game'), { tier: s.settings.tier });
+  app.ctx = initRenderer($('game'), { tier: s.settings.low ?? s.settings.tier });
   bindContextRecovery(app.ctx); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
     onMenu: () => openWindow(app, 'sheet'), onUndo: () => undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),

@@ -77,7 +77,7 @@ startScene.late = (s) => { // l'épave : une charrette de plus dans s.w.carts, m
   if (h >= 0) { s.ext[h] = Object.assign(s.ext[h] || {}, { kind: 'horse', calm: 1e12, home: hx }); markZone(s, h, 0, { cut: 3, blood: 3, cover: false }); setNpc(s, h, { hp: 0, bitFlags: (getNpc(s, h, N).bitFlags & ~FL.ALIVE) | FL.DEAD | FL.CARCASS, actionAnim: 4 }); }
   dropAt(s, cx, cy, { wheat: 2, plank: 1, wool: 1 }); // ce que les pillards ont laissé
   const w = cell(s, sc, cx, cy, 2, 3, 61, taken), plaza = [Math.round(T.x), Math.round(T.y) + 1];
-  if (w) { const i = folk(s, w, { cls: 5, copper: 2, hearth: plaza, wf: [cx, cy], town: T.id }); if (i >= 0) { const n = getNpc(s, i, N); setNpc(s, i, { hp: Math.round(n.maxHp * 0.6), moral: 60 }); markZone(s, i, 2, { cut: 1, blood: 1, tear: 1 }); s.ext[i].inv = {}; s.ext[i].gear = { weapon: 'fists', armor: null }; s.ext[i].home = plaza; sc.wit = i; } } // le témoin : un voyageur resté là, à pied, sans rien
+  if (w) { const i = folk(s, w, { cls: 5, copper: 2, hearth: plaza, wf: [cx, cy], town: T.id }); if (i >= 0) { const n = getNpc(s, i, N); setNpc(s, i, { hp: Math.round(n.maxHp * 0.6), moral: 60 }); markZone(s, i, 2, { cut: 1, blood: 1, tear: 1 }); s.ext[i].inv = {}; s.ext[i].gear = { weapon: 'fists', armor: null }; sc.wit = i; } } // le témoin : un voyageur resté là, à pied, sans rien
   const f = cell(s, sc, cx, cy, 6, 9, 71, taken); if (f) { const i = dispatchIntent(s, { type: 'spawn', npc: { gridX: f[0], gridY: f[1], zone: 1, copper: 0, ...faunaNpc('fox', false, 200) } }); if (i >= 0) s.ext[i] = Object.assign(s.ext[i] || {}, { kind: 'fox', home: f, den: f }); } // le charognard attend son heure
   markZone(s, s.playerIdx, 3, { bruise: 2 });
   startScene.tracks(s); return 1;
@@ -86,7 +86,7 @@ startScene.late = (s) => { // l'épave : une charrette de plus dans s.w.carts, m
 startScene.tracks = (s) => { // vers le repaire le plus proche : qui sait lire les traces saura où est passé le reste
   const sc = s.start, T = s.wt && s.wt.tracks; if (!sc || sc.kind !== 'convoy' || !sc.cart) return 0;
   const [cx, cy] = sc.cart; let who = -1, bd = 1e9, bx = 0, by = 0, k = 0;
-  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, N); if (n.faction !== 2 || n.bitFlags & FL.BEAST) continue; const d = Math.hypot(n.gridX - cx, n.gridY - cy); if (d < bd) { bd = d; who = i; bx = n.gridX; by = n.gridY; } }
+  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, N); if (n.faction !== 2 || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.BEAST) continue; const d = Math.hypot(n.gridX - cx, n.gridY - cy); if (d < bd) { bd = d; who = i; bx = n.gridX; by = n.gridY; } }
   if (who < 0) return 0;
   if (T) for (let j = 0; j < T.t.length; j++) if (T.who[j] === who) T.t[j] = -1e9; // reposées à l'entrée du héros : la création a pu durer, elles sont fraîches
   const a = Math.atan2(by - cy, bx - cx), dir = (Math.round(Math.atan2(bx - cx, cy - by) / (Math.PI / 4)) + 8) & 7; // a : place des pas ; dir : 0 = nord, sens horaire (tracks.js)

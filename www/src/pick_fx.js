@@ -76,7 +76,7 @@ export function feedPickFx(app, ev) {
     else if (e.k === 'halt') say(app, s, e.idx, SAY.hey, true);
     else if (e.k === 'reply') say(app, s, e.idx, SAY[e.how] || SAY.stop, e.how === 'fight');
     else if (e.k === 'told' && e.tg === me) say(app, s, e.idx, SAY.told);
-    else if (e.k === 'spot') { toast(app, 'Quelqu\'un force une serrure. Interpeller : bouton d\'action.'); if (cineMode(s) > 0) focusOn(app, { x: (e.x + (e.fx ?? e.x)) / 2, y: (e.y + (e.fy ?? e.y)) / 2 }, 3, 2.6, { pick: 1, by: e.idx, h: 1 }); }
+    else if (e.k === 'spot') { toast(app, 'Quelqu\'un force une serrure.'); if (cineMode(s) > 0) focusOn(app, { x: (e.x + (e.fx ?? e.x)) / 2, y: (e.y + (e.fy ?? e.y)) / 2 }, 3, 2.6, { pick: 1, by: e.idx, h: 1 }); }
     else if (e.k === 'slip' && e.idx === me) { if (e.loud) playAt('syn_thud', e.x * CELL, 1, e.y * CELL, 0.7, 0.8); if (e.burn) toast(app, 'Le sceau te brûle les doigts.'); else if (e.woke) toast(app, 'On remue, à côté…'); }
     else if (e.k === 'stop' && e.idx === me && e.why !== 'halt') { closePick(app); if (app.pickAsk) { app.pickAsk = 0; closeDialog(app); } }
   }

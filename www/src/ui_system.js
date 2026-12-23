@@ -55,7 +55,7 @@ export function renderSystem(el, app) { // onglet Réglages
   check('Musique de combat', st.music !== false, (v) => { st.music = v; applySettings(app); }); // hors combat, jamais de musique
   check('Premier indice', st.hints !== false, (v) => { st.hints = v; }); // une seule ligne, à la première interaction (hints.js)
   pick('Violence à l\'écran', ['Modérée', 'Complète'], Math.max(1, st.gore | 0) - 1, (v) => { st.gore = v + 1; }); // deux niveaux (bible 5.2) : les blessures comptent toujours, seul ce qui se voit change
-  pick('Qualité graphique', QUALITY_TIERS.map((t) => ['Économie', 'Équilibré', 'Haute'][t.id]), st.tier, (v) => { st.tier = v; if (app.setQuality) app.setQuality(v); });
+  pick('Qualité graphique', QUALITY_TIERS.map((t) => ['Économie', 'Équilibré', 'Haute'][t.id]), st.low ?? st.tier, (v) => { st.tier = v; delete st.low; if (app.setQuality) app.setQuality(v); });
   check('Micro-secousses', st.shake !== false, (v) => { st.shake = v; });
   check('Ondes sonores', st.waves !== false, (v) => { st.waves = v; }); // à l'affût (accroupi, couché, traqué), ce que le héros entend se voit au sol (vfx_heard.js)
   pick('Plans de caméra', ['Aucun : vue de jeu seule', 'Sobre : dialogues et coups décisifs', 'Complet : chaque attaque, chaque réplique'], st.cine === undefined ? 2 : st.cine | 0, (v) => { st.cine = v; }).dataset.k = 'cine'; // gfx_shots.js

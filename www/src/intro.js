@@ -21,7 +21,7 @@ export function introStart(app) {
   const m = a.mark || (a.cart && { x: a.cart[0], y: a.cart[1] }), d = m ? Math.hypot(m.x - at[0], m.y - at[1]) : 0, q = d > 0 && !(a.from && (m.x - at[0]) * (a.from[0] - at[0]) + (m.y - at[1]) * (a.from[1] - at[1]) > 0) ? Math.min(0.5, INTRO.eye / d) : 0, eye = q ? [at[0] + (m.x - at[0]) * q, at[1] + (m.y - at[1]) * q] : at; // la vue tient ensemble le repère et la place où il s'arrêtera ; jamais vers le bas, par où il arrive
   app.creating = { mode: 'new', ...needs(n), t: 0, at, eye }; body(true);
   if (c && a.yaw !== undefined) c.yaw = c.yawT = a.yaw;
-  if (a.from) { app.creating.from = a.from; setNpc(s, s.playerIdx, { gridX: a.from[0], gridY: a.from[1], zone: zoneAt(s.seed, a.from[0], a.from[1]) }); if (c) { c.panX = (eye[0] - a.from[0]) * CELL; c.panZ = (eye[1] - a.from[1]) * CELL; } }
+  if (a.from) { app.creating.from = a.from; setNpc(s, s.playerIdx, { gridX: a.from[0], gridY: a.from[1], zone: zoneAt(s.seed, a.from[0], a.from[1], n.zone) }); if (c) { c.panX = (eye[0] - a.from[0]) * CELL; c.panZ = (eye[1] - a.from[1]) * CELL; } }
   if (c) { c.zoomT = c.zoomV = INTRO.zoom; c.pitchT = c.pitch = INTRO.pitch; c.room = INTRO.room; }
   return app.creating;
 }

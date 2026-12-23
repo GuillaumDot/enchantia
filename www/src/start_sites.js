@@ -36,7 +36,7 @@ function eyes(T) {
 const seen = (T, x, y, r) => { const E = eyes(T), n = (L) => (L.some((q) => Math.hypot(q[0] - x, q[1] - y) <= r) ? 1 : 0); return n(E.w) + n(E.m); }; // 2 : garde et marchand à r cases ; 1 : l'un des deux
 // Repères de l'intérieur et des portes des bourgs, que landmark() (jalons des routes, murs vus du dehors) ne connaît pas.
 const FIX_FR = { prop_well: 'd\'un puits', prop_cart: 'd\'une charrette', prop_cart_02: 'd\'une charrette', prop_lantern: 'd\'une lanterne', signpost: 'd\'une borne', tavern: 'd\'une taverne' };
-let FIX = null;
+let FIX = null; const ZERO = () => 0;
 function fixtures() { if (FIX) return FIX; FIX = []; for (const T of Z1) { for (const p of T.props) if (FIX_FR[p.k]) FIX.push([p.k, p.x, p.y]); for (const l of T.lots) if (l.loc === 'tavern') FIX.push(['tavern', l.door[0], l.door[1]]); } return FIX; }
 export function markNear(x, y, r = 12) { // le repère le plus proche à r cases (24 m) : { k, x, y, d, fr } ou null
   let b = landmark(x, y, r); if (b && b.k === 'town' && b.d < 0) b = null; // dans les murs, un mur n'oriente personne
@@ -64,10 +64,10 @@ const FIND = {
       if (zoneAt(s.seed, x, y) === z && free(s, x, y)) yield { x, y, town: T.id, look: [T.x, T.y] }; // un bourg de zone 1, d'abord par une porte qui l'est aussi ; jamais par la zone 3
     }
   },
-  * wolf(s, rng) { const L = mix(marks(), rng); for (const [min, tr] of [[3, 5], [1, 5], [3, 0], [1, 0]]) for (const [mx, my] of L) for (const [x, y] of ring(mx, my, min > 1 ? [8, 10, 6] : [7, 9, 11], rng)) if (wooded(s, x, y) >= min && wild(s, x, y) && (!tr || trees(s, x, y) >= tr)) yield { x, y }; }, // une vraie lisière, avec ses arbres ; sinon un bouquet
+  * wolf(s, rng) { const L = mix(marks(), rng), bare = []; for (const min of [3, 1]) for (const [mx, my] of L) for (const [x, y] of ring(mx, my, min > 1 ? [8, 10, 6] : [7, 9, 11], rng)) if (wooded(s, x, y) >= min && wild(s, x, y)) { if (trees(s, x, y) >= 5) yield { x, y }; else bare.push({ x, y }); } yield* bare; }, // une vraie lisière, avec ses arbres ; sinon un bouquet
   * hermit(s, rng) {
     const F = []; for (const T of Z1) for (const f of T.farms) F.push([f, T]);
-    const L = mix(F, rng); for (const z of [1, 2]) for (const [f, T] of L) for (const [x, y] of ring(f.x, f.y, [9, 11, 13, 15, 17], rng)) if (wild(s, x, y, z) && // z 2 : des champs d'un bourg de zone 1 débordent sur la lisière
+    const L = mix(F, rng); for (const z of [1, 2]) for (const [f, T] of L) for (const [x, y] of ring(f.x, f.y, [9, 11, 13, 15, 17], rng)) if (wild(s, x, y, z) && (z < 2 || ring(x, y, [4, 8], ZERO).some(([u, v]) => zoneAt(s.seed, u, v) === 1)) && // z 2 : des champs d'un bourg de zone 1 débordent sur la lisière, à 8 cases au plus
       checkClearance(s.grid, x, y, MATH_CAPS.CLEARANCE)) yield { x, y, town: T.id, farm: [Math.round(f.x), Math.round(f.y)] };
   },
   * convoy(s, rng) {

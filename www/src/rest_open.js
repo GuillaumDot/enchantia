@@ -9,7 +9,7 @@ import { getCell } from './grid.js';
 import { dozeOff, wakeUp, party } from './rest.js';
 import { campResume } from './camp_set.js';
 import { resumeFight } from './fight_keep.js';
-import { wadeAt } from './elem_water.js';
+import { wadeAt } from './elem_water.js'; import { occupantAt } from './collide.js';
 
 const N = {}, WET = 0.2, roof = (s, x, y) => (getCell(s.grid, x, y) >>> 23) & 1; // WET : m d'eau où l'on ne dort pas
 const dry = (s, x, y) => { const v = getCell(s.grid, x, y); return (v & 15) !== 4 || ((v >> 10) & 3) === 3; }; // ni eau ni glace, ou un pont
@@ -22,7 +22,7 @@ export function safeSpot(s, i = s.playerIdx) {
   if (!wet) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (open(x + dx, y + dy)) return null; // il en sort tout seul
   const in0 = roof(s, x, y); let far = null;
   for (let r = wet ? 1 : 2; r < 24; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !open(x + dx, y + dy)) continue;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !open(x + dx, y + dy) || occupantAt(s, x + dx, y + dy, i) >= 0) continue; // ni sur un compagnon déjà couché là
     if (roof(s, x + dx, y + dy) === in0) return [x + dx, y + dy]; far = far || [x + dx, y + dy];
   }
   return far;

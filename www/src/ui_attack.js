@@ -56,7 +56,7 @@ export function doAttack(app, wheel = false, at = -1) {
   if (!s.combat) {
     const r = at >= 0 ? at : ringFoe(app), t = r >= 0 && alive(s, r) ? r : pickAttackTarget(s, 7);
     if (t < 0) { toast(app, 'Aucun ennemi à portée'); return false; }
-    aggress(s, t); enterCombat(s, s.playerIdx); const first = firstStrike(s); s.th = {}; if (app.joy) app.joy.aw.wasCombat = true;
+    app.acted = 1; aggress(s, t); enterCombat(s, s.playerIdx); const first = firstStrike(s); s.th = {}; if (app.joy) app.joy.aw.wasCombat = true;
     if (app.cflow) app.cflow.aim = t;
     if (!first && s.combat) { toast(app, `${combatName(s, s.combat.slots[s.combat.turn])} vous a vu venir : il agit le premier`); return false; } // plus vif que le héros (initiative.js)
   }
@@ -96,7 +96,7 @@ export function doUse(app) {
   const cb = s.combat;
   if (cb && !myTurn(app)) { toast(app, 'Attendez votre tour'); return false; }
   if (cb && cb.ap[cb.turn] < C.AP_FLOOR_ACTION) { toast(app, `${C.AP_FLOOR_ACTION} PA requis`); return false; }
-  const r = useItem(s, s.playerIdx, q.key); if (!r.ok) return false;
+  const r = useItem(s, s.playerIdx, q.key); if (!r.ok) return false; app.acted = 1;
   if (cb) cb.ap[cb.turn] -= C.AP_FLOOR_ACTION;
   toast(app, `${q.use} : ${q.label}`); return true;
 }
