@@ -47,10 +47,10 @@ export function cureIll(s, i, sev = 1) {
   return to;
 }
 
-// Chaleur des vêtements et du corps (points de froid épargnés par heure) : gambison et capuche tiennent chaud, le fer nu non.
+// Chaleur des vêtements et du corps (points de froid épargnés par heure) : gambison et capuche tiennent chaud, le fer nu non ; e.lined : haillons doublés (start_scene.winter).
 export function warmthOf(n, e) {
   const g = (e && e.gear) || NONE, a = g.armor && ARMOR_MATRIX[g.armor], h = g.head ? String(g.head).slice(5) : '';
-  return (a ? WARM[a.base] | 0 : 0) + (HEAD[h] | 0) + Math.round(getPhysique(n).coldResist / 12);
+  return (a ? WARM[a.base] | 0 : (e && e.lined) | 0) + (HEAD[h] | 0) + Math.round(getPhysique(n).coldResist / 12);
 }
 
 // Rudesse du dehors à cette heure (points de froid par heure, avant les vêtements) : le thermomètre et le vent de l'almanach (climate.js),

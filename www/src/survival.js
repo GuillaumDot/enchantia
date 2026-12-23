@@ -14,9 +14,10 @@ import { npcChoose } from './interact_npc.js';
 import { quenchRoad, trekGoal, wellFill, trekLine, stepRoadWater, corpseSkin, beltSkin } from './thirst_road.js';
 import { waterMenu, waterAct } from './water_hero.js';
 import { sinewYield, stepStitch } from './sewing.js';
+import { stepPocket } from './pocket.js';
 
 // Ce que les étals tiennent en plus (pris au stock d'étoffes et d'outils du bourg, economy.stockShop).
-export const SHOP = Object.freeze({ merchant: Object.freeze({ thread: 6, needle: 2, waterskin: 2 }), hunter: Object.freeze({ sinew: 3, waterskin: 1 }) });
+export const SHOP = Object.freeze({ merchant: Object.freeze({ thread: 6, needle: 2, waterskin: 2, satchel: 1 }), hunter: Object.freeze({ sinew: 3, waterskin: 1 }) });
 function line(s, i, m) { return trekLine(m) || (line.prev ? line.prev(s, i, m) : ''); }
 function keys(s, i) { return Object.assign(keys.prev ? keys.prev(s, i) : {}, corpseSkin(s, i)); }
 
@@ -32,5 +33,6 @@ export function installSurvival(s) {
   if (M) for (const r in SHOP) if (M[r]) for (const k in SHOP[r]) if (M[r][k] === undefined) M[r][k] = SHOP[r][k];
   return s;
 }
-// Un pas du cœur : à chaque heure pleine, les compagnons boivent à la gourde (thirst_road.stepRoadWater) et recousent les plaies.
-export function stepSurvival(s, clk) { return clk && s.minute % 60 === 0 ? stepRoadWater(s) + stepStitch(s) : 0; }
+// Un pas du cœur : à chaque heure pleine, les compagnons boivent à la gourde (thirst_road.stepRoadWater) et recousent les plaies. Chaque minute, le
+// héros sans sac lâche ce que ses mains ne tiennent plus (pocket.js).
+export function stepSurvival(s, clk) { if (clk) stepPocket(s); return clk && s.minute % 60 === 0 ? stepRoadWater(s) + stepStitch(s) : 0; }

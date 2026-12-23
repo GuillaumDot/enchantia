@@ -5,7 +5,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { getCell } from './grid.js';
-import { startLife } from './hero_start.js';
+import { startLife } from './hero_start.js'; import { startScene } from './start_scene.js';
 import { populateTowns } from './town_life.js';
 import { populateWild } from './wild_life.js';
 import { populateHerds } from './herd.js';
@@ -90,6 +90,7 @@ export function populateWorld(s, hero) {
   populateWild(s, sp.x, sp.y); // meutes, hardes, ours, camps de brigands et de chasseurs (wild_life.js)
   populateHerds(s, sp.x, sp.y); // bétail des fermes + repaire du wyrm (herd.js)
   populateWritings(s); // éclaireurs cartographes (explorers.js), avant les tenues : eux aussi partent vêtus de leur état
+  startScene(s); // ce que le départ du héros trouve autour de lui : miséreux, loup, abri (start_scene.js)
   outfitWorld(s); // tenue de métier, outils possédés ou loués : personne ne porte rien par hasard (outfit.js)
   getCell.sparse(s.grid, false);
   return p;
@@ -134,6 +135,7 @@ export function installSim(s) {
   installSurvival(s); // gourde de route des habitants, eau au puits pour le héros, tendons du dépeçage (après installChores et installHomes)
   installLaws(s); // les lois des bourgs (maires, roi en place) et l'âme de chacun : après installRealm (law_tick.js)
   reactTo.smells = smells; // le brigand qui hèle flaire le « je n'ai rien » comme le héros flaire un mensonge (reserve.js -> hail.js)
+  startScene.late(s); // monde neuf seulement : la charrette du convoi pillé rejoint celles des rouliers (start_scene.js)
   mendOldSave(s); // une partie v22.3 à v22.5 : parcelles, pans de mur, postes déplacés, héros resté allongé (save_mend.js)
   s.simOn = true;
   return s;

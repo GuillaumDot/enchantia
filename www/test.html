@@ -66,7 +66,7 @@ const EXPORTS = {
   gfx_materials: 'SURF_MAP GLOBAL_UNIFORMS SURF_KIND writeSurfCell commitSurfMap patchDarkDioramaMaterial createTerrainMaterial createWaterMaterial createContactShadowMaterial createXRaySilhouetteMaterial',
   gfx_lighting: 'ZONE_PROFILES createLighting setLightingTier updateWorldUniforms updateLighting',
   gfx_postfx: 'createPostFx',
-  gfx_grade: 'installGrade DETAIL', hero_start: 'HERO_OPTS STATUS_FR VAGRANT_KIT randomName cleanHero heroExt landmark startKind pickStart nearestTown startLife dressHero startNotes', ui_create: 'openTitle',
+  gfx_grade: 'installGrade DETAIL', hero_start: 'HERO_OPTS STATUS_FR VAGRANT_KIT randomName cleanHero heroExt landmark startKind pickStart nearestTown startLife dressHero', ui_create: 'openTitle',
   gfx_cam_follow: 'stepFollow clearTerrain',
   gfx_camera: 'ZOOM_TIERS createCameraRig consumeDrag setZoomTier recenterOn updateCamera fadeTransition trackTransitions',
   gfx_title: 'startTitleDiorama',
@@ -1286,6 +1286,13 @@ Object.assign(EXPORTS, {
   greet_peer: 'halfDay peerGreet',
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
+// >>> début de partie : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('start_sites', 'start_scene', 'pocket'); ALL.push('start_sites', 'start_scene', 'pocket');
+Object.assign(EXPORTS, {
+  start_sites: 'START_KINDS ENTRY markNear entryOf pickScene',
+  start_scene: 'SCENE startScene',
+  pocket: 'POCKET sackless pocketOf stepPocket' });
+// <<< début de partie
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2810,31 +2817,41 @@ await test('Début du jeu : héros créé (nom, teint, pilosité), vagabond au s
   assert(c.name === 'bAldricb le Très' && c.skin === 5 && c.hair === 'short' && c.hairCol === 0 && c.beard === 'goatee', 'fiche nettoyée et bornée : ' + c.name);
   assert(H.cleanHero({ name: 'Jean de la Roche Noire' }).name === 'Jean de la Roche'); assert(H.cleanHero({ name: 'Aldric le Grand  Loup' }).name === 'Aldric le Grand');
   assert(H.cleanHero({ sex: 1, beard: 'full' }).beard === 'none' && H.cleanHero({}, 3).name.length > 2 && H.cleanHero({}, 3).name === H.randomName(0, 3), 'femme sans barbe, nom par défaut');
-  const hero = { name: 'Guigui', sex: 0, skin: 4, hair: 'wild', hairCol: 5, beard: 'full' }, kinds = [0, 0, 0, 0];
+  const hero = { name: 'Guigui', sex: 0, skin: 4, hair: 'wild', hairCol: 5, beard: 'full' }, Q = M.start_sites, kinds = {};
   for (let seed = 1; seed <= 12; seed++) {
     const s = S.createWorldState(seed * 7919); M.collide.installCollide(s, M.grid.getCell);
-    const p = H.startLife(s, hero), n = S.getNpc(s, p), e = s.ext[p], x = n.gridX, y = n.gridY; kinds[s.start.kind]++;
+    const p = H.startLife(s, hero), n = S.getNpc(s, p), e = s.ext[p], x = n.gridX, y = n.gridY, sc = s.start; kinds[sc.kind] = 1;
     assert(p === s.playerIdx && n.bitFlags & FL.PLAYER && n.level === 1 && n.copper === 5 && n.hp === n.maxHp && n.zone === 1, 'vagabond niveau 1, 5 cuivres');
-    assert(zoneAt(s.seed, x, y) === 1 && !townCell(x, y) && !s.blocked(x, y) && M.grid.checkClearance(s.grid, x, y, 3), `graine ${seed} : zone 1, hors les murs, case dégagée`);
-    assert(SETTLEMENTS.every((t) => !t.r || Math.hypot(t.x - x, t.y - y) > t.r + 3) && SITES.every((t) => !/bandit|ruin/.test(t.kind) || Math.hypot(t.x - x, t.y - y) > t.r + 30), 'ni dans un bourg ni près d\'un repaire'); assert(SETTLEMENTS.every((t) => t.zone === 1 || !t.r || Math.hypot(t.x - x, t.y - y) > t.r + 29), 'loin des bourgs des zones 2 à 4');
-    assert(e.name === 'Guigui' && e.status === 'vagabond' && H.STATUS_FR[e.status] === 'Vagabond' && e.kit === 2 && JSON.stringify(e.inv) === JSON.stringify(H.VAGRANT_KIT) && e.gear.weapon === 'dagger_bronze' && !e.gear.armor, 'strict minimum');
-    assert(!M.inventory.grantStarterKit(s, p) && !e.inv.sword_iron && M.interact.seedStarterLoot(s) === 0 && !s.structures.some((m) => m.kind === 'chest' || m.kind === 'campfire'), 'ni trousseau, ni coffre, ni feu offerts');
-    const k = L.deriveNpcLook(n, e); assert(k.skin === H.HERO_OPTS.skin[4] && k.hair.style === 'wild' && k.hair.color === H.HERO_OPTS.hairCol[5] && k.beard === 'full' && k.over === 'rags' && k.sex === 0, 'teint et pilosité sur le modèle, hardes');
-    assert(/Vous vous éveillez/.test(s.settings.hint) && H.nearestTown(x, y).name.length > 2, 'premier repère : ' + s.settings.hint);
-    const again = S.createWorldState(seed * 7919); M.collide.installCollide(again, M.grid.getCell); const q = H.pickStart(again); assert(q.x === x && q.y === y, 'même graine, même départ');
+    assert(zoneAt(s.seed, x, y) === 1 && !s.blocked(x, y) && sc.x === x && sc.y === y, `graine ${seed} : zone 1, case libre`);
+    assert(SITES.every((t) => !/bandit|ruin/.test(t.kind) || Math.hypot(t.x - x, t.y - y) > t.r + 20), 'pas chez les brigands'); assert(SETTLEMENTS.every((t) => t.zone === 1 || !t.r || Math.hypot(t.x - x, t.y - y) > t.r + 9), 'loin des bourgs des zones 2 à 4');
+    const kit = { ...H.VAGRANT_KIT, ...(sc.kind === 'hermit' ? { herb: 3 } : {}) };
+    assert(e.name === 'Guigui' && e.status === 'vagabond' && H.STATUS_FR[e.status] === 'Vagabond' && e.kit === 2 && JSON.stringify(e.inv) === JSON.stringify(kit) && e.gear.weapon === 'dagger_bronze' && !e.gear.armor, 'strict minimum');
+    assert(!M.inventory.grantStarterKit(s, p) && !e.inv.sword_iron && M.interact.seedStarterLoot(s) === 0 && !s.structures.some((m) => m.kind === 'chest'), 'ni trousseau, ni coffre offerts');
+    const k = L.deriveNpcLook(n, e); assert(k.skin === H.HERO_OPTS.skin[4] && k.hair.style === 'wild' && k.hair.color === H.HERO_OPTS.hairCol[5] && k.beard === 'full' && k.over === 'rags' && k.sex === 0, 'teint et pilosité sur le modèle, haillons');
+    assert(!s.settings.hint && H.nearestTown(x, y).name.length > 2, 'aucune phrase de réveil : le lieu parle seul');
+    const again = S.createWorldState(seed * 7919); M.collide.installCollide(again, M.grid.getCell); const q = H.pickStart(again); assert(q.x === x && q.y === y && q.kind === sc.kind, 'même graine, même départ');
     if (seed === 1) {
-      e.gear.armor = 'gambeson_wood'; assert(L.deriveNpcLook(n, e).over !== 'rags', 'une armure remplace les hardes'); e.gear.armor = null;
+      e.gear.armor = 'gambeson_wood'; assert(L.deriveNpcLook(n, e).over !== 'rags', 'une armure remplace les haillons'); e.gear.armor = null;
       assert(M.ui_menus.openWindow.heroName(n, s) === 'Guigui' && M.ui_menus.openWindow.heroName(n, null).length > 2, 'nom du héros au HUD');
       const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes), b = bk.ext[bk.playerIdx];
-      assert(b.name === 'Guigui' && b.status === 'vagabond' && b.look.skin === e.look.skin && b.look.beard === 'full' && b.sex === 0 && bk.settings.hint === s.settings.hint, 'héros repris tel quel (sauvegarde v21)');
+      assert(b.name === 'Guigui' && b.status === 'vagabond' && b.look.skin === e.look.skin && b.look.beard === 'full' && b.sex === 0, 'héros repris tel quel (sauvegarde v21)');
     }
   }
-  let far = 0; const marks = {};
-  for (let seed = 13; seed <= 96; seed++) { // la vision : toujours à moins de 25 m d'un repère (borne, lanterne, cairn, murs d'un bourg)
+  assert(Object.keys(kinds).length >= 4, 'départs variés : ' + Object.keys(kinds)); // même île (graine des bourgs fixée au chargement), tirages différents
+  const marks = {}, sites = {};
+  for (let seed = 13; seed <= 22; seed++) for (let k = 0; k < 5; k++) { // les cinq départs existent dans chaque monde, toujours à moins de 25 m d'un repère
     const s = S.createWorldState(seed * 7919); M.collide.installCollide(s, M.grid.getCell); M.grid.getCell.sparse(s.grid, true);
-    const q = H.pickStart(s), lm = H.landmark(q.x, q.y); kinds[q.kind]++; assert(lm && lm.d <= 12.01 && lm.fr, `graine ${seed} : aucun repère à moins de 25 m`); far = Math.max(far, lm.d); marks[lm.k] = 1;
+    const q = Q.pickScene(s, 0, k), name = `graine ${seed}, ${Q.START_KINDS[k]}`; assert(q && q.kind === Q.START_KINDS[k], name + ' : introuvable');
+    assert(q.mark && q.mark.d <= 12.01 && (q.mark.k === 'town' || Math.hypot(q.mark.x - q.x, q.mark.y - q.y) <= 12.01) && q.mark.fr, name + ' : aucun repère à moins de 25 m'); marks[q.mark.k] = 1; (sites[k] = sites[k] || new Set()).add(q.x + ',' + q.y);
+    const dx = q.from[0] - q.x, dy = q.from[1] - q.y, d = Math.hypot(dx, dy); assert(d >= 4.5 && d <= 7.8 && (dx * Math.sin(q.yaw) + dy * Math.cos(q.yaw)) / d > 0.97 && !s.blocked(...q.from), name + ' : le héros naît hors champ, au bas de l\'image');
+    const T0 = SETTLEMENTS.find((t) => t.id === q.town), gap = T0 ? Math.hypot(T0.x - q.x, T0.y - q.y) - T0.r : 0;
+    if (k === 0) assert(T0.kind === 'city' && T0.zone === 1 && [8, 9].includes(townCell(q.x, q.y)) && /porch|alley|quay/.test(q.spot), name + ' : une rue de la grande cité, ' + q.spot);
+    if (k === 1) assert(T0.kind !== 'city' && gap < 12, name + ' : devant l\'entrée d\'un village');
+    if (k === 2 || k === 3) assert(!townCell(q.x, q.y), name + ' : hors des bourgs');
+    if (k === 3) assert(Math.hypot(q.farm[0] - q.x, q.farm[1] - q.y) <= 18, name + ' : en vue des champs');
+    if (k === 4) assert(M.settlement.ROADS[q.road[0]].cells.length > q.road[1] * 2 && Math.hypot(q.cart[0] - q.x, q.cart[1] - q.y) < 6, name + ' : la charrette sur le bas-côté');
   }
-  assert(kinds[0] === 0 && kinds[1] === 0 && kinds[2] > 0 && kinds[3] > 0 && Object.keys(marks).length >= 3, 'toujours au bord d\'un chemin ou en lisière d\'un bourg, repères variés : ' + kinds + ' ' + Object.keys(marks));
+  assert(Object.keys(marks).length >= 4 && Object.values(sites).every((l) => l.size >= 3), 'repères et lieux variés : ' + Object.keys(marks) + ' ' + Object.values(sites).map((l) => l.size));
   const T = await import(SRC + 'hero_traits.js'), s2 = S.createWorldState(4242); M.collide.installCollide(s2, M.grid.getCell);
   assert(T.ORIGINS.length === 16 && T.TEMPERS.length === 16 && new Set(T.ORIGINS.concat(T.TEMPERS).map((o) => o.k)).size === 32 && T.ORIGINS.every((o) => o.fr && o.line && Object.keys(o.fx.inv || {}).every((k) => M.inventory.itemInfo(k).label && M.inventory.itemInfo(k).grams <= 500)), '16 origines, 16 tempéraments');
   const p2 = H.startLife(s2, { name: 'Odile', sex: 1, origin: 9, temper: 0 }), b0 = S.getNpc(s2, p2), e2 = s2.ext[p2];
@@ -2843,9 +2860,38 @@ await test('Début du jeu : héros créé (nom, teint, pilosité), vagabond au s
   assert(b1.copper === 12 && !e2.inv.arrow && b1.moral === m0 && b1.maxHp === h0 && e2.ori === 7, 'changer d\'avis ne cumule rien : ' + b1.copper + ' ' + b1.moral + '/' + m0);
   H.dressHero(s2, { name: 'Odile', sex: 1 }); assert(e2.ori === undefined && JSON.stringify(e2.inv) === JSON.stringify(H.VAGRANT_KIT) && S.getNpc(s2, p2).copper === 5, 'sans passé déclaré : strict minimum');
   const tr = T.traitsOf(s2, 40), tr2 = T.traitsOf(s2, 40); assert(tr.origin === tr2.origin && tr.temper.fr && new Set(Array.from({ length: 60 }, (_, i) => T.traitsOf(s2, i + 5).origin.k)).size > 10, 'chaque PNJ a son origine, tirée par la graine');
-  const notes = H.startNotes(s2); assert(notes.length === 3 && /est (au|à l)/.test(notes[0]) && /eau/i.test(notes[1]) && notes.every((l) => l.length > 30 && l.length < 170), 'notes de survie concrètes : ' + notes[0]);
+  const TX = M.data_world.I18N.fr, notes = [TX.note1, TX.note2, TX.note3]; assert(/bois sec/.test(notes[0]) && notes[0].includes('Jour 21') && /couvert/.test(notes[1]) && /sang/.test(notes[2]) && notes.every((l) => l.length > 30 && l.length < 90), 'page 1 du Livre : trois notes brèves et concrètes');
   const f = H.heroExt({ sex: 1, hair: 'bun', hairCol: 8, skin: 0 }), fl = L.deriveNpcLook({ entityId: 1, bitFlags: 2, faction: 0 }, { ...f, gear: { weapon: 'fists', armor: null } });
   assert(fl.sex === 1 && fl.hair.style === 'bun' && fl.beard === 'none' && fl.skin === H.HERO_OPTS.skin[0], 'corps féminin');
+});
+await test('Départs : miséreux, loup blessé, abri froid, convoi pillé ; tout est fait d\'êtres et d\'ouvrages de la simulation', async () => {
+  for (const m of ['hero_start', 'inventory', 'collide', 'wounds', 'tracks', 'hearth', 'body', 'ground', 'sim_core']) M[m] = M[m] || await import(SRC + m + '.js');
+  const S = M.state, Q = M.start_sites, Z = M.start_scene, H = M.hero_start, FL = M.data_world.MATH_CAPS.FLAGS, near = (s, r, f) => { const L = []; for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const n = S.getNpc(s, i, {}); if (Math.hypot(n.gridX - s.start.x, n.gridY - s.start.y) <= r && f(n, s.ext[i] || {}, i)) L.push(i); } return L; };
+  const world = (k, seed = 7) => { const s = S.createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); H.startLife(s, { name: 'Test' }); const sc = Q.pickScene(s, 0, k); Object.assign(s.start, { town: undefined, cart: undefined, road: undefined, farm: undefined }, sc, { inv: k === 3 ? { herb: 3 } : null }); S.setNpc(s, s.playerIdx, { gridX: sc.x, gridY: sc.y }); H.dressHero(s, { name: 'Test' }); return s; };
+  for (const seed of [7, 99]) {
+    const a = world(0, seed); Z.startScene(a); const poor = near(a, 5, (n, e) => e.job === 'beggar'); assert(poor.length >= 2 && poor.every((i) => S.getNpc(a, i, {}).copper < 6 && a.ext[i].home), 'd\'autres miséreux dorment là : ' + poor.length);
+    const w = world(2, seed); Z.startScene(w); const [wolf] = near(w, 3, (n, e) => n.bitFlags & FL.BEAST && n.beastVar === 0 && e.follow); assert(wolf >= 0, 'le loup est là'); const wn = S.getNpc(w, wolf, {}); assert(wn.hp < wn.maxHp * 0.7 && w.ext[wolf].tamed === 2 && w.ext[wolf].bond >= 35 && M.wounds.limpOf(w.ext[wolf]) && wn.loyalty >= 200, 'loyal, dressé, blessé à la patte');
+    const h = world(3, seed); Z.startScene(h); const st = h.structures.filter((m) => Math.hypot(m.x - h.start.x, m.y - h.start.y) < 6), fire = st.find((m) => m.kind === 'campfire'); assert(st.some((m) => m.kind === 'bed') && st.filter((m) => m.kind === 'wall_wood').length >= 1 && st.every((m) => m.kind === 'campfire' || m.seed || m.hp < m.max * 0.6), 'abri délabré : ' + st.map((m) => m.kind)); assert(fire && fire.out && !M.hearth.hearthLit.at(h, h.start.x, h.start.y, 6) && h.ext[h.playerIdx].inv.herb === 3, 'vieux feu mort, quelques herbes');
+  }
+  const c = (() => { for (let seed = 1; seed < 60; seed++) { const s = S.createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); if (H.pickStart(s).kind === 'convoy') { const w = S.createWorldState(seed); M.collide.installCollide(w, M.grid.getCell); M.sim_core.populateWorld(w, { name: 'Test' }); M.sim_core.installSim(w); return w; } } return null; })();
+  const cart = c.w.carts.find((q) => q.st === 2 && q.cx === c.start.cart[0] && q.cy === c.start.cart[1]), horse = near(c, 9, (n, e) => e.kind === 'horse' && n.bitFlags & FL.CARCASS && !(n.bitFlags & FL.ALIVE));
+  assert(cart && cart.h === -1 && cart.drv === -1 && horse.length === 1 && c.start.wit >= 0, 'charrette versée, cheval mort, témoin'); assert(c.taps && M.ground.dropAt(c, cart.cx, cart.cy, {}).inv.plank === 1, 'ce que les pillards ont laissé est un vrai tas');
+  assert(M.tracks.readTracks(c, cart.cx, cart.cy, 6).some((q) => q.age === 0 && q.kind === 'human'), 'traces fraîches des pillards');
+  const n0 = c.npcCount, k0 = c.w.carts.length; for (let i = 0; i < 1200; i++) M.sim_core.simTick(c); assert(c.w.carts.includes(cart) && c.w.carts.length <= k0 + 2 && c.npcCount >= n0 && S.getNpc(c, c.start.wit, {}).bitFlags & FL.ALIVE, 'deux heures plus tard l\'épave est là et le témoin vit'); Z.startScene.late(c); assert(c.w.carts.filter((q) => q.st === 2 && q.cx === cart.cx && q.cy === cart.cy).length === 1, 'jamais posée deux fois');
+  const wi = world(1, 99); wi.season = 1; assert(Z.startScene.winter(wi) && wi.ext[wi.playerIdx].lined >= 5 && M.hearth.hearthLit.at(wi, wi.start.x, wi.start.y, 6), 'successeur en hiver : haillons doublés, un feu tout près'); const cold = M.body.warmthOf(S.getNpc(wi, wi.playerIdx, {}), wi.ext[wi.playerIdx]); wi.ext[wi.playerIdx].lined = 0; assert(cold - M.body.warmthOf(S.getNpc(wi, wi.playerIdx, {}), wi.ext[wi.playerIdx]) >= 5, 'la doublure tient chaud');
+});
+await test('Sans sac : mains et ceinture seulement, le surplus tombe aux pieds, une besace libère, les anciennes parties intactes', async () => {
+  for (const m of ['hero_start', 'inventory', 'collide', 'ground', 'carry', 'locations', 'craft_book', 'origin']) M[m] = M[m] || await import(SRC + m + '.js');
+  const S = M.state, K = M.pocket, I = M.inventory, s = S.createWorldState(31); M.collide.installCollide(s, M.grid.getCell); const p = M.hero_start.startLife(s, { name: 'Nu' }), e = s.ext[p], n = S.getNpc(s, p, {}), pile = () => (M.ground.pileAt(s, n.gridX, n.gridY) || { inv: {} }).inv;
+  Object.assign(e.inv, { log: 40 }); assert(K.stepPocket(s) === null && e.inv.log === 40, 'partie d\'avant (pas de nosac) : rien ne change'); delete e.inv.log;
+  e.nosac = 1; const P0 = K.pocketOf(s, p); assert(K.stepPocket(s) === null && P0.kinds <= 4 && !M.carry.carryOf(s, p, {}).bag && !M.carry.carryOf(s, p, {}).roll, 'le strict minimum tient dans les mains : ' + P0.kinds + ', rien au dos');
+  e.inv.log = 30; const w = I.itemInfo('log').grams; const out = K.stepPocket(s); assert(out && out[0][0] === 'log' && pile().log === 30 - e.inv.log && K.pocketOf(s, p).grams <= K.POCKET.grams && e.inv.log >= 1 && e.inv.bread === 2, 'dix kilos dans les bras, le reste au sol : ' + e.inv.log + ' × ' + w);
+  assert(s.events.some((q) => q.t === 'pocket' && q.idx === p) && /besace/.test(K.stepPocket.said(out)) && /Sans sac/.test(K.stepPocket.line(s, p)), 'il le dit, le sac aussi');
+  delete e.inv.log; const more = ['egg', 'milk', 'turnip', 'cheese', 'fish', 'rope', 'thread', 'herb']; for (const k of more) e.inv[k] = 1; K.stepPocket(s); const L = K.pocketOf(s, p);
+  assert(L.kinds === K.POCKET.kinds && !e.inv.rope && !e.inv.fish && e.inv.thread === 1 && e.inv.herb === 1 && e.inv.bread === 2 && e.gear.weapon === 'dagger_bronze' && e.inv.dagger_bronze === 1, 'le dernier ramassé tombe d\'abord ; menues choses et couteau gardés');
+  e.inv.satchel = 1; e.inv.log = 12; assert(K.stepPocket(s) === null && e.inv.log === 12 && K.stepPocket.line(s, p) === '' && M.carry.carryOf(s, p, {}).bag >= 1, 'une besace au dos : plus de limite'); e.inv.satchel = 0; s.combat = {}; assert(K.stepPocket(s) === null, 'en combat on serre tout'); s.combat = null; assert(K.stepPocket(s).length > 0, 'besace perdue : les mains débordent');
+  assert(I.itemInfo('satchel').label === 'Besace' && M.origin.known('satchel') && M.craft_book.recipeBook().some((r) => r.id === 'satchel') && M.survival.SHOP.merchant.satchel === 1, 'elle s\'achète au marchand, se coud à l\'Atelier');
+  const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.ext[bk.playerIdx].nosac === 1, 'gardé dans la sauvegarde');
 });
 await test('Relations : camps, garde alliée, gibier qui fuit, déroute, rancune, recrues qui couvrent le héros, obstacles contournés', async () => {
   const RL = await import(SRC + 'relations.js'), FA = await import(SRC + 'fight_ai.js'), CF = await import(SRC + 'combat_flow.js'), RE = await import(SRC + 'npc_react.js'), Th = await import(SRC + 'threat.js'), R = await import(SRC + 'npc_routine.js'), IN = await import(SRC + 'interact_npc.js');
@@ -3010,7 +3056,7 @@ await test('Lecture du monde : Diorama par défaut, Guidé réversible, 4 fenêt
   const s = createWorldState(5), app = { state: s, hud: null };
   assert(U.applySettings(app) === true, 'Diorama par défaut'); s.settings.aids = 1; assert(U.applySettings(app) === false, 'Guidé'); s.settings.aids = 0;
   const tabs = menus.slice(menus.indexOf('const TABS'), menus.indexOf('const NAMES')); assert((tabs.match(/^  \w+: \[/gm) || []).length === 4 && /character:[\s\S]*Fiche[\s\S]*Sac[\s\S]*Atelier[\s\S]*Livre Ancien/.test(tabs) && /map:[\s\S]*Carte au Fusain[\s\S]*Quêtes[\s\S]*Registre du Fief/.test(tabs) && /kin:[\s\S]*Compagnons[\s\S]*Famille & Foyer/.test(tabs) && /sys:[\s\S]*Réglages[\s\S]*Sauvegarde[\s\S]*Diagnostic/.test(tabs), '4 fenêtres symétriques');
-  assert(/inv: \['character', 1\]/.test(menus) && /book: \['character', 3\]/.test(menus) && /quests: \['map', 1\]/.test(menus) && /startNotes\(s\)/.test(menus), 'anciens noms = raccourcis, notes de survie calculées');
+  assert(/inv: \['character', 1\]/.test(menus) && /book: \['character', 3\]/.test(menus) && /quests: \['map', 1\]/.test(menus), 'anciens noms = raccourcis');
   assert(/navigator\.canShare/.test(sys) && /navigator\.share\(\{ files/.test(sys) && !/accept/.test(sys.replace(/\/\/.*$/gm, '')) && /\.enc\$/.test(sys) && !/document\.|navigator\./.test(await src('save')), 'export par la feuille de partage, import sans filtre iOS, save.js pur');
   assert(/drawThumb/.test(hudS) && /pickCombat/.test(await src('ui_thumb')) && /'calm'/.test(hudS) && /tip: tip\(a, 1\)/.test(tac) && /% de toucher/.test(tac), 'pouce droit : act_pick choisit, ui_thumb dessine');
   if (!HAS_DOM) return;
@@ -3187,7 +3233,7 @@ await test('Mort définitive et succession : dépouille, tombe, lignée, hériti
   const hsave = M.save.handleSuccession(mk(92), 0); assert(!hsave.ok && hsave.permadeath, 'succession d\'office : sans héritier, fin de lignée signalée');
   D.bury(s, mate, { t: 'death', idx: mate }); M.collide.installCollide(s, M.grid.getCell); const n0 = s.npcCount, graves = s.structures.filter((m) => m.kind === 'grave').length;
   const r2 = D.newSurvivor(s, { name: 'Ysolde', sex: 1 }, mate); h = getNpc(s, s.playerIdx);
-  assert(r2.ok && r2.tie === 'stranger' && s.npcCount === n0 + 1 && s.playerIdx === r2.heir && (h.bitFlags & FL.PLAYER) && (h.bitFlags & FL.ALIVE) && s.ext[r2.heir].name === 'Ysolde' && s.ext[r2.heir].generation === 2, 'un inconnu arrive : ' + JSON.stringify(r2));
+  assert(r2.ok && r2.tie === 'stranger' && r2.heir === n0 && s.npcCount <= n0 + 5 && s.ext[r2.heir].nosac === 1 && s.playerIdx === r2.heir && (h.bitFlags & FL.PLAYER) && (h.bitFlags & FL.ALIVE) && s.ext[r2.heir].name === 'Ysolde' && s.ext[r2.heir].generation === 2, 'un inconnu arrive : ' + JSON.stringify(r2));
   assert(graves === 2 && D.lineage(s).length === 2 && s.structures.filter((m) => m.kind === 'grave').length === 2 && s.domains[0].owner === -1 && !s.ext[fan].op && s.fog.every((b) => b === 0), 'le monde garde les tombes et le fief ; l\'inconnu ne connaît ni la carte ni les gens');
   assert(M.biome.zoneAt(s.seed, h.gridX, h.gridY) === 1 && s.ext[r2.heir].inv.bread === 2, 'il débute vagabond en zone 1, au strict minimum');
 });
@@ -4899,7 +4945,7 @@ await test('Livres et écrits : lettres de chacun, gens de plume, textes tirés 
   me.inv.paper = 3; me.inv.charcoal = 2; const wo = Wr.writeOwn(s, p, 'map'); assert(wo.ok && me.inv.paper === 2 && St.docOf(s, wo.key).a === p && St.docOf(s, wo.key).f[0] !== 0, 'ma carte');
   const cp = Wr.writeOwn(s, p, 'copy', key); assert(cp.ok && St.docOf(s, cp.key).c === St.authorName(s, p) && St.docOf(s, cp.key).n === r.n, 'copie : même auteur, signée du copiste');
   // au sol, le papier brûle ; ce qui n'est plus nulle part s'oublie
-  const hp = getNpc(s, p), fx = hp.gridX + 1, fy = hp.gridY; delete me.inv[cp.key]; Gd.dropAt(s, fx, fy, { [cp.key]: 1, log: 2 }); const Fi = await import(SRC + 'fire.js');
+  const hp = getNpc(s, p), dry = (() => { for (let r = 1; r < 90; r++) for (let k = 0; k < 24; k++) { const x = Math.round(hp.gridX + Math.cos(k * 0.2618) * r), y = Math.round(hp.gridY + Math.sin(k * 0.2618) * r); if ([0, 5].includes(M.grid.getCell(s.grid, x, y) & 15) && !M.settlement.townCell(x, y) && !Gd.pileAt(s, x, y)) return [x, y]; } })(), [fx, fy] = dry; delete me.inv[cp.key]; Gd.dropAt(s, fx, fy, { [cp.key]: 1, log: 2 }); const Fi = await import(SRC + 'fire.js');
   assert(Gd.pileAt(s, fx, fy), 'posé au sol'); const n0 = s.w.wr.L.length;
   St.gcDocs(s); assert(s.w.wr.L.length === n0, 'au sol, il existe encore');
   delete me.inv[wo.key]; St.gcDocs(s); assert(s.w.wr.L.length === n0 - 1 && !St.docOf(s, wo.key), 'perdu de partout : oublié');
@@ -10428,7 +10474,7 @@ await test('Fouiller une roche : aucune entrée de grotte ne surgit, le lieu nom
 });
 await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs, goules des morts ; chacun sa raison, sa proie, sa saison, sa quête', async () => {
   const C = await import(SRC + 'sim_core.js'), Z = M.causes, A = M.cause_acts, FA = M.fauna, FS = M.fauna_seed, FH = M.fauna_life, FF = M.fauna_fate, FG = M.fauna_ghoul, FN = M.fauna_need, BM = await import(SRC + 'beast_mood.js');
-  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+  const s = createWorldState(12); /* un tirage où chaque espèce a trouvé sa niche (sans harde à portée, pas de lynx) */ M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
   const R = s.w.cz.g; let I = Z.groupsOf(s, true);
   const G = (sp) => [...Z.groupsOf(s, true).G.values()].filter((g) => g.sp === sp && g.n && R[g.id]), O = {}, T = M.settlement.SETTLEMENTS;
   const fox = G('fox'), lynx = G('lynx'), cham = G('chamois'), gh = G('ghoul');

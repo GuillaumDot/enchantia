@@ -1,11 +1,11 @@
 // www/src/hero_start.js — Début d'une vie (pur, headless) : héros créé par le joueur (nom, corps, teint, pilosité), statut de vagabond,
-// strict minimum dans le sac, et lieu de départ tiré par la graine en zone 1 : au bord d'une route ou en lisière d'un bourg, jamais
-// dans une maison, dans l'eau, ni à portée d'un repaire. Même graine + même héros -> même départ (PRNG dédié, aucun autre aléa).
-// Toujours à moins de 25 m d'un repère (borne, lanterne, cairn, ou les murs d'un bourg) : landmark(). Origine et tempérament :
-// hero_traits.js, appliqués par dressHero (rejouable tant que la création est ouverte). Notes de survie du Livre : startNotes().
+// strict minimum dans les mains, et départ tiré par la graine parmi les cinq de start_sites.js (bas-fonds, village, loup, ermite, convoi
+// pillé), toujours en zone 1. Même graine + même héros -> même départ (PRNG dédié, aucun autre aléa). Toujours à moins de 25 m d'un
+// repère : landmark() pour les routes et les murs, start_sites.markNear pour les bourgs. Origine et tempérament : hero_traits.js,
+// appliqués par dressHero (rejouable tant que la création est ouverte). Ce que le départ pose dans le monde : start_scene.js.
 import { MATH_CAPS } from './data_world.js';
-import { dispatchIntent, getNpc, setNpc, createPrng, nextItemUid } from './state.js';
-import { getCell, checkClearance } from './grid.js';
+import { dispatchIntent, getNpc, setNpc, nextItemUid } from './state.js';
+import { checkClearance } from './grid.js';
 import { zoneAt } from './biome.js';
 import { featAt } from './biome_feat.js';
 import { SETTLEMENTS, ROADS, townCell } from './settlement.js';
@@ -13,6 +13,7 @@ import { SITES } from './settle_sites.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { ROAD_MARKS } from './road_marks.js';
 import { traitFx } from './hero_traits.js';
+import { pickScene } from './start_sites.js'; // cycle voulu : chacun n'appelle l'autre qu'à l'usage
 
 export const HERO_OPTS = Object.freeze({
   body: ['Homme', 'Femme'],
@@ -82,27 +83,12 @@ export function startKind(s, x, y) {
   return g >= 2 && g <= 7 ? 2 : edge ? 3 : 1;
 }
 
-export function pickStart(s, salt = 0) { // salt : génération (un nouveau survivant ne débarque pas là où le premier s'est éveillé)
-  const rng = createPrng((s.seed ^ 0x7a6ab0d ^ Math.imul(salt | 0, 0x9e3779b1)) >>> 0); let soft = null;
-  for (let t = 0; t < 600; t++) {
-    const m = t % 3, a = rng() * 6.2832, u = rng(), v = rng(); let x, y; // tour à tour : le long d'une route, autour d'un bourg, n'importe où
-    if (m === 0) { const c = ROADS[(u * ROADS.length) | 0].cells, i = ((v * c.length) >> 1) << 1, d = 3 + rng() * 4; x = Math.round(c[i] + Math.cos(a) * d); y = Math.round(c[i + 1] + Math.sin(a) * d); }
-    else if (m === 1) { const T = TOWNS[(u * TOWNS.length) | 0], d = T.r + 6 + v * 12; x = Math.round(T.x + Math.cos(a) * d); y = Math.round(T.y + Math.sin(a) * d); }
-    else { const d = 8 + u * 96; x = Math.round(Math.cos(a) * d); y = Math.round(Math.sin(a) * d); }
-    const k = startKind(s, x, y);
-    if (k > 1 && landmark(x, y)) return { x, y, kind: k };
-    if (k && (!soft || k > soft.kind)) soft = { x, y, kind: k }; // sans repère en vue : gardé en réserve
-  }
-  const marks = []; for (const c of ROAD_MARKS) for (const k in c.batch) for (const m of c.batch[k]) marks.push(m); // tirage malchanceux : on part des jalons eux-mêmes
-  for (let i = 0, o = (rng() * marks.length) | 0; i < marks.length; i++) {
-    const m = marks[(i + o) % marks.length];
-    for (const R of [4, 7, 10, 11.4]) for (let a = 0; a < 16; a++) { const x = Math.round(m.x + Math.cos(a * 0.3927) * R), y = Math.round(m.y + Math.sin(a * 0.3927) * R), k = startKind(s, x, y); if (k > 1 && landmark(x, y)) return { x, y, kind: k }; } // au-delà des accotements dégagés
-  }
-  if (soft) return soft;
+export function pickStart(s, salt = 0) { // le départ tiré par la graine (start_sites.js) ; salt : génération (un successeur ne débarque pas là où le premier est arrivé)
+  const sc = pickScene(s, salt); if (sc) return sc;
   for (let r = 0; r < 60; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { // dernier recours : première case libre autour du carrefour
-    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && !townCell(8 + dx, 8 + dy) && checkClearance(s.grid, 8 + dx, 8 + dy, MATH_CAPS.CLEARANCE) && !(s.blocked && s.blocked(8 + dx, 8 + dy))) return { x: 8 + dx, y: 8 + dy, kind: 0 };
+    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && !townCell(8 + dx, 8 + dy) && checkClearance(s.grid, 8 + dx, 8 + dy, MATH_CAPS.CLEARANCE) && !(s.blocked && s.blocked(8 + dx, 8 + dy))) return { x: 8 + dx, y: 8 + dy, k: 1, kind: 'comer', mark: null, yaw: 0, from: null };
   }
-  return { x: 8, y: 8, kind: 0 };
+  return { x: 8, y: 8, k: 1, kind: 'comer', mark: null, yaw: 0, from: null };
 }
 
 export function nearestTown(x, y) { // bourg habité de zone 1 le plus proche : { name, d (cases), dir }
@@ -123,9 +109,7 @@ export function startLife(s, hero, salt = 0) { // salt : génération (dynasty.n
   setNpc(s, p, { level: 1, maxHp: hp, hp, hunger: 96 }); // le ventre déjà creux
   Object.assign(s.ext[p], { age: 22, kit: 2, spells: {}, gear: { weapon: 'dagger_bronze', armor: null, off: null, head: null }, belt: ['bread', 'bandage'] });
   if (!s.structures.some((m) => m.seed)) s.structures.push({ uid: nextItemUid(s), kind: 'marker', x: sp.x, y: sp.y, seed: 1, broken: true }); // pas de coffre ni de butin de départ (interact.seedStarterLoot)
-  const t = nearestTown(sp.x, sp.y), lm = landmark(sp.x, sp.y), where = sp.kind === 3 ? 'aux portes d\'un bourg' : sp.kind === 2 ? 'au bord d\'un chemin' : 'en pleine campagne';
-  s.settings.hint = `Vous vous éveillez ${where}, ` + (lm && lm.k !== 'town' ? `à quelques pas ${lm.fr}, ` : '') + 'sans toit ni sou.' + (t ? ` ${t.name} est ${t.dir}.` : '');
-  s.start = Object.assign(sp, { hp, moral: n.moral }); // base tirée par la graine : dressHero repart d'elle
+  s.start = Object.assign(sp, { hp, moral: n.moral, inv: sp.kind === 'hermit' ? { herb: 3 } : null }); // base tirée par la graine : dressHero repart d'elle ; l'ermite a cueilli quelques simples
   dressHero(s, hero, salt);
   return p;
 }
@@ -135,24 +119,8 @@ export function startLife(s, hero, salt = 0) { // salt : génération (dynasty.n
 export function dressHero(s, hero, salt = 0) {
   const p = s.playerIdx, e = s.ext[p], b = s.start || {}, c = cleanHero(hero, s.seed + salt), q = traitFx(c.origin, c.temper);
   delete e.ori; delete e.tmp; Object.assign(e, heroExt(c), { inv: { ...VAGRANT_KIT } });
-  for (const k in q.inv) e.inv[k] = (e.inv[k] || 0) + q.inv[k];
+  for (const I of [q.inv, b.inv]) for (const k in I) e.inv[k] = (e.inv[k] || 0) + I[k];
   const cl = (v, a, z) => Math.max(a, Math.min(z, v | 0)), hp = Math.max(MATH_CAPS.HP_HUMAN[0], (b.hp || getNpc(s, p, N).maxHp) + q.maxHp);
   setNpc(s, p, { maxHp: hp, hp, bodyFat: cl(88 + q.fat, 40, 200), bodyFitness: cl(104 + q.fit, 40, 200), esteem: cl(20 + q.esteem, 0, 127), moral: cl((b.moral || 120) + q.moral, 0, 255), copper: 5 + q.copper }); // maigre, inconnu de tous
   return e;
-}
-
-// Les trois premières lignes du Livre Ancien : des repères concrets, calculés là où se tient le héros (jamais une flèche, des mots).
-export function startNotes(s) {
-  const n = getNpc(s, s.playerIdx, N), x = n.gridX, y = n.gridY, t = nearestTown(x, y), lm = landmark(x, y, 40);
-  let water = null;
-  for (let r = 2; r <= 44 && !water; r += 3) for (let a = 0; a < 16 && !water; a++) { // anneaux de plus en plus larges : la première eau trouvée
-    const wx = Math.round(x + Math.cos(a * 0.3927) * r), wy = Math.round(y + Math.sin(a * 0.3927) * r);
-    if ((getCell(s.grid, wx, wy) & 15) === 4) water = { d: r, dir: DIRS[((Math.round(Math.atan2(wx - x, -(wy - y)) / (Math.PI / 4)) % 8) + 8) % 8] };
-  }
-  const far = (d) => (d < 30 ? 'tout près' : d < 90 ? 'à une courte marche' : 'à une longue marche');
-  return [
-    t ? `${t.name} est ${t.dir}, ${far(t.d)}. ` + (lm && lm.k !== 'town' ? 'Les bornes suivent la route, les lanternes annoncent les murs.' : 'Ses murs se voient d\'ici.') : 'Suivez les bornes : toute route mène à un bourg.',
-    water ? `De l'eau ${water.dir}, ${far(water.d * 2)}. Boire avant d'avoir soif.` : 'Pas d\'eau en vue : le puits du bourg, ou la première rivière. Boire avant d\'avoir soif.',
-    'Deux quignons ne font pas trois jours. Une ferme paie les bras en pain ; la nuit, un feu ou un toit, sinon le froid décide.'
-  ];
 }

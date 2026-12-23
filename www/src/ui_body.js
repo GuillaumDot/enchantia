@@ -10,6 +10,7 @@ import { nameOf } from './interact_npc.js';
 import { petName } from './interact_beast.js';
 import { hapticTap } from './native_bridge.js';
 import { fadeTransition } from './gfx_camera.js';
+import { stepPocket } from './pocket.js';
 import { closeEyes } from './wake_view.js';
 
 const N = {}, FL_BEAST = 256;
@@ -71,6 +72,7 @@ export function feedBody(app, ev) {
   const s = app.state; let k = 0;
   if (s.tick !== app.bodyTick) { app.bodyTick = s.tick; chips(app, s); }
   for (const e of ev) {
+    if (e.t === 'pocket' && e.idx === s.playerIdx && bodyToast(app, stepPocket.said(e.items))) k++; // sans sac, les mains pleines (pocket.js)
     if (e.t !== 'body' && e.t !== 'wake') continue;
     const mine = e.idx === s.playerIdx, x = s.ext[e.idx], n = getNpc(s, e.idx, N);
     const mate = !mine && (/^(mate|pet)_/.test(e.k || '') || (x && (x.follow || x.tamed)));
