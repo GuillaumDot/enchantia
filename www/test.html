@@ -3077,7 +3077,7 @@ await test('Monde neuf par le Worker : le monde qui revient est celui qu\'on aur
   const G = await import(SRC + 'world_gen.js'), C = M.sim_core || await import(SRC + 'sim_core.js'), a = G.bakeWorld(7, { name: 'Oswin' }), pk = G.packWorld(a); assert(pk.bytes.length < C.SIM.SAVE_MAX && pk.start.from.length === 2, 'colis : ' + pk.bytes.length);
   const b = await G.openWorld({ bytes: pk.bytes.slice(), start: JSON.parse(JSON.stringify(pk.start)) }), h = b.playerIdx; assert(b.npcCount === a.npcCount && b.npcCount > 500 && C.worldHash(a) === C.worldHash(b) && C.worldCheck(b) === '', 'même monde : ' + b.npcCount);
   assert(b.ext[h].name === 'Oswin' && b.start.k === a.start.k && typeof b.blocked === 'function' && b.settings.seen === undefined, 'même héros, même départ');
-  const c = await G.makeWorld(7, { name: 'Oswin' }); assert(G.makeWorld.last.via === 'main' && C.worldHash(c) === C.worldHash(a), 'sans Worker : bâti ici');
+  const c = await G.makeWorld(7, { name: 'Oswin' }); const via = G.makeWorld.last.via; assert(via === (typeof Worker === 'undefined' ? 'main' : 'worker') && C.worldHash(c) === C.worldHash(a), 'même monde, par ' + via);
   const ww = await src('world_worker'); assert(ww.indexOf('ENCHANTIA_SEED') < ww.indexOf("import('./world_gen.js')") && !/^import /m.test(ww), 'la graine avant les modules');
 });
 await test('Reprise : le groupe dort où on l\'a laissé, l\'heure retenue ; Reprendre le relève, 3 s de grâce ; un combat reprend à son tour', async () => {
