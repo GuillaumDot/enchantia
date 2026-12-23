@@ -57,7 +57,7 @@ export function postPose(R, L, u, dt) {
   const P = L.pose || initPose(L, u); undo(P); P.t += dt;
   const walking = R.fu === 'walk' || R.lo === 'walk_cycle' || R.lo === 'limp_injured';
   const k = walking ? R.strideK || strideK(u.spd || 0) : 1; // la course a son propre clip (anim_flow.js) : la foulée de marche n'y est plus étirée
-  if (k > 1.01) for (const n of SWING) amplify(P, n, n.indexOf('Arm') > 0 ? 1 + (k - 1) * 1.4 : k);
+  if (Math.abs(k - 1) > 0.01) for (const n of SWING) amplify(P, n, n.indexOf('Arm') > 0 ? 1 + (k - 1) * 1.4 : k);
   const idle = !R.fu && !walking && GROUNDED.test(R.lo || ''), t = P.t, sd = P.sd;
   if (idle && u.lodNear !== false) { // respiration (buste), transfert de poids lent (colonne), bras qui pendent sans être figés
     const br = Math.sin(t * (1.45 + sd * 0.4)), sh = Math.sin(t * 0.23 + sd * 6) * 0.7 + Math.sin(t * 0.61 + sd * 3) * 0.3;

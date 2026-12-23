@@ -9,7 +9,7 @@
 export const PHYS = { on: true }; // réglage « Corps des personnages » (ui_system.applySettings)
 export const PB = Object.freeze({
   lean: 0.03, run: 0.16, slope: 0.6, inert: 0.03, turn: 0.035, // buste : par m/s, en course, par pente, retard à l'élan (par m/s²), dans le virage
-  hipYaw: 0.11, hipRoll: 0.045, chest: 0.85, shift: 0.022, // bassin qui tourne et bascule à chaque pas, poitrine à l'opposé, poids d'un pied sur l'autre
+  hipYaw: 0.11, hipRoll: 0.055, chest: 0.85, shift: 0.022, // bassin qui tourne et bascule à chaque pas, poitrine à l'opposé, poids d'un pied sur l'autre
   swing: 0.34, swRun: 0.75, elbow: 0.22, elRun: 1.2, armW: 7.5, armZ: 0.45, // bras : ampleur, coude, pendule (rad/s, amortissement)
   bob: 0.12, drop: 0.5, bend: 1.25 // pied qui se pose : le bassin s'enfonce (m/s) ; posture d'atteinte : bassin baissé (× jambe), buste penché au plus
 });
@@ -45,7 +45,7 @@ export function torsoStep(S, P, I, t, dt, o) {
   const pT = P.stoop * 0.55 + md[0] * 0.55 + md[1] + I.spd * PB.lean * (1 - I.run) + I.run * PB.run + clamp(I.slope, -0.5, 0.6) * PB.slope + (I.bend || 0);
   o.pitch = spring(S, SLOT.pitch, pT, P.torsoW, P.torsoZ, dt, -I.acc * PB.inert * P.torsoW * P.torsoW);
   o.roll = spring(S, SLOT.roll, clamp(I.lat * PB.turn, -0.18, 0.18) + P.side * 0.3, P.torsoW, P.torsoZ, dt, -I.lat * PB.inert * 0.5 * P.torsoW * P.torsoW);
-  o.hipYaw = sw * PB.hipYaw * (1 + I.run * 0.3); o.hipRoll = -Math.cos(I.ph * Math.PI * 4) * PB.hipRoll * mov * 0.5;
+  o.hipYaw = sw * PB.hipYaw * (1 + I.run * 0.3); o.hipRoll = -Math.sin((I.ph + 0.1) * Math.PI * 2) * PB.hipRoll * mov * (1 - 0.5 * I.run); // le bassin tombe du côté de la jambe en vol, une fois par pas (le buste le rattrape : phys_rig)
   o.chestYaw = -o.hipYaw * PB.chest * (1 + I.run * 0.3); o.breath = Math.sin(t * (1.5 + P.sd * 0.4)) * (0.018 + I.run * 0.02);
   return o;
 }

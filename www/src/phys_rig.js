@@ -10,8 +10,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 import { groundUnder } from './foot_plant.js'; // ses crochets d'abord : on saute le sien quand les jambes sont physiques
-import { PHYS, SLOT, bodyParams, torsoStep, armStep, elbowOf } from './phys_body.js';
-import { gaitNew, gaitStep, hipHeight, ankleOf, heelFor, riseOf } from './phys_gait.js';
+import { PHYS, SLOT, bodyParams, torsoStep, armStep, elbowOf, spring } from './phys_body.js';
+import { gaitNew, gaitStep, hipHeight, ankleOf, heelFor, riseOf, kneeOf } from './phys_gait.js';
 import { boneSet, mark, markHips, toRest, turnAxis, setWorld, placeHips, twoBone, undo, seal, blend } from './phys_ik.js';
 import { wrapPlay, intentStep, intentDrop } from './phys_act.js';
 
@@ -19,13 +19,13 @@ const LEGS = [['UpperLeg_L', 'LowerLeg_L', 'Foot_L'], ['UpperLeg_R', 'LowerLeg_R
 const TORSO = ['Hips', 'Spine', 'Chest', 'Neck', 'Head'], NAMES = TORSO.concat(...LEGS, ...ARMS);
 const PART = { Hips: 'lo', Spine: 'lo', Chest: 'to', Neck: 'to', Head: 'to' }; for (const n of [].concat(...LEGS)) PART[n] = 'lo'; for (const n of ARMS[0]) PART[n] = 'al'; for (const n of ARMS[1]) PART[n] = 'ar';
 const MOOD = { fear: [0.3, 0.1], mourn: [0.12, 0.3], hurt: [0.2, 0.12], cold: [0.2, 0.06], engage: [0.08, 0.04], alert: [-0.05, -0.06] }; // [voûté, penché] : comme human_pose
-export const PRIG = Object.freeze({ rate: 5, hipW: 15, hipZ: 0.62, slope: 0.6 }); // poids qui passent du clip à la physique (1/s) ; ressort du bassin ; part de la pente prise par le pied
+export const PRIG = Object.freeze({ rate: 5, hipW: 32, slope: 0.9 }); // poids qui passent du clip à la physique (1/s) ; ressort du bassin (sans rebond : il n'efface que les cassures) ; part de la pente prise par le pied
 const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), vL = new THREE.Vector3(), vF = new THREE.Vector3(), vT = new THREE.Vector3(), vP = new THREE.Vector3(), vA = new THREE.Vector3(), vB = new THREE.Vector3();
 const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qS = new THREE.Quaternion(), qM = new THREE.Quaternion(), HP = new THREE.Vector3(), W = {}, TI = {}, TO = {};
-const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const TAU = Math.PI * 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 function stateOf(R, u) {
-  return R.phys || (R.phys = { G: gaitNew(), S: new Float32Array(SLOT.n), P: bodyParams(u.bear, u.gait, {}), w: { lo: 0, to: 0, al: 0, ar: 0 }, ok: false, f: -9, x: NaN, z: NaN, vx: 0, vz: 0, ax: 0, al: 0, yaw: 0, yr: 0, cyc: 1, pph: 0, t: 0, py: NaN, B: {}, pk: 0 });
+  return R.phys || (R.phys = { G: gaitNew(), S: new Float32Array(SLOT.n), P: bodyParams(u.bear, u.gait, {}), w: { lo: 0, to: 0, al: 0, ar: 0 }, ok: false, f: -9, x: NaN, z: NaN, vx: 0, vz: 0, ax: 0, al: 0, yaw: 0, yr: 0, cyc: 1, pph: 0, go: 0, t: 0, py: NaN, B: {}, pk: 0 });
 }
 
 function measure(L, B, mesh) { // longueurs prises sur le squelette au repos (à l'échelle du corps), puis la pose du clip rendue
@@ -43,11 +43,11 @@ function bonesOf(L, R, mesh) { if (L.phys) return L.phys; const B = boneSet(L.ro
 
 function feetPre(R, L) { if (L.phys) undo(L.phys); }
 
-function wants(R, u, ph) { // ce que le clip laisse à la physique, morceau par morceau (la course reste au clip : un corps en l'air)
+function wants(R, u, ph) { // ce que le clip laisse à la physique, morceau par morceau (la course aussi : elle a son temps en l'air)
   const F = R.flow, lc = F && F.lc, mv = u.mv;
-  ph.ok = !!(PHYS.on && lc && u.gh && mv && !F.dead && !u.beast && !u.lift && !u.seat && !u.off && !u.fight && !u.lock && !lc.post && !(mv.lift > 0.05) && !((mv.bl || 0) > 0.2) && !u.hold);
-  const w = lc ? lc.w : null, st = ph.ok ? clamp((w.idle + w.shuf + w.walk) * (1 - lc.fight), 0, 1) : 0, A = F.A, S = F.S, own = (p) => st * (1 - Math.min(1, S[p])) * (1 - Math.min(1, A[p]));
-  const q = u.pint, foreign = !!u.reach && !q; // une main déjà posée par anim_touch : buste et bras lui restent
+  ph.ok = !!(PHYS.on && lc && u.gh && mv && !F.dead && !u.beast && !u.lift && !u.seat && !u.off && !u.fight && !u.lock && !u.vlt && !lc.post && !(mv.lift > 0.05) && !((mv.bl || 0) > 0.2));
+  const w = lc ? lc.w : null, st = ph.ok ? clamp((w.idle + w.shuf + w.walk + w.run) * (1 - lc.fight), 0, 1) : 0, A = F.A, S = F.S, own = (p) => st * (1 - Math.min(1, S[p])) * (1 - Math.min(1, A[p]));
+  const q = u.pint, foreign = !!u.hold || (!!u.reach && !q); // une main déjà posée ou une charge tenue (anim_touch) : buste et bras lui restent, les jambes marchent
   TI.lo = own('lo'); TI.to = foreign ? 0 : own('to'); TI.al = foreign ? 0 : q && q.hand !== 'R' ? st : own('al'); TI.ar = foreign ? 0 : q && q.hand !== 'L' ? st : own('ar');
   return TI;
 }
@@ -69,41 +69,40 @@ function feetPost(R, L, u, dt, mesh) {
   const vx = ph.vx + (ix - ph.vx) * kv, vz = ph.vz + (iz - ph.vz) * kv, fx = Math.sin(yaw), fz = Math.cos(yaw);
   const ka = Math.min(1, dt * 6); ph.ax += (((vx - ph.vx) * fx + (vz - ph.vz) * fz) / dt - ph.ax) * ka; ph.vx = vx; ph.vz = vz;
   const yr = Math.atan2(Math.sin(yaw - ph.yaw), Math.cos(yaw - ph.yaw)) / dt; ph.yaw = yaw; ph.yr += (yr - ph.yr) * ka;
-  const spd = Math.hypot(vx, vz), dph = ((lc.ph - ph.pph + 1) % 1) / dt; ph.pph = lc.ph; if (dph > 0.05 && dph < 4) ph.cyc += (1 / dph - ph.cyc) * ka; ph.t += dt;
+  const spd = Math.hypot(vx, vz), dph = ((lc.ph - ph.pph + 1) % 1) / dt; ph.pph = lc.ph; if (lc.cyc && spd > 0.3) ph.cyc += (lc.cyc - ph.cyc) * Math.min(1, dt * 20); else if (dph > 0.05 && dph < 4) ph.cyc += (1 / dph - ph.cyc) * ka; ph.t += dt;
+  if (lc.m < 0.05 && spd < 0.1) ph.go = 0; else if (!ph.go && spd > 0.12) { ph.go = 1; if (lc.m < 0.3 && ph.G.on) ph.pph = lc.ph = gaitStep.first(ph.G, p, vx, vz); } // premier pas
   vL.set(fz, 0, -fx); vF.set(fx, 0, fz); // gauche et devant du corps (horizontaux)
   const P = ph.P, Bd = ph.B, gy = ground(p.x, p.z);
   Bd.x = p.x; Bd.z = p.z; Bd.vx = vx; Bd.vz = vz; Bd.yaw = yaw; Bd.ph = lc.ph; Bd.cyc = ph.cyc; Bd.mov = lc.m; Bd.run = lc.run; Bd.hw = D.hw; Bd.leg = D.leg; Bd.lift = P.lift; Bd.err = P.err; Bd.idleT = P.idleT; Bd.yr = (u.mv && u.mv.tw) || 0;
   const seated = ph.G.on, G = gaitStep(ph.G, Bd, dt, ground), I = intentStep(u, mesh, D, gy, dt);
   if (u.pint) R.busy = Math.max(R.busy || 0, u.pint.d - u.pint.t); // la marche automatique attend la fin du geste (anim3d)
   // le bassin : porté par les jambes, poids sur la jambe d'appui, enfoncé quand un pied se pose
-  const sup = G.f[0].sw ? -1 : G.f[1].sw ? 1 : 0, sh = (lc.m > 0.35 ? sup * 0.022 : Math.sin(ph.t * 0.31 + P.sd * 6) * 0.012 * P.shift) * D.leg + (I ? -0.02 * I.twist : 0);
+  const sh = (lc.m * Math.sin((lc.ph - 0.05) * TAU) * 0.026 * (1 - 0.6 * lc.run) + (1 - lc.m) * Math.sin(ph.t * 0.31 + P.sd * 6) * 0.012 * P.shift) * D.leg + (I ? -0.02 * I.twist : 0); // le bassin va au-dessus du pied qui porte, au plus loin à mi-appui
   HP.set(p.x + vL.x * sh, 0, p.z + vL.z * sh);
   let hy = hipHeight(G, Bd, HP.x, HP.z, D.ank); hy = Number.isFinite(hy) ? hy + D.hipOff : (Number.isFinite(ph.py) ? ph.py : gy + D.hipH);
   hy = clamp(hy - (I ? I.drop : 0), gy + D.hipH * 0.45, gy + D.hipH - 0.004 * D.sc);
   ph.hy = hy; if (!Number.isFinite(ph.py) || !seated) { ph.py = hy; ph.S[SLOT.hip] = hy; ph.S[SLOT.hip + 1] = 0; }
-  if (G.land >= 0) ph.S[SLOT.hip + 1] -= 0.05 * P.bob * Math.min(1, spd / 1.6); // le pied se pose : le bassin s'enfonce, les jambes le relèvent
-  HP.y = ph.py = Math.min(hy + 0.01 * D.sc, spring2(ph.S, hy, P, dt));
+  HP.y = ph.py = Math.min(hy + 0.01 * D.sc, spring(ph.S, SLOT.hip, hy, PRIG.hipW, 1, dt));
   for (const n of TORSO) toRest(B, n); placeHips(B, HP, [1, 1, 1]);
   // le buste en trois blocs
   const ti = TI; ti.spd = spd; ti.acc = clamp(ph.ax, -4, 4); ti.lat = clamp(spd * ph.yr, -9, 9); ti.ph = lc.ph; ti.mov = lc.m; ti.run = lc.run; ti.mood = MOOD[u.mood];
   ti.slope = (ground(p.x + fx * 0.6, p.z + fz * 0.6) - ground(p.x - fx * 0.6, p.z - fz * 0.6)) / 1.2; ti.bend = I ? I.bend : 0;
   const o = torsoStep(ph.S, P, ti, ph.t, dt, TO), j = u.jolt, pitch = o.pitch - mesh.rotation.x, roll = o.roll + mesh.rotation.z;
   turnAxis(B, 'Hips', Y, o.hipYaw); turnAxis(B, 'Hips', vF, -o.hipRoll); turnAxis(B, 'Hips', vL, pitch * 0.15);
-  turnAxis(B, 'Spine', vL, pitch * 0.4 + (j ? j.x * 0.45 : 0)); turnAxis(B, 'Spine', vF, -roll * 0.5 + (j ? j.z * 0.45 : 0));
+  turnAxis(B, 'Spine', vL, pitch * 0.4 + (j ? j.x * 0.45 : 0)); turnAxis(B, 'Spine', vF, -roll * 0.5 + o.hipRoll * 1.2 + (j ? j.z * 0.45 : 0));
   turnAxis(B, 'Chest', Y, o.chestYaw - o.hipYaw + (u.gzC || 0) + (I ? I.twist : 0)); turnAxis(B, 'Chest', vL, pitch * 0.45 + o.breath + P.chest + (j ? j.x * 0.55 : 0)); turnAxis(B, 'Chest', vF, -roll * 0.5 + (j ? j.z * 0.55 : 0));
   const lean = o.pitch - (I ? I.bend : 0); turnAxis(B, 'Neck', vL, -lean * 0.45 + P.chin * 0.5 - P.stoop * 0.35); turnAxis(B, 'Head', vL, -lean * 0.25 + P.chin * 0.5); turnAxis(B, 'Neck', vF, roll * 0.4); // la tête reste droite
   if (ph.w.lo > 0.01) legs(B, D, G, Bd, ground);
   for (let i = 0; i < 2; i++) if (ph.w[i ? 'ar' : 'al'] > 0.01) arm(B, D, ph, i, I, L, dt);
   for (const n of NAMES) W[n] = ph.w[PART[n]]; blend(B, W, ph.w.lo); seal(B);
 }
-function spring2(S, target, P, dt) { const i = SLOT.hip, h = Math.min(dt, 1 / 30); let n = Math.ceil(dt / h); const k = dt / n, w = PRIG.hipW, z = PRIG.hipZ * (P.bob > 1 ? 0.8 : 1); while (n--) { S[i + 1] += (w * w * (target - S[i]) - 2 * z * w * S[i + 1]) * k; S[i] += S[i + 1] * k; } return S[i]; }
 
 function legs(B, D, G, Bd, ground) { // chaque jambe sur son pied : cheville au-dessus du point posé (le pied resté derrière lève le talon), genou vers la pointe, pied à plat sur la pente
   const top = riseOf(Bd);
   for (let i = 0; i < 2; i++) {
     const f = G.f[i], [nu, nl, nf] = LEGS[i]; toRest(B, nu); toRest(B, nl); toRest(B, nf);
     if (!f.sw) { B.b[nu].getWorldPosition(vA); JP[0] = vA.x; JP[1] = vA.y; JP[2] = vA.z; f.pit = heelFor(f, Bd, D.ank, JP, D.leg * 0.995, top); }
-    ankleOf(f, Bd, D.ank, JP); vT.set(JP[0], JP[1], JP[2]); vP.set(Math.sin(f.yaw), 0.15, Math.cos(f.yaw));
+    ankleOf(f, Bd, D.ank, JP); vT.set(JP[0], JP[1], JP[2]); softReach(f, B.b[nu], vT, D.leg); vP.set(Math.sin(f.yaw), 0.15, Math.cos(f.yaw));
     twoBone(B, nu, nl, nf, vT, vP);
     const e = 0.15, gx = (ground(f.x + e, f.z) - ground(f.x - e, f.z)) / (2 * e), gz = (ground(f.x, f.z + e) - ground(f.x, f.z - e)) / (2 * e), lift = f.sw ? Math.sin(Math.PI * f.s) : 0;
     vA.set(-gx, 1, -gz).normalize().lerp(Y, 1 - PRIG.slope * (1 - lift)).normalize(); qS.setFromUnitVectors(Y, vA);
@@ -111,6 +110,7 @@ function legs(B, D, G, Bd, ground) { // chaque jambe sur son pied : cheville au-
   }
 }
 const JP = [0, 0, 0];
+function softReach(f, hip, T, L) { hip.getWorldPosition(vA); const d = vA.distanceTo(T), r = kneeOf.soft(d, L, f); if (r < d) T.sub(vA).multiplyScalar(r / d).add(vA); }
 
 function arm(B, D, ph, i, I, L, dt) { // bras i : la main sur la cible du geste, ou un pendule qui balance
   const [nu, nl, nh] = ARMS[i], side = i ? -1 : 1, P = ph.P, mine = I && I.w > 0.01 && (I.two || (I.hand === 'L') === !i);

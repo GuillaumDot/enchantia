@@ -5,6 +5,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
 import { makeDriver } from './beast_gait.js';
+import './beast_paws.js'; // les pattes posées sur le vrai sol
 import './mob_life_fx.js'; // retouches des bêtes (fuite, alerte, brouter, boire, bond, mise à mort, menace, fausse charge, meute, boiterie ; coucher, soumission, jeux, toilette, flair ; retraite, rôde, curée), chaînées sur ANIM_HOOKS.beastPost
 
 const TPL = new Map();
@@ -73,6 +74,17 @@ function readyTemplate(src) {
   src.name = 'GlbBeast'; src.userData.quad = quad; return src;
 }
 
+// Bout de chaque patte au repos (repère du modèle) : le milieu de ce qui touche le sol parmi les sommets portés par le genou (beast_paws.js).
+function pawsOf(root) {
+  const B = [0, 1, 2, 3].map(() => ({ lo: 1e9, v: [] })), v = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh) return; const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, ps = g.attributes.position, id = [0, 1, 2, 3].map((i) => o.skeleton.bones.findIndex((b) => b.name === 'Knee' + i));
+    for (let n = 0; n < ps.count; n++) for (let k = 0; k < 4; k++) { if (sw.getComponent(n, k) < 0.6) continue; const i = id.indexOf(si.getComponent(n, k)); if (i < 0) continue; v.fromBufferAttribute(ps, n).applyMatrix4(o.bindMatrix); const b = B[i]; b.lo = Math.min(b.lo, v.y); b.v.push(v.x, v.y, v.z); }
+  });
+  if (B.some((b) => !b.v.length)) return null;
+  return B.map((b) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let n = 0; n < b.v.length; n += 3) if (b.v[n + 1] < b.lo + 0.03) { x0 = Math.min(x0, b.v[n]); x1 = Math.max(x1, b.v[n]); z0 = Math.min(z0, b.v[n + 2]); z1 = Math.max(z1, b.v[n + 2]); } return [(x0 + x1) / 2, b.lo, (z0 + z1) / 2]; });
+}
+
 function buildTemplate(src) { // .glb statique -> groupe skinné (géométries cuites dans l'espace racine)
   const ready = readyTemplate(src); if (ready) return ready;
   src.updateMatrixWorld(true);
@@ -108,7 +120,7 @@ function buildTemplate(src) { // .glb statique -> groupe skinné (géométries c
 
 export function rigBeastGlb(asset, kind) { // instance skinnée + pilote ; null si la forme n'est pas reconnue (reste statique)
   if (!TPL.has(kind)) TPL.set(kind, buildTemplate(asset));
-  const tpl = TPL.get(kind); if (!tpl) return null;
+  const tpl = TPL.get(kind); if (!tpl) return null; if (tpl.userData.quad.paw === undefined) tpl.userData.quad.paw = pawsOf(tpl);
   const g = cloneSkinned(tpl), B = {};
   g.traverse((o) => { if (o.isBone) B[{ Root: 'root', Spine: 'spine', Neck: 'head', Tail: 'tail' }[o.name] || o.name.toLowerCase()] = o; });
   const legs = [0, 1, 2, 3].map((i) => ({ hip: B['hip' + i], knee: B['knee' + i], front: i < 2 }));
