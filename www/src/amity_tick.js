@@ -30,7 +30,7 @@ const WANT = { 1: 'un pacte de commerce', 2: 'un pacte d\'entraide', 4: 'une off
 // « Que fais-tu ? » : l'émissaire en route le dit (mind.mindLine.more, chaîné).
 function line(s, i, m) {
   const v = m.k === 'envoy' ? missionOf(s, i) : null;
-  return (v ? (v[6] ? `Je rentre ${placeName.of(v[2])} rendre compte à mon maire.` : `Je porte ${WANT[v[4]]} au maire ${placeName.of(v[3])}, de la part du mien.`) : '') || (line.prev ? line.prev(s, i, m) : '');
+  return (v ? (v[6] ? `Je reviens ${placeName.of(v[3])}, je vais rendre compte à mon maire.` : `Je porte ${WANT[v[4]]} au maire ${placeName.of(v[3])}, de la part du mien.`) : '') || (line.prev ? line.prev(s, i, m) : '');
 }
 // Deux passants de deux bourgs qui n'ont rien d'autre à se dire parlent du bourg de l'autre, une fois sur trois (npc_cross.cross.more).
 function townTalk(s, a, b, h) {

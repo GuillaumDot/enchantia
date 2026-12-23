@@ -10,26 +10,26 @@ import { mayorOf } from './mayor.js';
 import { CROWN, kingOf, chronicle } from './crown.js';
 import { temperOf, ledger } from './crown_rule.js';
 import { newsAt } from './tidings.js';
-import { AMITY, WHY, tie, warm, pactOf, banned, charterOf, nearOf, townIds, tiesWith } from './amity.js';
+import { AMITY, WHY, tie, warm, tiesOf, pairOf, pactOf, banned, charterOf, nearOf, townIds, tiesWith } from './amity.js';
 import { PACT, sign, shut, lift, grant } from './amity_pact.js';
 import { temperKey } from './amity_cause.js';
 
-export const RULE_TOWN = Object.freeze({ pace: 3, hold: 20, fresh: 10, peace: 8, snub: -3, fine: 20, fee: 60, rich: 12, angry: 30, calm: 10, deals: 600, goods: 400, ruled: [15, 12, 8, 20] }); // jours entre deux gestes d'un maire, portes fermées au plus, fraîcheur d'une querelle à la cour, chaleur d'une paix, d'un refus, amende, droit de marché, caisse par habitant, colère, apaisement, commerce qu'on ne veut pas perdre, commerce qui vaut un pacte, chaleur de l'arrêt selon l'humeur du roi
+export const RULE_TOWN = Object.freeze({ pace: 3, hold: 20, fresh: 10, peace: 8, snub: -3, fine: 20, fee: 60, rich: 12, angry: 30, calm: 10, deals: 600, goods: 600, sulk: 9, ruled: [15, 12, 8, 20] }); // jours entre deux gestes d'un maire, portes fermées au plus, fraîcheur d'une querelle à la cour, chaleur d'une paix, d'un refus, amende, droit de marché, caisse par habitant, colère, apaisement, commerce qu'on ne veut pas perdre, commerce qui vaut un pacte, jours de bouderie après un refus, chaleur de l'arrêt selon l'humeur du roi
 const HARD = /^(hot|grim|proud|wary)$/, MILD = /^(gentle|jovial|dreamy|pious)$/;
 const hungry = (s, id) => { const t = townOf(s, id); return !!t && t.want >= 2; };
-const granary = (s, id) => { const t = townOf(s, id); return !!t && t.g[0] > (t.pop | 0) * 3; };
+const sulk = (s, a, b) => { const D = tiesOf(s), d = D.q && D.q[pairOf(a, b)]; return d !== undefined && s.day - d < RULE_TOWN.sulk; }; // éconduit il y a peu : on ne renvoie personne
 
 // Ce que le maire du bourg id voudrait faire aujourd'hui : null, { k: 'open' | 'shut', to } ou { k: 'envoy', kind 1 | 2 | 4, to }.
 export function wishOf(s, id) {
   if (mayorOf(s, id) < 0) return null;
   const near = nearOf(id), L = tiesWith(s, id).filter((x) => near.includes(x.id) || x.vol > 0 || x.ban), k = temperKey(s, id), hard = HARD.test(k), mild = MILD.test(k), starve = hungry(s, id);
-  for (const x of L) if (x.ban && x.ban[0] === id && (x.v > AMITY.cold || s.day - x.ban[2] >= RULE_TOWN.hold || (starve && granary(s, x.id)))) return { k: 'open', to: x.id };
+  for (const x of L) if (x.ban && x.ban[0] === id && (x.v > AMITY.cold || s.day - x.ban[2] >= RULE_TOWN.hold || starve)) return { k: 'open', to: x.id }; // le ventre creux n'a pas de fierté
   const w = L[0]; if (!w) return null; const truce = w.pact && w.pact[2] === 3;
-  if (!truce && !w.ban && w.v <= AMITY.feud + (hard ? 10 : mild ? -25 : 0) && !(starve && granary(s, w.id))) return { k: 'shut', to: w.id };
+  if (!truce && !w.ban && w.v <= AMITY.feud + (hard ? 10 : mild ? -25 : 0) && !starve) return { k: 'shut', to: w.id };
   const weary = mild || starve || (!hard && (w.v <= AMITY.feud || !!w.ban || w.vol >= RULE_TOWN.deals)); // qui veut la paix : le doux, l'affamé, celui que la brouille prive de ses échanges
-  if (!truce && w.v <= AMITY.cold && weary && !(w.ban && w.ban[0] === id && (hard || s.day - w.ban[2] < RULE_TOWN.hold / 3))) return { k: 'envoy', kind: 4, to: w.id };
+  if (!truce && w.v <= AMITY.cold && weary && !sulk(s, id, w.id) && !(w.ban && w.ban[0] === id && (hard || s.day - w.ban[2] < RULE_TOWN.hold / 3))) return { k: 'envoy', kind: 4, to: w.id };
   for (let i = L.length - 1; i >= 0; i--) {
-    const x = L[i], p = x.pact, ends = p ? p[3] - s.day <= 2 : true; if (x.ban || x.v < AMITY.warm) continue;
+    const x = L[i], p = x.pact, ends = p ? p[3] - s.day <= 2 : true; if (x.ban || x.v < AMITY.warm || sulk(s, id, x.id)) continue;
     if (x.v >= AMITY.bond && (!p || p[2] !== 2 || ends)) return { k: 'envoy', kind: 2, to: x.id };
     if (x.vol >= RULE_TOWN.goods && (!p || p[2] === 3 || (p[2] === 1 && ends))) return { k: 'envoy', kind: 1, to: x.id }; // on ne signe qu'avec qui l'on commerce déjà
   }
@@ -38,7 +38,7 @@ export function wishOf(s, id) {
 // Le tour des maires (amity_tick.amityDay) : chacun son jour. `send(s, from, to, kind)` fait partir l'émissaire (amity_envoy.js).
 // Rend [[bourg, geste, vers qui]].
 export function mayorsMove(s, send) {
-  const out = [];
+  const out = [], Q = tiesOf(s).q; if (Q) for (const p in Q) if (s.day - Q[p] >= RULE_TOWN.sulk) delete Q[p];
   for (const id of townIds()) {
     if ((s.day + id) % RULE_TOWN.pace) continue; const w = wishOf(s, id); if (!w) continue;
     const ok = w.k === 'shut' ? shut(s, id, w.to) : w.k === 'open' ? lift(s, id, w.to, 'mayor') > 0 : !!(send && send(s, id, w.to, w.kind));
@@ -57,7 +57,7 @@ export function answerOf(s, from, to, kind) {
 }
 // L'entretien a eu lieu (amity_envoy.heard, amity_talk pour le héros) : on applique la réponse. o = { carry: qui rapporte la nouvelle, gift }.
 export function settle(s, from, to, kind, ok, o = {}) {
-  if (!ok) { warm(s, from, to, kind === 4 ? RULE_TOWN.snub * 2 : RULE_TOWN.snub, WHY.snub); return null; }
+  if (!ok) { const D = tiesOf(s); (D.q || (D.q = {}))[pairOf(from, to)] = s.day; warm(s, from, to, kind === 4 ? RULE_TOWN.snub * 2 : RULE_TOWN.snub, WHY.snub); return null; }
   if (kind === 4) { warm(s, from, to, RULE_TOWN.peace + ((o.gift | 0) >= 10 ? 3 : 0), WHY.envoy); lift(s, from, to, 'envoy'); return sign(s, from, to, PACT.truce, { at: to, carry: o.carry, why: WHY.peace }); }
   return sign(s, from, to, kind, { at: to, carry: o.carry });
 }
@@ -67,7 +67,7 @@ export function settle(s, from, to, kind, ok, o = {}) {
 export function crownRule(s, R, ctx = {}) {
   if (!R || R.cn !== s.day || kingOf(s) < 0) return null;
   const tm = temperOf(s, R), held = ctx.held || {}; let w = null;
-  for (const x of newsAt(s, CROWN.seat, 1)) {
+  for (const x of newsAt(s, CROWN.seat, 0)) {
     const t = x.t; if (s.day - t.d > RULE_TOWN.fresh || !((t.k === 'ban' && !t.a[2]) || t.k === 'fray')) continue;
     const a = t.a[0], b = t.a[1], p = pactOf(s, a, b), v = tie(s, a, b); if (a === b || !(held[a] || held[b]) || (p && p[2] === 3) || (v > AMITY.cold && !banned(s, a, b))) continue;
     if (!w || v < w.v) w = { a, b, v };

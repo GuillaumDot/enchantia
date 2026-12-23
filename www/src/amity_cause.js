@@ -38,8 +38,9 @@ const townOfIdx = (s, i) => { const e = i >= 0 ? s.ext[i] : null; return e && e.
 export function grudgeDay(s, since = s.day - 1) {
   const L = s.w && s.w.nv && s.w.nv.L; if (!L) return 0; let n = 0;
   for (const t of L) {
-    const rob = t.k === 'rob'; if (!rob && !(t.k === 'death' && (t.a[1] === 1 || t.a[1] === 3))) continue; // tué par une bête ou un fantôme : personne n'y peut rien
+    const rob = t.k === 'rob'; if (t.gd) continue; if (!rob && !(t.k === 'death' && (t.a[1] === 1 || t.a[1] === 3))) continue; // tué par une bête ou un fantôme : personne n'y peut rien
     const v = rob ? townOfIdx(s, t.a[0]) : t.a[3] ?? -1; if (!(v >= 0) || t.kn[v] === undefined || t.kn[v] >> 3 < since || t.kn[v] >> 3 >= s.day) continue;
+    t.gd = 1; // compté une fois : un bourg qui oublie puis réapprend le même crime ne se fâche pas deux fois
     const at = whereOf(t), by = townOfIdx(s, rob ? t.a[1] : t.a[2]), d = rob ? CAUSE.rob : CAUSE.kill;
     if (by >= 0 && by !== v) { warm(s, v, by, d, WHY.crime); n++; } // c'est un des leurs
     if (at >= 0 && at !== v && at !== by) { warm(s, v, at, Math.round(d * CAUSE.host), WHY.crime); n++; } // c'est chez eux, et leur garde n'a rien fait

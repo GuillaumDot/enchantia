@@ -41,24 +41,28 @@ function sides(s, a, b) {
   if (OUT.test(ea.job || '') || OUT.test(eb.job || '') || ea.unit !== undefined || eb.unit !== undefined || ea.guet || eb.guet || ea.follow || eb.follow) return null;
   return missionOf(s, a) || missionOf(s, b) ? null : [ta, tb];
 }
+// Qui est mené par un autre module (roulier, marcheur, éclaireur, cavalier) ne s'arrête pas : sa rixe se règle loin du héros ou pas du tout.
+const led = (s, i) => { const e = s.ext[i]; return !!e && (e.cart !== undefined || !!e.walk || !!e.go || e.mount !== undefined); };
+// Occupé avec le héros : il lui parle, vient le trouver, ou l'arrête.
+const held = (s, i) => { const T = s._tc && s._tc.get(i); return !!(T && T.open) || !!(s._mt && s._mt.who === i) || !!(s.arrest && s.arrest.by === i); };
 // npc_cross.cross.first : deux passants se croisent. Rend 1 si la causerie tourne à la rixe (elle n'a pas lieu), 0 sinon.
 export function meetFoe(s, a, b, h) {
   if (!s.w || !s.w.dpl || s.combat) return 0; const T = sides(s, a, b); if (!T) return 0;
   return (h >>> 12) % FRAY.odds[tie(s, T[0], T[1]) <= AMITY.feud ? 1 : 0] ? 0 : start(s, a, b, h) ? 1 : 0;
 }
 // npc_spat.shove.rise : une bourrade entre gens de deux bourgs en froid ne s'arrête pas là.
-export const rise = (s, a, b) => (s.w && s.w.dpl && !s.combat && sides(s, a, b) ? !!start(s, a, b, hash2D(a, b, s.tick) >>> 0) : false);
+export const rise = (s, a, b) => (s.w && s.w.dpl && !s.combat && sides(s, a, b) ? !!start(s, a, b, hash2D(a, b, s.tick) >>> 0, false, true) : false);
 
-// La rixe part entre a et b (force : sans regarder les quotas du jour, pour les tests et les scènes). Rend la rixe, ou null.
-export function start(s, a, b, h = 0, force = false) {
+// La rixe part entre a et b (force : sans regarder les quotas du jour, pour les tests et les scènes ; first : a a déjà porté la main sur b). Rend la rixe, ou null.
+export function start(s, a, b, h = 0, force = false, first = false) {
   const T = sides(s, a, b); if (!T) return null; const S = st(s), key = pairOf(T[0], T[1]); if (S.d !== s.day) { S.d = s.day; S.n = 0; }
   if (!force && (S.n >= FRAY.day || S.last[key] > s.day - FRAY.again || S.L.length)) return null;
-  const na = getNpc(s, a, A), nb = getNpc(s, b, B); if (!up(na) || !up(nb) || (s.react && (s.react[a] || s.react[b]))) return null;
-  const x = realX(na.gridX), y = na.gridY, at = placeAt(x, y), home = at === T[1] || (at !== T[0] && HOT.test(temper(s, b)) && !HOT.test(temper(s, a))); // chez soi, on cherche l'étranger ; ailleurs, le plus vif
+  const na = getNpc(s, a, A), nb = getNpc(s, b, B); if (!up(na) || !up(nb) || (s.react && (s.react[a] || s.react[b])) || held(s, a) || held(s, b)) return null;
+  const x = realX(na.gridX), y = na.gridY, at = placeAt(x, y), home = !first && (at === T[1] || (at !== T[0] && HOT.test(temper(s, b)) && !HOT.test(temper(s, a)))); // chez soi, on cherche l'étranger ; ailleurs, le plus vif
   const [p, q, tp, tq] = home ? [b, a, T[1], T[0]] : [a, b, T[0], T[1]]; if (!force && MILD.test(temper(s, p))) return null; // un doux ne cherche pas la bagarre
-  S.n++; S.last[key] = s.day;
+  const seen = inView(s, x, y, 4); if (seen && (led(s, a) || led(s, b))) return null; S.n++; S.last[key] = s.day;
   const f = { a: p, b: q, ta: tp, tb: tq, town: at >= 0 && at < 100 ? at : -1, x, y, t0: s.tick, at: s.tick + FRAY.beat, n: 0, g: -2, ha: 0, hb: 0, h };
-  if (!inView(s, x, y, 4)) { far(s, f); return f; }
+  if (!seen) { far(s, f); return f; }
   S.L.push(f); f.seen = 1; const end = s.tick + FRAY.long + 40, R = s.react || (s.react = {}); R[p] = { act: 'fray', tg: q, t: end }; R[q] = { act: 'fray', tg: p, t: end };
   s.events.push({ t: 'fray', k: 'start', a: p, b: q, ta: tp, tb: tq, town: f.town, x, y, tick: s.tick });
   utter(s, p, q, jeer(s, 'open', tp, tq, h), { vol: 2, tone: 'cold', once: 1 }); utter(s, q, p, jeer(s, 'back', tp, tq, h >>> 3), { vol: 2, tone: 'cold', once: 1, wait: 14 });
@@ -69,39 +73,42 @@ function far(s, f) {
   const na = getNpc(s, f.a, A), nb = getNpc(s, f.b, B), win = (f.h >>> 4) % ((na.level | 0) + (nb.level | 0) + 4) < (na.level | 0) + 2 ? f.a : f.b, lose = win === f.a ? f.b : f.a, nl = win === f.a ? nb : na;
   const dmg = Math.max(0, Math.min(6, nl.hp - Math.ceil(nl.maxHp * FRAY.floor))); if (dmg > 0) setNpc(s, lose, { hp: nl.hp - dmg });
   markZone(s, lose, (f.h >>> 7) & 1, { bruise: 1 });
-  after(s, f, win, lose, false, f.town >= 0 ? watchNear(s, f.a, f.town, FRAY.see) : -1);
+  after(s, f, win, lose, false, f.town >= 0 && !led(s, f.a) ? watchNear(s, f.a, f.town, FRAY.see) : -1);
 }
 // La rixe est finie : entente, souvenir, peine, nouvelle. guard : le garde qui a jugé (-1 aucun).
 function after(s, f, win, lose, down, guard) {
   const nl = getNpc(s, lose >= 0 ? lose : f.b, B), x = realX(nl.gridX), y = nl.gridY, tw = win < 0 ? -1 : win === f.a ? f.ta : f.tb;
   warm(s, f.ta, f.tb, win < 0 ? FRAY.part : down ? FRAY.down : FRAY.cold, WHY.fray);
-  if (win >= 0) { remember(s, 'beat', win, lose, { x, y, noWit: !f.seen }); favor(s, win, lose, -3); }
+  if (win >= 0) { remember(s, 'beat', win, lose, { x, y, noWit: !f.seen }); favor(s, lose, win, -3); }
   sway(s, f.a, 'brawl', { victim: f.b, town: f.town });
   const lvl = guard >= 0 && f.town >= 0 ? npcSentence(s, f.a, 'brawl', f.town, guard) : 0;
-  const t = birth(s, 'fray', { at: f.town, x, y, lv: down || lvl ? 2 : 1, a: [f.ta, f.tb, f.town >= 0 ? 0 : 2, tw, lvl ? 1 : 0], u: `fr:${s.day}:${Math.min(f.ta, f.tb)}:${Math.max(f.ta, f.tb)}` });
+  const t = birth(s, 'fray', { at: f.town, x, y, lv: down || lvl ? 1 : 0, a: [f.ta, f.tb, f.town >= 0 ? 0 : 2, tw, lvl ? 1 : 0], u: `fr:${s.day}:${Math.min(f.ta, f.tb)}:${Math.max(f.ta, f.tb)}` });
   give(s, f.a, t.i); give(s, f.b, t.i); // chacun rapporte l'affaire chez lui (tid_carry.js)
   s.events.push({ t: 'fray', k: 'end', a: f.a, b: f.b, ta: f.ta, tb: f.tb, win, lose, down: down ? 1 : 0, lvl, town: f.town, far: f.seen ? 0 : 1, x, y, tick: s.tick });
 }
 function finish(s, f, why, by = -1) {
   const S = st(s), k = S.L.indexOf(f); if (k >= 0) S.L.splice(k, 1);
-  for (const i of [f.a, f.b]) if (s.react && s.react[i] && s.react[i].act === 'fray') delete s.react[i];
+  for (const i of [f.a, f.b, f.g]) if (s.react && s.react[i] && s.react[i].act === 'fray') delete s.react[i];
   if (why === 'off') return;
   const win = why !== 'won' && f.ha === f.hb ? -1 : f.hb >= f.ha ? f.a : f.b, lose = win < 0 ? -1 : win === f.a ? f.b : f.a, down = why === 'won' && ((f.h >>> 9) & 1) === 1;
-  if (why === 'won') { utter(s, lose, win, jeer(s, 'yield', f.ta, f.tb, f.h >>> 5), { vol: 2, once: 1 }); utter(s, win, lose, jeer(s, 'won', win === f.a ? f.ta : f.tb, win === f.a ? f.tb : f.ta, f.h >>> 6), { vol: 2, once: 1, wait: 10 }); }
+  if (why === 'won') { utter(s, lose, win, jeer(s, 'yield', win === f.a ? f.ta : f.tb, win === f.a ? f.tb : f.ta, f.h >>> 5), { vol: 2, once: 1 }); utter(s, win, lose, jeer(s, 'won', win === f.a ? f.ta : f.tb, win === f.a ? f.tb : f.ta, f.h >>> 6), { vol: 2, once: 1, wait: 10 }); }
   if (down && knockOut(s, lose, win, 0)) s.ext[lose].ko = s.tick + FRAY.ko; // sonné : il se relève en quelques secondes
   after(s, f, win, lose, down, why === 'guard' ? by : -1);
 }
 
+const on = (s, i) => !!(s.react && s.react[i] && s.react[i].act === 'fray');
 // À chaque pas (npc_spat.stepSpats.fray) : rien à faire tant qu'aucune rixe ne se joue sous les yeux du héros.
 export function stepFray(s) {
   const S = s.wt && s.wt.fry; if (!S || !S.L.length) return 0;
   for (let k = S.L.length - 1; k >= 0; k--) {
-    const f = S.L[k]; if (s.tick < f.at) continue; f.at = s.tick + FRAY.beat;
+    const f = S.L[k]; if (!on(s, f.a) || !on(s, f.b)) { finish(s, f, 'off'); continue; } // un danger les a séparés (npc_react)
+    if (s.tick < f.at) continue; f.at = s.tick + FRAY.beat;
     const na = getNpc(s, f.a, A), nb = getNpc(s, f.b, B);
     if (s.combat || !up(na) || !up(nb) || s.tick - f.t0 > FRAY.long) { finish(s, f, 'off'); continue; }
-    if (f.g === -2) f.g = f.town >= 0 ? watchNear(s, f.a, f.town, FRAY.see) : -1; // le garde du bourg qui les voit (une passe, une fois)
+    if (f.g === -2) { f.g = f.town >= 0 ? watchNear(s, f.a, f.town, FRAY.see) : -1; if (f.g >= 0) { if (s.react[f.g] || held(s, f.g) || (s.wd && s.wd.up[f.g] !== undefined)) f.g = -1; else s.react[f.g] = { act: 'fray', tg: f.a, t: f.t0 + FRAY.long + 40 }; } } // le garde du bourg qui les voit (une passe, une fois) lâche sa ronde ; celui du rempart reste à son poste
+    if (f.g >= 0 && !on(s, f.g)) f.g = -1;
     if (f.g >= 0) {
-      const g = getNpc(s, f.g, G); if (!up(g)) f.g = -1;
+      const g = getNpc(s, f.g, G); if (!up(g)) { delete s.react[f.g]; f.g = -1; }
       else if (cheb(g, na) <= 2) { s.events.push({ t: 'fray', k: 'part', by: f.g, a: f.a, b: f.b, town: f.town, tick: s.tick }); utter(s, f.g, f.a, jeer(s, 'guard', f.ta, f.tb, f.h >>> 8), { vol: 3, once: 1 }); finish(s, f, 'guard', f.g); continue; }
       else { strike.toward(s, f.g, g, realX(na.gridX), na.gridY); strike.toward(s, f.g, getNpc(s, f.g, G), realX(na.gridX), na.gridY); }
     }

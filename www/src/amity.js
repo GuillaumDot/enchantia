@@ -3,7 +3,8 @@
 // marchés), puis tout ce qui arrive la fait bouger : charrettes qui commercent, octroi trop lourd, rixes, émissaires, pactes, arrêts
 // du roi. Elle revient lentement vers son fond (amity_cause.aimOf). Ici : l'état sauvé (s.w.dpl), la lecture, et `warm`, seul point d'écriture.
 // État : { d: jour traité, r: [entente par paire], v: { paire: échanges récents (dizaines de cuivres) }, y: { paire: dernière cause },
-// p: [[a, b, genre, fin]] pactes, x: [[qui ferme, à qui, jour]] portes fermées, m: [missions], c: [bourg, fin, genre] charte du roi }.
+// p: [[a, b, genre, fin]] pactes, x: [[qui ferme, à qui, jour]] portes fermées, m: [missions], c: [bourg, fin, genre] charte du roi,
+// q: { paire: jour du dernier refus }, t: { paire: cuivres échangés aujourd'hui }, h: { paire: octroi lourd levé aujourd'hui } }.
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { hash2D } from './state.js';
 import { worldOf } from './climate.js';

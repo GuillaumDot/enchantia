@@ -82,7 +82,7 @@ function trade(s, c, T, U) {
 }
 
 function depart(s, c, key) { // au bourg (ou au carrefour) : choisir la destination la plus profitable, troquer, repartir
-  const T = stockTown(key), all = towns(key, T ? null : (c.d > 0 ? ROADS[c.r].a : ROADS[c.r].b)), open = all.filter((o) => !roadShut(s, o[0][0]) && !(stepCarts.ban && stepCarts.ban(s, c, o[1], T))), opts = open.length ? open : all; // les axes barrés, on les contourne tant qu'il reste une autre route
+  const T = stockTown(key), all = towns(key, T ? null : (c.d > 0 ? ROADS[c.r].a : ROADS[c.r].b)), free = all.filter((o) => !roadShut(s, o[0][0])), open = free.filter((o) => !(stepCarts.ban && stepCarts.ban(s, c, o[1]))), opts = open.length ? open : free.length ? free : all; // les axes barrés, on les contourne tant qu'il reste une autre route
   if (!opts.length) { turnBack(s, c); return; } // cul-de-sac : demi-tour en boucle
   if (T && T.id === c.own && c.c < CARTER.wage * 5) { const t = townOf(s, T.id), adv = Math.min(30, Math.max(0, Math.floor(t.c - 40))); t.c -= adv; c.c += adv; } // son bourg réarme la bourse d'un attelage à sec
   let best = opts[(c.id + s.day) % opts.length], bm = 0;

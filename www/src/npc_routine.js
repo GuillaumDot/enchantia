@@ -145,6 +145,7 @@ export function stepNpcRoutines(s) {
     if (Math.abs(realX(n.gridX) - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
     const ov = reactOf(s, i) || haulOf(s, i); // réaction en cours (npc_react.js) : à l'abri / veillée remplacent l'emploi du temps, le combat le suspend
     if (ov && (ov.act === 'engage' || ov.act === 'hail' || ov.act === 'fray')) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; } // hélé par un brigand, ou qui hèle : on reste sur place (hail_npc.js)
+    if (e && e.ko > s.tick) { if (!(n.bitFlags & FL.ASLEEP)) setNpc(s, i, { bitFlags: n.bitFlags | FL.ASLEEP }); if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; } // assommé (afflict.js) : il reste à terre jusqu'à son réveil
     const r = rtOf(s, i, n); r.kind = wardKind(s, i, n, r.base); // quart du guet, sentinelle, veilleur de la nuit (ward.js)
     const ral = s.wd && s.wd.rally[i] && s.wd.rally[i].t > s.tick, a0 = ov ? ov.act : ral ? 'rally' : scheduleAct(r.kind, s.minute, i, s.seed | 0, s.weather | 0);
     const a1 = !ov && s.minute >= 1020 && (a0 === 'social' || a0 === 'play' || a0 === 'work') && (r.kind === 'civil' || r.kind === 'child') && stepNpcRoutines.dread && e && stepNpcRoutines.dread(s, e.town) ? 'shelter' : a0; // une bête a tué l'un des leurs : on rentre dès 17 h (news.dreadOf)

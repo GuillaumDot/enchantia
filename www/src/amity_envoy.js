@@ -3,7 +3,7 @@
 // ou repart bredouille, puis rentre rendre compte. Il porte de vrais cuivres (viatique, présent de paix) : détroussé ou tué en
 // chemin, la mission est perdue et l'entente s'en ressent. Le héros peut porter le message à sa place (amity_talk.js).
 // Mission sauvée (s.w.dpl.m) : [émissaire, son entityId, bourg d'envoi, bourg visé, genre 1 commerce | 2 entraide | 4 paix, jour,
-// phase 0 aller | 1 retour (oui) | 2 retour (non), présent]. Le but et ses verbes (cerveau commun) relisent cette liste.
+// phase 0 aller | 1 retour (oui) | 2 retour (non) | 3 retour (pas reçu), présent qu'il porte encore, 1 si le héros s'en est chargé]. Le but et ses verbes (cerveau commun) relisent cette liste.
 import { MATH_CAPS } from './data_world.js';
 import { SETTLEMENTS } from './settlement.js';
 import { getNpc, setNpc, hash2D } from './state.js';
@@ -38,7 +38,7 @@ function pick(s, from) {
   for (let z = 0; z < n0; z++) {
     const i = (z + off) % n0, e = s.ext[i]; if (!e || e.town !== from || i === s.playerIdx || e.follow || e.cart !== undefined || e.unit !== undefined || e.guet || e.site !== undefined) continue;
     if (/^(mayor|king|consort|prince|guard|beggar)$/.test(e.job || '')) continue;
-    const n = getNpc(s, i, N), a = n.ageLife & 7; if (!(n.bitFlags & FL.CIVIL) || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.PRISON | FL.HOSTILE | FL.BEAST) || a < 3 || a > 5 || n.hp < n.maxHp * 0.7) continue;
+    const n = getNpc(s, i, N), a = n.ageLife & 7; if (!(n.bitFlags & FL.CIVIL) || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.PRISON | FL.HOSTILE | FL.BEAST | FL.EMPLOYEE) || a < 3 || a > 5 || n.hp < n.maxHp * 0.7) continue;
     return i;
   }
   return -1;
@@ -49,7 +49,7 @@ export function send(s, from, to, kind, by = -1) {
   const i = by >= 0 ? by : pick(s, from); if (i < 0 || missionOf(s, i)) return null;
   const t = s.w.eco && s.w.eco.t[from], gift = kind === 4 && t ? townWage(s, from, Math.min(ENVOY.gift, Math.max(0, Math.floor(t.c * 0.04)))) : 0, purse = by >= 0 ? 0 : townWage(s, from, ENVOY.purse);
   const n = getNpc(s, i, N); setNpc(s, i, { copper: (n.copper | 0) + gift + purse });
-  const v = [i, n.entityId, from, to, kind, s.day, 0, gift]; D.m = D.m.concat([v]);
+  const v = [i, n.entityId, from, to, kind, s.day, 0, gift]; if (by >= 0) v.push(1); D.m = D.m.concat([v]);
   s.events.push({ t: 'envoy', k: 'out', idx: i, from, to, kind, town: from, tick: s.tick });
   return v;
 }
@@ -71,7 +71,8 @@ export function route(s, i, m, st, now, n, e, near) {
   if (bd > 6 && P.length) { m.rq = -1; return 0; } // écarté de la route : chemin refait à la minute suivante
   if (k * 2 >= P.length - 2) return R.reach(s, i, m, st.x, st.y, r);
   if (!near) { k++; while (k * 2 < P.length - 2 && solidAt(s, P[k * 2], P[k * 2 + 1])) k++; setNpc(s, i, { gridX: P[k * 2], gridY: P[k * 2 + 1] }); m.rk = k; m.tx = st.x; m.ty = st.y; m.tr = r; return 0; }
-  const j = Math.min(P.length / 2 - 1, k + 8); m.rk = k; return R.reach(s, i, m, P[j * 2], P[j * 2 + 1], 1) < 0 ? -1 : 0;
+  const j = Math.min(P.length / 2 - 1, k + 8); if (k > (m.rk | 0)) m.wait = 0; m.rk = k; // il avance : la patience du verbe repart de zéro
+  return R.reach(s, i, m, P[j * 2], P[j * 2 + 1], 1) < 0 ? -1 : 0;
 }
 // Verbe : devant le maire visé, il dit ce qui l'amène ; le maire répond (amity_rule.answerOf), et l'on signe ou l'on se quitte.
 export function parley(s, i, m, st, now, n, e, near) {
@@ -85,7 +86,7 @@ export function parley(s, i, m, st, now, n, e, near) {
 // L'entretien a eu lieu : oui ou non, le présent change de main, l'entente et les pactes suivent (amity_rule.settle), et il rentre.
 export function heard(s, v, i, j, ok) {
   const gift = Math.min(v[7] | 0, getNpc(s, i, N).copper | 0);
-  if (ok && gift > 0) { setNpc(s, i, { copper: (getNpc(s, i, N).copper | 0) - gift }); townPay(s, v[3], gift); v[7] = 0; s.events.push({ t: 'hand', idx: i, from: i, to: j, key: 'copper', tick: s.tick }); }
+  if (ok && gift > 0) { setNpc(s, i, { copper: (getNpc(s, i, N).copper | 0) - gift }); townPay(s, v[3], gift); v[7] = v[8] ? v[7] - gift : 0; s.events.push({ t: 'hand', idx: i, from: i, to: j, key: 'copper', tick: s.tick }); }
   else if (ok) s.events.push({ t: 'hand', idx: i, from: i, to: j, tick: s.tick });
   settle(s, v[2], v[3], v[4], ok, { carry: i, gift });
   v[6] = ok ? 1 : 2; v[5] = s.day;
@@ -97,9 +98,13 @@ export function report(s, i, m, st, now, n, e, near) {
   if (j >= 0) { const [x, y] = R.spot(s, j), g = R.reach(s, i, m, x, y, 1); if (g <= 0) return g; m.tg = j; if (!m.said) { m.said = 1; const L = envoyLines(s, v, v[6] === 1, 1); cross.say(s, i, j, { k: 'envoy', line: L[0], reply: L[1] }); } if (R.busy(m, now, 4)) return 0; }
   close(s, v, i); return 1;
 }
+// Ce qui reste du présent retourne à la caisse du bourg qui l'a envoyé.
+function refund(s, v, i) { const back = Math.min(v[7] | 0, getNpc(s, i, N).copper | 0); if (back > 0) { setNpc(s, i, { copper: (getNpc(s, i, N).copper | 0) - back }); townPay(s, v[2], back); v[7] -= back; } }
+// Rend ce qu'il manque du présent confié au héros (0 : le compte y est) ; il manque des cuivres, c'est un vol.
 export function close(s, v, i) {
-  const back = Math.min(v[7] | 0, getNpc(s, i, N).copper | 0); if (back > 0) { setNpc(s, i, { copper: (getNpc(s, i, N).copper | 0) - back }); townPay(s, v[2], back); }
+  refund(s, v, i); const miss = v[8] ? v[7] | 0 : 0; if (miss > 0) betray(s, v);
   drop(s, v); s.events.push({ t: 'envoy', k: 'back', idx: i, from: v[2], to: v[3], kind: v[4], ok: v[6] === 1 ? 1 : 0, town: v[2], tick: s.tick });
+  return miss;
 }
 
 // Le héros n'a pas tenu parole : le message n'est pas arrivé, ou la réponse n'est jamais revenue. Le maire lui en veut ; s'il a gardé le présent, c'est un vol.
@@ -115,11 +120,12 @@ export function envoysStep(s) {
   const D = s.w && s.w.dpl; if (!D || !D.m.length) return 0; let n = 0;
   for (const v of [...D.m]) {
     const hero = v[0] === s.playerIdx, late = s.day - v[5] > ENVOY.days;
-    if (!okEnvoy(s, v)) { drop(s, v); n++; if (!v[6]) warm(s, v[2], v[3], ENVOY.lost, WHY.lost); s.events.push({ t: 'envoy', k: 'lost', idx: v[0], from: v[2], to: v[3], kind: v[4], town: v[2], tick: s.tick }); continue; }
-    const e = s.ext[v[0]] || {}, held = !hero && (e.follow || getNpc(s, v[0], J).bitFlags & FL.PRISON);
+    if (!okEnvoy(s, v)) { drop(s, v); n++; if (!v[6]) warm(s, v[2], v[3], ENVOY.lost, WHY.lost); s.events.push({ t: 'envoy', k: 'lost', idx: v[0], from: v[2], to: v[3], kind: v[4], ph: v[6], town: v[2], tick: s.tick }); continue; }
+    const e = s.ext[v[0]] || {}, held = !hero && (e.follow || e.cart !== undefined || getNpc(s, v[0], J).bitFlags & (FL.PRISON | FL.EMPLOYEE));
+    if (hero && !v[8]) { close(s, v, v[0]); n++; continue; } // le joueur a repris la vie d'un émissaire : il n'a rien promis, le présent rentre à la caisse
     if (!late && !held) continue;
-    if (!v[6] && !hero && !held) { v[6] = 2; v[5] = s.day; continue; } // il n'a pas été reçu : il rentre bredouille
-    drop(s, v); n++; if (hero) betray(s, v); s.events.push({ t: 'envoy', k: 'dropped', idx: v[0], from: v[2], to: v[3], kind: v[4], town: v[2], tick: s.tick });
+    if (!v[6] && !hero && !held) { v[6] = 3; v[5] = s.day; continue; } // il n'a pas été reçu : il rentre bredouille
+    n++; if (!hero) refund(s, v, v[0]); else betray(s, v); drop(s, v); s.events.push({ t: 'envoy', k: 'dropped', idx: v[0], from: v[2], to: v[3], kind: v[4], town: v[2], tick: s.tick });
   }
   return n;
 }

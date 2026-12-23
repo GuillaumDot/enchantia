@@ -31,23 +31,24 @@ export function dueOf(s, own, at) {
   const v = tie(s, own, at); return Math.max(0, Math.min(2, tollOf(s, at) + (v <= AMITY.cold ? 1 : v >= AMITY.bond ? -1 : 0)));
 }
 
-// caravan.depart : la charrette c ne va pas troquer au bourg U si les portes sont fermées entre U et les siens, ou entre U et le bourg T d'où elle part.
-export function ban(s, c, U, T) { return banned(s, c.own, U.id) || (!!T && banned(s, T.id, U.id)); }
+// caravan.depart : la charrette c ne va pas troquer au bourg U si les portes sont fermées entre U et les siens. Les rouliers des autres
+// bourgs passent toujours, et l'on rentre toujours chez soi : un bourg au bout d'une seule route n'est jamais coupé du monde.
+export const ban = (s, c, U) => c.own !== U.id && banned(s, c.own, U.id);
 // caravan.depart : poids de la route de T vers U dans le choix du roulier.
 export function bias(s, c, T, U) {
   const p = pactOf(s, T.id, U.id), v = tie(s, T.id, U.id), u = townOf(s, U.id);
   return (p && p[2] < 3 ? TOLL.pact : 1) * (p && p[2] === 2 && u && u.want >= 2 ? TOLL.need : 1) * (v <= AMITY.feud ? TOLL.feud : v <= AMITY.cold ? TOLL.cold : 1);
 }
 // caravan.trade : la charrette c vient de vendre pour `sold` et d'acheter pour `paid` au bourg T, avant de partir vers U. Le registre
-// du jour note qui a commercé avec qui (transitoire, versé au registre sauvé chaque soir), puis T lève son octroi sur la bourse.
+// du jour (s.w.dpl.t, sauvé : une partie coupée à midi ne perd rien) note qui a commercé avec qui, versé au registre chaque soir ; puis T lève son octroi sur la bourse.
 export function dealt(s, c, T, U, sold, paid) {
   const v = sold + paid; if (!(v > 0)) return v;
-  const wt = transientOf(s), A = wt.amv || (wt.amv = {}), own = c.own, home = SETTLEMENTS[own] && SETTLEMENTS[own].r > 0;
-  if (sold > 0 && home && own !== T.id) { const p = pairOf(own, T.id); A[p] = (A[p] || 0) + sold; }
-  if (paid > 0 && U && U.id !== T.id) { const p = pairOf(T.id, U.id); A[p] = (A[p] || 0) + paid; }
+  const D = tiesOf(s), A = D.t || (D.t = {}), own = c.own, home = SETTLEMENTS[own] && SETTLEMENTS[own].r > 0;
+  if (sold > 0 && home && own !== T.id) { const p = pairOf(own, T.id); A[p] = Math.round((A[p] || 0) + sold); }
+  if (paid > 0 && U && U.id !== T.id) { const p = pairOf(T.id, U.id); A[p] = Math.round((A[p] || 0) + paid); }
   const lvl = home ? dueOf(s, own, T.id) : 0, t = lvl ? townOf(s, T.id) : null, due = t ? Math.min(Math.round(v * TOLL.rate[lvl]), Math.max(0, Math.floor(c.c) - TOLL.keep)) : 0;
   if (due > 0) {
-    c.c -= due; t.c += due; if (lvl > 1) (wt.amt || (wt.amt = {}))[pairOf(own, T.id)] = 1;
+    c.c -= due; t.c += due; if (lvl > 1) (D.h || (D.h = {}))[pairOf(own, T.id)] = 1;
     const h = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null;
     if (h && Math.abs(c.x - h.gridX) < TOLL.see && Math.abs(c.y - h.gridY) < TOLL.see) s.events.push({ t: 'toll', id: c.id, town: T.id, from: own, c: due, lvl, x: c.x, y: c.y, tick: s.tick });
   }
@@ -57,7 +58,7 @@ export function dealt(s, c, T, U, sold, paid) {
 // Le soir (amity_tick.amityDay) : le registre du jour entre au registre sauvé (qui s'oublie de 15 % par jour), et l'entente suit.
 // Rend le nombre d'ententes touchées.
 export function tradeDay(s) {
-  const D = tiesOf(s), wt = transientOf(s), A = wt.amv || {}, H = wt.amt || {}; let n = 0;
+  const D = tiesOf(s), A = D.t || {}, H = D.h || {}; let n = 0;
   for (const p in D.v) { const v = Math.floor(D.v[p] * TOLL.fade); if (v > 0) D.v[p] = v; else delete D.v[p]; }
   for (const p in A) {
     const [a, b] = pairOf.ends(+p), vol = A[p], v = Math.min(999, (D.v[p] | 0) + Math.round(vol / 10)); if (v > 0) D.v[p] = v;
@@ -69,6 +70,6 @@ export function tradeDay(s) {
     const t = townOf(s, a); if (!t || t.want < TOLL.hungry) continue;
     for (const b of nearOf(a)) { const u = townOf(s, b); if (u && u.g[0] > (u.pop | 0) * 3 && !(A[pairOf(a, b)] > 0)) { warm(s, a, b, -1, WHY.envy, { min: -TOLL.cap }); n++; } }
   }
-  wt.amv = {}; wt.amt = {};
+  delete D.t; delete D.h;
   return n;
 }

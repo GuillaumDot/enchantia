@@ -48,4 +48,6 @@ console.log('\nPaires qui ont une histoire (entente, cause, commerce du jour en 
 for (let p = 0; p < D.r.length; p++) { const v = D.r[p] | 0, vol = (D.v[p] | 0) * 10; if (!v && !vol) continue; const [a, b] = A.pairOf.ends(p); console.log(`  ${R.placeName(a).padEnd(18)} ${R.placeName(b).padEnd(18)} ${f(v, 4)}  ${A.TIE_FR[A.rankOf(v)].padEnd(16)} ${(L.WHY_FR[D.y[p]] || '').padEnd(44)} ${f(vol, 5)}`); }
 console.log('\nPactes :', JSON.stringify(D.p), ' portes fermées :', JSON.stringify(D.x), ' charte :', JSON.stringify(D.c || null), ' missions :', JSON.stringify(D.m));
 console.log('Événements :', Object.keys(seen).sort().map((k) => `${k} ${seen[k]}`).join(', ') || 'aucun', `| octroi vu par le voyageur : ${toll} c`);
-console.log('Contrôle :', A.amityCheck(s));
+const nv = s.w.nv || { L: [] }, K = {}; for (const x of nv.L) { const q = K[x.k] || (K[x.k] = [0, 0, 0]); q[0]++; q[1] += JSON.stringify(x).length; q[2] += Object.keys(x.kn).length; }
+console.log(`Nouvelles (s.w.nv ${JSON.stringify(nv).length} octets, dont lettres ${JSON.stringify(nv.p || []).length}, gazettes ${JSON.stringify([nv.g, nv.gp]).length}) :`, Object.entries(K).sort((x, y) => y[1][1] - x[1][1]).map(([k, q]) => `${k} ${q[0]} (${q[1]} o, ${(q[2] / q[0]).toFixed(1)} lieux)`).join(', '));
+console.log('Contrôle :', A.amityCheck(s) || 'sain');
