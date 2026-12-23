@@ -35,7 +35,7 @@ function def(F, name) { // fiche d'un clip : durée, boucle, morceaux, fondus, �
   if (I) D = { name, d: I.d, loop: I.loop, hold: I.hold, mask: I.parts, ev: foleyEv(I.ev, name, I.src && I.src.mir), src: I.src, clip: {}, lib: true };
   else if (g) { const P = splitParts(g); D = { name, d: g.duration, loop: LOOPS.test(name), hold: HOLDS.test(name), mask: P, ev: foleyEv([], name), src: NONE, clip: P, lib: false }; }
   else D = null;
-  if (D) { const f = fadeOf(name, D.src), h = D.ev.find((v) => v[1] === 'hit'); D.in = f[0]; D.out = f[1]; D.rate = D.src.rate || 1; D.tier = (D.loop || D.hold) && !D.src.tr ? 1 : 2; D.pose = poseOf(name); D.hit = h ? h[0] : -1; }
+  if (D) { const f = fadeOf(name, D.src), h = D.ev.find((v) => v[1] === 'hit'); D.in = f[0]; D.out = f[1]; D.rate = D.src.rate || 1; D.tier = (D.loop || D.hold) && !D.src.tr ? 1 : 2; D.pose = poseOf(name); D.hit = h ? h[0] : -1; D.free = !!I && D.tier === 2 && D.hit < 0 && !D.src.tr && !D.src.next && !REACT.test(name) && libInfo.legs(name) < 0.42; } // free : un geste du haut du corps (saluer, héler, dégainer) ; en marche, les jambes continuent de marcher
   F.defs.set(name, D); return D;
 }
 function part(F, D, p) { return D.mask[p] ? D.clip[p] || (D.clip[p] = libPart(D.name, p, F.rest)) : null; }
@@ -50,6 +50,7 @@ function enter(F, D, tier, dirn, rate, T) { // nouvelle entrée : les autres du 
   F.ents.push(e); if (tier === 1) F.stance = e; else F.act = e;
   return e;
 }
+const wOf = (e, p, m) => (p === 'lo' && e.D.free ? e.w * (1 - m) : e.w); // m : part de marche
 const on = (e, p) => e.D.mask[p] && !(e.nolo && p === 'lo'); // un geste pris assis ou à genoux laisse les jambes à la tenue
 function finish(F, e) { // ce qu'un geste de passage laisse derrière lui : la nouvelle tenue (ou plus de tenue), la nouvelle posture
   const th = e.then; e.then = null; if (!th) return;
@@ -65,7 +66,7 @@ function stand(F, walking) { // « idle » ou « walk » : on quitte la tenue en
   if (pend && pend.stance === null) return F.act;
   if (F.u && F.u.seat && settling(F)) { const a = F.act; a.dirn = -1; a.re = null; a.then = { stance: null }; a.lock = true; return a; } // assis à moitié : il se redresse par le même geste
   if (pend && pend.stance) { F.act.then = { stance: null }; return F.act; }
-  if (walking && F.act && !F.act.out && !F.act.then && !F.act.lock && on(F.act, 'lo')) leave(F.act, 0.22); // il repart : le geste en cours lui rend ses jambes
+  if (walking && F.act && !F.act.out && !F.act.then && !F.act.lock && !F.act.D.free && on(F.act, 'lo')) leave(F.act, 0.22); // il repart : le geste en cours lui rend ses jambes
   if (!cur || (walking && !cur.D.mask.lo && KEEP_WALK.test(cur.D.name.split('@')[0]))) return cur;
   const tr = transition(cur.D.pose, POSTURE[F.lc.post], F.has, F.u);
   if (tr) { const T = def(F, tr[0]), a = enter(F, T, 2, tr[1], tr[2] * (walking ? 1.25 : 1), T.in); a.then = { stance: null }; a.lock = true; return a; }
@@ -157,12 +158,12 @@ export function flowStep(F, L, u, dt, mesh) {
     if (D.ev.length && F.onEvent && e.dirn > 0) for (const ev of D.ev) if (t0 < ev[0] && e.t >= ev[0]) F.onEvent(ev[1], e, mesh);
     if (e.tier === 2 && !e.out && (e.dirn > 0 ? D.d - e.t : e.t) / (e.rate * warpK(e.t, e.W)) <= D.out * 0.85) { if (e.then) finish(F, e); leave(e, D.out); if (e.re) { F.pend = e.re; e.re = null; } } // s'efface avant sa dernière pose ; un passage plus court que son fondu d'entrée laisse quand même sa tenue (ou son absence)
     if (e.life > 0 && !e.out && (e.life -= de) <= 0) stand(F, false); // tenue à durée comptée : on se relève
-    for (const p of PARTS) if (on(e, p)) (e.tier === 2 ? A : S)[p] += e.w;
+    for (const p of PARTS) if (on(e, p)) (e.tier === 2 ? A : S)[p] += wOf(e, p, lc.m);
   }
   if (F.pend) { const r = F.pend; F.pend = null; flowPlay(F, F.u || u, r[0], r[1], r[2]); } // debout : le geste attendu part (relevé puis frappe, détour par la pose debout)
   for (const e of F.ents) for (const p of PARTS) {
-    const c = on(e, p) && part(F, e.D, p); if (!c) continue;
-    use(L, c, e.tier === 2 ? e.w / Math.max(1, A[p]) : (e.w / Math.max(1, S[p])) * (1 - Math.min(1, A[p])), e.t, fr);
+    const c = on(e, p) && part(F, e.D, p), w = c ? wOf(e, p, lc.m) : 0; if (!(w > 0)) continue;
+    use(L, c, e.tier === 2 ? w / Math.max(1, A[p]) : (w / Math.max(1, S[p])) * (1 - Math.min(1, A[p])), e.t, fr);
   }
   const g = u.guard && def(F, u.guard) ? u.guard : null; // la garde de son arme, tournée vers ce qui menace (fight_fx.js) : on passe de l'une à l'autre en fondu
   if (g !== lc.g1) { lc.g0 = lc.g1; lc.g1 = g; lc.gf = 0; } lc.gf = Math.min(1, (lc.gf || 0) + dt / (u.guardT || 0.2));
@@ -181,7 +182,7 @@ export function flowStep(F, L, u, dt, mesh) {
     else if (r.on) { r.a.stop(); r.on = false; }
   }
   // ce que lisent les retouches (human_pose.js), la cape et la marche automatique (anim3d.js)
-  const st = stanceOf(F), a = F.act && !F.act.out ? F.act : null, low = a && on(a, 'lo') ? a : st && st.D.mask.lo ? st : null, moving = lc.m > 0.5;
+  const st = stanceOf(F), a = F.act && !F.act.out ? F.act : null, moving = lc.m > 0.5, low = a && on(a, 'lo') && !(moving && a.D.free) ? a : st && st.D.mask.lo ? st : null;
   F.fu = low ? low.D.name : lc.post ? POSTURE[lc.post] : moving ? 'walk' : null; F.lo = moving && !lc.post ? 'walk_cycle' : 'idle';
   F.busy = a ? (a.dirn > 0 ? a.D.d - a.t : a.t) / (a.rate * warpK(a.t, a.W)) + ((a.then && a.then.life) || 0) : st && st.life > 0 ? st.life : 0; u.lock = !!(a && a.lock);
 }
