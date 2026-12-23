@@ -89,7 +89,9 @@ export function doDeal(s, d) {
   if (d.v === 'sell') {
     const c = d.c, py = getNpc(s, y, A).copper | 0; if (py < c) return false;
     setNpc(s, y, { copper: py - c }); setNpc(s, x, { copper: (getNpc(s, x, B).copper | 0) + c });
-    move(s, x, y, k, n); ev(s, x === s.playerIdx || y === s.playerIdx ? { t: 'coin', idx: x === s.playerIdx ? y : x } : { t: 'npc_trade', idx: x, from: y, c, item: k, n });
+    move(s, x, y, k, n); const P = s.playerIdx, i = x === P ? y : x;
+    if (x === P || y === P) { ev(s, { t: 'coin', idx: i }); ev(s, { t: 'hand', idx: i, from: x, to: y, k: x === P ? 'sell' : 'buy', key: k, pay: 1 }); } // avec le héros : de la main à la main (duo_fx.js)
+    else ev(s, { t: 'npc_trade', idx: x, from: y, c, item: k, n });
   } else if (d.v === 'swap') {
     if (!((inv(s, y)[d.k2] | 0) >= d.n2)) return false;
     move(s, x, y, k, n); move(s, y, x, d.k2, d.n2); ev(s, { t: 'barter', a: x, b: y, give: k, gn: n, take: d.k2, tn: d.n2 });
