@@ -25,7 +25,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, J = {};
 export const DUR = Object.freeze({ chop: 10, gather: 6, mine: 14, fish: 18, drink: 2, butcher: 8, buy: 4, sell: 4, order: 30, heal: 10, nurse: 12, learn: 60, pray: 30, eat: 4, alms: 2, beg: 6, take: 5, turn: 5, wait: 30, deadwood: 5, use: 30 });
 const KIND = { chop: 'tree', gather: 'bush', mine: 'ore', fish: 'water', drink: 'water', deadwood: 'tree' };
 const cheb = (n, x, y) => Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y));
-const gesture = (s, i, kind, o, sub, x, y) => s.events.push({ t: 'npc_act', idx: i, kind, o, sub, x, y, tick: s.tick });
+const gesture = (s, i, kind, o, sub, x, y) => { const h = s.rt && s.rt[i] && s.rt[i].halt; if (!h || h.t <= s.tick) s.events.push({ t: 'npc_act', idx: i, kind, o, sub, x, y, tick: s.tick }); }; // en halte avec quelqu'un (npc_halt.js) : son geste attend
 
 // Ressource de nature k la plus proche de (x, y) à r cases (spirale) : [x, y] ou null. Le minerai se prend aussi sur la roche nue.
 // want : le buisson doit pouvoir donner cette cueillette (baies, champignons, miel… selon le pays, useEnv.gives).
@@ -42,7 +42,7 @@ function findKind(s, x, y, k, r = 14, want = '') {
 // Aller à (x, y) à r cases : près du héros la routine marche (m.tx, m.ty lus par drive), au loin une minute de marche résumée.
 function reach(s, i, m, x, y, r) {
   const n = getNpc(s, i, N); if (cheb(n, x, y) <= r) { m.wait = 0; return 1; }
-  if (inBubble(s, n)) { m.tx = x; m.ty = y; m.tr = r; return ++m.wait > 240 ? -1 : 0; } // plus de 4 h sans y arriver : on renonce
+  if (inBubble(s, n)) { m.tx = x; m.ty = y; m.tr = r; return (m.wait = (m.wait | 0) + 1) > 240 ? -1 : 0; } // plus de 4 h sans y arriver : on renonce
   m.tx = x; m.ty = y; m.tr = r; return farStep(s, i, m, x, y, r);
 }
 // Où trouver l'habitant j : sa case, ou le seuil de sa maison s'il est rentré (on frappe à la porte : il sort sur le pas).

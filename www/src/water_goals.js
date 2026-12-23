@@ -13,7 +13,7 @@ import { tradeOf } from './livelihood.js';
 import { barnOf, RATION } from './fodder.js';
 import { catchIll } from './body.js';
 import { useEnv } from './interact_env.js';
-import { freeNear } from './mind_go.js';
+import { freeNear } from './mind_go.js'; import { occupantAt } from './collide.js'; import { canYield } from './crowd.js';
 import { runStep } from './mind_verbs.js';
 import { chooseGoal } from './mind_goals.js';
 import { mindLine } from './mind.js';
@@ -93,6 +93,7 @@ function well(s, i, m, st, now, n, e, near) { // aller au puits (ou à l'eau viv
     const src = sourceFor(s, n.gridX, n.gridY, WELL.reach, st.n || 1) || (e.home ? sourceFor(s, e.home[0], e.home[1], WELL.reach, st.n || 1) : null); if (!src) return -1;
     m.c = [src.x, src.y]; m.wk = src.k === 'well' ? src.w.id + 1 : 0; m.a = freeNear(s, src.x, src.y, 2, n.gridX, n.gridY); if (!m.a) return -1;
   }
+  if (m.wait > 3 && canYield.atPost(s, occupantAt(s, m.a[0], m.a[1], i))) m.a = freeNear.open(s, m.c[0], m.c[1], 1, n.gridX, n.gridY, i) || m.a; // quelqu'un s'y tient à son poste : l'autre côté du puits
   const g = R.reach(s, i, m, m.a[0], m.a[1], 0); if (g <= 0) return g;
   if (near && R.beat(m, now)) R.gesture(s, i, 'env', m.wk ? 'crank' : 'drink', m.wk ? 'well' : 'water', m.c[0], m.c[1]); // la manivelle du treuil, ou à genoux à l'eau
   if (R.busy(m, now, m.wk ? WGO.draw : WGO.dip)) return 0;

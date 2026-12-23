@@ -81,7 +81,7 @@ export function stepHandItem(s, i, m, R, a, ok, d2, dt) {
   const lo = LOAD.test(n) && !(S && S.tote); // la tenue que lui donne son propre panier ne l'y retient pas
   let k = use && (lo || (md && (md.wb > 0 || md.pk > 0))) ? itemFor(lo ? n : '', u.bear ? u.bear.trade : '', md, u.look && u.look.back) : '';
   if (!S) { if (!k) return; S = u.itS = { k: '', o: null, f: 0, dn: -1, go: false, chk: 0, tote: '', h: null }; }
-  if (!S.o) { if (k && d2 < ITEM.near && ON.size < ITEM.max && u.lodNear !== false && (!u.hold || !u.hold.w)) take(m, u, S, k); else return; }
+  if (!S.o) { if (k && !u.duo && d2 < ITEM.near && ON.size < ITEM.max && u.lodNear !== false && (!u.hold || !u.hold.w)) take(m, u, S, k); else return; }
   if (S.k !== k && !S.go) { // il s'en défait : arrêté, il pose ; sinon il l'a rendu, l'objet s'efface
     S.go = true; const c = PUT[S.k], still = ok && !(u.spd > 0.2) && !(F.act && !F.act.out) && c && R.has(c); if (S.tote && u.tote === S.tote) u.tote = null; if (still && R.play(m, c)) S.dn = 0;
   }

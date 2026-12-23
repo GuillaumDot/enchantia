@@ -87,7 +87,7 @@ function heroCap(u, mesh, want, dt) {
 function npcPost(dt, mesh) {
   const u = mesh.userData, nt = u.ntc;
   if (nt) { nt.t += dt; if (nt.t >= nt.life) u.ntc = null; else if (nt.t >= 0 && nt.fl) { nt.fl = false; flinch(mesh, u, nt); } } // un témoin perçoit (body_fx.feedBodyFx)
-  const see = nt && nt.t >= 0 && u.ntc ? nt : null, ask = u.fcY ? faceToward.held(u, dt) : undefined; // ask : le cap d'un geste adressé (loco.faceToward), tenu 1,8 s
+  const see = nt && nt.t >= 0 && u.ntc ? nt : null, ask = u.fcY ? faceToward.held(u) : undefined; // ask : le cap d'un geste adressé (loco.faceToward), tenu 1,8 s
   if (u.mv && u.faction !== 0 && u.spd < 0.25) { // à l'arrêt : se tourne (rotation lissée par loco.js) ; vers ce qui est grave, d'abord
     if (see && see.face) u.mv.yaw = Math.atan2(see.x - mesh.position.x, see.z - mesh.position.z); else if (ask !== undefined && !(u.tkT > 0) && u.offU !== 2 && !u.seat && !LOW.test(u.act || '')) u.mv.yaw = ask; else if (u.faceT !== undefined) u.mv.yaw = u.faceT;
   }

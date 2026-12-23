@@ -15,7 +15,7 @@ const HASTE = /^(flee|fear|chase|engage)$/;
 
 // 0 : réponse vive ; 1 : il court (rotation bornée seulement) ; 2 : il marche ou se tient là (élan et frein doux aussi).
 export function calmOf(u, mv) {
-  const G = u.gait; if (!G || !(G.wa > 0) || u.beast || u.fight || u.faceLock || u.stg || u.push > 0 || (u.spot && u.tote) || HASTE.test(u.mood || '')) return 0;
+  const G = u.gait; if (!G || !(G.wa > 0) || u.beast || u.fight || u.faceLock || u.stg || u.push > 0 || (u.spot && u.tote && !(u.itS && u.itS.tote === u.tote)) || HASTE.test(u.mood || '')) return 0;
   return (u.pace || mv.iv || 1.2) < TURN.jog ? 1 : 2;
 }
 

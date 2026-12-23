@@ -182,7 +182,7 @@ export function stepNpcRoutines(s) {
 export function npcActivity(s, idx) {
   const r = s.rt && s.rt[idx];
   if (!r) return null;
-  const n = getNpc(s, idx, N), home = n.gridX === r.tx && n.gridY === r.ty, w = r.halt && r.halt.t > s.tick && !r.in ? r.halt.w : -1;
+  const n = getNpc(s, idx, N), home = n.gridX === r.tx && n.gridY === r.ty, w = r.halt && r.halt.t > s.tick && !r.in && r.act !== 'busy' && !(n.bitFlags & FL.COMBAT) ? r.halt.w : -1;
   if (w >= 0) { const on = s.ext[idx] && s.ext[idx].on, o = getNpc(s, w, P); return { act: on ? r.act : 'talk', was: r.act, with: w, role: r.role, kind: r.kind, arrived: true, inside: false, use: '', fx: o.gridX, fy: o.gridY, dr: 0, wat: 0 }; } // en halte avec w (npc_halt.js) ; assis, il le reste
   const u = r.in ? roomWalkUse(s, idx) : null; // le meuble dont il se sert (room_walk.js) : geste et regard
   return { act: r.act, role: r.role, kind: r.kind, arrived: home || (!!r.in && !roomWalkUse.moving(r)), inside: !!r.in, use: u ? u.use : '', fx: u ? u.x : r.face ? r.fx : null, fy: u ? u.y : r.face ? r.fy : null, dr: r.act === 'drill' ? r.drl | 0 : 0, wat: r.wat | 0, with: r.dv && r.wit >= 0 ? r.wit : -1, verb: (r.dv && r.vb) || '' }; // with, verb : à qui il a affaire, ce qu'il fait là (mind.driveNpc.at) ; dr : rôle à l'exercice (drill.js) ; wat : la bête boit à la berge (wild_water.js)

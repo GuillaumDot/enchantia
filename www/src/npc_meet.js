@@ -81,6 +81,7 @@ function front(s, i, n, p, M) {
 function walk(s, M, p) {
   const i = M.who, n = getNpc(s, i, N), to = M.to === s.playerIdx ? p : getNpc(s, M.to, Q), r = s.rt && s.rt[i];
   if (!r || s.tick > M.until || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.ASLEEP | FL.HOSTILE | FL.COMBAT) || cheb(n, to) > MEET.look + 4) return done(s, M, r, null);
+  const T = s._tc && s._tc.get(i); if (T && T.open && M.to === s.playerIdx) return done(s, M, r, null); // le héros lui parle déjà : ni pas de plus, ni phrase d'approche
   const hero = M.to === s.playerIdx, d = cheb(n, to), f = hero ? front(s, i, n, to, M) : null; M.nr = d > 1 ? 0 : M.nr || s.tick;
   if (hero && !M.called && d >= MEET.call[0] && d <= MEET.call[1]) { const C = CALL[M.k] || CALL.curious; M.called = 1; M.q.push({ i, to: M.to, text: C[(i + s.day) % C.length], t: s.tick, g: M.k === 'curious' ? 'wave' : 'beckon', call: 1 }); } // il le hèle de loin
   if (d > 1 || (f && (f[0] !== n.gridX || f[1] !== n.gridY) && s.tick - M.nr < MEET.front)) { // il marche vers une case voisine de l'autre, qui l'attend s'il est habitant ; vers le héros, une case devant lui

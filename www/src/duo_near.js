@@ -11,7 +11,7 @@ import { holdLook } from './body_focus.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { DUO, duoStep, waitBeat } from './duo.js';
 
-const CM = MATH_CAPS.CELL_M, FL = MATH_CAPS.FLAGS, N = {}, LATE = [], S = { tk: null }, R0 = 0.28;
+const CM = MATH_CAPS.CELL_M, FL = MATH_CAPS.FLAGS, N = {}, LATE = [], S = { tk: null, go: null }, R0 = 0.28;
 const LOW = /^(sit_|chair_|sleep|lie_|kneel|crouch|beg|mourn|pray|rest|mend)/, CALM = /^(idle|idle_breath|talk)?$/;
 const rigOf = (m) => (m && m.parent !== null && m.visible && !m.userData.beast && m.userData.rig && m.userData.rig.flow ? m.userData.rig : null);
 const low = (u) => LOW.test(u.act || '') || !!u.offU || u.lift > 0.05; // assis, à genoux, couché : il ne vient pas, on vient à lui
@@ -46,12 +46,12 @@ function play(m, c, o) { const R = c && rigOf(m); return R && R.has(c) ? R.play(
 function waits(ctx, s, near, dt) {
   for (const it of near) {
     const a = it.a, m = it.mesh, u = m.userData;
-    if (!a || !(a.with >= 0) || !a.verb || !a.arrived || a.inside || it.d2 > 400 || u.duo || s.combat || held(u) || low(u) || !rigOf(m)) { if (u.wtS && !u.duo) u.wtS = null; continue; }
+    if (!a || !(a.with >= 0) || !a.verb || !a.arrived || a.inside || it.d2 > 400 || u.duo || u.tkT > 0 || s.combat || held(u) || low(u) || !rigOf(m)) { if (u.wtS && !u.duo) u.wtS = null; continue; }
     const o = ctx.entityMeshes.get(a.with + 1), ou = o && o.userData; if (!rigOf(o) || ou.hide) { u.wtS = null; continue; }
     let w = u.wtS; if (!w || w.j !== a.with || w.v !== a.verb) w = u.wtS = { j: a.with, v: a.verb, t: 1 + (it.i % 5) * 0.3, k: 0, ok: 0, x: 0, z: 0, ox: 0, oz: 0 };
     here(o, A2); if (!w.ok || Math.hypot(A2[0] - w.ox, A2[1] - w.oz) > 0.4) { here(m, A1); w.ox = A2[0]; w.oz = A2[1]; w.ok = 2;
       const P = duoStep.place(A1[0], A1[1], A2[0], A2[1], DUO.wait, 1, 3); if (P) { const q = toward(s, A1[0], A1[1], P[0], P[1]); w.x = q[0]; w.z = q[1]; w.ok = 1; } }
-    if (w.ok === 1) pin(m, getNpc(s, it.i, N), w.x, w.z);
+    if (w.ok === 1) pin(m, getNpc(s, it.i, N), w.x, w.z); else if (Math.hypot(m.position.x - o.position.x, m.position.z - o.position.z) > 3) continue; // celui qu'il vient voir est assis plus loin : ni gestes ni regard tenu
     face(m, o); if (/^(heal|learn)$/.test(a.verb) && !ou.duo && !low(ou) && !held(ou) && !(ou.tkT > 0) && o !== ctx.entityMeshes.get(s.playerIdx + 1)) { ou.act = 'idle'; face(o, m); } // le soigneur, le maître : tout à lui
     if ((w.t -= dt) > 0 || u.spd > 0.2 || u.rig.busy > 0 || u.talkT > 0) continue;
     const b = waitBeat(a.verb, it.i, w.k++); w.t = DUO.beat[0] + ((it.i * 7 + w.k * 5) % 10) / 10 * DUO.beat[1]; if (!b) continue;
@@ -66,13 +66,17 @@ function answer(q) { // celui chez qui l'on est : il lève les yeux ; s'il n'a r
   holdLook(q.m, { m: q.o, sec: 1.8, pri: 1, face: !low(u) }); if (u.rig.busy > 0 || u.spd > 0.3 || low(u)) u.nodK = 1; else play(q.m, q.c);
 }
 
+const leave = (m) => { const u = m.userData, q = u.duoP; if (q && u.spot === q && !u.duo) { u.spot = q.was || null; q.was = null; } }; // fini de parler : il rend sa place
 // En dialogue : il fait le pas (jamais le héros), et le garde.
-function talk(ctx, s) {
-  const B = ctx.talkBody; if (!B || !(B.idx >= 0) || !B.nm || !B.pm || s.combat) { S.tk = null; return; }
+function talk(ctx, s, dt) {
+  const B = ctx.talkBody, on = B && B.idx >= 0 && B.nm && B.pm && !s.combat; if (S.tk && (!on || S.tk.i !== B.idx)) { if (S.go) leave(S.go.m); S.go = { m: S.tk.m, t: 1.4 }; S.tk = null; }
+  if (S.go) { if (on && B.nm === S.go.m) S.go = null; else if ((S.go.t -= dt) <= 0 || s.combat) { leave(S.go.m); S.go = null; } } // l'adieu d'abord (bye)
+  if (!on) return;
   const m = B.nm, pm = B.pm, u = m.userData; if (!rigOf(m)) return;
-  if (!S.tk || S.tk.i !== B.idx) S.tk = { i: B.idx, ok: 0, x: 0, z: 0, hx: 0, hz: 0 };
+  if (!S.tk) S.tk = { i: B.idx, m, ok: 0, x: 0, z: 0, hx: 0, hz: 0 };
   const T = S.tk, n = getNpc(s, B.idx, N); if (u.duo) { T.ok = 0; return; }
   if (!u.faction) face(m, pm, 0.4, 2);
+  if (pm.userData.seat && !pm.userData.sitS) return; // le héros en selle, sur un siège de charrette : on lui parle d'où l'on est, pas dans l'encolure
   if ((held(u) && !u.tote) || low(u) || n.bitFlags & (FL.COMBAT | FL.ASLEEP)) return; // chargé, il vient aussi
   here(pm, A2); if (!T.ok || Math.hypot(A2[0] - T.hx, A2[1] - T.hz) > 0.4) {
     here(m, A1); T.hx = A2[0]; T.hz = A2[1]; T.ok = 2; const d = Math.hypot(A1[0] - A2[0], A1[1] - A2[1]); if (d > 4.3) return; // hélé de loin : on se parle d'où l'on est
@@ -85,7 +89,7 @@ function talk(ctx, s) {
 // Chaque image (duo_fx.stepDuo).
 export function stepNear(ctx, s, dt) {
   for (let k = LATE.length - 1; k >= 0; k--) { const q = LATE[k]; if ((q.t -= dt) > 0) continue; LATE.splice(k, 1); if (!s.combat) (q.fn || answer)(q, s); }
-  talk(ctx, s); if (ctx.npcLife && ctx.npcLife.near) waits(ctx, s, ctx.npcLife.near, dt);
+  talk(ctx, s, dt); if (ctx.npcLife && ctx.npcLife.near) waits(ctx, s, ctx.npcLife.near, dt);
 }
 Object.assign(stepNear, { pin, back, face, play, here, clear, toward, low, held, rigOf });
 

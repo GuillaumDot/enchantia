@@ -57,7 +57,7 @@ playGesture.at = (s, it, pm, stop) => { const h = getNpc(s, s.playerIdx, N); ret
 const cellOf = (s, m) => { const n = getNpc(s, m.userData.entityId - 1, N); return n.gridX * 8192 + n.gridY + 1; };
 // Un habitant fait le geste du héros (npc_act) : il va au bord de la chose, s'y tourne, et le geste part quand il y est, la main dessus.
 function npcGesture(app, s, e, m) {
-  const g = m && actGesture(e.kind, e.o, e.sub, false); if (!g) return; const u = m.userData, R = flowOf(m), x = e.x * CM, z = e.y * CM, n = getNpc(s, e.idx, N), F = R && R.flow;
+  const g = m && !(m.userData.tkT > 0) && actGesture(e.kind, e.o, e.sub, false); if (!g) return; const u = m.userData, R = flowOf(m), x = e.x * CM, z = e.y * CM, n = getNpc(s, e.idx, N), F = R && R.flow;
   if (!R || u.seat || u.tote || u.hold || u.offU || e.sub === 'well' || (e.x === n.gridX && e.y === n.gridY)) { faceToward(m, x, z); act(m, g[0], g[2] ? { for: g[2] } : null); return; } // sur place : porté, assis, à la manivelle (work_more.js)
   if (u.duo || Q.some((q) => q.m === m)) return;
   if (g[2] && F.stance && F.stance.D && F.stance.D.name === g[0]) { R.play(m, g[0], undefined, { for: g[2] + 0.6 }); return; } // déjà à l'ouvrage : il continue, sans tout reprendre
@@ -149,7 +149,7 @@ export function stepAnimLive(ctx, s, p, dt) {
   A.t += dt;
   for (let k = Q.length - 1; k >= 0; k--) { // gestes du héros en attente : il arrive devant la chose
     const q = Q[k], sp = q.m.userData.spot, mv = q.m.userData.mv;
-    if (q.npc && (q.m.userData.duo || q.npc !== cellOf(s, q.m))) { Q.splice(k, 1); continue; } // un habitant reparti, ou pris par quelqu'un
+    if (q.npc && (q.m.userData.duo || q.m.userData.tkT > 0 || q.npc !== cellOf(s, q.m))) { Q.splice(k, 1); continue; } // un habitant reparti, ou pris par quelqu'un
     if ((q.t -= dt) > 0 && q.npc && !sp && q.m.userData.spd > 0.2) continue;
     if (q.t > 0 && sp && (Math.hypot(sp.x - q.m.position.x + ((mv && mv.cx) || 0), sp.z - q.m.position.z + ((mv && mv.cz) || 0)) > 0.12 || q.m.userData.spd > 0.2)) continue; // arrêté, puis tourné vers elle : loco.js finit le pas d'aplomb dans le sens de la marche
     if (q.m !== pm) { if (!q.fd) { q.fd = 1; faceToward(q.m, q.x, q.z); } if (q.m.parent && !faceToward.ready(q.m, q, dt)) continue; } // un habitant se tourne vers la chose, puis agit

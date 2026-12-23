@@ -42,7 +42,7 @@ export function faceToward(mesh, x, z) {
 // Angle (rad, positif) qui le sépare du cap demandé ; le cap demandé tant qu'il tient (undefined ensuite ; une fois par image) ; est-il
 // presque tourné, donc prêt pour son geste ? (q.tw : l'attente, 0,8 s au plus ; o : l'autre, qui doit lui faire face aussi). Héros, combat, bête, marche : toujours prêt.
 faceToward.left = (mesh) => { const u = mesh.userData, f = u.fcY; return u.mv ? Math.abs(wrap((f && f.t > 0 ? f.yaw : u.mv.yaw) - mesh.rotation.y)) : 0; };
-faceToward.held = (u, dt) => { const f = u.fcY; if (!f || !(f.t > 0)) return undefined; f.t = u.fight ? 0 : f.t - dt; return u.fight ? undefined : f.yaw; };
+faceToward.held = (u) => { const f = u.fcY; return f && f.t > 0 && !u.fight ? f.yaw : undefined; }; // le temps s'écoule dans stepLocomotion : aussi pour un corps trop loin pour être animé (sinon il se tournait une minute après vers un point vide)
 faceToward.ready = (mesh, q, dt, o) => {
   const u = mesh.userData; if (!u.mv || !calmOf(u, u.mv) || u.spd > 0.25) return true;
   q.tw = (q.tw ?? TURN.wait) - dt; return q.tw <= 0 || (faceToward.left(mesh) < TURN.left && (!o || Math.abs(wrap(Math.atan2(mesh.position.x - o.position.x, mesh.position.z - o.position.z) - o.rotation.y)) < 2 * TURN.left));
@@ -54,6 +54,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const mv = u.mv || (u.mv = { vx: 0, vz: 0, yaw: mesh.rotation.y, lean: 0, bank: 0 });
   if (mesh.rotation.order !== 'YXZ') mesh.rotation.order = 'YXZ';
   if (mv.cx || mv.cz) { p.x -= mv.cx; p.z -= mv.cz; mv.cx = mv.cz = 0; } if (mv.qx || mv.qz) { p.x -= mv.qx; p.z -= mv.qz; mv.qx = mv.qz = 0; } // l'écart au décor et aux autres corps (body_sep.js) de l'image d'avant est rendu : le pas se calcule sur la vraie route
+  const fc = u.fcY; if (fc && fc.t > 0 && dt > 0) fc.t = u.fight ? 0 : fc.t - dt;
   const st = u.seat; // tenu par ce qui le porte (roulier sur son banc : cart_fx.js) : ni pas ni inertie
   if (u.spot && u.spot.talk && (st || u.off || u.lift || u.fight)) u.spot = null; // le pas de causerie (talk_body.js) s'efface devant tout ce qui tient le corps
   if (st && Number.isFinite(st.x)) { p.set(st.x, st.y, st.z); mesh.rotation.set(0, st.yaw, 0); mv.vx = mv.vz = 0; mv.yaw = st.yaw; mv.tx = tx; mv.tz = tz; mv.lt = 0; u.spd = 0; u.rate = 1; return 0; }
@@ -62,15 +63,15 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   if (u.off) { tx += u.off[0]; tz += u.off[1]; } // contre la paroi qu'il grimpe, ou sur le faîte (climb_fx.js)
   const sg = u.stg; if (sg) { tx += sg[0]; tz += sg[1]; } // titubation (stagger_fx.js) : de vrais pas loin du coup, face à lui, puis retour
   const B = hmap && hmap.bumps, blim = !B || u.off || u.lift ? 99 : u.agile ? BUMP.mantle : BUMP.step; u.gh = hmap; // bosses franchies sans détour (bumps.js) ; u.gh : le sol pour les pieds (foot_plant.js)
-  const hlim = u.spot && !u.spot.talk ? BUMP.hard : blim; // qui vient au contact d'un objet exprès (u.spot : pousser, s'adosser) s'en approche ; les autres contournent ses boîtes dures
+  if (mv.jm > 0.6 && Math.hypot(tx - p.x, tz - p.z) < (u.enR === 0 ? 0.3 : 2.2)) mv.jm = 0; const hlim = mv.jm > 0.6 || (u.spot && !u.spot.talk) ? BUMP.hard : blim; // qui vient au contact d'un objet exprès (u.spot : pousser, s'adosser) s'en approche ; les autres contournent ses boîtes dures
   const rad = Math.min(BUMP.reg, bodyRadius.fromMesh(mesh)); // jamais plus que la marge où les obstacles sont inscrits (sinon il entre dedans, puis saute)
-  if (blim < 99) { const c = mv.cs || (mv.cs = [0, 0, NaN, NaN, -1]); if (c[2] !== tx || c[3] !== tz || c[4] !== B.n) { clearSpot(B, tx, tz, p.x, p.z, hlim, rad, c); c[2] = tx; c[3] = tz; c[4] = B.n; } tx = c[0]; tz = c[1]; } // pas debout dans un rocher ni dans une caisse
+  if (blim < 99) { const c = mv.cs || (mv.cs = [0, 0, NaN, NaN, -1]); if (c[2] !== tx || c[3] !== tz || c[4] !== B.n || c[5] !== hlim || (mv.be && mv.lt > 1.5)) { clearSpot(B, tx, tz, p.x, p.z, hlim, rad, c); c[2] = tx; c[3] = tz; c[4] = B.n; c[5] = hlim; } tx = c[0]; tz = c[1]; } // pas debout dans un rocher ni dans une caisse
   if (mv.lx || mv.lz) { p.x -= mv.lx; p.z -= mv.lz; mv.lx = mv.lz = 0; } // fente du coup (fight_fx.js) : ôtée avant le pas, remise après
   let dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
   if (!(dist <= SNAP)) { p.x = tx; p.z = tz; mv.vx = mv.vz = 0; dist = 0; dx = dz = 0; } // apparition / téléportation (ou position NaN)
   if (!(dt > 0) || !(dt < 1)) { if (hmap) p.y = groundSmooth(hmap, p.x, p.z); return u.spd || 0; } // 1re frame / onglet réveillé : dt invalide
   // PNJ : la simulation avance par cases à sa propre cadence (broute 1,8 s, fuite 0,5 s) -> croisière = reste à parcourir / cadence mesurée
-  mv.lt = (mv.lt || 0) + dt; const cm = calmOf(u, mv), G = u.gait || GAIT0; // cm : 2 au pas, 1 il court, 0 réponse vive
+  mv.lt = (mv.lt || 0) + dt; const qi = calmOf(u, mv), cm = dist > 4.2 ? 0 : qi, G = u.gait || GAIT0; // cm : 2 au pas, 1 il court, 0 réponse vive
   if (tx !== mv.tx || tz !== mv.tz) {
     if (mv.tx !== undefined && mv.lt > 0.12) mv.iv = mv.lt > 2.6 ? u.pace || mv.iv || 1 : mv.iv ? mv.iv + (mv.lt - mv.iv) * 0.6 : mv.lt;
     mv.tx = tx; mv.tz = tz; mv.lt = 0; mv.sx = p.x; mv.sz = p.z; mv.cv = Math.max(0.8, Math.min(7.5, (dist / Math.max(0.25, mv.iv || u.pace || 1)) * 0.97)); // 3 % de retard : jamais d'arrêt entre deux cases ; sx, sz : d'où part ce pas (il finit d'aplomb dans ce sens)
@@ -86,8 +87,8 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const ck = direct ? 1 : near ? (Math.cos(da) > 0 ? 1 : 0) : cornerK(wrap(ht - mv.hd)), want = want0 * (sp0 < 0.6 ? ck * ck * ck : ck) * (mv.bu ? 0.4 : 1), lim = (u.push > 0 ? 40 : want > sp0 ? (cm === 2 ? G.wa : G.acc) : cm === 2 ? (ck < 0.9 || mv.lt > tc ? TURN.late + 1 : G.wd * 1.2) : G.dec) * dt; // il ralentit avant un virage serré ; à l'arrêt il pivote d'abord, puis part
   const sp1 = want > sp0 ? Math.min(want, sp0 + lim) : Math.max(want, sp0 - lim);
   mv.vx = Math.sin(mv.hd) * sp1; mv.vz = Math.cos(mv.hd) * sp1;
-  let nx = p.x + mv.vx * dt, nz = p.z + mv.vz * dt;
-  if (blim < 99 && hlim < BUMP.hard) { clearSpot.hard(B, nx, nz, p.x, p.z, rad, SL); nx = SL[0]; nz = SL[1]; if (cm && sp1 > TURN.push && Math.hypot(nx - p.x, nz - p.z) < sp1 * dt * 0.4) { mv.vx *= TURN.push / sp1; mv.vz *= TURN.push / sp1; } } // arrêté par une pièce dure : il pousse à petits pas, il ne court pas sur place
+  let nx = p.x + mv.vx * dt, nz = p.z + mv.vz * dt, hit = false;
+  if (blim < 99 && hlim < BUMP.hard) { clearSpot.hard(B, nx, nz, p.x, p.z, rad, SL); nx = SL[0]; nz = SL[1]; const jam = qi && sp1 > 0.3 && Math.hypot(nx - p.x, nz - p.z) < sp1 * dt * 0.4; mv.jm = jam ? (mv.jm || 0) + dt : Math.max(0, (mv.jm || 0) - dt * 0.2); hit = !!jam && sp1 > TURN.push; if (hit && cm) { mv.vx *= TURN.push / sp1; mv.vz *= TURN.push / sp1; } } // arrêté par une pièce dure : il pousse à petits pas, il ne court pas sur place
   if (dist <= sp1 * dt + 1e-3 || (Math.hypot(tx - nx, tz - nz) < (cm === 2 ? 0.012 : 0.05) && sp1 < 0.6)) { nx = tx; nz = tz; mv.vx = mv.vz = 0; if (!direct && !wk && sp0 > 0.25) { const fx = tx - (mv.sx ?? p.x), fz = tz - (mv.sz ?? p.z); mv.yaw = mv.hd = Math.hypot(fx, fz) > 0.3 ? Math.atan2(fx, fz) : ht; } } // arrivé : posé sur sa case, d'aplomb dans le sens de sa marche
   else if (want0 > 0) { const ex = tx - nx, ez = tz - nz, el = Math.hypot(ex, ez), lat = (ex * mv.vz - ez * mv.vx) / Math.max(0.2, sp1); if (el < 1.2 && Math.abs(lat) > 0.02) { nx += (ex / el) * Math.min(el, 0.6 * dt); nz += (ez / el) * Math.min(el, 0.6 * dt); } } // près du but, l'arc se resserre : jamais d'orbite autour de la case
   const cl = u.clr; if (cl && (cl[0] || cl[1])) { mv.cx = cl[0]; mv.cz = cl[1]; } // écarté du décor qu'il frôle (body_clear.js) : un pas de côté posé par-dessus la route, sans virage ni retard
@@ -98,12 +99,12 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   mv.bu = bt - bl > 0.3; if (mv.bu && !mv.bm && bt > BUMP.step) mv.bm = bt; // mv.bm : il se hisse (walk_fx.js joue le geste)
   mv.bl = bl + (bt - bl) * Math.min(1, dt * (mv.bu ? 3.2 : 9));
   if (hmap) p.y = groundSmooth(hmap, p.x, p.z) + mv.lift + mv.bl;
-  const sp = Math.hypot(mv.vx, mv.vz);
+  const sp = Math.hypot(mv.vx, mv.vz), ss = hit ? Math.min(sp, TURN.push) : sp;
   if (sp > 0.25 && !direct && !wk) mv.yaw = Math.atan2(mv.vx, mv.vz);
   const sh = u.shaft, held = !!sh && sh[1]-- > 0; if (held) mv.yaw = sh[0]; // cheval entre ses brancards (cart_rig.js) : le corps garde le cap de l'attelage, quel que soit son pas
   const dy = wrap(mv.yaw - mesh.rotation.y), turn = cm && !held ? turnStep(G, mv, dy, sp, dt, cm) : (mv.tw = 0, dy * Math.min(1, dt * (held ? 12 : G.body)));
   mesh.rotation.y = wrap(mesh.rotation.y + turn);
-  const yawRate = dt > 0 ? turn / dt : 0, accel = dt > 0 ? (sp - (u.spd || 0)) / dt : 0;
+  const yawRate = dt > 0 ? turn / dt : 0, accel = dt > 0 ? (ss - (u.spd || 0)) / dt : 0;
   mv.lean = leanStep(mv, Math.min(0.15, sp * G.lean + Math.max(-0.06, Math.min(0.07, accel * 0.012))), G.settle, dt); // buste en avant en course ; à l'arrêt il continue sur sa lancée puis revient
   mv.bank += (Math.max(-0.1, Math.min(0.1, -yawRate * sp * 0.012)) - mv.bank) * Math.min(1, dt * 8); // penche dans le virage
   if (hmap && !u.beast) { const ax = Math.sin(mesh.rotation.y) * 0.6, az = Math.cos(mesh.rotation.y) * 0.6, g = (groundSmooth(hmap, p.x + ax, p.z + az) - groundSmooth(hmap, p.x - ax, p.z - az)) / 1.2; mv.sl = (mv.sl || 0) + ((sp > 0.3 && !u.lift ? Math.max(-0.07, Math.min(0.13, g * 0.32)) : 0) - (mv.sl || 0)) * Math.min(1, dt * 4); } // penché dans la montée, retenu dans la descente
@@ -112,7 +113,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
     const ax = Math.sin(mesh.rotation.y) * 0.7, az = Math.cos(mesh.rotation.y) * 0.7, pit = Math.atan((groundSmooth(hmap, p.x + ax, p.z + az) - groundSmooth(hmap, p.x - ax, p.z - az)) / 1.4);
     mv.pit = (mv.pit || 0) + (Math.max(-0.5, Math.min(0.5, pit)) - (mv.pit || 0)) * Math.min(1, dt * 6); mesh.rotation.x -= mv.pit;
   }
-  u.spd = sp + (u.spdX || 0); // u.spdX : un pas posé hors de la case (work_more.js : le paysan avance le long du sillon)
-  u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, sp / (u.rig ? WALK_V.rig * strideK(sp) : WALK_V.proc)));
+  u.spd = ss + (u.spdX || 0); // u.spdX : un pas posé hors de la case (work_more.js : le paysan avance le long du sillon)
+  u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, ss / (u.rig ? WALK_V.rig * strideK(ss) : WALK_V.proc)));
   return sp;
 }

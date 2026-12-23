@@ -12,7 +12,7 @@ import { getNpc } from './state.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 import { reachFor } from './anim_touch.js';
 import { npcActivity } from './npc_routine.js';
-import { handItem } from './hand_give.js';
+import { handItem } from './hand_give.js'; import { activeWork } from './work_act.js';
 import { DUO, duoOf, duoList, duoStep } from './duo.js';
 import { stepNear } from './duo_near.js';
 
@@ -26,6 +26,7 @@ function bar(s, S, k) {
   if (!rigOf(m) || u.hide) return 'hid'; if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.ASLEEP | FL.COMBAT)) return 'flag';
   if (held(u)) return 'held'; if (FEAR.test(u.mood || '') || (s.th && s.th[i] && s.th[i].st)) return 'fear';
   if (!S.hero && u.tkT > 0) return 'talk'; // le héros lui parle
+  if (P && activeWork(s, i)) return 'work'; // il coupe, il mine : un cadeau glissé au passage ne le détourne pas
   if (P) return S.cell && S.cell !== n.gridX * 8192 + n.gridY ? 'gone' : '';
   return Math.hypot(n.gridX * CM - m.position.x, n.gridY * CM - m.position.z) > DUO.lag ? 'gone' : '';
 }
@@ -152,5 +153,6 @@ ANIM_HOOKS.rigLast = (R, K, u, dt, m) => { if (last) last(R, K, u, dt, m); if (u
 // Les événements du cœur. En combat, rien : les gestes de soin gardent leur chemin (anim_live.js).
 export function feedDuo(app, ev) {
   const s = app.state; if (!s || s.combat || !app.ctx || !app.ctx.entityMeshes) return NONE; let any = false; for (const e of ev) if (READS.has(e.t)) { any = true; break; } if (!any) return NONE;
-  const q = duoList(ev, s.playerIdx); for (const sc of q.L) open(app, sc); return q.used;
+  const q = duoList(ev, s.playerIdx); for (const sc of q.L) if (!open(app, sc) && (sc.a === s.playerIdx || sc.b === s.playerIdx)) for (const i of [sc.a, sc.b]) { const m = app.ctx.entityMeshes.get(i + 1); if (m) m.userData.nodK = 1; } // les bras pris, assis : un signe de tête
+  return q.used;
 }

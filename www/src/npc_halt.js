@@ -25,6 +25,7 @@ const FL = MATH_CAPS.FLAGS, A = {}, B = {}, P = {};
 const OFF = FL.PLAYER | FL.BEAST | FL.HOSTILE | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS | FL.GHOST | FL.ASLEEP;
 const NO = /^(sleep|mourn|busy|haul|tend|rally|shelter|rest|hide|drill)$/, URGENT = /^(eat|heal|nurse)$/, CHAT = /^(cross|meet|spat|memo_told)$/, REST = /^(cross|memo_told)$/;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
+const rush = (s, i) => { const W = s.wd, v = W && W.iv && W.iv[i], a = W && W.rally && W.rally[i]; return !!((v && v.t > s.tick) || (a && a.t > s.tick)); }; // il court voir un bruit, ou prévenir la garde (patrol.js, ward_watch.js)
 const live = (s, r) => (r && r.halt && r.halt.t > s.tick ? r.halt : null), told = (s, i) => !!(s.rt && s.rt[i] && (s.rt[i].hsay | 0) > s.tick); // il vient de parler au héros, il attend sa réponse (npc_meet.js)
 
 // i peut-il s'arrêter pour parler ? Rend son état de routine, ou null.
@@ -32,7 +33,7 @@ function ready(s, i, n, why, loud) {
   const r = s.rt && s.rt[i], e = s.ext[i] || {}, T = s._tc && s._tc.get(i);
   if (!r || r.in || s.tick - r.seen > 5 || NO.test(r.act || '') || !(n.bitFlags & FL.ALIVE) || n.bitFlags & OFF || reactOf(s, i)) return null;
   if (e.follow || e.tamed || e.go || e.cart !== undefined || (s.th && s.th[i] && s.th[i].st) || (s.eco && s.eco[i]) || (s.up && s.up.on[i]) || (s.wd && s.wd.up[i] !== undefined)) return null;
-  if (told(s, i) || (s.arrest && s.arrest.by === i) || (T && T.open) || (s._mt && s._mt.who === i)) return null; // il arrête quelqu'un, parle avec le héros, ou va le trouver
+  if (rush(s, i) || told(s, i) || (s.arrest && s.arrest.by === i) || (T && T.open) || (s._mt && s._mt.who === i)) return null; // il arrête quelqu'un, parle avec le héros, ou va le trouver
   if ((!loud && REST.test(why) && (r.hr | 0) > s.tick) || (CHAT.test(why) && why !== 'spat' && s.mind && s.mind[i] && URGENT.test(s.mind[i].k))) return null; // il vient de causer (le héros ne l'entend pas), ou il court à plus pressé
   return r;
 }
@@ -77,7 +78,7 @@ function join(s, z, x, rz, h, pas, why, d) {
 function hold(s, i, n, r, ov) {
   const h = r.halt; if (h.j >= 0 && s.tick >= h.tj) { h.w = h.j; h.j = -1; } // au suivant
   const q = s.rt[h.w], o = getNpc(s, h.w, B), T = s._tc && s._tc.get(i), gone = !q || q.in || q.act === 'busy' || cheb(n, o) > HALT.apart || !(o.bitFlags & FL.ALIVE) || o.bitFlags & OFF; if (gone && h.j >= 0) { h.w = h.j; h.j = -1; return true; }
-  if (s.tick >= h.t || ov || gone || r.in || (T && T.open) || (s.th && s.th[i] && s.th[i].st)) { r.halt = null; r.hr = s.tick + HALT.rest; return false; }
+  if (s.tick >= h.t || ov || gone || r.in || rush(s, i) || (T && T.open) || (s.th && s.th[i] && s.th[i].st)) { r.halt = null; r.hr = s.tick + HALT.rest; return false; }
   if (h.go && s.tick - h.t0 <= HALT.pace * 3 && (s.tick + i * 5) % HALT.pace === 0 && cheb(n, o) > 1) near(s, i, n, r, o);
   return true;
 }
@@ -93,8 +94,8 @@ stepNpcRoutines.halt = hold;
 
 // Un passant à côté du héros s'arrête pour lui (npc_routine « talking ») : vrai s'il en a assez et passe son chemin. Dialogue ouvert, il reste.
 function tire(s, i, n, r) {
-  if (s._mt && s._mt.who === i) return true; // il vient se placer devant lui (npc_meet.walk)
   const T = s._tc && s._tc.get(i); if (T && T.open) return false;
+  if (s._mt && s._mt.who === i) return true; // il vient se placer devant lui (npc_meet.walk)
   if ((r.hsay | 0) > s.tick || (n.gridX === r.tx && n.gridY === r.ty)) return false; // il vient de lui parler ; ou il est là où il voulait être
   if ((r.hg | 0) > s.tick) return true;
   const L = (s._hh || (s._hh = [])).filter((q) => q.i === i || s.tick - q.t < 15), k = L.find((q) => q.i === i); s._hh = L;
