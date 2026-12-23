@@ -11,6 +11,7 @@ import { playAction } from './anim3d.js';
 import { flowPlay } from './anim_flow.js';
 import { BUMP, clearSpot } from './bumps.js';
 import { poseOf } from './anim_graph.js';
+import { HIPS_K, ageScale } from './rig_child.js';
 
 const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, B = { x: 0, y: 0, z: 0, yaw: 0, spd: 0, gy: 0 }, CHAIR = 'chair', CL = [0, 0], BLINK = 30; // BLINK : images sans être dessiné où il garde son geste (budget d'affichage)
 const flow = (u) => (u.rig && u.rig.flow) || null;
@@ -21,6 +22,13 @@ function drop(G, m) { // rendu à sa marche
 }
 function play(m, name) { playAction(m, name); m.userData.actOn = name; m.userData.it = 0; }
 
+// À sa taille : l'assise demandée est celle d'un adulte (hanche à SIT.hip de la racine) ; l'enfant, l'adolescent, le petit et le grand ont la
+// hanche plus bas ou plus haut, on monte la racine d'autant (l'enfant s'enfonçait de 0,2 m dans son banc : ses pieds pendent).
+function fit(u, R) {
+  if (!R) return R; const L = u.look, up = SIT.hip * (1 - ((L && L.height) || 1) * (u.age === 1 ? HIPS_K : L ? ageScale(L) : 1));
+  if (!R.lie) R.y += up; else if (R.hi) R.my += up; return R;
+}
+
 // m veut l'assise key ; ask(R, x, z, rad) remplit la demande (sitAsk). act : son activité ; slot : sa tranche. Rend 1 si le corps est tenu.
 export function sitHold(ctx, s, G, m, i, key, ask, act, slot, dt) {
   const u = m.userData, H = G.sit || (G.sit = new Set()), off = !m.visible; let S = u.sitS; u.sitF = G.sitN; // off : pas dessiné ; on le pose tout de suite, il ne sera pas vu une image debout sur sa case
@@ -28,9 +36,9 @@ export function sitHold(ctx, s, G, m, i, key, ask, act, slot, dt) {
   const fl = s.dv.getUint32(i * 64 + 32, true); if (!(fl & FL.ALIVE) || fl & (FL.COMBAT | FL.DEAD | FL.FLEE)) { if (S) drop(G, m); return 0; }
   if (u.seat && !(S && u.seat === S.P)) return 0; // un autre le porte (roulier, cavalier)
   const want = !S || S.key === key, p = m.position, mv = u.mv;
-  if (S && want) ask(S.R, p.x, p.z, S.R.rad); // l'objet poussé emmène son assis
+  if (S && want) fit(u, ask(S.R, p.x, p.z, S.R.rad)); // l'objet poussé emmène son assis
   if (!S) {
-    const R = ask({}, p.x, p.z, Math.min(0.5, bodyRadius.fromMesh(m))); if (!R) return 0;
+    const R = fit(u, ask({}, p.x, p.z, Math.min(0.5, bodyRadius.fromMesh(m)))); if (!R) return 0;
     S = u.sitS = { ph: 'go', t: 0, R, key }; H.add(m);
     if (off || (u.sitD && G.sitN - u.sitD < 3) || !mv || !G.sitOn || Math.hypot(R.fx - p.x, R.fz - p.z) > SIT.far) { sitStep.on(S, ground(ctx, R, p.y)); S.late = 1; } // il y était déjà
   }
