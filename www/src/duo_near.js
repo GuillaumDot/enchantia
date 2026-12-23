@@ -80,7 +80,7 @@ function talk(ctx, s, dt) {
   if (pm.userData.seat && !pm.userData.sitS) return; // le héros en selle, sur un siège de charrette : on lui parle d'où l'on est, pas dans l'encolure
   if ((held(u) && !u.tote) || low(u) || n.bitFlags & (FL.COMBAT | FL.ASLEEP)) return; // chargé, il vient aussi
   here(pm, A2); if (!T.ok || Math.hypot(A2[0] - T.hx, A2[1] - T.hz) > 0.4) {
-    here(m, A1); T.hx = A2[0]; T.hz = A2[1]; T.ok = 2; const X = across(s, B.idx, s.playerIdx), d = Math.hypot(A1[0] - A2[0], A1[1] - A2[1]); if (X) { const c = across.pins(X, 0.9)[0]; T.x = c[0]; T.z = c[1]; T.ok = 1; pin(m, n, T.x, T.z); return; } // il reste derrière son comptoir, en face du héros if (d > 4.3) return; // hélé de loin : on se parle d'où l'on est
+    here(m, A1); T.hx = A2[0]; T.hz = A2[1]; T.ok = 2; const X = across(s, B.idx, s.playerIdx), d = Math.hypot(A1[0] - A2[0], A1[1] - A2[1]); if (X) { const c = across.pins(X, 0.9)[0]; T.x = c[0]; T.z = c[1]; T.ok = 1; pin(m, n, T.x, T.z); return; } if (d > 4.3) return; // derrière son comptoir, il y reste, en face du héros ; hélé de loin : on se parle d'où l'on est
     const g = DUO.talk[0] + ((B.idx * 37) % 100) / 100 * (DUO.talk[1] - DUO.talk[0]), P = d >= 0.95 && d <= DUO.talk[1] + 0.08 ? [A1[0], A1[1]] : duoStep.place(A1[0], A1[1], A2[0], A2[1], g, 1, 3.2);
     const q = P && toward(s, A1[0], A1[1], P[0], P[1]); if (q && Math.hypot(q[0] - A2[0], q[1] - A2[1]) < DUO.talk[1] + 0.35) { T.x = q[0]; T.z = q[1]; T.ok = 1; } // un mur l'en empêche : il reste où il est
   }

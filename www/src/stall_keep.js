@@ -14,7 +14,7 @@ import { stallsOf, stallAt, SITE } from './stall_site.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, J = {}, OFF = FL.HOSTILE | FL.PRISON | FL.COMBAT | FL.FLEE | FL.GHOST;
 // reach : cases du poste d'un marchand à l'étal qu'il peut tenir ; walk : cases à faire encore, on l'attend devant ; turn : minutes d'attente au plus
-export const KEEP = Object.freeze({ reach: 4.5, walk: 9, turn: 45, lean: 0.78 }); // lean : m du milieu du comptoir où chacun se penche pour tendre la main
+export const KEEP = Object.freeze({ reach: 4.5, walk: 9, turn: 45, lean: 0.77, mid: 0.04 }); // mid, lean : milieu du comptoir et distance où chacun se tient, le corps contre le bord (emprise de market_stall : un test l'impose)
 const cheb = (n, c) => Math.max(Math.abs(n.gridX - c[0]), Math.abs(n.gridY - c[1]));
 const fit = (s, i) => { const f = getNpc(s, i, J).bitFlags; return !!(f & FL.ALIVE) && !(f & OFF) && !!s.ext[i] && !s.ext[i].follow; };
 
@@ -55,6 +55,8 @@ export function tending(s, i, S = stallOf(s, i)) {
   const r = s.rt && s.rt[i]; if (inBubble(s, n)) return r && r.act === 'work' && !r.in && r.tx === S.back[0] && r.ty === S.back[1] && d <= KEEP.walk ? 1 : 0;
   return scheduleAct('civil', s.minute, i, s.seed | 0, s.weather | 0) === 'work' ? 2 : 0;
 }
+// Derrière un comptoir pour servir, ou devant, en affaire ? (npc_life.js : on les voit d'abord.)
+tending.busy = (s, i) => { const m = s.mind && s.mind[i]; return m && m.k === 'stall' ? !!m.t : tending(s, i) === 2; };
 // Tous ceux qui servent en ce moment dans le bourg t : [[qui, étal]].
 export function servingIn(s, t) { const L = []; for (const o of stallsOf(t)) { const i = keeperAt(s, o.id), S = i >= 0 ? stallAt(s, o.id) : null; if (S && tending(s, i, S)) L.push([i, S]); } return L; }
 
@@ -87,4 +89,4 @@ export function across(s, a, b, max = 3.3) {
   return null;
 }
 // Leurs places au comptoir, l'un en face de l'autre (m) : [celle de a, celle de b]. at : à quelle distance du milieu (KEEP.lean : on se tend la main).
-across.pins = (q, at = KEEP.lean) => { const v = stallAt.point(q.S, q.lx, -at), c = stallAt.point(q.S, q.lx, at); return q.k ? [c, v] : [v, c]; };
+across.pins = (q, at = KEEP.lean) => { const v = stallAt.point(q.S, q.lx, KEEP.mid - at), c = stallAt.point(q.S, q.lx, KEEP.mid + at); return q.k ? [c, v] : [v, c]; };

@@ -44,7 +44,7 @@ function open(app, sc) {
   const a = getNpc(s, sc.a, {}), b = getNpc(s, sc.b, {}), pa = stand(A, a, [0, 0]), pb = stand(B, b, [0, 0]), d = Math.hypot(pa[0] - pb[0], pa[1] - pb[1]);
   if (S.hero) { const h = sc.a === P ? a : b; S.cell = h.gridX * 8192 + h.gridY; }
   S.low = [low(A.userData), low(B.userData)]; S.pin = [pa, pb]; S.hd = ['R', 'R']; S.pm = [new THREE.Vector3(), new THREE.Vector3()]; S.pf = [0, 0]; S.fr = 0; S.item = null;
-  const X = S.low[0] || S.low[1] || !S.beats.some((q) => q.k !== 'say') ? null : across(s, sc.a, sc.b); if (X) { S.over = 1; S.touch = DUO.over; S.gap = 2 * KEEP.lean; S.pin = across.pins(X); } else  if (d > (S.hero ? DUO.come : DUO.far) + 0.05) { if (d > 6.5) return false; S.ph = 'sign'; } // trop loin : un signe de tête
+  const X = S.low[0] || S.low[1] || !S.beats.some((q) => q.k !== 'say') ? null : across(s, sc.a, sc.b); if (X) { S.over = 1; S.touch = S.hero ? DUO.overHero : DUO.over; S.gap = 2 * KEEP.lean; S.pin = across.pins(X); } else  if (d > (S.hero ? DUO.come : DUO.far) + 0.05) { if (d > 6.5) return false; S.ph = 'sign'; } // trop loin : un signe de tête
   else {
     const fix = (i, n, u, k) => i === P || S.low[k], busy = (i) => { const q = npcActivity(s, i); return !!(q && q.arrived && q.act === 'work' && !(q.with >= 0)); };
     const fa = fix(sc.a, a, A.userData, 0), fb = fix(sc.b, b, B.userData, 1), wa = !fa && busy(sc.a), wb = !fb && busy(sc.b);
@@ -75,7 +75,7 @@ function close(s, S, cut) {
 
 function gest(S, j, c, side, a, hold) { // le corps j fait le geste c, la main `side` au point commun dans a secondes
   const m = S.m[j], u = m.userData, e = play(m, c); if (!e) return; const ph = u.pint && u.pint.t === 0 && u.pint.n === c;
-  if (u.lodNear === false) return; if (side === 'L' && !ph) play(m, 'nod'); target(S, j, ph, vA); const r = reachFor(m, vA.x, vA.y, vA.z, { hand: side, in: a, hold, out: 0.4 }); if (ph) u.pint.duo = S; else S['r' + j] = r;
+  if (u.lodNear === false) return; if (side === 'L' && !ph) play(m, 'nod'); target(S, j, ph, vA); const r = reachFor(m, vA.x, vA.y, vA.z, { hand: side, in: a, hold, out: 0.4, lean: S.over ? DUO.lean : 0 }); if (ph) u.pint.duo = S; else S['r' + j] = r;
 }
 
 // Le point où va la main du corps j : la paume si le corps physique la porte, sinon le poignet (8 cm en retrait).
@@ -144,7 +144,8 @@ function palm(R, K, u, m) {
   const o = S.item; if (!o) return; let g = b.k === 'pass' ? b.from : 0; const sat = b.k === 'pass' && !S.hd[g]; if (sat) g = 1 - g; // assis, à genoux : l'objet paraît dans la main venue le prendre
   if (!S.hd[g] || S.pf[g] < S.fr - 1 || (sat && S.t < b.hit)) { o.visible = false; return; }
   let k = 0; if (b.k === 'pass' && !sat && S.t > b.hit) { if (!S.hd[1 - g]) { target(S, g, true, vB); k = sm((S.t - b.hit) / 0.3); if (!S.low[1 - g]) { const he = S.m[1 - g].position; vB.x += (he.x - vB.x) * 0.55; vB.z += (he.z - vB.z) * 0.55; } } // glissé à la ceinture
-     else if (S.got && S.gapH < 0.45) { vB.copy(S.pm[1 - g]); k = sm((S.t - b.hit) / 0.16); } }
+     else if (S.got && S.gapH < 0.45) { vB.copy(S.pm[1 - g]); k = sm((S.t - b.hit) / 0.16); }
+     else if (S.over) { const A = S.pin[g], B = S.pin[1 - g], d = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1; vB.set((A[0] + B[0]) / 2 + ((B[0] - A[0]) / d) * 0.2, Math.min(S.m[0].position.y, S.m[1].position.y) + 0.95, (A[1] + B[1]) / 2 + ((B[1] - A[1]) / d) * 0.2); k = sm((S.t - b.hit) / 0.3); } } // trop loin pour se toucher : posé sur le comptoir, devant l'autre
   o.position.copy(S.pm[g]); if (k > 0) o.position.lerp(vB, k); const A = S.m[g].position, B = S.m[1 - g].position;
   o.rotation.y = Math.atan2(B.x - A.x, B.z - A.z); const z = Math.min(sm((sat ? S.t - b.hit : S.t) / 0.22), 1 - sm((S.t - b.len + 0.27) / 0.25)); o.scale.setScalar(Math.max(0.001, z)); o.visible = z > 0.02;
 }

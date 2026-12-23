@@ -18,7 +18,8 @@ const CLOTH = 0xa27c4a, WOOD = 0x8f6d44, BARK = 0x6b4a2e, CUT = 0xcfa96c, ROPE =
 const bag = (c, c2 = c) => [['tap', CLOTH, 0.3, 0.22, 0.3, 0, 0.11, 0], ['tor', 0x8e6c40, 0.27, 0.27, 0.5, 0, 0.22, 0, H], ['dome', c, 0.25, 0.13, 0.25, 0, 0.21, 0], ['rock', c2, 0.07, 0.06, 0.07, 0.04, 0.275, 0.03], ['rock', c, 0.06, 0.05, 0.06, -0.05, 0.27, -0.02]]; // sac ouvert, plein
 // Ce qui au sol fait un tas, vu à la pièce sur un comptoir.
 const UNIT = {
-  herb: () => HEAPS.sheaf({ key: 'herb', n: 1 }), wheat: () => bag(0xd8b45c), wool: () => bag(0xe6e0d0), ore_coal: () => bag(0x26262a, 0x34343a), ore_iron: () => bag(0x5e5852, 0xa8603c), salt: () => bag(0xeeeae0),
+  herb: () => [...[-2, -1, 0, 1, 2].flatMap((i) => [['cone', i & 1 ? 0x6f9a4e : 0x4f8040, 0.075, 0.2, 0.05, 0.1, 0.035 + (i & 1) * 0.02, i * 0.035, 0, i * -0.16, -H], ['cyl', 0x7a8a4a, 0.012, 0.16, 0.012, -0.08, 0.025, i * 0.012, 0, i * -0.05, H]]), ['cyl', ROPE, 0.06, 0.02, 0.08, -0.03, 0.03, 0, 0, 0, H]], // un bouquet lié
+  wheat: () => bag(0xd8b45c), wool: () => bag(0xe6e0d0), ore_coal: () => bag(0x26262a, 0x34343a), ore_iron: () => bag(0x5e5852, 0xa8603c), salt: () => bag(0xeeeae0),
   log: () => [['cyl', BARK, 0.15, 0.52, 0.15, 0, 0.075, 0, 0, 0, H], ['cyl', CUT, 0.12, 0.53, 0.12, 0, 0.075, 0, 0, 0, H]],
   branch: () => [...[0, 1, 2, 3, 4].map((i) => ['cyl', i & 1 ? 0x7a5a3a : BARK, 0.035, 0.5, 0.035, 0, 0.03 + (i > 2 ? 0.05 : 0), (i > 2 ? i - 3.5 : i - 1) * 0.05, 0, (i - 2) * 0.05, H]), ['cyl', ROPE, 0.13, 0.03, 0.16, 0, 0.045, 0, 0, 0, H]],
   plank: () => [['box', 0xb08a58, 0.8, 0.03, 0.14, 0, 0.015, 0]],

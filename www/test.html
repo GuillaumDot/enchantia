@@ -11098,7 +11098,8 @@ await test('Étals : chaque marchand tient le sien, derrière le comptoir, le cl
   }
   const { id, i, S } = K[0], c = L.find((j) => j !== i); at(i, S.back); at(c, S.front[0]); assert(SK.tending(s, i, S) === 2, 'il sert');
   for (const [a, b, k] of [[i, c, 0], [c, i, 1]]) { const X = SK.across(s, a, b); assert(X && X.k === k, 'de part et d\'autre du comptoir'); const P = SK.across.pins(X), v = SI.stallAt.local(S, ...P[k]), u = SI.stallAt.local(S, ...P[1 - k]);
-    assert(v.lz < -0.7 && u.lz > 0.7 && Math.abs(v.lx - u.lx) < 1e-9 && Math.hypot(P[0][0] - P[1][0], P[0][1] - P[1][1]) < (await import(SRC + 'duo.js')).DUO.over, 'face à face, à portée de main par-dessus : ' + JSON.stringify(P)); }
+    const F = (await import(SRC + 'foot_data.js')).FOOT_DATA.market_stall, R = (await import(SRC + 'foot.js')).FOOTR.body, e0 = F[2] - R - v.lz, e1 = u.lz - F[3] - R; // le corps contre le bord du comptoir, jamais dedans (sinon il est repoussé et les deux ne sont plus en face)
+    assert(e0 > -0.02 && e0 < 0.12 && e1 > -0.02 && e1 < 0.12 && Math.abs(v.lx - u.lx) < 1e-9 && Math.hypot(P[0][0] - P[1][0], P[0][1] - P[1][1]) < (await import(SRC + 'duo.js')).DUO.over, 'face à face, contre le comptoir, à portée de main par-dessus : ' + JSON.stringify([v, u])); }
   const W = SG.waresOf(s, id), v = s.ext[i].inv; assert(W.L.length > 0 && W.L.every(([k, n]) => n > 0 && n <= v[k]), 'rien de peint : ' + JSON.stringify(W.L)); assert(JSON.stringify(SH.laidOut(s, id)) === JSON.stringify(W.L), 'tout est sur le comptoir');
   const [k, n] = W.L[0]; if (!--v[k]) delete v[k]; const x = SG.waresOf(s, id).L.find((q) => q[0] === k); assert((x ? x[1] : 0) === n - 1, 'un de moins dans son sac, un de moins sur l\'étal');
   s.minute = 1380; at(i, [S.back[0], S.back[1] + 9]); assert(SH.laidOut(s, id).length === 0, 'remballé la nuit');
