@@ -75,6 +75,8 @@ changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node 
   autre test (`M.npc_look`) casse `--only` et la suite en parallèle → `M.x || await import(SRC + 'x.js')`.
 - Bug signalé par l'user : rejouer SON geste exact en vraie partie, plusieurs fois et sur plusieurs cases (un tirage 1 fois sur 4 a survécu
   au premier correctif : PR 159 puis 166) ; chercher toutes les causes avant de rendre la main.
+- **Nombre invalide (NaN) dans un .glb ou un uniforme** : Chromium le lit 0, la puce de l'iPhone autre chose (peau blanche pour tous, PR 183 à 212).
+  `check.mjs` refuse tout .glb qui en porte ; `tools/pw/teint.mjs --puce` rejoue la lecture de l'iPhone.
 - Navigateur : servir par `page.route` (serveur http en arrière-plan bloqué) ; cliquer par `evaluate(el.click())` ; prédicats
   `waitForFunction` synchrones ; un seul navigateur à la fois ; test.html dans un contexte neuf (jamais après index.html).
 - Perf swiftshader : ±10 % entre deux passes de la même version → 2 passes au moins, contre une base ; rien ne remplace l'iPhone.

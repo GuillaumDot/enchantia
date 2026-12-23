@@ -4244,6 +4244,16 @@ await test('Couleur de peau : au soleil comme à l\'ombre, les six teints sorten
   const m = C.createClothMaterial(Array.from({ length: C.REGIONS }, () => ({})), C.clothStyle({})), sh = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>\n#include <opaque_fragment>' }; m.onBeforeCompile(sh, {});
   assert(sh.uniforms.uSkinK === m.userData.skinK && m.userData.skinK.value === K.k && /uSkinK \* c_skin/.test(sh.fragmentShader) && /distance\(uTint\[0\], uTint\[1\]\)/.test(sh.fragmentShader) && /c_p = c_skin > \.5 \? 0\./.test(sh.fragmentShader), 'réglage de la peau branché dans le shader des habits');
   assert(/skinK\.value = 0/.test(await src('ui_inv_doll')), 'poupée du Sac : rendu sans étalonnage, peau à pleine lumière');
+  // la peau est numérotée 0 dans chaque corps : un NaN à sa place passait sous Chromium (lu 0) et sortait blanc pour tous les teints sur iPhone
+  for (const k of ['human_base_m', 'human_base_m_lod1', 'human_base_f', 'human_base_f_lod1', 'human_child', 'human_child_f']) {
+    const b = await bin(`models/${k}.glb`), dv = new DataView(b.buffer, b.byteOffset, b.length), n = dv.getUint32(12, true), g = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))), skin = {};
+    for (const o of g.meshes) for (const p of o.primitives) {
+      const a = g.accessors[p.attributes._REGION], v = g.bufferViews[a.bufferView], at = 28 + n + (v.byteOffset || 0) + (a.byteOffset || 0); let bad = 0, s = 0;
+      for (let i = 0; i < a.count; i++) { const r = dv.getFloat32(at + i * (v.byteStride || 4), true); if (!(Number.isInteger(r) && r >= 0 && r < C.REGIONS)) bad++; else if (!r) s++; }
+      assert(!bad, `${k} ${o.name} : ${bad} sommets sans numéro de matière`); skin[o.name] = s / a.count;
+    }
+    assert(skin.Mesh_Head === 1 && skin.Mesh_ArmL > 0.4 && skin.Mesh_ArmR > 0.4 && skin.Mesh_Torso > 0.05, `${k} : visage, avant-bras et cou sont de la peau`);
+  }
 });
 await test('Habits et matières : régions des pièces, motifs et livrées par PNJ, armure à la teinte de son métal, matière lue dans le nom du matériau', async () => {
   const C = await import(SRC + 'gfx_cloth.js'), S = await import(SRC + 'gfx_surface.js'), L = await import(SRC + 'npc_look.js'), R = await import(SRC + 'human_rig.js'), T = await import('./vendor/three.module.min.js');
