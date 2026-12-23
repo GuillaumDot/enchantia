@@ -43,7 +43,7 @@ await P.evaluate(async (AT) => {
       const kp = M.stall_keep.keeperAt(s, o.id); for (let i = 0; i < s.npcCount; i++) { if (i === me || i === kp) continue; const q = M.state.getNpc(s, i, {}); if (Math.abs(q.gridX - sp[0]) <= 3 && Math.abs(q.gridY - sp[1]) <= 3) M.state.setNpc(s, i, { gridX: q.gridX + 12, gridY: q.gridY + 12 }); }
       M.state.setNpc(s, me, { ...keep, gridX: sp[0], gridY: sp[1], hp: 50 }); s.minute = Math.max(560, Math.min(900, s.minute)); a.ctx.needsResync = true; a.move = null; const m = a.ctx.entityMeshes.get(M.state.getNpc(s, me, {}).entityId); if (m && m.userData.mv) m.userData.mv.yaw = Math.atan2(o.x - sp[0], o.y - sp[1]); },
     mark: (o) => { // écart entre le marqueur et le milieu de l'emprise du modèle dessiné
-      const I = a.ia, T = M.thing_at.thingAt(s, o.x, o.y), F = T && M.foot.footOf.any(T.k), it = I && I.it, R = I.mk ? I.mk.ring : I.ring; let gap = -1;
+      const I = a.ia, O = M.movables.objAt(s, o.x, o.y), c = O && O.cat, T = c ? { k: c.k, x: O.x + c.fx - c.hx, y: O.y + c.fy - c.hy, rot: c.rot, sx: c.sx, sz: M.foot.footOf.sz(c.k, c.sx) } : M.thing_at.thingAt(s, o.x, o.y), F = T && M.foot.footOf.any(T.k), it = I && I.it, R = I.mk ? I.mk.ring : I.ring; let gap = -1;
       if (F) { const cx = (F.x0 + F.x1) / 2 * T.sx, cz = (F.z0 + F.z1) / 2 * T.sz, c = Math.cos(T.rot), n = Math.sin(T.rot); gap = +Math.hypot(R.position.x - T.x * 2 - cx * c - cz * n, R.position.z - T.y * 2 + cx * n - cz * c).toFixed(2); }
       return { it: it && [it.kind, it.sub, it.x, it.y, it.label], on: R.visible, gap };
     },

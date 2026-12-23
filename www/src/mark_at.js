@@ -6,7 +6,7 @@
 //   markAt.box(k, x, z, rot, sx, sy, sz)   l'emprise d'un modèle posé là   markAt.round, markAt.lying : un rond, un corps couché
 //   markAt.body(kind, k, x, z, yaw)   l'emprise d'une bête (body_data.js), k = son échelle ; sans fiche : un rond d'homme
 //   markAt.path(M, off, n)   le contour, à off mètres du modèle : [x, z, …] autour du centre, coins arrondis
-import { thingAt } from './thing_at.js';
+import { thingAt } from './thing_at.js'; import { objById } from './movables.js';
 import { footOf } from './foot.js';
 import { treeHash } from './tree_pose.js';
 import { BODY_DATA } from './body_data.js';
@@ -18,6 +18,8 @@ const NOT = /^(door|pickup|search|climb|ward|mine|way|site|halt|fray|job|nap)$/,
 
 export function markAt(s, it, from) {
   if (!it || it.idx !== undefined || !Number.isFinite(it.x) || NOT.test(it.kind) || it.door || it.sub === 'door') return null;
+  const o = it.id >= 0 && (it.kind === 'use' || it.kind === 'heft') ? objById(s, it.id) : null, c = o && o.cat; // caisse contre un mur, enclume sous un rempart : la case est à un autre, le marqueur entoure bien celle qu'on vise
+  if (c && Math.max(Math.abs(o.x - it.x), Math.abs(o.y - it.y)) <= 1) { const M = markAt.box(c.k, (o.x + c.fx - c.hx) * CM, (o.y + c.fy - c.hy) * CM, c.rot, c.sx, c.sz ? c.sx : 1, footOf.sz(c.k, c.sx)); if (M) return M; }
   const T = thingAt(s, it.x, it.y, from && from.x, from && from.y), f = T && !HOUSE.test(T.sort) ? footOf.any(T.k) : null;
   if (f) { const M = markAt.box(T.k, T.x * CM, T.y * CM, T.rot, T.sx || 1, T.sy || 1, T.sz || 1); if (/^(tree|dead|rock)$/.test(T.sort)) M.round = 1; if (Math.hypot(M.x - it.x * CM, M.z - it.y * CM) < MARK.max * 1.5) return M; }
   if (it.kind === 'env' && (it.sub === 'bush' || it.sub === 'rock') && it.x > -1024) { // buisson, pierre affleurante : le même décalage que gfx_flora
