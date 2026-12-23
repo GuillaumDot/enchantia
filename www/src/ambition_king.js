@@ -18,7 +18,7 @@ import { familyOf } from './royals.js';
 import { groupsOf, setState, note } from './causes.js';
 import { slay, inView, relocate } from './cause_acts.js';
 import { needsOf } from './world_quests.js';
-import { planWork, openSite } from './build_world.js';
+import { planWork, openSite } from './build_world.js'; import { crownRoad } from './way_town.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const KING_AIM = Object.freeze(['grow', 'closed', 'purge', 'battue', 'selfish', 'tyrant', 'beloved']);
@@ -70,6 +70,7 @@ function sortie(s, R, kinds, cause, code, held) { // la troupe (ou la battue) va
 function grow(s, R, cost, held) { // agrandir : le hameau qui manque de tout, sinon le plus petit bourg gardé, reçoit de quoi bâtir (build_world.js)
   if (R.c < cost * AIM.spare) return '';
   let best = -1, bp = 1e9; const lack = SETTLEMENTS.find((T) => T.kind === 'hamlet' && planWork(s, T)); // d'abord le hameau à qui il manque un puits, du bois ou un panneau
+  const road = lack ? null : crownRoad(s, Math.max(0, R.c - cost * AIM.spare / 2)); if (road) { crownPay(s, R, road.pay); chronicle(s, R, 'king_road', road.q.t); return 'grow'; } // plus un hameau sans rien : une route entre deux bourgs qui n'en ont pas
   if (lack) best = lack.id; else for (const id in held) { const t = townOf(s, +id); if (t && +id !== CROWN.seat && t.pop < bp) { bp = t.pop; best = +id; } }
   if (best < 0) return '';
   const p = crownPay(s, R, AIM.grow); townPay(s, best, p); const t = townOf(s, best); if (t && t.g[2] !== undefined) t.g[2] += AIM.planks; openSite(s, best);

@@ -1,6 +1,6 @@
 // www/src/ui_map.js — Carte du monde : terrain révélé (cache incrémental), brouillard doux, lieux découverts, repères, objectif suivi.
 // Gestes : glisser = déplacer, pincer / molette = zoom, toucher = sélectionner (zone de 26 px, adaptée au doigt).
-import { getNpc } from './state.js';
+import { drawWays } from './way_map.js'; import { getNpc } from './state.js';
 import { getCell, createChunkCache } from './grid.js';
 import { revealFog, addMapPin } from './explore.js';
 import { knownPlaces, getWaypoint, setWaypoint, cellColor, fmtDist, camBearing, PIN_KINDS } from './map_data.js';
@@ -21,7 +21,7 @@ function syncCache(s) {
     C.seed = s.seed; C.drawn.fill(0); C.todo.clear(); C.fogKey = -1;
   }
   if (!C.grid || C.grid.seed !== s.grid.seed >>> 0) C.grid = createChunkCache(s.grid.seed, 256); // cache à part : ne vide pas celui du rendu 3D
-  C.grid.edits = s.grid.edits; C.grid.winter = s.grid.winter;
+  C.grid.edits = s.grid.edits; C.grid.winter = s.grid.winter; C.grid.ways = s.grid.ways;
   let changed = false;
   for (let i = 0; i < s.fog.length; i++) {
     const nw = s.fog[i] & ~C.drawn[i]; if (!nw) continue;
@@ -69,6 +69,7 @@ function draw(m) {
   const line = (pts) => { g.beginPath(); let on = false; for (const [x, y] of pts) { if (!revealFog.isRevealed(s, Math.round(x), Math.round(y))) { on = false; continue; } if (on) g.lineTo(sx(x + 0.5), sy(y + 0.5)); else g.moveTo(sx(x + 0.5), sy(y + 0.5)); on = true; } g.stroke(); };
   g.setLineDash([]); g.lineCap = g.lineJoin = 'round'; // routes entre les lieux (tronçons découverts) : bordure sombre + chaussée claire
   for (const pass of [0, 1]) for (const r of ROADS) { const w = Math.max(r.wide ? 2.4 : 1.8, z * (r.wide ? 1.5 : 1.1)); g.strokeStyle = pass ? 'rgba(214,180,128,.95)' : 'rgba(70,44,20,.85)'; g.lineWidth = pass ? w : w + 2.4; line(r.pts); }
+  drawWays(s, g, z, line); // routes, sentiers et parvis construits (way_map.js)
   g.setLineDash([4, 3]); g.strokeStyle = 'rgba(96,62,30,.85)'; g.lineWidth = Math.max(1.2, z * 0.7); // sentiers vers les lieux de regroupement
   for (const t of SITES) if (t.path) { const pts = []; for (let i = 0; i < t.path.length; i += 2) pts.push([t.path[i], t.path[i + 1]]); line(pts); }
   g.setLineDash([]);

@@ -38,6 +38,7 @@ export function haltsOf(r) {
   }
   return STOPS[r] || [];
 }
+haltsOf.reset = () => { STOPS = null; }; // une route a changé de tracé (way_net.js)
 
 // Chemin du cheval jusqu'à (gx, gy) par le lieu et son sentier (cases du lieu, jamais à travers sa propre caisse ni une autre).
 function wayTo(s, c, gx, gy, avoid = false) {

@@ -1326,6 +1326,20 @@ Object.assign(EXPORTS, {
   pilfer_talk: 'HUSH pilferChoices pilferChoose',
   sneak_fx: 'feedSneakFx' });
 // <<< infiltration et vol
+// >>> chemins construits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('ways', 'way_route', 'way_life', 'way_town', 'way_mind', 'way_hero', 'way_net'); ALL.push('ways', 'way_route', 'way_life', 'way_town', 'way_mind', 'way_hero', 'way_fx', 'ui_ways', 'way_map', 'way_net');
+Object.assign(EXPORTS, {
+  ways: 'DIR8 WAY WAYS waysOf wayById ptsOf layable quoteWay openWay frontOf layWay workWay wayAt rebuildWays tearWay cutWay',
+  way_route: 'ROUTE traceStep courtOf courtAt planRoute',
+  way_life: 'WLIFE townNear startLay stopLay hireQuote hireHands feedWays stepWays installWays',
+  way_town: 'WTOWN townWants townWay crownRoad stepTownWays wayJob',
+  way_mind: 'WMIND installWayMind',
+  way_hero: 'traceOf traceStart traceStop traceTick traceOpen frontNear standOf wayAction useWay heroWays dropWay',
+  way_fx: 'wayRun stepWayFx feedWayFx',
+  ui_ways: 'renderWays',
+  way_map: 'drawWays',
+  way_net: 'NETW joinPaths shortcut linkOf resetNet useNet enlist stepNet feedNet byWay apart' });
+// <<< chemins construits
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3935,7 +3949,7 @@ await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de pro
   const menus = await src('ui_menus'); for (const a of ['disc', 'repute', 'forge', 'alchemy', 'circle', 'almanac']) assert(new RegExp('\\b' + a + ": \\['character', \\d, \\d\\]").test(menus), 'raccourci ' + a);
   if (HAS_DOM) {
     const U = await import(SRC + 'ui_menus.js'), app = { state: s, pauseGpuForMenu() {} };
-    for (const [a, n, on] of [['disc', 3, 'Disciplines'], ['repute', 3, 'Renommée'], ['forge', 4, 'Forge'], ['alchemy', 4, 'Alchimie'], ['circle', 4, 'Cercle'], ['almanac', 3, 'Almanach'], ['legends', 3, 'Légendes']]) {
+    for (const [a, n, on] of [['disc', 3, 'Disciplines'], ['repute', 3, 'Renommée'], ['forge', 5, 'Forge'], ['alchemy', 5, 'Alchimie'], ['circle', 5, 'Cercle'], ['almanac', 3, 'Almanach'], ['legends', 3, 'Légendes']]) {
       const win = U.openWindow(app, a), bar = win.body.querySelector('.win-pages');
       assert(bar && bar.children.length === n && bar.querySelector('.on').textContent === on && win.tabs.children.length <= 5 && win.body.querySelector('.win-page').children.length > 0, 'page ' + a);
     }
@@ -13863,6 +13877,93 @@ if (HAS_DOM) await test('Bête frappée, vrais modèles : chaque espèce modelé
   assert(!bad.length, 'hors du modèle après le coup : ' + bad.join(' | '));
 });
 // <<< tests bête frappée sans cube
+// >>> tests chemins construits
+const wayWorld = async (seed = 7) => { const C = await import(SRC + 'sim_core.js'), s = createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Cantonnier' }); C.installSim(s); return { s, C }; };
+// Un pré : w x h cases à bâtir, sans arbre ni pente, loin de tout chemin, au plus près de (x, y).
+const wayField = (s, x0, y0, w, h) => {
+  const W = M.ways, L = M.relief.slopeAt; for (let r = 8; r < 160; r += 2) for (let a = 0; a < 40; a++) {
+    const x = Math.round(x0 + Math.cos(a / 40 * 6.283) * r), y = Math.round(y0 + Math.sin(a / 40 * 6.283) * r); let ok = true;
+    for (let j = -2; j < h + 2 && ok; j++) for (let i = -2; i < w + 2 && ok; i++) if (W.layable(s, 'road', x + i, y + j) !== 1 || (M.grid.getCell(s.grid, x + i, y + j) >> 20) & 1 || s.blocked(x + i, y + j) || Math.abs(L.rise(s.grid, x + i, y + j, x + i + 1, y + j)) > 0.5 || Math.abs(L.rise(s.grid, x + i, y + j, x + i, y + j + 1)) > 0.5) ok = false;
+    if (ok) return [x, y];
+  } return null; };
+const wayLine = (x, y, n, dx = 1, dy = 0) => Array.from({ length: n }, (_, k) => [x + dx * k, y + dy * k]);
+await test('Chemins construits : mêmes cases qu\'une route, pierre et temps payés pas à pas, deux bouts qui se rejoignent, sauvegarde identique', async () => {
+  const W = M.ways, G = M.grid, { s } = await wayWorld(), h = s.playerIdx, p = getNpc(s, h, {}), F = wayField(s, p.gridX, p.gridY, 14, 8); assert(F, 'un pré'); const [x, y] = F, inv = s.ext[h].inv;
+  const pts = wayLine(x + 1, y + 2, 10), q0 = W.quoteWay(s, { k: 'road', pts }); assert(q0.ok && q0.n === 10 && q0.todo === 10 && q0.m === 18 && q0.min === 40 && q0.stone === 10, 'devis ' + JSON.stringify(q0));
+  assert(W.quoteWay(s, { k: 'road', pts: [pts[0]] }).why === 'short' && W.quoteWay(s, { k: 'court', x, y, w: 1, h: 4 }).why === 'side' && W.quoteWay(s, { k: 'trail', pts: wayLine(x, y, 300) }).why === 'long', 'bornes');
+  const edits = s.grid.edits.size, v0 = G.getCell(s.grid, x + 5, y + 2) >>> 0, o = W.openWay(s, h, { k: 'road', pts }), id = o.q.i; assert(o.ok && o.q.me === 1 && !((G.getCell(s.grid, x + 1, y + 2) >> 22) & 1), 'ouvert : rien n\'est posé');
+  setNpc(s, h, { gridX: x + 11, gridY: y + 2, fatigue: 0 }); inv.stone = 0; inv.stone_block = 0; assert(W.layWay(s, h, id, 0).far && W.layWay(s, h, id, 1).need === 'stone', 'loin du front ; sans pierre');
+  inv.stone = 1; inv.stone_block = 1; let r = W.workWay(s, h, id, 1, 3); assert(r.ok && r.n === 0, 'pas encore quatre minutes'); r = W.workWay(s, h, id, 1, 1); assert(r.n === 1 && inv.stone === 0 && getNpc(s, h).fatigue === 2, 'un pas : une pierre, deux de fatigue');
+  for (let k = -1; k < 2; k++) { const v = G.getCell(s.grid, x + 10, y + 2 + k); assert((v & 15) === 2 && (v >> 22) & 1 && !((v >> 20) & 1) && M.cart_road.softOf(v) <= 1, 'trois cases de front, une vraie chaussée'); }
+  setNpc(s, h, { gridX: x + 9, gridY: y + 2 }); assert(W.layWay(s, h, id, 1).ok && inv.stone_block === 0 && inv.stone === 1, 'un bloc taillé vaut deux pierres');
+  const b = W.workWay(s, -1, id, 0, 20); assert(b.n === 5 && !b.done && o.q.a === 5 && o.q.b === 2, 'un autre part de l\'autre bout'); assert(W.layWay(s, -1, id, 0).done && o.q.d === s.day && o.q.m === undefined && s.events.some((e) => e.t === 'way_done' && e.id === id), 'ils se rejoignent : fini');
+  assert(s.grid.edits.size === edits && W.wayAt(s, x + 5, y + 2) === o.q && W.quoteWay(s, { k: 'trail', pts }).why === 'done', 'rien dans la sauvegarde du sol ; un sentier sur une route n\'a pas lieu d\'être');
+  // parvis en travers : dalles ; sentier de deux cases : terre battue, sans pierre
+  const c = W.openWay(s, -1, { k: 'court', x: x + 3, y: y + 5, w: 4, h: 2 }), tr = W.openWay(s, -1, { k: 'trail', pts: wayLine(x + 12, y + 3, 5, 0, 1) }); W.workWay(s, -1, c.q.i, 0, 999); W.workWay(s, -1, tr.q.i, 1, 999);
+  assert((G.getCell(s.grid, x + 4, y + 6) & 15) === 9 && (G.getCell(s.grid, x + 13, y + 5) & 15) === 2 && G.getCell.way(s.grid, x + 13, y + 5) === 1 && G.getCell.way(s.grid, x + 4, y + 2) === 2, 'dalles, terre battue, route');
+  const half = W.openWay(s, -1, { k: 'trail', pts: wayLine(x + 1, y + 7, 9) }); W.workWay(s, -1, half.q.i, 0, 6); W.workWay(s, -1, half.q.i, 1, 4);
+  const look = () => { let k = ''; for (let j = -3; j < 12; j++) for (let i = -3; i < 18; i++) k += (G.getCell(s.grid, x + i, y + j) >>> 0).toString(36) + '.'; return k; }, a = look(); assert(JSON.stringify(s.w.wy).length < 700, 'quatre chemins : ' + JSON.stringify(s.w.wy).length + ' octets');
+  s.w.wy = JSON.parse(JSON.stringify(s.w.wy)); { const g = G.createChunkCache(s.grid.seed, 256); g.edits = s.grid.edits; s.grid = g; } assert(look() !== a, 'grille neuve : rien de bâti'); W.rebuildWays(s); assert(look() === a, 'rechargé : la même terre, case pour case');
+  assert(!W.tearWay(s, 999) && W.tearWay(s, id) && (G.getCell(s.grid, x + 5, y + 2) >>> 0) === v0 && !W.wayAt(s, x + 5, y + 2) && G.getCell.way(s.grid, x + 4, y + 6) === 3, 'effacé : l\'herbe revient, le parvis reste ');
+});
+await test('Chemins construits : un arbre sur le tracé s\'abat et repousse, l\'eau, les murs et les champs refusent, rien ne dépasse les plafonds', async () => {
+  const W = M.ways, G = M.grid, { s } = await wayWorld(), h = s.playerIdx, p = getNpc(s, h, {}); let T = null, wet = null, farm = null;
+  for (let r = 2; r < 150 && !(T && wet && farm); r++) for (let a = 0; a < 48; a++) { const x = Math.round(p.gridX + Math.cos(a / 48 * 6.283) * r), y = Math.round(p.gridY + Math.sin(a / 48 * 6.283) * r), v = G.getCell(s.grid, x, y);
+    if (!T && W.layable(s, 'trail', x, y) === 1 && (v >> 20) & 1 && ((v >> 10) & 3) === 2 && W.quoteWay(s, { k: 'trail', pts: wayLine(x - 1, y, 3) }).ok) T = [x, y]; if (!wet && (v & 15) === 4 && !((v >> 22) & 1)) wet = [x, y]; if (!farm && M.settlement.townCell(x, y) === M.settlement.TC.FARM) farm = [x, y]; }
+  assert(T && wet && W.layable(s, 'road', ...wet) === -1 && W.quoteWay(s, { k: 'road', pts: wayLine(wet[0] - 1, wet[1], 3) }).ok === false, 'l\'eau refuse'); if (farm) assert(W.layable(s, 'trail', ...farm) === -1, 'pas dans les blés');
+  const D = M.settlement.SETTLEMENTS.find((t) => t.lots.some((l) => l.door)), lot = D.lots.find((l) => l.door); assert(W.layable(s, 'court', lot.x, lot.y) === -1, 'pas dans une maison');
+  const [x, y] = T, o = W.openWay(s, h, { k: 'trail', pts: wayLine(x - 1, y, 3) }), log = s.ext[h].inv.log | 0, n = o.quote.trees; assert(n >= 1 && o.quote.min >= 6 + n * W.WAYS.tree, 'l\'arbre compte dans le devis');
+  setNpc(s, h, { gridX: x - 1, gridY: y, fatigue: 0 }); let k = 0; while (o.q.d === undefined && k++ < 200) W.workWay(s, h, o.q.i, 0, 1); assert(o.q.d !== undefined && !s.blocked(x, y) && (s.ext[h].inv.log | 0) === log + n && s.events.some((e) => e.t === 'placed' && e.sub === 'tree' && e.x === x), 'abattu, la bûche au sac ' + JSON.stringify([o.q, s.blocked(x, y), s.ext[h].inv.log, log, n]));
+  W.tearWay(s, o.q.i); assert(!s.blocked(x, y) && s.cut[x + ',' + y] && s.cut[x + ',' + y][0] === 'tree', 'le chemin effacé, l\'arbre repoussera à son heure');
+  const F = wayField(s, p.gridX, p.gridY, 30, 4), L = []; for (let j = 0; j < W.WAYS.open + 2; j++) L.push(W.openWay(s, h, { k: 'trail', pts: wayLine(F[0] + (j * 2), F[1], 4, 0, 1) })); assert(L.filter((r) => r.ok).length === W.WAYS.open && /Trop de chantiers/.test(L[L.length - 1].text), 'douze chantiers ouverts au plus');
+});
+await test('Chemins construits : le héros marche, son tracé le suit et se redresse, il ouvre, le bouton Bâtir, le temps passe, il paie des bras', async () => {
+  const W = M.ways, H = M.way_hero, L = M.way_life, { s, C } = await wayWorld(), h = s.playerIdx, p = getNpc(s, h, {}), [x, y] = wayField(s, p.gridX, p.gridY, 14, 8), go = (a, b) => { setNpc(s, h, { gridX: a, gridY: b }); return H.traceTick(s); }, I = await import(SRC + 'interact.js');
+  for (let i = 0; i < s.npcCount; i++) if (i !== h) { const n = getNpc(s, i, {}); if (Math.abs(n.gridX - x) < 40 && Math.abs(n.gridY - y) < 40) setNpc(s, i, { gridX: n.gridX + 300 }); }
+  go(x + 1, y + 1); const T = H.traceStart(s, 'trail'); assert(T && T.quote.why === 'short' && H.traceOf(s) === T, 'il commence'); for (let k = 2; k <= 6; k++) go(x + k, y + 1); assert(T.P.length === 6 && T.quote.ok && T.quote.n === 6, 'six pas');
+  go(x + 5, y + 1); go(x + 4, y + 1); assert(T.P.length === 4, 'il revient sur ses pas : le tracé recule'); go(x + 9, y + 4); assert(T.P.every((c, k) => !k || Math.max(Math.abs(c[0] - T.P[k - 1][0]), Math.abs(c[1] - T.P[k - 1][1])) === 1) && T.P[T.P.length - 1][0] === x + 9, 'd\'un seul tenant, même après un saut');
+  const o = H.traceOpen(s), q = o.q; assert(o.ok && !H.traceOf(s) && o.end === 1 && L.startLay.of(s).id === q.i, 'ouvert : il s\'y met par le bout où il est'); const n = W.ptsOf(q).length;
+  const min = (k = 1) => { for (let j = 0; j < k; j++) { s.minute++; const F = W.frontOf(s, q, L.startLay.of(s) ? L.startLay.of(s).end : 1); if (F) setNpc(s, h, { gridX: F.x, gridY: F.y }); L.stepWays(s, 1); } }; s.minute = 600; s.events.length = 0; min(4); assert(q.b === 2, 'deux minutes par pas de sentier : ' + q.b);
+  let it = H.wayAction(s, getNpc(s, h, {})); assert(it.stop && I.useWorldObject(s, h, it).ok && !L.startLay.of(s) && s.events.some((e) => e.t === 'lay_end'), 'Arrêter'); min(4); assert(q.b === 2, 'arrêté : rien n\'avance');
+  it = I.findWorldObject.all(s, getNpc(s, h, {})).find((w) => w.kind === 'way'); assert(it && it.label === 'Bâtir' && I.useWorldObject(s, h, it).ok && L.startLay.of(s), 'Bâtir, au front du chantier'); min(60); assert(q.d !== undefined && !L.startLay.of(s) && q.a + q.b === n, 'fini, il s\'arrête de lui-même');
+  setNpc(s, h, { gridX: x + 1, gridY: y + 6 }); H.traceStart(s, 'court'); go(x + 4, y + 8); const c = H.traceOpen(s); assert(c.ok && c.q.w === 4 && c.q.h === 3, 'parvis de quatre sur trois, d\'un coin à l\'autre '); s.ext[h].inv.stone = 2; s.ext[h].inv.stone_block = 0; const F0 = W.frontOf(s, c.q, L.startLay.of(s).end);
+  for (let j = 0; j < 12 && L.startLay.of(s); j++) { const F = W.frontOf(s, c.q, L.startLay.of(s).end); setNpc(s, h, { gridX: F.x, gridY: F.y }); L.stepWays(s, 1); } assert(F0 && c.q.a + c.q.b === 2 && s.events.some((e) => e.t === 'lay_end' && e.why === 'stone'), 'plus de pierre : il le dit et s\'arrête');
+  const TW = M.settlement.SETTLEMENTS.filter((t) => t.r > 0).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0], near = Math.hypot(TW.x - x, TW.y - y) - TW.r < 90; setNpc(s, h, { copper: 0 }); const poor = L.hireHands(s, c.q.i); assert(!poor.ok, 'pas un sou : personne ne vient');
+  if (near) { setNpc(s, h, { copper: 50 }); const g = L.hireHands(s, c.q.i); assert(g.ok && getNpc(s, h).copper === 50 - g.pay && g.pay >= 10 && c.q.p === 1, 'payés d\'avance, pierre comprise'); s.minute = 3 * 60; L.stepWays(s, 1); const a0 = c.q.a + c.q.b; s.minute = 12 * 60; for (let j = 0; j < 40; j++) { s.minute = 12 * 60 + j; L.stepWays(s, 1); } assert(a0 === 2 && c.q.a + c.q.b > 2, 'la nuit personne, le jour ils posent'); }
+  assert(H.heroWays(s).length === 2 && H.dropWay(s, q.i) && H.heroWays(s).length === 1, 'effacé de sa main');
+});
+await test('Chemins construits : chaque bourg, le roi et l\'habitant tracent pour une raison, la caisse paie, l\'herbe referme un sentier oublié', async () => {
+  const W = M.ways, WT = M.way_town, L = M.way_life, WM = M.way_mind, EC = M.economy, { s } = await wayWorld(), TT = M.settlement.SETTLEMENTS.filter((t) => t.r > 0); let n = 0, why = 0;
+  for (const t of TT) { const e = EC.townOf(s, t.id); e.c = 0; assert(!WT.townWay(s, t.id), 'sans argent, rien'); e.c = 4000; const q = WT.townWay(s, t.id); if (!q) continue; n++; if (q.f) why++; assert(q.t === t.id && q.p === 1 && q.cw > 0 && e.c < 4000 && !WT.townWay(s, t.id), 'payé, un chantier à la fois'); const F = WT.wayJob(s, t.id, 1); assert(F && /clear|pave/.test(F.kind), 'du travail pour ses bras'); }
+  assert(n >= 4 && why === n, n + ' bourgs ont un chemin à faire, chacun sait pourquoi'); s.minute = 600; s.weather = 0; const q = W.waysOf(s)[0], a = q.a + q.b; for (let k = 0; k < 8 && q.d === undefined; k++) { s.minute = 600 + k * 60; L.stepWays(s, 1); } assert(q.d !== undefined || q.a + q.b > a, 'le chantier avance');
+  const r = WT.crownRoad(s, 1e6, 0); assert(r && r.q.k === 'road' && r.pay > 0 && /^\d+:\d+$/.test(r.q.lk), 'le roi relie deux bourgs'); const r2 = WT.crownRoad(s, 1e6, 0); assert(!r2 || r2.q.lk !== r.q.lk, 'jamais deux fois la même'); assert(!WT.crownRoad(s, 0, 0), 'coffre vide');
+  const id = W.openWay(s, -1, { k: 'trail', pts: (() => { const p = getNpc(s, s.playerIdx, {}); for (let d = 60; d < 160; d += 10) { const f = wayField(s, p.gridX + d, p.gridY, 8, 3); if (f && !L.townNear(f[0], f[1], 20)) return wayLine(f[0], f[1], 6); } return [[0, 0]]; })() }); assert(id.ok, 'un sentier au loin'); W.workWay(s, -1, id.q.i, 0, 999);
+  const d0 = s.day; s.minute = 0; for (const u of [0, 1]) setNpc(s, s.playerIdx, { gridX: id.q.x + u * 40, gridY: id.q.y }); s.day = d0 + W.WAYS.fade; L.stepWays(s, 2); assert(W.wayById(s, id.q.i), 'soixante jours : il tient'); s.day = d0 + W.WAYS.fade + 1; L.stepWays(s, 2); assert(!W.wayById(s, id.q.i), 'plus personne n\'y passe : l\'herbe l\'a repris');
+  { // un chantier déserté : ce qui est posé reste, le reste du tracé s'oublie
+    const p = getNpc(s, s.playerIdx, {}), f = wayField(s, p.gridX, p.gridY, 14, 8), o = W.openWay(s, s.playerIdx, { k: 'road', pts: wayLine(f[0], f[1] + 1, 12) }), c = W.openWay(s, s.playerIdx, { k: 'court', x: f[0], y: f[1] + 4, w: 4, h: 4 }); W.workWay(s, -1, o.q.i, 0, 16); W.workWay(s, -1, o.q.i, 1, 8); W.workWay(s, -1, c.q.i, 0, 18);
+    const L0 = W.waysOf(s).length; s.day += W.WAYS.stale + 1; L.stepWays(s, 2); const L1 = W.waysOf(s).filter((q) => q.me); assert(W.waysOf(s).length <= L0 + 1 && L1.length === 3 && L1.every((q) => q.d === s.day && q.a === W.ptsOf(q).length), 'deux bouts de route, une rangée de dalles : ' + JSON.stringify(L1));
+    assert(M.grid.getCell.way(s.grid, f[0] + 3, f[1] + 1) === 2 && M.grid.getCell.way(s.grid, f[0] + 11, f[1] + 1) === 2 && !M.grid.getCell.way(s.grid, f[0] + 7, f[1] + 1) && M.grid.getCell.way(s.grid, f[0] + 3, f[1] + 4) === 3 && !M.grid.getCell.way(s.grid, f[0] + 1, f[1] + 5), 'rien au-delà de ce qui fut posé'); }
+  let got = 0; s.minute = 600; for (let d = 0; d < 9 && !got; d++) { s.day++; for (let i = 0; i < s.npcCount && !got; i++) { const e = s.ext[i]; if (!e || !e.hearth || i === s.playerIdx) continue; const g = WM.installWayMind.wants(s, i, 'work'); if (g) { got = 1; assert(g.S[0].t.k === 'trail' && g.S[0].t.pts.length > 3 && !WM.installWayMind.wants(s, i, 'sleep'), 'de chez lui à son ouvrage'); } } } assert(got, 'un habitant dont le trajet coupe à travers champs');
+});
+await test('Chemins construits : une route bâtie raccourcit celle des charrettes, un axe neuf relie deux bourgs, chacun garde sa place, tout revient au monde suivant', async () => {
+  const W = M.ways, WN = M.way_net, CR = M.cart_road, WR = M.wr_roads, { s } = await wayWorld(), { ROADS } = M.settlement, n0 = ROADS.length, base = CR.PATHS.map((p) => p.join()), nodes = JSON.stringify(CR.NODE);
+  // un détour à couper : sur la grille du test, une corde tendue entre deux points d'une route
+  let cut = null; for (let r = 0; r < n0 && !cut; r++) { const P = CR.PATHS[r], n = P.length / 2, l = CR.roadLen.lane[r]; for (let a = l[0] + 2; a < n - l[1] - 14 && !cut; a += 3) for (let b = Math.min(n - l[1] - 2, a + 60); b > a + 12 && !cut; b -= 3) { const c = WN.joinPaths([P[a * 2], P[a * 2 + 1]], [P[b * 2], P[b * 2 + 1]]), L = c.length / 2; if (b - a - L < WN.NETW.gain + 1) continue; const pts = Array.from({ length: L }, (_, k) => [c[k * 2], c[k * 2 + 1]]), q = W.quoteWay(s, { k: 'road', pts }); if (q.ok && q.todo > 4) cut = { r, a, b, pts }; } }
+  assert(cut, 'une route de l\'île fait un détour'); const { r } = cut, len = CR.roadLen(r), c = { id: 90, r, d: 1, k: cut.a + 4, x: 0, y: 0, cx: 0, cy: 0, st: 0, c: 0, g: {}, h: -1 }, far = { ...c, id: 91, k: len - 1 }, keep = s.w.carts; s.w.carts = [c, far];
+  const o = W.openWay(s, -1, { k: 'road', pts: cut.pts }), end = [CR.PATHS[r][(len - 1) * 2], CR.PATHS[r][(len - 1) * 2 + 1]].join(); assert(o.ok && WN.enlist(s, o.q) === '', 'pas avant la fin'); W.workWay(s, -1, o.q.i, 0, 1e6);
+  assert(WN.enlist(s, o.q) === 'busy' && CR.roadLen(r) === len, 'une charrette est sur le bout à remplacer : on attend'); c.k = cut.a - 3; assert(WN.enlist(s, o.q) === 'short' && CR.roadLen(r) <= len - WN.NETW.gain, 'raccourci : ' + len + ' puis ' + CR.roadLen(r));
+  const P = CR.PATHS[r]; assert(c.k === cut.a - 3 && far.k === CR.roadLen(r) - 1 && [P[far.k * 2], P[far.k * 2 + 1]].join() === end, 'chacun garde sa place'); for (let k = 2; k < P.length; k += 2) assert(Math.max(Math.abs(P[k] - P[k - 2]), Math.abs(P[k + 1] - P[k - 1])) === 1, 'd\'un seul tenant');
+  assert(!W.tearWay(s, o.q.i) && !M.way_hero.dropWay(s, o.q.i), 'une route où passent des charrettes ne s\'efface pas'); s.w.carts = keep;
+  // un axe de plus, celui du roi
+  let g = null; for (let d = 0; d < 4 && !g; d++) { const k = M.way_town.crownRoad(s, 1e6, d); if (!k) continue; W.workWay(s, -1, k.q.i, 0, 1e6); if (WN.enlist(s, k.q) === 'link') g = k; } assert(g && ROADS.length === n0 + 1 && CR.NODE[ROADS[n0].a].some((e) => e[0] === n0 && e[1] === 1), 'un axe neuf'); const hop = CR.hopToward(ROADS[n0].a, [ROADS[n0].b]); assert(hop[0] === n0 && hop[1] === 1, 'les rouliers le prennent');
+  const f = CR.PATHS[n0], w = W.ptsOf(g.q), mid = w[w.length >> 1], wk = WR.walkPath(f[0], f[1], f[f.length - 2], f[f.length - 1]); assert(WR.nearestNet(...mid)[2] === 0 || (WN.useNet(s), WR.nearestNet(...mid)[2] === 0), 'le voyageur à pied le connaît'); assert(wk.length <= f.length + 20, 'et le suit'); const bare = WR.walkPath(f[0], f[1], f[f.length - 2], f[f.length - 1], 0, true); assert(bare.length > wk.length + 40, 'un axe bâti n\'entre jamais dans le réseau de base : ' + bare.length + ' contre ' + wk.length);
+  const now = CR.PATHS.map((p) => p.join()).join('|'); s.w.wy = JSON.parse(JSON.stringify(s.w.wy)); WN.useNet(s); assert(CR.PATHS.map((p) => p.join()).join('|') === now, 'partie rechargée : le même réseau');
+  // un marcheur du coin : par le chemin s'il y mène, tout droit sinon
+  const p = getNpc(s, s.playerIdx, {}), F = wayField(s, p.gridX, p.gridY, 16, 8), t = W.openWay(s, -1, { k: 'trail', pts: wayLine(F[0], F[1] + 1, 14) }); W.workWay(s, -1, t.q.i, 0, 999);
+  const by = WN.byWay(s, F[0], F[1] + 4, F[0] + 14, F[1] + 4); assert(by && by.filter((v, k) => k & 1 && v === F[1] + 1).length >= 6, 'il fait trois pas de côté et suit le sentier ' + by); assert(!WN.byWay(s, F[0], F[1] + 4, F[0] + 5, F[1] + 4) && !WN.byWay(s, F[0], F[1] + 7, F[0], F[1] + 40), 'cinq pas, ou un autre côté : tout droit');
+  WN.resetNet(); assert(ROADS.length === n0 && CR.PATHS.every((p, k) => p.join() === base[k]) && JSON.stringify(CR.NODE) === nodes, 'un autre monde : les routes du premier jour');
+});
+// <<< tests chemins construits
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

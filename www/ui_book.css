@@ -63,6 +63,7 @@ body.enc-fige #game { filter: sepia(.9) saturate(.55) contrast(1.2) brightness(.
 /* Pages d'un onglet : sur la même ligne que les onglets, à droite (on gagne une ligne sur 390 pt de haut). */
 @media (min-width: 740px) {
   .win-pages { position: fixed; z-index: 41; top: var(--pad-t); right: calc(var(--pad-r) + 66px); height: 42px; max-width: 44vw; margin: 0; align-items: center; padding-left: 10px; }
+  .win-pages.many { gap: 3px; } .win-pages.many button { padding: 3px 7px; }
   .win.paged .win-tabs { padding-right: calc(var(--pad-r) + 66px + 44vw); }
 }
 .win-pages button { min-height: 34px; padding: 3px 12px; font: 14px/1 var(--fell); letter-spacing: .02em; font-variant: normal; }

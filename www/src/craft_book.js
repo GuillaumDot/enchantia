@@ -45,7 +45,7 @@ function build() { // catalogue figé, construit une fois (les matrices sont con
   const CAT = { arrow: 'ammo', bolt: 'ammo', bandage: 'care', tourniquet: 'care', peg: 'care', hook: 'care', articulated: 'care',
     hatchet: 'tool', pickaxe: 'tool', torch: 'tool', campfire: 'tool', sickle: 'tool', rod: 'tool', ingot_iron: 'material', ingot_steel: 'material', plank: 'material', stone_block: 'material',
     snare: 'trap', bear_trap: 'trap', spike_pit: 'trap', tripwire_bell: 'trap', oil_slick: 'trap', deadfall: 'trap' };
-  for (const k in RECIPES) {
+  for (const k in RECIPES) { if (k === 'road') continue; // une route se trace en marchant (page Chemins, way_hero.js)
     const r = RECIPES[k], cat = CAT[k] || 'build', n = r.out === 'arrow' || r.out === 'bolt' ? 10 : 1;
     const make = n === 1 && (r.bench === 'wood' || r.bench === 'stone') ? (s, i) => craftAtBench(s, i, r.bench, k) : (s, i) => craftGear(s, i, k);
     add({ id: k, cat, label: labelOf(k), bench: r.bench, icon: iconOf(k, cat), vars: [v(r.out, r.inp, make, { n })] });

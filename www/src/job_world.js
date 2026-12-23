@@ -12,7 +12,7 @@ import { townCell, TC } from './settlement.js';
 import { transientOf } from './climate.js';
 import { tradeOf } from './livelihood.js';
 import { farmCrops, cropStage } from './farm_crop.js';
-import { siteOf } from './build_world.js';
+import { siteOf } from './build_world.js'; import { wayJob } from './way_town.js';
 import { useEnv } from './interact_env.js';
 
 const FL = MATH_CAPS.FLAGS, OCC = 1 << 20, N = {}, P = {};
@@ -20,12 +20,14 @@ const FL = MATH_CAPS.FLAGS, OCC = 1 << 20, N = {}, P = {};
 // rejoindre l'ouvrage ; day : arbres et buissons abattus au plus par bourg et par jour. Étapes : [nom, minutes, geste].
 export const JOB_WORLD = Object.freeze({ near: 26, reach: 1.5, scan: 12, rest: 12, late: 45, day: 4,
   stages: Object.freeze({ chop: [['notch', 5, 'chop'], ['fell', 5, 'chop'], ['split', 6, 'chop']], mine: [['chip', 7, 'mine'], ['extract', 7, 'mine']], forage: [['pick', 6, 'gather']],
-    till: [['till', 5, 'hoe']], sow: [['sow', 4, 'sow']], tend: [['tend', 5, 'hoe']], harvest: [['harvest', 5, 'harvest']], build: [['dig', 8, 'hoe'], ['lay', 8, 'lay_stone'], ['raise', 8, 'build']] }), hands: 2 }); // hands : bras à la fois sur un chantier
+    till: [['till', 5, 'hoe']], sow: [['sow', 4, 'sow']], tend: [['tend', 5, 'hoe']], harvest: [['harvest', 5, 'harvest']], build: [['dig', 8, 'hoe'], ['lay', 8, 'lay_stone'], ['raise', 8, 'build']],
+    clear: [['clear', 4, 'hoe'], ['level', 3, 'dig']], pave: [['level', 3, 'dig'], ['pave', 7, 'lay_stone']] }), hands: 2 }); // hands : bras à la fois sur un chantier ; clear, pave : sentier battu, route ou parvis empierrés (ways.js)
 const KIND = { logger: 'chop', woodcutter: 'chop', miner: 'mine', herbalist: 'forage', farmer: 'farm', peasant: 'farm', mason: '' }; // maçon : au chantier, sinon à son poste
 const ADJ = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const HIT = { // la case (v) convient-elle ? 2 : mieux
   chop: (v) => (v & OCC && ((v >> 10) & 3) === 2 ? 1 : 0), mine: (v) => ((v & 15) === 6 ? 2 : (v & 15) === 3 && !(v & OCC) ? 1 : 0), forage: (v) => (((v >> 10) & 3) === 1 && !(v & OCC) ? 1 : 0) };
 
+const ROADWORK = /^(build|clear|pave)$/; // on y travaille à plusieurs
 const works = (s) => { const w = transientOf(s); return w.workAct || (w.workAct = new Map()); };
 
 function stand(s, x, y, i, n) { // où se tenir pour travailler (x, y) : la case libre d'à côté la plus proche
@@ -39,6 +41,8 @@ export function findJobTarget(s, i, trade) {
   const k = KIND[trade], e = s.ext[i], n = getNpc(s, i, N), at = (e && (e.work || e.home)) || [n.gridX, n.gridY]; if (k === undefined) return null;
   const B = trade === 'miner' || !e || e.town === undefined ? null : siteOf(s, e.town);
   if (B) { let h = 0; for (const o of works(s).values()) if (o.x === B.x && o.y === B.y) h++; const q = h < JOB_WORLD.hands ? stand(s, B.x, B.y, i, n) : null; if (q) return { kind: 'build', x: B.x, y: B.y, sx: q[0], sy: q[1] }; }
+  const Y = trade === 'miner' || !e || e.town === undefined ? null : wayJob(s, e.town, i); // le front d'un chemin que le bourg fait faire
+  if (Y) { let h = 0; for (const r of works(s).values()) if (r.kind === Y.kind) h++; const q = h < JOB_WORLD.hands && Math.max(Math.abs(Y.x - n.gridX), Math.abs(Y.y - n.gridY)) < JOB_WORLD.near * 2 ? stand(s, Y.x, Y.y, i, n) : null; if (q) return { ...Y, sx: q[0], sy: q[1] }; }
   if (!k) return null;
   if (k === 'farm') {
     let F = null, fd = 400; for (const C of farmCrops()) { const d = (C.x - at[0]) ** 2 + (C.y - at[1]) ** 2; if (d < fd) { fd = d; F = C; } } if (!F) return null;
@@ -77,7 +81,7 @@ export function stepJobWorld(s, clk) {
       if (q.jobAt > now || !e || e.follow || e.jb !== undefined || e.bs !== undefined) continue; q.jobAt = now + JOB_WORLD.rest;
       const k = KIND[tradeOf(s, i, n, e)]; if (k === undefined || ((k === 'chop' || k === 'forage') && spent(s, e.town ?? -1)(0) >= JOB_WORLD.day)) continue;
       const t = findJobTarget(s, i, tradeOf(s, i, getNpc(s, i, N), e)); if (!t) continue;
-      if (t.kind !== 'build') for (const o of W.values()) if (o.x === t.x && o.y === t.y) { t.kind = ''; break; } if (!t.kind) continue; // chacun son arbre
+      if (!ROADWORK.test(t.kind)) for (const o of W.values()) if (o.x === t.x && o.y === t.y) { t.kind = ''; break; } if (!t.kind) continue; // chacun son arbre
       const S = JOB_WORLD.stages[t.kind][0]; W.set(i, { idx: i, ...t, k: 0, stage: S[0], clip: S[2], m: 0, t0: now, active: false });
       Object.assign(q, { tx: t.sx, ty: t.sy, fx: t.x, fy: t.y, face: 1, path: null, stuck: 0 }); continue;
     }
