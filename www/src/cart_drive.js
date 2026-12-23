@@ -18,7 +18,7 @@ const FL = MATH_CAPS.FLAGS, AWAY = FL.ASLEEP | FL.COMBAT | FL.FLEE | FL.PRISON, 
 const W5 = [1, 4, 6, 4, 1], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // État neuf : le cheval sur la case (x, y), tourné vers yaw (0 = +z, comme loco.js).
-export function newDrive(id, x, y, yaw) { return { id, x: x * 2, z: y * 2, yaw, v: 0, a: 0, al: 0, k: 0, S: 0, n: 0, t: 0, w: 0, T: 1, step: 2, past: [[x, y]], sig: '', Q: null, A: null, i0: 0, push: 0, long: 0, lat: 0, cx: 0, cz: 0 }; }
+export function newDrive(id, x, y, yaw) { return { id, x: x * 2, z: y * 2, yaw, v: 0, a: 0, al: 0, k: 0, S: 0, n: 0, t: 0, w: 0, T: 1, step: 2, past: [[x, y]], sig: '', Q: null, A: null, i0: 0, push: 0, long: 0, lat: 0, cx: 0, cz: 0, bk: 0, cut: new Map() }; }
 
 // Habitude du roulier : où il se tient dans sa voie (m, + à droite) à la case n de son trajet ; il flâne un peu d'un bord à l'autre.
 function habit(id, n) { const h = hash2D(id, 0x6a1d, 9) >>> 0, a = ((h & 255) / 255 - 0.4) * 0.5, p = (h >>> 8) & 63; return a + Math.sin(n * 0.31 + p) * 0.2 + Math.sin(n * 0.113 + p * 2.3) * 0.22; }
@@ -26,11 +26,18 @@ function habit(id, n) { const h = hash2D(id, 0x6a1d, 9) >>> 0, a = ((h & 255) / 
 // Refait la ligne : R = cases passées, case présente (indice i0), cases qui viennent. room(x, y) : écart permis autour d'une case (m).
 // Petite boucle (au relais, la simulation va au bout de la route, puis repasse par le carrefour pour prendre la suivante) : elle sort de la
 // ligne, il tourne au carrefour. Une seule coupe par carrefour : un aller-retour sur les mêmes cases reste un aller-retour.
+// Il s'y tient déjà (garé au bout, il apprend sa route en partant) : la ligne part de lui, il fait demi-tour. Le choix vaut pour toute la boucle (D.cut).
 // Bout de voie (rien devant) : le dernier point reste sur sa case, il s'y gare juste.
 function plan(D, ahead, room) {
   const R = [], pin = !ahead.length; let i0 = 0, floor = -1;
-  const put = (q, here) => { for (let j = R.length - 2; j > floor && j >= R.length - 6; j--) if (same(R[j], q)) { R.length = j + 1; floor = j; if (here || i0 > j) i0 = j; return; } R.push(q); if (here) i0 = R.length - 1; };
-  D.past.forEach((q, i) => put(q, i === D.past.length - 1)); for (const q of ahead) put(q, false);
+  const gap = (q) => Math.hypot(q[0] * 2 - D.x, q[1] * 2 - D.z), kept = (q, m, j) => { // combien de cases de la boucle il garde : jusqu'à celle où il se tient, aucune s'il n'y est pas
+    const key = m + ':' + q; let v = D.cut.get(key); if (v === undefined) { let g = gap(q) - 0.3; v = 0; for (let i = j + 1; i < R.length; i++) if (gap(R[i]) < g) { g = gap(R[i]); v = i - j; } if (D.cut.size > 24) D.cut.clear(); D.cut.set(key, v); } return v;
+  };
+  const put = (q, m, here) => {
+    for (let j = R.length - 2; j > floor && j >= R.length - 6; j--) if (same(R[j], q)) { const h = j + kept(q, m, j); R.length = Math.min(R.length, h + 1); if (i0 > h) i0 = h; if (h > j) R.push(q); floor = R.length - 1; if (here) i0 = floor; return; }
+    R.push(q); if (here) i0 = R.length - 1;
+  };
+  D.past.forEach((q, i) => put(q, D.n + i + 1 - D.past.length, i === D.past.length - 1)); ahead.forEach((q, i) => put(q, D.n + i + 1, false));
   const n = R.length, Q = new Float64Array(n * 2), A = new Float64Array(n); D.i0 = i0; D.R = R;
   let P = R; for (let m = 0; m < 2; m++) { const O = P; P = O.map((_, i) => { if (pin && i === n - 1) return O[i]; let x = 0, z = 0; for (let j = -2; j <= 2; j++) { const q = O[clamp(i + j, 0, n - 1)]; x += q[0] * W5[j + 2] / 16; z += q[1] * W5[j + 2] / 16; } return [x, z]; }); } // la marche d'escalier des cases devient une courbe
   for (let i = 0; i < n; i++) {
@@ -61,10 +68,10 @@ export function drive(D, sim, dt, room = () => DRIVE.free) {
   const L = D.past[D.past.length - 1], sig = sim.ahead.map((q) => q[0] + ',' + q[1]).join(';'); D.t += dt; if (!sim.go) D.w += dt;
   if (sim.x !== L[0] || sim.y !== L[1]) { // la simulation a avancé : d'une case, ou de deux au trot
     const far = Math.max(Math.abs(sim.x - L[0]), Math.abs(sim.y - L[1])), B = D.past[D.past.length - 2]; if (far > 3) Object.assign(D, newDrive(D.id, sim.x, sim.y, sim.yaw ?? D.yaw));
-    else if (B && B[0] === sim.x && B[1] === sim.y && sim.yaw !== undefined && (sim.x - L[0]) * Math.sin(sim.yaw) + (sim.y - L[1]) * Math.cos(sim.yaw) < 0) { D.past.pop(); D.n--; D.t = D.w = 0; } // la simulation le fait reculer d'une case, tête toujours devant (ruelle, cart_turn.js) : il y revient à reculons ; tête retournée, c'est un demi-tour, il tourne
+    else if (B && B[0] === sim.x && B[1] === sim.y && sim.yaw !== undefined && (sim.x - L[0]) * Math.sin(sim.yaw) + (sim.y - L[1]) * Math.cos(sim.yaw) < 0) { D.past.pop(); D.n--; D.t = D.w = 0; D.bk = 1; } // la simulation le fait reculer d'une case, tête toujours devant (ruelle, cart_turn.js) : il y revient à reculons ; tête retournée, c'est un demi-tour, il tourne
     else {
       if (far > 1) { const w = sim.via && Math.max(Math.abs(sim.via[0] - L[0]), Math.abs(sim.via[1] - L[1])) <= 1 ? sim.via : [Math.round((sim.x + L[0]) / 2), Math.round((sim.y + L[1]) / 2)]; D.past.push(w); D.n++; }
-      const a = D.past[D.past.length - 1]; D.past.push([sim.x, sim.y]); D.n++; D.step = Math.hypot(sim.x - a[0], sim.y - a[1]) * 2 + (far > 1 ? Math.hypot(a[0] - L[0], a[1] - L[1]) * 2 : 0); D.T = clamp(D.t - D.w, D.w > 0 ? 0.9 : 0.3, 7); D.t = D.w = 0;
+      const a = D.past[D.past.length - 1]; D.past.push([sim.x, sim.y]); D.n++; D.bk = 0; D.step = Math.hypot(sim.x - a[0], sim.y - a[1]) * 2 + (far > 1 ? Math.hypot(a[0] - L[0], a[1] - L[1]) * 2 : 0); D.T = clamp(D.t - D.w, D.w > 0 ? 0.9 : 0.3, 7); D.t = D.w = 0;
       while (D.past.length > DRIVE.back) D.past.shift();
     }
     D.sig = null;
@@ -84,7 +91,7 @@ export function drive(D, sim, dt, room = () => DRIVE.free) {
   v = Math.min(v, sim.go ? Math.sqrt(6 * Math.max(0, rem + 1.2)) : Math.sqrt(2 * DRIVE.dec * 0.7 * Math.max(0, rem + 0.02))); // de quoi s'arrêter à temps : fort s'il le faut, en douceur quand il le sait
   for (let s = 0.8; s <= 3.6; s += 0.7) { at(D, D.S + s, _a); at(D, D.S + s + 0.9, _b); const k = Math.abs(wrap(Math.atan2(_b[2], _b[3]) - Math.atan2(_a[2], _a[3]))) / 0.9; if (k > 0.15) v = Math.min(v, Math.max(0.75, Math.sqrt(DRIVE.lat / k + 0.8 * s)) + Math.max(0, rem - 4.5)); } // le virage qui vient
   const tk = Math.abs(D.k); if (tk > 0.2) v = Math.min(v, Math.sqrt(DRIVE.lat * 1.3 / tk)); if (Math.abs(D.al) > 1) v = Math.min(v, 0.85); // il est en train de tourner ; sa route est derrière lui : il pivote presque sur place
-  const over = rem < (sim.go ? -1.3 : -0.35); if (over) v = Math.max(-DRIVE.rev, (rem + 0.2) * 0.9); // sa case est derrière lui (un passant a surgi, la simulation le fait reculer) : il recule au pas
+  at(D, D.S, _a); const over = rem < (D.bk ? (sim.go ? -1.3 : -0.35) : sim.held ? -0.35 : -99) && _a[2] * Math.sin(D.yaw) + _a[3] * Math.cos(D.yaw) > 0; if (over) v = Math.max(-DRIVE.rev, (rem + 0.2) * 0.9); // un passant a surgi devant lui, ou la simulation le fait reculer : il recule au pas ; seulement en avance sur elle, il attend ; demi-tour en cours : il s'arrête là
   const heavy = 1 / (1 + (sim.kg || 240) / 900), v0 = D.v, a = clamp((v - v0) * 5, -DRIVE.dec * (v0 - v > 0.9 ? 1.6 : 1), DRIVE.acc * (0.5 + heavy)); // chargé, il s'élance moins vite
   D.a += (a - D.a) * Math.min(1, dt * 9); D.v = v0 + D.a * dt; if (D.v < 0 && !over && v0 >= 0) D.v = 0; if (Math.abs(D.v) < 0.03 && Math.abs(v) < 0.05) { D.v = 0; D.a = 0; }
   // guides : viser un point devant soi, tourner sans secousse ; sa route est derrière lui : il vise plus loin, là où elle va, pas la pointe du virage
@@ -114,7 +121,7 @@ export function readRig(s, c) {
     const dx = q.x - c.x, dy = q.y - c.y, lon = (dx * fx + dy * fy) / l, lat = (-dx * fy + dy * fx) / l; if (lon < -2.5 || lon > 6 || Math.abs(lat) > 2.4 || Math.abs(lat) < 0.4) continue;
     const k = -Math.sign(lat) * 0.5 * Math.min(1, (2.4 - Math.abs(lat)) / 1.2); if (Math.abs(k) > Math.abs(push)) push = k;
   }
-  const b = (c.k - c.d) * 2; return { x: c.x, y: c.y, via: b >= 0 && b < P.length ? [P[b], P[b + 1]] : null, ahead, go, push, min: tail ? 0 : 0.9, kg: rigKg(c), yaw: Math.atan2(fx, fy), rough: (ROADS[c.r] && ROADS[c.r].wide ? 0.6 : 0.9) + Math.min(0.5, mudCell(s, c.x, c.y) * 0.05) }; // rough : cahots du sol
+  const b = (c.k - c.d) * 2; return { x: c.x, y: c.y, via: b >= 0 && b < P.length ? [P[b], P[b + 1]] : null, ahead, go, held, push, min: tail ? 0 : 0.9, kg: rigKg(c), yaw: Math.atan2(fx, fy), rough: (ROADS[c.r] && ROADS[c.r].wide ? 0.6 : 0.9) + Math.min(0.5, mudCell(s, c.x, c.y) * 0.05) }; // rough : cahots du sol
 }
 // Écart permis autour d'une case : libre en pleine route, presque rien si un mur, un arbre, l'eau la touche. Gardé par conducteur.
 export function roomOf(s, D) {
