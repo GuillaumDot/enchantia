@@ -1,6 +1,6 @@
 // www/src/voice_bank.js — Les voix en mémoire : banques de phrases des comédiens (vp_*, voice_banks.js) et sons sans mots (vo_*), analysées
 // une fois au décodage (voice_tract.tractOf, ~2,5 ms par seconde de voix), puis redites au gosier de chacun (revoice, ~1 ms/s) et gardées un
-// moment. Seules les voix des gens proches sont chargées : au plus KEEP comédiens, rendus quand personne n'en a plus besoin ; le tampon
+// moment. Seules les voix des gens proches sont chargées : ceux des KEEP plus proches, rendus 45 s après qu'on n'en a plus besoin ; le tampon
 // décodé en 44 kHz est lâché dès l'analyse. Une voix pas encore là emprunte un comédien déjà prêt du même sexe : le gosier, lui, reste le sien.
 import { tractOf, revoice, whisper } from './voice_tract.js';
 import { BANKS, CRIES } from './voice_banks.js';
@@ -8,8 +8,8 @@ import { voiceIdOf, tractFor } from './voice_id.js';
 import { WORDLESS, pickTake } from './voice_lines.js';
 import { getNpc } from './state.js';
 
-export const VB = { tr: new Map(), out: new Map(), sec: 0, banks: new Map(), use: new Map(), q: [], t: 0, n: 0, cries: false, loan: new Map() };
-const KEEP = 7, IDLE = 45, SPARE = 12, OUT_S = 70, NEAR = 26, N = {}, ORDER = ['greet', 'chat', 'ask', 'yes', 'no', 'long', 'call', 'alarm'], SHOUT = ['call', 'alarm'], url = (k) => `./audio/${k}.mp3`;
+export const VB = { tr: new Map(), out: new Map(), sec: 0, banks: new Map(), use: new Map(), q: [], t: 0, cries: false, loan: new Map(), turn: new Map() };
+const KEEP = 7, IDLE = 45, OUT_S = 70, NEAR = 26, N = {}, ORDER = ['greet', 'chat', 'ask', 'yes', 'no', 'long', 'call', 'alarm'], SHOUT = ['call', 'alarm'], url = (k) => `./audio/${k}.mp3`;
 const FIRST = ['pain', 'effort', 'attack', 'death', 'laugh', 'cough', 'fear', 'sigh']; // d'avance : ce qui ne peut pas attendre un décodage
 
 // Analyse d'un fichier (null : pas encore décodé, il se charge). Un tampon sans échantillons (tests) est joué tel quel.
@@ -65,11 +65,12 @@ export function phraseOf(A, v, p, body) {
 // Un son sans mots (rire, toux, effort, douleur…) : prise de son sexe et de son âge, à sa hauteur. Chacun a ses deux ou trois façons à lui.
 export function cryOf(A, v, kind, emo = '', level = 'talk', body = null) {
   const w = v.kid ? ['c', 'f'] : [v.sex ? 'f' : 'm'], list = kind === 'pain' && v.old > 0.4 && !v.sex ? ['oldpain', 'pain'] : WORDLESS[kind] || [kind];
+  const who = v.seed + kind, turn = VB.turn.get(who) || 0; // à chacun son tour de façons : un compteur commun rendait toujours la même prise à deux adversaires qui frappent en cadence
   for (const g of list) for (const x of [...w, '']) {
     const stem = x ? `vo_${g}_${x}` : `vo_${g}`, n = CRIES[stem]; if (!n) continue;
-    const m = Math.min(3, n), k = 1 + ((v.seed >>> 0) + VB.n % m) % n, src = g === 'baby' ? v.f0 : x === 'm' || (!x && !v.sex) ? 113 : x === 'c' ? 290 : 203, o = tractFor(v, src, '', level === 'whisper' ? 'whisper' : 'talk', body, 0);
+    const m = Math.min(3, n), k = 1 + ((v.seed >>> 0) + turn % m) % n, src = g === 'baby' ? v.f0 : x === 'm' || (!x && !v.sex) ? 113 : x === 'c' ? 290 : 203, o = tractFor(v, src, '', level === 'whisper' ? 'whisper' : 'talk', body, 0);
     o.pitch = Math.max(0.72, Math.min(1.5, 1 + (o.pitch - 1) * 0.8)); o.range = 1; o.rate = Math.max(0.85, Math.min(1.18, o.rate)); o.rasp *= 0.6; o.trem = 0; if (g === 'baby') o.formant = 1; // le pleur du nourrisson est déjà à sa hauteur (370 à 470 Hz) : il se joue tel quel
-    const r = redite(A, `${stem}_${k}`, o, false); if (r) { VB.n++; return { ...r, gain: 0.5 + 0.5 * v.gain }; } // la façon suivante au prochain cri entendu
+    const r = redite(A, `${stem}_${k}`, o, false); if (r) { VB.turn.delete(who); VB.turn.set(who, turn + 1); if (VB.turn.size > 256) VB.turn.delete(VB.turn.keys().next().value); return { ...r, gain: 0.5 + 0.5 * v.gain }; } // la façon suivante au prochain cri entendu
     for (let j = 1; j <= n; j++) if (VB.tr.has(`${stem}_${j}`) || A.buf?.get(url(`${stem}_${j}`))?.duration) { const q = redite(A, `${stem}_${j}`, o, false); if (q) return { ...q, gain: 0.5 + 0.5 * v.gain }; }
   }
   return null;
@@ -94,8 +95,8 @@ export function stepBanks(A, s, meshes, dt) {
     L.sort((a, b) => a[0] - b[0]); const ids = new Set();
     for (const [, i] of L) { if (ids.size >= KEEP) break; if (i >= s.npcCount || !(getNpc(s, i, N).bitFlags & 1)) continue; const v = voiceIdOf(s, i); if (v.bank) { ids.add(v.bank); if (!BANKS[v.bank].alarm && ids.size <= 4) needShout(A, v); } } // les plus proches peuvent crier d'un instant à l'autre
     for (const id of ids) wantBank(id);
-    if (!VB.cries && (ids.size || VB.t > 6)) { VB.cries = true; for (const g of FIRST) for (const x of ['m', 'f']) for (let k = 1; k <= Math.min(4, CRIES[`vo_${g}_${x}`] || 0); k++) VB.q.push(`vo_${g}_${x}_${k}`); }
-    for (const [id, t] of VB.banks) if (!ids.has(id) && VB.banks.size > 2 && (VB.t - t > IDLE || (VB.banks.size > KEEP && VB.t - t > SPARE))) drop(A, id); // au-delà de KEEP : ceux dont personne n'a eu besoin depuis SPARE s
+    if (!VB.cries && (ids.size || VB.t > 6)) { VB.cries = true; line(FIRST.flatMap((g) => ['m', 'f'].flatMap((x) => Array.from({ length: Math.min(4, CRIES[`vo_${g}_${x}`] || 0) }, (_, k) => `vo_${g}_${x}_${k + 1}`)))); }
+    for (const [id, t] of VB.banks) if (!ids.has(id) && VB.banks.size > 2 && VB.t - t > IDLE) drop(A, id); // les rendre plus tôt fait recharger sans fin les mêmes : en ville, les sept plus proches changent à chaque pas
     for (const [id, t] of VB.loan) if (VB.t - t > IDLE) { VB.loan.delete(id); free(A, keysOf(id, SHOUT)); }
   }
   let got = 0, ask = 0; const t0 = performance.now(); for (let j = 0; j < VB.q.length && ask < 4; j++) { // la file : demander, puis analyser ce qui est décodé (3 fichiers ou 4 ms par passe)

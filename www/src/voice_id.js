@@ -31,11 +31,11 @@ export function tongueOf(s, town) {
 }
 
 const yrs = (e) => (e.age | 0) + ((e.ageDays | 0) / 30 | 0); // un an tous les 30 jours (family.js)
-const ageOf = (n, e, st) => { const g = n.ageLife & 7; return e.born != null && g < 3 ? [1, 8, 15][g] : (e.age ? yrs(e) : st && st.age) || [0, 8, 15, 32, 45, 60, 70][g] || 32; }; // né en jeu : l'âge de son stade
-// Son parler : celui de sa mère ; sinon celui de son bourg (7 sur 10 y sont nés, les autres viennent d'un autre bourg), sans rien lire qui change en cours de vie.
-function tongueFor(s, id, e, sd, deep = 0) {
-  const P = e.parents || (e.kin != null ? [e.kin] : null), p = P ? P.find((j) => j != null && s.ext[j]) : null; if (p != null && deep < 3) return tongueFor(s, getNpc(s, p, {}).entityId | 0, s.ext[p], sd, deep + 1);
-  const O = [...TOWN.keys()], nat = e.town === undefined || !O.length ? null : u(id, 44, sd) < 0.7 ? e.town : O[(hash2D(id, 45, sd) >>> 0) % O.length], tg = nat === null ? null : tongueOf(s, nat);
+const ageOf = (n, e, st) => { const g = n.ageLife & 7; return e.born != null && g < 3 ? [1, 8, 15][g] : e.born != null && e.age ? e.age + Math.max(0, ((e.ageDays | 0) - 75) / 30 | 0) : (e.age ? yrs(e) : st && st.age) || [0, 8, 15, 32, 45, 60, 70][g] || 32; }; // né en jeu : l'âge de son stade, puis il compte depuis ses 16 ans (family.js, 75e jour)
+// Son parler : celui de sa mère ; sinon celui du bourg où il dit être né (npc_story.born, qui ne dépend ni du mariage ni d'un déménagement).
+function tongueFor(s, i, deep = 0) {
+  const e = s.ext[i] || {}, P = e.parents || (e.kin != null ? [e.kin] : null), p = P ? P.find((j) => j != null && j !== i && s.ext[j]) : null; if (p != null && deep < 3) return tongueFor(s, p, deep + 1);
+  const id = getNpc(s, i, {}).entityId | 0, sd = s.seed | 0, st = storyOf(s, i), tg = st && st.born >= 0 ? tongueOf(s, st.born) : null;
   return tg ? tg[u(id, 41, sd) < 0.68 ? 0 : 1] : TONGUES[(hash2D(id, 43, sd) >>> 0) % TONGUES.length];
 }
 function kinZ(s, i, e, sex, k) { // trait hérité : 0,6 du parent qui lui ressemble, 0,8 à lui
@@ -64,7 +64,7 @@ export function voiceIdOf(s, i) {
     const big = cl((fit - 110) / 110, -1, 1) * 0.6 + cl((fat - 110) / 110, -1, 1) * 0.4; f0 *= 1 - big * 0.07; fm *= 1 - big * 0.035; // grand coffre
     f0 *= 1 + old * (sex ? -0.13 : 0.09); // l'âge rapproche les voix
   }
-  const tongue = tongueFor(s, id, e, sd), inn = kid ? 285 * Math.pow(2, zp * 0.12) : bs ? 203 * Math.pow(2, zp * 0.19) : 113 * Math.pow(2, zp * 0.23); // le comédien se choisit sur la hauteur innée : ni la carrure ni les années n'en changent (une seule fois : quand l'enfant grandit)
+  const tongue = tongueFor(s, i), inn = kid ? 285 * Math.pow(2, zp * 0.12) : bs ? 203 * Math.pow(2, zp * 0.19) : 113 * Math.pow(2, zp * 0.23); // le comédien se choisit sur la hauteur innée : ni la carrure ni les années n'en changent (une seule fois : quand l'enfant grandit)
   const bank = pickBank(bs, tongue, inn, id, sd), rough = (J[3] + T[4] + (st ? ROUGH[st.before] || 0 : 0)) * (sex ? 0.6 : 1);
   const v = { bank, tongue, sex: bs, kid, old, age, seed: id * 7 + 1, f0, fm: cl(fm, 0.84, 1.3), rate: cl(T[0] * J[0] * (1 + (u(id, 51, sd) - 0.5) * 0.16) * (1 - old * 0.14) * (kid ? 1.06 : 1), 0.76, 1.28),
     range: cl(T[1] * J[1] * (1 + (u(id, 52, sd) - 0.5) * 0.3) * (kid ? 1.2 : 1), 0.4, 1.7), gain: cl(T[2] * J[2] * (kid ? 0.92 : 1) * (1 - old * 0.12), 0.7, 1.3),

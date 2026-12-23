@@ -68,7 +68,7 @@ function expel(s, R, T) { // chasser : un ami des brigands, ou un mendiant, part
   if (who < 0) return '';
   const to = O.reduce((a, o) => (Math.hypot(o.x - T.x, o.y - T.y) < Math.hypot(a.x - T.x, a.y - T.y) ? o : a)), at = [Math.round(to.x), Math.round(to.y) + 1], e = s.ext[who];
   for (const k of ['house', 'wf']) delete e[k];
-  Object.assign(e, { town: to.id, home: at, work: at, hearth: at }); relocate(s, [who], at[0], at[1]);
+  e.nat ??= e.town ?? -1; Object.assign(e, { town: to.id, home: at, work: at, hearth: at }); relocate(s, [who], at[0], at[1]);
   chronicle(s, R, 'expel', T.id); return 'expel';
 }
 

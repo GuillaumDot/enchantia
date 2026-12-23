@@ -13543,11 +13543,19 @@ await test('Voix : chacun la sienne (comédien, pays, famille, âge, carrure, m�
   const sg = ad.filter(([i]) => s.ext[i].spouse === undefined && !s.ext[i].children).slice(0, 80), was = sg.map(([i]) => VI.voiceIdOf(s, i)).map((v) => v.bank + v.tongue);
   for (const [i] of sg) s.ext[i].spouse = sg[0][0]; s._vid = null; s._sty = null; const wed = sg.filter(([i], k) => { const v = VI.voiceIdOf(s, i); return v.bank + v.tongue !== was[k]; }).length; for (const [i] of sg) delete s.ext[i].spouse; s._vid = null; s._sty = null;
   assert(sg.length > 10 && !wed, 'mariés : ' + wed + ' voix changées sur ' + sg.length);
+  // le parler est celui du bourg où il dit être né ; il le garde quand il déménage ou se fait brigand
+  const SY = M.npc_story || await import(SRC + 'npc_story.js'), CA = M.cause_acts || await import(SRC + 'cause_acts.js'), adr = ad.filter(([i]) => { const x = s.ext[i]; return x.town >= 0 && !x.parents && x.kin == null && x.nat === undefined; }), off = adr.filter(([i, v]) => { const b = SY.storyOf(s, i).born, T2 = b >= 0 && VI.tongueOf(s, b); return T2 && !T2.includes(v.tongue); }).length;
+  assert(adr.length > 20 && !off, off + ' habitants sur ' + adr.length + ' sans le parler du pays où ils disent être nés');
+  const rov = adr.slice(0, 40), own = rov.map(([i]) => { const v = VI.voiceIdOf(s, i); return v.bank + v.tongue; }), keepE = rov.map(([i]) => s.ext[i]), keepN = rov.map(([i]) => { const n = getNpc(s, i, {}); return { faction: n.faction, bitFlags: n.bitFlags, gridX: n.gridX, gridY: n.gridY }; }), same = () => { s._vid = null; s._sty = null; return rov.filter(([i], k) => { const v = VI.voiceIdOf(s, i); return v.bank + v.tongue !== own[k]; }).length; };
+  rov.forEach(([i], k) => { s.ext[i] = { ...keepE[k] }; CA.toOutlaw(s, i, 999, [400, 400]); }); const out = same(); rov.forEach(([i]) => { delete s.ext[i].was[1]; s.ext[i].was[0] = -7; }); // plus de bourg à lui : il s'établit au plus proche
+  rov.forEach(([i], k) => { s.ext[i] = { ...keepE[k] }; CA.toOutlaw(s, i, 999, [400, 400]); CA.toCivil(s, i, 144, 96); }); const back = same(); rov.forEach(([i], k) => { s.ext[i] = keepE[k]; setNpc(s, i, keepN[k]); }); s._vid = null; s._sty = null;
+  assert(!out && !back, 'brigand : ' + out + ' voix changées ; revenu : ' + back);
   // l'âge vrai : un an tous les 30 jours (e.ageDays), sans vider le cache ; l'enfant né en jeu a l'âge de son stade
   const boy = V.find(([i, v, n]) => v.kid && s.ext[i].age > 5 && s.ext[i].born == null && !NL.deriveNpcLook.sexOf(n, s.ext[i]));
   if (boy) { const ke = s.ext[boy[0]], d0 = ke.ageDays; ke.ageDays = (19 - ke.age) * 30; const g = VI.voiceIdOf(s, boy[0]); if (d0 === undefined) delete ke.ageDays; else ke.ageDays = d0; assert(!g.kid && g.sex === 0 && g.f0 < 200, 'grandi jusqu\'à 19 ans : une voix d\'homme (' + g.f0.toFixed(0) + ' Hz)'); }
   const [bi, , bn] = ad[1], be = s.ext[bi], b0 = be.born; be.born = 1; const stg = (g) => { setNpc(s, bi, { ageLife: (bn.ageLife & ~7) | g }); s._vid = null; return VI.voiceIdOf(s, bi); }, c0 = stg(0), c1 = stg(1), c2 = stg(2);
   if (b0 === undefined) delete be.born; else be.born = b0; setNpc(s, bi, { ageLife: bn.ageLife }); s._vid = null;
+  be.born = 1; const kA = [be.age, be.ageDays]; be.age = 16; be.ageDays = 75; s._vid = null; const g3 = VI.voiceIdOf(s, bi); be.ageDays = 135; s._vid = null; const g4 = VI.voiceIdOf(s, bi); if (b0 === undefined) delete be.born; else be.born = b0; be.age = kA[0]; if (kA[1] === undefined) delete be.ageDays; else be.ageDays = kA[1]; s._vid = null; assert(g3.age === 16 && g4.age === 18 && !g3.old, 'né en jeu, adulte au 75e jour : 16 ans, puis 18 : ' + g3.age + ' ' + g4.age);
   assert(c0.kid && c1.kid && c0.f0 > c1.f0 && c1.f0 > 225 && !c2.kid, 'né en jeu : bébé ' + c0.f0.toFixed(0) + ' Hz, enfant ' + c1.f0.toFixed(0) + ' Hz, puis il grandit');
   // l'état du moment : peur, froid, blessure, murmure
   const v = VI.voiceIdOf(s, a), B0 = BK.BANKS[v.bank].f0, tr = (emo, lv, body) => VI.tractFor(v, B0, emo, lv, body), base = tr('', 'talk');
@@ -13588,19 +13596,23 @@ await test('Voix : la banque (comédiens des gens proches chargés puis rendus, 
     // ses deux ou trois façons de crier, même quand la famille a cinq prises ; un son chargé à la demande s'entend au second essai
     const sx = va.sex ? 'f' : 'm', five = Object.keys(BK.CRIES).find((k) => BK.CRIES[k] === 5 && k.endsWith('_' + sx)), heard = new Set(); for (let q = 0; q < 12; q++) { const r = VB.cryOf(A, va, five.split('_')[1]); if (r) heard.add(r.buf.key); }
     assert(heard.size >= 2 && heard.size <= 3, five + ' : ' + [...heard].join(' '));
+    const three = memoAdults(s, 0, 80).filter((i) => !VI.voiceIdOf(s, i).sex).slice(0, 3).map((i) => [VI.voiceIdOf(s, i), new Set()]); for (let q = 0; q < 12; q++) for (const [v, H] of three) { const r = VB.cryOf(A, v, 'pain'); if (r) H.add(r.buf.key); }
+    assert(three.every(([, H]) => H.size >= 2), 'trois blessés à tour de rôle, chacun ses façons : ' + three.map(([, H]) => H.size));
     for (const g of ['sob', 'whistle', 'snore', 'drunk']) { VB.cryOf(A, va, g); assert(VB.cryOf(A, va, g), 'à la demande, muet au second essai : ' + g); }
     // sommation : son comédien n'a ni appel ni alarme, il emprunte ceux d'un autre, et ceux-là seulement
     const VL = M.voice_lines || await import(SRC + 'voice_lines.js'), lo = memoAdults(s, 0, 80).find((i) => { const k = VI.voiceIdOf(s, i).bank; return k && !BK.BANKS[k].alarm; }), vl = VI.voiceIdOf(s, lo);
     for (const k of ['tr', 'banks', 'use', 'loan']) VB.VB[k].clear(); VB.VB.q = []; buf.clear(); for (let k = 0; k < 40; k++) VB.stepBanks(A, s, new Map([mesh(lo, 3)]), 0.25);
     const halt = VB.phraseOf(A, vl, VL.planOf('halt')[0]), lent = [...buf.keys()].filter((u) => !u.includes(`vp_${vl.bank}_`) && /vp_/.test(u));
     assert(halt && /^vp_[mf]\d+_alarm_/.test(halt.buf.key) && lent.length && lent.every((u) => /_(call|alarm)_/.test(u)), 'sommation : ' + (halt && halt.buf.key) + ', empruntés : ' + lent.length + ' ' + lent.filter((u) => !/_(call|alarm)_/.test(u)).length);
-    // plus de 7 comédiens d'affilée (le héros traverse le bourg) : ceux dont on s'éloigne sont rendus en 12 s, sans attendre 45 s
+    // plus de 7 comédiens d'affilée (le héros traverse le bourg) : rien n'est rendu avant 45 s, sinon les mêmes se rechargent sans fin
     const byBank = new Map(); for (const i of memoAdults(s, 0, 80)) { const k = VI.voiceIdOf(s, i).bank; if (k && !byBank.has(k)) byBank.set(k, i); }
     const ids = [...byBank.values()], g1 = new Map(ids.slice(0, 5).map((i) => mesh(i, 3))), g2 = new Map(ids.slice(5, 10).map((i) => mesh(i, 3))); assert(ids.length >= 9, 'neuf comédiens au moins à Brumeval : ' + ids.length);
     for (let k = 0; k < 24; k++) VB.stepBanks(A, s, g1, 0.25); for (let k = 0; k < 4; k++) VB.stepBanks(A, s, g2, 0.25);
     const kinds = VB.VB.q.filter((k) => k.startsWith('vp_')).map((k) => k.split('_')[2]); assert(kinds.includes('long') && kinds.lastIndexOf('chat') < kinds.indexOf('long'), 'file : saluts et causeries de tous avant les longues phrases : ' + kinds.slice(0, 12));
-    for (let k = 0; k < 56; k++) VB.stepBanks(A, s, g2, 0.25);
-    assert(VB.VB.banks.size <= 7 && ids.slice(5, 10).every((i) => VB.VB.banks.has(VI.voiceIdOf(s, i).bank)), 'au plus 7 comédiens en mémoire : ' + [...VB.VB.banks.keys()]);
+    const mark = ids.slice(0, 5).map((i) => VI.voiceIdOf(s, i).bank), firsts = VB.VB.q.filter((k) => k.startsWith('vo_')), lastLong = VB.VB.q.map((k) => /_long_/.test(k)).indexOf(true); assert(!firsts.length || lastLong < 0 || VB.VB.q.lastIndexOf(firsts[firsts.length - 1]) < lastLong, 'douleur et derniers cris avant les longues phrases');
+    for (let k = 0; k < 56; k++) VB.stepBanks(A, s, g2, 0.25); assert(mark.every((b) => VB.VB.banks.has(b)), 'gardés 45 s : ' + mark);
+    for (let k = 0; k < 140; k++) VB.stepBanks(A, s, g2, 0.25);
+    assert(VB.VB.banks.size <= 7 && ids.slice(5, 10).every((i) => VB.VB.banks.has(VI.voiceIdOf(s, i).bank)), 'ceux qu\'on a quittés sont rendus : ' + [...VB.VB.banks.keys()]);
     assert(VO.say.n[0] > 0 && VO.say.n[1] > 0, 'compte des répliques dites par un comédien et en synthèse : ' + VO.say.n);
     // plus personne : les comédiens sont rendus
     for (let k = 0; k < 220; k++) VB.stepBanks(A, s, new Map(), 0.25); assert(VB.VB.banks.size <= 2, 'rendus après 45 s : ' + VB.VB.banks.size);

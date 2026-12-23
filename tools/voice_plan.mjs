@@ -14,9 +14,9 @@ export const VOICE_ROOTS = Object.fromEntries(Object.entries(J.roots).map(([k, v
 export const VOICE_BANKS = J.banks;
 const VO = { pain: -18, oldpain: -19, effort: -20, attack: -18, death: -18, fear: -18, laugh: -20, chuckle: -21, cough: -20, sneeze: -20, sigh: -26, yawn: -24, sob: -22, gasp: -23, hum: -24, groan: -21, snore: -24,
   whistle: -22, baby: -20, drunk: -22, throat: -23 };
-const ST = { idle: -21, alert: -18, attack: -17, hurt: -18, death: -18 }, YARD = { rooster: -19, chick: -24, lamb: -21, calf: -21, puppy: -22, kid: -21 };
+const ST = { idle: -21, alert: -20, attack: -19, hurt: -19.5, death: -19.5 }, YARD = { rooster: -19, chick: -24, lamb: -21, calf: -21, puppy: -22, kid: -21 };
 // Ces prises-là sortaient plus fort que les cris qu'elles remplacent (énergie d'un coup, fichiers et banc du moteur) : ramenées à leur niveau, en dB.
-const SOFT = { beast_hound_attack: -5, beast_stag_idle: -3.5, beast_stag_death: -3.5, beast_horse_hurt: -3.5, beast_boar_alert: -3, beast_chicken_attack: -3.5, beast_lynx_alert: -3, beast_fox_idle: -3, beast_lynx_attack: -2,
+const SOFT = { beast_hound_attack: -6, beast_cow_attack: -1, beast_stag_idle: -3.5, beast_stag_death: -3.5, beast_horse_hurt: -3.5, beast_boar_alert: -3, beast_chicken_attack: -3.5, beast_lynx_alert: -5, beast_fox_idle: -3, beast_lynx_attack: -2,
   beast_bear_attack: -2.5, beast_horse_attack: -1.5, beast_chicken_death: -1.5, beast_lynx_hurt: -1.5, beast_wolf_hurt: -1.5, beast_boar_death: -1.5, beast_wolf_alert: -1, beast_horse_alert: -1, amb_wolf_howl: -2 };
 // Réglage d'import d'une clé. Tout est en 22 050 Hz, 40 kbit/s mono : la voix et la chaîne 3D du jeu n'ont rien au-dessus de 10 kHz.
 export function voiceOpts(key) {

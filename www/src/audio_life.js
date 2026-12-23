@@ -65,7 +65,7 @@ function answer(s, i, what, m, meshes) {
   for (const o of meshes.values()) {
     const u = o.userData, j = (u.entityId | 0) - 1; if (!u.beast || j === i || j < 0 || j >= s.npcCount || !o.visible || u.act === 'sleep_curled') continue;
     const e = s.ext[j] || {}, r = answerOf(s, from, u.kind, what, u.entityId, Math.hypot(o.position.x - m.position.x, o.position.z - m.position.z), n, e.kin === i || (s.ext[i] || {}).kin === j); if (!r) continue;
-    n++; L.ans.push([L.t + r.t, j, r.what, o]); const c = call(s, j, u.kind); if (c) L.next.set(j, Math.max(L.next.get(j) || 0, L.t + r.t) + c[3]); // répondre lui tient lieu de cri : le troupeau ne crie pas plus, il se répond
+    n++; L.ans.push([L.t + r.t, j, r.what, o]); const c = call(s, j, u.kind); if (c) L.next.set(j, Math.max(L.next.get(j) || 0, L.t + r.t) + (c[3] + c[4]) / 2); // répondre lui tient lieu de cri : le troupeau ne crie pas plus, il se répond
   }
 }
 
