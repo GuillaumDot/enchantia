@@ -54,7 +54,7 @@ function around(s, M, i, p, now, moving) { // ce qu'il voit autour
   const t = SETTLEMENTS.find((q) => Math.hypot(q.x - p.gridX, q.y - p.gridY) <= q.r), id = t ? t.id : -1;
   if (id !== M.town) { const was = M.town; M.town = id; if (t && was !== undefined) return spot(s, M, i, 'town', 't' + id, now, { n: t.name, x: t.x, y: t.y }); }
   const r = ruinsNear(s.seed | 0, p.gridX, p.gridY, EYE.ruin)[0]; if (r && spot(s, M, i, 'ruin', 'r' + r.id, now, { n: r.name, w: r.was.charAt(0).toLowerCase() + r.was.slice(1) + '.', x: r.x, y: r.y })) return true;
-  const g = foeOf(s, p, EYE.game, true); if (g >= 0) { const o = getNpc(s, g, O); if (spot(s, M, i, 'game', 'g' + g, now, { b: 3, o: g, x: o.gridX, y: o.gridY })) return true; }
+  const g = foeOf(s, p, EYE.game, true); if (g >= 0) { const o = getNpc(s, g, O); if (spot(s, M, i, 'game', 'g' + g, now, { b: 3, sp: (s.ext[g] || {}).kind, o: g, x: o.gridX, y: o.gridY })) return true; }
   for (const q of groundOf(s).values()) if (!q.taken && cheb(p, q.x, q.y) <= EYE.ground && spot(s, M, i, 'ground', 'p' + q.x + ',' + q.y, now, { x: q.x, y: q.y })) return true;
   return false;
 }
@@ -72,7 +72,7 @@ export function stepMateEye(s, clk) {
   const list = mates(s).filter((i) => !(getNpc(s, i, N).bitFlags & (FL.ASLEEP | FL.BEAST)) && !goOf(s, i)); if (!list.length) return false;
   const M = mateState(s), now = clock(s), p = getNpc(s, s.playerIdx, P), i = list[now % list.length], w = s.wt && s.wt.wait, moving = !w || w.m < 8;
   const f = foeOf(s, p, EYE.foe, false); // le danger : tout de suite
-  if (f >= 0) { const o = getNpc(s, f, O), e = s.ext[f], key = e && e.grp !== undefined ? 'h' + e.grp : 'f' + f; if (spot(s, M, i, o.bitFlags & FL.BEAST ? 'beast' : 'bandit', key, now, { b: o.beastVar & 3, o: f, x: o.gridX, y: o.gridY })) return true; }
+  if (f >= 0) { const o = getNpc(s, f, O), e = s.ext[f], key = e && e.grp !== undefined ? 'h' + e.grp : 'f' + f; if (spot(s, M, i, o.bitFlags & FL.BEAST ? 'beast' : 'bandit', key, now, { b: o.beastVar & 3, sp: e && e.kind, o: f, x: o.gridX, y: o.gridY })) return true; }
   if (now < (M.eyeT | 0)) return banter(s, M, list, now);
   if (hero(s, M, i, p, now, list) || around(s, M, i, p, now, moving)) { M.eyeT = now + EYE.gap; return true; }
   return banter(s, M, list, now);

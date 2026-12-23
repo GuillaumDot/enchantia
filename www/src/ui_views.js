@@ -35,13 +35,16 @@ export function renderDomainRegistry(el, s) { return renderFief(el, s); } // reg
 
 export function renderFamilyPanel(el, s, idx) { return renderHome(el, s, idx); } // foyer : ui_fief.js
 
+// Herbier, puis bestiaire : une pastille par plante ou bête (« ??? » tant qu'on ne l'a pas vue), et ce qu'on sait de chaque bête connue.
 export function renderFieldGuide(el, s) {
-  el.replaceChildren();
-  for (const kind of ['herb', 'beast']) {
-    const box = h('div', 'guide', el);
-    h('h4', '', box, kind === 'herb' ? 'Herbier' : 'Bestiaire');
-    const list = updateFieldGuide.lists[kind];
-    list.forEach((k, i) => h('span', (s.guide[kind] >> i) & 1 ? 'chip on' : 'chip', box, (s.guide[kind] >> i) & 1 ? k.replace(/_/g, ' ') : '???'));
+  const G = updateFieldGuide; el.replaceChildren();
+  for (const [title, kinds] of [['Herbier', ['herb']], ['Bestiaire', ['beast', 'fauna']]]) {
+    const box = h('div', 'guide', el), lore = []; h('h4', '', box, title);
+    for (const kind of kinds) for (const k of G.lists[kind]) {
+      const on = G.has(s, kind, k); h('span', on ? 'chip on' : 'chip', box, on ? G.fr(kind, k) : '???');
+      if (on && G.lore(kind, k)) lore.push(`${G.fr(kind, k)} : ${G.lore(kind, k)}`);
+    }
+    for (const t of lore) h('p', '', box, t);
   }
   return el;
 }

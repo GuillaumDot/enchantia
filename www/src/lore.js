@@ -12,6 +12,7 @@ import { causesOf } from './causes.js';
 import { addMapPin } from './explore.js';
 import { SPECIES, MKEY } from './memo.js';
 import { qid } from './asks.js';
+import { FAUNA, FAUNA_KINDS, faunaName } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, B = {};
 // [clé, ce qu'il dit, famille de knack (tour de main) ou '' (bête), effet lisible]. L'ordre est celui des bits d'ext.lr : ne jamais réordonner.
@@ -31,14 +32,16 @@ export const LORE = Object.freeze([
   ['haggle', 'Le premier qui dit un prix a déjà perdu. Laisse parler l\'autre, et regarde ses mains.', 'haggle', 'marchandage'],
   ['cook', 'Le sel se met à la fin, la graisse au début. Une viande qui repose est une viande qui reste tendre.', 'pot', 'cuisine'],
   ['ore', 'La bonne veine sonne clair sous la pioche. Si ça sonne sourd, tu tapes dans la pierre morte.', 'pickaxe', 'pioche'],
-  ['tame', 'On ne regarde pas une bête dans les yeux tant qu\'elle n\'a pas mangé dans ta main.', 'tame', 'dressage']]);
+  ['tame', 'On ne regarde pas une bête dans les yeux tant qu\'elle n\'a pas mangé dans ta main.', 'tame', 'dressage'],
+  ...FAUNA_KINDS.map((k) => [k, `${faunaName.le(k).replace(/^l/, 'L')} ${FAUNA[k].lore}`, '', FAUNA[k].frs])]); // la faune : sa fiche (fauna.js), toujours en fin
 export const LKEY = Object.freeze(Object.fromEntries(LORE.map((l, b) => [l[0], b])));
 export const LORE_FX = Object.freeze({ hit: 8, guard: 5, hunt: 0.08, pts: 40, far: 90 }); // précision contre la bête connue ; contre qui la connaît ; chasse des habitants ; pratique d'un tour de main ; tanière jusqu'à
 const M = (...k) => k.reduce((m, x) => m | (1 << LKEY[x]), 0);
-const BY_TRADE = { hunter: M('wolf', 'boar', 'stag', 'trap'), scout: M('wolf', 'stag', 'bandit'), watch: M('bandit', 'wolf'), soldier: M('bandit'), farmer: M('boar'),
-  peasant: M('boar'), smith: M('forge'), miner: M('ore'), logger: M('wood', 'bear'), fisher: M('fish'), herbalist: M('herbs', 'brew'), priest: M('herbs'),
+const MF = (f) => M(...FAUNA_KINDS.filter((k) => f(FAUNA[k]))); // les espèces de la faune dont la fiche répond à f : le chasseur connaît le gibier, la ferme ce qui la vole, le prêtre ce qui fouille les tombes
+const BY_TRADE = { hunter: M('wolf', 'boar', 'stag', 'trap') | MF((f) => f.game), scout: M('wolf', 'stag', 'bandit'), watch: M('bandit', 'wolf'), soldier: M('bandit'), farmer: M('boar') | MF((f) => f.prey && f.prey.includes('chicken')),
+  peasant: M('boar') | MF((f) => f.prey && f.prey.includes('chicken')), smith: M('forge'), miner: M('ore'), logger: M('wood', 'bear'), fisher: M('fish'), herbalist: M('herbs', 'brew'), priest: M('herbs') | MF((f) => f.carrion),
   innkeeper: M('cook', 'haggle'), merchant: M('haggle'), groom: M('tame'), miller: M('cook'), mage: M('wyrm', 'brew'), beggar: M('haggle') };
-const BEASTS = M('wolf', 'boar', 'bear', 'stag', 'bandit');
+const BEASTS = M('wolf', 'boar', 'bear', 'stag', 'bandit') | MF(() => 1);
 const DEN = new Set(['pack', 'bear', 'apex', 'band']); // ce qui gîte et menace (registre des causes) ; la harde, seuls chasseurs et éclaireurs en parlent
 
 // Ce que i sait de naissance et de métier (sans ce qu'il a appris) : caché pour la journée (s._lo, jamais sauvegardé).
@@ -49,7 +52,7 @@ function innate(s, i) {
   if (!(n.bitFlags & FL.BEAST) && i !== s.playerIdx && ((n.ageLife ?? 3) & 7) >= 3) {
     v = BY_TRADE[tradeOf(s, i, n, e)] | 0; const r = npcRole(n, e);
     if (r === 'guard') v |= M('bandit', 'wolf'); if (r === 'bandit' || r === 'warlord' || r === 'raider_bow') v |= M('bandit', 'wolf', 'boar'); // le brigand vit dans les bois
-    if ((n.ageLife & 7) >= 5) v |= M('wyrm'); // les vieux savent les histoires du wyrm
+    if ((n.ageLife & 7) >= 5) v |= M('wyrm', 'troll'); // les vieux savent les histoires du wyrm et du troll
     const h = hash2D(n.entityId | 0, 41, s.seed | 0) >>> 0; if (h % 3 === 0) v |= 1 << ((h >>> 4) % 6); // ce qu'il tient de son père, de sa vie
   }
   C.m.set(i, v); return v;
@@ -124,7 +127,7 @@ export function loreFromMemo(s, m) {
 // La question qu'il pose au héros (asks.ASK_SRC, code 10) : ce qui ronge son pays, le héros sait s'y prendre et lui non. Le héros enseigne.
 export function loreAsk(s, i) {
   const me = s.playerIdx, b = loreFor(s, me, i, 1)[0]; if (b === undefined || LORE[b][2] || !((threatBits(s, i) >>> b) & 1)) return null;
-  return { t: 'lore', id: qid(10, b * 64 + (s.day >> 4)), w: 2.5, line: `${LORE[b][3] === 'brigands' ? 'Les brigands' : 'Les bêtes'} nous rongent, par ici. Toi qui cours le pays… tu sais comment on s'y prend avec ${LORE[b][3] === 'wyrm' ? 'le wyrm' : 'les ' + LORE[b][3] + (LORE[b][3].endsWith('s') ? '' : 's')} ?`,
+  return { t: 'lore', id: qid(10, b * 64 + (s.day >> 4)), w: 2.5, line: `${LORE[b][3] === 'brigands' ? 'Les brigands' : 'Les bêtes'} nous rongent, par ici. Toi qui cours le pays… tu sais comment on s'y prend avec ${LORE[b][3] === 'wyrm' ? 'le wyrm' : 'les ' + LORE[b][3] + (/[sx]$/.test(LORE[b][3]) ? '' : 's')} ?`,
     ans: [['teach', 'Écoute bien. Voilà ce qu\'on m\'a appris…'], ['no', 'Évite-les, c\'est tout ce que je sais.']],
     do: (s2, i2, code) => (code === 'teach' && learnLore(s2, i2, b, me) ? { text: 'Je retiens. Et je le dirai aux autres.', op: 8 } : { text: 'Bon. On fera comme on pourra.' }) };
 }

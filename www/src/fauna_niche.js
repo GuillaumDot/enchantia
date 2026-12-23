@@ -50,7 +50,7 @@ export function nestSites(s, k, sx, sy) {
 }
 
 // Gîtes libres de l'espèce k : loin des siens (nest.apart) et de toute tanière prise (nest.near, 16 cases ; 10 pour les hardes, qui
-// paissent volontiers près d'une autre). own : [[x, y]] des groupes de l'espèce.
+// paissent volontiers près d'une autre ; 8 pour le troll : le chevreuil qu'il mange, présent partout, ne lui ferme pas ses rochers). own : [[x, y]] des groupes de l'espèce.
 export function nestNiches(s, k, sx, sy, own, taken) {
   const A = FAUNA[k].nest.apart, T = FAUNA[k].nest.near || 16;
   return nestSites(s, k, sx, sy).filter((c) => !own.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < A) && !taken.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < T)).map((c) => ({ ...c }));

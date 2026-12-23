@@ -10,10 +10,11 @@ import { worldOf } from './climate.js';
 import { SETTLEMENTS } from './settlement.js';
 import { personOf } from './npc_names.js';
 import { MKEY } from './memo.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 const O = {};
 export const TOPO = Object.freeze({ max: 24, gap: 20, town: 8, see: 18, maul: 8, kill: 9, burn: 7 });
-const SP = ['aux-Loups', 'aux-Sangliers', 'de-l\'Ours', 'du-Cerf', 'du-Wyrm', 'des-Brigands'];
+const SP = ['aux-Loups', 'aux-Sangliers', 'de-l\'Ours', 'du-Cerf', 'du-Wyrm', 'des-Brigands', 'aux-Bêtes', ...FAUNA_KINDS.map((k) => 'aux-' + FAUNA[k].frs.replace(/(^| )(.)/g, (m, a, c) => (a ? '-' : '') + c.toUpperCase()))]; // rang de memo.SPECIES
 const ICON = { [MKEY.maul]: '☠', [MKEY.kill]: '✝', [MKEY.slay]: '⚔', [MKEY.burn]: '♨' };
 const [TX, TY, NAME, KIND, DAY, HEARD, A, B] = [0, 1, 2, 3, 4, 5, 6, 7];
 export const topoList = (s) => (s.w && s.w.tp) || [];

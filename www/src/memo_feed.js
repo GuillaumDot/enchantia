@@ -8,6 +8,7 @@ import { beastKind } from './herd.js';
 import { commit } from './repute.js';
 import { remember, forgetDay, SPECIES } from './memo.js';
 import { LGD_KINDS, lgdSheet } from './lgd_data.js';
+import { FAUNA } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, B = {};
 // Actes du héros (repute.DEEDS) -> genre de souvenir. Les morts passent par l'événement 'death' (avec son auteur), pas par ici.
@@ -31,7 +32,7 @@ export function feedMemo(s, ev) {
           else if (by >= 0 && by !== v && isHuman(s, by)) { const k5 = sp(s, v) === 5; remember(s, k5 ? 'slay' : 'kill', by, v, { ...where(s, v), x0: k5 ? 5 : 0, w: k5 ? 4 : 9 }); k++; } // un brigand abattu est un exploit ; un habitant tué, un meurtre
           else if (by >= 0 && !isHuman(s, by)) { const q = sp(s, by); if (q >= 0) { remember(s, 'maul', -10 - q, v, { ...where(s, v), x0: q, w: 8 }); k++; } } // la bête a tué : les siens s'en souviennent
         } else if (by >= 0 && isHuman(s, by) && lgdMem(s, v) >= 0) { remember(s, 'slay', by, -1, { ...where(s, v), x0: lgdMem(s, v), w: 14 }); k++; } // une bête légendaire : on le racontera longtemps
-          else if (by >= 0 && isHuman(s, by) && wild(s, v)) { const q = sp(s, v); if (q >= 0 && q !== 3) { remember(s, 'slay', by, -1, { ...where(s, v), x0: q, w: [3, 3, 7, 1, 9][q] }); k++; } } // le cerf ne compte pas pour un exploit
+          else if (by >= 0 && isHuman(s, by) && wild(s, v)) { const q = sp(s, v), F0 = FAUNA[SPECIES[q]]; if (q >= 0 && q !== 3 && !(F0 && F0.flee)) { remember(s, 'slay', by, -1, { ...where(s, v), x0: q, w: F0 ? Math.max(1, Math.round(F0.wit.worth / 4)) : [3, 3, 7, 1, 9][q] }); k++; } } // le gibier qui fuit (cerf, chamois, renard) ne compte pas pour un exploit
         break;
       }
       case 'scuffle': if (e.dmg > 0 && !e.dead && isHuman(s, e.d) && !isHuman(s, e.a) && wild(s, e.a)) { const q = sp(s, e.a); if (q >= 0) { remember(s, 'maul', -10 - q, e.d, { x0: q, w: 2, noWit: 1 }); k++; } } break; // mordu : il s'en souviendra, la prochaine fois

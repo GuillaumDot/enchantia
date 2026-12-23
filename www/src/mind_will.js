@@ -8,11 +8,10 @@ import { WEAPON_MATRIX, BEAST_TRAITS } from './data_gear.js';
 import { getNpc, hash2D } from './state.js';
 import { npcRole } from './npc_look.js';
 import { traitsOf } from './hero_traits.js';
-import { beastKind } from './herd.js';
+import { beastKind } from './herd.js'; import { FAUNA, faunaTraits } from './fauna.js';
 import { useEnv } from './interact_env.js';
 import { mask } from './mind_links.js';
 import { LGD, lgdSheet } from './lgd_data.js';
-import { faunaTraits } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 export const WILL = Object.freeze({ rich: 90, poor: 8, ledger: 48, fade: 0.96, foes: ['wolf', 'boar', 'bear', 'stag', 'bandit'] });
@@ -63,7 +62,7 @@ export function preyOf(s, j) {
 // Issue prévue d'une traque de i contre j (sans rien écrire) : { win, cost } — coups à donner, PV qu'il en coûtera.
 export function odds(s, i, j) {
   const c = capOf(s, i), p = preyOf(s, j), acc = 0.55 + Math.min(0.3, c.lvl * 0.02) + (c.w.acc / 100) + (odds.know ? odds.know(s, i, p.k) : 0), hits = Math.ceil(p.hp / Math.max(1, c.dmg * acc));
-  const free = c.w.range > 1 ? 2 : 0, back = p.flee ? 0.25 : 0.6, cost = Math.max(0, hits - free) * p.dmg * back * (SPECIES[p.k] || 1) / (odds.share ? odds.share(s, i) : 1); // odds.share : en troupe (expedition.js)
+  const free = c.w.range > 1 ? 2 : 0, back = p.flee ? 0.25 : 0.6, cost = Math.max(0, hits - free) * p.dmg * back * (SPECIES[p.k] || (FAUNA[p.k] ? 0.35 + FAUNA[p.k].wit.worth / 16 : 1)) / (odds.share ? odds.share(s, i) : 1); // odds.share : en troupe (expedition.js)
   return { win: cost < c.hp - 10, cost: Math.round(cost), hits };
 }
 

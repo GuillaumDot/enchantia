@@ -20,9 +20,9 @@ import { petAsk, petAct } from './pet_lines.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, P = {};
 export const DIET = Object.freeze({ wolf: ['meat', 'fish'], fox: ['meat', 'egg', 'berries', 'fish'], lynx: ['meat', 'fish'], wyrm: ['heart', 'meat'], bear: ['honey', 'fish', 'berries', 'meat', 'mushroom'],
-  boar: ['mushroom', 'turnip', 'berries', 'wheat', 'barley'], stag: ['hay', 'herb', 'berries', 'wheat'], chamois: ['hay', 'herb', 'berries'] });
-export const HUNT = new Set(['wolf', 'fox', 'lynx', 'wyrm']), GRAZE = new Set(['stag', 'chamois', 'boar']), PLAY = new Set(['wolf', 'fox']);
-const FUR = new Set(['wolf', 'bear', 'fox', 'lynx']), SHY = new Set(['stag', 'chamois']), WARN = new Set(['lynx', 'stag', 'chamois']);
+  boar: ['mushroom', 'turnip', 'berries', 'wheat', 'barley'], stag: ['hay', 'herb', 'berries', 'wheat'], chamois: ['hay', 'herb', 'berries'], roe: ['hay', 'herb', 'berries'] });
+export const HUNT = new Set(['wolf', 'fox', 'lynx', 'wyrm']), GRAZE = new Set(['stag', 'chamois', 'roe', 'boar']), PLAY = new Set(['wolf', 'fox']);
+const FUR = new Set(['wolf', 'bear', 'fox', 'lynx']), SHY = new Set(['stag', 'chamois', 'roe']), WARN = new Set(['lynx', 'stag', 'chamois', 'roe']);
 export const PETL = Object.freeze({ gap: 20, remind: 30, wait: 60, life: 120, fear: 15, alert: 20, alertGap: 45, howl: 40 }); // minutes ; cases
 const clock = (s) => (s.day | 0) * 1440 + (s.minute | 0);
 const hourOf = (s) => ((s.minute / 60) | 0) % 24;

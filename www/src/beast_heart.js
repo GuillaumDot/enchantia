@@ -60,6 +60,6 @@ export function heartLine(s, name, m, fem = true) {
   if (m.love >= 0.85 && me) return `${name} se frotte contre toi, la queue battante.`;
   if (m.love >= HEART.love && me) return `${name} te suit des yeux, confiant${e}.`;
   if (m.love >= HEART.love) return `${name} garde un œil sur les siens.`;
-  if (m.pride >= HEART.proud) return `${name} relève la tête, fier${e}, et ne baisse pas les yeux.`;
+  if (m.pride >= HEART.proud) return `${name} relève la tête, ${e ? 'fière' : 'fier'}, et ne baisse pas les yeux.`;
   return '';
 }

@@ -17,7 +17,7 @@ import { stepWildFate } from './wild_fate.js';
 import { seedOutlaws, stepOutlawsMinute, stepOutlawsHour, stepOutlawsDay } from './outlaws.js';
 import { seedRetreats, stepRetreatsHour, stepRetreatsDay } from './retreats.js';
 import { seedFauna, settle, NICHE } from './fauna_seed.js';
-import { FAUNA } from './fauna.js';
+import { FAUNA } from './fauna.js'; import { updateFieldGuide } from './explore.js';
 import { WILD, populateWild } from './wild_life.js';
 import { adoptStrays } from './wild_adopt.js';
 import { stepFaunaHour } from './fauna_life.js';
@@ -69,6 +69,7 @@ function adopt(s, C) { // bêtes et brigands d'une partie v22.3 à v22.5 : une p
 export function installCauses(s) {
   if (!(s.taps || (s.taps = [])).includes(ghoulTap)) s.taps.push(ghoulTap); // chaque mort compte pour les goules (fauna_ghoul.js), aussi dans un monde repris
   if (!s.taps.includes(lgdTap)) s.taps.push(lgdTap); // bêtes légendaires : leurs signes, leur mort (lgd_life.js)
+  if (!s.taps.includes(updateFieldGuide.feed)) s.taps.push(updateFieldGuide.feed); // la bête que le héros combat entre à son bestiaire (explore.js)
   const W = worldOf(s); if (W.cz) { adopt(s, W.cz); return W.cz; }
   const C = registry(s);
   for (let i = 0; i < s.npcCount; i++) { // gens des lieux-dits (repaires, ermitage) : un groupe par lieu

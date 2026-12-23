@@ -112,6 +112,6 @@ export function newSurvivor(s, hero, dead = s.playerIdx) {
   const p = startLife(s, hero, gen);
   if (p < 0) { s.playerIdx = was; return { ok: false, reason: 'cap' }; }
   s.playerIdx = was;
-  s.fog.fill(0); s.pins.length = 0; s.guide = { herb: 0, beast: 0 }; s.quests = (s.quests || []).filter((q) => q.done);
+  s.fog.fill(0); s.pins.length = 0; s.guide = { herb: 0, beast: 0, fauna: 0 }; s.quests = (s.quests || []).filter((q) => q.done);
   return { ok: true, heir: p, gen: settle(s, dead, p, 'stranger'), tie: 'stranger' };
 }
