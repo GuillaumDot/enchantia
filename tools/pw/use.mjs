@@ -37,7 +37,8 @@ await P.evaluate(async (AT) => {
         return { id: o.id, k: o.k, x: o.x, y: o.y, spots: all ? sp : sp.filter((q) => q[0] === o.x || q[1] === o.y).concat(sp).slice(0, 1) }; }).filter((o) => o.spots.length).slice(0, n);
     },
     bare: () => { const e = s.ext[me]; for (const k of Object.keys(e.inv)) if (/hatchet|axe|pick/.test(k)) delete e.inv[k]; e.gear.weapon = 'fists'; }, // ni hache ni pioche
-    gest: () => { const m = a.ctx.entityMeshes.get(M.state.getNpc(s, me, {}).entityId), u = m && m.userData; return { work: M.work_act.activeWork(s, me) ? 1 : 0, anim: (u && u.anim) || '' }; },
+    film: () => { const L = a.__film = new Set(), id = setInterval(() => { const m = a.ctx.entityMeshes.get(M.state.getNpc(s, me, {}).entityId); if (m && m.userData.anim) L.add(m.userData.anim); }, 30); setTimeout(() => clearInterval(id), 9000); }, // tous les gestes joués depuis le toucher
+    gest: () => { const m = a.ctx.entityMeshes.get(M.state.getNpc(s, me, {}).entityId), u = m && m.userData; return { work: M.work_act.activeWork(s, me) ? 1 : 0, anim: [...(a.__film || [])].join(' ') || (u && u.anim) || '' }; },
     put: (o, sp) => { // les passants à trois cases sont renvoyés : sinon le bouton propose de leur parler
       const kp = M.stall_keep.keeperAt(s, o.id); for (let i = 0; i < s.npcCount; i++) { if (i === me || i === kp) continue; const q = M.state.getNpc(s, i, {}); if (Math.abs(q.gridX - sp[0]) <= 3 && Math.abs(q.gridY - sp[1]) <= 3) M.state.setNpc(s, i, { gridX: q.gridX + 12, gridY: q.gridY + 12 }); }
       M.state.setNpc(s, me, { ...keep, gridX: sp[0], gridY: sp[1], hp: 50 }); s.minute = Math.max(560, Math.min(900, s.minute)); a.ctx.needsResync = true; a.move = null; const m = a.ctx.entityMeshes.get(M.state.getNpc(s, me, {}).entityId); if (m && m.userData.mv) m.userData.mv.yaw = Math.atan2(o.x - sp[0], o.y - sp[1]); },
@@ -67,14 +68,16 @@ try {
       await P.evaluate(([o, sp]) => window.__use.put(o, sp), [o, sp]); await sleep(1200);
       say('devant', o.x, o.y); const m = await P.evaluate((o) => window.__use.mark(o), o), mine = m.it && m.it[2] === o.x && m.it[3] === o.y;
       if (dir) await shot(P, path.join(dir, name + '-1.png'));
+      if (BARE[kind]) await P.evaluate(() => window.__use.film());
       const e = [await touch(way === 'tag' ? '.ia-tag' : way === 'grip' ? '.grip-b' : '.joy-act')]; await sleep(900);
       const mid = await P.evaluate(() => window.__use.open());
       if (way !== 'grip' && mid.dlg.startsWith('menu')) { let q = ''; for (let j = 0; j < 8 && (q = await touch('.ch button', PICK[kind])); j++) await sleep(700); e.push(q); await sleep(1500); } else await sleep(600);
       const r = await P.evaluate(() => window.__use.open()), ok = !!((r.dlg && !r.dlg.startsWith('menu')) || r.win || r.loot);
-      if (BARE[kind]) { const q = await P.evaluate(() => window.__use.gest()), clean = !q.work && !/chop|mine|loot|gather/.test(q.anim), told = /Il te faut/.test(r.toast); if (dir) await shot(P, path.join(dir, name + '-2.png')); if (mine && (!clean || !told || m.gap > 0.35)) bad++; console.log(`${mine && (!clean || !told) ? '✗' : '·'} ${name} case ${o.x},${o.y} marqueur ${m.on ? m.gap + ' m' : 'éteint'}${mine ? '' : ' (cible : ' + (m.it ? m.it.join(' ') : 'rien') + ')'} → geste « ${q.anim} »${q.work ? ', ouvrage en cours' : ''}, bandeau « ${r.toast} »${e.filter(Boolean).length ? ' [' + e.filter(Boolean) + ']' : ''}`); continue; }
+      if (BARE[kind]) await sleep(2500);
+      if (BARE[kind]) { const q = await P.evaluate(() => window.__use.gest()), clean = !q.work && !/chop|mine|loot|gather|hammer|pick|saw/.test(q.anim), told = /Il te faut/.test(r.toast); if (dir) await shot(P, path.join(dir, name + '-2.png')); if (mine && (!clean || !told || m.gap > 0.35)) bad++; console.log(`${mine && (!clean || !told) ? '✗' : '·'} ${name} case ${o.x},${o.y} marqueur ${m.on ? (m.gap < 0 ? 'sans gabarit' : m.gap + ' m') : 'éteint'}${mine ? '' : ' (cible : ' + (m.it ? m.it.join(' ') : 'rien') + ')'} → geste « ${q.anim} »${q.work ? ', ouvrage en cours' : ''}, bandeau « ${r.toast} »${e.filter(Boolean).length ? ' [' + e.filter(Boolean) + ']' : ''}`); continue; }
       if (dir) await shot(P, path.join(dir, name + '-2.png'));
       if (mine && (!ok || m.gap > 0.35)) bad++;
-      console.log(`${mine && !ok ? '✗' : '·'} ${name} case ${o.x},${o.y} marqueur ${m.on ? m.gap + ' m' : 'éteint'}${mine ? '' : ' (cible : ' + (m.it ? m.it.join(' ') : 'rien') + ')'} → ${ok ? 'ouvert' : 'RIEN'} ${JSON.stringify(r)}${e.filter(Boolean).length ? ' [' + e.filter(Boolean) + ']' : ''}`);
+      console.log(`${mine && !ok ? '✗' : '·'} ${name} case ${o.x},${o.y} marqueur ${m.on ? (m.gap < 0 ? 'sans gabarit' : m.gap + ' m') : 'éteint'}${mine ? '' : ' (cible : ' + (m.it ? m.it.join(' ') : 'rien') + ')'} → ${ok ? 'ouvert' : 'RIEN'} ${JSON.stringify(r)}${e.filter(Boolean).length ? ' [' + e.filter(Boolean) + ']' : ''}`);
     }
   }
 } finally { if (g.errors.length) console.log('erreurs de la page :\n  ' + g.errors.join('\n  ')); await g.close(); }

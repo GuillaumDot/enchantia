@@ -107,7 +107,7 @@ export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1) { //
   s.mesh = mesh; s.idx = idx; s.t.textContent = text; s.max = s.life = 2.2 + Math.min(2.5, text.length * 0.045);
   s.n.textContent = pl && pl.known ? pl.name : ''; s.n.className = 'bk-n ' + (pl ? sideClass(pl.side) : '');
   s.d.className = hostile ? 'bark hot' : 'bark'; s.tg = false; s.n.hidden = false;
-  s.d.style.display = 'block'; s.bw = 0; s.off = null; s.side = ''; s.vis = 0; // taille mesurée à la première image (empilement)
+  s.d.style.display = 'block'; s.d.style.opacity = '0'; s.bw = 0; s.off = null; s.side = ''; s.vis = 0; // invisible tant qu'elle n'est pas posée sur sa tête (sinon une image à la place de la parole d'avant) ; taille mesurée à la première image
 }
 
 showBark.HEARD = -2;
