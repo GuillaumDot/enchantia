@@ -2,26 +2,18 @@
 // variantes, quelles boucles, et le choix du son selon l'être, l'arme, le geste, le temps et le lieu. Pur (aucun nœud audio) : les
 // modules audio_* le lisent, les tests aussi. Licences : docs/MANIFEST_LICENCES.md.
 
-// Les 17 espèces qui ont leurs cris par état (beast_<espèce>_<état>_1..3) ; rat et corbeau gardent les fichiers de main.
-export const FAUNA17 = /^(wolf|boar|bear|stag|hound|horse|chicken|goat|sheep|pig|cow|wyrm|eel|fox|lynx|chamois|ghoul)$/;
-const BST = { pain: 'hurt', effort: 'attack', attack: 'attack', alert: 'alert', death: 'death', idle: 'idle' };
-export const BEAST_STATES = ['idle', 'alert', 'attack', 'hurt', 'death'];
-export function beastKey(kind, what) { return FAUNA17.test(kind || '') ? `beast_${kind}_${BST[what] || 'idle'}` : null; } // 'beast_wolf_hurt'
-
-// Variantes de chaque famille : 4 si rien n'est dit (act_anvil, act_chop, swing_sword, npc_c_greet…).
+// Variantes de chaque famille : 4 si rien n'est dit (act_anvil, act_chop, swing_sword…). Les cris et les voix de
+// synthèse du pack ont laissé la place à de vrais enregistrements (voice_banks.js).
 const V3 = ['act_forge_quench', 'act_forge_bellows', 'act_log_split', 'act_rock_crumble', 'act_cook_chop', 'act_cook_stir', 'act_cauldron_bubble', 'act_build_saw',
   'act_climb_scrape_stone', 'act_climb_scrape_wood', 'act_climb_slip', 'swing_axe', 'swing_mace', 'bow_draw', 'arrow_whiz', 'beast_charge'];
 const V4 = ['act_anvil', 'act_chop', 'act_mine', 'act_harvest', 'act_hoe_dig', 'act_build_hammer', 'act_climb_grip_stone', 'act_climb_grip_wood', 'act_climb_land',
   'swing_sword', 'hit_axe', 'hit_mace', 'parry_perfect', 'guard_break', 'dodge_roll', 'beast_claw', 'beast_bite'];
-export const NPC_NEW = { c: ['greet', 'murmur', 'effort', 'work', 'pain', 'attack', 'death'], o: ['greet', 'murmur', 'effort', 'work', 'pain', 'attack', 'death'], m: ['attack', 'death', 'murmur', 'work'], f: ['attack', 'death', 'murmur', 'work'] };
 export const EAV5_REAL = (() => {
   const R = {};
-  for (const sp of FAUNA17.source.slice(2, -2).split('|')) for (const st of BEAST_STATES) R[`beast_${sp}_${st}`] = 3;
   for (const k of ['step_grass', 'step_stone', 'step_mud', 'step_snow', 'step_water', 'step_wood', 'parry', 'crit', 'hit_blade']) R[k] = 8; // 1..4 de main + 5..8
   for (const k of V3) R[k] = 3;
   for (const k of V4) R[k] = 4;
   R.act_tree_fall = 2;
-  for (const w in NPC_NEW) for (const k of NPC_NEW[w]) R[`npc_${w}_${k}`] = 4;
   for (const k of ['amb_thunder_near', 'amb_thunder_far']) R[k] = 3;
   return Object.freeze(R);
 })();
@@ -29,14 +21,6 @@ export const EAV5_REAL = (() => {
 export const EAV5_LOOPS = Object.freeze(['amb_wind_breeze', 'amb_wind_gusts', 'amb_wind_cliff', 'amb_wind_blizzard', 'amb_rain_drizzle', 'amb_rain_downpour', 'amb_storm',
   'amb_sur_forest', 'amb_sur_village', 'amb_sur_tavern', 'amb_sur_forge', 'amb_sur_ruins', 'amb_sur_swamp', 'amb_sur_mountain', 'amb_sur_night',
   'amb_crowd_market', 'amb_crowd_tavern', 'amb_crowd_village'].reduce((o, k) => { o[k] = 20; return o; }, {}));
-
-// Voix des habitants : enfant (npc_c_*), vieillard (npc_o_*, vieille femme plus haut), homme et femme. Enfant et vieillard n'ont pas
-// d'« alert » : l'enfant crie (attack), le vieillard a peur (pain). age = ageLife & 7 ; old = âge > 46 ans (npc_look).
-export function npcKey(age, old, sex, kind) {
-  if (age < 2) return 'npc_c_' + (kind === 'alert' ? 'attack' : NPC_NEW.c.includes(kind) ? kind : 'effort');
-  if (old) return 'npc_o_' + (kind === 'alert' ? 'pain' : NPC_NEW.o.includes(kind) ? kind : 'effort') + (sex ? '@1.35' : '');
-  return `npc_${sex ? 'f' : 'm'}_${kind}`;
-}
 
 // Armes : famille du moulinet et de l'impact. Dague et lance : moulinet d'épée plus aigu.
 export function weaponFam(w) {

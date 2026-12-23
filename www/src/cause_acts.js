@@ -106,7 +106,7 @@ export function toCivil(s, i, x, y) {
   forget(s, i);
   if (!T) return -1;
   const plaza = [Math.round(T.x), Math.round(T.y) + 1];
-  e.town = T.id; e.hearth = plaza;
+  if (T.id !== (w ? w[0] : e.town ?? -1)) e.nat ??= w ? w[0] : e.town ?? -1; e.town = T.id; e.hearth = plaza; // e.nat : son premier bourg (npc_story, voice_id)
   if (w && w[1]) Object.assign(e, { house: w[1], home: w[1], work: w[2] || w[1], cls: w[3] }, w[4] ? { job: w[4] } : {});
   else Object.assign(e, { home: plaza, work: plaza, job: 'beggar' }); // plus rien : il quémande sur la place (fil « royaume vivant »)
   if (!inView(s, n.gridX, n.gridY) && !inView(s, e.home[0], e.home[1])) { const at = freeCell(s, e.home[0], e.home[1]); if (at) setNpc(s, i, { gridX: at[0], gridY: at[1] }); }

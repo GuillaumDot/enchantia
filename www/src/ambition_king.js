@@ -84,7 +84,7 @@ function closed(s, R) { // fermer : les mendiants venus d'ailleurs sont recondui
     const e = s.ext[i]; if (!e || e.town !== CROWN.seat || e.house || e.site !== undefined || tradeOf(s, i) !== 'beggar') continue;
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || inView(s, n.gridX, n.gridY)) continue;
     const to = T[roll(s, i, 1, T.length)], at = [Math.round(to.x), Math.round(to.y) + 1];
-    Object.assign(e, { town: to.id, home: at, work: at, hearth: at }); relocate(s, [i], at[0], at[1]); k++;
+    e.nat ??= e.town; Object.assign(e, { town: to.id, home: at, work: at, hearth: at }); relocate(s, [i], at[0], at[1]); k++;
   }
   if (k) chronicle(s, R, 'gates', CROWN.seat);
   return k ? 'closed' : '';

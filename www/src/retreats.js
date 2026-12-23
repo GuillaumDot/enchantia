@@ -67,7 +67,7 @@ function camp(s, I, R, g, r) {
     const T = (townNear(g.x, g.y, null) || {}).T; if (!T) return;
     for (const i of g.ids) {
       const e = s.ext[i]; for (const k of ['grp', 'den', 'lead', 'hearth']) delete e[k];
-      const plaza = [Math.round(T.x), Math.round(T.y) + 1], a = (i % 8) * Math.PI / 4; Object.assign(e, { town: T.id, cls: 6, hearth: plaza, home: plaza, work: [Math.round(T.x + Math.cos(a) * (T.r + 7)), Math.round(T.y + Math.sin(a) * (T.r + 7))] });
+      const plaza = [Math.round(T.x), Math.round(T.y) + 1], a = (i % 8) * Math.PI / 4; e.nat ??= -1; Object.assign(e, { town: T.id, cls: 6, hearth: plaza, home: plaza, work: [Math.round(T.x + Math.cos(a) * (T.r + 7)), Math.round(T.y + Math.sin(a) * (T.r + 7))] });
     }
     relocate(s, g.ids, Math.round(T.x), Math.round(T.y) + 1); note(s, 'quit', g.id, { town: T.id }); return;
   }

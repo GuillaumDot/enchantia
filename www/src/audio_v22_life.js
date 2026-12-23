@@ -6,7 +6,10 @@ import { getNpc } from './state.js';
 import { MATH_CAPS, LOCATIONS } from './data_world.js';
 import { stepBeds, crowdCount } from './audio_beds.js';
 import { sayFx } from './audio_fx.js';
-import { FAUNA17, BEAST_STATES } from './audio_eav5.js';
+import { BEASTS } from './voice_banks.js';
+import { BEAST_STATES } from './beast_voice.js';
+import { stepBanks } from './voice_bank.js';
+import { followVoices } from './audio_voice.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, NEAR_SP = 40 * 40, KEEP_SP = 60, MAX_SP = 5, LOC_R2 = 5 * 5, BRUSH2 = 3 * 3;
 const L = { app: null, A: null, cd: new Map(), gcd: 0, now: 0 };
@@ -18,12 +21,12 @@ export function locNear(px, py) {
   return best;
 }
 
-const spUrls = (sp) => { const r = []; for (const st of BEAST_STATES) for (let v = 1; v <= 3; v++) r.push(`./audio/beast_${sp}_${st}_${v}.mp3`); return r; };
-// Cris des bêtes : l'espèce vue à moins de 40 m se charge (15 fichiers), celle qu'on n'a plus vue depuis 60 s est rendue.
+const spUrls = (sp) => { const r = []; BEAST_STATES.forEach((st, k) => { for (let v = 1; v <= BEASTS[sp][k]; v++) r.push(`./audio/beast_${sp}_${st}_${v}.mp3`); }); return r; };
+// Cris des bêtes : l'espèce vue à moins de 40 m se charge (tous ses cris), celle qu'on n'a plus vue depuis 60 s est rendue.
 export function stepBeastPacks(A, meshes, x, z, dt) {
   const sp = A.bsp || (A.bsp = new Map()); // espèce -> secondes sans être vue ; audio_fx y inscrit aussi une espèce qui crie
   const seen = new Set();
-  if (meshes) for (const m of meshes.values()) { const u = m.userData; if (u.beast && FAUNA17.test(u.kind || '') && (m.position.x - x) ** 2 + (m.position.z - z) ** 2 < NEAR_SP) seen.add(u.kind); }
+  if (meshes) for (const m of meshes.values()) { const u = m.userData; if (u.beast && BEASTS[u.kind] && (m.position.x - x) ** 2 + (m.position.z - z) ** 2 < NEAR_SP) seen.add(u.kind); }
   for (const k of seen) if (!sp.has(k) && sp.size < MAX_SP && A.load) { sp.set(k, 0); for (const u of spUrls(k)) A.load(u); }
   for (const [k, t] of sp) {
     if (seen.has(k)) { sp.set(k, 0); continue; }
@@ -52,7 +55,7 @@ export function pulseV22(s, p, z, dt) {
   const meshes = L.app && L.app.ctx.entityMeshes, hour = ((s.minute | 0) / 60) % 24, night = hour < 5.5 || hour >= 20.5;
   const loc = locNear(p.gridX, p.gridY), rain = s.weather === 2 ? (((s.day | 0) * 7 + (s.minute / 180 | 0)) % 3) / 2 : 0; // averse ou bruine, selon l'heure
   const got = stepBeds(A, { weather: s.weather, zone: z, night, rain, loc, n: crowdCount(meshes, A.lx, A.lz) }, dt);
-  stepBeastPacks(A, meshes, A.lx, A.lz, dt);
+  stepBeastPacks(A, meshes, A.lx, A.lz, dt); stepBanks(A, s, meshes, dt); followVoices(A); // comédiens des gens proches, voix qui suivent celui qui parle
   brush(s, A, meshes, night, dt);
   return got;
 }
