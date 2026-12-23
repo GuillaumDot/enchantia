@@ -26,7 +26,7 @@ export function packSize(s, i) {
   return c;
 }
 
-// Suit-elle un alpha vivant (ext.alf, zone_alpha.js) ? L'alpha lui-même : oui.
+// Suit-elle un alpha vivant (ext.alf, zone_threats.js) ? L'alpha lui-même : oui.
 export function ledByAlpha(s, e) {
   if (e.alf) return true; const L = e.lead >= 0 ? s.ext[e.lead] : null;
   return !!(L && L.alf && L.grp === e.grp && getNpc(s, e.lead, O).bitFlags & FL.ALIVE);
