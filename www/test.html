@@ -1287,7 +1287,7 @@ Object.assign(EXPORTS, {
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
 // >>> début de partie : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'rest_open', 'beast_fear'); ALL.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open', 'beast_fear', 'gfx_carcass', 'prefs');
+CORE.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'rest_open', 'beast_fear'); ALL.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open', 'beast_fear', 'gfx_carcass', 'prefs', 'gfx_rest');
 Object.assign(EXPORTS, {
   start_sites: 'START_KINDS ENTRY markNear entryOf pickScene',
   start_scene: 'SCENE startScene',
@@ -1300,7 +1300,8 @@ Object.assign(EXPORTS, {
   rest_open: 'safeSpot openRest riseUp',
   beast_fear: 'FANG scaryBeast stepBeastFear',
   gfx_carcass: 'CARCASS carcassTick',
-  prefs: 'PREFS readPrefs savePrefs' });
+  prefs: 'PREFS readPrefs savePrefs',
+  gfx_rest: 'SWAY restView' });
 // <<< début de partie
 // >>> bestiaire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna_niche'); ALL.push('fauna_niche');
@@ -3311,6 +3312,15 @@ await test('Reprise : le groupe dort où on l\'a laissé, l\'heure retenue ; Rep
     s.settings.nap = 1; for (const i of L) setNpc(s, i, { bitFlags: getNpc(s, i, {}).bitFlags | FL.ASLEEP }); assert(R.openRest(s, 0) === 'dead' && !s.settings.nap && L.every((i) => !(getNpc(s, i, {}).bitFlags & FL.ASLEEP)), 'rouverte sur la dépouille (partie d\'avant) : les siens sont debout');
     s.settings.nap = 1; assert(DY.succeed(s, dead, heir).ok && s.playerIdx === heir && !s.settings.nap && !(getNpc(s, pal, {}).bitFlags & FL.ASLEEP), 'l\'héritier repart, le compagnon ne reste pas figé'); }
   const mainS = await src('main'); assert(/openRest\(s, awayOf\(s\)\)/.test(mainS) && /closeEyes\(app, \{ soft: true \}\)/.test(mainS) && /has\.saveSeq/.test(mainS) && /'Reprendre'/.test(await src('ui_rest')) && /'Recommencer une partie'/.test(await src('ui_rest')) && /'Réglages'/.test(await src('ui_rest')), 'fondu, trois boutons, suite des sauvegardes');
+});
+await test('Reprise, la vue : ni buisson ni mur devant les dormeurs ; la caméra tourne d\'abord, monte ensuite, et respire sans les perdre', async () => {
+  const V = await import(SRC + 'gfx_rest.js'), I = await import(SRC + 'intro.js'), T = await import(SRC + '../vendor/three.module.min.js'), s = createWorldState(11), h = spawn(s, { gridX: 4, gridY: 4, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = h;
+  const scene = new T.Scene(), leaf = new T.MeshBasicMaterial({ alphaTest: 0.5, side: T.DoubleSide }), put = (dx, dz, w, hh, m = leaf) => { const q = new T.Mesh(new T.BoxGeometry(w, hh, w), m); q.position.set(8 + dx, hh / 2, 8 + dz); scene.add(q); return q; }, ctx = { scene, hmap: new Float32Array(4096), camDist: 14, entityMeshes: new Map() };
+  const open = V.restView(ctx, [4, 4], 0.3, { pitch: 0.5 }); assert(open.yaw === 0.3 && open.pitch === 0.5 && open.seen === 1 && open.n === 1, 'rien devant : la vue habituelle');
+  const bush = put(0.7, 2.4, 2.2, 3), one = V.restView(ctx, [4, 4], 0.3, { pitch: 0.5 }); assert(one.seen === 1 && one.pitch === 0.5 && Math.abs(one.yaw - 0.3) > 0.4, 'un buisson devant : on passe à côté, ' + (one.yaw - 0.3).toFixed(2));
+  const cam = { yaw: 0.3, yawT: 0.3, focusX: 8, focusZ: 8 }, app = { state: s, ctx: { ...ctx, cam }, creating: { mode: 'rest', t: 0, at: [4, 4] } }; for (let i = 0; i < 400; i++) { I.stepIntro(app, 0.05); if (i > 3) assert(Math.abs(cam.yawT - app.creating.aim.yaw) <= V.SWAY + 1e-9, 'elle respire, sans revenir derrière le buisson'); } assert(app.creating.aim.seen === 1 && Math.abs(cam.yaw - 0.3) > 0.3, 'le côté dégagé, écran encore noir');
+  { const c2 = { yaw: 0.3, yawT: 0.3, focusX: 8, focusZ: 8 }, a2 = { state: s, ctx: { ...ctx, cam: c2 }, creating: { mode: 'rest', t: 0, at: [4, 4] } }; scene.remove(bush); let y0 = 0.3, jump = 0; for (let i = 0; i < 160; i++) { if (i === 20) scene.add(bush); I.stepIntro(a2, 0.05); jump = Math.max(jump, Math.abs(c2.yawT - y0)); y0 = c2.yawT; } assert(a2.creating.aim.seen === 1 && Math.abs(a2.creating.aim.yaw - 0.3) > 0.4 && Math.abs(c2.yawT - a2.creating.aim.yaw) < 0.12 && jump < 0.1, 'un arbre arrivé en retard : elle le contourne sans à-coup, ' + jump.toFixed(3)); }
+  scene.remove(bush); for (let k = 0; k < 16; k++) put(Math.sin(k * 0.3927) * 2.6, Math.cos(k * 0.3927) * 2.6, 1.6, 1.7); const ring = V.restView(ctx, [4, 4], 0.3, { pitch: 0.5 }); assert(ring.seen === 1 && ring.pitch > 0.5, 'au milieu des fourrés : d\'un peu plus haut, ' + ring.pitch); assert(V.restView({}, [4, 4], 0) === null, 'sans décor : rien');
 });
 await test('Carcasses : une bête morte hors de notre vue (cheval du convoi pillé, partie reprise) est couchée là, et disparaît une fois dépecée', async () => {
   const G = await import(SRC + 'gfx_carcass.js'), A = await import(SRC + 'anim3d.js'), s = createWorldState(7);

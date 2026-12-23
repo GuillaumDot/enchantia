@@ -3,15 +3,15 @@
 //                hors du champ. Encart validé : il entre par le bas de l'image, à pied, jusque-là (introEnd puis stepIntro.walk) ;
 //   mode 'rest'  la reprise : le groupe dort, la caméra s'approche, l'heure est retenue (s.sub) ; hold : combat figé, rien ne bouge.
 // Pendant ce temps : besoins figés, aucune menace n'engage. Un danger qui passe quand même referme l'encart.
-import { getNpc, setNpc } from './state.js';
+import { getNpc, setNpc } from './state.js'; import { getCell } from './grid.js';
 import { dressHero } from './hero_start.js';
 import { entryOf } from './start_sites.js';
 import { REST, party } from './rest.js';
 import { zoneAt } from './biome.js'; import { startScene } from './start_scene.js';
 import { setZoomTier } from './gfx_camera.js';
-import { stepFollow } from './gfx_cam_follow.js';
+import { stepFollow } from './gfx_cam_follow.js'; import { restView, SWAY } from './gfx_rest.js';
 
-export const INTRO = Object.freeze({ zoom: 0.85, pitch: 0.72, room: 5.5, eye: 3, walk: 14, restZoom: 2.1, restPitch: 0.5, restRoom: -2.2, turn: 0.03 }); // vue de l'arrivée, m laissés à l'encart, cases au plus vers le repère, s au plus pour entrer ; vue des dormeurs (de près, à droite des trois mots), rad/s
+export const INTRO = Object.freeze({ zoom: 0.85, pitch: 0.72, room: 5.5, eye: 3, walk: 14, restZoom: 2.1, restPitch: 0.5, restRoom: -2.2, sway: 0.4, settle: 9 }); // vue de l'arrivée, m laissés à l'encart, cases au plus vers le repère, s au plus pour entrer ; vue des dormeurs (de près, à droite des trois mots), balancement (rad/s), s pendant lesquelles le décor finit d'arriver
 const N = {}, CELL = 2, body = (on) => { if (typeof document !== 'undefined') document.body.classList.toggle('creating', on); };
 const needs = (n) => ({ hunger: n.hunger, thirst: n.thirst, fatigue: n.fatigue, cold: n.cold });
 
@@ -33,6 +33,13 @@ introStart.rest = (app, how) => { // reprise : how = rest_open.openRest
 
 const held = (app) => { const j = app.joy; return !!(j && (j.touch >= 0 || (j.keys && j.keys.size))); }; // le joueur tient le stick ou une touche
 const nap = (app, clip) => { const M = app.ctx && app.ctx.entityMeshes; if (M) for (const i of party(app.state)) { const m = M.get(getNpc(app.state, i, N).entityId); if (m) m.userData.nap = clip; } }; // le héros et les siens couchés tant qu'on n'a pas repris (anim3d.autoLocomotion)
+const roofed = (s, at) => (getCell(s.grid, at[0], at[1]) >>> 23) & 1; // sous un toit, la vue d'intérieur ouvre déjà les murs
+const pals = (s) => party(s).filter((i) => i !== s.playerIdx).map((i) => { const n = getNpc(s, i, N); return [n.gridX, n.gridY]; });
+function lookAt(app, k, c) { // le côté d'où rien ne cache les dormeurs : pris d'un coup écran noir, puis suivi en douceur si un arbre arrive après (modèles chargés en route)
+  const v = !roofed(app.state, k.at) && restView(app.ctx, k.at, k.aim ? k.aim.yaw : c.yaw, { pitch: INTRO.restPitch, room: INTRO.restRoom, pals: pals(app.state) });
+  if (!k.aim || (v && (v.seen === 1 || v.seen > k.aim.seen))) k.aim = v || { yaw: c.yaw, pitch: INTRO.restPitch, seen: 1 };
+  if (!k.view) { k.view = { yaw: k.aim.yaw, pitch: k.aim.pitch }; c.yaw = c.yawT = k.view.yaw; c.pitch = c.pitchT = k.view.pitch; }
+}
 function frameAt(c, at, room, dt) { // tient la case at au centre, décalée de room m vers la gauche de l'écran, où que soit le héros
   stepFollow.glide(c, 'room', room, 3, dt); c.idle = 0;
   c.panX = at[0] * CELL - c.focusX + Math.cos(c.yaw) * c.room; c.panZ = at[1] * CELL - c.focusZ - Math.sin(c.yaw) * c.room;
@@ -42,7 +49,11 @@ export function stepIntro(app, dt) { // par image, création ou reprise ouverte
   const c = app.ctx && app.ctx.cam, k = app.creating; if (!k) return;
   k.t += dt; app.state.graceT = app.state.tick + REST.grace;
   if (c && k.mode === 'new') frameAt(c, k.eye, INTRO.room, dt);
-  else if (c && !k.hold) { frameAt(c, k.at, INTRO.restRoom, dt); c.zoomT = INTRO.restZoom; c.pitchT = INTRO.restPitch; c.yawT += dt * INTRO.turn; }
+  else if (c && !k.hold) {
+    k.n = (k.n | 0) + 1; if (k.n > 2 && k.t < INTRO.settle && k.t >= (k.next || 0)) { k.next = k.t + 0.7; lookAt(app, k, c); }
+    if (k.view) { const e = 1 - Math.exp(-1.2 * dt); k.view.yaw += (k.aim.yaw - k.view.yaw) * e; k.view.pitch += (k.aim.pitch - k.view.pitch) * e; c.pitchT = k.view.pitch; c.yawT = k.view.yaw + SWAY * Math.sin(k.t * INTRO.sway); }
+    frameAt(c, k.at, INTRO.restRoom, dt); c.zoomT = INTRO.restZoom;
+  }
   if (k.mode === 'new' && app.state.combat && app.intro && app.intro.close) app.intro.close(); // on vous tombe dessus : la création se referme d'elle-même
 }
 stepIntro.tick = (app) => { // après chaque pas de simulation

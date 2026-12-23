@@ -35,12 +35,12 @@ export function trisOf(g, M, box, fn, i0 = 0, max = 1e9) {
 
 // Chaque pièce pleine du décor qui touche la boîte (monde) : fn(géométrie, matrice monde prêtée) ; fn rend faux pour arrêter. Sans les
 // êtres, le sol, l'eau, les ombres de contact, ce qui porte userData.noGrip, les matières translucides ou découpées (feuilles), les peaux.
-// fresh faux : les matrices de la dernière image suffisent (le décor ne bouge pas ; decor_field.js relève souvent).
-export function eachSolid(ctx, box, fn, fresh = true) {
+// fresh faux : les matrices de la dernière image suffisent (le décor ne bouge pas ; decor_field.js relève souvent). ok(matière) : ce qui compte.
+export function eachSolid(ctx, box, fn, fresh = true, ok = solid) {
   const ents = new Set(ctx.entityMeshes ? ctx.entityMeshes.values() : []); let go = true;
   const walk = (o) => {
     if (!go || !o.visible || ents.has(o) || o === ctx.terrain || o === ctx.water || o === ctx.contact || o.userData.noGrip) return;
-    if (o.isMesh && !o.isSkinnedMesh && o.geometry && o.geometry.attributes.position && solid(o.material)) {
+    if (o.isMesh && !o.isSkinnedMesh && o.geometry && o.geometry.attributes.position && ok(o.material)) {
       const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
       if (o.isInstancedMesh) {
         const e = o.instanceMatrix.array, w = o.matrixWorld.elements, flat = w[0] === 1 && w[5] === 1 && w[10] === 1 && w[12] === 0 && w[13] === 0 && w[14] === 0, rr = (g.boundingSphere.center.length() + g.boundingSphere.radius) * 1.6;
