@@ -26,6 +26,7 @@ export const ASSET_MANIFEST = Object.freeze({
   tree_dead_01: E('kenney', 'set', 2), stump_01: E('kenney', 'set', 2), palisade_burnt: E('avramania', 'set', 2), watchtower_z2: E('avramania', 'building', 2, { roof: true }),
   tree_twisted_01: E('kenney', 'set', 3), reeds_01: E('kenney', 'set', 3), boat_row: E('kenney', 'set', 3), bridge_wood: E('kenney', 'set', 3),
   ruin_wall_01: E('kaykit', 'set', 4), pillar_broken: E('kaykit', 'set', 4), archway_stone: E('kaykit', 'set', 4), rubble_pile: E('kaykit', 'set', 4),
+  castle_wall_walk: E('custom', 'set', 5), watchtower_wood: E('custom', 'building', 2, { roof: true }), rampart_plank: E('custom', 'set', 4), // chemin de ronde dallé, tour des palissades, passerelle (scripts/decor/ramparts.mjs)
   castle_wall_z5: E('kenney', 'set', 5), castle_gate_z5: E('kenney', 'set', 5), throne_z5: E('kaykit', 'set', 5), banner_z5: E('kaykit', 'set', 5, { sway: true }),
   int_table_wood: E('kaykit', 'interactive'), int_bench: E('kaykit', 'interactive'), int_bed: E('kaykit', 'interactive'), int_straw_bed: E('custom', 'interactive'), int_chest: E('kaykit', 'interactive', 0, { pivot: 'Pivot_Lid' }),
   int_hearth: E('avramania', 'interactive', 0, { light: true }), prop_door_wood: E('avramania', 'interactive', 0, { pivot: 'Pivot_Hinge' }),

@@ -203,8 +203,9 @@ function tapDir(J, s, p, tap) {
 }
 
 // Retard du corps (m) sur la case où il doit être. Au repos il n'est pas toujours au centre : écarté d'un étal ou d'un puits (loco.js mv.cs),
-// au contact de l'objet qu'il pousse ou prend (gfx_contact.js, gfx_tote.js : hx, hz), rangé devant quelqu'un (mv.qx) : là, il est arrivé.
+// au contact de l'objet qu'il pousse ou prend (gfx_contact.js, gfx_tote.js : hx, hz), rangé devant quelqu'un (mv.qx), sur le dallage du rempart
+// (u.off : rampart_fx.js) : là, il est arrivé.
 stepMoveInput.lag = (mesh, p) => {
-  const u = mesh.userData, so = u.spot, mv = u.mv || {}, cs = mv.cs, tx = p.gridX * CELL, tz = p.gridY * CELL, x = mesh.position.x - (mv.qx || 0) - (mv.cx || 0), z = mesh.position.z - (mv.qz || 0) - (mv.cz || 0);
+  const u = mesh.userData, so = u.spot, mv = u.mv || {}, cs = mv.cs, off = u.off && !u.off.talk ? u.off : null, tx = p.gridX * CELL + (off ? off[0] : 0), tz = p.gridY * CELL + (off ? off[1] : 0), x = mesh.position.x - (mv.qx || 0) - (mv.cx || 0), z = mesh.position.z - (mv.qz || 0) - (mv.cz || 0);
   return Math.min(Math.hypot(x - tx, z - tz), so && so.hx !== undefined ? Math.hypot(x - so.hx, z - so.hz) : 9, cs && cs[2] === tx && cs[3] === tz ? Math.hypot(x - cs[0], z - cs[1]) : 9);
 };

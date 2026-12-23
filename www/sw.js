@@ -118,6 +118,8 @@ MODULES.push('settle_halls', 'settle_castle', 'hall_plan', 'hall_deco', 'gfx_hal
 MODULES.push('fold', 'level_plan', 'level_kind', 'stair_spot', 'levels', 'stairs', 'stairs_fx', 'level_deco', 'gfx_level'); // étages
 MODULES.push('cam_feel', 'cine_move', 'cine_scenes', 'cine_talk', 'gfx_cam_feel', 'gfx_scene', 'gfx_talk_shots'); // caméra vivante
 MODULES.push('listen'); // écoute
+MODULES.push('rampart', 'rampart_fx', 'lookout'); // remparts et rondes
+MODULES.push('settle_wall'); // guet et remparts
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

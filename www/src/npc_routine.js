@@ -172,7 +172,7 @@ export function stepNpcRoutines(s) {
     if (talking && !(stepNpcRoutines.pass && stepNpcRoutines.pass(s, i))) continue; // le joueur est à côté : on s'arrête pour lui parler (Gothic), sauf pressé ou qui vient de le planter là (talk_clock.js)
     if (sleep) continue;
     if (e && e.on && stepNpcRoutines.seated && stepNpcRoutines.seated(s, i, act)) continue; // assis au repas ou à la veillée (obj_use.js)
-    if (act === 'watch' && r.post && r.post.top && n.gridX === r.tx && n.gridY === r.ty && e && goUp(s, i, e.town, r.post)) continue; // au pied de la tour : on monte
+    if ((act === 'watch' || act === 'patrol') && r.post && r.post.top && n.gridX === r.post.x && n.gridY === r.post.y && r.tx === r.post.x && r.ty === r.post.y && e && goUp(s, i, e.town, r.post)) continue; // au pied de la tour : on monte
     if ((s.tick + i * 5) % (ov ? ov.pace || 6 : SPEED[act] || 12) === 0 && stepPath(s, i, getNpc(s, i, N), r, p)) moved++;
   }
   return moved;

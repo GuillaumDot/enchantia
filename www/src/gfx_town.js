@@ -21,6 +21,7 @@ import { gardenPieces } from './gfx_garden.js';
 import { BLDG, lotCells, modelFor } from './room_fit.js';
 import { townSolid } from './town_solid.js';
 import { footOf as emprise } from './foot.js';
+import { wallKey } from './rampart.js';
 import { wallsOf } from './gate_frame.js';
 import { heart } from './settle_halls.js';
 import { thingAt } from './thing_at.js';
@@ -28,7 +29,7 @@ import { shadowMerge } from './gfx_shadow.js';
 
 const C = 2;
 const SMALL = /int_|prop_|fence|tomb|wood|laundry|hay|anvil|mushroom|boat|banner|sign/;
-const WALL = thingAt.WALL, WOODY = thingAt.WOODY; // pièces de rempart, architecture par région : les mêmes pour l'œil et pour la grimpe (thing_at.js)
+const WOODY = thingAt.WOODY; // architecture par région : les mêmes pour l'œil et pour la grimpe (thing_at.js)
 const ALL = [...SETTLEMENTS, ...SITES];
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
@@ -82,7 +83,8 @@ function buildTown(ctx, t) {
     }
     lotId = 0;
     const tg = GATES.filter((g) => g.town === t.id); // portails dans l'axe du rempart, sur le passage réel de la rue + herse mobile (gfx_interior)
-    for (const w of wallsOf(t)) { const [k, sx] = WALL[w.k]; put(spawn, ctx, k, w.x, w.y, w.rot, w.sx || sx, 1); } // pans rognés et comblés jusqu'aux portails (gate_frame.js)
+    for (const w of wallsOf(t)) { const [k, sx] = wallKey(t, w); put(spawn, ctx, k, w.x, w.y, w.rot, w.sx || sx, 1); } // pans rognés et comblés jusqu'aux portails (gate_frame.js)
+    for (const b of wallKey.planks(t)) put(spawn, ctx, 'rampart_plank', b.x, b.y, b.rot, b.len, 1, -1, b.h); // passerelles des angles (rampart.js)
     for (const g of tg) {
       const rot = g.f.rot, sx = g.f.sx, a = put(spawn, ctx, 'castle_gate_z5', g.x, g.y, rot, sx, 1.25), b = put(spawn, ctx, 'prop_portcullis', g.x, g.y, rot, sx * 0.98, 1);
       if (a) a.scale.y = 1 + (sx - 1) * 0.45; if (b) { b.scale.y = (a ? a.scale.y : 1) * 1.08; b.userData.vr = 0; const dr = dressGate(ctx, a, b, g, sx, a ? a.scale.y : 1); cur.pieces.push(dr.grp); (ctx.gateProps || (ctx.gateProps = [])).push({ a: b, g, d: a, dr }); } // battants vers l'intérieur (gfx_gate.js)

@@ -35,7 +35,8 @@ export const SHAPE_DATA = Object.freeze({
   brazier_ruin: ['stone', [0.6, 0.6, 0.6, 0.6], 1.51, { use: [0, 0, 0.95, 180] }],
   bridge_wood: ['wood', [0.35, 0.35, 0.4, 0.4], 1.25, { board: [0, 0.36, 2, 180], board2: [0, 0.36, -2, 0] }],
   campfire_01: ['stone', [0.25, 0.25, 0.25, 0.2], 0, {}],
-  castle_gate_z5: ['stone', [3.6, 3.6, 0.45, 1], 3.6, { perch: [0, 3.6, 0.25, -180], door: [0, 0, -0.6, 0] }],
+  castle_gate_z5: ['stone', [3.65, 3.65, 0.45, 1], 3.6, { perch: [0, 3.6, 0.25, -180], door: [0, 0, -0.6, 0] }],
+  castle_wall_walk: ['stone', [1.05, 1.05, 2.4, 1.65], 2.3, { perch: [0, 2.3, 0.1, -180] }, [0, 0, 0, 2.95]],
   castle_wall_z5: ['stone', [0.25, 1.05, 0.5, 1.65], 2.3, { perch: [0, 2.3, -0.05, -180] }, [0, 0, 0, 2.95]],
   cave_entrance: ['stone', [0.45, 0.55, 0.55, 0.65], 4.42, { door: [0, 0, 0.98, 0], perch: [0.1, 4.42, -1.85, 0] }],
   crop_stage1: ['wood', [0.05, 0.05, 0.05, 0.05], 0, {}],
@@ -126,6 +127,7 @@ export const SHAPE_DATA = Object.freeze({
   prop_stump_notched: ['bark', [0.55, 0.55, 0.35, 0.55], 0.62, { sit: [0, 0.62, -0.1, 0], perch: [0, 0.62, -0.1, 0] }],
   prop_water_lilies: ['wood', [0.05, 0.05, 0.05, 0.05], 0, {}],
   prop_well: ['wood', [0.7, 0.65, 0.6, 0.6], 2.7, { use: [1.3, 0, 0, 270], sit: [0, 0.72, 0.72, 0], perch: [0, 2.7, 0.34, 0] }],
+  rampart_plank: ['wood', [1, 1, 1, 1], 1, { perch: [-0.05, 1, 0, -180] }],
   rock_large: ['stone', [0.35, 0.45, 0.4, 0.4], 1.15, {}],
   roof: ['tile', [0.2, 0.2, 0.2, 0.35], 0.46, { perch: [0, 0.46, 0.6, 0] }],
   rubble_pile: ['stone', [0.15, 0.1, 0.1, 0.15], 0.47, {}],
@@ -153,7 +155,8 @@ export const SHAPE_DATA = Object.freeze({
   tree_willow_01: ['bark', [0.5, 0.5, 0.6, 1.3], 2.35, { perch: [0.1, 2.35, -0.05, 0] }],
   wall_stone: ['stone', [0.65, 0.65, 0.6, 0.6], 3, { perch: [-0.05, 3, 0, 0] }],
   wall_wood: ['wood', [0.5, 0.5, 0.4, 1.3], 1.36, { perch: [0, 1.36, -0.22, -180] }, [0, 0, 0, 2.5]],
-  watchtower_z2: ['wood', [0.55, 0.55, 0.45, 1.65], 5, { perch: [0, 5, 0, -180] }, [5.75, 5.75, 5.6, 5.75]],
+  watchtower_wood: ['wood', [3.6, 3.6, 0.45, 1.5], 5, { perch: [0, 5, 0, -180] }, [0, 0, 5.6, 5.73]],
+  watchtower_z2: ['wood', [0.4, 0.4, 0.4, 1.65], 5, { perch: [0, 5, 0, -180] }, [0, 0, 5.6, 5.75]],
   woodpile: ['wood', [0.65, 0.3, 0.65, 0.35], 1, { perch: [-0.38, 1, 0, 0], sit: [0.43, 0.66, 0.1, 0] }]
 });
 // Toits : pour les 8 cases du tour d'un bâtiment (2 m de côté, de -Z à +Z puis de -X à +X, sans le milieu), où l'on se tient : x, y, z (y 0 : nulle part).

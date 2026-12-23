@@ -14,6 +14,7 @@ import { useLots } from './town_use.js';
 import { planTown, posterns } from './settle_plan.js';
 import { urbanDress } from './settle_urban.js';
 import { villagePlan } from './settle_village.js';
+import { fitWall } from './settle_wall.js';
 import { pickSite } from './settle_pick.js';
 import { layRoad } from './settle_road.js';
 import { layoutKits } from './settle_kits.js';
@@ -125,6 +126,7 @@ gardens(SETTLEMENTS); // jardins clos des maisons : enclos, portillon, sentier j
 fitFences([...SETTLEMENTS, ...SITES], townWet); // clôtures et murets ajustés : poteaux sur chaque coin, ouverts où passe un chemin, jamais dans l'eau (fence_line.js)
 groves(SETTLEMENTS); // bosquets et arbres de village, une fois chemins et clôtures posés (settle_grove.js)
 fillGardens(SETTLEMENTS); // contenu des cours et jardins selon l'usage du bâtiment (garden_fill.js)
+for (const t of SETTLEMENTS) if (t.walls.length) fitWall(t); // la muraille ferme les cases où on la voit, et elles seules (settle_wall.js)
 
 export const LOC_POS = {}; // clé de lieu -> case devant la porte (accessible), lue par data_world LOCATIONS
 for (const t of SETTLEMENTS) {

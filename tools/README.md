@@ -64,5 +64,8 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Planche des prises en main des humains riggés… | `node tools/pw/grip.mjs` (options : en-tête du fichier) |
 | Planche des icônes peintes (ui_icons.js) avec leur nom français… | `node tools/pw/icons.mjs` (options : en-tête du fichier) |
 | Planche des humains riggés (human_rig.buildRiggedHuman) posés par un clip… | `node tools/pw/rig.mjs` (options : en-tête du fichier) |
+| Remparts : le tour des chemins de ronde marché tous les 10 cm contre les triangles des modèles (Node) | `node tools/ramparts.mjs --seeds 7,11 [--town nom] [--list]` |
+| Guet heure par heure d'un lieu : qui est en haut, combien de places parcourues, dangers vus (Node) | `node tools/guard.mjs brumeval` · `all --hours 6` · `--who` |
+| Remparts dans une vraie partie : pieds des guetteurs, sauts, montée du héros, vues | `node tools/pw/rampart.mjs --at 40,52 --hour 10 --follow 40` · `--hero` · `--out dossier` |
 | Murs traversés et murs invisibles, dans une vraie partie (Chromium)… | `node tools/pw/walls.mjs` (options : en-tête du fichier) |
 | Le combat de tools/pw/fight.mjs rejoué dans WebKitGTK (moteur de l'iPhone)… | `/usr/bin/python3.12 tools/wk/fight.py` (options : en-tête du fichier) |
