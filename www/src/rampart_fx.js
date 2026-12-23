@@ -5,7 +5,7 @@
 // sa hauteur par u.lift. Rien n'est écrit dans la partie. Appelé par ward_fx.stepWardFx ; lit rampart (parcours), ward_wall (qui, où).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { groundSmooth } from './loco.js';
+import { groundSmooth, stepLocomotion } from './loco.js';
 import { fitOf } from './found.js';
 import { footOf } from './gfx_found.js';
 import { playAction } from './anim3d.js';
@@ -61,7 +61,7 @@ function altitude(ctx, f, w, x, z) {
 
 // Une image pour un corps en haut (u : son état, ou null s'il est redescendu et finit son chemin). Rend faux quand il a fini.
 function step(app, m, n, u, f, dt, hero) {
-  const ctx = app.ctx, U = m.userData, mv = U.mv || (U.mv = {}), p = m.position; let w = f.q[0];
+  const ctx = app.ctx, U = m.userData, mv = stepLocomotion.mv(m), p = m.position; let w = f.q[0];
   if (!w) { if (!u) return false; w = f.last; if (!w) return false; }
   if (f.w !== w) { f.w = w; f.len = R2(w.x - p.x, w.z - p.z); f.y0 = f.y; }
   const lad = w.up && f.len <= 0.35, d = R2(w.x - p.x, w.z - p.z); let y = altitude(ctx, f, w, p.x, p.z), done = d < 0.06;
