@@ -13519,6 +13519,83 @@ await test('Écoute : le héros ne saisit qu\'une conversation à la fois, celle
   const sf = await src('said_fx'), nb = await src('npc_barks'), sc = await src('sim_core'); assert(/stepListen\(s\)/.test(sc) && /lendEar\(s/.test(sf) && /caught\(b\.s/.test(nb), 'branché : simulation, regard, bulles');
 });
 // <<< tests écoute
+// >>> tests textile
+{
+  const worldTx = async (seed = 7) => { const C = M.sim_core || await import(SRC + 'sim_core.js'), s = createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); return { C, s, me: s.playerIdx }; };
+  const purses = (s) => { let a = 0; for (let i = 0; i < s.npcCount; i++) a += getNpc(s, i, {}).copper | 0; for (const T of M.settlement.SETTLEMENTS) { const t = M.economy.townOf(s, T.id); if (t) a += t.c || 0; } return a; };
+  const NP = (s, i) => getNpc(s, i, {});
+  const folk = (s, f) => { for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = getNpc(s, i, {}); if (e && i !== s.playerIdx && n.bitFlags & FL.ALIVE && !(n.bitFlags & FL.BEAST)) f(i, e, n); } };
+  await test('Textile, habits : chaque coupe a son modèle, son dessin et sa fiche ; un habit se met, s\'ôte, tient chaud, se retrouve à la relecture ; le héros ne porte que ce qu\'il a au sac', async () => {
+    const T = M.textile, IC = await src('ui_icons_wear'), mf = await src('asset_manifest'); let n = 0;
+    for (const c in T.CUTS) for (let w = 0; w < T.WEAVES.length; w++) for (const d in T.DYES) { const g = T.garb(c + w + d), f = T.clothInfo(g.key); n++; assert(f && f.label === g.label && f.grams > 0 && g.warm > 0 && T.isCloth(g.key), 'fiche ' + c + w + d); }
+    assert(n > 700, 'habits différents : ' + n);
+    for (const c in T.CUTS) { const p = T.CUTS[c][0]; assert(IC.includes('cl_' + p + ':') && mf.includes(p), 'modèle et dessin : ' + p); assert(T.cutOf(p) === c, 'coupe ' + p); }
+    for (const k of ['', 'zz', 'g9z', 'g24x', null, undefined]) assert(!T.garb(k), 'code faux refusé : ' + k);
+    const e = { inv: { cl_g24: 1 } }; assert(T.putOn(e, 'g24', 3) === '' && T.putOn(e, 'q16', 4) === '' && e.vt.length === 10, 'deux places, dix lettres'); assert(T.putOn(e, 't10', 9) === 'g24' && T.wornOf(e).over.day === 9 && T.wornOf(e).head.g.piece === 'chaperon', 'il remplace le vieux');
+    assert(T.clothWarm(e) === T.garb('t10').warm + T.garb('q16').warm && !T.wornOf(e, true).over, 'chaleur ; le héros : au sac seulement'); T.putOn(e, '', 0, 'over'); T.putOn(e, '', 0, 'head'); assert(e.vt === undefined, 'nu : rien à sauver');
+    const s = createWorldState(5), i = spawn(s, { gridX: 5, gridY: 5, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = i; s.ext[i] = { sex: 1, inv: { cl_g24: 1, cl_p16: 1 } }; const I = M.inventory || await import(SRC + 'inventory.js');
+    assert(I.useItem(s, i, 'cl_g24').ok && T.wearing(s.ext[i], 'cl_g24'), 'enfilée depuis le sac'); assert(!I.useItem(s, i, 'cl_p16').ok, 'le pourpoint n\'est pas taillé pour elle'); assert(I.useItem(s, i, 'cl_g24').ok && !T.wearing(s.ext[i], 'cl_g24'), 'ôtée');
+  });
+  await test('Textile, garde-robe : toutes les catégories varient, chacun reste reconnaissable (tablier du forgeron, livrée des soldats et du guet), l\'homme et la femme ont leur mise', async () => {
+    const { s } = await worldTx(), by = {}, NL = M.npc_look || await import(SRC + 'npc_look.js');
+    folk(s, (i, e, n) => { const L = NL.deriveNpcLook(n, e, 1, s); if (!L || L.role === 'beast') return; const r = e.unit !== undefined ? 'soldier' : L.role, sig = [L.over, L.head, L.cloak ? L.wrap || 'cloak' : '', L.apr | 0].join(); (by[r] || (by[r] = [])).push([sig, L, i]); });
+    const kinds = (r) => new Set((by[r] || []).map((x) => x[0])).size, want = { farmer: 40, merchant: 12, priest: 8, child: 6, hunter: 8, bandit: 8, soldier: 6, guard: 5, smith: 4, mayor: 5, carter: 4 };
+    for (const r in want) if ((by[r] || []).length >= want[r] * 1.4) assert(kinds(r) >= want[r], `${r} : ${kinds(r)} silhouettes pour ${by[r].length}`);
+    for (const [, L] of by.smith) if (L.trade === 'smith') assert(L.over === 'apron' && !L.apron, 'le forgeron garde son tablier de cuir'); for (const r of ['soldier', 'guard']) for (const [, L] of by[r]) assert(L.over === 'tabard' || (L.over === 'none' && L.cloak), r + ' : la cotte, ou la cape à ses couleurs');
+    assert(by.soldier.filter((x) => x[1].over === 'tabard').length > by.soldier.length * 0.6, 'les soldats en cotte');
+    for (const r in by) for (const [, L] of by[r]) assert(L.sex ? L.over !== 'doublet' : L.over !== 'gown' && L.wrap !== 'shawl' && L.head !== 'veil', `${r} : mise de l'autre sexe (${L.over}, ${L.head})`);
+    const [, A, i0] = by.farmer[0]; assert(JSON.stringify(NL.deriveNpcLook(getNpc(s, i0, {}), s.ext[i0], 1, s)) === JSON.stringify(A), 'même habitant, même mise');
+  });
+  await test('Textile, ateliers : chaque bourg a son tailleur, ses métiers et leur poste devant la porte ; le village une aiguille au foyer ; places reprises après un mort', async () => {
+    const { s } = await worldTx(), D = M.textile_day, J = M.textile_jobs, R = D.rollCall(s); let shops = 0, hearth = 0;
+    for (const [id, Q] of R.M) {
+      const T = M.settlement.SETTLEMENTS.find((t) => t.id === id), L = T.lots.filter((l) => l.use === 'workshop' && !l.part && J.SHOPS[l.craft]);
+      if (Q.F.length >= D.TXD.min) assert(Q.tailor.length, T.name + ' sans tailleur');
+      for (const l of L) { const key = J.SHOPS[l.craft]; shops++; assert(Q[key].length, T.name + ' sans ' + l.craft); const P = M.town_solid.townSolid.dress(T, l); assert(P.length === 1 && P[0][0] === l.acc && M.foot.footOf(l.acc), 'poste devant la porte : ' + l.acc); assert(Math.hypot(P[0][1] - l.door[0], P[0][2] - l.door[1]) > 0.8, 'la porte reste libre'); }
+      for (const i of [...Q.tailor, ...Q.weaver, ...Q.dyer]) { const e = s.ext[i]; assert(M.livelihood.tradeOf(s, i) === e.tx && e.work && e.craft === J.TX_JOBS[e.tx][0], 'métier, poste, enseigne'); if (!e.atel) hearth++; }
+    }
+    assert(shops >= 6 && hearth >= 1, 'ateliers, foyers : ' + [shops, hearth]);
+    const [id, Q] = [...R.M].find(([, q]) => q.tailor.length && q.F.length > 15), t0 = Q.tailor[0]; setNpc(s, t0, { bitFlags: getNpc(s, t0, {}).bitFlags & ~FL.ALIVE }); s.day++; D.stepTextileDay(s); const t1 = D.makersOf(s, id)[0]; assert(t1 !== undefined && t1 !== t0, 'un autre prend l\'aiguille');
+    for (const k of ['prop_loom', 'prop_dye_vat', 'prop_tailor']) { const f = M.heft.objInfo(k); assert(f.kg > 0 && f.fr !== 'Objet', 'poids de ' + k); } const w = await src('gfx_props'); assert(/prop_loom:/.test(w) && /prop_dye_vat:/.test(w) && /prop_tailor:/.test(w), 'replis dessinés');
+  });
+  await test('Textile, ouvrage des jours : laine et lin, fil, étoffe, habit ; ni un sou ni un habit de trop ; livré il se voit, dans sa couleur ; la sauvegarde reste légère', async () => {
+    const { s } = await worldTx(), D = M.textile_day, NL = M.npc_look || await import(SRC + 'npc_look.js'); s.events.length = 0; const m0 = purses(s); let done = 0, seen = 0, ord = new Set();
+    for (let d = 0; d < 14; d++) {
+      s.day++; const m = purses(s); D.stepTextileDay(s); assert(Math.abs(purses(s) - m) < 0.6, `jour ${s.day} : ${m} puis ${purses(s)} sous`);
+      for (const T of M.settlement.SETTLEMENTS) { const t = M.economy.townOf(s, T.id); if (t) assert(t.g[10] >= 0, 'étoffe négative'); }
+      for (const e of s.events) if (e.t === 'tailored' && e.idx !== s.playerIdx) { const n = getNpc(s, e.idx, {}), g = M.textile.garb(e.code), W = M.textile.wornOf(s.ext[e.idx])[g.at]; done++; if (!W || W.g.code !== e.code) continue; const L = NL.deriveNpcLook(n, s.ext[e.idx], s.day, s); if (g.at === 'over') { assert(L.over === g.piece, `porté : ${L.over} pour ${g.piece}`); assert(L.role === 'child' || Math.abs((L.overCol >> 16) - (g.col >> 16)) < 40, 'sa couleur'); seen++; } ord.add(e.code); }
+      s.events.length = 0;
+    }
+    assert(done >= 40 && seen >= 15 && ord.size >= 20, `cousus ${done}, vus ${seen}, différents ${ord.size}`); assert(Math.abs(purses(s) - m0) < 2, 'l\'argent change de mains, rien ne se perd');
+    const kb = JSON.stringify(s.w.tx).length + s.ext.reduce((a, e) => a + (e && e.vt ? e.vt.length + 8 : 0), 0); assert(kb < 3500, 'octets de plus : ' + kb);
+    delete M.climate.transientOf(s).tx; const job = [...s.ext].filter((e) => e && e.tx).length; D.stepTextileDay.wake(s); assert([...s.ext].filter((e) => e && e.tx).length === job && D.rollCall(s).go.size > 0, 'relue en journée : mêmes places, les courses du jour');
+  });
+  await test('Textile, clients : au matin celui dont l\'habit a fait son temps va se faire mesurer, on le lui voit faire ; le lendemain il paie, enfile, et l\'habit passe de main en main', async () => {
+    const { C, s } = await worldTx(), D = M.textile_day, seen = {}; s.minute = 8 * 60 + 5; s.tick = 0; let goal = '', k = 0;
+    for (; k < 3600 && !seen.measured; k++) { C.simTick(s); for (const e of s.events) if (e.t === 'measured') seen.measured = e; s.events.length = 0; if (!goal && k % 50 === 0) for (const i in s.mind || {}) if (s.mind[i] && s.mind[i].k === 'garb') goal = M.mind.mindLine(s, +i); }
+    assert(seen.measured && goal, 'mesuré : ' + JSON.stringify(seen) + ' ' + goal); const { idx, by, code } = seen.measured; assert(s.ext[by].tx === 'tailor' && Math.max(Math.abs(getNpc(s, idx, {}).gridX - getNpc(s, by, {}).gridX), Math.abs(NP(s, idx).gridY - NP(s, by).gridY)) <= 3, 'ils sont l\'un devant l\'autre');
+    const X = D.shopOf(s, s.ext[by].town), o = X.o.find((q) => q[1] === code); assert(o && o[4] > 0, 'la commande est au carnet'); o[2] = 0; o[5] = 1; o[3] = s.day; const pay = D.payerOf(s, o[0]), T = D.rollCall(s); T.go.set(pay, { k: 'get', i: o[0], id: s.ext[by].town, code, o }); delete s.mind[pay];
+    const c0 = NP(s, pay).copper; for (k = 0; k < 4800 && !seen.trade; k++) { C.simTick(s); for (const e of s.events) { if (e.t === 'npc_trade' && e.from === pay && e.item === 'cl_' + code) seen.trade = e; if (e.t === 'tailored' && e.idx === o[0]) seen.done = e; } s.events.length = 0; }
+    assert(seen.trade && seen.done && seen.trade.idx === by && seen.trade.c > 0 && NP(s, pay).copper <= c0, 'pris et payé : ' + JSON.stringify(seen)); assert(Object.values(M.textile.wornOf(s.ext[o[0]])).some((w) => w.g.code === code), 'il le porte');
+  });
+  await test('Textile, le héros : il achète, commande (coupe, étoffe, teinture), vient chercher, vend ses habits et sa laine, fait teindre ; tout se paie ; l\'aiguille exercée épargne l\'étoffe', async () => {
+    const { s, me } = await worldTx(), D = M.textile_day, IN = M.interact_npc || await import(SRC + 'interact_npc.js'), [id, Q] = [...D.rollCall(s).M].find(([, q]) => q.tailor.length && q.weaver.length && q.dyer.length), e = s.ext[me], v = e.inv || (e.inv = {}), X = D.shopOf(s, id);
+    setNpc(s, me, { copper: 300 }); for (const i of [...Q.tailor, ...Q.weaver]) setNpc(s, i, { copper: 80 }); X.r = ['t16', 's24']; X.b = 5; const m0 = purses(s), say = (i, k) => IN.npcChoose(s, i, k), list = (i, mode) => IN.npcChoices(s, i, mode), T = Q.tailor[0];
+    assert(['tx:shop', 'tx:new'].every((k) => list(T, 'root').some((c) => c.k === k)), 'dans son dialogue'); const r = say(T, 'tx:shop'); assert(r.mode === 'tx-shop' && list(T, r.mode).some((c) => c.k === 'tx:b:t16'), 'l\'étagère'); say(T, 'tx:b:t16'); assert(v.cl_t16 === 1 && !X.r.includes('t16') && NP(s, me).copper < 300, 'acheté');
+    say(T, 'tx:new'); say(T, 'tx:p:over'); const cut = list(T, 'tx-cut').find((c) => c.k === 'tx:c:s'); assert(cut, 'les coupes'); say(T, 'tx:c:s'); say(T, 'tx:w:2'); const dye = list(T, 'tx-dye').find((c) => c.k !== 'tx:d:0' && /^tx:d:/.test(c.k)); say(T, dye.k); const o = X.o.find((q) => q[0] === me); assert(o && o[1].startsWith('s2') && o[1][2] === dye.k[5], 'commandé : ' + JSON.stringify(o));
+    assert(!list(T, 'root').some((c) => c.k === 'tx:get') && !/undefined/.test(say(T, 'tx:get').text) && !v['cl_' + o[1]], 'pas encore cousu'); o[2] = 0; const c1 = NP(s, me).copper; assert(list(T, 'root').some((c) => c.k === 'tx:get'), 'mon habit est prêt'); say(T, 'tx:get'); assert(v['cl_' + o[1]] === 1 && NP(s, me).copper === c1 - o[4], 'pris et payé');
+    const c2 = NP(s, me).copper; say(T, 'tx:v:t16'); assert(!v.cl_t16 && NP(s, me).copper > c2 && X.r.includes('t16'), 'revendu'); v.wool = 2; const y = X.y; say(Q.weaver[0], 'tx:r:wool'); assert(v.wool === 1 && X.y > y, 'la laine au tisserand');
+    say(Q.dyer[0], 'tx:dye'); say(Q.dyer[0], 'tx:g:' + o[1]); const nw = list(Q.dyer[0], 'tx-tint').find((c) => /^tx:n:/.test(c.k)); say(Q.dyer[0], nw.k); assert(v['cl_' + o[1].slice(0, 2) + nw.k[5]] === 1 && !v['cl_' + o[1]], 'reteint'); assert(Math.abs(purses(s) - m0 - (300 - 300)) < 1, `rien ne se crée : ${m0} puis ${purses(s)}`);
+    for (const m of ['tx-shop', 'tx-place', 'tx-cut', 'tx-weave', 'tx-dye', 'tx-raw', 'tx-which']) for (const c of list(T, m)) assert(!/undefined|NaN/.test(c.label), m + ' : ' + c.label);
+    const K = M.textile_life.TXL.save; assert(K[0] === 0 && K[K.length - 1] > K[2], 'l\'expert épargne'); assert(/needle/.test(await src('knack')) && M.textile.CLOTH_BOOK.length >= 10 && M.textile.CLOTH_BOOK.every((b) => b.vars.every((q) => q.inp.needle === 1 && M.textile.isCloth(q.out))), 'recettes de l\'Atelier');
+  });
+  await test('Textile, gestes : coudre assis, mesurer, plier, tisser au métier, touiller la cuve ; chaque geste a son outil en main et son poste', async () => {
+    const G = M.gest_trade, C = M.clips_trade.TRADE_CLIPS, TW = M.grip.WORK_TOOL; for (const k of ['sew', 'measure_cloth', 'fold_cloth', 'weave', 'stir_vat']) { assert(C[k], 'geste ' + k); assert(TW[k] && M.grip.GRIP[TW[k]], 'outil de ' + k); }
+    for (const t of ['tailor', 'weaver', 'dyer']) assert(G.TRADE_WORK[t] && G.TRADE_WORK[t].length >= 3, 'journée du ' + t);
+    assert(G.NEED.weave({ k: 'prop_loom' }) && !G.NEED.weave({ k: 'prop_crate' }) && G.NEED.stir_vat({ k: 'prop_dye_vat' }), 'on ne tisse que devant un métier'); const T = M.textile_jobs.TX.tool; assert(T.weaver.test('prop_loom') && T.dyer.test('prop_dye_vat') && T.tailor.test('prop_tailor'), 'chacun va à son poste');
+  });
+}
+// <<< tests textile
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

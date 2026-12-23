@@ -82,7 +82,7 @@ export function armsKit(s, i, n, e, role, lvl) {
   else if (role === 'cultist') k.weapon = h2 & 1 ? 'dagger_iron' : 'knife_bronze';
   else if (role === 'warlord') {
     const two = h2 & 1; k.weapon = lvl >= 11 ? (two ? 'greataxe_steel' : 'axe_steel') : two ? 'greataxe_iron' : 'axe_iron';
-    k.armor = pick(['mail_iron', 'scale_iron', 'brigandine_iron'], h2 >> 2); if (!two) k.off = 'shield_wood'; k.head = 'helm_horned';
+    k.armor = pick(['mail_iron', 'scale_iron', 'brigandine_iron'], h2 >> 2); if (!two) k.off = 'shield_wood'; k.head = pick(['helm_horned', 'helm_horned', 'helm_nasal', 'helm_bascinet'], h2 >> 5);
   }
   return k;
 }

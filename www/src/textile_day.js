@@ -19,6 +19,7 @@ import { wealthOf } from './signs.js';
 import { GARB } from './garb.js';
 import { garb, wornOf, putOn, DYES } from './textile.js';
 import { WEARS, wishFor } from './wardrobe.js';
+import { armOf } from './arms.js';
 import { SHOPS, TX_JOBS } from './textile_jobs.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, CLOTH = GOODS.indexOf('cloth'), HERB = GOODS.indexOf('herb');
@@ -100,10 +101,11 @@ export const ageOf = (s, i, t) => { const w = wornOf(s.ext[i]).over; return w ? 
 export function needOf(s, id, i) {
   const n = getNpc(s, i, N), e = s.ext[i], role = npcRole(n, e), t = tradeOf(s, i, n, e); if (e.unit !== undefined || e.follow || role === 'guard' || t === 'beggar' || t === 'court') return null;
   const small = kid(n), pay = payerOf(s, i); if (pay < 0) return null; const cu = getNpc(s, pay, P).copper | 0, day = (s.day - 1) % 30, W = wornOf(e), h = hash2D(n.entityId, s.day, 0xc11) >>> 0, cold = day >= 14;
-  const age = ageOf(s, i, t) / lifeOf(t), at = !LIVERY.test(role) && (age >= 1 || (cu >= 34 && age >= 0.6)) ? 'over' : cold && !W.cape && !small && cu >= 16 && h % 3 === 0 ? 'cape' : !W.head && cu >= 14 && h % 9 === 0 && role !== 'smith' ? 'head' : ''; if (!at) return null;
+  const cuir = ((e.gear && armOf(e.gear.armor)) || {}).look | 0; // sous le cuir ou les mailles, rien ne se verrait : un gilet passé dessus, ou rien (wear.js)
+  const age = ageOf(s, i, t) / lifeOf(t), at = !LIVERY.test(role) && cuir < 2 && (age >= 1 || (cu >= 34 && age >= 0.6)) ? 'over' : cold && !W.cape && !small && cu >= 16 && h % 3 === 0 ? 'cape' : !W.head && cu >= 14 && h % 9 === 0 && role !== 'smith' ? 'head' : ''; if (!at) return null;
   const w = wealthOf({ role, poor: 0 }, n, e, t), sex = personOf(s, i).sex | 0, now = W[at] ? W[at].g.code : '', D = dyesOf(s, id);
   for (let k = 0; k < 4; k++) { // trop cher : plus simple
-    const code = k < 3 ? wishFor(t === 'child' ? 'child' : t, role, sex, k ? Math.max(0.6, w - k) : w, at, k < 2 ? D : NATURAL, h + k * 31, now) : at === 'over' ? (sex ? 't' : 'b') + '0' + NATURAL[h % 4] : ''; if (!code || !garb(code)) continue;
+    const code = cuir && at === 'over' ? 'v' + (w >= 2.4 ? 2 : 1) + (k < 2 ? D : NATURAL)[(h >>> 7) % (k < 2 ? D : NATURAL).length] : k < 3 ? wishFor(t === 'child' ? 'child' : t, role, sex, k ? Math.max(0.6, w - k) : w, at, k < 2 ? D : NATURAL, h + k * 31, now) : at === 'over' ? (sex ? 't' : 'b') + '0' + NATURAL[h % 4] : ''; if (!code || !garb(code)) continue;
     const p = priceOf(s, id, code, small).all; if (p <= cu - TXD.keep) return { i, pay, code, price: p, sc: (at === 'over' ? 1 : 0.4) * Math.min(2, age) + (small ? 0.2 : 0) };
   }
   return null;

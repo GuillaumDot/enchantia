@@ -142,7 +142,8 @@ f smock none,tuque 1
 f tunic none 1
 f surcot none 1 1.4`
 };
-const KEEP = /^(guard|king|prince|warlord|smith)$/, READY = {}; // livrée, plates, tablier de forge : inchangés
+const KEEP = /^(guard|king|prince|warlord|smith)$/, READY = {}; // livrée, plates, tablier de forge : la pièce qui les dit ne change pas
+const FORGE = [['none', 'none', 'skullcap', 'bandana', 'bandana', 'biggin', 'cap'], ['bandana', 'biggin', 'veil', 'none']];
 const rowsOf = (k) => READY[k] || (READY[k] = P(SETS[k]));
 const setKey = (trade, role) => (role === 'bandit' || role === 'raider_bow' || role === 'cultist' || role === 'child' || role === 'beggar' || role === 'consort' || role === 'dowager' || role === 'carter' ? role : SETS[trade] ? trade : SETS[role] ? role : role === 'scholar' ? 'mage' : 'peasant');
 
@@ -167,6 +168,11 @@ export function dressLook(L, npc, ext, trade, wealth, day = 0) {
     if (/^(tool_)?(hoe)$/.test(L.tool || '') && !/^(peasant|farmer|site)$/.test(trade)) L.tool = null; // la houe et la hotte aux champs, pas à l'atelier
     if (L.back === 'basket' && /^(tailor|weaver|dyer|miller|mason|home)$/.test(trade)) L.back = 'none';
     if (trade === 'innkeeper') { L.back = 'none'; if (L.tool === 'lantern') L.tool = null; } // il est chez lui : ni ballot ni lanterne
+  }
+  if (!me && role === 'smith') { L.head = pick(FORGE[L.sex], h(3)); L.headCol = L.head === 'bandana' ? pick([0x5a2a22, 0x3a3430, 0x4a4030], h(8)) : 0; if (h(4) % 5 > 2) L.bare = 0; } // le tablier de cuir reste ; la coiffe et les manches changent
+  if (!me && (role === 'guard' || soldier)) { // la livrée reste : cape, mantelet ou rien par-dessus ; l'un ou l'autre va sans cotte, l'armure à nu sous ses couleurs
+    if (h(5) % 3 === 0) { L.wrap = 'capelet'; L.fur = 0; if (!L.cloak) L.cloak = 0x3a3430; }
+    if (L.cloak && L.armor && h(6) % 4 === 0) L.over = 'none';
   }
   const W = ext && ext.vt ? wornOf(ext, !!me) : null; if (!W) return L;
   if (W.over && (role !== 'smith') && !KEEP.test(role) && !soldier) { const g = W.over.g; L.over = g.piece; L.overCol = g.col; L.vt = 1; if (me) L.poor = 0; if (L.apr && !/^(gown|surcot|tunic|robe)$/.test(g.piece)) L.apr = L.apron = 0; if (day - W.over.day >= WEARS.patch) L.pat = 5; else if (L.pat === 5) L.pat = 0; }
