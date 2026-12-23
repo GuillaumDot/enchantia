@@ -1,6 +1,7 @@
 // www/src/sneak_fx.js — L'infiltration et le vol à l'écran (DOM, aucun état de jeu) : bulles de ceux qui crient au voleur, se cachent, jouent
 // ou éclairent ; ce que le héros remarque d'une main dans une poche ; sa propre bourse allégée. Ce qu'il ne voit pas ne s'affiche pas.
 import { getNpc } from './state.js';
+import { roomAt } from './interiors.js';
 import { showBark } from './npc_barks.js';
 import { plateOf } from './ui_plate.js';
 import { heroSees } from './stealth.js';
@@ -16,7 +17,7 @@ function toast(app, msg, ms = 3800) {
 }
 export function feedSneakFx(app, ev) {
   const s = app.state; if (!s || !app.ctx || typeof document === 'undefined') return; const H = s.playerIdx, B = app.ctx.barks;
-  const near = (i) => { if (i < 0) return false; const h = getNpc(s, H, N), x = h.gridX, y = h.gridY, n = getNpc(s, i, N); return Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) <= NEAR; };
+  const near = (i) => { if (i < 0) return false; const h = getNpc(s, H, N), x = h.gridX, y = h.gridY, n = getNpc(s, i, N); return Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) <= NEAR && !roomAt.apart(x, y, n.gridX, n.gridY); };
   for (const e of ev) {
     let wait = 0; for (const [i, k, hot] of sneakSays(e, s)) { // l'un parle, l'autre répond
       const m = near(i) && app.ctx.entityMeshes.get(getNpc(s, i, N).entityId), t = m && m.visible && B && sneakLine(s, i, k); if (t) { showBark(B, m, t, !!hot, wait); if (!wait) m.userData.talkT = 2; } wait += 1.4;

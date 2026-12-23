@@ -16,6 +16,7 @@ import { affOf } from './mind_will.js';
 import { itemInfo } from './inventory.js';
 import { attnOf, noticed, sneak } from './perceive.js';
 import { eyesOn, isWary } from './stealth.js';
+import { roomAt } from './interiors.js';
 import { sides, sightGap } from './cover.js';
 import { gainXp, discLevel, D } from './disciplines.js';
 
@@ -50,7 +51,7 @@ export function markFor(s, i) {
   const me = getNpc(s, i, N), e = s.ext[i] || {}, hungry = me.hunger >= 150, x = realX(me.gridX), y = me.gridY, d = s.dv, L = [], guards = []; let best = null;
   for (let j = 0, b = 0; j < s.npcCount; j++, b += 64) { // d'abord la distance, lue brute
     if (j === i || Math.abs(d.getInt16(b + 6, true) - y) > PILFER.reach || Math.abs(d.getInt16(b + 4, true) - x) > PILFER.reach) continue;
-    const n = getNpc(s, j, V), q = s.ext[j] || {}; if (!human(n) || (s.rt && s.rt[j] && s.rt[j].in)) continue;
+    const n = getNpc(s, j, V), q = s.ext[j] || {}; if (!human(n) || (s.rt && s.rt[j] && s.rt[j].in) || roomAt.apart(me.gridX, y, n.gridX, n.gridY)) continue;
     const r = npcRole(n, q); if (r === 'guard') guards.push([n.gridX, n.gridY]);
     if (j === s.playerIdx ? !heroMark(s) : n.bitFlags & (FL.HOSTILE | FL.ASLEEP) || (n.ageLife & 7) < 3 || q.follow || r === 'guard' || r === 'king') continue;
     L.push(j);

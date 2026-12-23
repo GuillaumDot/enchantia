@@ -15,6 +15,7 @@ import { willOf } from './mind_will.js';
 import { hearNoise } from './patrol.js';
 import { wd } from './ward.js';
 import { hideNear } from './cover.js';
+import { roomAt } from './interiors.js';
 import { stoop } from './stance.js';
 import { lift, stain } from './pilfer.js';
 
@@ -46,7 +47,7 @@ export function cryThief(s, w, i, j, L, town, seen = []) {
   if (w !== s.playerIdx) s.events.push({ t: 'pilfer_cry', idx: w, by: i, of: j, x, y, tick: s.tick });
   remember(s, 'theft', i, j, { wit: [w, ...seen].filter((k) => k !== i && k !== j).slice(0, 4), noWit: true }); hearNoise(s, x, y, 12); if (j !== s.playerIdx) wary(s, j, i);
   let c = -1, bd = RUN.guard + 1; for (let k = 0; k < s.npcCount; k++) {
-    if (k === i || k === s.playerIdx || !s.ext[k]) continue; const q = getNpc(s, k, C), d = cheb(q, n); if (d >= bd || !up(q) || q.bitFlags & (FL.BEAST | FL.HOSTILE) || (s.rt && s.rt[k] && s.rt[k].in) || npcRole(q, s.ext[k]) !== 'guard') continue; bd = d; c = k;
+    if (k === i || k === s.playerIdx || !s.ext[k]) continue; const q = getNpc(s, k, C), d = cheb(q, n); if (d >= bd || !up(q) || q.bitFlags & (FL.BEAST | FL.HOSTILE) || (s.rt && s.rt[k] && s.rt[k].in) || npcRole(q, s.ext[k]) !== 'guard' || roomAt.apart(q.gridX, q.gridY, x, y)) continue; bd = d; c = k;
   }
   if (c < 0 && j !== s.playerIdx && up(getNpc(s, j, C)) && willOf(s, j).brave >= RUN.brave) c = j;
   flee(s, i, c, j, L, town); return true;
@@ -73,7 +74,7 @@ export function stepRuns(s) {
   if (R && R.size) for (const [i, r] of R) {
     const n = getNpc(s, i, N); if (!up(n) || !(s.rt && s.rt[i])) { over(s, i, r, 'gone'); continue; }
     if (n.gridX === r.x && n.gridY === r.y) stoop(s, i, r.low ? 2 : 1, 40, 'thief'); // tapi dans sa cachette
-    const c = r.c >= 0 ? getNpc(s, r.c, C) : null, d = c ? cheb(n, c) : 99; if (c && !up(c)) { over(s, i, r, 'away'); continue; }
+    const c = r.c >= 0 ? getNpc(s, r.c, C) : null, d = c ? (roomAt.apart(n.gridX, n.gridY, c.gridX, c.gridY) ? 9 : cheb(n, c)) : 99; if (c && !up(c)) { over(s, i, r, 'away'); continue; }
     if (c && d <= 1) { lift.back(s, i, r.j, r.L); const law = npcRole(c, s.ext[r.c]) === 'guard' && r.town >= 0 && r.town < 100; heroKnows.drop(s, i); over(s, i, r, 'caught'); if (law) npcCaught(s, i, r.town); continue; } // la main au collet
     if (s.tick > r.end || (c ? d >= RUN.lose || (s.tick - r.t0 > 150 && d >= 6 && (n.posture | 0) % 3 && !noticed(s, r.c, i)) : s.tick - r.t0 > 200)) { over(s, i, r, 'away'); continue; }
     if (c) { const A = wd(s).rally, o = A[r.c], q = s.rt[r.c]; if (!o || o.x !== n.gridX || o.y !== n.gridY) { A[r.c] = { x: n.gridX, y: n.gridY, t: s.tick + 25 }; if (q) q.act = ''; } else o.t = s.tick + 25; } // il court là où il le voit
