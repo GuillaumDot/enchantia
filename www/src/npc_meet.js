@@ -3,7 +3,8 @@
 // jovial, sanguin, fier, téméraire, doux) ; le méfiant et le taciturne se contentent de le dévisager (bulle, npc_news.barkOf). La même règle
 // vaut entre habitants : un inconnu de passage se fait aborder et dit d'où il vient. Le royaume ne se sait que par ce qu'on entend :
 // hear() inscrit le fait dans l'onglet Royaume (realm_news.hearRealm) et émet { t: 'heard', lvl } (1 bulle, 2 plan de la caméra).
-// État transitoire s._mt (jamais sauvegardé) ; les répliques à afficher attendent dans s._mt.q (npc_life.js les met en bulles).
+// État transitoire s._mt (jamais sauvegardé) ; ce qu'on dit au héros attend dans s._mt.q, ce que deux habitants se disent passe par
+// listen.utter (il n'en saisit que ce qu'il écoute) ; npc_life.js met le tout en bulles (takeSaid).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { npcRole } from './npc_look.js';
@@ -11,6 +12,7 @@ import { traitsOf } from './hero_traits.js';
 import { knows, sizeUp, strangerReply, talkNotice } from './npc_talk.js';
 import { newsFacts } from './npc_news.js';
 import { ask } from './talk_links.js';
+import { utter, stepListen, takeHeard } from './listen.js';
 
 export const MEET = Object.freeze({ see: 8, look: 10, gap: 450, wait: 600, ear: 5, reply: 26 }); // cases, pas de 100 ms entre deux visites, attente max, oreille, délai de réponse
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, Q = {};
@@ -28,6 +30,7 @@ export function hear(s, by, f, how = 'near') {
   const n = getNpc(s, by, Q); if ((f.lvl | 0) >= 1 && s.events) s.events.push({ t: 'heard', by, lvl: f.lvl | 0, line: f.line, id: f.id || '', x: n.gridX, y: n.gridY, how, tick: s.tick });
   return true;
 }
+stepListen.learn = hear; // une conversation suivie jusqu'au bout : la nouvelle est à lui
 
 // Pourquoi i irait trouver le héros maintenant : { k, w, f } ou null.
 function motive(s, i, n, M) {
@@ -75,7 +78,7 @@ function walk(s, M, p) {
     return null;
   }
   const said = { by: i, to: M.to, k: M.k, line: '' };
-  if (M.to !== s.playerIdx) { said.line = sizeUp(s, i, M.to); M.q.push({ i, text: said.line, t: s.tick }, { i: M.to, text: strangerReply(s, M.to), t: s.tick + MEET.reply }); }
+  if (M.to !== s.playerIdx) { said.line = sizeUp(s, i, M.to); utter(s, i, M.to, said.line); utter(s, M.to, i, strangerReply(s, M.to)); }
   else {
     said.line = M.k === 'news' ? `Tu as entendu ? ${M.f.line}` : M.k === 'ask' ? M.f.line : M.k === 'help' ? talkNotice(s, i) : sizeUp(s, i, M.to);
     M.q.push({ i, text: said.line, t: s.tick });
@@ -91,8 +94,8 @@ function done(s, M, r, said) {
   M.who = -1; M.to = -1; M.next = s.tick + MEET.gap; return said;
 }
 
-// Lecture côté rendu : les répliques dont l'heure est venue (vidées de la file).
+// Lecture côté rendu : les répliques dont l'heure est venue (vidées de la file). Entre habitants : to, et show, ce que le héros en saisit.
 export function takeSaid(s) {
-  const M = s._mt; if (!M || !M.q.length) return [];
-  const out = M.q.filter((x) => x.t <= s.tick); if (out.length) M.q = M.q.filter((x) => x.t > s.tick); return out;
+  const M = s._mt, H = takeHeard(s); if (!M || !M.q.length) return H;
+  const out = M.q.filter((x) => x.t <= s.tick); if (out.length) M.q = M.q.filter((x) => x.t > s.tick); return H.length ? out.concat(H) : out;
 }

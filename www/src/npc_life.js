@@ -13,9 +13,9 @@ import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js'; import { 
 import { applyLifeAnim, openFacing } from './life_anim.js';
 import { richClip } from './gesture.js'; import { stepAnimLive } from './anim_live.js';
 import { voiced, voicePair, hello } from './voice.js'; import { barkOf, chatOf } from './npc_news.js'; // ce qui se dit vient de l'état : blessures vues, deuils, menaces, disette
-import { hear, takeSaid, MEET } from './npc_meet.js'; // qui vient parler au héros, et ce que le héros entend
+import { hear, takeSaid } from './npc_meet.js'; import { LISTEN, clarity, utter, chatting, lendEar } from './listen.js'; // qui vient parler au héros, et ce que le héros écoute
 import { GAZE, gazeStep, torsoOf, aversion } from './body_lang.js';
-import { lookOf, sceneLook, circleLook, chatLook, faceOf, pitchStep } from './body_focus.js'; // regard tenu sur l'ouvrage, l'autre, la chose
+import { lookOf, sceneLook, circleLook, chatLook, faceOf, pitchStep, holdLook } from './body_focus.js'; // regard tenu sur l'ouvrage, l'autre, la chose
 import { USE_CLIP } from './room_walk.js'; import { heardAt } from './npc_sense.js';
 import { abordAt } from './abord.js'; // la place que prévoit le modèle, le bord vrai de sa forme
 
@@ -105,27 +105,40 @@ function bark(ctx, L, s, i, n, u, mesh, a, hostile) {
   const gift = !hostile && (!a || a.act !== 'sleep') ? greetGift(s, i) : null; // un habitant reconnaissant glisse de quoi manger (1 / jour)
   if (gift && ctx.onGift) ctx.onGift(gift);
   const c = { act: n.bitFlags & FL.ASLEEP ? 'sleep' : a ? a.act : '', hostile, h }, said = gift ? '' : barkOf(s, i, c); // un fait vrai d'abord ; les salutations d'usage sinon
-  if (c.fact) hear(s, i, c.fact, 'bark'); // une nouvelle dite au passage : le héros l'a entendue
+  if (c.fact && clarity(s, i, LISTEN.call) >= LISTEN.know) hear(s, i, c.fact, 'bark'); // une nouvelle dite au passage : le héros l'a entendue
   const text = gift ? pickBark.alarm('gift', h) : voiced(s, i, said || ((h >>> 9) & 1 && !hostile && c.act !== 'sleep' && c.act !== 'flee' ? hello(s, i) : '') || pickBark({ role: u.role, act: c.act, hour: s.minute / 60, weather: s.weather | 0, hostile, h, mood: moodOf(n), tone: toneFor(s, i, toneOf(opinionOf(s, i))) }), h, { bark: 1 }); // de sa voix, son salut à lui une fois sur deux (voice.js)
   showBark(L.b, mesh, text, hostile);
   if (!a || a.act !== 'sleep') u.talkT = 2.4;
   L.gap = 2.5;
 }
 
-function chatter(ctx, L, s, px, pz) { // deux PNJ assis/debout au même feu échangent deux répliques
-  if (L.pend) { if ((L.pend.t -= L.dt) <= 0) { const m = L.pend; L.pend = null; if (m.mesh.visible && !(m.mesh.userData.talkT > 0)) { showBark(L.b, m.mesh, m.text); m.mesh.userData.talkT = 2.4; chatLook(L, m.mesh, m.to, m.text, m.h); } } return; } // la réponse : les rôles s'inversent
+function chatter(L, s) { // deux PNJ assis/debout au même feu échangent deux répliques (listen.js : le héros n'en saisit que ce qu'il écoute)
   if ((L.chat -= L.dt) > 0) return;
   L.chat = 7 + (s.tick % 5);
   const c = [];
-  for (const it of L.near) if (it.a && (it.a.act === 'social' || it.a.act === 'eat') && it.a.arrived && it.d2 < 400 && !(it.mesh.userData.talkT > 0)) c.push(it); // qui parle déjà (croisement, npc_cross) n'est pas coupé
+  for (const it of L.near) if (it.a && (it.a.act === 'social' || it.a.act === 'eat') && it.a.arrived && it.d2 < 400 && !(it.mesh.userData.talkT > 0) && !chatting(s, it.i)) c.push(it); // qui parle déjà (croisement, npc_cross) n'est pas coupé
   for (let k = 0; k < c.length; k++) for (let j = k + 1; j < c.length; j++) {
     const A = c[k].mesh.position, B = c[j].mesh.position;
     if ((A.x - B.x) ** 2 + (A.z - B.z) ** 2 > 50) continue;
     const hc = hash2D(c[k].i, s.day * 31 + (s.tick >> 6), s.seed), bd = bondOf(s, c[k].i, c[j].i), pair = voicePair(s, c[k].i, c[j].i, ((hc >>> 5) & 1 && chatOf(s, c[k].i, c[j].i, hc)) || pickBark.chat(hc, bd), hc); // une fois sur deux ce qu'ils partagent vraiment
-    showBark(L.b, c[k].mesh, pair[0]); c[k].mesh.userData.talkT = 2.4; chatLook(L, c[k].mesh, c[j].mesh, pair[0], hc, bd === 'rival' ? 'cold' : bd === 'kin' || bd === 'friend' ? 'warm' : ''); // ils se regardent, le cercle aussi
-    if (pair[2] && Math.min(c[k].d2, c[j].d2) < (MEET.ear * CM) ** 2) hear(s, c[k].i, pair[2], 'overheard'); // assez près pour entendre
-    L.pend = { t: 2.6, mesh: c[j].mesh, text: pair[1], to: c[k].mesh, h: hc >>> 7 };
+    if (utter(s, c[k].i, c[j].i, pair[0], { f: pair[2], tone: bd === 'rival' ? 'cold' : bd === 'kin' || bd === 'friend' ? 'warm' : '' })) utter(s, c[j].i, c[k].i, pair[1]);
     return;
+  }
+}
+
+// Où le héros regarde et s'il court, pour savoir qui il écoute : le centre de l'écran, et son corps.
+function ear(ctx, s) {
+  const m = ctx.entityMeshes.get(s.dv.getUint32(s.playerIdx * 64, true)), u = m && m.userData, e = ctx.camera && ctx.camera.matrixWorld.elements; if (!u || !e) return null;
+  const y = u.mv ? u.mv.yaw : m.rotation.y, d = Math.hypot(e[8], e[10]) || 1; lendEar(s, -e[8] / d, -e[10] / d, Math.sin(y), Math.cos(y), u.spd > 3, ctx.talkBody ? ctx.talkBody.idx : -1); return m;
+}
+// Les répliques du moment : la bulle si le héros la saisit, sinon un murmure (audio_life.js) et les gestes de qui parle.
+function speak(ctx, L, s, hero) {
+  for (const q of takeSaid(s)) {
+    const at = (i) => ctx.entityMeshes.get(s.dv.getUint32(i * 64, true)), m = at(q.i), M = L.mt; if (!m || !m.visible || !q.text) continue;
+    const two = q.to !== undefined, t = two ? q.show : q.text, o = two ? at(q.to) : M && q.i === M.by ? M.B : M && q.i === M.to ? M.A : null;
+    if (t) showBark(L.b, m, t, false, 0, two ? showBark.HEARD : -1); m.userData.talkT = 2.4;
+    if (o) chatLook(L, m, o, q.text, q.i * 31 + q.text.length, q.tone); // l'autre le regarde
+    if (two && t && hero) holdLook(hero, { m, sec: 2.4, pri: 0, h: 1.6 }); // le héros tourne la tête vers qui il écoute
   }
 }
 
@@ -177,7 +190,6 @@ export function updateNpcLife(ctx, s, p, dt) {
   }
   const K = HUMANS[ctx.tier | 0] ?? 14; // iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
   if (L.hum.length > K) { L.hum.sort(byD2); for (let j = K; j < L.hum.length; j++) L.hum[j].hide = true; }
-  circleLook(L); if (!s.combat) chatter(ctx, L, s, px, pz);
-  for (const q of takeSaid(s)) { const m = ctx.entityMeshes.get(s.dv.getUint32(q.i * 64, true)); if (m && m.visible && q.text) { showBark(L.b, m, q.text); m.userData.talkT = 2.4; const M = L.mt; if (M && (q.i === M.by || q.i === M.to)) chatLook(L, m, q.i === M.by ? M.B : M.A, q.text, q.i * 31 + q.text.length); } } // celui qui est venu parler (npc_meet.js) ; l'autre le regarde
+  circleLook(L); if (!s.combat) chatter(L, s); speak(ctx, L, s, ear(ctx, s));
   stepBarks(L.b, dt); stepAnimLive(ctx, s, p, dt); // saluts, gestes d'attente, garde de combat, gestes du héros en attente
 }

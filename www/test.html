@@ -1226,6 +1226,11 @@ Object.assign(EXPORTS, {
   gfx_scene: 'sceneDom sceneClasses placeTitle feedScene stepScene',
   gfx_talk_shots: 'watchTalk' });
 // <<< caméra vivante
+// >>> écoute : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('listen'); ALL.push('listen');
+Object.assign(EXPORTS, {
+  listen: 'LISTEN lendEar reachOf clarity attends utter chatting stepListen takeHeard snatch caught' });
+// <<< écoute
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -4258,7 +4263,9 @@ await test('Liens : on découvre les PNJ en leur parlant, Némésis dans les deu
     Bd.renderBonds(el, app, 1); assert(/Rescapée/.test(el.textContent) && el.querySelector('.bd-memo'), 'page des alliés jurés, souvenir daté');
     const s0 = createWorldState(5); spawn(s0, { bitFlags: FL.PLAYER }); Bd.renderBonds(el, { state: s0, ctx: {} }, 0); assert(el.querySelector('.bd-empty'), 'page vide : une phrase qui dit quoi faire');
     const bk = Bk.createBarks({}); bk.s = s; const mk = (i) => ({ userData: { entityId: i + 1 }, visible: true });
-    Bk.showBark(bk, mk(u), 'Hm.'); Bk.showBark(bk, mk(v), 'Salut.');
+    const at = (i) => { const n = getNpc(s, i, {}); return { gridX: n.gridX, gridY: n.gridY }; }, me = at(s.playerIdx), was = [u, v].map(at);
+    [u, v].forEach((i) => setNpc(s, i, { gridX: me.gridX + 40, gridY: me.gridY })); Bk.showBark(bk, mk(u), 'Hm.'); assert(!bk.slots.some((x) => x.life > 0), 'dit hors de portée d\'oreille : pas de bulle');
+    [u, v].forEach((i, k) => setNpc(s, i, { gridX: me.gridX + 1, gridY: me.gridY + k })); Bk.showBark(bk, mk(u), 'Hm.'); Bk.showBark(bk, mk(v), 'Salut.'); [u, v].forEach((i, k) => setNpc(s, i, was[k])); // tout près du héros
     assert(bk.slots[0].n.textContent === '' && bk.slots[1].n.textContent !== '' && bk.slots[0].d.className === 'bark', 'bulle : le prénom sous la parole seulement s\'il est connu');
     bk.layer.remove();
     const Kn = await import(SRC + 'ui_ken.js'), ap = { state: s, ctx: {} }; // la fiche du regard : ce que tu vois de lui, ce que tu sais
@@ -7212,7 +7219,7 @@ await test('Regard tenu : ceux qui se parlent se regardent, le cercle regarde qu
   FO.feedFocusFx(app, [{ t: 'meet', by: i, to: j }]); assert(I.userData.fcs.pri === 2 && J.userData.fcs.face && app.ctx.npcLife.mt.B === J, 'la rencontre : ils se font face le temps de l\'échange');
   assert(BL.peekAt(-1, 0, 0.5) === false && BL.peekAt(0.5, 0, 0.5) && !BL.peekAt(3, 0.2, 0.5, true) && BL.pitchTo(1.6, 1) === 0.45 && BL.pitchTo(-0.6, 2) < 0, 'règles pures : coup d\'œil, tangage borné');
   const nl = await src('npc_life'), as = await src('anim_sim'), al = await src('anim_live'), et = await src('env_touch'), bf = await src('body_fx');
-  assert(/lookOf\(u, mesh, dt, LK\)/.test(nl) && /chatLook\(L, c\[k\]\.mesh/.test(nl) && /holdLook\(m, \{ m: o/.test(as) && /holdLook\(pm, tm/.test(al) && /holdLook\(m, \{ m: b/.test(et) && /feedFocusFx\(app, ev\)/.test(bf), 'branchements : vie des PNJ, gestes de la simulation, gestes d\'usage, contact du décor, événements');
+  assert(/lookOf\(u, mesh, dt, LK\)/.test(nl) && /chatLook\(L, m, o/.test(nl) && /holdLook\(m, \{ m: o/.test(as) && /holdLook\(pm, tm/.test(al) && /holdLook\(m, \{ m: b/.test(et) && /feedFocusFx\(app, ev\)/.test(bf), 'branchements : vie des PNJ, gestes de la simulation, gestes d\'usage, contact du décor, événements');
 });
 // >>> tests relief et obstacles
 await test('Relief et obstacles : rocher, tronc, souche — on enjambe, on y monte d\'un mouvement, on contourne ; buste penché en montée (bumps.js, loco.js)', async () => {
@@ -10138,7 +10145,8 @@ await test('Les habitants s\'échangent vraiment des infos en se croisant : nouv
   assert(X.cross(s, a, b) && ev().k === 'news' && TC.carried(s, b).includes(t.i), 'une nouvelle passe d\'un porteur à l\'autre : ' + ev().line);
   assert(NN.newsFacts(s, b).some((q) => q.id === 'n:' + t.i), '« Quelles nouvelles ? » : il dit ce qu\'il a appris en route');
   Mt.stepMeet(s); const pa = getNpc(s, a2); setNpc(s, me, { gridX: pa.gridX, gridY: pa.gridY + 1 }); const t2 = Td.birth(s, 'missing', { a: [b], lv: 2 }); TC.give(s, a2, t2.i); s._mt.q.length = 0;
-  assert(X.cross(s, a2, b2) && s._mt.q.length >= 2 && s._mt.q[0].i === a2 && Td.heroKnows(s, t2.i), 'le héros à deux pas entend la réplique et la retient');
+  const LI = M.listen; setNpc(s, b2, { gridX: pa.gridX, gridY: pa.gridY + 2 }); s.combat = null; s._ls = null; assert(X.cross(s, a2, b2) && !Td.heroKnows(s, t2.i), 'rien ne s\'entend avant d\'être dit'); const H2 = []; for (let k = 0; k < 120; k++) { s.tick++; LI.stepListen(s); H2.push(...Mt.takeSaid(s)); }
+  assert(H2.length >= 2 && H2.some((q) => q.i === a2 && q.to === b2 && q.show === q.text) && Td.heroKnows(s, t2.i), 'le héros à deux pas écoute, entend la réplique et la retient : ' + JSON.stringify(H2.map((q) => [q.i, q.show])));
   if (d !== undefined) { s.ext[d].tmp = 2; const t3 = Td.birth(s, 'missing', { a: [a], lv: 2 }); TC.give(s, d, t3.i); X.cross(s, d, b); assert(R.tellOf(s, d, 'news', b).v !== 'tell' && !TC.carried(s, b).includes(t3.i), 'le méfiant ne dit rien à l\'inconnu d\'un autre bourg'); }
   const t4 = Td.birth(s, 'missing', { a: [a], lv: 2 }); const t5 = Td.birth(s, 'missing', { a: [c], lv: 2 }); TC.give(s, b, t5.i); TC.give(s, b, t4.i); setNpc(s, b, { gridX: 300, gridY: 300 }); setNpc(s, c, { gridX: 301, gridY: 300 }); s.minute = 610; // à l'écart : personne d'autre à portée de voix
   assert(X.stepCross(s, 0) === 0, 'rien hors des tournées'); for (let k = 0; k < 12 && !TC.carried(s, c).includes(t4.i); k++) { X.stepCross(s, 1); const q = s._cxq.length; X.stepCross(s, 0); assert(s._cxq.length <= Math.max(0, q - 2 * X.CROSS.step), 'les paires causent quelques-unes par pas, jamais toutes dans la même image'); for (let z = 0; z < 60; z++) X.stepCross(s, 0); s.minute += 10; } // une seule tournée suffit : chacun dit ce que l'autre ignore
@@ -11049,7 +11057,7 @@ await test('Prises de bec : celui qu\'on suit trop longtemps s\'énerve selon so
   assert(ev[1].a === b && ev[1].k === 'back' && getNpc(s, b, {}).moral < m0, 'le mendiant recule, penaud : ' + JSON.stringify(ev[1]));
   assert(!ev.some((e) => e.a === e1 || e.a === f1 || still.includes(e.a)), 'ni sous le même toit, ni entre gens qui ne bougent pas');
   round(s, [a, b]); round(s, [a, b]); assert(s.events.filter((e) => e.t === 'spat').length === 2, 'il a reculé : pas de nouvelle scène de la journée');
-  assert(s._mt.q.length === 0, 'le héros loin n\'entend rien');
+  assert(s._mt.q.length === 0 && !s._ls, 'le héros loin n\'entend rien');
   // deux emportés : le garde riposte d'une pique vraie (la bourse vide de l'autre), et ça finit en bousculade ; querelle pour trois jours
   s = createWorldState(84); s.day = 3; s.minute = 600; s.events = []; s._mt = { q: [] }; hero(s, 70, 54);
   const c = civ(s, 70, 50, 2, { tmp: 1 }), d = civ(s, 69, 50, 6, { tmp: 3, job: 'guard' }); setNpc(s, c, { copper: 2 });
@@ -11058,7 +11066,7 @@ await test('Prises de bec : celui qu\'on suit trop longtemps s\'énerve selon so
   assert(E[0] && E[0].a === c && jab && jab.a === d && /sous|bourse/.test(jab.line), 'le garde riposte sur la bourse vide : ' + JSON.stringify(E));
   const end = E[E.length - 1]; assert(end.a === c && /^(shove|last|yield)$/.test(end.k), 'le dernier mot : ' + JSON.stringify(end));
   if (end.k === 'shove') assert(s._sp.fd.get(Math.min(c, d) * 4096 + Math.max(c, d)) >= s.day + 2 && getNpc(s, d, {}).moral < 120 && s.events.some((e) => e.t === 'shove' && e.a === c && e.d === d && e.ok), 'bousculade : une vraie bourrade, querelle de trois jours');
-  assert(s._mt.q.length === E.length && s._mt.q.every((q, k) => k === 0 || q.t > s._mt.q[k - 1].t), 'le héros à portée d\'oreille entend tout, réplique après réplique');
+  const Q = s._ls.chats[0].q; assert(Q.length === E.length && Q.every((q, k) => k === 0 || q.t > Q[k - 1].t) && !s._mt.q.length, 'près du héros, tout se dit, réplique après réplique');
   // le héros suit un emporté : il se fait prendre à partie et répond ; un habitant qui suit le héros ne s'en prend pas à lui
   s = createWorldState(85); s.day = 3; s.minute = 600; s.events = []; s._mt = { q: [] }; hero(s, 79, 80);
   const g = civ(s, 80, 80, 3, { tmp: 1 }), h = civ(s, 79, 120, 2, { tmp: 1 }), me = s.playerIdx;
@@ -12853,6 +12861,55 @@ await test('Dialogues filmés : ton de la réplique, menace en contre-plongée, 
   const g = await src('render3d'), m = await src('main'); assert(/ctx\.cine\.bare \? 1 : 33/.test(await src('gfx_passes')) && /layers\.set\(5\)/.test(await src('interact_fx')) && /layers\.set\(5\)/.test(await src('ui_combat')) && /ctx\.cine && ctx\.cine\.on \? 0\.08/.test(g) && /app\.tk = 0\.3/.test(m), 'grille du combat et repères au sol effacés pendant un plan ; ralenti connu de la caméra');
 });
 // <<< tests caméra vivante
+// >>> tests écoute
+await test('Écoute : le héros ne saisit qu\'une conversation à la fois, celle qu\'il regarde ou qui se tient contre lui, à portée d\'oreille et sans mur ; les autres ne sont qu\'un murmure et rien ne s\'y apprend ; au bord de la portée, des bribes', async () => {
+  const LI = M.listen, Mt = M.npc_meet, W = LI.LISTEN;
+  const mk = (seed = 91) => { const s = createWorldState(seed); s.day = 3; s.minute = 600; s.weather = 0; s.grid = null; s.events = []; const me = spawn(s, { gridX: 50, gridY: 50, bitFlags: FL.PLAYER | FL.ALIVE, level: 3, ageLife: 3 }); s.playerIdx = me; s.ext[me] = { tmp: 4, bio: 0, perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }; return s; };
+  const civ = (s, x, y) => { const i = spawn(s, { gridX: x, gridY: y, faction: 1, bitFlags: FL.CIVIL | FL.ALIVE, ageLife: 3 }); s.ext[i] = { tmp: 4 }; return i; };
+  const go = (s, n = 90, look) => { const H = []; for (let k = 0; k < n; k++) { s.tick++; if (look) look(); LI.stepListen(s); H.push(...Mt.takeSaid(s)); } return H; };
+  let s = mk(); const R = LI.reachOf(s); assert(R >= 3 && R <= 9, 'portée des mots : ' + R);
+  // deux couples de part et d'autre, l'un devant (x+), l'autre derrière : il suit celui qu'il regarde
+  const far = Math.min(3, Math.floor(R * 0.7)), a = civ(s, 50 + far, 50), b = civ(s, 50 + far, 51), c = civ(s, 50 - far, 50), d = civ(s, 50 - far, 51);
+  const chat = (f1, f2) => { s._ls = null; LI.utter(s, a, b, 'Les loups ont mangé deux brebis cette nuit.', { f: f1 }); LI.utter(s, b, a, 'Encore ? Il faut prévenir le guet.'); LI.utter(s, c, d, 'Le meunier vend sa farine trop cher.', { f: f2 }); LI.utter(s, d, c, 'Il a six bouches à nourrir.'); };
+  const F = (k) => ({ line: 'fait ' + k, lvl: 1 }), heardOf = () => s.events.filter((e) => e.t === 'heard').map((e) => e.line).join();
+  chat(F(1), F(2)); let H = go(s, 90, () => LI.lendEar(s, 1, 0, 1, 0, false));
+  assert(H.filter((q) => !q.mur).length === 4 && H.every((q) => q.text), 'tout se dit, écouté ou non');
+  assert(H.filter((q) => q.show).map((q) => q.i).join() === [a, b].join() && H.filter((q) => q.show).every((q) => q.show === q.text), 'il saisit le couple qu\'il regarde, et lui seul : ' + JSON.stringify(H.map((q) => [q.i, q.show])));
+  assert(heardOf() === 'fait 1', 'il n\'apprend que ce qu\'il écoute : ' + heardOf());
+  chat(F(3), F(4)); H = go(s, 90, () => LI.lendEar(s, -1, 0, -1, 0, false)); assert(H.filter((q) => q.show).map((q) => q.i).join() === [c, d].join() && heardOf() === 'fait 1,fait 4', 'il se retourne : l\'autre couple');
+  chat(F(5), F(6)); H = go(s, 90, () => LI.lendEar(s, 0, 1, 0, 1, false)); assert(!H.some((q) => q.show) && heardOf() === 'fait 1,fait 4', 'il regarde ailleurs : des murmures');
+  chat(F(5), F(6)); let k = 0; H = go(s, 90, () => { k++; LI.lendEar(s, k < 20 ? 1 : 0, k < 20 ? 0 : -1, k < 20 ? 1 : 0, k < 20 ? 0 : -1, false); }); assert(H.filter((q) => q.show).map((q) => q.i).join() === '' + a, 'il se détourne en route : il perd la suite');
+  chat(); H = go(s, 90, () => LI.lendEar(s, 1, 0, 1, 0, false, c)); assert(!H.some((q) => q.show), 'en dialogue avec quelqu\'un, il n\'écoute que lui');
+  // une causerie que personne n'écoute s'attarde un peu : le temps de s'approcher, elle se dit alors ; ils se séparent, elle est perdue
+  chat(F(7), null); k = 0; H = go(s, 200, () => { k++; LI.lendEar(s, k < 100 ? 0 : 1, k < 100 ? 1 : 0, 0, 1, false); }); assert(H.filter((q) => q.show).map((q) => q.i).join() === [a, b].join() && H.some((q) => q.mur) && /fait 7/.test(heardOf()), 'il arrive un peu tard : elle se dit pour lui');
+  chat(F(8), null); go(s, 60, () => LI.lendEar(s, 0, 1, 0, 1, false)); setNpc(s, a, { gridX: 50 + far, gridY: 42 }); go(s, 60, () => LI.lendEar(s, 0, 1, 0, 1, false)); assert(!s._ls.chats.some((q) => q.a === a) && !/fait 8/.test(heardOf()), 'séparés : c\'est fini');
+  setNpc(s, a, { gridX: 50 + far, gridY: 50 }); chat(); go(s, W.linger + 90, () => LI.lendEar(s, 0, 1, 0, 1, false)); assert(!s._ls.chats.length, 'ils ne parlent pas sans fin');
+  // il se tourne vers eux entre les deux répliques : tout se redit, dans l'ordre, une fois ; l'un hors de portée : pas de redite sans fin
+  chat(F(9), null); k = 0; H = go(s, 160, () => { k++; LI.lendEar(s, k < 10 ? 0 : 1, k < 10 ? 1 : 0, 0, 1, false); }); assert(H.filter((q) => q.show).map((q) => q.i).join() === [a, b].join() && /fait 9/.test(heardOf()), 'venu entre les deux : la nouvelle n\'est pas perdue ' + JSON.stringify(H.map((q) => [q.i, q.show])));
+  setNpc(s, b, { gridX: 50 + far + 3, gridY: 50 }); chat(); H = go(s, W.linger + 120, () => LI.lendEar(s, 1, 0, 1, 0, false)); assert(H.filter((q) => q.i === b && !q.mur).length <= 2 && !s._ls.chats.length, 'l\'autre trop loin : la causerie finit'); setNpc(s, b, { gridX: 50 + far, gridY: 51 });
+  // tout contre : pas besoin de regarder ; sans rendu (pas de regard), la plus proche, une seule
+  setNpc(s, a, { gridX: 51, gridY: 50 }); setNpc(s, b, { gridX: 51, gridY: 51 }); chat(); H = go(s, 90, () => LI.lendEar(s, -0.7, -0.7, -0.7, -0.7, false)); assert(H.filter((q) => q.show).map((q) => q.i).join() === [a, b].join(), 'à côté de lui, il suit sans regarder');
+  s.tick += 100; chat(); H = go(s, 150); assert(H.filter((q) => q.show).map((q) => q.i).join() === [a, b, c, d].join(), 'sans regard connu : la plus proche, puis l\'autre, jamais deux à la fois');
+  // la portée : bribes au bord, rien au-delà, rien endormi ; courir et la pluie la raccourcissent ; un cri porte plus loin
+  const at = (x) => { setNpc(s, a, { gridX: 50 + x, gridY: 50 }); setNpc(s, b, { gridX: 50 + x, gridY: 51 }); };
+  const ln = 'La route du nord est coupée depuis hier par des hommes en armes.'; let part = 0, full = 0, none = 0;
+  for (let x = 1; x <= 12; x++) { at(x); const cl = LI.clarity(s, a), t = LI.snatch(ln, cl, 7); if (t === ln) { full++; assert(!part && !none, 'clair avant les bribes'); } else if (t) { part++; assert(/…/.test(t) && !none && t.length < ln.length + 12, 'des bribes : ' + t); } else none++; }
+  assert(full >= 2 && part >= 1 && none >= 3, 'clair, bribes, rien : ' + [full, part, none]);
+  at(4); LI.lendEar(s, 1, 0, 1, 0, true); assert(LI.reachOf(s) < R && LI.reachOf(s, W.shout) > LI.reachOf(s), 'en courant il entend moins ; un cri porte'); s.tick += 100;
+  s.weather = 3; assert(LI.reachOf(s) < R, 'l\'orage couvre les voix'); s.weather = 0;
+  const p0 = getNpc(s, s.playerIdx, {}).bitFlags; setNpc(s, s.playerIdx, { bitFlags: p0 | FL.ASLEEP }); assert(LI.reachOf(s) === 0 && LI.caught(s, a, 'Au loup !', true) === '', 'endormi : rien'); setNpc(s, s.playerIdx, { bitFlags: p0 });
+  // un mur entre eux
+  at(3); s.grid = M.grid.createChunkCache(5); for (let x = 45; x <= 58; x++) for (let y = 45; y <= 56; y++) M.grid.setCell(s.grid, x, y, 0); const open = LI.clarity(s, a), put = (v) => { for (let y = 45; y <= 56; y++) M.grid.setCell(s.grid, 51, y, v); };
+  put((1 << 20) | (1 << 10)); assert(open > 0 && LI.clarity(s, a) === open, 'un étal, une clôture ne gênent pas'); put((1 << 20) | (3 << 10)); assert(LI.clarity(s, a) < open, 'le mur étouffe : ' + [open, LI.clarity(s, a)]); s.grid = null;
+  // une bulle sans file : adressée au héros ou à la ronde elle lui parvient ; dite à un autre, il faut l'écouter ; un cri passe toujours
+  s = mk(92); const e = civ(s, 53, 50), f = civ(s, 53, 51), look = (x, y) => LI.lendEar(s, x, y, x, y, false);
+  look(-1, 0); assert(LI.caught(s, e, 'Bonjour.') === 'Bonjour.' && LI.caught(s, e, 'Tu saignes.', false, s.playerIdx) === 'Tu saignes.' && LI.caught(s, e, 'Tu saignes.', false, f) === '' && LI.caught(s, e, 'À l\'assassin', true, f), 'à lui, à la ronde, à un autre, un cri');
+  look(1, 0); assert(LI.caught(s, e, 'Tu saignes.', false, f) !== '', 'il se tourne vers eux : il saisit'); assert(LI.caught(s, s.playerIdx, 'Moi.') === 'Moi.', 'ce que dit le héros');
+  setNpc(s, e, { gridX: 90 }); setNpc(s, f, { gridX: 90 }); assert(!LI.utter(s, e, f, 'Loin.') && !LI.chatting(s, e), 'trop loin : personne ne s\'en occupe');
+  for (let j = 0; j < 20; j++) { const g = civ(s, 51, 50 + (j % 3)), h = civ(s, 52, 50 + (j % 3)); LI.utter(s, g, h, 'x'); } assert(s._ls.chats.length <= W.max, 'pas plus de conversations que LISTEN.max');
+  const nl = await src('npc_life'), nb = await src('npc_barks'), sc = await src('sim_core'); assert(/stepListen\(s\)/.test(sc) && /lendEar\(s/.test(nl) && /caught\(b\.s/.test(nb), 'branché : simulation, regard, bulles');
+});
+// <<< tests écoute
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

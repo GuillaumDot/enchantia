@@ -32,9 +32,9 @@ export function feedBloodFx(app, ev) {
   let n = 0;
   for (const [e, w, v] of L) {
     if (F.n >= 2 || !ctx.barks) break; if (d2(w) > 900) continue;
-    showBark(ctx.barks, w, e.line, HOT.has(e.k)); w.userData.talkT = 2.4; F.n++; n++;
-    if (e.ans && v.visible) { showBark(ctx.barks, v, e.ans, false, 1.6); v.userData.talkT = 2.4; }
-    if (e.then) showBark(ctx.barks, w, e.then, HOT.has(e.k), e.ans ? 3.4 : 1.8);
+    showBark(ctx.barks, w, e.line, HOT.has(e.k), 0, e.idx); w.userData.talkT = 2.4; F.n++; n++;
+    if (e.ans && v.visible) { showBark(ctx.barks, v, e.ans, false, 1.6, e.by); v.userData.talkT = 2.4; }
+    if (e.then) showBark(ctx.barks, w, e.then, HOT.has(e.k), e.ans ? 3.4 : 1.8, e.idx);
   }
   return n;
 }

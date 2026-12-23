@@ -2,7 +2,7 @@
 // de l'autre, à toute heure, s'arrêtent parfois et se passent quelque chose de vrai : une nouvelle que l'un porte et l'autre pas (elle
 // voyagera avec lui jusqu'au prochain lieu : tid_carry.give), un souvenir qu'il ne sait pas (memo.tell), ce qu'on pense du héros (l'avis
 // glisse, le nom circule), un savoir qui lui sert (lore). Rien ne se dit à qui l'on ne fait pas confiance : la réserve tranche (reserve.js,
-// entre habitants : les siens, le même bourg). Le héros à portée d'oreille entend la réplique (bulles s._mt.q) et retient la nouvelle.
+// entre habitants : les siens, le même bourg). Le héros n'en saisit, et n'en retient, que ce qu'il écoute (listen.js).
 // État transitoire s._cx (paires déjà causé, jamais sauvegardé) ; événement { t: 'cross', a, b, k, line, reply, day }.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
@@ -17,9 +17,9 @@ import { MK, MEMO, tell } from './memo.js';
 import { memLine, replyTo, toTell } from './memo_say.js';
 import { voiced } from './voice.js';
 import { LORE, loreFor, learnLore } from './lore.js';
-import { MEET, hear } from './npc_meet.js';
+import { LISTEN, utter } from './listen.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, M = {}, H = {};
+const FL = MATH_CAPS.FLAGS, N = {}, M = {};
 export const CROSS = Object.freeze({ every: 10, near: 2, again: 360, max: 60, step: 2, odds: 3, rumor: 30, glide: 3, cap: 20 }); // minutes, cases, minutes avant de recauser, paires par tournée, paires qui causent à chaque pas, 1 chance sur 3, avis fort, pas, plafond du ouï-dire
 const CHATTY = { jovial: 2, curious: 2, gentle: 1, dreamy: 1, greedy: 1, hot: 1, wary: -1, grim: -1, stoic: -1 };
 const STILL = /^(sleep|mourn|busy|rest|shelter|hide)$/;
@@ -120,20 +120,18 @@ function rumor(s, a, b) {
   addOpinion(s, b, Math.sign(oa) * CROSS.glide);
   const named = ea.hn, f = personOf(s, me).sex, who = named ? personOf(s, me).first : g(f, 'l\'étranger', 'l\'étrangère'); if (named) eb.hn = 1;
   return oa > 0 ? { by: a, k: 'rumor', line: `Tu as croisé ${who} ? ${g(f, 'Il', 'Elle')} est de bonne foi, crois-moi.`, reply: 'Si tu le dis, je veux bien le croire.' }
-    : { by: a, k: 'rumor', line: `Méfie-toi de ${who}. Rien de bon ne vient de ${g(f, 'lui', 'elle')}.`, reply: 'Je garderai l\'œil ouvert.' };
+    : { by: a, k: 'rumor', low: 1, line: `Méfie-toi de ${who}. Rien de bon ne vient de ${g(f, 'lui', 'elle')}.`, reply: 'Je garderai l\'œil ouvert.' };
 }
 // Un savoir que a tient sur la bête qui ronge le pays de b : b l'apprend.
 function lore(s, a, b) {
   const [k] = loreFor(s, a, b, 1, 4); if (k === undefined || !learnLore(s, b, k, a)) return null; // seulement la bête qui ronge son pays : on prévient, on ne fait pas la leçon
   return { by: a, k: 'lore', line: `Écoute : ${LORE[k][1].charAt(0).toLowerCase() + LORE[k][1].slice(1)}`, reply: 'Bon à savoir. Merci.' };
 }
-// Le héros à portée d'oreille : les deux répliques en bulles ; une nouvelle entendue entre au journal (npc_meet.hear).
+// Près du héros, les deux répliques se disent pour de bon : il les saisit s'il les écoute, et la nouvelle entre alors au journal (listen.js).
+// Ce qu'on murmure contre lui se dit à voix basse.
 function overheard(s, a, b, x) {
-  const me = s.playerIdx; if (me < 0) return;
-  const p = getNpc(s, me, H), n = getNpc(s, a, M); if (Math.max(Math.abs(p.gridX - n.gridX), Math.abs(p.gridY - n.gridY)) > MEET.ear) return;
-  const Q = s._mt && s._mt.q, t0 = Q && Q.length ? Math.max(s.tick, Q[Q.length - 1].t + MEET.reply) : s.tick; // à la suite de ce qui reste à dire, jamais de blanc
-  if (Q) Q.push({ i: a, text: x.line, t: t0 }, { i: b, text: x.reply, t: t0 + MEET.reply });
-  if (x.id) hear(s, a, { line: x.line, lvl: x.lvl | 0, id: x.id }, 'overheard');
+  const vol = x.low ? LISTEN.low : 1;
+  if (utter(s, a, b, x.line, { vol, f: x.id ? { line: x.line, lvl: x.lvl | 0, id: x.id } : null })) utter(s, b, a, x.reply, { vol });
 }
 
 // « Quelles nouvelles ? » : ce que i porte d'ailleurs et que son lieu ne sait pas encore (npc_news.newsFacts.more) : [{ line, lvl, id }].

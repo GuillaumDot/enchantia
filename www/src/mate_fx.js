@@ -11,7 +11,7 @@ const CM = MATH_CAPS.CELL_M;
 const POINT = /^(beast|bandit|game|ground|ruin|town)$/, WARN = /^(beast|bandit)$/;
 const meshOf = (app, i) => (typeof i === 'number' && i >= 0 ? app.ctx.entityMeshes.get(i + 1) : null);
 
-function say(app, m, text, hot) { const L = app.ctx.npcLife; if (L && L.b && m && m.visible && text) { showBark(L.b, m, text, !!hot); m.userData.talkT = 2.4; } }
+function say(app, m, text, hot, to) { const L = app.ctx.npcLife; if (L && L.b && m && m.visible && text) { showBark(L.b, m, text, !!hot, 0, to); m.userData.talkT = 2.4; } }
 
 function look(m, x, z, sec, pri) { if (m) holdLook(m, { x, z, sec, pri, face: true }); }
 
@@ -25,7 +25,7 @@ export function feedMateFx(app, e) {
   const s = app.state, m = meshOf(app, e.idx), R = m && m.userData.rig, hero = meshOf(app, s.playerIdx);
   if (!m) return;
   if (e.t === 'mate_say' || e.t === 'mate_go' || e.t === 'job_say') { // job_say : patron, commis, compagnon de route (boss_day.jobSay)
-    const to = e.to !== undefined && e.to >= 0 ? meshOf(app, e.to) : e.t !== 'mate_go' ? hero : null, go = () => { say(app, m, e.text); if (to && R && R.flow && !R.flow.stance) faceToward(m, to.position.x, to.position.z); };
+    const to = e.to !== undefined && e.to >= 0 ? meshOf(app, e.to) : e.t !== 'mate_go' ? hero : null, go = () => { say(app, m, e.text, false, e.to); if (to && R && R.flow && !R.flow.stance) faceToward(m, to.position.x, to.position.z); };
     if (e.late > 0) setTimeout(go, e.late * 1000); else go(); return;
   }
   if (e.t === 'sense_turn') { say(app, m, e.text, e.kind === 'fire'); look(m, e.x * CM, e.y * CM, 2.6, 1); return; } // un bruit entendu : la tête et le buste vers lui (sense_react.js)
@@ -38,6 +38,6 @@ export function feedMateFx(app, e) {
   if (e.t === 'mate_ask') { say(app, m, e.text, e.ph === 1 || e.ph === 2); if (hero && e.ph < 3 && R && R.flow && !R.flow.stance) faceToward(m, hero.position.x, hero.position.z); return; } // une recrue te demande (mate_ask.js)
   if (e.t === 'pet_ask' || e.t === 'pet_act') { if (m.visible) say(app, m, e.text, e.k === 'alert'); else toast(app, e.text); if (e.x !== undefined) look(m, e.x * CM, e.y * CM, 2.4, 2); else if (hero) look(m, hero.position.x, hero.position.z, 2, 1); return; } // la bête domptée (pet_life.js) : son geste, raconté
   if (e.t === 'camp_set') { say(app, m, e.text); if (hero && R && R.flow && !R.flow.stance) faceToward(m, hero.position.x, hero.position.z); if (e.why === 'resume') toast(app, 'Pendant ton absence, les tiens ont monté le camp.'); return; }
-  if (e.t === 'camp_shift') { say(app, m, e.text); const o = meshOf(app, e.to); if (o) { look(m, o.position.x, o.position.z, 2, 2); const r = o.userData.rig; if (r && r.has && r.has('nod')) setTimeout(() => r.play(o, 'nod'), 900); } }
+  if (e.t === 'camp_shift') { say(app, m, e.text, false, e.to); const o = meshOf(app, e.to); if (o) { look(m, o.position.x, o.position.z, 2, 2); const r = o.userData.rig; if (r && r.has && r.has('nod')) setTimeout(() => r.play(o, 'nod'), 900); } }
 }
 feedMateFx.reads = /^(mate_(say|go|eye|ask)|pet_(ask|act)|camp_(set|shift)|job_say|sense_turn)$/;

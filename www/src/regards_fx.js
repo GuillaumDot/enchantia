@@ -32,7 +32,7 @@ function barks(ctx, s, wave) {
   let n = 0;
   for (const [r, m] of wave) {
     const t = r[5]; if (!t || d2(m) > 900) continue;
-    showBark(ctx.barks, m, t, r[3] === 'retort' || r[3] === 'cower'); m.userData.talkT = 2.2; if (++n >= 2) break;
+    showBark(ctx.barks, m, t, r[3] === 'retort' || r[3] === 'cower', 0, r[2]); m.userData.talkT = 2.2; if (++n >= 2) break;
   }
   if (n) F.barkT = 2 + ((hash2D(n, s.minute | 0, 7) >>> 0) % 3) * 0.4;
   return n;
