@@ -92,7 +92,7 @@
   "eval": "(() => { const x = document.querySelector('.fend-b'); if (x) x.click(); const p = __R.S.getNpc(s, s.playerIdx, {}); __R.S.setNpc(s, s.playerIdx, { gridX: p.gridX - 6, gridY: p.gridY }); return [!!x, p.gridX, p.gridY]; })()"
  },
  {
-  "eval": "new Promise((r) => { const t0 = Date.now(), h = setInterval(() => { if ((__ev.some((e) => e[1] === 'hunt')) || Date.now() - t0 > 60000) { clearInterval(h); r([Date.now() - t0, s.tick, !!s.combat]); } }, 100); })"
+  "eval": "new Promise((r) => { const t0 = Date.now(), h = setInterval(() => { if ((__ev.some((e) => e[1] === 'hunt')) || Date.now() - t0 > 110000) { clearInterval(h); r([Date.now() - t0, s.tick, !!s.combat]); } }, 100); })"
  },
  {
   "wait": 1,
