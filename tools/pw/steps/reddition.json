@@ -1,0 +1,129 @@
+[
+ {
+  "at": [
+   -50,
+   16
+  ],
+  "hour": 11,
+  "wait": 8,
+  "eval": "Promise.all(['state','data_world','combat','relations','surrender','pursuit','combat_flow'].map((m) => import('./src/' + m + '.js'))).then(([S, D, C, R, Su, Pu, F]) => { const FL = D.MATH_CAPS.FLAGS, p = S.getNpc(s, s.playerIdx, {});   window.__R = { S, D, C, R, Su, Pu, F };  window.__sp = (x, y, tmp, e, o) => { const i = S.dispatchIntent(s, { type: 'spawn', npc: { gridX: x, gridY: y, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, level: 4, hp: 90, maxHp: 90, ...o } }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'axe_iron', armor: 'leather_bronze', off: null, head: null }, spells: {}, points: 0, lead: -1, prof: 'bandit', tmp, ...e }; return i; };  window.__clear = () => { for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const n = S.getNpc(s, i, {}), q = S.getNpc(s, s.playerIdx, {}); if (Math.max(Math.abs(n.gridX - q.gridX), Math.abs(n.gridY - q.gridY)) < 30) S.setNpc(s, i, { gridX: n.gridX + 90, gridY: n.gridY + 90 }); } };  window.__flow = (until, ms) => new Promise((r) => { const t0 = Date.now(), h = setInterval(() => { for (let q = 0; q < 8 && !until(); q++) F.stepCombatFlow(app, 0.3); if (until() || Date.now() - t0 > ms) { clearInterval(h); r(Date.now() - t0); } }, 30); });  window.__log = []; const ev0 = s.events.push.bind(s.events);   const h = s.ext[s.playerIdx]; h.gear.weapon = 'sword_iron'; __clear(); S.setNpc(s, s.playerIdx, { copper: 60, hp: 100, maxHp: 100 }); app.hint = ''; return [p.gridX, p.gridY]; })"
+ },
+ {
+  "eval": "(() => { window.__ev = []; const T = new Set(['hunt','nomercy','yield','robbed']); for (const A of [s.events, s.eventsSpare]) { const f = Array.prototype.push; A.push = function (...x) { for (const e of x) if (T.has(e.t) || (e.t === 'talk' && e.k === 'accept')) window.__ev.push([s.tick, e.t, e.idx ?? e.a, e.d ?? e.to, e.why || e.line || e.no || '']); return f.apply(this, x); }; } return 1; })()"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const p = __R.S.getNpc(s, s.playerIdx, {}); const a = __sp(p.gridX + 2, p.gridY, 11, { grp: 901 }, { level: 6 }), b = __sp(p.gridX + 2, p.gridY + 1, 14, { grp: 901, lead: a }), c = __sp(p.gridX + 1, p.gridY + 2, 4, { grp: 901, lead: a }); window.__b = [a, b, c]; __R.C.enterCombat(s, s.playerIdx); return [__b, [a, b, c].map((i) => __R.Su.mercyOf(s, i, s.playerIdx).r)]; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "__flow(() => !s.combat || (__R.F.myTurn(app) && app.cflow.phase === 'play'), 40000).then((t) => [!!s.combat, t])"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { document.querySelector('.th-all').click(); const r = [...document.querySelectorAll('.vx-r')].map((b) => [b.querySelector('b').textContent, b.querySelector('small').textContent, b.classList.contains('off')]); return r.filter((x) => /Céder/.test(x[0])); })()"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('.vx-r')].find((x) => x.querySelector('b').textContent === 'Céder'); if (b) b.click(); return !!b; })()"
+ },
+ {
+  "wait": 2,
+  "shot": "/mnt/project-files/rendu/reddition_refus.png",
+  "eval": "[!!s.combat, s.combat && [...s.combat.out || []], __R.S.getNpc(s, s.playerIdx, {}).copper, [...document.querySelectorAll('.bub, .say, .bubble, [class*=bub]')].filter((x) => x.offsetParent).map((x) => x.textContent).slice(0, 6), document.querySelector('.banner, [class*=banner]') && document.querySelector('[class*=banner]').textContent, app.hud.toast.textContent, s.combat ? s.combat.ap[s.combat.slots.indexOf(s.playerIdx)] : null]"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { document.querySelector('.th-all').click(); const r = [...document.querySelectorAll('.vx-r')].map((b) => [b.querySelector('b').textContent, b.querySelector('small').textContent, b.classList.contains('off')]); return r.filter((x) => /Céder/.test(x[0])); })()"
+ },
+ {
+  "wait": 0,
+  "eval": "(() => { const x = document.querySelector('.vx-x'); if (x) x.click(); for (const i of __b) __R.S.setNpc(s, i, { hp: 0, bitFlags: 1 | 256, gridX: 300 + i, gridY: 300 }); __R.C.endTurn(s); return !!s.combat; })()"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const p = __R.S.getNpc(s, s.playerIdx, {}); window.__b = [__sp(p.gridX + 2, p.gridY, 14, { grp: 902 }), __sp(p.gridX + 2, p.gridY + 1, 4, { grp: 902 })]; __R.C.enterCombat(s, s.playerIdx); return __b.map((i) => __R.Su.mercyOf(s, i, s.playerIdx).r); })()"
+ },
+ {
+  "wait": 2,
+  "eval": "__flow(() => !s.combat || (__R.F.myTurn(app) && app.cflow.phase === 'play'), 40000).then((t) => [!!s.combat, t])"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { document.querySelector('.th-all').click(); const r = [...document.querySelectorAll('.vx-r')].map((b) => [b.querySelector('b').textContent, b.querySelector('small').textContent, b.classList.contains('off')]); return r.filter((x) => /Céder/.test(x[0])); })()"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('.vx-r')].find((x) => x.querySelector('b').textContent === 'Céder'); if (b) b.click(); return !!b; })()"
+ },
+ {
+  "wait": 1.5,
+  "eval": "[!!s.combat, __R.S.getNpc(s, s.playerIdx, {}).copper, app.hud.toast.textContent, [...document.querySelectorAll('[class*=banner],[class*=ban]')].filter((x) => x.offsetParent && x.textContent).map((x) => x.textContent).slice(0, 3), document.querySelector('.fend') && document.querySelector('.fend').innerText, s.prs && JSON.stringify(s.prs), s.tick]"
+ },
+ {
+  "wait": 3,
+  "shot": "/mnt/project-files/rendu/reddition_bourse.png",
+  "eval": "[!!s.combat, __R.S.getNpc(s, s.playerIdx, {}).copper, app.hud.toast.textContent, [...document.querySelectorAll('[class*=banner],[class*=ban]')].filter((x) => x.offsetParent && x.textContent).map((x) => x.textContent).slice(0, 3), document.querySelector('.fend') && document.querySelector('.fend').innerText, s.prs && JSON.stringify(s.prs), s.tick]"
+ },
+ {
+  "eval": "(() => { const x = document.querySelector('.fend-b') || document.querySelector('.vx-x'); if (x) x.click(); for (const i of __b) __R.S.setNpc(s, i, { hp: 0, bitFlags: 8 | 256, gridX: 300 + i, gridY: 300 }); s.prs = {}; __R.S.setNpc(s, s.playerIdx, { copper: 60, hp: 100 }); return !!s.combat; })()"
+ },
+ {
+  "wait": 4,
+  "eval": "(() => { const p = __R.S.getNpc(s, s.playerIdx, {}); let i = -1; for (let k = 0; k < 40; k++) { i = __sp(p.gridX + 2, p.gridY, [5, 0, 5, 2][k % 4]); if (__R.Su.mercyOf(s, i, s.playerIdx).r === 'hunt') break; __R.S.setNpc(s, i, { hp: 0, bitFlags: 8 | 256, gridX: 400 + k, gridY: 400 }); } window.__b = [i]; __R.C.enterCombat(s, s.playerIdx); return [i, __R.Su.mercyOf(s, i, s.playerIdx)]; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "__flow(() => !s.combat || (__R.F.myTurn(app) && app.cflow.phase === 'play'), 40000).then((t) => [!!s.combat, t])"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { document.querySelector('.th-all').click(); const r = [...document.querySelectorAll('.vx-r')].map((b) => [b.querySelector('b').textContent, b.querySelector('small').textContent, b.classList.contains('off')]); return r.filter((x) => /Céder/.test(x[0])); })()"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('.vx-r')].find((x) => x.querySelector('b').textContent === 'Céder'); if (b) b.click(); return !!b; })()"
+ },
+ {
+  "wait": 1.5,
+  "shot": "/mnt/project-files/rendu/reddition_laisse_filer.png",
+  "eval": "[!!s.combat, __R.S.getNpc(s, s.playerIdx, {}).copper, app.hud.toast.textContent, [...document.querySelectorAll('[class*=banner],[class*=ban]')].filter((x) => x.offsetParent && x.textContent).map((x) => x.textContent).slice(0, 3), document.querySelector('.fend') && document.querySelector('.fend').innerText, s.prs && JSON.stringify(s.prs), s.tick]"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const x = document.querySelector('.fend-b'); if (x) x.click(); const p = __R.S.getNpc(s, s.playerIdx, {}); __R.S.setNpc(s, s.playerIdx, { gridX: p.gridX - 6, gridY: p.gridY }); return [!!x, p.gridX, p.gridY]; })()"
+ },
+ {
+  "eval": "new Promise((r) => { const t0 = Date.now(), h = setInterval(() => { if ((__ev.some((e) => e[1] === 'hunt')) || Date.now() - t0 > 110000) { clearInterval(h); r([Date.now() - t0, s.tick, !!s.combat]); } }, 100); })"
+ },
+ {
+  "wait": 1,
+  "shot": "/mnt/project-files/rendu/reddition_traque.png",
+  "eval": "[!!s.combat, __R.S.getNpc(s, s.playerIdx, {}).copper, app.hud.toast.textContent, [...document.querySelectorAll('[class*=banner],[class*=ban]')].filter((x) => x.offsetParent && x.textContent).map((x) => x.textContent).slice(0, 3), document.querySelector('.fend') && document.querySelector('.fend').innerText, s.prs && JSON.stringify(s.prs), s.tick]"
+ },
+ {
+  "eval": "new Promise((r) => { const t0 = Date.now(), h = setInterval(() => { if ((s.combat) || Date.now() - t0 > 60000) { clearInterval(h); r([Date.now() - t0, s.tick, !!s.combat]); } }, 100); })"
+ },
+ {
+  "wait": 2,
+  "eval": "[__ev, !!s.combat]"
+ },
+ {
+  "eval": "(() => { const x = document.querySelector('.fend-b') || document.querySelector('.vx-x'); if (x) x.click(); for (const i of __b) __R.S.setNpc(s, i, { hp: 0, bitFlags: 8 | 256, gridX: 300 + i, gridY: 300 }); s.prs = {}; __R.S.setNpc(s, s.playerIdx, { copper: 60, hp: 100 }); return !!s.combat; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { const p = __R.S.getNpc(s, s.playerIdx, {}); const a = __sp(p.gridX - 5, p.gridY, 11), v = __sp(p.gridX - 4, p.gridY - 1, 0, { prof: 'peddler', gear: { weapon: 'fists', armor: null, off: null, head: null } }, { faction: 1, bitFlags: 1 | __R.D.MATH_CAPS.FLAGS.CIVIL, primaryDisc: 3, hp: 130, maxHp: 400, copper: 20 }); window.__b = [a, v]; s.react = s.react || {}; s.react[a] = { act: 'engage', tg: v, t: s.tick + 450 };  return [a, v]; })()"
+ },
+ {
+  "eval": "new Promise((r) => { const t0 = Date.now(), h = setInterval(() => { if ((__ev.some((e) => e[1] === 'nomercy')) || Date.now() - t0 > 40000) { clearInterval(h); r([Date.now() - t0, s.tick, !!s.combat]); } }, 100); })"
+ },
+ {
+  "wait": 0.2,
+  "shot": "/mnt/project-files/rendu/reddition_pnj.png",
+  "eval": "[__ev, s.combat ? 1 : 0, __b.map((i) => { const n = __R.S.getNpc(s, i, {}); return [n.gridX, n.gridY, n.hp, s.react[i]]; })]"
+ },
+ {
+  "wait": 1.5,
+  "shot": "/mnt/project-files/rendu/reddition_pnj_traque.png",
+  "eval": "[__ev, __b.map((i) => { const n = __R.S.getNpc(s, i, {}); return [n.gridX, n.gridY, n.hp, s.react[i]]; })]"
+ }
+]

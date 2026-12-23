@@ -12,7 +12,7 @@ import { isPredator, packSize, fireNear } from './beast_mood.js';
 import { strike } from './eco_hunt.js';
 import { enterCombat } from './combat.js';
 import { inParty, isFeud, aggress } from './relations.js';
-import { judge } from './judge.js'; import { quicker, opener } from './initiative.js'; import { sneaking, noticed } from './perceive.js';
+import { begOff } from './surrender.js'; import { hunt, packOff, PURSUE } from './pursuit.js'; import { judge } from './judge.js'; import { quicker, opener } from './initiative.js'; import { sneaking, noticed } from './perceive.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, T = {}, O = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 export const REACT = Object.freeze({ see: 7, leash: 16, shelterT: 300, engageT: 450, mournT: 600, alarmGap: 60, routT: 3000, quit: 0.3, meet: 8, reach: 3, tether: 10, bubble: 7, maraud: 125 });
@@ -123,22 +123,23 @@ function cover(s, R, p, mates, dang, folk) {
 
 function fight(s, R, i, o, p) { // un combattant au contact de sa cible : échange de coups, puis l'un des deux décroche
   const n = getNpc(s, i, N), q = getNpc(s, o.tg, T), e = s.ext[o.tg] || {}, party = o.mate ? i : inParty(s, o.tg) ? o.tg : -1;
-  if (!(n.bitFlags & FL.ALIVE) || !(q.bitFlags & FL.ALIVE) || q.bitFlags & FL.COMBAT || s.tick > o.t || (calm(s, e) && party !== o.tg) || (party === o.tg && s.th && s.th[i])) { delete R[i]; return; }
+  if (!(n.bitFlags & FL.ALIVE) || !(q.bitFlags & FL.ALIVE) || q.bitFlags & FL.COMBAT || s.tick > o.t || (calm(s, e) && party !== o.tg && !o.hunt) || (party === o.tg && s.th && s.th[i])) { delete R[i]; return; }
   const d = cheb(n, q);
-  if (d > REACT.leash || (o.mate && cheb(n, p) > REACT.tether && (s.ext[i].order || 'follow') !== 'hold')) { delete R[i]; return; } // une recrue ne poursuit pas au loin
+  if (d > (o.hunt ? PURSUE.npc : REACT.leash) || (o.mate && cheb(n, p) > REACT.tether && (s.ext[i].order || 'follow') !== 'hold')) { delete R[i]; return; } // une recrue ne poursuit pas au loin
   if (party >= 0 && d <= 1 && cheb(party === i ? n : q, p) <= REACT.bubble) { // les siens au contact, le héros tout près : combat tactique
     delete R[i]; aggress(s, party === i ? o.tg : i, party === i ? i : s.playerIdx); if (party !== i) opener(s, i, o.tg); enterCombat(s, s.playerIdx); s.events.push({ t: 'haptic', style: 'heavy' }); return;
   }
   if (n.bitFlags & FL.ASLEEP) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP });
   if (d > 1) { if ((s.tick + i) % 5 === 0) strike.toward(s, i, n, q.gridX, q.gridY); return; }
   if (o.c === undefined) o.c = s.tick + (quicker(s, i, o.tg, 2) ? 0 : 6); // au premier contact, le plus vif porte le premier coup (initiative.js)
+  const run = R[o.tg]; if (o.hunt && run && run.x === q.gridX && run.y === q.gridY) Object.assign(run, hunt.away(s, o.tg, i)); // rattrapé au bout de sa course : il repart
   const ph = (s.tick - o.c + 120) % 12, h = (hash2D(i, s.tick, s.seed) >>> 0) % 5;
   if (ph === 0) {
     if (strike(s, i, o.tg, 5 + (n.level >> 1) + h)) { delete R[i]; return; }
     const t = getNpc(s, o.tg, T);
-    if (t.hp < t.maxHp * 0.35 && !e.boss && !(s.ext[o.tg] || {}).lgd) { // la cible en a assez
+    if (t.hp < t.maxHp * 0.35 && !e.boss && !(s.ext[o.tg] || {}).lgd && !o.nq) { // la cible en a assez : elle demande grâce, le vainqueur tranche (surrender.js)
       if (t.bitFlags & FL.BEAST) { strike.rout(s, o.tg, n.gridX, n.gridY); (s.ext[o.tg] || {}).rest = s.tick + REACT.routT; }
-      else { e.calm = s.tick + REACT.routT / 2; R[o.tg] = { act: 'shelter', t: s.tick + REACT.mournT }; }
+      else { const no = begOff(s, i, o.tg) === 'refuse'; R[o.tg] = { act: 'shelter', t: s.tick + REACT.mournT, ...(no ? hunt.away(s, o.tg, i) : null) }; if (no) { o.nq = o.hunt = 1; o.t = s.tick + PURSUE.last; return; } } // pas de quartier : il court à l'abri, l'autre à ses trousses
       delete R[i];
     }
   } else if (ph === 6) {
@@ -152,7 +153,7 @@ stepReactions.shy = null; // posé par memo_tick (scars.shyOf)
 export function stepReactions(s) {
   if (s.combat || s.playerIdx < 0) return 0;
   const R = s.react || (s.react = {}), p = getNpc(s, s.playerIdx, P);
-  if (s.tick % 10 === 0) scan(s, R, p);
+  if (s.tick % 10 === 0) { scan(s, R, p); if (s.prs) packOff(s, R); } // qui a laissé filer se met en chasse (pursuit.js)
   let k = 0;
   for (const key in R) {
     if (key === '_al') continue;

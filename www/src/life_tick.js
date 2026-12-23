@@ -5,7 +5,7 @@ import { remember } from './memo.js';
 import { memLine } from './memo_say.js';
 import { chatMem } from './memo_talk.js';
 import { memoChoices } from './interact_memo.js';
-import { daresMem, shyOf, lockMem, debtJoin, vendettaGoal, preyOfStep, avengeAfter } from './scars.js';
+import { mercyOf } from './surrender.js'; import { scarsOf, daresMem, shyOf, lockMem, debtJoin, vendettaGoal, preyOfStep, avengeAfter } from './scars.js';
 import { stepExpeditionDay, stepExpeditionCall, stepExpedition, expeditionGoal, expeditionPrey, inRaid, raidShare, countKill, expChoices, expChoose, expLine } from './expedition.js';
 import { topoAfter, topoPlace, topoPlaces, stepTopo } from './toponym.js';
 import { taleLine, taleFix } from './tales.js';
@@ -45,7 +45,7 @@ const places = (s, out) => { topoPlaces(s, out); trailPlaces(s, out); return out
 export function installLife(s, chat = []) {
   for (const f of [avengeAfter, topoAfter]) add(remember.after, f);
   if (!s.taps.includes(lifeTap)) s.taps.push(lifeTap);
-  dares.mem = daresMem; daresMem.party = inRaid; odds.share = raidShare; stepReactions.shy = shyOf; doorLock.mem = lockMem; runStep.prey = preyOfStep; preyOfStep.more = expeditionPrey;
+  dares.mem = daresMem; daresMem.party = inRaid; odds.share = raidShare; stepReactions.shy = shyOf; mercyOf.blood = (s, by, who) => scarsOf(s, by).feud.some((f) => f[0] === who); doorLock.mem = lockMem; runStep.prey = preyOfStep; preyOfStep.more = expeditionPrey;
   for (const f of goals) add(chooseGoal.more, f);
   add(memoChoices.more, expChoices); add(memoChoices.more, apChoices); add(memoChoices.more.choose, expChoose); add(memoChoices.more.choose, apChoose);
   memLine.place = topoPlace; memLine.tale = taleLine; chatMem.fix = taleFix; knownPlaces.more = places; let ml = mindLine.more; while (ml && ml !== lineOf) ml = ml.prev; if (!ml) mindLine.more = lineOf; // au monde suivant, garder les phrases posées par-dessus (troc, patron, marché, eau, textile)

@@ -10,7 +10,7 @@ import { getNpc, setNpc } from './state.js';
 import { beastTemper } from './beast_mood.js';
 import { tameKind } from './fauna.js';
 import { lgdSheet } from './lgd_data.js';
-import { opener } from './initiative.js'; import { roomAt } from './interiors.js';
+import { opener } from './initiative.js'; import { roomAt } from './interiors.js'; import { breakWord } from './surrender.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, O = {}, E0 = Object.freeze({});
 export const SIDE = Object.freeze({ PARTY: 0, TOWN: 1, OUTLAW: 2, WILD: 3 });
@@ -51,7 +51,7 @@ export function joins(s, i) {
     if (tameKind(e) || (n.beastVar & 3) === 3 || f & (FL.ASLEEP | FL.FLEE) || e.calm > s.tick) return 0; // bétail, cerfs, dormeurs, fuyards, repus
     return e.grp === undefined || !!(s.th && s.th[i]) || beastTemper(s, i, n) === 2 ? 1 : 0; // craintive ou sur ses gardes : elle reste à l'écart
   }
-  if (n.faction !== 1 && !(f & FL.CIVIL)) return 1;
+  if (n.faction !== 1 && !(f & FL.CIVIL)) return e.calm > s.tick && !((e.prov | 0) > s.tick) ? 0 : 1; // payé, ou devant qui l'on a cédé : la trêve tient (surrender.js)
   if (isFeud(s, i)) return 1;
   if (joins.raid && joins.raid(s, i)) return f & FL.ASLEEP ? 0 : 2; // en expédition : il se bat, armé ou non (expedition.inRaid)
   return armed(n, e) && !(f & FL.ASLEEP) && n.hp > n.maxHp * REL.quit ? 2 : 0;
@@ -95,12 +95,27 @@ export function draft(s, i) {
 export function aggress(s, t, by = s.playerIdx) {
   if (t == null || t < 0 || t >= s.npcCount || inParty(s, t)) return false;
   if (!s.combat) opener(s, by, t); // il prend l'avance de l'agresseur ; t, s'il ne l'a pas vu venir, est pris sur le vif (initiative.js)
-  const n = getNpc(s, t, O); if (!(n.bitFlags & FL.BEAST) || !(n.bitFlags & FL.ALIVE)) return false;
+  const n = getNpc(s, t, O); if (!(n.bitFlags & FL.BEAST) || !(n.bitFlags & FL.ALIVE)) { if (n.bitFlags & FL.ALIVE) aggress.truce(s, by, t); return false; }
   const e = s.ext[t] || (s.ext[t] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
   e.prov = s.tick + REL.provT; if (n.bitFlags & (FL.ASLEEP | FL.FLEE)) setNpc(s, t, { bitFlags: n.bitFlags & ~(FL.ASLEEP | FL.FLEE) });
   if (s.combat) draft(s, t);
   return true;
 }
+
+// Rompre la trêve : on s'en prend à un homme calmé (rendu, payé, parti). Lui et sa bande à portée reprennent les armes, le vaincu qui
+// avait donné sa parole est un parjure (surrender.breakWord). Retourne combien reprennent les armes.
+aggress.truce = function (s, by, t) {
+  const e = s.ext[t], cb = s.combat, own = inParty(s, by), rose = !!(e && e.calm > s.tick); let k = 0;
+  if (own && cb && cb.out && cb.out.has(s.playerIdx)) for (let a = 0; a < cb.n; a++) if (inParty(s, cb.slots[a])) cb.out.delete(cb.slots[a]); // il reprend le combat, et les siens avec lui
+  if (rose && own) breakWord(s, s.playerIdx); if (!rose || inParty(s, t)) return 0;
+  const n = getNpc(s, t, B), x = n.gridX, y = n.gridY;
+  for (let i = 0; i < s.npcCount; i++) {
+    const g = s.ext[i]; if (i !== t && (!g || e.grp === undefined || g.grp !== e.grp || !(g.calm > s.tick) || g.follow || g.tamed)) continue;
+    const q = getNpc(s, i, B); if (Math.abs(q.gridX - x) > REL.see || Math.abs(q.gridY - y) > REL.see) continue;
+    g.calm = 0; k++; if (cb && cb.out) cb.out.delete(i);
+  }
+  return k;
+};
 
 // On s'en prend à l'habitant d : lui (s'il est armé, ou plus aguerri que le héros, ou force) et les gardes éveillés qui le voient
 // gardent rancune jusqu'à demain soir, rejoignent le combat en cours, et la prime du héros monte. Retourne le nombre de rancuniers.
@@ -130,6 +145,7 @@ provoke.more = null; // f(s, d) -> nombre de défenseurs en plus (fealty_tick l'
 export function noteAttack(s, a, d) {
   if (sideOf(s, a) !== SIDE.PARTY || a === d) return 0;
   const n = getNpc(s, d, O), cb = s.combat;
+  if (!(n.bitFlags & FL.BEAST)) aggress.truce(s, a, d); // lui et les siens reprennent les armes
   if (cb && cb.out && cb.out.delete(d) && s.ext[d]) s.ext[d].calm = 0; // frapper qui s'est rendu : il se défend de nouveau (restraint.js)
   if (n.bitFlags & FL.BEAST) { aggress(s, d); return 0; }
   const sd = sideOf(s, d, n); if (cb && sd === SIDE.OUTLAW) draft(s, d); // abattu de loin, il restait hors du combat et mourait sans jouer
@@ -138,12 +154,15 @@ export function noteAttack(s, a, d) {
 
 // Le combat continue-t-il ? Il faut, dans la bulle (rayon out autour du centre), un vivant de chaque bord (ennemis du héros / les autres).
 export function stillFighting(s, cb, out) {
-  let p = 0, h = 0; const me = Math.max(0, s.playerIdx);
+  const p = [], h = [], me = Math.max(0, s.playerIdx);
   for (let k = 0; k < cb.n; k++) {
     const i = cb.slots[k], n = getNpc(s, i, B);
     if (!(n.bitFlags & FL.ALIVE) || Math.abs(n.gridX - cb.cx) > out || Math.abs(n.gridY - cb.cy) > out || stillFighting.quit(cb, i)) continue;
-    if (i !== me && foes(s, me, i)) { if (!(n.bitFlags & FL.FLEE)) h++; } else p++; // un fuyard ne compte plus (combat_ai.routed)
+    if (i !== me && foes(s, me, i)) { if (!(n.bitFlags & FL.FLEE)) h.push(i); } else p.push(i); // un fuyard ne compte plus (combat_ai.routed)
   }
-  return p > 0 && h > 0;
+  return p.some((a) => h.some((b) => foes(s, a, b))); // des ennemis entre eux : le héros rendu, le garde rancunier et le garde neutre ne se battent pas (combat sans fin)
 }
 stillFighting.quit = (cb, i) => !!((cb.out && cb.out.has(i)) || (cb.ko && cb.ko[i] > cb.round)); // hors de combat : il a renoncé ou s'est rendu (cb.out), il est assommé (cb.ko, afflict.js)
+// a laisse-t-il t tranquille ? t gît assommé, ou s'est rendu et a l'a accepté (cb.nq : a lui a refusé la grâce, surrender.js).
+stillFighting.spared = (cb, a, t) => stillFighting.quit(cb, t) && !(cb.nq && cb.nq[a + '>' + t] && !(cb.ko && cb.ko[t] > cb.round));
+stillFighting.still = (cb, a, t) => stillFighting.quit(cb, a) || stillFighting.spared(cb, a, t); // pas de coup gratuit : l'un des deux a baissé les armes (combat_react.js)

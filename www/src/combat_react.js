@@ -8,7 +8,7 @@
 // État du combat dans s.combat.rx = { face, used, watch } par index d'être (les places de la bulle changent avec l'initiative).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { foes } from './relations.js';
+import { foes, stillFighting } from './relations.js';
 import { armOf, bodyTurn } from './combat_body.js';
 import { guarding, staggered, sight } from './combat_env.js';
 import { previewAction, execAction } from './combat.js';
@@ -77,7 +77,7 @@ export function leave(s, cb, idx, nx, ny, by = -1) {
     const r = cb.slots[k]; if (r === idx || r === by || R.used[r]) continue;
     const n = getNpc(s, r, B);
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.FLEE || cheb(n, x0, y0) !== 1 || cheb(n, nx, ny) <= 1) continue;
-    if (!foes(s, r, idx) || staggered(s, r) || guarding(s, r) || armOf(s, r, n).ammo) continue;
+    if (!foes(s, r, idx) || stillFighting.still(cb, r, idx) || staggered(s, r) || guarding(s, r) || armOf(s, r, n).ammo) continue; // on ne frappe pas dans le dos qui s'est rendu
     if (strike(s, cb, r, idx, 'opp') && !up(s, idx)) return false;
   }
   return true;
@@ -87,7 +87,7 @@ export function arrive(s, cb, idx) {
   const R = rx(cb);
   for (let k = 0; k < cb.n; k++) {
     const r = cb.slots[k]; if (r === idx || !R.watch[r] || R.used[r]) continue;
-    const n = getNpc(s, r, B); if (!(n.bitFlags & FL.ALIVE) || !foes(s, r, idx) || staggered(s, r)) continue;
+    const n = getNpc(s, r, B); if (!(n.bitFlags & FL.ALIVE) || !foes(s, r, idx) || stillFighting.still(cb, r, idx) || staggered(s, r)) continue;
     if (strike(s, cb, r, idx, 'watch') && !up(s, idx)) return false;
   }
   return !chemEnter(s, idx);
@@ -125,7 +125,7 @@ export function moveRisk(s, idx, steps) {
   for (const [x, y] of steps) {
     for (let k = 0; k < cb.n; k++) {
       const r = cb.slots[k]; if (r === idx || R.used[r] || seen[r]) continue;
-      const n = getNpc(s, r, B); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.FLEE || !foes(s, r, idx) || staggered(s, r)) continue;
+      const n = getNpc(s, r, B); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.FLEE || !foes(s, r, idx) || stillFighting.still(cb, r, idx) || staggered(s, r)) continue;
       const w = armOf(s, r, n), d1 = cheb(n, x, y);
       if (R.watch[r]) { if (w.ammo ? d1 <= w.range && sight(s, n.gridX, n.gridY, x, y, T).clear : d1 <= 1) { seen[r] = 1; out.watch++; } }
       else if (cheb(n, x0, y0) === 1 && d1 > 1 && !guarding(s, r) && !w.ammo) { seen[r] = 1; out.opp++; }
