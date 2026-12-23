@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // tools/map.mjs — Voir le monde sans navigateur (cœur pur sous Node, même genCell que le jeu).
-//   node tools/map.mjs find [texte] [--seed 7]       variantes de zone tirées par la graine, île PvP, fleuve (source, un point par bief, embouchure), puis bourgs et lieux (id, clé, nom,
+//   node tools/map.mjs find [texte] [--seed 7]       variantes de zone tirées par la graine, île PvP, fleuve (source, un point par bief, embouchure, ponts), puis bourgs et lieux (id, clé, nom,
 //                                                    zone, case, rayon) de CETTE graine : où téléporter une capture
 //   node tools/map.mjs town brumeval [--pad 6] [--seed 7]   plan ASCII d'un bourg (rues, maisons, portes des remparts, pièces, eau, arbres)
 //   node tools/map.mjs png out.png [--at 40,52] [--size 400] [--px 2] [--seed 7] [--biome]   carte en couleurs (PNG sans dépendance) ;
@@ -17,15 +17,15 @@ import { srcDir } from './lib/repo.mjs';
 const imp = (m) => import(pathToFileURL(srcDir() + '/' + m + '.js').href);
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const seed = +opt('--seed', 7) >>> 0; globalThis.ENCHANTIA_SEED = seed; // la graine fixe les bourgs : posée avant de charger le jeu
-const [grid, town, sites, rooms, bio, canon, isles, fl] = await Promise.all(['grid', 'settlement', 'settle_sites', 'interiors', 'biome', 'zone_canon', 'isles', 'fleuve'].map(imp));
+const [grid, town, sites, rooms, bio, canon, isles, fl, bridges] = await Promise.all(['grid', 'settlement', 'settle_sites', 'interiors', 'biome', 'zone_canon', 'isles', 'fleuve', 'bridge_plan'].map(imp));
 const c = grid.createChunkCache(seed, 64), cmd = argv[0];
 const places = [...town.SETTLEMENTS.map((t) => ({ ...t, what: 'bourg' })), ...sites.SITES.map((t) => ({ ...t, what: 'lieu' }))];
-const V = canon.variantOf, isle = isles.pvpOf(seed), river = fl.fleuveOf(seed), combo = `graine ${seed} : variantes ${V.combo(seed).join('')} (${V.index(seed)} sur 0 à 242) : ${V.combo(seed).map((v, i) => 'Z' + (i + 1) + ' ' + V.of(seed, i + 1).name).join(' · ')}`;
+const V = canon.variantOf, isle = isles.pvpOf(seed), river = fl.fleuveOf(seed), overs = () => bridges.bridgesOf().filter((b) => { const x = Math.round((b.x0 + b.x1) / 2), y = Math.round((b.y0 + b.y1) / 2), f = fl.fleuveAt(seed, x, y); return !b.quay && f.d < f.w; }).map((b) => Math.round((b.x0 + b.x1) / 2) + ',' + Math.round((b.y0 + b.y1) / 2)).join(' · ') || 'aucun', combo = `graine ${seed} : variantes ${V.combo(seed).join('')} (${V.index(seed)} sur 0 à 242) : ${V.combo(seed).map((v, i) => 'Z' + (i + 1) + ' ' + V.of(seed, i + 1).name).join(' · ')}`;
 const cell = (x, y) => { const v = grid.getCell(c, x, y); return { v, surf: v & 15, cover: (v >> 10) & 3, flags: (v >> 20) & 15 }; };
 
 if (cmd === 'find') {
   const q = (argv[1] && !argv[1].startsWith('--') ? argv[1] : '').toLowerCase();
-  console.log(combo + `\nîle PvP   centre ${isle.cx},${isle.cy}  rayon ${isle.r}  anneaux de ${isle.ring.toFixed(0)} cases (Z5 au centre, Z1 au rivage)\nfleuve    source ${river.src.x},${river.src.y}  embouchure ${river.mouth.x},${river.mouth.y}  ${Math.round(river.len)} cases ; biefs : ${fl.fleuveAt.zone.map((z, k) => { const q = river.pts[Math.min(river.pts.length - 1, Math.round((river.kt[k] + river.kt[k + 1]) / 2 * (river.pts.length - 1)))]; return 'Z' + z + ' ' + Math.round(q[0]) + ',' + Math.round(q[1]); }).join(' · ')}`);
+  console.log(combo + `\nîle PvP   centre ${isle.cx},${isle.cy}  rayon ${isle.r}  anneaux de ${isle.ring.toFixed(0)} cases (Z5 au centre, Z1 au rivage)\nfleuve    source ${river.src.x},${river.src.y}  embouchure ${river.mouth.x},${river.mouth.y}  ${Math.round(river.len)} cases ; biefs : ${fl.fleuveAt.zone.map((z, k) => { const q = river.pts[Math.min(river.pts.length - 1, Math.round((river.kt[k] + river.kt[k + 1]) / 2 * (river.pts.length - 1)))]; return 'Z' + z + ' ' + Math.round(q[0]) + ',' + Math.round(q[1]); }).join(' · ')} ; ponts ${overs()}`);
   for (const p of places) if (!q || (p.key + ' ' + p.name).toLowerCase().includes(q)) console.log(`${p.what.padEnd(5)} ${String(p.id).padStart(3)}  ${p.key.padEnd(12)} ${(p.name || '').padEnd(26)} Z${bio.zoneAt(seed, p.x, p.y)}  case ${p.x},${p.y}  rayon ${p.r}${p.kind ? '  ' + p.kind : ''}`);
 } else if (cmd === 'town') {
   const q = (argv[1] || '0').toLowerCase(), t = places.find((p) => String(p.id) === q || p.key === q || (p.name || '').toLowerCase() === q) || places.find((p) => (p.key + ' ' + p.name).toLowerCase().includes(q));

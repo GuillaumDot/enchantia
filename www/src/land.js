@@ -159,7 +159,8 @@ const SX = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7];
 // v variante (bruit lent, biome_var.variantOf) ; g bosquets (0..1, taches d'une dizaine de cases) ; landAt.pool : mares du marais.
 export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sans la pente (3 fois moins cher) : sondes de settle_land.js
   seed >>>= 0;
-  const zr = isle(seed, x, y), pv = PV, zf = Math.min(5.49, zr), ex = lite ? -1 : elev(seed, x + 1, y, zr, 0, pv).e, ey0 = lite ? -1 : elev(seed, x, y + 1, zr, 0, pv).e, g = elev(seed, x, y, zr, 0, pv), e = g.e, ey = lite ? e : ey0;
+  const fl = fleuveAt(seed, x, y, F), vale = fl.d < fl.w + fl.v, el = fl.d < 1e9 ? elev : raw; // loin du fleuve : une seule lecture pour les trois élévations
+  const zr = isle(seed, x, y), pv = PV, zf = Math.min(5.49, zr), ex = lite ? -1 : el(seed, x + 1, y, zr, 0, pv).e, ey0 = lite ? -1 : el(seed, x, y + 1, zr, 0, pv).e, g = el(seed, x, y, zr, 0, pv), e = g.e, ey = lite ? e : ey0;
   const s = lite ? 0 : cl((Math.abs(ex - e) + Math.abs(ey - e)) * 9);
   const lake = sm(0.3, 0.18, e), w = Math.max(g.bank, lake);
   const forestZ = P.fo, marshZ = P.ma, hi = P.hi; // pays de forêt, pays de marais, hautes terres : profil de la case (lu par elev juste au-dessus)
@@ -173,7 +174,7 @@ export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sa
     out.v = fbm(x + 57, y - 311, 110, seed ^ 0x6b1d, 2); out.g = vnoise(x, y, 13, seed ^ 0x960e) * 0.8 + vnoise(x, y, 5, seed ^ 0x3c1) * 0.2;
     if (zf > COAST - 0.32) Q.bs = 0.265 + out.v * 0.075 + Q.j * 0.4; else if (marshZ < 0.3) Q.bl = 0.222 + out.v * 0.03 + Q.j * 0.3;
   }
-  const rv = g.rv, gb = g.bank, vale = F.d < F.w + F.v; let b = pick(e, m, t, 0);
+  const rv = g.rv, gb = g.bank; let b = pick(e, m, t, 0);
   if (!lite && b === BIOME.SHORE && e >= Math.max(0.2, vale ? 0 : Q.bs) && !shoreNear(seed, x, y, zr, pv, vale ? 3 : 6)) { Q.dry = 1; b = pick(e, m, t, 0); } // cuvette, vallon sans eau, haut de la berge du fleuve : pas de grève à sec
   if (!lite) { rim(b, e, m, t); out.k = Q.k; out.nb = Q.nb; }
   let f = fbm(x, y, 22, seed ^ 0x3355, 3) * 0.75 + m * 0.35 - 0.1 + forestZ * 0.2;

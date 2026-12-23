@@ -105,7 +105,7 @@ function build(seed, G) {
 
 export function fleuveAt(seed, x, y, out = {}) {
   const f = (seed >>>= 0) === LS ? LF : fleuveOf(seed), cx = (x + HALF) >> CB, cy = (y + HALF) >> CB;
-  out.d = 1e9; out.w = out.t = out.k = out.e = out.v = out.s = 0;
+  if (out.d !== 1e9) { out.d = 1e9; out.w = out.t = out.k = out.e = out.v = out.s = 0; } // déjà « loin » : rien à réécrire
   if (cx < 0 || cy < 0 || cx >= N || cy >= N) return out;
   let o = f.at[cy * N + cx]; if (!o) return out;
   const L = f.list, X = f.X, Y = f.Y; let bd = FLEUVE.RANGE * FLEUVE.RANGE, bi = -1, bu = 0, bs = 0;
