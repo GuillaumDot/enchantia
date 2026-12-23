@@ -52,9 +52,9 @@ function bake(key, L, ao = 0.3) { // fusion + couleurs de sommets + occlusion ve
 const EMPTY = new THREE.BufferGeometry();
 function mesh(name, key, fill, ao, parent, x = 0, y = 0, z = 0) {
   const M = mats(), o = new THREE.Mesh(EMPTY, M[0]), put = (k, v) => Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true });
-  const cook = () => { let g = BAKED.get(key); if (!g) { const L = []; fill(L); g = bake(key, L, ao); } put('geometry', g); put('material', g.groups.length > 1 || g.groups[0].materialIndex ? [M[0], M[1]] : M[0]); };
+  const cook = () => { let g = BAKED.get(key); if (!g) { const L = []; fill(L); g = bake(key, L, ao); } o.raw = false; put('geometry', g); put('material', g.groups.length > 1 || g.groups[0].materialIndex ? [M[0], M[1]] : M[0]); };
   for (const k of ['geometry', 'material']) Object.defineProperty(o, k, { enumerable: true, configurable: true, get() { cook(); return o[k]; }, set(v) { cook(); o[k] = v; } });
-  o.name = name; o.position.set(x, y, z); parent.add(o); return o;
+  o.raw = true; o.name = name; o.position.set(x, y, z); parent.add(o); return o; // raw : pas encore cuite (le préchauffage de wake_view.js saute les lointaines)
 }
 
 const LONG = /^(robe|gown|habit)$/; // jusqu'aux pieds
