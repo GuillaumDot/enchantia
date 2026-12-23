@@ -56,7 +56,7 @@ export function vaultGo(s, i, p) {
   const U = up(s), max = breathOf(s, i), st = breathNow(s, i).st;
   setNpc(s, i, { gridX: p.tx, gridY: p.ty }); (U.vt || (U.vt = {}))[i] = s.tick + Math.max(4, Math.round(p.T * 10) - (p.run ? 5 : 8)); // le dernier pas compte dans sa cadence
   if (p.h > VLT.step) { if (max > 0) U.wind[i] = [Math.max(0, r1(st - p.cost)), s.tick]; trainClimb(s, i, p.h); }
-  const e = { t: 'vault', idx: i, from: [p.x0, p.y0], to: [p.tx, p.ty], x: p.x, y: p.y, m: p.mv, k: p.k, md: p.m, h: p.h, d: p.d, a: p.a, b: p.b, fall: p.fall, land: p.land, run: p.run, quiet: p.quiet, T: p.T, tick: s.tick };
+  const e = { t: 'vault', idx: i, from: [p.x0, p.y0], to: [p.tx, p.ty], x: p.x, y: p.y, m: p.mv, k: p.k, md: p.m, h: p.h, d: p.d, a: p.a, b: p.b, side: p.side || 0, fall: p.fall, land: p.land, run: p.run, quiet: p.quiet, T: p.T, tick: s.tick };
   s.events.push(e); const q = U.vq || (U.vq = []); q.push(e); if (q.length > 24) q.shift(); return p; // vq : pour l'image (vault_fx.js), jamais plus de 24
 }
 

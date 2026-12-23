@@ -14,13 +14,13 @@ export function vaultStep(app, p, d, wx, wy, run) {
   vaultGo(s, i, v); s.events.push({ t: 'move', idx: i, x: v.tx, y: v.ty, tick: s.tick }); stepVaultFx(app); return { x: v.tx, y: v.ty };
 }
 vaultStep.busy = (app) => { // il est encore au-dessus : le pas suivant attend que son corps ait fini
-  const s = app.state, i = s.playerIdx; if (!vaulting(s, i)) return false; const m = app.ctx && app.ctx.entityMeshes && app.ctx.entityMeshes.get(i + 1); if (!m || m.userData.vlt !== null) return true;
+  const s = app.state, i = s.playerIdx; if (!vaulting(s, i)) return false; stepVaultFx(app); const m = app.ctx && app.ctx.entityMeshes && app.ctx.entityMeshes.get(i + 1); if (!m || m.userData.vlt !== null) return true;
   delete s.up.vt[i]; return false;
 };
 
 // Trajet au tap : le chemin P (cases [x, y]) fait un long détour et la barrière est là : par-dessus.
 vaultStep.tour = (app, p, P, tap) => {
   const dx = tap.x - p.gridX, dy = tap.y - p.gridY, dist = Math.max(Math.abs(dx), Math.abs(dy)), n = P.length; if (dist < 2) return null;
-  const end = P[n - 1], miss = !n || end[0] !== tap.x || end[1] !== tap.y; if (!miss && n < dist + VUI.tour) return null;
+  const end = n ? P[n - 1] : null, gap = end ? Math.max(Math.abs(end[0] - tap.x), Math.abs(end[1] - tap.y)) : 9; if (gap <= 1 && n < dist + VUI.tour) return null; // un but plein (maison, puits) : le chemin s'arrête à côté (collide.pathTo), ce n'est pas un chemin manqué
   return vaultStep(app, p, { dx: Math.sign(dx), dy: Math.sign(dy) }, dx, dy, false);
 };
