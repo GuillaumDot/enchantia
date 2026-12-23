@@ -215,4 +215,4 @@ function answer(s, i, k) {
 npcChoose.roleOf = roleOf; npcChoose.greet = (s, i) => { const e = s.ext[i] || (s.ext[i] = {}); const t = faceGreet(s, i) || askGreet(s, i) || socialChoose.greet(s, i) || voiced(s, i, talkGreet(s, i), hash2D(i, s.day, 5)); if (e.op === undefined) e.op = 0; return t; }; // le témoin ou le lecteur de l'avis qui le reconnaît (witness_talk.js), puis renommée, foyer, justice ; sinon ce qu'il voit ou fait. On se parle : on se connaît désormais
 npcChoose.questLog = questLog; rsvChoose.run = npcChoose; rsvChoose.more = (s, i) => knackSay(s, i) + masterLine(s, i) + (npcChoose.whoMore ? npcChoose.whoMore(s, i) : ''); // la question reposée quand sa langue se délie
 npcChoose.questState = questState; // 0 rien, 1 à prendre, 2 en cours, 3 à rendre (marqueurs, dialogue)
-npcChoose.market = { shop, STOCK, sellPrice }; // les mêmes étals et les mêmes prix pour les habitants entre eux (mind_trade.js)
+npcChoose.market = { shop, STOCK, sellPrice, buyPrice }; // les mêmes étals et les mêmes prix pour les habitants entre eux (mind_trade.js)

@@ -15,10 +15,10 @@ import { personOf } from './npc_names.js';
 import { spareOf, shareOf, trader } from './barter_need.js';
 import { tipsOf } from './barter_tips.js';
 import { some, the, cry } from './barter_lines.js';
-import { whyNot, refuseLine, deaf, deafNews, deafHire, said } from './refuse.js';
+import { whyNot, refuseLine, deaf, deafNews, deafHire, said } from './refuse.js'; import { stockShop } from './economy.js';
 
 const N = {}, J = {};
-export const SPURN = Object.freeze({ again: 240, near: 4 }); // minutes entre deux refus de la même bouche ; cases d'où l'on répond à un crieur
+export const SPURN = Object.freeze({ again: 240, near: 4, gone: 3 }); // minutes entre deux refus de la même bouche ; cases d'où l'on répond à un crieur ; objets en trop qui partent par nuit
 const clock = (s) => s.day * 1440 + (s.minute | 0), pick = (L, h) => L[(h >>> 0) % L.length], cap = (t) => t[0].toUpperCase() + t.slice(1);
 const que = (nm) => (/^([AEIOUÉÈÊÎ]|Yv|Ys)/.test(nm) ? 'qu\'' : 'que ') + nm;
 const calm = (s, a, b) => { const T = transientOf(s), M = T.nw2 || (T.nw2 = new Map()), now = clock(s); if (now - (M.get(a) ?? -9999) < SPURN.again || now - (M.get(b) ?? -9999) < SPURN.again) return false; M.set(a, now); M.set(b, now); return true; };
@@ -57,6 +57,7 @@ const H = (s, i, k) => hash2D(i, k.length * 31 + (s.minute | 0), s.seed | 0) >>>
 const hero = {
   sell(s, i, k) { const why = whyNot(s, i, k, 'buy'); if (!why) return ''; said.no(s, i, k); s.events.push({ t: 'refuse', a: s.playerIdx, b: i, what: 'sale', k, why, tick: s.tick }); return refuseLine(s, i, k, why, H(s, i, k), 'buy'); },
   off: (s, i, k) => said(s, i, k),
+  clear(s, i, st) { const v = s.ext[i].inv; for (const k in v) if (v[k] >= whyNot.shelf(st, k) && !/^(arrow|bolt)$/.test(k)) { stockShop(s, i, { [k]: 2 }); if (v[k] >= whyNot.shelf(st, k)) v[k] -= SPURN.gone; } }, // chaque nuit, ce dont une échoppe déborde s'écoule : au bourg, sinon par les colporteurs ; elle en reprendra
   gift(s, i, L) { let no = ''; for (const k of L) { const why = whyNot(s, i, k, 'gift'); if (!why) return { k }; no = no || refuseLine(s, i, k, why, H(s, i, k)); } return { k: '', no }; }, // le premier présent qui lui plaît, sinon pourquoi pas
   hire(s, i, pay) { const why = deafHire(s, i, pay); return why ? refuseLine(s, i, '', why, H(s, i, 'hire')) : ''; }
 };

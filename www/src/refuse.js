@@ -44,7 +44,7 @@ export function whyNot(s, i, k, how = 'gift') {
   if (wantsOf(s, i).some((w) => !w.swap && meets(s, i, w, [[k, 1]]))) return null; // il en cherchait
   if (st && (how === 'buy' || (how === 'offer' && role === 'merchant'))) { // une échoppe : de quoi la garnir, pas plus
     if (role !== 'merchant' && !(k in st) && !(DEALS[role] && DEALS[role].test(k)) && !(armed(k) && role === 'smith') && !(isTool(k) && role === 'smith') && !(food(k) && role === 'farmer') && !(k === 'meat' && role === 'hunter')) return 'useless';
-    return have >= Math.max(REFUSE.shelf, (st[k] | 0) * 2) ? 'full' : null;
+    return have >= whyNot.shelf(st, k) ? 'full' : null;
   }
   const t = tradeOf(s, i, n, e), fond = affOf(s, i, s.playerIdx) >= REFUSE.fond && how === 'gift';
   if (isTool(k)) return TOOL[t] !== k ? 'useless' : have > 0 ? 'have' : null;
@@ -58,7 +58,7 @@ export function whyNot(s, i, k, how = 'gift') {
   if (how === 'gift') return null;
   return k === likeOf(s, i) || (hash2D(i, hashK(k), s.day) >>> 0) % REFUSE.luck === 0 ? null : 'idle'; // rien ne lui manque : de temps en temps il se laisse tenter
 }
-whyNot.more = [];
+whyNot.more = []; whyNot.shelf = (st, k) => Math.max(REFUSE.shelf, (st[k] | 0) * 2); // ce qu'une échoppe garde d'un objet, au plus
 // Ce que i a refusé aujourd'hui (le menu du héros le grise) : note, ou lecture sans raison.
 export const said = (s, i, what) => memo(s).has(i + '|' + what);
 said.no = (s, i, what) => { memo(s).add(i + '|' + what); return true; };

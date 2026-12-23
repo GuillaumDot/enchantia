@@ -87,7 +87,7 @@ function tidy(s) {
   const mk = npcChoose.market, z = {};
   s.ext.forEach((e, j) => {
     if (!e) return;
-    if (e.shopDay < s.day) { const r = npcChoose.roleOf(s, j), st = mk && mk.STOCK[r]; if (st && e.inv && e.town !== undefined) { for (const k in r === 'merchant' ? e.inv : st) z[k] = 0; stockShop(s, j, z); for (const k in z) { if (!(e.inv[k] > 0)) delete e.inv[k]; delete z[k]; } } delete e.shopDay; } // le marchand revend aussi au bourg ce qu'il a racheté
+    if (e.shopDay < s.day) { const r = npcChoose.roleOf(s, j), st = mk && mk.STOCK[r]; if (st && e.inv && e.town !== undefined) { for (const k in r === 'merchant' ? e.inv : st) z[k] = 0; stockShop(s, j, z); for (const k in z) { if (!(e.inv[k] > 0)) delete e.inv[k]; delete z[k]; } if (npcChoose.no) npcChoose.no.clear(s, j, st); } delete e.shopDay; } // le marchand revend aussi au bourg ce qu'il a racheté ; le trop-plein sans filière part avec les colporteurs (refuse_life.js)
     if (e.qNo < s.day) delete e.qNo; if (e.questDay < s.day) delete e.questDay;
     if (e.inv && !e.follow && j !== s.playerIdx) for (const h of HERBS) if (e.inv[h] > 0) { e.inv.herb = (e.inv.herb | 0) + e.inv[h]; delete e.inv[h]; } // pour un habitant, une simple herbe (l'herbier reste au héros)
   });

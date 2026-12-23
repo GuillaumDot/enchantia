@@ -46,16 +46,21 @@ function meshes(ctx, G, k, need) { // les maillages instanciés de k, assez gran
   G.im.set(k, M); return M;
 }
 
-function sync(ctx, s, p, G) {
+// Où l'étal est dessiné : sa place, ou en plein glissement quand on le pousse (gfx_heft) ; sa marchandise ne le devance pas.
+function where(ctx, ob, h) {
+  const hf = stepHeftGfx.H, t = hf.st(ctx).tw.find((q) => q.h === h); if (!t) return hf.spot(ctx, ob, h, ob.x, ob.y);
+  const k = t.k * t.k * (3 - 2 * t.k), mix = (a, b) => (a || 0) + ((b || 0) - (a || 0)) * k, w = t.a.map((v, i) => mix(v, t.b[i])); w.tx = mix(t.a.tx, t.b.tx); w.tz = mix(t.a.tz, t.b.tz); return w;
+}
+function sync(ctx, s, p, G, moving) {
   const S = [], hf = stepHeftGfx.H; let sig = '' + gearPack.rev;
   for (const o of stallsOf.all()) {
     if (Math.max(Math.abs(o.x - p.gridX), Math.abs(o.y - p.gridY)) > STAND.far) continue;
     const ob = objById(s, o.id), h = ob && hf.handle(ctx, ob); if (!h || h.gone) continue; const L = laidOut(s, o.id); if (!L.length) continue;
-    const x = ob.x, y = ob.y; sig += `|${o.id}:${x},${y}:${L.join(';')}`; S.push([o, ob, h, L, x, y]);
+    const w = moving ? where(ctx, ob, h) : null; sig += `|${o.id}:${w ? w.map((v) => v.toFixed(3)) : ob.x + ',' + ob.y}:${L.join(';')}`; S.push([o, L, w, ob, h]);
   }
   if (sig === G.sig) return false; G.sig = sig; const N = new Map(), put = (k, m) => { let a = N.get(k); if (!a) N.set(k, a = []); a.push(m); };
-  for (const [o, ob, h, L, x, y] of S) {
-    const w = hf.spot(ctx, ob, h, x, y); _w.compose(_p.set(w[0], w[1], w[2]), _q.setFromEuler(_e.set(w.tx || 0, o.rot, w.tz || 0, 'YXZ')), _s.set(1, 1, 1)); const g = layGoods(L, kindOf);
+  for (const [o, L, w0, ob, h] of S) {
+    const w = w0 || where(ctx, ob, h); _w.compose(_p.set(w[0], w[1], w[2]), _q.setFromEuler(_e.set(w.tx || 0, o.rot, w.tz || 0, 'YXZ')), _s.set(1, 1, 1)); const g = layGoods(L, kindOf);
     for (const [k, gx, gy, gz, a] of g.at) { const K = kindOf(k); put(k, new THREE.Matrix4().multiplyMatrices(_w, _m.compose(_p.set(gx, gy, gz), _q.setFromEuler(_e.set(0, a, 0, 'XYZ')), _s.setScalar(K.z))).multiply(_m.makeTranslation(K.ox, K.oy, K.oz))); }
     for (const [gx, gz, gw, gd] of g.trays) put('tray', new THREE.Matrix4().multiplyMatrices(_w, _m.compose(_p.set(gx, SHOW.top, gz), _q.identity(), _s.set(gw, 1, gd))));
   }
@@ -65,6 +70,6 @@ function sync(ctx, s, p, G) {
 }
 // Par image (render3d.renderFrame.world), après gfx_heft.
 export function stepStallGfx(ctx, s, p, dt) {
-  const G = ctx.stl || (ctx.stl = { im: new Map(), sig: '', t: 0 }); if ((G.t -= dt) > 0) return false; G.t = STAND.every; return sync(ctx, s, p, G);
+  const G = ctx.stl || (ctx.stl = { im: new Map(), sig: '', t: 0 }); const tw = stepHeftGfx.H.st(ctx).tw.length; if (((G.t -= dt) > 0 && !tw) || s.events.some((e) => e.t === 'obj_move')) return false; G.t = tw ? 0 : STAND.every; return sync(ctx, s, p, G, tw > 0); // un meuble glisse : à chaque image
 }
 stepStallGfx.stats = (ctx) => { let kinds = 0, items = 0; for (const M of ctx.stl ? ctx.stl.im.values() : []) if (M.n) { kinds++; items += M.n; } return { kinds, items }; };

@@ -2,7 +2,7 @@
 // règlent d'abord ce qu'ils se doivent, échangent ce que l'un a de trop et que l'autre cherche (barter.js), sinon se passent un tuyau
 // utile (barter_tips.js), sinon causent comme avant (npc_cross.js). L'aube distribue la part de chaque métier, le soir la range
 // (barter_day.js), et chacun va chez l'autre ou au marché de sa propre initiative (barter_goals.js).
-import { transientOf } from './climate.js';
+import { transientOf, worldOf } from './climate.js';
 import { stepEconomyDay, townOf } from './economy.js';
 import { chooseGoal } from './mind_goals.js';
 import { mindLine } from './mind.js';
@@ -41,7 +41,7 @@ export function stepBarter(s, clk) {
   for (let p = Math.max(now - 5, (T.bp ?? now) + 1); p <= now; p++) { // le sommeil du héros saute des heures d'un coup : ce qui a été sauté se rattrape, dans l'ordre
     if (p % 3 === 2) stowEvening(s); else if (p % 3 === 0) { stepLoansDay(s); const M = last(s), t0 = s.day * 1440; for (const [k, t] of M) if (t0 - t > 1440) M.delete(k); }
   }
-  if (T.bp === undefined && s.day === 1 && s.minute < 9 * 60 && !T.due) for (const id of stallsOf.towns()) { const t = townOf(s, id); if (t) setAside(s, id, t); } // premier matin du monde : les gens ont déjà leur part de la veille
+  if (T.bp === undefined && s.day === 1 && s.minute < 9 * 60 && !T.due && !worldOf(s).pt) { worldOf(s).pt = 1; for (const id of stallsOf.towns()) { const t = townOf(s, id); if (t) setAside(s, id, t); } } // premier matin du monde : les gens ont déjà leur part de la veille (w.pt : une fois, même si la partie est reprise)
   T.bp = now; if (now % 3 === 1 && T.due && T.due.length) c = handOut(s); // dès l'aube, ou plus tard si la nuit du bourg se rattrape au réveil
   return c;
 }

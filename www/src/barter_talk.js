@@ -33,12 +33,14 @@ export function heroSpare(s) {
   return out.sort((a, b) => worth(s, s.playerIdx, b[0]) - worth(s, s.playerIdx, a[0]));
 }
 const buyAt = (s, i, k, n = 1) => Math.max(1, Math.round(askPrice(s, i, s.playerIdx, k, n) * socialChoose.price(s, i))); // l'accueil du bourg compte
-const sellAt = (s, i, k, w = 0, n = 1) => Math.max(1, Math.round(worth(s, i, k) * haggle(s, i, s.playerIdx) * (0.85 + affOf(s, i, s.playerIdx) / 500 + w / 400) * n));
+const shopOf = (s, i) => !!npcChoose.market.STOCK[npcRole(getNpc(s, i, N), s.ext[i])]; // un marchand, une échoppe : ses prix à lui
+const sellAt = (s, i, k, w = 0, n = 1) => { const v = Math.max(1, Math.round(worth(s, i, k) * haggle(s, i, s.playerIdx) * (0.85 + affOf(s, i, s.playerIdx) / 500 + w / 400) * n)); return shopOf(s, i) ? Math.min(v, npcChoose.market.buyPrice(s, i, k) * n) : v; }; // jamais plus que ce qu'il en demande lui-même
+const pitchAt = (s, i, k) => (shopOf(s, i) ? npcChoose.market.sellPrice(s, i, k) : sellAt(s, i, k)); // ce qu'il n'a pas demandé : au prix où une échoppe rachète
 const canLend = (s, x, y) => affOf(s, x, y) >= BARTER.friend && ((s.ext[y] || {}).ln || []).length < BARTER.loans && !(dealOf.trust && !dealOf.trust(s, x, y));
 
 // Les affaires possibles là, tout de suite : [{ k, label, off? }] (trocs, dons, prêts, achats, ventes).
 function offers(s, i) {
-  const me = s.playerIdx, L = spareOf(s, i), W = wantsOf(s, i).filter((w) => !w.swap), mine = heroSpare(s), out = [], shop = !!npcChoose.market.STOCK[npcRole(getNpc(s, i, N), s.ext[i])];
+  const me = s.playerIdx, L = spareOf(s, i), W = wantsOf(s, i).filter((w) => !w.swap), mine = heroSpare(s), out = [], shop = shopOf(s, i);
   let c = 0; for (const [k, q] of L) {
     if (c >= MOST || isTool(k)) continue;
     for (const w of [...W, ANY]) {
@@ -56,7 +58,7 @@ function offers(s, i) {
   return out;
 }
 // Ce que le héros lui propose sans qu'il l'ait demandé : à lui d'en vouloir ou non (refuse.js) ; ce qu'il a refusé reste grisé jusqu'au soir.
-const PITCH = 6, pitch = (s, i) => heroSpare(s).slice(0, PITCH).map(([k]) => { const no = said(s, i, k), p = sellAt(s, i, k); return { k: 'bt:o:' + k, label: `${cap(count(k))} — ${no ? 'non merci' : p + ' c'}`, off: no || purse(s, i) < p }; });
+const PITCH = 6, pitch = (s, i) => heroSpare(s).slice(0, PITCH).map(([k]) => { const no = said(s, i, k), p = pitchAt(s, i, k); return { k: 'bt:o:' + k, label: `${cap(count(k))} — ${no ? 'non merci' : p + ' c'}`, off: no || purse(s, i) < p }; });
 // Les choix du dialogue avec i : à la racine (demander, rendre, réclamer), ou les affaires (mode 'barter').
 export function barterChoices(s, i, mode = 'root') {
   const me = s.playerIdx; if (me < 0) return NONE;
@@ -93,9 +95,9 @@ const YES = ['Marché conclu.', 'Tope là.', 'Affaire faite.', 'Ça me va.'];
 const warm = (s, i, d) => { const e = s.ext[i]; e.op = Math.max(-100, Math.min(100, (e.op | 0) + d)); };
 
 function propose(s, i, k, h, say) { // il prend, au prix du voisin, ou il dit pourquoi pas
-  const me = s.playerIdx, p = sellAt(s, i, k), hot = socialChoose.hot(s, i, k); if (hot) return { text: hot, mode: 'root' };
+  const me = s.playerIdx, p = pitchAt(s, i, k), how = shopOf(s, i) ? 'buy' : 'offer', hot = socialChoose.hot(s, i, k); if (hot) return { text: hot, mode: 'root' };
   if (!heroSpare(s).some((x) => x[0] === k) || purse(s, i) < p) return say('Plus maintenant, non.', 'pitch');
-  const why = said(s, i, k) ? 'idle' : whyNot(s, i, k, 'offer'); if (why) { said.no(s, i, k); s.events.push({ t: 'refuse', a: me, b: i, what: 'offer', k, why, tick: s.tick }); return say(refuseLine(s, i, k, why, h, 'offer'), 'pitch'); }
+  const why = said(s, i, k) ? 'idle' : whyNot(s, i, k, how); if (why) { said.no(s, i, k); s.events.push({ t: 'refuse', a: me, b: i, what: 'offer', k, why, tick: s.tick }); return say(refuseLine(s, i, k, why, h, how), 'pitch'); }
   doDeal(s, { v: 'sell', x: me, y: i, k, n: 1, c: p, w: 0 }); knackUse(s, me, 'haggle', KN.pts.trade); return say(`Va pour ${coins(p)}. ${YES[h % YES.length]}`, 'pitch');
 }
 // Réponse au choix k ('bt:…'), ou null si ce n'est pas un choix d'ici.
