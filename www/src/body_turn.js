@@ -2,7 +2,7 @@
 // Un habitant ou une recrue hors combat, hors fuite : le corps tourne à vitesse bornée, part et finit amorti (plus de demi-tour en
 // 0,3 s) ; il marche là où son corps regarde, donc sans pas de travers ; il prend son élan et freine en douceur, mais ne freine qu'à la
 // vraie arrivée, jamais à chaque case ; pour moins d'un pas il recule ou se décale en gardant son cap. Lu par loco.stepLocomotion.
-// Le héros, le combat, la fuite, les bêtes, la grimpe et qui pousse un objet gardent la réponse vive d'avant (calmOf : 0).
+// Une bête aussi, selon sa masse (beast_step.beastGait). Le héros, le combat, la fuite, la grimpe et qui pousse un objet gardent la réponse vive d'avant (calmOf : 0).
 import { turnRate } from './gait.js';
 
 export const TURN = Object.freeze({
@@ -15,7 +15,7 @@ const HASTE = /^(flee|fear|chase|engage)$/;
 
 // 0 : réponse vive ; 1 : il court (rotation bornée seulement) ; 2 : il marche ou se tient là (élan et frein doux aussi).
 export function calmOf(u, mv) {
-  const G = u.gait; if (!G || !(G.wa > 0) || u.beast || u.fight || u.faceLock || u.stg || u.push > 0 || (u.spot && u.tote && !(u.itS && u.itS.tote === u.tote)) || HASTE.test(u.mood || '')) return 0;
+  const G = u.gait; if (!G || !(G.wa > 0) || (u.beast && !G.beast) || u.fight || u.faceLock || u.stg || u.push > 0 || (u.spot && u.tote && !(u.itS && u.itS.tote === u.tote)) || HASTE.test(u.mood || '')) return 0;
   return (u.pace || mv.iv || 1.2) < TURN.jog ? 1 : 2;
 }
 
@@ -33,7 +33,7 @@ export function paceTo(G, mv, dist, going, t) {
 
 // Angle tourné pendant dt (rad) vers un écart dy : vitesse bornée, départ et fin amortis ; mv.tw : la vitesse de rotation tenue.
 export function turnStep(G, mv, dy, sp, dt, calm) {
-  const top = Math.min(calm === 1 ? TURN.run : TURN.max, turnRate(G, sp)), w = Math.max(-top, Math.min(top, dy * TURN.k)), a = TURN.acc * dt, w0 = mv.tw || 0;
+  const top = Math.min(G.yaw || (calm === 1 ? TURN.run : TURN.max), turnRate(G, sp)), w = Math.max(-top, Math.min(top, dy * TURN.k)), a = TURN.acc * dt, w0 = mv.tw || 0;
   mv.tw = Math.abs(w) < Math.abs(w0) && w * w0 >= 0 ? w : w0 + Math.max(-a, Math.min(a, w - w0));
   const t = mv.tw * dt; return Math.abs(t) > Math.abs(dy) && t * dy > 0 ? dy : t;
 }

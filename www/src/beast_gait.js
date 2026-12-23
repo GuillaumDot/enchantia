@@ -8,11 +8,11 @@
 // ramasse) ; u.pull : attelée (cart_rig.js), elle tire, encolure basse et genoux hauts. 0 allocation par image.
 import { ANIM_HOOKS } from './anim_blend.js';
 import { BGAIT, BPH, gaitMix, legAt, gaitRate, clampHip, clampKnee } from './beast_phase.js'; // allures sans cassure, bornes du rig
+import { strideOf, gaitWant, dutyOf } from './beast_step.js'; // foulée et allure selon la taille ; les pattes posées sur le sol : beast_paws.js (beastLast)
 import { MOBP, strikeLen, strikePose } from './mob_pose.js'; // attaques en trois temps propres à l'anatomie
 
 const TAU = Math.PI * 2;
 const HAS = /^(idle|walk|limp|limp_injured|attack.*|hit|flinch.*|die|death.*|sleep_curled|wake|graze|rest|cast.*|pet|feed|drink|startle|threat)$/;
-const STRIDE = [2.1, 2.9, 3.8]; // longueur d'un cycle complet, en hauteurs de hanche
 // Caractère : head = port de tête au repos (+ bas), sway = roulis d'épaules, nod = hochement au pas, wag = queue, atk = style d'attaque, sit = s'assoit à l'arrêt
 const DEF = { head: 0, sway: 0.02, nod: 1, wag: 1, atk: 'bite', sit: 0, watch: 0.3 };
 export const SPECIES = {
@@ -48,7 +48,7 @@ export function makeDriver(P, info) {
     else if (name === 'drink') R.drD = 3 + 3 * ((Math.imul(((mesh && mesh.userData.entityId) | 0) * 7 + (R.nd = (R.nd | 0) + 1), 0x9e3779b1) >>> 0) % 1000) / 1000; // boit 3 à 6 s
   };
   R.rest = rest;
-  R.update = (dt, mesh) => { const d = R.hs > 0 ? (R.hs -= dt, 0) : dt; step(R, rest, d, mesh); if (ANIM_HOOKS.beastPost) ANIM_HOOKS.beastPost(R, d, mesh); }; // R.hs : arrêt sur l'impact ; retouches : alerte, brouter, fuite, bond, menace (beast_acts…)
+  R.update = (dt, mesh) => { const d = R.hs > 0 ? (R.hs -= dt, 0) : dt; step(R, rest, d, mesh); if (ANIM_HOOKS.beastPost) ANIM_HOOKS.beastPost(R, d, mesh); if (ANIM_HOOKS.beastLast) ANIM_HOOKS.beastLast(R, d, mesh); }; // R.hs : arrêt sur l'impact ; retouches : alerte, brouter, fuite, bond, menace (beast_acts…)
   return R;
 }
 
@@ -59,12 +59,11 @@ function step(R, rest, dt, mesh) {
   R.t += dt; R.actT += dt;
   if (R.sd === undefined) { R.sd = u.entityId | 0; R.ph = (Math.imul(R.sd + 0x9e37, 0x85ebca6b) >>> 0) % 1000 / 1000; } // phase de pas propre à chaque bête : un troupeau ne marche jamais au pas
   const seed = (u.entityId | 0) % 97, t = R.t + seed, k = Math.min(1, dt * 5);
-  // allure : poids pas/trot/galop selon la vitesse relative à la hauteur de hanche (seuils doux) ; en fuite, elle bondit (galop) dès 4 m/s
-  const rel = spd * (u.mood === 'flee' ? 1.6 : 1) / Math.max(0.2, L), want = R.want, tr = sm(2.0, 3.2, rel), g2 = sm(5.2, 6.6, rel) * (S.gal === undefined ? 1 : S.gal); // la vache ne galope guère
-  want[0] = 1 - tr; want[1] = tr * (1 - g2); want[2] = tr * g2;
+  // allure : poids pas/trot/galop selon la vitesse rapportée à la taille (beast_step : nombre de Froude) ; en fuite, elle bondit (galop) plus tôt ; la vache ne galope guère
+  const want = gaitWant(spd, Math.max(0.2, L), u.mood === 'flee', S.gal === undefined ? 1 : S.gal, R.want);
   const gk = gaitRate(want[1] + 2 * want[2], R.gw[1] + 2 * R.gw[2], dt); // on monte d'allure vite, on freine en 0,6 s
   for (let i = 0; i < 3; i++) R.gw[i] += (want[i] - R.gw[i]) * gk;
-  const gs = R.gw[0] + R.gw[1] + R.gw[2] || 1, stride = L * (R.gw[0] * STRIDE[0] + R.gw[1] * STRIDE[1] + R.gw[2] * STRIDE[2]) / gs;
+  const gs = R.gw[0] + R.gw[1] + R.gw[2] || 1, stride = R.stride = strideOf(spd, L); R.back = sv < 0;
   // tourne sur place : les pattes piétinent au lieu de pivoter d'un bloc
   const yawRate = Number.isFinite(R.yaw0) && dt > 0 ? wrap(mesh.rotation.y - R.yaw0) / dt : 0; R.yaw0 = mesh.rotation.y;
   R.shuf += ((spd < 0.3 ? sm(0.5, 2.5, Math.abs(yawRate)) : 0) - R.shuf) * k;
@@ -104,13 +103,14 @@ function step(R, rest, dt, mesh) {
   const flin = hit >= 0 ? Math.sin(hit * Math.PI) : 0, bounce = m[5] * Math.abs(Math.sin(t * 5.2)) * (0.4 + 0.6 * still);
   // pattes
   const up = (1 - R.lie) * (1 - R.dead), act = R.amp * up;
-  let stepNow = false, air = 1;
+  let stepNow = false, air = 1; R.pawW = up * (1 - R.sit) * (1 - sm(0.02, 0.12, rear)) * (1 - sm(0.25, 0.6, m[5] * still)); // les pattes tiennent au sol, sauf couchée, assise, cabrée ou qui sautille
   for (let i = 0; i < P.legs.length; i++) {
-    const l = P.legs[i], G = legAt(R.ph, gaitMix(R.gw, i, MX), LG); air *= 1 - G.st; // une seule phase par patte, l'allure glisse d'un patron à l'autre
-    let hip = clampHip(G.h * act * (1 - m[0] * 0.3)), knee = clampKnee(G.k * act * (1 + m[0] * 0.5 + pull * 0.4)); // traque : petits pas, pattes fléchies ; attelée : genoux hauts
+    const l = P.legs[i], G = legAt(R.ph, gaitMix(R.gw, i, MX), LG), fit = spd > 0.1 ? Math.min(1.5, Math.asin(Math.min(0.72, dutyOf(MX.duty, stride, L) * stride / (2 * L))) / MX.amp) : 1; air *= 1 - G.st; // une seule phase par patte, l'allure glisse d'un patron à l'autre
+    let hip = clampHip(G.h * act * fit * (1 - m[0] * 0.3)), knee = clampKnee(G.k * act * (1 + m[0] * 0.5 + pull * 0.4)); // traque : petits pas, pattes fléchies ; attelée : genoux hauts
     if (i === 0) { const ps = R.ph < 0.5 ? 0 : 1; if (ps !== R.stepPh) { R.stepPh = ps; stepNow = act > 0.3 && spd > 0.3; } }
     knee *= l.front ? 1 : -0.8; // marche : genou antérieur vers l'arrière, jarret postérieur vers l'avant
     const bend = (m[0] * 0.5 + crouch + buckle * 0.9 + (l.front ? wake * 0.2 + drink * 0.3 : R.sit * 1.5)) * up; // ventre à terre, pattes qui cèdent, assis
+    const bw = (m[0] * 0.5 + crouch + buckle * 0.9 + (l.front ? drink * 0.3 : 0)) * up; l.gh = hip * up - bw * (l.front ? 0.45 : 0.5); l.gk = knee * up + bw * (l.front ? 0.9 : 1.05); // la pose de marche seule : beast_paws y compare la pose finie
     // couché : antérieurs allongés devant, postérieurs repliés sous le corps ; mort : pattes raides
     const lieH = l.front ? -1.35 : -1.1, lieK = l.front ? 0.2 : 1.9;
     hip = hip * up + lieH * R.lie * (1 - R.dead) + (l.front ? -0.25 : 0.25) * R.dead + (l.front ? -bend * 0.45 - wake * 0.55 + R.sit * 0.36 : -bend * 0.5 + rear * MOBP.rearP) * up; // dressé : les postérieurs restent d'aplomb

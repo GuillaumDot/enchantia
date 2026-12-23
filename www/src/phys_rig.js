@@ -19,7 +19,7 @@ const LEGS = [['UpperLeg_L', 'LowerLeg_L', 'Foot_L'], ['UpperLeg_R', 'LowerLeg_R
 const TORSO = ['Hips', 'Spine', 'Chest', 'Neck', 'Head'], NAMES = TORSO.concat(...LEGS, ...ARMS);
 const PART = { Hips: 'lo', Spine: 'lo', Chest: 'to', Neck: 'to', Head: 'to' }; for (const n of [].concat(...LEGS)) PART[n] = 'lo'; for (const n of ARMS[0]) PART[n] = 'al'; for (const n of ARMS[1]) PART[n] = 'ar';
 const MOOD = { fear: [0.3, 0.1], mourn: [0.12, 0.3], hurt: [0.2, 0.12], cold: [0.2, 0.06], engage: [0.08, 0.04], alert: [-0.05, -0.06] }; // [voûté, penché] : comme human_pose
-export const PRIG = Object.freeze({ rate: 5, hipW: 32, slope: 0.6 }); // poids qui passent du clip à la physique (1/s) ; ressort du bassin (sans rebond : il n'efface que les cassures) ; part de la pente prise par le pied
+export const PRIG = Object.freeze({ rate: 5, hipW: 32, slope: 0.9 }); // poids qui passent du clip à la physique (1/s) ; ressort du bassin (sans rebond : il n'efface que les cassures) ; part de la pente prise par le pied
 const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), vL = new THREE.Vector3(), vF = new THREE.Vector3(), vT = new THREE.Vector3(), vP = new THREE.Vector3(), vA = new THREE.Vector3(), vB = new THREE.Vector3();
 const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qS = new THREE.Quaternion(), qM = new THREE.Quaternion(), HP = new THREE.Vector3(), W = {}, TI = {}, TO = {};
 const TAU = Math.PI * 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);

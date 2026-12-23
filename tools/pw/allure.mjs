@@ -24,7 +24,7 @@ const record = async ({ kinds, trace }) => {
     if (u.beast) { const P = R.P; if (!P || !P.legs || P.legs.length < 4 || !P.legs[0].knee) return null; const B = [P.root, P.spine, P.head, P.tail, ...P.legs.flatMap((l) => [l.hip, l.knee])].filter(Boolean); return { key: P, B, N: B.map((o) => o.name), F: P.legs.map((l) => l.knee), tip: null }; }
     const K = R.lods && R.lods[R.cur]; if (!K) return null; const B = HB.map((n) => K.root.getObjectByName(n)); if (!B.every(Boolean)) return null; return { key: K, B, N: HB, F: [B[13], B[14]], tip: 0 };
   };
-  const tips = (r, R, m) => { // bout de patte au repos, dans le repère du genou (canon) : le point de la patte posé au sol quand rien ne bouge
+  const tips = (r, R, m) => { if (R.info.paw) { const g = (o) => (R.rest.get(o) || o.position); r.tip = R.P.legs.map((l, i) => { const w = R.info.paw[i], q = [g(R.P.root), g(R.P.spine), g(l.hip), g(l.knee)]; return new THREE.Vector3(w[0] - q.reduce((a, o) => a + o.x, 0), w[1] - q.reduce((a, o) => a + o.y, 0), w[2] - q.reduce((a, o) => a + o.z, 0)); }); return; } // bout de patte au repos, dans le repère du genou (canon) : le point de la patte posé au sol quand rien ne bouge
     const s = m.scale.y || 1; r.tip = R.P.legs.map((l) => { let o = l.knee, y = 0, z = 0; const rs = R.rest; while (o && o !== m) { const p = (rs && rs.get(o)) || o.position; y += p.y * 1; z += p.z; o = o.parent; if (o && o.name === 'GlbBeast') break; } return -y; });
   };
   const frame = () => {
@@ -36,13 +36,13 @@ const record = async ({ kinds, trace }) => {
       const q = E.b[i] || (E.b[i] = { ok: 0 }); if (!q.r || q.r.key !== (u.beast ? u.rig.P : u.rig.lods[u.rig.cur])) { q.r = rigOf(m, u); q.ok = 0; if (q.r && u.beast) tips(q.r, u.rig, m); } const r = q.r; if (!r) continue;
       const A = E.fam[fam] || (E.fam[fam] = blank()), d = Math.hypot(m.position.x - fx, m.position.z - fz), band = d < 15 ? 0 : d < 22 ? 1 : 2, p = m.position;
       if (!q.ok) { q.ok = 1; q.Q = r.B.map((b) => b.quaternion.clone()); q.w = r.B.map(() => new THREE.Vector3()); q.x = p.x; q.z = p.z; q.y = m.rotation.y; q.f = r.F.map(() => [NaN, 0, 0]); q.st = 0; q.id = 0; q.v = 0; q.k2 = 0; q.vh = []; continue; }
-      const v = Math.hypot(p.x - q.x, p.z - q.z) / dt, yr = wrap(m.rotation.y - q.y) / dt; if (v > 12) { q.ok = 0; continue; } q.x = p.x; q.z = p.z; q.y = m.rotation.y; q.v += (v - q.v) * Math.min(1, dt * 12); A.t += dt; A.n++;
+      const v = Math.hypot(p.x - q.x, p.z - q.z) / dt, yr = wrap(m.rotation.y - q.y) / dt; if (v > 12) { q.ok = 0; continue; } q.x = p.x; q.z = p.z; q.y = m.rotation.y; q.v += (v - q.v) * Math.min(1, dt * 12); A.t += dt; A.n++; if (band === 0) A.t0 = (A.t0 || 0) + dt;
       let mx = 0, pop = 0, who = ''; const qd = new THREE.Quaternion(), w = new THREE.Vector3();
       for (let k = 0; k < r.B.length; k++) { // vitesse de rotation de chaque os, et son saut par rapport à l'image d'avant
         qd.copy(q.Q[k]).invert().multiply(r.B[k].quaternion); if (qd.w < 0) { qd.x *= -1; qd.y *= -1; qd.z *= -1; qd.w *= -1; } const a = 2 * Math.acos(Math.min(1, qd.w)), l = Math.hypot(qd.x, qd.y, qd.z) || 1; w.set(qd.x / l * a / dt, qd.y / l * a / dt, qd.z / l * a / dt);
         mx = Math.max(mx, w.length()); const j = w.distanceTo(q.w[k]) * dt; if (j > 0.14 && j > pop) { pop = j; who = r.N[k]; } q.w[k].copy(w); q.Q[k].copy(r.B[k].quaternion);
       }
-      if (q.ok++ > 2 && pop && q.t0 !== E.last - 1) { A.pop++; const act = u.beast ? u.rig.act + (u.mood ? '/' + u.mood : '') : (u.rig.fu || '-') + '+' + (u.rig.lo || '-'); const kk = who.replace(/[_\d].*/, '') + ' ' + act; A.pops[kk] = (A.pops[kk] || 0) + 1; } if (pop) q.t0 = E.last;
+      if (q.ok++ > 2 && pop && band === 0 && q.t0 !== E.last - 1) { A.pop++; const act = u.beast ? u.rig.act + (u.mood ? '/' + u.mood : '') : (u.rig.fu || '-') + '+' + (u.rig.lo || '-'); const kk = who.replace(/[_\d].*/, '') + ' ' + act; A.pops[kk] = (A.pops[kk] || 0) + 1; } if (pop) q.t0 = E.last;
       const moving = q.v > 0.35 && !u.seat; if (moving) { A.mov += dt; A.movBy[band] += dt; q.gl = mx < 0.03 ? (q.gl || 0) + dt : 0; if (q.gl > 0.11) A.glide[band] += dt; }
       if (!moving && !u.seat && band === 0) { A.idle += dt; q.id = mx < 0.02 ? q.id + dt : 0; if (q.id > 1) A.frozen += dt; }
       if (band === 0) { // pieds : glissade du pied d'appui, enfoncement, pattes en l'air
@@ -50,7 +50,7 @@ const record = async ({ kinds, trace }) => {
         if (!up) { for (let k = 0; k < r.F.length; k++) {
           const f = q.f[k], D = !u.beast && r.key.phys && r.key.phys.D, g0 = m.rotation.y; // semelle d'un homme : talon, plante, pointe ; le plus bas des trois compte
           if (D) { const P = f[7] || (f[7] = [[-0.08, 0], [0.145, 0], [0.172, 0]].map(([z]) => ({ l: new THREE.Vector3(0, -D.ank, z * D.leg / 0.84).applyQuaternion(D.qf[k].clone().invert()).multiplyScalar(1 / D.sc), x: NaN, z: 0 }))); let b = null; for (const o of P) { V.copy(o.l); r.F[k].localToWorld(V); o.h = V.y - L.groundSmooth(ctx.hmap, V.x, V.z); o.v = Number.isFinite(o.x) ? Math.hypot(V.x - o.x, V.z - o.z) / dt : 0; o.a = Number.isFinite(o.x) ? ((V.x - o.x) * Math.sin(g0) + (V.z - o.z) * Math.cos(g0)) / dt : 0; o.x = V.x; o.z = V.z; if (!b || o.h < b.h) b = o; } f[0] = 1; f[4] = b.v; f[5] = b.h; f[6] = b.a; hs.push(b.h); low = Math.min(low, b.h); continue; }
-          if (u.beast) V.set(0, r.tip[k], 0); else V.set(0, 0, 0); r.F[k].localToWorld(V); const g = L.groundSmooth(ctx.hmap, V.x, V.z), h = V.y - g; if (!u.beast) f[3] = Math.min(f[3] ?? 9, h + 1e-9), f[3] += dt * 0.02;
+          if (u.beast) { if (r.tip[k].isVector3) V.copy(r.tip[k]); else V.set(0, r.tip[k], 0); } else V.set(0, 0, 0); r.F[k].localToWorld(V); const g = L.groundSmooth(ctx.hmap, V.x, V.z), h = V.y - g; if (!u.beast) f[3] = Math.min(f[3] ?? 9, h + 1e-9), f[3] += dt * 0.02;
           const base = u.beast ? 0 : f[3], hh = h - base; hs.push(hh); low = Math.min(low, hh); const vf = Number.isFinite(f[0]) ? Math.hypot(V.x - f[0], V.z - f[1]) / dt : 0; f[6] = Number.isFinite(f[0]) ? ((V.x - f[0]) * Math.sin(m.rotation.y) + (V.z - f[1]) * Math.cos(m.rotation.y)) / dt : 0; f[0] = V.x; f[1] = V.z; f[4] = vf; f[5] = hh;
         }
         const nb = Math.min(...r.F.map((_, k) => q.f[k][5])); for (let k = 0; k < r.F.length; k++) { const f = q.f[k]; if ((u.beast || f[7]) && f[5] < -0.03) A.sink += dt / r.F.length; }
@@ -72,7 +72,7 @@ const pc = (a, b) => (b > 0.05 ? (100 * a / b).toFixed(1) + ' %' : '–'), med =
 function say(tag, fam) {
   console.log(`\n${tag}\n  famille     êtres·s  pied qui glisse (pas / course)  dans le sol  en l'air  avance figé (<15 / 15-22 / >22 m)   figé debout  os qui sautent/min  pivote en glissant  départ / arrêt (méd. s)  virage max°/s  même geste`);
   for (const [k, A] of Object.entries(fam).sort((a, b) => b[1].t - a[1].t)) {
-    console.log('  ' + [k.padEnd(10), A.t.toFixed(0).padStart(7), (pc(A.slide, A.slideT) + ' / ' + pc(A.run, A.runT)).padStart(24), pc(A.sink, A.footN).padStart(16), pc(A.hang, A.footN).padStart(9), ('    ' + A.glide.map((g, i) => pc(g, A.movBy[i])).join(' / ')).padEnd(38), pc(A.frozen, A.idle).padStart(9), (A.pop / (A.t / 60)).toFixed(1).padStart(12), pc(A.pivSlide, A.piv).padStart(20), `${med(A.start).toFixed(2)} (${A.start.length}) / ${med(A.stop).toFixed(2)} (${A.stop.length})`.padStart(24), (p95(A.yawMax) * 57.3).toFixed(0).padStart(10), pc(A.same, A.pairs).padStart(12)].join(' '));
+    console.log('  ' + [k.padEnd(10), A.t.toFixed(0).padStart(7), (pc(A.slide, A.slideT) + ' / ' + pc(A.run, A.runT)).padStart(24), pc(A.sink, A.footN).padStart(16), pc(A.hang, A.footN).padStart(9), ('    ' + A.glide.map((g, i) => pc(g, A.movBy[i])).join(' / ')).padEnd(38), pc(A.frozen, A.idle).padStart(9), (A.pop / Math.max(0.01, (A.t0 || 0) / 60)).toFixed(1).padStart(12), pc(A.pivSlide, A.piv).padStart(20), `${med(A.start).toFixed(2)} (${A.start.length}) / ${med(A.stop).toFixed(2)} (${A.stop.length})`.padStart(24), (p95(A.yawMax) * 57.3).toFixed(0).padStart(10), pc(A.same, A.pairs).padStart(12)].join(' '));
     if (WHO) { const L = Object.entries(A.pops).sort((a, b) => b[1] - a[1]).slice(0, 7); if (L.length) console.log('      sauts : ' + L.map((q) => q.join(' ×')).join(' ; ')); }
   }
 }
