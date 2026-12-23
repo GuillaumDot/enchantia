@@ -10,7 +10,7 @@
 // (sauvegarde, jeu, titre). Un chargement du jeu raté (réseau coupé, fichiers de deux versions mêlés juste après une mise en ligne,
 // service worker remplacé en plein chargement) se relance UNE fois seul, puis dit pourquoi et propose « Réessayer » et « Réparer »
 // (bootSeed.repair : service worker et caches oubliés, les parties gardées restent). Un titre muet aux boutons morts ne dit rien à personne.
-const FLAG = 'enchantia.newworld', MAGIC = 0x31434e45, VERSION = 22, META = 1; // save.js : 'ENC1', sa version, bloc META (graine en tête)
+const FLAG = 'enchantia.newworld', MAGIC = 0x31434e45, VERSION = 23, META = 1; // save.js : 'ENC1', sa version, bloc META (graine en tête)
 const FAILS = 'enchantia.bootfail', SLOW = 15000, FIX = new WeakMap(); // pannes de suite (session), délai avant les secours, boutons posés par titre
 const SAY = { save: 'Lecture de la sauvegarde…', game: 'Chargement du jeu…', title: 'Préparation du titre…', retry: 'Nouvel essai…', fix: 'Réparation…', fail: 'Le jeu n\'a pas pu démarrer : ' };
 let ENV = null, ARMED = false; // environnement du démarrage en cours (injectable : tests), titre armé

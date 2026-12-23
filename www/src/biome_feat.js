@@ -26,11 +26,11 @@ function make(seed, gx, gy) {
   if ((h & 0xff) > 168) return null; // ~2 mailles sur 3 portent une curiosité
   const x = gx * M + PAD + ((h >>> 8) % (M - PAD * 2)), y = gy * M + PAD + ((h >>> 14) % (M - PAD * 2));
   const b = sampleBiome(seed, x, y, S); if (b.c > 0 || b.rv || b.e < 0.21 || b.s > 0.7) return null; // ni lieu habité, ni eau, ni falaise
-  const list = BY[b.b] || [], ruin = ((h >>> 20) & 15) < b.z && b.b !== B.ALPINE;
+  const list = BY[b.b] || [], ruin = !b.pv && ((h >>> 20) & 15) < b.z && b.b !== B.ALPINE; // île PvP : personne n'y a vécu, aucune ruine
   const k = ruin ? F.RUIN : list.length ? list[(h >>> 24) % list.length] : 0; if (!k) return null;
   const r = RAD[k] + ((h >>> 28) & 1);
   for (let dy = -r - 2; dy <= r + 2; dy++) for (let dx = -r - 2; dx <= r + 2; dx++) if (townCell(x + dx, y + dy)) return null; // jamais sur une route, un champ ou un sentier
-  return Object.freeze({ k, x, y, r, h, id: (gx + 64) * 128 + gy + 64, bio: b.b, z: b.z, rot: ((h >>> 4) & 3) * Math.PI / 2 });
+  return Object.freeze({ k, x, y, r, h, id: (gx + 64) * 128 + gy + 64, bio: b.b, z: b.z, pv: b.pv, rot: ((h >>> 4) & 3) * Math.PI / 2 });
 }
 
 function cellF(seed, gx, gy) {
@@ -92,9 +92,9 @@ export function featProps(f, out = []) {
   const ring = (n, rr, fn) => { for (let i = 0; i < n; i++) { const a = f.rot + i * 6.2832 / n + u(i) * 0.5; fn(f.x + Math.cos(a) * rr, f.y + Math.sin(a) * rr, a, i); } };
   if (f.k === F.STONES) { for (let i = 0; i < 7; i++) { const a = f.rot + i * 6.2832 / 7; P('pillar_broken', Math.round(f.x + Math.cos(a) * f.r * 0.72), Math.round(f.y + Math.sin(a) * f.r * 0.72), -a, 1.15 + u(i) * 0.5); } P('rubble_pile', f.x, f.y, u(9) * 6, 0.8); }
   else if (f.k === F.GLADE) { P('log_fallen_01', f.x + 1, f.y - 1, u(1) * 6); ring(3, f.r * 0.6, (x, y, a) => P('mushroom_cluster_01', x, y, a)); }
-  else if (f.k === F.GROVE) { ring(4, f.r * 0.3, (x, y, a) => P('mushroom_cluster_01', x, y, a, 1.3)); if (f.h & 0x100) P('shrine_z1', f.x, f.y, f.rot); }
+  else if (f.k === F.GROVE) { ring(4, f.r * 0.3, (x, y, a) => P('mushroom_cluster_01', x, y, a, 1.3)); if (f.h & 0x100 && !f.pv) P('shrine_z1', f.x, f.y, f.rot); } // ni oratoire ni barque sur l'île PvP
   else if (f.k === F.BURN) ring(4, f.r * 0.55, (x, y, a, i) => P(i & 1 ? 'log_fallen_01' : 'stump_01', x, y, a * 3));
-  else if (f.k === F.POND) { P('log_fallen_01', f.x + Math.cos(f.rot) * f.r * 0.8, f.y + Math.sin(f.rot) * f.r * 0.8, f.rot + 1.2); if (f.h & 0x100) P('boat_row', f.x - Math.cos(f.rot) * f.r * 0.45, f.y - Math.sin(f.rot) * f.r * 0.45, f.rot); }
+  else if (f.k === F.POND) { P('log_fallen_01', f.x + Math.cos(f.rot) * f.r * 0.8, f.y + Math.sin(f.rot) * f.r * 0.8, f.rot + 1.2); if (f.h & 0x100 && !f.pv) P('boat_row', f.x - Math.cos(f.rot) * f.r * 0.45, f.y - Math.sin(f.rot) * f.r * 0.45, f.rot); }
   else if (f.k === F.DEN) { P('corpse_stage3', f.x + 0.4, f.y - 0.3, u(2) * 6); P('rubble_pile', f.x - Math.cos(f.rot) * 1.2, f.y - Math.sin(f.rot) * 1.2, u(3) * 6, 0.5); }
   else if (f.k === F.RUIN) ruinProps(f, P);
   return out;

@@ -9,7 +9,7 @@
 //   around(x, y, r0, r1)   bilan d'une couronne : { n, wet, river, lake, forest, rock, bog, meadow, flat, e, f }
 //   fit(kind, x, y, R)     note d'une place pour un motif (plus haut = mieux ; -99 : impossible)
 //   bestSpot(kind, cands)  meilleure place parmi des candidats [{ x, y, … }] (note + part de hasard de la graine)
-import { landAt, elev, zoneRaw, LAND } from './land.js';
+import { landAt, elev, LAND } from './land.js';
 import { hf } from './settle_grid.js';
 
 let SEED = hf.seed, C = new Map(), W = new Map();
@@ -33,7 +33,7 @@ export function wetAt(x, y) { // lac, mer ou rivière sous la case (les mares de
   x = Math.round(x); y = Math.round(y);
   const k = K(x, y), p = C.get(k); if (p) return p.wet === 1 || p.wet === 2;
   let w = W.get(k);
-  if (w === undefined) { const g = elev(SEED, x, y, zoneRaw(SEED, x, y)); w = g.e < 0.2 || g.rv ? 1 : 0; W.set(k, w); }
+  if (w === undefined) { const g = elev.at(SEED, x, y); w = g.e < 0.2 || g.rv ? 1 : 0; W.set(k, w); }
   return w === 1;
 }
 

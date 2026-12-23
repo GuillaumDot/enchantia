@@ -48,15 +48,16 @@ const res = {}; let fail = 0;
 await Promise.all(seeds.map(async (s) => { const [now, old] = await Promise.all([run(s), base ? run(s, path.resolve(base)) : null]); res[s] = { now, base: old }; }));
 if (JSONOUT) { console.log(JSON.stringify(res, null, 1)); process.exit(0); }
 const keys = [...new Set(seeds.flatMap((s) => Object.keys(res[s].now || {})))], val = (o, k) => (o && k in o ? (Array.isArray(o[k]) ? o[k][1] : o[k]) : '—'), kind = (k) => { for (const s of seeds) { const v = (res[s].now || {})[k]; if (Array.isArray(v)) return v[0]; } return ''; };
-const W0 = Math.max(...keys.map((k) => k.length)) + 2;
-console.log(''.padEnd(W0) + seeds.map((s) => String('graine ' + s).padStart(base ? 26 : 12)).join(''));
+const W0 = Math.max(...keys.map((k) => k.length)) + 2, cell = (s, k) => { const a = val(res[s].now, k), b = val(res[s].base, k); return base ? `${b} → ${a}` : String(a); };
+const CW = Math.max(base ? 26 : 12, ...keys.flatMap((k) => seeds.map((s) => cell(s, k).length + 4))); // colonne élargie quand une valeur est un texte long (zones)
+console.log(''.padEnd(W0) + seeds.map((s) => String('graine ' + s).padStart(CW)).join(''));
 for (const k of keys) {
   let line = ((kind(k) === '!' ? '! ' : kind(k) === '=' ? '= ' : '  ') + k).padEnd(W0);
   for (const s of seeds) {
     const a = val(res[s].now, k), b = val(res[s].base, k); let mark = '';
     if (base && res[s].base && k in res[s].base) { if (kind(k) === '!' && typeof a === 'number' && a > b) { mark = ' ✗'; fail++; } if (kind(k) === '=' && a !== b) { mark = ' ✗'; fail++; } }
     if (kind(k) === '!' && typeof a !== 'number') { mark = ' ✗'; fail++; }
-    line += (base ? `${b} → ${a}${mark}` : String(a)).padStart(base ? 26 : 12);
+    line += (cell(s, k) + mark).padStart(CW);
   }
   console.log(line);
 }

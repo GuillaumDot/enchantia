@@ -70,7 +70,7 @@ export function fitFences(places, townWet) {
     const q = [];
     for (let i = 0; i < n; i++) { const prev = run.loop ? f[(i + n - 1) % n] & 1 : i && f[i - 1] & 1; if (ok(i) && (f[i] & 3 || prev)) q.push(P[i * 2], P[i * 2 + 1], f[i] & 3); }
     for (let i = 0; i < q.length; i += 3) if (q[i + 2] & 1) { const j = i + 3 < q.length ? i + 3 : 0; mark(q[i], q[i + 1], q[j], q[j + 1], run); } // cases sous les lisses
-    run.q = q;
+    run.q = q; if (run.leaf) for (const [x, y] of gateWay(run.leaf, (x, y) => CELLS.has(KEY(x, y)))) if (CELLS.get(KEY(x, y)) === run) CELLS.delete(KEY(x, y));
   }
   for (const t of places) if (t.fences) t.fences = t.fences.filter((r) => { for (let i = 2; i < r.q.length; i += 3) if (r.q[i] & 1) return true; return false; }); // un tracé dont il ne reste aucune travée n'est pas une clôture
 }
@@ -79,6 +79,17 @@ function mark(ax, ay, bx, by, run) {
   const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) / 0.2));
   for (let i = 0; i <= n; i++) { const x = Math.round(ax + (bx - ax) * i / n), y = Math.round(ay + (by - ay) * i / n); if (!path(cellAt(x, y))) CELLS.set(KEY(x, y), run); }
 }
+
+// L'entrée d'un enclos posé de biais : arrondies à la case, ses deux poteaux se touchaient et fermaient le pas, battant pourtant ouvert.
+// Rend les cases à libérer pour passer d'un côté à l'autre sans couper de coin ([] : on passe déjà) ; leaf : battant ; shut(x, y) : case fermée.
+function gateWay(leaf, shut) {
+  const [hx, hy, ax, ay] = leaf, l = Math.hypot(ax - hx, ay - hy) || 1, nx = (hy - ay) / l, ny = (ax - hx) / l, mx = (hx + ax) / 2, my = (hy + ay) / 2, way = [];
+  for (let i = -6; i <= 6; i++) { const x = Math.round(mx + nx * i * 0.2), y = Math.round(my + ny * i * 0.2), p = way[way.length - 1]; if (p && p[0] === x && p[1] === y) continue; if (p && p[0] !== x && p[1] !== y) way.push([x, p[1]]); way.push([x, y]); }
+  const [bx, by] = way[way.length - 1], q = way.slice(0, 1), seen = new Set(q.map(String)); // passe-t-on déjà, sans s'éloigner de plus de 2 cases ?
+  for (let h = 0; h < q.length; h++) { const [x, y] = q[h]; if (shut(x, y)) continue; if (x === bx && y === by) return []; for (const c of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (Math.max(Math.abs(c[0] - mx), Math.abs(c[1] - my)) <= 2.5 && !seen.has(String(c))) { seen.add(String(c)); q.push(c); } }
+  return way.filter(([x, y]) => shut(x, y));
+}
+fitFences.way = gateWay;
 
 // Tracé ajusté qui passe sur la case (x, y), ou null.
 export function fenceAt(x, y) { return CELLS.get(KEY(x, y)) || null; }

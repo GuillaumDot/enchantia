@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // tools/map.mjs — Voir le monde sans navigateur (cœur pur sous Node, même genCell que le jeu).
-//   node tools/map.mjs find [texte] [--seed 7]       bourgs et lieux (id, clé, nom, case, rayon) de CETTE graine : où téléporter une capture
+//   node tools/map.mjs find [texte] [--seed 7]       variantes de zone tirées par la graine, île PvP, puis bourgs et lieux (id, clé, nom,
+//                                                    zone, case, rayon) de CETTE graine : où téléporter une capture
 //   node tools/map.mjs town brumeval [--pad 6] [--seed 7]   plan ASCII d'un bourg (rues, maisons, portes des remparts, pièces, eau, arbres)
 //   node tools/map.mjs png out.png [--at 40,52] [--size 400] [--px 2] [--seed 7] [--biome]   carte en couleurs (PNG sans dépendance) ;
-//                                                    --biome : teinte du biome (biome.js) sous les arbres et l'eau
+//                                                    --biome : teinte du biome (biome.js) sous les arbres et l'eau ;
+//                                                    --zone : teinte de la zone (5 de l'île PvE, 5 anneaux de l'île PvP), frontières marquées ;
+//                                                    --world : le monde entier, les deux îles dans le cadre (1 point = 2 cases ; --step N)
 // Légende ASCII : ~ eau  = route  + dalles  # bloqué (mur, maison, meuble)  G porte de rempart  r pièce visitable  T arbre
 //                 " broussaille  . herbe  , terre  f champ  ^ roche  o filon  * neige  @ centre du bourg
 import fs from 'fs';
@@ -14,14 +17,16 @@ import { srcDir } from './lib/repo.mjs';
 const imp = (m) => import(pathToFileURL(srcDir() + '/' + m + '.js').href);
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const seed = +opt('--seed', 7) >>> 0; globalThis.ENCHANTIA_SEED = seed; // la graine fixe les bourgs : posée avant de charger le jeu
-const [grid, town, sites, rooms, bio] = await Promise.all(['grid', 'settlement', 'settle_sites', 'interiors', 'biome'].map(imp));
+const [grid, town, sites, rooms, bio, canon, isles] = await Promise.all(['grid', 'settlement', 'settle_sites', 'interiors', 'biome', 'zone_canon', 'isles'].map(imp));
 const c = grid.createChunkCache(seed, 64), cmd = argv[0];
 const places = [...town.SETTLEMENTS.map((t) => ({ ...t, what: 'bourg' })), ...sites.SITES.map((t) => ({ ...t, what: 'lieu' }))];
-const cell = (x, y) => { const v = grid.getCell(c, x, y); return { surf: v & 15, cover: (v >> 10) & 3, flags: (v >> 20) & 15 }; };
+const V = canon.variantOf, isle = isles.pvpOf(seed), combo = `graine ${seed} : variantes ${V.combo(seed).join('')} (${V.index(seed)} sur 0 à 242) : ${V.combo(seed).map((v, i) => 'Z' + (i + 1) + ' ' + V.of(seed, i + 1).name).join(' · ')}`;
+const cell = (x, y) => { const v = grid.getCell(c, x, y); return { v, surf: v & 15, cover: (v >> 10) & 3, flags: (v >> 20) & 15 }; };
 
 if (cmd === 'find') {
   const q = (argv[1] && !argv[1].startsWith('--') ? argv[1] : '').toLowerCase();
-  for (const p of places) if (!q || (p.key + ' ' + p.name).toLowerCase().includes(q)) console.log(`${p.what.padEnd(5)} ${String(p.id).padStart(3)}  ${p.key.padEnd(12)} ${(p.name || '').padEnd(26)} case ${p.x},${p.y}  rayon ${p.r}${p.kind ? '  ' + p.kind : ''}`);
+  console.log(combo + `\nîle PvP   centre ${isle.cx},${isle.cy}  rayon ${isle.r}  anneaux de ${isle.ring.toFixed(0)} cases (Z5 au centre, Z1 au rivage)`);
+  for (const p of places) if (!q || (p.key + ' ' + p.name).toLowerCase().includes(q)) console.log(`${p.what.padEnd(5)} ${String(p.id).padStart(3)}  ${p.key.padEnd(12)} ${(p.name || '').padEnd(26)} Z${bio.zoneAt(seed, p.x, p.y)}  case ${p.x},${p.y}  rayon ${p.r}${p.kind ? '  ' + p.kind : ''}`);
 } else if (cmd === 'town') {
   const q = (argv[1] || '0').toLowerCase(), t = places.find((p) => String(p.id) === q || p.key === q || (p.name || '').toLowerCase() === q) || places.find((p) => (p.key + ' ' + p.name).toLowerCase().includes(q));
   if (!t) { console.error('lieu inconnu : ' + q + ' (voir : node tools/map.mjs find)'); process.exit(1); }
@@ -39,21 +44,34 @@ if (cmd === 'find') {
   out.push(`${gates} cases de porte de rempart, ${nRooms.size} pièces visitables dans le cadre`);
   console.log(out.join('\n'));
 } else if (cmd === 'png') {
-  const file = argv[1] || 'carte.png', [cx, cy] = (opt('--at', '0,0')).split(',').map(Number), N = +opt('--size', 400), px = +opt('--px', 2), W = N * px;
-  const SB = {}, BIO = argv.includes('--biome') && [[150, 176, 92], [70, 104, 70], [52, 86, 50], [96, 116, 88], [150, 136, 110], [170, 140, 96], [170, 186, 120], [80, 74, 60], [230, 232, 236], [196, 180, 140]]; // prairie … grève
+  const WORLD = argv.includes('--world'), ZONE = argv.includes('--zone'), file = argv[1] || 'carte.png', st = Math.max(1, +opt('--step', WORLD ? 2 : 1)), px = +opt('--px', WORLD ? 1 : 2);
+  const box = WORLD ? [Math.min(-530, isle.cx - 390), Math.min(-530, isle.cy - 390), Math.max(530, isle.cx + 390), Math.max(530, isle.cy + 390)] : null; // les deux îles et leurs eaux
+  const [cx, cy] = box ? [(box[0] + box[2]) >> 1, (box[1] + box[3]) >> 1] : opt('--at', '0,0').split(',').map(Number), N = box ? Math.ceil((box[2] - box[0]) / st) : +opt('--size', 400), H = box ? Math.ceil((box[3] - box[1]) / st) : N, W = N * px;
+  const x0 = cx - (N >> 1) * st, y0 = cy - (H >> 1) * st, L = W * 3 + 1, BIO = argv.includes('--biome');
+  const BC = [[150, 176, 92], [70, 104, 70], [52, 86, 50], [96, 116, 88], [150, 136, 110], [170, 140, 96], [170, 186, 120], [80, 74, 60], [230, 232, 236], [196, 180, 140]]; // prairie … grève
+  const ZC = [[[214, 226, 128], [120, 190, 92], [70, 164, 150], [178, 128, 84], [204, 84, 70]], [[182, 206, 226], [150, 160, 220], [128, 118, 200], [170, 92, 178], [236, 120, 190]]]; // Z1 … Z5 : île PvE (vert, puis brun et rouge), île PvP (bleus, puis violet et rose)
   const COL = [[96, 130, 70], [120, 100, 72], [196, 176, 130], [130, 130, 128], [52, 92, 140], [128, 96, 60], [90, 80, 96], [235, 238, 242], [70, 60, 50], [170, 168, 160]];
-  const raw = Buffer.alloc((W * 3 + 1) * W);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = cx - (N >> 1) + i, y = cy - (N >> 1) + j, k = cell(x, y);
-    let col = COL[k.surf] || [255, 0, 255];
-    if (BIO && k.surf !== 4 && !(k.flags & 4)) { const b = bio.sampleBiome(seed, x, y, SB); col = BIO[b.b].map((v) => v * (0.82 + b.e * 0.35)); if (k.cover === 2 && k.flags & 1) col = col.map((v) => v * 0.55); }
-    else if (k.cover === 2 && k.flags & 1) col = [38, 70, 40]; else if (k.flags & 1) col = [40, 36, 34]; else if (k.cover === 1) col = col.map((v) => v * 0.85);
-    for (let b = 0; b < px; b++) for (let a = 0; a < px; a++) { const o = (j * px + b) * (W * 3 + 1) + 1 + (i * px + a) * 3; raw[o] = col[0]; raw[o + 1] = col[1]; raw[o + 2] = col[2]; }
+  const raw = Buffer.alloc(L * H * px), SB = {}, up = new Uint8Array(N), area = new Map(); let left = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < N; i++) {
+    const x = x0 + i * st, y = y0 + j * st, k = cell(x, y), tree = k.cover === 2 && k.flags & 1; let col = COL[k.surf] || [255, 0, 255];
+    if (ZONE) {
+      const b = bio.sampleBiome(seed, x, y, SB), z = b.sea ? 0 : b.pv * 8 + b.z, edge = z && ((i && left && left !== z) || (j && up[i] && up[i] !== z)); up[i] = left = z;
+      if (z && k.surf !== 4) area.set(z, (area.get(z) || 0) + 1);
+      if (k.surf === 4) col = b.sea || !((k.v >>> 17) & 7) ? [24, 46, 82] : [92, 150, 200]; // eau profonde (mer, lac) ; eau vive
+      else if (k.flags & 4) col = [250, 240, 214]; else if (k.flags & 1 && !tree) col = [40, 36, 34];
+      else col = ZC[b.pv][b.z - 1].map((v) => v * (0.62 + b.e * 0.55) * (tree ? 0.82 : 1));
+      if (edge && !(k.flags & 4)) col = [32, 28, 34];
+    } else if (BIO && k.surf !== 4 && !(k.flags & 4)) { const b = bio.sampleBiome(seed, x, y, SB); col = BC[b.b].map((v) => v * (0.82 + b.e * 0.35)); if (tree) col = col.map((v) => v * 0.55); }
+    else if (tree) col = [38, 70, 40]; else if (k.flags & 1) col = [40, 36, 34]; else if (k.cover === 1) col = col.map((v) => v * 0.85);
+    for (let b = 0; b < px; b++) for (let a = 0; a < px; a++) { const o = (j * px + b) * L + 1 + (i * px + a) * 3; for (let q = 0; q < 3; q++) raw[o + q] = Math.max(0, Math.min(255, col[q])); }
   }
-  for (const p of places) { const i = p.x - cx + (N >> 1), j = p.y - cy + (N >> 1); if (i < 1 || j < 1 || i >= N - 1 || j >= N - 1) continue; for (let d = -2 * px; d <= 2 * px; d++) for (const [a, b] of [[i * px + d, j * px], [i * px, j * px + d]]) { const o = b * (W * 3 + 1) + 1 + a * 3; if (o > 0 && o < raw.length - 3) raw.set(p.what === 'bourg' ? [255, 60, 40] : [255, 220, 0], o); } }
-  fs.writeFileSync(file, png(W, W, raw));
-  console.log(`${file} : ${N}x${N} cases autour de ${cx},${cy} (${px} px par case) ; croix rouges = bourgs, jaunes = lieux`);
-} else { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 7).join('\n')); process.exit(1); }
+  const arm = Math.max(3, 2 * px), mark = (x, y, c3) => { const i = Math.round((x - x0) / st), j = Math.round((y - y0) / st); if (i < 1 || j < 1 || i >= N - 1 || j >= H - 1) return; for (let d = -arm; d <= arm; d++) for (const [a, b] of [[i * px + d, j * px], [i * px, j * px + d]]) if (a >= 0 && b >= 0 && a < W && b < H * px) raw.set(c3, b * L + 1 + a * 3); };
+  for (const p of places) mark(p.x, p.y, p.what === 'bourg' ? [255, 60, 40] : [255, 220, 0]);
+  if (ZONE) mark(isle.cx, isle.cy, [255, 255, 255]);
+  fs.writeFileSync(file, png(W, H * px, raw));
+  console.log(`${file} : ${N * st}x${H * st} cases autour de ${cx},${cy} (${px} px pour ${st} case${st > 1 ? 's' : ''}) ; croix rouges = bourgs, jaunes = lieux${ZONE ? ', blanche = centre de l\'île PvP' : ''}`);
+  if (ZONE) { console.log(combo); for (const z of [...area.keys()].sort((a, b) => a - b)) console.log(`  ${canon.zoneLabel(z & 7, z >> 3).padEnd(30)} rgb(${ZC[z >> 3][(z & 7) - 1].join(',')})  ${(area.get(z) * st * st * 4 / 1e6).toFixed(2)} km² au sec dans le cadre`); }
+} else { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 11).join('\n')); process.exit(1); }
 
 function png(w, h, raw) { // RVB 8 bits, lignes déjà préfixées du filtre 0
   const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });

@@ -1,10 +1,12 @@
 // www/src/biome.js — Monde naturel (headless, zéro Three/DOM), partagé par grid.js (gameplay) et gfx_flora.js (rendu).
-// Modèle physique simplifié : régions Z1-Z5 en anneaux (Z1 vallées habitées, Z2 grandes forêts, Z3 basses terres marécageuses,
-// Z4 hautes terres, Z5 Frontière Maudite : bois morts et cendre) puis la mer, eau profonde tout autour de l'île -> élévation (fbm + crêtes) -> rivières qui creusent leur vallée -> humidité (pluie + proximité de l'eau)
+// Modèle physique simplifié : deux îles (isles.js) ; île PvE en anneaux Z1-Z5 dont la graine tire la variante (zone_canon.js ; pays
+// historique : Z1 vallées habitées, Z2 grandes forêts, Z3 basses terres marécageuses, Z4 hautes terres, Z5 Frontière Maudite : bois
+// morts et cendre), île PvP aux anneaux inversés, puis la mer, eau profonde tout autour de chaque île -> élévation (fbm + crêtes) -> rivières qui creusent leur vallée -> humidité (pluie + proximité de l'eau)
 // -> température (altitude, ombre des versants) -> biome (diagramme de Whittaker, lisières dentelées). Pente = différence finie.
 // 10 biomes : prairie, pinède, forêt profonde, marais, hautes terres, lande + boulaie claire, tourbière noire, névés d'altitude, grève.
 // Curiosités naturelles (étangs, cercles de pierres, ruines…) : biome_feat.js. Bourgs et lieux aplanis : index de clairières (CLR).
 import { LAND, fbm as landFbm, vnoise, zoneRaw, COAST, elev, landAt } from './land.js';
+import { ringOf } from './isles.js';
 import { LOCATIONS } from './data_world.js';
 import { SITES } from './settle_sites.js';
 import { SETTLEMENTS } from './settlement.js';
@@ -32,18 +34,20 @@ function clearingAt(x, y) { // 1 au coeur d'un lieu (village, taverne, camp…),
   return best <= 0 ? 1 : 1 - sm(0, 5, best);
 }
 
-// Région 1..5 (anneaux de land.js) : la difficulté et le climat montent en s'éloignant ; au-delà de COAST, la mer.
-const zoneF = (seed, x, y) => Math.min(5.49, zoneRaw(seed, x, y));
+// Zone 1..5 dans la numérotation de son île (land.zoneRaw : coordonnée de bord). Île PvE : la difficulté et le climat montent en
+// s'éloignant du centre ; île PvP : anneaux inversés, Z5 au centre, Z1 au rivage (isles.ringOf) ; au-delà de COAST, la mer.
 export function zoneAt(seed, x, y, cur = 0) { // cur : zone actuelle -> hystérésis (pas d'aller-retour sur une frontière)
-  const zf = zoneF(seed >>> 0, x, y);
-  return cur >= 1 && cur <= 5 && Math.abs(zf - cur) < 0.7 ? cur : Math.round(zf);
+  seed >>>= 0; const zr = Math.min(5.49, zoneRaw(seed, x, y)), pv = zoneRaw.pvp(seed, x, y), zf = pv ? 6 - zr : zr;
+  return cur >= 1 && cur <= 5 && Math.abs(zf - cur) < 0.7 ? cur : pv ? ringOf(zr) : Math.round(zf);
 }
-zoneAt.sea = (seed, x, y) => zoneRaw(seed >>> 0, x, y) > COAST + 0.12; // pleine mer (au large de la grève)
+zoneAt.sea = (seed, x, y) => zoneRaw(seed >>> 0, x, y) > COAST + 0.12; // pleine mer (au large de la grève de l'une ou l'autre île)
+zoneAt.pvp = (seed, x, y) => zoneRaw.pvp(seed >>> 0, x, y) === 1; // la case est sur l'île PvP (ou dans ses eaux)
+zoneAt.tier = (seed, x, y) => zoneAt(seed, x, y) + (zoneAt.pvp(seed, x, y) ? 5 : 0); // palier de danger 1..10 : île PvE 1..5, île PvP 6..10
 
 // Échantillon complet d'une case (land.landAt) + clairière des lieux habités : e, m, t, s, w, rv, z, sea, f, c, r, b, st.
 export function sampleBiome(seed, x, y, out = {}) { return landAt(seed, x, y, out, clearingAt(x, y)); }
 
-sampleBiome.elev = (seed, x, y) => elev(seed >>> 0, x, y, zoneRaw(seed >>> 0, x, y), true); // { e, lo, rv, bank, hi } d'un point (objet réutilisé) : relief.js
+sampleBiome.elev = (seed, x, y) => elev.at(seed >>> 0, x, y, true); // { e, lo, rv, bank, hi } d'un point (objet réutilisé) : relief.js
 
 // Probabilité d'arbre (case bloquante) par biome : massifs denses au centre, lisières clairsemées ; ≤ 0.46 pour rester traversable.
 function wood(b, s) {
@@ -76,7 +80,7 @@ export function treeChance(s) {
 export function treeSpecies(s, h) {
   const cold = (s.t ?? 0.5) < 0.38;
   if (s.st !== undefined) h = h < 0.72 ? s.st * 0.92 : (h - 0.72) / 0.28; // 7 arbres sur 10 suivent leur peuplement, les autres s'y mêlent (bois mort épars, jamais tout un bosquet sauf au marais)
-  if (s.z >= 5 && h < 0.82) return 2; // Frontière Maudite : bois morts
+  if (h < s.cd) return 2; // bois morts du pays (zone_canon.js : Terres Foudroyées, Caldeira, plateau des cendres de l'île PvP)
   switch (s.b) {
     case BIOME.DEEPWOOD: return cold ? (h < 0.7 ? 0 : 1) : h < 0.6 ? 1 : h < 0.96 ? 0 : 2;
     case BIOME.MARSH: return h < 0.8 ? 1 : 2;

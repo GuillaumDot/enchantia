@@ -50,15 +50,17 @@ function genCell(seed, x, y) {
     if (e < 0.24 || (b.w > 0.82 && u < 0.55) || bi === BIOME.SHORE) surf = bi === BIOME.SHORE && b.r > 0.62 ? SURF.ROCK : SURF.DIRT; // berge boueuse, grève de galets
     else if (b.s > 0.62 && b.c < 0.4) surf = u < 0.04 && e > 0.6 ? SURF.ORE : SURF.ROCK; // éboulis, falaises
     else if (bi === BIOME.MARSH || bi === BIOME.BOG) { surf = b.r < (bi === BIOME.BOG ? 0.7 : 0.5) ? SURF.DIRT : SURF.GRASS; if (u > 0.7) cover = 1; }
-    else if (bi === BIOME.ALPINE) surf = b.r > 0.42 ? SURF.SNOW : u < 0.08 ? SURF.ORE : SURF.ROCK; // névés entre les dalles nues
+    else if (bi === BIOME.ALPINE) surf = b.r > 0.42 && !(b.cs < 0) ? SURF.SNOW : u < 0.08 ? SURF.ORE : SURF.ROCK; // névés entre les dalles nues (aucun sur une caldeira)
     else if (bi === BIOME.HIGHLAND) surf = e > 0.82 ? (u < 0.06 ? SURF.ORE : SURF.ROCK) : b.r > 0.62 ? SURF.ROCK : SURF.DIRT;
     else if (bi === BIOME.HEATH && b.r > 0.55) surf = SURF.DIRT;
     const vg = tc ? -1 : variantOf.ground(b); if (vg >= 0 && surf !== SURF.ORE) surf = vg; // pierrier, alpage (biome_var.js)
-    if ((fc === FC.ASH && u < 0.7) || (b.z >= 5 && surf === SURF.GRASS && u < 0.6)) surf = SURF.DIRT; // bois brûlé ; Frontière Maudite : terre de cendre
+    if ((fc === FC.ASH && u < 0.7) || (surf === SURF.GRASS && u < b.ca)) surf = SURF.DIRT; // bois brûlé ; terre de cendre du pays (b.ca, zone_canon.js : Frontière Maudite)
+    else if (b.cr > 0 && (surf === SURF.GRASS || surf === SURF.DIRT) && u >= 1 - b.cr) surf = SURF.ROCK; // roche nue : caldeira, coteaux rocailleux, chaos de l'île PvP
     if (surf !== SURF.ROCK && surf !== SURF.ORE && surf !== SURF.SNOW && tc !== TC.CLEAR) { // accotements des routes dégagés
       const t = fc === FC.TREE ? 1 : treeChance(b) * TK[st], k = (hash2D(x, y, seed ^ 0x7f1) & 0xffff) / 65536; // près des hommes : pas d'arbre adulte, jeunes arbres au fourré
       if (k < t) { cover = 2; flags |= 1; }
       else if (cover === 0 && fc !== FC.ASH && k < t + (bi === BIOME.HEATH ? 0.14 : bi === BIOME.SHORE ? 0.2 : b.f * 0.12 + (b.w > 0.6 ? 0.1 : 0)) + BR[st] * (0.4 + b.m) + (st > 2 ? variantOf.brush(b) : 0)) cover = 1; // broussailles, roseaux ; ronces et fourrés là où l'on n'entretient plus
+      if (b.cs > 0 && cover !== 2 && !tc && u < b.cs) { surf = SURF.SNOW; cover = 0; } // neige des Pics Glaciaires : entre les arbres, jamais sur une route
     }
   }
   if (townSolid.walk(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, charrette… : ferme le passage là où son modèle le couvre (town_solid.js, foot.js)
