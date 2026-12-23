@@ -34,7 +34,7 @@ function plan(D, ahead, room) {
     const key = m + ':' + q; let v = D.cut.get(key); if (v === undefined) { let g = gap(q) - 0.3; v = 0; for (let i = j + 1; i < R.length; i++) if (gap(R[i]) < g) { g = gap(R[i]); v = i - j; } if (D.cut.size > 24) D.cut.clear(); D.cut.set(key, v); } return v;
   };
   const put = (q, m, here) => {
-    for (let j = R.length - 2; j > floor && j >= R.length - 6; j--) if (same(R[j], q)) { const h = j + kept(q, m, j); R.length = Math.min(R.length, h + 1); if (i0 > h) i0 = h; if (h > j) R.push(q); floor = R.length - 1; if (here) i0 = floor; return; }
+    for (let j = R.length - 2; j > floor && j >= R.length - 6; j--) if (same(R[j], q)) { const h = j + kept(q, m, j); R.length = Math.min(R.length, h + 1); if (i0 > h) i0 = h; for (let i = h - 1; i >= j; i--) R.push(R[i]); floor = R.length - 1; if (here) i0 = floor; return; }
     R.push(q); if (here) i0 = R.length - 1;
   };
   D.past.forEach((q, i) => put(q, D.n + i + 1 - D.past.length, i === D.past.length - 1)); ahead.forEach((q, i) => put(q, D.n + i + 1, false));
@@ -68,7 +68,7 @@ export function drive(D, sim, dt, room = () => DRIVE.free) {
   const L = D.past[D.past.length - 1], sig = sim.ahead.map((q) => q[0] + ',' + q[1]).join(';'); D.t += dt; if (!sim.go) D.w += dt;
   if (sim.x !== L[0] || sim.y !== L[1]) { // la simulation a avancé : d'une case, ou de deux au trot
     const far = Math.max(Math.abs(sim.x - L[0]), Math.abs(sim.y - L[1])), B = D.past[D.past.length - 2]; if (far > 3) Object.assign(D, newDrive(D.id, sim.x, sim.y, sim.yaw ?? D.yaw));
-    else if (B && B[0] === sim.x && B[1] === sim.y && sim.yaw !== undefined && (sim.x - L[0]) * Math.sin(sim.yaw) + (sim.y - L[1]) * Math.cos(sim.yaw) < 0) { D.past.pop(); D.n--; D.t = D.w = 0; D.bk = 1; } // la simulation le fait reculer d'une case, tête toujours devant (ruelle, cart_turn.js) : il y revient à reculons ; tête retournée, c'est un demi-tour, il tourne
+    else if (B && B[0] === sim.x && B[1] === sim.y && sim.yaw !== undefined && (sim.x - L[0]) * Math.sin(sim.yaw) + (sim.y - L[1]) * Math.cos(sim.yaw) < 0.9 * Math.hypot(sim.x - L[0], sim.y - L[1])) { D.past.pop(); D.n--; D.t = D.w = 0; D.bk = 1; } // la simulation le fait reculer d'une case, tête toujours devant (ruelle, cart_turn.js ; dans un coude aussi) : il y revient à reculons ; caisse à la place du cheval, c'est un demi-tour, il tourne
     else {
       if (far > 1) { const w = sim.via && Math.max(Math.abs(sim.via[0] - L[0]), Math.abs(sim.via[1] - L[1])) <= 1 ? sim.via : [Math.round((sim.x + L[0]) / 2), Math.round((sim.y + L[1]) / 2)]; D.past.push(w); D.n++; }
       const a = D.past[D.past.length - 1]; D.past.push([sim.x, sim.y]); D.n++; D.bk = 0; D.step = Math.hypot(sim.x - a[0], sim.y - a[1]) * 2 + (far > 1 ? Math.hypot(a[0] - L[0], a[1] - L[1]) * 2 : 0); D.T = clamp(D.t - D.w, D.w > 0 ? 0.9 : 0.3, 7); D.t = D.w = 0;
@@ -91,7 +91,7 @@ export function drive(D, sim, dt, room = () => DRIVE.free) {
   v = Math.min(v, sim.go ? Math.sqrt(6 * Math.max(0, rem + 1.2)) : Math.sqrt(2 * DRIVE.dec * 0.7 * Math.max(0, rem + 0.02))); // de quoi s'arrêter à temps : fort s'il le faut, en douceur quand il le sait
   for (let s = 0.8; s <= 3.6; s += 0.7) { at(D, D.S + s, _a); at(D, D.S + s + 0.9, _b); const k = Math.abs(wrap(Math.atan2(_b[2], _b[3]) - Math.atan2(_a[2], _a[3]))) / 0.9; if (k > 0.15) v = Math.min(v, Math.max(0.75, Math.sqrt(DRIVE.lat / k + 0.8 * s)) + Math.max(0, rem - 4.5)); } // le virage qui vient
   const tk = Math.abs(D.k); if (tk > 0.2) v = Math.min(v, Math.sqrt(DRIVE.lat * 1.3 / tk)); if (Math.abs(D.al) > 1) v = Math.min(v, 0.85); // il est en train de tourner ; sa route est derrière lui : il pivote presque sur place
-  at(D, D.S, _a); const over = rem < (D.bk ? (sim.go ? -1.3 : -0.35) : sim.held ? -0.35 : -99) && _a[2] * Math.sin(D.yaw) + _a[3] * Math.cos(D.yaw) > 0; if (over) v = Math.max(-DRIVE.rev, (rem + 0.2) * 0.9); // un passant a surgi devant lui, ou la simulation le fait reculer : il recule au pas ; seulement en avance sur elle, il attend ; demi-tour en cours : il s'arrête là
+  at(D, D.S, _a); const over = rem < (D.bk ? (sim.go ? -1.3 : -0.35) : sim.held || (!sim.go && !room(Math.round(D.x / 2), Math.round(D.z / 2))) ? -0.35 : -99) && _a[2] * Math.sin(D.yaw) + _a[3] * Math.cos(D.yaw) > 0; if (over) v = Math.max(-DRIVE.rev, (rem + 0.2) * 0.9); // un passant a surgi devant lui, il s'est arrêté sur l'angle d'un mur, ou la simulation le fait reculer : il recule au pas ; seulement en avance sur elle, il attend ; demi-tour en cours : il s'arrête là
   const heavy = 1 / (1 + (sim.kg || 240) / 900), v0 = D.v, a = clamp((v - v0) * 5, -DRIVE.dec * (v0 - v > 0.9 ? 1.6 : 1), DRIVE.acc * (0.5 + heavy)); // chargé, il s'élance moins vite
   D.a += (a - D.a) * Math.min(1, dt * 9); D.v = v0 + D.a * dt; if (D.v < 0 && !over && v0 >= 0) D.v = 0; if (Math.abs(D.v) < 0.03 && Math.abs(v) < 0.05) { D.v = 0; D.a = 0; }
   // guides : viser un point devant soi, tourner sans secousse ; sa route est derrière lui : il vise plus loin, là où elle va, pas la pointe du virage

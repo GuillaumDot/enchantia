@@ -5860,7 +5860,7 @@ await test('Demi-tour attelé : la caisse suit le conducteur, le cheval ne pouss
   const CR = M.cart_rig || await import(SRC + 'cart_rig.js'), LO = M.loco || await import(SRC + 'loco.js'), SC = M.sim_core || await import(SRC + 'sim_core.js'), T = await import('./vendor/three.module.min.js'), s = M.state.createWorldState(7);
   M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); s.minute = 420; for (let i = 0; i < 20; i++) SC.simTick(s);
   const c = M.caravan.cartsOf(s).find((q) => q.h >= 0 && q.drv >= 0 && q.st < 2); assert(c, 'un attelage'); for (const q of M.caravan.cartsOf(s)) if (q !== c) q.st = 3;
-  const rs = M.cart_road.PATHS.map((_, r) => r).filter((r) => M.cart_road.PATHS[r].length > 160).slice(0, 3), out = [];
+  const rs = M.cart_road.PATHS.map((_, r) => r).filter((r) => M.cart_road.PATHS[r].length > 160).slice(0, 3), out = [], turn = [], gone = [];
   for (const r of rs) {
     const put = (P, k, d) => { Object.assign(c, { r, k, d, x: P[k * 2], y: P[k * 2 + 1], cx: P[(k - d) * 2], cy: P[(k - d) * 2 + 1], st: 0, stuck: 0 }); delete c.by; M.state.setNpc(s, c.h, { gridX: c.x, gridY: c.y }); M.state.setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); };
     const L = M.cart_lane.lanePath(s, r, 1), B = M.cart_lane.lanePath(s, r, -1), k = L.length >> 2, hm = new T.Object3D(), o = new T.Object3D(); put(L, k, 1);
@@ -5871,8 +5871,12 @@ await test('Demi-tour attelé : la caisse suit le conducteur, le cheval ne pouss
     let kb = 0, bd = 1e9; for (let j = 1; j < B.length / 2 - 12; j++) { const d = Math.hypot(B[j * 2] - c.cx, B[j * 2 + 1] - c.cy); if (d < bd) { bd = d; kb = j; } }
     for (let i = 0; i < 6; i++) { put(B, kb - i, -1); if (!i) hm.userData.drive.yaw += 2.7; min(); } // le conducteur a déjà tourné
     out.push(back);
+    // la simulation le fait reculer, case par case (ruelle) : la caisse, un peu de travers au départ, reste devant lui sans se mettre en portefeuille
+    put(L, k, 1); delete hm.userData.drive; hm.position.set(c.x * 2, 0, c.y * 2); o.position.set(c.cx * 2, 0, c.cy * 2); o.userData.yaw = hm.rotation.y = Math.atan2(c.x - c.cx, c.y - c.cy); for (let i = 0; i < 6; i++) { put(L, k + i, 1); min(); }
+    o.userData.yaw += 0.4; for (let i = 1; i < 5; i++) { put(L, k + 5 - i, 1); min(); min(); } const D = hm.userData.drive; turn.push(Math.abs(Math.atan2(Math.sin(o.userData.yaw - D.yaw), Math.cos(o.userData.yaw - D.yaw)))); gone.push(Math.hypot(hm.position.x - L[(k + 5) * 2] * 2, hm.position.z - L[(k + 5) * 2 + 1] * 2));
   }
   assert(out.length > 0 && Math.max(...out) < 26, 'le corps et la caisse suivent en moins d\'une demi-seconde (images à reculons : ' + out + ')');
+  assert(Math.max(...turn) < 0.5 && Math.min(...gone) > 4, 'à reculons sur quatre cases, la caisse reste dans l\'axe (' + turn.map((v) => (v * 57.3).toFixed(0) + '°') + ', recul ' + gone.map((v) => v.toFixed(1)) + ' m)');
 });
 await test('Chaussée et rives : pas de mur au ras de l\'eau, talus élargi sous un haut remblai, le sol des faubourgs bâtis ne bouge pas, la voie ne penche pas, pas de marche au pont', async () => {
   const RB = M.road_bed, RL = M.relief, CR = M.cart_road, ST = M.settlement, BP = M.bridge_plan, s = createWorldState(7), g = s.grid, o = {}, R = {}, seen = new Set(); let shore = 0, town = 0, built = 0, worst = 0, n = 0;
