@@ -73,7 +73,7 @@ function advance(s, i, m, now) {
 function think(s, i, now) {
   const n = getNpc(s, i, N), e = s.ext[i]; if (!able(s, i, n, e) || n.bitFlags & FL.ASLEEP) return;
   const act = actOf(s, i, n, e); if (act === 'sleep' || act === 'wake') return;
-  const g = chooseGoal(s, i, act); if (!g) return;
+  const g = chooseGoal(s, i, act); if (!g || (chooseGoal.stay && chooseGoal.stay(s, i, act, g))) return; // un marchand qui sert reste à son étal (stall_life.js)
   if (g.mem) chooseGoal.mem(s, i)[g.mem] = s.day;
   s.mind[i] = { k: g.k, S: g.S, si: 0, born: now, life: Math.max(MIND.life, Math.round((g.min | 0) * 1.5)), j: g.j, tg: undefined }; // une longue route a droit à plus de temps
   s.mindSet.add(i); if (g.k === 'quest') claim(s, getNpc(s, g.j, G).entityId, i);
@@ -121,7 +121,7 @@ export function driveNpc(s, i, n, r, act) {
 
 // L'étape en cours sur place : with (l'habitant à qui il a affaire, -1 sinon) et verb (ce qu'il fait), pour que son corps joue un client,
 // un bûcheron, un fidèle, et non son métier (gesture.richClip, duo_near.js).
-const FACES = /^(buy|sell|order|heal|learn|alms|nurse|beg|shop|turn|ask)$/;
+const FACES = /^(buy|sell|order|heal|learn|alms|nurse|beg|shop|turn|ask|stall)$/;
 driveNpc.at = (s, m, n) => {
   const st = m.S && m.S[m.si]; if (!st) return null;
   const j = !FACES.test(st.k) ? -1 : st.k === 'turn' ? (m.q ? m.q.idx : -1) : st.k === 'ask' ? st.to : m.tg ?? -1, o = j >= 0 ? getNpc(s, j, G) : null, c = o ? [o.gridX, o.gridY] : m.c;

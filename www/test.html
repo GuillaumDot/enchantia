@@ -1156,7 +1156,7 @@ Object.assign(EXPORTS, {
 // >>> échanges entre habitants : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('barter_need', 'barter', 'barter_tips', 'barter_lines', 'barter_day', 'barter_goals', 'barter_life', 'barter_talk'); ALL.push('barter_need', 'barter', 'barter_tips', 'barter_lines', 'barter_day', 'barter_goals', 'barter_life', 'barter_talk');
 Object.assign(EXPORTS, {
-  barter_need: 'NEED WORDS FOODS FUEL TOOL MATS isFood isTool worth shareOf likeOf trader wantsOf spareOf meets',
+  barter_need: 'NEED WORDS FOODS FUEL TOOL MATS isFood isTool worth shareOf likeOf trader wantsOf spareOf meets wordsOf',
   barter: 'BARTER askPrice dealOf doDeal loansOf repay stepLoansDay',
   barter_tips: 'TIPS tipsOf learnTip dropTip observe whoFor badPayer priceGap tipBetween installTips',
   barter_lines: 'the count coins dealLines backLines lateLines tipLines cry',
@@ -1286,6 +1286,21 @@ Object.assign(EXPORTS, {
   greet_peer: 'halfDay peerGreet',
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
+// >>> étals : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('stall_site', 'stall_keep', 'stall_goods', 'stall_life', 'stall_hero'); ALL.push('stall_site', 'stall_keep', 'stall_goods', 'stall_life', 'stall_hero');
+Object.assign(EXPORTS, {
+  stall_site: 'SITE stallsOf stallAt',
+  stall_keep: 'KEEP keeperAt stallOf tending servingIn stallPost counter across',
+  stall_goods: 'WARES waresOf foodSold',
+  stall_life: 'STALL findStall installStalls stepStalls',
+  stall_hero: 'BOOTH laidOut stallLook installStallHero' });
+// <<< étals
+// >>> refus : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('refuse', 'refuse_life'); ALL.push('refuse', 'refuse_life');
+Object.assign(EXPORTS, {
+  refuse: 'REFUSE hates whyNot said refuseLine deaf deafNews deafHire',
+  refuse_life: 'SPURN spurn hawk installRefusals' });
+// <<< refus
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -6595,7 +6610,7 @@ await test('Gestes à deux : sens des échanges, un par couple, mains calées, o
   const A0 = { act: 'work', role: 'smith', arrived: true, with: b, verb: 'buy' }; assert(GE.richClip('forge_hammer', A0, 3, 600, '', 'smith') === 'idle' && GE.richClip('forge_hammer', Object.assign({}, A0, { with: -1, verb: 'chop' }), 3, 600, '', 'smith') === 'chop' && !/^(idle|chop)$/.test(GE.richClip('forge_hammer', Object.assign({}, A0, { with: -1, verb: '' }), 3, 600, '', 'smith')), 'un forgeron au marché ne martèle pas');
   w.rt = []; w.rt[a] = { act: 'work', role: 'smith', kind: 'civil', tx: 34, ty: 30, dv: 5, wit: b, vb: 'buy', face: 1, fx: 35, fy: 31 }; let act = RT.npcActivity(w, a); assert(act.arrived && act.with === b && act.verb === 'buy', 'lu par le rendu'); w.rt[a].dv = 0; act = RT.npcActivity(w, a); assert(act.with === -1 && act.verb === '', 'son plan fini : plus rien');
   // le héros achète, vend, engage, reçoit : la scène a lieu, avec le bon objet dans le bon sens
-  const q = createWorldState(7); q.blocked = () => false; const p = spawn(q, { gridX: 5, gridY: 5, copper: 500, maxHp: 50, hp: 20, bitFlags: FL.PLAYER | FL.ALIVE }); q.playerIdx = p; q.ext[p] = { inv: { hide: 2, flower: 1 } }; const mc = spawn(q, { gridX: 6, gridY: 5, faction: 1, copper: 300, bitFlags: FL.CIVIL | FL.ALIVE }); q.ext[mc] = { inv: { bread: 3, bandage: 2 }, role: 'merchant', name: 'Test' };
+  const q = createWorldState(7); q.blocked = () => false; const p = spawn(q, { gridX: 5, gridY: 5, copper: 500, maxHp: 50, hp: 20, bitFlags: FL.PLAYER | FL.ALIVE }); q.playerIdx = p; q.ext[p] = { inv: { hide: 2, flower: 1 } }; const mc = spawn(q, { gridX: 6, gridY: 5, faction: 1, copper: 300, bitFlags: FL.CIVIL | FL.ALIVE }); q.ext[mc] = { inv: { bread: 3, bandage: 2 }, role: 'merchant', job: 'merchant', name: 'Test' };
   const hands = () => q.events.filter((e) => e.t === 'hand'); IN.npcChoose(q, mc, 'buy:bread'); let hd = hands().pop(); assert(hd && hd.from === mc && hd.to === p && hd.key === 'bread' && hd.pay && hd.k === 'buy' && hd.idx === mc, 'achat'); q.events.length = 0; IN.npcChoose(q, mc, 'sell:hide'); hd = hands().pop(); assert(hd && hd.from === p && hd.to === mc && hd.key === 'hide' && hd.k === 'sell', 'vente');
   q.events.length = 0; IN.npcChoose(q, mc, 'heal'); hd = hands().pop(); assert(hd && hd.k === 'heal' && hd.from === mc && hd.to === p, 'soin'); for (const f of ['interact_npc', 'npc_bonds']) assert(/t: 'hand'/.test(await src(f)), f);
   // engagé : il reste le temps de la poignée de main, puis prend sa place dans la troupe ; si le héros part, il suit aussitôt

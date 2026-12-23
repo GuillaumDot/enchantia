@@ -4,11 +4,11 @@
 import { personOf } from './npc_names.js';
 import { SETTLEMENTS } from './settlement.js';
 import { aP } from './npc_story.js';
-import { WORDS, isFood, isTool } from './barter_need.js';
+import { wordsOf, isFood, isTool } from './barter_need.js';
 
 const NUM = ['', '', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize'];
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
-const W = (k) => WORDS[k] || ['l\'objet', 'ton objet', 'cet objet', 'un objet', 'objets'];
+const W = (k) => wordsOf(k) || ['l\'objet', 'ton objet', 'cet objet', 'un objet', 'objets'];
 const pick = (L, h) => L[(h >>> 0) % L.length];
 const first = (s, i) => personOf(s, i).first, fem = (s, i) => personOf(s, i).sex === 1;
 export const the = (k) => W(k)[0], your = (k) => W(k)[1], some = (k) => (k === 'food' ? 'de quoi manger' : W(k)[2]);
