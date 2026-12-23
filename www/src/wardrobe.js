@@ -175,7 +175,7 @@ export function dressLook(L, npc, ext, trade, wealth, day = 0) {
     if (L.cloak && L.armor && h(6) % 4 === 0) L.over = 'none';
   }
   const W = ext && ext.vt ? wornOf(ext, !!me) : null; if (!W) return L;
-  if (W.over && (role !== 'smith') && !KEEP.test(role) && !soldier) { const g = W.over.g; L.over = g.piece; L.overCol = g.col; L.vt = 1; if (me) L.poor = 0; if (L.apr && !/^(gown|surcot|tunic|robe)$/.test(g.piece)) L.apr = L.apron = 0; if (day - W.over.day >= WEARS.patch) L.pat = 5; else if (L.pat === 5) L.pat = 0; }
+  if (W.over && (role !== 'smith') && !KEEP.test(role) && !soldier) { const g = W.over.g; L.over = g.piece; L.overCol = g.col; L.vt = 1; if (me) L.poor = 0; if (L.apr && !/^(gown|surcot|tunic|robe)$/.test(g.piece)) L.apr = L.apron = 0; if (wornOf.age(W.over, day) >= WEARS.patch) L.pat = 5; else if (L.pat === 5) L.pat = 0; }
   if (W.head && !(ext.gear && ext.gear.head)) { L.head = W.head.g.piece; L.headCol = W.head.g.col; L.hk = 1; }
   if (W.cape) { const g = W.cape.g; L.cloak = g.col; L.ck = 1; L.fur = 0; L.wrap = g.piece === 'cloak' ? '' : g.piece; }
   return L;

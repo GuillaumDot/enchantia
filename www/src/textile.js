@@ -46,7 +46,7 @@ export function clothInfo(key) {
   return { key, kind: 'armor', label: g.label, icon: 'cl_' + g.piece + ':' + hex(g.col), grams: g.grams, use: 'Enfiler / ôter', stats: { Porté: PLACE_FR[g.at], Chaleur: '+' + g.warm + ' (' + WARMTH[Math.min(7, g.warm - 1)] + ')', Teinture: DYES[g.code[2]][3] } };
 }
 
-const B36 = (d) => Math.max(0, Math.min(1295, d | 0)).toString(36).padStart(2, '0');
+const B36 = (d) => ((((d | 0) % 1296) + 1296) % 1296).toString(36).padStart(2, '0'); // le jour tient sur deux chiffres : il tourne tous les 1296 jours (wornOf.age)
 // Ce qu'un être porte de cousu : { over, head, cape } -> { g (garb), day } ou absent. Le héros : seulement ce qui est encore au sac.
 export function wornOf(e, me = false) {
   const v = e && e.vt, out = {}; if (!v) return out;
@@ -60,11 +60,13 @@ export function putOn(e, code, day, at = '') {
   const t = PLACES.map((k) => (W[k] ? W[k].g.code + B36(W[k].day) : '')).join(''); if (t) e.vt = t; else delete e.vt;
   return old;
 }
+wornOf.age = (w, day) => ((((day | 0) - w.day) % 1296) + 1296) % 1296; // jours depuis qu'il est porté
 export const wearing = (e, key) => { const g = isCloth(key) ? garb(key.slice(3)) : null, w = g && wornOf(e, true)[g.at]; return !!w && w.g === g; };
 // Le sac du héros (inventory.useItem) : enfile l'habit, ou l'ôte s'il le porte déjà. Il reste au sac, marqué.
 export function wearItem(s, i, key) {
   const e = s.ext[i], g = garb(key.slice(3)); if (!g || !e || !((e.inv || {})[key] > 0)) return { ok: false, reason: 'missing' };
-  if (g.sex >= 0 && e.sex != null && (e.sex & 1) !== g.sex && g.at === 'over') return { ok: false, reason: 'cut', text: 'Pas taillé pour toi : les épaules tirent, la taille flotte.' };
+  const sx = wearItem.sex ? wearItem.sex(s, i) : e.sex != null ? e.sex & 1 : -1; // le sexe du corps (npc_names.personOf, posé par textile_day.js)
+  if (g.sex >= 0 && sx >= 0 && sx !== g.sex && g.at === 'over') return { ok: false, reason: 'cut', text: 'Pas taillé pour toi : les épaules tirent, la taille flotte.' };
   const off = wearing(e, key); if (off) putOn(e, '', 0, g.at); else putOn(e, g.code, s.day);
   s.events.push({ t: 'equip', idx: i, slot: 'cloth', key: off ? null : key, tick: s.tick });
   return { ok: true, key, gear: 1, off, text: off ? `${g.name} ${g.fem ? 'rangée' : 'rangé'} dans le sac` : `${g.label} : ${g.fem ? 'enfilée' : 'enfilé'}` };

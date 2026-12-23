@@ -17,7 +17,7 @@ import { kitOf } from './outfit.js';
 import { personOf } from './npc_names.js';
 import { wealthOf } from './signs.js';
 import { GARB } from './garb.js';
-import { garb, wornOf, putOn, DYES } from './textile.js';
+import { garb, wornOf, putOn, wearItem, DYES } from './textile.js';
 import { WEARS, wishFor } from './wardrobe.js';
 import { armOf } from './arms.js';
 import { SHOPS, TX_JOBS } from './textile_jobs.js';
@@ -53,7 +53,7 @@ function place(s, T, i, key, l) { // i prend l'atelier l (celui qui y était pre
   const farmer = npcRole(getNpc(s, i, N), s.ext[i]) === 'farmer', mine = { ...s.ext[i] };
   if (l && !same(mine.atel, l)) { const j = rollCall(s).M.get(T.id).F.find((q) => q !== i && same(s.ext[q].atel, l)); if (j !== undefined) turn(s, j, (o) => { for (const k of POSTE) if (mine[k] !== undefined) o[k] = mine[k]; else delete o[k]; }); }
   turn(s, i, (e) => {
-    const h = !l && e.house && T.lots.find((q) => Math.round(q.x) === e.house[0] && Math.round(q.y) === e.house[1]);
+    const h = !l && e.house && (T.lots || []).find((q) => Math.round(q.x) === e.house[0] && Math.round(q.y) === e.house[1]);
     if (l) Object.assign(e, { work: [...l.door], wf: [l.x, l.y], atel: [l.x, l.y] }); else if (h) Object.assign(e, { work: [...h.door], wf: [...e.house] });
     e.tx = key; e.craft = TX_JOBS[key][0]; delete e.hw; if (!farmer) e.job = 'farmer';
   });
@@ -63,7 +63,7 @@ function place(s, T, i, key, l) { // i prend l'atelier l (celui qui y était pre
 export function staff(s) {
   let c = 0;
   for (const [id, Q] of rollCall(s).M) {
-    const T = TOWN.get(id), L = T.lots.filter((l) => l.use === 'workshop' && !l.part && SHOPS[l.craft]), want = L.length ? L.map((l) => [SHOPS[l.craft], l]) : Q.F.length >= TXD.min ? [['tailor', null]].concat(Q.F.length >= TXD.big ? [['weaver', null]] : []) : [];
+    const T = TOWN.get(id), L = (T.lots || []).filter((l) => l.use === 'workshop' && !l.part && SHOPS[l.craft]), want = L.length ? L.map((l) => [SHOPS[l.craft], l]) : Q.F.length >= TXD.min ? [['tailor', null]].concat(Q.F.length >= TXD.big ? [['weaver', null]] : []) : [];
     for (const [key, l] of want) {
       if (Q[key].length) continue; let b = -1, bk = 90;
       for (const i of Q.F) { if (s.ext[i].tx || (!l && !s.ext[i].house)) continue; const k = rank(s, Q, i); if (k < bk) { bk = k; b = i; } }
@@ -96,7 +96,7 @@ export function priceOf(s, id, code, small = false) {
 export const payerOf = (s, i) => { if (i === s.playerIdx || !kid(getNpc(s, i, P))) return i; const e = s.ext[i]; for (const j of e.parents || [e.kin]) if (j >= 0 && j < s.npcCount && getNpc(s, j, P).bitFlags & FL.ALIVE) return j; return -1; };
 const lifeOf = (t) => WEARS.life[t] || WEARS.base;
 // Depuis combien de jours i porte sa mise : cousue, on le sait ; sinon chacun a commencé la sienne à son jour.
-export const ageOf = (s, i, t) => { const w = wornOf(s.ext[i]).over; return w ? s.day - w.day : s.day + (hash2D(getNpc(s, i, P).entityId, 0xc10, s.seed | 0) >>> 0) % lifeOf(t); };
+export const ageOf = (s, i, t) => { const w = wornOf(s.ext[i]).over; return w ? wornOf.age(w, s.day) : s.day + (hash2D(getNpc(s, i, P).entityId, 0xc10, s.seed | 0) >>> 0) % lifeOf(t); };
 // Ce qui manque à i : { i, code, price, sc } ou null (rien, pas les moyens, une livrée qui n'est pas à lui).
 export function needOf(s, id, i) {
   const n = getNpc(s, i, N), e = s.ext[i], role = npcRole(n, e), t = tradeOf(s, i, n, e); if (e.unit !== undefined || e.follow || role === 'guard' || t === 'beggar' || t === 'court') return null;
@@ -128,7 +128,7 @@ export function deliver(s, id, o) {
 }
 function hand(s, id, old) { // le vieil habit : au mendiant du bourg, sinon à l'enfant qu'on ne peut pas vêtir… sinon il finit en chiffons
   if (!old) return; const Q = rollCall(s).M.get(id), at = garb(old).at, j = Q ? Q.F.find((q) => tradeOf(s, q) === 'beggar' && !wornOf(s.ext[q])[at] && (garb(old).sex < 0 || garb(old).sex === (personOf(s, q).sex | 0))) : undefined;
-  if (j === undefined) return; putOn(s.ext[j], old, Math.max(0, s.day - WEARS.patch)); s.events.push({ t: 'equip', idx: j, slot: 'cloth', key: 'cl_' + old, tick: s.tick }); // déjà rapiécé
+  if (j === undefined) return; putOn(s.ext[j], old, s.day - WEARS.patch); s.events.push({ t: 'equip', idx: j, slot: 'cloth', key: 'cl_' + old, tick: s.tick }); // déjà rapiécé
 }
 
 function sew(s, id, t) { // la journée du tailleur : il coupe dans le stock du bourg, coud les commandes dans l'ordre, puis pour l'étagère
@@ -165,4 +165,5 @@ function plan(s, R, id, Q, X) {
 // Partie relue en cours de journée : les places et les courses du jour se retrouvent, sans rien produire.
 stepTextileDay.wake = (s) => { const T = transientOf(s); if (T.tx) return; staff(s); const R = rollCall(s); for (const [id, Q] of R.M) if (townOf(s, id) && Q.tailor.length) plan(s, R, id, Q, shopOf(s, id)); };
 stepTextileDay.first = (s) => { staff(s); delete transientOf(s).tx; }; // monde neuf (sim_core.populateWorld), avant les tenues : chacun naît à son atelier
+wearItem.sex = (s, i) => personOf(s, i).sex | 0; // une coupe d'homme ou de femme : le corps décide (textile.wearItem)
 stepTextileDay.trades = Object.keys(TRADES).filter((k) => TX_JOBS[k]);
