@@ -1,6 +1,5 @@
 // www/src/interact_fx.js — Lisibilité des interactions : props animés (coffre qui s'ouvre, porte sur gonds ; objets au sol : gfx_ground.js),
 // anneau de surbrillance + étiquette flottante cliquable sur la cible, joueur et PNJ qui se font face, clips (talk, loot_chest, sit_ground).
-import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
 import { getAssetSync } from './asset_manifest.js';
 import { playAction } from './anim3d.js';
@@ -10,16 +9,16 @@ import { interact } from './gameplay.js';
 import { seedStarterLoot, useWorldObject } from './interact.js';
 import { openDialog, closeDialog, stepDialog } from './ui_dialog.js'; import { greetTalk } from './ui_greet.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
-import { faceToward, groundSmooth } from './loco.js'; import { playGesture } from './anim_live.js';
-import { fireMenu } from './interact_env.js'; import { findWellAction } from './well_use.js';
+import { faceToward } from './loco.js'; import { playGesture } from './anim_live.js';
+import { fireMenu, useEnv } from './interact_env.js'; import { findWellAction } from './well_use.js';
 import { fadeTransition } from './gfx_camera.js'; import { useAct } from './obj_use.js'; import { showUse } from './use_fx.js';
 import { gainLoot } from './loot.js'; import { liveGhosts } from './ghosts.js'; import { ghostName } from './ghost_talk.js';
-import { pileAt, stripCorpse, lookOf } from './ground.js'; import { stepGroundGfx, groundSpot, holdGround } from './gfx_ground.js';
-import { plateOf, sideClass } from './ui_plate.js';
+import { pileAt, stripCorpse, lookOf } from './ground.js'; import { stepGroundGfx, holdGround } from './gfx_ground.js';
+import { plateOf, sideClass } from './ui_plate.js'; import { targetPos, groundY } from './mark_spot.js'; import { createMark, stepMark } from './gfx_mark.js';
 import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { petOwner } from './npc_tame.js'; import { BUILT } from './thing_at.js'; import { useRoom } from './room_use.js'; import { openWindow } from './ui_menus.js'; import { openBoard } from './ui_board.js';
 import { stepTalkBody } from './body_fx.js'; import { pickTry } from './pick_fx.js'; import { workTry } from './hero_work_fx.js'; import { wayRun } from './way_fx.js'; import { doAttack } from './ui_attack.js'; import { stairFx } from './stairs_fx.js'; import { mineFx } from './mine_fx.js'; import { findStair } from './stairs.js';
 
-const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood', grave: 'tombstone_01' }, FAR = 22;
+const N = {}, P = {}, PROP = targetPos.PROP, FAR = 22;
 const COL = { use: 0xf0c060, board: 0xe8c890, attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, nap: 0x8ea8d8, grave: 0xb8b0a0, search: 0xf0c060, room: 0xf0c060, env: 0x9be07a, well: 0x8ec8ff, beast: 0xc8a0ff, sign: 0xe8d8a8, halt: 0xff8a3a, store: 0xd8a860, site: 0xf0c060, way: 0xf0c060 };
 const ICON = { sit: '🪑', seat: '🪑', sleep: '☾', look: '🔍', take: '✋', warm: '🔥', up: '🪑', board: '📜', attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', well: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁', sign: '🪧', spoor: '🐾', tracks: '🐾', bed: '🛏', nap: '☾', grave: '✝', hearth: '🔥', bar: '🍺', altar: '🕯', forge: '⚒', alch: '⚗', halt: '❗', pick: '🗝', store: '🪵', site: '🔨', way: '⛏', stup: '⬆', stdn: '⬇', fray: '✋' };
 const MINE = { in: '⛏', out: '☀', down: '⬇', up: '⬆' }, icoOf = (it) => (it.kind === 'mine' ? MINE[it.sub] : ICON[it.sub] || ICON[it.kind]) || '';
@@ -29,15 +28,14 @@ border:1px solid #c9873a;background:linear-gradient(#2a2016e6,#140f0ae6);color:#
 .ia-tag b{display:inline-block;min-width:20px;height:20px;line-height:20px;text-align:center;border-radius:10px;background:#c9873a;color:#1a130c;margin-right:6px;font:bold 12px system-ui}
 .ia-tag i{font-style:normal;color:#f0c060;margin-right:5px}@media (hover:none){.ia-tag b{display:none}}.ia-tag{font-size:12px;padding:3px 10px;opacity:.92}
 .joy-act[data-k]::before{content:attr(data-i);margin-right:6px}.joy-act[data-k=attack]{border-color:#ff5a3a;box-shadow:0 0 12px rgba(255,90,58,.5)}`;
-const _v = new THREE.Vector3();
 const yawTo = (a, x, z) => Math.atan2(x - a.position.x, z - a.position.z);
 const lerpAng = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 function setup(app) {
   if (app.ia) return app.ia;
   const ctx = app.ctx, s = app.state;
-  const mk = (r0, r1, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf0c060, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending })); m.renderOrder = 6; m.visible = false; m.layers.set(5); ctx.scene.add(m); return m; };
-  const I = app.ia = { props: new Map(), ring: mk(0.62, 0.78, 0.8), halo: mk(0.2, 0.62, 0.18), t: 0, sync: 0, face: [], key: '', tag: null, it: null };
+  const I = app.ia = { props: new Map(), mk: createMark(ctx), t: 0, sync: 0, face: [], key: '', tag: null, it: null, at: null };
+  (ctx.after || (ctx.after = {})).tag = () => targetPos.tag(app); // l'étiquette se pose une fois l'image dessinée (render3d)
   ctx.structSkip = (sidx) => { const st = app.state.structures[sidx - 1]; return !!(st && (PROP[st.kind] || BUILT[st.kind]) && !st.broken); }; // plus de cubes : vrais props
   if (seedStarterLoot(s)) ctx.needsResync = true;
   if (typeof document !== 'undefined') {
@@ -50,9 +48,6 @@ function setup(app) {
 
 function toast(app, msg) { const t = app.hud.toast; t.textContent = msg; t.classList.add('on'); clearTimeout(app.ia.tt); app.ia.tt = setTimeout(() => t.classList.remove('on'), 3200); }
 
-const UP = new THREE.Vector3(0, 1, 0), vN = new THREE.Vector3();
-function tilt(hm, r, y) { const x = r.position.x, z = r.position.z, g = hm && groundSmooth(hm, x, z), e = 0.5; if (!Number.isFinite(g) || Math.abs(g - y) > 0.15) { r.quaternion.identity(); return; } vN.set(groundSmooth(hm, x - e, z) - groundSmooth(hm, x + e, z), 2 * e, groundSmooth(hm, x, z - e) - groundSmooth(hm, x, z + e)).normalize(); r.quaternion.setFromUnitVectors(UP, vN); } // posé sur le relief seulement (pas sur un plancher)
-function groundY(ctx, x, y) { const h = ctx.hmap && groundSmooth.cell(ctx.hmap, x, y); return Number.isFinite(h) ? h : 0.1; }
 
 function syncProps(app, p) {
   const ctx = app.ctx, s = app.state, I = app.ia, seen = new Set();
@@ -88,12 +83,6 @@ function animProps(app, dt) {
   }
 }
 
-function targetPos(app, it) { // position monde + hauteur de l'étiquette
-  if (it.idx !== undefined && it.kind !== 'search') { const n = getNpc(app.state, it.idx, N), m = app.ctx.entityMeshes.get(n.entityId); if (m) return [m.position.x, m.position.y, m.position.z, plateOf.headY(m) - m.position.y + (it.top || 0)]; } // juste au-dessus de la tête (it.top : de celle du cavalier, steed.js)
-  const o = it.sidx && app.ia.props.get((app.state.structures[it.sidx - 1] || {}).uid), g = !it.sidx && groundSpot(app, it.x, it.y); // objet au sol : là où il est posé
-  if (g) return [g.x, g.y, g.z, it.kind === 'search' ? 1.1 : 0.9];
-  return [it.x * 2, o ? o.position.y : groundY(app.ctx, it.x, it.y), it.y * 2, it.kind === 'door' || it.sub === 'door' ? 2.6 : it.kind === 'pickup' ? 1.2 : it.kind === 'well' ? it.top : 1.4]; // puits : au-dessus du toit (well_use.js)
-}
 
 function itName(app, it) {
   if (it.name) return it.name;
@@ -136,6 +125,7 @@ function run(app, it, pm, x, z) {
   const clip = CLIP[o] ?? (it.kind === 'pickup' || it.kind === 'search' || it.kind === 'env' || it.kind === 'beast' || o.startsWith('cook') ? 'loot_chest' : '');
   if (o === 'attack' && it.kind === 'beast' && it.dist > 1) { doAttack(app, false, it.idx); return ''; } // bête à quelques pas : on court au contact, le coup part (ui_attack.js)
   const float = (got) => app.ctx.floatText && spawnFloatingText(app.ctx.floatText, 'xp', '+ ' + Object.keys(got).map((k) => got[k] + ' ' + useWorldObject.lootText({ [k]: 0 }).slice(2)).join(', '), x, 1.2, z);
+  const lack = s.combat ? '' : useEnv.lack(s, s.playerIdx, it, o); if (lack) { hapticTap('medium'); return lack; } // pas de hache : ni geste, ni bruit, on dit ce qui manque
   if (!s.combat && workTry(app, it, o, pm, x, ty, z)) return ''; // couper, miner : le moteur mène l'ouvrage coup par coup (hero_work_fx.js)
   if (it.kind === 'way') return wayRun(app, it); // sentier, route, parvis : le corps suit le front du chantier (way_fx.js)
   app.ia.sync = 0; app.ia.key = ''; if (app.onInteract) app.onInteract(o, it); // son du geste (audio_events.js)
@@ -197,24 +187,15 @@ export function stepInteractFx(app, dt, it) {
   if (ctx.barks) { ctx.barks.s = s; ctx.barks.tg = I.it && I.it.idx !== undefined ? I.it.idx : -1; } // bulles : le prénom de la cible est déjà sur l'étiquette
   if (talking && app.joy && app.joy.act) app.joy.act.hidden = true; // le dialogue porte déjà les choix
   const on = !!I.it, hr = typeof document !== 'undefined' && document.getElementById('hud'), photo = !!(hr && hr.classList.contains('photo'));
-  I.ring.visible = I.halo.visible = on && !photo;
   if (I.tag) I.tag.style.display = on && !photo ? 'block' : 'none';
-  if (!on) return;
-  const [x, y, z, h] = targetPos(app, I.it), pulse = 1 + Math.sin(I.t * 5) * 0.06, col = COL[I.it.kind] || 0xf0c060;
-  for (const r of [I.ring, I.halo]) { r.position.x += (x - r.position.x) * Math.min(1, dt * 14); r.position.z += (z - r.position.z) * Math.min(1, dt * 14); r.position.y = y + 0.06; r.material.color.setHex(col); }
-  tilt(ctx.hmap, I.ring, y); I.halo.quaternion.copy(I.ring.quaternion); // l'anneau épouse la pente : rien sous le sol (sinon 15 cm enfouis sur une pente de 20 %)
-  I.ring.scale.setScalar(pulse); I.halo.material.opacity = 0.14 + Math.sin(I.t * 5) * 0.06;
+  if (!on) { I.at = null; stepMark(ctx, I.mk, false); return; }
+  const id = I.it.kind + (I.it.idx ?? I.it.id ?? I.it.x + ',' + I.it.y), A = I.at = targetPos(app, I.it); stepMark(ctx, I.mk, !photo, id, A[4], A[1], COL[I.it.kind] || 0xf0c060, dt, I.t);
   const pl = (I.it.kind === 'talk' || I.it.kind === 'attack') && I.it.idx !== undefined ? plateOf(s, I.it.idx) : null, ic = icoOf(I.it);
   const key = I.it.kind + (I.it.idx ?? I.it.sidx ?? I.it.x + ',' + I.it.y) + I.it.label + (I.it.sidx ? '' : I.it.name) + (pl ? pl.lv + ':' + pl.side : '');
   if (I.tag && key !== I.key) {
     I.key = key; const nm = itName(app, I.it);
     I.tag.className = pl ? 'ia-tag np ' + (pl.known ? sideClass(pl.side) : 'unk') : I.it.idx !== undefined ? 'ia-tag be' : 'ia-tag'; // un habitant : son prénom, sans cadre ; inconnu : l'icône seule
     I.tag.innerHTML = pl ? (pl.known ? `<span>${pl.name}</span>` : `<i>${ic}</i>`) : `<b>E</b><i>${ic}</i>${nm || I.it.label}`; // le verbe est sur le bouton d'action (pas de doublon)
-  }
-  if (I.tag) {
-    _v.set(x, y + h, z).project(ctx.camera);
-    const w = ctx.canvas.clientWidth, hh = ctx.canvas.clientHeight;
-    I.tag.style.transform = `translate3d(${((_v.x * 0.5 + 0.5) * w) | 0}px,${((-_v.y * 0.5 + 0.5) * hh) | 0}px,0) translate(-50%,-100%)`;
   }
   if (app.joy && app.joy.act) { app.joy.act.dataset.k = I.it.kind; app.joy.act.dataset.i = icoOf(I.it); }
 }

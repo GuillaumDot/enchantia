@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { plateOf, sideClass, idxOfMesh } from './ui_plate.js';
 import { caught } from './listen.js';
+import { barkSpots } from './bark_spot.js';
 
 const GREET = {
   smith: ['Pas le temps, j\'ai trois lames à finir pour la milice.', 'Si tu casses ton arme, tu sais où me trouver.', 'Le fer de la mine est plein de scories, ces temps-ci.'],
@@ -88,10 +89,10 @@ export function createBarks(ctx) {
   document.body.appendChild(layer);
   const slots = [];
   for (let i = 0; i < SLOTS; i++) { // parole sur un fondu léger, prénom dessous s'il est connu (ui_book.css .bark)
-    const d = document.createElement('div'); d.className = 'bark'; d.innerHTML = '<span class="bk-t"></span><b class="bk-n"></b>';
-    layer.appendChild(d); slots.push({ d, t: d.firstChild, n: d.lastChild, mesh: null, idx: -1, tg: false, life: 0, max: 1 });
+    const d = document.createElement('div'); d.className = 'bark'; d.innerHTML = '<i class="bk-l" hidden></i><span class="bk-t"></span><b class="bk-n"></b>';
+    layer.appendChild(d); slots.push({ d, l: d.firstChild, t: d.children[1], n: d.lastChild, mesh: null, idx: -1, tg: false, life: 0, max: 1 });
   }
-  return (ctx.barks = { ctx, layer, slots, cur: 0, s: null, tg: -1 });
+  const b = { ctx, layer, slots, cur: 0, s: null, tg: -1, step: (dt) => stepBarks(b, dt) }; return (ctx.barks = b);
 }
 
 // Bulle au-dessus de la tête du mesh (remplace la bulle précédente du même PNJ). hostile : liseré rouge. Le héros n'en lit que ce qu'il
@@ -106,11 +107,12 @@ export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1) { //
   s.mesh = mesh; s.idx = idx; s.t.textContent = text; s.max = s.life = 2.2 + Math.min(2.5, text.length * 0.045);
   s.n.textContent = pl && pl.known ? pl.name : ''; s.n.className = 'bk-n ' + (pl ? sideClass(pl.side) : '');
   s.d.className = hostile ? 'bark hot' : 'bark'; s.tg = false; s.n.hidden = false;
-  s.d.style.display = 'block'; s.bw = 0; // taille mesurée à la première image (empilement)
+  s.d.style.display = 'block'; s.d.style.opacity = '0'; s.bw = 0; s.off = null; s.side = ''; s.vis = 0; // invisible tant qu'elle n'est pas posée sur sa tête (sinon une image à la place de la parole d'avant) ; taille mesurée à la première image
 }
 
 showBark.HEARD = -2;
 
+// Par image, APRÈS le dessin (render3d.renderFrame, ctx.after) : la tête et la caméra sont celles que l'on voit, la bulle n'a pas une image de retard.
 export function stepBarks(b, dt) {
   if (!b) return;
   if (b.later && b.later.length) for (let i = b.later.length - 1; i >= 0; i--) { const L = b.later[i]; if ((L.wait -= dt) <= 0) { b.later.splice(i, 1); showBark(b, L.mesh, L.text, L.hostile, 0, L.to); } }
@@ -119,24 +121,21 @@ export function stepBarks(b, dt) {
   const cam = b.ctx.camera, w = b.ctx.canvas.clientWidth, h = b.ctx.canvas.clientHeight, on = PLACED; on.length = 0;
   for (const s of b.slots) {
     if (s.life <= 0) continue;
-    s.life -= dt;
+    s.life -= dt; const M = s.idx >= 0 && b.ctx.entityMeshes && b.ctx.entityMeshes.get(s.idx + 1); if (M && M !== s.mesh) { s.mesh = M; s.off = null; } // son corps a été refait : elle suit le nouveau
     if (s.life <= 0 || !s.mesh.visible) { s.life = 0; s.d.style.display = 'none'; s.mesh = null; continue; }
-    const k = 1 - s.life / s.max, p = s.mesh.position;
-    _v.set(p.x, plateOf.headY(s.mesh), p.z).project(cam);
-    if (_v.z > 1) { s.d.style.opacity = '0'; continue; }
-    const x = (_v.x * 0.5 + 0.5) * w, y = (-_v.y * 0.5 + 0.5) * h;
-    const tg = s.idx >= 0 && s.idx === b.tg; if (s.tg !== tg) { s.tg = tg; s.n.hidden = tg; } // la cible porte déjà son prénom (interact_fx) : la parole monte au-dessus
-    if (!s.bw) { const r = s.d.getBoundingClientRect(); s.bw = r.width || 1; s.bh = r.height; }
-    s.x = x; s.y = s.y0 = y - (tg ? 24 : 2); on.push(s);
-    if (s.y - s.bh < 44) { const r = x + s.bw + 40 < w; s.x = x + (r ? 1 : -1) * (s.bw / 2 + 30); s.y = s.y0 = Math.min(h - 90, y + s.bh + 56); } // gros plan, tête en haut de l'écran : la parole se met sur le côté, à hauteur de la bouche, sous la barre des tours
-    s.d.style.opacity = (k < 0.08 ? k / 0.08 : k > 0.85 ? (1 - k) / 0.15 : 1).toFixed(2);
+    const p = s.mesh.position, H = plateOf.head(s.mesh, _h), O = s.off || (s.off = { x: H.x - p.x, y: H.y - p.y, z: H.z - p.z }), a = Math.min(1, dt * 7); // elle suit le corps au pixel, et la tête sans trembler à chaque coup de marteau
+    O.x += (H.x - p.x - O.x) * a; O.y += (H.y - p.y - O.y) * a; O.z += (H.z - p.z - O.z) * a;
+    _v.set(p.x + O.x, p.y + O.y, p.z + O.z).project(cam); const x = (_v.x * 0.5 + 0.5) * w, y = (-_v.y * 0.5 + 0.5) * h; if (_v.z > 1) { s.d.style.opacity = '0'; continue; }
+    _v.set(p.x + O.x, p.y + O.y - 0.34, p.z + O.z).project(cam);
+    const tg = s.idx >= 0 && s.idx === b.tg; if (s.tg !== tg) { s.tg = tg; s.n.hidden = tg; s.bw = 0; } // la cible porte déjà son prénom (interact_fx) : la parole monte au-dessus
+    if (!s.bw) { s.bw = s.d.offsetWidth || 1; s.bh = s.d.offsetHeight; }
+    s.hx = x; s.hy = y; s.hr = Math.max(3, ((-_v.y * 0.5 + 0.5) * h - y) / 2); s.up = tg ? 24 : 0; on.push(s);
   }
-  on.sort((a, c) => c.y - a.y); // du plus bas à l'écran (le plus proche) au plus haut : une parole qui en chevauche une autre monte au-dessus
-  for (let i = 0; i < on.length; i++) {
-    const s = on[i];
-    for (let j = 0; j < i; j++) { const o = on[j]; if (Math.abs(s.x - o.x) * 2 < s.bw + o.bw && s.y > o.y - o.bh && s.y - s.bh < o.y) { s.y = o.y - o.bh - 2; j = -1; } }
-    s.d.style.transform = `translate3d(${s.x | 0}px,${s.y | 0}px,0) translate(-50%,-100%)`;
-    if (s.y - s.bh < 40 && j0(s)) s.d.style.opacity = '0'; // poussée sous la boussole : elle se tait (la plus lointaine cède)
+  for (const s of barkSpots(on, w, h, b.ctx.tagBox)) {
+    const k = 1 - s.life / s.max, st = s.d.style; s.vis = Math.max(0, Math.min(1, (s.vis || 0) + (s.on ? dt : -dt) / 0.15));
+    st.opacity = (s.on ? Math.min(s.vis, k < 0.08 ? k / 0.08 : k > 0.85 ? (1 - k) / 0.15 : 1) : 0).toFixed(2); if (!s.on) continue;
+    st.transform = `translate3d(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-100%)`;
+    s.l.hidden = !s.tl; if (s.tl) { const [tx, ty, l, an] = s.tl; s.l.style.width = l.toFixed(1) + 'px'; s.l.style.transform = `translate(${(tx - s.x + s.bw / 2).toFixed(1)}px,${(ty - s.y + s.bh).toFixed(1)}px) rotate(${an.toFixed(3)}rad)`; } // la pointe vers sa bouche
   }
 }
-const PLACED = [], j0 = (s) => s.y !== s.y0;
+const PLACED = [], _h = {};

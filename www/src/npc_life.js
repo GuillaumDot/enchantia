@@ -7,7 +7,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 import { npcActivity, stepNpcRoutines } from './npc_routine.js';
-import { pickBark, createBarks, showBark, stepBarks } from './npc_barks.js';
+import { pickBark, createBarks, showBark } from './npc_barks.js';
 import { moodOf } from './needs.js';
 import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { applyLifeAnim, openFacing } from './life_anim.js';
@@ -153,7 +153,7 @@ updateNpcLife.budget = budget; updateNpcLife.heroCap = heroCap;
 
 // Appel par frame (render3d renderFrame.world) : activité -> mesh, regard, barks.
 export function updateNpcLife(ctx, s, p, dt) {
-  const L = ctx.npcLife || (ctx.npcLife = { b: createBarks(ctx), gap: 0, chat: 4, pend: null, near: [], dt: 0 });
+  const L = ctx.npcLife || (ctx.npcLife = { b: createBarks(ctx), gap: 0, chat: 4, pend: null, near: [], dt: 0 }); if (L.b) (ctx.after || (ctx.after = {})).barks = L.b.step; // les bulles se posent une fois l'image dessinée (render3d)
   L.dt = FIT.dt = dt; L.gap -= dt; L.near.length = 0; (L.hum || (L.hum = [])).length = 0;
   const px = p.gridX * CM, pz = p.gridY * CM, hr = s.minute / 60, night = hr >= 20.5 || hr < 6;
   for (let i = 0; i < s.npcCount; i++) {
@@ -204,5 +204,5 @@ export function updateNpcLife(ctx, s, p, dt) {
   budget(L.hum, K, dt);
   circleLook(L); if (!s.combat) chatter(L, s);
   saidFx(ctx, L, s, dt); // les phrases dites à quelqu'un, une par une (said_fx.js)
-  stepBarks(L.b, dt); stepAnimLive(ctx, s, p, dt); // saluts, gestes d'attente, garde de combat, gestes du héros en attente
+  stepAnimLive(ctx, s, p, dt); // saluts, gestes d'attente, garde de combat, gestes du héros en attente
 }

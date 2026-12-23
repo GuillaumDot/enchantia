@@ -117,6 +117,7 @@ body .ia-tag.np.foe, .bark .bk-n.foe, .bd-card.foe .bd-name { color: #f2876a; } 
   background: radial-gradient(closest-side, rgba(14,10,7,.68), rgba(14,10,7,.44) 58%, rgba(14,10,7,0)); }
 .bark.hot .bk-t { color: #ffd9c8; background: radial-gradient(closest-side, rgba(64,14,8,.66), rgba(44,10,6,.42) 58%, rgba(44,10,6,0)); }
 .bark .bk-n { display: block; margin-top: -3px; font: 15px/1.1 var(--fell); color: #f1dfb6; text-shadow: 0 1px 2px #000, 0 0 8px #000; } .bark .bk-n:empty { display: none; }
+.bark .bk-l { position: absolute; left: 0; top: 0; height: 2px; margin-top: -1px; border-radius: 2px; transform-origin: 0 50%; background: linear-gradient(90deg, rgba(243,232,210,.15), rgba(243,232,210,.9)); box-shadow: 0 0 3px #000; } /* de la parole à la bouche, quand elle n'est pas juste au-dessus */
 .dlg-face { display: inline-block; width: 30px; height: 30px; flex: none; border-radius: 50%; background: #2a1f15 center / cover; border: 1.5px solid var(--gold, #c9a45c); box-shadow: 0 1px 6px #000; }
 /* Pendant un dialogue : l'interface s'efface, la scène et la parole restent. Rien n'est caché : un toucher la rend nette. */
 body.talking #hud > :not(.hud-toast) { opacity: .15; transition: opacity .35s; } body.talking #hud > :active { opacity: 1; }

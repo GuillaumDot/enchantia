@@ -52,6 +52,7 @@ export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {
     const raf = window.requestAnimationFrame.bind(window); window.__pf = []; window.__calls = [];
     window.requestAnimationFrame = (cb) => raf((t) => { const a = performance.now(); cb(t); window.__pf.push(performance.now() - a); const r = window.__app && window.__app.ctx && window.__app.ctx.renderer; if (r) window.__calls.push(r.info.render.calls); });
   }, { seed });
+  if (o.thin) { page.thin = [o.thin, o.dpr || 1]; await page.addInitScript((k) => { let v = k; Object.defineProperty(window, 'devicePixelRatio', { get: () => v, set: (x) => { v = x; }, configurable: true }); }, o.thin); } // thin : 0.4 : le jeu dessine en petit (lancement et images bien plus rapides), shot() repasse en net le temps de la capture
   if (o.init) await page.addInitScript(o.init); // sonde posée avant le jeu (fluid.mjs : appels WebGL comptés)
   await serve(page, root);
   await page.goto(`${o.secure ? 'https' : 'http'}://g/index.html`); // secure : contexte sûr (AudioWorklet), service worker bloqué
@@ -100,7 +101,8 @@ export const cover = (page, sel = '#hud, #toast') => page.evaluate((sel) => {
   return { all: +(100 * all / M.length).toFixed(1), mid: +(100 * mid / nm).toFixed(1) };
 }, sel);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export async function shot(page, file, clip = null) { fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true }); await page.screenshot({ path: file, timeout: 150000, ...(clip ? { clip } : {}) }); return file; }
+const crisp = (page, k) => page.evaluate(async (k) => { const c = window.__app.ctx, n = c.renderer.info.render.frame; window.devicePixelRatio = k; c.basePR = k; c.perf.apply(1); for (let i = 0; i < 100 && c.renderer.info.render.frame < n + 2; i++) await new Promise((r) => setTimeout(r, 100)); }, k);
+export async function shot(page, file, clip = null) { fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true }); if (page.thin) await crisp(page, page.thin[1]); await page.screenshot({ path: file, timeout: 150000, ...(clip ? { clip } : {}) }); if (page.thin) await crisp(page, page.thin[0]); return file; }
 
 // Temps JS par image et appels de dessin sur `secs` secondes (après remise à zéro).
 export async function measure(page, secs = 8) {

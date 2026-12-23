@@ -49,7 +49,7 @@ function slide(ctx, s, e) {
   if (e.home) S.on.delete(o.id); else S.on.set(o.id, h);
   bump(ctx, h, o, e.x, e.y); if (o.rec && o.rec[4] & MOVE.GONE) { hide(h); return; }
   if (e.far) { place(h, b[0], b[1], b[2], true, b.tx, b.tz); return; }
-  S.tw.push({ h, a, b, k: 0 });
+  S.tw.push({ h, a, b, k: 0, id: o.id, p: null });
   if (ctx.vfx) spawnParticles(ctx.vfx, 'dust', a[0], a[1] + 0.15, a[2], 4, 0.5, 0.5);
 }
 
@@ -79,7 +79,8 @@ export function stepHeftGfx(ctx, s, p, dt) {
     const t = S.tw[i]; if (t.w > 0) { t.w -= dt; continue; } // il attend que celui qui pousse ait les mains dessus (gfx_contact.js)
     t.k = Math.min(1, t.k + dt / (t.d || SLIDE)); // t.d : au pas de celui qui le déplace
     const k = t.k * t.k * (3 - 2 * t.k), a = t.a, b = t.b;
-    place(t.h, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, t.k >= 1, (a.tx || 0) + ((b.tx || 0) - (a.tx || 0)) * k, (a.tz || 0) + ((b.tz || 0) - (a.tz || 0)) * k);
+    t.p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; // le marqueur le suit (interact_fx.js)
+    place(t.h, t.p[0], t.p[1], t.p[2], t.k >= 1, (a.tx || 0) + ((b.tx || 0) - (a.tx || 0)) * k, (a.tz || 0) + ((b.tz || 0) - (a.tz || 0)) * k);
     if (t.k >= 1) S.tw.splice(i, 1);
   }
   stepToteGfx(ctx, s, p, dt, H); // ce qu'on porte à bras suit son porteur (gfx_tote.js) ; qui pousse ou tire vient au contact (gfx_contact.js)
