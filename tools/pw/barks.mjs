@@ -12,7 +12,7 @@ import { openGame, tp, hour, sleep, openEyes, shot } from './lib.mjs';
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const at = opt('--at', '40,52').split(',').map(Number), dir = opt('--shot'), [w, h] = opt('--size', '844x390').split('x').map(Number), secs = +opt('--secs', 12), z = +opt('--zoom', 0);
 if (dir) fs.mkdirSync(dir, { recursive: true });
-const t0 = Date.now(), g = await openGame({ w, h, dpr: +opt('--dpr', 1), seed: +opt('--seed', 7), root: opt('--root') }), P = g.page; let bad = 0;
+const t0 = Date.now(), g = await openGame({ w, h, thin: 0.4, dpr: +opt('--dpr', 1), seed: +opt('--seed', 7), root: opt('--root') }), P = g.page; let bad = 0;
 await tp(P, at[0], at[1]); await hour(P, +opt('--hour', 11), 600);
 for (let i = 0; i < Math.abs(z); i++) { await P.mouse.move(w / 2, h / 2); await P.mouse.wheel(0, z > 0 ? 400 : -400); await sleep(300); }
 await sleep(9000); await openEyes(P);

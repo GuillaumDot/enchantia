@@ -16,7 +16,7 @@ const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k);
 const by = opt('--by', 'ctx').split(','), dir = opt('--shot'), dpr = +opt('--dpr', 1), n = +opt('--n', 2), seed = +opt('--seed', 7), at = opt('--at', '40,52').split(',').map(Number), root = opt('--root'), [w, h] = opt('--size', '844x390').split('x').map(Number), all = flag('--all');
 const kinds = argv.length ? argv : ['crate', 'barrel', 'stall', 'anvil', 'alch'], PICK = { crate: 'Regarder dedans', barrel: 'Regarder dedans', cart: 'Regarder dedans', cupboard: 'Regarder dedans', stall: 'Acheter, vendre', anvil: 'Forger', alch: 'Préparer', tree: 'Couper', rock: 'Casser' }, BARE = { tree: 1, rock: 1 };
 if (dir) fs.mkdirSync(dir, { recursive: true });
-const t0 = Date.now(), say = process.env.DEBUG ? (...a) => console.error(((Date.now() - t0) / 1000).toFixed(0) + ' s', ...a) : () => {}, g = await openGame({ w, h, dpr, seed, root: root || undefined }), P = g.page; let bad = 0; say('partie lancée'); // DEBUG=1 : où passe le temps
+const t0 = Date.now(), say = process.env.DEBUG ? (...a) => console.error(((Date.now() - t0) / 1000).toFixed(0) + ' s', ...a) : () => {}, g = await openGame({ w, h, thin: 0.4, dpr, seed, root: root || undefined }), P = g.page; let bad = 0; say('partie lancée'); // DEBUG=1 : où passe le temps
 await P.evaluate(async (AT) => {
   let [ax, ay] = AT;
   const M = {}; for (const k of ['state', 'sim_core', 'movables', 'obj_use', 'thing_at', 'foot', 'stall_keep', 'stall_site', 'combat', 'interact_env', 'work_act', 'gameplay']) M[k] = await import(`./src/${k}.js`);
