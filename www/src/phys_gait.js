@@ -16,7 +16,7 @@ export const PGAIT = Object.freeze({
   wide: 1.12, toe: 0.1, // écartement des pieds au repos (× largeur du bassin), pointe tournée en dehors (rad)
   far: 1.6, strike: 0.33, flat: 0.16, // reposés d'un coup au-delà de 1,6 jambe ; pointe relevée à l'attaque (rad), part de l'appui où le pied se met à plat
   heel: 1.12, heelMax: 1.15, off: 0.5, ease: 2.1, push: 1.2, down: 0.62, // talon au départ du pied (rad pour un appui long d'une jambe), au plus ; à partir de quelle part de l'appui il se lève, comment ; élan gardé en vol ; part du vol où il est retombé
-  reach: 0.992, land: 0.988, soft: 0.02, mov: 0.35, lag: 0.72, // jambe d'appui jamais tout à fait tendue, celle qui se pose un peu moins, sans claquer ; au-delà de ce poids de marche, la phase commande ; pied laissé à plus de 0,72 jambe : il repart
+  reach: 0.992, land: 0.993, soft: 0.02, mov: 0.35, lag: 0.72, // jambe d'appui jamais tout à fait tendue, celle qui se pose un peu moins, sans claquer ; au-delà de ce poids de marche, la phase commande ; pied laissé à plus de 0,72 jambe : il repart
   turn: 1, turnT: 0.24, ahead: 0.12, // il pivote (rad/s au moins) : des pas alternés sans pause (s), la pointe posée d'avance vers où il tourne (s)
   ball: 0.17, tip: 0.205, heelB: 0.09, rise: 1.15, swMax: 0.6, fore: 0.37 // pied qui roule : plante puis pointe devant la cheville, talon derrière (× jambe) ; talon levé au plus (rad) ; vol le plus long (s) ; part de l'appui devant la hanche
 });
