@@ -15244,6 +15244,21 @@ await test('Voix des bêtes : un cri par état pour chaque espèce, chacune sa h
   assert(hens[0] > 30 && hens[0] < 95 && ewes[0] > 15 && ewes[0] < 50 && pack[0] > 2 && pack[0] < 16, 'cris par minute : 8 poules ' + hens[0] + ', 10 moutons ' + ewes[0] + ', 5 loups la nuit ' + pack[0]);
 });
 // <<< tests voix des êtres
+// >>> tests harmonisation 195-210
+await test('Harmonisation 195-210 : une voix à chaque espèce nouvelle, une phrase une seule fois dans la chaîne, un chemin posé réveille les voies, aucun chemin tracé sous terre', async () => {
+  const BV = M.beast_voice, FA = M.fauna.FAUNA, news = Object.keys(FA).filter((k) => FA[k].look); assert(news.length >= 6, 'espèces à fiche : ' + news);
+  const s0 = createWorldState(7); for (const k of news) {
+    for (const st of BV.BEAST_STATES) { const key = BV.cryKey(k, st); assert(key && BV.takesOf(key) > 0, 'sans voix : ' + k + ' ' + st); }
+    assert(M.voice_banks.BEASTS[BV.cryKey.kin(k)] && !BV.restCall(k, 12, 0) === !FA[k].look.call, 'cri de repos selon la fiche : ' + k);
+    const i = spawn(s0, { gridX: 1, gridY: 1, faction: 3, bitFlags: FL.BEAST }), n = getNpc(s0, i, {}); s0.ext[i] = {}; const base = BV.beastPitch(s0, i, n); s0.ext[i].kind = k; assert(Math.abs(BV.beastPitch(s0, i, n) / base - FA[k].look.voice[1]) < 1e-9, 'sa hauteur à elle : ' + k);
+  }
+  const L = M.mind.mindLine, keep = L.more, a = () => 'a', b = () => 'b', len = () => { let c = 0; for (let q = L.more; q && c < 99; q = q.prev) c++; return c; };
+  try { L.more = null; for (let k = 0; k < 3; k++) { L.chain(a); L.chain(b); } assert(len() === 2 && L.more === b && b.prev === a && !a.prev, 'un second monde ne boucle pas la chaîne : ' + len()); } finally { L.more = keep; }
+  const W = M.ways, { s } = await wayWorld(), h = s.playerIdx, p = getNpc(s, h, {}), F = wayField(s, p.gridX, p.gridY, 14, 8), pts = wayLine(F[0] + 1, F[1] + 2, 6), x = p.gridX;
+  for (const far of [-1100, 1100]) { setNpc(s, h, { gridX: far }); assert(!W.openWay(s, h, { k: 'trail', pts }).ok, 'ni au fond d\'une mine, ni à l\'étage'); } setNpc(s, h, { gridX: x });
+  const n0 = s.grid.recent ? s.grid.recent.n : 0, o = W.openWay(s, h, { k: 'trail', pts }); assert(o.ok, 'dehors, il le trace'); W.workWay(s, -1, o.q.i, 0, 6); assert(s.grid.recent && s.grid.recent.n > n0, 'les voies des charrettes voient le sentier posé');
+});
+// <<< tests harmonisation 195-210
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
