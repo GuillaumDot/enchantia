@@ -52,5 +52,5 @@ export function useWay(s, it) { // sans écran aussi (gameplay.interact)
   return startLay(s, it.id, it.end);
 }
 // Les chemins du héros, le plus récent d'abord (page « Chemins » de l'Atelier) : [{ q, pct, m, open }].
-export const heroWays = (s) => waysOf(s).filter((q) => q.h).map((q) => { const n = ptsOf(q).length; return { q, open: q.d === undefined, pct: q.d === undefined ? Math.floor((q.a + q.b) * 100 / n) : 100, m: q.k === 'court' ? n * 4 : (n - 1) * 2 }; }).reverse();
-export function dropWay(s, id) { const L = startLay.of(s); if (L && L.id === id) stopLay(s, 'left'); const q = waysOf(s).find((o) => o.i === id); return !!(q && q.h) && tearWay(s, id); }
+export const heroWays = (s) => waysOf(s).filter((q) => q.me).map((q) => { const n = ptsOf(q).length; return { q, open: q.d === undefined, pct: q.d === undefined ? Math.floor((q.a + q.b) * 100 / n) : 100, m: q.k === 'court' ? n * 4 : (n - 1) * 2 }; }).reverse();
+export function dropWay(s, id) { const L = startLay.of(s); if (L && L.id === id) stopLay(s, 'left'); const q = waysOf(s).find((o) => o.i === id); return !!(q && q.me) && tearWay(s, id); }

@@ -16,7 +16,7 @@ const FL = MATH_CAPS.FLAGS, N = {};
 // à l'ouvrage ; sc : note du but (manger 80-95, se soigner 60-100, corvée d'eau 56-80) ; shift : pas battus d'une traite
 export const WMIND = Object.freeze({ turn: 9, own: 14, min: 4, max: 60, far: 48, sc: 47, shift: 24, day: [7, 18] });
 const FREE = /^(work|wander|social)$/, SAY = 'Je me fais un sentier jusqu\'à mon ouvrage : assez de ronces dans les jambes.';
-const mine = (s) => waysOf(s).filter((q) => q.o >= 0 && !q.h && q.t === undefined);
+const mine = (s) => waysOf(s).filter((q) => q.o >= 0 && !q.me && q.t === undefined);
 
 function wants(s, i, act) { // un sentier à finir, sinon un à ouvrir
   const h = s.minute / 60, e = s.ext[i]; if (!FREE.test(act) || h < WMIND.day[0] || h > WMIND.day[1] || !e) return null;

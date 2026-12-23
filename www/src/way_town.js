@@ -7,13 +7,14 @@ import { townOf } from './economy.js';
 import { waysOf, openWay, quoteWay, frontOf } from './ways.js';
 import { planRoute, courtAt } from './way_route.js';
 import { WLIFE } from './way_life.js';
+import { apart } from './way_net.js';
 
 // town : chemins d'un même bourg au plus ; all : de tous les bourgs ; every : jours entre deux envies d'un bourg ; tries : recherches par appel ;
-// keep : cuivres laissés par habitant ; min : pas à faire au moins ; far : cases jusqu'au lieu desservi ; link : cases entre deux bourgs à relier
-export const WTOWN = Object.freeze({ town: 4, all: 26, every: 13, tries: 3, keep: 2, min: 5, far: 60, link: 150 });
+// keep : cuivres laissés par habitant ; min : pas à faire au moins ; far : cases jusqu'au lieu desservi ; link : cases entre deux bourgs à relier ; spare : cases gagnées au moins sur la route d'aujourd'hui
+export const WTOWN = Object.freeze({ town: 4, all: 26, every: 13, tries: 3, keep: 2, min: 5, far: 60, link: 150, spare: 20 });
 const FR = { lumber: 'la coupe', mine: 'la mine', pasture: 'le pré', orchard: 'le verger', harbor: 'le port', watch: 'la tour de guet', grave: 'le cimetière', pond: 'la mare', castle: 'le château', stilts: 'les pilotis', well: 'le puits' };
 const HALL = /^(temple|tavern|tavern_port|barracks|prison|smithy|mill|granary|bathhouse|herbalist|black_market|store|stable)$/;
-const own = (s, id) => waysOf(s).filter((q) => q.t === id && !q.h);
+const own = (s, id) => waysOf(s).filter((q) => q.t === id && !q.me);
 const near = (T, x, y) => { let b = [T.x, T.y], bd = Math.hypot(T.x - x, T.y - y); for (const g of T.gates || []) { const d = Math.hypot(g.x - x, g.y - y); if (d < bd) { bd = d; b = [g.x, g.y]; } } return [Math.round(b[0]), Math.round(b[1])]; };
 
 // Ce que le bourg T pourrait tracer, du plus utile au moins : [{ w (raison), run() -> { t, quote } | null }].
@@ -29,7 +30,7 @@ export function townWants(s, T) {
 // Le bourg tid ouvre un chemin s'il peut le payer. day : jour qui fait tourner ses envies. Retourne le chantier (q.f : la raison), ou null.
 export function townWay(s, tid, purse, day = s.day) {
   const T = SETTLEMENTS[tid], t = T && T.r > 0 ? townOf(s, tid) : null, W = waysOf(s); if (!t || !(t.pop > 0)) return null;
-  const mine = own(s, tid); if (mine.length >= WTOWN.town || mine.some((q) => q.d === undefined) || W.filter((q) => q.t !== undefined && !q.h).length >= WTOWN.all) return null;
+  const mine = own(s, tid); if (mine.length >= WTOWN.town || mine.some((q) => q.d === undefined) || W.filter((q) => q.t !== undefined && !q.me).length >= WTOWN.all) return null;
   const L = townWants(s, T), cash = purse === undefined ? t.c - WTOWN.keep * t.pop : purse; let n = 0;
   for (let k = 0; k < L.length && n < WTOWN.tries; k++) {
     const o = L[(k + day) % L.length], r = o.run(); n++; if (!r || r.quote.todo < WTOWN.min || r.quote.pay > cash) continue;
@@ -44,7 +45,7 @@ townWay.why = (q) => FR[q.f] || '';
 export function crownRoad(s, cash, day = s.day) {
   const TT = SETTLEMENTS.filter((t) => t.r > 0), L = [], has = new Set(ROADS.map((r) => { const a = SETTLEMENTS.findIndex((t) => t.key === r.a), b = SETTLEMENTS.findIndex((t) => t.key === r.b); return Math.min(a, b) + ':' + Math.max(a, b); }));
   for (const q of waysOf(s)) if (q.lk) has.add(q.lk);
-  for (const a of TT) for (const b of TT) if (a.id < b.id && !has.has(a.id + ':' + b.id)) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < WTOWN.link) L.push([d, a, b]); }
+  for (const a of TT) for (const b of TT) if (a.id < b.id && !has.has(a.id + ':' + b.id)) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < WTOWN.link && apart(a.key, b.key) - d * 1.15 > WTOWN.spare) L.push([d, a, b]); } // les charrettes y gagnent vraiment
   L.sort((p, q) => p[0] - q[0]); if (!L.length) return null;
   const [, a, b] = L[day % Math.min(4, L.length)], r = planRoute(s, 'road', near(a, b.x, b.y), near(b, a.x, a.y)), t = r && planRoute.trim(s, r), q = t && t.pts.length > 1 ? quoteWay(s, t) : null;
   if (!q || !q.ok || q.todo < WTOWN.min || q.pay > cash) return null;

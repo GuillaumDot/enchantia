@@ -4,7 +4,7 @@
 // dalle case par case. Un arbre sur le tracé s'abat. Deux bouts : on peut y travailler à deux et se rejoindre au milieu.
 // Le sol construit est une couche de la grille (grid.getCell.lay) : mêmes cases qu'une route tracée, donc charrettes, marcheurs, carte,
 // flore et bruits de pas la lisent sans rien savoir d'ici. Rien dans grid.edits.
-// Sauvegardé : s.w.wy = { n, l: [{ i, k, x, y, c: pas '0'-'7' (ou w, h du parvis), a, b: pas faits par bout, m: minutes en cours, o: qui, h: 1 héros,
+// Sauvegardé : s.w.wy = { n, l: [{ i, k, x, y, c: pas '0'-'7' (ou w, h du parvis), a, b: pas faits par bout, m: minutes en cours, o: qui, me: 1 héros,
 // t: bourg, f: raison, cw: bras payés, p: 1 pierre payée d'avance, d: jour d'achèvement, u: dernier passage }] }. Transitoire : s.wt.wayIx (case -> chemin).
 import { getNpc, setNpc } from './state.js';
 import { getCell, setCell } from './grid.js';
@@ -79,7 +79,7 @@ export function openWay(s, who, t, o = {}) {
   const S = store(s), q = { i: ++S.n, k: t.k, x: t.pts ? t.pts[0][0] : t.x, y: t.pts ? t.pts[0][1] : t.y };
   if (t.k === 'court') { q.w = t.w; q.h = t.h; }
   else { q.c = ''; for (let i = 1; i < t.pts.length; i++) { const d = DIR8.findIndex((e) => e[0] === t.pts[i][0] - t.pts[i - 1][0] && e[1] === t.pts[i][1] - t.pts[i - 1][1]); if (d < 0) return { ok: false, quote, text: DEAD_END.shut }; q.c += d; } }
-  q.a = 0; q.b = 0; q.o = who; q.u = s.day; if (who >= 0 && who === s.playerIdx) q.h = 1; if (o.t !== undefined) q.t = o.t; if (o.p) q.p = 1;
+  q.a = 0; q.b = 0; q.o = who; q.u = s.day; if (who >= 0 && who === s.playerIdx) q.me = 1; if (o.t !== undefined) q.t = o.t; if (o.p) q.p = 1;
   S.l.push(q); settle(s, q); s.events.push({ t: 'way_open', id: q.i, kind: q.k, who, x: q.x, y: q.y, tid: q.t, tick: s.tick });
   return { ok: true, q, quote, text: '' };
 }
@@ -156,7 +156,7 @@ export function rebuildWays(s) {
 }
 // Un chemin s'en va : la terre et l'herbe reviennent, les arbres abattus repoussent plus tard (s.cut, comme une coupe).
 export function tearWay(s, id) {
-  const L = waysOf(s), j = L.findIndex((q) => q.i === id), g = s.grid; if (j < 0) return false;
+  const L = waysOf(s), j = L.findIndex((q) => q.i === id), g = s.grid; if (j < 0 || (s.w.wy.net || []).some((e) => e[0] === id)) return false; // les charrettes y passent (way_net.js) : il reste
   const own = [...indexOf(s)].filter((e) => e[1] === id).map((e) => e[0]), [q] = L.splice(j, 1); rebuildWays(s);
   for (const k of own) { const x = (k >>> 16) << 16 >> 16, y = (k & 0xffff) << 16 >> 16; if (g.edits.has(k) || !treeOn(s, x, y)) continue; const v = getCell(g, x, y); setCell(g, x, y, (v & ~OCC & ~(3 << 10)) >>> 0); (s.cut || (s.cut = {}))[x + ',' + y] = ['tree', v, s.day + WAYS.sprout + (k % 9)]; }
   s.events.push({ t: 'way_gone', id, kind: q.k, x: q.x, y: q.y, tid: q.t, tick: s.tick }); return true;

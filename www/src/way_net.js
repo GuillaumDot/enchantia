@@ -13,8 +13,8 @@ import { solidAt } from './collide.js';
 import { waysOf, wayById, ptsOf } from './ways.js';
 
 // touch : cases entre le bout bâti et l'axe d'une route ; gain, link : cases gagnées au moins (raccourci, axe neuf) ; links : axes neufs au plus ;
-// near : cases jusqu'à l'entrée d'un chemin pour un marcheur ; long : détour permis ; walk : trajet (cases) sous lequel on va tout droit
-export const NETW = Object.freeze({ touch: 2, gain: 4, link: 8, links: 6, near: 4, long: 1.2, walk: 7 });
+// near : cases jusqu'à l'entrée d'un chemin pour un marcheur ; long : détour permis ; ease : ce que coûte un pas sur le chemin, contre un pas dans l'herbe ; walk : trajet (cases) sous lequel on va tout droit
+export const NETW = Object.freeze({ touch: 2, gain: 4, link: 8, links: 6, near: 4, long: 1.3, ease: 0.9, walk: 7 });
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by)), K = (x, y) => x * 65536 + y;
 const BASE = PATHS.slice(), LANES = roadLen.lane.map((l) => [...l]), NB = BASE.length, TOWNS = SETTLEMENTS.filter((t) => t.r > 0);
 const G = { s: null, on: 0 };
@@ -47,7 +47,7 @@ function endsAt(x, y) { // d'ici, où mène-t-on ? [{ key, P : cases du nœud ju
   for (let r = 0; r < NB; r++) for (const e of [0, 1]) if ((e ? ROADS[r].b : ROADS[r].a) === T.key) { const B = BASE[r], j = e ? B.length - 2 : 0; o.push({ key: T.key, P: [B[j], B[j + 1], ...walkPath(B[j], B[j + 1], x, y, 0, true)] }); return o; } // une porte sans route : par les rues, depuis le relais
   return o;
 }
-function apart(a, b) { // cases de a à b par les routes d'aujourd'hui
+export function apart(a, b) { // cases de a à b par les routes d'aujourd'hui
   const D = { [a]: 0 }, open = [a]; while (open.length) { open.sort((p, q) => D[q] - D[p]); const k = open.pop(); if (k === b) return D[k]; for (const [r, , to] of NODE[k] || []) { const d = D[k] + roadLen(r); if (D[to] === undefined || d < D[to]) { D[to] = d; if (!open.includes(to)) open.push(to); } } }
   return 1e9;
 }
@@ -109,8 +109,9 @@ export function byWay(s, x, y, gx, gy) { // cases à suivre [x, y, …] ou null
   const D = cheb(x, y, gx, gy), M = NETW.near; if (D < NETW.walk) return null; let best = null, bn = D * NETW.long;
   for (const q of waysOf(s)) {
     if (q.d === undefined || q.k === 'court') continue; const b = boxOf(q); if (x < b[0] - M || y < b[1] - M || x > b[2] + M || y > b[3] + M) continue;
-    const P = ptsOf(q); let i0 = -1, j0 = -1, di = M + 1, dj = D - 4; P.forEach((p, k) => { const a = cheb(p[0], p[1], x, y), c = cheb(p[0], p[1], gx, gy); if (a < di) { di = a; i0 = k; } if (c < dj) { dj = c; j0 = k; } });
-    if (i0 < 0 || j0 < 0 || Math.abs(j0 - i0) < 4) continue; const n = di + Math.abs(j0 - i0) + dj; if (n >= bn) continue; bn = n; best = [P, i0, j0];
+    const P = ptsOf(q), pick = (u, v, top, o) => { let r = -1, m = 1e9; P.forEach((p, k) => { const a = cheb(p[0], p[1], u, v), t = a + (o < 0 ? 0 : NETW.ease * Math.abs(k - o)); if (a <= top && t < m) { m = t; r = k; } }); return r; };
+    let j0 = pick(gx, gy, D - 4, -1); const i0 = j0 < 0 ? -1 : pick(x, y, M, j0); if (i0 < 0) continue; j0 = pick(gx, gy, D - 4, i0); // où l'entrée et la sortie coûtent le moins de pas
+    if (Math.abs(j0 - i0) < 4) continue; const n = cheb(...P[i0], x, y) + NETW.ease * Math.abs(j0 - i0) + cheb(...P[j0], gx, gy); if (n >= bn) continue; bn = n; best = [P, i0, j0];
   }
   if (!best) return null; const [P, i0, j0] = best, F = flat(i0 < j0 ? P.slice(i0, j0 + 1) : P.slice(j0, i0 + 1)); return joinPaths([x, y], i0 < j0 ? F : flip(F)).slice(2);
 }

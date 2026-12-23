@@ -43,7 +43,7 @@ function heroMinute(s) {
   if (cheb(p, F.x, F.y) > WAYS.reach) { if (++L.far > WLIFE.far) stopLay(s, 'left'); return; }
   L.far = 0; let m = 0; for (const j of party(s)) if (j !== i && m < WLIFE.mates && !s.ext[j].tamed && cheb(getNpc(s, j, N), F.x, F.y) <= WLIFE.mateR) m++;
   const r = workWay(s, i, L.id, L.end, 1 + m * WLIFE.mate); L.n += r.n;
-  if (r.n && q.t !== undefined && !q.h) { // sur le chantier d'un bourg, sa caisse paie qui l'aide, et on s'en souvient
+  if (r.n && q.t !== undefined && !q.me) { // sur le chantier d'un bourg, sa caisse paie qui l'aide, et on s'en souvient
     const a = q.hs | 0, b = q.hs = a + r.n, t = townOf(s, q.t), k = Math.floor(b / WLIFE.coin) - Math.floor(a / WLIFE.coin);
     if (k && t && t.c >= k) { t.c -= k; setNpc(s, i, { copper: getNpc(s, i, N).copper + k }); L.pay = (L.pay | 0) + k; }
   }
@@ -75,7 +75,7 @@ export function feedWays(s, ev) {
   let k = 0; feedNet(s, ev);
   for (const e of ev) {
     if (e.t !== 'way_done') continue; const q = wayById(s, e.id); if (!q || q.rw) continue;
-    const own = q.h && !q.rw, aid = !q.h && (q.hs | 0) >= WLIFE.help; delete q.hs; if (!own && !aid) continue; q.rw = 1; k++;
+    const own = q.me && !q.rw, aid = !q.me && (q.hs | 0) >= WLIFE.help; delete q.hs; if (!own && !aid) continue; q.rw = 1; k++;
     const P2 = ptsOf(q), S = new Set(); if (aid) S.add(q.t); else for (const c of [P2[0], P2[P2.length >> 1], P2[P2.length - 1]]) { const T = townNear(c[0], c[1]); if (T) S.add(T.id); }
     for (const id of S) addRepute(s, id, Math.max(1, Math.round(WLIFE.rep[q.k] * Math.min(1, P2.length / 20))), 0);
   }
@@ -86,7 +86,7 @@ function stepWaysDay(s) { // l'herbe referme le sentier que plus personne ne pre
   let n = 0;
   for (const q of [...waysOf(s)]) {
     const idle = s.day - q.u; if (q.d === undefined) { if (!q.cw && idle > WAYS.stale) { if (q.a + q.b === 0) tearWay(s, q.i); else { q.d = s.day; delete q.m; } n++; } continue; }
-    if (q.k !== 'trail') continue; if (q.t !== undefined || townNear(q.x, q.y, 6) || (!q.h && q.o >= 0 && getNpc(s, q.o, N).bitFlags & FL.ALIVE)) { q.u = s.day; continue; } // un bourg, son auteur l'entretiennent
+    if (q.k !== 'trail') continue; if (q.t !== undefined || townNear(q.x, q.y, 6) || (!q.me && q.o >= 0 && getNpc(s, q.o, N).bitFlags & FL.ALIVE)) { q.u = s.day; continue; } // un bourg, son auteur l'entretiennent
     if (idle > WAYS.fade) { tearWay(s, q.i); n++; }
   }
   return n;
