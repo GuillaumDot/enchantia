@@ -2,12 +2,13 @@
 // lieux que le générateur a vraiment posés : Troc (son bourg-marché), Farm (ses champs, sa mine, sa coupe, son port), Loot (ruine, champ de
 // stèles, cimetière, vieille mine), Mobs (repaire, tanière, ruine hantée, marécage). Une case appartient au pôle le plus proche de sa zone
 // (zone_graph.js) : on choisit donc les quatre ensemble, les plus parlants d'abord, mais assez écartés pour que chacun ait un vrai pays
-// (part mini visée : SHARE.want ; jamais moins de 5 % de la zone, tools/gen/60_zones.mjs). Île PvP : cinq anneaux, Loot et Mobs seulement,
+// (part mini visée : SHARE.want ; jamais moins de 5 % de la zone, tools/gen/60_zones.mjs) et répartis autour des couronnes, sinon les cases d'en
+// face reviennent au hasard à l'un ou à l'autre : un « Troc » à 700 cases de son marché (SHARE.wide). Île PvP : cinq anneaux, Loot et Mobs seulement,
 // personne n'y vit. Une graine qui n'est pas celle de ce monde n'a que ses bourgs (townCell.sites) et ses curiosités (biome_feat.js) :
 // ses champs et ses lieux-dits ne sont tracés que dans son propre monde.
 //   placesOf(seed)   { towns, sites, zone(x, y) (zone d'une case : celle du bourg ou du lieu qui la couvre, sinon biome.zoneAt),
 //                      cand[z][k] = [{ x, y, w, what, id, name, lair? }] (candidats, le meilleur d'abord), rings[z][k] (île PvP) }
-//   pickPoles(C, L, step, need)  les pôles d'une zone parmi ces candidats, pesés sur ses cases L (une tous les step) : { best: [Farm, Troc, Loot, Mobs], share: [% de la zone] }
+//   pickPoles(C, L, step, need)  les pôles d'une zone parmi ces candidats, pesés sur ses cases L (une tous les step) : [Farm, Troc, Loot, Mobs] (null : rôle non demandé)
 //   LAIR             genre d'un foyer : camp, grotte, lieu hanté, cimetière, marécage (candidat .lair ; foyers : zone_state.js)
 import { SETTLEMENTS, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
@@ -23,8 +24,8 @@ import { fleuveOf } from './fleuve.js';
 import { SUB } from './zone_canon.js';
 
 export const LAIR = Object.freeze({ CAMP: 1, CAVE: 2, HAUNT: 3, GRAVE: 4, BOG: 5 });
-const F = FEAT, { FARM, TROC, LOOT, MOBS } = SUB, SHARE = { want: 0.16, min: 0.08, pull: 9, near: 0.18, far: [0, 250, 0, 500, 500] }; // part visée du plus petit pôle, part sous laquelle un choix est refusé, poids de cette part, écart mini entre deux pôles (en côtés du carré de même surface que la zone : 24 cases en Z1, 95 en Z5 ; un champ, lui, touche au marché), éloignement du marché qui coûte un point (cases, par rôle : on y porte la récolte, on en part chercher la bête)
-const RANK = { city: 9, town: 6, village: 3.5, hamlet: 1, cross: -9 }, ROYAL = 4; // le marché d'une zone : son plus gros bourg ; un village de la Route Royale passe avant une ville à l'écart
+const F = FEAT, { FARM, TROC, LOOT, MOBS } = SUB, SHARE = { want: 0.16, min: 0.07, pull: 9, near: 0.18, far: [0, 250, 0, 1000, 1000], wide: 100 }; // part visée du plus petit pôle, part sous laquelle un choix est refusé, poids de cette part, écart mini entre deux pôles (en côtés du carré de même surface que la zone : 24 cases en Z1, 95 en Z5 ; un champ, lui, touche au marché), éloignement du marché qui coûte un point (cases, par rôle : on y porte la récolte, on en part chercher la bête), distance moyenne d'une case à son pôle qui coûte un point (cases : rien en Z1, deux points dans la couronne de Z5)
+const RANK = { city: 9, town: 6, village: 3.5, hamlet: 1, cross: -9 }, ROYAL = 4, POOR = -2; // le marché d'une zone : son plus gros bourg ; un village de la Route Royale passe avant une ville à l'écart ; ce que vaut un lieu sans rapport avec son rôle
 const SITE = { // lieu-dit -> [rôle, poids, genre de foyer]
   lumber: [FARM, 0.95], fisher: [FARM, 0.9], coron: [FARM, 0.75], hut: [FARM, 0.6], hunt: [FARM, 0.5],
   ruin: [LOOT, 1], graves: [LOOT, 0.95, LAIR.GRAVE], mark: [LOOT, 0.45], stones: [LOOT, 0.4], shrine: [LOOT, 0.3],
@@ -62,12 +63,12 @@ export function placesOf(seed) {
     if (wet) to(MOBS, 0.6, 'Marécage' + at, LAIR.BOG);
     if (f.k === F.GROVE) { to(FARM, 0.3, name); if (f.pv) to(LOOT, 0.5, name); }
     if (f.pv && (f.k === F.GLADE || f.k === F.POND)) to(LOOT, 0.4, name);
-    for (const k of [FARM, LOOT, MOBS]) to(k, 0.02, k === FARM ? 'Essarts' + at : name, k === MOBS ? LAIR.CAVE : 0); // à défaut de mieux, n'importe quelle curiosité vaut un pôle
+    for (const k of [FARM, LOOT, MOBS]) if (k !== LOOT || f.k !== F.DEN) to(k, POOR, k === FARM ? 'Essarts' + at : name, k === MOBS ? LAIR.CAVE : 0); // à défaut de mieux, n'importe quelle curiosité vaut un pôle ; un trésor, jamais dans la tanière même
   };
   for (const f of featsIn(seed, -520, -520, 520, 520, [])) if (!f.pv && !towns.some((t) => Math.hypot(t.x - f.x, t.y - f.y) < (t.r || 2) + f.r + 4)) { const z = zone(f.x, f.y); wild(f, (k, w, n, l) => add(k, w, 'feat', f.id, n, f.x, f.y, l, z)); }
   const f = fleuveOf(seed); for (let i = 4; i < f.pts.length - 4; i += 6) for (const s of [1, -1]) { // le Fleuve commun passe par toutes les zones : ses pêcheries et ses grèves valent un pôle là où rien d'autre n'est posé (Z1 surtout)
     const [ax, ay] = f.pts[i - 1], [bx, by] = f.pts[i + 1], q = s * (f.W[i] + 4) / (Math.hypot(bx - ax, by - ay) || 1), x = Math.round(f.pts[i][0] - (by - ay) * q), y = Math.round(f.pts[i][1] + (bx - ax) * q); if (zoneAt.sea(seed, x, y)) continue;
-    add(FARM, -0.7, 'bank', i * s, 'Pêcherie du Fleuve', x, y); add(LOOT, -0.5, 'bank', i * s, 'Grève aux Épaves', x, y);
+    add(FARM, POOR, 'bank', i * s, 'Pêcherie du Fleuve', x, y); add(LOOT, POOR, 'bank', i * s, 'Grève aux Épaves', x, y);
   }
   const p = pvpOf(seed), v = straitOf(seed);
   for (const f of featsIn(seed, p.cx - 360, p.cy - 360, p.cx + 360, p.cy + 360, [])) if (f.pv) { const z = zoneAt(seed, f.x, f.y); wild(f, (k, w, n, l) => k !== FARM && rings[z][k].push({ x: f.x, y: f.y, w, what: 'feat', id: f.id, name: n, ...(l ? { lair: l } : {}) })); }
@@ -77,28 +78,28 @@ export function placesOf(seed) {
   return { towns, sites, zone, cand, rings };
 }
 
-// L : cases de la zone [x, y, …], une tous les step ; need : les rôles voulus. Le Troc est donné (le plus gros bourg) ; les autres rôles se cherchent à tour de rôle, chacun au mieux
-// des trois autres, jusqu'à ce que plus rien ne bouge. La valeur d'un choix : ce que vaut chaque lieu, moins son éloignement du marché, et la part du
-// plus petit pays. Si un pays reste minuscule, on bouge deux pôles à la fois, puis on essaie le bourg suivant comme marché.
+// L : cases de la zone [x, y, …], une tous les step ; need : les rôles voulus. Le Troc est donné (le plus gros bourg) ; les autres rôles partent du meilleur mélange des
+// lieux les plus parlants, puis se cherchent à tour de rôle, chacun au mieux des trois autres, jusqu'à ce que plus rien ne bouge. La valeur d'un choix : ce que vaut chaque lieu, moins son éloignement du marché, la part du plus
+// petit pays, moins le chemin moyen d'une case à son pôle. Si un pays reste minuscule, on bouge deux pôles à la fois, puis on essaie le bourg suivant comme marché.
 // Un rôle sans aucun candidat prend une case nue de la zone (what : cell) : quatre pôles, toujours ; gen.mjs le signale.
 export function pickPoles(C, L, step, need = [FARM, TROC, LOOT, MOBS]) {
   const N = L.length / 2, near = Math.sqrt(N) * step * SHARE.near; let out = null;
   for (const k of need) if (!C[k].length) for (let j = 0; j < 40; j++) { const i = Math.floor((j + 0.5) / 40 * N) * 2; C[k].push({ x: L[i], y: L[i + 1], w: 0, what: 'cell', id: i / 2, name: 'Lande', r: 0, ...(k === MOBS ? { lair: LAIR.CAVE } : {}) }); }
   for (const T of need.includes(TROC) ? C[TROC].filter((c, i) => !i || (i < 4 && c.w >= RANK.village)) : [null]) { const r = search(C, L, T, need, near); if (!out || r.lo > out.lo) out = r; if (r.lo >= SHARE.min) break; }
-  return { best: out.best, share: out.share };
+  return out.best;
 }
 function search(C, L, T, need, near) {
-  const N = L.length / 2, st = Math.max(1, Math.ceil(N / 400)), n = Math.floor(N / st), B = [null, null, null, null], own = [0, 0, 0, 0], free = need.filter((k) => k !== TROC);
-  const cut = () => { own.fill(0); for (let i = 0; i < n; i++) { const x = L[i * st * 2], y = L[i * st * 2 + 1]; let b = 0, bd = 1e12; for (let k = 0; k < 4; k++) if (B[k]) { const d = (x - B[k].x) ** 2 + (y - B[k].y) ** 2; if (d < bd) { bd = d; b = k; } } own[b]++; } return own; };
+  const N = L.length / 2, st = Math.max(1, Math.ceil(N / 400)), n = Math.floor(N / st), B = [null, null, null, null], own = [0, 0, 0, 0], free = need.filter((k) => k !== TROC), tr = T ? (T.r + 2) ** 2 : 0; let md = 0; // md : distance moyenne d'une case à son pôle
+  const cut = () => { own.fill(0); md = 0; for (let i = 0; i < n; i++) { const x = L[i * st * 2], y = L[i * st * 2 + 1]; let b = 0, bd = 1e12; for (let k = 0; k < 4; k++) if (B[k]) { const d = (x - B[k].x) ** 2 + (y - B[k].y) ** 2; if (d < bd) { bd = d; b = k; } } md += Math.sqrt(bd); own[T && (x - T.x) ** 2 + (y - T.y) ** 2 <= tr ? TROC - 1 : b]++; } md /= n; }; // dans les murs du bourg-marché : Troc (zone_graph.js)
   const low = () => { cut(); let lo = 1; for (const k of need) lo = Math.min(lo, own[k - 1] / n); return lo; };
   const value = () => {
     let v = 0; const lo = low();
     for (const k of need) { const p = B[k - 1]; v += p.w - (T && k !== TROC ? Math.min(1.2, Math.hypot(T.x - p.x, T.y - p.y) / SHARE.far[k]) : 0); for (const q of need) if (q < k) { const o = B[q - 1]; if (Math.hypot(o.x - p.x, o.y - p.y) < (q === FARM && k === TROC ? T.r + 6 : Math.max(near, k === TROC || q === TROC ? T.r + 6 : 0))) v -= 5; } }
-    return v + SHARE.pull * Math.min(SHARE.want, lo) - (lo < SHARE.min ? 4 : 0);
+    return v + SHARE.pull * Math.min(SHARE.want, lo) - (lo < SHARE.min ? 4 : 0) - md / SHARE.wide;
   };
-  for (const k of need) B[k - 1] = k === TROC ? T : C[k][0];
+  if (T) B[TROC - 1] = T; let top = -1e9, S = null; const start = (j) => { if (j === free.length) { const v = value(); if (!S || v > top + 1e-9) { top = v; S = B.slice(); } } else for (const c of C[free[j]].slice(0, 6)) { B[free[j] - 1] = c; start(j + 1); } }; start(0); for (const k of free) B[k - 1] = S[k - 1]; // départ : le meilleur des mélanges des six premiers de chaque rôle
   const walk = () => { for (let t = 0, more = true; t < 4 && more; t++) { more = false; for (const k of free) { let best = B[k - 1], bv = value(); for (const c of C[k]) { B[k - 1] = c; const v = value(); if (v > bv + 1e-9) { bv = v; best = c; more = true; } } B[k - 1] = best; } } };
   walk();
   if (low() < SHARE.min) for (const k of free) for (const q of free) if (q > k) { let bk = B[k - 1], bq = B[q - 1], bv = value(); for (const c of C[k].slice(0, 24)) for (const o of C[q].slice(0, 24)) { B[k - 1] = c; B[q - 1] = o; const v = value(); if (v > bv + 1e-9) { bv = v; bk = c; bq = o; } } B[k - 1] = bk; B[q - 1] = bq; walk(); }
-  const lo = low(); return { best: B, lo, share: own.map((v) => Math.round(v / n * 1000) / 10) };
+  return { best: B, lo: low() };
 }

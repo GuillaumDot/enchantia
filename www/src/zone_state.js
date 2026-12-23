@@ -11,7 +11,7 @@
 // Lecteurs : purs, sans effet, justes même avant installZones (pays sauvage, ponts debout, eau claire).
 //   zoneState(s, z) -> 0..3 (ZSTATE)            zoneInfo(s, z) -> { z, v, name, land, st, state, days, troph, ctrl, rot, mark, stock [4], press [4] }
 //   foyersOf(s, z) -> [{ i, z, kind, st, due, born, grp, purse, food, goods, x, y }] (z 0 : tous ; détruits compris)
-//   bridgeOk(s, b) -> on passe ? b : l'ouvrage de bridge_plan, ou sa clé ; bridgeOk.key(b) : sa plus petite case (x * 4096 + y, entier)
+//   bridgeOk(s, b) -> on passe ? b : l'ouvrage de bridge_plan (null, comme bridgeAt hors d'un pont : on passe), ou sa clé ; bridgeOk.key(b) : sa plus petite case (x * 4096 + y, entier)
 //   reachOf(s, k) -> { k, z, foul } : bief 0 (source) à 8 (estuaire), sa zone, sa souillure
 //   znOf(s) -> l'état, créé au besoin (écrivains seulement) ; znOf.tell(s, k, z, o) : événement { t: 'zone', k, z, …, tick }
 import { worldOf } from './climate.js';
@@ -45,7 +45,7 @@ export function foyersOf(s, z = 0) {
 }
 
 const KEY = new WeakMap();
-export function bridgeOk(s, b) { const Z = at(s), r = Z && Z.a.br[typeof b === 'object' ? bridgeOk.key(b) : b]; return !r || r[0] > 0; }
+export function bridgeOk(s, b) { if (b === null || b === undefined) return true; const Z = at(s), r = Z && Z.a.br[typeof b === 'object' ? bridgeOk.key(b) : b]; return !r || r[0] > 0; }
 bridgeOk.key = (b) => { let k = KEY.get(b); if (k === undefined) { k = 1e12; for (let i = 0; i < b.cells.length; i += 2) k = Math.min(k, b.cells[i] * 4096 + b.cells[i + 1]); KEY.set(b, k); } return k; }; // le numéro d'un ouvrage change avec l'ordre où on les découvre, pas ses cases
 
 export function reachOf(s, k) { const Z = at(s); return { k, z: fleuveAt.zone[k], foul: Z ? Z.a.rv[k] : 0 }; }
