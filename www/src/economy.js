@@ -104,7 +104,7 @@ function produce(s, T, t, c, winter, dy) { // ce que les habitants vivants tiren
     if (winter) { if (t.f[i] > 0) { t.f[i] = 0; s.events.push({ t: 'crop_lost', town: T.id, tick: s.tick }); } continue; } // le gel tue ce qui est en terre
     if (dy >= WINTER - 8 && t.f[i] === 0) continue; // trop tard pour semer : la moisson n'arriverait pas avant le gel
     t.f[i] += 12.5 * Math.min(1, hands / Math.max(1, t.f.length)) * (wx === 2 ? 1.2 : dry > 5 ? 0.6 : 1) * tools;
-    if (t.f[i] >= 100) { t.f[i] = 0; g[G.grain] += YIELD; s.events.push({ t: 'harvest', town: T.id, tick: s.tick }); }
+    if (t.f[i] >= 100) { t.f[i] = 0; g[G.grain] += stepEconomyDay.crop ? stepEconomyDay.crop(s, T.id, YIELD) : YIELD; s.events.push({ t: 'harvest', town: T.id, tick: s.tick }); }
   }
   if (sp.pasture) { g[G.meat] += 2; g[G.cloth] += 1; g[G.herb] += 1; }
   if (sp.orchard && !winter) g[G.herb] += 2;

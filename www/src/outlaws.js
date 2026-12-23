@@ -15,6 +15,8 @@ import { roadNear, townNear } from './habitat.js';
 import { slay, inView } from './cause_acts.js';
 import { recruit, foundBand } from './outlaw_fate.js';
 import { armyAt } from './army.js';
+import { lawOf } from './zone_law.js';
+import { mayCross } from './zone_border.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, FOOD = [1, 3, 2, 0], ARMED = (k) => k === 'band' || k === 'hold';
 export const OUTLAW = Object.freeze({ meal: 1 / 3, larder: 9, near: 2, cut: 0.6, hungry: 150, quit: 3, tithe: 0.2, racket: 0.15, theft: 0.2 });
@@ -54,7 +56,7 @@ export function stepOutlawsMinute(s) {
   const R = s.w.cz.g, I = groupsOf(s); let k = 0;
   for (const g of I.G.values()) {
     const r = R[g.id]; if (!r || r.k !== 'band' || r.st === 'racket' || !r.w || g.ad < 2 || g.near || inView(s, r.w[0], r.w[1])) continue;
-    if ((r.a && r.a[0] === s.day) || (r.f >= g.n * OUTLAW.larder * 0.6 && (r.c | 0) >= 20)) continue; // un coup par jour au plus, et seulement quand le garde-manger se vide
+    if ((r.a && r.a[0] === s.day) || (r.f >= g.n * OUTLAW.larder * 0.6 * lawOf(s, g.lead).raid && (r.c | 0) >= 20)) continue; // un coup par jour au plus, et seulement quand le garde-manger se vide (plus tôt dans un pays occupé, bien plus tard dans un pays pacifié)
     for (const c of cartsOf(s)) if (c.st === 0 && c.rb !== s.day && !c.esc && Math.max(Math.abs(c.x - r.w[0]), Math.abs(c.y - r.w[1])) <= OUTLAW.near) { rob(s, c, g, r); k++; break; } // c.esc : escorte (fil royaume)
   }
   return k;
@@ -121,7 +123,7 @@ function spend(s, g, r) { // comme tout le monde (livelihood.js) : au-delà de 2
 function retarget(s, g, r) { // la route la plus passante à portée du camp, sinon le hameau sans muraille le plus proche
   const traffic = {}; for (const c of cartsOf(s)) if (c.st < 2) traffic[c.r] = (traffic[c.r] | 0) + 1;
   let best = null, bv = 0;
-  for (const k in traffic) { const w = roadNear(g.x, g.y, [+k]); if (w.d <= 90 && traffic[k] / (1 + w.d / 30) > bv) { bv = traffic[k] / (1 + w.d / 30); best = w; } }
+  for (const k in traffic) { const w = roadNear(g.x, g.y, [+k]); if (w.d <= 90 && mayCross(s, g.id, g.x, g.y, w.x, w.y) && traffic[k] / (1 + w.d / 30) > bv) { bv = traffic[k] / (1 + w.d / 30); best = w; } }
   if (best && !(r.t && r.t[0] === 'r' && r.t[1] === best.r && r.st !== 'hide')) { setState(s, g.id, 'roam', ['r', best.r]); r.w = [best.x, best.y]; for (const i of g.ids) s.ext[i].work = r.w; note(s, 'aim', g.id, { road: best.r }); return; }
   const H = townNear(g.x, g.y, (q) => !q.walls.length && townOf(s, q.id).g.slice(0, 4).reduce((a, b) => a + b, 0) > 20 && !guarded(s, q), 80);
   if (H) { setState(s, g.id, 'racket', ['t', H.T.id]); delete r.w; note(s, 'aim', g.id, { town: H.T.id }); return; }

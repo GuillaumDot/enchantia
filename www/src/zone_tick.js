@@ -1,5 +1,5 @@
-// www/src/zone_tick.js — La simulation macro des zones (pure, dans le cœur) : elle tient l'heure et passe la main à trois modules, un par
-// domaine : zone_loop.js (foyers, stocks, états), zone_arteries.js (fleuve, ponts, souterrain, vents), pvp_isle.js (faune des anneaux).
+// www/src/zone_tick.js — La simulation macro des zones (pure, dans le cœur) : elle tient l'heure et passe la main à quatre modules, un par
+// domaine : zone_loop.js (foyers, stocks), zone_arteries.js (fleuve, ponts, souterrain, vents), pvp_isle.js (faune des anneaux), zone_mood.js (états).
 //   installZones(s)     une fois par partie, neuve ou reprise, après le registre des causes (sim_core.installSim)
 //   stepZones(s, clk)   à chaque pas (world_tick.stepWorld) ; clk : 0 un pas, 1 une minute, 2 un jour nouveau. Rejoue dans l'ordre les heures
 //                       sautées (le héros dormait), trois jours au plus : jour à minuit, puis l'heure ; la minute, une seule fois
@@ -11,8 +11,9 @@ import { znOf, BEAT, ZI } from './zone_state.js';
 import { stepZoneLoop } from './zone_loop.js';
 import { stepArteries } from './zone_arteries.js';
 import { stepPvpIsle } from './pvp_isle.js';
+import { stepZoneMood } from './zone_mood.js';
 
-const PARTS = () => [stepZoneLoop, stepArteries, stepPvpIsle], MAX = 72, SLICE = 10, T = { h: 0, d: 0, hour: 0, live: 1 }; // heures rattrapées au plus ; pas dans une minute
+const PARTS = () => [stepZoneLoop, stepArteries, stepPvpIsle, stepZoneMood], MAX = 72, SLICE = 10, T = { h: 0, d: 0, hour: 0, live: 1 }; // heures rattrapées au plus ; pas dans une minute
 
 export function installZones(s) {
   const G = zoneGraph.of(s), Z = znOf(s); for (const f of PARTS()) f.install(s, G, Z);
@@ -24,7 +25,7 @@ export function stepZones(s, clk) {
   for (let i = (s.sub | 0) % SLICE; i < s.npcCount; i += SLICE) zoneGraph.stamp(s, i);
   if (!clk || !s.w.zn) return 0;
   const G = zoneGraph.of(s), Z = s.w.zn, now = s.day * 24 + Math.floor(s.minute / 60); let n = 0;
-  const beat = (b, h) => { T.h = h; T.d = Math.floor(h / 24); T.hour = h % 24; T.live = h === now ? 1 : 0; stepZoneLoop(s, G, Z, b, T); stepArteries(s, G, Z, b, T); stepPvpIsle(s, G, Z, b, T); };
+  const beat = (b, h) => { T.h = h; T.d = Math.floor(h / 24); T.hour = h % 24; T.live = h === now ? 1 : 0; stepZoneLoop(s, G, Z, b, T); stepArteries(s, G, Z, b, T); stepPvpIsle(s, G, Z, b, T); stepZoneMood(s, G, Z, b, T); };
   for (let h = Math.max(Z.h + 1, now - MAX + 1); h <= now; h++, n++) { if (h % 24 === 0) { beat(BEAT.DAY, h); Z.d = h / 24; } beat(BEAT.HOUR, h); Z.h = h; }
   beat(BEAT.MIN, now);
   return n;

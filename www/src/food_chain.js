@@ -11,6 +11,7 @@ import { gameNear, stockNear, forage, herdRoom } from './habitat.js';
 import { slay, inView } from './cause_acts.js';
 import { huntSmall } from './small_life.js';
 import { FAUNA_MEAT } from './fauna.js';
+import { lawOf } from './zone_law.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, SUMMER = MATH_CAPS.DAYS_SUMMER, YEAR = SUMMER + MATH_CAPS.DAYS_WINTER;
 // Ce que vaut une proie, en points de faim pour qui la dévore (partagés entre les mangeurs). Un petit compte pour moitié.
@@ -65,7 +66,7 @@ export function stepFoodChain(s, I, R, hour) {
     const r = R[g.id]; if (!r || !g.n) continue;
     if (r.k === 'herd' && winter) { const b = Math.round(3 * herdRoom.pasture(s.seed, g.sp, g.x, g.y)); for (const i of g.ids) setNpc(s, i, { hunger: Math.max(0, getNpc(s, i, N).hunger - b) }); continue; } // l'hiver : écorces, lichens, glands sous la neige
     if (!(r.k === 'pack' || r.k === 'bear' || r.k === 'apex')) continue;
-    const H = HUNGER[g.sp === 'eel' ? 'eel' : r.k];
+    const H = lawOf.bolder(HUNGER[g.sp === 'eel' ? 'eel' : r.k], lawOf(s, g.lead).bold); // plus hardis dans un pays sauvage
     let rate = H.rate + (winter ? 1 : 0);
     if (r.k === 'bear') {
       if (winter) { setState(s, g.id, 'den'); continue; } // il hiberne sur ses réserves : sa faim ne bouge plus

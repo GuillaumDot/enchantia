@@ -86,6 +86,7 @@ export function newsFacts(s, i) {
   if (tn !== undefined) { const st = standing(s, tn); if (ST_FR[st]) add(ST_FR[st], 0); }
   const un = ask('unrestOf', s, tn); if (un && un.line) add(un.line, un.lvl || 2); // complot, grogne (royaume vivant)
   const k = ask('kingOf', s); if (k && k.line && role === 'guard') add(k.line);
+  const zl = ask('zoneLine', s, i); if (zl) add(zl.line, zl.lvl, zl.id); // l'état du pays (zone_say.js)
   add(ashLine(s), 2); for (const f of H) if (f.lvl < 2) add(f.line, f.lvl, f.id); add(seasonLine(s, role), 0);
   if (F.length < 2) add(wildNear(s, tn, role));
   return F;
@@ -117,6 +118,7 @@ export function barkOf(s, i, c = {}) {
   if (T && T.want >= 2 && n.hunger > 120) pool.push('J\'ai le ventre vide depuis hier. Le grenier aussi.');
   if (c.act === 'work' || c.act === 'patrol') { const go = goalOf(s, i); if (go) pool.push(first(go.line)); }
   const st = e.town !== undefined ? standing(s, e.town) : ''; if (st === 'honored' || st === 'hated' || st === 'feared') pool.push(first(ST_FR[st]));
+  const zl = ask('zoneLine', s, i); if (zl && zl.lvl) pool.push(zl); // un pays occupé ou corrompu se dit au passage
   const vw = barkOf.more ? barkOf.more(s, i, c) : ''; if (vw) pool.push(vw); // ce qu'il pense le plus fort (views_talk.js)
   const f = pool.length ? pool[h % pool.length] : ''; if (f && f.line) c.fact = f; // un fait du pays : le héros l'entend (npc_meet.hear)
   return f && f.line ? f.line : f;
