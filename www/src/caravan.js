@@ -161,12 +161,12 @@ export function stepCarts(s) {
     if (c.bog > 0 && !dig(s, c, by ? mudCell(s, c.x, c.y, wet) : mudAt(s, c.r, c.k, wet), true)) continue; // dans l'ornière : on tire, on pousse
     if (cartHeld(s, c)) continue; meet.live(s, c); // renversée, roue en taille (cart_wear.js) ; sinon il mène : les autres comptent sur lui pour manœuvrer
     if (!by && Math.max(Math.abs(nx - c.x), Math.abs(ny - c.y)) > 1) { if (!rejoin(s, c) && (c.stuck = (c.stuck | 0) + 1) > 20) { place(s, c); c.stuck = 0; } continue; } // hors de sa voie (vieille partie, route refaite) : il la rejoint
-    const wn = c.stuck < 40 ? narrowAhead(s, c) : null; if (wn) { c.stuck = (c.stuck | 0) + 1; continue; } // un pont, une porte, une ruelle : on laisse sortir celui qui vient
+    const wn = c.stuck < 120 ? narrowAhead(s, c) : null; if (wn && (c.stuck < 40 || (wn.stuck | 0) < 12)) { c.stuck = (c.stuck | 0) + 1; continue; } // un pont, une porte, une ruelle : on laisse sortir celui qui vient, tant qu'il avance
     const w = at.get(nx * 4096 + ny);
     if (w && w.st === 2 && !shove(s, w, c)) { if (++c.stuck > 30) { turnBack(s, c); c.stuck = 0; shutRoad(s, c.r); } continue; } // épave en travers : on pousse, sinon on attend, puis demi-tour
-    if (w && w !== c && w.st < 2 && !by && (stuckOf(w) || w.drv < 0)) { // un attelage en panne barre la route
-      if ((w.bog > 0 || w.tip > 0) && (c.aid = (c.aid | 0) + 1) <= CARTER.aid) { lend(s, w.id, [c.h, c.drv]); if (c.aid === 1) s.events.push({ t: 'cart_aid', id: c.id, to: w.id, x: w.cx, y: w.cy, tick: s.tick }); continue; } // on s'arrête prêter son cheval et ses bras
-      const kk = nk + 2 * c.d; if (kk >= 0 && kk < len(c.r)) { // au bout de la route : on se gare derrière (meet)
+    if (w && w !== c && w.st < 2 && !side && (stuckOf(w) || w.drv < 0)) { // un attelage en panne barre la route, ou le retour d'un détour
+      if ((w.bog > 0 || w.tip > 0) && ((c.aid = (c.aid | 0) + 1) <= CARTER.aid || by)) { lend(s, w.id, [c.h, c.drv]); if (c.aid === 1) s.events.push({ t: 'cart_aid', id: c.id, to: w.id, x: w.cx, y: w.cy, tick: s.tick }); continue; } // on s'arrête prêter son cheval et ses bras ; jusqu'au bout si l'on est pris derrière lui
+      const kk = nk + 2 * c.d; if (!by && kk >= 0 && kk < len(c.r)) { // au bout de la route : on se gare derrière (meet)
         const way = detour(s, c, 2, (x, y) => !at.get(x * 4096 + y) && !(s.blocked && s.blocked(x, y, c.h)), P);
         if (way) { c.by = way; c.kb = c.k + 3 * c.d; c.stuck = 0; } // on double par le bas-côté
         else if (++c.stuck > 30) { turnBack(s, c); c.stuck = 0; c.aid = 0; shutRoad(s, c.r); s.events.push({ t: 'cart_turn', id: c.id, r: c.r, x: c.x, y: c.y, tick: s.tick }); } // ni place ni issue : demi-tour, et l'axe est évité

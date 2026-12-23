@@ -1287,13 +1287,14 @@ Object.assign(EXPORTS, {
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
 // >>> routes larges et voies : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('road_width', 'cart_lane', 'cart_drive', 'cart_sway', 'road_bed'); ALL.push('road_width', 'cart_lane', 'cart_drive', 'cart_sway', 'road_bed');
+CORE.push('road_width', 'cart_lane', 'cart_drive', 'cart_sway', 'road_bed', 'cart_link'); ALL.push('road_width', 'cart_lane', 'cart_drive', 'cart_sway', 'road_bed', 'cart_link');
 Object.assign(EXPORTS, {
   road_width: 'ROADW roadWidth widenRoads',
   cart_lane: 'LANES lanePath laneAt narrowAhead overtake trot',
   cart_drive: 'DRIVE newDrive drive readRig roomOf lead',
   cart_sway: 'SWAY sway',
-  road_bed: 'BED bedAt' });
+  road_bed: 'BED bedAt',
+  cart_link: 'LINKC shutAt linkPath' });
 // <<< routes larges et voies
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -5828,6 +5829,20 @@ await test('Voies sans reprise : ni le fil ni la voie ne repassent sur eux-même
   setNpc(s, hero, { gridX: ax, gridY: ay }); assert(!CD.readRig(s, a).go, 'le héros sur la case d\'après : il s\'arrête à la sienne'); setNpc(s, hero, { gridX: hx, gridY: hy }); assert(CD.readRig(s, a).go, 'le héros parti : il repart');
   put(b, R, 1, K + 2); b.st = 1; CV.stepCarts.index(s); assert(!CD.readRig(s, a).go, 'un attelage arrêté devant : il attend'); b.st = 0; const fol = CD.readRig(s, a); assert(fol.go && fol.min === 0, 'il roule devant, dans le même sens : il suit, sans devancer sa case');
   setNpc(s, a.h, { bitFlags: getNpc(s, a.h).bitFlags | FL.FLEE }); assert(!CD.readRig(s, a).go, 'cheval qui fuit : plus mené');
+});
+await test('Fil des routes : un trou du tracé suit la chaussée, jamais une maison, un mur ni un lac', () => {
+  const LK = M.cart_link, CR = M.cart_road, ST = M.settlement, TC = ST.TC; let bad = 0, n = 0, jump = 0; // tous les fils, voies des bourgs comprises
+  for (const P of CR.PATHS) for (let k = 0; k < P.length; k += 2) { n++; if (LK.shutAt(P[k], P[k + 1])) bad++; if (k && Math.max(Math.abs(P[k] - P[k - 2]), Math.abs(P[k + 1] - P[k - 1])) !== 1) jump++; }
+  assert(n > 1000 && bad < 3 && jump === 0, 'fil d\'un seul tenant, hors du bâti et de l\'eau (' + [bad, jump, n] + ')'); // un bourg dont la porte donne sur l'eau (1 monde sur 30) : le rempart percé d'une case
+  let seen = 0, through = 0, cut = 0; // d'une rue à l'autre, de part et d'autre d'une maison : on en fait le tour, sans couper son coin
+  for (const t of ST.SETTLEMENTS) for (const l of t.lots || []) {
+    const x = Math.round(l.x), y = Math.round(l.y), street = (d) => { for (let j = 3; j < 12; j++) if (ST.townCell(x + j * d, y) >= TC.ROAD && !LK.shutAt(x + j * d, y)) return x + j * d; return null; }, a = street(-1), b = street(1);
+    if (a === null || b === null || !LK.shutAt(x, y)) continue; seen++;
+    const L = [a, y, ...LK.linkPath(a, y, b, y, 24)]; assert(L[L.length - 2] === b && L[L.length - 1] === y, 'il arrive');
+    for (let k = 2; k < L.length; k += 2) { if (LK.shutAt(L[k], L[k + 1])) through++; if (L[k] !== L[k - 2] && L[k + 1] !== L[k - 1] && LK.shutAt(L[k], L[k - 1]) && LK.shutAt(L[k - 2], L[k + 1])) cut++; }
+  }
+  assert(seen > 5 && through === 0 && cut === 0, 'le tour de la maison (' + [seen, through, cut] + ')');
+  const free = LK.linkPath(0, 0, 1, 1); assert(free.length === 2 && free[0] === 1 && free[1] === 1, 'deux cases voisines : rien à chercher');
 });
 await test('Conduite, cas durs : au relais un seul virage, sans apparition ; recul sans se retourner ; garé sur sa case au bout de la voie', async () => {
   const D = M.cart_drive, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

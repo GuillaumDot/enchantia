@@ -11,20 +11,20 @@ import { setNpc } from './state.js';
 import { nudge, solidAt, occupantAt } from './collide.js';
 import { haltStep, haltsOf } from './cart_halt.js';
 
-export const CPV = 2; // version des tracés : 1 = les routes entrent dans les bourgs jusqu'au relais (cart_town.js) ; 2 = le fil ne fait plus de boucle (cart_road.js)
+export const CPV = 2; // version des tracés : 1 = les routes entrent dans les bourgs jusqu'au relais (cart_town.js) ; 2 = le fil ne fait plus de boucle et contourne maisons, murs et lacs (cart_road.js, cart_link.js)
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]], FL = MATH_CAPS.FLAGS, ST = 64;
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 const voie = (s, c) => lanePath(s, c.r, c.d); // sa voie, à droite de la route : cases à plat, indices de PATHS
 const cartOn = (s, x, y) => { const m = s.wt && s.wt.cartAt; return (m && m.get(x * 4096 + y)) || null; };
 
 // Vieilles parties : la route commençait à la porte ; les indices des attelages, marcheurs et cavaliers glissent de la voie ajoutée.
-// Parties d'avant la version 2 : une boucle ôtée du fil décale ce qui suit ; chacun reprend l'indice de la case où il se tient,
+// Parties d'avant la version 2 : une boucle ôtée du fil ou un détour décale ce qui suit ; chacun reprend l'indice de la case où il se tient,
 // ou celui de l'embranchement s'il est à un lieu, loin de la route.
 export function migrate(s, w) {
   const L = len.lane, old = !(w.cpv >= 1), sh = (r, k) => Math.min(len(r) - 1, k + (old && L[r] ? L[r][0] : 0));
   const fit = (r, d, k, x, y, walk = 0) => {
-    const c = len.cut(r), n = len(r); if (!c) return k; const P = lanePath(s, r, d, walk); let b = k, bd = 1e9;
-    for (let j = Math.max(0, k - c - 2); j <= Math.min(n - 1, k + 1); j++) { const e = cheb(P[j * 2], P[j * 2 + 1], x, y) * 4 + (j === k || j === k - c ? 0 : 1); if (e < bd) { bd = e; b = j; } }
+    const c = len.cut(r), n = len(r), P = lanePath(s, r, d, walk); let b = k, bd = 1e9;
+    for (let j = Math.max(0, k - c - 16); j <= Math.min(n - 1, k + len.add(r) + 16); j++) { const e = cheb(P[j * 2], P[j * 2 + 1], x, y) * 4 + (j === k || j === k - c ? 0 : 1); if (e < bd) { bd = e; b = j; } }
     return b;
   };
   for (const c of w.carts || []) { if (!(c.r >= 0 && c.r < L.length)) continue; const st = c.hs ? haltsOf(c.r).find((q) => q.i === Math.abs(c.hs) - 1) : null, k0 = sh(c.r, c.k), k = st ? st.k : fit(c.r, c.d, k0, c.x, c.y); if (c.kb !== undefined) c.kb = Math.max(0, Math.min(len(c.r) - 1, sh(c.r, c.kb) + k - k0)); c.k = k; }
@@ -65,7 +65,7 @@ export function aimAt(s, c, r, d) {
   const P = lanePath(s, r, d), n = len(r), lane = len.lane[r], from = d > 0 ? 0 : n - 1, span = Math.min(n, (d > 0 ? lane[0] : lane[1]) + 3);
   const held = (k) => { const o = cartOn(s, P[k * 2], P[k * 2 + 1]); return !!o && o !== c; }, late = (c.stuck = (c.stuck | 0) + 1) > 20; let bk = -1, bd = 1e9;
   for (let any = 0; any <= (late ? 1 : 0) && bk < 0; any++) for (let j = 0; j < span; j++) { const k = from + j * d, dd = cheb(P[k * 2], P[k * 2 + 1], c.x, c.y); if (dd < bd && (any || !(held(k) || held(Math.max(0, Math.min(n - 1, k - d)))))) { bd = dd; bk = k; } } // au plus près, hors des cases qu'un autre attelage tient (la baie prise : on entre sur la voie juste devant lui)
-  const way = bk >= 0 && bd > 1 ? joinTo(s, c, P[bk * 2], P[bk * 2 + 1], Math.max(8, Math.min(16, bd + 5))) : []; // deux routes d'un carrefour peuvent se manquer d'une dizaine de cases
+  const way = bk >= 0 && bd > 1 ? joinTo(s, c, P[bk * 2], P[bk * 2 + 1], Math.max(8, Math.min(30, bd + 6))) : []; // deux routes d'un carrefour peuvent se manquer d'une vingtaine de cases
   if (bk < 0 || (bd > 0 && !late && !way && rigNear(s, c))) return 'busy'; // la voie visée est prise, ou un attelage barre les rues : on patiente plutôt que de s'y poser
   c.r = r; c.d = d; c.k = bk; delete c.by; delete c.kb; delete c.pk; delete c.hs; delete c.hb; delete c.hn;
   if (bd === 0) return uturn(s, c) ? 'turn' : 'on';
