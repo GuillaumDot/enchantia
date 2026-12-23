@@ -31,9 +31,9 @@ function freeAt(x, y, R, towns, sites, self) { // disque sans route, ni lot, ni 
 // Où poser le coron de la mine m : au sec et au plat, à 14-24 cases du carreau, de préférence du côté du bourg ou de la route.
 function spotOf(m, towns, sites, self) {
   const T = towns.find((q) => q.id === m.tutor), aim = T ? Math.atan2(T.y - m.y, T.x - m.x) : 0; let best = null, bs = -1e9;
-  for (let i = 0; i < 24; i++) for (let d = CORON.near; d <= CORON.far; d += 2.5) {
-    const a = aim + (i & 1 ? -1 : 1) * ((i + 1) >> 1) * 0.27, x = Math.round(m.x + Math.cos(a) * d), y = Math.round(m.y + Math.sin(a) * d);
-    if (!freeAt(x, y, CORON.r + 2, towns, sites, self)) continue;
+  for (let f = 1; f < 3 && !best; f++) for (let i = 0; i < 24 * f; i++) for (let d = CORON.near; d <= CORON.far; d += 2.5 / f) { // pays serré : un second tour, deux fois plus fin et une case plus près
+    const a = aim + (i & 1 ? -1 : 1) * ((i + 1) >> 1) * 0.27 / f, x = Math.round(m.x + Math.cos(a) * d), y = Math.round(m.y + Math.sin(a) * d);
+    if (!freeAt(x, y, CORON.r + 3 - f, towns, sites, self)) continue;
     const sc = fit('', x, y, CORON.r - 1) - (d - CORON.near) * 0.12 - ((i + 1) >> 1) * 0.05 + (hf(x, y, 0xc0a) - 0.5) * 0.6;
     if (sc > bs) { bs = sc; best = { x, y }; }
   }

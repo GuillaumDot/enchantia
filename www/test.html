@@ -3026,7 +3026,7 @@ await test('Début du jeu : héros créé (nom, teint, pilosité), vagabond au s
     const p = H.startLife(s, hero), n = S.getNpc(s, p), e = s.ext[p], x = n.gridX, y = n.gridY; kinds[s.start.kind]++;
     assert(p === s.playerIdx && n.bitFlags & FL.PLAYER && n.level === 1 && n.copper === 5 && n.hp === n.maxHp && n.zone === 1, 'vagabond niveau 1, 5 cuivres');
     assert(zoneAt(s.seed, x, y) === 1 && !townCell(x, y) && !s.blocked(x, y) && M.grid.checkClearance(s.grid, x, y, 3), `graine ${seed} : zone 1, hors les murs, case dégagée`);
-    assert(SETTLEMENTS.every((t) => !t.r || Math.hypot(t.x - x, t.y - y) > t.r + 3) && SITES.every((t) => !/bandit|ruin/.test(t.kind) || Math.hypot(t.x - x, t.y - y) > t.r + 30), 'ni dans un bourg ni près d\'un repaire'); assert(SETTLEMENTS.every((t) => t.zone === 1 || !t.r || Math.hypot(t.x - x, t.y - y) > t.r + 29), 'loin des bourgs des zones 2 à 4');
+    assert(SETTLEMENTS.every((t) => !t.r || Math.hypot(t.x - x, t.y - y) > t.r + 3) && SITES.every((t) => !/bandit|ruin/.test(t.kind) || Math.hypot(t.x - x, t.y - y) > t.r + 30), 'ni dans un bourg ni près d\'un repaire'); assert(SETTLEMENTS.every((t) => t.locs.length || !t.r || Math.hypot(t.x - x, t.y - y) > t.r + 29), 'loin des bourgs du vaste monde : seuls ceux du pays de départ (ils portent les lieux nommés) s\'approchent');
     assert(e.name === 'Guigui' && e.status === 'vagabond' && H.STATUS_FR[e.status] === 'Vagabond' && e.kit === 2 && JSON.stringify(e.inv) === JSON.stringify(H.VAGRANT_KIT) && e.gear.weapon === 'dagger_bronze' && !e.gear.armor, 'strict minimum');
     assert(!M.inventory.grantStarterKit(s, p) && !e.inv.sword_iron && M.interact.seedStarterLoot(s) === 0 && !s.structures.some((m) => m.kind === 'chest' || m.kind === 'campfire'), 'ni trousseau, ni coffre, ni feu offerts');
     const k = L.deriveNpcLook(n, e); assert(k.skin === H.HERO_OPTS.skin[4] && k.hair.style === 'wild' && k.hair.color === H.HERO_OPTS.hairCol[5] && k.beard === 'full' && k.over === 'rags' && k.sex === 0, 'teint et pilosité sur le modèle, hardes');
@@ -14843,7 +14843,7 @@ await test('Zones : deux îles (PvE 2,6 à 3,0 km², PvP 1,2 à 1,6 km²) sépar
   const L = M.land, I = M.isles, B = M.biome, G = M.grid, CO = M.collide, KM = 4 / 1e6, W = I.ISLES;
   for (const seed of [7, 5, 4242, 99]) {
     const p = I.pvpOf(seed), g = G.createChunkCache(seed, 64), s = { grid: g, seed, cellAt: (x, y) => G.getCell(g, x, y) };
-    const deep = (x, y) => { const v = G.getCell(g, x, y); return (v & 15) === 4 && !((v >> 17) & 7) && CO.solidAt(s, x, y); };
+    const deep = (x, y) => { const v = G.getCell(g, x, y); return ((v & 15) === 4 && !((v >> 17) & 7) && CO.solidAt(s, x, y)) || M.strait.straitOf.at(M.settle_grid.hf.seed, x, y, 3) >= 0; }; // le Grand Pont (celui de la graine du tracé) n'est pas une terre
     assert(I.pvpOf(seed) === p && Math.abs(Math.hypot(p.cx, p.cy) - p.d) < 1e-6 && p.d >= 880 && p.d <= 915 && Math.abs(p.cx) <= p.d * Math.sin(20.5 * Math.PI / 180) && Math.abs(p.ux * p.d - p.cx) < 1e-6 && Math.abs(p.uy * p.d - p.cy) < 1e-6, 'centre PvP à ~890 cases, dans le cône de ±20° autour de l\'axe Y : ' + JSON.stringify(p));
     assert(p.r >= 320 && p.r <= 350 && Math.abs(p.ring * (L.COAST - 0.85) - p.r) < 1e-6, 'rayon ~334 cases, anneaux à l\'échelle de l\'île');
     let a = 0, b = 0, stray = 0;
