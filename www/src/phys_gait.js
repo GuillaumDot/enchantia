@@ -20,7 +20,7 @@ export const PGAIT = Object.freeze({
   turn: 1, turnT: 0.24, ahead: 0.12, // il pivote (rad/s au moins) : des pas alternés sans pause (s), la pointe posée d'avance vers où il tourne (s)
   ball: 0.17, tip: 0.205, heelB: 0.09, rise: 1.15, swMax: 0.6, fore: 0.37 // pied qui roule : plante puis pointe devant la cheville, talon derrière (× jambe) ; talon levé au plus (rad) ; vol le plus long (s) ; part de l'appui devant la hanche
 });
-const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)), sm5 = (x) => x * x * x * (x * (x * 6 - 15) + 10), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 function foot(side) { return { side, x: 0, y: 0, z: 0, yaw: 0, sw: 0, s: 0, T: 0.3, fx: 0, fy: 0, fz: 0, fyaw: 0, tx: 0, ty: 0, tz: 0, pit: 0, p0: 0, st: 9, on: 0 }; }
 // État des pas : f[0] pied gauche (side +1), f[1] pied droit (side -1) ; land : indice du pied posé à cette image (-1) ; pu : phase d'avant.
@@ -41,11 +41,11 @@ export function gaitSeat(G, B, ground, from) {
 
 // Il est déjà en marche (il retombe d'un saut, il entre dans la vue) : chaque pied là où sa phase le met, l'un posé, l'autre en vol ; sinon ils
 // partiraient tous deux de sous lui et le premier pas ferait un grand écart.
-function stride(G, B, spd, ground) {
-  const sw = PGAIT.sw + (PGAIT.swRun - PGAIT.sw) * B.run, cyc = clamp(B.cyc || 1, 0.35, 2.4), ahead = Math.max(0, spd * cyc * (1 - sw) - PGAIT.roll * B.leg * (1 - B.run)) * PGAIT.fore, ux = B.vx / spd, uz = B.vz / spd;
+function stride(G, B, spd, ground) { // mêmes règles que gaitStep : part du vol (swingOf), appui réparti par fore, talon par heel / off / ease
+  const sw = swingOf(B, spd), cyc = clamp(B.cyc || 1, 0.35, 2.4), step = spd * cyc * (1 - sw), ahead = step * PGAIT.fore, top = clamp(PGAIT.heel * step / B.leg, 0.2, PGAIT.heelMax) * (B.toeK || 1), ux = B.vx / spd, uz = B.vz / spd;
   G.f.forEach((f, i) => {
-    const u = (((B.ph - (i ? 0.5 : 0)) % 1) + 1) % 1, k = ahead - spd * cyc * u; G.pu[i] = (u + sw) % 1; f.x += ux * k; f.z += uz * k; f.y = ground(f.x, f.z); f.st = u * cyc; f.pit = PGAIT.heel * sm5(clamp((u / (1 - sw) - 0.55) / 0.45, 0, 1));
-    if (u > 1 - sw) { lift(f, sw * cyc); f.s = (u - 1 + sw) / sw; const e = sm5(f.s) * (ahead + spd * (1 - f.s) * f.T - k); f.x += ux * e; f.z += uz * e; }
+    const u = (((B.ph - (i ? 0.5 : 0)) % 1) + 1) % 1, k = ahead - spd * cyc * u; G.pu[i] = (u + sw) % 1; f.x += ux * k; f.z += uz * k; f.y = ground(f.x, f.z); f.st = u * cyc; f.pit = top * clamp((u / (1 - sw) - PGAIT.off) / (1 - PGAIT.off), 0, 1) ** PGAIT.ease;
+    if (u > 1 - sw) { lift(f, sw * cyc); f.s = (u - 1 + sw) / sw; const e = sm(f.s) + (f.s - sm(f.s)) * 0.4 * B.run, d = (ahead + spd * (1 - f.s) * f.T - k) * e; f.x += ux * d; f.z += uz * d; }
   });
 }
 
