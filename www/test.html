@@ -1286,6 +1286,20 @@ Object.assign(EXPORTS, {
   greet_peer: 'halfDay peerGreet',
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
+// >>> chemins construits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('ways', 'way_route', 'way_life', 'way_town', 'way_mind', 'way_hero', 'way_net'); ALL.push('ways', 'way_route', 'way_life', 'way_town', 'way_mind', 'way_hero', 'way_fx', 'ui_ways', 'way_map', 'way_net');
+Object.assign(EXPORTS, {
+  ways: 'DIR8 WAY WAYS waysOf wayById ptsOf layable quoteWay openWay frontOf layWay workWay wayAt rebuildWays tearWay',
+  way_route: 'ROUTE traceStep courtOf courtAt planRoute',
+  way_life: 'WLIFE townNear startLay stopLay hireQuote hireHands feedWays stepWays installWays',
+  way_town: 'WTOWN townWants townWay crownRoad stepTownWays wayJob',
+  way_mind: 'WMIND installWayMind',
+  way_hero: 'traceOf traceStart traceStop traceTick traceOpen frontNear standOf wayAction useWay heroWays dropWay',
+  way_fx: 'wayRun stepWayFx feedWayFx',
+  ui_ways: 'renderWays',
+  way_map: 'drawWays',
+  way_net: 'NETW joinPaths shortcut linkOf resetNet useNet enlist stepNet feedNet byWay' });
+// <<< chemins construits
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));

@@ -1,6 +1,6 @@
 // www/src/ui_menus.js — 4 fenêtres symétriques avec pause GPU : Personnage & Livre Ancien | Quêtes, Carte au Fusain & Registre du Fief |
 // Compagnons & Famille/Foyer (fiche miroir) | Réglages, Sauvegarde .enc & Diagnostic (ui_system.js).
-import { I18N, MILESTONES } from './data_world.js';
+import { renderWays } from './ui_ways.js'; import { I18N, MILESTONES } from './data_world.js';
 import { renderSheet, classFr } from './ui_sheet.js';
 import { renderInventory } from './ui_inventory.js';
 import { renderQuestJournal } from './ui_quests.js'; import { renderDisciplines } from './ui_disc.js'; import { renderForge } from './ui_forge.js'; import { renderAlchemy, renderCircle } from './ui_alchemy.js';
@@ -17,7 +17,7 @@ const T = I18N.fr;
 // Un onglet porte un rendu, ou plusieurs pages [[nom, rendu]…] présentées par une rangée de pastilles : la barre d'onglets tient sur un téléphone.
 const TABS = {
   character: [['Fiche', [['Fiche', (b, app) => renderSheet(b, app, (k, t) => openWindow(app, k, t))], ['Disciplines', (b, app) => renderDisciplines(b, app)], ['Renommée', (b, app) => renderRepute(b, app)]]], ['Sac', (b, app) => renderInventory(b, app)],
-    ['Atelier', [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)], ['Forge', (b, app) => renderForge(b, app)], ['Alchimie', (b, app) => renderAlchemy(b, app)], ['Cercle', (b, app) => renderCircle(b, app, () => openWindow(app, null))]]],
+    ['Atelier', [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)], ['Forge', (b, app) => renderForge(b, app)], ['Alchimie', (b, app) => renderAlchemy(b, app)], ['Cercle', (b, app) => renderCircle(b, app, () => openWindow(app, null))], ['Chemins', (b, app) => renderWays(b, app, () => openWindow(app, null))]]],
     ['Livre Ancien', [['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Almanach', (b, app) => renderAlmanac(b, app.state)], ['Légendes', (b, app) => renderLegends(b, app.state)]]], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
   map: [['Carte au Fusain', (b, app) => renderCharcoalMap(b, app.state, app)], ['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Royaume', (b, app) => renderRealm(b, app.state)], ['Registre du Fief', (b, app) => renderDomainRegistry(b, app.state)]],
   kin: [['Compagnons', (b, app) => renderMates(b, app)], ['Famille & Foyer', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)],

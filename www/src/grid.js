@@ -70,8 +70,14 @@ function genCell(seed, x, y) {
 // Un chunk se remplit case par case, à la première lecture (genCell est pure : même monde, dans n'importe quel ordre). Avant, une seule
 // case lue générait les 1 024 du chunk : 15 à 30 ms d'un coup, une image figée chaque fois qu'on changeait de chunk en marchant.
 export function createChunkCache(seed, capacity = 16) { // capacity : chunks gardés (8 Ko chacun)
-  return { seed: seed >>> 0, cap: Math.max(16, Math.min(256, capacity | 0)), cs: CS, map: new Map(), edits: new Map(), active: new Set(), winter: false, sparse: null, n: 0, lk: -1, la: null };
+  return { seed: seed >>> 0, cap: Math.max(16, Math.min(256, capacity | 0)), cs: CS, map: new Map(), edits: new Map(), active: new Set(), winter: false, sparse: null, n: 0, lk: -1, la: null, ways: null };
 }
+
+// Chemins construits (ways.js) : une couche entre le terrain et les retouches, ekey -> 1 sentier, 2 route, 3 parvis. La case y prend les mêmes
+// bits qu'une route tracée (drapeau Route, sol nu, arbre abattu) ; l'eau et le dur (maison, mur, roche levée) restent ce qu'ils sont.
+const WAYS = [0, SURF.ROAD, SURF.ROAD, SURF.PAVE];
+const over = (v, w) => ((v & 15) === SURF.WATER || ((v >> 20) & 1 && ((v >> 10) & 3) !== 2) ? v : ((v & ~(15 | (3 << 10) | (7 << 17) | (1 << 20))) | WAYS[w] | (4 << 20)) >>> 0);
+function baseCell(c, x, y) { const w = c.ways ? c.ways.get(ekey(x, y)) : 0, v = genCell(c.seed, x, y); return w ? over(v, w) : v; }
 
 const NONE = -1; // case pas encore calculée (une vraie case est un entier positif de 32 bits)
 function chunk(c, cx, cy) {
@@ -91,13 +97,19 @@ export function getCell(c, x, y) {
   const k = ekey(x, y), e = c.edits.get(k);
   if (e !== undefined) return e;
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), a = chunk(c, cx, cy), i = (y - cy * CS) * CS + (x - cx * CS), v = a[i];
-  return v === NONE ? (a[i] = genCell(c.seed, x, y)) : v;
+  return v === NONE ? (a[i] = baseCell(c, x, y)) : v;
 }
 // Lecture clairsemée (peuplement, recherches lointaines) : chaque case est de toute façon calculée seule ; le drapeau reste, ses lecteurs le testent.
 getCell.sparse = (c, on) => { c.sparse = on ? new Map() : null; };
 // Indice de structure d'une case (1..255, 0 = aucune). Les bits 24-31 sont la durée de l'élément quand il y en a un (grisou, feu, sang…) :
 // les lire comme une structure faisait surgir un bloc brun de 3 m sur le rocher fouillé (render3d) et trompait collisions, prises, portes.
 getCell.sidx = (v) => ((v >> 4) & 7 ? 0 : v >>> 24);
+getCell.way = (c, x, y) => (c.ways && c.ways.get(ekey(x, y))) || 0; // 0 rien, 1 sentier, 2 route, 3 parvis construits
+getCell.base = baseCell; // la case sans ses retouches (chemins compris)
+getCell.lay = (c, x, y, w) => { // pose (w > 0) ou retire (0) un chemin construit : la case est relue au prochain passage
+  const k = ekey(x, y), M = c.ways || (c.ways = new Map()); if (w) M.set(k, w); else M.delete(k);
+  const cx = Math.floor(x / CS), cy = Math.floor(y / CS), e = c.map.get((cx + 4096) * 8192 + cy + 4096); if (e) e.a[(y - cy * CS) * CS + (x - cx * CS)] = NONE;
+};
 
 export function setCell(c, x, y, v) {
   v >>>= 0;
@@ -108,7 +120,7 @@ export function setCell(c, x, y, v) {
 }
 
 // Une retouche redevenue identique au terrain d'origine (objet remis à sa place, movables.js) est oubliée : elle ne pèse plus dans la sauvegarde.
-setCell.tidy = (c, x, y) => { const k = ekey(x, y); if (c.edits.get(k) === genCell(c.seed, x, y)) { c.edits.delete(k); c.active.delete(k); } return !c.edits.has(k); };
+setCell.tidy = (c, x, y) => { const k = ekey(x, y); if (c.edits.get(k) === baseCell(c, x, y)) { c.edits.delete(k); c.active.delete(k); } return !c.edits.has(k); };
 
 export function getCover(c, x, y, fromX = x, fromY = y) {
   const sx = Math.sign(fromX - x), sy = Math.sign(fromY - y);

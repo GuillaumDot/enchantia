@@ -1,0 +1,11 @@
+[
+ { "at": [52, 74], "hour": 10, "wait": 14, "zoom": -1,
+   "eval": "Promise.all(['state'].map((m) => import('./src/' + m + '.js'))).then(([S]) => { const h = s.playerIdx, p = S.getNpc(s, h, {}); s.ext[h].inv.stone = 60; s.ext[h].inv.stone_block = 0; S.setNpc(s, h, { fatigue: 0, hunger: 0, thirst: 0, copper: 200 }); window.__log = []; const E = s.events, push = E.push.bind(E); return [p.gridX, p.gridY]; })" },
+ { "wait": 0.5, "eval": "import('./src/ui_menus.js').then((m) => { m.openWindow(app, 'craft', undefined, 4); return [...document.querySelectorAll('.way-card b')].map((b) => b.textContent); })" },
+ { "wait": 1.2, "shot": "/tmp/w/1_page.png", "eval": "(() => { const b = document.querySelector('button[data-way=road]'); if (b) b.click(); return [!!b, s.wt.trace && s.wt.trace.k]; })()" },
+ { "wait": 1, "eval": "(() => { app.move = { x: 66, y: 84 }; return document.querySelector('.way-bar') && document.querySelector('.way-bar').textContent; })()" },
+ { "wait": 12, "shot": "/tmp/w/2_trace.png", "eval": "({ n: s.wt.trace && s.wt.trace.P.length, bar: document.querySelector('.way-bar').textContent, q: s.wt.trace && s.wt.trace.quote })" },
+ { "wait": 0.5, "eval": "(() => { document.querySelector('.way-bar .go').click(); return [s.wt.lay, s.w.wy]; })()" },
+ { "wait": 9, "shot": "/tmp/w/3_ouvrage.png", "eval": "({ lay: s.wt.lay, w: s.w.wy.l.map((q) => [q.k, q.a, q.b, q.c]), bar: document.querySelector('.way-bar').textContent, toast: app.hud.toast.textContent })" },
+ { "wait": 25, "shot": "/tmp/w/4_ouvrage.png", "eval": "({ lay: s.wt.lay, w: s.w.wy.l.map((q) => [q.k, q.a, q.b, q.d]), bar: document.querySelector('.way-bar').textContent, toast: app.hud.toast.textContent, st: s.ext[s.playerIdx].inv.stone })" }
+]

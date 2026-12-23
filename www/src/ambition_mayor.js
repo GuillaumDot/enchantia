@@ -17,7 +17,7 @@ import { isRoyal } from './royals.js';
 import { groupsOf, setState, note } from './causes.js';
 import { inView, relocate } from './cause_acts.js';
 import { viewOf, stanceOf } from './band_view.js';
-import { openSite } from './build_world.js'; // le chantier que la caisse ouvre
+import { openSite } from './build_world.js'; import { townWay } from './way_town.js'; // le chantier, le chemin que la caisse ouvre
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const MAYOR_AIM = Object.freeze(['grow', 'expel', 'yield', 'rebel', 'loyal']);
@@ -75,7 +75,7 @@ function expel(s, R, T) { // chasser : un ami des brigands, ou un mendiant, part
 function grow(s, R, T, t) { // agrandir : la caisse paie un chantier (ce qui manque au bourg, sinon au hameau voisin), des planches s'il ne manque rien ; sans le sou, le maire demande au roi
   if (t.c > MAYOR.keep * t.pop * 2 + MAIM.build) {
     t.c -= MAIM.build; const near = SETTLEMENTS.filter((o) => o.kind === 'hamlet' && Math.hypot(o.x - T.x, o.y - T.y) < MAIM.hamlet).sort((a, b) => Math.hypot(a.x - T.x, a.y - T.y) - Math.hypot(b.x - T.x, b.y - T.y));
-    if (![T, ...near].some((o) => openSite(s, o.id)) && t.g[2] !== undefined) t.g[2] += MAIM.planks;
+    if (![T, ...near].some((o) => openSite(s, o.id))) { if (townWay(s, T.id, MAIM.build + t.c - MAYOR.keep * t.pop * 2)) t.c += MAIM.build; else if (t.g[2] !== undefined) t.g[2] += MAIM.planks; } // rien à bâtir : un sentier, un parvis, une rue empierrée (way_town.js)
     chronicle(s, R, 'town_grow', T.id); return 'grow';
   }
   return petition(s, R, T.id, 2, mayorOf(s, T.id)) ? 'grow' : '';
