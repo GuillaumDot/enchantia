@@ -73,7 +73,7 @@ export function layoutSites(towns, roads) {
   [...DEFS, ...CAMPS, ...HUTS, ...MARKS, ...PITS].forEach((d, i) => { // + lieux du grand monde (settle_camps.js), cabanes des bois, points remarquables, puits de mine (settle_coron.js)
     const t = { ...d, id: 100 + i, zone: 1, lots: [], props: [], anchors: [] };
     place(t, d, i, towns, roads);
-    t.zone = d.zone || (Math.hypot(t.x, t.y) > 150 ? 2 : 1);
+    t.zone = probe.zone(t.x, t.y, d.zone); // la vraie zone du site (settle_land.js)
     disk(t.x, t.y, t.r + 1.5, TC.TOWN);
     (BUILD[t.kind] || CAMP_BUILD[t.kind] || HUT_BUILD[t.kind] || MARK_BUILD[t.kind])(t, roads, { P, A, ring, fork, lot, nearestRoad: (r, x, y) => nearestRoad(r, x, y, 1) });
     SITES.push(t);

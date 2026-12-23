@@ -13,6 +13,7 @@ import { ARMOR_MATRIX } from './data_gear.js';
 import { faunaOf } from './fauna.js';
 import { getNpc, hash2D } from './state.js';
 import { getCell } from './grid.js';
+import { mistAt } from './strait.js';
 import { discLevel, D } from './disciplines.js';
 import { traitsOf } from './hero_traits.js';
 import { ask } from './judge_links.js';
@@ -58,6 +59,7 @@ export function sensesOf(s, i) {
   if ((n.intox | 0) > 100) { o.eye -= 2; o.ear -= 1; }
   if (n.fatigue > 190) o.eye -= 1;
   if (s.weather === 2 || s.weather === 3) { o.ear -= s.weather - 1; o.eye -= s.weather === 3 ? 1 : 0; } // la pluie couvre les pas, l'orage la vue
+  const fog = s.grid ? mistAt(s.grid.seed, n.gridX, n.gridY) : 0; if (fog) o.eye = Math.round(o.eye * (1 - 0.6 * fog)); // la brume des débouchés de l'île PvP (strait.js) : personne n'y voit loin
   const at = attnOf(s, i, e); o.eye += at; o.ear += at >> 1; // aux aguets (de garde, sur ses gardes) ou absorbé (au travail, à table, à boire)
   if (f & FL.ASLEEP) { o.eye = 0; o.ear = Math.max(0, o.ear - (traitsOf(s, i).temper.k === 'wary' ? 1 : 3)); } // endormi : seul un bruit fort le réveille
   o.day = Math.max(1, o.eye); o.eye = night || ambient(s) < 1 ? Math.max(1, seeRange(o.day, Math.max(ambient(s), o.nv))) : o.day; // la nuit, ce que la lune laisse voir

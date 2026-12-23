@@ -5,12 +5,13 @@ export const TC = Object.freeze({ NONE: 0, CLEAR: 1, TOWN: 2, FARM: 3, YARD: 4, 
 
 // Graine du monde : posée AVANT le chargement des modules (boot.js dans le navigateur, outils Node : globalThis.ENCHANTIA_SEED),
 // sinon 7. Tous les bourgs et lieux en découlent : hf() est salé par elle, settle_land.js lit le terrain de cette graine.
-const SEED = (globalThis.ENCHANTIA_SEED ?? 7) >>> 0, SALT = Math.imul(SEED ^ 0x51ed270b, 0x9e3779b1) | 0;
+const SEED = (globalThis.ENCHANTIA_SEED ?? 7) >>> 0, saltOf = (s) => Math.imul(s ^ 0x51ed270b, 0x9e3779b1) | 0; let SALT = saltOf(SEED);
 export const hf = (a, b, c = 0) => { // hachage 0..1 local, déterministe pour une graine du monde (hf.seed)
   let h = Math.imul(a | 0, 0x27d4eb2d) ^ Math.imul(b | 0, 0x165667b1) ^ Math.imul(c | 0, 0x9e3779b9) ^ SALT;
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 hf.seed = SEED;
+hf.use = (seed) => { SALT = saltOf(seed >>> 0); }; // les tirages d'une autre graine (townCell.sites : essais, outils) ; hf.use(hf.seed) pour revenir
 
 const cells = new Map(), B = [1e9, 1e9, -1e9, -1e9], PAVE = new Set(), TREE = new Set(), TKIND = new Map(); // dalles des places et avenues, arbres plantés (et leur genre)
 const K = (x, y) => (x + 4096) * 8192 + (y + 4096);

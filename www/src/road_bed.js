@@ -5,6 +5,7 @@
 import { ROADS } from './settlement.js';
 import { PATHS } from './cart_road.js';
 import { SITES } from './settle_sites.js';
+import { OUTER } from './settle_strait.js';
 import { ROADW, roadWidth } from './road_width.js';
 
 export const BED = Object.freeze({ flat: 0.6, bank: 3.2, trail: 2, win: 5, tall: 2.4 }); // cases : plat gardé au-delà du bord, largeur du talus (route, sentier), demi-fenêtre du profil en long ; tall : hauteur (m) au-delà de laquelle le talus s'élargit, jusqu'au double
@@ -17,7 +18,7 @@ function lay(cells, w, bank) {
     for (let b = (y - m) >> 4; b <= (y + m) >> 4; b++) for (let a = (x - m) >> 4; a <= (x + m) >> 4; a++) { const q = key(a, b); (IDX.get(q) || IDX.set(q, []).get(q)).push(i); }
   }
 }
-ROADS.forEach((r, i) => lay(PATHS[i], roadWidth(r), BED.bank)); SITES.forEach((t) => { if (t.path) lay(t.path, ROADW.trail, BED.trail); });
+ROADS.forEach((r, i) => lay(PATHS[i], roadWidth(r), BED.bank)); SITES.forEach((t) => { if (t.path) lay(t.path, ROADW.trail, BED.trail); }); OUTER.paths.forEach((r) => lay(r.cells, ROADW.trail, BED.trail)); // et les sentiers de l'île PvP
 
 // Hauteur de la chaussée au point i du fil : moyenne des sols nus de ses voisins, plus lourde au centre. mem : cache d'un monde ;
 // bare(x, y) : { h, wet, flat }, le sol sans chemin (relief.js). La fenêtre se resserre à l'entrée d'un replat : pas de marche à la porte.

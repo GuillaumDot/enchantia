@@ -3,6 +3,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { zoneAt } from './biome.js';
+import { onPvp } from './isles.js';
 import { getCell } from './grid.js';
 import { enterCombat, previewAction, execAction, butcherCarcass } from './combat.js';
 import { getHeraldRumors } from './life.js';
@@ -37,8 +38,8 @@ export function detectionRadius(s, posture = 0, sprint = false) { return thRadiu
 // Jauge d'alerte 0..1 (œil). Délègue à threat.js : la menace s'annonce (« ? », « ! », cri), approche, puis engage au contact.
 // Retourne { alert, combat, by, ev } ; combat = true quand l'ennemi annoncé vient d'engager.
 export function stepAwareness(s, st, dt, sprint = false) {
-  const pz = getNpc(s, s.playerIdx, P); // région Z1-Z5 = position (anneaux de biome.js, Z5 = Frontière Maudite) ; s.pvp : île du Pont, zone figée
-  if (s.grid && !s.pvp) { const z = zoneAt(s.grid.seed, pz.gridX, pz.gridY, pz.zone); if (z !== pz.zone) setNpc(s, s.playerIdx, { zone: z }); }
+  const pz = getNpc(s, s.playerIdx, P); // zone 1 à 5 et île (s.pvp : celle d'au-delà du Grand Pont) = position du héros, rien d'autre : ni ticket, ni drapeau posé ailleurs
+  if (s.grid) { const g = s.grid.seed, z = zoneAt(g, pz.gridX, pz.gridY, pz.zone); s.pvp = onPvp(g, pz.gridX, pz.gridY) && zoneAt.pvp(g, pz.gridX, pz.gridY); if (z !== pz.zone) setNpc(s, s.playerIdx, { zone: z }); }
   return stepThreats(s, st, dt, sprint);
 }
 

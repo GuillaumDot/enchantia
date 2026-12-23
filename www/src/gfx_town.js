@@ -5,6 +5,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { OUTER } from './settle_strait.js';
 import { roadMarksTick } from './gfx_road_marks.js';
 import { featTick } from './gfx_feat.js';
 import { FIRE_ANCHORS } from './gfx_fire.js';
@@ -30,7 +31,7 @@ import { shadowMerge } from './gfx_shadow.js';
 const C = 2;
 const SMALL = /int_|prop_|fence|tomb|wood|laundry|hay|anvil|mushroom|boat|banner|sign/;
 const WOODY = thingAt.WOODY; // architecture par région : les mêmes pour l'œil et pour la grimpe (thing_at.js)
-const ALL = [...SETTLEMENTS, ...SITES];
+const ALL = [...SETTLEMENTS, ...SITES, ...OUTER.places];
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
 // Décors répétés (remparts, clôtures, étals, tonneaux…) : 1 InstancedMesh par sous-maillage et par bourg -> quelques draw calls
@@ -98,7 +99,7 @@ function buildTown(ctx, t) {
   } else for (const l of t.lots) { const [hx, hy] = heart(l); lotId = (roomAt(hx, hy) || cur).id | 0; if (l.key === 'stilt_hut' && !lotCells.room(l.x, l.y)) put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); else room(spawn, ctx, hx, hy, 'cabin', l.rot, 'wood'); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
   const cg = wallsOf.castle(t); // porte du château élargie sur l'escalier de sa rue (gate_frame.js)
-  t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : cg && p.k === 'castle_gate_z5' ? openWay(ctx, put(spawn, ctx, p.k, p.x, p.y, p.rot, cg.sx, cg.sx, i)) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
+  t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : (cg || t.outer) && p.k === 'castle_gate_z5' ? openWay(ctx, put(spawn, ctx, p.k, p.x, p.y, p.rot, cg ? cg.sx : p.sx, cg ? cg.sx : p.sx, i)) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
   const fz = fenceMesh(ctx, t); for (const w of fz.stones) put(spawn, ctx, 'ruin_wall_01', w.x, w.y, w.rot, w.sx, 1); // clôtures et murets tracés (fence_line.js, gfx_fence.js)
   if (fz.g) { ctx.scene.add(fz.g); rec.groups.push(fz.g); }
   for (const q of gardenPieces(t)) put(spawn, ctx, q.m, q.x, q.y, q.rot, q.s, q.s); // cours, potagers et haies (gfx_garden.js), en proportion : town_solid ferme à la même taille

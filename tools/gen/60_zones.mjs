@@ -6,6 +6,10 @@
 //   terrain), passage au plus près de l'origine, part du parcours au ras de la mer, creux maxi de sa vallée, routes qui le croisent,
 //   ponts posés. Défauts « ! » : fleuve interrompu (case de l'axe ni en eau ni sous un pont), bief hors de sa zone, route coupée sans
 //   pont, bâti ou lieu dans le lit.
+//   Lieux : bourgs et hameaux habités par zone PvE, Route Royale (cases à moins de 3 de front, portes exceptées), Grand Pont (longueur),
+//   débouchés, citadelle. Défauts « ! » : zone sans lieu de vie, bourg hors de sa zone, route royale coupée ou étroite, pont interrompu,
+//   débouché ou chemin dans l'eau, second passage possible entre les îles (diffusion à pied depuis le parvis, pont barré), bourg, lieu ou
+//   route sur l'île PvP.
 //   Défauts « ! » : terre dans le détroit (hors des deux îles), terre PvP hors bornes (x ≤ 1024, |y| < 2000), détroit de moins
 //   de 30 cases d'eau profonde. Sur un arbre d'avant les deux îles (main v22) : île PvE seule.
 const KM = 4 / 1e6, r2 = (v) => Math.round(v * 100) / 100, pc = (a, b) => (b ? Math.round(a / b * 100) : 0);
@@ -28,6 +32,7 @@ export default async function ({ seed, imp, grid, c }) {
   isle(false, -530, -530, 530, 530);
   if (!p) return out;
   const F = await imp('fleuve'); if (F) Object.assign(out, await fleuve({ seed, imp, grid, c, L, CO, F }));
+  const SR = await imp('strait'); if (SR && (await imp('settlement')).townCell.sites) Object.assign(out, await lieux({ seed, imp, grid, CO, SR }));
   isle(true, p.cx - 390, p.cy - 390, p.cx + 390, p.cy + 390);
   out['île PvP : centre'] = p.cx + ',' + p.cy;
   // terre hors des deux îles (îlot dans le détroit ou au large) et terre PvP hors bornes : cadre des deux îles, 1 case sur 3
@@ -37,7 +42,7 @@ export default async function ({ seed, imp, grid, c }) {
     if (isPvp(x, y)) { if (x > I.ISLES.XMAX || Math.abs(y) >= I.ISLES.YMAX || Math.hypot(x - p.cx, y - p.cy) > p.r + 30) far++; } else if (Math.hypot(x, y) > 520) stray++;
   }
   // détroit : plus longue suite de cases d'eau profonde (eau, ni vive ni gelable, sans pied) entre la dernière terre PvE et la première terre PvP
-  const s = { grid: c, seed, cellAt: (x, y) => grid.getCell(c, x, y) }, deep = (x, y) => { const v = grid.getCell(c, x, y); return (v & 15) === 4 && !((v >> 17) & 7) && CO.solidAt(s, x, y); };
+  const s = { grid: c, seed, cellAt: (x, y) => grid.getCell(c, x, y) }, deep = (x, y) => { const v = grid.getCell(c, x, y); return !!(SR && SR.straitOf.at(seed, x, y, 3) >= 0) || ((v & 15) === 4 && !((v >> 17) & 7) && CO.solidAt(s, x, y)); }; // le Grand Pont n'est pas une terre
   let min = 1e9;
   for (let o = -240; o <= 240; o += 12) {
     let run = 0, best = 0, hit = 0;
@@ -76,5 +81,23 @@ async function fleuve({ seed, imp, grid, c, L, CO, F }) {
   out['fleuve : passe à N cases de l\'origine'] = Math.round(near); out['fleuve : au ras de la mer (%)'] = pc(flat, n); out['fleuve : creux maxi de la vallée (élévation, %)'] = Math.round(dug * 100);
   out['fleuve : routes qui le croisent'] = roads.size; out['fleuve : ponts de route posés'] = decks.size; out['fleuve : tous les ponts'] = all.size;
   out['!fleuve interrompu (cases de l\'axe à sec)'] = dry; out['!fleuve : biefs manquants ou répétés'] = Math.abs(reach.length - 9); out['!fleuve : points de l\'axe hors de la zone du bief'] = off; out['!fleuve : routes coupées sans pont'] = cut.size; out['!fleuve : bâti ou lieu dans le lit'] = built;
+  return out;
+}
+
+async function lieux({ seed, imp, grid, CO, SR }) { // la vie de chaque zone et le chemin du détroit
+  const ST = await imp('settlement'), SI = await imp('settle_sites'), { OUTER } = await imp('settle_strait'), { layRoyal } = await imp('settle_royal'), B = await imp('biome'), RL = await imp('relief'), v = SR.straitOf(seed), T = ST.SETTLEMENTS, TC = ST.TC, out = {};
+  const c = grid.createChunkCache(seed, 256), s = { grid: c, seed, npcCount: 0, cellAt: (x, y) => grid.getCell(c, x, y) }, live = [0, 0, 0, 0, 0, 0], gates = T.flatMap((t) => t.walls.filter((w) => w.k === 'gate')), door = (x, y) => gates.some((q) => Math.hypot(q.x - x, q.y - y) < 3.5), M = new Map();
+  let off = 0, isl = 0; for (const t of T) { if (t.kind !== 'cross') live[t.zone]++; if (t.zone !== B.zoneAt(seed, t.x, t.y, t.zone)) off++; }
+  for (const t of [...T, ...SI.SITES]) if (B.zoneAt.pvp(seed, t.x, t.y)) isl++; for (const r of ST.ROADS) for (let i = 0; i < r.cells.length; i += 8) if (B.zoneAt.pvp(seed, r.cells[i], r.cells[i + 1])) { isl++; break; }
+  const ok = (x, y) => { const k = (x + 4096) * 8192 + y + 4096; let r = M.get(k); if (r === undefined) M.set(k, r = (ST.townCell(x, y) >= TC.ROAD || SR.straitOf.at(seed, x, y) >= 0) && !CO.solidAt(s, x, y)); return r; };
+  const go = (min) => { const r = T[0].royal; if (!r) return 0; const q = [r[r.length - 2], r[r.length - 1]], seen = new Set([q.join()]); while (q.length) { const y = q.pop(), x = q.pop(); if (y === v.y1 && Math.abs(x - v.x) < 3) return 1; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + i, Y = y + j, k = X + ',' + Y; if (seen.has(k) || !ok(X, Y) || !(door(X, Y) || layRoyal.width(X, Y, ok) >= min)) continue; seen.add(k); q.push(X, Y); } } return 0; };
+  let thin = 0, len = 0; for (const c0 of [...T.map((t) => t.royal || []), ...ST.ROADS.filter((r) => r.royal).map((r) => r.cells)]) for (let i = 0; i < c0.length; i += 2) { len++; if (!door(c0[i], c0[i + 1]) && !(ok(c0[i], c0[i + 1]) && layRoyal.width(c0[i], c0[i + 1], ok) >= 2.8)) thin++; }
+  const R = {}; let hole = 0; for (let y = v.a; y !== v.y1 + v.sy; y += v.sy) for (let i = -2; i <= 2; i++) { RL.reliefCell(c, v.x + i, y, R); if (CO.solidAt(s, v.x + i, y) || (R.water === R.water && R.walk < R.water + 0.3)) hole++; }
+  const wet = (x, y) => (grid.getCell(c, x, y) & 15) === 4 || CO.solidAt(s, x, y); let bad = 0; for (const m of v.mouths) if (wet(m.x, m.y)) bad++; for (const p of OUTER.paths) for (let i = 0; i < p.cells.length; i += 2) if (wet(p.cells[i], p.cells[i + 1])) bad++;
+  // un corps qui a pied jusqu'à la taille, lâché sur le parvis, pont barré au milieu : jusqu'où va-t-il ?
+  const EW = await imp('elem_water'), mid = Math.round((v.y0 + v.y1) / 2), free = (x, y) => { const g = grid.getCell(c, x, y); return (g & 15) === 4 ? !((g >> 20) & 1) && EW.waterDepthAt(s, x, y) <= 0.95 : !CO.solidAt(s, x, y); }, q = [v.plaza.x, v.plaza.y + 3 * v.sy], seen = new Set([q.join()]); let away = 0;
+  while (q.length && away < 9) { const y = q.pop(), x = q.pop(); if (Math.abs(x - v.x) > 2 && !B.zoneAt.pvp(seed, x, y)) away++; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j, k = X + ',' + Y; if (seen.has(k) || (Y === mid && Math.abs(X - v.x) <= 2) || !free(X, Y)) continue; seen.add(k); q.push(X, Y); } }
+  out['lieux de vie par zone (Z1 à Z5)'] = live.slice(1).join(' '); out['Route Royale : longueur (cases)'] = len; out['Route Royale : cases à moins de 3 de front'] = thin; out['Grand Pont : cases d\'eau franchies'] = v.len; out['Grand Pont : sens et colonne'] = (v.sy > 0 ? 'sud' : 'nord') + ', x ' + v.x; out['débouchés'] = v.mouths.map((m) => m.x + ',' + m.y).join(' '); out['citadelle'] = v.cit.x + ',' + v.cit.y;
+  out['!zones sans lieu de vie'] = live.slice(1).filter((n) => !n).length; out['!bourgs hors de leur zone'] = off; out['!Route Royale coupée ou étroite'] = go(2.8) ? 0 : 1; out['!Grand Pont interrompu (cases)'] = hole; out['!débouchés et chemins PvP dans l\'eau ou murés'] = bad; out['!second passage entre les îles'] = away ? 1 : 0; out['!bourg, lieu ou route sur l\'île PvP'] = isl;
   return out;
 }

@@ -82,7 +82,7 @@ export function populateHerds(s, sx = 0, sy = 0) {
     const kind = HERD_KINDS[(hash2D(t.id, fi, s.seed ^ 0x6b1) >>> 0) % HERD_KINDS.length];
     const at = pen && kind !== 'chicken' ? [pen.x, pen.y] : [f.hay[0] + Math.cos(f.a) * 2, f.hay[1] + Math.sin(f.a) * 2]; if (pen && at[0] === pen.x) pen = null; // la pâture close du bourg tient le premier troupeau ; les autres paissent près de leur meule
     n += herd(s, kind, gid++, at[0], at[1], taken, { calm: 1e12, farm: t.id }).length;
-    if (f.house && kind !== 'chicken' && !(t.zone > 1)) n += herd(s, 'chicken', gid++, f.house.x + 2, f.house.y + 2, taken, { calm: 1e12, farm: t.id }).length; // basse-cour devant la ferme
+    if (f.house && kind !== 'chicken' && t.locs.length) n += herd(s, 'chicken', gid++, f.house.x + 2, f.house.y + 2, taken, { calm: 1e12, farm: t.id }).length; // basse-cour devant la ferme
   }); }
   const at = lair(s, sx, sy);
   if (at) { const ids = herd(s, 'wyrm', gid++, at[0], at[1], taken, { boss: 1 }); n += ids.length; for (const i of ids) setNpc(s, i, { level: 14 }); s.lair = at; }

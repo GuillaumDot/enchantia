@@ -5,6 +5,8 @@ import { iceAt } from './climate.js';
 import { getCell, setCell } from './grid.js';
 import { featAt, FEAT } from './biome_feat.js';
 import { FAUNA, FAUNA_KINDS } from './fauna.js';
+import { zoneAt } from './biome.js';
+import { onPvp } from './isles.js';
 
 const GN = {}, FOG = 128, FOG_CELL = 4; // 1 bit = 4x4 cases ; carte 512x512 cases centrée sur 0
 const HERBS = ['sage', 'nightshade', 'yarrow', 'mandrake', 'moss', 'ember_root', 'saffron', 'wolfsbane'];
@@ -72,6 +74,7 @@ export function navigateWater(s, idx, dx, dy) {
   if (!e.boat) return { ok: false, reason: 'no_boat' };
   const nx = n.gridX + Math.sign(dx), ny = n.gridY + Math.sign(dy), v = getCell(s.grid, nx, ny), water = (v & 15) === 4;
   if (water && (iceAt(s, nx, ny, v) || (!s.w && s.season === 1))) return { ok: false, reason: 'frozen' }; // la glace coupe les barques (climate.js) ; lac et mer restent libres
+  if (water && onPvp(s.seed, nx, ny) && zoneAt.sea(s.seed, nx, ny)) return { ok: false, reason: 'current' }; // le courant du détroit rejette toute barque : le Grand Pont est le seul passage (strait.js)
   if (n.carryGrams > e.boat.carry) return { ok: false, reason: 'overload' };
   if (cb) { const sl = cb.slots.indexOf(idx); if (sl >= 0) { if (cb.ap[sl] < 3) return { ok: false, reason: 'ap' }; cb.ap[sl] -= 3; } }
   if (!water) { // échouage sûr : seulement sur rivage praticable

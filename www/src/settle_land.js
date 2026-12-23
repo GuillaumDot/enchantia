@@ -11,7 +11,7 @@
 //   around(x, y, r0, r1)   bilan d'une couronne (le fleuve y compte comme rivière et comme grande eau : un port s'y plaît) : { n, wet, river, lake, forest, rock, bog, meadow, flat, e, f }
 //   fit(kind, x, y, R)     note d'une place pour un motif (plus haut = mieux ; -99 : impossible)
 //   bestSpot(kind, cands)  meilleure place parmi des candidats [{ x, y, … }] (note + part de hasard de la graine)
-import { landAt, elev, LAND } from './land.js';
+import { landAt, elev, LAND, zoneRaw } from './land.js';
 import { fleuveAt } from './fleuve.js';
 import { hf, put } from './settle_grid.js';
 
@@ -31,6 +31,8 @@ export function probe(x, y) {
 probe.use = (seed) => { const old = SEED; if ((seed >>> 0) !== SEED) { SEED = seed >>> 0; C = new Map(); W = new Map(); } return old; }; // autre graine (essais) ; rend l'ancienne
 probe.done = () => { C = new Map(); W = new Map(); }; // fin du tracé : les sondes ne servent plus
 probe.n = () => C.size + W.size;
+probe.raw = (x, y) => zoneRaw(SEED, x, y); // coordonnée de zone (1 au centre … 5,3 au rivage)
+probe.zone = (x, y, cur = 0) => { const z = Math.min(5.49, zoneRaw(SEED, x, y)); return cur && Math.abs(z - cur) < 0.7 ? cur : Math.round(z); }; // zone 1 à 5 d'un lieu, la règle du héros (biome.zoneAt) : cur, sa région promise, vaut dans la bande frontière
 
 export function wetAt(x, y) { // lac, mer ou rivière sous la case (les mares de marais s'assèchent sous un lieu habité)
   x = Math.round(x); y = Math.round(y);

@@ -132,7 +132,7 @@ export function stepAtmos(ctx, s, zone, dt) { // appelé par updateLighting (0 a
   A.cg.lerp(_c.setHex(G[0]), k); gu.uCol.value.copy(A.cg); gu.uSize.value = G[1]; gu.uFall.value = -G[2]; gu.uH.value = G[2] > 0.5 ? 8 : 3.5; gu.uSwirl.value = 0.8; // lucioles basses, braises hautes
   for (let i = 0; i < 4; i++) { const p = L && L.points[i + 1]; if (p && p.intensity > 0 && p.visible) A.fires[i].set(p.position.x, p.position.y - 1, p.position.z); else A.fires[i].set(0, -99, 0); }
   // brume au sol : marais, aube, nuit, pluie
-  A.k.mist += ((zp.mist * (0.55 + dawn * 0.8 + night * 0.4) + (wet ? 0.35 : 0)) * indoor - A.k.mist) * k;
+  A.k.mist += ((zp.mist * (0.55 + dawn * 0.8 + night * 0.4) + (wet ? 0.35 : 0)) * indoor + ((L && L.mist) || 0) * 1.4 - A.k.mist) * k;
   const mu = A.mist.material.uniforms; mu.uMist.value = A.k.mist; mu.uCol.value.copy(ctx.scene.fog.color).multiplyScalar(1.3).lerp(_c.setRGB(0.55, 0.6, 0.66), 0.2 + 0.2 * night); // brume éclairée (lune la nuit)
   A.mist.visible = A.k.mist > 0.02;
   // puits de lumière (Tier 2) : soleil bas, temps clair

@@ -4,9 +4,10 @@
 // la rive n'a ni planches ni tablier : c'est une berge remblayée (relief.js), et dans un bourg la route sur l'eau est un quai plein.
 import { reliefCell } from './relief.js';
 import { bridgeAt } from './bridge_plan.js';
+import { hf } from './settle_grid.js';
 import { bridgeKit, piece, hash } from './gfx_bridge_kit.js';
 
-const C = 2, R = {}, K = (x, y) => (x + 4096) * 8192 + (y + 4096);
+const C = 2, SEEN = 70, R = {}, K = (x, y) => (x + 4096) * 8192 + (y + 4096);
 const span = (g, x, y) => { reliefCell(g, x, y, R); return R.water === R.water && R.walk > R.water + 0.1; };
 
 function plank(ctx, x, y) { // une case de pont : 5 lames en travers du passage, à hauteur de marche ; pieu dans l'eau au bord
@@ -24,10 +25,12 @@ export function bridgeTick(ctx, cx, cy, place) {
   for (let r = 0; r <= 3 && k6 < 6; r++) for (let by = Y - r; by <= Y + r; by++) for (let bx = X - r; bx <= X + r; bx++) { // du plus près au plus loin
     const k = K(bx, by); if (k6 >= 6 || D.scan.has(k)) continue; D.scan.add(k); k6++;
     for (let y = by * 8; y < by * 8 + 8; y++) for (let x = bx * 8; x < bx * 8 + 8; x++) {
-      if (!span(g, x, y)) continue; const b = bridgeAt(x, y);
-      if (b && b.line && !b.quay) { let on = D.built.get(b); if (!on) { D.built.set(b, on = bridgeKit(ctx, b, place)); n++; } if (on(x, y)) continue; }
+      if (!span(g, x, y)) continue; const b = bridgeAt(x, y) || bridgeAt.grand(x, y);
+      if (b && b.line && !b.quay) { let on = D.built.get(b); if (!on) { D.built.set(b, on = bridgeKit(ctx, b, place)); n++; } if (on(x, y) || bridgeAt.grand(x, y)) continue; } // au ras du Grand Pont : son parapet, pas de planches
       n += plank(ctx, x, y);
     }
   }
+  if (D.grand === undefined) D.grand = g.seed === hf.seed ? bridgeAt.grand.of() : null;
+  const G = D.grand; if (G && !D.built.has(G) && Math.abs(cx - G.x0) < SEEN && cy > Math.min(G.y0, G.y1) - SEEN && cy < Math.max(G.y0, G.y1) + SEEN) { D.built.set(G, bridgeKit(ctx, G, place)); n++; } // le Grand Pont se voit de loin
   return n;
 }

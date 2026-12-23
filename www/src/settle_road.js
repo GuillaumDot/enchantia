@@ -33,6 +33,7 @@ function mend(out, end) { // chaussée sans trou ni pincement en diagonale : un 
   }
 }
 
+const walled = (t, x, y) => t.plan && Math.max(Math.abs(x - t.x), Math.abs(y - t.y)) < t.plan.W + 1; // dans l'enceinte : la route part de la porte et n'y rentre pas
 export function layRoad(ROADS, a, b, wide) { // départ / arrivée aux portes des deux bourgs
   const gate = (t, o) => (t.kind === 'cross' ? null : t.gates.find((g) => (g.to ? g.to.includes(o.id) : Math.abs(g.a - ang(t, o)) < 1e-6))) || { x: t.x, y: t.y };
   const ga = gate(a, b), gb = gate(b, a), p0 = [ga.x, ga.y], p1 = [gb.x, gb.y];
@@ -40,7 +41,7 @@ export function layRoad(ROADS, a, b, wide) { // départ / arrivée aux portes de
   for (let v = 0, bw = 99; v < (bw > 7 ? 12 : 5); v++) { const q = trace(a, b, p0, p1, v), c = wetCost(q); if (c < bc - 0.01) { bc = c; pts = q; bw = wetCost.w; } } // un lac en travers : des détours plus larges sont essayés
   if (fordCost.long(pts) > 6) { // une grande eau en travers malgré tout : la route en fait le tour (plus court chemin sur le pays)
     const q = fordRoute(p0, p1, (x, y, px, py) => { const c = probe(x, y), t = at(x, y), own = Math.hypot(x - a.x, y - a.y) < (a.r | 0) + 3 || Math.hypot(x - b.x, y - b.y) < (b.r | 0) + 3;
-      return (t >= TC.TOWN && t !== TC.FARM && t < TC.ROAD && !own ? 40 : 1) + (c.wet === 2 ? 60 : c.big ? 25 : c.wet === 1 ? 6 : c.wet === 3 ? 2 : 0) + Math.abs(c.e - probe(px, py).e) * 60 + (c.sea ? 1e9 : 0); });
+      return (t >= TC.TOWN && t !== TC.FARM && t < TC.ROAD && !own || walled(a, x, y) || walled(b, x, y) ? 40 : 1) + (c.wet === 2 ? 60 : c.big ? 25 : c.wet === 1 ? 6 : c.wet === 3 ? 2 : 0) + Math.abs(c.e - probe(px, py).e) * 60 + (c.sea ? 1e9 : 0); });
     if (q && wetCost(q) < bc) pts = q;
   }
   pts = fordPts(pts, (x, y) => at(x, y) < TC.TOWN || at(x, y) === TC.FARM || at(x, y) >= TC.ROAD); // ponts droits au plus étroit du lit

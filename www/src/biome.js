@@ -9,6 +9,7 @@ import { LAND, fbm as landFbm, vnoise, zoneRaw, COAST, elev, landAt } from './la
 import { ringOf } from './isles.js';
 import { LOCATIONS } from './data_world.js';
 import { SITES } from './settle_sites.js';
+import { OUTER } from './settle_strait.js';
 import { SETTLEMENTS } from './settlement.js';
 import { variantOf } from './biome_var.js'; import { surfX } from './under.js';
 
@@ -25,7 +26,7 @@ const CLR = new Map(), CK = (x, y) => (x + 64) * 256 + (y + 64);
 function clr(x, y, r) { for (let ty = (y - r - 11) >> 5; ty <= (y + r + 11) >> 5; ty++) for (let tx = (x - r - 11) >> 5; tx <= (x + r + 11) >> 5; tx++) { const k = CK(tx, ty); (CLR.get(k) || CLR.set(k, []).get(k)).push(x, y, r); } }
 for (const l of LOCATIONS) clr(l.x, l.y, 6);
 for (const t of SETTLEMENTS) { clr(t.x, t.y, t.r ? t.r + Math.min(3, t.flat ?? 3) : 6); for (const f of t.flats || []) clr(f[0], f[1], f[2]); } // + replats des motifs à l'écart (mare, port, cimetière, château)
-for (const t of SITES) clr(t.x, t.y, (t.wide || t.r) + 4);
+for (const t of [...SITES, ...OUTER.places]) if (t.kind !== 'bridge') clr(t.x, t.y, (t.wide || t.r) + 4);
 function clearingAt(x, y) { // 1 au coeur d'un lieu (village, taverne, camp…), 0 à 5 cases de son bord : lisière douce
   const l = CLR.get(CK(x >> 5, y >> 5)); if (!l) return 0;
   let best = 1e9;

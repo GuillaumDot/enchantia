@@ -76,8 +76,8 @@ function onDeck(p, A, B) { // p sur le segment A-B (le pont lui-même)
 
 // Route qui contourne un lac : plus court chemin (A*) sur une maille de 2 cases, la pente et l'eau comptées (lac presque interdit,
 // rivière franchie en peu de cases), lissé ensuite. Utilisé quand aucun tracé sinueux n'évite une grande eau (fordCost.long).
-export function fordRoute(p0, p1, cost) {
-  const G = 2, x0 = Math.min(p0[0], p1[0]) - 70, y0 = Math.min(p0[1], p1[1]) - 70, W = Math.ceil((Math.abs(p1[0] - p0[0]) + 140) / G) + 1, H = Math.ceil((Math.abs(p1[1] - p0[1]) + 140) / G) + 1;
+export function fordRoute(p0, p1, cost, G = 2) { // G : maille (cases)
+  const x0 = Math.min(p0[0], p1[0]) - 70, y0 = Math.min(p0[1], p1[1]) - 70, W = Math.ceil((Math.abs(p1[0] - p0[0]) + 140) / G) + 1, H = Math.ceil((Math.abs(p1[1] - p0[1]) + 140) / G) + 1;
   const N = W * H, g = new Float64Array(N).fill(1e18), from = new Int32Array(N).fill(-1), done = new Uint8Array(N), node = (p) => Math.round((p[1] - y0) / G) * W + Math.round((p[0] - x0) / G);
   const cx = (i) => x0 + (i % W) * G, cy = (i) => y0 + ((i / W) | 0) * G, s = node(p0), e = node(p1), heap = [[0, s]]; g[s] = 0;
   const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k) { const q = (k - 1) >> 1; if (heap[q][0] <= heap[k][0]) break; [heap[q], heap[k]] = [heap[k], heap[q]]; k = q; } };

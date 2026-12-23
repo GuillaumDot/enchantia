@@ -25,6 +25,7 @@ function wants(need, c, h, pool) { // ce que le lieu attend de ses abords (couro
 function score(d, x, y, R, floor) { // note d'un site de bourg : coeur (3 cercles) + abords (couronne à 4-14 cases du bord) ; floor : note à battre
   const r = Math.max(3, d.r), c = probe(x, y), need = d.need || {}, g = r >= 12 ? 4 : 2;
   if (c.sea || c.z >= 5 || bank(x, y) < r + 3) return -99; // jamais dans le lit du Fleuve commun
+  if (d.ring) { const z = probe.raw(x, y); if (z < d.ring[0] || z > d.ring[1]) return -99; } // un bourg promis à une zone y reste (la capitale en Z1, les mineurs en Z4)
   let wet = c.wet === 1 || c.wet === 2 ? 3 : 0, pool = 0, lo = c.e, hi = c.e;
   for (let j = 1; j <= 3; j++) for (let i = 0, m = 2 + j * 3; i < m; i++) {
     const a = (i + j * 0.37) * 6.2832 / m, p = probe(Math.round((x + Math.cos(a) * r * j / 3) / g) * g, Math.round((y + Math.sin(a) * r * j / 3) / g) * g);

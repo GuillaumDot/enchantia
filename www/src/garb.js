@@ -26,7 +26,9 @@ export const GARB = Object.freeze([
   R('havre', 2, [SLATE, SEA, WOAD, OCHRE], [0x4a5058, 0x3a3a46, OCHRE, ASH], ['hood', 'cap', 'bandana', 'none'], 1, 0.05),
   R('ruchers', 0, [HONEY, WELD, FERN], [0x6a5a40, 0x7a6a50, 0x3e4a32], ['straw', 'straw', 'none'], 0, 0.1),
   R('croix', 1, [MADDER, FERN, WELD], [0x5a4632, 0x3e4a32, 0x6a5a40], ['hood', 'cap', 'none'], 1, 0.15),
-  R('boisjoli', 0, [FERN, MOSS, BARK, MADDER], [0x3e4a32, BARK, 0x6a5a40], ['hood', 'none', 'fur'], 1, 0.15)
+  R('boisjoli', 0, [FERN, MOSS, BARK, MADDER], [0x3e4a32, BARK, 0x6a5a40], ['hood', 'none', 'fur'], 1, 0.15),
+  R('etancons', 1, [RED, SLATE, SOOT, BARK], [0x52463e, SOOT, 0x5a4632], ['cap', 'hood', 'fur', 'none'], 1, 0.3), // mineurs : la suie, le cuir et la laine brune
+  R('basalte', 2, [SLATE, SOOT, RED, WINE], [0x3a3a46, SOOT, 0x4a5058], ['hood', 'cap', 'fur'], 1, 0.1) // garnison du bout du monde : ardoise, suie et rouge
 ]);
 // Ce que chacun met sur sa chemise, selon le métier (sans tablier de forge ni robe de prêtre : npc_look les garde).
 const OVER = { farmer: ['none', 'none', 'tunic', 'apron'], merchant: ['vest', 'tunic', 'vest'], carter: ['vest', 'tunic', 'none'], hunter: ['vest', 'vest', 'tunic'], scout: ['vest', 'tunic'],

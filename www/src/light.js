@@ -12,6 +12,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { OUTER } from './settle_strait.js';
 import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, B = 8;
@@ -46,7 +47,7 @@ let FIX = null; const FID = new Map(); // FID : id d'objet déplaçable (movable
 function fixed() {
   if (FIX) return FIX;
   FIX = new Map();
-  for (const t of [...SETTLEMENTS, ...SITES]) (t.props || []).forEach((p, i) => {
+  for (const t of [...SETTLEMENTS, ...SITES, ...OUTER.places]) (t.props || []).forEach((p, i) => {
     const L = STATIC[p.k]; if (!L) return;
     const k = (Math.floor(p.x / B) + 512) * 4096 + Math.floor(p.y / B) + 512, id = t.id * 1024 + i;
     (FIX.get(k) || FIX.set(k, []).get(k)).push([p.x, p.y, L[0], L[1], id]); FID.set(id, L);

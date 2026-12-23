@@ -31,7 +31,7 @@ function settle(s, x, y, disc, taken, a) {
     if (taken.has(k) || (s.blocked && s.blocked(xx, yy))) continue;
     taken.add(k);
     const h = H(s, xx, yy, disc), host = !!a.host;
-    const idx = dispatchIntent(s, { type: 'spawn', npc: { gridX: xx, gridY: yy, faction: host ? 2 : 1, bitFlags: host ? FL.HOSTILE : FL.CIVIL, zone: a.zone || 1, copper: 8 + (h % 45) } });
+    const idx = dispatchIntent(s, { type: 'spawn', npc: { gridX: xx, gridY: yy, faction: host ? 2 : 1, bitFlags: host ? FL.HOSTILE : FL.CIVIL, zone: a.zone || (SETTLEMENTS[a.town] || {}).zone || 1, copper: 8 + (h % 45) } });
     if (!(idx >= 0)) return -1;
     generateUniqueNpcProfile(s, idx);
     setNpc(s, idx, { primaryDisc: disc }); const e = s.ext[idx]; e.cls = disc;
@@ -81,8 +81,11 @@ function garrison(s, t, sites, plaza, taken) {
 }
 
 const SMALL = { city: 10, town: 6, village: 5, hamlet: 3 }; // les premiers foyers d'un bourg ont des enfants ; les suivants, un ou deux adultes
-function household(s, t, lot, taken, sites, hh, small) {
-  const h = H(s, lot.x, lot.y, 7), disc = JOB[lot.loc || lot.shop] ?? TRADES[h % TRADES.length], plaza = sites.plaza;
+const discOf = (s, l) => JOB[l.loc || l.shop] ?? TRADES[H(s, l.x, l.y, 7) % TRADES.length];
+// La capitale a toujours deux lettrés : l'un finit maire (mayor.js), l'autre enseigne et l'on vient de loin. Le tirage en manque : ce sont ses derniers foyers sans atelier.
+const sagesOf = (s, t, homes) => { const n = t.id ? 0 : 2 - homes.filter((l) => discOf(s, l) === 2).length; return n > 0 ? homes.filter((l) => !l.loc && !l.shop && discOf(s, l) !== 2).slice(-n) : []; };
+function household(s, t, lot, taken, sites, hh, small, sage) {
+  const h = H(s, lot.x, lot.y, 7), disc = sage ? 2 : discOf(s, lot), plaza = sites.plaza;
   const base = { hearth: plaza, town: t.id, house: [Math.round(lot.x), Math.round(lot.y)] }, fam = SURNAMES[(h >>> 5) % SURNAMES.length];
   const head = settle(s, lot.door[0], lot.door[1], disc, taken, { ...base, ...workOf(t, disc, lot, h >>> 9, sites) });
   if (head < 0) return 0;
@@ -134,8 +137,8 @@ export function populateTowns(s) {
       gates: t.walls.filter((w) => w.k === 'gate' && !w.post).map((w) => r2([t.x + (w.x - t.x) * 0.86, t.y + (w.y - t.y) * 0.86])) };
     if (t.stalls && t.stalls.length) sites.stalls = t.stalls; // villes tracées : devant chaque étal (settle_urban.js)
     else if (t.market) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.5, r = (t.kind === 'city' ? 4 : 2.6) - 2.2; sites.stalls.push(r2([t.x + Math.cos(a) * r, t.y + Math.sin(a) * r])); }
-    const homes = homesOf(t), i0 = s.npcCount; // logis (town_use.js) : échoppes des bourgs lointains (lot.shop) d'abord ; au-delà des premiers, petits foyers sans enfant
-    homes.forEach((l, k) => { n += household(s, t, l, taken, sites, hh, k >= SMALL[t.kind]); hh = hh % 254 + 1; });
+    const homes = homesOf(t), sages = sagesOf(s, t, homes), i0 = s.npcCount; // logis (town_use.js) : échoppes des bourgs lointains (lot.shop) d'abord ; au-delà des premiers, petits foyers sans enfant
+    homes.forEach((l, k) => { n += household(s, t, l, taken, sites, hh, k >= SMALL[t.kind], sages.includes(l)); hh = hh % 254 + 1; });
     crafts(s, t, i0); // chaque atelier a son artisan, pris parmi les habitants du bourg
     for (const f of t.farms) if (f.house) { // fermier qui vit à sa ferme
       const home = r2(f.hay), i = settle(s, home[0], home[1], 5, taken, { hearth: plaza, town: t.id, house: [f.house.x, f.house.y], work: r2([f.x, f.y]), wf: r2([f.x + Math.cos(f.a), f.y + Math.sin(f.a)]) });

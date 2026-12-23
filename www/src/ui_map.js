@@ -7,6 +7,7 @@ import { revealFog, addMapPin } from './explore.js';
 import { knownPlaces, getWaypoint, setWaypoint, cellColor, fmtDist, camBearing, PIN_KINDS } from './map_data.js';
 import { ROADS } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { OUTER } from './settle_strait.js';
 import { uiImage, PIN_ICONS } from './ui_status.js';
 
 const N = 512, HALF = 256, FOG = 128, CS = 32, ZMIN = 0.6, ZMAX = 10, HIT = 26;
@@ -72,7 +73,7 @@ function draw(m) {
   for (const pass of [0, 1]) for (const r of ROADS) { const w = Math.max(r.wide ? 2.4 : 1.8, z * (r.wide ? 1.5 : 1.1)); g.strokeStyle = pass ? 'rgba(214,180,128,.95)' : 'rgba(70,44,20,.85)'; g.lineWidth = pass ? w : w + 2.4; line(r.pts); }
   drawWays(s, g, z, line); // routes, sentiers et parvis construits (way_map.js)
   g.setLineDash([4, 3]); g.strokeStyle = 'rgba(96,62,30,.85)'; g.lineWidth = Math.max(1.2, z * 0.7); // sentiers vers les lieux de regroupement
-  for (const t of SITES) if (t.path) { const pts = []; for (let i = 0; i < t.path.length; i += 2) pts.push([t.path[i], t.path[i + 1]]); line(pts); }
+  for (const c of [...SITES.map((t) => t.path), ...OUTER.paths.map((r) => r.cells)]) if (c) { const pts = []; for (let i = 0; i < c.length; i += 2) pts.push([c[i], c[i + 1]]); line(pts); }
   g.setLineDash([]);
   const wp = getWaypoint(s);
   if (wp) { // objectif : trait pointillé depuis le héros

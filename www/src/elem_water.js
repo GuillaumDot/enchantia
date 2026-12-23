@@ -27,7 +27,7 @@ export function waterDepthAt(s, x, y) {
   if (rv === 2 || (e < 0.2 && fleuveAt(s.seed, x, y, FV).d < FV.w)) { // fleuve : profond partout, sauf la case au ras d'une berge quand elle n'est pas sur l'axe (une barrière sans trou, de la source au bout de l'estuaire, où son chenal reste creusé sous la mer)
     const d = fleuveAt(s.seed, x, y, FV).d; return d > 0.75 && shore(g, x, y) ? W.fordMax : W.fleuve + Math.max(0, 1 - d / 5) * 0.8;
   }
-  if (rv) { // rivière : la berge, et les gués (une anse de 16 m sur cinq, tirée de la graine) ; ailleurs le courant est profond
+  if (rv && e > 0.155) { // rivière : la berge, et les gués (une anse de 16 m sur cinq, tirée de la graine) ; ailleurs le courant est profond (au fond d'un lac ou de la mer, son lit n'a plus de gué)
     const bank = shore(g, x, y);
     return bank || (hash2D(x >> 3, y >> 3, s.seed ^ 0x90e) >>> 0) % W.ford === 0 ? Math.min(W.fordMax, Math.max(0.2, bed + (bank ? 0 : 0.2))) : Math.max(W.riverDeep, bed + 0.75);
   }

@@ -19,11 +19,12 @@ export function dressTown(t, st, k) {
 function faubourg(t, st, k) { // cabanes adossées à la route juste hors les murs : la ville déborde de son enceinte
   for (const s of st) {
     if (!s.road || s.post) continue;
-    const g = t.gates.find((q) => q.a === s.a), dx = Math.cos(s.a), dy = Math.sin(s.a), len = k.plan ? 9 : 6;
+    const g = t.gates.find((q) => q.a === s.a), dx = Math.cos(s.a), dy = Math.sin(s.a), len = k.plan ? 9 : 6, off = g.royal ? 3 : 2.6;
+    if (g.royal) { const m = Math.abs(dx) > 0.5 ? 'y' : 'x', c = t[m] + g.ax; for (let u = 0; u <= len; u++) for (let j = -1; j <= 1; j++) put(m === 'y' ? g.x + dx * u : c + j, m === 'y' ? c + j : g.y + dy * u, TC.STREET); g[m] = c; } // Route Royale : trois cases, sur l'axe de l'avenue
     for (let u = 0; u <= len; u += 0.5) put(g.x + dx * u, g.y + dy * u, TC.STREET);
     for (let u = k.plan ? 3 : 1.5; u <= len; u += 3.4) for (let side = -1; side <= 1; side += 2) {
       if (hf(t.id, Math.round(s.a * 100), u * 10 + side) < 0.3) continue;
-      const lx = Math.round(g.x + dx * u - dy * side * 2.6), ly = Math.round(g.y + dy * u + dx * side * 2.6);
+      const lx = Math.round(g.x + dx * u - dy * side * off), ly = Math.round(g.y + dy * u + dx * side * off);
       if (k.plan ? !freeRect(lx, ly, 1) : Math.hypot(lx - t.x, ly - t.y) < t.r + 2.5 || !freeRect(lx, ly, 1, TC.CLEAR)) continue;
       if (k.plan) fillRect(lx, ly, 3, TC.TOWN); // faubourg hors du disque du bourg : sol dégagé autour de la cabane
       fillRect(lx, ly, 1, TC.LOT);
@@ -35,7 +36,7 @@ function faubourg(t, st, k) { // cabanes adossées à la route juste hors les mu
 
 function yards(t, k) { // arrière-cour (bois, linge, tonneaux) ou potager derrière chaque maison, côté opposé à la rue ; courette d'un rang dans les îlots serrés des villes
   for (const l of t.lots) {
-    const fx = Math.sin(l.rot), fy = Math.cos(l.rot), veg = t.kind !== 'city' && hf(l.x, l.y, 31) < 0.45; let n = 0;
+    const fx = Math.sin(l.rot), fy = Math.cos(l.rot), veg = t.kind !== 'city' && t.zone < 5 && hf(l.x, l.y, 31) < 0.45; let n = 0; // rien ne pousse sur la cendre et le basalte : cours de réserves
     for (let b = 2; b <= 3; b++) for (let s = -1; s <= 1; s++) {
       const x = Math.round(l.x - fx * b + fy * s), y = Math.round(l.y - fy * b - fx * s);
       if (at(x, y) <= TC.TOWN) { put(x, y, veg ? TC.FARM : TC.YARD); n++; }
