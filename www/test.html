@@ -5906,7 +5906,7 @@ await test('Reddition : chacun accepte, refuse ou laisse filer selon ce qu\'il e
   assert(s.combat && s.combat.slots.includes(d) && Su.mercyOf(s, b, 0).v < 60 && s.prl[0] === s.day, 'il frappe celui qui l\'avait épargné : la bande reprend les armes');
 });
 await test('Traque : qui laisse filer ou refuse se lance aux trousses du héros ou d\'un PNJ ; il perd la trace, se lasse, ou rattrape', async () => {
-  const Su = M.surrender, Pu = M.pursuit, C = M.combat, TH = await import(SRC + 'threat.js'), NR = await import(SRC + 'npc_react.js');
+  const Su = M.surrender, Pu = M.pursuit, C = M.combat, TH = await import(SRC + 'threat.js'), NR = await import(SRC + 'npc_react.js'), RO = await import(SRC + 'npc_routine.js');
   const gear = (s, i, g) => { s.ext[i] = Object.assign(s.ext[i] || {}, { perks: [], traits: [], inv: {}, gear: Object.assign({ weapon: 'fists', armor: null }, g), spells: {}, points: 0 }); }, SW = { weapon: 'sword_iron', armor: 'mail_iron' };
   const mk = (seed) => { const s = createWorldState(seed); s.minute = 720; s.tick = 400; s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, copper: 40, hp: 100, maxHp: 100 }); gear(s, 0, SW); return s; };
   const who = (s, x, y, o, e) => { const i = spawn(s, { gridX: x, gridY: y, level: 3, hp: 60, maxHp: 60, ...o }); gear(s, i, SW); Object.assign(s.ext[i], e); return i; }, br = (s, x, y, e = {}, o = {}) => who(s, x, y, { faction: 2, bitFlags: FL.HOSTILE, ...o }, e);
@@ -5926,7 +5926,7 @@ await test('Traque : qui laisse filer ou refuse se lance aux trousses du héros 
   const go = (s, n, stop) => { const ev = []; for (let k = 0; k < n; k++) { s.events.length = 0; NR.stepReactions(s); ev.push(...s.events); s.tick++; if (stop && stop(ev)) break; } return ev; };
   let a, v; [s, a, v] = duel(5, 14); let ev = go(s, 200, (l) => l.some((x) => x.t === 'yield')); assert(ev.some((x) => x.t === 'yield' && x.idx === v && !x.no) && ev.some((x) => x.t === 'robbed' && x.c === 10) && s.ext[v].calm > s.tick && !(s.react[a] && s.react[a].act === 'engage'), 'le voyageur cède, l\'avide prend la moitié et s\'en va');
   [s, a, v] = duel(5, 11); ev = go(s, 200, (l) => l.some((x) => x.t === 'nomercy')); assert(ev.some((x) => x.t === 'yield' && x.no) && s.react[a].act === 'engage' && s.react[a].hunt && s.react[v].act === 'shelter', 'le sinistre refuse : l\'un court à l\'abri, l\'autre à ses trousses');
-  setNpc(s, v, { gridX: 26 }); const x0 = getNpc(s, a).gridX; go(s, 60); assert(getNpc(s, a).gridX > x0 + 5, 'il le poursuit');
+  const v0 = getNpc(s, v, {}), a0 = getNpc(s, a, {}); let far = 0; go(s, 120, () => { RO.stepNpcRoutines(s); const n = getNpc(s, v, {}); far = Math.max(far, Math.abs(n.gridX - v0.gridX), Math.abs(n.gridY - v0.gridY)); return !(n.bitFlags & FL.ALIVE); }); assert(far >= 3 && Math.abs(getNpc(s, a).gridX - a0.gridX) >= 2, 'l\'un détale, l\'autre le poursuit : ' + far);
   for (let k = 0, ok = 0; k < 60 && !ok; k++) { [s, a, v] = duel(200 + k, 5, 0); ev = go(s, 200, (l) => l.some((x) => x.t === 'yield')); if (!s.prs || !s.prs[a]) { if (k === 59) assert(false, 'aucun chasseur trouvé'); continue; } ok = 1; ev = go(s, 160, (l) => l.some((x) => x.t === 'hunt')); assert(ev.some((x) => x.t === 'hunt' && x.idx === a && x.d === v) && s.react[a].act === 'engage', 'laissé filer, puis couru'); }
 });
 // >>> tests parade

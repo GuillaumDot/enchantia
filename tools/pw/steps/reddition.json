@@ -34,8 +34,7 @@
  },
  {
   "wait": 1,
-  "eval": "(() => { document.querySelector('.th-all').click(); const r = [...document.querySelectorAll('.vx-r')].map((b) => [b.querySelector('b').textContent, b.querySelector('small').textContent, b.classList.contains('off')]); return r.filter((x) => /Céder/.test(x[0])); })()",
-  "shot": "/mnt/project-files/rendu/reddition_refus_volet.png"
+  "eval": "(() => { document.querySelector('.th-all').click(); const r = [...document.querySelectorAll('.vx-r')].map((b) => [b.querySelector('b').textContent, b.querySelector('small').textContent, b.classList.contains('off')]); return r.filter((x) => /Céder/.test(x[0])); })()"
  },
  {
   "wait": 0,
@@ -112,7 +111,7 @@
  },
  {
   "wait": 3,
-  "eval": "(() => { const p = __R.S.getNpc(s, s.playerIdx, {}); const a = __sp(p.gridX + 4, p.gridY - 1, 11), v = __sp(p.gridX + 5, p.gridY - 1, 0, { prof: 'peddler', gear: { weapon: 'fists', armor: null, off: null, head: null } }, { faction: 1, bitFlags: 1 | __R.D.MATH_CAPS.FLAGS.CIVIL, primaryDisc: 3, hp: 130, maxHp: 400, copper: 20 }); window.__b = [a, v]; s.react = s.react || {}; s.react[a] = { act: 'engage', tg: v, t: s.tick + 450 };  return [a, v]; })()"
+  "eval": "(() => { const p = __R.S.getNpc(s, s.playerIdx, {}); const a = __sp(p.gridX - 5, p.gridY, 11), v = __sp(p.gridX - 4, p.gridY - 1, 0, { prof: 'peddler', gear: { weapon: 'fists', armor: null, off: null, head: null } }, { faction: 1, bitFlags: 1 | __R.D.MATH_CAPS.FLAGS.CIVIL, primaryDisc: 3, hp: 130, maxHp: 400, copper: 20 }); window.__b = [a, v]; s.react = s.react || {}; s.react[a] = { act: 'engage', tg: v, t: s.tick + 450 };  return [a, v]; })()"
  },
  {
   "eval": "new Promise((r) => { const t0 = Date.now(), h = setInterval(() => { if ((__ev.some((e) => e[1] === 'nomercy')) || Date.now() - t0 > 40000) { clearInterval(h); r([Date.now() - t0, s.tick, !!s.combat]); } }, 100); })"
@@ -123,7 +122,7 @@
   "eval": "[__ev, s.combat ? 1 : 0, __b.map((i) => { const n = __R.S.getNpc(s, i, {}); return [n.gridX, n.gridY, n.hp, s.react[i]]; })]"
  },
  {
-  "wait": 5,
+  "wait": 1.5,
   "shot": "/mnt/project-files/rendu/reddition_pnj_traque.png",
   "eval": "[__ev, __b.map((i) => { const n = __R.S.getNpc(s, i, {}); return [n.gridX, n.gridY, n.hp, s.react[i]]; })]"
  }
