@@ -52,6 +52,11 @@ export function careMenu(s, c) {
   return L;
 }
 
+// Où se tenir : devant la roue à reprendre (c.ws), ou un pas derrière elle si le roulier y est déjà ; null : n'importe où contre la caisse.
+function sideOf(s, c, k, hold) {
+  const dx = Math.sign(c.x - c.cx), dy = Math.sign(c.y - c.cy), sg = k === 'axle' ? 1 : k === 'mend' || k === 'wheel' ? c.ws || 1 : 0; if (!sg || c.st === 2 || (!dx && !dy)) return null;
+  const x = c.cx + Math.sign(sg * dy - (hold ? dx : 0)), y = c.cy + Math.sign(-sg * dx - (hold ? dy : 0)); return s.blocked && s.blocked(x, y, s.playerIdx) ? null : [x, y];
+}
 // Le héros se met à l'ouvrage k sur c. -> { ok, text }.
 export function startCare(s, c, k) {
   const i = s.playerIdx, p = getNpc(s, i, P), hold = k === 'mend' ? c.fix > 0 : !!(c.jb && c.jb[0] === k); if (careOf(s)) stopCare(s, 'other');
@@ -61,7 +66,7 @@ export function startCare(s, c, k) {
   if (k === 'mend' && !hold) { const r = mendCart.need(s, c); if (r) return { ok: false, text: r }; }
   const F = hold ? { ok: true } : stuff(s, c, k); if (!F.ok) return F;
   let at = null, bd = 1e9; for (const [dx, dy] of ADJ) { const x = c.cx + dx, y = c.cy + dy, d = Math.hypot(x - p.gridX, y - p.gridY) + (x === c.x && y === c.y ? 9 : 0); if (d < bd && !(s.blocked && s.blocked(x, y, i))) { bd = d; at = [x, y]; } }
-  if (cheb(p, c.cx, c.cy) === 1) at = [p.gridX, p.gridY]; if (!at) return { ok: false, text: 'Pas la place de travailler autour.' };
+  const w = sideOf(s, c, k, hold); if (cheb(p, c.cx, c.cy) === 1) at = [p.gridX, p.gridY]; if (w) at = w; if (!at) return { ok: false, text: 'Pas la place de travailler autour.' };
   pay(s, c, F, -1);
   transientOf(s).care = { id: c.id, k, m: 0, need: JOB[k].go * (F.wood ? 1.5 : 1), x: at[0], y: at[1], t: 0, on: 0, hold: hold ? 1 : 0, own: F.own, load: F.load, pot: F.pot, tire: (k === 'mend' ? 0 : JOB[k].tire) * (F.wood ? 1.5 : 1) };
   s.events.push({ t: 'cart_work', id: c.id, k, on: 1, x: c.cx, y: c.cy, tick: s.tick });
@@ -71,7 +76,7 @@ export function startCare(s, c, k) {
 export function stopCare(s, why = 'left') {
   const W = careOf(s); if (!W) return false; delete s.wt.care;
   const c = cartsOf(s).find((q) => q.id === W.id); if (c) pay(s, c, W, 1); else pay(s, { g: {} }, W, 1);
-  s.events.push({ t: 'cart_work', id: W.id, k: W.k, on: 0, why, text: why === 'left' ? 'Tu laisses l\'ouvrage : tu reprends tes planches.' : '', x: W.x, y: W.y, tick: s.tick }); return true;
+  s.events.push({ t: 'cart_work', id: W.id, k: W.k, on: 0, why, text: why === 'left' ? 'Tu laisses l\'ouvrage : tu reprends ton bois.' : why === 'late' ? 'Tu n\'as pas pu rejoindre la charrette.' : '', x: W.x, y: W.y, tick: s.tick }); return true;
 }
 
 function finish(s, c, W) { // l'ouvrage est fait : la charrette change, le roulier remercie

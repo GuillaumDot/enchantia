@@ -1470,12 +1470,14 @@ Object.assign(EXPORTS, {
   pursuit: 'PURSUE hunt pursuers packOff' });
 // <<< reddition
 // >>> charrettes : casse et entretien : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('cart_body', 'cart_care', 'cart_rescue', 'cart_hands'); ALL.push('cart_body', 'cart_care', 'cart_rescue', 'cart_hands');
+CORE.push('cart_body', 'cart_care', 'cart_rescue', 'cart_hands'); ALL.push('cart_body', 'cart_care', 'cart_rescue', 'cart_hands', 'gfx_cartwear', 'cart_care_fx');
 Object.assign(EXPORTS, {
   cart_body: 'BODY dryK snapRisk bodyStep roomOf bodyText',
   cart_care: 'JOB CARE wantsOf doCare careStep giveHand shopIn cartJob',
   cart_rescue: 'RESCUE callWright reviveCart hitchCart salvageDay',
-  cart_hands: 'HANDS careOf careMenu startCare stopCare stepCare' });
+  cart_hands: 'HANDS careOf careMenu startCare stopCare stepCare',
+  gfx_cartwear: 'LOOK workOf wearKey dressCart',
+  cart_care_fx: 'CARE_CLIPS careAt stepCareFx feedCareFx' });
 // <<< charrettes : casse et entretien
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -4405,6 +4407,13 @@ await test('Gestes et transitions : clips de la bibliothèque, passages de postu
   for (let k = 0; k < 240; k++) { horse.position.x += 2 / 60; CR.stepCart(cctx, cart, c, 1 / 60, 0); }
   assert(Math.abs(Math.hypot(horse.position.x - cart.position.x, horse.position.z - cart.position.z) - C.D) < 0.06 && cart.userData.yaw > 1 && cart.position.x > 4, 'virage : elle tourne derrière sa bête');
   c.st = 2; const a0 = C.ang; CR.stepCart(cctx, cart, c, 1 / 60, 0); assert(horse.userData.pull === 0 && cart.rotation.z > 0.3 && axle.rotation.x === a0, 'épave : penchée, roues arrêtées, le cheval ne tire plus');
+  // ce que la route lui a fait se voit (gfx_cartwear.js) : roue ouverte du côté qui a cédé, disque de fortune, caisse calée pour l'ouvrage, planches neuves ; remise à neuf, elle redevient un seul bloc
+  const CL = await import(SRC + 'gfx_cartwear.js'), hubs = () => cart.children.filter((q) => q.name === 'CartHub'), tris = (q) => { let n = 0; q.traverse((m) => { if (m.isMesh) n += m.geometry.index.count / 3; }); return n; }, see = (o) => { Object.assign(c, { st: 0, wh: 0, ws: 0, wr: 0, bd: 0, pt: 0, fix: 0, bk: 0 }, o); for (let k = 0; k < 90; k++) CR.stepCart(cctx, cart, c, 1 / 60, 0); return hubs(); };
+  assert(CL.wearKey({}) === '' && CL.wearKey({ wr: 20, bd: 10, dry: 90 }) === '' && see({}).length === 0 && !cart.getObjectByName('CartWear'), 'saine : rien d\'ajouté');
+  let W2 = see({ wh: 2, ws: 1 }); assert(W2.length === 2 && !axle.children[0].visible && W2[1].position.x > 0.5 && tris(W2[1]) !== tris(W2[0]) && W2[1].children[0].children[0].geometry.index.count < W2[0].children[0].children[0].geometry.index.count && cart.rotation.z < -0.12, 'roue droite cassée : jante ouverte, la caisse penche de ce côté');
+  see({ wh: 2, ws: -1 }); assert(cart.rotation.z > 0.12, 'la gauche : elle penche de l\'autre'); see({ wh: 2, ws: 1, fix: 60 }); assert(CL.workOf(null, c) === 'mend' && Math.abs(cart.rotation.z) < 0.03 && Math.abs(hubs()[1].rotation.z - Math.PI / 2) < 1e-6 && cart.getObjectByName('CartWear'), 'on la taille : caisse calée sur un billot, la roue à plat à côté');
+  see({ wh: 1, ws: 1 }); assert(Math.abs(hubs()[1].children[0].rotation.x - C.ang) < 1e-9 && hubs()[1].children[0].children.length === 1 && !cart.getObjectByName('CartWear'), 'roue de fortune : un disque qui tourne'); see({ bd: 80, pt: 1 }); assert(cart.getObjectByName('CartWear') && axle.children[0].visible && !hubs()[0].visible, 'caisse à bout, rapiécée');
+  see({}); assert(axle.children[0].visible && !cart.getObjectByName('CartWear') && axle.children.length === 1, 'refaite à neuf'); assert(CR.cartKey({ st: 0, bk: 3 }) === 'prop_cart_02' && CR.cartKey({ st: 2, ok: 1 }) === 'prop_cart' && CR.cartKey({ st: 0, wh: 2 }) === 'prop_cart', 'essieu rompu : à terre ; épave remise en état : debout');
   // branchements : les gestes passent par le moteur, pas par un clip posé d'un bloc
   const fxr = await src('fx_router'), ifx = await src('interact_fx'), nl = await src('npc_life');
   assert(/feedAnimFx\(app, ev, hooks\)/.test(fxr) && /playGesture\(app, pm, it, o, clip/.test(ifx) && /richClip\(base, a, i, s\.minute, u\.mood/.test(nl) && /stepAnimLive\(ctx, s, p, dt\)/.test(nl), 'combat, interactions, routine des PNJ');

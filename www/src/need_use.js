@@ -31,7 +31,7 @@ export function useNeed(s, q, i) {
   const inv = bag(s, i), n = getNpc(s, i, N);
   if (u === 'cart') { // roue refaite au bord du chemin
     const c = cartsOf(s).find((x) => x.id === q.tg); if (!c || (inv.plank | 0) < 1) return false;
-    spend(inv, 'plank', q.n); delete c.wh; c.wr = Math.max(0, (c.wr || 0) - WEAR.mend); ev(s, i, 'cart', { id: c.id }); return true;
+    spend(inv, 'plank', q.n); delete c.wh; delete c.ws; c.wr = Math.max(0, (c.wr || 0) - WEAR.mend); ev(s, i, 'cart', { id: c.id }); return true;
   }
   if (u === 'warm') { // fourrures cousues en couvertures : toute la maisonnée a chaud
     if (!spend(inv, q.key, q.n)) return false;
