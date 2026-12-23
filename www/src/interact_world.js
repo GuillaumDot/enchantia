@@ -35,7 +35,7 @@ export function findWorldAction(s, p) {
     if (!L.owned && !L.people) menu.push({ k: 'deed', label: `Acheter l'acte (${L.price} c)` });
     return { kind: 'world', sub: 'lot', label: L.owned ? 'Ta maison …' : L.stage === 3 ? 'Ruine …' : 'Maison vide …', x: L.x, y: L.y, key: L.key, menu, text: lotText(L) };
   }
-  const sg = signNear(s, p.gridX, p.gridY); if (sg) return { kind: 'world', sub: 'sign', label: 'Examiner', x: sg.r[0], y: sg.r[1] }; // le signe d'une bête légendaire (lgd_trail.js)
+  const sg = signNear(s, p.gridX, p.gridY); if (sg) return { kind: 'world', sub: 'sign', label: 'Examiner', x: sg.r[0], y: sg.r[1], tier: PRIO.use }; // le signe d'une bête légendaire (lgd_trail.js), avant le bois mort et l'arbre d'à côté
   const v = s.cellAt ? s.cellAt(p.gridX, p.gridY) : 0;
   if (groundHolds(s, p.gridX, p.gridY, v) && readTracks(s, p.gridX, p.gridY, 3).length) return { kind: 'world', sub: 'tracks', label: 'Lire les traces', x: p.gridX, y: p.gridY };
   return null;
