@@ -45,6 +45,7 @@ function free(s, x, y, self) {
 
 function stepTo(s, i, n, p) { // un pas vers le joueur, contournement sur un axe sinon
   const dx = Math.sign(p.gridX - n.gridX), dy = Math.sign(p.gridY - n.gridY);
+  if (s.up && s.up.vt && s.up.vt[i] > s.tick) return false; if (s.hop && s.blocked && s.blocked(n.gridX + dx, n.gridY + dy) && s.hop(i, n, p.gridX - n.gridX, p.gridY - n.gridY)) return true; // une barrière entre eux : par-dessus (vault.js)
   const tries = dx && dy ? [[dx, dy], [dx, 0], [0, dy]] : dx ? [[dx, 0], [dx, 1], [dx, -1]] : [[0, dy], [1, dy], [-1, dy]];
   for (const [ax, ay] of tries) { const x = n.gridX + ax, y = n.gridY + ay; if (free(s, x, y, i)) { setNpc(s, i, { gridX: x, gridY: y }); return true; } }
   return false;

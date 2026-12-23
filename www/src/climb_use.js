@@ -2,6 +2,7 @@
 // tant que la poussée dure, le bouton contextuel propose « Grimper » (« Enjamber » pour ce qui arrive à la taille, « Envol » devant
 // la pierre lisse si le héros vole). En l'air, le même bouton rend la main : « Descendre », « Lâcher prise », « Se poser » ; et le
 // stick commande : vers la paroi on monte, à l'opposé on redescend, du haut on franchit dans le sens poussé (steerClimb).
+import { vaultPlan, vaultGo } from './vault.js';
 import { getNpc } from './state.js';
 import { CLIMB } from './climb_site.js';
 import { aloft, climbPlan, startClimb, climbDown, climbUp, climbOver, letGo } from './climb.js';
@@ -42,6 +43,7 @@ export function findClimbAction(s, p = getNpc(s, s.playerIdx, P)) {
 export function useClimb(s, it) {
   const hero = s.playerIdx;
   if (it.sub === 'up') {
+    const v = it.low ? vaultPlan(s, hero, it.dx, it.dy, false) : null; if (v) { vaultGo(s, hero, v); s.events.push({ t: 'move', idx: hero, x: v.tx, y: v.ty, tick: s.tick }); return { ok: true, text: '' }; } // à la taille : une main posée, on passe (vault.js)
     const pl = climbPlan(s, hero, it.x, it.y), j = pl && !pl.safe ? boostBy(s, hero, it.x, it.y) : -1, bp = j >= 0 ? boostPlan(pl) : null; // trop haut : une recrue fait la courte échelle (climb_boost.js)
     const c = startClimb(s, hero, it.x, it.y, it.low || !it.hold ? [it.dx, it.dy] : null, it.face); if (c && bp && bp.safe) boostStart(s, hero, c, j);
     return { ok: !!c, text: c ? (c.bst ? CLIMB_FR.boost : CLIMB_FR[it.risk] || '') : CLIMB_FR.busy };

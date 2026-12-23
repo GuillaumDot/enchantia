@@ -65,5 +65,6 @@ function climbPost(R, L, u, dt, mesh) {
   for (const nm of C.on) C.q1[nm].copy(C.b[nm].quaternion);
 }
 
+twoBone.of = (L) => L.climb || init(L); // les os d'un corps, pour qui pose ses mains et ses pieds ailleurs que sur une prise (vault_ik.js)
 ANIM_HOOKS.climbPre = climbPre;
 ANIM_HOOKS.climbPost = climbPost;

@@ -1286,6 +1286,18 @@ Object.assign(EXPORTS, {
   greet_peer: 'halfDay peerGreet',
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
+// >>> franchir : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('vault_site', 'vault', 'vault_path', 'clips_vault'); ALL.push('vault_site', 'vault', 'vault_path', 'clips_vault', 'vault_prof', 'vault_fx', 'vault_ik', 'vault_ui');
+Object.assign(EXPORTS, {
+  vault_site: 'CROSS chordOf crossAt',
+  vault: 'VAULTS VLT vaultBody vaultPick vaulting vaultPlan vaultGo vaultOn',
+  vault_path: 'HIP vaultPath vaultAt holdW runUp',
+  clips_vault: 'VAULTC',
+  vault_prof: 'PROF vaultProf profTop profLane profOver',
+  vault_fx: 'VFX vaultFit stepVaultFx',
+  vault_ik: 'VIK',
+  vault_ui: 'VUI vaultStep' });
+// <<< franchir
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -10240,6 +10252,75 @@ await test('Grimper P3 : la courte échelle (une recrue joint les mains en étri
   const fresh = { entityId: 8, grip: { hang: 1 }, cbR: 0.6, rig: { cur: 0 } }; CT.hangTired(null, { root }, fresh, 1 / 60, root); assert(!fresh.hgS, 'souffle au-dessus de 40 % : rien');
   assert(/stepBoost\(s, i, c\)/.test(await src('climb_side')) && /boostStart\(s, hero, c, j\)/.test(await src('climb_use')) && /boostStart\(s, i, c, bj\)/.test(await src('climb_ai')) && /stepBoostFx\(s, M, dt\)/.test(await src('climb_fx')) && /import '\.\/climb_tired\.js'/.test(await src('boost_fx')), 'branché');
 });
+// >>> tests franchir (vault.js, vault_site.js, vault_path.js, vault_fx.js)
+await test('Franchir : le geste suit la hauteur, l\'épaisseur, l\'élan, la chute et l\'état du corps ; la route du corps passe toujours au-dessus, sans recul ni à-coup', async () => {
+  const V = M.vault, P = M.vault_path, C = M.clips_vault.VAULTC, b = { lvl: 14, arms: 2, legs: 2, load: 0.2, kid: 0, old: 0, tired: 0, drunk: 0, weak: 0 }, o = (h, d = 0.15, e = {}) => ({ h, d, w: 2, fall: h, slick: 0, ...e });
+  const pick = (q, c = b, run = true, quiet = false, r = 99) => { const x = V.vaultPick(q, { ...b, ...c }, run, quiet, r); return x ? x.m + ' ' + x.land : null; };
+  const T = [[o(0.5), 'step run'], [o(0.8), b, true, false, 10, 'hurdle run'], [o(1.1), 'speed run'], [o(1, 1.2), 'kong run'], [o(0.8, 0.9, { slick: 1 }), b, true, false, 10, 'slide run'], [o(1.8), 'over soft'], [o(1.8, 0.15, { fall: 2.2 }), 'over roll'],
+    [o(1.1, 0.15, { fall: 2.2 }), 'speed roll'], [o(1.1, 0.15, { fall: 2.2 }), { lvl: 2 }, 'speed stum'], [o(1.1), b, false, 'safety run'], [o(1.1), b, true, true, 'safety run'], [o(1.1), { weak: 1, old: 1 }, 'strad soft'], [o(1.1), { weak: 1, drunk: 1 }, 'strad stum'],
+    [o(1.1), { kid: 1 }, 'strad soft'], [o(0.8), { kid: 1 }, 'speed run'], [o(1.8), { kid: 1 }, null], [o(1.8), { weak: 1 }, null], [o(1.1), { load: 2 }, null], [o(1.1), { arms: 0 }, null], [o(0.5), { arms: 0, load: 2 }, 'step run'], [o(1.1, 1.8), b, false, null]];
+  for (const t of T) { const want = t.pop(), got = pick(...t); assert(got === want, `h ${t[0].h} d ${t[0].d} ${JSON.stringify(t.slice(1))} : ${got}, attendu ${want}`); }
+  // la route : ni recul, ni trou, au-dessus de l'obstacle quand on y est, debout au départ et à l'arrivée, à la vitesse de la course
+  for (const [mv, H, d, run] of [['step', 0.5, 0.3, 1], ['step', 0.4, 0.9, 0], ['hurdle', 0.8, 0.15, 1], ['speed', 1.1, 0.15, 1], ['kong', 1, 1.3, 1], ['slide', 0.8, 1, 1], ['safety', 1.1, 0.15, 0], ['over', 1.8, 0.2, 1], ['strad', 1.1, 0.15, 0]]) for (const g1 of [0, -0.8, 0.4]) {
+    const v = run ? 3.9 : 1.35, Q = P.vaultPath(mv, d, H, run, v, v, { hip: 0.9, g: (s) => (s > d ? g1 : 0) }), a = P.vaultAt(Q, 0, {}), z = P.vaultAt(Q, 1, {}); let s0 = a.s, y0 = a.y, top = 0;
+    assert(Math.abs(a.y - 0.9) < 1e-6 && Math.abs(z.y - g1 - 0.9) < 1e-6 && a.s < 0 && z.s > d + 0.3 && Q.T > 0.3 && Q.T < 2.6, `${mv} : debout aux deux bouts ${a.y} ${z.y} ${Q.T}`);
+    for (let k = 1; k <= 60; k++) { const q = P.vaultAt(Q, k / 60, {}); assert(q.s >= s0 - 1e-6 && Math.abs(q.y - y0) < 0.16 && (q.s - s0) / (Q.T / 60) < 7, `${mv} : à ${k}/60 ${q.s - s0} ${q.y - y0}`); s0 = q.s; y0 = q.y; if (q.s >= 0 && q.s <= d) { top++; assert(q.y > H + 0.05, `${mv} : bassin à ${(q.y - H).toFixed(2)} m du dessus`); } }
+    assert(top || d < 0.2, mv + ' : il passe bien au-dessus');
+    if (run && mv !== 'over') { const w = P.vaultAt(Q, 0.001, {}).v; assert(w > v * 0.55, `${mv} : il quitte le sol dans son élan (${w.toFixed(1)} m/s)`); }
+  }
+  assert(P.holdW(0.3, 0.2, 0.6) === 1 && P.holdW(0, 0.2, 0.6) === 0 && P.holdW(1, 0.2, 0.6) === 0 && P.runUp(0, 0, 4) === 0 && Math.abs(P.runUp(2, 4, 4) - 0.5) < 1e-9, 'mains prises et lâchées en douceur, élan');
+  for (const m of Object.keys(V.VAULTS)) assert(C['vt_' + m] && C['vt_' + m].k && /thL|th:/.test(C['vt_' + m].k), 'un clip par geste : ' + m);
+});
+await test('Franchir : barrières du vrai monde, de face et de biais ; pas par le bout, pas dans l\'eau ni chez les gens ; aussitôt derrière, occupé le temps du geste, le souffle payé', async () => {
+  const V = M.vault, VS = M.vault_site, s = createWorldState(7), Ca = await import(SRC + 'climb_ai.js'), Cs = await import(SRC + 'climb_site.js'); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
+  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e }), hero = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = hero; s.ext[hero] = E({ age: 25 });
+  const L = []; for (const t of M.settlement.SETTLEMENTS) { if (L.length > 24) break; for (let y = Math.round(t.y - 34); y <= t.y + 34; y++) for (let x = Math.round(t.x - 34); x <= t.x + 34; x++) { if (!s.blocked(x, y)) continue; for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) if (!s.blocked(x - dx, y - dy) && !L.some((q) => Math.abs(q.x - x) + Math.abs(q.y - y) < 4)) { const q = Cs.siteAt(s, x, y, x - dx, y - dy), o = q && /fence_wood/.test(q.m) && VS.crossAt(s, hero, x - dx, y - dy, dx, dy); if (o && o.m === q.m) L.push({ x, y, dx, dy, o }); } } }
+  assert(L.length >= 12 && L.some((q) => q.dx && q.dy) && L.some((q) => !q.dx || !q.dy), 'des clôtures à franchir, droites et de biais : ' + L.length);
+  for (const { o, dx, dy } of L) { assert(!s.blocked(o.tx, o.ty) && o.h >= 0.4 && o.h < 1.8 && o.d < 1.2 && o.a >= 0.3 && o.b >= o.a && o.b <= o.len - 0.29 && o.len <= 6.4, 'fiche : ' + JSON.stringify(o)); assert((o.ux * dx + o.uy * dy) / Math.hypot(dx, dy) > Math.cos(VS.CROSS.turn) - 1e-6, 'il retombe dans le sens où il va'); }
+  // de face oui, le long de la lisse non : la même barrière, prise par le bout
+  const one = L.find((q) => !q.dx || !q.dy), end = VS.crossAt(s, hero, one.x - one.dy * 2, one.y - one.dx * 2, one.dy, one.dx); assert(!end || end.d <= 0.9, 'jamais une barrière dans sa longueur');
+  setNpc(s, hero, { gridX: one.x - one.dx, gridY: one.y - one.dy, fatigue: 0 }); const run = V.vaultPlan(s, hero, one.dx, one.dy, true), walk = V.vaultPlan(s, hero, one.dx, one.dy, false);
+  assert(run && walk && walk.mv !== 'speed' && run.T < walk.T && run.T < 1.8, `en courant ${run.mv} ${run.T} s, au pas ${walk.mv} ${walk.T} s`);
+  const st0 = M.climb.breathNow(s, hero).st; s.events.length = 0; V.vaultGo(s, hero, run); let n = getNpc(s, hero);
+  assert(n.gridX === run.tx && n.gridY === run.ty && V.vaulting(s, hero) && !V.vaultPlan(s, hero, one.dx, one.dy, true), 'aussitôt derrière, et pas deux fois'); const e = s.events.find((q) => q.t === 'vault'); assert(e && e.idx === hero && e.m === run.mv && e.from[0] === one.x - one.dx && s.up.vq.length === 1, 'l\'image est prévenue');
+  assert(M.climb.breathNow(s, hero).st < st0, 'le souffle se paie'); let k = 0; while (V.vaulting(s, hero) && k < 60) { s.tick++; k++; } assert(k >= 4 && k <= 20, 'occupé ' + k / 10 + ' s');
+  for (let j = 0; j < 40; j++) { s.up.vt = {}; setNpc(s, hero, { gridX: one.x - one.dx, gridY: one.y - one.dy }); s.up.wind = {}; const q = V.vaultPlan(s, hero, one.dx, one.dy, true); if (q) V.vaultGo(s, hero, q); } assert(s.up.vq.length <= 24, 'sans rendu, la file reste courte');
+  // l'état du corps : le vieux s'assoit dessus, les bras chargés contournent, couché ou au combat rien, une bête non plus
+  const back = () => { s.up.vt = {}; s.up.wind = {}; setNpc(s, hero, { gridX: one.x - one.dx, gridY: one.y - one.dy }); }; back(); s.ext[hero].age = 70; if (one.o.h > V.VLT.step) assert(V.vaultPlan(s, hero, one.dx, one.dy, true).mv === 'strad', 'l\'ancien passe à cheval dessus'); s.ext[hero].age = 25;
+  setNpc(s, hero, { bitFlags: n.bitFlags | FL.COMBAT }); assert(!V.vaultPlan(s, hero, one.dx, one.dy, true), 'au combat, non'); setNpc(s, hero, { bitFlags: n.bitFlags, posture: 2 }); assert(!V.vaultPlan(s, hero, one.dx, one.dy, true), 'à plat ventre, non'); setNpc(s, hero, { posture: 1 }); const q1 = V.vaultPlan(s, hero, one.dx, one.dy, true); assert(q1 && q1.quiet && (q1.mv === 'safety' || q1.mv === 'step'), 'accroupi : sans bruit'); setNpc(s, hero, { posture: 0 });
+  const cow = spawn(s, { gridX: one.x - one.dx, gridY: one.y - one.dy, bitFlags: FL.BEAST, ageLife: 3 }); assert(!V.vaultPlan(s, cow, one.dx, one.dy, true), 'les bêtes restent dans l\'enclos'); setNpc(s, cow, { bitFlags: 0, gridX: one.o.tx, gridY: one.o.ty });
+});
+await test('Franchir : les habitants aussi : par-dessus plutôt qu\'un long détour, la poursuite et la fuite sans détour, la recrue suit, un vieux au calme fait le tour', async () => {
+  const V = M.vault, VS = M.vault_site, s = createWorldState(7), Ca = await import(SRC + 'climb_ai.js'), Cs = await import(SRC + 'climb_site.js'), NP = await import(SRC + 'npc_path.js'); M.collide.installCollide(s, M.grid.getCell); Ca.installClimb(s);
+  const E = (e) => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...e }), hero = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = hero; s.ext[hero] = E({ age: 25 });
+  let g = null; for (const t of M.settlement.SETTLEMENTS) for (let y = Math.round(t.y - 34); !g && y <= t.y + 34; y++) for (let x = Math.round(t.x - 34); !g && x <= t.x + 34; x++) for (const [dx, dy] of [[1, 0], [0, 1]]) { if (g || !s.blocked(x, y) || s.blocked(x - dx, y - dy) || s.blocked(x + dx, y + dy) || s.blocked(x - 2 * dx, y - 2 * dy)) continue; let w = 0; for (let k = -4; k <= 4; k++) w += s.blocked(x + dy * k, y + dx * k) ? 1 : 0; const o = VS.crossAt(s, hero, x - dx, y - dy, dx, dy); if (w >= 8 && o && /fence/.test(o.m) && o.x === x && o.y === y && o.tx === x + dx && o.ty === y + dy) g = { x, y, dx, dy, o }; }
+  assert(g, 'une longue clôture'); const { x, y, dx, dy } = g, far = { gridX: x + 40, gridY: y + 40 }, put = (i, e = {}) => { s.up.vt = {}; s.up.wind = {}; setNpc(s, i, { gridX: x - dx, gridY: y - dy, fatigue: 0, ...e }); };
+  const man = spawn(s, { gridX: x - dx, gridY: y - dy, bitFlags: FL.ALIVE | FL.CIVIL, level: 4, ageLife: 3, primaryDisc: 7, faction: 1 }); s.ext[man] = E({ age: 30 }); setNpc(s, hero, far);
+  const walkTo = (i, run) => { const r = { tx: x + dx * 2, ty: y + dy * 2 }, p = getNpc(s, hero, {}); let k = 0; while (k < 400) { s.tick++; k++; if (s.tick % (run ? 5 : 12) === 0) NP.stepPath(s, i, getNpc(s, i, {}), r, p, run); const n = getNpc(s, i, {}); if (n.gridX === r.tx && n.gridY === r.ty) break; } return k; };
+  s.events.length = 0; const t = walkTo(man, false); assert(s.events.some((e) => e.t === 'vault' && e.idx === man) && t < 80, `il l'enjambe et poursuit sa route en ${t / 10} s`);
+  put(man); s.events.length = 0; const t2 = walkTo(man, true); assert(s.events.some((e) => e.t === 'vault' && e.idx === man && e.run) && t2 < t, `en fuyant, d'un bond : ${t2 / 10} s`);
+  put(man); assert(!V.vaultOn(s, man, getNpc(s, man, {}), dx, dy, false, 3) && !V.vaulting(s, man), 'trois cases de détour, au calme : il fait le tour'); assert(V.vaultOn(s, man, getNpc(s, man, {}), dx, dy, true, 3), 'pressé : non');
+  assert(!V.vaultOn(s, hero, getNpc(s, hero, {}), dx, dy, true), 'le héros, lui, passe par le stick');
+  // la poursuite : le brigand saute, la bête non ; la recrue suit la piste du héros
+  put(man, { bitFlags: FL.ALIVE | FL.HOSTILE }); assert(s.hop(man, getNpc(s, man, {}), dx, dy) && V.vaulting(s, man), 's.hop : le poursuivant ne s\'arrête pas'); put(man, { bitFlags: FL.ALIVE | FL.BEAST }); assert(!s.hop(man, getNpc(s, man, {}), dx, dy), 'le loup fait le tour');
+  for (const f of ['threat', 'eco_hunt']) assert(/s\.hop\(i, n/.test(await src(f)) && /s\.up\.vt\[i\] > s\.tick/.test(await src(f)), f + ' : saute la barrière, et attend d\'être retombé');
+  put(man, { bitFlags: FL.ALIVE, gridX: x - dx * 2, gridY: y - dy * 2 }); s.ext[man].follow = 1; put(hero); s.events.length = 0; const h = V.vaultPlan(s, hero, dx, dy, true); V.vaultGo(s, hero, h); let k = 0; for (; k < 80 && !s.events.some((e) => e.t === 'vault' && e.idx === man && e.tick > s.tick - 60 && e.run); k++) { s.tick++; Ca.feedClimb(s, s.events.splice(0)); Ca.stepClimbWorld(s); if (s.events.some((e) => e.t === 'vault' && e.idx === man)) break; }
+  const m = getNpc(s, man, {}); assert(k < 80 && (m.gridX - x) * dx + (m.gridY - y) * dy > 0, `la recrue saute derrière le héros (${k / 10} s)`);
+});
+await test('Franchir : à l\'écran, le corps suit sa route (loco lui cède la place), pose ses mains, repart à sa vitesse ; le stick court, la barrière passe', async () => {
+  const lo = await src('loco'), im = await src('input_move'), fx = await src('vault_fx'), ik = await src('vault_ik'), cu = await src('climb_use'), F = await import(SRC + 'vault_fx.js'), L = (await import(SRC + 'anim_lib.js')).LIB;
+  assert(/u\.vlt && u\.vlt\.step\(/.test(lo) && /J\.sprint \? vaultStep\(/.test(im) && /vaultStep\.busy\(app\)/.test(im) && /vaultPlan\(s, hero/.test(cu) && /twoBone\.of/.test(ik) && /V\.R\.flow/.test(fx), 'branchements');
+  assert(L.vt_speed && L.vt_kong && L.vt_strad, 'clips dans la bibliothèque');
+  assert(F.vaultFit('speed', 0.45, 0.1, 1) === 'step' && F.vaultFit('hurdle', 1.1, 0.1, 1) === 'speed' && F.vaultFit('step', 0.9, 0.2, 1) === 'hurdle' && F.vaultFit('speed', 1.8, 0.2, 1) === 'over' && F.vaultFit('over', 0.6, 0.2, 0) === 'safety' && F.vaultFit('speed', 1.1, 1.3, 1) === 'kong', 'le vrai modèle a le dernier mot');
+  // un corps sans squelette : la trajectoire seule, sur un sol plat ; il court, saute, et loco le reprend dans son élan
+  const THREE = await import('./vendor/three.module.min.js'), LC = await import(SRC + 'loco.js'), h = new Float32Array(4096), m = new THREE.Object3D(); m.userData = { mv: { vx: 0, vz: 3.9, yaw: 0, hd: 0, lean: 0, bank: 0 }, auto: true, vmax: 4, spd: 3.9, look: null }; m.position.set(20, 0, 19);
+  const ev = { t: 'vault', idx: 1, from: [10, 10], to: [10, 12], x: 10, y: 11, m: 'speed', k: 'prop', md: 'fence_wood', h: 1.1, d: 0.12, a: 1.95, b: 2.07, fall: 1.1, land: 'run', run: 1, quiet: 0, T: 1 }, s = { playerIdx: 0, up: { vq: [ev] } }, app = { state: s, ctx: { hmap: h, entityMeshes: new Map([[2, m]]) } };
+  assert(F.stepVaultFx(app) === 1 && m.userData.vlt && !s.up.vq.length, 'le corps part'); let top = 0, slow = 9, z0 = m.position.z, jump = 0, k = 0, y0 = 0; for (; k < 240 && m.position.z < 24 - 0.02; k++) { LC.stepLocomotion(m, 20, 24, 1 / 60, h); const v = (m.position.z - z0) * 60; if (m.position.z < 23) slow = Math.min(slow, v); jump = Math.max(jump, Math.abs(m.position.y - y0)); z0 = m.position.z; y0 = m.position.y; if (Math.abs(z0 - 22) < 0.1) top = Math.max(top, m.position.y); }
+  assert(!m.userData.vlt && m.userData.auto === true && !m.userData.off && Math.abs(m.position.y) < 1e-3, 'tout est rendu'); assert(top > 0.28 && slow > 2.4 && jump < 0.09 && k < 120, `au-dessus ${top.toFixed(2)} m, au plus lent ${slow.toFixed(1)} m/s, saut d'image ${jump.toFixed(3)} m, ${(k / 60).toFixed(2)} s`);
+  // enlevé de là pendant le geste (téléporté, assis) : il lâche tout
+  m.position.set(20, 0, 19); m.userData.mv.vz = 3.9; s.up.vq.push(ev); F.stepVaultFx(app); for (let j = 0; j < 20; j++) LC.stepLocomotion(m, 20, 24, 1 / 60, h); LC.stepLocomotion(m, 90, 90, 1 / 60, h); assert(!m.userData.vlt && !m.userData.off, 'téléporté : le geste est coupé');
+});
+// <<< tests franchir
 await test('Grimper P3 : s\'accrocher au cou de la wyrm (Grimpe 20, 4 PA, +25 de son dos, elle se démène et le jette au 4e tour au plus tard, emporté quand elle bouge), le corps posé sur son cou chaque image, balancé par un ressort', async () => {
   const CG = await import(SRC + 'cling.js'), CF = await import(SRC + 'cling_fx.js'), Dc = await import(SRC + 'disciplines.js'), CE = await import(SRC + 'combat_env.js'), C2 = await import(SRC + 'clips_climb2.js'), THREE = await import('./vendor/three.module.min.js');
   const C = M.data_world.MATH_CAPS, CB = M.combat;

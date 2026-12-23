@@ -17,6 +17,7 @@ import { CLIMB, siteAt } from './climb_site.js';
 import { up, aloft, climbPlan, startClimb, stepClimb, climbDown, fallFrom } from './climb.js';
 import { canFly, takeOff, land, stepFlight, shotDown, installAloft } from './flight.js';
 import { detourLong, vaultOver } from './climb_path.js';
+import { vaulting, vaultOn } from './vault.js';
 import { slipOn, SIDE_FALL } from './climb_side.js';
 import { feedLook, stepLook } from './climb_look.js';
 import { boostBy, boostPlan, boostStart } from './climb_boost.js';
@@ -91,7 +92,9 @@ function followTrail(s, hero, A) {
     const e = s.ext[i]; if (!e || !e.follow || i === hero || (e.order && e.order !== 'follow') || aloft(s, i)) continue;
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.BEAST | FL.COMBAT | FL.ASLEEP)) continue;
     const d0 = cheb(n.gridX, n.gridY, T.from[0], T.from[1]); if (d0 > CLIMB_AI.near || d0 > cheb(n.gridX, n.gridY, T.to[0], T.to[1])) continue;
+    if (vaulting(s, i)) continue; if (T.v && vaultOn(s, i, n, T.dx, T.dy, true)) { k++; continue; } // une barrière : d'un bond, comme lui
     if (cheb(n.gridX, n.gridY, T.sx, T.sy) !== 1) { if (toward(s, i, n, T.from[0], T.from[1])) k++; continue; }
+    if (T.v) continue; // pas de bond pour ce corps-là : il prend le chemin
     const pl = climbPlan(s, i, T.sx, T.sy, n), bj = pl && !pl.cross ? boostBy(s, i, T.sx, T.sy) : -1, bp = bj >= 0 ? boostPlan(pl) : null; let c = null;
     if (pl && pl.cross && startClimb(s, i, T.sx, T.sy, [T.dx, T.dy])) k++;
     else if (bp && bp.cross && (c = startClimb(s, i, T.sx, T.sy, [T.dx, T.dy]))) { boostStart(s, i, c, bj); k++; } // un autre lui fait la courte échelle (climb_boost.js)
@@ -152,6 +155,7 @@ export function feedClimb(s, ev) {
       const p = getNpc(s, hero, P), H = homeOf(s), mine = e.room && H && H.h && (roomAt(H.h[0], H.h[1]) || {}).id === e.room;
       if (e.town >= 0 && /^(pal|wall|tower)$/.test(e.k)) { commit(s, 'scale', p.gridX, p.gridY, { town: e.town }); k++; }
       else if (e.k === 'roof' && e.room && !mine) { commit(s, 'prowl', p.gridX, p.gridY); k++; }
+    } else if (e.t === 'vault') { if (e.h > 0.6) mem(s).trail = { from: e.from, to: e.to, sx: e.x, sy: e.y, dx: e.to[0] - e.from[0], dy: e.to[1] - e.from[1], tick: s.tick, v: 1 };
     } else if (e.t === 'climb_over') {
       const dx = Math.sign(e.to[0] - e.from[0]), dy = Math.sign(e.to[1] - e.from[1]);
       mem(s).trail = { from: e.from, to: e.to, sx: e.from[0] + dx, sy: e.from[1] + dy, dx, dy, tick: s.tick };
@@ -164,7 +168,8 @@ export function feedClimb(s, ev) {
 export function installClimb(s) {
   up(s); installAloft(s);
   s.outOfReach = (i) => outOfReach(s, i);
-  s.vault = (S, i, n, dx, dy, P, tx, ty) => detourLong(P, n.gridX, n.gridY, tx, ty) && (vaultOver(S, i, n, dx, 0) || vaultOver(S, i, n, 0, dy)); // npc_path : par-dessus plutôt qu'un long détour
+  s.vault = (S, i, n, dx, dy, P, tx, ty, run) => vaultOn(S, i, n, tx - n.gridX, ty - n.gridY, run, detourLong.of(P, n.gridX, n.gridY, tx, ty)) || (detourLong(P, n.gridX, n.gridY, tx, ty) && (vaultOver(S, i, n, dx, 0) || vaultOver(S, i, n, 0, dy))); // npc_path : par-dessus plutôt qu'un long détour ; d'un bond (vault.js), sinon en grimpant
+  s.hop = (i, n, dx, dy) => vaultOn(s, i, n, dx, dy, true); // qui court après quelqu'un, ou après une proie (threat.js, eco_hunt.js) : il ne s'arrête pas devant une barrière
   if (s.taps && !s.taps.includes(feedClimb)) s.taps.push(feedClimb);
   if (s.taps && !s.taps.includes(feedLook)) s.taps.push(feedLook); // le regard par-dessus l'épaule (climb_look.js)
   return s;

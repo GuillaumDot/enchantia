@@ -175,7 +175,7 @@ export function stepNpcRoutines(s) {
     if (sleep) continue;
     if (e && e.on && stepNpcRoutines.seated && stepNpcRoutines.seated(s, i, act)) continue; // assis au repas ou à la veillée (obj_use.js)
     if ((act === 'watch' || act === 'patrol') && r.post && r.post.top && n.gridX === r.post.x && n.gridY === r.post.y && r.tx === r.post.x && r.ty === r.post.y && e && goUp(s, i, e.town, r.post)) continue; // au pied de la tour : on monte
-    if ((s.tick + i * 5) % (ov ? ov.pace || 6 : SPEED[act] || 12) === 0 && stepPath(s, i, getNpc(s, i, N), r, p)) moved++;
+    if ((s.tick + i * 5) % (ov ? ov.pace || 6 : SPEED[act] || 12) === 0 && stepPath(s, i, getNpc(s, i, N), r, p, !!ov && (ov.pace || 6) <= 6)) moved++;
   }
   return moved;
 }

@@ -31,7 +31,17 @@ export function gaitSeat(G, B, ground, from) {
     if (from && from[f.side > 0 ? 0 : 1]) { const p = from[f.side > 0 ? 0 : 1]; f.x = p[0]; f.z = p[1]; } else { neutralOf(B, f.side, NO); f.x = NO[0]; f.z = NO[1]; }
     f.y = ground(f.x, f.z); f.yaw = B.yaw + f.side * PGAIT.toe; f.sw = 0; f.pit = 0; f.st = 9;
   }
-  G.on = true; G.idle = 0; return G;
+  G.on = true; G.idle = 0; const spd = Math.hypot(B.vx, B.vz); if (!from && B.mov > PGAIT.mov && spd > 0.6) stride(G, B, spd, ground); return G;
+}
+
+// Il est déjà en marche (il retombe d'un saut, il entre dans la vue) : chaque pied là où sa phase le met, l'un posé, l'autre en vol ; sinon ils
+// partiraient tous deux de sous lui et le premier pas ferait un grand écart.
+function stride(G, B, spd, ground) {
+  const sw = PGAIT.sw + (PGAIT.swRun - PGAIT.sw) * B.run, cyc = clamp(B.cyc || 1, 0.35, 2.4), ahead = Math.max(0, spd * cyc * (1 - sw) - PGAIT.roll * B.leg * (1 - B.run)) * PGAIT.fore, ux = B.vx / spd, uz = B.vz / spd;
+  G.f.forEach((f, i) => {
+    const u = (((B.ph - (i ? 0.5 : 0)) % 1) + 1) % 1, k = ahead - spd * cyc * u; G.pu[i] = (u + sw) % 1; f.x += ux * k; f.z += uz * k; f.y = ground(f.x, f.z); f.st = u * cyc; f.pit = PGAIT.heel * sm5(clamp((u / (1 - sw) - 0.55) / 0.45, 0, 1));
+    if (u > 1 - sw) { lift(f, sw * cyc); f.s = (u - 1 + sw) / sw; const e = sm5(f.s) * (ahead + spd * (1 - f.s) * f.T - k); f.x += ux * e; f.z += uz * e; }
+  });
 }
 
 function lift(f, T) { f.sw = 1; f.s = 0; f.T = clamp(T, 0.2, PGAIT.swMax); f.fx = f.x; f.fy = f.y; f.fz = f.z; f.fyaw = f.yaw; f.p0 = f.pit; }
