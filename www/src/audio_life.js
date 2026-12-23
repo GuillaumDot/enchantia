@@ -11,6 +11,7 @@ import { deriveNpcLook } from './npc_look.js';
 import { voiceKey } from './audio_fx.js';
 import { playSynth } from './audio_synth.js';
 import { loopIt } from './audio_files.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 const N = {}, R2 = 18 * 18, rnd = playSynth.rnd, CHAT = ['chat', 'yes', 'chat', 'laugh', 'ask', 'chat', 'chuckle', 'think', 'chat', 'no'];
 const barkOf = (ctx, m) => { const b = ctx.barks && ctx.barks.slots && ctx.barks.slots.find((x) => x.mesh === m && x.life > 0); return b && b.d ? b.d.textContent : ''; };
@@ -19,11 +20,12 @@ const L = { t: 0, from: 0, next: new Map(), talk: new Map(), eco: new Map(), gap
 const STEP = { cow: [0.6, 0.7, 1], horse: [0.7, 0.75, 1], stag: [0.4, 0.9, 1], boar: [0.45, 0.85, 1], pig: [0.4, 0.95, 1], goat: [0.3, 1.15, 1], sheep: [0.3, 1.1, 1],
   wolf: [0.22, 1.3, 0], hound: [0.22, 1.35, 0], bear: [0.6, 0.65, 0], chicken: [0.1, 1.9, 0], rat: [0.07, 2, 0], wyrm: [0.8, 0.5, 2], crow: [0, 1, 0], eel: [0, 1, 0],
   fox: [0.1, 1.6, 0], lynx: [0.12, 1.3, 0], chamois: [0.28, 1.2, 1], roe: [0.22, 1.3, 1], ghoul: [0.3, 0.8, 0] };
+const LOOK = FAUNA_KINDS.filter((k) => FAUNA[k].look); for (const k of LOOK) STEP[k] = FAUNA[k].look.step; // les espèces venues après : leur fiche (fauna.js)
 const HUMAN = [0.5, 1, 0], HERO = [0.8, 1, 0], CHILD = [0.32, 1.3, 0];
 // Cri de repos : [période mini, période maxi (s), volume] ; absent = espèce silencieuse au repos (loup, ours : on les entend quand ils agissent)
 const CALL = { cow: [14, 34, 0.8], sheep: [10, 26, 0.7], goat: [10, 26, 0.65], pig: [8, 20, 0.6], chicken: [4, 10, 0.5], horse: [18, 40, 0.5], hound: [20, 45, 0.4],
   stag: [30, 70, 0.35], boar: [16, 36, 0.4], crow: [12, 30, 0.45], rat: [8, 18, 0.3], wyrm: [14, 30, 0.6] };
-const SIZE = { cow: 0.7, horse: 0.75, bear: 0.6, wyrm: 0.5, chicken: 1.8, rat: 2, goat: 1.2, sheep: 1.15 }; // hauteur des souffles et mastications
+const SIZE = { cow: 0.7, horse: 0.75, bear: 0.6, wyrm: 0.5, chicken: 1.8, rat: 2, goat: 1.2, sheep: 1.15 }; for (const k of LOOK) { SIZE[k] = FAUNA[k].look.size; if (FAUNA[k].look.call) CALL[k] = FAUNA[k].look.call; else delete CALL[k]; } // hauteur des souffles et mastications
 
 export function footstepOf(u) { // userData du mesh -> [volume, hauteur, type] du pas
   if (u.beast) return STEP[u.kind] || STEP.wolf;

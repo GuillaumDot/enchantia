@@ -13,6 +13,7 @@ import { discLevel, D } from './disciplines.js';
 import { addEffort } from './physique.js';
 import { illOf, BODY } from './body.js';
 import { itemInfo } from './inventory.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const HEFT = Object.freeze({
@@ -45,7 +46,7 @@ const UNKNOWN = O('Objet', 0, 'maçonné'), ORE = O('Filon', 5000, 'enraciné');
 const WHY = Object.freeze({ maçonné: 'C\'est maçonné : rien ne le bougera.', planté: 'C\'est planté en terre.', scellé: 'C\'est scellé.', enraciné: 'Ça tient par les racines.', tas: 'Un tas ne se pousse pas : il se charge.' });
 // Bêtes : [force, kg] adultes (un petit : 40 %). Le cheval de trait tire, le wyrm déplace ce qu'il veut.
 const BEAST = { wolf: [30, 45], boar: [45, 90], bear: [110, 300], stag: [50, 170], chicken: [1, 2], goat: [18, 45], sheep: [16, 60], pig: [30, 110], cow: [90, 550], horse: [140, 650], wyrm: [600, 4000],
-  fox: [4, 7], lynx: [16, 22], chamois: [14, 40], roe: [10, 25], ghoul: [45, 45] }; // faune (fauna.js) : la goule, sèche et nerveuse, a la force d'un homme
+  fox: [4, 7], lynx: [16, 22], chamois: [14, 40], roe: [10, 25], ghoul: [45, 45], ...Object.fromEntries(FAUNA_KINDS.filter((k) => FAUNA[k].look).map((k) => [k, FAUNA[k].kg])) }; // faune (fauna.js) : la goule, sèche et nerveuse, a la force d'un homme
 const WILD = ['wolf', 'boar', 'bear', 'stag'], AGE = [0.1, 0.35, 0.7, 1, 0.8], GROWN = [0.25, 0.45, 0.8, 1, 0.95];
 const JOB_T = [6, 4, 0, 1, 10, 8, 5, 3]; // gestes de force que donne un métier : guerrier, rôdeur, mage, prêtre, forgeron, paysan, chasseur, roublard
 export const FORCE_FR = Object.freeze([[78, 'Colosse'], [60, 'Fort'], [45, 'Solide'], [30, 'Ordinaire'], [18, 'Faible'], [0, 'Frêle']]);

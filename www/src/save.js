@@ -24,6 +24,7 @@ export function calcCrc32(bytes, len = bytes.length) {
 
 // Champs d'ext les plus fréquents, écrits sous une lettre (~10 Ko de moins sur un monde habité) ; une sauvegarde sans alias se relit telle quelle.
 const ALIAS = { ageDays: 'A', hearth: 'H', house: 'U', home: 'O', work: 'W', traits: 'T', perks: 'P', spouse: 'S', town: 'N', lead: 'L', kind: 'K', points: 'Q', fam: 'F', den: 'D', grp: 'G', cls: 'C', age: 'Y', sex: 'X', wf: 'V', xp: 'Z' };
+const beastAt = (s, i) => !!(s.dv.getUint32(i * 64 + 32, true) & 256), denOf = (w, grp) => { const g = w && w.cz && w.cz.g && w.cz.g[grp]; return g && g.p ? g.p : null; }; // bête d'un groupe et gîte de sa fiche
 function encode(s, seq) {
   const parts = [], dict = [], dIdx = new Map(), raw = [];
   const push = (tag, u8) => parts.push([tag, u8]);
@@ -55,6 +56,7 @@ function encode(s, seq) {
     if (rest.perks && !rest.perks.length) delete rest.perks; if (rest.traits && !rest.traits.length) delete rest.traits; // valeurs par défaut omises
     if (rest.points === 0) delete rest.points; if (rest.xp === 0) delete rest.xp; if (rest.spells && !Object.keys(rest.spells).length) delete rest.spells; //  (monde entier habité : < 90 Ko)
     if (rest.den && rest.home && rest.den[0] === rest.home[0] && rest.den[1] === rest.home[1]) delete rest.home; // bête : foyer = tanière
+    if (beastAt(s, ei) && rest.grp !== undefined) { const p = denOf(s.w, rest.grp); if (rest.lead === -1) delete rest.lead; if (p && rest.den && !rest.home && p[0] === rest.den[0] && p[1] === rest.den[1]) delete rest.den; } // bête d'un groupe : sans meneur, au gîte de sa fiche (s.w.cz) : relus au chargement
     const kit = kitOf.gear(s, ei); // tenue de métier (outfit.js) : déduite au chargement, seul ce qui s'en écarte est écrit (~9 Ko de moins)
     if (kit && kitOf.same(rest.gear, kit)) delete rest.gear;
     else if (rest.gear && rest.gear.weapon === 'fists' && rest.gear.armor == null && Object.keys(rest.gear).length === 2) { if (kit) rest.gw = 'fists|'; delete rest.gear; } // dépouillé : à écrire
@@ -104,6 +106,7 @@ function decode(bytes) {
   s.ext = j.ext.map((e) => (e ? { perks: [], traits: [], spells: {}, points: 0, xp: 0, gear: { weapon: 'fists', armor: null }, ...e, inv: {} } : undefined));
   for (const e of s.ext) if (e) for (const k in ALIAS) if (ALIAS[k] in e) { e[k] = e[ALIAS[k]]; delete e[ALIAS[k]]; }
   for (const e of s.ext) if (e && e.gw) { const [w, ar] = e.gw.split('|'); e.gear = { weapon: w, armor: ar || null }; delete e.gw; }
+  s.ext.forEach((e, i) => { if (!e || e.grp === undefined || !beastAt(s, i)) return; const p = denOf(j.w, e.grp); if (e.lead === undefined) e.lead = -1; if (!e.den && p) e.den = [p[0], p[1]]; });
   for (const e of s.ext) if (e && e.den && !e.home) e.home = [e.den[0], e.den[1]];
   for (const e of s.ext) if (e && e.cz) { e.calm = 1e12; delete e.cz; }
   for (const e of s.ext) if (e) for (const [a, b] of [['kn', 'kw'], ['rs', 'rq']]) if (typeof e[a] === 'number') { if (e[b] === undefined) e[b] = e[a]; delete e[a]; } // anciennes sauvegardes : deux modules sous un même nom

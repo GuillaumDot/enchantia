@@ -10,6 +10,7 @@ import { getCell } from './grid.js';
 import { hash2D } from './state.js';
 import { furnAt } from './interiors.js';
 import { roomBlock } from './doors.js';
+import { FAUNA_KINDS } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64, WILD = ['wolf', 'boar', 'bear', 'stag'], TEEN = 0.9, D = BODY_DATA;
 const _out = [0, 0, 0, 0], _ax = [0, 0, 0];
@@ -21,7 +22,7 @@ export const BODY_COL = Object.freeze({
   humanAge: Object.freeze([D.infant.r, D.child.r, D.human.r * TEEN, D.human.r]),
   teenK: TEEN,
   grow: Object.freeze([0.72, 1, 1.25]), up: 1.25, // taille par stade : bêtes qui naissent petites ; toutes les autres naissent adultes et forcissent
-  growers: Object.freeze({ wolf: 1, boar: 1, bear: 1, stag: 1, fox: 1, lynx: 1, chamois: 1, roe: 1, ghoul: 1 }),
+  growers: Object.freeze({ wolf: 1, boar: 1, bear: 1, stag: 1, ...Object.fromEntries(FAUNA_KINDS.map((k) => [k, 1])) }),
   maxStep: 0.18,
   slideK: 0.55
 });

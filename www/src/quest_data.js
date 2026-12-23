@@ -6,6 +6,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { PLACE_NAMES } from './map_data.js';
 import { itemName } from './interact_env.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 export const QUEST_KINDS = Object.freeze(['fetch', 'hunt', 'visit', 'deliver', 'spectre']); // spectre : prime des gardes (ghost_hunt.js)
 // Étape : genre, clé (objet / cible / lieux possibles), quantité, cuivre, objets offerts, demande, remerciement ; why = la cause dans le
@@ -42,13 +43,14 @@ export const CHAINS = Object.freeze({
     S('hunt', 'bandit', 4, 120, { helm_cap: 1 }, 'Il est temps de frapper. Abats 4 de ces chiens et la garde te devra beaucoup.', 'Ils ne s\'en relèveront pas. Ce casque est à toi, soldat.')] }
 });
 const TARGET = { wolf: ['loup', 'loups'], boar: ['sanglier', 'sangliers'], bear: ['ours', 'ours'], stag: ['cerf', 'cerfs'], bandit: ['brigand', 'brigands'],
-  fox: ['renard', 'renards'], lynx: ['lynx', 'lynx'], chamois: ['chamois', 'chamois'], roe: ['chevreuil', 'chevreuils'], ghoul: ['goule', 'goules'] }; // fauna.js
+  ...Object.fromEntries(FAUNA_KINDS.map((k) => [k, [FAUNA[k].fr.toLowerCase(), FAUNA[k].frs]])) }; // la faune : sa fiche (fauna.js)
 const HINT = { pelt: 'Sur les loups, à dépecer au couteau.', hide: 'Sur les cerfs et les sangliers, à dépecer au couteau.', meat: 'Sur le gibier abattu.', antler: 'Sur les cerfs des prairies.', branch: 'Au pied des arbres, à la main.', twig: 'Au pied des arbres, à la main.',
   ore_: 'Dans les roches des hauteurs, à la pioche.', stone: 'Sur les rochers, à la pioche.', plank: 'Sur les arbres, à la hache.', herb: 'Dans les buissons et les prés.',
   mushroom: 'Au pied des arbres des sous-bois.', honey: 'Chez les fermiers, ou dans les fourrés.', berries: 'Dans les buissons.',
   wolf: 'Les meutes rôdent dans les pinèdes.', boar: 'Dans les bois profonds et les marais.', bear: 'Sur les hauteurs et dans les pinèdes.', stag: 'Dans les prairies.',
   bandit: 'Camps au bord des routes, et le Repaire des Écorcheurs.', fox: 'À la lisière des fermes, la nuit.', lynx: 'Dans les pinèdes et sur les hauteurs, à l\'aube et au crépuscule.',
-  chamois: 'Sur les hautes terres et les névés.', roe: 'Dans les bois, aux lisières à l\'aube et au crépuscule.', ghoul: 'Près des ruines et des tombes, la nuit : une torche les tient à distance.' };
+  aurochs: 'Dans les prés et les landes, en troupeau : il charge.', tarpan: 'Sur les landes et les grèves : il fuit de loin.', elk: 'Dans les marais et les boulaies, près de l\'eau.', rat: 'Dans les ruines, les tanières et les marais, la nuit.',
+  basilisk: 'Sur les pierres des landes et des ruines, au soleil : son venin tue.', troll: 'Dans les chaos des hautes terres, la nuit : le feu le tient à distance.', chamois: 'Sur les hautes terres et les névés.', roe: 'Dans les bois, aux lisières à l\'aube et au crépuscule.', ghoul: 'Près des ruines et des tombes, la nuit : une torche les tient à distance.' };
 const JOB_TEXT = { fetch: (q) => `J'ai besoin de ${q.n} × ${itemName(itemKey(q.key))}. Tu peux m'en trouver ?`, hunt: (q) => `Il y a trop de ${TARGET[q.key][1]} par ici. Abats-en ${q.n}.`,
   visit: (q) => `Va voir comment vont les choses du côté de ${q.place}, et reviens me le dire.`,
   spectre: (q) => `Le spectre ${de(q.foe)} tue la nuit, ${q.place}. ${q.vic > 1 ? q.vic + ' des nôtres n\'en sont pas revenus' : 'Un des nôtres n\'en est pas revenu'}. Le bourg paie qui l'en délivre.`, deliver: (q) => `Ce colis doit arriver à ${q.place}. On te paiera sur place.` };

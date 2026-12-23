@@ -11,7 +11,7 @@ import { getNpc } from './state.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { worldOf } from './climate.js';
-import { tameKind } from './fauna.js';
+import { tameKind, FAUNA } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M + 6, WILD = ['wolf', 'boar', 'bear', 'stag'];
 export const CAUSE = Object.freeze({ window: 7, serious: 3, grave: 5, base: 1000, site: 900 }); // fenêtre des méfaits (jours), seuils de gravité, premiers numéros de groupe
@@ -100,7 +100,8 @@ const WHO = { // [un seul, plusieurs (n)]
   folk: ['Un chasseur', (n) => `${n} chasseurs`], mage: ['Un mage ermite', (n) => `${n} ermites`], thief: ['Un voleur', (n) => `Une pègre de ${n} voleurs`],
   outlaw: ['Un banni retranché', (n) => `${n} hors-la-loi retranchés`],
   fox: ['Un renard', (n) => (n === 2 ? 'Un couple de renards' : `Une famille de ${n} renards`)], lynx: ['Un lynx', (n) => `Une mère lynx et ${n === 2 ? 'son petit' : `ses ${n - 1} petits`}`], chamois: ['Un chamois isolé', (n) => `Une harde de ${n} chamois`], roe: ['Un chevreuil seul', (n) => `Une harde de ${n} chevreuils`], ghoul: ['Une goule', (n) => `Un nid de ${n} goules`] };
-const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups', chamois: 'les chamois', roe: 'les chevreuils', fox: 'les renards' };
+const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups', ...Object.fromEntries(Object.keys(FAUNA).map((k) => [k, 'les ' + FAUNA[k].frs])) };
+const whoOf = (sp) => WHO[sp] || (FAUNA[sp] && FAUNA[sp].who && [FAUNA[sp].who[0], (n) => FAUNA[sp].who[1].replace('%', n)]) || WHO.folk; // la faune récente : sa fiche
 const ORIGIN = { ruin: (t) => `des paysans ${placeOf(t)} ruinés par la disette`, desert: (t) => `des déserteurs de la garde ${placeOf(t)}`, banned: (t) => `des bannis ${placeOf(t)}`, hunger: (t) => `des affamés ${placeOf(t)}` };
 const many = (n, one, more) => `${n} ${n > 1 ? more : one}`, v = (c, one, more) => (c.n > 1 ? more : one);
 const DOING = {
@@ -125,8 +126,8 @@ const DOING = {
 
 // La phrase d'une fiche : qui, où, ce qu'il fait et pourquoi. C'est elle qu'un crieur, un villageois ou le Livre peut dire telle quelle.
 export function causeLine(c) {
-  const w = WHO[c.sp] || WHO.folk, who = c.n > 1 ? w[1](c.n) : w[0], D = DOING[c.kind] || {}, f = D[c.doing] || D[''] || (() => '');
-  const what = f(c), from = c.origin && ORIGIN[c.origin.why] ? ` Ce sont ${ORIGIN[c.origin.why](townName(c.origin.town))}.` : '';
+  const w = whoOf(c.sp), who = c.n > 1 ? w[1](c.n) : w[0], D = DOING[c.kind] || {}, f = D[c.doing] || D[''] || (() => ''), own = FAUNA[c.sp] && FAUNA[c.sp].say && FAUNA[c.sp].say[c.doing];
+  const what = own ? own.replace('{town}', placeOf(townName(c.town))) : f(c), from = c.origin && ORIGIN[c.origin.why] ? ` Ce sont ${ORIGIN[c.origin.why](townName(c.origin.town))}.` : '';
   return `${who}, ${c.where}${what ? ', ' + what : ''}.${from}`;
 }
 

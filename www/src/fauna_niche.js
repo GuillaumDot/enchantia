@@ -1,0 +1,50 @@
+// www/src/fauna_niche.js — Gîtes des espèces à fiche nest (fauna.js) : mailles du pays ou curiosités, valeur d'un gîte (pur : 0 DOM/Three/aléa, cœur headless)
+// Deux façons de chercher, une seule règle de valeur :
+//   nest.mesh : une case par maille du pays (hardes d'aurochs et de tarpans, élans) : l'espèce se répartit sur tout le pays qui lui convient ;
+//   sinon     : les curiosités `spot` de la fiche (rats des ruines et des tanières, basilic des pierres, troll des chaos).
+// Un gîte vaut par ce qu'on y mange et boit (wild_water.livable). Qui ne craint pas l'homme s'installe d'abord là où le pays est passant
+// (calme entre quiet[0] et quiet[1] cases d'une route ou d'un bourg) : la faune commune se voit en balade ; les monstres, au calme, se cherchent.
+// Tout dérive du pays et de la graine : même graine, mêmes gîtes ; la liste d'une espèce est gardée en cache.
+import { hash2D } from './state.js';
+import { checkClearance, getCell } from './grid.js';
+import { sampleBiome } from './biome.js';
+import { FAUNA } from './fauna.js';
+import { openDens, quiet, settled } from './habitat.js';
+import { livable, wetFor } from './wild_water.js';
+
+const O = {}, CACHE = new Map();
+const bioOk = (s, F0, x, y) => F0.bio.includes(sampleBiome(s.seed, x, y, O).b);
+// Valeur du gîte c pour l'espèce k : le vivre et l'eau, le pays passant pour les bêtes communes, le pays perdu pour les monstres.
+function worth(s, k, c, q) {
+  const F0 = FAUNA[k], N = F0.nest, seen = q <= N.quiet[1], own = N.top && F0.bio.indexOf(sampleBiome(s.seed, c.x, c.y, O).b) < N.top; // top : les premiers biomes de la fiche sont les siens
+  return livable(s, k, c.x, c.y) + (own ? 1.2 : 0) + (N.shy ? Math.min(q, 60) / 40 : seen ? 0.8 : 0) - c.d / 300;
+}
+
+// Tous les gîtes possibles de l'espèce k autour de (sx, sy), du meilleur au moins bon : [{ x, y, d, v }]. Fixe pour une graine.
+export function nestSites(s, k, sx, sy) {
+  const key = k + ':' + sx + ':' + sy, c0 = CACHE.get(key); if (c0 && c0.seed === s.seed) return c0.list;
+  const F0 = FAUNA[k], N = F0.nest, R = N.R || 230, list = [], was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true);
+  const keep = (x, y, d) => { // le biome de l'espèce, loin du départ, hors des lieux habités, assez de calme, de l'eau pour qui boit
+    if (d > R || d < N.d || !bioOk(s, F0, x, y) || settled(x, y)) return;
+    const q = quiet(x, y); if (q < N.quiet[0] || (!F0.dry && !wetFor(s, k, x, y))) return;
+    const c = { x, y, k: 0, d }; c.v = worth(s, k, c, q); list.push(c);
+  };
+  if (N.mesh) {
+    const M = N.mesh, j = M - 6, salt = s.seed ^ (0x51e5 + k.length * 977 + k.charCodeAt(0));
+    for (let gy = -R; gy <= R; gy += M) for (let gx = -R; gx <= R; gx += M) {
+      const h = hash2D(gx, gy, salt) >>> 0, x = sx + gx + (h % j) - (j >> 1), y = sy + gy + ((h >>> 8) % j) - (j >> 1);
+      if (checkClearance(s.grid, x, y, 2)) keep(x, y, Math.hypot(x - sx, y - sy));
+    }
+  } else for (const c of openDens(s, k, sx, sy, R, [], 0, !!N.rim)) keep(c.x, c.y, c.d);
+  if (!was) getCell.sparse(s.grid, false);
+  list.sort((a, b) => b.v - a.v || a.d - b.d);
+  CACHE.set(key, { seed: s.seed, list });
+  return list;
+}
+
+// Gîtes libres de l'espèce k : loin des siens (nest.apart) et de toute tanière prise (16 cases). own : [[x, y]] des groupes de l'espèce.
+export function nestNiches(s, k, sx, sy, own, taken) {
+  const A = FAUNA[k].nest.apart;
+  return nestSites(s, k, sx, sy).filter((c) => !own.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < A) && !taken.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < 16)).map((c) => ({ ...c }));
+}
+nestNiches.clear = () => CACHE.clear();

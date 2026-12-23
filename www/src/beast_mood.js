@@ -41,7 +41,7 @@ export function beastTemper(s, i, n) {
   if (d > MOOD.far) return 2;
   if ((e.prov | 0) > s.tick) return 2; // provoquée (blessée par le joueur ou les siens)
   const hurt = n.hp < n.maxHp * 0.35, starving = n.hunger > 200 || (v === 0 && d <= 8 && bloodScent(s, s.playerIdx) > 0); // l'odeur du sang rend la meute hardie (wounds.js)
-  if (faunaOf(e)) return faunaTemper(s, e, n, p, d, hurt, starving);
+  if (faunaOf(e)) return faunaTemper(s, e, n, p, d, hurt, starving, i);
   if (hurt) return v === 2 ? 2 : 0; // l'ours blessé devient fou, les autres décrochent
   if (!starving && (fireNear(s, p.gridX, p.gridY) || fireNear(s, n.gridX, n.gridY))) return 1; // le feu les tient à distance
   if (v === 0) { // loup : hardi en meute ou affamé, prudent à deux, fuyant seul
@@ -58,12 +58,17 @@ export function beastTemper(s, i, n) {
 
 // Renard : fuit, sauf acculé. Lynx : se tient à l'écart, gronde si l'on approche, frappe à deux pas ou blessé, ou près de ses petits.
 // Goule : la nuit elle attaque, le jour elle se terre ; le feu et la blessure la font fuir (fauna.js).
-function faunaTemper(s, e, n, p, d, hurt, starving) {
-  const k = e.kind, fire = fireNear(s, p.gridX, p.gridY) || fireNear(s, n.gridX, n.gridY);
-  if (k === 'fox') return d <= 1 && !hurt ? 1 : 0;
-  if (k === 'ghoul') return fire || hurt ? 0 : nightOut(s.minute) || starving ? 2 : 1;
-  if (hurt || d <= 2 || cubNear(s, e.grp, p)) return 2;
-  return fire ? 1 : d <= 6 || starving ? 1 : 0;
+// La fiche dit le reste (mood, ring = [se méfie, frappe] en cases) : bull, le gros brouteur qui charge qui le serre ou approche son veau ;
+// swarm, la vermine hardie en bande la nuit ; brute, le troll, lourd de sommeil le jour, qui attaque à vue la nuit ; guard, la règle du lynx.
+function faunaTemper(s, e, n, p, d, hurt, starving, i) {
+  const F0 = faunaOf(e), m = F0.mood, R = F0.ring || [6, 2], fire = fireNear(s, p.gridX, p.gridY) || fireNear(s, n.gridX, n.gridY), night = nightOut(s.minute);
+  if (m === 'shy') return d <= R[0] && !hurt ? 1 : 0;
+  if (m === 'night') return fire || hurt ? 0 : night || starving ? 2 : 1;
+  if (m === 'bull') return hurt || d <= R[1] || cubNear(s, e.grp, p) ? 2 : 1;
+  if (m === 'swarm') return fire || hurt || packSize(s, i) < 3 ? 0 : (night || starving) && d <= R[0] ? 2 : 1;
+  if (m === 'brute') return hurt ? 2 : fire ? 1 : night ? 2 : d <= R[1] ? 2 : 1;
+  if (hurt || d <= R[1] || cubNear(s, e.grp, p)) return 2;
+  return fire ? 1 : d <= R[0] || starving ? 1 : 0;
 }
 
 // Espèce chasseuse (loup, ours, renard, lynx, goule ; hors bétail / wyrm) ; proie (cerf, chamois, bétail, marcassin).

@@ -8,6 +8,7 @@ import { rigBeastGlb } from './beast_quad.js';
 import { patchSegWave, stillDriver } from './beast_still.js';
 import { placeTowns } from './gfx_town.js';
 import { heightAt } from './relief.js';
+import { FAUNA_KINDS } from './fauna.js';
 
 const E = (src, cat, zone = 0, extra = {}) => Object.freeze({ src, cat, zone, ...extra });
 const HM_PIECES = ('hood cowl kettle nasal horned skullcap fur cap straw circlet bandana hair_short hair_long hair_pony hair_bun hair_topknot hair_wild beard_full beard_short beard_mustache beard_goatee '
@@ -52,7 +53,7 @@ export const ASSET_MANIFEST = Object.freeze({
   ...Object.fromEntries(['bar', 'kegs', 'table_long', 'pew', 'altar', 'lectern', 'font', 'pillar', 'post', 'chandelier', 'screen', 'weapon_rack', 'tapestry', 'window_glass', 'window', 'bed_royal', 'stair_wood', 'stair_stone', 'ladder', 'stairwell', 'hatch', 'shelf', 'wine_rack', 'coffin', 'sacks'].map((k) => ['int_' + k, E('custom', 'interactive')])), // leurs meubles (hall_furniture.mjs), étages et caves (levels.mjs)
   ...Object.fromEntries(['int_chair_wood', 'int_bookshelf', 'int_rug', 'int_cupboard'].map((k) => [k, E('custom', 'interactive')])),
   ...Object.fromEntries(['crop_stage1', 'crop_stage2', 'crop_stage3', 'corpse_stage1', 'corpse_stage2', 'corpse_stage3', 'ore_copper', 'ore_iron', 'ore_silver', 'ore_gold', 'ore_coal', 'ore_starsteel'].map((k) => [k, E('custom', 'set')])),
-  ...Object.fromEntries(['chicken', 'goat', 'sheep', 'pig', 'cow', 'wyrm', 'eel', 'fox', 'lynx', 'chamois', 'roe', 'ghoul'].map((k) => ['beast_' + k, E('custom', 'beast')])), // faune : scripts/make_fauna_glb.mjs
+  ...Object.fromEntries(['chicken', 'goat', 'sheep', 'pig', 'cow', 'wyrm', 'eel', ...FAUNA_KINDS].map((k) => ['beast_' + k, E('custom', 'beast')])), // faune : une fiche de fauna.js = un modèle (scripts/make_beings.mjs)
   ...Object.fromEntries(['tree_oak_01', 'tree_oak_02', 'tree_oak_03', 'tree_birch_01', 'tree_willow_01', 'bush_01', 'bush_02', 'bush_03', 'fern_01', 'grass_clump_01', 'grass_clump_02'].map((k) => [k, E('custom', 'flora')])),
   ...Object.fromEntries(['prop_reeds_bank', 'prop_wetland_tuft', 'prop_water_lilies', 'prop_stump_notched'].map((k) => [k, E('custom', 'flora')])), // v22.2 : calques de gfx_flora (berges, lacs, souche fraîche)
   ...Object.fromEntries(['prop_field_tilled', 'prop_field_sprouts', 'prop_ore_vein_mined', 'prop_fresh_logs_pile', 'prop_firepit_active', 'prop_firepit_embers_ash'].map((k) => [k, E('custom', 'set', 0, { light: k === 'prop_firepit_active' })])), // v22.2 : états du travail et du feu (gfx_build, gfx_fire)

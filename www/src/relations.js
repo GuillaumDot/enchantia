@@ -8,6 +8,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { beastTemper } from './beast_mood.js';
+import { tameKind } from './fauna.js';
 import { opener } from './initiative.js'; import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, O = {}, E0 = Object.freeze({});
@@ -46,7 +47,7 @@ export function joins(s, i) {
   if (inParty(s, i)) return 1;
   if (f & FL.BEAST) {
     if (e.boss || (e.prov | 0) > s.tick) return 1; // le wyrm, ou la bête qu'on vient d'attaquer
-    if (e.kind || (n.beastVar & 3) === 3 || f & (FL.ASLEEP | FL.FLEE) || e.calm > s.tick) return 0; // bétail, cerfs, dormeurs, fuyards, repus
+    if (tameKind(e) || (n.beastVar & 3) === 3 || f & (FL.ASLEEP | FL.FLEE) || e.calm > s.tick) return 0; // bétail, cerfs, dormeurs, fuyards, repus
     return e.grp === undefined || !!(s.th && s.th[i]) || beastTemper(s, i, n) === 2 ? 1 : 0; // craintive ou sur ses gardes : elle reste à l'écart
   }
   if (n.faction !== 1 && !(f & FL.CIVIL)) return 1;

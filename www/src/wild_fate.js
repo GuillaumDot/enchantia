@@ -12,7 +12,7 @@ import { bring, relocate, relead, inView } from './cause_acts.js';
 import { MEAT } from './food_chain.js';
 import { FAUNA } from './fauna.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, VAR = { wolf: 0, boar: 1, bear: 2, stag: 3, chamois: 3, roe: 3 };
+const FL = MATH_CAPS.FLAGS, N = {}, VAR = { wolf: 0, boar: 1, bear: 2, stag: 3 };
 export const FATE = Object.freeze({ pack: 6, birth: Object.freeze({ stag: 4, boar: 4, wolf: 8, bear: 30 }), famine: 2, lone: 80, reach: 60, harried: 3 });
 const roll = (s, a, b, k) => (hash2D(a, s.day * 7 + b, s.seed ^ 0xfa7e) >>> 0) % k;
 
@@ -52,7 +52,7 @@ function herdDay(s, I, R, g, r, winter) {
     const go = young(s, g, Math.floor(g.n / 2));
     if (c && go.length >= 2) { const id = newGroup(s, 'herd', 'graze'); regroup(s, go, id, c.x, c.y); note(s, 'split', g.id, { to: id, n: go.length, x: c.x, y: c.y }); return; }
   }
-  if (g.ad >= 2 && g.n < room && !roll(s, g.id, 1, FATE.birth[g.sp] || (FAUNA[g.sp] && FAUNA[g.sp].birth) || 6)) cub(s, g, VAR[g.sp], g.sp === 'boar' ? 2 + roll(s, g.id, 2, 2) : 1); // une portée tant que l'herbe suffit
+  if (g.ad >= 2 && g.n < room && !roll(s, g.id, 1, FATE.birth[g.sp] || (FAUNA[g.sp] && FAUNA[g.sp].birth) || 6)) cub(s, g, FAUNA[g.sp] ? FAUNA[g.sp].v : VAR[g.sp], g.sp === 'boar' ? 2 + roll(s, g.id, 2, 2) : 1); // une portée tant que l'herbe suffit
 }
 
 function farms(s, I, R, g) { // sans gibier nulle part, la meute descend à la lisière des pâturages : c'est là que naissent les loups « du village »

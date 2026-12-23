@@ -8,6 +8,7 @@ import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
 import { getNpc, hash2D } from './state.js';
 import { discLevel, D } from './disciplines.js';
 import { hiding, noticed } from './perceive.js';
+import { faunaOf } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 // base humaine, bêtes [loup, sanglier, ours, cerf], bétail, chef ; avance de l'agresseur ; PA du surpris ; mots de la fiche
@@ -20,7 +21,7 @@ const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - 
 export function initOf(s, i) {
   const n = getNpc(s, i, N), e = s.ext[i] || {}, f = n.bitFlags; if (!(f & FL.ALIVE)) return 0;
   let v;
-  if (f & FL.BEAST) v = (e.kind ? INIT.kind : INIT.beast[n.beastVar & 3]) + Math.min(6, (n.level | 0) >> 1) + (e.boss ? INIT.boss : 0) + ((n.stage | 0) ? 0 : INIT.cub);
+  if (f & FL.BEAST) v = (faunaOf(e) ? faunaOf(e).wit.init : e.kind ? INIT.kind : INIT.beast[n.beastVar & 3]) + Math.min(6, (n.level | 0) >> 1) + (e.boss ? INIT.boss : 0) + ((n.stage | 0) ? 0 : INIT.cub);
   else {
     const g = e.gear || {}, w = WEAPON_MATRIX[g.weapon], a = ARMOR_MATRIX[g.armor];
     v = INIT.human + Math.max(discLevel(s, i, D.MELEE), discLevel(s, i, D.TIR), discLevel(s, i, D.TRAQUE)) / 10 + Math.min(5, (n.level | 0) / 3)

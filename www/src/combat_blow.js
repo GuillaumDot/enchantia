@@ -21,6 +21,7 @@ import { knockOut, coatHit, dose } from './afflict.js';
 import { armOf as armInfo } from './arms.js';
 import { heftMods } from './arm_heft.js';
 import { strikeOf } from './arm_parts.js';
+import { venomOf } from './fauna.js'; // morsure venimeuse du rat géant, du basilic
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, D = {};
 export const BLOW = Object.freeze({ heavyAcc: 6, ko: 0.1, koK: 3.6, staff: 0.22, push: 2.2, fall: 2.7, gash: 0.12, tired: 1, tiredLoad: 2 });
@@ -72,7 +73,7 @@ export function afterBlow(s, a, t, part, dmg, crit, lethal) {
   const f = clamp(0, 3, Math.round(blowForce(s, a, t, dmg, w) * clamp(0.6, 1.25, hard) * 10) / 10), ev = { t: 'blow', a, d: t, f, kind, part, tick: s.tick }; if (L) { ev.z = L.z; ev.mat = L.mat; if (/^(mail|plate)$/.test(armorOf(s, t))) ev.ar = 1; }
   if (lethal) { s.events.push(ev); return ev; }
   const d = getNpc(s, t, D), k = dmg / Math.max(1, d.maxHp), beast = !!(d.bitFlags & FL.BEAST);
-  if (kind !== 'blunt') { const c = coatHit(s, a, t), ven = c ? 0 : buffOf(s, a, 'venom'); if (c) ev.coat = c; else if (ven) { dose(s, t, 'poison', ven >> 2, a); ev.coat = 'poison'; } } // ce que porte la lame passe dans la plaie
+  if (kind !== 'blunt') { const c = coatHit(s, a, t), ven = c ? 0 : buffOf(s, a, 'venom') || venomOf(s.ext[a]) << 2; if (c) ev.coat = c; else if (ven) { dose(s, t, 'poison', ven >> 2, a); ev.coat = 'poison'; } } // ce que porte la lame passe dans la plaie
   if (kind === 'cut' && part === 0 && !(d.injuryFlags & 32) && k >= BLOW.gash / edge && !/^(mail|plate)$/.test(armorOf(s, t))) { // le fil ouvre la chair
     setNpc(s, t, { injuryFlags: d.injuryFlags | 32 }); if (s.combat) (s.combat.downBy || (s.combat.downBy = {}))[t] = a; s.events.push({ t: 'gash', idx: t, tick: s.tick }); ev.gash = 1;
   }

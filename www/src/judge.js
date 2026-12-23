@@ -12,6 +12,7 @@ import { discLevel, D } from './disciplines.js';
 import { traitsOf } from './hero_traits.js';
 import { sideOf, isFeud } from './relations.js';
 import { beastTemper, isPredator } from './beast_mood.js';
+import { faunaOf } from './fauna.js';
 import { ask, loadJudgeLinks } from './judge_links.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, B = {}, R = {};
@@ -27,7 +28,7 @@ const fighter = (n, e) => !!(n.bitFlags & FL.HOSTILE) || !!ARMED[((e && e.cls) ?
 // seen = part du savoir-faire perçue par un observateur (0 = l'allure seule, 1 = tout).
 function worth(s, i, n, seen) {
   const e = s.ext[i] || {};
-  if (n.bitFlags & FL.BEAST) return ((e.kind ? 6 : SPECIES[n.beastVar & 3]) + (n.level | 0) * 1.5) * (e.boss ? 2 : 1) * ((n.stage | 0) ? 1 : 0.35);
+  if (n.bitFlags & FL.BEAST) return ((faunaOf(e) ? faunaOf(e).wit.worth : e.kind ? 6 : SPECIES[n.beastVar & 3]) + (n.level | 0) * 1.5) * (e.boss ? 2 : 1) * ((n.stage | 0) ? 1 : 0.35);
   const g = e.gear || {}, w = WEAPON_MATRIX[g.weapon] || WEAPON_MATRIX.fists, a = ARMOR_MATRIX[g.armor], age = n.ageLife & 7;
   const look = 4 + w.dmg / 3 + (a ? a.dt * 0.6 + a.dr * 10 : 0) + ((n.bodyFitness | 0) - 100) / 20, force = ask('forceOf', s, i);
   const v = Math.max(1, look) + (Math.max(discLevel(s, i, D.MELEE), discLevel(s, i, D.TIR)) / 4 + (n.level | 0)) * (0.4 + 0.6 * seen) + (force ? (force - 40) / 10 : 0);

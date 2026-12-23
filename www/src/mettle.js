@@ -12,6 +12,7 @@ import { traitsOf } from './hero_traits.js';
 import { nerveOf, mightOf } from './judge.js';
 import { pastScars } from './wounds.js';
 import { isPredator, packSize } from './beast_mood.js';
+import { tameKind } from './fauna.js';
 import { beastPride, beastLove, HEART } from './beast_heart.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, Q = {};
@@ -59,7 +60,7 @@ function read(s, i, role, look = true) {
 // le combat en cours. Les siens à côté rassurent (judge.bandOf n'est pas rappelé ici : une lecture par être et par 5 minutes suffit).
 function threat(s, i, n, e, beast) {
   const x = n.gridX, y = n.gridY, me = n.bitFlags, mine = mightOf(s, i), side = me & FL.HOSTILE; let d = me & FL.COMBAT ? 0.35 : 0, who = -1, k = 0;
-  const wild = beast && !(e.tamed || e.follow || e.farm !== undefined || e.kind || e.boss), pred = beast && isPredator(n, e); // bête sauvage : l'homme ; proie : le prédateur
+  const wild = beast && !(e.tamed || e.follow || e.farm !== undefined || tameKind(e) || e.boss), pred = beast && isPredator(n, e); // bête sauvage : l'homme ; proie : le prédateur
   for (let j = 0; j < s.npcCount; j++) {
     if (j === i || Math.abs(s.dv.getInt16(j * 64 + 4, true) - x) > METTLE.near || Math.abs(s.dv.getInt16(j * 64 + 6, true) - y) > METTLE.near) continue; // la portée d'abord, l'être entier ensuite
     const q = getNpc(s, j, Q), f = q.bitFlags;

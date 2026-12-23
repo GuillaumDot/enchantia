@@ -7,6 +7,7 @@ import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, BEAST_TRAITS } from './data_gear.js';
 import { foes } from './relations.js';
 import { beastKind, isBoss } from './herd.js';
+import { faunaTraits } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, BT = Object.values(BEAST_TRAITS);
 export const TIERS = Object.freeze([
@@ -21,7 +22,7 @@ export function powerOf(s, i) {
   if (!(f & FL.BEAST) && (n.ageLife & 7) < 2) return 0;
   const e = s.ext[i] || {}, g = e.gear || {}; let dmg, dt;
   if (f & FL.BEAST) {
-    const k = beastKind(n, e), tr = BEAST_TRAITS[k] || (TAME[k] === undefined ? BT[n.beastVar % 5] : null), st = Math.min(2, n.stage | 0);
+    const k = beastKind(n, e), tr = faunaTraits(e) || BEAST_TRAITS[k] || (TAME[k] === undefined ? BT[n.beastVar % 5] : null), st = Math.min(2, n.stage | 0);
     dmg = tr ? tr.dmg[st] : TAME[k]; dt = tr ? tr.dt[st] : 0;
   } else {
     const w = WEAPON_MATRIX[g.weapon] || WEAPON_MATRIX.fists, a = ARMOR_MATRIX[g.armor], o = ARMOR_MATRIX[g.off];

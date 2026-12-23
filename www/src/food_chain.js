@@ -7,13 +7,14 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { setState, note, tally } from './causes.js';
-import { gameNear, stockNear, forage, grass } from './habitat.js';
+import { gameNear, stockNear, forage, herdRoom } from './habitat.js';
 import { slay, inView } from './cause_acts.js';
 import { huntSmall } from './small_life.js';
+import { FAUNA_MEAT } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, SUMMER = MATH_CAPS.DAYS_SUMMER, YEAR = SUMMER + MATH_CAPS.DAYS_WINTER;
 // Ce que vaut une proie, en points de faim pour qui la dévore (partagés entre les mangeurs). Un petit compte pour moitié.
-export const MEAT = Object.freeze({ stag: 480, boar: 400, cow: 800, pig: 400, sheep: 320, goat: 300, chicken: 50, horse: 800, chamois: 260, roe: 200, fox: 60, lynx: 150 });
+export const MEAT = Object.freeze({ ...FAUNA_MEAT, stag: 480, boar: 400, cow: 800, pig: 400, sheep: 320, goat: 300, chicken: 50, horse: 800 }); // la faune : sa fiche (fauna.js)
 // rate : faim par heure (+1 l'hiver) ; at : faim qui fait chasser ; reach / stock : portée (cases) du gibier / du bétail ;
 // odds + per x adultes : chances (%) ; desperate : faim qui fait descendre sur les fermes même quand il reste du gibier.
 export const HUNGER = Object.freeze({
@@ -63,7 +64,7 @@ export function stepFoodChain(s, I, R, hour) {
   const winter = s.season === 1, h = s.day * 24 + hour; let k = 0;
   for (const g of I.G.values()) {
     const r = R[g.id]; if (!r || !g.n) continue;
-    if (r.k === 'herd' && winter) { const b = Math.round(3 * (g.sp === 'boar' ? forage : grass)(s.seed, g.x, g.y)); for (const i of g.ids) setNpc(s, i, { hunger: Math.max(0, getNpc(s, i, N).hunger - b) }); continue; } // l'hiver : écorces, lichens, glands sous la neige
+    if (r.k === 'herd' && winter) { const b = Math.round(3 * herdRoom.pasture(s.seed, g.sp, g.x, g.y)); for (const i of g.ids) setNpc(s, i, { hunger: Math.max(0, getNpc(s, i, N).hunger - b) }); continue; } // l'hiver : écorces, lichens, glands sous la neige
     if (!(r.k === 'pack' || r.k === 'bear' || r.k === 'apex')) continue;
     const H = HUNGER[g.sp === 'eel' ? 'eel' : r.k];
     let rate = H.rate + (winter ? 1 : 0);

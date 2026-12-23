@@ -12,9 +12,10 @@ import { lawOf, nightNow, TOWNS_LAW, LAWC, lordOf } from './laws.js';
 import { watchNear } from './law_npc.js';
 import { beastKind } from './herd.js';
 import { inParty } from './relations.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
-export const WATCH = Object.freeze({ see: 6, grace: 200, game: Object.freeze({ stag: 1, boar: 1, chamois: 1, roe: 1 }) }); // 20 min de jeu pour rentrer
+export const WATCH = Object.freeze({ see: 6, grace: 200, game: Object.freeze({ stag: 1, boar: 1, ...Object.fromEntries(FAUNA_KINDS.filter((k) => FAUNA[k].game).map((k) => [k, 1])) }) }); // 20 min de jeu pour rentrer
 export const WARN_FR = Object.freeze(['Couvre-feu ! Rentre chez toi, ou va à l\'auberge.', 'Hé, toi ! C\'est le couvre-feu. Au logis, et vite.', 'Couvre-feu, ordre du {l} : personne dehors la nuit. Circule.']);
 const lord = (s, tn) => (lordOf(s, tn).k === 'king' ? 'roi' : 'maire'); // qui a proclamé, dans la bouche du garde
 const W = (s) => s._lw || (s._lw = { cw: null });
