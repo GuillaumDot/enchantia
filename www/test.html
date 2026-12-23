@@ -1286,6 +1286,19 @@ Object.assign(EXPORTS, {
   greet_peer: 'halfDay peerGreet',
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
+// >>> cartographes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('wild_spots', 'atlas', 'mapper', 'map_trade', 'survey', 'map_talk', 'cartographers', 'carto_links'); ALL.push('wild_spots', 'atlas', 'mapper', 'map_trade', 'survey', 'map_talk', 'cartographers', 'carto_links', 'map_ink');
+Object.assign(EXPORTS, {
+  wild_spots: 'WILD SPOT_FR spotsOf spotById spotNear spotName',
+  atlas: 'ATLAS atlasOf foundIx findOf firstOf spotSaid discover knowName rename atelierIn atelierOf atelierNear blanksOf worthOf learn drawnOn heroSees namePlaces',
+  mapper: 'CARTO seatMapper editionOf newEdition drawMap stockOf stepMappersDay report installMappers',
+  map_trade: 'MAPT isMap mapsOf sortOf mapWant handMap mapStall bestMap sellAlong stepMapTradeHour isMapper',
+  survey: 'SURVEY MAP_NAME huntersSee installSurvey',
+  map_talk: 'COMMIS heroFinds commisFor commisDone mapChoices mapChoose',
+  cartographers: 'mapHooks installCarto stepCarto',
+  carto_links: 'hookMaps loadCartoLinks',
+  map_ink: 'INK inkMap' });
+// <<< cartographes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -4892,8 +4905,8 @@ await test('Livres et écrits : lettres de chacun, gens de plume, textes tirés 
   // l'éclaireur part voir ce qu'il n'a jamais vu, marche case à case, note et revient
   A.nx = s.day; s.minute = 8 * 60; Ex.stepExplorers(s, 1); s.minute++; Ex.stepExplorers(s, 1); assert(A.st === 1 && A.tg.length >= 2 && s.ext[xi].go === 1, 'il part');
   const m0 = A.m, x0 = getNpc(s, xi).gridX; let g = 0; while (A.ti === 0 && g++ < 4000) { s.minute = 8 * 60 + (g % 600); Ex.stepExplorers(s, 1); }
-  assert(A.ti >= 1 && A.m !== m0 && getNpc(s, xi).gridX !== x0 && A.j.length >= 12, 'arrivé, lieu porté sur sa carte, journal tenu');
-  assert(Ex.explorerDocs(s, xi)[1].title === 'Carte de ' + Mp.idsOf(A.m).length + ' lieux' && /Où vas-tu/.test(IW.writeChoices(s, xi).list.map((c) => c.label).join()), 'sa carte grandit ; on lui demande où il va');
+  assert(A.ti >= 1 && (A.m !== m0 || (A.g || []).length === 1) && getNpc(s, xi).gridX !== x0 && A.j.length >= 12, 'arrivé, lieu porté sur sa carte, journal tenu');
+  assert(Ex.explorerDocs(s, xi)[1].title === 'Carte de ' + (Mp.idsOf(A.m).length + (A.g || []).length) + ' lieux' && /Où vas-tu/.test(IW.writeChoices(s, xi).list.map((c) => c.label).join()), 'sa carte grandit ; on lui demande où il va');
   // écrire soi-même : carte de ce qu'on sait, copie ; sans papier, rien
   me.lt = 90; me.inv.paper = 0; assert(!Wr.writeOwn(s, p, 'map').ok, 'sans papier');
   me.inv.paper = 3; me.inv.charcoal = 2; const wo = Wr.writeOwn(s, p, 'map'); assert(wo.ok && me.inv.paper === 2 && St.docOf(s, wo.key).a === p && St.docOf(s, wo.key).f[0] !== 0, 'ma carte');
@@ -4920,6 +4933,86 @@ await test('Livres et écrits : lettres de chacun, gens de plume, textes tirés 
   assert(GR.formOf('wr_map_3') === 'map' && GR.formOf('wr_grim_1') === 'book' && GR.formOf('wr_jrn_2') === 'book' && GR.formOf('wr_let_4') === 'scroll' && GR.formOf('paper') === 'scroll', 'forme : carte, livre, rouleau');
   assert(Ge.actGesture('doc', 'read_map')[0] === 'read_map' && Ge.actGesture('doc', 'read_scroll')[0] === 'read_scroll' && Ge.actGesture('doc', 'read')[0] === 'read', 'geste selon l\'objet');
   assert(/\{ idx: i \}, \{ t: 'cine_focus', k: 3, read: 1, hold: 1/.test(gr) && /\{ idx: T\.i \}, \{ t: 'cine_focus', k: 1/.test(gr) && /f-scroll/.test(rd) && /f-book/.test(rd) && /f-map/.test(rd) && /prefers-reduced-motion/.test(rd), 'plongée et ouverture animée');
+});
+// --- Cartographes : lieux sauvages, ateliers, commerce des cartes (atlas.js, mapper.js, map_trade.js, survey.js, map_talk.js) ---
+const cartoWorld = async (seed = 7) => {
+  const X = {}; for (const m of ['wild_spots', 'atlas', 'mapper', 'map_trade', 'survey', 'map_talk', 'cartographers', 'carto_links', 'wr_store', 'wr_text', 'wr_maps', 'wr_tale', 'explorers', 'scribes', 'livelihood', 'mind_goals', 'quests', 'quest_data', 'settlement', 'writings']) X[m] = M[m] || await import(SRC + m + '.js');
+  const Core = await import(SRC + 'sim_core.js'), s = createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); Core.populateWorld(s, { name: 'Veilleur' }); Core.installSim(s);
+  return Object.assign(X, { s, p: s.playerIdx, A: X.atlas.atlasOf(s), Core });
+};
+await test('Cartographes : quatre ateliers, des lieux que nul ne connaît, qui les trouve les nomme, les nouvelles éditions les montrent', async () => {
+  const { s, p, A, wild_spots: W, atlas: At, mapper: Ma, wr_store: St, wr_text: Tx, wr_maps: Mp, livelihood: Lv, scribes: Sc, settlement: Se } = await cartoWorld(), bad = (t) => /undefined|NaN|\[object|null| de [aeiou]/i.test(t);
+  // les ateliers : un homme du bourg, instruit, qui n'est ni roulier, ni soldat, ni éclaireur ; son étal est garni le premier jour
+  assert(A.c.length === 4 && A.c.every((c) => c.i >= 0 && Lv.tradeOf(s, c.i) === 'mapper' && s.ext[c.i].town === c.t && s.ext[c.i].cart === undefined && !s.ext[c.i].av), 'un cartographe par bourg marchand');
+  assert(A.c.every((c) => [0, 1, 2].every((ty) => Ma.stockOf(s, c, ty) > 0) && Sc.penOf(s, c.i).k === 'mapper'), 'trois sortes de cartes à l\'étal');
+  // les lieux : loin d'être tous connus, chacun avec un nom possible, jamais deux noms pareils
+  const L = W.spotsOf(s); assert(L.length > 40 && A.d.length < L.length / 4 && L.every((q) => W.spotById(s, q.id) === q), `lieux ${L.length}, connus ${A.d.length}`);
+  for (const q of L) { const n = W.spotName(q, 3); assert(n && !/undefined/.test(n + W.spotName.un(q) + W.spotName.call(n)), 'nom : ' + n); }
+  assert(/appelées les/.test(W.spotName.call('les Ruines Noires')) && /appelée la/.test(W.spotName.call('la Clairière Bleue')) && /appelé l'Étang/.test(W.spotName.call('l\'Étang Vert')), 'accords');
+  const c = A.c[0], T = Se.SETTLEMENTS.find((t) => t.id === c.t), who = s.ext.findIndex((e, i) => e && i !== p && i !== c.i && e.town === c.t && !e.mp && !e.av && getNpc(s, i).bitFlags & FL.ALIVE), B = At.blanksOf(s, c, T.x, T.y).slice(0, 6), e = s.ext[who];
+  assert(B.length === 6 && B.every((q, j) => !j || Math.hypot(q.x - T.x, q.y - T.y) >= Math.hypot(B[j - 1].x - T.x, B[j - 1].y - T.y)), 'les blancs du livre, du plus proche au plus lointain');
+  // découvrir : le premier nomme, le second apprend ; la nouvelle se paie, une fois, sans créer un cuivre
+  const f0 = At.discover(s, who, B[0].id), f1 = At.discover(s, c.i, B[0].id); assert(f0.fresh && !f1.fresh && f0.x === f1.x && At.findOf(s, f0.x).who === who && At.discover(s, who, -5) === null, 'le premier au monde'); delete s.ext[c.i].fd;
+  for (const q of B.slice(1)) At.discover(s, who, q.id); const nm = A.d.map((r, x) => At.findOf(s, x).name); assert(new Set(nm).size === nm.length && !nm.some(bad), 'jamais deux fois le même nom : ' + nm);
+  const eco = s.w.eco.t[c.t], sum = () => getNpc(s, who).copper + getNpc(s, c.i).copper + eco.c, m0 = sum(), c0 = getNpc(s, who).copper, n0 = c.b.length, w0 = At.worthOf(s, f0.x), r = Ma.report(s, who, c);
+  assert(r && r.n === 6 && c.b.length === n0 + 6 && r.paid > 0 && getNpc(s, who).copper === c0 + r.paid && Math.abs(sum() - m0) < 1e-6 && !e.fd && !Ma.report(s, who, c, [f0.x]), 'payé une fois : ' + JSON.stringify(r)); assert(w0 === At.ATLAS.fresh && At.worthOf(s, f0.x) === At.ATLAS.known, 'une nouvelle déjà connue vaut moins');
+  // l'édition : les cartes vendues gardent leur âge, la neuve montre les lieux ajoutés, les invendues se corrigent
+  const old = St.docOf(s, `wr_map_${c.ed[2]}`), seen0 = At.drawnOn(s, old).length, t0 = Tx.compose(s, old), k0 = Ma.stockOf(s, c, 2), me = s.ext[p]; St.giveDoc(s, old, p); const no = Ma.newEdition(s, c), neu = St.docOf(s, `wr_map_${c.ed[2]}`), t1 = Tx.compose(s, neu);
+  assert(no === 2 && neu !== old && At.drawnOn(s, neu).length === seen0 + 6 && At.drawnOn(s, old).length === seen0 && Ma.stockOf(s, c, 2) === k0 && me.inv[St.keyOf(old)] === 1, 'deuxième édition');
+  assert(![t0, t1].some((t) => bad([t.title, ...t.lines, t.sign].join(' '))) && t0.title !== t1.title && At.drawnOn(s, St.docOf(s, `wr_map_${c.ed[1]}`) || { x: [0, 9, 1, 2] }).length === 0, `${t0.title} / ${t1.title} ; la Carte des routes ne montre pas les bois`);
+  const v = Mp.mapView(s, neu).places.filter((w) => w.w !== undefined); assert(v.length === At.drawnOn(s, neu).length && !bad(v.map((w) => w.name).join()), 'la feuille montre les lieux sauvages');
+  // il dessine avec du papier et du fusain, sinon rien ; mort, un autre reprend la table après le deuil, avec le livre
+  const em = s.ext[c.i]; em.inv.paper = 0; assert(Ma.drawMap(s, c, 0) === '', 'sans papier, pas de carte'); em.inv.paper = 4; em.inv.charcoal = 2; const kk = Ma.drawMap(s, c, 0); assert(kk && em.inv.paper === 2 && em.inv.charcoal === 1 && em.inv[kk] >= 1, 'deux feuilles pour la grande');
+  const dead = c.i, bk = c.b.length; setNpc(s, dead, { bitFlags: getNpc(s, dead).bitFlags & ~FL.ALIVE }); Ma.stepMappersDay(s); assert(c.i === -1, 'atelier vide'); s.day += Ma.CARTO.seat; Ma.stepMappersDay(s); assert(c.i >= 0 && c.i !== dead && c.b.length === bk && Lv.tradeOf(s, c.i) === 'mapper', 'un autre prend la plume');
+});
+await test('Cartes : chacun la sienne, vendues entre habitants, l\'éclaireur les porte au loin, le curieux part dans les blancs', async () => {
+  const X = await cartoWorld(), { s, p, A, atlas: At, mapper: Ma, map_trade: Mt, wr_store: St, explorers: Ex, survey: Su, mind_goals: Mg, livelihood: Lv, cartographers: Ca, carto_links: Cl, wild_spots: W } = X, c = A.c[0], N1 = {};
+  const [k0, k1, k2] = [0, 1, 2].map((ty) => `wr_map_${c.ed[ty]}`), of = (k) => s.ext.findIndex((e, i) => e && i !== p && e.town === c.t && Lv.tradeOf(s, i) === k && getNpc(s, i, N1).bitFlags & FL.ALIVE);
+  const mer = of('merchant'), inn = of('innkeeper'); assert(mer >= 0 && inn >= 0, 'marchand et aubergiste'); for (const i of [mer, inn]) { s.ext[i].lt = 90; setNpc(s, i, { copper: 80 }); }
+  // qui veut quoi : l'aubergiste les routes, pas les bois ; celui qui l'a déjà n'en veut plus ; une édition plus neuve le retente
+  assert(Mt.mapWant(s, inn, k1) >= Mt.MAPT.min && Mt.mapWant(s, inn, k2) < Mt.MAPT.min && Mt.mapWant(s, c.i, k0) === 0 && Mt.mapWant(s, p, k0) === 0, 'envies');
+  const bm = Mt.bestMap(s, inn, c.t); assert(bm && bm.j === c.i && bm.key === k1 && !Mt.bestMap(s, inn, c.t, 1, () => false), 'la meilleure affaire du bourg');
+  const cash = getNpc(s, inn).copper + getNpc(s, c.i).copper, st0 = Ma.stockOf(s, c, 1), paid = Mt.handMap(s, c.i, inn, k1); assert(paid > 0 && s.ext[inn].inv[k1] === 1 && Ma.stockOf(s, c, 1) === st0 - 1 && getNpc(s, inn).copper + getNpc(s, c.i).copper === cash && s.events.some((e) => e.t === 'npc_trade' && e.item === k1 && e.idx === c.i), 'vendue, payée');
+  assert(Mt.mapWant(s, inn, k1) === 0 && Mt.mapStall(s, inn).includes(k1) && Mt.handMap(s, c.i, inn, 'wr_map_99999') === 0, 'une lui suffit, il la revend aux voyageurs');
+  for (const q of At.blanksOf(s, c, 0, 0).slice(-8)) At.learn(s, c, At.discover(s, p, q.id).x); Ma.newEdition(s, c); s.ext[c.i].inv.paper = 9; s.ext[c.i].inv.charcoal = 9; const n1 = Ma.drawMap(s, c, 1); s.ext[inn].inv[n1] = 1; delete s.ext[inn].inv[n1];
+  assert(Mt.handMap(s, c.i, mer, n1, Mt.MAPT.gross) > 0 && Mt.mapStall(s, mer).includes(n1), 'le marchand la met à son étal'); s.ext[c.i].inv[n1] = 1; setNpc(s, inn, { copper: 80 }); assert(Mt.handMap(s, c.i, inn, n1) > 0 && !s.ext[inn].inv[k1], 'la neuve chasse la vieille');
+  // l'éclaireur : payé à l'atelier, il prend des copies en gros et les revend dans un autre bourg
+  const E = s.w.av[0], xi = E.i; setNpc(s, xi, { copper: 90 }); s.ext[c.i].inv[k0] = 0; delete s.ext[c.i].inv[k0]; for (const ty of [0, 1, 2]) { s.ext[c.i].inv.paper = 9; s.ext[c.i].inv.charcoal = 9; Ma.drawMap(s, c, ty); Ma.drawMap(s, c, ty); }
+  assert(Mt.sellAlong.report(s, xi, c) > 0 && Mt.mapsOf(s, xi).length <= Mt.MAPT.carry, 'cartes confiées'); const far = A.c[1].t; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].town === far && i !== p) setNpc(s, i, { copper: 60 }); const had = Mt.mapsOf(s, xi).length; assert(Mt.sellAlong(s, xi, far) > 0 && Mt.mapsOf(s, xi).length < had, 'vendues au loin');
+  // il part vers un blanc, touche au but même si la dernière case est prise, le relève et le raconte à l'atelier
+  const b = At.blanksOf(s, c, getNpc(s, xi).gridX, getNpc(s, xi).gridY)[0], wall = s.blocked; E.st = 1; E.n++; E.tg = [b.id, Ex.AV.desk, E.h]; E.ti = 0; E.k = 0; E.b = 0; const me = getNpc(s, xi); E.sx = me.gridX; E.sy = me.gridY; delete E.w; const hp = getNpc(s, p), hx = hp.gridX, hy = hp.gridY; setNpc(s, p, { gridX: b.x + 6, gridY: b.y });
+  s.blocked = (x, y, ...r) => Math.max(Math.abs(x - b.x), Math.abs(y - b.y)) <= b.r + 2 || wall(x, y, ...r); let g = 0; while (E.ti === 0 && g++ < 3000) { s.minute = 480 + (g % 600); Ex.stepExplorers(s, 1); } s.blocked = wall; setNpc(s, p, { gridX: hx, gridY: hy });
+  assert(E.ti === 1 && At.foundIx(s, b.id) >= 0 && E.g.includes(At.foundIx(s, b.id)), 'arrivé malgré le rocher, en ' + g + ' min'); const bk = c.b.length; delete E.w; g = 0; while (E.ti === 1 && g++ < 3000) { s.minute = 480 + (g % 600); Ex.stepExplorers(s, 1); if (E.w > s.day * 1440 + s.minute + 60) delete E.w; } assert(E.ti === 2 && c.b.length > bk, 'raconté à l\'atelier');
+  // le curieux part de lui-même ; revenu, il porte la nouvelle ; lassé d'un atelier hors d'atteinte, il oublie
+  const G = Su.installSurvey.goals, W1 = { curious: 0.9, brave: 0.9, sloth: 0, greed: 0.5, role: 'farmer' }, pa = of('peasant'); s.weather = 0; setNpc(s, pa, { hunger: 20, hp: getNpc(s, pa).maxHp }); let go = null; for (let d = 0; d < 12 && !go; d++) { s.day++; s.minute = 8 * 60; go = G.surveyGoal(s, pa, 'wander', W1); }
+  assert(go && go.k === 'survey' && go.S[1].k === 'mapsee' && At.foundIx(s, go.S[1].id) < 0 | !c.b.includes(At.foundIx(s, go.S[1].id)) && !G.surveyGoal(s, pa, 'wander', { ...W1, curious: 0.2 }) && !G.surveyGoal(s, pa, 'guard', W1), 'il part voir');
+  const spot = At.blanksOf(s, c, 0, 0).find((q) => At.foundIx(s, q.id) < 0); At.discover(s, pa, spot.id); s.minute = 9 * 60; let tries = 0; while (s.ext[pa].fd && tries < 12) { const o = G.newsGoal(s, pa, 'wander'); if (o) { assert(o.k === 'maprep' && o.S[0].to >= 0, 'il porte la nouvelle'); tries++; Mg.chooseGoal.mem(s, pa).nw = s.day; } s.day++; } assert(tries === Su.SURVEY.tries && !s.ext[pa].fd, 'il se lasse après ' + tries);
+  // crochets des étals et du troc : posés une fois, seulement si la liste est là
+  const mod = { wantsOf: Object.assign(() => 0, { more: [] }), spareOf: () => 0 }; assert(Cl.hookMaps(Ca.mapHooks, 'barter_need', mod) === 1 && Cl.hookMaps(Ca.mapHooks, 'barter_need', mod) === 0 && mod.wantsOf.more.length === 1, 'crochets');
+  assert(Ca.mapHooks.spareOf(s, c.i).length && Ca.mapHooks.wordsOf(n1).length === 5 && Ca.mapHooks.wordsOf('bread') === null && Ca.mapHooks.whyNot(s, inn, 'bread') === undefined && Ca.mapHooks.whyNot(s, inn, n1) === 'have', 'ce que les étals en disent');
+});
+await test('Cartographe et héros : voir, acheter, vendre une carte, rapporter un lieu, le nommer, partir dans un blanc ; tout se sauve', async () => {
+  const { s, p, A, atlas: At, mapper: Ma, map_trade: Mt, map_talk: Tk, wr_store: St, cartographers: Ca, quests: Qu, settlement: Se, explorers: Ex, writings: Wr } = await cartoWorld(), c = A.c[0], me = s.ext[p], T = Se.SETTLEMENTS.find((t) => t.id === c.t), IW = await import(SRC + 'interact_write.js');
+  const has = (k, m) => Tk.mapChoices(s, c.i, m).list.find((o) => o.k.startsWith(k)), pick = (k) => { const r = IW.writeChoose(s, c.i, k); assert(r && r.text && !/undefined|NaN|\[object/.test(r.text), k + ' : ' + (r && r.text)); return r; }; s.minute = 600; me.lt = 200; setNpc(s, p, { copper: 100 });
+  assert(IW.writeChoices(s, c.i).list.some((o) => o.k === 'mp:maps') && has('mp:job') && has('mp:land') && !has('mp:find') && !has('mp:sell'), 'racine du dialogue');
+  // acheter : l'argent et la feuille changent de main ; sans le sou, rien
+  assert(pick('mp:maps').mode === 'mp_maps', 'ses cartes'); const o = has('mp:buy', 'mp_maps'), key = o.k.slice(7), n0 = Ma.stockOf(s, c, [0, 1, 2].find((ty) => key === `wr_map_${c.ed[ty]}`)), cash = getNpc(s, p).copper + getNpc(s, c.i).copper; pick('mp:see:' + key); pick(o.k);
+  assert(me.inv[key] === 1 && getNpc(s, p).copper < 100 && getNpc(s, p).copper + getNpc(s, c.i).copper === cash && (s.ext[c.i].inv[key] | 0) === n0 - 1 && s.events.some((e) => e.t === 'hand' && e.key === key), 'achetée'); setNpc(s, p, { copper: 0 }); const o2 = has('mp:buy', 'mp_maps'); assert(o2.off, 'grisée sans le sou'); pick(o2.k); assert(getNpc(s, p).copper === 0, 'pas de crédit');
+  // la revendre à un marchand
+  const mer = s.ext.findIndex((e, i) => e && i !== p && e.town === c.t && getNpc(s, i).bitFlags & FL.ALIVE && Mt.mapWant(s, i, key) >= Mt.MAPT.min); setNpc(s, mer, { copper: 90 }); const sl = Tk.mapChoices(s, mer, 'mp_sell').list[0]; assert(sl.k === 'mp:off:' + key, 'il la prend'); Tk.mapChoose(s, mer, sl.k); assert(!me.inv[key] && getNpc(s, p).copper > 0 && s.ext[mer].inv[key] === 1, 'vendue');
+  // passer près d'un lieu inconnu : annonce ; le rapporter : payé, puis nommé de sa main
+  const b = At.blanksOf(s, c, T.x, T.y).find((q) => !q.name && At.foundIx(s, q.id) < 0); setNpc(s, p, { gridX: b.x, gridY: b.y }); s.qnews = []; s.minute = 601; assert(Ca.stepCarto(s, 1) === 1 && Ca.stepCarto(s, 1) === 0 && /^Découverte : /.test(s.qnews[0]) && A.h.length === 1, 'découverte annoncée une fois : ' + s.qnews);
+  const x = A.h[0], g0 = getNpc(s, p).copper; assert(has('mp:find'), 'il manque à ta carte'); const rf = pick('mp:find'); assert(rf.mode === 'mp_name' && getNpc(s, p).copper > g0 && c.b.includes(x), 'payé : ' + rf.text);
+  const nm = Tk.mapChoices(s, c.i, 'mp_name'); assert(nm.only && nm.list.length >= 3 && nm.list.some((q) => /Veilleur/.test(q.label)), 'trois noms : ' + nm.list.map((q) => q.label)); pick(nm.list.find((q) => /Veilleur/.test(q.label)).k); assert(/Veilleur/.test(At.findOf(s, x).name) && !has('mp:find') && !has('mp:name'), 'il porte ton nom');
+  const kn = []; kn.push({ kind: 'feat', x: b.x, y: b.y, name: '?' }); At.namePlaces(s, kn); assert(/Veilleur/.test(kn[0].name), 'sur la Carte au Fusain'); assert(/autant que mon livre/.test(pick('mp:land').text), 'son livre est encore vide'); for (const b2 of At.blanksOf(s, c, T.x, T.y).slice(0, 2)) At.learn(s, c, At.discover(s, c.i, b2.id).x); const pn = s.pins.length, l1 = pick('mp:land').text, l2 = pick('mp:land').text; assert(s.pins.length === pn + 1 && /reste est sur mes cartes/.test(l2), `un curieux par jour : ${pn} ${s.pins.length} ${l1} / ${l2}`);
+  // commande : un blanc à remplir, suivi comme une quête, payé et versé au livre
+  setNpc(s, p, { gridX: getNpc(s, c.i).gridX, gridY: getNpc(s, c.i).gridY + 1 }); pick('mp:job'); const q = Qu.questLog(s).find((k) => k.mp); assert(q && q.reward >= Tk.COMMIS.pay && At.foundIx(s, q.mp) < 0 | !c.b.includes(At.foundIx(s, q.mp)) && /Je t'attends/.test(pick('mp:job').text), 'commande'); setNpc(s, p, { gridX: q.x, gridY: q.y }); Ca.stepCarto(s, 1); assert(!has('mp:find'), 'ce lieu-là se paie à la remise');
+  q.done = true; q.end = s.day; assert(Tk.commisDone(s, { idx: c.i }) && c.b.includes(At.foundIx(s, q.mp)) && !Tk.commisDone(s, { idx: c.i }), 'au livre, une fois');
+  // sa propre carte montre ce qu'il a vu ; sauvegarde et relecture à l'identique
+  me.inv.paper = 4; me.inv.charcoal = 3; const w = Wr.writeOwn(s, p, 'map'); assert(w.ok && At.drawnOn(s, St.docOf(s, w.key)).length >= 2, 'ma carte');
+  const sv = await M.save.saveLocalTlv(s), r = await M.save.loadLocalTlv(sv.bytes); assert(JSON.stringify(r.w.at) === JSON.stringify(s.w.at) && r.ext[c.i].mp === 1 && JSON.stringify(r.w.wr) === JSON.stringify(s.w.wr), 'sauvegarde'); Ca.installCarto(r); assert(At.atlasOf(r).c.length === 4 && At.findOf(r, x).name === At.findOf(s, x).name, 'rien de refait à la relecture');
+  // une partie d'avant les cartographes : ils s'installent à l'ouverture
+  delete r.w.at; r.ext.forEach((e) => { if (e) delete e.mp; }); Ca.installCarto(r); assert(At.atlasOf(r).c.length === 4 && At.atlasOf(r).c.every((k) => k.i >= 0), 'vieille partie');
 });
 // <<< tests écrits
 // >>> tests parole des PNJ

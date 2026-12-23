@@ -60,6 +60,8 @@ function jrn(s, r) {
     else if (c === 2) lines.push(`J${d} — Camp de brigands ${whereFr(x, y)} : ${n} hommes au moins. Je ne m'en suis pas approché.`);
     else if (c === 3) lines.push(`J${d} — Chasseurs campés ${whereFr(x, y)}, braves gens.`);
     else if (c === 4) lines.push(`J${d} — Visité ${placeName(p)}. ${p === 106 ? 'Des pierres mortes et un silence qui pèse.' : 'Rien à craindre de jour.'}`);
+    else if (c === 6 && map.find) { const w = map.find(s, p); if (w) lines.push(`J${d} — ${n ? 'Découvert' : 'Vu'} ${w.said}.${n ? ` Je l'ai porté sur ma carte : ${w.name}.` : ` On l'appelle ${w.name}.`}`); }
+    else if (c === 7) lines.push(`J${d} — Parti ${p >= 0 ? 'pour ' + placeName(p) : 'vers un blanc de la carte, ' + whereFr(x, y)}.`);
     else if (c === 5) lines.push(`J${d} — De retour ${aP(p)}. Les jambes en bois, la tête pleine.`);
   }
   if (!lines.length) lines.push('Les pages sont blanches : le voyage commence à peine.');
@@ -84,13 +86,16 @@ const abc = (s, r) => ({ title: 'Abécédaire', sign: r.n + (r.r ? ', ' + r.r : 
   'Qui sait lire ne se fait pas voler au marché.', 'Recopie chaque ligne trois fois, puis lis-la à voix haute.'] });
 
 function map(s, r) {
-  const names = [], f = r.f; for (let b = 0; b < MAP_IDS.length; b++) if ((f[0] >>> b) & 1) names.push(placeName(MAP_IDS[b]));
+  const names = [], f = r.f, W = map.wild ? map.wild(s, r) : []; for (let b = 0; b < MAP_IDS.length; b++) if ((f[0] >>> b) & 1) names.push(placeName(MAP_IDS[b]));
   const dangers = (f.length - 1) / 3 | 0, q = r.q | 0;
-  return { title: 'Carte', sign: r.n + (r.r ? ', ' + r.r : ''), lines: [names.length ? `Lieux portés : ${names.join(', ')}.` : 'Une feuille presque blanche.',
+  return { title: r.x ? `${docOf.maps[r.x[2]]}, ${r.x[3] === 1 ? 'première' : r.x[3] + 'ᵉ'} édition` : 'Carte', sign: r.n + (r.r ? ', ' + r.r : ''), lines: [names.length ? `Lieux portés : ${names.join(', ')}.` : 'Une feuille presque blanche.',
+    ...(W.length ? [`Terres sauvages : ${W.slice(-8).map((w) => w.bare).join(', ')}${W.length > 8 ? ` et ${W.length - 8} autres` : ''}.`] : []),
     dangers ? `${dangers} endroit${dangers > 1 ? 's' : ''} marqué${dangers > 1 ? 's' : ''} d'une croix : danger.` : 'Aucune croix de danger.',
     ['Trait hésitant : les distances sont à prendre avec prudence.', 'Trait honnête, à quelques centaines de pas près.', 'Trait sûr, d\'une main qui a mesuré ses pas.', 'Trait de maître : chaque gué est à sa place.'][q] || ''] };
 }
 
+map.wild = null; map.find = null; // lieux sauvages d'une carte, d'un journal : atlas.js (posés par tale.link, pour ne pas boucler les imports)
 // Récits : texte d'un écrit de sorte chro, jrn, grim, rec, abc, map.
 export function tale(s, r) { const fn = { chro, jrn, grim, rec, abc, map }[r.k]; return fn ? fn(s, r) : { title: '', lines: ['Quelques mots effacés.'], sign: r.n || '' }; }
 tale.seed = docOf.hash;
+tale.link = (wild, find) => { map.wild = wild; map.find = find; };

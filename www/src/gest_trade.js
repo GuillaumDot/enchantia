@@ -11,7 +11,7 @@ export const TRADE_WORK = Object.freeze({ ...MJ_WORK,
   logger: ['chop', 'saw', 'stack_logs', 'carry_heavy'], miner: ['mine', 'pick_low', 'dig', 'carry_heavy'], hunter: ['skin_hide', 'fletch', 'sharpen', 'crouch'],
   groom: ['curry_horse', 'muck_out', 'pitch_hay', 'carry'], merchant: ['count_coins', 'weigh_goods', 'talk', 'arms_crossed'], innkeeper: ['wipe_mug', 'pour_ale', 'carry', 'sweep'],
   priest: ['pray', 'bless', 'read', 'talk'], herbalist: ['grind_mortar', 'gather', 'hang_herbs', 'stir'], mage: ['trace_rune', 'read', 'meditate', 'think'],
-  watch: ['guard', 'hands_behind', 'hand_on_hilt', 'arms_crossed'], scout: ['hands_hips', 'guard', 'read_map', 'hand_on_hilt'], soldier: ['drill', 'guard', 'hand_on_hilt', 'sharpen'],
+  watch: ['guard', 'hands_behind', 'hand_on_hilt', 'arms_crossed'], scout: ['hands_hips', 'guard', 'read_map', 'hand_on_hilt'], mapper: ['write_desk', 'read_map', 'think', 'write_desk'], soldier: ['drill', 'guard', 'hand_on_hilt', 'sharpen'],
   home: ['sweep', 'knead', 'wash', 'stir', 'beat_rug', 'spin_wool'], beggar: ['beg', 'rattle_cup'], child: ['gather', 'carry', 'sweep', 'sow'],
   mayor: ['read_scroll', 'talk', 'hands_behind', 'arms_crossed'], court: ['hands_behind', 'read_scroll', 'think', 'arms_crossed'] // le maire au panneau (mayor.js) ; la cour (royals.js : chacun ses gestes, ROLE_WORK)
 });

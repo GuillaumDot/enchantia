@@ -14,6 +14,7 @@ import { KINDS, wrOf, docOf, writeDoc, copyDoc, giveDoc, gcDocs, burnDocs } from
 import { compose } from './wr_text.js';
 import { applyMap, heroMapFacts } from './wr_maps.js';
 import { docsOf, penOf, pensIn, stepScribesDay } from './scribes.js';
+import { atlasOf } from './atlas.js';
 import { populateExplorers, stepExplorers, explorerDocs } from './explorers.js';
 export { literacy } from './letters.js';
 
@@ -97,7 +98,7 @@ export function writeOwn(s, i, what, key) {
   const c = canWrite(s, i, what, key); if (!c.ok) return c;
   const e = s.ext[i], q = literacy(s, i) >= 4 ? 2 : 1;
   for (const m in c.need) e.inv[m] -= c.need[m];
-  const r = what === 'copy' ? copyDoc(s, docOf(s, key), i, q) : writeDoc(s, 'map', i, heroMapFacts(s), { q, r: 'de sa main' });
+  const r = what === 'copy' ? copyDoc(s, docOf(s, key), i, q) : writeDoc(s, 'map', i, heroMapFacts(s), { q, r: 'de sa main', g: i === s.playerIdx ? atlasOf(s).h.slice(-12) : [] });
   if (!r) return { ok: false, why: 'Plus de place.' };
   gainLetters(s, i, LIT.write); s.events.push({ t: 'doc_written', idx: i, k: r.k, tick: s.tick });
   return { ok: true, key: giveDoc(s, r, i), r };

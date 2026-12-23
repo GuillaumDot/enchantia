@@ -10,12 +10,14 @@ import { place } from './wr_tale.js';
 import { docsOf, penOf, obtainDoc } from './scribes.js';
 import { explorerState } from './explorers.js';
 import { readDoc } from './writings.js';
+import { mapChoices, mapChoose } from './map_talk.js';
 
 const N = {}, P = {}, TEACH = { clerk: 1, scribe: 1, copyist: 1, chronicler: 1 }, PAPER = 3;
 const cut = (t, n = 24) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
 
 // Sujets ajoutés à la conversation. { only, list } : only = la liste remplace tout (mode propre à ce module).
 export function writeChoices(s, i, mode = 'root') {
+  const mp = mapChoices(s, i, mode); if (mp.only) return mp; // cartes, découvertes, commandes du cartographe (map_talk.js)
   const me = getNpc(s, s.playerIdx, P), docs = mode === 'root' || mode === 'w_docs' ? docsOf(s, i) : [], out = [];
   if (mode === 'w_docs') {
     for (const d of docs) {
@@ -25,7 +27,7 @@ export function writeChoices(s, i, mode = 'root') {
     out.push({ k: 'back', label: 'Merci.' });
     return { only: true, list: out };
   }
-  if (mode !== 'root') return { only: false, list: out };
+  if (mode !== 'root') return { only: false, list: out }; out.push(...mp.list);
   const n = getNpc(s, i, N); if ((n.ageLife & 7) < 3) return { only: false, list: out };
   const p = penOf(s, i), L = literacy(s, i), mine = literacy(s, s.playerIdx);
   if (p && p.k === 'explorer') { const st = explorerState(s, i); out.push({ k: 'w_trip', label: st && st.st ? 'Où vas-tu comme ça ?' : 'D\'où reviens-tu ?' }); }
@@ -38,12 +40,13 @@ export function writeChoices(s, i, mode = 'root') {
 
 // Exécute un sujet d'écrits ; null si k n'en est pas un.
 export function writeChoose(s, i, k) {
+  if (k.startsWith('mp:')) return mapChoose(s, i, k);
   if (!k.startsWith('w_')) return null;
   const n = getNpc(s, i, N), me = getNpc(s, s.playerIdx, P), e = s.ext[i], hero = s.ext[s.playerIdx];
   if (k === 'w_docs') { const p = penOf(s, i); return { text: p && p.k === 'explorer' ? 'Tout ce que j\'ai vu est là. Une copie se paie : le papier ne pousse pas sur les routes.' : 'Voilà ce que j\'ai écrit. Lis, si tu sais.', mode: 'w_docs' }; }
   if (k.startsWith('w_read:')) {
     const d = docsOf(s, i).find((x) => x.k === k.slice(7)); if (!d) return { text: 'Je n\'ai plus rien de tel.', mode: 'root' };
-    const r = { i: (n.entityId ^ s.day) | 0, k: d.k, a: i, n: authorName(s, i), d: s.day, t: d.t, f: d.f, q: d.q, v: d.v }, t = compose(s, r), lit = literacy(s, s.playerIdx);
+    const r = { i: (n.entityId ^ s.day) | 0, k: d.k, a: i, n: authorName(s, i), d: s.day, t: d.t, f: d.f, q: d.q, v: d.v, g: d.g }, t = compose(s, r), lit = literacy(s, s.playerIdx);
     const lines = [t.title, ...t.lines.slice(0, 5)].map((l, j) => garble(l, lit, j)).join('\n');
     return { text: lit ? lines : 'Des lignes serrées, des signes que vous ne savez pas lire. ' + (literacy(s, i) >= 2 ? '« Tu veux que je te le lise ? Achète-le d\'abord. »' : ''), mode: 'w_docs' };
   }
@@ -70,7 +73,7 @@ export function writeChoose(s, i, k) {
   }
   if (k === 'w_trip') {
     const st = explorerState(s, i); if (!st) return { text: 'Je vais où mes pieds me portent.' };
-    if (st.st) return { text: `Je pars voir ${place(st.to)}. Ce qu'on n'a jamais vu, on ne le met pas sur une carte.` };
+    if (st.st) return { text: `Je pars voir ${st.say || place(st.to)}. Ce qu'on n'a jamais vu, on ne le met pas sur une carte.` };
     const d = docsOf(s, i).find((x) => x.k === 'jrn'), r = d && { i: n.entityId | 0, k: 'jrn', a: i, n: '', d: s.day, t: d.t, f: [1, st.home, ...st.last] };
     const last = r ? compose(s, r).lines.slice(-1)[0] : '';
     return { text: st.trips ? `${last.replace(/^J\d+ — /, '')} Je repars dans ${Math.max(0, st.nx - s.day) || 'quelques'} jours. Une copie de ma carte, si tu veux.` : 'Je n\'ai encore couru que mon coin de pays. Bientôt, je pars.' };

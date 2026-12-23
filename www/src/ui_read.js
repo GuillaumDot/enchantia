@@ -5,7 +5,8 @@
 // parchemin. À l'ouverture la caméra plonge sur le héros qui lit (gfx_read.js) et la page jaillit de ses mains : le rouleau se déroule
 // entre ses deux bâtons, le livre s'ouvre, la carte se déplie pli par pli, puis l'encre apparaît ligne à ligne ; à la fermeture elle y retourne.
 import { KINDS, docOf, docsIn } from './wr_store.js';
-import { mapView, DANGER_FR } from './wr_maps.js';
+import { mapView } from './wr_maps.js';
+import { inkMap } from './map_ink.js';
 import { LIT_FR, literacy } from './letters.js';
 import { readDoc, canWrite, writeOwn } from './writings.js';
 import { hapticTap } from './native_bridge.js';
@@ -90,7 +91,7 @@ export function openReader(app, key) {
   const r = out.r, K = KINDS[r.k] || KINDS.let;
   show(U, app, key);
   head(U, app, out.title, `${docOf.fr(r)}, ${K.sup} · J${r.d}${r.c ? ' · copie' : ''} · vous : ${LIT_FR[out.lit]}`);
-  if (r.k === 'map') drawMap(ink(h('canvas', 'rd-map', U.pg), 0), mapView(s, r), out.lit);
+  if (r.k === 'map') inkMap(ink(h('canvas', 'rd-map', U.pg), 0), mapView(s, r), out.lit);
   out.lines.forEach((l, j) => ink(h('p', 'rd-ln', U.pg, l), j + 1));
   if (out.sign) h('div', 'rd-sign', U.pg, '— ' + out.sign);
   if (r.c) h('div', 'rd-copy', U.pg, `Copié de la main de ${r.c}.`);
@@ -119,23 +120,4 @@ export function openWriter(app) {
   return { lit };
 }
 
-// Tracé de la carte : cadre sur les lieux portés, routes, lieux, croix ; un illettré ne voit que des signes.
-function drawMap(cv, v, lit) {
-  const W = 520, H = 300; cv.width = W; cv.height = H; const g = cv.getContext && cv.getContext('2d'); if (!g) return;
-  const pts = [...v.places.map((p) => [p.x, p.y]), ...v.dangers.map((d) => [d.x, d.y])]; if (!pts.length) { g.fillStyle = '#5a3c1c'; g.font = 'italic 16px Georgia'; g.fillText('Une feuille presque blanche.', 150, 150); return; }
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  const span = Math.max(x1 - x0, (y1 - y0) * W / H, 60), sc = (W - 60) / span, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  const X = (x) => W / 2 + (x - cx) * sc, Y = (y) => H / 2 + (y - cy) * sc;
-  g.strokeStyle = '#7a5a30'; g.lineWidth = 1.5; g.setLineDash([5, 4]);
-  for (const rd of v.roads) { g.beginPath(); for (let j = 0; j + 1 < rd.length; j += 2) (j ? g.lineTo : g.moveTo).call(g, X(rd[j]), Y(rd[j + 1])); g.stroke(); }
-  g.setLineDash([]); g.font = '13px Georgia'; g.textAlign = 'center';
-  for (const p of v.places) {
-    const x = X(p.x), y = Y(p.y); g.fillStyle = '#3a2410'; g.beginPath();
-    if (p.town) g.arc(x, y, 5, 0, 7); else { g.moveTo(x, y - 6); g.lineTo(x + 5, y + 4); g.lineTo(x - 5, y + 4); }
-    g.fill(); g.fillText(lit ? p.name : '〰〰', x, y - 9);
-  }
-  g.strokeStyle = '#8a2a1a'; g.lineWidth = 2.5; g.fillStyle = '#8a2a1a'; g.font = 'italic 11px Georgia';
-  for (const d of v.dangers) { const x = X(d.x), y = Y(d.y); g.beginPath(); g.moveTo(x - 5, y - 5); g.lineTo(x + 5, y + 5); g.moveTo(x + 5, y - 5); g.lineTo(x - 5, y + 5); g.stroke(); if (lit) g.fillText(DANGER_FR[d.k] || 'Danger', x, y + 16); }
-  g.fillStyle = '#5a3c1c'; g.font = 'bold 12px Georgia'; g.fillText('N', W - 20, 20); g.beginPath(); g.moveTo(W - 20, 24); g.lineTo(W - 24, 36); g.lineTo(W - 16, 36); g.fill();
-}
 openReader.isOpen = (app) => !!(app.readUi && app.readUi.el && !app.readUi.el.hidden);

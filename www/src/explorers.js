@@ -1,21 +1,30 @@
 // www/src/explorers.js — Les aventuriers qui découvrent le monde et en dressent la carte (pur, 0 DOM/Three ; aléa = graine). Quelques
 // éclaireurs vivent dans les bourgs à auberge ; entre deux voyages ils dorment chez eux, puis repartent vers ce qu'ils n'ont jamais vu,
-// à pied, le jour, par les routes et les sentiers (wr_roads.js), à travers champs pour les ruines perdues. En chemin ils notent ce qui
+// à pied, le jour, par les routes et les sentiers (wr_roads.js), à travers champs pour les ruines perdues et les blancs de la carte (étangs,
+// clairières, cercles de pierres : atlas.js), qu'ils nomment et vendent au cartographe du bourg (mapper.js) avant de rentrer. En chemin ils notent ce qui
 // gîte près d'eux (wr_maps.densNear : meutes, ours, camps de brigands qu'ils regardent de loin) ; au retour, leur carte porte tout ce
 // qu'ils ont vu, de plus en plus juste à chaque voyage. Leur journal et leur carte se lisent, s'achètent en copie, se trouvent sur leur corps.
-// Mémoire : s.w.av = [{ i, e, h, m (lieux vus), dg [x, y, sorte…], j [jour, code, lieu, x, y, n…], tg (buts), ti, k, st, nx, q, n (voyages) }].
+// Mémoire : s.w.av = [{ i, e, h, m (lieux vus), dg [x, y, sorte…], j [jour, code, lieu, x, y, n…], tg (buts), ti, k, st, nx, q, n (voyages),
+// g [découvertes portées sur sa carte] }]. Un but : lieu-dit (moins de 900), atelier de cartographe (900 + rang), lieu sauvage (au-delà).
 import { MATH_CAPS } from './data_world.js';
 import { dispatchIntent, getNpc, setNpc, hash2D } from './state.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { worldOf, transientOf } from './climate.js';
-import { placeById } from './repute.js';
-import { MAP_IDS } from './wr_tale.js';
+import { placeById, placeName } from './repute.js';
+import { npcRole } from './npc_look.js';
+import { MAP_IDS, whereFr } from './wr_tale.js';
 import { densNear, bitOf, MAPQ } from './wr_maps.js';
 import { walkPath, aimOf, homeOf } from './wr_roads.js';
 import { writeDoc, giveDoc } from './wr_store.js';
+import { atlasOf, atelierNear, blanksOf, discover } from './atlas.js';
+import { spotById } from './wild_spots.js';
+import { report } from './mapper.js';
+import { sellAlong } from './map_trade.js';
+import { traitsOf } from './hero_traits.js';
+import { outfitNpc } from './outfit.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
-export const AV = Object.freeze({ homes: Object.freeze(['brumeval', 'saules', 'rochefer', 'havre', 'relais']), rest: 2, from: 6, to: 20, look: 14, notes: 8, stay: 45, far: 40, budget: 900 });
+export const AV = Object.freeze({ homes: Object.freeze(['brumeval', 'saules', 'rochefer', 'havre', 'relais']), rest: 2, from: 6, to: 20, look: 14, notes: 8, stay: 45, far: 40, budget: 900, wild: 2, desk: 900, near: 8, heir: 4 }); // wild : blancs par voyage ; near : il touche au but même si la dernière case est prise ; heir : jours avant qu'un autre prenne la route
 const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]];
 export const avOf = (s) => worldOf(s).av || (worldOf(s).av = []);
 const entry = (s, i) => avOf(s).find((A) => A.i === i) || null;
@@ -43,26 +52,35 @@ export function populateExplorers(s) {
   return L.length;
 }
 
-// Choix du voyage : ce qu'il n'a jamais vu, du plus proche au plus lointain, sans dépasser une longue journée de marche ; les repaires
-// de brigands se regardent de loin. S'il a tout vu, il refait le tour d'un lieu pour relever les tanières.
+const deskOf = (s, id) => (id >= AV.desk && id < 1000 ? atlasOf(s).c[id - AV.desk] : null);
+// Où est le but id : [x, y, à combien de cases on s'arrête], ou null.
+function goalAt(s, id) {
+  if (id >= 1000) { const p = spotById(s, id); return p && [p.x, p.y, p.r + 1]; }
+  const c = deskOf(s, id), w = c && c.i >= 0 && s.ext[c.i] && s.ext[c.i].work; if (c) return w ? [Math.round(w[0]), Math.round(w[1]), 1] : null;
+  const p = placeById(id), a = aimOf(id); return a && [a[0], a[1], p && p.kind === 'bandit' ? 14 : 2];
+}
+// Choix du voyage : ce qu'il n'a jamais vu et les blancs du livre de son cartographe (deux au plus, qu'aucun autre ne vise), du plus proche au
+// plus lointain, sans dépasser une longue journée de marche ; les repaires de brigands se regardent de loin. S'il a tout vu, il refait le tour
+// d'un lieu pour relever les tanières. Il passe à l'atelier avant de rentrer.
 function plan(s, A) {
-  const me = getNpc(s, A.i, N), out = []; let x = me.gridX, y = me.gridY, spent = 0;
-  const todo = MAP_IDS.filter((id) => !((A.m >>> MAP_IDS.indexOf(id)) & 1) && placeById(id));
+  const me = getNpc(s, A.i, N), out = [], H = placeById(A.h), c = H && atelierNear(s, H.x, H.y); let x = me.gridX, y = me.gridY, spent = 0, wild = 0;
+  const taken = new Set(avOf(s).flatMap((B) => (B !== A && B.st ? B.tg : []))), mine = new Set((A.g || []).map((k) => (atlasOf(s).d[k] || [])[0]));
+  const todo = MAP_IDS.filter((id) => !((A.m >>> MAP_IDS.indexOf(id)) & 1) && placeById(id)).concat(c ? blanksOf(s, c, x, y, AV.budget / 4).filter((p) => !taken.has(p.id) && !mine.has(p.id)).slice(0, 12).map((p) => p.id) : []);
+  const far = (id) => { const p = goalAt(s, id); return p ? Math.hypot(p[0] - x, p[1] - y) : 1e9; };
   while (out.length < 3 && todo.length) {
-    todo.sort((a, b) => Math.hypot(placeById(a).x - x, placeById(a).y - y) - Math.hypot(placeById(b).x - x, placeById(b).y - y));
-    const id = todo.shift(), p = placeById(id), d = Math.hypot(p.x - x, p.y - y) * 1.3;
+    todo.sort((a, b) => far(a) - far(b));
+    const id = todo.shift(), d = far(id) * 1.3; if (id >= 1000 && wild >= AV.wild) continue;
     if (spent + d > AV.budget && out.length) break;
-    out.push(id); spent += d; x = p.x; y = p.y;
+    if (id >= 1000) wild++; const p = goalAt(s, id); out.push(id); spent += d; x = p[0]; y = p[1];
   }
   if (!out.length) out.push(MAP_IDS[(hash2D(A.i, s.day, s.seed) >>> 0) % MAP_IDS.length]);
-  A.tg = [...out, A.h]; A.ti = 0; A.k = 0; A.st = 1; A.n++; A.sx = me.gridX; A.sy = me.gridY;
-  note(s, A, 2, out[0], 0, 0, 0);
+  A.tg = c ? [...out, AV.desk + atlasOf(s).c.indexOf(c), A.h] : [...out, A.h]; A.ti = 0; A.k = 0; A.st = 1; A.n++; A.sx = me.gridX; A.sy = me.gridY;
+  const p = goalAt(s, out[0]); note(s, A, 7, out[0] < AV.desk ? out[0] : -1, p ? p[0] : 0, p ? p[1] : 0, 0);
 }
 function leg(s, A) { // cases de l'étape en cours (mémoire de passage, recalculée au chargement)
   const T = transientOf(s), c = T.avp || (T.avp = new Map()), key = A.n * 64 + A.ti, hit = c.get(A.i);
   if (hit && hit.key === key) return hit.p;
-  const id = A.tg[A.ti], p = placeById(id), aim = aimOf(id);
-  const path = aim ? walkPath(A.sx | 0, A.sy | 0, aim[0], aim[1], p && p.kind === 'bandit' ? 14 : 2) : [];
+  const g = goalAt(s, A.tg[A.ti]), path = g ? walkPath(A.sx | 0, A.sy | 0, g[0], g[1], g[2]) : [];
   c.set(A.i, { key, p: path }); return path;
 }
 function note(s, A, code, p, x, y, n) { A.j.push(s.day, code, p, x, y, n); while (A.j.length > AV.notes * 6) A.j.splice(0, 6); }
@@ -70,7 +88,7 @@ function note(s, A, code, p, x, y, n) { A.j.push(s.day, code, p, x, y, n); while
 // Une minute de voyage (clk : 0 rien, 1 minute, 2 jour). Un pas par minute, de jour ; il attend qui lui barre la route près du héros.
 export function stepExplorers(s, clk) {
   if (!clk) return 0;
-  const L = avOf(s), hour = (s.minute / 60) | 0; let moved = 0;
+  const L = avOf(s), hour = (s.minute / 60) | 0; let moved = 0; if (clk === 2) heir(s);
   for (let a = L.length - 1; a >= 0; a--) {
     const A = L[a]; if (!alive(s, A)) { lost(s, A); L.splice(a, 1); continue; }
     const e = s.ext[A.i]; if (e.follow) { e.go = 0; continue; } // engagé par le héros : il voyage avec lui
@@ -85,6 +103,7 @@ export function stepExplorers(s, clk) {
     if ((near && s.blocked && s.blocked(x, y, A.i)) || (C && C.has(x * 4096 + y))) { // quelqu'un ou quelque chose sur la route : il attend, puis contourne (plus loin sur sa route)
       if ((A.b = (A.b | 0) + 1) < 6) continue;
       let j = A.k + 1; while (j < A.k + 8 && j * 2 < path.length && s.blocked(path[j * 2], path[j * 2 + 1], A.i)) j++;
+      if (path.length - A.k * 2 <= AV.near * 2) { A.b = 0; arrive(s, A); continue; } // le but est là, sa case est prise (rocher, tente, arbre) : il y est
       if (j * 2 >= path.length || j >= A.k + 8) continue;
       A.k = j; setNpc(s, A.i, { gridX: path[j * 2], gridY: path[j * 2 + 1] });
     } else setNpc(s, A.i, { gridX: x, gridY: y });
@@ -102,24 +121,45 @@ function look(s, A, x, y) { // ce qui gîte à portée de vue : noté une fois
   }
 }
 function arrive(s, A) {
-  const id = A.tg[A.ti], p = placeById(id), home = A.ti === A.tg.length - 1;
-  A.m = (A.m | bitOf(id)) >>> 0;
-  if (p && p.kind === 'bandit') { look(s, A, p.x, p.y); if (!A.dg.some((v, j) => j % 3 === 0 && Math.abs(v - p.x) < 6)) { A.dg.push(Math.round(p.x), Math.round(p.y), 9); note(s, A, 2, 0, Math.round(p.x), Math.round(p.y), 4); } }
-  else note(s, A, home ? 5 : id >= 100 ? 4 : 0, id, 0, 0, 0);
+  const id = A.tg[A.ti], p = id < AV.desk ? placeById(id) : null, home = A.ti === A.tg.length - 1, c = deskOf(s, id);
+  if (id >= 1000) { // un lieu sauvage : il le relève, et le nomme s'il est le premier
+    const f = discover(s, A.i, id); if (f) { const G = A.g || (A.g = []); if (!G.includes(f.x)) G.push(f.x); if (G.length > AV.notes * 2) G.shift(); note(s, A, 6, f.x, 0, 0, f.fresh ? 1 : 0); }
+  } else if (c) { c.m = (c.m | A.m) >>> 0; for (let j = 0; j + 2 < A.dg.length; j += 3) if (!c.dg.some((v, q) => q % 3 === 0 && Math.abs(v - A.dg[j]) + Math.abs(c.dg[q + 1] - A.dg[j + 1]) < 10)) c.dg.push(A.dg[j], A.dg[j + 1], A.dg[j + 2]); c.dg.splice(0, Math.max(0, c.dg.length - MAPQ.dangers * 6)); sellAlong.report(s, A.i, c, report(s, A.i, c)); } // à l'atelier : ses lieux, ses dangers, payés
+  else {
+    A.m = (A.m | bitOf(id)) >>> 0;
+    if (p && p.kind === 'bandit') { look(s, A, p.x, p.y); if (!A.dg.some((v, j) => j % 3 === 0 && Math.abs(v - p.x) < 6)) { A.dg.push(Math.round(p.x), Math.round(p.y), 9); note(s, A, 2, 0, Math.round(p.x), Math.round(p.y), 4); } }
+    else note(s, A, home ? 5 : id >= 100 ? 4 : 0, id, 0, 0, 0);
+    if (id < 100) sellAlong(s, A.i, id); // de passage dans un bourg : il y vend les cartes qu'on lui a confiées
+  }
   if (home) { A.st = 0; A.nx = s.day + AV.rest + ((hash2D(A.i, s.day, 9) >>> 0) % 3); if (A.n % 2 === 0 && A.q < 3) A.q++; s.ext[A.i].go = 0; return; }
-  const me = getNpc(s, A.i, N); A.ti++; A.k = 0; A.sx = me.gridX; A.sy = me.gridY; A.w = s.day * 1440 + s.minute + AV.stay;
+  const me = getNpc(s, A.i, N); A.ti++; A.k = 0; A.b = 0; A.sx = me.gridX; A.sy = me.gridY; A.w = s.day * 1440 + s.minute + AV.stay;
 }
 function lost(s, A) { // mort en route : journal et carte restent sur le corps si le héros est assez près pour le fouiller
   if (!(A.i >= 0 && A.i < s.npcCount) || getNpc(s, A.i, N).entityId !== A.e) return;
   const me = getNpc(s, A.i, N), hero = getNpc(s, s.playerIdx, P); if (Math.max(Math.abs(me.gridX - hero.gridX), Math.abs(me.gridY - hero.gridY)) > AV.far * 2) return;
-  for (const d of explorerDocs(s, A.i, A)) { const r = writeDoc(s, d.k, A.i, d.f, { t: d.t, r: 'cartographe', q: d.q }); if (r) giveDoc(s, r, A.i); }
+  for (const d of explorerDocs(s, A.i, A)) { const r = writeDoc(s, d.k, A.i, d.f, { t: d.t, r: 'éclaireur', q: d.q, g: d.g }); if (r) giveDoc(s, r, A.i); }
+}
+// Un éclaireur mort n'est pas remplacé le lendemain : un jour, un jeune du pays, curieux et sans attache, prend la route à son tour.
+function heir(s) {
+  const L = avOf(s), towns = AV.homes.map(homeOf).filter((t) => t && t.id < 100); if (L.length >= AV.homes.length || !towns.length || (hash2D(s.day, 0x5c0, s.seed) >>> 0) % AV.heir) return -1;
+  const t = towns.sort((a, b) => L.filter((A) => A.h === a.id).length - L.filter((A) => A.h === b.id).length || a.id - b.id)[0]; let best = -1, bw = 0;
+  for (let i = 0; i < s.npcCount; i++) {
+    const e = s.ext[i]; if (!e || e.town !== t.id || e.site !== undefined || e.follow || e.unit !== undefined || e.jt || e.mj || e.mp || e.av || e.atel || i === s.playerIdx || (e.children && e.children.length) || (e.age | 0) > 40) continue;
+    const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.BEAST | FL.HOSTILE | FL.EMPLOYEE | FL.PRISON) || (n.ageLife & 7) < 3 || !/^(farmer|hunter)$/.test(npcRole(n, e))) continue;
+    const k = traitsOf(s, i).temper.k, w = 10 + ((hash2D(i, 0x5c1, s.seed) >>> 0) % 10) + (k === 'curious' ? 20 : 0) + (k === 'dreamy' ? 8 : 0) - (e.spouse !== undefined ? 8 : 0); if (w > bw) { bw = w; best = i; }
+  }
+  if (best < 0) return -1;
+  const e = s.ext[best], n = getNpc(s, best, N); Object.assign(e, { job: 'scout', av: 1, inv: Object.assign(e.inv || {}, { paper: 3, charcoal: 2 }) }); if (s.rt) s.rt[best] = null; outfitNpc(s, best);
+  L.push({ i: best, e: n.entityId, h: t.id, m: bitOf(t.id), dg: [], j: [], tg: [], ti: 0, k: 0, st: 0, nx: s.day + 1, q: 0, n: 0 });
+  s.events.push({ t: 'scout_new', idx: best, town: t.id, tick: s.tick }); return best;
 }
 
 // Ce que l'éclaireur a écrit : son journal de route et sa carte.
 export function explorerDocs(s, i, A = entry(s, i)) {
   if (!A) return [];
   let b = 0; for (let v = A.m; v; v >>>= 1) b += v & 1;
-  return [{ k: 'jrn', f: [1, A.h, ...A.j], t: A.h, title: 'Journal de route', price: 8 }, { k: 'map', f: [A.m, ...A.dg], q: A.q, t: A.h, title: `Carte de ${b} lieux`, price: Math.max(2, Math.round(b * (1 + A.q) / 2)) }];
+  return [{ k: 'jrn', f: [1, A.h, ...A.j], t: A.h, title: 'Journal de route', price: 8 }, { k: 'map', f: [A.m, ...A.dg], g: (A.g || []).slice(), q: A.q, t: A.h, title: `Carte de ${b + (A.g || []).length} lieux`, price: Math.max(2, Math.round((b + (A.g || []).length) * (1 + A.q) / 2)) }];
 }
-// Où en est-il ? { st 0 chez lui / 1 en route, to (lieu visé), last [jour, code, lieu, x, y, n], trips }
-export function explorerState(s, i) { const A = entry(s, i); return A ? { st: A.st, to: A.st ? A.tg[A.ti] : -1, home: A.h, last: A.j.slice(-6), trips: A.n, q: A.q, nx: A.nx } : null; }
+// Où en est-il ? { st 0 chez lui / 1 en route, to (lieu visé), say (ce but en mots), last [jour, code, lieu, x, y, n], trips }
+function aimSay(s, id) { const c = deskOf(s, id), p = id >= 1000 && spotById(s, id); return c ? `le cartographe ${placeName.of(c.t)}` : p ? `ce qu'il y a ${whereFr(p.x, p.y)} : sur la carte, c'est un blanc` : placeName(id); }
+export function explorerState(s, i) { const A = entry(s, i); return A ? { say: A.st ? aimSay(s, A.tg[A.ti]) : '', st: A.st, to: A.st ? A.tg[A.ti] : -1, home: A.h, last: A.j.slice(-6), trips: A.n, q: A.q, nx: A.nx } : null; }
