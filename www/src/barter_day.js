@@ -12,7 +12,7 @@ import { tradeOf } from './livelihood.js';
 import { useItem } from './inventory.js';
 import { homeOf } from './water_home.js';
 import { pantryOf, MARKET } from './market_trip.js';
-import { TX } from './textile_jobs.js';
+import { TX } from './textile_jobs.js'; import { makeOf } from './zone_res.js'; import { zoneOfTown } from './zone_graph.js';
 import { shareOf, spareOf, wantsOf, worth, trader, isFood, FUEL, TOOL } from './barter_need.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
@@ -39,7 +39,7 @@ export function setAside(s, id, t) {
     const h = hash2D(i, 0xba, s.seed | 0) >>> 0; if ((h + s.day) % PART.every) continue;
     let k = '', n = 1;
     if (tr === 'smith') { k = Object.keys(lack).sort((a, b) => lack[b] - lack[a])[0] || ''; if (!k || t.g[GOODS.indexOf('tool')] < PART.tools + 1) continue; lack[k] = 0; } // l'outil dont le bourg manque
-    else { const M = MAKE[tr]; if (!M) continue; [k, n] = M[((h >>> 7) + Math.floor(s.day / PART.every)) % M.length]; }
+    else { const M = MAKE[tr]; if (!M) continue; [k, n] = makeOf(tr, zoneOfTown(id), M[((h >>> 7) + Math.floor(s.day / PART.every)) % M.length], (h >>> 9) + s.day); }
     const g = k === 'rod' ? 'plank' : good(k), z = GOODS.indexOf(g), u = (k === 'rod' ? 1 : unit(k)) * n, cost = gross(s, i, k, n);
     if (!g || left[z] < u + PART.spare || getNpc(s, i, N).copper - cost < PART.purse) continue; left[z] -= u;
     due.push([i, k, n, g, u, cost, id]); c++;

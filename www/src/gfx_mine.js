@@ -15,7 +15,7 @@ import { mineKit } from './gfx_mine_kit.js';
 import { stepMouths } from './gfx_mine_mouth.js';
 
 const P = {}, HW = 2.9, ROWS = [0, 0.7, 1.5, 2.3, 1], D4 = ugOf.dirs, K = ugOf.K, rnd = (a, b, c) => (hash2D(a, b, c) >>> 0) / 4294967296;
-const ROCK = { iron: [0.4, 0.33, 0.28], copper: [0.34, 0.36, 0.32], coal: [0.27, 0.27, 0.29], silver: [0.36, 0.37, 0.4], gold: [0.42, 0.37, 0.29], starsteel: [0.28, 0.31, 0.4] };
+const ROCK = { iron: [0.4, 0.33, 0.28], copper: [0.34, 0.36, 0.32], coal: [0.27, 0.27, 0.29], silver: [0.36, 0.37, 0.4], gold: [0.42, 0.37, 0.29], starsteel: [0.28, 0.31, 0.4], coke: [0.25, 0.25, 0.27], sulfur: [0.44, 0.41, 0.26], flint: [0.36, 0.35, 0.33], crystal: [0.36, 0.42, 0.45], orichalc: [0.44, 0.34, 0.28] };
 // Le relief de la roche en (x, z), m : le même pour le sol et la paroi, qui se rejoignent donc sans jour.
 const off = (x, z, y) => [(vnoise(x + y * 1.7, z, 1.3, 0x51) - 0.5) * 0.62, (vnoise(x, z + y * 1.7, 1.3, 0x52) - 0.5) * 0.62];
 

@@ -31,7 +31,9 @@ const GUARD_COST = [{}, { leather: 1 }, { ore_iron: 1 }, { ingot_iron: 1 }];
 export const COATS = Object.freeze([
   P('nu', 'Aucun', 'Métal nu', 1, { cost: {} }), P('huile', 'Huilée', 'Ne rouille pas, glisse hors du fourreau', 5, { acc: 2, cost: { fat: 1 } }),
   P('noirci', 'Noircie', 'Sans reflet : le coup n\'est pas vu venir', 10, { crit: 0.04, cost: { ore_coal: 1 } }), P('poix', 'Poissée', 'La résine mord et brûle la plaie', 15, { dmg: 0.08, cost: { resin: 1 } }),
-  P('argent', 'Argentée', 'L\'argent traverse le cuir des bêtes', 30, { pen: 0.1, cost: { ingot_silver: 1 } }), P('venin', 'Envenimée', 'Belladone : chaque entaille empoisonne', 20, { dmg: 0.1, crit: 0.03, rem: 10, cost: { nightshade: 2 } })
+  P('argent', 'Argentée', 'L\'argent traverse le cuir des bêtes', 30, { pen: 0.1, cost: { ingot_silver: 1 } }), P('venin', 'Envenimée', 'Belladone : chaque entaille empoisonne', 20, { dmg: 0.1, crit: 0.03, rem: 10, cost: { nightshade: 2 } }),
+  P('doree', 'Dorée', 'Filets d\'or : la main ne glisse pas, l\'œil suit la lame', 35, { acc: 4, dr: 0.02, cost: { ore_gold: 2 } }),
+  P('orichalque', 'Trempe d\'orichalque', 'Le métal des légendes : tranche, perce, ne s\'émousse pas', 65, { dmg: 0.14, acc: 3, pen: 0.1, crit: 0.05, cost: { ingot_orichalc: 1 } })
 ]);
 
 export const partKind = (key) => { const w = WEAPON_MATRIX[key]; return (w && PART_OF.get(w.base)) || null; };

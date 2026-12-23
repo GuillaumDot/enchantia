@@ -3,7 +3,7 @@
 // stade de décomposition, entrées de grotte découvertes, ponton + barque du port, barque du joueur sur l'eau, anguilles.
 // Pivots animés : ailes du moulin (Pivot_Sails, Z), meule (Pivot_Stone, Y), rames (Pivot_OarL/R).
 import { BUILT, thingAt } from './thing_at.js';
-import { MATH_CAPS, ORES } from './data_world.js';
+import { MATH_CAPS } from './data_world.js'; import { veinOf } from './zone_res.js';
 import { getNpc, hash2D } from './state.js';
 import { getCell } from './grid.js';
 import { getAssetSync } from './asset_manifest.js';
@@ -91,12 +91,12 @@ function syncOres(ctx, B, s, p) { // un filon par case de minerai visible (même
   for (let y = p.gridY - half; y <= p.gridY + half && k < 32; y++) for (let x = p.gridX - half; x <= p.gridX + half && k < 32; x++) {
     if ((getCell(s.grid, x, y) & 15) !== 6) continue;
     const h = hash2D(x, y, s.seed ^ 0x0e); k++;
-    B.ores.push(x, y, h % ORES.length, h);
+    B.ores.push(x, y, veinOf(s.seed, x, y).mesh, h);
   }
 }
 function placeOres(ctx, B) {
   const o = B.ores || [];
-  for (let i = 0; i < o.length; i += 4) want(ctx, B, 'o' + o[i] + ',' + o[i + 1], B.mined.has(o[i] + ',' + o[i + 1]) ? 'prop_ore_vein_mined' : 'ore_' + ORES[o[i + 2]].key, o[i] * 2, groundY(ctx, o[i], o[i + 1]) - 0.05, o[i + 1] * 2, ((o[i + 3] >>> 8) % 628) / 100, 0.9 + ((o[i + 3] >>> 4) & 7) * 0.04);
+  for (let i = 0; i < o.length; i += 4) want(ctx, B, 'o' + o[i] + ',' + o[i + 1], B.mined.has(o[i] + ',' + o[i + 1]) ? 'prop_ore_vein_mined' : o[i + 2], o[i] * 2, groundY(ctx, o[i], o[i + 1]) - 0.05, o[i + 1] * 2, ((o[i + 3] >>> 8) % 628) / 100, 0.9 + ((o[i + 3] >>> 4) & 7) * 0.04);
 }
 
 function findPort(s) { // rive la plus proche de la taverne du port : ponton côté terre vers -Z, côté eau vers +Z

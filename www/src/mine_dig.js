@@ -2,7 +2,7 @@
 // s'ouvre pour de bon, le minerai est à lui dans une vieille mine ou dans la sienne ; dans une mine où l'on travaille, il est embauché à la tâche, la
 // mine garde le minerai et paie la berline. Chaque case ouverte pèse sur le boisage : sans étais, ça finit par tomber. On étaie avec des planches ou
 // des rondins. Dans le charbon, des poches de grisou : sans flamme elles se vident en sifflant, avec une torche elles sautent.
-import { ORES } from './data_world.js';
+import { VEIN } from './zone_goods.js'; import { rockOf } from './zone_res.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell } from './grid.js';
 import { itemName } from './interact_env.js';
@@ -16,7 +16,7 @@ import { mineState, goodOf, MN } from './mine.js';
 import { UNDER, depthOf } from './under.js';
 import { ugOf, mineAt, oreAt, carve, canCut, ugState, UGS } from './mine_map.js';
 
-const N = {}, KG = Object.fromEntries(ORES.map((o) => [o.key, o.kg])), PAY = { iron: 2, copper: 3, coal: 2, silver: 6, gold: 10, starsteel: 14 };
+const N = {}, PAY = (o) => (VEIN[o] ? VEIN[o].pay : 2); // à la berline : zone_goods.js
 export const DIG = Object.freeze({ weigh: 1.4, soft: 55, beam: 14, room: 700, gas: 26, blast: 30, fall: 18 }); // boisage perdu par case, seuil où ça craque, boisage rendu par étai, cases par étage, 1 poche sur n, blessures
 const clamp = (v) => Math.max(0, Math.min(100, v)), r1 = (v) => Math.round(v * 10) / 10;
 
@@ -36,8 +36,7 @@ export function digMenu(s, idx, k, m, x, y) {
 }
 
 // Le nom de la paroi visée (useEnv.nom) : ce qu'on y voit, et l'odeur du grisou.
-const VEIN = { iron: 'de fer', copper: 'de cuivre', coal: 'de charbon', silver: 'd\'argent', gold: 'd\'or', starsteel: 'd\'astracier' };
-digMenu.nom = (s, x, y) => { const U = mineAt(s, x, y); return U ? ((getCell(s.grid, x, y) & 15) === 6 ? 'Filon ' + VEIN[oreAt(U, x, y)] : 'Paroi') + (gasAt(U, x, y) ? ' · odeur de grisou' : '') : ''; };
+digMenu.nom = (s, x, y) => { const U = mineAt(s, x, y); return U ? ((getCell(s.grid, x, y) & 15) === 6 ? 'Filon ' + VEIN[oreAt(U, x, y)].fr : 'Paroi') + (gasAt(U, x, y) ? ' · odeur de grisou' : '') : ''; };
 
 // Le geste lui-même (useEnv.more) : { ok, text, clip, loot } ou null si ce n'est pas sous terre.
 export function digAct(s, idx, it, o) {
@@ -51,13 +50,13 @@ export function digAct(s, idx, it, o) {
   if (gas) { if (litOf(s, idx)) { hp = Math.max(1, hp - DIG.blast); text = 'Le grisou prend feu ! '; s.events.push({ t: 'explosion', x: it.x, y: it.y, tick: s.tick }); emitSound(s, it.x, it.y, 40, 'blast', idx); } else text = 'Une poche de grisou se vide en sifflant. '; }
   if (sh < DIG.soft && s.rng() < (DIG.soft - sh) / 260 * jobFx(s, idx, 'pickaxe', 'fall') / 100) { hp = Math.max(1, hp - DIG.fall); setShore(s, U, sh + 6); cave(s, U, idx, it, k); text += 'Éboulement ! La galerie craquait : il fallait étayer. '; }
   setNpc(s, idx, { hp, fatigue: Math.max(0, Math.min(255, n.fatigue + 6 + jobFx(s, idx, g.key, 'tire'))) });
-  const amt = ore ? Math.max(1, Math.round((KG[ore] || 1) * (e.perks && e.perks.includes('miner') ? 1.25 : 1))) + Math.max(0, jobFx(s, idx, 'pickaxe', 'more')) : 2, key = ore ? 'ore_' + ore : 'stone';
+  const amt = ore ? Math.max(1, Math.round((VEIN[ore] ? VEIN[ore].n : 1) * (e.perks && e.perks.includes('miner') ? 1.25 : 1))) + Math.max(0, jobFx(s, idx, 'pickaxe', 'more')) : 2, key = ore ? VEIN[ore].key : rockOf(s.seed, U.m.x, U.m.y)[0];
   if (!bossOf(U)) { e.inv[key] = (e.inv[key] | 0) + amt; return { ok: true, text: `${text}+${amt} ${itemName(key)}`, clip: 'forge_hammer', loot: { [key]: amt } }; }
   const pay = wage(s, idx, U, ore, amt); return { ok: true, text: `${text}${ore ? 'Au tas de la mine' : 'La galerie avance'} : ${pay ? '+' + pay + ' cuivre' + (pay > 1 ? 's' : '') : 'la caisse est vide, on te doit une chope'}.`, clip: 'forge_hammer' };
 }
 
 function wage(s, idx, U, ore, amt) { // payé à la berline, sur la vraie caisse ; le minerai va au tas ou au bourg
-  const m = U.src, due = ore ? Math.max(1, Math.round((PAY[ore] || 2) * Math.min(4, amt) / 2)) : 1, good = ore === 'coal' ? 12 : 7, u = ore ? Math.min(3, amt) : 0; let paid;
+  const m = U.src, due = ore ? Math.max(1, Math.round(PAY(ore) * Math.min(4, amt) / 2)) : 1, good = VEIN[ore] ? VEIN[ore].eco : 7, u = ore ? Math.min(3, amt) : 0; let paid;
   if (m.town >= 0 || m.by >= 0) { const T = m.town >= 0 ? m.town : m.by, t = townOf(s, T); if (t && u) t.g[good] = r1(t.g[good] + u); paid = townWage(s, T, due); } else { const S = mineState(s, m); if (u && good === goodOf(m)) S[MN.heap] = r1(S[MN.heap] + u); paid = Math.min(due, Math.floor(S[MN.purse])); S[MN.purse] = r1(S[MN.purse] - paid); }
   if (paid) setNpc(s, idx, { copper: getNpc(s, idx, N).copper + paid }); return paid;
 }

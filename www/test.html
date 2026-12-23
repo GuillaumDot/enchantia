@@ -1287,7 +1287,7 @@ Object.assign(EXPORTS, {
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
 // >>> zones : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle'); ALL.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle');
+CORE.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle', 'zone_goods', 'zone_res'); ALL.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle', 'zone_goods', 'zone_res', 'zone_craft');
 Object.assign(EXPORTS, {
   zone_canon: 'SUB SUB_NAME ZSTATE ZSTATE_NAME ZONES variantOf profileAt zoneLabel',
   isles: 'ISLES pvpOf onPvp ringOf',
@@ -1302,7 +1302,10 @@ Object.assign(EXPORTS, {
   zone_tick: 'installZones stepZones',
   zone_loop: 'stepZoneLoop',
   zone_arteries: 'stepArteries',
-  pvp_isle: 'stepPvpIsle' });
+  pvp_isle: 'stepPvpIsle',
+  zone_goods: 'GOOD ORE_PRICE VEIN veinOfItem goodPrice goodInfo wordsOfGood fuelOf sparkOf',
+  zone_res: 'LODE veinOf rockOf CLAY bankAt clayAct pickOf woodOf mineOre sideOre shelfOf makeOf',
+  zone_craft: 'RES_BOOK RES_WHERE MADE clayMenu clayDig' });
 // <<< zones
 // >>> début de partie : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'rest_open', 'beast_fear'); ALL.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open', 'beast_fear', 'gfx_carcass', 'prefs', 'gfx_rest');
@@ -15650,7 +15653,7 @@ await test('Mines, creuser : la case s\'ouvre, le minerai au sac, la berline pay
   const { SC, s, p, e, W, P, go } = await undergroundWorld(), MM = M.mine_map, D = M.mine_dig, UN = M.under, wild = MM.ugOf(s).list.find((U) => U.wild && U.ore !== 'coal'); s.w.cz = null; go(wild); const S0 = MM.ugState(s, wild), n0 = wild.at.size;
   const face = (U, ok = () => true) => { for (const k of U.at.keys()) { const [x, y] = M.mine_props.decode(k); if (s.blocked(x, y)) continue; for (const [dx, dy] of MM.ugOf.dirs) if (MM.canCut(s, x + dx, y + dy) && ok(x + dx, y + dy)) return [x, y, x + dx, y + dy]; } return null; };
   const hit = (U, f, o = 'mine') => { setNpc(s, p, { gridX: f[0], gridY: f[1], fatigue: 0 }); return D.digAct(s, p, { x: f[2], y: f[3] }, o); };
-  const v = face(wild, (x, y) => MM.ugOf.vein(x, y)), key = 'ore_' + MM.oreAt(wild, v[2], v[3]), had = e.inv[key] | 0, q = hit(wild, v); assert(q.ok && (e.inv[key] | 0) > had && !s.blocked(v[2], v[3]) && wild.at.size === n0 + 1, 'filon abattu : ' + q.text);
+  const v = face(wild, (x, y) => MM.ugOf.vein(x, y)), key = M.zone_goods.VEIN[MM.oreAt(wild, v[2], v[3])].key, had = e.inv[key] | 0, q = hit(wild, v); assert(q.ok && (e.inv[key] | 0) > had && !s.blocked(v[2], v[3]) && wild.at.size === n0 + 1, 'filon abattu : ' + q.text);
   assert(D.shoreOf(s, wild) < 40 && !D.digAct(s, p, { x: v[2], y: v[3] }, 'mine').ok, 'le boisage porte plus ; une case ouverte ne se creuse plus'); const sh = D.shoreOf(s, wild), pl = e.inv.plank; assert(hit(wild, v, 'shore').ok && D.shoreOf(s, wild) > sh && e.inv.plank === pl - 2, 'étai : deux planches');
   s.rng = () => 0; S0[MM.UGS.shore] = 10; let fall = 0, n = 0; while (n++ < 12 && !fall) { const f = face(wild); const r = hit(wild, f); if (/Éboulement/.test(r.text)) fall = 1; } assert(fall && getNpc(s, p, {}).hp < 100, 'sans étai, ça tombe'); setNpc(s, p, { hp: 100 });
   const inv = e.inv.pickaxe; delete e.inv.pickaxe; assert(/pioche/.test(hit(wild, face(wild)).text), 'sans pioche, rien'); e.inv.pickaxe = inv;
@@ -16489,6 +16492,59 @@ await test('Zones et v22.9 : le Worker envoie aussi le graphe des zones, qu\'il 
   const ww = await src('world_worker'), wg = await src('world_gen'); assert(/zones: p\.zones/.test(ww) && wg.indexOf('zoneGraph.take(p.zones)') > 0 && wg.indexOf('zoneGraph.take(p.zones)') < wg.indexOf('importSaveFile(p.bytes)'), 'envoyé par le Worker, posé avant de lire le monde');
 });
 // <<< tests zones et v22.9
+// >>> tests zones ressources et menaces
+await test('Zones : ressources, chaque matière du canon se trouve dans sa zone, sur quatre graines (quinze variantes), et jamais un filon des lointains au départ', async () => {
+  const R = M.zone_res, C = M.zone_canon, Z = M.biome.zoneAt, FAR = /starsteel|orichalc|gold|crystal|coke/;
+  for (const seed of [7, 4242, 99, 123]) {
+    const got = [null, new Set(), new Set(), new Set(), new Set(), new Set()], s = createWorldState(seed), g = s.grid;
+    for (let y = -600; y <= 600; y += 6) for (let x = -600; x <= 600; x += 6) {
+      const z = Z(seed, x, y); if (!z || Z.sea(seed, x, y) || Z.pvp(seed, x, y)) continue; const G = got[z];
+      G.add(R.veinOf(seed, x, y).key); G.add(R.rockOf(seed, x, y)[0]); const p = R.pickOf(seed, x, y, M.state.hash2D(x, y, seed) >>> 0, ['herb', 2, 'sage']); G.add(p[0]); G.add(p[2]);
+      const v = M.grid.getCell(g, x, y); if ((v >>> 10 & 3) === 2) G.add('plank'); if ((v & 15) === 4) for (let k = 0; k < 6; k++) if (R.bankAt(s, x + k, y)) G.add('clay');
+    }
+    for (const q of C.ZONES) for (const r of q.res) { const k = R.veinOf.canon(r); assert(k && got[q.z].has(r === 'herb' ? ['mandrake', 'saffron', 'wolfsbane'][C.variantOf(seed, 3)] : k), `graine ${seed} : ${r} manque en Z${q.z} : ` + [...got[q.z]]); }
+    for (const z of [1, 2]) { const o = R.veinOf.odds(seed, z); assert(['copper', 'iron', 'coal'].every((k) => o[k] > 0.15) && !Object.keys(o).some((k) => FAR.test(k)), 'départ jouable, rien des lointains : ' + JSON.stringify(o)); }
+  }
+});
+await test('Zones : ressources, la pioche, l\'affleurement et la galerie disent le même filon ; cuivre, fer et charbon vraiment au jour en Z1 et Z2 (graine 7)', async () => {
+  const R = M.zone_res, G = M.zone_goods, Ec = await import(SRC + 'ecology.js'), MM = M.mine_map || await import(SRC + 'mine_map.js'), s = createWorldState(7), Z = M.biome.zoneAt, near = new Set(), cells = []; s.rng = () => 0.9;
+  s.ext[0] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }; s.npcCount = 1;
+  for (let y = -520; y <= 520; y++) for (let x = -520; x <= 520; x++) if ((M.grid.getCell(s.grid, x, y) & 15) === 6) { const z = Z(7, x, y); if (z <= 2) near.add(R.veinOf(7, x, y).k); if (cells.length < 40 || (z <= 2 && cells.length < 60)) cells.push([x, y]); }
+  assert(['copper', 'iron', 'coal'].every((k) => near.has(k)), 'affleurements des zones 1 et 2 : ' + [...near]);
+  let n = 0; for (const [x, y] of cells) { const v = R.veinOf(7, x, y), r = Ec.mineAction(s, 0, x, y, true); if (!r.ok) continue; n++; assert(r.item === v.key && r.amt === v.n && s.ext[0].inv[v.key] > 0, `${x},${y} : ${r.item} et non ${v.key}`); }
+  assert(n > 20, 'filons abattus ' + n);
+  const gb = await src('gfx_build'), md = await src('mine_dig'); assert(/B\.ores\.push\(x, y, veinOf\(s\.seed, x, y\)\.mesh/.test(gb) && !/ORES/.test(gb) && !/ORES/.test(await src('ecology')) && /VEIN\[ore\]\.key/.test(md), 'une seule règle, lue partout');
+  const man = await src('asset_manifest'); for (const k in G.VEIN) assert(new RegExp('\\b' + G.VEIN[k].mesh + '\\b').test(man) && G.VEIN[k].pay > 0 && G.VEIN[k].fr && MM.ugOf.ore(k) >= 0, 'filon complet : ' + k);
+  for (let z = 1; z <= 5; z++) { const o = R.veinOf.odds(7, z); for (const side of ['val', 'mont']) for (let h = 0; h < 7; h++) assert(o[R.mineOre(z, side, h)] > 0, `mine Z${z} ${side} : ${R.mineOre(z, side, h)}`); for (let h = 0; h < 100; h++) assert(G.VEIN[R.sideOre('iron', z, h, h & 1)], 'veine du fond'); }
+  assert((await import(SRC + 'mine_sites.js')).wildMines().every((m) => G.VEIN[m.ore] && R.veinOf.odds(7, m.zone)[m.ore] > 0), 'les vieilles mines suivent la table');
+});
+await test('Zones : ressources, aucun objet sans nom, poids, prix, origine, bruit, icône ni usage ; l\'argile se prend à la berge et se refait', async () => {
+  const G = M.zone_goods.GOOD, V = await import(SRC + 'inventory.js'), OR = await import(SRC + 'origin.js'), B = await import(SRC + 'craft_book.js'), FW = await import(SRC + 'forge_work.js'), FP = await import(SRC + 'forge_parts.js'), L = await import(SRC + 'locations.js'), I = await import(SRC + 'ui_icons.js'), GR = await import(SRC + 'ground.js'), used = new Set();
+  for (const r of B.recipeBook()) for (const v of r.vars) for (const k in v.inp) used.add(k); for (const a of Object.values(FW.ALLOYS)) for (const k in a.inp) used.add(k); for (const c of FP.COATS) for (const k in c.cost) used.add(k);
+  const cat = new Set(OR.catalog());
+  for (const k of [...Object.keys(G), 'ore_gold', 'ore_silver', 'ore_starsteel']) {
+    const f = V.itemInfo(k), o = OR.originText({ playerIdx: -1, ext: [] }, { key: k, how: OR.madeOf(k) ? 'made' : 'raw', src: OR.sourceOf(k), town: -1, maker: -1, by: 'hand', mats: (OR.madeOf(k) || {}).inp });
+    assert(f.label && !/_/.test(f.label) && f.grams > 0 && I.iconArt(f.icon), 'fiche ' + k + ' ' + JSON.stringify(f)); assert(cat.has(k) && OR.known(k) && OR.rawOf(k) && o.length > 8, 'origine ' + k); assert(L.barterTrade.valueOf(k) > 2 || k === 'clay' || k === 'limestone', 'prix ' + k);
+    assert(M.audio_mat.matOf(k).mat !== 'thing' && B.whereOf(k) !== 'Marchand ou butin', 'bruit, où le trouver : ' + k); assert(used.has(k) || f.use || f.kind === 'tool' || k === 'lime' || k === 'brick', 'sans usage : ' + k); if (G[k] && G[k].src) assert(GR.familyOf(k), 'tas au sol : ' + k);
+  }
+  const s = createWorldState(7), R = M.zone_res, ZC = await import(SRC + 'zone_craft.js'); s.npcCount = 1; s.ext[0] = { inv: {} }; let c = null;
+  for (let r = 1; r < 200 && !c; r++) for (let k = -r; k <= r && !c; k++) for (const [x, y] of [[k, -r], [k, r], [-r, k], [r, k]]) if (R.bankAt(s, x, y)) { c = [x, y]; break; }
+  assert(c && M.biome.zoneAt(7, c[0], c[1]) === 1, 'une berge d\'argile au Foyer : ' + c); const m = []; ZC.clayMenu(s, 0, 'water', m, c[0], c[1]);
+  const q = ZC.clayDig(s, 0, { x: c[0], y: c[1] }, 'clay'); assert(m[0].k === 'clay' && q.ok && s.ext[0].inv.clay === R.CLAY.n && !R.bankAt(s, c[0], c[1]) && !ZC.clayDig(s, 0, { x: c[0], y: c[1] }, 'clay').ok, 'une berge creusée ne donne plus');
+  s.day += R.CLAY.back; assert(R.bankAt(s, c[0], c[1]) > 0, 'elle se refait');
+});
+await test('Zones : ressources, ce qu\'on en fait : briques et chaux au mur, briquet qui épargne le bois, coke qui épargne le charbon, baume qui soigne, trempe d\'orichalque', async () => {
+  const B = await import(SRC + 'craft_book.js'), FW = await import(SRC + 'forge_work.js'), FP = await import(SRC + 'forge_parts.js'), V = await import(SRC + 'inventory.js'), DI = M.disciplines, BO = await import(SRC + 'body.js'), s = createWorldState(7); s.rng = () => 0.99;
+  const e = s.ext[0] = { perks: [], traits: [], gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, inv: { clay: 8, limestone: 2, branch: 8, flint: 2, ingot_iron: 9, feather: 1, sulfur: 1, fat: 1, crystal: 1, coke: 3, ore_orichalc: 3, ingot_steel: 1, basalt: 4 } }; s.npcCount = 1; setNpc(s, 0, { bitFlags: FL.ALIVE | FL.ALIVE, hp: 50, maxHp: 100 });
+  const mk = (id, v = 0, n = 1) => { const r = B.craftRecipe(s, 0, id, v, n); assert(r.ok, id + ' : ' + JSON.stringify(r)); return r; };
+  mk('brick', 0, 4); assert(e.inv.brick === 8 && !e.inv.clay, 'quatre fournées'); mk('lime'); mk('wall_brick'); assert(e.inv.wall_stone === 1 && e.inv.brick === 4 && e.inv.lime === 1, 'un vrai mur'); mk('castle_basalt'); mk('arrow_flint'); assert(e.inv.arrow === 10, 'flèches de silex'); mk('firesteel'); mk('lantern'); mk('sulfur_balm');
+  const need = M.zone_goods.sparkOf({ twig: 3, branch: 2 }, e.inv); assert(need.twig === 2 && need.branch === 1 && M.zone_goods.sparkOf({ twig: 3, branch: 2 }, {}).twig === 3, 'le briquet');
+  BO.catchIll(s, 0, 2, 2); const d0 = getNpc(s, 0).disease, hp = getNpc(s, 0).hp; assert(d0 && V.useItem(s, 0, 'sulfur_balm').ok && getNpc(s, 0).disease < d0 && getNpc(s, 0).hp > hp, 'le baume chasse le mal');
+  assert(M.zone_goods.fuelOf(FW.ALLOYS.steel.inp, { coke: 1 }).coke === 1 && !M.zone_goods.fuelOf(FW.ALLOYS.steel.inp, { coke: 1 }).ore_coal && M.zone_goods.fuelOf(FW.ALLOYS.steel.inp, {}) === FW.ALLOYS.steel.inp, 'coke : moitié moins');
+  mk('ingot_orichalc'); assert(e.inv.ingot_orichalc === 1, 'le métal des légendes'); const code = FP.partCode(0, 0, 7); assert(FP.COATS[7].k === 'orichalque' && FP.partsOf(code).coat === 7 && FP.partCost(code).ingot_orichalc === 1 && FP.partMods('sword_steel', code).dmg > 0.1 && FP.partNeed('sword_steel', code).forge >= 60, 'une trempe de légende, tenue par un octet');
+  const EI = await import(SRC + 'economy.js'), R = M.zone_res; assert(EI.marketReport.item('coke') === 'coal' && R.shelfOf('smith', 4, {}).coke > 0 && !R.shelfOf('smith', 1, { arrow: 1 }).coke && R.makeOf('miner', 4, ['ore_coal', 2], 1)[0] === 'coke' && R.makeOf('miner', 2, ['ore_coal', 2], 1)[0] === 'ore_coal', 'le forgeron des Ruines vend du coke, le mineur de là-bas en rapporte');
+});
+// <<< tests zones ressources et menaces
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

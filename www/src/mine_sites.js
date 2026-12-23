@@ -12,12 +12,11 @@ import { SITES } from './settle_sites.js';
 import { MINES } from './settle_coron.js';
 import { featAt } from './biome_feat.js';
 import { hf } from './settle_grid.js';
-import { footDiscs, cellShut } from './foot.js';
+import { footDiscs, cellShut } from './foot.js'; import { mineOre } from './zone_res.js';
 
 export const MSITE = Object.freeze({ step: 15, span: 300, val: 5, mont: 5, gap: 58, far: 46, rise: 1.6 }); // maille des sondes, demi-étendue, combien par pays, écarts (cases), montée voulue (m sur 16 m)
 const D4 = [[1, 0], [0, 1], [-1, 0], [0, -1]], S = {}, KEY = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const NAMES = { val: ['Vieille Fosse', 'Puits aux Corneilles', 'Fosse Noire', 'Galerie des Eaux', 'Trou du Sonneur', 'Mine aux Loutres', 'Fosse Sainte-Barbe'], mont: ['Mine des Nains', 'Galerie du Pic', 'Mine Perdue', 'Trou de l\'Ours', 'Mine du Vent', 'Galerie des Rois', 'Mine Haute'] };
-const ORE = { val: [['coal', 'copper', 'iron'], ['coal', 'iron', 'copper'], ['coal', 'iron', 'silver']], mont: [['iron', 'copper', 'coal'], ['iron', 'silver', 'coal'], ['silver', 'gold', 'starsteel']] }; // par région : proche, moyenne, lointaine
 
 const high = (seed, x, y) => { const g = sampleBiome.elev(seed, x, y), p = Math.max(0, g.lo - 0.6); return 15 * g.lo + 34 * p * p; }; // grandes formes du pays (relief.js, sans ses ondulations)
 // Le versant qui monte devant (x, y) : { dx, dy, up } (m sur 8 cases), ou null.
@@ -37,7 +36,7 @@ export function mineSpot(seed, x, y, need) {
 }
 
 // Le minerai du pays, pour une bouche ouverte en (x, y) sur le versant side, région zone.
-mineSpot.ore = (seed, x, y, side, zone) => { const h = hash2D(x, y, seed ^ 0x4e11) >>> 0, L = ORE[side][zone <= 2 ? 0 : zone <= 3 ? 1 : 2]; return L[h % 7 < 4 ? 0 : h % 7 < 6 ? 1 : 2]; };
+mineSpot.ore = (seed, x, y, side, zone) => mineOre(zone, side, hash2D(x, y, seed ^ 0x4e11) >>> 0); // la table de la zone (zone_res.js)
 
 let LIST = null;
 export function wildMines() {

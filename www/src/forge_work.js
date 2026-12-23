@@ -1,7 +1,7 @@
 // www/src/forge_work.js — Le travail de forge, pièce par pièce (pur, headless). Quatre gestes : fondre l'alliage au bas-fourneau
 // (minerai + charbon -> lingots), choisir la forme, composer les pièces (profil, garde, enduit : forge_parts.js), frapper. La main du
 // forgeron (discipline Forge) borne ce qu'il sait fondre et monter, et fait la qualité ; l'objet sort poinçonné à son nom et au jour.
-import { WEAPON_MATRIX } from './data_gear.js';
+import { WEAPON_MATRIX } from './data_gear.js'; import { fuelOf } from './zone_goods.js';
 import { armOf } from './arms.js';
 import { craftGear } from './crafting.js';
 import { discLevel, D } from './disciplines.js'; import { jobFx } from './knack_jobs.js';
@@ -11,7 +11,8 @@ import { partKind, partNeed, partCost, partMods, partsOf, PROFILES, GUARDS, COAT
 export const ALLOYS = Object.freeze({
   wood: { fr: 'Bois', ingot: 'plank', lvl: 1, inp: { log: 1 } }, bronze: { fr: 'Bronze', ingot: 'ingot_bronze', lvl: 1, inp: { ore_copper: 2, ore_coal: 1 } },
   iron: { fr: 'Fer', ingot: 'ingot_iron', lvl: 5, inp: { ore_iron: 2, ore_coal: 1 } }, steel: { fr: 'Acier', ingot: 'ingot_steel', lvl: 20, inp: { ingot_iron: 2, ore_coal: 2 } },
-  silver: { fr: 'Argent', ingot: 'ingot_silver', lvl: 30, inp: { ore_silver: 2, ore_coal: 1 } }, starsteel: { fr: 'Astracier', ingot: 'ingot_starsteel', lvl: 50, inp: { ore_starsteel: 2, ingot_steel: 1, ore_coal: 2 } }
+  silver: { fr: 'Argent', ingot: 'ingot_silver', lvl: 30, inp: { ore_silver: 2, ore_coal: 1 } }, starsteel: { fr: 'Astracier', ingot: 'ingot_starsteel', lvl: 50, inp: { ore_starsteel: 2, ingot_steel: 1, ore_coal: 2 } },
+  orichalc: { fr: 'Orichalque', ingot: 'ingot_orichalc', lvl: 65, inp: { ore_orichalc: 3, ingot_steel: 1, ore_coal: 4 } } // ne fait pas de lame : il trempe les autres (forge_parts.COATS)
 });
 export const FORGE_BASES = Object.freeze([...new Set(Object.values(WEAPON_MATRIX).map((w) => w.base))].filter((b) => b !== 'fists' && armOf(b) && armOf(b).part && !armOf(b).cost)); // ni fouet, ni gourdin, ni bâton : cuir et bois (arms.js)
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -22,9 +23,10 @@ export function smelt(s, i, mat) {
   const A = ALLOYS[mat], e = ext(s, i);
   if (!A) return { ok: false, reason: 'unknown' };
   if (discLevel(s, i, D.FORGE) < A.lvl) return { ok: false, reason: 'level', lvl: A.lvl };
-  if (rows(e.inv, A.inp).some((r) => !r.ok)) return { ok: false, reason: 'materials' };
-  for (const k in A.inp) e.inv[k] -= A.inp[k];
-  if (s.rng() * 100 < jobFx(s, i, 'smelt', 'botch')) { s.events.push({ t: 'crafted', idx: i, out: A.ingot, cat: 'material', n: 0, tick: s.tick }); return { ok: false, reason: 'botched' }; } // fonte ratée : le métal est perdu, la main apprend quand même
+  const inp = fuelOf(A.inp, e.inv), hot = inp !== A.inp; // du coke au sac : moitié moins, et la fonte rate deux fois moins (zone_goods.js)
+  if (rows(e.inv, inp).some((r) => !r.ok)) return { ok: false, reason: 'materials' };
+  for (const k in inp) e.inv[k] -= inp[k];
+  if (s.rng() * 100 < jobFx(s, i, 'smelt', 'botch') / (hot ? 2 : 1)) { s.events.push({ t: 'crafted', idx: i, out: A.ingot, cat: 'material', n: 0, tick: s.tick }); return { ok: false, reason: 'botched' }; } // fonte ratée : le métal est perdu, la main apprend quand même
   const n = 1 + (s.rng() * 100 < jobFx(s, i, 'smelt', 'more') ? 1 : 0); e.inv[A.ingot] = (e.inv[A.ingot] | 0) + n; // le fondeur doué tire un lingot de plus (knack_jobs.js)
   s.events.push({ t: 'crafted', idx: i, out: A.ingot, cat: 'material', n, tick: s.tick });
   return { ok: true, out: A.ingot, n };
@@ -32,7 +34,7 @@ export function smelt(s, i, mat) {
 
 // Peut-on fondre cet alliage maintenant ? { ok, lvl, rows }
 export function smeltPlan(s, i, mat) {
-  const A = ALLOYS[mat], r = rows(ext(s, i).inv, A.inp);
+  const A = ALLOYS[mat], inv = ext(s, i).inv, r = rows(inv, fuelOf(A.inp, inv));
   return { ok: discLevel(s, i, D.FORGE) >= A.lvl && r.every((x) => x.ok), lvl: A.lvl, known: discLevel(s, i, D.FORGE) >= A.lvl, rows: r };
 }
 

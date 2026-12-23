@@ -2,7 +2,7 @@
 // Chaque objet du jeu a une matière sonore : métal, mailles, bois, tissu, cuir, verre, pierre, pièces, papier, os, vivres, liquide,
 // chair. Le poids donne la hauteur (léger = aigu, lourd = grave) et l'appui. Le sol où il tombe change le son : herbe et boue étouffent,
 // pavé et pierre claquent, plancher résonne, l'eau éclabousse, la neige avale. Les recettes de synthèse sont dans audio_mat_fx.js.
-import { WEAPON_MATRIX, ARMOR_MATRIX, COOKING_MATRIX } from './data_gear.js';
+import { WEAPON_MATRIX, ARMOR_MATRIX, COOKING_MATRIX } from './data_gear.js'; import { GOOD } from './zone_goods.js';
 
 export const MATS = Object.freeze(['metal', 'chain', 'wood', 'cloth', 'leather', 'glass', 'stone', 'coin', 'paper', 'bone', 'food', 'liquid', 'flesh', 'thing']);
 const RX = [ // [matière, motif dans la clé] : le premier qui colle
@@ -31,6 +31,7 @@ export function matOf(key) {
   const w = WEAPON_MATRIX[k], a = ARMOR_MATRIX[k]; let mat = 'thing', g = 0;
   if (w) { mat = w.base === 'bow' || (w.base === 'crossbow' && w.mat === 'wood') ? 'wood' : w.base === 'sling' ? 'leather' : METAL[w.mat] || 'metal'; g = w.grams; }
   else if (a) { mat = a.base === 'shield' ? (a.mat === 'wood' ? 'wood' : 'metal') : ARMOR[a.base] || 'metal'; g = a.grams; }
+  else if (GOOD[k]) { mat = GOOD[k].snd; g = GOOD[k].g; }
   else if (COOKING_MATRIX[k]) mat = COOKING_MATRIX[k].drink ? 'liquid' : 'food';
   else for (const [m, re] of RX) if (re.test(k)) { mat = m; break; }
   g = g || GRAMS[mat];

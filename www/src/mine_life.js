@@ -6,7 +6,7 @@ import { hash2D } from './state.js';
 import { ugOf, ugState, oreAt, UGS } from './mine_map.js';
 import { dropAt } from './ground.js';
 import { settle } from './fauna_seed.js';
-import { causesOn } from './causes.js';
+import { causesOn } from './causes.js'; import { VEIN } from './zone_goods.js'; import { sideOre } from './zone_res.js';
 
 export const MLIFE = Object.freeze({ dead: 55, dry: 35, sacks: 3, seen: 1 }); // sur 100 mines des monts : la voûte tombée ; veine tarie ; sacs par mine
 const h32 = (U, k, seed) => hash2D(U.m.x * 3 + k, U.m.y * 5 - k, seed ^ 0x6d1e) >>> 0;
@@ -16,9 +16,9 @@ export function fateOf(s, U) { const r = h32(U, 1, s.seed) % 100, d = U.m.side =
 const TITLE = { dead: 'Restes d\'un mineur', dry: 'Coffre à outils oublié', poor: 'Sac jamais remonté' };
 
 function sack(s, U, fate, k, x, y) { // un tas : les affaires d'un mineur, son minerai, sa paie ; mieux au fond, mieux loin des bourgs
-  const h = h32(U, 7 + k, s.seed), z = U.m.zone | 0, ore = 'ore_' + oreAt(U, x, y), I = { [ore]: 2 + h % 4 + (k ? z : 0), torch: 1 + (h >>> 4) % 2 };
+  const h = h32(U, 7 + k, s.seed), z = U.m.zone | 0, ore = VEIN[oreAt(U, x, y)].key, I = { [ore]: 2 + h % 4 + (k ? z : 0), torch: 1 + (h >>> 4) % 2 };
   if (fate === 'dead') { I.bones = 2; I.copper = 6 + (h >>> 6) % 14 + z * 4; if (k) I.lantern = 1; } else if (fate === 'dry') { I.pickaxe = 1; I.plank = 4 + (h >>> 6) % 5; I.rope = 1; if (k) I.copper = 8 + (h >>> 9) % 16; } else { I[ore] += 5; I.oil = 1; }
-  if (k === 2) { I.ore_silver = (I.ore_silver | 0) + 1 + z; if (z > 3) I.ingot_silver = 1; } return dropAt(s, x, y, I, { title: TITLE[fate], keep: 1 });
+  if (k === 2) { const rich = VEIN[sideOre.deep(z)].key; I[rich] = (I[rich] | 0) + 1 + z; if (z > 3) I.ingot_silver = 1; } return dropAt(s, x, y, I, { title: TITLE[fate], keep: 1 });
 }
 
 // Une salle où poser quelque chose : au centre, sinon la première case libre autour. null : aucune salle de ce rang.
