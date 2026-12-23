@@ -22,7 +22,7 @@ import { atlasOf, atelierIn, discover, learn, worthOf, drawnOn, findOf, spotSaid
 const FL = MATH_CAPS.FLAGS, N = {}, M = {};
 // land : cases de son coin de pays, qu'il connaît au départ ; know : lieux-dits connus au départ ; stock : copies d'avance par sorte (pays, routes,
 // sauvage) ; day : feuilles par jour ; grow, wait : découvertes et jours avant une édition ; long : au-delà, une seule suffit ; keep : cuivres qu'il garde ; seat : jours de deuil
-export const CARTO = Object.freeze({ towns: Object.freeze(['brumeval', 'saules', 'rochefer', 'havre']), land: 46, know: 110, stock: Object.freeze([1, 3, 2]), paper: Object.freeze([2, 1, 1]), day: 2, grow: 4, wait: 4, long: 14, keep: 6, seat: 2, dangers: 150 });
+export const CARTO = Object.freeze({ towns: Object.freeze(['brumeval', 'saules', 'rochefer', 'havre']), land: 46, know: 110, stock: Object.freeze([2, 3, 2]), paper: Object.freeze([2, 1, 1]), day: 2, grow: 4, wait: 4, long: 14, keep: 6, seat: 2, dangers: 150 });
 const CLOTH = /^(tisserand|teinturier|tailleur|tanneur|cordier|cuisinier|berger)$/; // ateliers des gens du tissu et de la cuisine : pas les siens
 const T = new Map(SETTLEMENTS.map((t) => [t.id, t]));
 const good = (s, c) => { const e = s.ext[c.i], n = c.i >= 0 && c.i < s.npcCount ? getNpc(s, c.i, N) : null; return !!n && !!e && n.entityId === c.e && !!(n.bitFlags & FL.ALIVE) && !!e.mp && e.town === c.t && !/^(beggar|carter|mayor|king)$/.test(e.job || '') && e.unit === undefined; };

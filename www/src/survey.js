@@ -56,7 +56,7 @@ function buyGoal(s, i, act) { // la carte qu'il lui faut, au bourg
   const h = s.minute / 60, e = s.ext[i]; if (h < MAPT.open || h > MAPT.close - 2 || !FREE.test(act) || !e || e.town === undefined || e.mp || e.av) return null;
   const M = chooseGoal.mem(s, i); if (M.mb > s.day - 2) return null; const purse = getNpc(s, i, N).copper | 0; if (purse < 12) return null;
   const shop = npcRole(getNpc(s, i, N), e) === 'merchant'; if (shop && h >= 8.5 && h < 17) return null; // aux heures de vente, il tient son étal
-  const b = bestMap(s, i, e.town, shop ? MAPT.gross : 1, (j, k) => shop && !s.ext[j].mp ? false : (s.ext[j].inv[k] | 0) > claims(s, j, k)); if (!b) { M.mb = s.day; return null; }
+  const b = bestMap(s, i, e.town, shop ? MAPT.gross : 1, (j, k) => shop && !s.ext[j].mp ? false : (s.ext[j].inv[k] | 0) > claims(s, j, k) + (shop ? MAPT.last : 0)); if (!b) { M.mb = s.day; return null; }
   return { k: shop ? 'mapstock' : 'mapbuy', sc: 24 + b.w * 0.6 + (purse > 60 ? 6 : 0), S: [{ k: 'mapbuy', to: b.j, key: b.key, f: shop ? MAPT.gross : 1 }], o: { mem: 'mb' } };
 }
 const PICK = { 3: 'mushroom', 4: 'reed', 6: 'herb', 8: 'berries' };

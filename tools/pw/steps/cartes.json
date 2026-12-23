@@ -1,0 +1,76 @@
+[
+ {
+  "wait": 3,
+  "eval": "(async () => { const I = (...L) => Promise.all(L.map((m) => import('./src/' + m + '.js'))); const [C, ST] = await I('sim_core', 'state'); const T0 = performance.now(), d0 = s.day; let k = 0; while (s.day < 7 && performance.now() - T0 < 100000) { C.simTick(s); ST.drainSimEvents(s); if (!(++k % 60)) ST.setNpc(s, s.playerIdx, { hunger: 40, thirst: 40, fatigue: 20, cold: 0 }); } return [d0, s.day, Math.round(performance.now() - T0)]; })()"
+ },
+ {
+  "at": [
+   36,
+   55
+  ],
+  "hour": 10,
+  "wait": 12,
+  "eval": "(async () => { const I = (...L) => Promise.all(L.map((m) => import('./src/' + m + '.js'))); const [ST, AT, SE] = await I('state', 'atlas', 'settlement'); const t = SE.SETTLEMENTS.find((q) => q.key === 'brumeval'), c = AT.atelierIn(s, t.id), p = ST.getNpc(s, s.playerIdx, {}), n = ST.getNpc(s, c.i, {}); ST.setNpc(s, s.playerIdx, { copper: 60 }); s.ext[s.playerIdx].lt = 200; const b = AT.blanksOf(s, c, n.gridX, n.gridY).find((q) => !q.name && AT.foundIx(s, q.id) < 0); window.__b = b; return b; })()"
+ },
+ {
+  "eval": "(async () => { const I = (...L) => Promise.all(L.map((m) => import('./src/' + m + '.js'))); const [ST, UD, AT, SE] = await I('state', 'ui_dialog', 'atlas', 'settlement'); const t = SE.SETTLEMENTS.find((q) => q.key === 'brumeval'), c = AT.atelierIn(s, t.id), p = ST.getNpc(s, s.playerIdx, {}), n = ST.getNpc(s, c.i, {}); if (UD.closeDialog) UD.closeDialog(app); ST.setNpc(s, c.i, { gridX: p.gridX + 1, gridY: p.gridY, bitFlags: n.bitFlags & ~32 }); if (s.rt) s.rt[c.i] = null; app.acc = -1e6; UD.openDialog(app, c.i); return [c.i, c.no, c.b.length, c.ed.map((x) => s.ext[c.i].inv['wr_map_' + x] | 0)]; })()"
+ },
+ {
+  "wait": 3
+ },
+ {
+  "eval": "(() => { const B = [...document.querySelectorAll('.dlg button')], b = B.find((x) => /Montre-moi tes cartes/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : B.map((x) => x.textContent).join(' | '); })()"
+ },
+ {
+  "wait": 4,
+  "shot": "OUT/cartographe_cartes.png"
+ },
+ {
+  "eval": "(() => { const B = [...document.querySelectorAll('.dlg button')], j = B.findIndex((x) => /Regarder.*sauvages/.test(x.textContent)), b = B[j + 1]; if (b) b.click(); return [b && b.textContent, B.map((x) => x.textContent)]; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "(async () => { const I = (...L) => Promise.all(L.map((m) => import('./src/' + m + '.js'))); const [UD, UR, W, ST] = await I('ui_dialog', 'ui_read', 'wr_store', 'state'); const L = W.docsIn(s, s.playerIdx); UD.closeDialog(app); UR.openReader(app, L[0]); return [L, ST.getNpc(s, s.playerIdx, {}).copper]; })()"
+ },
+ {
+  "wait": 6,
+  "shot": "OUT/carte_terres_sauvages.png"
+ },
+ {
+  "eval": "(async () => { const I = (...L) => Promise.all(L.map((m) => import('./src/' + m + '.js'))); const [UR, ST] = await I('ui_read', 'state'); UR.closeReader(app); const b = window.__b; app.acc = 0; ST.setNpc(s, s.playerIdx, { gridX: b.x + b.r + 3, gridY: b.y }); return b; })()"
+ },
+ {
+  "wait": 14,
+  "eval": "(async () => { const I = (...L) => Promise.all(L.map((m) => import('./src/' + m + '.js'))); const [ST] = await I('state'); const b = window.__b; ST.setNpc(s, s.playerIdx, { gridX: b.x + b.r + 1, gridY: b.y }); return s.w.at.h.length; })()"
+ },
+ {
+  "wait": 3,
+  "shot": "OUT/decouverte.png"
+ },
+ {
+  "at": [
+   36,
+   55
+  ],
+  "hour": 11,
+  "wait": 10,
+  "eval": "(async () => { const I = (...L) => Promise.all(L.map((m) => import('./src/' + m + '.js'))); const [ST, UD, AT, SE] = await I('state', 'ui_dialog', 'atlas', 'settlement'); const t = SE.SETTLEMENTS.find((q) => q.key === 'brumeval'), c = AT.atelierIn(s, t.id), p = ST.getNpc(s, s.playerIdx, {}), n = ST.getNpc(s, c.i, {}); if (UD.closeDialog) UD.closeDialog(app); ST.setNpc(s, c.i, { gridX: p.gridX + 1, gridY: p.gridY, bitFlags: n.bitFlags & ~32 }); if (s.rt) s.rt[c.i] = null; app.acc = -1e6; UD.openDialog(app, c.i); return [c.i, c.no, c.b.length, c.ed.map((x) => s.ext[c.i].inv['wr_map_' + x] | 0)]; })()"
+ },
+ {
+  "wait": 3
+ },
+ {
+  "eval": "(() => { const B = [...document.querySelectorAll('.dlg button')], b = B.find((x) => /manque à ta carte|manquent à ta carte/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : B.map((x) => x.textContent).join(' | '); })()"
+ },
+ {
+  "wait": 5,
+  "shot": "OUT/nommer_un_lieu.png"
+ },
+ {
+  "eval": "(() => { const B = [...document.querySelectorAll('.dlg button')], b = B.find((x) => /Veilleur|Errant|de |d'/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : B.map((x) => x.textContent).join(' | '); })()"
+ },
+ {
+  "wait": 4,
+  "eval": "[...(document.querySelector('.dlg') || {}).innerText || ''].join('').slice(0, 400)"
+ }
+]

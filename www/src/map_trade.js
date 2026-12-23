@@ -19,8 +19,8 @@ import { atlasOf, atelierIn, atelierOf, atelierNear } from './atlas.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, A = {}, B = {};
 // min : envie d'acheter ; gross, road : part du prix en gros, sur les routes ; keep : cuivres gardés pour manger ; carry : cartes qu'emporte un éclaireur ;
-// near : cases entre l'attelage arrêté et l'atelier ; shelf : cartes d'une même édition sur l'étal d'un marchand
-export const MAPT = Object.freeze({ min: 45, gross: 0.6, road: 0.8, keep: 6, carry: 2, near: 60, shelf: 1, open: 7, close: 20 });
+// near : cases entre l'attelage arrêté et l'atelier ; last : copies qu'en gros on laisse au cartographe, pour qui passe
+export const MAPT = Object.freeze({ min: 45, gross: 0.6, road: 0.8, keep: 6, carry: 2, near: 60, last: 1, open: 7, close: 20 });
 // Envie par métier : [Grande carte du pays, Carte des routes, Carte des terres sauvages].
 const LIKE = { carter: [0, 72, 0], merchant: [48, 62, 46], innkeeper: [46, 60, 0], hunter: [0, 0, 64], herbalist: [0, 0, 64], logger: [0, 0, 46], groom: [0, 50, 0], mayor: [66, 28, 34], court: [66, 0, 50],
   mage: [58, 0, 56], priest: [48, 0, 0], soldier: [0, 0, 0], beggar: [0, 0, 0], child: [0, 0, 0], mapper: [0, 0, 0], scout: [0, 0, 0] }, FOLK = [24, 20, 26], CURIOUS = [48, 40, 52];
@@ -98,7 +98,7 @@ export function stepMapTradeHour(s) {
   for (const q of cartsOf(s)) {
     if (q.st !== 1 || !(q.drv >= 0)) continue;
     const c = atelierNear(s, q.cx, q.cy, MAPT.near); if (!c) continue;
-    for (const key of mapsOf(s, c.i)) if (mapWant(s, q.drv, key) >= MAPT.min && (getNpc(s, q.drv, N).copper | 0) >= barterTrade.valueOf(key) + MAPT.keep && handMap(s, c.i, q.drv, key)) { k++; break; }
+    for (const key of mapsOf(s, c.i)) if ((s.ext[c.i].inv[key] | 0) > MAPT.last && mapWant(s, q.drv, key) >= MAPT.min && (getNpc(s, q.drv, N).copper | 0) >= barterTrade.valueOf(key) + MAPT.keep && handMap(s, c.i, q.drv, key)) { k++; break; }
   }
   return k;
 }
