@@ -2,7 +2,7 @@
 // tools/carts.mjs — La circulation des attelages, minute par minute (Node, sans rendu) : cases roulées par jour, minutes perdues à attendre,
 // attelage sur attelage, sauts de case, demi-tours sur place, croisements (arrêtés ou non), dépassements, cases hors chaussée.
 //   node tools/carts.mjs [--seed 7] [--days 6] [--root /tmp/base] [--where]      --where : où l'on attend le plus (case, route, qui)
-//   --why : chaque attente de 15 minutes et chaque demi-tour sur place, avec celui qui barre
+//   --why : chaque attente de 15 minutes, chaque demi-tour sur place, chaque attelage sur un autre, avec celui qui barre
 //   node tools/carts.mjs --loops [--seed 7]                                     voies qui repassent sur leurs propres cases (boucles)
 //   node tools/carts.mjs --plan 2,60 [--seed 7]                                  plan ASCII des deux voies de la route 2 autour de l'indice 60
 import path from 'path';
@@ -46,7 +46,9 @@ for (let m = 0; m < days * 1440; m++) {
   }
   for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) {
     const a = A[i], b = A[j], key = a.id * 100 + b.id; if (cheb(a.x, a.y, b.x, b.y) > 6) { seen.delete(key); continue; }
-    if ([[a.x, a.y], [a.cx, a.cy]].some(([x, y]) => (x === b.x && y === b.y) || (x === b.cx && y === b.cy))) T.over++;
+    if ([[a.x, a.y], [a.cx, a.cy]].some(([x, y]) => (x === b.x && y === b.y) || (x === b.cx && y === b.cy))) {
+      T.over++; if (argv.includes('--why')) console.log('l\'un sur l\'autre : j' + s.day + ' ' + ((s.minute / 60) | 0) + 'h' + s.minute % 60 + [a, b].map((c) => ` · n°${c.id} st${c.st} r${c.r}:${c.k}${c.d > 0 ? '>' : '<'} cheval ${c.x},${c.y} caisse ${c.cx},${c.cy} détour ${c.by ? c.by.length / 2 : '-'} avant ${JSON.stringify(last.get(c.id) || null)}`).join(''));
+    }
     if (a.st || b.st || a.r !== b.r) continue; const q = seen.get(key) || { stop: 0, sg: Math.sign((a.k - b.k) * a.d), d: a.d === b.d }; seen.set(key, q);
     if (now.get(a.id).stuck || now.get(b.id).stuck) q.stop++; const sg = Math.sign((a.k - b.k) * a.d); if (sg && q.sg && sg !== q.sg) { if (q.d) T.pass++; else { T.cross++; if (q.stop) T.halted++; } q.sg = sg; q.stop = 0; }
   }
