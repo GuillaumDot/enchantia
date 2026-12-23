@@ -2,12 +2,12 @@
 // un fait, accompli dans le monde, constaté par le jeu. Un exploit accompli trop tôt reste acquis pour le jour où on atteint le palier.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { openGate, D } from './disciplines.js';
+import { openGate, D } from './disciplines.js'; import { tameKind } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {};
 // [exploit du palier 50 (une Voie s'engage), exploit du palier 100 (Légende)] par discipline.
 export const FEATS = Object.freeze([
-  ['Vaincre au contact un adversaire d\'un rang supérieur au tien', 'Abattre au contact un grand prédateur : ours adulte ou wyrm'],
+  ['Vaincre au contact un adversaire d\'un rang supérieur au tien', 'Abattre au contact un grand prédateur : ours adulte, troll ou wyrm'],
   ['Abattre une cible à 8 cases ou plus', 'Tuer d\'un trait à la tête, à 10 cases ou plus'],
   ['Forger une pièce de qualité 75 ou plus', 'Forger un chef-d\'œuvre : qualité 95, en acier ou mieux'],
   ['Découvrir 12 préparations', 'Découvrir 60 préparations'],
@@ -34,7 +34,7 @@ export function featKill(s, k, v, info) {
     return;
   }
   if (t.level > a.level && !(t.bitFlags & FL.DUMMY)) feat(s, k, D.MELEE, 0);
-  if (t.bitFlags & FL.BEAST && (e.boss || ((t.beastVar & 3) === 2 && !e.kind && (t.stage | 0) >= 1))) feat(s, k, D.MELEE, 1);
+  if (t.bitFlags & FL.BEAST && (e.boss || ((t.beastVar & 3) === 2 && !tameKind(e) && (t.stage | 0) >= 1))) feat(s, k, D.MELEE, 1);
 }
 
 // i vient de forger it (objet de s.items).

@@ -67,12 +67,12 @@ export function settled(x, y, pad = HABITAT.town) {
 
 // Emplacements libres pour une tanière de l'espèce sp autour de (cx, cy), du plus proche au plus lointain : curiosité du pays qui
 // convient à l'espèce, hors des lieux habités, à l'écart des tanières déjà prises (taken : [[x, y], …]), sol dégagé. rim : le gîte
-// au pied d'un chaos ou d'un cercle de pierres (leur cœur est bloqué), pour le chamois et le lynx.
+// au pied d'un chaos ou d'un cercle de pierres (leur cœur est bloqué), pour le chamois et le lynx ; rim 2 : au pied des murs d'une ruine aussi, pour la goule.
 export function openDens(s, sp, cx, cy, R = HABITAT.span, taken = [], apart = HABITAT.apart, rim = false) {
   const out = [], was = s.grid.sparse;
   if (!was) getCell.sparse(s.grid, true); // lecture clairsemée : on ne génère pas de chunk pour lire trois cases au loin
   for (const f of gatherSpots(s.seed, cx, cy, R, SPOT[sp] || SPOT.wolf)) {
-    const e = f.k === 1 ? f.r : rim && (f.k === 3 || f.k === 4) ? Math.ceil(f.r) + 2 : 0; // étang : sur la berge ; rim : au pied des pierres, du chaos
+    const e = f.k === 1 ? f.r : rim && (f.k === 3 || f.k === 4 || (rim === 2 && f.k === 7)) ? Math.ceil(f.r) + 2 : 0; // étang : sur la berge
     for (const [ox, oy] of [[e, 0], [-e, 0], [0, e], [0, -e]]) {
       const x = f.x + ox, y = f.y + oy;
       if (settled(x, y) || taken.some((q) => Math.hypot(q[0] - x, q[1] - y) < apart) || !checkClearance(s.grid, x, y, 2)) continue;
