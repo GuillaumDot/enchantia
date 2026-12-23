@@ -3421,7 +3421,10 @@ await test('Lecture du monde : Diorama par défaut, Guidé réversible, 4 fenêt
     { key: 'shove', grp: 'shove', label: 'Pousser', ap: 3 }, { key: 'use', grp: 'use', label: 'Utiliser', ap: 2 }];
   const view = { day: 1, minute: 600, party: [{ name: 'A', hp: 5, maxHp: 9 }], actions: acts, inCombat: true, ap: 6 }; UH.updateHud(hud, view);
   const T = hud.th, shown = () => T.side.filter((b) => !b.hidden);
-  assert(shown().length === 3 && /Frapper/.test(T.main.textContent) && /72\s%/.test(T.main.textContent) && /6\sPA/.test(T.main.textContent) && T.main.dataset.odds === 'sure', 'combat : Frapper au coin (chances en couleur, PA restants), trois gestes');
+  assert(shown().length === 3 && /Frapper/.test(T.main.textContent) && /72\s%/.test(T.main.textContent) && T.main.querySelector('.th-c').textContent === '2' && T.main.dataset.odds === 'sure', 'combat : Frapper au coin (chances en couleur, coût), trois gestes');
+  const X = hud.apx, gems = (k) => X.gems.filter((g) => g.classList.contains(k)).length; assert(X.box.classList.contains('on') && /^6\sPA$/.test(X.num.textContent) && gems('on') === 6 && gems('no') === 3 && gems('use') === 0, 'six points à dépenser sur dix, en losanges ' + X.box.textContent);
+  shown()[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); UH.updateHud(hud, view); assert(gems('use') === 2 && /Parade.*il restera 4\sPA/.test(X.say.textContent), 'le doigt posé : deux points battent ' + X.say.textContent);
+  hud.cluster.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); UH.updateHud(hud, view); assert(gems('use') === 0, 'le doigt levé : plus rien ne bat');
   assert(/Parade/.test(shown()[0].textContent) && /Intimider/.test(shown()[1].textContent) && /55\s%/.test(shown()[1].textContent) && /Soigner/.test(shown()[2].textContent), 'places fixes : la garde, la voix (son meilleur mot), le geste du moment');
   T.main.click(); assert(got[0] === 'attack', 'un toucher frappe'); shown()[1].click(); assert(got[1] === 'talk:bluff', 'un toucher intimide');
   assert(!T.all.hidden && !T.fin.hidden && hud.undoBtn.hidden, 'Tout et Finir ; Annuler seulement après un pas'); T.all.click();
