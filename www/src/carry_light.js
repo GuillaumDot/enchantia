@@ -40,7 +40,7 @@ kindle.back = (s) => { let c = 0; s.ext.forEach((e, i) => { if (e && e.lq && !le
 export function snuff(s, i) {
   const e = s.ext[i]; if (!e) return false; const was = litOf(s, i); if (was) { if (e.lk) lightTorch.lantern(s, i); else lightTorch(s, i); }
   const L = lent(s), k = L.get(i); if (!k) return was; L.delete(i); if (k === 'own') return was; delete e.lq;
-  if (e.inv && e.inv[k] > 0 && --e.inv[k] <= 0) delete e.inv[k]; if (k === 'torch') delete e.lt; else delete e.lo;
+  if (e.inv && e.inv[k] > 0 && --e.inv[k] <= 0) delete e.inv[k]; if (k === 'torch') delete e.tl; else delete e.lo;
   return was;
 }
 

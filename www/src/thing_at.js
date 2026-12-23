@@ -38,6 +38,7 @@ export function thingAt(s, x, y, x0, y0) {
   if (tc === TC.WALL || gateShut(x, y)) { const w = I.wall.get(K(x, y)); if (w) return w; }
   const b = I.block.get(K(x, y)); if (b) return b;
   const mv = objAt(s, x, y); if (mv && mv.away && mv.cat) { const c = mv.cat; return thing(c.k, x + c.fx - c.hx, y + c.fy - c.hy, c.rot, c.sx, c.sz ? c.sx : 1, footOf.sz(c.k, c.sx), 'prop', -1, 0, c.id); } // déplacé : là où il est
+  if (x < -1024) return null; // au fond d'une mine : rien des curiosités du dehors, ni à saisir ni à sauter (under.js)
   const gone = (id) => { const o = id >= 0 ? objById(s, id) : null; return !!o && o.away; };
   const p = townSolid.on(x, y, gone); if (p) return RAMP[p.k] ? I.wall.get(K(x, y)) || thing(p.k, p.x, p.y, p.rot, p.sx, 1, 1, RAMP[p.k]) : thing(p.k, p.x, p.y, p.rot, p.sx, 1, p.sz, 'prop', -1, 0, p.id);
   const f = fenceAt(x, y); if (f) return fence(f, x, y);

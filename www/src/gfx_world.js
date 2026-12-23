@@ -97,7 +97,7 @@ function ruins(ctx, G, s, p) { // maison à l'état de ruine : le modèle instan
 // Chaque image, après les décors (render3d) : p = héros. Retourne le nombre de charrettes affichées.
 export function stepWorldGfx(ctx, s, p, dt) {
   const G = state(ctx);
-  carts(ctx, G, s, p, dt); stepGhostGfx(ctx, s, p, dt); stepSmallGfx(ctx, s, p, dt); stepWoodGfx(ctx, s, p, dt); stepWaterGfx(ctx, s, p, dt); stepOpenGfx(ctx, s, p, dt); // morts apparus (gfx_ghost.js) ; lièvres, oiseaux, abeilles, corbeaux (gfx_small.js) ; écureuils, passereaux, papillons, lucioles (gfx_small_wood.js) ; hérons, canards, mouettes, grenouilles, feux follets (gfx_small_water.js) ; perdrix, rapace, marmottes, chocards, corneilles (gfx_small_open.js)
+  carts(ctx, G, s, p, dt); stepGhostGfx(ctx, s, p, dt); if (p.gridX >= -1024) { stepSmallGfx(ctx, s, p, dt); stepWoodGfx(ctx, s, p, dt); stepWaterGfx(ctx, s, p, dt); stepOpenGfx(ctx, s, p, dt); } // morts apparus (gfx_ghost.js) ; lièvres, oiseaux, abeilles, corbeaux (gfx_small.js) ; écureuils, passereaux, papillons, lucioles (gfx_small_wood.js) ; hérons, canards, mouettes, grenouilles, feux follets (gfx_small_water.js) ; perdrix, rapace, marmottes, chocards, corneilles (gfx_small_open.js)
   if ((G.t += dt) < 0.35) return G.carts.size;
   G.t = 0; prints(ctx, G, s, p); stepLgdGfx(ctx, s, p); flames(ctx, G, s, p); ruins(ctx, G, s, p);
   return G.carts.size;

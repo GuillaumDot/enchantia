@@ -97,6 +97,7 @@ function standoff(s, i, n, t, d, p, sprint, out) {
 }
 
 function chaseStep(s, i, n, t, p, slow) { // un pas vers le joueur (plus lent à pas de loup) ; renvoie la nouvelle distance
+  if (s.up && s.up.vt && s.up.vt[i] > s.tick) return cheb(n, p); // au-dessus d'une barrière : il retombe d'abord (vault.js), même aux trousses du héros
   t.t = 1 / speedOf(s, i, slow ? 'sneak' : 'run'); // chacun à sa vitesse (perceive.js) : le loup court plus vite que le brigand en armure
   const c = (t.way && t.way.length) || !stepTo(s, i, n, p) ? t.pu && pursuers.round(s, i, n, t, p) : null; if (c) setNpc(s, i, { gridX: c[0], gridY: c[1] }); // aux trousses du héros : il contourne (pursuit.js)
   return cheb(getNpc(s, i, N), p);

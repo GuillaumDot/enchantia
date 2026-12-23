@@ -46,7 +46,7 @@ const hop = (s, i, U, k, r) => { pass(s, i, U, k); r.mq = undefined; s.events.pu
 // Crochet de la routine (stepNpcRoutines.layer), avant de marcher : mène un mineur jusqu'à son poste, d'une couche à l'autre. Vrai : il vient de passer.
 export function shift(s, i, n, r, act) {
   const e = s.ext[i]; if (!e || (!e.mj && !(n.bitFlags & FL.EMPLOYEE))) return false; const q = roleOf(s, i), U = q && ugOf(s).by.get(q.key), k = depthOf(n.gridX); if (!U) return false;
-  const x = n.gridX, y = n.gridY, dn = below(s, U, q, act, k); if (!k && !dn) { if (r.mq !== undefined) { r.mq = undefined; r.act = ''; } return false; }
+  const x = n.gridX, y = n.gridY, dn = below(s, U, q, r.dv ? actOf(s, i) : act, k); /* mené par un but (mind.js), son acte dit toujours « work » : l'heure décide */ if (!k && !dn) { if (r.mq !== undefined) { r.mq = undefined; r.act = ''; } return false; }
   const go = (c, w) => { if (cheb(x, y, c[0], c[1]) <= 1) return hop(s, i, U, w, r); if (r.tx === x && r.ty === y) r.mq = undefined; aim(r, c[0], c[1]); return false; };
   if (!k) return go(mouthOf(s, U), 'in');
   if (!dn) return k > 1 ? go(shaftOf(U, 2), 'up') : go(gateOf(U), 'out');

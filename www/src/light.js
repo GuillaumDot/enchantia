@@ -3,8 +3,8 @@
 // renvoie. Dans le noir, seules comptent les lumières : torches des portes, braseros des places, lanternes des rues, feux de camp,
 // lanternes des guetteurs et braseros des postes (ward_watch.js publie s.lamps), torches que l'on porte. Chacun est vu selon la
 // lumière où il se tient : en pleine nuit sans lune, on ne voit un homme qu'à 2-3 cases ; une torche à la main, on le voit de loin.
-// Même règle pour tous (guet, sentinelles, témoins). Sauvé : ext.lit (tick où la torche s'éteint), ext.lt (reste d'une torche
-// soufflée), ext.lk (c'est la lanterne qui brûle), ext.lo (huile qui reste dans la lanterne soufflée). Transitoire : s.lt (sources
+// Même règle pour tous (guet, sentinelles, témoins). Sauvé : ext.lit (tick où la torche s'éteint), ext.tl (reste d'une torche
+// soufflée ; ext.lt, ce sont les lettres apprises, letters.js), ext.lk (c'est la lanterne qui brûle), ext.lo (huile qui reste dans la lanterne soufflée). Transitoire : s.lt (sources
 // proches du héros, refaites chaque seconde ; away : décors lumineux déplacés ou pris, qui n'éclairent plus leur place).
 // À la fusion : perceive.sensesOf (fil avant-combat) prend l'œil de nuit = seeRange(œil de jour, visOf(cible)) au lieu d'isNight ;
 // threat.detectionRadius de même (aujourd'hui -1 la nuit).
@@ -69,7 +69,7 @@ export function stepLight(s) {
     const inv = e.inv || {}, gone = (inv[e.lk ? 'lantern' : 'torch'] | 0) < 1; // la torche allumée est l'une de celles du sac : lâchée, lancée, vendue, elle n'éclaire plus
     if (e.lit <= s.tick || gone || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.DEAD) {
       if (!gone && e.lit <= s.tick) { if (e.lk) e.lo = 0; else inv.torch--; } // brûlée jusqu'au bout ; la lanterne à sec
-      if (e.lk && !gone && e.lit > s.tick) e.lo = e.lit - s.tick; delete e.lit; if (e.lk) delete e.lk; else delete e.lt; s.events.push({ t: 'light', k: 'out', idx: i, x: n.gridX, y: n.gridY, burnt: !gone, tick: s.tick }); continue;
+      if (e.lk && !gone && e.lit > s.tick) e.lo = e.lit - s.tick; delete e.lit; if (e.lk) delete e.lk; else delete e.tl; s.events.push({ t: 'light', k: 'out', idx: i, x: n.gridX, y: n.gridY, burnt: !gone, tick: s.tick }); continue;
     }
     if (Math.max(Math.abs(n.gridX - px), Math.abs(n.gridY - py)) <= NEAR) L.push([n.gridX, n.gridY, LIGHT.torch[0], LIGHT.torch[1], i]);
   }
@@ -104,10 +104,10 @@ export function seeRange(R, vis) { return Math.max(1, Math.round(R * (LIGHT.see 
 export function lightTorch(s, i) {
   const e = s.ext[i] || (s.ext[i] = {}), n = getNpc(s, i, N), inv = e.inv || {};
   if (e.lk && e.lit > s.tick) return { ok: false, text: 'Ta lanterne éclaire déjà.' };
-  if (e.lit > s.tick) { e.lt = e.lit - s.tick; delete e.lit; s.events.push({ t: 'light', k: 'off', idx: i, x: n.gridX, y: n.gridY, tick: s.tick }); return { ok: true, key: 'torch', text: 'Tu souffles ta torche. La nuit se referme.' }; }
-  if ((inv.torch | 0) < 1) { delete e.lt; return { ok: false, text: 'Plus de torche.' }; }
+  if (e.lit > s.tick) { e.tl = e.lit - s.tick; delete e.lit; s.events.push({ t: 'light', k: 'off', idx: i, x: n.gridX, y: n.gridY, tick: s.tick }); return { ok: true, key: 'torch', text: 'Tu souffles ta torche. La nuit se referme.' }; }
+  if ((inv.torch | 0) < 1) { delete e.tl; return { ok: false, text: 'Plus de torche.' }; }
   if (s.weather === 3 && n.gridX > -1024) return { ok: false, text: 'Le vent et l\'averse éteignent la flamme aussitôt.' };
-  const stub = (e.lt | 0) > 60; e.lit = s.tick + (stub ? e.lt : LIGHT.burn); delete e.lt;
+  const stub = (e.tl | 0) > 60; e.lit = s.tick + (stub ? e.tl : LIGHT.burn); delete e.tl;
   s.events.push({ t: 'light', k: 'on', idx: i, x: n.gridX, y: n.gridY, tick: s.tick });
   return { ok: true, key: 'torch', text: stub ? 'Tu rallumes ta torche entamée.' : 'La torche s\'embrase : tu y vois, mais on te voit de loin.' };
 }

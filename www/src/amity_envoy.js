@@ -32,11 +32,11 @@ const post = (s, id) => { const m = mayorOf(s, id), T = SETTLEMENTS[id]; return 
 export const missionOf = (s, i) => (s.w && s.w.dpl && s.w.dpl.m.length ? index(s).get(i) || null : null);
 export const missionFrom = (s, id) => (s.w && s.w.dpl ? s.w.dpl.m.find((v) => v[2] === id) || null : null);
 
-// Un habitant du bourg qui peut partir : adulte, civil, libre de ses pas (ni maire, ni garde, ni roulier, ni soldat, ni compagnon).
+// Un habitant du bourg qui peut partir : adulte, civil, libre de ses pas (ni maire, ni garde, ni roulier, ni mineur, ni soldat, ni compagnon).
 function pick(s, from) {
   const n0 = s.npcCount, off = n0 ? (hash2D(from, s.day, s.seed | 0) >>> 0) % n0 : 0;
   for (let z = 0; z < n0; z++) {
-    const i = (z + off) % n0, e = s.ext[i]; if (!e || e.town !== from || i === s.playerIdx || e.follow || e.cart !== undefined || e.unit !== undefined || e.guet || e.site !== undefined) continue;
+    const i = (z + off) % n0, e = s.ext[i]; if (!e || e.town !== from || i === s.playerIdx || e.follow || e.cart !== undefined || e.unit !== undefined || e.guet || e.mj || e.site !== undefined) continue;
     if (/^(mayor|king|consort|prince|guard|beggar)$/.test(e.job || '')) continue;
     const n = getNpc(s, i, N), a = n.ageLife & 7; if (!(n.bitFlags & FL.CIVIL) || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.PRISON | FL.HOSTILE | FL.BEAST | FL.EMPLOYEE) || a < 3 || a > 5 || n.hp < n.maxHp * 0.7) continue;
     return i;

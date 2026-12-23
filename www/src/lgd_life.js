@@ -48,7 +48,7 @@ const heroNear = (s, x, y) => { if (s.playerIdx < 0) return false; const p = get
 function elect(s, I, R, B) { // le plus vieux règne, la plus grande troupe, les plus hauts faits ; à égalité, une espèce qui n'en a jamais eu
   let best = null, bv = -1;
   for (const g of I.G.values()) {
-    const r = R[g.id], T = LEGENDS[g.sp]; if (!T || !r || g.hum || g.farm !== undefined || g.near || g.n < T.n || (r.f | 0) >= 2 || s.ext[g.lead].cub != null) continue;
+    const r = R[g.id], T = LEGENDS[g.sp]; if (!T || !r || g.hum || g.farm !== undefined || g.near || g.x < -1024 || g.n < T.n || (r.f | 0) >= 2 || s.ext[g.lead].cub != null) continue;
     if (B.L.some((q) => q.k === g.sp) || s.day - (B.D[g.sp] ?? -99) < LGD.mourn) continue;
     const age = r.d <= LGD.old ? LGD.age : s.day - r.d; if (age < LGD.age) continue; // déjà là au premier jour : vieux du pays
     const v = Math.min(30, age) + 2 * g.n + tally.of(s, r) + T.w + (B.D[g.sp] === undefined ? 8 : 0) + (hash2D(g.id, s.day, s.seed ^ 0x1e6d) >>> 0) % 12;

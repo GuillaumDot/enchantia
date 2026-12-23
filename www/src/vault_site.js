@@ -8,6 +8,7 @@ import { siteAt, groundAt } from './climb_site.js';
 import { thingAt } from './thing_at.js';
 import { footOf } from './foot.js';
 import { occupantAt } from './collide.js';
+import { ugOf } from './mine_map.js';
 
 const CM = MATH_CAPS.CELL_M, r2 = (v) => Math.round(v * 100) / 100;
 // min : en dessous, on marche dessus sans y penser ; top : au plus haut ; deep : au plus épais (m) ; drop : le sol derrière, au plus bas ; rise : au
@@ -40,6 +41,7 @@ function along(s, i, x0, y0, ex, ey, len) {
     const l = Math.min(len, k / 5), x = Math.round(x0 + ux * l - uy * e), y = Math.round(y0 + uy * l + ux * e), key = x * 4096 + y; if (seen.has(key)) continue; seen.add(key);
     const wall = s.blocked(x, y), q = siteAt(s, x, y, x0, y0); if (cart(x, y) || occupantAt(s, x, y, i) >= 0) return null;
     if (!q) { if (wall) return null; continue; }
+    if (wall && ugOf(s).list.some((U) => U.m.cave[0] === x && U.m.cave[1] === y)) return null; // la bouche d'une mine : on y entre, on ne saute pas le charbon qui l'encombre (mine_walk.js)
     const t = thingAt(s, x, y, x0, y0); let c = null, sh = 0; for (const e2 of t ? [0, 0.3, -0.3] : []) if (!c && (c = chordOf(t, x0 * CM - uy * e2, y0 * CM + ux * e2, ux, uy))) sh = e2; // la route même, sinon la largeur des épaules
     if (!c && !wall) continue; // une chose à côté de la route, sur une case où l'on passe
     if (!CROSS.kinds.test(q.k) || CROSS.no.test(q.m) || q.room || q.sheer || q.top > CROSS.top) return null;

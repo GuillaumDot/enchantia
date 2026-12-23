@@ -8,6 +8,7 @@ import { D, discLevel, gainXp } from './disciplines.js';
 import { FAUNA } from './fauna.js';
 import { legendsOf, legendDen, legendRec, SIGN } from './lgd_life.js';
 import { LEGENDS, lgdDe, lgdCap, lgdName } from './lgd_data.js';
+import { surfX } from './under.js';
 
 const N = {}, P = {};
 // r : rayon de chaque cran (cases) · see : on voit un signe · touch : on l'examine · far : au-delà, le signe n'est pas de ce gîte-ci ·
@@ -73,7 +74,7 @@ export function readSign(s, idx, x, y) {
 // Chaque minute : la bête elle-même, aperçue de près, remet la piste à jour.
 export function glimpse(s) {
   const L = legendsOf(s); if (!L.length || s.playerIdx < 0) return 0; const p = getNpc(s, s.playerIdx, P); let k = 0;
-  for (const q of L) { const n = getNpc(s, q.i, N); if (Math.hypot(n.gridX - p.gridX, n.gridY - p.gridY) > TRAIL.near) continue; q.z = [n.gridX, n.gridY, TRAIL.r.length - 1, s.day, 1]; k++; }
+  for (const q of L) { const n = getNpc(s, q.i, N); if (Math.hypot(n.gridX - p.gridX, n.gridY - p.gridY) > TRAIL.near) continue; q.z = [surfX(n.gridX), n.gridY, TRAIL.r.length - 1, s.day, 1]; k++; }
   return k;
 }
 
