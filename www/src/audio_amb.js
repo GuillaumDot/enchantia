@@ -3,7 +3,7 @@
 // Synthèse Web Audio en repli tant qu'un fichier est absent ou pas décodé (jamais les deux en même temps).
 // Planificateur déterministe (hash du temps), contrôlé à 4 Hz, 0 allocation hors création des nœuds audio.
 import { spatialIn, SP } from './audio_space.js';
-import { loopIt, LOOP_LEN } from './audio_files.js';
+import { REAL, loopIt, LOOP_LEN } from './audio_files.js';
 
 // [clé, zones (bits 1..5), moment : 0 jour / 1 nuit / 2 toujours, cadence par minute réelle]
 const EVENTS = [
@@ -13,7 +13,7 @@ const EVENTS = [
 ];
 const S = { t: 0, seed: 0x51ed, next: new Float32Array(EVENTS.length), fireT: 0 };
 const LOOPS = [['bird', 'amb_birds_day', 0.2], ['crickets', 'amb_crickets_night', 0.22], ['frog', 'amb_frogs', 0.3]]; // [évènement, fichier boucle 29 s, volume] : fond léger, les voix nettes viennent d'audio_nature.js
-const SHOTS = { owl: 'amb_owl', wolf: 'amb_wolf_howl', crow: 'beast_crow' }; // évènement -> one-shot fichier (variantes 1..4)
+const SHOTS = { owl: 'amb_owl', wolf: 'amb_wolf_howl', crow: 'beast_crow_idle' }; // évènement -> one-shot fichier (toutes ses variantes décodées)
 const L = LOOPS.map(([key]) => ({ ev: EVENTS.find((e) => e[0] === key), s: null, g: null, on: false }));
 
 function active(ev, bit, hour, night, wet) { // mêmes règles zone / heure / météo pour la synthèse et les boucles
@@ -23,7 +23,7 @@ function active(ev, bit, hour, night, wet) { // mêmes règles zone / heure / m�
 }
 const ready = (A, f) => { const b = A.buf && A.buf.get(`./audio/${f}.mp3`); return !!(b && b.duration); };
 const loopFile = (key) => { for (const [k, f] of LOOPS) if (k === key) return f; return null; };
-function shotReady(A, f) { for (let v = 1; v <= 4; v++) if (!ready(A, `${f}_${v}`)) return false; return true; }
+function shotReady(A, f) { for (let v = 1; v <= (REAL[f] || 4); v++) if (!ready(A, `${f}_${v}`)) return false; return true; }
 
 const BED_HAS = { crickets: 'amb_sur_night', bird: 'amb_sur_forest' };
 function stepLoops(A, bit, hour, night, wet) { // boucles : fondu 2 s à l'entrée / sortie des conditions, coupées en intérieur

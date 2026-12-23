@@ -18,7 +18,7 @@ import { feedSoundEvents, wireSoundEvents, stepSoundPoll } from './audio_events.
 import { SP, spatialIn, installReverb, stepSpace } from './audio_space.js'; import { heardKind } from './heard.js';
 import { startCombatMusic, stopCombatMusic, stepCombatMusic, MUS } from './music_combat.js';
 import { windOf } from './climate.js';
-import { say as sayVoice } from './audio_voice.js';
+import { say as sayVoice, hush } from './audio_voice.js';
 import { stepNature } from './audio_nature.js';
 import { feedActSounds, stepRattle } from './audio_acts.js';
 import { REAL, loadAll, loopIt } from './audio_files.js';
@@ -29,7 +29,7 @@ import { mixOf } from './audio_soft.js'; // sons EAV-5 ramenés dans le mélange
 
 const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
 const P = {};
-const API = { playAt, playUi, playVariant, setCombatMusic, say: (i, what, lvl, o) => sayVoice(A, A.game, i, what, lvl, o) }; // say : mimique d'un habitant (audio_voice.js)
+const API = { playAt, playUi, playVariant, setCombatMusic, say: (i, what, lvl, o) => sayVoice(A, A.game, i, what, lvl, o), hush: (i) => hush(A, i) }; // say : mimique d'un habitant (audio_voice.js)
 const SURF_STEP = ['grass', 'mud', 'stone', 'stone', 'water', 'mud', 'stone', 'snow', 'wood']; // GridCell Surface -> famille de pas
 // Synthèse de repli : [type, fréquence, durée, volume] ; 'n' = bruit filtré (passe-bande)
 const SYN = {
@@ -55,7 +55,7 @@ export async function unlock() { // au premier tap iOS (WKWebView exige un geste
   A.noise = nb;
   installReverb(A, ear); startAmbience();
   A.load = load; A.voice = voice; A.shot = (k, x, z, vol) => voice(k, A.amb, x, 4, z, vol); // utilisés par audio_amb.js (boucles + one-shots fichiers)
-  for (const k of ['amb_owl', 'amb_wolf_howl', 'beast_crow']) for (let v = 1; v <= 4; v++) load(`./audio/${k}_${v}.mp3`); // préchargement : pas de bip de repli
+  for (const k of ['amb_owl', 'amb_wolf_howl', 'beast_crow_idle']) for (let v = 1; v <= (REAL[k] || 4); v++) load(`./audio/${k}_${v}.mp3`); // préchargement : pas de bip de repli
   return ctx;
 }
 
@@ -67,7 +67,7 @@ function load(url) { // fichiers Grok (fallback silencieux -> synthèse)
 
 function voice(key, dest, x, y, z, vol = 1, fv = 0, pr = 1) { // variante 1..4 non répétée (ou imposée : fv), pitch ±8 % × pr, gain ±10 %
   const c = A.ctx; if (!c || c.state !== 'running' || A.voices > 18) return;
-  const at = key.indexOf('@'); if (at > 0) { pr *= +key.slice(at + 1) || 1; key = key.slice(0, at); } // 'npc_f_pain@1.4' : hauteur imposée (enfant, petit d'une bête)
+  const at = key.indexOf('@'); if (at > 0) { pr *= +key.slice(at + 1) || 1; key = key.slice(0, at); } // 'beast_cow_idle@1.2' : hauteur imposée (chaque bête la sienne, son petit plus aigu)
   const nf = REAL[key], n = nf || 4; // vrais enregistrements (audio_files.js) : préférés à la synthèse dès qu'ils sont décodés
   let v = fv ? ((fv - 1) % n) + 1 : 1 + ((c.currentTime * 997) | 0) % n; if (!fv && n > 1 && v === A.last.get(key)) v = (v % n) + 1; A.last.set(key, v);
   const real = nf && A.buf.get(`./audio/${key}_${v}.mp3`)?.duration; if (nf && !real) loadAll(A, key, nf);

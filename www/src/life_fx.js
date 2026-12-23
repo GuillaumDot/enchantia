@@ -5,10 +5,9 @@ import { getNpc, hash2D } from './state.js';
 import { playAction } from './anim3d.js';
 import { spawnParticles } from './vfx3d.js';
 import { spawnFloatingText } from './vfx_text.js';
-import { setFxHooks } from './fx_router.js';
 import { faceToward } from './loco.js';
 import { pickBark, showBark } from './npc_barks.js';
-import { voiceKey } from './audio_fx.js';
+import { sayFx } from './audio_fx.js';
 
 const N = {}, FR = { bread: 'du pain', cheese: 'du fromage', bandage: 'un bandage' }, HEAR2 = 26 * 26; // au-delà de 26 m : ni texte ni son
 let lastSnd = 0;
@@ -28,10 +27,8 @@ export function deedText(kind, n, d) {
   return `${who} ${kind === 'slay_bandit' ? 'abattre un brigand' : 'tuer la bête'}. On parlera de toi au coin du feu.`;
 }
 
-function sound(app, key, mesh, gap = 0.5) {
-  const h = setFxHooks({}), now = app.ctx.time || 0;
-  if (!key || !h.sound || !mesh || now - lastSnd < gap) return;
-  lastSnd = now; h.sound(key, mesh);
+function voice(app, idx, kind, mesh, gap = 0.5) { // le cri de l'être lui-même, à sa voix (audio_fx)
+  const now = app.ctx.time || 0; if (!mesh || now - lastSnd < gap || !sayFx(idx, kind, mesh)) return false; lastSnd = now; return true;
 }
 
 function say(app, s, idx, kind, hostile) {
@@ -57,15 +54,15 @@ export function feedLifeFx(app, ev) {
       if (!e.dead) { faceToward(m, a.position.x, a.position.z); playAction(m, 'hit', a); }
       spawnParticles(ctx.vfx, 'impact', m.position.x, m.position.y + 0.9, m.position.z, 4, 0.5, 1);
       spawnFloatingText(ctx.floatText, 'damage', `${e.dmg}`, m.position.x, m.position.y + 1.6, m.position.z);
-      sound(app, voiceKey(s, e.a, 'effort') || voiceKey(s, e.d, 'pain'), a);
+      if (!voice(app, e.a, 'attack', a)) voice(app, e.d, e.dead ? 'death' : 'pain', m);
     } else if (e.t === 'alarm' || e.t === 'rout' || e.t === 'mourn' || e.t === 'growl' || e.t === 'ally_engage' || e.t === 'ally_heal' || e.t === 'feud' || e.t === 'squad_join' || e.t === 'squad_back') {
       if (e.t === 'feud') lifeToast(app, e.n > 1 ? 'La garde se retourne contre toi.' : 'On ne se laissera pas faire.'); // le prix de la faute : justice.js
       if (e.kind === 'ally' && !close(meshes.get(e.idx + 1))) lifeToast(app, 'Une de tes recrues est attaquée !');
       const kind = e.t === 'alarm' ? e.kind : /^squad_/.test(e.t) && getNpc(s, e.idx, N).bitFlags & 256 ? 'growl' : e.t === 'squad_join' && e.foe ? 'kin_join' : e.t, m = say(app, s, e.idx, kind, e.t === 'growl' || e.t === 'rout'); k++;
-      if (m && close(m) && e.t !== 'mourn') sound(app, voiceKey(s, e.idx, e.t === 'growl' ? 'effort' : 'alert'), m, 1.5);
+      if (m && m.userData.beast && /^(squad|ally_heal)/.test(e.t) && close(m)) voice(app, e.idx, 'idle', m, 1.5); // une bête de la troupe ; les gens : leur bulle se dit (audio_life), l'alarme et la déroute se crient (audio_acts, audio_events)
       if (e.t === 'growl' && m) faceToward(m, pm ? pm.position.x : m.position.x, pm ? pm.position.z : m.position.z);
     } else if (e.t === 'lend_back') { k++; lifeToast(app, `${e.drop ? 'Laissé à terre par qui te quitte' : 'On te rend'} : ${e.items.join(', ')}.`); // mate_gear.settle
-    } else if (e.t === 'howl') { const m = meshes.get(e.idx + 1); k++; if (m) sound(app, 'amb_wolf_howl', m, 6); }
+    } else if (e.t === 'howl') k++; // son hurlement et le chœur qui répond : audio_acts.js
   }
   return k;
 }

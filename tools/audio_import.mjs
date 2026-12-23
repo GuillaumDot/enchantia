@@ -7,24 +7,29 @@
 //   F: Flare (CC-BY-SA 3.0, CC-BY 3.0, CC0 selon le fichier)   flare/mods/fantasycore/<chemin>.ogg
 //   M: Luanti « ambience » (CC-BY 3.0, CC0, domaine public)    amb/ambience/sounds/<nom>.ogg
 //   G: Luanti Minetest Game (CC-BY-SA 3.0, CC-BY 3.0, CC0 selon le mod)   mtg/g/mods/<mod>/sounds/<nom>.ogg
-// Source = 'Z:actor/singlesteps/fs_grass1' [@hauteur] [#début-fin en s]. Une clé à n sources -> <clé>_1..n.mp3 ; une boucle -> <clé>.mp3
+//   Voix et cris (tools/voice_plan.mjs) : autres racines (S, T, E, W, C, L, A, D, X…), chemin avec son extension.
+// Source = 'Z:actor/singlesteps/fs_grass1' [@hauteur] [#début-fin en s] ; sans extension : .ogg. Une clé à n sources -> <clé>_1..n.mp3 ; une boucle -> <clé>.mp3
 // (pad 0,3 s de chaque côté pour les décodeurs qui gardent le silence du MP3 : voir audio_files.js loopIt).
-//   node tools/audio_import.mjs [--src /tmp/dl] [--only regex] [--dry] [--credits]
+//   node tools/audio_import.mjs [--src /tmp/dl] [--only regex] [--dry] [--credits] [--banks]
+// --banks : relit www/audio (vp_, vo_, beast_) et réécrit www/src/voice_banks.js (durées, hauteur de chaque comédien, nombre de prises).
 import { spawnSync } from 'child_process';
 import { readdirSync, statSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
-import { PLAN, CREDIT, VOICE_BANK, VOICE_EXTRA } from './audio_plan.mjs';
+import { PLAN, CREDIT } from './audio_plan.mjs';
+import { VOICE_PLAN, VOICE_ROOTS } from './voice_plan.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SRC = arg('--src', '/tmp/dl'), ONLY = new RegExp(arg('--only', '.')), DRY = process.argv.includes('--dry'), OUT = new URL('../www/audio/', import.meta.url).pathname;
 const SR = 44100, PAD = 0.3;
 const ROOT = { K: join(SRC, 'k_rpg'), I: join(SRC, 'kap/imp/Audio'), Z: join(SRC, 'zad/binaries/data/mods/public/audio'), F: join(SRC, 'flare/mods/fantasycore'), M: join(SRC, 'amb/ambience/sounds'), G: join(SRC, 'mtg/g/mods') };
+for (const k in VOICE_ROOTS) ROOT[k] = join(SRC, VOICE_ROOTS[k]);
+for (const r of VOICE_PLAN) PLAN.push(r);
 const KMAP = new Map();
 (function walk(d) { if (!existsSync(d)) return; for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (f.endsWith('.ogg')) KMAP.set(f.slice(0, -4), p); } })(ROOT.K);
 
 function parse(spec) { // 'Z:attack/weapon/swordhit_10@0.95#0.1-0.6'
-  const m = /^([KIZFMG]):([^@#]+)(?:@([\d.]+))?(?:#([\d.]+)-([\d.]+))?$/.exec(spec); if (!m) throw new Error('source illisible : ' + spec);
-  const [, k, p, r, a, b] = m, path = k === 'K' ? KMAP.get(p) : join(ROOT[k], p + '.ogg');
+  const m = /^([A-Z][a-z]?):([^@#]+)(?:@([\d.]+))?(?:#([\d.]+)-([\d.]+))?$/.exec(spec); if (!m) throw new Error('source illisible : ' + spec);
+  const [, k, p, r, a, b] = m, path = k === 'K' ? KMAP.get(p) : join(ROOT[k], /\.(ogg|wav|mp3|flac)$/i.test(p) ? p : p + '.ogg');
   if (!path || !existsSync(path)) throw new Error('source absente : ' + spec + ' (' + path + ')');
   return { k, p, path, rate: +r || 1, a: a === undefined ? null : +a, b: b === undefined ? null : +b };
 }
@@ -70,25 +75,13 @@ function makeLoop(x, ch, cf, bar) { // boucle : longueur L (multiple de mesures 
   out.set(body.subarray((L - p) * ch), 0); out.set(body, p * ch); out.set(body.subarray(0, p * ch), (L + p) * ch);
   return { out, L: L / SR };
 }
-function encode(x, ch, kbps, file) {
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(SR), '-ac', String(ch), '-i', '-', '-codec:a', 'libmp3lame', '-b:a', kbps + 'k', file], { input: Buffer.from(x.buffer, x.byteOffset, x.byteLength) });
+function encode(x, ch, kbps, file, sr = SR) { // sr : voix et cris à 22 050 Hz (le gosier et la chaîne 3D n'ont rien au-dessus de 10 kHz)
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(SR), '-ac', String(ch), '-i', '-', '-ar', String(sr), '-codec:a', 'libmp3lame', '-b:a', kbps + 'k', file], { input: Buffer.from(x.buffer, x.byteOffset, x.byteLength) });
   if (r.status) throw new Error(String(r.stderr));
   return statSync(file).size;
 }
 
-const LOOPS = {}, VO = {}; let total = 0, nfile = 0;
-const LANGS = ['latin', 'greek', 'persian', 'napatan'];
-for (const [cat, names] of Object.entries(VOICE_BANK)) for (const sex of ['male', 'female']) { // vo_<mimique>_<m|f> : 8 répliques au plus, langues mêlées
-  const got = [];
-  for (const name of names) for (const lg of LANGS) {
-    const dir = join(ROOT.Z, 'voice', lg, 'civ'); if (!existsSync(dir)) continue;
-    for (const f of readdirSync(dir).sort()) if (new RegExp(`^civ_${sex}_${name}(_\\d+)?\\.ogg$`).test(f)) got.push(`Z:voice/${lg}/civ/${f.slice(0, -4)}`);
-  }
-  const pick = []; for (let i = 0; pick.length < Math.min(8, got.length); i++) pick.push(got[(i * 5) % got.length] === pick[pick.length - 1] ? got[i % got.length] : got[(i * 5) % got.length]);
-  const uniq = [...new Set(pick)].slice(0, 8); if (!uniq.length) continue;
-  const key = `vo_${cat}_${sex[0]}`; VO[key] = uniq.length; PLAN.push([key, uniq, { db: -19, tail: 0.04 }]);
-}
-for (const [cat, mf] of Object.entries(VOICE_EXTRA)) mf.forEach((specs, j) => { const key = `vo_${cat}_${'mf'[j]}`; VO[key] = specs.length; PLAN.push([key, specs, { db: -19, tail: 0.04 }]); });
+const LOOPS = {}; let total = 0, nfile = 0;
 for (const [key, specs, o = {}] of PLAN) {
   if (!ONLY.test(key)) continue;
   const ch = o.stereo ? 2 : 1, kbps = o.kbps || (o.loop ? 80 : 64);
@@ -99,13 +92,13 @@ for (const [key, specs, o = {}] of PLAN) {
     const lv = level(x, ch); let g = Math.pow(10, ((o.db ?? -20) - lv.rms) / 20); g = Math.min(g, 0.93 / (lv.pk || 1));
     for (let j = 0; j < x.length; j++) x[j] *= g;
     if (o.loop) { const bar = o.beat ? beatLen(x, ch) : 0, lp = makeLoop(x, ch, o.cf || 1.5, bar); x = lp.out; L = lp.L; LOOPS[key] = +L.toFixed(4); }
-    const size = DRY ? 0 : encode(x, ch, kbps, join(OUT, files[i])); total += size; nfile++;
+    const size = DRY ? 0 : encode(x, ch, kbps, join(OUT, files[i]), o.sr); total += size; nfile++;
     console.log(`${files[i].padEnd(30)} ${(x.length / ch / SR).toFixed(2).padStart(6)} s  ${(lv.rms).toFixed(1).padStart(6)} -> ${(o.db ?? -20)} dB  ${(size / 1024).toFixed(0).padStart(4)} Ko  ${specs[i]}${L ? '  boucle ' + L.toFixed(2) + ' s' : ''}`);
   }
 }
 console.log(`${nfile} fichiers, ${(total / 1048576).toFixed(2)} Mo`);
 if (Object.keys(LOOPS).length) console.log('Longueurs de boucle (audio_files.js LOOP_LEN) :', JSON.stringify(LOOPS));
-if (Object.keys(VO).length) console.log('Voix (audio_files.js VOICES) :', JSON.stringify(VO));
+if (process.argv.includes('--banks')) (await import('./voice_scan.mjs')).writeBanks();
 if (process.argv.includes('--credits')) { // la table, puis la page Crédits du jeu qui en découle (tools/credits.mjs)
   writeFileSync(new URL('../docs/CREDITS_AUDIO.md', import.meta.url), CREDIT(PLAN));
   const { creditsHtml, creditsModule } = await import('./credits.mjs'), html = creditsHtml(CREDIT(PLAN));
