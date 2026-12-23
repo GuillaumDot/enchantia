@@ -18,7 +18,7 @@ import { MAP_IDS, aP, tale } from './wr_tale.js';
 import { bitOf, densNear, MAPQ } from './wr_maps.js';
 import { wrOf, writeDoc, docOf, keyOf } from './wr_store.js';
 import { spotsOf } from './wild_spots.js';
-import { atlasOf, atelierIn, discover, learn, worthOf, drawnOn, findOf, spotSaid } from './atlas.js';
+import { atlasOf, atelierIn, atelierOf, discover, learn, worthOf, drawnOn, findOf, spotSaid } from './atlas.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {};
 // land : cases de son coin de pays, qu'il connaît au départ ; know : lieux-dits connus au départ ; stock : copies d'avance par sorte (pays, routes,
@@ -26,7 +26,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, M = {};
 export const CARTO = Object.freeze({ towns: Object.freeze(['brumeval', 'saules', 'rochefer', 'havre']), land: 46, know: 110, stock: Object.freeze([2, 3, 2]), paper: Object.freeze([2, 1, 1]), day: 2, grow: 4, wait: 4, long: 14, keep: 6, seat: 2, dangers: 150 });
 const CLOTH = /^(tisserand|teinturier|tailleur|tanneur|cordier|cuisinier|berger)$/; // ateliers des gens du tissu et de la cuisine : pas les siens
 const T = new Map(SETTLEMENTS.map((t) => [t.id, t]));
-const good = (s, c) => { const e = s.ext[c.i], n = c.i >= 0 && c.i < s.npcCount ? getNpc(s, c.i, N) : null; return !!n && !!e && n.entityId === c.e && !!(n.bitFlags & FL.ALIVE) && !!e.mp && e.town === c.t && !/^(beggar|carter|mayor|king)$/.test(e.job || '') && e.unit === undefined && c.i !== s.playerIdx && !e.follow; }; // devenu le héros (héritier) ou parti à sa suite : la table est libre
+const good = atelierOf.held; // une seule règle pour tous : payer, vendre, dessiner (atlas.js)
 
 // Aptitude de l'habitant i à tenir la plume dans le bourg t (0 : non).
 function fit(s, i, t) {

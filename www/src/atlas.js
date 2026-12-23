@@ -59,8 +59,13 @@ rename.done = (s, x) => !!(atlasOf(s).d[x] || [])[DONE]; // baptisé : on ne le 
 
 // --- les ateliers ---
 export const atelierIn = (s, town) => atlasOf(s).c.find((c) => c.t === town) || null;
-const held = (s, c) => c.i >= 0 && c.i < s.npcCount && !!(getNpc(s, c.i, H).bitFlags & MATH_CAPS.FLAGS.ALIVE); // son homme tué ce matin : la table est vide dès maintenant, pas demain
+// La table est-elle tenue ? Son homme vit, exerce encore dans ce bourg, et n'est ni le héros (héritier) ni à sa suite : elle se vide à l'instant, pas demain.
+function held(s, c) {
+  const e = s.ext[c.i], n = e && c.i >= 0 && c.i < s.npcCount ? getNpc(s, c.i, H) : null;
+  return !!n && n.entityId === c.e && !!(n.bitFlags & MATH_CAPS.FLAGS.ALIVE) && !!e.mp && e.town === c.t && !/^(beggar|carter|mayor|king)$/.test(e.job || '') && e.unit === undefined && c.i !== s.playerIdx && !e.follow;
+}
 export const atelierOf = (s, i) => atlasOf(s).c.find((c) => c.i === i && held(s, c)) || null; // celui que tient l'habitant i
+atelierOf.held = held;
 const TOWN = new Map(SETTLEMENTS.map((t) => [t.id, t]));
 // L'atelier tenu le plus proche de (x, y), à r cases au plus.
 export function atelierNear(s, x, y, r = ATLAS.far) {
@@ -79,7 +84,7 @@ export function learn(s, c, x) { if (!c || !atlasOf(s).d[x] || c.b.includes(x)) 
 export function drawnOn(s, r) {
   const A = s.w && s.w.at; if (!A) return [];
   const L = r.g || (r.x && r.x[2] !== 1 && A.c[r.x[0]] ? A.c[r.x[0]].b.slice(0, r.x[1]) : []);
-  const own = r.r === 'de sa main' && r.a === s.playerIdx, un = (f) => { const n = spotName.un(f.p); return { ...f, name: n, bare: n[0].toUpperCase() + n.slice(1), anon: 1 }; };
+  const own = r.r === 'de sa main' && r.a === s.playerIdx, un = (f) => { const n = spotName.un(f.p); return { ...f, name: n, bare: n[0].toUpperCase() + n.slice(1), anon: 1 }; }; // anon : wr_tale le range après les noms
   return L.map((x) => findOf(s, x)).filter(Boolean).map((f) => (own && !f.p.name && !A.k.includes(f.x) ? un(f) : f)); // de sa main : il ne peut écrire un nom que nul ne lui a dit
 }
 

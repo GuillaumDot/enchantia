@@ -41,7 +41,7 @@
  },
  {
   "wait": 14,
-  "eval": "(async () => { const I = (...L) => Promise.all(L.map((m) => import('./src/' + m + '.js'))); const [ST] = await I('state'); const b = window.__b; s.qnews = []; ST.setNpc(s, s.playerIdx, { gridX: b.x + b.r + 1, gridY: b.y }); const t = app.hud.toast, T0 = performance.now(); while (performance.now() - T0 < 90000 && !(t.classList.contains('on') && /couverte/.test(t.textContent))) { if (s.qnews) s.qnews = s.qnews.filter((q) => /couverte/.test(q)); await new Promise((r) => setTimeout(r, 100)); } return [t.textContent, s.w.at.h.length]; })()"
+  "eval": "(async () => { const I = (...L) => Promise.all(L.map((m) => import('./src/' + m + '.js'))); const [ST] = await I('state'); const b = window.__b; s.qnews = []; ST.setNpc(s, s.playerIdx, { gridX: b.x + b.r + 1, gridY: b.y }); const t = app.hud.toast, T0 = performance.now(); while (performance.now() - T0 < 90000 && !(t.classList.contains('on') && /couverte/.test(t.textContent))) { if (s.qnews) s.qnews = s.qnews.filter((q) => /couverte/.test(q)); await new Promise((r) => setTimeout(r, 100)); } const tx = t.textContent, iv = setInterval(() => { t.textContent = tx; t.classList.add('on'); }, 50); setTimeout(() => clearInterval(iv), 30000); return [tx, s.w.at.h.length]; })()"
  },
  {
   "shot": "OUT/cartographe_decouverte.png"

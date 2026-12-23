@@ -57,4 +57,5 @@ spotName.bare = (n) => { const t = n.replace(/^(les |le |la |l')/, ''); return t
 spotName.at = (n) => (n.startsWith('les ') ? 'aux ' + n.slice(4) : n.startsWith('le ') ? 'au ' + n.slice(3) : 'à ' + n); // « aux Pierres Muettes »
 spotName.un = (p) => (p.name ? SITE_UN[p.name.split(' ')[0]] || p.un || SPOT_FR[9].un : (SPOT_FR[p.k] || SPOT_FR[9]).un); // « des ruines », « une cabane »
 spotName.call = (n) => (n.startsWith('les ') ? 'Je les ai appelées ' : /^(la |l'Aig)/.test(n) ? 'Je l\'ai appelée ' : 'Je l\'ai appelé ') + n; // l'accord : les Pierres, les Ruines, la Clairière
+spotName.seen = (p) => { const u = spotName.un(p); return u.startsWith('des ') ? ['les avait vues', 'leur'] : u.startsWith('une ') ? ['l\'avait vue', 'lui'] : ['l\'avait vu', 'lui']; }; // des ruines, une clairière, un étang
 spotName.tails = (k) => (SPOT_FR[k] || SPOT_FR[9]).tail.length;

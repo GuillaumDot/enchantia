@@ -87,9 +87,9 @@ const abc = (s, r) => ({ title: 'Abécédaire', sign: r.n + (r.r ? ', ' + r.r : 
 
 function map(s, r) {
   const names = [], f = r.f, W = map.wild ? map.wild(s, r) : []; for (let b = 0; b < MAP_IDS.length; b++) if ((f[0] >>> b) & 1) names.push(placeName(MAP_IDS[b]));
-  const dangers = (f.length - 1) / 3 | 0, q = r.q | 0;
+  const dangers = (f.length - 1) / 3 | 0, q = r.q | 0, V = W.slice(-8), wild = [...V.filter((w) => !w.anon).map((w) => w.bare), ...new Set(V.filter((w) => w.anon).map((w) => w.name))]; // les noms d'abord, puis « des ruines », une fois
   return { title: r.x ? `${docOf.maps[r.x[2]]}, ${r.x[3] === 1 ? 'première' : r.x[3] + 'ᵉ'} édition` : 'Carte', sign: r.n + (r.r ? ', ' + r.r : ''), lines: [names.length ? `Lieux portés : ${names.join(', ')}.` : 'Une feuille presque blanche.',
-    ...(W.length ? [`Terres sauvages : ${W.slice(-8).map((w) => w.bare).join(', ')}${W.length > 8 ? ` et ${W.length - 8} autre${W.length > 9 ? 's' : ''}` : ''}.`] : []),
+    ...(W.length ? [`Terres sauvages : ${wild.join(', ')}${W.length > wild.length ? ` et ${W.length - wild.length} autre${W.length > wild.length + 1 ? 's' : ''}` : ''}.`] : []),
     dangers ? `${dangers} endroit${dangers > 1 ? 's' : ''} marqué${dangers > 1 ? 's' : ''} d'une croix : danger.` : 'Aucune croix de danger.',
     ['Trait hésitant : les distances sont à prendre avec prudence.', 'Trait honnête, à quelques centaines de pas près.', 'Trait sûr, d\'une main qui a mesuré ses pas.', 'Trait de maître : chaque gué est à sa place.'][q] || ''] };
 }

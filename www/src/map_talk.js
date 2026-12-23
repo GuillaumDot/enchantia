@@ -35,7 +35,7 @@ const mine = (s, x) => { const f = findOf(s, x); return !!f && !f.p.name && f.wh
 // Lieux que le héros a rapportés et peut encore baptiser (sauvé) ; ce qui n'est plus à lui (déjà nommé ailleurs, héros mort : son héritier) en sort.
 const queue = (s) => { const T = atlasOf(s), Q = T.n || (T.n = []); for (let j = Q.length - 1; j >= 0; j--) if (!mine(s, Q[j])) Q.splice(j, 1); return Q; };
 const deUn = (u) => (u.startsWith('des ') ? 'de ' + u.slice(4) : /^une? /.test(u) ? 'd\'' + u : 'de ' + u); // « parlent d'un étang », « de ruines »
-const ask = (s, x, same) => (same ? 'C\'est toi qui l\'as vu le premier : quel nom lui donnes-tu ?' : `${cap(spotSaid(findOf(s, x).p))} : c'est toi qui l'as vu le premier. Quel nom lui donnes-tu ?`);
+const ask = (s, x, same) => { const { p } = findOf(s, x), [vu, lui] = spotName.seen(p); return `${same ? 'Personne' : cap(spotSaid(p)) + ' : personne'} ne ${vu} avant toi. Quel nom ${lui} donnes-tu ?`; };
 const jobOf = (s, i) => { const q = questOf(s, getNpc(s, i, N).entityId); return q && q.mp ? q : null; };
 // Ce que le héros a vu et que l'atelier c n'a pas (sauf le lieu d'une commande en cours : il se paie à la remise).
 export const heroFinds = (s, c) => atlasOf(s).h.filter((x) => atlasOf(s).d[x] && !c.b.includes(x) && !questLog(s).some((q) => q.mp && q.mp === atlasOf(s).d[x][0]));
@@ -61,9 +61,9 @@ function take(s, i) {
 // Commande remise (quest_done) : le lieu entre au livre. Rend 2 si le héros peut le nommer, 1 sinon, 0 si rien n'est remis.
 export function commisDone(s, ev) {
   const q = (s.quests || []).find((x) => x.mp && x.done && !x.fail && x.idx === ev.idx && x.end === s.day && !x.mpk); if (!q) return 0;
-  q.mpk = 1; const c = atelierOf(s, ev.idx), A = atlasOf(s); if (!c) return 0;
-  let x = foundIx(s, q.mp); if (x < 0 || !A.h.includes(x)) { const f = discover(s, s.playerIdx, q.mp); if (!f) return 0; x = f.x; } // la quête s'est validée du bord, avant qu'il ait vu le lieu : il y était
-  learn(s, c, x); const Q = queue(s); if (!mine(s, x)) return 1; if (!Q.includes(x)) Q.push(x); return 2;
+  q.mpk = 1; const c = atelierOf(s, ev.idx), A = atlasOf(s); let x = foundIx(s, q.mp); if (x < 0 || !A.h.includes(x)) { const f = discover(s, s.playerIdx, q.mp); if (!f) return 0; x = f.x; } // la quête s'est validée du bord, avant qu'il ait vu le lieu : il y était
+  if (!c) return 0; learn(s, c, x); const Q = queue(s); // plus d'atelier (parti à sa suite) : le lieu reste au héros, un autre le lui paiera
+  if (!mine(s, x)) return 1; if (!Q.includes(x)) Q.push(x); return 2;
 }
 
 // Les choix du dialogue : à la racine, ou les cartes (mp_maps), la vente (mp_sell), le baptême (mp_name).
@@ -98,7 +98,7 @@ export function mapChoose(s, i, k) {
   if (!k.startsWith('mp:')) return null;
   const me = s.playerIdx, [, act, key, code] = k.split(':'), c = atelierOf(s, i), Q = queue(s), h = hash2D(i, s.day * 24 + (s.minute / 60 | 0), k.length) >>> 0, say = (t, mode = 'root') => ({ text: voiced(s, i, t, h), mode });
   if (act === 'end') return { text: 'Autre chose ?', mode: 'root' };
-  if (c && act !== 'owe' && affOf(s, i, me) <= -40) return say('Pour toi, je n\'ai ni carte ni encre.'); // ni à voir, ni à vendre ; ce qu'il doit, il le doit
+  if (c && !/^(owe|name|nm)$/.test(act) && affOf(s, i, me) <= -40) return say('Pour toi, je n\'ai ni carte ni encre.'); // ni à voir, ni à vendre ; mais ce qu'il doit, il le doit, et le nom revient à qui a vu
   if (act === 'maps') return say(c ? `${c.no === 1 ? 'La première édition' : `La ${c.no}ᵉ édition`}, de ma main. ${c.b.length ? `${c.b.length} lieu${c.b.length > 1 ? 'x sauvages' : ' sauvage'} au livre, et j'en apprends tous les jours.` : 'Les routes sont justes. Hors des routes, c\'est encore tout blanc.'}` : 'J\'en ai, oui. Du vrai papier, de la vraie encre.', 'mp_maps');
   if (act === 'sell') return say('Fais voir.', 'mp_sell');
   if (act === 'see') { const r = docOf(s, key); if (!r) return say('Je ne l\'ai plus.'); const lit = literacy(s, me), t = compose(s, r); return { text: lit ? [t.title, ...t.lines.slice(0, 4)].map((l, j) => garble(l, lit, j)).join('\n') : 'Des traits, des croix, des noms que vous ne savez pas lire. Mais les routes, elles, se reconnaissent.', mode: 'mp_maps' }; }
