@@ -187,7 +187,7 @@ export function roomWalkUse(s, i) {
 roomStay.look = (s, i) => {
   const n = getNpc(s, i, N), r = s.rt && s.rt[i], rm = r && r.in && roomAt(n.gridX, n.gridY); if (!rm || !rm.stair || !lvOf(rm, n.gridX)) return false;
   const at = roomAt.level(rm, 0).free.filter((c) => floor(rm, c[0], c[1], 0) && !taken(s, rm, c[0], c[1], i)).sort((a, b) => Math.hypot(a[0] - rm.stair.x, a[1] - rm.stair.y) - Math.hypot(b[0] - rm.stair.x, b[1] - rm.stair.y))[0]; if (!at) return false;
-  r.rw = { rid: rm.id, to: [at[0], at[1]], k: 0, use: '', ix: at[0], iy: at[1], go: 1, t: 0, act: 'sleep', look: 1 }; return true;
+  r.rw = { rid: rm.id, to: [at[0], at[1]], k: 0, use: '', ix: at[0], iy: at[1], go: 1, t: 0, act: 'sleep', look: 1, up: rise(s, i) }; return true;
 };
 roomWalkUse.moving = (r) => !!(r && r.in && r.rw && (r.rw.go || r.rw.out)); // encore en marche dans la pièce (le sommeil attend le lit)
 roomWalkUse.room = (r) => (r && r.rw ? roomById(r.rw.rid) : null);

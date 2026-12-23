@@ -8,7 +8,7 @@ import { getNpc } from './state.js';
 import { PLACES } from './repute.js';
 import { revealFog } from './explore.js';
 import { MARK_FR } from './settle_marks.js';
-import { foes } from './relations.js';
+import { foes } from './relations.js'; import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 export const SCENE = Object.freeze({
@@ -59,14 +59,14 @@ export function lastFoe(s, b) {
 // Un ennemi debout est-il tout près ? (on ne flâne pas sous la menace)
 export function threatened(s, r = SCENE.ALONE) {
   const p = getNpc(s, s.playerIdx, N), x = p.gridX, y = p.gridY;
-  for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const n = getNpc(s, i, O); if (Math.abs(n.gridX - x) > r || Math.abs(n.gridY - y) > r || !(n.bitFlags & FL.ALIVE) || !(n.bitFlags & FL.HOSTILE)) continue; return true; }
+  for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const n = getNpc(s, i, O); if (Math.abs(n.gridX - x) > r || Math.abs(n.gridY - y) > r || !(n.bitFlags & FL.ALIVE) || !(n.bitFlags & FL.HOSTILE) || roomAt.apart(n.gridX, n.gridY, x, y)) continue; return true; } // un plancher entre eux : pas de menace
   return false;
 }
 
 // Voisin à montrer : vivant, paisible, ni trop près ni trop loin ; chacun son tour (n = numéro du plan), -1 si le héros est seul.
 export function neighbour(s, n = 0) {
   const p = getNpc(s, s.playerIdx, N), x = p.gridX, y = p.gridY, L = [];
-  for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const q = getNpc(s, i, O), d = Math.max(Math.abs(q.gridX - x), Math.abs(q.gridY - y)); if (d < 2 || d > SCENE.NB || !(q.bitFlags & FL.ALIVE) || q.bitFlags & FL.HOSTILE) continue; L.push([d, i]); }
+  for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const q = getNpc(s, i, O), d = Math.max(Math.abs(q.gridX - x), Math.abs(q.gridY - y)); if (d < 2 || d > SCENE.NB || !(q.bitFlags & FL.ALIVE) || q.bitFlags & FL.HOSTILE || roomAt.apart(q.gridX, q.gridY, x, y)) continue; L.push([d, i]); }
   L.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   return L.length ? L[n % Math.min(4, L.length)][1] : -1;
 }

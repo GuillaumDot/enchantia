@@ -9,7 +9,7 @@
 //     s'il a la serpe ou le couteau, pêche s'il a la canne, sinon il te demande un morceau (body.mess puise au besoin dans ton sac).
 // Rien n'est tiré au hasard ; état transitoire transientOf(s).mate (mate_go.js), jamais sauvé.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js';
+import { getNpc } from './state.js'; import { roomAt } from './interiors.js';
 import { useItem, RAW_FOOD } from './inventory.js';
 import { execAction } from './combat.js';
 import { bandageWound } from './wounds.js';
@@ -24,7 +24,7 @@ import { lineOf } from './mate_lines.js'; import { handOver } from './mate_gear.
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, T = {};
 export const CARE = Object.freeze({ hurt: 0.6, low: 0.35, reach: 6, gap: 6, eat: 120, meal: 60, starve: 170, risk: 190, thirst: 110, ask: 180, again: 180, dry: 120, tries: 3 }); // part de PV ; cases ; minutes ; paliers ; minutes ; buissons tentés
 const MEALS = [7, 12, 19];
-const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
+const cheb = (a, b) => (roomAt.apart(a.gridX, a.gridY, b.gridX, b.gridY) ? 99 : Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY))); // un plancher entre eux : loin
 const nowOf = (s) => (s.day | 0) * 1440 + (s.minute | 0);
 const say = (s, i, k, o) => { const text = lineOf(s, i, k, o); if (text) s.events.push({ t: 'mate_say', idx: i, k, text, tick: s.tick }); };
 

@@ -13,7 +13,7 @@ import { guarding } from './combat_env.js';
 import { reactState } from './combat_react.js';
 import { armOf } from './combat_body.js';
 import { foes, inParty, draft, joins, sideOf, stillFighting, SIDE } from './relations.js';
-import { mates, stepSquad } from './squad.js';
+import { mates, stepSquad } from './squad.js'; import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, P = {}, M = {};
 // PV sous lesquels on panse ; cases pour aller au héros ; à combien du héros on engage, laisse ; menace qui fait lever la garde ;
@@ -87,15 +87,16 @@ export function joinLate(s) {
   if (L.r !== cb.round) { L.r = cb.round; L.q.clear(); muster(s, cb, L.q); }
   for (const [i, left] of L.q) {
     if ((s.tick + i) % 2) continue;
-    const n = getNpc(s, i, A), d = Math.max(Math.abs(n.gridX - cb.cx), Math.abs(n.gridY - cb.cy));
-    if (!(n.bitFlags & FL.ALIVE)) { L.q.delete(i); continue; }
+    const n = getNpc(s, i, A), d = far(cb, n);
+    if (!(n.bitFlags & FL.ALIVE) || d > 90) { L.q.delete(i); continue; }
     if (d <= MATE.in) { L.q.delete(i); if (draft(s, i) >= 0) { s.events.push({ t: 'squad_join', idx: i, foe: !inParty(s, i), tick: s.tick }); k++; } continue; }
     if (left <= 0 || !stepSquad.walk(s, i, cb.cx, cb.cy)) L.q.delete(i); else L.q.set(i, left - 1);
   }
   return k;
 }
+const far = (cb, n) => (roomAt.apart(n.gridX, n.gridY, cb.cx, cb.cy) ? 99 : Math.max(Math.abs(n.gridX - cb.cx), Math.abs(n.gridY - cb.cy))); // dans la rue quand on se bat à l'étage : mêmes cases, trop loin
 function muster(s, cb, q) {
-  const inn = new Set(cb.slots.subarray(0, cb.n)), off = (n) => Math.max(Math.abs(n.gridX - cb.cx), Math.abs(n.gridY - cb.cy));
+  const inn = new Set(cb.slots.subarray(0, cb.n)), off = (n) => far(cb, n);
   for (const i of mates(s)) { const o = s.ext[i].order; if (o === 'hold' || o === 'retreat' || o === 'ride' || inn.has(i) || off(getNpc(s, i, A)) > MATE.far || !joins(s, i)) continue; q.set(i, MATE.run); }
   if (cb.round < MATE.from) return;
   const grp = new Set(); for (const i of inn) { const e = s.ext[i], n = getNpc(s, i, A); if (e && e.grp !== undefined && n.bitFlags & FL.ALIVE && sideOf(s, i, n) === SIDE.OUTLAW && !stillFighting.quit(cb, i)) grp.add(e.grp); }
