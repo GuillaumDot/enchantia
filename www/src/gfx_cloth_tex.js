@@ -113,7 +113,7 @@ export const HM_ALBEDO = /* glsl */`
 vec2 h_b = vec2(c_a * .22, vBP.y), h_gx = dFdx(h_b), h_gy = dFdy(h_b), h_tx = dFdx(vBP.xz), h_ty = dFdy(vBP.xz), h_fx = dFdx(vFuv), h_fy = dFdy(vFuv);
 h_gx.x -= 1.3823 * sign(h_gx.x) * step(.6911, abs(h_gx.x)); h_gy.x -= 1.3823 * sign(h_gy.x) * step(.6911, abs(h_gy.x));
 float h_on = uHmOn * step(-.5, vCell), h_eye = 0.; bool h_full = uDetail > .5 && c_mid > .01; vec3 h_n = vec3(.5, .5, 1.), h_orm = vec3(1., .5, 0.);
-if (h_on > .5) { int h_c = clamp(int(vCell + .5), 0, 15); float h_t = 1. / uHmTile[h_c], h_w = smoothstep(.55, .85, abs(vBN.y));
+if (h_on > .5) { int h_c = c_skin > .5 ? 0 : clamp(int(vCell + .5), 0, 15); float h_t = 1. / uHmTile[h_c], h_w = smoothstep(.55, .85, abs(vBN.y));
   vec3 h_a1, h_n1, h_o1, h_a2 = vec3(.5), h_n2 = h_n, h_o2 = h_orm;
   hmTap(h_c, h_b * h_t, h_gx * h_t, h_gy * h_t, h_full, h_a1, h_n1, h_o1);
   if (h_w > 0.) hmTap(h_c, vBP.xz * h_t, h_tx * h_t, h_ty * h_t, h_full, h_a2, h_n2, h_o2);
