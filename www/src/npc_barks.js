@@ -131,7 +131,7 @@ export function stepBarks(b, dt) {
     if (!s.bw) { s.bw = s.d.offsetWidth || 1; s.bh = s.d.offsetHeight; }
     s.hx = x; s.hy = y; s.hr = Math.max(3, ((-_v.y * 0.5 + 0.5) * h - y) / 2); s.up = tg ? 24 : 0; on.push(s);
   }
-  for (const s of barkSpots(on, w, h)) {
+  for (const s of barkSpots(on, w, h, b.ctx.tagBox)) {
     const k = 1 - s.life / s.max, st = s.d.style; s.vis = Math.max(0, Math.min(1, (s.vis || 0) + (s.on ? dt : -dt) / 0.15));
     st.opacity = (s.on ? Math.min(s.vis, k < 0.08 ? k / 0.08 : k > 0.85 ? (1 - k) / 0.15 : 1) : 0).toFixed(2); if (!s.on) continue;
     st.transform = `translate3d(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-100%)`;
