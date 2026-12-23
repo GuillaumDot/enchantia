@@ -108,7 +108,7 @@ export function stepWayFx(app, dt) {
 export function feedWayFx(app, ev) {
   const s = app.state; let k = 0;
   for (const e of ev) {
-    if (e.t === 'lay_end') { app.move = null; toast(app, e.text + (e.pay ? ` + ${e.pay} cuivre${e.pay > 1 ? 's' : ''}` : '')); if (e.why === 'done') hapticTap('success'); k++; continue; }
+    if (e.t === 'lay_end') { if (app.move === G.mv) app.move = null; toast(app, e.text + (e.pay ? ` + ${e.pay} cuivre${e.pay > 1 ? 's' : ''}` : '')); if (e.why === 'done') hapticTap('success'); k++; continue; }
     if (!/^way_/.test(e.t) || s.playerIdx < 0) continue; const n = getNpc(s, s.playerIdx, N), d = cheb(n, [e.x, e.y]); if (d > 44) continue; k++; app.ctx.needsResync = true;
     if (e.t === 'way_lay' && app.ctx.elemFx) spawnPuff(app.ctx.elemFx, 'dust', e.x * 2, heightAt(s.grid, e.x, e.y) + 0.12, e.y * 2, 5, 0.8);
     if (e.t === 'way_open' && e.tid !== undefined && e.who < 0) { const T = SETTLEMENTS[e.tid], q = wayById(s, e.id), w = q && townWay.why(q); if (T) toast(app, `${T.name} ouvre ${e.kind === 'trail' ? 'un sentier' : e.kind === 'road' ? 'une route' : 'un parvis'}${w ? ' vers ' + w : ''}.`); }

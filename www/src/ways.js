@@ -161,3 +161,10 @@ export function tearWay(s, id) {
   for (const k of own) { const x = (k >>> 16) << 16 >> 16, y = (k & 0xffff) << 16 >> 16; if (g.edits.has(k) || !treeOn(s, x, y)) continue; const v = getCell(g, x, y); setCell(g, x, y, (v & ~OCC & ~(3 << 10)) >>> 0); (s.cut || (s.cut = {}))[x + ',' + y] = ['tree', v, s.day + WAYS.sprout + (k % 9)]; }
   s.events.push({ t: 'way_gone', id, kind: q.k, x: q.x, y: q.y, tid: q.t, tick: s.tick }); return true;
 }
+// Un chantier qu'on laisse là : ce qui est posé reste, un chemin fini par bout (deux pas au moins ; rangées entières d'un parvis), le reste du tracé s'oublie.
+export function cutWay(s, id) {
+  const q = wayById(s, id); if (!q || q.d !== undefined) return 0; const P = ptsOf(q), n = P.length, L = waysOf(s), out = [], keep = { o: q.o, u: s.day, d: s.day }; for (const k of ['me', 't', 'f']) if (q[k] !== undefined) keep[k] = q[k];
+  if (q.k === 'court') for (const [y, h] of [[q.y, Math.floor(q.a / q.w)], [q.y + q.h - Math.floor(q.b / q.w), Math.floor(q.b / q.w)]]) { if (h) out.push({ k: q.k, x: q.x, y, w: q.w, h, a: q.w * h, b: 0, ...keep }); }
+  else for (const [i, m] of [[0, q.a], [n - q.b, q.b]]) if (m > 1) out.push({ k: q.k, x: P[i][0], y: P[i][1], c: q.c.slice(i, i + m - 1), a: m, b: 0, ...keep });
+  for (const o of out) L.push({ i: ++s.w.wy.n, ...o }); tearWay(s, id); return out.length;
+}

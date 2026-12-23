@@ -79,7 +79,7 @@ export function openWindow(app, name, tab, page) {
     cur.forEach(([label], i) => { const b = h('button', i === k ? 'on' : '', bar, label); b.onclick = () => openWindow(app, name, tab, i); });
     cur[k][1](box, app); w.at[2] = LAST[name][1] = k;
   }
-  w.root.classList.remove('hidden');
+  w.root.classList.remove('hidden'); const lit = w.body.querySelector('.win-pages .on'); if (lit && lit.scrollIntoView) lit.scrollIntoView({ inline: 'center', block: 'nearest' }); // la page ouverte se voit dans la rangée, même la dernière
   if (dir) leaf(w, dir); else if (sig) leaf(w, sig, false, true); // onglet ou page voisine : la feuille tourne ; autre signet : la page glisse
   return w;
 }

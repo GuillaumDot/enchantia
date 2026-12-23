@@ -10,16 +10,16 @@ import { townOf, townPay } from './economy.js';
 import { addRepute } from './repute.js';
 import { party } from './rest.js';
 import { useNet, stepNet, feedNet } from './way_net.js';
-import { WAYS, WAY, waysOf, wayById, wayAt, ptsOf, frontOf, workWay, tearWay, rebuildWays, quoteWay } from './ways.js';
+import { WAYS, WAY, waysOf, wayById, wayAt, ptsOf, frontOf, workWay, tearWay, cutWay, rebuildWays, quoteWay } from './ways.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
-// from, to : heures ouvrées des bras payés ; hands : bras d'une équipe ; hand : minutes d'ouvrage par bras et par minute (ils vont et viennent) ;
+// from, to : heures ouvrées des bras payés ; hands : bras d'une équipe ; hand : minutes d'ouvrage par bras et par minute (ils vont et viennent) ; slow : à vue, tant que personne n'est au front ;
 // near : cases du héros où l'équipe avance à vue ; mate, mates, mateR : aide d'un compagnon, combien au plus, à combien de cases ; far : minutes
 // loin du front avant de lâcher ; coin : pas pour un cuivre sur le chantier d'un bourg ; edge : cases autour d'un bourg où un chemin est « à lui »
-export const WLIFE = Object.freeze({ from: 8, to: 17, hands: 2, hand: 0.5, near: 70, mate: 0.5, mates: 2, mateR: 6, far: 25, coin: 4, edge: 14, rep: { trail: 2, road: 6, court: 6 }, help: 5 });
+export const WLIFE = Object.freeze({ from: 8, to: 17, hands: 2, hand: 0.5, slow: 0.15, near: 70, mate: 0.5, mates: 2, mateR: 6, far: 25, coin: 4, edge: 14, rep: { trail: 2, road: 6, court: 6 }, help: 5 });
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y));
 const TOWNS = SETTLEMENTS.filter((t) => t.r > 0);
-export const townNear = (x, y, pad = WLIFE.edge) => { let T = null, bd = 1e9; for (const t of TOWNS) { const d = Math.hypot(t.x - x, t.y - y) - t.r; if (d < pad && d < bd) { bd = d; T = t; } } return T; };
+export const townNear = (x, y, pad = WLIFE.edge, ok = null) => { let T = null, bd = 1e9; for (const t of TOWNS) { if (ok && !ok(t)) continue; const d = Math.hypot(t.x - x, t.y - y) - t.r; if (d < pad && d < bd) { bd = d; T = t; } } return T; };
 
 // Le héros se met à l'ouvrage au bout end du chantier id. Retourne { ok, x, y, clip, text } ; il avance ensuite avec stepWays.
 export function startLay(s, id, end = 0) {
@@ -50,13 +50,14 @@ function heroMinute(s) {
   if (r.done) stopLay(s, 'done', `${WAY[q.k].label} : c'est fini !`); else if (!r.ok) stopLay(s, r.need || 'left', r.text);
 }
 
+const atWork = (s, q, e) => { let n = 0; for (const r of (s.wt && s.wt.workAct || new Map()).values()) if (r.way === q.i && r.end === e && r.active) n++; return n; }; // ceux qu'on voit penchés sur ce bout (job_world.js)
 function crews(s) { // les bras payés : à vue près du héros, à l'heure au loin
   const h = s.minute / 60; if (h < WLIFE.from || h >= WLIFE.to || s.weather === 3) return 0; let k = 0;
   const p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null;
   for (const q of [...waysOf(s)]) {
     if (q.d !== undefined || !q.cw) continue; const near = p && cheb(p, q.x, q.y) < WLIFE.near + (q.c ? q.c.length / 2 : 0); if (!near && s.minute % 60) continue;
     const t = q.t !== undefined ? townOf(s, q.t) : null; if (t && !(t.pop > 0)) continue; k++;
-    const m = (near ? 1 : 60) * WLIFE.hand * q.cw / 2; for (const e of [0, 1]) if (q.d === undefined) workWay(s, -1, q.i, e, m);
+    const m = 60 * WLIFE.hand * q.cw / 2; for (const e of [0, 1]) if (q.d === undefined) workWay(s, -1, q.i, e, near ? atWork(s, q, e) || WLIFE.slow : m);
   }
   return k;
 }
@@ -64,7 +65,7 @@ export const hireQuote = (s, q) => { const P2 = ptsOf(q), n = P2.length, g = quo
 // Le héros paie des bras du bourg voisin pour finir son chantier (pierre comprise). Retourne { ok, text, pay }.
 export function hireHands(s, id) {
   const q = wayById(s, id), i = s.playerIdx; if (!q || q.d !== undefined) return { ok: false, text: 'Le chantier est fini.' }; if (q.cw) return { ok: false, text: 'Une équipe y travaille déjà.' };
-  const P2 = ptsOf(q), at = P2[P2.length >> 1], T = townNear(at[0], at[1], 90); if (!T) return { ok: false, text: 'Aucun bourg assez proche pour envoyer des bras.' };
+  const P2 = ptsOf(q), at = P2[P2.length >> 1], T = townNear(at[0], at[1], 90, (t) => (townOf(s, t.id) || {}).pop > 0); if (!T) return { ok: false, text: 'Aucun bourg assez proche pour envoyer des bras.' };
   const pay = hireQuote(s, q), n = getNpc(s, i, N); if (n.copper < pay) return { ok: false, text: `Il faut ${pay} cuivres pour l'équipe.`, pay };
   setNpc(s, i, { copper: n.copper - pay }); townPay(s, T.id, pay); q.cw = WLIFE.hands; q.p = 1; q.t = T.id; q.u = s.day;
   return { ok: true, pay, town: T.id, text: `${T.name} envoie ses bras : le chantier avance de 8 h à 17 h.` };
@@ -85,7 +86,7 @@ export function feedWays(s, ev) {
 function stepWaysDay(s) { // l'herbe referme le sentier que plus personne ne prend ; le chantier déserté s'arrête là
   let n = 0;
   for (const q of [...waysOf(s)]) {
-    const idle = s.day - q.u; if (q.d === undefined) { if (!q.cw && idle > WAYS.stale) { if (q.a + q.b === 0) tearWay(s, q.i); else { q.d = s.day; delete q.m; } n++; } continue; }
+    const idle = s.day - q.u; if (q.d === undefined) { if (!q.cw && idle > WAYS.stale) { cutWay(s, q.i); n++; } continue; }
     if (q.k !== 'trail') continue; if (q.t !== undefined || townNear(q.x, q.y, 6) || (!q.me && q.o >= 0 && getNpc(s, q.o, N).bitFlags & FL.ALIVE)) { q.u = s.day; continue; } // un bourg, son auteur l'entretiennent
     if (idle > WAYS.fade) { tearWay(s, q.i); n++; }
   }

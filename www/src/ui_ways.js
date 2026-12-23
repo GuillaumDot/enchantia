@@ -31,7 +31,7 @@ export function renderWays(el, app, close) {
     const B = h('div', 'inv-btns', r), go = (label, fn) => { h('button', '', B, label).onclick = fn; };
     if (w.open) { const P = ptsOf(q), p = P[Math.min(P.length - 1, q.a)]; go('Y aller', () => { setWaypoint(s, p[0], p[1], 'Chantier'); close(); }); }
     if (w.open && !q.cw) go(`Payer des bras (${hireQuote(s, q)} cuivres)`, () => { const o = hireHands(s, q.i); V.ok = o.ok; V.msg = o.text; again(); });
-    go('Effacer', (e) => { if (e.target.dataset.sure) { dropWay(s, q.i); app.ctx && (app.ctx.needsResync = true); V.ok = true; V.msg = 'L\'herbe reprend le chemin.'; again(); } else { e.target.dataset.sure = '1'; e.target.textContent = 'Sûr ?'; } });
+    go('Effacer', (e) => { if (e.target.dataset.sure) { V.ok = dropWay(s, q.i); app.ctx && (app.ctx.needsResync = true); V.msg = V.ok ? 'L\'herbe reprend le chemin.' : 'Les charrettes y passent, maintenant : elle reste.'; again(); } else { e.target.dataset.sure = '1'; e.target.textContent = 'Sûr ?'; } });
   }
   h('p', 'muted', mid, `Cuivres : ${getNpc(s, idx, {}).copper}. Un sentier où plus personne ne passe s'efface en ${WAYS.fade} jours.`);
   return el;

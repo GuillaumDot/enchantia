@@ -1289,7 +1289,7 @@ Object.assign(EXPORTS, {
 // >>> chemins construits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('ways', 'way_route', 'way_life', 'way_town', 'way_mind', 'way_hero', 'way_net'); ALL.push('ways', 'way_route', 'way_life', 'way_town', 'way_mind', 'way_hero', 'way_fx', 'ui_ways', 'way_map', 'way_net');
 Object.assign(EXPORTS, {
-  ways: 'DIR8 WAY WAYS waysOf wayById ptsOf layable quoteWay openWay frontOf layWay workWay wayAt rebuildWays tearWay',
+  ways: 'DIR8 WAY WAYS waysOf wayById ptsOf layable quoteWay openWay frontOf layWay workWay wayAt rebuildWays tearWay cutWay',
   way_route: 'ROUTE traceStep courtOf courtAt planRoute',
   way_life: 'WLIFE townNear startLay stopLay hireQuote hireHands feedWays stepWays installWays',
   way_town: 'WTOWN townWants townWay crownRoad stepTownWays wayJob',
@@ -13583,6 +13583,10 @@ await test('Chemins construits : chaque bourg, le roi et l\'habitant tracent pou
   const r = WT.crownRoad(s, 1e6, 0); assert(r && r.q.k === 'road' && r.pay > 0 && /^\d+:\d+$/.test(r.q.lk), 'le roi relie deux bourgs'); const r2 = WT.crownRoad(s, 1e6, 0); assert(!r2 || r2.q.lk !== r.q.lk, 'jamais deux fois la même'); assert(!WT.crownRoad(s, 0, 0), 'coffre vide');
   const id = W.openWay(s, -1, { k: 'trail', pts: (() => { const p = getNpc(s, s.playerIdx, {}); for (let d = 60; d < 160; d += 10) { const f = wayField(s, p.gridX + d, p.gridY, 8, 3); if (f && !L.townNear(f[0], f[1], 20)) return wayLine(f[0], f[1], 6); } return [[0, 0]]; })() }); assert(id.ok, 'un sentier au loin'); W.workWay(s, -1, id.q.i, 0, 999);
   const d0 = s.day; s.minute = 0; for (const u of [0, 1]) setNpc(s, s.playerIdx, { gridX: id.q.x + u * 40, gridY: id.q.y }); s.day = d0 + W.WAYS.fade; L.stepWays(s, 2); assert(W.wayById(s, id.q.i), 'soixante jours : il tient'); s.day = d0 + W.WAYS.fade + 1; L.stepWays(s, 2); assert(!W.wayById(s, id.q.i), 'plus personne n\'y passe : l\'herbe l\'a repris');
+  { // un chantier déserté : ce qui est posé reste, le reste du tracé s'oublie
+    const p = getNpc(s, s.playerIdx, {}), f = wayField(s, p.gridX, p.gridY, 14, 8), o = W.openWay(s, s.playerIdx, { k: 'road', pts: wayLine(f[0], f[1] + 1, 12) }), c = W.openWay(s, s.playerIdx, { k: 'court', x: f[0], y: f[1] + 4, w: 4, h: 4 }); W.workWay(s, -1, o.q.i, 0, 16); W.workWay(s, -1, o.q.i, 1, 8); W.workWay(s, -1, c.q.i, 0, 18);
+    const L0 = W.waysOf(s).length; s.day += W.WAYS.stale + 1; L.stepWays(s, 2); const L1 = W.waysOf(s).filter((q) => q.me); assert(W.waysOf(s).length <= L0 + 1 && L1.length === 3 && L1.every((q) => q.d === s.day && q.a === W.ptsOf(q).length), 'deux bouts de route, une rangée de dalles : ' + JSON.stringify(L1));
+    assert(M.grid.getCell.way(s.grid, f[0] + 3, f[1] + 1) === 2 && M.grid.getCell.way(s.grid, f[0] + 11, f[1] + 1) === 2 && !M.grid.getCell.way(s.grid, f[0] + 7, f[1] + 1) && M.grid.getCell.way(s.grid, f[0] + 3, f[1] + 4) === 3 && !M.grid.getCell.way(s.grid, f[0] + 1, f[1] + 5), 'rien au-delà de ce qui fut posé'); }
   let got = 0; s.minute = 600; for (let d = 0; d < 9 && !got; d++) { s.day++; for (let i = 0; i < s.npcCount && !got; i++) { const e = s.ext[i]; if (!e || !e.hearth || i === s.playerIdx) continue; const g = WM.installWayMind.wants(s, i, 'work'); if (g) { got = 1; assert(g.S[0].t.k === 'trail' && g.S[0].t.pts.length > 3 && !WM.installWayMind.wants(s, i, 'sleep'), 'de chez lui à son ouvrage'); } } } assert(got, 'un habitant dont le trajet coupe à travers champs');
 });
 await test('Chemins construits : une route bâtie raccourcit celle des charrettes, un axe neuf relie deux bourgs, chacun garde sa place, tout revient au monde suivant', async () => {

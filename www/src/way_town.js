@@ -60,6 +60,6 @@ export function stepTownWays(s) {
 
 // Un front de chantier du bourg pour l'habitant i en ville (job_world.js) : { kind, x, y } ou null. Les bras se partagent les deux bouts.
 export function wayJob(s, town, i) {
-  for (const q of waysOf(s)) if (q.t === town && q.cw && q.d === undefined) { const F = frontOf(s, q, i & 1) || frontOf(s, q, 0); if (F) return { kind: q.k === 'trail' ? 'clear' : 'pave', x: F.x, y: F.y }; }
+  for (const q of waysOf(s)) if (q.t === town && q.cw && q.d === undefined) { const end = frontOf(s, q, i & 1) ? i & 1 : 0, F = frontOf(s, q, end); if (F) return { kind: q.k === 'trail' ? 'clear' : 'pave', x: F.x, y: F.y, way: q.i, end }; }
   return null;
 }
