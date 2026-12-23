@@ -18,6 +18,7 @@ import { stepSmallGfx } from './gfx_small.js';
 import { stepWoodGfx } from './gfx_small_wood.js';
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 import { FAUNA, FAUNA_KINDS } from './fauna.js';
+import { stepLgdGfx } from './gfx_lgd.js';
 
 const FAR = 36, PRINTS = 160, FLAMES = 10, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
 const SIZE = { human: [0.44, 0.8], hero: [0.44, 0.8], horse: [1.2, 1.8], bear: [0.6, 0.7], boar: [0.36, 0.5], stag: [0.36, 0.55], wolf: [0.32, 0.5], fox: [0.2, 0.3], lynx: [0.3, 0.35], chamois: [0.26, 0.4], roe: [0.24, 0.38], ghoul: [0.4, 0.7], ...Object.fromEntries(FAUNA_KINDS.filter((k) => FAUNA[k].look).map((k) => [k, FAUNA[k].look.print])) };
@@ -98,6 +99,6 @@ export function stepWorldGfx(ctx, s, p, dt) {
   const G = state(ctx);
   carts(ctx, G, s, p, dt); stepGhostGfx(ctx, s, p, dt); stepSmallGfx(ctx, s, p, dt); stepWoodGfx(ctx, s, p, dt); // morts apparus (gfx_ghost.js) ; lièvres, oiseaux, abeilles, corbeaux (gfx_small.js) ; écureuils, passereaux, papillons, lucioles (gfx_small_wood.js)
   if ((G.t += dt) < 0.35) return G.carts.size;
-  G.t = 0; prints(ctx, G, s, p); flames(ctx, G, s, p); ruins(ctx, G, s, p);
+  G.t = 0; prints(ctx, G, s, p); stepLgdGfx(ctx, s, p); flames(ctx, G, s, p); ruins(ctx, G, s, p);
   return G.carts.size;
 }

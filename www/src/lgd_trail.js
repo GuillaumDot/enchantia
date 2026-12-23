@@ -96,4 +96,10 @@ export function stalkAim(s, q) {
 }
 export const stalkHint = (q) => (q.r ? `Le cercle de la carte : ${q.r * 2} m. Examine les signes, chaque trace fraîche le resserre.` : 'Demande autour de toi qui a vu ses traces.');
 // Le héros apprend la fin de la bête d'espèce k (nouvelle, panneau) : sa piste s'éteint.
-export function trailOver(s, k) { let n = 0; for (const T of dead(s)) if (T.k === k && (T.z || T.g)) { delete T.z; delete T.g; n++; } return n; }
+export function trailOver(s, k) { let n = 0; for (const T of dead(s)) if (T.k === k && !T.h) { T.kn = 1; if (T.z || T.g) { delete T.z; delete T.g; n++; } } return n; }
+// Livre, page Légendes : ce que le héros sait des grandes bêtes, ses pistes d'abord, puis celles dont il connaît la fin. -> [{ t, end }]
+export function beastLines(s) {
+  const out = trailsOf(s).map((q) => ({ t: `${trailName(s, q)} : piste ouverte, ${TRAIL.r[q.z[2]] * 2} m à la ronde. ${q.z[4] ? cap(LEGENDS[q.k].look) + '.' : 'Tu ne sais pas encore ce que c\'est.'}`, end: 0 }));
+  for (const T of dead(s).slice().reverse()) if (T.h || T.kn) { const e = LEGENDS[T.k].f ? 'e' : ''; out.push({ t: `${lgdCap(T.k)} : ${T.how === 'tame' ? 'dompté' + e : T.by < 0 ? 'mort' + e + ' sans chasseur' : `abattu${e} ${T.h ? 'sous tes yeux' : 'par d\'autres'}`}, jour ${T.d}${T.n ? `, après ${T.n} mort${T.n > 1 ? 's' : ''}` : ''}.`, end: 1 }); }
+  return out;
+}
