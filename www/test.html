@@ -1287,7 +1287,7 @@ Object.assign(EXPORTS, {
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
 // >>> début de partie : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'rest_open', 'beast_fear'); ALL.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open', 'beast_fear');
+CORE.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'rest_open', 'beast_fear'); ALL.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open', 'beast_fear', 'gfx_carcass');
 Object.assign(EXPORTS, {
   start_sites: 'START_KINDS ENTRY markNear entryOf pickScene',
   start_scene: 'SCENE startScene',
@@ -1298,7 +1298,8 @@ Object.assign(EXPORTS, {
   ui_newhero: 'newHero',
   ui_rest: 'restMenu',
   rest_open: 'safeSpot openRest riseUp',
-  beast_fear: 'FANG scaryBeast stepBeastFear' });
+  beast_fear: 'FANG scaryBeast stepBeastFear',
+  gfx_carcass: 'CARCASS carcassTick' });
 // <<< début de partie
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -3043,9 +3044,9 @@ await test('Ouverture diégétique : la création dans le monde vivant, besoins 
   assert(n0.gridX === from[0] && n0.gridY === from[1] && cam.yaw === s.start.yaw, 'il attend hors du champ, la caméra tournée vers le lieu');
   S.setNpc(s, p, { hunger: h0 + 40, thirst: 99, fatigue: 77 }); I.stepIntro.tick(app); const n1 = S.getNpc(s, p); assert(n1.hunger === h0 && n1.thirst === k.thirst && n1.fatigue === k.fatigue, 'besoins figés pendant la création');
   for (let i = 0; i < 60; i++) I.stepIntro(app, 0.05);
-  const look = () => [cam.focusX + cam.panX - at[0] * 2, cam.focusZ + cam.panZ - at[1] * 2], d = look(), right = d[0] * Math.cos(cam.yaw) - d[1] * Math.sin(cam.yaw), up = d[0] * Math.sin(cam.yaw) + d[1] * Math.cos(cam.yaw);
+  const look = () => [cam.focusX + cam.panX - k.eye[0] * 2, cam.focusZ + cam.panZ - k.eye[1] * 2], d = look(), right = d[0] * Math.cos(cam.yaw) - d[1] * Math.sin(cam.yaw), up = d[0] * Math.sin(cam.yaw) + d[1] * Math.cos(cam.yaw);
   assert(right > 4 && right < 7 && Math.abs(up) < 0.05 && cam.idle === 0 && s.graceT > s.tick, 'la vue tient le lieu, décalé à gauche de l\'encart : ' + right.toFixed(1) + ' ' + up.toFixed(1));
-  const down = (from[0] - at[0]) * Math.sin(cam.yaw) + (from[1] - at[1]) * Math.cos(cam.yaw); assert(down * 2 > 9 && Math.hypot(from[0] - at[0], from[1] - at[1]) * 2 < 22, 'il viendra du bas de l\'image : ' + (down * 2).toFixed(1) + ' m');
+  const down = (from[0] - at[0]) * Math.sin(cam.yaw) + (from[1] - at[1]) * Math.cos(cam.yaw); assert(down * 2 > 9 && Math.hypot(from[0] - at[0], from[1] - at[1]) * 2 < 22, 'il viendra du bas de l\'image : ' + (down * 2).toFixed(1) + ' m'); const eu = (k.eye[0] - at[0]) * Math.sin(cam.yaw) + (k.eye[1] - at[1]) * Math.cos(cam.yaw), M0 = s.start.mark; assert(Math.hypot(k.eye[0] - at[0], k.eye[1] - at[1]) <= I.INTRO.eye + 1e-6 && Math.hypot(M0.x - k.eye[0], M0.y - k.eye[1]) <= Math.hypot(M0.x - at[0], M0.y - at[1]) + 1e-6 && eu < 1.5, 'le repère entre dans la vue');
   const m2 = I.introRestyle(app, { name: 'Ysolde', sex: 1, skin: 5, hair: 'bun', origin: 13, temper: 12 }, rebuild), e = s.ext[p];
   assert(built === 1 && app.ctx.scene.removed === 1 && m2.tag === 'new' && m2.position.x === 3 && m2.rotation.y === 1.5, 'le vrai héros est refait, à la même place');
   assert(e.name === 'Ysolde' && e.sex === 1 && e.look.hair === 'bun' && e.ori === 13 && e.status === 'vagabond' && !e.nosac, 'fiche appliquée au héros du monde');
@@ -3056,6 +3057,7 @@ await test('Ouverture diégétique : la création dans le monde vivant, besoins 
   const d2 = look(); assert(Math.hypot(d2[0], d2[1]) < 0.4, 'la vue ne le suit pas : il y entre'); app.move = null; I.stepIntro.walk(app, 0.05); assert(app.move && app.move.x === at[0], 'barré un instant : il insiste'); S.setNpc(s, p, { gridX: at[0], gridY: at[1] }); app.move = null; assert(!I.stepIntro.walk(app, 0.05) && !app.entry && cam.idle === 99 && cam.zoomT === 1.1, 'arrivé, ou stick touché : la caméra de jeu reprend');
   const main = await src('main'), uc = await src('ui_create'), nh = await src('ui_newhero');
   assert(/appState\.creating \? Promise\.resolve\(\) : \(keepFight\(s\), saveLocalTlv/.test(main) && /if \(app\.creating\) stepIntro\(app, dt\); else \{ stepIntro\.walk\(app, dt\); stepMoveInput/.test(main) && /introStart\(app\)/.test(main), 'création ouverte : ni sauvegarde ni déplacement');
+  assert(/if \(appState\.state\) keep\(appState\.state\)/.test(main) && /if \(!app\.creating\) handleTap/.test(main) && /if \(app\.creating \|\|/.test(await src('ui_anatomy')), 'une panne n\'écrit pas le monde provisoire, un toucher n\'agit pas');
   assert(!/three\.module|WebGLRenderer/.test(uc + nh) && /o\.restyle\(cleanHero/.test(nh) && /go\.id = 'begin'/.test(nh) && /'Origine', ORIGINS/.test(nh) && /'Tempérament', TEMPERS/.test(nh) && /'Peau', HERO_OPTS\.skin/.test(nh) && /'Cheveux', HERO_OPTS\.hair/.test(nh) && /'Barbe', HERO_OPTS\.beard/.test(nh), 'encart sans second rendu : peau, cheveux, barbe, origine, tempérament');
   if (!HAS_DOM) return;
   const UN = await import(SRC + 'ui_newhero.js'), root = document.createElement('div'), got = []; root.id = 'welcome'; document.body.appendChild(root); const hero = { name: '', sex: 0, skin: 1, hair: 'short', hairCol: 1, beard: 'short', origin: 0, temper: 0 };
@@ -3066,6 +3068,7 @@ await test('Écran titre : noir pur, « Bienvenue sur Enchantia », une invite ;
   const html = new TextDecoder().decode(await bin('index.html')), w = html.slice(html.indexOf('<div id="welcome"'), html.indexOf('<script type="module" src="./src/boot.js"'));
   assert(/<h1>Bienvenue sur Enchantia<\/h1>/.test(w) && /<p id="touch" hidden>Touche l'écran<\/p>/.test(w) && /<div id="choices" hidden>/.test(w) && /id="ver" hidden/.test(w) && /#welcome \{[^}]*background: #000;/.test(html) && !/#welcome::after|radial-gradient/.test(html), 'rien d\'autre que le titre et l\'invite');
   const main = await src('main'), uc = await src('ui_create'); assert(/root\.onclick = \(\) => go\(o\.resume \? 'resume' : 'new'\)/.test(uc) && /unlockAudio\.arm\(\)/.test(main) && /settings\.sound === false\) unlockAudio\.off = true/.test(main), 'le toucher réveille le son, sauf s\'il est coupé');
+  assert(/fail\(root, ld, e, o\.again\)/.test(uc) && /again: \(\) => bootSeed\.again\(\)/.test(main), 'partie gardée illisible : on peut recommencer');
   if (!HAS_DOM) return;
   const U = await import(SRC + 'ui_create.js'), mk = () => { const r = document.createElement('div'); r.innerHTML = '<h1>x</h1><p id="touch" hidden>t</p><div id="choices" hidden><button id="create"></button><button id="resume" disabled></button></div>'; document.body.appendChild(r); return r; };
   for (const resume of [false, true]) { const r = mk(), got = []; U.openTitle(r, { resume, start: (m) => { got.push(m); return new Promise(() => {}); } }); assert(!r.querySelector('#touch').hidden && r.querySelector('#resume').disabled === !resume, 'armé'); r.click(); r.click(); for (let i = 0; i < 40 && !got.length; i++) await new Promise((k) => setTimeout(k, 50)); assert(got.join() === (resume ? 'resume' : 'new') && r.querySelector('.ld'), 'un toucher : ' + got); r.remove(); }
@@ -3085,11 +3088,20 @@ await test('Reprise : le groupe dort où on l\'a laissé, l\'heure retenue ; Rep
   assert(R.openRest(s2, 0) === 'rest' && [h, ...L].every((i) => getNpc(s2, i, {}).bitFlags & FL.ASLEEP), 'héros, compagnon et bête endormis'); const q = getNpc(s2, h, {}); assert(q.gridX === p.gridX && q.gridY === p.gridY, 'à la même place'); assert(!M.state.drainSimEvents(s2).some((e) => e.t === 'wake'), 'personne ne s\'est relevé en chargeant');
   const app = { state: s2, ctx: null }; I.introStart.rest(app, 'rest'); const m0 = s2.minute, t0 = s2.tick; for (let t = 0; t < 60; t++) { C.simTick(s2); I.stepIntro.tick(app); I.stepIntro(app, 0.1); } assert(s2.minute - m0 <= 1 && s2.tick === t0 + 60 && [h, ...L].every((i) => getNpc(s2, i, {}).bitFlags & FL.ASLEEP) && getNpc(s2, h, {}).hunger === q.hunger, 'l\'heure est retenue, le monde vit');
   assert(I.introEnd.rest(app) && !app.creating && R.riseUp(s2) && [h, ...L].every((i) => !(getNpc(s2, i, {}).bitFlags & FL.ASLEEP)) && s2.graceT === s2.tick + 30 && M.state.drainSimEvents(s2).some((e) => e.t === 'wake'), 'Reprendre : tout le monde se relève, 3 s de grâce');
-  let foe = -1; for (let i = 0; i < s.npcCount && foe < 0; i++) { const n = getNpc(s, i, {}); if ((n.bitFlags & FL.ALIVE) && (n.bitFlags & FL.HOSTILE) && !(n.bitFlags & FL.BEAST)) foe = i; } assert(foe >= 0, 'un ennemi'); D.wakeUp(s); setNpc(s, foe, { gridX: p.gridX + 2, gridY: p.gridY }); CB.enterCombat(s, h); assert(s.combat && s.combat.n >= 2, 'combat'); for (let i = 0; i < 9 && s.combat.slots[s.combat.turn] !== h; i++) CB.endTurn(s); s.combat.ap[s.combat.turn] = 4; const cb = s.combat;
+  let foe = -1; for (let i = 0; i < s.npcCount && foe < 0; i++) { const n = getNpc(s, i, {}); if ((n.bitFlags & FL.ALIVE) && (n.bitFlags & FL.HOSTILE) && !(n.bitFlags & FL.BEAST)) foe = i; } assert(foe >= 0, 'un ennemi'); D.wakeUp(s); setNpc(s, foe, { gridX: p.gridX + 2, gridY: p.gridY }); CB.enterCombat(s, h); assert(s.combat && s.combat.n >= 2, 'combat'); for (let i = 0; i < 9 && s.combat.slots[s.combat.turn] !== h; i++) CB.endTurn(s); s.combat.ap[s.combat.turn] = 4; const cb = s.combat; cb.out = new Set([foe]); cb.env = { guard: new Uint8Array(cb.slots.length), stun: new Uint8Array(cb.slots.length) }; cb.env.guard[0] = 1; cb.env.stun[1] = 2;
   K.keepFight(s); const w = JSON.stringify(s.settings.fight).length, s3 = await M.save.importSaveFile(M.save.exportSaveFile(s)); M.collide.installCollide(s3, M.grid.getCell); C.installSim(s3); assert(w < 1500, 'photo légère : ' + w);
-  assert(R.openRest(s3, 99) === 'fight' && s3.combat.n === cb.n && Array.from(s3.combat.slots).join() === Array.from(cb.slots).join() && s3.combat.turn === cb.turn && s3.combat.ap[cb.turn] === 4 && s3.combat.round === cb.round && !s3.settings.fight && !(getNpc(s3, h, {}).bitFlags & FL.ASLEEP), 'même bulle, même tour, mêmes PA'); assert(!R.riseUp(s3) && CB.endTurn(s3) !== null && s3.combat && s3.combat.turn !== cb.turn, 'le combat continue');
+  assert(R.openRest(s3, 99) === 'fight' && s3.combat.n === cb.n && Array.from(s3.combat.slots).join() === Array.from(cb.slots).join() && s3.combat.turn === cb.turn && s3.combat.ap[cb.turn] === 4 && s3.combat.round === cb.round && !s3.settings.fight && !(getNpc(s3, h, {}).bitFlags & FL.ASLEEP), 'même bulle, même tour, mêmes PA'); assert(s3.combat.out instanceof Set && s3.combat.out.has(foe) && s3.combat.env.guard[0] === 1 && s3.combat.env.stun[1] === 2 && s3.combat.env.stun.length === cb.slots.length, 'qui s\'est rendu, gardes levées, chancelants'); s3.combat.out.clear(); assert(!R.riseUp(s3) && CB.endTurn(s3) !== null && s3.combat && s3.combat.turn !== cb.turn, 'le combat continue');
   s.combat = null; K.keepFight(s); assert(!s.settings.fight && K.resumeFight(s) === null, 'plus de combat : plus de photo');
   const mainS = await src('main'); assert(/openRest\(s, awayOf\(s\)\)/.test(mainS) && /closeEyes\(app, \{ soft: true \}\)/.test(mainS) && /has\.saveSeq/.test(mainS) && /'Reprendre'/.test(await src('ui_rest')) && /'Recommencer une partie'/.test(await src('ui_rest')) && /'Réglages'/.test(await src('ui_rest')), 'fondu, trois boutons, suite des sauvegardes');
+});
+await test('Carcasses : une bête morte hors de notre vue (cheval du convoi pillé, partie reprise) est couchée là, et disparaît une fois dépecée', async () => {
+  const G = await import(SRC + 'gfx_carcass.js'), A = await import(SRC + 'anim3d.js'), s = createWorldState(7);
+  const dead = (x) => { const i = spawn(s, { gridX: x, gridY: 10, faction: 3, bitFlags: FL.BEAST, beastVar: 3, hp: 30, maxHp: 30 }); setNpc(s, i, { hp: 0, bitFlags: (getNpc(s, i, {}).bitFlags & ~FL.ALIVE) | FL.DEAD | FL.CARCASS }); return i; };
+  const near = dead(12), far = dead(90), live = spawn(s, { gridX: 13, gridY: 10, faction: 3, bitFlags: FL.BEAST, hp: 30, maxHp: 30 }), M3 = new Map();
+  for (const i of [near, far, live]) { const n = getNpc(s, i, {}); M3.set(n.entityId, A.buildEntityMesh(n, { beast: true, kind: 'horse', ext: {}, day: 1, s })); }
+  const ctx = { frame: 30, entityMeshes: M3 }, m = (i) => M3.get(getNpc(s, i, {}).entityId).userData, p = { gridX: 10, gridY: 10 };
+  assert(G.carcassTick(ctx, s, p) === 1 && m(near).keepVisible === true && m(near).anim === 'die' && !m(far).keepVisible && !m(live).keepVisible, 'la carcasse proche se voit, couchée ' + m(near).anim);
+  assert(G.carcassTick(ctx, s, p) === 0, 'une fois'); setNpc(s, near, { bitFlags: getNpc(s, near, {}).bitFlags & ~FL.CARCASS }); ctx.frame = 60; G.carcassTick(ctx, s, p); assert(m(near).keepVisible === false, 'dépecée : plus rien');
 });
 await test('Loup en ville : les gens reculent, le guet prévient, le lieu se méfie seulement s\'il a un témoin', async () => {
   const BF = M.beast_fear, SC = await import(SRC + 'sim_core.js'), RP = M.repute, ST = M.settlement;

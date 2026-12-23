@@ -37,7 +37,7 @@ function crashGuard() { // GlobalCrashGuard
     try { localStorage.setItem('enchantia.lastError', (msg + '\n' + (stack || '')).slice(0, 1500)); } catch (e) { /* stockage plein */ }
     const now = performance.now(); if (msg === last && now - lastT < 5000) return; last = msg; lastT = now; // pas de rafale à chaque frame
     const t = $('toast'); if (t) { t.textContent = T.crash; const d = document.createElement('small'); d.textContent = msg.slice(0, 90); t.appendChild(d); t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 4500); }
-    if (appState.state) saveLocalTlv(appState.state).catch(() => {});
+    if (appState.state) keep(appState.state).catch(() => {}); // jamais le monde provisoire de la création, ni une reprise pas encore reprise
   };
   window.addEventListener('error', (e) => { if (e.message || e.error) onErr(e.message || e.error, e.error && e.error.stack); });
   window.addEventListener('unhandledrejection', (e) => { const r = e.reason; onErr(r && r.message ? r.name + ': ' + r.message : r, r && r.stack); });
@@ -161,7 +161,8 @@ export async function startGame(mode = 'new', hero = null, born = null) { // bor
   if (how === 'dead') openSuccession(app, null); // partie quittée devant l'écran de succession
   else if (how) introStart.rest(app, how);
   revealFog(s, getNpc(s, s.playerIdx, N).gridX, getNpc(s, s.playerIdx, N).gridY, 10);
-  app.ctx.canvas.addEventListener('pointerup', (ev) => handleTap(app, ev)); initAnatomyPress(app, pickAt); // appui long sur un ennemi : viser un membre
+  app.ctx.canvas.addEventListener('pointerup', (ev) => { if (!app.creating) handleTap(app, ev); }); // création ou reprise ouverte : le monde se regarde, on n'y agit pas
+  initAnatomyPress(app, pickAt); // appui long sur un ennemi : viser un membre
   const sleepSave = () => { if (!appState.creating) { dozeOff(s); s.settings.napAt = Date.now(); } return keep(s); }; // quitter le jeu endort le groupe sur place (rest.js) ; création ouverte : rien n'est écrit
   window.addEventListener('pagehide', sleepSave);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sleepSave(); else resumeFromSleep(); });
@@ -186,7 +187,7 @@ async function boot() {
   const has = await loadLocalTlv().catch(() => null), again = !!globalThis.ENCHANTIA_NEW; // again : monde neuf redemandé, la page vient d'être rechargée (boot.js)
   if (has && has.settings.sound === false) unlockAudio.off = true; // son du jeu coupé : aucun contexte audio, la musique du téléphone continue
   appState.ver = ($('ver') || {}).textContent; if (!has && !again) makeWorld.warm(townCell.seed); // pendant le titre, le Worker apprend les règles (world_gen.js)
-  appState.intro = openTitle(w, { resume: !!has, stale: !has && await loadLocalTlv.stale().catch(() => false), restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => introEnd(appState, hero, buildMeshes), rest: () => openRestMenu(appState), face: () => { const m = heroMesh(appState); return m && m.userData.rig ? headShot(appState.ctx, m) : null; }, // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
+  appState.intro = openTitle(w, { resume: !!has, stale: !has && await loadLocalTlv.stale().catch(() => false), restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => { introEnd(appState, hero, buildMeshes); keep(appState.state); }, rest: () => openRestMenu(appState), again: () => bootSeed.again(), face: () => { const m = heroMesh(appState); return m && m.userData.rig ? headShot(appState.ctx, m) : null; }, // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
     start: async (mode, hero) => {
       if (mode === 'new' && has && has.seed === townCell.seed && bootSeed.again()) return new Promise(() => {}); // les bourgs chargés sont ceux de la partie gardée : un autre monde demande une autre graine
       const born = mode === 'new' ? makeWorld(townCell.seed, hero) : null; // tout de suite : le monde naît dans le Worker pendant que le son s'éveille

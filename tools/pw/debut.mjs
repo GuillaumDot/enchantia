@@ -32,8 +32,9 @@ try {
   log('trajet à l\'écran (x, y ; y 1 = bas)', T.filter((v, i) => i % 3 === 0 || i === T.length - 1)); await sleep(5000); await snap('7_arrive');
   if (argv.includes('--resume')) {
     if (opt('--eval')) log('eval', await run(page, opt('--eval')));
-    const q = await run(page, '({ m: s.minute, seq: s.saveSeq })'); await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await sleep(1200);
-    await page.reload(); await ready(); await page.touchscreen.tap(w / 2, h * 0.6); for (let i = 0; i < 40 && !(await page.evaluate(() => !!document.getElementById('rest'))); i++) { await sleep(6000); if (i % 3 === 2) log('attente', await page.evaluate(() => ({ titre: !!document.getElementById('welcome'), charge: (document.querySelector('.ld') || {}).textContent, etat: (document.getElementById('boot') || {}).textContent, enCours: window.__app && window.__app.running, img: window.__app && window.__app.frames }))); }
+    const q = await run(page, '({ m: s.minute, seq: s.saveSeq })'); await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); // la page tourne ici au ralenti : on attend que la partie soit écrite avant de recharger
+    const kept = () => page.evaluate(() => import('./src/save.js').then((m) => m.loadLocalTlv()).then((x) => (x ? x.saveSeq : 0))); let kq = 0; for (let i = 0; i < 40 && (kq = await kept()) <= (q.seq | 0); i++) await sleep(1000); log('partie gardée', { avant: q.seq | 0, apres: kq });
+    await page.reload(); await ready(); await page.touchscreen.tap(w / 2, h * 0.6); for (let i = 0; i < 40 && !(await page.evaluate(() => !!document.getElementById('rest'))); i++) { await sleep(6000); if (i % 3 === 2) log('attente', await page.evaluate(() => ({ titre: !!document.getElementById('welcome'), neuve: !!document.getElementById('begin'), charge: (document.querySelector('.ld') || {}).textContent, etat: (document.getElementById('boot') || {}).textContent, enCours: window.__app && window.__app.running, img: window.__app && window.__app.frames }))); }
     await page.waitForFunction(() => !document.getElementById('wake') && !document.getElementById('welcome'), null, { timeout: 120000 }).catch(() => {}); await sleep(9000); await snap('8_reprise');
     log('dormeur à l\'écran', { heros: await hero(), cam: await run(page, '(() => { const c = ctx.cam; return { zoom: [+c.zoomT.toFixed(2), +c.zoomV.toFixed(2)], pitch: [+c.pitchT.toFixed(2), +c.pitch.toFixed(2)], pan: [+c.panX.toFixed(1), +c.panZ.toFixed(1)], plan: !!c.cine, calme: +c.idle.toFixed(1) }; })()') });
     log('reprise', { avant: q, apres: await run(page, '({ m: s.minute, mode: app.creating, combat: !!s.combat, dormeurs: s.ext.map((e, i) => (i === s.playerIdx || (e && (e.follow || e.tamed)) ? i : -1)).filter((i) => i >= 0).map((i) => { const m = ctx.entityMeshes.get(s.dv.getUint32(i * 64, true)), u = m && m.userData; return u && [i === s.playerIdx ? "héros" : e(i), u.anim, u.nap || u.act, u.rig ? 1 : 0]; function e(i) { return s.ext[i].name || (u.beast ? "bête" : i); } }) })') });
@@ -41,5 +42,5 @@ try {
     await page.evaluate(() => document.getElementById('rest-go').click()); await sleep(1200); await snap('10_reveil'); await sleep(9000); await snap('11_debout');
     log('repris', await run(page, '({ m: s.minute, grace: s.graceT - s.tick, creating: app.creating, combat: !!s.combat, anim: ctx.entityMeshes.get(s.playerIdx + 1).userData.anim })'));
   }
-} catch (e) { log('✗', String(e).slice(0, 400)); await snap('x_panne').catch(() => {}); } finally { if (g.errors.length) console.log('erreurs de la page :\n  ' + g.errors.slice(0, 6).join('\n  ')); await g.close(); }
-process.exit(g.errors.length ? 2 : 0);
+} catch (e) { process.exitCode = 1; log('✗', String(e).slice(0, 400)); await snap('x_panne').catch(() => {}); } finally { if (g.errors.length) console.log('erreurs de la page :\n  ' + g.errors.slice(0, 6).join('\n  ')); await g.close(); }
+process.exit(g.errors.length ? 2 : process.exitCode || 0);

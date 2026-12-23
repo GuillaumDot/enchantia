@@ -14,9 +14,9 @@ const CSS = `#welcome.sub>h1,#welcome.sub>#touch,#welcome.sub>#boot,#welcome.sub
 @keyframes ld-go{from{transform:translateX(-100%)}to{transform:translateX(250%)}}#welcome.out{opacity:0;transition:opacity 1.1s;pointer-events:none}
 body.creating #hud,body.creating #toast{opacity:0;pointer-events:none}body.creating #hud *{pointer-events:none!important}#hud{transition:opacity 1.2s}`;
 
-function fail(root, box, e) { // jamais d'écran noir muet : la raison, et un retour
+function fail(root, box, e, again) { // jamais d'écran noir muet : la raison, un retour, et une partie neuve si celle qu'on garde ne s'ouvre plus
   box.replaceChildren(); h('span', '', box, 'Le monde n\'a pas pu être chargé.'); h('em', '', box, String((e && e.message) || e).slice(0, 120));
-  h('button', '', box, 'Retour').onclick = () => location.reload(); console.error(e);
+  h('button', '', box, 'Retour').onclick = () => location.reload(); if (again) h('button', '', box, 'Recommencer une partie').onclick = () => again(); console.error(e);
 }
 function loading(root, text) { root.classList.add('sub'); const ld = h('div', 'ld', root); h('span', '', ld, text); h('i', '', ld); return ld; }
 const settle = async (n, ms) => { const t0 = performance.now(); for (let i = 0; i < n && performance.now() - t0 < ms; i++) await frame(); }; // quelques images : le terrain et les gens arrivent
@@ -32,7 +32,7 @@ async function creation(root, o, hero) { // première partie : le monde naît (h
 
 async function launch(root, o) { // partie gardée : relue, puis le noir se lève sur les dormeurs
   const ld = loading(root, 'Retour sur tes pas…'); await frame(); await frame();
-  try { await o.start('resume', null); await settle(24, 6000); root.classList.add('out'); setTimeout(() => root.remove(), 1150); if (o.rest) o.rest(); } catch (e) { fail(root, ld, e); }
+  try { await o.start('resume', null); await settle(24, 6000); root.classList.add('out'); setTimeout(() => root.remove(), 1150); if (o.rest) o.rest(); } catch (e) { fail(root, ld, e, o.again); }
 }
 
 // opts : { resume (partie gardée), stale (partie d'une autre version), start(mode, fiche) -> Promise, restyle(fiche), face() -> URL, begin(fiche), rest() }

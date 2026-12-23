@@ -7,6 +7,7 @@ import { getAssetSync } from './asset_manifest.js';
 import { SETTLEMENTS } from './settlement.js';
 import { roomAt } from './interiors.js';
 import { cutLot } from './gfx_town.js';
+import { carcassTick } from './gfx_carcass.js'; // bêtes mortes hors de notre vue
 import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js'; import { seatDriver, seatRiders, releaseDrivers } from './cart_fx.js'; import { cargoTick, docksTick } from './gfx_cargo.js'; import { seatUsers } from './gfx_use.js'; import { harnessTick } from './gfx_harness.js';
 import { eachTrack } from './tracks.js';
 import { campDrivers } from './gfx_bivouac.js';
@@ -95,7 +96,7 @@ function ruins(ctx, G, s, p) { // maison à l'état de ruine : le modèle instan
 // Chaque image, après les décors (render3d) : p = héros. Retourne le nombre de charrettes affichées.
 export function stepWorldGfx(ctx, s, p, dt) {
   const G = state(ctx);
-  carts(ctx, G, s, p, dt); stepGhostGfx(ctx, s, p, dt); stepSmallGfx(ctx, s, p, dt); stepWoodGfx(ctx, s, p, dt); // morts apparus (gfx_ghost.js) ; lièvres, oiseaux, abeilles, corbeaux (gfx_small.js) ; écureuils, passereaux, papillons, lucioles (gfx_small_wood.js)
+  carts(ctx, G, s, p, dt); carcassTick(ctx, s, p); stepGhostGfx(ctx, s, p, dt); stepSmallGfx(ctx, s, p, dt); stepWoodGfx(ctx, s, p, dt); // morts apparus (gfx_ghost.js) ; lièvres, oiseaux, abeilles, corbeaux (gfx_small.js) ; écureuils, passereaux, papillons, lucioles (gfx_small_wood.js)
   if ((G.t += dt) < 0.35) return G.carts.size;
   G.t = 0; prints(ctx, G, s, p); flames(ctx, G, s, p); ruins(ctx, G, s, p);
   return G.carts.size;
