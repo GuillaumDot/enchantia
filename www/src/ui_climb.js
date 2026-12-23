@@ -4,6 +4,7 @@
 // redescend, du haut on franchit dans le sens poussé ; le bouton dit « Descendre », « Lâcher prise » ou « Se poser ». Une jauge de
 // souffle suit le héros au-dessus de sa tête tant qu'il grimpe ou reprend haleine. Le rendu des corps est dans climb_fx.js.
 import * as THREE from '../vendor/three.module.min.js';
+import { stepVaultFx } from './vault_fx.js';
 import { getNpc } from './state.js';
 import { hapticTap } from './native_bridge.js';
 import { aloft, breathNow } from './climb.js';
@@ -47,7 +48,7 @@ export function climbBump(app, p, d) {
 // Chaque image (input_move.js) : corps en l'air (climb_fx.js) et jauge de souffle au-dessus du héros.
 export function stepClimbUi(app, dt) {
   const s = app.state, ctx = app.ctx; if (!s || !ctx) return;
-  stepClimbFx(app, dt);
+  stepClimbFx(app, dt); stepVaultFx(app); // qui franchit d'un bond : vault_fx.js
   const U = ui(app); if (!U.g) return;
   const hero = s.playerIdx, c = aloft(s, hero), b = breathNow(s, hero), show = !!c && c.ph !== 'fly' || (b.max > 0 && b.st < b.max - 0.05 && !s.combat);
   if (!c) U.said = '';

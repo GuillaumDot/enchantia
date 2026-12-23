@@ -7,6 +7,8 @@ import { personOf } from './npc_names.js';
 import { aP } from './npc_story.js';
 import { knows } from './npc_talk.js';
 import { MK, holds } from './memo.js';
+import { LEGENDS, LGD_KINDS } from './lgd_data.js';
+import { FAUNA, FAUNA_KINDS, faunaName } from './fauna.js';
 
 const N = {};
 // genre -> [participe, préposition de l'objet ('' : direct, 'à', 'chez')]. Ce qui ne se raconte pas n'a pas d'entrée.
@@ -14,8 +16,11 @@ const VERB = { kill: ['tué', ''], save: ['soigné', ''], help: ['rendu service'
   rob: ['détroussé', ''], theft: ['volé', 'chez'], beat: ['frappé', ''], spare: ['épargné', ''], broke: ['manqué à sa parole', 'envers'], kept: ['tenu parole', 'envers'],
   lie: ['menti', 'à'], burn: ['mis le feu', 'chez'], wed: ['épousé', ''], avenge: ['vengé', ''], promise: ['fait une promesse', 'à'],
   wound: ['blessé', ''], fend: ['repoussé', ''] }; // sang versé sans raison, ou à bon droit (blood_who.js)
-const MAUL = ['mordu', 'blessé', 'lacéré', 'blessé', 'brûlé', 'blessé']; // ce que fait chaque espèce à qui survit
-export const BEAST_FR = Object.freeze([['un loup', 'les loups'], ['un sanglier', 'les sangliers'], ['un ours', 'les ours'], ['un cerf', 'les cerfs'], ['le wyrm', 'le wyrm'], ['un brigand', 'les brigands']]);
+const LEG = []; LGD_KINDS.forEach((k, j) => { LEG[40 + j] = [LEGENDS[k].fr, LEGENDS[k].fr]; }); // 40 et plus : les bêtes légendaires, par leur nom (memo_feed.lgdMem)
+const BLOW = { bite: 'mordu', claw: 'lacéré' }, OLD_BLOW = { fox: 'bite', lynx: 'claw', ghoul: 'claw' };
+const MAUL = ['mordu', 'blessé', 'lacéré', 'blessé', 'brûlé', 'blessé', 'blessé', ...FAUNA_KINDS.map((k) => BLOW[FAUNA[k].look ? FAUNA[k].look.blow : OLD_BLOW[k]] || 'blessé')]; // ce que fait chaque espèce à qui survit (rang de memo.SPECIES)
+export const BEAST_FR = Object.freeze(Object.assign(LEG, [['un loup', 'les loups'], ['un sanglier', 'les sangliers'], ['un ours', 'les ours'], ['un cerf', 'les cerfs'], ['le wyrm', 'le wyrm'], ['un brigand', 'les brigands'], ['une bête', 'les bêtes'],
+  ...FAUNA_KINDS.map((k) => [faunaName.un(k), 'les ' + FAUNA[k].frs])]));
 const fem = (s, i) => i >= 0 && i < s.npcCount && personOf(s, i).sex === 1;
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 export const agoFr = (s, d) => { const k = s.day - d; return k <= 0 ? 'aujourd\'hui' : k === 1 ? 'hier' : k < 60 ? `il y a ${k} jours` : 'il y a longtemps'; };

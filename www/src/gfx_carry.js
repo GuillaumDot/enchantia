@@ -50,7 +50,7 @@ export function carryLook(u) {
 // tour de hanches en plus selon la tenue ; sac, bouclier, arc et espadon passent par-dessus la cape (qui ne balance plus : capeHold).
 // L'épée pend au ceinturon (gfx_reach.beltSlot) : sur une jupe évasée (robe, tunique, gambison), elle s'écarte de h et le bas du
 // fourreau sort de l'étoffe ; le bras qui pend s'en écarte (arm_clear.js).
-const BACK = { robe: 0.17, tunic: 0.14, vest: 0.16, tabard: 0.2, rags: 0.17, apron: 0.145 }, BACKA = [0, 0.14, 0.135, 0.17], HIP = { robe: 0.08, tunic: 0.07, vest: 0.03, rags: 0.01 }, HIPA = [0, 0.07, 0, 0.02];
+const BACK = { robe: 0.17, tunic: 0.14, vest: 0.16, tabard: 0.2, rags: 0.17, apron: 0.145, gown: 0.15, surcot: 0.16, coat: 0.18, doublet: 0.16, smock: 0.17, habit: 0.18 }, BACKA = [0, 0.14, 0.135, 0.17], HIP = { robe: 0.08, tunic: 0.07, vest: 0.03, rags: 0.01, gown: 0.07, surcot: 0.06, coat: 0.07, doublet: 0.05, smock: 0.07, habit: 0.08 }, HIPA = [0, 0.07, 0, 0.02];
 function carryPad(L) { // look -> { b: recul du dos, h: écart aux hanches, k: clé } (cm entiers : peu de géométries cuites)
   if (!L) return PAD0;
   const fat = Math.max(0, Math.min(1, ((L.fat ?? 100) - 110) / 120)), a = Math.min(3, L.armor | 0), wide = L.over === 'tabard' || L.over === 'vest' ? 0.02 : 0;

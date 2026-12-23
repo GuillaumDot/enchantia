@@ -7,32 +7,28 @@
 import { getNpc } from './state.js';
 import { getCell } from './grid.js';
 import { npcActivity } from './npc_routine.js';
-import { deriveNpcLook } from './npc_look.js';
-import { voiceKey } from './audio_fx.js';
+import { cryAt } from './audio_fx.js';
+import { restCall, answerOf } from './beast_voice.js';
+import { voiceIdOf } from './voice_id.js';
+import { seasonPhase } from './climate.js';
 import { playSynth } from './audio_synth.js';
 import { loopIt } from './audio_files.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 const N = {}, R2 = 18 * 18, rnd = playSynth.rnd, CHAT = ['chat', 'yes', 'chat', 'laugh', 'ask', 'chat', 'chuckle', 'think', 'chat', 'no'];
 const barkOf = (ctx, m) => { const b = ctx.barks && ctx.barks.slots && ctx.barks.slots.find((x) => x.mesh === m && x.life > 0); return b && b.d ? b.d.textContent : ''; };
-const L = { t: 0, from: 0, next: new Map(), talk: new Map(), eco: new Map(), gap: 0, river: null, rt: 0, rd: 99 };
+const L = { t: 0, from: 0, next: new Map(), talk: new Map(), eco: new Map(), ans: [], gap: 0, river: null, rt: 0, rd: 99 };
 // [volume du pas, hauteur, 1 = sabot / 2 = reptation] par espèce ; humains : héros 0,8, autres 0,5, enfants plus légers
 const STEP = { cow: [0.6, 0.7, 1], horse: [0.7, 0.75, 1], stag: [0.4, 0.9, 1], boar: [0.45, 0.85, 1], pig: [0.4, 0.95, 1], goat: [0.3, 1.15, 1], sheep: [0.3, 1.1, 1],
   wolf: [0.22, 1.3, 0], hound: [0.22, 1.35, 0], bear: [0.6, 0.65, 0], chicken: [0.1, 1.9, 0], rat: [0.07, 2, 0], wyrm: [0.8, 0.5, 2], crow: [0, 1, 0], eel: [0, 1, 0],
   fox: [0.1, 1.6, 0], lynx: [0.12, 1.3, 0], chamois: [0.28, 1.2, 1], roe: [0.22, 1.3, 1], ghoul: [0.3, 0.8, 0] };
+const LOOK = FAUNA_KINDS.filter((k) => FAUNA[k].look); for (const k of LOOK) STEP[k] = FAUNA[k].look.step; // les espèces venues après : leur fiche (fauna.js)
 const HUMAN = [0.5, 1, 0], HERO = [0.8, 1, 0], CHILD = [0.32, 1.3, 0];
-// Cri de repos : [période mini, période maxi (s), volume] ; absent = espèce silencieuse au repos (loup, ours : on les entend quand ils agissent)
-const CALL = { cow: [14, 34, 0.8], sheep: [10, 26, 0.7], goat: [10, 26, 0.65], pig: [8, 20, 0.6], chicken: [4, 10, 0.5], horse: [18, 40, 0.5], hound: [20, 45, 0.4],
-  stag: [30, 70, 0.35], boar: [16, 36, 0.4], crow: [12, 30, 0.45], rat: [8, 18, 0.3], wyrm: [14, 30, 0.6] };
-const SIZE = { cow: 0.7, horse: 0.75, bear: 0.6, wyrm: 0.5, chicken: 1.8, rat: 2, goat: 1.2, sheep: 1.15 }; // hauteur des souffles et mastications
+const SIZE = { cow: 0.7, horse: 0.75, bear: 0.6, wyrm: 0.5, chicken: 1.8, rat: 2, goat: 1.2, sheep: 1.15 }; for (const k of LOOK) SIZE[k] = FAUNA[k].look.size; // hauteur des souffles et mastications
 
 export function footstepOf(u) { // userData du mesh -> [volume, hauteur, type] du pas
   if (u.beast) return STEP[u.kind] || STEP.wolf;
   return u.faction === 0 ? HERO : u.age !== undefined && u.age < 2 ? CHILD : HUMAN;
-}
-
-export function humanPitch(s, i, n) { // hauteur de la voix synthétique : 1 homme, 1,7 femme, 2,3 enfant, 2,7 nourrisson
-  const age = n.ageLife & 7;
-  return age < 1 ? 2.7 : age < 2 ? 2.3 : deriveNpcLook.sexOf(n, s.ext[i]) ? 1.7 : 1;
 }
 
 // Son d'activité d'un être proche : [clé, volume, hauteur, pause mini, pause maxi] ou null (rien à faire entendre).
@@ -46,10 +42,10 @@ export function lifeSound(s, i, n, u, a) {
     return call(s, i, k, e);
   }
   if (!a) return null;
-  if (s.react && s.react[i] && s.react[i].act === 'mourn') return ['syn_sob', 0.6, humanPitch(s, i, n), 4, 7];
-  if (a.act === 'play') return ['syn_giggle', 0.6, humanPitch(s, i, n), 4, 8];
+  if (s.react && s.react[i] && s.react[i].act === 'mourn') return ['@sob', 0.6, 1, 4, 7];
+  if (a.act === 'play') return [(i + (L.t / 6 | 0)) % 3 ? '@laugh' : '@call', 0.6, 1, 4, 9]; // les enfants rient et s'appellent
   if (!a.arrived) return null;
-  if (a.act === 'sleep') return ['syn_snore', 0.5, 1, 4.2, 5.2];
+  if (a.act === 'sleep') return voiceIdOf.snores(n.entityId) ? ['@snore', 0.5, 1, 4.2, 5.6] : ['syn_breath', 0.35, 1.25, 4.2, 5.4]; // deux dormeurs sur cinq ronflent, toujours les mêmes
   if (a.act === 'eat') return (i + (L.t / 5 | 0)) % 4 ? ['syn_chew', 0.45, 1, 3, 6] : ['syn_mug', 0.5, 1, 4, 8];
   if (a.act === 'social') return ['@' + CHAT[(i + (L.t / 6 | 0)) % CHAT.length], 0.35, 1, 4, 9]; // '@' : mimique de la voix de l'habitant
   if (a.act !== 'work' || a.verb) return null; // une course, un but à lui (npcActivity.verb) : pas les bruits de son métier
@@ -62,10 +58,17 @@ export function lifeSound(s, i, n, u, a) {
 }
 
 const night = (s) => { const h = (s.minute | 0) / 60 % 24; return h >= 22 || h < 5; }; // la nuit on chuchote
-function call(s, i, k, e) { // cri de repos de l'espèce (fichier du Bloc 5 ou synthèse), plus aigu pour un petit
-  const c = CALL[k]; if (!c) return null;
-  const key = k === 'wyrm' ? 'syn_hiss' : voiceKey(s, i, 'idle'); if (!key) return null;
-  return [key, c[2], 1, c[0], c[1]];
+function call(s, i, k) { // cri de repos selon l'heure et la saison (beast_voice) : '#' = cri de cette bête, à sa voix
+  const c = restCall(k, (s.minute | 0) / 60 % 24, seasonPhase(s).k); return c && ['#' + c[0], c[3], 1, c[1], c[2]];
+}
+// Une bête a crié : celles qui l'entendent répondent (chiens, meute, troupeau), chacune à son tour.
+function answer(s, i, what, m, meshes) {
+  const from = m.userData.kind; let n = 0; if (L.ans.length > 6) return;
+  for (const o of meshes.values()) {
+    const u = o.userData, j = (u.entityId | 0) - 1; if (!u.beast || j === i || j < 0 || j >= s.npcCount || !o.visible || u.act === 'sleep_curled') continue;
+    const e = s.ext[j] || {}, r = answerOf(s, from, u.kind, what, u.entityId, Math.hypot(o.position.x - m.position.x, o.position.z - m.position.z), n, e.kin === i || (s.ext[i] || {}).kin === j); if (!r) continue;
+    n++; L.ans.push([L.t + r.t, j, r.what, o]); const c = call(s, j, u.kind); if (c) L.next.set(j, Math.max(L.next.get(j) || 0, L.t + r.t) + (c[3] + c[4]) / 2); // répondre lui tient lieu de cri : le troupeau ne crie pas plus, il se répond
+  }
 }
 
 function stepRiver(A, grid, gx, gy, wet, dt) { // ruisseau : distance à la case d'eau la plus proche (1 fois par seconde), gain lissé
@@ -96,6 +99,7 @@ export function stepLifeAudio(app, A, play, dt) {
   stepRiver(A, s.grid, p.gridX, p.gridY, s.weather === 2 || s.weather === 3, dt);
   if (s.combat) return 0; // en combat : la scène appartient aux coups et aux voix (audio_fx.js)
   let made = 0;
+  for (let k = 0; k < L.ans.length && !made; k++) { const [t, j, what, m] = L.ans[k]; if (L.t < t) continue; L.ans.splice(k, 1); if (L.t - t < 2 && getNpc(s, j, N).bitFlags & 1) { cryAt(s, j, what, m, 0.6, play); made++; } break; } // une réponse à la fois
   for (let k = 0; k < cnt; k++) {
     const i = (L.from + k) % cnt; if (i === s.playerIdx) continue;
     const m = meshes.get(i + 1); if (!m || !m.visible) continue;
@@ -104,24 +108,27 @@ export function stepLifeAudio(app, A, play, dt) {
     if (u.hide || !(n.bitFlags & 1) || n.bitFlags & 4) { L.next.delete(i); continue; } // caché, mort ou en combat
     const eco = s.eco && s.eco[i] ? s.eco[i].st : '', was = L.eco.get(i) || '';
     if (eco !== was) { // changement d'humeur d'une bête : cri de fuite, grondement d'affût (remis à la passe suivante si un autre son vient de partir)
-      const key = eco === 'flee' || eco === 'stalk' ? voiceKey(s, i, 'alert') : null;
-      if (!key || L.gap <= 0) L.eco.set(i, eco);
-      if (key && L.gap <= 0) { play.playAt(key, m.position.x, 1, m.position.z, eco === 'stalk' ? 0.35 : 0.8, eco === 'stalk' ? 0.72 : 1.12); L.gap = 0.5; made++; if (u.kind === 'chicken' || u.kind === 'crow') play.playAt('syn_flap', m.position.x, 1, m.position.z, 0.6); }
+      const cries = u.beast && (eco === 'flee' || eco === 'stalk');
+      if (!cries || L.gap <= 0) L.eco.set(i, eco);
+      if (cries && L.gap <= 0) { cryAt(s, i, 'alert', m, eco === 'stalk' ? 0.35 : 0.8, play); L.gap = 0.5; made++; if (eco === 'flee') answer(s, i, 'alert', m, meshes); if (u.kind === 'chicken' || u.kind === 'crow') play.playAt('syn_flap', m.position.x, 1, m.position.z, 0.6); }
     }
     const talking = !u.beast && u.talkT > 0, heard = !!L.talk.get(i);
-    if (talking && !heard && L.gap <= 0) { L.talk.set(i, true); if (play.say) { const b = barkOf(ctx, m); play.say(i, b || 'chat', b ? 'auto' : 'murmur'); } else play.playAt('syn_babble', m.position.x, 1.5, m.position.z, 0.75, humanPitch(s, i, n)); L.gap = 0.35; made++; } // toute bulle se fait entendre, à la voix de celui qui parle ; ce que le héros n'écoute pas (listen.js) n'est qu'un murmure
+    if (talking && !heard && L.gap <= 0) { L.talk.set(i, true); if (play.say) { const b = barkOf(ctx, m); play.say(i, b || 'chat', b ? 'auto' : 'murmur'); } L.gap = 0.35; made++; } // toute bulle se fait entendre, à la voix de celui qui parle ; ce que le héros n'écoute pas (listen.js) n'est qu'un murmure
     if (!talking) L.talk.set(i, false);
     if (made || talking) continue;
     const snd = lifeSound(s, i, n, u, u.beast ? null : npcActivity(s, i)); if (!snd) { L.next.delete(i); continue; }
-    if (snd[0][0] !== '@' && u.folT > A.ctx.currentTime - 4) continue; // son geste sonne déjà, au bon instant (audio_clips.js)
+    if ((snd[0][0] !== '@' || snd[0] === '@snore') && u.folT > A.ctx.currentTime - 4) continue; // son geste sonne déjà, au bon instant (audio_clips.js)
+    if (snd[0][0] === '#' && L.ans.length > 3) continue; // le troupeau se répond déjà
     const due = L.next.get(i);
     if (due === undefined) { L.next.set(i, L.t + rnd() * snd[4]); continue; } // premier passage : désynchronise le troupeau
     if (L.t < due) continue;
     L.next.set(i, L.t + snd[3] + rnd() * (snd[4] - snd[3]));
-    if (snd[0][0] === '@') { if (play.say) play.say(i, snd[0].slice(1) === 'chat' ? 'x'.repeat(20 + (i * 7 + (L.t | 0)) % 40) + ((L.t | 0) % 3 ? '.' : '?') : snd[0].slice(1), night(s) ? 'whisper' : 'murmur'); }
+    if (snd[0][0] === '#') { if (cryAt(s, i, snd[0].slice(1), m, snd[1], play)) answer(s, i, snd[0].slice(1), m, meshes); }
+    else if (snd[0][0] === '@') { if (play.say) play.say(i, snd[0].slice(1) === 'chat' ? 'x'.repeat(20 + (i * 7 + (L.t | 0)) % 40) + ((L.t | 0) % 3 ? '.' : '?') : snd[0].slice(1), night(s) ? 'whisper' : 'murmur'); }
     else play.playAt(snd[0], m.position.x, 1, m.position.z, snd[1], snd[2]);
     made++; L.from = (i + 1) % cnt;
   }
   return made;
 }
 stepLifeAudio.state = L;
+stepLifeAudio.answer = answer;

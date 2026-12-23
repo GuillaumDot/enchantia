@@ -61,7 +61,7 @@ export function haltPair(s, a, b, pas = 60, why = '', loud = false) {
   const ra = ready(s, a, na, why, loud), rb = ra && ready(s, b, nb, why, loud); if (!rb) return false;
   const ha = live(s, ra), hb = live(s, rb); if (walled(s, a, b, na, nb)) return false;
   if ((ha && ha.w !== b) || (hb && hb.w !== a)) return !(ha && hb) && d < 3 && join(s, ha ? b : a, ha ? a : b, ha ? rb : ra, ha || hb, pas, why, d); // déjà en causerie avec un autre
-  const t0 = ha ? ha.t0 : s.tick, t = Math.min(t0 + HALT.max, Math.max(ha ? ha.t : 0, s.tick + pas)), ka = still(s, a, na, ra), kb = still(s, b, nb, rb), go = d < 2 || Math.min(ka, kb) >= 5 ? -1 : ka <= kb ? a : b;
+  const t0 = ha ? ha.t0 : s.tick, t = Math.min(t0 + HALT.max, Math.max(ha ? ha.t : 0, s.tick + pas)), ka = still(s, a, na, ra), kb = still(s, b, nb, rb), go = d < 2 || Math.min(ka, kb) >= 5 || (haltPair.over && haltPair.over(s, a, b)) ? -1 : ka <= kb ? a : b;
   ra.halt = { w: b, t, t0, why, go: go === a }; rb.halt = { w: a, t, t0, why, go: go === b };
   if (!ha && s.events) s.events.push({ t: 'talk_halt', a, b, n: t - s.tick, why, tick: s.tick });
   return true;

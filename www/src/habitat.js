@@ -30,7 +30,7 @@ export const forage = (seed, x, y) => mean(FORAGE, seed, x, y);
 export const wildness = (seed, x, y) => mean(WILDNESS, seed, x, y);
 // Têtes qu'une pâture nourrit (3 à 7) : la harde ne grossit pas au-delà, la meute non plus sans gibier.
 // herdRoom.pasture : ce qui nourrit l'espèce sp en (x, y) : le sous-bois (glands, ronces, pousses) pour le sanglier et le chevreuil, l'herbe pour les autres.
-const pasture = (seed, sp, x, y) => (sp === 'boar' || sp === 'roe' ? forage(seed, x, y) : grass(seed, x, y));
+const pasture = (seed, sp, x, y) => (sp === 'boar' || (FAUNA[sp] && FAUNA[sp].wood) ? forage(seed, x, y) : grass(seed, x, y));
 export const herdRoom = (seed, sp, x, y) => 3 + Math.round(pasture(seed, sp, x, y) * 4);
 herdRoom.pasture = pasture;
 
@@ -67,12 +67,12 @@ export function settled(x, y, pad = HABITAT.town) {
 
 // Emplacements libres pour une tanière de l'espèce sp autour de (cx, cy), du plus proche au plus lointain : curiosité du pays qui
 // convient à l'espèce, hors des lieux habités, à l'écart des tanières déjà prises (taken : [[x, y], …]), sol dégagé. rim : le gîte
-// au pied d'un chaos ou d'un cercle de pierres (leur cœur est bloqué), pour le chamois et le lynx.
+// au pied d'un chaos ou d'un cercle de pierres (leur cœur est bloqué), pour le chamois et le lynx ; rim 2 : au pied des murs d'une ruine aussi, pour la goule.
 export function openDens(s, sp, cx, cy, R = HABITAT.span, taken = [], apart = HABITAT.apart, rim = false) {
   const out = [], was = s.grid.sparse;
   if (!was) getCell.sparse(s.grid, true); // lecture clairsemée : on ne génère pas de chunk pour lire trois cases au loin
   for (const f of gatherSpots(s.seed, cx, cy, R, SPOT[sp] || SPOT.wolf)) {
-    const e = f.k === 1 ? f.r : rim && (f.k === 3 || f.k === 4) ? Math.ceil(f.r) + 2 : 0; // étang : sur la berge ; rim : au pied des pierres, du chaos
+    const e = f.k === 1 ? f.r : rim && (f.k === 3 || f.k === 4 || (rim === 2 && f.k === 7)) ? Math.ceil(f.r) + 2 : 0; // étang : sur la berge
     for (const [ox, oy] of [[e, 0], [-e, 0], [0, e], [0, -e]]) {
       const x = f.x + ox, y = f.y + oy;
       if (settled(x, y) || taken.some((q) => Math.hypot(q[0] - x, q[1] - y) < apart) || !checkClearance(s.grid, x, y, 2)) continue;
@@ -84,7 +84,7 @@ export function openDens(s, sp, cx, cy, R = HABITAT.span, taken = [], apart = HA
   return out;
 }
 
-const WILD_PREY = { stag: 1, boar: 1, chamois: 1, roe: 1 }, BIG = { cow: 1, pig: 1, sheep: 1, goat: 1, horse: 1 };
+const WILD_PREY = { stag: 1, boar: 1, ...Object.fromEntries(Object.keys(FAUNA).filter((k) => FAUNA[k].game).map((k) => [k, 1])) }, BIG = { cow: 1, pig: 1, sheep: 1, goat: 1, horse: 1 };
 // Gibier (hardes et compagnies sauvages) à moins de R cases : { n têtes, list: [groupes, du plus proche au plus lointain] }.
 export function gameNear(I, x, y, R, skip = -1) {
   const list = []; let n = 0;

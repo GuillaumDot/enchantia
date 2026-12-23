@@ -9,10 +9,12 @@ import './herd_fx.js'; // ses crochets d'abord : on s'y enchaîne
 import { ANIM_HOOKS } from './anim_blend.js';
 import { SPECIES } from './beast_gait.js';
 import { srcYaw } from './herd_fx.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 export const ACTS = Object.freeze({ in: 1 / 0.15, out: 3, head: -0.45, yaw: 0.9, pitch: -0.1, breath: 0.008, paw: 0.6, pawHip: 0.2, neck: 0.45, drop: 0.22, gain: 4,
   tear: [2, 4], tearA: 0.15, lap: 4, lapA: 0.05, sip: 0.8, sipA: 0.015, spread: 0.3, lim: [-0.3, 0.8] });
-const PAW = /^(stag|horse|hound|chamois)$/, LAP = /^(wolf|hound|fox|lynx)$/, SPREAD = /^(horse|stag|cow|chamois)$/;
+const more = (f) => FAUNA_KINDS.filter((k) => FAUNA[k].look && FAUNA[k].look[f]).map((k) => '|' + k).join(''); // gestes portés par la fiche (fauna.js)
+const PAW = new RegExp('^(stag|horse|hound|chamois' + more('paw') + ')$'), LAP = /^(wolf|hound|fox|lynx|rat)$/, SPREAD = new RegExp('^(horse|stag|cow|chamois' + more('spread') + ')$');
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const bump = (x) => (x > 0 && x < 1 ? Math.sin(x * Math.PI) : 0);
 const TAU = Math.PI * 2;

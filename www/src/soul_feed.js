@@ -50,7 +50,7 @@ export function feedSoul(s, ev) {
   for (const e of ev) {
     switch (e.t) {
       case 'hit': if (e.a >= 0 && e.d >= 0 && e.a !== e.d && !f.ag[e.a + '>' + e.d]) f.ag[e.a + '>' + e.d] = s.tick; break; // qui a frappé le premier
-      case 'yield': if (e.idx >= 0 && e.to >= 0) f.yd[e.idx] = [e.to, s.tick]; break;
+      case 'yield': if (e.idx >= 0 && e.to >= 0) f.yd[e.idx] = [e.to, s.tick, e.no | 0]; break; // no : il lui a refusé la grâce
       case 'death': { const a = deathAct(s, e.idx, e.by ?? -1, e.cause); if (a && sway(s, e.by, a, { victim: e.idx, town: e.town })) k++; if (a && feedSoul.law) feedSoul.law(s, e, a); delete f.yd[e.idx]; break; }
       case 'care': if (good(s, e.a, 'care', e.d)) k++; break;
       case 'ally_heal': if (good(s, e.idx, 'care', e.of)) k++; break;
@@ -83,7 +83,7 @@ const ACT_GOOD = { help: 1, gift: 1, feast: 1 };
 // Chaque aube : qui a été épargné hier l'est pour de bon (le vainqueur y gagne), les vieux coups s'oublient.
 export function stepSoulDay(s) {
   const f = F(s); let n = 0;
-  for (const v in f.yd) { const [to, t] = f.yd[v]; if (getNpc(s, +v, V).bitFlags & FL.ALIVE && sway(s, to, 'spare', { victim: +v })) n++; delete f.yd[v]; }
+  for (const v in f.yd) { const [to, t, no] = f.yd[v]; if (!no && getNpc(s, +v, V).bitFlags & FL.ALIVE && sway(s, to, 'spare', { victim: +v })) n++; delete f.yd[v]; }
   for (const k in f.ag) if (s.tick - f.ag[k] > SFEED.hitKeep) delete f.ag[k];
   return n;
 }

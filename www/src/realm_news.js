@@ -34,12 +34,13 @@ export const NEWS_SAY = Object.freeze({
   aim_purge: [2, () => 'Le roi a juré d\'en finir avec les brigands. Sa troupe bat la campagne.'], aim_battue: [1, () => 'Le roi ordonne des battues contre les loups.'],
   aim_selfish: [1, () => 'Le roi ne pense plus qu\'à lui et aux siens, pendant que les bourgs se serrent la ceinture.'], aim_tyrant: [2, () => 'Le roi gouverne par la peur. On baisse la voix quand on parle de lui.'],
   aim_beloved: [1, () => 'Le roi se fait proche de son peuple : on dit qu\'il écoute les petites gens.'], purge: [2, (at) => `La troupe du roi est tombée sur un camp de brigands près ${ofAt(at)}.`],
-  cull: [1, (at) => `Battue royale contre les loups près ${ofAt(at)}.`], grow: [1, (at) => `Le roi paie planches et maçons ${at}.`],
+  cull: [1, (at) => `Battue royale contre les loups près ${ofAt(at)}.`], grow: [1, (at) => `Le roi paie planches et maçons ${at}.`], king_road: [1, (at) => `Le roi fait ouvrir une route ${at}.`],
   gates: [1, () => 'On a reconduit des mendiants hors de la capitale : le roi n\'en veut plus.'], selfish: [1, () => 'La famille royale a encore puisé dans le trésor.'],
   tyrant: [2, () => 'On a pendu un pauvre hère à Brumeval, pour l\'exemple.'], largesse: [1, () => 'Le roi a fait l\'aumône aux pauvres de Brumeval.'],
   tribute: [2, (at) => `Le maire ${ofAt(at)} paie tribut aux brigands pour qu'ils laissent le bourg en paix.`], expel: [1, (at) => `Le maire a chassé un habitant ${at}.`],
   town_grow: [1, (at) => `Le maire fait bâtir ${at}.`], loyal_gift: [1, (at) => `Le maire ${ofAt(at)} envoie de l'or au trésor du roi.`],
-  defy: [2, (at) => `Le maire ${ofAt(at)} tient tête au roi : le bourg ne versera plus la dîme.`] });
+  defy: [2, (at) => `Le maire ${ofAt(at)} tient tête au roi : le bourg ne versera plus la dîme.`],
+  peace: [2, (at) => `Le roi a fait cesser une querelle de bourgs ${at} : la trêve est jurée devant lui.`], charter: [2, (at) => `Le roi a accordé une charte ${at} : ses rouliers ne paient plus l'octroi.`] });
 
 const TAX_SAY = ['Cette année, le roi ne lève aucune dîme.', 'La dîme est légère cette année.', 'La dîme est ordinaire cette année, ni plus ni moins.', 'La dîme est lourde cette année.',
   'La dîme est écrasante cette année : on ne s\'en relèvera pas.'];
@@ -107,5 +108,5 @@ function item(s, id, day) {
 // Ce que le héros a entendu, pour l'onglet Royaume : [{ id, kind, lvl, line, at, day, heard }] du plus récent au plus ancien.
 export function heardBrief(s) {
   const R = s.w && s.w.rk; if (!R) return [];
-  return (R.hd || []).map(([id, d]) => Object.assign(item(s, id, d), { heard: d }));
+  return (R.hd || []).map(([id, d]) => Object.assign(item(s, id, d), { heard: d })).concat(heardBrief.more ? heardBrief.more(s) : []); // pactes, portes fermées, rixes entendus (amity_talk.js)
 }

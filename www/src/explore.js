@@ -4,10 +4,18 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { iceAt } from './climate.js';
 import { getCell, setCell } from './grid.js';
 import { featAt, FEAT } from './biome_feat.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
-const FOG = 128, FOG_CELL = 4; // 1 bit = 4x4 cases ; carte 512x512 cases centrée sur 0
+const GN = {}, FOG = 128, FOG_CELL = 4; // 1 bit = 4x4 cases ; carte 512x512 cases centrée sur 0
 const HERBS = ['sage', 'nightshade', 'yarrow', 'mandrake', 'moss', 'ember_root', 'saffron', 'wolfsbane'];
 const BEASTS = ['wolf', 'boar', 'bear', 'stag', 'wyrm', 'rat', 'crow', 'eel'];
+const LISTS = { herb: HERBS, beast: BEASTS, fauna: FAUNA_KINDS }; // fauna : un bit par fiche de fauna.js, à part (son 'rat' est le rat géant)
+const GUIDE_FR = { sage: 'Sauge', nightshade: 'Belladone', yarrow: 'Achillée', mandrake: 'Mandragore', moss: 'Mousse', ember_root: 'Racine-braise', saffron: 'Safran', wolfsbane: 'Aconit',
+  wolf: 'Loup', boar: 'Sanglier', bear: 'Ours', stag: 'Cerf', wyrm: 'Wyrm', rat: 'Rat', crow: 'Corbeau', eel: 'Serpent géant' };
+const GUIDE_LORE = { wolf: 'chasse en meute, attaque à vue. Nourri de viande, il peut s\'attacher à toi.', boar: 'charge tête baissée. Il raffole de champignons et de baies ; la viande le détourne un temps.',
+  bear: 'puissant et solitaire. Le miel et le poisson l\'adoucissent, mais il faut du métier pour le lier.', stag: 'fuit à l\'approche. Accroupis-toi pour l\'approcher ; des baies offertes l\'apprivoisent.',
+  wyrm: 'digère dans son antre et descend prendre le bétail. Il crache, puis reprend son souffle : c\'est l\'instant de frapper.', rat: 'grouille la nuit près des greniers. Les renards s\'en nourrissent.',
+  crow: 'suit les labours et les champs de bataille. Là où il tourne, il y a de quoi manger.', eel: 'dort au fond des lacs et des étangs. Ne te baigne pas là où l\'eau bouge sans vent.' };
 const PLACE = { [FEAT.RUIN]: 'ruin', [FEAT.DEN]: 'den', [FEAT.STONES]: 'stones', [FEAT.CHAOS]: 'chaos' }; // curiosité (biome_feat.js) où l'on fouille ; ailleurs : une fissure de la roche
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
@@ -96,13 +104,32 @@ export function inspectSecretSite(s, idx, x, y) {
 }
 
 export function updateFieldGuide(s, kind, key) {
-  const list = kind === 'herb' ? HERBS : kind === 'beast' ? BEASTS : null;
+  const list = LISTS[kind];
   if (!list) return { ok: false };
   const i = list.indexOf(key);
   if (i < 0) return { ok: false };
-  const before = s.guide[kind];
-  s.guide[kind] |= 1 << i;
+  const before = s.guide[kind] | 0;
+  s.guide[kind] = before | (1 << i);
   return { ok: true, isNew: before !== s.guide[kind], known: list.filter((_, j) => s.guide[kind] & (1 << j)) };
 }
-updateFieldGuide.lists = { herb: HERBS, beast: BEASTS };
+updateFieldGuide.lists = LISTS;
+updateFieldGuide.fr = (kind, key) => (kind === 'fauna' ? FAUNA[key].fr : GUIDE_FR[key]) || key;
+updateFieldGuide.lore = (kind, key) => (kind === 'fauna' ? FAUNA[key].lore : GUIDE_LORE[key]) || '';
+// La page de la bête i : [liste, clé], ou null (bétail, chien, humain).
+updateFieldGuide.of = (s, i) => {
+  if (!(i >= 0 && i < s.npcCount)) return null; const n = getNpc(s, i, GN), e = s.ext[i] || {}; if (!(n.bitFlags & MATH_CAPS.FLAGS.BEAST)) return null;
+  const k = e.kind || (e.boss ? 'wyrm' : BEASTS[n.beastVar & 3]); return FAUNA[k] ? ['fauna', k] : BEASTS.includes(k) ? ['beast', k] : null;
+};
+updateFieldGuide.has = (s, kind, key) => !!((s.guide[kind] >>> LISTS[kind].indexOf(key)) & 1);
+// La bête i entre au bestiaire (offrande, combat) : événement 'bestiary' la première fois.
+updateFieldGuide.see = (s, i) => {
+  const g = updateFieldGuide.of(s, i), r = g ? updateFieldGuide(s, g[0], g[1]) : { ok: false };
+  if (r.isNew) s.events.push({ t: 'bestiary', kind: g[0], key: g[1], idx: i, tick: s.tick });
+  return r;
+};
+// Écoute des événements du cœur (s.taps, posée par cause_tick.installCauses) : ce que le héros combat ou abat, il le connaît.
+updateFieldGuide.feed = (s, ev) => {
+  const p = s.playerIdx; if (p < 0) return;
+  for (const e of ev) if (e.t === 'hit' || e.t === 'scuffle') { if (e.a === p) updateFieldGuide.see(s, e.d); else if (e.d === p) updateFieldGuide.see(s, e.a); } else if (e.t === 'death' && e.by === p) updateFieldGuide.see(s, e.idx);
+};
 inspectSecretSite.FR = Object.freeze({ rift: 'Fissure', den: 'Tanière', ruin: 'Ruine', stones: 'Cercle de pierres', chaos: 'Chaos rocheux', cave: 'Grotte', shrine: 'Autel', crypt: 'Crypte' }); // cave, shrine, crypt : repères des anciennes sauvegardes

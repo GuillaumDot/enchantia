@@ -12,6 +12,7 @@ import { discLevel, D } from './disciplines.js';
 import { traitsOf } from './hero_traits.js';
 import { sideOf, isFeud } from './relations.js';
 import { beastTemper, isPredator } from './beast_mood.js';
+import { faunaOf } from './fauna.js';
 import { ask, loadJudgeLinks } from './judge_links.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, B = {}, R = {};
@@ -27,7 +28,7 @@ const fighter = (n, e) => !!(n.bitFlags & FL.HOSTILE) || !!ARMED[((e && e.cls) ?
 // seen = part du savoir-faire perçue par un observateur (0 = l'allure seule, 1 = tout).
 function worth(s, i, n, seen) {
   const e = s.ext[i] || {};
-  if (n.bitFlags & FL.BEAST) return ((e.kind ? 6 : SPECIES[n.beastVar & 3]) + (n.level | 0) * 1.5) * (e.boss ? 2 : 1) * ((n.stage | 0) ? 1 : 0.35);
+  if (n.bitFlags & FL.BEAST) return ((faunaOf(e) ? faunaOf(e).wit.worth : e.kind ? 6 : SPECIES[n.beastVar & 3]) + (n.level | 0) * 1.5) * (e.boss ? 2 : e.lgd ? 1.7 : 1) * ((n.stage | 0) ? 1 : 0.35);
   const g = e.gear || {}, w = WEAPON_MATRIX[g.weapon] || WEAPON_MATRIX.fists, a = ARMOR_MATRIX[g.armor], age = n.ageLife & 7;
   const look = 4 + w.dmg / 3 + (a ? a.dt * 0.6 + a.dr * 10 : 0) + ((n.bodyFitness | 0) - 100) / 20, force = ask('forceOf', s, i);
   const v = Math.max(1, look) + (Math.max(discLevel(s, i, D.MELEE), discLevel(s, i, D.TIR)) / 4 + (n.level | 0)) * (0.4 + 0.6 * seen) + (force ? (force - 40) / 10 : 0);
@@ -67,7 +68,7 @@ export function bandOf(s, i, ex = -1) {
 // Cran de i : espèce et humeur (bête), métier et tempérament, moral (humain).
 export function nerveOf(s, i) {
   const n = getNpc(s, i, N), e = s.ext[i] || {};
-  if (n.bitFlags & FL.BEAST) return (beastTemper(s, i, n) === 2 ? 1 : 0.7) + (e.boss ? 0.5 : 0);
+  if (n.bitFlags & FL.BEAST) return (beastTemper(s, i, n) === 2 ? 1 : 0.7) + (e.boss || e.lgd ? 0.5 : 0);
   const v = (n.bitFlags & FL.HOSTILE ? 1 : fighter(n, e) ? 1.15 : 0.6) + (NERVE[traitsOf(s, i).temper.k] || 0) + ((n.moral | 0) - 128) / 320;
   return Math.max(0.2, v);
 }
@@ -97,6 +98,7 @@ export function judge(s, i, t, o = {}) {
   const odds = mine / Math.max(0.5, his), nerve = nerveOf(s, i), grit = odds * nerve * (judge.mettle ? judge.mettle(s, i, t) : 1), want = wantOf(s, i, t), J = JUDGE; // la peur fait voir l'autre plus fort, la fierté tient bon (mettle.js)
   OUT.mine = mine; OUT.his = his; OUT.odds = odds; OUT.nerve = nerve; OUT.grit = grit; OUT.want = want;
   OUT.k = want >= J.hot && grit >= J.shun ? 'attack' : grit < J.shun ? 'shun' : want < J.cold ? 'cold' : want < J.pass ? 'pass' : grit >= J.ambush ? (o.hidden ? 'ambush' : 'attack') : 'stand';
+  const e = s.ext[i]; if (e && e.lgd && /^(pass|cold|shun)$/.test(OUT.k) && beastTemper(s, i, getNpc(s, i, N)) === 2) OUT.k = 'stand'; // une bête légendaire dérangée ne détourne pas les yeux : elle tient sa place
   return OUT;
 }
 // Bataille d'ego : le héros reste planté là (hold) ou avance sur lui (press). Retourne true si i charge, false s'il cède.

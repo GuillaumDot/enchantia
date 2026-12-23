@@ -8,9 +8,10 @@ import { rigBeastGlb } from './beast_quad.js';
 import { patchSegWave, stillDriver } from './beast_still.js';
 import { placeTowns } from './gfx_town.js';
 import { heightAt } from './relief.js';
+import { FAUNA_KINDS } from './fauna.js';
 
 const E = (src, cat, zone = 0, extra = {}) => Object.freeze({ src, cat, zone, ...extra });
-const HM_PIECES = ('hood cowl kettle nasal horned skullcap fur cap straw circlet bandana hair_short hair_long hair_pony hair_bun hair_topknot hair_wild beard_full beard_short beard_mustache beard_goatee '
+const HM_PIECES = ('gown surcot coat doublet smock habit shawl capelet veil biggin chaperon felt tuque hood cowl kettle nasal horned skullcap fur cap straw circlet bandana hair_short hair_long hair_pony hair_bun hair_topknot hair_wild beard_full beard_short beard_mustache beard_goatee '
   + 'tunic vest tabard apron robe rags gambeson mail pauldrons_leather plate pauldrons_plate greaves gloves cloak cloak_fur quiver pack bigpack basket satchel bedroll '
   + 'tool_staff tool_hammer tool_hoe tool_lantern tool_dagger tool_mace tool_stick gambeson_f mail_f robe_f plate_f leather hide scale brigandine coif bascinet greathelm').split(' '); // 60 pièces hm_* (+ _lod1)
 const NO_FALLBACK = new Set(['beast', 'flora', 'human', 'piece']); // pas de cube gris : l'appelant garde son repli procédural
@@ -40,6 +41,7 @@ export const ASSET_MANIFEST = Object.freeze({
   ambient_crow: E('custom', 'ambient'), ambient_rat: E('custom', 'ambient'),
   // Bloc 4 : décor (pied à Y = 0) ; flora = calques gfx_flora (cartes atlas veg_leaf_atlas) ; human/piece = humains riggés (SkeletonUtils, pas de repli ici)
   campfire_01: E('custom', 'set', 1, { light: true }), torch_wall: E('custom', 'set', 0, { light: true }), haystack: E('custom', 'set', 1), woodpile: E('custom', 'set', 1),
+  prop_loom: E('custom', 'set', 1), prop_dye_vat: E('custom', 'set', 1), prop_tailor: E('custom', 'set', 1), // ateliers du textile
   laundry_line: E('custom', 'set', 1), signpost: E('custom', 'set', 1), notice_board: E('custom', 'set', 0), shrine_z1: E('custom', 'set', 1), mushroom_cluster_01: E('custom', 'set', 2), log_fallen_01: E('custom', 'set', 2),
   stilt_hut: E('custom', 'building', 3, { roof: true }), dead_tree_swamp: E('custom', 'set', 3), statue_broken: E('custom', 'set', 4), brazier_ruin: E('custom', 'set', 4, { light: true }),
   // Bloc 5 : bâtiments dédiés (toit escamotable), construction joueur, kit intérieur, cultures, filons, bétail, créatures, cadavres
@@ -52,7 +54,7 @@ export const ASSET_MANIFEST = Object.freeze({
   ...Object.fromEntries(['bar', 'kegs', 'table_long', 'pew', 'altar', 'lectern', 'font', 'pillar', 'post', 'chandelier', 'screen', 'weapon_rack', 'tapestry', 'window_glass', 'window', 'bed_royal', 'stair_wood', 'stair_stone', 'ladder', 'stairwell', 'hatch', 'shelf', 'wine_rack', 'coffin', 'sacks'].map((k) => ['int_' + k, E('custom', 'interactive')])), // leurs meubles (hall_furniture.mjs), étages et caves (levels.mjs)
   ...Object.fromEntries(['int_chair_wood', 'int_bookshelf', 'int_rug', 'int_cupboard'].map((k) => [k, E('custom', 'interactive')])),
   ...Object.fromEntries(['crop_stage1', 'crop_stage2', 'crop_stage3', 'corpse_stage1', 'corpse_stage2', 'corpse_stage3', 'ore_copper', 'ore_iron', 'ore_silver', 'ore_gold', 'ore_coal', 'ore_starsteel'].map((k) => [k, E('custom', 'set')])),
-  ...Object.fromEntries(['chicken', 'goat', 'sheep', 'pig', 'cow', 'wyrm', 'eel', 'fox', 'lynx', 'chamois', 'roe', 'ghoul'].map((k) => ['beast_' + k, E('custom', 'beast')])), // faune : scripts/make_fauna_glb.mjs
+  ...Object.fromEntries(['chicken', 'goat', 'sheep', 'pig', 'cow', 'wyrm', 'eel', ...FAUNA_KINDS].map((k) => ['beast_' + k, E('custom', 'beast')])), // faune : une fiche de fauna.js = un modèle (scripts/make_beings.mjs)
   ...Object.fromEntries(['tree_oak_01', 'tree_oak_02', 'tree_oak_03', 'tree_birch_01', 'tree_willow_01', 'bush_01', 'bush_02', 'bush_03', 'fern_01', 'grass_clump_01', 'grass_clump_02'].map((k) => [k, E('custom', 'flora')])),
   ...Object.fromEntries(['prop_reeds_bank', 'prop_wetland_tuft', 'prop_water_lilies', 'prop_stump_notched'].map((k) => [k, E('custom', 'flora')])), // v22.2 : calques de gfx_flora (berges, lacs, souche fraîche)
   ...Object.fromEntries(['prop_field_tilled', 'prop_field_sprouts', 'prop_ore_vein_mined', 'prop_fresh_logs_pile', 'prop_firepit_active', 'prop_firepit_embers_ash'].map((k) => [k, E('custom', 'set', 0, { light: k === 'prop_firepit_active' })])), // v22.2 : états du travail et du feu (gfx_build, gfx_fire)
@@ -93,7 +95,8 @@ function loadGlb(key) {
   if (!loader) loader = new GLTFLoader();
   const p = new Promise((res) => {
     if (typeof document === 'undefined') return res(null);
-    loader.load(`./models/${key}.glb`, (g) => res(g), undefined, () => res(null)); // fallback silencieux
+    const go = (left) => loader.load(`./models/${key}.glb`, res, undefined, () => (left ? setTimeout(go, left > 1 ? 1500 : 6000, left - 1) : res(null))); // fallback silencieux
+    go(/^beast_/.test(key) ? 2 : 0); // une bête dont le modèle rate au réseau est redemandée deux fois : sinon des boîtes jusqu'au prochain lancement
   }).then((g) => {
     const def = ASSET_MANIFEST[key];
     if (!g) { cache.set(key, NO_FALLBACK.has(def.cat) ? null : { scene: applyDarkDioramaRecipe(buildFallbackAsset(key), def), clips: [], procedural: true }); return cache.get(key); }
@@ -158,16 +161,17 @@ export function attachGear(entityMesh, key) { // armes / boucliers aux sockets, 
 
 export function upgradeBeast(mesh, kind) { // .glb Grok à la place du mesh procédural (procédural conservé en repli)
   const key = 'beast_' + kind; if (!ASSET_MANIFEST[key]) return Promise.resolve(false);
-  return loadAsset(key).then((a) => {
-    const body = mesh.getObjectByName('Body'); if (!a || !body) return false;
-    const still = /^(chicken|wyrm|eel)$/.test(kind), q = still ? null : rigBeastGlb(a, kind); // .glb statique -> découpé et skinné (beast_quad.js) ; bipède / serpent : pilote rigide (beast_still.js)
-    for (const c of body.children) if (c.isMesh) c.visible = false; else if (/^Pivot_/.test(c.name)) { c.name = 'Proc' + c.name; c.visible = false; }
-    const g = q ? q.group : a; g.name = 'GlbBeast'; body.add(g); mesh.userData.piv = null; mesh.userData.parts = null;
-    if (still) mesh.userData.rig = stillDriver(patchSegWave(g, kind), kind);
-    if (q) { const old = mesh.userData.rig; mesh.userData.rig = q.driver; if (old) for (const k of ['act', 'actT', 'lie', 'sleep', 'graze', 'dead', 'side', 'ph', 'sd']) q.driver[k] = old[k]; } // reprend la pose du repli
-    return true;
-  });
+  return loadAsset(key).then((a) => upgradeBeast.mount(mesh, a, kind));
 }
+upgradeBeast.mount = (mesh, a, kind) => { // le modèle chargé prend la place du repli (à part : rejoué par les tests sans fichier)
+  const body = mesh.getObjectByName('Body'); if (!a || !body) return false;
+  const still = /^(chicken|wyrm|eel)$/.test(kind), q = still ? null : rigBeastGlb(a, kind); // .glb statique -> découpé et skinné (beast_quad.js) ; bipède / serpent : pilote rigide (beast_still.js)
+  for (const c of body.children) if (c.isMesh || /^Pivot_/.test(c.name)) { c.visible = false; c.traverse((o) => { if (/^(Mesh_|Pivot_)/.test(o.name)) o.name = 'Proc' + o.name; }); } // repli retiré : caché ET renommé, comme le repli humain ; resté 'Mesh_Head', le premier coup le rallumait (anim3d.applyDismembermentVisual : tête-cube sur la bête)
+  const g = q ? q.group : a; g.name = 'GlbBeast'; body.add(g); mesh.userData.piv = null; mesh.userData.parts = null;
+  if (still) mesh.userData.rig = stillDriver(patchSegWave(g, kind), kind);
+  if (q) { const old = mesh.userData.rig; mesh.userData.rig = q.driver; if (old) for (const k of ['act', 'actT', 'lie', 'sleep', 'graze', 'dead', 'side', 'ph', 'sd']) q.driver[k] = old[k]; } // reprend la pose du repli
+  return true;
+};
 
 export function spawnSetPiece(ctx, key, wx, wz, rotY = 0) { // décor/bâtiment posé sur le sol (Y = hauteur de case)
   const a = getAssetSync(key); if (!a) return null;

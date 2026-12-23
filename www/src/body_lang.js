@@ -114,7 +114,7 @@ noticeOf.startle = (kind, d, dread, guard) => { const R = JUMP[kind] || 0; retur
 export const FOCUS = Object.freeze({ LINE: 2.4, TURN: 5.6, NEAR: 4, FIRST: 1.3, EVERY: 6, PEEK: 0.9, PITCH: 0.7 });
 
 // Gestes de tâche dont les yeux restent sur l'ouvrage (la tête du clip s'incline déjà : le regard reste droit devant).
-export const TASK_EYES = /^(forge_hammer|forge_strike|sharpen|tend_fire|hoe|harvest|sow|dig|sweep|knead|wash|stir|wipe_mug|write_desk|read|carry|sit_eat|pray|kneel|crouch|mend|chop|saw|chisel|lay_stone|build|gather|pitch_hay|muck_out|quench|pump_bellows|mine|pick_low|grind_mortar|hang_herbs|weigh_goods|count_coins|pour_grain|pour_ale|stack_logs|skin_hide|fletch|gut_fish|mend_net|haul_net|crank|curry_horse|check_wheel|tie_load|spin_wool|beat_rug|read_scroll|read_map|trace_rune|carry_heavy)$/;
+export const TASK_EYES = /^(sew|weave|stir_vat|fold_cloth|forge_hammer|forge_strike|sharpen|tend_fire|hoe|harvest|sow|dig|sweep|knead|wash|stir|wipe_mug|write_desk|read|carry|sit_eat|pray|kneel|crouch|mend|chop|saw|chisel|lay_stone|build|gather|pitch_hay|muck_out|quench|pump_bellows|mine|pick_low|grind_mortar|hang_herbs|weigh_goods|count_coins|pour_grain|pour_ale|stack_logs|skin_hide|fletch|gut_fish|mend_net|haul_net|crank|curry_horse|check_wheel|tie_load|spin_wool|beat_rug|read_scroll|read_map|trace_rune|carry_heavy)$/;
 
 // Quelqu'un d'occupé et le héros tout près depuis hn s (< 0 : loin) : le regarde-t-il ? Il le remarque après son temps de réaction, le
 // regarde FIRST s, puis lève les yeux de temps en temps (sauf first : en pleine conversation, seul le premier coup d'œil). t : horloge de l'être.

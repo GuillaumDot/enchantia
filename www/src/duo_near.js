@@ -9,7 +9,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { holdLook } from './body_focus.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
-import { DUO, duoStep, waitBeat } from './duo.js';
+import { DUO, duoStep, waitBeat } from './duo.js'; import { across } from './stall_keep.js';
 
 const CM = MATH_CAPS.CELL_M, FL = MATH_CAPS.FLAGS, N = {}, LATE = [], S = { tk: null, go: null }, R0 = 0.28;
 const LOW = /^(sit_|chair_|sleep|lie_|kneel|crouch|beg|mourn|pray|rest|mend)/, CALM = /^(idle|idle_breath|talk)?$/;
@@ -50,7 +50,8 @@ function waits(ctx, s, near, dt) {
     const o = ctx.entityMeshes.get(a.with + 1), ou = o && o.userData; if (!rigOf(o) || ou.hide) { u.wtS = null; continue; }
     let w = u.wtS; if (!w || w.j !== a.with || w.v !== a.verb) w = u.wtS = { j: a.with, v: a.verb, t: 1 + (it.i % 5) * 0.3, k: 0, ok: 0, x: 0, z: 0, ox: 0, oz: 0 };
     here(o, A2); if (!w.ok || Math.hypot(A2[0] - w.ox, A2[1] - w.oz) > 0.4) { here(m, A1); w.ox = A2[0]; w.oz = A2[1]; w.ok = 2;
-      const P = duoStep.place(A1[0], A1[1], A2[0], A2[1], DUO.wait, 1, 3); if (P) { const q = toward(s, A1[0], A1[1], P[0], P[1]); w.x = q[0]; w.z = q[1]; w.ok = 1; } }
+      const X = across(s, it.i, a.with); if (X) { const c = across.pins(X, 1)[0]; w.x = c[0]; w.z = c[1]; w.ok = 1; } // devant le comptoir
+      const P = X ? null : duoStep.place(A1[0], A1[1], A2[0], A2[1], DUO.wait, 1, 3); if (P) { const q = toward(s, A1[0], A1[1], P[0], P[1]); w.x = q[0]; w.z = q[1]; w.ok = 1; } }
     if (w.ok === 1) pin(m, getNpc(s, it.i, N), w.x, w.z); else if (Math.hypot(m.position.x - o.position.x, m.position.z - o.position.z) > 3) continue; // celui qu'il vient voir est assis plus loin : ni gestes ni regard tenu
     face(m, o); if (/^(heal|learn)$/.test(a.verb) && !ou.duo && !low(ou) && !held(ou) && !(ou.tkT > 0) && o !== ctx.entityMeshes.get(s.playerIdx + 1)) { ou.act = 'idle'; face(o, m); } // le soigneur, le maître : tout à lui
     if ((w.t -= dt) > 0 || u.spd > 0.2 || u.rig.busy > 0 || u.talkT > 0) continue;
@@ -79,7 +80,7 @@ function talk(ctx, s, dt) {
   if (pm.userData.seat && !pm.userData.sitS) return; // le héros en selle, sur un siège de charrette : on lui parle d'où l'on est, pas dans l'encolure
   if ((held(u) && !u.tote) || low(u) || n.bitFlags & (FL.COMBAT | FL.ASLEEP)) return; // chargé, il vient aussi
   here(pm, A2); if (!T.ok || Math.hypot(A2[0] - T.hx, A2[1] - T.hz) > 0.4) {
-    here(m, A1); T.hx = A2[0]; T.hz = A2[1]; T.ok = 2; const d = Math.hypot(A1[0] - A2[0], A1[1] - A2[1]); if (d > 4.3) return; // hélé de loin : on se parle d'où l'on est
+    here(m, A1); T.hx = A2[0]; T.hz = A2[1]; T.ok = 2; const X = across(s, B.idx, s.playerIdx), d = Math.hypot(A1[0] - A2[0], A1[1] - A2[1]); if (X) { const c = across.pins(X, 0.9)[0]; T.x = c[0]; T.z = c[1]; T.ok = 1; pin(m, n, T.x, T.z); return; } if (d > 4.3) return; // derrière son comptoir, il y reste, en face du héros ; hélé de loin : on se parle d'où l'on est
     const g = DUO.talk[0] + ((B.idx * 37) % 100) / 100 * (DUO.talk[1] - DUO.talk[0]), P = d >= 0.95 && d <= DUO.talk[1] + 0.08 ? [A1[0], A1[1]] : duoStep.place(A1[0], A1[1], A2[0], A2[1], g, 1, 3.2);
     const q = P && toward(s, A1[0], A1[1], P[0], P[1]); if (q && Math.hypot(q[0] - A2[0], q[1] - A2[1]) < DUO.talk[1] + 0.35) { T.x = q[0]; T.z = q[1]; T.ok = 1; } // un mur l'en empêche : il reste où il est
   }

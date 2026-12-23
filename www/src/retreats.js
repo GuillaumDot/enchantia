@@ -59,7 +59,7 @@ function sell(s, g, r, units) { // la viande en trop part au bourg le plus proch
 function camp(s, I, R, g, r) {
   const q = gameNear(I, g.x, g.y, RETREAT.hunt, -1).list.find((o) => o.n > 1 && !inView(s, o.x, o.y));
   if (q && r.f < g.n * 3 && (hash2D(g.id, s.day, s.seed ^ 0x4a7e) >>> 0) % 2 === 0) { // on ne chasse que ce qu'il faut pour vivre // une bête abattue (jamais la dernière d'une harde)
-    const v = q.ids[q.ids.length - 1]; slay(s, v, 'hunter', g.id, true); q.ids.pop(); q.n--;
+    const v = slay.prey(s, q.ids).pop(); slay(s, v, 'hunter', g.id, true); q.ids = q.ids.filter((i) => i !== v); q.n--;
     r.f = Math.round((r.f + (MEAT[q.sp] | 0) / RETREAT.unit) * 10) / 10; r.h = 0; setState(s, g.id, 'hunt', ['g', q.id]); note(s, 'kill', g.id, { prey: q.sp, of: q.id });
     if (r.f > g.n * 6) { const u = Math.floor(r.f - g.n * 6); r.f -= u; sell(s, g, r, u); }
   } else if (!q) r.h = (r.h | 0) + 1; else if (r.f >= g.n * 3) r.h = 0;
@@ -67,7 +67,7 @@ function camp(s, I, R, g, r) {
     const T = (townNear(g.x, g.y, null) || {}).T; if (!T) return;
     for (const i of g.ids) {
       const e = s.ext[i]; for (const k of ['grp', 'den', 'lead', 'hearth']) delete e[k];
-      const plaza = [Math.round(T.x), Math.round(T.y) + 1], a = (i % 8) * Math.PI / 4; Object.assign(e, { town: T.id, cls: 6, hearth: plaza, home: plaza, work: [Math.round(T.x + Math.cos(a) * (T.r + 7)), Math.round(T.y + Math.sin(a) * (T.r + 7))] });
+      const plaza = [Math.round(T.x), Math.round(T.y) + 1], a = (i % 8) * Math.PI / 4; e.nat ??= -1; Object.assign(e, { town: T.id, cls: 6, hearth: plaza, home: plaza, work: [Math.round(T.x + Math.cos(a) * (T.r + 7)), Math.round(T.y + Math.sin(a) * (T.r + 7))] });
     }
     relocate(s, g.ids, Math.round(T.x), Math.round(T.y) + 1); note(s, 'quit', g.id, { town: T.id }); return;
   }

@@ -8,8 +8,9 @@
 import { getNpc, hash2D } from './state.js';
 import { getCell } from './grid.js';
 import { objectSound, surfaceOf, gearRattle, matOf } from './audio_mat.js';
-import { voiceKey } from './audio_fx.js';
+import { cryAt } from './audio_fx.js';
 import { MATH_CAPS } from './data_world.js';
+import { stepLifeAudio } from './audio_life.js';
 
 const N = {}, W = {}, L = [], FL = MATH_CAPS.FLAGS, HEAR2 = 30 * 30;
 const R = { last: new Map(), t: 0 };
@@ -37,7 +38,7 @@ export function feedActSounds(app, ev, P, winter = false) {
   const obj = (key, act, x, y, vol = 1) => { if (!key || !near(x * 2, y * 2)) return; for (const [c, v, pr] of objectSound(key, act, surfaceOf(getCell(s.grid, x, y), winter), L)) { P.playAt(c, x * 2, act === 'drop' ? 0.1 : 0.9, y * 2, v * vol, pr); k++; } };
   const say = (i, what, lvl) => { if (P.say && i >= 0 && !(getNpc(s, i, N).bitFlags & FL.BEAST) && P.say(i, what, lvl)) k++; };
   const ouch = (i) => { if (i !== s.playerIdx) say(i, 'ouch', 'call'); };
-  const cry = (i, kind, vol, pr) => { const v = voiceKey(s, i, kind); if (v) at(v, mOf(i), vol, pr, 1.2); };
+  const cry = (i, kind, vol) => { const m = mOf(i); if (m && near(m.position.x, m.position.z) && cryAt(s, i, kind, m, vol, P)) k++; };
   const heard = ev.some((e) => e.t === 'intent' && e.type === 'door'); // le héros pousse la porte : fx_router joue déjà le grincement
   for (const e of ev) {
     const m = mOf(e.idx), mine = e.idx === s.playerIdx;
@@ -51,8 +52,8 @@ export function feedActSounds(app, ev, P, winter = false) {
       case 'wake': say(e.idx, 'yawn', 'murmur'); break;
       case 'pair': say(e.a, (e.v | 0) >= 0 ? 'chuckle' : 'angry', 'murmur'); break;
       case 'lesson': say(e.by, 'yes', 'talk'); break;
-      case 'howl': cry(e.idx, 'alert', 1, 0.9); break;
-      case 'growl': cry(e.idx, 'alert', 0.6, 0.7); break;
+      case 'howl': { const k0 = k; cry(e.idx, 'howl', 1); if (m && k > k0) stepLifeAudio.answer(s, e.idx, 'idle', m, meshes); break; } // la meute reprend, les chiens aboient : seulement si le hurlement a sonné
+      case 'growl': cry(e.idx, 'alert', 0.6); break;
       case 'fall': case 'down': at('syn_fall', m, e.t === 'down' ? 1 : 0.9, getNpc(s, e.idx, N).bitFlags & FL.BEAST ? 0.8 : 1, 0.3); if (e.t === 'fall') ouch(e.idx); break;
       case 'slip': at('syn_slip', m, 0.8, 1, 0.2); at('syn_fall', m, 0.7, 1, 0.3); ouch(e.idx); break;
       case 'gash': at('syn_gash', m, 0.8); break;

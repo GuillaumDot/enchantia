@@ -2,48 +2,64 @@
 // cris de bêtes (aggro, attaque, blessure), SFX (pièces, forge, fouille, coffre, quête, pièges, sommeil). La musique de combat est dans
 // music_combat.js (selon le danger). Limites : 1 voix par PNJ toutes les 2 s, 3 voix à la fois.
 import { getNpc } from './state.js';
-import { deriveNpcLook } from './npc_look.js';
 import { beastKind } from './herd.js';
 import { playThunder } from './audio_weather.js';
 import { craftSound } from './audio_events.js';
-import { beastKey, npcKey } from './audio_eav5.js';
-import { REAL, loadAll } from './audio_files.js';
+import { REAL } from './audio_files.js';
+import { cryKey, beastPitch, takeOf, takesOf } from './beast_voice.js';
+import { voiceIdOf } from './voice_id.js';
+import { WORDLESS } from './voice_lines.js';
+import { CRIES, BEASTS } from './voice_banks.js';
+import { cry } from './audio_voice.js';
+import { roomAt } from './interiors.js';
 
-const N = {}, CRY = /^(wolf|boar|bear|stag|hound|horse|rat|crow|wyrm)$/, LAST = new Map(), LIVE = [];
+const N = {}, H = {}, LAST = new Map(), LIVE = [], TURN = new Map();
 export const TRAP_VARIANT = Object.freeze({ snare: 1, bear_trap: 2, spike_pit: 3, deadfall: 3, tripwire_bell: 4, oil_slick: 1 });
-const SYN_CRY = { cow: 'syn_cow', sheep: 'syn_sheep', goat: 'syn_goat', chicken: 'syn_chicken', pig: 'syn_pig', eel: 'syn_eel' }; // pas de fichier : audio_synth.js
-const KIN = { fox: ['beast_wolf', 1.7], lynx: ['beast_bear', 1.55], chamois: ['syn_goat', 1.25], roe: ['beast_stag', 1.8], ghoul: ['beast_wyrm', 1.45] }; // faune : la voix d'une espèce voisine, plus haut (jappement, feulement, sifflet, aboi du chevreuil, râle)
 let P = null, AU = null, APP = null;
 
-// Voix EAV-5 (refonte v22) : cris de bête par état, enfants, vieillards, attaque, mort, murmure, travail. Pas encore décodée : on la
-// charge et la voix de main sert cette fois (FB : le geste voisin ; '' : rien). Sous Node (pas d'AU) : toujours les clés de main.
-const FB = { attack: 'effort', death: 'pain', work: 'effort', murmur: '', greet: '' };
-function fresh(k) {
-  if (!AU || !AU.buf || !AU.load) return false;
-  const b = k.split('@')[0], u = `./audio/${b}_1.mp3`, f = AU.buf.get(u); if (f && f.duration) return true;
-  if (!AU.buf.has(u)) loadAll(AU, b, REAL[b] || 3); return false;
-}
-export function voiceKey(s, idx, kind) { // 'npc_f_pain', 'beast_wolf_hurt', 'syn_cow' (bétail : synthèse)… '@1.4' = voix plus aiguë (enfant, petit) ; null : espèce muette
+// Un petit : 0 né du jour … 1 adulte (ext.cub : jour de naissance, 8 jours).
+const cubOf = (s, e) => (e && e.cub != null ? Math.max(0, Math.min(1, (s.day - e.cub) / 8)) : 1);
+// Clé du cri d'un être, à sa hauteur : 'beast_wolf_hurt@0.93' (son gabarit, son sang, son âge : beast_voice), 'vo_pain_f@1.12' (voice_id) ;
+// null : espèce muette. L'agneau, le veau, le poussin et le chiot ont leur voix à eux quand on en a une.
+const YOUNG = { sheep: 'lamb', cow: 'calf', chicken: 'chick', hound: 'puppy', wolf: 'puppy' };
+export function voiceKey(s, idx, kind) {
   const n = getNpc(s, idx, N), e = s.ext[idx], age = n.ageLife & 7;
-  if (n.bitFlags & 256) { const k = beastKind(n, e), K = KIN[k], cub = e && e.cub != null && s.day - e.cub < 8, nk = beastKey(k, kind);
-    if (nk && fresh(nk)) { if (AU.bsp && !AU.bsp.has(k)) AU.bsp.set(k, 0); return cub ? nk + '@1.3' : nk; } // audio_v22_life rend l'espèce 60 s après
-    if (K) return K[0] + '@' + (K[1] * (cub ? 1.4 : 1)).toFixed(2);
-    const f = CRY.test(k) ? 'beast_' + k : SYN_CRY[k] || null; return f && cub ? (f === 'syn_chicken' ? 'syn_chick' : f + '@1.4') : f; }
-  if (age < 1) return 'syn_baby'; // nourrisson : il pleure
-  const sex = deriveNpcLook.sexOf(n, e), nk = npcKey(age, e && e.age > 46, sex, kind), k0 = FB[kind] ?? kind;
-  if (nk && REAL[nk.split('@')[0]] && (nk.startsWith('npc_c_') || nk.startsWith('npc_o_') || FB[kind] !== undefined) && fresh(nk)) return nk;
-  if (!k0) return null;
-  return age < 2 ? `npc_f_${k0}@1.4` : `npc_${sex ? 'f' : 'm'}_${k0}`; // enfant : voix de femme montée d'une quinte
+  if (n.bitFlags & 256) {
+    const k = beastKind(n, e), cub = cubOf(s, e), yk = cub < 0.7 && kind !== 'attack' && kind !== 'effort' && YOUNG[k] ? 'beast_' + YOUNG[k] : '';
+    if (yk && REAL[yk]) return yk + '@' + (beastPitch(s, idx, n, 1) * (0.9 + 0.2 * (1 - cub))).toFixed(2);
+    if (kind === 'howl' && k === 'wolf' && REAL.amb_wolf_howl) return 'amb_wolf_howl@' + beastPitch(s, idx, n, cub).toFixed(2);
+    const key = cryKey(k, kind); return key && key + '@' + beastPitch(s, idx, n, cub).toFixed(2);
+  }
+  if (age < 1) return 'vo_baby'; // nourrisson : il pleure
+  const v = voiceIdOf(s, idx), x = v.kid ? 'c' : v.sex ? 'f' : 'm', g = kind === 'alert' ? 'attack' : kind;
+  for (const q of WORDLESS[g] || ['effort']) for (const y of x === 'c' ? ['c', 'f'] : [x]) if (CRIES[`vo_${q}_${y}`]) return `vo_${q}_${y}@${Math.max(0.75, Math.min(1.5, v.f0 / (y === 'm' ? 113 : y === 'c' ? 290 : 203))).toFixed(2)}`;
+  return null;
 }
 
 function say(app, idx, kind, mesh, vol = 1, force = false) { // voix spatialisée, limitée (force : le dernier cri passe toujours)
   const s = app.state, now = AU.ctx ? AU.ctx.currentTime : 0, key = voiceKey(s, idx, kind);
   while (LIVE.length && LIVE[0] < now) LIVE.shift();
   if (!key || (!force && (LIVE.length >= 3 || now - (LAST.get(idx) || -9) < 2))) return false;
-  LAST.set(idx, now); LIVE.push(now + 1.2);
+  LAST.set(idx, now); LIVE.push(now + 1.2); if (LAST.size > 256) LAST.clear();
   const m = mesh || app.ctx.entityMeshes.get(getNpc(s, idx, N).entityId);
-  if (m) P.playAt(key, m.position.x, 1.5, m.position.z, vol); else P.playUi(key);
+  if (m) return cryAt(s, idx, kind, m, vol, P, key);
+  P.playUi(key); return true;
+}
+// Le cri d'un être là où il est : un habitant par son gosier (audio_voice.cry ; pas encore décodé : rien, jamais un bip), une bête par l'une de
+// ses deux façons de crier. Sans moteur son (tests), la clé seule. Q : les fonctions de jeu d'audio.js.
+export function cryAt(s, idx, kind, m, vol = 1, Q = P, k0 = '') {
+  const key = k0 || voiceKey(s, idx, kind), base = key ? key.split('@')[0] : ''; if (!key || !m || !Q) return false;
+  if (base.startsWith('vo_') && AU && AU.ctx && AU.buf) return cry(AU, s, idx, base === 'vo_baby' ? 'baby' : kind, m.position.x, 1.5, m.position.z, vol, !/^(work|idle|laugh)$/.test(kind)) > 0;
+  const sp = base.split('_')[1], n = takesOf(base) || REAL[base] || 0, t = (TURN.get(idx) || 0) + 1; TURN.set(idx, t); if (TURN.size > 256) TURN.clear();
+  if (AU && AU.bsp && BEASTS[sp] && !AU.bsp.has(sp)) AU.bsp.set(sp, 0); // audio_v22_life rend l'espèce 60 s après
+  if (n && Q.playVariant) Q.playVariant(key, takeOf(s, getNpc(s, idx, N).entityId, base, n, t), m.position.x, 1.2, m.position.z, vol); else Q.playAt(key, m.position.x, 1.2, m.position.z, vol);
   return true;
+}
+
+function nearVoice(app) { // l'habitant le plus proche du héros (12 m), éveillé : -1 si personne
+  const s = app.state, h = app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, H).entityId); let b = -1, bd = 144; if (!h) return -1;
+  for (const m of app.ctx.entityMeshes.values()) { const u = m.userData, i = (u.entityId | 0) - 1; if (u.beast || i < 0 || i === s.playerIdx || i >= s.npcCount) continue; const d = (m.position.x - h.position.x) ** 2 + (m.position.z - h.position.z) ** 2; if (d < bd && (getNpc(s, i, N).bitFlags & 3) === 1 && !roomAt.apart(N.gridX, N.gridY, H.gridX, H.gridY)) { bd = d; b = i; } }
+  return b;
 }
 
 export function feedAudioFx(app, ev) { // événements du cœur (drainés par main -> fx_router)
@@ -62,12 +78,16 @@ export function feedAudioFx(app, ev) { // événements du cœur (drainés par ma
     else if (e.t === 'intent' && e.ok && e.type === 'chest') P.playUi('chest_open');
     else if (e.t === 'crafted' && !craftSound(e.out)) P.playVariant('forge', /ingot|sword|axe|mace|dagger|spear|mail|plate|helm|hatchet|pickaxe|sickle|hook|bolt/.test(e.out || '') ? 4 : 1 + (s.tick % 3)); // 4 = trempe (métal)
     else if (e.t === 'sleep') P.playUi('sleep');
-    else if (e.t === 'guards_called') P.playUi(`npc_${s.tick & 1 ? 'f' : 'm'}_alert`);
+    else if (e.t === 'guards_called') { const g = nearVoice(app); if (g >= 0 && P.say) P.say(g, 'alarm', 'shout', { cut: true }); else P.playUi('fol_horn', 0.6); } // on appelle le guet : la voix du témoin le plus proche, sinon le cor
   }
 }
 
 // Voix d'un habitant ou d'une bête pour les autres modules (travail, murmure, salut : audio_v22*).
-export function sayFx(idx, kind, mesh, vol) { return !!(AU && P && APP) && say(APP, idx, kind, mesh, vol); }
+export function sayFx(idx, kind, mesh, vol) {
+  if (!(AU && P && APP)) return false;
+  if (kind === 'murmur' || kind === 'greet') return !!P.say && P.say(idx, kind === 'greet' ? 'greet' : 'chat', kind === 'greet' ? 'talk' : 'murmur', { most: 1 }) > 0; // des mots : une vraie phrase (audio_voice)
+  return say(APP, idx, kind, mesh, vol);
+}
 
 export function wireAudioFx(app, A, play) { // appelé par audio.wireGameAudio
   AU = A; P = play; APP = app;

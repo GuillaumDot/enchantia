@@ -8,7 +8,7 @@ import { LAND, fbm as landFbm, vnoise, zoneRaw, COAST, elev, landAt } from './la
 import { LOCATIONS } from './data_world.js';
 import { SITES } from './settle_sites.js';
 import { SETTLEMENTS } from './settlement.js';
-import { variantOf } from './biome_var.js';
+import { variantOf } from './biome_var.js'; import { surfX } from './under.js';
 
 export const BIOME = LAND;
 export const BIOME_NAMES = Object.freeze(['meadow', 'pinewood', 'deepwood', 'marsh', 'highland', 'heath', 'birch', 'bog', 'alpine', 'shore']);
@@ -33,7 +33,7 @@ function clearingAt(x, y) { // 1 au coeur d'un lieu (village, taverne, camp…),
 }
 
 // Région 1..5 (anneaux de land.js) : la difficulté et le climat montent en s'éloignant ; au-delà de COAST, la mer.
-const zoneF = (seed, x, y) => Math.min(5.49, zoneRaw(seed, x, y));
+const zoneF = (seed, x, y) => Math.min(5.49, zoneRaw(seed, surfX(x), y)); // surfX : au fond d'une mine, le pays est celui d'au-dessus (under.js)
 export function zoneAt(seed, x, y, cur = 0) { // cur : zone actuelle -> hystérésis (pas d'aller-retour sur une frontière)
   const zf = zoneF(seed >>> 0, x, y);
   return cur >= 1 && cur <= 5 && Math.abs(zf - cur) < 0.7 ? cur : Math.round(zf);
@@ -41,7 +41,7 @@ export function zoneAt(seed, x, y, cur = 0) { // cur : zone actuelle -> hystér�
 zoneAt.sea = (seed, x, y) => zoneRaw(seed >>> 0, x, y) > COAST + 0.12; // pleine mer (au large de la grève)
 
 // Échantillon complet d'une case (land.landAt) + clairière des lieux habités : e, m, t, s, w, rv, z, sea, f, c, r, b, st.
-export function sampleBiome(seed, x, y, out = {}) { return landAt(seed, x, y, out, clearingAt(x, y)); }
+export function sampleBiome(seed, x, y, out = {}) { const X = surfX(x); return landAt(seed, X, y, out, clearingAt(X, y)); }
 
 sampleBiome.elev = (seed, x, y) => elev(seed >>> 0, x, y, zoneRaw(seed >>> 0, x, y), true); // { e, lo, rv, bank, hi } d'un point (objet réutilisé) : relief.js
 

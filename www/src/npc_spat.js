@@ -140,6 +140,7 @@ export function shove(s, a, b) {
   s.events.push({ t: 'shove', a, d: b, ok: 1, spat: 1, tick: s.tick }); if (b === s.playerIdx) return;
   const na = getNpc(s, a, M), nb = getNpc(s, b, P), x = nb.gridX + Math.sign(nb.gridX - na.gridX), y = nb.gridY + Math.sign(nb.gridY - na.gridY);
   if ((x !== nb.gridX || y !== nb.gridY) && s.blocked && !s.blocked(x, y, b)) setNpc(s, b, { gridX: x, gridY: y });
+  if (shove.rise) shove.rise(s, a, b); // entre gens de deux bourgs en froid, la bourrade tourne à la rixe (amity_fray.js)
 }
 
 // a s'énerve contre b (deux habitants) : menace, recul ou pique, puis le dernier mot.

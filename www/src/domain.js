@@ -93,7 +93,7 @@ export function stepDomains(s) {
       if (loy < 30) { leaveDomain(s, d, i); s.events.push({ t: 'quit', idx: em.idx, domain: d.id, tick: s.tick }); }
       else if (paid || loy >= 100) hands++; // sans gages, seuls les fidèles travaillent encore
     }
-    const [out, per, inp, need] = K.make; let made = 0;
+    const [raw, per, inp, need] = K.make, out = d.ore || raw; let made = 0; // d.ore : le minerai d'une vraie mine (mine_found.js)
     for (let h = 0; h < hands; h++) { // chaque ouvrier transforme ce qu'il y a : pas d'intrant, pas de produit
       if (winter && K.make[0] !== 'copper' && !inp && d.kind !== 'mine') break; // l'hiver, la terre ne donne rien
       const lack = inp === 'food' ? !eat(d) : inp && (d.stock[inp] | 0) < need, cost = lack ? barterTrade.valueOf(inp) * need : 0;

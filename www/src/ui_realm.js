@@ -6,7 +6,7 @@ import { heardBrief } from './realm_news.js';
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; parent.appendChild(e); return e; };
 const c = (n) => `${n} cuivre${n > 1 ? 's' : ''}`;
 const ago = (s, d) => (s.day - d <= 0 ? 'aujourd\'hui' : s.day - d === 1 ? 'hier' : `il y a ${s.day - d} jours`);
-const PARTS = [['La couronne', ['k', 't']], ['Les bourgs', ['m', 'g']], ['Les Écorcheurs', ['e']], ['Ce qui se dit', ['c']]];
+const PARTS = [['La couronne', ['k', 't']], ['Les bourgs', ['m', 'g']], ['Entre les bourgs', ['p']], ['Les Écorcheurs', ['e']], ['Ce qui se dit', ['c']]];
 
 export function renderRealm(el, s) {
   el.replaceChildren();

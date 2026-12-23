@@ -19,7 +19,7 @@ const FR = { berries: 'baies', herb: 'herbes médicinales', mushroom: 'champigno
   stone: 'pierres', fish: 'poisson', meat: 'viande', pelt: 'fourrure', hide: 'peau', relic: 'relique', bones: 'ossements', ore_silver: 'minerai d\'argent',
   ore_iron: 'minerai de fer', ore_copper: 'minerai de cuivre', ore_coal: 'charbon', ore_gold: 'minerai d\'or', ore_starsteel: 'astracier brut', roast: 'rôti', bread: 'pain',
   torch: 'torche', rope: 'corde', hay: 'foin', milk: 'lait', antler: 'bois de cerf', tusk: 'défense', fat: 'graisse' };
-const HERB_FR = { sage: 'Sauge', nightshade: 'Belladone', yarrow: 'Achillée', mandrake: 'Mandragore', moss: 'Mousse', ember_root: 'Racine-braise', saffron: 'Safran', wolfsbane: 'Aconit' };
+const HERB_FR = Object.fromEntries(updateFieldGuide.lists.herb.map((k) => [k, updateFieldGuide.fr('herb', k)])); // les noms de l'herbier (explore.js)
 // Cueillette par biome : [objet, quantité, herbe de l'herbier]
 const GATHER = [[['berries', 3, 'yarrow'], ['herb', 2, 'sage']], [['mushroom', 2, 'moss'], ['resin', 1, 'sage']], [['mushroom', 3, 'nightshade'], ['herb', 2, 'wolfsbane']],
   [['reed', 3, 'mandrake'], ['herb', 2, 'moss']], [['herb', 2, 'saffron'], ['berries', 2, 'ember_root']], [['berries', 3, 'yarrow'], ['honey', 1, 'sage']]];
@@ -78,7 +78,7 @@ function menuFor(s, idx, k, x, y) {
   const m = menuRaw(p, k).map(need);
   if (k === 'tree' && deadwoodAt(s, x, y)) m.splice(toolInHand(s, idx, 'chop') ? 1 : 0, 0, { k: 'deadwood', label: 'Ramasser du bois mort' }); // à la main ; hache en main : couper d'abord (deadwood.js)
   if (k === 'water' && (marksOf(s.ext[idx]).blood.some((v) => v) || grimeAt(s, idx) >= GRIME.wash)) m.splice(1, 0, { k: 'wash', label: 'Se laver' }); // le sang s'en va à l'eau froide (wounds.js), la crasse aussi (grime.js)
-  if (useEnv.menu) useEnv.menu(s, idx, k, m); // remplir la gourde (water_hero.js)
+  if (useEnv.menu) useEnv.menu(s, idx, k, m, x, y); // remplir la gourde (water_hero.js)
   return m;
 }
 function menuRaw(p, k) {
@@ -97,13 +97,13 @@ export function findEnvAction(s, p) {
   let best = null, bs = 99; const mower = toolOwned(s, s.playerIdx, 'mow'); // l'herbe haute n'est une action que pour qui a de quoi faucher
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = p.gridX + dx, y = p.gridY + dy, k = kindAt(s, x, y) || (mower && tallAt(s, x, y) ? 'grass' : null);
-    if (!k) continue;
+    if (!k || (useEnv.bar && useEnv.bar(s, x, y))) continue; // bar : au fond de la mine, la roche qu'on ne percera pas (mine_dig.js)
     const sc = PRI[k] * 2 + (dx || dy ? 1 : 0) + aimAt(p, x, y) / 10; // à genre égal : sous les pieds, puis celui qu'il regarde (act_rank.js)
     if (sc < bs) { bs = sc; best = { k, x, y }; }
   }
   if (!best) return null;
   const menu = menuFor(s, s.playerIdx, best.k, best.x, best.y);
-  return { kind: 'env', sub: best.k, name: { tree: 'Arbre', bush: 'Buisson', water: 'Eau', ore: 'Filon', rock: 'Rocher', grass: 'Herbe haute' }[best.k], x: best.x, y: best.y, dist: Math.max(Math.abs(best.x - p.gridX), Math.abs(best.y - p.gridY)),
+  return { kind: 'env', sub: best.k, name: (best.x < -1024 && useEnv.nom && useEnv.nom(s, best.x, best.y)) || { tree: 'Arbre', bush: 'Buisson', water: 'Eau', ore: 'Filon', rock: 'Rocher', grass: 'Herbe haute' }[best.k], x: best.x, y: best.y, dist: Math.max(Math.abs(best.x - p.gridX), Math.abs(best.y - p.gridY)),
     label: menu[0].label + (menu.length > 1 ? ' …' : ''), menu };
 }
 

@@ -13,17 +13,17 @@ import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { faceToward, groundSmooth } from './loco.js'; import { playGesture } from './anim_live.js';
 import { fireMenu } from './interact_env.js'; import { findWellAction } from './well_use.js';
 import { fadeTransition } from './gfx_camera.js'; import { useAct } from './obj_use.js'; import { showUse } from './use_fx.js';
-import { gainLoot } from './loot.js';
-import { liveGhosts } from './ghosts.js'; import { ghostName } from './ghost_talk.js';
+import { gainLoot } from './loot.js'; import { liveGhosts } from './ghosts.js'; import { ghostName } from './ghost_talk.js';
 import { pileAt, stripCorpse, lookOf } from './ground.js'; import { stepGroundGfx, groundSpot, holdGround } from './gfx_ground.js';
 import { plateOf, sideClass } from './ui_plate.js';
 import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastName } from './herd.js'; import { petOwner } from './npc_tame.js'; import { BUILT } from './thing_at.js'; import { useRoom } from './room_use.js'; import { openWindow } from './ui_menus.js'; import { openBoard } from './ui_board.js';
-import { stepTalkBody } from './body_fx.js'; import { pickTry } from './pick_fx.js'; import { workTry } from './hero_work_fx.js'; import { doAttack } from './ui_attack.js'; import { stairFx } from './stairs_fx.js'; import { findStair } from './stairs.js';
+import { stepTalkBody } from './body_fx.js'; import { pickTry } from './pick_fx.js'; import { workTry } from './hero_work_fx.js'; import { wayRun } from './way_fx.js'; import { doAttack } from './ui_attack.js'; import { stairFx } from './stairs_fx.js'; import { mineFx } from './mine_fx.js'; import { findStair } from './stairs.js';
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood', grave: 'tombstone_01' }, FAR = 22;
-const COL = { use: 0xf0c060, board: 0xe8c890, attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, nap: 0x8ea8d8, grave: 0xb8b0a0, search: 0xf0c060, room: 0xf0c060, env: 0x9be07a, well: 0x8ec8ff, beast: 0xc8a0ff, sign: 0xe8d8a8, halt: 0xff8a3a, store: 0xd8a860, site: 0xf0c060 };
-const ICON = { sit: '🪑', seat: '🪑', sleep: '☾', look: '🔍', take: '✋', warm: '🔥', up: '🪑', board: '📜', attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', well: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁', sign: '🪧', bed: '🛏', nap: '☾', grave: '✝', hearth: '🔥', bar: '🍺', altar: '🕯', forge: '⚒', alch: '⚗', halt: '❗', pick: '🗝', store: '🪵', site: '🔨', stup: '⬆', stdn: '⬇' };
-const CLIP = { knock: 'post_notice', chop: 'forge_hammer', mine: 'forge_hammer', drink: 'drink_potion', rest: 'sit_ground', sleep: 'wake', shoo: 'war_cry', site: 'forge_hammer', store: 'loot_chest', take: 'loot_chest', attack: '', ko: 'punch_r', kill: 'stab' }; // coup silencieux (takedown.js)
+const COL = { use: 0xf0c060, board: 0xe8c890, attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, nap: 0x8ea8d8, grave: 0xb8b0a0, search: 0xf0c060, room: 0xf0c060, env: 0x9be07a, well: 0x8ec8ff, beast: 0xc8a0ff, sign: 0xe8d8a8, halt: 0xff8a3a, store: 0xd8a860, site: 0xf0c060, way: 0xf0c060 };
+const ICON = { sit: '🪑', seat: '🪑', sleep: '☾', look: '🔍', take: '✋', warm: '🔥', up: '🪑', board: '📜', attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', well: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁', sign: '🪧', spoor: '🐾', tracks: '🐾', bed: '🛏', nap: '☾', grave: '✝', hearth: '🔥', bar: '🍺', altar: '🕯', forge: '⚒', alch: '⚗', halt: '❗', pick: '🗝', store: '🪵', site: '🔨', way: '⛏', stup: '⬆', stdn: '⬇', fray: '✋' };
+const MINE = { in: '⛏', out: '☀', down: '⬇', up: '⬆' }, icoOf = (it) => (it.kind === 'mine' ? MINE[it.sub] : ICON[it.sub] || ICON[it.kind]) || '';
+const CLIP = { knock: 'post_notice', chop: 'forge_hammer', mine: 'forge_hammer', shore: 'forge_hammer', dig_in: 'forge_hammer', drink: 'drink_potion', rest: 'sit_ground', sleep: 'wake', shoo: 'war_cry', site: 'forge_hammer', store: 'loot_chest', take: 'loot_chest', attack: '', ko: 'punch_r', kill: 'stab' }; // coup silencieux (takedown.js)
 const CSS = `.ia-tag{position:fixed;left:0;top:0;z-index:20;pointer-events:auto;display:none;white-space:nowrap;padding:4px 10px 4px 6px;border-radius:14px;
 border:1px solid #c9873a;background:linear-gradient(#2a2016e6,#140f0ae6);color:#f3e2c0;font:13px Georgia,serif;box-shadow:0 2px 10px #000b;will-change:transform}
 .ia-tag b{display:inline-block;min-width:20px;height:20px;line-height:20px;text-align:center;border-radius:10px;background:#c9873a;color:#1a130c;margin-right:6px;font:bold 12px system-ui}
@@ -137,6 +137,7 @@ function run(app, it, pm, x, z) {
   if (o === 'attack' && it.kind === 'beast' && it.dist > 1) { doAttack(app, false, it.idx); return ''; } // bête à quelques pas : on court au contact, le coup part (ui_attack.js)
   const float = (got) => app.ctx.floatText && spawnFloatingText(app.ctx.floatText, 'xp', '+ ' + Object.keys(got).map((k) => got[k] + ' ' + useWorldObject.lootText({ [k]: 0 }).slice(2)).join(', '), x, 1.2, z);
   if (!s.combat && workTry(app, it, o, pm, x, ty, z)) return ''; // couper, miner : le moteur mène l'ouvrage coup par coup (hero_work_fx.js)
+  if (it.kind === 'way') return wayRun(app, it); // sentier, route, parvis : le corps suit le front du chantier (way_fx.js)
   app.ia.sync = 0; app.ia.key = ''; if (app.onInteract) app.onInteract(o, it); // son du geste (audio_events.js)
   const st = it.kind === 'chest' && s.structures[(it.sidx | 0) - 1];
   if (dom && st && st.inv && Object.keys(st.inv).length && !s.combat) { // coffre : on voit le contenu avant de prendre
@@ -152,8 +153,9 @@ function run(app, it, pm, x, z) {
   if (dom && it.kind === 'board' && !it.opt) { openBoard(app, it.place); return ''; } // panneau d'affichage : les feuilles clouées (ui_board.js)
   if (pickTry(app, it, o)) return ''; // serrure fermée : le mini-jeu de crochetage, ou le refus dit (pick_fx.js)
   if (it.kind === 'use') return showUse(app, useAct(s, s.playerIdx, it, it.opt), t0); // s'asseoir, dormir, regarder dedans, prendre (obj_use.js, use_fx.js)
+  if (it.kind === 'mine') return mineFx(app, it); // entrer dans la mine, en sortir, l'échelle (mine_fx.js)
   if (it.kind === 'room' && !it.staged) return roomRun(app, it, pm, x, z, float);
-  let msg, items = null;
+  let msg, items = null; const nm = itName(app, it) || it.label; // dit avant le geste : une bête dépecée n'a plus de fiche
   const held = pm && it.kind === 'pickup' ? holdGround(app, it.x, it.y) : null; // pris dans le sac tout de suite, mais visible au sol jusqu'à ce que la main y soit
   if (dom && (LOOTY[it.kind] || o === 'take' || o.startsWith('cook'))) { const g = gainLoot(s, s.playerIdx, () => interact(s, app.hud, it)); msg = g.res; items = g.items; }
   else msg = interact(s, app.hud, it);
@@ -163,7 +165,7 @@ function run(app, it, pm, x, z) {
   const played = pm && playGesture(app, pm, it, o, clip, x, ty, z, held ? { touch } : null); // le pas vers la chose, le geste, la main sur la cible (anim_live.js)
   if (touch && !(held && played)) touch();
   if (got) {
-    const at = it.idx !== undefined ? getNpc(s, it.idx, N) : null, nm = itName(app, it) || it.label;
+    const at = it.idx !== undefined ? getNpc(s, it.idx, N) : null;
     openLootWindow(app, { title: it.kind === 'butcher' ? 'Dépouille · ' + nm : nm, sub: subOf(msg), items, x: at ? at.gridX : it.x, y: at ? at.gridY : it.y, live: it.kind === 'env' && /^(tree|rock|ore)$/.test(it.sub) }, float); // bois, pierre, minerai : au sol dès l'abattage
     return '';
   }
@@ -202,7 +204,7 @@ export function stepInteractFx(app, dt, it) {
   for (const r of [I.ring, I.halo]) { r.position.x += (x - r.position.x) * Math.min(1, dt * 14); r.position.z += (z - r.position.z) * Math.min(1, dt * 14); r.position.y = y + 0.06; r.material.color.setHex(col); }
   tilt(ctx.hmap, I.ring, y); I.halo.quaternion.copy(I.ring.quaternion); // l'anneau épouse la pente : rien sous le sol (sinon 15 cm enfouis sur une pente de 20 %)
   I.ring.scale.setScalar(pulse); I.halo.material.opacity = 0.14 + Math.sin(I.t * 5) * 0.06;
-  const pl = (I.it.kind === 'talk' || I.it.kind === 'attack') && I.it.idx !== undefined ? plateOf(s, I.it.idx) : null, ic = ICON[I.it.sub] || ICON[I.it.kind] || '';
+  const pl = (I.it.kind === 'talk' || I.it.kind === 'attack') && I.it.idx !== undefined ? plateOf(s, I.it.idx) : null, ic = icoOf(I.it);
   const key = I.it.kind + (I.it.idx ?? I.it.sidx ?? I.it.x + ',' + I.it.y) + I.it.label + (I.it.sidx ? '' : I.it.name) + (pl ? pl.lv + ':' + pl.side : '');
   if (I.tag && key !== I.key) {
     I.key = key; const nm = itName(app, I.it);
@@ -214,5 +216,5 @@ export function stepInteractFx(app, dt, it) {
     const w = ctx.canvas.clientWidth, hh = ctx.canvas.clientHeight;
     I.tag.style.transform = `translate3d(${((_v.x * 0.5 + 0.5) * w) | 0}px,${((-_v.y * 0.5 + 0.5) * hh) | 0}px,0) translate(-50%,-100%)`;
   }
-  if (app.joy && app.joy.act) { app.joy.act.dataset.k = I.it.kind; app.joy.act.dataset.i = ICON[I.it.sub] || ICON[I.it.kind] || ''; }
+  if (app.joy && app.joy.act) { app.joy.act.dataset.k = I.it.kind; app.joy.act.dataset.i = icoOf(I.it); }
 }

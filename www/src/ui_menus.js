@@ -1,6 +1,6 @@
 // www/src/ui_menus.js — 4 fenêtres symétriques avec pause GPU : Personnage & Livre Ancien | Quêtes, Carte au Fusain & Registre du Fief |
 // Compagnons & Famille/Foyer (fiche miroir) | Réglages, Sauvegarde .enc & Diagnostic (ui_system.js).
-import { I18N, MILESTONES } from './data_world.js';
+import { renderWays } from './ui_ways.js'; import { I18N, MILESTONES } from './data_world.js';
 import { renderSheet, classFr } from './ui_sheet.js';
 import { renderInventory } from './ui_inventory.js';
 import { renderQuestJournal } from './ui_quests.js'; import { renderDisciplines } from './ui_disc.js'; import { renderForge } from './ui_forge.js'; import { renderAlchemy, renderCircle } from './ui_alchemy.js';
@@ -17,7 +17,7 @@ const T = I18N.fr;
 // Un onglet porte un rendu, ou plusieurs pages [[nom, rendu]…] présentées par une rangée de pastilles : la barre d'onglets tient sur un téléphone.
 const TABS = {
   character: [['Fiche', [['Fiche', (b, app) => renderSheet(b, app, (k, t) => openWindow(app, k, t))], ['Disciplines', (b, app) => renderDisciplines(b, app)], ['Renommée', (b, app) => renderRepute(b, app)]]], ['Sac', (b, app) => renderInventory(b, app)],
-    ['Atelier', [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)], ['Forge', (b, app) => renderForge(b, app)], ['Alchimie', (b, app) => renderAlchemy(b, app)], ['Cercle', (b, app) => renderCircle(b, app, () => openWindow(app, null))]]],
+    ['Atelier', [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)], ['Forge', (b, app) => renderForge(b, app)], ['Alchimie', (b, app) => renderAlchemy(b, app)], ['Cercle', (b, app) => renderCircle(b, app, () => openWindow(app, null))], ['Chemins', (b, app) => renderWays(b, app, () => openWindow(app, null))]]],
     ['Livre Ancien', [['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Almanach', (b, app) => renderAlmanac(b, app.state)], ['Légendes', (b, app) => renderLegends(b, app.state)]]], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
   map: [['Carte au Fusain', (b, app) => renderCharcoalMap(b, app.state, app)], ['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Royaume', (b, app) => renderRealm(b, app.state)], ['Registre du Fief', (b, app) => renderDomainRegistry(b, app.state)]],
   kin: [['Compagnons', (b, app) => renderMates(b, app)], ['Famille & Foyer', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)],
@@ -27,7 +27,6 @@ const TABS = {
 const NAMES = { character: 'Personnage', map: 'Monde', kin: 'Compagnons', sys: 'Système' };
 const ALIAS = { sheet: ['character', 0, 0], inv: ['character', 1], craft: ['character', 2], book: ['character', 3], quests: ['map', 1], family: ['kin', 1], bonds: ['kin', 2], settings: ['sys', 0],
   disc: ['character', 0, 1], repute: ['character', 0, 2], forge: ['character', 2, 1], alchemy: ['character', 2, 2], circle: ['character', 2, 3], almanac: ['character', 3, 1], legends: ['character', 3, 2], realm: ['map', 2] }; // [fenêtre, onglet, page]
-const MS_FR = { first_forge: 'Première forge', domain_claimed: 'Un domaine à soi', first_child: 'Premier enfant', apex_slain: 'Le grand prédateur abattu', map_complete: 'La carte entière', throne_seen: 'Le trône vu de ses yeux', master_craft: 'Un chef-d\'œuvre', dynasty_3: 'Trois générations' };
 let win = null; const LAST = {}; // dernière page lue de chaque fenêtre : les signets rouvrent là où on l'avait laissée
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 
@@ -75,11 +74,11 @@ export function openWindow(app, name, tab, page) {
   const cur = tabs[tab][1];
   if (typeof cur === 'function') cur(w.body, app);
   else { // plusieurs pages sous le même onglet
-    const bar = h('div', 'win-pages', w.body), box = h('div', 'win-page', w.body), k = Math.min(page, cur.length - 1);
+    const bar = h('div', 'win-pages', w.body), box = h('div', 'win-page', w.body), k = Math.min(page, cur.length - 1); bar.classList.toggle('many', cur.length > 4);
     cur.forEach(([label], i) => { const b = h('button', i === k ? 'on' : '', bar, label); b.onclick = () => openWindow(app, name, tab, i); });
     cur[k][1](box, app); w.at[2] = LAST[name][1] = k;
   }
-  w.root.classList.remove('hidden');
+  w.root.classList.remove('hidden'); const lit = w.body.querySelector('.win-pages .on'); if (lit && lit.scrollIntoView) lit.scrollIntoView({ inline: 'center', block: 'nearest' }); // la page ouverte se voit dans la rangée, même la dernière
   if (dir) leaf(w, dir); else if (sig) leaf(w, sig, false, true); // onglet ou page voisine : la feuille tourne ; autre signet : la page glisse
   return w;
 }
@@ -98,7 +97,7 @@ export function renderRoadBook(el, s) {
   if (line.length) { const lg = h('div', 'book-ms', el); h('h4', '', lg, 'Lignée'); for (const t of line) h('div', 'ms done', lg, '✝ ' + t); }
   const ms = h('div', 'book-ms', el);
   h('h4', '', ms, 'Grands Accomplissements');
-  MILESTONES.forEach((m, i) => h('div', (s.milestones >> i) & 1 ? 'ms done' : 'ms', ms, ((s.milestones >> i) & 1 ? '✦ ' : '· ') + (MS_FR[m] || m.replace(/_/g, ' '))));
+  MILESTONES.forEach((m, i) => h('div', (s.milestones >> i) & 1 ? 'ms done' : 'ms', ms, ((s.milestones >> i) & 1 ? '✦ ' : '· ') + (MILESTONES.fr[m] || m.replace(/_/g, ' '))));
   const log = h('div', 'book-log', el);
   h('h4', '', log, 'Chronique');
   for (const e of (s.eventLog || []).slice(-6).reverse()) h('p', '', log, `J${e.day} — ${(e.crisis || e.t).replace(/_/g, ' ')} ${e.loc ? '(' + e.loc + ')' : ''}`);

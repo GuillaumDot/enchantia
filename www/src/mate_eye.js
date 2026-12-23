@@ -11,6 +11,8 @@ import { mateState, goOf } from './mate_go.js';
 import { kitOf } from './mate_care.js';
 import { lineOf } from './mate_lines.js';
 import { groundOf } from './ground.js';
+import { isPredator } from './beast_mood.js';
+import { faunaOf, tameKind } from './fauna.js';
 import { ruinsNear } from './ruin_past.js';
 import { SETTLEMENTS } from './settlement.js';
 
@@ -24,13 +26,13 @@ function fresh(M, key, now) { // pas redit avant EYE.again minutes
   if (Object.keys(E).length > 64) M.eye = {}; M.eye[key] = now; return true;
 }
 
-function foeOf(s, p, r, game) { // le plus proche : hostile (bête sauvage, brigand) ou, si game, gibier paisible ; -1 sinon
+function foeOf(s, p, r, game) { // le plus proche : ce qui menace (bête qui chasse ou qui charge, brigand) ou, si game, gibier paisible ; -1 sinon
   let best = -1, bd = r + 1;
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
-    const o = getNpc(s, i, O), f = o.bitFlags, e = s.ext[i]; if (!(f & FL.ALIVE) || f & FL.CARCASS || (e && (e.follow || e.tamed || e.kind))) continue;
-    const bad = (f & FL.BEAST && f & FL.HOSTILE) || (!(f & FL.BEAST) && o.faction === 2), ok = game ? f & FL.BEAST && !(f & FL.HOSTILE) && (o.beastVar & 3) === 3 : bad;
-    if (!ok) continue; const d = cheb(o, p.gridX, p.gridY); if (d < bd) { bd = d; best = i; }
+    const o = getNpc(s, i, O), f = o.bitFlags, e = s.ext[i], d = cheb(o, p.gridX, p.gridY); if (d >= bd || !(f & FL.ALIVE) || f & FL.CARCASS || (e && (e.follow || e.tamed || e.mst !== undefined || tameKind(e)))) continue;
+    const F0 = faunaOf(e), bad = f & FL.BEAST ? !!(f & FL.HOSTILE) || isPredator(o, e) || !!(F0 && F0.cry) : o.faction === 2; // une bête sauvage ne porte pas HOSTILE : son espèce dit si elle menace
+    if (game ? !bad && f & FL.BEAST && (o.beastVar & 3) === 3 : bad) { bd = d; best = i; }
   }
   return best;
 }
@@ -54,7 +56,7 @@ function around(s, M, i, p, now, moving) { // ce qu'il voit autour
   const t = SETTLEMENTS.find((q) => Math.hypot(q.x - p.gridX, q.y - p.gridY) <= q.r), id = t ? t.id : -1;
   if (id !== M.town) { const was = M.town; M.town = id; if (t && was !== undefined) return spot(s, M, i, 'town', 't' + id, now, { n: t.name, x: t.x, y: t.y }); }
   const r = ruinsNear(s.seed | 0, p.gridX, p.gridY, EYE.ruin)[0]; if (r && spot(s, M, i, 'ruin', 'r' + r.id, now, { n: r.name, w: r.was.charAt(0).toLowerCase() + r.was.slice(1) + '.', x: r.x, y: r.y })) return true;
-  const g = foeOf(s, p, EYE.game, true); if (g >= 0) { const o = getNpc(s, g, O); if (spot(s, M, i, 'game', 'g' + g, now, { b: 3, o: g, x: o.gridX, y: o.gridY })) return true; }
+  const g = foeOf(s, p, EYE.game, true); if (g >= 0) { const o = getNpc(s, g, O); if (spot(s, M, i, 'game', 'g' + g, now, { b: 3, sp: (s.ext[g] || {}).kind, o: g, x: o.gridX, y: o.gridY })) return true; }
   for (const q of groundOf(s).values()) if (!q.taken && cheb(p, q.x, q.y) <= EYE.ground && spot(s, M, i, 'ground', 'p' + q.x + ',' + q.y, now, { x: q.x, y: q.y })) return true;
   return false;
 }
@@ -72,7 +74,7 @@ export function stepMateEye(s, clk) {
   const list = mates(s).filter((i) => !(getNpc(s, i, N).bitFlags & (FL.ASLEEP | FL.BEAST)) && !goOf(s, i)); if (!list.length) return false;
   const M = mateState(s), now = clock(s), p = getNpc(s, s.playerIdx, P), i = list[now % list.length], w = s.wt && s.wt.wait, moving = !w || w.m < 8;
   const f = foeOf(s, p, EYE.foe, false); // le danger : tout de suite
-  if (f >= 0) { const o = getNpc(s, f, O), e = s.ext[f], key = e && e.grp !== undefined ? 'h' + e.grp : 'f' + f; if (spot(s, M, i, o.bitFlags & FL.BEAST ? 'beast' : 'bandit', key, now, { b: o.beastVar & 3, o: f, x: o.gridX, y: o.gridY })) return true; }
+  if (f >= 0) { const o = getNpc(s, f, O), e = s.ext[f], key = e && e.grp !== undefined ? 'h' + e.grp : 'f' + f; if (spot(s, M, i, o.bitFlags & FL.BEAST ? 'beast' : 'bandit', key, now, { b: e && e.boss ? 4 : o.beastVar & 3, sp: e && e.kind, o: f, x: o.gridX, y: o.gridY })) return true; }
   if (now < (M.eyeT | 0)) return banter(s, M, list, now);
   if (hero(s, M, i, p, now, list) || around(s, M, i, p, now, moving)) { M.eyeT = now + EYE.gap; return true; }
   return banter(s, M, list, now);

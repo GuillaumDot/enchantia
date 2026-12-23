@@ -12,17 +12,18 @@ import { knackUse } from './knack.js';
 import { remember, kinOf, heldBy, MKEY } from './memo.js';
 import { qid } from './asks.js';
 import { personOf } from './npc_names.js';
+import { TX } from './textile_jobs.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 const TK = Object.keys(TRADES);
 // Attachement au métier (regret par jour loin de lui) et main qu'il exerce (famille de knack.js).
 const ATT = { smith: 9, herbalist: 8, priest: 8, mage: 7, innkeeper: 7, miller: 6, merchant: 6, fisher: 6, farmer: 6, mason: 6, logger: 5, miner: 5, groom: 5,
-  peasant: 5, home: 4, watch: 4, hunter: 3, site: 3, scout: 2, soldier: 2, beggar: 0, child: 0 };
+  peasant: 5, home: 4, watch: 4, hunter: 3, site: 3, scout: 2, soldier: 2, beggar: 0, child: 0, ...TX.att };
 const HAND = { smith: 'hammer', herbalist: 'mortar', priest: 'bandage', innkeeper: 'pot', miller: 'pot', merchant: 'haggle', fisher: 'rod', farmer: 'sickle',
-  peasant: 'sickle', mason: 'hammer', logger: 'hatchet', miner: 'pickaxe', groom: 'tame', hunter: 'trap', mage: 'rite', scout: 'bow', watch: 'spear' };
+  peasant: 'sickle', mason: 'hammer', logger: 'hatchet', miner: 'pickaxe', groom: 'tame', hunter: 'trap', mage: 'rite', scout: 'bow', watch: 'spear', ...TX.hand };
 const WORK = { smith: 'ma forge', herbalist: 'mes herbes', priest: 'mon temple', mage: 'mes grimoires', innkeeper: 'mon auberge', miller: 'mon moulin',
   merchant: 'mon étal', fisher: 'mes filets', farmer: 'mes champs', mason: 'mes chantiers', logger: 'ma coupe', miner: 'ma mine', groom: 'mes chevaux',
-  peasant: 'ma terre', home: 'ma maison', watch: 'le guet', hunter: 'mes collets', site: 'mon coin', scout: 'mes sentes', soldier: 'ma compagnie' };
+  peasant: 'ma terre', home: 'ma maison', watch: 'le guet', hunter: 'mes collets', site: 'mon coin', scout: 'mes sentes', soldier: 'ma compagnie', ...TX.mine };
 export const PAST = Object.freeze({ bark: 25, ask: 45, quit: 85, low: -10, prac: 6, deed: 6, kin: 1.5, home: 30 });
 const fem = (s, i) => personOf(s, i).sex === 1;
 

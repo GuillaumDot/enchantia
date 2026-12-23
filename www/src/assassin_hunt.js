@@ -16,13 +16,13 @@ import { inParty } from './relations.js';
 import { opener } from './initiative.js';
 import { enterCombat } from './combat.js';
 import { koNow } from './afflict.js';
-import { wakeUp } from './rest.js';
+import { wakeUp } from './rest.js'; import { eyesAround, shadePath } from './cover.js'; import { stoop, rise } from './stance.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, T = {}, P = {}, Q = {};
 // near : cases autour du héros où tout se joue pour de vrai ; ring : distance d'où part l'approche ; wait : minutes à attendre qu'un
 // témoin s'éloigne ; time : minutes de chasse au plus ; stuck : secondes sans avancer (porte close) ; lag : jours avant de venir pour le
 // héros ; tries : échecs avant de rendre le contrat ; night : heures où il vient pour le héros ; open : de si près, vu, il frappe quand même
-export const AH = Object.freeze({ near: 24, ring: 10, wait: 20, time: 90, stuck: 30, lag: 2, tries: 3, night: [23, 4], open: 3 });
+export const AH = Object.freeze({ near: 24, ring: 10, wait: 20, time: 90, stuck: 30, lag: 2, tries: 3, night: [23, 4], open: 3, low: 9 });
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const live = (s, i, eid) => i >= 0 && i < s.npcCount && !!(getNpc(s, i, Q).bitFlags & FL.ALIVE) && Q.entityId === eid;
 const free = (s, x, y, i) => !(s.blocked && s.blocked(x, y, i)) && !occupied(s, x, y, i);
@@ -62,6 +62,14 @@ function ringCell(s, a, t, eid) {
   return null;
 }
 
+// Un pas d'ombre en ombre vers sa cible (cover.js) ; faux si la voie est prise : il passe alors par les rues.
+function shade(s, a, h, tg) {
+  const n = getNpc(s, a, Q), x0 = n.gridX, y0 = n.gridY;
+  if (!h.P || h.pi >= h.P.length || s.tick - h.pt > 40) { h.P = shadePath(s, a, x0, y0, tg.gridX, tg.gridY, eyesAround(s, a, 12, h.c[1]).concat({ x: tg.gridX, y: tg.gridY, R: 5 })); h.pi = 0; h.pt = s.tick; }
+  const x = h.P[h.pi], y = h.P[h.pi + 1]; if (x === undefined || cheb(n, { gridX: x, gridY: y }) > 1 || !free(s, x, y, a)) { h.P = null; return false; }
+  setNpc(s, a, { gridX: x, gridY: y }); h.pi += 2; return true;
+}
+
 // Chaque pas de 100 ms, pendant la chasse : approcher, se faire voir ou non, attendre le témoin, frapper.
 export function stepHunt(s) {
   const h = s.wt && s.wt.ah; if (!h) return 0;
@@ -77,11 +85,12 @@ export function stepHunt(s) {
   }
   if (hero) for (let i = 0; i < s.npcCount; i++) { // la veille des compagnons : celui qui le voit crie, le héros n'est plus surpris
     if (i === t || !inParty(s, i)) continue; const m = getNpc(s, i, P);
-    if ((m.bitFlags & (FL.ALIVE | FL.ASLEEP)) === FL.ALIVE && cheb(m, n) <= 12 && noticed(s, i, a)) { s.events.push({ t: 'alarm', idx: i, by: a, kind: 'asn', tick: s.tick }); wakeUp(s); return strikeHero(s, h, false); } // son cri réveille le camp
+    if ((m.bitFlags & (FL.ALIVE | FL.ASLEEP)) === FL.ALIVE && cheb(m, n) <= 12 && (cheb(m, n) <= 2 || noticed(s, i, a))) { s.events.push({ t: 'alarm', idx: i, by: a, kind: 'asn', tick: s.tick }); wakeUp(s); return strikeHero(s, h, false); } // son cri réveille le camp
   }
   if (d > 1) {
     const r = h.r || (h.r = {}); r.tx = tg.gridX; r.ty = tg.gridY; // par les rues, autour des maisons (le chemin des routines)
-    if (stepPath(s, a, n, r, s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : n)) h.mv = s.tick;
+    if (d <= AH.low) stoop(s, a, 1, 60, 'kill'); // tout près, il se fait petit
+    if (shade(s, a, h, tg) || stepPath(s, a, getNpc(s, a, N), r, s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : n)) h.mv = s.tick;
     else if (s.tick - h.mv > AH.stuck * 10) { stop(s, h); if (!hero) resolve(s, c, Math.floor(s.minute / 60)); } // derrière une porte close : la chose se joue derrière les murs
     return 1;
   }
@@ -128,4 +137,4 @@ function fail(s, h, why, off = false) { // raté : la cible se méfie ; il étud
   s.events.push({ t: 'asn_fail', a: c[0], tg: c[1], why, tick: s.tick });
   return 0;
 }
-function stop(s, h) { const e = s.ext[h.c[0]]; if (e) { delete e.go; delete e.sneak; } if (s.wt) delete s.wt.ah; return 0; }
+function stop(s, h) { const e = s.ext[h.c[0]]; if (e) { delete e.go; delete e.sneak; } rise(s, h.c[0]); if (s.wt) delete s.wt.ah; return 0; }

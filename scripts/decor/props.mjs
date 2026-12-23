@@ -8,7 +8,7 @@ const TAU = Math.PI * 2, H = Math.PI / 2, D = Math.PI / 180;
 // Teintes (sRGB, avant le x 0,55 du jeu) calées sur les anciens modèles : bois brun sombre, fer gris bleu, pierre grise, toiles ternes.
 const OAK = 0x5e4430, PLANK = 0x674b31, DARK = 0x38281b, OLD = 0x6b5843, PALE = 0x86704a, BARK = 0x3f3022, HEMP = 0x77684a;
 const IRON = 0x565a60, IRON_D = 0x3e4044, STONE = 0x625e56, STONE_L = 0x78736a, STONE_D = 0x4d4a44;
-const HAY = 0x6f6438, WICKER = 0x6a5535, SACK = 0x7a6a50, CRIMSON = 0x6e2222, IVORY = 0x8d8576;
+const HAY = 0x6f6438, SACK = 0x7a6a50, CRIMSON = 0x6e2222, IVORY = 0x8d8576;
 
 const tint = (c, k) => (Math.min(255, Math.round(((c >> 16) & 255) * k)) << 16) | (Math.min(255, Math.round(((c >> 8) & 255) * k)) << 8) | Math.min(255, Math.round((c & 255) * k));
 const B = (m, mat, col, s, at, o = {}) => m.put(box(s[0], s[1], s[2]), mat, col, { at, ...o });
@@ -152,9 +152,9 @@ export const MODELS = {
   } },
 
   // Étal : comptoir de planches (0,9 m) fermé côté client par une jupe et un tasseau où poser le pied, ouvert côté marchand sur une
-  // tablette de réserve ; paniers, pains, fromage, coupons ; herbes pendues à la poutre ; auvent rayé (nœud de toile, au-dessus des têtes).
+  // tablette de réserve ; plateau nu : la marchandise est celle du vendeur (gfx_stall.js) ; herbes pendues à la poutre ; auvent rayé (nœud de toile, au-dessus des têtes).
   // Client devant (+Z), marchand derrière (-Z). On monte sur le bout libre du comptoir (+X) par le tasseau.
-  market_stall: { spec: { fit: [3.3, 1.0], h: [2.35, 2.62], tris: 1485, nodes: ['awning_cloth'], socks: ['use', 'use2', 'perch'] }, build(m) {
+  market_stall: { spec: { fit: [3.3, 1.0], h: [2.35, 2.62], tris: 560, nodes: ['awning_cloth'], socks: ['use', 'use2', 'perch'] }, build(m) {
     const W = 'wood_stall', G = 'straw_goods', C = 'cloth_awning', v = (c, a = 0.86, b = 1.13) => tint(c, m.r(a, b)); m.mat(C, { double: true, rough: 0.95 });
     for (const z of [-0.21, 0.21]) B(m, W, v(PLANK), [3.1, 0.06, 0.42], [0, 0.87, z], { ao: 0 }); // plateau : deux planches
     for (const s of [-1, 1]) { B(m, W, DARK, [0.09, 2.115, 0.09], [s * 1.46, 1.0575, 0.34]); B(m, W, DARK, [0.09, 2.36, 0.09], [s * 1.46, 1.18, -0.34]); // poteaux
@@ -167,15 +167,6 @@ export const MODELS = {
     B(m, W, DARK, [3.1, 0.07, 0.07], [0, 2.08, 0.34]); B(m, W, DARK, [3.1, 0.07, 0.07], [0, 2.325, -0.34]); // poutres de l'auvent
     const yc = (z) => 2.115 - 0.36 * (z - 0.34);                                              // pente de l'auvent : 2,45 m derrière, 1,97 m devant
     for (const x of [-1.46, 0, 1.46]) beam(m, W, DARK, [x, yc(-0.58) + 0.03, -0.58], [x, yc(0.76) + 0.03, 0.76], 0.055); // chevrons
-    const basket = (x, z, r, h, col) => {                                                     // panier d'osier et son tas
-      for (let i = 0; i < 8; i++) m.put(rev([[r * 0.72, 0.9], [r, 0.9 + h]], 8, 0, i, i + 1), G, v(WICKER, 0.8, 1.15), { at: [x, 0, z], ao: 0 });
-      m.put(rev([[r * 0.97, 0.9 + h * 0.8], [r * 0.6, 0.9 + h + 0.04], [0, 0.9 + h + 0.06]], 8, 0.3), G, col, { at: [x, 0, z], ao: 0, jit: 0.22 });
-      for (let k = 0; k < 4; k++) { const a = k * 1.7 + x * 3; m.put(new THREE.OctahedronGeometry(r * 0.24, 0), G, v(col, 0.85, 1.25), { at: [x + Math.cos(a) * r * 0.42, 0.9 + h + 0.05, z + Math.sin(a) * r * 0.42], rot: [a, a * 2, 0], ao: 0 }); }
-    };
-    basket(-1.15, -0.04, 0.2, 0.15, 0x7a2a22); basket(-0.66, -0.08, 0.21, 0.14, 0x4f5c34); basket(-0.17, -0.03, 0.2, 0.15, 0x94692c); // pommes, choux, courges
-    for (const [x, z, a] of [[0.25, 0.12, 0.3], [0.38, -0.1, -0.4], [0.2, -0.2, 1.2]]) m.put(ball(0.075, 5, 3), G, v(0x8a6436), { at: [x, 0.945, z], sc: [1.7, 0.75, 1], rot: [0, a, 0], ao: 0 }); // pains
-    m.put(cyl(0.13, 0.13, 0.08, 8), G, 0x9a8448, { at: [0.6, 0.94, 0.08], ao: 0, smooth: true });  // meule de fromage
-    for (const [x, y, c] of [[0.8, 0.95, 0x2f3a50], [0.91, 0.95, 0x7a5a2a], [0.855, 1.035, 0x6e2a26]]) m.put(cyl(0.052, 0.052, 0.52, 6), G, c, { at: [x, y, -0.1], rot: [H, 0, 0], smooth: true, ao: 0, jit: 0.1 }); // coupons de drap
     for (let k = 0; k < 6; k++) m.put(cone(0.045, 0.3, 5), G, v(k & 1 ? 0x5c5a34 : 0x6b5a36), { at: [-1.2 + k * 0.33, 1.885, 0.34], ao: 0, jit: 0.15 }); // herbes qui sèchent
     m.in('awning_cloth', () => {
       const X = 1.64, n = 8, w = (2 * X) / n, Z = [-0.62, -0.14, 0.34, 0.8], y = (x, z) => yc(z) + 0.062 - 0.035 * Math.sin((Math.PI * x) / 1.46) ** 2, p = (x, z) => [x, y(x, z), z];

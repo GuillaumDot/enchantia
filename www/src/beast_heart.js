@@ -24,7 +24,7 @@ function leadOf(s, g) {
 
 // Fierté 0..1 de la bête i.
 export function beastPride(s, i, n, e) {
-  if (e.boss) return 0.95;
+  if (e.boss || e.lgd) return 0.95;
   let v = 0.2 + Math.min(0.25, (n.level | 0) / 40);
   if ((e.tamed | 0) >= 3) v += 0.45; else if (e.tamed) v += 0.1 + Math.min(0.2, (e.bond | 0) / 400);
   if (e.grp !== undefined && !e.farm && packSize(s, i) >= 2 && leadOf(s, e.grp) === i) v += 0.35; // chef de meute, de harde
@@ -60,6 +60,6 @@ export function heartLine(s, name, m, fem = true) {
   if (m.love >= 0.85 && me) return `${name} se frotte contre toi, la queue battante.`;
   if (m.love >= HEART.love && me) return `${name} te suit des yeux, confiant${e}.`;
   if (m.love >= HEART.love) return `${name} garde un œil sur les siens.`;
-  if (m.pride >= HEART.proud) return `${name} relève la tête, fier${e}, et ne baisse pas les yeux.`;
+  if (m.pride >= HEART.proud) return `${name} relève la tête, ${e ? 'fière' : 'fier'}, et ne baisse pas les yeux.`;
   return '';
 }

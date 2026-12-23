@@ -149,7 +149,8 @@ function footwork(s, m, i, fam) {
 // Chaque image (anim_sim.stepSimAnim).
 export function stepFight(ctx, s, dt) {
   S.t += dt;
-  for (let k = Q.length - 1; k >= 0; k--) if ((Q[k].t -= dt) <= 0) { const q = Q[k]; Q.splice(k, 1); q.fn(); }
+  let due = null; for (let k = 0; k < Q.length; k++) if ((Q[k].t -= dt) <= 0) (due || (due = [])).push(Q.splice(k--, 1)[0]);
+  if (due) for (const q of due.sort((a, b) => a.t - b.t)) q.fn(); // dans l'ordre où cela arrive : le sursaut du coup, puis la mort (à l'envers, une bête tuée se relevait)
   if (LG.size) stepLunge(dt);
   stepStagger(dt); stepHitBody(dt); stepTire(ctx, s, dt);
   if (!s.combat) return; const fw = (S.g -= dt) <= 0; if (fw) S.g = FIGHTFX.every;

@@ -16,6 +16,7 @@ import { stepRidersDay } from './riders.js';
 import { sigOf, viewOf, seenSig } from './wanted.js';
 import { pensIn } from './scribes.js';
 import { inParty } from './relations.js';
+import { SPECIES } from './memo.js'; import { beastKind } from './herd.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, KEYS = Object.keys(DEEDS);
 export const SEVERE = /^(plague|murder|fire|arson|riot|mutiny|kidnap|bandits|tax_revolt|famine|witch_hunt|exode|ville_fantôme|wolves|fever)$/;
@@ -59,7 +60,7 @@ function deathBorn(s, e) { // un habitant tué : par une bête, un brigand, un m
   if (e.cause === 'needs') return 0;
   const by = e.by ?? -1; if (by >= 0 && inParty(s, by)) return 0;
   const k = getNpc(s, by >= 0 ? by : e.idx, {}), how = e.cause === 'ghost' ? 2 : by >= 0 && k.bitFlags & FL.BEAST || e.cause === 'wild' ? 0 : by >= 0 && k.bitFlags & FL.HOSTILE ? 1 : e.off ? (e.cause === 'band' || e.cause === 'gang' ? 1 : 0) : 3;
-  const t = bornAt(s, 'death', v.gridX, v.gridY, { lv: how === 0 ? 1 : 2, a: [e.idx, how, by >= 0 ? (k.bitFlags & FL.BEAST ? k.beastVar & 3 : by) : -1, x.town >= 0 ? x.town : -1], wit: e.off ? false : undefined, skip: by });
+  const t = bornAt(s, 'death', v.gridX, v.gridY, { lv: how === 0 ? 1 : 2, a: [e.idx, how, by >= 0 ? (k.bitFlags & FL.BEAST ? SPECIES.indexOf(beastKind(k, s.ext[by])) : by) : -1, x.town >= 0 ? x.town : -1], wit: e.off ? false : undefined, skip: by });
   return t ? 1 : 0;
 }
 

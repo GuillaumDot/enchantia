@@ -21,11 +21,11 @@ import { ask } from './wr_links.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const PEN = Object.freeze({ clerk: 'clerc du fisc', scribe: 'écrivain public', copyist: 'copiste du temple', chronicler: 'chroniqueur', herbalist: 'herboriste',
-  merchant: 'marchand', hunter: 'chasseur', guard: 'sergent du guet', explorer: 'cartographe' });
-const PEN_F = { scribe: 'écrivaine publique', chronicler: 'chroniqueuse', merchant: 'marchande', hunter: 'chasseuse' }; // au féminin, quand il change
+  merchant: 'marchand', hunter: 'chasseur', guard: 'sergent du guet', explorer: 'éclaireur', mapper: 'cartographe' });
+const PEN_F = { scribe: 'écrivaine publique', chronicler: 'chroniqueuse', merchant: 'marchande', hunter: 'chasseuse', explorer: 'éclaireuse' }; // au féminin, quand il change
 const penFr = (s, i, k) => (PEN_F[k] && deriveNpcLook.sexOf(getNpc(s, i, N), s.ext[i]) === 1 ? PEN_F[k] : PEN[k]);
 const SEAT = 0, TAX = [0, 5, 9, 12, 16], LEDGER = [0, 1, 2, 4, 5, 8], STOCK = { paper: 6, charcoal: 4, leather: 2 };
-const BOOKISH = { clerk: 1, scribe: 1, copyist: 1, chronicler: 1, explorer: 1 };
+const BOOKISH = { clerk: 1, scribe: 1, copyist: 1, chronicler: 1, explorer: 1, mapper: 1 };
 const alive = (s, i) => i >= 0 && i < s.npcCount && !!(getNpc(s, i, N).bitFlags & FL.ALIVE);
 
 // Qui tient la plume, et pour quoi (cache du jour) : index -> clé de PEN.
@@ -35,7 +35,8 @@ function roles(s) {
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e || i === s.playerIdx || e.follow) continue;
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.BEAST || (n.ageLife & 7) < 3) continue;
-    if (e.av) { m.set(i, 'explorer'); continue; } // aventurier qui dresse les cartes (explorers.js)
+    if (e.av) { m.set(i, 'explorer'); continue; } // aventurier qui voit du pays (explorers.js)
+    if (e.mp) { m.set(i, 'mapper'); continue; } // cartographe d'un bourg : ses cartes se vendent à l'atelier (mapper.js, map_talk.js)
     const role = npcRole(n, e), L = literacy(s, i);
     if (role === 'hunter' && L >= 1 && (e.grp == null || e.lead === -1)) { m.set(i, 'hunter'); continue; } // chasseur du bourg, chef d'un camp
     if (e.town === undefined || e.site !== undefined || n.bitFlags & FL.HOSTILE) continue;
@@ -108,7 +109,7 @@ export function obtainDoc(s, i, k, to, how = 'buy') {
   const e = s.ext[i], need = KINDS[k].need, p = penOf(s, i);
   if (how !== 'take') { for (const m in need) if ((e.inv[m] | 0) < need[m]) return { ok: false, why: 'materials', need: m }; for (const m in need) e.inv[m] -= need[m]; }
   else e.wrl = s.day + 3; // ses écrits pris, il lui faut trois jours pour les refaire
-  const r = writeDoc(s, k, i, d.f, { t: d.t, r: p.fr + (d.t >= 0 ? ' ' + aP(d.t) : ''), v: d.v, q: d.q });
+  const r = writeDoc(s, k, i, d.f, { t: d.t, r: p.fr + (d.t >= 0 ? ' ' + aP(d.t) : ''), v: d.v, q: d.q, g: d.g });
   if (!r) return { ok: false, why: 'full' };
   if (d.v) r.v = d.v;
   return { ok: true, key: giveDoc(s, r, to), r, price: d.price };

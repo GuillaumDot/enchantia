@@ -35,8 +35,8 @@ export function surfUniform(mesh, name, path) { // (matière, axe du fil = plus 
 }
 
 export const SURFACE = Object.freeze({
-  pars: /* glsl */`uniform vec4 uSurf, uMkB, uMkC; varying vec4 vLP;\n`,
-  mk: Object.freeze({ uMkB: { value: new THREE.Vector4() }, uMkC: { value: new THREE.Vector4() } }), // sang d'une bête (gfx_wounds.js) ; zéro partout ailleurs
+  pars: /* glsl */`uniform vec4 uSurf, uMkB, uMkC, uMkT; varying vec4 vLP;\n`,
+  mk: Object.freeze({ uMkB: { value: new THREE.Vector4() }, uMkC: { value: new THREE.Vector4() }, uMkT: { value: new THREE.Vector4(0, 0, 0, 0) } }), // sang d'une bête (gfx_wounds.js), robe d'une bête légendaire (uMkT : couleur, part) ; zéro partout ailleurs
   // Après project_vertex (V_WORLD) : position de repos en mètres dans le repère de l'objet ; w = teinte propre à l'objet (variété entre voisins).
   vert: /* glsl */`
 #ifdef USE_INSTANCING
@@ -66,6 +66,7 @@ if (uDetail > .5) {
   else if (s_k == 9) s_ro = .14; else if (s_k == 10) s_ro = .58;
   else diffuseColor.rgb *= .88 + .24 * vn2(vLP.xz * 9. + vLP.y * 7.) * s_mid;
 }
+if (uMkT.w > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, uMkT.rgb * (.18 + .82 * smoothstep(0., .16, dot(diffuseColor.rgb, vec3(.3, .55, .15)))), uMkT.w);
 float s_bw = 0.;
 if (abs(uMkB.x) + uMkB.y > 0. && s_k != 9 && s_k != 2) { // sang sur la bête (gfx_wounds.js) : un flanc (côté = signe), le museau ; coulures vers le bas
   vec3 s_d = vLP.xyz - uMkC.xyz; float s_L = uMkC.w, s_g = uMkB.w > 1.5 ? 1. : .72, s_bn = vn2(vLP.xy * 19. + vLP.z * 13.) - .5, s_fl = abs(uMkB.x);

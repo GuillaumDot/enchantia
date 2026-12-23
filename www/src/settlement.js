@@ -27,6 +27,7 @@ import { fillGardens } from './garden_fill.js';
 import { groves } from './settle_grove.js';
 import { pathFrom } from './settle_path.js';
 import { trail } from './settle_trail.js';
+import { widenRoads } from './road_width.js';
 export const TC = T0;
 const DEFS = [ // x, y : emplacement de principe (le site réel est cherché autour) ; r en cases (1 case = 2 m) ; need : ce que le lieu attend du pays ; o = écarts au gabarit KIND
   { key: 'brumeval', name: 'Brumeval', kind: 'city', x: 58, y: 50, r: 24, need: { river: 1, meadow: 1 }, locs: ['market', 'temple', 'tavern', 'smithy', 'barracks', 'prison', 'bathhouse'], feat: ['orchard', 'pasture', 'pond'] },
@@ -122,11 +123,13 @@ for (const t of SETTLEMENTS) if (t.plan) posterns(t); // sentier qui traverse l'
 useLots(SETTLEMENTS); // aucun bâtiment vide : logis des foyers, et pour les autres grenier, entrepôts, ateliers, granges (town_use.js)
 layHalls.castle = growCastle;
 layHalls(SETTLEMENTS, SITES, (x, y) => townWet(x, y) === 1 || (cellAt(x, y) <= T0.CLEAR && probe(x, y).wet > 0)); // les grandes salles : taverne, temple, chapelle, donjon, auberge-relais (settle_halls.js)
+useLots.cloth(SETTLEMENTS); // tailleur, tisserand, teinturier : les premiers ateliers que les salles ont laissés
 gardens(SETTLEMENTS); // jardins clos des maisons : enclos, portillon, sentier jusqu'à la rue (settle_garden.js), tracés avant l'ajustement des clôtures
 fitFences([...SETTLEMENTS, ...SITES], townWet); // clôtures et murets ajustés : poteaux sur chaque coin, ouverts où passe un chemin, jamais dans l'eau (fence_line.js)
 groves(SETTLEMENTS); // bosquets et arbres de village, une fois chemins et clôtures posés (settle_grove.js)
 fillGardens(SETTLEMENTS); // contenu des cours et jardins selon l'usage du bâtiment (garden_fill.js)
 for (const t of SETTLEMENTS) if (t.walls.length) fitWall(t); // la muraille ferme les cases où on la voit, et elles seules (settle_wall.js)
+widenRoads(ROADS, SETTLEMENTS, SITES, townWet); // routes et sentiers à la largeur des attelages, là où rien n'est posé (road_width.js)
 
 export const LOC_POS = {}; // clé de lieu -> case devant la porte (accessible), lue par data_world LOCATIONS
 for (const t of SETTLEMENTS) {

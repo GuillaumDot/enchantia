@@ -6,6 +6,7 @@
 import { TOUCH } from './anim_touch.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 import { REAL, loadAll } from './audio_files.js';
+import { voiceIdOf } from './voice_id.js';
 
 // marque -> [clé, volume, hauteur, écart de hauteur, attente mini sur le même corps en s] ; '@step' : un pas selon le sol
 export const MARKS = Object.freeze({
@@ -15,7 +16,7 @@ export const MARKS = Object.freeze({
   step: ['@step', 0.7, 1, 0, 0.2], scuff: ['@step', 0.55, 1.15, 0.05, 0.15], land: ['@step', 0.9, 0.95, 0.05, 0.2],
   whoosh: ['fol_whoosh', 0.5, 1, 0.1, 0.3], whoosh_s: ['fol_whoosh', 0.4, 1.2, 0.1, 0.3], whoosh_f: ['fol_whoosh', 0.45, 0.75, 0.05, 1],
   plop: ['fol_water', 0.3, 1.5, 0.1, 1], pot: ['fol_pot', 0.3, 1.1, 0.1, 0.4], dough: ['syn_surf_soft', 0.3, 0.8, 0.08, 0.5],
-  squirt: ['syn_mat_liquid', 0.3, 1.5, 0.1, 0.3], poke: ['fol_knock', 0.25, 1.3, 0.1, 1], snore: ['syn_snore', 0.45, 1, 0.05, 3],
+  squirt: ['syn_mat_liquid', 0.3, 1.5, 0.1, 0.3], poke: ['fol_knock', 0.25, 1.3, 0.1, 1],
   drag: ['fol_dig', 0.35, 0.7, 0.08, 0.8], click: ['syn_lock', 0.25, 1.5, 0.1, 0.2], grip: ['syn_surf_hard', 0.3, 1.2, 0.1, 0.3],
   // instants de contact déjà posés par les clips (PR 83, PR 106)
   bite: ['syn_chew', 0.45, 1, 0.1, 0.8], sip: ['syn_drink', 0.4, 1, 0.08, 1], brush: ['syn_sweep', 0.4, 1, 0.1, 0.3],
@@ -43,7 +44,7 @@ export const VOCAL = Object.freeze({ v_cheer: ['yes', 'call'], v_laugh: ['laugh'
   v_think: ['think', 'murmur'], v_cough: ['cough', 'talk'], v_ask: ['ask', 'talk'], v_pray: ['', 'whisper'], v_sad: ['sad', 'murmur'],
   v_taunt: ['laugh', 'call'], v_ouch: ['ouch', 'talk'], v_moan: ['ouch', 'murmur'], v_fear: ['fear', 'talk'], v_retch: ['grunt', 'talk'],
   v_grunt: ['grunt', 'murmur'], v_angry: ['angry', 'call'], v_shh: ['shh', 'whisper'], v_hum: ['hum', 'murmur'], v_gasp: ['gasp', 'talk'],
-  v_whisper: ['', 'whisper'], cry: ['call', 'call'], halt: ['halt', 'shout'] });
+  v_whisper: ['', 'whisper'], snore: ['snore', 'murmur'], cry: ['call', 'call'], halt: ['halt', 'shout'] });
 // Le combat sonne déjà ses coups (fx_router, audio_events), le ramassage et l'usage leurs objets (audio_acts) : ces instants restent muets ici.
 const QUIET = /^(hit|grab|use|look)$/, HERO_UI = /^(draw|sheathe|cloth)$/; // le héros entend déjà s'équiper par l'interface
 
@@ -86,6 +87,7 @@ export function wireClipSounds(app, A, P, step) {
     if (!near(m)) return;
     if (!pre) { pre = true; for (const k in REAL) if (k.startsWith('fol_')) loadAll(A, k, REAL[k]); } // pas de synthèse de repli : on charge d'avance
     const u = m.userData, s = app.state, idx = (u.entityId | 0) - 1, hero = idx === s.playerIdx;
+    if (name === 'snore') { if (!voiceIdOf.snores(u.entityId)) return; u.folT = now(); } // audio_life ne ronfle pas par-dessus
     const v = clipVoice(name, clip);
     if (v) { if (!wait(m, name, 4) && P.say) P.say(idx, v[0] || 'x'.repeat(16 + (idx % 9)) + '.', v[1], v[1] === 'whisper' ? { whisper: true } : undefined); return; }
     const d = clipSound(name, clip, hero); if (!d || wait(m, name, d[4])) return;

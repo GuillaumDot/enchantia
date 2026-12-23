@@ -10,14 +10,15 @@ import { openDens, bestRange, densOf, beside, grass, HABITAT } from './habitat.j
 import { relocate } from './cause_acts.js';
 import { pastureAt, PASTURE } from './pasture.js';
 import { WATER, wetFor, livable, thirstOf, waterOf, DRINKS } from './wild_water.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 const O = {};
 // span : portée d'une recherche ; bare : pré ras qui fait partir la harde, fresh : ce que la nouvelle pâture peut avoir été broutée ;
 // rest : jours avant de reprendre son train de vie ; rim : gîte au pied des pierres (chamois, lynx).
-export const HOME = Object.freeze({ span: 110, bare: PASTURE.BARE, fresh: 30, rest: 3, rim: Object.freeze({ chamois: 1, lynx: 1 }) });
+export const HOME = Object.freeze({ span: 110, bare: PASTURE.BARE, fresh: 30, rest: 3, rim: Object.freeze({ chamois: 1, lynx: 1, ...Object.fromEntries(FAUNA_KINDS.filter((k) => FAUNA[k].nest && FAUNA[k].nest.rim).map((k) => [k, 1])) }) });
 const SNOW = [BIOME.ALPINE, BIOME.HIGHLAND], BASE = { herd: 'graze', pack: 'hunt', bear: 'forage', fox: 'hunt', lynx: 'hunt' }, WHY = ['water', 'fresh', 'low', 'up'];
 const high = (s, x, y) => SNOW.includes(sampleBiome(s.seed, x, y, O).b);
-const grazer = (sp) => sp === 'stag' || sp === 'chamois' || sp === 'roe';
+const grazer = (sp) => sp === 'stag' || !!(FAUNA[sp] && FAUNA[sp].cause === 'herd');
 
 // Les bêtes ne s'établissent que là où elles boivent (les gens, les monstres et les goules ont leurs propres raisons).
 openDens.ok = (s, sp, x, y) => !DRINKS[sp] || wetFor(s, sp, x, y);

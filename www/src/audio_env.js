@@ -21,7 +21,7 @@ export function envAt(grid, x, y, out = {}) {
   }
   const here = getCell(grid, x, y), bi = grid.seed !== undefined ? sampleBiome(grid.seed, x, y, B).b : 0;
   out.trees = trees; out.water = water; out.walls = walls; out.rooms = rooms; out.paved = paved; out.rough = hi - lo; out.inside = inside(here); out.biome = bi;
-  out.env = out.inside ? (rooms > 40 ? 'hall' : 'room')
+  out.env = out.inside ? (rooms > 40 || x < -1024 ? 'hall' : 'room') // une galerie résonne comme une grande salle
     : paved > 30 || (walls > 26 && paved + road > 8) ? 'town' // place dallée, ou rues bordées de maisons
     : walls > 18 ? 'ruin'
     : trees > 30 ? 'forest'

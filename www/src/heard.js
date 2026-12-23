@@ -16,9 +16,9 @@ export const HEARD = Object.freeze({ far: 24, edge: [0.85, 1.15], out: [0.15, 14
   mix: Object.freeze({ open: [20000, 1], sleep: [500, 0.35], drunk: [3200, 0.85] }) });
 const FL = MATH_CAPS.FLAGS, NP = {}, MIX = [20000, 1];
 
-const HIDE = /^(ui_|mus_|amb_|nat_|quest_|sleep|forge$|coin$|syn_(dawn|mat_coin|equip_cloth|pickup))/;
-const DANGER = /^(hit|crit|clash|parry|miss$|block_shield|arrow_impact|bow_|spell_|grisou|trap|wood_shatter|syn_(gash|swing|wail|thud|crack|sting)|npc_[fm]_(pain|alert)|vo_(alarm|halt|fear|ouch)_|beast_(wolf|bear|boar|hound|wyrm))/;
-const VOICE = /^(vo_|npc_|syn_babble|chat)/;
+const HIDE = /^(ui_|mus_|amb_(?!wolf_howl)|nat_|quest_|sleep|forge$|coin$|syn_(dawn|mat_coin|equip_cloth|pickup))/;
+const DANGER = /^(hit|crit|clash|parry|miss$|block_shield|arrow_impact|bow_|spell_|grisou|trap|wood_shatter|syn_(gash|swing|wail|thud|crack|sting)|vo_(fear|pain|oldpain|attack|death)_|beast_(wolf|bear|boar|hound|wyrm|lynx|ghoul|eel)|beast_[a-z]+_attack|amb_wolf_howl)/;
+const VOICE = /^(vo_|vp_|chat)/;
 
 // Famille d'un son d'après sa clé (variante '@1.4' comprise) : -1 rien à montrer, 0 pas/geste, 1 danger, 2 voix.
 export function heardKind(key) {

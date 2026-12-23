@@ -5,14 +5,15 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { bodyKg } from './heft.js';
 import { gaitOf } from './gait.js';
+import { beastGait } from './beast_step.js';
 import { bodyKOf } from './body_k.js';
 import './gait_mods.js'; // la marche qui montre la charge, la boiterie, la fatigue (lit u.bodyK)
 
 const FL = MATH_CAPS.FLAGS, N = {}, EVERY = 1.5;
 
 function feed(s, i, m) { // une démarche, refaite sur place (objet gardé par le mesh)
-  const u = m.userData; if (u.beast || !u.rig) return;
-  const n = getNpc(s, i, N), e = s.ext[i], L = u.look || {}, hurt = (n.injuryFlags & 12) || n.hp < n.maxHp * 0.35 ? 1 : 0;
+  const u = m.userData; if (!u.rig) return; const n = getNpc(s, i, N), e = s.ext[i]; if (u.beast) { u.gait = beastGait(bodyKg(n, e), u.gait || {}); return; } // une bête : l'élan et le virage de sa masse
+  const L = u.look || {}, hurt = (n.injuryFlags & 12) || n.hp < n.maxHp * 0.35 ? 1 : 0;
   u.gait = gaitOf(bodyKg(n, e), (n.carryGrams | 0) / 1000, Math.min(3, L.armor | 0), L.old | 0, hurt, (n.entityId | 0) * 2654435761, !!(n.bitFlags & FL.PLAYER), u.gait || {});
   const K = u.bodyK = bodyKOf(n, e, u.bodyK || {}); u.strideMul = 1 - 0.25 * Math.max(0, K.load - 0.2) / 0.8 * (L.age === 1 ? 1.4 : 1); // profil du corps (gait_mods.js) ; chargé : pas plus courts, aussi au LOD1 (anim_flow)
 }

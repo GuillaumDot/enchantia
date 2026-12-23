@@ -122,6 +122,6 @@ function line(s, i, m) { return LINE[m.k] || (line.prev ? line.prev(s, i, m) : '
 export function installWaterGoals(s) {
   if (!chooseGoal.more.includes(chore)) chooseGoal.more.push(chore, thirst, tend);
   runStep.more.well = well; runStep.more.pour = pour;
-  if (mindLine.more !== line && line.prev === undefined) { line.prev = mindLine.more; mindLine.more = line; }
+  mindLine.chain(line);
   return s;
 }

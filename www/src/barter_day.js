@@ -12,13 +12,14 @@ import { tradeOf } from './livelihood.js';
 import { useItem } from './inventory.js';
 import { homeOf } from './water_home.js';
 import { pantryOf, MARKET } from './market_trip.js';
-import { shareOf, wantsOf, worth, trader, isFood, FUEL, TOOL } from './barter_need.js';
+import { TX } from './textile_jobs.js';
+import { shareOf, spareOf, wantsOf, worth, trader, isFood, FUEL, TOOL } from './barter_need.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 // every : une part tous les N jours (1 : chaque nuit) ; cut : prix de gros ; tools : outils que le bourg garde ; purse : cuivres gardés ; spare : unités laissées
 export const PART = Object.freeze({ every: 1, cut: 0.65, tools: 3, purse: 4, spare: 1, wake: 6, dusk: 20 });
 const MAKE = { fisher: [['fish', 2]], hunter: [['meat', 2], ['hide', 1]], farmer: [['milk', 2], ['cheese', 2], ['honey', 1]], peasant: [['bread', 2], ['berries', 2], ['herb', 1], ['mushroom', 2]],
-  logger: [['log', 3], ['plank', 2], ['branch', 4]], miner: [['ore_coal', 2]], herbalist: [['herb', 2]], innkeeper: [['ale', 3]], miller: [['bread', 3]], groom: [['wool', 2], ['cheese', 2]], home: [['cheese', 1], ['bread', 2]] };
+  logger: [['log', 3], ['plank', 2], ['branch', 4]], miner: [['ore_coal', 2]], herbalist: [['herb', 2]], innkeeper: [['ale', 3]], miller: [['bread', 3]], groom: [['wool', 2], ['cheese', 2]], home: [['cheese', 1], ['bread', 2]], ...TX.make };
 const good = (k) => marketReport.item(k), unit = (k) => marketReport.units(k);
 const gross = (s, i, k, n) => Math.max(1, Math.round(worth(s, i, k) * n * PART.cut)); // prix de gros : ce que le bourg demande, ou rend
 
@@ -56,6 +57,9 @@ export function handOut(s) {
   }
   return c;
 }
+// Partie reprise en pleine journée : les parts du matin ne sont pas sauvegardées. Ce que chacun a de trop, de son ouvrage, en tient lieu : il
+// le vend, et le range le soir. Rend le nombre d'objets retrouvés.
+handOut.recall = (s) => { let c = 0; for (const L of folk(s).values()) for (const [i, tr] of L) if (MAKE[tr]) for (const [k, q] of spareOf(s, i)) if (MAKE[tr].some((x) => x[0] === k)) { shareOf.add(s, i, k, q); c += q; } return c; };
 
 function warm(s, H, k, n, id) { // le poêle : toute la maisonnée a chaud ; ce bois-là, le bourg n'a pas à le fournir
   for (const j of H.L) { const p = getNpc(s, j, N); if (p.cold > 20) setNpc(s, j, { cold: 20 }); }

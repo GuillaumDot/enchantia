@@ -86,7 +86,7 @@ export function openBoard(app, place) {
     if (!can) bt.disabled = true;
     bt.onclick = () => { const r = takeBounty(s, place, b.id); why.textContent = r.text; if (r.ok) { bt.disabled = true; bt.textContent = 'Pris'; hapticTap('medium'); playUi('syn_rustle', 0.6, 0.7); } };
   }
-  for (const d of B.decrees) { const e = sheet(U, '', k++); h('div', 'bd-t', e, B.lit ? 'Par ordre du roi' : '♔'); h('div', null, e, d.line); h('span', 'bd-seal', e, B.lit ? '♔ sceau royal' : '♔'); }
+  for (const d of B.decrees) { const e = sheet(U, '', k++); h('div', 'bd-t', e, B.lit ? d.ti || 'Par ordre du roi' : d.seal ? d.seal[0] : '♔'); h('div', null, e, d.line); h('span', 'bd-seal', e, B.lit ? d.seal || '♔ sceau royal' : d.seal ? d.seal[0] : '♔'); }
   for (const t of B.tales) { const e = sheet(U, '', k++); h('div', 'bd-t', e, B.lit ? (t.k === 'missing' ? 'Disparu' : t.k === 'ghost' ? 'Avis aux veilleurs' : t.lv >= 2 ? 'Prenez garde' : 'On raconte') : '✎'); h('div', null, e, t.line); }
   if (B.gazette) {
     const e = sheet(U, 'bd-gz', k++); h('div', 'bd-t', e, B.lit ? `La Gazette de la capitale — n° ${B.gazette.no}, jour ${B.gazette.d}` : '✒ ✒ ✒');

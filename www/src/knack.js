@@ -38,7 +38,7 @@ export const FAM = Object.freeze({
   pot: ['Cuisine', D.TERRE, 'aux fourneaux'], hammer: ['Marteau de forge', D.FORGE, 'au marteau'], pickaxe: ['Pioche', D.FORGE, 'à la pioche'],
   smelt: ['Fonte', D.FORGE, 'à la fonte'], bandage: ['Bandages', D.REMEDES, 'aux pansements'], mortar: ['Alambic', D.REMEDES, 'à l\'alambic'],
   knife: ['Couteau', D.TRAQUE, 'au couteau'], trap: ['Pièges', D.TRAQUE, 'aux pièges'], tame: ['Dressage', D.TRAQUE, 'au dressage'],
-  rite: ['Tracé des cercles', D.CERCLE, 'aux cercles'], haggle: ['Marchandage', -1, 'en affaires'] // marchandage : aucune discipline ne le plafonne
+  rite: ['Tracé des cercles', D.CERCLE, 'aux cercles'], haggle: ['Marchandage', -1, 'en affaires'], needle: ['Couture', -1, 'à l\'aiguille'] // marchandage : aucune discipline ne le plafonne
 });
 const FKEYS = Object.keys(FAM); // rang de chaque famille dans ext.knf (épreuves de génie, un bit chacune)
 const SIB = Object.freeze({ sword: ['greatsword', 'dagger'], greatsword: ['sword'], dagger: ['knife', 'sword'], knife: ['dagger'], axe: ['hatchet'], hatchet: ['axe'],
@@ -166,7 +166,7 @@ export function feedKnack(s, ev) {
     else if (t === 'throw' || t === 'lob') { knackUse(s, e.a, 'throw', P.throw); sty(s, e.a, 'throw', 3, 1); }
     else if (t === 'care' || (t === 'use' && /^(bandage|tourniquet)$/.test(e.key))) { // un pansement compte une fois, même raconté deux fois
       const a = t === 'care' ? e.a : e.idx, id = a + '@' + s.tick; if (a == null || M.care === id) continue; M.care = id; knackUse(s, a, 'bandage', P.care);
-    } else if (t === 'crafted') { const c = e.cat || '', n = P.craft * Math.min(5, Math.max(1, e.n | 0)), f = /^ingot_/.test(e.out || '') ? 'smelt' : /^(weapon|armor|material|tool)$/.test(c) ? 'hammer' : c === 'potion' ? 'mortar' : c === 'food' ? 'pot' : ''; if (f) knackUse(s, e.idx, f, n); }
+    } else if (t === 'crafted') { const c = e.cat || '', n = P.craft * Math.min(5, Math.max(1, e.n | 0)), f = /^ingot_/.test(e.out || '') ? 'smelt' : /^cl_/.test(e.out || '') ? 'needle' : /^(weapon|armor|material|tool)$/.test(c) ? 'hammer' : c === 'potion' ? 'mortar' : c === 'food' ? 'pot' : ''; if (f) knackUse(s, e.idx, f, n); }
     else if (t === 'ritual') knackUse(s, e.idx, 'rite', e.ok ? P.rite : P.rite >> 1);
     else if (t === 'trap' && e.by >= 0 && e.by !== e.idx) knackUse(s, e.by, 'trap', P.trap); // le piège a pris : la main du trappeur
     else if (t === 'tamed' && s.playerIdx >= 0) knackUse(s, e.by >= 0 ? e.by : s.playerIdx, 'tame', P.tamed);

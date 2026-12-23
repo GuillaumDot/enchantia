@@ -3,7 +3,7 @@
 // l'affiche) ; taleWords le met en mots. tagOf donne à chacun un nom qui le distingue : « Bandit 1 », « Bandit 2 », gardé jusqu'à la fin.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { foes, inParty, stillFighting } from './relations.js';
+import { foes, inParty, stillFighting } from './relations.js'; import { hunt } from './pursuit.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const row = (T, i) => T.by[i] || (T.by[i] = { i, dealt: 0, taken: 0, fell: 0, care: 0, down: false });
@@ -29,7 +29,7 @@ export function feedTale(T, s, ev) {
     look(T, s);
   }
   if (end < 0) return null;
-  const r = end > 0 && T.cb ? sum(T, s, end) : null; T.by = null;
+  const r = T.cb && (end > 0 || (T.cb.out && T.cb.out.has(s.playerIdx))) ? sum(T, s, end) : null; T.by = null; // céder dès le premier tour se dit aussi
   return r;
 }
 
@@ -42,12 +42,15 @@ function sum(T, s, rounds) {
   }
   rows.sort((a, b) => (b.i === s.playerIdx) - (a.i === s.playerIdx) || b.fell - a.fell || b.dealt - a.dealt || a.i - b.i);
   const me = rows.find((r) => r.i === s.playerIdx);
-  return { k: me && me.dead ? 'lost' : up ? 'broke' : fell || cold ? 'won' : gave ? 'gave' : 'fled', rounds, fell, fled, gave, cold, up, blood: T.blood, rows };
+  const ceded = !!(T.cb.out && T.cb.out.has(s.playerIdx)), after = hunt.on(s, s.playerIdx); // il a cédé ; combien le laissent filer pour mieux le chasser (surrender.js)
+  return { k: me && me.dead ? 'lost' : ceded ? 'ceded' : up ? 'broke' : fell || cold ? 'won' : gave ? 'gave' : 'fled', rounds, fell, fled, gave, cold, up, after, blood: T.blood, rows };
 }
 
-const TITLE = { won: 'Victoire', lost: 'Défaite', broke: 'Combat rompu', gave: 'Ils se rendent', fled: 'Ils ont fui' };
+const TITLE = { ceded: 'Vous avez cédé', won: 'Victoire', lost: 'Défaite', broke: 'Combat rompu', gave: 'Ils se rendent', fled: 'Ils ont fui' };
 export function taleWords(r) {
   const L = [r.fell && `${r.fell} à terre`, r.cold && `${r.cold} assommé${r.cold > 1 ? 's' : ''}`, r.fled && `${r.fled} en fuite`, r.gave && `${r.gave} rendu${r.gave > 1 ? 's' : ''}`, r.up && `${r.up} encore debout`].filter(Boolean);
+  if (r.k === 'ceded') return { title: TITLE.ceded, sub: r.after ? 'On vous laisse filer pour mieux vous chasser : courez !' : 'On vous laisse partir' };
+  if (r.k === 'broke' && r.after) return { title: TITLE.broke, sub: `${r.after > 1 ? 'Ils se lancent' : 'On se lance'} à votre poursuite : courez !` };
   return { title: TITLE[r.k], sub: `${L.join(' · ')}${L.length ? ' · ' : ''}${r.rounds} tour${r.rounds > 1 ? 's' : ''}` };
 }
 

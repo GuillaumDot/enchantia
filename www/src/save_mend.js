@@ -1,6 +1,7 @@
 // www/src/save_mend.js — Reprise d'une vieille partie (pur, 0 DOM/Three/aléa). Ce que les versions 22.3 à 22.5 ont écrit dans la sauvegarde et
 // que le jeu ne lit plus : parcelles semées pour rien, pans de mur autour des bourgs, artisans envoyés travailler devant un chantier disparu,
 // héros resté « allongé », maison d'une seule case ; et la place prise par les grandes salles. Appelé une fois par partie chargée (sim_core.installSim) ; sans effet sur une partie neuve.
+import { stepTextileDay } from './textile_day.js';
 import { MATH_CAPS } from './data_world.js';
 import { createWorldState, getNpc, setNpc } from './state.js';
 import { getCell, setCell } from './grid.js';
@@ -39,7 +40,7 @@ function mendHouses(s) {
 function mendPosts(s, cells) {
   const L = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.wf && cells.has(Math.round(e.wf[0]) + ',' + Math.round(e.wf[1]))) L.push(i); }
   if (!L.length) return 0;
-  const f = createWorldState(s.seed); installCollide(f, getCell); getCell.sparse(f.grid, true); startLife(f, { name: '' }); populateTowns(f);
+  const f = createWorldState(s.seed); installCollide(f, getCell); getCell.sparse(f.grid, true); startLife(f, { name: '' }); populateTowns(f); if (s.ext.some((e) => e && e.tx)) stepTextileDay.first(f); // ses ateliers d'étoffe aussi
   for (const i of L) {
     const e = s.ext[i], o = f.ext[i], same = o && o.work && String(o.house) === String(e.house) && o.fam === e.fam;
     if (same) { e.work = [...o.work]; if (o.wf) e.wf = [...o.wf]; else delete e.wf; } else { delete e.work; delete e.wf; }

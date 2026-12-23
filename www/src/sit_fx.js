@@ -5,7 +5,7 @@
 // État du corps : u.sitS (sit_down.js, plus act : l'activité, held : le siège posé dans u.seat), u.sitD (découvert déjà assis : posé sans passage).
 import { MATH_CAPS } from './data_world.js';
 import { SIT, sitStep, sitClip } from './sit_down.js';
-import { groundSmooth } from './loco.js';
+import { groundSmooth, stepLocomotion } from './loco.js';
 import { bodyRadius } from './body_col.js';
 import { playAction } from './anim3d.js';
 import { flowPlay } from './anim_flow.js';
@@ -60,7 +60,7 @@ function standAt(ctx, m, S) {
 const blink = (G, S) => G.sitN - (S.vis | 0) < BLINK, ground = (ctx, R, y) => (ctx.hmap ? groundSmooth(ctx.hmap, R.fx, R.fz) : y);
 
 function step(ctx, s, G, m, S, want, dt) {
-  const u = m.userData, p = m.position, mv = u.mv || (u.mv = { vx: 0, vz: 0, yaw: m.rotation.y, lean: 0, bank: 0 }), R = S.R;
+  const u = m.userData, p = m.position, mv = stepLocomotion.mv(m), R = S.R;
   B.x = p.x; B.y = p.y; B.z = p.z; B.yaw = m.rotation.y; B.spd = u.spd || 0; B.gy = S.A && !ctx.hmap ? S.gy : ground(ctx, S.ph === 'out' && S.A ? { fx: S.A.x, fz: S.A.z } : R, p.y); if (S.ph === 'go') S.gy = p.y;
   const ph = sitStep(S, want, B, dt); if (m.visible) S.vis = G.sitN;
   if (!ph) { drop(G, m); return 0; }

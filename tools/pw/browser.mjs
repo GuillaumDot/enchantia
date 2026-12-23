@@ -7,7 +7,7 @@
 import fs from 'fs';
 import path from 'path';
 import { ROOT, testLists } from '../lib/repo.mjs';
-import { launch, serve, openGame, sleep } from './lib.mjs';
+import { launch, serve, openGame, sleep, tp, hour } from './lib.mjs';
 
 const argv = process.argv.slice(2), root = argv.includes('--root') ? argv[argv.indexOf('--root') + 1] : ROOT, only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : null;
 const HEAD = 'async function test(name, fn) {', filtered = () => ({ body: fs.readFileSync(path.join(root, 'www', 'test.html'), 'utf8').replace(HEAD, `${HEAD} if (!new RegExp(${JSON.stringify(only)}, 'i').test(name)) return;`) });
@@ -31,12 +31,16 @@ if (!only) {
   const r = await g.page.evaluate(() => window.__RESULTS__); await g.close();
   say(r.ok === r.total, `test.html dans Chromium : ${r.ok}/${r.total}` + (r.ok === r.total ? '' : '\n   ' + r.lines.filter((l) => l.startsWith('❌')).join('\n   ')));
 }
-// 3. Une partie : lancement, 10 s de jeu, les 4 fenêtres, aucune erreur de page.
+// 3. Une partie : lancement, 10 s de jeu, les 4 fenêtres, un bourg en plein jour ; aucune erreur de page, aucun os de coordonnée invalide
+// (un NaN dans la marche ne lève rien : le corps perd ses jambes ; seule la foule d'un bourg le montre).
 if (!argv.includes('--no-game') && !only) {
   const g = await openGame({ root, w: 844, h: 390 });
   await sleep(10000);
   for (const k of ['character', 'map', 'kin', 'sys']) { await g.page.evaluate((k) => import('./src/ui_menus.js').then((m) => m.openWindow(window.__app, k)), k); await sleep(1200); await g.page.keyboard.press('Escape'); }
-  await sleep(2000); await g.close();
+  await tp(g.page, 40, 52); await hour(g.page, 10, 60); await sleep(12000);
+  const L = await g.page.evaluate(async () => { const bad = {}; let n = 0; for (let k = 0; k < 12; k++) { n = 0; for (const [id, m] of window.__app.ctx.entityMeshes) m.traverse((o) => { if (!o.isBone) return; n++; if (!Number.isFinite(o.quaternion.x + o.position.x + o.position.y + o.position.z)) bad[id] = o.name; }); await new Promise((r) => setTimeout(r, 400)); } return { n, bad: Object.entries(bad) }; });
+  say(L.n > 100 && !L.bad.length, L.bad.length ? `os invalides (NaN) chez ${L.bad.length} êtres : ${L.bad.slice(0, 5).map((q) => q.join(' ')).join(', ')}` : `bourg en plein jour : ${L.n} os affichés, tous valides`);
+  await sleep(500); await g.close();
   say(!g.errors.length, g.errors.length ? 'erreurs en jeu :\n   ' + g.errors.join('\n   ') : 'partie lancée, 4 fenêtres ouvertes, aucune erreur');
 }
 process.exit(bad ? 1 : 0);
