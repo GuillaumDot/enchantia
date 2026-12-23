@@ -50,7 +50,7 @@ export function stepIntro(app, dt) { // par image, création ou reprise ouverte
   k.t += dt; app.state.graceT = app.state.tick + REST.grace;
   if (c && k.mode === 'new') frameAt(c, k.eye, INTRO.room, dt);
   else if (c && !k.hold) {
-    k.n = (k.n | 0) + 1; if (k.n > 2 && k.t < INTRO.settle && k.t >= (k.next || 0)) { k.next = k.t + 0.7; lookAt(app, k, c); }
+    k.n = (k.n | 0) + 1; if (k.n > 2 && k.t < INTRO.settle && k.t >= (k.next || 0)) { lookAt(app, k, c); k.next = k.t + (k.aim.seen < 1 ? 4 : 0.7); } // au milieu des fourrés, tout le tour est essayé (20 à 100 ms) : rarement
     if (k.view) { const e = 1 - Math.exp(-1.2 * dt); k.view.yaw += (k.aim.yaw - k.view.yaw) * e; k.view.pitch += (k.aim.pitch - k.view.pitch) * e; c.pitchT = k.view.pitch; c.yawT = k.view.yaw + SWAY * Math.sin(k.t * INTRO.sway); }
     frameAt(c, k.at, INTRO.restRoom, dt); c.zoomT = INTRO.restZoom;
   }
