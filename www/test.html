@@ -13516,6 +13516,27 @@ await test('Écoute : le héros ne saisit qu\'une conversation à la fois, celle
   const sf = await src('said_fx'), nb = await src('npc_barks'), sc = await src('sim_core'); assert(/stepListen\(s\)/.test(sc) && /lendEar\(s/.test(sf) && /caught\(b\.s/.test(nb), 'branché : simulation, regard, bulles');
 });
 // <<< tests écoute
+
+// >>> tests sauvegarde
+await test('Sauvegarde : une partie d\'avant (LZW, ou en clair) se relit à l\'identique, et la graine reste lisible sans le jeu', async () => {
+  const SV = M.save, SC = await import(SRC + 'sim_core.js'), PK = await import(SRC + 'pack.js'), PF = M.pack_flate, B = await import(SRC + 'boot.js'), CL = await import(SRC + 'collide.js');
+  const s = createWorldState(globalThis.ENCHANTIA_SEED >>> 0 || 7); CL.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  for (let k = 0; k < 40; k++) s.grid.edits.set(((k * 977) << 8 | k) >>> 0, (0xf0000001 + k * 65537) >>> 0); s.ext[s.playerIdx].inv.wood = 321;
+  const now = (await SV.saveLocalTlv(s)).bytes, same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const blocks = (u) => { const dv = new DataView(u.buffer, u.byteOffset, u.length), o = new Map(); for (let p = 10; p < u.length - 4;) { const l = dv.getUint32(p + 1, true); o.set(u[p], u.slice(p + 5, p + 5 + l)); p += 5 + l; } return o; };
+  const at = blocks(now), plain = (t) => at.get(t) || PF.flateUnpack(at.get(t + 32)), rows = (u, w) => { const n = u.length / w, o = new Uint8Array(u.length); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) o[i * w + k] = u[k * n + i]; return o; };
+  const file = (list) => { const n = 14 + list.reduce((a, [, u]) => a + 5 + u.length, 0), o = new Uint8Array(n), dv = new DataView(o.buffer); o.set(now.subarray(0, 10)); let p = 10; for (const [t, u] of list) { o[p] = t; dv.setUint32(p + 1, u.length, true); o.set(u, p + 5); p += 5 + u.length; } dv.setUint32(p, SV.calcCrc32(o, p), true); return o; };
+  const rest = [1, 4, 21, 6, 5, 8].map((t) => [t, plain(t)]), eds = [3, rows(plain(12), 8)], v227 = file([...rest, eds, [10, PK.lzwPack(plain(11))], [9, PK.lzwPack(plain(7))]]), clear = file([...rest, eds, [2, rows(plain(11), 64)], [7, plain(7)]]); // blocs de la v22.7.0, puis d'avant toute compression
+  assert(now.length < v227.length * 0.72, 'plus d\'un quart de moins que la v22.7.0 : ' + now.length + ' / ' + v227.length);
+  const ref = await SV.loadLocalTlv(now), txt = SV.saveLocalTlv.text(now), h = SC.worldHash(s); assert(ref && SC.worldHash(ref) === h, 'relue');
+  for (const [name, u] of [['v22.7.0', v227], ['en clair', clear]]) {
+    const b = await SV.loadLocalTlv(u); assert(b && SC.worldHash(b) === h && b.npcCount === s.npcCount, name + ' : le même monde'); assert(same(new Uint8Array(b.npcBuf), new Uint8Array(ref.npcBuf)) && same(b.fog, ref.fog), name + ' : êtres et brouillard, octet pour octet');
+    assert(JSON.stringify([...b.grid.edits]) === JSON.stringify([...ref.grid.edits]) && b.grid.edits.size === s.grid.edits.size && b.ext[b.playerIdx].inv.wood === 321, name + ' : cases et sacs'); assert(JSON.stringify(b.ext) === JSON.stringify(ref.ext) && JSON.stringify(b.w) === JSON.stringify(ref.w), name + ' : vies et monde'); assert(SV.saveLocalTlv.text(u) === txt, name + ' : son JSON se lit (outils)');
+  }
+  for (const u of [now, v227, clear]) assert(B.bootSeed.of(u) && B.bootSeed.of(u).seed === s.seed, 'boot.js lit la graine dans l\'en-tête, avant de charger le jeu : le bloc META reste en clair');
+  for (let k = 11; k < now.length; k += 4001) { const u = now.slice(); u[k] ^= 4; assert(await SV.loadLocalTlv(u) === null, 'fichier abîmé : refusé, sans plantage'); } assert(await SV.loadLocalTlv(now.subarray(0, now.length >> 1)) === null, 'fichier coupé : refusé');
+});
+// <<< tests sauvegarde
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
