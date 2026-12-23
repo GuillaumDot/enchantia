@@ -158,16 +158,17 @@ export function attachGear(entityMesh, key) { // armes / boucliers aux sockets, 
 
 export function upgradeBeast(mesh, kind) { // .glb Grok à la place du mesh procédural (procédural conservé en repli)
   const key = 'beast_' + kind; if (!ASSET_MANIFEST[key]) return Promise.resolve(false);
-  return loadAsset(key).then((a) => {
-    const body = mesh.getObjectByName('Body'); if (!a || !body) return false;
-    const still = /^(chicken|wyrm|eel)$/.test(kind), q = still ? null : rigBeastGlb(a, kind); // .glb statique -> découpé et skinné (beast_quad.js) ; bipède / serpent : pilote rigide (beast_still.js)
-    for (const c of body.children) if (c.isMesh) c.visible = false; else if (/^Pivot_/.test(c.name)) { c.name = 'Proc' + c.name; c.visible = false; }
-    const g = q ? q.group : a; g.name = 'GlbBeast'; body.add(g); mesh.userData.piv = null; mesh.userData.parts = null;
-    if (still) mesh.userData.rig = stillDriver(patchSegWave(g, kind), kind);
-    if (q) { const old = mesh.userData.rig; mesh.userData.rig = q.driver; if (old) for (const k of ['act', 'actT', 'lie', 'sleep', 'graze', 'dead', 'side', 'ph', 'sd']) q.driver[k] = old[k]; } // reprend la pose du repli
-    return true;
-  });
+  return loadAsset(key).then((a) => upgradeBeast.mount(mesh, a, kind));
 }
+upgradeBeast.mount = (mesh, a, kind) => { // le modèle chargé prend la place du repli (à part : rejoué par les tests sans fichier)
+  const body = mesh.getObjectByName('Body'); if (!a || !body) return false;
+  const still = /^(chicken|wyrm|eel)$/.test(kind), q = still ? null : rigBeastGlb(a, kind); // .glb statique -> découpé et skinné (beast_quad.js) ; bipède / serpent : pilote rigide (beast_still.js)
+  for (const c of body.children) if (c.isMesh || /^Pivot_/.test(c.name)) { c.visible = false; c.traverse((o) => { if (/^(Mesh_|Pivot_)/.test(o.name)) o.name = 'Proc' + o.name; }); } // repli retiré : caché ET renommé, comme le repli humain ; resté 'Mesh_Head', le premier coup le rallumait (anim3d.applyDismembermentVisual : tête-cube sur la bête)
+  const g = q ? q.group : a; g.name = 'GlbBeast'; body.add(g); mesh.userData.piv = null; mesh.userData.parts = null;
+  if (still) mesh.userData.rig = stillDriver(patchSegWave(g, kind), kind);
+  if (q) { const old = mesh.userData.rig; mesh.userData.rig = q.driver; if (old) for (const k of ['act', 'actT', 'lie', 'sleep', 'graze', 'dead', 'side', 'ph', 'sd']) q.driver[k] = old[k]; } // reprend la pose du repli
+  return true;
+};
 
 export function spawnSetPiece(ctx, key, wx, wz, rotY = 0) { // décor/bâtiment posé sur le sol (Y = hauteur de case)
   const a = getAssetSync(key); if (!a) return null;
