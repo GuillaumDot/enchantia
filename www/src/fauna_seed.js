@@ -19,11 +19,11 @@ import { ghoulCall } from './fauna_ghoul.js';
 
 const O = {};
 // Niches au plus par espèce ; R : portée de la recherche autour du départ ; écarts entre gîtes ; d : distance au départ du héros ;
-// game : gibier (têtes) à 60 cases d'un gîte de lynx ; come : un jour sur `come`, une niche vide reçoit un arrivant ; graves : tombes à fouiller d'un charnier au départ (+ près d'un champ de stèles).
+// game : gibier (têtes) à 60 cases d'un gîte de lynx ; come : un jour sur `come`, une niche vide reçoit un arrivant ; graves : tombes à fouiller d'un charnier au départ (+ près d'un champ de stèles) ; tight : écart aux autres tanières pour une espèce qui manque au pays.
 // roe : cantons de bois ; roeApart : écart entre deux cantons ; roeR : portée de la recherche ; roeQuiet : calme d'un canton (cases).
 const NEST = FAUNA_KINDS.filter((k) => FAUNA[k].nest); // les espèces semées par leur fiche, dans l'ordre du catalogue
 export const NICHE = Object.freeze({ chamois: 7, lynx: 4, fox: 8, ghoul: 3, roe: 56, ...Object.fromEntries(NEST.map((k) => [k, FAUNA[k].nest.n])), R: 240, herd: 40, lynxApart: 60, roeApart: 17, roeR: 200, roeQuiet: 9, game: Object.freeze([60, 4]),
-  d: Object.freeze({ chamois: 30, lynx: 45, fox: 15, ghoul: 90, roe: 12 }), come: 4, graves: 12, stele: 18 });
+  d: Object.freeze({ chamois: 30, lynx: 45, fox: 15, ghoul: 90, roe: 12 }), come: 4, graves: 12, stele: 18, tight: 6 });
 const OLD = ['chamois', 'lynx', 'fox', 'ghoul', 'roe'], ORDER = [...OLD, ...NEST.filter((k) => !OLD.includes(k))], ST0 = { herd: 'graze', lynx: 'hunt', fox: 'hunt', ghoul: 'den' }; // le chevreuil en dernier : un lynx de plus viendra (faunaArrivals) s'il fait son gibier
 const bioOk = (s, k, x, y) => FAUNA[k].bio.includes(sampleBiome(s.seed, x, y, O).b);
 const far = (s, k, c) => Math.hypot(c.x - (s.start ? s.start.x : 0), c.y - (s.start ? s.start.y : 0)) >= NICHE.d[k];
@@ -65,8 +65,16 @@ export function niches(s, I, R, k, taken) {
   // goule : une ruine au calme, loin des vivants ; mieux encore près d'un champ de stèles ou de vieilles ruines (lieux-dits)
   const old = SITES.filter((t) => t.kind === 'graves' || t.kind === 'ruin');
   const kin = densOf(I, R, ['ghoul']); // loin d'un autre charnier ; une harde voisine ne l'écarte pas (elle fermait la seule ruine du pays)
-  return openDens(s, 'ghoul', sx, sy, NICHE.R, taken, 16).filter((c) => far(s, k, c) && quiet(c.x, c.y) >= 18 && !kin.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < 50))
-    .map((c) => { const st = old.find((t) => Math.hypot(t.x - c.x, t.y - c.y) < 70); return Object.assign(c, { stele: st ? st.key : '', v: (st ? 2 : 0) + quiet(c.x, c.y) / 40 }); }).sort(by);
+  const open = (rim) => openDens(s, 'ghoul', sx, sy, NICHE.R, taken, 16, rim).filter((c) => far(s, k, c) && quiet(c.x, c.y) >= 18 && !kin.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < 50));
+  let l = open(false); if (!l.length && !kin.length) l = open(2); // le cœur de presque toutes les ruines est bâti : le premier charnier du pays se creuse alors au pied des murs
+  return l.map((c) => { const st = old.find((t) => Math.hypot(t.x - c.x, t.y - c.y) < 70); return Object.assign(c, { stele: st ? st.key : '', v: (st ? 2 : 0) + quiet(c.x, c.y) / 40 }); }).sort(by);
+}
+
+// Où un groupe de l'espèce k peut venir : ses niches libres ; si elle manque au pays, serrée contre une autre tanière plutôt qu'absente
+// (les cantons du chevreuil, partout dans les bois, fermaient tous les gîtes du rat, du basilic ou du troll sur certaines graines).
+function rooms(s, I, R, k, taken) {
+  const l = niches(s, I, R, k, taken); if (l.length || faunaGroups(I, R, k).length) return l;
+  return niches(s, I, R, k, []).filter((c) => !taken.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < NICHE.tight));
 }
 
 // Un groupe de l'espèce k s'installe en c : n têtes (young : les suivantes sont des petits). Retourne { id, ids } ou null.
@@ -94,7 +102,7 @@ export function seedFauna(s, I) {
   for (const sp of ORDER) {
     const F0 = FAUNA[sp], want = NICHE[sp] - faunaGroups(I, C.g, sp).length;
     for (let m = 0, t = 0; m < want && t < want * 3; t++) { // un gîte refusé (en vue du héros, sans case libre) ne coûte pas sa place à l'espèce
-      const c = niches(s, I, C.g, sp, taken)[0]; if (!c) break;
+      const c = rooms(s, I, C.g, sp, taken)[0]; if (!c) break;
       const h = hash2D(c.x, c.y, s.seed ^ 0xfa0a) >>> 0, n = F0.sz[0] + (h % (F0.sz[1] - F0.sz[0] + 1)), g = settle(s, sp, c, n, F0.cause === 'herd' ? Math.floor(n / 3) : 0);
       taken.push([c.x, c.y]); if (!g) continue;
       k += g.ids.length; m++;
@@ -109,7 +117,7 @@ export function faunaArrivals(s, I, R) {
   let k = 0;
   for (const sp of ORDER) {
     if (faunaGroups(I, R, sp).length >= NICHE[sp] || (hash2D(sp.length * 31, s.day, s.seed ^ 0xa771) >>> 0) % NICHE.come || (sp === 'ghoul' && !ghoulCall(s))) continue; // la goule ne vient qu'après des morts
-    const taken = [...I.G.values()].map((g) => [g.x, g.y]), c = niches(s, I, R, sp, taken).find((o) => !inView(s, o.x, o.y, 8));
+    const taken = [...I.G.values()].map((g) => [g.x, g.y]), c = rooms(s, I, R, sp, taken).find((o) => !inView(s, o.x, o.y, 8));
     if (!c) continue;
     const g = settle(s, sp, c, FAUNA[sp].cause === 'herd' ? 2 : 1, 0, true); if (g) k += g.ids.length; // une harde revient par couple
   }

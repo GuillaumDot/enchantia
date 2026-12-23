@@ -48,14 +48,14 @@ export const BANTER = Object.freeze([
   ['Ma mère disait qu\'il ne faut jamais dormir sans feu.', 'Elle avait raison, la tienne.'], ['Tu sais compter les étoiles ?', 'Jusqu\'à ce que je m\'endorme.']
 ]);
 const TONE = { grim: (t) => t.replace(/[.!]$/, '…'), jovial: (t) => t, proud: (t) => t, hot: (t) => t.replace(/\.$/, ' !') };
-const BEASTS = ['loup', 'sanglier', 'ours', 'cerf'], LORE = ['Ça chasse en meute.', 'Ça charge tête baissée.', 'Puissant, mieux vaut l\'éviter.', 'Ça fuit au moindre bruit.'];
+const BEASTS = ['loup', 'sanglier', 'ours', 'cerf', 'wyrm'], LORE = ['Ça chasse en meute.', 'Ça charge tête baissée.', 'Puissant, mieux vaut l\'éviter.', 'Ça fuit au moindre bruit.', 'Ça crache, puis ça reprend son souffle.'];
 
-// Une réplique du genre k pour le compagnon i ; o : { b (espèce 0-3), sp (espèce à fiche), n (nom), w (ce qu'on raconte) }.
+// Une réplique du genre k pour le compagnon i ; o : { b (espèce 0-3, 4 : wyrm), sp (espèce à fiche), n (nom), w (ce qu'on raconte) }.
 export function lineOf(s, i, k, o = {}) {
   const pool = MATE_LINES[k]; if (!pool) return '';
   let t = pool[(hash2D(i, (s.day | 0) * 1440 + (s.minute | 0), (s.seed | 0) ^ 0x3a7e) >>> 0) % pool.length];
   if (FAUNA[o.sp]) t = t.replace(/([Uu])n %b/, (_, u) => u + faunaName.un(o.sp).slice(1)).replace('%l', 'Ça ' + FAUNA[o.sp].lore.split('. ')[0] + '.'); // la faune : sa fiche (fauna.js)
-  else if (o.b !== undefined) t = t.replace('%b', BEASTS[o.b & 3]).replace('%l', LORE[o.b & 3]);
+  else if (o.b !== undefined) t = t.replace('%b', BEASTS[o.b]).replace('%l', LORE[o.b]);
   if (o.n) t = t.replace('%n', o.n).replace('%w', o.w || 'il s\'y est passé de vilaines choses.');
   const f = TONE[traitsOf(s, i).temper.k];
   return f ? f(t) : t;

@@ -8,7 +8,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { lgdSheet } from './lgd_data.js';
 import { getNpc, setNpc } from './state.js';
-import { discLevel, gainXp, D } from './disciplines.js';
+import { discLevel, gainXp, D } from './disciplines.js'; import { tameKind } from './fauna.js';
 import { knackUse, KN } from './knack.js'; import { jobFx } from './knack_jobs.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, WILD = ['wolf', 'boar', 'bear', 'stag'];
@@ -116,7 +116,7 @@ const toward = (a, b) => DIRS[((Math.round(Math.atan2(b.gridY - a.gridY, b.gridX
 export function doTrick(s, hero, i) {
   const e = ext(s, i), n = getNpc(s, i, N), T = TAME[speciesOf(n, e)], nm = tamedName(n), me = getNpc(s, hero, {});
   if (!T || (e.tamed | 0) < 2) return { ok: false, text: `${nm} ne sait pas encore faire ça.` };
-  const wild = (o, x, j) => j !== i && !!(o.bitFlags & FL.BEAST) && !x.tamed && !x.kind;
+  const wild = (o, x, j) => j !== i && !!(o.bitFlags & FL.BEAST) && !x.tamed && !tameKind(x); // ni bétail ni cheval ; la faune à fiche, si
   if (T.trick === 'track') {
     const t = nearest(s, me, (o, x, j) => wild(o, x, j) && ((o.beastVar & 3) === 3 || (o.beastVar & 3) === 1 || !!(o.bitFlags & FL.CARCASS)), 40);
     return t ? { ok: true, x: t.n.gridX, y: t.n.gridY, text: `${nm} flaire ${t.n.bitFlags & FL.CARCASS ? 'une carcasse' : 'du gibier'} ${toward(me, t.n)}, à ${t.d * 2} m.` } : { ok: true, text: `${nm} tourne en rond : rien à pister par ici.` };

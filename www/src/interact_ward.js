@@ -52,7 +52,7 @@ export function findWardAction(s, p) {
   return null;
 }
 
-const SEEN = { brigand: ['un brigand', 'brigands'], wolf: ['un loup', 'loups'], bear: ['un ours', 'ours'] }; // la faune : sa fiche (fauna.js)
+const SEEN = { brigand: ['un brigand', 'brigands'], wolf: ['un loup', 'loups'], bear: ['un ours', 'ours'], wyrm: ['le wyrm', 'wyrms'] }; // la faune : sa fiche (fauna.js)
 // Ce qu'on voit d'en haut : bêtes et brigands à portée de vue (quelques lignes), et la carte se dévoile.
 function lookOut(s, p, id, up) {
   const R = Math.max(sightOf(s, id, up) + 4, stepLookout.far(s, upOf(s, s.playerIdx) || { k: up < 0 ? -1 : 0 })), seen = {}; // d'en haut, la nuit, on ne distingue que ce qui est éclairé (light.js)
@@ -60,7 +60,7 @@ function lookOut(s, p, id, up) {
   for (let j = 0; j < s.npcCount; j++) {
     if (j === s.playerIdx) continue;
     const n = getNpc(s, j, N); if (!(n.bitFlags & FL.ALIVE) || cheb(n, p.gridX, p.gridY) > seeRange(R, visOf(s, j))) continue;
-    const k = n.bitFlags & FL.HOSTILE && !(n.bitFlags & FL.BEAST) ? 'brigand' : isPredator(n, s.ext[j]) ? beastKind(n, s.ext[j]) : '';
+    const k = n.bitFlags & FL.HOSTILE && !(n.bitFlags & FL.BEAST) ? 'brigand' : isPredator(n, s.ext[j]) ? (s.ext[j] && s.ext[j].boss ? 'wyrm' : beastKind(n, s.ext[j])) : '';
     if (!k) continue; const d = dirFr(n.gridX - p.gridX, n.gridY - p.gridY), key = k + '|' + d; seen[key] = (seen[key] | 0) + 1;
   }
   const lines = Object.keys(seen).map((key) => { const [k, d] = key.split('|'), c = seen[key]; return `${c > 1 ? c + ' ' + (SEEN[k] || [0, FAUNA[k].frs])[1] : (SEEN[k] || [faunaName.un(k)])[0]} ${d}`; });

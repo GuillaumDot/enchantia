@@ -27,7 +27,7 @@ function lineOf(s, what, tg, n, dir) {
   if (what === 'cart') return `Une charrette sur la route, ${dir}.`;
   if (what === 'hero') return `Un voyageur, ${dir}.`;
   if (what === 'bandit') return n > 1 ? `Des brigands, ${dir} !` : `Un homme en armes, ${dir} !`;
-  const q = getNpc(s, tg, Q), k = (s.ext[tg] && s.ext[tg].kind) || ['wolf', '', 'bear', ''][q.beastVar & 3], [one, many] = FAUNA[k] ? [faunaName.un(k).replace('u', 'U'), 'Des ' + FAUNA[k].frs] : k === 'wolf' ? ['Un loup', 'Des loups'] : k === 'bear' ? ['Un ours', 'Des ours'] : ['Une bête', 'Des bêtes'];
+  const q = getNpc(s, tg, Q), e = s.ext[tg] || {}, k = e.kind || (e.boss ? 'wyrm' : ['wolf', '', 'bear', ''][q.beastVar & 3]), [one, many] = FAUNA[k] ? [faunaName.un(k).replace('u', 'U'), 'Des ' + FAUNA[k].frs] : k === 'wolf' ? ['Un loup', 'Des loups'] : k === 'bear' ? ['Un ours', 'Des ours'] : k === 'wyrm' ? ['Le wyrm', 'Le wyrm'] : ['Une bête', 'Des bêtes'];
   return `${n > 1 ? many : one}, ${dir} !`;
 }
 

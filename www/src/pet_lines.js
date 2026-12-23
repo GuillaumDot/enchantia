@@ -5,7 +5,7 @@
 import { foodFr } from './taming.js';
 
 // Demandes : [loup, renard, lynx, ours, sanglier, cerf, chamois, wyrm] ; '' : l'espèce ne le fait pas.
-const SP = ['wolf', 'fox', 'lynx', 'bear', 'boar', 'stag', 'chamois', 'wyrm'];
+const SP = ['wolf', 'fox', 'lynx', 'bear', 'boar', 'stag', 'chamois', 'wyrm'], LIKE = { roe: 'stag' }; // le chevreuil a les gestes du cerf
 export const PET_ASK = Object.freeze({
   hunger: ['%n gémit doucement et fixe ton sac.', '%n tourne autour de ton sac, le museau frémissant.', '%n miaule, grave, et frotte sa tête contre ta besace.', '%n grogne et renifle ton sac avec insistance.',
     '%n pousse ton sac du groin en grognant.', '%n tend le cou vers ton sac et souffle par les naseaux.', '%n bêle et cherche ta main du museau.', '%n gronde, les crocs découverts, les yeux sur ton sac.'],
@@ -31,7 +31,7 @@ export const PET_DO = Object.freeze({
   graze: '%n broute à côté de toi, tranquille.', fish: '%n patauge dans l\'eau, à l\'affût.'
 });
 
-const idx = (sp) => { const k = SP.indexOf(sp); return k < 0 ? 0 : k; };
+const idx = (sp) => { const k = SP.indexOf(LIKE[sp] || sp); return k < 0 ? 0 : k; };
 const fill = (t, nm, d = '', f = '') => t.replace(/%n/g, nm).replace(/%d/g, d).replace(/%f/g, foodFr(f));
 // La phrase k de l'espèce sp pour la bête nommée nm ('' : l'espèce ne le fait pas).
 export const petAsk = (sp, k, nm) => { const L = PET_ASK[k]; const t = L ? L[idx(sp)] : ''; return t ? fill(t, nm) : ''; };

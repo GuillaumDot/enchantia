@@ -48,7 +48,9 @@ export function findBeastAction(s, p) {
       it = { sub: 'attack', label: 'Attaquer …', menu: [{ k: 'attack', label: 'Attaquer' }].concat(tame, canShoo(s, i, d) ? SHOO : []) }; // bête sauvage : Attaquer d'abord, Amadouer ensuite (Guigui, 2026-12-17), la chasser d'un cri
     } else if (hay && d <= 1 && RATION[e.kind] && !e.tamed) { // bête domestique : un peu de foin, ou toute la botte à la grange de son bourg
       const b = barnOf(s, e); it = { sub: 'feed', label: 'Donner du foin', menu: [{ k: 'hay', label: 'Donner du foin' }].concat(b >= 0 ? [{ k: 'barn', label: 'Déposer le foin à la grange' }] : []) };
-    } else if (d <= 4 && toWatch(s, i, getNpc(s, i, N), e)) it = { sub: 'observe', label: 'Observer ' + (e.kind ? faunaName.le(e.kind) : 'le cerf'), menu: [{ k: 'observe', label: 'Observer' }] };
+    } else if (d <= 4 && toWatch(s, i, getNpc(s, i, N), e)) { // à trois pas, observer n'ôte ni l'attaque ni le cri (le gibier qui fuit n'a que l'observation, comme le cerf)
+      it = { sub: 'observe', label: 'Observer ' + (e.kind ? faunaName.le(e.kind) : 'le cerf'), menu: [{ k: 'observe', label: 'Observer' }].concat(d <= 3 && canShoo(s, i, d) ? [{ k: 'attack', label: 'Attaquer' }, ...SHOO] : []) };
+    }
     else if (d <= 3 && canShoo(s, i, d)) { // rien à lui offrir : l'attaquer ou la chasser ; elle passe avant le reste si elle menace, après tout si elle ne fait que passer
       it = { sub: 'attack', label: 'Attaquer …', menu: [{ k: 'attack', label: 'Attaquer' }].concat(SHOO) }; if (!isThreat(getNpc(s, i, N), s, i)) it.tier = PRIO.world;
     }
