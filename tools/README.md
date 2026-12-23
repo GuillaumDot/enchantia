@@ -11,6 +11,7 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Fusionner un lot de PR | `node tools/merge.mjs run 85 86 … [--union]` puis `node tools/check.mjs` |
 | Fluidité d'une vraie partie : images longues et leur cause, dessins, triangles, programmes compilés | `node tools/pw/fluid.mjs --at 40,52 --secs 24 [--root /tmp/base] [--who] [--still]` |
 | Mémoire d'une vraie partie, bourg après bourg, deux tours : ce qui monte encore au 2e est une fuite (l'iPhone tue la page trop lourde) ; à qui sont les tableaux et les textures | `node tools/pw/mem.mjs --stops 5 --laps 2 --stay 3 [--who] [--root /tmp/base]` · même tour dans le moteur de Safari, processus pesé : `/usr/bin/python3.12 tools/wk/mem.py --stops 5 --laps 2 --stay 3 [--root /tmp/base]` |
+| Corps retirés du monde mais gardés en mémoire, et par qui (chemin depuis la racine du tas) | `node tools/pw/leak.mjs --create 24` (l'écran de création) · `--stops 3 --stay 4` (voyage) · `[--root /tmp/base]` |
 | Temps de chargement par étape (titre, création, début de partie) : processeur, écrans figés, programmes | `node tools/pw/load.mjs [--root /tmp/base] [--top 12]` |
 | À-coups de la simulation (pas de 100 ms trop longs, et la fonction en cause ; empreinte du monde avant/après) | `node tools/tick.mjs --at 40,52 --mins 240 [--from 8] [--phase] [--root /tmp/base]` |
 | Perf avant/après | `node tools/pw/perf.mjs --base origin/main --at 40,52 --passes 2` |

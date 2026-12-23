@@ -40,10 +40,12 @@ function say(app, s, idx, kind, hostile) {
   return m;
 }
 
+const giftTo = (app) => (key) => lifeToast(app, `On t'offre ${FR[key] || key}.`); // à part : née dans feedLifeFx, elle gardait le premier corps du héros en mémoire
+
 // Événements du cœur drainés par main.onEvents (après fx_router). Retourne le nombre d'événements de vie traités.
 export function feedLifeFx(app, ev) {
   const s = app.state, ctx = app.ctx, meshes = ctx.entityMeshes; let k = 0;
-  if (!ctx.onGift) ctx.onGift = (key) => lifeToast(app, `On t'offre ${FR[key] || key}.`);
+  if (!ctx.onGift) ctx.onGift = giftTo(app);
   const pm = meshes.get(s.playerIdx + 1);
   const close = (m) => !!m && !!pm && (m.position.x - pm.position.x) ** 2 + (m.position.z - pm.position.z) ** 2 < HEAR2;
   for (const e of ev) {

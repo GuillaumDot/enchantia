@@ -4,12 +4,13 @@
 // et cibles de rendu WebGL encore vivants, sons décodés, toiles 2D. Le 2e tour revoit les mêmes lieux : ce qui y monte encore est une fuite.
 // Les dessins sont comptés mais pas exécutés (comme fluid.mjs). Chromium n'est pas Safari : la pente et les postes sont sûrs, pas le total.
 //   node tools/pw/mem.mjs [--stops 6] [--stay 4] [--laps 2] [--at 40,52 --still] [--seed 7] [--root /tmp/base] [--dpr 3] [--who] [--json f.json]
+//   node tools/pw/mem.mjs --create 60 [--root /tmp/base]      l'écran de création : on essaie des teints et des coiffures à la suite
 //   --who : à la fin, à qui sont les tampons et les textures (par sorte d'objet) et les sons gardés
 import fs from 'fs';
 import { openGame, tp, sleep, openEyes } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; }, has = (k) => argv.includes(k);
-const STOPS = +opt('--stops', 6), STAY = +opt('--stay', 4), LAPS = +opt('--laps', 2), MB = 1048576;
+const CREATE = +opt('--create', 0), STOPS = +opt('--stops', 6), STAY = +opt('--stay', 4), LAPS = +opt('--laps', 2), MB = 1048576;
 
 function probe() { // dans la page, avant le jeu
   const M = window.__mem = { buf: 0, tex: 0, rb: 0, nb: 0, nt: 0, prog: 0, gl: 0, snd: 0, nsnd: 0, lost: 0, up: 0 }, P = WebGL2RenderingContext.prototype;
@@ -62,7 +63,7 @@ function probe() { // dans la page, avant le jeu
   };
 }
 
-const g = await openGame({ w: 812, h: 375, dpr: +opt('--dpr', 3), seed: +opt('--seed', 7), root: opt('--root') || undefined, init: has('--who') ? `window.__who = 1; (${probe})()` : probe });
+const g = await openGame({ w: 812, h: 375, dpr: +opt('--dpr', 3), seed: +opt('--seed', 7), root: opt('--root') || undefined, create: CREATE > 0, init: has('--who') ? `window.__who = 1; (${probe})()` : probe });
 const f0 = (v) => (v / MB).toFixed(0).padStart(5);
 try {
   const cdp = await g.context.newCDPSession(g.page); await cdp.send('HeapProfiler.enable');
@@ -73,7 +74,11 @@ try {
     console.log(`${name.padEnd(22)} total ${f0(tot)} | tas ${f0(js)} tableaux ${f0(arr)} | tampons ${f0(m.buf)} (${m.nb}) textures ${f0(m.tex)} (${m.nt}) cibles ${f0(m.rb)} écran ${f0(m.scr)} | sons ${f0(m.snd)} (${m.nsnd}) toiles ${f0(m.c2)} (${m.nc}) | ${m.prog} prog · ${m.gl} ctx · ${m.rigs} corps détaillés`);
   };
   console.log(`Mo vivants · écran 812 × 375 × ${opt('--dpr', 3)}`); await weigh('départ');
-  const towns = has('--at') || has('--still') ? [['sur place', ...opt('--at', '40,52').split(',').map(Number)]] : await g.page.evaluate((n) => import('./src/settlement.js').then((m) => { const T = m.SETTLEMENTS, k = Math.max(1, Math.floor(T.length / n)); return T.filter((t, i) => i % k === 0).slice(0, n).map((t) => [t.name || t.id || '?', t.x, t.y]); }), STOPS);
+  if (CREATE) for (let k = 1; k <= CREATE; k++) { // vrais boutons du volet, l'un après l'autre
+    await g.page.evaluate((k) => { const B = [...document.querySelectorAll('.nc-sw'), document.querySelector('[data-k="hair"]')].filter(Boolean); if (!B.length) throw new Error('boutons introuvables'); B[k % B.length].click(); }, k); await sleep(400);
+    if (k % Math.ceil(CREATE / 3) === 0) await weigh(`${k} essais`);
+  }
+  const towns = CREATE ? [] : has('--at') || has('--still') ? [['sur place', ...opt('--at', '40,52').split(',').map(Number)]] : await g.page.evaluate((n) => import('./src/settlement.js').then((m) => { const T = m.SETTLEMENTS, k = Math.max(1, Math.floor(T.length / n)); return T.filter((t, i) => i % k === 0).slice(0, n).map((t) => [t.name || t.id || '?', t.x, t.y]); }), STOPS);
   for (let l = 0; l < LAPS; l++) for (const [name, x, y] of towns) {
     if (!has('--still') || !l) await tp(g.page, x, y); await openEyes(g.page);
     for (const code of has('--still') ? [null] : ['KeyW', 'KeyD', 'KeyS', 'KeyA']) {
@@ -84,7 +89,7 @@ try {
     await weigh(`tour ${l + 1} ${name}`.slice(0, 22));
   }
   const a = rows[0], b = rows[towns.length], c = rows[rows.length - 1];
-  if (LAPS > 1) console.log(`1er tour : +${f0(b.tot - a.tot).trim()} Mo (découverte) · tours suivants, mêmes lieux : +${f0(c.tot - b.tot).trim()} Mo (fuite si grand)`);
+  if (LAPS > 1 && !CREATE) console.log(`1er tour : +${f0(b.tot - a.tot).trim()} Mo (découverte) · tours suivants, mêmes lieux : +${f0(c.tot - b.tot).trim()} Mo (fuite si grand)`);
   if (has('--who')) console.log(await g.page.evaluate(() => window.__tell()) + '\n' + await g.page.evaluate(() => {
     const ctx = window.__app.ctx, G = new Map(), seen = new Set(), add = (k, n) => { const e = G.get(k) || [0, 0]; e[0] += n; e[1]++; G.set(k, e); };
     const geo = (o) => { const q = o.geometry; if (!q || seen.has(q)) return 0; seen.add(q); let n = 0; for (const at of [...Object.values(q.attributes), q.index]) { if (!at) continue; const ar = (at.data || at).array; if (!ar || seen.has(ar)) continue; seen.add(ar); n += ar.byteLength; } if (o.instanceMatrix) n += o.instanceMatrix.array.byteLength; return n; };
