@@ -29,7 +29,7 @@ function bench(o) { // banc, plancher et flanc de la charrette dans son repère 
 }
 function put(u, o, lx, ly, lz, yaw) { // tient le meneur en (lx, ly, lz) du repère de la charrette, tourné de yaw par rapport à elle
   const a = o.userData.yaw || 0, c = Math.cos(a), sn = Math.sin(a), p = o.position, st = u.seat || (u.seat = {});
-  st.x = p.x + lx * c + lz * sn; st.z = p.z - lx * sn + lz * c; st.y = p.y + ly; st.yaw = a + yaw;
+  st.x = p.x + lx * c + lz * sn; st.z = p.z - lx * sn + lz * c; st.y = p.y + ly; st.yaw = a + yaw; const on = yaw === 0 ? 0.6 : 0; st.rx = o.rotation.x * on; st.rz = o.rotation.z * on; // sur son banc, il accompagne la caisse
 }
 
 // Une image : le meneur de c suit sa charrette (o). Retourne le maillage tenu (ou null). G.drv : meneurs tenus à l'image d'avant.

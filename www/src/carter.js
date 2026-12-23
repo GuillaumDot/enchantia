@@ -14,7 +14,8 @@ import { worldOf, transientOf } from './climate.js';
 import { townOf } from './economy.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { outfitNpc } from './outfit.js';
-import { PATHS, NODE, roadLen, hopToward, dragOf, bogEase, LINK, ROAD } from './cart_road.js';
+import { NODE, roadLen, hopToward, dragOf, bogEase, LINK, ROAD } from './cart_road.js';
+import { lanePath } from './cart_lane.js';
 import { rigKg } from './cart_load.js';
 import { stepBivouac } from './cart_camp.js';
 
@@ -76,7 +77,7 @@ export function bornCarter(s, c) {
 }
 
 function afoot(s, i, r, d, k, goal) { // i part à pied sur le réseau depuis la case k de la route r (goal : charrette à rejoindre, 0 = chez lui)
-  const e = s.ext[i]; keepHome(e); e.cart = 0; e.walk = [r, d, k]; e.goal = goal; e.home = [PATHS[r][k * 2], PATHS[r][k * 2 + 1]];
+  const e = s.ext[i]; keepHome(e); e.cart = 0; e.walk = [r, d, k]; e.goal = goal; const L = lanePath(s, r, d, 1); e.home = [L[k * 2], L[k * 2 + 1]];
   if (!walkers(s).includes(i)) walkers(s).push(i);
 }
 function settle(s, i, n) { // rentré au bourg sans attelage : il redevient un habitant (npc_routine.js), roulier en attente d'un engagement
@@ -170,7 +171,7 @@ export function stepWalkers(s) {
       if (!hop) { settle(s, i, n); L.splice(j, 1); continue; } // arrivé (ou nulle route n'y mène : il s'installe où il est)
       r = hop[0]; d = hop[1]; k = d > 0 ? 0 : roadLen(r) - 1;
     }
-    e.walk[0] = r; e.walk[1] = d; e.walk[2] = k; const P = PATHS[r], x = P[k * 2], y = P[k * 2 + 1];
+    e.walk[0] = r; e.walk[1] = d; e.walk[2] = k; const P = lanePath(s, r, d, 1), x = P[k * 2], y = P[k * 2 + 1]; // sur le bord : la chaussée est aux attelages
     setNpc(s, i, { gridX: x, gridY: y }); e.home[0] = x; e.home[1] = y;
   }
   return L.length;

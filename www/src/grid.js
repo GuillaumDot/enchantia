@@ -95,6 +95,10 @@ function chunk(c, cx, cy) {
 const ekey = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 
 const SOLID = ((1 << 20) | (3 << 10) | (3 << 12) | SURF.ROCK) >>> 0;
+// Les 32 dernières cases changées et la dalle de 16 cases touchée, pour qui garde un tracé (cart_lane.js) ; jamais sauvées.
+function touched(c, x, y) {
+  const R = c.recent || (c.recent = { n: 0, q: new Int32Array(64), at: new Map() }), j = (R.n++ & 31) * 2; R.q[j] = x; R.q[j + 1] = y; R.at.set(((x >> 4) + 2048) * 4096 + (y >> 4) + 2048, R.n);
+}
 function baseCell(c, x, y) { // sous terre (under.js) : galerie ou roche, dit la mine (mine_map.js) ; en surface : le terrain, puis les chemins construits (ways.js)
   if (x < -1024) return c.ug ? c.ug.cell(x, y) : SOLID;
   const w = c.ways ? c.ways.get(ekey(x, y)) : 0, v = genCell(c.seed, x, y, c.mg || undefined); return w ? over(v, w) : v;
@@ -113,7 +117,7 @@ getCell.sidx = (v) => ((v >> 4) & 7 ? 0 : v >>> 24);
 getCell.way = (c, x, y) => (c.ways && c.ways.get(ekey(x, y))) || 0; // 0 rien, 1 sentier, 2 route, 3 parvis construits
 getCell.base = baseCell; // la case sans ses retouches (chemins compris)
 getCell.lay = (c, x, y, w) => { // pose (w > 0) ou retire (0) un chemin construit : la case est relue au prochain passage
-  const k = ekey(x, y), M = c.ways || (c.ways = new Map()); if (w) M.set(k, w); else M.delete(k);
+  const k = ekey(x, y), M = c.ways || (c.ways = new Map()); if (w) M.set(k, w); else M.delete(k); touched(c, x, y);
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), e = c.map.get((cx + 4096) * 8192 + cy + 4096); if (e) e.a[(y - cy * CS) * CS + (x - cx * CS)] = NONE;
 };
 
@@ -121,8 +125,8 @@ export function setCell(c, x, y, v) {
   v >>>= 0;
   c.edits.set(ekey(x, y), v);
   if ((v >> 4) & 7) c.active.add(ekey(x, y)); if (depthOf(x)) return;
-  const cx = Math.floor(x / CS), cy = Math.floor(y / CS);
-  chunk(c, cx, cy)[(y - cy * CS) * CS + (x - cx * CS)] = v;
+  const cx = Math.floor(x / CS), cy = Math.floor(y / CS), a = chunk(c, cx, cy), i = (y - cy * CS) * CS + (x - cx * CS), o = a[i]; a[i] = v;
+  if ((o ^ v) & 0x700000 || ((o & 15) === 4) !== ((v & 15) === 4) || getCell.sidx(o) !== getCell.sidx(v)) touched(c, x, y); // obstacle, eau, route ou ouvrage changé (pas l'herbe qui brûle)
 }
 
 // Une retouche redevenue identique au terrain d'origine (objet remis à sa place, movables.js) est oubliée : elle ne pèse plus dans la sauvegarde.

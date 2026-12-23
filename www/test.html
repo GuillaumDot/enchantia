@@ -482,7 +482,7 @@ Object.assign(EXPORTS, {
 CORE.push('cart_town', 'cart_turn', 'cart_halt', 'steed', 'cart_heist', 'cart_clear', 'cart_load'); ALL.push('cart_town', 'cart_turn', 'gfx_cargo', 'cart_halt', 'steed', 'cart_heist', 'cart_clear', 'gfx_harness', 'cart_load');
 Object.assign(EXPORTS, {
   cart_town: 'laneFree RELAY townLanes relayOf bayAt',
-  cart_turn: 'CPV migrate joinTo uturn aimAt turnBack nearEnd meet around giveWay stepAside',
+  cart_turn: 'CPV migrate joinTo uturn aimAt turnBack nearEnd meet around giveWay stepAside rejoin',
   gfx_cargo: 'cargoOf cargoTick docksTick',
   cart_halt: 'HALT haltsOf haltAt haltStep',
   steed: 'STEED steedOf takeHorse steedMenu steedUse stepSteed',
@@ -1430,6 +1430,16 @@ CORE.push('sim_check'); ALL.push('sim_check');
 Object.assign(EXPORTS, {
   sim_check: 'worldHash worldCheck' });
 // <<< cœur headless
+// >>> routes larges et voies : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('road_width', 'cart_lane', 'cart_drive', 'cart_sway', 'road_bed', 'cart_link'); ALL.push('road_width', 'cart_lane', 'cart_drive', 'cart_sway', 'road_bed', 'cart_link');
+Object.assign(EXPORTS, {
+  road_width: 'ROADW roadWidth widenRoads',
+  cart_lane: 'LANES lanePath laneAt narrowAhead overtake trot',
+  cart_drive: 'DRIVE newDrive drive readRig roomOf lead',
+  cart_sway: 'SWAY sway',
+  road_bed: 'BED bedAt',
+  cart_link: 'LINKC shutAt linkPath' });
+// <<< routes larges et voies
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5968,9 +5978,9 @@ await test('Charrettes : voies jusqu\'au relais des bourgs, personne ne traverse
   setNpc(s, w, { bitFlags: 0 });
   // demi-tour en boucle : le cheval passe par une case libre à côté, la charrette pivote derrière lui, sans saut
   const run = (n, m0) => { const tr = []; for (let k = 0; k < n; k++) { s.minute = m0 + k; s.tick += 10; for (const q of L) if (q.drv >= 0) awake(q.drv); s.w.cl.wet = 0; s.weather = 0; CV.stepCarts(s); tr.push([c.x, c.y, c.cx, c.cy]); } return tr; };
-  const turned = TU.turnBack(s, c); assert(c.d === -1 && (!turned || (c.by.length === 2 && !(c.by[0] === c.cx && c.by[1] === c.cy) && Math.max(Math.abs(c.by[0] - c.x), Math.abs(c.by[1] - c.y)) === 1)), 'boucle par le côté');
+  const turned = TU.turnBack(s, c); assert(c.d === -1 && (!turned || (c.by.length % 2 === 0 && !(c.by[0] === c.cx && c.by[1] === c.cy) && (!c.by.length || Math.max(Math.abs(c.by[0] - c.x), Math.abs(c.by[1] - c.y)) === 1))), 'boucle par le côté');
   const tr = run(12, 600); let hop = 0, on = 0; for (let k = 1; k < tr.length; k++) { if (Math.max(Math.abs(tr[k][0] - tr[k - 1][0]), Math.abs(tr[k][1] - tr[k - 1][1])) > 1) hop++; if (tr[k][0] === tr[k][2] && tr[k][1] === tr[k][3]) on++; }
-  const P0 = CR.PATHS[r0]; assert(hop === 0 && on === 0 && !c.by && c.k < k0 && P0[c.k * 2] === c.x && P0[(c.k + 1) * 2] === c.cx, 'retourné, il repart dans l\'autre sens (' + [hop, on, c.k] + ')');
+  const P0 = M.cart_lane.lanePath(s, r0, -1); assert(hop === 0 && on === 0 && !c.by && c.k < k0 && P0[c.k * 2] === c.x && P0[(c.k + 1) * 2] === c.cx, 'retourné, il repart dans l\'autre sens (' + [hop, on, c.k] + ')');
   // collecte : à l'embranchement du camp de bûcherons, il monte, charge du bois payé au bourg tuteur, redescend et reprend la route
   let st = null, rr = -1; for (let r = 0; r < CR.PATHS.length && !st; r++) { st = CH.haltsOf(r).find((q) => SS.SITES[q.i].kind === 'lumber') || null; rr = r; }
   assert(st && CR.PATHS.reduce((n, _, r) => n + CH.haltsOf(r).length, 0) >= 6, 'des lieux où s\'arrêter');
@@ -5978,7 +5988,7 @@ await test('Charrettes : voies jusqu\'au relais des bourgs, personne ne traverse
   assert(CH.haltAt(s, c, 10) && c.hs === st.i + 1 && c.by.length >= 2, 'il prend le sentier');
   const t2 = []; for (let m = 0; m < 300 && (c.hs || !t2.length); m++) t2.push(...run(1, 610 + m)); let hop2 = 0; for (let k = 1; k < t2.length; k++) if (Math.max(Math.abs(t2[k][0] - t2[k - 1][0]), Math.abs(t2[k][1] - t2[k - 1][1])) > 1) hop2++;
   assert(s.events.slice(d0).some((e) => e.t === 'cart_stop') && (c.g[5] > 0 || c.g[6] > 0) && Math.abs(c.c + T.c - cash) < 1e-6, 'chargé au camp, payé au bourg (rien ne se perd)');
-  const P1 = CR.PATHS[rr]; assert(!c.hs && c.hv === st.i + 1 && !c.by && hop2 === 0 && c.k - st.k <= 1 && c.k >= st.k && P1[c.k * 2] === c.x && P1[c.k * 2 + 1] === c.y, 'redescendu sans saut, il reprend la route à l\'embranchement (' + [c.hs, c.k, st.k, hop2, t2.length] + ')');
+  const P1 = M.cart_lane.lanePath(s, rr, 1); assert(!c.hs && c.hv === st.i + 1 && !c.by && hop2 === 0 && c.k - st.k <= 1 && c.k >= st.k && P1[c.k * 2] === c.x && P1[c.k * 2 + 1] === c.y, 'redescendu sans saut, il reprend la route à l\'embranchement (' + [c.hs, c.k, st.k, hop2, t2.length] + ')');
   run(3, 920); assert(c.k > st.k && !c.hs, 'et poursuit son voyage');
   // la voie tenue rase : autour d'un bourg vidé, la chaussée des attelages et ses bas-côtés ne repoussent pas
   const W = M.wild, rb = ST.ROADS.findIndex((q) => q.a === 'brumeval'), kb = CR.roadLen.lane[rb][0] + 2, b0 = [CR.PATHS[rb][kb * 2], CR.PATHS[rb][kb * 2 + 1]], g = { wild: new Float32Array(64).fill(4) }, p = W.placeOf(b0[0], b0[1]);
@@ -6125,6 +6135,163 @@ await test('Attelage : de face ils se croisent par les bas-côtés, dans une rue
         const how = M.cart_turn.aimAt(s, a, to[2], to[3] ? -1 : 1); if (how === 'busy' || how === 'jump') continue; tries++; let h = [a.x, a.y], c = [a.cx, a.cy];
         run(s, [a], 10, () => { if (a.x === c[0] && a.y === c[1] && a.cx === h[0] && a.cy === h[1]) swaps++; h = [a.x, a.y]; c = [a.cx, a.cy]; }); } }
     assert(tries >= 8 && swaps === 0, 'départs du relais : ' + tries + ' essais, ' + swaps + ' demi-tour(s) sur place'); }
+});
+await test('Routes larges : sentier 2 cases, route 3, grande route 5, rien de posé n\'est recouvert, la chaussée terrassée est à plat', async () => {
+  const RW = M.road_width, ST = M.settlement, SS = M.settle_sites, CR = M.cart_road, FE = M.fence_line, G = M.settle_grid, RB = M.road_bed, RL = M.relief, s = createWorldState(7), g = s.grid, road = (x, y) => [2, 9].includes(M.grid.getCell(g, x, y) & 15);
+  assert(RW.ROADW.trail === 2 && RW.ROADW.road === 3 && RW.ROADW.main === 5, 'les trois largeurs');
+  const span = (r) => { const P = CR.PATHS[r], [a, b] = CR.roadLen.lane[r], W = []; for (let k = a + 4; k < P.length / 2 - b - 4; k++) { const dx = Math.sign(P[k * 2 + 4] - P[k * 2 - 4]), dy = Math.sign(P[k * 2 + 5] - P[k * 2 - 3]); if (dx && dy) continue; let n = 1; for (const q of [1, -1]) for (let j = 1; j < 5 && road(P[k * 2] - dy * j * q, P[k * 2 + 1] + dx * j * q); j++) n++; W.push(n); } return W; };
+  const med = (L) => L.sort((p, q) => p - q)[L.length >> 1], big = [], small = []; ST.ROADS.forEach((r, i) => (r.wide ? big : small).push(...span(i)));
+  assert(med(big) >= 4 && med(small) >= 3 && small.filter((n) => n >= 2).length > small.length * 0.85, 'routes à la largeur voulue (' + [med(big), med(small), big.length, small.length] + ')');
+  let over = 0, wet = 0; for (const t of [...ST.SETTLEMENTS, ...SS.SITES]) for (const p of t.props || []) if ((p.sx || 1) <= 1.3 && road(Math.round(p.x), Math.round(p.y)) && s.blocked && s.blocked(Math.round(p.x), Math.round(p.y))) over++;
+  for (const P of CR.PATHS) for (let k = 0; k < P.length; k += 2) if (FE.fenceAt(P[k], P[k + 1])) wet++;
+  assert(over === 0 && wet === 0, 'ni objet ni clôture sur la chaussée (' + [over, wet] + ')');
+  // terrassée : d'un bord à l'autre de la voie, le sol est de niveau ; à côté, le talus rejoint le pays
+  const tilt = []; CR.PATHS.forEach((P, r) => { for (let k = 6; k < P.length / 2 - 6; k += 3) { const dx = P[k * 2 + 4] - P[k * 2 - 4], dy = P[k * 2 + 5] - P[k * 2 - 3], l = Math.hypot(dx, dy) || 1, f = (q) => RL.heightAt(g, P[k * 2] - dy / l * q, P[k * 2 + 1] + dx / l * q); tilt.push(Math.atan2(Math.abs(f(0.5) - f(-0.5)), 2) * 57.3); } }); tilt.sort((p, q) => p - q);
+  assert(tilt[tilt.length >> 1] < 1 && tilt[(tilt.length * 0.9) | 0] < 5, 'l\'attelage ne penche plus de côté (' + [tilt[tilt.length >> 1].toFixed(1), tilt[(tilt.length * 0.9) | 0].toFixed(1)] + ')');
+  const mem = RB.bedAt.memo(), far = RB.bedAt(mem, 900, 900, () => ({ h: 3, wet: 0, flat: false })), P = CR.PATHS[ST.ROADS.findIndex((r) => r.wide)], m = P.length >> 2, on = RB.bedAt(mem, P[m * 2], P[m * 2 + 1], () => ({ h: 3, wet: 0, flat: false }));
+  assert(far === null && on.t === 1 && Math.abs(on.h - 3) < 1e-6 && G.cellKey, 'rien loin des chemins, plein effet sur la chaussée');
+});
+await test('Voies : chacun à droite, sans saut ni nœud, jusqu\'à la baie ; deux attelages se croisent sans s\'arrêter, un rapide double, un passage étroit se prend à tour de rôle, le trot sur bonne route', async () => {
+  const CL = M.cart_lane, CR = M.cart_road, CV = M.caravan, ST = M.settlement, s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); M.world_tick.installWorld(s); let jump = 0, nul = 0, right = 0, both = 0, ends = 0;
+  CR.PATHS.forEach((P, r) => { const n = P.length / 2; for (const d of [1, -1]) { const L = CL.lanePath(s, r, d); if (L.length !== P.length) nul++; for (let k = 1; k < n; k++) if (Math.max(Math.abs(L[k * 2] - L[k * 2 - 2]), Math.abs(L[k * 2 + 1] - L[k * 2 - 1])) > 1) jump++; for (const [k, e] of [[0, 0], [n - 1, 1]]) if (Math.max(Math.abs(L[k * 2] - P[k * 2]), Math.abs(L[k * 2 + 1] - P[k * 2 + 1])) > (CR.roadLen.lane[r][e] ? 0 : 1)) ends++; }
+    const A = CL.lanePath(s, r, 1), B = CL.lanePath(s, r, -1); for (let k = 2; k < n - 2; k++) { const dx = P[k * 2 + 4] - P[k * 2 - 4], dy = P[k * 2 + 5] - P[k * 2 - 3], c = (A[k * 2] - B[k * 2]) * -dy + (A[k * 2 + 1] - B[k * 2 + 1]) * dx; if (A[k * 2] !== B[k * 2] || A[k * 2 + 1] !== B[k * 2 + 1]) { both++; if (c >= 0) right++; } } });
+  assert(jump === 0 && nul === 0 && ends === 0, 'voies continues, mêmes bouts que la route (' + [jump, nul, ends] + ')'); assert(both > 800 && right > both * 0.97, 'chacun à sa droite (' + [right, both] + ')');
+  assert(CL.lanePath(s, 0, 1) === CL.lanePath(s, 0, 1), 'une voie se calcule une fois'); const was = CL.lanePath(s, 0, 1); CL.laneAt.stale(s, 0); assert(CL.lanePath(s, 0, 1) !== was && CL.lanePath(s, 0, 1).join() === was.join(), 'refaite à la demande, la même');
+  // une longue portée à deux voies d'une grande route, loin des bourgs
+  const L = CV.cartsOf(s).filter((c) => c.st < 2 && c.drv >= 0 && c.h >= 0), awake = (i) => setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP }); let R = -1, K = -1, best = 0;
+  ST.ROADS.forEach((q, r) => { let run = 0; for (let k = 0; k < CR.roadLen(r); k++) { const ok = !CR.roadLen.inLane(r, k) && !CL.laneAt.narrow(s, r, k) && ![1, -1].some((d) => { const P = CL.lanePath(s, r, d); return s.blocked(P[k * 2], P[k * 2 + 1]) || L.some((c) => Math.abs(c.x - P[k * 2]) < 3 && Math.abs(c.y - P[k * 2 + 1]) < 3); }); run = ok ? run + 1 : 0; if (run > best) { best = run; R = r; K = k - run + 1; } } });
+  assert(best >= 24, 'une portée libre (' + best + ')'); for (const c of L.slice(2)) c.st = 1;
+  const put = (c, d, k, load) => { const P = CL.lanePath(s, R, d); Object.assign(c, { r: R, d, k, st: 0, x: P[k * 2], y: P[k * 2 + 1], cx: P[(k - d) * 2], cy: P[(k - d) * 2 + 1], g: load ? { 7: load } : {}, stuck: 0, t: 0, tw: 0 }); for (const f of ['by', 'kb', 'hs', 'hv', 'bog', 'tip', 'wh', 'fix', 'pk', 'cp']) delete c[f]; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); CV.stepCarts.index(s); };
+  const go = (n, C, m0) => { const T = []; for (let q = 0; q < n; q++) { s.minute = m0 + q; s.tick += 10; for (const c of C) { awake(c.drv); awake(c.h); } if (s.w.cl) s.w.cl.wet = 0; s.weather = 0; CV.stepCarts(s); T.push(C.map((c) => [c.k, c.x, c.y, c.cx, c.cy, c.stuck | 0, c.r, c.d])); } return T; }, [a, b] = L;
+  put(a, 1, K + 1, 0); put(b, -1, K + 22, 0); const T = go(34, [a, b], 600), hit = T.filter(([p, q]) => [[1, 2], [3, 4]].some(([i, j]) => [[1, 2], [3, 4]].some(([u, v]) => p[i] === q[u] && p[j] === q[v]))).length, held = T.filter(([p, q]) => p[5] > 0 || q[5] > 0).length, met = T.some(([p, q]) => p[6] === R && q[6] === R && p[7] === 1 && q[7] === -1 && p[0] > q[0]);
+  assert(met && hit === 0 && held === 0, 'ils se croisent sans s\'arrêter ni se toucher (' + [met, hit, held] + ')');
+  const touch = (T) => T.filter(([p, q]) => [[1, 2], [3, 4]].some(([i, j]) => [[1, 2], [3, 4]].some(([u, v]) => p[i] === q[u] && p[j] === q[v]))).length;
+  const gait = (q) => (q === a ? 1 : 3); let V = null, kv = K + 5; for (; kv < K + best - 14 && !V; kv++) { put(b, 1, kv + 2, 34); put(a, 1, kv, 0); V = CL.overtake(s, a, b, gait); } kv--; const Y = CR.PATHS[R], cheb = (x, y, u, v) => Math.max(Math.abs(x - u), Math.abs(y - v)); assert(V && V[1] > b.k + 1 && cheb(V[0][0], V[0][1], a.x, a.y) === 1 && V[0].every((v, q) => q < 2 || q & 1 || cheb(v, V[0][q + 1], V[0][q - 2], V[0][q - 1]) === 1) && V[0][0] === Y[(a.k + 1) * 2], 'le plus rapide déboîte au milieu, sans saut, et se rabat devant (' + (V && V[1]) + ')');
+  assert(CL.overtake(s, a, b, () => 2) === null, 'à même allure, il reste derrière'); if (L[2]) { const c = L[2]; put(c, -1, kv + 7, 0); assert(CL.overtake(s, a, b, gait) === null, 'on vient en face : il attend'); c.st = 1; put(c, -1, K + best - 1, 0); c.st = 1; }
+  // passage étroit (pont, ruelle) entre deux portées doubles : l'un attend dehors que l'autre en sorte
+  let N = null; CR.PATHS.forEach((P, r) => { const n = CR.roadLen(r), nw = (k) => CL.laneAt.narrow(s, r, k); for (let k = 12; k < n - 12 && !N; k++) if (!CR.roadLen.inLane(r, k - 9) && nw(k) && !nw(k - 1)) { let e = k; while (e < n - 1 && nw(e)) e++; let ok = e - k >= 3 && e - k <= 16 && e + 9 < n && !CR.roadLen.inLane(r, e + 9); for (let j = 1; j < 9 && ok; j++) if (nw(k - j) || nw(e + j)) ok = false; if (ok) N = [r, k, e]; k = e; } });
+  if (N) { const [r, k0] = N, R0 = R; R = r; put(a, 1, k0 - 1, 0); put(b, -1, k0 + 2, 0); const A = CL.lanePath(s, r, 1); Object.assign(b, { x: A[k0 * 2 + 4], y: A[k0 * 2 + 5], cx: A[k0 * 2 + 6], cy: A[k0 * 2 + 7] }); CV.stepCarts.index(s); assert(CL.narrowAhead(s, a) === b, 'il attend dehors celui qui sort'); b.fix = 3; CV.stepCarts.index(s); assert(CL.narrowAhead(s, a) === null, 'en panne dans le passage : il n\'en sortira pas, on n\'attend pas'); delete b.fix; R = R0; }
+  if (N) { const [r, k0, k1] = N, R0 = R; R = r; put(a, 1, k0 - 6, 0); put(b, -1, k1 + 6, 0); const Q = go(110, [a, b], 600); R = R0; assert(touch(Q) === 0 && Q.some(([p]) => p[6] !== r || p[0] > k1) && Q.some(([, q]) => q[6] !== r || q[0] < k0), 'passage étroit : à tour de rôle (' + [N, touch(Q), Q[109]] + ')'); }
+  put(a, 1, K + 4, 0); b.st = 1; assert(!CL.narrowAhead(s, a) && CL.laneAt(s, R, 1, K + 4), 'route à deux voies : personne n\'attend');
+  const pl = { pace: 1, e: 0.1 }, t3 = [a, b].map((c) => ({ ...c, id: 1, tw: 0 })); put(a, 1, K + 8, 0); Object.assign(t3[0], { ...a, id: 1 }); const T2 = CL.trot(s, t3[0], pl, 0); assert(CL.trot(s, { ...a, id: 3 }, pl, 0) === null && CL.trot(s, { ...a, id: 1 }, pl, 2) === null && CL.trot(s, { ...a, id: 1 }, { pace: 2, e: 0.1 }, 0) === null, 'jamais au trot : le roulier posé, dans la boue, en charge'); assert(T2 === null || (Math.max(Math.abs(T2[0] - a.x), Math.abs(T2[1] - a.y)) === 1 && t3[0].tw === 1), 'une case de plus, un peu de souffle');
+});
+await test('Conduite : ligne lissée, virages anticipés, pas d\'à-coup ; le cheval reste près de sa case, la caisse a son poids', async () => {
+  const D = M.cart_drive, SW = M.cart_sway, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // une route en escalier, puis un virage à angle droit, puis l'arrêt
+  const R = []; for (let k = 0; k < 14; k++) R.push([k, k >> 1]); for (let k = 0; k < 12; k++) R.push([14, 7 + k]); const run = (T, seed) => {
+    const d = D.newDrive(seed, 0, 0, Math.PI / 2), out = { acc: 0, turn: 0, far: 0, line: 0, stop: 0, vb: 0, end: 0 }; let v0 = null, y0 = d.yaw;
+    for (let k = 0; k < R.length + 4; k++) for (let f = 0; f < 60 * T; f++) {
+      const i = Math.min(k, R.length - 1); D.drive(d, { x: R[i][0], y: R[i][1], ahead: R.slice(i + 1, i + 7), go: i < R.length - 1, kg: 300, push: 0 }, 1 / 60);
+      const v = [d.vx, d.vz]; if (v0) { out.acc = Math.max(out.acc, Math.hypot(v[0] - v0[0], v[1] - v0[1]) * 60); out.turn = Math.max(out.turn, Math.abs(wrap(d.yaw - y0)) * 60); } v0 = v; y0 = d.yaw; out.far = Math.max(out.far, Math.hypot(d.x - R[i][0] * 2, d.z - R[i][1] * 2)); if (k > 3 && k < R.length - 3 && d.v < 0.15) out.stop++;
+      out.line = Math.max(out.line, Math.min(...R.map((q) => Math.hypot(d.x - q[0] * 2, d.z - q[1] * 2)))); if (k === 11) out.vb = Math.max(out.vb, 0) || d.v; }
+    out.end = d.v; return out; };
+  const a = run(1, 5), b = run(2, 11); for (const q of [a, b]) assert(q.acc < 6 && q.turn < 2.2 && q.stop === 0 && q.end === 0, 'ni à-coup, ni arrêt entre deux cases, arrêté au bout (' + JSON.stringify(q) + ')'); assert(a.far < 4.5 && b.far < 3 && a.line < 1.7, 'près de sa case et de sa voie (' + [a.far.toFixed(2), b.far.toFixed(2), a.line.toFixed(2)] + ')');
+  const w = D.newDrive(2, 0, 0, 0); for (let f = 0; f < 120; f++) D.drive(w, { x: 0, y: 0, ahead: [], go: false, kg: 300, push: 0 }, 1 / 60); assert(Math.hypot(w.x, w.z) < 0.3 && w.v === 0, 'à l\'arrêt, il ne bouge pas'); D.drive(w, { x: 30, y: 30, ahead: [], go: false, kg: 300, push: 0, yaw: 1 }, 1 / 60); assert(Math.hypot(w.x - 60, w.z - 60) < 0.5, 'très loin : posé à sa place');
+  // la caisse : elle penche vers l'extérieur du virage, pique au freinage, se tait à l'arrêt ; pleine, elle danse moins
+  const sw = (kg, f) => { const S = { r: 0, rv: 0, p: 0, pv: 0, y: 0, yv: 0, yaw: 0, v: 0, l: 0, next: 0, n: 0 }; let yaw = 0, top = 0, R2 = 0, P2 = 0, n = 0; for (let i = 0; i < 600; i++) { const [v, dy] = f(i / 60); yaw += dy / 60; SW.sway(S, 4, v, yaw, kg, 0.9, 1 / 60); top = Math.max(top, Math.abs(S.r)); if (i > 60 && i < 300) { R2 += S.r; P2 += S.p; n++; } } return { S, top, r: R2 / n, p: P2 / n }; };
+  const turn = sw(300, (t) => (t < 5 ? [2, 0.8] : [0, 0])), full = sw(1500, () => [2, 0]), light = sw(240, () => [2, 0]); assert(turn.r > 0.01 && Math.abs(turn.S.r) < 0.004 && Math.abs(turn.S.y) < 0.004, 'penchée dehors en virage, calme à l\'arrêt (' + [turn.r.toFixed(3), turn.S.r.toFixed(4)] + ')'); assert(light.top > full.top * 1.3 && light.top < 0.1, 'vide elle danse, pleine elle se tasse (' + [light.top.toFixed(3), full.top.toFixed(3)] + ')');
+});
+await test('Voies sans reprise : ni le fil ni la voie ne repassent sur eux-mêmes, une vieille partie reprend sa case ; le roulier voit la case prise devant lui', async () => {
+  const CL = M.cart_lane, CR = M.cart_road, CT = M.cart_turn, CV = M.caravan, CD = M.cart_drive, s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); M.world_tick.installWorld(s);
+  const again = (P) => { const at = new Map(); let n = 0; for (let k = 0; k < P.length / 2; k++) { const q = P[k * 2] * 4096 + P[k * 2 + 1], j = at.get(q); if (j !== undefined && k - j < 10) n++; at.set(q, k); } return n; }; let fil = 0, voie = 0;
+  CR.PATHS.forEach((P, r) => { fil += again(P); for (const d of [1, -1]) voie += again(CL.lanePath(s, r, d)); }); assert(fil <= 2 && voie <= 4, 'aucune case reprise à moins de dix pas (' + [fil, voie] + ')'); assert(CT.CPV === 2 && CR.PATHS.every((_, r) => CR.roadLen.cut(r) >= 0), 'tracés en version 2, coupes comptées');
+  const L = CV.cartsOf(s).filter((c) => c.st < 2 && c.drv >= 0 && c.h >= 0), awake = (i) => setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP }), [a, b] = L; for (const c of L.slice(2)) c.st = 1;
+  const put = (c, r, d, k) => { const P = CL.lanePath(s, r, d); Object.assign(c, { r, d, k, st: 0, x: P[k * 2], y: P[k * 2 + 1], cx: P[(k - d) * 2], cy: P[(k - d) * 2 + 1], g: {}, stuck: 0, t: 0, tw: 0 }); for (const f of ['by', 'kb', 'hs', 'hv', 'hb', 'bog', 'tip', 'wh', 'fix', 'pk', 'cp', 'rob']) delete c[f]; setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); awake(c.h); awake(c.drv); CV.stepCarts.index(s); };
+  // vieille partie : sur une route dont le fil a perdu une boucle, l'indice d'après la boucle glisse ; chacun reprend la case où il se tient
+  const rc = CR.PATHS.findIndex((_, r) => CR.roadLen.cut(r) > 0); if (rc >= 0) { const n = CR.roadLen(rc), cut = CR.roadLen.cut(rc), k = n - 4; put(a, rc, 1, k); a.k = Math.min(n - 1, k + cut); put(b, rc, 1, 2); b.by = [b.x, b.y + 1]; b.kb = 4; s.w.cpv = 1; CV.cartsOf(s); assert(s.w.cpv === 2 && a.k === k && b.k === 2 && !b.by && b.kb === undefined, 'indices recalés sur la case tenue (' + [a.k, k, b.k, cut] + ')'); }
+  const HL = M.cart_halt || await import(SRC + 'cart_halt.js'), rh = CR.PATHS.findIndex((_, r) => CR.roadLen.cut(r) > 0 && HL.haltsOf(r).length > 0); // il redescend d'un lieu, loin de la route : l'indice de l'embranchement, pas celui de la case de route la plus proche
+  if (rh >= 0) { const st = HL.haltsOf(rh)[0], P = CR.PATHS[rh], cut = CR.roadLen.cut(rh), far = st.k + 2; put(a, rh, 1, Math.max(1, st.k - 2)); a.x = P[far * 2]; a.y = P[far * 2 + 1] + 9; a.cx = a.x; a.cy = a.y + 1; a.hs = -(st.i + 1); a.by = [a.x, a.y - 1]; a.k = a.kb = st.k + cut; s.w.cpv = 1; CV.cartsOf(s); assert(a.k === st.k && a.kb === st.k, 'au lieu : l\'embranchement (' + [a.k, a.kb, st.k, cut] + ')'); delete a.hs; delete a.by; delete a.kb; }
+  // une portée libre : il repart, sauf si la case d'après est prise (le héros planté là, un attelage arrêté) ; derrière un autre qui roule, il suit sans le devancer
+  let R = -1, K = -1; CR.PATHS.forEach((P, r) => { for (let k = 8; k < CR.roadLen(r) - 12 && R < 0; k++) { let ok = true; for (let j = -2; j <= 8 && ok; j++) { const Q = CL.lanePath(s, r, 1), x = Q[(k + j) * 2], y = Q[(k + j) * 2 + 1]; ok = !CR.roadLen.inLane(r, k + j) && !s.blocked(x, y) && M.collide.occupantAt(s, x, y) < 0 && !L.some((c) => Math.abs(c.x - x) < 3 && Math.abs(c.y - y) < 3); } if (ok) { R = r; K = k; } } });
+  assert(R >= 0, 'une portée libre'); b.st = 1; put(a, R, 1, K); const free = CD.readRig(s, a), [ax, ay] = free.ahead[0], hx = getNpc(s, hero).gridX, hy = getNpc(s, hero).gridY; assert(free.go && free.ahead.length >= 5 && free.min > 0, 'route libre : il repart (' + JSON.stringify([free.go, free.ahead.length]) + ')');
+  setNpc(s, hero, { gridX: ax, gridY: ay }); assert(!CD.readRig(s, a).go, 'le héros sur la case d\'après : il s\'arrête à la sienne'); setNpc(s, hero, { gridX: hx, gridY: hy }); assert(CD.readRig(s, a).go, 'le héros parti : il repart');
+  put(b, R, 1, K + 2); b.st = 1; CV.stepCarts.index(s); assert(!CD.readRig(s, a).go, 'un attelage arrêté devant : il attend'); b.st = 0; const fol = CD.readRig(s, a); assert(fol.go && fol.min === 0, 'il roule devant, dans le même sens : il suit, sans devancer sa case');
+  setNpc(s, a.h, { bitFlags: getNpc(s, a.h).bitFlags | FL.FLEE }); assert(!CD.readRig(s, a).go, 'cheval qui fuit : plus mené');
+});
+await test('Fil des routes : un trou du tracé suit la chaussée, jamais une maison, un mur ni un lac', () => {
+  const LK = M.cart_link, CR = M.cart_road, ST = M.settlement, TC = ST.TC; let bad = 0, n = 0, jump = 0; // tous les fils, voies des bourgs comprises
+  for (const P of CR.PATHS) for (let k = 0; k < P.length; k += 2) { n++; if (LK.shutAt(P[k], P[k + 1])) bad++; if (k && Math.max(Math.abs(P[k] - P[k - 2]), Math.abs(P[k + 1] - P[k - 1])) !== 1) jump++; }
+  assert(n > 1000 && bad < 3 && jump === 0, 'fil d\'un seul tenant, hors du bâti et de l\'eau (' + [bad, jump, n] + ')'); // un bourg dont la porte donne sur l'eau (1 monde sur 30) : le rempart percé d'une case
+  let seen = 0, through = 0, cut = 0; // d'une rue à l'autre, de part et d'autre d'une maison : on en fait le tour, sans couper son coin
+  for (const t of ST.SETTLEMENTS) for (const l of t.lots || []) {
+    const x = Math.round(l.x), y = Math.round(l.y), street = (d) => { for (let j = 3; j < 12; j++) if (ST.townCell(x + j * d, y) >= TC.ROAD && !LK.shutAt(x + j * d, y)) return x + j * d; return null; }, a = street(-1), b = street(1);
+    if (a === null || b === null || !LK.shutAt(x, y)) continue; seen++;
+    const L = [a, y, ...LK.linkPath(a, y, b, y, 24)]; assert(L[L.length - 2] === b && L[L.length - 1] === y, 'il arrive');
+    for (let k = 2; k < L.length; k += 2) { if (LK.shutAt(L[k], L[k + 1])) through++; if (L[k] !== L[k - 2] && L[k + 1] !== L[k - 1] && LK.shutAt(L[k], L[k - 1]) && LK.shutAt(L[k - 2], L[k + 1])) cut++; }
+  }
+  assert(seen > 5 && through === 0 && cut === 0, 'le tour de la maison (' + [seen, through, cut] + ')');
+  const free = LK.linkPath(0, 0, 1, 1); assert(free.length === 2 && free[0] === 1 && free[1] === 1, 'deux cases voisines : rien à chercher');
+  const CT = M.cart_turn, s = createWorldState(ST.townCell.seed); M.collide.installCollide(s, M.grid.getCell); let pairs = 0, hop = 0, gaps = 0; // garé à la porte (file au relais), il repart par une autre route : il y va par les rues, jamais posé d'un coup à l'autre bout du bourg
+  for (const key in CR.NODE) for (const [r, d] of CR.NODE[key]) for (const [q, e] of CR.NODE[key]) {
+    if (q === r) continue; const lane = CR.roadLen.lane[r][d > 0 ? 0 : 1], L = M.cart_lane.lanePath(s, r, -d), k = d > 0 ? lane : CR.roadLen(r) - 1 - lane, h = k + d; if (h < 0 || h >= CR.roadLen(r)) continue;
+    const c = { id: 1, r, d: -d, k, x: L[k * 2], y: L[k * 2 + 1], cx: L[h * 2], cy: L[h * 2 + 1], h: -1, drv: -1, st: 1, stuck: 0, g: {}, c: 0 }; pairs++; if (CT.aimAt(s, c, q, e) === 'jump') { hop++; continue; }
+    const P = M.cart_lane.lanePath(s, c.r, c.d), W = [c.x, c.y, ...(c.by || []), P[(c.by ? c.kb : c.k) * 2], P[(c.by ? c.kb : c.k) * 2 + 1]]; for (let m = 2; m < W.length; m += 2) if (Math.max(Math.abs(W[m] - W[m - 2]), Math.abs(W[m + 1] - W[m - 1])) > 1) gaps++;
+  }
+  assert(pairs > 20 && hop === 0 && gaps === 0, 'd\'une porte à l\'autre par les rues (' + [pairs, hop, gaps] + ')');
+});
+await test('Conduite, cas durs : au relais un seul virage, sans apparition ; recul sans se retourner ; garé sur sa case au bout de la voie', async () => {
+  const D = M.cart_drive, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const play = (steps) => { const [x0, y0] = steps[0].at, d = D.newDrive(4, x0, y0, steps[0].yaw); let rot = 0, jump = 0, vmin = 0; for (const st of steps) for (let f = 0; f < 60 * (st.s || 1); f++) { const y = d.yaw, px = d.x, pz = d.z; D.drive(d, { x: st.at[0], y: st.at[1], ahead: st.ahead, go: st.go !== false && st.ahead.length > 0, kg: 300, push: 0 }, 1 / 60); rot += Math.abs(wrap(d.yaw - y)); jump = Math.max(jump, Math.hypot(d.x - px, d.z - pz)); vmin = Math.min(vmin, d.v); } return { d, rot, jump, vmin }; };
+  // le relais : la simulation va au bout de sa route (-3,0), repasse par le carrefour (-2,0) en faisant une boucle par (-2,1), et prend la route du nord
+  const west = [[0, 0], [-1, 0], [-2, 0], [-3, 0]], north = []; for (let k = 0; k < 10; k++) north.push([-2, -k]); const S = [{ at: [1, 0], ahead: west, yaw: -Math.PI / 2 }];
+  west.forEach((q, i) => S.push({ at: q, ahead: west.slice(i + 1) })); S.push({ at: [-2, 1], ahead: north }); north.forEach((q, i) => S.push({ at: q, ahead: north.slice(i + 1) })); S.push({ at: [-2, -9], ahead: [], s: 3 });
+  const r = play(S); assert(r.jump < 0.4, 'aucune apparition (' + r.jump.toFixed(2) + ' m)'); assert(r.rot < 3.6, 'un seul virage au relais, pas un tour sur place (' + (r.rot * 57.3).toFixed(0) + '°)'); assert(Math.hypot(r.d.x + 4, r.d.z + 18) < 0.5 && r.d.v === 0, 'garé sur sa case au bout de la voie (' + [r.d.x.toFixed(2), r.d.z.toFixed(2)] + ')');
+  // la simulation le fait reculer d'une case : il y revient à reculons, cap gardé
+  const line = []; for (let k = 0; k < 6; k++) line.push([0, k]); const B = [{ at: [0, 0], ahead: line.slice(1), yaw: 0 }]; line.forEach((q, i) => { if (i) B.push({ at: q, ahead: line.slice(i + 1) }); }); B.push({ at: [0, 5], ahead: [], s: 2 }); const fw = play(B), y0 = fw.d.yaw;
+  let rot = 0, vmin = 0; for (let f = 0; f < 240; f++) { const y = fw.d.yaw; D.drive(fw.d, { x: 0, y: 4, ahead: [[0, 5]], go: false, kg: 300, push: 0, yaw: 0 }, 1 / 60); rot += Math.abs(wrap(fw.d.yaw - y)); vmin = Math.min(vmin, fw.d.v); }
+  assert(rot < 0.3 && vmin < -0.2 && vmin >= -D.DRIVE.rev - 0.05 && Math.hypot(fw.d.x, fw.d.z - 8) < 1.2 && Math.abs(wrap(fw.d.yaw - y0)) < 0.2, 'à reculons, sans demi-tour (' + [(rot * 57.3).toFixed(0), vmin.toFixed(2), fw.d.z.toFixed(2)] + ')');
+  // coupé net en plein recul (la voie se libère) : il s'arrête et repart sans à-coup
+  const cu = play(B); let jolt = 0, back0 = 0; for (let f = 0; f < 150; f++) { const v = cu.d.v; D.drive(cu.d, f < 45 ? { x: 0, y: 4, ahead: [[0, 5]], go: false, kg: 300, push: 0, yaw: 0 } : { x: 0, y: 4, ahead: [[0, 5], [0, 6], [0, 7]], go: true, kg: 300, push: 0, yaw: 0 }, 1 / 60); jolt = Math.max(jolt, Math.abs(cu.d.v - v) * 60); back0 = Math.min(back0, cu.d.v); } assert(back0 < -0.2 && jolt < 6 && cu.d.v >= 0, 'du recul à la marche avant, sans à-coup (' + [back0.toFixed(2), jolt.toFixed(1), cu.d.v.toFixed(2)] + ')');
+  // la même case, mais tête retournée (aller-retour sur une voie étroite) : un demi-tour, pas une marche arrière
+  const ut = play(B), back = [[0, 4], [0, 3], [0, 2], [0, 1], [0, 0]]; let r2 = 0, v2 = 0; back.forEach((q, i) => { for (let f = 0; f < 60; f++) { const y = ut.d.yaw; D.drive(ut.d, { x: q[0], y: q[1], ahead: back.slice(i + 1), go: i < back.length - 1, kg: 300, push: 0, yaw: Math.PI }, 1 / 60); r2 += Math.abs(wrap(ut.d.yaw - y)); v2 = Math.min(v2, ut.d.v); } });
+  assert(r2 > 2.6 && r2 < 4.4 && v2 > -0.3 && Math.abs(wrap(ut.d.yaw - Math.PI)) < 0.5, 'aller-retour : il tourne, tête la première (' + [(r2 * 57.3).toFixed(0), v2.toFixed(2), (ut.d.yaw * 57.3).toFixed(0)] + ')');
+  // en avance sur la simulation (côte, boue) ou arrêté pour la nuit : il attend, sans reculer ; un être surgi devant lui : il recule d'un pas
+  const go = (d, q, o, s, w) => { for (let f = 0; f < 60 * s; f++) { const x = d.x, z = d.z; D.drive(d, { x: q[0], y: q[1], kg: 300, push: 0, go: true, yaw: 0, ...o }, 1 / 60); const vx = (d.x - x) * 60, vz = (d.z - z) * 60; w.v = Math.min(w.v, d.v); w.side = Math.max(w.side, Math.abs(vx * Math.cos(d.yaw) - vz * Math.sin(d.yaw))); w.back = Math.min(w.back, vx * Math.sin(d.yaw) + vz * Math.cos(d.yaw)); } };
+  const road = []; for (let k = 0; k < 14; k++) road.push([0, k]); const zero = () => ({ v: 0, side: 0, back: 0 }), off = () => { const d = D.newDrive(4, 0, 0, 0); for (let k = 0; k < 6; k++) go(d, road[k], { ahead: road.slice(k + 1, k + 8) }, 1, zero()); return d; };
+  const slow = zero(), d1 = off(); for (let k = 6; k < 9; k++) go(d1, road[k], { ahead: road.slice(k + 1, k + 8) }, 3, slow); assert(slow.v > -0.02, 'la simulation ralentit : il attend, il ne recule pas (' + slow.v.toFixed(2) + ' m/s)');
+  const night = zero(), d2 = off(); go(d2, road[5], { ahead: road.slice(6, 13), go: false }, 5, night); assert(night.v > -0.02 && d2.v === 0 && d2.z - 10 < 1.9, 'arrêt sans obstacle : sans reculer, à moins d\'une case (' + [night.v.toFixed(2), (d2.z - 10).toFixed(2)] + ')');
+  const met = zero(), d3 = off(); go(d3, road[5], { ahead: road.slice(6, 13), go: false, held: true }, 5, met); assert(met.v < -0.2 && d3.z - 10 < 0.6, 'un être devant lui : il lui rend sa case (' + [met.v.toFixed(2), (d3.z - 10).toFixed(2)] + ')');
+  // garé au bout du crochet, il n'apprend sa route qu'au départ (elle repasse par le carrefour) : il fait demi-tour sur place, il n'y est pas traîné
+  for (const S of [[[0, 6], [1, 5], [0, 4]], [[-1, 5], [0, 4]], [[0, 4]]]) {
+    const d = D.newDrive(4, 0, 0, 0), w = zero(), out = [...S]; for (let k = 0; k < 6; k++) go(d, road[k], { ahead: road.slice(k + 1, 6), go: k < 5 }, k < 5 ? 1 : 3, zero()); for (let k = 1; k < 10; k++) out.push([k, 4]);
+    for (let k = 0; k < out.length - 1; k++) { const a = out[k - 1] || road[5], q = out[k]; go(d, q, { ahead: out.slice(k + 1, k + 8), yaw: Math.atan2(q[0] - a[0], q[1] - a[1]) }, 1, w); }
+    assert(w.side < 0.8 && w.back > -0.25 && Math.hypot(d.x - 16, d.z - 8) < 2.5, 'départ du relais : ni traîné de côté, ni à reculons (' + [S.length, w.side.toFixed(2), w.back.toFixed(2), d.x.toFixed(1), d.z.toFixed(1)] + ')');
+  }
+});
+await test('Demi-tour attelé : la caisse suit le conducteur, le cheval ne pousse pas la charrette à reculons', async () => {
+  const CR = M.cart_rig || await import(SRC + 'cart_rig.js'), LO = M.loco || await import(SRC + 'loco.js'), SC = M.sim_core || await import(SRC + 'sim_core.js'), T = await import('./vendor/three.module.min.js'), s = M.state.createWorldState(7);
+  M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); s.minute = 420; for (let i = 0; i < 20; i++) SC.simTick(s);
+  const c = M.caravan.cartsOf(s).find((q) => q.h >= 0 && q.drv >= 0 && q.st < 2); assert(c, 'un attelage'); for (const q of M.caravan.cartsOf(s)) if (q !== c) q.st = 3;
+  const rs = M.cart_road.PATHS.map((_, r) => r).filter((r) => M.cart_road.PATHS[r].length > 160).slice(0, 3), out = [], turn = [], gone = [];
+  for (const r of rs) {
+    const put = (P, k, d) => { Object.assign(c, { r, k, d, x: P[k * 2], y: P[k * 2 + 1], cx: P[(k - d) * 2], cy: P[(k - d) * 2 + 1], st: 0, stuck: 0 }); delete c.by; M.state.setNpc(s, c.h, { gridX: c.x, gridY: c.y }); M.state.setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); };
+    const L = M.cart_lane.lanePath(s, r, 1), B = M.cart_lane.lanePath(s, r, -1), k = L.length >> 2, hm = new T.Object3D(), o = new T.Object3D(); put(L, k, 1);
+    hm.userData = { beast: true, rig: true, kind: 'horse' }; hm.position.set(c.x * 2, 0, c.y * 2); hm.rotation.y = Math.atan2(c.x - c.cx, c.y - c.cy); o.userData.procedural = true; o.position.set(c.cx * 2, 0, c.cy * 2); o.userData.yaw = hm.rotation.y;
+    const ctx = { entityMeshes: new Map([[c.h + 1, hm]]), hmap: null, time: 0 }; let back = 0;
+    const min = () => { for (let f = 0; f < 60; f++) { const x = hm.position.x, z = hm.position.z; CR.stepCart(ctx, o, c, 1 / 60, 0, s); LO.stepLocomotion(hm, c.x * 2, c.y * 2, 1 / 60, null); const D = hm.userData.drive; if (D && D.v > 0.2 && ((hm.position.x - x) * Math.sin(hm.rotation.y) + (hm.position.z - z) * Math.cos(hm.rotation.y)) * 60 < -0.25) back++; } };
+    for (let i = 0; i < 6; i++) { put(L, k + i, 1); min(); }
+    let kb = 0, bd = 1e9; for (let j = 1; j < B.length / 2 - 12; j++) { const d = Math.hypot(B[j * 2] - c.cx, B[j * 2 + 1] - c.cy); if (d < bd) { bd = d; kb = j; } }
+    for (let i = 0; i < 6; i++) { put(B, kb - i, -1); if (!i) hm.userData.drive.yaw += 2.7; min(); } // le conducteur a déjà tourné
+    out.push(back);
+    // la simulation le fait reculer, case par case (ruelle) : la caisse, un peu de travers au départ, reste devant lui sans se mettre en portefeuille
+    put(L, k, 1); delete hm.userData.drive; hm.position.set(c.x * 2, 0, c.y * 2); o.position.set(c.cx * 2, 0, c.cy * 2); o.userData.yaw = hm.rotation.y = Math.atan2(c.x - c.cx, c.y - c.cy); for (let i = 0; i < 6; i++) { put(L, k + i, 1); min(); }
+    o.userData.yaw += 0.4; for (let i = 1; i < 5; i++) { put(L, k + 5 - i, 1); min(); min(); } const D = hm.userData.drive; turn.push(Math.abs(Math.atan2(Math.sin(o.userData.yaw - D.yaw), Math.cos(o.userData.yaw - D.yaw)))); gone.push(Math.hypot(hm.position.x - L[(k + 5) * 2] * 2, hm.position.z - L[(k + 5) * 2 + 1] * 2));
+  }
+  assert(out.length > 0 && Math.max(...out) < 26, 'le corps et la caisse suivent en moins d\'une demi-seconde (images à reculons : ' + out + ')');
+  assert(Math.max(...turn) < 0.5 && Math.min(...gone) > 4, 'à reculons sur quatre cases, la caisse reste dans l\'axe (' + turn.map((v) => (v * 57.3).toFixed(0) + '°') + ', recul ' + gone.map((v) => v.toFixed(1)) + ' m)');
+});
+await test('Chaussée et rives : pas de mur au ras de l\'eau, talus élargi sous un haut remblai, le sol des faubourgs bâtis ne bouge pas, la voie ne penche pas, pas de marche au pont', async () => {
+  const RB = M.road_bed, RL = M.relief, CR = M.cart_road, ST = M.settlement, BP = M.bridge_plan, s = createWorldState(7), g = s.grid, o = {}, R = {}, seen = new Set(); let shore = 0, town = 0, built = 0, worst = 0, n = 0;
+  const wet = (x, y) => RL.reliefCell.bare(g, x, y, o).wet, near = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && wet(x + i, y + j)) return true; return false; };
+  for (const P of CR.PATHS) for (let k = 0; k < P.length; k += 4) for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const x = P[k] + i, y = P[k + 1] + j, q = x * 4096 + y; if (seen.has(q)) continue; seen.add(q); const b = RL.reliefCell.bare(g, x, y, o); if (b.wet) continue; const h = b.h, d = RL.reliefCell(g, x, y, R).walk - h; n++; const cd = M.settle_grid.cellAt(x, y); if (cd >= 4 && cd <= 6) { built++; if (Math.abs(d) > 0.5) town++; } if (d > 1.15 && near(x, y)) { shore++; worst = Math.max(worst, d); } }
+  assert(n > 5000 && shore < n * 0.001 && worst < 2.6, 'au ras de l\'eau, la chaussée ne fait pas de mur (' + [shore, worst.toFixed(1), n] + ')'); assert(built > 150 && town === 0, 'maisons, cours et murs gardent leur sol (' + [town, built] + ')');
+  const tilt = []; CR.PATHS.forEach((_, r) => { const L = M.cart_lane.lanePath(s, r, 1); for (let k = 3; k < L.length / 2 - 3; k++) { const dx = L[k * 2 + 4] - L[k * 2 - 4], dy = L[k * 2 + 5] - L[k * 2 - 3], l = Math.hypot(dx, dy) || 1, f = (q) => RL.heightAt(g, L[k * 2] - dy / l * q, L[k * 2 + 1] + dx / l * q); tilt.push(Math.atan2(Math.abs(f(0.35) - f(-0.35)), 1.4) * 57.3); } });
+  const lean = tilt.filter((v) => v > 8).length; assert(lean < tilt.length * 0.03, 'la voie ne penche presque nulle part, talus des bourgs compris (' + [lean, tilt.length] + ')');
+  const bare = (h) => () => ({ h, wet: 0, flat: false }), W = ST.ROADS.findIndex((r) => r.wide), P = CR.PATHS[W]; let pt = null;
+  for (let k = 12; k < P.length / 2 - 12 && !pt; k += 3) { const dx = P[k * 2 + 8] - P[k * 2 - 8], dy = P[k * 2 + 9] - P[k * 2 - 7], l = Math.hypot(dx, dy) || 1, x = Math.round(P[k * 2] - dy / l * 7.6), y = Math.round(P[k * 2 + 1] + dx / l * 7.6); if (RB.bedAt(RB.bedAt.memo(), x, y, bare(6), 6) === null && RB.bedAt(RB.bedAt.memo(), x, y, bare(6), 0)) pt = [x, y]; }
+  assert(pt, 'à 7 cases du fil : rien pour une chaussée au ras du sol, un talus pour un remblai de 6 m'); const tall = RB.bedAt(RB.bedAt.memo(), pt[0], pt[1], bare(6), 0); assert(tall.t > 0 && tall.t < 0.6 && Math.abs(tall.h - 6) < 1e-6 && RB.BED.tall > 0, 'talus large et doux (' + tall.t.toFixed(2) + ')');
+  for (const b of BP.bridgesOf()) { if (!b.end || b.quay) continue; const ux = b.x1 - b.x0, uy = b.y1 - b.y0; let best = 0, c = null; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const x = b.x1 + i, y = b.y1 + j, d = i * ux + j * uy; if (d > best && !wet(x, y) && !BP.bridgeAt(x, y)) { best = d; c = [x, y]; } } if (c) assert(Math.abs(RL.reliefCell.deck(g, b, 1, -99) - RL.reliefCell(g, c[0], c[1], R).walk) < 0.3, 'pont à une rive : pas de marche au bout (' + [b.x0, b.y0] + ')'); }
 });
 // <<< tests attelage
 await test('Avant-combat : sens propres à chacun, discrétion, vitesse, jugement avant d\'engager, le plus vif d\'abord, pris sur le vif', async () => {

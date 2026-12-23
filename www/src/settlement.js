@@ -27,6 +27,7 @@ import { fillGardens } from './garden_fill.js';
 import { groves } from './settle_grove.js';
 import { pathFrom } from './settle_path.js';
 import { trail } from './settle_trail.js';
+import { widenRoads } from './road_width.js';
 export const TC = T0;
 const DEFS = [ // x, y : emplacement de principe (le site réel est cherché autour) ; r en cases (1 case = 2 m) ; need : ce que le lieu attend du pays ; o = écarts au gabarit KIND
   { key: 'brumeval', name: 'Brumeval', kind: 'city', x: 58, y: 50, r: 24, need: { river: 1, meadow: 1 }, locs: ['market', 'temple', 'tavern', 'smithy', 'barracks', 'prison', 'bathhouse'], feat: ['orchard', 'pasture', 'pond'] },
@@ -128,6 +129,7 @@ fitFences([...SETTLEMENTS, ...SITES], townWet); // clôtures et murets ajustés 
 groves(SETTLEMENTS); // bosquets et arbres de village, une fois chemins et clôtures posés (settle_grove.js)
 fillGardens(SETTLEMENTS); // contenu des cours et jardins selon l'usage du bâtiment (garden_fill.js)
 for (const t of SETTLEMENTS) if (t.walls.length) fitWall(t); // la muraille ferme les cases où on la voit, et elles seules (settle_wall.js)
+widenRoads(ROADS, SETTLEMENTS, SITES, townWet); // routes et sentiers à la largeur des attelages, là où rien n'est posé (road_width.js)
 
 export const LOC_POS = {}; // clé de lieu -> case devant la porte (accessible), lue par data_world LOCATIONS
 for (const t of SETTLEMENTS) {
