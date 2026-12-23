@@ -17,6 +17,7 @@ export function mineFx(app, it) {
   const s = app.state, go = () => { app.mineOn = 0; const q = useMine(s, s.playerIdx, it); if (q.ok && app.ctx) { app.ctx.cam.tx = undefined; app.move = null; app.ctx.needsResync = true; } say(app, q.text); return q; }; // cam.tx : la caméra se pose d'un coup de l'autre côté
   if (app.mineOn) return ''; if (typeof document === 'undefined') return go().text;
   if (it.sub === 'dig') { const no = heroOpen.no(s, s.playerIdx, it); if (no) { say(app, no); return ''; } app.mineOn = 1; app.move = null; fadeTransition(go, '#000', 900); return ''; } // on perce l'entrée
+  const no = useMine.no(s, s.playerIdx, it); if (no) { say(app, no); return ''; } // refusé : on le dit, l'écran ne noircit pas
   app.mineOn = 1; app.move = null; fadeTransition(go, '#000', MS); return '';
 }
 

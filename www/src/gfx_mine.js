@@ -43,7 +43,7 @@ function shell(ctx, U, k, pr, cx, cz) { // sol et parois de l'étage k ; cx, cz 
     }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aSun', new THREE.Float32BufferAttribute(sun, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); g.computeBoundingSphere();
-  const o = new THREE.Mesh(g, mat()); o.receiveShadow = false; return o;
+  const o = new THREE.Mesh(g, mat()); o.receiveShadow = false; o.userData.own = true; return o; // own : la géométrie part avec la galerie (drop)
 }
 let MAT = null; const uDay = { value: 1 }; // jour du dehors, 0 à 1 : ce qui entre par la bouche suit l'heure
 function mat() { // roche : couleur par sommet, grain peint une fois ; la couleur éclaire un peu d'elle-même (lumière des lanternes déjà dans les sommets)

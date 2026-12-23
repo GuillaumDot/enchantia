@@ -6,10 +6,10 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { scheduleAct } from './npc_routine.js';
-import { ugOf, frontsOf, growMine } from './mine_map.js';
+import { ugOf, mineAt, frontsOf, growMine } from './mine_map.js';
 import { mouthOf, gateOf, shaftOf, shutOf, landing, pass } from './mine_walk.js';
 import { planCell, CK } from './mine_plan.js';
-import { depthOf, surfX, underX } from './under.js';
+import { depthOf, surfX, underX, UNDER } from './under.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, OUT = FL.PRISON | FL.HOSTILE | FL.COMBAT | FL.FLEE | FL.DEAD, cheb = (x, y, u, v) => Math.max(Math.abs(x - u), Math.abs(y - v));
 export const CREW = Object.freeze({ pace: 1, from: 7, to: 18, noon: 810 }); // cases abattues par piqueur et par jour, heures où l'on abat, l'après-midi
@@ -63,9 +63,22 @@ export function manStations(s, U, k) {
   }
 }
 
+// Personne ne reste au fond sans raison : le mineur blessé sorti de l'équipe, le commis qui a quitté la mine du héros, le poursuivant semé dans les
+// galeries. Toutes les dix minutes, hors de la mine où se tient le héros, ils retrouvent le jour à la bouche. Les bêtes du fond y restent.
+function strays(s, px, py, pk) {
+  const here = pk ? mineAt(s, px, py) : null, C = s.ugc; let k = 0;
+  for (let i = 0; i < s.npcCount; i++) {
+    if (s.dv.getInt16(i * 64 + 4, true) >= UNDER.EDGE || i === s.playerIdx) continue; const n = getNpc(s, i, N), e = s.ext[i] || {}; // d'abord la case : presque tout le monde est au jour
+    if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.BEAST | FL.DEAD) || e.follow || e.tamed || (C && C.of.has(i))) continue; const U = mineAt(s, n.gridX, n.gridY); if (!U || U === here) continue;
+    const o = mouthOf(s, U), c = landing(s, i, o[0], o[1]); setNpc(s, i, { gridX: c[0], gridY: c[1] }); if (s.rt && s.rt[i]) s.rt[i] = null; k++;
+  }
+  return k;
+}
+
 // Une fois par minute de jeu : les relèves hors de vue, et l'avancement.
 export function stepMineCrew(s, clk) {
   if (!clk || s.playerIdx < 0 || s.combat) return 0; const p = getNpc(s, s.playerIdx, P), px = p.gridX, py = p.gridY, pk = depthOf(px), H = Math.floor(s.minute / 60); let cut = 0;
+  if (s.minute % 10 === 0 && ugOf(s).list.length) { crewBelow(s, ugOf(s).list[0]); strays(s, px, py, pk); }
   for (const U of ugOf(s).list) {
     if (U.wild) continue; const L = crewBelow(s, U); if (!L.length) continue; const inn = pk > 0 && surfX(px) >= U.x0 && surfX(px) <= U.x1 && py >= U.y0 && py <= U.y1, up = !pk && cheb(px, py, U.m.cave[0], U.m.cave[1]) <= NEAR + 6; let one = 0, hew = 0;
     for (const i of L) {

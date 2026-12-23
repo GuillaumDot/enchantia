@@ -77,6 +77,7 @@ export function useMine(s, idx, it) {
   if (useMine.after) useMine.after(s, idx, U, it.sub); // l'équipe à son poste, qui habite là (mine_crew.js, mine_life.js)
   return { ok: true, key: U.key, sub: it.sub, text: it.sub === 'in' ? U.name + (old ? '. ' + useMine.before.say(s, U) : '') : it.sub === 'out' ? 'Le jour' : it.sub === 'down' ? 'Étage du fond' : 'Galerie haute' };
 }
+useMine.no = (s, idx, it) => { const U = ugOf(s).by.get(it.key); return U ? why(s, getNpc(s, idx, P), U, it.sub) : 'La mine n\'est plus là.'; }; // ce qui empêche de passer, ou '' (mine_fx.js : pas de fondu pour rien)
 useMine.after = useMine.open = useMine.before = null; // before : qui habite là, posé avant que le héros voie la galerie (mine_life.js)
 
 // Le héros pousse droit dans la bouche, ou vers le jour au bout de la galerie : le passage à prendre, ou null (input_move.js).
