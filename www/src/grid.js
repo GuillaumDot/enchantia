@@ -104,7 +104,7 @@ export function setCell(c, x, y, v) {
   c.edits.set(ekey(x, y), v);
   if ((v >> 4) & 7) c.active.add(ekey(x, y));
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), a = chunk(c, cx, cy), i = (y - cy * CS) * CS + (x - cx * CS), o = a[i]; a[i] = v;
-  if ((o ^ v) & 0x40000f || getCell.sidx(o) !== getCell.sidx(v)) { const R = c.recent || (c.recent = { n: 0, q: new Int32Array(64) }), j = (R.n++ & 31) * 2; R.q[j] = x; R.q[j + 1] = y; } // sol, route ou ouvrage changé : les 32 dernières cases, pour qui garde un tracé (cart_lane.js) ; jamais sauvées
+  if ((o ^ v) & 0x700000 || ((o & 15) === 4) !== ((v & 15) === 4) || getCell.sidx(o) !== getCell.sidx(v)) { const R = c.recent || (c.recent = { n: 0, q: new Int32Array(64), at: new Map() }), j = (R.n++ & 31) * 2; R.q[j] = x; R.q[j + 1] = y; R.at.set(((x >> 4) + 2048) * 4096 + (y >> 4) + 2048, R.n); } // obstacle, eau, route ou ouvrage changé (pas l'herbe qui brûle) : les 32 dernières cases et la dalle de 16 cases touchée, pour qui garde un tracé (cart_lane.js) ; jamais sauvées
 }
 
 // Une retouche redevenue identique au terrain d'origine (objet remis à sa place, movables.js) est oubliée : elle ne pèse plus dans la sauvegarde.

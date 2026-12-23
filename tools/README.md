@@ -57,7 +57,7 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Gros plan d’êtres dans une vraie partie (charrette, cavalier, héros, loup, garde) | `node tools/pw/near.mjs dossier/ cart mount hero wolf guard@12` |
 | Attelages et routes : circulation minute par minute (attentes, croisements, dépassements, chevauchements, sauts), plan des voies d'une route | `node tools/carts.mjs [--seed N] [--days 5] [--where] [--why]` · `--plan r,k` |
 | Conduite d'un attelage à l'écran (secousses, virages, écart à sa case, décor frôlé), sans navigateur, 60 images par seconde | `node tools/cartfeel.mjs [--seed N] [--worst] [--trace n] [--root <arbre>]` |
-| Deux attelages qui se croisent dans une vraie partie : mesures et vues d'une caméra à part | `node tools/pw/ride.mjs dossier/ [--road r,k] [--views 6] [--dpr 2]` (~2 min) |
+| Deux attelages qui se croisent dans une vraie partie : mesures et vues d'une caméra à part | `node tools/pw/ride.mjs dossier/ [--road r,k] [--views 6] [--dpr 2] [--high 8] [--side 0]` (~4 min ; `--side 0` : une vue de chaque côté de la route) |
 | L'argent total de l'île, jour par jour : il ne doit ni fondre ni gonfler sans raison… | `node tools/money.mjs` (options : en-tête du fichier) |
 | Échanges entre habitants, jour par jour : ventes, trocs, dons, prêts rendus, refus, tuyaux, qui vend à qui, répliques en clair | `node tools/barter.mjs 7 3 [--say 14] [--only swap,gift]` |
 | Comment circulent les nouvelles (s.w.nv, news.js) : monde complet sous Node… | `node tools/news.mjs` (options : en-tête du fichier) |

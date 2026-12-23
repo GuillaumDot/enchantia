@@ -12,7 +12,7 @@ import { transientOf } from './climate.js';
 
 export const LANES = Object.freeze({ cart: 1, walk: 2, reach: 2, look: 30, pass: 14, gap: 5, light: 0.34, puff: 45 }); // écart à droite du fil, en cases : attelage et cavalier, marcheur ; largeur fouillée ; passage étroit surveillé ; dépassement le plus long ; élargissement où l'on ne se croise pas encore ; effort et souffle au-delà desquels on ne trotte plus
 const D8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], TURN = [0, 0.35, 2.2, 9, 30], INF = 1e9;
-const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by)), LOOP = 14; // LOOP : indices sur lesquels une voie ne reprend pas une de ses cases
 
 // Sens du fil à la case k, lissé sur trois cases de part et d'autre (vecteur unité), et sa droite quand on roule dans le sens d.
 function dirAt(P, k, d) {
@@ -21,7 +21,7 @@ function dirAt(P, k, d) {
 }
 
 function trace(s, r, d, want, other = null) { // plus court chemin sur (case, sens d'arrivée) : à droite du fil, droit, jamais en arrière
-  const P = PATHS[r], n = P.length / 2, R = LANES.reach, out = new Array(P.length), g = s.grid, keep = g && g.sparse, M = new Map(), O = new Set(), end = [len.lane[r] && len.lane[r][0] > 0, len.lane[r] && len.lane[r][1] > 0];
+  const P = PATHS[r], n = P.length / 2, R = LANES.reach, first = d > 0 ? 0 : n - 1, g = s.grid, keep = g && g.sparse, M = new Map(), O = new Set(), end = [len.lane[r] && len.lane[r][0] > 0, len.lane[r] && len.lane[r][1] > 0];
   if (other) for (let i = 0; i < other.length; i += 2) O.add(other[i] * 4096 + other[i + 1]);
   if (g) g.sparse = new Map(); // lecture clairsemée : on trace loin du héros sans générer le terrain (grid.js)
   const cell = (x, y) => { // 0 mur ou eau, 1 herbe où l'on peut mordre en biais, 2 accotement (marcheurs), 3 chaussée libre
@@ -29,8 +29,10 @@ function trace(s, r, d, want, other = null) { // plus court chemin sur (case, se
     const hard = s.grid ? solidAt(s, x, y) : false, c = s.grid ? mudCell.peek(s, x, y) : 0, bay = bayAt(x, y);
     v = hard || (c & 15) === 4 ? 0 : (laneFree(x, y) || (c >> 22) & 1) && !(bay && bay[2] !== r) ? 3 : 1; M.set(key, v); return v;
   };
+  let U = null; // la passe d'avant repassait sur ses cases (route en épingle, fil qui boucle) : case -> indices de trajet où elle l'a prise
   const cand = (k) => {
-    const x0 = P[k * 2], y0 = P[k * 2 + 1], own = (x, y) => (O.has(x * 4096 + y) ? 2.5 : 0), L = [[x0, y0, Math.abs(want) * 1.6 + 0.4 + own(x0, y0)]]; if ((k === 0 && end[0]) || (k === n - 1 && end[1])) return [[x0, y0, 0]]; // au relais : sa baie
+    const j = (k - first) * d, own = (x, y) => { let v = O.has(x * 4096 + y) ? 2.5 : 0; const u = U && U.get(x * 4096 + y); if (u) for (const t of u) if (t < j - 1 && t >= j - LOOP) { v += 25; break; } return v; };
+    const x0 = P[k * 2], y0 = P[k * 2 + 1], L = [[x0, y0, Math.abs(want) * 1.6 + 0.4 + own(x0, y0)]]; if ((k === 0 && end[0]) || (k === n - 1 && end[1])) return [[x0, y0, 0]]; // au relais : sa baie
     const [tx, ty] = dirAt(P, k, d);
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
       if ((!dx && !dy) || cell(x0 + dx, y0 + dy) < 3) continue;
@@ -40,7 +42,8 @@ function trace(s, r, d, want, other = null) { // plus court chemin sur (case, se
     }
     return L;
   };
-  const first = d > 0 ? 0 : n - 1, back = []; let C = cand(first), cost = C.map((c) => new Float64Array(8).fill(c[2]));
+  const pass = () => {
+  const back = [], out = new Array(P.length); let C = cand(first), cost = C.map((c) => new Float64Array(8).fill(c[2]));
   back.push({ C, from: null });
   for (let j = 1; j < n; j++) {
     const k = first + j * d, N = cand(k), nc = N.map(() => new Float64Array(8).fill(INF)), from = N.map(() => new Int32Array(8).fill(-1)), [tx, ty] = dirAt(P, k, d);
@@ -53,23 +56,38 @@ function trace(s, r, d, want, other = null) { // plus court chemin sur (case, se
     back.push({ C: N, from }); C = N; cost = nc;
   }
   let bi = -1, bv = 0, bc = INF; cost.forEach((a, i) => a.forEach((c, v) => { if (c < bc) { bc = c; bi = i; bv = v; } }));
-  if (g) g.sparse = keep;
-  if (bi < 0) return P; // rien ne tient d'un bout à l'autre : le fil lui-même
+  if (bi < 0) return null;
   for (let j = n - 1; j >= 0; j--) { const k = first + j * d, q = back[j]; out[k * 2] = q.C[bi][0]; out[k * 2 + 1] = q.C[bi][1]; if (j) { const f = q.from[bi][bv]; bi = f >> 3; bv = f & 7; } }
   return out;
+  };
+  let best = null, bn = INF;
+  for (let m = 0; m < 3 && bn; m++) { // une voie ne repasse pas sur ses propres cases : deux attelages qui se suivent s'y trouveraient nez à nez
+    const o = pass(), seen = new Map(); if (!o) break; let rep = 0;
+    for (let j = 0; j < n; j++) { const k = first + j * d, key = o[k * 2] * 4096 + o[k * 2 + 1], u = seen.get(key); if (!u) seen.set(key, [j]); else { if (j - u[u.length - 1] <= LOOP) rep++; u.push(j); } }
+    if (rep < bn) { bn = rep; best = o; } U = seen;
+  }
+  if (g) g.sparse = keep;
+  return best || P; // rien ne tient d'un bout à l'autre : le fil lui-même
 }
 
 // Une case retouchée depuis (route posée ou arrachée, mur, arbre) touche-t-elle la chaussée de P ? (grid.setCell garde les 32 dernières)
-function touched(E, a, P) {
-  if (E.n - a.rev > 32) return true;
-  for (let i = a.rev; i < E.n; i++) { const x = E.q[(i & 31) * 2], y = E.q[(i & 31) * 2 + 1]; for (let k = 0; k < P.length; k += 2) if (cheb(x, y, P[k], P[k + 1]) <= 3) return true; }
+// Une case de chaussée compte à 3 cases du fil ; une autre (feu de bivouac, arbre) seulement si elle touche la voie gardée. File
+// débordée (plus de 32 retouches depuis la dernière lecture) : on regarde les dalles de 16 cases que longe la route.
+const slab = (x, y) => ((x >> 4) + 2048) * 4096 + (y >> 4) + 2048;
+function slabs(P) { const S = new Set(); for (let k = 0; k < P.length; k += 2) for (let j = 0; j < 4; j++) S.add(slab(P[k] + (j & 1 ? 3 : -3), P[k + 1] + (j & 2 ? 3 : -3))); return [...S]; }
+function touched(s, E, a, P) {
+  if (E.n - a.rev > 32) { for (const q of a.ch || (a.ch = slabs(P))) if ((E.at.get(q) || 0) > a.rev) return true; return false; }
+  for (let i = a.rev; i < E.n; i++) {
+    const x = E.q[(i & 31) * 2], y = E.q[(i & 31) * 2 + 1], road = laneFree(x, y) || (mudCell.peek(s, x, y) >> 22) & 1, L = a.L;
+    for (let k = 0; k < P.length; k += 2) if ((road && cheb(x, y, P[k], P[k + 1]) <= 3) || cheb(x, y, L[k], L[k + 1]) <= 1) return true;
+  }
   return false;
 }
 
 // Voie entière de la route r dans le sens d : cases à plat, même longueur et mêmes indices que PATHS[r]. walk : le bord, pour un marcheur.
 export function lanePath(s, r, d, walk = 0) {
   const T = transientOf(s), A = T.lanes || (T.lanes = new Map()), key = r * 4 + (d > 0 ? 2 : 0) + walk, P = PATHS[r], a = A.get(key);
-  const E = s.grid && s.grid.recent, rev = E ? E.n : 0; if (a && a.P === P && a.n === P.length && (a.rev === rev || !touched(E, a, P))) { a.rev = rev; return a.L; }
+  const E = s.grid && s.grid.recent, rev = E ? E.n : 0; if (a && a.P === P && a.n === P.length && (a.rev === rev || !touched(s, E, a, P))) { a.rev = rev; return a.L; }
   const L = trace(s, r, d, walk ? LANES.walk : LANES.cart, !walk && d < 0 ? lanePath(s, r, 1) : null); // le retour évite les cases de l'aller
   A.set(key, { P, n: P.length, L, rev }); return L;
 }
@@ -102,7 +120,7 @@ export function narrowAhead(s, c) {
   const at = s.wt && s.wt.cartAt, L = lanePath(s, c.r, c.d), n = len(c.r); if (!at || c.by || laneAt.narrow(s, c.r, c.k) || !laneAt.narrow(s, c.r, c.k + c.d)) return null;
   for (let j = 1; j <= LANES.look; j++) {
     const k = c.k + j * c.d; if (k < 0 || k >= n || !laneAt.narrow(s, c.r, k)) return null;
-    const w = at.get(L[k * 2] * 4096 + L[k * 2 + 1]); if (!w || w === c || w.st !== 0 || w.drv < 0) continue;
+    const w = at.get(L[k * 2] * 4096 + L[k * 2 + 1]); if (!w || w === c || w.st !== 0 || w.drv < 0 || w.bog > 0 || w.tip > 0 || w.fix > 0) continue; // en panne : il ne sortira pas, on va l'aider
     const a = Math.max(0, Math.min(n - 1, k - c.d)); if ((w.x - w.cx) * (L[k * 2] - L[a * 2]) + (w.y - w.cy) * (L[k * 2 + 1] - L[a * 2 + 1]) < 0) return w;
   }
   return null;

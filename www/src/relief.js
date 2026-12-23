@@ -80,11 +80,17 @@ function bare(c, x, y) { // sol nu d'une case : relief naturel et replats, sans 
   }
   S.h = h; S.l = l; S.wet = wet; S.keep = keep; S.flat = flat; return S;
 }
+// Remblai ou déblai permis (m) à 1, 2, 3, 4 cases de l'eau naturelle (au-delà : libre) : la chaussée redescend vers la rive, pas de mur au ras du lac.
+const SHORE = [0, 0.7, 1.9, 3.1, 4.3, 1e9];
+function shore(seed, x, y) { for (let d = 1; d <= 4; d++) for (let i = -d; i <= d; i++) if (natural(seed, x + i, y - d).w || natural(seed, x + i, y + d).w || natural(seed, x - d, y + i).w || natural(seed, x + d, y + i).w) return d; return 5; }
 function raw(c, x, y) { // sol et niveau d'eau d'une case avant les règles de voisinage : relief naturel, replats, chemins terrassés, grain du sol
   const a = chunkOf(c, x, y), k = (y - a.oy) * CS + (x - a.ox);
   if (a.H[k] === a.H[k]) return a;
   let { h, l, wet, keep, flat } = bare(c, x, y), calm = 1;
-  if (!wet && !flat) { const R = c.rel, b = bedAt(R.bed || (R.bed = bedAt.memo()), x, y, (i, j) => bare(c, i, j)); if (b) { h += (b.h - h) * b.t; calm = 1 - b.t * 0.8; } } // la route est terrassée (road_bed.js) ; l'eau et les replats gardent leur niveau
+  if (!wet && keep > 0.03) { // la route est terrassée (road_bed.js) ; l'eau garde son niveau, le replat d'un bourg aussi, faubourg compris (fondu sur son talus)
+    const R = c.rel, b = bedAt(R.bed || (R.bed = bedAt.memo()), x, y, (i, j) => bare(c, i, j), h);
+    if (b) { let d = (b.h - h) * b.t * keep; if (Math.abs(d) > SHORE[1]) { const m = SHORE[shore(c.seed, x, y)]; d = Math.max(-m, Math.min(m, d)); } h += d; calm = 1 - b.t * keep * 0.8; }
+  }
   const u = hash2D(x, y, c.seed ^ 0x2e11ef) / 4294967296 + hash2D(x >> 1, y >> 1, c.seed ^ 0x51ab) / 4294967296 - 1;
   a.H[k] = h + u * P.MICRO * keep * calm; a.L[k] = l; const b = wet ? bridgeAt(x, y) : null; a.F[k] = wet && (b ? !b.quay : keep > 0.5) ? 1 : 0; // grain du sol : ± 0,2 m hors des replats ; F : eau naturelle qu'un ouvrage enjambe (plan des ponts ; ailleurs, un pont bâti hors d'un replat), sinon quai plein
   return a;
@@ -96,11 +102,17 @@ function deckAt(c, x, y, lo) {
   const b = bridgeAt(x, y); if (!b || !b.line) return lo;
   bridgeAt.along(b, x, y, Q); return line(c, b, Q.s, lo);
 }
+function far(c, b, h0) { // une seule rive connue : l'autre bout descend au sol sec qui le prolonge (sinon tout le tablier garde la hauteur du remblai de la première rive, et fait une marche au bout) ; une jetée reste de niveau
+  const ux = b.x1 - b.x0, uy = b.y1 - b.y0; let best = 0, h = h0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const x = b.x1 + i, y = b.y1 + j, d = i * ux + j * uy; if (d > best && !natural(c.seed, x, y).w && !bridgeAt(x, y)) { best = d; h = reliefCell(c, x, y, E).walk; } }
+  return h;
+}
 function line(c, b, s, lo) { // s : 0 à la première rive, 1 à l'autre
   const M = c.rel.br || (c.rel.br = new Map()); let h = M.get(b.id);
-  if (!h) { M.set(b.id, h = [lo, lo]); h[0] = reliefCell(c, b.x0, b.y0, E).walk; h[1] = b.end ? h[0] : reliefCell(c, b.x1, b.y1, E).walk; }
+  if (!h) { M.set(b.id, h = [lo, lo]); h[0] = reliefCell(c, b.x0, b.y0, E).walk; h[1] = b.end ? far(c, b, h[0]) : reliefCell(c, b.x1, b.y1, E).walk; }
   s = Math.max(0, Math.min(1, s)); return Math.max(lo, h[0] + (h[1] - h[0]) * s + b.arch * 4 * s * (1 - s));
 }
+reliefCell.bare = (grid, x, y, o = {}) => { if (!grid.rel) reliefCell(grid, x, y, E); const b = bare(grid, x, y); o.h = b.h; o.wet = b.wet; o.keep = b.keep; return o; }; // le sol nu d'une case, sans chaussée ni grain (mesures, tests)
 reliefCell.deck = (grid, b, s, water) => { if (!grid.rel) reliefCell(grid, b.x0, b.y0, E); return line(grid, b, s, water + P.DECK); }; // le tablier vu du rendu (gfx_bridge_kit.js)
 
 // Une case entière : out.walk = là où l'on marche (sol, glace ou tablier), out.ground = sol nu (lit sous l'eau et sous un pont),

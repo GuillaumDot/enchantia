@@ -56,7 +56,7 @@ function led(mesh, u, mv, dr, dt, hmap) {
   const p = mesh.position, sh = u.shaft, base = sh && sh[1]-- > 0 ? sh[0] : dr.yaw, dy = wrap(base + Math.max(-0.24, Math.min(0.24, wrap(dr.yaw - base))) - mesh.rotation.y), turn = dy * Math.min(1, dt * 10);
   p.x = dr.x; p.z = dr.z; mesh.rotation.y = wrap(mesh.rotation.y + turn); mv.yaw = mv.hd = mesh.rotation.y; mv.tw = 0; mv.lean = 0; mv.bank += (Math.max(-0.05, Math.min(0.05, -dr.k * dr.v * dr.v * 0.02)) - mv.bank) * Math.min(1, dt * 5);
   if (hmap) { const ax = Math.sin(mesh.rotation.y) * 0.7, az = Math.cos(mesh.rotation.y) * 0.7, pit = Math.atan((groundSmooth(hmap, p.x + ax, p.z + az) - groundSmooth(hmap, p.x - ax, p.z - az)) / 1.4); p.y = groundSmooth(hmap, p.x, p.z); mv.pit = (mv.pit || 0) + (Math.max(-0.5, Math.min(0.5, pit)) - (mv.pit || 0)) * Math.min(1, dt * 6); }
-  mesh.rotation.x = (u.strain || 0) - (mv.pit || 0); mesh.rotation.z = mv.bank; u.spd = dr.v; u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, dr.v / (u.rig ? WALK_V.rig * strideK(dr.v) : WALK_V.proc))); return dr.v;
+  const v = Math.abs(dr.v); mesh.rotation.x = (u.strain || 0) - (mv.pit || 0); mesh.rotation.z = mv.bank; u.spd = v; u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, v / (u.rig ? WALK_V.rig * strideK(v) : WALK_V.proc))); return v; // à reculons : le même pas
 }
 
 // Une frame pour une entité : suit la cible (tx, tz), oriente, colle au sol, fixe u.spd (m/s) et u.rate (cadence d'anim).

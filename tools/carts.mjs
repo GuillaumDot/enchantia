@@ -3,6 +3,7 @@
 // attelage sur attelage, sauts de case, demi-tours sur place, croisements (arrêtés ou non), dépassements, cases hors chaussée.
 //   node tools/carts.mjs [--seed 7] [--days 6] [--root /tmp/base] [--where]      --where : où l'on attend le plus (case, route, qui)
 //   --why : chaque attente de 15 minutes et chaque demi-tour sur place, avec celui qui barre
+//   node tools/carts.mjs --loops [--seed 7]                                     voies qui repassent sur leurs propres cases (boucles)
 //   node tools/carts.mjs --plan 2,60 [--seed 7]                                  plan ASCII des deux voies de la route 2 autour de l'indice 60
 import path from 'path';
 import { pathToFileURL } from 'url';
@@ -22,6 +23,11 @@ if (opt('--plan')) {
   process.exit(0);
 }
 
+if (argv.includes('--loops')) { // une voie qui repasse sur une de ses cases à moins de 10 indices : l'attelage y tournerait en rond
+  const { lanePath } = lanes, rep = (L) => { const o = []; for (let k = 0; k < L.length; k += 2) for (let j = k + 2; j <= k + 20 && j < L.length; j += 2) if (L[k] === L[j] && L[k + 1] === L[j + 1]) { o.push(k / 2 + '=' + j / 2); break; } return o; };
+  let n = 0, m = 0; CR.PATHS.forEach((P, r) => { const f = rep(P); m += f.length; for (const d of [1, -1]) { const l = rep(lanePath(s, r, d)); n += l.length; if (l.length) console.log(`  r${r}${d > 0 ? '>' : '<'} voie : ${l.join(' ')}${f.length ? ' · fil : ' + f.join(' ') : ''}`); } });
+  console.log(`graine ${seed} : ${n} case(s) de voie repassée(s), ${m} sur le fil`); process.exit(n ? 1 : 0);
+}
 core.populateWorld(s, { name: 'Veilleur' }); core.installSim(s);
 const front = (c) => { const P = lanes ? lanes.lanePath(s, c.r, c.d) : CR.PATHS[c.r], k = c.by ? c.kb : c.k + c.d, x = c.by && c.by.length ? c.by[0] : P[k * 2], y = c.by && c.by.length ? c.by[1] : P[k * 2 + 1], o = collide.occupantAt(s, x, y, c.h), e = o >= 0 ? s.ext[o] || {} : {}, n = o >= 0 ? state.getNpc(s, o, {}) : null; return ` · devant (${x},${y}) ${collide.solidAt(s, x, y) ? 'mur' : ''}${s.blocked(x, y, c.h) ? ' barré' : ' libre'}${CV.cartAt(s, x, y) ? ' charrette ' + CV.cartAt(s, x, y).id : ''} ${o >= 0 ? `être ${o} ${e.job || e.sp || ''} site ${e.site} ${n.bitFlags.toString(16)}` : ''}`; };
 const L = () => CV.cartsOf(s), last = new Map(), seen = new Map(), where = new Map(), T = { trot: 0, cells: 0, wait: 0, over: 0, jump: 0, flip: 0, cross: 0, halted: 0, pass: 0, off: 0, on: 0, roll: 0 }, ev = {}, daily = [];

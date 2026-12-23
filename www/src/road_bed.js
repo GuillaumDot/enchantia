@@ -7,11 +7,11 @@ import { PATHS } from './cart_road.js';
 import { SITES } from './settle_sites.js';
 import { ROADW, roadWidth } from './road_width.js';
 
-export const BED = Object.freeze({ flat: 0.6, bank: 3.2, trail: 2, win: 5 }); // cases : plat gardé au-delà du bord, largeur du talus (route, sentier), demi-fenêtre du profil en long
+export const BED = Object.freeze({ flat: 0.6, bank: 3.2, trail: 2, win: 5, tall: 2.4 }); // cases : plat gardé au-delà du bord, largeur du talus (route, sentier), demi-fenêtre du profil en long ; tall : hauteur (m) au-delà de laquelle le talus s'élargit, jusqu'au double
 const X = [], Y = [], HALF = [], BANK = [], FIRST = [], LAST = [], IDX = new Map(), B = 16, key = (a, b) => (a + 2048) * 4096 + b + 2048;
 const sm = (a, b, t) => { const k = t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a); return k * k * (3 - 2 * k); };
 function lay(cells, w, bank) {
-  const i0 = X.length, n = cells.length >> 1, m = Math.ceil(w / 2 + BED.flat + bank);
+  const i0 = X.length, n = cells.length >> 1, m = Math.ceil(w / 2 + BED.flat + bank * 2);
   for (let k = 0; k < n; k++) {
     const x = cells[k * 2], y = cells[k * 2 + 1], i = X.length; X.push(x); Y.push(y); HALF.push(w / 2 + BED.flat); BANK.push(bank); FIRST.push(i0); LAST.push(i0 + n - 1);
     for (let b = (y - m) >> 4; b <= (y + m) >> 4; b++) for (let a = (x - m) >> 4; a <= (x + m) >> 4; a++) { const q = key(a, b); (IDX.get(q) || IDX.set(q, []).get(q)).push(i); }
@@ -31,11 +31,11 @@ function level(mem, i, bare) {
 level.H = new Float64Array(BED.win * 2);
 const O = { t: 0, h: 0 };
 // Case (x, y) : O.t = part du terrassement (1 sur la chaussée, 0 hors du talus), O.h = hauteur de la chaussée la plus proche ; null au loin.
-export function bedAt(mem, x, y, bare) {
+export function bedAt(mem, x, y, bare, h0) { // h0 : sol nu de la case (un remblai haut prend un talus plus large : pente douce, pas un mur)
   const L = IDX.get(key(x >> 4, y >> 4)); if (!L) return null; let t = 0, h = 0, w = 0;
   for (const i of L) {
-    const d = Math.hypot(x - X[i], y - Y[i]), lim = HALF[i] + BANK[i]; if (d >= lim) continue;
-    const v = level(mem, i, bare); if (v > 1e8) continue; const f = 1 - sm(HALF[i], lim, d), q = f / (0.2 + d * d * d * d); if (f > t) t = f; h += v * q; w += q;
+    const d = Math.hypot(x - X[i], y - Y[i]); if (d >= HALF[i] + BANK[i] * (h0 === undefined ? 1 : 2)) continue;
+    const v = level(mem, i, bare); if (v > 1e8) continue; const lim = HALF[i] + BANK[i] * (h0 === undefined ? 1 : Math.max(1, Math.min(2, Math.abs(v - h0) / BED.tall))); if (d >= lim) continue; const f = 1 - sm(HALF[i], lim, d), q = f / (0.2 + d * d * d * d); if (f > t) t = f; h += v * q; w += q;
   }
   if (!(w > 0)) return null; O.t = t; O.h = h / w; return O;
 }
