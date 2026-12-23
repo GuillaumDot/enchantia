@@ -2,7 +2,9 @@
 // fonctions : barter_need.wantsOf.more (qui veut quoi), .spareOf.more (qui cède quoi), .wordsOf.more (comment on le dit) et
 // refuse.whyNot.more (qui refuse, et pourquoi). Chaque voisin est chargé s'il existe (import dynamique, une fois) et l'on n'y pousse que si
 // la liste est là : les cartes se vendent sans eux (map_trade.js), et mieux avec eux.
-const WANT = Object.freeze({ barter_need: ['wantsOf', 'spareOf', 'wordsOf'], refuse: ['whyNot'] });
+const WANT = Object.freeze({
+  barter_need: ['wantsOf', 'spareOf', 'wordsOf'], refuse: ['whyNot']
+});
 let BOOT = null;
 
 // Pousse les crochets H { nom: fonction } dans les listes .more du module m. Rend le nombre posé.

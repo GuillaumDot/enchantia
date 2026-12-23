@@ -13,6 +13,7 @@ import { traitsOf } from './hero_traits.js';
 import { literacy, witOf, LIT } from './letters.js';
 import { placeById } from './repute.js';
 import { outfitNpc } from './outfit.js';
+import { personOf } from './npc_names.js';
 import { MAP_IDS, aP, tale } from './wr_tale.js';
 import { bitOf, densNear, MAPQ } from './wr_maps.js';
 import { wrOf, writeDoc, docOf, keyOf } from './wr_store.js';
@@ -52,7 +53,7 @@ export function editionOf(s, c, ty) {
   const r = c.ed && docOf(s, `wr_map_${c.ed[ty]}`); if (r && r.x && r.x[3] === c.no) return r;
   const j = atlasOf(s).c.indexOf(c), t = T.get(c.t); let m = 0;
   for (const id of MAP_IDS) if ((c.m >>> MAP_IDS.indexOf(id)) & 1) { const p = placeById(id); if (p && (ty === 0 || (ty === 1 ? id < 100 || p.kind === 'inn' : Math.hypot(p.x - t.x, p.y - t.y) < CARTO.dangers))) m |= bitOf(id); } // les routes : bourgs et relais ; les terres sauvages : ses alentours
-  const d = writeDoc(s, 'map', c.i, [m >>> 0, ...crosses(c, ty)], { t: c.t, r: 'cartographe ' + aP(c.t), q: 3, x: [j, c.n, ty, c.no] }); if (!d) return null;
+  const d = writeDoc(s, 'map', c.i, [m >>> 0, ...crosses(c, ty)], { t: c.t, n: personOf(s, c.i).full, r: 'cartographe ' + aP(c.t), q: 3, x: [j, c.n, ty, c.no] }); if (!d) return null;
   (c.ed || (c.ed = [0, 0, 0]))[ty] = d.i; return d;
 }
 // Une nouvelle édition : le livre a grandi. Les copies qui lui restaient se corrigent (même feuille, traits ajoutés).
@@ -95,7 +96,7 @@ export function stepMappersDay(s) {
 // L'habitant (ou l'éclaireur) i rapporte à l'atelier c ce qu'il a vu : payé de la bourse du cartographe, puis de la caisse du bourg, qui
 // veut savoir ce qui l'entoure. Rend { n, paid, best } (best : la plus belle trouvaille) ou null s'il n'apprend rien.
 export function report(s, i, c, L = (s.ext[i] || {}).fd || []) {
-  const news = L.filter((x) => !c.b.includes(x)); if (i !== s.playerIdx) delete s.ext[i].fd; if (!news.length || c.i < 0) return null;
+  if (c.i < 0) return null; const news = L.filter((x) => !c.b.includes(x)); if (i !== s.playerIdx) delete s.ext[i].fd; if (!news.length) return null; // table vide : il garde ses trouvailles pour le prochain
   let due = 0; for (const x of news) { due += worthOf(s, x); learn(s, c, x); }
   const own = Math.min(due, Math.max(0, (getNpc(s, c.i, N).copper | 0) - CARTO.keep)); setNpc(s, c.i, { copper: getNpc(s, c.i, N).copper - own });
   const paid = own + townWage(s, c.t, due - own); setNpc(s, i, { copper: getNpc(s, i, N).copper + paid });

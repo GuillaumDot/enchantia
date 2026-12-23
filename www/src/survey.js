@@ -21,7 +21,7 @@ import { bestMap, handMap, mapsOf, mapWant, sortOf, MAPT } from './map_trade.js'
 
 const N = {}, FL = MATH_CAPS.FLAGS, FREE = /^(work|wander|social|eat)$/, DUTY = /^(guard|soldier|mayor|king|consort|prince|dowager|scout|priest|smith|merchant|beggar)$/;
 // far : cases jusqu'au blanc ; own : pour le cartographe ; every : jours entre deux sorties ; out : curieux dehors à la fois ; from, to : heures de départ ;
-// home : heure où l'on doit avoir porté la nouvelle ; look : minutes à relever le lieu ; tries : journées perdues à vouloir porter la nouvelle
+// home : heure où l'on doit avoir porté la nouvelle ; look : minutes à relever le lieu ; tries : journées où il est parti la porter pour rien
 export const SURVEY = Object.freeze({ far: 90, own: 60, every: 6, out: 5, from: 6.5, to: 14, home: 19.5, look: 6, talk: 4, eye: 3, tries: 4 });
 export const MAP_NAME = Object.freeze(['la Grande carte du pays', 'la Carte des routes', 'la Carte des terres sauvages']);
 const lc = (t) => t.replace(/^L([ea])s? /, (a) => a.toLowerCase()), hh = (s, a, b) => hash2D(a * 977 + b, s.day * 1440 + (s.minute | 0), s.seed | 0) >>> 0;
@@ -47,8 +47,8 @@ function newsGoal(s, i, act) { // porter ses trouvailles à l'atelier
   const n = getNpc(s, i, N), c = e.mp ? atelierOf(s, i) : atelierNear(s, n.gridX, n.gridY); if (!c || c.i < 0) return null;
   if (e.mp) return { k: 'maprep', sc: 74, S: [{ k: 'mapdraw' }] }; // le cartographe : il rentre et met au propre
   if (!L.some((x) => !c.b.includes(x))) { delete e.fd; return null; } // l'atelier sait déjà tout cela
-  const M = chooseGoal.mem(s, i); if (M.nw === s.day) return null; if ((M.nk | 0) >= SURVEY.tries) { M.nk = 0; delete e.fd; return null; } // un lac, une falaise entre eux : il finit par se lasser
-  const m = getNpc(s, c.i, N), d = walkMin(Math.hypot(m.gridX - n.gridX, m.gridY - n.gridY)); if (s.minute + d > SURVEY.home * 60) return null; M.nk = (M.nk | 0) + 1;
+  const M = chooseGoal.mem(s, i); if (M.nw === s.day) return null; if (M.nw !== M.nc) { M.nc = M.nw; M.nk = (M.nk | 0) + 1; } if ((M.nk | 0) >= SURVEY.tries) { M.nk = 0; delete e.fd; return null; } // un lac, une falaise entre eux : il finit par se lasser
+  const m = getNpc(s, c.i, N), d = walkMin(Math.hypot(m.gridX - n.gridX, m.gridY - n.gridY)); if (s.minute + d > SURVEY.home * 60) return null;
   return { k: 'maprep', sc: 72, S: [{ k: 'maprep', to: c.i }], o: { min: d, mem: 'nw' } };
 }
 const claims = (s, j, key) => { let k = 0; for (const o of s.mindSet || []) { const m = s.mind[o], st = m && m.S[0]; if (st && st.k === 'mapbuy' && st.to === j && st.key === key) k++; } return k; }; // déjà en chemin pour cette copie
@@ -79,7 +79,7 @@ function tell(s, i, m, st, now, n, e, near) { // chez le cartographe : raconter,
   const j = st.to, c = atelierOf(s, j), R = runStep; if (!c) return -1;
   const [x, y] = R.spot(s, j), g = R.reach(s, i, m, x, y, 1); if (g <= 0) return g;
   read(s, i, m, now, near, x, y); if (R.busy(m, now, SURVEY.talk)) return 0;
-  chooseGoal.mem(s, i).nk = 0; const r = report(s, i, c); if (!r) return 1; const f = findOf(s, r.best);
+  const M = chooseGoal.mem(s, i); M.nk = 0; M.nc = M.nw; const r = report(s, i, c); if (!r) return 1; const f = findOf(s, r.best);
   if (f) cross.say(s, i, j, { k: 'spot', line: r.n > 1 ? `J'ai ${r.n} lieux pour ta carte. Écoute : ${spotSaid(f.p)}.` : `Pour ta carte : ${spotSaid(f.p)}. ${f.who === i && !f.p.name ? `${spotName.call(nm(f))}.` : `On dit ${nm(f)}.`}`, reply: `${nm(f)[0].toUpperCase() + nm(f).slice(1)}… C'est noté. ${paidFr(r)}` }, hh(s, i, j));
   return 1;
 }

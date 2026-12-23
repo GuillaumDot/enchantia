@@ -43,7 +43,7 @@ background:radial-gradient(ellipse at 50% 40%,#efe0bc 0%,#e0c99a 70%,#c9ab72 100
 .rd-ft{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.rd-ft button{flex:1;min-height:42px;min-width:120px;border-radius:6px;border:1px solid #6a4c28;background:#3a2a18;color:#f0dcb0;font:14px Georgia,serif}
 .rd-ft button[disabled]{opacity:.45}.rd-why{font-size:12px;color:#7a2a1a;margin-top:4px;min-height:16px}
 .rd-map{display:block;width:100%;height:auto;margin:4px 0 6px;border-radius:3px;background:#e6d2a6}
-@media (max-height:440px){.rd-pg{font-size:13.5px;line-height:1.3;padding:12px 18px 8px}.rd-ln{margin:0 0 2px}.rd-pg h3{font-size:17px}.rd-ft button{min-height:38px}.rd-map{max-height:46vh;width:auto;margin:4px auto 6px}}`;
+@media (max-height:440px){.rd-pg{font-size:13.5px;line-height:1.3;padding:12px 18px 8px}.rd-ln{margin:0 0 2px}.rd-pg h3{font-size:17px}.rd-ft button{min-height:38px}.rd-map{max-height:68vh;width:auto;max-width:100%;margin:4px auto 6px}.f-map .rd-pg{width:min(560px,62vw);padding:10px 14px 8px}}`;
 
 function ui(app) {
   if (app.readUi) return app.readUi;

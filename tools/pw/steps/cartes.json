@@ -26,7 +26,7 @@
   "shot": "OUT/cartographe_cartes.png"
  },
  {
-  "eval": "(() => { const B = [...document.querySelectorAll('.dlg button')], j = B.findIndex((x) => /Regarder.*sauvages/.test(x.textContent)), b = B[j + 1]; if (b) b.click(); return [b && b.textContent, B.map((x) => x.textContent)]; })()"
+  "eval": "(() => { const B = [...document.querySelectorAll('.dlg button')], j = B.findIndex((x) => /Voir.*sauvages/.test(x.textContent)), b = B[j + 1]; if (b) b.click(); return [b && b.textContent, B.map((x) => x.textContent)]; })()"
  },
  {
   "wait": 3,

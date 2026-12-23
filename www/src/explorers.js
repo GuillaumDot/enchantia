@@ -124,7 +124,8 @@ function arrive(s, A) {
   const id = A.tg[A.ti], p = id < AV.desk ? placeById(id) : null, home = A.ti === A.tg.length - 1, c = deskOf(s, id);
   if (id >= 1000) { // un lieu sauvage : il le relève, et le nomme s'il est le premier
     const f = discover(s, A.i, id); if (f) { const G = A.g || (A.g = []); if (!G.includes(f.x)) G.push(f.x); if (G.length > AV.notes * 2) G.shift(); note(s, A, 6, f.x, 0, 0, f.fresh ? 1 : 0); }
-  } else if (c) { c.m = (c.m | A.m) >>> 0; for (let j = 0; j + 2 < A.dg.length; j += 3) if (!c.dg.some((v, q) => q % 3 === 0 && Math.abs(v - A.dg[j]) + Math.abs(c.dg[q + 1] - A.dg[j + 1]) < 10)) c.dg.push(A.dg[j], A.dg[j + 1], A.dg[j + 2]); c.dg.splice(0, Math.max(0, c.dg.length - MAPQ.dangers * 6)); sellAlong.report(s, A.i, c, report(s, A.i, c)); } // à l'atelier : ses lieux, ses dangers, payés
+  } else if (c && c.i < 0) A.b = 0; // le cartographe est mort : l'éclaireur repassera, ses trouvailles en tête
+  else if (c) { c.m = (c.m | A.m) >>> 0; for (let j = 0; j + 2 < A.dg.length; j += 3) if (!c.dg.some((v, q) => q % 3 === 0 && Math.abs(v - A.dg[j]) + Math.abs(c.dg[q + 1] - A.dg[j + 1]) < 10)) c.dg.push(A.dg[j], A.dg[j + 1], A.dg[j + 2]); c.dg.splice(0, Math.max(0, c.dg.length - MAPQ.dangers * 6)); sellAlong.report(s, A.i, c, report(s, A.i, c)); } // à l'atelier : ses lieux, ses dangers, payés
   else {
     A.m = (A.m | bitOf(id)) >>> 0;
     if (p && p.kind === 'bandit') { look(s, A, p.x, p.y); if (!A.dg.some((v, j) => j % 3 === 0 && Math.abs(v - p.x) < 6)) { A.dg.push(Math.round(p.x), Math.round(p.y), 9); note(s, A, 2, 0, Math.round(p.x), Math.round(p.y), 4); } }

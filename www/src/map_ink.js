@@ -36,9 +36,9 @@ export function inkMap(cv, v, lit) {
     g.fillStyle = '#3a2410'; g.strokeStyle = p.wild ? '#4a3a1c' : '#3a2410'; g.lineWidth = 1.2; box.push([p.X - 6, p.Y - 6, p.X + 6, p.Y + 6]);
     if (p.wild) (SIGN[p.wild] || SIGN[9])(g, p.X, p.Y); else { g.beginPath(); if (p.town) g.arc(p.X, p.Y, 5, 0, 7); else { g.moveTo(p.X, p.Y - 6); g.lineTo(p.X + 5, p.Y + 4); g.lineTo(p.X - 5, p.Y + 4); } g.fill(); }
   }
-  for (const p of P) { const px = p.town ? 13 : p.wild ? 10 : 11; g.fillStyle = p.wild ? '#5a4420' : '#3a2410'; g.font = `${p.wild ? 'italic ' : p.town ? 'bold ' : ''}${px}px Georgia`; word(lit ? p.name : '〰〰', p.X, p.Y, px, p.town); }
-  g.strokeStyle = '#8a2a1a'; g.lineWidth = 2.2; g.fillStyle = '#8a2a1a'; g.font = 'italic 10px Georgia';
-  for (const d of v.dangers) { const x = X(d.x), y = Y(d.y); L(g, x - 4.5, y - 4.5, x + 4.5, y + 4.5); L(g, x + 4.5, y - 4.5, x - 4.5, y + 4.5); if (lit) word(DANGER_FR[d.k] || 'Danger', x, y, 10); }
+  for (const p of P) { const px = p.town ? 15 : p.wild ? 12 : 12.5; g.fillStyle = p.wild ? '#5a4420' : '#3a2410'; g.font = `${p.wild ? 'italic ' : p.town ? 'bold ' : ''}${px}px Georgia`; word(lit ? p.name : '〰〰', p.X, p.Y, px, p.town); }
+  g.strokeStyle = '#8a2a1a'; g.lineWidth = 2.2; g.fillStyle = '#8a2a1a'; g.font = 'italic 11.5px Georgia';
+  for (const d of v.dangers) { const x = X(d.x), y = Y(d.y); L(g, x - 4.5, y - 4.5, x + 4.5, y + 4.5); L(g, x + 4.5, y - 4.5, x - 4.5, y + 4.5); if (lit) word(DANGER_FR[d.k] || 'Danger', x, y, 11.5); }
   g.fillStyle = '#5a3c1c'; g.font = 'bold 12px Georgia'; g.fillText('N', W - 16, 16); g.beginPath(); g.moveTo(W - 16, 19); g.lineTo(W - 20, 31); g.lineTo(W - 12, 31); g.fill();
   return n;
 }

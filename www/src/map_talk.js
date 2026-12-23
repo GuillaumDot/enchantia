@@ -32,7 +32,7 @@ const purse = (s, i) => getNpc(s, i, N).copper | 0, cu = (n) => `${n} cuivre${n 
 const buyAt = (s, i, k) => Math.max(1, Math.round(priceFor(s, i, s.playerIdx, k) * haggle(s, s.playerIdx, i)));
 const sellAt = (s, i, k) => Math.max(1, Math.round(barterTrade.valueOf(k) * (0.55 + mapWant(s, i, k) / 250) * haggle(s, i, s.playerIdx)));
 const wants = (s, i) => (s.ext[i] && s.ext[i].mp ? [] : mapsOf(s, s.playerIdx).filter((k) => mapWant(s, i, k) >= MAPT.min && purse(s, i) >= sellAt(s, i, k) + 2));
-const queue = (s) => { const T = transientOf(s); return T.mpn || (T.mpn = []); }; // lieux que le héros vient de vendre et peut baptiser
+const queue = (s) => { const T = atlasOf(s); return T.n || (T.n = []); }; // lieux que le héros a rapportés et peut encore baptiser (sauvé)
 const mine = (s, x) => { const f = findOf(s, x); return !!f && !f.p.name && f.who === s.playerIdx; };
 const jobOf = (s, i) => { const q = questOf(s, getNpc(s, i, N).entityId); return q && q.mp ? q : null; };
 // Ce que le héros a vu et que l'atelier c n'a pas (sauf le lieu d'une commande en cours : il se paie à la remise).
@@ -64,9 +64,9 @@ export function commisDone(s, ev) {
 // Les choix du dialogue : à la racine, ou les cartes (mp_maps), la vente (mp_sell), le baptême (mp_name).
 export function mapChoices(s, i, mode = 'root') {
   const me = s.playerIdx, e = s.ext[i]; if (me < 0 || !e) return NONE; const c = atelierOf(s, i), back = { k: 'mp:end', label: 'Rien de plus.' };
-  if (mode === 'mp_maps') return { only: true, list: mapStall(s, i).slice(0, 4).flatMap((k) => [{ k: 'mp:see:' + k, label: `Regarder « ${cut(title(s, k), 34)} »` }, { k: 'mp:buy:' + k, label: `L'acheter — ${buyAt(s, i, k)} c`, off: purse(s, me) < buyAt(s, i, k) }]).concat(back) };
+  if (mode === 'mp_maps') return { only: true, list: mapStall(s, i).slice(0, 4).flatMap((k) => [{ k: 'mp:see:' + k, label: `Voir « ${cut(title(s, k), 34)} »` }, { k: 'mp:buy:' + k, label: `L'acheter — ${buyAt(s, i, k)} c`, off: purse(s, me) < buyAt(s, i, k) }]).concat(back) };
   if (mode === 'mp_sell') return { only: true, list: wants(s, i).slice(0, 4).map((k) => ({ k: 'mp:off:' + k, label: `${cut(title(s, k), 34)} — ${sellAt(s, i, k)} c` })).concat(back) };
-  const Q = queue(s); if (mode === 'mp_name' && c && Q.length) return { only: true, list: names(s, Q[0]).map(([code, n]) => ({ k: `mp:nm:${Q[0]}:${code}`, label: cap(n) })) };
+  const Q = queue(s); if (mode === 'mp_name' && c && Q.length) return { only: true, list: names(s, Q[0]).map(([code, n]) => ({ k: `mp:nm:${Q[0]}:${code}`, label: cap(n) })).concat({ k: 'mp:end', label: 'J\'y réfléchis encore.' }) };
   if (mode !== 'root' || (getNpc(s, i, N).ageLife & 7) < 3) return NONE;
   const list = [];
   if (c) {
@@ -82,7 +82,7 @@ export function mapChoices(s, i, mode = 'root') {
 // Trois noms possibles pour la découverte x : le sien, et deux que le lieu inspire.
 function names(s, x) {
   const f = findOf(s, x), A = atlasOf(s), me = firstOf(s, s.playerIdx), used = new Set(A.d.map((r, k) => (k === x ? '' : (findOf(s, k) || {}).name))), T = spotName.tails(f.p.k), h = hash2D(x, f.p.id, s.seed) >>> 0, out = [[me, spotName(f.p, me)]];
-  for (let j = 0; j < T && out.length < 4; j++) { const code = (h + j * 5) % T, n = spotName(f.p, code); if (!used.has(n) && !out.some((o) => o[1] === n)) out.push([code, n]); }
+  for (let j = 0; j < T && out.length < 4; j++) { const code = (h + j) % T, n = spotName(f.p, code); if (!used.has(n) && !out.some((o) => o[1] === n)) out.push([code, n]); }
   return out.filter((o) => !used.has(o[1]));
 }
 

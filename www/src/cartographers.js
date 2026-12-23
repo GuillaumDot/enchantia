@@ -8,7 +8,7 @@ import { docOf } from './wr_store.js';
 import { atlasOf, heroSees, namePlaces, spotSaid } from './atlas.js';
 import { installMappers, stepMappersDay } from './mapper.js';
 import { installSurvey, huntersSee } from './survey.js';
-import { bestMap, isMap, mapStall, mapsOf, mapWant, sortOf, stepMapTradeHour, MAPT } from './map_trade.js';
+import { bestMap, isMap, mapStall, mapsOf, mapWant, sortOf, stepMapTradeHour, wearMaps, MAPT } from './map_trade.js';
 import { commisDone } from './map_talk.js';
 import { loadCartoLinks } from './carto_links.js';
 
@@ -41,6 +41,6 @@ export function stepCarto(s, clk) {
   if (!clk) return 0; let k = 0;
   const f = heroSees(s); if (f) { news(s, `Découverte : ${f.p.name ? f.name : spotSaid(f.p)}. Nul ne l'avait relevé.`); k++; }
   if (s.minute % 60 === 0 || clk === 2) k += huntersSee(s) + stepMapTradeHour(s);
-  if (clk === 2) k += atlasOf(s).c.length ? stepMappersDay(s) : s.npcCount > 40 ? installMappers(s) : 0;
+  if (clk === 2) { k += atlasOf(s).c.length ? stepMappersDay(s) : s.npcCount > 40 ? installMappers(s) : 0; wearMaps(s); }
   return k;
 }

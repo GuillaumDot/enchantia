@@ -19,8 +19,8 @@ import { atlasOf, atelierIn, atelierOf, atelierNear } from './atlas.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, A = {}, B = {};
 // min : envie d'acheter ; gross, road : part du prix en gros, sur les routes ; keep : cuivres gardés pour manger ; carry : cartes qu'emporte un éclaireur ;
-// near : cases entre l'attelage arrêté et l'atelier ; last : copies qu'en gros on laisse au cartographe, pour qui passe
-export const MAPT = Object.freeze({ min: 45, gross: 0.6, road: 0.8, keep: 6, carry: 2, near: 60, last: 1, open: 7, close: 20 });
+// near : cases entre l'attelage arrêté et l'atelier ; last : copies qu'en gros on laisse au cartographe, pour qui passe ; worn : éditions de retard qui usent une carte
+export const MAPT = Object.freeze({ min: 45, gross: 0.6, road: 0.8, keep: 6, carry: 2, near: 60, last: 1, worn: 2, open: 7, close: 20 });
 // Envie par métier : [Grande carte du pays, Carte des routes, Carte des terres sauvages].
 const LIKE = { carter: [0, 72, 0], merchant: [48, 62, 46], innkeeper: [46, 60, 0], hunter: [0, 0, 64], herbalist: [0, 0, 64], logger: [0, 0, 46], groom: [0, 50, 0], mayor: [66, 28, 34], court: [66, 0, 50],
   mage: [58, 0, 56], priest: [48, 0, 0], soldier: [0, 0, 0], beggar: [0, 0, 0], child: [0, 0, 0], mapper: [0, 0, 0], scout: [0, 0, 0] }, FOLK = [24, 20, 26], CURIOUS = [48, 40, 52];
@@ -53,6 +53,13 @@ export function handMap(s, a, b, key, f = 1) {
 function shed(s, i, key) {
   const r = docOf(s, key); if (!r || !r.x) return;
   for (const k of mapsOf(s, i)) { const o = docOf(s, k); if (k !== key && o && o.x && o.x[0] === r.x[0] && o.x[2] === r.x[2] && o.x[3] < r.x[3]) delete s.ext[i].inv[k]; }
+}
+
+// Chaque matin : une carte de deux éditions en retard, usée aux plis, finit au feu (sauf celles du héros). Rend le nombre jeté.
+export function wearMaps(s) {
+  let k = 0; const C = atlasOf(s).c; if (!C.some((c) => c.no > MAPT.worn)) return 0;
+  for (let i = 0; i < s.npcCount; i++) if (i !== s.playerIdx) for (const key of mapsOf(s, i)) { const r = docOf(s, key), c = r && r.x && C[r.x[0]]; if (c && c.no - r.x[3] >= MAPT.worn) { delete s.ext[i].inv[key]; k++; } }
+  return k;
 }
 
 // Ce que vend l'habitant j à qui veut une carte : le cartographe, le marchand, l'éclaireur de passage. Les autres gardent la leur.
