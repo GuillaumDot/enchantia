@@ -48,7 +48,7 @@ export function installAmity(s) {
   if (!cross.first.includes(meetFoe)) cross.first.push(meetFoe); if (!cross.more.includes(townTalk)) cross.more.push(townTalk);
   shove.rise = rise;
   const prev = factLine.more; if (!prev || !prev.amity) { const f = (s2, t, p) => (prev && prev(s2, t, p)) || townLine(s2, t, p); f.amity = 1; factLine.more = f; } // après memo_tick.installMemory, qui réaffecte ce créneau
-  if (mindLine.more !== line && line.prev === undefined) { line.prev = mindLine.more; mindLine.more = line; }
+  let q = mindLine.more; while (q && q !== line) q = q.prev; if (!q) { line.prev = mindLine.more; mindLine.more = line; } // pas encore dans la chaîne (un autre monde l'a peut-être refaite)
   boardOf.extra = boardLines; heardBrief.more = heardTowns; realmChoices.more = amityChoices; realmChoose.more = amityChoose; grievances.feud = feudGrief;
   return s;
 }

@@ -10,7 +10,7 @@
  {"wait": 3, "eval": "(() => { const all = [...document.querySelectorAll('.dlg button')]; const h = all.find((x) => /nouvelles/i.test(x.textContent)); if (h) h.click(); return all.filter((x) => !x.closest('[hidden]')).map((x) => x.textContent); })()"},
  {"wait": 1.5, "eval": "(() => { const b = [...document.querySelectorAll('.dlg button')].find((x) => /bourgs voisins/i.test(x.textContent)); if (b) b.click(); return b ? b.textContent : [...document.querySelectorAll('.dlg button')].map((x) => x.textContent); })()"},
  {"wait": 9, "eval": "(() => app.dlg && app.dlg.full)()", "shot": "OUT/entente_3_maire.png"},
- {"wait": 1, "eval": "Promise.all(['ui_dialog','ui_board'].map((m) => import('./src/' + m + '.js'))).then(([UD, UB]) => { UD.closeDialog(app); UB.openBoard(app, 0); return 1; })"},
+ {"wait": 1, "eval": "Promise.all(['ui_dialog','ui_board'].map((m) => import('./src/' + m + '.js'))).then(([UD, UB]) => { UD.closeDialog(app); s.ext[s.playerIdx].lt = 999; UB.openBoard(app, 0); return 1; })"},
  {"wait": 2, "eval": "(() => [...document.querySelectorAll('.bd-t')].map((x) => x.parentElement.textContent))()", "shot": "OUT/entente_4_panneau.png"},
  {"wait": 1, "eval": "import('./src/ui_board.js').then((UB) => { UB.closeBoard(app); return 1; })", "win": "realm"},
  {"wait": 2, "eval": "(() => { const h = [...document.querySelectorAll('*')].find((x) => !x.children.length && /Entre les bourgs/.test(x.textContent)); if (h) h.scrollIntoView({ block: 'start' }); return h ? h.parentElement.textContent.slice(0, 500) : 'pas de rubrique'; })()", "shot": "OUT/entente_5_royaume.png"}

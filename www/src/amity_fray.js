@@ -79,7 +79,7 @@ function far(s, f) {
 function after(s, f, win, lose, down, guard) {
   const nl = getNpc(s, lose >= 0 ? lose : f.b, B), x = realX(nl.gridX), y = nl.gridY, tw = win < 0 ? -1 : win === f.a ? f.ta : f.tb;
   warm(s, f.ta, f.tb, win < 0 ? FRAY.part : down ? FRAY.down : FRAY.cold, WHY.fray);
-  if (win >= 0) { remember(s, 'beat', win, lose, { x, y, noWit: !f.seen }); favor(s, lose, win, -3); }
+  if (win >= 0) { if (!down) remember(s, 'beat', win, lose, { x, y, noWit: !f.seen }); favor(s, lose, win, -3); } // à terre : l'événement 'ko' l'écrit déjà dans sa mémoire (memo_feed.js)
   sway(s, f.a, 'brawl', { victim: f.b, town: f.town });
   const lvl = guard >= 0 && f.town >= 0 ? npcSentence(s, f.a, 'brawl', f.town, guard) : 0;
   const t = birth(s, 'fray', { at: f.town, x, y, lv: down || lvl ? 1 : 0, a: [f.ta, f.tb, f.town >= 0 ? 0 : 2, tw, lvl ? 1 : 0], u: `fr:${s.day}:${Math.min(f.ta, f.tb)}:${Math.max(f.ta, f.tb)}` });
@@ -90,9 +90,9 @@ function finish(s, f, why, by = -1) {
   const S = st(s), k = S.L.indexOf(f); if (k >= 0) S.L.splice(k, 1);
   for (const i of [f.a, f.b, f.g]) if (s.react && s.react[i] && s.react[i].act === 'fray') delete s.react[i];
   if (why === 'off') return;
-  const win = why !== 'won' && f.ha === f.hb ? -1 : f.hb >= f.ha ? f.a : f.b, lose = win < 0 ? -1 : win === f.a ? f.b : f.a, down = why === 'won' && ((f.h >>> 9) & 1) === 1;
+  const win = why !== 'won' && f.ha === f.hb ? -1 : f.hb >= f.ha ? f.a : f.b, lose = win < 0 ? -1 : win === f.a ? f.b : f.a, floor = why === 'won' && ((f.h >>> 9) & 1) === 1;
   if (why === 'won') { utter(s, lose, win, jeer(s, 'yield', win === f.a ? f.ta : f.tb, win === f.a ? f.tb : f.ta, f.h >>> 5), { vol: 2, once: 1 }); utter(s, win, lose, jeer(s, 'won', win === f.a ? f.ta : f.tb, win === f.a ? f.tb : f.ta, f.h >>> 6), { vol: 2, once: 1, wait: 10 }); }
-  if (down && knockOut(s, lose, win, 0)) s.ext[lose].ko = s.tick + FRAY.ko; // sonné : il se relève en quelques secondes
+  const down = floor && knockOut(s, lose, win, 0); if (down) s.ext[lose].ko = s.tick + FRAY.ko; // sonné : il se relève en quelques secondes
   after(s, f, win, lose, down, why === 'guard' ? by : -1);
 }
 
