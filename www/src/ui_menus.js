@@ -75,7 +75,7 @@ export function openWindow(app, name, tab, page) {
   const cur = tabs[tab][1];
   if (typeof cur === 'function') cur(w.body, app);
   else { // plusieurs pages sous le même onglet
-    const bar = h('div', 'win-pages', w.body), box = h('div', 'win-page', w.body), k = Math.min(page, cur.length - 1);
+    const bar = h('div', 'win-pages', w.body), box = h('div', 'win-page', w.body), k = Math.min(page, cur.length - 1); bar.classList.toggle('many', cur.length > 4);
     cur.forEach(([label], i) => { const b = h('button', i === k ? 'on' : '', bar, label); b.onclick = () => openWindow(app, name, tab, i); });
     cur[k][1](box, app); w.at[2] = LAST[name][1] = k;
   }
