@@ -65,7 +65,7 @@ function advance(s, i, m, now) {
     if (r === 0) return;
     if (r < 0) return end(s, i, m, false);
     const kill = m.kill; m.si = r === 2 ? m.S.findIndex((x) => x.k === 'turn') : m.si + 1;
-    m.t = 0; m.c = null; m.a = null; m.tg = undefined; m.wait = 0; m.tx = undefined; m.wp = null; m.bd = undefined; m.kill = kill;
+    m.t = 0; m.hot = 0; m.c = null; m.a = null; m.tg = undefined; m.wait = 0; m.tx = undefined; m.wp = null; m.bd = undefined; m.kill = kill;
     if (m.si < 0) return end(s, i, m, false);
   }
 }
@@ -108,6 +108,7 @@ export function stepMind(s, clk) {
 
 // Branché sur la routine (bulle du héros) : où marcher pour son but, ou null (l'emploi du temps reprend la main).
 export function driveNpc(s, i, n, r, act) {
+  const x = driveNpc.more ? driveNpc.more(s, i, n, r, act) : null; if (x) return x; // le jeu des enfants, le voleur qui file, celui qui le poursuit (sneak_life.js)
   const m = s.mind && s.mind[i]; if (!m) return null;
   const e = s.ext[i] || {}, h = e.home || [r.hx, r.hy];
   if ((act === 'drink' || (act === 'serve' && r.cer)) && !URGENT[m.k]) return null; // l'office, l'audience (hall_life.js), son soir à la taverne (habits.js) : ce qui n'est pas pressé attendra demain
@@ -118,6 +119,8 @@ export function driveNpc(s, i, n, r, act) {
   if (!w || m.wk !== m.tx * 4096 + m.ty || by === 0 || (by === 1 && Math.max(Math.abs(m.tx - w[0]), Math.abs(m.ty - w[1])) > 2)) { m.wp = waypoint(s, n, m.tx, m.ty); m.wk = m.tx * 4096 + m.ty; }
   return { act: 'work', tx: m.wp[0], ty: m.wp[1], fx: m.c ? m.c[0] : undefined, fy: m.c ? m.c[1] : undefined };
 }
+
+driveNpc.more = null; // (s, i, n, r, act) -> { act, tx, ty, fx, fy } ou null
 
 // L'étape en cours sur place : with (l'habitant à qui il a affaire, -1 sinon) et verb (ce qu'il fait), pour que son corps joue un client,
 // un bûcheron, un fidèle, et non son métier (gesture.richClip, duo_near.js).

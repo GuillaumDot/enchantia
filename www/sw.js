@@ -129,6 +129,7 @@ MODULES.push('clips_talk', 'hands_free', 'greet_peer', 'greet_fx'); // gestes de
 MODULES.push('pack_flate'); // sauvegarde
 MODULES.push('beast_step', 'beast_paws'); // pas des bêtes
 MODULES.push('vault_site', 'vault', 'vault_path', 'clips_vault', 'vault_prof', 'vault_fx', 'vault_ik', 'vault_ui'); // franchir
+MODULES.push('stance', 'cover', 'infiltrate', 'stoop_life', 'hide_seek', 'carry_light', 'pilfer', 'pilfer_run', 'pilfer_goals', 'sneak_life', 'sneak_lines', 'pilfer_talk', 'sneak_fx'); // infiltration et vol
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

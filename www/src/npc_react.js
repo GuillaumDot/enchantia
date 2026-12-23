@@ -60,13 +60,15 @@ function scan(s, R, p) { // 1 fois par seconde
       continue;
     }
     if (!awake(n) || (r && r.in) || (R[i] && R[i].act === 'hail')) continue; // endormi, déjà enfermé chez lui, ou hélé par un brigand : il répond (hail_npc.js)
-    let by = -1, bd = REACT.see + 1;
+    let by = -1, bd = REACT.see + 1, hd = null;
     for (const j of dang) { const q = getNpc(s, j, O), d0 = cheb(q, n), d = d0 - (stepReactions.shy ? stepReactions.shy(s, i, j) : 0); if (d < bd && (!sneaking(s, j) || noticed(s, i, j))) { bd = d; by = j; } } // celui qui se glisse sans bruit (assassin, guetteur) passe sous ses yeux s'il ne le voit pas (perceive.noticed) ; stepReactions.shy : ce qu'il craint, il le fuit de plus loin (scars.js)
     if (by < 0) continue;
     const q = getNpc(s, by, O), kind = q.bitFlags & FL.BEAST ? 'beast' : 'bandit', post = e.work || e.home;
     if (fighter && kind === 'beast' && !prowls(s, by, q)) continue; // une bête repue qui passe au large : on l'a à l'œil, on ne la court pas (elle compte dans le pays)
     if (fighter && n.hp > n.maxHp * REACT.quit && !(stepReactions.shy && stepReactions.shy(s, i, by) >= 3) && (!post || Math.max(Math.abs(post[0] - q.gridX), Math.abs(post[1] - q.gridY)) <= REACT.leash) && (R[i] && R[i].act === 'engage' || judge(s, i, by).k !== 'shun')) { // seul contre plus fort que lui (ours, bande) : il donne l'alarme au lieu d'y aller (judge.js)
       if (!R[i] || R[i].act !== 'engage') { R[i] = { act: 'engage', tg: by, t: s.tick + REACT.engageT }; alarm(s, R, i, by, kind === 'beast' ? 'guard_beast' : 'guard'); }
+    } else if ((hd = stepReactions.hide ? stepReactions.hide(s, i, n, R[i], by, q, bd) : null)) { // loin de chez lui : il se cache derrière ce qu'il trouve, et ne bouge plus (stoop_life.js)
+      if (hd !== R[i]) { R[i] = hd; setNpc(s, i, { moral: n.moral - 8 }); alarm(s, R, i, by, kind); }
     } else if (!R[i] || R[i].act !== 'shelter') {
       R[i] = { act: 'shelter', t: s.tick + REACT.shelterT }; setNpc(s, i, { moral: n.moral - 12 }); alarm(s, R, i, by, kind);
     } else R[i].t = s.tick + REACT.shelterT; // le danger est toujours là : on reste à l'abri

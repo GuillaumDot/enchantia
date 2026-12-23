@@ -96,6 +96,13 @@ export function simGestures(e, s, P = s.playerIdx) {
     // --- serrures, lumière (fil Nuit) ---
     case 'lock': return ok(i) && LOCK[e.k] ? [G(i, LOCK[e.k], null, e.k === 'cry' ? e.tg : -1, { cd: 4 })] : []; // cry : le témoin crie vers le voleur (tg)
     case 'light': return ok(i) && e.k === 'on' ? [G(i, 'light_torch', null, -1, { cd: 6 })] : ok(i) && e.k === 'off' ? [G(i, 'stow_torch', null, -1, { cd: 3 })] : []; // on la souffle et on la range (clips_draw.js)
+    // --- vol, cachette, lumière (pilfer_run.js, hide_seek.js, carry_light.js) : la main dans la bourse, la victime qui sursaute ou fouille ses poches ---
+    case 'pilfer': return !ok(i) || e.far ? [] : [G(i, 'filch', null, e.of, { act: 1, cd: 4 })].concat(e.felt && e.of !== P ? [G(e.of, 'startle', null, i, { cd: 4, late: 0.4 })] : []);
+    case 'pilfer_cry': return ok(i) && i !== P ? [G(i, 'call_out', null, e.by, { cd: 6 })] : [];
+    case 'pilfer_miss': return ok(i) && i !== P ? [G(i, 'check_purse', null, -1, { act: 1, cd: 10 })] : [];
+    case 'pilfer_end': return e.how === 'caught' ? pair(e.by, 'take', i, 'beg_mercy') : [];
+    case 'lurker': return ok(e.by) && e.by !== P ? [G(e.by, 'point', null, i, { cd: 6 })] : [];
+    case 'seek': return !ok(i) ? [] : e.k === 'count' ? [G(i, 'weep', { for: 11 }, -1, { act: 1, cd: 20 })] : e.k === 'found' ? [G(i, 'point', null, e.of, { cd: 1 })] : e.k === 'end' ? [G(i, 'cheer', null, -1, { cd: 6 })] : []; // il compte, les mains sur les yeux
     // --- maladresse du novice (fil Rangs) ---
     case 'fumble': return ok(i) ? [G(i, 'stumble', null, -1, { cd: 3 }), { i, brace: 0.6, by: -1 }] : [];
     default: return [];
@@ -108,7 +115,7 @@ simGestures.reads = ['hit', 'shove', 'nudge', 'slip', 'door', 'alarm', 'halt', '
   'tamed', 'force_up', 'knack_up', 'betrothal', 'lesson_letters', 'coin',
   'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'ice_creak', 'ice_break', 'ghost_rise',
   'ghost_banish', 'climb_over', 'climb_fall', 'fly_end', 'climb_giveup', 'obj_stuck', 'cart_heave', 'cart_drv', 'cart_bog', 'carter_eat',
-  'lock', 'light', 'fumble', 'hail'];
+  'lock', 'light', 'fumble', 'hail', 'pilfer', 'pilfer_cry', 'pilfer_miss', 'pilfer_end', 'lurker', 'seek'];
 
 // Vivant et réveillé : un mort ou un dormeur ne fait pas de geste (sauf se rattraper, qui ne vient que d'un coup reçu éveillé).
 simGestures.able = (s, i) => { if (!ok(i)) return false; const f = getNpc(s, i, N).bitFlags; return !!(f & FL.ALIVE) && !(f & FL.ASLEEP); };
