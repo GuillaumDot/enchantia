@@ -31,9 +31,13 @@ export const gasAt = (U, x, y) => U.ore === 'coal' && (hash2D(x, y, 0x6a5) >>> 0
 // Le menu d'une paroi (interact_env.menuFor) : ce qu'on y gagnerait, l'odeur du grisou, étayer quand ça craque.
 export function digMenu(s, idx, k, m, x, y) {
   if (!(x < UNDER.EDGE) || (k !== 'ore' && k !== 'rock')) return; const U = mineAt(s, x, y); m.length = 0; if (!U) return;
-  const gas = canCut(s, x, y) && gasAt(U, x, y) ? ' (odeur de grisou)' : '', sh = shoreOf(s, U), beam = { k: 'shore', label: sh < DIG.soft ? 'Étayer : ça craque' : 'Étayer la galerie' }, cut = { k: 'mine', label: (k === 'ore' ? 'Abattre : ' + itemName('ore_' + oreAt(U, x, y)) : 'Creuser la galerie') + gas };
+  const sh = shoreOf(s, U), beam = { k: 'shore', label: sh < DIG.soft ? 'Étayer : ça craque' : 'Étayer' }, cut = { k: 'mine', label: k === 'ore' ? 'Abattre' : 'Creuser' };
   if (canCut(s, x, y)) m.push(cut); if (sh < 98 || !m.length) m.push(beam); if (sh < DIG.soft - 20 && m.length > 1) m.reverse();
 }
+
+// Le nom de la paroi visée (useEnv.nom) : ce qu'on y voit, et l'odeur du grisou.
+const VEIN = { iron: 'de fer', copper: 'de cuivre', coal: 'de charbon', silver: 'd\'argent', gold: 'd\'or', starsteel: 'd\'astracier' };
+digMenu.nom = (s, x, y) => { const U = mineAt(s, x, y); return U ? ((getCell(s.grid, x, y) & 15) === 6 ? 'Filon ' + VEIN[oreAt(U, x, y)] : 'Paroi') + (gasAt(U, x, y) ? ' · odeur de grisou' : '') : ''; };
 
 // Le geste lui-même (useEnv.more) : { ok, text, clip, loot } ou null si ce n'est pas sous terre.
 export function digAct(s, idx, it, o) {

@@ -24,6 +24,7 @@ export function mineFx(app, it) {
 export function feedMineFx(app, ev) {
   const s = app.state, ctx = app.ctx; let k = 0; if (!ctx || !ctx.vfx || s.playerIdx < 0) return 0;
   for (const e of ev) {
+    if (e.t === 'mine_weak') { const d = s.domains.find((q) => q.ug === e.key && q.owner === s.playerIdx); if (d) say(app, `⚒ ${d.name} : le boisage craque. Il faut des planches dans sa réserve, ou étayer.`); continue; }
     if (e.t !== 'mine_cut' && e.t !== 'mine_fall') continue; const p = getNpc(s, s.playerIdx, N), d = Math.max(Math.abs(e.x - p.gridX), Math.abs(e.y - p.gridY)); if (d > 20) continue; k++;
     const x = e.x * 2, z = e.y * 2, y = ctx.hmap ? groundSmooth(ctx.hmap, x, z) : 0, big = e.t === 'mine_fall';
     if (ctx.phys) spawnDebris(ctx.phys, x, y + (big ? 1.8 : 0.7), z, big ? 22 : 10, big ? 5 : 2.6, 0x6a625a); spawnParticles(ctx.vfx, 'dust', x, y + 0.9, z, big ? 18 : 8, big ? 1.6 : 0.8, 1.2, { size: big ? 1.4 : 0.9 });

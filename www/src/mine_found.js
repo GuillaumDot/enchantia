@@ -18,7 +18,7 @@ import { ugOf, ugState, mineFrom, UGS } from './mine_map.js';
 import { mouthOf, landing, findMine, useMine } from './mine_walk.js';
 import { crewBelow } from './mine_crew.js';
 import { UNDER } from './under.js';
-import { PRIO } from './act_rank.js';
+import { PRIO, aimAt } from './act_rank.js';
 import { birth } from './tidings.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, G = { wood: 5, plank: 6, ore: 7, tool: 9, coal: 12 }, r1 = (v) => Math.round(v * 10) / 10, cheb = (x, y, u, v) => Math.max(Math.abs(x - u), Math.abs(y - v));
@@ -55,7 +55,8 @@ const mine0 = (s) => listOf(s).filter((r) => r[4] < 0).length;
 export function findDig(s, p) {
   if (p.gridX < UNDER.EDGE || s.combat || mine0(s) >= FOUND.mine || toolOwned(s, s.playerIdx, 'mine') === null) return null; const k = p.gridX * 65536 + p.gridY, C = s.ugq; let q = C && C.k === k && C.n === listOf(s).length ? C.q : undefined;
   if (q === undefined) { q = digSite(s, p.gridX, p.gridY, 1); s.ugq = { k, n: listOf(s).length, q }; }
-  return q && { kind: 'mine', sub: 'dig', label: 'Ouvrir une mine', name: q.side === 'val' ? 'Flanc de vallée' : 'Flanc de mont', id: 'mndig', x: q.x, y: q.y, dist: 1, tier: PRIO.world + 1, site: q };
+  const l = aimAt.look, up = q && l && l.fx * q.dx + l.fy * q.dy > 0.8 && !heroOpen.no(s, s.playerIdx, { site: q }); // face au versant, le bois du cadre au sac : c'est bien ce qu'il veut, avant le buisson d'à côté
+  return q && { kind: 'mine', sub: 'dig', label: 'Ouvrir une mine', name: q.side === 'val' ? 'Flanc de vallée' : 'Flanc de mont', id: 'mndig', x: q.x, y: q.y, dist: 1, aim: up ? 0.1 : 1, tier: up ? PRIO.world : PRIO.world + 1, site: q };
 }
 const wood = (inv) => ((inv.plank | 0) >= FOUND.plank ? 'plank' : (inv.log | 0) >= FOUND.log ? 'log' : '');
 export function heroOpen(s, idx, it) {

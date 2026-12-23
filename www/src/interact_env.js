@@ -103,7 +103,7 @@ export function findEnvAction(s, p) {
   }
   if (!best) return null;
   const menu = menuFor(s, s.playerIdx, best.k, best.x, best.y);
-  return { kind: 'env', sub: best.k, name: { tree: 'Arbre', bush: 'Buisson', water: 'Eau', ore: 'Filon', rock: 'Rocher', grass: 'Herbe haute' }[best.k], x: best.x, y: best.y, dist: Math.max(Math.abs(best.x - p.gridX), Math.abs(best.y - p.gridY)),
+  return { kind: 'env', sub: best.k, name: (best.x < -1024 && useEnv.nom && useEnv.nom(s, best.x, best.y)) || { tree: 'Arbre', bush: 'Buisson', water: 'Eau', ore: 'Filon', rock: 'Rocher', grass: 'Herbe haute' }[best.k], x: best.x, y: best.y, dist: Math.max(Math.abs(best.x - p.gridX), Math.abs(best.y - p.gridY)),
     label: menu[0].label + (menu.length > 1 ? ' …' : ''), menu };
 }
 
