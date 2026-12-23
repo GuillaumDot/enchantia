@@ -10536,7 +10536,7 @@ await test('Vie d\'ambiance par milieu : hérons, canards, mouettes, crabes, gre
   // les densités : le pays, l'heure, la saison, la pluie, et rien d'autre
   let dry = 0, low = 0, bog = 0, frogs = 0, peak = 0;
   for (let y = -180; y <= 200; y += 10) for (let x = -180; x <= 200; x += 10) {
-    const b = M.biome.sampleBiome(7, x, y, O).b, near = Sm.smallAt.shore(s, x, y); s.minute = 600; s.day = 8; const d = all(s, x, y);
+    const b = M.biome.sampleBiome(s.seed, x, y, O).b, near = Sm.smallAt.shore(s, x, y); s.minute = 600; s.day = 8; const d = all(s, x, y);
     if (y === 0) assert(JSON.stringify(d) === JSON.stringify(all(s2, x, y)), 'même graine, mêmes comptes'); assert(Object.values(d).every((v) => v >= 0 && v <= 1), 'de 0 à 1 : ' + JSON.stringify(d));
     if (near > 5) { dry++; assert(d.heron + d.duck + d.gull + d.crab + d.frog === 0, `loin de l'eau (${x},${y}), ni héron ni canard`); }
     if (b !== L.HIGHLAND && b !== L.ALPINE) { low++; assert(d.marmot === 0 && d.chough === 0, `ni marmotte ni chocard en bas (${x},${y})`); } else if (d.marmot > 0.3) { peak++; assert(O.e > 0.5, 'en hauteur'); s.day = 28; assert(Sm.smallAt.open(s, x, y).marmot === 0, 'la marmotte dort l\'hiver'); s.day = 8; s.minute = 1380; assert(Sm.smallAt.open(s, x, y).marmot === 0, 'et la nuit'); }
@@ -10564,6 +10564,32 @@ await test('Vie d\'ambiance par milieu : hérons, canards, mouettes, crabes, gre
   const nu = ready('tourbe', 1380), rn = nu.run(1200), F = nu.ctx.smallWater.f; assert(rn.frogs >= 1 && rn.wisps >= 1 && !rn.herons && !rn.partridges, 'la nuit, dans la tourbière : ' + JSON.stringify(rn));
   let wi = 0; while (!F[wi * 4 + 3]) wi++; F[wi * 4 + 3] = 60; nu.p.gridX = Math.round(F[wi * 4] / 2) - 2; nu.p.gridY = Math.round(F[wi * 4 + 1] / 2); nu.run(60); assert(Math.hypot(F[wi * 4] - nu.p.gridX * 2, F[wi * 4 + 1] - nu.p.gridY * 2) > 7, 'le feu follet recule devant l\'homme');
   assert([e, u, la, nu].every((r) => r.calls() <= 2), 'deux appels de dessin au plus, à toute heure : ' + [e, u, la, nu].map((r) => r.calls())); assert(s.npcCount === n0 && JSON.stringify(s.w || 0) === w0 && !s.events.length, 'rien n\'entre dans le monde ni dans la sauvegarde');
+});
+await test('Vie d\'ambiance, ce qui se voit : rien ne surgit ni ne s\'efface dans la vue, nul noyé au bord de l\'eau, nul canard sur la glace, ni marmotte ni chocard sous la pluie, l\'étang n\'est pas la mer', async () => {
+  const Sm = M.small_life, L = M.biome.BIOME, G = M.grid.getCell, im = async (m) => M[m] || await import(SRC + m + '.js'), THREE = await import('./vendor/three.module.min.js'), [GW, GO, T, LA, CL, W] = await Promise.all(['gfx_small_water', 'gfx_small_open', 'gfx_terrain', 'land', 'climate', 'wild'].map(im));
+  const s = createWorldState(7), O = {}, rc = {}, best = {}, C = 12; M.collide.installCollide(s, G); s.day = 8; s.weather = 0; s.minute = 600;
+  const put = (k, v, x, y) => { if (v > 0 && !s.blocked(x, y) && (G(s.grid, x, y) & 15) !== 4 && !(best[k] && best[k][0] >= v)) best[k] = [v, x, y]; }; let bare = 0;
+  for (let y = -180; y <= 200; y += 8) for (let x = -180; x <= 200; x += 8) {
+    const b = M.biome.sampleBiome(s.seed, x, y, O).b, near = Sm.smallAt.shore(s, x, y), v = G(s.grid, x, y); s.minute = 600; const w = near === 1 ? Sm.smallAt.water(s, x, y) : null; if (w && b === L.SHORE) put('eau', w.gull + w.duck, x, y);
+    if (near <= 6) { let ice = 0; for (let j = -4; j <= 4; j += 2) for (let i = -4; i <= 4; i += 2) { const c = G(s.grid, x + i, y + j); if ((c & 15) === 4 && (c >> 17) & 7) ice++; } put('gel', ice, x, y); }
+    if (b === L.HEATH) put('lande', Sm.smallAt.open(s, x, y).partridge, x, y); if (b === L.ALPINE || b === L.HIGHLAND) put('haut', Sm.smallAt.open(s, x, y).chough, x, y); s.minute = 1380; if (near === 1) put('nuit', Sm.smallAt.water(s, x, y).frog, x, y);
+    if ((b === L.ALPINE || b === L.DEEPWOOD) && W.wildCell(s.grid, x, y, v) < 4) { bare++; assert(b === L.DEEPWOOD || Sm.smallAt.wood(s, x, y).moth === 0, `pas une fleur à l'alpage (${x},${y}), pas un papillon, quoi qu'il pousse six cases plus haut`); }
+  }
+  assert(bare > 50 && ['eau', 'gel', 'lande', 'haut', 'nuit'].every((k) => best[k]), 'chaque lieu trouvé : ' + Object.keys(best));
+  // une scène avec le vrai sol du rendu (le lit sous l'eau) ; first : chaque bête à sa première image, last : à sa dernière
+  const play = (k, n, each) => { const [, x, y] = best[k], p = { gridX: x, gridY: y }, ctx = { scene: new THREE.Scene(), tier: 1, state: s, hmap: new Float32Array(4096), gmap: new Float32Array(4096), wmap: new Float32Array(4096) }, was = {}; T.fillRelief(ctx, s.grid, x, y, 20); let c = 0;
+    for (let i = 0; i < n; i++) { GW.stepWaterGfx(ctx, s, p, 0.1); GO.stepOpenGfx(ctx, s, p, 0.1); for (const [K, q] of [['w', ctx.smallWater.q], ['o', ctx.smallOpen.q]]) for (let o = 0; o < q.length; o += C) { const id = K + o, a = was[id] || (was[id] = { sp: 0, d: 0 }), sp = q[o], d = Math.hypot(q[o + 2] - x * 2, q[o + 4] - y * 2); c += each(K + sp, q, o, d, a.sp !== sp && sp ? 1 : 0, K + a.sp, a.sp && !sp ? a.d : 99, i) | 0; a.sp = sp; a.d = d; } } return c; };
+  const small = { w5: 1, w6: 1 }; let seen = 0; // grenouille et crabe sortent de l'herbe et du sable, à leur taille
+  const calm = (sp, q, o, d, born, old, gone) => { if (born && !small[sp] && !(sp === 'o3' && q[o + 1] === 6)) { seen++; assert(d > 21, `${sp} surgit à ${d.toFixed(1)} m, état ${q[o + 1]}`); } assert(gone > 21 || small[old], `${old} s'efface à ${gone.toFixed(1)} m`); return 0; };
+  s.minute = 720; for (const k of ['eau', 'lande', 'haut']) play(k, 700, calm); assert(seen > 20, 'des bêtes sont venues : ' + seen);
+  s.minute = 1240; let cov = 0; play('lande', 700, (sp, q, o, d, born, old, gone, i) => { s.minute = 1240 + (i / 10 | 0); if (sp === 'o1' && i === 240) cov++; assert(old !== 'o1' || gone > 21, `la nuit tombe : la perdrix s'envole, elle ne s'efface pas (${gone.toFixed(1)} m)`); return 0; }); assert(cov >= 3, 'une compagnie au crépuscule : ' + cov);
+  const dip = (k, sps, m) => { s.minute = m; let c = 0; play(k, 700, (sp, q, o) => { if (!sps.includes(sp) || q[o + 1] !== 1) return 0; M.relief.reliefCell(s.grid, Math.round(q[o + 2] / 2), Math.round(q[o + 4] / 2), rc); if (rc.water !== rc.water) return 0; c++; assert(q[o + 3] >= rc.water - (sp === 'w4' ? 0.15 : 0.45), `${sp} sous l'eau : ${q[o + 3]} / ${rc.water}`); return 0; }); return c; };
+  assert(dip('eau', ['w2', 'w3', 'w4'], 600) > 100, 'des oiseaux sur l\'eau'); // la mouette flotte ; le canard suit avec un léger retard les marches d'un torrent
+  s.minute = 1380; const frogs = play('nuit', 700, (sp, q, o) => { if (sp !== 'w5' || q[o + 1] !== 1) return 0; M.relief.reliefCell(s.grid, Math.round(q[o + 2] / 2) + q[o + 8], Math.round(q[o + 4] / 2) + q[o + 9], rc); if (rc.water !== rc.water) return 0; assert(q[o + 3] >= rc.water - 0.12, `grenouille noyée : ${q[o + 3]} / ${rc.water}`); return 1; }); s.minute = 600;
+  const d0 = s.day, cl = CL.worldOf(s).cl, i0 = cl.ice; s.day = 24; let fl = 0; for (const ice of [CL.CLIMATE.thin, CL.CLIMATE.solid]) { cl.ice = 0; play('gel', 900, (sp, q, o, d, b, u, g, i) => { if (i === 500) cl.ice = ice; if ((sp !== 'w2' && sp !== 'w3') || q[o + 1] !== 1) return 0; fl++; const a = Math.round(q[o + 2] / 2), c = Math.round(q[o + 4] / 2); assert(i <= 501 || !CL.iceAt(s, a, c, G(s.grid, a, c)), 'un canard posé sur la glace'); return 0; }); } cl.ice = i0; s.day = d0; assert(fl > 100, 'des canards avant le gel : ' + fl);
+  s.weather = 2; const [, hx, hy] = best.haut, r = Sm.smallAt.open(s, hx, hy); assert(r.marmot === 0 && r.chough === 0 && play('haut', 300, (sp, q, o) => (sp === 'o5' || (sp === 'o3' && q[o + 1] !== 6) ? 1 : 0)) === 0, 'sous la pluie, hauteurs désertes'); s.weather = 0;
+  let pond = 0, sea = 0; s.minute = 1380; for (let y = -460; y <= 460; y += 6) for (let x = -460; x <= 460; x += 6) { if (Math.hypot(x, y) < 380 || M.biome.sampleBiome(s.seed, x, y, O).z < 5 || Sm.smallAt.shore(s, x, y) !== 1) continue; const f = Sm.smallAt.water(s, x, y).frog; if (LA.zoneRaw(s.seed, x, y) > LA.COAST - 0.2) { sea++; assert(f === 0, 'pas de grenouille en mer'); } else if (f > 0) pond++; }
+  assert(pond > 5 && sea > 20, `les étangs de la région 5 ont leurs grenouilles : ${pond}, grèves de mer ${sea}`); assert(frogs > 20, 'des grenouilles au bord : ' + frogs);
 });
 // <<< tests faune
 // >>> tests puits et marchés

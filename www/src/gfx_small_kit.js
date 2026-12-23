@@ -2,8 +2,8 @@
 // seul appel de dessin. Chaque sommet sait à quelle espèce et à quel membre il appartient (aP), chaque instance dit laquelle elle
 // montre et sa pose (iA : espèce, battement, ailes ouvertes, vol) : le nuanceur replie les autres espèces en un point. Les couleurs
 // sont peintes par sommet (bec, pattes, bout d'aile), la teinte de l'instance fait varier le plumage. Vers le nuanceur : begin, puis un
-// put par bête vivante, puis end ; rien d'alloué par image. herd.near, herd.u01, herd.ground, herd.water : les lectures communes à
-// gfx_small_water.js et gfx_small_open.js (sol lissé du rendu, relief hors du rendu, niveau de l'eau de la case).
+// put par bête vivante, puis end ; rien d'alloué par image. herd.u01, herd.ground, herd.water, herd.afloat : les lectures communes à
+// gfx_small_water.js et gfx_small_open.js (sol lissé du rendu, relief hors du rendu, niveau de l'eau de la case, pieds ou flottaison).
 import * as THREE from '../vendor/three.module.min.js';
 import { hash2D } from './state.js';
 import { getCell } from './grid.js';
@@ -85,10 +85,16 @@ herd.u01 = (a, b, c) => hash2D(a, b, c) / 4294967296;
 herd.ground = (ctx, s, x, z) => { const v = ctx.hmap ? groundSmooth(ctx.hmap, x, z) : heightAt(s.grid, x / 2, z / 2); return v === v ? v : 0; };
 herd.wet = (s, x, z) => { const v = getCell(s.grid, Math.round(x / 2), Math.round(z / 2)); return (v & 15) === 4 && ((v >> 10) & 3) !== 3; }; // en eau, pas sous un pont
 herd.water = (s, x, z, d) => { reliefCell(s.grid, Math.round(x / 2), Math.round(z / 2), RC); return RC.water === RC.water ? RC.water : d; }; // niveau de l'eau (m), d à sec
-// Arriver par les airs et se poser en (a, b), hauteur y : la bête descend, freine et reste ; rend la distance qui reste (m). Colonnes
-// communes aux deux modules : x y z en 2 à 4, cap 5, but 8 et 9. Ce qui se pose dans la vue du héros y vient ainsi, jamais d'un coup.
-herd.land = (q, o, y, v, dt) => {
+// Où tient une petite bête du bord : le sol ou, s'il plonge sous la nappe (le sol du rendu est le lit de l'eau, et la berge s'y enfonce dès
+// son dernier demi-mètre), l'eau elle-même, enfoncée de dip (m).
+herd.afloat = (ctx, s, x, z, dip) => {
+  let l = herd.water(s, x, z, -99); if (l < -98) for (let i = 0; i < 4; i++) l = Math.max(l, herd.water(s, x + (i & 1 ? 0.95 : -0.95), z + (i & 2 ? 0.95 : -0.95), -99));
+  return Math.max(herd.ground(ctx, s, x, z), l - dip);
+};
+// Arriver par les airs et se poser en (a, b), hauteur y, sur une pente slope (m de haut par m restant) : la bête descend, freine et
+// reste ; rend la distance qui reste (m). Colonnes communes aux deux modules : x y z en 2 à 4, cap 5, but 8 et 9. Ce qui se pose dans la vue du héros y vient ainsi, jamais d'un coup.
+herd.land = (q, o, y, v, dt, slope = 0.34) => {
   const ex = q[o + 8] - q[o + 2], ez = q[o + 9] - q[o + 4], l = Math.hypot(ex, ez), m = Math.min(l, v * Math.min(1, 0.25 + l / 8) * dt) / Math.max(l, 1e-3);
-  q[o + 2] += ex * m; q[o + 4] += ez * m; q[o + 3] += (y + Math.min(8, l * 0.34) - q[o + 3]) * Math.min(1, dt * 4); if (l > 0.05) q[o + 5] = Math.atan2(ex, ez); return l * (1 - m);
+  q[o + 2] += ex * m; q[o + 4] += ez * m; q[o + 3] += (y + Math.min(8, l * slope) - q[o + 3]) * Math.min(1, dt * 4); if (l > 0.05) q[o + 5] = Math.atan2(ex, ez); return l * (1 - m);
 };
 herd.bare = (v) => { const f = v & 15; return f !== 4 && f !== 8 && f !== 2 && f !== 9 && ((v >> 10) & 3) < 2 && !(v & (1 << 20)); }; // case où une bête se pose : ni eau, ni toit, ni route, ni tronc, ni mur
