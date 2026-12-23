@@ -150,7 +150,7 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
     boneFix(body, morphs);
     body.name = 'Rig' + (lod ? 1 : 0);
     body.userData = { clips: b.clips, lod: lod ? 1 : 0, cape: body.getObjectByName('Cape'), mats, pieces: keys, pm, kid: !!kid, armOut: kid ? 0 : 0.18 * morphs.Fat }; // gros : bras écartés du ventre (human_pose.js)
-    if (!kid) fitRig(body, L); // couches sans traversée (gfx_layers.js)
+    if (kid) fitRig.plain(body); else fitRig(body, L); // couches sans traversée (gfx_layers.js)
     sleepWhenHidden.oneSkeleton(body); fuseBody(body);
     return body;
   });
@@ -162,12 +162,12 @@ buildRiggedHuman.redress = (body, L) => {
   const u = body.userData, sfx = u.lod ? '_lod1' : '', keys = humanPieces(L), pm = u.pm || (u.pm = {}), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
   const tint = humanTints(L), morphs = humanMorphs(L);
   u.mats[0].userData.tint.forEach((c, k) => c.copy(tint[k])); for (const m of u.mats) m.userData.style.copy(clothStyle(L)); setTuck(u.mats[0], L); setSigns(u.mats[0].userData.sg, L);
-  unfitRig(body); for (const k in pm) if (!keys.includes(k)) { for (const o of pm[k]) o.removeFromParent(); delete pm[k]; }
+  for (const k in pm) if (!keys.includes(k)) { for (const o of pm[k]) o.removeFromParent(); delete pm[k]; }
   const add = keys.filter((k) => !pm[k]);
   return Promise.all(add.map((k) => loadPiece(k, sfx))).then((ps) => {
     ps.forEach((p, j) => { pm[add[j]] = addPiece(p, body, rig, add[j], u.mats, morphs); });
-    clothApron(pm.hm_apron, L.apron);
-    u.pieces = keys; u.cape = body.getObjectByName('Cape'); if (!u.kid) { u.armOut = 0.18 * morphs.Fat; fitRig(body, L); }
+    unfitRig(body); clothApron(pm.hm_apron, L.apron);
+    u.pieces = keys; u.cape = body.getObjectByName('Cape'); if (u.kid) fitRig.plain(body); else { u.armOut = 0.18 * morphs.Fat; fitRig(body, L); }
     sleepWhenHidden.oneSkeleton(body); fuseBody(body);
     return body;
   });

@@ -48,7 +48,7 @@ export const smin = (a, b, k) => { if (k <= 0) return a < b ? a : b; const h = M
 // Corps en construction. o : { bone, part, k (fondu, m), s [sx, sy, sz] (aplatissement dans le repère du volume), rot [rx, ry, rz], tag }.
 export function makeBody(def = {}) {
   const P = [], D = { k: 0.03, bone: 'Spine', part: 'body', ...def };
-  const add = (q, o) => { const z = { ...D, ...o }; Object.assign(q, { k: z.k, bone: z.bone, part: z.part, tag: z.tag || z.part, cut: !!z.cut, M: rotM(z.rot) }); P.push(q); return q; };
+  const add = (q, o) => { const z = { ...D, ...o }; Object.assign(q, { k: z.k, bone: z.bone, part: z.part, tag: z.tag ?? z.part, cut: !!z.cut, M: rotM(z.rot) }); P.push(q); return q; };
   const B = { P, def: D,
     set(o) { Object.assign(D, o); return B; },
     // cône rond de a (rayon ra) à b (rayon rb)

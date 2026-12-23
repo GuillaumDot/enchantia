@@ -4,7 +4,7 @@ import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
 import { kitOf } from './outfit.js';
 import { createWorldState, getNpc, setNpc, createPrng, NPC_STRIDE_64 } from './state.js';
 import { getCell, checkClearance } from './grid.js'; import { packItems, unpackItems } from './weapon_life.js';
-import { bury, heirs, succeed } from './dynasty.js';
+import { bury, heirs, succeed } from './dynasty.js'; import { keepFight } from './fight_keep.js';
 import { groundSave, groundLoad } from './ground.js';
 import { lzwUnpack } from './pack.js';
 import { flatePack, flateUnpack } from './pack_flate.js';
@@ -27,6 +27,7 @@ export function calcCrc32(bytes, len = bytes.length) {
 const ALIAS = { ageDays: 'A', hearth: 'H', house: 'U', home: 'O', work: 'W', traits: 'T', perks: 'P', spouse: 'S', town: 'N', lead: 'L', kind: 'K', points: 'Q', fam: 'F', den: 'D', grp: 'G', cls: 'C', age: 'Y', sex: 'X', wf: 'V', xp: 'Z' };
 const beastAt = (s, i) => !!(s.dv.getUint32(i * 64 + 32, true) & 256), denOf = (w, grp) => { const g = w && w.cz && w.cz.g && w.cz.g[grp]; return g && g.p ? g.p : null; }; // bête d'un groupe et gîte de sa fiche
 function encode(s, seq) {
+  if (s.blocked) keepFight(s); // partie en cours : le combat est photographié, ou sa vieille photo effacée ; une partie importée, pas encore ouverte, garde la sienne
   const parts = [], dict = [], dIdx = new Map(), raw = [];
   const push = (tag, u8) => { const z = u8.length > 48 ? flatePack(u8) : u8; parts.push(z.length < u8.length ? [tag + ZIP, z] : [tag, u8]); };
   const meta = new DataView(new ArrayBuffer(40));

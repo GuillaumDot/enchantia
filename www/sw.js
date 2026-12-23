@@ -1,5 +1,5 @@
 // www/sw.js — Offline-first : cache relatif (GitHub Pages /enchantia/www/ et Capacitor).
-const CACHE = 'enchantia-v22.8.0';
+const CACHE = 'enchantia-v22.9.0';
 const MODULES = ['combat_body', 'combat_react', 'combat_chem', 'combat_fx', 'ui_anatomy', 'combat_env', 'combat_ai', 'ui_tactics', 'main', 'sim_worker', 'state', 'biome', 'biome_feat', 'gfx_feat', 'settle_feat', 'settle_camps', 'settlement', 'settle_plan', 'settle_urban', 'settle_grid', 'settle_dress', 'settle_sites', 'town_life', 'town_solid', 'interiors', 'doors', 'room_use', 'gfx_interior', 'collide', 'crowd', 'road_marks', 'gfx_town', 'gfx_road_marks', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building',
   'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'lan', 'save', 'native_bridge', 'render3d', 'anim3d', 'ui_hud',
   'ui_menus', 'ui_views', 'bridge_pvp', 'gfx_textures', 'gfx_materials', 'gfx_lighting', 'gfx_postfx', 'gfx_camera', 'gfx_cam_follow', 'hero_start', 'ui_create', 'gfx_title', 'gfx_props', 'asset_manifest', 'vfx3d', 'vfx_physics', 'vfx_text', 'fx_router', 'anim_blend', 'beast_gait', 'life_anim', 'gfx_decor', 'audio', 'gfx_perf', 'input_move', 'gameplay', 'npc_look', 'gfx_human', 'gfx_flora', 'gfx_flora_bake', 'gfx_atmos', 'audio_amb', 'human_rig', 'human_anim', 'gfx_fire', 'combat_flow', 'ui_combat', 'combat_guard', 'interact', 'interact_fx', 'ui_dialog', 'loco', 'inventory', 'ui_inventory', 'ui_icons', 'craft_book', 'ui_craft', 'npc_routine', 'npc_barks', 'npc_life', 'map_data', 'ui_map', 'ui_compass', 'ui_inv_doll', 'ui_inv_drag', 'interact_env', 'camp', 'loot', 'ui_loot', 'interact_npc', 'interact_beast', 'tap_pick', 'human_pose', 'beast_quad', 'threat', 'threat_fx', 'ui_attack', 'squad', 'ui_squad', 'npc_path', 'wild_life', 'signpost', 'herd', 'beast_still', 'rig_child', 'gfx_build', 'vfx_weather', 'ui_status', 'quest_fx', 'audio_loc', 'audio_weather', 'audio_fx', 'quest_data', 'quests', 'ui_quests', 'ui_icons_gear', 'ui_icons_goods', 'ui_sheet', 'beast_mood', 'eco_hunt', 'needs', 'npc_bonds', 'npc_react', 'relations', 'fight_ai', 'life_fx', 'audio_synth', 'audio_synth_fx', 'audio_life', 'audio_events', 'gfx_grade', 'sim_core', 'gfx_passes', 'hero_traits', 'hints', 'intro', 'audio_macro', 'ui_system', 'body', 'rest', 'dynasty', 'ui_body', 'ui_dynasty', 'justice', 'repute', 'household', 'fief', 'ashes', 'society', 'interact_social', 'ui_society', 'ui_fief'];
@@ -127,6 +127,7 @@ MODULES.push('work_fit', 'clips_breath', 'tool_hold', 'work_live', 'hand_item');
 MODULES.push('duo', 'hand_give', 'duo_near', 'duo_fx'); // gestes à deux
 MODULES.push('clips_talk', 'hands_free', 'greet_peer', 'greet_fx'); // gestes de parole
 MODULES.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle'); // zones
+MODULES.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open', 'beast_fear', 'gfx_carcass', 'prefs', 'gfx_rest'); // début de partie
 MODULES.push('fauna_niche'); // bestiaire
 MODULES.push('lgd_data', 'lgd_life', 'lgd_fight', 'lgd_trail', 'lgd_talk', 'lgd_hunt', 'gfx_lgd'); // légendes
 MODULES.push('pack_flate'); // sauvegarde
@@ -145,6 +146,8 @@ MODULES.push('sim_check'); // cœur headless
 MODULES.push('road_width', 'cart_lane', 'cart_drive', 'cart_sway', 'road_bed', 'cart_link'); // routes larges et voies
 MODULES.push('gfx_small_kit', 'gfx_small_water', 'gfx_small_open'); // petite faune
 MODULES.push('surrender', 'pursuit'); // reddition
+MODULES.push('audio_mem', 'body_reap', 'autosave'); // mémoire
+MODULES.push('cart_body', 'cart_care', 'cart_rescue', 'cart_hands', 'gfx_cartwear', 'cart_care_fx'); // charrettes : casse et entretien
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

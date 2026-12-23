@@ -120,7 +120,7 @@ export function narrowAhead(s, c) {
   const at = s.wt && s.wt.cartAt, L = lanePath(s, c.r, c.d), n = len(c.r); if (!at || c.by || laneAt.narrow(s, c.r, c.k) || !laneAt.narrow(s, c.r, c.k + c.d)) return null;
   for (let j = 1; j <= LANES.look; j++) {
     const k = c.k + j * c.d; if (k < 0 || k >= n || !laneAt.narrow(s, c.r, k)) return null;
-    const w = at.get(L[k * 2] * 4096 + L[k * 2 + 1]); if (!w || w === c || w.st !== 0 || w.drv < 0 || w.bog > 0 || w.tip > 0 || w.fix > 0) continue; // en panne : il ne sortira pas, on va l'aider
+    const w = at.get(L[k * 2] * 4096 + L[k * 2 + 1]); if (!w || w === c || w.st !== 0 || w.drv < 0 || w.bog > 0 || w.tip > 0 || w.fix > 0 || w.bk > 0) continue; // en panne : il ne sortira pas, on va l'aider
     const a = Math.max(0, Math.min(n - 1, k - c.d)); if ((w.x - w.cx) * (L[k * 2] - L[a * 2]) + (w.y - w.cy) * (L[k * 2 + 1] - L[a * 2 + 1]) < 0) return w;
   }
   return null;

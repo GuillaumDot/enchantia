@@ -31,9 +31,9 @@ export function fillIn(inv, max = 1e9) {
   return g;
 }
 
-const FR = { thread: 'Fil', sinew: 'Tendons', needle: 'Aiguille en os', rope: 'Corde' };
-const USE = { thread: 'coudre une gourde, recoudre habits et plaies, tresser une corde', sinew: 'se battent et se filent : un fil solide', needle: 'coudre une gourde, recoudre une plaie (reste au sac)', rope: 'lier, hisser, attacher' };
-const KIND = { thread: 'material', sinew: 'material', needle: 'tool', rope: 'material' }, GR = { thread: 20, sinew: 80, needle: 10, rope: 600 };
+const FR = { thread: 'Fil', sinew: 'Tendons', needle: 'Aiguille en os', rope: 'Corde', satchel: 'Besace' };
+const USE = { thread: 'coudre une gourde, recoudre habits et plaies, tresser une corde', sinew: 'se battent et se filent : un fil solide', needle: 'coudre une gourde, recoudre une plaie (reste au sac)', rope: 'lier, hisser, attacher', satchel: 'porter plus que ce que tiennent les mains et la ceinture' };
+const KIND = { thread: 'material', sinew: 'material', needle: 'tool', rope: 'material', satchel: 'tool' }, GR = { thread: 20, sinew: 80, needle: 10, rope: 600, satchel: 900 };
 // Fiche d'un objet de la survie au format d'inventory.itemInfo, ou null.
 export function survInfo(key) {
   if (isSkin(key)) {
@@ -61,7 +61,9 @@ export const SEW_BOOK = Object.freeze([
   { id: 'rope', cat: 'material', label: 'Corde', bench: 'hand', icon: 'rope', vars: [V('rope', { thread: 4 }, 1)] },
   { id: 'needle', cat: 'tool', label: 'Aiguille en os', bench: 'hand', icon: 'needle', note: 'Taillée dans un os : deux par os', vars: [V('needle', { bones: 1 }, 2)] },
   { id: 'waterskin', cat: 'tool', label: 'Gourde en peau', bench: 'hand', icon: 'waterskin', note: 'Cousue à l\'aiguille, qui reste au sac. Vide : à remplir à l\'eau',
-    vars: [V('waterskin', { hide: 1, thread: 2, needle: 1 }, 1, 'Peau', 'needle'), V('waterskin', { pelt: 1, thread: 2, needle: 1 }, 1, 'Fourrure', 'needle')] }
+    vars: [V('waterskin', { hide: 1, thread: 2, needle: 1 }, 1, 'Peau', 'needle'), V('waterskin', { pelt: 1, thread: 2, needle: 1 }, 1, 'Fourrure', 'needle')] },
+  { id: 'satchel', cat: 'tool', label: 'Besace', bench: 'hand', icon: 'satchel', note: 'Pour porter plus que ses mains et sa ceinture',
+    vars: [V('satchel', { hide: 2, thread: 3, needle: 1 }, 1, 'Peau', 'needle'), V('satchel', { pelt: 2, thread: 3, needle: 1 }, 1, 'Fourrure', 'needle')] }
 ]);
 // Où trouver ce qui manque (craft_book.whereOf).
 export const SEW_WHERE = Object.freeze([[/^thread$/, 'Filer lin, laine ou tendons (à la main)'], [/^sinew$/, 'Dépecer une bête'], [/^needle$/, 'Tailler un os (à la main)'], [/^bones$/, 'Dépecer une bête (traque)']]);

@@ -13,6 +13,8 @@
 //   Sous-zones (zone_graph.js) : part Farm/Troc/Loot/Mobs de chaque zone et Loot/Mobs de chaque anneau (% des cases), chemin moyen d'une case à son pôle, poids du
 //   graphe (noms et places des pôles : tools/map.mjs png --sub). Défauts « ! » : pôle manquant (ou posé faute de mieux sur une case nue), pôle hors de sa zone, sous-zone de moins de 5 % de sa
 //   zone, case de terre sans sous-zone, pôle qu'aucune arête ne relie aux autres.
+//   Départs (start_sites.js) : zone de chacun des cinq départs du héros, « - » faute de lieu. Défauts « ! » : départ sur l'île PvP ou au-delà de la
+//   zone 2, moins de quatre départs possibles.
 //   Défauts « ! » : terre dans le détroit (hors des deux îles), terre PvP hors bornes (x ≤ 1024, |y| < 2000), détroit de moins
 //   de 30 cases d'eau profonde. Sur un arbre d'avant les deux îles (main v22) : île PvE seule.
 const KM = 4 / 1e6, r2 = (v) => Math.round(v * 100) / 100, pc = (a, b) => (b ? Math.round(a / b * 100) : 0);
@@ -37,6 +39,7 @@ export default async function ({ seed, imp, grid, c }) {
   const F = await imp('fleuve'); if (F) Object.assign(out, await fleuve({ seed, imp, grid, c, L, CO, F }));
   const SR = await imp('strait'); if (SR && (await imp('settlement')).townCell.sites) Object.assign(out, await lieux({ seed, imp, grid, CO, SR }));
   const ZG = await imp('zone_graph'); if (ZG) Object.assign(out, await graphe({ seed, imp, L, ZC, ZG, p }));
+  Object.assign(out, await departs({ seed, imp, grid }));
   isle(true, p.cx - 390, p.cy - 390, p.cx + 390, p.cy + 390);
   out['île PvP : centre'] = p.cx + ',' + p.cy;
   // terre hors des deux îles (îlot dans le détroit ou au large) et terre PvP hors bornes : cadre des deux îles, 1 case sur 3
@@ -77,6 +80,14 @@ async function graphe({ seed, imp, L, ZC, ZG, p }) { // les 20 sous-zones de l'�
   out['PvE Z1 à Z5 : chemin moyen d\'une case à son pôle (cases)'] = [1, 2, 3, 4, 5].map((z) => Math.round((way.get(z) || 0) / (t.get(z) || 1))).join('/');
   out['graphe des zones : arêtes'] = g.edges.length; out['graphe des zones : poids (Ko)'] = r2(JSON.stringify(g).length / 1024);
   out['!pôle manquant'] = miss; out['!pôle hors de sa sous-zone'] = off; out['!sous-zone de moins de 5 % de sa zone'] = small; out['!terre sans sous-zone (cases)'] = bare * 9; out['!pôles isolés du graphe'] = up.filter((_, i) => f(i) !== f(0)).length;
+  return out;
+}
+
+async function departs({ seed, imp, grid }) { // où commence une vie sur cette graine
+  const Q = await imp('start_sites'), out = {}; if (!Q) return out; const S = await imp('state'), CO = await imp('collide'), B = await imp('biome'), s = S.createWorldState(seed); CO.installCollide(s, grid.getCell); grid.getCell.sparse(s.grid, true);
+  const L = Q.START_KINDS.map((_, k) => Q.pickScene(s, 0, k)), has = L.filter(Boolean);
+  out['départs : zone de chacun (bas-fonds, arrivant, loup, ermite, convoi)'] = L.map((q) => (q ? B.zoneAt(seed, q.x, q.y) : '-')).join(' ');
+  out['!départs : sur l\'île PvP ou au-delà de la zone 2'] = has.filter((q) => B.zoneAt.pvp(seed, q.x, q.y) || B.zoneAt(seed, q.x, q.y) > 2).length; out['!départs : moins de quatre possibles'] = has.length < 4 ? 1 : 0;
   return out;
 }
 

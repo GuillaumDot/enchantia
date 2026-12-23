@@ -1,19 +1,21 @@
 #!/usr/bin/env node
 // tools/check.mjs — Toutes les règles du dépôt en une commande, code de sortie fidèle (0 = tout bon).
-//   node tools/check.mjs                 règles + suite test.html sous Node
+//   node tools/check.mjs                 règles + suite test.html sous Node (graine 7) + tracé des zones sur trois autres graines (gen.mjs --only zones --zero)
 //   node tools/check.mjs --fast          règles seules (quelques secondes)
 //   node tools/check.mjs --browser       + import réel de chaque module dans Chromium et suite test.html dans la page
 //   node tools/check.mjs --soak 7 70     + soak du monde complet (graine, jours) : sauvegarde < 90 Ko, déterminisme
 //   node tools/check.mjs --base origin/main   base des lignes modifiées (défaut : merge-base avec origin/main)
 //   node tools/check.mjs --fast --all    cherche les commentaires suspects dans tous les modules, pas seulement les lignes modifiées
 // Règles : syntaxe (node --check), 220 lignes par module, chaque module dans sw.js ET test.html (ALL + EXPORTS exacts),
-// CORE pur (0 three/DOM/audio/fetch), 0 Math.random même en commentaire, versions sw.js = index.html, doublons de listes.
+// CORE pur (0 three/DOM/audio/fetch), 0 Math.random même en commentaire, versions sw.js = index.html, doublons de listes,
+// aucun nombre invalide (NaN) dans un .glb.
 // Avertissements (n'échouent pas) : commentaire `//` qui semble avaler du code sur une ligne modifiée, clé ext d'une lettre majuscule,
 // champ d'ext rangé sous deux genres par deux modules dont un modifié (ext.kn : {points} contre 5 : plantage au premier mélange).
 import { spawn, spawnSync } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
+import { glb, badFloats } from './lib/glb.mjs';
 import { ROOT, srcDir, srcModules, srcText, lineCount, exportsOf, testLists, swLists, versions, dups, extFieldsOf, ok, ko, warn } from './lib/repo.mjs';
 
 const argv = process.argv, has = (k) => argv.includes(k), arg = (k, d) => { const i = argv.indexOf(k); return i > 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
@@ -37,6 +39,8 @@ errs.length ? errs.forEach((e) => fail('syntaxe : ' + e)) : ok(`syntaxe : ${file
 { const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'bodies.mjs'), '--check'], { encoding: 'utf8' }); if (r.status) fail('gabarits (tools/bodies.mjs) :\n' + r.stdout.trim()); else ok('gabarits : tailles des êtres mesurées sur leurs modèles'); }
 // 1 ter. Réglage renommé par une PR, encore lu par une autre : undefined, puis NaN (tools/keys.mjs).
 { const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'keys.mjs')], { encoding: 'utf8' }); if (r.status) fail('réglages (tools/keys.mjs) :\n' + (r.stdout + r.stderr).trim()); else ok('réglages : ' + r.stdout.trim()); }
+// 1 quater. Nombre invalide (NaN, infini) dans un modèle : chaque puce le lit à sa façon (peau juste sous Chromium, blanche sur iPhone).
+{ const D = path.join(ROOT, 'www', 'models'), L = fs.readdirSync(D, { recursive: true }).filter((f) => f.endsWith('.glb')), n0 = fails; for (const f of L) { const b = badFloats(glb(path.join(D, f))); if (b) fail(`modèle ${f} : nombres invalides, ${Object.entries(b).map(([k, n]) => k + ' ' + n).join(', ')}`); } if (fails === n0) ok(`modèles : ${L.length} .glb sans nombre invalide`); }
 
 // 2. 220 lignes, Math.random, pureté du CORE.
 const T = Object.fromEntries(mods.map((m) => [m, srcText(m)]));
@@ -91,6 +95,7 @@ if (mb) {
 const run = (label, cmd, a) => { console.log(`— ${label} : ${[path.relative(ROOT, cmd) || cmd, ...a].join(' ')}`); const r = spawnSync(process.execPath, [cmd, ...a], { cwd: ROOT, stdio: 'inherit' }); if (r.status !== 0) fail(`${label} en échec (code ${r.status})`); };
 run('formes mesurées sur les modèles', path.join(ROOT, 'tools', 'foot.mjs'), ['--check']); run('perchoirs', path.join(ROOT, 'tools', 'foot.mjs'), ['--perch']); // un .glb refait sans remesurer : on se cogne ou l'on grimpe dans le vide
 if (!has('--fast')) run('suite test.html (Node)', path.join(ROOT, 'tools', 'test.mjs'), ['--quiet']);
+if (!has('--fast')) run('zones, îles et fleuve sur trois autres graines', path.join(ROOT, 'tools', 'gen.mjs'), ['--only', 'zones', '--seeds', '4242,99,123', '--zero']); // la suite ne trace que la graine 7 ; avec elle, ces trois-là couvrent les 15 variantes et les deux côtés du Grand Pont
 if (has('--browser')) run('navigateur', path.join(ROOT, 'tools', 'pw', 'browser.mjs'), []);
 if (has('--soak')) run('soak', path.join(ROOT, 'scripts', 'soak.mjs'), [arg('--soak', '7'), argv[argv.indexOf('--soak') + 2] && !argv[argv.indexOf('--soak') + 2].startsWith('--') ? argv[argv.indexOf('--soak') + 2] : '70']);
 

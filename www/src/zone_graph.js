@@ -16,6 +16,7 @@
 //     les murs d'un bourg ou d'un lieu, la zone est la sienne (il tient parfois à cheval sur une frontière) ; dans ceux du bourg-marché : Troc.
 //   subZoneAt.both(seed, x, y, cur) -> zone | subZone << 8 : les octets 08 et 09 de NpcHotState d'un coup ; cur : hystérésis de biome.zoneAt
 //   zoneGraph.stamp(s, i) : écrit ces deux octets pour l'être i s'il a bougé (rien à faire, sinon : deux lectures) ; héros : pose aussi s.pvp
+//   zoneGraph.pack() / zoneGraph.take(p) : le graphe tout fait d'un fil à l'autre (données simples, une centaine de ms à bâtir : world_gen.js)
 //   zoneOfTown(id) -> 1..5 ; poleOf(z, k, pv) -> le pôle (monde courant)
 import { SETTLEMENTS, townCell } from './settlement.js';
 import { MINES } from './settle_coron.js';
@@ -78,6 +79,9 @@ zoneGraph.stamp = (s, i) => {
   o.at[i] = at; o.c[i] = c; if (me) s.pvp = c >= 0x8000; if (c === old) return 0;
   dv.setUint16(b + 8, c, true); return 1;
 };
+
+zoneGraph.pack = () => of(HERE);
+zoneGraph.take = (p) => { if (!p || !p.g || p.g.seed !== HERE || GM.has(HERE)) return false; GM.set(HERE, p); return true; };
 
 export function zoneOfTown(id) { return (SETTLEMENTS[id] || SETTLEMENTS[0]).zone; }
 export function poleOf(z, k, pv = 0) { const Z = (pv ? of(HERE).g.rings : of(HERE).g.zones)[z - 1]; return (Z && Z.poles.find((p) => p.k === (k & 7))) || null; }

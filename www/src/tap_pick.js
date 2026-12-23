@@ -134,6 +134,7 @@ export function handleTap(app, ev) {
   if (app.squadPick && squadTap(app, pk)) { mark(app, pk, pk.kind === 'npc' ? 'attack' : 'move'); return; } // ordre d'escouade en attente de cible
   if (L && hud.pending && performance.now() - L.t < 4000 && Math.hypot(ev.clientX - L.x, ev.clientY - L.y) < TAP_TOL) pk = L.pk; // 2e tap un peu à côté = confirmer
   const it = tapIntent(s, pk), key = pk.kind === 'npc' ? 'n' + pk.idx : pk.kind === 'obj' ? 'o' + pk.sidx : pk.x + ',' + pk.y;
+  if (it.kind !== 'move') app.acted = 1; // marcher n'est pas agir : l'indice attend la première interaction (hints.js)
   app.tapLast = { x: ev.clientX, y: ev.clientY, t: performance.now(), pk };
   if (pk.kind !== 'cell') faceToward(app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, P).entityId), pk.w[0], pk.w[2]); // le héros regarde ce qu'il vise
   hapticTap('light');

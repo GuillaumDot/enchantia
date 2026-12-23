@@ -8,7 +8,7 @@ import { unlock } from './audio.js';
 import { hapticTap } from './native_bridge.js';
 import { mates } from './squad.js'; import { getNpc } from './state.js'; import { mateLabel, gearPick, sackBox } from './ui_mate_gear.js';
 import { renderSheet } from './ui_sheet.js';
-import { PHYS } from './phys_body.js';
+import { PHYS } from './phys_body.js'; import { savePrefs } from './prefs.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 export const AIDS = Object.freeze(['Diorama', 'Guidé']);
@@ -44,7 +44,7 @@ function confirmTwice(node, key) { // double toucher sans boîte de dialogue blo
 }
 
 export function renderSystem(el, app) { // onglet Réglages
-  el.replaceChildren();
+  el.replaceChildren(); el.onchange = () => savePrefs(app.state.settings); // gardés sur l'appareil, même pendant la reprise (prefs.js)
   const s = app.state, st = s.settings, row = (label) => { const r = h('div', 'set-row', el); h('label', '', r, label); return r; };
   const pick = (label, list, cur, on) => { const sel = h('select', '', row(label)); list.forEach((t, i) => { const o = h('option', '', sel, t); o.value = i; if (i === cur) o.selected = true; }); sel.onchange = () => on(+sel.value); return sel; };
   const check = (label, cur, on) => { const c = h('input', '', row(label)); c.type = 'checkbox'; c.checked = cur; c.onchange = () => on(c.checked); return c; };
@@ -53,9 +53,9 @@ export function renderSystem(el, app) { // onglet Réglages
   check('Vibrations', st.haptic !== false, (v) => { st.haptic = v; applySettings(app); if (v) hapticTap('light'); });
   check('Son 3D (casque)', st.surround !== false, (v) => { st.surround = v; applySettings(app); }); // HRTF ; sans casque, panoramique simple
   check('Musique de combat', st.music !== false, (v) => { st.music = v; applySettings(app); }); // hors combat, jamais de musique
-  check('Micro-indices', st.hints !== false, (v) => { st.hints = v; });
+  check('Premier indice', st.hints !== false, (v) => { st.hints = v; }); // une seule ligne, à la première interaction (hints.js)
   pick('Violence à l\'écran', ['Modérée', 'Complète'], Math.max(1, st.gore | 0) - 1, (v) => { st.gore = v + 1; }); // deux niveaux (bible 5.2) : les blessures comptent toujours, seul ce qui se voit change
-  pick('Qualité graphique', QUALITY_TIERS.map((t) => ['Économie', 'Équilibré', 'Haute'][t.id]), st.tier, (v) => { st.tier = v; if (app.setQuality) app.setQuality(v); });
+  pick('Qualité graphique', QUALITY_TIERS.map((t) => ['Économie', 'Équilibré', 'Haute'][t.id]), st.low ?? st.tier, (v) => { st.tier = v; delete st.low; if (app.setQuality) app.setQuality(v); });
   check('Micro-secousses', st.shake !== false, (v) => { st.shake = v; });
   check('Ondes sonores', st.waves !== false, (v) => { st.waves = v; }); // à l'affût (accroupi, couché, traqué), ce que le héros entend se voit au sol (vfx_heard.js)
   pick('Plans de caméra', ['Aucun : vue de jeu seule', 'Sobre : dialogues et coups décisifs', 'Complet : chaque attaque, chaque réplique'], st.cine === undefined ? 2 : st.cine | 0, (v) => { st.cine = v; }).dataset.k = 'cine'; // gfx_shots.js
@@ -63,7 +63,8 @@ export function renderSystem(el, app) { // onglet Réglages
   pick('Crochetage', ['Coup de dé : l\'adresse décide seule', 'Mini-jeu : à la main'], st.pickGame === 0 ? 0 : 1, (v) => { st.pickGame = v; }).dataset.k = 'pickGame'; // pick_job.pickStart.plan
   const off = h('input', '', row('Décalage du réticule (pt)')); off.type = 'range'; off.min = 0; off.max = 72; off.value = st.touchOffset ?? 36;
   off.onchange = () => { st.touchOffset = +off.value; if (app.setTouchOffset) app.setTouchOffset(+off.value); };
-  h('button', '', h('div', 'set-actions', el), 'Revoir les micro-indices').onclick = (e) => { st.seen = 0; e.target.textContent = 'Les indices reviendront'; };
+  h('button', '', h('div', 'set-actions', el), 'Revoir le premier indice').onclick = (e) => { st.seen = 0; e.target.textContent = 'Il reviendra'; };
+  if (app.ver) h('div', 'set-row', el, 'Enchantia ' + app.ver);
   return el;
 }
 

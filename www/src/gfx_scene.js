@@ -72,7 +72,7 @@ export function stepScene(S, s, mode, free) {
   if ((S.on && !(sc && sc.calm)) || mode < 1 || app.sceneOff || s.combat || !(s.playerIdx >= 0)) return; // sceneOff : les outils de capture se téléportent et ne touchent jamais l'écran (tools/pw/lib.mjs)
   if ((S.scT = (S.scT || 0) + 1) % 10 || busy(S)) return; // six fois par seconde suffit
   const p = getNpc(s, s.playerIdx, N), out = !(S.ctx.cam.interior > 0) && !(app.dlg && app.dlg.src);
-  if (out && !app.creating && !closeEyes.open() && (p.gridX !== S.px || p.gridY !== S.py)) { // changé de case : est-on arrivé quelque part ?
+  if (out && !app.creating && !app.entry && !closeEyes.open() && (p.gridX !== S.px || p.gridY !== S.py)) { // changé de case : est-on arrivé quelque part ?
     S.px = p.gridX; S.py = p.gridY; const t = arriveAt(s, p.gridX, p.gridY);
     if (t && !threatened(s)) { markSeen(s, t.id); const c = arrivalPlan(s, t); placeTitle(S, c.title, c.sub); if (mode > 1 && !t.in && (free || Math.abs(wrap(Math.atan2(p.gridX - t.x, p.gridY - t.y) - S.G.yaw)) < 1)) S.play(c.q); return; } // au milieu du lieu (réveil, voyage), ou s'il y va au joystick en lui tournant le dos : le nom seul
   }

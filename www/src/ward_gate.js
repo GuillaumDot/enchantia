@@ -13,6 +13,7 @@ import { isOpen } from './doors.js';
 import { gateWant, filterOf, admitOf, insideOf, clearHero, FEE, FILTER_FR } from './gate_rule.js';
 import { noteMethod } from './ward_adapt.js';
 import { recognize } from './wanted.js';
+import { scaryBeast, FANG } from './beast_fear.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, G = {}, H = {}, OPEN = 60; // H : le héros, à part (keeperOf réécrit N) // la herse levée pour le héros : 6 s
 export const TOLL = Object.freeze({ city: 3, town: 2, fort: 2, bribe: 12, hated: 20 });
@@ -88,8 +89,8 @@ export function gateMenu(s, g) {
   if (wanted) return { text: head + ' « Toi ? On te cherche ici. Passe au large, ou je sonne. »', menu: [{ k: 'g_bribe', label: `Glisser ${TOLL.bribe * 3} c sous la herse`, off: p.copper < TOLL.bribe * 3 }, { k: 'g_leave', label: 'Partir' }] };
   const lvl = nt ? 0 : filterOf(s, g.town), liked = st === 'liked' || st === 'honored';
   if (!nt && (lvl >= 3 || admitOf(s, g.town, s.playerIdx, lvl, k) === 2) && !liked) return { text: `« ${name} est bouclée : des brigands rôdent. Ordre du capitaine, personne n'entre qui n'est pas d'ici. »`, menu: [{ k: 'g_bribe', label: `Glisser ${TOLL.bribe * 3} c sous le portail`, off: p.copper < TOLL.bribe * 3 }, { k: 'g_leave', label: 'Partir' }] };
-  const toll = liked ? 0 : nt ? (st === 'hated' ? TOLL.hated : TOLL[w.kind] || 2) : FEE[lvl];
-  const text = nt ? head : `« Halte ! Des brigands rôdent par ici, on ne laisse pas entrer n'importe qui. Qui es-tu, et que viens-tu faire à ${name} ? »`;
+  const fang = scaryBeast.by(s, p.gridX, p.gridY) >= 0, toll = liked ? 0 : (nt ? (st === 'hated' ? TOLL.hated : TOLL[w.kind] || 2) : FEE[lvl]) + (fang ? FANG.toll : 0); // une bête à crocs se paie
+  const text = fang && !liked ? `${head} « Et tiens cette bête au pied : elle paie comme toi. »` : nt ? head : `« Halte ! Des brigands rôdent par ici, on ne laisse pas entrer n'importe qui. Qui es-tu, et que viens-tu faire à ${name} ? »`;
   const menu = [{ k: 'g_pay', label: toll ? (nt ? `Payer le passage de nuit (${toll} c)` : `Se présenter et payer l'entrée (${toll} c)`) : 'Se faire reconnaître', off: p.copper < toll }];
   if (toll) menu.push({ k: 'g_bribe', label: `Insister (${TOLL.bribe} c)`, off: p.copper < TOLL.bribe });
   menu.push({ k: 'g_leave', label: nt ? 'Attendre l\'aube' : 'Partir' });

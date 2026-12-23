@@ -66,6 +66,7 @@ function release(s, h) { // bride lâchée, ou cheval vendu : il n'est plus au h
   const he = s.ext[h], n = getNpc(s, h, K); if (he) { delete he.follow; delete he.order; delete he.stance; delete he.ax; delete he.ay; he.home = [n.gridX, n.gridY]; }
   setNpc(s, h, { faction: STEED.wild }); transientOf(s).steed = -1;
 }
+takeHorse.release = release; // il l'attelle à une charrette (cart_rescue.js)
 // L'éleveur chez qui le héros se trouve (bourg à écurie), et ce qu'il donne du cheval h.
 const studAt = (s) => { const p = getNpc(s, s.playerIdx, P); return SETTLEMENTS.find((T) => studOf(T) && Math.hypot(T.x - p.gridX, T.y - p.gridY) <= T.r + 4) || null; };
 const offer = (s, h, T) => Math.max(0, Math.min(Math.round(horsePrice(horseLv(s, h)) * (s.ext[h].hot ? STEED.hot : STEED.sell)), Math.floor(townOf(s, T.id).c)));

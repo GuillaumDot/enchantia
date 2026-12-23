@@ -3,6 +3,7 @@
 // attelage sur attelage, sauts de case, demi-tours sur place, croisements (arrêtés ou non), dépassements, cases hors chaussée.
 //   node tools/carts.mjs [--seed 7] [--days 6] [--root /tmp/base] [--where]      --where : où l'on attend le plus (case, route, qui)
 //   --why : chaque attente de 15 minutes, chaque demi-tour sur place, chaque attelage sur un autre, avec celui qui barre
+//   --wear : casses, réparations et entretien (qui, quoi), minutes à terre, état des roues, des caisses et des essieux à la fin
 //   node tools/carts.mjs --loops [--seed 7]                                     voies qui repassent sur leurs propres cases (boucles)
 //   node tools/carts.mjs --plan 2,60 [--seed 7]                                  plan ASCII des deux voies de la route 2 autour de l'indice 60
 import path from 'path';
@@ -30,11 +31,12 @@ if (argv.includes('--loops')) { // une voie qui repasse sur une de ses cases à 
 }
 core.populateWorld(s, { name: 'Veilleur' }); core.installSim(s);
 const front = (c) => { const P = lanes ? lanes.lanePath(s, c.r, c.d) : CR.PATHS[c.r], k = c.by ? c.kb : c.k + c.d, x = c.by && c.by.length ? c.by[0] : P[k * 2], y = c.by && c.by.length ? c.by[1] : P[k * 2 + 1], o = collide.occupantAt(s, x, y, c.h), e = o >= 0 ? s.ext[o] || {} : {}, n = o >= 0 ? state.getNpc(s, o, {}) : null; return ` · devant (${x},${y}) ${collide.solidAt(s, x, y) ? 'mur' : ''}${s.blocked(x, y, c.h) ? ' barré' : ' libre'}${CV.cartAt(s, x, y) ? ' charrette ' + CV.cartAt(s, x, y).id : ''} ${o >= 0 ? `être ${o} ${e.job || e.sp || ''} site ${e.site} ${n.bitFlags.toString(16)}` : ''}`; };
-const L = () => CV.cartsOf(s), last = new Map(), seen = new Map(), where = new Map(), T = { trot: 0, cells: 0, wait: 0, over: 0, jump: 0, flip: 0, cross: 0, halted: 0, pass: 0, off: 0, on: 0, roll: 0 }, ev = {}, daily = [];
+const L = () => CV.cartsOf(s), last = new Map(), seen = new Map(), where = new Map(), T = { trot: 0, cells: 0, wait: 0, over: 0, jump: 0, flip: 0, cross: 0, halted: 0, pass: 0, off: 0, on: 0, roll: 0 }, ev = {}, daily = [], W = {}, down = { n: 0, max: 0 };
 for (let m = 0; m < days * 1440; m++) {
   state.setNpc(s, s.playerIdx, { hunger: 40, thirst: 40, cold: 0, fatigue: 20, hp: 100 });
   for (let i = 0; i < 10; i++) { core.simTick(s); let g = 0; while (s.combat && g++ < 5000) combat.runAiTurn(s, s.combat.slots[s.combat.turn]); }
-  for (const e of s.events.splice(0)) if (/^cart_|^carter_/.test(e.t)) ev[e.t] = (ev[e.t] | 0) + 1;
+  for (const e of s.events.splice(0)) if (/^cart_|^carter_/.test(e.t)) { ev[e.t] = (ev[e.t] | 0) + 1; if (/^cart_(care|snap|call|back|aid|collapse|left)$/.test(e.t)) { const k = e.t.slice(5) + (e.k ? ':' + e.k : '') + (e.by ? '/' + e.by : '') + (e.fx ? ':' + e.fx : '') + (e.why ? ':' + e.why : ''); W[k] = (W[k] | 0) + 1; } }
+  for (const c of L()) if (c.st < 2 && c.bk > 0) { down.n++; down.max = Math.max(down.max, c.bk); }
   const A = L().filter((c) => c.st < 2), now = new Map();
   for (const c of A) {
     const p = last.get(c.id), live = c.st === 0 && c.drv >= 0; if (live) T.roll++;
@@ -58,4 +60,5 @@ for (let m = 0; m < days * 1440; m++) {
 console.log(`graine ${seed}, ${days} jours, ${L().filter((c) => c.st < 2).length} attelages : cases par jour ${daily.join(' ')} · en route ${T.roll} min dont ${T.wait} à attendre (${(100 * T.wait / Math.max(1, T.roll)).toFixed(1)} %)`);
 console.log(`  attelage sur attelage ${T.over} · trot ${T.trot} · sauts ${T.jump} · retournés sur place ${T.flip} · croisements ${T.cross} dont ${T.halted} avec arrêt · dépassements ${T.pass} · hors chaussée ${(100 * T.off / Math.max(1, T.off + T.on)).toFixed(1)} %`);
 console.log('  ' + Object.entries(ev).map(([k, v]) => `${k} ${v}`).join(' · '));
+if (argv.includes('--wear')) { const A = L().filter((c) => c.st < 2), q = (k) => { const v = A.map((c) => c[k] || 0).sort((a, b) => a - b); return `${k} ${v.map((x) => Math.round(x)).join(' ')}`; }; console.log('  entretien : ' + Object.entries(W).sort().map(([k, v]) => `${k} ${v}`).join(' · ') + ` · à terre ${down.n} min (au plus ${down.max})`); console.log('  ' + ['wr', 'bd', 'dry'].map(q).join('\n  ')); }
 if (argv.includes('--where')) console.log('  attentes : ' + [...where].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + ' ' + v).join(' · '));

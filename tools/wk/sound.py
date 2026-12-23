@@ -3,7 +3,7 @@
 # un AudioContext ne joue que s'il est créé ou relancé pendant un geste de l'utilisateur (activation passagère de la page). Les touchers
 # sont de vrais clics de souris (xdotool sur une vraie fenêtre de l'écran virtuel), donc de vrais gestes pour WebKit.
 # Usage : /usr/bin/python3.12 tools/wk/sound.py [--root .] [--tap create|resume] [--taps 1] [--away 4] [--secs 20] [--desktop] [--seed 7]
-#   --tap create : « Nouvelle vie », puis « Commencer » dans le volet ; resume : « Reprendre » (partie écrite d'abord, comme upgrade.py seed)
+#   --tap create : toucher le titre, puis « Commencer » dans l'encart ; resume : toucher le titre, puis « Reprendre » (partie écrite d'abord, comme upgrade.py seed)
 #   --taps N     : N touchers de plus sur le jeu après le départ, comme un joueur qui joue
 #   --away S     : avant ces touchers, la fenêtre se cache S secondes (le joueur passe dans une autre appli) puis revient
 #   --fake       : les touchers du titre et du volet sont des clics de script hors de tout geste (« nouvelle vie » qui recharge la page)
@@ -63,7 +63,7 @@ globalThis.ENCHANTIA_SEED = %d;
 SEED = r'''(async function () { var m = function (n) { return import('./src/' + n + '.js'); }, c = await m('sim_core'), st = await m('state'), g = await m('grid'), col = await m('collide'), sv = await m('save');
   var s = st.createWorldState(%d); col.installCollide(s, g.getCell); c.populateWorld(s, { name: 'Veilleur' }); c.installSim(s); for (var k = 0; k < 600; k++) { c.simTick(s); s.events.length = 0; }
   await sv.saveLocalTlv(s); window.__seeded = 'oui'; })().catch(function (e) { window.__seeded = 'ÉCHEC ' + e; }); 1''' % A.seed
-STATE = r'''JSON.stringify({ t: Math.round(performance.now() / 1000), titre: /Bienvenue/.test((document.getElementById('welcome') || {}).textContent || ''), volet: !!document.getElementById('begin'),
+STATE = r'''JSON.stringify({ t: Math.round(performance.now() / 1000), titre: /Bienvenue/.test((document.getElementById('welcome') || {}).textContent || '') && !(document.getElementById('touch') || {}).hidden, volet: !!document.getElementById('begin'), repos: !!document.getElementById('rest-go'),
   partie: !!document.querySelector('#game') && !document.getElementById('welcome'), son: window.__snd ? { contexte: window.__snd.ctx ? window.__snd.ctx.state : 'aucun', crees: window.__snd.made, lances: window.__snd.starts, entendus: window.__snd.live, crete_db: Math.round(window.__snd.db || -120), audible: (window.__snd.loud || 0) + '/' + (window.__snd.win || 0) } : 'pas de Web Audio' })'''
 RECT = r'''(function () { var e = %s; if (!e) return ''; var r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2) + ' ' + Math.round(r.top + r.height / 2); })()'''
 
@@ -95,6 +95,7 @@ def until(test, cb, limit=240, t=None): # attend que l'état de la page passe te
     js(STATE, back)
 def later(s, f): GLib.timeout_add(int(s * 1000), lambda: (f(), False)[1])
 def say(what, o): print('%5.1f s  %s : %s' % (time.time() - T0[0], what, json.dumps(o, ensure_ascii=False))); sys.stdout.flush()
+TITLE = "document.getElementById('welcome')" # le premier toucher : n'importe où sur l'écran titre
 def tap(sel, cb, fake=False): # vrai clic au centre de l'élément (coordonnées de la page = de l'écran : fenêtre en 0,0, sans bord)
     if fake: return js('(function () { var e = %s; if (e) requestAnimationFrame(function () { requestAnimationFrame(function () { e.click(); }); }); return e ? "clic de script, deux images plus tard" : "introuvable"; })()' % sel, lambda v: (say('toucher ' + sel, v), cb()))
     def at(v):
@@ -117,8 +118,8 @@ def played(o):
     else: later(A.secs, bilan)
 def go(o):
     say('titre', o)
-    if A.tap == 'resume': return tap("document.getElementById('resume')", lambda: until(lambda o: o.get('partie'), played), A.fake)
-    tap("document.getElementById('create')", lambda: until(lambda o: o.get('volet'), lambda o: (say('volet de création', o), later(2, lambda: tap("document.getElementById('begin')", lambda: until(lambda o: o.get('partie'), played), A.fake)))), A.fake)
+    if A.tap == 'resume': return tap(TITLE, lambda: until(lambda o: o.get('repos'), lambda o: (say('partie retrouvée', o), later(2, lambda: tap("document.getElementById('rest-go')", lambda: until(lambda o: o.get('partie'), played), A.fake)))), A.fake)
+    tap(TITLE, lambda: until(lambda o: o.get('volet'), lambda o: (say('volet de création', o), later(2, lambda: tap("document.getElementById('begin')", lambda: until(lambda o: o.get('partie'), played), A.fake)))), A.fake)
 def loaded(v, ev):
     if ev != WebKit2.LoadEvent.FINISHED or getattr(loaded, 'n', 0) >= (2 if A.tap == 'resume' else 1): return
     loaded.n = getattr(loaded, 'n', 0) + 1
