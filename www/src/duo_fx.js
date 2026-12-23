@@ -15,6 +15,7 @@ import { npcActivity } from './npc_routine.js';
 import { handItem } from './hand_give.js'; import { activeWork } from './work_act.js';
 import { DUO, duoOf, duoList, duoStep } from './duo.js';
 import { stepNear } from './duo_near.js';
+import { across, KEEP } from './stall_keep.js'; // de part et d'autre d'un étal
 
 const CM = MATH_CAPS.CELL_M, FL = MATH_CAPS.FLAGS, N = {}, L = [], NONE = new Set(), READS = new Set(duoOf.reads), vA = new THREE.Vector3(), vB = new THREE.Vector3(), P2 = [0, 0];
 const { pin, back, face, play, here, toward, low, held, rigOf } = stepNear, sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -43,7 +44,7 @@ function open(app, sc) {
   const a = getNpc(s, sc.a, {}), b = getNpc(s, sc.b, {}), pa = stand(A, a, [0, 0]), pb = stand(B, b, [0, 0]), d = Math.hypot(pa[0] - pb[0], pa[1] - pb[1]);
   if (S.hero) { const h = sc.a === P ? a : b; S.cell = h.gridX * 8192 + h.gridY; }
   S.low = [low(A.userData), low(B.userData)]; S.pin = [pa, pb]; S.hd = ['R', 'R']; S.pm = [new THREE.Vector3(), new THREE.Vector3()]; S.pf = [0, 0]; S.fr = 0; S.item = null;
-  if (d > (S.hero ? DUO.come : DUO.far) + 0.05) { if (d > 6.5) return false; S.ph = 'sign'; } // trop loin : un signe de tête
+  const X = S.low[0] || S.low[1] || !S.beats.some((q) => q.k !== 'say') ? null : across(s, sc.a, sc.b); if (X) { S.over = 1; S.touch = DUO.over; S.gap = 2 * KEEP.lean; S.pin = across.pins(X); } else  if (d > (S.hero ? DUO.come : DUO.far) + 0.05) { if (d > 6.5) return false; S.ph = 'sign'; } // trop loin : un signe de tête
   else {
     const fix = (i, n, u, k) => i === P || S.low[k], busy = (i) => { const q = npcActivity(s, i); return !!(q && q.arrived && q.act === 'work' && !(q.with >= 0)); };
     const fa = fix(sc.a, a, A.userData, 0), fb = fix(sc.b, b, B.userData, 1), wa = !fa && busy(sc.a), wb = !fb && busy(sc.b);
@@ -80,7 +81,7 @@ function gest(S, j, c, side, a, hold) { // le corps j fait le geste c, la main `
 // Le point où va la main du corps j : la paume si le corps physique la porte, sinon le poignet (8 cm en retrait).
 function target(S, j, palm, o) {
   const A = S.m[0].position, B = S.m[1].position, m = S.m[j], me = m.position, he = S.m[1 - j].position, dx = he.x - me.x, dz = he.z - me.z, d = Math.hypot(dx, dz) || 1, b = S.beats[S.i] || {}, w = S.low[0] || S.low[1];
-  const h = w ? 0.86 : DUO.h, sc = (S.m[0].scale.y + S.m[1].scale.y) / 2; o.set((A.x + B.x) / 2, (A.y + B.y) / 2 + h * sc, (A.z + B.z) / 2);
+  const h = w ? 0.86 : S.over ? DUO.hOver : DUO.h, sc = (S.m[0].scale.y + S.m[1].scale.y) / 2; o.set((A.x + B.x) / 2, (A.y + B.y) / 2 + h * sc, (A.z + B.z) / 2);
   if (b.k === 'care') { if (j) return o; o.set(he.x - (dx / d) * 0.2, he.y + (w ? 0.75 : 1.2) * S.m[1].scale.y, he.z - (dz / d) * 0.2); return o; }
   const give = b.k === 'pass' && j === b.from, off = (b.k === 'shake' ? 0.012 : b.item === 'copper' ? 0.05 : 0.075) + (palm ? 0 : 0.08);
   if (b.k === 'shake' && S.t > b.hit) o.y += Math.sin((S.t - b.hit) * 11) * 0.025 * Math.max(0, 1 - (S.t - b.hit) / 0.8); // on se la serre
@@ -102,7 +103,7 @@ function begin(S) { // un temps commence
 }
 
 function keep(s, S) { // le héros a bougé dans sa case : l'autre reprend sa distance
-  const h = S.a === s.playerIdx ? 0 : 1, q = S.pin[1 - h]; if (S.low[1 - h] || S.ph === 'sign') return;
+  const h = S.a === s.playerIdx ? 0 : 1, q = S.pin[1 - h]; if (S.over || S.low[1 - h] || S.ph === 'sign') return;
   here(S.m[h], P2); const d = Math.hypot(P2[0] - q[0], P2[1] - q[1]); if (d > S.gap - 0.17 && d < S.gap + 0.25) return;
   const Q = duoStep.place(q[0], q[1], P2[0], P2[1], S.gap, 1, 2.3); if (Q) S.pin[1 - h] = toward(s, q[0], q[1], Q[0], Q[1]);
 }

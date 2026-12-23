@@ -1287,13 +1287,15 @@ Object.assign(EXPORTS, {
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
 // >>> étals : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('stall_site', 'stall_keep', 'stall_goods', 'stall_life', 'stall_hero'); ALL.push('stall_site', 'stall_keep', 'stall_goods', 'stall_life', 'stall_hero');
+CORE.push('stall_site', 'stall_keep', 'stall_goods', 'stall_life', 'stall_hero', 'stall_show'); ALL.push('stall_site', 'stall_keep', 'stall_goods', 'stall_life', 'stall_hero', 'stall_show', 'gfx_stall');
 Object.assign(EXPORTS, {
   stall_site: 'SITE stallsOf stallAt',
   stall_keep: 'KEEP keeperAt stallOf tending servingIn stallPost counter across',
   stall_goods: 'WARES waresOf foodSold',
   stall_life: 'STALL findStall installStalls stepStalls',
-  stall_hero: 'BOOTH laidOut stallLook installStallHero' });
+  stall_hero: 'BOOTH laidOut stallLook installStallHero',
+  stall_show: 'SHOW layGoods',
+  gfx_stall: 'STAND stepStallGfx' });
 // <<< étals
 // >>> refus : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('refuse', 'refuse_life'); ALL.push('refuse', 'refuse_life');
@@ -11083,6 +11085,71 @@ await test('Échanger avec le héros : « Tu as quelque chose à échanger ? » 
   s.ext[b].inv.herb = 3; T.observe(s, a, b); const tp = say('bt:tip'); assert(tp.text.length > 8 && !/undefined|NaN/.test(tp.text), 'un tuyau pour le héros : ' + tp.text);
   like(a, me, -80); assert(/chemin/.test(say('bt:ask').text), 'à qui il ne peut pas voir : rien'); } finally { if (st0) sh[role] = st0; }
   if (st0) { like(a, me, 20); s.ext[a].inv.cheese = 2; assert(ks('barter').includes('trade') && !ks('barter').some((k) => k.startsWith('bt:b:')), 'qui tient un étal vend à son étal'); }
+});
+// --- Étals et refus ---
+const stlWorld = async () => { const w = await btPair(), im = (m) => import(SRC + m + '.js'), [SI, SK, SG, SH] = [await im('stall_site'), await im('stall_keep'), await im('stall_goods'), await im('stall_hero')], { s } = w; s.minute = 600; s.weather = 0;
+  const K = SI.stallsOf.all().map((o) => ({ id: o.id, i: SK.keeperAt(s, o.id), S: SI.stallAt(s, o.id) })).filter((x) => x.i >= 0 && x.S && x.i !== s.playerIdx), at = (i, c) => setNpc(s, i, { gridX: c[0], gridY: c[1] }); return { ...w, SI, SK, SG, SH, K, at }; };
+await test('Étals : chaque marchand tient le sien, derrière le comptoir, le client devant ; on y voit ce qu\'il a vraiment, une vente en retire ; la nuit les planches sont nues', async () => {
+  const { s, L, SI, SK, SG, SH, K, at } = await stlWorld(); assert(K.length > 0, 'au moins un marchand à son étal'); const seen = new Set();
+  for (const { id, i, S } of K) {
+    assert(!seen.has(i) && SK.stallOf(s, i).id === id && SK.keeperAt.shop(s, id), 'un étal chacun'); seen.add(i); const loc = (c) => SI.stallAt.local(S, c[0] * 2, c[1] * 2);
+    assert(loc(S.back).lz < 0 && S.front.every((c) => loc(c).lz > 0) && [S.back, ...S.front].every((c) => !s.blocked(c[0], c[1])), 'lui derrière, eux devant, cases libres : ' + JSON.stringify(S));
+    const p = SI.stallAt.point(S, 0.4, -0.7), q = SI.stallAt.local(S, p[0], p[1]); assert(Math.abs(q.lx - 0.4) < 1e-9 && Math.abs(q.lz + 0.7) < 1e-9, 'repère de l\'étal aller et retour');
+  }
+  const { id, i, S } = K[0], c = L.find((j) => j !== i); at(i, S.back); at(c, S.front[0]); assert(SK.tending(s, i, S) === 2, 'il sert');
+  for (const [a, b, k] of [[i, c, 0], [c, i, 1]]) { const X = SK.across(s, a, b); assert(X && X.k === k, 'de part et d\'autre du comptoir'); const P = SK.across.pins(X), v = SI.stallAt.local(S, ...P[k]), u = SI.stallAt.local(S, ...P[1 - k]);
+    assert(v.lz < -0.7 && u.lz > 0.7 && Math.abs(v.lx - u.lx) < 1e-9 && Math.hypot(P[0][0] - P[1][0], P[0][1] - P[1][1]) < (await import(SRC + 'duo.js')).DUO.over, 'face à face, à portée de main par-dessus : ' + JSON.stringify(P)); }
+  const W = SG.waresOf(s, id), v = s.ext[i].inv; assert(W.L.length > 0 && W.L.every(([k, n]) => n > 0 && n <= v[k]), 'rien de peint : ' + JSON.stringify(W.L)); assert(JSON.stringify(SH.laidOut(s, id)) === JSON.stringify(W.L), 'tout est sur le comptoir');
+  const [k, n] = W.L[0]; if (!--v[k]) delete v[k]; const x = SG.waresOf(s, id).L.find((q) => q[0] === k); assert((x ? x[1] : 0) === n - 1, 'un de moins dans son sac, un de moins sur l\'étal');
+  s.minute = 1380; at(i, [S.back[0], S.back[1] + 9]); assert(SH.laidOut(s, id).length === 0, 'remballé la nuit');
+});
+await test('Étals : qui a sa part à vendre prend un étal libre et le rend ; à plusieurs clients on attend son tour ; le marchand regarnit aux frais du bourg ce que les foyers ont pris', async () => {
+  const { s, L, BN, SI, SK, SG, SH, K, at } = await stlWorld(), T = SI.stallsOf.towns().find((t) => SI.stallsOf(t).some((o) => SK.keeperAt(s, o.id) < 0 && SI.stallAt(s, o.id)));
+  if (T !== undefined) { const o = SK.keeperAt.free(s, T, SI.stallsOf(T)[0].x, SI.stallsOf(T)[0].y), [a, b] = L, m = s.mind[a] = { k: 'stand', S: [], i: 0 }, S = SI.stallAt(s, o.id); assert(o && SK.keeperAt.take(s, o.id, a, m) && SK.keeperAt(s, o.id) === a && !SK.keeperAt.take(s, o.id, b, { k: 'stand' }), 'pris : à lui, pas à un autre');
+    BN.shareOf.add(s, a, 'fish', 4); s.ext[a].inv.fish = 4; const W = SG.waresOf(s, o.id); assert(!W.shop && W.L.some((x) => x[0] === 'fish'), 'il y vend sa part : ' + JSON.stringify(W.L));
+    at(a, S.back); assert(SH.laidOut(s, o.id).length === 0, 'il n\'a pas encore déballé'); m.fs = 1; assert(SH.laidOut(s, o.id).length > 0, 'déballé'); SK.keeperAt.leave(s, a, m); assert(SK.keeperAt(s, o.id) < 0 && SK.stallOf(s, a) === null, 'il rend l\'étal'); s.mind[a] = null; }
+  const { id, i, S } = K[0], F = L.filter((j) => j !== i).slice(0, S.front.length + 1); at(i, S.back); setNpc(s, s.playerIdx, { gridX: S.cx + 6, gridY: S.cy }); const got = []; // le héros est là : chacun prend sa place
+  for (const j of F) { const m = s.mind[j] = { k: 'stall' }; let to = null; const r = SK.counter(s, j, m, i, (_s, q, _m, x, y) => { to = [x, y]; at(q, to); return 1; }); got.push([r, to]); }
+  assert(got.slice(0, -1).every(([r, to]) => r === 1 && S.front.some((c) => c[0] === to[0] && c[1] === to[1])), 'devant le comptoir : ' + JSON.stringify(got)); const z = got[got.length - 1]; assert(z[0] === 0 && !(z[1] && S.front.some((c) => c[0] === z[1][0] && c[1] === z[1][1])), 'le suivant attend son tour : ' + JSON.stringify(z)); for (const j of F) s.mind[j] = null;
+  const E = await import(SRC + 'economy.js'), t = E.townOf(s, S.t); for (let g = 0; g < t.g.length; g++) t.g[g] = 300; SG.waresOf(s, id); const v = s.ext[i].inv; v.bread = 3; const g0 = t.g[E.GOODS.indexOf('bread')], u = E.marketReport.units('bread');
+  assert(SG.foodSold(s, id, i, { bread: 3 * u }) === 3 && !v.bread && Math.abs(t.g[E.GOODS.indexOf('bread')] - g0 - 3 * u) < 1e-6, 'le foyer est servi sur l\'étal, le bourg garde l\'équivalent'); const cu = getNpc(s, i, {}).copper;
+  s.minute += 30; let n = 0; for (let k = 0; k < 40 && !(v.bread > 0); k++) { SG.foodSold.again(s, id, i); s.minute += SG.WARES.again; n++; } assert(v.bread === 1 && getNpc(s, i, {}).copper <= cu, 'il regarnit : ' + n);
+});
+await test('La marchandise posée : autant d\'objets que d\'unités, tous sur le comptoir, rangés sans se mêler ; vendu, l\'objet n\'y est plus', async () => {
+  const { layGoods, SHOW } = await import(SRC + 'stall_show.js'), Z = { bread: [0.43, 0.18, 0.24], fish: [0.67, 0.1, 0.22], meat: [0.61, 0.2, 0.29], ale: [0.15, 0.49, 0.15], torch: [0.79, 0.12, 0.12], pickaxe: [0.72, 0.1, 0.58], rod: [1.53, 0.06, 0.23], arrow: [1, 0.12, 0.2], berries: [0.25, 0.16, 0.25], rope: [0.54, 0.12, 0.48] };
+  const size = (k) => ({ w: Z[k][0], h: Z[k][1], d: Z[k][2] }), ks = Object.keys(Z); assert(layGoods([], size).at.length === 0, 'étal vide');
+  for (let m = 1; m < 1 << ks.length; m += 7) {
+    const L = ks.filter((_, j) => (m >> j) & 1).slice(0, 8).map((k, j) => [k, 1 + ((m * (j + 3)) % 9)]), g = layGoods(L, size), by = {}; let kinds = 0;
+    for (const [k, x, y, z] of g.at) { const [w, , d] = Z[k], half = Math.min(d, SHOW.deep) / 2; assert(x - w / 2 > -1.5 && x + w / 2 < 1.2 && y >= SHOW.top - 1e-9 && y < SHOW.top + 1.3 && Math.abs(z) + half < 0.5, k + ' hors du comptoir : ' + [x, y, z]); (by[k] = by[k] || []).push([x - w / 2, x + w / 2, z]); }
+    for (const [k, n] of L) if (by[k]) { kinds++; assert(by[k].length === Math.min(SHOW.most, Math.ceil(n / (k === 'arrow' ? 5 : 1))), k + ' : ' + n + ' à vendre, ' + by[k].length + ' posés'); }
+    assert(kinds >= Math.min(3, L.length), 'on en voit : ' + kinds + ' / ' + L.length); for (const a in by) for (const b in by) if (a < b && by[a][0][2] * by[b][0][2] > 0) assert(Math.max(...by[a].map((q) => q[1])) <= Math.min(...by[b].map((q) => q[0])) + 1e-6 || Math.max(...by[b].map((q) => q[1])) <= Math.min(...by[a].map((q) => q[0])) + 1e-6, a + ' dans ' + b);
+  }
+  const n = (q) => layGoods([['bread', q], ['ale', 2]], size).at.filter((x) => x[0] === 'bread').length; assert(n(4) === 4 && n(3) === 3 && n(1) === 1 && n(0) === 0, 'un pain vendu, un pain de moins');
+});
+await test('Refuser : déjà assez, pas l\'usage, pas le goût, pas envie ; entre voisins comme au comptoir ; un tuyau connu ou les affaires d\'autrui n\'intéressent pas ; toutes les phrases sont justes', async () => {
+  const { s, L, calm, like, BN } = await btPair(), R = await import(SRC + 'refuse.js'), RL = await import(SRC + 'refuse_life.js'), T = await import(SRC + 'barter_tips.js'), NL = await import(SRC + 'npc_look.js'), [a, b] = L.filter((i) => !/^(guard|soldier|hunter|scout|smith)$/.test(NL.npcRole(getNpc(s, i, {}), s.ext[i]))), inv = s.ext[a].inv;
+  assert(R.whyNot(s, a, 'pickaxe') === 'useless' && R.whyNot(s, a, 'sword_iron') === 'useless', 'ni pioche ni épée au paysan'); assert(R.whyNot(s, a, 'sickle') === 'have', 'il a déjà sa serpe'); delete inv.sickle; assert(R.whyNot(s, a, 'sickle') === null, 'sans serpe, il la prend');
+  assert(R.whyNot(s, a, 'bread') === 'have', 'le garde-manger est plein'); setNpc(s, a, { hunger: 200 }); const MT = await import(SRC + 'market_trip.js'), H = (await import(SRC + 'water_home.js')).homeOf(s, a, s.ext[a]); if (H) MT.pantryOf.add(s, H.k, -60); assert(R.whyNot(s, a, 'bread') === null, 'affamé, il prend le pain'); setNpc(s, a, { hunger: 10 });
+  let bad = null; for (const j of L) for (const k in BN.WORDS) if (!bad && BN.isFood(k) && R.hates(s, j, k)) bad = [j, k]; if (bad) { calm(bad[0]); { const w = R.whyNot(s, bad[0], bad[1]); assert(w === 'taste', 'il n\'aime pas ça : ' + JSON.stringify([bad, w, BN.wantsOf(s, bad[0]), s.ext[bad[0]].job, getNpc(s, bad[0], {}).hunger])); } assert(BN.likeOf(s, bad[0]) !== bad[1], 'jamais son péché mignon'); }
+  calm(a); calm(b); const t = { t: 'has', j: L[2], k: 'pickaxe', at: 0 }; assert(R.deaf(s, a, t), 'où trouver une pioche ne l\'intéresse pas'); T.observe(s, b, L[2]); const q = T.tipsOf(s, b)[0]; if (q) assert(R.deaf(s, b, q) === 'known', 'il le savait déjà');
+  R.whyNot.more.push((S, i, k) => (k === 'zz_plan' ? 'useless' : undefined)); assert(R.whyNot(s, a, 'zz_plan') === 'useless' && /je ferais de ça/i.test(R.refuseLine(s, a, 'zz_plan', 'useless', 0)), 'crochet d\'un autre fil'); R.whyNot.more.pop();
+  for (const why of ['full', 'have', 'useless', 'taste', 'known', 'mine', 'rich', 'idle']) for (const k in BN.WORDS) for (let h = 0; h < 12; h++) { const x = R.refuseLine(s, a, k, why, h, h & 1 ? 'gift' : 'offer'); if (!x || /undefined|NaN|null|\bde (un|une|du|des|le|les|[aeiouéèêh])\b|\bque (il|elle|un)|  /.test(x)) assert(false, why + ' ' + k + ' : ' + x); }
+  like(a, b, 10); like(b, a, 10); BN.shareOf.add(s, a, 'pickaxe', 1); s.ext[a].inv.pickaxe = 2; const s0 = btSum(s, [a, b]); let no = null; for (let h = 0; h < 4096 && !no; h += 37) { const e0 = s.events.length; if (RL.spurn(s, a, b, h)) no = s.events.slice(e0).find((e) => e.t === 'refuse'); }
+  assert(no && no.why && /offer|tip/.test(no.what) && btSum(s, [a, b]) === s0, 'il décline, rien ne change de main : ' + JSON.stringify(no));
+});
+await test('Refuser le héros : cadeau, vente, proposition, embauche, nouvelle ; il dit pourquoi, le menu le grise, rien ne quitte le sac', async () => {
+  const { s, L, SK, SH, K, at } = await stlWorld(), IN = await import(SRC + 'interact_npc.js'), OU = await import(SRC + 'obj_use.js'), MV = await import(SRC + 'movables.js'), me = s.playerIdx, E = s.ext[me], [a] = L, { id, i, S } = K[0]; E.gear = { weapon: 'fists', armor: null };
+  E.inv = { pickaxe: 1 }; setNpc(s, me, { copper: 100 }); at(me, S.front[0]); at(a, S.front[0]); s.ext[a].op = 0; const role = IN.npcChoose.roleOf(s, a), st = IN.npcChoose.market.STOCK, s0 = st[role]; delete st[role];
+  try { const no = IN.npcChoose.no; assert(no.gift(s, a, ['pickaxe']).no && no.gift(s, a, ['pickaxe']).k === '', 'cadeau inutile : il le dit'); assert(no.gift(s, a, ['pickaxe', 'herb']).k !== 'pickaxe', 'on lui tend ce qui lui plaît');
+    IN.npcChoose(s, a, 'bt:o'); const L1 = IN.npcChoices(s, a, 'pitch'), c = L1.find((x) => x.k === 'bt:o:pickaxe'); assert(c && !c.off, 'je lui propose ma pioche : ' + JSON.stringify(L1)); const r = IN.npcChoose(s, a, c.k); assert(r.text && E.inv.pickaxe === 1 && s.events.some((e) => e.t === 'refuse' && e.a === me && e.b === a && e.k === 'pickaxe'), 'il refuse : ' + r.text);
+    const c2 = IN.npcChoices(s, a, 'pitch').find((x) => x.k === c.k); assert(!c2 || (c2.off && /non merci/.test(c2.label)), 'et on ne le lui repropose pas'); } finally { if (s0) st[role] = s0; }
+  setNpc(s, a, { copper: 400 }); assert(IN.npcChoose.no.hire(s, a, 20) && !IN.npcChoose.no.hire(s, L[1], 20), 'la bourse pleine, il ne loue pas son bras');
+  // au stand : le marchand en déborde
+  at(i, S.back); setNpc(s, i, { copper: 500 }); SH.laidOut(s, id); s.ext[i].inv.rope = 40; E.inv = { rope: 2, cheese: 1 }; assert(SK.tending(s, i, S) === 2, 'il sert'); const o = MV.objById(s, id), u = OU.useObj.stall(s, me, o); assert(u.talk === i && u.pick === 'trade' && SH.stallLook.label(s, o) === 'Acheter, vendre', 'le bouton ouvre le marché avec lui : ' + JSON.stringify(u));
+  const M1 = IN.npcChoices(s, i, IN.npcChoose(s, i, 'trade').mode), w = SH.laidOut(s, id); assert(M1.filter((x) => /^buy:/.test(x.k)).length >= Math.min(w.length, 5), 'toute la marchandise du comptoir est à vendre : ' + JSON.stringify(M1.map((x) => x.k)));
+  const t = IN.npcChoose(s, i, 'sell:rope'); assert(E.inv.rope === 2 && t.text && IN.npcChoices(s, i, 'trade').find((x) => x.k === 'sell:rope').off, 'il en a trop : ' + t.text); const cu = getNpc(s, me, {}).copper; IN.npcChoose(s, i, 'sell:cheese'); assert(!E.inv.cheese && getNpc(s, me, {}).copper > cu, 'le fromage, il le prend');
+  // parti manger : la marchandise reste, la prendre est un vol, à lui
+  at(i, [S.back[0], S.back[1] + 14]); s.minute = 760; s.ext[i].shopDay = s.day; if (s.mind) s.mind[i] = null; const z = OU.useObj.stall(s, me, o); if (z.box) { const [k] = Object.entries(z.box.inv)[0], n = s.ext[i].inv[k]; assert(z.box.who === i && !z.box.own, 'c\'est à lui'); SH.stallLook.taken(s, z.box, { [k]: 1 }); assert((s.ext[i].inv[k] | 0) === n - 1, 'pris dans sa marchandise'); } else assert(z.ok === false && z.text, 'personne : ' + JSON.stringify(z));
 });
 await test('Dialogue : « Que penses-tu de… ? » (le roi, le guet, son bourg, les siens, toi), « Où habites-tu ? » ; le logis du commanditaire et du maître au journal et sur la carte', async () => {
   const R = await import(SRC + 'reserve.js'), NL = await import(SRC + 'npc_look.js'), IN = await import(SRC + 'interact_npc.js'), QH = await import(SRC + 'quest_home.js'), MD = await import(SRC + 'map_data.js'), Q = await import(SRC + 'quests.js'), Mn = await import(SRC + 'npc_names.js');

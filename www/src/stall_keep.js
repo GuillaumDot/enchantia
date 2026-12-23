@@ -14,7 +14,7 @@ import { stallsOf, stallAt, SITE } from './stall_site.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, J = {}, OFF = FL.HOSTILE | FL.PRISON | FL.COMBAT | FL.FLEE | FL.GHOST;
 // reach : cases du poste d'un marchand à l'étal qu'il peut tenir ; walk : cases à faire encore, on l'attend devant ; turn : minutes d'attente au plus
-export const KEEP = Object.freeze({ reach: 4.5, walk: 9, turn: 45 });
+export const KEEP = Object.freeze({ reach: 4.5, walk: 9, turn: 45, lean: 0.78 }); // lean : m du milieu du comptoir où chacun se penche pour tendre la main
 const cheb = (n, c) => Math.max(Math.abs(n.gridX - c[0]), Math.abs(n.gridY - c[1]));
 const fit = (s, i) => { const f = getNpc(s, i, J).bitFlags; return !!(f & FL.ALIVE) && !(f & OFF) && !!s.ext[i] && !s.ext[i].follow; };
 
@@ -86,3 +86,5 @@ export function across(s, a, b, max = 3.3) {
   }
   return null;
 }
+// Leurs places au comptoir, l'un en face de l'autre (m) : [celle de a, celle de b]. at : à quelle distance du milieu (KEEP.lean : on se tend la main).
+across.pins = (q, at = KEEP.lean) => { const v = stallAt.point(q.S, q.lx, -at), c = stallAt.point(q.S, q.lx, at); return q.k ? [c, v] : [v, c]; };

@@ -126,7 +126,7 @@ MODULES.push('npc_halt', 'said_fx'); // rencontres
 MODULES.push('work_fit', 'clips_breath', 'tool_hold', 'work_live', 'hand_item'); // ouvrage
 MODULES.push('duo', 'hand_give', 'duo_near', 'duo_fx'); // gestes à deux
 MODULES.push('clips_talk', 'hands_free', 'greet_peer', 'greet_fx'); // gestes de parole
-MODULES.push('stall_site', 'stall_keep', 'stall_goods', 'stall_life', 'stall_hero'); // étals
+MODULES.push('stall_site', 'stall_keep', 'stall_goods', 'stall_life', 'stall_hero', 'stall_show', 'gfx_stall'); // étals
 MODULES.push('refuse', 'refuse_life'); // refus
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
