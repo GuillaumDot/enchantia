@@ -151,7 +151,7 @@ export function handleTap(app, ev) {
     if (!myTurn(app)) return; // pas d'action pendant le tour adverse
     if (target >= 0 && (getNpc(s, target, N).ageLife & 7) >= 2) {
       aggress(s, target); if (!s.combat) enterCombat(s, s.playerIdx);
-      if (/range|sight/.test(previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part: 0 }).reason)) { combatApproach(app, target); return; } // pas au contact : on s'approche d'abord
+      if (/range|sight/.test(previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part: 0 }).reason)) { combatApproach(app, target, { kind: 'attack', targetIdx: target, part: 0 }); return; } // pas au contact : on y va, puis le coup part si les PA y suffisent, comme le gros bouton (ap_plan.js)
       combatDo(app, { kind: 'attack', targetIdx: target, part: 0 }); // 2e tap = confirmer (torse) ; viser un membre : appui long (ui_anatomy.js)
     } else if (s.combat) combatMoveTo(app, pk.x, pk.y);
     else app.move = { x: pk.x, y: pk.y };

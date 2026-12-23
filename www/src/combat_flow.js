@@ -14,15 +14,14 @@ import { fightPlan } from './fight_ai.js'; import { isMate, orderOf } from './sq
 import { foes, inParty, stillFighting } from './relations.js';
 import { armOf } from './combat_body.js';
 import { moveRisk } from './combat_react.js';
-import { moveCost } from './combat_env.js';
-import { pathTo } from './collide.js';
+import { planMove, planStrike } from './ap_plan.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, D = {};
 export const PACE = { start: 0.6, telegraph: 0.9, attack: 0.75, move: 0.3, step: 0.26, empty: 0.7, guard: 14, mate: 0.55, next: 0.35 }; // mate : part du temps que prend le tour d'un compagnon ; next : il change de cible
 const alive = (s, i) => i >= 0 && (getNpc(s, i, D).bitFlags & FL.ALIVE) !== 0;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 
-function flow(app) { return app.cflow || (app.cflow = { cur: -1, round: 0, t: 0, phase: '', target: -1, queue: null, n: 0, aim: -1 }); }
+function flow(app) { return app.cflow || (app.cflow = { cur: -1, round: 0, t: 0, phase: '', target: -1, queue: null, n: 0, aim: -1, goal: null }); }
 
 // Cible IA : le plus proche ; puis celui qui vient de le frapper (cb.hitBy, posé par combat.js), le déjà frappé, et, chez les gens, le plus entamé :
 // un brigand achève un blessé, une bête non. Jamais qui a renoncé ou gît assommé : il y a encore du monde debout.
@@ -52,33 +51,41 @@ function settled(app, idx) {
 
 export function myTurn(app) { const s = app.state, cb = s && s.combat; return !cb || cb.slots[cb.turn] === s.playerIdx; }
 
+// La case visée (F.goal, posée par combatAim) et son aperçu s'effacent : geste lancé, ou « Annuler ». Rend cette case (ap_plan.planMove), ou null.
+export function dropAim(app) {
+  const F = flow(app), was = F.goal || null, h = app.hud; F.goal = null; if (app.tac) app.tac.t = 0;
+  if (h && h.pending) { h.pending = null; if (h.reticle) h.reticle.style.display = 'none'; }
+  return was;
+}
 // Tap au sol en combat : déplacement case par case animé.
-export function combatMoveTo(app, x, y) { const F = flow(app); if (!myTurn(app)) return false; F.queue = { x, y, to: -1 }; F.todo = null; F.t = 0; return true; }
-// Venir au contact (ou à portée de tir) de la cible, puis frapper si then est donné.
-export function combatApproach(app, target, then = null) { const F = flow(app), t = getNpc(app.state, target, B); if (!myTurn(app)) return false; F.queue = { x: t.gridX, y: t.gridY, to: target, then }; F.t = 0; return true; }
+export function combatMoveTo(app, x, y) { const F = flow(app), s = app.state; if (!myTurn(app)) return false; dropAim(app); F.queue = { x, y, to: -1, path: planMove(s, s.playerIdx, x, y, s.combat.ap[s.combat.turn]).path }; F.todo = null; F.t = 0; return true; }
+// Venir au contact (ou à portée de tir) de la cible par le trajet annoncé, puis jouer then s'il est donné ; pour un coup d'arme, seulement si les PA y
+// suffisent (« Aller frapper ») : sinon on ne fait que s'approcher, comme le bouton le disait (ap_plan.planStrike).
+export function combatApproach(app, target, then = null) { const F = flow(app), s = app.state, me = s.playerIdx, t = getNpc(s, target, B), x = t.gridX, y = t.gridY; if (!myTurn(app)) return false; dropAim(app);
+  const ap = s.combat.ap[s.combat.turn], hit = !then || (then.kind === 'attack' && !then.limb), w = hit ? planStrike(s, me, target, ap) : planMove(s, me, x, y, ap, 1); F.queue = { x, y, to: target, near: hit ? 0 : 1, then: hit && w.k === 'near' ? null : then, path: w.path }; F.todo = null; F.t = 0; return true; }
 // Action du joueur : jouée dès que son personnage est arrivé sur sa case (jamais un coup porté de loin à l'écran).
-export function combatDo(app, act) { const F = flow(app); if (!myTurn(app)) return false; F.todo = act; F.wait = 0; return true; }
+export function combatDo(app, act) { const F = flow(app); if (!myTurn(app)) return false; dropAim(app); F.todo = act; F.wait = 0; return true; }
 
 // Tap 1 : aperçu (cible, chances, dégâts, coût) avant confirmation.
 export function combatAim(app, target, cx, cy) {
   const s = app.state, F = flow(app), p = getNpc(s, s.playerIdx, A), cb = s.combat;
-  const ap = cb ? cb.ap[cb.turn] : C.AP_TURN; F.aim = target;
+  const ap = cb ? cb.ap[Math.max(0, cb.slots.indexOf(s.playerIdx))] : C.AP_TURN; F.aim = target; F.goal = null; if (app.tac) app.tac.t = 0; // cases et touches suivent aussitôt
   if (cb && target >= 0 && target !== s.playerIdx && !foes(s, s.playerIdx, target)) { const t = getNpc(s, target, B); F.aim = -1; return showAim(app, { kind: 'mate', idx: target, hp: t.hp, maxHp: t.maxHp, bleed: !!(t.injuryFlags & 32), order: isMate(s, target) ? orderOf(s, target) : '', inn: cb.slots.subarray(0, cb.n).includes(target) }); } // un allié : son état, jamais ses chances d'être frappé
   if (target >= 0 && target !== s.playerIdx) {
     const pv = previewAction(s, s.playerIdx, { kind: 'attack', targetIdx: target, part: 0 }), t = getNpc(s, target, B);
-    return showAim(app, { kind: 'attack', idx: target, hp: t.hp, maxHp: t.maxHp, pv, blk: blockChance(s, s.playerIdx, target), dist: cheb(p, t), ap, mine: myTurn(app), fight: !!cb, melee: !armOf(s, s.playerIdx, p).ammo });
+    return showAim(app, { kind: 'attack', idx: target, hp: t.hp, maxHp: t.maxHp, pv, plan: cb && /range|sight/.test(pv.reason) ? planStrike(s, s.playerIdx, target, ap) : null, blk: blockChance(s, s.playerIdx, target), dist: cheb(p, t), ap, mine: myTurn(app), fight: !!cb, melee: !armOf(s, s.playerIdx, p).ammo });
   }
   if (!cb) return showAim(app, null);
-  const path = pathTo(s, p.gridX, p.gridY, cx, cy, 16); let cost = 0, x0 = p.gridX, y0 = p.gridY; // coût réel (montée, neige, boiterie) et ce que le trajet risque
-  for (const [x, y] of path) { cost += moveCost(s, x0, y0, x, y, s.playerIdx); x0 = x; y0 = y; }
-  return showAim(app, { kind: 'move', cells: path.length || Math.max(Math.abs(cx - p.gridX), Math.abs(cy - p.gridY)), cost: cost || 1, risk: moveRisk(s, s.playerIdx, path), ap, mine: myTurn(app), fight: true });
+  const g = planMove(s, s.playerIdx, cx, cy, ap); if (myTurn(app) && g.n) F.goal = g; // coût réel (montée, neige, boiterie) ; le gros bouton devient « Avancer »
+  return showAim(app, { kind: 'move', cells: g.n, cost: g.ap, all: g.all, done: g.done, left: g.left, strike: app.tac && app.tac.plan ? app.tac.plan.strike : 0, risk: moveRisk(s, s.playerIdx, g.path), ap, mine: myTurn(app), fight: true });
 }
 
 function playerPhase(app, F, cb) {
   const s = app.state, ap = cb.ap[cb.turn], q = F.queue, me = s.playerIdx;
   if (q) {
-    const p = getNpc(s, me, A), there = q.to >= 0 ? !alive(s, q.to) || inReach(s, me, q.to) : Math.max(Math.abs(p.gridX - q.x), Math.abs(p.gridY - q.y)) <= (q.near | 0); // near : s'arrêter à côté (allié à relever)
-    if (there || ap < C.AP_FLOOR_STEP || !walkToward(s, me, q.x, q.y)) { F.queue = null; if (there && q.then && (q.to < 0 || alive(s, q.to))) { F.todo = q.then; F.wait = 0; } }
+    const p = getNpc(s, me, A), there = q.to >= 0 && !(q.near && alive(s, q.to)) ? !alive(s, q.to) || inReach(s, me, q.to) : Math.max(Math.abs(p.gridX - q.x), Math.abs(p.gridY - q.y)) <= (q.near | 0); // near : s'arrêter à côté (allié à relever, ennemi à pousser : la lance porte à deux cases, pas la main)
+    const c = !there && q.path ? q.path.shift() : null, go = !there && ap >= C.AP_FLOOR_STEP && (c ? execAction(s, me, { kind: 'move', x: c[0], y: c[1] }).ok || walkToward(s, me, q.x, q.y) : !q.path && walkToward(s, me, q.x, q.y)); // le trajet annoncé, case par case ; au bout, on s'arrête
+    if (!go) { F.queue = null; if (there && q.then && (q.to < 0 || alive(s, q.to))) { F.todo = q.then; F.wait = 0; } }
     F.t = PACE.step; return F;
   }
   if (F.todo) { // le coup part quand le héros est en place
@@ -119,10 +126,10 @@ function aiPhase(app, F, cur) {
 // Appelé à chaque frame (main.frame) : pilote les tours IA au rythme humain + dessine l'UI de combat.
 export function stepCombatFlow(app, dt) {
   const s = app.state, cb = s && s.combat, F = flow(app);
-  if (!cb) { if (F.cur !== -1) Object.assign(F, { cur: -1, queue: null, todo: null, phase: '', target: -1, aim: -1 }); drawCombatUi(app, dt, F); drawTactics(app, dt, F); return F; }
+  if (!cb) { if (F.cur !== -1) Object.assign(F, { cur: -1, queue: null, todo: null, phase: '', target: -1, aim: -1, goal: null }); drawCombatUi(app, dt, F); drawTactics(app, dt, F); return F; }
   const cur = cb.slots[cb.turn];
   if (cur !== F.cur || cb.round !== F.round) {
-    Object.assign(F, { cur, round: cb.round, phase: 'start', t: PACE.start, target: -1, queue: null, todo: null, wait: 0 });
+    Object.assign(F, { cur, round: cb.round, phase: 'start', t: PACE.start, target: -1, queue: null, todo: null, wait: 0 }); if (F.goal) dropAim(app);
     s.events.push({ t: 'turn', idx: cur, round: cb.round, player: cur === s.playerIdx, ap: cb.ap[cb.turn], tick: s.tick });
   }
   drawCombatUi(app, dt, F); drawTactics(app, dt, F);

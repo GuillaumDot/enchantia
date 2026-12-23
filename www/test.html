@@ -84,7 +84,7 @@ const EXPORTS = {
   gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact', npc_look: 'npcRole deriveNpcLook', gfx_human: 'buildHumanModel',
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman', human_pose: 'postPose loopPhase', beast_quad: 'rigBeastGlb rigBeastProc', beast_gait: 'SPECIES makeDriver', life_anim: 'WORKS workClip lifeMood applyLifeAnim openFacing', gfx_decor: 'FELL fellAngle stepTread feedDecorFx stepDecor',
-  combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatApproach combatDo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
+  combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatApproach combatDo combatAim stepCombatFlow feedCombatEvents dropAim', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
   combat_env: 'ENV isEnvAct guarding staggered fireAt sight reach envMods moveCost stoneAt shoveInto envPreview envExec turnEnv', combat_ai: 'AI walkToward routed aiAct reachable rescue overwatch guardFirst', ui_tactics: 'tacticTarget combatActions doTactic drawTactics',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit itemRarity compareItem setBelt useBelt beltState RAW_FOOD', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconArt iconSvg', ui_icons_gear: 'GEAR_ART', ui_icons_goods: 'GOODS_ART', ui_sheet: 'CLASS_FR classFr renderSheet', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire', ui_inv_doll: 'SLOT_FR renderDoll', ui_inv_drag: 'bindDrag',
   combat_body: 'BODY PROS LIMB_FR prosOf bodyOf armOf limp stun severLimb terror wound woundNeed isDown fall harm revivePreview reviveExec bodyTurn splint healBodies fitProsthesis',
@@ -1503,6 +1503,20 @@ Object.assign(EXPORTS, {
   gfx_cartwear: 'LOOK workOf wearKey dressCart',
   cart_care_fx: 'CARE_CLIPS careAt stepCareFx feedCareFx' });
 // <<< charrettes : casse et entretien
+// >>> points d'action : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('ap_plan'); ALL.push('ap_plan', 'ui_ap');
+Object.assign(EXPORTS, {
+  ap_plan: 'strikeCost planStrike planMove worth',
+  ui_ap: 'initAp apView drawAp' });
+// <<< points d'action
+// >>> marqueur et bulles : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('mark_at', 'bark_spot'); ALL.push('mark_at', 'bark_spot', 'gfx_mark', 'mark_spot');
+Object.assign(EXPORTS, {
+  mark_at: 'MARK markAt',
+  bark_spot: 'SPOT barkSpots',
+  gfx_mark: 'createMark stepMark',
+  mark_spot: 'groundY targetPos' });
+// <<< marqueur et bulles
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3393,7 +3407,7 @@ await test('Premières minutes : un seul indice, à la première interaction, d�
   s.settings.seen = 0; s.settings.hints = false; assert(Hn.firstHint(s, true) === '', 'coupé dans les Réglages'); s.settings.hints = true; assert(Hn.firstHint(s, true).length > 20, 'revoir');
   const css = HAS_DOM ? await (await fetch('./ui.css')).text() : '', tap = await src('tap_pick'), mn = await src('main'); assert(!css || /body\.diorama \.ia-tag\.unk, body\.diorama \.ia-tag\.be i, body\.diorama \.cbt-tag, body\.diorama \.enc-float img \{ display: none !important/.test(css) && /'unk'\) : I\.it\.idx !== undefined \? 'ia-tag be'/.test(await src('interact_fx')), 'Diorama : aucune icône au-dessus d\'un être');
   assert(!/Touchez un ennemi pour viser/.test(await src('ui_combat')) && !/on s\\'inquiète, la garde somme/.test(await src('carry_fx')), 'aucune autre ligne de mode d\'emploi');
-  assert(/if \(it\.kind !== 'move'\) app\.acted = 1/.test(tap) && /k = !app\.tapAct && !\(app\.dlg && app\.dlg\.src\) && !\(app\.ctx\.cine && app\.ctx\.cine\.on\) && firstHint\(s, app\.acted\)/.test(mn), 'marcher ne le montre pas ; jamais gaspillé pendant qu\'on va parler, derrière un dialogue ou un plan');
+  assert(/if \(it\.kind !== 'move'\) app\.acted = 1/.test(tap) && /k = !app\.tapAct && !s\.combat && !\(app\.dlg && app\.dlg\.src\) && !\(app\.ctx\.cine && app\.ctx\.cine\.on\) && firstHint\(s, app\.acted\)/.test(mn), 'marcher ne le montre pas ; jamais gaspillé pendant qu\'on va parler, en plein combat (il y est caché), derrière un dialogue ou un plan');
   { const A = await import(SRC + 'ui_attack.js'), w = createWorldState(9), i = spawn(w, { gridX: 4, gridY: 4, bitFlags: M.data_world.MATH_CAPS.FLAGS.PLAYER | M.data_world.MATH_CAPS.FLAGS.ALIVE, hp: 60, maxHp: 100, hunger: 60 }), a = { state: w }; w.playerIdx = i; w.ext[i] = { inv: {}, gear: { weapon: 'fists', armor: null } }; assert(!A.doUse(a) && !a.acted, 'rien à utiliser : pas encore une interaction'); w.ext[i].inv.bread = 1; assert(A.doUse(a) && a.acted === 1 && /app\.acted = 1;[^\n]*aggress\(s, t\)/.test(await src('ui_attack')) && /app\.acted = 1/.test(await src('ui_anatomy')), 'manger, frapper, viser : une première interaction aussi'); }
   const thr = await src('threat_fx'); assert(!/Fuyez ou attaquez|reculez, il vous laisse|répondez, ou éloignez|semez-le|frappez le premier/.test(thr.replace(/tip\(s, '(?:[^'\\]|\\.)*'\)/g, '')) && /tip = \(s, t\) => \(\(s\.settings\.aids \| 0\) === 1 \? t : ''\)/.test(thr) && !/Interpeller : bouton/.test(await src('pick_fx')), 'le danger s\'annonce, sans dire quoi faire (sauf en Guidé)');
   assert(/app\.acted = 1/.test(await src('interact_fx')) && !/hint_first|settings\.hint\b/.test(await src('main') + await src('data_world')), 'plus de phrase de réveil');
@@ -3405,7 +3419,7 @@ await test('Lecture du monde : Diorama par défaut, Guidé réversible, 4 fenêt
   const tabs = menus.slice(menus.indexOf('const TABS'), menus.indexOf('const NAMES')); assert((tabs.match(/^  \w+: \[/gm) || []).length === 4 && /character:[\s\S]*Fiche[\s\S]*Sac[\s\S]*Atelier[\s\S]*Livre Ancien/.test(tabs) && /map:[\s\S]*Carte au Fusain[\s\S]*Quêtes[\s\S]*Registre du Fief/.test(tabs) && /kin:[\s\S]*Compagnons[\s\S]*Famille & Foyer/.test(tabs) && /sys:[\s\S]*Réglages[\s\S]*Sauvegarde[\s\S]*Diagnostic/.test(tabs), '4 fenêtres symétriques');
   assert(/inv: \['character', 1\]/.test(menus) && /book: \['character', 3\]/.test(menus) && /quests: \['map', 1\]/.test(menus), 'anciens noms = raccourcis');
   assert(/navigator\.canShare/.test(sys) && /navigator\.share\(\{ files/.test(sys) && !/accept/.test(sys.replace(/\/\/.*$/gm, '')) && /\.enc\$/.test(sys) && !/document\.|navigator\./.test(await src('save')), 'export par la feuille de partage, import sans filtre iOS, save.js pur');
-  assert(/drawThumb/.test(hudS) && /pickCombat/.test(await src('ui_thumb')) && /'calm'/.test(hudS) && /tip: tip\(a, 1\)/.test(tac) && /% de toucher/.test(tac), 'pouce droit : act_pick choisit, ui_thumb dessine');
+  assert(/drawThumb/.test(hudS) && /pickCombat/.test(await src('ui_thumb')) && /'calm'/.test(hudS) && /: tip\(a, 1\) \}/.test(tac) && /% de toucher/.test(tac), 'pouce droit : act_pick choisit, ui_thumb dessine');
   if (!HAS_DOM) return;
   const css = await (await fetch('./ui.css')).text(); for (const k of ['.q-layer', '.thr-layer', '.q-track', '.cmp-wp', '.hud-minimap']) assert(css.includes('body.diorama ' + k), 'Diorama masque ' + k);
   const UH = await import(SRC + 'ui_hud.js'), root = document.createElement('div'); document.body.appendChild(root); const got = [], hud = UH.initHud(root, { onAction: (k) => got.push(k) });
@@ -3415,7 +3429,10 @@ await test('Lecture du monde : Diorama par défaut, Guidé réversible, 4 fenêt
     { key: 'shove', grp: 'shove', label: 'Pousser', ap: 3 }, { key: 'use', grp: 'use', label: 'Utiliser', ap: 2 }];
   const view = { day: 1, minute: 600, party: [{ name: 'A', hp: 5, maxHp: 9 }], actions: acts, inCombat: true, ap: 6 }; UH.updateHud(hud, view);
   const T = hud.th, shown = () => T.side.filter((b) => !b.hidden);
-  assert(shown().length === 3 && /Frapper/.test(T.main.textContent) && /72\s%/.test(T.main.textContent) && /6\sPA/.test(T.main.textContent) && T.main.dataset.odds === 'sure', 'combat : Frapper au coin (chances en couleur, PA restants), trois gestes');
+  assert(shown().length === 3 && /Frapper/.test(T.main.textContent) && /72\s%/.test(T.main.textContent) && T.main.querySelector('.th-c').textContent === '2' && T.main.dataset.odds === 'sure', 'combat : Frapper au coin (chances en couleur, coût), trois gestes');
+  const X = hud.apx, gems = (k) => X.gems.filter((g) => g.classList.contains(k)).length; assert(X.box.classList.contains('on') && /^6\sPA$/.test(X.num.textContent) && gems('on') === 6 && gems('no') === 3 && gems('use') === 0, 'six points à dépenser sur dix, en losanges ' + X.box.textContent);
+  shown()[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); UH.updateHud(hud, view); assert(gems('use') === 2 && /Parade.*il restera 4\sPA/.test(X.say.textContent), 'le doigt posé : deux points battent ' + X.say.textContent);
+  hud.cluster.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); UH.updateHud(hud, view); assert(gems('use') === 0, 'le doigt levé : plus rien ne bat');
   assert(/Parade/.test(shown()[0].textContent) && /Intimider/.test(shown()[1].textContent) && /55\s%/.test(shown()[1].textContent) && /Soigner/.test(shown()[2].textContent), 'places fixes : la garde, la voix (son meilleur mot), le geste du moment');
   T.main.click(); assert(got[0] === 'attack', 'un toucher frappe'); shown()[1].click(); assert(got[1] === 'talk:bluff', 'un toucher intimide');
   assert(!T.all.hidden && !T.fin.hidden && hud.undoBtn.hidden, 'Tout et Finir ; Annuler seulement après un pas'); T.all.click();
@@ -12183,6 +12200,46 @@ await test('Touches épurées : un gros bouton, trois gestes à places fixes, la
   const wolf = spawn(s, { gridX: 9, gridY: 10, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 30, maxHp: 30 }), W = UT.talkEntries(s, s.playerIdx, wolf, true, 10);
   assert(W.find((e) => e.best).key === 'talk:bluff', 'devant une bête : intimider');
 });
+await test('Points d\'action : le coût dit la marche ET le coup, « S\'approcher » quand on ne pourra pas frapper, une case visée annonce ce qu\'il restera', async () => {
+  const A = M.ap_plan, CF = await import(SRC + 'combat_flow.js'), UT = await import(SRC + 'ui_tactics.js'), UA = await import(SRC + 'ui_ap.js'), AP = M.act_pick, C = M.combat;
+  const arena = (d, o = {}) => { const s = createWorldState(77); M.collide.installCollide(s, M.grid.getCell); for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) M.grid.setCell(s.grid, x, y, 0);
+    s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, level: 5, hp: 90, maxHp: 90 }); const b = spawn(s, { gridX: 10 + d, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 2, ageLife: 3, hp: 60, maxHp: 60, ...o });
+    C.enterCombat(s, s.playerIdx); s.combat.turn = s.combat.slots.indexOf(s.playerIdx); return { s, b, me: s.playerIdx, cb: s.combat }; };
+  let w = arena(1), P = A.planStrike(w.s, w.me, w.b, 10); const hit = P.strike; assert(P.k === 'strike' && P.ap === hit && hit >= 2 && P.left === 10 - hit, 'au contact : le coup seul ' + JSON.stringify(P));
+  w = arena(5); P = A.planStrike(w.s, w.me, w.b, 10); assert(P.strike === hit, 'le coup coûte pareil, dit de loin ' + P.strike + ' ' + hit);
+  assert(P.k === 'join' && P.n === 4 && P.walk === 4 && P.ap === 4 + hit && P.left === 6 - hit, 'à cinq cases : quatre pas et le coup ' + JSON.stringify(P));
+  P = A.planStrike(w.s, w.me, w.b, 4 + hit - 1); assert(P.k === 'near' && P.ap === 4 && P.n === 4, 'un point manque : s\'approcher seulement ' + JSON.stringify(P));
+  P = A.planStrike(w.s, w.me, w.b, 2); assert(P.k === 'near' && P.n === 2 && P.ap === 2 && P.left === 0, 'deux points : deux pas'); assert(A.planStrike(w.s, w.me, -1, 10).k === 'none', 'personne : rien');
+  // Ce qui est annoncé est ce qui est payé : même combat, joué pour de bon.
+  const pay = (app, n = 400) => { for (let i = 0; i < n && app.state.combat && (app.cflow.queue || app.cflow.todo || app.cflow.phase !== 'play'); i++) CF.stepCombatFlow(app, 0.1); };
+  for (const d of [2, 4, 6]) { const z = arena(d), app = { state: z.s }; for (let i = 0; i < 40 && !(app.cflow && app.cflow.phase === 'play'); i++) CF.stepCombatFlow(app, 0.1);
+    const k = z.cb.turn, ap0 = z.cb.ap[k], q = A.planStrike(z.s, z.me, z.b, ap0); assert(q.k === 'join', 'joignable à ' + d); CF.combatApproach(app, z.b, { kind: 'attack', targetIdx: z.b, part: 0 }); pay(app);
+    assert(z.cb.ap[k] === q.left, `à ${d} cases : annoncé ${q.left} PA, il en reste ${z.cb.ap[k]}`); }
+  // Neige et montée : deux points le pas ; trajet trop long : ce qu'on peut faire, et ce qu'il manque.
+  w = arena(12); for (let y = 0; y < 40; y++) M.grid.setCell(w.s.grid, 12, y, 7); let G = A.planMove(w.s, w.me, 14, 10, 10); assert(G.done && G.n === 4 && G.ap === 5 && G.left === 5, 'une case de neige : 5 PA pour 4 pas ' + JSON.stringify(G));
+  G = A.planMove(w.s, w.me, 14, 10, 3); assert(!G.done && G.n === 2 && G.ap === 3 && G.all === 5, 'trois points : on s\'arrête en route ' + JSON.stringify(G));
+  assert(/3\u202fcoups ou 10\u202fpas/.test(A.worth(10, 3)) && /^Plus de coup.*2\u202fpas/.test(A.worth(2, 3)) && A.worth(0, 3) === 'Plus de points' && /Il restera 4\u202fPA \(1\u202fcoup\)/.test(A.worth.after(4, 3)) && /2\u202fpas/.test(A.worth.after(2, 3)) && /tout votre tour/.test(A.worth.after(0, 3)), 'en clair ' + A.worth(10, 3) + ' | ' + A.worth.after(4, 3));
+  assert(A.worth.kept(w.s, w.me, 5) === 2 && A.worth.kept(w.s, w.me, 1) === 1, 'deux points gardés au plus, comme combat.endTurn');
+  // La case visée : le gros bouton devient « Avancer », les points battent ; un autre geste l'oublie.
+  w = arena(5); const app = { state: w.s }; for (let i = 0; i < 40 && !(app.cflow && app.cflow.phase === 'play'); i++) CF.stepCombatFlow(app, 0.1);
+  let L = UT.combatActions(app), B = AP.pickCombat(L, 10); assert(B.main.label === 'Aller frapper' && B.main.ap === 4 + hit, 'loin : « Aller frapper », tout compris ' + B.main.label + B.main.ap);
+  CF.combatAim(app, -1, 10, 13); CF.stepCombatFlow(app, 0.01); L = UT.combatActions(app); B = AP.pickCombat(L, 10); let plan = UT.combatActions.plan(app);
+  assert(B.main.key === 'go' && B.main.label === 'Avancer' && B.main.ap === 3 && plan.goal.left === 7, 'case visée : Avancer, 3 PA'); let V = UA.apView(10, plan, B.main, null); assert(V.use === 3 && /Il restera 7/.test(V.say), 'trois points battent ' + V.say);
+  V = UA.apView(10, plan, B.main, { key: 'guard', label: 'Parade', ap: 2 }); assert(V.use === 2 && /Parade.*il restera 8/.test(V.say), 'sous le doigt : ce bouton-là ' + V.say);
+  const g = CF.dropAim(app); assert(g && g.x === 10 && g.y === 13 && !app.cflow.goal && CF.dropAim(app) === null, 'Annuler oublie la case'); CF.combatMoveTo(app, g.x, g.y); pay(app); assert(w.cb.ap[w.cb.turn] === 7, 'payé comme annoncé ' + w.cb.ap[w.cb.turn]);
+  // Deux ennemis en file : le trajet contourne le premier, et ce qui est annoncé est encore payé ; le coup part.
+  w = arena(5); const wall = spawn(w.s, { gridX: 12, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 2, ageLife: 3, hp: 60, maxHp: 60 }); G = A.planStrike(w.s, w.me, w.b, 10);
+  assert(wall >= 0 && G.k === 'join' && !G.path.some(([x, y]) => x === 12 && y === 10), 'le trajet ne passe pas sur un ennemi ' + JSON.stringify(G));
+  for (let y = 0; y < 40; y++) if (y !== 12) M.grid.setCell(w.s.grid, 13, y, 7); G = A.planMove(w.s, w.me, 14, 12, 10); assert(G.ap === 4, 'le trajet le moins cher : par la case sans neige ' + JSON.stringify(G));
+  assert((await import(SRC + 'combat_ai.js')).reachable(w.s, w.me, 10).every(([x, y, c]) => A.planMove(w.s, w.me, x, y, 10).all === c), 'chaque case au sol : le même coût que son aperçu');
+  // Changer d'arme sans bouger : le bouton suit. Pousser de loin : les pas comptés, et le geste part à une case.
+  w = arena(5); const a2 = { state: w.s }; w.s.ext[w.me] = Object.assign({ perks: [], traits: [], spells: {}, points: 0 }, w.s.ext[w.me], { gear: { weapon: 'sword_iron' }, inv: { arrow: 20 } }); for (let i = 0; i < 40 && !(a2.cflow && a2.cflow.phase === 'play'); i++) CF.stepCombatFlow(a2, 0.1);
+  UT.combatActions(a2); UT.doTactic(a2, 'none'); L = UT.combatActions(a2); const push = L.find((q) => q.key === 'shove'); assert(L.find((q) => q.key === 'attack').label === 'Aller frapper' && push.ap === 4 + (await import(SRC + 'combat_env.js')).ENV.shoveAp && /4 pas/.test(push.tip), 'Pousser de loin : marche comprise ' + push.ap);
+  w.s.ext[w.me].gear.weapon = 'bow_wood'; UT.doTactic(a2, 'none'); assert(UT.combatActions(a2).find((q) => q.key === 'attack').label === 'Tirer', 'l\'arc en main : « Tirer » aussitôt, sans marcher');
+  w.s.ext[w.me].gear.weapon = 'spear_iron'; const kk = w.cb.turn, left = w.cb.ap[kk] - push.ap; UT.doTactic(a2, 'shove'); pay(a2); assert(w.cb.ap[kk] === left, `poussé : annoncé ${left}, il reste ${w.cb.ap[kk]}`);
+  V = UA.apView(4, { strike: 3, far: true }, { key: 'attack', grp: 'strike', label: 'S\'approcher', ap: 4 }, null); assert(V.use === 0 && /Trop loin pour frapper ce tour/.test(V.say), 'trop loin : on le dit avant de marcher ' + V.say);
+  V = UA.apView(1, { strike: 3, kept: 1 }, AP.WAIT, null); assert(V.use === 0 && /1\u202fPA gardé pour le prochain tour/.test(V.say), 'fin de tour : ce qui se garde ' + V.say);
+});
 await test('Cinéma du combat : zoom puis dézoom à l\'entrée, réplique en gros plan puis réaction, riposte, l\'action d\'abord', async () => {
   const B = M.cine_beats, CS = M.cine_shots, CT = M.combat_talk, GS = await import(SRC + 'gfx_shots.js'), THREE = await import('./vendor/three.module.min.js');
   const s = createWorldState(5); s.blocked = () => false; const me = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, hp: 30, maxHp: 30 }), foe = spawn(s, { gridX: 11, gridY: 10, hp: 30, maxHp: 30 }), far = spawn(s, { gridX: 15, gridY: 12, hp: 30, maxHp: 30 }), pal = spawn(s, { gridX: 10, gridY: 11, hp: 30, maxHp: 30 }), wolf = spawn(s, { gridX: 12, gridY: 9, bitFlags: FL.BEAST, hp: 20, maxHp: 20 }); s.playerIdx = me;
@@ -12857,7 +12914,9 @@ await test('Rien dans le sol : corps mort couché sur une pente, points d\'appui
   cart.updateMatrixWorld(true); const wv = new THREE.Vector3(), side = [9, 9], wh = cart.getObjectByName('CartAxle').children[0], wp = wh.geometry.attributes.position, wi = wh.geometry.index;
   for (let j = 0; j < wi.count; j++) { wv.fromBufferAttribute(wp, wi.getX(j)).applyMatrix4(wh.matrixWorld); const d = wv.y - LO.groundSmooth(slopeX, wv.x, wv.z), q = wv.x > cart.position.x ? 1 : 0; side[q] = Math.min(side[q], d); }
   assert(Math.abs(cart.rotation.z - Math.atan(0.15)) < 0.03 && side.every((d) => d > -0.02 && d < 0.05), 'en travers de 15 % : la caisse penche de ' + cart.rotation.z.toFixed(2) + ' rad, roues à ' + side.map((d) => (d * 100).toFixed(1)).join(' et ') + ' cm du sol');
-  const ifx = await src('interact_fx'), cc = await src('cloth_caps'); assert(/tilt\(ctx\.hmap, I\.ring, y\)/.test(ifx) && /uCap\[\$\{CAP_N \* 2\}\]/.test(cc), 'branchements : l\'anneau d\'action épouse la pente, le shader lit le plan du sol');
+  const GM = await import(SRC + 'gfx_mark.js'), mc = { scene: new THREE.Scene(), hmap: slopeZ }, mk = GM.createMark(mc), my = LO.groundSmooth(slopeZ, 1, 6), mp = mk.ring.geometry.attributes.position; GM.stepMark(mc, mk, true, 'a', { x: 1, z: 6, hx: 0.6, hz: 0.4, rot: 0.5 }, my, 0xf0c060, 1, 0); let off = 0; for (let i = 0; i < mp.count; i++) off = Math.max(off, Math.abs(my + mp.getY(i) - 0.06 - LO.groundSmooth(slopeZ, 1 + mp.getX(i), 6 + mp.getZ(i))));
+  assert(mk.ring.visible && off < 0.01, 'marqueur d\'action : chaque point 6 cm au-dessus de la pente, écart ' + off.toFixed(3) + ' m');
+  const cc = await src('cloth_caps'); assert(/uCap\[\$\{CAP_N \* 2\}\]/.test(cc), 'branchement : le shader lit le plan du sol');
 });
 // <<< tests corps physique
 // >>> tests puits du héros
@@ -14847,7 +14906,7 @@ await test('Combat : le bilan dit qui a fait quoi, chacun a son nom, on accélè
   assert(FT.feedTale(T, w.s, [{ t: 'combat_end', rounds: 0 }]) === null, 'une relève d\'héritier n\'est pas une victoire');
   w = await mkFight(781, { foes: [[24, 20], [25, 20]] }); w.start(); FT.feedTale(T, w.s, [{ t: 'combat_start' }, { t: 'hit', a: w.F[0], d: w.p, dmg: 5 }]); w.s.combat = null; assert(FT.feedTale(T, w.s, [{ t: 'combat_end', rounds: 2 }]).k === 'broke', 'ils sont debout : combat rompu');
   w = await mkFight(782, { foes: [[20, 18], [21, 18], [22, 18]] }); w.start(); const CN = (await import(SRC + 'fight_tale.js')).tagOf, L = w.F.map((i) => CN(w.s, i, () => 'Bandit')); assert(new Set(L).size === 3 && L.every((n) => /^Bandit \d$/.test(n)) && CN(w.s, w.F[1], () => 'Bandit') === L[1], 'trois bandits, trois noms, qui ne changent plus : ' + L);
-  const P = AP.pickCombat([{ key: 'attack', grp: 'strike', off: true, ap: 4 }], 0, false); assert(P.main.key === 'fast' && P.main.label === 'Accélérer', 'hors de son tour : le gros bouton accélère'); assert(AP.pickCombat([], 0).main === AP.WAIT, 'à son tour : il finit le tour');
+  const P = AP.pickCombat([{ key: 'attack', grp: 'strike', off: true, ap: 4 }], 0, false); assert(P.main.key === 'fast' && P.main.label === 'Accélérer', 'hors de son tour : le gros bouton accélère'); { const Q = AP.pickCombat([{ key: 'attack', grp: 'strike', ap: 3 }, { key: 'guard', grp: 'guard', ap: 2 }], 10, false); assert(!Q.side.length && !Q.more, 'hors de son tour : rien d\'autre à l\'écran, la scène a la place'); } assert(AP.pickCombat([], 0).main === AP.WAIT, 'à son tour : il finit le tour');
   w = await mkFight(783, { team: [[20, 21], [21, 21], [19, 21]] }); const Q = w.SQ; Q.toggleSelect.only(w.s, w.R[1]); assert(Q.selected(w.s).join() === String(w.R[1]), 'un portrait touché : lui seul'); Q.toggleSelect.only(w.s, w.R[2]); assert(Q.selected(w.s).join() === String(w.R[2]), 'un autre : lui seul à son tour');
   const MC = await import(SRC + 'mate_care.js'); w = await mkFight(784, { hero: { hp: 30 }, hx: { inv: { bandage: 5 } }, team: [[20, 21, { hp: 30 }, { inv: {} }], [23, 20, { hp: 30 }, { inv: {} }]] }); const h = MC.tend.all(w.s);
   assert(w.hp(w.p) > 30 && w.hp(w.R[0]) > 30 && h.done === 2 && h.coming === 1, 'panser tout le monde : soi, le voisin, et l\'autre vient ' + JSON.stringify(h));
@@ -14977,7 +15036,7 @@ await test('Dialogues filmés : ton de la réplique, menace en contre-plongée, 
   W.run(9); assert(S.on && S.kind !== 'ecoute', 'il hésite : on revient à eux');
   const pm = W.mesh(W.me), nm = W.mesh(pal), to = Math.atan2(nm.position.x - pm.position.x, nm.position.z - pm.position.z); pm.rotation.y = to + Math.PI; line('Alors, tu réponds ?'); say(6); assert(S.kind !== 'ecoute', 'il lui tourne le dos : pas de plan sur sa nuque');
   (await import(SRC + 'body_fx.js')).stepTalkBody(app, 1 / 60, true); assert(Math.abs(M.cine_move.wrap(pm.userData.mv.yaw - to)) < 0.01, 'le héros se tourne vers celui qui lui parle'); app.talkIdx = -1; app.dlg.src = null; W.run(8); assert(!S.on && !S.live, 'dialogue fermé');
-  const g = await src('render3d'), m = await src('main'); assert(/ctx\.cine\.bare \? 1 : 33/.test(await src('gfx_passes')) && /layers\.set\(5\)/.test(await src('interact_fx')) && /layers\.set\(5\)/.test(await src('ui_combat')) && /ctx\.cine && ctx\.cine\.on \? 0\.08/.test(g) && /app\.tk = 0\.3/.test(m), 'grille du combat et repères au sol effacés pendant un plan ; ralenti connu de la caméra');
+  const g = await src('render3d'), m = await src('main'); assert(/ctx\.cine\.bare \? 1 : 33/.test(await src('gfx_passes')) && /layers\.set\(5\)/.test(await src('gfx_mark')) && /layers\.set\(5\)/.test(await src('ui_combat')) && /ctx\.cine && ctx\.cine\.on \? 0\.08/.test(g) && /app\.tk = 0\.3/.test(m), 'grille du combat et repères au sol effacés pendant un plan ; ralenti connu de la caméra');
 });
 // <<< tests caméra vivante
 // >>> tests écoute
@@ -15707,6 +15766,72 @@ await test('Sons rendus : ce qui doit servir reste prêt (fin d\'un long combat,
   MC.startCombatMusic(A, s); T0(150, () => MC.stepCombatMusic(A, s, 0.25)); assert(has('mus_win_1') && has('mus_lose_1') && asked.mus_win_1 === 1, 'deux minutes et demie de combat : la fanfare est toujours prête'); MC.stopCombatMusic(A, s, 'swap'); MC.MUS.off = was; s.combat = null;
   const wolf = new Map([[1, { position: { x: 4, z: 0 }, userData: { beast: true, kind: 'wolf' } }]]); A.bsp = new Map(); for (const k in asked) delete asked[k]; for (let i = 0; i < 30; i++) bufs.set('gros' + i, { duration: 1, length: 2e6 / 4, numberOfChannels: 1 }); T0(90, () => VL.stepBeastPacks(A, wolf, 0, 0, 0.25)); assert(Object.keys(asked).length > 5 && Object.keys(asked).every((k) => asked[k] === 1 && bufs.has(`./audio/${k}.mp3`)), 'loup en vue une minute et demie : ses cris restent, chargés une fois');
   const B = soundStore(), buf = (n) => ({ duration: 1, length: n / 4, numberOfChannels: 1 }); B.pin.add('tôt'); B.set('tôt', buf(1e6)); B.set('pas', buf(6e4)); for (let i = 0; i < 40; i++) B.set('m' + i, buf(1e6)); for (let i = 0; i < 200; i++) B.step(0.25); assert(B.has('tôt') && B.has('pas') && !B.has('m0') && B.bytes() <= C.cap, 'préchargé et petit : gardés, les gros partent d\'abord');
+});
+await test('Marqueur : il entoure le modèle dessiné (caisse, étal, arbre, meuble, bête), pas le centre de sa case ; l\'étiquette juste au-dessus', async () => {
+  const { MARK, markAt } = M.mark_at, F = M.foot, Mv = M.movables, S = world(7), t = M.settlement.SETTLEMENTS[0], off = 0.1; M.collide.installCollide(S, M.grid.getCell); let n = 0, moved = 0, worst = 0, shared = 0;
+  const local = (Q, x, z) => { const c = Math.cos(Q.rot), s = Math.sin(Q.rot); return [(x - Q.x) * c - (z - Q.z) * s, (x - Q.x) * s + (z - Q.z) * c]; };
+  const seen = new Set(); for (let y = t.y - 40; y <= t.y + 40; y++) for (let x = t.x - 40; x <= t.x + 40; x++) {
+    const o = Mv.objAt(S, x, y); if (!o || o.st || seen.has(o.id)) continue; seen.add(o.id); const Q = markAt(S, { kind: 'use', id: o.id, x: o.x, y: o.y }), C = o.cat, T = C && { k: C.k, x: o.x + C.fx - C.hx, y: o.y + C.fy - C.hy, rot: C.rot, sx: C.sx, sz: F.footOf.sz(C.k, C.sx) }, f = T && F.footOf(T.k); if (T && (M.thing_at.thingAt(S, o.x, o.y) || {}).k !== o.k) shared++; if (!f || f.x1 - f.x0 < 2 * MARK.min || f.z1 - f.z0 < 2 * MARK.min) continue; n++;
+    const c = Math.cos(T.rot), s = Math.sin(T.rot), P = markAt.path(Q, off).reduce((a, v, i, A) => (i & 1 ? a : a.concat([[Q.x + v, Q.z + A[i + 1]]])), []);
+    if (Math.hypot(Q.x - o.x * 2, Q.z - o.y * 2) > 0.3) moved++;
+    for (const [lx, lz] of [[f.x0, f.z0], [f.x1, f.z0], [f.x0, f.z1], [f.x1, f.z1]]) { const X = T.x * 2 + lx * T.sx * c + lz * T.sz * s, Z = T.y * 2 - lx * T.sx * s + lz * T.sz * c, L = local(Q, X, Z); worst = Math.max(worst, Math.abs(L[0]) - Q.hx, Math.abs(L[1]) - Q.hz); }
+    for (const [X, Z] of P) { const L = local(Q, X, Z), d = Math.max(Math.abs(L[0]) - Q.hx, Math.abs(L[1]) - Q.hz); assert(d < off + 1e-6 && (Q.round || d > -0.12), T.k + ' : le contour suit le modèle, ' + d.toFixed(2)); }
+    const h = markAt.tag(Q); assert(h >= MARK.low && h <= MARK.high && (h >= Q.top || h === MARK.high), T.k + ' : étiquette au-dessus du modèle');
+  }
+  assert(n > 20 && worst < 1e-6, `${n} objets du bourg entourés, dépassement ${worst.toFixed(3)} m`); assert(shared > 0, 'caisse contre un mur ou sous un étal : la case est à un autre, le marqueur entoure bien celle qu\'on vise (' + shared + ')'); assert(moved > n * 0.2, `${moved} sur ${n} sont dessinés à plus de 30 cm du centre de leur case : l'ancien anneau tombait à côté`);
+  let tr = 0; for (let y = t.y - 60; y < t.y + 60 && tr < 30; y++) for (let x = t.x - 60; x < t.x + 60 && tr < 30; x++) { const T = M.thing_at.thingAt(S, x, y); if (!T || T.sort !== 'tree') continue; tr++; const Q = markAt(S, { kind: 'env', sub: 'tree', x, y }); assert(Q.round && Math.hypot(Q.x - T.x * 2, Q.z - T.y * 2) < 0.35 && Q.hx < 1.6, 'autour du tronc'); }
+  assert(tr > 5, 'des arbres autour du bourg'); const B = markAt.body('cow', 1, 0, 0, 0); assert(B.hz > 1 && B.hx < 0.5 && Math.abs(B.z) > 0.05, 'une vache : tout son corps'); assert(markAt.body('human', 1, 3, 4, 1).x === 3 && markAt.lying(0, 0, 0, 1.6).hz > 0.8, 'un homme debout, couché');
+  const MS = await import(SRC + 'mark_spot.js'), hmap = new Float32Array(4096).fill(-1), wmap = new Float32Array(4096).fill(NaN); wmap[(5 << 6) | 3] = 0.4; S.playerIdx = 0; const app = { state: S, ia: { props: new Map() }, ctx: { entityMeshes: new Map(), hmap, wmap } }, wt = (x) => MS.targetPos(app, { kind: 'env', sub: 'water', x, y: 5 });
+  assert(Math.abs(wt(3)[1] - 0.4) < 1e-6 && wt(3)[4].flat && wt(4)[1] === -1, 'l\'eau : à sa surface, pas au fond');
+  for (const k of ['door', 'pickup', 'way']) assert(markAt(S, { kind: k, x: t.x, y: t.y }) === null, k + ' : la case'); assert(markAt(S, { kind: 'talk', idx: 0 }) === null, 'un être : son corps');
+});
+await test('Menus : un choix qui ouvre un autre dialogue le laisse ouvert (étal tenu, coup silencieux), un choix ordinaire referme le menu', async () => {
+  const Dg = await import(SRC + 'ui_dialog.js'), s = world(7), me = s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, faction: 1 }), k = spawn(s, { gridX: 1, gridY: 0, faction: 1, bitFlags: FL.CIVIL }); for (const i of [me, k]) s.ext[i] = s.ext[i] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const app = { state: s, ctx: {} }, said = [], menu = [{ k: 'look', label: 'Acheter, vendre' }, { k: 'push', label: 'Pousser' }]; app.hud = { toast: { classList: { add() {}, remove() {} }, set textContent(v) { said.push(v); } } };
+  Dg.openDialog.sheet(app, { title: 'Étal', menu, x: 0, y: 0, text: '', onPick: () => { Dg.openDialog(app, k); return ''; } }); const was = app.dlg.src; Dg.openDialog.pick(app, 'look');
+  assert(app.dlg.src && app.dlg.src !== was && app.dlg.idx === k && app.talkIdx === k, 'le marchand répond : son dialogue reste ouvert'); for (let i = 0; i < 30; i++) Dg.stepDialog(app, 0.1); assert(app.dlg.src && app.dlg.idx === k, 'trois secondes plus tard aussi'); Dg.closeDialog(app);
+  Dg.openDialog.sheet(app, { title: 'Un', menu, x: 0, y: 0, text: '', onPick: () => { Dg.openDialog.sheet(app, { title: 'Deux', menu, x: 0, y: 0, text: '', onPick: () => 'fait' }); return ''; } }); Dg.openDialog.pick(app, 'look'); assert(app.dlg.src && app.dlg.src.title === 'Deux', 'un menu qui ouvre un menu');
+  Dg.openDialog.pick(app, 'push'); assert(!app.dlg.src && said.pop() === 'fait', 'un choix ordinaire ferme et dit son résultat');
+  for (const d of [1, 2, 3, 4]) { Dg.openDialog.sheet(app, { title: 'Chevreuil', menu, x: d, y: 0, text: '', onPick: () => '' }); for (let i = 0; i < 30; i++) Dg.stepDialog(app, 0.1); assert(app.dlg.src, `menu ouvert à ${d} cases : il reste ouvert`); setNpc(s, me, { gridX: -3 }); Dg.stepDialog(app, 0.1); assert(!app.dlg.src, 'il se ferme quand le héros s\'éloigne'); setNpc(s, me, { gridX: 0 }); }
+  assert(/app\.talkIdx === r\.talk/.test(await src('use_fx')), 'marchand qui refuse de parler : son commerce ne s\'ouvre pas');
+});
+await test('Sans outil, le héros ne fait pas le geste : ni hache, ni pioche, ni canne, ni couteau fantômes ; il dit ce qui lui manque', async () => {
+  const E = await import(SRC + 'interact_env.js'), I = await import(SRC + 'interact_fx.js'), THREE = await import('./vendor/three.module.min.js'), s = world(7); s.minute = 720; M.collide.installCollide(s, M.grid.getCell);
+  const me = s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER, level: 5 }), e = s.ext[me] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const find = (k, a = 200) => { for (let r = 1; r < a; r++) for (let x = -r; x <= r; x++) for (const y of [-r, r]) if (E.useEnv.kindAt(s, x, y) === k) return [x, y]; return null; };
+  const id = getNpc(s, me, {}).entityId, pm = new THREE.Object3D(); pm.userData = { entityId: id }; const heard = [], app = { state: s, hud: null, onInteract: (o) => heard.push(o), ctx: { scene: new THREE.Scene(), entityMeshes: new Map([[id, pm]]) } };
+  let n = 0; for (const [sub, o, word] of [['tree', 'chop', /hache/], ['rock', 'mine', /pioche/], ['bush', 'gather', /serpe|couteau/], ['water', 'fish', /canne/]]) {
+    const c = find(sub); if (!c) continue; n++; setNpc(s, me, { gridX: c[0] - 1, gridY: c[1] }); delete pm.userData.anim; heard.length = 0; const it = { kind: 'env', sub, x: c[0], y: c[1], opt: o }, r = I.actInteract(app, it);
+    assert(word.test(r) && pm.userData.anim === undefined && !pm.userData.spot && !heard.length && !s.wk, `${o} sans outil : « ${r} », aucun geste (${pm.userData.anim}), aucun bruit (${heard})`); assert(E.useEnv.kindAt(s, ...c) === sub, 'rien n\'est récolté');
+  }
+  assert(n >= 3, n + ' ressources essayées'); const c = find('tree'); setNpc(s, me, { gridX: c[0] - 1, gridY: c[1] }); e.inv.hatchet = 1; assert(E.useEnv.lack(s, me, { kind: 'env', sub: 'tree', x: c[0], y: c[1] }, 'chop') === '', 'hache au sac : rien ne manque');
+  I.actInteract(app, { kind: 'env', sub: 'tree', x: c[0], y: c[1], opt: 'chop' }); assert(pm.userData.anim !== undefined || M.work_act.activeWork(s, me), 'avec la hache, il coupe');
+  assert(/couteau/.test(E.useEnv.lack(s, me, { kind: 'butcher', idx: me }, 'butcher')), 'dépecer sans couteau');
+  E.useEnv.fell(s, c[0], c[1], 'tree'); assert(/plus rien/.test(E.useEnv.lack(s, me, { kind: 'env', sub: 'tree', x: c[0], y: c[1] }, 'chop')), 'arbre abattu entre-temps par un autre');
+});
+await test('Bulles : la parole reste collée à la tête de celui qui parle (en haut de l\'écran, au bord, à plusieurs), sinon une pointe le montre', async () => {
+  const { SPOT, barkSpots } = M.bark_spot, W = 844, H = 390, mk = (hx, hy, o = {}) => ({ hx, hy, hr: 6, bw: 180, bh: 46, up: 0, side: '', ...o });
+  const far = (b) => { const l = b.x - b.bw / 2, r = b.x + b.bw / 2, t = b.y - b.bh; return Math.hypot(Math.max(l - b.hx, 0, b.hx - r), Math.max(t - b.hy, 0, b.hy - b.y)); }, hit = (a, b) => Math.abs(a.x - b.x) * 2 < a.bw + b.bw - 0.01 && a.y > b.y - b.bh + 0.01 && a.y - a.bh < b.y - 0.01;
+  const [a] = barkSpots([mk(400, 200)], W, H); assert(a.on && a.side === 'up' && a.x === 400 && a.y === 200 - SPOT.gap && !a.tl, 'au-dessus de la tête, sans pointe');
+  const [b] = barkSpots([mk(400, 60)], W, H); assert(b.on && b.side !== 'up' && far(b) <= SPOT.side + b.hr + 1 && b.y - b.bh >= SPOT.top && b.tl, 'tête en haut de l\'écran : juste à côté du visage, ' + far(b).toFixed(0) + ' px');
+  const [c] = barkSpots([mk(30, 200)], W, H); assert(c.on && c.x - c.bw / 2 >= SPOT.edge && far(c) <= SPOT.gap + 1 && c.tl, 'au bord : la bulle rentre, la pointe montre qui parle'); assert(!barkSpots([mk(-60, 200)], W, H)[0].on && !barkSpots([mk(400, H + 40)], W, H)[0].on, 'hors de l\'écran : rien');
+  const tg = { x: 400, y: 190, bw: 70, bh: 44 }, [e] = barkSpots([mk(400, 200)], W, H, tg); assert(e.on && e.side !== 'up' && e.tl && !hit(e, tg), 'l\'étiquette de l\'objet visé est au-dessus de sa tête : la parole passe à côté');
+  const g = M.state.createPrng(11); let shown = 0, all = 0, worst = 0; for (let q = 0; q < 400; q++) { const L = Array.from({ length: 5 }, () => mk(20 + g() * (W - 40), 20 + g() * (H - 60), { bw: 80 + g() * 170, bh: 30 + g() * 40, up: g() < 0.2 ? 24 : 0 })); barkSpots(L, W, H); const V = L.filter((x) => x.on); shown += V.length; all += 5;
+    for (const v of V) { worst = Math.max(worst, far(v)); assert(v.x - v.bw / 2 >= SPOT.edge - 0.01 && v.x + v.bw / 2 <= W - SPOT.edge + 0.01 && v.y - v.bh >= SPOT.top - 0.01, 'dans l\'écran'); assert(v.tl || (v.side === 'up' && Math.abs(v.x - v.hx) < SPOT.near), 'écartée : une pointe'); } for (let i = 0; i < V.length; i++) for (let j = 0; j < i; j++) assert(!hit(V[i], V[j]), 'aucune ne se chevauche'); }
+  assert(worst <= 24 + SPOT.gap + 1 && shown > all * 0.75, `au pire ${worst.toFixed(0)} px de la tête, ${shown} montrées sur ${all}`);
+  const p = mk(400, 92.5), sides = new Set(); let flips = 0, was = ''; for (let i = 0; i < 60; i++) { p.hy = 92.5 + Math.sin(i) * 2; barkSpots([p], W, H); sides.add(p.side); if (was && was !== p.side) flips++; was = p.side; } assert(flips <= 1, 'la tête qui bouge un peu ne fait pas sauter la bulle : ' + flips);
+  const [r3, nl, nb, mf] = await Promise.all(['render3d', 'npc_life', 'npc_barks', 'interact_fx'].map(src)); assert(r3.indexOf('ctx.after[k](dt)') > r3.lastIndexOf('drawPasses(ctx);') && /ctx\.after = \{\}\)\)\.barks/.test(nl) && !/stepBarks\(L\.b/.test(nl) && /plateOf\.head\(s\.mesh/.test(nb) && /display = 'block'; s\.d\.style\.opacity = '0'/.test(nb) && /ctx\.after = \{\}\)\)\.tag/.test(mf), 'bulles et étiquette posées après le dessin, sur la tête du corps affiché');
+  const Pl = await import(SRC + 'ui_plate.js'), el = (x, y, z) => ({ matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1] } }), m = { position: { x: 0, y: 0, z: 0 }, userData: { rig: { cur: 0, lods: [{ root: { getObjectByName: () => el(0.7, 0.5, 0.2) } }] } } }, h = Pl.plateOf.head(m, {}); assert(h.x === 0.7 && h.z === 0.2 && Pl.plateOf.headY(m) === h.y, 'assis, couché : là où est sa tête');
+});
+await test('Lot 219 et 220 : au combat, une parole reste à la tête de celui qui parle sans passer sous la bulle d\'aperçu, l\'ordre de jeu, les portraits ni leur journal', async () => {
+  const { SPOT, barkSpots } = M.bark_spot, W = 844, H = 390, mk = (hx, hy, o = {}) => ({ hx, hy, hr: 6, bw: 180, bh: 46, up: 0, side: '', ...o }), hit = (a, b) => Math.abs(a.x - b.x) * 2 < a.bw + b.bw - 0.01 && a.y > b.y - b.bh + 0.01 && a.y - a.bh < b.y - 0.01;
+  const HUD = [{ x: 420, y: 180, bw: 190, bh: 40 }, { x: 422, y: 42, bw: 360, bh: 34 }, { x: 100, y: 110, bw: 180, bh: 98 }]; // bulle d'aperçu, ordre de jeu, portraits et journal
+  const [a] = barkSpots([mk(420, 200)], W, H, HUD); assert(a.on && a.side !== 'up' && a.tl && !HUD.some((b) => hit(a, b)), 'visé : sa parole passe à côté de sa tête, la bulle d\'aperçu reste lisible');
+  const [p] = barkSpots([mk(150, 130)], W, H, HUD); assert(!p.on || !HUD.some((b) => hit(p, b)), 'sous les portraits : jamais par-dessus le journal');
+  const me = { x: 470, y: 225, bw: 12, bh: 20 }, [f] = barkSpots([mk(420, 200)], W, H, [HUD[0], me]), [own] = barkSpots([mk(470, 205, { hr: 7 })], W, H, [me]), [own2] = barkSpots([mk(470, 205, { hr: 7, bh: 170 })], W, H, [me]); assert(f.on && f.side === 'l', 'le brigand à gauche du héros parle de l\'autre côté, pas sur la tête du héros'); assert(own.on && own.side === 'up' && own2.on && own2.side !== 'up', 'les paroles du héros, elles, s\'y posent');
+  const g = M.state.createPrng(219); let all = 0, on = 0; for (let q = 0; q < 400; q++) for (const b of barkSpots(Array.from({ length: 4 }, () => mk(20 + g() * (W - 40), 60 + g() * (H - 100), { bw: 90 + g() * 160, bh: 30 + g() * 34 })), W, H, HUD)) { all++; if (b.on) { on++; assert(!HUD.some((o) => hit(b, o)), 'aucune parole sur l\'interface de combat'); } }
+  assert(on > all * 0.6, 'la plupart se lisent encore : ' + on + '/' + all); assert(barkSpots([mk(420, 200)], W, H, HUD[0])[0].side === a.side && barkSpots([mk(420, 200)], W, H, [])[0].side === 'up', 'une seule place, ou aucune : comme avant');
+  const [uc, nb] = await Promise.all(['ui_combat', 'npc_barks'].map(src)); assert(/ctx\.after = \{\}\)\)\.cbt/.test(uc) && /plateOf\.head\(m, _h\)/.test(uc) && /= at\(im, 0\)/.test(uc) && /ctx\.hudBoxes = \[aim && U\.aim/.test(uc) && /b\.ctx\.hudBoxes/.test(nb), 'places relevées après le dessin, étiquette d\'intention sur la tête');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

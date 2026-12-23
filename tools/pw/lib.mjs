@@ -52,6 +52,7 @@ export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {
     const raf = window.requestAnimationFrame.bind(window); window.__pf = []; window.__calls = [];
     window.requestAnimationFrame = (cb) => raf((t) => { const a = performance.now(); cb(t); window.__pf.push(performance.now() - a); const r = window.__app && window.__app.ctx && window.__app.ctx.renderer; if (r) window.__calls.push(r.info.render.calls); });
   }, { seed });
+  if (o.thin) { page.thin = [o.thin, o.dpr || 1]; await page.addInitScript((k) => { let v = k; Object.defineProperty(window, 'devicePixelRatio', { get: () => v, set: (x) => { v = x; }, configurable: true }); }, o.thin); } // thin : 0.4 : le jeu dessine en petit (lancement et images bien plus rapides), shot() repasse en net le temps de la capture
   if (o.init) await page.addInitScript(o.init); // sonde posée avant le jeu (fluid.mjs : appels WebGL comptés)
   await serve(page, root);
   await page.goto(`${o.secure ? 'https' : 'http'}://g/index.html`); // secure : contexte sûr (AudioWorklet), service worker bloqué
@@ -85,8 +86,23 @@ export const tp = (page, x, y) => page.evaluate(([x, y]) => import('./src/state.
 export const hour = (page, h, hold = 0) => page.evaluate(([h, hold]) => { const s = window.__app.state, m = Math.round(h * 60) % 1440; s.minute = m; if (hold) { const id = setInterval(() => { s.minute = m; }, 200); setTimeout(() => clearInterval(id), hold * 1000); } }, [h, hold]);
 // Exécute du JS dans la page avec `app`, `s` (état), `ctx` (rendu) ; rend la valeur (JSON).
 export const run = (page, js) => page.evaluate((js) => { const app = window.__app, s = app && app.state, ctx = app && app.ctx; return (0, eval)('(function(app, s, ctx){ return (' + js + '); })')(app, s, ctx); }, js);
+// Part de l'écran que l'interface couvre vraiment (textes, fonds, bordures, images ; disques comptés ronds) : { all, mid } en %, mid = le centre
+// de la scène (x 20 à 80 %, y 15 à 75 %), là où l'action se joue. tools/pw/hud.mjs et hudstill.mjs l'écrivent sous chaque capture.
+export const cover = (page, sel = '#hud, #toast') => page.evaluate((sel) => {
+  const Q = 3, W = Math.ceil(innerWidth / Q), H = Math.ceil(innerHeight / Q), M = new Uint8Array(W * H), clear = (c) => /^rgba\(.*, 0\)$|^transparent$/.test(c);
+  const walk = (e, op) => { const c = getComputedStyle(e); if (c.display === 'none') return; op *= +c.opacity; if (op < 0.06) return;
+    const r = e.getBoundingClientRect(), txt = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (r.width && c.visibility !== 'hidden' && (txt || e.tagName === 'CANVAS' || !clear(c.backgroundColor) || c.backgroundImage !== 'none' || (parseFloat(c.borderTopWidth) && !clear(c.borderTopColor)))) {
+      const round = c.borderTopLeftRadius === '50%', cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+      for (let y = Math.max(0, Math.floor(r.top / Q)); y < Math.min(H, r.bottom / Q); y++) for (let x = Math.max(0, Math.floor(r.left / Q)); x < Math.min(W, r.right / Q); x++) if (!round || ((x * Q - cx) / r.width) ** 2 + ((y * Q - cy) / r.height) ** 2 <= 0.25) M[y * W + x] = 1; }
+    for (const k of e.children) walk(k, op); };
+  for (const e of document.querySelectorAll(sel)) walk(e, 1);
+  let all = 0, mid = 0, nm = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const m = x > W * 0.2 && x < W * 0.8 && y > H * 0.15 && y < H * 0.75; all += M[y * W + x]; if (m) { nm++; mid += M[y * W + x]; } }
+  return { all: +(100 * all / M.length).toFixed(1), mid: +(100 * mid / nm).toFixed(1) };
+}, sel);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export async function shot(page, file, clip = null) { fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true }); await page.screenshot({ path: file, timeout: 150000, ...(clip ? { clip } : {}) }); return file; }
+const crisp = (page, k) => page.evaluate(async (k) => { const c = window.__app.ctx, n = c.renderer.info.render.frame; window.devicePixelRatio = k; c.basePR = k; c.perf.apply(1); for (let i = 0; i < 100 && c.renderer.info.render.frame < n + 2; i++) await new Promise((r) => setTimeout(r, 100)); }, k);
+export async function shot(page, file, clip = null) { fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true }); if (page.thin) await crisp(page, page.thin[1]); await page.screenshot({ path: file, timeout: 150000, ...(clip ? { clip } : {}) }); if (page.thin) await crisp(page, page.thin[0]); return file; }
 
 // Temps JS par image et appels de dessin sur `secs` secondes (après remise à zéro).
 export async function measure(page, secs = 8) {

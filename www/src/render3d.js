@@ -171,6 +171,7 @@ export function renderFrame(ctx, snap, dt, s = null) {
   if (ctx.postFx) ctx.postFx(ctx.renderer, ctx.scene, ctx.camera, dt);
   else if (ctx.post) ctx.post.render(() => drawPasses(ctx));
   else drawPasses(ctx);
+  if (ctx.after) for (const k in ctx.after) ctx.after[k](dt); // ce que la page pose sur les corps (bulles, étiquette) : avec la caméra et les têtes de CETTE image
 }
 
 // Environnement par frame (appelé par main) : uniforms globaux, caméra cinématique, lumière Z1-Z5, fondus. Hors liste d'exports figée.
@@ -181,7 +182,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   updateCamera.frame(ctx, s, p); if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
   updateLighting(ctx, s, p.zone || 1, dt);
   if ((p.zone | 0) !== ctx.lastZone) { ctx.lastZone = p.zone | 0; preloadZone(ctx.lastZone || 1); } // décors .glb de la nouvelle région
-  const g = ctx.terrain.material.userData.uGrid.value; g.w += ((s.combat ? (ctx.cine && ctx.cine.on ? 0.08 : 1) : 0) - g.w) * Math.min(1, dt * 6 / ((ctx.cine && ctx.cine.app.tk) || 1)); g.x = p.gridX * 2; g.y = p.gridY * 2; GLOBAL_UNIFORMS.uFocus.value.copy(ctx.focus); // grille orange en combat, effacée le temps d'un plan, au rythme de la caméra même au ralenti
+  const g = ctx.terrain.material.userData.uGrid.value; g.w += ((s.combat ? (ctx.cine && ctx.cine.on ? 0.08 : s.combat.slots[s.combat.turn] === s.playerIdx ? 0.28 : 0.08) : 0) - g.w) * Math.min(1, dt * 6 / ((ctx.cine && ctx.cine.app.tk) || 1)); g.x = p.gridX * 2; g.y = p.gridY * 2; GLOBAL_UNIFORMS.uFocus.value.copy(ctx.focus); // grille orange en combat, légère à mon tour, presque rien pendant celui des autres, effacée le temps d'un plan, au rythme de la caméra même au ralenti
   trackTransitions(ctx, p.zone || 1, (getCell(s.grid, p.gridX, p.gridY) >> 23) & 1);
   updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor); stepFire(ctx); // feux vivants : flammes, braises, fumée
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);
