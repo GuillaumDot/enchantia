@@ -13,6 +13,7 @@ import { coinText } from './money.js';
 import { cartLook, cartUse } from './cart_jobs.js';
 import { pullText } from './cart_load.js';
 import { signNear, readSign } from './lgd_trail.js';
+import { PRIO } from './act_rank.js';
 
 const N = {}, NAME = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t.name]));
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
