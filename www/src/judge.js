@@ -98,6 +98,7 @@ export function judge(s, i, t, o = {}) {
   const odds = mine / Math.max(0.5, his), nerve = nerveOf(s, i), grit = odds * nerve * (judge.mettle ? judge.mettle(s, i, t) : 1), want = wantOf(s, i, t), J = JUDGE; // la peur fait voir l'autre plus fort, la fierté tient bon (mettle.js)
   OUT.mine = mine; OUT.his = his; OUT.odds = odds; OUT.nerve = nerve; OUT.grit = grit; OUT.want = want;
   OUT.k = want >= J.hot && grit >= J.shun ? 'attack' : grit < J.shun ? 'shun' : want < J.cold ? 'cold' : want < J.pass ? 'pass' : grit >= J.ambush ? (o.hidden ? 'ambush' : 'attack') : 'stand';
+  const e = s.ext[i]; if (e && e.lgd && /^(pass|cold|shun)$/.test(OUT.k) && beastTemper(s, i, getNpc(s, i, N)) === 2) OUT.k = 'stand'; // une bête légendaire dérangée ne détourne pas les yeux : elle tient sa place
   return OUT;
 }
 // Bataille d'ego : le héros reste planté là (hold) ou avance sur lui (press). Retourne true si i charge, false s'il cède.

@@ -46,6 +46,7 @@ function stepToward(s, i, n, x, y) { // un pas vers (x, y), en glissant le long 
 strike.toward = stepToward;
 
 function flee(s, eco, i, n, x, y, lag = 0) { // lag : elle part quelques pas de simulation après sa voisine (w)
+  const le = s.ext[i]; if (le && le.lgd && beastTemper(s, i, n) === 2) return; // le vieux meneur couvre la fuite des siens (lgd_data.js)
   const o = eco[i];
   if (o && o.st === 'flee') { o.x = x; o.y = y; o.t = s.tick + HUNT.calmT; return; }
   eco[i] = { st: 'flee', x, y, t: s.tick + HUNT.calmT, w: s.tick + lag };
