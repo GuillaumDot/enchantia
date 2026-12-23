@@ -114,6 +114,7 @@ function worker() { // faux sans Worker de module (tests sous Node, vieux naviga
       const geos = geosOf(J.who[0].list, e.data, J.C), old = CACHE.get(J.key); geos.capR = J.C.R; CACHE.set(J.key, geos); fitRig.left = geos.left;
       for (const w of J.who) if (w.body.userData.fitG === old) { put(w.body, w.list, geos); fuseBody(w.body); }
       if (old && !old.use) for (const w of old) if (w) free(w); // le rangement rapide a fait son temps
+      trim();
     };
     WK.onerror = () => { WK = false; JOBS.clear(); };
   } catch (e) { WK = false; }

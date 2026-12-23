@@ -55,7 +55,7 @@ export async function unlock() { // au premier tap iOS (WKWebView exige un geste
   A.noise = nb;
   installReverb(A, ear); startAmbience();
   A.load = load; A.voice = voice; A.shot = (k, x, z, vol) => voice(k, A.amb, x, 4, z, vol); // utilisés par audio_amb.js (boucles + one-shots fichiers)
-  for (const k of ['amb_owl', 'amb_wolf_howl', 'beast_crow_idle', 'beast_rooster', 'beast_puppy', 'beast_lamb', 'beast_chick']) for (let v = 1; v <= (REAL[k] || 4); v++) load(`./audio/${k}_${v}.mp3`); // préchargement : pas de bip de repli
+  for (const k of ['amb_owl', 'amb_wolf_howl', 'beast_crow_idle', 'beast_rooster', 'beast_puppy', 'beast_lamb', 'beast_chick']) for (let v = 1; v <= (REAL[k] || 4); v++) { const u = `./audio/${k}_${v}.mp3`; A.buf.pin.add(u); load(u); } // préchargement : pas de bip de repli
   return ctx;
 }
 
