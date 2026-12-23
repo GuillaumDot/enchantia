@@ -63,6 +63,15 @@ export function stepHeroWait(ctx, s, pm, A) {
   u.hwAt = A.t + 8; waitPose(ctx, s, pm, u, s.playerIdx, 99, hash2D(s.playerIdx, s.day | 0, 5) >>> 0);
 }
 
+// Pendant un dialogue (body_fx.stepTalkBody, par image ; t : ctx.animLive.t) : le héros assis par terre à attendre se relève pour parler à
+// qui est debout, et ne se rassoit pas au milieu de la conversation, si longue soit la lecture. Assis tous les deux, ils le restent.
+const REST = /^sit_(rest|hug|ground|warm)/, SAT = /^(sit|chair|lie|sleep|kneel|beg)/;
+const poseOf = (u) => { const F = u.rig && u.rig.flow, a = F && F.act; return !F ? '' : a && !a.out && a.then ? (a.then.stance ? a.then.stance.name : '') : F.stance && !F.stance.out ? F.stance.D.name : ''; };
+stepHeroWait.up = (t, pm, nm) => {
+  const u = pm.userData, o = nm.userData; u.hwAt = Math.max(u.hwAt || 0, t + 8); if (u.lnP && REST.test(u.lnP.clip)) u.lnP = null;
+  if (REST.test(poseOf(u)) && !u.offU && !u.seat && !o.seat && o.offU !== 2 && !SAT.test(poseOf(o))) u.rig.play(pm, 'idle');
+};
+
 function say(app, m, text) { const L = app.ctx.npcLife; if (L && L.b && m.visible) { showBark(L.b, m, text); m.userData.talkT = 2.4; } }
 
 // Répliques de l'attente (anim_sim.feedSimAnim) : la bulle, et le geste qui va avec.

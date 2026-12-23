@@ -6427,6 +6427,14 @@ await test('Gestes à deux : sens des échanges, un par couple, mains calées, o
   assert(/feedDuo\(app, ev\)/.test(await src('anim_sim')) && /stepDuo\(ctx, s, dt\)/.test(await src('anim_sim')) && /stepNear\.bye\(/.test(await src('body_fx')) && !/'env', 'trade', 'stall'/.test(await src('market_trip')), 'branchements');
   const z = mk(ids[3]); setNpc(s, ids[3], { gridX: 70, gridY: 70 }); z.position.x = z.position.z = 140; ms.set(ids[3] + 1, z); z.userData.tkT = 0.3; LV.feedAnimFx(app, [{ t: 'npc_act', idx: ids[3], kind: 'env', o: 'chop', sub: 'tree', x: 71, y: 70 }]); assert(!z.userData.spot && !z.userData.log.length, 'le héros lui parle : la hache attend'); z.userData.tkT = 0;
   LV.feedAnimFx(app, [{ t: 'npc_act', idx: ids[3], kind: 'env', o: 'chop', sub: 'tree', x: 71, y: 70 }]); assert(z.userData.spot && z.userData.spot.x > 140.4 && !z.userData.log.length, 'il va d\'abord à l\'arbre');
+  { // le héros assis par terre à attendre : on lui parle, il se relève ; il ne se rassoit pas au milieu de la conversation
+    const { stepHeroWait } = await import(SRC + 'wait_anim.js'), body = (st, x = {}) => { const c = [], u = { ...x, rig: { flow: { stance: st ? { D: { name: st } } : null, act: null }, play: (m, n) => c.push(n) } }; return { userData: u, c }; };
+    const up = body('sit_rest@r', { lnP: { clip: 'sit_rest' } }), std = body(''); stepHeroWait.up(100, up, std); assert(up.c[0] === 'idle' && !up.userData.lnP && up.userData.hwAt >= 108, 'debout pour parler à qui est debout');
+    const low = body('sit_rest@r'); stepHeroWait.up(100, low, body('sit_ground')); assert(!low.c.length, 'assis tous les deux au feu, ils le restent');
+    const sat = body('sit_rest@r', { offU: 2 }); stepHeroWait.up(100, sat, std); const std2 = body('guard'); stepHeroWait.up(100, std2, std); assert(!sat.c.length && !std2.c.length, 'sur un banc, ou debout : rien à faire');
+    const mid = body(''); mid.userData.rig.flow.act = { then: { stance: { name: 'sit_rest' } } }; stepHeroWait.up(100, mid, std); assert(mid.c[0] === 'idle', 'en train de s\'asseoir : il se redresse');
+    assert(/stepHeroWait\.up\(ctx\.animLive\.t, pm, nm\)/.test(await src('body_fx')), 'à chaque image du dialogue');
+  }
 });
 await test('Combat ressenti : style et zone, défense selon le coup, armure et casque, bâton qui assomme, poisons, démarche, camp libre', async () => {
   const GA = await import(SRC + 'gait.js'), FS = await import(SRC + 'fight_style.js'), CB = await import(SRC + 'combat_blow.js'), AF = await import(SRC + 'afflict.js'), NC = await import(SRC + 'npc_camp.js'), NW = await import(SRC + 'npc_wait.js'), AL = await import(SRC + 'anim_lib.js');

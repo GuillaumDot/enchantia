@@ -12,6 +12,7 @@ import { beatAt, listenBeat, noticeOf } from './body_lang.js';
 import { chatLook, feedFocusFx } from './body_focus.js';
 import { startle } from './react_fx.js';
 import { stepNear } from './duo_near.js';
+import { stepHeroWait } from './wait_anim.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, TOUGH = /^(guard|scout|hunter|bandit|warlord|raider|soldier|knight)/;
 
@@ -31,6 +32,7 @@ export function stepTalkBody(app, dt, talking) {
   if (!nm || !pm) return;
   if (B.idx !== app.talkIdx) { if (B.idx >= 0) quit(B); B.idx = app.talkIdx; B.nm = nm; B.pm = pm; B.txt = ''; }
   const u = nm.userData, pu = pm.userData, full = D.full || '', sh = Math.min(full.length, D.shown | 0);
+  if (ctx.animLive) stepHeroWait.up(ctx.animLive.t, pm, nm); // assis à attendre, il se relève pour lui parler
   u.tkT = 0.3; // npc_life : il fait face au héros, même au travail, et le regarde
   B.pg.x = nm.position.x; B.pg.z = nm.position.z; pu.gaze = B.pg; // le héros regarde celui qui lui parle
   if (full !== B.txt) { // nouvelle réplique : un geste d'ouverture selon ce qu'il dit et ce qu'il pense du héros
