@@ -10,7 +10,7 @@ import { placeTowns } from './gfx_town.js';
 import { heightAt } from './relief.js';
 
 const E = (src, cat, zone = 0, extra = {}) => Object.freeze({ src, cat, zone, ...extra });
-const HM_PIECES = ('hood cowl kettle nasal horned skullcap fur cap straw circlet bandana hair_short hair_long hair_pony hair_bun hair_topknot hair_wild beard_full beard_short beard_mustache beard_goatee '
+const HM_PIECES = ('gown surcot coat doublet smock habit shawl capelet veil biggin chaperon felt tuque hood cowl kettle nasal horned skullcap fur cap straw circlet bandana hair_short hair_long hair_pony hair_bun hair_topknot hair_wild beard_full beard_short beard_mustache beard_goatee '
   + 'tunic vest tabard apron robe rags gambeson mail pauldrons_leather plate pauldrons_plate greaves gloves cloak cloak_fur quiver pack bigpack basket satchel bedroll '
   + 'tool_staff tool_hammer tool_hoe tool_lantern tool_dagger tool_mace tool_stick gambeson_f mail_f robe_f plate_f leather hide scale brigandine coif bascinet greathelm').split(' '); // 60 pièces hm_* (+ _lod1)
 const NO_FALLBACK = new Set(['beast', 'flora', 'human', 'piece']); // pas de cube gris : l'appelant garde son repli procédural

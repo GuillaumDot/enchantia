@@ -99,7 +99,8 @@ function textureOf(L, w) {
   if (w >= 0.8) return ['velours', 0.95];
   if (w >= 0.6) return ['drap fin', 0.7];
   if (L.armor === 1) return ['cuir', 0.4];
-  if (L.over === 'robe') return [w >= 0.45 ? 'laine fine' : 'bure', w >= 0.45 ? 0.55 : 0.2];
+  if (L.over === 'doublet' || L.over === 'coat') return ['drap', 0.6];
+  if (L.over === 'robe' || L.over === 'habit') return [w >= 0.45 ? 'laine fine' : 'bure', w >= 0.45 ? 0.55 : 0.2];
   return w < 0.3 ? ['bure', 0.2] : ['laine', 0.4];
 }
 // D'où vient l'arme : self (de ses mains), master (d'un maître), royal (arsenal du roi), spoil (butin), town (P.wtown), crude (bronze, bois).

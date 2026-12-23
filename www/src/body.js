@@ -13,7 +13,7 @@ import { NEEDS } from './needs.js';
 import { fireNear } from './beast_mood.js';
 import { airTemp, windOf } from './climate.js';
 import { roomAt } from './interiors.js';
-import { gearStats } from './inventory.js';
+import { gearStats } from './inventory.js'; import { clothWarm } from './textile.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, NONE = Object.freeze({});
 export const BODY = Object.freeze({
@@ -50,7 +50,7 @@ export function cureIll(s, i, sev = 1) {
 // Chaleur des vêtements et du corps (points de froid épargnés par heure) : gambison et capuche tiennent chaud, le fer nu non.
 export function warmthOf(n, e) {
   const g = (e && e.gear) || NONE, a = g.armor && ARMOR_MATRIX[g.armor], h = g.head ? String(g.head).slice(5) : '';
-  return (a ? WARM[a.base] | 0 : 0) + (HEAD[h] | 0) + Math.round(getPhysique(n).coldResist / 12);
+  return (a ? WARM[a.base] | 0 : 0) + (HEAD[h] | 0) + clothWarm(e, !!(n.bitFlags & 2)) + Math.round(getPhysique(n).coldResist / 12);
 }
 
 // Rudesse du dehors à cette heure (points de froid par heure, avant les vêtements) : le thermomètre et le vent de l'almanach (climate.js),
