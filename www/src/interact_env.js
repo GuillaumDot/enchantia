@@ -118,6 +118,8 @@ export function fireMenu(s, idx, it) {
 const gain = (o) => '+ ' + Object.keys(o).map((k) => `${o[k]} ${itemName(k)}`).join(', ');
 const add = (e, k, n) => { e.inv[k] = (e.inv[k] | 0) + n; };
 
+const gone = (s, it, o) => ((o === 'chop' || o === 'gather') && kindAt(s, it.x, it.y) !== (o === 'chop' ? 'tree' : 'bush')) || (o === 'mow' && !tallAt(s, it.x, it.y));
+
 // Exécute l'option `opt` (défaut : première du menu). Retourne { ok, text, clip }.
 export function useEnv(s, idx, it, opt) {
   const e = ext(s, idx), n = getNpc(s, idx, N), o = opt || (it.menu && it.menu[0] && it.menu[0].k) || '';
@@ -133,7 +135,7 @@ export function useEnv(s, idx, it, opt) {
     if (r.reason === 'burnt') return { ok: false, text: 'Brûlé ! Le repas part en fumée.', clip: 'loot_chest' };
     return r.ok ? { ok: true, text: gain({ [r.out]: r.n || 1 }) + ' (cuit au feu)', clip: 'loot_chest' } : { ok: false, text: 'Il te manque des ingrédients.' };
   }
-  if (((o === 'chop' || o === 'gather') && kindAt(s, it.x, it.y) !== (o === 'chop' ? 'tree' : 'bush')) || (o === 'mow' && !tallAt(s, it.x, it.y))) return { ok: false, text: 'Il n\'y a plus rien ici.' };
+  if (gone(s, it, o)) return { ok: false, text: 'Il n\'y a plus rien ici.' };
   const g = gripTool(s, idx, o); // l'outil passe du sac aux mains avant le geste ; sans outil, rien
   if (!g) return { ok: false, text: `Il te faut ${TOOLS[o][1]}.`, need: TOOLS[o][1] };
   const r = act(s, idx, it, o, g.key, e, n);
@@ -192,4 +194,10 @@ useEnv.toolFor = toolOwned; // possédé (en main ou au sac) : peut-il le faire 
 useEnv.inHand = toolInHand; useEnv.grip = gripTool; useEnv.tallAt = tallAt;
 useEnv.regrow = regrowAll; useEnv.fell = fell;
 useEnv.TOOLS = TOOLS;
+// Ce qui empêche ce geste, dit avant qu'il parte ('' : rien) : l'outil qu'il n'a pas, ou l'arbre qu'un autre vient d'abattre. L'écran ne joue ni geste ni bruit.
+useEnv.lack = (s, i, it, o) => {
+  const k = it.kind === 'butcher' ? 'skin' : it.kind === 'env' ? o : ''; if (!TOOLS[k] && k !== 'gather') return '';
+  if (toolOwned(s, i, k) === null) return k === 'skin' ? 'Il te faut un couteau en main pour dépecer.' : `Il te faut ${TOOLS[k][1]}.`;
+  return it.kind === 'env' && gone(s, it, k) ? 'Il n\'y a plus rien ici.' : '';
+};
 useEnv.gives = (s, x, y) => GATHER[(sampleBiome(s.seed, x, y).b | 0) % GATHER.length].map((g) => g[0]); // ce qu'un buisson de ce pays peut donner (mind_verbs.js)

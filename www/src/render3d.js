@@ -171,6 +171,7 @@ export function renderFrame(ctx, snap, dt, s = null) {
   if (ctx.postFx) ctx.postFx(ctx.renderer, ctx.scene, ctx.camera, dt);
   else if (ctx.post) ctx.post.render(() => drawPasses(ctx));
   else drawPasses(ctx);
+  if (ctx.after) for (const k in ctx.after) ctx.after[k](dt); // ce que la page pose sur les corps (bulles, étiquette) : avec la caméra et les têtes de CETTE image
 }
 
 // Environnement par frame (appelé par main) : uniforms globaux, caméra cinématique, lumière Z1-Z5, fondus. Hors liste d'exports figée.
