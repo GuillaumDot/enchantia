@@ -20,7 +20,8 @@ const TOOL_IN = { hatchet: { ingot_iron: 1, plank: 1 }, pickaxe: { ingot_iron: 2
 const value = (k) => (barterTrade.valueOf ? barterTrade.valueOf(k) : 3);
 const inv = (s, i) => { const e = s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }); return e.inv || (e.inv = {}); };
 const live = (s, j) => !!(getNpc(s, j, N).bitFlags & FL.ALIVE);
-const pay = (s, a, b, c) => { const x = getNpc(s, a, A), y = getNpc(s, b, B); setNpc(s, a, { copper: (x.copper | 0) - c }); setNpc(s, b, { copper: (y.copper | 0) + c }); s.events.push({ t: 'npc_trade', idx: b, from: a, c, tick: s.tick }); }; // pas 'coin' : le tintement est celui du héros
+const pay = (s, a, b, c) => { const x = getNpc(s, a, A), y = getNpc(s, b, B); setNpc(s, a, { copper: (x.copper | 0) - c }); setNpc(s, b, { copper: (y.copper | 0) + c }); };
+const sold = (s, a, b, c, item, n) => { if (c > 0) s.events.push(item ? { t: 'npc_trade', idx: b, from: a, c, item, n, tick: s.tick } : { t: 'npc_trade', idx: b, from: a, c, tick: s.tick }); }; // un par achat ; pas 'coin' : le tintement est celui du héros
 
 // Prix d'un objet chez le vendeur pour cet acheteur : prix du lieu (economy.js), adouci ou durci par l'affinité (± 20 %).
 export function priceFor(s, seller, buyer, key) {
@@ -48,7 +49,7 @@ export function npcBuy(s, buyer, seller, key, n = 1) {
     const c = priceFor(s, seller, buyer, key); if ((getNpc(s, buyer, N).copper | 0) < c) break;
     si[key]--; bi[key] = (bi[key] | 0) + 1; pay(s, buyer, seller, c); paid += c;
   }
-  if (!si[key]) delete si[key];
+  if (!si[key]) delete si[key]; sold(s, buyer, seller, paid, key, got);
   return { ok: got > 0, n: got, paid };
 }
 
@@ -60,7 +61,7 @@ export function npcSell(s, seller, buyer, key, n = 1) {
     if ((getNpc(s, buyer, N).copper | 0) < c) break;
     si[key]--; bi[key] = (bi[key] | 0) + 1; pay(s, buyer, seller, c); got += c;
   }
-  if (!si[key]) delete si[key];
+  if (!si[key]) delete si[key]; sold(s, buyer, seller, got, key, k);
   return { ok: k > 0, n: k, got };
 }
 
@@ -81,7 +82,7 @@ export function commission(s, buyer, smith, key) {
   const r = craftGear(s, smith, key); if (!r.ok) return { ok: false, why: r.reason, price };
   if (r.item) r.item.owner = buyer; // la lame forgée change de main (son poinçon reste celui du forgeron)
   else { si[r.out] -= 1; if (!si[r.out]) delete si[r.out]; const bi = inv(s, buyer); bi[r.out] = (bi[r.out] | 0) + 1; }
-  pay(s, buyer, smith, price); favor(s, buyer, smith, 3);
+  pay(s, buyer, smith, price); sold(s, buyer, smith, price, key, 1); favor(s, buyer, smith, 3);
   if (w) equipItem(s, buyer, key);
   s.events.push({ t: 'crafted_for', idx: smith, by: buyer, key, tick: s.tick });
   return { ok: true, key, paid: price };
@@ -91,7 +92,7 @@ export function commission(s, buyer, smith, key) {
 export function npcHeal(s, healer, patient) {
   const p = getNpc(s, patient, N), fee = affOf(s, healer, patient) >= 50 ? 0 : TRADE.heal;
   if ((p.copper | 0) < fee) return { ok: false, why: 'poor' };
-  if (fee) pay(s, patient, healer, fee);
+  if (fee) { pay(s, patient, healer, fee); sold(s, patient, healer, fee); }
   setNpc(s, patient, { hp: Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp * 0.3)), injuryFlags: p.injuryFlags & ~32 });
   const hi = inv(s, healer); if ((hi.herb | 0) > 0 && (p.disease & 63)) { hi.herb--; cureIll(s, patient, 2); }
   favor(s, patient, healer, 6);
@@ -103,7 +104,7 @@ export function npcHeal(s, healer, patient) {
 export function npcLesson(s, master, pupil) {
   const m = getNpc(s, master, A), p = getNpc(s, pupil, N), e = s.ext[pupil];
   if (!e || (m.level | 0) <= (p.level | 0) || (p.copper | 0) < TRADE.lesson) return { ok: false };
-  pay(s, pupil, master, TRADE.lesson);
+  pay(s, pupil, master, TRADE.lesson); sold(s, pupil, master, TRADE.lesson);
   e.xp = (e.xp | 0) + TRADE.xp + ((m.level - p.level) | 0) * 2;
   let up = false; if (e.xp >= 30 + 10 * (p.level | 0) && p.level < TRADE.maxLvl) { setNpc(s, pupil, { level: p.level + 1, maxHp: p.maxHp + 6 }); e.xp = 0; up = true; }
   favor(s, pupil, master, 4);
@@ -114,7 +115,7 @@ export function npcLesson(s, master, pupil) {
 // Aumône : c cuivres d'un passant à un mendiant.
 export function npcAlms(s, giver, beggar, c = 1) {
   if ((getNpc(s, giver, N).copper | 0) < c + 5) return false;
-  pay(s, giver, beggar, c); favor(s, beggar, giver, 5 * c); s.events.push({ t: 'alms', idx: giver, to: beggar, n: 1, c, tick: s.tick }); // l'âme de qui donne (soul_feed.js)
+  pay(s, giver, beggar, c); sold(s, giver, beggar, c); favor(s, beggar, giver, 5 * c); s.events.push({ t: 'alms', idx: giver, to: beggar, n: 1, c, tick: s.tick }); // l'âme de qui donne (soul_feed.js)
   return true;
 }
 

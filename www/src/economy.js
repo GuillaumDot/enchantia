@@ -143,7 +143,7 @@ export function stepEconomyDay(s) {
     const c = C[id] || { pop: 0, j: [0, 0, 0, 0, 0, 0, 0, 0], homes: new Set() }, t = townOf(s, id);
     t.pop = c.pop; t.h = c.homes.size;
     if (!c.pop) { for (let k = 0; k < t.g.length; k++) t.g[k] = r1(t.g[k] * KEEP[k]); continue; } // bourg vide : les réserves pourrissent seules
-    produce(s, T, t, c, winter, dy); consume(s, T, t, c, winter);
+    produce(s, T, t, c, winter, dy); if (stepEconomyDay.share) stepEconomyDay.share(s, id, t); consume(s, T, t, c, winter); // share : la part de chaque métier, mise de côté avant le repas (barter_day.js)
   }
   return C;
 }

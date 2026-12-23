@@ -29,7 +29,7 @@ import { newsChoices, newsChoose } from './interact_news.js'; import { faceGreet
 import { rsvChoices, rsvChoose } from './reserve_talk.js'; // ce qu'il tait, élude ou travestit ; délier sa langue (reserve.js)
 import { memoChoices, memoChoose } from './interact_memo.js'; import { askGreet, memoPrice } from './asks_do.js'; import { bossChoices, bossChoose } from './boss_talk.js'; // souvenirs, questions, savoir, héros, recrue (interact_memo.js)
 import { moreNpcChoices, moreNpcChoose } from './interact_more.js';
-import { viewChoices, viewChoose } from './views_talk.js'; import { voiced } from './voice.js'; import { homeLine } from './quest_home.js'; // ses avis, sa voix, son logis
+import { viewChoices, viewChoose } from './views_talk.js'; import { barterChoices, barterChoose } from './barter_talk.js'; import { voiced } from './voice.js'; import { homeLine } from './quest_home.js'; // ses avis, sa voix, son logis
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const NAMES = FIRST[0].flatMap((m, k) => [m, FIRST[1][k]]); // homme, femme en alternance (npc_names.js : 64 prénoms chacun)
@@ -68,6 +68,7 @@ export function npcChoices(s, i, mode = 'root') {
   const mo = memoChoices(s, i, mode); if (mo.only) return mo.list; // réponses à sa question en tête ; souvenirs, savoir, héros du pays (interact_memo.js)
   const vw = viewChoices(s, i, mode); if (vw.only) return vw.list; // « Que penses-tu de… ? », « Où habites-tu ? » (views_talk.js)
   const bo = bossChoices(s, i, mode); if (bo.only) return bo.list; // place pour travailler, contrat, faire route ensemble (boss_talk.js)
+  const bt = barterChoices(s, i, mode); if (bt.only) return bt.list; // troquer, prêter, demander un tuyau (barter_talk.js)
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i), out = [], me = ext(s, s.playerIdx);
   if (mode === 'trade') {
     const inv = shop(s, i);
@@ -81,7 +82,7 @@ export function npcChoices(s, i, mode = 'root') {
   if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
   if (mode === 'rent') return TOOLS.map((t) => (leaseOf(s, s.playerIdx, t) === i ? { k: 'unrent:' + t, label: `Rendre : ${itemName(t)}` } // location d'outils (owner.js)
     : { k: 'rent:' + t, label: `Louer : ${itemName(t)} (${RENT.fee} c par jour)`, off: leaseOf(s, s.playerIdx, t) >= 0 })).concat({ k: 'back', label: 'Rien de plus.' });
-  out.push(...mo.top, ...bo.list, ...rsvChoices(s, i, mode), { k: 'news', label: 'Quelles nouvelles ?' }, ...nw.list, ...moreNpcChoices(s, i, mode), { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...vw.list, ...lookChoices(s, i, mode), ...cj.list); // après un refus : insister, payer, menacer, « Tu mens »
+  out.push(...mo.top, ...bo.list, ...rsvChoices(s, i, mode), { k: 'news', label: 'Quelles nouvelles ?' }, ...nw.list, ...moreNpcChoices(s, i, mode), { k: 'who', label: 'Qui es-tu ?' }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...vw.list, ...bt.list, ...lookChoices(s, i, mode), ...cj.list); // après un refus : insister, payer, menacer, « Tu mens »
   if (npcChoose.doing && npcChoose.doing(s, i)) out.push({ k: 'doing', label: 'Que fais-tu en ce moment ?' }); // son geste du moment (mind.js)
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
   out.push({ k: 'past', label: 'Parle-moi du pays.' });
@@ -145,7 +146,7 @@ function answer(s, i, k) {
   const wa = wardChoose(s, i, k); if (wa) return wa;
   const nw = newsChoose(s, i, k); if (nw) return nw;
   const mc = memoChoose(s, i, k) || lookChoose(s, i, k); if (mc) return mc; // « Comment me trouves-tu ? », recrue qui te méprise ou te craint (interact_look.js)
-  const bc = bossChoose(s, i, k) || moreNpcChoose(s, i, k); if (bc) return bc;
+  const bc = bossChoose(s, i, k) || barterChoose(s, i, k) || moreNpcChoose(s, i, k); if (bc) return bc;
   if (k === 'bye') return { text: '', close: true };
   if (k === 'back') return { text: 'Autre chose ?', mode: 'root' };
   if (k === 'trade') { shop(s, i); return { text: r === 'smith' ? 'Regarde, c\'est du bon fer.' : 'Voilà ce que j\'ai. Les prix sont honnêtes.', mode: 'trade' }; }

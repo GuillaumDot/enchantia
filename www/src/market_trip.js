@@ -27,6 +27,7 @@ const T = (s) => transientOf(s);
 const pans = (s) => T(s).pan || (T(s).pan = new Map());
 // Parts dans le garde-manger de la maison k (vide au premier regard : un chargement repart comme avant, au repas payé).
 export const pantryOf = (s, k) => pans(s).get(k) || 0;
+pantryOf.add = (s, k, n) => { pans(s).set(k, Math.max(0, (pans(s).get(k) || 0) + n)); }; // vivres venus d'un voisin (barter_day.js)
 
 // Crochet needs.human (stepNeeds.table) : 1 s'il a pris sa part au garde-manger de sa maison (le repas est servi), 0 sinon (comme avant).
 export function table(s, i, n, e, hour) {

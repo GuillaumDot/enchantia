@@ -68,13 +68,18 @@ function mate(s, B, bx, by, a, ax, ay, busy, C, now) {
 // a et b causent : chacun dit ce qu'il a de vrai que l'autre ignore (un échange dans chaque sens au plus). Rend le nombre de choses passées.
 export function cross(s, a, b) {
   const h = hash2D(a + 31 * b, minute(s), s.seed | 0) >>> 0, [p, q] = (h >>> 9) & 1 ? [b, a] : [a, b]; let k = 0;
-  for (const [t, l] of [[p, q], [q, p]]) {
-    const x = pass(s, t, l, h); if (!x) continue; x.line = voiced(s, t, x.line, h); x.reply = voiced(s, l, x.reply, h >>> 7); // chacun de sa voix (voice.js)
-    s.events.push({ t: 'cross', a: t, b: l, k: x.k, line: x.line, reply: x.reply, day: s.day, tick: s.tick });
-    overheard(s, t, l, x); k++;
-  }
+  for (const f of cross.first) { const d = f(s, p, q, h); if (d) return d; } // on échange d'abord ce qu'on a à échanger (barter_life.js)
+  for (const [t, l] of [[p, q], [q, p]]) { const x = pass(s, t, l, h); if (x) { say(s, t, l, x, h); k++; } }
   return k;
 }
+cross.first = []; // ce qui passe avant la causerie : (s, a, b, h) => nombre de choses passées (0 : on cause)
+// a dit x.line à b, qui répond x.reply, chacun de sa voix (voice.js) : événement, et bulles si le héros est à portée d'oreille.
+function say(s, a, b, x, h = 0) {
+  x.line = voiced(s, a, x.line, h); x.reply = voiced(s, b, x.reply, h >>> 7);
+  s.events.push({ t: 'cross', a, b, k: x.k, line: x.line, reply: x.reply, day: s.day, tick: s.tick });
+  overheard(s, a, b, x); return x;
+}
+cross.say = say;
 cross.more = []; // d'autres fils ajoutent ce qui passe d'une bouche à l'autre : (s, a, b, h) => { k, line, reply } | null
 
 // Ce que a dit à b : une nouvelle, un souvenir, l'avis sur le héros, un savoir. null s'il n'a rien de vrai à dire ou ne veut pas.

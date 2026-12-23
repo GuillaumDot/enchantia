@@ -1,11 +1,11 @@
-// www/src/views_talk.js — Les avis dans la bouche des gens (pur, 0 DOM/Three/aléa). Entre passants (npc_cross.cross.more) : celui qui
-// aime l'autre partage son pain quand l'autre a faim, prête quelques cuivres à qui n'a plus rien ; celui qui ne peut pas le voir lui
-// lance une pique (et le sanguin répond) ; sinon chacun dit ce qu'il pense (views_say.js) et l'autre est d'accord, proteste ou se laisse
+// www/src/views_talk.js — Les avis dans la bouche des gens (pur, 0 DOM/Three/aléa). Entre passants (npc_cross.cross.more ; ce
+// qu'on se donne ou se prête passe avant : barter_life.js) : celui qui ne peut pas voir l'autre lui lance une pique (et le sanguin
+// répond) ; sinon chacun dit ce qu'il pense (views_say.js) et l'autre est d'accord, proteste ou se laisse
 // gagner (l'indécis retient l'avis : views.learnView 'heard'), ou bien on parle d'un tiers qu'on a vu faire quelque chose
 // (views_people.js). Au coin du feu (npc_news.chatOf.more) et dans les bulles (barkOf.more), les mêmes avis, sans rien changer.
 // Avec le héros : « Que penses-tu de… ? » (le roi, le guet, son bourg, son ouvrage, un voisin qu'on connaît, toi) et « Où habites-tu ? ».
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc, hash2D } from './state.js';
+import { getNpc, hash2D } from './state.js';
 import { traitsOf } from './hero_traits.js';
 import { personOf } from './npc_names.js';
 import { tellOf } from './reserve.js';
@@ -21,9 +21,8 @@ import { knowOf } from './kin_know.js';
 import { addMapPin } from './explore.js';
 import { homeAt, homeLine, installQuestHome } from './quest_home.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, M = {};
-export const VTALK = Object.freeze({ share: 35, hungry: 150, lend: 45, broke: 2, purse: 40, loan: 5, jab: -35, strong: 3, people: 3 });
-const FOOD = ['bread', 'cheese', 'roast', 'fish', 'stew', 'pie', 'meat', 'jerky', 'porridge'];
+const FL = MATH_CAPS.FLAGS, N = {};
+export const VTALK = Object.freeze({ jab: -35, strong: 3, people: 3 });
 const HOT = /^(hot|proud|bold)$/;
 const LEAD = ['Tu veux mon avis ?', 'Je vais te dire une chose.', 'Écoute.', 'Entre nous.', ''];
 const JAB = ['Encore toi. Passe ton chemin.', 'Tiens, voilà l\'autre.', 'Ne me regarde pas comme ça.', 'Tu n\'as rien de mieux à faire ?'];
@@ -32,21 +31,9 @@ const pick = (L, h) => L[(h >>> 0) % L.length];
 const knownBy = (s, a, b) => { const ea = s.ext[a] || {}, eb = s.ext[b] || {}; return ea.town !== undefined && ea.town === eb.town; };
 const free = (s, a, b, topic) => tellOf(s, a, topic, b).v === 'tell';
 
-// a et b se croisent (npc_cross.cross.more) : ce qu'ils ont, ce qu'ils pensent, ce qu'ils savent des autres. { k, line, reply } ou null.
+// a et b se croisent (npc_cross.cross.more) : ce qu'ils pensent, ce qu'ils savent des autres. { k, line, reply } ou null.
 export function crossView(s, a, b, h) {
-  const na = getNpc(s, a, N), nb = getNpc(s, b, M), ea = s.ext[a] || {}, ia = ea.inv || {}, aff = affOf(s, a, b), V = VTALK;
-  const f = FOOD.find((k) => ia[k] > 0);
-  if (aff >= V.share && nb.hunger > V.hungry && na.hunger < 120 && f) { // il partage son pain
-    ia[f]--; const eb = s.ext[b] || (s.ext[b] = {}), ib = eb.inv || (eb.inv = {}); ib[f] = (ib[f] | 0) + 1; favor(s, b, a, 6);
-    s.events.push({ t: 'share', a, b, key: f, tick: s.tick });
-    return { k: 'share', line: 'Tiens, prends ça. Tu as une mine de carême.', reply: 'Merci. Je te revaudrai ça.' };
-  }
-  if (aff >= V.lend && nb.copper <= V.broke && na.copper >= V.purse) { // il prête quelques cuivres
-    setNpc(s, a, { copper: na.copper - V.loan }); setNpc(s, b, { copper: nb.copper + V.loan }); favor(s, b, a, 8);
-    s.events.push({ t: 'share', a, b, key: 'copper', n: V.loan, tick: s.tick });
-    return { k: 'lend', line: `Tiens, ${V.loan} cuivres. Tu me les rendras quand tu pourras.`, reply: 'Tu es un vrai ami.' };
-  }
-  if (aff <= V.jab) { // une pique, et le sanguin ne se laisse pas faire
+  if (affOf(s, a, b) <= VTALK.jab) { // une pique, et le sanguin ne se laisse pas faire
     const hot = HOT.test(traitsOf(s, b).temper.k); if (hot) { favor(s, b, a, -3); s.events.push({ t: 'quarrel', a, b, tick: s.tick }); }
     return { k: 'jab', line: pick(JAB, h), reply: hot ? `${oathOf(s, b)} ! ${pick(SNAP, h >>> 3)}` : pick(MEEK, h >>> 3) };
   }
