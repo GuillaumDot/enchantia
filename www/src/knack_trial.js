@@ -15,7 +15,7 @@ export const TRIAL = Object.freeze({
   hammer: 'Forger une arme ou une armure d\'acier, d\'argent ou d\'astracier', smelt: 'Fondre de l\'acier, de l\'argent ou de l\'astracier',
   pot: 'Préparer un festin (tourte ou rôti)', mortar: 'Connaître douze préparations', bandage: 'Relever un allié tombé au combat',
   knife: 'Dépecer une grande bête', pickaxe: 'Extraire de l\'or, de l\'argent ou de l\'astracier', trap: 'Prendre au piège une grande bête ou un brigand',
-  tame: 'Dresser une bête adulte', rite: 'Qu\'un de tes rituels porte un nom', haggle: 'Conclure une vente de cent cuivres', hatchet: '', sickle: '', rod: ''
+  tame: 'Dresser une bête adulte', rite: 'Qu\'un de tes rituels porte un nom', haggle: 'Conclure une vente de cent cuivres', hatchet: '', sickle: '', rod: '', needle: ''
 });
 export const SHOW = Object.freeze({ fee: [0, 0, 0, 30, 80], pts: 40, big: 6 });
 

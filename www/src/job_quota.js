@@ -5,6 +5,7 @@
 import { townOf, goodPrice, townTake, GOODS } from './economy.js';
 import { heroJob, shiftOf, TKEYS } from './boss.js';
 import { questHave } from './quests.js';
+import { TX } from './textile_jobs.js';
 
 // scarce : prix sur prix de référence (un bien à moitié de sa réserve voulue) qui fait une pénurie ; prime : part du gage ajoutée ;
 // late : heure à partir de laquelle on peut dire « en retard » ; warn : part de la tâche ou des heures sous laquelle on l'est
@@ -16,7 +17,7 @@ const ASK = { // bien du bourg -> ce que le héros rapporte : objet, nombre, ce 
   meat: ['meat', 3, 'Il n\'y a plus de viande au bourg. Trois morceaux avant ce soir.'], fish: ['fish', 4, 'Le marché est vide. Quatre poissons avant ce soir.'],
   herb: ['herb', 4, 'L\'armoire aux simples est vide. Quatre herbes avant ce soir.'], cloth: ['hide', 2, 'Plus une peau au bourg. Deux avant ce soir, propres.'] };
 const TRADE = { smith: ['coal', 'ore'], farmer: ['wood'], fisher: ['fish'], logger: ['wood', 'plank'], miner: ['ore', 'coal'], foreman: ['ore', 'coal', 'plank'], mason: ['plank'], hunter: ['meat', 'cloth'],
-  groom: ['herb'], innkeeper: ['meat', 'fish', 'wood'], priest: ['herb'], herbalist: ['herb'], mage: ['herb'], miller: ['plank'], merchant: ['cloth', 'fish'] };
+  groom: ['herb'], innkeeper: ['meat', 'fish', 'wood'], priest: ['herb'], herbalist: ['herb'], mage: ['herb'], miller: ['plank'], merchant: ['cloth', 'fish'], ...TX.quota };
 
 // Ce qui manque le plus au bourg tn pour le métier t : { good, item, n, say, rare }, ou null si rien ne manque.
 export function bossNeed(s, tn, t) {

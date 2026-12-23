@@ -34,7 +34,7 @@ function prop(k, x, y, rot = 0, sx = 1, id = -1, sz = footOf.sz(k, sx)) { // id 
 }
 const discs = (o) => o.D || (o.D = footDiscs.any(o.k, o.x, o.y, o.rot, o.sx, o.sz));
 function dress(t, l) { // [clé, x, y, rot, rang d'objet déplaçable ou -1, …]
-  const fn = l.loc || l.shop, k = ACC[fn], fx = Math.sin(l.rot), fy = Math.cos(l.rot), out = []; if (!k) return out;
+  const fn = l.loc || l.shop, k = ACC[fn] || l.acc, fx = Math.sin(l.rot), fy = Math.cos(l.rot), out = []; if (!k) return out;
   out.push([k, l.x + fx * 1.9 + fy * 0.9, l.y + fy * 1.9 - fx * 0.9, l.rot + 0.4, t.props.length + t.lots.indexOf(l)]);
   if (fn !== 'cemetery') return out;
   out.push(['shrine_z1', l.x, l.y, l.rot, -1]); // l'oratoire au milieu de l'enclos, les tombes derrière

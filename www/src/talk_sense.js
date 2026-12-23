@@ -6,6 +6,7 @@ import { tradeOf, TRADES } from './livelihood.js';
 import { MJ } from './mine_jobs.js';
 import { personOf } from './npc_names.js';
 import { frozen } from './climate.js';
+import { TX } from './textile_jobs.js';
 
 // Métier -> [je …, il/elle …]. Les postes de la mine (mine_jobs.MJ) disent « la mine ».
 export const JOB_FR = Object.freeze({ peasant: ['je travaille la terre', 'travaille la terre'], farmer: ['je tiens une ferme', 'tient une ferme'],
@@ -14,11 +15,11 @@ export const JOB_FR = Object.freeze({ peasant: ['je travaille la terre', 'travai
   groom: ['je soigne les chevaux', 'soigne les chevaux'], merchant: ['je fais commerce', 'tient boutique'], innkeeper: ['je tiens l\'auberge', 'tient l\'auberge'],
   priest: ['je sers le temple', 'sert le temple'], herbalist: ['je soigne par les simples', 'soigne par les simples'], mage: ['j\'étudie les arts anciens', 'étudie les arts anciens'],
   watch: ['je porte la lance du bourg', 'est du guet'], scout: ['je piste et je guide', 'piste et guide'], home: ['je tiens la maison', 'tient la maison'],
-  beggar: ['je tends la main', 'tend la main'], soldier: ['je sers dans la troupe du roi', 'sert dans la troupe du roi'] });
+  beggar: ['je tends la main', 'tend la main'], soldier: ['je sers dans la troupe du roi', 'sert dans la troupe du roi'], ...TX.say });
 // Le métier au féminin (livelihood.TRADES donne le masculin ; mine_jobs.MJ porte déjà le sien).
 export const FEM = Object.freeze({ paysan: 'paysanne', fermier: 'fermière', meunier: 'meunière', forgeron: 'forgeronne', 'maçon': 'maçonne', 'pêcheur': 'pêcheuse',
   'bûcheron': 'bûcheronne', mineur: 'mineuse', chasseur: 'chasseresse', palefrenier: 'palefrenière', marchand: 'marchande', 'prêtre': 'prêtresse', milicien: 'milicienne',
-  'éclaireur': 'éclaireuse', mendiant: 'mendiante', soldat: 'soldate' });
+  'éclaireur': 'éclaireuse', mendiant: 'mendiante', soldat: 'soldate', ...TX.fem });
 const keyOf = (s, i) => { const k = tradeOf(s, i); return MJ[k] ? 'miner' : k; };
 
 // « Voilà dix ans que … » : le vrai métier à la première personne ('' hors des bourgs ou pour un brigand : l'histoire parle).
@@ -53,5 +54,5 @@ const GOAL_FR = { logger: ['wood', 'Je fends pour l\'hiver : le bourg brûle plu
   miner: ['ore', 'Je descends au fond chaque matin. Le minerai part à la forge.'], mason: ['build', 'Il y a toujours un mur à relever. Sans planches ni pierre, pas de chantier.'],
   miller: ['mill', 'La meule tourne tant qu\'il arrive du grain. Si le grenier se vide, le bourg aura faim.'], home: ['home', 'Je tiens la maison : le pot, le linge, les petits.'],
   innkeeper: ['inn', 'Je tiens la salle : les voyageurs ont soif, et ils laissent leurs nouvelles avec leurs sous.'], groom: ['horse', 'Les chevaux d\'abord : l\'eau, l\'avoine, les fers.'],
-  herbalist: ['herbs', 'Je cueille les simples avant qu\'ils ne fanent. L\'hiver, on vient me les acheter.'] };
+  herbalist: ['herbs', 'Je cueille les simples avant qu\'ils ne fanent. L\'hiver, on vient me les acheter.'], ...TX.goal };
 export function jobGoal(s, i) { const k = keyOf(s, i), G = GOAL_FR[k]; return G ? { k: G[0], line: (G[2] && (k === 'fisher' ? frozen(s) : s.season === 1) && G[2]) || G[1] } : null; }

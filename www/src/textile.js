@@ -11,7 +11,7 @@ export const CUTS = Object.freeze({
   t: ['tunic', 'over', 'Tunique', 'f', -1, 2, 0.5, 900, 2], g: ['gown', 'over', 'Robe lacée', 'f', 1, 3, 1, 1500, 3], r: ['robe', 'over', 'Longue robe', 'f', -1, 3, 0.9, 1600, 3],
   s: ['surcot', 'over', 'Surcot', 'm', -1, 2.5, 0.6, 1100, 2], m: ['coat', 'over', 'Houppelande', 'f', -1, 4, 1.5, 2200, 5], p: ['doublet', 'over', 'Pourpoint', 'm', 0, 2, 1, 1100, 3],
   b: ['smock', 'over', 'Sarrau', 'm', -1, 2, 0.5, 900, 2], v: ['vest', 'over', 'Gilet', 'm', -1, 1, 0.35, 600, 1], h: ['habit', 'over', 'Froc', 'm', -1, 3, 0.8, 1800, 4],
-  c: ['hood', 'head', 'Capuche', 'f', -1, 1, 0.3, 350, 2], y: ['tuque', 'head', 'Bonnet de laine', 'm', -1, 0.5, 0.2, 180, 2], q: ['chaperon', 'head', 'Chaperon', 'm', -1, 1, 0.4, 400, 2],
+  c: ['hood', 'head', 'Capuche', 'f', -1, 1, 0.3, 350, 2], y: ['tuque', 'head', 'Bonnet', 'm', -1, 0.5, 0.2, 180, 2], q: ['chaperon', 'head', 'Chaperon', 'm', -1, 1, 0.4, 400, 2],
   e: ['felt', 'head', 'Chapeau de feutre', 'm', -1, 1, 0.4, 300, 1], w: ['veil', 'head', 'Voile', 'm', 1, 1, 0.3, 200, 1], n: ['biggin', 'head', 'Béguin', 'm', -1, 0.5, 0.2, 100, 1],
   x: ['shawl', 'cape', 'Châle', 'm', 1, 1.5, 0.3, 600, 3], l: ['capelet', 'cape', 'Mantelet', 'm', -1, 2, 0.7, 1000, 4], o: ['cloak', 'cape', 'Cape', 'f', -1, 3, 0.6, 1600, 4]
 });

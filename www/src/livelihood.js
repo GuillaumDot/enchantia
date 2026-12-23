@@ -13,6 +13,7 @@ import { worldOf, frozen } from './climate.js';
 import { townOf, townWage, townPay } from './economy.js';
 import { wearOf, addWear, lotKey, ENTROPY } from './entropy.js';
 import { MJ } from './mine_jobs.js';
+import { TX, TX_JOBS } from './textile_jobs.js';
 import { mineRuns, mineLine } from './mine.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {}, E0 = Object.freeze({});
@@ -21,7 +22,7 @@ export const TRADES = Object.freeze({ peasant: ['paysan', 4, 2], farmer: ['fermi
   fisher: ['pêcheur', 4, 3], logger: ['bûcheron', 4, 5], miner: ['mineur', 5, 5], hunter: ['chasseur', 4, 4], groom: ['palefrenier', 4, 4], merchant: ['marchand', 5, 4],
   innkeeper: ['aubergiste', 5, 5], priest: ['prêtre', 4, 4], herbalist: ['herboriste', 4, 3], mage: ['mage', 4, 4], watch: ['milicien', 4, 4], scout: ['éclaireur', 4, 3],
   home: ['au foyer', 0, 0], beggar: ['mendiant', 0, 0], soldier: ['soldat', 0, 0], child: ['enfant', 0, 0], site: ['', 3, 2], ...MJ,
-  mayor: ['maire', 6, 6], court: ['de la cour', 0, 0] }); // maire : gage de la caisse du bourg (mayor.js) ; la cour vit de sa bourse royale (royals.js) ; // MJ : piqueur, boiseur, herscheur, trieuse, porion, galibot (mine_jobs.js) // site : hors des bourgs, on vit comme avant de ce que le lieu rapporte
+  mayor: ['maire', 6, 6], court: ['de la cour', 0, 0], ...TX_JOBS }); // maire : gage de la caisse du bourg (mayor.js) ; la cour vit de sa bourse royale (royals.js) ; // MJ : piqueur, boiseur, herscheur, trieuse, porion, galibot (mine_jobs.js) // site : hors des bourgs, on vit comme avant de ce que le lieu rapporte
 export const POOR = Object.freeze({ beg: 3, evict: 12, comfort: 26, alms: 2, study: 20 });
 const LOT = new Map(), FARM = new Set(); // maison -> { T, l } ; maisons de ferme
 for (const T of SETTLEMENTS) { for (const l of T.lots || []) LOT.set(lotKey(l), { T, l }); for (const f of T.farms || []) if (f.house) FARM.add(f.house.x * 4096 + f.house.y); }
@@ -42,6 +43,7 @@ export function tradeOf(s, i, n = getNpc(s, i, N), e = s.ext[i] || E0) {
   if (e.jt && TRADES[e.jt]) return e.jt; // commis chez un patron (boss.js) : le métier de son patron
   if (role === 'mayor') return 'mayor';
   if (COURT.test(role)) return 'court';
+  if (e.tx && TRADES[e.tx]) return e.tx; // tisserand, teinturier, tailleur (textile_day.js)
   const tn = townIdx(e); if (tn < 0) return 'site';
   const T = SETTLEMENTS[tn], o = e.house ? LOT.get(e.house[0] * 4096 + e.house[1]) : null, shop = o ? o.l.loc || o.l.shop || '' : '', sp = T.spots || E0;
   if (role === 'smith') return 'smith';
@@ -72,6 +74,7 @@ export function tradeRuns(s, key, tn) {
   if (key === 'merchant') return g[4] + g[6] + g[9] + g[10] >= 6 && t.want < 2 ? 1 : 0.4;
   if (key === 'fisher') return frozen(s) ? 0 : 1;
   if (MJ[key]) return mineRuns(s, tn);
+  if (key === 'tailor' || key === 'dyer') return g[key === 'tailor' ? 10 : 11] >= 1 ? 1 : 0.4; // sans étoffe, sans plantes, l'atelier dort
   if (key === 'mason') return g[6] >= 0.5 && wornLot(s, tn) ? 1 : 0.4;
   return 1;
 }
@@ -183,6 +186,6 @@ export function tradeLine(s, i) {
   if (MJ[key]) return mineLine(s, i); // le poste à la mine, et ce qui ne va pas au carreau (mine.js)
   if (key === 'soldier' || key === 'child' || tn < 0) return '';
   const due = wageDue(s, i, n, e, tn, s.season === 1), runs = tradeRuns(s, key, tn);
-  const why = { smith: 'la forge n\'a plus de minerai ni de charbon', miller: 'le grenier est vide', innkeeper: 'plus rien à servir', merchant: 'les étals sont vides', fisher: 'le port est pris par la glace', mason: 'pas de planches, pas de chantier' }[key];
+  const why = { smith: 'la forge n\'a plus de minerai ni de charbon', miller: 'le grenier est vide', innkeeper: 'plus rien à servir', merchant: 'les étals sont vides', fisher: 'le port est pris par la glace', mason: 'pas de planches, pas de chantier', ...TX.why }[key];
   return `Je suis ${T[0]}. ` + (runs < 1 ? `Je ne gagne presque rien : ${why}.` : `Ça me fait ${due} cuivre${due > 1 ? 's' : ''} par jour${(lvOf(s).o[tn] | 0) > 4 ? ', quand la caisse du bourg peut payer' : ''}.`);
 }

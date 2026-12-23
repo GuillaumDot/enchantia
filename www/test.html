@@ -1287,11 +1287,16 @@ Object.assign(EXPORTS, {
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
 // >>> textile : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('textile', 'wardrobe'); ALL.push('textile', 'wardrobe', 'ui_icons_wear');
+CORE.push('textile', 'wardrobe', 'textile_jobs', 'textile_day', 'textile_lines', 'textile_life', 'textile_talk'); ALL.push('textile', 'wardrobe', 'ui_icons_wear', 'textile_jobs', 'textile_day', 'textile_lines', 'textile_life', 'textile_talk');
 Object.assign(EXPORTS, {
   textile: 'CUTS WEAVES DYES PLACES cutOf isCloth garb clothInfo wornOf putOn wearing wearItem clothWarm CLOTH_BOOK',
   wardrobe: 'setsFor drawSet dressLook WEARS wishFor',
-  ui_icons_wear: 'WEAR_ART' });
+  ui_icons_wear: 'WEAR_ART',
+  textile_jobs: 'TX_JOBS SHOPS TX',
+  textile_day: 'TXD shopOf rollCall makersOf staff dyesOf priceOf payerOf ageOf needOf order deliver stepTextileDay',
+  textile_lines: 'tomorrow askLines getLines goLine bookLine',
+  textile_life: 'TXL installTextile',
+  textile_talk: 'textileChoices textileChoose' });
 // <<< textile
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
