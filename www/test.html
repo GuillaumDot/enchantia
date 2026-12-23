@@ -13598,15 +13598,16 @@ await test('Zones : anneaux inversés de l\'île PvP (Z5 au centre, Z1 au rivage
     assert(B.zoneAt(seed, p.cx, p.cy) === 5 && B.zoneAt.pvp(seed, p.cx, p.cy) && B.zoneAt.tier(seed, p.cx, p.cy) === 10 && !B.zoneAt.sea(seed, p.cx, p.cy), 'Z5 PvP au centre géométrique');
     assert(B.zoneAt(seed, 0, 0) === 1 && !B.zoneAt.pvp(seed, 0, 0) && B.zoneAt.tier(seed, 0, 0) === 1 && I.ringOf(1) === 5 && I.ringOf(5.3) === 1 && I.ringOf(9) === 1, 'Z1 PvE à l\'origine ; anneau PvP = 6 - coordonnée de bord');
     for (let k = 0; k < 16; k++) { // 16 rayons de pente entière : les cases sondées sont exactement sur le rayon
-      const [ux, uy] = [[1, 0], [2, 1], [1, 1], [1, 2]][k & 3], dx = [ux, -uy, -ux, uy][k >> 2], dy = [uy, ux, -uy, -ux][k >> 2], st = Math.hypot(dx, dy); let last = 5, shore = 0, hold = 5;
+      const [ux, uy] = [[1, 0], [2, 1], [1, 1], [1, 2]][k & 3], dx = [ux, -uy, -ux, uy][k >> 2], dy = [uy, ux, -uy, -ux][k >> 2], st = Math.hypot(dx, dy); let last = 5, shore = 0, hold = 5, kept = 0;
       for (let i = 0; i * st < 430; i++) {
         const r = i * st, x = p.cx + dx * i, y = p.cy + dy * i, z = B.zoneAt(seed, x, y);
         if (B.zoneAt.sea(seed, x, y)) break;
         assert(B.zoneAt.pvp(seed, x, y) && z >= 1 && z <= last && B.zoneAt.tier(seed, x, y) === 5 + z, 'graine ' + seed + ', rayon ' + k + ' à ' + r + ' : Z' + z + ' après Z' + last);
         B.sampleBiome(seed, x, y, a); assert(a.pv === 1 && a.z === z, 'landAt : out.pv et out.z dans la numérotation de l\'île');
-        const h = B.zoneAt(seed, x, y, hold); assert(h === hold || h === hold - 1, 'hystérésis : un anneau à la fois'); assert(h >= z, 'hystérésis : la zone tenue lâche après la frontière, jamais avant'); hold = h;
+        const h = B.zoneAt(seed, x, y, hold); assert(h === hold || h === hold - 1, 'hystérésis : un anneau à la fois'); assert(h >= z, 'hystérésis : la zone tenue lâche après la frontière, jamais avant'); hold = h; kept += h !== z;
         last = z; seen.add(z); shore = r;
       }
+      assert(kept >= 8, 'hystérésis : l\'anneau est gardé un peu après chacune des 4 frontières, rayon ' + k + ' : ' + kept + ' cases');
       assert(last === 1 && shore > 290 && shore < 380, 'Z1 PvP au rivage, rayon ' + k + ' : Z' + last + ' à ' + shore);
     }
     assert(seen.size === 5, 'les 5 anneaux : ' + [...seen]);
@@ -13636,26 +13637,53 @@ await test('Zones : le monde PvE de la graine 7 ne bouge pas (coordonnée de bor
     } else { sea++; assert(z === o || (z < o && L.zoneRaw.pvp(7, x, y)), 'au large : la coordonnée PvE, ou celle de l\'île PvP si elle est plus petite'); }
   }
   assert(n > 14000 && sea > 3000, 'île et mer sondées : ' + n + ', ' + sea);
+  // le relief et le lit des rivières : formule d'origine de land.elev (v22) recopiée, la même élévation au bit près
+  const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); }, F = (x, y, sc, k, o) => L.fbm(x, y, sc, 7 ^ k, o), cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v); let rivers = 0;
+  for (let y = -470; y <= 470; y += 17) for (let x = -470; x <= 470; x += 17) {
+    const zf = old(x, y); if (zf >= L.COAST) continue;
+    const wx = x + (F(x, y, 38, 0xa1b2, 2) - 0.5) * 26, wy = y + (F(x, y, 38, 0xc3d4, 2) - 0.5) * 26, ri = 1 - Math.abs(F(wx + 400, wy, 64, 0x6d1, 3) * 2 - 1), hi = sm(3.2, 4.1, zf), low = sm(2.5, 3.0, zf) * (1 - sm(3.5, 3.9, zf));
+    let e = F(wx, wy, 56, 0x51, 4) * 0.7 + ri * ri * (0.1 + hi * 0.3) + hi * 0.12 - low * 0.1 + 0.1; const rn = Math.abs(F(wx * 0.9 - 211, wy * 0.9 + 97, 96, 0x7a7, 3) - 0.5), w = (0.008 + sm(0.56, 0.3, e) * 0.016) * (1 - sm(0.5, 0.56, e));
+    e -= (1 - sm(w, w * 5 + 0.02, rn)) * 0.08 * (1 - hi * 0.5); if (zf > L.COAST - 0.28) e = e * (1 - sm(L.COAST - 0.28, L.COAST, zf)) - sm(L.COAST, L.COAST + 0.1, zf) * 0.2;
+    const g = L.elev.at(7, x, y), rv = w > 0.001 && rn < w ? 1 : 0; rivers += rv; assert(g.e === cl(e) && g.rv === rv, 'relief d\'origine en ' + x + ',' + y + ' : ' + g.e + ' / ' + cl(e));
+  }
+  assert(rivers > 20, 'rivières sondées : ' + rivers);
 });
 
 await test('Zones : île PvP sans passé humain (ni ruine, ni bourg, ni lieu-dit) ; cendre, roche, neige et bois morts selon la variante de la Frontière', () => {
   const B = M.biome, F = M.biome_feat, I = M.isles, G = M.grid, V = M.zone_canon.variantOf, seed = M.settlement.townCell.seed, p = I.pvpOf(seed);
   const fs = F.featsIn(seed, p.cx - 380, p.cy - 380, p.cx + 380, p.cy + 380).filter((f) => B.zoneAt.pvp(seed, f.x, f.y));
-  assert(fs.length > 20 && !fs.some((f) => f.k === F.FEAT.RUIN), 'des curiosités naturelles, aucune ruine : ' + fs.length);
+  assert(fs.length > 20 && !fs.some((f) => f.k === F.FEAT.RUIN || f.k === F.FEAT.STONES), 'des curiosités naturelles, ni ruine ni cercle de colonnes : ' + fs.length);
   assert(fs.every((f) => F.featProps(f, []).every((q) => q.k !== 'boat_row' && q.k !== 'shrine_z1')), 'ni barque ni oratoire : personne n\'a vécu là');
   assert(F.featsIn(seed, -300, -300, 300, 300).some((f) => f.k === F.FEAT.RUIN), 'les ruines restent sur l\'île PvE');
   assert(![...M.settlement.SETTLEMENTS, ...M.settle_sites.SITES, ...M.data_world.LOCATIONS].some((t) => I.onPvp(seed, t.x, t.y)), 'aucun bourg, aucun lieu-dit sur l\'île PvP');
   const stat = (v) => { let s = 1; while (V(s, 5) !== v) s++; // première graine qui tire cette variante de la Frontière
-    const g = G.createChunkCache(s, 64), a = {}, n = new Array(16).fill(0); let land = 0, dead = 0, trees = 0;
+    const g = G.createChunkCache(s, 64), a = {}, n = new Array(16).fill(0); let land = 0, dead = 0, trees = 0, hole = 0, wide = 0;
     for (let k = 0; k < 96; k++) for (let r = 390; r < 480; r += 4) {
       const an = k * Math.PI / 48, x = Math.round(Math.cos(an) * r), y = Math.round(Math.sin(an) * r); B.sampleBiome(s, x, y, a); if (a.z !== 5 || a.pv || a.sea || a.e < 0.2 || a.rv) continue;
-      land++; n[G.getCell(g, x, y) & 15]++; for (let h = 0.05; h < 1; h += 0.1) { trees++; dead += B.treeSpecies(a, h) === 2 ? 1 : 0; }
+      land++; const f = G.getCell(g, x, y) & 15; n[f]++; if (f !== 7) { hole++; wide += (G.getCell(g, x + 1, y) & 15) !== 7; } for (let h = 0.05; h < 1; h += 0.1) { trees++; dead += B.treeSpecies(a, h) === 2 ? 1 : 0; }
     }
-    return { ash: n[1] / land, rock: (n[3] + n[6]) / land, snow: n[7] / land, dead: dead / trees, land }; };
+    return { ash: n[1] / land, rock: (n[3] + n[6]) / land, snow: n[7] / land, grass: n[0] / land, wide: wide / hole, dead: dead / trees, land }; };
   const cal = stat(0), ice = stat(1), ful = stat(2);
   assert(cal.land > 300 && cal.ash + cal.rock > 0.8 && cal.rock > ful.rock + 0.08 && cal.snow < 0.02 && cal.dead > 0.8, 'Caldeira Volcanique : cendre et roche ' + JSON.stringify(cal));
-  assert(ice.land > 300 && ice.snow > 0.4 && ice.snow > ful.snow + 0.25 && ice.dead < 0.3 && ice.ash < ful.ash, 'Pics Glaciaires : neige ' + JSON.stringify(ice));
+  assert(ice.land > 300 && ice.snow > 0.4 && ice.snow > ful.snow + 0.25 && ice.dead < 0.3 && ice.ash < ful.ash, 'Pics Glaciaires : neige ' + JSON.stringify(ice)); assert(ice.grass < 0.05 && ice.wide > 0.7, 'des nappes de neige trouées de dalles, pas un damier de cases vertes ' + JSON.stringify(ice));
   assert(ful.land > 300 && ful.dead > 0.6 && ful.ash > 0.3 && ful.snow < 0.3, 'Terres Foudroyées : cendre et bois morts, comme avant ' + JSON.stringify(ful));
+});
+
+await test('Zones : des pics, pas des plateaux rabotés au plafond du relief ; chaque anneau de l\'île PvP a son pays', () => {
+  const L = M.land, V = M.zone_canon.variantOf, I = M.isles, a = {}, B = L.LAND;
+  // terres d'une zone : part coupée net à l'élévation 1 (un seul plateau, à la même hauteur au centimètre), élévation moyenne
+  const peaks = (seed, cx, cy, R, pv, z) => { let n = 0, top = 0, up = 0; for (let y = cy - R; y <= cy + R; y += 6) for (let x = cx - R; x <= cx + R; x += 6) { const zr = L.zoneRaw(seed, x, y); if (zr >= 5 || L.zoneRaw.pvp(seed, x, y) !== pv || (pv ? I.ringOf(zr) : Math.round(zr)) !== z) continue; const e = L.elev.at(seed, x, y).e; n++; top += e >= 1; up += e; } return { n, top: top / n, up: up / n }; };
+  const Z5 = [0, 1, 2].map((v) => { const r = []; for (let s = 1; r.length < 3; s++) if (V(s, 5) === v) r.push(peaks(s, 0, 0, 480, 0, 5)); return { n: r[0].n, top: r.reduce((q, k) => q + k.top, 0) / 3, up: r.reduce((q, k) => q + k.up, 0) / 3 }; }); // Caldeira, Pics Glaciaires, Terres Foudroyées
+  assert(Z5.every((q) => q.n > 2000 && q.top < 0.16), 'sommets de la Frontière coupés à plat : ' + JSON.stringify(Z5)); assert(Z5[1].up > Math.max(Z5[0].up, Z5[2].up) + 0.05, 'Pics Glaciaires : le pays le plus haut ' + JSON.stringify(Z5));
+  for (const seed of [7, 4242, 123]) {
+    const p = I.pvpOf(seed), Q = Array.from({ length: 6 }, () => ({ n: 0, e: 0, e2: 0, m: 0, ca: 0, water: 0, marsh: 0, wood: 0, open: 0, rock: 0 }));
+    for (let y = p.cy - 370; y <= p.cy + 370; y += 7) for (let x = p.cx - 370; x <= p.cx + 370; x += 7) { L.landAt(seed, x, y, a); if (!a.pv || a.sea) continue; const q = Q[a.z]; q.n++; q.e += a.e; q.e2 += a.e * a.e; q.m += a.m; q.ca += a.ca; q[a.e < 0.2 || a.rv ? 'water' : a.b === B.MARSH || a.b === B.BOG ? 'marsh' : a.b === B.PINEWOOD || a.b === B.DEEPWOOD || a.b === B.BIRCH ? 'wood' : a.b === B.HIGHLAND || a.b === B.ALPINE ? 'rock' : 'open']++; }
+    for (const q of Q) for (const k in q) if (k !== 'n') q[k] /= q.n; const [, z1, z2, z3, z4, z5] = Q, say = 'graine ' + seed + ' ' + JSON.stringify(Q.slice(1).map((q) => Object.fromEntries(Object.entries(q).map(([k, v]) => [k, +v.toFixed(2)]))));
+    assert(z1.e < Math.min(z2.e, z3.e, z4.e, z5.e) - 0.05 && z1.m > z2.m + 0.25 && z1.water + z1.marsh > 0.25, 'Z1 PvP : rivage bas et humide, ' + say);
+    assert(z2.open > 0.6 && z3.wood > 0.45 && z3.wood > z2.wood * 5, 'Z2 PvP : lande ; Z3 PvP : bois profond, ' + say);
+    assert(z4.rock > 0.35 && z4.e > Math.max(z1.e, z2.e, z3.e) + 0.1 && peaks(seed, p.cx, p.cy, 370, 1, 4).top < 0.16, 'Z4 PvP : chaos et crêtes, pas une table, ' + say);
+    assert(z5.e > Math.max(z1.e, z2.e, z3.e) + 0.04 && Math.sqrt(z5.e2 - z5.e * z5.e) < 0.09 && z5.water < 0.03 && z5.ca > 0.6 && z5.wood < 0.1, 'Z5 PvP : plateau relevé, plat, sec, en cendre, ' + say);
+  }
 });
 
 await test('Zones : même graine, même monde ; les caches par graine restent justes quand la graine change', () => {

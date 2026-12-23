@@ -3,6 +3,7 @@
 // des retouches aux formules de land.js : k… multiplie (neutre : 1), a… ajoute (neutre : 0), c… habille le sol de la zone.
 //   kh ah  hautes terres (socle relevé, crêtes)   kl al  basses terres (sol affaissé)   kf af  pays de forêt   km am  pays de marais
 //   kr  hauteur des crêtes   ae  socle   ap av  aplani (0..1) vers le niveau 0,5 + av   kc  creusement des rivières (gorges)
+//   so  sommets arrondis (0..1, land.elev) : de hautes crêtes se tassent en pics au lieu d'être rabotées à plat au plafond du relief
 //   kn an  pluie, humidité   kt at  froid qui monte avec la zone, température   ca cendre  cr roche nue  cs neige (-1 : aucune)  cd bois morts
 // La combinaison « historique » (Vallée Fluviale, Forêt de Pins, Marais Brumeux, Mines Effondrées, Terres Foudroyées) est le pays
 // d'avant les variantes : son profil est neutre, land.js y rend ses valeurs d'origine au bit près. SALT est choisi pour que les deux
@@ -14,7 +15,7 @@ export const SUB_NAME = Object.freeze(['', 'Farm', 'Troc', 'Loot', 'Mobs']);
 export const ZSTATE = Object.freeze({ WILD: 0, HELD: 1, CORRUPT: 2, PEACE: 3 });
 export const ZSTATE_NAME = Object.freeze(['Sauvage', 'Occupé', 'Corrompu', 'Pacifié']);
 
-const N0 = { kh: 1, ah: 0, kl: 1, al: 0, kf: 1, af: 0, km: 1, am: 0, kr: 1, ae: 0, ap: 0, av: 0, kc: 1, kn: 1, an: 0, kt: 1, at: 0, ca: 0, cr: 0, cs: 0, cd: 0 };
+const N0 = { kh: 1, ah: 0, kl: 1, al: 0, kf: 1, af: 0, km: 1, am: 0, kr: 1, ae: 0, ap: 0, av: 0, so: 0, kc: 1, kn: 1, an: 0, kt: 1, at: 0, ca: 0, cr: 0, cs: 0, cd: 0 };
 const P = (o) => Object.freeze({ ...N0, ...o }), fz = Object.freeze;
 const V = (key, name, style, o) => fz({ key, name, style, P: P(o) });
 const Z = (z, key, name, res, threats, vars) => fz({ z, key, name, res: fz(res), threats: fz(threats), vars: fz(vars) });
@@ -37,7 +38,7 @@ export const ZONES = fz([
     V('crypts', 'Catacombes Royales', 'crypt', { kh: 0.55, kr: 0.6, ap: 0.4, av: -0.06, an: -0.08 })]),
   Z(5, 'frontiere', 'Frontière Maudite', ['basalt', 'starsteel'], ['master', 'alpha', 'dragon'], [ // basalte, légendaire ; Maîtres cachés, Alphas, Dragon ; accès au Pont PvP
     V('caldera', 'Caldeira Volcanique', 'basalt', { at: 0.22, an: -0.16, kr: 1.3, ap: 0.2, av: 0.05, ca: 0.62, cr: 0.28, cs: -1, cd: 0.92 }),
-    V('glacier', 'Pics Glaciaires', 'ice', { at: -0.2, an: 0.06, kr: 1.9, ae: 0.07, cs: 0.8, cd: 0.12 }),
+    V('glacier', 'Pics Glaciaires', 'ice', { at: -0.2, an: 0.06, kr: 1.9, ae: 0.07, so: 1, cs: 0.8, cd: 0.12 }),
     V('blasted', 'Terres Foudroyées', 'scorched', { ca: 0.6, cd: 0.82 })])
 ]);
 // Île PvP : 5 anneaux fixes, sans formule de zone (seuls les ajouts comptent). Z1 au rivage … Z5 au centre.
@@ -46,7 +47,7 @@ const RINGS = fz([
   RG(1, 'mistshore', 'Rivage des Brumes', { al: 0.45, am: 0.8, an: 0.06, at: -0.03, kr: 0.5 }), // rivage bas, humide, brumeux : la sortie du pont
   RG(2, 'heath', 'Lande Rase', { an: -0.22, kn: 0.8, ae: 0.03, kr: 0.8 }),
   RG(3, 'deepwood', 'Bois Profond', { ae: 0.03, af: 1.4, an: 0.12, at: 0.06 }),
-  RG(4, 'crags', 'Chaos des Crêtes', { ah: 1, kr: 2.2, kc: 1.5, cr: 0.2 }),
+  RG(4, 'crags', 'Chaos des Crêtes', { ah: 1, kr: 2.2, so: 1, kc: 1.5, cr: 0.2 }),
   RG(5, 'ashplateau', 'Plateau des Cendres', { ap: 0.85, av: 0.18, an: -0.22, kn: 0.75, ca: 0.7, cd: 0.85 })]); // plateau central relevé et plat : la citadelle
 const PVP = [null, 5, 4, 3, 2, 1].map((z) => (z ? RINGS[z - 1].P : null)); // rangés par coordonnée de bord (1 centre … 5 rivage)
 
@@ -71,7 +72,7 @@ const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a)));
 // Profil de terrain à la coordonnée de bord zf (1 centre … 5,3 rivage) de l'île PvE de cette graine, ou de l'île PvP (pvp) :
 // les retouches des deux zones voisines mêlées en douceur autour de leur frontière (de 0,25 à 0,75 entre deux numéros), appliquées
 // aux formules d'origine. Écrit dans out : hi (hautes terres 0..1), low (basses terres), fo (forêt), ma (marais), tz (froid à
-// retirer à la température), kr, ae, ap, av, kc, kn, an, et l'habillage de la zone où l'on est (pas de mélange) : ca, cr, cs, cd.
+// retirer à la température), kr, ae, ap, av, so, kc, kn, an, et l'habillage de la zone où l'on est (pas de mélange) : ca, cr, cs, cd.
 export function profileAt(seed, zf, pvp, out = {}) {
   const z = zf > 5.49 ? 5.49 : zf < 1 ? 1 : zf, i = Math.floor(z), R = pvp ? PVP : (seed >>>= 0) === LS ? LR : drawn(seed).r;
   const A = R[i], B = R[i + 1] || A, w = A === B ? 0 : sm(i + 0.25, i + 0.75, z), C = R[Math.round(z)];
@@ -83,7 +84,7 @@ export function profileAt(seed, zf, pvp, out = {}) {
     out.ma = sm(2.4, 2.9, z) * (1 - sm(3.6, 4.0, z)) * (A.km + (B.km - A.km) * w) + am; // Z3 : pays des marais
     out.tz = (z - 1) * 0.05 * (A.kt + (B.kt - A.kt) * w) - at; // le froid monte en s'éloignant
   }
-  out.kr = A.kr + (B.kr - A.kr) * w; out.ae = A.ae + (B.ae - A.ae) * w; out.ap = A.ap + (B.ap - A.ap) * w; out.av = A.av + (B.av - A.av) * w;
+  out.kr = A.kr + (B.kr - A.kr) * w; out.ae = A.ae + (B.ae - A.ae) * w; out.ap = A.ap + (B.ap - A.ap) * w; out.av = A.av + (B.av - A.av) * w; out.so = A.so + (B.so - A.so) * w;
   out.kc = A.kc + (B.kc - A.kc) * w; out.kn = A.kn + (B.kn - A.kn) * w; out.an = A.an + (B.an - A.an) * w;
   out.ca = C.ca; out.cr = C.cr; out.cs = C.cs; out.cd = C.cd;
   return out;

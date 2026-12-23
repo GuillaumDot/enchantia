@@ -60,7 +60,7 @@ function genCell(seed, x, y) {
       const t = fc === FC.TREE ? 1 : treeChance(b) * TK[st], k = (hash2D(x, y, seed ^ 0x7f1) & 0xffff) / 65536; // près des hommes : pas d'arbre adulte, jeunes arbres au fourré
       if (k < t) { cover = 2; flags |= 1; }
       else if (cover === 0 && fc !== FC.ASH && k < t + (bi === BIOME.HEATH ? 0.14 : bi === BIOME.SHORE ? 0.2 : b.f * 0.12 + (b.w > 0.6 ? 0.1 : 0)) + BR[st] * (0.4 + b.m) + (st > 2 ? variantOf.brush(b) : 0)) cover = 1; // broussailles, roseaux ; ronces et fourrés là où l'on n'entretient plus
-      if (b.cs > 0 && cover !== 2 && !tc && u < b.cs) { surf = SURF.SNOW; cover = 0; } // neige des Pics Glaciaires : entre les arbres, jamais sur une route
+      if (b.cs > 0 && !tc) { if (cover === 2) surf = SURF.DIRT; else { surf = b.r > 0.68 - b.cs * 0.4 ? SURF.SNOW : SURF.ROCK; cover = 0; } } // Pics Glaciaires : nappes de neige trouées de dalles (bruit lissé, pas un damier de cases), terre gelée sous les arbres, jamais sur une route
     }
   }
   if (townSolid.walk(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, charrette… : ferme le passage là où son modèle le couvre (town_solid.js, foot.js)

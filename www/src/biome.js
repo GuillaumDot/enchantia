@@ -37,12 +37,12 @@ function clearingAt(x, y) { // 1 au coeur d'un lieu (village, taverne, camp…),
 // Zone 1..5 dans la numérotation de son île (land.zoneRaw : coordonnée de bord). Île PvE : la difficulté et le climat montent en
 // s'éloignant du centre ; île PvP : anneaux inversés, Z5 au centre, Z1 au rivage (isles.ringOf) ; au-delà de COAST, la mer.
 export function zoneAt(seed, x, y, cur = 0) { // cur : zone actuelle -> hystérésis (pas d'aller-retour sur une frontière)
-  seed >>>= 0; const zr = Math.min(5.49, zoneRaw(seed, x, y)), pv = zoneRaw.pvp(seed, x, y), zf = pv ? 6 - zr : zr;
+  seed >>>= 0; const zr = Math.min(5.49, zoneRaw(seed, x, y)), pv = zoneRaw.last(), zf = pv ? 6 - zr : zr;
   return cur >= 1 && cur <= 5 && Math.abs(zf - cur) < 0.7 ? cur : pv ? ringOf(zr) : Math.round(zf);
 }
 zoneAt.sea = (seed, x, y) => zoneRaw(seed >>> 0, x, y) > COAST + 0.12; // pleine mer (au large de la grève de l'une ou l'autre île)
 zoneAt.pvp = (seed, x, y) => zoneRaw.pvp(seed >>> 0, x, y) === 1; // la case est sur l'île PvP (ou dans ses eaux)
-zoneAt.tier = (seed, x, y) => zoneAt(seed, x, y) + (zoneAt.pvp(seed, x, y) ? 5 : 0); // palier de danger 1..10 : île PvE 1..5, île PvP 6..10
+zoneAt.tier = (seed, x, y) => zoneAt(seed, x, y) + (zoneRaw.last() ? 5 : 0); // palier de danger 1..10 : île PvE 1..5, île PvP 6..10
 
 // Échantillon complet d'une case (land.landAt) + clairière des lieux habités : e, m, t, s, w, rv, z, sea, f, c, r, b, st.
 export function sampleBiome(seed, x, y, out = {}) { return landAt(seed, x, y, out, clearingAt(x, y)); }

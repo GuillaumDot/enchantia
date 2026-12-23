@@ -18,6 +18,7 @@ const BY = { // curiosités possibles par biome (tirage uniforme) ; ruines : par
   [B.MARSH]: [F.STONES, F.GROVE], [B.HIGHLAND]: [F.CHAOS, F.DEN, F.STONES, F.CHAOS], [B.HEATH]: [F.STONES, F.BURN, F.POND, F.CHAOS],
   [B.BIRCH]: [F.GLADE, F.POND, F.GROVE, F.GLADE], [B.BOG]: [F.STONES], [B.ALPINE]: [F.CHAOS, F.DEN], [B.SHORE]: []
 };
+const WILD = Object.fromEntries(Object.entries(BY).map(([b, l]) => [b, l.filter((k) => k !== F.STONES)])); // île PvP : sept fûts de colonne en cercle sont l'œuvre d'hommes
 const S = {}, cache = new Map();
 let cseed = -1;
 
@@ -26,7 +27,7 @@ function make(seed, gx, gy) {
   if ((h & 0xff) > 168) return null; // ~2 mailles sur 3 portent une curiosité
   const x = gx * M + PAD + ((h >>> 8) % (M - PAD * 2)), y = gy * M + PAD + ((h >>> 14) % (M - PAD * 2));
   const b = sampleBiome(seed, x, y, S); if (b.c > 0 || b.rv || b.e < 0.21 || b.s > 0.7) return null; // ni lieu habité, ni eau, ni falaise
-  const list = BY[b.b] || [], ruin = !b.pv && ((h >>> 20) & 15) < b.z && b.b !== B.ALPINE; // île PvP : personne n'y a vécu, aucune ruine
+  const list = (b.pv ? WILD : BY)[b.b] || [], ruin = !b.pv && ((h >>> 20) & 15) < b.z && b.b !== B.ALPINE; // île PvP : personne n'y a vécu, ni ruine ni pierres dressées
   const k = ruin ? F.RUIN : list.length ? list[(h >>> 24) % list.length] : 0; if (!k) return null;
   const r = RAD[k] + ((h >>> 28) & 1);
   for (let dy = -r - 2; dy <= r + 2; dy++) for (let dx = -r - 2; dx <= r + 2; dx++) if (townCell(x + dx, y + dy)) return null; // jamais sur une route, un champ ou un sentier

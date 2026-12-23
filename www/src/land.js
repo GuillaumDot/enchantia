@@ -53,6 +53,7 @@ function isle(seed, x, y) {
 }
 export function zoneRaw(seed, x, y) { return isle(seed, x, y); }
 zoneRaw.pvp = (seed, x, y) => (isle(seed, x, y), PV); // 1 : la coordonnée rendue est celle de l'île PvP (sa terre et ses eaux)
+zoneRaw.last = () => PV; // l'île de la dernière coordonnée lue, sans la recalculer (biome.zoneAt)
 
 // Bruits de l'élévation qui ne dépendent que de la case (pas de la région) : gardés dans un petit cache à adresse directe. landAt lit
 // l'élévation de la case et de ses deux voisines (pente) : sans cache, chaque case calculait trois fois ses 14 octaves ; avec, une fois.
@@ -77,11 +78,14 @@ elev.reset = noiseAt.reset; // vide le cache (tests : le même relief, gardé ou
 // graine a tirée pour cette zone, ou de l'anneau PvP) est gardé tant que graine, coordonnée et île ne changent pas : landAt le lit
 // une fois pour la case et ses voisines. elev.at(seed, x, y, lo) : la même élévation, île et coordonnée cherchées ici.
 const E = { e: 0, rv: 0, bank: 0, rw: 0, lo: 0, hi: 0 }, P = { sd: -1, zf: 0, pv: 0 };
+// Sommets arrondis (profil so) : au-dessus de 0,6 la montée ralentit, sans cassure de pente, et n'atteint le plafond 1 qu'à 1,4. Sans cela
+// de hautes crêtes sont coupées net à 1 : 4 cases sur 10 des Pics Glaciaires formaient un seul plateau, à la même hauteur au centimètre.
+const round = (v, so) => { if (v <= 0.6) return v; const t = Math.min(1, (v - 0.6) / 0.8); return v + (0.6 + 0.4 * t * (2 - t) - v) * so; };
 export function elev(seed, x, y, zf, lo, pv = 0) {
   const o = noiseAt(seed >>> 0, x, y) * 6, wx = NV[o], wy = NV[o + 1], ridge = NV[o + 2];
   if (P.zf !== zf || P.sd !== seed || P.pv !== pv) { profileAt(seed, zf, pv, P); P.sd = seed; P.zf = zf; P.pv = pv; }
   const hi = P.hi, low = P.low, rk = ridge * ridge * (0.1 + hi * 0.3) * P.kr; // hautes terres relevées, basses terres affaissées, crêtes
-  let e = NV[o + 3] * 0.7 + rk + hi * 0.12 - low * 0.1 + 0.1 + P.ae; e += (0.5 + P.av - e) * P.ap; // socle de la variante, plateau aplani
+  let e = NV[o + 3] * 0.7 + rk + hi * 0.12 - low * 0.1 + 0.1 + P.ae; e += (0.5 + P.av - e) * P.ap; if (P.so > 0) e = round(e, P.so); // socle de la variante, plateau aplani, sommets
   // Rivières : lignes de niveau d'un bruit lent, larges en plaine, ruisseaux en montée, sources au pied des collines.
   const rn = NV[o + 4];
   const w = (0.008 + sm(0.56, 0.3, e) * 0.016) * (1 - sm(0.5, 0.56, e)), bank = 1 - sm(w, w * 5 + 0.02, rn);
@@ -89,7 +93,7 @@ export function elev(seed, x, y, zf, lo, pv = 0) {
   if (sea) e = e * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2; // grève puis mer profonde
   if (lo) { // relief.js : la même élévation sans ses petites ondulations (2 octaves sur 4) = grandes formes du pays
     if (NV[o + 5] !== NV[o + 5]) NV[o + 5] = fbm(wx, wy, 56, seed ^ 0x51, 2);
-    let m = (0.5 + (NV[o + 5] - 0.5) * 0.907) * 0.7 + rk + hi * 0.12 - low * 0.1 + 0.1 + P.ae; m += (0.5 + P.av - m) * P.ap; m -= cut;
+    let m = (0.5 + (NV[o + 5] - 0.5) * 0.907) * 0.7 + rk + hi * 0.12 - low * 0.1 + 0.1 + P.ae; m += (0.5 + P.av - m) * P.ap; if (P.so > 0) m = round(m, P.so); m -= cut;
     if (sea) m = m * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2;
     E.lo = cl(m); E.hi = hi;
   }
