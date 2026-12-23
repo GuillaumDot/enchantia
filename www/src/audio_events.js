@@ -69,7 +69,8 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
       }
       case 'scuffle': { const a = meshes.get(e.a + 1), d = meshes.get(e.d + 1); if (a && a.userData.beast) at('syn_bite', d, 0.8); else at('syn_swing', a, 0.6); break; }
       case 'miss': at('syn_swing', meshes.get(e.a + 1), 0.5); break;
-      case 'shove': at('syn_thud', meshes.get(e.d + 1), 0.9); break; // gestes du combat tactique (combat_env.js, combat_ai.js, fight_ai.js)
+      case 'shove': at('syn_thud', meshes.get(e.d + 1), 0.9); break;
+      case 'fray': if (e.k === 'hit') at('syn_thud', meshes.get(e.d + 1), 0.7, 1.2); break; // coup de poing d'une rixe (amity_fray.js) : le son de la bourrade, plus sec // gestes du combat tactique (combat_env.js, combat_ai.js, fight_ai.js)
       case 'throw': at('syn_swing', meshes.get(e.a + 1), 0.6, 1.3); at('syn_thud', meshes.get(e.d + 1), 0.5, 1.6); break;
       case 'guard': at('syn_equip_metal', m, 0.5); break;
       case 'stagger': at('syn_drop', m, 0.6); break;

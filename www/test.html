@@ -1286,6 +1286,20 @@ Object.assign(EXPORTS, {
   greet_peer: 'halfDay peerGreet',
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
+// >>> bourgs entre eux : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('amity', 'amity_trade', 'amity_pact', 'amity_rule', 'amity_envoy', 'amity_fray', 'amity_lines', 'amity_talk', 'amity_tick', 'amity_cause'); ALL.push('amity', 'amity_trade', 'amity_pact', 'amity_rule', 'amity_envoy', 'amity_fray', 'amity_lines', 'amity_talk', 'amity_tick', 'amity_cause');
+Object.assign(EXPORTS, {
+  amity: 'AMITY TIE_FR WHY pairOf townIds nearOf baseOf tiesOf tie rankOf warm driftDay pactOf banned charterOf tiesWith amityCheck',
+  amity_trade: 'TOLL tollOf dueOf ban bias dealt tradeDay',
+  amity_pact: 'PACT PACT_FR sign shut lift grant titheRate pactsDay',
+  amity_rule: 'RULE_TOWN wishOf mayorsMove answerOf settle crownRule',
+  amity_envoy: 'ENVOY missionOf missionFrom send envoyGoal route parley heard report close envoysStep',
+  amity_fray: 'FRAY meetFoe rise start stepFray frayNear breakUp',
+  amity_lines: 'WHY_FR townLine envoyLines jeer crossLine tiesLine boardLines AMITY_TOAST',
+  amity_talk: 'amityChoices amityChoose heardTowns',
+  amity_tick: 'installAmity stepAmity amityDay amityLine',
+  amity_cause: 'CAUSE temperKey clash aimOf grudgeDay' });
+// <<< bourgs entre eux
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -13507,6 +13521,110 @@ await test('Écoute : le héros ne saisit qu\'une conversation à la fois, celle
   const sf = await src('said_fx'), nb = await src('npc_barks'), sc = await src('sim_core'); assert(/stepListen\(s\)/.test(sc) && /lendEar\(s/.test(sf) && /caught\(b\.s/.test(nb), 'branché : simulation, regard, bulles');
 });
 // <<< tests écoute
+// >>> tests bourgs entre eux
+const isleOf = async (seed = 7) => { const SC = await import(SRC + 'sim_core.js'), s = createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); SC.installSim(s); M.amity.tiesOf(s); return s; };
+const coinsOf = (s) => { let c = 0; const N = {}; for (let i = 0; i < s.npcCount; i++) c += getNpc(s, i, N).copper; for (const k in s.w.eco.t) c += s.w.eco.t[k].c; for (const q of s.w.carts || []) c += q.c || 0; return c + ((s.w.rk && s.w.rk.c) || 0); };
+const setMood = (s, a, b, v) => { M.amity.tiesOf(s).r[M.amity.pairOf(a, b)] = v; };
+const idle = (s, id, hot = false) => { const N = {}; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = getNpc(s, i, N); if (e && e.town === id && i !== s.playerIdx && e.unit === undefined && e.cart === undefined && !e.guet && !e.follow && !/^(mayor|king|consort|prince|guard)$/.test(e.job || '') && n.bitFlags & FL.ALIVE && n.bitFlags & FL.CIVIL && !(n.bitFlags & (FL.PRISON | FL.HOSTILE)) && (n.ageLife & 7) >= 3 && !(hot && /^(gentle|dreamy|pious|jovial)$/.test(M.hero_traits.traitsOf(s, i).temper.k))) return i; } return -1; };
+await test('Bourgs entre eux : une vieille histoire, des causes, une entente bornée ; un crime ne fâche que quand la nouvelle arrive', async () => {
+  const A = M.amity, C = M.amity_cause, T = M.tidings, s = await isleOf(7), ids = A.townIds(), N = M.settlement.SETTLEMENTS.length, seen = new Set();
+  for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) { const p = A.pairOf(a, b); assert(p === A.pairOf(b, a) && A.pairOf.ends(p).join() === a + ',' + b, 'paire ' + [a, b, p]); seen.add(p); }
+  assert(seen.size === N * (N - 1) / 2 && A.tiesOf(s).r.length === seen.size, 'un indice par paire');
+  const pairs = ids.flatMap((a) => A.nearOf(a).filter((b) => b > a).map((b) => [a, b])); assert(pairs.length >= ids.length - 1 && ids.every((a) => A.nearOf(a).length && A.nearOf(a).every((b) => A.nearOf(b).includes(a))), 'chaque bourg a un voisin, et c\'est réciproque');
+  assert(pairs.every(([a, b]) => Math.abs(A.tie(s, a, b)) <= A.AMITY.base && A.tie(s, a, b) === A.baseOf(s, b, a)) && new Set(pairs.map(([a, b]) => A.tie(s, a, b))).size > 3, 'au départ : la vieille histoire, différente pour chacun');
+  const [a, b] = pairs[0]; setMood(s, a, b, 0); s.events.length = 0; A.warm(s, a, b, 25, A.WHY.pact); A.warm(s, b, a, 5, A.WHY.pact);
+  assert(A.tie(s, a, b) === 30 && s.events.filter((e) => e.t === 'ties').length === 1 && s.events[0].to === 1, 'on ne dit que le changement de rang'); assert(A.warm(s, a, b, 500) === 100 && A.warm(s, a, b, -900) === -100, 'bornée'); assert(A.warm(s, a, b, 500, 0, { max: 35 }) === 35 && A.warm(s, a, b, 1, 0, { max: 20 }) === 35, 'une cause plafonnée ne redescend pas l\'entente');
+  assert([-60, -45, -30, 0, 20, 45].map(A.rankOf).join() === '-2,-2,-1,0,1,2', 'rangs');
+  // le fond : commerce qui rapproche, maires qui s'opposent ; un pas tous les deux jours
+  const P = A.pairOf(a, b), v0 = C.aimOf(s, a, b)[0]; A.tiesOf(s).v[P] = 400; assert(C.aimOf(s, a, b)[0] - v0 === C.CAUSE.top || C.aimOf(s, a, b)[0] === 80, 'le commerce rapproche, jusqu\'à un plafond');
+  setMood(s, a, b, -30); s.day = 4; A.driftDay(s, C.aimOf); assert(A.tie(s, a, b) === -29, 'un pas vers le fond'); s.day = 5; A.driftDay(s, C.aimOf); assert(A.tie(s, a, b) === -29, 'pas tous les jours');
+  // un vol chez le voisin : rien tant que la nouvelle n'est pas arrivée
+  const vic = idle(s, a), H = M.settlement.SETTLEMENTS[b]; setMood(s, a, b, 0); s.day = 6; const t = T.birth(s, 'rob', { at: b, x: H.x, y: H.y, a: [vic, -1, 10] });
+  s.day = 7; assert(C.grudgeDay(s, 6) === 0 && A.tie(s, a, b) === 0, 'personne ne l\'a rapporté : personne n\'est fâché'); T.learn(s, t, a, 'walker'); assert(C.grudgeDay(s, 6) === 0, 'la journée n\'est pas finie');
+  s.day = 8; assert(C.grudgeDay(s, 7) === 1 && A.tie(s, a, b) < 0, 'arrivée hier : le bourg en veut à celui où c\'est arrivé'); const v1 = A.tie(s, a, b); s.day = 9; assert(C.grudgeDay(s, 8) === 0 && A.tie(s, a, b) === v1, 'une seule fois');
+  const thief = idle(s, b), t2 = T.birth(s, 'death', { at: a, x: 0, y: 0, a: [vic, 3, thief, a] }); s.day = 10; assert(t2 && C.grudgeDay(s, 9) === 1 && A.tie(s, a, b) === v1 + C.CAUSE.kill, 'tué par un des leurs : bien pire'); assert(A.amityCheck(s) === '', A.amityCheck(s));
+});
+await test('Bourgs entre eux : octroi pris au roulier et rendu au bourg, franchise sous pacte, portes fermées qu\'on contourne, registre des échanges', async () => {
+  const A = M.amity, TR = M.amity_trade, PC = M.amity_pact, CV = M.caravan, s = await isleOf(7), [a, b] = A.townIds().flatMap((x) => A.nearOf(x).map((y) => [x, y]))[0], Ta = M.settlement.SETTLEMENTS[a], Tb = M.settlement.SETTLEMENTS[b];
+  assert(CV.stepCarts.ban === TR.ban && CV.stepCarts.dealt === TR.dealt && CV.stepCarts.bias === TR.bias, 'branché sur les attelages'); A.tiesOf(s).p = [];
+  const c = { id: 900, own: a, c: 200, g: {}, x: Tb.x, y: Tb.y }, eco = s.w.eco.t[b]; s.wt.amb = { d: s.day, t: { [b]: 2, [a]: 2 } }; setMood(s, a, b, 0); setNpc(s, s.playerIdx, { gridX: Tb.x, gridY: Tb.y }); s.events.length = 0;
+  const c0 = eco.c; TR.dealt(s, c, Tb, Ta, 100, 100); assert(c.c === 190 && eco.c === c0 + 10, 'octroi lourd : 5 % de la valeur, de la bourse à la caisse ' + [c.c, eco.c - c0]); const e = s.events.find((x) => x.t === 'toll'); assert(e && e.c === 10 && e.town === b && e.from === a && M.amity_lines.AMITY_TOAST.toll(s, e).includes('10'), 'le héros le voit');
+  c.c = TR.TOLL.keep + 1; TR.dealt(s, c, Tb, Ta, 100, 100); assert(c.c === TR.TOLL.keep, 'on lui laisse de quoi rouler'); TR.dealt(s, c, Tb, Ta, 100, 100); assert(c.c === TR.TOLL.keep, 'jamais au-dessous'); assert(TR.dueOf(s, b, b) === 0, 'rien chez soi');
+  setMood(s, a, b, -30); s.wt.amb.t[b] = 0; assert(TR.dueOf(s, a, b) === 1, 'en froid : on paie'); PC.sign(s, a, b, PC.PACT.trade); assert(TR.dueOf(s, a, b) === 0 && TR.bias(s, c, Ta, Tb) > 1, 'pacte de commerce : franc, et l\'on charge d\'abord pour lui'); A.tiesOf(s).p = [];
+  s.day++; A.tiesOf(s).v = {}; TR.tradeDay(s); const P = A.pairOf(a, b); assert(A.tiesOf(s).v[P] > 0 && !Object.keys(s.wt.amv).length, 'le registre du jour est versé'); for (let k = 0; k < 60; k++) TR.tradeDay(s); assert(A.tiesOf(s).v[P] === undefined, 'et s\'oublie');
+  // portes fermées : ceux de a ne troquent plus chez b, ni b chez a
+  setMood(s, a, b, -60); assert(PC.shut(s, a, b) && !PC.shut(s, b, a), 'une fois suffit'); assert(TR.ban(s, c, Tb, Ta) && TR.ban(s, { own: b }, Ta, null) && !TR.ban(s, { own: b }, Tb, null), 'des deux côtés, jamais chez soi');
+  assert(M.unrest.grievances.feud(s, a) > 0 && M.unrest.GRIEF_FR.feud, 'le bourg s\'en plaint'); assert(PC.sign(s, a, b, PC.PACT.truce) && !A.banned(s, a, b) && !PC.shut(s, a, b), 'la trêve rouvre les portes, et on ne les referme pas');
+  // un mois d'attelages réels : aucune pièce créée ni perdue par l'octroi
+  const S2 = await isleOf(7), k0 = coinsOf(S2); let tl = 0; const d0 = TR.dealt; CV.stepCarts.dealt = (...q) => { const x = coinsOf(S2), r = d0(...q); if (Math.abs(coinsOf(S2) - x) > 0.01) throw new Error('octroi : pièces créées'); tl++; return r; };
+  try { for (let m = 0; m < 1440 * 3; m++) { S2.minute = (S2.minute + 1) % 1440; if (!S2.minute) S2.day++; CV.stepCarts(S2); } } finally { CV.stepCarts.dealt = TR.dealt; } assert(tl > 10 && k0 > 0 && Object.keys(S2.wt.amv).length > 3, 'les attelages commercent entre bourgs : ' + tl);
+});
+await test('Bourgs entre eux : le maire ferme ses portes, demande la paix, propose un pacte ; le roi tranche ce qui est venu à sa cour, et accorde sa charte', async () => {
+  const A = M.amity, RU = M.amity_rule, PC = M.amity_pact, C = M.amity_cause, s = await isleOf(7), ids = A.townIds(), [a, b] = ids.flatMap((x) => A.nearOf(x).filter((y) => x && y).map((y) => [x, y]))[0];
+  const calm = () => { for (const x of ids) for (const y of ids) if (x !== y) setMood(s, x, y, 0); Object.assign(A.tiesOf(s), { p: [], x: [], v: {}, m: [] }); for (const x of ids) s.w.eco.t[x].want = 0; };
+  calm(); assert(ids.every((x) => RU.wishOf(s, x) === null), 'tout va bien : personne ne bouge'); const T0 = C.temperKey(s, a);
+  for (const [v, want] of [[-70, /shut|envoy/], [25, /envoy/], [50, /envoy/]]) { calm(); setMood(s, a, b, v); if (v === 25) { assert(RU.wishOf(s, a) === null, 'pas de pacte sans commerce'); A.tiesOf(s).v[A.pairOf(a, b)] = 30; } const w = RU.wishOf(s, a); assert(w && w.to === b && want.test(w.k), T0 + ' ' + v + ' : ' + JSON.stringify(w)); if (v > 0) assert(w.kind === (v >= 45 ? 2 : 1), 'commerce entre gens en bons termes, entraide entre amis'); }
+  calm(); setMood(s, a, b, -70); PC.shut(s, a, b); const w1 = RU.wishOf(s, a); assert(!w1 || w1.k !== 'envoy', 'qui vient de fermer ses portes ne demande pas la paix le lendemain'); s.day += RU.RULE_TOWN.hold; assert(RU.wishOf(s, a).k === 'open', 'les portes ne restent pas fermées toujours'); PC.lift(s, a, b);
+  calm(); setMood(s, a, b, -60); const v0 = A.tie(s, a, b); assert(RU.settle(s, a, b, 4, false) === null && A.tie(s, a, b) < v0, 'éconduit : c\'est pire'); const t = RU.settle(s, a, b, 4, true, { gift: 12 }); assert(t[2] === PC.PACT.truce && A.tie(s, a, b) > v0, 'la paix se signe, et réchauffe');
+  assert(!RU.answerOf(s, a, b, 2) && (setMood(s, a, b, 40), RU.answerOf(s, a, b, 2)), 'l\'entraide se jure entre amis');
+  // le roi
+  calm(); const R = s.w.rk, held = {}; for (const x of ids) held[x] = 1; R.cn = s.day; setMood(s, a, b, -70); assert(A.tie(s, a, b) === -70); let r = RU.crownRule(s, R, { held }); assert(!r || r.k !== 'peace', 'une querelle dont la cour ne sait rien n\'est pas tranchée'); A.tiesOf(s).c = undefined;
+  PC.shut(s, a, b); const nw = M.tidings.tidOf(s).L.find((x) => x.k === 'ban' && x.a[0] === a && !x.a[2] && x.d === s.day); M.tidings.learn(s, nw, M.crown.CROWN.seat, 'carter'); const sum0 = R.c + s.w.eco.t[a].c + s.w.eco.t[b].c; r = RU.crownRule(s, R, { held });
+  assert(r && r.k === 'peace' && !A.banned(s, a, b) && A.pactOf(s, a, b)[2] === 3 && A.tie(s, a, b) > -78, 'la nouvelle arrivée, le roi impose la trêve : ' + JSON.stringify(r)); assert(Math.abs(R.c + s.w.eco.t[a].c + s.w.eco.t[b].c - sum0) < 0.01, 'une amende change de caisse, elle ne crée rien');
+  assert(M.realm_news.NEWS_SAY.peace && R.log.some((l) => l[1] === 'peace'), 'la chronique l\'a noté'); R.cn = s.day - 1; assert(RU.crownRule(s, R, { held }) === null, 'hors conseil, le roi ne fait rien');
+  R.cn = s.day; calm(); R.ur = R.ur || {}; for (const x of ids) (R.ur[x] || (R.ur[x] = [0, 0, 0, -1, 0, 0]))[0] = x === a ? 80 : 0; s.w.eco.t[a].c = 9000; const cr = RU.crownRule(s, R, { held }); assert(cr && cr.k === 'charter' && cr.town === a && A.charterOf(s, a), 'la charte va au bourg qui gronde ou au plus riche : ' + JSON.stringify([a, cr, M.crown_rule.temperOf(s, R), (R.ur || {})[a]])); assert(M.amity_trade.dueOf(s, a, b) === 0, 'sa charte le rend franc d\'octroi'); assert(M.crown.levyTithe.rate(s, a) === (cr.kind === 1 ? 0.5 : 1), 'franchise : la moitié de la dîme');
+  assert(A.amityCheck(s) === '', A.amityCheck(s));
+});
+await test('Bourgs entre eux : l\'émissaire est un vrai habitant ; il va par la route, parle au maire, revient ; le héros peut porter le message', async () => {
+  const A = M.amity, NB = M.npc_bonds || await import(SRC + 'npc_bonds.js'), EN = M.amity_envoy, TK = M.amity_tick, SC = await import(SRC + 'sim_core.js'), s = await isleOf(7), ids = A.townIds(), S = M.settlement.SETTLEMENTS, N = {};
+  const [a, b] = ids.flatMap((x) => A.nearOf(x).map((y) => [x, y])).filter(([x, y]) => x && y).sort((p, q) => Math.hypot(S[p[0]].x - S[p[1]].x, S[p[0]].y - S[p[1]].y) - Math.hypot(S[q[0]].x - S[q[1]].x, S[q[0]].y - S[q[1]].y))[0];
+  for (const x of ids) for (const y of ids) if (x !== y) setMood(s, x, y, 0); setMood(s, a, b, 25); const k0 = coinsOf(s), v = EN.send(s, a, b, 1); assert(v && EN.missionOf(s, v[0]) === v && EN.missionFrom(s, a) === v && !EN.send(s, a, b, 1), 'un seul émissaire à la fois par bourg'); assert(Math.abs(coinsOf(s) - k0) < 0.01, 'son viatique sort de la caisse'); assert(s.ext[v[0]].town === a && !/mayor|guard|king/.test(s.ext[v[0]].job || ''), 'un habitant du bourg');
+  s.minute = 480; const h = s.playerIdx; setNpc(s, h, { gridX: 900, gridY: 900 }); let heardAt = 0, back = 0, far = 0; const g0 = M.mind_goals.chooseGoal.more.includes(EN.envoyGoal); assert(g0, 'un but du cerveau commun');
+  for (let t = 0; t < 14400 * 2 && !back; t++) { SC.simTick(s); if (t % 600 === 0) setNpc(s, h, { hunger: 40, thirst: 40, fatigue: 10, hp: 90 }); if (t % 100 === 0) { const n = getNpc(s, v[0], N), d = Math.hypot(M.fold.realX(n.gridX) - S[a].x, n.gridY - S[a].y); far = Math.max(far, d); } for (const e of M.state.drainSimEvents(s)) if (e.t === 'envoy' && e.from === a) { if (e.k === 'heard') heardAt = t; if (e.k === 'back') back = t; } }
+  assert(heardAt && back > heardAt, 'aller, entretien, retour : ' + [heardAt, back, Math.round(far)]); assert(A.pactOf(s, a, b) && A.pactOf(s, a, b)[2] === 1, 'le pacte est signé'); assert(!EN.missionOf(s, v[0]), 'mission close');
+  // l'émissaire meurt en route : l'entente s'en ressent
+  A.tiesOf(s).p = []; const w = EN.send(s, a, b, 1), t0 = A.tie(s, a, b); assert(w, 'un autre part'); setNpc(s, w[0], { bitFlags: getNpc(s, w[0], N).bitFlags & ~FL.ALIVE, hp: 0 }); TK.stepAmity(s, 1); assert(!A.tiesOf(s).m.length && A.tie(s, a, b) === t0 + EN.ENVOY.lost, 'mort en chemin : on se demande qui l\'a tué');
+  // le héros porte le message, avec un présent
+  const IR = M.interact_realm, ma = M.mayor.mayorOf(s, a), mb = M.mayor.mayorOf(s, b); setMood(s, a, b, 25); A.tiesOf(s).v[A.pairOf(a, b)] = 60; s.w.eco.t[a].c = 500; const at = (i) => { const n = getNpc(s, i, N); setNpc(s, h, { gridX: n.gridX, gridY: n.gridY }); }; at(ma);
+  assert(IR.realmChoices(s, ma).some((c) => c.k === 'r_envoy'), 'le maire a un message'); const r1 = IR.realmChoose(s, ma, 'r_envoy'); assert(/maire/.test(r1.text) && EN.missionOf(s, h), r1.text); assert(IR.realmChoices(s, mb).some((c) => c.k === 'r_parley') && !IR.realmChoices(s, ma).some((c) => c.k === 'r_report'), 'l\'autre maire l\'attend');
+  at(mb); IR.realmChoose(s, mb, 'r_parley'); assert(EN.missionOf(s, h)[6] === 1 && A.pactOf(s, a, b), 'le pacte est signé par le héros'); at(ma); const c0 = getNpc(s, h, N).copper; IR.realmChoose(s, ma, 'r_report'); assert(getNpc(s, h, N).copper === c0 + EN.ENVOY.pay && !EN.missionOf(s, h), 'il touche son gage');
+  // il garde le présent et ne revient pas : c'est un vol, et le maire ne lui confie plus rien
+  A.tiesOf(s).p = []; setMood(s, a, b, -30); const q = EN.send(s, a, b, 4, h); assert(q && q[7] > 0, 'un présent de paix'); s.day += EN.ENVOY.days + 1; s.events.length = 0; TK.stepAmity(s, 1); assert(!EN.missionOf(s, h) && s.events.some((e) => e.t === 'deed' && e.kind === 'theft'), 'parole trahie : un vol'); assert(NB.opinionOf(s, ma) <= -10 && !IR.realmChoices(s, ma).some((c) => c.k === 'r_envoy'), 'le maire s\'en souvient');
+});
+await test('Bourgs entre eux : la rixe se joue aux poings sous les yeux du héros, sans mort ; le garde sépare, le héros s\'interpose ; au loin elle se règle seule', async () => {
+  const A = M.amity, NB = M.npc_bonds || await import(SRC + 'npc_bonds.js'), F = M.amity_fray, s = await isleOf(7), S = M.settlement.SETTLEMENTS, N = {}, [a, b] = A.townIds().flatMap((x) => A.nearOf(x).map((y) => [x, y])).filter(([x, y]) => x && y)[0], p = idle(s, a, true), q = idle(s, b, true), h = s.playerIdx;
+  const spot = (() => { for (let r = 60; r < 200; r++) for (let k = 0; k < 16; k++) { const x = Math.round(S[a].x + Math.cos(k * 0.39) * r), y = Math.round(S[a].y + Math.sin(k * 0.39) * r); let ok = M.repute.placeAt(x, y) < 0; for (let u = -4; u <= 4 && ok; u++) for (let v = -4; v <= 4 && ok; v++) if (s.blocked(x + u, y + v)) ok = false; if (ok) return [x, y]; } return null; })(); assert(spot, 'un pré libre');
+  const put = (dx) => { for (const [i, x] of [[p, spot[0]], [q, spot[0] + 1]]) { const n = getNpc(s, i, N); setNpc(s, i, { gridX: x, gridY: spot[1], hp: n.maxHp, bitFlags: n.bitFlags & ~(FL.ASLEEP | FL.PRISON) }); delete s.ext[i].ko; } setNpc(s, h, { gridX: spot[0] + dx, gridY: spot[1] + 2, hunger: 10, thirst: 10 }); s.react = {}; s.wt.fry = undefined; s.events.length = 0; };
+  setMood(s, a, b, 0); put(0); assert(!F.start(s, p, q, 3, true), 'sans querelle entre les bourgs, pas de rixe'); setMood(s, a, b, -50); const v0 = A.tie(s, a, b), f = F.start(s, p, q, 3, true); assert(f && s.react[p].act === 'fray' && s.events.some((e) => e.t === 'fray' && e.k === 'start'), 'elle éclate'); assert(!F.start(s, p, q, 3), 'une à la fois');
+  let hits = 0, end = null; for (let t = 0; t < 600 && !end; t++) { s.tick++; F.stepFray(s); for (const e of s.events) { if (e.t === 'fray' && e.k === 'hit') hits++; if (e.t === 'fray' && e.k === 'end') end = e; assert(e.t !== 'death' && e.t !== 'hit', 'ni arme ni mort'); } s.events.length = 0; }
+  assert(end && hits >= 3 && end.win >= 0 && hits <= F.FRAY.max, 'des coups, un vainqueur : ' + JSON.stringify([hits, end])); for (const i of [p, q]) { const n = getNpc(s, i, N); assert(n.bitFlags & FL.ALIVE && n.hp >= n.maxHp * F.FRAY.floor - 1, 'vivants, jamais au-dessous du plancher'); } assert(A.tie(s, a, b) < v0 && !s.react[p] && !s.react[q], 'les bourgs s\'en veulent, eux s\'en vont'); assert(M.tidings.tidOf(s).L.some((t) => t.k === 'fray' && M.amity_lines.townLine(s, t, -1).includes('battu')), 'on en parlera');
+  // le héros s'interpose (bouton du contexte)
+  put(0); setNpc(s, h, { level: 40 }); F.start(s, p, q, 3, true); const it = F.frayNear(s, getNpc(s, h, {})); assert(it && it.kind === 'fray' && M.act_rank.tierOf(it) === M.act_rank.PRIO.halt, 'à portée de bras : S\'interposer'); const o0 = NB.opinionOf(s, p), r = F.breakUp(s, it); assert(r.ok && !s.wt.fry.L.length && NB.opinionOf(s, p) > o0 && s.events.some((e) => e.t === 'fray' && e.k === 'end' && e.win === -1), 'séparés, personne n\'a gagné'); assert(!F.frayNear(s, getNpc(s, h, {})), 'plus rien à séparer');
+  put(0); setNpc(s, h, { level: 1 }); for (const i of [p, q]) setNpc(s, i, { level: 9 }); F.start(s, p, q, 3, true); const i2 = F.frayNear(s, getNpc(s, h, {})), r2 = F.breakUp(s, i2); assert(!r2.ok && s.events.some((e) => e.t === 'shove' && e.d === h) && F.breakUp(s, i2).ok, 'plus forts que lui : une bourrade d\'abord');
+  // au loin : un seul appel, un bleu
+  put(200); s.wt.fry = undefined; const fr = F.start(s, p, q, 3, true); assert(fr && !fr.seen && s.events.some((e) => e.t === 'fray' && e.k === 'end' && e.far) && !s.wt.fry.L.length, 'au loin, réglée d\'un coup');
+  // les croisements : jamais entre amis, bornées par jour
+  put(200); s.wt.fry = undefined; let n = 0; for (let k = 0; k < 400; k++) { for (const i of [p, q]) setNpc(s, i, { hp: getNpc(s, i, N).maxHp }); n += F.meetFoe(s, p, q, (k * 7919 << 12) >>> 0); } assert(n === 1, 'les mêmes bourgs ne se battent pas deux fois le même jour : ' + n); setMood(s, a, b, 10); s.wt.fry = undefined; for (let k = 0; k < 400; k++) assert(!F.meetFoe(s, p, q, (k * 7919 << 12) >>> 0), 'pas entre gens qui s\'entendent');
+  const G = await src('gest_events'), L = await src('life_fx'), W = await src('wound_life'), U = await src('npc_routine'), gp = await src('gameplay'); assert(/case 'fray'/.test(G) && /'fray'\]/.test(G) && /'fray'/.test(L) && /case 'fray'/.test(W) && /act === 'fray'/.test(U) && /breakUp\(s, it\)/.test(gp), 'corps, sons, bleus, routine et bouton branchés');
+  const gs = (e) => M.gest_events.simGestures(Object.assign({ t: 'fray', a: p, b: q, d: q, by: p, win: p, lose: q }, e), s); assert(gs({ k: 'start' }).length === 2 && gs({ k: 'hit', n: 1, dmg: 3 }).length === 3 && gs({ k: 'part' })[0].c === 'halt' && gs({ k: 'end' }).length === 1, 'chacun son geste');
+});
+await test('Bourgs entre eux : le maire, le roi, l\'habitant, le panneau et l\'onglet Royaume en parlent ; la nouvelle suit les gens', async () => {
+  const A = M.amity, PC = M.amity_pact, LN = M.amity_lines, IR = M.interact_realm, s = await isleOf(7), [a, b] = A.townIds().flatMap((x) => A.nearOf(x).map((y) => [x, y])).filter(([x, y]) => x && y)[0], h = s.playerIdx, N = {}, m = M.mayor.mayorOf(s, a), k = M.crown.kingOf(s), T = M.settlement.SETTLEMENTS[a];
+  const n0 = getNpc(s, m, N); setNpc(s, h, { gridX: n0.gridX, gridY: n0.gridY }); assert(IR.realmChoices(s, m).some((c) => c.k === 'r_towns' && c.fam === 'news'), 'le maire parle de ses voisins'); assert(IR.realmChoices(s, k).some((c) => c.k === 'r_peace' && c.fam === 'news'), 'le roi aussi');
+  setMood(s, a, b, -70); A.tiesOf(s).y[A.pairOf(a, b)] = A.WHY.fray; PC.shut(s, a, b); const nb = M.repute.placeName(b); assert(IR.realmChoose(s, m, 'r_towns').text.includes(nb), IR.realmChoose(s, m, 'r_towns').text);
+  const o = idle(s, a); assert(IR.realmChoices(s, o).some((c) => c.k === 'r_folk') && IR.realmChoose(s, o, 'r_folk').text.includes(nb), 'l\'habitant aussi : ' + IR.realmChoose(s, o, 'r_folk').text);
+  const hb = M.realm_news.heardBrief(s).filter((x) => x.kind === 'p'); assert(hb.length && hb[0].line.includes(nb), 'ce qu\'on lui a dit entre dans l\'onglet Royaume'); const UR = await src('ui_realm'), UB = await src('ui_board'), US = await src('ui_society'); assert(/\['Entre les bourgs', \['p'\]\]/.test(UR) && /d\.ti \|\| 'Par ordre du roi'/.test(UB) && /AMITY_TOAST\[e\.t\]/.test(US), 'écrans branchés');
+  const bd = M.boards.boardOf(s, a), av = bd.decrees.filter((d) => /^px:/.test(d.id)); assert(av.some((d) => d.line.includes(nb) && /maire/.test(d.ti) && /bourg/.test(d.seal)), 'cloué au panneau, au nom du maire'); assert(!M.boards.boardOf(s, b).decrees.some((d) => d.id === (av[0] || {}).id), 'chacun ses avis');
+  assert(M.tid_say.factLine(s, M.tidings.tidOf(s).L.find((t) => t.k === 'ban'), -1).includes('ferme ses portes'), 'la nouvelle se dit');
+  for (const v of [-60, -30, 0, 30, 60]) { setMood(s, a, b, v); const l = LN.crossLine(s, a, b, 5); assert(v === 0 ? l === null || true : l && l.line && l.reply, 'les passants ont leur mot : ' + v); if (l) assert(!/undefined|null/.test(l.line + l.reply), l.line); }
+  for (const w of ['open', 'back', 'won', 'yield', 'guard', 'crowd']) for (let q = 0; q < 6; q++) { const l = LN.jeer(s, w, a, b, q); assert(l && !/undefined|null/.test(l), w + ' : ' + l); }
+  // les annonces ne traversent pas l'île
+  const e = { t: 'ban', k: 'shut', a, b, town: a }; setNpc(s, h, { gridX: T.x, gridY: T.y }); assert(LN.AMITY_TOAST.ban(s, e).includes(nb), 'sur place, on l\'apprend'); setNpc(s, h, { gridX: T.x + 900, gridY: T.y }); assert(LN.AMITY_TOAST.ban(s, e) === '', 'au loin, il faut qu\'on vous le dise');
+  // une semaine de vie : l'état reste sain et léger, le jour ne compte qu'une fois
+  const D = A.tiesOf(s), R = s.w.rk; s.day = 20; const r1 = M.amity_tick.amityDay(s, R, { held: {} }); assert(r1 && M.amity_tick.amityDay(s, R, { held: {} }) === null, 'une fois par jour'); for (let d = 0; d < 60; d++) { s.day++; M.amity_tick.amityDay(s, R, { held: { [a]: 1, [b]: 1 } }); D.m = []; } assert(A.amityCheck(s) === '' && M.amity_tick.amityLine(s).includes('pactes'), A.amityCheck(s));
+  const sv = await import(SRC + 'save.js'); assert(JSON.stringify(D).length < A.AMITY.cap && sv, 'moins de 1,6 Ko');
+});
+// <<< tests bourgs entre eux
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

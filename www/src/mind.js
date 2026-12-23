@@ -121,7 +121,7 @@ export function driveNpc(s, i, n, r, act) {
 
 // L'étape en cours sur place : with (l'habitant à qui il a affaire, -1 sinon) et verb (ce qu'il fait), pour que son corps joue un client,
 // un bûcheron, un fidèle, et non son métier (gesture.richClip, duo_near.js).
-const FACES = /^(buy|sell|order|heal|learn|alms|nurse|beg|shop|turn|ask)$/;
+const FACES = /^(buy|sell|order|heal|learn|alms|nurse|beg|shop|turn|ask|parley|report)$/;
 driveNpc.at = (s, m, n) => {
   const st = m.S && m.S[m.si]; if (!st) return null;
   const j = !FACES.test(st.k) ? -1 : st.k === 'turn' ? (m.q ? m.q.idx : -1) : st.k === 'ask' ? st.to : m.tg ?? -1, o = j >= 0 ? getNpc(s, j, G) : null, c = o ? [o.gridX, o.gridY] : m.c;

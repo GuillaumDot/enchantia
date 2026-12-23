@@ -58,6 +58,10 @@ export function feedLifeFx(app, ev) {
       spawnParticles(ctx.vfx, 'impact', m.position.x, m.position.y + 0.9, m.position.z, 4, 0.5, 1);
       spawnFloatingText(ctx.floatText, 'damage', `${e.dmg}`, m.position.x, m.position.y + 1.6, m.position.z);
       sound(app, voiceKey(s, e.a, 'effort') || voiceKey(s, e.d, 'pain'), a);
+    } else if (e.t === 'fray') { // rixe entre bourgs : le poing porte (les corps jouent par gest_events.js)
+      const m = e.k === 'hit' ? meshes.get(e.d + 1) : null; if (!m || !close(m)) continue; k++;
+      spawnParticles(ctx.vfx, 'impact', m.position.x, m.position.y + 1.3, m.position.z, 3, 0.4, 1); if (e.dmg) spawnFloatingText(ctx.floatText, 'damage', `${e.dmg}`, m.position.x, m.position.y + 1.6, m.position.z);
+      sound(app, voiceKey(s, e.d, 'pain') || voiceKey(s, e.a, 'effort'), m);
     } else if (e.t === 'alarm' || e.t === 'rout' || e.t === 'mourn' || e.t === 'growl' || e.t === 'ally_engage' || e.t === 'ally_heal' || e.t === 'feud' || e.t === 'squad_join' || e.t === 'squad_back') {
       if (e.t === 'feud') lifeToast(app, e.n > 1 ? 'La garde se retourne contre toi.' : 'On ne se laissera pas faire.'); // le prix de la faute : justice.js
       if (e.kind === 'ally' && !close(meshes.get(e.idx + 1))) lifeToast(app, 'Une de tes recrues est attaquée !');

@@ -22,7 +22,7 @@ import { findCorpse, stripCorpse } from './ground.js';
 import { findClimbAction, useClimb } from './climb_use.js';
 import { findGhostAction, useGhost } from './ghost_talk.js';
 import { findWardAction, useWard } from './interact_ward.js'; import { findWellAction, useWell } from './well_use.js';
-import { haltNpc, npcPick } from './pick_halt.js'; import { findShadow, useShadow } from './takedown.js'; import { heroSees } from './stealth.js';
+import { haltNpc, npcPick } from './pick_halt.js'; import { frayNear as frayAct, breakUp } from './amity_fray.js'; import { findShadow, useShadow } from './takedown.js'; import { heroSees } from './stealth.js';
 import { jobAct, useJob } from './boss_day.js'; // travailler chez son patron (bouton Action à l'ouvrage)
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
@@ -66,7 +66,7 @@ function pickAct(s, p, prev) {
   }
   const b = findBeastAction(s, p); // bête sauvage : Attaquer d'abord, Amadouer ensuite (interact_beast.js) ; menaçante, elle passe au rang de l'attaque
   if (b) { if (isThreat(getNpc(s, b.idx, N), s, b.idx)) { b.tier = PRIO.attack; for (let k = L.length - 1; k >= 2; k--) if (L[k].idx === b.idx) L.splice(k, 1); } L.push(b); }
-  L.push(findWorldAction(s, p), haltNpc.find(s, p), findHeftAction(s, p), findWardAction(s, p), findRoomAction(s, p), findStair(s, p), findGhostAction(s, p), findBoard(s, p), findCorpse(s, p),
+  L.push(findWorldAction(s, p), haltNpc.find(s, p), frayAct(s, p), findHeftAction(s, p), findWardAction(s, p), findRoomAction(s, p), findStair(s, p), findGhostAction(s, p), findBoard(s, p), findCorpse(s, p),
     restSpot(s, p), findSignpost(s, p), findWellAction(s, p), findEnvAction(s, p), findGhostAction.ruin(s, p), jobAct(s, p), ...findWorldObject.all(s, p)); // maison en feu, voleur, objet empoigné ou à bouger, rempart, porte et meubles, spectre, panneaux, dépouille, sommeil, ressource, ruine, coffre / porte / feu / tombe / tas au sol
   const hr = roomAt(p.gridX, p.gridY); if (hr && hr.lv) for (let k = 0; k < L.length; k++) { const t = L[k], q = !t || t.kind === 'room' ? null : t.idx !== undefined && t.idx >= 0 ? getNpc(s, t.idx, N) : t; if (q && Number.isFinite(q.gridX ?? q.x) && (!roomAt.on(hr, q.gridX ?? q.x, q.gridY ?? q.y) || furnAt.cut.line(p.gridX, p.gridY, q.gridX ?? q.x, q.gridY ?? q.y))) L[k] = null; } // d'un étage ou d'une cave, ni rien ni personne de la rue ou de derrière une cloison
   for (const it of L) if (it && !Number.isFinite(it.aim)) it.aim = Number.isFinite(it.x) ? aimAt(p, it.x, it.y) : it.dist;
@@ -93,6 +93,7 @@ export function interact(s, hud, it) {
   }
   if (it.kind === 'shadow') return useShadow(s, it, it.opt || 'ko').text; // coup silencieux (takedown.js)
   if (it.kind === 'halt') return haltNpc.say(haltNpc(s, s.playerIdx, it.idx)); // « Hé, toi ! » : il lâche la serrure et file, ou se bat (pick_halt.js)
+  if (it.kind === 'fray') return breakUp(s, it).text; // s'interposer dans une rixe entre gens de deux bourgs (amity_fray.js)
   if (it.kind === 'job') return useJob(s).text; // travailler à l'ouvrage du patron, ou poser ses outils (boss_day.js)
   if (it.kind === 'climb') return useClimb(s, it).text; // grimper, descendre, lâcher prise, s'envoler, se poser (climb_use.js)
   if (it.kind === 'nap') return sleepAt(s, s.playerIdx, null, it.opt === 'doze' ? 60 : undefined).text; // à la belle étoile (rest.js)
