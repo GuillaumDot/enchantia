@@ -11,7 +11,7 @@ import { startLay, stopLay } from './way_life.js';
 const N = {};
 export const traceOf = (s) => (s.wt && s.wt.trace) || null;
 export function traceStart(s, k) {
-  if (!WAY[k] || s.playerIdx < 0 || s.combat) return null; const n = getNpc(s, s.playerIdx, N); if (n.gridX > 2000) return null; // pas à l'étage
+  if (!WAY[k] || s.playerIdx < 0 || s.combat) return null; const n = getNpc(s, s.playerIdx, N); if (Math.abs(n.gridX) > 1024) return null; // ni à l'étage, ni au fond d'une mine (fold.js, under.js)
   stopLay(s); transientOf(s).trace = { k, P: [[n.gridX, n.gridY]], t: null, quote: null, v: 0 }; return traceTick(s);
 }
 export function traceStop(s) { if (!traceOf(s)) return false; s.wt.trace = null; return true; }
@@ -19,7 +19,7 @@ export function traceStop(s) { if (!traceOf(s)) return false; s.wt.trace = null;
 // Le héros a bougé ? Le tracé et son devis suivent. Appelé à chaque image : ne calcule que si sa case a changé.
 export function traceTick(s) {
   const T = traceOf(s); if (!T) return null; if (s.combat || s.playerIdx < 0) { traceStop(s); return null; }
-  const n = getNpc(s, s.playerIdx, N), x = n.gridX, y = n.gridY; if (T.quote && T.x === x && T.y === y) return T;
+  const n = getNpc(s, s.playerIdx, N), x = n.gridX, y = n.gridY; if (T.quote && ((T.x === x && T.y === y) || Math.abs(x) > 1024)) return T; // entré dans une maison ou une mine : le tracé attend dehors
   T.x = x; T.y = y; T.v++;
   if (T.k === 'court') T.t = courtOf(T.P[0], [x, y]); else { traceStep(T.P, x, y); T.t = { k: T.k, pts: T.P }; }
   T.quote = quoteWay(s, T.t); return T;

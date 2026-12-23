@@ -73,7 +73,7 @@ export function quoteWay(s, t) {
 // Ouvre un chantier. who : habitant ou héros (-1 : un bourg, o.t) ; o.p : pierre payée d'avance. Retourne { ok, q, quote, text }.
 export function openWay(s, who, t, o = {}) {
   const quote = quoteWay(s, t); if (!quote.ok) return { ok: false, quote, text: quote.text };
-  if (who >= 0 && getNpc(s, who, N).gridX > 2000) return { ok: false, quote, text: DEAD_END.in };
+  if (who >= 0 && Math.abs(getNpc(s, who, N).gridX) > 1024) return { ok: false, quote, text: DEAD_END.in };
   const L = waysOf(s), live = L.filter((q) => q.d === undefined).length, len = L.reduce((a, q) => a + (q.c ? q.c.length : 0), 0);
   if (live >= WAYS.open || L.length >= WAYS.list || len + quote.n > WAYS.steps) return { ok: false, quote, text: DEAD_END.cap };
   const S = store(s), q = { i: ++S.n, k: t.k, x: t.pts ? t.pts[0][0] : t.x, y: t.pts ? t.pts[0][1] : t.y };
