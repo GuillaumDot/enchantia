@@ -7,14 +7,15 @@
 import { hash2D } from './state.js';
 import { sampleBiome } from './biome.js';
 import { getCell } from './grid.js';
+import { fleuveAt } from './fleuve.js';
 import { LOCATIONS } from './data_world.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { bridgeAt } from './bridge_plan.js';
 
 // MACRO, FINE, PEAK : mètres par unité d'élévation ; BANK : berge au-dessus de l'eau ; BED : lit sous l'eau ; DECK : tablier d'un pont
-// au-dessus de l'eau ; QUAY : sol d'un bourg au-dessus de son eau ; EDGE : largeur (cases) du talus autour d'un replat.
-export const RELIEF = Object.freeze({ MACRO: 11, FINE: 4, PEAK: 34, STEP: 1.1, MICRO: 0.2, BANK: 0.04, BED: 0.45, DECK: 0.45, QUAY: 0.45, EDGE: 7, CELL_M: 2 });
+// au-dessus de l'eau ; QUAY : sol d'un bourg au-dessus de son eau ; EDGE : largeur (cases) du talus autour d'un replat ; SLOPE : du talus vers le fleuve.
+export const RELIEF = Object.freeze({ MACRO: 11, FINE: 4, PEAK: 34, STEP: 1.1, MICRO: 0.2, BANK: 0.04, BED: 0.45, DECK: 0.45, QUAY: 0.45, EDGE: 7, SLOPE: 8, CELL_M: 2 });
 const P = RELIEF, CS = 32, CAP = 32;
 const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 
@@ -62,19 +63,31 @@ function chunkOf(c, x, y) {
   R.k = k; R.a = a; return a;
 }
 
+// Le Fleuve commun garde sa pente de la source à la mer : le replat d'un bourg s'arrête à sa rive au lieu de soulever l'eau. Part du replat
+// dans la hauteur d'une case à b cases de l'eau et à e cases des murs ou d'une maison : 0 dans le lit, 1 au pied du bâti et à SLOPE cases du lit.
+const FV = {}, shore = (b, e) => (b <= 0 ? 0 : e <= 0 ? 1 : sm(0, Math.min(P.SLOPE, b + e), b));
+reliefCell.shore = shore;
+const LOTS = new Map(); // maisons par dalle de 32 cases : chacune garde son sol de niveau, même entre les murs et l'eau
+for (const t of SETTLEMENTS) for (const l of t.lots) for (let ty = (l.y - 11) >> 5; ty <= (l.y + 11) >> 5; ty++) for (let tx = (l.x - 11) >> 5; tx <= (l.x + 11) >> 5; tx++) { const k = DK(tx, ty); (LOTS.get(k) || LOTS.set(k, []).get(k)).push(l); }
+function drop(seed, x, y, e) { // ce que la rive retire au replat en (x, y), à e cases des murs : 0 loin du fleuve, 1 dans son lit
+  const f = fleuveAt(seed, x, y, FV), b = f.d - f.w; if (b >= P.SLOPE) return 0;
+  if (b > 0 && e > 0) for (const l of LOTS.get(DK(x >> 5, y >> 5)) || []) e = Math.min(e, Math.hypot(x - l.x, y - l.y) - 3);
+  return 1 - shore(b, e);
+}
+
 function raw(c, x, y) { // sol et niveau d'eau d'une case avant les règles de voisinage : relief naturel, replats, grain du sol
   const a = chunkOf(c, x, y), k = (y - a.oy) * CS + (x - a.ox);
   if (a.H[k] === a.H[k]) return a;
   const n = natural(c.seed, x, y), list = IDX.get(DK(x >> 5, y >> 5)), wet = n.w; let h = n.h, l = n.l, keep = 1;
   if (list) {
-    let T = 0, hard = 0, sw = 0, sl = 0;
+    let T = 0, hard = 0, sw = 0, sl = 0, gap = 1e9;
     for (const i of list) { // chaque replat tire vers son niveau ; son emprise l'emporte, entre deux replats voisins le sol fait une rampe
       const dist = Math.hypot(x - DISCS[i], y - DISCS[i + 1]), R = DISCS[i + 2], r0 = DISCS[i + 3]; if (dist >= R + P.EDGE) continue;
       const t = dist <= R ? 1 : 1 - sm(0, P.EDGE, dist - R), q = Math.min(1, (R + P.EDGE - dist) / (R + P.EDGE - r0)), w = q * q * q / (1.0001 - q);
-      sw += w; sl += w * levelOf(c, i); if (t > T) T = t; if (dist <= r0) hard = 1;
+      sw += w; sl += w * levelOf(c, i); if (t > T) T = t; if (dist <= r0) hard = 1; if (dist - r0 < gap) gap = dist - r0;
     }
     if (sw > 0) {
-      const lv = sl / sw, tg = T * (hard ? 1 : sm(0.2, 0.3, n.e)); // hors des murs, le sol redescend vers la rive d'un lac ou de la mer
+      const lv = sl / sw, tg = T * (hard ? 1 : sm(0.2, 0.3, n.e)) * (1 - drop(c.seed, x, y, gap)); // hors des murs, le sol redescend vers la rive d'un lac, de la mer ou du fleuve
       h += (lv - h) * tg * 0.97; l += (lv - P.QUAY - l) * (n.e < 0.2 ? hard : tg); keep = 1 - tg; // lac et mer restent à leur niveau ; bassin, bief et rivière suivent le replat
     }
   }

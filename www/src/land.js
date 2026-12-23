@@ -90,7 +90,7 @@ export function elev(seed, x, y, zf, lo, pv = 0) {
 // gorge dans les hauteurs ; aucune coupure d'altitude, contrairement aux ruisseaux. rv = 2 : son chenal. Dans la mer, plus de chenal.
 function carve(f, zf, lo) {
   if (E.e < 0.2 && zf > COAST - 0.28) return;
-  const k = sm(f.w, f.w + f.v, f.d); E.e = f.e + (E.e - f.e) * k; if (lo) E.lo = f.e + (E.lo - f.e) * k;
+  E.e = fleuveAt.cut(E.e); if (lo) E.lo = fleuveAt.cut(E.lo);
   E.bank = Math.max(E.bank, 1 - sm(f.w, f.w + 5, f.d)); if (E.rw < 0.024) E.rw = 0.024; if (f.d < f.w) E.rv = 2;
 }
 function raw(seed, x, y, zf, lo, pv) { // le terrain sans le fleuve
@@ -159,8 +159,8 @@ const SX = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7];
 // v variante (bruit lent, biome_var.variantOf) ; g bosquets (0..1, taches d'une dizaine de cases) ; landAt.pool : mares du marais.
 export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sans la pente (3 fois moins cher) : sondes de settle_land.js
   seed >>>= 0;
-  const fl = fleuveAt(seed, x, y, F), vale = fl.d < fl.w + fl.v, el = fl.d < 1e9 ? elev : raw; // loin du fleuve : une seule lecture pour les trois élévations
-  const zr = isle(seed, x, y), pv = PV, zf = Math.min(5.49, zr), ex = lite ? -1 : el(seed, x + 1, y, zr, 0, pv).e, ey0 = lite ? -1 : el(seed, x, y + 1, zr, 0, pv).e, g = el(seed, x, y, zr, 0, pv), e = g.e, ey = lite ? e : ey0;
+  const el = fleuveAt.near(seed, x, y) ? elev : raw; // loin du fleuve : une seule lecture pour les trois élévations
+  const zr = isle(seed, x, y), pv = PV, zf = Math.min(5.49, zr), ex = lite ? -1 : el(seed, x + 1, y, zr, 0, pv).e, ey0 = lite ? -1 : el(seed, x, y + 1, zr, 0, pv).e, g = el(seed, x, y, zr, 0, pv), e = g.e, ey = lite ? e : ey0, vale = el === elev && F.d < F.w + F.v;
   const s = lite ? 0 : cl((Math.abs(ex - e) + Math.abs(ey - e)) * 9);
   const lake = sm(0.3, 0.18, e), w = Math.max(g.bank, lake);
   const forestZ = P.fo, marshZ = P.ma, hi = P.hi; // pays de forêt, pays de marais, hautes terres : profil de la case (lu par elev juste au-dessus)

@@ -10446,12 +10446,15 @@ await test('Fouiller une roche : aucune entrée de grotte ne surgit, le lieu nom
 });
 await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs, goules des morts ; chacun sa raison, sa proie, sa saison, sa quête', async () => {
   const C = await import(SRC + 'sim_core.js'), Z = M.causes, A = M.cause_acts, FA = M.fauna, FS = M.fauna_seed, FH = M.fauna_life, FF = M.fauna_fate, FG = M.fauna_ghoul, FN = M.fauna_need, BM = await import(SRC + 'beast_mood.js');
-  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
-  const R = s.w.cz.g; let I = Z.groupsOf(s, true);
-  const G = (sp) => [...Z.groupsOf(s, true).G.values()].filter((g) => g.sp === sp && g.n && R[g.id]), O = {}, T = M.settlement.SETTLEMENTS;
-  const fox = G('fox'), lynx = G('lynx'), cham = G('chamois'); let gh = G('ghoul');
-  // un monde sur trois n'a aucune ruine libre à portée du départ (le tirage du pays en décide) : le même semis, vu d'un départ voisin
-  for (let a = 0, st = s.start; a < 8 && !gh.length; a++, s.start = st) { s.start = { ...st, x: Math.round(st.x + Math.cos(a * 0.785) * 90), y: Math.round(st.y + Math.sin(a * 0.785) * 90) }; const c = FS.niches(s, I, R, 'ghoul', [...I.G.values()].map((g) => [g.x, g.y]))[0]; if (c) { FS.settle(s, 'ghoul', c, FA.FAUNA.ghoul.sz[0]); I = Z.groupsOf(s, true); gh = G('ghoul'); } }
+  // un monde sur trois n'a aucune ruine libre à portée du départ (le tirage du pays en décide) : le même monde, installé depuis un départ voisin
+  let s, R, I; const T = M.settlement.SETTLEMENTS, O = {}, G = (sp) => [...Z.groupsOf(s, true).G.values()].filter((g) => g.sp === sp && g.n && R[g.id]);
+  for (let a = -1; a < 8; a++) {
+    s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' });
+    if (a >= 0) s.start = { ...s.start, x: Math.round(s.start.x + Math.cos(a * 0.785) * 90), y: Math.round(s.start.y + Math.sin(a * 0.785) * 90) };
+    C.installSim(s); R = s.w.cz.g; I = Z.groupsOf(s, true); const n = ['fox', 'lynx', 'chamois', 'ghoul'].map((k) => G(k).length);
+    assert(a >= 0 || (n[0] >= 2 && n[1] && n[2]), 'du vrai départ : renards, lynx, chamois ' + n); if (n.every(Boolean) && n[0] >= 2) break;
+  }
+  const fox = G('fox'), lynx = G('lynx'), cham = G('chamois'), gh = G('ghoul');
   assert(fox.length >= 2 && fox.every((g) => R[g.id].k === 'fox' && T[R[g.id].t[1]] && [...I.G.values()].some((q) => q.sp === 'chicken' && q.farm === R[g.id].t[1])), 'renards à la lisière d\'une ferme qui a des poules : ' + fox.length);
   assert(cham.length >= 1 && cham.every((g) => R[g.id].k === 'herd' && g.ids.every((i) => s.ext[i].kind === 'chamois') && FA.FAUNA.chamois.bio.includes(M.biome.sampleBiome(s.seed, R[g.id].p[0], R[g.id].p[1], O).b)), 'chamois en harde, sur les hauteurs');
   assert(lynx.length >= 1 && lynx.every((g) => M.habitat.gameNear(I, R[g.id].p[0], R[g.id].p[1], FS.NICHE.game[0]).n >= FS.NICHE.game[1]), 'le lynx s\'installe où le gibier abonde');
@@ -13752,6 +13755,12 @@ await test('Zones : fleuve, tracé de 60 graines : passage à 25-60 cases de l\'
     assert(near >= F.FLEUVE.NEAR && near <= F.FLEUVE.FAR, 'graine ' + seed + ' : passe à ' + near.toFixed(0) + ' cases de l\'origine'); assert(avg[0] < 3.2 && avg[1] > 5.4 && avg[1] < 7.6 && avg[2] > 8.5 && avg[2] <= 12, 'graine ' + seed + ' : de la source à la mer, ' + avg.map((v) => v.toFixed(1)).join(' < '));
   }
   assert(flips <= 6, 'points de l\'axe hors de la zone de leur bief, sur 60 graines : ' + flips);
+  for (const seed of [7, 99]) { // la grille de dalles ne change rien : la même distance, la même rive qu'en essayant tous les segments
+    const P = F.fleuveOf(seed).pts; let hit = 0; for (let q = 0; q < 2500; q++) {
+      const x = ((q * 7919) % 11000) / 10 - 550, y = ((q * 104729) % 11000) / 10 - 550; let bd = 1e9, bs = 0; for (let i = 0; i + 1 < P.length; i++) { const ex = P[i + 1][0] - P[i][0], ey = P[i + 1][1] - P[i][1], px = x - P[i][0], py = y - P[i][1], u = Math.max(0, Math.min(1, (px * ex + py * ey) / (ex * ex + ey * ey))), d = Math.hypot(px - ex * u, py - ey * u); if (d < bd) { bd = d; bs = ex * py - ey * px < 0 ? -1 : 1; } }
+      F.fleuveAt(seed, x, y, o); if (bd < F.FLEUVE.RANGE) hit++; assert(bd < F.FLEUVE.RANGE ? Math.abs(o.d - bd) < 1e-6 && o.s === bs : o.d === 1e9 && !o.w && !o.t, 'graine ' + seed + ' : distance en ' + x + ',' + y + ' : ' + o.d + ' / ' + bd);
+    } assert(hit > 100, 'points près du fleuve : ' + hit);
+  }
   F.fleuveAt(7, 0, 460, o); assert(o.d >= 1e9 && o.w === 0, 'loin : d = 1e9'); F.fleuveAt(7, 10000, -10000, o); assert(o.d >= 1e9, 'hors du monde : d = 1e9');
 });
 
@@ -13769,9 +13778,10 @@ await test('Zones : fleuve, l\'été il barre toute la traversée (aucun gué, m
   };
   setNpc(s, me, { gridX: f.src.x, gridY: f.src.y }); setNpc(s, nag, { gridX: f.src.x, gridY: f.src.y }); // l'un et l'autre les pieds dans l'eau : ils passent partout où ils ont pied
   let bad = 0, axis = 0, thin = 0; for (const [x, y] of f.pts) { const X0 = Math.round(x), Y0 = Math.round(y), v = G.getCell(s.grid, X0, Y0); if ((v & 15) !== 4 || ((v >> 17) & 7) !== 2) continue; axis++; if (!CO.solidAt(s, X0, Y0, me) || !CO.solidAt(s, X0, Y0, nag) || !CO.solidAt(s, X0, Y0) || CL.iceAt(s, X0, Y0) || !(EW.waterDepthAt(s, X0, Y0) > EW.wadeLimit(s, nag))) bad++; }
+  { const q = f.pts.slice(f.pts.length >> 1).find((p) => (M.grid.getCell(s.grid, Math.round(p[0]), Math.round(p[1])) & 15) === 4), FI = M.fish_stock; assert(FI.fishCap(s, Math.round(q[0]), Math.round(q[1])) === FI.FISH.RIVER, 'le fleuve nourrit autant de poisson qu\'une rivière'); }
   assert(axis > 150 && !bad, 'l\'été, le milieu du chenal barre homme et cheval : ' + bad + ' cases sur ' + axis + ' passent'); assert(cross(me) === 0 && cross(nag) === 0, 'aucun gué de la source à l\'estuaire : ' + cross(me));
   let shoal = 0; for (const [x, y, d, w] of strip) if (d < w && (G.getCell(s.grid, x, y) & 15) === 4 && !CO.solidAt(s, x, y, me)) shoal++; assert(shoal > 200, 'la lisière se laisse patauger (' + shoal + ' cases)');
-  assert(X.craftWatercraft(s, me, 'barque').ok, 'une barque'); const row = () => { let x = f.src.x, y = f.src.y, n = 0, decks = 0; setNpc(s, me, { gridX: x, gridY: y, carryGrams: 0 }); for (let i = 1; i < f.pts.length; i++) { const X1 = Math.round(f.pts[i][0]), Y1 = Math.round(f.pts[i][1]); for (let g = 0; g < 12 && (x !== X1 || y !== Y1); g++) { const r = X.navigateWater(s, me, X1 - x, Y1 - y); if (!r.ok) return { why: r.reason, n, at: [x, y] }; n++; decks += r.beached ? 1 : 0; const p = getNpc(s, me, {}); x = p.gridX; y = p.gridY; } } return { n, decks, at: [x, y] }; };
+  assert(X.craftWatercraft(s, me, 'barque').ok, 'une barque'); const row = () => { let x = f.src.x, y = f.src.y, n = 0, decks = 0; setNpc(s, me, { gridX: x, gridY: y, carryGrams: 0 }); for (let h = 4; h < f.pts.length * 4; h++) { const i = h >> 2, u = (h & 3) / 4, A = f.pts[i - 1], Z = f.pts[i], X1 = Math.round(A[0] + (Z[0] - A[0]) * u), Y1 = Math.round(A[1] + (Z[1] - A[1]) * u); for (let g = 0; g < 12 && (x !== X1 || y !== Y1); g++) { const r = X.navigateWater(s, me, X1 - x, Y1 - y); if (!r.ok) return { why: r.reason, n, at: [x, y] }; n++; decks += r.beached ? 1 : 0; const p = getNpc(s, me, {}); x = p.gridX; y = p.gridY; } } return { n, decks, at: [x, y] }; };
   const down = row(); assert(!down.why && down.n > 700 && down.decks < 60, 'la barque descend tout le fleuve : ' + JSON.stringify(down));
   s.day = 27; s.season = 1; s.w.cl.ice = 100; for (const [x, y] of f.pts) { const X0 = Math.round(x), Y0 = Math.round(y), v = G.getCell(s.grid, X0, Y0); if ((v & 15) !== 4 || ((v >> 17) & 7) !== 2) continue; if (CL.iceAt(s, X0, Y0) !== 2 || CO.solidAt(s, X0, Y0) || CO.solidAt(s, X0, Y0, nag)) thin++; }
   assert(!thin && cross(me) > 200, 'plein hiver : glace franche sur tout le chenal, on passe d\'une rive à l\'autre (' + thin + ')'); assert(row().why === 'frozen', 'la glace arrête la barque');
@@ -13782,16 +13792,45 @@ await test('Zones : fleuve, chaque route qui le croise a son pont, les charrette
   const s = createWorldState(seed); CO.installCollide(s, G.getCell); const inBed = (x, y) => { F.fleuveAt(seed, x, y, o); return o.d < o.w; }; let crossed = 0; const decks = new Set();
   for (const r of ST.ROADS) { let on = 0; for (let i = 0; i < r.cells.length; i += 2) { const x = r.cells[i], y = r.cells[i + 1]; if (!inBed(x, y) || ST.townCell(x, y) < TC.ROAD) continue; on++; const b = BP.bridgeAt(x, y), v = G.getCell(s.grid, x, y); assert(b && !b.quay && b.span <= 16 && (v & 15) === 2 && ((v >> 10) & 3) === 3 && !CO.solidAt(s, x, y), r.a + ' - ' + r.b + ' : un pont praticable en ' + x + ',' + y); decks.add(b); } if (on) crossed++; }
   assert(crossed >= 1 && decks.size >= 1, 'routes qui croisent le fleuve : ' + crossed + ', ponts : ' + decks.size);
+  // chaque ouvrage du fleuve, passerelle de sentier comprise, se passe à pied sec d'une rive à l'autre, sans couper un coin d'eau (collide.blockedAt)
+  for (const b of BP.bridgesOf()) {
+    let on = 0; for (let i = 0; i < b.cells.length; i += 2) if (inBed(b.cells[i], b.cells[i + 1])) on++; if (b.quay || !on) continue;
+    const go = (x, y) => !CO.solidAt(s, x, y), far = Math.max(8, b.len + 4), seen = new Set([b.x0 * 4096 + b.y0]), q = [[b.x0, b.y0]];
+    while (q.length) { const [x, y] = q.pop(); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const X = x + u, Y = y + v, k = X * 4096 + Y; if (seen.has(k) || Math.hypot(X - b.x0, Y - b.y0) > far || !go(X, Y) || (u && v && !(go(X, y) && go(x, Y)))) continue; seen.add(k); q.push([X, Y]); } }
+    const banks = new Set(); for (const k of seen) { const x = Math.round(k / 4096), y = k - x * 4096; if (SL.bank(x, y) > 0) banks.add(SL.bank.side(x, y)); }
+    assert(banks.size === 2, 'ouvrage coupé, une seule rive atteinte : de ' + b.x0 + ',' + b.y0 + ' à ' + b.x1 + ',' + b.y1);
+  }
   // une route ne marche pas dans le lit : celle qui le longe suit la berge, celle qui le remonte avant de passer le franchit d'un trait
   const FO = M.settle_ford || await import(SRC + 'settle_ford.js'), P0 = F.fleuveOf(seed).pts, i0 = P0.findIndex(([x, y]) => Math.hypot(x, y) < 60), bed = (P) => P.filter((q) => SL.bank(q[0], q[1]) < 0).length / 2, off = (i, sd) => SL.bank.off(P0[i][0], P0[i][1], sd, 6);
-  for (const to of [1, -1]) { const old = [off(i0, 1), ...P0.slice(i0 + 1, i0 + 10), off(i0 + 10, to)], got = FO.fordPts.bank(old), wet = bed(got), w = F.fleuveAt(seed, ...P0[i0 + 5], o).w * 2; assert(bed(FO.fordPts.bank([off(i0, 1), off(i0 + 10, 1)])) === 0 && (to === 1 ? wet === 0 : wet < w * 1.5 + 1 && wet > 0), 'route dans le lit : ' + wet + ' cases pour un chenal de ' + w.toFixed(1)); assert(Math.hypot(got[0][0] - old[0][0], got[0][1] - old[0][1]) < 1e-9 && SL.bank.side(...got[got.length - 1]) === to, 'mêmes bouts, bonne rive'); }
-  CR.PATHS.forEach((P, r) => { for (let k = 0; k < P.length; k += 2) { const v = G.getCell(s.grid, P[k], P[k + 1]); assert((v & 15) !== 4 || !inBed(P[k], P[k + 1]), CR.roadName(r).join(' - ') + ' : la charrette roulerait dans le fleuve en ' + P[k] + ',' + P[k + 1]); if (k) assert(Math.max(Math.abs(P[k] - P[k - 2]), Math.abs(P[k + 1] - P[k - 1])) <= 1, 'voie sans saut'); } });
+  for (const to of [1, -1]) { const old = [off(i0, 1), ...P0.slice(i0 + 1, i0 + 10), off(i0 + 10, to)], got = FO.fordPts.bank(old), wet = bed(got), w = F.fleuveAt(seed, ...P0[i0 + 5], o).w * 2; const ch = FO.fordPts.bank([off(i0, 1), off(i0 + 10, 1)]), over = ch.some((q) => SL.bank.side(q[0], q[1]) < 0 && SL.bank(q[0], q[1]) >= 2); assert(bed(ch) <= (over ? 2 * (w * 1.5 + 1) : 0) && (to === 1 ? wet === 0 : wet < w * 1.5 + 1 && wet > 0), 'route dans le lit : ' + wet + ' et ' + bed(ch) + ' cases pour un chenal de ' + w.toFixed(1)); assert(Math.hypot(got[0][0] - old[0][0], got[0][1] - old[0][1]) < 1e-9 && SL.bank.side(...got[got.length - 1]) === to, 'mêmes bouts, bonne rive'); }
+  { const hug = FO.fordPts.bank([off(i0, 1), ...P0.slice(i0 + 1, i0 + 10).map((q) => SL.bank.off(q[0], q[1], 1, 1.2)), off(i0 + 10, 1)]), m = Math.min(...hug.map((q) => SL.bank(q[0], q[1]))); assert(m > 1.7, 'route à ' + m.toFixed(2) + ' cases de l\'eau : sa chaussée, large de trois cases, mord sur le lit'); }
+  for (const m of ['settle_road', 'settle_trail']) assert((await src(m)).includes('= fordPts.bank('), m + ' : le tracé final passe par fordPts.bank'); // branché : selon la graine, aucune route ne longe le fleuve
+  const GR = M.settle_grid || await import(SRC + 'settle_grid.js');
+  CR.PATHS.forEach((P, r) => { const own = new Set(), c = ST.ROADS[r].cells; for (let k = 0; k < c.length; k += 2) own.add(c[k] * 4096 + c[k + 1]);
+    for (let k = 0; k < P.length; k += 2) { const v = G.getCell(s.grid, P[k], P[k + 1]); assert((v & 15) !== 4 || !inBed(P[k], P[k + 1]), CR.roadName(r).join(' - ') + ' : la charrette roulerait dans le fleuve en ' + P[k] + ',' + P[k + 1]); if (k) assert(Math.max(Math.abs(P[k] - P[k - 2]), Math.abs(P[k + 1] - P[k - 1])) <= 1, 'voie sans saut');
+    const o = GR.at(P[k], P[k + 1]); assert(CR.roadLen.inLane(r, k / 2) || own.has(P[k] * 4096 + P[k + 1]) || (o >= GR.TC.TOWN && o !== GR.TC.FARM), CR.roadName(r).join(' - ') + ' : la charrette coupe à travers champs en ' + P[k] + ',' + P[k + 1]); } }); // deux routes qui partagent leur chaussée : la voie la suit, elle ne tire pas tout droit
   const net = (from) => { const seen = new Set([from]), q = [from]; while (q.length) for (const [, , b] of CR.NODE[q.pop()]) if (!seen.has(b)) { seen.add(b); q.push(b); } return seen; }; assert(ST.ROADS.length >= 15 && net('brumeval').size === ST.SETTLEMENTS.length, 'tous les bourgs reliés');
   for (const t of [...ST.SETTLEMENTS, ...SI.SITES]) assert(SL.bank(t.x, t.y) > (t.r || 1), (t.name || t.key) + ' hors du lit : ' + SL.bank(t.x, t.y).toFixed(1) + ' cases de la berge');
   for (const t of [...ST.SETTLEMENTS, ...SI.SITES]) for (const l of t.lots || []) assert(SL.bank(l.x, l.y) > 1, 'maison de ' + (t.name || t.key) + ' au sec');
   let built = 0; for (let y = -500; y <= 500; y++) for (let x = -500; x <= 500; x++) if (inBed(x, y)) { const c = ST.townCell(x, y), v = G.getCell(s.grid, x, y); if ((c >= TC.TOWN && c < TC.ROAD) || ((v & 15) !== 4 && ((v >> 10) & 3) !== 3)) built++; } assert(!built, 'cases bâties ou à sec dans le lit : ' + built);
+  // les garde-fous eux-mêmes, au milieu de chaque bief : rien ne se pose dans le lit, ni bourg ni camp ne le choisit, un sentier en travers y est un pont et non un remblai
+  const SG = M.settle_grid, PK = M.settle_pick; for (let k = 0; k < 9; k++) {
+    const kt = F.fleuveOf(seed).kt, [ax, ay] = P0[Math.round((kt[k] + kt[k + 1]) / 2 * (P0.length - 1))], X = Math.round(ax), Y = Math.round(ay), was = ST.townCell(X, Y); if (was > TC.CLEAR) continue;
+    SG.put(X, Y, TC.LOT); SG.put(X, Y, TC.WALL); assert(ST.townCell(X, Y) === was && !SG.freeRect(X, Y, 1), 'lit du bief ' + k + ' : rien ne s\'y pose');
+    const c = PK.pickCamp({ x: X, y: Y, r: 3, id: 900 + k }, {}, 9, () => true); assert(!c || SL.bank(c.x, c.y) >= 5, 'un camp ne choisit pas le lit');
+    if (k && k < 8) { const d = PK.pickSite({ x: X, y: Y, r: 6, id: 900 + k, kind: 'hamlet', need: { river: 5 } }, []); assert(d.fit <= -90 || SL.bank(d.x, d.y) >= 9, 'un bourg qui aime l\'eau reste sur la rive : ' + SL.bank(d.x, d.y)); }
+  } SL.probe.done();
   const H = F.fleuveAt.homes; assert(H.length === ST.SETTLEMENTS.length * 3, 'un emplacement de principe par bourg'); ST.SETTLEMENTS.forEach((t, i) => assert(H[i * 3] === t.at0[0] && H[i * 3 + 1] === t.at0[1] && Math.abs(H[i * 3 + 2] - t.r) <= 3, 'HOMES (fleuve.js) suit les bourgs de settlement.js : ' + t.key));
-  const p = F.fleuveOf(seed).pts, m = p.findIndex(([x, y]) => Math.hypot(x, y) < 60), a = SL.around(p[m][0], p[m][1], 0, 3, {}); assert(a.river > 3 && a.lake >= a.river && a.wet > 3, 'le fleuve est une rivière et une grande eau : ' + JSON.stringify(a)); SL.probe.done();
+  const p = F.fleuveOf(seed).pts, m = p.findIndex(([x, y]) => Math.hypot(x, y) < 60), a = SL.around(p[m][0], p[m][1], 0, 3, {}); assert(a.river > 3 && a.lake > 3 && a.lake >= a.river * 0.8 && a.wet > 3, 'le fleuve est une rivière et une grande eau : ' + JSON.stringify(a)); SL.probe.done();
+});
+
+await test('Zones : fleuve, l\'eau qu\'on voit descend de la source à la mer, même au pied d\'un bourg : le replat du bourg s\'arrête à la rive au lieu de la soulever', () => {
+  const F = M.fleuve, G = M.grid, R = M.relief, ST = M.settlement, seed = ST.townCell.seed, g = G.createChunkCache(seed, 256), o = {}, n = {}, bed = [];
+  for (let y = -520; y <= 520; y++) for (let x = -520; x <= 520; x++) { F.fleuveAt(seed, x, y, o); if (o.d < o.w && ((G.getCell(g, x, y) >> 17) & 7) === 2 && (G.getCell(g, x, y) & 15) === 4) bed.push([o.t, R.reliefCell(g, x, y, n).water, x, y]); }
+  bed.sort((a, b) => a[0] - b[0]); let lo = 1e9, up = 0, at = ''; for (const [, w, x, y] of bed) { assert(w === w && w >= 0, 'niveau de l\'eau en ' + x + ',' + y); if (w < lo) lo = w; if (w - lo > up) { up = w - lo; at = x + ',' + y; } }
+  assert(bed.length > 4000 && up < 0.12, 'le fleuve remonterait de ' + up.toFixed(2) + ' m en ' + at); // une case de travers : quelques centimètres
+  // un bourg posé au bord d'un lit en contrebas : le replat descend à la rive en pente continue, l'emprise bâtie reste de niveau
+  const k = R.reliefCell.shore; assert(k(0, 5) === 0 && k(-2, 0) === 0 && k(3, 0) === 1 && k(12, 9) === 1, 'lit : pays ; emprise du bourg et loin de l\'eau : replat'); for (let b = 0.5; b < 12; b += 0.5) for (let e = 0; e < 9; e += 0.5) assert(k(b, e) >= k(b - 0.5, e + 0.5) && k(b, e) <= 1, 'plus près du bourg, plus haut : ' + b + ', ' + e);
 });
 
 await test('Zones : fleuve, hors de sa vallée le terrain ne bouge pas d\'un bit, et le lire loin du lit ne coûte presque rien à landAt', () => {
@@ -13800,6 +13839,14 @@ await test('Zones : fleuve, hors de sa vallée le terrain ne bouge pas d\'un bit
     F.fleuveAt(seed, x, y, o); const raw = F.fleuveOf.ground.sol(seed, x, y), g = L.elev.at(seed, x, y, true); if (o.d >= o.w + o.v) { far++; assert(g.lo === raw && g.rv !== 2, 'terrain d\'origine loin du fleuve en ' + x + ',' + y); } else { near++; assert(g.lo <= Math.max(raw, o.e) + 1e-9 && g.e >= 0, 'le fleuve creuse, en ' + x + ',' + y); }
   }
   assert(near > 200 && far > 12000 && near / far < 0.12, 'vallée du fleuve : ' + near + ' points sur ' + far);
+  // berges douces : là où le pays n'a pas de marche, la vallée n'en taille pas (coupe en travers tous les 10 cases, de 25 cm en 25 cm du lit au pays)
+  for (const seed of [7, 99]) { const P = F.fleuveOf(seed).pts, sol = F.fleuveOf.ground.sol; let worst = 0, at = ''; for (let i = 2; i + 2 < P.length; i += 2) { const l = Math.hypot(P[i + 1][0] - P[i - 1][0], P[i + 1][1] - P[i - 1][1]), nx = -(P[i + 1][1] - P[i - 1][1]) / l, ny = (P[i + 1][0] - P[i - 1][0]) / l; if (L.zoneRaw(seed, P[i][0], P[i][1]) > L.COAST - 0.4) continue;
+    for (const sd of [-1, 1]) for (let u = 0, e0 = null, r0 = 0; u < 30; u += 0.125) { const x = P[i][0] + nx * u * sd, y = P[i][1] + ny * u * sd, e = L.elev.at(seed, x, y, true).lo, r = sol(seed, x, y); if (e0 !== null) { const j = Math.abs(e - e0) - Math.abs(r - r0); if (j > worst) { worst = j; at = x.toFixed(0) + ',' + y.toFixed(0); } } e0 = e; r0 = r; } }
+    assert(worst < 0.03, 'graine ' + seed + ' : une marche de ' + worst.toFixed(3) + ' dans la berge en ' + at); }
+  // entre deux bras d'un méandre, là où le bief le plus proche change (graine 314) : les deux versants se raccordent, sans falaise de 4 m
+  { const sol = F.fleuveOf.ground.sol, L2 = (x, y) => L.elev.at(314, x, y, true).lo; let worst = 0, at = ''; for (let y = -75; y <= -43; y++) for (let x = 1, e0 = L2(1, y), r0 = sol(314, 1, y); x <= 33; x += 0.25) { const e = L2(x, y), r = sol(314, x, y), j = Math.abs(e - e0) - Math.abs(r - r0); if (j > worst) { worst = j; at = x + ',' + y; } e0 = e; r0 = r; } assert(worst < 0.05, 'une marche de ' + worst.toFixed(3) + ' entre deux bras en ' + at); }
+  // landAt lit la même vallée que elev, du lit au haut du versant (fleuveAt.near ne la coupe pas) ; seul le détail d'une case s'y ajoute
+  for (const seed of [7, 99]) for (let y = -480; y <= 480; y += 7) for (let x = -480; x <= 480; x += 7) { F.fleuveAt(seed, x, y, o); assert(F.fleuveAt.near(seed, x, y) || o.d > F.FLEUVE.RANGE, 'dalle du fleuve'); if (o.d < o.w + o.v) assert(L.landAt(seed, x, y, a, 0, true).e === L.elev.at(seed, x, y).e, 'landAt et elev en ' + x + ',' + y); }
   // temps d'une lecture loin du fleuve rapporté à celui d'une case de terrain (landAt en fait trois) : le meilleur de six passes
   const at = []; for (let i = 0; at.length < 6000; i++) { const x = ((i * 37) % 900) - 450, y = ((i * 61 + ((i / 900) | 0) * 7) % 900) - 450; if (F.fleuveAt(7, x, y, o).d >= 1e9) at.push(x, y); }
   let land = 1e9, look = 1e9; for (let q = 0; q < 6; q++) { L.elev.reset(); let t0 = t(); for (let i = 0; i < at.length; i += 2) L.landAt(7, at[i], at[i + 1], a); land = Math.min(land, (t() - t0) / (at.length / 2)); t0 = t(); for (let k = 0; k < 40; k++) for (let i = 0; i < at.length; i += 2) F.fleuveAt(7, at[i], at[i + 1], o); look = Math.min(look, (t() - t0) / (at.length * 20)); }

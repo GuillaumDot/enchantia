@@ -5,7 +5,10 @@
 //                               kt : abscisse t où commence chaque bief (10 bornes, 0 … 1), flips : points de l'axe hors de la zone du bief }
 //   fleuveAt(seed, x, y, out)   out.d distance à l'axe (cases ; 1e9 à plus de RANGE), out.w demi-largeur du chenal, out.t 0 source … 1
 //                               embouchure, out.k bief 0..8 (Z5 source, Z4, Z3, Z2, Z1, Z2', Z3', Z4', Z5' estuaire), out.e niveau du lit
-//                               (élévation de land.elev, ne remonte jamais vers l'aval), out.v largeur du versant (berge douce ou gorge), out.s la rive (1 ou -1)
+//                               (élévation de land.elev, ne remonte jamais vers l'aval), out.v largeur du versant (berge douce ou gorge ; la case est dans la vallée si d < w + v), out.s la rive (1 ou -1)
+//   fleuveAt.near(seed, x, y)   la dalle de la case touche-t-elle le fleuve ? (faux : il est à plus de RANGE cases)
+//   fleuveAt.cut(h)             la hauteur h de la case lue au dernier appel, creusée (ou comblée, dans un lac) par tous les biefs dont le versant
+//                               l'atteint : dans une boucle, deux biefs se la partagent, et ne prendre que le plus proche taillait une marche entre eux
 //   fleuveAt.reaches            9 biefs ; fleuveAt.zone[k] : zone du bief k
 // Le chenal (d < w) est une eau vive profonde : code 2 aux bits 17-19 de la case (grid.js), elle gèle l'hiver et n'a pas de gué.
 // Tracé : NC courbes candidates tirées de la graine (direction, côté du passage, méandres), notées sur ce qu'elles traversent : zones
@@ -95,26 +98,37 @@ function build(seed, G) {
   }
   const steep = (i) => sm(3.3, 4.2, G.zone(seed, X[i], Y[i])), dp = (i) => Math.max(0, g[i] - E[i]);
   for (let i = 0; i < n; i++) { let d = 0, c = 0; for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) { d += dp(j); c++; } const q = steep(i); V[i] = clamp((9 + d / c * 40) * (1 - q) + (5 + d / c * 10) * q, 5, S.SPAN); }
-  // dalles : pour chacune, les seuls segments qui peuvent être les plus proches d'une de ses cases (à RANGE au plus)
+  // dalles : pour chacune, les seuls segments qui peuvent être les plus proches d'une de ses cases (à RANGE au plus), ou la creuser
   const at = new Int32Array(N * N), list = [0], half = (1 << CB) / 2, hd = half * Math.SQRT2, dist = (i, x, y) => { const ex = X[i + 1] - X[i], ey = Y[i + 1] - Y[i], u = clamp(((x - X[i]) * ex + (y - Y[i]) * ey) / (ex * ex + ey * ey), 0, 1); return Math.hypot(x - X[i] - ex * u, y - Y[i] - ey * u); };
+  const R = new Float64Array(n); for (let i = 0; i + 1 < n; i++) R[i] = Math.max(W[i] + V[i], W[i + 1] + V[i + 1]) ** 2; // portée du versant de chaque segment, au carré
   const cand = new Map(); for (let i = 0; i + 1 < n; i++) for (let cy = (Y[i] + HALF - S.RANGE - STEP) >> CB; cy <= (Y[i] + HALF + S.RANGE + STEP) >> CB; cy++) for (let cx = (X[i] + HALF - S.RANGE - STEP) >> CB; cx <= (X[i] + HALF + S.RANGE + STEP) >> CB; cx++) if (cx >= 0 && cy >= 0 && cx < N && cy < N) { const k = cy * N + cx; (cand.get(k) || cand.set(k, []).get(k)).push(i); }
-  for (const [k, l] of cand) { const x = (k % N) * 16 + half - HALF, y = ((k / N) | 0) * 16 + half - HALF, D = l.map((i) => dist(i, x, y)), m0 = Math.min(...D); if (m0 - hd > S.RANGE) continue; const keep = l.filter((_, j) => D[j] - hd <= Math.min(S.RANGE, m0 + hd)); at[k] = list.length; list.push(keep.length, ...keep); }
+  for (const [k, l] of cand) { const x = (k % N) * 16 + half - HALF, y = ((k / N) | 0) * 16 + half - HALF, D = l.map((i) => dist(i, x, y)), m0 = Math.min(...D); if (m0 - hd > S.RANGE) continue; const keep = l.filter((i, j) => D[j] - hd <= Math.max(Math.min(S.RANGE, m0 + hd), Math.sqrt(R[i]))); at[k] = list.length; list.push(keep.length, ...keep); }
   const pt = (i) => Object.freeze({ x: Math.round(X[i]), y: Math.round(Y[i]) });
-  return Object.freeze({ seed, pts: Object.freeze(Array.from(X, (x, i) => Object.freeze([x, Y[i]]))), len, src: pt(0), mouth: pt(n - 1), kt: Object.freeze(kt), flips: best.flips, note: best.note, X, Y, T, W, E, V, K: KK, at, list: Int32Array.from(list) });
+  return Object.freeze({ seed, pts: Object.freeze(Array.from(X, (x, i) => Object.freeze([x, Y[i]]))), len, src: pt(0), mouth: pt(n - 1), kt: Object.freeze(kt), flips: best.flips, note: best.note, X, Y, T, W, E, V, R, K: KK, at, list: Int32Array.from(list) });
 }
 
+const SD = new Float64Array(96), SU = new Float64Array(96), SK = new Float64Array(96), SE = new Float64Array(96), REACH = 6 + FLEUVE.SPAN; let SN = 0, NE = 0, NK = 1, NB = 0; // segments de la dalle : distance (au carré), place sur le segment ; puis ceux dont le versant atteint la case : part du pays gardée, niveau du lit ; N* : le plus proche, et la part des autres
 export function fleuveAt(seed, x, y, out = {}) {
   const f = (seed >>>= 0) === LS ? LF : fleuveOf(seed), cx = (x + HALF) >> CB, cy = (y + HALF) >> CB;
-  if (out.d !== 1e9) { out.d = 1e9; out.w = out.t = out.k = out.e = out.v = out.s = 0; } // déjà « loin » : rien à réécrire
+  SN = 0; if (out.d !== 1e9) { out.d = 1e9; out.w = out.t = out.k = out.e = out.v = out.s = 0; } // déjà « loin » : rien à réécrire
   if (cx < 0 || cy < 0 || cx >= N || cy >= N) return out;
   let o = f.at[cy * N + cx]; if (!o) return out;
-  const L = f.list, X = f.X, Y = f.Y; let bd = FLEUVE.RANGE * FLEUVE.RANGE, bi = -1, bu = 0, bs = 0;
+  const L = f.list, X = f.X, Y = f.Y, o0 = o + 1; let bd = FLEUVE.RANGE * FLEUVE.RANGE, bi = -1, bu = 0, bs = 0;
   for (const end = o + L[o]; o++ < end;) {
     const i = L[o], ex = X[i + 1] - X[i], ey = Y[i + 1] - Y[i], px = x - X[i], py = y - Y[i]; let u = (px * ex + py * ey) / (ex * ex + ey * ey); u = u < 0 ? 0 : u > 1 ? 1 : u;
-    const dx = px - ex * u, dy = py - ey * u, d = dx * dx + dy * dy; if (d < bd) { bd = d; bi = i; bu = u; bs = ex * py - ey * px; }
+    const dx = px - ex * u, dy = py - ey * u, d = dx * dx + dy * dy; if (d < bd) { bd = d; bi = i; bu = u; bs = ex * py - ey * px; } SD[o - o0] = d; SU[o - o0] = u;
   }
   if (bi < 0) return out;
   const j = bi + 1, v = 1 - bu; out.d = Math.sqrt(bd); out.w = f.W[bi] * v + f.W[j] * bu; out.t = f.T[bi] * v + f.T[j] * bu; out.k = f.K[bu < 0.5 ? bi : j]; out.e = f.E[bi] * v + f.E[j] * bu; out.v = f.V[bi] * v + f.V[j] * bu; out.s = bs < 0 ? -1 : 1;
-  return out;
+  NE = out.e; NK = sm(out.w, out.w + out.v, out.d); if (bd >= REACH * REACH || out.d <= out.w) return out;
+  NB = sm(out.w, out.w + 5, out.d);
+  let far = out.v + out.w - out.d; for (let q = 0; q < o - o0; q++) { const i = L[o0 + q]; if (SD[q] >= f.R[i]) continue; const u = SU[q], z = 1 - u, d = Math.sqrt(SD[q]), w = f.W[i] * z + f.W[i + 1] * u, s = f.V[i] * z + f.V[i + 1] * u; if (d >= w + s) continue; if (w + s - d > far) far = w + s - d; SK[SN] = sm(w, w + s, d); SE[SN++] = f.E[i] * z + f.E[i + 1] * u; }
+  out.v = far + out.d - out.w; return out;
 }
+fleuveAt.near = (seed, x, y) => { const f = seed === LS ? LF : fleuveOf(seed), cx = (x + HALF) >> CB, cy = (y + HALF) >> CB; return cx >= 0 && cy >= 0 && cx < N && cy < N && f.at[cy * N + cx] !== 0; };
+fleuveAt.cut = (h) => {
+  const own = NE + (h - NE) * NK; if (!SN) return own; // au ras de l'eau, le bief le plus proche seul : la nappe reste plane d'une rive à l'autre
+  let dn = 0, up = 0; for (let q = 0; q < SN; q++) { const g = (h - SE[q]) * (1 - SK[q]); if (g > dn) dn = g; else if (g < 0) up = Math.max(up, (NE - h) * (1 - SK[q])); }
+  return own + (h - dn + up - own) * NB;
+};
 fleuveAt.reaches = 9; fleuveAt.zone = ZK; fleuveAt.homes = HOMES;

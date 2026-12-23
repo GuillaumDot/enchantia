@@ -58,11 +58,11 @@ export function fordPts(pts, keep) {
 fordPts.bank = (pts) => {
   const S = dense(pts), B = S.map((p) => bank(p[0], p[1])), M = 2;
   for (let i = 0; i < S.length; i++) {
-    if (B[i] >= M) continue; let j = i, bed = 0; while (j < S.length && B[j] < M) { if (B[j] < 1) bed++; j++; }
-    if (bed && i && j < S.length) {
+    if (B[i] >= M) continue; let j = i, bed = 0, lo = M; while (j < S.length && B[j] < M) { if (B[j] < 1) bed++; lo = Math.min(lo, B[j++]); }
+    if (lo < 1.75 && i && j < S.length) { // chaussée large : une case de part et d'autre, et l'arrondi à la case
       const a = bank.side(S[i][0], S[i][1]), b = bank.side(S[j - 1][0], S[j - 1][1]), m = (i + j) >> 1;
       if (a === b) for (let k = i; k < j; k++) S[k] = bank.off(S[k][0], S[k][1], a, M);
-      else if (bed * STEP > 3 - 3.2 * Math.min(...B.slice(i, j))) for (let k = i; k < j; k++) S[k] = bank.off(S[k][0], S[k][1], k < m ? a : b, M); // plus long que le lit n'est large : un biais
+      else if (bed * STEP > 3 - 3.2 * lo) for (let k = i; k < j; k++) S[k] = bank.off(S[k][0], S[k][1], k < m ? a : b, M); // plus long que le lit n'est large : un biais
     }
     i = j;
   }

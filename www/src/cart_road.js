@@ -17,7 +17,18 @@ import { worldOf, transientOf, airTemp, seasonPhase, CLIMATE } from './climate.j
 export const ROAD = Object.freeze({ slow: 6, crawl: 12, give: 0.6, dry: 6, frost: 16, shut: 2, steep: 0.12 }); // boue qui ralentit / qui colle ; part de l'effort sous laquelle rien ne bouge ; ce que le sol rend par heure (sec, gel) ; jours où l'on évite un axe barré ; pente (m par m) qui compte
 export const LINK = { relief: null, heft: null, owner: null }; // posés par sim_core.js (fusion 85-100) : pente réelle, poids et force, propriétaire
 // Tracés continus des routes (les rares sauts de la liste de cases sont comblés), nœuds = bourgs et carrefours.
-const RAW = ROADS.map((r) => { const c = r.cells, p = [c[0], c[1]]; for (let k = 2; k < c.length; k += 2) { let x = p[p.length - 2], y = p[p.length - 1]; while (x !== c[k] || y !== c[k + 1]) { x += Math.sign(c[k] - x); y += Math.sign(c[k + 1] - y); p.push(x, y); } } return p; });
+const RAW = ROADS.map((r) => { // là où deux routes partagent leur chaussée, la seconde ne liste pas ses cases : on suit son tracé (pts), pas une ligne droite à travers champs ou sur l'eau
+  const c = r.cells, p = [c[0], c[1]], F = []; let f = 0;
+  const go = (X, Y) => { let x = p[p.length - 2], y = p[p.length - 1]; while (x !== X || y !== Y) { x += Math.sign(X - x); y += Math.sign(Y - y); p.push(x, y); } };
+  r.pts.forEach((q, i) => { const o = r.pts[i - 1]; if (!o) return; const l = Math.hypot(q[0] - o[0], q[1] - o[1]); for (let u = 0; u < l; u += 0.4) F.push([Math.round(o[0] + (q[0] - o[0]) * u / l), Math.round(o[1] + (q[1] - o[1]) * u / l)]); }); // même pas que settle_road.layRoad
+  const find = (x, y, a) => { for (let i = a; i < F.length; i++) if (F[i][0] === x && F[i][1] === y) return i; return -1; };
+  for (let k = 2; k < c.length; k += 2) {
+    const a = find(c[k - 2], c[k - 1], f), b = a < 0 ? -1 : find(c[k], c[k + 1], a); if (a >= 0) f = a;
+    if (b > a && Math.max(Math.abs(c[k] - c[k - 2]), Math.abs(c[k + 1] - c[k - 1])) > 1) for (let i = a + 1; i < b; i++) go(F[i][0], F[i][1]);
+    go(c[k], c[k + 1]);
+  }
+  return p;
+});
 // Chaque route entre dans ses bourgs jusqu'au relais (cart_town.js) : LANE[r] = [cases de voie au départ, à l'arrivée].
 const LN = townLanes(RAW);
 export const PATHS = RAW.map((p, i) => LN.pre[i].concat(p, LN.post[i]));
