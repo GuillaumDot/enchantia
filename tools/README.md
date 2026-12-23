@@ -33,6 +33,7 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Touches du pouce droit avant/après (exploration, combat, voix, viser, Tout) | `node tools/pw/hud.mjs /tmp/cap/x [--root /tmp/base] [--only combat] [--dpr 2]` |
 | Cinéma du combat dans une vraie partie : zoom puis dézoom d'entrée, réplique, riposte (boutons pressés) | `node tools/pw/cine.mjs /tmp/cine [--dpr 2] [--only dezoom] [--trace]` |
 | Début de partie joué pour de vrai (titre, toucher, chargement, encart, entrée à pied ; `--resume` : fermer, retrouver les dormeurs, Réglages, Reprendre), captures et mesures | `node tools/pw/debut.mjs /tmp/debut [--kind slum\|comer\|wolf\|hermit\|convoy] [--seed 3] [--resume] [--nodraw] [--dpr 2]` |
+| Partie écrite par une version d'avant, reprise par celle-ci (une demi-minute, dessins sautés) | `node tools/pw/oldsave.mjs /tmp/ancien` |
 | Scènes de la caméra dans une vraie partie : arrivée dans un lieu, panorama, contre-champ, téléphone posé, vainqueur, mort | `node tools/pw/scenes.mjs /tmp/sc [--only 'arrivee\|calme'] [--dpr 2]` |
 | Fluidité de la caméra sous Node : à-coups (départ sec, arrêt net, saut de focale) du cadrage du combat, des plans, des dialogues, du zoom, des scènes (arrivée, victoire, mort, calme) ; avant/après | `node tools/camfeel.mjs [--base /tmp/base] [--only 'cadrage\|coups'] [--trace dialogue --at 1.0]` |
 | Vrais enregistrements libres -> www/audio/*.mp3 : coupe, hauteur, niveau, boucles sans couture, crédits… | `node tools/audio_import.mjs` (options : en-tête du fichier) |
