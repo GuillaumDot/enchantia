@@ -39,8 +39,8 @@ export function stepBeastFear(s, clk) {
     const i = +k; if (!scaryBeast(s, i) || Math.max(Math.abs(B.gridX - px), Math.abs(B.gridY - py)) > FANG.near) continue;
     const x = B.gridX, y = B.gridY, pl = placeAt(x, y); if (pl < 0) continue; // en pleine campagne, personne ne s'en étonne
     const e = s.ext[i], mine = e.mst === undefined, ot = mine ? -1 : (s.ext[e.mst] || {}).town, fr = SAY[speciesOf(B, e)];
-    const wit = witnesses(s, x, y, i, FANG.see).filter((w) => w !== e.mst && (ot === undefined || ot < 0 || (s.ext[w] || {}).town !== ot)); // chez son maître, on la connaît
-    if (mine && wit.length) judge(s, S, pl);
+    const other = (w) => w !== e.mst && (ot === undefined || ot < 0 || (s.ext[w] || {}).town !== ot), wit = witnesses(s, x, y, i, FANG.see).filter(other); // chez son maître, on la connaît
+    if (mine && wit.length && (S.fd || {})[pl] !== s.day && witnesses(s, x, y, i).some((w) => other(w) && Math.max(Math.abs(getNpc(s, w, W).gridX - x), Math.abs(W.gridY - y)) <= FANG.see)) judge(s, S, pl); // l'estime ne bouge que si quelqu'un l'a vraiment vue : même règle que tout méfait (repute.js : lumière, posture)
     for (const w of wit) {
       if (made >= FANG.max) return made;
       const ck = 16777216 + w * 8192 + i; if ((S.cd.get(ck) || 0) > s.tick) continue;

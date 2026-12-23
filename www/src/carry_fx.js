@@ -86,13 +86,8 @@ function button(s) {
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyG' && !e.repeat && !/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) F.press = 1; });
   }
   const p = s.playerIdx, has = p >= 0 && !!bladeOf(s, p), on = has && wieldOf(s, p);
-  if (F.press) { F.press = 0; if (has && !s.combat) { toggleWield(s, p); hint(s); } }
+  if (F.press) { F.press = 0; if (has && !s.combat) { toggleWield(s, p); } }
   F.btn.hidden = !has; F.btn.classList.toggle('on', !!on); const t = on ? 'Rengainer' : 'Dégainer'; if (F.lab.textContent !== t) { F.lab.textContent = t; F.btn.setAttribute('aria-label', t); }
-}
-function hint(s) { // une fois : ce que lame au clair veut dire en ville
-  if (F.hint || !wieldOf(s, s.playerIdx)) return; F.hint = 1;
-  const t = typeof document !== 'undefined' && document.querySelector('#hud .hud-toast'); if (!t) return;
-  t.textContent = 'Lame au clair : en ville, on s\'inquiète, la garde somme de rengainer.'; t.classList.add('on'); clearTimeout(t._life); t._life = setTimeout(() => t.classList.remove('on'), 3200);
 }
 
 // Par image (gfx_carry.stepCarryGfx l'appelle) : réactions nouvelles, cercles qui attendent, bouton.

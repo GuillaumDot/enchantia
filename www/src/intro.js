@@ -7,6 +7,7 @@ import { getNpc, setNpc } from './state.js';
 import { dressHero } from './hero_start.js';
 import { entryOf } from './start_sites.js';
 import { REST, party } from './rest.js';
+import { zoneAt } from './biome.js'; import { startScene } from './start_scene.js';
 import { setZoomTier } from './gfx_camera.js';
 import { stepFollow } from './gfx_cam_follow.js';
 
@@ -20,7 +21,7 @@ export function introStart(app) {
   const m = a.mark || (a.cart && { x: a.cart[0], y: a.cart[1] }), d = m ? Math.hypot(m.x - at[0], m.y - at[1]) : 0, q = d > 0 && !(a.from && (m.x - at[0]) * (a.from[0] - at[0]) + (m.y - at[1]) * (a.from[1] - at[1]) > 0) ? Math.min(0.5, INTRO.eye / d) : 0, eye = q ? [at[0] + (m.x - at[0]) * q, at[1] + (m.y - at[1]) * q] : at; // la vue tient ensemble le repère et la place où il s'arrêtera ; jamais vers le bas, par où il arrive
   app.creating = { mode: 'new', ...needs(n), t: 0, at, eye }; body(true);
   if (c && a.yaw !== undefined) c.yaw = c.yawT = a.yaw;
-  if (a.from) { app.creating.from = a.from; setNpc(s, s.playerIdx, { gridX: a.from[0], gridY: a.from[1] }); if (c) { c.panX = (eye[0] - a.from[0]) * CELL; c.panZ = (eye[1] - a.from[1]) * CELL; } }
+  if (a.from) { app.creating.from = a.from; setNpc(s, s.playerIdx, { gridX: a.from[0], gridY: a.from[1], zone: zoneAt(s.seed, a.from[0], a.from[1]) }); if (c) { c.panX = (eye[0] - a.from[0]) * CELL; c.panZ = (eye[1] - a.from[1]) * CELL; } }
   if (c) { c.zoomT = c.zoomV = INTRO.zoom; c.pitchT = c.pitch = INTRO.pitch; c.room = INTRO.room; }
   return app.creating;
 }
@@ -50,9 +51,9 @@ stepIntro.tick = (app) => { // après chaque pas de simulation
   if (k.mode === 'rest') s.sub = 0; // la minute ne passe pas : on reprend à l'heure où l'on s'est arrêté
 };
 stepIntro.walk = (app, dt) => { // par image, en jeu : la caméra tient le lieu pendant qu'il y marche ; un doigt, le stick, un combat la rendent
-  const E = app.entry; if (!E) return false; const c = app.ctx && app.ctx.cam; E.t += dt;
+  const E = app.entry; if (!E) return false; const c = app.ctx && app.ctx.cam; E.t += dt; if (c) c.hush = true; // il entre sans voile, même s'il change de région en marchant (gfx_camera.trackTransitions)
   if (!app.move && !held(app) && !E.to.there(app.state)) app.move = E.to; // quelqu'un lui barrait la route : il insiste
-  if (app.move !== E.to || app.state.combat || E.t > INTRO.walk || (c && c.n > 0)) { app.entry = null; if (c) { c.idle = 99; setZoomTier(app.ctx, 1); c.idle = 99; } return false; }
+  if (app.move !== E.to || app.state.combat || E.t > INTRO.walk || (c && c.n > 0)) { app.entry = null; if (c) { c.hush = false; c.idle = 99; setZoomTier(app.ctx, 1); c.idle = 99; } return false; }
   if (c) frameAt(c, E.eye, 0, dt);
   return true;
 };
@@ -71,7 +72,7 @@ export function introEnd(app, hero, rebuild) { // « Commencer » : ni noir, ni 
   const k = app.creating; if (!k) return false;
   if (hero) introRestyle(app, hero, rebuild);
   const s = app.state, i = s.playerIdx, n = getNpc(s, i, N); s.ext[i].nosac = 1; // zéro sac : les mains et la ceinture (pocket.js)
-  app.creating = null; body(false); s.graceT = s.tick + REST.grace; app.hint = '';
+  app.creating = null; body(false); s.graceT = s.tick + REST.grace; app.hint = ''; startScene.tracks(s); // convoi : les pas des pillards sont encore frais
   if (k.from && !s.combat) { const f = entryOf.clear(s, k.at, k.from), m = app.ctx && app.ctx.entityMeshes.get(n.entityId); setNpc(s, i, { gridX: n.gridX = f[0], gridY: n.gridY = f[1] }); if (m) { m.position.x = f[0] * CELL; m.position.z = f[1] * CELL; } } // la rue a vécu : une case d'où la voie est libre
   if (k.at && !s.combat && (n.gridX !== k.at[0] || n.gridY !== k.at[1])) { app.move = { x: k.at[0], y: k.at[1], at: k.at, there: (q) => { const c = getNpc(q, i, N); return c.gridX === k.at[0] && c.gridY === k.at[1]; } }; app.entry = { to: app.move, t: 0, eye: k.eye }; }
   else if (app.ctx && app.ctx.cam) { setZoomTier(app.ctx, 1); app.ctx.cam.idle = 99; }

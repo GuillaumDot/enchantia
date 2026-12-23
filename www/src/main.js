@@ -21,7 +21,7 @@ import { feedFealtyFx } from './fealty_fx.js'; // la fidélité des tiens : mots
 import { feedElemFx } from './vfx_elem.js'; import { feedWorkFx } from './hero_work_fx.js'; import { stepWayFx, feedWayFx } from './way_fx.js'; import { feedMineFx } from './mine_fx.js'; // les éléments v22.2 : feu éteint, cendres, impact du travail
 import { feedSocietyFx } from './ui_society.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign } from './save.js';
-import { dozeOff, wakeUp } from './rest.js'; import { campResume } from './camp_set.js'; import { openRest, riseUp } from './rest_open.js'; import { restMenu } from './ui_rest.js'; import { keepFight } from './fight_keep.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
+import { dozeOff, wakeUp } from './rest.js'; import { campResume } from './camp_set.js'; import { openRest, riseUp } from './rest_open.js'; import { restMenu } from './ui_rest.js'; import { readPrefs, savePrefs } from './prefs.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
 import { hapticTap, unlockAudio, resolveSoundAsset, requestPersistentStorage, lockLandscape, deleteCloudAccount } from './native_bridge.js';
 
 const FL = MATH_CAPS.FLAGS, T = I18N.fr, PARTY = [{}, {}, {}, {}], VIEW = { party: PARTY, actions: [], ap: 10 }, N = {};
@@ -73,7 +73,8 @@ function onEvents(app) {
   }
 }
 
-const keep = (s) => (appState.creating ? Promise.resolve() : (keepFight(s), saveLocalTlv(s))).catch(() => {}); // création ou reprise ouverte : la partie gardée reste intacte ; en plein combat, il est gardé aussi (fight_keep.js)
+const keep = (s) => (appState.creating || appState.leaving ? Promise.resolve() : saveLocalTlv(s)).catch(() => {}); // création ou reprise ouverte, partie remplacée (import, effacement) : la partie gardée reste intacte
+const leave = async (job) => { appState.leaving = true; try { await job(); location.reload(); } catch (e) { appState.leaving = false; throw e; } };
 const newDay = (s) => { simDay(s); keep(s); }; // nuit dormie au feu : même passage de jour que minuit (sim_core.js)
 const simStep = (app) => { if (simTick(app.state) === 2) keep(app.state); stepIntro.tick(app); }; // un pas de 100 ms du cœur headless
 
@@ -109,7 +110,8 @@ function hudView(app, p) { // par image, sans allocation : VIEW et PARTY sont r�
   V.actions = cb ? combatActions(app) : IDLE; V.undo = !!(cb && cb.undo && cb.undo.idx === s.playerIdx); V.mine = !cb || myTurn(app); V.fast = !!app.fast; // tous les gestes du tour (ui_tactics.js) ; ui_thumb n'en montre que quatre
   if ((app.hudN = (app.hudN + 1) % 12) === 1) { // 5 fois par seconde : recrues dans l'équipe + badge d'ordre, le seul indice du jeu à la première interaction (hints.js)
     updateSquadHud(app, PARTY);
-    const k = firstHint(s, app.tapLast || app.talkIdx >= 0 || app.acted); if (k) { app.hint = k; app.hintT = s.tick + 90; }
+    if (app.talkIdx >= 0) app.acted = 1;
+    const k = !(app.dlg && app.dlg.src) && !(app.ctx.cine && app.ctx.cine.on) && firstHint(s, app.acted); if (k) { app.hint = k; app.hintT = s.tick + 90; }
   }
   updateHud(app.hud, V);
 }
@@ -132,7 +134,7 @@ export async function startGame(mode = 'new', hero = null, born = null) { // bor
   if (!s) throw new Error('Sauvegarde illisible'); // jamais de monde neuf à la place d'une reprise (l'autosauvegarde écraserait la partie)
   if (!fresh) { installCollide(s, getCell); installSim(s); } // décor solide + êtres vivants + coins (collide.js), puis les règles (sim_core.js) ; un monde neuf arrive avec les siennes (world_gen.js)
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
-  app.state = s;
+  app.state = s; Object.assign(s.settings, app.prefs); // les réglages de l'appareil suivent le joueur d'une partie à l'autre (prefs.js)
   app.ctx = initRenderer($('game'), { tier: s.settings.tier });
   bindContextRecovery(app.ctx); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
@@ -143,8 +145,8 @@ export async function startGame(mode = 'new', hero = null, born = null) { // bor
   });
   setTouchOffset(app.hud, s.settings.touchOffset ?? 36); applySettings(app); // lecture du monde (Diorama / Guidé), son, vibrations (ui_system.js)
   Object.assign(app, { pauseGpuForMenu, legacySound: (k) => resolveSoundAsset(k)(), setQuality: (q) => setQualityTier(app.ctx, q), setTouchOffset: (v) => setTouchOffset(app.hud, v),
-    exportSave: () => exportSaveFile(s), importSave: async (f) => { const st = await importSaveFile(f); if (st) { await saveLocalTlv(st); location.reload(); } },
-    reset: async () => { await resetCampaign(); location.reload(); }, deleteAccount: () => deleteCloudAccount(s.settings.bridgeUrl) });
+    exportSave: () => exportSaveFile(s), importSave: async (f) => { const st = await importSaveFile(f); if (st) { st.saveSeq = Math.max(st.saveSeq | 0, s.saveSeq | 0); await leave(() => saveLocalTlv(st)); } }, // au numéro suivant, et la partie en cours ne s'écrit plus par-dessus
+    reset: () => leave(resetCampaign), deleteAccount: () => deleteCloudAccount(s.settings.bridgeUrl) });
   try {
     app.worker = new Worker(new URL('./sim_worker.js', import.meta.url), { type: 'module' });
     app.worker.onmessage = (e) => { // SingleWriterBoundary : seul le thread principal écrit
@@ -163,7 +165,7 @@ export async function startGame(mode = 'new', hero = null, born = null) { // bor
   revealFog(s, getNpc(s, s.playerIdx, N).gridX, getNpc(s, s.playerIdx, N).gridY, 10);
   app.ctx.canvas.addEventListener('pointerup', (ev) => { if (!app.creating) handleTap(app, ev); }); // création ou reprise ouverte : le monde se regarde, on n'y agit pas
   initAnatomyPress(app, pickAt); // appui long sur un ennemi : viser un membre
-  const sleepSave = () => { if (!appState.creating) { dozeOff(s); s.settings.napAt = Date.now(); } return keep(s); }; // quitter le jeu endort le groupe sur place (rest.js) ; création ouverte : rien n'est écrit
+  const sleepSave = () => { savePrefs(s.settings); if (!appState.creating) { dozeOff(s); s.settings.napAt = Date.now(); } return keep(s); }; // quitter le jeu endort le groupe sur place (rest.js) ; création ouverte : rien n'est écrit
   window.addEventListener('pagehide', sleepSave);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sleepSave(); else resumeFromSleep(); });
   app.running = true; app.last = app.touchT = performance.now();
@@ -185,7 +187,7 @@ async function boot() {
   let n = 0, t0 = 0; const ds = [], tick = (t) => { if (t0) ds.push(t - t0); t0 = t; if (++n < 24) requestAnimationFrame(tick); else createPerfMonitor.hz = 1000 / ds.sort((a, b) => a - b)[ds.length >> 1]; };
   requestAnimationFrame(tick); // cadence réelle de l'écran, mesurée sur le titre : 30 = mode économie d'énergie (gfx_perf.js)
   const has = await loadLocalTlv().catch(() => null), again = !!globalThis.ENCHANTIA_NEW; // again : monde neuf redemandé, la page vient d'être rechargée (boot.js)
-  if (has && has.settings.sound === false) unlockAudio.off = true; // son du jeu coupé : aucun contexte audio, la musique du téléphone continue
+  if ((appState.prefs = readPrefs(has && has.settings)).sound === false) unlockAudio.off = true; // son du jeu coupé : aucun contexte audio, la musique du téléphone continue
   appState.ver = ($('ver') || {}).textContent; if (!has && !again) makeWorld.warm(townCell.seed); // pendant le titre, le Worker apprend les règles (world_gen.js)
   appState.intro = openTitle(w, { resume: !!has, stale: !has && await loadLocalTlv.stale().catch(() => false), restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => { introEnd(appState, hero, buildMeshes); keep(appState.state); }, rest: () => openRestMenu(appState), again: () => bootSeed.again(), face: () => { const m = heroMesh(appState); return m && m.userData.rig ? headShot(appState.ctx, m) : null; }, // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
     start: async (mode, hero) => {

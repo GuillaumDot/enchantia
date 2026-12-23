@@ -211,6 +211,7 @@ select, input[type=range] { font: inherit; color: var(--enc-text); background: #
 /* ── Lecture du monde « Diorama » (réglage par défaut, ui_system.js) : 85 % de l'écran rendus au monde, rien ne flotte sur les
    têtes ni sur les bords. Le réglage « Guidé » retire la classe body.diorama et tout ce qui suit : l'ancien HUD revient tel quel. ── */
 body.diorama .q-layer, body.diorama .thr-layer, body.diorama .q-track, body.diorama .cmp-wp, body.diorama .hud-minimap { display: none !important; } /* « ! », « ? », flèches de bord, suivi de quête, cap GPS, mini-carte */
+body.diorama .ia-tag.unk, body.diorama .ia-tag.be i { display: none !important; } /* aucune icône au-dessus d'un être : un connu a son nom, un inconnu rien, le geste est sur le bouton */
 body.diorama .joy-zone:not(.on) .joy-base { opacity: 0; } /* le joystick naît sous le pouce, puis s'efface */
 body.diorama .hud-top { background: none; border: 0; box-shadow: none; border-image: none; opacity: .7; padding: 0 8px; min-width: 0; } body.diorama .hud-top::before, body.diorama .hud-top::after { display: none; }
 body.diorama .hud-hero .pp-face { width: 46px; height: 46px; border-width: 2px; } body.diorama .pp-lvl { left: 30px; top: 30px; transform: scale(.8); }

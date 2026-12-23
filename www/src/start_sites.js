@@ -25,7 +25,15 @@ const mix = (list, rng) => { const L = list.slice(); for (let i = L.length - 1; 
 const ring = (x, y, R, rng) => { const a0 = rng() * 6.2832, out = []; for (const r of R) for (let k = 0; k < 12; k++) out.push([Math.round(x + Math.cos(a0 + k * 0.5236) * r), Math.round(y + Math.sin(a0 + k * 0.5236) * r)]); return out; };
 
 function wooded(s, x, y) { let n = 0; for (let a = 0; a < 8; a++) if (WOOD.has(sampleBiome(s.seed, Math.round(x + Math.cos(a * 0.7854) * 5), Math.round(y + Math.sin(a * 0.7854) * 5)).b)) n++; return n; }
-function wild(s, x, y) { return startKind(s, x, y) > 0; } // ni rue, ni maison, ni eau, ni repaire, zone 1 (hero_start.js)
+function wild(s, x, y, z = 1) { return startKind(s, x, y, z) > 0; } // ni rue, ni maison, ni eau, ni repaire, zone 1 (hero_start.js)
+function trees(s, x, y) { let n = 0; for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) { const v = getCell(s.grid, x + dx, y + dy); if (((v >> 10) & 3) === 2 && (v >> 20) & 1 && !(v >>> 24)) n++; } return n; } // de vrais troncs à 18 m, pas seulement un biome
+let EYES = null; // par cité : ce que gardent les gardes (portes, caserne, prison), où se tiennent les marchands (étals, taverne, forge)
+function eyes(T) {
+  if (!EYES) EYES = new Map(); if (EYES.has(T.id)) return EYES.get(T.id);
+  const at = (re) => T.lots.filter((l) => re.test(l.loc || '')).map((l) => l.door), E = { w: [...T.gates.map((g) => [g.x, g.y]), ...at(/^(barracks|prison)$/)], m: [...T.props.filter((p) => p.k === 'market_stall').map((p) => [p.x, p.y]), ...at(/^(tavern|smithy)$/)] };
+  EYES.set(T.id, E); return E;
+}
+const seen = (T, x, y, r) => { const E = eyes(T), n = (L) => (L.some((q) => Math.hypot(q[0] - x, q[1] - y) <= r) ? 1 : 0); return n(E.w) + n(E.m); }; // 2 : garde et marchand à r cases ; 1 : l'un des deux
 // Repères de l'intérieur et des portes des bourgs, que landmark() (jalons des routes, murs vus du dehors) ne connaît pas.
 const FIX_FR = { prop_well: 'd\'un puits', prop_cart: 'd\'une charrette', prop_cart_02: 'd\'une charrette', prop_lantern: 'd\'une lanterne', signpost: 'd\'une borne', tavern: 'd\'une taverne' };
 let FIX = null;
@@ -44,21 +52,23 @@ const FIND = {
     for (const T of Z1.filter((t) => t.kind === 'city')) {
       const inn = T.lots.filter((l) => l.loc === 'tavern'), low = T.lots.filter((l) => l.q === 'low'), quay = [];
       for (let i = 0; i < 160; i++) { const a = rng() * 6.2832, r = rng() * (T.r + 4), x = Math.round(T.x + Math.cos(a) * r), y = Math.round(T.y + Math.sin(a) * r); if (street(x, y) && [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dy]) => (getCell(s.grid, x + dx, y + dy) & 15) === 4)) quay.push([x, y]); }
-      const doors = mix([...inn.map((l) => [l.door, 'porch']), ...inn.map((l) => [l.door, 'porch']), ...low.map((l) => [l.door, 'alley'])], rng), at = quay.length ? [[quay[0], 'quay'], ...doors] : doors;
-      if (at.length > 1 && rng() < 0.5) at.push(at.shift());
-      for (const [d, spot] of at) for (const [x, y] of ring(d[0], d[1], spot === 'quay' ? [0, 1] : [2, 3, 1], rng)) if (street(x, y) && free(s, x, y) && !indoors(s, x, y)) yield { x, y, town: T.id, spot };
+      const near = { quay: quay.slice(0, 6), porch: inn.map((l) => l.door), alley: low.map((l) => l.door) }, L = {};
+      for (const k in near) { L[k] = []; for (const d of mix(near[k], rng)) for (const [x, y] of ring(d[0], d[1], k === 'quay' ? [0, 1] : [2, 3, 1], rng)) if (street(x, y) && free(s, x, y) && !indoors(s, x, y)) L[k].push([x, y]); }
+      const spots = mix(Object.keys(L).filter((k) => L[k].length), rng), done = new Set(); // quai, porche ou ruelle : le tirage choisit le décor ; dans ce décor, d'abord les places sous l'œil des gardes et des commerçants
+      for (const lv of [[[2, 8], [2, 12], [1, 12]], [[0, 0]]]) for (const spot of spots) for (const [k, r] of lv) for (const [x, y] of L[spot]) { const c = x * 4096 + y; if (done.has(c) || seen(T, x, y, r) < k) continue; done.add(c); yield { x, y, town: T.id, spot }; }
     }
   },
   * comer(s, rng) {
-    for (const T of mix(Z1.filter((t) => t.kind !== 'city' && t.gates.length), rng)) for (const g of mix(T.gates, rng)) for (const d of [5, 6, 4, 7]) for (const o of [0, 1, -1, 2, -2]) {
+    for (const T of mix(Z1.filter((t) => t.kind !== 'city' && t.gates.length), rng)) for (const z of [1, 2]) for (const g of mix(T.gates, rng)) for (const d of [5, 6, 4, 7]) for (const o of [0, 1, -1, 2, -2]) {
       const c = Math.cos(g.a), n = Math.sin(g.a), x = Math.round(g.x + c * d - n * o), y = Math.round(g.y + n * d + c * o);
-      if (free(s, x, y)) yield { x, y, town: T.id, look: [T.x, T.y] }; // la zone du bourg (settlement.js) fait foi : le terrain change de zone à ses portes
+      if (zoneAt(s.seed, x, y) === z && free(s, x, y)) yield { x, y, town: T.id, look: [T.x, T.y] }; // un bourg de zone 1, d'abord par une porte qui l'est aussi ; jamais par la zone 3
     }
   },
-  * wolf(s, rng) { const L = mix(marks(), rng); for (const min of [3, 1]) for (const [mx, my] of L) for (const [x, y] of ring(mx, my, min > 1 ? [8, 10, 6] : [7, 9, 11], rng)) if (wooded(s, x, y) >= min && wild(s, x, y)) yield { x, y }; }, // une vraie lisière, sinon un bouquet d'arbres
+  * wolf(s, rng) { const L = mix(marks(), rng); for (const [min, tr] of [[3, 5], [1, 5], [3, 0], [1, 0]]) for (const [mx, my] of L) for (const [x, y] of ring(mx, my, min > 1 ? [8, 10, 6] : [7, 9, 11], rng)) if (wooded(s, x, y) >= min && wild(s, x, y) && (!tr || trees(s, x, y) >= tr)) yield { x, y }; }, // une vraie lisière, avec ses arbres ; sinon un bouquet
   * hermit(s, rng) {
     const F = []; for (const T of Z1) for (const f of T.farms) F.push([f, T]);
-    for (const [f, T] of mix(F, rng)) for (const [x, y] of ring(f.x, f.y, [9, 11, 13, 15, 17], rng)) if (wild(s, x, y) && checkClearance(s.grid, x, y, MATH_CAPS.CLEARANCE)) yield { x, y, town: T.id, farm: [Math.round(f.x), Math.round(f.y)] };
+    const L = mix(F, rng); for (const z of [1, 2]) for (const [f, T] of L) for (const [x, y] of ring(f.x, f.y, [9, 11, 13, 15, 17], rng)) if (wild(s, x, y, z) && // z 2 : des champs d'un bourg de zone 1 débordent sur la lisière
+      checkClearance(s.grid, x, y, MATH_CAPS.CLEARANCE)) yield { x, y, town: T.id, farm: [Math.round(f.x), Math.round(f.y)] };
   },
   * convoy(s, rng) {
     for (let t = 0; t < 400; t++) {

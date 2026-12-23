@@ -8,7 +8,7 @@ import { unlock } from './audio.js';
 import { hapticTap } from './native_bridge.js';
 import { mates } from './squad.js'; import { getNpc } from './state.js'; import { mateLabel, gearPick, sackBox } from './ui_mate_gear.js';
 import { renderSheet } from './ui_sheet.js';
-import { PHYS } from './phys_body.js';
+import { PHYS } from './phys_body.js'; import { savePrefs } from './prefs.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 export const AIDS = Object.freeze(['Diorama', 'Guidé']);
@@ -44,7 +44,7 @@ function confirmTwice(node, key) { // double toucher sans boîte de dialogue blo
 }
 
 export function renderSystem(el, app) { // onglet Réglages
-  el.replaceChildren();
+  el.replaceChildren(); el.onchange = () => savePrefs(app.state.settings); // gardés sur l'appareil, même pendant la reprise (prefs.js)
   const s = app.state, st = s.settings, row = (label) => { const r = h('div', 'set-row', el); h('label', '', r, label); return r; };
   const pick = (label, list, cur, on) => { const sel = h('select', '', row(label)); list.forEach((t, i) => { const o = h('option', '', sel, t); o.value = i; if (i === cur) o.selected = true; }); sel.onchange = () => on(+sel.value); return sel; };
   const check = (label, cur, on) => { const c = h('input', '', row(label)); c.type = 'checkbox'; c.checked = cur; c.onchange = () => on(c.checked); return c; };

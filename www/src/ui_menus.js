@@ -53,6 +53,8 @@ export function openWindow(app, name, tab, page) {
     return null;
   }
   if (ALIAS[name]) { const a = ALIAS[name]; tab = tab ?? a[1]; page = page ?? (a[2] | 0); name = a[0]; }
+  if (app.creating && name !== 'sys') return null; // reprise ouverte : Réglages seuls, le héros dort
+  if (name !== 'sys') app.acted = 1; // première interaction : l'indice (hints.js)
   if (tab == null) { const l = LAST[name] || [0, 0]; tab = l[0]; page = page ?? l[1]; } // fenêtre seule : la page où on l'avait laissée
   page = page | 0;
   const tabs = TABS[name];
@@ -62,7 +64,7 @@ export function openWindow(app, name, tab, page) {
   leaf.unseal(w);
   w.current = name; w.at = [name, tab, page]; LAST[name] = [tab, page]; engrave(true);
   w.nav.replaceChildren();
-  for (const k of Object.keys(TABS)) {
+  for (const k of app.creating ? ['sys'] : Object.keys(TABS)) {
     const b = h('button', k === name ? 'on' : '', w.nav, NAMES[k]); b.dataset.k = k;
     b.onclick = () => openWindow(app, k);
   }

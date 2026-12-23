@@ -151,6 +151,6 @@ export function trackTransitions(ctx, zone, interior) { // fondu aux frontières
   if (cam.interior < 0) { cam.zone = zone; cam.interior = interior; return; }
   if (zone === cam.zone && interior === cam.interior) return;
   const parchment = zone !== cam.zone;
-  cam.zone = zone; cam.interior = interior;
+  cam.zone = zone; cam.interior = interior; if (cam.hush) return;
   fadeTransition(() => { ctx.needsResync = true; }, parchment ? 'parchment' : '#000');
 }

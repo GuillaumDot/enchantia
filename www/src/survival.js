@@ -37,4 +37,4 @@ export function installSurvival(s) {
 }
 // Un pas du cœur : à chaque heure pleine, les compagnons boivent à la gourde (thirst_road.stepRoadWater) et recousent les plaies. Chaque minute, le
 // héros sans sac lâche ce que ses mains ne tiennent plus (pocket.js).
-export function stepSurvival(s, clk) { if (clk) stepPocket(s); return clk && s.minute % 60 === 0 ? stepRoadWater(s) + stepStitch(s) : 0; }
+export function stepSurvival(s, clk) { if (clk) stepPocket.all(s); return clk && s.minute % 60 === 0 ? stepRoadWater(s) + stepStitch(s) : 0; }

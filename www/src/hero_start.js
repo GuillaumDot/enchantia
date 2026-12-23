@@ -69,8 +69,8 @@ function roadGap(x, y) { // distance (cases) à la route la plus proche, 99 si a
 }
 
 // 0 = interdit ; 1 = sûr mais perdu en pleine nature ; 2 = bord de route ; 3 = lisière d'un bourg (là où dorment les sans-toit).
-export function startKind(s, x, y) {
-  if (zoneAt(s.seed, x, y) !== 1) return 0;
+export function startKind(s, x, y, zmax = 1) { // zmax : plus haute zone admise
+  if (zoneAt(s.seed, x, y) > zmax) return 0;
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (townCell(x + dx, y + dy)) return 0; // ni rue, ni cour, ni maison, ni chaussée
   if (!checkClearance(s.grid, x, y, MATH_CAPS.CLEARANCE) || (s.blocked && s.blocked(x, y))) return 0;
   let edge = 0;

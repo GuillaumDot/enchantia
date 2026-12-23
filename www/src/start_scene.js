@@ -34,10 +34,10 @@ function cell(s, sc, x, y, r0, r1, salt, taken = []) { // case libre entre r0 et
   }
   return null;
 }
-function folk(s, at, o) { // un habitant de plus : ancres de sa journée (npc_routine.js), profil tiré par la graine
+function folk(s, at, o) { // un sans-toit de plus, sans sac lui non plus (pocket.js) : ancres de sa journée (npc_routine.js), profil tiré par la graine
   const i = dispatchIntent(s, { type: 'spawn', npc: { gridX: at[0], gridY: at[1], faction: 1, bitFlags: FL.CIVIL, zone: 1, copper: o.copper } }); if (!(i >= 0)) return -1;
   generateUniqueNpcProfile(s, i); setNpc(s, i, { primaryDisc: o.cls, level: 1 });
-  Object.assign(s.ext[i], { cls: o.cls, home: at, work: at, hearth: o.hearth, wf: o.wf, town: o.town }, o.job ? { job: o.job } : {});
+  Object.assign(s.ext[i], { cls: o.cls, home: at, work: at, hearth: o.hearth, wf: o.wf, town: o.town, nosac: 1 }, o.job ? { job: o.job } : {});
   return i;
 }
 
@@ -84,11 +84,12 @@ startScene.late = (s) => { // l'épave : une charrette de plus dans s.w.carts, m
 };
 
 startScene.tracks = (s) => { // vers le repaire le plus proche : qui sait lire les traces saura où est passé le reste
-  const sc = s.start; if (!sc || sc.kind !== 'convoy') return 0;
+  const sc = s.start, T = s.wt && s.wt.tracks; if (!sc || sc.kind !== 'convoy' || !sc.cart) return 0;
   const [cx, cy] = sc.cart; let who = -1, bd = 1e9, bx = 0, by = 0, k = 0;
   for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, N); if (n.faction !== 2 || n.bitFlags & FL.BEAST) continue; const d = Math.hypot(n.gridX - cx, n.gridY - cy); if (d < bd) { bd = d; who = i; bx = n.gridX; by = n.gridY; } }
   if (who < 0) return 0;
-  const a = Math.atan2(by - cy, bx - cx), dir = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
+  if (T) for (let j = 0; j < T.t.length; j++) if (T.who[j] === who) T.t[j] = -1e9; // reposées à l'entrée du héros : la création a pu durer, elles sont fraîches
+  const a = Math.atan2(by - cy, bx - cx), dir = (Math.round(Math.atan2(bx - cx, cy - by) / (Math.PI / 4)) + 8) & 7; // a : place des pas ; dir : 0 = nord, sens horaire (tracks.js)
   for (const side of [-1, 1]) for (let j = 1; j <= SCENE.steps; j++) { const x = Math.round(cx + Math.cos(a) * j * 1.4 - Math.sin(a) * side), y = Math.round(cy + Math.sin(a) * j * 1.4 + Math.cos(a) * side); if (free(s, x, y)) { leaveTrack(s, who, x, y, dir, 'human', 1); k++; } }
   return k;
 };
