@@ -14,7 +14,7 @@ const AT = opt('--at', '44,62;41,57').split(';').map((q) => q.split(',').map(Num
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), LOW = /^(sit|chair|sleep|lie|bed|kneel|crouch)/;
 const med = (L) => { const a = L.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; }, pc = (a, b) => (b ? (100 * a / b).toFixed(1) + ' %' : '0');
 
-// --- dans la page : une ligne par corps et par image [t, x, z, cap, vitesse, assis, clip, case x, case y, visible]
+// --- dans la page : une ligne par corps et par image [t, x, z, cap, vitesse, assis, clip, case x, case y, visible, pieds posés, activité, à qui il parle, le clip tient les jambes]
 const record = async () => {
   const app = window.__app, ctx = app.ctx, S = await import('./src/state.js'), Li = await import('./src/livelihood.js'), NR = await import('./src/npc_routine.js'), D = await import('./src/data_world.js'), R3 = await import('./src/render3d.js');
   if (R3.setQualityTier) R3.setQualityTier(ctx, 1); app.state.settings.tier = 1; if (ctx.perf) ctx.perf.cool = 1e9;
@@ -26,7 +26,7 @@ const record = async () => {
       const n = S.getNpc(s, i, {}); if (!(n.bitFlags & ALIVE) || Math.hypot(m.position.x - h.position.x, m.position.z - h.position.z) > 30) continue;
       const F = u.rig.flow; let top = null; for (const e of F.ents) if (e.w > 0.5 && (!top || e.tier >= top.tier)) top = e;
       const a = NR.npcActivity(s, i), q = E.rec[i] || (E.rec[i] = { trade: Li.tradeOf(s, i, n, s.ext[i] || {}), fr: [] }), legs = !!top && top.D.mask.lo && !top.nolo;
-      q.fr.push([ctx.time, m.position.x, m.position.z, m.rotation.y, u.spd || 0, u.seat ? 1 : 0, top ? top.D.name.split('@')[0] : '', n.gridX, n.gridY, m.visible && !u.hide ? 1 : 0, legs || F.lc.m < 0.3 ? 1 : 0, a ? a.act + (a.arrived ? '*' : '') : '']);
+      q.fr.push([ctx.time, m.position.x, m.position.z, m.rotation.y, u.spd || 0, u.seat ? 1 : 0, top ? top.D.name.split('@')[0] : '', n.gridX, n.gridY, m.visible && !u.hide ? 1 : 0, legs || F.lc.m < 0.3 ? 1 : 0, a ? a.act + (a.arrived ? '*' : '') : '', a && a.with >= 0 ? a.with : -1, legs ? 1 : 0]);
     }
   };
   ctx.renderer.render = (sc, cam) => { sc.updateMatrixWorld(); if (cam) cam.updateMatrixWorld(); try { frame(); } catch (e) { E.err = String(e && e.stack || e).slice(0, 300); } };
@@ -34,12 +34,12 @@ const record = async () => {
 
 // --- les nombres
 function measure(R, dt) {
-  const O = { stop: [], start: [], turn: [], jump: [], sit: [], slide: 0, still: 0, back: 0, near: 0, up: 0, seated: 0, blink: 0, swap: 0, cross: 0 }, nm = (i) => `#${i} ${R[i].trade || '?'}`, T0 = Math.min(...Object.values(R).map((q) => q.fr[0][0])), W = (v, i, f) => [v, `${nm(i)} à ${(f[0] - T0).toFixed(1)} s (${f[6] || 'marche'})`];
+  const O = { who: {}, stop: [], start: [], turn: [], jump: [], sit: [], slide: 0, still: 0, back: 0, near: 0, turned: 0, talk: 0, up: 0, seated: 0, blink: 0, swap: 0, cross: 0 }, nm = (i) => `#${i} ${R[i].trade || '?'}`, T0 = Math.min(...Object.values(R).map((q) => q.fr[0][0])), W = (v, i, f) => [v, `${nm(i)} à ${(f[0] - T0).toFixed(1)} s (${f[6] || 'marche'})`];
   for (const i in R) {
     const F = R[i].fr; let seg = [F[0]]; const segs = [seg];
     for (let k = 1; k < F.length; k++) {
       const a = F[k - 1], b = F[k], gap = b[0] - a[0], d = Math.hypot(b[1] - a[1], b[2] - a[2]); if (a[9] !== b[9]) O.blink++;
-      if (b[5]) { O.seated++; if (b[6] && !LOW.test(b[6])) O.up++; }
+      if (b[5]) { O.seated++; if (b[13] && b[6] && !LOW.test(b[6])) O.up++; }
       if (gap < 0.12 && b[9] && a[9]) { if (d > 0.5) O[b[5] && !a[5] ? 'sit' : 'jump'].push(W(d, i, b)); }
       if (gap > 0.2 || d > 0.2 || a[5] || b[5] || !a[9] || !b[9]) { seg = []; segs.push(seg); } seg.push(b);
     }
@@ -51,9 +51,10 @@ function measure(R, dt) {
   for (const k of K) {
     const C = at[k], L = Object.entries(C).filter(([, f]) => f[9]);
     for (const [i, f] of L) {
-      const p = P && P[i]; if (p && p[10] && f[10] && p[6] === f[6]) { O.still++; if (Math.hypot(f[1] - p[1], f[2] - p[2]) > 0.05) O.slide++; }
+      const p = P && P[i]; if (p && p[10] && f[10] && p[6] === f[6] && !p[5] && !f[5]) { O.still++; if (Math.hypot(f[1] - p[1], f[2] - p[2]) > 0.05) O.slide++; }
       let best = 3, e = 0; for (const [j, g] of L) { if (j === i) continue; const d = Math.hypot(g[1] - f[1], g[2] - f[2]); if (+j > +i && d < 0.45 && !f[5] && !g[5]) O.cross++; if (d < best) { best = d; e = Math.abs(wrap(Math.atan2(g[1] - f[1], g[2] - f[2]) - f[3])); } }
       if (best < 3 && f[4] < 0.15 && !f[5] && !/^sleep/.test(f[6])) { O.near++; if (e > 2.1) O.back++; }
+      const w = f[12] >= 0 && /^talk/.test(f[11]) && C[f[12]]; if (w && w[9] && f[4] < 0.15 && w[4] < 0.15 && !f[5]) { O.talk++; if (Math.abs(wrap(Math.atan2(w[1] - f[1], w[2] - f[2]) - f[3])) > 1.05) { O.turned++; O.who[`#${i} ${R[i].trade} dos à #${f[12]} ${R[f[12]].trade}`] = (O.who[`#${i} ${R[i].trade} dos à #${f[12]} ${R[f[12]].trade}`] | 0) + 1; } }
       if (p && (p[7] !== f[7] || p[8] !== f[8])) for (const [j, g] of L) { const q = P[j]; if (+j > +i && q && q[7] === f[7] && q[8] === f[8] && g[7] === p[7] && g[8] === p[8]) O.swap++; }
     }
     P = C;
@@ -79,10 +80,12 @@ function say(tag, { O, min, n }) {
   sauts > 0,5 m en une image    ${O.jump.length}, en s'asseyant ${O.sit.length}
   glissades jambes à l'arrêt    ${pc(O.slide, O.still)}
   dos au plus proche (< 3 m)    ${pc(O.back, O.near)}
+  ne regarde pas à qui il parle ${pc(O.turned, O.talk)} de ${O.talk} relevés
   debout sur un siège           ${pc(O.up, O.seated)} des images tenues par un siège
   corps l'un dans l'autre       ${O.cross} relevés
   échanges de cases             ${O.swap}
   apparitions, disparitions     ${O.blink}`);
+  if (WHO && O.turned) console.log('  tournés ailleurs : ' + Object.entries(O.who).sort((a, b) => b[1] - a[1]).slice(0, 8).map((q) => q[0] + ' (' + q[1] + ')').join(' ; '));
   if (WHO) for (const [k, L] of [['arrêts', O.stop.filter((q) => q[0] < 0.25)], ['départs', O.start.filter((q) => q[0] < 0.25)], ['demi-tours', O.turn], ['sauts', O.jump], ['sauts d\'assise', O.sit]]) if (L.length) console.log(`  ${k} : ` + L.sort((a, b) => (/^s|^d.*r.*s$/.test(k) && k !== 'départs' ? b[0] - a[0] : a[0] - b[0])).slice(0, 6).map((q) => `${q[0].toFixed(2)} ${q[1]}`).join(' ; '));
 }
 

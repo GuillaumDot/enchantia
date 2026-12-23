@@ -15,7 +15,7 @@ import { windDrift, windVec } from './elem_phys.js';
 export const NPC_SENSE = Object.freeze({
   eyeH: 1.55, windGain: 0.45, insideAtten: 0.5, snowAtten: 0.78, asleep: 0.7,
   turn: 0.15, wake: 0.2, // force entendue (0..1) à partir de laquelle on tourne la tête, on se réveille
-  hold: 50, loud: 30 // ticks (10 par seconde) : l'attention reste au bruit ; celui qui l'a fait s'entend de plus loin
+  hold: 50, glance: 15, loud: 30 // ticks (10 par seconde) : l'attention reste au bruit ; le coup d'œil de qui parle ; celui qui l'a fait s'entend de plus loin
 });
 const FL = MATH_CAPS.FLAGS, O = {}, P = {};
 const earsOf = (s) => { const wt = transientOf(s); return wt.ears || (wt.ears = new Map()); };
@@ -65,6 +65,8 @@ export function emitSound(s, x, y, power = 6, kind = 'noise', src = -1) {
 }
 // Ce que i écoute en ce moment (le dernier bruit entendu, encore frais), ou null.
 export function heardAt(s, i) { const q = s && s.wt && s.wt.ears && s.wt.ears.get(i); return q && (s.tick | 0) - q.t <= NPC_SENSE.hold ? q : null; }
+// Le corps se tourne-t-il vers ce bruit ? Pas vers l'ouvrage d'un voisin (la forge cogne tout le jour) ; en pleine causerie, un coup d'œil, puis il revient à l'autre.
+heardAt.turns = (s, i, talking = false) => { const q = heardAt(s, i); return q && q.src !== i && (q.kind !== 'work' || q.src === s.playerIdx) && (!talking || (s.tick | 0) - q.t <= NPC_SENSE.glance) ? q : null; };
 
 // i sait-il que who est là ? 2 : il le voit (perceive : lumière, dos, cachette), 1 : il vient de l'entendre, 0 : non.
 export function noticedBy(s, i, who = s.playerIdx) {

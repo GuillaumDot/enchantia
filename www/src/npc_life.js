@@ -195,7 +195,7 @@ export function updateNpcLife(ctx, s, p, dt) {
       u.faceT = u.fwT;
     } else if (u.spd > 0.4) u.fwK = -1;
     const fo = faceOf(u, mesh); if (fo !== undefined && alive) u.faceT = fo; // il se tourne vers celui avec qui il parle (debout)
-    const hq = alive && !asleep && !fight ? heardAt(s, i) : null; if (hq && (hq.x !== n.gridX || hq.y !== n.gridY)) u.faceT = Math.atan2(hq.x - n.gridX, hq.y - n.gridY); // un bruit : il tourne la tête (npc_sense.js)
+    const hq = alive && !asleep && !fight ? heardAt.turns(s, i, (a && a.with >= 0) || fo !== undefined) : null; if (hq && (hq.x !== n.gridX || hq.y !== n.gridY)) u.faceT = Math.atan2(hq.x - n.gridX, hq.y - n.gridY); // un bruit : il tourne la tête (npc_sense.js)
     if (!hq && alive && s.th && s.th[i] && s.th[i].st) u.faceT = Math.atan2(dx, dz); // menace annoncée (threat.js) : elle fixe le joueur
     if (u.tkT > 0) { u.tkT -= dt; u.faceT = Math.atan2(dx, dz); } // en dialogue avec le héros (body_fx.stepTalkBody) : il lui fait face, même au travail
     if (u.offU === 2) u.faceT = u.offY; // assis, couché : la tête seule se tourne
