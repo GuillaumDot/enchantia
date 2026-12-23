@@ -15,7 +15,7 @@ import { wearOf, lotKey, ENTROPY } from './entropy.js';
 import { groundMatrix } from './gfx_terrain.js';
 import { stepGhostGfx } from './gfx_ghost.js';
 import { stepSmallGfx } from './gfx_small.js';
-import { stepWoodGfx } from './gfx_small_wood.js';
+import { stepWoodGfx } from './gfx_small_wood.js'; import { stepWaterGfx } from './gfx_small_water.js'; import { stepOpenGfx } from './gfx_small_open.js';
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 import { FAUNA, FAUNA_KINDS } from './fauna.js';
 import { stepLgdGfx } from './gfx_lgd.js';
@@ -97,7 +97,7 @@ function ruins(ctx, G, s, p) { // maison à l'état de ruine : le modèle instan
 // Chaque image, après les décors (render3d) : p = héros. Retourne le nombre de charrettes affichées.
 export function stepWorldGfx(ctx, s, p, dt) {
   const G = state(ctx);
-  carts(ctx, G, s, p, dt); stepGhostGfx(ctx, s, p, dt); stepSmallGfx(ctx, s, p, dt); stepWoodGfx(ctx, s, p, dt); // morts apparus (gfx_ghost.js) ; lièvres, oiseaux, abeilles, corbeaux (gfx_small.js) ; écureuils, passereaux, papillons, lucioles (gfx_small_wood.js)
+  carts(ctx, G, s, p, dt); stepGhostGfx(ctx, s, p, dt); stepSmallGfx(ctx, s, p, dt); stepWoodGfx(ctx, s, p, dt); stepWaterGfx(ctx, s, p, dt); stepOpenGfx(ctx, s, p, dt); // morts apparus (gfx_ghost.js) ; lièvres, oiseaux, abeilles, corbeaux (gfx_small.js) ; écureuils, passereaux, papillons, lucioles (gfx_small_wood.js) ; hérons, canards, mouettes, grenouilles, feux follets (gfx_small_water.js) ; perdrix, rapace, marmottes, chocards, corneilles (gfx_small_open.js)
   if ((G.t += dt) < 0.35) return G.carts.size;
   G.t = 0; prints(ctx, G, s, p); stepLgdGfx(ctx, s, p); flames(ctx, G, s, p); ruins(ctx, G, s, p);
   return G.carts.size;
