@@ -76,7 +76,7 @@ export function attends(s, a, b) {
 }
 
 // i dit text à to (deux habitants), à la suite de ce qu'ils se disent déjà. o = { f : nouvelle { line, lvl, id }, vol, tone, once : ne se redit pas }. Trop loin du
-// héros : personne ne s'en occupe (false).
+// héros : personne ne s'en occupe (false). wait : pas de 100 ms avant la première phrase (finir son pas, se tourner).
 export function utter(s, i, to, text, o = {}) {
   const me = s.playerIdx; if (!(me >= 0) || !text) return false;
   const p = getNpc(s, me, P), px = p.gridX, py = p.gridY, n = getNpc(s, i, N); if (Math.max(Math.abs(n.gridX - px), Math.abs(n.gridY - py)) > LISTEN.far) return false;
@@ -85,8 +85,17 @@ export function utter(s, i, to, text, o = {}) {
     if (L.chats.length >= LISTEN.max) { const j = L.chats.findIndex((x) => !x.q.length && x.k !== L.key); if (j < 0) return false; L.chats.splice(j, 1); } // celle qui s'attardait laisse sa place
     L.chats.push(c = { k, a: i, b: to, t0: s.tick, end: s.tick, q: [], old: [] });
   }
-  const t = Math.max(s.tick, c.end); c.q.push({ i, to, text, t, f: o.f || null, vol: o.vol || 1, tone: o.tone || '', once: !!o.once }); c.end = t + LISTEN.reply; return true;
+  const t = Math.max(s.tick + (o.wait | 0), c.end); c.q.push({ i, to, text, t, f: o.f || null, vol: o.vol || 1, tone: o.tone || '', once: !!o.once }); c.end = t + LISTEN.reply; return true;
 }
+// Répliques qui attendent d'être dites, que la halte à deux cale sur les corps (npc_halt.stage) : lines les donne, place fixe l'heure et le geste (g) de
+// l'une, drop la retire (un mur entre eux). heed : ces deux-là ont encore à dire et le héros se tourne vers eux, ils restent ensemble.
+utter.lines = (s) => (s._ls ? s._ls.chats.flatMap((c) => c.q) : []);
+utter.place = (s, q, t, g) => { const c = s._ls.chats.find((x) => x.q.includes(q)); if (!c) return; q.t = t; q.st = 1; if (g) q.g = g; c.q.sort((a, b) => a.t - b.t); c.end = c.q[c.q.length - 1].t + LISTEN.reply; };
+utter.drop = (s, q) => { const L = s._ls, c = L.chats.find((x) => x.q.includes(q)); if (!c) return; c.q.splice(c.q.indexOf(q), 1); if (!c.q.length && !c.old.length) L.chats.splice(L.chats.indexOf(c), 1); };
+utter.heed = (s, a, b) => {
+  const L = s._ls, c = L && L.chats.find((x) => x.k === pair(a, b)); if (!c || !(c.q.length || c.old.length)) return false;
+  if (c.k === L.key) return true; if (L.busy >= 0 || s.tick - L.at > LISTEN.aim) return false; const [d, k] = toward(s, a, b); return d <= LISTEN.side || k >= LISTEN.cone;
+};
 // i est-il pris dans une conversation près du héros ?
 export const chatting = (s, i) => !!(s._ls && s._ls.chats.some((c) => c.a === i || c.b === i));
 
@@ -111,7 +120,8 @@ export function stepListen(s) {
   for (const c of L.chats) {
     const mine = c.k === L.key; if (mine && c.old.length) again(s, c);
     while (c.q.length && c.q[0].t <= s.tick) {
-      const q = c.q.shift(), cl = mine ? clarity(s, q.i, q.vol) : 0; k++;
+      const q = c.q.shift(); if (stepListen.near && !stepListen.near(s, q)) continue; // l'autre est parti entre-temps : rien ne se dit
+      const cl = mine ? clarity(s, q.i, q.vol) : 0; k++;
       q.show = snatch(q.text, cl, q.i * 31 + s.tick);
       if (cl < LISTEN.know) { if (!q.once) c.old.push(q); } else if (q.f && stepListen.learn) stepListen.learn(s, q.i, q.f, 'overheard'); // tout compris : la nouvelle est à lui
       L.out.push(q);
@@ -122,7 +132,7 @@ export function stepListen(s) {
   L.chats = L.chats.filter((c) => c.q.length || s.tick < c.end);
   return k;
 }
-stepListen.learn = null;
+stepListen.learn = stepListen.near = null; // posés par npc_meet.js : la nouvelle apprise ; sont-ils encore ensemble
 // Se parlent-ils encore : vivants, éveillés, ensemble ?
 function still(s, c) {
   const a = getNpc(s, c.a, N), b = getNpc(s, c.b, M), f = a.bitFlags | b.bitFlags;

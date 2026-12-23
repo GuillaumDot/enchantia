@@ -79,5 +79,8 @@ export function resolve(name, dir, u, has, pose) {
   if (name === 'idle' || name === 'idle_breath') return 'idle';
   return has(name) ? varyOf(name, u, has) : null; // chacun sa façon : âge, métier, richesse, tempérament (gest_vary.js)
 }
+// Tenue perdue : on veut le voir assis ou couché (want) et plus rien ne le tient ainsi, ni geste en cours : à relancer (anim3d.autoLocomotion).
+const HELD = /^(chair|sit|bed|lie)$/;
+poseOf.lost = (F, want) => !!F && !F.act && !F.pend && !F.dead && HELD.test(poseOf(want)) && !(F.stance && !F.stance.out && HELD.test(F.stance.D.pose));
 // Gestes qui demandent d'être debout : pris assis, à genoux ou couché, le corps se relève d'abord (anim_flow.js), puis frappe.
 poseOf.rise = /^(attack_\w+|slash_\w+|chop_down|thrust|stab|stab_twin|punch_[lr]|kick|kick_(?!up)\w+|jab|cross|uppercut|knee_strike|elbow_strike|pommel_strike|lunge_thrust|spin_slash|overhead|sweep_heavy|staff_butt|shield_bash|throw|dodge_\w+|war_cry|taunt|finish_\w+|draw|push|strain|hug|vault|bow|handshake|back_off|ward_off|flourish|fist_shake|ring_bell|post_notice)$/;

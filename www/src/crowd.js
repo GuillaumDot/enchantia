@@ -16,15 +16,20 @@ const posOf = (s, j) => [s.dv.getInt16(j * ST + 4, true), s.dv.getInt16(j * ST +
 const flagsOf = (s, j) => s.dv.getUint32(j * ST + 32, true);
 const put = (s, j, x, y) => { s.dv.setInt16(j * ST + 4, x, true); s.dv.setInt16(j * ST + 6, y, true); };
 
-// o peut-il céder le passage à by ? (vivant, éveillé, hors combat, pas le héros ; pas d'hostile poussé par le héros)
-export function canYield(s, o, by) {
+// o peut-il céder le passage à by ? (vivant, éveillé, hors combat, pas le héros ; pas d'hostile poussé par le héros) ; force : rien d'autre ne passe
+export function canYield(s, o, by, force) {
   if (o < 0 || o === by || o === s.playerIdx) return false;
   const f = flagsOf(s, o); if (!(f & FL.ALIVE) || f & (FL.DEAD | FL.COMBAT | FL.ASLEEP | FL.PRISON)) return false;
   if (by === s.playerIdx && f & FL.HOSTILE) return false; // on ne bouscule pas un bandit
   const e = s.ext && s.ext[o]; if (e && (e.cart > 0 || e.rider >= 0 || e.ride)) return false; // cheval attelé ou monté, roulier sur son banc, cavalier : ils ne quittent pas leur attelage
+  if (!force && by !== s.playerIdx && canYield.atPost(s, o)) { const b = s.ext && s.ext[by]; if (!(b && (b.follow || b.tamed))) return false; } // le héros et les siens, eux, peuvent bousculer
   const cw = s.cw && s.cw[by]; // by vient de céder à o : o ne le repousse pas tout de suite
-  return !(cw && cw.to === o && s.tick - cw.t < COOL);
+  return !(cw && cw.to === o && s.tick - cw.t < (cw.w || COOL));
 }
+
+// Est-il à sa place (ouvrage, repas, veillée, exercice) ? Un passant ne l'en chasse pas : sinon chacun prend la place de l'autre à son tour.
+const POST = /^(work|eat|social|drill)$/;
+canYield.atPost = (s, o) => { const r = s.rt && s.rt[o]; if (!r || !POST.test(r.act) || !(s.tick - r.seen <= 20)) return false; const [x, y] = posOf(s, o); return x === r.tx && y === r.ty; };
 
 // Pas de côté de o (bousculé par by venant de (bx, by0)) : perpendiculaire, puis en avant en biais, puis en arrière en biais (jamais refoulé tout droit : on échange).
 export function sideStep(s, o, by) {
@@ -53,12 +58,12 @@ export function swapPlaces(s, a, b) {
 }
 
 // by veut entrer sur (x, y) occupé : l'occupant s'écarte ('aside') ou échange avec by ('swap', by est alors sur (x, y)).
-export function makeWay(s, by, x, y) {
-  const o = occupantAt(s, x, y, by); if (!canYield(s, o, by)) return null;
+export function makeWay(s, by, x, y, force) {
+  const o = occupantAt(s, x, y, by); if (!canYield(s, o, by, force)) return null;
   let how = sideStep(s, o, by) ? 'aside' : null;
   if (!how && swapPlaces(s, by, o)) how = 'swap';
   if (!how) return null;
-  (s.cw || (s.cw = {}))[o] = { to: by, t: s.tick | 0 };
+  (s.cw || (s.cw = {}))[o] = { to: by, t: s.tick | 0, w: force ? 90 : 0 }; // forcé : le temps qu'il passe aussi le suivant, sinon il est repoussé d'où il vient
   if (s.events) s.events.push({ t: 'nudge', idx: o, by, how, tick: s.tick });
   return how;
 }
@@ -121,7 +126,7 @@ export function detour(s, i, bx, by, wx, wy, extraBusy) {
 export function politeStep(s, i, x, y, wx, wy, tries, extraBusy) {
   if (!(tries >= 1)) return false;
   if (wx !== null && wx !== undefined) { const d = detour(s, i, x, y, wx, wy, extraBusy); if (d) { put(s, i, d[0], d[1]); return 'detour'; } }
-  const how = makeWay(s, i, x, y) || (makeWay.past(s, i, x, y, wx, wy) && 'past'); if (!how) return false;
+  const end = wx === null || wx === undefined, how = makeWay(s, i, x, y, tries >= 4) || (!(end && canYield.atPost(s, occupantAt(s, x, y, i))) && makeWay.past(s, i, x, y, wx, wy) && 'past'); if (!how) return false; // but pris par quelqu'un à son poste : pas de va-et-vient au-delà de lui
   if (how === 'aside') put(s, i, x, y);
   return how;
 }

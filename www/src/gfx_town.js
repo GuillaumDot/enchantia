@@ -145,7 +145,7 @@ function batch(ctx, rec, key, root) { // un groupe par voisinage, une ombre par 
       list.forEach((p, i) => {
         im.setMatrixAt(i, footOf.mat(_m, p, p.sx, key.startsWith('pillar') ? p.sx : p.sy || 1, p.sz, o.matrixWorld)); // cisaillé : le rempart suit la pente
         if (p.pi >= 0) { let e = rec.mv.get(p.pi); if (!e) rec.mv.set(p.pi, e = { a: null, parts: [], p, key }); e.parts.push({ im, i, w: o.matrixWorld }); }
-        if (p.lot) { const L = ctx.lotInst || (ctx.lotInst = new Map()); let e = L.get(p.lot); if (!e) { L.set(p.lot, e = { x: p.x * C, z: p.y * C, parts: [], cut: false }); rec.lots.push(p.lot); } e.parts.push({ im, i, m: _m.clone() }); } // instance masquable (maison ouverte en coupe)
+        if (p.lot) { const L = ctx.lotInst || (ctx.lotInst = new Map()); let e = L.get(p.lot); if (!e) { L.set(p.lot, e = { x: p.x * C, z: p.y * C, parts: [], cut: false }); rec.lots.push(p.lot); } e.parts.push({ im, i, m: _m.clone(), k: key }); } // instance masquable (maison ouverte en coupe)
       });
       im.computeBoundingSphere(); g.add(im);
     }

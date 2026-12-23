@@ -161,7 +161,7 @@ export function stepMoveInput(app, dt) {
   // Pas suivant quand le mesh arrive à la case (vitesse constante, sans à-coup) ; demi-tour / virage : tout de suite s'il est proche.
   const lag = mesh ? stepMoveInput.lag(mesh, p) : 0;
   const lead = Math.max(0.35, (u.vmax * u.vmax) / 22 + 0.25), rev = J.dir && d.dx === -J.dir.dx && d.dy === -J.dir.dy;
-  if (mesh ? !(lag <= lead || rev || (turned && lag < 1) || J.acc >= stepS * 3) : J.acc < stepS) return;
+  if (mesh ? !(lag <= lead || rev || (turned && lag < 1) || J.acc >= stepS * (u.sitS && u.sitS.ph !== 'out' ? 1 : 3)) : J.acc < stepS) return;
   if (!mesh || J.acc >= stepS) J.acc = Math.min(J.acc - stepS, stepS); else J.acc = 0;
   const sw = stagger(s, s.playerIdx, p, d.dx, d.dy); // ivre : un pas sur trois part de travers
   let r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: sw[0], dy: sw[1] }), ok = r && r.t !== 'reject';

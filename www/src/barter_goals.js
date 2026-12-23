@@ -107,7 +107,7 @@ export function settle(s, d, h = 0) {
 // i rend son prêt r, et le dit.
 export function giveLoan(s, i, r) {
   const x = backLines(s, i, r[0], r[2], r[3], s.day - r[4] > BARTER.days, hh(s, i, r[0])); if (!repay(s, i, r)) return false;
-  if (r[0] === s.playerIdx) { const Q = s._mt && s._mt.q; if (Q) Q.push({ i, text: x.line, t: s.tick }); return true; } // au héros : il le dit, le héros répond s'il veut
+  if (r[0] === s.playerIdx) { const Q = s._mt && s._mt.q; if (Q) Q.push({ i, to: r[0], text: x.line, t: s.tick }); return true; } // au héros : il le dit, le héros répond s'il veut
   cross.say(s, x.a, x.b, { k: 'back', line: x.line, reply: x.reply }, hh(s, r[0], i)); return true;
 }
 

@@ -96,7 +96,7 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
     r.tx = cx + Math.round(Math.cos(a) * rad); r.ty = cy + Math.round(Math.sin(a) * rad); r.fx = cx; r.fy = cy; r.face = 1; return;
   }
   if (act === 'work') {
-    if (e.work) { const [dx, dy] = RING[slot % 5]; r.tx = e.work[0] + dx; r.ty = e.work[1] + dy; const f = e.wf || [r.tx + 1, r.ty]; r.fx = f[0]; r.fy = f[1]; r.face = 1; return; }
+    if (e.work) { const [dx, dy] = RING[slot % 5]; r.tx = e.work[0] + dx; r.ty = e.work[1] + dy; const f = e.wf || [r.tx + 1, r.ty]; r.fx = f[0]; r.fy = f[1]; r.face = 1; if (stepNpcRoutines.post) stepNpcRoutines.post(s, i, n, r); return; } // post : rien de son métier ici, une case voisine d'une chose à lui (work_fit.js)
     if (r.role === 'merchant' || r.role === 'beggar' || r.role === 'priest') { plan(s, i, n, r, 'social'); return; } // la place du hameau
     r.tx = r.hx + (slot % 7) - 3; r.ty = r.hy + ((slot >> 3) % 7) - 3; r.fx = r.tx + ((slot >> 6) & 1 ? 1 : -1); r.fy = r.ty; r.face = 1; return;
   }
@@ -154,10 +154,11 @@ export function stepNpcRoutines(s) {
     const bucket = Math.floor(s.minute / 45);
     const gd = !ov && !dr && (isGuardKind(r.kind) || isSentryKind(r.kind) || r.kind === 'hostile') && guardStep(s, i, n, r, act); // ronde, fouille, « je vais voir » (patrol.js)
     if (gd) r.dv = 0;
-    else if (dr) { const k = dr.tx * 4096 + dr.ty + 1; if (act !== r.act || r.dv !== k) { r.act = act; r.dv = k; r.tx = dr.tx; r.ty = dr.ty; r.path = null; r.stuck = 0; } r.face = dr.fx === undefined ? 0 : 1; if (r.face) { r.fx = dr.fx; r.fy = dr.fy; } }
+    else if (dr) { const k = dr.tx * 4096 + dr.ty + 1; if (act !== r.act || r.dv !== k) { r.act = act; r.dv = k; r.tx = dr.tx; r.ty = dr.ty; r.path = null; r.stuck = 0; } r.face = dr.fx === undefined ? 0 : 1; if (r.face) { r.fx = dr.fx; r.fy = dr.fy; } r.wit = dr.with ?? -1; r.vb = dr.verb || ''; }
     else if (act !== r.act || r.dv || (bucket !== r.leg && RADIUS[act])) { r.dv = 0; r.act = act; r.leg = bucket; plan(s, i, n, r, act); }
     else if (act === 'patrol' && s.minute % 40 === 0 && !(s.sub | 0)) plan(s, i, n, r, act);
     else if (RADIUS[act] && e && (e.lead >= 0 || act === 'play') && !(s.tick % 30)) plan(s, i, n, r, act); // la meute recolle au chef
+    if (r.halt && stepNpcRoutines.halt && stepNpcRoutines.halt(s, i, n, r, ov)) continue; // il parle à quelqu'un : ils s'arrêtent, face à face (npc_halt.js)
     if ((r.in === 2 || act === 'serve' || (act === 'drink' && !r.in)) && stepNpcRoutines.tavern && stepNpcRoutines.tavern(s, i, n, r, act)) continue; // à la taverne : entrer, boire, ressortir (habits.js)
     const home = near1(n, r.hx, r.hy) || (r.in && e && e.house), indoor = (INDOOR.test(act) || (act === 'social' && r.soc === 2)) && e && e.house;
     if (r.rw && r.rw.look && !(r.wk > s.tick)) { r.rw = null; r.sa = ''; } // descendu voir ce bruit : il remonte se coucher
@@ -169,7 +170,8 @@ export function stepNpcRoutines(s) {
     if (r.in === 1 && indoor && !sleep) roomStay(s, i, getNpc(s, i, N), r, act); // dans la pièce : il marche, se sert des meubles (room_walk.js)
     if (r.in) continue;
     const talking = n.bitFlags & FL.CIVIL && Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= 1 && act !== 'sleep' && act !== 'haul';
-    if (talking && !(stepNpcRoutines.pass && stepNpcRoutines.pass(s, i))) continue; // le joueur est à côté : on s'arrête pour lui parler (Gothic), sauf pressé ou qui vient de le planter là (talk_clock.js)
+    if (r.gvT > s.tick) continue; // il remet son cadeau au héros (npc_bonds.greetGift) : quatre secondes sur place
+    if (talking && !(stepNpcRoutines.pass && stepNpcRoutines.pass(s, i)) && !(stepNpcRoutines.tire && stepNpcRoutines.tire(s, i, n, r))) continue; // 3 à 4 s, deux personnes au plus à la fois (npc_halt.js) ; le joueur est à côté : on s'arrête pour lui parler (Gothic), sauf pressé ou qui vient de le planter là (talk_clock.js)
     if (sleep) continue;
     if (e && e.on && stepNpcRoutines.seated && stepNpcRoutines.seated(s, i, act)) continue; // assis au repas ou à la veillée (obj_use.js)
     if ((act === 'watch' || act === 'patrol') && r.post && r.post.top && n.gridX === r.post.x && n.gridY === r.post.y && r.tx === r.post.x && r.ty === r.post.y && e && goUp(s, i, e.town, r.post)) continue; // au pied de la tour : on monte
@@ -182,9 +184,10 @@ export function stepNpcRoutines(s) {
 export function npcActivity(s, idx) {
   const r = s.rt && s.rt[idx];
   if (!r) return null;
-  const n = getNpc(s, idx, N), home = n.gridX === r.tx && n.gridY === r.ty;
+  const n = getNpc(s, idx, N), home = n.gridX === r.tx && n.gridY === r.ty, w = r.halt && r.halt.t > s.tick && !r.in && r.act !== 'busy' && !(n.bitFlags & FL.COMBAT) ? r.halt.w : -1;
+  if (w >= 0) { const on = s.ext[idx] && s.ext[idx].on, o = getNpc(s, w, P); return { act: on ? r.act : 'talk', was: r.act, with: w, role: r.role, kind: r.kind, arrived: true, inside: false, use: '', fx: o.gridX, fy: o.gridY, dr: 0, wat: 0 }; } // en halte avec w (npc_halt.js) ; assis, il le reste
   const u = r.in ? roomWalkUse(s, idx) : null; // le meuble dont il se sert (room_walk.js) : geste et regard
-  return { act: r.act, role: r.role, kind: r.kind, arrived: home || (!!r.in && !roomWalkUse.moving(r)), inside: !!r.in, use: u ? u.use : '', fx: u ? u.x : r.face ? r.fx : null, fy: u ? u.y : r.face ? r.fy : null, dr: r.act === 'drill' ? r.drl | 0 : 0, wat: r.wat | 0 }; // dr : rôle à l'exercice (drill.js) ; wat : la bête boit à la berge (wild_water.js)
+  return { act: r.act, role: r.role, kind: r.kind, arrived: home || (!!r.in && !roomWalkUse.moving(r)), inside: !!r.in, use: u ? u.use : '', fx: u ? u.x : r.face ? r.fx : null, fy: u ? u.y : r.face ? r.fy : null, dr: r.act === 'drill' ? r.drl | 0 : 0, wat: r.wat | 0, with: r.dv && r.wit >= 0 ? r.wit : -1, verb: (r.dv && r.vb) || '' }; // with, verb : à qui il a affaire, ce qu'il fait là (mind.driveNpc.at) ; dr : rôle à l'exercice (drill.js) ; wat : la bête boit à la berge (wild_water.js)
 }
 
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)

@@ -84,7 +84,7 @@ export function hang(e, G, mesh, dt, u) {
 // Arme longue (e.key ; carryUp.how dit lesquelles et comment) hors de la garde (rest) : portée d'une main, droite ou sur l'épaule. Rend vrai
 // tant qu'elle pose l'objet. Le poing reste sur le manche d'un bout à l'autre : l'orientation est fondue, la place de la main glisse (G.upG).
 export function carryUp(e, G, B, mesh, sock, dt, rest, L) {
-  const o = e.obj, ch = B.b && B.b.Chest, y0 = mesh.matrixWorld.elements[13], W = UPC[carryUp.how(e.g.kind)] || UPC.up; if (!KIT || !sock || !o) return false;
+  const o = e.obj, ch = B.b && B.b.Chest, y0 = mesh.matrixWorld.elements[13], W = UPC[carryUp.how(e.g.kind) || carryUp.tool(e.g.kind)] || UPC.up; if (!KIT || !sock || !o) return false;
   const sc = sock.getWorldScale(vS).x, down = !!ch && ch.getWorldPosition(vA).y - y0 < UPC.low * sc; // assis au sol, à terre : pas de port
   const rise = rest && !down; G.up = (G.up || 0) + ((rise ? 1 : 0) - (G.up || 0)) * Math.min(1, (dt || 1) * 5); if (!(G.up >= 0.01)) { G.up = 0; G.upG = undefined; G.upL = 0; return false; }
   const k = sm(G.up), fw = vF.set(0, 0, 1).applyQuaternion(mesh.getWorldQuaternion(qS));
@@ -104,6 +104,9 @@ export function carryUp(e, G, B, mesh, sock, dt, rest, L) {
 }
 // Prises (grip.js) portées au repos : 'up' = arme d'hast droite, talon près du sol ; 'shoulder' = long manche lourd couché sur l'épaule ; '' = aucune.
 carryUp.how = (kind) => (kind === 'haft2' ? 'shoulder' : kind === 'pole1' || kind === 'pole2' || kind === 'pike' || kind === 'staff' || kind === 'walk' ? 'up' : '');
+
+// Longs outils tenus d'une main le temps d'un souffle ou d'une phrase (tool_hold.js) : debout, le talon près du sol ; pioche et cognée sur l'épaule.
+carryUp.tool = (kind) => (/^(pick|felling)$/.test(kind) ? 'shoulder' : /^(spade|shovel|hoe|fork|scythe|broom)$/.test(kind) ? 'up' : '');
 
 // Vitesse du geste `n` pour celui dont u.hvRate dit le maniement : seuls les coups, dégainer et rengainer en dépendent.
 export function heftRate(u, n) {

@@ -82,7 +82,6 @@ function shop(s, i, m, st, now, n, e, near) { // à l'étal : marchander, payer,
   if (m.tg < 0) return -1;
   const o = getNpc(s, m.tg, K); if (!(o.bitFlags & FL.ALIVE)) return -1;
   const [ox, oy] = R.spot(s, m.tg), g = R.reach(s, i, m, ox, oy, 1); if (g <= 0) return g;
-  if (near && R.beat(m, now)) R.gesture(s, i, 'env', 'trade', 'stall', ox, oy);
   if (R.busy(m, now, MARKET.haggle)) return 0;
   const H = homeOf(s, i, e); if (!H) return -1;
   (T(s).mk || (T(s).mk = new Map())).set(H.k, s.day);

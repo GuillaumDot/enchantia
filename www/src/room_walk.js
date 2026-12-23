@@ -13,9 +13,10 @@ import { occupied } from './npc_path.js';
 import { makeWay } from './crowd.js';
 import { BODY_COL } from './body_col.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, Z = {};
-// pace : pas de simulation par case (0,7 s) ; stay : pas à un meuble avant d'en changer (90 s) ; wait : pas devant la porte après avoir toqué.
-export const WALK = Object.freeze({ pace: 7, stay: 900, wait: 24 });
+const FL = MATH_CAPS.FLAGS, N = {}, Z = {}, NU = {};
+// pace : pas de simulation par case (1,2 s : l'allure de la rue) ; stay : pas à un meuble avant d'en changer (90 s) ; wait : pas devant la porte après avoir toqué ;
+// up : pas pour se relever du lit, du siège, avant de partir (sit_down.js : le corps n'a pas à rattraper sa case).
+export const WALK = Object.freeze({ pace: 12, stay: 900, wait: 24, up: Object.freeze({ bed: 18, seat: 9 }) });
 const WANTS = { sleep: ['bed'], eat: ['seat', 'hearth', 'bar'], shelter: ['hearth', 'seat', 'store', 'chest'], social: ['seat', 'hearth', 'bar'], drink: ['seat', 'bar'] };
 const BUSY = ['hearth', 'store', 'chest', 'seat', 'alch', 'forge', 'altar', 'bar']; // entre deux repas, on s'affaire
 const STILL = /^(sleep|eat)$/; // couché ou attablé : on ne change pas de meuble
@@ -57,8 +58,14 @@ export function pickSpot(s, i, rm, act, not = '') {
       const to = spotOf(s, i, rm, it, k); if (to) return { to, use, x: it.cx, y: it.cy, k };
     }
   }
-  for (const c of (rm.levels ? roomAt.level(rm, 0) : rm).free || []) if (floor(rm, c[0], c[1], 0) && !taken(s, rm, c[0], c[1], i)) return { to: [c[0], c[1]], use: '', x: c[0], y: c[1], k: 0 };
-  return { to: [rm.in[0], rm.in[1]], use: '', x: rm.in[0], y: rm.in[1], k: 0 };
+  for (const c of (rm.levels ? roomAt.level(rm, 0) : rm).free || []) if (floor(rm, c[0], c[1], 0) && !taken(s, rm, c[0], c[1], i)) return idleAt(s, i, rm, act, c[0], c[1]);
+  return idleAt(s, i, rm, act, rm.in[0], rm.in[1]);
+}
+// Debout sans meuble : tourné vers l'âtre, sinon vers le plus proche de ceux de la pièce, sinon vers son milieu ; couché, peu importe.
+function idleAt(s, i, rm, act, x, y) {
+  const h = (rm.levels ? roomAt.level(rm, 0) : rm).items.find((q) => q.use === 'hearth'), rt = s.rt || []; let t = h && act !== 'sleep' ? [h.cx, h.cy] : null, bd = 99;
+  if (!t && act !== 'sleep') { for (let j = 0; j < rt.length; j++) { const w = j !== i && rt[j] && rt[j].rw; if (!w || w.rid !== rm.id || w.k) continue; const d = Math.hypot(w.to[0] - x, w.to[1] - y); if (d > 0 && d < bd) { bd = d; t = w.to; } } if (!t) t = [rm.x, rm.y]; }
+  return { to: [x, y], use: '', x: t ? t[0] : x, y: t ? t[1] : y, k: 0 };
 }
 // Un dormeur couché par terre barre une petite pièce : on l'enjambe. nx : prochaine case ; rend la première où poser le pied, null s'il dort sur le but.
 function stepOver(s, rm, nx, to, i) {
@@ -77,7 +84,7 @@ export function nextStep(rm, x, y, tx, ty) {
     const [a, b] = q[h];
     for (const [dx, dy] of NB) {
       const u = a + dx, v = b + dy, k = K(u, v), at = u === x && v === y; if (seen.has(k) || (!at && !pass(u, v)) || furnAt.cut(a, b, u, v)) continue;
-      if (dx && dy && !(a === tx && b === ty) && (!pass(a + dx, b) || !pass(a, b + dy))) continue; // en biais vers le meuble visé : on s'y glisse (room_plan garantit un accès en 8-voisinage)
+      if (dx && dy && !(a === tx && b === ty) && !(at && furnAt(x, y)) && (!pass(a + dx, b) || !pass(a, b + dy))) continue; // en biais vers le meuble visé, ou en le quittant : on s'y glisse (room_plan garantit un accès en 8-voisinage)
       if (at) return [a, b];
       seen.add(k); q.push([u, v]);
     }
@@ -85,7 +92,8 @@ export function nextStep(rm, x, y, tx, ty) {
   return null;
 }
 
-function aim(s, i, r, rm, act, not) { const p = pickSpot(s, i, rm, act, not); r.rw = { rid: rm.id, to: p.to, k: p.k, use: p.use, ix: p.x, iy: p.y, go: 1, t: 0, act }; return r.rw; }
+const rise = (s, i) => { const n = getNpc(s, i, NU), f = furnAt(n.gridX, n.gridY); return s.tick + ((f && WALK.up[f.use]) || 0); }; // il se relève d'abord
+function aim(s, i, r, rm, act, not) { const p = pickSpot(s, i, rm, act, not); r.rw = { rid: rm.id, to: p.to, k: p.k, use: p.use, ix: p.x, iy: p.y, go: 1, t: 0, act, up: rise(s, i) }; return r.rw; }
 // Où poser le pied maintenant pour aller à w : sa case si l'on est au bon niveau, sinon l'escalier (case écrite).
 const legOf = (rm, lv, w) => (lv === (w.k | 0) ? [gx(rm, w.to[0], lv), w.to[1]] : [gx(rm, rm.stair.x, lv), rm.stair.y]);
 // Au pied de l'escalier : passer au niveau k, sur la marche ou juste à côté si quelqu'un la prend. false : on attend son tour.
@@ -120,7 +128,7 @@ roomEnter.visit = (s, i, n, r, rm, act) => { if (!roomEnter(s, i, n, r, rm, act)
 export function roomStay(s, i, n, r, act) {
   const rm = roomAt(n.gridX, n.gridY); if (!rm || !rm.in) return false;
   const w = r.rw && r.rw.rid === rm.id ? r.rw : aim(s, i, r, rm, act);
-  if (w.out) return true;
+  if (w.out || (w.go && s.tick < w.up)) return true;
   if ((s.tick + i * 3) % WALK.pace) return true;
   if (!w.go && !STILL.test(act) && s.tick - w.t > WALK.stay + (i % 7) * 60) { aim(s, i, r, rm, act === 'social' || act === 'shelter' ? '' : act, w.use); return true; } // on s'affaire ailleurs
   if (!w.go) return true;
@@ -148,7 +156,8 @@ export function roomLeave(s, i, n, r, hx, hy) {
   const rm = roomAt(n.gridX, n.gridY);
   if (!rm || !rm.in) return null; // plus dans une pièce (vieille partie) : npc_routine le pose sur le seuil
   const w = r.rw && r.rw.rid === rm.id ? r.rw : aim(s, i, r, rm, r.act);
-  if (!w.out) { w.out = 1; w.go = 1; w.to = [rm.in[0], rm.in[1]]; w.k = 0; w.use = ''; }
+  if (!w.out) { w.out = 1; w.go = 1; w.to = [rm.in[0], rm.in[1]]; w.k = 0; w.use = ''; w.up = rise(s, i); }
+  if (s.tick < w.up) return false;
   const lv = lvOf(rm, n.gridX), to = legOf(rm, lv, w);
   if ((s.tick + i * 3) % WALK.pace) return false;
   const nx = nextStep(rm, n.gridX, n.gridY, to[0], to[1]), go = nx && stepOver(s, rm, nx, to, i), here = (n.gridX === to[0] && n.gridY === to[1]) || (nx && !go);

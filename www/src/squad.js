@@ -140,6 +140,7 @@ export function stepSquad(s) {
       if ((s.tick + i) % 2 === 0 && walk(s, i, t.gridX, t.gridY)) moved++;
       return;
     }
+    if (o === 'follow' && d <= 3 && s.rt && s.rt[i] && s.rt[i].gvT > s.tick) return; // engagé à l'instant : la poignée de main d'abord (interact_npc.js)
     if (o === 'retreat' && d <= 2) e.order = 'follow';
     if (d > 24) { const c = tr[Math.max(0, tr.length - 1 - TRACE.back)], f = spot(s, c[0], c[1], rank, i); setNpc(s, i, { gridX: f[0], gridY: f[1] }); moved++; return; } // perdu : il reparaît sur la trace du héros
     const [gx, gy] = seatAt(s, S, rank, walk4.length, o === 'defend', form), dg = Math.max(Math.abs(n.gridX - gx), Math.abs(n.gridY - gy)), ds = Math.max(Math.abs(gx - p.gridX), Math.abs(gy - p.gridY)), near = dg <= 1 && d <= (o === 'defend' ? 1 : Math.max(2, ds)); // ds : sa place à elle peut être loin du héros (bout de file)

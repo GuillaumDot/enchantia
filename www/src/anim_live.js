@@ -14,12 +14,13 @@ import { faceToward } from './loco.js';
 import { joltBody, reachFor, TOUCH } from './anim_touch.js';
 import { libInfo } from './anim_lib.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
-import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js'; import { talkGesture } from './restraint_fx.js';
+import { greetFor, fidgetFor, hitForce, hitZone, useGesture, actGesture } from './gesture.js'; import { fitGesture, handsOf, holdsOf } from './hands_free.js'; import { stepPeers, lookAway } from './greet_fx.js'; import { presenceOf } from './presence.js'; import { talkGesture } from './restraint_fx.js';
 import { holdLook } from './body_focus.js'; import { fightLate } from './fight_fx.js'; import { feedSimAnim, stepSimAnim } from './anim_sim.js'; // gestes que réclame la simulation, contact du corps avec le décor
 import { bearingOf } from './bearing.js'; import { abordAt } from './abord.js';
+import { stepWorkLive } from './work_live.js'; import { stepHandItem } from './hand_item.js'; // le souffle, les voisins, ce qu'ils portent
 import { takeHit } from './hit_body.js'; import { stagger } from './stagger_fx.js'; // la zone touchée réagit, un coup lourd fait tituber
 
-const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], CALM = /^(idle|idle_breath)?$/, LOOSE = /^(pickup|search|doc|drop|beast|butcher)$/; // LOOSE : posé au sol ou vivant, on va droit dessus
+const FL = MATH_CAPS.FLAGS, CM = MATH_CAPS.CELL_M, N = {}, Q = [], KEEP = [], NOLO = { nolo: true }, CALM = /^(idle|idle_breath)?$/, LOOSE = /^(pickup|search|doc|drop|beast|butcher)$/; // LOOSE : posé au sol ou vivant, on va droit dessus
 const SND = { chop: 'syn_chop', mine: 'syn_mine', build: 'syn_chop', saw: 'syn_chop' }; // le son tombe avec le coup de hache, de pic, de marteau
 const rel = (m, x, z) => { const a = Math.atan2(x - m.position.x, z - m.position.z) - m.rotation.y; return Math.atan2(Math.sin(a), Math.cos(a)); }; // d'où ça vient, vu du corps
 const flowOf = (m) => (m && m.userData.rig && m.userData.rig.flow ? m.userData.rig : null);
@@ -53,6 +54,18 @@ export function playGesture(app, pm, it, o, legacy, x, y, z, opt) {
 
 playGesture.at = (s, it, pm, stop) => { const h = getNpc(s, s.playerIdx, N); return abordAt(s, it.x, it.y, h.gridX, h.gridY, pm.position.x, pm.position.z, Math.max(0.35, Math.min(0.9, stop - 0.45))); };
 
+const cellOf = (s, m) => { const n = getNpc(s, m.userData.entityId - 1, N); return n.gridX * 8192 + n.gridY + 1; };
+// Un habitant fait le geste du héros (npc_act) : il va au bord de la chose, s'y tourne, et le geste part quand il y est, la main dessus.
+function npcGesture(app, s, e, m) {
+  const g = m && !(m.userData.tkT > 0) && actGesture(e.kind, e.o, e.sub, false); if (!g) return; const u = m.userData, R = flowOf(m), x = e.x * CM, z = e.y * CM, n = getNpc(s, e.idx, N), F = R && R.flow;
+  if (!R || u.seat || u.tote || u.hold || u.offU || e.sub === 'well' || (e.x === n.gridX && e.y === n.gridY)) { faceToward(m, x, z); act(m, g[0], g[2] ? { for: g[2] } : null); return; } // sur place : porté, assis, à la manivelle (work_more.js)
+  if (u.duo || Q.some((q) => q.m === m)) return;
+  if (g[2] && F.stance && F.stance.D && F.stance.D.name === g[0]) { R.play(m, g[0], undefined, { for: g[2] + 0.6 }); return; } // déjà à l'ouvrage : il continue, sans tout reprendre
+  const sp = u.spot, on = sp && sp.tx === n.gridX * CM && sp.tz === n.gridY * CM, P = on || s.combat || Math.max(Math.abs(e.x - n.gridX), Math.abs(e.y - n.gridY)) > 1 ? null : abordAt(s, e.x, e.y, n.gridX, n.gridY, m.position.x, m.position.z);
+  if (P) u.spot = { x: P.x, z: P.z }; else if (!on && !s.combat && g[3] < 2) { const dx = x - n.gridX * CM, dz = z - n.gridY * CM, d = Math.hypot(dx, dz), k = Math.min(0.95, d - g[3]); if (d < 3 && k > 0.15) u.spot = { x: n.gridX * CM + dx / d * k, z: n.gridY * CM + dz / d * k }; }
+  Q.push({ m, g, x: P ? P.hx : x, y: m.position.y, z: P ? P.hz : z, t: 3, tm: null, o: e.o, at: !!P, npc: cellOf(s, m) });
+}
+
 function start(q) { // le héros est en place : le geste part, la main ira sur la cible à l'instant du contact
   const m = q.m, g = q.g, u = m.userData, sp = u.spot; if (sp && sp.tx !== undefined && q.at) { const v = u.mv || {}; sp.x = m.position.x - (v.cx || 0); sp.z = m.position.z - (v.cz || 0); v.vx = v.vz = 0; } // empêché d'aller jusqu'au bout : il agit d'où il est, tourné vers la chose
   const e = act(m, g[0], g[2] ? { for: g[2] } : null);
@@ -77,9 +90,9 @@ function start(q) { // le héros est en place : le geste part, la main ira sur l
 export function feedAnimFx(app, ev, hooks) {
   const s = app.state, M = app.ctx.entityMeshes, get = (i) => (i >= 0 ? M.get(i + 1) : undefined);
   if (hooks && hooks.sound && !TOUCH.play) TOUCH.play = (k, m) => hooks.sound(k, m);
-  let put = -1; feedSimAnim(app, ev);
+  let put = -1; const duo = feedSimAnim(app, ev);
   for (const e of ev) {
-    const t = e.t;
+    if (duo && duo.has(e)) continue; const t = e.t; // déjà joué à deux (duo_fx.js)
     if (t === 'hit') {
       const m = get(e.d), a = get(e.a); if (!m) continue;
       const u = m.userData, dir = a ? rel(m, a.position.x, a.position.z) : undefined;
@@ -107,7 +120,7 @@ export function feedAnimFx(app, ev, hooks) {
     else if (t === 'use') { const m = get(e.idx), g = useGesture(e.key); if (g === 'eat') act(m, 'eat', { for: 2.2 }); else if (m) over(m, g); }
     else if (t === 'pickup') { const m = e.idx !== s.playerIdx && get(e.idx); if (m && over(m, 'pickup')) reachFor(m, e.x * CM, m.position.y + 0.06, e.y * CM, { in: 0.6, hold: 0.15, out: 0.4 }); }
     else if (t === 'put_down') { const m = e.idx !== put && !s.combat && get(e.idx); put = e.idx; if (m) over(m, 'place'); } // il se baisse et pose (inventory.dropItem) ; « tout poser » : un seul geste
-    else if (t === 'npc_act') { const m = get(e.idx), g = m && actGesture(e.kind, e.o, e.sub, false); if (g) { faceToward(m, e.x * CM, e.y * CM); act(m, g[0], g[2] ? { for: g[2] } : null); } } // un habitant fait le geste du héros (mind_verbs.js)
+    else if (t === 'npc_act') npcGesture(app, s, e, get(e.idx)); // un habitant fait le geste du héros (mind_verbs.js)
     else if (t === 'douse') { const m = get(e.idx); if (m) { faceToward(m, e.x * CM, e.y * CM); act(m, 'bucket_throw'); } }
     else if (t === 'placed' && e.x !== undefined && e.kind !== 'harvest' && e.kind !== 'regrow') {
       const m = get(s.playerIdx); if (m && Math.hypot(e.x * CM - m.position.x, e.y * CM - m.position.z) < 5) { faceToward(m, e.x * CM, e.y * CM); act(m, 'place'); }
@@ -136,7 +149,10 @@ export function stepAnimLive(ctx, s, p, dt) {
   A.t += dt;
   for (let k = Q.length - 1; k >= 0; k--) { // gestes du héros en attente : il arrive devant la chose
     const q = Q[k], sp = q.m.userData.spot, mv = q.m.userData.mv;
-    if ((q.t -= dt) > 0 && sp && (Math.hypot(sp.x - q.m.position.x + ((mv && mv.cx) || 0), sp.z - q.m.position.z + ((mv && mv.cz) || 0)) > 0.12 || q.m.userData.spd > 0.2)) continue; // arrêté, puis tourné vers elle : loco.js finit le pas d'aplomb dans le sens de la marche
+    if (q.npc && (q.m.userData.duo || q.m.userData.tkT > 0 || q.npc !== cellOf(s, q.m))) { Q.splice(k, 1); continue; } // un habitant reparti, ou pris par quelqu'un
+    if ((q.t -= dt) > 0 && q.npc && !sp && q.m.userData.spd > 0.2) continue;
+    if (q.t > 0 && sp && (Math.hypot(sp.x - q.m.position.x + ((mv && mv.cx) || 0), sp.z - q.m.position.z + ((mv && mv.cz) || 0)) > 0.12 || q.m.userData.spd > 0.2)) continue; // arrêté, puis tourné vers elle : loco.js finit le pas d'aplomb dans le sens de la marche
+    if (q.m !== pm) { if (!q.fd) { q.fd = 1; faceToward(q.m, q.x, q.z); } if (q.m.parent && !faceToward.ready(q.m, q, dt)) continue; } // un habitant se tourne vers la chose, puis agit
     Q.splice(k, 1); if (q.m.parent) start(q);
   }
   for (let k = KEEP.length - 1; k >= 0; k--) { // tenue gardée tant que sa raison dure (fenêtre de fouille ouverte) ; il se relève ensuite de lui-même
@@ -150,7 +166,7 @@ export function stepAnimLive(ctx, s, p, dt) {
     idle(pm, pu, PR, dt, hr, s.playerIdx + 97, 'wanderer', '', (p.disease & 63) > 0);
     if ((A.st -= dt) <= 0 && !PR.flow.stance && PR.busy === 0) { A.st = 7; if (p.cold > 150) over(pm, 'shiver', { for: 3.5 }); else if (p.hp < p.maxHp * 0.3) over(pm, 'hold_wound', { for: 4 }); } // le corps du héros se lit comme celui des autres
   }
-  stepSimAnim(ctx, s, dt); if (!L) return;
+  stepSimAnim(ctx, s, dt); if (!L) return; stepHandItem.sweep();
   for (const it of L.near) {
     const m = it.mesh, u = m.userData, R = u.rig; if (!R) continue;
     const n = getNpc(s, it.i, N), f = n.bitFlags, alive = f & FL.ALIVE;
@@ -162,17 +178,18 @@ export function stepAnimLive(ctx, s, p, dt) {
       u.mdP = u.mood; continue;
     }
     if (R.flow && !(u.brT > A.t)) { u.bear = bearingOf(s, it.i, u.role, u.bear || {}); u.brT = A.t + 20 + (it.i % 9); } // son port : âge, métier, richesse, tempérament (bearing.js)
-    if (!R.flow || !alive || f & (FL.ASLEEP | FL.COMBAT) || s.combat) continue;
-    const close = it.d2 < 12.5, asleep = it.a && it.a.act === 'sleep';
-    if (close && !u.grN && !(f & FL.HOSTILE) && !asleep && !(u.grAt > A.t - 45) && !/^(fear|engage|mourn|alert)$/.test(u.mood || '')) { // le héros arrive à portée de voix : on le salue
-      const h = hash2D(it.i, s.day, s.seed) >>> 0, busy = !!(it.a && it.a.arrived && /^(work|eat)$/.test(it.a.act));
-      let g = greetFor(u.role, toneFor(s, it.i, toneOf(opinionOf(s, it.i))), h, busy);
-      if (g && u.spd > 0.3 && libInfo(g) && libInfo(g).parts.lo) g = 'wave'; // en marchant : de la main, sans s'arrêter
-      if (g && R.has(g)) { R.play(m, g); u.grAt = A.t; u.fgT = 7; }
+    const calm = !!alive && !(f & (FL.ASLEEP | FL.COMBAT)) && !s.combat; stepHandItem(s, it.i, m, R, it.a, calm && !m.userData.offU, it.d2, dt); if (!R.flow || !calm) { u.wkN = u.wkB = null; continue; }
+    const close = it.d2 < 12.5, asleep = it.a && it.a.act === 'sleep', late = close && !u.grN && R.busy > 0.35 && (u.grW = (u.grW || 0) + dt) < 2.5; // sa phrase d'accueil a déjà un geste : le salut attend qu'il finisse
+    if (close && !u.grN && !late && !u.duo && !(f & FL.HOSTILE) && !asleep && !(u.grAt > A.t - 45) && !/^(fear|engage|mourn|alert)$/.test(u.mood || '')) { // le héros arrive à portée de voix : on le salue
+      const h = hash2D(it.i, s.day * 31 + (u.grC = (u.grC | 0) + 1), s.seed) >>> 0, busy = !!(it.a && it.a.arrived && /^(work|eat)$/.test(it.a.act)), walk = u.spd > 0.3, tone = toneFor(s, it.i, toneOf(opinionOf(s, it.i))), hp = presenceOf(s, s.playerIdx); // une autre graine à chaque rencontre
+      const g = greetFor(u.role, tone, h, busy, { walk, last: u.grG, high: !!hp && hp.status >= 0.7, both: handsOf(u.act) === 2 }), f = g ? fitGesture(g, holdsOf.now(u), walk, fitGesture.held(u)) : null, c = greetFor.cold(tone, h); // en marchant, à l'ouvrage, assis : de la main qui reste, sans s'arrêter
+      if (f && R.has(f.g)) { const e = R.play(m, f.g, undefined, f.nolo ? NOLO : undefined); if (e) e.keep = 1; u.grG = g; u.grAt = A.t; u.fgT = 7; } // keep : sa phrase d'accueil ne coupe pas son salut (body_focus.chatLook.say)
+      else if (c && pm) { u.grAt = A.t; if (c.look === 'stare') holdLook(m, { m: pm, sec: 3, pri: 1 }); else lookAway(m, pm.position.x, pm.position.z, 3); if (c.g && !walk) R.play(m, c.g, undefined, NOLO); } // froid ou craintif : il fixe, ou se détourne
     }
-    u.grN = close;
-    if (!u.act || CALM.test(u.act)) idle(m, u, R, dt, hr, it.i, u.role, u.mood, (n.disease & 63) > 0);
+    u.grN = close && !late; if (!late) u.grW = 0;
+    stepWorkLive(L, it, pm, dt, calm); if (!u.act || CALM.test(u.act)) idle(m, u, R, dt, hr, it.i, u.role, u.mood, (n.disease & 63) > 0);
   }
+  if (!s.combat) stepPeers(s, L, A, dt); // ceux qui se connaissent se saluent en se croisant (greet_fx.js)
   if (pu) pu.drankAt = 0;
 }
 

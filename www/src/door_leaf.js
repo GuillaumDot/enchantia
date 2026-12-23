@@ -39,7 +39,9 @@ function leafOf(pos, nrm, col, idx, tris, D, sd, w) {
 }
 
 // Partage un maillage indexé en mur percé (wall : index) et battants (leaves). null : pas de porte dans ce maillage.
-export function splitLeaf(pos, nrm, col, idx) {
+// at = [x, z] : où est la porte dans le modèle (splitLeaf.at) ; les battants sont rendus dans le repère de cette porte.
+export function splitLeaf(pos, nrm, col, idx, at = null) {
+  if (at && (at[0] || at[1])) pos = Float32Array.from(pos, (v, i) => v - (i % 3 === 0 ? at[0] : i % 3 === 2 ? at[1] : 0));
   for (const D of [LEAF.ONE, LEAF.TWO]) {
     const L = leafTris(pos, idx, D); if (L.length < 12) continue;
     const S = new Set(L), wall = [], mid = (i) => [0, 1, 2].map((k) => pos[idx[i + k] * 3]), of = (sd) => L.filter((i) => mid(i).every((x) => x * sd > -0.03)); // ce qui court d'un battant à l'autre (fond peint) s'en va
@@ -48,6 +50,9 @@ export function splitLeaf(pos, nrm, col, idx) {
   }
   return null;
 }
+
+// Une grande salle (room_fit.GREAT : [largeur, profondeur, colonne de la porte], 2 m par case) porte la même porte, décalée le long de sa façade et vers la rue.
+splitLeaf.at = (g) => (g ? [g[2] * 2, g[1] - 3] : null);
 
 // Un pas des gonds : d = { a, v } angle et vitesse, vers le grand ouvert (on) ou le clos. Poussée, la porte part vite et dépasse à peine ;
 // refermée, elle bute sur son montant sans le traverser. Rend vrai tant qu'elle bouge.

@@ -6,6 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { isOpen } from './doors.js';
 import { roomById } from './interiors.js';
 import { LEAF, splitLeaf, swing, hall } from './door_leaf.js';
+import { GREAT } from './room_fit.js';
 import { isNight } from './npc_wait.js';
 import { homeNow } from './keys.js';
 import { resolveSoundAsset } from './native_bridge.js';
@@ -20,9 +21,9 @@ function leafGeo(L, A) { // battant : mêmes attributs que le mur, autant de com
   for (const k in A) if (!g.attributes[k]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(m * A[k].itemSize), A[k].itemSize));
   return g;
 }
-function cutGeo(g) { // { D, wall, leaves } : le mur percé (mêmes points, autre index) et ses battants ; null : ce maillage n'a pas de porte. Une fois par modèle
+function cutGeo(g, at) { // { D, wall, leaves } : le mur percé (mêmes points, autre index) et ses battants ; null : ce maillage n'a pas de porte. Une fois par modèle
   if (CUT.has(g)) return CUT.get(g);
-  const A = g.attributes, S = A.position && A.normal && g.index ? splitLeaf(flat(A.position, 3), flat(A.normal, 3), A.color ? flat(A.color, 3) : null, g.index.array) : null; let out = null;
+  const A = g.attributes, S = A.position && A.normal && g.index ? splitLeaf(flat(A.position, 3), flat(A.normal, 3), A.color ? flat(A.color, 3) : null, g.index.array, at) : null; let out = null;
   if (S) { const wall = new THREE.BufferGeometry(); for (const k in A) wall.setAttribute(k, A[k]); wall.setIndex(new THREE.BufferAttribute(g.index.array.constructor.from(S.wall), 1)); out = { D: S.D, wall, leaves: S.leaves.map((L) => ({ sd: L.sd, g: leafGeo(L, A) })) }; }
   CUT.set(g, out); return out;
 }
@@ -34,20 +35,21 @@ const one = (g, m, M) => { const im = new THREE.InstancedMesh(g, m, 1); im.setMa
 
 function mount(ctx, s, r, e) {
   for (const q of e.parts) {
-    const c = q.im.geometry && cutGeo(q.im.geometry); if (!c) continue;
-    const grp = new THREE.Group(), L = c.leaves.map((l) => ({ sd: l.sd, im: one(l.g, q.im.material, q.m) }));
-    const h = new THREE.Mesh(hallGeo(homeNow(s, r) ? (isNight(s) ? 2 : 1) : 0, c.D), hallMat || (hallMat = new THREE.MeshBasicMaterial({ vertexColors: true }))); h.matrixAutoUpdate = false; h.matrix.copy(q.m); h.userData.noGrip = true;
+    const at = splitLeaf.at(GREAT[q.k]), c = q.im.geometry && cutGeo(q.im.geometry, at); if (!c) continue; // grande salle : sa porte n'est pas au milieu
+    const m = at ? new THREE.Matrix4().makeTranslation(at[0], 0, at[1]).premultiply(q.m) : q.m; // le repère de la porte
+    const grp = new THREE.Group(), L = c.leaves.map((l) => ({ sd: l.sd, im: one(l.g, q.im.material, m) }));
+    const h = new THREE.Mesh(hallGeo(homeNow(s, r) ? (isNight(s) ? 2 : 1) : 0, c.D), hallMat || (hallMat = new THREE.MeshBasicMaterial({ vertexColors: true }))); h.matrixAutoUpdate = false; h.matrix.copy(m); h.userData.noGrip = true;
     for (const l of L) { l.im.frustumCulled = false; l.im.userData.noGrip = true; grp.add(l.im); } // ni prise ni appui : le battant bouge
     grp.add(one(c.wall, q.im.material, q.m), h); ctx.scene.add(grp);
     q.off = grp; grp.visible = !e.cut; if (!e.cut) { q.im.setMatrixAt(q.i, ZERO); q.im.instanceMatrix.needsUpdate = true; } // cutLot (gfx_town) : tant que q.off, la maison coupée ou en ruine cache ce groupe, et l'instance reste masquée
-    return { e, q, grp, L, D: c.D, a: 0, v: 0 };
+    return { e, q, m, grp, L, D: c.D, a: 0, v: 0 };
   }
   return null;
 }
 function drop(ctx, D) { ctx.scene.remove(D.grp); for (const m of D.grp.children) if (m.isInstancedMesh) m.dispose(); }
 function unmount(ctx, D) { drop(ctx, D); D.q.off = null; if (!D.e.cut) { D.q.im.setMatrixAt(D.q.i, D.q.m); D.q.im.instanceMatrix.needsUpdate = true; } }
 function pose(D) {
-  for (const l of D.L) { const w = swing.at(D.a, D.way, D.D, l.sd); _t.makeRotationY(w.rot).setPosition(w.x, 0, w.z); _t.premultiply(D.q.m); l.im.setMatrixAt(0, _t); l.im.instanceMatrix.needsUpdate = true; }
+  for (const l of D.L) { const w = swing.at(D.a, D.way, D.D, l.sd); _t.makeRotationY(w.rot).setPosition(w.x, 0, w.z); _t.premultiply(D.m); l.im.setMatrixAt(0, _t); l.im.instanceMatrix.needsUpdate = true; }
 }
 
 // Par image (gfx_interior), héros en (px, py) : monte les portes qui viennent de s'ouvrir, fait tourner les battants, rend la maison au bourg.

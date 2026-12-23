@@ -8,9 +8,11 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
-import { speechGesture, beatAt, listenBeat, noticeOf } from './body_lang.js';
-import { feedFocusFx } from './body_focus.js';
+import { beatAt, listenBeat, noticeOf } from './body_lang.js';
+import { chatLook, feedFocusFx } from './body_focus.js';
 import { startle } from './react_fx.js'; import { faceToward } from './loco.js';
+import { stepNear } from './duo_near.js';
+import { stepHeroWait } from './wait_anim.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, TOUGH = /^(guard|scout|hunter|bandit|warlord|raider|soldier|knight)/;
 
@@ -25,18 +27,19 @@ function quit(B) { // fin du dialogue : chacun reprend sa vie
 // Par image (interact_fx.stepInteractFx) ; talking : un dialogue avec un PNJ est ouvert (app.talkIdx).
 export function stepTalkBody(app, dt, talking) {
   const ctx = app.ctx, s = app.state, D = app.dlg, B = ctx.talkBody || (ctx.talkBody = { idx: -1, nm: null, pm: null, pg: { x: 0, z: 0 }, txt: '', sh: 0, spk: false });
-  if (!talking || !D || !(app.talkIdx >= 0)) { if (B.idx >= 0) quit(B); return; }
+  if (!talking || !D || !(app.talkIdx >= 0)) { if (B.idx >= 0) { if (!s.combat && !app.dead) stepNear.bye(B.idx, B.nm, B.pm); quit(B); } return; } // on prend congé, des deux côtés (duo_near.js)
   const nm = meshOf(app, app.talkIdx), pm = meshOf(app, s.playerIdx);
   if (!nm || !pm) return;
   if (B.idx !== app.talkIdx) { if (B.idx >= 0) quit(B); B.idx = app.talkIdx; B.nm = nm; B.pm = pm; B.txt = ''; }
   const u = nm.userData, pu = pm.userData, full = D.full || '', sh = Math.min(full.length, D.shown | 0);
+  if (ctx.animLive) stepHeroWait.up(ctx.animLive.t, pm, nm); // assis à attendre, il se relève pour lui parler
   u.tkT = 0.3; // npc_life : il fait face au héros, même au travail, et le regarde
   B.pg.x = nm.position.x; B.pg.z = nm.position.z; pu.gaze = B.pg; // le héros regarde celui qui lui parle
   if (!(pu.spd > 0.2) && !pu.lift && !pu.faceLock && !pu.off && !/^(sit|sleep|lie)/.test(pu.act || '')) faceToward(pm, nm.position.x, nm.position.z); // et se tourne vers lui : la caméra passe sur lui quand il écoute (gfx_talk_shots.js)
   if (full !== B.txt) { // nouvelle réplique : un geste d'ouverture selon ce qu'il dit et ce qu'il pense du héros
     B.txt = full; B.sh = 0; B.spk = true;
-    const tone = toneFor(s, app.talkIdx, toneOf(opinionOf(s, app.talkIdx))), g = speechGesture(full, tone, hash2D(app.talkIdx, full.length, s.day) >>> 0), R = u.rig;
-    if (g && R && R.flow && R.has(g)) R.play(nm, g);
+    const tone = toneFor(s, app.talkIdx, toneOf(opinionOf(s, app.talkIdx))), h = hash2D(app.talkIdx, full.length, s.day) >>> 0;
+    chatLook.say(nm, full, tone, h);
   }
   if (sh > B.sh) { const b = beatAt(full, B.sh, sh); if (b) u.nodK = b; B.sh = sh; } // il appuie ses mots
   const spk = sh < full.length;

@@ -52,7 +52,7 @@ export function lifeSound(s, i, n, u, a) {
   if (a.act === 'sleep') return ['syn_snore', 0.5, 1, 4.2, 5.2];
   if (a.act === 'eat') return (i + (L.t / 5 | 0)) % 4 ? ['syn_chew', 0.45, 1, 3, 6] : ['syn_mug', 0.5, 1, 4, 8];
   if (a.act === 'social') return ['@' + CHAT[(i + (L.t / 6 | 0)) % CHAT.length], 0.35, 1, 4, 9]; // '@' : mimique de la voix de l'habitant
-  if (a.act !== 'work') return null;
+  if (a.act !== 'work' || a.verb) return null; // une course, un but à lui (npcActivity.verb) : pas les bruits de son métier
   if (a.role === 'smith') return ['syn_hammer', 0.7, 1, 0.8, (i + (L.t / 4 | 0)) % 4 ? 1 : 2.6]; // 3 coups puis il regarde sa pièce
   if ((a.role === 'farmer' || a.role === 'homemaker' || a.role === 'servant') && (i + (L.t / 11 | 0)) % 5 === 0) return ['@hum', 0.4, 1, 6, 12]; // on fredonne à l'ouvrage
   if (a.role === 'farmer') return i % 2 ? ['syn_hoe', 0.6, 1, 1.5, 2.6] : ['syn_scythe', 0.6, 1, 1.4, 2.2];

@@ -53,7 +53,7 @@ export const RANKED = Object.freeze({
 
 // Outil de travail selon le geste joué (clip anim_lib, suffixe « @… » ôté) : la bêche retourne, la pelle charge, la fourche lève.
 export const WORK_TOOL = Object.freeze({
-  dig: 'spade', muck_out: 'shovel', scoop: 'shovel', hoe: 'hoe', pitch_hay: 'fork', mine: 'pick', chop: 'felling', harvest: 'scythe',
+  dig: 'spade', muck_out: 'shovel', hoe: 'hoe', pitch_hay: 'fork', mine: 'pick', chop: 'felling', harvest: 'scythe',
   gather: 'sickle', sweep: 'broom', saw: 'saw', build: 'hammer', chisel: 'hammer', forge_hammer: 'hammer', forge_strike: 'hammer', lay_stone: 'trowel',
   butcher: 'knife', skin_hide: 'knife', gut_fish: 'knife', fletch: 'knife', quench: 'tongs', grind_mortar: 'pestle', beat_rug: 'beater',
   fish_cast: 'rod', fish_wait: 'rod', stir: 'ladle', curry_horse: 'brush'

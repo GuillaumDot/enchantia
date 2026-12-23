@@ -7,7 +7,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js'; import { roomAt } from './interiors.js'; import { realX, levelOf } from './fold.js';
 import { getCell } from './grid.js';
-import { solidAt } from './collide.js';
+import { solidAt, occupantAt } from './collide.js';
 
 const N = {}, P = {}, D8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 export const GO = Object.freeze({ spd: 0.8, hop: 10, stuck: 45, lost: 90, bubble: MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, way: 12 });
@@ -35,6 +35,12 @@ export function freeNear(s, x, y, r = 3, ox = x, oy = y) {
   }
   return best;
 }
+// La même, mais où personne d'autre que i ne se tient ; null s'il n'y en a pas.
+freeNear.open = (s, x, y, r, ox, oy, i) => {
+  let best = null, bd = 1e9;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.hypot(x + dx - ox, y + dy - oy) + Math.max(Math.abs(dx), Math.abs(dy)) * 2; if (d < bd && !solidAt(s, x + dx, y + dy) && occupantAt(s, x + dx, y + dy, i) < 0) { bd = d; best = [x + dx, y + dy]; } }
+  return best;
+};
 
 // Étape visible vers (tx, ty) pour la routine : la cible si elle est à moins de 12 cases, sinon une case libre sur la ligne.
 export function waypoint(s, n, tx, ty) {

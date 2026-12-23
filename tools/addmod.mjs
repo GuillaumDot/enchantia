@@ -92,7 +92,7 @@ if (addSw.length) {
 const addT = names.filter((m) => !L0.ALL.includes(m)), addC = CORE ? names.filter((m) => !L0.CORE.includes(m)) : [];
 if (addT.length || addC.length) {
   let t = fs.readFileSync(TH, 'utf8'); const open = `// >>> ${block}`, close = `// <<< ${block}`;
-  const model = { core: [], all: [], exp: {} }, mk = (k) => { const r = new RegExp(`^${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`, 'm').exec(t); return r ? r.index : -1; }, a = mk(open), b = mk(close);
+  const model = { core: [], all: [], exp: {} }, mk = (k) => { const r = new RegExp(`^${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( :|$)`, 'm').exec(t); return r ? r.index : -1; }, a = mk(open), b = mk(close);
   if (a >= 0) { // bloc existant : seulement s'il est au format canonique (écrit par cet outil)
     const body = t.slice(t.indexOf('\n', a) + 1, b);
     if (!/^(CORE\.push\([^)]*\); )?ALL\.push\(/.test(body)) die(`le bloc « ${block} » de test.html n'est pas au format de l'outil : choisir un autre --block`);
