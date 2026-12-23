@@ -7,9 +7,9 @@ import { faceOf, reactState } from './combat_react.js';
 import { isDown } from './combat_body.js';
 import { bodyLine } from './combat_fx.js';
 import { talkLine, talkBark } from './restraint_fx.js'; import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
-import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js'; import { heftLine } from './arm_heft.js';
+import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js'; import { heftLine } from './arm_heft.js'; import { plateOf } from './ui_plate.js';
 
-const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16, CHIPS = 7, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
+const N = {}, M = {}, _h = {}, _v = new THREE.Vector3(), MAX = 16, CHIPS = 7, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit',
   priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur', merchant: 'Marchand', beggar: 'Mendiant', child: 'Enfant', wanderer: 'Vagabond' };
 const BEAST = ['Loup', 'Sanglier', 'Ours', 'Cerf'], PART = ['', ' à la tête', ' au bras gauche', ' au bras droit', ' à la jambe gauche', ' à la jambe droite'];
@@ -39,12 +39,19 @@ function ui(app) {
   }
   U.line = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.16).rotateX(-Math.PI / 2).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ color: 0xd8432c, transparent: true, depthWrite: false, depthTest: false }));
   U.line.renderOrder = 6; U.line.visible = false; U.line.layers.set(5); app.ctx.scene.add(U.line);
+  (app.ctx.after || (app.ctx.after = {})).cbt = (dt) => placed(app, U, dt); // après le dessin, comme les paroles et l'étiquette (render3d)
   return (app.cui = U);
 }
 
-function screen(app, mesh, y) { // position écran au-dessus d'un mesh
-  const c = app.ctx.canvas; _v.set(mesh.position.x, mesh.position.y + y, mesh.position.z).project(app.ctx.camera);
-  return [(_v.x * 0.5 + 0.5) * c.clientWidth, (-_v.y * 0.5 + 0.5) * c.clientHeight, _v.z < 1];
+// L'étiquette d'intention collée à la tête de celui qui agit (couché, à quatre pattes : là où elle est), et les places que le combat prend à
+// l'écran : une parole ne passe dessous ni la bulle d'aperçu, ni l'ordre de jeu, ni les portraits et leur journal (bark_spot.js).
+const boxOf = (e) => { const r = e.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.bottom, bw: r.width, bh: r.height } : null; };
+function placed(app, U, dt) {
+  const c = app.ctx.canvas, im = U.tagOn && app.ctx.entityMeshes.get(U.tagOn);
+  if (im) { const H = plateOf.head(im, _h); _v.set(H.x, H.y, H.z).project(app.ctx.camera); U.tag.style.transform = `translate(${((_v.x * 0.5 + 0.5) * c.clientWidth).toFixed(1)}px,${((-_v.y * 0.5 + 0.5) * c.clientHeight).toFixed(1)}px) translate(-50%,-100%)`; }
+  const on = !!app.state.combat, aim = U.aim.classList.contains('on'); if (!on && !aim) { app.ctx.hudBoxes = null; U.boxT = 0; return; }
+  if ((U.boxT -= dt) > 0 && U.boxAim === aim && !U.aimNew) return; U.boxT = 0.3; U.boxAim = aim; U.aimNew = false; // relu trois fois par seconde, et dès que la bulle change
+  app.ctx.hudBoxes = [aim && U.aim, on && U.init, on && (U.log.parentNode === U.root ? U.log : U.log.parentNode)].map((e) => e && boxOf(e)).filter(Boolean);
 }
 
 function drawInit(U, s, cb) { // ordre de jeu à partir de l'acteur courant ; PV en barre
@@ -89,8 +96,7 @@ export function drawCombatUi(app, dt, F) {
   else drawInit(U, s, cb);
   drawRings(app, U, s, cb, F, t);
   const im = cb && F.phase === 'act' && U.intent && U.intent.a === F.cur && app.ctx.entityMeshes.get(F.cur + 1);
-  U.tag.classList.toggle('on', !!im);
-  if (im) { U.tag.dataset.side = side(s, F.cur); const [x, y] = screen(app, im, 2.5); U.tag.style.transform = `translate(${x | 0}px,${y | 0}px) translate(-50%,-100%)`; }
+  U.tag.classList.toggle('on', !!im); U.tagOn = im ? F.cur + 1 : 0; if (im) U.tag.dataset.side = side(s, F.cur);
   if ((U.bannerT -= dt) <= 0 || app.hud.toast.classList.contains('on')) U.banner.classList.remove('on'); // un mot du geste joué remplace la bannière
   for (let i = U.logT.length - 1; i >= 0; i--) if ((U.logT[i] -= dt) <= 0) { U.logT.splice(i, 1); if (U.log.firstChild) U.log.firstChild.remove(); }
   if (app.hud.reticle.style.display === 'none') U.aim.classList.remove('on');
@@ -173,6 +179,6 @@ export function showAim(app, o) {
   }
   U.aim.innerHTML = h; U.aim.classList.add('on');
   const w = U.aim.offsetWidth / 2 + 8, x = Math.max(w, Math.min(innerWidth - w, r.left + r.width / 2)), P = app.hud.apx && app.hud.apx.box.getBoundingClientRect(), low = P && P.width && x + w > P.left && x - w < P.right ? P.top - 4 : innerHeight - 8, y = Math.max(U.aim.offsetHeight + 8, Math.min(low, r.top - 8)); // la bulle ne sort jamais de l'écran, ni ne couvre les points d'action
-  U.aim.style.transform = `translate(${x | 0}px,${y | 0}px) translate(-50%,-100%)`;
+  U.aim.style.transform = `translate(${x | 0}px,${y | 0}px) translate(-50%,-100%)`; U.aimNew = true;
   return o;
 }

@@ -15823,6 +15823,15 @@ await test('Bulles : la parole reste collée à la tête de celui qui parle (en 
   const [r3, nl, nb, mf] = await Promise.all(['render3d', 'npc_life', 'npc_barks', 'interact_fx'].map(src)); assert(r3.indexOf('ctx.after[k](dt)') > r3.lastIndexOf('drawPasses(ctx);') && /ctx\.after = \{\}\)\)\.barks/.test(nl) && !/stepBarks\(L\.b/.test(nl) && /plateOf\.head\(s\.mesh/.test(nb) && /display = 'block'; s\.d\.style\.opacity = '0'/.test(nb) && /ctx\.after = \{\}\)\)\.tag/.test(mf), 'bulles et étiquette posées après le dessin, sur la tête du corps affiché');
   const Pl = await import(SRC + 'ui_plate.js'), el = (x, y, z) => ({ matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1] } }), m = { position: { x: 0, y: 0, z: 0 }, userData: { rig: { cur: 0, lods: [{ root: { getObjectByName: () => el(0.7, 0.5, 0.2) } }] } } }, h = Pl.plateOf.head(m, {}); assert(h.x === 0.7 && h.z === 0.2 && Pl.plateOf.headY(m) === h.y, 'assis, couché : là où est sa tête');
 });
+await test('Lot 219 et 220 : au combat, une parole reste à la tête de celui qui parle sans passer sous la bulle d\'aperçu, l\'ordre de jeu, les portraits ni leur journal', async () => {
+  const { SPOT, barkSpots } = M.bark_spot, W = 844, H = 390, mk = (hx, hy, o = {}) => ({ hx, hy, hr: 6, bw: 180, bh: 46, up: 0, side: '', ...o }), hit = (a, b) => Math.abs(a.x - b.x) * 2 < a.bw + b.bw - 0.01 && a.y > b.y - b.bh + 0.01 && a.y - a.bh < b.y - 0.01;
+  const HUD = [{ x: 420, y: 180, bw: 190, bh: 40 }, { x: 422, y: 42, bw: 360, bh: 34 }, { x: 100, y: 110, bw: 180, bh: 98 }]; // bulle d'aperçu, ordre de jeu, portraits et journal
+  const [a] = barkSpots([mk(420, 200)], W, H, HUD); assert(a.on && a.side !== 'up' && a.tl && !HUD.some((b) => hit(a, b)), 'visé : sa parole passe à côté de sa tête, la bulle d\'aperçu reste lisible');
+  const [p] = barkSpots([mk(150, 130)], W, H, HUD); assert(!p.on || !HUD.some((b) => hit(p, b)), 'sous les portraits : jamais par-dessus le journal');
+  const g = M.state.createPrng(219); let all = 0, on = 0; for (let q = 0; q < 400; q++) for (const b of barkSpots(Array.from({ length: 4 }, () => mk(20 + g() * (W - 40), 60 + g() * (H - 100), { bw: 90 + g() * 160, bh: 30 + g() * 34 })), W, H, HUD)) { all++; if (b.on) { on++; assert(!HUD.some((o) => hit(b, o)), 'aucune parole sur l\'interface de combat'); } }
+  assert(on > all * 0.6, 'la plupart se lisent encore : ' + on + '/' + all); assert(barkSpots([mk(420, 200)], W, H, HUD[0])[0].side === a.side && barkSpots([mk(420, 200)], W, H, [])[0].side === 'up', 'une seule place, ou aucune : comme avant');
+  const [uc, nb] = await Promise.all(['ui_combat', 'npc_barks'].map(src)); assert(/ctx\.after = \{\}\)\)\.cbt/.test(uc) && /plateOf\.head\(im/.test(uc) && /ctx\.hudBoxes = \[aim && U\.aim/.test(uc) && /b\.ctx\.hudBoxes/.test(nb), 'places relevées après le dessin, étiquette d\'intention sur la tête');
+});
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
