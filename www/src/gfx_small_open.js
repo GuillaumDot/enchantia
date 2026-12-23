@@ -10,7 +10,7 @@ import { smallAt } from './small_life.js';
 import { herd } from './gfx_small_kit.js';
 
 const N = 28, C = 12, R = 14, OUT = 42; // places, colonnes, rayon des apparitions (cases), distance d'oubli (m)
-const PART = 1, RAPT = 2, MARM = 3, CROW = 4, CHOU = 5, HOLE = 6, MAX = [0, 9, 1, 4, 5, 9], COOL = [0, 30, 25, 12, 15, 25]; // espèces (0 : place libre ; 6 : le terrier, dessiné avec sa marmotte)
+const PART = 1, RAPT = 2, MARM = 3, CROW = 4, CHOU = 5, HOLE = 6, MAX = [0, 9, 1, 4, 5, 9], COOL = [0, 30, 25, 12, 15, 25], DUSK = 1265; // espèces (0 : place libre ; 6 : le terrier, dessiné avec sa marmotte) ; à DUSK, la perdrix s'envole vers son gîte
 export const OPEN_GFX = { N, R, flee: { partridge: 3, marmot: 4.5, crow: 4.5 } }; // la vue tient environ 15 m devant le héros : on les voit donc avant qu'ils partent
 const NO = OPEN_GFX.flee, FLEE = [0, NO.partridge, 0, NO.marmot, NO.crow, 0], TINT = [0xffffff, 0xf0e8dc, 0xe4dccc, 0xfaf2e6];
 const { u01, ground, ball, drop, beak, limb, wings, tail, bare } = herd, HEAD = 3;
@@ -33,16 +33,18 @@ function add(G, sp, st, x, y, z, yaw, T, a, b, gid, tint) {
   const q = G.q; for (let i = 0; i < N; i++) if (!q[i * C]) { const o = i * C; q[o] = sp; q[o + 1] = st; q[o + 2] = x; q[o + 3] = y; q[o + 4] = z; q[o + 5] = yaw; q[o + 6] = 0; q[o + 7] = T; q[o + 8] = a; q[o + 9] = b; q[o + 10] = gid; q[o + 11] = TINT[tint & 3]; return i; }
   return -1;
 }
+const VIEW = 11.2, FROM = 36; // en deçà de VIEW cases (le coin de l'écran en paysage), rien n'apparaît d'un coup : on arrive en vol, de FROM mètres
+const come = (ctx, G, s, p, sp, x, z, T, gid, tint) => { const U = p.gridX * 2, V = p.gridY * 2, l = Math.hypot(x - U, z - V) || 1; return add(G, sp, 7, U + (x - U) / l * FROM, ground(ctx, s, x, z) + (sp === PART ? 4 : 8), V + (z - V) / l * FROM, 0, T, x, z, gid, tint); };
 const free = (s, x, z) => bare(getCell(s.grid, Math.round(x / 2), Math.round(z / 2)));
 
 function spawn(ctx, G, s, p) { // un essai : une case du pays autour du héros, ce qu'elle porte à cette heure ; une compagnie de chaque espèce à la fois
   const k = G.k++, sd = s.seed ^ 0x09e2, a = u01(k, 1, sd) * 6.283, d = 5 + u01(k, 2, sd) * (R - 5), x = Math.round(p.gridX + Math.cos(a) * d), y = Math.round(p.gridY + Math.sin(a) * d), v = getCell(s.grid, x, y);
-  if (!bare(v)) return; const w = smallAt.open(s, x, y), h = hash2D(k, 4, sd), q = G.q, X = x * 2, Z = y * 2, ok = (sp, m) => G.cool[sp] <= G.time && count(q, sp) <= m;
-  if (d >= 7 && u01(k, 3, sd) < w.partridge * 0.25 && ok(PART, 0)) { const g = G.gid++, yaw = u01(k, 5, sd) * 6.283; for (let j = 0; j < 5 + (h >>> 3) % 5; j++) { const px = X + (u01(k, 10 + j, sd) - 0.5) * 3.6, pz = Z + (u01(k, 20 + j, sd) - 0.5) * 3.6; if (free(s, px, pz)) add(G, PART, 1, px, 0, pz, yaw + (u01(k, 30 + j, sd) - 0.5) * 1.6, 1e9, yaw, 0, g, h >>> j); } return; }
-  if (d >= 5.8 && u01(k, 6, sd) < w.marmot * 0.5 && ok(MARM, 1)) { for (let j = 0; j < 1 + (h >>> 5) % 3 && count(q, MARM) < MAX[MARM]; j++) { const px = X + (j ? (u01(k, 40 + j, sd) - 0.5) * 9 : 0), pz = Z + (j ? (u01(k, 50 + j, sd) - 0.5) * 9 : 0); if (!free(s, px, pz)) continue; const i = add(G, MARM, d < 9.5 ? 6 : 1, px, 0, pz, u01(k, 60 + j, sd) * 6.283, 0, 0, 0, 0, h >>> j); if (i >= 0 && d < 9.5) q[i * C + 6] = 22 + j * 2 + (i % 5) * 3; } return; }
-  if (d >= 5.5 && u01(k, 7, sd) < w.crow * 0.2 && ok(CROW, 0)) { const g = G.gid++, land = d < 9.5, U = p.gridX * 2, V = p.gridY * 2; for (let j = 0; j < 2 + (h >>> 7) % 4; j++) { const px = X + (u01(k, 70 + j, sd) - 0.5) * 6, pz = Z + (u01(k, 80 + j, sd) - 0.5) * 6; if (!free(s, px, pz)) continue; const l = Math.hypot(px - U, pz - V) || 1, T = 40 + (h >>> j) % 60; if (land) add(G, CROW, 7, U + (px - U) / l * 36, ground(ctx, s, px, pz) + 8, V + (pz - V) / l * 36, 0, T, px, pz, g, h >>> j); else add(G, CROW, 1, px, 0, pz, u01(k, 90 + j, sd) * 6.283, T, 0, 0, g, h >>> j); } return; }
-  if (u01(k, 8, sd) < w.raptor * 0.2 && ok(RAPT, 0)) { add(G, RAPT, 3, X + 8, 0, Z, 0, 60 + h % 60, X, Z, 5.6 + ((h >>> 9) % 6) * 0.35, h >>> 5); return; }
-  if (u01(k, 9, sd) < w.chough * 0.25 && ok(CHOU, 0)) { const g = G.gid++; G.b[0] = X; G.b[1] = Z; G.b[2] = u01(k, 5, sd) * 6.283; for (let j = 0; j < 6 + (h >>> 11) % 4; j++) add(G, CHOU, 3, X, ground(ctx, s, X, Z) + 5, Z, 0, 45 + (h >>> 3) % 40 + j * 0.3, 0, 0, g, h >>> j); }
+  if (!bare(v)) return; const w = smallAt.open(s, x, y), h = hash2D(k, 4, sd), q = G.q, X = x * 2, Z = y * 2, U = p.gridX * 2, V = p.gridY * 2, seen = (x, z) => Math.hypot(x - U, z - V) < VIEW * 2, ok = (sp, m) => G.cool[sp] <= G.time && count(q, sp) <= m;
+  if (d >= 7 && s.minute < DUSK && u01(k, 3, sd) < w.partridge * 0.25 && ok(PART, 0)) { const g = G.gid++, yaw = u01(k, 5, sd) * 6.283; for (let j = 0; j < 5 + (h >>> 3) % 5; j++) { const px = X + (u01(k, 10 + j, sd) - 0.5) * 3.6, pz = Z + (u01(k, 20 + j, sd) - 0.5) * 3.6; if (!free(s, px, pz)) continue; if (seen(px, pz)) come(ctx, G, s, p, PART, px, pz, 1e9, g, h >>> j); else add(G, PART, 1, px, 0, pz, yaw + (u01(k, 30 + j, sd) - 0.5) * 1.6, 1e9, yaw, 0, g, h >>> j); } return; }
+  if (d >= 5.8 && u01(k, 6, sd) < w.marmot * 0.5 && ok(MARM, 1)) { for (let j = 0; j < 1 + (h >>> 5) % 3 && count(q, MARM) < MAX[MARM]; j++) { const px = X + (j ? (u01(k, 40 + j, sd) - 0.5) * 9 : 0), pz = Z + (j ? (u01(k, 50 + j, sd) - 0.5) * 9 : 0); if (!free(s, px, pz)) continue; const land = seen(px, pz), i = add(G, MARM, land ? 6 : 1, px, 0, pz, u01(k, 60 + j, sd) * 6.283, 0, 0, 0, 0, h >>> j); if (i >= 0 && land) q[i * C + 6] = 19 + j * 2 + (i % 5) * 3; } return; }
+  if (d >= 5.5 && u01(k, 7, sd) < w.crow * 0.2 && ok(CROW, 0)) { const g = G.gid++; for (let j = 0; j < 2 + (h >>> 7) % 4; j++) { const px = X + (u01(k, 70 + j, sd) - 0.5) * 6, pz = Z + (u01(k, 80 + j, sd) - 0.5) * 6; if (!free(s, px, pz)) continue; const T = 40 + (h >>> j) % 60; if (seen(px, pz)) come(ctx, G, s, p, CROW, px, pz, T, g, h >>> j); else add(G, CROW, 1, px, 0, pz, u01(k, 90 + j, sd) * 6.283, T, 0, 0, g, h >>> j); } return; }
+  if (u01(k, 8, sd) < w.raptor * 0.2 && ok(RAPT, 0)) { const x0 = U + Math.cos(a) * 30, z0 = V + Math.sin(a) * 30; add(G, RAPT, 3, x0 + 8, 0, z0, 0, 60 + h % 60, x0, z0, 5.6 + ((h >>> 9) % 6) * 0.35, h >>> 5); return; }
+  if (u01(k, 9, sd) < w.chough * 0.25 && ok(CHOU, 0)) { const g = G.gid++; G.b[0] = U + Math.cos(a) * 32; G.b[1] = V + Math.sin(a) * 32; G.b[2] = Math.atan2(U - G.b[0], V - G.b[1]); for (let j = 0; j < 6 + (h >>> 11) % 4; j++) add(G, CHOU, 3, G.b[0], ground(ctx, s, G.b[0], G.b[1]) + 5, G.b[1], G.b[2], 45 + (h >>> 3) % 40 + j * 0.3, 0, 0, g, h >>> j); }
 }
 
 function go(G, i, px, pz) { // perdrix et corneilles : toute la compagnie part, à un souffle d'intervalle
@@ -61,14 +63,14 @@ function beasts(ctx, G, s, px, pz, dt, h) {
   for (let i = 0; i < N; i++) {
     const o = i * C, sp = q[o]; if (!sp) continue; if (h === 2) { q[o] = 0; continue; } // la nuit : tous branchés, gîtés, au terrier
     const st = q[o + 1], dx = q[o + 2] - px, dz = q[o + 4] - pz, d = Math.hypot(dx, dz), t = (q[o + 6] += dt); let yaw = q[o + 5], pitch = 0, roll = 0, flap = -0.2, fold = 0.07, fly = 0, sc = 1, y = q[o + 3];
-    if (d > OUT + (st === 3 ? 20 : 0) || (st === 2 && t > q[o + 7])) { q[o] = 0; continue; }
-    if (st === 1 && sp !== MARM && (d < FLEE[sp] * 2 || (sp === CROW && (h || t > q[o + 7])))) go(G, i, px, pz);
+    if (d > OUT + (st === 3 ? 20 : 0) || (st === 2 && t > q[o + 7])) { q[o] = 0; if (sp === PART) G.cool[PART] = Math.max(G.cool[PART], G.time + 10); continue; } // semée en route : la compagnie suivante se fait attendre un peu
+    if (st === 1 && sp !== MARM && (d < FLEE[sp] * 2 || (sp === CROW && (h || t > q[o + 7])) || (sp === PART && s.minute >= DUSK))) go(G, i, px, pz);
     if (st === 2) { // en vol : la perdrix au ras du sol, ailes vrombissantes puis longue glissade ; les autres montent
       const low = sp === PART, on = t < 0 ? 0 : Math.min(1, t * (low ? 5 : 2.5)), v = (low ? 13 : sp === CROW ? 8 : 10) * on; yaw = q[o + 5] = turn(yaw, q[o + 8], 9 * dt * on); q[o + 2] += Math.sin(yaw) * v * dt; q[o + 4] += Math.cos(yaw) * v * dt;
       const g = ground(ctx, s, q[o + 2], q[o + 4]); if (low) { const top = g + Math.min(1.7, Math.max(0, t) * 3.4) * Math.min(1, Math.max(0, (q[o + 7] - t) * 1.6)); y = t < 0 ? g : y + (top - y) * Math.min(1, dt * 9); } else y = Math.max(y + (sp === CROW ? 1.8 : 0.8) * on * dt, g + Math.min(1, Math.max(0, t)));
       if (on) { fold = on; fly = on; flap = low ? (t < 1.3 || Math.sin(t * 5 + i) > 0.55 ? Math.sin(t * 60 + i) * 0.9 : -0.12) : sp === RAPT ? 0.14 : Math.sin(t * 15 + i) * 0.6 + 0.1; pitch = low && t > 0.4 ? 0 : -0.25 * on; } sc = Math.max(0.01, Math.min(1, (q[o + 7] - t) * 1.2));
-    } else if (st === 7) { // la corneille vient se poser
-      const l = herd.land(q, o, ground(ctx, s, q[o + 8], q[o + 9]), 8.5, dt); y = q[o + 3]; yaw = q[o + 5]; fold = 1; fly = Math.min(1, l * 0.3); flap = Math.sin(t * 15 + i) * 0.6 + 0.1; pitch = l < 5 ? -0.35 : -0.05; if (l < 0.12) { q[o + 1] = 1; q[o + 6] = 0; }
+    } else if (st === 7) { // la corneille vient se poser ; la perdrix arrive bas, ailes tendues, et freine à grands battements
+      const low = sp === PART, l = herd.land(q, o, ground(ctx, s, q[o + 8], q[o + 9]), low ? 12 : 8.5, dt, low ? 0.12 : 0.34); y = q[o + 3]; yaw = q[o + 5]; fold = 1; fly = Math.min(1, l * 0.3); flap = low ? (l > 5 ? -0.12 : Math.sin(t * 60 + i) * 0.7) : Math.sin(t * 15 + i) * 0.6 + 0.1; pitch = l < 5 ? -0.35 : -0.05; if (l < 0.12) { q[o + 1] = 1; q[o + 6] = 0; if (low) q[o + 8] = yaw; }
     } else if (sp === RAPT) { // de grands cercles sur l'air chaud, son ombre glisse sur le pays ; il suit de haut l'homme qui lève le gibier sans jamais se poser sur lui, et s'en va avec le soir ou la pluie
       const cx = q[o + 8], cz = q[o + 9], c = Math.hypot(cx - px, cz - pz) || 1, m = c < 5 ? 1.5 : c > 11 ? -2.2 : 0; q[o + 8] += (cx - px) / c * m * dt; q[o + 9] += (cz - pz) / c * m * dt;
       const a = t * 0.72 + i, nx = q[o + 8] + Math.cos(a) * 8, nz = q[o + 9] + Math.sin(a) * 8, ty = Math.max(ground(ctx, s, q[o + 8], q[o + 9]), ground(ctx, s, px, pz)) + q[o + 10] + Math.sin(t * 0.21) * 1.5; if (t > dt * 1.5) yaw = q[o + 5] = Math.atan2(nx - q[o + 2], nz - q[o + 4]);
