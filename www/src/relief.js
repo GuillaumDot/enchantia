@@ -12,6 +12,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { bridgeAt } from './bridge_plan.js';
 import { bedAt } from './road_bed.js';
+import { cellAt, TC } from './settle_grid.js';
 
 // MACRO, FINE, PEAK : mètres par unité d'élévation ; BANK : berge au-dessus de l'eau ; BED : lit sous l'eau ; DECK : tablier d'un pont
 // au-dessus de l'eau ; QUAY : sol d'un bourg au-dessus de son eau ; EDGE : largeur (cases) du talus autour d'un replat.
@@ -65,31 +66,44 @@ function chunkOf(c, x, y) {
 
 const S = { h: 0, l: 0, wet: 0, keep: 1, flat: false };
 function bare(c, x, y) { // sol nu d'une case : relief naturel et replats, sans chemin ni grain ; objet réutilisé
-  const n = natural(c.seed, x, y), list = IDX.get(DK(x >> 5, y >> 5)), wet = n.w; let h = n.h, l = n.l, keep = 1, flat = false;
+  const n = natural(c.seed, x, y), list = IDX.get(DK(x >> 5, y >> 5)), wet = n.w; let h = n.h, l = n.l, keep = 1, flat = false, rim = 9;
   if (list) {
     let T = 0, hard = 0, sw = 0, sl = 0;
     for (const i of list) { // chaque replat tire vers son niveau ; son emprise l'emporte, entre deux replats voisins le sol fait une rampe
       const dist = Math.hypot(x - DISCS[i], y - DISCS[i + 1]), R = DISCS[i + 2], r0 = DISCS[i + 3]; if (dist >= R + P.EDGE) continue;
       const t = dist <= R ? 1 : 1 - sm(0, P.EDGE, dist - R), q = Math.min(1, (R + P.EDGE - dist) / (R + P.EDGE - r0)), w = q * q * q / (1.0001 - q);
-      sw += w; sl += w * levelOf(c, i); if (t > T) T = t; if (dist <= r0) hard = 1;
+      sw += w; sl += w * levelOf(c, i); if (t > T) T = t; if (dist <= r0) hard = 1; if (dist - r0 < rim) rim = dist - r0;
     }
     if (sw > 0) {
       const lv = sl / sw, tg = T * (hard ? 1 : sm(0.2, 0.3, n.e)); // hors des murs, le sol redescend vers la rive d'un lac ou de la mer
       h += (lv - h) * tg * 0.97; l += (lv - P.QUAY - l) * (n.e < 0.2 ? hard : tg); keep = 1 - tg; flat = hard === 1 && tg > 0.97; // lac et mer restent à leur niveau ; bassin, bief et rivière suivent le replat
     }
   }
-  S.h = h; S.l = l; S.wet = wet; S.keep = keep; S.flat = flat; return S;
+  S.h = h; S.l = l; S.wet = wet; S.keep = keep; S.flat = flat; S.rim = rim; return S;
 }
-// Remblai ou déblai permis (m) à 1, 2, 3, 4 cases de l'eau naturelle (au-delà : libre) : la chaussée redescend vers la rive, pas de mur au ras du lac.
-const SHORE = [0, 0.7, 1.9, 3.1, 4.3, 1e9];
-function shore(seed, x, y) { for (let d = 1; d <= 4; d++) for (let i = -d; i <= d; i++) if (natural(seed, x + i, y - d).w || natural(seed, x + i, y + d).w || natural(seed, x - d, y + i).w || natural(seed, x + d, y + i).w) return d; return 5; }
+// Eau la plus proche de (x, y) à R cases au plus (rivière, lac, mer, mare) : distance en cases et niveau ; d'abord une case sur deux.
+const NEAR = { d: 99, l: 0 }, isWet = (c, x, y) => natural(c.seed, x, y).w || (getCell(c, x, y) & 15) === 4;
+function shore(c, x, y, R) {
+  let far = 1, bx = 0, by = 0, bd = 99; NEAR.d = 99;
+  for (let j = -R; j <= R && far; j += 2) for (let i = -R; i <= R && far; i += 2) if (isWet(c, x + i, y + j)) far = 0;
+  if (far) return NEAR;
+  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const d = Math.hypot(i, j); if (d < bd && d <= R && isWet(c, x + i, y + j)) { bd = d; bx = x + i; by = y + j; } }
+  if (bd < 99) { NEAR.d = bd; NEAR.l = bare(c, bx, by).l; } return NEAR;
+}
+const SHORE = Object.freeze({ low: 0.7, up: 1, see: 7 }); // la chaussée au ras de l'eau : 0,7 m au-dessus, puis 1 m de plus par case d'écart ; vue à 7 cases
+const GUARD = [[0, 0.35, 0.75, 1], [0, 0.65, 0.9, 1]]; // part du terrassement à 0, 1, 2 cases d'une maison, d'une cour ou d'un mur de bourg : talus, chaussée ; un champ suit le talus
+function guard(x, y, on) { for (let d = 0; d <= 2; d++) for (let j = -d; j <= d; j++) for (let i = -d; i <= d; i += Math.abs(j) === d || !d ? 1 : 2 * d) { const c = cellAt(x + i, y + j); if ((c >= TC.YARD && c <= TC.WALL) || c >= TC.PLAZA) return GUARD[on][d]; } return 1; }
+const nude = (c) => Object.assign((i, j) => bare(c, i, j), { cap: (i, j, half) => { const s = shore(c, i, j, SHORE.see); return s.d < 99 ? s.l + SHORE.low + SHORE.up * Math.max(0, s.d - half) : 1e9; } }); // ce que road_bed.js lit du pays
 function raw(c, x, y) { // sol et niveau d'eau d'une case avant les règles de voisinage : relief naturel, replats, chemins terrassés, grain du sol
   const a = chunkOf(c, x, y), k = (y - a.oy) * CS + (x - a.ox);
   if (a.H[k] === a.H[k]) return a;
-  let { h, l, wet, keep, flat } = bare(c, x, y), calm = 1;
-  if (!wet && keep > 0.03) { // la route est terrassée (road_bed.js) ; l'eau garde son niveau, le replat d'un bourg aussi, faubourg compris (fondu sur son talus)
-    const R = c.rel, b = bedAt(R.bed || (R.bed = bedAt.memo()), x, y, (i, j) => bare(c, i, j), h);
-    if (b) { let d = (b.h - h) * b.t * keep; if (Math.abs(d) > SHORE[1]) { const m = SHORE[shore(c.seed, x, y)]; d = Math.max(-m, Math.min(m, d)); } h += d; calm = 1 - b.t * keep * 0.8; }
+  let { h, l, wet, keep, rim } = bare(c, x, y), calm = 1;
+  if (!wet && rim > 0) { // la route est terrassée (road_bed.js) ; l'eau garde son niveau, l'enceinte et ce qui est bâti au faubourg aussi
+    const R = c.rel, b = bedAt(R.bed || (R.bed = bedAt.memo()), x, y, R.nu || (R.nu = nude(c)), h);
+    if (b) {
+      const on = b.t > 0.999, f = b.t * sm(0, 2.5, rim) * guard(x, y, on ? 1 : 0); let d = (b.h - h) * f; // on : sur la chaussée, tout d'une pièce
+      if (d > 0.4 && !on) { const s = shore(c, x, y, 5); if (s.d < 99) d = Math.max(Math.min(d, 0.4), Math.min(d, s.l + SHORE.low + SHORE.up * (s.d - 1) - h)); } h += d; calm = 1 - f * 0.8;
+    }
   }
   const u = hash2D(x, y, c.seed ^ 0x2e11ef) / 4294967296 + hash2D(x >> 1, y >> 1, c.seed ^ 0x51ab) / 4294967296 - 1;
   a.H[k] = h + u * P.MICRO * keep * calm; a.L[k] = l; const b = wet ? bridgeAt(x, y) : null; a.F[k] = wet && (b ? !b.quay : keep > 0.5) ? 1 : 0; // grain du sol : ± 0,2 m hors des replats ; F : eau naturelle qu'un ouvrage enjambe (plan des ponts ; ailleurs, un pont bâti hors d'un replat), sinon quai plein

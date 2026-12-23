@@ -21,12 +21,14 @@ ROADS.forEach((r, i) => lay(PATHS[i], roadWidth(r), BED.bank)); SITES.forEach((t
 
 // Hauteur de la chaussée au point i du fil : moyenne des sols nus de ses voisins, plus lourde au centre. mem : cache d'un monde ;
 // bare(x, y) : { h, wet, flat }, le sol sans chemin (relief.js). La fenêtre se resserre à l'entrée d'un replat : pas de marche à la porte.
+// Près d'une rive, toute la largeur descend avec elle (bare.cap : hauteur permise au fil) : la route longe l'eau de plain-pied, ni penchée ni en surplomb.
+const capOf = (mem, i, bare) => { let v = mem.cap[i]; if (v !== v) v = mem.cap[i] = bare.cap ? bare.cap(X[i], Y[i], HALF[i]) : 1e9; return v; };
 function level(mem, i, bare) {
   let v = mem[i]; if (v === v) return v; let g = bare(X[i], Y[i]), h = 0, w = 0; if (g.wet) return (mem[i] = 1e9); if (g.flat) return (mem[i] = g.h);
-  const a = FIRST[i], b = LAST[i]; let R = BED.win, n = 0; const H = level.H;
-  for (let j = 1; j <= R; j++) for (const k of [i - j, i + j]) { if (k < a || k > b) { H[n++] = NaN; continue; } g = bare(X[k], Y[k]); H[n++] = g.wet ? NaN : g.h; if (g.flat && j < R) R = j; }
-  h = bare(X[i], Y[i]).h * (R + 1); w = R + 1; for (let j = 1; j <= R; j++) for (const u of [H[j * 2 - 2], H[j * 2 - 1]]) if (u === u) { h += u * (R + 1 - j); w += R + 1 - j; } // une case en eau ne compte pas
-  return (mem[i] = h / w);
+  const a = FIRST[i], b = LAST[i], h0 = g.h, top = capOf(mem, i, bare); let R = BED.win, n = 0; const H = level.H;
+  for (let j = 1; j <= R; j++) for (const k of [i - j, i + j]) { if (k < a || k > b) { H[n++] = NaN; continue; } g = bare(X[k], Y[k]); if (g.wet) { H[n++] = NaN; continue; } if (g.flat && j < R) R = j; const u = g.h, fl = g.flat; H[n++] = fl ? u : Math.min(u, capOf(mem, k, bare)); }
+  h = Math.min(h0, top) * (R + 1); w = R + 1; for (let j = 1; j <= R; j++) for (const u of [H[j * 2 - 2], H[j * 2 - 1]]) if (u === u) { h += u * (R + 1 - j); w += R + 1 - j; } // une case en eau ne compte pas
+  return (mem[i] = Math.min(h / w, top + 0.25));
 }
 level.H = new Float64Array(BED.win * 2);
 const O = { t: 0, h: 0 };
@@ -39,4 +41,4 @@ export function bedAt(mem, x, y, bare, h0) { // h0 : sol nu de la case (un rembl
   }
   if (!(w > 0)) return null; O.t = t; O.h = h / w; return O;
 }
-bedAt.memo = () => new Float32Array(X.length).fill(NaN); // à neuf pour chaque monde (relief.js)
+bedAt.memo = () => { const m = new Float32Array(X.length).fill(NaN); m.cap = new Float32Array(X.length).fill(NaN); return m; }; // à neuf pour chaque monde (relief.js)
