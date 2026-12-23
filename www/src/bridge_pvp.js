@@ -56,8 +56,8 @@ export async function crossZone5Bridge(s, idx) { // visa de sortie : la travers√
   const c = validateCustomsLocal(s, idx);
   if (!c.ok) return { ok: false, reason: 'customs', issues: c.issues };
   if (!token()) return { ok: false, reason: 'sign_in' };
-  const n = getNpc(s, idx);
-  const r = await call(s, '/customs', { method: 'POST', body: JSON.stringify({ passport: c.passport, level: topLevel(s, idx), carry: n.carryGrams, profile: Array.from(new Uint8Array(s.npcBuf, idx * 64, 64)) }) });
+  const n = getNpc(s, idx); // level : celui de la fiche envoy√©e, que le serveur y relit (server/worker.js, customs) ; disc : la meilleure discipline
+  const r = await call(s, '/customs', { method: 'POST', body: JSON.stringify({ passport: c.passport, level: n.level, disc: topLevel(s, idx), carry: n.carryGrams, profile: Array.from(new Uint8Array(s.npcBuf, idx * 64, 64)) }) });
   if (!r) return { ok: false, reason: 'offline' };
   if (r.error || !r.ok) return { ok: false, reason: 'rejected', detail: r };
   return { ok: true, pvp: true, ticket: r.ticket };

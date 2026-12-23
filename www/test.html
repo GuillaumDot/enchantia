@@ -14840,10 +14840,10 @@ await test('Zones : 3 variantes par zone tirées de la graine, les 243 combinais
 });
 
 await test('Zones : deux îles (PvE 2,6 à 3,0 km², PvP 1,2 à 1,6 km²) séparées par 30 cases d\'eau profonde au moins, terre PvP dans ses bornes', () => {
-  const L = M.land, I = M.isles, B = M.biome, G = M.grid, CO = M.collide, KM = 4 / 1e6, W = I.ISLES;
+  const L = M.land, I = M.isles, B = M.biome, G = M.grid, CO = M.collide, KM = 4 / 1e6, W = I.ISLES, here = M.settle_grid.hf.seed;
   for (const seed of [7, 5, 4242, 99]) {
     const p = I.pvpOf(seed), g = G.createChunkCache(seed, 64), s = { grid: g, seed, cellAt: (x, y) => G.getCell(g, x, y) };
-    const deep = (x, y) => { const v = G.getCell(g, x, y); return ((v & 15) === 4 && !((v >> 17) & 7) && CO.solidAt(s, x, y)) || M.strait.straitOf.at(M.settle_grid.hf.seed, x, y, 3) >= 0; }; // le Grand Pont (celui de la graine du tracé) n'est pas une terre
+    const deep = (x, y) => { const v = G.getCell(g, x, y); return ((v & 15) === 4 && !((v >> 17) & 7) && CO.solidAt(s, x, y)) || (seed !== here && L.elev.at(seed, x, y).e < 0.15) || M.strait.straitOf.at(here, x, y, 3) >= 0; }; // le Grand Pont n'est pas une terre ; sur une autre graine que celle du tracé, les bourgs et chemins de ce monde-ci non plus
     assert(I.pvpOf(seed) === p && Math.abs(Math.hypot(p.cx, p.cy) - p.d) < 1e-6 && p.d >= 880 && p.d <= 915 && Math.abs(p.cx) <= p.d * Math.sin(20.5 * Math.PI / 180) && Math.abs(p.ux * p.d - p.cx) < 1e-6 && Math.abs(p.uy * p.d - p.cy) < 1e-6, 'centre PvP à ~890 cases, dans le cône de ±20° autour de l\'axe Y : ' + JSON.stringify(p));
     assert(p.r >= 320 && p.r <= 350 && Math.abs(p.ring * (L.COAST - 0.85) - p.r) < 1e-6, 'rayon ~334 cases, anneaux à l\'échelle de l\'île');
     let a = 0, b = 0, stray = 0;
@@ -15014,7 +15014,7 @@ await test('Zones : fleuve continu de la source (hauteurs de la Z5) à la mer, b
 await test('Zones : fleuve, tracé de 60 graines : passage à 25-60 cases de l\'origine, source et embouchure à plus de 40° de l\'île PvP, largeur 2 à 12 cases croissante, jamais sur l\'île PvP ni dans le détroit', () => {
   const F = M.fleuve, I = M.isles, L = M.land, o = {}, off = (p, x, y) => { const d = Math.atan2(y, x) - Math.atan2(p.uy, p.ux); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI; }; let flips = 0;
   for (let k = 0; k < 60; k++) {
-    const seed = [7, 4242, 99, 123, 5][k] ?? k * 7919 + 11, f = F.fleuveOf(seed), p = I.pvpOf(seed), n = f.pts.length, W = [[], [], []]; let near = 1e9; flips += f.flips;
+    const seed = [7, 4242, 99, 123, 5, 20190, 535180348][k] ?? k * 7919 + 11, f = F.fleuveOf(seed), p = I.pvpOf(seed), n = f.pts.length, W = [[], [], []]; let near = 1e9; flips += f.flips;
     assert(off(p, f.src.x, f.src.y) > 40 && off(p, f.mouth.x, f.mouth.y) > 40, 'graine ' + seed + ' : ni source ni embouchure face à l\'île PvP');
     for (let i = 0; i < n; i++) {
       const [x, y] = f.pts[i], q = f.pts[Math.min(n - 1, i + 1)], r = f.pts[Math.max(0, i - 1)], l = Math.hypot(q[0] - r[0], q[1] - r[1]), nx = -(q[1] - r[1]) / l, ny = (q[0] - r[0]) / l; near = Math.min(near, Math.hypot(x, y));
@@ -15762,6 +15762,7 @@ await test('Zones et v22.8 : aucun chemin construit dans le lit du fleuve hors d
 // >>> tests zones, lieux
 await test('Zones : lieux, une vie dans chaque zone de l\'île PvE sur 12 graines : capitale en Z1, mineurs en Z4, fort en Z5 au bord du détroit ; aucun bourg en face', () => {
   const ST = M.settlement, B = M.biome, SR = M.strait, L = M.land, { STRAIT } = SR, here = ST.townCell.seed; assert(!/three|document\.|window\./.test('' + SR.straitOf), 'strait pur');
+  const hf = M.settle_grid.hf, draw = () => [hf(11, 13, 5), hf(-40, 9, 31)] + '', was = draw(); ST.townCell.sites(here + 1); assert(draw() === was, 'les tirages de ce monde sont rendus après un essai sur une autre graine');
   const same = ST.townCell.sites(here); assert(same.every((t, i) => t.x === ST.SETTLEMENTS[i].x && t.y === ST.SETTLEMENTS[i].y && t.zone === ST.SETTLEMENTS[i].zone), 'townCell.sites : les bourgs de ce monde, sur ses propres cases');
   for (const sd of [here, 7, 4242, 99, 123, 1, 2, 3, 5, 8, 13, 2026]) {
     const T = ST.townCell.sites(sd), v = SR.straitOf(sd), live = T.filter((t) => t.kind !== 'cross'), k = (key) => T.find((t) => t.key === key), at = 'graine ' + sd + ' : ';
@@ -15769,6 +15770,8 @@ await test('Zones : lieux, une vie dans chaque zone de l\'île PvE sur 12 graine
     for (const t of T) assert(t.zone === B.zoneAt(sd, t.x, t.y, t.zone) && !B.zoneAt.pvp(sd, t.x, t.y) && !B.zoneAt.sea(sd, t.x, t.y), at + t.key + ' (zone ' + t.zone + ') n\'est pas dans sa zone, sur l\'île PvE');
     const F = k('basalte'), Z4 = k('etancons'); assert(k('brumeval').zone === 1 && Z4.zone === 4 && F.zone === 5 && F.x === v.fort.x && F.y === v.fort.y && T.map((t) => t.key).indexOf('etancons') === 13 && T.length === 15, at + 'capitale, mineurs, fort');
     assert(Math.abs(v.y0 - F.y) <= STRAIT.FORT + STRAIT.FAR + 1 && Math.abs(v.x - F.x) < 8 && v.len >= 30 && v.len <= 260, at + 'le fort garde la rive d\'où part le pont (' + v.len + ' cases d\'eau)');
+    { const sea = (x, y) => { const g = L.elev.at(sd, x, y); return g.e < 0.2 || g.rv > 0; }, D = [-2, -1, 0, 1, 2]; let n = 0; for (let y = v.y0 + v.sy; y !== v.y1; y += v.sy) n += sea(v.x, y); // le pont de CETTE graine : ses deux rives à sec sur toute la largeur, la mer entre elles, l'île PvP derrière
+      assert(D.every((i) => !sea(v.x + i, v.y0) && !sea(v.x + i, v.y1)) && n >= v.len * 0.7 && D.some((i) => sea(v.x + i, v.y0 + v.sy)) && B.zoneAt.pvp(sd, v.x, v.y1) && !B.zoneAt.pvp(sd, v.x, v.y0) && B.zoneAt.pvp(sd, v.cit.x, v.cit.y) && B.zoneAt(sd, v.cit.x, v.cit.y) === 5, at + 'pont de ' + v.x + ',' + v.y0 + ' à ' + v.y1 + ', ' + n + ' cases d\'eau sur ' + v.len); }
     const u = Math.atan2(F.y, F.x) - Math.atan2(Z4.y, Z4.x); assert(Math.abs(Math.atan2(Math.sin(u), Math.cos(u))) < 0.45, at + 'le bourg de Z4 est sur le chemin du fort');
   }
   assert(L.zoneRaw(here, 0, 0) < 2, 'la sonde des autres graines est rendue');
@@ -15804,6 +15807,7 @@ await test('Zones : lieux, le Grand Pont se passe à pied et en charrette d\'une
     const x = v.x + dx; for (const who of [undefined, me, nag]) assert(!CO.solidAt(s, x, y, who), 'le pont bute en ' + x + ',' + y);
     RL.reliefCell(s.grid, x, y, R); assert(R.water !== R.water || R.walk > R.water + 0.3, 'tablier sous l\'eau en ' + x + ',' + y); if (!dx) { assert(last !== last || Math.abs(R.walk - last) < 0.3, 'marche de ' + (R.walk - last).toFixed(2) + ' m en ' + y); last = R.walk; }
   }
+  { const pans = M.settle_strait.OUTER.places.find((p) => p.key === 'chaussee').props.filter((p) => p.k === 'castle_wall_z5'), wet = pans.filter((p) => (p.y - v.y0) * v.sy > -2 && [-0.5, 0.5].some((d) => { RL.reliefCell(s.grid, p.x, Math.round(p.y + d), R); return R.water === R.water; })); assert(pans.length >= 2 && !wet.length, 'mur de la chaussée pendu au-dessus de l\'eau : ' + wet.map((p) => p.x + ',' + p.y)); }
   // tout ce qui se marche de l'île PvP, l'eau basse comprise, tablier barré au milieu : rien n'arrive sur l'île PvE
   const mid = Math.round((v.y0 + v.y1) / 2), flood = (x0, y0, who, shut, stop) => { const q = [x0, y0], seen = new Set([K(x0, y0)]); let n = 0, out = 0, wet = 0; while (q.length) { const y = q.pop(), x = q.pop(); n++; if (stop(x, y)) { out++; if (out > 40) break; } if ((G.getCell(s.grid, x, y) & 15) === 4) wet++;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, k = K(X, Y); if (seen.has(k) || shut(X, Y) || CO.solidAt(s, X, Y, who)) continue; if (dx && dy && CO.solidAt(s, X, y, who) && CO.solidAt(s, x, Y, who)) continue; seen.add(k); q.push(X, Y); } } return { n, out, wet }; };
@@ -15814,7 +15818,7 @@ await test('Zones : lieux, le Grand Pont se passe à pied et en charrette d\'une
   // de l'autre côté, la chaussée ne donne que sur la porte du fort : porte et pont fermés, on tourne en rond entre deux murs
   const gate = ST.SETTLEMENTS[14].walls.filter((w) => w.k === 'gate').sort((p, q) => Math.hypot(p.x - v.x, p.y - v.a) - Math.hypot(q.x - v.x, q.y - v.a))[0], cage = (who) => flood(v.x, v.a + v.sy, who, (x, y) => bar(x, y) || Math.hypot(x - gate.x, y - gate.y) < 3, (x, y) => Math.abs(x - v.x) > 6);
   for (const who of [me, nag]) { const c = cage(who); assert(!c.out && c.n < 900, 'on contourne la porte du fort : ' + JSON.stringify(c)); }
-  s.season = 0; s.day = 5; s.w.cl.ice = 0; s.ext[me].boat = { carry: 1e6 }; for (const dx of [-40, 12, 40]) { setNpc(s, me, { gridX: v.x + dx, gridY: mid, carryGrams: 0 }); let r = { ok: true }, k = 0; while (r.ok && k++ < 300) r = X.navigateWater(s, me, 0, v.sy); const n = getNpc(s, me); assert(!r.ok && (r.reason === 'current' ? (G.getCell(s.grid, n.gridX, n.gridY) & 15) === 4 : dx !== 12 && !B.zoneAt.pvp(seed, n.gridX, n.gridY)), 'une barque passerait le détroit : ' + JSON.stringify(r) + ' en ' + n.gridX + ',' + n.gridY); }
+  s.season = 0; s.day = 5; s.w.cl.ice = 0; s.ext[me].boat = { carry: 1e6 }; for (const dx of [-40, 12, 40]) { if (![0, 1, 2].every((k) => B.zoneAt.sea(seed, v.x + dx, mid + k * v.sy))) continue; setNpc(s, me, { gridX: v.x + dx, gridY: mid, carryGrams: 0 }); let r = { ok: true }, k = 0; while (r.ok && k++ < 300) r = X.navigateWater(s, me, 0, v.sy); const n = getNpc(s, me); assert(!r.ok && (r.reason === 'current' ? (G.getCell(s.grid, n.gridX, n.gridY) & 15) === 4 : dx !== 12 && !B.zoneAt.pvp(seed, n.gridX, n.gridY)), 'une barque passerait le détroit : ' + JSON.stringify(r) + ' en ' + n.gridX + ',' + n.gridY); }
   assert(IS.onPvp(seed, v.x, v.y1), 'le parvis est à l\'île PvP');
 });
 
@@ -15830,6 +15834,8 @@ await test('Zones : lieux, à la sortie du pont trois débouchés à 40° au moi
     const c = OUTER.paths[i].cells, lit = new Set(); let ring = 0; for (let k = 0; k < c.length; k += 2) { const x = c[k], y = c[k + 1]; assert(!CO.solidAt(s, x, y), 'chemin ' + i + ' coupé en ' + x + ',' + y); assert(!k || N9.some(([a, b]) => lit.has((x + a) + ',' + (y + b))), 'chemin ' + i + ' : trou en ' + x + ',' + y); lit.add(x + ',' + y); if (!ring && B.zoneAt(seed, x, y) >= 2) { ring = 1; enter.push([x, y]); } }
     const [x, y] = c.slice(-2); assert(ring && OUTER.gates.some((q) => Math.hypot(q[0] - x, q[1] - y) < 4), 'chemin ' + i + ' finit à une entrée de la citadelle');
   });
+  { const TH = M.threat || await import(SRC + 'threat.js'), CC = M.combat_chem || await import(SRC + 'combat_chem.js'), m = v.mouths[0], at = (x, y) => { setNpc(s, o, { gridX: x, gridY: y }); const notes = []; CC.weatherMods(s, { gridX: x, gridY: y }, { gridX: x + 8, gridY: y }, { ammo: 'arrow' }, notes); return [TH.detectionRadius(s, 0), /Brouillard/.test(notes)]; }, far = [v.x, v.plaza.y + v.sy * 60]; s.playerIdx = o; s.weather = 0; // la brume sert : on y surprend de plus près, on y tire moins juste
+    const c = at(...far), b = at(m.x, m.y); assert(c[0] - b[0] === 2 && !c[1] && b[1], 'brume du débouché : repéré à ' + b[0] + ' cases au lieu de ' + c[0] + ', tir gêné ' + b[1]); }
   for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) assert(Math.hypot(enter[i][0] - enter[j][0], enter[i][1] - enter[j][1]) >= 12, 'deux chemins entrent dans l\'anneau suivant au même endroit : ' + enter.join(' ; '));
   assert(SR.mistAt(seed, 0, 0) === 0 && SR.mistAt(seed, v.cit.x, v.cit.y) === 0 && SR.mistAt(seed, v.plaza.x, v.plaza.y - v.sy * 12) === 0, 'la brume ne sort pas des débouchés');
   // de chaque entrée au trône, à pied ; l'enceinte, elle, est pleine
@@ -15848,6 +15854,10 @@ await test('Zones : lieux, l\'île PvP sans humain ni bourg ; le fort et les min
   assert(f.length >= 12 && ['innkeeper', 'smith', 'priest', 'soldier', 'watch', 'merchant'].every((j) => jf.has(j)), 'le fort vit : ' + f.length + ' habitants, ' + [...jf]); assert(z.length >= 12 && ['smith', 'innkeeper'].every((j) => jz.has(j)) && ['miner', 'hewer'].some((j) => jz.has(j)), 'les mineurs : ' + z.length + ' habitants, ' + [...jz]);
   for (const t of [F, Z]) { const L = folk(t.id), roof = L.filter((i) => s.ext[i].house || s.ext[i].spouse !== undefined); assert(roof.length >= L.length * 0.8, t.name + ' : ' + roof.length + ' logés sur ' + L.length); for (const i of L) assert(Math.hypot(getNpc(s, i).gridX - t.x, getNpc(s, i).gridY - t.y) < 60, 'habitant de ' + t.name + ' ailleurs'); }
   assert(F.walls.some((w) => w.k === 'tower') && F.walls.filter((w) => w.k === 'gate').length >= 2 && F.farms.length <= 1 && F.lots.some((l) => l.shop === 'barracks') && F.lots.some((l) => l.shop === 'temple'), 'le fort : enceinte, deux portes, caserne, chapelle ; presque rien à moissonner');
+  { // qui revient de l'île PvP n'a que cette porte : jour et nuit, quelqu'un l'y tient et peut lui ouvrir (sinon il reste sur le pont)
+    const WP = await import(SRC + 'ward_posts.js'), v = M.strait.straitOf(seed), g = F.walls.filter((w) => w.k === 'gate' && !w.post).sort((p, q) => Math.hypot(p.x - v.x, p.y - v.a) - Math.hypot(q.x - v.x, q.y - v.a)), m0 = s.minute, held = (w) => f.some((i) => { const e = s.ext[i], q = e.qt === undefined ? null : WP.postOf(s, i); return q && q.k === 'gate' && Math.hypot(q.x - w.x, q.y - w.y) < 5 && WD.schedAt(WD.WATCH_SCHED['w' + e.qt], s.minute, i, s.seed) === 'watch'; });
+    let alone = 0, dark = 0; for (let m = 0; m < 1440; m += 10) { s.minute = m; const night = m >= 1260 || m < 360; if (!held(g[0])) { alone += 10; assert(!night && alone <= 40, 'personne à la porte du pont à ' + (m / 60).toFixed(1) + ' h'); } if (night) dark += held(g[1]) ? 10 : 0; } assert(dark >= 300, 'la nuit, la porte du pays tenue ' + dark + ' min sur 540'); s.minute = m0; // le jour, seul le repas du garde (une demi-heure) laisse le pont ; la nuit, l'autre porte va et vient avec le rempart
+  }
   const toll = ST.ROADS.filter((r) => r.royal && (r.a === 'basalte' || r.b === 'basalte')); assert(toll.length === 1 && ST.ROADS.filter((r) => r.a === 'basalte' || r.b === 'basalte').length === 1, 'une seule route au fort');
   for (let d = 0; d < 3; d++) { s.day++; SC.simDay(s); RE.stepRealm(s, 2); s.events.length = 0; const err = SC.worldCheck(s); assert(err === '', 'jour ' + s.day + ' : ' + err); }
   assert(RE.realmCheck(s) === '' && JSON.stringify(s.w.rk).length < 4000, 'royaume valide : ' + RE.realmCheck(s) + ' ' + JSON.stringify(s.w.rk).length + ' octets'); none();
@@ -15861,6 +15871,13 @@ await test('Zones : lieux, l\'île se lit à la position du héros (zone, PvP) ;
   const look = (x, y) => { setNpc(s, p, { gridX: x, gridY: y }); GP.stepAwareness(s, {}, 0.25); return [getNpc(s, p).zone, !!s.pvp].join(); };
   assert(look(v.x, v.a) === '5,false' && look(v.plaza.x, v.plaza.y) === '1,true' && look(v.cit.x, v.cit.y) === '5,true' && look(v.x, v.a) === '5,false' && look(0, 0) === '1,false', 'zone et PvP suivent les pas du héros');
   setNpc(s, p, { gridX: v.x, gridY: v.a }); assert(BR.validateCustomsLocal(s, p).ok && BR.validateCustomsLocal.at(s, p) && (await BR.crossZone5Bridge(s, p)).reason === 'sign_in' && getNpc(s, p).zone === 1, 'à la porte, niveau 1 : la douane laisse passer, il ne manque que le compte en ligne');
+  { // en ligne : le serveur relit le niveau dans la fiche de 64 octets (server/worker.js, customs) et refuse le visa s'il n'est pas celui annoncé
+    const f0 = globalThis.fetch, d0 = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'); let sent = null; setNpc(s, p, { level: 3 }); s.settings = { ...(s.settings || {}), bridgeUrl: 'https://pont.test' };
+    Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => 'jeton' }, configurable: true, writable: true });
+    globalThis.fetch = async (u, o) => { sent = JSON.parse(o.body); const dv = new DataView(new Uint8Array(sent.profile).buffer), ok = sent.profile.length === 64 && dv.getUint8(52) === sent.level && dv.getUint32(40, true) === sent.carry; return { ok, status: ok ? 200 : 422, json: async () => ({ ok, ticket: 't' }) }; };
+    try { const r = await BR.crossZone5Bridge(s, p); assert(r.ok && r.ticket === 't' && getNpc(s, p).zone === 1 && !s.pvp, 'le visa en ligne est accordé, sans déplacer personne : ' + JSON.stringify(r)); } finally { globalThis.fetch = f0; if (d0) Object.defineProperty(globalThis, 'localStorage', d0); else delete globalThis.localStorage; delete s.settings.bridgeUrl; }
+    setNpc(s, p, { level: 1 });
+  }
   setNpc(s, p, { gridX: v.plaza.x, gridY: v.plaza.y }); assert((await BR.crossZone5Bridge(s, p)).reason === 'not_at_gate' && (await BR.extractToPve(s, p)).reason === 'not_at_gate', 'ailleurs, pas de douane');
   setNpc(s, p, { gridX: v.cit.x, gridY: v.cit.y, zone: 5 }); assert((await BR.challengeThrone(s, p)).reason === 'not_eligible', 'au trône sans maîtrise : refusé');
   const top = DC.topLevel; assert(typeof top === 'function' && top(s, p) < 100 && !/n\.level\s*[<>]/.test(await src('bridge_pvp')), 'le niveau lu est celui des disciplines (0 à 100), jamais n.level (15 au plus)');

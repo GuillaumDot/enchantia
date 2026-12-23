@@ -58,11 +58,11 @@ function curve(seed, c, ang) {
 }
 
 // Note d'une candidate (plus bas = mieux), bornée à la partie utile : de la source (point le plus haut de la Z5) au rivage.
-function rate(seed, Q, G) {
+function rate(seed, Q, G, top) {
   const n = Q.length, Z = Q.map((q) => G.zone(seed, q[0], q[1])); let m = 0; for (let i = 1; i < n; i++) if (Z[i] < Z[m]) m = i;
   let i0 = m, i1 = m; while (i0 > 0 && Z[i0] < 4.62) i0--; let up = -1; for (let i = i0; i > 0 && Z[i] > 4.62 && Z[i] < 5.02 && i0 - i < 14; i--) { const e = G.sol(seed, Q[i][0], Q[i][1]); if (i0 - i > 2 && e > up) { up = e; i0 = i; } }
   while (i1 < n - 1 && Z[i1] < G.coast) i1++;
-  if (Z[m] > 1.42 || i0 < 1 || i1 >= n - 1 || Z[i0] < 4.55) return null;
+  if (Z[m] > top || i0 < 1 || i1 >= n - 1 || Z[i0] < 4.55) return null;
   let near = 1e9, flips = 0, bad = 0, lake = 0, dig = 0, deep = 0, flat = 0, run = 1; const K = new Uint8Array(n);
   for (let i = i0, z = 5; i <= m; i++) { z = Math.min(z, Math.round(Math.min(5.49, Z[i]))); if (Math.round(Math.min(5.49, Z[i])) !== z) flips++; K[i] = 5 - z; }
   for (let i = m, z = 1; i <= i1; i++) { z = Math.max(z, Math.round(Math.min(5.49, Z[i]))); if (Math.round(Math.min(5.49, Z[i])) !== z) flips++; K[i] = i === m ? 4 : 3 + z; }
@@ -82,7 +82,7 @@ fleuveOf.ground = null; // { angle(seed) direction de l'île PvP, zone(seed, x, 
 
 function build(seed, G) {
   const ang = G.angle(seed); let best = null;
-  for (let c = 0; c < NC || (!best && c < NC * 6); c++) { const Q = curve(seed, c, ang), r = Q && rate(seed, Q, G); if (r && (!best || r.note < best.note)) best = r; }
+  for (const top of [1.42, 1.495]) if (!best) for (let c = 0; c < NC || (!best && c < NC * 6); c++) { const Q = curve(seed, c, ang), r = Q && rate(seed, Q, G, top); if (r && (!best || r.note < best.note)) best = r; } // 1,495 : une graine sur 2 500 a une Z1 trop petite pour qu'un tracé en approche autant le coeur ; il la traverse au bord
   const { Q, K, i0, i1, m } = best, n = i1 - i0 + 1, X = new Float64Array(n), Y = new Float64Array(n), T = new Float64Array(n), W = new Float64Array(n), E = new Float64Array(n), V = new Float64Array(n), KK = new Uint8Array(n), g = new Float64Array(n), S = FLEUVE;
   for (let i = 0; i < n; i++) { X[i] = Q[i0 + i][0]; Y[i] = Q[i0 + i][1]; KK[i] = K[i0 + i]; if (i) T[i] = T[i - 1] + Math.hypot(X[i] - X[i - 1], Y[i] - Y[i - 1]); }
   const len = T[n - 1], tz = (k) => { for (let i = 0; i < n; i++) if (KK[i] >= k) return T[i] / len; return 1; }, kt = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(tz), t2 = kt[3], t1 = T[m - i0] / len; kt.push(1);
