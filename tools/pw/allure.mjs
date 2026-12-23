@@ -55,7 +55,7 @@ const record = async ({ kinds, trace }) => {
         }
         const nb = Math.min(...r.F.map((_, k) => q.f[k][5])); for (let k = 0; k < r.F.length; k++) { const f = q.f[k]; if ((u.beast || f[7]) && f[5] < -0.03) A.sink += dt / r.F.length; }
         if (low > 0.04) A.hang += dt; A.footN += dt; let sv = 9; for (const f of q.f) if (f[5] < nb + 0.03) sv = Math.min(sv, f[4]); // au moins un pied posé doit tenir
-        if (moving && sv < 9 && low < 0.03) { const R = q.v > 2.6; A[R ? 'run' : 'slide'] += Math.min(sv, q.v * 1.5) * dt; A[R ? 'runT' : 'slideT'] += q.v * dt; } if (!moving && Math.abs(yr) > 0.5) { A.piv += dt; let sm = 0, c = 0; for (const f of q.f) if (f[5] < nb + 0.02) { sm += f[4]; c++; } if (c && sm / c > 0.12) A.pivSlide += dt; } } else for (const f of q.f) { f[0] = NaN; if (f[7]) for (const o of f[7]) o.x = NaN; }
+        if (moving && sv < 9 && low < 0.03) { const R = q.v > 2.6, ks = u.beast ? u.rig.act : (((u.rig.phys && u.rig.phys.w.lo) || 0) > 0.9 ? 'physique ' : 'clip ') + (u.rig.fu || '-') + '+' + (u.rig.lo || '-') + (u.mood ? '/' + u.mood : ''), Z = A.sl || (A.sl = {}), z = Z[ks] || (Z[ks] = [0, 0]); z[0] += Math.min(sv, q.v * 1.5) * dt; z[1] += q.v * dt; A[R ? 'run' : 'slide'] += Math.min(sv, q.v * 1.5) * dt; A[R ? 'runT' : 'slideT'] += q.v * dt; } if (!moving && Math.abs(yr) > 0.5) { A.piv += dt; let sm = 0, c = 0; for (const f of q.f) if (f[5] < nb + 0.02) { sm += f[4]; c++; } if (c && sm / c > 0.12) A.pivSlide += dt; } } else for (const f of q.f) { f[0] = NaN; if (f[7]) for (const o of f[7]) o.x = NaN; }
       }
       if (Math.abs(yr) > 0.3) { const o = A.yawMax; if (o.length < 4000) o.push(Math.abs(yr)); }
       q.vh.push([ctx.time, q.v]); if (q.vh.length > 90) q.vh.shift(); // départs et arrêts : temps entre 0,15 et 1 m/s
@@ -73,6 +73,7 @@ function say(tag, fam) {
   console.log(`\n${tag}\n  famille     êtres·s  pied qui glisse (pas / course)  dans le sol  en l'air  avance figé (<15 / 15-22 / >22 m)   figé debout  os qui sautent/min  pivote en glissant  départ / arrêt (méd. s)  virage max°/s  même geste`);
   for (const [k, A] of Object.entries(fam).sort((a, b) => b[1].t - a[1].t)) {
     console.log('  ' + [k.padEnd(10), A.t.toFixed(0).padStart(7), (pc(A.slide, A.slideT) + ' / ' + pc(A.run, A.runT)).padStart(24), pc(A.sink, A.footN).padStart(16), pc(A.hang, A.footN).padStart(9), ('    ' + A.glide.map((g, i) => pc(g, A.movBy[i])).join(' / ')).padEnd(38), pc(A.frozen, A.idle).padStart(9), (A.pop / Math.max(0.01, (A.t0 || 0) / 60)).toFixed(1).padStart(12), pc(A.pivSlide, A.piv).padStart(20), `${med(A.start).toFixed(2)} (${A.start.length}) / ${med(A.stop).toFixed(2)} (${A.stop.length})`.padStart(24), (p95(A.yawMax) * 57.3).toFixed(0).padStart(10), pc(A.same, A.pairs).padStart(12)].join(' '));
+    if (WHO && A.sl) console.log('      glisse : ' + Object.entries(A.sl).sort((a, b) => b[1][0] - a[1][0]).slice(0, 6).map(([n, z]) => `${n} ${z[0].toFixed(1)}/${z[1].toFixed(1)} m`).join(' ; '));
     if (WHO) { const L = Object.entries(A.pops).sort((a, b) => b[1] - a[1]).slice(0, 7); if (L.length) console.log('      sauts : ' + L.map((q) => q.join(' ×')).join(' ; ')); }
   }
 }

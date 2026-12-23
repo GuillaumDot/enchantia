@@ -43,10 +43,10 @@ function bonesOf(L, R, mesh) { if (L.phys) return L.phys; const B = boneSet(L.ro
 
 function feetPre(R, L) { if (L.phys) undo(L.phys); }
 
-function wants(R, u, ph) { // ce que le clip laisse à la physique, morceau par morceau (la course reste au clip : un corps en l'air)
+function wants(R, u, ph) { // ce que le clip laisse à la physique, morceau par morceau (la course aussi : elle a son temps en l'air)
   const F = R.flow, lc = F && F.lc, mv = u.mv;
   ph.ok = !!(PHYS.on && lc && u.gh && mv && !F.dead && !u.beast && !u.lift && !u.seat && !u.off && !u.fight && !u.lock && !u.vlt && !lc.post && !(mv.lift > 0.05) && !((mv.bl || 0) > 0.2) && !u.hold);
-  const w = lc ? lc.w : null, st = ph.ok ? clamp((w.idle + w.shuf + w.walk) * (1 - lc.fight), 0, 1) : 0, A = F.A, S = F.S, own = (p) => st * (1 - Math.min(1, S[p])) * (1 - Math.min(1, A[p]));
+  const w = lc ? lc.w : null, st = ph.ok ? clamp((w.idle + w.shuf + w.walk + w.run) * (1 - lc.fight), 0, 1) : 0, A = F.A, S = F.S, own = (p) => st * (1 - Math.min(1, S[p])) * (1 - Math.min(1, A[p]));
   const q = u.pint, foreign = !!u.reach && !q; // une main déjà posée par anim_touch : buste et bras lui restent
   TI.lo = own('lo'); TI.to = foreign ? 0 : own('to'); TI.al = foreign ? 0 : q && q.hand !== 'R' ? st : own('al'); TI.ar = foreign ? 0 : q && q.hand !== 'L' ? st : own('ar');
   return TI;

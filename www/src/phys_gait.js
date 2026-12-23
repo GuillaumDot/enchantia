@@ -9,8 +9,9 @@
 // haut que la plus courte ne le permet (pente, marche, accroupi). Lu par phys_rig.js ; testé seul (test.html, « Corps physique »).
 
 export const PGAIT = Object.freeze({
-  sw: 0.34, swV: 0.13, swRun: 0.62, // part du cycle où un pied vole : marche lente, par vitesse relative v / √(g × jambe), course
-  lift: 0.05, liftRun: 0.17, // hauteur du pas, pour 1 m de jambe (la semelle ; la cheville monte bien plus, talon levé)
+  sw: 0.34, swV: 0.13, runDuty: [0.2, 0.4], runTrav: 1, // part du cycle où un pied vole : marche lente, par vitesse relative v / √(g × jambe) ; en course, l'appui (bornes) balaye une jambe : le reste est en l'air
+  hop: 0.036, crouch: 0.72, kick: 0.36, // course : le corps rebondit (× jambe), genou plié à mi-appui (rad), talon qui remonte derrière (× jambe, à 4 m/s)
+  lift: 0.05, // hauteur du pas, pour 1 m de jambe (la semelle ; la cheville monte bien plus, talon levé)
   err: 0.17, yaw: 0.55, idleT: 0.32, rest: 0.12, // à l'arrêt : écart toléré (m pour 1 m de jambe), lacet toléré (rad), durée d'un pas de rattrapage (s), pause entre deux
   wide: 1.12, toe: 0.1, // écartement des pieds au repos (× largeur du bassin), pointe tournée en dehors (rad)
   far: 1.6, strike: 0.33, flat: 0.16, // reposés d'un coup au-delà de 1,6 jambe ; pointe relevée à l'attaque (rad), part de l'appui où le pied se met à plat
@@ -40,7 +41,7 @@ export function gaitSeat(G, B, ground, from) {
 
 // Vitesse relative (nombre de Froude, racine) et part du cycle en vol : un enfant qui trotte et un grand qui flâne marchent pareil.
 const froude = (spd, L) => Math.min(0.9, spd / Math.sqrt(9.81 * L));
-export function swingOf(B, spd) { const w = PGAIT.sw + PGAIT.swV * froude(spd, B.leg); return w + (PGAIT.swRun - w) * B.run; }
+export function swingOf(B, spd) { const w = PGAIT.sw + PGAIT.swV * froude(spd, B.leg); const r = 1 - clamp(PGAIT.runTrav * B.leg / Math.max(0.3, spd * (B.cyc || 1)), PGAIT.runDuty[0], PGAIT.runDuty[1]); return w + (r - w) * B.run; }
 // Où en est l'appui du pied i (0 il se pose, 1 il décolle), d'après la phase commune.
 const stanceAt = (B, i, sw) => { const u = (((B.ph - (i ? 0.5 : 0) + sw) % 1) + 1) % 1; return u < sw ? (u < sw * 0.5 ? 1 : 0) : (u - sw) / (1 - sw); };
 // Genou de la jambe qui porte (rad) : il reçoit le poids, se tend, plie avant de partir. k : appui long (1) ou petit pas (0).
@@ -56,7 +57,7 @@ function lift(f, T) { f.sw = 1; f.s = 0; f.T = clamp(T, 0.2, PGAIT.swMax); f.fx 
 // Une image. B : { x, z, vx, vz (m/s), yaw, ph (phase de pas 0..1), cyc (s par cycle de deux pas), mov, run (0..1), hw (demi-bassin, m),
 // leg (jambe, m), lift, err, idleT (réglages du corps : phys_body.bodyParams), yr (rad/s : il pivote, body_turn ; absent : 0) }. ground(x, z) : hauteur du sol. Rend G (G.land posé).
 export function gaitStep(G, B, dt, ground) {
-  const F = G.f, L = B.leg; G.land = -1; G.n++;
+  const F = G.f, L = B.leg; G.land = -1; G.n++; G.gy = ground(B.x, B.z);
   if (!G.on) return gaitSeat(G, B, ground);
   for (const f of F) if (Math.hypot(f.x - B.x, f.z - B.z) > PGAIT.far * L) return gaitSeat(G, B, ground);
   const spd = Math.hypot(B.vx, B.vz), moving = B.mov > PGAIT.mov && spd > 0.2, sw = swingOf(B, spd), cyc = clamp(B.cyc || 1, 0.35, 2.4), yr = moving ? 0 : B.yr || 0, pv = Math.abs(yr) > PGAIT.turn;
@@ -79,8 +80,8 @@ export function gaitStep(G, B, dt, ground) {
     }
     if (pv && worst > 0.5) lift(F[k], PGAIT.turnT); else if (worst > 1) lift(F[k], (B.idleT || PGAIT.idleT) * clamp(0.75 + worst * 0.15, 0.8, 1.3));
   }
-  G.sw = sw; G.mv = moving; const step = spd * cyc * (1 - sw), top = clamp(PGAIT.heel * step / L, 0.2, PGAIT.heelMax) * (B.toeK || 1), str = moving ? PGAIT.strike * Math.min(1, B.mov) * clamp(step / L, 0.2, 1) * (B.toeK || 1) : 0; G.str = str; // chemin d'un appui (m) ; talon au départ, pointe à l'attaque : un petit pas roule peu
-  const ux = spd > 0.05 ? B.vx / spd : 0, uz = spd > 0.05 ? B.vz / spd : 0, hl = (moving ? PGAIT.lift + (PGAIT.liftRun - PGAIT.lift) * B.run : PGAIT.lift * 0.6) * L * (B.lift || 1);
+  G.sw = sw; G.mv = moving; const step = spd * cyc * (1 - sw), top = clamp(PGAIT.heel * step / L, 0.2, PGAIT.heelMax) * (B.toeK || 1), str = moving ? PGAIT.strike * Math.min(1, B.mov) * clamp(step / L, 0.2, 1) * (B.toeK || 1) * (1 - 0.6 * B.run) : 0; G.str = str; // chemin d'un appui (m) ; talon au départ, pointe à l'attaque : un petit pas roule peu
+  const ux = spd > 0.05 ? B.vx / spd : 0, uz = spd > 0.05 ? B.vz / spd : 0, hl = (moving ? PGAIT.lift + (PGAIT.kick * clamp(spd / 4, 0.5, 1) - PGAIT.lift) * B.run : PGAIT.lift * 0.6) * L * (B.lift || 1);
   for (let i = 0; i < 2; i++) {
     const f = F[i];
     if (!f.sw) { // posé : rien ne bouge ; il se met à plat, puis le talon se lève jusqu'à ce que la pointe quitte le sol
@@ -93,7 +94,7 @@ export function gaitStep(G, B, dt, ground) {
     neutralOf(B, f.side, NO); f.tx = NO[0]; f.tz = NO[1];
     if (moving) { const ahead = step * PGAIT.fore; f.tx += B.vx * left + ux * ahead; f.tz += B.vz * left + uz * ahead; } // là où le corps sera quand il se posera, plus la part de l'appui devant la hanche (plus loin derrière que devant : le pied de derrière roule sur sa pointe)
     f.ty = ground(f.tx, f.tz);
-    const e = sm(f.s), arc = Math.sin(Math.PI * f.s ** 0.8), tyaw = B.yaw + f.side * PGAIT.toe + clamp(yr * (left + PGAIT.ahead), -1.2, 1.2);
+    const e = sm(f.s) + (f.s - sm(f.s)) * 0.4 * B.run, arc = Math.sin(Math.PI * f.s ** 0.8) ** (1 + 0.8 * B.run), tyaw = B.yaw + f.side * PGAIT.toe + clamp(yr * (left + PGAIT.ahead), -1.2, 1.2);
     f.x = f.fx + (f.tx - f.fx) * e; f.z = f.fz + (f.tz - f.fz) * e;
     f.y = Math.max(f.fy + (f.ty - f.fy) * e, ground(f.x, f.z) + hl * 0.35 * arc) + hl * arc; // au-dessus de ce qui dépasse en chemin
     f.yaw = f.fyaw + wrap(tyaw - f.fyaw) * e;
@@ -141,7 +142,9 @@ export function hipHeight(G, B, hx, hz, ank) {
     if ((f.x - jx) * s + (f.z - jz) * c < 0 && top > f.pit) { ankleOf(f, B, ank, AO, top); d = Math.hypot(AO[0] - jx, AO[2] - jz); lim = Math.max(lim, AO[1] + Math.sqrt(Math.max(R * R * 0.09, R * R - d * d))); }
     cap = smin(cap, lim);
   }
-  return w ? smin(sum / w, cap) : cap === Infinity ? NaN : cap;
+  const y = w ? sum / w : cap; if (!(B.run > 0.01) || !G.mv) return w ? smin(y, cap) : cap === Infinity ? NaN : cap;
+  const yr = (G.gy || 0) + ank + L * (Math.cos(PGAIT.crouch / 2) + PGAIT.hop * (1 - Math.cos(4 * Math.PI * (B.ph - (1 - sw) / 2)))); // course : au plus bas à mi-appui, il s'envole entre deux pieds
+  return smin(y === Infinity ? yr : y + (yr - y) * B.run, cap);
 }
 function smin(a, b) { if (a === Infinity) return b; if (b === Infinity) return a; const h = 0.02, d = Math.max(0, h - Math.abs(a - b)) / h; return Math.min(a, b) - d * d * h * 0.25; } // le plus bas des deux, sans cassure
 const LF = { x: 0, y: 0, z: 0, yaw: 0, pit: 0 };
