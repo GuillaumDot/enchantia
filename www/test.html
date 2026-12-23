@@ -1287,7 +1287,7 @@ Object.assign(EXPORTS, {
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
 // >>> début de partie : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'rest_open'); ALL.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open');
+CORE.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'rest_open', 'beast_fear'); ALL.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open', 'beast_fear');
 Object.assign(EXPORTS, {
   start_sites: 'START_KINDS ENTRY markNear entryOf pickScene',
   start_scene: 'SCENE startScene',
@@ -1297,7 +1297,8 @@ Object.assign(EXPORTS, {
   world_worker: '',
   ui_newhero: 'newHero',
   ui_rest: 'restMenu',
-  rest_open: 'safeSpot openRest riseUp' });
+  rest_open: 'safeSpot openRest riseUp',
+  beast_fear: 'FANG scaryBeast stepBeastFear' });
 // <<< début de partie
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -2828,7 +2829,7 @@ await test('Début du jeu : héros créé (nom, teint, pilosité), vagabond au s
     const s = S.createWorldState(seed * 7919); M.collide.installCollide(s, M.grid.getCell);
     const p = H.startLife(s, hero), n = S.getNpc(s, p), e = s.ext[p], x = n.gridX, y = n.gridY, sc = s.start; kinds[sc.kind] = 1;
     assert(p === s.playerIdx && n.bitFlags & FL.PLAYER && n.level === 1 && n.copper === 5 && n.hp === n.maxHp && n.zone === 1, 'vagabond niveau 1, 5 cuivres');
-    assert(zoneAt(s.seed, x, y) === 1 && !s.blocked(x, y) && sc.x === x && sc.y === y, `graine ${seed} : zone 1, case libre`);
+    assert((zoneAt(s.seed, x, y) === 1 || (M.settlement.SETTLEMENTS.find((q) => q.id === sc.town) || {}).zone === 1) && !s.blocked(x, y) && sc.x === x && sc.y === y, `graine ${seed} : zone 1, case libre`);
     assert(SITES.every((t) => !/bandit|ruin/.test(t.kind) || Math.hypot(t.x - x, t.y - y) > t.r + 20), 'pas chez les brigands'); assert(SETTLEMENTS.every((t) => t.zone === 1 || !t.r || Math.hypot(t.x - x, t.y - y) > t.r + 9), 'loin des bourgs des zones 2 à 4');
     const kit = { ...H.VAGRANT_KIT, ...(sc.kind === 'hermit' ? { herb: 3 } : {}) };
     assert(e.name === 'Guigui' && e.status === 'vagabond' && H.STATUS_FR[e.status] === 'Vagabond' && e.kit === 2 && JSON.stringify(e.inv) === JSON.stringify(kit) && e.gear.weapon === 'dagger_bronze' && !e.gear.armor, 'strict minimum');
@@ -3090,6 +3091,29 @@ await test('Reprise : le groupe dort où on l\'a laissé, l\'heure retenue ; Rep
   s.combat = null; K.keepFight(s); assert(!s.settings.fight && K.resumeFight(s) === null, 'plus de combat : plus de photo');
   const mainS = await src('main'); assert(/openRest\(s, awayOf\(s\)\)/.test(mainS) && /closeEyes\(app, \{ soft: true \}\)/.test(mainS) && /has\.saveSeq/.test(mainS) && /'Reprendre'/.test(await src('ui_rest')) && /'Recommencer une partie'/.test(await src('ui_rest')) && /'Réglages'/.test(await src('ui_rest')), 'fondu, trois boutons, suite des sauvegardes');
 });
+await test('Loup en ville : les gens reculent, le guet prévient, le lieu se méfie seulement s\'il a un témoin', async () => {
+  const BF = M.beast_fear, SC = await import(SRC + 'sim_core.js'), RP = M.repute, ST = M.settlement;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); s.minute = 600; s.day = 3;
+  const me = s.playerIdx, t = ST.SETTLEMENTS.find((q) => q.kind !== 'cross'), x = t.x, y = t.y, put = (i, gx, gy) => setNpc(s, i, { gridX: gx, gridY: gy });
+  const wolf = spawn(s, { gridX: x + 1, gridY: y, faction: 0, bitFlags: FL.BEAST, level: 2, hp: 30, maxHp: 30, beastVar: 0, ageLife: 3 }); s.ext[wolf] = { tamed: 2, follow: 1, perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const near = []; for (let i = 0; i < s.npcCount; i++) { if (i === me || i === wolf) continue; const n = getNpc(s, i, {}); if (Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) < 16) put(i, n.gridX + 400, n.gridY); if (n.faction === 1 && n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.HOSTILE)) && s.ext[i] && s.ext[i].town === t.id) near.push(i); }
+  put(me, x, y); const role = (i) => (M.presence.presenceOf(s, i) || {}).role || '', guard = near.find((i) => /guard|captain/.test(role(i))) ?? -1, folk = near.filter((i) => (getNpc(s, i, {}).ageLife & 7) >= 3 && i !== guard && !/guard|captain/.test(role(i)));
+  const rep = () => { const r = RP.reputeOf(s, t.id); return [r.e, r.c]; }, r0 = rep();
+  s.rgs = { cd: new Map(), log: [] };
+  assert(BF.stepBeastFear(s, 1) === 0 && String(rep()) === String(r0), 'sans témoin, rien ne change ' + rep());
+  const show = (i, dx, dy) => { put(i, x + dx, y + dy); const n = getNpc(s, i, {}); setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); if (s.rt && s.rt[i]) s.rt[i].in = 0; };
+  show(folk[0], 0, 2); if (guard >= 0) show(guard, 2, 0);
+  const made = BF.stepBeastFear(s, 1), L = s.rgs.log.filter((r) => r[4] === 'fang'), r1 = rep();
+  assert(made >= 1 && L.some((r) => r[1] === folk[0] && r[3] === 'cower' && /loup/.test(r[5]) || /bête/.test(r[5])), 'il recule ' + JSON.stringify(L));
+  assert(guard < 0 || L.some((r) => r[1] === guard && r[3] === 'warn'), 'le guet prévient ' + JSON.stringify(L));
+  assert(r1[0] === r0[0] - 1 && r1[1] === r0[1] + 1, 'vu : un peu moins d\'Estime, un peu plus de Crainte ' + r0 + ' -> ' + r1);
+  assert(BF.stepBeastFear(s, 1) === 0 && String(rep()) === String(r1), 'une fois par jour, pas à chaque pas');
+  for (let d = 4; d < 40; d++) { s.day = d; s.rgs.cd.clear(); BF.stepBeastFear(s, 1); }
+  assert(rep()[0] >= BF.FANG.e && rep()[1] <= BF.FANG.c, 'on finit par s\'y faire ' + rep());
+  s.rgs.cd.clear(); s.ext[wolf].kind = 'dog'; assert(BF.stepBeastFear(s, 1) === 0 && !BF.scaryBeast(s, wolf), 'un chien n\'inquiète personne');
+  delete s.ext[wolf].kind; assert(BF.scaryBeast.by(s, x, y) === wolf && BF.scaryBeast.by(s, x + 30, y) === -1, 'la bête à ses côtés');
+});
+
 await test('Premières minutes : un seul indice, à la première interaction, désactivable ; rien d\'autre ne s\'affiche', async () => {
   const Hn = await import(SRC + 'hints.js'), s = createWorldState(9); assert(Hn.firstHint(s, false) === '' && Hn.firstHint(s, true) === Hn.FIRST_HINT && Hn.firstHint(s, true) === '' && Hn.FIRST_HINT.length < 110 && s.settings.seen === 1, 'une fois, au premier geste');
   s.settings.seen = 0; s.settings.hints = false; assert(Hn.firstHint(s, true) === '', 'coupé dans les Réglages'); s.settings.hints = true; assert(Hn.firstHint(s, true).length > 20, 'revoir');
@@ -7083,6 +7107,8 @@ await test('Portes et rondes : remparts sans brèche, portail qui s\'ouvre de l\
   assert(GR.admitOf(s, id, bri) === 2 && !WG.gateOpenNow(s, g, [p, bri]), 'un brigand approche : le guetteur ferme le portail'); setNpc(s, bri, { gridX: 0, gridY: 0 });
   s.wd.fe[id] = [hr(), 50]; assert(GR.filterOf(s, id) === 2 && GR.admitOf(s, id, p) === 1 && !WG.gateOpenNow(s, g, [p]), 'on filtre : le héros doit se présenter');
   m = WG.gateMenu(s, g); assert(/Halte/.test(m.text) && m.toll === GR.FEE[2] && m.filter === GR.FILTER_FR[2], 'à la porte : « Halte ! », droit d\'entrée ' + m.toll + ' c');
+  { const h = getNpc(s, p, {}), wf = spawn(s, { gridX: h.gridX + 1, gridY: h.gridY, faction: 0, bitFlags: FL.BEAST, hp: 30, maxHp: 30, beastVar: 0, ageLife: 3 }); s.ext[wf] = { tamed: 2, follow: 1 }; const q = WG.gateMenu(s, g);
+    assert(q.toll === GR.FEE[2] + M.beast_fear.FANG.toll && /bête/.test(q.text), 'un loup au pied : la porte se paie plus cher ' + q.toll); setNpc(s, wf, { gridX: h.gridX + 300 }); s.ext[wf] = {}; }
   const c0 = getNpc(s, p).copper, k0 = getNpc(s, kp).copper, r1 = WG.gateChoose(s, g, 'g_pay');
   assert(r1.ok && getNpc(s, p).copper === c0 - GR.FEE[2] && getNpc(s, kp).copper === k0 + GR.FEE[2] && GR.admitOf(s, id, p) === 0 && WG.gateOpenNow(s, g, [p]), 'présenté et payé : il entre jusqu\'au soir');
   const str = s.npcCount; spawn(s, { gridX: OUT[0], gridY: OUT[1], faction: 1, bitFlags: FL.CIVIL, ageLife: 3 }); s.ext[str] = { town: 1 };

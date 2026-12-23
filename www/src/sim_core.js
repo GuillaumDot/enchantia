@@ -63,7 +63,7 @@ import { stepWardDay } from './ward.js';
 import { installNews, stepNews, stepNewsDay } from './news.js'; // nouvelles portées par de vrais gens, lettres, Gazette, signalements (news.js)
 import { stepAfflict } from './afflict.js'; import { stepWaiting } from './npc_wait.js'; // ceux qui attendent le héros : s'asseoir, feu, torche, plaintes la nuit
 import { stepErrands } from './mate_go.js'; import { stepMateCare } from './mate_care.js'; import { stepMateEye } from './mate_eye.js'; import { installWatch } from './mate_watch.js'; // compagnons : courses, soins, repas, regards, veille
-import { stepCarrySim } from './carry_sim.js'; import { installImpress } from './impress_links.js'; import { stepRegards } from './regards.js'; // premier regard, peur/fierté/courage, actes et progrès
+import { stepCarrySim } from './carry_sim.js'; import { installImpress } from './impress_links.js'; import { stepRegards } from './regards.js'; import { stepBeastFear } from './beast_fear.js'; // premier regard, peur/fierté/courage, actes et progrès
 import { installHomes, stepHomes, stepHomesDay } from './homes.js'; // clés, effraction, échelle du vol, décor des foyers (homes.js)
 import { stepCross } from './npc_cross.js'; import { stepSpats } from './npc_spat.js'; import { stepListen } from './listen.js'; import { stepHalt } from './npc_halt.js'; import { waterGoal } from './wild_water.js'; // ce que les habitants se disent en se croisant (npc_cross.js)
 import { stepMateAsk } from './mate_ask.js'; import { installMateAsk } from './mate_answer.js'; import { stepPetLife } from './pet_life.js'; import { installPetMenu } from './pet_menu.js'; // demandes des recrues et des bêtes domptées
@@ -173,7 +173,7 @@ export function simTick(s) {
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); stepBlood(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js) ; qui saigne, qui l'a blessé, ce qu'on en fait (blood_seen.js)
   stepShadows(s, clk); stepChores(s, clk); stepSurvival(s, clk); // ce que le héros ne voit pas, le carnet, l'assassin en chasse (sneak_tick.js)
-  stepCarrySim(s, clk); stepRegards(s, at(5)); // regards.js : on s'incline, on toise, on recule devant qui passe ; lames tirées ou rangées, cercles tracés d'avance, ce que les témoins en pensent (carry_sim.js)
+  stepCarrySim(s, clk); stepRegards(s, at(5)); stepBeastFear(s, at(5)); // regards.js : on s'incline, on toise, on recule devant qui passe ; lames tirées ou rangées, cercles tracés d'avance, ce que les témoins en pensent (carry_sim.js)
   stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)
   stepErrands(s); stepMateCare(s, clk); stepMateEye(s, clk); stepMateAsk(s, clk); stepPetLife(s, clk); // les compagnons vivent leur vie : petites courses, soins, repas, ce qu'ils voient (mate_*.js)
   stepBarter(s, clk); // part de chaque métier à l'aube, denrées rangées le soir, prêts en retard (barter_life.js)

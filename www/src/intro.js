@@ -10,7 +10,7 @@ import { REST, party } from './rest.js';
 import { setZoomTier } from './gfx_camera.js';
 import { stepFollow } from './gfx_cam_follow.js';
 
-export const INTRO = Object.freeze({ zoom: 0.85, pitch: 0.72, room: 5.5, walk: 14, restZoom: 1.5, restPitch: 0.52, turn: 0.03 }); // vue de l'arrivée, m laissés à l'encart, s au plus pour entrer ; vue des dormeurs, rad/s
+export const INTRO = Object.freeze({ zoom: 0.85, pitch: 0.72, room: 5.5, walk: 14, restZoom: 2.1, restPitch: 0.5, restRoom: -2.2, turn: 0.03 }); // vue de l'arrivée, m laissés à l'encart, s au plus pour entrer ; vue des dormeurs (de près, à droite des trois mots), rad/s
 const N = {}, CELL = 2, body = (on) => { if (typeof document !== 'undefined') document.body.classList.toggle('creating', on); };
 const needs = (n) => ({ hunger: n.hunger, thirst: n.thirst, fatigue: n.fatigue, cold: n.cold });
 
@@ -24,8 +24,8 @@ export function introStart(app) {
   return app.creating;
 }
 introStart.rest = (app, how) => { // reprise : how = rest_open.openRest
-  const c = app.ctx && app.ctx.cam, n = getNpc(app.state, app.state.playerIdx, N); app.creating = { mode: 'rest', ...needs(n), t: 0, hold: how === 'fight' }; body(true); nap(app, how === 'fight' ? null : 'sleep_curled');
-  if (c && how !== 'fight') { c.zoomT = c.zoomV = INTRO.restZoom * 0.86; c.pitchT = c.pitch = INTRO.restPitch; }
+  const c = app.ctx && app.ctx.cam, n = getNpc(app.state, app.state.playerIdx, N); app.creating = { mode: 'rest', ...needs(n), t: 0, at: [n.gridX, n.gridY], hold: how === 'fight' }; body(true); nap(app, how === 'fight' ? null : 'sleep_curled');
+  if (c && how !== 'fight') { c.zoomT = c.zoomV = INTRO.restZoom * 0.86; c.pitchT = c.pitch = INTRO.restPitch; c.room = INTRO.restRoom; }
   return app.creating;
 };
 
@@ -40,7 +40,7 @@ export function stepIntro(app, dt) { // par image, création ou reprise ouverte
   const c = app.ctx && app.ctx.cam, k = app.creating; if (!k) return;
   k.t += dt; app.state.graceT = app.state.tick + REST.grace;
   if (c && k.mode === 'new') frameAt(c, k.at, INTRO.room, dt);
-  else if (c && !k.hold) { c.zoomT = INTRO.restZoom; c.pitchT = INTRO.restPitch; c.yawT += dt * INTRO.turn; }
+  else if (c && !k.hold) { frameAt(c, k.at, INTRO.restRoom, dt); c.zoomT = INTRO.restZoom; c.pitchT = INTRO.restPitch; c.yawT += dt * INTRO.turn; }
   if (k.mode === 'new' && app.state.combat && app.intro && app.intro.close) app.intro.close(); // on vous tombe dessus : la création se referme d'elle-même
 }
 stepIntro.tick = (app) => { // après chaque pas de simulation

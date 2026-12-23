@@ -52,7 +52,7 @@ const FIND = {
   * comer(s, rng) {
     for (const T of mix(Z1.filter((t) => t.kind !== 'city' && t.gates.length), rng)) for (const g of mix(T.gates, rng)) for (const d of [5, 6, 4, 7]) for (const o of [0, 1, -1, 2, -2]) {
       const c = Math.cos(g.a), n = Math.sin(g.a), x = Math.round(g.x + c * d - n * o), y = Math.round(g.y + n * d + c * o);
-      if (free(s, x, y) && zoneAt(s.seed, x, y) === 1) yield { x, y, town: T.id, look: [T.x, T.y] };
+      if (free(s, x, y)) yield { x, y, town: T.id, look: [T.x, T.y] }; // la zone du bourg (settlement.js) fait foi : le terrain change de zone à ses portes
     }
   },
   * wolf(s, rng) { const L = mix(marks(), rng); for (const min of [3, 1]) for (const [mx, my] of L) for (const [x, y] of ring(mx, my, min > 1 ? [8, 10, 6] : [7, 9, 11], rng)) if (wooded(s, x, y) >= min && wild(s, x, y)) yield { x, y }; }, // une vraie lisière, sinon un bouquet d'arbres
