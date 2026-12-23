@@ -84,7 +84,7 @@ const EXPORTS = {
   gameplay: 'SIGHT detectionRadius stepAwareness findInteraction interact', npc_look: 'npcRole deriveNpcLook', gfx_human: 'buildHumanModel',
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman', human_pose: 'postPose loopPhase', beast_quad: 'rigBeastGlb rigBeastProc', beast_gait: 'SPECIES makeDriver', life_anim: 'WORKS workClip lifeMood applyLifeAnim openFacing', gfx_decor: 'FELL fellAngle stepTread feedDecorFx stepDecor',
-  combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatApproach combatDo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
+  combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatApproach combatDo combatAim stepCombatFlow feedCombatEvents dropAim', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
   combat_env: 'ENV isEnvAct guarding staggered fireAt sight reach envMods moveCost stoneAt shoveInto envPreview envExec turnEnv', combat_ai: 'AI walkToward routed aiAct reachable rescue overwatch guardFirst', ui_tactics: 'tacticTarget combatActions doTactic drawTactics',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit itemRarity compareItem setBelt useBelt beltState RAW_FOOD', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconArt iconSvg', ui_icons_gear: 'GEAR_ART', ui_icons_goods: 'GOODS_ART', ui_sheet: 'CLASS_FR classFr renderSheet', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire', ui_inv_doll: 'SLOT_FR renderDoll', ui_inv_drag: 'bindDrag',
   combat_body: 'BODY PROS LIMB_FR prosOf bodyOf armOf limp stun severLimb terror wound woundNeed isDown fall harm revivePreview reviveExec bodyTurn splint healBodies fitProsthesis',
@@ -1503,6 +1503,12 @@ Object.assign(EXPORTS, {
   gfx_cartwear: 'LOOK workOf wearKey dressCart',
   cart_care_fx: 'CARE_CLIPS careAt stepCareFx feedCareFx' });
 // <<< charrettes : casse et entretien
+// >>> points d'action : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('ap_plan'); ALL.push('ap_plan', 'ui_ap');
+Object.assign(EXPORTS, {
+  ap_plan: 'strikeCost planStrike planMove worth',
+  ui_ap: 'initAp apView drawAp' });
+// <<< points d'action
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3405,7 +3411,7 @@ await test('Lecture du monde : Diorama par défaut, Guidé réversible, 4 fenêt
   const tabs = menus.slice(menus.indexOf('const TABS'), menus.indexOf('const NAMES')); assert((tabs.match(/^  \w+: \[/gm) || []).length === 4 && /character:[\s\S]*Fiche[\s\S]*Sac[\s\S]*Atelier[\s\S]*Livre Ancien/.test(tabs) && /map:[\s\S]*Carte au Fusain[\s\S]*Quêtes[\s\S]*Registre du Fief/.test(tabs) && /kin:[\s\S]*Compagnons[\s\S]*Famille & Foyer/.test(tabs) && /sys:[\s\S]*Réglages[\s\S]*Sauvegarde[\s\S]*Diagnostic/.test(tabs), '4 fenêtres symétriques');
   assert(/inv: \['character', 1\]/.test(menus) && /book: \['character', 3\]/.test(menus) && /quests: \['map', 1\]/.test(menus), 'anciens noms = raccourcis');
   assert(/navigator\.canShare/.test(sys) && /navigator\.share\(\{ files/.test(sys) && !/accept/.test(sys.replace(/\/\/.*$/gm, '')) && /\.enc\$/.test(sys) && !/document\.|navigator\./.test(await src('save')), 'export par la feuille de partage, import sans filtre iOS, save.js pur');
-  assert(/drawThumb/.test(hudS) && /pickCombat/.test(await src('ui_thumb')) && /'calm'/.test(hudS) && /tip: tip\(a, 1\)/.test(tac) && /% de toucher/.test(tac), 'pouce droit : act_pick choisit, ui_thumb dessine');
+  assert(/drawThumb/.test(hudS) && /pickCombat/.test(await src('ui_thumb')) && /'calm'/.test(hudS) && /: tip\(a, 1\) \}/.test(tac) && /% de toucher/.test(tac), 'pouce droit : act_pick choisit, ui_thumb dessine');
   if (!HAS_DOM) return;
   const css = await (await fetch('./ui.css')).text(); for (const k of ['.q-layer', '.thr-layer', '.q-track', '.cmp-wp', '.hud-minimap']) assert(css.includes('body.diorama ' + k), 'Diorama masque ' + k);
   const UH = await import(SRC + 'ui_hud.js'), root = document.createElement('div'); document.body.appendChild(root); const got = [], hud = UH.initHud(root, { onAction: (k) => got.push(k) });
@@ -12182,6 +12188,46 @@ await test('Touches épurées : un gros bouton, trois gestes à places fixes, la
   assert(best.length === 1 && best[0].grp === 'voice' && /^talk:/.test(best[0].key) && best[0].hit > 0 && E.some((e) => e.key === 'talk:yield' && e.hit === null), 'voix : un seul meilleur mot, céder sans chance ' + E.map((e) => e.key + e.hit));
   const wolf = spawn(s, { gridX: 9, gridY: 10, faction: 3, bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1, hp: 30, maxHp: 30 }), W = UT.talkEntries(s, s.playerIdx, wolf, true, 10);
   assert(W.find((e) => e.best).key === 'talk:bluff', 'devant une bête : intimider');
+});
+await test('Points d\'action : le coût dit la marche ET le coup, « S\'approcher » quand on ne pourra pas frapper, une case visée annonce ce qu\'il restera', async () => {
+  const A = M.ap_plan, CF = await import(SRC + 'combat_flow.js'), UT = await import(SRC + 'ui_tactics.js'), UA = await import(SRC + 'ui_ap.js'), AP = M.act_pick, C = M.combat;
+  const arena = (d, o = {}) => { const s = createWorldState(77); M.collide.installCollide(s, M.grid.getCell); for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) M.grid.setCell(s.grid, x, y, 0);
+    s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, level: 5, hp: 90, maxHp: 90 }); const b = spawn(s, { gridX: 10 + d, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 2, ageLife: 3, hp: 60, maxHp: 60, ...o });
+    C.enterCombat(s, s.playerIdx); s.combat.turn = s.combat.slots.indexOf(s.playerIdx); return { s, b, me: s.playerIdx, cb: s.combat }; };
+  let w = arena(1), P = A.planStrike(w.s, w.me, w.b, 10); const hit = P.strike; assert(P.k === 'strike' && P.ap === hit && hit >= 2 && P.left === 10 - hit, 'au contact : le coup seul ' + JSON.stringify(P));
+  w = arena(5); P = A.planStrike(w.s, w.me, w.b, 10); assert(P.strike === hit, 'le coup coûte pareil, dit de loin ' + P.strike + ' ' + hit);
+  assert(P.k === 'join' && P.n === 4 && P.walk === 4 && P.ap === 4 + hit && P.left === 6 - hit, 'à cinq cases : quatre pas et le coup ' + JSON.stringify(P));
+  P = A.planStrike(w.s, w.me, w.b, 4 + hit - 1); assert(P.k === 'near' && P.ap === 4 && P.n === 4, 'un point manque : s\'approcher seulement ' + JSON.stringify(P));
+  P = A.planStrike(w.s, w.me, w.b, 2); assert(P.k === 'near' && P.n === 2 && P.ap === 2 && P.left === 0, 'deux points : deux pas'); assert(A.planStrike(w.s, w.me, -1, 10).k === 'none', 'personne : rien');
+  // Ce qui est annoncé est ce qui est payé : même combat, joué pour de bon.
+  const pay = (app, n = 400) => { for (let i = 0; i < n && app.state.combat && (app.cflow.queue || app.cflow.todo || app.cflow.phase !== 'play'); i++) CF.stepCombatFlow(app, 0.1); };
+  for (const d of [2, 4, 6]) { const z = arena(d), app = { state: z.s }; for (let i = 0; i < 40 && !(app.cflow && app.cflow.phase === 'play'); i++) CF.stepCombatFlow(app, 0.1);
+    const k = z.cb.turn, ap0 = z.cb.ap[k], q = A.planStrike(z.s, z.me, z.b, ap0); assert(q.k === 'join', 'joignable à ' + d); CF.combatApproach(app, z.b, { kind: 'attack', targetIdx: z.b, part: 0 }); pay(app);
+    assert(z.cb.ap[k] === q.left, `à ${d} cases : annoncé ${q.left} PA, il en reste ${z.cb.ap[k]}`); }
+  // Neige et montée : deux points le pas ; trajet trop long : ce qu'on peut faire, et ce qu'il manque.
+  w = arena(12); for (let y = 0; y < 40; y++) M.grid.setCell(w.s.grid, 12, y, 7); let G = A.planMove(w.s, w.me, 14, 10, 10); assert(G.done && G.n === 4 && G.ap === 5 && G.left === 5, 'une case de neige : 5 PA pour 4 pas ' + JSON.stringify(G));
+  G = A.planMove(w.s, w.me, 14, 10, 3); assert(!G.done && G.n === 2 && G.ap === 3 && G.all === 5, 'trois points : on s\'arrête en route ' + JSON.stringify(G));
+  assert(/3\u202fcoups ou 10\u202fpas/.test(A.worth(10, 3)) && /^Plus de coup.*2\u202fpas/.test(A.worth(2, 3)) && A.worth(0, 3) === 'Plus de points' && /Il restera 4\u202fPA \(1\u202fcoup\)/.test(A.worth.after(4, 3)) && /2\u202fpas/.test(A.worth.after(2, 3)) && /tout votre tour/.test(A.worth.after(0, 3)), 'en clair ' + A.worth(10, 3) + ' | ' + A.worth.after(4, 3));
+  assert(A.worth.kept(w.s, w.me, 5) === 2 && A.worth.kept(w.s, w.me, 1) === 1, 'deux points gardés au plus, comme combat.endTurn');
+  // La case visée : le gros bouton devient « Avancer », les points battent ; un autre geste l'oublie.
+  w = arena(5); const app = { state: w.s }; for (let i = 0; i < 40 && !(app.cflow && app.cflow.phase === 'play'); i++) CF.stepCombatFlow(app, 0.1);
+  let L = UT.combatActions(app), B = AP.pickCombat(L, 10); assert(B.main.label === 'Aller frapper' && B.main.ap === 4 + hit, 'loin : « Aller frapper », tout compris ' + B.main.label + B.main.ap);
+  CF.combatAim(app, -1, 10, 13); CF.stepCombatFlow(app, 0.01); L = UT.combatActions(app); B = AP.pickCombat(L, 10); let plan = UT.combatActions.plan(app);
+  assert(B.main.key === 'go' && B.main.label === 'Avancer' && B.main.ap === 3 && plan.goal.left === 7, 'case visée : Avancer, 3 PA'); let V = UA.apView(10, plan, B.main, null); assert(V.use === 3 && /Il restera 7/.test(V.say), 'trois points battent ' + V.say);
+  V = UA.apView(10, plan, B.main, { key: 'guard', label: 'Parade', ap: 2 }); assert(V.use === 2 && /Parade.*il restera 8/.test(V.say), 'sous le doigt : ce bouton-là ' + V.say);
+  const g = CF.dropAim(app); assert(g && g.x === 10 && g.y === 13 && !app.cflow.goal && CF.dropAim(app) === null, 'Annuler oublie la case'); CF.combatMoveTo(app, g.x, g.y); pay(app); assert(w.cb.ap[w.cb.turn] === 7, 'payé comme annoncé ' + w.cb.ap[w.cb.turn]);
+  // Deux ennemis en file : le trajet contourne le premier, et ce qui est annoncé est encore payé ; le coup part.
+  w = arena(5); const wall = spawn(w.s, { gridX: 12, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, level: 2, ageLife: 3, hp: 60, maxHp: 60 }); G = A.planStrike(w.s, w.me, w.b, 10);
+  assert(wall >= 0 && G.k === 'join' && !G.path.some(([x, y]) => x === 12 && y === 10), 'le trajet ne passe pas sur un ennemi ' + JSON.stringify(G));
+  for (let y = 0; y < 40; y++) if (y !== 12) M.grid.setCell(w.s.grid, 13, y, 7); G = A.planMove(w.s, w.me, 14, 12, 10); assert(G.ap === 4, 'le trajet le moins cher : par la case sans neige ' + JSON.stringify(G));
+  assert((await import(SRC + 'combat_ai.js')).reachable(w.s, w.me, 10).every(([x, y, c]) => A.planMove(w.s, w.me, x, y, 10).all === c), 'chaque case au sol : le même coût que son aperçu');
+  // Changer d'arme sans bouger : le bouton suit. Pousser de loin : les pas comptés, et le geste part à une case.
+  w = arena(5); const a2 = { state: w.s }; w.s.ext[w.me] = Object.assign({ perks: [], traits: [], spells: {}, points: 0 }, w.s.ext[w.me], { gear: { weapon: 'sword_iron' }, inv: { arrow: 20 } }); for (let i = 0; i < 40 && !(a2.cflow && a2.cflow.phase === 'play'); i++) CF.stepCombatFlow(a2, 0.1);
+  UT.combatActions(a2); UT.doTactic(a2, 'none'); L = UT.combatActions(a2); const push = L.find((q) => q.key === 'shove'); assert(L.find((q) => q.key === 'attack').label === 'Aller frapper' && push.ap === 4 + (await import(SRC + 'combat_env.js')).ENV.shoveAp && /4 pas/.test(push.tip), 'Pousser de loin : marche comprise ' + push.ap);
+  w.s.ext[w.me].gear.weapon = 'bow_wood'; UT.doTactic(a2, 'none'); assert(UT.combatActions(a2).find((q) => q.key === 'attack').label === 'Tirer', 'l\'arc en main : « Tirer » aussitôt, sans marcher');
+  w.s.ext[w.me].gear.weapon = 'spear_iron'; const kk = w.cb.turn, left = w.cb.ap[kk] - push.ap; UT.doTactic(a2, 'shove'); pay(a2); assert(w.cb.ap[kk] === left, `poussé : annoncé ${left}, il reste ${w.cb.ap[kk]}`);
+  V = UA.apView(4, { strike: 3, far: true }, { key: 'attack', grp: 'strike', label: 'S\'approcher', ap: 4 }, null); assert(V.use === 0 && /Trop loin pour frapper ce tour/.test(V.say), 'trop loin : on le dit avant de marcher ' + V.say);
+  V = UA.apView(1, { strike: 3, kept: 1 }, AP.WAIT, null); assert(V.use === 0 && /1\u202fPA gardé pour le prochain tour/.test(V.say), 'fin de tour : ce qui se garde ' + V.say);
 });
 await test('Cinéma du combat : zoom puis dézoom à l\'entrée, réplique en gros plan puis réaction, riposte, l\'action d\'abord', async () => {
   const B = M.cine_beats, CS = M.cine_shots, CT = M.combat_talk, GS = await import(SRC + 'gfx_shots.js'), THREE = await import('./vendor/three.module.min.js');

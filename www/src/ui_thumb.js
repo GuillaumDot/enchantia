@@ -1,6 +1,6 @@
 // www/src/ui_thumb.js — La grappe du pouce droit, épurée. Un gros bouton dans le coin ; trois gestes à places fixes sur l'arc ; « Tout »
 // au-dessus (volet de tous les gestes : chances, coût, raison d'un refus) ; « Finir » et « Annuler » à gauche, loin des gestes. Un toucher
-// = le geste : les chances sont écrites sur le bouton, en couleur (sûr, jouable, risqué). Appui long sur Frapper : viser un membre.
+// = le geste : les chances sont écrites sur le bouton, en couleur (sûr, jouable, risqué), son coût en PA dans un losange (rouge : pas assez). Appui long sur Frapper : viser un membre.
 // Combat : act_pick.pickCombat sur la liste de ui_tactics. Hors combat (placeExplore, 4 fois par seconde) : le bouton du contexte
 // (input_move) au coin, Attaquer, Action (ui_grip), Dégainer (carry_fx), Utiliser autour, rien de grisé (act_pick.pickExplore).
 import { pickCombat, pickExplore, oddsOf, canDo } from './act_pick.js';
@@ -18,15 +18,15 @@ export function placeOn(e, slot) {
 
 function face(b, a, ap) { // icône, nom, chances en couleur, coût
   b.style.setProperty('--ico', icoOf(a)); b.children[0].textContent = a.label; b.children[1].textContent = a.hit != null ? a.hit + '\u202f%' : '';
-  b.children[2].textContent = a.ap ? String(a.ap) : ''; b.dataset.odds = oddsOf(a.hit); b.classList.toggle('off', !canDo(a, ap)); b.classList.toggle('lit', !!a.lit);
+  b.act = a; b.children[2].textContent = a.ap ? String(a.ap) : ''; b.classList.toggle('dear', (a.ap | 0) > ap); b.dataset.odds = oddsOf(a.hit); b.classList.toggle('off', !canDo(a, ap)); b.classList.toggle('lit', !!a.lit);
   b.setAttribute('aria-label', a.label + (a.hit != null ? `, ${a.hit} %` : '') + (a.ap ? `, ${a.ap} PA` : ''));
 }
 
-// Crée les boutons de combat dans la grappe : T = { main, side[3], all, fin, apB }.
+// Crée les boutons de combat dans la grappe : T = { main, side[3], all, fin }.
 export function initThumb(hud, cluster, onAct) {
   const mk = (cls) => { const b = el('button', 'th-b ' + cls, cluster); el('span', 'th-l', b); el('span', 'th-p', b); el('span', 'th-c', b); return b; };
   const T = { main: mk('th-go'), side: [0, 1, 2].map(() => mk('th-s')), all: el('button', 'th-all', cluster, '⋯'), fin: el('button', 'th-fin', cluster), list: [], P: null, key: '' };
-  T.apB = el('i', 'th-ap', T.main); el('span', '', T.fin, 'Finir'); T.fin.setAttribute('aria-label', 'Finir le tour'); T.all.setAttribute('aria-label', 'Tous les gestes');
+  el('span', '', T.fin, 'Finir'); T.fin.setAttribute('aria-label', 'Finir le tour'); T.all.setAttribute('aria-label', 'Tous les gestes');
   let held = false, timer = 0; // Frapper : un toucher frappe, un appui long vise un membre
   T.main.addEventListener('pointerdown', () => { held = false; clearTimeout(timer); timer = setTimeout(() => { if (T.P && T.P.main.key === 'attack') { held = true; onAct('aim'); } }, HOLD); });
   const up = () => clearTimeout(timer); T.main.addEventListener('pointerup', up); T.main.addEventListener('pointercancel', up); T.main.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -41,7 +41,7 @@ export function drawThumb(hud, T, list, ap, undo, mine = true, fast = false) {
   const key = list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1) + (a.hit | 0)).join() + ':' + ap + (undo ? 'u' : '') + (mine ? '' : fast ? 'f' : 'w');
   if (key === T.key) return T.P; T.key = key; T.list = list; T.ap = ap;
   const was = T.P && T.P.main.key, P = (T.P = pickCombat(list, ap, mine, fast)); if ((was === 'fast') !== (P.main.key === 'fast')) T.swapT = performance.now(); // dans les deux sens
-  face(T.main, P.main, ap); T.main.classList.toggle('wait', P.main.key === 'wait'); T.main.classList.toggle('fast', P.main.key === 'fast'); T.apB.textContent = ap + '\u202fPA';
+  face(T.main, P.main, ap); T.main.classList.toggle('wait', P.main.key === 'wait'); T.main.classList.toggle('fast', P.main.key === 'fast');
   T.side.forEach((b, i) => { const a = P.side[i]; b.hidden = !a; if (a) face(b, a, ap); });
   T.all.hidden = !P.more; T.fin.hidden = P.main.grp === 'end'; if (hud.undoBtn) hud.undoBtn.hidden = !undo;
   if (hud.vx) openAll(hud, T, hud.vx.onAct); // volet ouvert : il suit le tour
@@ -53,7 +53,8 @@ export function openAll(hud, T, onAct) {
   closeAll(hud); const P = T.P, ap = T.ap | 0; if (!P) return null;
   const vx = (hud.vx = el('div', 'vx', hud.root)); vx.onAct = onAct; const box = el('div', 'vx-box', vx);
   vx.onpointerdown = (e) => { if (e.target === vx) closeAll(hud); };
-  const rows = [P.main].concat(P.side, P.rest).filter((a, i, L) => a.grp !== 'end' && L.indexOf(a) === i);
+  if (T.legend) el('p', 'vx-h', box).innerHTML = T.legend(ap);
+  const rows = [P.main].concat(P.side, P.rest).filter((a, i, L) => a.grp !== 'end' && a.grp !== 'go' && L.indexOf(a) === i);
   for (const a of rows) {
     const ok = canDo(a, ap), b = el('button', 'vx-r' + (ok ? '' : ' off'), box); b.style.setProperty('--ico', icoOf(a)); b.dataset.odds = oddsOf(a.hit);
     el('b', '', b, a.label); el('small', '', b, ok ? a.sub || a.tip || '' : a.why || (a.ap > ap ? `${a.ap} PA requis` : 'Pas maintenant')); el('em', '', b, a.hit != null ? a.hit + '\u202f%' : ''); el('i', '', b, a.ap ? a.ap + '\u202fPA' : '');
