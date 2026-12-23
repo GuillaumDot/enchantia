@@ -14,7 +14,7 @@ import { AMITY, WHY, tie, warm, pactOf, banned, charterOf, nearOf, townIds, ties
 import { PACT, sign, shut, lift, grant } from './amity_pact.js';
 import { temperKey } from './amity_cause.js';
 
-export const RULE_TOWN = Object.freeze({ pace: 3, hold: 20, fresh: 10, peace: 8, snub: -3, fine: 20, fee: 60, rich: 12, angry: 30, calm: 10, deals: 600, goods: 200, ruled: [15, 12, 8, 20] }); // jours entre deux gestes d'un maire, portes fermées au plus, fraîcheur d'une querelle à la cour, chaleur d'une paix, d'un refus, amende, droit de marché, caisse par habitant, colère, apaisement, commerce qu'on ne veut pas perdre, commerce qui vaut un pacte, chaleur de l'arrêt selon l'humeur du roi
+export const RULE_TOWN = Object.freeze({ pace: 3, hold: 20, fresh: 10, peace: 8, snub: -3, fine: 20, fee: 60, rich: 12, angry: 30, calm: 10, deals: 600, goods: 400, ruled: [15, 12, 8, 20] }); // jours entre deux gestes d'un maire, portes fermées au plus, fraîcheur d'une querelle à la cour, chaleur d'une paix, d'un refus, amende, droit de marché, caisse par habitant, colère, apaisement, commerce qu'on ne veut pas perdre, commerce qui vaut un pacte, chaleur de l'arrêt selon l'humeur du roi
 const HARD = /^(hot|grim|proud|wary)$/, MILD = /^(gentle|jovial|dreamy|pious)$/;
 const hungry = (s, id) => { const t = townOf(s, id); return !!t && t.want >= 2; };
 const granary = (s, id) => { const t = townOf(s, id); return !!t && t.g[0] > (t.pop | 0) * 3; };

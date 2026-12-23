@@ -8,7 +8,7 @@ import { SETTLEMENTS, ROADS } from './settlement.js';
 import { hash2D } from './state.js';
 import { worldOf } from './climate.js';
 
-export const AMITY = Object.freeze({ feud: -45, cold: -20, warm: 20, bond: 45, base: 50, drift: 2, cap: 1600 }); // seuils, vieille histoire ±50, un point tous les 2 jours, octets
+export const AMITY = Object.freeze({ feud: -45, cold: -20, warm: 20, bond: 45, base: Object.freeze([-58, 42]), drift: 2, cap: 1600 }); // seuils, vieille histoire au pire et au mieux, un point tous les 2 jours, octets
 export const TIE_FR = Object.freeze({ '-2': 'brouillés', '-1': 'en froid', 0: 'sans histoire', 1: 'en bons termes', 2: 'liés d\'amitié' });
 export const WHY = Object.freeze({ trade: 1, toll: 2, ban: 3, fray: 4, pact: 5, envoy: 6, snub: 7, lost: 8, ruled: 9, envy: 10, fed: 11, feast: 12, hero: 13, peace: 14, crime: 15, mayors: 16, old: 17, rival: 18 });
 const N = SETTLEMENTS.length, clamp = (v) => Math.max(-100, Math.min(100, Math.round(v)));
@@ -34,10 +34,10 @@ export function nearOf(id) {
   }
   return NEAR[id] || [];
 }
-// La vieille histoire de deux voisins (-50..50), tirée de la graine ; 0 entre bourgs qui ne se touchent pas.
+// La vieille histoire de deux voisins (AMITY.base : un peu plus souvent méfiants qu'amis), tirée de la graine ; 0 entre bourgs qui ne se touchent pas.
 export function baseOf(s, a, b) {
   if (a > b) return baseOf(s, b, a);
-  return live(a) && live(b) && nearOf(a).includes(b) ? ((hash2D(a * 31 + b, 9173, s.seed | 0) >>> 0) % (AMITY.base * 2 + 1)) - AMITY.base : 0;
+  return live(a) && live(b) && nearOf(a).includes(b) ? ((hash2D(a * 31 + b, 9173, s.seed | 0) >>> 0) % (AMITY.base[1] - AMITY.base[0] + 1)) + AMITY.base[0] : 0;
 }
 
 export function tiesOf(s) {
