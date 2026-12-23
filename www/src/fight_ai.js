@@ -19,7 +19,7 @@ const alive = (s, i) => i >= 0 && (getNpc(s, i, B).bitFlags & FL.ALIVE) !== 0;
 
 function nearestFoe(s, idx, me) { // on ne frappe pas qui s'est rendu (cb.out)
   const cb = s.combat; let best = -1, bd = 1e9;
-  for (let k = 0; k < cb.n; k++) { const t = cb.slots[k]; if (t === idx || !alive(s, t) || !foes(s, idx, t) || stillFighting.quit(cb, t)) continue; const d = cheb(getNpc(s, t, B), me); if (d < bd) { bd = d; best = t; } }
+  for (let k = 0; k < cb.n; k++) { const t = cb.slots[k]; if (t === idx || !alive(s, t) || !foes(s, idx, t) || stillFighting.spared(cb, idx, t)) continue; const d = cheb(getNpc(s, t, B), me); if (d < bd) { bd = d; best = t; } }
   return best;
 }
 
@@ -32,7 +32,7 @@ function rout(s, idx, e, steps) { // décroche : calme un moment après le comba
 export function fightPlan(s, idx) {
   const cb = s.combat; if (!cb) return null;
   const sp = squadPlan(s, idx);
-  if (sp) return careOf(s, idx, sp);
+  if (sp) return careOf(s, idx, cb.out && cb.out.has(idx) ? { target: -1, near: 1, mate: 1, n: 0 } : sp); // le héros a cédé : les siens aussi, ils se serrent autour de lui
   if (idx === s.playerIdx) return null;
   if (cb.out && cb.out.has(idx)) return { target: -1, run: FIGHT.limp, n: 0 }; // il a renoncé : il s'éloigne
   const n = getNpc(s, idx, A), e = s.ext[idx] || (s.ext[idx] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }); armUp(s, idx); // fiole sortie, lame enduite (afflict.js)

@@ -39,7 +39,7 @@ export function feedMemo(s, ev) {
       case 'robbed': if (e.by >= 0 && e.idx >= 0) { remember(s, 'rob', e.by, e.idx, { w: 6 }); k++; } break;
       case 'cart_rob': if (e.idx >= 0 && s.playerIdx >= 0) { remember(s, 'rob', s.playerIdx, e.idx, { x: e.x, y: e.y, w: 6 }); k++; } break;
       case 'ko': if (e.by >= 0 && e.idx >= 0 && isHuman(s, e.by) && isHuman(s, e.idx) && !(e.wit && !e.wit.length)) { remember(s, 'beat', e.by, e.idx, e.wit ? { wit: e.wit, noWit: 1 } : {}); k++; } break; // assommé par derrière sans témoin : personne ne sait qui (takedown.js)
-      case 'yield': if (e.to >= 0 && e.idx >= 0 && isHuman(s, e.idx)) { remember(s, 'spare', e.to, e.idx, { w: 4 }); k++; } break;
+      case 'yield': if (!e.no && e.to >= 0 && e.idx >= 0 && isHuman(s, e.idx)) { remember(s, 'spare', e.to, e.idx, { w: 4 }); k++; } break;
       case 'wedding': if (e.a >= 0 && e.b >= 0) { remember(s, 'wed', e.a, e.b, { noWit: 1 }); k++; } break;
       default: break;
     }

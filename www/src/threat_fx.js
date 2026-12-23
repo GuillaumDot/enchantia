@@ -23,7 +23,7 @@ background:linear-gradient(90deg,transparent,rgba(90,12,6,.9) 18%,rgba(90,12,6,.
 .thr-warn.on{opacity:1;transform:translate(-50%,0)}`;
 const SHOUT = { human: ['Hé ! Toi, là !', 'Halte !', 'Je t\'ai vu !', 'Tu vas le regretter !', 'À l\'attaque !', 'Ta bourse ou ta vie !'],
   0: ['Grrrr…', 'Aouuuh !', '*montre les crocs*'], 1: ['Groink !', '*gratte le sol*', '*souffle bruyamment*'], 2: ['GRAAOOR !', '*se dresse*', 'Grrrouuu…'] };
-const SAY = { notice: 'vous a peut-être entendu…', alert: 'vous a repéré !', chase: 'charge vers vous !', lost: 'a perdu votre trace.', engage: 'engage le combat !',
+const SAY = { notice: 'vous a peut-être entendu…', alert: 'vous a repéré !', chase: 'charge vers vous !', lost: 'a perdu votre trace.', hunt: 'se lance à vos trousses : semez-le, ou faites face !', tired: 'abandonne la poursuite.', engage: 'engage le combat !',
   out: 'sort de sa cachette et charge !', pass: 'vous laisse passer.', shun: 'recule devant vous.', cold: 'ne s\'intéresse pas à vous.', unaware: 'ne vous a pas vu : frappez le premier, ou passez au large.', watch: 'vous observe' };
 const STAND = { human: ['Passe ton chemin.', 'Pas un pas de plus.', 'Tu cherches quelque chose ?', 'Je te conseille de faire demi-tour.'], 0: ['Grrrr…', '*retrousse les babines*'], 1: ['*gratte le sol*', '*souffle bruyamment*'], 2: ['*se dresse de toute sa hauteur*', 'Grrrouuu…'] };
 const PASS = ['Va. Je t\'ai à l\'œil.', 'Bon vent.', 'Pas aujourd\'hui.'];
@@ -48,7 +48,7 @@ export function feedThreatFx(app, res) {
   const F = fx(app), s = app.state; if (!F || !res || !res.ev || !s) return;
   for (const e of res.ev) {
     const n = getNpc(s, e.idx, N), name = combatName(s, e.idx), mesh = meshOf(app, s, e.idx), t = s.th && s.th[e.idx], beast = n.bitFlags & 256;
-    if ((e.k === 'alert' || e.k === 'chase') && app.onThreatVoice) app.onThreatVoice(e.idx, mesh); // cri d'alerte PNJ / bête (audio_fx.js)
+    if ((e.k === 'alert' || e.k === 'chase' || e.k === 'hunt') && app.onThreatVoice) app.onThreatVoice(e.idx, mesh); // cri d'alerte PNJ / bête (audio_fx.js)
     if (e.k === 'alert' && e.m === 'stand') { // il se montre et tient sa place : bataille d'ego
       const pool = beast ? STAND[n.beastVar & 3] || STAND[0] : STAND.human, rd = readOf(s, s.playerIdx, e.idx);
       if (mesh && app.ctx.barks) showBark(app.ctx.barks, mesh, pool[(e.idx + s.tick) % pool.length], true);
@@ -60,7 +60,9 @@ export function feedThreatFx(app, res) {
       banner(F, `⚠ ${name} ${SAY.alert}  —  Fuyez ou attaquez !`, 2.6);
       s.events.push({ t: 'haptic', style: 'medium' });
     } else if (e.k === 'hail' && e.m === 'call') { banner(F, `${name} vous interpelle : répondez, ou éloignez-vous pour fuir.`, 3); s.events.push({ t: 'haptic', style: 'medium' }); // hail_fx.js ouvre les réponses
-    } else if (e.k === 'spot') {
+    } else if (e.k === 'hunt') { banner(F, `⚔ ${name} ${SAY.hunt}`, 3); s.events.push({ t: 'haptic', style: 'medium' }); // il avait refusé la reddition, ou laissé un peu d'avance (pursuit.js)
+    } else if (e.k === 'tired') banner(F, `✓ ${name} ${SAY.tired}`, 2);
+    else if (e.k === 'spot') {
       if (e.m === 'unaware' || e.m === 'doubt') banner(F, `◌ ${name} ${SAY.unaware}`, 2.6);
       else if (e.m === 'watch') banner(F, `◉ ${name} ${SAY.watch} — il a l'air ${readOf(s, s.playerIdx, e.idx).word}.`, 2.6);
     } else if (e.k === 'pass' && e.seen) { banner(F, `✓ ${name} ${SAY.pass}`, 2); if (!beast && mesh && app.ctx.barks) showBark(app.ctx.barks, mesh, PASS[(e.idx + s.tick) % PASS.length], false); }

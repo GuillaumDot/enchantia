@@ -131,7 +131,7 @@ export function feedAnimFx(app, ev, hooks) {
       for (const i of s.combat.slots || []) { const m = i >= 0 && i !== s.playerIdx && getNpc(s, i, N).bitFlags & FL.HOSTILE ? get(i) : null; if (m && flowOf(m) && k < 2) over(m, k++ ? 'taunt' : 'war_cry'); }
       for (const i of (s.combat.pre && s.combat.pre.sur) || []) { const m = get(i); if (flowOf(m)) over(m, 'stagger_back'); else if (m && m.userData.rig && m.userData.rig.has && m.userData.rig.has('startle')) playAction(m, 'startle'); } // pris au dépourvu (initiative.js)
     } else if (t === 'yield' && fightLate.own && fightLate.own(e)) continue; // la reddition jouée pas à pas (fight_end.js)
-    else if (t === 'talk' || t === 'yield' || t === 'enrage' || t === 'spurn' || t === 'shaken') { const i = t === 'talk' ? e.a : e.idx, m = get(i), g = talkGesture(s, e); if (g && flowOf(m)) { if (t === 'talk') face(m, get(e.d)); over(m, g); } } // retenue au combat (restraint_fx.js)
+    else if (t === 'talk' || t === 'yield' || t === 'enrage' || t === 'spurn' || t === 'shaken' || t === 'nomercy' || t === 'hunt') { const i = t === 'talk' ? e.a : e.idx, m = get(i), g = talkGesture(s, e); if (g && flowOf(m)) { if (t === 'talk' || t === 'nomercy') face(m, get(e.d)); over(m, g); } } // retenue au combat (restraint_fx.js)
     else if (t === 'standoff') { const m = get(e.idx); if (flowOf(m) && !s.combat) { face(m, get(s.playerIdx)); over(m, e.k === 'pass' ? 'nod' : e.idx & 1 ? 'taunt' : 'arms_crossed'); } } // il tient tête, ou il laisse passer (threat.js)
   }
 }
