@@ -11,6 +11,7 @@ const SNAP = 8, SL = [0, 0]; // m (au-delà : téléportation) ; élan, freinage
 const WALK_V = { rig: 1.5, proc: 2.6 }; // m/s couverts par le cycle walk à vitesse 1 (rig : 1,0 s, vitesse moyenne du pied d’appui mesurée ; procédural : 0,63 s)
 export const LOCO = { vNpc: 2.0, rateMin: 0.45, rateMax: 2.2 };
 export function strideK(spd) { return Math.max(1, Math.min(1.45, 1 + (spd - 1.9) * 0.22)); } // foulée du rig : > 1 en course (human_pose.js)
+strideK.pace = (v) => Math.max(0.6, Math.min(1.25, Math.sqrt(Math.max(0, v) / 1.4))); // marche : qui flâne fait de petits pas, qui se presse en fait de plus grands (pas et cadence montent ensemble)
 
 const row = (h, r, x, t) => cubic(h[r | ((x - 1) & 63)], h[r | (x & 63)], h[r | ((x + 1) & 63)], h[r | ((x + 2) & 63)], t);
 // Hauteur du sol en un point monde (m) : surface lissée entre les centres de cases (fenêtre 64 x 64 repliée de render3d),
