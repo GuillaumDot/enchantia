@@ -22,8 +22,8 @@
   "eval": "(() => { const B = [...document.querySelectorAll('.dlg button')], b = B.find((x) => /Montre-moi tes cartes/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : B.map((x) => x.textContent).join(' | '); })()"
  },
  {
-  "wait": 4,
-  "shot": "OUT/cartographe_cartes.png"
+  "wait": 8,
+  "shot": "OUT/cartographe_etal.png"
  },
  {
   "eval": "(() => { const B = [...document.querySelectorAll('.dlg button')], j = B.findIndex((x) => /Voir.*sauvages/.test(x.textContent)), b = B[j + 1]; if (b) b.click(); return [b && b.textContent, B.map((x) => x.textContent)]; })()"
@@ -34,18 +34,17 @@
  },
  {
   "wait": 6,
-  "shot": "OUT/carte_terres_sauvages.png"
+  "shot": "OUT/cartographe_carte_lue.png"
  },
  {
   "eval": "(async () => { const I = (...L) => Promise.all(L.map((m) => import('./src/' + m + '.js'))); const [UR, ST] = await I('ui_read', 'state'); UR.closeReader(app); const b = window.__b; app.acc = 0; ST.setNpc(s, s.playerIdx, { gridX: b.x + b.r + 3, gridY: b.y }); return b; })()"
  },
  {
   "wait": 14,
-  "eval": "(async () => { const I = (...L) => Promise.all(L.map((m) => import('./src/' + m + '.js'))); const [ST] = await I('state'); const b = window.__b; ST.setNpc(s, s.playerIdx, { gridX: b.x + b.r + 1, gridY: b.y }); return s.w.at.h.length; })()"
+  "eval": "(async () => { const I = (...L) => Promise.all(L.map((m) => import('./src/' + m + '.js'))); const [ST] = await I('state'); const b = window.__b; s.qnews = []; ST.setNpc(s, s.playerIdx, { gridX: b.x + b.r + 1, gridY: b.y }); const t = app.hud.toast, T0 = performance.now(); while (performance.now() - T0 < 20000 && !(t.classList.contains('on') && /couverte/.test(t.textContent))) await new Promise((r) => setTimeout(r, 100)); return [t.textContent, s.w.at.h.length]; })()"
  },
  {
-  "wait": 3,
-  "shot": "OUT/decouverte.png"
+  "shot": "OUT/cartographe_decouverte.png"
  },
  {
   "at": [
@@ -63,8 +62,8 @@
   "eval": "(() => { const B = [...document.querySelectorAll('.dlg button')], b = B.find((x) => /manque à ta carte|manquent à ta carte/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : B.map((x) => x.textContent).join(' | '); })()"
  },
  {
-  "wait": 5,
-  "shot": "OUT/nommer_un_lieu.png"
+  "wait": 8,
+  "shot": "OUT/cartographe_nommer.png"
  },
  {
   "eval": "(() => { const B = [...document.querySelectorAll('.dlg button')], b = B.find((x) => /Veilleur|Errant|de |d'/.test(x.textContent)); if (b) b.click(); return b ? b.textContent : B.map((x) => x.textContent).join(' | '); })()"
