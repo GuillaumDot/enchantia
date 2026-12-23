@@ -14,7 +14,7 @@ import { shutGateNear, gateMenu, gateChoose } from './ward_gate.js';
 import { GATES } from './interiors.js';
 import { revealFog } from './explore.js';
 import { soc, standing, addRepute, placeName } from './repute.js';
-import { isPredator } from './beast_mood.js';
+import { isPredator } from './beast_mood.js'; import { beastKind } from './herd.js'; import { FAUNA, faunaName } from './fauna.js';
 import { fearOf, filterOf, admitOf, clearHero, FEE, FILTER_FR } from './gate_rule.js';
 import { adaptLine } from './ward_adapt.js';
 
@@ -52,6 +52,7 @@ export function findWardAction(s, p) {
   return null;
 }
 
+const SEEN = { brigand: ['un brigand', 'brigands'], wolf: ['un loup', 'loups'], bear: ['un ours', 'ours'] }; // la faune : sa fiche (fauna.js)
 // Ce qu'on voit d'en haut : bêtes et brigands à portée de vue (quelques lignes), et la carte se dévoile.
 function lookOut(s, p, id, up) {
   const R = Math.max(sightOf(s, id, up) + 4, stepLookout.far(s, upOf(s, s.playerIdx) || { k: up < 0 ? -1 : 0 })), seen = {}; // d'en haut, la nuit, on ne distingue que ce qui est éclairé (light.js)
@@ -59,10 +60,10 @@ function lookOut(s, p, id, up) {
   for (let j = 0; j < s.npcCount; j++) {
     if (j === s.playerIdx) continue;
     const n = getNpc(s, j, N); if (!(n.bitFlags & FL.ALIVE) || cheb(n, p.gridX, p.gridY) > seeRange(R, visOf(s, j))) continue;
-    const k = n.bitFlags & FL.HOSTILE && !(n.bitFlags & FL.BEAST) ? 'brigand' : isPredator(n, s.ext[j]) ? ['loup', '', 'ours', ''][n.beastVar & 3] : '';
+    const k = n.bitFlags & FL.HOSTILE && !(n.bitFlags & FL.BEAST) ? 'brigand' : isPredator(n, s.ext[j]) ? beastKind(n, s.ext[j]) : '';
     if (!k) continue; const d = dirFr(n.gridX - p.gridX, n.gridY - p.gridY), key = k + '|' + d; seen[key] = (seen[key] | 0) + 1;
   }
-  const lines = Object.keys(seen).map((key) => { const [k, d] = key.split('|'), c = seen[key]; return `${c > 1 ? c + ' ' + k + 's' : 'un ' + k} ${d}`; });
+  const lines = Object.keys(seen).map((key) => { const [k, d] = key.split('|'), c = seen[key]; return `${c > 1 ? c + ' ' + (SEEN[k] || [0, FAUNA[k].frs])[1] : (SEEN[k] || [faunaName.un(k)])[0]} ${d}`; });
   return lines.length ? `Tu repères ${lines.slice(0, 4).join(', ')}.` : night(s) ? `Rien ne bouge dans la nuit${moonOf(s) > 0.6 ? ', sous la lune' : ' noire'}, à portée de lanterne.` : 'Rien d\'inquiétant à l\'horizon.';
 }
 

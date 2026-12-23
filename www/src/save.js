@@ -32,7 +32,7 @@ function encode(s, seq) {
   [[0, s.seed], [4, s.tick], [8, s.day], [12, s.itemUid], [16, s.cap]].forEach(([o, v]) => meta.setUint32(o, v >>> 0, true));
   meta.setUint16(20, s.minute, true); meta.setUint8(22, s.season); meta.setUint8(23, s.weather); meta.setUint16(24, s.year, true);
   meta.setUint16(26, s.milestones, true); meta.setInt16(28, s.playerIdx, true); meta.setUint16(30, s.npcCount, true);
-  meta.setUint8(32, s.guide.herb); meta.setUint8(33, s.guide.beast);
+  meta.setUint8(32, s.guide.herb); meta.setUint8(33, s.guide.beast); meta.setUint32(36, s.guide.fauna >>> 0, true); // 36 : espèces à fiche (fauna.js), 0 dans une partie d'avant ; 34 et 35 libres
   push(T.META, new Uint8Array(meta.buffer));
   push(T.NPCZ, lzwPack(cols(new Uint8Array(s.npcBuf, 0, s.npcCount * NPC_STRIDE_64), NPC_STRIDE_64))); // NPCS en clair : anciennes sauvegardes
   const sc = s.wt && s.wt.scorch && s.wt.scorch.size ? s.wt.scorch : null, kept = sc ? [...s.grid.edits].filter((e) => !sc.has(e[0])) : [...s.grid.edits]; // l'herbe brûlée par un feu du monde repousse (fire.js) : elle ne pèse rien ici
@@ -92,7 +92,7 @@ function decode(bytes) {
   const s = createWorldState(m.getUint32(0, true), Math.max(m.getUint32(16, true), createWorldState.CAP)); // une partie d'avant (768 places) gagne les places d'aujourd'hui
   Object.assign(s, { tick: m.getUint32(4, true), day: m.getUint32(8, true), itemUid: m.getUint32(12, true), minute: m.getUint16(20, true),
     season: m.getUint8(22), weather: m.getUint8(23), year: m.getUint16(24, true), milestones: m.getUint16(26, true), playerIdx: m.getInt16(28, true),
-    npcCount: m.getUint16(30, true), guide: { herb: m.getUint8(32), beast: m.getUint8(33) } });
+    npcCount: m.getUint16(30, true), guide: { herb: m.getUint8(32), beast: m.getUint8(33), fauna: m.byteLength >= 40 ? m.getUint32(36, true) : 0 } });
   new Uint8Array(s.npcBuf).set(tags[T.NPCZ] ? cols(lzwUnpack(tags[T.NPCZ]), NPC_STRIDE_64, true) : tags[T.NPCS]);
   const ed = new DataView(tags[T.EDITS].slice().buffer);
   for (let o = 0; o < ed.byteLength; o += 8) s.grid.edits.set(ed.getUint32(o, true), ed.getUint32(o + 4, true));

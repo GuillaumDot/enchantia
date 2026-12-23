@@ -20,15 +20,15 @@ export function speciesOf(s, j) {
   return SPECIES.indexOf(e && e.boss ? 'wyrm' : beastKind(n, e));
 }
 
-// Le vécu de i : { fear[6] (mordu, un proche tué : + ; bêtes abattues : -), wary (volé), debt [sauveurs], feud [[meurtrier, force]] }.
+// Le vécu de i : { fear[rang de SPECIES] (mordu, un proche tué : + ; bêtes abattues : -), wary (volé), debt [sauveurs], feud [[meurtrier, force]] }.
 export function scarsOf(s, i) {
   const v = s.w && s.w.mo ? s.w.mo.v : 0, C = s._sc && s._sc.v === v && s._sc.d === s.day ? s._sc : (s._sc = { v, d: s.day, m: new Map() });
   let o = C.m.get(i); if (o) return o;
-  o = { fear: [0, 0, 0, 0, 0, 0], wary: 0, debt: [], feud: [] };
+  o = { fear: SPECIES.map(() => 0), wary: 0, debt: [], feud: [] };
   for (const m of heldBy(s, i)) {
     const r = holds(s, i, m), w = strength(s, m), k = m[1];
-    if (k === MKEY.maul && (r === 'b' || r === 'kin') && m[6] >= 0 && m[6] < 6) o.fear[m[6]] += w * (r === 'b' ? 1 : 0.6);
-    else if (k === MKEY.slay && r === 'a' && m[6] >= 0 && m[6] < 6) o.fear[m[6]] -= w * 0.5;
+    if (k === MKEY.maul && (r === 'b' || r === 'kin') && o.fear[m[6]] !== undefined) o.fear[m[6]] += w * (r === 'b' ? 1 : 0.6);
+    else if (k === MKEY.slay && r === 'a' && o.fear[m[6]] !== undefined) o.fear[m[6]] -= w * 0.5;
     else if ((k === MKEY.rob || k === MKEY.theft) && r === 'b') o.wary += w;
     else if ((k === MKEY.save || k === MKEY.spare) && r === 'b' && m[2] >= 0 && w >= SCAR.debt && !o.debt.includes(m[2])) o.debt.push(m[2]);
     else if (k === MKEY.kill && r === 'kin' && m[2] >= 0 && m[2] !== s.playerIdx && w >= SCAR.feud && alive(s, m[2])) o.feud.push([m[2], w, m[3]]);

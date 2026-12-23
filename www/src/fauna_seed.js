@@ -64,7 +64,8 @@ export function niches(s, I, R, k, taken) {
   }
   // goule : une ruine au calme, loin des vivants ; mieux encore près d'un champ de stèles ou de vieilles ruines (lieux-dits)
   const old = SITES.filter((t) => t.kind === 'graves' || t.kind === 'ruin');
-  return openDens(s, 'ghoul', sx, sy, NICHE.R, taken, 50).filter((c) => far(s, k, c) && quiet(c.x, c.y) >= 18)
+  const kin = densOf(I, R, ['ghoul']); // loin d'un autre charnier ; une harde voisine ne l'écarte pas (elle fermait la seule ruine du pays)
+  return openDens(s, 'ghoul', sx, sy, NICHE.R, taken, 16).filter((c) => far(s, k, c) && quiet(c.x, c.y) >= 18 && !kin.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < 50))
     .map((c) => { const st = old.find((t) => Math.hypot(t.x - c.x, t.y - c.y) < 70); return Object.assign(c, { stele: st ? st.key : '', v: (st ? 2 : 0) + quiet(c.x, c.y) / 40 }); }).sort(by);
 }
 
