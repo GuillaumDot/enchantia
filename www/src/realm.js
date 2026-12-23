@@ -29,9 +29,9 @@ export const CHRON_FR = Object.freeze({ reign: 'Le roi règne', crowned: 'Un nou
   refused: 'Le roi rejette une requête', feast: 'Fête à la cour', mayor_new: 'Un nouveau maire', aid: 'Aide extraordinaire des bourgs',
   aim_grow: 'Le roi veut agrandir son royaume', aim_closed: 'Le roi ferme le royaume aux étrangers', aim_purge: 'Le roi part en guerre contre les brigands', aim_battue: 'Le roi ordonne des battues',
   aim_selfish: 'Le roi ne pense plus qu\'à lui et aux siens', aim_tyrant: 'Le roi gouverne par la peur', aim_beloved: 'Le roi se fait proche de son peuple', purge: 'La troupe du roi attaque un camp de brigands',
-  cull: 'Battue royale contre les loups', grow: 'Le roi paie de quoi bâtir', gates: 'Des mendiants reconduits hors de la capitale', selfish: 'La famille royale puise dans le trésor',
+  cull: 'Battue royale contre les loups', grow: 'Le roi paie de quoi bâtir', king_road: 'Le roi fait ouvrir une route', gates: 'Des mendiants reconduits hors de la capitale', selfish: 'La famille royale puise dans le trésor',
   tyrant: 'Un pauvre pendu pour l\'exemple', largesse: 'Aumônes du roi', tribute: 'Un maire paie tribut aux brigands', expel: 'Un maire chasse un habitant', town_grow: 'Un maire fait bâtir',
-  loyal_gift: 'Un maire envoie de l\'or au roi', defy: 'Un maire tient tête au roi' });
+  loyal_gift: 'Un maire envoie de l\'or au roi', defy: 'Un maire tient tête au roi', peace: 'Le roi impose la trêve à deux bourgs', charter: 'Le roi accorde une charte' });
 
 // Monde neuf ou rechargé : roi, garde royale et garnisons (une seule fois), registre des gages. Après le peuplement.
 export function installRealm(s) { const R = realmOf(s); crownKing(s, R); installArmy(s, R); lvOf(s); installKingdom(s, R); return R; } // casernes, famille royale, maires (kingdom.js)

@@ -18,6 +18,7 @@ import { storyOf, chronicle } from './npc_story.js';
 import { goalOf } from './npc_goals.js';
 import { talkNotice, knows, sizeUp, strangerReply } from './npc_talk.js';
 import { ask, askAt } from './talk_links.js';
+import { legendGroup } from './lgd_life.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {};
 const OUT = new Set(['bandit', 'raider_bow', 'cultist', 'warlord']);
@@ -41,9 +42,9 @@ function wildNear(s, tn, role) {
   if (!s._wn || s._wn.d !== s.day) {
     const G = new Map();
     for (let i = 0; i < s.npcCount; i++) {
-      const e = s.ext[i]; if (!e || e.grp === undefined || e.farm !== undefined || e.tamed || e.follow) continue;
+      const e = s.ext[i]; if (!e || e.grp === undefined || e.farm !== undefined || e.tamed || e.follow || legendGroup(s, e.grp)) continue;
       const n = getNpc(s, i, M); if (!(n.bitFlags & FL.ALIVE)) continue;
-      const sp = e.boss ? 'wyrm' : n.bitFlags & FL.BEAST ? SP[n.beastVar & 3] : n.bitFlags & FL.HOSTILE ? 'bandit' : '';
+      const sp = e.boss ? 'wyrm' : n.bitFlags & FL.BEAST ? e.kind || SP[n.beastVar & 3] : n.bitFlags & FL.HOSTILE ? 'bandit' : '';
       if (!sp) continue; const g = G.get(e.grp) || { sp, n: 0, x: (e.den || e.home || [n.gridX])[0], y: (e.den || e.home || [0, n.gridY])[1] }; g.n++; G.set(e.grp, g);
     }
     s._wn = { d: s.day, L: [...G.values()] };

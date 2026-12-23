@@ -1,6 +1,6 @@
 // www/src/gfx_grip_tools.js — Les outils de travail tenus en main pendant le geste (rendu) : bêche (lame plate et poignée en D), pelle
 // (cuiller large qui charge), houe, fourche à trois dents, pioche, faux, cognée, balai, scie, marteau, truelle, couteau, pinces, pilon,
-// battoir, canne, louche, étrille, serpe, hachette. Volumes simples fusionnés (gfx_carry_kit : un appel de dessin par matière).
+// battoir, canne, louche, étrille, serpe, hachette, habit en couture, pièce d'étoffe, navette, perche de cuve. Volumes simples fusionnés (gfx_carry_kit : un appel de dessin par matière).
 // Repère de grip.js : origine = prise de la main d'arrière (ou de la seule main), +Y vers le fer, +Z = face de la lame ou tranchant.
 import { gearPack } from './gear_pack.js'; // l'outil modelé d'abord ; ces volumes tant que le fichier n'est pas arrivé
 import { put, place, bakeKit, kitMesh, BOX, CYL, SPH, CONE, TOR, KC, METAL } from './gfx_carry_kit.js';
@@ -35,6 +35,10 @@ const T = {
   rod: (L) => { put(L, CYL(5, 0.005, 0.014), 0x6a5a40, 0, 0.95, 0, 1, 2.1, 1); put(L, TOR(0.2, 8), KC.linen, 0.03, 0.15, 0, 0.03, 0.03, 0.03); },
   ladle: (L) => { put(L, CYL(5, 0.01, 0.012), OLD, 0, 0.18, 0, 1, 0.46, 1); put(L, SPH(8, 5), OLD, 0, 0.44, 0.05, 0.06, 0.04, 0.06); },
   brush: (L) => { put(L, BOX(), OLD, 0, 0, 0.02, 0.06, 0.13, 0.03); put(L, BOX(), KC.straw, 0, 0, 0.05, 0.055, 0.12, 0.03); },
+  seam: (L) => { const c = 0x6e4630; for (let q = 0; q < 6; q++) { const a = 0.15 + q * 0.19; put(L, CYL(9, 0.5, 0.5), q === 5 ? KC.linen : c, (q % 2 ? 0.012 : -0.008), -0.03 - q * 0.052, 0.012 + q * q * 0.0052, 0.2 + q * 0.022, 0.075, 0.05 - q * 0.004, a, 0, q % 2 ? 0.07 : -0.05); } put(L, CYL(4, 0.002, 0.003), 0xb8b4a8, 0.1, 0, 0.03, 1, 0.07, 1, 0, 0, 1.2); },
+  drape: (L) => { const c = 0x7a3a28; put(L, CYL(7, 0.03, 0.03), c, 0, 0, 0, 1, 0.3, 1, 0, 0, PI / 2); put(L, BOX(), c, 0, -0.27, 0.028, 0.29, 0.54, 0.01, 0.03); put(L, BOX(), c, 0.01, -0.2, -0.028, 0.28, 0.4, 0.01, -0.04); put(L, BOX(), KC.linen, 0, -0.53, 0.036, 0.29, 0.02, 0.013, 0.03); },
+  shuttle: (L) => { put(L, SPH(8, 6), OLD, 0, 0, 0, 0.024, 0.15, 0.018); put(L, CYL(7, 0.013, 0.013), KC.linen, 0, 0, 0.012, 1, 0.1, 1); },
+  paddle: (L) => { shaft(L, -0.02, 1.15, 0.018, OLD); put(L, BOX(), OLD, 0, 1.25, 0, 0.11, 0.24, 0.022); },
   sickle: (L) => { put(L, CYL(6, 0.016, 0.018), OLD, 0, 0, 0, 1, 0.13, 1); put(L, TOR(0.06, 10, PI * 1.2), IRON, 0, 0.17, 0.09, 0.1, 0.1, 0.1, 0, PI / 2, -0.3, 1); },
   hatchet: (L) => { shaft(L, -0.04, 0.38, 0.016); put(L, BOX(), IRON, 0, 0.35, 0.05, 0.022, 0.1, 0.11, 0, 0, 0, 1); }
 };

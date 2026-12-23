@@ -39,7 +39,7 @@ function part(name, g, m, x, y, z, parent) {
 }
 function socket(name, x, y, z, parent) { const o = new THREE.Object3D(); o.name = name; o.position.set(x, y, z); parent.add(o); return o; }
 
-function buildBeast(variant, stage, kind) {
+function buildBeast(variant, stage, kind, lgd) {
   const root = new THREE.Group(), body = new THREE.Group(); body.name = 'Body'; root.add(body);
   const fur = mat('fur' + variant, [0x4a4038, 0x3a2a20, 0x2b2420, 0x6a5440, 0x2a3a30][variant % 5]);
   part('Mesh_Torso', geo('btorso', () => new THREE.BoxGeometry(0.7, 0.6, 1.4)), fur, 0, 0.8, 0, body);
@@ -49,7 +49,7 @@ function buildBeast(variant, stage, kind) {
     const piv = new THREE.Group(); piv.name = 'Pivot_' + l; piv.position.set(x, 0.55, z); body.add(piv);
     part('Mesh_' + l, lg, fur, 0, -0.27, 0, piv);
   }
-  root.scale.setScalar(bodyRadius.stageK(kind, stage)); // la même taille que dans la simulation (body_col.js)
+  root.scale.setScalar(bodyRadius.stageK(kind, stage, lgd)); // la même taille que dans la simulation (body_col.js)
   return root;
 }
 
@@ -57,7 +57,7 @@ export function buildEntityMesh(npc, opts = {}) {
   const beast = !!opts.beast, asset = resolveVisualAsset(beast ? 'beast_' + (opts.kind || 'wolf') : 'human');
   const look = beast ? null : opts.look || deriveNpcLook(npc, opts.ext, opts.day, opts.s); // rôle, tenue, coiffe, arme : déterministes par entityId
   if (look && opts.tint !== undefined) look.shirt = opts.tint;
-  const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0, opts.kind || 'wolf') : buildHumanModel(look);
+  const root = beast ? buildBeast(npc.beastVar | 0, npc.stage | 0, opts.kind || 'wolf', opts.ext && opts.ext.lgd) : buildHumanModel(look);
   root.userData = { entityId: npc.entityId, faction: npc.faction | 0, beast, kind: opts.kind || 'wolf', hostile: beast || !!((npc.bitFlags | 0) & 4096) || (npc.faction | 0) === 2, asset, anim: 'idle', t: 0, st: createAnimState(), morph: 0, effects: 0, injury: 0, tick: tickAnim,
     look, role: look ? look.role : 'beast', auto: true, spd: 0, it: 0, lx: NaN, lz: 0 };
   if (!beast) applyMorphology(root, npc.rig | 0);
@@ -91,21 +91,21 @@ function poolLimb(scene) {
   return LIMB_POOL[limbCursor++ & 15];
 }
 
-export function applyDismembermentVisual(mesh, injuryFlags, scene) {
-  const prev = mesh.userData.injury | 0, pros = (injuryFlags >> 6) & 3;
+export function applyDismembermentVisual(mesh, injuryFlags, scene) { // pièces du corps de repli seulement (Body) : un corps riggé règle les siennes (human_anim.injure), une bête modelée garde ses pattes
+  const prev = mesh.userData.injury | 0, pros = (injuryFlags >> 6) & 3, body = mesh.getObjectByName('Body'), own = body && !body.getObjectByName('GlbBeast'), find = (n) => (own ? body.getObjectByName(n) : undefined); // modèle de bête monté dans Body : rien à y chercher
   RIG_SPEC.limbs.forEach((l, i) => {
-    const lost = (injuryFlags >> i) & 1, m = mesh.getObjectByName('Mesh_' + l), pi = injuryFlags & 0x1000 ? (injuryFlags >> (8 + i)) & 1 : pros; // bit 12 : prothèse par membre (combat_fx.bodyLook)
-    if (!m) return;
-    m.visible = !lost;
-    const st = mesh.getObjectByName('Mesh_Stump_' + l), pr = mesh.getObjectByName('Mesh_Prosthetic_' + l);
-    if (st) st.visible = !!lost && !pi;
-    if (pr) pr.visible = !!lost && pi > 0;
-    if (lost && !((prev >> i) & 1) && scene) {
+    const lost = (injuryFlags >> i) & 1, m = find('Mesh_' + l), pi = injuryFlags & 0x1000 ? (injuryFlags >> (8 + i)) & 1 : pros; // bit 12 : prothèse par membre (combat_fx.bodyLook)
+    if (lost && !((prev >> i) & 1) && scene && !mesh.userData.beast) { // membre tombé : humains seulement (boîte couleur peau), une bête modelée garde ses pattes
       const p = poolLimb(scene); p.visible = true;
       p.position.set(mesh.position.x + 0.6, 0.12, mesh.position.z + 0.3); p.rotation.set(0, i, Math.PI / 2);
     }
+    if (!m) return;
+    m.visible = !lost;
+    const st = find('Mesh_Stump_' + l), pr = find('Mesh_Prosthetic_' + l);
+    if (st) st.visible = !!lost && !pi;
+    if (pr) pr.visible = !!lost && pi > 0;
   });
-  const head = mesh.getObjectByName('Mesh_Head');
+  const head = find('Mesh_Head');
   if (head) head.visible = !((injuryFlags >> 4) & 1);
   mesh.userData.injury = injuryFlags;
   return mesh;

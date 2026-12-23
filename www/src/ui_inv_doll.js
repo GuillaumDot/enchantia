@@ -38,7 +38,7 @@ function setHero(app) { // reconstruit le héros si l'équipement a changé (mê
   if (sig === P.sig && P.mesh) return;
   P.sig = sig; if (P.mesh) P.pivot.remove(P.mesh);
   const m = buildEntityMesh(getNpc(s, idx), { beast: false, ext, day: s.day, s }); m.userData.auto = false; P.mesh = m; P.pivot.add(m);
-  upgradeHuman(m).then((ok) => { if (ok && m.userData.rig) m.userData.rig.play(m, 'idle'); }).catch(() => {});
+  upgradeHuman(m).then((ok) => { m.traverse((o) => { for (const q of o.isMesh ? [].concat(o.material) : []) if (q.userData.skinK) q.userData.skinK.value = 0; }); if (ok && m.userData.rig) m.userData.rig.play(m, 'idle'); }).catch(() => {}); // petit rendu sans étalonnage : la peau y garde sa pleine lumière (gfx_cloth SKIN)
 }
 
 function loop(t) {

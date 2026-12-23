@@ -9,6 +9,7 @@ import { newsItem } from './realm_news.js';
 import { FEATS } from './feats.js';
 import { seenLine, seenSig, describe } from './wanted.js';
 import { tidOf, newsAt, placeNear, heroHears, tidById } from './tidings.js';
+import { BEAST_FR } from './memo_say.js';
 
 const N = {}, KEYS = Object.keys(DEEDS);
 export const CRISIS_FR = Object.freeze({ drought: 'la sécheresse', flood: 'une crue', plague: 'la peste', bandits: 'des brigands', wolves: 'des loups', fire: 'un incendie', famine: 'la faim', feud: 'une querelle de familles',
@@ -23,7 +24,7 @@ const DID = { slay_beast: 'a tué une bête qui menaçait les gens', slay_bandit
   slay_guard: 'a tué un garde', arson: 'a mis le feu', sacrilege: 'a profané le temple', jailbreak: 's\'est évadé de la geôle', disorder: 'a mis le marché sens dessus dessous',
   scale: 'a franchi l\'enceinte', prowl: 'a rôdé sur les toits' };
 const FOUND = { slay_civil: 'un corps', slay_guard: 'le corps d\'un garde', theft: 'une maison forcée', slay_stock: 'une bête égorgée', arson: 'une maison brûlée', sacrilege: 'le temple pillé' };
-const BEAST = ['un loup', 'un sanglier', 'un ours', 'un cerf'], FEAT_FR = [['a vaincu au contact plus fort que lui', 'a abattu au corps à corps un ours, ou pire'], ['a abattu une cible de très loin', 'a tué d\'une flèche en pleine tête, de très loin'],
+const FEAT_FR = [['a vaincu au contact plus fort que lui', 'a abattu au corps à corps un ours, ou pire'], ['a abattu une cible de très loin', 'a tué d\'une flèche en pleine tête, de très loin'],
   ['a forgé une pièce de grande qualité', 'a forgé un chef-d\'œuvre'], ['a percé bien des secrets d\'herboriste', 'connaît soixante préparations'], ['a cuisiné des plats dont on parle', 'a fondé un fief'],
   ['a apprivoisé une bête adulte', 'a mené une bête jusqu\'au stade suprême'], ['a mené des rituels sans contrecoup', 'a mené les six cercles']];
 export const inPl = (p) => { const n = placeName(p); return n.startsWith('Les ') ? 'aux ' + n.slice(4) : p >= 100 ? 'au ' + n.replace(/^(Le |La )/, '') : 'à ' + n; };
@@ -48,9 +49,10 @@ export function factLine(s, t, place = -1) {
   switch (t.k) {
     case 'deed': { const k = KEYS[t.a[0]], h = heroAs(s, place, t); return `${h[0].toUpperCase() + h.slice(1)} ${DID[k] || 'a fait parler de lui'} ${where}.`; }
     case 'realm': return (newsItem(s, t.u, t.d) || {}).line || '';
+    case 'mine': return `On a ouvert une mine neuve ${nearPl(t.a[0])}. On y embauche.`;
     case 'crisis': { const c = t.a[0]; if (c.startsWith('mort_de_')) return `On dit que ${c.slice(8).replace(/_/g, ' ')} est mort. Paix à son âme.`; const w = CRISIS_FR[c]; return w ? `On parle ${deArt(w)} ${where}.` : ''; }
     case 'death': { const [v, how, by] = t.a, nm = who(s, v), w = t.at >= 0 ? where : t.x || t.y ? nearPl(nearestPl(t.x, t.y)) : 'sur les chemins', e = fem(s, v) ? 'e' : '';
-      return how === 0 ? `${nm} a été tué${e} par ${BEAST[by] || 'une bête'} ${w}.` : how === 1 ? `${nm} a été assassiné${e} par des brigands ${w}.` : how === 2 ? `${nm} a été tué${e} par un mort qui ne repose pas, ${w}.` : `${nm} a été tué${e} ${w}, on ne sait par qui.`; }
+      return how === 0 ? `${nm} a été tué${e} par ${(BEAST_FR[by] || BEAST_FR[6])[0]} ${w}.` : how === 1 ? `${nm} a été assassiné${e} par des brigands ${w}.` : how === 2 ? `${nm} a été tué${e} par un mort qui ne repose pas, ${w}.` : `${nm} a été tué${e} ${w}, on ne sait par qui.`; }
     case 'missing': return fem(s, t.a[0]) ? `${who(s, t.a[0])} n'est pas rentrée chez elle. On la cherche.` : `${who(s, t.a[0])} n'est pas rentré chez lui. On le cherche.`;
     case 'rob': return `${who(s, t.a[0])} s'est fait détrousser ${t.at >= 0 ? where : 'sur la route'}${t.sg ? ' par ' + lower(describe(t.sg)) : '.'}`;
     case 'body': return `On a trouvé ${FOUND[KEYS[t.a[0]]] || 'de drôles de traces'} ${where}.`;

@@ -17,6 +17,7 @@ import { npcPick } from './pick_halt.js';
 import { roomChest } from './room_use.js';
 import { noteMethod } from './ward_adapt.js';
 import { npcCaught } from './theft_law.js';
+import { send, creepOf, drop } from './infiltrate.js'; import { stoop } from './stance.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 // base : % par heure de nuit sans lune (presque rien sous la pleine lune) ; rest : jours entre deux coups d'un même repaire ;
@@ -85,22 +86,47 @@ function far(s, i, r) {
 // Près du héros : le voleur va à la porte, crochète, entre, vide le coffre, repart. Fin du coup : retour au repaire.
 function live(s, a, raiseAlarm) {
   const W = wd(s), i = a.i, n = getNpc(s, i, N), r = roomById(a.rid), e = s.ext[i] || {};
-  const end = () => { npcPick.end(s, i); delete W.rally[i]; const c = SITES[e.town - 100]; if (c && (n.bitFlags & FL.ALIVE) && !(n.bitFlags & FL.COMBAT) && cheb(getNpc(s, s.playerIdx, P), n.gridX, n.gridY) > 12) setNpc(s, i, { gridX: Math.round(c.x), gridY: Math.round(c.y) }); tf(s).a = null; };
+  const end = () => { npcPick.end(s, i); drop(s, i); delete W.rally[i]; delete e.go; if (e.town < 100) delete e.calm; const c = SITES[e.town - 100]; if (c && (n.bitFlags & FL.ALIVE) && !(n.bitFlags & FL.COMBAT) && cheb(getNpc(s, s.playerIdx, P), n.gridX, n.gridY) > 12) setNpc(s, i, { gridX: Math.round(c.x), gridY: Math.round(c.y) }); tf(s).a = null; };
   if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.DEAD | FL.COMBAT) || s.tick > a.t) return end();
-  if (a.st !== 'flee' && W.al[r.town] > s.tick) { a.st = 'flee'; W.rally[i] = { x: a.sp[0], y: a.sp[1], t: s.tick + 900 }; } // l'alerte sonne : il détale
-  if (a.st === 'go' && cheb(n, r.out[0], r.out[1]) <= 1) a.st = 'pick';
-  if (a.st === 'pick') { // il y passe le temps que demande la serrure (pick_halt.npcPick) : qui le voit peut l'interpeller
+  const run = () => { a.st = 'flee'; drop(s, i); delete e.go; W.rally[i] = { x: a.sp[0], y: a.sp[1], t: s.tick + 900 }; }; // il détale, par les rues
+  const slip = () => { a.st = 'flee'; if (!send(s, i, a.sp[0], a.sp[1], { r: 1, time: 900, bold: 1 })) run(); }; // il repart comme il est venu, d'ombre en ombre (infiltrate.js)
+  if (a.st !== 'flee' && W.al[r.town] > s.tick) run(); // l'alerte sonne
+  const c = creepOf(s, i);
+  if (a.st === 'go') {
+    if (cheb(n, r.out[0], r.out[1]) <= 1) { a.st = 'pick'; drop(s, i, true); }
+    else if (!c) return end();
+    else if (c.st === 'seen') { const by = c.by, hero = by === s.playerIdx; s.events.push({ t: 'lurker', idx: i, by, x: n.gridX, y: n.gridY, tick: s.tick }); if (!hero && by >= 0) raiseAlarm(s, r.town, by, i, 'bandit'); run(); } // un passant, un garde, le héros l'a surpris dans l'ombre
+    else if (c.st === 'late') { slip(); return a.st; }
+  }
+  if (a.st === 'pick') { stoop(s, i, 1, 30, 'thief'); // accroupi devant la serrure ; il y passe le temps que demande la serrure (pick_halt.npcPick) : qui le voit peut l'interpeller
     const j = npcPick(s, i, 'door', r.id), q = j.halt || s.tick < j.until ? null : pickLock(s, i, 'door', r.id);
     if (j.halt === 'fight') return end(); // il fait face à qui l'a interpellé
     if (q) j.until = s.tick + j.d;
     if (q && q.cry >= 0) raiseAlarm(s, r.town, q.cry, i, 'bandit');
-    if (q && q.picked) { npcPick.end(s, i); a.st = 'in'; a.t2 = s.tick + THIEF.stay; W.rally[i] = { x: r.x, y: r.y, t: a.t2 + 20 }; setNpc(s, i, { gridX: roomAt.x(r, r.x, 0), gridY: r.y }); }
-    else if (j.halt || (q && !((e.inv || {}).lockpick > 0))) { npcPick.end(s, i); a.st = 'flee'; W.rally[i] = { x: a.sp[0], y: a.sp[1], t: s.tick + 900 }; } // interpellé, ou crochet cassé : il détale
+    if (q && q.picked) { npcPick.end(s, i); a.st = 'in'; a.t2 = s.tick + THIEF.stay; setNpc(s, i, { gridX: roomAt.x(r, r.x, 0), gridY: r.y }); }
+    else if (j.halt || (q && !((e.inv || {}).lockpick > 0))) { npcPick.end(s, i); run(); } // interpellé, ou crochet cassé : il détale
   } else if (a.st === 'in' && s.tick >= a.t2) {
     rob(s, i, r); news(s, r, false, i); setNpc(s, i, { gridX: r.out[0], gridY: r.out[1] });
-    a.st = 'flee'; W.rally[i] = { x: a.sp[0], y: a.sp[1], t: s.tick + 900 };
-  } else if (a.st === 'flee' && (cheb(n, a.sp[0], a.sp[1]) <= 1 || cheb(getNpc(s, s.playerIdx, P), n.gridX, n.gridY) > NEAR)) return end();
+    slip();
+  } else if (a.st === 'flee') {
+    if (c && c.st === 'seen') run(); // surpris en repartant : il court
+    if (cheb(n, a.sp[0], a.sp[1]) <= 1 || (c && c.st === 'late') || cheb(getNpc(s, s.playerIdx, P), n.gridX, n.gridY) > NEAR) return end();
+  }
   return a.st;
+}
+
+// Le voleur i s'en prend à la maison r : sous les yeux du héros pour de vrai, sinon en un calcul.
+function strikeAt(s, T, i, r, p) {
+  const sp = cheb(p, r.out[0], r.out[1]) > NEAR + 8 || T.a ? null : lurk(s, i, r, p), e = s.ext[i]; if (!sp) return far(s, i, r);
+  const n = getNpc(s, i, N); setNpc(s, i, { gridX: sp[0], gridY: sp[1], bitFlags: n.bitFlags & ~FL.ASLEEP });
+  e.calm = s.tick + THIEF.job; // il a mieux à faire que de chercher querelle au héros (threat.isThreat)
+  send(s, i, r.out[0], r.out[1], { r: 1, time: THIEF.job, unseen: 1, bold: 1 });
+  T.a = { i, rid: r.id, st: 'go', sp, t: s.tick + THIEF.job }; return 'live';
+}
+// La maison que vise un voleur du bourg : pas la sienne, ni celle du héros, ni une déjà vidée.
+function localTarget(s, i, town, key) {
+  const h = (s.ext[i] || {}).house, done = s.settings.rooms || [], R = roomsOf(town).filter((r) => !done.includes(r.id) && !mine(s, r) && !(h && Math.max(Math.abs(h[0] - r.x), Math.abs(h[1] - r.y)) <= 4));
+  return R.length ? R[(hash2D(i, key, s.seed ^ 0xb62) >>> 0) % R.length] : null;
 }
 
 // Une fois par seconde (ward_watch.stepWard). raiseAlarm vient de ward_watch.js (pas d'import croisé).
@@ -109,21 +135,17 @@ export function stepBurglary(s, raiseAlarm) {
   const T = tf(s); if (T.a) return live(s, T.a, raiseAlarm);
   const h = Math.floor(s.minute / 60), key = s.day * 24 + h;
   if (h < THIEF.h0 || h >= THIEF.h1 || T.k === key) return null;
-  T.k = key; let out = null;
+  T.k = key; let out = null; const hit = (i, r) => { const q = strikeAt(s, T, i, r, p); if (out !== 'live') out = q; };
   const p = getNpc(s, s.playerIdx, P), chance = THIEF.base * Math.max(0, 1 - ambient(s) * THIEF.dim);
   for (const [camp, gang] of gangs(s)) {
     if (s.day - (T.d[camp] ?? -99) < THIEF.rest || (hash2D(camp, key, s.seed ^ 0x7e1) >>> 0) % 100 >= chance) continue;
     T.d[camp] = s.day;
-    const r = targetOf(s, camp, key); if (!r) continue;
-    const i = gang[(hash2D(key, camp, s.seed) >>> 0) % gang.length], e = s.ext[i];
+    const r = targetOf(s, camp, key), i = gang[(hash2D(key, camp, s.seed) >>> 0) % gang.length], e = s.ext[i]; if (!r) continue;
     e.inv = e.inv || {}; if (!(e.inv.lockpick > 0)) e.inv.lockpick = 1; // le voleur de la bande a ses crochets
-    if (cheb(p, r.out[0], r.out[1]) > NEAR + 8 || T.a) { out = far(s, i, r); continue; }
-    const sp = lurk(s, i, r, p); if (!sp) { out = far(s, i, r); continue; }
-    const n = getNpc(s, i, N); setNpc(s, i, { gridX: sp[0], gridY: sp[1], bitFlags: n.bitFlags & ~FL.ASLEEP });
-    e.calm = s.tick + THIEF.job; // il a mieux à faire que de chercher querelle au héros (threat.isThreat)
-    wd(s).rally[i] = { x: r.out[0], y: r.out[1], t: s.tick + THIEF.job };
-    T.a = { i, rid: r.id, st: 'go', sp, t: s.tick + THIEF.job }; out = 'live';
+    hit(i, r);
   }
+  if (stepBurglary.local) for (const [i, town] of stepBurglary.local(s, key, T.d, chance)) { const r = localTarget(s, i, town, key); if (r) hit(i, r); } // un voisin sans scrupule (pilfer_goals.js)
   return out;
 }
+stepBurglary.local = null; // (s, heure, dernier coup par bourg, chance) -> [[voleur, bourg]]
 stepBurglary.lastOf = (s, town) => (s.w && s.w.bg && s.w.bg[town]) || null; // [jour, pièce, pris] : pour les dialogues du guet

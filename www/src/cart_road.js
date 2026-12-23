@@ -11,21 +11,25 @@ import { hash2D } from './state.js';
 import { getCell } from './grid.js';
 import { ROADS } from './settlement.js';
 import { townLanes } from './cart_town.js';
+import { linkPath } from './cart_link.js';
 import { wildCell } from './wild.js';
 import { worldOf, transientOf, airTemp, seasonPhase, CLIMATE } from './climate.js';
 
 export const ROAD = Object.freeze({ slow: 6, crawl: 12, give: 0.6, dry: 6, frost: 16, shut: 2, steep: 0.12 }); // boue qui ralentit / qui colle ; part de l'effort sous laquelle rien ne bouge ; ce que le sol rend par heure (sec, gel) ; jours où l'on évite un axe barré ; pente (m par m) qui compte
 export const LINK = { relief: null, heft: null, owner: null }; // posés par sim_core.js (fusion 85-100) : pente réelle, poids et force, propriétaire
-// Tracés continus des routes (les rares sauts de la liste de cases sont comblés), nœuds = bourgs et carrefours.
-const RAW = ROADS.map((r) => { // là où deux routes partagent leur chaussée, la seconde ne liste pas ses cases : on suit son tracé (pts), pas une ligne droite à travers champs ou sur l'eau
-  const c = r.cells, p = [c[0], c[1]], F = []; let f = 0;
-  const go = (X, Y) => { let x = p[p.length - 2], y = p[p.length - 1]; while (x !== X || y !== Y) { x += Math.sign(X - x); y += Math.sign(Y - y); p.push(x, y); } };
-  r.pts.forEach((q, i) => { const o = r.pts[i - 1]; if (!o) return; const l = Math.hypot(q[0] - o[0], q[1] - o[1]); for (let u = 0; u < l; u += 0.4) F.push([Math.round(o[0] + (q[0] - o[0]) * u / l), Math.round(o[1] + (q[1] - o[1]) * u / l)]); }); // même pas que settle_road.layRoad
-  const find = (x, y, a) => { for (let i = a; i < F.length; i++) if (F[i][0] === x && F[i][1] === y) return i; return -1; };
+// Tracés continus des routes : un trou de la liste de cases suit la chaussée qui y mène (cart_link.js) ; nœuds = bourgs et carrefours. La
+// liste n'est pas toujours dans l'ordre du trajet (cases ajoutées pour épaissir un coin) : le fil qui repasse sur une de ses cases, à 30
+// cases au plus, laisse là sa boucle ou son aller-retour (l'attelage y tournait en rond). CUT[r], ADD[r] : cases ôtées (celle où il se
+// recroise comprise), ajoutées, depuis le premier tracé : cart_turn.migrate recale les vieilles parties.
+const CUT = [], ADD = [];
+const RAW = ROADS.map((r, i) => {
+  const c = r.cells, p = [c[0], c[1]], at = new Map([[c[0] * 4096 + c[1], 0]]); CUT[i] = 0; ADD[i] = 0;
   for (let k = 2; k < c.length; k += 2) {
-    const a = find(c[k - 2], c[k - 1], f), b = a < 0 ? -1 : find(c[k], c[k + 1], a); if (a >= 0) f = a;
-    if (b > a && Math.max(Math.abs(c[k] - c[k - 2]), Math.abs(c[k + 1] - c[k - 1])) > 1) for (let i = a + 1; i < b; i++) go(F[i][0], F[i][1]);
-    go(c[k], c[k + 1]);
+    const x0 = p[p.length - 2], y0 = p[p.length - 1], far = Math.max(Math.abs(c[k] - x0), Math.abs(c[k + 1] - y0)), L = far > 1 ? linkPath(x0, y0, c[k], c[k + 1]) : far ? [c[k], c[k + 1]] : []; ADD[i] += L.length / 2 - far;
+    for (let m = 0; m < L.length; m += 2) {
+      const x = L[m], y = L[m + 1], q = x * 4096 + y, j = at.get(q);
+      if (j === undefined || p.length - j > 60) { at.set(q, p.length); p.push(x, y); } else for (CUT[i]++; p.length > j + 2; CUT[i]++) { const v = p.pop(), u = p.pop(); at.delete(u * 4096 + v); }
+    }
   }
   return p;
 });
@@ -35,6 +39,8 @@ export const PATHS = RAW.map((p, i) => LN.pre[i].concat(p, LN.post[i]));
 const LANE = RAW.map((p, i) => [LN.pre[i].length / 2, LN.post[i].length / 2]);
 export const NODE = {}; ROADS.forEach((r, i) => { (NODE[r.a] || (NODE[r.a] = [])).push([i, 1, r.b]); (NODE[r.b] || (NODE[r.b] = [])).push([i, -1, r.a]); }); // [route, sens, nœud d'arrivée]
 export const roadLen = (r) => PATHS[r].length / 2;
+roadLen.cut = (r) => CUT[r] | 0; // cases de boucle ôtées du fil de la route r
+roadLen.add = (r) => ADD[r] | 0; // cases ajoutées pour contourner ce que le fil traversait
 roadLen.lane = LANE; // [cases de voie dans le bourg de départ, dans celui d'arrivée] par route
 roadLen.inLane = (r, k) => k < LANE[r][0] || k >= PATHS[r].length / 2 - LANE[r][1]; // case k dans les rues d'un bourg
 { const W = new Set(), S = new Set(); PATHS.forEach((P, r) => { for (let k = 0; k < P.length; k += 2) (roadLen.inLane(r, k / 2) ? S : W).add(P[k] * 4096 + P[k + 1]); }); wildCell.lanes = W; roadLen.inLane.at = (x, y) => S.has(x * 4096 + y); } // les roues entretiennent la grand-route (wild.js) ; les rues d'un bourg vidé, elles, retournent à la friche
@@ -81,6 +87,7 @@ const inRoad = (r, k) => k >= 0 && k < roadLen(r);
 export function mudAt(s, r, k, wet = wetOf(s)) { return inRoad(r, k) ? ((soil(s, r, k) >> 2) & 7) * wet : 0; }
 // Boue d'une case quelconque (bas-côté d'un contournement).
 export function mudCell(s, x, y, wet = wetOf(s)) { return softOf(peek(s, x, y), 0) * wet; }
+mudCell.peek = peek;
 // La case k monte-t-elle quand on y arrive dans le sens d ? (1 oui, 0 non)
 export function climbs(s, r, k, d) {
   if (!inRoad(r, k) || !inRoad(r, k - d)) return 0;
@@ -133,8 +140,8 @@ export function hopToward(from, goals) {
 // Contournement par le bas-côté : l'attelage (cheval en c.x, c.y, case k de sa route) double les `n` cases suivantes, prises par un
 // attelage en panne. Retourne les cases à suivre [x1, y1, x2, y2...] du côté le moins boueux, ni eau ni obstacle (free(x, y) = libre
 // pour lui) ; null s'il n'y a pas la place (pont, murs, bout de route).
-export function detour(s, c, n, free) {
-  const P = PATHS[c.r], d = c.d, ke = c.k + (n + 1) * d; if (!inRoad(c.r, ke)) return null;
+export function detour(s, c, n, free, P = PATHS[c.r]) { // P : la voie suivie (cart_lane.js), sinon le fil de la route
+  const d = c.d, ke = c.k + (n + 1) * d; if (!inRoad(c.r, ke)) return null;
   const k1 = c.k + d, ux = P[k1 * 2] - c.x, uy = P[k1 * 2 + 1] - c.y, wet = wetOf(s); let best = null, bm = 1e9;
   for (const [px, py] of ux && uy ? [[-ux, 0], [0, -uy]] : [[-uy, ux], [uy, -ux]]) { // un côté puis l'autre (route en biais : les deux cases qui la bordent)
     const out = []; let m = 0, x0 = c.x, y0 = c.y;

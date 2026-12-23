@@ -37,7 +37,7 @@ const barracks = (T) => T.lots.find((q) => q.loc === 'barracks') || null;
 // le cadet au manoir, la reine mère au temple.
 function placeOf(s, i, job) {
   const { T, l, house, plaza } = seatOf(), e = s.ext[i], tp = temple(T), bar = barracks(T);
-  Object.assign(e, { town: T.id, house, home: l.door, hearth: plaza });
+  if (e.town !== undefined && e.town !== T.id) e.nat ??= e.town; Object.assign(e, { town: T.id, house, home: l.door, hearth: plaza });
   if ((job === 'consort' || job === 'dowager') && tp) { e.work = tp.door; e.wf = [Math.round(tp.x), Math.round(tp.y)]; }
   else if (job === 'prince' && stage(s, i) >= ROYAL.adult && bar) { const Y = yardOf(s, bar.door); e.work = Y[Math.min(Y.length - 1, 3)] || bar.door; e.wf = bar.door; }
   else { e.work = l.door; e.wf = house; }

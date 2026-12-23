@@ -20,8 +20,8 @@ function walk(cells, off, every, pick, out) { // pose un jalon toutes les `every
     const k = pick(cells[i], cells[i + 1]); if (!k) { acc = every * 0.5; continue; }
     if ((acc += 1) < k.every) continue;
     const dx = cells[i + 2] - cells[i - 2], dy = cells[i + 3] - cells[i - 1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
-    const x = cells[i] + nx * off * side, y = cells[i + 1] + ny * off * side;
-    if (at(x, y) > TC.CLEAR || wetAt(x, y)) continue; // jamais sur la chaussée, dans une cour ni dans l'eau
+    let x = 0, y = 0, o = off; const bad = () => { x = cells[i] + nx * o * side; y = cells[i + 1] + ny * o * side; return at(x, y) > TC.CLEAR || wetAt(x, y); };
+    while (bad() && o < off + 1.8) o += 0.6; if (bad()) continue; // au ras de la chaussée, qui s'élargit par endroits (road_width.js) ; jamais dessus, dans une cour ni dans l'eau
     out.push({ k: k.k, x, y, rot: Math.atan2(dx, dy), sx: k.sx, sz: k.sx }); acc = 0; side = -side;
   }
 }

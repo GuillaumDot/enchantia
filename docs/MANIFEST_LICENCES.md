@@ -1,5 +1,7 @@
 # MANIFEST DES LICENCES — EAV-5 « VFX & Audio surround complet »
 
+> Voix des êtres : les fichiers `voices_beasts/` de ce pack (`beast_*`, `npc_*`) ne sont plus dans le jeu. Les voix des habitants et les cris des bêtes viennent de `tools/voice_plan.json` (vrais enregistrements, dont des CC-BY et CC-BY-SA : attribution obligatoire), crédités dans `docs/CREDITS_AUDIO.md` et sur l'écran Crédits. Ce manifeste décrit le pack tel qu'il a été livré.
+
 Livrables : `/workspace/enchantia/refonte_v2/audio_vfx_complet/`. Aucun fichier de main, des blocs 1 à 5 ni de refonte_v2/vfx/ n'a été modifié.
 Sources vérifiées le 17/12/2026 (licence lue via l'API Commons « LicenseShortName » ou dans le fichier LICENSE de l'archive). **Aucune source CC-BY / CC-BY-SA** : tout est CC0, domaine public ou création originale ; aucune attribution n'est obligatoire (crédits ci-dessous recommandés).
 

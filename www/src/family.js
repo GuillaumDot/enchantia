@@ -129,6 +129,7 @@ export function stepChildrenGrowth(s) {
     if (target !== st) {
       const hp = target === 3 ? 90 : target === 2 ? 70 : 55;
       setNpc(s, i, { ageLife: (n.ageLife & ~7) | target, maxHp: hp, hp: Math.max(n.hp, hp - 10) });
+      if (target === 3) e.age = 16; // l'âge tiré à sa naissance était celui d'un adulte quelconque : à 16 ans, ni cheveux gris ni voix de vieux
       grown++; if (s.rt) delete s.rt[i]; // nouvel emploi du temps (enfant qui joue, puis adulte qui travaille)
       s.events.push({ t: 'grown', idx: i, stage: target, tick: s.tick });
     }

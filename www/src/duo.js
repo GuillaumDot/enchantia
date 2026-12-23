@@ -7,7 +7,7 @@
 // Sens convenu avec le troc : npc_trade { idx: le vendeur, from: l'acheteur, c, item? } ; gift { idx: qui reçoit, from: qui donne, item, n,
 // why: 'gift' | 'lend' | 'back' } ; barter { a, b, give, gn, take, tn } (a donne give, b donne take). hand { from, to, key, k, pay } : la
 // main du héros ou vers lui (pay : 1, celui qui reçoit règle d'abord ; key absente : rien ne passe que la poignée de main).
-export const DUO = Object.freeze({ max: 3, gap: 1, low: 0.85, far: 3.2, come: 5.2, touch: 1.45, near: 3.2, sign: 1.1, end: 0.7, lag: 4.6, turn: 0.45, arrive: 0.15, h: 1.08, talk: [1.2, 1.4], wait: 1.1, beat: [3.4, 2.4] });
+export const DUO = Object.freeze({ max: 3, gap: 1, low: 0.85, far: 3.2, come: 5.2, touch: 1.45, over: 1.85, overHero: 3.8, lean: 0.6, near: 3.2, sign: 1.1, end: 0.7, lag: 4.6, turn: 0.45, arrive: 0.15, h: 1.08, hOver: 1.24, talk: [1.2, 1.4], wait: 1.1, beat: [3.4, 2.4] });
 const ok = (i) => typeof i === 'number' && i >= 0;
 const pass = (from, item) => ({ k: 'pass', from, item: item || 'parcel', hit: 0.6, len: 1.15 });
 const shake = () => ({ k: 'shake', hit: 0.4, len: 1.55 });
@@ -66,7 +66,7 @@ export function duoStep(D, q, dt) {
   const go = (ph) => { D.ph = ph; D.t = 0; D.fresh = 1; return ph; };
   if (D.ph === 'over' || D.ph === 'cut') return D.ph;
   if (q.stop) return go('cut');
-  D.t += dt; const B = D.beats[D.i], hands = B && B.k !== 'say', reach = q.d <= DUO.touch;
+  D.t += dt; const B = D.beats[D.i], hands = B && B.k !== 'say', reach = q.d <= (D.touch || DUO.touch); // D.touch : par-dessus un comptoir, le bras plus tendu
   if (D.ph === 'near') {
     if (q.still && q.faced && (reach || (!hands && q.d <= DUO.far))) return go('act');
     if (D.t > DUO.near) return go(reach || (!hands && q.d <= DUO.far) ? 'act' : 'sign'); // le temps a passé : de près on le fait quand même, de loin un signe de tête
@@ -88,7 +88,7 @@ duoStep.place = (ax, az, bx, bz, gap, mv, step = 1.9) => {
 };
 
 // Ce que fait celui qui attend chez l'autre (verbe de son but), au k-ième temps : [son geste, la réponse de l'autre]. Jamais ceux de son métier.
-const WAITS = { shop: [['point', 'nod'], ['chin_stroke', 'shrug_small'], ['check_purse', 'nod']], buy: [['point', 'nod'], ['check_purse', 'nod']], sell: [['nod', 'chin_stroke'], ['shrug_small', 'nod']],
+const WAITS = { stall: [['point', 'nod'], ['chin_stroke', 'point'], ['nod', 'chin_stroke'], ['check_purse', 'nod_slow'], ['look_around', null]], swap: [['point', 'chin_stroke'], ['shrug_small', 'nod']], repay: [['nod', 'nod_slow']], fair: [['look_around', null]], shop: [['point', 'nod'], ['chin_stroke', 'shrug_small'], ['check_purse', 'nod']], buy: [['point', 'nod'], ['check_purse', 'nod']], sell: [['nod', 'chin_stroke'], ['shrug_small', 'nod']],
   order: [['point', 'nod'], ['nod_slow', 'point'], ['chin_stroke', 'nod'], ['check_purse', 'nod_slow'], ['look_around', null]], learn: [['nod_slow', 'point'], ['chin_stroke', 'nod'], ['nod', 'shrug_small'], ['scratch_head', 'point']],
   heal: [['hold_wound', 'nod_slow'], ['nod', 'point']], nurse: [['nod_slow', 'nod'], ['calm_hands', 'nod']], alms: [['check_purse', null]], beg: [['bow_curt', 'chin_stroke'], ['nod_slow', 'shrug_small']], turn: [['nod', 'nod_slow'], ['bow_curt', 'nod']], take: [['nod_slow', 'point']], ask: [['calm_hands', 'nod'], ['nod', 'chin_stroke']] };
 export function waitBeat(verb, i, k) { const L = WAITS[verb]; return L ? L[(i + k) % L.length] : null; }

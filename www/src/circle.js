@@ -9,6 +9,7 @@ import { evolveSpell } from './progression.js';
 import { discLevel, D } from './disciplines.js';
 import { feat, featCount } from './feats.js';
 import { foes } from './relations.js';
+import { tameKind } from './fauna.js';
 import { jobFx } from './knack_jobs.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
@@ -59,7 +60,7 @@ export function castCircle(s, i, elem) {
   for (let j = 0; j < s.npcCount; j++) {
     if (j === i) continue;
     const o = getNpc(s, j, O); if (!(o.bitFlags & FL.ALIVE) || cheb(o, me) > RITE.radius) continue;
-    const x = s.ext[j] || {}, ally = !!x.follow, foe = !ally && (foes(s, i, j) || !!(o.bitFlags & FL.HOSTILE) || (!!(o.bitFlags & FL.BEAST) && !x.kind && !x.tamed && (o.beastVar & 3) !== 3));
+    const x = s.ext[j] || {}, ally = !!x.follow, foe = !ally && (foes(s, i, j) || !!(o.bitFlags & FL.HOSTILE) || (!!(o.bitFlags & FL.BEAST) && !tameKind(x) && !x.tamed && (o.beastVar & 3) !== 3));
     if (ally && elem === 'fire') setNpc(s, j, { cold: Math.max(0, o.cold - 80) });
     if (ally && elem === 'blood') setNpc(s, j, { hp: Math.min(o.maxHp, o.hp + pow * 2), injuryFlags: o.injuryFlags & ~32 });
     if (ally && elem === 'light') setNpc(s, j, { moral: Math.min(255, o.moral + 30), dread: Math.max(0, o.dread - 40) });

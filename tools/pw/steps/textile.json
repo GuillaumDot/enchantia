@@ -1,0 +1,78 @@
+[
+ {
+  "at": [
+   144,
+   93
+  ],
+  "hour": 9.5,
+  "zoom": -2,
+  "wait": 12,
+  "eval": "Promise.all(['state','sim_core','textile_day','ui_dialog','inventory','settlement'].map((m) => import('./src/' + m + '.js'))).then(([ST, SC, TD, UD, IV, SE]) => { const me = s.playerIdx, P = () => ST.getNpc(s, me, {}), at = (i) => { const n = ST.getNpc(s, i, {}); return [n.gridX, n.gridY]; }, town = (k) => SE.SETTLEMENTS.find((t) => t.name === k), posts = (T, keys) => { const Q = TD.rollCall(s).M.get(T.id), W = keys.flatMap((k) => Q[k]), ok = () => W.every((i) => { const [x, y] = at(i), w = s.ext[i].work; return Math.abs(x - w[0]) <= 1 && Math.abs(y - w[1]) <= 1; }); let n = 0; while (n++ < 3000 && !ok()) { SC.simTick(s); s.events.length = 0; } app.ctx.needsResync = true; return { n, min: s.minute, at: W.map((i) => s.ext[i].tx + ' ' + at(i).join()) }; }; ST.setNpc(s, me, { copper: 200, hunger: 0, thirst: 0, fatigue: 0 }); return posts(town('Port-aux-Saules'), ['tailor', 'weaver']); })"
+ },
+ {
+  "wait": 8,
+  "shot": "/mnt/project-files/rendu/textile_rue.png"
+ },
+ {
+  "at": [
+   30,
+   209
+  ],
+  "wait": 12,
+  "eval": "Promise.all(['state','sim_core','textile_day','ui_dialog','inventory','settlement'].map((m) => import('./src/' + m + '.js'))).then(([ST, SC, TD, UD, IV, SE]) => { const me = s.playerIdx, P = () => ST.getNpc(s, me, {}), at = (i) => { const n = ST.getNpc(s, i, {}); return [n.gridX, n.gridY]; }, town = (k) => SE.SETTLEMENTS.find((t) => t.name === k), posts = (T, keys) => { const Q = TD.rollCall(s).M.get(T.id), W = keys.flatMap((k) => Q[k]), ok = () => W.every((i) => { const [x, y] = at(i), w = s.ext[i].work; return Math.abs(x - w[0]) <= 1 && Math.abs(y - w[1]) <= 1; }); let n = 0; while (n++ < 3000 && !ok()) { SC.simTick(s); s.events.length = 0; } app.ctx.needsResync = true; return { n, min: s.minute, at: W.map((i) => s.ext[i].tx + ' ' + at(i).join()) }; }; return posts(town('Havre-Gris'), ['weaver', 'dyer']); })"
+ },
+ {
+  "wait": 8,
+  "shot": "/mnt/project-files/rendu/textile_teinturier.png"
+ },
+ {
+  "at": [
+   144,
+   93
+  ],
+  "wait": 10,
+  "eval": "Promise.all(['state','sim_core','textile_day','ui_dialog','inventory','settlement'].map((m) => import('./src/' + m + '.js'))).then(([ST, SC, TD, UD, IV, SE]) => { const me = s.playerIdx, P = () => ST.getNpc(s, me, {}), at = (i) => { const n = ST.getNpc(s, i, {}); return [n.gridX, n.gridY]; }, town = (k) => SE.SETTLEMENTS.find((t) => t.name === k), posts = (T, keys) => { const Q = TD.rollCall(s).M.get(T.id), W = keys.flatMap((k) => Q[k]), ok = () => W.every((i) => { const [x, y] = at(i), w = s.ext[i].work; return Math.abs(x - w[0]) <= 1 && Math.abs(y - w[1]) <= 1; }); let n = 0; while (n++ < 3000 && !ok()) { SC.simTick(s); s.events.length = 0; } app.ctx.needsResync = true; return { n, min: s.minute, at: W.map((i) => s.ext[i].tx + ' ' + at(i).join()) }; }; const T = town('Port-aux-Saules'), t = TD.makersOf(s, T.id)[0], X = TD.shopOf(s, T.id); X.r = ['t16', 's24', 'l26']; const p = P(); ST.setNpc(s, t, { gridX: p.gridX + 1, gridY: p.gridY }); app.acc = -1e6; return [t, UD.openDialog(app, t), app.dlg.src.list('root').length]; })"
+ },
+ {
+  "wait": 5,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Affaires/.test(x.textContent) && x.offsetParent); if (b) b.click(); return b ? b.textContent : 'absent : ' + [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent).join(' | ').slice(0, 500); })()",
+  "shot": "/mnt/project-files/rendu/textile_dialogue.png"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Montre-moi tes habits/.test(x.textContent) && x.offsetParent); if (b) b.click(); return b ? b.textContent : 'absent : ' + [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent).join(' | ').slice(0, 500); })()"
+ },
+ {
+  "wait": 5,
+  "shot": "/mnt/project-files/rendu/textile_etagere.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Surcot/.test(x.textContent) && x.offsetParent); if (b) b.click(); return b ? b.textContent : 'absent : ' + [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent).join(' | ').slice(0, 500); })()"
+ },
+ {
+  "wait": 2,
+  "eval": "Promise.all(['state','sim_core','textile_day','ui_dialog','inventory','settlement'].map((m) => import('./src/' + m + '.js'))).then(([ST, SC, TD, UD, IV, SE]) => { const me = s.playerIdx, P = () => ST.getNpc(s, me, {}), at = (i) => { const n = ST.getNpc(s, i, {}); return [n.gridX, n.gridY]; }, town = (k) => SE.SETTLEMENTS.find((t) => t.name === k), posts = (T, keys) => { const Q = TD.rollCall(s).M.get(T.id), W = keys.flatMap((k) => Q[k]), ok = () => W.every((i) => { const [x, y] = at(i), w = s.ext[i].work; return Math.abs(x - w[0]) <= 1 && Math.abs(y - w[1]) <= 1; }); let n = 0; while (n++ < 3000 && !ok()) { SC.simTick(s); s.events.length = 0; } app.ctx.needsResync = true; return { n, min: s.minute, at: W.map((i) => s.ext[i].tx + ' ' + at(i).join()) }; }; return JSON.stringify([s.ext[me].inv, P().copper]); })"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Rien de plus/.test(x.textContent) && x.offsetParent); if (b) b.click(); return b ? b.textContent : 'absent : ' + [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent).join(' | ').slice(0, 500); })()"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Au revoir/.test(x.textContent) && x.offsetParent); if (b) b.click(); return b ? b.textContent : 'absent : ' + [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent).join(' | ').slice(0, 500); })()"
+ },
+ {
+  "wait": 3,
+  "eval": "Promise.all(['state','sim_core','textile_day','ui_dialog','inventory','settlement'].map((m) => import('./src/' + m + '.js'))).then(([ST, SC, TD, UD, IV, SE]) => { const me = s.playerIdx, P = () => ST.getNpc(s, me, {}), at = (i) => { const n = ST.getNpc(s, i, {}); return [n.gridX, n.gridY]; }, town = (k) => SE.SETTLEMENTS.find((t) => t.name === k), posts = (T, keys) => { const Q = TD.rollCall(s).M.get(T.id), W = keys.flatMap((k) => Q[k]), ok = () => W.every((i) => { const [x, y] = at(i), w = s.ext[i].work; return Math.abs(x - w[0]) <= 1 && Math.abs(y - w[1]) <= 1; }); let n = 0; while (n++ < 3000 && !ok()) { SC.simTick(s); s.events.length = 0; } app.ctx.needsResync = true; return { n, min: s.minute, at: W.map((i) => s.ext[i].tx + ' ' + at(i).join()) }; }; app.acc = 0; return IV.useItem(s, me, 'cl_s24'); })"
+ },
+ {
+  "wait": 7,
+  "shot": "/mnt/project-files/rendu/textile_porte.png"
+ },
+ {
+  "win": "inventory",
+  "wait": 1,
+  "shot": "/mnt/project-files/rendu/textile_sac.png"
+ }
+]

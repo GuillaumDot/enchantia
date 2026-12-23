@@ -11,7 +11,7 @@ import { prosOf } from './combat_body.js';
 export const KB = Object.freeze({ relearn: 300, rust: 40, drunk: [90, 170], tired: [190, 240] });
 // Les mains que demande chaque geste : 1 main d'arme, 2 deux mains, 'L' bras gauche (bouclier), 'F' poings, 0 aucune (marchandage).
 const HANDS = Object.freeze({ fists: 'F', shield: 'L', haggle: 0, dagger: 1, sword: 1, axe: 1, mace: 1, throw: 1, sling: 1, sickle: 1, knife: 1,
-  hammer: 1, rite: 1, tame: 1, greatsword: 2, spear: 2, bow: 2, crossbow: 2, hatchet: 2, pickaxe: 2, rod: 2, pot: 2, smelt: 2, bandage: 2, mortar: 2, trap: 2 });
+  hammer: 1, rite: 1, tame: 1, greatsword: 2, spear: 2, bow: 2, crossbow: 2, hatchet: 2, pickaxe: 2, rod: 2, pot: 2, smelt: 2, bandage: 2, mortar: 2, trap: 2, needle: 2 });
 const ARMS = /^(fists|dagger|sword|axe|mace|spear|greatsword|shield|bow|crossbow|sling|throw)$/;
 const N = {};
 

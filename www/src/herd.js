@@ -8,6 +8,7 @@ import { checkClearance } from './grid.js';
 import { SETTLEMENTS, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { faunaOf, faunaName } from './fauna.js';
+import { lgdName } from './lgd_data.js';
 
 const FL = MATH_CAPS.FLAGS, WILD = ['wolf', 'boar', 'bear', 'stag'];
 export const HERD_KINDS = Object.freeze(LIVESTOCK.slice(0, 5).map((l) => l.key)); // chicken, goat, sheep, pig, cow (horse existe déjà, bee non produite)
@@ -17,8 +18,8 @@ const FR = { wolf: 'Loup', boar: 'Sanglier', bear: 'Ours', stag: 'Cerf', chicken
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
 export const beastKind = (n, e) => (e && e.kind) || WILD[n.beastVar & 3]; // clé du modèle beast_<kind>
-export const beastName = (n, e) => FR[beastKind(n, e)] || faunaName(beastKind(n, e)) || 'Bête';
-export const isBoss = (s, i) => !!(s.ext[i] && s.ext[i].boss);
+export const beastName = (n, e) => lgdName(n, e) || FR[beastKind(n, e)] || faunaName(beastKind(n, e)) || 'Bête';
+export const isBoss = (s, i) => !!(s.ext[i] && (s.ext[i].boss || s.ext[i].lgd)); // le wyrm, une bête légendaire
 
 function spawn(s, x, y, taken, npc) {
   for (let r = 0; r < 4; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {

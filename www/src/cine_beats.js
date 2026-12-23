@@ -12,7 +12,7 @@ import { foes } from './relations.js';
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 // durées (s) : zoom d'entrée, dézoom, réplique (base + par lettre, plafond), réaction, attente de la riposte après la réplique
 export const BEAT = Object.freeze({ OPEN: 1.15, WIDE: 1.9, SAY: 1.25, PER_CH: 0.028, SAY_MAX: 2.8, REACT: 1.1, LATE: 0.9 });
-const HOT = { mock: 1, bluff: 1, enrage: 1 }, ANSWER = { mock: 1, bluff: 1, reason: 1 };
+const HOT = { mock: 1, bluff: 1, enrage: 1, nomercy: 1 }, ANSWER = { mock: 1, bluff: 1, reason: 1 };
 const beast = (s, i) => !!(getNpc(s, i, N).bitFlags & FL.BEAST);
 const sayFor = (line) => Math.min(BEAT.SAY_MAX, BEAT.SAY + (line ? line.length : 12) * BEAT.PER_CH);
 
@@ -24,9 +24,11 @@ export function retortOf(s, e) {
 
 // Qui parle à qui dans ce lot : { b: qui parle, a: à qui, line, k, hot, back: riposte } ; null si personne ne parle.
 export function talkCue(s, ev) {
+  const own = (e) => s.combat || [e.a, e.d, e.idx, e.to].includes(s.playerIdx); // hors du combat, deux habitants qui s'empoignent ne prennent pas la caméra
   for (const e of ev) {
+    if (!own(e)) continue;
     if (e.t === 'talk' && e.a >= 0 && e.d >= 0 && e.a !== e.d && (e.line || e.k === 'bluff')) return { b: e.a, a: e.d, line: e.line || '', k: e.k, hot: !!HOT[e.k], back: retortOf(s, e) };
-    if ((e.t === 'enrage' || e.t === 'spurn') && e.idx >= 0 && e.d >= 0 && e.idx !== e.d) return { b: e.idx, a: e.d, line: '…', k: e.t, hot: !!HOT[e.t], back: '' };
+    if ((e.t === 'enrage' || e.t === 'spurn' || e.t === 'nomercy') && e.idx >= 0 && e.d >= 0 && e.idx !== e.d) return { b: e.idx, a: e.d, line: e.line || '…', k: e.t, hot: !!HOT[e.t], back: '' };
     if (e.t === 'yield' && e.idx >= 0 && e.to >= 0 && e.idx !== e.to) return { b: e.idx, a: e.to, line: '…', k: 'yield', hot: false, back: '' };
   }
   return null;

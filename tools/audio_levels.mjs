@@ -22,7 +22,7 @@ const D = www() + '/audio/', SR = 44100;
 const REF = { act_chop: 'syn_chop', act_mine: 'syn_mine', act_hoe_dig: 'syn_hoe', act_build_hammer: 'syn_build', act_harvest: 'syn_scythe', act_anvil: 'forge',
   act_cook_chop: 'syn_butcher', swing_sword: 'syn_swing', swing_axe: 'syn_swing', swing_mace: 'syn_swing', hit_axe: 'hit', hit_mace: 'hit', dodge_roll: 'miss',
   bow_draw: 'bow_shot', act_climb_land: 'syn_fall', act_climb_grip_wood: 'syn_surf_wood', act_climb_grip_stone: 'syn_surf_hard', act_log_split: 'wood_break',
-  amb_thunder_near: 'amb_thunder', amb_thunder_far: 'amb_thunder', npc_m_murmur: 'vo_chat_m', npc_f_murmur: 'vo_chat_f', beast_bite: 'hit', beast_charge: 'syn_hoof' };
+  amb_thunder_near: 'amb_thunder', amb_thunder_far: 'amb_thunder', beast_bite: 'hit', beast_charge: 'syn_hoof' };
 
 function measure(f) {
   const r = spawnSync('ffmpeg', ['-v', 'error', '-i', D + f, '-ac', '1', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });

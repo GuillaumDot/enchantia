@@ -3,8 +3,8 @@
 // renvoie. Dans le noir, seules comptent les lumières : torches des portes, braseros des places, lanternes des rues, feux de camp,
 // lanternes des guetteurs et braseros des postes (ward_watch.js publie s.lamps), torches que l'on porte. Chacun est vu selon la
 // lumière où il se tient : en pleine nuit sans lune, on ne voit un homme qu'à 2-3 cases ; une torche à la main, on le voit de loin.
-// Même règle pour tous (guet, sentinelles, témoins). Sauvé : ext.lit (tick où la torche s'éteint), ext.lt (reste d'une torche
-// soufflée), ext.lk (c'est la lanterne qui brûle), ext.lo (huile qui reste dans la lanterne soufflée). Transitoire : s.lt (sources
+// Même règle pour tous (guet, sentinelles, témoins). Sauvé : ext.lit (tick où la torche s'éteint), ext.tl (reste d'une torche
+// soufflée ; ext.lt, ce sont les lettres apprises, letters.js), ext.lk (c'est la lanterne qui brûle), ext.lo (huile qui reste dans la lanterne soufflée). Transitoire : s.lt (sources
 // proches du héros, refaites chaque seconde ; away : décors lumineux déplacés ou pris, qui n'éclairent plus leur place).
 // À la fusion : perceive.sensesOf (fil avant-combat) prend l'œil de nuit = seeRange(œil de jour, visOf(cible)) au lieu d'isNight ;
 // threat.detectionRadius de même (aujourd'hui -1 la nuit).
@@ -65,16 +65,17 @@ export function stepLight(s) {
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e || !e.lit) continue;
     const n = getNpc(s, i, N);
-    if (rain && !e.lk) e.lit -= LIGHT.rain; // la lanterne a sa vitre
+    if (rain && !e.lk && n.gridX > -1024) e.lit -= LIGHT.rain; // la lanterne a sa vitre
     const inv = e.inv || {}, gone = (inv[e.lk ? 'lantern' : 'torch'] | 0) < 1; // la torche allumée est l'une de celles du sac : lâchée, lancée, vendue, elle n'éclaire plus
     if (e.lit <= s.tick || gone || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.DEAD) {
       if (!gone && e.lit <= s.tick) { if (e.lk) e.lo = 0; else inv.torch--; } // brûlée jusqu'au bout ; la lanterne à sec
-      if (e.lk && !gone && e.lit > s.tick) e.lo = e.lit - s.tick; delete e.lit; if (e.lk) delete e.lk; else delete e.lt; s.events.push({ t: 'light', k: 'out', idx: i, x: n.gridX, y: n.gridY, burnt: !gone, tick: s.tick }); continue;
+      if (e.lk && !gone && e.lit > s.tick) e.lo = e.lit - s.tick; delete e.lit; if (e.lk) delete e.lk; else delete e.tl; s.events.push({ t: 'light', k: 'out', idx: i, x: n.gridX, y: n.gridY, burnt: !gone, tick: s.tick }); continue;
     }
     if (Math.max(Math.abs(n.gridX - px), Math.abs(n.gridY - py)) <= NEAR) L.push([n.gridX, n.gridY, LIGHT.torch[0], LIGHT.torch[1], i]);
   }
   for (const st of s.structures) if (st.kind === 'campfire' && !st.broken && !st.taken && !st.out && Math.max(Math.abs(st.x - px), Math.abs(st.y - py)) <= NEAR) L.push([st.x, st.y, 5, 1, -1]);
   if (s.lamps) for (const l of s.lamps) L.push(l);
+  if (px < -1024 && stepLight.mine) stepLight.mine(s, px, py, ambient(s), L); // lampes des galeries (mine_props.js)
   const away = new Set(); fixed(); if (s.w && s.w.mv) for (const r of s.w.mv) { const q = FID.get(r[0]); if (!q) continue; away.add(r[0]); if (!(r[4] & 16) && Math.max(Math.abs(r[1] - px), Math.abs(r[2] - py)) <= NEAR) L.push([r[1], r[2], q[0], q[1], -1]); } // poussé, porté : il éclaire où il est ; dans un sac (16 : movables MOVE.GONE), nulle part
   s.lt = { t: s.tick, L, away };
   return L.length;
@@ -82,6 +83,7 @@ export function stepLight(s) {
 
 // Lumière 0..1 en (x, y) : le ciel, puis ce qui brûle autour. Dans une maison : l'âtre jusqu'à 23 h, des braises ensuite.
 export function lightAt(s, x, y) {
+  if (x < -1024) return s.lt ? s.lt.L.reduce((v, L) => glow(L, x, y, v), LIGHT.dark) : LIGHT.dark; // au fond de la mine : les lanternes, et le jour à la bouche (stepLight.mine)
   const r = roomAt(x, y), lv = r && r.levels ? roomAt.lv(r, x) : 0; if (lv < 0) return s.lt ? s.lt.L.reduce((v, L) => (roomAt.on(r, L[0], L[1]) ? glow(L, x, y, v) : v), LIGHT.ember) : LIGHT.ember; // à la cave, ni ciel ni rue
   let v = ambient(s); if (v >= 0.99) return 1;
   if (r && r.in) v = Math.max(v, s.minute >= 23 * 60 || s.minute < 5 * 60 ? LIGHT.ember : LIGHT.room);
@@ -102,10 +104,10 @@ export function seeRange(R, vis) { return Math.max(1, Math.round(R * (LIGHT.see 
 export function lightTorch(s, i) {
   const e = s.ext[i] || (s.ext[i] = {}), n = getNpc(s, i, N), inv = e.inv || {};
   if (e.lk && e.lit > s.tick) return { ok: false, text: 'Ta lanterne éclaire déjà.' };
-  if (e.lit > s.tick) { e.lt = e.lit - s.tick; delete e.lit; s.events.push({ t: 'light', k: 'off', idx: i, x: n.gridX, y: n.gridY, tick: s.tick }); return { ok: true, key: 'torch', text: 'Tu souffles ta torche. La nuit se referme.' }; }
-  if ((inv.torch | 0) < 1) { delete e.lt; return { ok: false, text: 'Plus de torche.' }; }
-  if (s.weather === 3) return { ok: false, text: 'Le vent et l\'averse éteignent la flamme aussitôt.' };
-  const stub = (e.lt | 0) > 60; e.lit = s.tick + (stub ? e.lt : LIGHT.burn); delete e.lt;
+  if (e.lit > s.tick) { e.tl = e.lit - s.tick; delete e.lit; s.events.push({ t: 'light', k: 'off', idx: i, x: n.gridX, y: n.gridY, tick: s.tick }); return { ok: true, key: 'torch', text: 'Tu souffles ta torche. La nuit se referme.' }; }
+  if ((inv.torch | 0) < 1) { delete e.tl; return { ok: false, text: 'Plus de torche.' }; }
+  if (s.weather === 3 && n.gridX > -1024) return { ok: false, text: 'Le vent et l\'averse éteignent la flamme aussitôt.' };
+  const stub = (e.tl | 0) > 60; e.lit = s.tick + (stub ? e.tl : LIGHT.burn); delete e.tl;
   s.events.push({ t: 'light', k: 'on', idx: i, x: n.gridX, y: n.gridY, tick: s.tick });
   return { ok: true, key: 'torch', text: stub ? 'Tu rallumes ta torche entamée.' : 'La torche s\'embrase : tu y vois, mais on te voit de loin.' };
 }

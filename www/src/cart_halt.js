@@ -12,6 +12,7 @@ import { SITES } from './settle_sites.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { TC, cellAt } from './settle_grid.js';
 import { PATHS, roadLen as len } from './cart_road.js';
+import { lanePath } from './cart_lane.js';
 import { solidAt } from './collide.js';
 import { goodPrice, townPay } from './economy.js';
 import { placeOf } from './wild.js';
@@ -38,6 +39,7 @@ export function haltsOf(r) {
   }
   return STOPS[r] || [];
 }
+haltsOf.reset = () => { STOPS = null; }; // une route a changé de tracé (way_net.js)
 
 // Chemin du cheval jusqu'à (gx, gy) par le lieu et son sentier (cases du lieu, jamais à travers sa propre caisse ni une autre).
 function wayTo(s, c, gx, gy, avoid = false) {
@@ -94,7 +96,8 @@ export function haltAt(s, c, hour) {
 // Chaque pas d'un attelage qui monte, charge ou redescend. true : la minute est prise (caravan.stepCarts passe au suivant).
 export function haltStep(s, c, hour) {
   if (!c.hs) return false;
-  if (c.hs < 0) { // on redescend : un passant qui ne s'écarte pas, on refait le chemin autour de lui ; à la route, on reprend
+  if (c.hs < 0) { // on redescend : un passant qui ne s'écarte pas, on refait le chemin autour de lui ; à la route, on reprend ; elle n'est pas là (vieille partie, route refaite) : on refait la fin du chemin
+    if (c.by && !c.by.length) { const P = lanePath(s, c.r, c.d); if (cheb(P[c.kb * 2], P[c.kb * 2 + 1], c.x, c.y) > 1) haltStep.dodge(s, c); }
     if (!c.by) { c.hv = -c.hs; delete c.hs; } else if ((c.stuck | 0) >= 12 && c.by.length && haltStep.dodge(s, c, true)) c.stuck = 0;
     return false;
   }
@@ -108,15 +111,27 @@ export function haltStep(s, c, hour) {
     s.events.push({ t: 'cart_stop', id: c.id, site: st ? SITES[st.i].key : '', night: c.hn | 0, x: c.x, y: c.y, tick: s.tick });
     return true;
   }
-  const P = PATHS[c.r], k = c.kb !== undefined ? c.kb : c.k, way = wayTo(s, c, P[k * 2], P[k * 2 + 1]); // on repart : le tour de la caisse, puis le sentier
-  if (!way) { if ((c.stuck = (c.stuck | 0) + 1) < 60) return true; c.by = []; } // la cour encombrée : on attend qu'elle se libère
-  else c.by = way.slice(0, -2);
-  c.kb = k; c.hs = -c.hs; delete c.hb; delete c.hn; c.stuck = 0;
+  const k = c.kb !== undefined ? c.kb : c.k, W = down(s, c, lanePath(s, c.r, c.d), k); // on repart : le tour de la caisse, puis le sentier
+  if (!W) { if ((c.stuck = (c.stuck | 0) + 1) < 60) return true; c.by = []; c.kb = k; } // la cour encombrée : on attend qu'elle se libère
+  else { c.by = W[0].slice(0, -2); c.kb = W[1]; }
+  c.hs = -c.hs; delete c.hb; delete c.hn; c.stuck = 0;
   return false;
+}
+// Redescendre à la voie P : par la case k0, sinon l'une des trois suivantes, quand k0 est sous sa propre caisse (cour collée à la route)
+// ou qu'on n'y arriverait qu'en passant d'abord sur la case d'après (il lui faudrait se retourner d'un bloc). Rend [chemin, indice] ou null.
+function down(s, c, P, k0, avoid = false) {
+  const n = P.length / 2;
+  for (let j = 0; j < 4; j++) {
+    const k = k0 + j * c.d, q = k + c.d; if (!(k >= 0 && k < n)) break;
+    const w = wayTo(s, c, P[k * 2], P[k * 2 + 1], avoid); if (!w) continue;
+    const a = w.length - 4, px = a >= 0 ? w[a] : c.x, py = a >= 0 ? w[a + 1] : c.y; if (q >= 0 && q < n && px === P[q * 2] && py === P[q * 2 + 1]) continue;
+    return [w, k];
+  }
+  return null;
 }
 // Un autre attelage sur le sentier ou dans la cour : on refait le chemin autour de lui (cart_turn.meet). false : pas de passage.
 haltStep.dodge = (s, c, avoid = false) => {
-  const P = PATHS[c.r], up = c.hs > 0 && c.by && c.by.length, gx = up ? c.by[c.by.length - 2] : P[c.kb * 2], gy = up ? c.by[c.by.length - 1] : P[c.kb * 2 + 1];
-  const way = wayTo(s, c, gx, gy, avoid); if (!way) return false;
-  c.by = up ? way : way.slice(0, -2); return true;
+  if (!(c.hs > 0 && c.by && c.by.length)) { const W = down(s, c, lanePath(s, c.r, c.d), c.kb, avoid); if (!W) return false; c.by = W[0].slice(0, -2); c.kb = W[1]; return true; }
+  const way = wayTo(s, c, c.by[c.by.length - 2], c.by[c.by.length - 1], avoid); if (!way) return false;
+  c.by = way; return true;
 };

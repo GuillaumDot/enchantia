@@ -6,8 +6,9 @@
 // 3 Apex (liée pour la vie : elle prend sa taille et sa force d'apex). Le lien (ext.bond) grandit en la nourrissant, en la
 // caressant, en chassant et en se battant avec elle : jamais en attendant.
 import { MATH_CAPS } from './data_world.js';
+import { lgdSheet } from './lgd_data.js';
 import { getNpc, setNpc } from './state.js';
-import { discLevel, gainXp, D } from './disciplines.js';
+import { discLevel, gainXp, D } from './disciplines.js'; import { tameKind } from './fauna.js';
 import { knackUse, KN } from './knack.js'; import { jobFx } from './knack_jobs.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, WILD = ['wolf', 'boar', 'bear', 'stag'];
@@ -22,7 +23,8 @@ export const TAME = Object.freeze({
   fox: { fr: 'Renard', food: ['meat', 'berries'], need: [2, 3, 5], lvl: [3, 12, 35], calm: 500, trick: 'track', order: 'Cherche !' }, // fauna.js : la goule ne se dompte pas
   lynx: { fr: 'Lynx', food: ['meat', 'fish'], need: [3, 5, 7], lvl: [15, 30, 55], calm: 300, trick: 'watch', order: 'Guette !' },
   chamois: { fr: 'Chamois', food: ['herb', 'hay', 'berries'], need: [3, 4, 6], lvl: [8, 20, 40], calm: 500, trick: 'watch', order: 'Guette !', crouch: true },
-  roe: { fr: 'Chevreuil', food: ['berries', 'herb', 'hay'], need: [3, 4, 6], lvl: [8, 20, 40], calm: 600, trick: 'watch', order: 'Guette !', crouch: true }
+  roe: { fr: 'Chevreuil', food: ['berries', 'herb', 'hay'], need: [3, 4, 6], lvl: [8, 20, 40], calm: 600, trick: 'watch', order: 'Guette !', crouch: true },
+  tarpan: { fr: 'Tarpan', food: ['hay', 'wheat', 'turnip', 'herb'], need: [3, 5, 8], lvl: [10, 25, 50], calm: 400, trick: 'watch', order: 'Guette !' }
 });
 export const STAGE_FR = Object.freeze(['Sauvage', 'Apprivoisée', 'Dressée', 'Apex']);
 export const BOND = Object.freeze({ feed: 8, snack: 2, pet: 3, kill: 6, hunt: 3, drill: 35, apex: 100, grow: 1.4 });
@@ -39,7 +41,7 @@ export const foodFr = (k) => FOOD_FR[k] || k;
 // { kind, T, food (met possédé ou null), need, have, lvl, skilled, stage, bond }.
 export function tameInfo(s, i, hero = s.playerIdx) {
   const n = getNpc(s, i, N), e = s.ext[i] || {}, kind = speciesOf(n, e), T = TAME[kind];
-  if (!T || !(n.bitFlags & FL.BEAST) || e.mst !== undefined) return null; // la bête d'un PNJ (npc_tame.js) n'a qu'un maître
+  if (!T || !(n.bitFlags & FL.BEAST) || e.mst !== undefined || (e.lgd && !lgdSheet(n, e).tame)) return null; // la bête d'un PNJ (npc_tame.js) n'a qu'un maître
   const inv = ext(s, hero).inv, age = Math.min(2, n.stage | 0), food = T.food.find((k) => (inv[k] | 0) > 0) || null;
   return { kind, T, food, need: T.need[age], have: e.tame | 0, lvl: T.lvl[age], skilled: discLevel(s, hero, D.TRAQUE) >= T.lvl[age], stage: e.tamed | 0, bond: e.bond | 0 };
 }
@@ -114,7 +116,7 @@ const toward = (a, b) => DIRS[((Math.round(Math.atan2(b.gridY - a.gridY, b.gridX
 export function doTrick(s, hero, i) {
   const e = ext(s, i), n = getNpc(s, i, N), T = TAME[speciesOf(n, e)], nm = tamedName(n), me = getNpc(s, hero, {});
   if (!T || (e.tamed | 0) < 2) return { ok: false, text: `${nm} ne sait pas encore faire ça.` };
-  const wild = (o, x, j) => j !== i && !!(o.bitFlags & FL.BEAST) && !x.tamed && !x.kind;
+  const wild = (o, x, j) => j !== i && !!(o.bitFlags & FL.BEAST) && !x.tamed && !tameKind(x); // ni bétail ni cheval ; la faune à fiche, si
   if (T.trick === 'track') {
     const t = nearest(s, me, (o, x, j) => wild(o, x, j) && ((o.beastVar & 3) === 3 || (o.beastVar & 3) === 1 || !!(o.bitFlags & FL.CARCASS)), 40);
     return t ? { ok: true, x: t.n.gridX, y: t.n.gridY, text: `${nm} flaire ${t.n.bitFlags & FL.CARCASS ? 'une carcasse' : 'du gibier'} ${toward(me, t.n)}, à ${t.d * 2} m.` } : { ok: true, text: `${nm} tourne en rond : rien à pister par ici.` };

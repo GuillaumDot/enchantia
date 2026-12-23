@@ -131,6 +131,8 @@ function specOf(name) {
 
 // Durée, boucle, tenue de la dernière pose, morceaux touchés, événements [t, nom] et réglages de fondu d'un clip de la bibliothèque.
 export function libInfo(name) { const S = specOf(name); return S ? { d: S.d, loop: S.loop, hold: S.hold, parts: S.parts, ev: S.ev, src: S.src } : null; }
+// Ce que le clip demande aux jambes et au bassin (rad ; un déplacement du bassin compte quatre fois) : presque rien, elles peuvent marcher pendant le geste.
+libInfo.legs = (name) => { const S = specOf(name); let a = 0; if (S) for (const [b, K] of S.tr) if (/^(Hips|UpperLeg|LowerLeg|Foot)/.test(b)) for (const [, v] of K) for (let c = 0; c < 6; c++) a = Math.max(a, Math.abs(v[c] || 0) * (c > 2 ? 4 : 1)); return a; };
 
 function bake(S, part, rest) { // un morceau -> AnimationClip (tous les os du morceau : ceux que le clip ne cite pas restent au repos)
   const n = Math.max(2, Math.ceil(S.d * FPS) + 1), times = new Float32Array(n), tracks = [], v = [0, 0, 0, 0, 0, 0];

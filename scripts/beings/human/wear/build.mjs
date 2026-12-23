@@ -11,6 +11,8 @@ import * as hard from './plate.mjs';
 import { cloak } from './cloak.mjs';
 import * as head from './head.mjs';
 import * as hair from './hair.mjs';
+import * as civil from './dress.mjs';
+import * as hats from './hats.mjs';
 
 // clé hm_* -> { make, from (fichier dont on garde le squelette), b corps, mat nom de matière, rigid, legs, carry }
 export const WEAR = {};
@@ -23,6 +25,9 @@ put('greaves', hard.greaves, { legs: true }); put('gloves', hard.gloves, { hands
 for (const k of ['hood', 'cowl']) put(k, head[k]); for (const k of ['nasal', 'kettle', 'horned', 'straw', 'cap', 'bandana', 'fur', 'circlet']) put(k, head[k], { rigid: 'Head' });
 put('skullcap', head.skullcap, { rigid: 'Head', mat: 'skullcap_iron' }); put('coif', head.coif, { from: 'hm_hood', mat: 'coif_mail' }); put('bascinet', head.bascinet, { from: 'hm_nasal', mat: 'bascinet_iron' }); put('greathelm', head.greathelm, { from: 'hm_nasal', mat: 'greathelm_iron', rigid: 'Head' });
 for (const k of ['short', 'wild', 'long', 'pony', 'bun', 'topknot']) put('hair_' + k, hair[k], k === 'long' ? {} : { rigid: 'Head' }); for (const [k, f] of [['full', 'beardFull'], ['short', 'beardShort'], ['goatee', 'goatee'], ['mustache', 'mustache']]) put('beard_' + k, hair[f], { rigid: 'Head' });
+// Habits des tailleurs (textile.js) : greffés sur le squelette d'un habit d'origine
+put('gown', civil.gown, { b: 'f', from: 'hm_robe_f', mat: 'gown' }); for (const [k, f] of [['surcot', 'robe'], ['coat', 'robe'], ['doublet', 'gambeson'], ['smock', 'tunic'], ['habit', 'robe'], ['shawl', 'hood'], ['capelet', 'hood']]) put(k, civil[k], { from: 'hm_' + f, mat: k });
+put('veil', hats.veil, { from: 'hm_hood', mat: 'veil' }); for (const [k, f] of [['biggin', 'cap'], ['chaperon', 'fur'], ['felt', 'straw'], ['tuque', 'cap']]) put(k, hats[k], { from: 'hm_' + f, mat: k, rigid: 'Head' });
 
 const kit = (b, lod) => ({ b, lod, n: (k) => (lod ? Math.max(3, Math.round(k * 0.6)) : k) });
 export function cutPiece(key, lod = 0) { const d = WEAR[key], r = d.make(kit(d.b, lod)); return { d, r, parts: merge(r.soft ? [r.soft].flat().map((s) => Object.assign(soft(s), { bone: s.bone })) : [], r.trim || []) }; }

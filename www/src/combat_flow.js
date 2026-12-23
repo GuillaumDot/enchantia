@@ -33,7 +33,7 @@ export function pickAiTarget(s, idx) {
     const o = cb.slots[i];
     if (o === idx || !alive(s, o)) continue;
     const n = getNpc(s, o, B);
-    if (!foes(s, idx, o) || stillFighting.quit(cb, o)) continue;
+    if (!foes(s, idx, o) || stillFighting.spared(cb, idx, o)) continue;
     const r = n.hp / Math.max(1, n.maxHp), d = cheb(n, me) - (cb.hitBy && cb.hitBy[idx] === o ? 2 : 0) - (s.memory.get(o) > s.tick ? 1 : 0) - (!beast && r <= 0.35 ? 1.5 : 0);
     if (d < bd) { bd = d; best = o; }
   }
@@ -144,7 +144,7 @@ export function feedCombatEvents(app, ev) {
       if (e.t === 'hit') { if (fightLate(app, e, () => { if (k === HS.crit) app.hitstop = Math.max(app.hitstop || 0, k); })) late = 1; else stop = Math.max(stop, k); }
     } else if (((e.t === 'death' && !e.late) || e.t === 'down' || e.t === 'behead') && !fightLate.at(e.idx, () => { app.hitstop = Math.max(app.hitstop || 0, HS.kill); })) stop = Math.max(stop, HS.kill);
     if (e.t === 'combat_start') fightEnd.close(app);
-    if (e.t === 'turn' || e.t === 'combat_start' || (e.t === 'combat_end' && !fightEnd(app, end))) combatBanner(app, e, end);
+    if (e.t === 'turn' || e.t === 'combat_start' || (e.t === 'nomercy' && e.d === s.playerIdx && s.combat) || (e.t === 'combat_end' && !fightEnd(app, end))) combatBanner(app, e, end);
     combatLog(app, e);
   }
   if (stop || late) for (const e of ev) if (e.t === 'hitstop') e.ms = stop ? Math.max(e.ms, stop * 1000) : 0; // main applique ensuite le hit-stop ; contact attendu : rien ne gèle au départ du coup

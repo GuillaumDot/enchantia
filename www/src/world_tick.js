@@ -17,7 +17,7 @@ import { stepCartJobs } from './cart_jobs.js';
 import { stepHeist } from './cart_heist.js';
 import { clearRigs } from './cart_clear.js';
 import { stepRiders, stepRidersDay } from './riders.js';
-import { stepMinesDay } from './mine.js';
+import { stepMinesDay } from './mine.js'; import { stepFoundDay } from './mine_found.js';
 
 const N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0), LOC = Object.fromEntries(LOCATIONS.map((l) => [l.key, l]));
 const CROPS = /^(drought|blight|locusts|hailstorm|frost)$/, LARDER = /^(rats|theft|smuggling)$/;
@@ -71,7 +71,7 @@ export function stepWorld(s, clk) {
   if (done) { W.h = h; stepFireHour(s); bells(s, hour); note(s); if (hour === 20) stepEconomyEvening(s); }
   if (W.d !== s.day) {
     for (const e of s.events) if (e.t === 'crisis' && e.tick === s.tick) crisisHit(s, e);
-    for (let n = Math.min(3, s.day - W.d); n > 0; n--) { stepClimateDay(s); stepEconomyDay(s); stepMinesDay(s); stepCartsDay(s); stepRidersDay(s); stepEntropyDay(s); stepFire.day(s); }
+    for (let n = Math.min(3, s.day - W.d); n > 0; n--) { stepClimateDay(s); stepEconomyDay(s); stepMinesDay(s); stepFoundDay(s); stepCartsDay(s); stepRidersDay(s); stepEntropyDay(s); stepFire.day(s); }
     W.d = s.day;
   }
   return done;

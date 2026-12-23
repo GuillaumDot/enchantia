@@ -16,7 +16,7 @@ const over = (x, y) => { if (!wetAt(x, y)) return false; if (put.bed && put.bed(
 const QUAY = Object.freeze({ id: -1, quay: 1, cells: [], type: -1 }); // place ou porte sur l'eau : quai plein
 let LIST = null, RD = null, next = 0;
 const roadAt = (x, y) => { // la route entre deux bourgs qui passe à une case d'ici, ou null
-  if (!RD) { RD = new Map(); for (const r of ROADS) for (let i = 0; i < r.cells.length; i += 2) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) RD.set(K(r.cells[i] + k, r.cells[i + 1] + j), r); }
+  if (!RD) { RD = new Map(); for (const r of ROADS) if (!r.way) for (let i = 0; i < r.cells.length; i += 2) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) RD.set(K(r.cells[i] + k, r.cells[i + 1] + j), r); }
   return RD.get(K(x, y)) || null;
 };
 

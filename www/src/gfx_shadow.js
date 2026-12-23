@@ -10,7 +10,7 @@ import * as THREE from '../vendor/three.module.min.js';
 
 export const SHADOW_ONLY = 1 << 7; // calque des formes fondues
 const KINDS = new Map(), NONE = { get: () => null, set() {}, configurable: true };
-const THIN = /^hm_(bascinet|beard_\w+|cap|circlet|coif|fur|gloves|greaves|hair_bun|hair_short|pauldrons_\w+|skullcap|vest)$/;
+const THIN = /^hm_(bascinet|beard_\w+|cap|circlet|coif|fur|gloves|greaves|hair_bun|hair_short|pauldrons_\w+|skullcap|vest|biggin|tuque|doublet)$/;
 export const thinPiece = (key) => THIN.test(key);
 
 const cut = (m) => m.alphaTest > 0 || m.displacementMap; // découpé ou déplacé : three garde son propre chemin (une copie par matériau)

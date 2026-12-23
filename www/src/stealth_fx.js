@@ -8,6 +8,7 @@ import { plateOf } from './ui_plate.js';
 import { ACT_FR } from './stakeout.js';
 import { heroSees } from './stealth.js';
 import { playAt } from './audio.js';
+import { feedSneakFx } from './sneak_fx.js';
 
 const N = {}, CELL = 2;
 const SAY = { spied: ['Qu\'est-ce que tu me veux, toi ?', 'Tu me suis depuis tout à l\'heure…', 'Je t\'ai vu. Passe ton chemin.', 'Toi, là ! Montre-toi !'],
@@ -27,7 +28,7 @@ const hh = (h) => `${h} h`;
 
 export function feedStealthFx(app, ev) {
   const s = app.state; if (!s || !app.ctx || typeof document === 'undefined') return;
-  const H = s.playerIdx, now = performance.now();
+  const H = s.playerIdx, now = performance.now(); feedSneakFx(app, ev); // vols, cachettes, lumières portées (sneak_fx.js)
   for (const e of ev) {
     if (e.t === 'learned' && now - (app.sfL | 0) > 15000) { app.sfL = now; toast(app, `Noté : ${who(s, e.idx)}, vers ${hh(e.h)}, ${ACT_FR[e.c] || 'chez lui'}.`); }
     else if (e.t === 'spied') say(app, s, e.idx, SAY.spied, true);

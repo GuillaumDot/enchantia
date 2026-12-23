@@ -50,7 +50,7 @@ const BEFORE_OK = { smith: 'smith miner lumber deserter orphan', farmer: 'serf s
   priest: 'novice pilgrim herbalist bastard orphan', scholar: 'novice bastard herbalist pilgrim', beggar: 'serf deserter sailor peddler miner orphan jester',
   outlaw: 'deserter serf poacher orphan miner sailor', wanderer: 'pilgrim peddler sailor jester shepherd lumber herbalist fisher' };
 const OUT = new Set(['bandit', 'raider_bow', 'cultist', 'warlord']);
-const STAY = { farmer: 75, smith: 50, guard: 35, merchant: 30, priest: 25, scholar: 10, hunter: 50, scout: 30, beggar: 40, child: 100, wanderer: 20, outlaw: 0 };
+const STAY = { city: 35, town: 50, village: 68, hamlet: 75 }; // sur cent, combien sont nés là : la ville attire, on quitte peu le hameau (jamais selon le métier : un paysan ruiné ne change pas de pays natal)
 // Pourquoi l'on est venu ici quand on n'y est pas né.
 const CAME = { smith: ['master', 'ore'], farmer: ['land', 'wed'], merchant: ['trade', 'trade'], guard: ['enlist', 'enlist'], hunter: ['game', 'game'], scout: ['enlist', 'game'],
   priest: ['sent', 'sent'], scholar: ['ruins', 'ruins'], beggar: ['ruined', 'ruined'], wanderer: ['road', 'trade'], outlaw: ['outlaw', 'outlaw'] };
@@ -83,13 +83,15 @@ export function storyOf(s, i) {
   const got = C.m.get(n.entityId); if (got) return got;
   const e = s.ext[i] || {}, role = npcRole(n, e), F = familyOf(role), h = (k) => hash2D(n.entityId | 0, k, s.seed | 0) >>> 0;
   const child = role === 'child', age = e.age || (child ? 9 : 25 + h(1) % 25), home = e.town !== undefined ? e.town : -1;
-  const kinHere = e.parents || (e.spouse !== undefined && !e.sex) || e.children; // une famille qui tient la maison : on y est souvent né
-  const stayP = Math.min(100, (STAY[F] ?? 30) + (kinHere && !child ? 15 : 0));
-  let born = home, came = 0, why = '';
-  if (home < 0 || h(2) % 100 >= stayP) {
-    const o = TOWNS.filter((t) => t.id !== home); born = h(3) % 5 === 0 ? -2 : o[h(4) % o.length].id;
+  // Le pays natal ne se lit que dans ce qui ne change pas : son premier bourg (e.nat, posé par qui le fait déménager ; e.was : sa vie d'avant la bande), ses parents. Ni mariage ni enfants : l'histoire se recalcule à chaque reprise.
+  const nat = e.nat ?? (e.was ? e.was[0] : e.town) ?? -1, here = STAY[(TOWNS.find((t) => t.id === nat) || {}).kind] || 40, rooted = child || e.parents || e.kin != null || e.born != null; // enfant du bourg : il y est né
+  let born = nat, came = 0, why = '';
+  if (nat >= 0 && nat !== home && (rooted || h(2) % 100 < here)) { came = Math.max(1, Math.min(age - 14, 1)); why = 'road'; } // né dans un bourg, il vit dans un autre
+  else if (nat < 0 || (!rooted && h(2) % 100 >= here)) {
+    const o = TOWNS.filter((t) => t.id !== nat); born = h(3) % 5 === 0 ? -2 : o[h(4) % o.length].id;
     came = Math.max(1, Math.min(age - 14, 1 + h(5) % Math.max(1, age - 15)));
     why = e.spouse !== undefined && e.sex && F === 'farmer' ? 'wed' : CAME[F] ? CAME[F][h(6) & 1] : 'road';
+    if (born >= 0 && born === home) { came = 0; why = ''; } // revenu vivre où il est né
   }
   const ok = (BEFORE_OK[F] || BEFORE_OK.wanderer).split(' '), tOri = traitsOf(s, i).origin.k;
   const before = child ? '' : ok.includes(tOri) ? tOri : ok[h(7) % ok.length];

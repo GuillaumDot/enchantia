@@ -3,6 +3,8 @@
 const Z = (p, n, f = (i) => i) => Array.from({ length: n }, (_, i) => `Z:${p}${f(i + 1)}`);
 const pad2 = (i) => String(i).padStart(2, '0');
 
+import { voiceWho } from './voice_plan.mjs';
+
 export const PLAN = [
   // Pas : 0 A.D. (pas isolés enregistrés)
   ['step_grass', Z('actor/singlesteps/fs_grass', 4), { db: -26 }],
@@ -83,16 +85,6 @@ export const PLAN = [
   ['fol_snort', ['Z:actor/fauna/animal/horse_11', 'Z:actor/fauna/animal/horse_11@0.88', 'Z:actor/fauna/animal/horse_11@1.15'], { db: -22 }],
   ['fol_whinny', ['Z:actor/fauna/animal/horse_attack1', 'Z:actor/fauna/animal/horse_attack3'], { db: -19 }],
   ['fol_magic', ['F:soundfx/powers/heal#0-1.4', 'F:soundfx/powers/heal@1.12#0-1.3'], { db: -22, tail: 0.4 }],
-  // Bêtes : 0 A.D. (bétail, chevaux, chien), Flare (wyverne), Luanti (corbeau)
-  ['syn_cow', ['Z:actor/fauna/animal/cattle_01', 'Z:actor/fauna/animal/cattle_02', 'Z:actor/fauna/animal/cattle_04', 'Z:actor/fauna/animal/cattle_06'], { db: -19 }],
-  ['syn_sheep', ['Z:actor/fauna/animal/sheep_10', 'Z:actor/fauna/animal/sheep_11'], { db: -20 }],
-  ['syn_goat', ['Z:actor/fauna/death/goat_11', 'Z:actor/fauna/death/goat_12', 'Z:actor/fauna/death/goat_13'], { db: -20 }],
-  ['syn_pig', ['Z:actor/fauna/animal/pig_10', 'Z:actor/fauna/animal/pig_12', 'Z:actor/fauna/animal/pig_squeal_move'], { db: -20 }],
-  ['syn_chicken', Z('actor/fauna/animal/chicken_', 4, (i) => 9 + i), { db: -21 }],
-  ['beast_horse', ['Z:actor/fauna/animal/horse_idle1', 'Z:actor/fauna/animal/horse_idle2', 'Z:actor/fauna/animal/horse_idle3', 'Z:actor/fauna/animal/horse_select2'], { db: -19.6 }],
-  ['beast_hound', ['Z:voice/global/civ_dog_bark', 'Z:voice/global/civ_dog_bark@0.92', 'Z:voice/global/civ_dog_bark@1.08', 'Z:voice/global/civ_dog_bark@0.85'], { db: -18 }],
-  ['beast_wyrm', ['F:soundfx/enemies/wyvern_ment', 'F:soundfx/enemies/wyvern_phys', 'F:soundfx/enemies/wyvern_hit', 'F:soundfx/enemies/wyvern_die'], { db: -17 }],
-  ['beast_crow', ['M:craw', 'M:craw@0.94', 'M:craw@1.07', 'M:craw@0.88'], { db: -19 }],
   // Ambiance : 0 A.D. (temps, eau, jour tempéré), Luanti (nuit)
   ['amb_birds_day', ['Z:ambient/dayscape/day_temperate_12'], { loop: true, db: -24 }],
   ['amb_crickets_night', ['M:cricket'], { loop: true, db: -23, cf: 0.8 }],
@@ -100,8 +92,6 @@ export const PLAN = [
   ['amb_wind_loop', ['Z:ambient/weather/wind_11#30-62'], { loop: true, db: -23 }],
   ['amb_river', ['Z:ambient/water/river_slow_21'], { loop: true, db: -22 }],
   ['amb_thunder', ['Z:ambient/weather/thunder_10', 'Z:ambient/weather/thunder_11', 'Z:ambient/weather/thunder_10@0.9', 'Z:ambient/weather/thunder_11@0.86'], { db: -17, tail: 1.5 }],
-  ['amb_owl', ['M:hornedowl', 'M:hornedowl@0.94', 'M:hornedowl@1.05', 'M:hornedowl@0.9'], { db: -18 }],
-  ['amb_wolf_howl', ['M:wolves', 'M:wolves@0.94', 'M:wolves@1.05', 'M:coyote@0.8'], { db: -17, tail: 0.6 }],
   // Nature au détail (audio_nature.js joue nat_<clé>, sinon sa synthèse)
   ['nat_blackbird', ['M:bird1#0-3.6', 'M:bird1#3.6-7.4', 'M:bird1#7.4-11'], { db: -22, tail: 0.3 }],
   ['nat_chaffinch', ['M:robin#0-2.5', 'M:robin#2.3-4.8'], { db: -22, tail: 0.3 }],
@@ -124,14 +114,6 @@ export const PLAN = [
   ['mus_lose', ['Z:music/Dried_Tears#0-10'], { stereo: true, db: -18, kbps: 80, tail: 3 }]
 ];
 
-// Voix : répliques courtes de 0 A.D. (grec, latin, perse, méroïtique) devenues des mimiques dans une langue qu'on ne comprend pas.
-const V = { greet: ['hello', 'my_lord'], ask: ['what_is_it'], yes: ['yes', 'Asyouwish', 'by_your_order', 'ready', 'I_will_go'], alarm: ['attack', 'to_war', 'go_out_against'],
-  halt: ['garrison', 'orders'], call: ['gather_together', 'forward', 'march', 'gather'], fear: ['retreat'], chat: ['walk', 'build', 'repair', 'work_land', 'herd', 'fish', 'heal', 'hunt', 'wood', 'mine', 'Imcoming'] };
-export const VOICE_BANK = V;
-// Cris sans paroles enregistrés (Flare, remaxim) : douleur et effort, [homme, femme] ; la hauteur suit ensuite la voix de l'être.
-export const VOICE_EXTRA = { ouch: [['F:soundfx/male_hit', 'F:soundfx/male_hit@0.93'], ['F:soundfx/female_hit', 'F:soundfx/female_hit@1.06']],
-  grunt: [['F:soundfx/male_hit@0.82'], ['F:soundfx/female_hit@0.86']] };
-
 const LIC = {
   K: 'Kenney, RPG Audio — CC0 1.0 (https://kenney.nl)', I: 'Kenney, Impact Sounds — CC0 1.0 (https://kenney.nl)',
   Z: '0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/)'
@@ -144,7 +126,7 @@ const FC = [[/music\/(battle|boss)_theme/, 'remaxim (OpenGameArt) — CC-BY-SA 3
 const MC = { cricket: 'Mike Koenig (soundbible.com) — CC-BY 3.0', hornedowl: 'Mike Koenig (soundbible.com) — CC-BY 3.0', wolves: 'U.S. Fish and Wildlife Service — domaine public',
   coyote: 'rogerforeman (freesound.org) — CC-BY 3.0', bird1: 'HerbertBoland (freesound.org) — CC-BY 3.0', robin: 'reinsamba (freesound.org) — CC-BY 3.0',
   cardinal: 'PsychoBird (soundbible.com) — CC-BY 3.0', bluejay: 'UncleSigmund (freesound.org) — CC0', craw: 'inchadney (freesound.org) — CC-BY 3.0', big_splash: 'qubodup (freesound.org) — CC0' };
-const who = (spec) => { const [k, rest] = [spec[0], spec.slice(2).split(/[@#]/)[0]];
+const who = (spec) => { const v = voiceWho(spec); if (v) return v; const [k, rest] = [spec[0], spec.slice(2).split(/[@#]/)[0]]; // voix et cris : tools/voice_plan.mjs
   if (k === 'F') { for (const [re, c] of FC) if (re.test(rest)) return `Flare (flareteam/flare-game), ${c}`; return 'Flare (flareteam/flare-game) — CC-BY-SA 3.0'; }
   if (k === 'G') { const mod = rest.split('/')[0]; return `Minetest Game (luanti-org/minetest_game), mod ${mod} — CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier : auteurs dans mods/${mod}/license.txt`; }
   if (k === 'M') return `${MC[rest] || '?'}, via le mod Luanti « ambience » (TenPlus1)`;
@@ -152,10 +134,10 @@ const who = (spec) => { const [k, rest] = [spec[0], spec.slice(2).split(/[@#]/)[
 
 export function CREDIT(plan) {
   const L = ['# Crédits des sons et musiques', '', 'Vrais enregistrements libres, coupés, remis à niveau et convertis en MP3 par `tools/audio_import.mjs` (table `tools/audio_plan.mjs`).',
-    'Les fichiers tirés d\'œuvres CC-BY-SA 3.0 (0 A.D., Flare) restent sous CC-BY-SA 3.0, modifiés compris. Les autres sons de `www/audio` (Grok, Blocs 1-5) et la synthèse Web Audio sont à nous.', '',
+    'Les fichiers tirés d\'œuvres CC-BY-SA 3.0 (0 A.D., Flare) restent sous CC-BY-SA 3.0, modifiés compris ; de même ceux sous CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/) et CC-BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/) gardent leur licence. Les autres sons de `www/audio` (Grok, Blocs 1-5) et la synthèse Web Audio sont à nous.', '',
     'Sources (clones publics, `git clone --depth 1` ; 0 A.D. et Flare en `--filter=blob:none` + sparse-checkout des dossiers audio) : github.com/Boyquotes/kenney-rpg-audio-for-godot (Kenney RPG Audio), github.com/mge372585-png/kenney-audio-packs (Kenney Impact Sounds), github.com/0ad/0ad, github.com/flareteam/flare-game (crédits par fichier : wiki Credits), github.com/minetest-mirrors/ambience (sounds/license.txt), github.com/luanti-org/minetest_game (mods/*/sounds, licences par mod).', '',
+    'Voix des habitants et cris des bêtes (table `tools/voice_plan.json` ; fichiers à tirer de chaque dépôt : `node tools/voice_plan.mjs --fetch`) : ' + voiceWho.repos() + '. Chaque ligne donne le dépôt, le fichier, la coupe (« #début-fin » en secondes, « @vitesse ») et la page d\'origine. ESC-50 : seuls les extraits dont l\'original est sous CC0, ou qui font partie d\'ESC-10 (CC-BY), sont repris.', '',
     '| Fichiers | Source | Auteur et licence |', '|---|---|---|'];
-  for (const [key, specs, o = {}] of plan) specs.forEach((s, i) => L.push(`| ${o.loop ? key : `${key}_${i + 1}`}.mp3 | ${s.slice(2)} | ${who(s)} |`));
-  L.push('', '## Voix des habitants (`www/audio/vo_*.mp3`)', '', `0 A.D., © Wildfire Games — CC-BY-SA 3.0 : répliques civiles grecques, latines, perses et méroïtiques (voice/*/civ), rangées par mimique : ${Object.entries(V).map(([k, v]) => `${k} ← ${v.join(', ')}`).join(' ; ')}.`, '');
+  for (const [key, specs, o = {}] of plan) specs.forEach((s, i) => L.push(`| ${o.loop ? key : `${key}_${i + 1}`}.mp3 | ${voiceWho.src(s) || s.slice(s.indexOf(':') + 1)} | ${who(s)} |`));
   return L.join('\n');
 }

@@ -8,6 +8,7 @@ import { sendOn, nearKind } from './mate_go.js';
 import { ruinsNear } from './ruin_past.js';
 import { SETTLEMENTS } from './settlement.js';
 import { emit } from './mate_ask.js';
+import { faunaOf } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, P = {};
 const DIRS = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest', 'au nord', 'au nord-est'];
@@ -17,14 +18,14 @@ export const dirFr = (ax, ay, bx, by) => DIRS[((Math.round(Math.atan2(by - ay, b
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y));
 const mark = (s, x, y, name) => { s.settings = s.settings || {}; const w = s.settings.wp; if (!w || /^(Piste|Danger|Eau|Lieu)$/.test(w.name)) s.settings.wp = { x: x | 0, y: y | 0, name }; };
 
-const PREY = new Set(['fox', 'chamois', 'horse', 'cow', 'pig', 'sheep', 'goat', 'hen', 'chicken', 'ox', 'dog', 'donkey', 'mule']); // bêtes qui ne menacent personne
+const PREY = new Set(['horse', 'cow', 'pig', 'sheep', 'goat', 'hen', 'chicken', 'ox', 'dog', 'donkey', 'mule']); // bêtes qui ne menacent personne
 // L'hostile le plus proche de from à R cases (une bande, un rôdeur armé, une bête qui chasse) : { x, y, kind: 'band'|'beast', n, d } ou null.
 export function threatNear(s, from, R = SCOUT.far) {
   const p = getNpc(s, from, P); let best = null, bd = R + 1, n = 0;
   for (let j = 0; j < s.npcCount; j++) {
     const o = getNpc(s, j, O), x = s.ext[j] || {}; if (!(o.bitFlags & FL.ALIVE) || j === from || x.follow || x.tamed) continue;
     const band = o.faction === 2 || !!(o.bitFlags & FL.HOSTILE && !(o.bitFlags & FL.BEAST)), v = o.beastVar & 3;
-    const beast = !!(o.bitFlags & FL.BEAST) && (x.boss || (x.kind ? !PREY.has(x.kind) : v === 0 || v === 2));
+    const beast = !!(o.bitFlags & FL.BEAST) && (x.boss || (faunaOf(x) ? !!faunaOf(x).pred : x.kind ? !PREY.has(x.kind) : v === 0 || v === 2));
     if (!band && !beast) continue;
     const d = cheb(o, p.gridX, p.gridY); if (d > R) continue;
     if (best && Math.abs(o.gridX - best.x) <= 6 && Math.abs(o.gridY - best.y) <= 6) n++;

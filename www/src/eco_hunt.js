@@ -28,7 +28,8 @@ export function strike(s, a, d, dmg) {
 }
 
 function stepToward(s, i, n, x, y) { // un pas vers (x, y), en glissant le long des obstacles
-  const dx = Math.sign(x - n.gridX), dy = Math.sign(y - n.gridY);
+  const dx = Math.sign(x - n.gridX), dy = Math.sign(y - n.gridY); if (s.up && s.up.vt && s.up.vt[i] > s.tick) return false;
+  if (s.hop && !(n.bitFlags & FL.BEAST) && s.blocked && s.blocked(n.gridX + dx, n.gridY + dy) && s.hop(i, n, x - n.gridX, y - n.gridY)) return true; // un chasseur saute la barrière (vault.js)
   const tries = dx && dy ? [[dx, dy], [dx, 0], [0, dy]] : dx ? [[dx, 0], [dx, 1], [dx, -1]] : [[0, dy], [1, dy], [-1, dy]];
   const H = s.hug || (s.hug = {}), on = H[i] && H[i].t > s.tick ? H[i] : null; // on longe déjà un obstacle : pas de retour en arrière
   for (let k = 0; k < 3; k++) { // le pas droit vers la cible est toujours permis (et met fin au contournement) ; les glissades ne reviennent pas en arrière
@@ -46,6 +47,7 @@ function stepToward(s, i, n, x, y) { // un pas vers (x, y), en glissant le long 
 strike.toward = stepToward;
 
 function flee(s, eco, i, n, x, y, lag = 0) { // lag : elle part quelques pas de simulation après sa voisine (w)
+  const le = s.ext[i]; if (le && le.lgd && beastTemper(s, i, n) === 2) return; // le vieux meneur couvre la fuite des siens (lgd_data.js)
   const o = eco[i];
   if (o && o.st === 'flee') { o.x = x; o.y = y; o.t = s.tick + HUNT.calmT; return; }
   eco[i] = { st: 'flee', x, y, t: s.tick + HUNT.calmT, w: s.tick + lag };

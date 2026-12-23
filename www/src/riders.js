@@ -11,6 +11,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { worldOf } from './climate.js';
 import { townOf } from './economy.js';
 import { PATHS, NODE, roadLen, roadName, hopToward } from './cart_road.js';
+import { lanePath } from './cart_lane.js';
 import { horseFor, buyHorse, spawnHorse } from './cart_make.js';
 import { occupantAt, nudge } from './collide.js';
 
@@ -72,7 +73,7 @@ function clear(s, x, y, i, h, side) { // case libre pour ce cavalier : ni attela
   const o = occupantAt(s, x, y, i); return o < 0 || o === h;
 }
 function place(s, i, e) { // cavalier et cheval sur la case de route où il en est, ou sur le bas-côté où il double (e.rs)
-  const [r, , k] = e.ride, x = e.rs ? e.rs[0] : PATHS[r][k * 2], y = e.rs ? e.rs[1] : PATHS[r][k * 2 + 1];
+  const [r, d, k] = e.ride, L = lanePath(s, r, d), x = e.rs ? e.rs[0] : L[k * 2], y = e.rs ? e.rs[1] : L[k * 2 + 1];
   setNpc(s, i, { gridX: x, gridY: y }); e.home = [x, y];
   const h = mountOk(s, i, e); if (h >= 0) { setNpc(s, h, { gridX: x, gridY: y }); s.ext[h].home = [x, y]; }
 }
@@ -86,7 +87,7 @@ function berth(s, i, e, h) { // au bout de la route, il attend à côté de la b
 function step(s, i, e, h) { // une case ; true s'il est arrivé (au bourg visé, ou rentré) ; null : barré, il retient sa bête
   const R = e.ride; let [r, d, k] = R;
   if (k !== (d > 0 ? roadLen(r) - 1 : 0)) { // un attelage, un passant devant : il double par le bas-côté, jamais à travers
-    const P = PATHS[r], q = (k + d) * 2, tx = P[q], ty = P[q + 1], cx = e.rs ? e.rs[0] : P[k * 2], cy = e.rs ? e.rs[1] : P[k * 2 + 1];
+    const P = lanePath(s, r, d), q = (k + d) * 2, tx = P[q], ty = P[q + 1], cx = e.rs ? e.rs[0] : P[k * 2], cy = e.rs ? e.rs[1] : P[k * 2 + 1];
     const go = () => cheb(cx, cy, tx, ty) <= 1 && clear(s, tx, ty, i, h);
     if (go() || (cheb(cx, cy, tx, ty) <= 1 && !(s.wt && s.wt.cartAt && s.wt.cartAt.get(tx * 4096 + ty)) && (place(s, i, e), nudge(s, tx, ty, i)) && go())) { R[2] = k + d; R.length = 5; delete e.rs; return false; } // un passant devant : il se range
     if (e.rs && clear(s, P[k * 2], P[k * 2 + 1], i, h)) { delete e.rs; return false; } // rangé à l'écart : il revient d'abord sur la route

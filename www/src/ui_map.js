@@ -1,6 +1,7 @@
 // www/src/ui_map.js — Carte du monde : terrain révélé (cache incrémental), brouillard doux, lieux découverts, repères, objectif suivi.
 // Gestes : glisser = déplacer, pincer / molette = zoom, toucher = sélectionner (zone de 26 px, adaptée au doigt).
-import { getNpc } from './state.js';
+import { drawWays } from './way_map.js'; import { getNpc } from './state.js';
+import { surfX } from './under.js';
 import { getCell, createChunkCache } from './grid.js';
 import { revealFog, addMapPin } from './explore.js';
 import { knownPlaces, getWaypoint, setWaypoint, cellColor, fmtDist, camBearing, PIN_KINDS } from './map_data.js';
@@ -21,7 +22,7 @@ function syncCache(s) {
     C.seed = s.seed; C.drawn.fill(0); C.todo.clear(); C.fogKey = -1;
   }
   if (!C.grid || C.grid.seed !== s.grid.seed >>> 0) C.grid = createChunkCache(s.grid.seed, 256); // cache à part : ne vide pas celui du rendu 3D
-  C.grid.edits = s.grid.edits; C.grid.winter = s.grid.winter;
+  C.grid.edits = s.grid.edits; C.grid.winter = s.grid.winter; C.grid.ways = s.grid.ways;
   let changed = false;
   for (let i = 0; i < s.fog.length; i++) {
     const nw = s.fog[i] & ~C.drawn[i]; if (!nw) continue;
@@ -58,7 +59,7 @@ function fogLayer(s) { // 128 x 128, étiré avec lissage : bords de brouillard 
 
 // --- Dessin
 function draw(m) {
-  const { cv, g, s } = m, dpr = m.dpr, w = cv.width / dpr, hh = cv.height / dpr, p = getNpc(s, s.playerIdx), z = V.z;
+  const { cv, g, s } = m, dpr = m.dpr, w = cv.width / dpr, hh = cv.height / dpr, p = surfX.of(getNpc(s, s.playerIdx)), z = V.z;
   const sx = (x) => (x - V.cx) * z + w / 2, sy = (y) => (y - V.cy) * z + hh / 2;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = `rgb(${PAPER})`; g.fillRect(0, 0, w, hh);
@@ -69,6 +70,7 @@ function draw(m) {
   const line = (pts) => { g.beginPath(); let on = false; for (const [x, y] of pts) { if (!revealFog.isRevealed(s, Math.round(x), Math.round(y))) { on = false; continue; } if (on) g.lineTo(sx(x + 0.5), sy(y + 0.5)); else g.moveTo(sx(x + 0.5), sy(y + 0.5)); on = true; } g.stroke(); };
   g.setLineDash([]); g.lineCap = g.lineJoin = 'round'; // routes entre les lieux (tronçons découverts) : bordure sombre + chaussée claire
   for (const pass of [0, 1]) for (const r of ROADS) { const w = Math.max(r.wide ? 2.4 : 1.8, z * (r.wide ? 1.5 : 1.1)); g.strokeStyle = pass ? 'rgba(214,180,128,.95)' : 'rgba(70,44,20,.85)'; g.lineWidth = pass ? w : w + 2.4; line(r.pts); }
+  drawWays(s, g, z, line); // routes, sentiers et parvis construits (way_map.js)
   g.setLineDash([4, 3]); g.strokeStyle = 'rgba(96,62,30,.85)'; g.lineWidth = Math.max(1.2, z * 0.7); // sentiers vers les lieux de regroupement
   for (const t of SITES) if (t.path) { const pts = []; for (let i = 0; i < t.path.length; i += 2) pts.push([t.path[i], t.path[i + 1]]); line(pts); }
   g.setLineDash([]);
@@ -81,6 +83,7 @@ function draw(m) {
   for (const q of m.places) {
     if (q.minor && z < 1.6) continue;
     const x = sx(q.x + 0.5), y = sy(q.y + 0.5), sel = m.sel && m.sel.x === q.x && m.sel.y === q.y, r = q.minor ? 9 : 12;
+    if (q.ring) { g.beginPath(); g.arc(x, y, q.ring * z, 0, 7); g.fillStyle = 'rgba(138,28,16,.12)'; g.fill(); g.setLineDash([5, 4]); g.strokeStyle = 'rgba(138,28,16,.75)'; g.lineWidth = 2; g.stroke(); g.setLineDash([]); } // la zone d'une traque (lgd_trail.js)
     if (x < -40 || y < -40 || x > w + 40 || y > hh + 40) continue;
     g.fillStyle = sel ? '#f3dfa8' : q.kind === 'pin' ? '#e8d6b0' : '#2a1d12'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     g.lineWidth = sel ? 3 : 1.5; g.strokeStyle = sel ? '#8a1c10' : '#c9a45c'; g.stroke();
@@ -152,7 +155,7 @@ function tap(m, cx, cy, c) { // le lieu le plus proche du doigt (rayon 26 px), s
 
 // --- Panneau d'information + actions sur la sélection
 function panel(m) {
-  const box = m.info, s = m.s, p = getNpc(s, s.playerIdx), sel = m.sel, wp = getWaypoint(s);
+  const box = m.info, s = m.s, p = surfX.of(getNpc(s, s.playerIdx)), sel = m.sel, wp = getWaypoint(s);
   box.replaceChildren(); box.classList.toggle('idle', !sel); // rien de choisi : une ligne discrète, la carte prend la place
   if (!sel) { h('p', 'muted', box, 'Touchez un lieu ou un point de la carte.'); return; }
   h('b', '', box, `${sel.icon ? sel.icon + ' ' : ''}${sel.name}`);
@@ -165,7 +168,7 @@ function panel(m) {
 
 export function renderWorldMap(el, s, app) {
   el.replaceChildren(); el.classList.add('map-body');
-  const p = getNpc(s, s.playerIdx), wrap = h('div', 'map-wrap', el), cv = h('canvas', 'map-cv', wrap), info = h('div', 'map-info', el);
+  const p = surfX.of(getNpc(s, s.playerIdx)), wrap = h('div', 'map-wrap', el), cv = h('canvas', 'map-cv', wrap), info = h('div', 'map-info', el);
   const m = { cv, g: cv.getContext('2d'), s, info, sel: null, dirty: true, dpr: Math.min(2, window.devicePixelRatio || 1) };
   V.cx = p.gridX; V.cy = p.gridY; // toujours rouvrir centré sur le héros
   V.bearing = app && app.ctx ? camBearing(app.ctx.rotA) : 0;

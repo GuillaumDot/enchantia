@@ -58,23 +58,25 @@ function famine(s, I, R, g, r, sp) { // deux jours de faim : un autre gîte, s'i
   return false;
 }
 
-function foxDay(s, I, R, g, r, winter) {
-  if (famine(s, I, R, g, r, 'fox')) return;
+function foxDay(s, I, R, g, r, winter) { // renards, rats géants : la famille qui vit de sa lisière ou de son trou
+  const sp = g.sp, F0 = FAUNA[sp];
+  if (famine(s, I, R, g, r, sp)) return;
   if (g.n === 1 && !g.near) { // seul : il rejoint le renard seul le plus proche, ou une compagne vient au printemps
     let o = null, bd = FFATE.lone;
-    for (const q of I.G.values()) { if (q === g || q.sp !== 'fox' || q.n !== 1 || q.near || !R[q.id]) continue; const d = Math.hypot(q.x - g.x, q.y - g.y); if (d < bd) { bd = d; o = q; } }
+    for (const q of I.G.values()) { if (q === g || q.sp !== sp || q.n !== 1 || q.near || !R[q.id]) continue; const d = Math.hypot(q.x - g.x, q.y - g.y); if (d < bd) { bd = d; o = q; } }
     if (o && relocate(s, g.ids, o.x, o.y)) { Object.assign(s.ext[g.ids[0]], { grp: o.id, den: [o.x, o.y], home: [o.x, o.y], lead: o.lead }); note(s, 'merge', g.id, { to: o.id }); return; }
-    if (!winter && !roll(s, g.id, 1, FFATE.mate)) { const i = bring(s, g.x, g.y, faunaNpc('fox'), { kind: 'fox', den: [g.x, g.y], home: [g.x, g.y], grp: g.id, lead: g.lead }); if (i >= 0) { g.ids.push(i); g.n++; g.ad++; note(s, 'come', g.id, { sp: 'fox', n: 1 }); } }
+    if (!winter && !roll(s, g.id, 1, FFATE.mate)) { const i = bring(s, g.x, g.y, faunaNpc(sp), { kind: sp, den: [g.x, g.y], home: [g.x, g.y], grp: g.id, lead: g.lead }); if (i >= 0) { g.ids.push(i); g.n++; g.ad++; note(s, 'come', g.id, { sp, n: 1 }); } }
     return;
   }
-  if (g.n > 2 && !g.near && leave(s, I, R, g, 'fox')) return;
-  if (!floraSeason(s) && g.ad >= 2 && g.hun < FFATE.full && g.n < FAUNA.fox.room && !roll(s, g.id, 2, FAUNA.fox.birth)) litter(s, g, 'fox', Math.min(FAUNA.fox.room - g.n, FAUNA.fox.litter[0] + roll(s, g.id, 3, 2))); // une portée au printemps
+  if (g.n > (sp === 'fox' ? 2 : F0.room - 1) && !g.near && leave(s, I, R, g, sp)) return;
+  if (!floraSeason(s) && g.ad >= 2 && g.hun < FFATE.full && g.n < F0.room && !roll(s, g.id, 2, F0.birth)) litter(s, g, sp, Math.min(F0.room - g.n, F0.litter[0] + roll(s, g.id, 3, 2))); // une portée au printemps
 }
 
-function lynxDay(s, I, R, g, r, winter) {
-  if (famine(s, I, R, g, r, 'lynx')) return;
-  if (g.n > 1 && !g.near && leave(s, I, R, g, 'lynx')) return;
-  if (!floraSeason(s) && g.n === 1 && g.hun < FFATE.full && !roll(s, g.id, 4, FAUNA.lynx.birth)) litter(s, g, 'lynx', 1 + roll(s, g.id, 5, 2)); // au printemps
+function lynxDay(s, I, R, g, r, winter) { // lynx, basilic, troll : le solitaire et son petit
+  const sp = g.sp, F0 = FAUNA[sp];
+  if (famine(s, I, R, g, r, sp)) return;
+  if (g.n > 1 && !g.near && leave(s, I, R, g, sp)) return;
+  if (!floraSeason(s) && g.n === 1 && g.hun < FFATE.full && !roll(s, g.id, 4, F0.birth)) litter(s, g, sp, F0.litter[0] + roll(s, g.id, 5, F0.litter[1] - F0.litter[0] + 1)); // au printemps
 }
 
 function ghoulDay(s, I, R, g, r) { // un nid repu qui a encore des tombes à ronger grossit ; affamé, il dépérit (life.js à 240)

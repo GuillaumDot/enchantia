@@ -54,19 +54,21 @@ function settle(s, i, n, r, x, y, busy) {
 }
 
 // Un pas vers la cible de routine r.tx/r.ty. Retourne true si le PNJ a bougé.
-export function stepPath(s, i, n, r, p) {
+export function stepPath(s, i, n, r, p, run = false) {
   if (n.gridX === r.tx && n.gridY === r.ty) { r.stuck = 0; r.path = null; return false; }
-  if (s.up && s.up.on[i]) return false; // sur une paroi (climb.js) : la grimpe le porte, pas la routine
+  if (s.up && (s.up.on[i] || (s.up.vt && s.up.vt[i] > s.tick))) return false; // sur une paroi (climb.js), au-dessus d'une barrière (vault.js) : la grimpe le porte, pas la routine
   const drag = waterDrag(s, i); if (drag < 1) { if ((r.wd = (r.wd || 0) + drag) < 1) return false; r.wd -= 1; } // dans l'eau, il saute un pas sur deux ou trois
   const C = s.wt && s.wt.cartAt, cart = (x, y) => { const c = C && C.size ? C.get(x * 4096 + y) : null; return !!c && c.h !== i && c.drv !== i; }; // on ne passe pas à travers une charrette
   const busy = (x, y) => (x === p.gridX && y === p.gridY) || cart(x, y) || occupied(s, x, y, i);
-  if (!r.path || r.pk !== r.tx * 4096 + r.ty) {
+  const goal = r.tx * 4096 + r.ty;
+  if (stepPath.way && r.wayG !== goal) { r.wayG = goal; const W = stepPath.way(s, n.gridX, n.gridY, r.tx, r.ty); if (W) { r.path = W; r.pk = goal; r.pi = 0; } } // un but neuf : par le chemin battu, s'il y mène (way_net.js)
+  if (!r.path || r.pk !== goal) {
     const dx = Math.sign(r.tx - n.gridX), dy = Math.sign(r.ty - n.gridY), x = n.gridX + dx, y = n.gridY + dy;
     if (!wall(s, x, y, i) && !busy(x, y) && !(dx && dy && (wall(s, n.gridX + dx, n.gridY, i) || wall(s, n.gridX, n.gridY + dy, i)))) {
       setNpc(s, i, { gridX: x, gridY: y }); r.stuck = 0; return true;
     }
-    r.path = findPath(s, i, n.gridX, n.gridY, r.tx, r.ty, r.no); r.no = undefined; r.pk = r.tx * 4096 + r.ty; r.pi = 0;
-    if (s.vault && s.vault(s, i, n, dx, dy, r.path, r.tx, r.ty)) { r.path = null; r.stuck = 0; return true; } // détour trop long : par-dessus (climb_path.js)
+    r.path = findPath(s, i, n.gridX, n.gridY, r.tx, r.ty, r.no); r.no = undefined; r.pk = goal; r.pi = 0;
+    if (s.vault && s.vault(s, i, n, dx, dy, r.path, r.tx, r.ty, run)) { r.path = null; r.stuck = 0; return true; } // détour trop long : par-dessus (climb_path.js)
   }
   const P = r.path;
   if (r.pi >= P.length) { r.path = null; if (++r.stuck > 4) { r.tx = n.gridX; r.ty = n.gridY; r.stuck = 0; } return false; } // inaccessible : on s'arrête là

@@ -14,7 +14,7 @@ import { burningAt } from './fire.js';
 import { ask } from './wr_links.js';
 
 const N = {};
-export const WR = Object.freeze({ cap: 64, day: 6 });
+export const WR = Object.freeze({ cap: 96, day: 6 });
 // Sortes d'écrits : nom, support, grammes, prix de base (c), dessin (icône et forme au sol), matières pour l'écrire.
 const K = (fr, sup, g, v, ico, need) => Object.freeze({ fr, sup, g, v, ico, need: Object.freeze(need) });
 const LEAF = { paper: 1, charcoal: 1 }, ROLL = { paper: 2, charcoal: 1 }, NOTE = { paper: 4, charcoal: 2, leather: 1 }, BOOK = { paper: 8, charcoal: 3, leather: 1 };
@@ -51,13 +51,13 @@ export function writeDoc(s, k, a, f, o = {}) {
   if (W.L.length >= WR.cap) gcDocs(s);
   if (W.L.length >= WR.cap) { const hero = heroKeys(s), j = W.L.findIndex((r) => !hero.has(keyOf(r))); if (j >= 0) W.L.splice(j, 1); else return null; }
   const r = { i: W.n++, k, a: a | 0, e: n ? n.entityId | 0 : 0, n: o.n || authorName(s, a), d: o.d ?? s.day, t: o.t ?? -1, f: f || [] };
-  if (o.r) r.r = o.r; if (o.c) r.c = o.c; if (o.q != null) r.q = o.q;
+  if (o.r) r.r = o.r; if (o.c) r.c = o.c; if (o.q != null) r.q = o.q; if (o.g && o.g.length) r.g = o.g; if (o.x) r.x = o.x; // cartes : lieux sauvages de sa main (g), ou édition d'un atelier (x : atlas.js)
   W.L.push(r);
   return r;
 }
 // Copie d'un écrit par la main de i : mêmes faits, même auteur, le copiste signe en bas. Une carte copiée perd en justesse.
 export function copyDoc(s, r, i, q = r.q) {
-  return writeDoc(s, r.k, r.a, r.f.slice(), { n: r.n, r: r.r, t: r.t, d: r.d, c: authorName(s, i), q: r.k === 'map' ? Math.min(r.q | 0, q | 0) : undefined });
+  return writeDoc(s, r.k, r.a, r.f.slice(), { n: r.n, r: r.r, t: r.t, d: r.d, c: authorName(s, i), q: r.k === 'map' ? Math.min(r.q | 0, q | 0) : undefined, g: r.g, x: r.x });
 }
 export function giveDoc(s, r, idx) { const e = s.ext[idx]; if (!r || !e) return null; const key = keyOf(r); e.inv[key] = 1; return key; }
 
@@ -94,14 +94,21 @@ export const docsIn = (s, i) => { const e = s.ext[i]; return e ? Object.keys(e.i
 itemInfo.wr = (key) => {
   if (key === 'paper') return { key, kind: 'material', label: 'Papier', icon: 'scroll', grams: 4, use: 'Écrire', stats: { Matière: 'roseau battu', Usage: 'écrire, dresser une carte' } };
   const m = /^wr_([a-z]+)_/.exec(key), K0 = KINDS[m && m[1]] || KINDS.let, s = wrOf.cur, r = s && docOf(s, key);
-  const stats = { Support: K0.sup }; if (r) { stats.Auteur = r.n; stats.Jour = 'J' + r.d; if (r.c) stats.Copie = r.c; }
+  const stats = { Support: K0.sup }; if (r) { stats.Auteur = r.n; stats.Jour = 'J' + r.d; if (r.x) stats['Édition'] = String(r.x[3]); if (r.c) stats.Copie = r.c; }
   return { key, kind: 'material', label: r ? docOf.fr(r) : K0.fr, icon: K0.ico, grams: K0.g, use: 'Lire', stats };
 };
 barterTrade.valueOf.wr = (key) => {
   const m = /^wr_([a-z]+)_/.exec(key), K0 = KINDS[m && m[1]] || KINDS.let, s = wrOf.cur, r = s && docOf(s, key);
-  if (r && r.k === 'map') { let b = 0; for (let v = r.f[0] >>> 0; v; v >>>= 1) b += v & 1; return Math.max(2, Math.round(b * (1 + (r.q | 0)) / 2)); }
+  if (r && r.k === 'map') { let b = 0; for (let v = r.f[0] >>> 0; v; v >>>= 1) b += v & 1; return r.x ? editionValue(s, r, b) : Math.max(2, Math.round((b + (r.g ? r.g.length : 0)) * (1 + (r.q | 0)) / 2)); }
   return K0.v || 1;
 };
-docOf.fr = (r) => (r.k === 'jrn' && !r.f[0] ? 'Journal de chasse' : (KINDS[r.k] || KINDS.let).fr); // nom de l'écrit (le journal d'un chasseur n'est pas celui d'un éclaireur)
+docOf.maps = Object.freeze(['Grande carte du pays', 'Carte des routes', 'Carte des terres sauvages']); // les trois éditions d'un atelier de cartographe (mapper.js)
+// Édition d'atelier : [fonds, prix d'un lieu, d'une découverte] ; chaque édition plus récente en rabat un sixième ; la copie d'une main moins sûre vaut moins.
+const EDV = [[8, 0.5, 0.4], [3, 0.3, 0], [3, 0, 0.3]];
+function editionValue(s, r, b) {
+  const c = s.w && s.w.at && s.w.at.c[r.x[0]], [v0, vp, vw] = EDV[r.x[2]] || EDV[0], old = c ? Math.max(0, c.no - r.x[3]) : 0;
+  return Math.max(2, Math.round((v0 + b * vp + r.x[1] * vw + (r.f.length - 1) / 3 * 0.5) * Math.max(0.35, 1 - old / 6) * (1 + (r.q | 0)) / 4));
+}
+docOf.fr = (r) => (r.x ? docOf.maps[r.x[2]] || KINDS.map.fr : r.k === 'jrn' && !r.f[0] ? 'Journal de chasse' : (KINDS[r.k] || KINDS.let).fr); // nom de l'écrit (le journal d'un chasseur n'est pas celui d'un éclaireur)
 docOf.hash = (r) => hash2D(r.i | 0, r.d | 0, 0x5c71) >>> 0; // graine de lecture d'un écrit (mots déchiffrés, tremblé d'une carte)
 useItem.wr = 1; // useItem rend { read } pour un écrit : la fenêtre de lecture s'ouvre (ui_read.js), rien n'est consommé

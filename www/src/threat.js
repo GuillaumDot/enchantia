@@ -9,11 +9,12 @@ import { getNpc, setNpc } from './state.js'; import { occupantAt } from './colli
 import { enterCombat } from './combat.js';
 import { isCalm } from './interact_beast.js';
 import { beastTemper } from './beast_mood.js';
+import { tameKind } from './fauna.js';
 import { bloodScent } from './wounds.js';
 import { isFeud, inParty } from './relations.js';
 import { judge, JUDGE } from './judge.js'; import { initOf, opener, awareOf, INIT } from './initiative.js';
 import { sightOf, spot, moved, canHide, noticeR, speedOf } from './perceive.js'; import { strike } from './eco_hunt.js';
-import { roomAt } from './interiors.js'; import { hailOn, hailBegin, hailStep } from './hail_hero.js'; import { circleStep } from './mob_pack.js'; // le brigand qui veut ta bourse te hèle avant d'attaquer
+import { roomAt } from './interiors.js'; import { hailOn, hailBegin, hailStep } from './hail_hero.js'; import { circleStep } from './mob_pack.js'; import { pursuers } from './pursuit.js'; // le brigand qui veut ta bourse te hèle avant d'attaquer
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, O = {};
 export const SIGHT = [5, 3, 2]; // rayon de détection (cases) : debout / accroupi / couché
@@ -45,6 +46,7 @@ function free(s, x, y, self) {
 
 function stepTo(s, i, n, p) { // un pas vers le joueur, contournement sur un axe sinon
   const dx = Math.sign(p.gridX - n.gridX), dy = Math.sign(p.gridY - n.gridY);
+  if (s.up && s.up.vt && s.up.vt[i] > s.tick) return false; if (s.hop && s.blocked && s.blocked(n.gridX + dx, n.gridY + dy) && s.hop(i, n, p.gridX - n.gridX, p.gridY - n.gridY)) return true; // une barrière entre eux : par-dessus (vault.js)
   const tries = dx && dy ? [[dx, dy], [dx, 0], [0, dy]] : dx ? [[dx, 0], [dx, 1], [dx, -1]] : [[0, dy], [1, dy], [-1, dy]];
   for (const [ax, ay] of tries) { const x = n.gridX + ax, y = n.gridY + ay; if (free(s, x, y, i)) { setNpc(s, i, { gridX: x, gridY: y }); return true; } }
   return false;
@@ -95,8 +97,10 @@ function standoff(s, i, n, t, d, p, sprint, out) {
 }
 
 function chaseStep(s, i, n, t, p, slow) { // un pas vers le joueur (plus lent à pas de loup) ; renvoie la nouvelle distance
+  if (s.up && s.up.vt && s.up.vt[i] > s.tick) return cheb(n, p); // au-dessus d'une barrière : il retombe d'abord (vault.js), même aux trousses du héros
   t.t = 1 / speedOf(s, i, slow ? 'sneak' : 'run'); // chacun à sa vitesse (perceive.js) : le loup court plus vite que le brigand en armure
-  stepTo(s, i, n, p); return cheb(getNpc(s, i, N), p);
+  const c = (t.way && t.way.length) || !stepTo(s, i, n, p) ? t.pu && pursuers.round(s, i, n, t, p) : null; if (c) setNpc(s, i, { gridX: c[0], gridY: c[1] }); // aux trousses du héros : il contourne (pursuit.js)
+  return cheb(getNpc(s, i, N), p);
 }
 
 // Pas de perception (appelé à 4 Hz). Retourne { alert 0..1, combat, by, ev[] } ; ev = { k: notice|watch|spot|alert|stalk|chase|pass|cold|shun|lost|engage, idx }.
@@ -107,7 +111,7 @@ export function stepThreats(s, st, dt, sprint = false) {
   st.calm = Math.max(0, (st.calm || 0) - dt);
   if (s.combat) { st.wasCombat = true; st.alert = 0; if (s.th) s.th = {}; return { alert: 0, combat: false, by: -1, ev: out }; }
   if (st.wasCombat) { st.wasCombat = false; st.calm = THREAT.calm; }
-  const p = getNpc(s, s.playerIdx, P), th = s.th || (s.th = {});
+  const p = getNpc(s, s.playerIdx, P), th = s.th || (s.th = {}); if (s.prs && pursuers(s, p, th, out)) st.calm = 0; // il a refusé la reddition, ou laissé filer pour chasser : pas de répit
   if (s.tick < THREAT.grace || s.tick < (s.graceT | 0) || st.calm > 0 || !(p.bitFlags & FL.ALIVE)) { calmAll(s, out); st.alert = 0; return { alert: 0, combat: false, by: -1, ev: out }; }
   const H = sightOf(s, s.playerIdx), thm = s.thm; // les yeux du héros ; chacun l'entend et le voit avec ses propres sens (perceive.noticeR)
   let alert = 0, engage = -1, sur = false;
@@ -116,7 +120,7 @@ export function stepThreats(s, st, dt, sprint = false) {
     const n = getNpc(s, i, N);
     if (!isThreat(n, s, i)) { const t0 = th[i]; if (t0 && t0.m === 'hail' && t0.h.r) hailStep(s, i, n, t0, cheb(n, p), p, dt, out); if (t0) delete th[i]; continue; } // payé, il se calme : l'issue du hèlement se dit encore
     let d = cheb(n, p), t = th[i], go = 0;
-    if (d > THREAT.far || roomAt.apart(n.gridX, n.gridY, p.gridX, p.gridY)) { if (t) { if (t.st >= ST.ALERT && t.m !== 'stalk') out.push({ k: 'lost', idx: i }); delete th[i]; } continue; }
+    if (d > THREAT.far + ((t && t.pu) | 0) || roomAt.apart(n.gridX, n.gridY, p.gridX, p.gridY)) { if (t) { if (t.st >= ST.ALERT && t.m !== 'stalk' && !t.pu) out.push({ k: 'lost', idx: i }); delete th[i]; } continue; }
     const R = noticeR(s, i, s.playerIdx, sprint); // vue, ouïe, flair, sens du Cercle de i ; bruit et discrétion du héros
     if (thm && thm[i]) { if (thm[i].u > s.tick && d > 1) { if (t) delete th[i]; continue; } delete thm[i]; } // il a déjà choisi de le laisser
     if (!t) { if (d > Math.max(R, H)) continue; t = th[i] = { st: ST.IDLE, sus: 0, t: 0, see: 0, m: '', w: 0, d0: d, x: n.gridX, y: n.gridY }; }
@@ -143,7 +147,7 @@ export function stepThreats(s, st, dt, sprint = false) {
     } else if (t.st === ST.ALERT) { // il s'arrête, crie, dégaine : le joueur a le temps de réagir
       if ((t.t -= dt) <= 0) { t.st = ST.CHASE; t.t = 0; out.push({ k: 'chase', idx: i }); }
     } else {
-      if (d > R + THREAT.leash) { t.st = ST.DOUBT; t.sus = 0.6; t.m = ''; out.push({ k: 'lost', idx: i }); continue; } // semé
+      if (d > R + THREAT.leash + (t.pu | 0)) { if (t.pu) { t.pu = 0; continue; } t.st = ST.DOUBT; t.sus = 0.6; t.m = ''; out.push({ k: 'lost', idx: i }); continue; } // semé
       if (t.hl && t.m === 'stalk' && d <= Math.max(2, threatReach(s, i))) { hailBegin(s, i, t, 'ambush', d, out, t.see < 1); continue; } // surgi tout près (l'archer, à portée de tir) : « Pas un geste »
       if ((t.t -= dt) <= 0 && d > threatReach(s, i)) d = chaseStep(s, i, n, t, p, t.m === 'stalk');
     }
@@ -170,7 +174,7 @@ export function pickAttackTarget(s, maxD = 6) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N);
     if (!(n.bitFlags & FL.ALIVE) || !isAdult(n) || inParty(s, i) || !((n.bitFlags & (FL.HOSTILE | FL.BEAST)) || isFeud(s, i) || (s.th && s.th[i]))) continue; // jamais sa propre bête apprivoisée
-    if (n.bitFlags & FL.BEAST && s.ext[i] && s.ext[i].kind && !s.ext[i].boss && !(s.th && s.th[i])) continue; // ni le bétail : pour l'abattre, on le touche du doigt
+    if (n.bitFlags & FL.BEAST && tameKind(s.ext[i]) && !s.ext[i].boss && !(s.th && s.th[i])) continue; // ni le bétail : pour l'abattre, on le touche du doigt
     const d = cheb(n, p); if (d > maxD || roomAt.apart(n.gridX, n.gridY, p.gridX, p.gridY)) continue;
     const t = s.th && s.th[i], sc = d - (t ? t.st * 2 : 0);
     if (sc < bs) { bs = sc; best = i; }

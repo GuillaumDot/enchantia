@@ -10,7 +10,7 @@ import { ringOf } from './isles.js';
 import { LOCATIONS } from './data_world.js';
 import { SITES } from './settle_sites.js';
 import { SETTLEMENTS } from './settlement.js';
-import { variantOf } from './biome_var.js';
+import { variantOf } from './biome_var.js'; import { surfX } from './under.js';
 
 export const BIOME = LAND;
 export const BIOME_NAMES = Object.freeze(['meadow', 'pinewood', 'deepwood', 'marsh', 'highland', 'heath', 'birch', 'bog', 'alpine', 'shore']);
@@ -37,15 +37,15 @@ function clearingAt(x, y) { // 1 au coeur d'un lieu (village, taverne, camp…),
 // Zone 1..5 dans la numérotation de son île (land.zoneRaw : coordonnée de bord). Île PvE : la difficulté et le climat montent en
 // s'éloignant du centre ; île PvP : anneaux inversés, Z5 au centre, Z1 au rivage (isles.ringOf) ; au-delà de COAST, la mer.
 export function zoneAt(seed, x, y, cur = 0) { // cur : zone actuelle -> hystérésis (pas d'aller-retour sur une frontière)
-  seed >>>= 0; const zr = Math.min(5.49, zoneRaw(seed, x, y)), pv = zoneRaw.last(), zf = pv ? 6 - zr : zr;
+  seed >>>= 0; const zr = Math.min(5.49, zoneRaw(seed, surfX(x), y)), pv = zoneRaw.last(), zf = pv ? 6 - zr : zr; // surfX : au fond d'une mine, le pays est celui d'au-dessus (under.js)
   return cur >= 1 && cur <= 5 && Math.abs(zf - cur) < 0.7 ? cur : pv ? ringOf(zr) : Math.round(zf);
 }
-zoneAt.sea = (seed, x, y) => zoneRaw(seed >>> 0, x, y) > COAST + 0.12; // pleine mer (au large de la grève de l'une ou l'autre île)
-zoneAt.pvp = (seed, x, y) => zoneRaw.pvp(seed >>> 0, x, y) === 1; // la case est sur l'île PvP (ou dans ses eaux)
+zoneAt.sea = (seed, x, y) => zoneRaw(seed >>> 0, surfX(x), y) > COAST + 0.12; // pleine mer (au large de la grève de l'une ou l'autre île)
+zoneAt.pvp = (seed, x, y) => zoneRaw.pvp(seed >>> 0, surfX(x), y) === 1; // la case est sur l'île PvP (ou dans ses eaux)
 zoneAt.tier = (seed, x, y) => zoneAt(seed, x, y) + (zoneRaw.last() ? 5 : 0); // palier de danger 1..10 : île PvE 1..5, île PvP 6..10
 
 // Échantillon complet d'une case (land.landAt) + clairière des lieux habités : e, m, t, s, w, rv, z, sea, f, c, r, b, st.
-export function sampleBiome(seed, x, y, out = {}) { return landAt(seed, x, y, out, clearingAt(x, y)); }
+export function sampleBiome(seed, x, y, out = {}) { const X = surfX(x); return landAt(seed, X, y, out, clearingAt(X, y)); }
 
 sampleBiome.elev = (seed, x, y) => elev.at(seed >>> 0, x, y, true); // { e, lo, rv, bank, hi } d'un point (objet réutilisé) : relief.js
 

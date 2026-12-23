@@ -19,7 +19,8 @@ export const JOBS = Object.freeze({
   trap: { dmg: [-30, -15, 0, 15, 30] }, // % de blessure infligée par le piège posé
   tame: { more: [0, 0, 0, 0, 1] }, // repas comptés en plus à chaque offrande
   rite: { risk: [6, 3, 0, -3, -6], pow: [-10, -5, 0, 5, 12] }, // points de % de contrecoup, % de puissance
-  haggle: { step: [4] } // % de prix par rang d'écart entre acheteur et vendeur
+  haggle: { step: [4] }, // % de prix par rang d'écart entre acheteur et vendeur
+  needle: { save: [0, 0, 0, 20, 40] } // % de chance d'épargner un ballot d'étoffe à chaque habit cousu (textile_life.js)
 });
 
 // Effet k du métier de key pour i (0 si le métier n'en a pas).
@@ -64,7 +65,8 @@ export function jobText(f, r) {
     trap: () => `Blessure du piège ${sg(J.dmg[r])} %`,
     tame: () => J.more[r] ? 'Chaque repas compte double' : 'Un repas, un pas',
     rite: () => L(J.risk[r] && `contrecoup ${sg(J.risk[r])} %`, J.pow[r] && `puissance ${sg(J.pow[r])} %`),
-    haggle: () => `Prix ${sg(-J.step[0] * (r - 2))} % face à un manieur (4 % par rang d'écart)`
+    haggle: () => `Prix ${sg(-J.step[0] * (r - 2))} % face à un manieur (4 % par rang d'écart)`,
+    needle: () => `Étoffe épargnée ${J.save[r]} % du temps`
   }[f];
   const flat = f !== 'bandage' && f !== 'haggle' && Object.values(J).every((a) => a.length < 5 || a[r] === a[2]); // manieur : la référence
   return flat || !t ? 'Sans malus ni bonus.' : up(t()) + '.';

@@ -22,7 +22,7 @@ export const PRIO = Object.freeze({
 });
 export const AIM = Object.freeze({ turn: 0.6, keep: 0.35, near: 0.3 }); // dos tourné : +1,2 case ; cible gardée : -0,35 ; sous les pieds : sans regard
 
-const LOOT = { chest: 1, pickup: 1, search: 1, butcher: 1 }, USE = { rest: 1, grave: 1, nap: 1, sign: 1, board: 1, well: 1, store: 1, site: 1 }, TAKE = { look: 1, take: 1 };
+const LOOT = { chest: 1, pickup: 1, search: 1, butcher: 1 }, USE = { rest: 1, grave: 1, nap: 1, sign: 1, board: 1, well: 1, store: 1, site: 1, way: 1 }, TAKE = { look: 1, take: 1 };
 
 // Rang d'une action (plus petit = d'abord) ; it.tier (posé par l'appelant) l'emporte.
 export function tierOf(it) {

@@ -35,6 +35,8 @@ errs.length ? errs.forEach((e) => fail('syntaxe : ' + e)) : ok(`syntaxe : ${file
 
 // 1 bis. Gabarit des êtres : body_data.js égal aux modèles, squelettes au contrat, harnais posé sur le cheval (tools/bodies.mjs).
 { const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'bodies.mjs'), '--check'], { encoding: 'utf8' }); if (r.status) fail('gabarits (tools/bodies.mjs) :\n' + r.stdout.trim()); else ok('gabarits : tailles des êtres mesurées sur leurs modèles'); }
+// 1 ter. Réglage renommé par une PR, encore lu par une autre : undefined, puis NaN (tools/keys.mjs).
+{ const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'keys.mjs')], { encoding: 'utf8' }); if (r.status) fail('réglages (tools/keys.mjs) :\n' + (r.stdout + r.stderr).trim()); else ok('réglages : ' + r.stdout.trim()); }
 
 // 2. 220 lignes, Math.random, pureté du CORE.
 const T = Object.fromEntries(mods.map((m) => [m, srcText(m)]));

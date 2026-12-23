@@ -13,6 +13,7 @@ import { worldOf, frozen } from './climate.js';
 import { townOf, townWage, townPay } from './economy.js';
 import { wearOf, addWear, lotKey, ENTROPY } from './entropy.js';
 import { MJ } from './mine_jobs.js';
+import { TX, TX_JOBS } from './textile_jobs.js';
 import { mineRuns, mineLine } from './mine.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {}, E0 = Object.freeze({});
@@ -21,7 +22,8 @@ export const TRADES = Object.freeze({ peasant: ['paysan', 4, 2], farmer: ['fermi
   fisher: ['pêcheur', 4, 3], logger: ['bûcheron', 4, 5], miner: ['mineur', 5, 5], hunter: ['chasseur', 4, 4], groom: ['palefrenier', 4, 4], merchant: ['marchand', 5, 4],
   innkeeper: ['aubergiste', 5, 5], priest: ['prêtre', 4, 4], herbalist: ['herboriste', 4, 3], mage: ['mage', 4, 4], watch: ['milicien', 4, 4], scout: ['éclaireur', 4, 3],
   home: ['au foyer', 0, 0], beggar: ['mendiant', 0, 0], soldier: ['soldat', 0, 0], child: ['enfant', 0, 0], site: ['', 3, 2], ...MJ,
-  mayor: ['maire', 6, 6], court: ['de la cour', 0, 0] }); // maire : gage de la caisse du bourg (mayor.js) ; la cour vit de sa bourse royale (royals.js) ; // MJ : piqueur, boiseur, herscheur, trieuse, porion, galibot (mine_jobs.js) // site : hors des bourgs, on vit comme avant de ce que le lieu rapporte
+  mapper: ['cartographe', 4, 4], // il vit surtout de ses cartes (mapper.js)
+  mayor: ['maire', 6, 6], court: ['de la cour', 0, 0], ...TX_JOBS }); // maire : gage de la caisse du bourg (mayor.js) ; la cour vit de sa bourse royale (royals.js) ; // MJ : piqueur, boiseur, herscheur, trieuse, porion, galibot (mine_jobs.js) // site : hors des bourgs, on vit comme avant de ce que le lieu rapporte
 export const POOR = Object.freeze({ beg: 3, evict: 12, comfort: 26, alms: 2, study: 20 });
 const LOT = new Map(), FARM = new Set(); // maison -> { T, l } ; maisons de ferme
 for (const T of SETTLEMENTS) { for (const l of T.lots || []) LOT.set(lotKey(l), { T, l }); for (const f of T.farms || []) if (f.house) FARM.add(f.house.x * 4096 + f.house.y); }
@@ -39,9 +41,11 @@ export function tradeOf(s, i, n = getNpc(s, i, N), e = s.ext[i] || E0) {
   if ((n.ageLife & 7) < 3) return 'child';
   if (e.unit !== undefined) return 'soldier';
   const role = npcRole(n, e); if (role === 'beggar') return 'beggar';
+  if (e.mp) return 'mapper';
   if (e.jt && TRADES[e.jt]) return e.jt; // commis chez un patron (boss.js) : le métier de son patron
   if (role === 'mayor') return 'mayor';
   if (COURT.test(role)) return 'court';
+  if (e.tx && TRADES[e.tx]) return e.tx; // tisserand, teinturier, tailleur (textile_day.js)
   const tn = townIdx(e); if (tn < 0) return 'site';
   const T = SETTLEMENTS[tn], o = e.house ? LOT.get(e.house[0] * 4096 + e.house[1]) : null, shop = o ? o.l.loc || o.l.shop || '' : '', sp = T.spots || E0;
   if (role === 'smith') return 'smith';
@@ -72,6 +76,7 @@ export function tradeRuns(s, key, tn) {
   if (key === 'merchant') return g[4] + g[6] + g[9] + g[10] >= 6 && t.want < 2 ? 1 : 0.4;
   if (key === 'fisher') return frozen(s) ? 0 : 1;
   if (MJ[key]) return mineRuns(s, tn);
+  if (key === 'tailor' || key === 'dyer') return g[key === 'tailor' ? 10 : 11] >= 1 ? 1 : 0.4; // sans étoffe, sans plantes, l'atelier dort
   if (key === 'mason') return g[6] >= 0.5 && wornLot(s, tn) ? 1 : 0.4;
   return 1;
 }
@@ -151,7 +156,7 @@ export function stepLivelihoodDay(s) {
     if (r && r[1] > POOR.comfort / 2 + POOR.alms) { r[1] -= POOR.alms; setNpc(s, r[0], { copper: r[1] }); setNpc(s, i, { copper: n.copper + POOR.alms }); n.copper += POOR.alms; }
     e.poor = Math.min(99, (e.poor | 0) + 1);
     if (e.house && e.poor >= POOR.evict) evict(s, i, e, T);
-    else if (!e.house && e.poor >= POOR.evict + 6 && !gone[tn] && T.kind !== 'city' && T.kind !== 'town') { const D = exodus(s, T); if (D) { gone[tn] = 1; e.town = D.id; delete e.w0; e.j0 = ''; const p = plaza(D); e.hearth = p; e.wf = p; e.work = [p[0] + (i % 5) - 2, p[1] + 3]; e.home = [p[0] + (i % 3) - 1, p[1] + 4]; if (s.rt) s.rt[i] = null; s.events.push({ t: 'exodus', idx: i, from: tn, town: D.id, tick: s.tick }); continue; } } // sans toit ni travail au village : il part tendre la main à la ville
+    else if (!e.house && e.poor >= POOR.evict + 6 && !gone[tn] && T.kind !== 'city' && T.kind !== 'town') { const D = exodus(s, T); if (D) { gone[tn] = 1; e.nat ??= tn; e.town = D.id; delete e.w0; e.j0 = ''; const p = plaza(D); e.hearth = p; e.wf = p; e.work = [p[0] + (i % 5) - 2, p[1] + 3]; e.home = [p[0] + (i % 3) - 1, p[1] + 4]; if (s.rt) s.rt[i] = null; s.events.push({ t: 'exodus', idx: i, from: tn, town: D.id, tick: s.tick }); continue; } } // sans toit ni travail au village : il part tendre la main à la ville
     const old = e.j0 === 'merchant' ? 'merchant' : tradeOf(s, i, n, { ...e, job: e.j0 || undefined, work: e.w0 || e.work }), t = townOf(s, tn), pay = TRADES[old] ? TRADES[old][s.season === 1 ? 2 : 1] : 0;
     if (e.poor >= POOR.beg + 2 && tradeRuns(s, old, tn) === 1 && pay >= 3 && t && t.c >= pay * 10 && !up[tn]) { up[tn] = 1; recover(s, i); } // un métier qui reprend et une caisse qui paie : il retourne au travail (un par bourg et par jour)
   }
@@ -183,6 +188,6 @@ export function tradeLine(s, i) {
   if (MJ[key]) return mineLine(s, i); // le poste à la mine, et ce qui ne va pas au carreau (mine.js)
   if (key === 'soldier' || key === 'child' || tn < 0) return '';
   const due = wageDue(s, i, n, e, tn, s.season === 1), runs = tradeRuns(s, key, tn);
-  const why = { smith: 'la forge n\'a plus de minerai ni de charbon', miller: 'le grenier est vide', innkeeper: 'plus rien à servir', merchant: 'les étals sont vides', fisher: 'le port est pris par la glace', mason: 'pas de planches, pas de chantier' }[key];
+  const why = { smith: 'la forge n\'a plus de minerai ni de charbon', miller: 'le grenier est vide', innkeeper: 'plus rien à servir', merchant: 'les étals sont vides', fisher: 'le port est pris par la glace', mason: 'pas de planches, pas de chantier', ...TX.why }[key];
   return `Je suis ${T[0]}. ` + (runs < 1 ? `Je ne gagne presque rien : ${why}.` : `Ça me fait ${due} cuivre${due > 1 ? 's' : ''} par jour${(lvOf(s).o[tn] | 0) > 4 ? ', quand la caisse du bourg peut payer' : ''}.`);
 }

@@ -81,7 +81,7 @@ function stepAway(s, idx, me, t, needSight, max = 99) { // la case voisine libre
 
 // Trop amoché pour continuer ? Bête (hors fauve adulte et monstre) sous 25 % de PV, brigand sous 18 % : il rompt et ne revient pas de sitôt.
 export function routed(s, idx, me, e) {
-  if (idx === s.playerIdx || (e && (e.follow || e.tamed || e.boss)) || (me.bitFlags & FL.BEAST && (me.beastVar & 3) === 2) || me.faction < 2 && !(me.bitFlags & FL.BEAST)) return false;
+  if (idx === s.playerIdx || (e && (e.follow || e.tamed || e.boss || e.lgd)) || (me.bitFlags & FL.BEAST && (me.beastVar & 3) === 2) || me.faction < 2 && !(me.bitFlags & FL.BEAST)) return false;
   if (me.bitFlags & FL.FLEE) return true;
   const beast = !!(me.bitFlags & FL.BEAST);
   if (beast ? (me.stage | 0) >= 2 || me.hp >= me.maxHp * AI.rout : me.hp >= me.maxHp * AI.routMan || me.level > 12) return false;

@@ -10,6 +10,8 @@ import { placeById } from './repute.js';
 import { revealFog, addMapPin } from './explore.js';
 import { MAP_IDS, BEAST_FR } from './wr_tale.js';
 import { docOf } from './wr_store.js';
+import { drawnOn, knowName } from './atlas.js';
+import { legendGroup } from './lgd_life.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const MAPQ = Object.freeze({ err: [12, 7, 3, 0], dangers: 6 }); // écart (cases) selon la main ; croix au plus
@@ -22,7 +24,7 @@ export const idsOf = (mask) => MAP_IDS.filter((id, b) => (mask >>> b) & 1);
 export function densNear(s, x, y, r, max = MAPQ.dangers) {
   const G = new Map();
   for (let i = 0; i < s.npcCount; i++) {
-    const e = s.ext[i]; if (!e || !e.den || e.grp == null || (e.kind && e.kind !== 'wyrm')) continue; // le bétail des fermes n'est pas un danger
+    const e = s.ext[i]; if (!e || !e.den || e.grp == null || (e.kind && e.kind !== 'wyrm') || legendGroup(s, e.grp)) continue; // le bétail des fermes n'est pas un danger ; le gîte d'une bête légendaire, personne ne l'a vu
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE)) continue;
     const d = Math.max(Math.abs(e.den[0] - x), Math.abs(e.den[1] - y)); if (d > r) continue;
     const k = n.bitFlags & FL.BEAST ? (e.kind === 'wyrm' ? 4 : n.beastVar & 3) : n.bitFlags & FL.HOSTILE ? 9 : 10, g = G.get(e.grp);
@@ -43,6 +45,7 @@ function off(r, id, q) {
 export function mapView(s, r) {
   const mask = r.f[0] >>> 0, q = r.q | 0, places = [];
   for (const id of idsOf(mask)) { const p = placeById(id); if (!p) continue; const [dx, dy] = off(r, id, q); places.push({ id, x: p.x + dx, y: p.y + dy, tx: p.x, ty: p.y, name: p.name, town: id < 100, kind: p.kind }); }
+  for (const w of drawnOn(s, r)) { const [dx, dy] = off(r, 2000 + w.x, q); places.push({ id: -1, w: w.x, x: w.p.x + dx, y: w.p.y + dy, tx: w.p.x, ty: w.p.y, name: w.bare, town: false, wild: w.p.k, kind: 'feat', anon: w.anon }); } // lieux sauvages relevés (atlas.js)
   const known = new Set(places.filter((p) => p.town).map((p) => SETTLEMENTS[p.id].key)), roads = [];
   for (const rd of ROADS) if (known.has(rd.a) && known.has(rd.b)) { const c = rd.cells, st = Math.max(2, (c.length >> 1) / 8 | 0) * 2, pts = []; for (let j = 0; j < c.length; j += st) pts.push(c[j], c[j + 1]); pts.push(c[c.length - 2], c[c.length - 1]); roads.push(pts); }
   const dangers = []; for (let j = 1; j + 2 < r.f.length; j += 3) { const [dx, dy] = off(r, 1000 + j, q); dangers.push({ x: r.f[j] + dx, y: r.f[j + 1] + dy, k: r.f[j + 2] }); }
@@ -53,6 +56,7 @@ export function mapView(s, r) {
 export function applyMap(s, r, lit = 2) {
   const v = mapView(s, r); let towns = 0, pins = 0;
   for (const p of v.places) {
+    if (p.w !== undefined && !p.anon && lit >= 1) knowName(s, p.w); // le nom qu'on lui a donné
     if (revealFog.isRevealed(s, p.tx, p.ty)) continue;
     if (v.q >= 2) { revealFog(s, p.tx, p.ty, 6); towns++; continue; }
     if (s.pins.some((q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) < 4)) continue;

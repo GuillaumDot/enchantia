@@ -16,24 +16,25 @@ import { say } from './mate_past.js';
 import { PLACES } from './repute.js';
 import { topoMark, topoNoun } from './toponym.js';
 import { personOf } from './npc_names.js';
+import { npcRole } from './npc_look.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 export const EXP = Object.freeze({ max: 2, cool: 5, party: 3, days: 2, near: 40, reach: 80, grief: 10, lead: 6, brave: 0.55, follow: 0.45, fear: 2 });
 const TAIL = { pack: 'aux-Loups', bear: 'de-l\'Ours', band: 'des-Brigands' };
-const KINDS = { pack: 'les loups', bear: 'l\'ours', band: 'ces brigands' };
+const KINDS = { pack: 'les loups', bear: 'l\'ours', band: 'ces brigands' }, LGD = 'lgd'; // lgd : une bête légendaire, chassée sur ses traces (lgd_hunt.js)
 const [LD, GID, X, Y, DAY, PH, TN, N0, HERO, KL] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 export function expOf(s) { const W = worldOf(s); return W.ex || (W.ex = { L: [], cd: {} }); }
 const live = (s) => (s.w && s.w.ex ? s.w.ex.L : []);
 const alive = (s, i) => i >= 0 && i < s.npcCount && !!(getNpc(s, i, O).bitFlags & FL.ALIVE);
 const party = (X0) => [X0[LD], ...X0.slice(10)];
 const rankOf = (s, i) => { const r = s.w && s.w.rn ? s.w.rn.L.find((q) => q[0] === i) : null; return r ? r[5] : 0; };
-const able = (s, i, n) => !!(n.bitFlags & FL.ALIVE) && !(n.bitFlags & (FL.BEAST | FL.HOSTILE)) && (n.ageLife & 7) >= 3 && (n.ageLife & 7) <= 5 && !(s.ext[i] || {}).follow && i !== s.playerIdx;
+const able = (s, i, n) => npcRole(n, s.ext[i]) !== 'guard' && !!(n.bitFlags & FL.ALIVE) && !(n.bitFlags & (FL.BEAST | FL.HOSTILE)) && (n.ageLife & 7) >= 3 && (n.ageLife & 7) <= 5 && !(s.ext[i] || {}).follow && i !== s.playerIdx;
 // Membres vivants du groupe gid (meute, bande).
 export function groupLeft(s, gid) { let k = 0; for (let j = 0; j < s.npcCount; j++) { const e = s.ext[j]; if (e && e.grp === gid && alive(s, j)) k++; } return k; }
 // L'expédition où est i (chef ou membre), ou null.
 export const expWith = (s, i) => live(s).find((X0) => party(X0).includes(i)) || null;
 
-// Qui se lève dans le bourg tn contre la menace c : le chef, puis jusqu'à EXP.party compagnons. -> [chef, ...membres] ou null.
+// Qui se lève dans le bourg tn contre la menace c (jamais le guet : son tour de garde passe avant, il ne partirait pas) : le chef, puis jusqu'à EXP.party compagnons. -> [chef, ...membres] ou null.
 function muster(s, tn, c) {
   const sp = c.kind === 'band' ? 5 : SPECIES.indexOf(c.sp), C = [];
   for (let i = 0; i < s.npcCount; i++) {
@@ -55,8 +56,8 @@ export function stepExpeditionDay(s) {
 // Le soir (19 h) : là où une menace ronge un bourg, quelqu'un appelle à partir demain.
 export function stepExpeditionCall(s) {
   if (!s.w || !s.w.cz) return 0;
-  const E = expOf(s); let k = 0;
-  if (E.L.length >= EXP.max) return 0;
+  const E = expOf(s); let k = stepExpeditionCall.more ? stepExpeditionCall.more(s) : 0;
+  if (E.L.length >= EXP.max) return k;
   for (const c of causesOf(s)) {
     const tn = KINDS[c.kind] && E.L.length < EXP.max ? townFor(s, c) : -1; if (tn < 0) continue;
     if (E.L.some((X0) => X0[TN] === tn || X0[GID] === c.id) || s.day - (E.cd[tn] ?? -99) < EXP.cool) continue;
@@ -69,6 +70,7 @@ export function stepExpeditionCall(s) {
   return k;
 }
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
+stepExpeditionCall.muster = muster; stepExpeditionCall.kind = (k) => KK.indexOf(k); stepExpeditionCall.more = null; // chasses aux bêtes légendaires (lgd_hunt.js)
 // La troupe P a-t-elle une chance contre le groupe gid ? Les coups du plus fort d'entre eux, partagés entre tous, ne doivent pas
 // coûter au chef plus de 60 % de ses PV (mind_will.odds, sans troupe encore).
 function enough(s, P, gid) {
@@ -85,30 +87,32 @@ function townFor(s, c) {
   const sp = c.kind === 'band' ? 5 : SPECIES.indexOf(c.sp), grief = !!s.w.mo && s.w.mo.L.some((m) => m[1] === MKEY.maul && m[6] === sp && s.day - m[0] <= EXP.grief);
   return c.harm >= 1 || grief ? best : -1;
 }
-const KK = ['pack', 'bear', 'band'], kindOf = (s, X0) => KK[X0[HERO] >> 1] || 'pack'; // héros : bit 0 (il s'est joint), bits suivants : la menace
+const against = (s, X0) => (kindOf(s, X0) === LGD ? stepExpedition.foe(s, X0) : KINDS[kindOf(s, X0)]);
+const KK = ['pack', 'bear', 'band', LGD], kindOf = (s, X0) => KK[X0[HERO] >> 1] || 'pack'; // héros : bit 0 (il s'est joint), bits suivants : la menace
 
 // Chaque heure : une expédition en route est-elle finie ? (groupe anéanti, ou plus personne pour se battre).
 export function stepExpedition(s) {
   let k = 0;
-  for (const X0 of [...live(s)]) if (X0[PH] === 1 && (groupLeft(s, X0[GID]) === 0 || !party(X0).some((i) => alive(s, i)))) { end(s, X0); k++; }
+  for (const X0 of [...live(s)]) if (X0[PH] === 1 && ((kindOf(s, X0) === LGD ? stepExpedition.gone(s, X0) : groupLeft(s, X0[GID]) === 0) || !party(X0).some((i) => alive(s, i)))) { end(s, X0); k++; }
   return k;
 }
 function end(s, X0) {
   const E = expOf(s), kd = kindOf(s, X0), left = groupLeft(s, X0[GID]), kl = X0[KL] | 0, P = party(X0).filter((i) => alive(s, i)), dead = party(X0).length - P.length;
-  const won = kl >= Math.max(1, Math.ceil(X0[N0] / 2)) || (left === 0 && kl > 0), r = won ? 'won' : dead ? 'lost' : 'fled';
+  const lg = kd === LGD, won = lg ? stepExpedition.won(s, X0) : kl >= Math.max(1, Math.ceil(X0[N0] / 2)) || (left === 0 && kl > 0), r = won ? 'won' : dead ? 'lost' : 'fled';
   E.L.splice(E.L.indexOf(X0), 1); E.cd[X0[TN]] = s.day;
   if (won) for (const a of P) for (const b of P) if (a !== b) remember(s, 'help', a, b, { w: 3, noWit: 1 }); // frères d'armes
   if (won && X0[HERO] & 1 && alive(s, s.playerIdx)) for (const b of P) remember(s, 'help', s.playerIdx, b, { w: 5, noWit: 1 });
-  if (r !== 'fled') topoMark(s, X0[X], X0[Y], (x, y) => topoNoun(s, x, y, won ? TAIL[kd] || 'aux-Loups' : 'des-Braves'), won ? MKEY.slay : MKEY.maul, X0[LD], -1); // l'endroit garde le souvenir du combat
+  if (r !== 'fled') topoMark(s, X0[X], X0[Y], (x, y) => topoNoun(s, x, y, won ? (lg ? 'de-la-Bête' : TAIL[kd] || 'aux-Loups') : 'des-Braves'), won ? MKEY.slay : MKEY.maul, X0[LD], -1); // l'endroit garde le souvenir du combat
   const L = alive(s, X0[LD]) ? X0[LD] : P[0];
-  if (L >= 0) say(s, L, won ? 'C\'est fini. Ils ne reviendront plus nous saigner.' : dead ? 'On n\'était pas assez… Ils sont restés là-bas.' : 'Ils nous ont échappé. Ce n\'est que partie remise.');
+  if (L >= 0) say(s, L, (lg && stepExpedition.word(s, X0, r)) || (won ? 'C\'est fini. Ils ne reviendront plus nous saigner.' : dead ? 'On n\'était pas assez… Ils sont restés là-bas.' : (lg ? 'Elle nous a échappé.' : 'Ils nous ont échappé.') + ' Ce n\'est que partie remise.'));
+  if (lg && stepExpedition.end) stepExpedition.end(s, X0, r, P, dead);
   s.events.push({ t: 'expedition', k: r, idx: X0[LD], town: X0[TN], gid: X0[GID], dead, left, kills: kl, tick: s.tick });
 }
 // Écoute du cœur (life_tick) : une bête ou un brigand du groupe visé tombe sous les coups de la troupe (ou du héros qui s'est joint) :
 // on compte, et l'endroit du combat devient celui de l'expédition (le lieu qu'on baptisera).
 export function countKill(s, e) {
   if (e.t !== 'death' || !(e.by >= 0) || !live(s).length) return 0; const g = (s.ext[e.idx] || {}).grp; if (g === undefined) return 0;
-  const X0 = live(s).find((x) => x[GID] === g && x[PH] === 1 && (party(x).includes(e.by) || (e.by === s.playerIdx && x[HERO] & 1))); if (!X0) return 0;
+  const X0 = live(s).find((x) => (kindOf(s, x) === LGD ? x[N0] === e.idx : x[GID] === g) && x[PH] === 1 && (party(x).includes(e.by) || (e.by === s.playerIdx && x[HERO] & 1))); if (!X0) return 0;
   const q = getNpc(s, e.idx, O); X0[KL] = (X0[KL] | 0) + 1; X0[X] = q.gridX; X0[Y] = q.gridY; return 1;
 }
 // Où est le groupe gid maintenant (centre de ses membres vivants), ou null.
@@ -125,7 +129,7 @@ export function raidShare(s, i) {
 
 // mind_goals (chooseGoal.more) : le jour du départ, chef et compagnons marchent jusqu'aux bêtes, s'attendent une demi-heure, puis traquent.
 export function expeditionGoal(s, i, M) {
-  const X0 = expWith(s, i); if (!X0 || X0[PH] !== 1 || (M && M.raid === s.day)) return null; const g = groupAt(s, X0[GID]) || [X0[X], X0[Y]];
+  const X0 = expWith(s, i); if (!X0 || X0[PH] !== 1 || (M && M.raid === s.day)) return null; if (kindOf(s, X0) === LGD) return expeditionGoal.lgd ? expeditionGoal.lgd(s, i, X0) : null; const g = groupAt(s, X0[GID]) || [X0[X], X0[Y]];
   return { k: 'raid', sc: 90, S: [{ k: 'go', x: g[0], y: g[1], r: 10 }, { k: 'wait', min: 30 }, { k: 'hunt', gid: X0[GID] }, { k: 'hunt', gid: X0[GID] }, { k: 'hunt', gid: X0[GID] }, { k: 'hunt', gid: X0[GID] }], o: { mem: 'raid' } };
 }
 // scars.preyOfStep.more : les bêtes (ou brigands) du groupe visé, à portée de celui qui traque, la plus proche d'abord.
@@ -135,16 +139,16 @@ export function expeditionPrey(s, i, st) {
   return out.sort((a, b) => a[0] - b[0]).map((p) => p[1]);
 }
 // scars.daresMem.party : en troupe, on ose davantage.
-export const inRaid = (s, i) => { const X0 = expWith(s, i); return !!X0 && X0[PH] === 1; };
+export const inRaid = (s, i) => { const X0 = expWith(s, i); return !!X0 && X0[PH] === 1 && (kindOf(s, X0) === LGD ? 2.4 : true); }; // une bête légendaire : ils sont venus pour elle
 
 // Dialogue : se joindre à l'expédition de i (chef ou membre), tant qu'elle n'est pas rentrée.
 export function expChoices(s, i) {
   const X0 = expWith(s, i); if (!X0 || X0[HERO] & 1) return [];
-  return [{ k: 'exp:join', label: `Je viens avec vous contre ${KINDS[kindOf(s, X0)]}.` }];
+  return [{ k: 'exp:join', label: `Je viens avec vous contre ${against(s, X0)}.` }];
 }
 export function expChoose(s, i, k) {
   if (k !== 'exp:join') return null; const X0 = expWith(s, i); if (!X0) return { text: 'C\'est fini, maintenant.' };
-  X0[HERO] |= 1; setWaypoint(s, X0[X], X0[Y], 'Expédition');
+  X0[HERO] |= 1; if (kindOf(s, X0) === LGD && stepExpedition.join) stepExpedition.join(s, X0); setWaypoint(s, X0[X], X0[Y], 'Expédition');
   s.events.push({ t: 'expedition', k: 'join', idx: X0[LD], town: X0[TN], tick: s.tick });
   return { text: X0[PH] === 0 ? `Bien ! Une lame de plus. On part à l'aube, ${whereIs(X0[X], X0[Y]).text} : je te l'ai marqué.` : `Alors suis-nous, c'est ${whereIs(X0[X], X0[Y]).text}. Je te l'ai marqué.`, close: false };
 }
@@ -152,5 +156,5 @@ export function expChoose(s, i, k) {
 export function expLine(s, i) {
   const X0 = expWith(s, i); if (!X0) return '';
   const who = X0[LD] === i ? 'je mène' : `${personOf(s, X0[LD]).first} mène`;
-  return X0[PH] === 0 ? `Demain, ${who} une expédition contre ${KINDS[kindOf(s, X0)]}, ${whereIs(X0[X], X0[Y]).text}.` : `On est en expédition contre ${KINDS[kindOf(s, X0)]} : ${who} la troupe.`;
+  return X0[PH] === 0 ? `Demain, ${who} une expédition contre ${against(s, X0)}, ${whereIs(X0[X], X0[Y]).text}.` : `On est en expédition contre ${against(s, X0)} : ${who} la troupe.`;
 }

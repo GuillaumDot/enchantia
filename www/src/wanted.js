@@ -24,14 +24,14 @@ export const WANTED = Object.freeze({ see: 7, every: 10, ok: 0.75, min: 6, dark:
 const W = [3, 2, 2, 2, 1, 2, 1, 1, 1, 2, 1, 1], NAMED = 12, SIL = new Set([0, 4, 5, 8, 10]); // sg[12] : nom su ; silhouette de nuit
 const STYLE = ['short', 'long', 'pony', 'bun', 'topknot', 'wild', 'bald'], STYLE_FR = ['courts', 'longs', 'noués en queue', 'en chignon', 'noués sur le crâne', 'hirsutes', ''];
 const BEARD = ['none', 'full', 'short', 'mustache', 'goatee'], BEARD_FR = ['', 'une barbe fournie', 'une barbe courte', 'une moustache', 'un bouc'];
-const HEAD = ['none', 'hood', 'cowl', 'kettle', 'nasal', 'horned', 'skullcap', 'fur', 'cap', 'straw', 'circlet', 'bandana', 'coif', 'bascinet', 'greathelm'];
-const HEAD_FR = ['tête nue', 'une capuche', 'un capuchon', 'un chapel de fer', 'un casque à nasal', 'un casque à cornes', 'une calotte', 'un bonnet de fourrure', 'un bonnet', 'un chapeau de paille', 'un cercle d\'or', 'un bandeau', 'un camail', 'un bassinet', 'un heaume'];
-const WEAR_FR = ['hardes|p', 'veste|f', 'tunique|f', 'robe|f', 'tablier|m', 'tabard|m', 'armure de cuir|f', 'cotte de mailles|f', 'armure de plates|f'];
-const WEAR = ['rags', 'vest', 'tunic', 'robe', 'apron', 'tabard'];
+const HEAD = ['none', 'hood', 'cowl', 'kettle', 'nasal', 'horned', 'skullcap', 'fur', 'cap', 'straw', 'circlet', 'bandana', 'coif', 'bascinet', 'greathelm', 'veil', 'biggin', 'chaperon', 'felt', 'tuque'];
+const HEAD_FR = ['tête nue', 'une capuche', 'un capuchon', 'un chapel de fer', 'un casque à nasal', 'un casque à cornes', 'une calotte', 'un bonnet de fourrure', 'un bonnet', 'un chapeau de paille', 'un cercle d\'or', 'un bandeau', 'un camail', 'un bassinet', 'un heaume', 'un voile', 'un béguin', 'un chaperon', 'un chapeau de feutre', 'un bonnet de laine'];
+const WEAR_FR = ['hardes|p', 'veste|f', 'tunique|f', 'robe|f', 'tablier|m', 'tabard|m', 'armure de cuir|f', 'cotte de mailles|f', 'armure de plates|f', 'robe lacée|f', 'surcot|m', 'houppelande|f', 'pourpoint|m', 'sarrau|m', 'froc|m'];
+const WEAR = ['rags', 'vest', 'tunic', 'robe', 'apron', 'tabard', '', '', '', 'gown', 'surcot', 'coat', 'doublet', 'smock', 'habit']; // 6 à 8 : armures ; ne jamais réordonner (avis cloués)
 const WPN = ['none', 'wpn_sword', 'wpn_axe', 'wpn_spear', 'wpn_bow', 'wpn_hammer', 'dagger', 'mace', 'staff'], WPN_FR = ['', 'une épée', 'une hache', 'une lance', 'un arc', 'un marteau de guerre', 'une dague', 'une masse', 'un bâton'];
 const TINT_FR = ['noirs', 'bruns', 'châtains', 'blonds', 'roux', 'gris'], COL_FR = ['sombre', 'brun', 'rouge', 'vert', 'bleu', 'clair', 'gris'];
 const col = (k, g) => { const w = COL_FR[k] || 'sombre'; return g === 'm' || /[e]$/.test(w) && g !== 'p' ? w : g === 'p' ? (/[es]$/.test(w) ? w.replace(/e$/, 'es') : w + 'es').replace(/ses$/, 'ses') : w + 'e'; };
-const COVER = new Set([1, 2, 14]), HELM = new Set([3, 4, 5, 6, 7, 12, 13]); // capuche : ni cheveux, ni barbe, ni visage ; casque : ni cheveux
+const COVER = new Set([1, 2, 14]), HELM = new Set([3, 4, 5, 6, 7, 12, 13, 15]); // capuche : ni cheveux, ni barbe, ni visage ; casque : ni cheveux
 const at = (L, v) => Math.max(0, L.indexOf(v)), ofName = (n) => (n.startsWith('Les ') ? 'des ' + n.slice(4) : /^[AEIOUÉ]/.test(n) ? 'd\'' + n : 'de ' + n);
 function tint(c) { const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, l = (r + g + b) / 3; return r - b < 24 && l > 110 ? 5 : r > g * 1.6 && r > 80 ? 4 : l < 36 ? 0 : l < 70 ? 1 : l < 110 ? 2 : 3; }
 function hue(c) { if (!c) return 0; const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, l = (r + g + b) / 3; return l < 45 ? 0 : l > 150 ? 5 : r > g + 30 && r > b + 30 ? 2 : g > r + 8 && g >= b ? 3 : b > r + 8 ? 4 : Math.abs(r - b) < 20 && Math.abs(r - g) < 20 ? 6 : 1; }
@@ -68,7 +68,7 @@ export function describe(g) {
   const [sex, st, ti, be, hd, wr, co, cl, wp, fc, tall, cs] = g, ht = tall < 0 ? 1 : tall, who = sex ? (ht === 2 ? 'Une grande femme' : ht === 0 ? 'Une petite femme' : 'Une femme') : (ht === 2 ? 'Un homme grand' : ht === 0 ? 'Un homme petit' : 'Un homme');
   const hair = COVER.has(hd) || HELM.has(hd) || st < 0 || ti < 0 ? '' : st === 6 ? 'le crâne rasé' : `cheveux ${STYLE_FR[st]} et ${TINT_FR[ti]}`;
   const [wn, wg] = (WEAR_FR[wr] || WEAR_FR[0]).split('|');
-  const bits = [hair, COVER.has(hd) || be < 0 ? '' : BEARD_FR[be], hd > 0 ? HEAD_FR[hd] : '', `en ${wn}${wr < 6 && co >= 0 ? ' ' + col(co, wg) : ''}`, cl > 0 ? 'cape ' + col(cl - 1, 'f') : '', WPN_FR[wp] || '',
+  const bits = [hair, COVER.has(hd) || be < 0 ? '' : BEARD_FR[be], hd > 0 ? HEAD_FR[hd] : '', `en ${wn}${(wr < 6 || wr > 8) && co >= 0 ? ' ' + col(co, wg) : ''}`, cl > 0 ? 'cape ' + col(cl - 1, 'f') : '', WPN_FR[wp] || '',
     fc > 0 && !COVER.has(hd) ? 'une cicatrice au visage' : '', cs > 0 && SETTLEMENTS[cs - 1] ? 'aux couleurs ' + ofName(SETTLEMENTS[cs - 1].name) : ''].filter(Boolean);
   return `${who}, ${bits.join(', ')}${co < 0 && cl < 0 && st < 0 ? ', vu de nuit' : ''}.`;
 }

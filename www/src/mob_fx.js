@@ -16,14 +16,14 @@ import { MOBP, bluffAt } from './mob_pose.js';
 import { gaitMix, legAt } from './beast_phase.js';
 import { srcYaw } from './herd_fx.js';
 import { faceToward } from './loco.js';
-import { TOUCH } from './anim_touch.js';
+import { sayFx } from './audio_fx.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, BZ = {}, MX = {}, LG = {};
 const ZLEG = { arm_l: 0, arm_r: 1, leg_l: 2, leg_r: 3 }; // zone touchée (gesture.hitZone) -> patte : bras = antérieurs, jambes = postérieurs
 const bump = (x) => (x > 0 && x < 1 ? Math.sin(x * Math.PI) : 0);
 const clamp = (x, m) => (x < -m ? -m : x > m ? m : x);
 const yawTo = (mesh, x, z) => { const a = Math.atan2(x - mesh.position.x, z - mesh.position.z) - mesh.rotation.y; return Math.atan2(Math.sin(a), Math.cos(a)); };
-const HORNS = /^(stag|chamois|goat)$/;
+const HORNS = /^(stag|chamois|goat|aurochs|elk)$/;
 
 function mobFx(R, dt, mesh) {
   const u = mesh.userData, P = R.P, H = R.info.hipH, sc = mesh.scale.x || 1, sp = P.spine || P.root, hd = P.head, near = u.lodNear !== false;
@@ -104,7 +104,7 @@ export function packCall(app, s) {
     for (let q = 0; q < cb.n; q++) { const j = cb.slots[q], g = j >= 0 && j !== i && s.ext[j]; if (!g || g.grp !== e.grp) continue; const o = app.ctx.entityMeshes.get(j + 1), dd = o ? Math.hypot(o.position.x - m.position.x, o.position.z - m.position.z) : 0; if (dd > fd) { fd = dd; far = o; } }
     if (!far) continue;
     const u = m.userData; u.howl = 1.6; u.callT = 2.6; u.callX = far.position.x; u.callZ = far.position.z;
-    if (TOUCH.play && u.lodNear !== false) TOUCH.play('amb_wolf_howl', m);
+    if (u.lodNear !== false) sayFx(i, 'howl', m); // à sa voix (audio_fx)
   }
 }
 

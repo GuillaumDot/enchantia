@@ -4,7 +4,7 @@
 // tournent la tête, les gens restés dehors près du danger courent s'abriter, le guet se fait plus attentif. Si le danger approche, c'est
 // l'alerte. Le héros là-haut voit de même (stepLookout.from) et peut la donner. Tout est transitoire (s.wd.sp), rien n'est sauvegardé.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js';
+import { getNpc } from './state.js'; import { FAUNA, faunaName } from './fauna.js';
 import { TC, townCell } from './settlement.js';
 import { wd, placeById, raiseWard } from './ward.js';
 import { visOf, seeRange } from './light.js';
@@ -27,7 +27,7 @@ function lineOf(s, what, tg, n, dir) {
   if (what === 'cart') return `Une charrette sur la route, ${dir}.`;
   if (what === 'hero') return `Un voyageur, ${dir}.`;
   if (what === 'bandit') return n > 1 ? `Des brigands, ${dir} !` : `Un homme en armes, ${dir} !`;
-  const q = getNpc(s, tg, Q), k = (s.ext[tg] && s.ext[tg].kind) || ['wolf', '', 'bear', ''][q.beastVar & 3], [one, many] = k === 'wolf' ? ['Un loup', 'Des loups'] : k === 'bear' ? ['Un ours', 'Des ours'] : ['Une bête', 'Des bêtes'];
+  const q = getNpc(s, tg, Q), e = s.ext[tg] || {}, k = e.kind || (e.boss ? 'wyrm' : ['wolf', '', 'bear', ''][q.beastVar & 3]), [one, many] = FAUNA[k] ? [faunaName.un(k).replace('u', 'U'), 'Des ' + FAUNA[k].frs] : k === 'wolf' ? ['Un loup', 'Des loups'] : k === 'bear' ? ['Un ours', 'Des ours'] : k === 'wyrm' ? ['Le wyrm', 'Le wyrm'] : ['Une bête', 'Des bêtes'];
   return `${n > 1 ? many : one}, ${dir} !`;
 }
 

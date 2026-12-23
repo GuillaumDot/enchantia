@@ -44,7 +44,7 @@ export function matOf(key) {
 // Sol d'une case (getCell) : 'soft' herbe/terre/boue, 'hard' pierre/route/pavé, 'wood' plancher/pont, 'water', 'snow'.
 const SURF = ['soft', 'soft', 'hard', 'hard', 'water', 'soft', 'hard', 'snow', 'wood', 'hard'];
 export function surfaceOf(cell, winter = false) {
-  if (cell & (1 << 23)) return 'wood'; // drapeau Interior (grid.js)
+  if (cell & (1 << 23)) return (cell & 0x38f) === 0x81 ? 'hard' : 'wood'; // drapeau Interior (grid.js) ; roche des galeries (mine_map.FLOOR)
   const s = cell & 15, cover = (cell >> 10) & 3, f = SURF[s] || 'soft';
   if (cover === 3 && s === 2) return 'wood'; // route sur l'eau = pont de planches
   return winter && f === 'soft' ? 'snow' : f;

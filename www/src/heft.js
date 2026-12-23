@@ -13,6 +13,7 @@ import { discLevel, D } from './disciplines.js';
 import { addEffort } from './physique.js';
 import { illOf, BODY } from './body.js';
 import { itemInfo } from './inventory.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const HEFT = Object.freeze({
@@ -31,6 +32,7 @@ const THINGS = Object.freeze({
   prop_cart: O('Charrette à bras|f', 240, '', 0.22), prop_cart_02: O('Chariot', 320, '', 0.22), market_stall: O('Étal|l', 130), int_bench: O('Banc', 32),
   prop_lantern: O('Lanterne|f', 6), brazier_ruin: O('Vieux brasero', 55), prop_brazier: O('Brasero', 60), prop_barricade: O('Chevaux de frise|p', 85),
   log_fallen_01: O('Tronc couché', 190, '', 0.5), int_alchemy_table: O('Table d\'alchimie|f', 48), forge_anvil: O('Enclume|l', 140), boat_row: O('Barque|f', 95),
+  prop_loom: O('Métier à tisser', 160), prop_tailor: O('Table de coupe|f', 55), prop_dye_vat: O('Cuve de teinture|f', 400, 'maçonné'),
   boat_barque: O('Grande barque|f', 380), banner_z5: O('Bannière|f', 9), statue_broken: O('Statue brisée|f', 1300), pillar_broken: O('Fût de colonne', 900),
   chest: O('Coffre', 38), table: O('Table|f', 30), bed: O('Lit', 45), chair: O('Chaise|f', 7), rug: O('Tapis', 6), candelabra: O('Chandelier', 12),
   bookshelf: O('Bibliothèque|f', 60), cupboard: O('Buffet', 70), alchemy_table: O('Table d\'alchimie|f', 48),
@@ -45,7 +47,7 @@ const UNKNOWN = O('Objet', 0, 'maçonné'), ORE = O('Filon', 5000, 'enraciné');
 const WHY = Object.freeze({ maçonné: 'C\'est maçonné : rien ne le bougera.', planté: 'C\'est planté en terre.', scellé: 'C\'est scellé.', enraciné: 'Ça tient par les racines.', tas: 'Un tas ne se pousse pas : il se charge.' });
 // Bêtes : [force, kg] adultes (un petit : 40 %). Le cheval de trait tire, le wyrm déplace ce qu'il veut.
 const BEAST = { wolf: [30, 45], boar: [45, 90], bear: [110, 300], stag: [50, 170], chicken: [1, 2], goat: [18, 45], sheep: [16, 60], pig: [30, 110], cow: [90, 550], horse: [140, 650], wyrm: [600, 4000],
-  fox: [4, 7], lynx: [16, 22], chamois: [14, 40], roe: [10, 25], ghoul: [45, 45] }; // faune (fauna.js) : la goule, sèche et nerveuse, a la force d'un homme
+  fox: [4, 7], lynx: [16, 22], chamois: [14, 40], roe: [10, 25], ghoul: [45, 45], ...Object.fromEntries(FAUNA_KINDS.filter((k) => FAUNA[k].look).map((k) => [k, FAUNA[k].kg])) }; // faune (fauna.js) : la goule, sèche et nerveuse, a la force d'un homme
 const WILD = ['wolf', 'boar', 'bear', 'stag'], AGE = [0.1, 0.35, 0.7, 1, 0.8], GROWN = [0.25, 0.45, 0.8, 1, 0.95];
 const JOB_T = [6, 4, 0, 1, 10, 8, 5, 3]; // gestes de force que donne un métier : guerrier, rôdeur, mage, prêtre, forgeron, paysan, chasseur, roublard
 export const FORCE_FR = Object.freeze([[78, 'Colosse'], [60, 'Fort'], [45, 'Solide'], [30, 'Ordinaire'], [18, 'Faible'], [0, 'Frêle']]);
