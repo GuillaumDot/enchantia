@@ -55,6 +55,7 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Modeler les bêtes, les armes et sacs, les humains et leurs habits (sans navigateur) → `www/models` | `node scripts/make_beings.mjs [espèces] [--dry]` · `node scripts/make_gear.mjs [pièces]` · `node scripts/make_humans.mjs [habits\|pièces] --jobs 4 --from /tmp/base/www/models` (arbre du commit 831b07b : corps et habits d’origine) |
 | Planche des bêtes, des humains et des armes dans la vraie chaîne de rendu | `node tools/pw/beings.mjs out.png [--only 'wolf\|fox'] [--humans] [--root /tmp/base]` · `node tools/pw/rig.mjs out.png --looks looks.json --clip walk` |
 | Gros plan d’êtres dans une vraie partie (charrette, cavalier, héros, loup, garde) | `node tools/pw/near.mjs dossier/ cart mount hero wolf guard@12` |
+| Couleur de peau telle qu'elle sort à l'écran, teint voulu contre teint vu, à chaque heure (peau trop pâle, trop sombre) | `node tools/pw/teint.mjs planche.png` · `--who 6 --own` (habitants voisins) · `--tier 0` · `--root /tmp/base` (avant/après) |
 | L'argent total de l'île, jour par jour : il ne doit ni fondre ni gonfler sans raison… | `node tools/money.mjs` (options : en-tête du fichier) |
 | Échanges entre habitants, jour par jour : ventes, trocs, dons, prêts rendus, refus, tuyaux, qui vend à qui, répliques en clair | `node tools/barter.mjs 7 3 [--say 14] [--only swap,gift]` |
 | Comment circulent les nouvelles (s.w.nv, news.js) : monde complet sous Node… | `node tools/news.mjs` (options : en-tête du fichier) |
