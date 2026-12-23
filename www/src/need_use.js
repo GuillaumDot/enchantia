@@ -5,7 +5,7 @@
 // livrer un chargement d'un bourg à un autre qui en manque (trade : le bien passe d'un stock à l'autre, le bourg servi le paie) ;
 // remplir les réserves du bourg (stock, quests.turnInQuest). Hors de vue, ce qui est promis se fait quand même (stepNeedUseDay).
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc } from './state.js';
+import { getNpc, setNpc } from './state.js'; import { realX } from './fold.js';
 import { townOf, goodPrice } from './economy.js';
 import { wearOf, addWear, repairLot, lotNear, ENTROPY } from './entropy.js';
 import { transientOf } from './climate.js';
@@ -65,7 +65,7 @@ export function useTarget(s, i) {
   if (u[0] === 'mend' || u[0] === 'settle') { const o = lotNear.of(u[1]); return o ? (o.l.door || [Math.round(o.l.x), Math.round(o.l.y) + 1]) : null; }
   if (!alive(s, u[1])) return null;
   const m = getNpc(s, u[1], J), ej = s.ext[u[1]];
-  return ej && ej.home && ej.house && Math.abs(m.gridX - ej.house[0]) <= 2 && Math.abs(m.gridY - ej.house[1]) <= 2 ? ej.home : [m.gridX, m.gridY]; // chez lui : on frappe à la porte
+  return ej && ej.home && ej.house && ((Math.abs(m.gridX - ej.house[0]) <= 2 && Math.abs(m.gridY - ej.house[1]) <= 2) || realX(m.gridX) !== m.gridX) ? ej.home : [realX(m.gridX), m.gridY]; // chez lui : on frappe à la porte
 }
 
 // Tenir la promesse (sur place, ou hors de vue). -> { ok, text }

@@ -35,7 +35,7 @@ function trough(s, id) {
   if (TR.has(id)) return TR.get(id);
   const T = SETTLEMENTS[id]; let o = null;
   if (T && T.r > 0) {
-    const p = T.spots && T.spots.pasture, st = (T.lots || []).find((l) => l.loc === 'stable' || l.use === 'stable' || l.use === 'barn');
+    const p = T.spots && T.spots.pasture, st = (T.lots || []).find((l) => l.loc === 'stable' || (!l.part && (l.use === 'stable' || l.use === 'barn')));
     const at = p ? [Math.round(p.x), Math.round(p.y)] : st ? st.door : [Math.round(T.x), Math.round(T.y) + 1];
     if (!waterNear(s, at[0], at[1], 12)) o = { x: at[0], y: at[1], id };
   }

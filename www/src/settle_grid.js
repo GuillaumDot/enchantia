@@ -30,6 +30,7 @@ export function put(x, y, c) {
 // cellAt.base : la case telle que le bourg la voyait pendant sa pose (les portes des maisons s'y règlent : interiors.js).
 const HELD = new Map(), LATE = new Map(); put.hold = put.late = false;
 put.free = () => { const l = [...HELD.keys()]; for (const [k, o] of HELD) { LATE.set(k, cells.get(k)); cells.set(k, o); } HELD.clear(); put.late = true; return l; };
+put.clear = (x, y, c) => { const k = K(Math.round(x), Math.round(y)); cells.set(k, c); LATE.delete(k); }; // case rendue à un code plus faible (mur ou parcelle qui change de place : settle_halls.js, settle_castle.js)
 export function cellAt(x, y) { return x < B[0] || x > B[2] || y < B[1] || y > B[3] ? 0 : cells.get(K(x, y)) | 0; }
 cellAt.base = (x, y) => { const k = K(x, y), v = LATE.get(k); return v === undefined ? cells.get(k) | 0 : v; };
 export const at = (x, y) => cellAt(Math.round(x), Math.round(y));
@@ -41,6 +42,7 @@ export function plant(x, y, kind = 0) { // arbre planté : lu par settle_feat.to
   if ((cells.get(k) | 0) > TC.YARD) return false; TREE.add(k); if (kind) TKIND.set(k, kind); return true;
 }
 export const planted = (x, y) => TREE.has(K(x, y));
+plant.cut = (x, y) => { const k = K(x, y); TREE.delete(k); TKIND.delete(k); }; // abattu : une salle s'étend là (settle_halls.js)
 planted.kind = (x, y) => TKIND.get(K(x, y)) | 0;
 export function disk(cx, cy, r, c) { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) put(x, y, c); }
 export function freeRect(x, y, hw, max = TC.TOWN) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) if (at(x + dx, y + dy) > max) return false; return true; }

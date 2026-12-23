@@ -4,7 +4,7 @@
 // (perceive.noticeR.ear, npc_life) ; et qui fait du bruit s'entend de plus loin (perceive.noiseOf). Ce que chacun voit reste jugé par
 // perceive.js, pour tous et partout. Rien n'est sauvegardé (s.wt.ears : idx -> { x, y, kind, src, t }).
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js';
+import { getNpc } from './state.js'; import { realX } from './fold.js'; import { roomAt, furnAt } from './interiors.js';
 import { getCell } from './grid.js';
 import { heightAt } from './relief.js';
 import { sensesOf, noticeR, noiseOf, noticed, sightOf } from './perceive.js';
@@ -24,7 +24,7 @@ const earsOf = (s) => { const wt = transientOf(s); return wt.ears || (wt.ears = 
 export function hasLineOfSight(s, x0, y0, x1, y1) {
   if (!s || !s.grid) return true;
   const dx = x1 - x0, dy = y1 - y0, steps = Math.max(Math.abs(dx), Math.abs(dy));
-  if (steps <= 1) return true;
+  if (steps <= 1) return true; const r = roomAt(x0, y0); if (r && r.lv && furnAt.cut.line(x0, y0, x1, y1)) return false;
   const h0 = heightAt(s.grid, x0, y0) + NPC_SENSE.eyeH, h1 = heightAt(s.grid, x1, y1) + NPC_SENSE.eyeH;
   for (let k = 1; k < steps; k++) {
     const t = k / steps, x = Math.round(x0 + dx * t), y = Math.round(y0 + dy * t);
@@ -41,12 +41,12 @@ export function hasLineOfSight(s, x0, y0, x1, y1) {
 export function hearScore(s, i, snd) {
   if (!snd || i < 0 || i >= s.npcCount || i === snd.src) return 0;
   const o = getNpc(s, i, O); if (!(o.bitFlags & FL.ALIVE)) return 0;
-  const d = Math.hypot(snd.x - o.gridX, snd.y - o.gridY); if (d > (snd.power + 14) * (1 + NPC_SENSE.windGain)) return 0;
+  const ox = realX(o.gridX), floor = ox !== o.gridX ? 0.7 : 1, d = Math.hypot(snd.x - ox, snd.y - o.gridY); if (d > (snd.power + 14) * (1 + NPC_SENSE.windGain)) return 0;
   const reach = snd.power + sensesOf(s, i).ear * 1.4; if (d > Math.max(1.5, reach * (1 + NPC_SENSE.windGain))) return 0;
-  const wind = 1 + windDrift(s, snd.x, snd.y, o.gridX, o.gridY) * Math.min(1, windVec(s, snd.x, snd.y).speed / 6) * NPC_SENSE.windGain;
-  const a = s.grid ? getCell(s.grid, o.gridX, o.gridY) : 0, b = s.grid ? getCell(s.grid, snd.x, snd.y) : 0;
-  const wall = ((a >> 23) & 1) !== ((b >> 23) & 1) ? NPC_SENSE.insideAtten : hasLineOfSight(s, snd.x, snd.y, o.gridX, o.gridY) ? 1 : 0.72;
-  const r = Math.max(1.5, reach * wind * wall * (s.weather === 4 ? NPC_SENSE.snowAtten : 1) * (o.bitFlags & FL.ASLEEP ? NPC_SENSE.asleep : 1));
+  const wind = 1 + windDrift(s, snd.x, snd.y, ox, o.gridY) * Math.min(1, windVec(s, snd.x, snd.y).speed / 6) * NPC_SENSE.windGain;
+  const a = s.grid ? getCell(s.grid, ox, o.gridY) : 0, b = s.grid ? getCell(s.grid, snd.x, snd.y) : 0;
+  const wall = ((a >> 23) & 1) !== ((b >> 23) & 1) ? NPC_SENSE.insideAtten : floor < 1 || hasLineOfSight(s, snd.x, snd.y, ox, o.gridY) ? 1 : 0.72; // d'un étage à l'autre : le plancher assourdit
+  const r = Math.max(1.5, reach * wind * wall * floor * (s.weather === 4 ? NPC_SENSE.snowAtten : 1) * (o.bitFlags & FL.ASLEEP ? NPC_SENSE.asleep : 1));
   return d > r ? 0 : +Math.max(0, Math.min(1, 1 - d / (r + 0.5))).toFixed(3);
 }
 
@@ -58,11 +58,12 @@ export function emitSound(s, x, y, power = 6, kind = 'noise', src = -1) {
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
     const k = hearScore(s, i, snd); if (k < NPC_SENSE.turn) continue;
-    if (getNpc(s, i, O).bitFlags & FL.ASLEEP) { if (k >= NPC_SENSE.wake && !((s.ext[i] || {}).ko > t)) { wakeUp(s, i, src); if (s.rt && s.rt[i]) s.rt[i].wk = t + 600; if (s.wd && s.wd.doze) delete s.wd.doze[i]; n++; } continue; }
+    if (getNpc(s, i, O).bitFlags & FL.ASLEEP) { if (k >= NPC_SENSE.wake && !((s.ext[i] || {}).ko > t)) { wakeUp(s, i, src); if (s.rt && s.rt[i]) { s.rt[i].wk = t + 600; if (emitSound.woke) emitSound.woke(s, i); } if (s.wd && s.wd.doze) delete s.wd.doze[i]; n++; } continue; }
     E.set(i, { x, y, kind, src, t }); n++;
   }
   return n;
 }
+emitSound.woke = null; // posé par room_walk : réveillé à l'étage, il descend voir
 // Ce que i écoute en ce moment (le dernier bruit entendu, encore frais), ou null.
 export function heardAt(s, i) { const q = s && s.wt && s.wt.ears && s.wt.ears.get(i); return q && (s.tick | 0) - q.t <= NPC_SENSE.hold ? q : null; }
 

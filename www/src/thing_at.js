@@ -11,6 +11,7 @@ import { featAt, featCode, FEAT, FC } from './biome_feat.js';
 import { fenceAt } from './fence_line.js';
 import { footOf, footDiscs, cellShut } from './foot.js';
 import { gateShut, wallsOf } from './gate_frame.js';
+import { heart } from './settle_halls.js';
 import { roomAt, furnAt, GATES } from './interiors.js';
 import { lotCells, modelFor } from './room_fit.js';
 import { objAt, objById } from './movables.js';
@@ -68,7 +69,7 @@ function index() { // case -> bâtiment, case -> pièce de rempart ; fait au pre
   };
   for (const t of SETTLEMENTS) {
     const st = WOODY[t.style] || '';
-    for (const l of t.lots) { const type = modelFor.type(l); if (type !== 'cemetery') lot(t, l.x, l.y, type, l.rot, st); }
+    for (const l of t.lots) { const type = modelFor.type(l); if (type !== 'cemetery' && !l.part) lot(t, ...heart(l), type, l.rot, st); }
     for (const f of t.farms) if (f.house) lot(t, f.house.x, f.house.y, 'farm', f.house.rot, st);
     for (const w of t.works || []) lot(t, w.x, w.y, '', w.rot, st, w.k);
     const W = wallsOf(t).map((w) => thing(WALL[w.k][0], w.x, w.y, w.rot, w.sx || WALL[w.k][1], 1, 1, RAMP[WALL[w.k][0]], t.id));
@@ -77,7 +78,7 @@ function index() { // case -> bâtiment, case -> pièce de rempart ; fait au pre
     walls(W);
   }
   for (const t of SITES) walls(t.props.filter((p) => RAMP[p.k]).map((p) => thing(p.k, p.x, p.y, p.rot, p.sx || 1, 1, 1, RAMP[p.k], t.id))); // enceinte d'un repaire
-  for (const t of SITES) for (const l of t.lots) if (l.key !== 'stilt_hut' || lotCells.room(l.x, l.y)) lot(t, l.x, l.y, 'cabin', l.rot, 'wood'); else IX.block.set(K(Math.round(l.x), Math.round(l.y)), thing(l.key, l.x, l.y, l.rot, l.sx, 1, l.sx, 'roof', t.id));
+  for (const t of SITES) for (const l of t.lots) if (l.key !== 'stilt_hut' || lotCells.room(l.x, l.y)) lot(t, ...heart(l), 'cabin', l.rot, 'wood'); else IX.block.set(K(Math.round(l.x), Math.round(l.y)), thing(l.key, l.x, l.y, l.rot, l.sx, 1, l.sx, 'roof', t.id));
   return IX;
 }
 function walls(W) { // chaque case touchée garde la pièce dont le pied est le plus près de son centre ; à égalité, la plus haute

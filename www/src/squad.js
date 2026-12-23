@@ -1,7 +1,7 @@
 // www/src/squad.js — Ordres aux recrues (Kenshi / Baldur's Gate), pur (aucun DOM) : sélection, ordres, attitudes, formation,
 // déplacement hors combat (petit A* borné) et plan de tour en combat. Données : s.ext[i].order/stance/ax/ay/tgt, s.squad.sel.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc } from './state.js';
+import { getNpc, setNpc } from './state.js'; import { levelOf } from './fold.js';
 import { enterCombat, execAction } from './combat.js'; import { comboAct } from './combo_ai.js';
 import { politeStep } from './crowd.js'; import { occupantAt } from './collide.js';
 import { aggress, isFeud } from './relations.js'; import { pickFoe, joinLate, MATE } from './mate_fight.js';
@@ -121,7 +121,7 @@ export function stepSquad(s) {
   const tr = trace(S, p.gridX, p.gridY), form = formOf(s), walk4 = list.filter((i) => !/^(hold|goto|attack|ride)$/.test(s.ext[i].order || '')), fk = form === 'file' ? `${p.gridX},${p.gridY}:${walk4}` : ''; // en file, le rang se garde tant que le héros ne bouge pas
   const pas = S.pas || (S.pas = {}), rk = fk && S.fk === fk ? S.rk : (S.rk = ranksOf(s, walk4, form)); S.fk = fk;
   list.forEach((i, r0) => {
-    const e = s.ext[i], n = getNpc(s, i, B), o = e.order || 'follow', d = cheb(n, p), rank = rk[i] ?? r0, rc = s.react && s.react[i];
+    const e = s.ext[i], n = getNpc(s, i, B), o = e.order || 'follow', d = cheb(n, p), rank = rk[i] ?? r0, rc = s.react && s.react[i]; if (levelOf(n.gridX) !== null) return; // resté à un autre étage : levels.js le ramène
     if (o === 'ride') { if (n.gridX !== p.gridX || n.gridY !== p.gridY) { setNpc(s, i, { gridX: p.gridX, gridY: p.gridY }); moved++; } return; } // le cheval que monte le héros reste sous lui (steed.js)
     if (rc && rc.act === 'engage' && rc.t > s.tick) return; // au contact d'une menace (npc_react.js) : pas de tiraillement avec la formation
     if (go && go[i]) return; // en course (mate_go.js) : il revient de lui-même

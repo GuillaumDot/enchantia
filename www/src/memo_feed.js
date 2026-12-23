@@ -3,7 +3,7 @@
 // quelqu'un, un soin, un service rendu ou reçu, une leçon, un détroussement, une bête qui mord, un mariage, une reddition. Héros et
 // habitants passent par la même écoute : l'île se souvient d'elle-même, que le héros soit là ou non.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js';
+import { getNpc } from './state.js'; import { realX } from './fold.js';
 import { beastKind } from './herd.js';
 import { commit } from './repute.js';
 import { remember, forgetDay, SPECIES } from './memo.js';
@@ -15,7 +15,7 @@ const DEED_MEM = { extort: 'rob', theft: 'theft', theft_grave: 'theft', theft_cr
 const sp = (s, i) => { const n = getNpc(s, i, B), e = s.ext[i]; if (!(n.bitFlags & FL.BEAST)) return n.bitFlags & FL.HOSTILE || n.faction >= 2 ? 5 : -1; const k = e && e.boss ? 'wyrm' : beastKind(n, e); return SPECIES.indexOf(k); };
 const isHuman = (s, i) => i >= 0 && i < s.npcCount && !(getNpc(s, i, N).bitFlags & FL.BEAST);
 const wild = (s, i) => { const e = s.ext[i]; return !(e && (e.farm !== undefined || e.tamed || e.follow || e.cart !== undefined)); };
-const where = (s, i) => { const n = getNpc(s, i, N); return { x: n.gridX, y: n.gridY }; };
+const where = (s, i) => { const n = getNpc(s, i, N); return { x: realX(n.gridX), y: n.gridY }; };
 
 // Écoute des événements du cœur. Rend le nombre de souvenirs posés.
 export function feedMemo(s, ev) {

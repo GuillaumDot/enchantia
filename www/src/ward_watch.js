@@ -5,7 +5,7 @@
 // le héros réveille la bande et l'envoie là où elle l'a vu. Un guetteur peut piquer du nez (moins dans une cité, plus chez des
 // brigands) : on passe alors sans être vu, ou on le réveille en le frôlant. Le héros approché la nuit s'entend demander « Qui va là ? ».
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc, hash2D } from './state.js';
+import { getNpc, setNpc, hash2D } from './state.js'; import { realX } from './fold.js';
 import { wd, wardOf, placeById, WARD, onWatch, dozing, night, raiseWard, assignWatch } from './ward.js';
 import { postOf, postsOf } from './ward_posts.js';
 import { upOf, goUp, installWalls, stepWalls } from './ward_wall.js';
@@ -23,7 +23,7 @@ import { noteMethod, adaptOf, ADAPT } from './ward_adapt.js';
 import { stepCheckpoint } from './gate_rule.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, T = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, HIDE = [0, 3, 4], POP = 16;
-const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
+const cheb = (a, b) => Math.max(Math.abs(realX(a.gridX) - realX(b.gridX)), Math.abs(a.gridY - b.gridY)); // au dortoir de l'étage, on est à la caserne (fold.js)
 const awake = (n) => (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.DEAD)) === FL.ALIVE;
 
 // Portée de vue d'un guetteur en pleine lumière (cases). up : 1 chemin de ronde, -1 tour de guet. La nuit, ce qu'il voit vraiment
@@ -66,7 +66,7 @@ function rouse(s, id, tg, what) {
     const guard = !camp && e.qt !== undefined, bandit = camp && n.bitFlags & FL.HOSTILE;
     if (guard || bandit) {
       delete W.doze[i]; if (n.bitFlags & FL.ASLEEP) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP });
-      const r = s.rt && s.rt[i]; if (r && r.in && e.home) { setNpc(s, i, { gridX: e.home[0], gridY: e.home[1] }); r.in = 0; }
+      const r = s.rt && s.rt[i]; if (r && r.in && e.home) { setNpc(s, i, { gridX: e.home[0], gridY: e.home[1] }); r.in = 0; r.rw = null; }
       if (bandit) W.rally[i] = { x: q.gridX, y: q.gridY, t: s.tick + (WARD.alarmT >> 1) };
       else if (what === 'body') investigate(s, i, q.gridX + (i % 3) - 1, q.gridY + ((i >> 2) % 3) - 1); // un corps : on accourt, on fouille autour
       else if (what !== 'hero' && upOf(s, i) === undefined) R[i] = { act: 'engage', tg, t: s.tick + REACT.engageT };

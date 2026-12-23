@@ -132,7 +132,7 @@ function lob(app, T, item) { // pierre sur l'ennemi visé ; huile, torche, eau s
 function build(app, T) {
   const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.34, depthWrite: false });
   T.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.8, 1.8).rotateX(-Math.PI / 2), mat, MAXT);
-  T.mesh.frustumCulled = false; T.mesh.renderOrder = 4; T.mesh.count = 0; T.mesh.visible = false; app.ctx.scene.add(T.mesh);
+  T.mesh.frustumCulled = false; T.mesh.renderOrder = 4; T.mesh.count = 0; T.mesh.visible = false; T.mesh.userData.below = 1; app.ctx.scene.add(T.mesh);
 }
 
 function paint(app, T) { // cases atteignables avec les PA restants

@@ -10,6 +10,7 @@ import { fitGoal } from './physique.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { USE, homesOf } from './town_use.js';
+import { heart } from './settle_halls.js';
 import { coronFolk } from './mine_jobs.js';
 
 const FL = MATH_CAPS.FLAGS;
@@ -109,15 +110,16 @@ function household(s, t, lot, taken, sites, hh, small) {
 // Artisans des ateliers (town_use : lot.use 'workshop') : un adulte du bourg dont le travail n'a pas de lieu propre (la place) y passe
 // ses journées ; il en a la clé (owner.js lit ext.atel).
 function crafts(s, t, i0) {
-  const free = [], home = [], at = (p, q) => !!p && !!q && p[0] === q[0] && p[1] === q[1];
+  const free = [], home = [], last = [], at = (p, q) => !!p && !!q && p[0] === q[0] && p[1] === q[1];
   for (let i = i0; i < s.npcCount; i++) { // d'abord qui n'a pas de lieu de travail (la place), puis le conjoint qui tient la maison
     const e = s.ext[i]; if (!e || e.town !== t.id || (e.cls | 0) === 0 || (getNpc(s, i).ageLife & 7) < 3) continue;
-    if (at(e.work, e.hearth)) free.push(i); else if (e.spouse !== undefined && at(e.wf, e.house)) home.push(i);
+    if (at(e.work, e.hearth)) free.push(i); else if (e.spouse !== undefined && at(e.wf, e.house)) (i < e.spouse && t.lots.some((l) => (l.loc || l.shop) && Math.round(l.x) === e.house[0] && Math.round(l.y) === e.house[1]) ? last : home).push(i); // l'aubergiste, le prêtre, le forgeron ne quittent leur maison qu'en dernier recours
   }
-  free.push(...home);
+  free.push(...home, ...last);
   for (const l of t.lots) {
     if (l.use !== 'workshop') continue;
     const i = free.shift(); if (i === undefined) break;
+    if (l.part) { const h = t.lots[l.part - 1]; Object.assign(s.ext[i], { work: h.door, wf: heart(h), craft: 'cuisinier' }); continue; } // l'atelier est devenu la cuisine de la taverne (settle_halls.js)
     Object.assign(s.ext[i], { work: l.door, wf: [l.x, l.y], atel: [l.x, l.y], craft: l.craft });
   }
 }
@@ -143,7 +145,7 @@ export function populateTowns(s) {
     if (sites.stalls.length > 1) for (let i = 0; i < 2; i++) if (settle(s, plaza[0] + (i ? -2 : 2), plaza[1], 7, taken, { hearth: plaza, town: t.id, work: sites.stalls[i], wf: plaza }) >= 0) n++; // marchands ambulants
   }
   for (const t of SITES) { const n0 = s.npcCount; // aubergiste, palefrenier, bûcherons, pèlerins, bandits : chacun à son poste, veillée au feu du lieu
-    const fire = t.camp || [t.x, t.y], lot = t.lots[0], house = lot && t.kind !== 'bandit' ? [lot.x, lot.y] : null;
+    const fire = t.camp || [t.x, t.y], lot = t.lots[0], house = lot && t.kind !== 'bandit' ? heart(lot) : null;
     for (const a of t.anchors) { if (a.fam) continue; // maison du coron : un foyer entier (mine_jobs.coronFolk)
       const i = settle(s, a.x, a.y, a.disc, taken, { hearth: fire, town: t.id, work: [a.x, a.y], wf: fire, house, host: a.host, zone: t.zone, lvl: a.lvl,
         den: a.host ? [t.x, t.y] : null }); // repaire = tanière : les bandits y patrouillent et y dorment

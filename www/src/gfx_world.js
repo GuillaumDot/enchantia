@@ -82,7 +82,7 @@ function ruins(ctx, G, s, p) { // maison à l'état de ruine : le modèle instan
   for (const T of SETTLEMENTS) {
     if (!(T.r > 0) || Math.abs(T.x - p.gridX) > T.r + 60 || Math.abs(T.y - p.gridY) > T.r + 60) continue;
     for (const l of T.lots || []) {
-      const key = lotKey(l), w = wearOf(s, key), gone = w >= ENTROPY.ruin, had = G.ruins.get(key); if (!gone && !had) continue;
+      if (l.part) continue; const key = lotKey(l), w = wearOf(s, key), gone = w >= ENTROPY.ruin, had = G.ruins.get(key); if (!gone && !had) continue;
       const room = roomAt(Math.round(l.x), Math.round(l.y)), e = room && L.get(room.id | 0);
       if (gone) {
         if (e && !e.cut) cutLot(e, true);

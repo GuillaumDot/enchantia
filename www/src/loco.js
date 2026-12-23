@@ -15,6 +15,7 @@ const row = (h, r, x, t) => cubic(h[r | ((x - 1) & 63)], h[r | (x & 63)], h[r | 
 // Hauteur du sol en un point monde (m) : surface lissée entre les centres de cases (fenêtre 64 x 64 repliée de render3d),
 // la même que le maillage du sol (gfx_terrain.js) : les pieds suivent la pente, jamais de marche.
 export function groundSmooth(h, wx, wz) {
+  const L = h.lv; if (L && wx > L.x0 && wx < L.x1 && wz > L.z0 && wz < L.z1) return L.y; // le plancher de l'étage où est le héros (groundSmooth.level)
   const fx = wx / 2, fz = wz / 2, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, w = h.win;
   if (w && h.grid && (ix - 1 < w[0] || ix + 2 > w[2] || iz - 1 < w[1] || iz + 2 > w[3])) return cubic(far(h, iz - 1, ix, tx), far(h, iz, ix, tx), far(h, iz + 1, ix, tx), far(h, iz + 2, ix, tx), tz); // hors de la fenêtre remplie : le relief lui-même
   return cubic(row(h, ((iz - 1) & 63) << 6, ix, tx), row(h, (iz & 63) << 6, ix, tx), row(h, ((iz + 1) & 63) << 6, ix, tx), row(h, ((iz + 2) & 63) << 6, ix, tx), tz);
@@ -22,11 +23,13 @@ export function groundSmooth(h, wx, wz) {
 // Hauteur d'une case (x, y entiers) dans une fenêtre du rendu (hmap marche, gmap sol nu, wmap eau) : la fenêtre repliée ne vaut que
 // pour les cases que gfx_terrain.fillRelief vient d'y écrire (h.win) ; au-delà (bornes et charrettes à 36 cases, ruines à 60, port,
 // image qui suit un saut avant syncChunks) l'indice replié tombe sur une autre case : on lit alors le relief (relief.js).
-const _R = {}, far = (h, y, x, t) => cubic(groundSmooth.cell(h, x - 1, y), groundSmooth.cell(h, x, y), groundSmooth.cell(h, x + 1, y), groundSmooth.cell(h, x + 2, y), t);
-groundSmooth.cell = (h, x, y) => {
+const _R = {}, far = (h, y, x, t) => cubic(base(h, x - 1, y), base(h, x, y), base(h, x + 1, y), base(h, x + 2, y), t);
+const base = groundSmooth.base = (h, x, y) => {
   const w = h.win; if (!w || !h.grid || (x >= w[0] && x <= w[2] && y >= w[1] && y <= w[3])) return h[((y & 63) << 6) | (x & 63)];
   reliefCell(h.grid, x, y, _R); return h.foot ? h.foot(h, x, y, _R) : _R[h.pick]; // h.foot : les pieds sont au fond de l'eau, pas dessus (gfx_terrain.js)
 };
+groundSmooth.cell = (h, x, y) => { const L = h.lv; return L && x * 2 > L.x0 && x * 2 < L.x1 && y * 2 > L.z0 && y * 2 < L.z1 ? L.y : base(h, x, y); };
+groundSmooth.level = (h, box) => { h.lv = box; }; // { x0, x1, z0, z1, y } en m : tout ce qui se pose dans cette boîte (corps, meubles, feux, caméra) se pose à y ; null : le relief (gfx_interior.js)
 
 function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 

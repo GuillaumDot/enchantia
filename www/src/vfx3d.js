@@ -56,7 +56,7 @@ export function createVfxEngine(ctx) {
   const pMat = (nb) => new THREE.ShaderMaterial({ vertexShader: PART_VS, fragmentShader: PART_FS, uniforms: { uTime: U.uTime, uFlip: flip, uHasFlip: hasFlip, uFlipEl: { value: fAt.tex }, uElMask: { value: fAt.mask }, uNB: { value: nb } }, transparent: true, depthWrite: false, blending: nb ? THREE.NormalBlending : THREE.AdditiveBlending });
   const parts = new THREE.InstancedMesh(pGeo, pMat(0), PARTS), partsN = new THREE.InstancedMesh(pGeo, pMat(1), PARTS); partsN.instanceMatrix = parts.instanceMatrix; // même tampon, 2e passe en mélange normal
   parts.count = partsN.count = PARTS; parts.frustumCulled = partsN.frustumCulled = false; parts.renderOrder = 3; partsN.renderOrder = 2;
-  const rain = rainLines(); scene.add(decals, parts, partsN, rain);
+  const rain = rainLines(); scene.add(decals, parts, partsN, rain); decals.userData.below = parts.userData.below = partsN.userData.below = 1; rain.name = 'brume';
   _m.makeScale(0, 0, 0); for (let i = 0; i < DECALS; i++) decals.setMatrixAt(i, _m); for (let i = 0; i < PARTS; i++) parts.setMatrixAt(i, _m);
   const v = { ctx, decals, dAttr, parts, partsN, pAttr, eAttr, rain, flip, hasFlip, bloodCur: 0, narrCur: 0, partCur: 0,
     dAge: new Float32Array(DECALS).fill(-1), dLife: new Float32Array(DECALS), pLife: new Float32Array(PARTS), pMax: new Float32Array(PARTS), pPos: new Float32Array(PARTS * 3), pVel: new Float32Array(PARTS * 3), pSize: new Float32Array(PARTS), breathT: 0 };
@@ -79,6 +79,11 @@ function rainLines() { // segments pluie animés GPU autour du focus ; count aju
   return l;
 }
 
+// Les traces au sol d'un niveau quitté (sang, suie) s'effacent dans la boîte b { x0, x1, z0, z1 } : elles flotteraient au-dessus du rez-de-chaussée.
+spawnDecal.sweep = (v, b) => {
+  if (!v || !v.decals) return; const a = v.decals.instanceMatrix.array;
+  for (let i = 0; i < DECALS; i++) { const o = i * 16; if (v.dAge[i] < 0 || a[o + 12] < b.x0 || a[o + 12] > b.x1 || a[o + 14] < b.z0 || a[o + 14] > b.z1) continue; v.dAge[i] = -1; _m.makeScale(0, 0, 0); v.decals.setMatrixAt(i, _m); v.decals.instanceMatrix.needsUpdate = true; }
+};
 export function spawnDecal(v, kind, x, z, size = 1, opts = {}) { // FIFO : 48 sang + 24 narratifs
   if (!v) return -1;
   const blood = kind === 0;

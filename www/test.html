@@ -806,7 +806,7 @@ Object.assign(EXPORTS, {
 // >>> intérieurs repensés : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('room_fit', 'room_plan', 'room_walk', 'knock'); ALL.push('room_fit', 'room_plan', 'room_walk', 'knock');
 Object.assign(EXPORTS, {
-  room_fit: 'BLDG WANT HOUSE_KEYS FIT LOTS free facadeOf cellsOf shapeOf lotCells scaleOf modelFor',
+  room_fit: 'BLDG WANT HOUSE_KEYS FIT LOTS free facadeOf cellsOf shapeOf lotCells scaleOf modelFor GREAT',
   room_plan: 'PLANS USES planRoom',
   room_walk: 'WALK USE_CLIP pickSpot nextStep roomEnter roomStay roomLeave roomWalkUse',
   knock: 'KNOCK KNOCK_SAY knockWanted answerOf knockAt knockAnswer rudeOpen knockGuest npcKnock' });
@@ -1192,6 +1192,29 @@ Object.assign(EXPORTS, {
   fight_tale: 'feedTale taleWords tagOf',
   ui_fight_end: 'fightEnd' });
 // <<< combat et groupe
+// >>> grandes salles : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('settle_halls', 'settle_castle', 'hall_plan', 'hall_deco', 'hall_life'); ALL.push('settle_halls', 'settle_castle', 'hall_plan', 'hall_deco', 'gfx_hall', 'hall_life');
+Object.assign(EXPORTS, {
+  settle_halls: 'HALL quarter hallCells heart outOf layHalls',
+  settle_castle: 'CASTLE growCastle',
+  hall_plan: 'GLYPH DRAWN drawing hallPlan HALL_H',
+  hall_deco: 'hallKind hallDecor',
+  gfx_hall: 'batchHall glaze trimHall raysHall stepHall',
+  hall_life: 'HALL_DAY placesOf serveAt installHalls stepHalls' });
+// <<< grandes salles
+// >>> étages : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('fold', 'level_plan', 'level_kind', 'stair_spot', 'levels', 'stairs', 'level_deco'); ALL.push('fold', 'level_plan', 'level_kind', 'stair_spot', 'levels', 'stairs', 'stairs_fx', 'level_deco', 'gfx_level');
+Object.assign(EXPORTS, {
+  fold: 'foldX levelOf realX',
+  level_plan: 'levelPlan',
+  level_kind: 'floorsOf',
+  stair_spot: 'stairSpot',
+  levels: 'setLevel stepLevels',
+  stairs: 'findStair useStair',
+  stairs_fx: 'stairFx',
+  level_deco: 'levelDecor',
+  gfx_level: 'levelRise levelBox levelParts stepLevel' });
+// <<< étages
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -1684,6 +1707,7 @@ await test('Maisons visitables : porte, murs, meubles, gestes ; herses des porta
   assert(!/three|document\.|window\./.test(await src('interiors') + await src('doors') + await src('room_use')), 'interiors / doors / room_use purs');
   assert(I.ROOMS.length > 100 && I.GATES.length >= 6, 'pièces et portails');
   for (const r of I.ROOMS) {
+    if (r.part) { assert(!r.in && !r.items.length, 'pièce absorbée par une grande salle : son numéro reste, vide'); continue; }
     assert(r.in && r.out && !M.town_solid.townSolid.walk(r.out[0], r.out[1]) && !I.roomAt(r.out[0], r.out[1]) && I.roomAt(r.in[0], r.in[1]) === r, 'porte ' + r.id);
     const free = [], seen = new Set([r.in + '']), q = [r.in]; for (const c of r.cells) if (!I.furnAt(c[0], c[1])) free.push(c); // pièce de 3x3 à 5x4 (room_fit.js)
     while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = [x + dx, y + dy] + ''; if (!seen.has(k) && I.roomAt(x + dx, y + dy) === r && !I.furnAt(x + dx, y + dy)) { seen.add(k); q.push([x + dx, y + dy]); } } }
@@ -1725,8 +1749,8 @@ await test('Maisons visitables : porte, murs, meubles, gestes ; herses des porta
 });
 await test('Intérieurs repensés : modèle à la taille de la pièce, PNJ qui passent la porte et marchent jusqu\'au meuble, toquer avant d\'entrer', async () => {
   const I = M.interiors, F = M.room_fit, RW = M.room_walk, KN = M.knock, D = M.doors, s = createWorldState(34); s.settings = s.settings || {}; s.events = s.events || [];
-  assert(I.ROOMS.some((r) => r.w * r.dp > 9) && I.ROOMS.every((r) => r.cells.length === r.w * r.dp && r.cells.every((c) => I.roomAt(c[0], c[1]) === r)), 'pièces agrandies là où la place le permet (room_fit.js)');
-  for (const r of I.ROOMS) { const m = F.modelFor(r); assert(m && F.BLDG[m.k] && !/stilt/.test(m.k) && m.sx > 0.6 && m.sz > 0.6 && m.sy >= F.FIT.syMin && Math.abs(Math.sin(m.rot) - r.d[0]) < 1e-6, 'modèle tourné et mis à la taille de la pièce ' + r.type); }
+  assert(I.ROOMS.some((r) => r.w * r.dp > 9) && I.ROOMS.every((r) => r.part || r.cells.length === r.w * r.dp && r.cells.every((c) => I.roomAt(c[0], c[1]) === r)), 'pièces agrandies là où la place le permet (room_fit.js)');
+  for (const r of I.ROOMS) { if (r.part) continue; const m = F.modelFor(r); assert(m && F.BLDG[m.k] && !/stilt/.test(m.k) && m.sx > 0.6 && m.sz > 0.6 && m.sy >= F.FIT.syMin && Math.abs(Math.sin(m.rot) - r.d[0]) < 1e-6, 'modèle tourné et mis à la taille de la pièce ' + r.type); }
   const r = I.ROOMS.find((q) => q.type === 'house' && I.roomSpots(q, 'bed').length && q.items.some((it) => it.use === 'hearth')), bed = I.roomSpots(r, 'bed')[0];
   const p = spawn(s, { gridX: r.out[0] + r.d[0] * 6, gridY: r.out[1] + r.d[1] * 6, faction: 0, bitFlags: FL.PLAYER }); s.playerIdx = p; s.ext[p] = { inv: {} };
   const i = spawn(s, { gridX: r.out[0], gridY: r.out[1], faction: 1, bitFlags: FL.CIVIL }); s.ext[i] = { inv: {}, house: [r.x, r.y], home: r.out, town: r.town }; s.rt = []; s.rt[i] = { in: 0, act: 'sleep' };
@@ -2246,7 +2270,7 @@ await test('Grand monde : 10 biomes, curiosités naturelles, bourgs des 4 régio
   assert(or && wet(ot, 2) && ((cell(ot.x, ot.y) >> 10) & 3) === 2 && occ(ot.x, ot.y) && !wet(or, 2) && by('brumeval').spots.pasture, 'verger en rangs, pâture');
   assert(by('havre').props.some((p) => p.k === 'bldg_dock') && by('rochefer').props.some((p) => p.k === 'cave_entrance') && by('rochefer').walls.some((w) => w.k === 'gate') && by('sylve').spots.lumber && by('tourbe').spots.stilts, 'ponton, mine, remparts, chantier, pilotis');
   assert(live.filter((t) => t.shops).every((t) => t.shops.every((k) => t.lots.some((l) => l.shop === k))) && M.data_world.LOCATIONS.length === 13, 'échoppes placées sans toucher aux 13 lieux');
-  for (const t of live) for (const k in t.spots) { const q = t.spots[k]; assert(Math.hypot(q.x - t.x, q.y - t.y) < t.r + 22, t.key + ' ' + k + ' au bord du bourg'); }
+  for (const t of live) for (const k in t.spots) { const q = t.spots[k]; assert(Math.hypot(q.x - t.x, q.y - t.y) < t.r + 22 + (q.R ? q.R - 5 : 0), t.key + ' ' + k + ' au bord du bourg'); }
   assert(S.length >= 14 && new Set(S.map((x) => x.kind)).size >= 12 && S.every((x) => (x.kind === 'mark' || x.anchors.length >= 2) && x.zone >= 1), 'lieux de regroupement ' + S.length);
   const lac = S.find((x) => x.key === 'lac'), vg = S.find((x) => x.key === 'vieuxguet'); let w = 0; for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) w += (cell(lac.x + dx, lac.y + dy) & 15) === 4 && M.settle_feat.townWet(lac.x + dx, lac.y + dy) === 1;
   assert(w >= 12 && vg.danger && vg.anchors.every((a) => a.host) && vg.anchors.some((a) => a.lvl >= 12), 'étang des pêcheurs, ruines tenues par des pillards');
@@ -7035,9 +7059,10 @@ await test('Équipement porté : ce qu\'est un lieu (temple, taverne, foin, marc
 await test('Équipement porté : les témoins réagissent selon qui ils sont (garde, prêtre, enfant, marchand, lettré, tempéraments, ami, ennemi) ; sommations puis justice', async () => {
   const U = M.unease, W = M.wield, R = M.repute, s = createWorldState(7); s.minute = 720; s.day = 2; s.tick = 1000;
   const X = (i, o) => (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, ...o });
-  const p = spawn(s, { gridX: 48, gridY: 50, bitFlags: FL.PLAYER }); X(p, { gear: { weapon: 'sword_iron', armor: null } });
-  const NPC = (o, e) => { const i = spawn(s, { gridX: 48 + (o.dx || 2), gridY: 50 + (o.dy || 0), faction: 1, level: o.level || 1, ageLife: o.age || 3 }); X(i, { town: 0, ...e }); return i; };
-  const Pm = M.odd_place.placeOf(s, 48, 50, {}), sh = { why: 'blade', lvl: 3, line: 'blade_market' }, rt = { why: 'rite', lvl: 3, line: 'rite' }, to = { why: 'torch', lvl: 1, line: 'torch_day' };
+  const [bx, by] = M.settlement.SETTLEMENTS[0].market; // la place : dehors, où que les salles soient bâties
+  const p = spawn(s, { gridX: bx, gridY: by, bitFlags: FL.PLAYER }); X(p, { gear: { weapon: 'sword_iron', armor: null } });
+  const NPC = (o, e) => { const i = spawn(s, { gridX: bx + (o.dx || 2), gridY: by + (o.dy || 0), faction: 1, level: o.level || 1, ageLife: o.age || 3 }); X(i, { town: 0, ...e }); return i; };
+  const Pm = M.odd_place.placeOf(s, bx, by, {}), sh = { why: 'blade', lvl: 3, line: 'blade_market' }, rt = { why: 'rite', lvl: 3, line: 'rite' }, to = { why: 'torch', lvl: 1, line: 'torch_day' };
   const g = NPC({}, { cls: 0, gear: { weapon: 'spear_iron' } }), pr = NPC({ dy: 1 }, { cls: 3 }), kid = NPC({ dy: -1, age: 1 }, {}), mer = NPC({ dx: 3 }, { cls: 7, job: 'merchant' }), sch = NPC({ dx: 3, dy: 1 }, { cls: 2 });
   const tm = (t, o = {}, e = {}) => NPC(o, { cls: 5, tmp: t, ...e });
   const soft = tm(4), bold = tm(3, { level: 40 }, { gear: { weapon: 'axe_iron' } }), stoic = tm(0, { dx: 4 }), jov = tm(10, { dx: 4, dy: 1 }), pious = tm(12, { dx: 4, dy: -1 }), fr = tm(13, { dx: 5 }, { op: 40 }), foe = tm(9, { dx: 5, dy: 1 }, { op: -60, gear: { weapon: 'dagger_iron' } });
@@ -7061,7 +7086,7 @@ await test('Équipement porté : les témoins réagissent selon qui ils sont (ga
   assert(!s.events.some((e) => e.t === 'unease' && e.idx === p) && !Object.keys(s.uns.warn).some((k) => +k.split('|')[0] === p), 'rengainé : on oublie');
   // dans la campagne, personne ne s'en étonne ; un habitant qui brandit est remarqué aussi
   assert(!U.showsOf(s, p).length && (W.setWield(s, p, 1), setNpc(s, p, { gridX: -300, gridY: -300 }), !U.showsOf(s, p).length), 'campagne : rien');
-  W.setWield(s, p, 0); setNpc(s, p, { gridX: 48, gridY: 50 }); const st = NPC({ dx: 6 }, { cls: 5, gear: { weapon: 'sword_iron' } }); W.setWield(s, st, 1); s.events.length = 0; s.tick += U.UNEASE.cool; U.stepUnease(s, 1);
+  W.setWield(s, p, 0); setNpc(s, p, { gridX: bx, gridY: by }); const st = NPC({ dx: 6 }, { cls: 5, gear: { weapon: 'sword_iron' } }); W.setWield(s, st, 1); s.events.length = 0; s.tick += U.UNEASE.cool; U.stepUnease(s, 1);
   assert(U.showsOf(s, st)[0].why === 'blade' && s.events.some((e) => e.t === 'unease' && e.idx === st), 'même règle quand c\'est un habitant');
 });
 await test('Équipement porté : sort préparé (cercle tracé d\'avance, libéré pour 1 PA) ; branchements (sim_core, sauvegarde)', async () => {
@@ -7475,9 +7500,9 @@ await test('Monde organisé : ponts droits et courts, plus de maison vide (ateli
   let homes = 0, used = 0;
   for (const t of ST.SETTLEMENTS) {
     if (!U.USE.CAP[t.kind]) continue; const H = new Set(U.homesOf(t));
-    for (const l of t.lots) { if (l.loc === 'cemetery') continue; if (H.has(l)) { homes++; assert(live.has(Math.round(l.x) + ',' + Math.round(l.y)), t.key + ' : maison vide en ' + l.x + ',' + l.y); } else { used++; assert(l.use || l.loc || l.shop, t.key + ' : bâtiment sans usage en ' + l.x + ',' + l.y); } }
+    for (const l of t.lots) { if (l.loc === 'cemetery' || l.part) continue; if (H.has(l)) { homes++; assert(live.has(Math.round(l.x) + ',' + Math.round(l.y)), t.key + ' : maison vide en ' + l.x + ',' + l.y); } else { used++; assert(l.use || l.loc || l.shop, t.key + ' : bâtiment sans usage en ' + l.x + ',' + l.y); } }
   }
-  const ws = ST.SETTLEMENTS.flatMap((t) => t.lots.filter((l) => l.use === 'workshop')), art = [];
+  const ws = ST.SETTLEMENTS.flatMap((t) => t.lots.filter((l) => l.use === 'workshop' && !l.part)), art = [];
   for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].atel) art.push(i);
   assert(homes >= 60 && used >= 40 && ws.length >= 8 && ws.every((l) => art.some((i) => s.ext[i].atel[0] === l.x && s.ext[i].atel[1] === l.y)), `${homes} logis habités, ${used} ateliers, greniers, granges ; ${art.length} artisans`);
   assert(I.ROOMS.some((r) => r.type === 'workshop') && I.ROOMS.some((r) => r.type === 'granary') && I.ROOMS.some((r) => r.type === 'manor'), 'pièces : atelier, grenier, demeure');
@@ -7861,7 +7886,7 @@ await test('Maisons vivantes : le vol repris monte l\'échelle (délit, délit g
   const all = homes.map((r) => DC.decorOf(s, r)), ks = new Set(all.flat().map((d) => d.k));
   assert(all.filter((d) => d.length).length >= homes.length * 0.7 && ks.size >= 12, 'des maisons toutes différentes : ' + ks.size + ' sortes d\'objets');
   assert(JSON.stringify(DC.decorOf(s, homes[0])) === JSON.stringify(DC.decorOf(s, homes[0])), 'le même foyer, le même décor');
-  assert(!DC.decorOf(s, I.ROOMS.find((r) => r.type === 'temple' && r.in)).length, 'le temple n\'est la maison de personne');
+  const tpl = I.ROOMS.find((r) => r.type === 'temple' && r.in); assert(DC.decorOf(s, tpl).length === M.hall_deco.hallDecor(tpl).length && DC.decorOf(s, tpl).every((d) => !d.why), 'le temple n\'est la maison de personne : l\'habillage de la nef, rien d\'un foyer');
   for (const [r, D] of homes.map((r, i) => [r, all[i]])) for (const d of D) {
     const ax = (d.x - r.x) * r.d[0] + (d.y - r.y) * r.d[1], ay = (d.x - r.x) * r.d[1] - (d.y - r.y) * r.d[0];
     assert(Math.abs(ax) <= 1.5 && Math.abs(ay) <= 1.5 && Number.isFinite(d.rot) && (d.wall || d.top || d.k === 'int_rug' || Math.hypot(d.x - r.in[0], d.y - r.in[1]) > 0.8), 'dans la pièce, la porte libre : ' + d.k);
@@ -8089,7 +8114,7 @@ await test('Crochetage : l\'écran du mini-jeu (où tombe le doigt, dessin de ch
   const p = s.playerIdx, e = s.ext[p], L = K.lk(s), ev = (k) => s.events.filter((q) => q.t === 'lock' && q.k === k); e.inv.lockpick = 3; s.minute = 12 * 60;
   const clear = (x, y, r = 14) => { for (let j = 0; j < s.npcCount; j++) if (j !== p) { const n = getNpc(s, j); if (Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) < r) setNpc(s, j, { gridX: x + 60, gridY: y + 60 }); } };
   const tem = I.ROOMS.find((q) => q.type === 'temple' && q.in), box = I.roomSpots(tem, 'chest')[0]; assert(box && I.roomSpots(tem, 'altar').length === 1 && I.furnAt(box[0], box[1]).use === 'chest', 'le temple a son tronc, près de l\'autel');
-  clear(tem.x, tem.y); setNpc(s, p, { gridX: tem.x, gridY: tem.y }); assert(Math.max(Math.abs(box[0] - tem.x), Math.abs(box[1] - tem.y)) === 1, 'à portée de main depuis le milieu du temple');
+  clear(tem.x, tem.y); const nb = tem.free.find((c) => Math.max(Math.abs(box[0] - c[0]), Math.abs(box[1] - c[1])) === 1); assert(nb, 'une case libre à portée de main du tronc'); setNpc(s, p, { gridX: nb[0], gridY: nb[1] });
   const it = RU.findRoomAction.at(s, getNpc(s, p), box[0], box[1]); assert(it && it.sub === 'pick' && it.what === 'chest' && /Crocheter/.test(it.label), 'tronc scellé : « Crocheter le coffre »');
   const pl = PJ.pickStart.plan(s, it); assert(pl && pl.what === 'chest' && pl.id === tem.id && PJ.pickStart(s, p, pl.what, pl.id).game.k === 'seal', 'le geste ouvre le mini-jeu du sceau'); PJ.pickStop(s, 'quit');
   s.settings.pickGame = 0; assert(PJ.pickStart.plan(s, it) === null, 'réglage « coup de dé » : pas de mini-jeu'); delete s.settings.pickGame;
@@ -9937,12 +9962,12 @@ await test('Marché, taverne, auberge : le foyer va acheter ses vivres à l\'ét
   assert(getNpc(s, d).hunger < 20 && getNpc(s, d).copper === 9 - TM.DINE.cost && EC.townOf(s, s.ext[d].town).c === cc + TM.DINE.cost, 'le plat du jour, payé une fois');
   const IR = await import(SRC + 'interiors.js'); for (let k = 0; k < 600 && !(IR.furnAt(getNpc(s, d).gridX, getNpc(s, d).gridY) || {}).use; k++) { s.tick++; R.tavern(s, d, getNpc(s, d), r, 'drink'); }
   assert(IR.roomAt(getNpc(s, d).gridX, getNpc(s, d).gridY) === tv && /seat|bar/.test(IR.furnAt(getNpc(s, d).gridX, getNpc(s, d).gridY).use), 'il passe la porte et marche jusqu\'à une place (room_walk.js)');
-  s.minute = 20 * 60; for (let k = 0; k < 600 && r.in; k++) { s.tick++; R.tavern(s, d, getNpc(s, d), r, 'social'); } assert(r.in === 0 && getNpc(s, d).gridX === tv.out[0], 'il regagne la porte et ressort');
+  s.minute = 20 * 60; for (let k = 0; k < 1500 && r.in; k++) { s.tick++; R.tavern(s, d, getNpc(s, d), r, 'social'); } assert(r.in === 0 && Math.max(Math.abs(getNpc(s, d).gridX - tv.out[0]), Math.abs(getNpc(s, d).gridY - tv.out[1])) <= 1, 'il regagne la porte et ressort (à côté du seuil si quelqu\'un y est)');
   const relais = M.settle_sites.SITES.findIndex((t) => t.kind === 'inn'), cart = CV.cartsOf(s).find((c) => c.drv >= 0 && M.cart_halt.haltsOf(c.r).some((q) => q.i === relais));
   if (cart) {
     Object.assign(cart, { hs: relais + 1, hb: 1, hn: 1, c: 40 }); s.minute = 20 * 60; cart.w = (s.day + 1) * 24 + 6; setNpc(s, cart.drv, { hunger: 70 });
     assert(IN.innOf(cart) && IN.innStay(s, cart, cart.drv, getNpc(s, cart.drv), 20) && cart.inn && cart.c === 40 - IN.INN.bed - IN.INN.meal && getNpc(s, cart.drv).hunger < 20, 'au relais : lit et soupe payés sur la bourse de la charrette');
-    const at = IN.innOf(cart).at; assert(getNpc(s, cart.drv).gridX === at[0] && getNpc(s, cart.drv).gridY === at[1], 'il dort dans les murs de l\'auberge');
+    const at = IN.innOf(cart).at; assert(getNpc(s, cart.drv).gridX === at[0] && getNpc(s, cart.drv).gridY === at[1], 'il dort dans les murs de l\'auberge'); { const rm = IR.roomAt(at[0], at[1]), L = M.settle_sites.SITES[relais].lots.find((q) => /^tavern/.test(q.key)); assert(rm && rm === IR.roomAt(...M.settle_halls.heart(L)) && at + '' !== rm.in + '' && rm.free.some((c) => c + '' === at + ''), 'sur une case libre de la salle du relais, pas dans l\'ancien carré ni sur le seuil'); }
     s.minute = 22 * 60; assert(IN.innSleeps(s, cart.drv, getNpc(s, cart.drv)) === true, 'couché à l\'auberge');
     s.day++; s.minute = 6 * 60; assert(!IN.innStay(s, cart, cart.drv, getNpc(s, cart.drv), 6) && !cart.inn, 'à l\'aube, il ressort atteler');
   }
@@ -9971,7 +9996,7 @@ await test('Casernes, famille royale, gouvernement du roi, maires : lits du dort
   // dortoir : un lit à chacun, ceux des deux veilles de nuit partagent le leur
   const bar = T0.lots.find((l) => l.loc === 'barracks'), rm = I.roomAt(bar.x, bar.y) || I.ROOMS.find((r) => r.type === 'barracks' && r.town === T0.id), L = B.lodgersOf(s, bar.door);
   assert(rm && L.length >= 4, 'la caserne de Brumeval loge sa troupe : ' + L.length);
-  const bed = (i) => B.bunkFor(s, i, rm), beds = I.roomSpots(rm, 'bed').map((c) => c + ''), q0 = L.filter((i) => s.ext[i].qt === 0), q1 = L.filter((i) => s.ext[i].qt === 1);
+  const bed = (i) => B.bunkFor(s, i, rm), beds = I.roomSpots.all(rm, 'bed').map((c) => c + ''), q0 = L.filter((i) => s.ext[i].qt === 0), q1 = L.filter((i) => s.ext[i].qt === 1);
   assert(L.every((i) => bed(i) && beds.includes(bed(i) + '')) && beds.length >= 4, 'chacun son lit ou sa paillasse au dortoir');
   if (q0.length && q1.length) assert(bed(q0[0]) + '' === bed(q1[0]) + '', 'lits chauds : la première veille se couche dans le lit de la seconde');
   // l'exercice dans la cour : un meneur, des paires face à face, hors des maisons
@@ -12045,7 +12070,7 @@ await test('Lits : chacun le sien, on y va à pied ; le héros dort chez lui, lo
   // un lit chacun dans son foyer ; au dortoir, la couchette de la chambrée
   let rm = null, who = -1, double = 0, units = 0;
   for (const r of I.ROOMS) {
-    const L = OW.residents(s, r.id), beds = I.roomSpots(r, 'bed').map(String), got = L.map((i) => BL.ownBed(s, i, r)).filter((b) => b && b.length).map(String);
+    const L = OW.residents(s, r.id), beds = I.roomSpots.all(r, 'bed').map(String), got = L.map((i) => BL.ownBed(s, i, r)).filter((b) => b && b.length).map(String);
     if (r.type === 'barracks') { for (const i of L) { const b = BK.bunkFor(s, i, r); if (b) { units++; assert(String(BL.ownBed(s, i, r)) === String(b), 'le soldat garde sa couchette'); } } continue; }
     if (r.type === 'prison') continue;
     assert(got.every((b) => beds.includes(b)), 'de vrais lits ' + r.type); double += got.length - new Set(got).size;
@@ -12403,8 +12428,9 @@ await test('Porte : un seuil occupé ne retient plus ni l\'habitant ni le héros
 // >>> tests intérieurs adaptatifs v22.5
 await test('Intérieurs selon le rang du bourg : un âtre par taverne, un coffre par forge et par maison, meubles en plus chez les riches, tout s\'atteint depuis la porte', async () => {
   const I = M.interiors, P = M.room_plan, RP = M.room_profile, has = (r, u) => r.items.some((q) => q.use === u), by = (g) => ({ id: 900, x: 40, y: 40, type: 'manor', town: -1, col: 0, d: [0, 1], w: 5, dp: 4, grade: g });
-  assert(I.ROOMS.every((r) => r.h >= 2.5 && r.h <= 4 && r.grade >= 0 && r.grade <= 3 && RP.profileOf(r).grade === r.grade), 'grade, plafond et clarté sur chaque pièce');
+  assert(I.ROOMS.every((r) => r.h >= 2.5 && r.h <= (r.hall ? 5.2 : 4) && r.grade >= 0 && r.grade <= 3 && RP.profileOf(r).grade === r.grade), 'grade, plafond et clarté sur chaque pièce');
   for (const r of I.ROOMS) {
+    if (r.part) continue;
     if (/^(tavern|tavern_port|inn)$/.test(r.type)) assert(has(r, 'hearth') && has(r, 'bar'), 'taverne : âtre et comptoir ' + r.id);
     if (/^(smithy|house|cottage|manor|farm)$/.test(r.type)) assert(has(r, 'chest'), 'coffre ' + r.type + ' ' + r.id);
     if (/^(house|manor|farm|cabin|cottage|shack|barracks)$/.test(r.type)) assert(has(r, 'bed'), 'un lit ' + r.type);
@@ -12415,6 +12441,145 @@ await test('Intérieurs selon le rang du bourg : un âtre par taverne, un coffre
   const lo = P.planRoom(by(0)), hi = P.planRoom(by(3)); assert(hi.length > lo.length && lo.every((q) => hi.some((z) => z.k === q.k)), 'une demeure de cité a tout ce qu\'a celle d\'un hameau, et davantage (' + lo.length + ' -> ' + hi.length + ')');
 });
 // <<< tests intérieurs adaptatifs v22.5
+// >>> tests grandes salles
+await test('Grandes salles, plans dessinés : porte libre, aucune case coupée, chaque meuble utile à portée, chaque siège face à sa table', async () => {
+  const H = M.hall_plan, { DRAWN, GLYPH, drawing } = H; let n = 0;
+  for (const k in DRAWN) for (const z in DRAWN[k]) for (const col of z.endsWith('L') ? [-2, 2] : [0]) {
+    const [w, dp] = z.replace('L', '').split('x').map(Number), G = drawing({ type: k, w, dp, col }), id = `${k} ${z} ${col}`, at = (x, y) => (G[y] || '')[x] || '#', free = (x, y) => at(x, y) === '.', dx = col + (w - 1) / 2; n++;
+    assert(G.length === dp && G.every((l) => l.length === w), id + ' : à la taille de la salle');
+    assert(free(dx, dp - 1) && free(dx, dp - 2), id + ' : la porte et la case devant sont libres');
+    const seen = new Set([dx + ',' + (dp - 1)]), q = [[dx, dp - 1]]; while (q.length) { const [x, y] = q.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = (x + a) + ',' + (y + b); if (free(x + a, y + b) && !seen.has(c)) { seen.add(c); q.push([x + a, y + b]); } } }
+    for (let y = 0; y < dp; y++) for (let x = 0; x < w; x++) {
+      const c = at(x, y); if (c === '.') { assert(seen.has(x + ',' + y), `${id} : case coupée ${x},${y}`); continue; }
+      assert(GLYPH[c], id + ' : lettre inconnue ' + c);
+      if (GLYPH[c][1] !== 'table') assert([-1, 0, 1].some((b) => [-1, 0, 1].some((a) => seen.has((x + a) + ',' + (y + b)))), `${id} : ${c} hors d'atteinte en ${x},${y}`);
+      const v = { v: [0, 1], '^': [0, -1], '>': [1, 0], '<': [-1, 0] }[c]; if (v) assert(/[TYt]/.test(at(x + v[0], y + v[1])), `${id} : siège sans table en ${x},${y}`);
+    }
+  }
+  assert(n >= 30, n + ' plans');
+});
+await test('Grandes salles du tracé : taverne, temple et château à leur taille, sans déplacer une maison ; l\'aile absorbée garde son numéro ; l\'habillage tient aux murs', async () => {
+  const I = M.interiors, ST = M.settlement, HD = M.hall_deco, RF = M.room_fit, big = I.ROOMS.filter((r) => r.hall), cell = new Map();
+  assert(big.length >= 5 && big.some((r) => r.type === 'castle') && big.some((r) => /^(temple|chapel)$/.test(r.type)) && big.some((r) => /^(tavern|tavern_port|inn)$/.test(r.type)), 'des salles : ' + big.map((r) => r.type + ' ' + r.w + 'x' + r.dp).join(', '));
+  for (const r of I.ROOMS) { if (r.part) { assert(!r.in && !r.items.length && !r.cells.length, 'aile absorbée : vide'); continue; } for (const c of r.cells) { const k = c + ''; assert(!cell.has(k), 'une case, une pièce : ' + k); cell.set(k, r.id); } }
+  const road = new Set(); for (const q of ST.ROADS) for (const p of q.pts || []) road.add(Math.round(p[0]) + ',' + Math.round(p[1]));
+  for (const r of big) {
+    assert(r.w * r.dp >= 9 && I.roomAt(r.in[0], r.in[1]) === r && !I.roomAt(r.out[0], r.out[1]) && !M.town_solid.townSolid.walk(r.out[0], r.out[1]), 'on y entre par sa porte : ' + r.type + ' ' + r.id);
+    const D = HD.hallDecor(r); assert(D.length && D.filter((d) => /torch/.test(d.k)).length <= 4, 'habillée, quatre torches au plus : ' + r.type + ' ' + D.length);
+    for (const d of D) assert(d.h >= 0 && d.h < r.h + 0.6 && Math.abs(d.x - r.x) <= r.dp + r.w && Number.isFinite(d.rot), d.k + ' dans la salle');
+    const m = RF.modelFor(r); assert(m && m.sx > 0.6 && m.sz > 0.6, 'un bâtiment à sa taille : ' + r.type);
+  }
+  assert(!/three|document\.|window\.|audio/i.test((await src('hall_plan')).replace(/^\/\/.*$/gm, '') + (await src('hall_life')).replace(/^\/\/.*$/gm, '')), 'plans et vie : purs');
+});
+await test('Grandes salles, la vie : l\'aubergiste à son comptoir, l\'office devant les fidèles, l\'audience du roi et l\'aumône du trésor, le conteur ; rien dans la sauvegarde', async () => {
+  const HL = M.hall_life, I = M.interiors, SC = await import(SRC + 'sim_core.js'), s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); s.weather = 0;
+  const king = s.ext.findIndex((e) => e && e.job === 'king'), at = (h) => (s.minute = Math.round(h * 60)), keep = (rm) => { const [dx, dy] = rm.d; setNpc(s, s.playerIdx, { gridX: rm.out[0] + dx * 9 + dy * 3, gridY: rm.out[1] + dy * 9 - dx * 3, hp: 100, hunger: 0, thirst: 0 }); };
+  const here = (rm, k) => { let n = 0; for (let i = 0; i < s.npcCount; i++) { const r = s.rt[i], q = r && r.sv === k && HL.serveAt(s, i), p = getNpc(s, i); if (q && q.rm === rm && r.rw && !r.rw.go && I.roomAt(p.gridX, p.gridY) === rm) n++; } return n; };
+  const ev = [], play = (rm, m) => { for (let k = 0; k < m * 10; k++) { keep(rm); SC.simTick(s); for (const e of s.events) if (e.t === 'hall') ev.push(e); } };
+  at(10.6); const kv = HL.serveAt(s, king); assert(kv && kv.k === 'court' && kv.rm.type === 'castle' && I.furnAt(kv.L[0][0], kv.L[0][1]).k === 'throne_z5' && !HL.serveAt(s, king, 13 * 60), 'à dix heures et demie le roi est attendu sur son trône, pas à treize');
+  const castle = kv.rm; at(9.9); play(castle, 57); assert(here(castle, 'court') >= 1, 'le roi et les siens tiennent audience : ' + here(castle, 'court'));
+  assert(ev.some((e) => e.k === 'alms' || e.k === 'heard'), 'un sujet a été entendu');
+  const inn = I.ROOMS.find((r) => r.type === 'tavern' && r.town === castle.town), K = s.ext.findIndex((e, i) => { const v = HL.serveAt(s, i, 12 * 60); return v && v.k === 'bar' && v.rm === inn; }); assert(K >= 0, 'quelqu\'un tient la taverne');
+  at(12); play(inn, 25); const kp = getNpc(s, K); assert(here(inn, 'bar') === 1 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => (I.furnAt(kp.gridX + a, kp.gridY + b) || {}).use === 'bar' || (I.furnAt(kp.gridX + a, kp.gridY + b) || {}).k === 'int_kegs'), 'l\'aubergiste est à son comptoir, ou aux fûts');
+  const holy = I.ROOMS.find((r) => r.type === 'temple' && r.town === castle.town); s.day++; at(9.4); play(holy, 50); assert(here(holy, 'mass') >= 1, 'des fidèles sur les bancs : ' + here(holy, 'mass'));
+  const sv = await M.save.saveLocalTlv(s), txt = M.save.saveLocalTlv.text(sv.bytes); assert(!txt.includes('"_hl"') && !txt.includes('"cer"'), 'rien dans la sauvegarde');
+});
+await test('Grandes salles : le héros s\'assoit sur un banc de l\'église ou une chaise, la place prise est refusée, un pas et il se lève', async () => {
+  const I = M.interiors, U = await import(SRC + 'room_use.js'), OU = M.obj_use, s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); s.rt = [];
+  const p = spawn(s, { gridX: 0, gridY: 0, faction: 0, bitFlags: FL.PLAYER }); s.playerIdx = p; s.ext[p] = { inv: {} };
+  const rm = I.ROOMS.find((r) => r.type === 'temple' && r.in), seats = rm.items.filter((q) => q.use === 'seat'), by = (q) => rm.free.find((c) => Math.max(Math.abs(c[0] - q.cx), Math.abs(c[1] - q.cy)) === 1), q = seats.find(by), c = by(q);
+  setNpc(s, p, { gridX: c[0], gridY: c[1] }); const it = U.findRoomAction.at(s, getNpc(s, p), q.cx, q.cy); assert(it && it.sub === 'seat' && it.label === 'S\'asseoir', 'le banc se propose');
+  const o = spawn(s, { gridX: q.cx, gridY: q.cy, faction: 1, bitFlags: FL.CIVIL }); s.ext[o] = {}; assert(!U.useRoom(s, p, it).ok, 'place prise'); setNpc(s, o, { gridX: 0, gridY: 0 });
+  const r = U.useRoom(s, p, it), on = OU.seatOf(s, p); assert(r.ok && /banc/.test(r.text) && on && on[1] === 0 && OU.seatOf.thing(s, on[0]).seat && M.room_walk.pickSpot.busy(s, q.cx, q.cy), 'assis ; un habitant ira ailleurs : ' + r.text);
+  const f = OU.findUseAction(s, getNpc(s, p)); assert(f.sub === 'up' && f.name === 'Siège', 'le bouton : se lever'); assert(OU.useAct(s, p, f).ok && !OU.seatOf(s, p), 'debout');
+  const bed = I.ROOMS.find((z) => z.in && I.roomSpots(z, 'bed').length), b = I.roomSpots(bed, 'bed')[0]; assert(OU.seatOf.thing(s, OU.seatOf.bed(b[0], b[1])).bed === true, 'un lit reste un lit');
+});
+await test('Grandes salles, partie d\'avant : l\'artisan de l\'atelier absorbé passe à la cuisine, qui se tenait sous un mur en sort ; une partie neuve ne bouge pas', async () => {
+  const SC = await import(SRC + 'sim_core.js'), s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Ancien' }); SC.installSim(s);
+  const snap = () => { const L = []; for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i), e = s.ext[i] || {}; L.push([n.gridX, n.gridY, e.work, e.atel, e.den, e.home].join()); } return L.join(' '); }, w0 = snap(); M.save_mend.mendOldSave(s); assert(snap() === w0, 'une partie neuve ne bouge pas');
+  const t = M.settlement.SETTLEMENTS.find((q) => q.lots.some((l) => l.part)); if (!t) return; const l = t.lots.find((q) => q.part), h = t.lots[l.part - 1], i = s.ext.findIndex((e) => e && e.town === t.id && e.house && e.cls !== 0);
+  Object.assign(s.ext[i], { atel: [l.x, l.y], work: l.door, wf: [l.x, l.y], craft: 'tisserand' }); const r = M.interiors.ROOMS.find((q) => q.hall && q.in);
+  let w = null; for (let a = -8; a <= 8 && !w; a++) for (let b = -8; b <= 8 && !w; b++) if (M.town_solid.townSolid(r.x + a, r.y + b) && s.blocked(r.x + a, r.y + b) && !M.interiors.roomAt(r.x + a, r.y + b)) w = [r.x + a, r.y + b]; assert(w, 'un mur');
+  const d = spawn(s, { gridX: w[0], gridY: w[1], faction: 0, bitFlags: FL.ALIVE | FL.BEAST }); s.ext[d] = { inv: {}, den: [w[0], w[1]] }; M.save_mend.mendOldSave(s);
+  assert(!s.ext[i].atel && s.ext[i].craft === 'cuisinier' && s.ext[i].work + '' === h.door + '', 'cuisinier de la salle'); const n = getNpc(s, d); assert(!s.blocked(n.gridX, n.gridY) && !s.blocked(...s.ext[d].den), 'la bête et sa harde sont sorties du mur');
+  const E = M.entropy, T = M.settle_sites.SITES.find((q) => q.kind === 'inn' && q.lots.some((k) => k.hall)); for (const q of M.settlement.SETTLEMENTS) for (const k of q.lots) if (k.part) assert(!E.lotNear.of(E.lotKey(k)), 'une aile absorbée ne s\'use ni ne brûle seule');
+  if (T) { const k = T.lots.find((q) => q.hall), o = [Math.round(k.x), Math.round(k.y)], H = M.settle_halls.heart(k); if (!M.interiors.roomAt(...o)) { s.ext[i].house = o; M.save_mend.mendOldSave(s); assert(s.ext[i].house + '' === H + '', 'les gens du relais logent dans la nouvelle salle'); } }
+});
+// <<< tests grandes salles
+// >>> tests étages et caves
+await test('Étages et caves, plans : une cage partout où il y a un niveau, tout s\'atteint depuis l\'escalier, chaque meuble utile se sert, chaque modèle existe', async () => {
+  const I = M.interiors, F = M.foot_data.FOOT_DATA, man = await src('asset_manifest'), D8 = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]], keys = new Set(); let nl = 0, up = 0;
+  for (const r of I.ROOMS) {
+    if (!r.in) continue; const F0 = M.level_kind.floorsOf(r); if (!r.stair) { assert(!F0.length, 'pas de cage : ' + r.type + ' ' + r.id); continue; }
+    const st = r.stair, own = new Set(r.cells.map(String)); assert(!I.furnAt(st.x, st.y) && !I.furnAt.solid(st.x, st.y) && [st.x, st.y] + '' !== r.in + '', 'la cage est libre, pas sur le seuil ' + r.id);
+    for (const f of r.floors) {
+      const L = I.roomAt.level(r, f.k), X = (x) => M.fold.foldX(x, f.k); nl++; if (f.k > 0) up++; const seen = new Set([st.x + ',' + st.y]), q = [[st.x, st.y]];
+      while (q.length) { const [x, y] = q.pop(); for (const [a, b] of D8.slice(0, 4)) { const k = x + a + ',' + (y + b); if (seen.has(k) || !own.has(k) || I.furnAt(X(x + a), y + b) || I.furnAt.cut(X(x), y, X(x + a), y + b)) continue; seen.add(k); q.push([x + a, y + b]); } }
+      assert(seen.size === L.free.length + 1, `${r.type} ${r.id} niveau ${f.k} : ${seen.size} cases sur ${L.free.length + 1}`);
+      for (const it of L.items) { keys.add(it.k); if (it.stair || !it.use || it.use === 'table') continue; assert(D8.some(([a, b]) => seen.has(it.cx + a + ',' + (it.cy + b)) && !I.furnAt.cut(X(it.cx), it.cy, X(it.cx + a), it.cy + b)), `${it.k} hors de portée : ${r.type} ${r.id} niveau ${f.k}`); }
+      const C = M.level_deco.levelDecor(r, f.k), torch = C.filter((d) => d.k === 'torch_wall').length; assert(f.k > 0 || (torch >= 1 && !C.some((d) => /window/.test(d.k))), 'une cave a sa torche et pas de fenêtre ' + r.type + ' ' + r.id); for (const d of C) keys.add(d.k);
+    }
+    assert(r.lv === 0, 'rez-de-chaussée montré');
+  }
+  assert(nl > 150 && up > 100, `${nl} niveaux, ${up} étages`); for (const k of keys) { const m = k.replace(/^(int|prop)_/, ''); assert(F[k], 'emprise mesurée : ' + k); assert(man.includes("'" + m + "'") || man.includes(k + ':') || man.includes("'" + k + "'"), 'modèle déclaré : ' + k); }
+});
+await test('Étages et caves, chaque lieu selon ce qu\'il est : chambres à louer et cave à vin, crypte et clergé, appartements et cachots ; les lits du rez-de-chaussée ne bougent pas', async () => {
+  const I = M.interiors, R = (t) => I.ROOMS.filter((r) => r.in && r.stair && t.test(r.type)), name = (r, k) => { const L = I.roomAt.level(r, k); return L ? L.rooms.map((q) => q.name).join(' ') : ''; };
+  for (const r of R(/^(tavern|tavern_port|inn)$/)) assert(/Chambre à louer/.test(name(r, 1)) && /Cave à vin/.test(name(r, -1)), 'auberge ' + r.id);
+  for (const r of R(/^(temple|chapel)$/)) assert(/Crypte/.test(name(r, -1)) && /(Bibliothèque|Cellule)/.test(name(r, 1)), 'église ' + r.id);
+  for (const r of R(/^castle$/)) { const L = I.roomAt.level(r, -1); assert(/Chambre royale/.test(name(r, 1)) && /Cachot/.test(name(r, -1)) && L.bars, 'château ' + r.id); const c = I.roomSpots.jail(r, 0); assert(M.fold.levelOf(c[0]) === -1 && I.furnAt(...c).use === 'bed', 'le condamné dort au cachot'); }
+  for (const r of R(/^prison$/)) assert(!r.floors.some((f) => f.k > 0) && /Cachot/.test(name(r, -1)), 'geôle ' + r.id);
+  for (const r of R(/./)) { const a = I.roomSpots(r, 'bed'), b = I.roomSpots.all(r, 'bed'); assert(b.slice(0, a.length).join('|') === a.join('|') && b.slice(a.length).every((c) => c[2]), 'les lits d\'en bas d\'abord'); }
+});
+const floorWorld = async (rm) => { const SC = await import(SRC + 'sim_core.js'), s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); s.rt = []; const p = spawn(s, { gridX: rm.stair.x, gridY: rm.stair.y, faction: 0, hp: 90, maxHp: 90, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = p; s.ext[p] = { inv: {} }; M.levels.stepLevels.load(s); return { s, p, SC }; };
+await test('Escalier du héros : monter, le tas reste en bas, la cloison arrête même en biais, plus de porte sur la rue ; dehors, la salle revient au rez-de-chaussée', async () => {
+  const I = M.interiors, ST = M.stairs, rm = I.ROOMS.find((r) => /tavern/.test(r.type) && r.stair && r.floors.length === 2), { s, p } = await floorWorld(rm), at = () => getNpc(s, p);
+  let it = ST.findStair(s, at()); assert(it && it.menu.length === 2 && /Étage/.test(it.menu[0].label) && /Cave à vin/.test(it.menu[1].label), 'les deux sens au choix');
+  s.combat = { slots: [p] }; assert(!ST.findStair(s, at()) && !ST.useStair(s, p, it, 'stup').ok && rm.lv === 0, 'pas en plein combat'); s.combat = null; setNpc(s, p, { bitFlags: FL.PLAYER | FL.ALIVE | FL.PRISON }); assert(!ST.useStair(s, p, it, 'stup').ok, 'pas un prisonnier'); setNpc(s, p, { bitFlags: FL.PLAYER | FL.ALIVE });
+  const c = rm.free.find((q) => Math.max(Math.abs(q[0] - rm.stair.x), Math.abs(q[1] - rm.stair.y)) > 1), g = spawn(s, { gridX: c[0], gridY: c[1], faction: 1, bitFlags: FL.CIVIL | FL.ALIVE }), f = rm.free.find((q) => q + '' !== c + '' && Math.max(Math.abs(q[0] - rm.stair.x), Math.abs(q[1] - rm.stair.y)) === 1), pal = spawn(s, { gridX: f[0], gridY: f[1], faction: 0, bitFlags: FL.ALIVE }); s.ext[g] = {}; s.ext[pal] = { follow: 1 }; M.ground.dropAt(s, c[0], c[1], { wood: 2 }, {});
+  const r = ST.useStair(s, p, it, 'stup'); assert(r.ok && rm.lv === 1 && s.settings.lvl + '' === [rm.id, 1] + '' && s.events.some((e) => e.t === 'level'), 'à l\'étage : ' + r.text);
+  assert(M.fold.levelOf(getNpc(s, g).gridX) === 0 && I.roomAt(getNpc(s, g).gridX, c[1]) === rm && !I.roomAt.on(rm, getNpc(s, g).gridX, c[1]), 'le client reste en bas'); assert(M.fold.levelOf(getNpc(s, pal).gridX) === null && I.roomAt(getNpc(s, pal).gridX, getNpc(s, pal).gridY) === rm, 'le compagnon a suivi'); assert(!M.ground.pileAt(s, c[0], c[1]), 'le tas aussi reste en bas');
+  assert(!I.doorLink(...rm.in, ...rm.out) && M.doors.roomBlock(s, ...rm.in, ...rm.out, p) === 1, 'pas de porte sur la rue à l\'étage');
+  const L = I.roomAt.level(rm, 1), w = L.walls.find(([a, b, x, y]) => !I.furnAt(a, b) && !I.furnAt(x, y)) || L.walls[0]; assert(M.doors.roomBlock(s, ...w, p) === 1, 'une cloison arrête');
+  let diag = 0; for (const [a, b, x, y] of L.walls) { const dx = x - a, dy = y - b, u = a + dx + dy, v = b + dy + dx; if (I.roomAt(u, v) === rm && u !== a && v !== b) { diag++; assert(I.furnAt.cut(a, b, u, v), 'ni le coin d\'une cloison en biais'); } } assert(diag > 0, 'des coins vus');
+  it = ST.findStair(s, at()); assert(it && it.sub === 'stdn' && !it.menu && it.name === 'Rez-de-chaussée', 'un seul sens : redescendre'); assert(ST.useStair(s, p, it).ok && rm.lv === 0 && !s.settings.lvl, 'en bas'); assert(getNpc(s, g).gridX === c[0] && M.ground.pileAt(s, c[0], c[1]), 'le client et le tas sont là où on les a laissés');
+  assert(ST.useStair(s, p, ST.findStair(s, at()), 'stdn').ok && rm.lv === -1 && M.light.lightAt === undefined | 1, 'à la cave'); setNpc(s, p, { gridX: rm.out[0], gridY: rm.out[1] }); M.levels.stepLevels(s); assert(rm.lv === 0 && !s.settings.lvl && getNpc(s, g).gridX === c[0], 'dehors, tout revient au rez-de-chaussée');
+});
+await test('Étages, sauvegarde : rechargé à l\'étage, on y est encore, le dormeur dans son lit et le client en bas ; le monde reste sain', async () => {
+  const I = M.interiors, rm = I.ROOMS.find((r) => /tavern/.test(r.type) && r.stair && r.floors.length === 2), { s, p, SC } = await floorWorld(rm), bed = I.roomSpots.all(rm, 'bed').find((c) => c[2] === 1), c = rm.free[0], g = spawn(s, { gridX: c[0], gridY: c[1], faction: 1, bitFlags: FL.CIVIL | FL.ALIVE }); s.ext[g] = {};
+  const z = spawn(s, { gridX: M.fold.foldX(bed[0], 1), gridY: bed[1], faction: 1, bitFlags: FL.CIVIL | FL.ALIVE | FL.ASLEEP }); s.ext[z] = {}; assert(M.stairs.useStair(s, p, M.stairs.findStair(s, getNpc(s, p)), 'stup').ok && getNpc(s, z).gridX === bed[0], 'le dormeur de l\'étage est là, à sa vraie case');
+  const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes); M.levels.setLevel(s, rm, 0); assert(rm.lv === 0, 'autre partie : tout en bas'); M.collide.installCollide(b, M.grid.getCell); M.levels.stepLevels.load(b);
+  assert(rm.lv === 1 && getNpc(b, p).gridX === rm.stair.x && getNpc(b, z).gridX === bed[0] && M.fold.levelOf(getNpc(b, g).gridX) === 0, 'retrouvé à l\'étage, chacun à son niveau'); assert(I.furnAt(bed[0], bed[1]).use === 'bed', 'les meubles de l\'étage');
+  M.levels.setLevel(b, rm, 0); assert(getNpc(b, g).gridX === c[0], 'et le client en bas');
+  const r2 = I.ROOMS.find((r) => r !== rm && r.stair && I.roomSpots.all(r, 'bed').some((q) => q[2] === 1)), b2 = I.roomSpots.all(r2, 'bed').find((q) => q[2] === 1); M.levels.setLevel(b, rm, 1); setNpc(b, p, { gridX: M.fold.foldX(b2[0], 1), gridY: b2[1] }); M.levels.stepLevels(b); // mort à l'étage, l'héritier dort à l'étage d'un autre logis
+  assert(r2.lv === 1 && rm.lv === 0 && getNpc(b, p).gridX === b2[0] && getNpc(b, g).gridX === c[0] && b.settings.lvl + '' === [r2.id, 1] + '', 'l\'autre maison revient à son rez-de-chaussée'); M.levels.setLevel(b, r2, 0);
+});
+await test('Étages, les habitants : le soir ils montent se coucher, le matin ils redescendent ; ni mur ni meuble traversé', async () => {
+  const SC = await import(SRC + 'sim_core.js'), I = M.interiors, s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); const p = s.playerIdx, rm = I.ROOMS.find((r) => r.type === 'tavern' && r.stair), hold = () => setNpc(s, p, { gridX: rm.out[0] + rm.d[0] * 2, gridY: rm.out[1] + rm.d[1] * 2, hp: 200, hunger: 0, thirst: 0, cold: 0, fatigue: 0, bitFlags: FL.PLAYER | FL.ALIVE });
+  const play = (h, n) => { s.minute = h * 60; for (let k = 0; k < n; k++) { if (k % 40 === 0) { hold(); s.arrest = null; s.combat = null; } SC.simTick(s); s.events.length = 0; } }, up = () => { let n = 0, z = []; for (let i = 0; i < s.npcCount; i++) { const q = getNpc(s, i); if (!(q.bitFlags & FL.ALIVE) || M.fold.levelOf(q.gridX) === null) continue; const r = I.roomAt(q.gridX, q.gridY), it = I.furnAt(q.gridX, q.gridY); assert(r && r.levels, 'personne hors d\'une pièce'); assert(!it || /bed|seat/.test(it.use), 'personne dans un meuble'); if (Math.abs(M.fold.realX(q.gridX) - rm.x) < 22 && Math.abs(q.gridY - rm.y) < 22) { n++; if (q.bitFlags & FL.ASLEEP) z.push(i); } } return [n, z]; };
+  play(21.5, 1700); const [n, z] = up(); assert(z.length > 3, `${n} à l'étage, ${z.length} endormis`); assert(!SC.worldCheck(s).length, 'monde sain la nuit : ' + SC.worldCheck(s)); play(7, 2000); const [, y] = up(), left = z.filter((i) => M.fold.levelOf(getNpc(s, i, {}).gridX) !== null); assert(!y.length && left.length <= z.length / 3, `à 10 h 20 : ${y.length} dorment encore, ${left.length} des ${z.length} dormeurs toujours en haut`); assert(!SC.worldCheck(s).length, 'monde sain au matin : ' + SC.worldCheck(s));
+});
+await test('Étages, le héros planté au pied de l\'escalier n\'empêche pas l\'auberge d\'aller se coucher', async () => {
+  const SC = await import(SRC + 'sim_core.js'), I = M.interiors, s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Pilier' }); SC.installSim(s); const p = s.playerIdx, rm = I.ROOMS.find((r) => r.type === 'tavern' && r.stair), D = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([a, b]) => [rm.stair.x + a, rm.stair.y + b]).filter((c) => I.roomAt(...c) === rm && !I.furnAt(...c));
+  s.minute = 21.5 * 60; for (let k = 0; k < 2000; k++) { if (k % 20 === 0) { setNpc(s, p, { gridX: D[0][0], gridY: D[0][1], hp: 200, hunger: 0, thirst: 0, cold: 0, fatigue: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.arrest = null; s.combat = null; s.react = {}; } SC.simTick(s); s.events.length = 0; } // sans l'inquiétude qu'un rôdeur donne
+  let up = 0; const low = []; for (let i = 0; i < s.npcCount; i++) { const q = getNpc(s, i, {}); if (i === p || !(q.bitFlags & FL.ALIVE) || I.roomAt(q.gridX, q.gridY) !== rm) continue; if (M.fold.levelOf(q.gridX) !== null) up++; else if (!(q.bitFlags & FL.ASLEEP)) low.push(i); } assert(up > 1, `${up} montés, ${low} encore debout en bas`);
+});
+await test('Étages, à l\'écran : le plancher porte tout ce qui s\'y pose (groundSmooth.level), la rue garde son sol ; à la cave seul l\'intérieur se dessine', async () => {
+  const LO = M.loco || await import(SRC + 'loco.js'), GS = LO.groundSmooth, h = new Float32Array(4096).fill(1); h.win = null; GS.level(h, { x0: 9, x1: 15, z0: 9, z1: 15, y: 4 });
+  assert(GS(h, 12, 12) === 4 && GS.cell(h, 6, 6) === 4 && GS.base(h, 6, 6) === 1 && Math.abs(GS(h, 20, 12) - 1) < 1e-6 && GS.cell(h, 10, 6) === 1, 'la boîte seule est levée'); GS.level(h, null); assert(Math.abs(GS(h, 12, 12) - 1) < 1e-6, 'fermée : le relief');
+  const P = await src('gfx_passes'), G = await src('gfx_interior'); assert(/ctx\.below \? indoorsOnly/.test(P) && /back\(out\)/.test(P) && /A\.k < 0/.test(G), 'la cave cache le dehors, et le rend'); for (const f of ['vfx3d', 'vfx_physics', 'gfx_fire', 'combat_fx', 'ui_tactics', 'gfx_ground', 'render3d']) assert(/userData\.below = 1/.test(await src(f)), 'effet gardé à la cave : ' + f); assert(/roomAt\.apart\(/.test(await src('gfx_shots')), 'à l\'étage, la caméra ne part pas filmer la rue');
+});
+await test('Étages, combat et regards : un plancher ou une cloison sépare (ni cible, ni mêlée, ni témoin, ni coup), et qui te court après monte derrière toi', async () => {
+  const I = M.interiors, rm = I.ROOMS.find((r) => /tavern/.test(r.type) && r.stair && r.floors.length === 2), { s, p } = await floorWorld(rm), T = M.threat || await import(SRC + 'threat.js'), RP = M.repute || await import(SRC + 'repute.js'), CE = M.combat_env || await import(SRC + 'combat_env.js'), PE = M.perceive || await import(SRC + 'perceive.js'), RL = M.relations || await import(SRC + 'relations.js');
+  const D = [rm.out[0], rm.out[1]], foe = spawn(s, { gridX: D[0], gridY: D[1], faction: 2, hp: 50, maxHp: 50, ageLife: 2, bitFlags: FL.HOSTILE | FL.ALIVE }); s.ext[foe] = { gear: { weapon: 'dagger', armor: 'cloth' } }; s.tick = 5000; setNpc(s, p, { gridX: rm.in[0], gridY: rm.in[1], ageLife: 2 });
+  assert(T.pickAttackTarget(s) === foe, 'au rez-de-chaussée, l\'ennemi du seuil est visé'); setNpc(s, p, { gridX: rm.stair.x, gridY: rm.stair.y }); assert(M.stairs.useStair(s, p, M.stairs.findStair(s, getNpc(s, p)), 'stup').ok, 'monté'); const w = I.roomAt.level(rm, 1).walls.find(([a, b, x, y]) => !I.furnAt(a, b) && !I.furnAt(x, y));
+  setNpc(s, p, { gridX: rm.in[0], gridY: rm.in[1] }); assert(I.roomAt.apart(...rm.in, ...D) && T.pickAttackTarget(s) === -1 && PE.noticeR(s, foe, p) === 0 && RL.muster(s, ...rm.in, 8, 12).inn.join() === p + '', 'd\'en haut, ni cible, ni vu, ni mêlée avec la rue');
+  setNpc(s, foe, { gridX: w[2], gridY: w[3] }); setNpc(s, p, { gridX: w[0], gridY: w[1] }); assert(!I.roomAt.apart(...w) && CE.reach(s, getNpc(s, p, {}), getNpc(s, foe, {}), { range: 1 }) === 'sight' && !CE.sight(s, ...w).clear, 'pas de coup au travers d\'une cloison');
+  const wit = spawn(s, { gridX: w[2], gridY: w[3], faction: 1, ageLife: 2, bitFlags: FL.CIVIL | FL.ALIVE }); s.ext[wit] = {}; assert(!RP.witnesses(s, w[0], w[1], -1, 4, p).includes(wit), 'ni témoin au travers');
+  M.levels.setLevel(s, rm, 0); const c = rm.free.find((q) => Math.max(Math.abs(q[0] - rm.stair.x), Math.abs(q[1] - rm.stair.y)) === 2); setNpc(s, p, { gridX: rm.stair.x, gridY: rm.stair.y }); setNpc(s, foe, { gridX: c[0], gridY: c[1] }); s.th = { [foe]: { st: T.ST.CHASE, m: '', t: 0, see: 1, sus: 1, w: 0 } };
+  assert(M.stairs.useStair(s, p, M.stairs.findStair(s, getNpc(s, p)), 'stup').ok && M.fold.levelOf(getNpc(s, foe).gridX) === null && T.pickAttackTarget(s) === foe, 'celui qui te court après est monté'); M.levels.setLevel(s, rm, 0);
+});
+// <<< tests étages et caves
 // >>> tests dialogues lisibles & faune dense v22.5
 await test('Dialogues lisibles : auto-scroll intelligent, indicateur Lire la suite, glisser vs toucher et fil d\'échanges', async () => {
   const TR = M.talk_read || await import(SRC + 'talk_read.js');

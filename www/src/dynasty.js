@@ -6,7 +6,7 @@
 import { MATH_CAPS, LOCATIONS } from './data_world.js';
 import { getNpc, setNpc, nextItemUid } from './state.js';
 import { nameOf } from './interact_npc.js';
-import { dropAt } from './ground.js';
+import { dropAt } from './ground.js'; import { roomAt } from './interiors.js';
 import { startLife } from './hero_start.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
@@ -44,8 +44,8 @@ export function bury(s, dead, ev) {
   const inv = {}; for (const k in e.inv) if (e.inv[k] > 0) inv[k] = e.inv[k];
   if (n.copper > 0) inv.copper = n.copper;
   dropAt(s, n.gridX, n.gridY, inv, { title: 'Dépouille de ' + name, keep: 1 }); // ses biens l'attendent là, tant qu'on ne les a pas repris (ground.js)
-  let gx = n.gridX, gy = n.gridY; // la pierre se dresse à côté du corps, sur une case libre
-  for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) if (s.blocked && !s.blocked(gx + dx, gy + dy)) { gx += dx; gy += dy; break; }
+  const hr = roomAt(n.gridX, n.gridY); let [gx, gy] = hr && hr.out ? hr.out : [n.gridX, n.gridY]; // la pierre se dresse à côté du corps, sur une case libre ; mort chez quelqu'un, devant la maison
+  for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) if (s.blocked && !roomAt(gx + dx, gy + dy) && !s.blocked(gx + dx, gy + dy)) { gx += dx; gy += dy; break; }
   s.structures.push({ uid: nextItemUid(s), kind: 'grave', x: gx, y: gy, text: epitaph(rec), hp: 1, max: 1, dt: 0, broken: false });
   e.inv = {}; e.gear = { weapon: 'fists', armor: null }; e.belt = [null, null];
   setNpc(s, dead, { copper: 0, carryGrams: 0, bitFlags: n.bitFlags & ~(FL.ASLEEP | FL.COMBAT) });

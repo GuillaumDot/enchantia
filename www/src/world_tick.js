@@ -41,7 +41,7 @@ export function crisisHit(s, ev) {
   if (CROPS.test(ev.crisis)) { let hit = 0; for (let i = 0; i < t.f.length; i++) if (t.f[i] > 0) { t.f[i] = Math.round(t.f[i] * 0.35); hit++; } if (hit) s.events.push({ t: 'crop_lost', town: T.id, cause: ev.crisis, tick: s.tick }); return hit ? 'crops' : ''; }
   if (LARDER.test(ev.crisis)) { t.g[0] = Math.round(t.g[0] * 8) / 10; t.g[1] = Math.round(t.g[1] * 5) / 10; return 'larder'; }
   if (ev.crisis === 'cave_in') { t.g[7] = Math.max(0, t.g[7] - 12); return 'mine'; }
-  if (ev.crisis === 'collapse' || ev.crisis === 'storm') { const l = (T.lots || []).filter((q) => q.kind === 'house' || q.kind === 'shack')[(ev.id | 0) % Math.max(1, (T.lots || []).length)]; if (l) { addWear(s, lotKey(l), ev.crisis === 'storm' ? 15 : 45); return 'house'; } }
+  if (ev.crisis === 'collapse' || ev.crisis === 'storm') { const l = (T.lots || []).filter((q) => !q.part && (q.kind === 'house' || q.kind === 'shack'))[(ev.id | 0) % Math.max(1, (T.lots || []).length)]; if (l) { addWear(s, lotKey(l), ev.crisis === 'storm' ? 15 : 45); return 'house'; } }
   return '';
 }
 

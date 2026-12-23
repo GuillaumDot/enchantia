@@ -22,6 +22,7 @@ import { BLDG, lotCells, modelFor } from './room_fit.js';
 import { townSolid } from './town_solid.js';
 import { footOf as emprise } from './foot.js';
 import { wallsOf } from './gate_frame.js';
+import { heart } from './settle_halls.js';
 import { thingAt } from './thing_at.js';
 import { shadowMerge } from './gfx_shadow.js';
 
@@ -75,8 +76,8 @@ function buildTown(ctx, t) {
     const st = WOODY[t.style] || '';
     for (const l of t.lots) {
       const type = modelFor.type(l);
-      lotId = (roomAt(l.x, l.y) || cur).id | 0;
-      if (type !== 'cemetery') room(spawn, ctx, l.x, l.y, type, l.rot, st);
+      const [hx, hy] = heart(l); lotId = (roomAt(hx, hy) || cur).id | 0;
+      if (type !== 'cemetery' && !l.part) room(spawn, ctx, hx, hy, type, l.rot, st); // l.part : aile d'une grande salle (settle_halls.js)
       lotId = 0; for (const [k, x, y, rot, i] of townSolid.dress(t, l)) put(spawn, ctx, k, x, y, rot, 1, 1, i); // accessoire de façade, tombes
     }
     lotId = 0;
@@ -91,8 +92,8 @@ function buildTown(ctx, t) {
       if (f.house) room(spawn, ctx, f.house.x, f.house.y, 'farm', f.house.rot, st);
       lotId = 0; put(spawn, ctx, 'haystack', f.hay[0], f.hay[1], f.a);
     }
-    for (const w of t.works || []) room(spawn, ctx, w.x, w.y, '', w.rot, st, w.k); // bâtiments de travail des motifs (settle_kits.js)
-  } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; if (l.key === 'stilt_hut' && !lotCells.room(l.x, l.y)) put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); else room(spawn, ctx, l.x, l.y, 'cabin', l.rot, 'wood'); } // lieu de regroupement (settle_sites.js)
+    for (const w of t.works || []) { lotId = w.hall ? (roomAt(w.x, w.y) || cur).id | 0 : 0; room(spawn, ctx, w.x, w.y, '', w.rot, st, w.k); } lotId = 0; // bâtiments de travail des motifs (settle_kits.js)
+  } else for (const l of t.lots) { const [hx, hy] = heart(l); lotId = (roomAt(hx, hy) || cur).id | 0; if (l.key === 'stilt_hut' && !lotCells.room(l.x, l.y)) put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); else room(spawn, ctx, hx, hy, 'cabin', l.rot, 'wood'); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
   const cg = wallsOf.castle(t); // porte du château élargie sur l'escalier de sa rue (gate_frame.js)
   t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : cg && p.k === 'castle_gate_z5' ? openWay(ctx, put(spawn, ctx, p.k, p.x, p.y, p.rot, cg.sx, cg.sx, i)) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));

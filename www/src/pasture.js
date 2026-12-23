@@ -4,7 +4,7 @@
 // fouillée fait germer les graines (forest_life.js). Les saisons de la flore (printemps, été, automne, hiver) sont lues ici aussi.
 // État sauvegardé : s.w.pa = { maille: [broutée 0-100, fumée 0-100, fouillée (jours)] } ; rendu : s.grid.pa, s.grid.fs (gfx_flora).
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js';
+import { getNpc } from './state.js'; import { levelOf } from './fold.js';
 import { worldOf, CLIMATE } from './climate.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, YEAR = MATH_CAPS.DAYS_SUMMER + MATH_CAPS.DAYS_WINTER;
@@ -34,7 +34,7 @@ export function graze(s, n, e, winter) {
 export function stepPastureDay(s) {
   const m = map(s), cl = worldOf(s).cl || {}, fs = floraSeason(s), grow = fs === 3 ? 0.5 : (cl.dry | 0) > 0 ? PASTURE.DRY : PASTURE.GROW * (fs === 0 ? 1.5 : 1);
   for (let i = 0; i < s.npcCount; i++) {
-    const n = getNpc(s, i, N); if (!(n.bitFlags & FL.DEAD) || n.bitFlags & FL.ALIVE || (!n.gridX && !n.gridY)) continue;
+    const n = getNpc(s, i, N); if (!(n.bitFlags & FL.DEAD) || n.bitFlags & FL.ALIVE || (!n.gridX && !n.gridY) || levelOf(n.gridX) !== null) continue;
     const k = key(n.gridX, n.gridY), v = m[k] || (m[k] = [0, 0, 0]); v[1] = Math.min(100, v[1] + PASTURE.ROT); // le corps rend à la terre
   }
   let c = 0;

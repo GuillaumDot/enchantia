@@ -42,7 +42,7 @@ export function initRenderer(canvas, opts = {}) {
   const structs = inst(new THREE.BoxGeometry(1.8, 1, 1.8), patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.05 }), { windows: true, dither: 'hole' }), 256, true, true);
   const contact = inst(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), createContactShadowMaterial(), SHADOWS, false, false);
   structs.setColorAt(0, _c.set(0xffffff));
-  scene.add(structs, contact);
+  scene.add(structs, contact); contact.userData.below = 1;
   const ctx = {
     renderer, scene, camera, terrain: null, water: null, structs, contact, canvas, zoom: 2, rot: 0, tier: 1, postFx: null, post: null, lost: false,
     focus: new THREE.Vector3(), entityMeshes: new Map(), view: 36, center: { x: 1e9, y: 1e9 }, needsResync: true, time: 0,
