@@ -39,7 +39,7 @@ function kinZ(s, i, e, sex, k) { // trait hérité : 0,6 du parent qui lui resse
 
 function pickBank(sex, tongue, f0, id, sd) { // le comédien : son parler d'abord, puis la hauteur la plus proche (on tord moins la voix)
   let best = '', bs = 1e9;
-  for (const k in BANKS) { const B = BANKS[k]; if (B.sex !== sex || !B.chat) continue; const c = (tongue && B.tongue !== tongue ? 1 : 0) + Math.abs(Math.log2(f0 / B.f0)) + u(id, B.f0, sd) * 0.45; if (c < bs) { bs = c; best = k; } }
+  for (const k in BANKS) { const B = BANKS[k]; if (B.sex !== sex || !B.chat) continue; const d = Math.abs(Math.log2(f0 / B.f0)), c = (tongue && B.tongue !== tongue ? 1 : 0) + d * 0.3 + (d > 0.55 ? 1 : 0) + u(id, B.f0 * 7 + k.length + k.charCodeAt(1), sd) * 0.45; if (c < bs) { bs = c; best = k; } }
   return best;
 }
 
@@ -51,7 +51,7 @@ export function voiceIdOf(s, i) {
   const zp = kinZ(s, i, e, sex, 11), zs = kinZ(s, i, e, sex, 21), T = TEMPER[traitsOf(s, i).temper.k] || TEMPER.loyal, J = JOB[role] || [1, 1, 1, 0], old = cl((age - 52) / 20, 0, 1), kid = age < 13;
   let f0, fm, bs = sex, crack = 0; // bs : sexe du comédien (un enfant emprunte une voix de femme)
   if (kid) { const g = cl((age - 4) / 9, 0, 1); bs = 1; f0 = (330 - 80 * g) * Math.pow(2, zp * 0.12); fm = 1.26 - 0.13 * g - zs * 0.025; } else {
-    f0 = sex ? 203 * Math.pow(2, zp * 0.19) : 113 * Math.pow(2, zp * 0.23); fm = 1 - zs * (sex ? 0.04 : 0.05);
+    f0 = sex ? 203 * Math.pow(2, zp * 0.19) : 113 * Math.pow(2, zp * 0.23); fm = 1 - Math.tanh(zs * 0.85) * (sex ? 0.08 : 0.09);
     if (age < 18 && !sex) { const g = (18 - age) / 5; f0 *= 1 + 0.55 * g; fm *= 1 + 0.1 * g; crack = 0.02 * g; } // il mue
     else if (age < 18) { f0 *= 1.08; fm *= 1.05; }
     const big = cl((fit - 110) / 110, -1, 1) * 0.6 + cl((fat - 110) / 110, -1, 1) * 0.4; f0 *= 1 - big * 0.07; fm *= 1 - big * 0.035; // grand coffre

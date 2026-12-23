@@ -46,8 +46,9 @@ function level(x, ch) { // RMS des passages actifs (trames de 512 à moins de 30
   const th = Math.max(3.2e-7, top / 1000); let s = 0, n = 0; for (const e of E) if (e > th) { s += e; n++; }
   return { rms: n ? 10 * Math.log10(s / n) : -99, pk };
 }
-function trimSilence(x, ch) { // un coup : on ôte le silence avant et après (-50 dB), 5 ms gardées
-  const th = 0.0032; let a = 0, b = x.length - 1;
+function trimSilence(x, ch) { // un coup : on ôte le silence avant et après (-50 dB, ou -34 dB sous la crête d'une prise très faible), 5 ms gardées
+  let pk = 0; for (let i = 0; i < x.length; i++) if (Math.abs(x[i]) > pk) pk = Math.abs(x[i]);
+  const th = Math.min(0.0032, pk * 0.02); let a = 0, b = x.length - 1;
   while (a < b && Math.abs(x[a]) < th) a++; while (b > a && Math.abs(x[b]) < th) b--;
   a = Math.max(0, a - Math.round(SR * 0.005) * ch); a -= a % ch; b = Math.min(x.length, b + Math.round(SR * 0.02) * ch); b -= b % ch;
   return x.subarray(a, b);
@@ -88,7 +89,7 @@ for (const [key, specs, o = {}] of PLAN) {
   const files = o.loop ? [`${key}.mp3`] : specs.map((_, i) => `${key}_${i + 1}.mp3`);
   for (let i = 0; i < files.length; i++) {
     const src = parse(specs[i]); let x = decode(src, ch), L = 0;
-    if (!o.loop) x = fades(trimSilence(x, ch).slice(), ch, 0.003, o.tail || 0.015);
+    if (!o.loop) x = fades(trimSilence(x, ch).slice(), ch, o.fin || 0.003, o.tail || 0.015);
     const lv = level(x, ch); let g = Math.pow(10, ((o.db ?? -20) - lv.rms) / 20); g = Math.min(g, 0.93 / (lv.pk || 1));
     for (let j = 0; j < x.length; j++) x[j] *= g;
     if (o.loop) { const bar = o.beat ? beatLen(x, ch) : 0, lp = makeLoop(x, ch, o.cf || 1.5, bar); x = lp.out; L = lp.L; LOOPS[key] = +L.toFixed(4); }

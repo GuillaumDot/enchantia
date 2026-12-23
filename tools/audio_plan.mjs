@@ -92,8 +92,6 @@ export const PLAN = [
   ['amb_wind_loop', ['Z:ambient/weather/wind_11#30-62'], { loop: true, db: -23 }],
   ['amb_river', ['Z:ambient/water/river_slow_21'], { loop: true, db: -22 }],
   ['amb_thunder', ['Z:ambient/weather/thunder_10', 'Z:ambient/weather/thunder_11', 'Z:ambient/weather/thunder_10@0.9', 'Z:ambient/weather/thunder_11@0.86'], { db: -17, tail: 1.5 }],
-  ['amb_owl', ['M:hornedowl', 'M:hornedowl@0.94', 'M:hornedowl@1.05', 'M:hornedowl@0.9'], { db: -18 }],
-  ['amb_wolf_howl', ['M:wolves', 'M:wolves@0.94', 'M:wolves@1.05', 'M:coyote@0.8'], { db: -17, tail: 0.6 }],
   // Nature au détail (audio_nature.js joue nat_<clé>, sinon sa synthèse)
   ['nat_blackbird', ['M:bird1#0-3.6', 'M:bird1#3.6-7.4', 'M:bird1#7.4-11'], { db: -22, tail: 0.3 }],
   ['nat_chaffinch', ['M:robin#0-2.5', 'M:robin#2.3-4.8'], { db: -22, tail: 0.3 }],
@@ -138,7 +136,8 @@ export function CREDIT(plan) {
   const L = ['# Crédits des sons et musiques', '', 'Vrais enregistrements libres, coupés, remis à niveau et convertis en MP3 par `tools/audio_import.mjs` (table `tools/audio_plan.mjs`).',
     'Les fichiers tirés d\'œuvres CC-BY-SA 3.0 (0 A.D., Flare) restent sous CC-BY-SA 3.0, modifiés compris. Les autres sons de `www/audio` (Grok, Blocs 1-5) et la synthèse Web Audio sont à nous.', '',
     'Sources (clones publics, `git clone --depth 1` ; 0 A.D. et Flare en `--filter=blob:none` + sparse-checkout des dossiers audio) : github.com/Boyquotes/kenney-rpg-audio-for-godot (Kenney RPG Audio), github.com/mge372585-png/kenney-audio-packs (Kenney Impact Sounds), github.com/0ad/0ad, github.com/flareteam/flare-game (crédits par fichier : wiki Credits), github.com/minetest-mirrors/ambience (sounds/license.txt), github.com/luanti-org/minetest_game (mods/*/sounds, licences par mod).', '',
+    'Voix des habitants et cris des bêtes (table `tools/voice_plan.json` ; fichiers à tirer de chaque dépôt : `node tools/voice_plan.mjs --fetch`) : ' + voiceWho.repos() + '. Chaque ligne donne le dépôt, le fichier, la coupe (« #début-fin » en secondes, « @vitesse ») et la page d\'origine. ESC-50 : seuls les extraits dont l\'original est sous CC0, ou qui font partie d\'ESC-10 (CC-BY), sont repris.', '',
     '| Fichiers | Source | Auteur et licence |', '|---|---|---|'];
-  for (const [key, specs, o = {}] of plan) specs.forEach((s, i) => L.push(`| ${o.loop ? key : `${key}_${i + 1}`}.mp3 | ${s.slice(s.indexOf(':') + 1)} | ${who(s)} |`));
+  for (const [key, specs, o = {}] of plan) specs.forEach((s, i) => L.push(`| ${o.loop ? key : `${key}_${i + 1}`}.mp3 | ${voiceWho.src(s) || s.slice(s.indexOf(':') + 1)} | ${who(s)} |`));
   return L.join('\n');
 }

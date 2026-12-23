@@ -7,6 +7,8 @@
 //   node tools/pw/audio.mjs --voice [regex] [--emo anger] [--level shout] [--wav x.wav]  mimiques des PNJ, 4 timbres, émotion, niveau
 //   node tools/pw/audio.mjs --game [--secs 40] [--at 38,132]            partie réelle : nuit, jour, combat ; voix de nature entendues, morceau, nœuds audio
 //   node tools/pw/audio.mjs --foley [--secs 30]            partie réelle : instants de clip qui sonnent (bourg, gestes du héros), bêtes en forêt
+//   node tools/pw/audio.mjs --voices [--secs 40] [--town brumeval]   partie réelle : voix des êtres. Au bourg puis près des bêtes : comédiens chargés,
+//       phrases dites (par comédien et par genre), sons sans mots, cris de bêtes joués (fichiers), mémoire des banques, puis banques rendues loin du bourg
 //   node tools/pw/audio.mjs --ir                            réponses impulsionnelles des lieux (audio_space.buildIR) : longueur, temps de calcul
 //   node tools/pw/audio.mjs --mix [--keys a,b] [--root /tmp/base] [--scenes --secs 20]   partie réelle : banc du vrai moteur (chaque variante
 //       jouée seule à 3 m, énergie sur le bus SFX ; familles à 8 : main 1..4 / EAV-5 5..8) ; --scenes : niveau du bus SFX et du maître au
@@ -18,7 +20,7 @@ import { spawnSync } from 'child_process';
 import { launch, serve, openGame, hour, sleep, run, tp } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d = null) => { const i = argv.indexOf(k); return i < 0 ? d : argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true; };
-const MODE = argv.find((a) => ['--synth', '--nature', '--music', '--voice', '--ir', '--game', '--foley', '--mix'].includes(a)) || '--synth', ARG = opt(MODE), WAV = opt('--wav');
+const MODE = argv.find((a) => ['--synth', '--nature', '--music', '--voice', '--voices', '--ir', '--game', '--foley', '--mix'].includes(a)) || '--synth', ARG = opt(MODE), WAV = opt('--wav');
 const PAGE = `<!doctype html><meta charset="utf-8"><script type="module">
 const S = '/src/', st = (d) => { let p = 0, q = 0; for (let c = 0; c < d.numberOfChannels; c++) { const x = d.getChannelData(c); for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > p) p = v; q += x[i] * x[i]; } } return { peak: +p.toFixed(3), rms: +Math.sqrt(q / (d.length * d.numberOfChannels)).toFixed(4), dur: +d.duration.toFixed(2) }; };
 const noiseOf = (c) => { const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0, h = 0x9e3779b9; i < d.length; i++) { h = Math.imul(h ^ (h >>> 15), 2246822519); d[i] = ((h >>> 0) / 4294967296) * 2 - 1; } return b; };
@@ -50,6 +52,35 @@ window.run = async (mode, arg) => {
 window.ready = true;
 </script>`;
 
+if (MODE === '--voices') { // voix des êtres en vraie partie : ce que voice_bank charge et redit, ce que les bêtes crient
+  const { page, close, errors } = await openGame({ w: 844, h: 390 }), secs = +opt('--secs', 40) || 40, name = String(opt('--town', '')), rows = [];
+  await page.mouse.click(420, 200); await page.evaluate(() => import('./src/audio.js').then((a) => a.unlock()));
+  await page.evaluate(() => Promise.all([import('./src/voice_bank.js'), import('./src/audio_v22.js')]).then(([B, M]) => { const A = M.wireV22.state.A, W = (window.__vx = { said: [], files: {}, VB: B.VB }), set = B.VB.out.set.bind(B.VB.out);
+    B.VB.out.set = (k, v) => { W.said.push(String(k).split('|')[0]); return set(k, v); }; // chaque phrase ou cri redit passe par ce cache (voice_bank.redite)
+    const st = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...x) { if (this.buffer && !this.loop) for (const [u, b] of A.buf) if (b === this.buffer) { const k = u.replace(/^.*\/audio\//, '').replace(/_\d+\.mp3$/, ''); if (/^(beast_|vo_|amb_owl|amb_wolf)/.test(k)) W.files[k] = (W.files[k] || 0) + 1; break; } return st.apply(this, x); }; }));
+  const take = async (label) => rows.push([label, await page.evaluate(() => { const W = window.__vx, VB = W.VB, o = { said: W.said.splice(0), files: W.files, banks: [...VB.banks.keys()], tr: VB.tr.size, out: VB.out.size, sec: VB.sec, mem: 0 }; W.files = {};
+    for (const T of VB.tr.values()) for (const v of Object.values(T || {})) if (v && v.BYTES_PER_ELEMENT) o.mem += v.byteLength; return o; })]);
+  const at = await run(page, `import('./src/settlement.js').then((T) => { const t = T.SETTLEMENTS.find((x) => x.id === '${name}' || String(x.name).toLowerCase() === '${name.toLowerCase()}') || T.SETTLEMENTS[0]; return [t.x, t.y, t.name]; })`);
+  await tp(page, at[0], at[1]); await hour(page, 10, secs * 2); await sleep(3000); await page.evaluate(() => window.__vx.said.splice(0));
+  for (let k = 0; k < 4; k++) { // le héros va se planter près de quatre habitants, l'un après l'autre : leurs comédiens se chargent, leurs répliques sortent
+    const to = await run(page, `import('./src/state.js').then((S) => { const p = S.getNpc(s, s.playerIdx, {}), L = []; for (const m of ctx.entityMeshes.values()) { const u = m.userData; if (u.beast || !(u.entityId > 0) || u.entityId - 1 === s.playerIdx) continue; const n = S.getNpc(s, u.entityId - 1, {}); if (n.bitFlags & 1) L.push([(n.gridX - p.gridX) ** 2 + (n.gridY - p.gridY) ** 2, n.gridX, n.gridY]); } L.sort((a, b) => a[0] - b[0]); const t = L[Math.min(L.length - 1, ${k} * 3)]; return t ? [t[1] + 1, t[2]] : null; })`);
+    if (to) await tp(page, to[0], to[1]); await sleep(secs * 250); }
+  await take(`bourg (${at[2]})`);
+  for (const kind of ['cow', 'sheep', 'chicken', 'hound', 'horse', 'wolf']) { // à 3 cases d'une bête de chaque sorte
+    const b = await run(page, `import('./src/state.js').then((S) => { for (const m of ctx.entityMeshes.values()) if (m.userData.beast && m.userData.kind === '${kind}') { const n = S.getNpc(s, m.userData.entityId - 1, {}); if (n.bitFlags & 1) return [n.gridX, n.gridY]; } return null; })`);
+    if (b) { await tp(page, b[0] + 3, b[1]); await sleep(secs * 200); } }
+  await take('bêtes');
+  await tp(page, at[0] + 400, at[1] + 400); await sleep(52000); await take('loin de tout, 52 s après');
+  const cnt = (L, f) => { const c = {}; for (const k of L) { const g = f(k); if (g) c[g] = (c[g] || 0) + 1; } return Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}×${n}`).join(' ') || '—'; };
+  let said = 0; for (const [l, o] of rows) { const vp = o.said.filter((k) => k.startsWith('vp_')); said += vp.length;
+    console.log(`\n${l} : ${o.banks.length} comédien(s) en mémoire (${o.banks.join(' ') || '—'}), ${o.tr} fichiers analysés, ${(o.mem / 1048576).toFixed(1)} Mo ; cache des redites ${o.out} (${o.sec.toFixed(0)} s)`);
+    console.log(`  phrases dites ${vp.length} : par comédien ${cnt(vp, (k) => k.split('_')[1])} · par genre ${cnt(vp, (k) => k.split('_')[2])}`);
+    console.log(`  sons sans mots (redits) : ${cnt(o.said.filter((k) => k.startsWith('vo_')), (k) => k.replace(/_\d+$/, ''))}`);
+    console.log(`  fichiers joués tels quels : ${Object.entries(o.files).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}×${n}`).join(' ') || '—'}`); }
+  if (!said) console.log('ÉCHEC : aucune phrase dite par une banque de comédien');
+  if (errors.length) console.error(errors.join('\n'));
+  await close(); process.exit(!said || errors.length ? 1 : 0);
+}
 if (MODE === '--foley') { // bruitage des gestes (audio_clips.js) : ce que le jeu fait vraiment entendre, clip par clip
   const { page, close, errors } = await openGame({ w: 844, h: 390 }), secs = +opt('--secs', 30) || 30, log = {};
   await page.mouse.click(420, 200); await page.evaluate(() => import('./src/audio.js').then((a) => a.unlock()));
