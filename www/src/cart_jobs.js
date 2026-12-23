@@ -8,7 +8,8 @@
 // témoin et parlera au prochain bourg (repute : « rançonner »), sauf s'il n'y arrive jamais. Attelage sans meneur, ou meneur
 // endormi : on peut jauger, pousser, fouiller (vol, si quelqu'un le voit). À qui est la cargaison : owner.js quand il est là (LINK.owner).
 // AIDER encore (cart_wear.js) : redresser une charrette renversée comme on la sort de l'ornière ; réparer une roue cassée avec une
-// planche du sac, ou une hache et un arbre à portée ; prêter la main au roulier qui taille. Ramasser dans le fossé le chargement
+// planche du sac, ou une hache et un arbre à portée ; prêter la main au roulier qui taille ; graisser, reclouer, remonter l'essieu, refaire
+// la roue à neuf (cart_hands.js : l'ouvrage prend son temps, le corps y est). Ramasser dans le fossé le chargement
 // renversé sous les yeux du roulier : vol.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
@@ -27,6 +28,7 @@ import { provoke } from './relations.js';
 import { enterCombat } from './combat.js';
 import { reactOf, fleeCart, heistChoices, heistChoose } from './cart_heist.js';
 import { takeHorse } from './steed.js';
+import { careMenu, startCare, stepCare } from './cart_hands.js'; import { hitchCart } from './cart_rescue.js';
 import { questLog, turnInQuest, trackQuest, MAX_QUESTS } from './quests.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, ITEM = stepCarts.items;
@@ -73,20 +75,21 @@ function thank(s, c, pay) { // le roulier paie le service sur la bourse de la ch
 }
 
 const AXE = /^(hatchet|axe_)/;
-const hasAxe = (s, i) => { const e = s.ext[i] || {}; if (AXE.test((e.gear && e.gear.weapon) || '')) return true; for (const k in e.inv || {}) if (e.inv[k] > 0 && AXE.test(k)) return true; return (s.items || []).some((it) => it.owner === i && AXE.test(it.key)); };
+const TIRED = 'Tes bras ne suivent plus : il faut souffler.', hasAxe = (s, i) => { const e = s.ext[i] || {}; if (AXE.test((e.gear && e.gear.weapon) || '')) return true; for (const k in e.inv || {}) if (e.inv[k] > 0 && AXE.test(k)) return true; return (s.items || []).some((it) => it.owner === i && AXE.test(it.key)); };
 // Réparer la roue cassée de c : une planche du sac (roue de fortune aussitôt), ou une hache et un arbre à portée ; le roulier taille
 // déjà ? on lui tient la roue (trois quarts d'heure de gagnés). Retourne { ok, text, fixed }.
 export function mendCart(s, c) {
   if (!(c.wh > 1)) return { ok: false, text: 'Ses roues tiennent.' };
-  const i = s.playerIdx, e = s.ext[i] || {}, p = getNpc(s, i, P); if (p.fatigue > 235) return { ok: false, text: 'Tes bras ne suivent plus : il faut souffler.' };
-  const dn = driverOf(s, c, N), plank = e.inv && e.inv.plank > 0, wood = hasAxe(s, i) && treeNear(s, c.cx, c.cy, WEAR.wood);
+  const i = s.playerIdx, e = s.ext[i] || {}, p = getNpc(s, i, P), dn = driverOf(s, c, N), plank = e.inv && e.inv.plank > 0, no = mendCart.need(s, c); if (p.fatigue > 235) return { ok: false, text: TIRED };
   if (c.fix > 0 && !plank) { setNpc(s, i, { fatigue: Math.min(255, p.fatigue + 15) }); if (!fixStep(s, c, 45, 'hero')) return { ok: true, text: 'Tu tiens la roue pendant qu\'il ajuste les rais. Encore un peu.' }; }
-  else if (!plank && !wood) return { ok: false, text: hasAxe(s, i) ? 'Pas un arbre à portée pour tailler un rai : il faudrait une planche.' : 'Il faudrait une hache et un arbre, ou une planche.' };
+  else if (no) return { ok: false, text: no };
   else { if (plank) { e.inv.plank -= 1; if (!(e.inv.plank > 0)) delete e.inv.plank; } setNpc(s, i, { fatigue: Math.min(255, p.fatigue + (plank ? 10 : 30)) }); c.fix = 0; fixStep(s, c, 0, 'hero'); }
   if (!dn) return { ok: true, fixed: true, text: 'Roue de fortune posée. Personne sur le siège pour s\'en réjouir.' };
   const pay = Math.max(0, Math.min(6 + (plank ? 3 : 0), Math.floor(c.c / 2))); thank(s, c, pay);
   return { ok: true, fixed: true, text: `Roue de fortune posée. « Elle tiendra jusqu'au charron. ${pay ? `Tiens, ${pay} cuivres` : 'Je n\'ai rien à te donner, mais je m\'en souviendrai'}. »` };
 }
+mendCart.need = (s, c) => { const i = s.playerIdx, v = (s.ext[i] || {}).inv; return (v && v.plank > 0) || (hasAxe(s, i) && treeNear(s, c.cx, c.cy, WEAR.wood)) ? '' : hasAxe(s, i) ? 'Pas un arbre à portée pour tailler un rai : il faudrait une planche.' : 'Il faudrait une hache et un arbre, ou une planche.'; }; // ce qui manque pour la roue ('' : rien)
+mendCart.axe = hasAxe; mendCart.thank = thank;
 
 // Le chargement de c, ouvert comme un coffre (boîte vivante pour loot.openLoot / ui_loot) : { id, inv, x, y }. Une seule à la fois.
 export function holdOf(s, c, mode = 'look') {
@@ -147,8 +150,10 @@ export function takeCartJob(s, c) { // la mission entre au carnet : -> quête, {
 // Dialogue (interact_npc.js) : sujets propres au roulier, et la nouvelle d'un attelage en peine chez les gens du bourg.
 export function cartChoices(s, i, mode) {
   if (mode === 'cartjob') return { only: true, list: [{ k: 'cart:go', label: 'J\'y vais.' }, { k: 'back', label: 'Pas maintenant.' }] };
+  const care = (mode === 'root' || mode === 'cartcare') && cartOfDriver(s, i) ? careMenu(s, cartOfDriver(s, i)).map((o) => ({ k: 'cart:' + o.k, label: o.label, fam: o.k === 'do:axle' ? 'now' : 'work' })) : [];
+  if (mode === 'cartcare') return { only: true, list: [...care, { k: 'back', label: 'Plus tard.' }] };
   const c = mode === 'root' ? cartOfDriver(s, i) : null, list = [];
-  if (c) { if (c.bog > 0 || c.tip > 0) list.push({ k: 'cart:push', label: c.tip > 0 ? 'Aider à la redresser' : 'Pousser à la roue' }); if (c.wh > 1) list.push({ k: 'cart:mend', label: c.fix > 0 ? 'Tenir la roue qu\'il taille' : 'Réparer la roue' }); list.push({ k: 'cart:load', label: 'Que transportes-tu ?' }); if (!s.ext[i].follow) list.push({ k: 'cart:rob', label: 'Vide ta charrette !' }); }
+  if (c) { if (c.bog > 0 || c.tip > 0) list.push({ k: 'cart:push', fam: 'now', label: c.tip > 0 ? 'Aider à la redresser' : 'Pousser à la roue' }); if (c.wh > 1) list.push({ k: 'cart:mend', fam: 'now', label: c.fix > 0 ? 'Tenir la roue qu\'il taille' : 'Réparer la roue' }); list.push(...(care.length > 1 ? [{ k: 'cart:care', label: 'Entretenir la charrette' }] : care)); list.push({ k: 'cart:load', label: 'Que transportes-tu ?' }); if (!s.ext[i].follow) list.push({ k: 'cart:rob', label: 'Vide ta charrette !' }); }
   list.push(...heistChoices(s, i, mode, c)); // le jeter à bas, lui prendre son cheval ; cavalier : « Descends de cheval ! » (cart_heist.js)
   return { only: false, list };
 }
@@ -165,22 +170,24 @@ export function cartChoose(s, i, k) {
   if (k === 'turnin') return { text: 'Pousse donc à la roue, on causera après !' };
   if (k === 'cart:push') { const r = pushCart(s, c); return { text: r.text, close: !!r.freed }; }
   if (k === 'cart:rob') return robCart(s, c);
-  if (k === 'cart:mend') { const r = mendCart(s, c); return { text: r.text, close: !!r.fixed }; }
+  if (k === 'cart:care') return { text: `« Elle ${wheelText(c) ? 'est ' + wheelText(c) : 'roule encore bien'}. Un coup de main ne se refuse pas. »`, mode: 'cartcare' };
+  if (k === 'cart:mend' || k.startsWith('cart:do:')) { const r = startCare(s, c, k === 'cart:mend' ? 'mend' : k.slice(8)); return { text: r.text, close: r.ok, mode: 'root' }; }
   if (k === 'cart:load') { const w = wetOf(s), g = cargo(c); return { text: `« ${g ? g.charAt(0).toUpperCase() + g.slice(1) : 'Rien, je roule à vide'}${TOWN[c.to] ? `, pour ${TOWN[c.to].name}` : ''}, sur des roues ${c.rim ? 'cerclées de fer' : 'tout bois'}, avec ${HORSE_FR[horseLv(s, c.h)]} pour tirer. ${c.bog > 0 ? 'Et me voilà planté jusqu\'aux moyeux' : wheelText(c) ? `Et la charrette ${wheelText(c)}` : `Le chemin est ${WET_FR[w]}${w >= 3 ? ' : on s\'enlise pour un rien' : w ? '' : ', ça roule'}`}. »` }; }
   return null;
 }
 
 // Geste du monde sur un attelage sans meneur attentif (interact_world.js) : { label, text, menu } ; {} si le roulier est là et veille.
 export function cartLook(s, c) {
-  const dn = driverOf(s, c, N), zz = dn && dn.bitFlags & FL.ASLEEP, off = c.fl !== undefined, w = wheelText(c); if (dn && !zz && !off && !(c.bog > 0 || c.tip > 0 || c.wh > 1)) return {}; // off : il a fui le héros, ou gît à côté (cart_heist.js)
-  const menu = [{ k: 'look', label: 'Jauger le chargement' }]; if (c.bog > 0 || c.tip > 0) menu.push({ k: 'push', label: c.tip > 0 ? 'Aider à la redresser' : 'Pousser à la roue' }); if (c.wh > 1) menu.push({ k: 'mend', label: c.fix > 0 ? 'Tenir la roue qu\'il taille' : 'Réparer la roue' }); if (!dn || zz || off) menu.push({ k: 'search', label: 'Fouiller sous la bâche' }, ...(c.h >= 0 ? [{ k: 'unhitch', label: 'Dételer le cheval' }] : []));
-  return { label: c.tip > 0 ? 'Charrette renversée …' : c.bog > 0 ? 'Charrette enlisée …' : c.wh > 1 ? 'Roue cassée …' : 'Attelage …', menu: menu.concat({ k: 'leave', label: 'Laisser' }),
-    text: `${c.bog > 0 ? 'Les roues sont prises dans la boue jusqu\'aux moyeux. ' : w ? `La charrette est ${w}. ` : ''}${!dn ? 'Personne sur le siège : le cheval attend dans ses brancards.' : off ? (zz ? 'Le roulier gît au bord du chemin, sonné.' : 'Le roulier a détalé : il guette de loin.') : zz ? 'Le roulier dort, roulé dans sa bâche.' : c.fix > 0 ? 'Le roulier taille des rais à la hache.' : c.tip > 0 ? 'Le roulier s\'arc-boute sous la caisse.' : c.bog > 0 ? 'Le roulier s\'échine à la roue.' : 'Le roulier jure en regardant sa roue.'}` };
+  const dn = driverOf(s, c, N), zz = dn && dn.bitFlags & FL.ASLEEP, off = c.fl !== undefined, w = wheelText(c); if (dn && !zz && !off && !(c.bog > 0 || c.tip > 0 || c.wh > 1 || c.bk > 0)) return {}; // off : il a fui le héros, ou gît à côté (cart_heist.js)
+  const menu = [{ k: 'look', label: 'Jauger le chargement' }]; if (c.bog > 0 || c.tip > 0) menu.push({ k: 'push', label: c.tip > 0 ? 'Aider à la redresser' : 'Pousser à la roue' }); if (c.wh > 1) menu.push({ k: 'mend', label: c.fix > 0 ? 'Tenir la roue qu\'il taille' : 'Réparer la roue' }); menu.push(...careMenu(s, c)); if (!dn || zz || off) menu.push({ k: 'search', label: 'Fouiller sous la bâche' }, ...(c.h >= 0 ? [{ k: 'unhitch', label: 'Dételer le cheval' }] : []));
+  return { label: c.tip > 0 ? 'Charrette renversée …' : c.bog > 0 ? 'Charrette enlisée …' : c.bk > 0 ? 'Essieu rompu …' : c.wh > 1 ? 'Roue cassée …' : 'Attelage …', menu: menu.concat({ k: 'leave', label: 'Laisser' }),
+    text: `${c.bog > 0 ? 'Les roues sont prises dans la boue jusqu\'aux moyeux. ' : w ? `La charrette est ${w}. ` : ''}${!dn ? 'Personne sur le siège : le cheval attend dans ses brancards.' : off ? (zz ? 'Le roulier gît au bord du chemin, sonné.' : 'Le roulier a détalé : il guette de loin.') : zz ? 'Le roulier dort, roulé dans sa bâche.' : c.fix > 0 ? 'Le roulier taille des rais à la hache.' : c.tip > 0 ? 'Le roulier s\'arc-boute sous la caisse.' : c.bog > 0 ? 'Le roulier s\'échine à la roue.' : c.jb ? 'Le roulier est à l\'ouvrage dessous.' : `Le roulier jure en regardant ${c.bk > 0 ? 'son essieu' : 'sa roue'}.`}` };
 }
 export function cartUse(s, idx, c, opt) { // -> { ok, text } ; null : laisser faire le geste d'origine (jauger)
   if (opt === 'leave') return { ok: true, text: '' };
   if (opt === 'push') { const r = pushCart(s, c); return { ok: r.ok, text: r.text }; }
-  if (opt === 'mend') { const r = mendCart(s, c); return { ok: r.ok, text: r.text }; }
+  if (opt === 'hitch') return hitchCart(s, c);
+  if (opt === 'mend' || opt.startsWith('do:')) { const r = startCare(s, c, opt === 'mend' ? 'mend' : opt.slice(3)); return { ok: r.ok, text: r.text }; }
   if (opt === 'unhitch') { const r = takeHorse(s, c.h); return { ok: r.ok, text: r.text }; } // le cheval suit le héros, la charrette reste là (steed.js)
   if (opt !== 'search') return null;
   holdOf(s, c, 'search'); s.events.push({ t: 'cart_open', id: c.id, x: c.cx, y: c.cy, tick: s.tick });
@@ -190,7 +197,7 @@ export function cartUse(s, idx, c, opt) { // -> { ok, text } ; null : laisser fa
 // Une minute de jeu : le chargement ouvert suit ce qu'on y prend, le roulier braqué repart quand le héros s'éloigne et parle en
 // arrivant au bourg, les missions du carnet se ferment si la charrette s'est dégagée sans le héros.
 export function stepCartJobs(s) {
-  const T = s.wt, L = cartsOf(s); if (s.playerIdx < 0) return 0;
+  const T = s.wt, L = cartsOf(s); if (s.playerIdx < 0) return 0; stepCare(s);
   if (T && T.hold) { const c = L.find((q) => q.id === T.hold.id); syncHold(s, !c || !near(s, s.playerIdx, c, 3)); }
   const now = s.day * 1440 + s.minute; let k = 0;
   for (const c of L) if (c.rob !== undefined && (c.st >= 2 || now - c.rob > 90 || !near(s, s.playerIdx, c, 6))) delete c.rob;

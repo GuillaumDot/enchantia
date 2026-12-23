@@ -1469,6 +1469,14 @@ Object.assign(EXPORTS, {
   surrender: 'MERCY mercyLine mercyOf canPlead plead giveIn begOff afterFight breakWord',
   pursuit: 'PURSUE hunt pursuers packOff' });
 // <<< reddition
+// >>> charrettes : casse et entretien : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('cart_body', 'cart_care', 'cart_rescue', 'cart_hands'); ALL.push('cart_body', 'cart_care', 'cart_rescue', 'cart_hands');
+Object.assign(EXPORTS, {
+  cart_body: 'BODY dryK snapRisk bodyStep roomOf bodyText',
+  cart_care: 'JOB CARE wantsOf doCare careStep giveHand shopIn cartJob',
+  cart_rescue: 'RESCUE callWright reviveCart hitchCart salvageDay',
+  cart_hands: 'HANDS careOf careMenu startCare stopCare stepCare' });
+// <<< charrettes : casse et entretien
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5970,6 +5978,49 @@ await test('Rouliers : usure, roue cassée traînée ou taillée à la hache, ch
   c.wh = 2; delete c.fix; s.ext[hero].inv.plank = 1; setNpc(s, hero, { gridX: c.cx + 1, gridY: c.cy, fatigue: 0 }); assert(CJ.cartLook(s, c).menu.some((o) => o.k === 'mend') && NI.npcChoices(s, c.drv).some((o) => o.k === 'cart:mend'), 'réparer la roue : au menu');
   const rm = CJ.mendCart(s, c); assert(rm.fixed && c.wh === 1 && !s.ext[hero].inv.plank, 'roue de fortune posée par le héros');
 });
+await test('Charrettes : casse et entretien (caisse, essieu, graisse ; roulier, attelage qui passe, charron, héros)', async () => {
+  const CV = M.caravan, CR = M.cart_road, W = M.cart_wear, B = M.cart_body, CC = M.cart_care, RS = M.cart_rescue, CH = M.cart_hands, CJ = M.cart_jobs, EC = M.economy, ST = M.settlement.SETTLEMENTS, CM = M.cart_make, NI = await import(SRC + 'interact_npc.js'), IW = M.interact_world || await import(SRC + 'interact_world.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); M.world_tick.installWorld(s); s.weather = 0; s.w.cl.wet = 99; const L = CV.cartsOf(s), awake = (i) => i >= 0 && setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP, fatigue: 0, hunger: 0 }), inv = s.ext[hero].inv;
+  const run = (n, m0 = 600, only = null) => { for (let k = 0; k < n; k++) { s.minute = m0 + (k % 420); s.tick += 10; for (const c of L) awake(c.drv); for (const i of s.w.walk || []) awake(i); if (only) for (const c of L) if (!only.includes(c) && c.st < 2) { c.st = 1; c.w = 1e9; } CV.stepCarts(s); CJ.stepCartJobs(s); } };
+  const at = (c, r, k) => { const P = M.cart_lane.lanePath(s, r, 1); for (const q of ['by', 'kb', 'hs', 'hb', 'hn', 'bog', 'tip', 'bk', 'jb', 'sh', 'wh', 'ws', 'fix', 'cw', 'cp', 'bd', 'dry', 'pt', 'pot', 'tw']) delete c[q]; Object.assign(c, { r, d: 1, k, x: P[k * 2], y: P[k * 2 + 1], cx: P[k * 2 - 2], cy: P[k * 2 - 1], st: 0, t: 0, stuck: 0, wr: 0, g: {}, c: 60, ax: 0 }); setNpc(s, c.h, { gridX: c.x, gridY: c.y }); setNpc(s, c.drv, { gridX: c.cx, gridY: c.cy }); CV.stepCarts.index(s); };
+  const seen = (t, o = {}) => s.events.some((e) => e.t === t && Object.keys(o).every((k) => e[k] === o[k])), beside = (c) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!s.blocked(c.cx + dx, c.cy + dy, hero) && !(c.x === c.cx + dx && c.y === c.cy + dy)) { setNpc(s, hero, { gridX: c.cx + dx, gridY: c.cy + dy, fatigue: 0 }); return; } };
+  let wood = null, bare = null; // une route avec du bois à portée, une autre nue, loin des bourgs et des haltes
+  for (let r = 0; r < CR.PATHS.length && !(wood && bare); r++) for (let k = 12; k < CR.roadLen(r) - 30; k++) { let ok = true; for (let j = -8; j < 24 && ok; j++) ok = !CR.roadLen.inLane(r, k + j) && !M.cart_lane.laneAt.narrow(s, r, k + j) && !M.cart_halt.haltsOf(r).some((q) => q.k === k + j); if (!ok) continue; const P = CR.PATHS[r], tr = (j) => CR.treeNear(s, P[j * 2 - 2], P[j * 2 - 1], W.WEAR.wood); if (!wood && tr(k)) wood = [r, k]; if (!bare && [...Array(6)].every((_, j) => !tr(k + j))) bare = [r, k]; }
+  assert(wood && bare, 'du bois au bord des routes, et des landes nues'); const [c, c2, c3] = L.filter((q) => q.st < 2 && q.drv >= 0);
+  // la caisse et la graisse s'en vont en roulant ; un essieu sec use les roues ; seule une vieille caisse casse le sien
+  const u = { bd: 0 }; let n = 0; for (let k = 0; k < 500; k++) n += B.bodyStep(u, 4, 20, 0, 0) ? 1 : 0; assert(n === 0 && u.bd > 5 && u.bd < 25 && u.dry > 40, 'usée par la route, jamais rompue tant que la caisse est saine : ' + u.bd + ' / ' + u.dry);
+  assert(B.dryK({ dry: 100 }) > B.dryK({}) * 1.7 && B.snapRisk({ bd: 90, dry: 80 }, 8, 30, 1) > B.snapRisk({ bd: 60 }, 0, 4, 0) * 5 && B.snapRisk({ bd: 25 }, 12, 30, 1) === 0 && B.roomOf({ bd: 80 }, 36) < 36 && B.roomOf({}, 36) === 36, 'à sec les roues s\'usent plus vite ; une caisse à bout porte moins');
+  const f = { bd: 100 }; assert(!B.bodyStep(f, 0, 0, 0, 2) && B.bodyStep(f, 0, 0, 0, 1) && f.bk === 1, 'dans un passage étroit il tient encore ; après, l\'essieu cède');
+  // le roulier : à l'arrêt il graisse, recloue s'il a une planche ; en route seulement l'essieu qui hurle
+  at(c, ...bare); c.st = 1; c.w = 1e9; c.dry = 60; c.bd = 60; c.g = { 6: 2 }; s.events.length = 0; run(CC.JOB.grease.npc + CC.JOB.nail.npc + 6, 600, [c]); assert(!(c.dry > 1) && c.pot === 0 && c.bd < 30 && c.g[6] === 1 && c.pt && seen('cart_care', { k: 'grease', by: 'self' }) && seen('cart_care', { k: 'nail', by: 'self' }), 'à la halte il graisse et recloue, de son pot et de ses planches');
+  at(c, ...bare); c.dry = 60; run(3, 600, [c]); assert(!c.jb && c.k > bare[1], 'en route, un essieu un peu sec attendra'); at(c, ...bare); c.dry = 90; run(2, 600, [c]); assert(c.jb && c.jb[0] === 'grease' && W.stuckOf(c) && c.k === bare[1], 'il hurle : il s\'arrête graisser');
+  // essieu rompu : il ne bouge plus ; avec sa hache et du bois, il en équarrit un
+  at(c, ...wood); c.bk = 1; c.bd = 80; c.ax = 1; run(20, 600, [c]); assert(c.bk > 0 && c.k === wood[1] && c.jb && c.jb[0] === 'axle' && /essieu rompu/.test(W.wheelText(c)), 'à terre, il équarrit un essieu'); run(CC.JOB.axle.npc, 620, [c]); assert(!(c.bk > 0) && c.bd < 60 && c.pt, 'remonté : il repart, rapiécé');
+  // ni hache ni planche : un attelage qui passe lui laisse les siennes
+  at(c, ...bare); c.bk = 1; c.bd = 80; at(c2, bare[0], bare[1] - 4); c2.g = { 6: 2, 5: 2 }; s.events.length = 0; run(20, 600, [c, c2]); assert(seen('cart_aid', { k: 'axle' }) && c.jb && c.jb[2] && c2.g[6] === 1 && c2.g[5] === 1, 'l\'attelage qui passe laisse une planche et un rondin'); run(CC.CARE.hand, 640, [c]); assert(!(c.bk > 0) && seen('cart_care', { k: 'axle', by: 'cart' }) && c2.k > bare[1] + 2, 'remonté à deux, l\'autre est passé');
+  // personne : le bourg envoie un charron à pied, avec ses planches ; il répare et rentre
+  for (const T of ST) { const t = EC.townOf(s, T.id); if (t && CM.wrightOf(T)) { t.g[6] = 40; t.g[5] = 20; t.c = 600; } }
+  at(c2, wood[0], wood[1] + 12); at(c, ...bare); c.bk = 1; c.bd = 80; s.events.length = 0; run(RS.RESCUE.call + 3, 600, [c]); const cl = s.events.find((e) => e.t === 'cart_call' && e.id === c.id); assert(cl && cl.fx === 1 && c.cw === cl.idx && s.ext[c.cw].walk && EC.townOf(s, cl.town).g[6] === 39, 'la nouvelle arrive au bourg : un charron part à pied, une planche sur l\'épaule');
+  const wi = c.cw; let g = 0; while (c.bk > 0 && g++ < 1200) run(1, 600 + (g % 400), [c]); assert(!(c.bk > 0) && c.cw === undefined && seen('cart_fix', { k: 'axle', drv: wi }) && seen('cart_care', { k: 'axle', by: 'wright' }), 'arrivé, il remonte l\'essieu au bord de la route (' + g + ' min)'); g = 0; while (s.ext[wi].walk && g++ < 1200) run(1, 600, [c]); assert(!s.ext[wi].walk && s.ext[wi].fx === undefined && s.ext[wi].cart === undefined, 'puis il rentre chez lui');
+  // au bourg, le charron la garde le temps qu'il faut ; un habitant y travaille
+  const T = ST.find((t) => CM.wrightOf(t)), t = EC.townOf(s, T.id); at(c, ...bare); c.bd = 70; c.wr = 60; c.wh = 1; const pl = t.g[6], mins = CC.shopIn(s, c, T); c.st = 1; c.w = 1e9; assert(mins >= 40 && c.sh[0] === T.id && CC.cartJob(s, T.id) && CC.cartJob(s, T.id).kind === 'cart' && CC.cartJob(s, T.id).live(), 'chez le charron : ' + mins + ' min'); run(mins + 2, 600, [c]);
+  assert(!c.sh && !c.wh && c.wr === 0 && !(c.bd > 0) && t.g[6] < pl && c.c < 60 && !CC.cartJob(s, T.id), 'rendue comme neuve, planches du bourg et bourse de la charrette'); assert(M.job_world.JOB_WORLD.stages.cart, 'l\'ouvrage du charron a ses gestes');
+  // une épave encore saine, il manque un attelage : un homme y mène un cheval par la longe, la remet en état et prend les guides
+  at(c3, ...wood); c3.st = 2; c3.h = -1; c3.drv = -1; c3.rot = 1; c3.bd = 90; c3.wh = 2; for (const q of L) if (q !== c3) q.rot = 0; const S = CM.studs(s); for (const k in S) S[k] = [3]; s.events.length = 0; const nb = L.length; assert(RS.salvageDay(s, true) && c3.cw >= 0 && s.ext[c3.cw].nag >= 0 && L.length === nb, 'un homme part avec un cheval');
+  g = 0; while (c3.st === 2 && g++ < 1500) run(1, 600 + (g % 400), [c3]); assert(c3.st < 2 && c3.drv >= 0 && s.ext[c3.h].cart === c3.id && !c3.wh && c3.bd < 47 && seen('cart_back', { id: c3.id }) && s.ext[c3.drv].nag === undefined, 'remise sur ses roues, attelée, menée (' + g + ' min)');
+  // le héros : reclouer prend une planche et du temps ; parti trop tôt, elle lui revient ; le roulier paie
+  at(c, ...bare); c.bd = 60; c.dry = 50; c.c = 60; beside(c); s.events.length = 0; assert(!CH.startCare(s, c, 'nail').ok && NI.npcChoices(s, c.drv).some((o) => o.k === 'cart:care') && NI.npcChoices(s, c.drv, 'cartcare').some((o) => o.k === 'cart:do:grease'), 'sans planche, non ; au menu du roulier : entretenir');
+  inv.plank = 2; assert(CH.startCare(s, c, 'nail').ok && inv.plank === 1 && CH.careOf(s), 'à l\'ouvrage'); run(3, 600, [c]); assert(CH.careOf(s).m === 3 && c.k === bare[1], 'la charrette l\'attend'); const px = getNpc(s, hero).gridX; setNpc(s, hero, { gridX: px + 4 }); run(1, 604, [c]); assert(!CH.careOf(s) && inv.plank === 2 && c.bd >= 60, 'parti : la planche lui revient, rien n\'est fait');
+  at(c, ...bare); c.bd = 60; c.c = 60; beside(c); const cu = getNpc(s, hero).copper; CH.startCare(s, c, 'nail'); run(CC.JOB.nail.go + 1, 600, [c]); assert(!CH.careOf(s) && c.bd < 30 && inv.plank === 1 && getNpc(s, hero).copper > cu && getNpc(s, hero).fatigue > 0 && seen('cart_care', { k: 'nail', by: 'hero' }) && seen('cart_work', { why: 'done' }), 'reclouée, payée, un peu de fatigue');
+  // la roue se répare maintenant à l'ouvrage, comme le reste ; il taille déjà : on lui prête la main
+  at(c, ...bare); c.wh = 2; c.ws = 1; beside(c); assert(CJ.cartChoose(s, c.drv, 'cart:mend').close && CH.careOf(s).k === 'mend', 'réparer la roue : il s\'y met'); run(CC.JOB.mend.go + 1, 600, [c]); assert(c.wh === 1 && c.ws === 1 && !inv.plank, 'roue de fortune posée du bon côté');
+  at(c, ...bare); c.bk = 5; c.jb = ['axle', 60]; beside(c); assert(CH.careMenu(s, c)[0].k === 'do:axle' && CH.startCare(s, c, 'axle').ok, 'l\'aider à remonter l\'essieu'); run(13, 600, [c]); assert(!(c.bk > 0) && !c.jb, 'à deux, cinq fois plus vite');
+  // l'épave : trois planches et un rondin, puis son cheval
+  at(c2, wood[0], wood[1] + 10); c2.st = 2; s.ext[c2.h].cart = 0; const h2 = c2.h; c2.h = -1; c2.drv = -1; c2.rot = 1; c2.bd = 90; CV.stepCarts.index(s); beside(c2); Object.assign(inv, { plank: 3, log: 1 }); const wa = IW.findWorldAction(s, getNpc(s, hero)); assert(wa && wa.sub === 'wreck' && wa.menu.some((o) => o.k === 'do:wreck'), 'au menu de l\'épave');
+  assert(IW.useWorld(s, hero, wa, 'do:wreck').ok, 'à l\'ouvrage'); run(CC.JOB.wreck.go + 1, 600, [c]); assert(c2.ok && c2.st === 2 && !inv.plank && !inv.log, 'elle tient de nouveau sur ses roues'); setNpc(s, h2, { gridX: c2.cx, gridY: c2.cy, bitFlags: getNpc(s, h2).bitFlags | FL.ALIVE }); Object.assign(s.ext[h2], { follow: 1, order: 'follow' }); s.wt.steed = h2;
+  assert(CH.careMenu(s, c2).some((o) => o.k === 'hitch') && RS.hitchCart(s, c2).ok && c2.st < 2 && c2.h === h2 && s.ext[h2].cart === c2.id && !s.ext[h2].follow && M.steed.steedOf(s) === -1, 'son cheval dans les brancards : l\'attelage repart');
+});
 await test('Charrons, éleveurs, cavaliers : la charrette se fabrique, le cheval a son niveau, on va à cheval', async () => {
   const CV = M.caravan, CM = M.cart_make, RD = M.riders, CW = M.cart_wear, CT = M.carter, WT = M.world_tick, ST = M.settlement.SETTLEMENTS, E = M.economy;
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
@@ -5988,7 +6039,7 @@ await test('Charrons, éleveurs, cavaliers : la charrette se fabrique, le cheval
   const B = CM.buildCart(s); assert(B && B.T === bru && B.rim === 1 && B.ax === 1 && tb.g[6] === 12 && tb.g[8] === 3 && tb.g[5] === 8 && nh() === h0 - 1, 'Brumeval fait une charrette cerclée de fer, le cheval vient de l\'écurie');
   const tv = E.townOf(s, sylve.id); tb.g[6] = 0; tv.g[6] = 20; tv.g[5] = 5; tv.c = 400; const B2 = CM.buildCart(s); assert(B2 && B2.T === sylve && !B2.rim && tv.g[6] === 10, 'Sylve-Haute, bourg de bûcherons : tout en bois');
   // la charrette neuve prend la route
-  L[0].st = 2; s.day = 300; tb.g[6] = 20; tb.c = 500; s.events.length = 0; const n0 = L.length; CV.stepCartsDay(s);
+  L[0].st = 2; L[0].rot = 6; s.day = 300; tb.g[6] = 20; tb.c = 500; s.events.length = 0; const n0 = L.length; CV.stepCartsDay(s);
   const nc = CV.cartsOf(s).find((c) => !L.slice(0, n0).includes(c)), ev = s.events.find((e) => e.t === 'cart_new');
   assert(ev && nc && nc.own === ev.town && s.ext[nc.h].lv === ev.lv && !!nc.rim === !!ev.rim, 'un attelage neuf, son cheval, ses roues');
   // les cavaliers : achètent un cheval s'il le faut, partent au trot, dorment au bourg visé, rentrent ; le cheval attend devant la maison

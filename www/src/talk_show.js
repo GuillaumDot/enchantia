@@ -14,7 +14,7 @@ const KEYS = { know: 'who why doing r_life r_rank home vw w_trip w_docs mate:pas
   us: 'look mem:me gift hire s_court marry s_wed s_home s_key r_alms bd:join bd:share bd:leave bd:come fy:lure l_soul l_confess l_penance',
   team: 'come stay dismiss ms fy',
   deal: 'mp trade market change tools heal w_paper w_readme s_buy bt tx',
-  work: 'work turnin jb ap s_job s_report s_fire lesson show w_lesson cart:push cart:mend',
+  work: 'work turnin jb ap s_job s_report s_fire lesson show w_lesson cart:push cart:mend cart:care cart:do:axle cart:do:nail cart:do:grease cart:do:wheel',
   ward: 'w_ask w_fund w_perm w_pass w_look w_down r_denounce r_lend s_law l_laws',
   hot: 'rob s_fight heist cart:rob strike h_fight defy threat menace',
   now: 'ans favor mq exp jb:work jb:pay rd:part blood_who blood_tell tx:get' }; // sa question en tête, une faveur due, l'expédition, le patron qui attend, le sang qui coule ; rs_* (après un refus) : inconnues donc en tête
