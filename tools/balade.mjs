@@ -4,8 +4,10 @@
 // différentes, dans un milieu : bois (pinède, forêt profonde, boulaie ; défaut), pre, lande, marais (marais et tourbière), hauts (hautes
 // terres, alpages), cote (rivage), route (le long d'une route, d'un bourg vers l'autre) ou tous (N balades par milieu, de l'aube à la
 // nuit). Compte les bêtes sauvages à portée de vue (bétail et bêtes domptées exclus) : minutes avec au moins une bête en vue, bêtes
-// distinctes par heure, espèces distinctes ; et la petite faune montrée par gfx_small (lièvres, oiseaux…) et gfx_small_wood.
-//   node tools/balade.mjs [graine=7] [--milieu bois|pre|lande|marais|hauts|cote|route|tous] [--days 3] [--walks 8] [--hours 2] [--r 18] [--no-small]
+// distinctes par heure, espèces distinctes ; et la petite faune montrée par gfx_small (lièvres, oiseaux…), gfx_small_wood (bois),
+// gfx_small_water (bord de l'eau) et gfx_small_open (lande, prés, hauteurs).
+//   node tools/balade.mjs [graine=7] [--milieu bois|pre|lande|marais|hauts|cote|route|tous] [--days 3] [--walks 8] [--hours 2] [--r 18] [--hour 23] [--no-small]
+// --hour H : toutes les balades partent à H heures (la nuit : grenouilles, feux follets, lucioles, chauves-souris).
 // Avant/après : git worktree add /tmp/base origin/main && cp tools/balade.mjs /tmp/base/tools/ && node /tmp/base/tools/balade.mjs 7 --milieu tous
 import { pathToFileURL } from 'url';
 import { existsSync } from 'fs';
@@ -13,8 +15,8 @@ import { srcDir } from './lib/repo.mjs';
 
 const imp = (m) => import(pathToFileURL(srcDir() + '/' + m + '.js').href);
 const opt = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? +process.argv[i + 1] : d; };
-const pos = process.argv.slice(2).filter((a, i, A) => !a.startsWith('--') && !(A[i - 1] || '').match(/^--(days|walks|hours|r|milieu)$/));
-const seed = +(pos[0] || 7) >>> 0, DAYS = opt('--days', 3), WALKS = opt('--walks', 8), HOURS = opt('--hours', 2), R = opt('--r', 18), SMALL = !process.argv.includes('--no-small');
+const pos = process.argv.slice(2).filter((a, i, A) => !a.startsWith('--') && !(A[i - 1] || '').match(/^--(days|walks|hours|hour|r|milieu)$/));
+const seed = +(pos[0] || 7) >>> 0, DAYS = opt('--days', 3), WALKS = opt('--walks', 8), HOURS = opt('--hours', 2), R = opt('--r', 18), SMALL = !process.argv.includes('--no-small'), AT = opt('--hour', -1);
 const MILIEU = process.argv.includes('--milieu') ? process.argv[process.argv.indexOf('--milieu') + 1] : 'bois';
 globalThis.ENCHANTIA_SEED = seed; // la graine fixe les bourgs : posée avant de charger le jeu
 const [core, state, grid, collide, town, biome, fauna] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'settlement', 'biome', 'fauna'].map(imp));
@@ -33,9 +35,9 @@ function tick() { const c = core.simTick(s); state.drainSimEvents(s); if (s.comb
 let small = null;
 if (SMALL) {
   const THREE = await import(pathToFileURL(srcDir() + '/../vendor/three.module.min.js').href), gs = await imp('gfx_small');
-  const wf = existsSync(srcDir() + '/gfx_small_wood.js') ? await imp('gfx_small_wood') : null;
+  const more = []; for (const [f, k] of [['gfx_small_wood', 'stepWoodGfx'], ['gfx_small_water', 'stepWaterGfx'], ['gfx_small_open', 'stepOpenGfx']]) if (existsSync(`${srcDir()}/${f}.js`)) more.push((await imp(f))[k]); // chargés s'ils existent (un arbre plus ancien ne les a pas)
   const ctx = { scene: new THREE.Scene(), tier: 1 };
-  small = (p, dt) => { const a = gs.stepSmallGfx(ctx, s, p, dt) || {}, b = wf ? wf.stepWoodGfx(ctx, s, p, dt) || {} : {}; return { ...a, ...b }; };
+  small = (p, dt) => Object.assign({}, gs.stepSmallGfx(ctx, s, p, dt), ...more.map((f) => f(ctx, s, p, dt)));
 }
 
 // Réchauffer : le voyageur de soak.mjs, nourri, change de bourg toutes les deux heures.
@@ -72,7 +74,7 @@ function startsOf(m, n) {
 const HOUR = [7, 10, 13, 16, 18, 20, 8, 15, 6, 12, 17, 19], plan = [], S0 = Object.fromEntries(NAMES.map((m) => [m, startsOf(m, WALKS)]));
 for (let p = 0; p < WALKS; p++) NAMES.forEach((_, mi) => { // tous : chaque milieu à des heures différentes, de 6 h à 22 h
   const m = NAMES[(mi + p * 3) % NAMES.length], st = S0[m][p], j = plan.length; if (!st) return;
-  plan.push({ m, st, hr: NAMES.length > 1 ? 6 + Math.floor(j * 16 / (WALKS * NAMES.length)) : HOUR[p % HOUR.length] });
+  plan.push({ m, st, hr: AT >= 0 ? AT % 24 : NAMES.length > 1 ? 6 + Math.floor(j * 16 / (WALKS * NAMES.length)) : HOUR[p % HOUR.length] });
 });
 const mk = () => ({ min: 0, seen: 0, ids: new Set(), sp: {}, small: {}, smallN: 0, inMin: 0, walks: 0 }), tot = mk(), per = Object.fromEntries(NAMES.map((m) => [m, mk()]));
 const UNIQ = { wyrm: 1, eel: 1 };

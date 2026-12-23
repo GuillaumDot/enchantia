@@ -1291,6 +1291,13 @@ CORE.push('fauna_niche'); ALL.push('fauna_niche');
 Object.assign(EXPORTS, {
   fauna_niche: 'nestSites nestNiches heart' });
 // <<< bestiaire
+// >>> petite faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('gfx_small_kit', 'gfx_small_water', 'gfx_small_open');
+Object.assign(EXPORTS, {
+  gfx_small_kit: 'herd',
+  gfx_small_water: 'WATER_GFX stepWaterGfx',
+  gfx_small_open: 'OPEN_GFX stepOpenGfx' });
+// <<< petite faune
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -10521,6 +10528,42 @@ await test('Faune des bois : une harde de chevreuils par canton de forêt, gibie
   s.minute = 20 * 60; assert(run(900).bats >= 1, 'les chauves-souris au crépuscule');
   assert(ctx.scene.children.filter((o) => o.name === 'small_wood').length === 4, 'quatre appels de dessin');
   assert(C.worldCheck(s) === '', C.worldCheck(s)); const sv = await M.save.saveLocalTlv(s); assert(sv.size < C.SIM.SAVE_MAX, 'sauvegarde ' + sv.size);
+});
+await test('Vie d\'ambiance par milieu : hérons, canards, mouettes, crabes, grenouilles et feux follets au bord de l\'eau ; perdrix, rapace, marmottes, chocards et corneilles à découvert ; lus dans le pays, jamais dans un bourg', async () => {
+  const Sm = M.small_life, L = M.biome.BIOME, THREE = await import('./vendor/three.module.min.js'), GW = await import(SRC + 'gfx_small_water.js'), GO = await import(SRC + 'gfx_small_open.js');
+  const mk = () => { const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); s.day = 8; s.weather = 0; s.minute = 600; return s; }, s = mk(), s2 = mk(), O = {}, sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  const all = (q, x, y) => ({ ...Sm.smallAt.water(q, x, y), ...Sm.smallAt.open(q, x, y) }), best = {}, put = (k, v, x, y) => { if (v > 0 && !s.blocked(x, y) && (s.cellAt ? s.cellAt(x, y) : M.grid.getCell(s.grid, x, y) & 15) !== 4 && !(best[k] && best[k][0] >= v)) best[k] = [v, x, y]; }, at = (f, x, y) => { let v = 0; for (const [a, b] of [[8, 0], [-8, 0], [0, 8], [0, -8], [6, 6], [-6, 6], [6, -6], [-6, -6]]) v += f(x + a, y + b); return v; };
+  // les densités : le pays, l'heure, la saison, la pluie, et rien d'autre
+  let dry = 0, low = 0, bog = 0, frogs = 0, peak = 0;
+  for (let y = -180; y <= 200; y += 10) for (let x = -180; x <= 200; x += 10) {
+    const b = M.biome.sampleBiome(7, x, y, O).b, near = Sm.smallAt.shore(s, x, y); s.minute = 600; s.day = 8; const d = all(s, x, y);
+    if (y === 0) assert(JSON.stringify(d) === JSON.stringify(all(s2, x, y)), 'même graine, mêmes comptes'); assert(Object.values(d).every((v) => v >= 0 && v <= 1), 'de 0 à 1 : ' + JSON.stringify(d));
+    if (near > 5) { dry++; assert(d.heron + d.duck + d.gull + d.crab + d.frog === 0, `loin de l'eau (${x},${y}), ni héron ni canard`); }
+    if (b !== L.HIGHLAND && b !== L.ALPINE) { low++; assert(d.marmot === 0 && d.chough === 0, `ni marmotte ni chocard en bas (${x},${y})`); } else if (d.marmot > 0.3) { peak++; assert(O.e > 0.5, 'en hauteur'); s.day = 28; assert(Sm.smallAt.open(s, x, y).marmot === 0, 'la marmotte dort l\'hiver'); s.day = 8; s.minute = 1380; assert(Sm.smallAt.open(s, x, y).marmot === 0, 'et la nuit'); }
+    assert(d.frog === 0 && d.wisp === 0, 'ni grenouille ni feu follet à dix heures du matin'); s.minute = 1380; const n = all(s, x, y); assert(n.heron + n.gull + n.partridge + n.raptor + n.chough + n.crow === 0, 'la nuit, ceux du jour dorment'); if (n.frog > 0.3) frogs++;
+    if (n.wisp > 0) { bog++; assert(b === L.BOG || b === L.MARSH, 'le feu follet est de la tourbière et du marais'); s.weather = 2; assert(Sm.smallAt.water(s, x, y).wisp === 0, 'la pluie l\'éteint'); s.weather = 0; }
+    s.minute = 600; if (near <= 2) put('eau', b === L.SHORE ? at((i, j) => { const w = Sm.smallAt.water(s, i, j); return w.heron + w.duck + w.gull + w.crab; }, x, y) : 0, x, y);
+    if (b === L.HIGHLAND || b === L.ALPINE) put('haut', at((i, j) => { const w = Sm.smallAt.open(s, i, j); return w.marmot + w.chough; }, x, y), x, y); if (b === L.HEATH) put('lande', at((i, j) => Sm.smallAt.open(s, i, j).partridge, x, y), x, y);
+    if (b === L.BOG) { s.minute = 1380; put('tourbe', at((i, j) => { const w = Sm.smallAt.water(s, i, j); return w.wisp + w.frog; }, x, y), x, y); }
+  }
+  assert(dry > 300 && low > 300 && bog > 10 && frogs > 10 && peak > 5, 'chaque milieu est lu : ' + [dry, low, bog, frogs, peak]);
+  for (const t of M.settlement.SETTLEMENTS) if (t.r > 0) for (const m of [600, 1380]) { s.minute = m; assert(sum(all(s, t.x, t.y)) === 0, 'rien de sauvage au cœur de ' + t.name); }
+  // le rendu, sans navigateur : un héros dans chaque milieu ; colonnes de q : espèce, état, x, y, z
+  const C = 12, n0 = s.npcCount, w0 = JSON.stringify(s.w || 0), ready = (k, m) => { s.minute = m; s.day = 8; const ctx = { scene: new THREE.Scene(), tier: 1 }, p = { gridX: best[k][1], gridY: best[k][2] }, mx = {}; let calls = 0;
+    const run = (n) => { for (let i = 0; i < n; i++) { const r = { ...GW.stepWaterGfx(ctx, s, p, 0.1), ...GO.stepOpenGfx(ctx, s, p, 0.1) }; for (const j in r) mx[j] = Math.max(mx[j] | 0, r[j]); if (i > 5) calls = Math.max(calls, ctx.scene.children.filter((o) => o.visible).length); } return mx; };
+    return { ctx, p, mx, run, calls: () => calls, of: (G, sp, st) => { const L = []; for (let o = 0; o < G.q.length; o += C) if (sp.includes(G.q[o]) && (!st || G.q[o + 1] === st)) L.push(o); return L; } }; };
+  const e = ready('eau', 600), re = e.run(1200), Q = e.ctx.smallWater, gy = (q, o) => M.relief.heightAt(s.grid, q[o + 2] / 2, q[o + 4] / 2), rc = {};
+  assert(re.herons >= 1 && re.ducks >= 2 && re.gulls >= 1 && re.crabs >= 1 && !re.frogs && !re.wisps, 'sur la grève, de jour : ' + JSON.stringify(re));
+  for (const o of e.of(Q, [2, 3], 1)) { M.relief.reliefCell(s.grid, Math.round(Q.q[o + 2] / 2), Math.round(Q.q[o + 4] / 2), rc); assert(Math.abs(Q.q[o + 3] - rc.water) < 0.35, `le canard flotte au niveau de l'eau : ${Q.q[o + 3]} / ${rc.water}`); }
+  const hs = e.of(Q, [1], 1); assert(hs.every((o) => Math.abs(Q.q[o + 3] - gy(Q.q, o)) < 0.01 && Sm.smallAt.shore(s, Math.round(Q.q[o + 2] / 2), Math.round(Q.q[o + 4] / 2)) <= 1), 'le héron, les pieds sur la berge');
+  let ho = hs[0]; for (let i = 0; i < 40 && ho === undefined; i++) { e.run(50); ho = e.of(Q, [1], 1)[0]; } assert(ho !== undefined, 'un héron au repos'); e.p.gridX = Math.round(Q.q[ho + 2] / 2) + 2; e.p.gridY = Math.round(Q.q[ho + 4] / 2); e.run(8); assert(Q.q[ho + 1] === 2 && Q.q[ho + 3] > gy(Q.q, ho), 'le héros approche : il s\'envole');
+  const again = ready('eau', 600); assert(JSON.stringify(again.run(1200)) === JSON.stringify(re), 'même partie, même vie');
+  const u = ready('haut', 720), ru = u.run(900), U = u.ctx.smallOpen; assert(ru.marmots >= 1 && ru.choughs >= 3 && ru.raptors <= 1, 'sur les hauteurs : ' + JSON.stringify(ru));
+  const mo = u.of(U, [3], 1)[0]; assert(mo !== undefined && Math.abs(U.q[mo + 3] - gy(U.q, mo)) < 0.2, 'une marmotte sur son terrier'); u.p.gridX = Math.round(U.q[mo + 2] / 2) + 2; u.p.gridY = Math.round(U.q[mo + 4] / 2); u.run(8); assert(U.q[mo + 1] >= 5, 'elle plonge au terrier');
+  const la = ready('lande', 720), rl = la.run(900), P = la.ctx.smallOpen, po = la.of(P, [1], 1)[0]; assert(rl.partridges >= 3 && po !== undefined && rl.raptors <= 1, 'sur la lande : ' + JSON.stringify(rl)); const gang = la.of(P, [1], 1).length; la.p.gridX = Math.round(P.q[po + 2] / 2) + 1; la.p.gridY = Math.round(P.q[po + 4] / 2); la.run(6); assert(la.of(P, [1], 2).length === gang, 'toute la compagnie part ensemble');
+  const nu = ready('tourbe', 1380), rn = nu.run(1200), F = nu.ctx.smallWater.f; assert(rn.frogs >= 1 && rn.wisps >= 1 && !rn.herons && !rn.partridges, 'la nuit, dans la tourbière : ' + JSON.stringify(rn));
+  let wi = 0; while (!F[wi * 4 + 3]) wi++; F[wi * 4 + 3] = 60; nu.p.gridX = Math.round(F[wi * 4] / 2) - 2; nu.p.gridY = Math.round(F[wi * 4 + 1] / 2); nu.run(60); assert(Math.hypot(F[wi * 4] - nu.p.gridX * 2, F[wi * 4 + 1] - nu.p.gridY * 2) > 7, 'le feu follet recule devant l\'homme');
+  assert([e, u, la, nu].every((r) => r.calls() <= 2), 'deux appels de dessin au plus, à toute heure : ' + [e, u, la, nu].map((r) => r.calls())); assert(s.npcCount === n0 && JSON.stringify(s.w || 0) === w0 && !s.events.length, 'rien n\'entre dans le monde ni dans la sauvegarde');
 });
 // <<< tests faune
 // >>> tests puits et marchés
