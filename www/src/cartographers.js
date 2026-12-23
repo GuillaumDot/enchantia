@@ -32,17 +32,16 @@ const names = (s, out) => { if (names.prev) names.prev(s, out); namePlaces(s, ou
 // À chaque monde, neuf ou rechargé (sim_core.installSim), après le cerveau, la mémoire et le troc.
 export function installCarto(s) {
   if (s.npcCount > 40) installMappers(s); mapHooks.wordsOf.s = s; installSurvey(mindLine); loadCartoLinks(mapHooks);
-  const A = atlasOf(s); if (A.sd === undefined) A.sd = s.day; // jour du dernier pas quotidien (sauvé) : celui d'un monde neuf, ou d'une partie d'avant, est fait
   if (!s.taps.includes(feed)) s.taps.push(feed);
   if (knownPlaces.more !== names) { let f = knownPlaces.more, on = false; for (; f && !on; f = f.prev) on = f === names; if (!on) { names.prev = knownPlaces.more; knownPlaces.more = names; } }
   return s;
 }
-// Une minute : ce que voit le héros ; à l'heure pile, chasseurs et rouliers ; à chaque jour nouveau, les ateliers.
+// Une minute : ce que voit le héros ; à l'heure pile, chasseurs et rouliers.
 export function stepCarto(s, clk) {
   if (!clk) return 0; let k = 0;
   const f = heroSees(s); if (f) { news(s, `Découverte : ${f.p.name ? f.name : spotSaid(f.p)}. Aucune carte n'en parle.`); k++; }
   if (s.minute % 60 === 0 || clk === 2) k += huntersSee(s) + stepMapTradeHour(s);
-  const A = atlasOf(s); if (A.sd === undefined) A.sd = s.day;
-  if (clk === 2 || A.sd < s.day) { A.sd = s.day; k += A.c.length ? stepMappersDay(s) : s.npcCount > 40 ? installMappers(s) : 0; wearMaps(s); } // le jour compté, pas minuit : une nuit dormie saute simTick (rest.passTime)
   return k;
 }
+// Chaque jour nouveau (sim_core.simDay : minuit, ou la nuit dormie, que simTick ne voit pas passer) : les ateliers, les cartes usées.
+stepCarto.day = (s) => { const k = atlasOf(s).c.length ? stepMappersDay(s) : s.npcCount > 40 ? installMappers(s) : 0; wearMaps(s); return k; };

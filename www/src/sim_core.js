@@ -155,6 +155,7 @@ export function simDay(s) {
   stepViewsDay(s); // ce qu'il a vu, vécu, entendu hier change son avis (views_feed.js)
   stepMemoryDay(s); // oubli, gloire qui s'use, dons révélés, regret des recrues (memo_tick.js)
   stepFealtyDay(s); // solde, faim, temps, colère du bourg : la fidélité de chacun bouge (fealty_feed.js)
+  stepCarto.day(s); stepWritings.day(s); // ateliers des cartographes, relève des éclaireurs, papier des gens de plume, écrits perdus (cartographers.js, writings.js)
   return s.day;
 }
 

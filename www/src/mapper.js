@@ -74,7 +74,7 @@ export function drawMap(s, c, ty) {
 }
 export const stockOf = (s, c, ty) => (c.ed && c.i >= 0 ? s.ext[c.i].inv[`wr_map_${c.ed[ty]}`] | 0 : 0);
 
-// Chaque matin (writings.stepWritings, avant l'oubli des écrits perdus) : l'atelier a-t-il son homme, faut-il une édition, que dessiner aujourd'hui.
+// Chaque jour nouveau (cartographers.stepCarto.day, dans sim_core.simDay, avant l'oubli des écrits perdus) : l'atelier a-t-il son homme, faut-il une édition, que dessiner aujourd'hui.
 export function stepMappersDay(s) {
   let k = 0;
   for (const c of atlasOf(s).c) {

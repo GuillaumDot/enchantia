@@ -85,10 +85,10 @@ function leg(s, A) { // cases de l'étape en cours (mémoire de passage, recalcu
 }
 function note(s, A, code, p, x, y, n) { A.j.push(s.day, code, p, x, y, n); while (A.j.length > AV.notes * 6) A.j.splice(0, 6); }
 
-// Une minute de voyage (clk : 0 rien, 1 minute, 2 jour). Un pas par minute, de jour ; il attend qui lui barre la route près du héros.
+// Une minute de voyage (clk : 0 rien, 1 minute, 2 jour). Un pas par minute, de jour ; il attend qui lui barre la route près du héros. La relève : stepExplorers.day.
 export function stepExplorers(s, clk) {
   if (!clk) return 0;
-  const L = avOf(s), hour = (s.minute / 60) | 0; let moved = 0; if (clk === 2) heir(s);
+  const L = avOf(s), hour = (s.minute / 60) | 0; let moved = 0;
   for (let a = L.length - 1; a >= 0; a--) {
     const A = L[a]; if (!alive(s, A)) { lost(s, A); L.splice(a, 1); continue; }
     const e = s.ext[A.i]; if (e.follow) { e.go = 0; continue; } // engagé par le héros : il voyage avec lui
@@ -164,3 +164,4 @@ export function explorerDocs(s, i, A = entry(s, i)) {
 // Où en est-il ? { st 0 chez lui / 1 en route, to (lieu visé), say (ce but en mots), last [jour, code, lieu, x, y, n], trips }
 function aimSay(s, id) { const c = deskOf(s, id), p = id >= 1000 && spotById(s, id); return c ? `le cartographe ${placeName.of(c.t)}` : p ? `ce qu'il y a ${whereFr(p.x, p.y)} : sur la carte, c'est un blanc` : placeName(id); }
 export function explorerState(s, i) { const A = entry(s, i); return A ? { say: A.st ? aimSay(s, A.tg[A.ti]) : '', st: A.st, to: A.st ? A.tg[A.ti] : -1, home: A.h, last: A.j.slice(-6), trips: A.n, q: A.q, nx: A.nx } : null; }
+stepExplorers.day = heir; // chaque jour nouveau (writings.stepWritings.day, appelé par sim_core.simDay)
