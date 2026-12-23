@@ -10,6 +10,7 @@ import { MATH_CAPS } from './data_world.js';
 import { setNpc } from './state.js';
 import { nudge, solidAt, occupantAt } from './collide.js';
 import { haltStep, haltsOf } from './cart_halt.js';
+import { linkPath } from './cart_link.js';
 
 export const CPV = 2; // version des tracés : 1 = les routes entrent dans les bourgs jusqu'au relais (cart_town.js) ; 2 = le fil ne fait plus de boucle et contourne maisons, murs et lacs (cart_road.js, cart_link.js)
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]], FL = MATH_CAPS.FLAGS, ST = 64;
@@ -59,13 +60,16 @@ export function uturn(s, c, j = c.k + c.d) {
   side.sort((a, b) => a[2] - b[2]); c.by = [side[0][0], side[0][1]]; c.kb = j; if (folds(c, P, c.by, j)) { c.by = []; c.kb = j + c.d; } return true; // la case d'à côté est déjà la suivante de sa voie : il y va tout droit
 }
 
+// Voie lointaine (garé à la porte, la route suivante part de la place) : par les rues, comme le fil des routes ; null si une case est bâtie depuis.
+function across(s, c, gx, gy) { const L = linkPath(c.x, c.y, gx, gy, 14, new Set([(c.cx + 2048) * 4096 + c.cy + 2048])).slice(0, -2); for (let k = 0; k < L.length; k += 2) if (solidAt(s, L[k], L[k + 1])) return null; return L; }
+
 // Repartir sur la route r dans le sens d : on la rejoint au plus près (dans les rues du bourg), puis demi-tour s'il le faut.
 // 'busy' : rien n'est changé, la voie est prise par un autre attelage (on réessaie plus tard, deux heures au plus).
 export function aimAt(s, c, r, d) {
   const P = lanePath(s, r, d), n = len(r), lane = len.lane[r], from = d > 0 ? 0 : n - 1, span = Math.min(n, (d > 0 ? lane[0] : lane[1]) + 3);
   const held = (k) => { const o = cartOn(s, P[k * 2], P[k * 2 + 1]); return !!o && o !== c; }, late = (c.stuck = (c.stuck | 0) + 1) > 20; let bk = -1, bd = 1e9;
   for (let any = 0; any <= (late ? 1 : 0) && bk < 0; any++) for (let j = 0; j < span; j++) { const k = from + j * d, dd = cheb(P[k * 2], P[k * 2 + 1], c.x, c.y); if (dd < bd && (any || !(held(k) || held(Math.max(0, Math.min(n - 1, k - d)))))) { bd = dd; bk = k; } } // au plus près, hors des cases qu'un autre attelage tient (la baie prise : on entre sur la voie juste devant lui)
-  const way = bk >= 0 && bd > 1 ? joinTo(s, c, P[bk * 2], P[bk * 2 + 1], Math.max(8, Math.min(30, bd + 6))) : []; // deux routes d'un carrefour peuvent se manquer d'une vingtaine de cases
+  const way = bk >= 0 && bd > 1 ? (bd > 10 && across(s, c, P[bk * 2], P[bk * 2 + 1])) || joinTo(s, c, P[bk * 2], P[bk * 2 + 1], Math.max(8, Math.min(30, bd + 6))) : []; // deux routes d'un carrefour peuvent se manquer d'une vingtaine de cases
   if (bk < 0 || (bd > 0 && !late && !way && rigNear(s, c))) return 'busy'; // la voie visée est prise, ou un attelage barre les rues : on patiente plutôt que de s'y poser
   c.r = r; c.d = d; c.k = bk; delete c.by; delete c.kb; delete c.pk; delete c.hs; delete c.hb; delete c.hn;
   if (bd === 0) return uturn(s, c) ? 'turn' : 'on';

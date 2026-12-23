@@ -5843,6 +5843,13 @@ await test('Fil des routes : un trou du tracé suit la chaussée, jamais une mai
   }
   assert(seen > 5 && through === 0 && cut === 0, 'le tour de la maison (' + [seen, through, cut] + ')');
   const free = LK.linkPath(0, 0, 1, 1); assert(free.length === 2 && free[0] === 1 && free[1] === 1, 'deux cases voisines : rien à chercher');
+  const CT = M.cart_turn, s = createWorldState(ST.townCell.seed); M.collide.installCollide(s, M.grid.getCell); let pairs = 0, hop = 0, gaps = 0; // garé à la porte (file au relais), il repart par une autre route : il y va par les rues, jamais posé d'un coup à l'autre bout du bourg
+  for (const key in CR.NODE) for (const [r, d] of CR.NODE[key]) for (const [q, e] of CR.NODE[key]) {
+    if (q === r) continue; const lane = CR.roadLen.lane[r][d > 0 ? 0 : 1], L = M.cart_lane.lanePath(s, r, -d), k = d > 0 ? lane : CR.roadLen(r) - 1 - lane, h = k + d; if (h < 0 || h >= CR.roadLen(r)) continue;
+    const c = { id: 1, r, d: -d, k, x: L[k * 2], y: L[k * 2 + 1], cx: L[h * 2], cy: L[h * 2 + 1], h: -1, drv: -1, st: 1, stuck: 0, g: {}, c: 0 }; pairs++; if (CT.aimAt(s, c, q, e) === 'jump') { hop++; continue; }
+    const P = M.cart_lane.lanePath(s, c.r, c.d), W = [c.x, c.y, ...(c.by || []), P[(c.by ? c.kb : c.k) * 2], P[(c.by ? c.kb : c.k) * 2 + 1]]; for (let m = 2; m < W.length; m += 2) if (Math.max(Math.abs(W[m] - W[m - 2]), Math.abs(W[m + 1] - W[m - 1])) > 1) gaps++;
+  }
+  assert(pairs > 20 && hop === 0 && gaps === 0, 'd\'une porte à l\'autre par les rues (' + [pairs, hop, gaps] + ')');
 });
 await test('Conduite, cas durs : au relais un seul virage, sans apparition ; recul sans se retourner ; garé sur sa case au bout de la voie', async () => {
   const D = M.cart_drive, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
