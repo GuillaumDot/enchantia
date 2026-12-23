@@ -85,6 +85,20 @@ export const tp = (page, x, y) => page.evaluate(([x, y]) => import('./src/state.
 export const hour = (page, h, hold = 0) => page.evaluate(([h, hold]) => { const s = window.__app.state, m = Math.round(h * 60) % 1440; s.minute = m; if (hold) { const id = setInterval(() => { s.minute = m; }, 200); setTimeout(() => clearInterval(id), hold * 1000); } }, [h, hold]);
 // Exécute du JS dans la page avec `app`, `s` (état), `ctx` (rendu) ; rend la valeur (JSON).
 export const run = (page, js) => page.evaluate((js) => { const app = window.__app, s = app && app.state, ctx = app && app.ctx; return (0, eval)('(function(app, s, ctx){ return (' + js + '); })')(app, s, ctx); }, js);
+// Part de l'écran que l'interface couvre vraiment (textes, fonds, bordures, images ; disques comptés ronds) : { all, mid } en %, mid = le centre
+// de la scène (x 20 à 80 %, y 15 à 75 %), là où l'action se joue. tools/pw/hud.mjs et hudstill.mjs l'écrivent sous chaque capture.
+export const cover = (page, sel = '#hud, #toast') => page.evaluate((sel) => {
+  const Q = 3, W = Math.ceil(innerWidth / Q), H = Math.ceil(innerHeight / Q), M = new Uint8Array(W * H), clear = (c) => /^rgba\(.*, 0\)$|^transparent$/.test(c);
+  const walk = (e, op) => { const c = getComputedStyle(e); if (c.display === 'none') return; op *= +c.opacity; if (op < 0.06) return;
+    const r = e.getBoundingClientRect(), txt = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (r.width && c.visibility !== 'hidden' && (txt || e.tagName === 'CANVAS' || !clear(c.backgroundColor) || c.backgroundImage !== 'none' || (parseFloat(c.borderTopWidth) && !clear(c.borderTopColor)))) {
+      const round = c.borderTopLeftRadius === '50%', cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+      for (let y = Math.max(0, Math.floor(r.top / Q)); y < Math.min(H, r.bottom / Q); y++) for (let x = Math.max(0, Math.floor(r.left / Q)); x < Math.min(W, r.right / Q); x++) if (!round || ((x * Q - cx) / r.width) ** 2 + ((y * Q - cy) / r.height) ** 2 <= 0.25) M[y * W + x] = 1; }
+    for (const k of e.children) walk(k, op); };
+  for (const e of document.querySelectorAll(sel)) walk(e, 1);
+  let all = 0, mid = 0, nm = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const m = x > W * 0.2 && x < W * 0.8 && y > H * 0.15 && y < H * 0.75; all += M[y * W + x]; if (m) { nm++; mid += M[y * W + x]; } }
+  return { all: +(100 * all / M.length).toFixed(1), mid: +(100 * mid / nm).toFixed(1) };
+}, sel);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function shot(page, file, clip = null) { fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true }); await page.screenshot({ path: file, timeout: 150000, ...(clip ? { clip } : {}) }); return file; }
 

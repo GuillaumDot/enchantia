@@ -15,7 +15,7 @@
 // --only 'combat|voix' (étapes gardées ; le monde n'est dessiné que pour les captures), --safe 50,21 (marges de l'iPhone à encoche : côtés, bas), --nodraw (rien du monde n'est dessiné,
 // l'interface seule : quelques minutes de moins ; les boutons et leurs chiffres sont les vrais). Les boutons sont pressés au vrai toucher (page.touchscreen), comme sur le téléphone.
 import fs from 'fs';
-import { openGame, tp, hour, run, shot, sleep, openEyes } from './lib.mjs';
+import { openGame, tp, hour, run, shot, sleep, openEyes, cover } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const out = argv.find((a, i) => !a.startsWith('--') && (i === 0 || !argv[i - 1].startsWith('--')));
@@ -23,7 +23,7 @@ if (!out) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split(
 const [w, h] = opt('--size', '844x390').split('x').map(Number), at = opt('--at', '36,55').split(',').map(Number), only = new RegExp(opt('--only', '.'));
 const g = await openGame({ w, h, dpr: +opt('--dpr', 1), root: opt('--root') || undefined, seed: +opt('--seed', 7), init: argv.includes('--nodraw') ? () => { for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[k] = () => {}; } : undefined }), { page } = g, t0 = Date.now();
 const still = (v) => page.evaluate((v) => { window.__still = v; return v ? 0 : new Promise((r) => { let n = 3; const f = () => (--n ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); }); }, v); // entre deux captures, le monde vit sans être dessiné
-const snap = async (k) => { if (!only.test(k)) return; await still(false); console.log('capture : ' + await shot(page, `${out}_${k}.png`)); await still(true); };
+const snap = async (k) => { if (!only.test(k)) return; await still(false); const c = await cover(page); console.log(`capture : ${await shot(page, `${out}_${k}.png`)}   interface ${c.all} % de l'écran, ${c.mid} % du centre`); await still(true); };
 const btn = (re) => page.evaluate((src) => { const r = new RegExp(src); for (const b of document.querySelectorAll('#hud button, .anat button, .vx button')) { const q = b.getBoundingClientRect(); if (q.width && r.test((b.textContent || '') + ' ' + b.className + ' ' + (b.getAttribute('aria-label') || ''))) return [q.left + q.width / 2, q.top + q.height / 2]; } return null; }, re.source);
 const tapBtn = async (re) => { const q = await btn(re); if (q) await page.touchscreen.tap(q[0], q[1]); return !!q; };
 const [sx, sb] = opt('--safe', '0,0').split(',').map(Number); if (sx || sb) await page.addStyleTag({ content: `:root { --sal: ${sx}px !important; --sar: ${sx}px !important; --sab: ${sb}px !important; }` });

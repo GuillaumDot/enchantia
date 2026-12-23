@@ -7,7 +7,7 @@ import { faceOf, reactState } from './combat_react.js';
 import { isDown } from './combat_body.js';
 import { bodyLine } from './combat_fx.js';
 import { talkLine, talkBark } from './restraint_fx.js'; import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
-import { worth } from './ap_plan.js'; import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js'; import { heftLine } from './arm_heft.js';
+import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js'; import { heftLine } from './arm_heft.js';
 
 const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16, CHIPS = 7, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit',
@@ -30,7 +30,7 @@ function ui(app) {
   if (app.cui !== undefined) return app.cui;
   if (typeof document === 'undefined' || !app.hud || !app.ctx) return (app.cui = null);
   const root = el('div', 'cbt', app.hud.root), U = { root, key: '', logT: [], rings: [], line: null, bannerT: 0, intent: null, intentT: 0 };
-  U.init = el('div', 'cbt-init', root); U.banner = el('div', 'cbt-banner', root); U.log = el('div', 'cbt-log', root);
+  U.init = el('div', 'cbt-init', root); U.banner = el('div', 'cbt-banner', root); U.log = el('div', 'cbt-log', (app.hud.portraits && app.hud.portraits[0].parentNode) || root); // le journal suit les portraits, à gauche : le bas de l'écran reste à la scène
   U.aim = el('div', 'cbt-aim', root); U.tag = el('div', 'cbt-tag', root);
   const ring = new THREE.RingGeometry(0.62, 0.8, 32, 1, Math.PI * 0.72, Math.PI * 1.56).rotateX(-Math.PI / 2); // ouvert sur 100° : le dos
   for (let i = 0; i < MAX; i++) { // pool fixe : zéro allocation en jeu
@@ -147,29 +147,29 @@ export function combatLog(app, e) {
   talkBark(app, e, (i) => app.ctx.entityMeshes.get(i + 1)); // le plus fort qui raisonne ou nargue : sa réplique au-dessus de sa tête (restraint_fx.js)
   if (!s.combat && e.t !== 'death') return false;
   const l = line(s, e); if (!l) return false;
-  el('div', 'cbt-l ' + l[0], U.log, l[1]); U.logT.push(4.5);
-  while (U.log.childNodes.length > 3) { U.log.firstChild.remove(); U.logT.shift(); } // trois lignes, qui s'effacent : le combat se lit sur la scène
+  el('div', 'cbt-l ' + l[0], U.log, l[1]); U.logT.push(3.6);
+  while (U.log.childNodes.length > 2) { U.log.firstChild.remove(); U.logT.shift(); } // deux lignes, qui s'effacent : le combat se lit sur la scène
   return true;
 }
 
-// Bulle d'aperçu au réticule (tap 1) : chances, dégâts, coût, ou raison du refus.
+// Bulle d'aperçu au réticule (tap 1), deux lignes : qui, puis chances, dégâts, coût ou raison du refus. Ce que disent déjà le gros bouton (le geste)
+// et la rangée de losanges (ce qu'il restera) n'y est pas répété.
 export function showAim(app, o) {
   const U = ui(app); if (!U) return o; const s = app.state, r = app.hud.reticle.getBoundingClientRect();
   if (!o) { U.aim.classList.remove('on'); return o; }
-  let h;
+  let h; const wait = o.mine ? '' : '<br><small>Attendez votre tour</small>';
   if (o.kind === 'attack') {
-    const pv = o.pv, ok = pv.ok && o.mine;
+    const pv = o.pv, more = [o.blk ? `🛡 pare <b>${o.blk}%</b>` : '', heftLine(pv), ...(pv.notes || []), pv.read].filter(Boolean);
     h = `<b class="${side(s, o.idx)}">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span><br>`
-      + (o.plan && o.plan.n ? (o.plan.k === 'join' ? `Y aller et frapper : <b>${o.plan.ap} PA</b> (${o.plan.walk} de marche, ${o.plan.strike} le coup)<br>${worth.after(o.plan.left, o.plan.strike)}` : `<em>Trop loin pour frapper ce tour</em><br>S'approcher : <b>${o.plan.ap} PA</b>`) : pv.reason && pv.reason !== 'ap' ? `<em>${pv.reason === 'range' && o.melee ? 'Trop loin : au corps à corps, il faut être côte à côte' : REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
-        : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>${o.blk ? `<br>🛡 Bouclier : pare <b>${o.blk}%</b> des coups` : ''}${heftLine(pv) ? `<br><i class="kn-read">${heftLine(pv)}</i>` : ''}${pv.notes && pv.notes.length ? `<br><i>${pv.notes.join(' · ')}</i>` : ''}${pv.read ? `<br><i class="kn-read">${pv.read}</i>` : ''}`)
-      + `<br><small>${!o.mine ? 'Attendez votre tour' : !o.fight ? 'Retouchez pour engager le combat' : ok ? 'Retouchez pour frapper · appui long : viser un membre' : o.plan && o.plan.k === 'join' ? 'Retouchez pour y aller et frapper' : pv.reason === 'range' || pv.reason === 'sight' ? 'Retouchez pour vous approcher' : pv.reason === 'ap' ? `Il vous reste ${o.ap} PA` : ''}</small>`;
+      + (o.plan && o.plan.n ? (o.plan.k === 'join' ? `Y aller et frapper : <b>${o.plan.ap} PA</b>` : `<em>Trop loin pour frapper ce tour</em>`) : pv.reason && pv.reason !== 'ap' ? `<em>${pv.reason === 'range' && o.melee ? 'Trop loin : il faut être côte à côte' : REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
+        : `<b>${pv.hit}%</b> · <b>${pv.min}–${pv.max}</b> dégâts · ${pv.reason === 'ap' ? `<em>${pv.ap} PA requis</em>` : `<b>${pv.ap} PA</b>`}${more.length ? `<br><i class="kn-read">${more.join(' · ')}</i>` : ''}`)
+      + (o.mine && !o.fight ? '<br><small>Retouchez pour engager le combat</small>' : wait);
   } else if (o.kind === 'mate') { // un des vôtres : son état, son ordre
-    h = `<b class="ally">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span>${o.bleed ? ' <em>saigne</em>' : ''}${o.order ? `<br>Ordre : <b>${(ORDERS.find((q) => q.k === o.order) || ORDERS[0]).label.replace('…', '')}</b><br><small>${o.inn ? '' : 'Loin de la mêlée · '}Retouchez : ses ordres</small>` : `<br><small>${o.inn ? 'Il se bat à vos côtés' : 'Il ne prend pas part au combat'}</small>`}`;
+    h = `<b class="ally">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span>${o.bleed ? ' <em>saigne</em>' : ''}<br>${o.order ? `Ordre : <b>${(ORDERS.find((q) => q.k === o.order) || ORDERS[0]).label.replace('…', '')}</b><small>${o.inn ? '' : ' · loin de la mêlée'} · retouchez : ses ordres</small>` : `<small>${o.inn ? 'Il se bat à vos côtés' : 'Il ne prend pas part au combat'}</small>`}`;
   } else {
     const k = o.risk || { opp: 0, watch: 0 };
-    h = !o.cells ? (o.ap > 0 ? 'Aucun chemin jusque-là' : 'Plus de points pour marcher') : `${o.done ? 'Avancer' : 'Avancer un peu'} : <b>${o.cells} case${o.cells > 1 ? 's' : ''}</b> · <b>${o.cost} PA</b><br>${o.done ? worth.after(o.left, o.strike) : `<em>Trop loin pour ce tour : il faudrait ${o.all} PA</em>`}`
-      + (k.opp ? `<br><em>⚠ ${k.opp} attaque${k.opp > 1 ? 's' : ''} d'opportunité : vous quittez le contact</em>` : '') + (k.watch ? `<br><em>⚠ ${k.watch} ennemi${k.watch > 1 ? 's vous guettent' : ' vous guette'}</em>` : '')
-      + `<br><small>${!o.mine ? 'Attendez votre tour' : o.cells ? 'Retouchez la case, ou « Avancer »' : ''}</small>`;
+    h = (!o.cells ? (o.ap > 0 ? 'Aucun chemin jusque-là' : 'Plus de points pour marcher') : `<b>${o.cells} case${o.cells > 1 ? 's' : ''}</b> · <b>${o.cost} PA</b>${o.done ? '' : ` <em>sur ${o.all}</em>`}`)
+      + (k.opp ? `<br><em>⚠ ${k.opp} coup${k.opp > 1 ? 's' : ''} gratuit${k.opp > 1 ? 's' : ''} : vous quittez le contact</em>` : '') + (k.watch ? `<br><em>⚠ ${k.watch} ennemi${k.watch > 1 ? 's vous guettent' : ' vous guette'}</em>` : '') + wait;
   }
   U.aim.innerHTML = h; U.aim.classList.add('on');
   const w = U.aim.offsetWidth / 2 + 8, x = Math.max(w, Math.min(innerWidth - w, r.left + r.width / 2)), P = app.hud.apx && app.hud.apx.box.getBoundingClientRect(), low = P && P.width && x + w > P.left && x - w < P.right ? P.top - 4 : innerHeight - 8, y = Math.max(U.aim.offsetHeight + 8, Math.min(low, r.top - 8)); // la bulle ne sort jamais de l'écran, ni ne couvre les points d'action

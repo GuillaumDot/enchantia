@@ -24,9 +24,10 @@ export function bestVoice(opts) {
 
 // list = tous les gestes du tour [{ key, grp: go|strike|guard|voice|help|cling|door|lob|shove|use, label, ap, off, hit?, best? }], ap = PA restants.
 // -> { main, side: [≤ 3], rest: [le reste, pour le volet], more: un geste du volet est jouable }
-// mine faux (le tour d'un autre) : le gros bouton accélère le jeu, ou lui rend son allure.
+// mine faux (le tour d'un autre) : le gros bouton accélère le jeu, ou lui rend son allure ; rien d'autre, l'écran est à la scène.
 export function pickCombat(list, ap, mine = true, fast = false) {
-  const strike = list.find((a) => a.grp === 'strike'), go = list.find((a) => a.grp === 'go'), main = !mine ? pickCombat.fast[fast ? 1 : 0] : canDo(go, ap) ? go : canDo(strike, ap) ? strike : WAIT, side = [];
+  if (!mine) return { main: pickCombat.fast[fast ? 1 : 0], side: [], rest: [], more: false };
+  const strike = list.find((a) => a.grp === 'strike'), go = list.find((a) => a.grp === 'go'), main = canDo(go, ap) ? go : canDo(strike, ap) ? strike : WAIT, side = [];
   const guard = list.find((a) => a.grp === 'guard'), voice = list.find((a) => a.grp === 'voice' && a.best);
   if (guard) side.push(guard); // place fixe, même grisée : on voit que la garde est levée
   if (voice && (canDo(voice, ap) || voice.near)) side.push(voice);

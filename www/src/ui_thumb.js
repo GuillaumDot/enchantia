@@ -1,5 +1,5 @@
 // www/src/ui_thumb.js — La grappe du pouce droit, épurée. Un gros bouton dans le coin ; trois gestes à places fixes sur l'arc ; « Tout »
-// au-dessus (volet de tous les gestes : chances, coût, raison d'un refus) ; « Finir » et « Annuler » à gauche, loin des gestes. Un toucher
+// (volet de tous les gestes : chances, coût, raison d'un refus), « Finir » et « Annuler » sur un second arc, loin des gestes ; en combat tout se serre dans le coin (ui_thumb.css, fin). Un toucher
 // = le geste : les chances sont écrites sur le bouton, en couleur (sûr, jouable, risqué), son coût en PA dans un losange (rouge : pas assez). Appui long sur Frapper : viser un membre.
 // Combat : act_pick.pickCombat sur la liste de ui_tactics. Hors combat (placeExplore, 4 fois par seconde) : le bouton du contexte
 // (input_move) au coin, Attaquer, Action (ui_grip), Dégainer (carry_fx), Utiliser autour, rien de grisé (act_pick.pickExplore).

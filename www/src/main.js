@@ -111,7 +111,7 @@ function hudView(app, p) { // par image, sans allocation : VIEW et PARTY sont r�
   if ((app.hudN = (app.hudN + 1) % 12) === 1) { // 5 fois par seconde : recrues dans l'équipe + badge d'ordre, le seul indice du jeu à la première interaction (hints.js)
     updateSquadHud(app, PARTY);
     if (app.talkIdx >= 0) app.acted = 1;
-    const k = !app.tapAct && !(app.dlg && app.dlg.src) && !(app.ctx.cine && app.ctx.cine.on) && firstHint(s, app.acted); if (k) { app.hint = k; app.hintT = s.tick + 90; }
+    const k = !app.tapAct && !s.combat && !(app.dlg && app.dlg.src) && !(app.ctx.cine && app.ctx.cine.on) && firstHint(s, app.acted); if (k) { app.hint = k; app.hintT = s.tick + 90; }
   }
   updateHud(app.hud, V);
 }

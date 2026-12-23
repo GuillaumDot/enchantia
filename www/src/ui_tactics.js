@@ -19,7 +19,7 @@ import { talkEntries, doTalk } from './ui_talk.js';
 import { guardUp } from './guard_up.js';
 import { CLING } from './cling.js';
 
-const C = MATH_CAPS, FL = C.FLAGS, P = {}, N = {}, MAXT = 96, _m = new THREE.Matrix4(), _c = new THREE.Color();
+const C = MATH_CAPS, FL = C.FLAGS, P = {}, N = {}, MAXT = 96, _m = new THREE.Matrix4(), _c = new THREE.Color(), _z = new THREE.Vector3(), DOT = 0.28;
 const svg = (d) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E${d}%3C/svg%3E")`;
 const ICO = {
   walk: svg("%3Cg fill='%23f0d28a' stroke='%232a2018' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M12 25c-3-5-3-13 1-17 4-3 9 0 9 6 0 5-2 7-2 11zM12.5 29h8c1 5-1 9-4 9s-5-4-4-9z'/%3E%3Cpath d='M28 32c0-4-2-6-2-11 0-6 5-9 9-6 4 4 4 12 1 17zM27.5 36h8c1 5-1 9-4 9s-5-4-4-9z'/%3E%3C/g%3E"),
@@ -153,12 +153,12 @@ function lob(app, T, item) { // pierre sur l'ennemi visé ; huile, torche, eau s
 }
 
 function build(app, T) {
-  const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.34, depthWrite: false });
+  const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.32, depthWrite: false });
   T.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.8, 1.8).rotateX(-Math.PI / 2), mat, MAXT);
   T.mesh.frustumCulled = false; T.mesh.renderOrder = 4; T.mesh.count = 0; T.mesh.visible = false; T.mesh.userData.below = 1; app.ctx.scene.add(T.mesh);
 }
 
-function paint(app, T) { // cases atteignables avec les PA restants, et ce qu'il en restera là-bas
+function paint(app, T) { // cases atteignables avec les PA restants, et ce qu'il en restera là-bas : pleines là où je frappe et sur le trajet, un simple point ailleurs (le sol se voit)
   const s = app.state, cb = s.combat, me = s.playerIdx, k = cb.slots.indexOf(me), ctx = app.ctx, foes = [];
   for (let j = 0; j < cb.n; j++) { const i = cb.slots[j], n = getNpc(s, i, N); if (i !== me && n.bitFlags & FL.ALIVE && foe(n, s.ext[i])) foes.push(n.gridX, n.gridY); }
   const ap = cb.ap[k], cells = reachable(s, me, ap), strike = T.plan ? T.plan.strike : C.AP_FLOOR_ACTION, way = T.plan && T.plan.goal ? T.plan.goal.path : []; let c = 0;
@@ -167,8 +167,9 @@ function paint(app, T) { // cases atteignables avec les PA restants, et ce qu'il
     let touch = false, cov = false; const left = ap - cost, act = left >= C.AP_FLOOR_ACTION;
     for (let j = 0; j < foes.length; j += 2) { const d = Math.max(Math.abs(foes[j] - x), Math.abs(foes[j + 1] - y)); if (d <= 1) touch = true; else if (getCover(s.grid, x, y, foes[j], foes[j + 1]) >= 25) cov = true; }
     if (ctx.hmap) groundMatrix(ctx, _m, x * 2, y * 2, 0.08); else _m.makeTranslation(x * 2, 0.08, y * 2); // case couchée sur la pente
-    T.mesh.setMatrixAt(c, _m);
-    T.mesh.setColorAt(c++, _c.setHex(way.some((q) => q[0] === x && q[1] === y) ? TILE.path : touch && left >= strike ? TILE.hit : !act ? TILE.spent : cov ? TILE.cover : TILE.act));
+    const col = way.some((q) => q[0] === x && q[1] === y) ? TILE.path : touch && left >= strike ? TILE.hit : !act ? TILE.spent : cov ? TILE.cover : TILE.act;
+    T.mesh.setMatrixAt(c, _m.scale(_z.setScalar(col === TILE.path || col === TILE.hit ? 1 : DOT)));
+    T.mesh.setColorAt(c++, _c.setHex(col));
   }
   T.mesh.count = c; T.mesh.instanceMatrix.needsUpdate = true; if (T.mesh.instanceColor) T.mesh.instanceColor.needsUpdate = true;
 }

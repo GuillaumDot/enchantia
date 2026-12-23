@@ -1,6 +1,6 @@
 // www/src/ui_ap.js — Les points d'action du tour, en dix losanges au bas de l'écran, à gauche des touches : pleins = à dépenser, creux =
 // dépensés, rouges qui battent = ce que le geste visé (case, ennemi) ou le bouton sous le doigt va prendre. Dessous, ce que ça vaut en clair :
-// « 3 coups ou 10 pas », puis « Il restera 4 PA (1 coup) ». Le même losange porte le coût de chaque bouton (ui_thumb.css) : on compte d'un œil.
+// « 3 coups ou 10 pas » (trois secondes, puis la scène reprend la place), et tant qu'un geste est visé « Il restera 4 PA (1 coup) ». Le même losange porte le coût de chaque bouton (ui_thumb.css) : on compte d'un œil.
 // Points gardés du tour d'avant : losanges bleutés au bout de la rangée. Rien pendant le tour des autres. Chiffres : ap_plan.js, ui_tactics.js.
 import { worth } from './ap_plan.js';
 
@@ -33,7 +33,7 @@ export function drawAp(hud, ap, mine, plan, main) {
   const B = hud.apx || initAp(hud); if (B.was && B.was[0] === ap && B.was[1] === mine && B.was[2] === plan && B.was[3] === main && B.was[4] === B.hot) return B.view; // ui_tactics refait plan 4 fois par seconde : entre-temps, rien à relire
   B.was = [ap, mine, plan, main, B.hot]; const V = B.view = apView(ap, plan, main, B.hot), key = mine ? [ap, V.use, V.say].join() : 'off'; if (key === B.key) return V;
   const fresh = B.key === 'off' || B.key === ''; B.key = key; B.box.classList.toggle('on', !!mine); if (!mine) { B.last = -1; return V; }
-  B.box.classList.toggle('fill', fresh); B.num.textContent = ap + '\u202fPA'; B.say.textContent = V.say; const n = Math.max(FULL, ap, B.last);
+  B.box.classList.toggle('fill', fresh); B.num.textContent = ap + '\u202fPA'; B.say.textContent = V.say; B.say.className = 'ap-t' + (V.use ? '' : ' idle' + (B.flip = B.flip ? 0 : 1)); const n = Math.max(FULL, ap, B.last);
   B.gems.forEach((g, i) => { const on = i < ap, gone = !fresh && !on && i < B.last; g.className = 'ap-g' + (i >= n ? ' no' : on ? ' on' : gone ? ' gone' : '') + (on && i >= ap - V.use ? ' use' : '') + (i >= FULL ? ' keep' : ''); });
   B.last = ap; return V;
 }
