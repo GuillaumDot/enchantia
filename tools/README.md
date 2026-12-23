@@ -56,7 +56,7 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Planche des bêtes, des humains et des armes dans la vraie chaîne de rendu | `node tools/pw/beings.mjs out.png [--only 'wolf\|fox'] [--humans] [--root /tmp/base]` · `node tools/pw/rig.mjs out.png --looks looks.json --clip walk` |
 | Gros plan d’êtres dans une vraie partie (charrette, cavalier, héros, loup, garde) | `node tools/pw/near.mjs dossier/ cart mount hero wolf guard@12` |
 | L'argent total de l'île, jour par jour : il ne doit ni fondre ni gonfler sans raison… | `node tools/money.mjs` (options : en-tête du fichier) |
-| Entente entre bourgs jour par jour (brouilles, pactes, portes fermées, émissaires, rixes), causes par paire, poids sauvé de `s.w.dpl` : pour doser tensions et apaisements | `node tools/amity.mjs 7 30 --every 5 [--near]` |
+| Entente entre bourgs jour par jour (brouilles, pactes, portes fermées, émissaires, rixes), causes par paire, poids sauvé de `s.w.dpl` : pour doser tensions et apaisements | `node tools/amity.mjs 7 30 --every 5 [--near]` ; en vraie partie : `tools/pw/steps/entente_rixe.json` (rixe, bouton) et `entente_bourgs.json` (maire, panneau, onglet Royaume) |
 | Échanges entre habitants, jour par jour : ventes, trocs, dons, prêts rendus, refus, tuyaux, qui vend à qui, répliques en clair | `node tools/barter.mjs 7 3 [--say 14] [--only swap,gift]` |
 | Comment circulent les nouvelles (s.w.nv, news.js) : monde complet sous Node… | `node tools/news.mjs` (options : en-tête du fichier) |
 | Poids des pièces portées (www/models/hm_*.glb, LOD0 et LOD1) après cloth_fit.fitSkirt… | `node tools/skin.mjs` (options : en-tête du fichier) |

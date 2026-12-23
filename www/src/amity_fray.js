@@ -126,7 +126,7 @@ export function stepFray(s) {
 // Le héros : la rixe à portée de bras (bouton du contexte, gameplay.js), et « S'interposer ».
 export function frayNear(s, p) {
   const S = s.wt && s.wt.fry; if (!S || !S.L.length) return null;
-  for (const f of S.L) { const n = getNpc(s, f.a, A), d = Math.max(Math.abs(realX(n.gridX) - p.gridX), Math.abs(n.gridY - p.gridY)); if (d <= FRAY.reach) return { kind: 'fray', idx: f.a, tier: PRIO.halt, label: 'S\'interposer', dist: d, x: realX(n.gridX), y: n.gridY, f }; }
+  for (const f of S.L) { const n = getNpc(s, f.a, A), d = Math.max(Math.abs(realX(n.gridX) - p.gridX), Math.abs(n.gridY - p.gridY)); if (d <= FRAY.reach) return { kind: 'fray', idx: f.a, tier: PRIO.halt, label: 'S\'interposer', name: 'Rixe', dist: d, x: realX(n.gridX), y: n.gridY, f }; }
   return null;
 }
 // Il s'interpose : les deux se séparent sans vainqueur, et s'en souviennent en bien ; au premier essai, s'ils sont plus aguerris que lui, il se fait bousculer.
