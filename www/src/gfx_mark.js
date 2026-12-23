@@ -19,7 +19,7 @@ export function createMark(ctx) { return { ring: band(ctx, 0.8, false), halo: ba
 
 function lay(m, M, y, hm, [r0, r1]) { // pose la bande autour de M, chaque point à la hauteur du sol qu'il couvre
   const p = m.geometry.attributes.position, a = markAt.path(M, r0, N, A), b = markAt.path(M, r1, N, B); let k = 0;
-  const put = (x, z) => { const g = hm ? groundSmooth(hm, M.x + x, M.z + z) : NaN, d = Number.isFinite(g) ? g - y : 0; p.array[k++] = x; p.array[k++] = (Math.abs(d) > STEP ? 0 : d) + LIFT; p.array[k++] = z; };
+  const put = (x, z) => { const g = hm && !M.flat ? groundSmooth(hm, M.x + x, M.z + z) : NaN, d = Number.isFinite(g) ? g - y : 0; p.array[k++] = x; p.array[k++] = (Math.abs(d) > STEP ? 0 : d) + LIFT; p.array[k++] = z; };
   for (let i = 0; i < PTS; i++) { put(a[i * 2], a[i * 2 + 1]); put(b[i * 2], b[i * 2 + 1]); }
   p.needsUpdate = true; m.position.set(M.x, y, M.z);
 }

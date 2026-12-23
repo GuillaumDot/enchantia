@@ -4,6 +4,7 @@
 //   node tools/pw/use.mjs                              crate barrel stall anvil alch, par le bouton du contexte
 //   node tools/pw/use.mjs stall anvil --by ctx,tag,grip  chaque chemin : bouton du contexte, étiquette au-dessus de l'objet, bouton Action
 //   node tools/pw/use.mjs tree rock                      sans hache ni pioche : aucun geste, et le bandeau dit ce qui manque
+//   node tools/pw/use.mjs crate alch@40,176 anvil@77,-184  chaque sorte à son lieu, dans la même partie (le lancement prend 1 à 3 min)
 //   node tools/pw/use.mjs crate --shot /tmp/cap --dpr 2  une capture par objet, avant de toucher (marqueur) et après (fenêtre)
 // Sortie : une ligne par essai : sorte, case, écart du marqueur au centre du modèle dessiné (m), ce qui est ouvert après. Code 2 si une fenêtre
 // attendue n'est pas restée ouverte, ou si le marqueur est à plus de 0,35 m du modèle.
@@ -15,13 +16,15 @@ const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k);
 const by = opt('--by', 'ctx').split(','), dir = opt('--shot'), dpr = +opt('--dpr', 1), n = +opt('--n', 2), seed = +opt('--seed', 7), at = opt('--at', '40,52').split(',').map(Number), root = opt('--root'), [w, h] = opt('--size', '844x390').split('x').map(Number), all = flag('--all');
 const kinds = argv.length ? argv : ['crate', 'barrel', 'stall', 'anvil', 'alch'], PICK = { crate: 'Regarder dedans', barrel: 'Regarder dedans', cart: 'Regarder dedans', cupboard: 'Regarder dedans', stall: 'Acheter, vendre', anvil: 'Forger', alch: 'Préparer', tree: 'Couper', rock: 'Casser' }, BARE = { tree: 1, rock: 1 };
 if (dir) fs.mkdirSync(dir, { recursive: true });
-const t0 = Date.now(), g = await openGame({ w, h, dpr, seed, root: root || undefined }), P = g.page; let bad = 0;
-await P.evaluate(async ([ax, ay]) => {
-  const M = {}; for (const k of ['state', 'sim_core', 'movables', 'obj_use', 'thing_at', 'foot', 'stall_keep', 'stall_site', 'combat', 'interact_env', 'work_act']) M[k] = await import(`./src/${k}.js`);
+const t0 = Date.now(), say = process.env.DEBUG ? (...a) => console.error(((Date.now() - t0) / 1000).toFixed(0) + ' s', ...a) : () => {}, g = await openGame({ w, h, dpr, seed, root: root || undefined }), P = g.page; let bad = 0; say('partie lancée'); // DEBUG=1 : où passe le temps
+await P.evaluate(async (AT) => {
+  let [ax, ay] = AT;
+  const M = {}; for (const k of ['state', 'sim_core', 'movables', 'obj_use', 'thing_at', 'foot', 'stall_keep', 'stall_site', 'combat', 'interact_env', 'work_act', 'gameplay']) M[k] = await import(`./src/${k}.js`);
   const a = window.__app, s = a.state, me = s.playerIdx, near = (x, y) => Math.hypot(x - ax, y - ay), keep = { hunger: 10, thirst: 0, fatigue: 0, cold: 0 };
   const res = (kind, n) => { const L = []; for (let y = ay - 40; y <= ay + 40; y++) for (let x = ax - 40; x <= ax + 40; x++) if (M.interact_env.useEnv.kindAt(s, x, y) === kind) L.push({ id: L.length, x, y }); return L.sort((p, q) => near(p.x, p.y) - near(q.x, q.y)).filter((o, i, A) => !A.slice(0, i).some((q) => Math.hypot(q.x - o.x, q.y - o.y) < 6)).slice(0, n * 3); };
   const list = (kind, n) => { if (kind === 'tree' || kind === 'rock') return res(kind, n); const L = [], seen = new Set(); for (let y = ay - 40; y <= ay + 40; y++) for (let x = ax - 40; x <= ax + 40; x++) { const o = M.movables.objAt(s, x, y); if (!o || seen.has(o.id) || M.obj_use.kindOf(o.k) !== kind) continue; seen.add(o.id); L.push(o); } return L.sort((p, q) => near(p.x, p.y) - near(q.x, q.y)); };
   window.__use = {
+    at: (q) => { [ax, ay] = q; },
     find: (kind, n, all) => { // [{ id, x, y, spots }] ; étal : seulement ceux qu'un marchand tient
       let L = list(kind, n);
       if (kind === 'stall') {
@@ -30,7 +33,8 @@ await P.evaluate(async ([ax, ay]) => {
         while (k++ < 20000 && !(s.minute > 560 && s.minute < 900 && held().length >= Math.min(n, L.length))) { M.sim_core.simTick(s); s.events.length = 0; if (s.combat) { let q = 0; while (s.combat && q++ < 5000) M.combat.runAiTurn(s, s.combat.slots[s.combat.turn]); s.combat = null; } if (k % 600 === 0) M.state.setNpc(s, me, { ...keep, gridX: ax, gridY: ay }); }
         s.arrest = null; L = held();
       }
-      return L.map((o) => { let sp = []; if (kind === 'stall') sp = M.stall_site.stallAt(s, o.id).front.map((f) => (Array.isArray(f) ? [f[0], f[1]] : [f.x, f.y])).filter((q) => !s.blocked(q[0], q[1]) && Math.max(Math.abs(q[0] - o.x), Math.abs(q[1] - o.y)) <= 1); else for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && !s.blocked(o.x + dx, o.y + dy)) sp.push([o.x + dx, o.y + dy]); return { id: o.id, k: o.k, x: o.x, y: o.y, spots: all ? sp : sp.filter((q) => q[0] === o.x || q[1] === o.y).concat(sp).slice(0, 1) }; }).filter((o) => o.spots.length).slice(0, n);
+      return L.map((o) => { let sp = []; if (kind === 'stall') sp = M.stall_site.stallAt(s, o.id).front.map((f) => (Array.isArray(f) ? [f[0], f[1]] : [f.x, f.y])).filter((q) => !s.blocked(q[0], q[1]) && Math.max(Math.abs(q[0] - o.x), Math.abs(q[1] - o.y)) <= 1); else for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && !s.blocked(o.x + dx, o.y + dy)) sp.push([o.x + dx, o.y + dy]); if (kind === 'tree' || kind === 'rock') sp = sp.filter((q) => { M.state.setNpc(s, me, { gridX: q[0], gridY: q[1] }); const it = M.gameplay.findInteraction(s, {}); return it && it.kind === 'env' && it.x === o.x && it.y === o.y; }); // là où c'est bien lui que le bouton propose
+        return { id: o.id, k: o.k, x: o.x, y: o.y, spots: all ? sp : sp.filter((q) => q[0] === o.x || q[1] === o.y).concat(sp).slice(0, 1) }; }).filter((o) => o.spots.length).slice(0, n);
     },
     bare: () => { const e = s.ext[me]; for (const k of Object.keys(e.inv)) if (/hatchet|axe|pick/.test(k)) delete e.inv[k]; e.gear.weapon = 'fists'; }, // ni hache ni pioche
     gest: () => { const m = a.ctx.entityMeshes.get(M.state.getNpc(s, me, {}).entityId), u = m && m.userData; return { work: M.work_act.activeWork(s, me) ? 1 : 0, anim: (u && u.anim) || '' }; },
@@ -52,15 +56,16 @@ const touch = async (sel, text) => { // un vrai doigt : posé et levé au milieu
   await P.touchscreen.tap(p[0], p[1]); return '';
 };
 try {
-  for (const kind of kinds) {
+  for (const K of kinds) {
+    const [kind, q] = K.split('@'); await P.evaluate((q) => window.__use.at(q), q ? q.split(',').map(Number) : at);
     const L = await P.evaluate(([k, n, all]) => window.__use.find(k, n, all), [kind, n, all]);
-    if (!L.length) { console.log(`${kind} : aucun à 40 cases de ${at}`); continue; }
+    say(kind, L.length); if (!L.length) { console.log(`${kind} : aucun à 40 cases de ${q || at}`); continue; }
     for (const o of L) for (const sp of o.spots) for (const way of by) {
       await P.evaluate(([o, sp]) => window.__use.shut().then(() => window.__use.put(o, sp)), [o, sp]);
       const name = `${kind}-${o.id}-${sp[0] - o.x}_${sp[1] - o.y}-${way}`; await sleep(3000); await openEyes(P);
       if (BARE[kind]) await P.evaluate(() => window.__use.bare());
       await P.evaluate(([o, sp]) => window.__use.put(o, sp), [o, sp]); await sleep(1200);
-      const m = await P.evaluate((o) => window.__use.mark(o), o), mine = m.it && m.it[2] === o.x && m.it[3] === o.y;
+      say('devant', o.x, o.y); const m = await P.evaluate((o) => window.__use.mark(o), o), mine = m.it && m.it[2] === o.x && m.it[3] === o.y;
       if (dir) await shot(P, path.join(dir, name + '-1.png'));
       const e = [await touch(way === 'tag' ? '.ia-tag' : way === 'grip' ? '.grip-b' : '.joy-act')]; await sleep(900);
       const mid = await P.evaluate(() => window.__use.open());

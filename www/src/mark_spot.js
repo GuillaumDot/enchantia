@@ -19,6 +19,7 @@ export function targetPos(app, it) { // [x, y, z, hauteur de l'étiquette, empri
   const st = it.sidx && s.structures[it.sidx - 1], o = st && app.ia.props.get(st.uid), me = getNpc(s, s.playerIdx, P);
   const M = (o && st.kind !== 'door_wood' && markAt.box(PROP[st.kind], o.position.x, o.position.z, o.rotation.y, o.scale.x, o.scale.y, o.scale.z)) || markAt(s, it, { x: me.gridX, y: me.gridY }), y0 = o ? o.position.y : groundY(ctx, it.x, it.y);
   const g = !M && !it.sidx && groundSpot(app, it.x, it.y); if (g) return [g.x, g.y, g.z, it.kind === 'search' ? 1.1 : 0.9, markAt.round(g.x, g.z, 0.36)]; // objet au sol : là où il est posé
+  const wy = !M && it.sub === 'water' && ctx.wmap ? groundSmooth.cell(ctx.wmap, it.x, it.y) : NaN; if (wy === wy) return [it.x * 2, wy, it.y * 2, 1.4, Object.assign(markAt.round(it.x * 2, it.y * 2), { flat: 1 })]; // l'eau : à sa surface, pas au fond
   if (!M) return [it.x * 2, y0, it.y * 2, it.kind === 'door' || it.sub === 'door' ? 2.6 : it.kind === 'pickup' ? 1.2 : it.kind === 'well' ? it.top : 1.4, markAt.round(it.x * 2, it.y * 2)];
   const tw = it.id !== undefined && ctx.heft && ctx.heft.tw.find((q) => q.id === it.id); if (tw) { const w = tw.p || tw.a; M.x += w[0] - tw.b[0]; M.z += w[2] - tw.b[2]; } // il glisse encore vers sa case (gfx_heft.js)
   const gy = ctx.hmap ? groundSmooth(ctx.hmap, M.x, M.z) : NaN; return [M.x, Math.abs(gy - y0) < 0.8 ? gy : y0, M.z, it.kind === 'well' ? it.top : markAt.tag(M), M]; // puits : au-dessus du toit (well_use.js)
