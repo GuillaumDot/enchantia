@@ -5,10 +5,9 @@
 import { MATH_CAPS, LIVESTOCK } from './data_world.js';
 import { dispatchIntent, getNpc, setNpc, hash2D } from './state.js';
 import { checkClearance } from './grid.js';
-import { SETTLEMENTS, townCell } from './settlement.js';
-import { SITES } from './settle_sites.js';
+import { SETTLEMENTS } from './settlement.js';
 import { faunaOf, faunaName } from './fauna.js';
-import { lgdName } from './lgd_data.js';
+import { lgdName } from './lgd_data.js'; import { dragonLair } from './zone_lairs.js';
 
 const FL = MATH_CAPS.FLAGS, WILD = ['wolf', 'boar', 'bear', 'stag'];
 export const HERD_KINDS = Object.freeze(LIVESTOCK.slice(0, 5).map((l) => l.key)); // chicken, goat, sheep, pig, cow (horse existe déjà, bee non produite)
@@ -18,7 +17,7 @@ const FR = { wolf: 'Loup', boar: 'Sanglier', bear: 'Ours', stag: 'Cerf', chicken
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
 export const beastKind = (n, e) => (e && e.kind) || WILD[n.beastVar & 3]; // clé du modèle beast_<kind>
-export const beastName = (n, e) => lgdName(n, e) || FR[beastKind(n, e)] || faunaName(beastKind(n, e)) || 'Bête';
+export const beastName = (n, e) => lgdName(n, e) || (e && e.alf && FR[beastKind(n, e)] ? FR[beastKind(n, e)] + ' alpha' : FR[beastKind(n, e)]) || faunaName(beastKind(n, e)) || 'Bête';
 export const isBoss = (s, i) => !!(s.ext[i] && (s.ext[i].boss || s.ext[i].lgd)); // le wyrm, une bête légendaire
 
 function spawn(s, x, y, taken, npc) {
@@ -41,16 +40,6 @@ function herd(s, kind, gid, x, y, taken, extra) { // un groupe : le premier mèn
     ids.push(i);
   }
   return ids;
-}
-
-function lair(s, sx, sy) { // repaire du wyrm : loin du départ et de tout lieu habité
-  for (let t = 0; t < 200; t++) {
-    const h = hash2D(t, 0x77, s.seed) >>> 0, x = -200 + (h % 400), y = -200 + ((h >>> 9) % 400), d = Math.hypot(x - sx, y - sy); // tout le monde habité
-    if (d < 110 || townCell(x, y) || !checkClearance(s.grid, x, y, 2)) continue;
-    if ([...SETTLEMENTS, ...SITES].some((T) => Math.hypot(T.x - x, T.y - y) < T.r + 30)) continue;
-    return [x, y];
-  }
-  return null;
 }
 
 // Chaque nouveau jour (hors hiver) : une harde, un troupeau ou une meute entamée mais encore féconde (≥ 2 adultes, < 4 têtes) a une
@@ -84,7 +73,7 @@ export function populateHerds(s, sx = 0, sy = 0) {
     n += herd(s, kind, gid++, at[0], at[1], taken, { calm: 1e12, farm: t.id }).length;
     if (f.house && kind !== 'chicken' && t.locs.length) n += herd(s, 'chicken', gid++, f.house.x + 2, f.house.y + 2, taken, { calm: 1e12, farm: t.id }).length; // basse-cour devant la ferme
   }); }
-  const at = lair(s, sx, sy);
+  const at = dragonLair(s); // le dragon : les hauteurs perdues de la Z5 (zone_lairs.js)
   if (at) { const ids = herd(s, 'wyrm', gid++, at[0], at[1], taken, { boss: 1 }); n += ids.length; for (const i of ids) setNpc(s, i, { level: 14 }); s.lair = at; }
   return n;
 }

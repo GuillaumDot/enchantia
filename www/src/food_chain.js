@@ -20,7 +20,7 @@ export const MEAT = Object.freeze({ ...FAUNA_MEAT, stag: 480, boar: 400, cow: 80
 export const HUNGER = Object.freeze({
   pack: Object.freeze({ rate: 1, at: 100, reach: 60, stock: 70, odds: 30, per: 12, desperate: 170 }),
   bear: Object.freeze({ rate: 2, at: 150, reach: 40, stock: 50, odds: 40, per: 0, desperate: 150 }),
-  apex: Object.freeze({ rate: 1.5, at: 160, reach: 110, stock: 110, odds: 60, per: 0, desperate: 160 }),
+  apex: Object.freeze({ rate: 1.5, at: 160, reach: 300, stock: 300, odds: 60, per: 0, desperate: 160 }),
   eel: Object.freeze({ rate: 1, at: 150, reach: 45, stock: 45, odds: 40, per: 0, desperate: 150 })
 });
 export const lean = (s) => s.day > YEAR && (s.day - 1) % YEAR < 5; // les cinq premiers jours après l'hiver : rien à cueillir encore

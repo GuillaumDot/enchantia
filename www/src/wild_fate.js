@@ -7,9 +7,10 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { registry, setState, note, tally } from './causes.js';
+import { denOk } from './zone_lairs.js';
 import { herdRoom, openDens, gameNear, stockNear, densOf, bestRange, beside, HABITAT } from './habitat.js';
 import { bring, relocate, relead, inView } from './cause_acts.js';
-import { MEAT } from './food_chain.js';
+import { MEAT, HUNGER } from './food_chain.js';
 import { FAUNA } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, VAR = { wolf: 0, boar: 1, bear: 2, stag: 3 };
@@ -57,7 +58,7 @@ function herdDay(s, I, R, g, r, winter) {
 
 function farms(s, I, R, g) { // sans gibier nulle part, la meute descend à la lisière des pâturages : c'est là que naissent les loups « du village »
   const packs = densOf(I, R, ['pack', 'bear', 'apex'], g.id);
-  for (const q of stockNear(I, g.x, g.y, HABITAT.span * 2, false)) if ((MEAT[q.sp] | 0) >= 200) { const c = beside(s, q.x, q.y, [28, 40], packs, 30); if (c) return c; }
+  for (const q of stockNear(I, g.x, g.y, HABITAT.span * 2, false)) if ((MEAT[q.sp] | 0) >= 200) { const c = beside(s, q.x, q.y, [28, 40], packs, 30); if (c && denOk(s.seed, g.sp, c.x, c.y)) return c; }
   return null;
 }
 stepWildFate.farms = farms;
@@ -91,7 +92,7 @@ function predDay(s, I, R, g, r, winter) {
 function apexDay(s, I, R, g, r) {
   r.f = g.hun >= 180 ? (r.f | 0) + 1 : 0;
   if (r.f < FATE.famine || g.near) return;
-  const sp = g.sp === 'eel' ? 'eel' : 'wyrm', reach = sp === 'eel' ? 45 : 110, taken = [...I.G.values()].map((q) => [q.x, q.y]);
+  const sp = g.sp === 'eel' ? 'eel' : 'wyrm', reach = sp === 'eel' ? 45 : HUNGER.apex.reach, taken = [...I.G.values()].map((q) => [q.x, q.y]);
   let best = null, bv = 0;
   for (const c of openDens(s, sp, g.x, g.y, 220, taken, HABITAT.pack)) { const v = gameNear(I, c.x, c.y, reach, -1).n + stockNear(I, c.x, c.y, reach, true).length * 3 - c.d / 80; if (v > bv) { bv = v; best = c; } }
   if (best && relocate(s, g.ids, best.x, best.y)) { for (const i of g.ids) Object.assign(s.ext[i], { den: [best.x, best.y], home: [best.x, best.y] }); if (sp === 'wyrm') s.lair = [best.x, best.y]; setState(s, g.id, 'roam'); r.f = 0; note(s, 'move', g.id, { x: best.x, y: best.y }); }

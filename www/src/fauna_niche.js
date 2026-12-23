@@ -13,6 +13,7 @@ import { FAUNA } from './fauna.js';
 import { openDens, quiet, settled } from './habitat.js';
 import { SETTLEMENTS } from './settlement.js';
 import { livable, wetFor } from './wild_water.js';
+import { zoneNests, denOk } from './zone_lairs.js';
 
 const O = {}, CACHE = new Map();
 const bioOk = (s, F0, x, y) => F0.bio.includes(sampleBiome(s.seed, x, y, O).b);
@@ -27,9 +28,10 @@ export const heart = (sx, sy) => { const T = SETTLEMENTS[0]; return T ? [(sx + T
 // Tous les gîtes possibles de l'espèce k autour de (sx, sy), du meilleur au moins bon : [{ x, y, d, v }]. Fixe pour une graine.
 export function nestSites(s, k, sx, sy) {
   const key = k + ':' + sx + ':' + sy, c0 = CACHE.get(key); if (c0 && c0.seed === s.seed) return c0.list;
-  const F0 = FAUNA[k], N = F0.nest, R = N.R || 230, list = [], [hx, hy] = heart(sx, sy), was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true);
+  const F0 = FAUNA[k], N = F0.nest; if (N.zone) return zoneNests(s, k, N); // golem, vampire : les ruines de leur zone, si loin qu'elles soient
+  const R = N.R || 230, list = [], [hx, hy] = heart(sx, sy), was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true);
   const keep = (x, y, hole) => { // dans le pays, le biome de l'espèce, loin du départ, hors des lieux habités, assez de calme, de l'eau pour qui boit
-    const d = Math.hypot(x - hx, y - hy); if (d > R || Math.hypot(x - sx, y - sy) < N.d || !bioOk(s, F0, x, y) || settled(x, y)) return;
+    const d = Math.hypot(x - hx, y - hy); if (d > R || Math.hypot(x - sx, y - sy) < N.d || !bioOk(s, F0, x, y) || settled(x, y) || !denOk(s.seed, k, x, y)) return;
     const q = quiet(x, y); if (q < N.quiet[0] || (!F0.dry && !wetFor(s, k, x, y))) return;
     const c = { x, y, k: 0, d, hole }; c.v = worth(s, k, c, q); list.push(c);
   };

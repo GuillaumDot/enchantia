@@ -14,8 +14,8 @@ const FL = MATH_CAPS.FLAGS, P = {}, B = {}, W = {};
 // near : cases du héros où l'on cherche la bête ; see : portée du regard ; cool : pas avant qu'un même témoin y revienne (une journée) ;
 // e, c : jusqu'où un lieu s'en méfie (Estime, Crainte) ; toll : cuivres de plus à une porte gardée
 export const FANG = Object.freeze({ near: 9, see: 6, cool: 14400, e: -8, c: 12, toll: 2, max: 2 });
-const SCARY = new Set(['wolf', 'bear', 'lynx', 'ghoul']);
-const SAY = { wolf: 'loup', bear: 'ours', lynx: 'lynx', ghoul: 'goule' };
+const SCARY = new Set(['wolf', 'bear', 'lynx', 'ghoul', 'troll', 'golem', 'vampire']);
+const SAY = { wolf: 'loup', bear: 'ours', lynx: 'lynx', ghoul: 'goule', troll: 'troll', golem: 'golem', vampire: 'vampire' };
 const GUARD = ['Tiens ton {b} au pied. Un croc de travers et je l\'abats.', 'Un {b} en ville ? Je t\'ai à l\'œil.', 'Garde ta bête près de toi, ou reste dehors.'];
 const FOLK = ['Retiens ta bête !', 'Un {b} ! Ne l\'approche pas de moi.', 'Il mord, ton {b} ?'], CHILD = ['Maman, un {b} !', 'Il va me manger !'];
 

@@ -11,6 +11,7 @@ import { relocate } from './cause_acts.js';
 import { pastureAt, PASTURE } from './pasture.js';
 import { WATER, wetFor, livable, thirstOf, waterOf, DRINKS } from './wild_water.js';
 import { FAUNA, FAUNA_KINDS } from './fauna.js';
+import { denOk } from './zone_lairs.js';
 
 const O = {};
 // span : portée d'une recherche ; bare : pré ras qui fait partir la harde, fresh : ce que la nouvelle pâture peut avoir été broutée ;
@@ -21,7 +22,7 @@ const high = (s, x, y) => SNOW.includes(sampleBiome(s.seed, x, y, O).b);
 const grazer = (sp) => sp === 'stag' || !!(FAUNA[sp] && FAUNA[sp].cause === 'herd');
 
 // Les bêtes ne s'établissent que là où elles boivent (les gens, les monstres et les goules ont leurs propres raisons).
-openDens.ok = (s, sp, x, y) => !DRINKS[sp] || wetFor(s, sp, x, y);
+openDens.ok = (s, sp, x, y) => denOk(s.seed, sp, x, y) && (!DRINKS[sp] || wetFor(s, sp, x, y)); // … et dans leur zone (zone_lairs.js)
 
 function homeFor(s, I, R, g, why) { // le meilleur gîte pour le groupe g qui part pour la raison why ; null si le pays n'en offre pas
   const taken = [], packs = R[g.id].k === 'herd' ? densOf(I, R, ['pack', 'apex']) : [];
