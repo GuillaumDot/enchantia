@@ -19,7 +19,7 @@ const cartOn = (s, x, y) => { const m = s.wt && s.wt.cartAt; return (m && m.get(
 
 // Vieilles parties : la route commençait à la porte ; les indices des attelages, marcheurs et cavaliers glissent de la voie ajoutée.
 // Parties d'avant la version 2 : une boucle ôtée du fil ou un détour décale ce qui suit ; chacun reprend l'indice de la case où il se tient,
-// ou celui de l'embranchement s'il est à un lieu, loin de la route.
+// ou celui de l'embranchement s'il est à un lieu, loin de la route ; un détour en cours, tracé sur l'ancienne voie, est refait.
 export function migrate(s, w) {
   const L = len.lane, old = !(w.cpv >= 1), sh = (r, k) => Math.min(len(r) - 1, k + (old && L[r] ? L[r][0] : 0));
   const fit = (r, d, k, x, y, walk = 0) => {
@@ -27,7 +27,7 @@ export function migrate(s, w) {
     for (let j = Math.max(0, k - c - 16); j <= Math.min(n - 1, k + len.add(r) + 16); j++) { const e = cheb(P[j * 2], P[j * 2 + 1], x, y) * 4 + (j === k || j === k - c ? 0 : 1); if (e < bd) { bd = e; b = j; } }
     return b;
   };
-  for (const c of w.carts || []) { if (!(c.r >= 0 && c.r < L.length)) continue; const st = c.hs ? haltsOf(c.r).find((q) => q.i === Math.abs(c.hs) - 1) : null, k0 = sh(c.r, c.k), k = st ? st.k : fit(c.r, c.d, k0, c.x, c.y); if (c.kb !== undefined) c.kb = Math.max(0, Math.min(len(c.r) - 1, sh(c.r, c.kb) + k - k0)); c.k = k; }
+  for (const c of w.carts || []) { if (!(c.r >= 0 && c.r < L.length)) continue; const st = c.hs ? haltsOf(c.r).find((q) => q.i === Math.abs(c.hs) - 1) : null, k0 = sh(c.r, c.k), k = st ? st.k : fit(c.r, c.d, k0, c.x, c.y); if (c.by && !c.hs) { delete c.by; delete c.kb; } else if (c.kb !== undefined) c.kb = Math.max(0, Math.min(len(c.r) - 1, sh(c.r, c.kb) + k - k0)); c.k = k; }
   for (const i in s.ext) { const e = s.ext[i]; if (e) for (const a of [e.walk, e.ride]) if (a && L[a[0]]) a[2] = fit(a[0], a[1], sh(a[0], a[2]), s.dv.getInt16(i * ST + 4, true), s.dv.getInt16(i * ST + 6, true), a === e.walk ? 1 : 0); }
   w.cpv = CPV;
 }
