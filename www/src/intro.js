@@ -74,7 +74,7 @@ export function introRestyle(app, hero, rebuild) {
   const s = app.state, ctx = app.ctx; dressHero(s, hero);
   const id = getNpc(s, s.playerIdx, N).entityId, old = ctx && ctx.entityMeshes.get(id);
   if (!old) return null;
-  ctx.scene.remove(old); freeBody(old); ctx.entityMeshes.delete(id); rebuild(app); // chaque essai de la création rend le corps d'avant (body_reap.js)
+  freeBody(old); ctx.entityMeshes.delete(id); rebuild(app); // chaque essai de la création rend le corps d'avant (body_reap.js)
   const m = ctx.entityMeshes.get(id); if (m) { m.position.copy(old.position); m.rotation.y = old.rotation.y; }
   return m;
 }
