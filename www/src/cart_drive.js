@@ -61,7 +61,7 @@ export function drive(D, sim, dt, room = () => DRIVE.free) {
   const L = D.past[D.past.length - 1], sig = sim.ahead.map((q) => q[0] + ',' + q[1]).join(';'); D.t += dt; if (!sim.go) D.w += dt;
   if (sim.x !== L[0] || sim.y !== L[1]) { // la simulation a avancé : d'une case, ou de deux au trot
     const far = Math.max(Math.abs(sim.x - L[0]), Math.abs(sim.y - L[1])), B = D.past[D.past.length - 2]; if (far > 3) Object.assign(D, newDrive(D.id, sim.x, sim.y, sim.yaw ?? D.yaw));
-    else if (B && B[0] === sim.x && B[1] === sim.y) { D.past.pop(); D.n--; D.t = D.w = 0; } // la simulation le fait reculer d'une case (ruelle, cart_turn.js) : il y revient à reculons, sans se retourner
+    else if (B && B[0] === sim.x && B[1] === sim.y && sim.yaw !== undefined && (sim.x - L[0]) * Math.sin(sim.yaw) + (sim.y - L[1]) * Math.cos(sim.yaw) < 0) { D.past.pop(); D.n--; D.t = D.w = 0; } // la simulation le fait reculer d'une case, tête toujours devant (ruelle, cart_turn.js) : il y revient à reculons ; tête retournée, c'est un demi-tour, il tourne
     else {
       if (far > 1) { const w = sim.via && Math.max(Math.abs(sim.via[0] - L[0]), Math.abs(sim.via[1] - L[1])) <= 1 ? sim.via : [Math.round((sim.x + L[0]) / 2), Math.round((sim.y + L[1]) / 2)]; D.past.push(w); D.n++; }
       const a = D.past[D.past.length - 1]; D.past.push([sim.x, sim.y]); D.n++; D.step = Math.hypot(sim.x - a[0], sim.y - a[1]) * 2 + (far > 1 ? Math.hypot(a[0] - L[0], a[1] - L[1]) * 2 : 0); D.T = clamp(D.t - D.w, D.w > 0 ? 0.9 : 0.3, 7); D.t = D.w = 0;
