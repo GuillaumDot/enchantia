@@ -4,7 +4,7 @@
 import { loopIt } from './audio_files.js';
 import { thunderKey } from './audio_eav5.js';
 
-const W = { s: null, g: null, asked: false, thunder: false };
+const W = { s: null, g: null, mute: 0, thunder: false };
 const URL = './audio/amb_wind_loop.mp3';
 
 export function windGain(weather, zone) { // 0,06 temps clair en zones 4-5 ; 0,15 brouillard ; 0,25 neige ; 0,2 pluie / orage
@@ -14,10 +14,11 @@ export function windGain(weather, zone) { // 0,06 temps clair en zones 4-5 ; 0,1
 export function stepWeatherAudio(A, weather, zone, dt) { // appelé à 4 Hz par audio.js
   if (!A.ctx || A.ctx.state !== 'running' || !A.load) return 0;
   const g = A.bed && A.bed.wind ? 0 : windGain(weather | 0, zone | 0) * (A.indoor ? 0.5 : 1); // lit de vent EAV-5 décodé (audio_beds) : la boucle de main se tait
-  if (g > 0 && !W.asked) { W.asked = true; A.load(URL); } // chargée au premier besoin (≈ 4 Mo décodée)
-  if ((weather === 2 || weather === 3) && !W.thunder) { W.thunder = true; for (let v = 1; v <= 4; v++) A.load(`./audio/amb_thunder_${v}.mp3`); for (const k of ['near', 'far']) for (let v = 1; v <= 3; v++) A.load(`./audio/amb_thunder_${k}_${v}.mp3`); } // prêts avant le premier éclair
-  const b = A.buf.get(URL);
-  if (!W.s && g > 0 && b && b.duration) {
+  if (g > 0 && !A.buf.has(URL)) A.load(URL); // chargée au besoin (≈ 6 Mo décodée), rendue quand elle s'est tue 30 s (audio_mem.js)
+  if (weather !== 2 && weather !== 3) W.thunder = false; // rendus entre deux orages : redemandés au suivant
+  else if (!W.thunder) { W.thunder = true; for (let v = 1; v <= 4; v++) A.load(`./audio/amb_thunder_${v}.mp3`); for (const k of ['near', 'far']) for (let v = 1; v <= 3; v++) A.load(`./audio/amb_thunder_${k}_${v}.mp3`); } // prêts avant le premier éclair
+  const b = g > 0 && !W.s ? A.buf.get(URL) : null; if (g > 0) W.mute = 0; else if (W.s && (W.mute = (W.mute || 0) + dt) > 30) { W.s.stop(); W.g.disconnect(); W.s = W.g = null; }
+  if (b && b.duration) {
     W.s = A.ctx.createBufferSource(); W.g = A.ctx.createGain(); W.g.gain.value = 0;
     W.s.connect(W.g); W.g.connect(A.amb); W.s.start(0, loopIt(W.s, b, 'amb_wind_loop'));
   }

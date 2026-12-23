@@ -1469,6 +1469,13 @@ Object.assign(EXPORTS, {
   surrender: 'MERCY mercyLine mercyOf canPlead plead giveIn begOff afterFight breakWord',
   pursuit: 'PURSUE hunt pursuers packOff' });
 // <<< reddition
+// >>> mémoire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('audio_mem', 'autosave'); ALL.push('audio_mem', 'body_reap', 'autosave');
+Object.assign(EXPORTS, {
+  audio_mem: 'SOUND_MEM soundStore',
+  body_reap: 'REAP freeBody stepReap',
+  autosave: 'AUTOSAVE stepAutosave' });
+// <<< mémoire
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -8000,7 +8007,7 @@ await test('Couches sans traversée : chaque pièce rangée sur ou sous ses vois
   assert(h1.g.x > ht.g.x && ht.g.x > h0.g.x + 0.04 && h1.d.x > h0.d.x && Math.abs(h1.g.y - h0.g.y) < 1e-9 && lay({ ...sw }, 1, '', pr).hips[0][1] === lay(sw, 0, '', pr).hips[0][1], 'robe, tunique : écartée de l\'étoffe, le bas du fourreau dehors, toujours à la ceinture ; fourreau vide au même endroit');
   const [ca, ha, hp, hr] = await Promise.all(['gfx_carry', 'human_anim', 'human_pose', 'human_rig'].map(src));
   assert(/u\.capeHold = pad\.cape && O\.chest\.length \? 1 : 0/.test(ca) && /u\.capeHold \? Math\.min\(free, 0\.08\) : free/.test(ha), 'cape tenue sous un sac ou un bouclier');
-  assert(/armOut: kid \? 0 : 0\.18 \* morphs\.Fat/.test(hr) && /tilt\(P, 'UpperArm_L', Z, -ao\); tilt\(P, 'UpperArm_R', Z, ao\)/.test(hp) && /if \(!kid\) fitRig\(body, L\)/.test(hr) && /unfitRig\(body\)/.test(hr), 'gros : bras écartés du ventre ; couches posées au montage et au rhabillage');
+  assert(/armOut: kid \? 0 : 0\.18 \* morphs\.Fat/.test(hr) && /tilt\(P, 'UpperArm_L', Z, -ao\); tilt\(P, 'UpperArm_R', Z, ao\)/.test(hp) && /if \(kid\) fitRig\.plain\(body\); else fitRig\(body, L\)/.test(hr) && /unfitRig\(body\)/.test(hr), 'gros : bras écartés du ventre ; couches posées au montage et au rhabillage');
 });
 await test('Bras écarté de l\'épée au fourreau : l\'avant-bras qui balance n\'entre plus dans ce qui pend à la hanche (arm_clear), rien pour la main qui va à l\'objet ou la main pleine', async () => {
   const T = await import('./vendor/three.module.min.js'), AC = await import(SRC + 'arm_clear.js'), { ANIM_HOOKS } = await import(SRC + 'anim_blend.js');
@@ -8066,7 +8073,7 @@ await test('Zéro traversée visible : seul ce qui se voit du dehors compte, bou
   assert(full.left === 0 && fast.left === -1 && full.push.length === 2 && full.D[0].length === 12 && fast.push[0][0] > 0.01 && full.push[0][0] > fast.push[0][0] + 0.01 && full.rim[0].join() === fast.rim[0].join() && full.rim[0][0] === 2 && full.rim[1] === null && full.lane[0] === null, 'rapide : peau rentrée de ' + fast.push[0][0].toFixed(3) + ' ; complet : cachée, retirée de ' + full.push[0][0].toFixed(3));
   const [ha, gl, lj] = await Promise.all(['human_anim', 'gfx_layers', 'layer_job'].map(src));
   assert(/u\.spd > 0\.5 \? 0\.32 : 0\.05/.test(ha) && /armLane\(parts, job\.yArm\)/.test(lj) && /userData = \{ fit0: g, rim \}/.test(gl) && !/setIndex|\.index = new/.test(gl), 'cape plus ample en marche (la jupe ne la rattrape plus) ; aucun triangle ôté : pas de trou');
-  assert(/new Worker\(new URL\('\.\/layer_job\.js', import\.meta\.url\), \{ type: 'module' \}\)/.test(gl) && /quick: w \? 1 : 0/.test(gl) && /fitKey === J\.key/.test(gl) && /self\.onmessage/.test(lj), 'hors du fil du jeu : rapide tout de suite, complet au retour du Worker, seulement sur qui porte encore la tenue');
+  assert(/new Worker\(new URL\('\.\/layer_job\.js', import\.meta\.url\), \{ type: 'module' \}\)/.test(gl) && /quick: w \? 1 : 0/.test(gl) && /userData\.fitG === old\) \{ put\(/.test(gl) && /self\.onmessage/.test(lj), 'hors du fil du jeu : rapide tout de suite, complet au retour du Worker, seulement sur qui porte encore la tenue');
 });
 // <<< tests signes des habits
 // >>> tests équipement porté
@@ -15376,6 +15383,52 @@ await test('Harmonisation 195-213 : au fond d\'une mine rien de la surface ne se
   const LE = M.letters, CL = M.carry_light, q = g.ext.findIndex((e, i) => e && e.town !== undefined && i !== G.p && !e.lq && LE.literacy(g, i) < 2 && (getNpc(g, i, {}).ageLife & 7) > 2), Q = g.ext[q], was = (Q.lt = 5, LE.literacy(g, q)); g.minute = 1380; g.weather = 0; Q.inv = { torch: 1 }; delete Q.lit; delete Q.tl;
   assert(CL.kindle(g, q) && LE.literacy(g, q) === was && Q.lt === 5, 'allumer une torche n\'efface pas ses lettres'); g.tick += 100; CL.snuff(g, q); assert(LE.literacy(g, q) === was && Q.lt === 5 && Q.tl > 0, 'la souffler ne lui apprend pas à lire'); const rest = Q.tl; CL.kindle(g, q); assert(Q.lit - g.tick === rest && Q.tl === undefined, 'la torche entamée finit de brûler');
   const LT = M.lgd_trail, LL = M.lgd_life, beast = q; if (!g.w.lgd) g.w.lgd = { L: [], D: {}, K: [], d: 0 }; const L0 = LL.legendsOf(g).length; LL.legendsOf(g).push({ k: 'wolf', i: beast, g: [], z: null }); setNpc(g, beast, { gridX: -1500, gridY: 40 }); setNpc(g, G.p, { gridX: -1502, gridY: 40 }); assert(LL.legendsOf(g).length === L0 + 1 && LT.glimpse(g) >= 1 && LL.legendsOf(g)[L0].z[0] === UN.surfX(-1500), 'vue au fond, sa piste se note au-dessus, là où la carte la montre');
+});
+await test('Mémoire : une tenue ajustée n\'a plus de morphs (sa corpulence est dans ses positions), celles que personne ne porte sont rendues, ce qu\'elles partagent survit', async () => {
+  const T = await import('./vendor/three.module.min.js'), { fitRig, unfitRig } = await import(SRC + 'gfx_layers.js'); assert(fitRig.keep > 0, 'plafond de tenues hors d\'usage');
+  const BN = { Hips: [0, 0.95, 0], Spine: [0, 1.1, 0], Chest: [0, 1.3, 0], Neck: [0, 1.5, 0], Head: [0, 1.6, 0] }; for (const [s, k] of [['L', 1], ['R', -1]]) Object.assign(BN, { ['UpperArm_' + s]: [0.18 * k, 1.4, 0], ['LowerArm_' + s]: [0.45 * k, 1.4, 0], ['Hand_' + s]: [0.7 * k, 1.4, 0], ['UpperLeg_' + s]: [0.1 * k, 0.9, 0], ['LowerLeg_' + s]: [0.1 * k, 0.5, 0], ['Foot_' + s]: [0.1 * k, 0.08, 0] });
+  const tube = (r, fat) => { const g = new T.CylinderGeometry(r, r, 0.4, 12, 4, true).toNonIndexed(), n = g.attributes.position.count; g.translate(0, 1.2, 0); const S4 = (v) => new T.Uint16BufferAttribute(new Uint16Array(n * 4).map((_, i) => (i % 4 ? 0 : v)), 4);
+    g.setAttribute('skinIndex', S4(2)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 ? 0 : 1)), 4)); g.setIndex([...Array(n).keys()]);
+    const D = new Float32Array(n * 3); for (let i = 0; i < n; i++) { D[i * 3] = g.attributes.normal.getX(i) * fat; D[i * 3 + 2] = g.attributes.normal.getZ(i) * fat; } g.morphAttributes.position = [new T.BufferAttribute(D, 3)]; g.morphTargetsRelative = true; return g; };
+  const skin = tube(0.15, 0.05), cloth = tube(0.17, 0.05), one = (fat) => { const body = new T.Group(), bones = Object.entries(BN).map(([k, p]) => { const b = new T.Bone(); b.name = k; b.position.set(...p); body.add(b); return b; }); body.updateMatrixWorld(true); const sk = new T.Skeleton(bones);
+    const m = (g, n) => { const o = new T.SkinnedMesh(g, new T.MeshBasicMaterial()); o.name = n; o.bind(sk, new T.Matrix4()); o.morphTargetInfluences = [fat]; body.add(o); return o; }; body.userData = { lod: 0 }; const t = m(skin, 'Mesh_Torso'), c = m(cloth, 'hm_tunic'); body.userData.pm = { hm_tunic: [c] }; return { body, t, c }; };
+  const dead = [], lost = [], seen = new Set(), watch = (o) => { if (o.geometry.userData.fit0 && !seen.has(o.geometry)) { const g = o.geometry; seen.add(g); g.addEventListener('dispose', () => { dead.push(g); if (g.index || g.attributes.skinIndex || g.attributes.normal) lost.push(g); }); } };
+  const L = (i) => ({ sex: 0, tk: [i / 1000, 0, 0, 0, 0], apron: 0 }), a = one(0.5), b = one(0.5); fitRig(a.body, L(0)); fitRig(b.body, L(0)); watch(a.t); watch(a.c);
+  assert(!a.t.geometry.morphAttributes.position && !a.c.geometry.morphAttributes.position && a.c.geometry === b.c.geometry && a.c.geometry.attributes.skinIndex === cloth.attributes.skinIndex, 'une tenue pour deux corps pareils, sans morph, os partagés avec l\'original');
+  const P = a.c.geometry.attributes.position, r = Math.hypot(P.getX(0), P.getZ(0)); assert(r > 0.17 + 0.05 * 0.5 - 1e-4, 'la corpulence est dans les positions : rayon ' + r.toFixed(4));
+  const w = one(0.5), size = []; for (let i = 1; i <= fitRig.keep + 12; i++) { fitRig(w.body, L(i)); watch(w.t); watch(w.c); size.push(fitRig.cache.size); }
+  assert(Math.max(...size) <= fitRig.keep + 2 && dead.length >= 10, `tenues gardées : ${Math.max(...size)} au plus, ${dead.length} géométries rendues`); assert(!lost.length, 'rendre une tenue laisse les os, les normales et l\'index à qui les porte');
+  assert(!dead.includes(a.c.geometry) && !dead.includes(w.c.geometry), 'une tenue portée reste'); unfitRig(a.body); assert(a.c.geometry === cloth && cloth.morphAttributes.position.length === 1, 'l\'original est intact');
+  for (let i = 100; i < 101 + fitRig.keep; i++) fitRig(w.body, L(i)); assert(!dead.includes(b.c.geometry) && b.c.geometry.attributes.position.count === cloth.attributes.position.count, 'l\'autre corps la porte encore : gardée');
+  unfitRig(b.body); for (let i = 200; i < 202 + fitRig.keep; i++) fitRig(w.body, L(i)); assert(dead.includes([...seen][1]), 'plus personne : rendue'); unfitRig(w.body);
+});
+await test('Mémoire : les corps détaillés loin et cachés sont rendus, jamais le héros, un compagnon, un combattant ou un mort ; un essai de la création rend le corps d\'avant', async () => {
+  const T = await import('./vendor/three.module.min.js'), { REAP, freeBody, stepReap } = await import(SRC + 'body_reap.js');
+  const scene = new T.Scene(), ctx = { scene, entityMeshes: new Map(), focus: { x: 0, z: 0 }, cull2: 2304 }, s = { playerIdx: 0, ext: [], combat: null }; let built = 0, off = 0; const app = { ctx, state: s, buildMeshes: () => { built++; } };
+  const body = (i, x, on) => { const m = new T.Group(), root = new T.Group(); m.add(root); m.position.set(x, 0, 0); m.visible = !!on; m.userData = { rig: { flow: 1, lods: [{ root, mixer: { stopAllAction() { off++; }, uncacheRoot() { } } }] } }; scene.add(m); ctx.entityMeshes.set(i + 1, m); s.ext[i] = {}; return m; };
+  for (let i = 0; i < 90; i++) body(i, 200 + i); s.ext[1].follow = 1; s.combat = { slots: [2] }; ctx.entityMeshes.get(4).userData.anim = 'die_back'; ctx.entityMeshes.get(5).userData.duo = {}; for (let i = 5; i < 9; i++) ctx.entityMeshes.get(i + 1).position.x = 30; for (let i = 9; i < 12; i++) ctx.entityMeshes.get(i + 1).visible = true;
+  const run = (secs) => { let n = 0; for (let t = 0; t < secs; t += 0.05) { const k = stepReap(app, 0.05); assert(k <= REAP.most, 'peu à la fois'); n += k; } return n; };
+  assert(run(REAP.after - 1) === 0 && ctx.entityMeshes.size === 90, 'caché depuis peu : on le garde prêt'); const n = run(40), left = [...ctx.entityMeshes.keys()].map((k) => k - 1);
+  assert(n === 90 - 3 - REAP.keep && built > 0 && off === n && ctx.entityMeshes.size === 90 - n, `rendus : ${n}, gardés cachés : ${REAP.keep}`); for (let i = 0; i < 12; i++) assert(left.includes(i), 'jamais rendu : ' + i); assert(scene.children.length === 90 - n && run(20) === 0, 'plus dans la scène ; au plafond on s\'arrête');
+  const g = new T.BufferGeometry(), sk = new T.Skeleton([new T.Bone()]), m = new T.Group(), c = new T.Mesh(g), o = new T.SkinnedMesh(new T.BufferGeometry()); let got = 0, bone = 0, shared = 0; g.addEventListener('dispose', () => got++); o.geometry.addEventListener('dispose', () => shared++); sk.dispose = () => bone++; c.name = 'Carry'; o.skeleton = sk; m.add(c, o); scene.add(m);
+  freeBody(m); assert(m.userData.gone && !m.parent && got === 1 && bone === 1 && !shared && freeBody(null) === null, 'os et objets portés rendus, la géométrie commune reste');
+  const [it, iv, dl, mn, ha] = await Promise.all(['intro', 'ui_inventory', 'ui_inv_doll', 'main', 'human_anim'].map(src)); assert(/freeBody\(old\)/.test(it) && /freeBody\(old\)/.test(iv) && /freeBody\(P\.mesh\)/.test(dl) && /stepReap\(app, dt\)/.test(mn) && /u\.gone/.test(ha), 'création, sac, poupée et partie rendent leurs corps ; un montage en route s\'arrête');
+});
+await test('Mémoire : corps simples cuits seulement si on les regarde ; sons décodés sous un plafond ; une seule musique de combat chargée à la fois', async () => {
+  const G = await import(SRC + 'gfx_human.js'), LK = await import(SRC + 'npc_look.js'), s = world(9), n0 = G.buildHumanModel.cacheSize(), L = []; for (let k = 0; k < 6; k++) { const i = spawn(s, { gridX: k, gridY: 0, faction: 1 }); s.ext[i] = { sex: k & 1, age: 30 + k, gear: { weapon: 'fists', armor: null }, inv: {} }; const m = G.buildHumanModel(LK.deriveNpcLook(getNpc(s, i, {}), s.ext[i], i)); L.push(m.isObject3D ? m : m.g || m.root); }
+  assert(G.buildHumanModel.cacheSize() === n0, 'rien de cuit au montage'); let v = 0; L[0].traverse((o) => { if (o.isMesh) v += o.geometry.attributes.position.count; }); assert(v > 100 && G.buildHumanModel.cacheSize() > n0, `cuit au premier regard (${v} sommets)`);
+  for (const m of L) m.traverse((o) => { if (o.isMesh) assert(o.geometry.attributes.position.count > 0 && o.material, o.name); }); assert(G.buildHumanModel.cacheSize() <= 97, 'cache borné');
+  const { SOUND_MEM: C, soundStore } = M.audio_mem, B = soundStore(), buf = (bytes) => ({ duration: 1, length: bytes / 4, numberOfChannels: 1 }), run = (t) => { let k = 0; for (let i = 0; i < t * 4; i++) k += B.step(0.25); return k; };
+  B.set('mus', buf(25e6)); B.set('absent', null); B.set('vient', Promise.resolve(null)); for (let i = 0; i < 60; i++) B.set('s' + i, buf(1e6)); assert(B.bytes() === 85e6 && run(C.idle - 2) === 0, 'tout frais : rien ne part');
+  for (let i = 0; i < 16; i++) { B.get('s0'); B.get('mus'); run(2); } assert(B.get('s0') && B.get('mus') && B.bytes() <= C.cap + 25e6 && B.has('s59') && !B.has('s1') && B.has('absent') && B.has('vient'), 'sous le plafond, les plus anciens d\'abord, ce qui sert reste : ' + B.bytes() / 1e6);
+  run(C.longIdle + 4); assert(!B.has('mus') && B.bytes() <= C.cap, 'une musique qui s\'est tue est rendue'); assert(/buf: soundStore\(\)/.test(await src('audio')) && /A\.buf\.step\(/.test(await src('audio')), 'branché');
+  const MC = await import(SRC + 'music_combat.js'), sm = await src('music_combat'), st = sm.slice(sm.indexOf('export function startCombatMusic'), sm.indexOf('export function stopCombatMusic')); assert(MC.MUS && !/tier - 1|tier \+ 1|want\(A/.test(st), 'les morceaux voisins ne sont plus chargés d\'avance (25 Mo chacun)');
+});
+await test('Sauvegarde en cours de partie : toutes les deux minutes au calme, quatre au plus tard, jamais en combat ni pendant la création, et quand l\'image est perdue', async () => {
+  const { AUTOSAVE: C, stepAutosave } = M.autosave, app = { state: { combat: null } }, p = { gridX: 0, gridY: 0 }; let n = 0, t = 0, walk = 0; const save = () => { n++; stepAutosave.done(app); }, run = (secs) => { const n0 = n; for (let k = 0; k < secs * 10; k++) { t += 0.1; if (walk && k % 4 === 0) p.gridX++; stepAutosave(app, 0.1, p, save); } return n - n0; };
+  assert(run(C.every - 2) === 0 && run(4) === 1 && run(C.every - 5) === 0 && run(6) === 1, 'à l\'arrêt : toutes les deux minutes'); walk = 1; assert(run(C.most - 4) === 0 && run(6) === 1, 'en marche : on attend une halte, quatre minutes au plus');
+  run(C.every + 5); walk = 0; assert(run(2) === 1, 'dès qu\'il s\'arrête'); app.state.combat = {}; assert(run(C.most + 60) === 0, 'jamais en combat'); app.state.combat = null; assert(run(2) === 1, 'juste après'); app.creating = {}; assert(run(C.most + 60) === 0, 'jamais pendant la création'); app.creating = null; app.dead = 1; assert(run(10) === 0, 'ni devant la succession');
+  const [mn, r3] = await Promise.all(['main', 'render3d'].map(src)); assert(/stepAutosave\(app, dt, p, keep\)/.test(mn) && /stepAutosave\.done\(appState\)/.test(mn) && /onLost = \(\) => keep\(app\.state\)/.test(mn) && /ctx\.lost = true; if \(ctx\.onLost\) ctx\.onLost\(\)/.test(r3), 'branché, et l\'image perdue écrit la partie');
 });
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

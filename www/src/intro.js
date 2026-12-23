@@ -1,7 +1,7 @@
 // www/src/intro.js — Création dans le monde vivant, côté jeu. Le monde tourne déjà (les gens vaquent, le jour se lève) ; la caméra
 // serre le héros et tourne lentement autour de lui, décalée pour laisser le volet de création à droite. Tant que le volet est
 // ouvert : le héros ne bouge pas, ses besoins sont figés, rien n'est sauvegardé (main.js). Un danger qui approche referme le volet.
-import { getNpc, setNpc } from './state.js';
+import { getNpc, setNpc } from './state.js'; import { freeBody } from './body_reap.js';
 import { dressHero } from './hero_start.js';
 import { setZoomTier } from './gfx_camera.js';
 import { closeEyes } from './wake_view.js';
@@ -31,7 +31,7 @@ export function introRestyle(app, hero, rebuild) {
   const s = app.state, ctx = app.ctx; dressHero(s, hero);
   const id = getNpc(s, s.playerIdx, N).entityId, old = ctx && ctx.entityMeshes.get(id);
   if (!old) return null;
-  ctx.scene.remove(old); ctx.entityMeshes.delete(id); rebuild(app);
+  ctx.scene.remove(old); freeBody(old); ctx.entityMeshes.delete(id); rebuild(app); // chaque essai de la création rend le corps d'avant (body_reap.js)
   const m = ctx.entityMeshes.get(id); if (m) { m.position.copy(old.position); m.rotation.y = old.rotation.y; }
   return m;
 }

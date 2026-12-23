@@ -7,7 +7,7 @@ import { ANIM_HOOKS } from './anim_blend.js';
 import { postPose, loopPhase } from './human_pose.js';
 import { createFlow, flowPlay, flowStep, flowDrop } from './anim_flow.js';
 import { ageScale, mountInfant, shrinkProcedural } from './rig_child.js';
-import { fuseBody } from './rig_fuse.js';
+import { fuseBody } from './rig_fuse.js'; import { unfitRig } from './gfx_layers.js';
 
 const LIMBS = ['ArmL', 'ArmR', 'LegL', 'LegR'], LIMB_BONE = { ArmL: 'UpperArm_L', ArmR: 'UpperArm_R', LegL: 'UpperLeg_L', LegR: 'UpperLeg_R' };
 const LOOP = /^(guard|prone|sleep_curled|flee_cower|hold_lantern|forge_hammer|sit_tavern|sit_ground|carry_wounded|work_homemaker|crouch|talk)$/;
@@ -90,7 +90,7 @@ function update(dt, mesh) {
 function loadLod(mesh, R, k) {
   R.loading = true;
   buildRiggedHuman(mesh.userData.look, k).then((root) => {
-    R.loading = false; if (!root) { R.far = -1e9; return; } // LOD1 absent : on garde le LOD0
+    R.loading = false; if (root && mesh.userData.gone) { unfitRig(root); return; } if (!root) { R.far = -1e9; return; } // LOD1 absent : on garde le LOD0
     root.visible = false; R.holder.add(root); R.lods[k] = makeLod(root, R.clips); refreshParts(mesh);
   });
 }
@@ -105,11 +105,11 @@ export function upgradeHuman(mesh) { // Promise<boolean> : .glb à la place du p
   u.look.age = u.age ?? 3; shrinkProcedural(mesh);
   if (u.look.age === 0) return buildRiggedHuman.infant(u.look).then((m) => { if (!m) return false; mountInfant(mesh, m); refreshParts(mesh); return true; });
   return Promise.all([buildRiggedHuman(u.look, 0), humanClips(u.look)]).then(([root, clips]) => {
-    const body = mesh.getObjectByName('Body'); if (!root || !body || u.rig) return false;
+    const body = mesh.getObjectByName('Body'); if (!root || !body || u.rig || u.gone) { if (root) unfitRig(root); return false; } // retiré du monde pendant le montage (body_reap.js)
     const holder = new THREE.Group(); holder.name = 'RigHolder'; holder.scale.setScalar((u.look.height || 1) * ageScale(u.look)); holder.add(root); mesh.add(holder);
     const L0 = makeLod(root, clips);
     body.traverse((o) => { if (/^(Socket_|Mesh_|Pivot_)/.test(o.name)) { if (L0.sock[o.name]) while (o.children.length) { const c = o.children[0]; if (c.name === 'Tool') o.remove(c); else L0.sock[o.name].add(c); } o.name = 'Proc' + o.name; } });
-    body.visible = false;
+    body.visible = false; body.clear(); // le corps simple ne sert plus : rendu
     for (const n of ['Socket_HandR', 'Socket_HandL']) for (const c of L0.sock[n] ? L0.sock[n].children : []) c.rotation.set(0, 0, 0); // main riggée : lame dans l'axe de l'os
     const F = createFlow(root, clips, loopPhase(u)), R = { lods: [L0, null], cur: 0, far: 0, holder, clips, flow: F, lo: 'idle', fu: null, strideK: 1, busy: 0, ph0: F.ph0, capeA: 0.05, capeT: 0, has: F.has, update, play };
     F.onEvent = (name, e, m) => { if (ANIM_HOOKS.clipEvent) ANIM_HOOKS.clipEvent(name, e, m); };

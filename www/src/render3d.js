@@ -86,7 +86,7 @@ export function setQualityTier(ctx, tier) {
 export function setPostFxHook(ctx, fn) { ctx.postFx = typeof fn === 'function' ? fn : null; }
 
 export function bindContextRecovery(ctx, onRestore) {
-  ctx.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctx.lost = true; }, false);
+  ctx.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctx.lost = true; if (ctx.onLost) ctx.onLost(); }, false); // souvent le dernier signe avant un arrêt : la partie est écrite
   ctx.canvas.addEventListener('webglcontextrestored', () => {
     ctx.lost = false; ctx.needsResync = true;
     if (onRestore) onRestore(ctx);
@@ -138,7 +138,7 @@ export function renderFrame(ctx, snap, dt, s = null) {
   ctx.time += dt; ctx.frame = (ctx.frame | 0) + 1;
   let cs = 0, xr = 0, xb = 0;
   const fx = ctx.cam ? ctx.cam.focusX : ctx.focus.x, fz = ctx.cam ? ctx.cam.focusZ : ctx.focus.z;
-  const cull = (26 + 24 / ((ctx.cam && ctx.cam.zoomV) || 1.1)) * (ctx.tier === 0 ? 0.8 : 1), cull2 = cull * cull, far2 = cull2 * 1.45; // ~48 m en vue standard ; au-delà de ~58 m : au repos
+  const cull = (26 + 24 / ((ctx.cam && ctx.cam.zoomV) || 1.1)) * (ctx.tier === 0 ? 0.8 : 1), cull2 = cull * cull, far2 = cull2 * 1.45; ctx.cull2 = cull2; // ~48 m en vue standard ; au-delà de ~58 m : au repos
   if (snap) {
     let sepN = 0;
     for (let i = 0; i < snap.count; i++) {
