@@ -10,6 +10,7 @@ import { townNear, TOWNS } from './habitat.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M + 8, GONE = FL.ALIVE | FL.DEAD | FL.CARCASS | FL.PLAYER;
 const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, -2], [2, -2], [-2, 2], [3, 0], [0, 3], [-3, 0], [0, -3]];
+const SPARE = { prey: 1, raid: 1, farmer: 1, hunter: 1 }; // une bête légendaire ne tombe pas au hasard d'un piège ou d'une meute : il faut une chasse (lgd_hunt.js) ou le héros
 export const blank = () => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 
 // (x, y) est-il sous les yeux du héros (bulle de simulation fine + marge) ?
@@ -31,7 +32,7 @@ export function relead(s, ids) {
 // corps (carcasse pour une bête : les charognards et le héros la trouveront). L'événement porte late (pas d'animation de chute),
 // off (hors de vue) et g (le groupe qui a tué), jamais by : personne ne gagne d'expérience pour une mort qu'il n'a pas causée.
 export function slay(s, i, cause, gid = -1, eaten = true) {
-  const n = getNpc(s, i, N), f = n.bitFlags, e = s.ext[i]; if (!(f & FL.ALIVE) || f & FL.PLAYER) return false;
+  const n = getNpc(s, i, N), f = n.bitFlags, e = s.ext[i]; if (!(f & FL.ALIVE) || f & FL.PLAYER || (e && e.lgd && SPARE[cause])) return false;
   const grp = e && e.grp, k = e && e.kind;
   if (eaten && f & FL.BEAST) { setNpc(s, i, { hp: 0, stateTimer: 0, gridX: 0, gridY: 0, bitFlags: f & ~(GONE | FL.COMBAT | FL.FLEE | FL.ASLEEP | FL.HOSTILE) }); s.ext[i] = blank(); if (k) s.ext[i].kind = k; }
   else setNpc(s, i, { hp: 0, stateTimer: 0, actionAnim: 4, bitFlags: (f & ~(FL.ALIVE | FL.COMBAT | FL.FLEE | FL.ASLEEP)) | FL.DEAD | (f & FL.BEAST ? FL.CARCASS : 0) });

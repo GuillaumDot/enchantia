@@ -108,7 +108,7 @@ export function rollOf(s) {
   const R = { h, n: s.npcCount, role: {}, kind: {} }, put = (o, k, j) => (o[k] || (o[k] = [])).push(j);
   for (let j = 0; j < s.npcCount; j++) {
     const n = getNpc(s, j, N), f = n.bitFlags, e = s.ext[j]; if (!(f & FL.ALIVE) || f & FL.PLAYER) continue;
-    if (f & FL.BEAST) { if (!(e && (e.follow || e.tamed || e.farm !== undefined || e.boss))) put(R.kind, beastKind(n, e), j); continue; }
+    if (f & FL.BEAST) { if (!(e && (e.follow || e.tamed || e.farm !== undefined || e.boss || e.lgd))) put(R.kind, beastKind(n, e), j); continue; }
     if (f & FL.HOSTILE) { put(R.kind, 'bandit', j); continue; }
     if (e && !e.follow) put(R.role, npcRole(n, e), j);
   }

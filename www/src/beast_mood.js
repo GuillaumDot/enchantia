@@ -5,6 +5,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { bloodScent } from './wounds.js';
 import { faunaOf, tameKind, nightOut } from './fauna.js';
+import { LGD, lgdSheet } from './lgd_data.js';
 
 const FL = MATH_CAPS.FLAGS, O = {}, Q = {};
 export const TEMPER = Object.freeze({ FEAR: 0, WARY: 1, ANGRY: 2 });
@@ -34,6 +35,7 @@ function cubNear(s, g, p) { // un petit du groupe g à portée du joueur : la m�
 export function beastTemper(s, i, n) {
   const e = s.ext[i] || {}, v = n.beastVar & 3;
   if (e.boss) return 2;
+  if (e.lgd && s.playerIdx >= 0 && lgdSheet(n, e).war) return cheb(n, getNpc(s, s.playerIdx, Q)) <= LGD.anger ? 2 : 1; // la légende laisse venir, puis charge
   if (beastTemper.heart) { const h = beastTemper.heart(s, i, n, e); if (h >= 0) return h; } // terrifiée : elle fuit ; attachée au héros : elle ne l'attaque pas (beast_heart.js)
   if (v === 3) return 0; // cerfs et bétail : jamais une menace
   if (e.grp === undefined || s.playerIdx < 0) return 2;

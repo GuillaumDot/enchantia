@@ -28,7 +28,7 @@ const fighter = (n, e) => !!(n.bitFlags & FL.HOSTILE) || !!ARMED[((e && e.cls) ?
 // seen = part du savoir-faire perçue par un observateur (0 = l'allure seule, 1 = tout).
 function worth(s, i, n, seen) {
   const e = s.ext[i] || {};
-  if (n.bitFlags & FL.BEAST) return ((faunaOf(e) ? faunaOf(e).wit.worth : e.kind ? 6 : SPECIES[n.beastVar & 3]) + (n.level | 0) * 1.5) * (e.boss ? 2 : 1) * ((n.stage | 0) ? 1 : 0.35);
+  if (n.bitFlags & FL.BEAST) return ((faunaOf(e) ? faunaOf(e).wit.worth : e.kind ? 6 : SPECIES[n.beastVar & 3]) + (n.level | 0) * 1.5) * (e.boss ? 2 : e.lgd ? 1.7 : 1) * ((n.stage | 0) ? 1 : 0.35);
   const g = e.gear || {}, w = WEAPON_MATRIX[g.weapon] || WEAPON_MATRIX.fists, a = ARMOR_MATRIX[g.armor], age = n.ageLife & 7;
   const look = 4 + w.dmg / 3 + (a ? a.dt * 0.6 + a.dr * 10 : 0) + ((n.bodyFitness | 0) - 100) / 20, force = ask('forceOf', s, i);
   const v = Math.max(1, look) + (Math.max(discLevel(s, i, D.MELEE), discLevel(s, i, D.TIR)) / 4 + (n.level | 0)) * (0.4 + 0.6 * seen) + (force ? (force - 40) / 10 : 0);
@@ -68,7 +68,7 @@ export function bandOf(s, i, ex = -1) {
 // Cran de i : espèce et humeur (bête), métier et tempérament, moral (humain).
 export function nerveOf(s, i) {
   const n = getNpc(s, i, N), e = s.ext[i] || {};
-  if (n.bitFlags & FL.BEAST) return (beastTemper(s, i, n) === 2 ? 1 : 0.7) + (e.boss ? 0.5 : 0);
+  if (n.bitFlags & FL.BEAST) return (beastTemper(s, i, n) === 2 ? 1 : 0.7) + (e.boss || e.lgd ? 0.5 : 0);
   const v = (n.bitFlags & FL.HOSTILE ? 1 : fighter(n, e) ? 1.15 : 0.6) + (NERVE[traitsOf(s, i).temper.k] || 0) + ((n.moral | 0) - 128) / 320;
   return Math.max(0.2, v);
 }

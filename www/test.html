@@ -1291,6 +1291,13 @@ CORE.push('fauna_niche'); ALL.push('fauna_niche');
 Object.assign(EXPORTS, {
   fauna_niche: 'nestSites nestNiches heart' });
 // <<< bestiaire
+// >>> légendes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('lgd_data', 'lgd_life', 'lgd_fight'); ALL.push('lgd_data', 'lgd_life', 'lgd_fight');
+Object.assign(EXPORTS, {
+  lgd_data: 'LGD LEGENDS LGD_KINDS lgdSheet lgdDe lgdCap lgdTrophy lgdVenom lgdName lgdInfo',
+  lgd_life: 'SIGN legendsOf legendRec legendDen legendGroup mark crown roam fallen stepLegends lgdTap',
+  lgd_fight: 'LGDF rally lgdBlow lgdYield installLgdFight' });
+// <<< légendes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -10431,6 +10438,54 @@ await test('Fouiller une roche : aucune entrée de grotte ne surgit, le lieu nom
   const raw = []; for (const m of ALL) { const t = await src(m); if (/cave_entrance/.test(t) && /\.pins\b/.test(t)) raw.push(m); }
   assert(!raw.length, 'entrée de grotte posée d\'après les repères : ' + raw.join(', '));
 });
+await test('Légendes : un vieux meneur du pays, une bête par espèce, six au plus ; des signes qui renvoient à des faits, un gîte que personne ne dit', async () => {
+  const C = await import(SRC + 'sim_core.js'), LL = M.lgd_life, LD = M.lgd_data, Z = M.causes, CT = M.cause_tick || await import(SRC + 'cause_tick.js'), INV = await import(SRC + 'inventory.js');
+  const mk = (seed) => { const s = createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); M.grid.getCell.sparse(s.grid, true); setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 }); return s; };
+  const s = mk(7), seen = [], where = {}; let rise = 0;
+  const day = () => { s.day++; for (let h = 0; h < 24; h += 6) { s.minute = h * 60; CT.stepCauses(s, h ? 1 : 2); const ev = s.events.splice(0); LL.lgdTap(s, ev); for (const e of ev) if (e.t === 'lgd') { seen.push(e); if (e.k === 'rise') rise++; } } };
+  assert(!LL.legendsOf(s).length, 'aucune au premier jour'); while (s.day < 22) { day(); const L = LL.legendsOf(s); assert(L.length <= LD.LGD.max && new Set(L.map((q) => q.k)).size === L.length, 'une par espèce, six au plus'); for (const q of L) (where[q.k] || (where[q.k] = new Set())).add(LL.legendDen(s, q).join()); }
+  const L = LL.legendsOf(s); assert(L.length >= 5 && rise === L.length && ['wolf', 'boar'].every((k) => L.some((q) => q.k === k)), 'elles sont là : ' + L.map((q) => q.k).join(' '));
+  for (const q of L) {
+    const n = getNpc(s, q.i), e = s.ext[q.i], T = LD.LEGENDS[q.k], c = LL.legendDen(s, q), tn = M.habitat.townNear(c[0], c[1], null);
+    assert(e.lgd && n.stage === 2 && n.hp >= 260 && n.hp <= 520 && n.level >= 7 && n.bitFlags & FL.ALIVE && s.w.cz.g[e.grp], 'un être du registre, plus fort que les siens : ' + q.k);
+    assert(tn.d >= 12 && tn.d <= 140 && q.g.length >= 1 && q.g.length <= LD.LGD.ring && q.g.every((r) => r[2] <= s.day * 24 + 23 && r[3] >= 0 && r[3] <= 4), 'à l\'écart, des signes datés : ' + JSON.stringify(q.g));
+    assert(!Z.causesOf(s).some((c2) => c2.id === e.grp) && !Z.causesOf.near(s, c[0], c[1], 200).some((c2) => c2.id === e.grp) && LL.legendGroup(s, e.grp), 'le registre lu par les passants, les cartes et le Livre tait son gîte');
+    assert(!(M.mind_will.rollOf(s).kind[q.k] || []).includes(q.i), 'aucune chasse ordinaire ne la prend pour proie');
+    assert(T.fr && T.tr[1] > 0 && LD.lgdInfo(LD.lgdTrophy(q.k)).label === T.tr[0] && INV.itemInfo('lgd_' + q.k).price > 0 && M.origin.known('lgd_' + q.k), 'sa fiche et sa dépouille');
+  }
+  assert(['wolf', 'boar', 'stag'].filter((k) => where[k] && where[k].size >= 2).length >= 2, 'elles changent de gîte : ' + Object.entries(where).map(([k, w]) => k + ' ' + w.size).join(', '));
+  assert(seen.filter((e) => e.k === 'sign').every((e) => e.code >= 0 && e.code <= 4), 'signes connus');
+  const s2 = mk(7); while (s2.day < 3) { s2.day++; s2.minute = 0; CT.stepCauses(s2, 2); } const s3 = mk(7); while (s3.day < 3) { s3.day++; s3.minute = 0; CT.stepCauses(s3, 2); }
+  assert(JSON.stringify(s2.w.lgd) === JSON.stringify(s3.w.lgd), 'même graine, mêmes légendes');
+  // ni meute ni fermier ne la prennent ; sa mort libère le trône après le deuil, et le héros n'en sait rien
+  const W = L.find((q) => q.k === 'wolf'), wi = W.i; assert(!M.cause_acts.slay(s, wi, 'farmer') && getNpc(s, wi).hp > 0, 'un piège de fermier ne suffit pas');
+  const c0 = LL.legendDen(s, W), n0 = W.n, b0 = W.b, vic = spawn(s, { faction: 1, gridX: c0[0] + 21, gridY: c0[1] + 21 }); s.events.length = 0; LL.lgdTap(s, [{ t: 'death', idx: vic, by: wi }]); assert(W.n === n0 + 1 && W.g[W.g.length - 1][3] === LL.SIGN.man, 'un homme tué laisse un signe : ' + JSON.stringify(W));
+  const g = s.ext[wi].grp; LL.lgdTap(s, [{ t: 'cause', k: 'raid', g, x: c0[0] - 21, y: c0[1] + 5 }]); assert(W.b === b0 + 1 && W.g[W.g.length - 1][3] === LL.SIGN.raid, 'une rapine aussi');
+  assert(M.cause_acts.slay(s, wi, 'lgd', -1, false), 'une chasse la tue'); LL.lgdTap(s, s.events.splice(0));
+  assert(!LL.legendRec(s, wi) && s.w.lgd.D.wolf === s.day && s.w.lgd.K.length === 1 && s.w.lgd.K[0].k === 'wolf', 'elle n\'est plus : ' + JSON.stringify(s.w.lgd.K));
+  const d0 = s.day; while (s.day < d0 + 12) { day(); assert(!LL.legendsOf(s).some((q) => q.k === 'wolf'), 'le deuil'); }
+  assert(JSON.stringify(s.w.lgd).length < 1800, 'poids : ' + JSON.stringify(s.w.lgd).length);
+});
+
+await test('Légendes : au combat elle ne rompt pas, repousse, appelle les siens ; le cerf blanc fuit ; une dépouille, une seule ; seul l\'étalon se dompte', async () => {
+  const C = await import(SRC + 'sim_core.js'), LF = M.lgd_fight, LD = M.lgd_data, LL = M.lgd_life, BM = await import(SRC + 'beast_mood.js'), CB = await import(SRC + 'combat_body.js'), R = await import(SRC + 'relations.js'), FA = await import(SRC + 'fight_ai.js'), TM = M.taming || await import(SRC + 'taming.js');
+  LF.installLgdFight(); const s = createWorldState(7), me = spawn(s, { faction: 0, gridX: 20, gridY: 20, hp: 120, maxHp: 120, bitFlags: FL.PLAYER }); s.playerIdx = me; s.blocked = () => false; s.ext[me] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const beast = (kind, v, x, y, o = {}) => { const i = spawn(s, { faction: 3, bitFlags: FL.BEAST, beastVar: v, stage: o.stage ?? 1, hp: o.hp || 80, maxHp: o.hp || 80, level: 6, gridX: x, gridY: y }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, den: [x, y], home: [x, y], ...(kind ? { kind } : {}), ...o.ext }; return i; };
+  const boar = beast('', 1, 22, 20, { stage: 2, hp: 300, ext: { grp: 1, lead: -1 } }), dull = CB.armOf(s, boar).dmg, r0 = M.body_col.entityBodyR(s, boar);
+  s.ext[boar].lgd = 1; assert(CB.armOf(s, boar).dmg > dull * 1.2 && M.body_col.entityBodyR(s, boar) > r0 * 1.15, `plus fort, plus grand : ${dull} → ${CB.armOf(s, boar).dmg}`);
+  const HE = await import(SRC + 'herd.js'); assert(HE.beastName(getNpc(s, boar), s.ext[boar]) === 'Sanglier hors d\'âge' && HE.isBoss(s, boar), 'inconnue du héros'); s.ext[boar].lgd = 2; assert(HE.beastName(getNpc(s, boar), s.ext[boar]) === 'Le Roi des Sangliers', 'connue');
+  assert(BM.beastTemper(s, boar, getNpc(s, boar)) === 2 && R.joins(s, boar) === 1 && !TM.tameInfo(s, boar), 'elle attaque, elle se bat, elle ne se dompte pas');
+  setNpc(s, boar, { hp: 20 }); s.combat = { n: 2, slots: [me, boar], ap: [10, 10], round: 3, turn: 0 }; assert(FA.fightPlan(s, boar) === null, 'à bout de vie elle ne rompt pas');
+  setNpc(s, me, { gridX: 21, gridY: 20 }); const ev = {}; LF.lgdBlow(s, boar, me, ev); assert(ev.back === 2 && getNpc(s, me).gridX === 19, 'son coup repousse de deux pas : ' + getNpc(s, me).gridX);
+  const wolf = beast('', 0, 30, 30, { stage: 2, ext: { grp: 2, lead: -1, lgd: 1 } }), kin = [beast('', 0, 33, 30, { ext: { grp: 2, lead: wolf } }), beast('', 0, 30, 36, { ext: { grp: 2, lead: wolf } }), beast('', 0, 90, 90, { ext: { grp: 2, lead: wolf } })];
+  s.combat = { n: 2, slots: [me, wolf, -1, -1, -1, -1], ap: [10, 10, 0, 0, 0, 0], round: 3, turn: 0 }; assert(LF.rally(s, wolf) === 2 && s.combat.slots.includes(kin[0]) && !s.combat.slots.includes(kin[2]), 'les siens accourent, pas celui qui est au loin'); s.combat = null;
+  const stag = beast('', 3, 24, 24, { stage: 2, ext: { grp: 3, lead: -1, lgd: 1 } }); s.combat = { n: 2, slots: [me, stag], ap: [10, 10], round: 1, turn: 0 }; const pl = FA.fightPlan(s, stag); assert(BM.beastTemper(s, stag, getNpc(s, stag)) === 0 && pl && pl.run > 0, 'le Grand Dix-Cors fuit'); s.combat = null;
+  const horse = beast('tarpan', 3, 26, 26, { stage: 2, ext: { grp: 4, lead: -1, lgd: 1 } }); assert(TM.tameInfo(s, horse), 'l\'étalon peut trouver un maître');
+  assert(M.fauna.venomOf({ kind: 'ghoul', lgd: 1 }) === LD.LEGENDS.ghoul.venom && !M.fauna.venomOf({ kind: 'ghoul' }), 'le venin de la Mère des fosses');
+  setNpc(s, boar, { hp: 0, bitFlags: FL.BEAST | FL.DEAD | FL.CARCASS }); const e = s.ext[me], d = getNpc(s, boar), loot = {}; assert(LF.lgdYield(s, me, d, loot, e) === 1 && loot.lgd_boar === 1 && e.inv.lgd_boar === 1 && !LF.lgdYield(s, me, d, loot, e), 'une dépouille, une seule');
+  assert(LL.legendRec(s, boar) === null, 'bête d\'essai, hors du registre');
+});
+
 await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs, goules des morts ; chacun sa raison, sa proie, sa saison, sa quête', async () => {
   const C = await import(SRC + 'sim_core.js'), Z = M.causes, A = M.cause_acts, FA = M.fauna, FS = M.fauna_seed, FH = M.fauna_life, FF = M.fauna_fate, FG = M.fauna_ghoul, FN = M.fauna_need, BM = await import(SRC + 'beast_mood.js');
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);

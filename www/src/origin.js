@@ -14,6 +14,7 @@ import { ALLOYS } from './forge_work.js';
 import { prepOf } from './alchemy.js';
 import { getNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
+import { LGD_KINDS, lgdTrophy } from './lgd_data.js';
 import { placeName } from './repute.js';
 import { itemName } from './interact_env.js';
 import { nameOf } from './interact_npc.js';
@@ -26,7 +27,7 @@ export const SOURCE_FR = Object.freeze({ wood: 'coupé en forêt', rock: 'tiré 
 const RAW = {}, raw = (src, keys) => { for (const k of keys.split(' ')) RAW[k] = src; };
 raw('wood', 'log resin'); raw('rock', 'stone'); raw('vein', 'ore_iron ore_coal ore_copper ore_silver ore_gold ore_starsteel');
 raw('field', CROPS.map((c) => c.key).join(' ') + ' grape fodder'); raw('pick', 'herb berries mushroom reed honey sage nightshade yarrow mandrake moss ember_root saffron wolfsbane');
-raw('hunt', 'meat pelt hide tusk fat antler scale heart bones fang gall feather sinew'); raw('herd', 'wool milk egg'); raw('fish', 'fish'); raw('water', 'water'); raw('shore', 'salt');
+raw('hunt', 'meat pelt hide tusk fat antler scale heart bones fang gall feather sinew ' + LGD_KINDS.map(lgdTrophy).join(' ')); raw('herd', 'wool milk egg'); raw('fish', 'fish'); raw('water', 'water'); raw('shore', 'salt');
 raw('old', 'relic'); raw('mint', 'copper'); raw('time', 'rot'); raw('dead', 'twig branch'); // bois mort (deadwood.js)
 // Ouvrages que ni l'Atelier ni la forge ne listaient : la recette dit enfin de quoi ils sont faits.
 const X = (inp, bench) => ({ inp, bench });

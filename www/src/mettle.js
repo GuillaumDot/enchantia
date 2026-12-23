@@ -39,7 +39,7 @@ mettleOf.calm = (s, i) => { const c = s._mtl && s._mtl.get(i); return c && c.st 
 function read(s, i, role, look = true) {
   const n = getNpc(s, i, N), e = s.ext[i] || {}, f = n.bitFlags, age = n.ageLife & 7, beast = !!(f & FL.BEAST), T = beast ? '' : traitsOf(s, i).temper.k;
   if (!(f & FL.ALIVE)) return { fear: 0, pride: 0, grit: 0, love: 0, of: -1, k: '', danger: -1 };
-  let grit = ((beast ? 0.85 + (e.boss ? 0.5 : 0) : nerveOf(s, i)) - 0.3) / 1.3 + // la bête : pas nerveOf (il lit beastTemper, qui lit ce cœur-ci)
+  let grit = ((beast ? 0.85 + (e.boss || e.lgd ? 0.5 : 0) : nerveOf(s, i)) - 0.3) / 1.3 + // la bête : pas nerveOf (il lit beastTemper, qui lit ce cœur-ci)
     Math.min(0.15, (n.level | 0) / 80) + (beast ? 0 : Math.min(0.1, bits(pastScars(n, e) | 0) * 0.03));
   if (age < 3) grit -= 0.15; else if (age >= 4) grit -= 0.08;
   grit = cl(grit);

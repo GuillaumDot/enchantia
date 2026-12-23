@@ -28,6 +28,7 @@ import { stepBandRanks } from './band_rank.js';
 import { stepBandViews } from './band_view.js';
 import { stepNpcTame } from './npc_tame.js';
 import { stepHomesDay } from './wild_home.js';
+import { stepLegends, lgdTap } from './lgd_life.js';
 
 const MEAT = 2; // index de la viande dans les stocks d'un bourg (economy.GOODS)
 const ORIGINS = ['ruin', 'hunger', 'banned'];
@@ -67,6 +68,7 @@ function adopt(s, C) { // bêtes et brigands d'une partie v22.3 à v22.5 : une p
 // Ouvre le registre (une fois par partie, après le peuplement et installWorld). Sans effet s'il est déjà ouvert.
 export function installCauses(s) {
   if (!(s.taps || (s.taps = [])).includes(ghoulTap)) s.taps.push(ghoulTap); // chaque mort compte pour les goules (fauna_ghoul.js), aussi dans un monde repris
+  if (!s.taps.includes(lgdTap)) s.taps.push(lgdTap); // bêtes légendaires : leurs signes, leur mort (lgd_life.js)
   const W = worldOf(s); if (W.cz) { adopt(s, W.cz); return W.cz; }
   const C = registry(s);
   for (let i = 0; i < s.npcCount; i++) { // gens des lieux-dits (repaires, ermitage) : un groupe par lieu
@@ -113,7 +115,7 @@ export function stepCauses(s, clk) {
   const I = groupsOf(s, true); let done = 0;
   for (let n = Math.min(36, h - C.h); n > 0; n--, done++) { stepFoodChain(s, I, C.g, hour); stepFaunaHour(s, I, C.g, hour); stepOutlawsHour(s, I, C.g, hour); stepRetreatsHour(s, I, C.g, hour); }
   C.h = h;
-  if (C.d !== s.day) { stepWildFate(s, I, C.g); stepHomesDay(s, I, C.g); stepFaunaDay(s, I, C.g); stepOutlawsDay(s, I, C.g); stepBandRanks(s, I, C.g); stepBandViews(s, I, C.g); stepNpcTame(s, I, C.g); stepRetreatsDay(s, I, C.g); wildReturn(s, I, C.g); pasture(s, I, C); C.d = s.day; s.czi = null; } // une espèce éteinte revient de loin (wild_return.js) ; chef, lieutenant, essaimage des bandes (band_rank.js) ; qui les rejoint, les ravitaille, les dénonce, les trahit (band_view.js) ; chasseurs, éclaireurs, chefs de bande, enfants prennent un petit (npc_tame.js)
+  if (C.d !== s.day) { stepWildFate(s, I, C.g); stepHomesDay(s, I, C.g); stepFaunaDay(s, I, C.g); stepOutlawsDay(s, I, C.g); stepBandRanks(s, I, C.g); stepBandViews(s, I, C.g); stepNpcTame(s, I, C.g); stepRetreatsDay(s, I, C.g); wildReturn(s, I, C.g); stepLegends(s, I, C.g); pasture(s, I, C); C.d = s.day; s.czi = null; } // une espèce éteinte revient de loin (wild_return.js) ; chef, lieutenant, essaimage des bandes (band_rank.js) ; qui les rejoint, les ravitaille, les dénonce, les trahit (band_view.js) ; chasseurs, éclaireurs, chefs de bande, enfants prennent un petit (npc_tame.js)
   crisisLog(s, C);
   return done;
 }

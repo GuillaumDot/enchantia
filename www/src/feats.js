@@ -34,7 +34,7 @@ export function featKill(s, k, v, info) {
     return;
   }
   if (t.level > a.level && !(t.bitFlags & FL.DUMMY)) feat(s, k, D.MELEE, 0);
-  if (t.bitFlags & FL.BEAST && (e.boss || ((t.beastVar & 3) === 2 && !e.kind && (t.stage | 0) >= 1))) feat(s, k, D.MELEE, 1);
+  if (t.bitFlags & FL.BEAST && (e.boss || e.lgd || ((t.beastVar & 3) === 2 && !e.kind && (t.stage | 0) >= 1))) feat(s, k, D.MELEE, 1);
 }
 
 // i vient de forger it (objet de s.items).

@@ -30,7 +30,7 @@ const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - 
 export function stanceOf(s, i, t) {
   if (i === s.playerIdx || inParty(s, i) || t < 0) return 'serious';
   const n = getNpc(s, i, N), e = s.ext[i] || {}, r = judge(s, i, t);
-  if (n.bitFlags & FL.BEAST) return !tameKind(e) && !e.boss && r.odds >= RESTRAIN.beast && (n.hunger | 0) <= 200 && (isPredator(n, e) || (n.beastVar & 3) === 1) ? 'bluff' : 'serious'; // repue : elle gronde et charge pour rire ; affamée, elle mange
+  if (n.bitFlags & FL.BEAST) return !tameKind(e) && !e.boss && !e.lgd && r.odds >= RESTRAIN.beast && (n.hunger | 0) <= 200 && (isPredator(n, e) || (n.beastVar & 3) === 1) ? 'bluff' : 'serious'; // repue : elle gronde et charge pour rire ; affamée, elle mange
   if (r.odds < RESTRAIN.weak || mightOf(s, i) / Math.max(0.5, seemOf(s, t, 1)) < RESTRAIN.alone || (t === s.playerIdx && isFeud(s, i) && opinionOf(s, i) <= TONE.fear)) return 'serious'; // à sa mesure, ou une vieille haine
   const tk = traitsOf(s, i).temper.k, warm = t === s.playerIdx && opinionOf(s, i) >= TONE.warm, duty = sideOf(s, i, n) === SIDE.TOWN;
   if (warm || (duty && !MOCK[tk])) return 'spare'; // un ami, ou un garde qui fait son devoir : on raisonne

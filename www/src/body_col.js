@@ -21,7 +21,7 @@ export const BODY_COL = Object.freeze({
   humanAdult: D.human.r,
   humanAge: Object.freeze([D.infant.r, D.child.r, D.human.r * TEEN, D.human.r]),
   teenK: TEEN,
-  grow: Object.freeze([0.72, 1, 1.25]), up: 1.25, // taille par stade : bêtes qui naissent petites ; toutes les autres naissent adultes et forcissent
+  grow: Object.freeze([0.72, 1, 1.25]), up: 1.25, lgd: 1.2, // taille par stade : bêtes qui naissent petites ; toutes les autres naissent adultes et forcissent
   growers: Object.freeze({ wolf: 1, boar: 1, bear: 1, stag: 1, ...Object.fromEntries(FAUNA_KINDS.map((k) => [k, 1])) }),
   maxStep: 0.18,
   slideK: 0.55
@@ -57,11 +57,11 @@ const beastOf = (k) => D[k] || D.wolf;
 // Rayon du tronc (m) à partir d'un descripteur d'entité { entityId, bitFlags, ageLife, bodyFat, beastVar, stage } et ext.
 export function bodyRadius(n, ext) {
   if (!n) return BODY_COL.humanAdult;
-  if ((n.bitFlags | 0) & FL.BEAST) { const k = (ext && ext.kind) || WILD[(n.beastVar | 0) & 3]; return beastOf(k).r * bodyRadius.stageK(k, n.stage); }
+  if ((n.bitFlags | 0) & FL.BEAST) { const k = (ext && ext.kind) || WILD[(n.beastVar | 0) & 3]; return beastOf(k).r * bodyRadius.stageK(k, n.stage, ext && ext.lgd); }
   return humanR(n.ageLife === undefined ? 3 : Math.min(3, n.ageLife & 7), bodyRadius.sexOf(n.entityId, ext), n.bodyFat === undefined ? 100 : n.bodyFat);
 }
 // Taille d'une bête selon son stade : la même règle pour le modèle dessiné (anim3d.js) et pour la simulation.
-bodyRadius.stageK = (kind, stage) => { const g = Math.min(2, stage | 0); return BODY_COL.growers[kind] ? BODY_COL.grow[g] : BODY_COL.up ** g; };
+bodyRadius.stageK = (kind, stage, lgd) => { const g = Math.min(2, stage | 0); return (BODY_COL.growers[kind] ? BODY_COL.grow[g] : BODY_COL.up ** g) * (lgd ? BODY_COL.lgd : 1); }; // lgd : bête légendaire
 // Sexe (1 = femme) : fixé par le foyer (ext.sex) sinon tiré de l'entityId (npc_look.js, prénoms).
 bodyRadius.sexOf = (id, ext) => { if (ext && ext.sex != null) return ext.sex & 1; let h = ((id | 0) * 374761393 + 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) % 100 < 42 ? 1 : 0; };
 // Le même rayon lu sur le modèle dessiné (mesh.userData), sans Three.
@@ -81,7 +81,7 @@ bodyRadius.shape = (mesh, out) => {
 export function entityBodyR(s, idx) {
   if (!s || !s.dv || idx < 0 || idx >= s.npcCount) return BODY_COL.humanAdult;
   const b = idx * ST, d = s.dv, e = s.ext && s.ext[idx];
-  if (d.getUint32(b + 32, true) & FL.BEAST) { const k = (e && e.kind) || WILD[d.getUint8(b + 27) & 3]; return beastOf(k).r * bodyRadius.stageK(k, d.getUint8(b + 26)); }
+  if (d.getUint32(b + 32, true) & FL.BEAST) { const k = (e && e.kind) || WILD[d.getUint8(b + 27) & 3]; return beastOf(k).r * bodyRadius.stageK(k, d.getUint8(b + 26), e && e.lgd); }
   return humanR(Math.min(3, d.getUint8(b + 63) & 7), bodyRadius.sexOf(d.getUint32(b, true), e), d.getUint8(b + 58));
 }
 // a et b se croisent-ils épaule contre épaule dans un passage de w mètres (une case : 2 m) ?

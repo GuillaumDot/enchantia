@@ -41,6 +41,7 @@ export function groupsOf(s, fresh = false) {
     if (f & FL.BEAST ? (n.stage | 0) >= 1 || tameKind(e) : (n.ageLife & 7) >= 3) g.ad++; // bétail et monstres : adultes ; renardeau, chamois d'un an : petits
     if (g.lead < 0 || (!(e.lead >= 0) && s.ext[g.lead].lead >= 0)) g.lead = i; // le chef : celui qui ne suit personne
     if (f & FL.HOSTILE) g.host = true;
+    if (e.lgd) g.lgd = true; // mené par une bête légendaire : on n'en dit le gîte à personne (causesOf)
     if (p && Math.abs(n.gridX - p.gridX) <= NEAR && Math.abs(n.gridY - p.gridY) <= NEAR) g.near = true;
   }
   for (const g of I.G.values()) {
@@ -153,7 +154,7 @@ export function causesOf(s, kind) {
   const I = groupsOf(s), R = s.w.cz.g, M = s.czm; let out;
   if (M && M.I === I && M.t === s.tick && M.e === s.events.length && M.R === R) out = M.out; // même pas, rien de noté depuis : les fiches déjà écrites (la parole les demande à chaque passant)
   else {
-    out = []; for (const g of I.G.values()) { const r = R[g.id]; if (r) out.push(sheet(s, g, r, I)); }
+    out = []; for (const g of I.G.values()) { const r = R[g.id]; if (r && !g.lgd) out.push(sheet(s, g, r, I)); }
     out.sort((a, b) => b.harm - a.harm || a.id - b.id); s.czm = { I, t: s.tick, e: s.events.length, R, out };
   }
   return kind ? out.filter((c) => c.kind === kind) : out.slice();
@@ -163,7 +164,7 @@ export function causesOf(s, kind) {
 causesOf.near = (s, x, y, r) => {
   if (!causesOn(s)) return [];
   const I = groupsOf(s), R = s.w.cz.g, out = [];
-  for (const g of I.G.values()) if (Math.abs(g.x - x) + Math.abs(g.y - y) <= r && R[g.id]) out.push(sheet(s, g, R[g.id], I));
+  for (const g of I.G.values()) if (Math.abs(g.x - x) + Math.abs(g.y - y) <= r && R[g.id] && !g.lgd) out.push(sheet(s, g, R[g.id], I));
   return out.sort((a, b) => b.harm - a.harm || a.id - b.id);
 };
 // La raison d'être de l'être idx (sa meute, sa bande…), ou null (habitant d'un bourg, bétail, bête apprivoisée).

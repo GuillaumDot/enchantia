@@ -9,6 +9,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { beastTemper } from './beast_mood.js';
 import { tameKind } from './fauna.js';
+import { lgdSheet } from './lgd_data.js';
 import { opener } from './initiative.js'; import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, O = {}, E0 = Object.freeze({});
@@ -46,7 +47,7 @@ export function joins(s, i) {
   const fh = joins.hook ? joins.hook(s, i, n, e) : -1; if (fh >= 0) return fh; // la fidélité : la recrue qui doute se dérobe, l'époux dévoué se bat (fealty_acts.joinsHook)
   if (inParty(s, i)) return 1;
   if (f & FL.BEAST) {
-    if (e.boss || (e.prov | 0) > s.tick) return 1; // le wyrm, ou la bête qu'on vient d'attaquer
+    if (e.boss || (e.lgd && lgdSheet(n, e).war) || (e.prov | 0) > s.tick) return 1; // le wyrm, une bête légendaire, ou la bête qu'on vient d'attaquer
     if (tameKind(e) || (n.beastVar & 3) === 3 || f & (FL.ASLEEP | FL.FLEE) || e.calm > s.tick) return 0; // bétail, cerfs, dormeurs, fuyards, repus
     return e.grp === undefined || !!(s.th && s.th[i]) || beastTemper(s, i, n) === 2 ? 1 : 0; // craintive ou sur ses gardes : elle reste à l'écart
   }

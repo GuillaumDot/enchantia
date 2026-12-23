@@ -83,6 +83,8 @@ export function afterBlow(s, a, t, part, dmg, crit, lethal) {
     if (!to.into) { setNpc(s, t, { gridX: to.x, gridY: to.y }); ev.back = 1; } else stun(s, t, 1); // contre un mur : il s'y cogne
   }
   if (!ev.ko && f >= BLOW.fall && (part === 0 || part >= 4) && s.rng() < f - BLOW.fall + 0.3) { stun(s, t, BODY.fallAp); s.events.push({ t: 'fall', idx: t, tick: s.tick }); ev.fell = 1; }
+  if (afterBlow.more) afterBlow.more(s, a, t, ev); // le coup d'une bête légendaire (lgd_fight.js)
   s.events.push(ev);
   return ev;
 }
+afterBlow.more = null;
