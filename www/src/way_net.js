@@ -70,7 +70,7 @@ export function resetNet() { // les routes de l'île, comme au premier jour : un
   ROADS.length = PATHS.length = NB; BASE.forEach((p, r) => { PATHS[r] = p; }); roadLen.lane.length = NB; LANES.forEach((l, r) => { roadLen.lane[r] = [...l]; });
   for (const k in NODE) { const L = NODE[k].filter((e) => e[0] < NB); NODE[k].length = 0; NODE[k].push(...L); } haltsOf.reset(); return true;
 }
-const walks = (s) => walkPath.join(waysOf(s).filter((q) => q.d !== undefined && q.k !== 'court').map((q) => flat(ptsOf(q))));
+const walks = (s) => walkPath.join([...ROADS.filter((r) => r.way).map((r) => r.cells), ...waysOf(s).filter((q) => q.d !== undefined && q.k !== 'court').map((q) => flat(ptsOf(q)))]); // un axe neuf d'abord, de bourg à bourg : ses deux bouts tiennent au réseau
 export function useNet(s) { // partie neuve ou rechargée (way_life.installWays)
   resetNet(); G.s = s; const net = (s.w && s.w.wy && s.w.wy.net) || [];
   for (const e of net) { const q = wayById(s, e[0]); if (!q) continue; G.on++; if (e[1] >= 0) { const c = shortcut(s, q, e[1]); if (c) setPath(s, e[1], c.path); } else { const l = linkOf(q, [e[2], e[3]]); addLink(s, l || { a: e[2], b: e[3], path: flat(ptsOf(q)) }); } }
@@ -96,7 +96,7 @@ export function enlist(s, q) {
     setPath(s, r, c.path); G.on++; (s.w.wy.net = net).push([q.i, r]); s.events.push({ t: 'way_net', id: q.i, r, k: 'short', x: P[0][0], y: P[0][1], tick: s.tick }); return 'short';
   }
   if (net.filter((e) => e[1] < 0).length >= NETW.links) return ''; const L = linkOf(q); if (!L || !sound(s, L.path)) return '';
-  const r = addLink(s, L); G.on++; (s.w.wy.net = net).push([q.i, -1, L.a, L.b]); s.events.push({ t: 'way_net', id: q.i, r, k: 'link', a: L.a, b: L.b, x: P[0][0], y: P[0][1], tick: s.tick }); return 'link';
+  const r = addLink(s, L); G.on++; (s.w.wy.net = net).push([q.i, -1, L.a, L.b]); walks(s); s.events.push({ t: 'way_net', id: q.i, r, k: 'link', a: L.a, b: L.b, x: P[0][0], y: P[0][1], tick: s.tick }); return 'link';
 }
 export function stepNet(s) { // à l'heure (way_life.stepWays) : les chemins finis qui n'ont pas encore été essayés
   if (G.s !== s) return 0; const T = s.wt.wayTry || (s.wt.wayTry = new Set()); let n = 0; for (const q of waysOf(s)) if (q.k === 'road' && q.d !== undefined && !T.has(q.i)) { const r = enlist(s, q); if (r !== 'busy') T.add(q.i); if (r) n++; } return n;

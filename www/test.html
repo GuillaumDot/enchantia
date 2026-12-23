@@ -3887,7 +3887,7 @@ await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de pro
   const menus = await src('ui_menus'); for (const a of ['disc', 'repute', 'forge', 'alchemy', 'circle', 'almanac']) assert(new RegExp('\\b' + a + ": \\['character', \\d, \\d\\]").test(menus), 'raccourci ' + a);
   if (HAS_DOM) {
     const U = await import(SRC + 'ui_menus.js'), app = { state: s, pauseGpuForMenu() {} };
-    for (const [a, n, on] of [['disc', 3, 'Disciplines'], ['repute', 3, 'Renommée'], ['forge', 4, 'Forge'], ['alchemy', 4, 'Alchimie'], ['circle', 4, 'Cercle'], ['almanac', 3, 'Almanach'], ['legends', 3, 'Légendes']]) {
+    for (const [a, n, on] of [['disc', 3, 'Disciplines'], ['repute', 3, 'Renommée'], ['forge', 5, 'Forge'], ['alchemy', 5, 'Alchimie'], ['circle', 5, 'Cercle'], ['almanac', 3, 'Almanach'], ['legends', 3, 'Légendes']]) {
       const win = U.openWindow(app, a), bar = win.body.querySelector('.win-pages');
       assert(bar && bar.children.length === n && bar.querySelector('.on').textContent === on && win.tabs.children.length <= 5 && win.body.querySelector('.win-page').children.length > 0, 'page ' + a);
     }
@@ -13600,7 +13600,7 @@ await test('Chemins construits : une route bâtie raccourcit celle des charrette
   assert(!W.tearWay(s, o.q.i) && !M.way_hero.dropWay(s, o.q.i), 'une route où passent des charrettes ne s\'efface pas'); s.w.carts = keep;
   // un axe de plus, celui du roi
   let g = null; for (let d = 0; d < 4 && !g; d++) { const k = M.way_town.crownRoad(s, 1e6, d); if (!k) continue; W.workWay(s, -1, k.q.i, 0, 1e6); if (WN.enlist(s, k.q) === 'link') g = k; } assert(g && ROADS.length === n0 + 1 && CR.NODE[ROADS[n0].a].some((e) => e[0] === n0 && e[1] === 1), 'un axe neuf'); const hop = CR.hopToward(ROADS[n0].a, [ROADS[n0].b]); assert(hop[0] === n0 && hop[1] === 1, 'les rouliers le prennent');
-  const f = CR.PATHS[n0], w = W.ptsOf(g.q), mid = w[w.length >> 1], wk = WR.walkPath(f[0], f[1], f[f.length - 2], f[f.length - 1]); assert(WR.nearestNet(...mid)[2] === 0 || (WN.useNet(s), WR.nearestNet(...mid)[2] === 0), 'le voyageur à pied le connaît'); assert(wk.length <= f.length + 20, 'et le suit');
+  const f = CR.PATHS[n0], w = W.ptsOf(g.q), mid = w[w.length >> 1], wk = WR.walkPath(f[0], f[1], f[f.length - 2], f[f.length - 1]); assert(WR.nearestNet(...mid)[2] === 0 || (WN.useNet(s), WR.nearestNet(...mid)[2] === 0), 'le voyageur à pied le connaît'); assert(wk.length <= f.length + 20, 'et le suit'); const bare = WR.walkPath(f[0], f[1], f[f.length - 2], f[f.length - 1], 0, true); assert(bare.length > wk.length + 40, 'un axe bâti n\'entre jamais dans le réseau de base : ' + bare.length + ' contre ' + wk.length);
   const now = CR.PATHS.map((p) => p.join()).join('|'); s.w.wy = JSON.parse(JSON.stringify(s.w.wy)); WN.useNet(s); assert(CR.PATHS.map((p) => p.join()).join('|') === now, 'partie rechargée : le même réseau');
   // un marcheur du coin : par le chemin s'il y mène, tout droit sinon
   const p = getNpc(s, s.playerIdx, {}), F = wayField(s, p.gridX, p.gridY, 16, 8), t = W.openWay(s, -1, { k: 'trail', pts: wayLine(F[0], F[1] + 1, 14) }); W.workWay(s, -1, t.q.i, 0, 999);

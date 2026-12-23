@@ -15,7 +15,7 @@ function net() {
   if (NET) return MORE ? knit(NET) : NET;
   const cells = new Map(), holes = [], add = (x, y) => { const k = K(x, y); if (!cells.has(k)) cells.set(k, [x, y]); };
   const run = (c) => { for (let j = 0, px = 0, py = 0; j < c.length; j += 2) { const x = Math.round(c[j]), y = Math.round(c[j + 1]); add(x, y); if (j && Math.max(Math.abs(x - px), Math.abs(y - py)) > 1) holes.push([px, py, x, y]); px = x; py = y; } };
-  for (const r of ROADS) run(r.cells);
+  for (const r of ROADS) if (!r.way) run(r.cells); // un axe bâti (way_net.js) se raccorde par walkPath.join : il change avec la partie
   for (const t of SITES) if (t.path && t.path.length > 1) run(t.path);
   for (const t of SETTLEMENTS) for (let r = (t.r || 0) + 14, y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const wx = Math.round(t.x) + x, wy = Math.round(t.y) + y; if (townCell(wx, wy) >= TC.ROAD && !townSolid(wx, wy)) add(wx, wy); }
   let P = parts(cells); // un trou dans une route : là où elle en suit une autre ; il ne se comble tout droit que si rien d'autre n'y mène
