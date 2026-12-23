@@ -125,6 +125,7 @@ export function meet(s, c, w, far) {
   if (way) { c.by = way; c.kb = c.k + 3 * c.d; return 'by'; }
   const n = (c.stuck = (c.stuck | 0) + 1), P = voie(s, c), k1 = c.k + c.d; if (far) return 'wait'; // on lui laisse la place de venir
   if (n > 6 && around(s, c)) return 'by';
+  if (n > (c.id < w.id ? 2 : 6) && w.st === 0 && w.cx === P[k1 * 2] && w.cy === P[k1 * 2 + 1] && wants(s, w, c.cx, c.cy)) return 'through'; // en croix : chacun attend la caisse de l'autre ; ils se dégagent ensemble, l'un après l'autre
   if (live(s, w) && ((w.x === P[k1 * 2] && w.y === P[k1 * 2 + 1]) || wants(s, w, c.x, c.y))) { // nez à nez (ou il lui faut notre case), sans place : le moins chargé recule ; si aucun ne le peut, après une demi-heure ils se faufilent
     const y = yielder(s, c, w); if (y === c) { if (canBack(s, c)) return 'back'; nb(s).set(c.id, seq(s)); }
     return y === null && n > 30 ? 'through' : 'wait';

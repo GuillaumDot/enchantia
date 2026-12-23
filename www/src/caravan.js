@@ -21,7 +21,7 @@ import { stuckOf, wearStep, cartHeld, mendAt } from './cart_wear.js';
 import { spawnHorse, firstLv, buildCart, smithOf, stepStudDay } from './cart_make.js';
 import { lanePath, narrowAhead, overtake, trot } from './cart_lane.js';
 import { CPV, migrate, aimAt, turnBack, rejoin, meet, giveWay } from './cart_turn.js';
-import { relayOf } from './cart_town.js'; import { haltAt, haltStep } from './cart_halt.js'; import { pitchCamp } from './cart_camp.js';
+import { relayOf } from './cart_town.js'; import { haltAt, haltStep, haltsOf } from './cart_halt.js'; import { pitchCamp } from './cart_camp.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const CARAVAN = Object.freeze({ max: 28, start: 14, load: 36, dawn: 6, dusk: 19, rot: 8, horse: 140, stall: 5, float: 90 });
@@ -166,10 +166,12 @@ export function stepCarts(s) {
     if (w && w.st === 2 && !shove(s, w, c)) { if (++c.stuck > 30) { turnBack(s, c); c.stuck = 0; shutRoad(s, c.r); } continue; } // épave en travers : on pousse, sinon on attend, puis demi-tour
     if (w && w !== c && w.st < 2 && !by && (stuckOf(w) || w.drv < 0)) { // un attelage en panne barre la route
       if ((w.bog > 0 || w.tip > 0) && (c.aid = (c.aid | 0) + 1) <= CARTER.aid) { lend(s, w.id, [c.h, c.drv]); if (c.aid === 1) s.events.push({ t: 'cart_aid', id: c.id, to: w.id, x: w.cx, y: w.cy, tick: s.tick }); continue; } // on s'arrête prêter son cheval et ses bras
-      const way = detour(s, c, 2, (x, y) => !at.get(x * 4096 + y) && !(s.blocked && s.blocked(x, y, c.h)), P);
-      if (way) { c.by = way; c.kb = c.k + 3 * c.d; c.stuck = 0; } // on double par le bas-côté
-      else if (++c.stuck > 30) { turnBack(s, c); c.stuck = 0; c.aid = 0; shutRoad(s, c.r); s.events.push({ t: 'cart_turn', id: c.id, r: c.r, x: c.x, y: c.y, tick: s.tick }); } // ni place ni issue : demi-tour, et l'axe est évité
-      continue;
+      const kk = nk + 2 * c.d; if (kk >= 0 && kk < len(c.r)) { // au bout de la route : on se gare derrière (meet)
+        const way = detour(s, c, 2, (x, y) => !at.get(x * 4096 + y) && !(s.blocked && s.blocked(x, y, c.h)), P);
+        if (way) { c.by = way; c.kb = c.k + 3 * c.d; c.stuck = 0; } // on double par le bas-côté
+        else if (++c.stuck > 30) { turnBack(s, c); c.stuck = 0; c.aid = 0; shutRoad(s, c.r); s.events.push({ t: 'cart_turn', id: c.id, r: c.r, x: c.x, y: c.y, tick: s.tick }); } // ni place ni issue : demi-tour, et l'axe est évité
+        continue;
+      }
     }
     const pass = w && w !== c && !by && w.st === 0 ? overtake(s, c, w, (q) => pullOf(s, q, mudAt(s, q.r, q.k, wet), climbs.rise(s, q.r, q.k + q.d, q.d)).pace) : null; if (pass) { c.by = pass[0]; c.kb = pass[1]; c.stuck = 0; continue; } // plus lent que lui : il déboîte et le double
     const w1 = by ? null : w && w !== c && w.st < 2 ? w : w ? null : meet.ahead(s, c); // un attelage devant, ou de face une case plus loin quand c'est à nous de céder
@@ -183,7 +185,7 @@ export function stepCarts(s) {
     advance(s, c, at, nx, ny, back ? P[a] : ox, back ? P[a + 1] : oy);
     const b = bogRoll(s, c, mud, ld, up); if (b) { c.bog = b; c.bt = 0; s.events.push({ t: 'cart_bog', id: c.id, x: c.cx, y: c.cy, mud, tick: s.tick }); } // les roues s'enfoncent
     if (wearStep(s, c, mud, ld, side) === 3) { wreck(s, c); continue; } // usure, roue qui cède, charrette qui verse ; perdue : épave
-    const q = !b && !back && trot(s, c, pl, mud); if (q) { c.k += c.d; advance(s, c, at, q[0], q[1], c.x, c.y); if (wearStep(s, c, mud, ld, 0) === 3) wreck(s, c); } // bonne route, peu de charge, droit devant : il trotte
+    const q = !b && !back && !haltsOf(c.r).some((h) => h.k === c.k) && trot(s, c, pl, mud); if (q) { c.k += c.d; advance(s, c, at, q[0], q[1], c.x, c.y); if (wearStep(s, c, mud, ld, 0) === 3) wreck(s, c); } // bonne route, peu de charge, droit devant, pas de halte ici : il trotte
   }
   index(s);
   return moving;

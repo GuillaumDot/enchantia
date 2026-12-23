@@ -59,16 +59,23 @@ function trace(s, r, d, want, other = null) { // plus court chemin sur (case, se
   return out;
 }
 
+// Une case retouchée depuis (route posée ou arrachée, mur, arbre) touche-t-elle la chaussée de P ? (grid.setCell garde les 32 dernières)
+function touched(E, a, P) {
+  if (E.n - a.rev > 32) return true;
+  for (let i = a.rev; i < E.n; i++) { const x = E.q[(i & 31) * 2], y = E.q[(i & 31) * 2 + 1]; for (let k = 0; k < P.length; k += 2) if (cheb(x, y, P[k], P[k + 1]) <= 3) return true; }
+  return false;
+}
+
 // Voie entière de la route r dans le sens d : cases à plat, même longueur et mêmes indices que PATHS[r]. walk : le bord, pour un marcheur.
 export function lanePath(s, r, d, walk = 0) {
   const T = transientOf(s), A = T.lanes || (T.lanes = new Map()), key = r * 4 + (d > 0 ? 2 : 0) + walk, P = PATHS[r], a = A.get(key);
-  if (a && a.P === P && a.n === P.length) return a.L;
+  const E = s.grid && s.grid.recent, rev = E ? E.n : 0; if (a && a.P === P && a.n === P.length && (a.rev === rev || !touched(E, a, P))) { a.rev = rev; return a.L; }
   const L = trace(s, r, d, walk ? LANES.walk : LANES.cart, !walk && d < 0 ? lanePath(s, r, 1) : null); // le retour évite les cases de l'aller
-  A.set(key, { P, n: P.length, L }); return L;
+  A.set(key, { P, n: P.length, L, rev }); return L;
 }
 // Case [x, y] de la voie à l'indice k.
 export function laneAt(s, r, d, k) { const L = lanePath(s, r, d); return [L[k * 2], L[k * 2 + 1]]; }
-laneAt.stale = (s, r) => { const A = s.wt && s.wt.lanes; if (A) for (const k of [...A.keys()]) if (r === undefined || k >> 2 === r || k === -1 - r) A.delete(k); }; // la route a changé (posée, arrachée, barrée) : à refaire
+laneAt.stale = (s, r) => { const A = s.wt && s.wt.lanes; if (A) for (const k of [...A.keys()]) if (r === undefined || k >> 2 === r || k === -1 - r) A.delete(k); }; // tout refaire ; une case retouchée au bord (setCell) refait déjà la voie d'elle-même
 // Les deux voies se gênent-elles à l'indice k (pont, porte, ruelle) ? Même case, ou deux pas en biais qui se coupent ; un
 // élargissement trop court pour deux attelages (deux cases chacun) reste un passage étroit.
 laneAt.narrow = (s, r, k) => {

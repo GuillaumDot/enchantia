@@ -18,7 +18,7 @@ const FL = MATH_CAPS.FLAGS, AWAY = FL.ASLEEP | FL.COMBAT | FL.FLEE | FL.PRISON;
 const W5 = [1, 4, 6, 4, 1], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // État neuf : le cheval sur la case (x, y), tourné vers yaw (0 = +z, comme loco.js).
-export function newDrive(id, x, y, yaw) { return { id, x: x * 2, z: y * 2, yaw, v: 0, a: 0, k: 0, S: 0, n: 0, t: 0, w: 0, T: 1, step: 2, past: [[x, y]], sig: '', Q: null, A: null, i0: 0, push: 0, long: 0, lat: 0, cx: 0, cz: 0 }; }
+export function newDrive(id, x, y, yaw) { return { id, x: x * 2, z: y * 2, yaw, v: 0, a: 0, al: 0, k: 0, S: 0, n: 0, t: 0, w: 0, T: 1, step: 2, past: [[x, y]], sig: '', Q: null, A: null, i0: 0, push: 0, long: 0, lat: 0, cx: 0, cz: 0 }; }
 
 // Habitude du roulier : où il se tient dans sa voie (m, + à droite) à la case n de son trajet ; il flâne un peu d'un bord à l'autre.
 function habit(id, n) { const h = hash2D(id, 0x6a1d, 9) >>> 0, a = ((h & 255) / 255 - 0.4) * 0.5, p = (h >>> 8) & 63; return a + Math.sin(n * 0.31 + p) * 0.2 + Math.sin(n * 0.113 + p * 2.3) * 0.22; }
@@ -70,11 +70,12 @@ export function drive(D, sim, dt, room = () => DRIVE.free) {
   if (!sim.go && D.t > D.T * 1.1) v = Math.max(v, 0.5); // l'arrêt : il finit sa case
   v = Math.min(v, sim.go ? Math.sqrt(6 * Math.max(0, rem + 1.2)) : Math.sqrt(2 * DRIVE.dec * 0.7 * Math.max(0, rem + 0.02))); // de quoi s'arrêter à temps : fort s'il le faut, en douceur quand il le sait
   for (let s = 0.8; s <= 3.6; s += 0.7) { at(D, D.S + s, _a); at(D, D.S + s + 0.9, _b); const k = Math.abs(wrap(Math.atan2(_b[2], _b[3]) - Math.atan2(_a[2], _a[3]))) / 0.9; if (k > 0.15) v = Math.min(v, Math.max(0.75, Math.sqrt(DRIVE.lat / k + 0.8 * s)) + Math.max(0, rem - 4.5)); } // le virage qui vient
+  const tk = Math.abs(D.k); if (tk > 0.2) v = Math.min(v, Math.sqrt(DRIVE.lat * 1.3 / tk)); if (Math.abs(D.al) > 1) v = Math.min(v, 0.85); // il est en train de tourner ; sa route est derrière lui : il pivote presque sur place
   const heavy = 1 / (1 + (sim.kg || 240) / 900), v0 = D.v, a = clamp((v - v0) * 5, -DRIVE.dec * (v0 - v > 0.9 ? 1.6 : 1), DRIVE.acc * (0.5 + heavy)); // chargé, il s'élance moins vite
   D.a += (a - D.a) * Math.min(1, dt * 9); D.v = Math.max(0, v0 + D.a * dt); if (D.v < 0.03 && v < 0.05) { D.v = 0; D.a = 0; }
   // guides : viser un point devant soi, tourner sans secousse
-  D.push += clamp((sim.push || 0) - D.push, -0.5 * dt, 0.5 * dt); const ld = DRIVE.look + DRIVE.ahead * D.v; at(D, D.S + ld, _b); const tx = _b[0] - _b[3] * D.push - D.x, tz = _b[1] + _b[2] * D.push - D.z, al = wrap(Math.atan2(tx, tz) - D.yaw), kw = clamp(2 * Math.sin(clamp(al, -1.57, 1.57)) / Math.max(0.8, Math.hypot(tx, tz)), -DRIVE.bend, DRIVE.bend);
-  D.k += clamp(kw - D.k, -DRIVE.steer * dt, DRIVE.steer * dt);
+  D.push += clamp((sim.push || 0) - D.push, -0.5 * dt, 0.5 * dt); const ld = DRIVE.look + DRIVE.ahead * D.v; at(D, D.S + ld, _b); const tx = _b[0] - _b[3] * D.push - D.x, tz = _b[1] + _b[2] * D.push - D.z, al = wrap(Math.atan2(tx, tz) - D.yaw), km = Math.min(D.v < 1 ? DRIVE.bend * 2 : DRIVE.bend, DRIVE.lat * 2.4 / Math.max(0.5, D.v * D.v)), kw = clamp(Math.abs(al) > 1 ? Math.sign(al) * 9 : 2 * Math.sin(al) / Math.max(0.8, Math.hypot(tx, tz)), -km, km); // lancé, il ne peut pas braquer court
+  D.al = al; D.k += clamp(kw - D.k, -DRIVE.steer * dt, DRIVE.steer * dt);
   const w = D.k * D.v; D.yaw = wrap(D.yaw + w * dt); let vx = Math.sin(D.yaw) * D.v, vz = Math.cos(D.yaw) * D.v;
   at(D, D.S, _a); const lim = Math.min(0.8, room(Math.round(D.x / 2), Math.round(D.z / 2)) + 0.15), e = off > lim ? Math.min(1.5, (off - lim) * (lim < 0.8 ? 3 : 1.4)) / off : 0, q = Math.min(1, dt * 3); D.cx += ((_a[0] - D.x) * e - D.cx) * q; D.cz += ((_a[1] - D.z) * e - D.cz) * q; vx += D.cx; vz += D.cz; // trop loin de sa ligne (demi-tour serré) : il y revient en crabe, plus fort entre deux murs
   D.x += vx * dt; D.z += vz * dt; D.vx = vx; D.vz = vz; D.long = D.a; D.lat += (w * D.v - D.lat) * Math.min(1, dt * 8);
@@ -98,9 +99,10 @@ export function readRig(s, c) {
 }
 // Écart permis autour d'une case : libre en pleine route, presque rien si un mur, un arbre, l'eau la touche. Gardé par conducteur.
 export function roomOf(s, D) {
-  const M = D.room || (D.room = new Map()); if (M.size > 96) M.clear();
+  const M = D.room || (D.room = new Map());
   return (x, y) => {
-    const key = x * 4096 + y; let v = M.get(key); if (v !== undefined) return v; v = DRIVE.free;
+    const now = s.grid && s.grid.recent ? s.grid.recent.n : 0; if (now !== D.rev || M.size > 96) { D.rev = now; M.clear(); } // un mur posé, un arbre tombé
+    const key = x * 4096 + y; let v = M.get(key); if (v !== undefined) return v; v = solidAt(s, x, y) ? 0 : DRIVE.free;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && solidAt(s, x + i, y + j)) v = Math.min(v, i && j ? 0.45 : DRIVE.tight);
     M.set(key, v); return v;
   };

@@ -55,6 +55,9 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Modeler les bêtes, les armes et sacs, les humains et leurs habits (sans navigateur) → `www/models` | `node scripts/make_beings.mjs [espèces] [--dry]` · `node scripts/make_gear.mjs [pièces]` · `node scripts/make_humans.mjs [habits\|pièces] --jobs 4 --from /tmp/base/www/models` (arbre du commit 831b07b : corps et habits d’origine) |
 | Planche des bêtes, des humains et des armes dans la vraie chaîne de rendu | `node tools/pw/beings.mjs out.png [--only 'wolf\|fox'] [--humans] [--root /tmp/base]` · `node tools/pw/rig.mjs out.png --looks looks.json --clip walk` |
 | Gros plan d’êtres dans une vraie partie (charrette, cavalier, héros, loup, garde) | `node tools/pw/near.mjs dossier/ cart mount hero wolf guard@12` |
+| Attelages et routes : circulation minute par minute (attentes, croisements, dépassements, chevauchements, sauts), plan des voies d'une route | `node tools/carts.mjs [--seed N] [--days 5] [--where] [--why]` · `--plan r,k` |
+| Conduite d'un attelage à l'écran (secousses, virages, écart à sa case, décor frôlé), sans navigateur, 60 images par seconde | `node tools/cartfeel.mjs [--seed N] [--worst] [--trace n] [--root <arbre>]` |
+| Deux attelages qui se croisent dans une vraie partie : mesures et vues d'une caméra à part | `node tools/pw/ride.mjs dossier/ [--road r,k] [--views 6] [--dpr 2]` (~2 min) |
 | L'argent total de l'île, jour par jour : il ne doit ni fondre ni gonfler sans raison… | `node tools/money.mjs` (options : en-tête du fichier) |
 | Échanges entre habitants, jour par jour : ventes, trocs, dons, prêts rendus, refus, tuyaux, qui vend à qui, répliques en clair | `node tools/barter.mjs 7 3 [--say 14] [--only swap,gift]` |
 | Comment circulent les nouvelles (s.w.nv, news.js) : monde complet sous Node… | `node tools/news.mjs` (options : en-tête du fichier) |
