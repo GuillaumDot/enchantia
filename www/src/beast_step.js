@@ -8,7 +8,7 @@
 import { gaitMix } from './beast_phase.js';
 
 export const PAWS = Object.freeze({
-  alex: 2.3, pow: 0.3, min: 0.35, max: 3.9, // foulée (cycle complet) = alex × hanche × Froude^pow, bornée (× hanche)
+  alex: 2.3, pow: 0.3, min: 0.35, max: 5, // foulée (cycle complet) = alex × hanche × Froude^pow, bornée (× hanche)
   trot: [0.6, 0.95], gallop: [1.3, 1.75], flee: 1.3, // vitesse relative v / √(g × hanche) où l'allure change ; en fuite elle galope plus tôt
   trav: 0.8, limp: 0.16, // chemin d'un appui au plus (× hanche) : au-delà, la bête quitte le sol entre deux appuis ; appui écourté de la patte blessée
   lift: [0.07, 0.1, 0.15], fore: 0.5, go: 0.12, // hauteur du pas (× hanche) au pas, au trot, au galop ; part de l'appui devant la hanche ; m/s : elle marche
@@ -19,7 +19,7 @@ const G9 = 9.81, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), s01 = (a, b, 
 
 // Vitesse relative (racine du nombre de Froude) et longueur d'un cycle complet (m) à v m/s pour une hanche à h m.
 export const froudeOf = (v, h) => v / Math.sqrt(G9 * h);
-export function strideOf(v, h) { return h * clamp(PAWS.alex * (v * v / (G9 * h)) ** PAWS.pow, PAWS.min, PAWS.max); }
+export function strideOf(v, h) { return h * clamp(PAWS.alex * (v * v / (G9 * h)) ** PAWS.pow * (1 + 0.25 * s01(1.2, 2.2, froudeOf(v, h))), PAWS.min, PAWS.max); } // au galop l'échine s'ouvre : foulée un quart plus longue
 // Poids voulus [pas, trot, galop] dans out ; gal : part de galop de l'espèce (la vache n'en fait guère).
 export function gaitWant(v, h, flee, gal, out) {
   const u = froudeOf(v, h) * (flee ? PAWS.flee : 1), t = s01(PAWS.trot[0], PAWS.trot[1], u), g = s01(PAWS.gallop[0], PAWS.gallop[1], u) * gal;
@@ -52,11 +52,11 @@ export function pawsStep(G, B, dt, ground) {
   }
   G.trav = mv ? trav : 0; G.idle += dt;
   if (!mv) settle(G, B, h);
-  const ux = mv ? B.vx / spd : 0, uz = mv ? B.vz / spd : 0;
-  for (let i = 0; i < P.length; i++) { // en vol : de l'endroit quitté à celui où la patte sera sous le corps
+  const rk = mv ? (B.gw[1] * 0.6 + B.gw[2]) / gs : 0, ux = mv ? B.vx / spd : 0, uz = mv ? B.vz / spd : 0;
+  for (let i = 0; i < P.length; i++) { // en vol : de l'endroit quitté à celui où la patte sera sous le corps ; elle quitte le sol en douceur et s'y repose franchement
     const p = P[i]; if (!p.sw) continue; p.s = Math.min(1, p.s + dt / p.T); const left = (1 - p.s) * p.T, a = mv ? spd * cyc * p.d * PAWS.fore : 0;
     homeOf(B, i, B.x + B.vx * left + ux * a, B.z + B.vz * left + uz * a, B.yaw + clamp((B.yr || 0) * (left + (mv ? 0 : 0.1)), -0.8, 0.8), HO); p.tx = HO[0]; p.tz = HO[1]; p.ty = ground(p.tx, p.tz);
-    const e = s01(0, 1, p.s), arc = Math.sin(Math.PI * p.s ** 0.85) ** 1.3; p.x = p.fx + (p.tx - p.fx) * e; p.z = p.fz + (p.tz - p.fz) * e; p.y = Math.max(p.fy + (p.ty - p.fy) * e, ground(p.x, p.z) + p.up * 0.3 * arc) + p.up * arc;
+    const e = s01(0, 1, p.s) + (p.s - s01(0, 1, p.s)) * 0.2 * rk, arc = Math.sin(Math.PI * p.s ** 0.85) ** (1 + (0.6 + rk) * (1 - p.s)); p.x = p.fx + (p.tx - p.fx) * e; p.z = p.fz + (p.tz - p.fz) * e; p.y = Math.max(p.fy + (p.ty - p.fy) * e, ground(p.x, p.z) + p.up * 0.3 * arc) + p.up * arc;
     if (p.s >= 1) { p.sw = 0; p.x = p.tx; p.z = p.tz; p.y = p.ty; G.land |= 1 << i; G.idle = 0; }
   }
   return G;
