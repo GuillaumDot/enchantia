@@ -16,13 +16,13 @@ export const PGAIT = Object.freeze({
   wide: 1.12, toe: 0.1, // écartement des pieds au repos (× largeur du bassin), pointe tournée en dehors (rad)
   far: 1.6, strike: 0.33, flat: 0.16, // reposés d'un coup au-delà de 1,6 jambe ; pointe relevée à l'attaque (rad), part de l'appui où le pied se met à plat
   heel: 1.12, heelMax: 1.15, off: 0.5, ease: 2.1, push: 1.2, down: 0.62, // talon au départ du pied (rad pour un appui long d'une jambe), au plus ; à partir de quelle part de l'appui il se lève, comment ; élan gardé en vol ; part du vol où il est retombé
-  reach: 0.992, land: 0.993, soft: 0.02, mov: 0.35, lag: 0.72, // jambe d'appui jamais tout à fait tendue, celle qui se pose un peu moins, sans claquer ; au-delà de ce poids de marche, la phase commande ; pied laissé à plus de 0,72 jambe : il repart
+  reach: 0.992, land: 0.993, soft: 0.02, mov: 0.35, lag: 0.72, back: [0.52, 0.76], // jambe d'appui jamais tout à fait tendue, celle qui se pose un peu moins, sans claquer ; au-delà de ce poids de marche, la phase commande ; pied laissé à plus de 0,72 jambe : il repart
   turn: 1, turnT: 0.24, ahead: 0.12, // il pivote (rad/s au moins) : des pas alternés sans pause (s), la pointe posée d'avance vers où il tourne (s)
   ball: 0.17, tip: 0.205, heelB: 0.09, rise: 1.15, swMax: 0.6, fore: 0.37 // pied qui roule : plante puis pointe devant la cheville, talon derrière (× jambe) ; talon levé au plus (rad) ; vol le plus long (s) ; part de l'appui devant la hanche
 });
 const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)), sm5 = (x) => x * x * x * (x * (x * 6 - 15) + 10), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
-function foot(side) { return { side, x: 0, y: 0, z: 0, yaw: 0, sw: 0, s: 0, T: 0.3, fx: 0, fy: 0, fz: 0, fyaw: 0, tx: 0, ty: 0, tz: 0, pit: 0, p0: 0, st: 9 }; }
+function foot(side) { return { side, x: 0, y: 0, z: 0, yaw: 0, sw: 0, s: 0, T: 0.3, fx: 0, fy: 0, fz: 0, fyaw: 0, tx: 0, ty: 0, tz: 0, pit: 0, p0: 0, st: 9, on: 0 }; }
 // État des pas : f[0] pied gauche (side +1), f[1] pied droit (side -1) ; land : indice du pied posé à cette image (-1) ; pu : phase d'avant.
 export function gaitNew() { return { f: [foot(1), foot(-1)], on: false, land: -1, pu: [0, 0], idle: 0, n: 0 }; }
 
@@ -52,7 +52,7 @@ export function kneeOf(q, k) {
 // Longueur de jambe montrée pour une cible à d : en fin de vol elle se tend sans claquer, et le pied posé garde ce reste de souplesse 0,12 s.
 kneeOf.soft = (d, L, f) => { const s = PGAIT.soft * L * (f.sw ? 1 : Math.max(0, 1 - f.st / 0.12)), e = d - (L - s); return s > 1e-4 && e > 0 ? L - s * Math.exp(-e / s) : d; };
 
-function lift(f, T) { f.sw = 1; f.s = 0; f.T = clamp(T, 0.2, PGAIT.swMax); f.fx = f.x; f.fy = f.y; f.fz = f.z; f.fyaw = f.yaw; f.p0 = f.pit; }
+function lift(f, T) { f.sw = 1; f.s = 0; f.on = 0; f.T = clamp(T, 0.2, PGAIT.swMax); f.fx = f.x; f.fy = f.y; f.fz = f.z; f.fyaw = f.yaw; f.p0 = f.pit; }
 
 // Une image. B : { x, z, vx, vz (m/s), yaw, ph (phase de pas 0..1), cyc (s par cycle de deux pas), mov, run (0..1), hw (demi-bassin, m),
 // leg (jambe, m), lift, err, idleT (réglages du corps : phys_body.bodyParams), yr (rad/s : il pivote, body_turn ; absent : 0) }. ground(x, z) : hauteur du sol. Rend G (G.land posé).
@@ -64,12 +64,13 @@ export function gaitStep(G, B, dt, ground) {
   G.idle += dt;
   for (let i = 0; i < 2; i++) { // en marche : chaque pied part quand la phase entre dans sa fenêtre de vol (gauche posé à 0, droit à 0,5)
     const f = F[i], u = (((B.ph - (i ? 0.5 : 0) + sw) % 1) + 1) % 1, was = G.pu[i]; G.pu[i] = u;
-    if (moving && u < sw && was >= sw && !f.sw) lift(f, (sw - u) * cyc);
+    if (moving && !f.sw && u < sw && (was >= sw || (!G.mv && u < sw * 0.6))) lift(f, Math.max(0.2, (sw - u) * cyc)); // au départ, la phase est déjà entrée dans le vol (gaitStep.first)
   }
   for (let i = 0; i < 2; i++) { // laissé en arrière (départ, poussée) : il rattrape le corps et se pose à son tour de phase ; très loin, l'autre se pose plus tôt
-    const f = F[i], o = F[1 - i]; if (f.sw) continue; neutralOf(B, f.side, NO); const d = Math.hypot(f.x - NO[0], f.z - NO[1]) / L;
-    if (!o.sw && d > PGAIT.lag * (moving ? 1.3 : 1)) lift(f, moving ? ((((i ? 0.5 : 0) - B.ph) % 1) + 1) % 1 * cyc : clamp((0.5 * L) / Math.max(0.5, spd), 0.2, 0.32));
-    else if (o.sw && d > PGAIT.lag * 1.5) o.T = Math.min(o.T, 0.09 / Math.max(0.05, 1 - o.s));
+    const f = F[i], o = F[1 - i]; if (f.sw) continue; neutralOf(B, f.side, NO); let d = Math.hypot(f.x - NO[0], f.z - NO[1]) / L;
+    if (moving && ((B.x - f.x) * B.vx + (B.z - f.z) * B.vz) / (spd * L) > clamp(spd * cyc * (1 - sw) * (1 - PGAIT.fore) / L * 1.1, PGAIT.back[0], PGAIT.back[1])) d = 2; // au bout de sa jambe : il part, le bassin ne plonge jamais pour l'attendre
+    if ((!o.sw || (d > 1.9 && B.run > 0.5)) && d > PGAIT.lag * (moving ? 1.3 : 1)) lift(f, moving ? ((((i ? 0.5 : 0) - B.ph) % 1) + 1) % 1 * cyc : clamp((0.5 * L) / Math.max(0.5, spd), 0.2, 0.32));
+    else if (o.sw && d > PGAIT.lag * 1.5) { o.T = Math.min(o.T, 0.09 / Math.max(0.05, 1 - o.s)); o.on = 1; } // on : pressé, il n'attend plus sa phase
   }
   if (!moving && !F[0].sw && !F[1].sw && (pv || G.idle > PGAIT.rest)) { // à l'arrêt : le pied le plus mal placé se replace
     let k = -1, worst = 0;
@@ -90,7 +91,7 @@ export function gaitStep(G, B, dt, ground) {
       if (f.pit < 0 || (!moving && f.pit > 0)) { f.pit += (f.pit < 0 ? 1 : -1) * Math.min(Math.abs(f.pit), dt * (moving ? 2 * PGAIT.strike / Math.max(0.08, PGAIT.flat * cyc * (1 - sw)) * 0.6 : 5)); if (f.pit < 0 || !moving) continue; }
       f.pit += clamp(want - f.pit, -dt * 6, dt * 11); continue;
     }
-    f.s = Math.min(1, f.s + dt / f.T); const left = (1 - f.s) * f.T;
+    { const w = (((i ? 0.5 : 0) - B.ph + 1) % 1), rem = Math.max(dt, moving && w < sw + 0.1 && f.on < 1 ? Math.min((1 - f.s) * PGAIT.swMax, w * cyc) : (1 - f.s) * (moving ? f.T : Math.min(f.T, 0.42))); f.T = Math.max(0.05, rem / Math.max(0.02, 1 - f.s)); f.s = Math.min(1, f.s + (1 - f.s) * dt / rem); } const left = (1 - f.s) * f.T; // il se pose à son temps de phase, même si l'allure presse
     neutralOf(B, f.side, NO); f.tx = NO[0]; f.tz = NO[1];
     if (moving) { const ahead = step * PGAIT.fore; f.tx += B.vx * left + ux * ahead; f.tz += B.vz * left + uz * ahead; } // là où le corps sera quand il se posera, plus la part de l'appui devant la hanche (plus loin derrière que devant : le pied de derrière roule sur sa pointe)
     f.ty = ground(f.tx, f.tz);
@@ -103,6 +104,9 @@ export function gaitStep(G, B, dt, ground) {
   }
   return G;
 }
+
+// Il se met en route selon (vx, vz) : la phase où part tout de suite le pied le plus en arrière, l'autre pousse. Sans cela, le premier pas attendait son tour, jambe étirée derrière.
+gaitStep.first = (G, B, vx, vz) => { const e = G.f.map((f) => (f.x - B.x) * vx + (f.z - B.z) * vz), i = e[1] < e[0] ? 1 : 0; return (i ? 0.5 : 1) - PGAIT.sw - 0.01; };
 
 // Cheville d'un pied qui roule (o = [x, y, z]) : talon levé (pit > 0), il pivote sur la plante ; pointe relevée (pit < 0), sur le talon.
 // (f.x, f.z) est la cheville du pied à plat ; ank : cheville au-dessus de la semelle.
@@ -137,7 +141,7 @@ export function hipHeight(G, B, hx, hz, ank) {
       cap = smin(cap, AO[1] + Math.sqrt(Math.max(r * r * 0.09, r * r - d * d)) + e * e * 0.7 * L); continue;
     }
     ankleOf(f, B, ank, AO); let d = Math.hypot(AO[0] - jx, AO[2] - jz), lim = AO[1] + Math.sqrt(Math.max(R * R * 0.09, R * R - d * d));
-    const q = mv ? stanceAt(B, i, sw) : 0.5, kn = kneeOf(q, k), l = L * Math.cos(kn / 2), h = AO[1] + Math.sqrt(Math.max(l * l * 0.09, l * l - d * d)), o = 1 - mv + mv * (sm(q / dbl) * (1 - sm((q - 1 + dbl) / dbl)) + 1e-3);
+    const q = mv ? stanceAt(B, i, sw) : 0.5, kn = kneeOf(q, k), l = L * Math.cos(kn / 2), dq = mv ? Math.min(d, Math.abs(q - PGAIT.fore) * k * L + 0.06 * L + (1 - mv) * L) : d, h = AO[1] + Math.sqrt(Math.max(l * l * 0.09, l * l - dq * dq)), o = 1 - mv + mv * (sm(q / dbl) * (1 - sm((q - 1 + dbl) / dbl)) + 1e-3);
     sum += h * o; w += o;
     if ((f.x - jx) * s + (f.z - jz) * c < 0 && top > f.pit) { ankleOf(f, B, ank, AO, top); d = Math.hypot(AO[0] - jx, AO[2] - jz); lim = Math.max(lim, AO[1] + Math.sqrt(Math.max(R * R * 0.09, R * R - d * d))); }
     cap = smin(cap, lim);

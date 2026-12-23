@@ -25,7 +25,7 @@ const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qS = new THREE.Q
 const TAU = Math.PI * 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 function stateOf(R, u) {
-  return R.phys || (R.phys = { G: gaitNew(), S: new Float32Array(SLOT.n), P: bodyParams(u.bear, u.gait, {}), w: { lo: 0, to: 0, al: 0, ar: 0 }, ok: false, f: -9, x: NaN, z: NaN, vx: 0, vz: 0, ax: 0, al: 0, yaw: 0, yr: 0, cyc: 1, pph: 0, t: 0, py: NaN, B: {}, pk: 0 });
+  return R.phys || (R.phys = { G: gaitNew(), S: new Float32Array(SLOT.n), P: bodyParams(u.bear, u.gait, {}), w: { lo: 0, to: 0, al: 0, ar: 0 }, ok: false, f: -9, x: NaN, z: NaN, vx: 0, vz: 0, ax: 0, al: 0, yaw: 0, yr: 0, cyc: 1, pph: 0, go: 0, t: 0, py: NaN, B: {}, pk: 0 });
 }
 
 function measure(L, B, mesh) { // longueurs prises sur le squelette au repos (à l'échelle du corps), puis la pose du clip rendue
@@ -69,7 +69,8 @@ function feetPost(R, L, u, dt, mesh) {
   const vx = ph.vx + (ix - ph.vx) * kv, vz = ph.vz + (iz - ph.vz) * kv, fx = Math.sin(yaw), fz = Math.cos(yaw);
   const ka = Math.min(1, dt * 6); ph.ax += (((vx - ph.vx) * fx + (vz - ph.vz) * fz) / dt - ph.ax) * ka; ph.vx = vx; ph.vz = vz;
   const yr = Math.atan2(Math.sin(yaw - ph.yaw), Math.cos(yaw - ph.yaw)) / dt; ph.yaw = yaw; ph.yr += (yr - ph.yr) * ka;
-  const spd = Math.hypot(vx, vz), dph = ((lc.ph - ph.pph + 1) % 1) / dt; ph.pph = lc.ph; if (dph > 0.05 && dph < 4) ph.cyc += (1 / dph - ph.cyc) * ka; ph.t += dt;
+  const spd = Math.hypot(vx, vz), dph = ((lc.ph - ph.pph + 1) % 1) / dt; ph.pph = lc.ph; if (lc.cyc && spd > 0.3) ph.cyc += (lc.cyc - ph.cyc) * Math.min(1, dt * 20); else if (dph > 0.05 && dph < 4) ph.cyc += (1 / dph - ph.cyc) * ka; ph.t += dt;
+  if (lc.m < 0.05 && spd < 0.1) ph.go = 0; else if (!ph.go && spd > 0.12) { ph.go = 1; if (lc.m < 0.3 && ph.G.on) ph.pph = lc.ph = gaitStep.first(ph.G, p, vx, vz); } // premier pas
   vL.set(fz, 0, -fx); vF.set(fx, 0, fz); // gauche et devant du corps (horizontaux)
   const P = ph.P, Bd = ph.B, gy = ground(p.x, p.z);
   Bd.x = p.x; Bd.z = p.z; Bd.vx = vx; Bd.vz = vz; Bd.yaw = yaw; Bd.ph = lc.ph; Bd.cyc = ph.cyc; Bd.mov = lc.m; Bd.run = lc.run; Bd.hw = D.hw; Bd.leg = D.leg; Bd.lift = P.lift; Bd.err = P.err; Bd.idleT = P.idleT; Bd.yr = (u.mv && u.mv.tw) || 0;

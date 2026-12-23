@@ -128,7 +128,7 @@ function locoStep(F, u, dt, mesh) { // poids des allures selon la posture et la 
   W.crouch = lc.p[1] * (1 - m); W.cwalk = lc.p[1] * m; W.prone = lc.p[2] * (1 - m); W.crawl = lc.p[2] * m;
   const sk = strideK.pace(spd), rk = strideK.run(spd), mov = W.walk + W.limp + W.run + W.cwalk + W.crawl;
   const stride = (mov > 0.01 ? (W.walk * 1.5 * sk + W.limp * 1.2 + W.run * 2.9 * rk + W.cwalk * 1.15 + W.crawl * 0.95) / mov : 1.5) * F.rest.k * ((u.look && u.look.height) || 1) * (u.gait ? 2 - u.gait.tempo : 1) * (u.strideMul || 1) * (u.slMul || 1); // chacun sa foulée (gait.js) ; chargé, plus courte (gait_feed.js) ; dans la pente aussi (gait_env.js)
-  F.strideK = sk + (rk - sk) * r;
+  F.strideK = sk + (rk - sk) * r; lc.cyc = stride / Math.max(0.3, spd);
   const bk = u.mv && (u.faceLock || u.stg || u.mv.bk) && u.mv.vx * Math.sin(mesh.rotation.y) + u.mv.vz * Math.cos(mesh.rotation.y) < -0.1 ? -1 : 1; // il recule face à ce qu'il tire (gfx_contact.js) : le pas se déroule à l'envers
   lc.ph = (lc.ph + (bk * spd / stride + lc.shuf * (1 - m) * 1.5) * dt + 1) % 1; lc.it += dt * (0.88 + F.ph0 * 0.24); // chacun son tempo au repos
   const half = lc.ph < 0.5 ? 0 : 1;
