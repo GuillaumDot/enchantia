@@ -36,11 +36,12 @@ await P.evaluate(async (AT) => {
       return L.map((o) => { let sp = []; if (kind === 'stall') sp = M.stall_site.stallAt(s, o.id).front.map((f) => (Array.isArray(f) ? [f[0], f[1]] : [f.x, f.y])).filter((q) => !s.blocked(q[0], q[1]) && Math.max(Math.abs(q[0] - o.x), Math.abs(q[1] - o.y)) <= 1); else for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && !s.blocked(o.x + dx, o.y + dy)) sp.push([o.x + dx, o.y + dy]); if (kind === 'tree' || kind === 'rock') sp = sp.filter((q) => { M.state.setNpc(s, me, { gridX: q[0], gridY: q[1] }); const it = M.gameplay.findInteraction(s, {}); return it && it.kind === 'env' && it.x === o.x && it.y === o.y; }); // là où c'est bien lui que le bouton propose
         return { id: o.id, k: o.k, x: o.x, y: o.y, spots: all ? sp : sp.filter((q) => q[0] === o.x || q[1] === o.y).concat(sp).slice(0, 1) }; }).filter((o) => o.spots.length).slice(0, n);
     },
+    held: (o) => { const k = M.stall_keep.keeperAt(s, o.id); return k < 0 ? '' : ` ; marchand ${M.stall_keep.tending(s, k) === 2 ? 'à son étal' : 'parti'} à ${s.minute / 60 | 0} h ${s.minute % 60}`; }, // un marchand parti manger : « Regarder l'étal » est le bon choix
     bare: () => { const e = s.ext[me]; for (const k of Object.keys(e.inv)) if (/hatchet|axe|pick/.test(k)) delete e.inv[k]; e.gear.weapon = 'fists'; }, // ni hache ni pioche
     film: () => { const L = a.__film = new Set(), id = setInterval(() => { const m = a.ctx.entityMeshes.get(M.state.getNpc(s, me, {}).entityId); if (m && m.userData.anim) L.add(m.userData.anim); }, 30); setTimeout(() => clearInterval(id), 40000); }, // tous les gestes joués depuis le toucher
     gest: () => { const m = a.ctx.entityMeshes.get(M.state.getNpc(s, me, {}).entityId), u = m && m.userData; return { work: M.work_act.activeWork(s, me) ? 1 : 0, anim: [...(a.__film || [])].join(' ') || (u && u.anim) || '' }; },
-    put: (o, sp) => { // les passants à trois cases sont renvoyés : sinon le bouton propose de leur parler
-      const kp = M.stall_keep.keeperAt(s, o.id); for (let i = 0; i < s.npcCount; i++) { if (i === me || i === kp) continue; const q = M.state.getNpc(s, i, {}); if (Math.abs(q.gridX - sp[0]) <= 3 && Math.abs(q.gridY - sp[1]) <= 3) M.state.setNpc(s, i, { gridX: q.gridX + 12, gridY: q.gridY + 12 }); }
+    put: (o, sp) => { // les passants à trois cases sont renvoyés (jamais le marchand de l'étal voisin) : sinon le bouton propose de leur parler
+      const kp = M.stall_keep.keeperAt(s, o.id); for (let i = 0; i < s.npcCount; i++) { if (i === me || i === kp || M.stall_keep.tending(s, i) === 2) continue; const q = M.state.getNpc(s, i, {}); if (Math.abs(q.gridX - sp[0]) <= 3 && Math.abs(q.gridY - sp[1]) <= 3) M.state.setNpc(s, i, { gridX: q.gridX + 12, gridY: q.gridY + 12 }); }
       M.state.setNpc(s, me, { ...keep, gridX: sp[0], gridY: sp[1], hp: 50 }); s.minute = Math.max(560, Math.min(900, s.minute)); a.ctx.needsResync = true; a.move = null; const m = a.ctx.entityMeshes.get(M.state.getNpc(s, me, {}).entityId); if (m && m.userData.mv) m.userData.mv.yaw = Math.atan2(o.x - sp[0], o.y - sp[1]); },
     mark: (o) => { // écart entre le marqueur et le milieu de l'emprise du modèle dessiné
       const I = a.ia, O = M.movables.objAt(s, o.x, o.y), c = O && O.cat, T = c ? { k: c.k, x: O.x + c.fx - c.hx, y: O.y + c.fy - c.hy, rot: c.rot, sx: c.sx, sz: M.foot.footOf.sz(c.k, c.sx) } : M.thing_at.thingAt(s, o.x, o.y), F = T && M.foot.footOf.any(T.k), it = I && I.it, R = I.mk ? I.mk.ring : I.ring; let gap = -1;
@@ -71,7 +72,7 @@ try {
       if (BARE[kind]) await P.evaluate(() => window.__use.film());
       const e = [await touch(way === 'tag' ? '.ia-tag' : way === 'grip' ? '.grip-b' : '.joy-act')]; await sleep(900);
       const mid = await P.evaluate(() => window.__use.open());
-      if (way !== 'grip' && mid.dlg.startsWith('menu')) { let q = ''; for (let j = 0; j < 8 && (q = await touch('.ch button', PICK[kind])); j++) await sleep(700); e.push(q); await sleep(1500); } else await sleep(600);
+      if (way !== 'grip' && mid.dlg.startsWith('menu')) { let q = ''; for (let j = 0; j < 8 && (q = await touch('.ch button', PICK[kind])); j++) await sleep(700); if (q) q += ' (choix offerts : ' + await P.evaluate((o) => [...document.querySelectorAll('.ch button')].map((b) => b.textContent.trim()).join(' / ') + window.__use.held(o), o) + ')'; e.push(q); await sleep(1500); } else await sleep(600);
       const r = await P.evaluate(() => window.__use.open()), ok = !!((r.dlg && !r.dlg.startsWith('menu')) || r.win || r.loot);
       if (BARE[kind]) await sleep(2500);
       if (BARE[kind]) { if (dir) await shot(P, path.join(dir, name + '-2.png')); else await sleep(9000); // le geste ne part qu'une fois le héros arrivé au pied de l'arbre
