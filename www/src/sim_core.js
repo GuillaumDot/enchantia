@@ -38,6 +38,7 @@ import { installOrigin } from './origin.js';
 import { installWounds, stepWounds, stepWoundsDay } from './wound_life.js';
 import { installCauses, stepCauses } from './cause_tick.js';
 import { installRealm, stepRealm } from './realm.js';
+import { installZones } from './zone_tick.js';
 import { ghostTap, stepGhosts } from './ghosts.js';
 import { stepProwl } from './ghost_hunt.js';
 import { populateWritings, installWritings, stepWritings } from './writings.js';
@@ -116,6 +117,7 @@ export function installSim(s) {
   installWounds(s); // chaque coup laisse sa marque, là où il porte (wound_life.js)
   installCauses(s); // raisons d'être : chaque meute, harde, monstre, bande, ermite a sa fiche et sa cause (cause_tick.js)
   installRealm(s); // le royaume : roi, garde royale, garnisons, trésor (realm.js)
+  installZones(s); // les cinq zones, leurs sous-zones, leurs foyers ; la zone de chacun (zone_tick.js)
   installWritings(s); // livres et écrits : registre, écoute des naufrages et des morts (writings.js)
   namesOf(s); // prénoms uniques par bourg, avant le premier dialogue (npc_names.js)
   installMind(s); // buts, plans et quêtes des habitants (mind.js)

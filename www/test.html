@@ -1287,14 +1287,22 @@ Object.assign(EXPORTS, {
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
 // >>> zones : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal'); ALL.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal');
+CORE.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle'); ALL.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle');
 Object.assign(EXPORTS, {
   zone_canon: 'SUB SUB_NAME ZSTATE ZSTATE_NAME ZONES variantOf profileAt zoneLabel',
   isles: 'ISLES pvpOf onPvp ringOf',
   fleuve: 'FLEUVE fleuveOf fleuveAt',
   strait: 'STRAIT straitOf mistAt',
   settle_strait: 'OUTER layStrait',
-  settle_royal: 'layRoyal' });
+  settle_royal: 'layRoyal',
+  zone_poles: 'LAIR placesOf pickPoles',
+  zone_net: 'netOf',
+  zone_graph: 'zoneGraph subZoneAt zoneOfTown poleOf',
+  zone_state: 'ZI NI FI FOYER BEAT znOf zoneState zoneInfo foyersOf bridgeOk reachOf',
+  zone_tick: 'installZones stepZones',
+  zone_loop: 'stepZoneLoop',
+  zone_arteries: 'stepArteries',
+  pvp_isle: 'stepPvpIsle' });
 // <<< zones
 // >>> bestiaire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna_niche'); ALL.push('fauna_niche');
@@ -1592,11 +1600,11 @@ await test('Variantes de biome : pré fleuri sans arbre, bocage en bosquets, fut
   assert(nearT > 0, 'des arbres reviennent près des chemins : ' + nearT + '/' + near);
   let beach = 0; for (let k = 0; k < 24; k++) { const c = Math.cos(k * Math.PI / 12), d = Math.sin(k * Math.PI / 12); let r = 540; while (r > 300 && (B.sampleBiome(W, Math.round(c * r), Math.round(d * r), a), a.e < 0.2)) r--; if (a.b === 9) beach++; } assert(beach >= 20, 'la mer se borde de grève : ' + beach + '/24');
 });
-await test('Sprint 2 : Worker LOD1 déterministe (SingleWriter, deltas)', () => {
+await test('Sprint 2 : Worker LOD1 déterministe (SingleWriter, deltas)', async () => {
   const s = createWorldState(3); spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); spawn(s, { gridX: 200, gridY: 0 }); spawn(s, { gridX: 3, gridY: 0 });
   const a = M.sim_worker.stepOffscreenLod1(s.npcBuf.slice(0), s.npcCount, 1, 10), b = M.sim_worker.stepOffscreenLod1(s.npcBuf.slice(0), s.npcCount, 1, 10);
   assert(a.n === 1 && a.deltas[0] === 1 && a.deltas.join() === b.deltas.join(), 'LOD1');
-  assert(M.sim_worker.genMacroWorld(5).zones.join() === M.sim_worker.genMacroWorld(5).zones.join());
+  const m = await M.sim_worker.genMacroWorld(5), q = await M.sim_worker.genMacroWorld(5); assert(m.zones !== q.zones && m.zones.join() === q.zones.join() && m.subs.join() === q.subs.join() && JSON.stringify(m.graph) === JSON.stringify(q.graph), 'carte des zones et graphe : deux fois la même');
 });
 function world(seed, n = 8) {
   const s = createWorldState(seed);
@@ -15883,6 +15891,90 @@ await test('Zones : lieux, l\'île se lit à la position du héros (zone, PvP) ;
   const top = DC.topLevel; assert(typeof top === 'function' && top(s, p) < 100 && !/n\.level\s*[<>]/.test(await src('bridge_pvp')), 'le niveau lu est celui des disciplines (0 à 100), jamais n.level (15 au plus)');
 });
 // <<< tests zones, lieux
+// >>> tests zones, graphe
+const zonesWorld = async () => { const seed = M.settlement.townCell.seed, SC = await import(SRC + 'sim_core.js'), s = createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); return { s, SC, seed }; };
+
+await test('Zones : graphe, sur 12 graines 5 zones et 20 pôles posés sur de vrais lieux de leur zone, l\'île PvP sans Farm ni Troc ; aucune sous-zone sous 5 % de sa zone', () => {
+  const Z = M.zone_graph, ST = M.settlement, HERE = ST.townCell.seed, B = M.biome, BF = M.biome_feat, SUB = M.zone_canon.SUB, sites = M.settle_sites.SITES, mines = [...M.settle_coron.MINES, ...M.mine_sites.wildMines()], fl = M.fleuve;
+  for (const seed of [HERE, 1, 2, 3, 5, 42, 99, 107, 123, 777, 2026, 4242]) {
+    const g = Z.zoneGraph(seed), towns = seed === HERE ? ST.SETTLEMENTS : ST.townCell.sites(seed), say = (p, w) => `graine ${seed} ${w} ${p.name} (${p.place.what} ${p.place.id}) en ${p.x},${p.y}`;
+    assert(g === Z.zoneGraph(seed) && g.zones.length === 5 && g.rings.length === 5, 'graphe gardé, 5 zones et 5 anneaux');
+    for (const z of g.zones) {
+      assert(z.poles.map((p) => p.k).join() === '1,2,3,4' && z.name === M.zone_canon.ZONES[z.z - 1].name && z.v === M.zone_canon.variantOf(seed, z.z), 'graine ' + seed + ' zone ' + z.z);
+      const T = z.poles[1]; assert(T.place.what === 'town' && towns[T.place.id].zone === z.z && towns[T.place.id].kind !== 'hamlet' && z.towns.includes(T.place.id), say(T, 'Troc'));
+      for (const p of z.poles) {
+        const { what, id } = p.place, near = (q, d) => !!q && Math.hypot(q.x - p.x, q.y - p.y) <= d, c = Z.subZoneAt.both(seed, p.x, p.y); assert(p.name && c === (z.z | p.k << 8), say(p, 'Z' + z.z + ' lu ' + c));
+        const F = []; if (what === 'feat') BF.featsIn(seed, p.x - 2, p.y - 2, p.x + 2, p.y + 2, F);
+        assert(what === 'town' ? near(towns[id], 1) : what === 'field' ? near(towns[id >> 4].farms[id & 15], 2) : what === 'spot' ? Object.values(towns[id].spots).some((q) => near(q, 1)) : what === 'site' ? sites.some((q) => q.id === id && near(q, 1)) : what === 'mine' ? mines.some((q) => q.key === id && near(q, 1)) : what === 'feat' ? F.some((q) => q.id === id) : what === 'bank' && fl.fleuveAt(seed, p.x, p.y, {}).d < 24, say(p, 'pas un lieu du monde :'));
+      }
+      assert(z.lairs.length && z.lairs.every((l) => l.kind >= 1 && l.kind <= 5 && l.name), 'graine ' + seed + ' : pas de foyer en Z' + z.z);
+    }
+    for (const r of g.rings) assert(r.poles.map((p) => p.k).join() === '3,4' && r.poles.every((p) => B.zoneAt.pvp(seed, p.x, p.y) && Z.subZoneAt(seed, p.x, p.y) === (p.k | SUB.PVP)), 'graine ' + seed + ' anneau ' + r.z);
+    const n = new Map(), t = [0, 0, 0, 0, 0, 0]; for (let y = -520; y <= 520; y += 13) for (let x = -520; x <= 520; x += 13) if (!B.zoneAt.sea(seed, x, y)) { const c = Z.subZoneAt.both(seed, x, y); n.set(c, (n.get(c) || 0) + 1); t[c & 255]++; }
+    for (let z = 1; z <= 5; z++) for (let k = 1; k <= 4; k++) { const v = (n.get(z | k << 8) || 0) / t[z]; assert(v >= 0.05, `graine ${seed} : Z${z} ${M.zone_canon.SUB_NAME[k]} n'a que ${(v * 100).toFixed(1)} % de sa zone`); }
+  }
+});
+
+await test('Zones : graphe, toute la terre des deux îles a sa sous-zone ; un bourg tient tout entier dans sa zone ; à l\'étage ou au fond d\'une mine, le pays du dehors', () => {
+  const Z = M.zone_graph, ST = M.settlement, seed = ST.townCell.seed, B = M.biome, p = M.isles.pvpOf(seed), g = Z.zoneGraph(); let pve = 0, pvp = 0;
+  for (const [cx, cy, r, pv] of [[0, 0, 520, 0], [p.cx, p.cy, 380, 1]]) for (let y = cy - r; y <= cy + r; y += 9) for (let x = cx - r; x <= cx + r; x += 9) {
+    if (B.zoneAt.sea(seed, x, y)) continue; const c = Z.subZoneAt.both(seed, x, y), k = c >> 8;
+    if (B.zoneAt.pvp(seed, x, y)) { pvp++; assert(k === 0x83 || k === 0x84, `île PvP ${x},${y} : ${k}`); assert((c & 255) === B.zoneAt(seed, x, y), 'anneau'); } else { pve++; assert(k >= 1 && k <= 4 && (c & 255) >= 1 && (c & 255) <= 5, `${x},${y} : ${c}`); }
+    assert(Z.subZoneAt(seed, x, y) === k, 'une seule réponse');
+  }
+  assert(pve > 6000 && pvp > 2500, `terre lue ${pve} ${pvp}`);
+  for (const t of ST.SETTLEMENTS) { assert(Z.zoneOfTown(t.id) === t.zone, t.key); if (t.r) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, c = Z.subZoneAt.both(seed, Math.round(t.x + Math.cos(a) * t.r), Math.round(t.y + Math.sin(a) * t.r)); assert((c & 255) === t.zone, `${t.key} : un bout de rempart en Z${c & 255} au lieu de ${t.zone}`); if (g.zones[t.zone - 1].poles[1].place.id === t.id) assert(c >> 8 === 2, t.key + ' : le bourg-marché est tout entier au Troc'); } }
+  for (let z = 1; z <= 5; z++) for (let k = 1; k <= 4; k++) assert(Z.poleOf(z, k) === g.zones[z - 1].poles[k - 1], 'poleOf');
+  assert(Z.poleOf(3, 1, 1) === null && Z.poleOf(3, 0x83, 1).k === 3, 'pas de Farm sur l\'île PvP');
+  const U = M.under, F = M.fold, t = ST.SETTLEMENTS.find((q) => q.r); for (let q = 1, n = 0; q <= 2 && !n; q++) { for (let x = 1100; x < 9200; x += 37) { const X = F.realX(x); if (Math.abs(X) > 400 || B.zoneAt.sea(seed, X, t.y)) continue; n++; assert(Z.subZoneAt.both(seed, x, t.y) === Z.subZoneAt.both(seed, X, t.y), 'étage ' + x); } for (let x = -1100; x > -5000; x -= 41) { const X = U.surfX(x); if (Math.abs(X) > 400) continue; assert(Z.subZoneAt.both(seed, x, t.y) === Z.subZoneAt.both(seed, X, t.y), 'fond ' + x); } assert(n, 'étages lus'); }
+});
+
+await test('Zones : graphe, les arêtes relient les 30 pôles (route royale de Troc à Troc, 8 biefs du fleuve, souterrain, Grand Pont), en quelques Ko', async () => {
+  const Z = M.zone_graph, ST = M.settlement, g = Z.zoneGraph(), E = g.edges, node = Z.zoneGraph.node, by = (a) => E.filter((e) => e.art === a), up = Array.from({ length: 30 }, (_, i) => i), f = (i) => (up[i] === i ? i : (up[i] = f(up[i])));
+  for (const e of E) { assert(e.a >= 0 && e.b < 30 && e.a !== e.b || e.art === 'river', JSON.stringify(e)); assert(Number.isInteger(e.len) && e.len > 0 && e.len < 3000, 'longueur ' + JSON.stringify(e)); for (const r of e.roads || []) assert(ST.ROADS[r], 'route inconnue ' + r); up[f(e.a)] = f(e.b); }
+  assert(up.every((_, i) => f(i) === f(0)), 'un pôle isolé'); assert(by('bridge').length === 1 && by('bridge')[0].a === node(5, 2) && by('bridge')[0].b >= 20 && by('under').length === 1 && by('river').map((e) => e.reach).join() === '0,1,2,3,4,5,6,7', 'pont, souterrain, fleuve');
+  for (let z = 1; z < 5; z++) { const a = g.zones[z - 1].poles[1], b = g.zones[z].poles[1], e = E.find((q) => q.a === node(z, 2) && q.b === node(z + 1, 2)); assert(e && e.len >= Math.hypot(a.x - b.x, a.y - b.y) - 1, 'de marché à marché ' + z); }
+  ST.ROADS.push({ a: 'brumeval', b: 'havre', pts: [], cells: [0, 0, 1, 1], wide: 0, way: 1 }); try { const q = M.zone_net.netOf(ST.townCell.seed, g, ST.SETTLEMENTS, node, (x, y) => { const c = Z.subZoneAt.both(ST.townCell.seed, x, y); return node(c & 255, (c >> 8) & 7, c >> 15); }); assert(JSON.stringify(q) === JSON.stringify(E), 'un chemin construit en jeu change le graphe'); } finally { ST.ROADS.pop(); }
+  const kb = JSON.stringify(g).length; assert(kb < 12000, 'graphe : ' + kb + ' octets'); assert(!/three|document\.|window\./.test(await src('zone_graph') + await src('zone_poles') + await src('zone_net') + await src('zone_tick')), 'graphe et simulation purs');
+  const W = M.sim_worker, m = await W.genMacroWorld(ST.townCell.seed); assert(m.graph === g || JSON.stringify(m.graph) === JSON.stringify(g), 'le Worker réexporte le même graphe'); assert(m.zones.length === 4096 && [1, 2, 3, 4, 5].every((z) => m.zones.includes(z)) && m.subs.every((k, i) => (m.zones[i] ? (k & 7) >= 1 && (k & 7) <= 4 : k === 0)), 'carreaux du Worker');
+});
+
+await test('Zones : graphe, octets zone et subZone justes pour tous les êtres au départ, après un jour, et quand un être change de zone ; le héros garde sa zone au passage d\'une frontière', async () => {
+  const { s, SC, seed } = await zonesWorld(), Z = M.zone_graph, CA = M.cause_acts || await import(SRC + 'cause_acts.js'), GP = await import(SRC + 'gameplay.js'), p = s.playerIdx, v = M.strait.straitOf(seed), want = (i) => { const n = getNpc(s, i, {}); return Z.subZoneAt.both(seed, n.gridX, n.gridY); }, got = (i) => { const n = getNpc(s, i, {}); return n.zone | n.subZone << 8; };
+  const bad = () => { const L = []; for (let i = 0; i < s.npcCount; i++) if (i !== p && got(i) !== want(i)) L.push(i + ':' + got(i) + '/' + want(i)); return L; };
+  assert(!bad().length, 'au départ : ' + bad().slice(0, 5)); const kinds = new Set(); for (let i = 0; i < s.npcCount; i++) kinds.add(got(i)); assert(kinds.size >= 12, 'des êtres dans ' + kinds.size + ' sous-zones');
+  const h0 = s.npcCount; s.minute = 17 * 60; for (let k = 0; k < 8400; k++) { SC.simTick(s); if (s.events.length > 2000) s.events.length = 0; } assert(s.npcCount >= h0 && s.day === 2 && s.minute === 7 * 60, 'le soir, la nuit, l\'aube du lendemain');
+  const at = s.dv, was = []; for (let i = 0; i < s.npcCount; i++) was.push(at.getInt32(i * 64 + 4, true)); for (let k = 0; k < 10; k++) SC.simTick(s); // une minute : chacun est relu une fois ; seul qui marche encore peut avoir un pas de retard
+  const late = bad().filter((q) => { const i = parseInt(q, 10); return was[i] === at.getInt32(i * 64 + 4, true); }); assert(!late.length, 'après un jour : ' + late.slice(0, 5)); assert(bad().length <= 3, bad().length + ' marcheurs à la frontière');
+  let i = -1; for (let j = 0; j < s.npcCount && i < 0; j++) { const n = getNpc(s, j, {}); if (j !== p && n.bitFlags & FL.ALIVE && n.bitFlags & FL.BEAST && !CA.inView(s, n.gridX, n.gridY)) i = j; }
+  const far = Z.poleOf(getNpc(s, i, {}).zone === 5 ? 3 : 5, 4); assert(CA.relocate(s, [i], far.x, far.y) === 1 && got(i) === want(i) && getNpc(s, i, {}).zone === (far === Z.poleOf(5, 4) ? 5 : 3), 'porté ailleurs : sa zone le suit tout de suite');
+  setNpc(s, i, { gridX: v.cit.x, gridY: v.cit.y }); for (let k = 0; k < 10; k++) M.zone_tick.stepZones(Object.assign(s, { sub: k }), 0); assert(getNpc(s, i, {}).subZone & 0x80, 'sur l\'île PvP : bit 7 posé dans la minute');
+  const b = CA.bring(s, { faction: 3, bitFlags: FL.BEAST, beastVar: 1, stage: 0, copper: 0 }, { kind: 'wolf' }, far.x, far.y); assert(b >= 0 && got(b) === want(b), 'né loin du héros : ' + b);
+  let x = 0; while (M.biome.zoneAt(seed, x, 0) === 1) x++; const T = Z.zoneGraph(); setNpc(s, p, { gridX: 0, gridY: 0 }); GP.stepAwareness(s, {}, 0.25); const z0 = getNpc(s, p, {}).zone; // hystérésis : la case de l'autre côté ne fait pas basculer le héros, dix cases plus loin si
+  setNpc(s, p, { gridX: x, gridY: 0 }); GP.stepAwareness(s, {}, 0.25); assert(z0 === 1 && getNpc(s, p, {}).zone === 1 && T.zones[0].poles.length === 4, 'le héros garde sa zone au ras de la frontière'); setNpc(s, p, { gridX: x + 60, gridY: 0 }); GP.stepAwareness(s, {}, 0.25); assert(getNpc(s, p, {}).zone === 2 && !s.pvp, 'plus loin, il en change');
+});
+
+await test('Zones : graphe, état s.w.zn : deux mondes jumeaux égaux au lendemain, sauvegarde et reprise à l\'identique, puis même suite ; lecteurs purs, justes avant l\'installation', async () => {
+  const SV = M.save, ZS = M.zone_state, { s, SC } = await zonesWorld(), t = (await zonesWorld()).s, J = (q) => JSON.stringify(q.w.zn), run = (q, n) => { for (let k = 0; k < n; k++) { SC.simTick(q); if (q.events.length > 2000) q.events.length = 0; } };
+  const v = createWorldState(7); assert(ZS.zoneState(v, 3) === 0 && ZS.zoneInfo(v, 2).state === 'Sauvage' && ZS.foyersOf(v, 0).length === 0 && ZS.bridgeOk(v, 5) && ZS.reachOf(v, 4).z === 1 && ZS.reachOf(v, 0).foul === 0 && !v.w, 'les lecteurs ne créent rien');
+  const z = s.w.zn; assert(z.z.length === 5 && z.n.length === 20 && z.a.rv.length === 9 && z.a.ws.length === 5 && z.p.r.length === 5 && z.f.length >= 12, 'forme figée'); assert(SC.worldCheck(s) === '', SC.worldCheck(s));
+  assert(ZS.foyersOf(s, 0).length === z.f.length && [1, 2, 3, 4, 5].every((q) => ZS.foyersOf(s, q).length && ZS.foyersOf(s, q).every((f) => f.z === q && f.st === ZS.FOYER.LIVE)) && ZS.zoneInfo(s, 1).stock[1] > 0, 'foyers et réserve du marché');
+  const b = M.bridge_plan.bridgesOf()[0], k = ZS.bridgeOk.key(b); assert(Number.isInteger(k) && ZS.bridgeOk(s, b)); z.a.br[k] = [0, 9]; assert(!ZS.bridgeOk(s, b) && !ZS.bridgeOk(s, k)); delete z.a.br[k];
+  s.minute = t.minute = 23 * 60; run(s, 1200); run(t, 1200); assert(J(s) === J(t), 'jumeaux'); assert(s.w.zn.d === s.day && s.w.zn.z[0][1] === 1, 'un jour de plus dans l\'état');
+  s.w.zn.a.rv[3] = 40; s.w.zn.z[2][0] = 2; const j = J(s), sv = await SV.saveLocalTlv(s), r = await SV.loadLocalTlv(sv.bytes); M.collide.installCollide(r, M.grid.getCell); assert(J(r) === j, 'rechargé à l\'identique'); SC.installSim(r); assert(J(r) === j, 'reprise : l\'installation ne refait rien'); assert(ZS.zoneState(r, 3) === 2 && ZS.reachOf(r, 3).foul === 40);
+  let e = 0; for (let i = 0; i < s.npcCount; i++) if (s.dv.getUint16(i * 64 + 8, true) !== r.dv.getUint16(i * 64 + 8, true)) e++; assert(e <= 3, e + ' octets de zone changés par la reprise');
+  z.z[0][2] = NaN; assert(/^zones/.test(SC.worldCheck(s)), 'worldCheck voit un état cassé');
+});
+
+await test('Zones : graphe, le Sommeil rattrape les heures dans l\'ordre (minuit, puis l\'heure), une seule fois ; un pas de simulation ne coûte presque rien', async () => {
+  const { s, SC } = await zonesWorld(), ZT = M.zone_tick, Z = s.w.zn, G = M.zone_graph.zoneGraph; s.minute = 21 * 60; ZT.stepZones(s, 1); const d0 = Z.z[0][1], h0 = Z.h; assert(h0 === s.day * 24 + 21, 'à l\'heure');
+  Z.a.rv[0] = 100; s.day++; s.minute = 6 * 60; assert(ZT.stepZones(s, 2) === 9 && Z.h === s.day * 24 + 6 && Z.d === s.day && Z.z[0][1] === d0 + 1 && Z.a.rv[0] === 50, 'neuf heures dormies, un minuit : ' + JSON.stringify([Z.h, Z.d, Z.z[0], Z.a.rv[0]])); assert(ZT.stepZones(s, 1) === 0, 'rejoué une seule fois');
+  s.day += 9; assert(ZT.stepZones(s, 2) === 72 && Z.z[0][1] === d0 + 4, 'trois jours rattrapés au plus'); assert(SC.worldCheck(s) === '', SC.worldCheck(s));
+  const time = (f, n) => { let best = 1e9; for (let r = 0; r < 5; r++) { const t = performance.now(); for (let k = 0; k < n; k++) f(k); best = Math.min(best, (performance.now() - t) / n); } return best; };
+  const still = time((k) => { s.sub = k % 10; ZT.stepZones(s, 0); }, 200), one = time((k) => G.stamp(s, k % s.npcCount), 2000), hour = time(() => { Z.h--; ZT.stepZones(s, 1); }, 20);
+  assert(still < 0.3 && one < 0.01 && hour < 3, `par pas ${still.toFixed(4)} ms, par être ${one.toFixed(5)} ms, par heure ${hour.toFixed(3)} ms`);
+});
+// <<< tests zones, graphe
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

@@ -7,6 +7,8 @@
 //   node tools/map.mjs png out.png [--at 40,52] [--size 400] [--px 2] [--seed 7] [--biome]   carte en couleurs (PNG sans dépendance) ;
 //                                                    --biome : teinte du biome (biome.js) sous les arbres et l'eau ;
 //                                                    --zone : teinte de la zone (5 de l'île PvE, 5 anneaux de l'île PvP), frontières marquées ;
+//                                                    --sub : teinte des 20 sous-zones (Farm or, Troc bleu, Loot violet, Mobs rouge ; clair en Z1, sombre en Z5) et des
+//                                                    10 de l'île PvP, leurs pôles nommés sur l'image, puis la liste : lieu, case, part de la zone, foyers ;
 //                                                    --world : le monde entier, les deux îles dans le cadre (1 point = 2 cases ; --step N)
 // Légende ASCII : ~ eau  = route  + dalles  # bloqué (mur, maison, meuble)  G porte de rempart  r pièce visitable  T arbre
 //                 " broussaille  . herbe  , terre  f champ  ^ roche  o filon  * neige  @ centre du bourg
@@ -48,7 +50,7 @@ if (cmd === 'find') {
   out.push(`${gates} cases de porte de rempart, ${nRooms.size} pièces visitables dans le cadre`);
   console.log(out.join('\n'));
 } else if (cmd === 'png') {
-  const WORLD = argv.includes('--world'), ZONE = argv.includes('--zone'), file = argv[1] || 'carte.png', st = Math.max(1, +opt('--step', WORLD ? 2 : 1)), px = +opt('--px', WORLD ? 1 : 2);
+  const WORLD = argv.includes('--world'), ZONE = argv.includes('--zone'), SUBZ = argv.includes('--sub'), file = argv[1] || 'carte.png', st = Math.max(1, +opt('--step', WORLD ? 2 : 1)), px = +opt('--px', WORLD ? 1 : 2);
   const box = WORLD ? [Math.min(-530, isle.cx - 390), Math.min(-530, isle.cy - 390), Math.max(530, isle.cx + 390), Math.max(530, isle.cy + 390)] : null; // les deux îles et leurs eaux
   const [cx, cy] = box ? [(box[0] + box[2]) >> 1, (box[1] + box[3]) >> 1] : opt('--at', '0,0').split(',').map(Number), N = box ? Math.ceil((box[2] - box[0]) / st) : +opt('--size', 400), H = box ? Math.ceil((box[3] - box[1]) / st) : N, W = N * px;
   const x0 = cx - (N >> 1) * st, y0 = cy - (H >> 1) * st, L = W * 3 + 1, BIO = argv.includes('--biome');
@@ -56,11 +58,18 @@ if (cmd === 'find') {
   const ZC = [[[214, 226, 128], [120, 190, 92], [70, 164, 150], [178, 128, 84], [204, 84, 70]], [[182, 206, 226], [150, 160, 220], [128, 118, 200], [170, 92, 178], [236, 120, 190]]]; // Z1 … Z5 : île PvE (vert, puis brun et rouge), île PvP (bleus, puis violet et rose)
   const WCOL = [[24, 46, 82], [92, 150, 200], [150, 214, 240]]; // bits 17-19 d'une case d'eau (grid.js)
   const COL = [[96, 130, 70], [120, 100, 72], [196, 176, 130], [130, 130, 128], [52, 92, 140], [128, 96, 60], [90, 80, 96], [235, 238, 242], [70, 60, 50], [170, 168, 160]];
-  const raw = Buffer.alloc(L * H * px), SB = {}, up = new Uint8Array(N), area = new Map(); let left = 0;
+  const KC = [null, [236, 196, 74], [82, 142, 226], [176, 104, 214], [222, 84, 66]], ZG = SUBZ ? await imp('zone_graph') : null; // Farm, Troc, Loot, Mobs
+  const raw = Buffer.alloc(L * H * px), SB = {}, up = new Uint16Array(N), area = new Map(); let left = 0;
   for (let j = 0; j < H; j++) for (let i = 0; i < N; i++) {
     const x = x0 + i * st, y = y0 + j * st, k = cell(x, y), tree = k.cover === 2 && k.flags & 1; let col = COL[k.surf] || [255, 0, 255];
     if (k.surf === 4 && ((k.v >>> 17) & 7) === 2) col = [84, 158, 214]; // le Fleuve commun, plus clair que les autres eaux
-    if (ZONE) {
+    if (SUBZ) {
+      const b = bio.sampleBiome(seed, x, y, SB), m = b.sea ? 0 : ZG.subZoneAt.both(seed, x, y), l = i ? left : m, u = j ? up[i] : m, other = m && ((l && l !== m) || (u && u !== m)); up[i] = left = m;
+      if (m && k.surf !== 4) area.set(m, (area.get(m) || 0) + 1);
+      if (k.surf === 4) col = WCOL[(k.v >>> 17) & 7] || WCOL[0]; else if (k.flags & 4) col = [250, 240, 214]; else if (k.flags & 1 && !tree) col = [40, 36, 34];
+      else col = KC[(m >> 8) & 7].map((v) => (v + 40 * (3 - (m & 255)) / 2) * (0.6 + b.e * 0.5) * (1.12 - (m & 255) * 0.1) * (tree ? 0.86 : 1));
+      if (other && !(k.flags & 4)) col = (l && (l & 255) !== (m & 255)) || (u && (u & 255) !== (m & 255)) ? [22, 18, 24] : [84, 76, 82]; // frontière de zone, de sous-zone
+    } else if (ZONE) {
       const b = bio.sampleBiome(seed, x, y, SB), z = b.sea ? 0 : b.pv * 8 + b.z, edge = z && ((i && left && left !== z) || (j && up[i] && up[i] !== z)); up[i] = left = z;
       if (z && k.surf !== 4) area.set(z, (area.get(z) || 0) + 1);
       if (k.surf === 4) col = WCOL[(k.v >>> 17) & 7] || WCOL[0]; // eau profonde (mer, lac), eau vive, Fleuve commun
@@ -72,12 +81,20 @@ if (cmd === 'find') {
     for (let b = 0; b < px; b++) for (let a = 0; a < px; a++) { const o = (j * px + b) * L + 1 + (i * px + a) * 3; for (let q = 0; q < 3; q++) raw[o + q] = Math.max(0, Math.min(255, col[q])); }
   }
   const arm = Math.max(3, 2 * px), mark = (x, y, c3) => { const i = Math.round((x - x0) / st), j = Math.round((y - y0) / st); if (i < 1 || j < 1 || i >= N - 1 || j >= H - 1) return; for (let d = -arm; d <= arm; d++) for (const [a, b] of [[i * px + d, j * px], [i * px, j * px + d]]) if (a >= 0 && b >= 0 && a < W && b < H * px) raw.set(c3, b * L + 1 + a * 3); };
-  for (const p of places) mark(p.x, p.y, p.what === 'bourg' ? [255, 60, 40] : [255, 220, 0]);
+  if (!SUBZ) for (const p of places) mark(p.x, p.y, p.what === 'bourg' ? [255, 60, 40] : [255, 220, 0]);
+  const G = ZG && ZG.zoneGraph(seed), poles = G ? [...G.zones.flatMap((z) => z.poles.map((p) => [z, p, 0])), ...G.rings.flatMap((z) => z.poles.map((p) => [z, p, 1]))] : [];
+  for (const [, p] of poles) { mark(p.x, p.y, [255, 255, 255]); write(p.name, Math.round((p.x - x0) / st) * px + arm + 2, Math.round((p.y - y0) / st) * px + [0, -9, -2, 5, 5][p.k]); }
   if (ZONE) mark(isle.cx, isle.cy, [255, 255, 255]);
+  function write(t, X, Y) { // lettres de 3 × 5 points, cernées de sombre
+    const F = 'A25755B65656C34443D65556E74647F74644G34553H55755I72227J11152K55655L44447M57755N65555O25552P65644Q25563R65655S34216T72222U55557V55552W55775X55255Y55222Z71247-00700\'22000', s = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), P = [], dot = (x, y, c3) => { if (x >= 0 && y >= 0 && x < W && y < H * px) raw.set(c3, y * L + 1 + x * 3); };
+    [...s].forEach((ch, n) => { const q = F.indexOf(ch); if (q >= 0 && ch !== ' ') for (let r = 0; r < 5; r++) for (let b = 0; b < 3; b++) if ((+F[q + 1 + r] >> (2 - b)) & 1) P.push([X + n * 4 + b, Y + r]); });
+    for (const [x, y] of P) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) dot(x + i, y + j, [14, 12, 18]); for (const [x, y] of P) dot(x, y, [255, 252, 240]);
+  }
   fs.writeFileSync(file, png(W, H * px, raw));
-  console.log(`${file} : ${N * st}x${H * st} cases autour de ${cx},${cy} (${px} px pour ${st} case${st > 1 ? 's' : ''}) ; croix rouges = bourgs, jaunes = lieux${ZONE ? ', blanche = centre de l\'île PvP' : ''}`);
+  console.log(`${file} : ${N * st}x${H * st} cases autour de ${cx},${cy} (${px} px pour ${st} case${st > 1 ? 's' : ''}) ; ${SUBZ ? 'croix blanches = pôles des sous-zones' : 'croix rouges = bourgs, jaunes = lieux'}${ZONE ? ', blanche = centre de l\'île PvP' : ''}`);
   if (ZONE) { console.log(combo); for (const z of [...area.keys()].sort((a, b) => a - b)) console.log(`  ${canon.zoneLabel(z & 7, z >> 3).padEnd(30)} rgb(${ZC[z >> 3][(z & 7) - 1].join(',')})  ${(area.get(z) * st * st * 4 / 1e6).toFixed(2)} km² au sec dans le cadre`); }
-} else { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 11).join('\n')); process.exit(1); }
+  if (SUBZ) { console.log(combo); for (const [z, p, pv] of poles) console.log(`  ${pv ? 'PvP ' : ''}Z${z.z} ${canon.SUB_NAME[p.k]}`.padEnd(15) + `${p.name.padEnd(34)} case ${(p.x + ',' + p.y).padEnd(10)} ${String(p.share).padStart(5)} %  ${((area.get(z.z | (p.k | (pv ? 128 : 0)) << 8) || 0) * st * st * 4 / 1e6).toFixed(2)} km² au sec dans le cadre  (${p.place.what})`); for (const z of G.zones) console.log(`  foyers Z${z.z} : ${z.lairs.map((l) => l.name + ' ' + l.x + ',' + l.y).join(' · ')}`); }
+} else { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 13).join('\n')); process.exit(1); }
 
 function png(w, h, raw) { // RVB 8 bits, lignes déjà préfixées du filtre 0
   const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });

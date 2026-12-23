@@ -10,6 +10,9 @@
 //   débouchés, citadelle. Défauts « ! » : zone sans lieu de vie, bourg hors de sa zone, route royale coupée ou étroite, pont interrompu,
 //   débouché ou chemin dans l'eau, second passage possible entre les îles (diffusion à pied depuis le parvis, pont barré), bourg, lieu ou
 //   route sur l'île PvP.
+//   Sous-zones (zone_graph.js) : part Farm/Troc/Loot/Mobs de chaque zone et Loot/Mobs de chaque anneau (% des cases), poids du
+//   graphe (noms et places des pôles : tools/map.mjs png --sub). Défauts « ! » : pôle manquant (ou posé faute de mieux sur une case nue), pôle hors de sa zone, sous-zone de moins de 5 % de sa
+//   zone, case de terre sans sous-zone, pôle qu'aucune arête ne relie aux autres.
 //   Défauts « ! » : terre dans le détroit (hors des deux îles), terre PvP hors bornes (x ≤ 1024, |y| < 2000), détroit de moins
 //   de 30 cases d'eau profonde. Sur un arbre d'avant les deux îles (main v22) : île PvE seule.
 const KM = 4 / 1e6, r2 = (v) => Math.round(v * 100) / 100, pc = (a, b) => (b ? Math.round(a / b * 100) : 0);
@@ -33,6 +36,7 @@ export default async function ({ seed, imp, grid, c }) {
   if (!p) return out;
   const F = await imp('fleuve'); if (F) Object.assign(out, await fleuve({ seed, imp, grid, c, L, CO, F }));
   const SR = await imp('strait'); if (SR && (await imp('settlement')).townCell.sites) Object.assign(out, await lieux({ seed, imp, grid, CO, SR }));
+  const ZG = await imp('zone_graph'); if (ZG) Object.assign(out, await graphe({ seed, imp, L, ZC, ZG, p }));
   isle(true, p.cx - 390, p.cy - 390, p.cx + 390, p.cy + 390);
   out['île PvP : centre'] = p.cx + ',' + p.cy;
   // terre hors des deux îles (îlot dans le détroit ou au large) et terre PvP hors bornes : cadre des deux îles, 1 case sur 3
@@ -56,6 +60,22 @@ export default async function ({ seed, imp, grid, c }) {
   }
   out['détroit : largeur mini d\'eau profonde (cases)'] = min;
   out['!terre hors des deux îles'] = stray * 9; out['!terre PvP hors bornes (x ≤ 1024, |y| < 2000)'] = far * 9; out['!détroit de moins de 30 cases'] = min < I.ISLES.STRAIT ? 1 : 0;
+  return out;
+}
+
+async function graphe({ seed, imp, L, ZC, ZG, p }) { // les 20 sous-zones de l'île PvE et les 10 de l'île PvP, case par case (1 sur 3)
+  const B = await imp('biome'), g = ZG.zoneGraph(seed), n = new Map(), t = new Map(), out = {}, add = (M, k) => M.set(k, (M.get(k) || 0) + 1); let bare = 0;
+  for (const [cx, cy, r, pv] of [[0, 0, 530, false], [p.cx, p.cy, 390, true]]) for (let y = cy - r; y <= cy + r; y += 3) for (let x = cx - r; x <= cx + r; x += 3) {
+    if (B.zoneAt.sea(seed, x, y) || !!L.zoneRaw.pvp(seed, x, y) !== pv) continue; const c = ZG.subZoneAt.both(seed, x, y), k = (c >> 8) & 7; if (!(k >= (pv ? 3 : 1) && k <= 4) || !!(c & 0x8000) !== pv) { bare++; continue; } add(n, c); add(t, (pv ? 8 : 0) + (c & 255));
+  }
+  let miss = 0, small = 0, off = 0; const up = Array.from({ length: 30 }, (_, i) => i), f = (i) => (up[i] === i ? i : (up[i] = f(up[i]))); for (const e of g.edges) up[f(e.a)] = f(e.b);
+  for (const [A, K, pv] of [[g.zones, [1, 2, 3, 4], 0], [g.rings, [3, 4], 1]]) A.forEach((z) => {
+    const P = K.map((k) => z.poles.find((q) => q.k === k)), v = K.map((k) => (n.get(z.z | (k | (pv ? 128 : 0)) << 8) || 0) / (t.get(pv * 8 + z.z) || 1) * 100), name = `${pv ? 'PvP' : 'PvE'} Z${z.z} : `;
+    P.forEach((q, i) => { if (!q || !q.name || q.place.what === 'cell') miss++; else if (ZG.subZoneAt.both(seed, q.x, q.y) !== (z.z | (K[i] | (pv ? 128 : 0)) << 8)) off++; if (v[i] < 5) small++; });
+    out[name + (pv ? 'Loot/Mobs (% des cases)' : 'Farm/Troc/Loot/Mobs (% des cases)')] = v.map((q) => Math.round(q)).join('/');
+  });
+  out['graphe des zones : arêtes'] = g.edges.length; out['graphe des zones : poids (Ko)'] = r2(JSON.stringify(g).length / 1024);
+  out['!pôle manquant'] = miss; out['!pôle hors de sa sous-zone'] = off; out['!sous-zone de moins de 5 % de sa zone'] = small; out['!terre sans sous-zone (cases)'] = bare * 9; out['!pôles isolés du graphe'] = up.filter((_, i) => f(i) !== f(0)).length;
   return out;
 }
 

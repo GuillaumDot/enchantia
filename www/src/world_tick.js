@@ -18,6 +18,7 @@ import { stepHeist } from './cart_heist.js';
 import { clearRigs } from './cart_clear.js';
 import { stepRiders, stepRidersDay } from './riders.js';
 import { stepMinesDay } from './mine.js'; import { stepFoundDay } from './mine_found.js';
+import { stepZones } from './zone_tick.js';
 
 const N = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0), LOC = Object.fromEntries(LOCATIONS.map((l) => [l.key, l]));
 const CROPS = /^(drought|blight|locusts|hailstorm|frost)$/, LARDER = /^(rats|theft|smuggling)$/;
@@ -59,6 +60,7 @@ function note(s) { // dans un bourg, le héros note les prix du jour (Almanach) 
 // Un pas de simulation (clk = retour de stepClockAndWeather.tick : 0, 1 minute passée, 2 jour nouveau). Retourne le nombre d'heures traitées.
 export function stepWorld(s, clk) {
   const W = worldOf(s), T = transientOf(s);
+  if (!clk) stepZones(s, 0); // zone et sous-zone d'un être sur dix à chaque pas (zone_tick.js)
   if (s.tick % 3 === 0) stepFooting(s);
   if (s.tick % 20 === 0) stepTrackers(s);
   if (!clk) { if (T.sweep) { T.sweep = 0; clearRigs(s); } return 0; } // au pas d'après la minute, quand tout le monde a bougé : nul ne reste dans un attelage (cart_clear.js)
@@ -74,6 +76,7 @@ export function stepWorld(s, clk) {
     for (let n = Math.min(3, s.day - W.d); n > 0; n--) { stepClimateDay(s); stepEconomyDay(s); stepMinesDay(s); stepFoundDay(s); stepCartsDay(s); stepRidersDay(s); stepEntropyDay(s); stepFire.day(s); }
     W.d = s.day;
   }
+  stepZones(s, clk); // la simulation macro des zones, après la journée des bourgs dont elle lit les réserves
   return done;
 }
 
