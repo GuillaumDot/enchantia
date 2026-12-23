@@ -64,6 +64,7 @@ function scan(s, eco, p) { // 1 fois par seconde : qui chasse quoi, qui prend pe
     if (Math.abs(n.gridX - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) { if (eco[i]) end(s, eco, i, n); continue; }
     near.push(i);
   }
+  if (s.pvp && stepEcoHunt.rivals) stepEcoHunt.rivals(s, eco, near); // île PvP : deux camps en vue l'un de l'autre se battent (pvp_near.js)
   const sight = SEE_PLAYER[(p.posture | 0) % 3];
   for (const i of near) {
     const n = getNpc(s, i, N), e = s.ext[i] || {};
@@ -154,4 +155,5 @@ export function stepEcoHunt(s) {
   }
   return live;
 }
+stepEcoHunt.rivals = null;
 stepEcoHunt.state = (s, i) => (s.eco && s.eco[i] ? s.eco[i].st : '');

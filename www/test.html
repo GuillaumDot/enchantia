@@ -1535,6 +1535,14 @@ Object.assign(EXPORTS, {
   gfx_mark: 'createMark stepMark',
   mark_spot: 'groundY targetPos' });
 // <<< marqueur et bulles
+// >>> zones pvp : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('pvp_fauna', 'pvp_camps', 'pvp_near', 'pvp_apex'); ALL.push('pvp_fauna', 'pvp_camps', 'pvp_near', 'pvp_apex');
+Object.assign(EXPORTS, {
+  pvp_fauna: 'CAMP PVP PVP_KINDS pvpSheet pvpHead pvpPlan CAMP_NAME',
+  pvp_camps: 'AWAY pvpCamps HEAD',
+  pvp_near: 'pvpNear',
+  pvp_apex: 'pvpApex' });
+// <<< zones pvp
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -16489,6 +16497,92 @@ await test('Zones et v22.9 : le Worker envoie aussi le graphe des zones, qu\'il 
   const ww = await src('world_worker'), wg = await src('world_gen'); assert(/zones: p\.zones/.test(ww) && wg.indexOf('zoneGraph.take(p.zones)') > 0 && wg.indexOf('zoneGraph.take(p.zones)') < wg.indexOf('importSaveFile(p.bytes)'), 'envoyé par le Worker, posé avant de lire le monde');
 });
 // <<< tests zones et v22.9
+// >>> tests zones pvp
+const PV = { fauna: await import(SRC + 'pvp_fauna.js'), camps: await import(SRC + 'pvp_camps.js'), near: await import(SRC + 'pvp_near.js'), apex: await import(SRC + 'pvp_apex.js'), isle: await import(SRC + 'pvp_isle.js') };
+const pvpWorld = async () => { // le monde entier, le héros sur l'île ; run : n pas, le héros ne meurt pas ; mob : les vivants de l'île dans la grille
+  const w = await zonesWorld(), { s, SC } = w, p = s.playerIdx, Z = s.w.zn, log = [], G = M.zone_graph.zoneGraph.of(s), P = PV.fauna.pvpPlan(w.seed, G.rings), v = M.strait.straitOf(w.seed);
+  const at = (x, y) => setNpc(s, p, { gridX: Math.round(x), gridY: Math.round(y) }), mob = () => { const L = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].pvc !== undefined && getNpc(s, i, {}).bitFlags & FL.ALIVE) L.push(i); return L; };
+  const run = (n, each) => { for (let k = 0; k < n; k++) { if (s.combat) s.combat = null; if (s.tick % 50 === 0) setNpc(s, p, { hp: 100, hunger: 0, thirst: 0 }); SC.simTick(s); if (each) each(k); for (const e of s.events) if (e.t === 'zone' || e.t === 'death') log.push(e); s.events.length = 0; } };
+  return { ...w, p, Z, G, P, v, at, mob, run, log, heads: () => Z.p.r.reduce((a, q) => a + q[0] + q[1] + q[2], 0), rows: () => PV.camps.pvpCamps.rows(Z) };
+};
+
+await test('Zones : PvP, 60 à 80 têtes au premier jour sur six graines, trois camps dans chaque anneau, de plus en plus rares et de plus en plus fortes vers le centre ; ni gîte ni poste dans la brume des débouchés, au parvis ou dans l\'eau', async () => {
+  const { pvpPlan, pvpSheet, pvpHead, PVP, PVP_KINDS } = PV.fauna, Z = M.zone_graph, B = M.biome, S = M.strait;
+  for (const seed of [7, 4242, 99, 123, 2026, 31337]) {
+    const P = pvpPlan(seed, Z.zoneGraph(seed).rings), v = S.straitOf(seed), n = P.slots.map((R) => R.reduce((a, q) => a + q.n, 0)), all = n.reduce((a, b) => a + b, 0) + 1, f = P.slots.map((R, i) => R.reduce((a, q) => { for (let m = 0; m < q.n; m++) a += pvpHead.force(q.k, i + 1, 100, m); return a; }, 0) / n[i]);
+    assert(all >= 60 && all <= 80, `graine ${seed} : ${all} têtes`); for (let i = 1; i < 5; i++) assert(n[i] <= n[i - 1] && f[i] > f[i - 1], `graine ${seed}, anneau ${i + 1} : ${n} têtes, force ${f.map((q) => Math.round(q))}`); assert(n[4] < n[0] / 2 && f[4] > f[0] * 3, 'le centre n\'est pas assez rude');
+    P.slots.forEach((R, i) => { assert(new Set(R.map((q) => pvpSheet(q.k).camp)).size === 3, `graine ${seed} : un camp manque à l'anneau ${i + 1}`); for (const q of R) { assert(q.n >= q.min && q.n <= q.max && PVP_KINDS[q.k], 'groupe ' + JSON.stringify(q)); assert(B.zoneAt.pvp(seed, q.x, q.y) && B.zoneAt(seed, q.x, q.y) === i + 1 && B.zoneAt.tier(seed, q.x, q.y) === i + 6 && !B.zoneAt.sea(seed, q.x, q.y), `gîte hors de son anneau : ${q.x},${q.y}`); } });
+    const spots = [...P.slots.flat(), ...P.posts]; for (const q of spots) { for (const m of v.mouths) assert(Math.hypot(q.x - m.x, q.y - m.y) > S.STRAIT.FOG + 11, `graine ${seed} : un gîte à ${Math.hypot(q.x - m.x, q.y - m.y).toFixed(0)} cases d'un débouché`); assert(Math.hypot(q.x - v.plaza.x, q.y - v.plaza.y) > S.STRAIT.FOG + 11, 'un gîte au parvis'); }
+    assert(P.posts.length === 6 && new Set(P.posts.slice(0, 3).map((q) => q.x + ',' + q.y)).size === 3, 'un poste devant chaque débouché');
+  }
+  assert(PVP.cap === 80 && PVP_KINDS.slice(0, 9).join() === 'wolf,boar,bear,rat,lynx,aurochs,ghoul,basilisk,troll', 'rangs figés : ils sont dans la sauvegarde'); for (const k of ['golem', 'spirit', 'vampire']) assert(PVP_KINDS.includes(k), k + ' n\'a pas sa place');
+});
+
+await test('Zones : PvP, l\'île vit loin du héros : quatre-vingts jours de rixes, de naissances et d\'arrivées, trois camps toujours debout, aucun être créé dans la grille, aucun humain ; chaque débouché tour à tour guetté ou désert', async () => {
+  const { s, Z, G, seed, heads, rows, mob } = await pvpWorld(), I = PV.isle.stepPvpIsle, n0 = s.npcCount, seen = {}, post = [[0, 0], [0, 0], [0, 0]], at = heads(); let raids = 0, dead = 0, come = 0, lo = 99, hi = 0, d0 = s.day; assert(at >= 59 && at <= 79 && Z.p.ap[0] === 100, 'premier jour : ' + at);
+  s.events.length = 0; for (let d = d0 + 1; d <= d0 + 80; d++) {
+    s.day = d; s.season = Math.floor(d / 14) % 4; for (let h = 0; h < 24; h++) { s.minute = h * 60; const t = { h: d * 24 + h, d, hour: h, live: 1 }; if (!h) I(s, G, Z, 2, t); I(s, G, Z, 1, t); }
+    for (const e of s.events) { if (e.k === 'pvp_raid') { raids++; dead += e.n; } if (e.k === 'pvp_come') { come += e.n; seen[e.how] = 1; } } s.events.length = 0; const e = I.check(s, G, Z), n = heads(); assert(!e, `jour ${d} : ${e}`); lo = Math.min(lo, n); hi = Math.max(hi, n);
+    const c = [0, 1, 2].map((k) => Z.p.r.reduce((a, q) => a + q[k], 0)); assert(c.every((k) => k > 2), `jour ${d} : un camp s'éteint ${c}`); for (let m = 1; m <= 3; m++) post[m - 1][rows().some((q) => q.r[1] === m) ? 1 : 0]++;
+  }
+  assert(lo >= 45 && hi < 80, `de ${lo} à ${hi} têtes`); assert(raids > 60 && dead > 30, `${raids} rixes, ${dead} morts`); assert(heads() <= at + come - dead + 60 && seen.born && seen.rise && (seen.swim || seen.sea), 'd\'où viennent-ils : ' + Object.keys(seen)); assert(post.every(([a, b]) => a >= 8 && b >= 30), 'guet des débouchés : ' + JSON.stringify(post));
+  assert(s.npcCount === n0 && !mob().length, 'l\'île vide de témoins ne pose personne'); for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, {}); if (n.bitFlags & FL.ALIVE && !(n.bitFlags & FL.BEAST)) assert(!M.isles.onPvp(seed, n.gridX, n.gridY), `un humain sur l'île : ${i}`); }
+  assert(JSON.stringify(Z.p).length < 1100, 'état de l\'île : ' + JSON.stringify(Z.p).length + ' octets');
+});
+
+await test('Zones : PvP, le héros approche : les groupes sortent des nombres hors de sa vue, tête pour tête, blessés compris, et y rentrent quand il s\'en va ; morts et blessures gardées ; sauvegarde et reprise au milieu de l\'île', async () => {
+  const { s, SC, p, Z, P, at, mob, run, heads, rows } = await pvpWorld(), CA = M.cause_acts || await import(SRC + 'cause_acts.js'), SV = M.save, C = PV.camps, n0 = heads(), q = P.slots[1][0], r = Z.p.r[1][3][0], g = C.pvpCamps.gid(2, 0), mine = () => mob().filter((i) => s.ext[i].grp === g); r[3] = 40;
+  run(20); assert(!mob().length, 'loin de l\'île, personne'); at(q.x + 60, q.y); const seenAt = new Set(); s.events.length = 0; SC.simTick(s); for (let k = 0; k < 12; k++) { for (const e of s.events) if (e.t === 'spawn') { const n = getNpc(s, e.idx, {}); if (s.ext[e.idx].pvc !== undefined) { assert(!CA.inView(s, n.gridX, n.gridY), 'posé sous ses yeux'); seenAt.add(e.idx); } } s.events.length = 0; SC.simTick(s); }
+  let L = mine(); assert(L.length === r.length - C.HEAD && r[1] & C.AWAY && L.every((i) => seenAt.has(i)), `groupe posé : ${L.length} pour ${r.length - C.HEAD}`); assert(heads() === n0 && !PV.isle.stepPvpIsle.check(s, null, Z), 'têtes gardées ' + heads() + ' ' + PV.isle.stepPvpIsle.check(s, null, Z));
+  const hurt = L.map((i) => getNpc(s, i, {})).find((n) => n.hp < n.maxHp); assert(hurt && Math.abs(hurt.hp / hurt.maxHp - 0.4) < 0.02, 'le blessé l\'est toujours'); assert(L.every((i) => s.ext[i].lead === (i === L.find((j) => s.ext[j].lead === -1) ? -1 : L.find((j) => s.ext[j].lead === -1))), 'un chef, les autres le suivent');
+  for (const i of mob()) { const n = getNpc(s, i, {}); assert(n.bitFlags & FL.BEAST && (n.zone | 0) >= 1 && n.subZone & 0x80, 'une bête, avec la zone de l\'île'); }
+  const [a, b] = L.filter((i) => s.ext[i].lead >= 0), nb = getNpc(s, b, {}); setNpc(s, b, { hp: Math.round(nb.maxHp * 0.7) }); CA.slay(s, a, 'test', -1, false); run(10); assert(r.length - C.HEAD === L.length - 1 && r.slice(C.HEAD).includes(70), 'lu dans la grille : ' + r);
+  const sv = await SV.saveLocalTlv(s), t = await SV.loadLocalTlv(sv.bytes); M.collide.installCollide(t, M.grid.getCell); SC.installSim(t); assert(JSON.stringify(t.w.zn.p) === JSON.stringify(Z.p), 'repris à l\'identique'); for (let k = 0; k < 12; k++) SC.simTick(t);
+  const back = []; for (let i = 0; i < t.npcCount; i++) if (t.ext[i] && t.ext[i].grp === g && getNpc(t, i, {}).bitFlags & FL.ALIVE) back.push(i); assert(back.length === L.length - 1 && !PV.isle.stepPvpIsle.check(t, null, t.w.zn), `reprise : ${back.length} dans la grille, pas de doublure`);
+  const n1 = heads(); at(40, 52); run(12); assert(!mob().length && !(r[1] & C.AWAY) && heads() === n1 && r.slice(C.HEAD).includes(70), 'rangés, blessures gardées : ' + r); assert(rows().every((o) => !(o.r[1] & C.AWAY)) && SC.worldCheck(s) === '', SC.worldCheck(s));
+  let far = 0; for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, {}); if (n.bitFlags & FL.ALIVE && s.ext[i] && s.ext[i].grp >= 1e6) far++; } assert(!far, 'aucun être de l\'île oublié dans la grille');
+});
+
+await test('Zones : PvP, deux camps en vue l\'un de l\'autre se battent sur la grille et au tour par tour, ceux d\'un même camp jamais ; plus faible, on décampe ; sur l\'île PvE rien ne change', async () => {
+  const { s, p, seed, at, mob, run, log, P } = await pvpWorld(), CA = M.cause_acts || await import(SRC + 'cause_acts.js'), R = M.relations || await import(SRC + 'relations.js'), F = PV.fauna, K = (k) => F.PVP_KINDS.indexOf(k), q = P.slots.slice(2).flat().find((o) => [[0, 0], [1, 0], [0, 2], [4, 0], [3, 3], [8, 8]].every(([a, b]) => CA.bring.free(s, o.x + a, o.y + b))), out = [];
+  const put = (k, g, x, y, hp = 100) => { const S = F.pvpSheet(k), i = CA.bring(s, x, y, F.pvpHead(K(k), 3, hp, 1), { ...(S.old ? {} : { kind: k }), grp: g, pvc: S.camp, den: [x, y], home: [x, y], lead: -1 }); assert(i >= 0, k + ' posé'); out.push(i); return i; };
+  s.minute = 22 * 60; at(40, 52); const wolf = put('wolf', 2e6, q.x, q.y), w2 = put('wolf', 2e6, q.x + 1, q.y), bear = put('bear', 2e6 + 1, q.x, q.y + 2), gh = put('ghoul', 2e6 + 2, q.x + 4, q.y, 40), rat = put('rat', 2e6 + 3, q.x + 3, q.y + 3), troll = put('troll', 2e6 + 4, q.x + 8, q.y + 8);
+  assert(R.foes(s, wolf, gh) && R.foes(s, gh, troll) && R.foes(s, troll, wolf) && !R.foes(s, wolf, w2) && !R.foes(s, wolf, bear), 'camps ennemis, camp ami'); const wild = []; for (let i = 0; i < s.npcCount && wild.length < 2; i++) if (!out.includes(i) && s.ext[i] && s.ext[i].grp !== undefined && getNpc(s, i, {}).bitFlags & FL.BEAST && (getNpc(s, i, {}).beastVar & 3) !== 3) wild.push(i); assert(wild.length === 2 && !R.foes(s, wild[0], wild[1]) && !R.foes(s, wild[0], gh), 'les bêtes du pays gardent la paix');
+  at(q.x - 12, q.y); M.gameplay || (M.gameplay = await import(SRC + 'gameplay.js')); M.gameplay.stepAwareness(s, {}, 0.25); assert(s.pvp === true, 'sur l\'île'); let chase = 0; const fell = (e) => e.t === 'death' && out.includes(e.idx) && out.includes(e.by); for (let k = 0; k < 600 && !log.some(fell); k++) run(1, () => { if (s.eco && s.eco[wolf] && s.eco[wolf].st === 'chase') chase++; });
+  assert(chase > 0 || log.some(fell), 'la meute court sus à la goule'); assert(log.some((e) => e.k === 'pvp_clash') && log.some(fell), 'rixe jouée et mort sur la grille : ' + JSON.stringify(log.filter((e) => e.k === 'pvp_clash').concat(out.map((i) => getNpc(s, i, {})).map((n) => [n.hp, n.gridX, n.gridY, n.bitFlags]))));
+  const sc = PV.near.pvpNear.scan, eco = {}, L = [rat, troll], xr = getNpc(s, rat, {}); for (const i of out) if (!L.includes(i)) setNpc(s, i, { bitFlags: 256 }); setNpc(s, rat, { bitFlags: 256 | FL.ALIVE, hp: 30, maxHp: 30 }); setNpc(s, troll, { bitFlags: 256 | FL.ALIVE, gridX: getNpc(s, rat, {}).gridX + 4, gridY: getNpc(s, rat, {}).gridY }); s.eco = eco; s.th = {}; sc(s, eco, L); assert(eco[rat] && eco[rat].st === 'flee' && eco[troll] && eco[troll].st === 'chase' && eco[troll].tg === rat, 'le rat décampe devant le troll : ' + JSON.stringify(eco) + xr.hp);
+});
+
+await test('Zones : PvP, une heure sur deux un camp voisin marche sur celui que le héros observe et la rixe a lieu sous ses yeux ; dans la brume d\'un débouché, la meute lâche sa piste', async () => {
+  const { s, at, mob, run, log, P, v, rows } = await pvpWorld(); let k = 0; for (let g = 0; g < 4 && k < 2; g++) { const q = P.slots[3 + (g >> 1)][g & 1]; s.minute = 18 * 60; at(q.x + 45, q.y); run(20); at(q.x + 14, q.y + 3); run(60 * 60 * 1.5); if (log.some((e) => e.k === 'pvp_clash')) k++; if (k) break; } assert(k, 'aucune rixe en quatre soirs auprès des anneaux 4 et 5');
+  const L = mob(); assert(L.length, 'des bêtes sorties'); const i = L.find((j) => getNpc(s, j, {}).stage | 0), m = v.mouths[1]; at(m.x, m.y + 3); setNpc(s, i, { gridX: m.x + 4, gridY: m.y, bitFlags: 256 | FL.ALIVE }); s.th = { [i]: { st: 2, t: s.tick } }; s.minute = 600; let out = 0; const d = () => { const n = getNpc(s, i, {}); return Math.hypot(n.gridX - m.x, n.gridY - m.y); };
+  PV.near.pvpNear.min(s, M.zone_graph.zoneGraph.of(s), s.w.zn); assert(!s.th[i] && s.ext[i].calm > s.tick && getNpc(s, i, {}).bitFlags & FL.FLEE, 'la brume brouille la piste'); const d0 = d(); run(60); out = d(); assert(out > d0 + 2 || !mob().includes(i), `elle s'éloigne du débouché : ${d0.toFixed(0)} puis ${out.toFixed(0)}`);
+});
+
+await test('Zones : PvP, l\'apex errant : un seul, il chasse la nuit les bêtes et les morts des anneaux 3 à 5 et rentre avec ses prises ; tué, il laisse son butin et un autre ne vient par le ciel qu\'après plus d\'une semaine, hors de la vue', async () => {
+  const { s, SC, p, Z, G, at, mob, run, heads } = await pvpWorld(), A = PV.apex.pvpApex, I = PV.isle.stepPvpIsle, c = A.cit(s), wy = () => mob().filter((i) => s.ext[i].kind === 'wyrm'), beat = (d, h, b = 1) => { s.day = d; s.minute = h * 60; I(s, G, Z, b, { h: d * 24 + h, d, hour: h, live: 1 }); };
+  const T0 = A.units(Z.p.c[0]); let hunts = 0, day = 0; for (let d = s.day + 1; d < 32; d++) for (let h = 0; h < 24; h++) { s.events.length = 0; if (!h) beat(d, 0, 2); beat(d, h); for (const e of s.events) if (e.k === 'pvp_raid' && e.a === 'wyrm') { hunts++; assert(e.z >= 3 && !/troll|golem|basilisk/.test(e.b), 'proie hors de ses terres : ' + JSON.stringify(e)); if (h >= 5 && h < 19) day++; } }
+  assert(hunts >= 5 && !day, `${hunts} chasses, ${day} en plein jour`); assert(Z.p.ap[5] > 2 && A.units(Z.p.c[0]) > T0, 'le trésor grossit de ses prises'); assert(Z.p.ap[1] === c.x && !(Z.p.ap[3] & 1) || Z.p.ap[3] & 1, 'rentré');
+  s.minute = 11 * 60; Z.h = s.day * 24 + 11; Z.d = s.day; at(c.x + 60, c.y); run(20); assert(wy().length === 1 && heads() + 1 === I.count(s).heads, 'le wyrm, un seul : ' + wy().length); const w = wy()[0], n = getNpc(s, w, {}); assert(n.hp === A.AP.hp && n.level >= 15 && s.ext[w].boss && n.beastVar % 5 === 4 && Math.hypot(n.gridX - c.x, n.gridY - c.y) < 12, 'dans sa cour');
+  Z.p.ap[6] = { pelt: 3 }; const CA = M.cause_acts || await import(SRC + 'cause_acts.js'); CA.slay(s, w, 'test', -1, false); run(10); assert(Z.p.ap[0] === 0 && Z.p.c[4] === 0 && !wy().length, 'mort, le trône est vide'); const pile = [...M.ground.groundOf(s).values()].find((q) => q.title === 'Prises du wyrm'); assert(pile && pile.inv.pelt === 3, 'ce qu\'il portait est tombé avec lui'); assert(SC.worldCheck(s) === '', SC.worldCheck(s));
+  const due = Z.p.ap[4], d1 = s.day; assert(due >= d1 + 9 && due <= d1 + 15, 'retour au jour ' + due); at(c.x, c.y + 10); beat(due, 0, 2); assert(Z.p.ap[0] === 0, 'pas sous les yeux du héros'); at(40, 52); for (let d = d1 + 1; d < due; d++) beat(d, 0, 2); assert(Z.p.ap[0] === 0, 'pas avant son heure'); beat(due + 1, 0, 2); assert(Z.p.ap[0] === 100 && Z.p.c[4] === 1, 'un autre a pris la place'); beat(due + 2, 0, 2); assert(!wy().length && I.count(s).apex === 1, 'un seul à la fois');
+});
+
+await test('Zones : PvP, la Citadelle : un trésor réel dans un coffre, jamais tiré d\'une table ; le vider se sait, réveille ses gardiens et amène des gardes les jours suivants, qui se lassent ; le trône se prend quand l\'apex est mort ; les restes des anneaux au pôle Loot', async () => {
+  const { s, p, Z, G, at, run, log, rows } = await pvpWorld(), A = PV.apex.pvpApex, I = PV.isle.stepPvpIsle, c = A.cit(s), C = PV.camps.pvpCamps, had = { ...Z.p.c[0] }; at(c.x + 62, c.y); run(12); const st = s.structures[Z.p.c[3] - 1]; assert(st && st.kind === 'chest' && st.owner === -1 && Z.p.c[0] === 0, 'le coffre est posé avant qu\'on le voie');
+  assert(Object.keys(had).every((k) => st.inv[k] === had[k]) && Object.keys(st.inv).length === Object.keys(had).length, 'le trésor tel quel'); const own = !s.structures.some((o, i) => o.kind === 'chest' && i !== Z.p.c[3] - 1 && Math.hypot(o.x - c.x, o.y - c.y) < 20); assert(own, 'un seul coffre'); const day = s.day; assert(C.guards(Z, day) === 0, 'pas de garde sans pillard');
+  at(st.x + 1, st.y); st.inv = {}; run(12); assert(Z.p.c[2] === 1 && Z.p.c[1] === s.day && log.some((e) => e.k === 'pvp_loot'), 'le vol se sait'); run(30); assert(Z.p.c[2] === 1, 'compté une fois'); at(40, 52); run(12); assert(C.guards(Z, s.day) === 1 && C.guards(Z, s.day + 13) === 0, 'des gardes, puis plus');
+  s.day++; s.minute = 0; I(s, G, Z, 2, { h: s.day * 24, d: s.day, hour: 0, live: 1 }); assert(rows().some((q) => (q.r[1] & 15) >= 4 && q.z >= 4), 'un groupe du centre garde une entrée'); Z.p.c[2] = 0;
+  const o = G.rings[1].poles[0]; Z.p.r[1][4] = { bones: 4, pelt: 2 }; s.minute = 600; Z.h = s.day * 24 + 10; Z.d = s.day; at(o.x + 50, o.y); run(12); const pile = [...M.ground.groundOf(s).values()].find((q) => q.title === 'Charnier' && Math.hypot(q.x - o.x, q.y - o.y) < 5); assert(pile && pile.inv.bones === 4 && pile.inv.pelt === 2 && !Z.p.r[1][4].bones, 'le charnier de l\'anneau 2 à son pôle Loot, une fois');
+  Z.p.ap = [0, c.x, c.y, 0, s.day + 9, 0, {}]; Z.p.c[4] = 0; const [tx, ty] = A.throneAt(s); for (const q of rows()) if (q.z === 5) q.r.length = PV.camps.HEAD; C.tally(Z); at(tx, ty); run(12); assert(Z.p.c[4] === 2 && log.some((e) => e.k === 'pvp_throne' && e.who === 2), 'le héros sur le trône : ' + JSON.stringify(Z.p.c)); Z.p.c[2] = 2; assert(C.guards(Z, s.day) === 0, 'le maître du trône n\'est pas assiégé par les siens');
+});
+
+await test('Zones : PvP, loin de l\'île, elle ne coûte rien : la minute, l\'heure et le jour d\'un monde entier, héros au bourg ; la sauvegarde ne grossit que de quelques centaines d\'octets', async () => {
+  const { s, G, Z } = await pvpWorld(), I = PV.isle.stepPvpIsle, SV = M.save, time = (f, n) => { let best = 1e9; for (let r = 0; r < 5; r++) { const t = performance.now(); for (let k = 0; k < n; k++) f(k); best = Math.min(best, (performance.now() - t) / n); } return best; }, T = { h: s.day * 24 + 9, d: s.day, hour: 9, live: 1 };
+  const min = time(() => I(s, G, Z, 0, T), 400), hour = time((k) => { T.h++; I(s, G, Z, 1, T); }, 60); s.events.length = 0; assert(min < 0.02 && hour < 1, `minute ${min.toFixed(4)} ms, heure ${hour.toFixed(3)} ms`);
+  const a = (await SV.saveLocalTlv(s)).bytes.length, keep = Z.p; Z.p = { r: [0, 0, 0, 0, 0].map(() => [0, 0, 0, [], {}]), ap: [0, 0, 0, 0, 0, 0, {}], c: [{}, 0, 0, 0, 0, 0, 0] }; const b = (await SV.saveLocalTlv(s)).bytes.length; Z.p = keep; assert(a - b < 900, `l'île pèse ${a - b} octets`);
+});
+// <<< tests zones pvp
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

@@ -35,10 +35,11 @@ export function sideOf(s, i, n) {
 // a et b sont-ils ennemis ? Hors-la-loi et bêtes sauvages contre tous les autres camps ; bourg contre héros seulement s'il y a rancune.
 export function foes(s, a, b) {
   const sa = sideOf(s, a), sb = sideOf(s, b);
-  if (sa === sb) return false;
+  if (sa === sb) return sa === SIDE.WILD && !!foes.wild && foes.wild(s, a, b); // sur l'île PvP, les camps se battent entre eux (pvp_near.js)
   if (sa <= 1 && sb <= 1) return isFeud(s, sa === 1 ? a : b);
   return true;
 }
+foes.wild = null;
 
 // i prend-il part à un combat qui éclate près de lui ? 0 = non, 1 = oui, 2 = garde : seulement s'il a un ennemi à combattre.
 export function joins(s, i) {
