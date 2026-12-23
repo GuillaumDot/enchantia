@@ -15,6 +15,7 @@ export function targetsOf(t) { // ce qu'un sentier doit desservir : [motif, x, y
 }
 export default async function ({ imp, seed, grid, town, land, cell }) {
   const TC = town.TC, at = (x, y) => town.townCell(Math.round(x), Math.round(y)), T = town.SETTLEMENTS.filter((t) => t.r > 0), G = await imp('settle_grid'), F = await imp('settle_feat'), I = await imp('interiors'), P = await imp('settle_path');
+  const FL = await imp('fleuve'), BP = await imp('bridge_plan'), fo = {}, river = (x, y) => { if (!FL || FL.fleuveAt(seed, x, y, fo).d >= fo.w) return false; const b = BP.bridgeAt(x, y); return !!(b && !b.quay && b.cells.length); }; // sur un pont du Fleuve commun : compté par 60_zones
   let n = 0, ok = 0, okW = 0, nW = 0, eau = 0, shut = 0, shutY = 0, steps = 0, line = 0, lanes = 0, bad = 0, ring = [0, 0, 0, 0], post = [], big = 0, fy = 0, fh = 0, rond = 0, nr = 0, hs = 7;
   const kinds = [0, 0, 0], walk = (x, y) => { const c = cell(x, y); return !(c.flags & 1) && (c.surf !== 4 || c.flags & 4); };
   for (const t of T) {
@@ -26,7 +27,7 @@ export default async function ({ imp, seed, grid, town, land, cell }) {
     for (const l of t.lanes || []) { lanes++; steps += l.cells.length / 2; line += l.d; }
     const R = t.r + 40; // eau sous les rues et sentiers du bourg (hors routes) ; arbres plantés ; anneau de lisière
     for (let y = Math.floor(t.y - R); y <= t.y + R; y++) for (let x = Math.floor(t.x - R); x <= t.x + R; x++) {
-      const c = at(x, y); if (c >= TC.STREET && land.wetAt(x, y)) eau++;
+      const c = at(x, y); if (c >= TC.STREET && land.wetAt(x, y) && !river(x, y)) eau++;
       if (G.planted(x, y)) kinds[G.planted.kind ? G.planted.kind(x, y) : 0]++;
       const d = Math.hypot(x - t.x, y - t.y), v = t.plan ? 2 : 0; if (d >= t.r - 2 && d <= t.r + 6) { const q = cell(x, y); if (q.surf !== 4) { ring[v + 1]++; if (q.cover === 2 && q.flags & 1) ring[v]++; } }
     }

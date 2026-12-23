@@ -1,6 +1,6 @@
 // www/src/elem_water.js — L'eau sous les pieds (CORE pur, 0 Three/DOM/aléa) : profondeur d'une case, qui y a pied, freinage, sol humide.
 // Une seule profondeur, posée sur le lit dessiné (relief.reliefCell) : une berge et un gué se passent à pied, le milieu d'une rivière
-// ou d'un lac non. Chacun a pied jusqu'à la moitié de son corps : un enfant s'arrête avant un homme, un cheval passe où le chien nage.
+// ou d'un lac non ; le chenal du Fleuve commun (fleuve.js, code d'eau 2) n'a aucun gué, seule sa lisière se laisse patauger. Chacun a pied jusqu'à la moitié de son corps : un enfant s'arrête avant un homme, un cheval passe où le chien nage.
 // moistureAt(s, x, y) : humidité du sol, nourrie par l'eau proche (flore et champs ; à lire par flora_hydro.hydroAt, qui la retient).
 import { MATH_CAPS } from './data_world.js';
 import { getCell } from './grid.js';
@@ -8,22 +8,26 @@ import { hash2D } from './state.js';
 import { sampleBiome, BIOME } from './biome.js';
 import { reliefCell } from './relief.js';
 import { iceAt } from './climate.js';
+import { fleuveAt } from './fleuve.js';
 
 export const WATER_PHYS = Object.freeze({
-  bodyH: 1.7, waistK: 0.5, lakeDeep: 2.4, riverDeep: 1.15, basin: 1.05, ford: 5, fordMax: 0.8, drag: 0.58, moistR: 5,
+  bodyH: 1.7, waistK: 0.5, lakeDeep: 2.4, riverDeep: 1.15, fleuve: 1.6, basin: 1.05, ford: 5, fordMax: 0.8, drag: 0.58, moistR: 5,
   child: [0.4, 0.55, 0.7, 1], // part de la taille adulte, par âge (ageLife)
   beast: { horse: 0.95, cow: 0.85, stag: 0.85, bear: 0.8, deer: 0.65, ghoul: 0.8, bandit: 0.8, boar: 0.5, roe: 0.5, chamois: 0.5, wolf: 0.5, eel: 9, wyrm: 9, small: 0.35 },
 });
 
-const FL = MATH_CAPS.FLAGS, W = WATER_PHYS, WILD = ['wolf', 'boar', 'bear', 'stag'], S = {}, RC = {};
-const wet = (g, x, y) => (getCell(g, x, y) & 15) === 4;
+const FL = MATH_CAPS.FLAGS, W = WATER_PHYS, WILD = ['wolf', 'boar', 'bear', 'stag'], S = {}, RC = {}, FV = {};
+const wet = (g, x, y) => (getCell(g, x, y) & 15) === 4, shore = (g, x, y) => !wet(g, x + 1, y) || !wet(g, x - 1, y) || !wet(g, x, y + 1) || !wet(g, x, y - 1);
 
 // Profondeur d'eau (m) en (x, y), sans tenir compte de la glace ni des ponts : 0 au sec, 0,85 au plus où un adulte a pied.
 export function waterDepthAt(s, x, y) {
   const g = s && s.grid; if (!g || !wet(g, x, y)) return 0;
   const { rv, e, b } = sampleBiome(s.seed, x, y, S), rc = reliefCell(g, x, y, RC), bed = rc.water > rc.ground ? rc.water - rc.ground : 0.12;
+  if (rv === 2) { // fleuve : profond partout, sauf la case au ras d'une berge quand elle n'est pas sur l'axe (une barrière sans trou, même à la source)
+    const d = fleuveAt(s.seed, x, y, FV).d; return d > 0.75 && shore(g, x, y) ? W.fordMax : W.fleuve + Math.max(0, 1 - d / 5) * 0.8;
+  }
   if (rv) { // rivière : la berge, et les gués (une anse de 16 m sur cinq, tirée de la graine) ; ailleurs le courant est profond
-    const bank = !wet(g, x + 1, y) || !wet(g, x - 1, y) || !wet(g, x, y + 1) || !wet(g, x, y - 1);
+    const bank = shore(g, x, y);
     return bank || (hash2D(x >> 3, y >> 3, s.seed ^ 0x90e) >>> 0) % W.ford === 0 ? Math.min(W.fordMax, Math.max(0.2, bed + (bank ? 0 : 0.2))) : Math.max(W.riverDeep, bed + 0.75);
   }
   if (e < 0.2) { const t = Math.max(0, Math.min(1, (0.2 - e) / 0.045)); return Math.max(bed, 0.18 + t * t * W.lakeDeep); } // lac, mer : la pente depuis la rive

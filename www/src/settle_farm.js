@@ -8,7 +8,7 @@
 // Contrat pour les voisins : t.farms[] = { x, y, a, w, dp, house, hay, path, form, twin } ; la clôture (trois côtés, ouverte vers la
 // maison et la meule) est un tracé de t.fences (fence_line.js), ajusté aux chemins une fois tout posé.
 import { TC, hf, put, at, freeRect, fillRect, track } from './settle_grid.js';
-import { bestSpot } from './settle_land.js';
+import { bestSpot, bank } from './settle_land.js';
 import { fenceRun } from './fence_line.js';
 import { pathFrom } from './settle_path.js';
 
@@ -19,8 +19,8 @@ function hedge(t, cx, cy, dx, dy, w, dp) { // clôture en U autour de la pièce 
   return fenceRun(t, [P(-dp / 2, -W), P(D, -W), P(D, W), P(-dp / 2, W)]);
 }
 
-function room(cx, cy, dx, dy, w, dp) { // la pièce tient-elle entière sur un sol libre (ni rue, ni parcelle, ni autre champ) ?
-  for (let v = -dp / 2; v <= dp / 2; v += 0.5) for (let u = -w / 2; u <= w / 2; u += 0.5) if (at(cx + dx * v - dy * u, cy + dy * v + dx * u) > TC.CLEAR) return false;
+function room(cx, cy, dx, dy, w, dp) { // la pièce tient-elle entière sur un sol libre (ni rue, ni parcelle, ni autre champ, ni lit du fleuve) ?
+  for (let v = -dp / 2; v <= dp / 2; v += 0.5) for (let u = -w / 2; u <= w / 2; u += 0.5) { const x = cx + dx * v - dy * u, y = cy + dy * v + dx * u; if (at(x, y) > TC.CLEAR || bank(x, y) < 1.5) return false; }
   return true;
 }
 

@@ -4,7 +4,7 @@
 // s'y relie par un sentier et laisse un repère t.spots[clé] = [x, y] (postes de travail pour la vie des PNJ et du bétail).
 // townWet(x, y) : 1 = eau, 2 = arbre de verger (lu par grid.genCell) — indépendant de la graine, comme les bourgs.
 import { TC, hf, put, at, disk, track, planted } from './settle_grid.js';
-import { bestSpot } from './settle_land.js';
+import { bestSpot, bank } from './settle_land.js';
 import { fenceRun } from './fence_line.js';
 import { pathFrom } from './settle_path.js';
 
@@ -12,10 +12,10 @@ const WET = new Map(), K = (x, y) => (x + 4096) * 8192 + (y + 4096);
 export function townWet(x, y) { const v = WET.get(K(x, y)) | 0; return v === 3 || !v ? (planted(x, y) ? 2 : 0) : v; } // 2 : verger ou arbre de place (settle_grid.plant)
 
 const P = (t, k, x, y, rot = 0, sx = 1) => t.props.push({ k, x, y, rot, sx });
-function free(x, y, R) { // disque entièrement libre : ni parcelle, ni champ, ni route ou accotement, ni eau déjà posée
+function free(x, y, R) { // disque entièrement libre : ni parcelle, ni champ, ni route ou accotement, ni eau déjà posée, ni lit du fleuve
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy > R * R) continue; const c = at(x + dx, y + dy);
-    if ((c !== 0 && c !== TC.TOWN) || WET.has(K(x + dx, y + dy)) || planted(x + dx, y + dy)) return false;
+    if ((c !== 0 && c !== TC.TOWN) || WET.has(K(x + dx, y + dy)) || planted(x + dx, y + dy) || bank(x + dx, y + dy) < 1) return false;
   }
   return true;
 }
@@ -66,10 +66,10 @@ const BUILD = {
     P(t, 'boat_row', s.x - s.dy * 2.2, s.y + s.dx * 2.2, s.a + 1); P(t, 'dead_tree_swamp', s.x + s.dx * 5.4, s.y + s.dy * 5.4, s.a); P(t, 'prop_lantern', s.x - s.dx * 5 + s.dy * 1.5, s.y - s.dy * 5 - s.dx * 1.5);
     return s;
   },
-  orchard(t, a0, wall) { // verger : arbres en rangs réguliers dans leur enclos, charrette de récolte devant l'entrée
+  orchard(t, a0, wall) { // verger : arbres en rangs réguliers dans leur enclos (le rang de devant laisse l'entrée libre : deux troncs en biais la fermaient), charrette de récolte devant l'entrée
     const s = spot(t, 4, a0, t.r + (wall ? 9 : 5), 'orchard'); if (!s) return null;
     disk(s.x, s.y, 5, TC.TOWN); link(t, s, 4, wall, 'orchard');
-    for (let v = -2; v <= 2; v += 2) for (let u = -3; u <= 3; u += 2) WET.set(K(Math.round(s.x + s.dx * v - s.dy * u), Math.round(s.y + s.dy * v + s.dx * u)), 2);
+    for (let v = -2; v <= 2; v += 2) for (let u = -3; u <= 3; u += 2) if (v > -2 || Math.abs(u) > 2) WET.set(K(Math.round(s.x + s.dx * v - s.dy * u), Math.round(s.y + s.dy * v + s.dx * u)), 2);
     fence(t, s, 8, 6, 1); P(t, 'prop_cart', s.x - s.dx * 4.6 + s.dy * 2.2, s.y - s.dy * 4.6 - s.dx * 2.2, s.a + 0.4); P(t, 'prop_crate', s.x - s.dx * 4.4 - s.dy * 2.2, s.y - s.dy * 4.4 + s.dx * 2.2); // charrette et caisse devant l'entrée
     return s;
   },
@@ -109,7 +109,7 @@ const BUILD = {
 export function pondAt(x, y, R, seed) { water({ x, y }, R, seed); } // étang d'un lieu de regroupement (settle_camps.js)
 
 // Outils des motifs voisins (settle_kits.js) : place libre choisie par le pays, sentier, clôture, eau, arbre, case sans eau ni arbre.
-layoutFeats.h = { spot, link, fence, water, tree: (x, y) => WET.set(K(Math.round(x), Math.round(y)), 2), dry: (x, y) => { const v = WET.get(K(Math.round(x), Math.round(y))) | 0; return v !== 1 && v !== 2; } };
+layoutFeats.h = { spot, link, fence, water, tree: (x, y) => WET.set(K(Math.round(x), Math.round(y)), 2), dry: (x, y) => { const v = WET.get(K(Math.round(x), Math.round(y))) | 0; return v !== 1 && v !== 2 && bank(x, y) > 1; } };
 const LEVEL = { pond: 3, harbor: 5, stilts: 4 }; // une eau tient sur un sol de niveau : replat propre au motif (t.flats : biome.js, relief.js)
 const keep = (t, f, s) => { if (!s) return null; t.spots[f] = s; if (LEVEL[f]) t.flats.push([s.x, s.y, LEVEL[f] + 3, LEVEL[f] + 1]); return s; };
 layoutFeats.add = (t, f, a0, wall) => { const s = keep(t, f, BUILD[f](t, a0, wall)); if (s) t.feat = [...(t.feat || []), f]; return s; }; // motif ajouté par le pays : compté comme les autres (économie, métiers)

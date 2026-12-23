@@ -17,6 +17,7 @@ const K = (x, y) => (x + 4096) * 8192 + (y + 4096);
 const up = (o, c) => (o === TC.WALL ? (c === TC.STREET || c === TC.ROAD || c === TC.GATE ? TC.GATE : o) : c > o ? c : o); // une rue traverse l'enceinte : porte ; un quai, une place ou une cour ne percent jamais le rempart
 export function put(x, y, c) {
   x = Math.round(x); y = Math.round(y);
+  if (put.bed && c > TC.CLEAR && c !== TC.ROAD && c !== TC.STREET && put.bed(x, y)) return; // le lit du Fleuve commun ne se comble pas : seuls une route, une rue ou un sentier le passent, sur un pont
   const k = K(x, y), o = cells.get(k) | 0, n = up(o, c);
   if (TREE.has(k)) return; // un arbre planté garde sa case (carré d'herbe dans le pavé)
   if (put.hold) { if (n !== o && !HELD.has(k)) HELD.set(k, o); } else if (HELD.has(k)) HELD.set(k, up(HELD.get(k), c)); // sous une réservation : ce qui s'y pose vraiment
@@ -25,6 +26,7 @@ export function put(x, y, c) {
   cells.set(k, n);
   if (x < B[0]) B[0] = x; if (y < B[1]) B[1] = y; if (x > B[2]) B[2] = x; if (y > B[3]) B[3] = y;
 }
+put.bed = null; // (x, y) => case du chenal ? posé par settle_land.js (ce module reste sans import)
 put.set = (x, y, c) => { put(x, y, c); cells.set(K(x, y), c); }; // pose sans monter : la muraille reprend son vrai tracé (settle_wall.js)
 // Réservation : tant que put.hold est levé, une case posée tient seulement la place (tout ce qui se pose ensuite la voit prise) ;
 // put.free() rend à chaque case ce qu'elle porte vraiment et rend la liste de ces cases (settle_path.js y trace les vrais sentiers).
@@ -46,7 +48,7 @@ export const planted = (x, y) => TREE.has(K(x, y));
 plant.cut = (x, y) => { const k = K(x, y); TREE.delete(k); TKIND.delete(k); }; // abattu : une salle s'étend là (settle_halls.js)
 planted.kind = (x, y) => TKIND.get(K(x, y)) | 0;
 export function disk(cx, cy, r, c) { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) put(x, y, c); }
-export function freeRect(x, y, hw, max = TC.TOWN) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) if (at(x + dx, y + dy) > max) return false; return true; }
+export function freeRect(x, y, hw, max = TC.TOWN) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) if (at(x + dx, y + dy) > max || (put.bed && put.bed(x + dx, y + dy))) return false; return true; }
 export function fillRect(x, y, hw, c) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) put(x + dx, y + dy, c); }
 
 // Sentier : ligne brisée tremblée entre deux points, cases de rue (praticables) sans écraser bâtiments ni murs.

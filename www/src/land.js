@@ -1,10 +1,11 @@
 // www/src/land.js — Terrain brut des deux îles (pur) : ce que la nature donne AVANT que les hommes s'installent.
 // Lu par biome.js (qui y ajoute les clairières des lieux habités) et par settle_land.js (qui choisit où bâtir : sol plat, eau,
-// forêt, roche). Deux feuilles sans import pour seules dépendances (zone_canon.js : profil de la variante tirée par la graine ;
-// isles.js : place de l'île PvP) : settlement.js peut le lire sans cycle d'imports.
-// Île -> régions Z1-Z5 en anneaux puis la mer -> élévation (fbm + crêtes) -> rivières -> humidité -> température -> biome (Whittaker).
+// forêt, roche). Trois feuilles sans import pour seules dépendances (zone_canon.js : profil de la variante tirée par la graine ;
+// isles.js : place de l'île PvP ; fleuve.js : tracé du Fleuve commun) : settlement.js peut le lire sans cycle d'imports.
+// Île -> régions Z1-Z5 en anneaux puis la mer -> élévation (fbm + crêtes) -> rivières et fleuve -> humidité -> température -> biome (Whittaker).
 import { profileAt } from './zone_canon.js';
 import { ISLES, pvpOf, onPvp, ringOf } from './isles.js';
+import { fleuveOf, fleuveAt } from './fleuve.js';
 export const LAND = Object.freeze({ MEADOW: 0, PINEWOOD: 1, DEEPWOOD: 2, MARSH: 3, HIGHLAND: 4, HEATH: 5, BIRCH: 6, BOG: 7, ALPINE: 8, SHORE: 9 });
 const BIOME = LAND;
 function hash2D(x, y, seed) { // même hachage que state.hash2D (recopié : zéro import)
@@ -77,11 +78,22 @@ elev.reset = noiseAt.reset; // vide le cache (tests : le même relief, gardé ou
 // case (zoneRaw), pv : son île (0 PvE, 1 PvP). Le profil P (zone_canon.profileAt : relief, crêtes, climat de la variante que la
 // graine a tirée pour cette zone, ou de l'anneau PvP) est gardé tant que graine, coordonnée et île ne changent pas : landAt le lit
 // une fois pour la case et ses voisines. elev.at(seed, x, y, lo) : la même élévation, île et coordonnée cherchées ici.
-const E = { e: 0, rv: 0, bank: 0, rw: 0, lo: 0, hi: 0 }, P = { sd: -1, zf: 0, pv: 0 };
+const E = { e: 0, rv: 0, bank: 0, rw: 0, lo: 0, hi: 0 }, P = { sd: -1, zf: 0, pv: 0 }, F = { d: 0, w: 0, t: 0, k: 0, e: 0, v: 0 };
 // Sommets arrondis (profil so) : au-dessus de 0,6 la montée ralentit, sans cassure de pente, et n'atteint le plafond 1 qu'à 1,4. Sans cela
 // de hautes crêtes sont coupées net à 1 : 4 cases sur 10 des Pics Glaciaires formaient un seul plateau, à la même hauteur au centimètre.
 const round = (v, so) => { if (v <= 0.6) return v; const t = Math.min(1, (v - 0.6) / 0.8); return v + (0.6 + 0.4 * t * (2 - t) - v) * so; };
 export function elev(seed, x, y, zf, lo, pv = 0) {
+  const f = fleuveAt(seed, x, y, F); // lu d'abord : le premier appel d'une graine trace le fleuve, et passe par raw
+  raw(seed, x, y, zf, lo, pv); if (f.d < f.w + f.v) carve(f, zf, lo); return E;
+}
+// Le Fleuve commun (fleuve.js) creuse sa vallée jusqu'au niveau de son lit, qui ne remonte jamais vers l'aval : berges douces en plaine,
+// gorge dans les hauteurs ; aucune coupure d'altitude, contrairement aux ruisseaux. rv = 2 : son chenal. Dans la mer, plus de chenal.
+function carve(f, zf, lo) {
+  if (E.e < 0.2 && zf > COAST - 0.28) return;
+  const k = sm(f.w, f.w + f.v, f.d); E.e = f.e + (E.e - f.e) * k; if (lo) E.lo = f.e + (E.lo - f.e) * k;
+  E.bank = Math.max(E.bank, 1 - sm(f.w, f.w + 5, f.d)); if (E.rw < 0.024) E.rw = 0.024; if (f.d < f.w) E.rv = 2;
+}
+function raw(seed, x, y, zf, lo, pv) { // le terrain sans le fleuve
   const o = noiseAt(seed >>> 0, x, y) * 6, wx = NV[o], wy = NV[o + 1], ridge = NV[o + 2];
   if (P.zf !== zf || P.sd !== seed || P.pv !== pv) { profileAt(seed, zf, pv, P); P.sd = seed; P.zf = zf; P.pv = pv; }
   const hi = P.hi, low = P.low, rk = ridge * ridge * (0.1 + hi * 0.3) * P.kr; // hautes terres relevées, basses terres affaissées, crêtes
@@ -101,6 +113,7 @@ export function elev(seed, x, y, zf, lo, pv = 0) {
   return E;
 }
 elev.at = (seed, x, y, lo) => { const zr = isle(seed, x, y); return elev(seed, x, y, zr, lo, PV); };
+fleuveOf.ground = { coast: COAST, zone: (seed, x, y) => pve(seed, x, y), angle: (seed) => Math.atan2(pvpOf(seed).uy, pvpOf(seed).ux), sol: (seed, x, y) => raw(seed, x, y, pve(seed, x, y), 1, 0).lo };
 // Arbre de décision des biomes (Whittaker) à partir de e, m, t ; db : décalage du bruit boulaie / prairie (lecture de l'autre côté du seuil).
 const Q = { seed: 0, x: 0, y: 0, j: 0, s: 0, lake: 0, bank: 0, rv: 0, rw: 0, bs: 0, bl: 0, dry: 0, fo: 0, ma: 0, bn: 0, bg: 0, k: 1, nb: 0 }; // case en cours ; bn, bg : bruits lus au plus une fois
 function pick(e, m, t, db) {
@@ -132,14 +145,14 @@ function rim(b, e, m, t) {
   for (let i = 0; i < TT.length; i += 2) { const h = TT[i] + Q.j * TT[i + 1], k = Math.abs(t - h) / WT; if (k < Q.k) { const n = pick(e, m, t > h ? h - 1e-6 : h + 1e-6, 0); if (n !== b) { Q.k = k; Q.nb = n; } } }
   if (Q.bn === Q.bn) { const h = 0.5 - Q.fo * 0.12 - Q.bn, k = Math.abs(h) / WB; if (k < Q.k) { const n = pick(e, m, t, h + (h > 0 ? 1e-6 : -1e-6)); if (n !== b) { Q.k = k; Q.nb = n; } } }
 }
-// Une eau à portée de grève : lac, mer ou rivière à 3 ou 6 cases dans l'une des huit directions (lue pour les seules cases de grève).
-function shoreNear(seed, x, y, zr, pv) {
-  for (let r = 3; r < 7; r += 3) for (let i = 0; i < 8; i++) { const o = elev(seed, x + SX[i] * r, y + SX[(i + 2) & 7] * r, zr, 0, pv); if (o.e < 0.2 || o.rv) return true; }
+// Une eau à portée de grève : lac, mer ou rivière à 3 ou 6 cases (R) dans l'une des huit directions (lue pour les seules cases de grève).
+function shoreNear(seed, x, y, zr, pv, R) {
+  for (let r = 3; r <= R; r += 3) for (let i = 0; i < 8; i++) { const o = elev(seed, x + SX[i] * r, y + SX[(i + 2) & 7] * r, zr, 0, pv); if (o.e < 0.2 || o.rv) return true; }
   return false;
 }
 const SX = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7];
 // Échantillon complet d'une case, écrit dans `out` (zéro allocation) ; c = clairière du lieu habité (0 : terrain vierge) :
-// e élévation, m humidité, t température, s pente, w eau proche (0..1), rv rivière (0/1), pv île (0 PvE, 1 PvP), z zone 1..5 dans la
+// e élévation, m humidité, t température, s pente, w eau proche (0..1), rv rivière (1 ruisseau de bruit, 2 chenal du Fleuve commun), pv île (0 PvE, 1 PvP), z zone 1..5 dans la
 // numérotation de son île (PvP : anneaux inversés), sea mer (0/1), f densité forestière (massifs + clairières), c clairière, r micro-
 // relief, b biome, ca cr cs cd habillage de la zone (cendre, roche nue, neige, bois morts : zone_canon.js) ; hors mode lite aussi :
 // k lisière : 0 à la frontière de biome, 1 au cœur (à RIM cases et plus) ; nb biome de l'autre côté de cette frontière (b au cœur) ;
@@ -160,8 +173,8 @@ export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sa
     out.v = fbm(x + 57, y - 311, 110, seed ^ 0x6b1d, 2); out.g = vnoise(x, y, 13, seed ^ 0x960e) * 0.8 + vnoise(x, y, 5, seed ^ 0x3c1) * 0.2;
     if (zf > COAST - 0.32) Q.bs = 0.265 + out.v * 0.075 + Q.j * 0.4; else if (marshZ < 0.3) Q.bl = 0.222 + out.v * 0.03 + Q.j * 0.3;
   }
-  const rv = g.rv, gb = g.bank; let b = pick(e, m, t, 0);
-  if (!lite && b === BIOME.SHORE && e >= Math.max(0.2, Q.bs) && !shoreNear(seed, x, y, zr, pv)) { Q.dry = 1; b = pick(e, m, t, 0); } // cuvette ou vallon sans eau : pas de grève à sec
+  const rv = g.rv, gb = g.bank, vale = F.d < F.w + F.v; let b = pick(e, m, t, 0);
+  if (!lite && b === BIOME.SHORE && e >= Math.max(0.2, vale ? 0 : Q.bs) && !shoreNear(seed, x, y, zr, pv, vale ? 3 : 6)) { Q.dry = 1; b = pick(e, m, t, 0); } // cuvette, vallon sans eau, haut de la berge du fleuve : pas de grève à sec
   if (!lite) { rim(b, e, m, t); out.k = Q.k; out.nb = Q.nb; }
   let f = fbm(x, y, 22, seed ^ 0x3355, 3) * 0.75 + m * 0.35 - 0.1 + forestZ * 0.2;
   f = cl(f) * (1 - c) * (1 - sm(0.45, 0.9, s) * 0.8) * (1 - sm(0.55, 0.95, gb) * 0.7); // pentes raides et berges : moins d'arbres

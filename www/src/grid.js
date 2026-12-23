@@ -1,6 +1,7 @@
 // www/src/grid.js — GridCell4B 32 bits, chunks LRU remplis case par case, Seed-Delta, éléments, clairance.
 // Bits : 0-3 Surface | 4-6 Element | 7-9 MoistSnow | 10-11 Cover | 12-13 Height | 14-16 Light
-//        17-19 eau : 1 = gèle l'hiver ; hors eau : stade de reconquête 0-5 (wild.js) | 20-23 Flags (20 Occ, 21 Interact, 22 Route, 23 Interior) | 24-31 Duration/StructIdx
+//        17-19 eau : 0 lac ou mer (ne gèle jamais), 1 eau vive peu profonde (ruisseau, mare, bief : gèle l'hiver, gués), 2 chenal du Fleuve
+//        commun (fleuve.js : eau vive PROFONDE, gèle l'hiver, aucun gué, barques) ; tout code non nul gèle (climate.iceAt) ; hors eau : stade de reconquête 0-5 (wild.js) | 20-23 Flags (20 Occ, 21 Interact, 22 Route, 23 Interior) | 24-31 Duration/StructIdx
 import { hash2D } from './state.js';
 import { sampleBiome, treeChance, BIOME } from './biome.js';
 import { townCell, TC } from './settlement.js';
@@ -36,7 +37,7 @@ function genCell(seed, x, y) {
   const pool = !tc && st > 3 && landAt.pool(seed, x, y, b); // mares du marais, trous d'eau noire de la tourbière (land.js) : jamais au pied d'une clôture ni d'un chemin
   const wet = e < 0.2 || b.rv || (pool && b.c < 0.5 && !fc) || fc === FC.WATER; // une curiosité assèche les mares sous elle
   if (road) { surf = paved(x, y) ? SURF.PAVE : SURF.ROAD; flags |= 4; if (wet || tw === 1) { const br = seed === hf.seed && bridgeAt(x, y); cover = br && br.quay && br.id >= 0 ? 0 : 3; h = 0; } } // couvert 3 = pont ou quai ; une berge remblayée (bridge_plan.js) est une route comme une autre
-  else if (tw === 1) { surf = SURF.WATER; h = 0; }
+  else if (tw === 1 || b.rv === 2) { surf = SURF.WATER; h = 0; } // le chenal du fleuve ne se comble pas : aucun bourg ne le barre
   else if (built) { // bourg aplani, sans arbres : parcelles en terre battue, champs labourés, remparts bloquants
     surf = tc === TC.FARM ? SURF.FARM : tc === TC.TOWN ? SURF.GRASS : SURF.DIRT;
     if (tc === TC.WALL) { flags |= 1; cover = 3; } // couvert 3 : abri sans arbre dessiné (gfx_flora)
@@ -66,7 +67,7 @@ function genCell(seed, x, y) {
   if (townSolid.walk(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, charrette… : ferme le passage là où son modèle le couvre (town_solid.js, foot.js)
   if (ft && surf !== SURF.WATER && wildShut(ft, x, y)) { flags |= 1; cover = 3; } // curiosité du dehors (wild_solid.js)
   const moist = surf === SURF.WATER ? 7 : Math.min(7, (b.m * 7 + (bi === BIOME.MARSH || bi === BIOME.BOG ? 2 : 0) + (b.w > 0.6 ? 1 : 0)) | 0);
-  return pack(surf, 0, moist, cover, h, (r >> 8) & 7, surf === SURF.WATER ? (e >= 0.2 ? 1 : 0) : st, flags, 0); // bits 17-19 : eau = 1 si eau vive peu profonde (gèle l'hiver, climate.js), 0 lac ou mer ; sinon stade de reconquête
+  return pack(surf, 0, moist, cover, h, (r >> 8) & 7, surf === SURF.WATER ? (b.rv === 2 ? 2 : e >= 0.2 ? 1 : 0) : st, flags, 0); // bits 17-19 : nature de l'eau (en-tête), sinon stade de reconquête
 }
 
 // Un chunk se remplit case par case, à la première lecture (genCell est pure : même monde, dans n'importe quel ordre). Avant, une seule

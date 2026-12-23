@@ -39,10 +39,11 @@ export function layRoad(ROADS, a, b, wide) { // départ / arrivée aux portes de
   for (let v = 0, bw = 99; v < (bw > 7 ? 12 : 5); v++) { const q = trace(a, b, p0, p1, v), c = wetCost(q); if (c < bc - 0.01) { bc = c; pts = q; bw = wetCost.w; } } // un lac en travers : des détours plus larges sont essayés
   if (fordCost.long(pts) > 6) { // une grande eau en travers malgré tout : la route en fait le tour (plus court chemin sur le pays)
     const q = fordRoute(p0, p1, (x, y, px, py) => { const c = probe(x, y), t = at(x, y), own = Math.hypot(x - a.x, y - a.y) < (a.r | 0) + 3 || Math.hypot(x - b.x, y - b.y) < (b.r | 0) + 3;
-      return (t >= TC.TOWN && t !== TC.FARM && t < TC.ROAD && !own ? 40 : 1) + (c.wet === 2 ? 60 : c.wet === 1 ? 6 : c.wet === 3 ? 2 : 0) + Math.abs(c.e - probe(px, py).e) * 60 + (c.sea ? 1e9 : 0); });
+      return (t >= TC.TOWN && t !== TC.FARM && t < TC.ROAD && !own ? 40 : 1) + (c.wet === 2 ? 60 : c.big ? 25 : c.wet === 1 ? 6 : c.wet === 3 ? 2 : 0) + Math.abs(c.e - probe(px, py).e) * 60 + (c.sea ? 1e9 : 0); });
     if (q && wetCost(q) < bc) pts = q;
   }
   pts = fordPts(pts, (x, y) => at(x, y) < TC.TOWN || at(x, y) === TC.FARM || at(x, y) >= TC.ROAD); // ponts droits au plus étroit du lit
+  pts = fordPts.bank(pts); // le long du fleuve : sur la berge
   const out = [], seen = new Set();
   for (let i = 1; i < pts.length; i++) {
     const p = pts[i - 1], q = pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]);

@@ -3,14 +3,17 @@
 // ce qu'il lui faut et prend la meilleure place libre. Une forge va vers le minerai, un bûcheron en lisière, un moulin vers
 // l'eau, un cimetière au sec sur une butte, un champ sur le plat. Tout dépend de la graine du monde (hf.seed) : deux parties
 // ne donnent jamais le même pays, donc jamais les mêmes bourgs.
-//   probe(x, y)            sonde d'une case : { e, f, m, t, b, wet (0 sec, 1 rivière, 2 lac ou mer, 3 mare de marais), z, sea } (sans la pente :
+//   probe(x, y)            sonde d'une case : { e, f, m, t, b, wet (0 sec, 1 rivière, 2 lac ou mer, 3 mare de marais), big (chenal du
+//                          Fleuve commun), z, sea } (sans la pente :
 //                          le dénivelé d'une couronne, hi - lo, en tient lieu)
 //   wetAt(x, y)            eau naturelle sur la case (rapide : élévation seule)
-//   around(x, y, r0, r1)   bilan d'une couronne : { n, wet, river, lake, forest, rock, bog, meadow, flat, e, f }
+//   bank(x, y)             cases jusqu'à la berge du Fleuve commun (0 et moins : dans son lit ; 1e9 : loin) : rien ne se bâtit dedans
+//   around(x, y, r0, r1)   bilan d'une couronne (le fleuve y compte comme rivière et comme grande eau : un port s'y plaît) : { n, wet, river, lake, forest, rock, bog, meadow, flat, e, f }
 //   fit(kind, x, y, R)     note d'une place pour un motif (plus haut = mieux ; -99 : impossible)
 //   bestSpot(kind, cands)  meilleure place parmi des candidats [{ x, y, … }] (note + part de hasard de la graine)
 import { landAt, elev, LAND } from './land.js';
-import { hf } from './settle_grid.js';
+import { fleuveAt } from './fleuve.js';
+import { hf, put } from './settle_grid.js';
 
 let SEED = hf.seed, C = new Map(), W = new Map();
 const K = (x, y) => (x + 4096) * 8192 + (y + 4096), S = {};
@@ -22,7 +25,7 @@ export function probe(x, y) {
   const k = K(x, y); let p = C.get(k);
   if (p) return p;
   const o = landAt(SEED, x, y, S, 0, true), pool = (o.b === LAND.MARSH && o.r < 0.24) || (o.b === LAND.BOG && o.r < 0.36);
-  p = { e: o.e, f: o.f, m: o.m, t: o.t, b: o.b, wet: o.e < 0.2 ? 2 : o.rv ? 1 : pool ? 3 : 0, z: o.z, sea: o.sea };
+  p = { e: o.e, f: o.f, m: o.m, t: o.t, b: o.b, wet: o.e < 0.2 ? 2 : o.rv ? 1 : pool ? 3 : 0, big: o.rv === 2, z: o.z, sea: o.sea };
   C.set(k, p); return p;
 }
 probe.use = (seed) => { const old = SEED; if ((seed >>> 0) !== SEED) { SEED = seed >>> 0; C = new Map(); W = new Map(); } return old; }; // autre graine (essais) ; rend l'ancienne
@@ -37,6 +40,15 @@ export function wetAt(x, y) { // lac, mer ou rivière sous la case (les mares de
   return w === 1;
 }
 
+const FV = {};
+export function bank(x, y) { const f = fleuveAt(SEED, x, y, FV); return f.d - f.w; }
+bank.side = (x, y) => fleuveAt(SEED, x, y, FV).s; // la rive : 1 ou -1 (0 : loin du fleuve)
+bank.off = (x, y, s, m) => { // le point de la rive s à m cases de l'eau, en face de (x, y)
+  for (let i = 0; i < 3; i++) { const g = (a, b) => { const f = fleuveAt(SEED, a, b, FV); return f.d * f.s * s; }, d = g(x, y), dx = g(x + 0.5, y) - g(x - 0.5, y), dy = g(x, y + 0.5) - g(x, y - 0.5), l = Math.hypot(dx, dy) || 1, k = fleuveAt(SEED, x, y, FV).w + m - d; if (!(Math.abs(k) < 60)) break; x += dx / l * k; y += dy / l * k; }
+  return [x, y];
+};
+put.bed = (x, y) => { const f = fleuveAt(hf.seed, x, y, FV); return f.d < f.w; };
+
 const A = { n: 0, wet: 0, river: 0, lake: 0, forest: 0, rock: 0, bog: 0, meadow: 0, flat: 0, e: 0, f: 0, lo: 1, hi: 0 };
 export function around(x, y, r0, r1, out = A, g = 1, cap = 99) { // couronne r0..r1 sondée en étoile : ce que le lieu a à sa porte (g : maille des sondes, cap : sondes par cercle)
   out.n = out.wet = out.river = out.lake = out.forest = out.rock = out.bog = out.meadow = out.flat = out.e = out.f = out.hi = 0; out.lo = 1;
@@ -46,7 +58,7 @@ export function around(x, y, r0, r1, out = A, g = 1, cap = 99) { // couronne r0.
     for (let i = 0; i < n; i++) {
       const a = (i + j * 0.5) * 6.2832 / n, p = probe(Math.round((x + Math.cos(a) * r) / g) * g, Math.round((y + Math.sin(a) * r) / g) * g);
       out.n++; out.e += p.e; out.f += p.f; if (p.e < out.lo) out.lo = p.e; if (p.e > out.hi) out.hi = p.e;
-      if (p.wet === 1) out.river++; else if (p.wet === 2) out.lake++;
+      if (p.wet === 1) { out.river++; if (p.big) out.lake++; } else if (p.wet === 2) out.lake++;
       if (p.wet === 1 || p.wet === 2) { out.wet++; continue; }
       if (WOODS(p.b) && p.f > 0.42) out.forest++;
       if (p.b === LAND.HIGHLAND || p.b === LAND.ALPINE || p.e > 0.7) out.rock++;

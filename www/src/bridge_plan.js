@@ -4,7 +4,7 @@
 // tout seul. Genres : pas de pierres (sentier, eau étroite), passerelle de planches (sentier), pont de bois à garde-corps (route),
 // pont de pierre à arches (grande route près d'une ville). Un passage qui a l'eau d'un seul côté n'est pas un pont : c'est une berge
 // remblayée (quay). Construit case par case, au premier usage, une fois tout tracé.
-import { TC, cellAt, hf } from './settle_grid.js';
+import { TC, cellAt, hf, put } from './settle_grid.js';
 import { wetAt } from './settle_land.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 
@@ -12,7 +12,7 @@ export const BRIDGE = Object.freeze({ STONES: 0, PLANK: 1, WOOD: 2, STONE: 3, NA
 const K = (x, y) => (x + 4096) * 8192 + (y + 4096), AT = new Map(), N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], N8 = [...N4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const way = (x, y) => { const c = cellAt(x, y); return c === TC.ROAD || c === TC.STREET; };
 const open = (x, y) => cellAt(x, y) < TC.TOWN && wetAt(x, y); // eau que l'on voit : un bourg a comblé la sienne
-const over = (x, y) => { if (!wetAt(x, y)) return false; for (let r = 1; r <= 2; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && open(x + i, y + j)) return true; return false; }; // case de chemin sur une eau qu'on voit à deux pas ; au milieu d'un bourg comblé : quai plein
+const over = (x, y) => { if (!wetAt(x, y)) return false; if (put.bed && put.bed(x, y)) return true; for (let r = 1; r <= 2; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && open(x + i, y + j)) return true; return false; }; // case de chemin sur une eau qu'on voit à deux pas ; au milieu d'un bourg comblé : quai plein ; le Fleuve commun, lui, ne se comble jamais
 const QUAY = Object.freeze({ id: -1, quay: 1, cells: [], type: -1 }); // place ou porte sur l'eau : quai plein
 let LIST = null, RD = null, next = 0;
 const roadAt = (x, y) => { // la route entre deux bourgs qui passe à une case d'ici, ou null

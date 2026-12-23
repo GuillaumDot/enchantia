@@ -14,7 +14,7 @@ const face = (dx, dy) => Math.atan2(dx, dy); // rotation d'un décor dont la fa�
 export function urbanDress(t) {
   const P = t.plan, city = t.kind === 'city', free = (x, y) => at(x, y) <= TC.YARD, lim = 2 * P.rd - P.c * P.rd / P.W - 1;
   const inside = (x, y) => Math.abs(x - t.x) + Math.abs(y - t.y) <= lim; // en deçà du chemin de ronde (pans coupés)
-  const A = (k, x, y, rot = 0, sx = 1) => t.props.push({ k, x, y, rot, sx });
+  const A = (k, x, y, rot = 0, sx = 1) => { if (!put.bed || !put.bed(x, y)) t.props.push({ k, x, y, rot, sx }); }; // rien dans le lit du fleuve
   const soft = (k, x, y, rot) => { if (free(x, y)) A(k, x, y, rot); }; // jamais sur une rue ni dans une maison
   t.stalls = [];
   const stall = (x, y, dx, dy, i) => { // étal tourné vers (dx, dy), marchand devant, ballots derrière
@@ -60,7 +60,7 @@ export function urbanDress(t) {
     const gx = t.x + q.lx, gy = t.y + q.ly;
     for (const sd of [-1, 1]) { A('torch_wall', gx + tx * sd * 1.3 + nx * 0.9, gy + ty * sd * 1.3 + ny * 0.9, face(nx, ny)); if (q.road && city) A('banner_z5', gx + tx * sd * 2.6 + nx * 2.2, gy + ty * sd * 2.6 + ny * 2.2, face(nx, ny)); }
     soft('prop_brazier', gx - nx * 2.5 + tx * 2.2 * Math.sign(q.o), gy - ny * 2.5 + ty * 2.2 * Math.sign(q.o), 0);
-    if (q.road) A('signpost', q.x + nx * 1.5 + tx * 1.9, q.y + ny * 1.5 + ty * 1.9, face(nx, ny)); // au bout du faubourg, là où part la route
+    if (q.road) { const sd = put.bed && put.bed(q.x + nx * 1.5 + tx * 1.9, q.y + ny * 1.5 + ty * 1.9) ? -1.9 : 1.9; A('signpost', q.x + nx * 1.5 + tx * sd, q.y + ny * 1.5 + ty * sd, face(nx, ny)); } // au bout du faubourg, là où part la route
   }
   if (city) for (const a of P.lines) for (const b of P.lines) if (Math.abs(a) !== Math.abs(b)) A('prop_lantern', t.x + a + Math.sign(a) * 0.4, t.y + b + Math.sign(b) * 0.4, 0); // carrefours des rues
   // Cours des maisons selon le quartier ; arbre dans les jardins des notables

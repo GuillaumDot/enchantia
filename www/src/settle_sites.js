@@ -7,7 +7,7 @@ import { TC, hf, put, at, disk, fillRect } from './settle_grid.js';
 import { trail } from './settle_trail.js';
 import { CAMPS, CAMP_BUILD } from './settle_camps.js';
 import { pickCamp } from './settle_pick.js';
-import { fit, around, probe, wetAt } from './settle_land.js';
+import { fit, around, probe, wetAt, bank } from './settle_land.js';
 import { fenceRun } from './fence_line.js';
 import { HUTS, HUT_BUILD } from './settle_huts.js';
 import { MARKS, MARK_BUILD } from './settle_marks.js';
@@ -47,7 +47,7 @@ function place(t, d, i, towns, roads) { // où poser le lieu dans CETTE partie
       const tx = p[j + 1][0] - p[j][0], ty = p[j + 1][1] - p[j][1], tl = Math.hypot(tx, ty) || 1, x = Math.round(p[j][0] - ty / tl * sd * off), y = Math.round(p[j][1] + tx / tl * sd * off);
       const gap = Math.min(...towns.map((q) => Math.hypot(q.x - x, q.y - y) - q.r), ...SITES.map((q) => Math.hypot(q.x - x, q.y - y) - q.r - 2)) - t.r; // route courte entre deux bourgs rapprochés : le plus loin des deux
       const o = around(x, y, t.r + 1, t.r + 9, {}, 2, 12), land = ((o.bog + o.wet) / o.n) * 6 + (/inn|nomad/.test(t.kind) ? (o.rock / o.n) * 4 - (o.meadow / o.n) * 2 : 0) + (probe(x, y).e > 0.78 ? 3 : 0); // relais, halte : au sec, dans le pré, pas au marais ni sur la roche
-      const sc = fit('', x, y, t.r) + fit('', p[j][0], p[j][1], 2) * 0.5 - Math.abs(k) * 0.25 + hf(i, k, sd + 9) * 0.8 - (gap < 10 ? (10 - gap) * 3 : 0) - land;
+      const sc = fit('', x, y, t.r) + fit('', p[j][0], p[j][1], 2) * 0.5 - Math.abs(k) * 0.25 + hf(i, k, sd + 9) * 0.8 - (gap < 10 ? (10 - gap) * 3 : 0) - land - (bank(x, y) < t.r + 3 ? 60 : 0) - (bank(p[j][0], p[j][1]) < 1.5 ? 30 : 0); // ni dans le lit du fleuve, ni sur son pont
       if (sc > bs) { bs = sc; best = { x, y, face: Math.atan2(-ty / tl * sd, tx / tl * sd), rx: p[j][0], ry: p[j][1] }; }
     }
     Object.assign(t, best || { x: Math.round(p[p.length >> 1][0]) + 6, y: Math.round(p[p.length >> 1][1]), face: 0, rx: p[p.length >> 1][0], ry: p[p.length >> 1][1] });
@@ -80,14 +80,14 @@ export function layoutSites(towns, roads) {
   });
 }
 
-const P = (t, k, x, y, rot = 0, sx = 1) => t.props.push({ k, x, y, rot, sx });
+const P = (t, k, x, y, rot = 0, sx = 1) => { if (bank(x, y) > 0) t.props.push({ k, x, y, rot, sx }); }; // rien dans le lit du fleuve
 const A = (t, x, y, disc, host = 0, lvl = 0) => t.anchors.push({ x: Math.round(x), y: Math.round(y), disc, host, lvl });
 const ring = (t, n, r, a0, f) => { for (let i = 0; i < n; i++) { const a = a0 + i * Math.PI * 2 / n; f(t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, a, i); } };
 const fork = (t) => { // poteau indicateur à l'embranchement du sentier sur la route (lisible, cf. signpost.js)
   const c = t.path;
   for (let k = 4; k < c.length >> 1; k++) for (const sd of [1, -1]) { // au plus près de la route, sur une case libre
     const i = ((c.length >> 1) - k) * 2, j = Math.max(0, i - 4), dx = c[i] - c[j], dy = c[i + 1] - c[j + 1], l = Math.hypot(dx, dy) || 1;
-    const x = c[i] - dy / l * 1.6 * sd, y = c[i + 1] + dx / l * 1.6 * sd; if (at(x, y) > TC.CLEAR) continue;
+    const x = c[i] - dy / l * 1.6 * sd, y = c[i + 1] + dx / l * 1.6 * sd; if (at(x, y) > TC.CLEAR || bank(x, y) < 0.5) continue;
     const old = t.props.find((q) => q.fork !== undefined); P(t, 'signpost', x, y, Math.atan2(dx, dy)); const q = old ? Object.assign(old, t.props.pop()) : t.props[t.props.length - 1];
     q.fork = (c.length >> 1) - k; return;
   }

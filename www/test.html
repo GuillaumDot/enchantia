@@ -531,7 +531,7 @@ Object.assign(EXPORTS, {
 CORE.push('land', 'settle_land', 'settle_pick', 'settle_village', 'settle_road', 'settle_farm', 'settle_kits'); ALL.push('land', 'settle_land', 'settle_pick', 'settle_village', 'settle_road', 'settle_farm', 'settle_kits', 'boot');
 Object.assign(EXPORTS, {
   land: 'LAND vnoise fbm COAST zoneRaw elev landAt',
-  settle_land: 'probe wetAt around fit bestSpot toward',
+  settle_land: 'probe wetAt around fit bestSpot toward bank',
   settle_pick: 'pickSite pickCamp',
   settle_village: 'formOf villagePlan',
   settle_road: 'layRoad',
@@ -1287,10 +1287,11 @@ Object.assign(EXPORTS, {
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
 // >>> zones : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('zone_canon', 'isles'); ALL.push('zone_canon', 'isles');
+CORE.push('zone_canon', 'isles', 'fleuve'); ALL.push('zone_canon', 'isles', 'fleuve');
 Object.assign(EXPORTS, {
   zone_canon: 'SUB SUB_NAME ZSTATE ZSTATE_NAME ZONES variantOf profileAt zoneLabel',
-  isles: 'ISLES pvpOf onPvp ringOf' });
+  isles: 'ISLES pvpOf onPvp ringOf',
+  fleuve: 'FLEUVE fleuveOf fleuveAt' });
 // <<< zones
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -3755,11 +3756,13 @@ await test('Monde vivant : île, gel et traces, économie matérielle, attelages
   assert(iced > 0 && CL.winterLook(s) > 0.8, 'la glace porte : on passe à pied (' + iced + ' cases)');
   assert(M.explore.navigateWater(s, hero, 1, 0).reason !== undefined, 'barque : pas d\'exception');
   // traces dans la neige : le héros en laisse, on les lit, les loups en chasse les suivent
-  setNpc(s, hero, { gridX: -40, gridY: -40 }); TR.stepFooting(s); for (let k = 1; k <= 4; k++) { setNpc(s, hero, { gridX: -40 + k, gridY: -40 }); s.tick += 10; TR.stepFooting(s); }
-  const mine = TR.readTracks(s, -36, -40, 4, true); assert(mine.length && mine[0].kind === 'hero' && mine[0].dirFr === 'l\'est' && s.wt.hush === 1, 'traces du héros vers l\'est, pas étouffés');
+  let nx = -40, ny = -40; const land = (x, y) => (G.getCell(s.grid, x, y) & 15) !== 4 && !M.settlement.townCell(x, y); // une bande de terre sauvage au plus près de (-40, -40) : la neige y tient (sur l'eau prise, pas de traces dans la terre)
+  for (let r = 0, ok = 0; r < 40 && !ok; r++) for (let j = -r; j <= r && !ok; j++) for (let i = -r; i <= r && !ok; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; ok = 1; for (let v = -1; v <= 3 && ok; v++) for (let u = -1; u <= 5 && ok; u++) if (!land(-40 + i + u, -40 + j + v)) ok = 0; if (ok) { nx += i; ny += j; } }
+  setNpc(s, hero, { gridX: nx, gridY: ny }); TR.stepFooting(s); for (let k = 1; k <= 4; k++) { setNpc(s, hero, { gridX: nx + k, gridY: ny }); s.tick += 10; TR.stepFooting(s); }
+  const mine = TR.readTracks(s, nx + 4, ny, 4, true); assert(mine.length && mine[0].kind === 'hero' && mine[0].dirFr === 'l\'est' && s.wt.hush === 1, 'traces du héros vers l\'est, pas étouffés');
   const Th = await import(SRC + 'threat.js'); assert(Th.detectionRadius(s, 0, false) === Th.detectionRadius(Object.assign({}, s, { wt: null }), 0, false) - 1, 'la neige étouffe les pas');
-  const wolf = spawn(s, { gridX: -39, gridY: -38, faction: 3, bitFlags: FL.BEAST, beastVar: 0 }); s.tick += 3; TR.stepFooting(s); setNpc(s, wolf, { gridX: -38, gridY: -38 }); s.tick += 10; TR.stepFooting(s);
-  assert(/loup/.test(TR.trackText(TR.readTracks(s, -36, -40, 4))), 'on lit les traces du loup : ' + TR.trackText(TR.readTracks(s, -36, -40, 4)));
+  const wolf = spawn(s, { gridX: nx + 1, gridY: ny + 2, faction: 3, bitFlags: FL.BEAST, beastVar: 0 }); s.tick += 3; TR.stepFooting(s); setNpc(s, wolf, { gridX: nx + 2, gridY: ny + 2 }); s.tick += 10; TR.stepFooting(s);
+  assert(/loup/.test(TR.trackText(TR.readTracks(s, nx + 4, ny, 4))), 'on lit les traces du loup : ' + TR.trackText(TR.readTracks(s, nx + 4, ny, 4)));
   const wa = IW.findWorldAction(s, getNpc(s, hero)); assert(wa && wa.sub === 'tracks' && /Traces/.test(IW.useWorld(s, hero, wa).text), 'geste « Lire les traces »');
   s.day = 32; s.season = 0; s.weather = 0; s.minute = 14 * 60; for (let h = 0; h < 40; h++) CL.stepClimateHour(s); assert(s.w.cl.ice === 0 && !CL.frozen(s) && M.collide.solidAt(s, wx[0], wx[1]), 'dégel : la rivière redevient un obstacle');
   // économie : rien ne sort de nulle part
@@ -10446,7 +10449,9 @@ await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs,
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
   const R = s.w.cz.g; let I = Z.groupsOf(s, true);
   const G = (sp) => [...Z.groupsOf(s, true).G.values()].filter((g) => g.sp === sp && g.n && R[g.id]), O = {}, T = M.settlement.SETTLEMENTS;
-  const fox = G('fox'), lynx = G('lynx'), cham = G('chamois'), gh = G('ghoul');
+  const fox = G('fox'), lynx = G('lynx'), cham = G('chamois'); let gh = G('ghoul');
+  // un monde sur trois n'a aucune ruine libre à portée du départ (le tirage du pays en décide) : le même semis, vu d'un départ voisin
+  for (let a = 0, st = s.start; a < 8 && !gh.length; a++, s.start = st) { s.start = { ...st, x: Math.round(st.x + Math.cos(a * 0.785) * 90), y: Math.round(st.y + Math.sin(a * 0.785) * 90) }; const c = FS.niches(s, I, R, 'ghoul', [...I.G.values()].map((g) => [g.x, g.y]))[0]; if (c) { FS.settle(s, 'ghoul', c, FA.FAUNA.ghoul.sz[0]); I = Z.groupsOf(s, true); gh = G('ghoul'); } }
   assert(fox.length >= 2 && fox.every((g) => R[g.id].k === 'fox' && T[R[g.id].t[1]] && [...I.G.values()].some((q) => q.sp === 'chicken' && q.farm === R[g.id].t[1])), 'renards à la lisière d\'une ferme qui a des poules : ' + fox.length);
   assert(cham.length >= 1 && cham.every((g) => R[g.id].k === 'herd' && g.ids.every((i) => s.ext[i].kind === 'chamois') && FA.FAUNA.chamois.bio.includes(M.biome.sampleBiome(s.seed, R[g.id].p[0], R[g.id].p[1], O).b)), 'chamois en harde, sur les hauteurs');
   assert(lynx.length >= 1 && lynx.every((g) => M.habitat.gameNear(I, R[g.id].p[0], R[g.id].p[1], FS.NICHE.game[0]).n >= FS.NICHE.game[1]), 'le lynx s\'installe où le gibier abonde');
@@ -13638,15 +13643,15 @@ await test('Zones : le monde PvE de la graine 7 ne bouge pas (coordonnée de bor
   }
   assert(n > 14000 && sea > 3000, 'île et mer sondées : ' + n + ', ' + sea);
   // le relief et le lit des rivières : formule d'origine de land.elev (v22) recopiée, la même élévation au bit près
-  const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); }, F = (x, y, sc, k, o) => L.fbm(x, y, sc, 7 ^ k, o), cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v); let rivers = 0;
+  const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); }, F = (x, y, sc, k, o) => L.fbm(x, y, sc, 7 ^ k, o), cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v); let rivers = 0, vale = 0;
   for (let y = -470; y <= 470; y += 17) for (let x = -470; x <= 470; x += 17) {
-    const zf = old(x, y); if (zf >= L.COAST) continue;
+    const zf = old(x, y); if (zf >= L.COAST) continue; const fl = M.fleuve.fleuveAt(7, x, y, {}); if (fl.d < fl.w + fl.v) { vale++; continue; } // la vallée du Fleuve commun (fleuve.js), et elle seule
     const wx = x + (F(x, y, 38, 0xa1b2, 2) - 0.5) * 26, wy = y + (F(x, y, 38, 0xc3d4, 2) - 0.5) * 26, ri = 1 - Math.abs(F(wx + 400, wy, 64, 0x6d1, 3) * 2 - 1), hi = sm(3.2, 4.1, zf), low = sm(2.5, 3.0, zf) * (1 - sm(3.5, 3.9, zf));
     let e = F(wx, wy, 56, 0x51, 4) * 0.7 + ri * ri * (0.1 + hi * 0.3) + hi * 0.12 - low * 0.1 + 0.1; const rn = Math.abs(F(wx * 0.9 - 211, wy * 0.9 + 97, 96, 0x7a7, 3) - 0.5), w = (0.008 + sm(0.56, 0.3, e) * 0.016) * (1 - sm(0.5, 0.56, e));
     e -= (1 - sm(w, w * 5 + 0.02, rn)) * 0.08 * (1 - hi * 0.5); if (zf > L.COAST - 0.28) e = e * (1 - sm(L.COAST - 0.28, L.COAST, zf)) - sm(L.COAST, L.COAST + 0.1, zf) * 0.2;
     const g = L.elev.at(7, x, y), rv = w > 0.001 && rn < w ? 1 : 0; rivers += rv; assert(g.e === cl(e) && g.rv === rv, 'relief d\'origine en ' + x + ',' + y + ' : ' + g.e + ' / ' + cl(e));
   }
-  assert(rivers > 20, 'rivières sondées : ' + rivers);
+  assert(rivers > 20 && vale < 260, 'rivières sondées : ' + rivers + ', points dans la vallée du fleuve : ' + vale);
 });
 
 await test('Zones : île PvP sans passé humain (ni ruine, ni bourg, ni lieu-dit) ; cendre, roche, neige et bois morts selon la variante de la Frontière', () => {
@@ -13707,6 +13712,98 @@ await test('Zones : monde refait, une partie d\'avant les deux îles (version 22
   assert((await M.save.loadLocalTlv(old)) === null && BT.bootSeed.of(old) === null, 'une partie 22 n\'est ni rouverte ni lue pour sa graine');
   assert((await M.save.loadLocalTlv(sv.bytes)) && BT.bootSeed.of(sv.bytes).seed === (s.seed >>> 0), 'la partie 23 se rouvre');
   await M.save.resetCampaign();
+});
+
+await test('Zones : fleuve continu de la source (hauteurs de la Z5) à la mer, biefs Z5 à Z1 puis Z2 à Z5 dans l\'ordre, lit qui ne remonte jamais, sans trou dans la grille', async () => {
+  const F = M.fleuve, L = M.land, B = M.biome, G = M.grid, o = {}, a = {};
+  assert(!/^import /m.test(await src('fleuve')) && F.fleuveAt.reaches === 9 && F.fleuveAt.zone.join('') === '543212345', 'fleuve.js : zéro import, 9 biefs');
+  for (const seed of [7, 4242, 99, 123]) {
+    const f = F.fleuveOf(seed), g = G.createChunkCache(seed, 96), P = f.pts, n = P.length, seen = []; let len = 0, hole = 0, deck = 0, run = 0, last = null, salt = 0;
+    assert(F.fleuveOf(seed) === f && n > 100 && P[0].length === 2 && Math.hypot(P[0][0] - f.src.x, P[0][1] - f.src.y) < 1 && Math.hypot(P[n - 1][0] - f.mouth.x, P[n - 1][1] - f.mouth.y) < 1, 'tracé gardé par graine, de src à mouth');
+    assert(B.zoneAt(seed, f.src.x, f.src.y) === 5 && !B.zoneAt.pvp(seed, f.src.x, f.src.y) && F.fleuveOf.ground.sol(seed, f.src.x, f.src.y) > 0.4, 'graine ' + seed + ' : source dans les hauteurs de la Z5 (' + F.fleuveOf.ground.sol(seed, f.src.x, f.src.y).toFixed(2) + ')');
+    for (let i = 0; i < n; i++) {
+      const [x, y] = P[i]; if (i) len += Math.hypot(x - P[i - 1][0], y - P[i - 1][1]); F.fleuveAt(seed, x, y, o);
+      assert(o.d < 1e-6 && Math.abs(o.t - len / f.len) < 1e-6 && (!last || (o.t > last.t && o.e <= last.e + 1e-12)), 'graine ' + seed + ' : t croît de 0 à 1, le lit ne remonte pas, au point ' + i);
+      if (!seen.length || seen[seen.length - 1] !== o.k) seen.push(o.k); assert(Math.abs(B.zoneAt(seed, x, y) - F.fleuveAt.zone[o.k]) < 1, 'bief ' + o.k + ' dans sa zone en ' + x + ',' + y); last = { t: o.t, e: o.e };
+      for (let u = 0; i && u < 1; u += 0.1) { // chaque case de l'axe : de l'eau, ou le tablier d'une route
+        const X = Math.round(P[i - 1][0] + (x - P[i - 1][0]) * u), Y = Math.round(P[i - 1][1] + (y - P[i - 1][1]) * u), v = G.getCell(g, X, Y), w = (v & 15) === 4;
+        if (!w && (v & 15) === 2 && ((v >> 10) & 3) === 3) { deck++; if (++run > 120) hole++; continue; } run = 0; if (!w) hole++; else if (((v >> 17) & 7) !== 2) { salt++; assert(L.zoneRaw(seed, X, Y) > L.COAST - 0.28, 'graine ' + seed + ' : chenal sans son code d\'eau vive profonde en ' + X + ',' + Y); }
+      }
+    }
+    assert(Math.abs(len - f.len) < 1e-6 && Math.abs(o.t - 1) < 1e-9 && f.len > 850 && f.len < 1400, 'longueur ' + f.len.toFixed(0)); assert(seen.join('') === '012345678', 'graine ' + seed + ' : biefs dans l\'ordre ' + seen.join(''));
+    assert(!hole, 'graine ' + seed + ' : ' + hole + ' cases de l\'axe à sec'); const m = f.mouth, r = Math.hypot(m.x, m.y); for (let k = 0; k < 40; k += 4) assert((G.getCell(g, Math.round(m.x * (1 + k / r)), Math.round(m.y * (1 + k / r))) & 15) === 4, 'au large de l\'embouchure, la mer');
+    assert(salt < 400, 'eau de mer à l\'estuaire seulement : ' + salt); L.landAt(seed, Math.round(P[n >> 1][0]), Math.round(P[n >> 1][1]), a); assert(a.rv === 2, 'landAt : rv = 2 sur le chenal');
+  }
+});
+
+await test('Zones : fleuve, tracé de 60 graines : passage à 25-60 cases de l\'origine, source et embouchure à plus de 40° de l\'île PvP, largeur 2 à 12 cases croissante, jamais sur l\'île PvP ni dans le détroit', () => {
+  const F = M.fleuve, I = M.isles, L = M.land, o = {}, off = (p, x, y) => { const d = Math.atan2(y, x) - Math.atan2(p.uy, p.ux); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI; }; let flips = 0;
+  for (let k = 0; k < 60; k++) {
+    const seed = [7, 4242, 99, 123, 5][k] ?? k * 7919 + 11, f = F.fleuveOf(seed), p = I.pvpOf(seed), n = f.pts.length, W = [[], [], []]; let near = 1e9; flips += f.flips;
+    assert(off(p, f.src.x, f.src.y) > 40 && off(p, f.mouth.x, f.mouth.y) > 40, 'graine ' + seed + ' : ni source ni embouchure face à l\'île PvP');
+    for (let i = 0; i < n; i++) {
+      const [x, y] = f.pts[i], q = f.pts[Math.min(n - 1, i + 1)], r = f.pts[Math.max(0, i - 1)], l = Math.hypot(q[0] - r[0], q[1] - r[1]), nx = -(q[1] - r[1]) / l, ny = (q[0] - r[0]) / l; near = Math.min(near, Math.hypot(x, y));
+      assert(!I.onPvp(seed, x, y) && (Math.hypot(x, y) < 300 || off(p, x, y) > 38), 'graine ' + seed + ' : hors du détroit du pont en ' + x + ',' + y);
+      F.fleuveAt(seed, x, y, o); assert(o.w * 2 >= 2 && o.w * 2 <= 12, 'largeur ' + (o.w * 2).toFixed(1)); if (i % 5 || L.zoneRaw(seed, x, y) > L.COAST - 0.3) continue;
+      let c = 0; for (let u = -9; u <= 9; u += 0.25) { const X = x + nx * u, Y = y + ny * u; if (L.elev.at(seed, X, Y).rv === 2) c += 0.25; } // coupe en travers, lue dans le terrain
+      assert(c >= 2 && c <= 13.5, 'graine ' + seed + ' : coupe de ' + c + ' cases'); if (o.t < 0.08) W[0].push(o.w * 2); else if (o.k === 4) W[1].push(o.w * 2); else if (o.t > 0.93) W[2].push(o.w * 2);
+    }
+    const avg = W.map((v) => v.reduce((s, q) => s + q, 0) / (v.length || 1)); if (!W[2].length) avg[2] = f.W[n - 1] * 2;
+    assert(near >= F.FLEUVE.NEAR && near <= F.FLEUVE.FAR, 'graine ' + seed + ' : passe à ' + near.toFixed(0) + ' cases de l\'origine'); assert(avg[0] < 3.2 && avg[1] > 5.4 && avg[1] < 7.6 && avg[2] > 8.5 && avg[2] <= 12, 'graine ' + seed + ' : de la source à la mer, ' + avg.map((v) => v.toFixed(1)).join(' < '));
+  }
+  assert(flips <= 6, 'points de l\'axe hors de la zone de leur bief, sur 60 graines : ' + flips);
+  F.fleuveAt(7, 0, 460, o); assert(o.d >= 1e9 && o.w === 0, 'loin : d = 1e9'); F.fleuveAt(7, 10000, -10000, o); assert(o.d >= 1e9, 'hors du monde : d = 1e9');
+});
+
+await test('Zones : fleuve, l\'été il barre toute la traversée (aucun gué, même à la source), l\'hiver la glace le traverse ; la barque descend de la source à la mer, la glace l\'arrête', () => {
+  const F = M.fleuve, G = M.grid, CO = M.collide, CL = M.climate, EW = M.elem_water, X = M.explore, seed = M.settlement.townCell.seed, f = F.fleuveOf(seed), o = {}, K = (x, y) => (x + 4096) * 8192 + y + 4096;
+  const s = createWorldState(seed); CO.installCollide(s, G.getCell); const me = spawn(s, { gridX: 0, gridY: 0, hp: 80, bitFlags: FL.PLAYER | FL.ALIVE }), nag = spawn(s, { gridX: 1, gridY: 0, bitFlags: FL.ALIVE | FL.BEAST }); s.playerIdx = me; s.ext[me] = { inv: { plank: 40, rope: 9 }, gear: {}, traits: [], perks: [] }; s.ext[nag] = { kind: 'horse' }; CL.worldOf(s);
+  // côté de l'axe (signe), et bande à 9 cases du chenal, sans les deux bouts (on contourne la source, la mer ferme l'aval) ni les ponts
+  const side = (x, y) => { let b = 0, bd = 1e9; for (let i = 0; i + 1 < f.pts.length; i++) { const [ax, ay] = f.pts[i], d = (x - ax) ** 2 + (y - ay) ** 2; if (d < bd) { bd = d; b = i; } } const i = Math.min(b, f.pts.length - 2), [ax, ay] = f.pts[i], [bx, by] = f.pts[i + 1]; return Math.sign((bx - ax) * (y - ay) - (by - ay) * (x - ax)); };
+  const strip = []; for (let y = -500; y <= 500; y++) for (let x = -500; x <= 500; x++) { F.fleuveAt(seed, x, y, o); if (o.d < o.w + 9 && o.t > 0.02 && o.t < 0.97) strip.push([x, y, o.d, o.w]); }
+  const cross = (who) => { // cases de l'autre rive atteintes à pied depuis la rive gauche, sans prendre un pont
+    const ok = new Map(); for (const [x, y, d, w] of strip) { const v = G.getCell(s.grid, x, y); if ((v & 15) === 2 && ((v >> 10) & 3) === 3) continue; ok.set(K(x, y), [x, y, d, w]); }
+    const free = (x, y) => ok.has(K(x, y)) && !CO.solidAt(s, x, y, who), go = [], seen = new Set(); let far = 0; for (const [x, y, d, w] of ok.values()) if (d > w + 6 && side(x, y) < 0 && free(x, y)) { go.push([x, y]); seen.add(K(x, y)); }
+    while (go.length) { const [x, y] = go.pop(), q = ok.get(K(x, y)); if (q[2] > q[3] + 6 && side(x, y) > 0) far++; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = K(x + dx, y + dy); if (seen.has(k) || !free(x + dx, y + dy) || (dx && dy && (!free(x + dx, y) || !free(x, y + dy)))) continue; seen.add(k); go.push([x + dx, y + dy]); } }
+    return far;
+  };
+  setNpc(s, me, { gridX: f.src.x, gridY: f.src.y }); setNpc(s, nag, { gridX: f.src.x, gridY: f.src.y }); // l'un et l'autre les pieds dans l'eau : ils passent partout où ils ont pied
+  let bad = 0, axis = 0, thin = 0; for (const [x, y] of f.pts) { const X0 = Math.round(x), Y0 = Math.round(y), v = G.getCell(s.grid, X0, Y0); if ((v & 15) !== 4 || ((v >> 17) & 7) !== 2) continue; axis++; if (!CO.solidAt(s, X0, Y0, me) || !CO.solidAt(s, X0, Y0, nag) || !CO.solidAt(s, X0, Y0) || CL.iceAt(s, X0, Y0) || !(EW.waterDepthAt(s, X0, Y0) > EW.wadeLimit(s, nag))) bad++; }
+  assert(axis > 150 && !bad, 'l\'été, le milieu du chenal barre homme et cheval : ' + bad + ' cases sur ' + axis + ' passent'); assert(cross(me) === 0 && cross(nag) === 0, 'aucun gué de la source à l\'estuaire : ' + cross(me));
+  let shoal = 0; for (const [x, y, d, w] of strip) if (d < w && (G.getCell(s.grid, x, y) & 15) === 4 && !CO.solidAt(s, x, y, me)) shoal++; assert(shoal > 200, 'la lisière se laisse patauger (' + shoal + ' cases)');
+  assert(X.craftWatercraft(s, me, 'barque').ok, 'une barque'); const row = () => { let x = f.src.x, y = f.src.y, n = 0, decks = 0; setNpc(s, me, { gridX: x, gridY: y, carryGrams: 0 }); for (let i = 1; i < f.pts.length; i++) { const X1 = Math.round(f.pts[i][0]), Y1 = Math.round(f.pts[i][1]); for (let g = 0; g < 12 && (x !== X1 || y !== Y1); g++) { const r = X.navigateWater(s, me, X1 - x, Y1 - y); if (!r.ok) return { why: r.reason, n, at: [x, y] }; n++; decks += r.beached ? 1 : 0; const p = getNpc(s, me, {}); x = p.gridX; y = p.gridY; } } return { n, decks, at: [x, y] }; };
+  const down = row(); assert(!down.why && down.n > 700 && down.decks < 60, 'la barque descend tout le fleuve : ' + JSON.stringify(down));
+  s.day = 27; s.season = 1; s.w.cl.ice = 100; for (const [x, y] of f.pts) { const X0 = Math.round(x), Y0 = Math.round(y), v = G.getCell(s.grid, X0, Y0); if ((v & 15) !== 4 || ((v >> 17) & 7) !== 2) continue; if (CL.iceAt(s, X0, Y0) !== 2 || CO.solidAt(s, X0, Y0) || CO.solidAt(s, X0, Y0, nag)) thin++; }
+  assert(!thin && cross(me) > 200, 'plein hiver : glace franche sur tout le chenal, on passe d\'une rive à l\'autre (' + thin + ')'); assert(row().why === 'frozen', 'la glace arrête la barque');
+});
+
+await test('Zones : fleuve, chaque route qui le croise a son pont, les charrettes vont partout ; aucun bourg, lieu ni maison dans son lit ; il compte comme eau pour fonder un port', async () => {
+  const F = M.fleuve, ST = M.settlement, SI = M.settle_sites, G = M.grid, BP = M.bridge_plan, CO = M.collide, SL = M.settle_land, CR = M.cart_road || await import(SRC + 'cart_road.js'), seed = ST.townCell.seed, o = {}, TC = ST.TC;
+  const s = createWorldState(seed); CO.installCollide(s, G.getCell); const inBed = (x, y) => { F.fleuveAt(seed, x, y, o); return o.d < o.w; }; let crossed = 0; const decks = new Set();
+  for (const r of ST.ROADS) { let on = 0; for (let i = 0; i < r.cells.length; i += 2) { const x = r.cells[i], y = r.cells[i + 1]; if (!inBed(x, y) || ST.townCell(x, y) < TC.ROAD) continue; on++; const b = BP.bridgeAt(x, y), v = G.getCell(s.grid, x, y); assert(b && !b.quay && b.span <= 16 && (v & 15) === 2 && ((v >> 10) & 3) === 3 && !CO.solidAt(s, x, y), r.a + ' - ' + r.b + ' : un pont praticable en ' + x + ',' + y); decks.add(b); } if (on) crossed++; }
+  assert(crossed >= 1 && decks.size >= 1, 'routes qui croisent le fleuve : ' + crossed + ', ponts : ' + decks.size);
+  // une route ne marche pas dans le lit : celle qui le longe suit la berge, celle qui le remonte avant de passer le franchit d'un trait
+  const FO = M.settle_ford || await import(SRC + 'settle_ford.js'), P0 = F.fleuveOf(seed).pts, i0 = P0.findIndex(([x, y]) => Math.hypot(x, y) < 60), bed = (P) => P.filter((q) => SL.bank(q[0], q[1]) < 0).length / 2, off = (i, sd) => SL.bank.off(P0[i][0], P0[i][1], sd, 6);
+  for (const to of [1, -1]) { const old = [off(i0, 1), ...P0.slice(i0 + 1, i0 + 10), off(i0 + 10, to)], got = FO.fordPts.bank(old), wet = bed(got), w = F.fleuveAt(seed, ...P0[i0 + 5], o).w * 2; assert(bed(FO.fordPts.bank([off(i0, 1), off(i0 + 10, 1)])) === 0 && (to === 1 ? wet === 0 : wet < w * 1.5 + 1 && wet > 0), 'route dans le lit : ' + wet + ' cases pour un chenal de ' + w.toFixed(1)); assert(Math.hypot(got[0][0] - old[0][0], got[0][1] - old[0][1]) < 1e-9 && SL.bank.side(...got[got.length - 1]) === to, 'mêmes bouts, bonne rive'); }
+  CR.PATHS.forEach((P, r) => { for (let k = 0; k < P.length; k += 2) { const v = G.getCell(s.grid, P[k], P[k + 1]); assert((v & 15) !== 4 || !inBed(P[k], P[k + 1]), CR.roadName(r).join(' - ') + ' : la charrette roulerait dans le fleuve en ' + P[k] + ',' + P[k + 1]); if (k) assert(Math.max(Math.abs(P[k] - P[k - 2]), Math.abs(P[k + 1] - P[k - 1])) <= 1, 'voie sans saut'); } });
+  const net = (from) => { const seen = new Set([from]), q = [from]; while (q.length) for (const [, , b] of CR.NODE[q.pop()]) if (!seen.has(b)) { seen.add(b); q.push(b); } return seen; }; assert(ST.ROADS.length >= 15 && net('brumeval').size === ST.SETTLEMENTS.length, 'tous les bourgs reliés');
+  for (const t of [...ST.SETTLEMENTS, ...SI.SITES]) assert(SL.bank(t.x, t.y) > (t.r || 1), (t.name || t.key) + ' hors du lit : ' + SL.bank(t.x, t.y).toFixed(1) + ' cases de la berge');
+  for (const t of [...ST.SETTLEMENTS, ...SI.SITES]) for (const l of t.lots || []) assert(SL.bank(l.x, l.y) > 1, 'maison de ' + (t.name || t.key) + ' au sec');
+  let built = 0; for (let y = -500; y <= 500; y++) for (let x = -500; x <= 500; x++) if (inBed(x, y)) { const c = ST.townCell(x, y), v = G.getCell(s.grid, x, y); if ((c >= TC.TOWN && c < TC.ROAD) || ((v & 15) !== 4 && ((v >> 10) & 3) !== 3)) built++; } assert(!built, 'cases bâties ou à sec dans le lit : ' + built);
+  const H = F.fleuveAt.homes; assert(H.length === ST.SETTLEMENTS.length * 3, 'un emplacement de principe par bourg'); ST.SETTLEMENTS.forEach((t, i) => assert(H[i * 3] === t.at0[0] && H[i * 3 + 1] === t.at0[1] && Math.abs(H[i * 3 + 2] - t.r) <= 3, 'HOMES (fleuve.js) suit les bourgs de settlement.js : ' + t.key));
+  const p = F.fleuveOf(seed).pts, m = p.findIndex(([x, y]) => Math.hypot(x, y) < 60), a = SL.around(p[m][0], p[m][1], 0, 3, {}); assert(a.river > 3 && a.lake >= a.river && a.wet > 3, 'le fleuve est une rivière et une grande eau : ' + JSON.stringify(a)); SL.probe.done();
+});
+
+await test('Zones : fleuve, hors de sa vallée le terrain ne bouge pas d\'un bit, et le lire loin du lit ne coûte presque rien à landAt', () => {
+  const F = M.fleuve, L = M.land, o = {}, a = {}, t = () => performance.now(); let far = 0, near = 0;
+  for (const seed of [7, 99]) for (let y = -480; y <= 480; y += 11) for (let x = -480; x <= 480; x += 11) {
+    F.fleuveAt(seed, x, y, o); const raw = F.fleuveOf.ground.sol(seed, x, y), g = L.elev.at(seed, x, y, true); if (o.d >= o.w + o.v) { far++; assert(g.lo === raw && g.rv !== 2, 'terrain d\'origine loin du fleuve en ' + x + ',' + y); } else { near++; assert(g.lo <= Math.max(raw, o.e) + 1e-9 && g.e >= 0, 'le fleuve creuse, en ' + x + ',' + y); }
+  }
+  assert(near > 200 && far > 12000 && near / far < 0.12, 'vallée du fleuve : ' + near + ' points sur ' + far);
+  // temps d'une lecture loin du fleuve rapporté à celui d'une case de terrain (landAt en fait trois) : le meilleur de six passes
+  const at = []; for (let i = 0; at.length < 6000; i++) { const x = ((i * 37) % 900) - 450, y = ((i * 61 + ((i / 900) | 0) * 7) % 900) - 450; if (F.fleuveAt(7, x, y, o).d >= 1e9) at.push(x, y); }
+  let land = 1e9, look = 1e9; for (let q = 0; q < 6; q++) { L.elev.reset(); let t0 = t(); for (let i = 0; i < at.length; i += 2) L.landAt(7, at[i], at[i + 1], a); land = Math.min(land, (t() - t0) / (at.length / 2)); t0 = t(); for (let k = 0; k < 40; k++) for (let i = 0; i < at.length; i += 2) F.fleuveAt(7, at[i], at[i + 1], o); look = Math.min(look, (t() - t0) / (at.length * 20)); }
+  assert(look * 3 < land * 0.05, 'surcoût de landAt loin du fleuve : ' + (look * 300 / land).toFixed(2) + ' % (' + (look * 1e6).toFixed(0) + ' ns par lecture)');
 });
 // <<< tests zones
 const ok = results.filter((r) => r[0]).length;

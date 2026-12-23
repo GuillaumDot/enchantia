@@ -3,7 +3,7 @@
 // partie : un coeur plat et sec, des terres à labourer à sa porte, et ce que son nom promet — Port-aux-Saules sur une eau,
 // Gué-du-Moulin au bord d'une rivière, Rochefer au pied de la roche, Tourbe-Noire dans la tourbière, Fort Gardebrume sur une
 // hauteur, Sylve-Haute et Bois-Joli sous les arbres. need : poids de chaque attente { river, lake, water, forest, rock, bog, hill, meadow, hidden }.
-import { probe, around } from './settle_land.js';
+import { probe, around, bank } from './settle_land.js';
 import { hf } from './settle_grid.js';
 
 const REACH = { city: 22, town: 26, village: 26, hamlet: 24, cross: 14 }, GAP = 20, H = {};
@@ -24,7 +24,7 @@ function wants(need, c, h, pool) { // ce que le lieu attend de ses abords (couro
 
 function score(d, x, y, R, floor) { // note d'un site de bourg : coeur (3 cercles) + abords (couronne à 4-14 cases du bord) ; floor : note à battre
   const r = Math.max(3, d.r), c = probe(x, y), need = d.need || {}, g = r >= 12 ? 4 : 2;
-  if (c.sea || c.z >= 5) return -99;
+  if (c.sea || c.z >= 5 || bank(x, y) < r + 3) return -99; // jamais dans le lit du Fleuve commun
   let wet = c.wet === 1 || c.wet === 2 ? 3 : 0, pool = 0, lo = c.e, hi = c.e;
   for (let j = 1; j <= 3; j++) for (let i = 0, m = 2 + j * 3; i < m; i++) {
     const a = (i + j * 0.37) * 6.2832 / m, p = probe(Math.round((x + Math.cos(a) * r * j / 3) / g) * g, Math.round((y + Math.sin(a) * r * j / 3) / g) * g);
@@ -63,7 +63,7 @@ export function pickCamp(t, need, R, free) {
   for (let oy = -R; oy <= R; oy += 3) for (let ox = -R; ox <= R; ox += 3) {
     if (ox * ox + oy * oy > R * R) continue;
     const x = t.x + ox, y = t.y + oy, c = probe(x, y);
-    if (c.sea || c.z >= 5 || !free(x, y)) continue;
+    if (c.sea || c.z >= 5 || bank(x, y) < r + 2 || !free(x, y)) continue;
     const core = around(x, y, 0, r, H, 1, 10), wet = core.wet, span = core.hi - core.lo;
     if (wet > 1 && !need.water) continue;
     const h = around(x, y, r + 2, r + 10, H, 2, 14), dd = Math.hypot(ox, oy) / R;

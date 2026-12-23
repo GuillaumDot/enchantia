@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // tools/map.mjs — Voir le monde sans navigateur (cœur pur sous Node, même genCell que le jeu).
-//   node tools/map.mjs find [texte] [--seed 7]       variantes de zone tirées par la graine, île PvP, puis bourgs et lieux (id, clé, nom,
+//   node tools/map.mjs find [texte] [--seed 7]       variantes de zone tirées par la graine, île PvP, fleuve (source, un point par bief, embouchure), puis bourgs et lieux (id, clé, nom,
 //                                                    zone, case, rayon) de CETTE graine : où téléporter une capture
 //   node tools/map.mjs town brumeval [--pad 6] [--seed 7]   plan ASCII d'un bourg (rues, maisons, portes des remparts, pièces, eau, arbres)
 //   node tools/map.mjs png out.png [--at 40,52] [--size 400] [--px 2] [--seed 7] [--biome]   carte en couleurs (PNG sans dépendance) ;
@@ -17,15 +17,15 @@ import { srcDir } from './lib/repo.mjs';
 const imp = (m) => import(pathToFileURL(srcDir() + '/' + m + '.js').href);
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const seed = +opt('--seed', 7) >>> 0; globalThis.ENCHANTIA_SEED = seed; // la graine fixe les bourgs : posée avant de charger le jeu
-const [grid, town, sites, rooms, bio, canon, isles] = await Promise.all(['grid', 'settlement', 'settle_sites', 'interiors', 'biome', 'zone_canon', 'isles'].map(imp));
+const [grid, town, sites, rooms, bio, canon, isles, fl] = await Promise.all(['grid', 'settlement', 'settle_sites', 'interiors', 'biome', 'zone_canon', 'isles', 'fleuve'].map(imp));
 const c = grid.createChunkCache(seed, 64), cmd = argv[0];
 const places = [...town.SETTLEMENTS.map((t) => ({ ...t, what: 'bourg' })), ...sites.SITES.map((t) => ({ ...t, what: 'lieu' }))];
-const V = canon.variantOf, isle = isles.pvpOf(seed), combo = `graine ${seed} : variantes ${V.combo(seed).join('')} (${V.index(seed)} sur 0 à 242) : ${V.combo(seed).map((v, i) => 'Z' + (i + 1) + ' ' + V.of(seed, i + 1).name).join(' · ')}`;
+const V = canon.variantOf, isle = isles.pvpOf(seed), river = fl.fleuveOf(seed), combo = `graine ${seed} : variantes ${V.combo(seed).join('')} (${V.index(seed)} sur 0 à 242) : ${V.combo(seed).map((v, i) => 'Z' + (i + 1) + ' ' + V.of(seed, i + 1).name).join(' · ')}`;
 const cell = (x, y) => { const v = grid.getCell(c, x, y); return { v, surf: v & 15, cover: (v >> 10) & 3, flags: (v >> 20) & 15 }; };
 
 if (cmd === 'find') {
   const q = (argv[1] && !argv[1].startsWith('--') ? argv[1] : '').toLowerCase();
-  console.log(combo + `\nîle PvP   centre ${isle.cx},${isle.cy}  rayon ${isle.r}  anneaux de ${isle.ring.toFixed(0)} cases (Z5 au centre, Z1 au rivage)`);
+  console.log(combo + `\nîle PvP   centre ${isle.cx},${isle.cy}  rayon ${isle.r}  anneaux de ${isle.ring.toFixed(0)} cases (Z5 au centre, Z1 au rivage)\nfleuve    source ${river.src.x},${river.src.y}  embouchure ${river.mouth.x},${river.mouth.y}  ${Math.round(river.len)} cases ; biefs : ${fl.fleuveAt.zone.map((z, k) => { const q = river.pts[Math.min(river.pts.length - 1, Math.round((river.kt[k] + river.kt[k + 1]) / 2 * (river.pts.length - 1)))]; return 'Z' + z + ' ' + Math.round(q[0]) + ',' + Math.round(q[1]); }).join(' · ')}`);
   for (const p of places) if (!q || (p.key + ' ' + p.name).toLowerCase().includes(q)) console.log(`${p.what.padEnd(5)} ${String(p.id).padStart(3)}  ${p.key.padEnd(12)} ${(p.name || '').padEnd(26)} Z${bio.zoneAt(seed, p.x, p.y)}  case ${p.x},${p.y}  rayon ${p.r}${p.kind ? '  ' + p.kind : ''}`);
 } else if (cmd === 'town') {
   const q = (argv[1] || '0').toLowerCase(), t = places.find((p) => String(p.id) === q || p.key === q || (p.name || '').toLowerCase() === q) || places.find((p) => (p.key + ' ' + p.name).toLowerCase().includes(q));
@@ -50,14 +50,16 @@ if (cmd === 'find') {
   const x0 = cx - (N >> 1) * st, y0 = cy - (H >> 1) * st, L = W * 3 + 1, BIO = argv.includes('--biome');
   const BC = [[150, 176, 92], [70, 104, 70], [52, 86, 50], [96, 116, 88], [150, 136, 110], [170, 140, 96], [170, 186, 120], [80, 74, 60], [230, 232, 236], [196, 180, 140]]; // prairie … grève
   const ZC = [[[214, 226, 128], [120, 190, 92], [70, 164, 150], [178, 128, 84], [204, 84, 70]], [[182, 206, 226], [150, 160, 220], [128, 118, 200], [170, 92, 178], [236, 120, 190]]]; // Z1 … Z5 : île PvE (vert, puis brun et rouge), île PvP (bleus, puis violet et rose)
+  const WCOL = [[24, 46, 82], [92, 150, 200], [150, 214, 240]]; // bits 17-19 d'une case d'eau (grid.js)
   const COL = [[96, 130, 70], [120, 100, 72], [196, 176, 130], [130, 130, 128], [52, 92, 140], [128, 96, 60], [90, 80, 96], [235, 238, 242], [70, 60, 50], [170, 168, 160]];
   const raw = Buffer.alloc(L * H * px), SB = {}, up = new Uint8Array(N), area = new Map(); let left = 0;
   for (let j = 0; j < H; j++) for (let i = 0; i < N; i++) {
     const x = x0 + i * st, y = y0 + j * st, k = cell(x, y), tree = k.cover === 2 && k.flags & 1; let col = COL[k.surf] || [255, 0, 255];
+    if (k.surf === 4 && ((k.v >>> 17) & 7) === 2) col = [84, 158, 214]; // le Fleuve commun, plus clair que les autres eaux
     if (ZONE) {
       const b = bio.sampleBiome(seed, x, y, SB), z = b.sea ? 0 : b.pv * 8 + b.z, edge = z && ((i && left && left !== z) || (j && up[i] && up[i] !== z)); up[i] = left = z;
       if (z && k.surf !== 4) area.set(z, (area.get(z) || 0) + 1);
-      if (k.surf === 4) col = b.sea || !((k.v >>> 17) & 7) ? [24, 46, 82] : [92, 150, 200]; // eau profonde (mer, lac) ; eau vive
+      if (k.surf === 4) col = WCOL[(k.v >>> 17) & 7] || WCOL[0]; // eau profonde (mer, lac), eau vive, Fleuve commun
       else if (k.flags & 4) col = [250, 240, 214]; else if (k.flags & 1 && !tree) col = [40, 36, 34];
       else col = ZC[b.pv][b.z - 1].map((v) => v * (0.62 + b.e * 0.55) * (tree ? 0.82 : 1));
       if (edge && !(k.flags & 4)) col = [32, 28, 34];

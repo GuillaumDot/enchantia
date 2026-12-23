@@ -45,7 +45,7 @@ function yards(t, k) { // arrière-cour (bois, linge, tonneaux) ou potager derri
 }
 
 function props(t, st, k) { // place : puits / braseros / étals ; grand-rue : lanternes ; portes : torches et poteaux ; cours : vie domestique
-  const P = (key, x, y, rot = 0, sx = 1) => t.props.push({ k: key, x, y, rot, sx });
+  const P = (key, x, y, rot = 0, sx = 1) => { if (!put.bed || !put.bed(x, y)) t.props.push({ k: key, x, y, rot, sx }); }; // rien dans le lit du fleuve
   P(t.kind === 'hamlet' ? 'shrine_z1' : 'prop_well', t.x, t.y, hf(t.id, 1) * 6.28);
   for (const a of t.green || []) P('int_bench', t.x + Math.cos(a) * (k.pr - 2.2), t.y + Math.sin(a) * (k.pr - 2.2), Math.atan2(-Math.cos(a), -Math.sin(a))); // banc sous l'arbre du commun, tourné vers le puits
   if (t.kind !== 'hamlet') for (let i = 0; i < (t.kind === 'city' ? 2 : 1); i++) P('brazier_ruin', t.x + (i ? -1.8 : 1.8), t.y + (i ? 1.6 : -1.6)); // veillée sur la place (flammes gfx_fire)
@@ -54,7 +54,8 @@ function props(t, st, k) { // place : puits / braseros / étals ; grand-rue : la
   for (const s of st) {
     if (s.road) {
       const g = t.gates.find((q) => q.a === s.a) || { x: s.end[0], y: s.end[1] }, nx = -Math.sin(s.a), ny = Math.cos(s.a);
-      P('signpost', g.x + Math.cos(s.a) * 1.5 + nx * 1.6, g.y + Math.sin(s.a) * 1.5 + ny * 1.6, Math.atan2(Math.cos(s.a), Math.sin(s.a)));
+      let d = 1.5, sd = 1.6; while (put.bed && d > -8 && put.bed(g.x + Math.cos(s.a) * d + nx * sd, g.y + Math.sin(s.a) * d + ny * sd)) { sd = -sd; if (sd > 0) d--; } // jamais les pieds dans le fleuve : l'autre côté, puis en deçà du pont
+      P('signpost', g.x + Math.cos(s.a) * d + nx * sd, g.y + Math.sin(s.a) * d + ny * sd, Math.atan2(Math.cos(s.a), Math.sin(s.a)));
       const tx = k.wall ? s.end[0] - Math.cos(s.a) * 2 : s.end[0], ty = k.wall ? s.end[1] - Math.sin(s.a) * 2 : s.end[1];
       if (t.kind !== 'hamlet') P('torch_wall', tx - nx * 1.6, ty - ny * 1.6, Math.atan2(nx, ny)); // torche d'entrée (gfx_fire)
     }

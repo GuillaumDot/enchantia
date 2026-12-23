@@ -6,6 +6,7 @@ import { hash2D } from './state.js';
 import { sampleBiome, BIOME as B } from './biome.js';
 import { townCell } from './settlement.js';
 import { ruinCode, ruinProps } from './ruin_plan.js';
+import { fleuveAt } from './fleuve.js';
 
 export const FEAT = Object.freeze({ NONE: 0, POND: 1, GLADE: 2, STONES: 3, CHAOS: 4, GROVE: 5, BURN: 6, RUIN: 7, DEN: 8 });
 export const FEAT_FR = Object.freeze(['', 'Étang', 'Clairière fleurie', 'Cercle de pierres', 'Chaos rocheux', 'Bosquet ancien', 'Bois brûlé', 'Ruines', 'Tanière']);
@@ -19,7 +20,7 @@ const BY = { // curiosités possibles par biome (tirage uniforme) ; ruines : par
   [B.BIRCH]: [F.GLADE, F.POND, F.GROVE, F.GLADE], [B.BOG]: [F.STONES], [B.ALPINE]: [F.CHAOS, F.DEN], [B.SHORE]: []
 };
 const WILD = Object.fromEntries(Object.entries(BY).map(([b, l]) => [b, l.filter((k) => k !== F.STONES)])); // île PvP : sept fûts de colonne en cercle sont l'œuvre d'hommes
-const S = {}, cache = new Map();
+const S = {}, FV = {}, cache = new Map();
 let cseed = -1;
 
 function make(seed, gx, gy) {
@@ -29,7 +30,7 @@ function make(seed, gx, gy) {
   const b = sampleBiome(seed, x, y, S); if (b.c > 0 || b.rv || b.e < 0.21 || b.s > 0.7) return null; // ni lieu habité, ni eau, ni falaise
   const list = (b.pv ? WILD : BY)[b.b] || [], ruin = !b.pv && ((h >>> 20) & 15) < b.z && b.b !== B.ALPINE; // île PvP : personne n'y a vécu, ni ruine ni pierres dressées
   const k = ruin ? F.RUIN : list.length ? list[(h >>> 24) % list.length] : 0; if (!k) return null;
-  const r = RAD[k] + ((h >>> 28) & 1);
+  const r = RAD[k] + ((h >>> 28) & 1); if (fleuveAt(seed, x, y, FV).d < FV.w + r + 1) return null; // le Fleuve commun ne passe pas au travers
   for (let dy = -r - 2; dy <= r + 2; dy++) for (let dx = -r - 2; dx <= r + 2; dx++) if (townCell(x + dx, y + dy)) return null; // jamais sur une route, un champ ou un sentier
   return Object.freeze({ k, x, y, r, h, id: (gx + 64) * 128 + gy + 64, bio: b.b, z: b.z, pv: b.pv, rot: ((h >>> 4) & 3) * Math.PI / 2 });
 }

@@ -3,7 +3,7 @@
 // pont droit au plus étroit du lit, tout près de là (un pont se bâtit où la rivière est la plus mince, d'une berge à l'autre,
 // dans l'axe de la grille de préférence : un tablier droit, pas une chaussée en escalier), avec une rampe d'accès dans son axe.
 // Le coût d'un tracé (fordCost) compte chaque nappe d'eau d'un seul tenant : une rivière coûte peu, un lac beaucoup (on le contourne).
-import { wetAt } from './settle_land.js';
+import { wetAt, bank } from './settle_land.js';
 
 const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]], STEP = 0.5, MAX = 14;
 function dense(pts) { // le tracé échantillonné tous les STEP
@@ -53,6 +53,21 @@ export function fordPts(pts, keep) {
   }
   return S;
 }
+// Le long du Fleuve commun (dernier temps du tracé) : une route ne marche pas dans son lit. Celle qui le rogne et ressort du même côté suit
+// la berge, à deux cases de l'eau ; celle qui le remonte avant de passer le franchit d'un trait, en face, puis suit l'autre berge.
+fordPts.bank = (pts) => {
+  const S = dense(pts), B = S.map((p) => bank(p[0], p[1])), M = 2;
+  for (let i = 0; i < S.length; i++) {
+    if (B[i] >= M) continue; let j = i, bed = 0; while (j < S.length && B[j] < M) { if (B[j] < 1) bed++; j++; }
+    if (bed && i && j < S.length) {
+      const a = bank.side(S[i][0], S[i][1]), b = bank.side(S[j - 1][0], S[j - 1][1]), m = (i + j) >> 1;
+      if (a === b) for (let k = i; k < j; k++) S[k] = bank.off(S[k][0], S[k][1], a, M);
+      else if (bed * STEP > 3 - 3.2 * Math.min(...B.slice(i, j))) for (let k = i; k < j; k++) S[k] = bank.off(S[k][0], S[k][1], k < m ? a : b, M); // plus long que le lit n'est large : un biais
+    }
+    i = j;
+  }
+  return dense(S);
+};
 function onDeck(p, A, B) { // p sur le segment A-B (le pont lui-même)
   const vx = B[0] - A[0], vy = B[1] - A[1], l2 = vx * vx + vy * vy || 1, u = ((p[0] - A[0]) * vx + (p[1] - A[1]) * vy) / l2;
   return u >= -0.01 && u <= 1.01 && Math.abs((p[0] - A[0]) * vy - (p[1] - A[1]) * vx) / Math.sqrt(l2) < 0.3;

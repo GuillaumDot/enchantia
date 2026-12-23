@@ -10,7 +10,7 @@ const key = (x, y) => ((x >> 4) + 1024) * 2048 + ((y >> 4) + 1024);
 const stock = (s) => { const W = worldOf(s); return W.fs || (W.fs = {}); };
 
 // Poissons que peut porter l'eau de cette case : eau vive (bits 17-19 = 1) ou eau calme.
-export function fishCap(s, x, y) { const v = getCell(s.grid, x, y); return ((v >> 17) & 7) === 1 ? FISH.RIVER : FISH.STILL; }
+export function fishCap(s, x, y) { const v = getCell(s.grid, x, y); return (v >> 17) & 7 ? FISH.RIVER : FISH.STILL; }
 // Poissons présents dans la maille de (x, y).
 export function fishAt(s, x, y) { const f = s.w && s.w.fs && s.w.fs[key(x, y)]; return f === undefined ? fishCap(s, x, y) : f[0]; }
 // Part de la population (0..1) : la chance de touche s'y règle.
