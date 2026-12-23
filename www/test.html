@@ -11733,7 +11733,7 @@ await test('Bêtes et eau : la soif des bêtes sauvages monte, elles boivent à 
 await test('Ondes sonores : le son est ce qu\'entend le héros (bulle d\'écoute, sommeil, ivresse), ondes à l\'affût (famille, portée, arc, murs, réglage)', async () => {
   const H = M.heard, THREE = await import('./vendor/three.module.min.js'), V = await import(SRC + 'vfx_heard.js'), AS = await import(SRC + 'audio_space.js'), AE = await import(SRC + 'audio_ear.js'), TH = M.threat || await import(SRC + 'threat.js');
   // familles : pas et gestes, danger, voix ; ambiances et interface jamais
-  const K = { step_grass: 0, syn_chop: 0, beast_horse: 0, door_creak: 0, hit: 1, clash: 1, arrow_impact: 1, 'beast_wolf_idle@0.93': 1, beast_cow_idle: 0, beast_cow_attack: 1, 'vo_pain_m@1.4': 1, vo_fear_f: 1, vo_laugh_m: 2, vp_m1_chat: 2, vo_baby: 2, amb_owl: -1, amb_wolf_howl: -1, nat_blackbird: -1, ui_tap: -1, quest_done: -1, '': -1 };
+  const K = { step_grass: 0, syn_chop: 0, beast_horse: 0, door_creak: 0, hit: 1, clash: 1, arrow_impact: 1, 'beast_wolf_idle@0.93': 1, 'amb_wolf_howl@0.93': 1, amb_wind_loop: -1, beast_cow_idle: 0, beast_cow_attack: 1, 'vo_pain_m@1.4': 1, vo_fear_f: 1, vo_laugh_m: 2, vp_m1_chat: 2, vo_baby: 2, amb_owl: -1, amb_wolf_howl: 1, nat_blackbird: -1, ui_tap: -1, quest_done: -1, '': -1 };
   for (const k in K) assert(H.heardKind(k) === K[k], 'famille de ' + k + ' : ' + H.heardKind(k));
   // portée : l'oreille du héros, même règle que pour tous (perceive.sensesOf) ; la pluie couvre, le sommeil ferme
   const s = createWorldState(4242); s.minute = 720; s.weather = 0; s.playerIdx = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.PLAYER, level: 2 });
@@ -13536,6 +13536,19 @@ await test('Voix : chacun la sienne (comédien, pays, famille, âge, carrure, m�
   // l'âge l'use, la carrure l'assombrit
   const a = ad[0][0], e = s.ext[a], keep = [e.age, getNpc(s, a, {}).ageLife]; e.age = 30; s._vid = null; const y = VI.voiceIdOf(s, a); e.age = 74; s._vid = null; const o = VI.voiceIdOf(s, a); e.age = keep[0]; assert(o.rasp > y.rasp && o.trem > 0 && o.rate < y.rate && o.breath > y.breath, 'à 74 ans : plus lente, voilée, tremblée');
   setNpc(s, a, { bodyFitness: 210, bodyFat: 190 }); s._vid = null; const b = VI.voiceIdOf(s, a); setNpc(s, a, { bodyFitness: 60, bodyFat: 60 }); s._vid = null; assert(b.f0 < VI.voiceIdOf(s, a).f0 && b.fm < VI.voiceIdOf(s, a).fm, 'grand coffre : plus grave'); s._vid = null;
+  // le comédien et le parler ne tiennent ni à l'âge, ni à la carrure, ni au mariage : rien n'est gardé, la voix se recalcule à chaque reprise
+  assert(o.bank === y.bank && o.tongue === y.tongue, 'à 74 ans, le même comédien qu\'à 30');
+  const body = ad.slice(0, 120).filter(([i, , n]) => { const k = [n.bodyFitness, n.bodyFat]; setNpc(s, i, { bodyFitness: 210, bodyFat: 190 }); s._vid = null; const x = VI.voiceIdOf(s, i).bank; setNpc(s, i, { bodyFitness: 60, bodyFat: 60 }); s._vid = null; const z = VI.voiceIdOf(s, i).bank; setNpc(s, i, { bodyFitness: k[0], bodyFat: k[1] }); return x !== z; }).length; s._vid = null;
+  assert(!body, 'la carrure change le comédien de ' + body + ' habitants');
+  const sg = ad.filter(([i]) => s.ext[i].spouse === undefined && !s.ext[i].children).slice(0, 80), was = sg.map(([i]) => VI.voiceIdOf(s, i)).map((v) => v.bank + v.tongue);
+  for (const [i] of sg) s.ext[i].spouse = sg[0][0]; s._vid = null; s._sty = null; const wed = sg.filter(([i], k) => { const v = VI.voiceIdOf(s, i); return v.bank + v.tongue !== was[k]; }).length; for (const [i] of sg) delete s.ext[i].spouse; s._vid = null; s._sty = null;
+  assert(sg.length > 10 && !wed, 'mariés : ' + wed + ' voix changées sur ' + sg.length);
+  // l'âge vrai : un an tous les 30 jours (e.ageDays), sans vider le cache ; l'enfant né en jeu a l'âge de son stade
+  const boy = V.find(([i, v, n]) => v.kid && s.ext[i].age > 5 && s.ext[i].born == null && !NL.deriveNpcLook.sexOf(n, s.ext[i]));
+  if (boy) { const ke = s.ext[boy[0]], d0 = ke.ageDays; ke.ageDays = (19 - ke.age) * 30; const g = VI.voiceIdOf(s, boy[0]); if (d0 === undefined) delete ke.ageDays; else ke.ageDays = d0; assert(!g.kid && g.sex === 0 && g.f0 < 200, 'grandi jusqu\'à 19 ans : une voix d\'homme (' + g.f0.toFixed(0) + ' Hz)'); }
+  const [bi, , bn] = ad[1], be = s.ext[bi], b0 = be.born; be.born = 1; const stg = (g) => { setNpc(s, bi, { ageLife: (bn.ageLife & ~7) | g }); s._vid = null; return VI.voiceIdOf(s, bi); }, c0 = stg(0), c1 = stg(1), c2 = stg(2);
+  if (b0 === undefined) delete be.born; else be.born = b0; setNpc(s, bi, { ageLife: bn.ageLife }); s._vid = null;
+  assert(c0.kid && c1.kid && c0.f0 > c1.f0 && c1.f0 > 225 && !c2.kid, 'né en jeu : bébé ' + c0.f0.toFixed(0) + ' Hz, enfant ' + c1.f0.toFixed(0) + ' Hz, puis il grandit');
   // l'état du moment : peur, froid, blessure, murmure
   const v = VI.voiceIdOf(s, a), B0 = BK.BANKS[v.bank].f0, tr = (emo, lv, body) => VI.tractFor(v, B0, emo, lv, body), base = tr('', 'talk');
   assert(tr('fear').pitch > base.pitch && tr('fear').trem > base.trem && tr('sad').rate < base.rate && tr('anger').gain > base.gain && tr('', 'shout').pitch > base.pitch && tr('', 'murmur').gain < base.gain, 'peur, tristesse, colère, cri, murmure');
@@ -13572,9 +13585,26 @@ await test('Voix : la banque (comédiens des gens proches chargés puis rendus, 
     starts.length = 0; VO.hush(A, a); assert(starts.some(([k, t]) => k === 'stop' && t < 50.7), 'dialogue fermé : il se tait');
     // sans mots : sa douleur, à sa voix 
     starts.length = 0; ctx.currentTime = 60; FX.wireAudioFx(app, A, { playAt() {}, playUi() {} }); VO.cry(A, s, a, 'pain', 3, 1.5, 0); ctx.currentTime = 70; starts.length = 0; assert(VO.cry(A, s, a, 'pain', 3, 1.5, 0) > 0 && starts.some(([k]) => new RegExp(`^vo_(old)?pain(_${va.sex ? 'f' : 'm'})?_\\d`).test(k)) && VO.cry(A, s, a, 'alert', 3, 1.5, 0) > 0, 'douleur, alerte : ' + starts.map((x) => x[0]).join(' ') + ' ' + JSON.stringify(BK.CRIES).slice(0, 60));
+    // ses deux ou trois façons de crier, même quand la famille a cinq prises ; un son chargé à la demande s'entend au second essai
+    const sx = va.sex ? 'f' : 'm', five = Object.keys(BK.CRIES).find((k) => BK.CRIES[k] === 5 && k.endsWith('_' + sx)), heard = new Set(); for (let q = 0; q < 12; q++) { const r = VB.cryOf(A, va, five.split('_')[1]); if (r) heard.add(r.buf.key); }
+    assert(heard.size >= 2 && heard.size <= 3, five + ' : ' + [...heard].join(' '));
+    for (const g of ['sob', 'whistle', 'snore', 'drunk']) { VB.cryOf(A, va, g); assert(VB.cryOf(A, va, g), 'à la demande, muet au second essai : ' + g); }
+    // sommation : son comédien n'a ni appel ni alarme, il emprunte ceux d'un autre, et ceux-là seulement
+    const VL = M.voice_lines || await import(SRC + 'voice_lines.js'), lo = memoAdults(s, 0, 80).find((i) => { const k = VI.voiceIdOf(s, i).bank; return k && !BK.BANKS[k].alarm; }), vl = VI.voiceIdOf(s, lo);
+    for (const k of ['tr', 'banks', 'use', 'loan']) VB.VB[k].clear(); VB.VB.q = []; buf.clear(); for (let k = 0; k < 40; k++) VB.stepBanks(A, s, new Map([mesh(lo, 3)]), 0.25);
+    const halt = VB.phraseOf(A, vl, VL.planOf('halt')[0]), lent = [...buf.keys()].filter((u) => !u.includes(`vp_${vl.bank}_`) && /vp_/.test(u));
+    assert(halt && /^vp_[mf]\d+_alarm_/.test(halt.buf.key) && lent.length && lent.every((u) => /_(call|alarm)_/.test(u)), 'sommation : ' + (halt && halt.buf.key) + ', empruntés : ' + lent.length + ' ' + lent.filter((u) => !/_(call|alarm)_/.test(u)).length);
+    // plus de 7 comédiens d'affilée (le héros traverse le bourg) : ceux dont on s'éloigne sont rendus en 12 s, sans attendre 45 s
+    const byBank = new Map(); for (const i of memoAdults(s, 0, 80)) { const k = VI.voiceIdOf(s, i).bank; if (k && !byBank.has(k)) byBank.set(k, i); }
+    const ids = [...byBank.values()], g1 = new Map(ids.slice(0, 5).map((i) => mesh(i, 3))), g2 = new Map(ids.slice(5, 10).map((i) => mesh(i, 3))); assert(ids.length >= 9, 'neuf comédiens au moins à Brumeval : ' + ids.length);
+    for (let k = 0; k < 24; k++) VB.stepBanks(A, s, g1, 0.25); for (let k = 0; k < 4; k++) VB.stepBanks(A, s, g2, 0.25);
+    const kinds = VB.VB.q.filter((k) => k.startsWith('vp_')).map((k) => k.split('_')[2]); assert(kinds.includes('long') && kinds.lastIndexOf('chat') < kinds.indexOf('long'), 'file : saluts et causeries de tous avant les longues phrases : ' + kinds.slice(0, 12));
+    for (let k = 0; k < 56; k++) VB.stepBanks(A, s, g2, 0.25);
+    assert(VB.VB.banks.size <= 7 && ids.slice(5, 10).every((i) => VB.VB.banks.has(VI.voiceIdOf(s, i).bank)), 'au plus 7 comédiens en mémoire : ' + [...VB.VB.banks.keys()]);
+    assert(VO.say.n[0] > 0 && VO.say.n[1] > 0, 'compte des répliques dites par un comédien et en synthèse : ' + VO.say.n);
     // plus personne : les comédiens sont rendus
     for (let k = 0; k < 220; k++) VB.stepBanks(A, s, new Map(), 0.25); assert(VB.VB.banks.size <= 2, 'rendus après 45 s : ' + VB.VB.banks.size);
-  } finally { FX.wireAudioFx({ state: s, ctx: {} }, { ctx: null }, {}); for (const k of ['tr', 'out', 'banks', 'use']) { VB.VB[k].clear(); if (old[k]) for (const [x, y] of old[k]) VB.VB[k].set(x, y); } Object.assign(VB.VB, { q: old.q, t: old.t, sec: old.sec, cries: old.cries }); SPm.SP.grid = g0; }
+  } finally { FX.wireAudioFx({ state: s, ctx: {} }, { ctx: null }, {}); for (const k of ['tr', 'out', 'banks', 'use', 'loan']) { if (!VB.VB[k]) continue; VB.VB[k].clear(); if (old[k]) for (const [x, y] of old[k]) VB.VB[k].set(x, y); } Object.assign(VB.VB, { q: old.q, t: old.t, sec: old.sec, cries: old.cries }); SPm.SP.grid = g0; }
 });
 await test('Voix des bêtes : un cri par état pour chaque espèce, chacune sa hauteur, l\'heure et la saison, celles qui se répondent', async () => {
   const BV = M.beast_voice, BK = M.voice_banks, s = createWorldState(4242); s.day = 20;
@@ -13588,6 +13618,16 @@ await test('Voix des bêtes : un cri par état pour chaque espèce, chacune sa h
   let dog = 0, far = 0, cat = 0; for (let id = 1; id <= 200; id++) { const r = BV.answerOf(s, 'wolf', 'hound', 'idle', id, 30, 0); if (r) { dog++; assert(r.what === 'alert' && r.t >= 0.4 && r.t < 3, 'délai ' + r.t); } if (BV.answerOf(s, 'wolf', 'hound', 'idle', id, 90, 0)) far++; if (BV.answerOf(s, 'cow', 'lynx', 'idle', id, 5, 0)) cat++; }
   assert(dog > 150 && !far && !cat && !BV.answerOf(s, 'hound', 'hound', 'alert', 5, 5, 3) && BV.answerOf(s, 'sheep', 'sheep', 'idle', 7, 10, 0, true), 'un loup hurle, les chiens aboient ; trois réponses au plus ; la brebis répond toujours à son agneau');
   const lf = await src('audio_life'), v2 = await src('audio_v22_life'), au = await src('audio_events'); assert(/answer\(s, i,/.test(lf) && /stepBanks\(A, s, meshes, dt\); followVoices\(A\)/.test(v2) && /cut: true/.test(au), 'branché : réponses, comédiens, dialogue');
+  // un troupeau qui se répond ne crie pas plus qu'un troupeau qui ne se répond pas : répondre tient lieu de cri (8 poules : 204 cris par minute avant, 67 sans réponses)
+  const AL = await import(SRC + 'audio_life.js'), prm = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} }), node = () => ({ type: '', loop: false, buffer: null, frequency: prm(), gain: prm(), Q: prm(), playbackRate: prm(), connect() {}, start() {}, stop() {} });
+  const rateOf = (kind, n, minute) => { const w = createWorldState(51), hero = spawn(w, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }); w.playerIdx = hero; w.day = 20; w.minute = minute; let cries = 0;
+    const meshes = new Map([[hero + 1, { position: { x: 0, z: 0 }, visible: true, userData: { entityId: hero + 1 } }]]), A = { ctx: { currentTime: 0, state: 'running', createOscillator: node, createGain: node, createBiquadFilter: node, createBufferSource: node }, noise: {}, amb: node(), buf: new Map() };
+    for (let q = 0; q < n; q++) { const i = spawn(w, { gridX: 1 + q % 3, gridY: 1 + (q / 3 | 0), faction: 3, bitFlags: FL.BEAST }); w.ext[i] = { kind }; meshes.set(i + 1, { position: { x: 2 + (q % 3) * 2, z: 2 + (q / 3 | 0) * 2 }, visible: true, userData: { entityId: i + 1, beast: true, kind } }); }
+    const play = { playAt: () => { cries++; }, playVariant: () => { cries++; }, playUi() {} }, app = { state: w, ctx: { entityMeshes: meshes } }, L = AL.stepLifeAudio.state, keep = { ...L, ans: L.ans.slice(), next: new Map(L.next), eco: new Map(L.eco), talk: new Map(L.talk) };
+    L.ans.length = 0; L.next.clear(); L.eco.clear(); L.talk.clear(); L.t = L.from = L.gap = 0; for (let t = 0; t < 1200; t++) { A.ctx.currentTime = t * 0.25; w.tick = t * 3; AL.stepLifeAudio(app, A, play, 0.25); } const had = L.ans.length;
+    L.ans.length = 0; L.ans.push(...keep.ans); for (const k of ['next', 'eco', 'talk']) { L[k].clear(); for (const [x, y] of keep[k]) L[k].set(x, y); } for (const k in keep) if (!(keep[k] instanceof Map) && !Array.isArray(keep[k])) L[k] = keep[k]; return [cries / 5, had]; };
+  const hens = rateOf('chicken', 8, 600), ewes = rateOf('sheep', 10, 600), pack = rateOf('wolf', 5, 1380);
+  assert(hens[0] > 30 && hens[0] < 95 && ewes[0] > 15 && ewes[0] < 50 && pack[0] > 2 && pack[0] < 16, 'cris par minute : 8 poules ' + hens[0] + ', 10 moutons ' + ewes[0] + ', 5 loups la nuit ' + pack[0]);
 });
 // <<< tests voix des êtres
 const ok = results.filter((r) => r[0]).length;

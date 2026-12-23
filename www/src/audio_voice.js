@@ -78,9 +78,10 @@ export function say(A, app, idx, what, level = 'talk', o = {}) {
   const h = getNpc(s, s.playerIdx, H), up = idx !== s.playerIdx && roomAt.apart(n.gridX, n.gridY, h.gridX, h.gridY); if (up) L.vol *= 0.4; // un plancher entre eux : des mots sourds, sans les aigus
   SP.key = 'vo_'; SP.cap = up ? 650 : 0; L.ch = spatialIn(A, A.sfx, m.position.x, 1.6 * (v.kid ? 0.7 : 1), m.position.z, L.vol, true, lvl === 'shout' ? 1 : 2, L.vol); // un cri d'alarme se montre en danger
   const d = L.parts.length ? lay(A, L.ch.in, L, now + 0.02) - now : speak(A, L.ch.in, Object.assign(VO.v, { f0: v.f0, fs: (v.sex ? 1.15 : 1) * v.fm }), key && MIMICS[key] ? MIMICS[key] : babbleOf(what, (s.seed | 0) + idx), { emo, level: lvl, whisper: o.whisper });
-  L.end = now + d; LAST.set(idx, now); LIVE.push(L); if (LAST.size > 256) LAST.clear();
+  L.end = now + d; LAST.set(idx, now); LIVE.push(L); if (LAST.size > 256) LAST.clear(); say.n[L.parts.length ? 0 : 1]++;
   return d;
 }
+say.n = [0, 0]; // répliques dites par un comédien, répliques en voix de synthèse (comédien pas encore décodé) : tools/pw/audio.mjs --voices
 say.key = (what, emo) => (MIMICS[what] ? what : mimicFor(what, emo) || 'chat');
 
 // Il se tait : sa voix s'éteint en 80 ms (réplique passée, dialogue fermé, mort).
@@ -92,7 +93,7 @@ export function hush(A, idx) {
 // Un son sans mots (douleur, effort, dernier cri, rire, toux…), à la voix de l'habitant idx. 0 : pas encore décodé (audio_fx prend un repli).
 export function cry(A, s, idx, kind, x, y, z, vol = 1, danger = true) {
   if (!A || !A.ctx || A.ctx.state !== 'running') return 0;
-  const n = getNpc(s, idx, N), v = voiceIdOf(s, idx), shout = kind === 'alert', r = shout ? phraseOf(A, v, planOf('alarm', { emo: 'anger' })[0], null) : cryOf(A, v, kind, '', 'talk', bodyVoice(n, BODY)); if (!r) return 0;
+  const n = getNpc(s, idx, N), v = voiceIdOf(s, idx), shout = kind === 'alert', r = shout ? phraseOf(A, v, planOf('halt')[0], null) : cryOf(A, v, kind, '', 'talk', bodyVoice(n, BODY)); if (!r) return 0;
   hush(A, idx); SP.key = 'vo_'; const L = { idx, end: 0, src: [], parts: [{ ...r, gap: 0 }], ch: null, vol, m: null }; L.ch = spatialIn(A, A.sfx, x, y, z, vol, true, danger ? 1 : 2, vol);
   const now = A.ctx.currentTime, d = lay(A, L.ch.in, L, now + 0.005) - now; L.end = now + d; LIVE.push(L); return d;
 }

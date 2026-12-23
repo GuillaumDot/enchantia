@@ -26,8 +26,8 @@ export function beastPitch(s, i, n, cub = 1) {
 export function takeOf(s, id, key, n, turn = 0) { if (n < 2) return 1; const h = hash2D(id | 0, key.length * 31 + key.charCodeAt(key.length - 1), s.seed | 0) >>> 0; return 1 + (h + (turn & 1) * (1 + (h >>> 8) % (n - 1))) % n; }
 
 // Cri de repos : [période mini, maxi (s), volume]. Au bétail son meuglement, à la bête sauvage un souffle, un feulement, rare.
-const CALL = { cow: [16, 40, 0.8], sheep: [12, 30, 0.7], goat: [12, 30, 0.65], pig: [8, 20, 0.55], chicken: [5, 13, 0.5], horse: [18, 42, 0.5], hound: [24, 60, 0.45], stag: [40, 90, 0.4], boar: [16, 36, 0.45], crow: [12, 30, 0.45], rat: [8, 20, 0.3],
-  wyrm: [14, 30, 0.6], wolf: [26, 60, 0.35], bear: [18, 42, 0.45], fox: [40, 90, 0.4], lynx: [36, 80, 0.35], chamois: [30, 70, 0.4], roe: [45, 100, 0.4], ghoul: [9, 22, 0.55], eel: [30, 70, 0.3] };
+const CALL = { cow: [16, 40, 0.8], sheep: [12, 30, 0.7], goat: [12, 30, 0.65], pig: [8, 20, 0.55], chicken: [7, 16, 0.5], horse: [18, 42, 0.5], hound: [24, 60, 0.45], stag: [40, 90, 0.4], boar: [16, 36, 0.45], crow: [12, 30, 0.45], rat: [8, 20, 0.3],
+  wyrm: [14, 30, 0.6], wolf: [40, 90, 0.35], bear: [18, 42, 0.45], fox: [40, 90, 0.4], lynx: [36, 80, 0.35], chamois: [30, 70, 0.4], roe: [45, 100, 0.4], ghoul: [18, 40, 0.5], eel: [30, 70, 0.3] };
 // Quand elle se tait, quand elle s'en donne : facteur de fréquence selon l'heure h (0..24) et la saison ph (climate.seasonPhase : 0 belle saison,
 // 1 automne, 2 hiver, 3 dégel) ; 0 = muette.
 export function voiceSeason(kind, h, ph) {
@@ -50,8 +50,8 @@ export function restCall(kind, h, ph) {
 }
 
 // Qui répond à qui : « appelant>répondant » (seul : entre eux) -> [chance, délai mini, maxi (s), portée (m), réponses au plus, cri ('' : le même)].
-const ANSWER = { hound: [0.75, 0.5, 2.6, 34, 3, 'alert'], 'wolf>hound': [0.9, 0.4, 2, 60, 3, 'alert'], 'fox>hound': [0.5, 0.6, 2.4, 40, 2, 'alert'], wolf: [0.85, 0.7, 3, 60, 4, 'idle'], sheep: [0.5, 0.6, 2.4, 22, 2, 'idle'], goat: [0.45, 0.5, 2.2, 22, 2, 'idle'],
-  cow: [0.35, 1, 3.6, 30, 1, 'idle'], chicken: [0.55, 0.3, 1.6, 14, 3, ''], horse: [0.4, 0.8, 2.6, 34, 1, 'idle'], crow: [0.7, 0.4, 2, 40, 3, ''], ghoul: [0.5, 0.8, 3, 24, 2, 'idle'], stag: [0.5, 1.5, 5, 60, 1, 'idle'], roe: [0.4, 1, 4, 50, 1, 'alert'] };
+const ANSWER = { hound: [0.75, 0.5, 2.6, 34, 3, 'alert'], 'wolf>hound': [0.9, 0.4, 2, 60, 3, 'alert'], 'fox>hound': [0.5, 0.6, 2.4, 40, 2, 'alert'], wolf: [0.7, 0.7, 3, 60, 3, 'idle'], sheep: [0.35, 0.6, 2.4, 22, 1, 'idle'], goat: [0.3, 0.5, 2.2, 22, 1, 'idle'],
+  cow: [0.35, 1, 3.6, 30, 1, 'idle'], chicken: [0.3, 0.3, 1.6, 14, 1, ''], horse: [0.4, 0.8, 2.6, 34, 1, 'idle'], crow: [0.7, 0.4, 2, 40, 3, ''], ghoul: [0.3, 0.8, 3, 24, 1, 'idle'], stag: [0.5, 1.5, 5, 60, 1, 'idle'], roe: [0.4, 1, 4, 50, 1, 'alert'] };
 // Réponse de la bête id (espèce kind) au cri `what` d'un `from`, à d mètres, n réponses déjà données : { t (s), what } ou null. kin : c'est son petit.
 export function answerOf(s, from, kind, what, id, d, n, kin = false) {
   const A = ANSWER[from === kind ? kind : from + '>' + kind]; if (!A || d > A[3] || n >= A[4]) return null;

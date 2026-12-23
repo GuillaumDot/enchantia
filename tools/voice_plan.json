@@ -18,7 +18,7 @@
  "Od": {"dir":"voix/opendungeons","url":"https://github.com/OpenDungeons/OpenDungeons","name":"OpenDungeons"},
  "Ox": {"dir":"voix/opensfx","url":"https://github.com/OpenTTD/OpenSFX","name":"OpenSFX"},
  "Pa": {"dir":"voix/paradise","url":"https://github.com/ParadiseSS13/Paradise","name":"Paradise Station"},
- "Sl": {"dir":"voix/space-station-14","url":"https://github.com/ss14Starlight/space-station-14","name":"SS14 Starlight"},
+ "Sl": {"dir":"voix/ss14-starlight","url":"https://github.com/ss14Starlight/space-station-14","name":"SS14 Starlight"},
  "Ss": {"dir":"voix/space-station-14","url":"https://github.com/space-wizards/space-station-14","name":"Space Station 14"},
  "St": {"dir":"voix/stendhal","url":"https://github.com/arianne/stendhal","name":"Stendhal"},
  "Tg": {"dir":"voix/tgstation","url":"https://github.com/tgstation/tgstation","name":"tgstation"},

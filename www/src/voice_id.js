@@ -30,7 +30,14 @@ export function tongueOf(s, town) {
   const o = hash2D(s.seed | 0, 0x7036, 3) >>> 0, a = (o + k) % n; return [TONGUES[a], TONGUES[(a + 1 + ((o >>> 8) + k * 3) % (n - 1)) % n]];
 }
 
-const ageOf = (n, e, st) => e.age || (st && st.age) || [0, 8, 15, 32, 45, 60, 70][n.ageLife & 7] || 32;
+const yrs = (e) => (e.age | 0) + ((e.ageDays | 0) / 30 | 0); // un an tous les 30 jours (family.js)
+const ageOf = (n, e, st) => { const g = n.ageLife & 7; return e.born != null && g < 3 ? [1, 8, 15][g] : (e.age ? yrs(e) : st && st.age) || [0, 8, 15, 32, 45, 60, 70][g] || 32; }; // né en jeu : l'âge de son stade
+// Son parler : celui de sa mère ; sinon celui de son bourg (7 sur 10 y sont nés, les autres viennent d'un autre bourg), sans rien lire qui change en cours de vie.
+function tongueFor(s, id, e, sd, deep = 0) {
+  const P = e.parents || (e.kin != null ? [e.kin] : null), p = P ? P.find((j) => j != null && s.ext[j]) : null; if (p != null && deep < 3) return tongueFor(s, getNpc(s, p, {}).entityId | 0, s.ext[p], sd, deep + 1);
+  const O = [...TOWN.keys()], nat = e.town === undefined || !O.length ? null : u(id, 44, sd) < 0.7 ? e.town : O[(hash2D(id, 45, sd) >>> 0) % O.length], tg = nat === null ? null : tongueOf(s, nat);
+  return tg ? tg[u(id, 41, sd) < 0.68 ? 0 : 1] : TONGUES[(hash2D(id, 43, sd) >>> 0) % TONGUES.length];
+}
 function kinZ(s, i, e, sex, k) { // trait hérité : 0,6 du parent qui lui ressemble, 0,8 à lui
   const n = getNpc(s, i, {}), sd = s.seed | 0, own = z3(n.entityId, k, sd), P = e.parents || (e.kin != null ? [e.kin] : null); if (!P) return own;
   let p = P[0]; for (const j of P) if (j != null && s.ext[j] && deriveNpcLook.sexOf(getNpc(s, j, {}), s.ext[j]) === sex) p = j;
@@ -46,7 +53,7 @@ function pickBank(sex, tongue, f0, id, sd) { // le comédien : son parler d'abor
 // Identité vocale (stable, en cache par âge) : { bank, tongue, sex, f0 (Hz), fm (conduit), rate, range, gain, jit, trem, rasp, breath, tilt, pause, seed }.
 export function voiceIdOf(s, i) {
   const C = s._vid && s._vid.seed === s.seed ? s._vid : (s._vid = { seed: s.seed, m: new Map() });
-  const n = getNpc(s, i, N), e = s.ext[i] || {}, key = n.entityId * 128 + (n.ageLife & 7) * 16 + ((e.age || 0) / 8 | 0), got = C.m.get(key); if (got) return got;
+  const n = getNpc(s, i, N), e = s.ext[i] || {}, key = n.entityId * 1024 + (n.ageLife & 7) * 128 + Math.min(127, yrs(e)), got = C.m.get(key); if (got) return got;
   const id = n.entityId | 0, sd = s.seed | 0, fit = n.bodyFitness || 100, fat = n.bodyFat || 100, role = npcRole(n, e), st = storyOf(s, i), age = ageOf(n, e, st), sex = deriveNpcLook.sexOf(n, e) ? 1 : 0;
   const zp = kinZ(s, i, e, sex, 11), zs = kinZ(s, i, e, sex, 21), T = TEMPER[traitsOf(s, i).temper.k] || TEMPER.loyal, J = JOB[role] || [1, 1, 1, 0], old = cl((age - 52) / 20, 0, 1), kid = age < 13;
   let f0, fm, bs = sex, crack = 0; // bs : sexe du comédien (un enfant emprunte une voix de femme)
@@ -57,8 +64,8 @@ export function voiceIdOf(s, i) {
     const big = cl((fit - 110) / 110, -1, 1) * 0.6 + cl((fat - 110) / 110, -1, 1) * 0.4; f0 *= 1 - big * 0.07; fm *= 1 - big * 0.035; // grand coffre
     f0 *= 1 + old * (sex ? -0.13 : 0.09); // l'âge rapproche les voix
   }
-  const born = st ? st.born : -2, tg = born === -2 || born === undefined ? null : tongueOf(s, born), tongue = tg ? tg[u(id, 41, sd) < 0.68 ? 0 : 1] : TONGUES[(hash2D(id, 43, sd) >>> 0) % TONGUES.length];
-  const bank = pickBank(bs, tongue, f0, id, sd), rough = (J[3] + T[4] + (st ? ROUGH[st.before] || 0 : 0)) * (sex ? 0.6 : 1);
+  const tongue = tongueFor(s, id, e, sd), inn = kid ? 285 * Math.pow(2, zp * 0.12) : bs ? 203 * Math.pow(2, zp * 0.19) : 113 * Math.pow(2, zp * 0.23); // le comédien se choisit sur la hauteur innée : ni la carrure ni les années n'en changent (une seule fois : quand l'enfant grandit)
+  const bank = pickBank(bs, tongue, inn, id, sd), rough = (J[3] + T[4] + (st ? ROUGH[st.before] || 0 : 0)) * (sex ? 0.6 : 1);
   const v = { bank, tongue, sex: bs, kid, old, age, seed: id * 7 + 1, f0, fm: cl(fm, 0.84, 1.3), rate: cl(T[0] * J[0] * (1 + (u(id, 51, sd) - 0.5) * 0.16) * (1 - old * 0.14) * (kid ? 1.06 : 1), 0.76, 1.28),
     range: cl(T[1] * J[1] * (1 + (u(id, 52, sd) - 0.5) * 0.3) * (kid ? 1.2 : 1), 0.4, 1.7), gain: cl(T[2] * J[2] * (kid ? 0.92 : 1) * (1 - old * 0.12), 0.7, 1.3),
     jit: 0.004 + old * 0.014 + crack, trem: old * 0.018, rasp: kid ? 0 : cl(rough + old * 0.22 + (u(id, 53, sd) < 0.12 ? 0.25 : 0), 0, 0.6), breath: cl(T[3] + old * 0.12 + (sex ? 0.04 : 0) + (kid ? 0.03 : 0), 0, 0.4),

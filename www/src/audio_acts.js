@@ -52,7 +52,7 @@ export function feedActSounds(app, ev, P, winter = false) {
       case 'wake': say(e.idx, 'yawn', 'murmur'); break;
       case 'pair': say(e.a, (e.v | 0) >= 0 ? 'chuckle' : 'angry', 'murmur'); break;
       case 'lesson': say(e.by, 'yes', 'talk'); break;
-      case 'howl': cry(e.idx, 'howl', 1); if (m) stepLifeAudio.answer(s, e.idx, 'idle', m, meshes); break; // la meute reprend, les chiens aboient
+      case 'howl': { const k0 = k; cry(e.idx, 'howl', 1); if (m && k > k0) stepLifeAudio.answer(s, e.idx, 'idle', m, meshes); break; } // la meute reprend, les chiens aboient : seulement si le hurlement a sonné
       case 'growl': cry(e.idx, 'alert', 0.6); break;
       case 'fall': case 'down': at('syn_fall', m, e.t === 'down' ? 1 : 0.9, getNpc(s, e.idx, N).bitFlags & FL.BEAST ? 0.8 : 1, 0.3); if (e.t === 'fall') ouch(e.idx); break;
       case 'slip': at('syn_slip', m, 0.8, 1, 0.2); at('syn_fall', m, 0.7, 1, 0.3); ouch(e.idx); break;

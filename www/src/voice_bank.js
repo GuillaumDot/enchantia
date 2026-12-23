@@ -8,8 +8,8 @@ import { voiceIdOf, tractFor } from './voice_id.js';
 import { WORDLESS, pickTake } from './voice_lines.js';
 import { getNpc } from './state.js';
 
-export const VB = { tr: new Map(), out: new Map(), sec: 0, banks: new Map(), use: new Map(), q: [], t: 0, n: 0, cries: false };
-const KEEP = 7, IDLE = 45, OUT_S = 70, NEAR = 26, N = {}, ORDER = ['greet', 'chat', 'ask', 'yes', 'no', 'long', 'call', 'alarm'], url = (k) => `./audio/${k}.mp3`;
+export const VB = { tr: new Map(), out: new Map(), sec: 0, banks: new Map(), use: new Map(), q: [], t: 0, n: 0, cries: false, loan: new Map() };
+const KEEP = 7, IDLE = 45, SPARE = 12, OUT_S = 70, NEAR = 26, N = {}, ORDER = ['greet', 'chat', 'ask', 'yes', 'no', 'long', 'call', 'alarm'], SHOUT = ['call', 'alarm'], url = (k) => `./audio/${k}.mp3`;
 const FIRST = ['pain', 'effort', 'attack', 'death', 'laugh', 'cough', 'fear', 'sigh']; // d'avance : ce qui ne peut pas attendre un décodage
 
 // Analyse d'un fichier (null : pas encore décodé, il se charge). Un tampon sans échantillons (tests) est joué tel quel.
@@ -67,32 +67,40 @@ export function cryOf(A, v, kind, emo = '', level = 'talk', body = null) {
   const w = v.kid ? ['c', 'f'] : [v.sex ? 'f' : 'm'], list = kind === 'pain' && v.old > 0.4 && !v.sex ? ['oldpain', 'pain'] : WORDLESS[kind] || [kind];
   for (const g of list) for (const x of [...w, '']) {
     const stem = x ? `vo_${g}_${x}` : `vo_${g}`, n = CRIES[stem]; if (!n) continue;
-    const m = Math.min(3, n), k = 1 + ((v.seed >>> 0) + (VB.n++ % m) * 5) % n, src = x === 'm' || (!x && !v.sex) ? 113 : x === 'c' ? 290 : 203, o = tractFor(v, src, '', level === 'whisper' ? 'whisper' : 'talk', body, 0);
-    o.pitch = Math.max(0.72, Math.min(1.5, 1 + (o.pitch - 1) * 0.8)); o.range = 1; o.rate = Math.max(0.85, Math.min(1.18, o.rate)); o.rasp *= 0.6; o.trem = 0;
-    const r = redite(A, `${stem}_${k}`, o, false); if (r) return { ...r, gain: 0.5 + 0.5 * v.gain };
-    for (let j = 1; j <= n; j++) if (VB.tr.has(`${stem}_${j}`)) { const q = redite(A, `${stem}_${j}`, o, false); if (q) return { ...q, gain: 0.5 + 0.5 * v.gain }; }
+    const m = Math.min(3, n), k = 1 + ((v.seed >>> 0) + VB.n % m) % n, src = g === 'baby' ? v.f0 : x === 'm' || (!x && !v.sex) ? 113 : x === 'c' ? 290 : 203, o = tractFor(v, src, '', level === 'whisper' ? 'whisper' : 'talk', body, 0);
+    o.pitch = Math.max(0.72, Math.min(1.5, 1 + (o.pitch - 1) * 0.8)); o.range = 1; o.rate = Math.max(0.85, Math.min(1.18, o.rate)); o.rasp *= 0.6; o.trem = 0; if (g === 'baby') o.formant = 1; // le pleur du nourrisson est déjà à sa hauteur (370 à 470 Hz) : il se joue tel quel
+    const r = redite(A, `${stem}_${k}`, o, false); if (r) { VB.n++; return { ...r, gain: 0.5 + 0.5 * v.gain }; } // la façon suivante au prochain cri entendu
+    for (let j = 1; j <= n; j++) if (VB.tr.has(`${stem}_${j}`) || A.buf?.get(url(`${stem}_${j}`))?.duration) { const q = redite(A, `${stem}_${j}`, o, false); if (q) return { ...q, gain: 0.5 + 0.5 * v.gain }; }
   }
   return null;
 }
 
-function wantBank(id) { if (!BANKS[id]) return; if (!VB.banks.has(id)) for (const k of ORDER) (BANKS[id][k] || []).forEach((d, j) => VB.q.push(`vp_${id}_${k}_${j + 1}`)); VB.banks.set(id, VB.t); }
-function needShout(A, v) { let b = '', bs = 9; for (const k in BANKS) { const B = BANKS[k]; if (B.sex !== v.sex || !B.alarm) continue; const d = Math.abs(Math.log2(B.f0 / v.f0)); if (d < bs) { bs = d; b = k; } } if (b) wantBank(b); }
+const keysOf = (id, kinds) => { const L = []; for (const k of kinds) (BANKS[id][k] || []).forEach((d, j) => L.push(`vp_${id}_${k}_${j + 1}`)); return L; };
+const part = (k) => /^vp_([a-z]\d+)_([a-z]+)_/.exec(k), lent = (m) => VB.loan.has(m[1]) && SHOUT.includes(m[2]), held = (k) => { const m = part(k); return !!m && (VB.banks.has(m[1]) || lent(m)); };
+const rank = (k) => { const m = part(k); return !m ? 1.5 : lent(m) ? -1 : ORDER.indexOf(m[2]); }; // cris empruntés en tête, puis saluts et causeries de tous : chacun a vite sa voix
+const line = (keys) => { for (const k of keys) if (!VB.tr.has(k) && !VB.q.includes(k)) VB.q.push(k); VB.q.sort((x, y) => rank(x) - rank(y)); };
+function wantBank(id) { if (!BANKS[id]) return; if (!VB.banks.has(id)) { VB.banks.set(id, VB.t); line(keysOf(id, ORDER)); } VB.banks.set(id, VB.t); }
+function free(A, keys) { for (const key of keys) { if (held(key)) continue; const u = url(key), b = A.buf.get(u); VB.tr.delete(key); if (b && b.then) b.then(() => { if (!held(key)) A.buf.delete(u); }); else A.buf.delete(u); } VB.q = VB.q.filter((k) => !part(k) || held(k)); } // un décodage en route se rend à l'arrivée
+function drop(A, id) { VB.banks.delete(id); free(A, keysOf(id, ORDER)); } // un cri qu'un autre lui emprunte encore reste
+// Son comédien n'a ni appel ni alarme (12 sur 19) : il emprunte ceux du plus proche en hauteur, ces deux genres seuls, chargés en tête de file.
+function needShout(A, v) { let b = '', bs = 9; for (const k in BANKS) { const B = BANKS[k]; if (B.sex !== v.sex || !B.alarm) continue; const d = Math.abs(Math.log2(B.f0 / v.f0)); if (d < bs) { bs = d; b = k; } } if (!b) return; const fresh = !VB.loan.has(b); VB.loan.set(b, VB.t); if (fresh) line(keysOf(b, SHOUT)); }
 
-// 4 Hz : les comédiens des habitants proches se chargent (les plus proches d'abord), 3 fichiers par passe, une analyse à la fois ; les autres sont rendus.
+// 4 Hz : les comédiens des habitants proches se chargent (les plus proches d'abord), 4 fichiers demandés et 3 analysés au plus par passe ; les autres sont rendus.
 export function stepBanks(A, s, meshes, dt) {
   if (!A || !A.ctx || A.ctx.state !== 'running' || !A.load) return 0;
   VB.t += dt;
   if (meshes && (VB.t * 4 | 0) % 4 === 0) {
     const L = []; for (const m of meshes.values()) { const u = m.userData; if (u.beast || !(u.entityId > 0)) continue; const d = (m.position.x - A.lx) ** 2 + (m.position.z - A.lz) ** 2; if (d < NEAR * NEAR) L.push([d, u.entityId - 1]); }
     L.sort((a, b) => a[0] - b[0]); const ids = new Set();
-    for (const [, i] of L) { if (ids.size >= KEEP) break; if (i >= s.npcCount || !(getNpc(s, i, N).bitFlags & 1)) continue; const v = voiceIdOf(s, i); if (v.bank) ids.add(v.bank); }
+    for (const [, i] of L) { if (ids.size >= KEEP) break; if (i >= s.npcCount || !(getNpc(s, i, N).bitFlags & 1)) continue; const v = voiceIdOf(s, i); if (v.bank) { ids.add(v.bank); if (!BANKS[v.bank].alarm && ids.size <= 4) needShout(A, v); } } // les plus proches peuvent crier d'un instant à l'autre
     for (const id of ids) wantBank(id);
     if (!VB.cries && (ids.size || VB.t > 6)) { VB.cries = true; for (const g of FIRST) for (const x of ['m', 'f']) for (let k = 1; k <= Math.min(4, CRIES[`vo_${g}_${x}`] || 0); k++) VB.q.push(`vo_${g}_${x}_${k}`); }
-    for (const [id, t] of VB.banks) if (VB.t - t > IDLE && VB.banks.size > 2) { VB.banks.delete(id); for (const k of VB.tr.keys()) if (k.startsWith(`vp_${id}_`)) VB.tr.delete(k); VB.q = VB.q.filter((k) => !k.startsWith(`vp_${id}_`)); }
+    for (const [id, t] of VB.banks) if (!ids.has(id) && VB.banks.size > 2 && (VB.t - t > IDLE || (VB.banks.size > KEEP && VB.t - t > SPARE))) drop(A, id); // au-delà de KEEP : ceux dont personne n'a eu besoin depuis SPARE s
+    for (const [id, t] of VB.loan) if (VB.t - t > IDLE) { VB.loan.delete(id); free(A, keysOf(id, SHOUT)); }
   }
-  let got = 0, ask = 0; for (let j = 0; j < VB.q.length && ask < 3; j++) { // la file : demander, puis analyser ce qui est décodé
+  let got = 0, ask = 0; const t0 = performance.now(); for (let j = 0; j < VB.q.length && ask < 4; j++) { // la file : demander, puis analyser ce qui est décodé (3 fichiers ou 4 ms par passe)
     const k = VB.q[j], u = url(k); if (VB.tr.has(k)) { VB.q.splice(j--, 1); continue; }
-    if (!A.buf.has(u)) { A.load(u); ask++; } else { const b = A.buf.get(u); if (b === null) VB.q.splice(j--, 1); else if (b.duration && !got) { tractAt(A, k); got = 1; VB.q.splice(j--, 1); } }
+    if (!A.buf.has(u)) { A.load(u); ask++; } else { const b = A.buf.get(u); if (b === null) VB.q.splice(j--, 1); else if (b.duration && got < 3 && (!got || performance.now() - t0 < 4)) { tractAt(A, k); got++; VB.q.splice(j--, 1); } }
     if (j > 24) break;
   }
   return VB.banks.size;

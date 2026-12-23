@@ -1,7 +1,7 @@
 # Crédits des sons et musiques
 
 Vrais enregistrements libres, coupés, remis à niveau et convertis en MP3 par `tools/audio_import.mjs` (table `tools/audio_plan.mjs`).
-Les fichiers tirés d'œuvres CC-BY-SA 3.0 (0 A.D., Flare) restent sous CC-BY-SA 3.0, modifiés compris. Les autres sons de `www/audio` (Grok, Blocs 1-5) et la synthèse Web Audio sont à nous.
+Les fichiers tirés d'œuvres CC-BY-SA 3.0 (0 A.D., Flare) restent sous CC-BY-SA 3.0, modifiés compris ; de même ceux sous CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/) et CC-BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/) gardent leur licence. Les autres sons de `www/audio` (Grok, Blocs 1-5) et la synthèse Web Audio sont à nous.
 
 Sources (clones publics, `git clone --depth 1` ; 0 A.D. et Flare en `--filter=blob:none` + sparse-checkout des dossiers audio) : github.com/Boyquotes/kenney-rpg-audio-for-godot (Kenney RPG Audio), github.com/mge372585-png/kenney-audio-packs (Kenney Impact Sounds), github.com/0ad/0ad, github.com/flareteam/flare-game (crédits par fichier : wiki Credits), github.com/minetest-mirrors/ambience (sounds/license.txt), github.com/luanti-org/minetest_game (mods/*/sounds, licences par mod).
 
