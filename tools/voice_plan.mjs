@@ -15,14 +15,17 @@ export const VOICE_BANKS = J.banks;
 const VO = { pain: -18, oldpain: -19, effort: -20, attack: -18, death: -18, fear: -18, laugh: -20, chuckle: -21, cough: -20, sneeze: -20, sigh: -26, yawn: -24, sob: -22, gasp: -23, hum: -24, groan: -21, snore: -24,
   whistle: -22, baby: -20, drunk: -22, throat: -23 };
 const ST = { idle: -21, alert: -18, attack: -17, hurt: -18, death: -18 }, YARD = { rooster: -19, chick: -24, lamb: -21, calf: -21, puppy: -22, kid: -21 };
+// Ces prises-là sortaient plus fort que les cris qu'elles remplacent (énergie d'un coup, fichiers et banc du moteur) : ramenées à leur niveau, en dB.
+const SOFT = { beast_hound_attack: -5, beast_stag_idle: -3.5, beast_stag_death: -3.5, beast_horse_hurt: -3.5, beast_boar_alert: -3, beast_chicken_attack: -3.5, beast_lynx_alert: -3, beast_fox_idle: -3, beast_lynx_attack: -2,
+  beast_bear_attack: -2.5, beast_horse_attack: -1.5, beast_chicken_death: -1.5, beast_lynx_hurt: -1.5, beast_wolf_hurt: -1.5, beast_boar_death: -1.5, beast_wolf_alert: -1, beast_horse_alert: -1, amb_wolf_howl: -2 };
 // Réglage d'import d'une clé. Tout est en 22 050 Hz, 40 kbit/s mono : la voix et la chaîne 3D du jeu n'ont rien au-dessus de 10 kHz.
 export function voiceOpts(key) {
   const o = { sr: 22050, kbps: 40, fin: 0.005, tail: 0.03 }; let m;
   if (/^vp_/.test(key)) return { ...o, db: -19, fin: 0.008 }; // 0 A.D. : fichiers coupés à ras, un fondu de 8 ms à l'entrée
   if ((m = /^vo_([a-z]+)/.exec(key))) return { ...o, db: VO[m[1]] ?? -20, tail: /sigh|yawn|snore|hum/.test(m[1]) ? 0.06 : 0.03 };
-  if ((m = /^beast_[a-z]+_(idle|alert|attack|hurt|death)$/.exec(key))) return { ...o, db: ST[m[1]] };
+  if ((m = /^beast_[a-z]+_(idle|alert|attack|hurt|death)$/.exec(key))) return { ...o, db: ST[m[1]] + (SOFT[key] || 0) };
   if ((m = /^beast_([a-z]+)$/.exec(key))) return { ...o, db: YARD[m[1]] ?? -21 };
-  return { ...o, db: key === 'amb_owl' ? -18 : -17, tail: key === 'amb_owl' ? 0.3 : 0.6 }; // la chouette et le loup au loin : niveaux des prises qu'ils remplacent
+  return { ...o, db: (key === 'amb_owl' ? -18 : -17) + (SOFT[key] || 0), tail: key === 'amb_owl' ? 0.3 : 0.6 }; // la chouette et le loup au loin : niveaux des prises qu'ils remplacent
 }
 export const VOICE_PLAN = J.rows.map((r) => [r.key, r.takes.map((t) => t[0]), voiceOpts(r.key)]);
 const TAKE = new Map(); for (const r of J.rows) for (const t of r.takes) TAKE.set(t[0], t);
