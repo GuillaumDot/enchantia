@@ -9,6 +9,7 @@ import { marksOf, limpOf, hourOf, MARK } from './wounds.js';
 import { markView } from './gfx_marks.js';
 import { showBark } from './npc_barks.js';
 import { talkNotice } from './npc_talk.js';
+import { lgdTint } from './gfx_lgd.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {}, _b = new THREE.Box3(), _q = new THREE.Box3(), _s = new THREE.Vector3(), _c = new THREE.Vector3();
 export const LINES = Object.freeze({ // répliques de repli (clé = genre de réaction) : sur le héros, la parole des PNJ passe d'abord (SEEN)
@@ -34,7 +35,7 @@ const toast = (app, msg) => { const t = app.hud && app.hud.toast; if (!t) return
 // Repris à chaque mise à jour : le modèle .glb arrive après la silhouette de repli, et la tache se cale sur ce qui se voit.
 const shown = (o, root) => { for (let x = o; x && x !== root; x = x.parent) if (!x.visible) return false; return true; };
 function beastUniforms(mesh) {
-  const u = mesh.userData, U = u.wMk || (u.wMk = { uMkB: { value: new THREE.Vector4() }, uMkC: { value: new THREE.Vector4() } });
+  const u = mesh.userData, U = u.wMk || (u.wMk = { uMkB: { value: new THREE.Vector4() }, uMkC: { value: new THREE.Vector4() }, uMkT: { value: new THREE.Vector4(0, 0, 0, 0) } });
   _b.makeEmpty();
   mesh.traverse((o) => {
     if (!o.isMesh || !shown(o, mesh)) return;
@@ -43,7 +44,7 @@ function beastUniforms(mesh) {
     const one = (m) => {
       if (!m) return m;
       const c = m.clone(), prev = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
-      c.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); sh.uniforms.uMkB = U.uMkB; sh.uniforms.uMkC = U.uMkC; };
+      c.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); sh.uniforms.uMkB = U.uMkB; sh.uniforms.uMkC = U.uMkC; sh.uniforms.uMkT = U.uMkT; };
       c.customProgramCacheKey = () => key;
       return c;
     };
@@ -56,8 +57,8 @@ function beastUniforms(mesh) {
 function beastView(s, i, mesh) {
   const e = s.ext[i], m = marksOf(e, M), n = getNpc(s, i, N), bleed = n.injuryFlags & 32;
   let flank = bleed ? 2 : 0, muzzle = m.blood[1]; for (let z = 0; z < 6; z++) if (z !== 1) flank = Math.max(flank, m.blood[z]);
-  if (!flank && !muzzle && !mesh.userData.wMk) return;
-  const U = beastUniforms(mesh), fresh = bleed ? 1 : m.t ? Math.max(0, Math.min(1, 1 - (hourOf(s) - m.t) / MARK.fresh)) : 0;
+  const tint = lgdTint(n, e); if (!flank && !muzzle && !mesh.userData.wMk && !tint) return; // une bête légendaire porte sa robe (gfx_lgd.js), blessée ou non
+  const U = beastUniforms(mesh); if (tint) U.uMkT.value.copy(tint); const fresh = bleed ? 1 : m.t ? Math.max(0, Math.min(1, 1 - (hourOf(s) - m.t) / MARK.fresh)) : 0;
   const side = (hash2D(n.entityId | 0, 3, 7) & 1) ? 1 : -1;
   U.uMkB.value.set(flank * side, muzzle, fresh, Math.max(1, s.settings.gore | 0));
 }
@@ -79,6 +80,8 @@ export function stepWoundFx(app, dt) {
   }
   return k;
 }
+
+stepWoundFx.coat = (mesh, tint) => { beastUniforms(mesh).uMkT.value.copy(tint); }; // la robe seule (planche : tools/pw/beings.mjs --legends)
 
 // Réaction -> ce qui se voit (wound_seen.js) : la réplique vient alors de la parole des PNJ (npc_talk.talkNotice.wound), au ton du
 // métier de celui qui parle. La peur, le soin, la proie gardent leur réplique : c'est la réaction elle-même qui parle.

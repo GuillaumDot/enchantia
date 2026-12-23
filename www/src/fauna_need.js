@@ -8,6 +8,7 @@ import { getNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { causesOf, CAUSE } from './causes.js';
 import { tradeOf } from './livelihood.js';
+import { FAUNA } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 // rw : cuivres par tête ; near : un nid de goules à moins de near cases du bord d'un bourg l'inquiète.
@@ -27,6 +28,8 @@ function giverOf(s, town, trades) { // le premier habitant adulte du bourg qui a
   return -1;
 }
 
+faunaNeeds.giver = giverOf;
+
 // Besoins du jour nés de la faune (même forme que world_quests.detect). Lu une fois par jour (cache de needsOf).
 export function faunaNeeds(s) {
   const out = [];
@@ -34,9 +37,9 @@ export function faunaNeeds(s) {
     if (c.kind === 'fox' || c.kind === 'lynx') {
       const T = SETTLEMENTS[c.town]; if (!T || c.doing !== 'raid' || c.toll < FNEED.toll) continue;
       const giver = giverOf(s, T.id, c.kind === 'fox' ? ['farmer', 'peasant', 'hunter'] : ['hunter', 'farmer', 'peasant']); if (giver < 0) continue;
-      const fox = c.kind === 'fox', rw = FNEED[c.kind];
-      out.push({ id: c.kind + ':' + T.id, k: c.kind, town: T.id, giver, kind: 'hunt', key: c.kind, n: 1, x: c.x, y: c.y, rw, pay: 'town', ti: fox ? 'Le renard du poulailler' : 'Le lynx des chèvres',
-        say: `${fox ? 'Un renard vient la nuit prendre nos poules' : 'Un lynx descend prendre nos chèvres'} : ${c.toll} en ${CAUSE.window} jours. Son gîte est ${dirOf(T, c.x, c.y)} ${of(T)}. Abats-le, le bourg te paiera ${rw} cuivres.` });
+      const fox = c.kind === 'fox', own = FAUNA[c.sp] && FAUNA[c.sp].need, key = own ? c.sp : c.kind, n = own ? Math.min(3, c.n) : 1, rw = (own ? own[2] : FNEED[c.kind]) * n; // need : [titre, plainte, cuivres par tête] sur la fiche (rat géant, basilic, troll)
+      out.push({ id: key + ':' + T.id, k: c.kind, town: T.id, giver, kind: 'hunt', key, n, x: c.x, y: c.y, rw, pay: 'town', ti: own ? own[0] : fox ? 'Le renard du poulailler' : 'Le lynx des chèvres',
+        say: `${own ? own[1] : fox ? 'Un renard vient la nuit prendre nos poules' : 'Un lynx descend prendre nos chèvres'} : ${c.toll} en ${CAUSE.window} jours. ${n > 1 ? 'Leur trou' : 'Son gîte'} est ${dirOf(T, c.x, c.y)} ${of(T)}. ${n > 1 ? `Abats-en ${n}` : 'Abats-le'}, le bourg te paiera ${rw} cuivres.` });
       continue;
     }
     if (c.kind !== 'ghoul') continue;

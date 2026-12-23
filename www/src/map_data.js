@@ -51,7 +51,7 @@ knownPlaces.more = null;
 export function getWaypoint(s) { const w = s.settings && s.settings.wp; return w && Number.isFinite(w.x) ? w : null; }
 export function setWaypoint(s, x, y, name = 'Objectif') {
   if (!s.settings) s.settings = {};
-  s.settings.wp = x == null ? null : { x: x | 0, y: y | 0, name: String(name).slice(0, 24) };
+  s.settings.wp = x == null ? null : { x: x | 0, y: y | 0, name: String(name).slice(0, 32) };
   return s.settings.wp;
 }
 

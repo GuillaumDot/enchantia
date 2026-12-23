@@ -23,7 +23,7 @@ const ZLEG = { arm_l: 0, arm_r: 1, leg_l: 2, leg_r: 3 }; // zone touchée (gestu
 const bump = (x) => (x > 0 && x < 1 ? Math.sin(x * Math.PI) : 0);
 const clamp = (x, m) => (x < -m ? -m : x > m ? m : x);
 const yawTo = (mesh, x, z) => { const a = Math.atan2(x - mesh.position.x, z - mesh.position.z) - mesh.rotation.y; return Math.atan2(Math.sin(a), Math.cos(a)); };
-const HORNS = /^(stag|chamois|goat)$/;
+const HORNS = /^(stag|chamois|goat|aurochs|elk)$/;
 
 function mobFx(R, dt, mesh) {
   const u = mesh.userData, P = R.P, H = R.info.hipH, sc = mesh.scale.x || 1, sp = P.spine || P.root, hd = P.head, near = u.lodNear !== false;

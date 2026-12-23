@@ -2,7 +2,7 @@
 // « ◉ » quand il vous observe (si vous l'avez vu), « ! » ambre quand il tient tête, « ! » rouge pulsé quand il attaque,
 // cri d'alerte (bulle), bandeau « Un loup vous a repéré ! », flèche au bord de l'écran si l'ennemi est hors champ. Pool DOM fixe, zéro allocation.
 import * as THREE from '../vendor/three.module.min.js';
-import { getNpc } from './state.js';
+import { getNpc } from './state.js'; import { faunaOf } from './fauna.js';
 import { showBark } from './npc_barks.js';
 import { combatName } from './ui_combat.js';
 import { readOf } from './judge.js';
@@ -26,6 +26,7 @@ const SHOUT = { human: ['Hé ! Toi, là !', 'Halte !', 'Je t\'ai vu !', 'Tu vas 
 const SAY = { notice: 'vous a peut-être entendu…', alert: 'vous a repéré !', chase: 'charge vers vous !', lost: 'a perdu votre trace.', engage: 'engage le combat !',
   out: 'sort de sa cachette et charge !', pass: 'vous laisse passer.', shun: 'recule devant vous.', cold: 'ne s\'intéresse pas à vous.', unaware: 'ne vous a pas vu : frappez le premier, ou passez au large.', watch: 'vous observe' };
 const STAND = { human: ['Passe ton chemin.', 'Pas un pas de plus.', 'Tu cherches quelque chose ?', 'Je te conseille de faire demi-tour.'], 0: ['Grrrr…', '*retrousse les babines*'], 1: ['*gratte le sol*', '*souffle bruyamment*'], 2: ['*se dresse de toute sa hauteur*', 'Grrrouuu…'] };
+const cryOf = (s, i) => { const F0 = faunaOf(s.ext[i]); return (F0 && F0.cry) || null; }; // l'aurochs ne grogne pas comme un sanglier, le basilic ne hurle pas comme un loup : leur fiche
 const PASS = ['Va. Je t\'ai à l\'œil.', 'Bon vent.', 'Pas aujourd\'hui.'];
 const seen = (t) => t.see >= 1 || (t.st >= 2 && t.m !== 'stalk'); // ce que le héros a sous les yeux : rien de ce qui reste caché
 
@@ -50,12 +51,12 @@ export function feedThreatFx(app, res) {
     const n = getNpc(s, e.idx, N), name = combatName(s, e.idx), mesh = meshOf(app, s, e.idx), t = s.th && s.th[e.idx], beast = n.bitFlags & 256;
     if ((e.k === 'alert' || e.k === 'chase') && app.onThreatVoice) app.onThreatVoice(e.idx, mesh); // cri d'alerte PNJ / bête (audio_fx.js)
     if (e.k === 'alert' && e.m === 'stand') { // il se montre et tient sa place : bataille d'ego
-      const pool = beast ? STAND[n.beastVar & 3] || STAND[0] : STAND.human, rd = readOf(s, s.playerIdx, e.idx);
+      const pool = beast ? cryOf(s, e.idx) || STAND[n.beastVar & 3] || STAND[0] : STAND.human, rd = readOf(s, s.playerIdx, e.idx);
       if (mesh && app.ctx.barks) showBark(app.ctx.barks, mesh, pool[(e.idx + s.tick) % pool.length], true);
       banner(F, `${name} vous jauge (${rd.word}) : reculez, il vous laisse ; avancez, l'un de vous cédera.`, 3.2);
       s.events.push({ t: 'haptic', style: 'light' }); if (rd.odds < 0.9) s.events.push({ t: 'cine_focus', idx: e.idx, k: 1 }); // plan rapproché sur ce qui fait peur
     } else if (e.k === 'alert') {
-      const pool = beast ? SHOUT[n.beastVar & 3] || SHOUT[0] : SHOUT.human;
+      const pool = beast ? cryOf(s, e.idx) || SHOUT[n.beastVar & 3] || SHOUT[0] : SHOUT.human;
       if (mesh && app.ctx.barks) showBark(app.ctx.barks, mesh, pool[(e.idx + s.tick) % pool.length], true);
       banner(F, `⚠ ${name} ${SAY.alert}  —  Fuyez ou attaquez !`, 2.6);
       s.events.push({ t: 'haptic', style: 'medium' });

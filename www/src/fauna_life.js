@@ -11,7 +11,7 @@ import { gameNear, stockNear, forage } from './habitat.js';
 import { slay, inView } from './cause_acts.js';
 import { huntSmall } from './small_life.js';
 import { MEAT } from './food_chain.js';
-import { FAUNA_MEAT, nightOut } from './fauna.js';
+import { FAUNA, FAUNA_MEAT, nightOut } from './fauna.js';
 import { corpseNear, devour, GHOUL } from './fauna_ghoul.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, F = Object.freeze, meat = (sp) => (MEAT[sp] | 0) || FAUNA_MEAT[sp] | 0;
@@ -21,7 +21,10 @@ const FL = MATH_CAPS.FLAGS, N = {}, F = Object.freeze, meat = (sp) => (MEAT[sp] 
 export const FHUNGER = F({
   fox: F({ rate: 0.7, winter: 0.5, at: 90, desperate: 150, reach: 0, stock: 45, odds: 35, small: 1.1, gut: 2.4 }),
   lynx: F({ rate: 0.9, winter: 0.6, at: 110, desperate: 170, reach: 55, stock: 40, odds: 30, small: 0.6, gut: 1 }),
-  ghoul: F({ rate: 0.6, winter: 0.3, at: 90, desperate: 170, reach: 0, stock: 50, odds: 35, small: 0, gut: 1 })
+  ghoul: F({ rate: 0.6, winter: 0.3, at: 90, desperate: 170, reach: 0, stock: 50, odds: 35, small: 0, gut: 1 }),
+  rat: F({ rate: 0.6, winter: 0.4, at: 90, desperate: 150, reach: 0, stock: 40, odds: 30, small: 1.3, gut: 3 }), // par espèce quand la nature de la fiche ne suffit pas
+  basilisk: F({ rate: 0.5, winter: 0, at: 110, desperate: 175, reach: 45, stock: 35, odds: 30, small: 0.7, gut: 1.4 }),
+  troll: F({ rate: 1.3, winter: 0.5, at: 120, desperate: 175, reach: 60, stock: 55, odds: 35, small: 0, gut: 0.7 })
 });
 
 function feed(s, g, pts) { // le repas est partagé
@@ -30,8 +33,8 @@ function feed(s, g, pts) { // le repas est partagé
   g.hun = Math.max(0, g.hun - share);
 }
 function pick(s, q, young) { // dans le groupe q : un petit d'abord (young : un petit ou rien), jamais le chef s'il en reste d'autres
-  let v = young ? -1 : q.ids[q.ids.length - 1];
-  for (const i of q.ids) if (!(getNpc(s, i, N).stage | 0) && i !== q.lead) { v = i; break; }
+  const ids = slay.prey(s, q.ids); let v = young || !ids.length ? -1 : ids[ids.length - 1];
+  for (const i of ids) if (!(getNpc(s, i, N).stage | 0) && i !== q.lead) { v = i; break; }
   return v;
 }
 function kill(s, g, q, v, why) { slay(s, v, why, g.id, true); q.ids = q.ids.filter((i) => i !== v); q.n--; }
@@ -43,17 +46,18 @@ function raid(s, g, r, H, I, h, ok) { // le bétail d'une ferme (ok : espèces q
   setState(s, g.id, 'raid', ['t', q.farm]); note(s, 'raid', g.id, { town: q.farm, prey: q.sp, x: q.x, y: q.y }, 1);
   if ((hash2D(v, h, s.seed ^ 0xf0c5) >>> 0) % Math.max(3, 8 - Math.round(tally.of(s, r)))) return 1;
   const d = g.ids.find((i) => i !== g.lead) ?? g.ids[0]; // piège, fourche ou chien : un pillard n'en revient pas
-  slay(s, d, 'farmer', -1, false); g.ids = g.ids.filter((i) => i !== d); g.n--; note(s, 'loss', g.id, { town: q.farm });
+  if (slay(s, d, 'farmer', -1, false)) { g.ids = g.ids.filter((i) => i !== d); g.n--; note(s, 'loss', g.id, { town: q.farm }); }
   return 1;
 }
 
-function lynxHunt(s, g, r, H, I, R, h) { // chevreuil, chamois, faon d'une harde de cerfs, renard : le plus proche hors de vue
+function lynxHunt(s, g, r, H, I, R, h) { // le gibier de sa fiche (lynx : chevreuil, chamois, faon d'une harde de cerfs, renard) : le plus proche hors de vue
+  const P = FAUNA[g.sp].prey, calf = (q) => !P.includes(q.sp) && P.includes(q.sp + '0'); // « stag0 » : le petit seulement
   let best = null, bd = H.reach;
-  for (const q of gameNear(I, g.x, g.y, H.reach, -1).list) if (q.dd < bd && !inView(s, q.x, q.y) && (q.sp === 'chamois' || q.sp === 'roe' || (q.sp === 'stag' && pick(s, q, true) >= 0))) { best = q; bd = q.dd; }
-  for (const q of I.G.values()) { if (q.sp !== 'fox' || !q.n || !R[q.id] || inView(s, q.x, q.y)) continue; const d = Math.hypot(q.x - g.x, q.y - g.y); if (d < bd) { best = q; bd = d; } }
-  if (!best) return g.hun >= H.desperate ? raid(s, g, r, H, I, h, (sp) => sp === 'goat' || sp === 'sheep') : 0;
+  for (const q of gameNear(I, g.x, g.y, H.reach, -1).list) if (q.dd < bd && !inView(s, q.x, q.y) && (P.includes(q.sp) || calf(q)) && pick(s, q, calf(q)) >= 0) { best = q; bd = q.dd; }
+  for (const q of I.G.values()) { if (q === g || !FAUNA[q.sp] || FAUNA[q.sp].game || !P.includes(q.sp) || !q.n || !R[q.id] || inView(s, q.x, q.y) || pick(s, q, false) < 0) continue; const d = Math.hypot(q.x - g.x, q.y - g.y); if (d < bd) { best = q; bd = d; } } // renards, rats
+  if (!best) return g.hun >= H.desperate ? raid(s, g, r, H, I, h, (sp) => P.includes(sp)) : 0;
   if ((hash2D(g.id, h, s.seed ^ 0x1e7c) >>> 0) % 100 >= H.odds + (g.hun >= H.desperate ? 15 : 0)) return 0;
-  const v = pick(s, best, best.sp === 'stag'); if (v < 0) return 0;
+  const v = pick(s, best, calf(best)); if (v < 0) return 0;
   const small = !(getNpc(s, v, N).stage | 0); kill(s, g, best, v, 'prey'); feed(s, g, meat(best.sp) * (small ? 0.5 : 1));
   setState(s, g.id, 'hunt', ['g', best.id]); note(s, 'kill', g.id, { prey: best.sp, of: best.id, x: best.x, y: best.y }); tally(s, best.id, 1);
   return 1;
@@ -72,16 +76,21 @@ function ghoulFeed(s, g, r, H, I, h) { // un corps sans sépulture, sinon une to
 export function stepFaunaHour(s, I, R, hour) {
   const winter = s.season === 1, h = s.day * 24 + hour, night = nightOut(hour * 60); let k = 0;
   for (const g of I.G.values()) {
-    const r = R[g.id], H = r && FHUNGER[r.k]; if (!H || !g.n) continue;
+    const r = R[g.id], H = r && FAUNA[g.sp] && (FHUNGER[g.sp] || FHUNGER[r.k]), F0 = FAUNA[g.sp]; if (!H || !g.n) continue;
+    if (winter && F0.torpor) { if (r.st !== 'den') setState(s, g.id, 'den'); continue; } // le basilic s'engourdit l'hiver : sa faim ne bouge plus
     let rate = H.rate + (winter ? H.winter : 0);
     if (H.small && !winter) rate -= H.small * forage(s.seed, g.x, g.y) * huntSmall(s, g.x, g.y, g.n); // lièvres, mulots : comptés par maille (small_life.js)
     for (const i of g.ids) setNpc(s, i, { hunger: Math.max(0, Math.min(250, getNpc(s, i, N).hunger + rate)) }); // au-delà de 240 on dépérit (life.js)
     g.hun = Math.max(0, Math.min(250, g.hun + rate));
     if (g.near) continue; // sous les yeux du héros : eco_hunt.js
     if (g.hun < H.at) { if (r.st !== 'den' && r.st !== 'roam') setState(s, g.id, r.k === 'ghoul' ? 'den' : 'hunt'); continue; }
-    if (r.k === 'lynx') { if (hour >= 9 && hour < 17 && g.hun < H.desperate) continue; k += lynxHunt(s, g, r, H, I, R, h); continue; } // au crépuscule, la nuit, à l'aube
+    if (r.k === 'lynx') { // lynx : au crépuscule, la nuit, à l'aube ; troll : la nuit ; basilic : au soleil
+      const out = F0.night ? night : F0.day === 'sun' ? hour >= 8 && hour < 19 : !(hour >= 9 && hour < 17);
+      if (out || g.hun >= H.desperate) k += lynxHunt(s, g, r, H, I, R, h);
+      continue;
+    }
     if (!night) continue; // renard et goule : la nuit
-    k += r.k === 'ghoul' ? ghoulFeed(s, g, r, H, I, h) : g.hun >= H.at + 20 ? raid(s, g, r, H, I, h, (sp) => sp === 'chicken') : 0;
+    k += r.k === 'ghoul' ? ghoulFeed(s, g, r, H, I, h) : g.hun >= H.at + 20 ? raid(s, g, r, H, I, h, (sp) => F0.prey.includes(sp)) : 0;
   }
   return k;
 }

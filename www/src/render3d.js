@@ -25,7 +25,7 @@ import { stepWorldGfx } from './gfx_world.js'; import { createTerrain, fillRelie
 import { stepHeftGfx } from './gfx_heft.js'; import { capsFrame } from './gfx_caps.js'; import './arm_clear.js'; import { stepStallGfx } from './gfx_stall.js'; // la marchandise sur les étals
 import { carryLook, stepCarryGfx } from './gfx_carry.js'; import { redressMesh } from './dress_fx.js';
 redressMesh.carry = carryLook; // un habitant rhabillé (dress_fx) rend mains et dos à gfx_carry : fourreaux, arc, bouclier, sacs
-const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15, SHY = { stag: 1, roe: 1, chamois: 1 }, _sepM = [], _sepI = []; // gibier qui fuit : caché par les arbres, jamais en silhouette « ennemi »
+const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15, SHY = { stag: 1, roe: 1, chamois: 1, tarpan: 1, elk: 1 }, _sepM = [], _sepI = []; // gibier qui fuit : caché par les arbres, jamais en silhouette « ennemi »
 const ZOOMS = [0.6, 0.85, 1.1, 1.4, 1.8];
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 function inst(geo, mat, n, cast, recv) {
@@ -164,6 +164,7 @@ export function renderFrame(ctx, snap, dt, s = null) {
     }
   if (sepN > 1) stepBodySep(s, _sepM, _sepI, sepN, dt, ctx.hmap.bumps); // les corps se croisent sans se traverser
   }
+  if (ctx.herds) for (const M of ctx.herds) for (let i = 0, U = M.userData, a = U.sh; i < U.sn && cs < SHADOWS; i++) ctx.contact.setMatrixAt(cs++, groundMatrix(ctx, _m, a[i * 3], a[i * 3 + 1], 0.03, 0, a[i * 3 + 2])); // petite faune : posée, ou son ombre qui glisse au sol (gfx_small_kit.js)
   ctx.contact.count = cs; ctx.contact.instanceMatrix.needsUpdate = true; ctx.xrayCount = xr; ctx.xrayBits = xb;
   const rotA = ctx.rot * Math.PI / 2 + Math.PI / 4;
   updateCamera.place(ctx, rotA);

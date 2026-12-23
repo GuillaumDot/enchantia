@@ -136,7 +136,7 @@ function fight(s, R, i, o, p) { // un combattant au contact de sa cible : échan
   if (ph === 0) {
     if (strike(s, i, o.tg, 5 + (n.level >> 1) + h)) { delete R[i]; return; }
     const t = getNpc(s, o.tg, T);
-    if (t.hp < t.maxHp * 0.35 && !e.boss) { // la cible en a assez
+    if (t.hp < t.maxHp * 0.35 && !e.boss && !(s.ext[o.tg] || {}).lgd) { // la cible en a assez
       if (t.bitFlags & FL.BEAST) { strike.rout(s, o.tg, n.gridX, n.gridY); (s.ext[o.tg] || {}).rest = s.tick + REACT.routT; }
       else { e.calm = s.tick + REACT.routT / 2; R[o.tg] = { act: 'shelter', t: s.tick + REACT.mournT }; }
       delete R[i];

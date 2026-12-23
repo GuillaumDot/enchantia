@@ -21,7 +21,7 @@ import { stepTalkBody } from './body_fx.js'; import { pickTry } from './pick_fx.
 
 const N = {}, P = {}, PROP = { chest: 'int_chest', door_wood: 'prop_door_wood', grave: 'tombstone_01' }, FAR = 22;
 const COL = { use: 0xf0c060, board: 0xe8c890, attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, nap: 0x8ea8d8, grave: 0xb8b0a0, search: 0xf0c060, room: 0xf0c060, env: 0x9be07a, well: 0x8ec8ff, beast: 0xc8a0ff, sign: 0xe8d8a8, halt: 0xff8a3a, store: 0xd8a860, site: 0xf0c060, way: 0xf0c060 };
-const ICON = { sit: '🪑', seat: '🪑', sleep: '☾', look: '🔍', take: '✋', warm: '🔥', up: '🪑', board: '📜', attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', well: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁', sign: '🪧', bed: '🛏', nap: '☾', grave: '✝', hearth: '🔥', bar: '🍺', altar: '🕯', forge: '⚒', alch: '⚗', halt: '❗', pick: '🗝', store: '🪵', site: '🔨', way: '⛏', stup: '⬆', stdn: '⬇', fray: '✋' };
+const ICON = { sit: '🪑', seat: '🪑', sleep: '☾', look: '🔍', take: '✋', warm: '🔥', up: '🪑', board: '📜', attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', well: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁', sign: '🪧', spoor: '🐾', tracks: '🐾', bed: '🛏', nap: '☾', grave: '✝', hearth: '🔥', bar: '🍺', altar: '🕯', forge: '⚒', alch: '⚗', halt: '❗', pick: '🗝', store: '🪵', site: '🔨', way: '⛏', stup: '⬆', stdn: '⬇', fray: '✋' };
 const MINE = { in: '⛏', out: '☀', down: '⬇', up: '⬆' }, icoOf = (it) => (it.kind === 'mine' ? MINE[it.sub] : ICON[it.sub] || ICON[it.kind]) || '';
 const CLIP = { knock: 'post_notice', chop: 'forge_hammer', mine: 'forge_hammer', shore: 'forge_hammer', dig_in: 'forge_hammer', drink: 'drink_potion', rest: 'sit_ground', sleep: 'wake', shoo: 'war_cry', site: 'forge_hammer', store: 'loot_chest', take: 'loot_chest', attack: '', ko: 'punch_r', kill: 'stab' }; // coup silencieux (takedown.js)
 const CSS = `.ia-tag{position:fixed;left:0;top:0;z-index:20;pointer-events:auto;display:none;white-space:nowrap;padding:4px 10px 4px 6px;border-radius:14px;
@@ -155,7 +155,7 @@ function run(app, it, pm, x, z) {
   if (it.kind === 'use') return showUse(app, useAct(s, s.playerIdx, it, it.opt), t0); // s'asseoir, dormir, regarder dedans, prendre (obj_use.js, use_fx.js)
   if (it.kind === 'mine') return mineFx(app, it); // entrer dans la mine, en sortir, l'échelle (mine_fx.js)
   if (it.kind === 'room' && !it.staged) return roomRun(app, it, pm, x, z, float);
-  let msg, items = null;
+  let msg, items = null; const nm = itName(app, it) || it.label; // dit avant le geste : une bête dépecée n'a plus de fiche
   const held = pm && it.kind === 'pickup' ? holdGround(app, it.x, it.y) : null; // pris dans le sac tout de suite, mais visible au sol jusqu'à ce que la main y soit
   if (dom && (LOOTY[it.kind] || o === 'take' || o.startsWith('cook'))) { const g = gainLoot(s, s.playerIdx, () => interact(s, app.hud, it)); msg = g.res; items = g.items; }
   else msg = interact(s, app.hud, it);
@@ -165,7 +165,7 @@ function run(app, it, pm, x, z) {
   const played = pm && playGesture(app, pm, it, o, clip, x, ty, z, held ? { touch } : null); // le pas vers la chose, le geste, la main sur la cible (anim_live.js)
   if (touch && !(held && played)) touch();
   if (got) {
-    const at = it.idx !== undefined ? getNpc(s, it.idx, N) : null, nm = itName(app, it) || it.label;
+    const at = it.idx !== undefined ? getNpc(s, it.idx, N) : null;
     openLootWindow(app, { title: it.kind === 'butcher' ? 'Dépouille · ' + nm : nm, sub: subOf(msg), items, x: at ? at.gridX : it.x, y: at ? at.gridY : it.y, live: it.kind === 'env' && /^(tree|rock|ore)$/.test(it.sub) }, float); // bois, pierre, minerai : au sol dès l'abattage
     return '';
   }

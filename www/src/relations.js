@@ -8,6 +8,8 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { beastTemper } from './beast_mood.js';
+import { tameKind } from './fauna.js';
+import { lgdSheet } from './lgd_data.js';
 import { opener } from './initiative.js'; import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, O = {}, E0 = Object.freeze({});
@@ -45,15 +47,16 @@ export function joins(s, i) {
   const fh = joins.hook ? joins.hook(s, i, n, e) : -1; if (fh >= 0) return fh; // la fidélité : la recrue qui doute se dérobe, l'époux dévoué se bat (fealty_acts.joinsHook)
   if (inParty(s, i)) return 1;
   if (f & FL.BEAST) {
-    if (e.boss || (e.prov | 0) > s.tick) return 1; // le wyrm, ou la bête qu'on vient d'attaquer
-    if (e.kind || (n.beastVar & 3) === 3 || f & (FL.ASLEEP | FL.FLEE) || e.calm > s.tick) return 0; // bétail, cerfs, dormeurs, fuyards, repus
+    if (e.boss || (e.lgd && lgdSheet(n, e).war) || (e.prov | 0) > s.tick) return 1; // le wyrm, une bête légendaire, ou la bête qu'on vient d'attaquer
+    if (tameKind(e) || (n.beastVar & 3) === 3 || f & (FL.ASLEEP | FL.FLEE) || e.calm > s.tick) return 0; // bétail, cerfs, dormeurs, fuyards, repus
     return e.grp === undefined || !!(s.th && s.th[i]) || beastTemper(s, i, n) === 2 ? 1 : 0; // craintive ou sur ses gardes : elle reste à l'écart
   }
   if (n.faction !== 1 && !(f & FL.CIVIL)) return 1;
   if (isFeud(s, i)) return 1;
+  if (joins.raid && joins.raid(s, i)) return f & FL.ASLEEP ? 0 : 2; // en expédition : il se bat, armé ou non (expedition.inRaid)
   return armed(n, e) && !(f & FL.ASLEEP) && n.hp > n.maxHp * REL.quit ? 2 : 0;
 }
-joins.hook = null; // f(s, i, n, e) -> 0 ou 2 pour trancher, -1 sans avis (fealty_tick l'installe)
+joins.raid = null; joins.hook = null; // f(s, i, n, e) -> 0 ou 2 pour trancher, -1 sans avis (fealty_tick l'installe)
 
 // Qui entre dans la bulle de combat centrée sur (cx, cy), rayon R, cap places : { inn: combattants (ordre d'index), flee: civils qui fuient }.
 export function muster(s, cx, cy, R, cap) {

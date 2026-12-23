@@ -10,6 +10,7 @@ import { ANIM_HOOKS } from './anim_blend.js';
 import { BGAIT, BPH, gaitMix, legAt, gaitRate, clampHip, clampKnee } from './beast_phase.js'; // allures sans cassure, bornes du rig
 import { strideOf, gaitWant, dutyOf } from './beast_step.js'; // foulée et allure selon la taille ; les pattes posées sur le sol : beast_paws.js (beastLast)
 import { MOBP, strikeLen, strikePose } from './mob_pose.js'; // attaques en trois temps propres à l'anatomie
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 const TAU = Math.PI * 2;
 const HAS = /^(idle|walk|limp|limp_injured|attack.*|hit|flinch.*|die|death.*|sleep_curled|wake|graze|rest|cast.*|pet|feed|drink|startle|threat)$/;
@@ -24,6 +25,7 @@ export const SPECIES = {
   fox: { head: 0.05, sway: 0.02, nod: 1.2, wag: 1.1, atk: 'bite', sit: 1, watch: 0.6 }, lynx: { head: 0.1, sway: 0.02, nod: 0.7, wag: 0.3, atk: 'bite', sit: 1, watch: 0.8 }, // faune (fauna.js)
   chamois: { head: -0.15, sway: 0.015, nod: 1.3, wag: 0.5, atk: 'toss', sit: 0, watch: 1 }, roe: { head: -0.2, sway: 0.012, nod: 1.4, wag: 0.3, atk: 'toss', sit: 0, watch: 1 }, ghoul: { head: 0.35, sway: 0.07, nod: 0.6, wag: 0, atk: 'bite', sit: 0, watch: 0.2 }
 };
+for (const k of FAUNA_KINDS) if (FAUNA[k].look && !SPECIES[k]) SPECIES[k] = FAUNA[k].look.gait; // les espèces venues après portent leur allure dans leur fiche (fauna.js)
 // Humeur -> [ventre à terre, tête basse, queue raide, tremblement, remue la queue, sautille]
 const MOODS = { stalk: [0.4, 0.3, 1, 0, 0, 0], growl: [0.16, 0.28, 1, 1, 0, 0], chase: [0.05, 0.14, 0.8, 0, 0, 0], flee: [0, -0.2, 0.6, 0, 0, 0], eat: [0.1, 0.95, 0, 0, 0.3, 0],
   alert: [0, -0.32, 1, 0, 0, 0], happy: [0, -0.08, 0, 0, 1, 0.35], play: [0, 0, 0, 0, 0.7, 1], hurt: [0.08, 0.3, 0, 0, 0, 0],

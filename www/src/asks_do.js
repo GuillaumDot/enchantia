@@ -9,7 +9,7 @@ import { npcRole } from './npc_look.js';
 import { traitsOf } from './hero_traits.js';
 import { addOpinion } from './npc_bonds.js';
 import { note } from './nemesis.js';
-import { remember, feelOf, heldBy, holds, tell, MK, MKEY } from './memo.js';
+import { remember, feelOf, heldBy, holds, tell, MK, MKEY, SPECIES } from './memo.js'; import { LGD_KINDS } from './lgd_data.js';
 import { memLine } from './memo_say.js';
 import { questionFor, openPromises, qid, ASK, PROM } from './asks.js';
 
@@ -111,8 +111,9 @@ export function npcAsk(s, a, b) {
 // Promesse tenue : le héros a abattu l'espèce qu'il avait promis de punir (écoute de memo.remember).
 export function keepVows(s, m) {
   if (m[1] !== MKEY.slay || m[2] !== s.playerIdx || !s.w || !s.w.mo) return;
-  for (const p of s.w.mo.L.slice()) if (p[1] === MKEY.promise && p[2] === s.playerIdx && p[6] === PROM.avenge + m[6] && openPromises(s, p[3]).includes(p)) {
+  const sp = m[6] >= 40 ? SPECIES.indexOf(LGD_KINDS[m[6] - 40]) : m[6]; // une légende vaut les siens
+  for (const p of s.w.mo.L.slice()) if (p[1] === MKEY.promise && p[2] === s.playerIdx && p[6] === PROM.avenge + sp && openPromises(s, p[3]).includes(p)) {
     remember(s, 'kept', s.playerIdx, p[3], { x0: p[6], w: 6, noWit: 1 }); addOpinion(s, p[3], 25);
-    const dead = heldBy(s, p[3], (x) => x[1] === MKEY.maul && x[6] === m[6])[0]; if (dead) remember(s, 'avenge', s.playerIdx, dead[3], { w: 6, noWit: 1, wit: [p[3]] });
+    const dead = heldBy(s, p[3], (x) => x[1] === MKEY.maul && x[6] === sp)[0]; if (dead) remember(s, 'avenge', s.playerIdx, dead[3], { w: 6, noWit: 1, wit: [p[3]] });
   }
 }

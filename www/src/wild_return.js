@@ -11,7 +11,7 @@ import { openDens, bestRange, grass, densOf, HABITAT } from './habitat.js';
 import { bring, inView } from './cause_acts.js';
 
 const FL = MATH_CAPS.FLAGS;
-export const RETURN = Object.freeze({ every: 3, floor: Object.freeze({ stag: 4, boar: 3, wolf: 3, bear: 2 }), pair: Object.freeze({ stag: 4, boar: 3, wolf: 3, bear: 1 }),
+export const RETURN = Object.freeze({ every: 3, floor: Object.freeze({ stag: 8, boar: 3, wolf: 3, bear: 2 }), pair: Object.freeze({ stag: 4, boar: 3, wolf: 3, bear: 1 }),
   kind: Object.freeze({ stag: 'herd', boar: 'herd', wolf: 'pack', bear: 'bear' }), v: Object.freeze({ wolf: 0, boar: 1, bear: 2, stag: 3 }), from: Object.freeze({ wolf: 'nord', bear: 'nord', stag: 'arrière-pays', boar: 'arrière-pays' }) });
 
 // Groupes vivants de l'espèce sp au registre (fiches k herd/pack/bear, dont l'espèce est sp).

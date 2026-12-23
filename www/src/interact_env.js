@@ -19,7 +19,7 @@ const FR = { berries: 'baies', herb: 'herbes médicinales', mushroom: 'champigno
   stone: 'pierres', fish: 'poisson', meat: 'viande', pelt: 'fourrure', hide: 'peau', relic: 'relique', bones: 'ossements', ore_silver: 'minerai d\'argent',
   ore_iron: 'minerai de fer', ore_copper: 'minerai de cuivre', ore_coal: 'charbon', ore_gold: 'minerai d\'or', ore_starsteel: 'astracier brut', roast: 'rôti', bread: 'pain',
   torch: 'torche', rope: 'corde', hay: 'foin', milk: 'lait', antler: 'bois de cerf', tusk: 'défense', fat: 'graisse' };
-const HERB_FR = { sage: 'Sauge', nightshade: 'Belladone', yarrow: 'Achillée', mandrake: 'Mandragore', moss: 'Mousse', ember_root: 'Racine-braise', saffron: 'Safran', wolfsbane: 'Aconit' };
+const HERB_FR = Object.fromEntries(updateFieldGuide.lists.herb.map((k) => [k, updateFieldGuide.fr('herb', k)])); // les noms de l'herbier (explore.js)
 // Cueillette par biome : [objet, quantité, herbe de l'herbier]
 const GATHER = [[['berries', 3, 'yarrow'], ['herb', 2, 'sage']], [['mushroom', 2, 'moss'], ['resin', 1, 'sage']], [['mushroom', 3, 'nightshade'], ['herb', 2, 'wolfsbane']],
   [['reed', 3, 'mandrake'], ['herb', 2, 'moss']], [['herb', 2, 'saffron'], ['berries', 2, 'ember_root']], [['berries', 3, 'yarrow'], ['honey', 1, 'sage']]];

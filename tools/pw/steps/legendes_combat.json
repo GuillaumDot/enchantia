@@ -1,0 +1,54 @@
+[
+ {
+  "at": [
+   -94,
+   82
+  ],
+  "hour": 20,
+  "wait": 6,
+  "eval": "Promise.all(['state','cause_tick','lgd_life','lgd_data'].map((m) => import('./src/' + m + '.js'))).then(([ST, CT, LL, LD]) => { const me = s.playerIdx, p = ST.getNpc(s, me, {}), m0 = s.minute; for (let d = 0; d < 3; d++) { s.day++; s.minute = 0; CT.stepCauses(s, 2); } s.minute = m0; const q = LL.legendsOf(s).find((x) => x.k === 'wolf') || LL.legendsOf(s)[0], e = s.ext[q.i]; window.__q = q; e.den = [p.gridX + 24, p.gridY]; s.w.cz.g[e.grp].p = e.den.slice(); q.g.length = 0; q.m = s.day; const put = (dx, dy, c) => LL.mark(s, q, p.gridX + dx, p.gridY + dy, c); window.__sg = [put(2, 3, 0), put(-3, 4, 1), put(5, -3, 3), put(-6, -2, 4)]; return [q.k, LL.legendsOf(s).map((x) => x.k), window.__sg]; })"
+ },
+ {
+  "wait": 1,
+  "eval": "Promise.all(['state', 'grid'].map((m) => import('./src/' + m + '.js'))).then(([ST, G]) => { const p = ST.getNpc(s, s.playerIdx, {}), q = window.__q; let B = null; const open = (x, y) => { let k = 0; for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) if (s.blocked(x + a, y + b) || ((G.getCell(s.grid, x + a, y + b) >>> 0) & 3) === 2) k++; return k; }; for (let a = -24; a <= 24; a += 2) for (let b = -24; b <= 24; b += 2) { const k = open(p.gridX + a, p.gridY + b) + Math.hypot(a, b) / 40; if (!B || k < B[0]) B = [k, p.gridX + a, p.gridY + b]; } ST.setNpc(s, s.playerIdx, { gridX: B[1], gridY: B[2], hp: 320, maxHp: 320, level: 14 }); ST.setNpc(s, q.i, { hp: 10, gridX: B[1] - 1, gridY: B[2] + 1, bitFlags: ST.getNpc(s, q.i, {}).bitFlags & ~2048 }); { const e = s.ext[s.playerIdx]; e.gear = { ...e.gear, weapon: 'sword_steel' }; e.disc = { ...(e.disc || {}) }; } return [B, ST.getNpc(s, q.i, {}).hp]; })"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { window.__pvm = 'combat'; return 1; })()"
+ },
+ {
+  "wait": 0,
+  "eval": "(() => { const n = s.w.lgd.K.length; return n && !s.combat ? 'finie' : Promise.all(['combat_flow', 'state', 'ui_attack', 'combat_preview', 'combat'].map((m) => import('./src/' + m + '.js').catch(() => ({})))).then(async ([CF, ST, UA, PV, CB]) => { const app = window.__app, q = window.__q, log = []; const t0 = performance.now(), f0 = window.__pf.length; let calm = 0, last = ''; for (let k = 0; k < 4; k++) { const n = ST.getNpc(s, q.i, {}), p = ST.getNpc(s, s.playerIdx, {}); const row = [n.hp, p.hp, s.combat ? 1 : 0].join('/'); if (row !== last) log.push(k + ':' + row); last = row; if (n.hp <= 0 || p.hp <= 0) break; if (!s.combat && k > 2 && ++calm > 20) break; const at = s.combat && s.combat.slots[s.combat.turn] === s.playerIdx; if (!s.combat) UA.doAttack(app, false, q.i); else if (at) { const pv = (UA.previewAction || (await import('./src/' + window.__pvm + '.js')).previewAction)(s, s.playerIdx, { kind: 'attack', targetIdx: q.i, part: 0 }); if (pv.ok || pv.reason === 'range' || pv.reason === 'sight') { if (pv.ok) CF.combatDo(app, { kind: 'attack', targetIdx: q.i, part: 0 }); else UA.doAttack(app); } else document.querySelector('[aria-label=\"Finir le tour\"]').click(); } await new Promise((r) => setTimeout(r, 500)); } return [log, 'ms ' + Math.round(performance.now() - t0), 'images ' + (window.__pf.length - f0), s.combat ? [s.combat.turn, s.combat.slots[s.combat.turn], s.combat.slots.length, s.combat.ap] : 0, document.getElementById('toast').textContent]; }); })()"
+ },
+ {
+  "wait": 0,
+  "eval": "(() => { const n = s.w.lgd.K.length; return n && !s.combat ? 'finie' : Promise.all(['combat_flow', 'state', 'ui_attack', 'combat_preview', 'combat'].map((m) => import('./src/' + m + '.js').catch(() => ({})))).then(async ([CF, ST, UA, PV, CB]) => { const app = window.__app, q = window.__q, log = []; const t0 = performance.now(), f0 = window.__pf.length; let calm = 0, last = ''; for (let k = 0; k < 4; k++) { const n = ST.getNpc(s, q.i, {}), p = ST.getNpc(s, s.playerIdx, {}); const row = [n.hp, p.hp, s.combat ? 1 : 0].join('/'); if (row !== last) log.push(k + ':' + row); last = row; if (n.hp <= 0 || p.hp <= 0) break; if (!s.combat && k > 2 && ++calm > 20) break; const at = s.combat && s.combat.slots[s.combat.turn] === s.playerIdx; if (!s.combat) UA.doAttack(app, false, q.i); else if (at) { const pv = (UA.previewAction || (await import('./src/' + window.__pvm + '.js')).previewAction)(s, s.playerIdx, { kind: 'attack', targetIdx: q.i, part: 0 }); if (pv.ok || pv.reason === 'range' || pv.reason === 'sight') { if (pv.ok) CF.combatDo(app, { kind: 'attack', targetIdx: q.i, part: 0 }); else UA.doAttack(app); } else document.querySelector('[aria-label=\"Finir le tour\"]').click(); } await new Promise((r) => setTimeout(r, 500)); } return [log, 'ms ' + Math.round(performance.now() - t0), 'images ' + (window.__pf.length - f0), s.combat ? [s.combat.turn, s.combat.slots[s.combat.turn], s.combat.slots.length, s.combat.ap] : 0, document.getElementById('toast').textContent]; }); })()"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = document.querySelector('[aria-label=\"Finir le tour\"]'); if (s.combat && b) b.click(); return [!!b, !!s.combat, document.getElementById('toast').textContent]; })()",
+  "shot": "/mnt/project-files/rendu/legende_combat_1.png"
+ },
+ {
+  "wait": 20,
+  "eval": "(() => { const b = document.querySelector('[aria-label=\"Finir le tour\"]'); if (s.combat && b) b.click(); return [!!b, !!s.combat, document.getElementById('toast').textContent]; })()"
+ },
+ {
+  "wait": 6,
+  "eval": "[...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => (x.ariaLabel || '') + '|' + x.textContent.trim().slice(0, 24)).slice(0, 14)",
+  "shot": "/mnt/project-files/rendu/legende_combat_2.png"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => x.offsetParent && /D[ée]pecer|Dépouiller|Fouiller|Prendre/.test(x.textContent + (x.ariaLabel || ''))); if (b) b.click(); return b ? b.textContent : [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent.trim().slice(0, 24)).filter(Boolean).slice(0, 14); })()"
+ },
+ {
+  "wait": 14,
+  "eval": "import('./src/lgd_trail.js').then((T) => ({ L: T.beastLines(s), ms: s.milestones, inv: Object.keys(s.ext[s.playerIdx].inv || {}).filter((k) => /lgd/.test(k)) }))"
+ },
+ {
+  "wait": 0,
+  "eval": "({ t: document.getElementById('toast').textContent, inv: s.ext[s.playerIdx].inv, combat: !!s.combat, b: [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent.trim().slice(0, 24)).filter(Boolean).slice(0, 14) })",
+  "shot": "/mnt/project-files/rendu/legende_combat_3.png"
+ }
+]

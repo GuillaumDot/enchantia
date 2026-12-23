@@ -8,11 +8,12 @@ import { hash2D } from './state.js';
 import { sampleBiome, BIOME } from './biome.js';
 import { reliefCell } from './relief.js';
 import { iceAt } from './climate.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 export const WATER_PHYS = Object.freeze({
   bodyH: 1.7, waistK: 0.5, lakeDeep: 2.4, riverDeep: 1.15, basin: 1.05, ford: 5, fordMax: 0.8, drag: 0.58, moistR: 5,
   child: [0.4, 0.55, 0.7, 1], // part de la taille adulte, par âge (ageLife)
-  beast: { horse: 0.95, cow: 0.85, stag: 0.85, bear: 0.8, deer: 0.65, ghoul: 0.8, bandit: 0.8, boar: 0.5, roe: 0.5, chamois: 0.5, wolf: 0.5, eel: 9, wyrm: 9, small: 0.35 },
+  beast: { horse: 0.95, cow: 0.85, stag: 0.85, bear: 0.8, deer: 0.65, ghoul: 0.8, bandit: 0.8, boar: 0.5, roe: 0.5, chamois: 0.5, wolf: 0.5, eel: 9, wyrm: 9, small: 0.35, ...Object.fromEntries(FAUNA_KINDS.filter((k) => FAUNA[k].look).map((k) => [k, FAUNA[k].kg[2]])) },
 });
 
 const FL = MATH_CAPS.FLAGS, W = WATER_PHYS, WILD = ['wolf', 'boar', 'bear', 'stag'], S = {}, RC = {};

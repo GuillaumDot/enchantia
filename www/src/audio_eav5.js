@@ -1,6 +1,7 @@
 // www/src/audio_eav5.js — Sons surround EAV-5 (refonte v22, 521 fichiers à plat dans www/audio) : quelles clés existent, combien de
 // variantes, quelles boucles, et le choix du son selon l'être, l'arme, le geste, le temps et le lieu. Pur (aucun nœud audio) : les
 // modules audio_* le lisent, les tests aussi. Licences : docs/MANIFEST_LICENCES.md.
+import { FAUNA } from './fauna.js';
 
 // Variantes de chaque famille : 4 si rien n'est dit (act_anvil, act_chop, swing_sword…). Les cris et les voix de
 // synthèse du pack ont laissé la place à de vrais enregistrements (voice_banks.js).
@@ -30,10 +31,10 @@ export function weaponFam(w) {
 export function swingOf(w) { const f = weaponFam(w); return f === 'mace' ? ['swing_mace', 1] : f === 'axe' ? ['swing_axe', 1] : f === 'pierce' ? ['swing_sword', 1.15] : f === 'sword' ? ['swing_sword', 1] : null; }
 export function hitOf(w) { const f = weaponFam(w); return f === 'mace' ? 'hit_mace' : f === 'axe' ? 'hit_axe' : f === 'sword' || f === 'pierce' ? 'hit_blade' : 'hit'; }
 export function beastBlowOf(kind) { // [son de l'attaque, traînée] en plus du cri beast_<espèce>_attack
-  const k = kind || '';
+  const L = FAUNA[kind] && FAUNA[kind].look, k = L ? { claw: 'bear', bite: 'wolf', charge: 'stag' }[L.blow] : kind || '';
   return /^(bear|lynx|ghoul|wyrm)$/.test(k) ? ['beast_claw', 'claw'] : /^(wolf|hound|fox|eel|boar|pig)$/.test(k) ? ['beast_bite', ''] : /^(stag|cow|goat|horse|chamois)$/.test(k) ? ['beast_charge', ''] : null;
 }
-export const BIG_BEAST = /^(bear|wyrm|cow|horse|stag)$/;
+export const BIG_BEAST = new RegExp('^(bear|wyrm|cow|horse|stag' + Object.keys(FAUNA).filter((k) => FAUNA[k].look && FAUNA[k].look.big).map((k) => '|' + k).join('') + ')$');
 
 // Gestes de travail (instant d'un clip, audio_clips.BY_CLIP « marque:clip ») -> [son EAV-5, effet visuel (vfx3d FLIP_EL), voix « work »].
 export const WORK = Object.freeze({

@@ -7,12 +7,14 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { iceAt, groundHolds, transientOf } from './climate.js';
 import { wadeAt, wadeLimit } from './elem_water.js'; import { soak } from './elem_decay.js';
 import { beastKind } from './herd.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, ST = 64, CAP = 160, NEAR = 40;
 export const TRACKS = Object.freeze({ cap: CAP, life: [0, 1800, 3600], fresh: 150, recent: 900, hole: 3000, scent: 600 }); // durées en pas de simu (600 = 1 h de jeu)
-export const TRACK_FR = Object.freeze({ human: 'pas', hero: 'tes pas', wolf: 'loup', boar: 'sanglier', bear: 'ours', stag: 'cerf', horse: 'attelage', herd: 'bétail', wyrm: 'reptation' });
+export const TRACK_FR = Object.freeze({ human: 'pas', hero: 'tes pas', wolf: 'loup', boar: 'sanglier', bear: 'ours', stag: 'cerf', horse: 'attelage', herd: 'bétail', wyrm: 'reptation',
+  ...Object.fromEntries(FAUNA_KINDS.map((k) => [k, FAUNA[k].fr.toLowerCase()])) }); // la faune signe ses traces (en fin : l'indice d'une empreinte est son rang)
 const KINDS = Object.keys(TRACK_FR), DIR_FR = ['le nord', 'le nord-est', 'l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest'];
-const WEIGHT = { hero: 0.22, human: 0.22, wolf: 0.05, stag: 0.08, boar: 0.16, herd: 0.3, bear: 0.6, horse: 0.75, wyrm: 0.9 }; // chance de passer au travers de la glace mince, par pas
+const WEIGHT = { hero: 0.22, human: 0.22, wolf: 0.05, stag: 0.08, boar: 0.16, herd: 0.3, bear: 0.6, horse: 0.75, wyrm: 0.9, fox: 0.02, lynx: 0.04, chamois: 0.06, roe: 0.05, ghoul: 0.12, ...Object.fromEntries(FAUNA_KINDS.filter((k) => FAUNA[k].look).map((k) => [k, FAUNA[k].look.ice])) }; // chance de passer au travers de la glace mince, par pas
 const dir8 = (dx, dy) => (Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)) + 8) & 7; // 0 = nord (y décroissant), sens horaire
 
 function buf(s) {
@@ -93,7 +95,7 @@ export function trackText(list) {
   if (!list || !list.length) return '';
   const o = list[0], age = ['toutes fraîches', 'récentes', 'anciennes'][o.age], beast = o.kind !== 'human' && o.kind !== 'horse';
   const many = o.n > 1 ? `${['', '', 'deux', 'trois', 'quatre'][o.n] || 'plusieurs'} ${beast ? 'bêtes' : o.kind === 'horse' ? 'attelages' : 'marcheurs'}, ` : '';
-  return `${o.kind === 'human' ? 'Traces de pas' : o.kind === 'horse' ? 'Ornières d\'un attelage' : 'Traces de ' + o.fr}, ${age} : ${many}vers ${o.dirFr}.` + (list.length > 1 ? ` Plus loin, ${list[1].kind === 'human' ? 'des pas' : list[1].fr}.` : '');
+  return `${o.kind === 'human' ? 'Traces de pas' : o.kind === 'horse' ? 'Ornières d\'un attelage' : 'Traces ' + (/^[aeéiou]/.test(o.fr) ? 'd\'' : 'de ') + o.fr}, ${age} : ${many}vers ${o.dirFr}.` + (list.length > 1 ? ` Plus loin, ${list[1].kind === 'human' ? 'des pas' : list[1].fr}.` : '');
 }
 
 // Empreintes vivantes pour le rendu : appelle cb(x, y, dir, kind, sol, âge 0..1) ; retourne le nombre.

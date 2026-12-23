@@ -9,6 +9,7 @@ import { getNpc, setNpc } from './state.js'; import { occupantAt } from './colli
 import { enterCombat } from './combat.js';
 import { isCalm } from './interact_beast.js';
 import { beastTemper } from './beast_mood.js';
+import { tameKind } from './fauna.js';
 import { bloodScent } from './wounds.js';
 import { isFeud, inParty } from './relations.js';
 import { judge, JUDGE } from './judge.js'; import { initOf, opener, awareOf, INIT } from './initiative.js';
@@ -171,7 +172,7 @@ export function pickAttackTarget(s, maxD = 6) {
     if (i === s.playerIdx) continue;
     const n = getNpc(s, i, N);
     if (!(n.bitFlags & FL.ALIVE) || !isAdult(n) || inParty(s, i) || !((n.bitFlags & (FL.HOSTILE | FL.BEAST)) || isFeud(s, i) || (s.th && s.th[i]))) continue; // jamais sa propre bête apprivoisée
-    if (n.bitFlags & FL.BEAST && s.ext[i] && s.ext[i].kind && !s.ext[i].boss && !(s.th && s.th[i])) continue; // ni le bétail : pour l'abattre, on le touche du doigt
+    if (n.bitFlags & FL.BEAST && tameKind(s.ext[i]) && !s.ext[i].boss && !(s.th && s.th[i])) continue; // ni le bétail : pour l'abattre, on le touche du doigt
     const d = cheb(n, p); if (d > maxD || roomAt.apart(n.gridX, n.gridY, p.gridX, p.gridY)) continue;
     const t = s.th && s.th[i], sc = d - (t ? t.st * 2 : 0);
     if (sc < bs) { bs = sc; best = i; }

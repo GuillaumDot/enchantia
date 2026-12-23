@@ -83,6 +83,7 @@ function draw(m) {
   for (const q of m.places) {
     if (q.minor && z < 1.6) continue;
     const x = sx(q.x + 0.5), y = sy(q.y + 0.5), sel = m.sel && m.sel.x === q.x && m.sel.y === q.y, r = q.minor ? 9 : 12;
+    if (q.ring) { g.beginPath(); g.arc(x, y, q.ring * z, 0, 7); g.fillStyle = 'rgba(138,28,16,.12)'; g.fill(); g.setLineDash([5, 4]); g.strokeStyle = 'rgba(138,28,16,.75)'; g.lineWidth = 2; g.stroke(); g.setLineDash([]); } // la zone d'une traque (lgd_trail.js)
     if (x < -40 || y < -40 || x > w + 40 || y > hh + 40) continue;
     g.fillStyle = sel ? '#f3dfa8' : q.kind === 'pin' ? '#e8d6b0' : '#2a1d12'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     g.lineWidth = sel ? 3 : 1.5; g.strokeStyle = sel ? '#8a1c10' : '#c9a45c'; g.stroke();

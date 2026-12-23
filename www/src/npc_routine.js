@@ -12,7 +12,7 @@ import { roomEnter, roomStay, roomLeave, roomWalkUse } from './room_walk.js';
 import { WATCH_SCHED, wardKind, isGuardKind, isSentryKind, dozing } from './ward.js';
 import { postOf } from './ward_posts.js';
 import { goUp } from './ward_wall.js';
-import { guardStep } from './patrol.js'; import { slowOf } from './stance.js';
+import { guardStep } from './patrol.js'; import { slowOf } from './stance.js'; import { faunaOf } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 const BUSY = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS | FL.GHOST; // un fantôme n'a plus d'emploi du temps
@@ -29,10 +29,11 @@ const SCHED = {
   stag: [[0, 'sleep'], [5, 'graze'], [10.5, 'rest'], [16, 'graze'], [21.5, 'sleep']], // broute à l'aube et au crépuscule
   boar: [[0, 'sleep'], [6.5, 'graze'], [12.5, 'rest'], [15, 'graze'], [20.5, 'sleep']],
   bear: [[0, 'sleep'], [7, 'graze'], [13, 'rest'], [15, 'graze'], [20, 'sleep']],
+  dusk: [[0, 'sleep'], [4.5, 'hunt'], [9.5, 'rest'], [16.5, 'hunt'], [22.5, 'sleep']], sun: [[0, 'sleep'], [7.5, 'hunt'], [11.5, 'rest'], [15, 'hunt'], [19.5, 'sleep']], // faune (champ day de fauna.js) : renard et lynx à l'aube et au crépuscule, basilic au soleil
   ...WATCH_SCHED // quarts du guet, sentinelles, veilleur (ward.js)
 };
 const KIND = { guard: 'guard', scout: 'roamer', hunter: 'roamer', child: 'child', beast: 'beast', bandit: 'hostile', raider_bow: 'hostile', cultist: 'hostile', warlord: 'hostile' };
-const SPECIES = ['wolf', 'boar', 'bear', 'stag'];
+const SPECIES = ['wolf', 'boar', 'bear', 'stag'], WILD = /^(wolf|boar|bear|stag|dusk|sun)$/, wildOf = (n, e) => (faunaOf(e) && faunaOf(e).day) || SPECIES[n.beastVar & 3];
 const SPEED = { play: 7, patrol: 11, graze: 18, wander: 13, hunt: 8, mourn: 9, haul: 9, rally: 6 }; // ticks par case (100 ms) : 12 ≈ 1,7 m/s
 const RADIUS = { wander: 6, play: 4, graze: 6, hunt: 11 };
 const OUTDOOR = /^(work|patrol|wander|play)$/, INDOOR = /^(sleep|eat|shelter)$/;
@@ -46,7 +47,7 @@ export function scheduleAct(kind, minute, idx = 0, seed = 0, weather = 0) {
   const sh = SCHED[kind] || SCHED.civil, m = (minute + (h(idx, 91, seed) % 41) - 20 + 1440) % 1440, hr = m / 60;
   let act = sh[0][1];
   for (const [t, a] of sh) if (hr >= t) act = a;
-  if ((weather === 2 || weather === 3) && OUTDOOR.test(act) && kind !== 'guard' && !WATCH_SCHED[kind] && kind !== 'beast' && !SPECIES.includes(kind)) act = 'shelter'; // pluie : on rentre
+  if ((weather === 2 || weather === 3) && OUTDOOR.test(act) && kind !== 'guard' && !WATCH_SCHED[kind] && kind !== 'beast' && !WILD.test(kind)) act = 'shelter'; // pluie : on rentre
   if (act === 'sleep' && kind === 'hostile' && idx % 3 === 0) act = 'watch'; // un bandit sur trois veille près du feu
   return act;
 }
@@ -56,7 +57,7 @@ function rtOf(s, i, n) {
   const rt = s.rt || (s.rt = []);
   if (!rt[i] || rt[i].id !== n.entityId) {
     const beast = n.bitFlags & FL.BEAST, role = beast ? 'beast' : npcRole(n, s.ext && s.ext[i]), e = (s.ext && s.ext[i]) || {}, home = e.home || [n.gridX, n.gridY];
-    const k0 = beast ? SPECIES[n.beastVar & 3] : KIND[role] || 'civil';
+    const k0 = beast ? wildOf(n, e) : KIND[role] || 'civil';
     rt[i] = { id: n.entityId, role, base: k0, kind: k0, hx: home[0], hy: home[1], act: '', tx: n.gridX, ty: n.gridY, fx: 0, fy: 0, face: 0, stuck: 0, leg: 0, in: e.house && !beast && homeIn(n, e) ? 1 : 0, seen: 0, soc: h(i, 23, s.seed | 0) % 3 };
   }
   return rt[i];
@@ -113,7 +114,7 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
   if (act === 'play' && e.town !== undefined) for (let j = 0; j < i && lead < 0; j++) if (s.rt[j] && s.rt[j].kind === 'child' && s.rt[j].act === 'play' && s.ext[j] && s.ext[j].town === e.town) lead = j; // jeux d'enfants : la bande suit l'aîné
   const L = lead >= 0 && s.rt && s.rt[lead]; // meute / harde : on suit le chef, chacun à sa place autour de lui
   if (L && (L.act === act || (e.mst === lead && !L.in))) { const [dx, dy] = RING[1 + (slot % 8)]; r.tx = L.tx + dx; r.ty = L.ty + dy; return; } // la bête d'un PNJ suit son maître (npc_tame.js)
-  const R = RADIUS[act] || 4, w = h(i, bucket, seed), c = e.den || [r.hx, r.hy]; // territoire autour de la tanière / du foyer
+  const R = (act === 'graze' && faunaOf(e) && faunaOf(e).roam) || RADIUS[act] || 4, w = h(i, bucket, seed), c = e.den || [r.hx, r.hy]; // territoire autour de la tanière / du foyer (aurochs, tarpans : plus large)
   r.tx = c[0] + (w % (2 * R + 1)) - R; r.ty = c[1] + ((w >> 8) % (2 * R + 1)) - R;
 }
 
@@ -198,7 +199,7 @@ stepNpcRoutines.sleeps = (s, i, n) => {
   if (e && e.cart > 0 && stepNpcRoutines.cart) { const z = stepNpcRoutines.cart(s, i, n); if (z !== undefined) return z; } // roulier au bivouac (cart_camp.cartSleeps, posé par sim_core)
   const r = s.rt && s.rt[i];
   if (r && s.tick - r.seen < 20) return !!(n.bitFlags & FL.ASLEEP); // dans la bulle : la routine décide
-  const kind = wardKind(s, i, n, n.bitFlags & FL.BEAST ? SPECIES[n.beastVar & 3] : KIND[npcRole(n, s.ext && s.ext[i])] || 'civil');
+  const kind = wardKind(s, i, n, n.bitFlags & FL.BEAST ? wildOf(n, s.ext && s.ext[i]) : KIND[npcRole(n, s.ext && s.ext[i])] || 'civil');
   return scheduleAct(kind, s.minute, i, s.seed | 0) === 'sleep';
 };
 

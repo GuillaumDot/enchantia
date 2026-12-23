@@ -7,7 +7,7 @@ import { MATH_CAPS, LOCATIONS } from './data_world.js';
 import { stepBeds, crowdCount } from './audio_beds.js';
 import { sayFx } from './audio_fx.js';
 import { BEASTS } from './voice_banks.js';
-import { BEAST_STATES } from './beast_voice.js';
+import { BEAST_STATES, cryKey } from './beast_voice.js';
 import { stepBanks } from './voice_bank.js';
 import { followVoices } from './audio_voice.js';
 
@@ -26,7 +26,7 @@ const spUrls = (sp) => { const r = []; BEAST_STATES.forEach((st, k) => { for (le
 export function stepBeastPacks(A, meshes, x, z, dt) {
   const sp = A.bsp || (A.bsp = new Map()); // espèce -> secondes sans être vue ; audio_fx y inscrit aussi une espèce qui crie
   const seen = new Set();
-  if (meshes) for (const m of meshes.values()) { const u = m.userData; if (u.beast && BEASTS[u.kind] && (m.position.x - x) ** 2 + (m.position.z - z) ** 2 < NEAR_SP) seen.add(u.kind); }
+  if (meshes) for (const m of meshes.values()) { const u = m.userData, k = u.beast ? cryKey.kin(u.kind) : ''; if (BEASTS[k] && (m.position.x - x) ** 2 + (m.position.z - z) ** 2 < NEAR_SP) seen.add(k); }
   for (const k of seen) if (!sp.has(k) && sp.size < MAX_SP && A.load) { sp.set(k, 0); for (const u of spUrls(k)) A.load(u); }
   for (const [k, t] of sp) {
     if (seen.has(k)) { sp.set(k, 0); continue; }

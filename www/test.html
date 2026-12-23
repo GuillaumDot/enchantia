@@ -761,7 +761,7 @@ Object.assign(EXPORTS, {
 // >>> faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need'); ALL.push('fauna', 'fauna_seed', 'fauna_ghoul', 'fauna_life', 'fauna_fate', 'fauna_need');
 Object.assign(EXPORTS, {
-  fauna: 'FAUNA FAUNA_KINDS FAUNA_MEAT faunaOf tameKind faunaName faunaTraits eats nightOut GROW adultHp faunaNpc',
+  fauna: 'FAUNA FAUNA_KINDS FAUNA_MEAT faunaOf tameKind faunaName faunaTraits eats nightOut GROW adultHp faunaNpc venomOf',
   fauna_seed: 'NICHE faunaGroups niches settle seedFauna faunaArrivals',
   fauna_ghoul: 'GHOUL ghoulTap ghoulCall corpseNear devour',
   fauna_life: 'FHUNGER stepFaunaHour',
@@ -1286,6 +1286,22 @@ Object.assign(EXPORTS, {
   greet_peer: 'halfDay peerGreet',
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
+// >>> bestiaire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('fauna_niche'); ALL.push('fauna_niche');
+Object.assign(EXPORTS, {
+  fauna_niche: 'nestSites nestNiches heart' });
+// <<< bestiaire
+// >>> légendes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('lgd_data', 'lgd_life', 'lgd_fight', 'lgd_trail', 'lgd_talk', 'lgd_hunt'); ALL.push('lgd_data', 'lgd_life', 'lgd_fight', 'lgd_trail', 'lgd_talk', 'lgd_hunt', 'gfx_lgd');
+Object.assign(EXPORTS, {
+  lgd_data: 'LGD LEGENDS LGD_KINDS lgdSheet lgdDe lgdCap lgdTrophy lgdVenom lgdName lgdInfo',
+  lgd_life: 'SIGN legendsOf legendRec legendDen legendGroup mark crown roam fallen stepLegends lgdTap',
+  lgd_fight: 'LGDF rally lgdBlow lgdYield installLgdFight',
+  lgd_trail: 'TRAIL trailsOf trailName openTrail signNear signState readSign glimpse trailPlaces stalkState stalkAim stalkHint trailOver beastLines',
+  lgd_talk: 'SAID LTALK stepLgdTalk talkTap lgdLine heardLgd lgdChoices lgdChoose lgdNeeds bountyOf',
+  lgd_hunt: 'LHUNT callHunts huntGoal trackStep huntEnd installLgdHunt slip',
+  gfx_lgd: 'signShape stepLgdGfx lgdTint shapeOf' });
+// <<< légendes
 // >>> sauvegarde : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('pack_flate'); ALL.push('pack_flate');
 Object.assign(EXPORTS, {
@@ -1440,6 +1456,13 @@ Object.assign(EXPORTS, {
   road_bed: 'BED bedAt',
   cart_link: 'LINKC shutAt linkPath' });
 // <<< routes larges et voies
+// >>> petite faune : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('gfx_small_kit', 'gfx_small_water', 'gfx_small_open');
+Object.assign(EXPORTS, {
+  gfx_small_kit: 'herd',
+  gfx_small_water: 'WATER_GFX stepWaterGfx',
+  gfx_small_open: 'OPEN_GFX stepOpenGfx' });
+// <<< petite faune
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3357,7 +3380,8 @@ await test('Mort définitive et succession : dépouille, tombe, lignée, hériti
   assert(D.heirs(s, mate).length === 0, 'plus personne');
   const hsave = M.save.handleSuccession(mk(92), 0); assert(!hsave.ok && hsave.permadeath, 'succession d\'office : sans héritier, fin de lignée signalée');
   D.bury(s, mate, { t: 'death', idx: mate }); M.collide.installCollide(s, M.grid.getCell); const n0 = s.npcCount, graves = s.structures.filter((m) => m.kind === 'grave').length;
-  const r2 = D.newSurvivor(s, { name: 'Ysolde', sex: 1 }, mate); h = getNpc(s, s.playerIdx);
+  const B0 = s.w && s.w.lgd; (s.w || (s.w = {})).lgd = { L: [{ k: 'wolf', i: fan, z: [1, 2, 3, 4, 1], h: 5, g: [[1, 1, 9, 0, 1]], o: [] }], K: [{ k: 'boar', i: 9999, z: [1, 2, 0, 4], h: 1, kn: 1 }], D: {} }; s.ext[fan].lgd = 2;
+  const r2 = D.newSurvivor(s, { name: 'Ysolde', sex: 1 }, mate); h = getNpc(s, s.playerIdx); { const [q, T] = [s.w.lgd.L[0], s.w.lgd.K[0]]; assert(!q.z && q.h === 5 && q.g[0].length === 4 && s.ext[fan].lgd === 1 && !T.z && !T.h && !T.kn, 'l\'inconnu ne sait rien des bêtes légendaires'); delete s.ext[fan].lgd; if (B0) s.w.lgd = B0; else delete s.w.lgd; }
   assert(r2.ok && r2.tie === 'stranger' && s.npcCount === n0 + 1 && s.playerIdx === r2.heir && (h.bitFlags & FL.PLAYER) && (h.bitFlags & FL.ALIVE) && s.ext[r2.heir].name === 'Ysolde' && s.ext[r2.heir].generation === 2, 'un inconnu arrive : ' + JSON.stringify(r2));
   assert(graves === 2 && D.lineage(s).length === 2 && s.structures.filter((m) => m.kind === 'grave').length === 2 && s.domains[0].owner === -1 && !s.ext[fan].op && s.fog.every((b) => b === 0), 'le monde garde les tombes et le fief ; l\'inconnu ne connaît ni la carte ni les gens');
   assert(M.biome.zoneAt(s.seed, h.gridX, h.gridY) === 1 && s.ext[r2.heir].inv.bread === 2, 'il débute vagabond en zone 1, au strict minimum');
@@ -9645,7 +9669,7 @@ await test('Quêtes nées des vrais besoins : la maison abîmée qu\'on répare 
   EN.addWear(s, key, 45, true); eh.inv.plank = 3; eh.nu = ['mend', key, s.day]; s.day += 2; NU.stepNeedUseDay(s);
   assert(!eh.nu && EN.wearOf(s, key) < 5, 'deux jours après, la maison est réparée même hors de vue');
   // 6. plus aucune demande sans cause : rien n'est tiré au hasard
-  for (const d of WQ.needsOf(s)) assert(d.giver >= 0 && d.say && d.kind && (d.use || ['band', 'pack', 'food', 'wood', 'ore', 'plot', 'spy'].includes(d.k) || d.src), 'besoin réel : ' + d.id);
+  for (const d of WQ.needsOf(s)) assert(d.giver >= 0 && d.say && d.kind && (d.use || ['band', 'pack', 'food', 'wood', 'ore', 'plot', 'spy', 'fox', 'lynx', 'ghoul'].includes(d.k) || d.src), 'besoin réel : ' + d.id); // fox, lynx, ghoul : nés du registre (fauna_need.js)
 });
 await test('Quêtes de métier : chaque étape a sa cause dans le monde et sert vraiment (fourrures l\'hiver, herbes pour un malade, livraison là où ça manque)', async () => {
   const Q = await import(SRC + 'quests.js'), D = await import(SRC + 'quest_data.js'), IN = await import(SRC + 'interact_npc.js'), EC = M.economy, BO = await import(SRC + 'body.js');
@@ -11153,6 +11177,138 @@ await test('Fouiller une roche : aucune entrée de grotte ne surgit, le lieu nom
   const raw = []; for (const m of ALL) { const t = await src(m); if (/cave_entrance/.test(t) && /\.pins\b/.test(t)) raw.push(m); }
   assert(!raw.length, 'entrée de grotte posée d\'après les repères : ' + raw.join(', '));
 });
+await test('Légendes : un vieux meneur du pays, une bête par espèce, six au plus ; des signes qui renvoient à des faits, un gîte que personne ne dit', async () => {
+  const C = await import(SRC + 'sim_core.js'), LL = M.lgd_life, LD = M.lgd_data, Z = M.causes, CT = M.cause_tick || await import(SRC + 'cause_tick.js'), INV = await import(SRC + 'inventory.js');
+  const mk = (seed) => { const s = createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); M.grid.getCell.sparse(s.grid, true); setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 }); return s; };
+  const s = mk(7), seen = [], where = {}; let rise = 0;
+  const day = () => { s.day++; for (let h = 0; h < 24; h += 6) { s.minute = h * 60; CT.stepCauses(s, h ? 1 : 2); const ev = s.events.splice(0); LL.lgdTap(s, ev); for (const e of ev) if (e.t === 'lgd') { seen.push(e); if (e.k === 'rise') rise++; } } };
+  assert(!LL.legendsOf(s).length, 'aucune au premier jour'); while (s.day < 22) { day(); const L = LL.legendsOf(s); assert(L.length <= LD.LGD.max && new Set(L.map((q) => q.k)).size === L.length, 'une par espèce, six au plus'); for (const q of L) (where[q.k] || (where[q.k] = new Set())).add(LL.legendDen(s, q).join()); }
+  const L = LL.legendsOf(s); assert(L.length >= 5 && rise === L.length && ['wolf', 'boar'].every((k) => L.some((q) => q.k === k)), 'elles sont là : ' + L.map((q) => q.k).join(' '));
+  for (const q of L) {
+    const n = getNpc(s, q.i), e = s.ext[q.i], T = LD.LEGENDS[q.k], c = LL.legendDen(s, q), tn = M.habitat.townNear(c[0], c[1], null);
+    assert(e.lgd && n.stage === 2 && n.hp >= 260 && n.hp <= 520 && n.level >= 7 && n.bitFlags & FL.ALIVE && s.w.cz.g[e.grp], 'un être du registre, plus fort que les siens : ' + q.k);
+    assert(tn.d >= 12 && tn.d <= 140 && q.g.length >= 1 && q.g.length <= LD.LGD.ring && q.g.every((r) => r[2] <= s.day * 24 + 23 && r[3] >= 0 && r[3] <= 4), 'à l\'écart, des signes datés : ' + JSON.stringify(q.g));
+    assert(!Z.causesOf(s).some((c2) => c2.id === e.grp) && !Z.causesOf.near(s, c[0], c[1], 200).some((c2) => c2.id === e.grp) && LL.legendGroup(s, e.grp), 'le registre lu par les passants, les cartes et le Livre tait son gîte');
+    assert(!(M.mind_will.rollOf(s).kind[q.k] || []).includes(q.i), 'aucune chasse ordinaire ne la prend pour proie');
+    assert(T.fr && T.tr[1] > 0 && LD.lgdInfo(LD.lgdTrophy(q.k)).label === T.tr[0] && INV.itemInfo('lgd_' + q.k).price > 0 && M.origin.known('lgd_' + q.k), 'sa fiche et sa dépouille');
+  }
+  assert(['wolf', 'boar', 'stag'].filter((k) => where[k] && where[k].size >= 2).length >= 2, 'elles changent de gîte : ' + Object.entries(where).map(([k, w]) => k + ' ' + w.size).join(', '));
+  assert(seen.filter((e) => e.k === 'sign').every((e) => e.code >= 0 && e.code <= 4), 'signes connus');
+  const s2 = mk(7); while (s2.day < 3) { s2.day++; s2.minute = 0; CT.stepCauses(s2, 2); } const s3 = mk(7); while (s3.day < 3) { s3.day++; s3.minute = 0; CT.stepCauses(s3, 2); }
+  assert(JSON.stringify(s2.w.lgd) === JSON.stringify(s3.w.lgd), 'même graine, mêmes légendes');
+  // ni meute ni fermier ne la prennent ; sa mort libère le trône après le deuil, et le héros n'en sait rien
+  const W = L.find((q) => q.k === 'wolf'), wi = W.i; assert(!M.cause_acts.slay(s, wi, 'farmer') && getNpc(s, wi).hp > 0, 'un piège de fermier ne suffit pas');
+  const c0 = LL.legendDen(s, W), n0 = W.n, b0 = W.b, vic = spawn(s, { faction: 1, gridX: c0[0] + 21, gridY: c0[1] + 21 }); s.events.length = 0; LL.lgdTap(s, [{ t: 'death', idx: vic, by: wi }]); assert(W.n === n0 + 1 && W.g[W.g.length - 1][3] === LL.SIGN.man, 'un homme tué laisse un signe : ' + JSON.stringify(W));
+  const g = s.ext[wi].grp; LL.lgdTap(s, [{ t: 'cause', k: 'raid', g, x: c0[0] - 21, y: c0[1] + 5 }]); assert(W.b === b0 + 1 && W.g[W.g.length - 1][3] === LL.SIGN.raid, 'une rapine aussi');
+  assert(M.cause_acts.slay(s, wi, 'lgd', -1, false), 'une chasse la tue'); LL.lgdTap(s, s.events.splice(0));
+  assert(!LL.legendRec(s, wi) && s.w.lgd.D.wolf === s.day && s.w.lgd.K.length === 1 && s.w.lgd.K[0].k === 'wolf', 'elle n\'est plus : ' + JSON.stringify(s.w.lgd.K));
+  const d0 = s.day; while (s.day < d0 + 12) { day(); assert(!LL.legendsOf(s).some((q) => q.k === 'wolf'), 'le deuil'); }
+  assert(JSON.stringify(s.w.lgd).length < 1800, 'poids : ' + JSON.stringify(s.w.lgd).length);
+});
+
+await test('Légendes : au combat elle ne rompt pas, repousse, appelle les siens ; le cerf blanc fuit ; une dépouille, une seule ; seul l\'étalon se dompte', async () => {
+  const C = await import(SRC + 'sim_core.js'), LF = M.lgd_fight, LD = M.lgd_data, LL = M.lgd_life, BM = await import(SRC + 'beast_mood.js'), CB = await import(SRC + 'combat_body.js'), R = await import(SRC + 'relations.js'), FA = await import(SRC + 'fight_ai.js'), TM = M.taming || await import(SRC + 'taming.js');
+  LF.installLgdFight(); const s = createWorldState(7), me = spawn(s, { faction: 0, gridX: 20, gridY: 20, hp: 120, maxHp: 120, bitFlags: FL.PLAYER }); s.playerIdx = me; s.blocked = () => false; s.ext[me] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  const beast = (kind, v, x, y, o = {}) => { const i = spawn(s, { faction: 3, bitFlags: FL.BEAST, beastVar: v, stage: o.stage ?? 1, hp: o.hp || 80, maxHp: o.hp || 80, level: 6, gridX: x, gridY: y }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, den: [x, y], home: [x, y], ...(kind ? { kind } : {}), ...o.ext }; return i; };
+  const boar = beast('', 1, 22, 20, { stage: 2, hp: 300, ext: { grp: 1, lead: -1 } }), dull = CB.armOf(s, boar).dmg, r0 = M.body_col.entityBodyR(s, boar);
+  s.ext[boar].lgd = 1; assert(CB.armOf(s, boar).dmg > dull * 1.2 && M.body_col.entityBodyR(s, boar) > r0 * 1.15, `plus fort, plus grand : ${dull} → ${CB.armOf(s, boar).dmg}`);
+  const HE = await import(SRC + 'herd.js'); assert(HE.beastName(getNpc(s, boar), s.ext[boar]) === 'Sanglier hors d\'âge' && HE.isBoss(s, boar), 'inconnue du héros'); s.ext[boar].lgd = 2; assert(HE.beastName(getNpc(s, boar), s.ext[boar]) === 'Le Roi des Sangliers', 'connue');
+  assert(BM.beastTemper(s, boar, getNpc(s, boar)) === 2 && R.joins(s, boar) === 1 && !TM.tameInfo(s, boar), 'elle attaque, elle se bat, elle ne se dompte pas');
+  const JD = M.judge || await import(SRC + 'judge.js'), was = getNpc(s, me); setNpc(s, me, { level: 90, hp: 900, maxHp: 900 }); s.ext[boar].lgd = 0; const j0 = JD.judge(s, boar, me).k; s.ext[boar].lgd = 2; const j1 = JD.judge(s, boar, me).k;
+  assert(/^(pass|cold|shun)$/.test(j0) && j1 === 'stand', `face à plus fort, un sanglier passe son chemin, le Roi tient sa place : ${j0}, ${j1}`); setNpc(s, me, { level: was.level, hp: was.hp, maxHp: was.maxHp });
+  setNpc(s, boar, { hp: 20 }); s.combat = { n: 2, slots: [me, boar], ap: [10, 10], round: 3, turn: 0 }; assert(FA.fightPlan(s, boar) === null, 'à bout de vie elle ne rompt pas');
+  setNpc(s, me, { gridX: 21, gridY: 20 }); const ev = {}; LF.lgdBlow(s, boar, me, ev); assert(ev.back === 2 && getNpc(s, me).gridX === 19, 'son coup repousse de deux pas : ' + getNpc(s, me).gridX);
+  const wolf = beast('', 0, 30, 30, { stage: 2, ext: { grp: 2, lead: -1, lgd: 1 } }), kin = [beast('', 0, 33, 30, { ext: { grp: 2, lead: wolf } }), beast('', 0, 30, 36, { ext: { grp: 2, lead: wolf } }), beast('', 0, 90, 90, { ext: { grp: 2, lead: wolf } })];
+  s.combat = { n: 2, slots: [me, wolf, -1, -1, -1, -1], ap: [10, 10, 0, 0, 0, 0], round: 3, turn: 0 }; assert(LF.rally(s, wolf) === 2 && s.combat.slots.includes(kin[0]) && !s.combat.slots.includes(kin[2]), 'les siens accourent, pas celui qui est au loin'); s.combat = null;
+  const stag = beast('', 3, 24, 24, { stage: 2, ext: { grp: 3, lead: -1, lgd: 1 } }); s.combat = { n: 2, slots: [me, stag], ap: [10, 10], round: 1, turn: 0 }; const pl = FA.fightPlan(s, stag); assert(BM.beastTemper(s, stag, getNpc(s, stag)) === 0 && pl && pl.run > 0, 'le Grand Dix-Cors fuit'); s.combat = null;
+  const horse = beast('tarpan', 3, 26, 26, { stage: 2, ext: { grp: 4, lead: -1, lgd: 1 } }); assert(TM.tameInfo(s, horse), 'l\'étalon peut trouver un maître');
+  assert(M.fauna.venomOf({ kind: 'ghoul', lgd: 1 }) === LD.LEGENDS.ghoul.venom && !M.fauna.venomOf({ kind: 'ghoul' }), 'le venin de la Mère des fosses');
+  setNpc(s, boar, { hp: 0, bitFlags: FL.BEAST | FL.DEAD | FL.CARCASS }); const e = s.ext[me], d = getNpc(s, boar), loot = {}; assert(LF.lgdYield(s, me, d, loot, e) === 1 && loot.lgd_boar === 1 && e.inv.lgd_boar === 1 && !LF.lgdYield(s, me, d, loot, e), 'une dépouille, une seule');
+  assert(LL.legendRec(s, boar) === null, 'bête d\'essai, hors du registre');
+});
+
+await test('Légendes : la traque se resserre signe à signe sans donner le gîte ; piste froide, gîte changé, bête morte sans que le héros le sache', async () => {
+  const C = await import(SRC + 'sim_core.js'), LL = M.lgd_life, LT = M.lgd_trail, LD = M.lgd_data, CT = M.cause_tick || await import(SRC + 'cause_tick.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); M.grid.getCell.sparse(s.grid, true); const p = s.playerIdx; setNpc(s, p, { gridX: 900, gridY: 900 });
+  while (s.day < 4) { s.day++; s.minute = 0; CT.stepCauses(s, 2); s.events.length = 0; } const q = LL.legendsOf(s)[0], c = LL.legendDen(s, q); assert(q && !q.z && !LT.trailsOf(s).length, 'le héros ne sait rien');
+  const inside = () => Math.hypot(c[0] - q.z[0], c[1] - q.z[1]) <= LT.TRAIL.r[q.z[2]] + 1, put = (dx, dy, code = 0, h = 2) => { const r = [c[0] + dx, c[1] + dy, s.day * 24 - h, code]; q.g.push(r); if (q.g.length > LD.LGD.ring) q.g.shift(); return r; };
+  const GL = await import(SRC + 'gfx_lgd.js'), shapes = Object.values(LL.SIGN).map((v) => GL.signShape('boar', [0, 0, 0, v])); assert(shapes.join() === 'wallow,kill,raid,man,den' && shapes.every((k) => GL.shapeOf(k).attributes.position.count > 30), 'chaque fait a sa forme au sol : ' + shapes);
+  q.g.length = 0; assert(!LT.readSign(s, p, c[0], c[1]).ok, 'sans signe, rien à lire'); const no = put(20, 0), t1 = LT.readSign(s, p, no[0], no[1]);
+  assert(t1.ok && q.z[2] === 1 && inside() && /ta carte/.test(t1.text) && !t1.text.includes(LD.LEGENDS[q.k].fr), 'premier signe : une grosse bête, sans nom : ' + t1.text);
+  const z1 = q.z.slice(); LT.readSign(s, p, no[0], no[1]); assert(q.z.join() === z1.join(), 'relire le même signe n\'apprend rien');
+  const R = [q.z[2]]; for (const [dx, dy] of [[-18, 6], [4, -24], [9, 21]]) { const r = put(dx, dy); LT.readSign(s, p, r[0], r[1]); R.push(q.z[2]); assert(inside() && (q.z[0] !== c[0] || q.z[1] !== c[1]), 'le gîte est dans la zone, jamais en son centre'); }
+  assert(R.join() === '1,2,3,4' && LT.trailPlaces(s, []).every((o) => o.kind === 'trail' && o.ring === 8), 'quatre signes, de 120 à 16 m : ' + R);
+  const by = put(3, 2), IW = M.interact_world || await import(SRC + 'interact_world.js'); setNpc(s, p, { gridX: by[0] + 1, gridY: by[1] }); const hit = IW.findWorldAction(s, getNpc(s, p, {}));
+  assert(hit && hit.sub === 'spoor' && hit.label === 'Examiner' && hit.x === by[0] && hit.tier < 11 && IW.useWorld(s, p, hit).text.length > 20, 'à côté du signe, le bouton dit Examiner, avant le bois mort'); setNpc(s, p, { gridX: 900, gridY: 900 });
+  const old = put(70, 0, 0, 24 * 9), t2 = LT.readSign(s, p, old[0], old[1]); assert(/froide/.test(t2.text) && q.z[2] === 4, 'une vieille trace au loin est froide : ' + t2.text);
+  const den = put(60, 10, LL.SIGN.den), t3 = LT.readSign(s, p, den[0], den[1]); assert(q.z[2] === 1 && inside() && /changé de gîte/.test(t3.text), 'un gîte vide relance la traque plus loin : ' + t3.text);
+  assert(LT.openTrail(s, q, c[0] + 30, c[1], 0) === false && s.ext[q.i].lgd === 2 && LT.trailName(s, q) === LD.lgdCap(q.k), 'on lui en parle : la bête a un nom, la piste reste la meilleure');
+  const at = s.day; assert(LT.beastLines(s).length === 1 && !LT.beastLines(s)[0].end && LT.beastLines(s)[0].t.includes(LD.LEGENDS[q.k].look.slice(1)), 'le Livre tient la piste');
+  // une autre main la tue au loin : la piste reste ouverte tant qu'on ne le lui dit pas
+  const Q = { kind: 'stalk', key: q.k, tg: q.i }; assert(LT.stalkState(s, Q) === 0 && LT.stalkAim(s, Q).x === q.z[0], 'la quête suit la zone'); const hunter = spawn(s, { faction: 1, gridX: 0, gridY: 0 });
+  LL.fallen(s, q, hunter, 'lgd'); assert(LT.stalkState(s, Q) === 0 && LT.trailsOf(s).length === 1 && !(s.milestones & 8), 'il la cherche encore'); assert(/vieux|froide|net/.test(LT.readSign(s, p, den[0], den[1]).text), 'plus rien de frais');
+  const L2 = await M.save.loadLocalTlv((await M.save.saveLocalTlv(s)).bytes); assert(JSON.stringify(L2.w.lgd) === JSON.stringify(s.w.lgd) && L2.ext[LL.legendsOf(s)[0].i].lgd === s.ext[LL.legendsOf(s)[0].i].lgd, 'tout se sauvegarde');
+  assert(M.lgd_talk.heardLgd(s, { k: 'lgd', a: [LD.LGD_KINDS.indexOf(q.k), M.lgd_talk.SAID.slain, hunter], x: 0, y: 0, d: at, at: -1 }) && LT.stalkState(s, Q) === 2 && !LT.trailsOf(s).length && /par d'autres/.test(LT.beastLines(s)[0].t), 'on le lui apprend, la piste se ferme');
+  const q2 = LL.legendsOf(s)[0], d2 = LL.legendDen(s, q2); LL.fallen(s, q2, p); assert(LT.stalkState(s, { tg: q2.i }) === 1 && s.milestones & 8 && s.events.some((e) => e.key === 'apex_slain') && /sous tes yeux/.test(LT.beastLines(s)[0].t), 'de sa main : jalon et Livre'); assert(s.ext[q2.i].lgd === 2, 'morte de sa main : il sait son nom, la dépouille le porte');
+});
+
+await test('Légendes : le pays en parle, le chasseur se paie, le bourg met la tête à prix ; une troupe se lève, suit la piste, gagne ou laisse filer', async () => {
+  const C = await import(SRC + 'sim_core.js'), LL = M.lgd_life, LT = M.lgd_trail, TK = M.lgd_talk, LH = M.lgd_hunt, LD = M.lgd_data, EX = M.expedition, TB = M.tid_born || await import(SRC + 'tid_born.js'), TS = M.tid_say || await import(SRC + 'tid_say.js'), WQ = M.world_quests || await import(SRC + 'world_quests.js'), CT = M.cause_tick || await import(SRC + 'cause_tick.js'), MV = await import(SRC + 'mind_verbs.js'), MW = await import(SRC + 'mind_will.js'), NL = await import(SRC + 'npc_look.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); M.grid.getCell.sparse(s.grid, true); const p = s.playerIdx; setNpc(s, p, { gridX: 900, gridY: 900, copper: 50 });
+  while (s.day < 4) { s.day++; for (let h = 0; h < 24; h += 6) { s.minute = h * 60; CT.stepCauses(s, h ? 1 : 2); } s.events.length = 0; }
+  const TOWNS = M.settlement.SETTLEMENTS.filter((t) => t.r > 0), q = LL.legendsOf(s).find((x) => x.g.length && LD.LEGENDS[x.k].war), c = LL.legendDen(s, q), sg = q.g[q.g.length - 1], T = TOWNS.slice().sort((a, b) => Math.hypot(a.x - sg[0], a.y - sg[1]) - Math.hypot(b.x - sg[0], b.y - sg[1])).find((t) => EX.stepExpeditionCall.muster(s, t.id, { kind: 'lgd', sp: q.k })), ki = LD.LGD_KINDS.indexOf(q.k);
+  let born = 0; for (let k = 0; k < 6 && !born; k++) { s.day++; sg[2] = s.day * 24 - 3; born += TK.stepLgdTalk(s); } const nv = s.w.nv.L.find((t) => t.k === 'lgd'); assert(born && nv && nv.a[1] === TK.SAID.trace && LL.legendsOf(s).some((x) => x.g.some((r) => r[0] === nv.x && r[1] === nv.y)), 'la nouvelle dit le lieu du signe');
+  for (const t of s.w.nv.L.filter((x) => x.k === 'lgd')) { const l = TS.factLine(s, t, t.at); assert(l.length > 30 && !/undefined|NaN/.test(l), l); }
+  assert(!TK.lgdNeeds(s).length, 'nul dégât, nulle prime'); q.b = 3; q.n = 1; sg[2] = s.day * 24 - 2; TB.bornAt(s, 'lgd', sg[0], sg[1], { at: T.id, lv: 1, u: 'essai', a: [ki, TK.SAID.raid, -1] });
+  const nd = TK.lgdNeeds(s).find((d) => d.tg === q.i); assert(nd && nd.rw === 175 && nd.kind === 'stalk' && nd.x === sg[0] && !JSON.stringify(nd).includes(`${c[0]},${c[1]}`), 'prime au prix du sang, sans le gîte : ' + (nd && nd.rw));
+  const w = Array.from({ length: s.npcCount }, (_, i) => i).find((i) => s.ext[i] && s.ext[i].town === T.id && NL.npcRole(getNpc(s, i), s.ext[i]) === 'hunter' && Math.hypot(getNpc(s, i).gridX - T.x, getNpc(s, i).gridY - T.y) < T.r + 8) ?? spawn(s, { faction: 1, gridX: T.x, gridY: T.y }); s.ext[w] = { ...s.ext[w], role: 'hunter', town: T.id };
+  const ch = TK.lgdChoices(s, w); if (NL.npcRole(getNpc(s, w), s.ext[w]) === 'hunter') { assert(ch.length === 1 && ch[0].k === 'lgd:track', 'le chasseur vend sa piste'); const g0 = getNpc(s, p).copper, a = TK.lgdChoose(s, w, 'lgd:track'); assert(a.text && !/undefined/.test(a.text), a.text); if (LT.signState(s, q, sg) === 'warm') assert(q.z && q.z[2] === 2 && getNpc(s, p).copper < g0 && q.z[0] === sg[0], 'payé, la zone part du signe'); }
+  // la troupe
+  s.w.ex = { L: [], cd: {} }; assert(LH.callHunts(s) === 1 && !LH.callHunts(s), 'une troupe se lève, une seule'); const X0 = s.w.ex.L[0], P = [X0[0], ...X0.slice(10)]; assert(X0[1] === s.ext[q.i].grp && P.length >= 3 && P.every((i) => NL.npcRole(getNpc(s, i), s.ext[i]) !== 'guard') && X0[2] === sg[0], 'elle va au signe, le guet reste');
+  assert(/bête|Gris|Sangliers|Balafré|Ombre|Mère|Taureau/.test(EX.expChoices(s, P[0])[0].label) && !/undefined/.test(EX.expLine(s, P[0])), EX.expLine(s, P[0])); assert(EX.expeditionGoal(s, P[0], {}) === null, 'demain seulement'); EX.stepExpeditionDay(s);
+  const G = EX.expeditionGoal(s, P[0], {}); assert(G && G.S[0].k === 'go' && G.S[0].x === sg[0] && G.S.filter((x) => x.k === 'track').length === 3 && G.S.filter((x) => x.k === 'hunt').every((x) => x.j === q.i), 'aller, attendre, suivre, combattre');
+  setNpc(s, P[0], { gridX: sg[0], gridY: sg[1], level: 14 }); const m = {}; let r = 0; for (let k = 0; k < 40 && !r; k++) r = MV.runStep(s, P[0], m, { k: 'track', j: q.i }, s.day * 1440 + 600 + k); assert(r === 1 || r === -1, 'le signe se lit en quelques minutes'); if (r === 1 && LT.signState(s, q, sg) === 'warm') assert(m.hot === q.m, 'piste chaude');
+  assert(MW.preyOf(s, q.i).lgd && EX.inRaid(s, P[0]) > 2, 'ils sont venus pour elle'); assert(!LH.slip(s, q.i) && LH.slip(s, q.i, 1) && q.r === 1, 'elle file : on ne la revoit pas du jour');
+  const cu = P.map((i) => getNpc(s, i).copper), k0 = s.w.lgd.K.length; M.cause_acts.slay(s, q.i, 'lgd', -1, false); { const ev = s.events.splice(0); ev.find((e) => e.t === 'death').by = P[1]; EX.countKill(s, ev[ev.length - 1]); LL.lgdTap(s, ev); } assert(s.w.lgd.K.length === k0 + 1, 'abattue'); EX.stepExpedition(s);
+  assert(!s.w.ex.L.length && s.events.some((e) => e.t === 'expedition' && e.k === 'won') && P.some((i, k) => getNpc(s, i).copper > cu[k]), 'la prime se partage'); 
+});
+
+await test('Bête tuée : le sursaut du coup passe avant la chute, elle reste à terre au lieu de se relever', async () => {
+  const L = async (m) => await import(SRC + m + '.js'), A = await L('anim3d'), F = await L('fight_fx'), T = await import('./vendor/three.module.min.js');
+  const s = createWorldState(7), sc = new T.Group(), wolf = { faction: 3, bitFlags: 256 | FL.ALIVE, beastVar: 0, stage: 1 }, a = spawn(s, { ...wolf, gridX: 10, gridY: 10 }), d = spawn(s, { ...wolf, gridX: 11, gridY: 10 });
+  const mk = (i) => { const m = A.buildEntityMesh(getNpc(s, i, {}), { beast: true, kind: 'wolf' }); sc.add(m); return m; }, app = { state: s, ctx: { entityMeshes: new Map([[a + 1, mk(a)], [d + 1, mk(d)]]) } }, m = app.ctx.entityMeshes.get(d + 1);
+  const hit = { t: 'hit', a, d, dmg: 9, part: 0 }, log = [], late = F.fightLate, play = (n) => () => { log.push(n); A.playAction(m, n); }; F.feedFight(app, [hit, { t: 'death', idx: d, by: a }]);
+  assert(late(app, hit, play('hit')) && late.at(d, play('die')) && !log.length, 'le contact est attendu'); for (let k = 0; k < 20; k++) F.stepFight(app.ctx, s, 0.1); // une image lente : tout échoit ensemble
+  assert(log.join() === 'hit,die' && m.userData.anim === 'die', log.join() + ' : ' + m.userData.anim); for (let k = 0; k < 40; k++) m.userData.rig.update(0.05, m); assert(m.userData.rig.dead > 0.95, 'couchée : ' + m.userData.rig.dead);
+});
+await test('Légendes, à la longue : elles bougent encore passé un mois ; morte seule, le pays finit par le dire ; une tête, une prime ; un loup n\'est pas un chasseur ; domptée puis lâchée, une bête comme les autres', async () => {
+  const C = await import(SRC + 'sim_core.js'), LL = M.lgd_life, LT = M.lgd_trail, TK = M.lgd_talk, LH = M.lgd_hunt, LD = M.lgd_data, EX = M.expedition, CT = M.cause_tick || await import(SRC + 'cause_tick.js'), WQ = M.world_quests || await import(SRC + 'world_quests.js'), AD = M.asks_do || await import(SRC + 'asks_do.js'), AS = M.asks || await import(SRC + 'asks.js'), ME = M.memo || await import(SRC + 'memo.js'), TB = M.tid_born || await import(SRC + 'tid_born.js'), TS = M.tid_say || await import(SRC + 'tid_say.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); M.grid.getCell.sparse(s.grid, true); const p = s.playerIdx; setNpc(s, p, { gridX: 900, gridY: 900 });
+  const moves = {}, day = () => { s.day++; s.minute = 0; CT.stepCauses(s, 2); const ev = s.events.splice(0); LL.lgdTap(s, ev); for (const e of ev) if (e.t === 'lgd' && e.k === 'move') moves[e.sp] = s.day; return ev; };
+  while (s.day < 44) day(); const L = LL.legendsOf(s); assert(L.length >= 4 && L.filter((q) => (moves[q.k] | 0) >= 32).length >= L.length - 2 && moves.boar >= 32, 'elles changent encore de gîte après un mois (sauf celles qui n\'ont qu\'une fosse ou qu\'un rocher), sans être mangées sur le papier : ' + JSON.stringify(moves) + ' ' + L.map((q) => q.k));
+  // morte de faim, loin : le héros la cherche, le pays remarque son absence, puis la piste s'éteint d'elle-même
+  const q = L[0], den = LL.legendDen(s, q), Q = { kind: 'stalk', key: q.k, tg: q.i }; LT.openTrail(s, q, den[0] + 8, den[1], 1); LL.fallen(s, q, -1); assert(LT.stalkState(s, Q) === 0 && LT.trailsOf.all(s).some((x) => x.i === q.i && x.g), 'il la cherche, ses signes restent au sol');
+  const T = s.w.lgd.K.find((x) => x.i === q.i); let gone = null; const d0 = s.day; while (s.day < d0 + LD.LGD.hush) gone = day().find((e) => e.t === 'lgd' && e.k === 'gone') || gone; assert(gone && gone.sp === q.k && s.w.lgd.K.includes(T), 'on finit par remarquer qu\'on ne la voit plus');
+  s.events.length = 0; assert(TK.talkTap(s, [gone]) === 1, 'la nouvelle naît'); const nv = s.w.nv.L.find((t) => t.k === 'lgd' && t.a[1] === TK.SAID.gone); assert(/ne voit plus/.test(TS.factLine(s, nv, nv.at)) && TK.heardLgd(s, nv) && LT.stalkState(s, Q) === 2 && !LT.trailsOf(s).some((x) => x.i === q.i), 'il l\'apprend : la traque se ferme');
+  T.z = [0, 0, 0, d0, 1]; T.g = [[1, 1, d0 * 24, 0]]; delete T.kn; s.day = d0 + 2 * LD.LGD.hush; day(); assert(!T.z && !T.g && T.kn === 1 && LT.stalkState(s, Q) === 2, 'personne ne le lui dit : les signes s\'effacent, il comprend');
+  // tuée par un loup, sous les yeux du héros ; domptée : ni chasseur, ni jalon
+  const [a, b, c2] = LL.legendsOf(s), at = LL.legendDen(s, a), wolf = spawn(s, { faction: 0, gridX: at[0], gridY: at[1], bitFlags: FL.ALIVE | FL.BEAST }); setNpc(s, p, { gridX: at[0], gridY: at[1] }); setNpc(s, a.i, { gridX: at[0] + 2, gridY: at[1] }); s.events.length = 0;
+  LL.lgdTap(s, [{ t: 'death', idx: a.i, by: wolf, cause: 'wild' }]); assert(s.w.lgd.K[s.w.lgd.K.length - 1].by === -1 && !(s.milestones & 8) && s.events.some((e) => e.t === 'lgd' && e.k === 'lost') && !s.events.some((e) => e.k === 'slain'), 'un loup n\'est pas un chasseur');
+  LL.fallen(s, b, p, 'tame'); assert(!(s.milestones & 8) && /dompté/.test(LT.beastLines(s)[0].t), 'domptée : pas un prédateur abattu'); setNpc(s, p, { gridX: 900, gridY: 900 });
+  s.ext[b.i].tamed = 1; day(); assert(s.ext[b.i].lgd, 'à lui, elle garde son nom'); delete s.ext[b.i].tamed; day(); assert(!s.ext[b.i].lgd && s.ext[c2.i].lgd, 'rendue au pays, une bête comme les autres');
+  // la chasse suit la bête, pas son groupe ; une tête, une prime
+  const W = LL.legendsOf(s)[0], X0 = [0, s.ext[W.i].grp, 0, 0, s.day, 1, 0, W.i, EX.stepExpeditionCall.kind('lgd') << 1, 0]; s.ext[W.i].grp = 1e6; assert(!EX.stepExpedition.gone(s, X0) && EX.expeditionGoal.lgd(s, 0, X0), 'elle a rejoint une autre harde : la chasse continue');
+  const men = Array.from({ length: s.npcCount }, (_, i) => i).filter((i) => i !== p && s.ext[i] && s.ext[i].town === 0 && getNpc(s, i).bitFlags & FL.ALIVE).slice(0, 3); X0[0] = men[0]; X0.push(men[1], men[2]); W.b = 4; W.n = 0; const [m1] = men, purse = () => men.reduce((t, i) => t + getNpc(s, i).copper, 0);
+  const pay = (by, quests, near) => { s.quests = quests; s.w.lgd.K.push({ k: W.k, i: W.i, by, d: s.day, x: 0, y: 0, n: 0, b: 4, ...(near ? { h: 1 } : {}) }); const L0 = s.w.lgd.L.splice(0), u0 = purse(), won = EX.stepExpedition.won(s, X0); LH.huntEnd(s, X0, won ? 'won' : 'fled', men, 0); s.w.lgd.L.push(...L0); s.w.lgd.K.pop(); return [won, purse() - u0]; };
+  const all = pay(m1, [], 0), half = { kind: 'stalk', tg: W.i, reward: 160, done: false }, h1 = pay(m1, [half], 1), full = { kind: 'stalk', tg: W.i, reward: 160, done: false }; X0[8] |= 1; const h2 = pay(p, [full], 1), other = pay(-1, [], 0);
+  assert(all[0] && all[1] > 100 && h1[1] > 40 && h1[1] <= 80 && half.reward === 80, 'à la troupe, ou de moitié avec le héros qui a pris l\'avis : ' + all + ' ' + h1 + ' ' + half.reward); assert(h2[0] && h2[1] === 0 && full.reward === 160 && !other[0] && other[1] === 0, 'de sa main : à lui seul ; morte sans eux : à personne');
+  const nd = { id: 'lgd:2:x', giver: m1, kind: 'stalk', key: W.k, tg: W.i, n: 1, rw: 100, town: 0, pay: 'town' }; CT.stepCauses(s, 1); s.wt = s.wt || {}; const eco = s.w.eco; s.w.eco = eco || {}; const offer = () => { s.wt.nd = { d: s.day, list: [nd] }; return WQ.needOffer(s, m1); };
+  s.quests = []; assert(offer() && offer().tg === W.i, 'sa tête est mise à prix'); s.quests = [{ kind: 'stalk', tg: W.i, w: 'lgd:1:x', done: false }]; assert(offer() === null, 'un autre bourg paie aussi : pas deux avis pour la même tête'); if (!eco) delete s.w.eco; s.quests = [];
+  // promesse de venger : tuer la légende de l'espèce la tient
+  const ki = LD.LGD_KINDS.indexOf('wolf'); ME.remember(s, 'promise', p, m1, { x0: AS.PROM.avenge + 0, noWit: 1 }); assert(AS.openPromises(s, m1).length === 1, 'promis'); ME.remember(s, 'slay', p, -1, { x0: 40 + ki, w: 3 }); assert(!AS.openPromises(s, m1).length, 'le Vieux Gris est un loup : promesse tenue');
+  assert(/une goule/.test(TS.factLine(s, { k: 'death', a: [m1, 0, ME.SPECIES.indexOf('ghoul'), 0], at: 0, x: 0, y: 0, d: s.day }, 0)), 'tué par une goule, pas par un loup');
+});
+
 await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs, goules des morts ; chacun sa raison, sa proie, sa saison, sa quête', async () => {
   const C = await import(SRC + 'sim_core.js'), Z = M.causes, A = M.cause_acts, FA = M.fauna, FS = M.fauna_seed, FH = M.fauna_life, FF = M.fauna_fate, FG = M.fauna_ghoul, FN = M.fauna_need, BM = await import(SRC + 'beast_mood.js');
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
@@ -11203,7 +11359,8 @@ await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs,
   if (!pair) { const q = G('fox')[0], r0 = R[q.id], c = FS.settle(s, 'fox', { x: r0.p[0] + 4, y: r0.p[1] + 4, farm: r0.t[1] }, 2); pair = c && G('fox').find((g) => g.id === c.id); } // la taille d'un couple suit le hachage de sa lisière : sinon on en installe un
   assert(pair && pair.ad >= 2, 'un couple de renards : ' + G('fox').map((g) => g.ad + '/' + g.n));
   for (const i of pair.ids) setNpc(s, i, { hunger: 20 }); s.events.length = 0;
-  for (s.day = 2; s.day <= 5 && !s.events.some((e) => e.t === 'cause' && e.k === 'born' && e.g === pair.id); s.day++) FF.stepFaunaDay(s, Z.groupsOf(s, true), R);
+  const born = () => s.events.some((e) => e.t === 'cause' && e.k === 'born' && e.g === pair.id), YR = M.data_world.MATH_CAPS.DAYS_SUMMER + M.data_world.MATH_CAPS.DAYS_WINTER; // un jour sur deux au printemps, tiré par le numéro du groupe : trois printemps au plus
+  for (let y = 0; y < 3 && !born(); y++) for (s.day = y * YR + 2; s.day <= y * YR + 5 && !born(); s.day++) FF.stepFaunaDay(s, Z.groupsOf(s, true), R);
   const kits = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].grp === pair.id && s.ext[i].cub != null && getNpc(s, i).bitFlags & FL.ALIVE) kits.push(i);
   assert(kits.length >= 1 && kits.every((i) => s.ext[i].kind === 'fox' && !(getNpc(s, i).stage | 0)), 'des renardeaux au printemps : ' + kits.length);
   s.day = s.ext[kits[0]].cub + FA.GROW; FF.growFauna(s); assert(kits.every((i) => getNpc(s, i).stage === 1 && s.ext[i].cub === undefined), 'ils ont grandi');
@@ -11242,6 +11399,68 @@ await test('Faune des bois : une harde de chevreuils par canton de forêt, gibie
   s.minute = 20 * 60; assert(run(900).bats >= 1, 'les chauves-souris au crépuscule');
   assert(ctx.scene.children.filter((o) => o.name === 'small_wood').length === 4, 'quatre appels de dessin');
   assert(C.worldCheck(s) === '', C.worldCheck(s)); const sv = await M.save.saveLocalTlv(s); assert(sv.size < C.SIM.SAVE_MAX, 'sauvegarde ' + sv.size);
+});
+await test('Vie d\'ambiance par milieu : hérons, canards, mouettes, crabes, grenouilles et feux follets au bord de l\'eau ; perdrix, rapace, marmottes, chocards et corneilles à découvert ; lus dans le pays, jamais dans un bourg', async () => {
+  const Sm = M.small_life, L = M.biome.BIOME, THREE = await import('./vendor/three.module.min.js'), GW = await import(SRC + 'gfx_small_water.js'), GO = await import(SRC + 'gfx_small_open.js');
+  const mk = () => { const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); s.day = 8; s.weather = 0; s.minute = 600; return s; }, s = mk(), s2 = mk(), O = {}, sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  const all = (q, x, y) => ({ ...Sm.smallAt.water(q, x, y), ...Sm.smallAt.open(q, x, y) }), best = {}, put = (k, v, x, y) => { if (v > 0 && !s.blocked(x, y) && (s.cellAt ? s.cellAt(x, y) : M.grid.getCell(s.grid, x, y) & 15) !== 4 && !(best[k] && best[k][0] >= v)) best[k] = [v, x, y]; }, at = (f, x, y) => { let v = 0; for (const [a, b] of [[8, 0], [-8, 0], [0, 8], [0, -8], [6, 6], [-6, 6], [6, -6], [-6, -6]]) v += f(x + a, y + b); return v; };
+  // les densités : le pays, l'heure, la saison, la pluie, et rien d'autre
+  let dry = 0, low = 0, bog = 0, frogs = 0, peak = 0;
+  for (let y = -180; y <= 200; y += 10) for (let x = -180; x <= 200; x += 10) {
+    const b = M.biome.sampleBiome(s.seed, x, y, O).b, near = Sm.smallAt.shore(s, x, y); s.minute = 600; s.day = 8; const d = all(s, x, y);
+    if (y === 0) assert(JSON.stringify(d) === JSON.stringify(all(s2, x, y)), 'même graine, mêmes comptes'); assert(Object.values(d).every((v) => v >= 0 && v <= 1), 'de 0 à 1 : ' + JSON.stringify(d));
+    if (near > 5) { dry++; assert(d.heron + d.duck + d.gull + d.crab + d.frog === 0, `loin de l'eau (${x},${y}), ni héron ni canard`); }
+    if (b !== L.HIGHLAND && b !== L.ALPINE) { low++; assert(d.marmot === 0 && d.chough === 0, `ni marmotte ni chocard en bas (${x},${y})`); } else if (d.marmot > 0.3) { peak++; assert(O.e > 0.5, 'en hauteur'); s.day = 28; assert(Sm.smallAt.open(s, x, y).marmot === 0, 'la marmotte dort l\'hiver'); s.day = 8; s.minute = 1380; assert(Sm.smallAt.open(s, x, y).marmot === 0, 'et la nuit'); }
+    assert(d.frog === 0 && d.wisp === 0, 'ni grenouille ni feu follet à dix heures du matin'); s.minute = 1380; const n = all(s, x, y); assert(n.heron + n.gull + n.partridge + n.raptor + n.chough + n.crow === 0, 'la nuit, ceux du jour dorment'); if (n.frog > 0.3) frogs++;
+    if (n.wisp > 0) { bog++; assert(b === L.BOG || b === L.MARSH, 'le feu follet est de la tourbière et du marais'); s.weather = 2; assert(Sm.smallAt.water(s, x, y).wisp === 0, 'la pluie l\'éteint'); s.weather = 0; }
+    s.minute = 600; if (near <= 2) put('eau', b === L.SHORE ? at((i, j) => { const w = Sm.smallAt.water(s, i, j); return w.heron + w.duck + w.gull + w.crab; }, x, y) : 0, x, y);
+    if (b === L.HIGHLAND || b === L.ALPINE) put('haut', at((i, j) => { const w = Sm.smallAt.open(s, i, j); return w.marmot + w.chough; }, x, y), x, y); if (b === L.HEATH) put('lande', at((i, j) => Sm.smallAt.open(s, i, j).partridge, x, y), x, y);
+    if (b === L.BOG) { s.minute = 1380; put('tourbe', at((i, j) => { const w = Sm.smallAt.water(s, i, j); return w.wisp + w.frog; }, x, y), x, y); }
+  }
+  assert(dry > 300 && low > 300 && bog > 10 && frogs > 10 && peak > 5, 'chaque milieu est lu : ' + [dry, low, bog, frogs, peak]);
+  for (const t of M.settlement.SETTLEMENTS) if (t.r > 0) for (const m of [600, 1380]) { s.minute = m; assert(sum(all(s, t.x, t.y)) === 0, 'rien de sauvage au cœur de ' + t.name); }
+  // le rendu, sans navigateur : un héros dans chaque milieu ; colonnes de q : espèce, état, x, y, z
+  const C = 12, n0 = s.npcCount, w0 = JSON.stringify(s.w || 0), ready = (k, m) => { s.minute = m; s.day = 8; const ctx = { scene: new THREE.Scene(), tier: 1 }, p = { gridX: best[k][1], gridY: best[k][2] }, mx = {}; let calls = 0;
+    const run = (n) => { for (let i = 0; i < n; i++) { const r = { ...GW.stepWaterGfx(ctx, s, p, 0.1), ...GO.stepOpenGfx(ctx, s, p, 0.1) }; for (const j in r) mx[j] = Math.max(mx[j] | 0, r[j]); if (i > 5) calls = Math.max(calls, ctx.scene.children.filter((o) => o.visible).length); } return mx; };
+    return { ctx, p, mx, run, calls: () => calls, of: (G, sp, st) => { const L = []; for (let o = 0; o < G.q.length; o += C) if (sp.includes(G.q[o]) && (!st || G.q[o + 1] === st)) L.push(o); return L; } }; };
+  const e = ready('eau', 600), re = e.run(1200), Q = e.ctx.smallWater, gy = (q, o) => M.relief.heightAt(s.grid, q[o + 2] / 2, q[o + 4] / 2), rc = {};
+  assert(re.herons >= 1 && re.ducks >= 2 && re.gulls >= 1 && re.crabs >= 1 && !re.frogs && !re.wisps, 'sur la grève, de jour : ' + JSON.stringify(re));
+  for (const o of e.of(Q, [2, 3], 1)) { M.relief.reliefCell(s.grid, Math.round(Q.q[o + 2] / 2), Math.round(Q.q[o + 4] / 2), rc); assert(Math.abs(Q.q[o + 3] - rc.water) < 0.35, `le canard flotte au niveau de l'eau : ${Q.q[o + 3]} / ${rc.water}`); }
+  const hs = e.of(Q, [1], 1); assert(hs.every((o) => Math.abs(Q.q[o + 3] - gy(Q.q, o)) < 0.01 && Sm.smallAt.shore(s, Math.round(Q.q[o + 2] / 2), Math.round(Q.q[o + 4] / 2)) <= 1), 'le héron, les pieds sur la berge');
+  let ho = hs[0]; for (let i = 0; i < 40 && ho === undefined; i++) { e.run(50); ho = e.of(Q, [1], 1)[0]; } assert(ho !== undefined, 'un héron au repos'); e.p.gridX = Math.round(Q.q[ho + 2] / 2) + 2; e.p.gridY = Math.round(Q.q[ho + 4] / 2); e.run(8); assert(Q.q[ho + 1] === 2 && Q.q[ho + 3] > gy(Q.q, ho), 'le héros approche : il s\'envole');
+  const again = ready('eau', 600); assert(JSON.stringify(again.run(1200)) === JSON.stringify(re), 'même partie, même vie');
+  const u = ready('haut', 720), ru = u.run(900), U = u.ctx.smallOpen; assert(ru.marmots >= 1 && ru.choughs >= 3 && ru.raptors <= 1, 'sur les hauteurs : ' + JSON.stringify(ru));
+  const mo = u.of(U, [3], 1)[0]; assert(mo !== undefined && Math.abs(U.q[mo + 3] - gy(U.q, mo)) < 0.2, 'une marmotte sur son terrier'); u.p.gridX = Math.round(U.q[mo + 2] / 2) + 2; u.p.gridY = Math.round(U.q[mo + 4] / 2); u.run(8); assert(U.q[mo + 1] >= 5, 'elle plonge au terrier');
+  const la = ready('lande', 720), rl = la.run(900), P = la.ctx.smallOpen, po = la.of(P, [1], 1)[0]; assert(rl.partridges >= 3 && po !== undefined && rl.raptors <= 1, 'sur la lande : ' + JSON.stringify(rl)); const gang = la.of(P, [1], 1).length; la.p.gridX = Math.round(P.q[po + 2] / 2) + 1; la.p.gridY = Math.round(P.q[po + 4] / 2); la.run(6); assert(la.of(P, [1], 2).length === gang, 'toute la compagnie part ensemble');
+  const nu = ready('tourbe', 1380), rn = nu.run(1200), F = nu.ctx.smallWater.f; assert(rn.frogs >= 1 && rn.wisps >= 1 && !rn.herons && !rn.partridges, 'la nuit, dans la tourbière : ' + JSON.stringify(rn));
+  let wi = 0; while (!F[wi * 4 + 3]) wi++; F[wi * 4 + 3] = 60; nu.p.gridX = Math.round(F[wi * 4] / 2) - 2; nu.p.gridY = Math.round(F[wi * 4 + 1] / 2); nu.run(60); assert(Math.hypot(F[wi * 4] - nu.p.gridX * 2, F[wi * 4 + 1] - nu.p.gridY * 2) > 7, 'le feu follet recule devant l\'homme');
+  assert([e, u, la, nu].every((r) => r.calls() <= 2), 'deux appels de dessin au plus, à toute heure : ' + [e, u, la, nu].map((r) => r.calls())); assert(s.npcCount === n0 && JSON.stringify(s.w || 0) === w0 && !s.events.length, 'rien n\'entre dans le monde ni dans la sauvegarde');
+});
+await test('Vie d\'ambiance, ce qui se voit : rien ne surgit ni ne s\'efface dans la vue, nul noyé au bord de l\'eau, nul canard sur la glace, ni marmotte ni chocard sous la pluie, l\'étang n\'est pas la mer', async () => {
+  const Sm = M.small_life, L = M.biome.BIOME, G = M.grid.getCell, im = async (m) => M[m] || await import(SRC + m + '.js'), THREE = await import('./vendor/three.module.min.js'), [GW, GO, T, LA, CL, W] = await Promise.all(['gfx_small_water', 'gfx_small_open', 'gfx_terrain', 'land', 'climate', 'wild'].map(im));
+  const s = createWorldState(7), O = {}, rc = {}, best = {}, C = 12; M.collide.installCollide(s, G); s.day = 8; s.weather = 0; s.minute = 600;
+  const put = (k, v, x, y) => { if (v > 0 && !s.blocked(x, y) && (G(s.grid, x, y) & 15) !== 4 && !(best[k] && best[k][0] >= v)) best[k] = [v, x, y]; }; let bare = 0;
+  for (let y = -180; y <= 200; y += 8) for (let x = -180; x <= 200; x += 8) {
+    const b = M.biome.sampleBiome(s.seed, x, y, O).b, near = Sm.smallAt.shore(s, x, y), v = G(s.grid, x, y); s.minute = 600; const w = near === 1 ? Sm.smallAt.water(s, x, y) : null; if (w && b === L.SHORE) put('eau', w.gull + w.duck, x, y);
+    if (near <= 6) { let ice = 0; for (let j = -4; j <= 4; j += 2) for (let i = -4; i <= 4; i += 2) { const c = G(s.grid, x + i, y + j); if ((c & 15) === 4 && (c >> 17) & 7) ice++; } put('gel', ice, x, y); }
+    if (b === L.HEATH) put('lande', Sm.smallAt.open(s, x, y).partridge, x, y); if (b === L.ALPINE || b === L.HIGHLAND) put('haut', Sm.smallAt.open(s, x, y).chough, x, y); s.minute = 1380; if (near === 1) put('nuit', Sm.smallAt.water(s, x, y).frog, x, y);
+    if ((b === L.ALPINE || b === L.DEEPWOOD) && W.wildCell(s.grid, x, y, v) < 4) { bare++; assert(b === L.DEEPWOOD || Sm.smallAt.wood(s, x, y).moth === 0, `pas une fleur à l'alpage (${x},${y}), pas un papillon, quoi qu'il pousse six cases plus haut`); }
+  }
+  assert(bare > 50 && ['eau', 'gel', 'lande', 'haut', 'nuit'].every((k) => best[k]), 'chaque lieu trouvé : ' + Object.keys(best));
+  // une scène avec le vrai sol du rendu (le lit sous l'eau) ; first : chaque bête à sa première image, last : à sa dernière
+  const play = (k, n, each) => { const [, x, y] = best[k], p = { gridX: x, gridY: y }, ctx = { scene: new THREE.Scene(), tier: 1, state: s, hmap: new Float32Array(4096), gmap: new Float32Array(4096), wmap: new Float32Array(4096) }, was = {}; T.fillRelief(ctx, s.grid, x, y, 20); let c = 0;
+    for (let i = 0; i < n; i++) { GW.stepWaterGfx(ctx, s, p, 0.1); GO.stepOpenGfx(ctx, s, p, 0.1); for (const [K, q] of [['w', ctx.smallWater.q], ['o', ctx.smallOpen.q]]) for (let o = 0; o < q.length; o += C) { const id = K + o, a = was[id] || (was[id] = { sp: 0, d: 0 }), sp = q[o], d = Math.hypot(q[o + 2] - x * 2, q[o + 4] - y * 2); c += each(K + sp, q, o, d, a.sp !== sp && sp ? 1 : 0, K + a.sp, a.sp && !sp ? a.d : 99, i) | 0; a.sp = sp; a.d = d; } } return c; };
+  const small = { w5: 1, w6: 1 }; let seen = 0; // grenouille et crabe sortent de l'herbe et du sable, à leur taille
+  const calm = (sp, q, o, d, born, old, gone) => { if (born && !small[sp] && !(sp === 'o3' && q[o + 1] === 6)) { seen++; assert(d > 21, `${sp} surgit à ${d.toFixed(1)} m, état ${q[o + 1]}`); } assert(gone > 21 || small[old], `${old} s'efface à ${gone.toFixed(1)} m`); return 0; };
+  s.minute = 720; for (const k of ['eau', 'lande', 'haut']) play(k, 700, calm); assert(seen > 20, 'des bêtes sont venues : ' + seen);
+  s.minute = 1240; let cov = 0; play('lande', 700, (sp, q, o, d, born, old, gone, i) => { s.minute = 1240 + (i / 10 | 0); if (sp === 'o1' && i === 240) cov++; assert(old !== 'o1' || gone > 21, `la nuit tombe : la perdrix s'envole, elle ne s'efface pas (${gone.toFixed(1)} m)`); return 0; }); assert(cov >= 3, 'une compagnie au crépuscule : ' + cov);
+  const dip = (k, sps, m) => { s.minute = m; let c = 0; play(k, 700, (sp, q, o) => { if (!sps.includes(sp) || q[o + 1] !== 1) return 0; M.relief.reliefCell(s.grid, Math.round(q[o + 2] / 2), Math.round(q[o + 4] / 2), rc); if (rc.water !== rc.water) return 0; c++; assert(q[o + 3] >= rc.water - (sp === 'w4' ? 0.15 : 0.45), `${sp} sous l'eau : ${q[o + 3]} / ${rc.water}`); return 0; }); return c; };
+  assert(dip('eau', ['w2', 'w3', 'w4'], 600) > 100, 'des oiseaux sur l\'eau'); // la mouette flotte ; le canard suit avec un léger retard les marches d'un torrent
+  s.minute = 1380; const frogs = play('nuit', 700, (sp, q, o) => { if (sp !== 'w5' || q[o + 1] !== 1) return 0; M.relief.reliefCell(s.grid, Math.round(q[o + 2] / 2) + q[o + 8], Math.round(q[o + 4] / 2) + q[o + 9], rc); if (rc.water !== rc.water) return 0; assert(q[o + 3] >= rc.water - 0.12, `grenouille noyée : ${q[o + 3]} / ${rc.water}`); return 1; }); s.minute = 600;
+  const d0 = s.day, cl = CL.worldOf(s).cl, i0 = cl.ice; s.day = 24; let fl = 0; for (const ice of [CL.CLIMATE.thin, CL.CLIMATE.solid]) { cl.ice = 0; play('gel', 900, (sp, q, o, d, b, u, g, i) => { if (i === 500) cl.ice = ice; if ((sp !== 'w2' && sp !== 'w3') || q[o + 1] !== 1) return 0; fl++; const a = Math.round(q[o + 2] / 2), c = Math.round(q[o + 4] / 2); assert(i <= 501 || !CL.iceAt(s, a, c, G(s.grid, a, c)), 'un canard posé sur la glace'); return 0; }); } cl.ice = i0; s.day = d0; assert(fl > 100, 'des canards avant le gel : ' + fl);
+  s.weather = 2; const [, hx, hy] = best.haut, r = Sm.smallAt.open(s, hx, hy); assert(r.marmot === 0 && r.chough === 0 && play('haut', 300, (sp, q, o) => (sp === 'o5' || (sp === 'o3' && q[o + 1] !== 6) ? 1 : 0)) === 0, 'sous la pluie, hauteurs désertes'); s.weather = 0;
+  let pond = 0, sea = 0; s.minute = 1380; for (let y = -460; y <= 460; y += 6) for (let x = -460; x <= 460; x += 6) { if (Math.hypot(x, y) < 380 || M.biome.sampleBiome(s.seed, x, y, O).z < 5 || Sm.smallAt.shore(s, x, y) !== 1) continue; const f = Sm.smallAt.water(s, x, y).frog; if (LA.zoneRaw(s.seed, x, y) > LA.COAST - 0.2) { sea++; assert(f === 0, 'pas de grenouille en mer'); } else if (f > 0) pond++; }
+  assert(pond > 5 && sea > 20, `les étangs de la région 5 ont leurs grenouilles : ${pond}, grèves de mer ${sea}`); assert(frogs > 20, 'des grenouilles au bord : ' + frogs);
 });
 // <<< tests faune
 // >>> tests puits et marchés
@@ -13575,11 +13794,118 @@ await test('Faune dense, toute au registre : chaque bête et chaque brigand a so
       if (!(n.bitFlags & (FL.BEAST | FL.HOSTILE)) || e.tamed || e.site !== undefined || (n.bitFlags & FL.BEAST && /^(pig|goat|sheep|horse|cow|chicken)$/.test(e.kind || ''))) continue;
       const c = M.causes.causeOf(s, i); if (e.grp === undefined) continue; wild++;
       assert(R[e.grp] && c && c.line.length > 20, 'sans raison d\'être : ' + i + ' ' + (e.kind || n.beastVar)); assert(e.mobRole === undefined && e.lair === undefined, 'plus de repaire hors du registre');
-      if (n.bitFlags & FL.BEAST) { if (/^(stag|roe|chamois|boar)$/.test(e.kind || ['wolf', 'boar', 'bear', 'stag'][n.beastVar & 3])) prey++; else hunt++; }
+      if (n.bitFlags & FL.BEAST) { const k = e.kind || ['wolf', 'boar', 'bear', 'stag'][n.beastVar & 3], f = M.fauna.FAUNA[k]; if (f ? !f.pred : /^(stag|boar)$/.test(k)) prey++; else hunt++; } // proie : toute espèce dont la fiche ne dit pas chasseur
     }
     assert(wild >= 200 && prey > hunt * 2, `graine ${sd} : ${wild} au registre, ${prey} proies pour ${hunt} chasseurs`);
     assert(C.worldCheck(s) === '', C.worldCheck(s)); setNpc(s, 5, { entityId: 4242 }); assert(/numéro/.test(C.worldCheck(s)), 'worldCheck voit un être mal numéroté');
   }
+});
+await test('Bestiaire : une espèce = une fiche ; modèle, corps, allure, voix, pas, trace, poids, gué, humeur, parole ; semée avec sa raison d\'être, au combat, gardée par la sauvegarde', async () => {
+  const L = async (m) => M[m] || await import(SRC + m + '.js'), Z = M.causes, X = {};
+  for (const m of ['sim_core', 'fauna', 'asset_manifest', 'body_data', 'body_col', 'beast_gait', 'audio_fx', 'audio_life', 'tracks', 'heft', 'elem_water', 'beast_mood', 'relations', 'threat', 'combat', 'herd', 'memo', 'memo_say', 'lore', 'mind_will', 'explore', 'pet_life', 'taming']) X[m] = await L(m);
+  const FA = X.fauna, K = FA.FAUNA_KINDS, G = X.explore.updateFieldGuide, names = new Set(), lores = new Set(), step0 = X.audio_life.footstepOf({ beast: 1, kind: '?' });
+  assert(K.length >= 11 && K.length <= 15 && String(K.slice(0, 11)) === 'fox,lynx,chamois,roe,ghoul,aurochs,tarpan,elk,rat,basilisk,troll', 'l\'ordre des fiches est sauvegardé (bestiaire, souvenirs, savoirs) : une espèce neuve va à la fin');
+  for (const k of K) { // rien qu'une fiche : chaque table du jeu la connaît
+    const F0 = FA.FAUNA[k], fr = F0.fr.toLowerCase(), ok = (c, w) => assert(c, `${k} : ${w}`); names.add(fr); lores.add(F0.lore);
+    const b = await bin(`models/beast_${k}.glb`); ok(X.asset_manifest.ASSET_MANIFEST['beast_' + k] && b.length > 5000 && String.fromCharCode(...b.slice(0, 4)) === 'glTF', 'un modèle, au manifeste et sur le disque');
+    const B = X.body_data.BODY_DATA[k], st = X.body_col.bodyRadius.stageK; ok(B && B.r > 0.05 && B.r < 1.5 && B.h > 0.1, 'une emprise mesurée'); ok(X.body_col.BODY_COL.growers[k] && st(k, 0) < st(k, 1), 'un petit grandit');
+    ok(X.beast_gait.SPECIES[k], 'une allure'); ok(X.audio_life.footstepOf({ beast: 1, kind: k }) !== step0, 'un pas à elle'); ok(X.tracks.TRACK_FR[k] === fr, 'une trace à son nom');
+    const n = { bitFlags: FL.BEAST | FL.ALIVE, beastVar: F0.v, stage: 1 }, e = { kind: k }; ok(X.herd.beastKind(n, e) === k && X.heft.bodyKg(n, e) === F0.kg[1] && X.heft.bodyKg(n, { kind: k, cub: 0 }) < F0.kg[1], 'son poids, celui du petit');
+    ok(FA.faunaName(k) === F0.fr && /^(l'|le |la )/.test(FA.faunaName.le(k)) && /^une? /.test(FA.faunaName.un(k)) && F0.frs, 'un nom'); ok(F0.lore.length > 40 && F0.lore.length < 160 && /^[a-z].*\. .*\.$/.test(F0.lore), 'une ligne de savoir (deux phrases)');
+    ok(X.beast_mood.isPredator(n, e) === !!F0.pred && ((F0.v & 3) !== 3 || F0.flee), 'chasseur ou gibier selon la fiche'); ok(FA.venomOf(e) > 0 === ['rat', 'basilisk'].includes(k), 'venin'); ok(FA.faunaTraits(e) === F0.tr && F0.tr.dmg[1] > 0, 'des crocs');
+    ok(X.memo.SPECIES.indexOf(k) >= 7 && X.memo_say.BEAST_FR[X.memo.SPECIES.indexOf(k)][1].includes(F0.frs) && X.lore.LKEY[k] >= 0 && X.lore.LORE[X.lore.LKEY[k]][1].includes(F0.lore.slice(0, 20)), 'on se souvient d\'elle et on en parle');
+    ok(!X.taming.TAME[k] || X.pet_life.DIET[k], 'apprivoisée, on sait la nourrir'); ok(G.lists.fauna[K.indexOf(k)] === k && G.fr('fauna', k) === F0.fr && G.lore('fauna', k) === F0.lore, 'une page au Livre');
+  }
+  assert(names.size === K.length && lores.size === K.length && FA.faunaName.un('ghoul') === 'une goule' && FA.faunaName.le('elk') === 'l\'élan' && FA.faunaName.le('tarpan') === 'le tarpan', 'chacune son nom et sa ligne');
+  assert(String(X.memo.SPECIES.slice(0, 7)) === 'wolf,boar,bear,stag,wyrm,bandit,' && String(X.lore.LORE.slice(0, 5).map((l) => l[0])) === 'wolf,boar,bear,stag,wyrm', 'les rangs déjà sauvegardés n\'ont pas bougé'); assert(X.lore.LORE.length <= 31, 'savoirs : un bit chacun dans un entier');
+  const count = {};
+  for (const sd of [7, 23]) {
+    const s = createWorldState(sd); M.collide.installCollide(s, M.grid.getCell); X.sim_core.populateWorld(s, { name: 'Veilleur' }); X.sim_core.installSim(s);
+    const p = s.playerIdx, R = s.w.cz.g, by = {}; for (const g of Z.groupsOf(s, true).G.values()) if (g.n && R[g.id] && FA.FAUNA[g.sp]) (by[g.sp] = by[g.sp] || []).push(g);
+    for (const k of K) { // chaque espèce est au pays, à sa place, et sa fiche dit pourquoi
+      const l = by[k] || []; count[k] = (count[k] || '') + ' ' + l.length; assert(l.length, `graine ${sd} : aucun groupe de ${k}`);
+      for (const g of l) for (const i of g.ids) { const c = Z.causeOf(s, i); assert(s.ext[i].kind === k && c && c.line.length > 20 && !/undefined|NaN|\[object/.test(c.line), `graine ${sd}, ${k} : ${c && c.line}`); }
+      const i = l[0].ids[0], u = getNpc(s, i, {}); assert(X.audio_fx.voiceKey(s, i, 'idle') && X.elem_water.wadeLimit(s, i) === FA.FAUNA[k].kg[2], k + ' : une voix, un gué à sa taille');
+      const w = X.mind_will.preyOf(s, i); assert(w.dmg === FA.FAUNA[k].tr.dmg[u.stage & 3], k + ' : l\'habitant juge ses crocs à leur vraie force (' + w.dmg + ')');
+    }
+    // les chasseurs à fiche entrent vraiment en combat, chez eux, de nuit, à portée
+    s.minute = 23 * 60; setNpc(s, p, { hp: 100, maxHp: 100 });
+    for (const k of K) if (FA.FAUNA[k].pred && !FA.FAUNA[k].flee) {
+      const g = by[k].slice().sort((a, b) => b.n - a.n)[0], a = g.ids.find((i) => getNpc(s, i).stage >= 1), q = getNpc(s, a, {}), free = (d) => { for (let y = -d; y <= d; y++) for (let x = -d; x <= d; x++) if (Math.max(Math.abs(x), Math.abs(y)) === d && !s.blocked(q.gridX + x, q.gridY + y)) return [q.gridX + x, q.gridY + y]; return null; };
+      const c = free(2) || free(1) || free(3); assert(c, k + ' : une case libre près d\'elle'); setNpc(s, p, { gridX: c[0], gridY: c[1] });
+      for (const i of g.ids) if (i !== a) setNpc(s, i, { gridX: q.gridX, gridY: q.gridY }); for (const i of g.ids) setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~(FL.ASLEEP | FL.FLEE) });
+      const t = X.beast_mood.beastTemper(s, a, getNpc(s, a, {})), J = X.relations.joins(s, a); assert(t === 2 && J === 1 && X.threat.isThreat(getNpc(s, a, {}), s, a), `graine ${sd}, ${k} : elle attaque (${t}, ${J})`);
+      const cb = X.combat.enterCombat(s, p); assert(cb.slots.includes(a) && cb.slots.includes(p), k + ' : dans la bulle de combat'); s.combat = null; for (let i = 0; i < s.npcCount; i++) { const f = getNpc(s, i).bitFlags; if (f & (FL.COMBAT | FL.FLEE)) setNpc(s, i, { bitFlags: f & ~(FL.COMBAT | FL.FLEE) }); } s.events.length = 0;
+      setNpc(s, p, { gridX: 900, gridY: 900 });
+    }
+    // la sauvegarde garde la bête, son groupe, sa tanière
+    s.guide.fauna = (1 << K.length) - 1 - 2; const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes); let n = 0;
+    for (const k of K) for (const g of by[k]) for (const i of g.ids) { const e = s.ext[i], o = b.ext[i]; n++; assert(o.kind === k && o.grp === e.grp && o.lead === e.lead && String(o.den) === String(e.den) && String(o.home) === String(e.home), `${k} ${i} : ${JSON.stringify([e.grp, e.lead, e.den, o.grp, o.lead, o.den])}`); }
+    assert(n > 40 && b.guide.fauna === s.guide.fauna && sv.size < 90000, `${n} bêtes à fiche rendues telles quelles, le bestiaire aussi (${sv.size} octets)`);
+  }
+});
+await test('Bestiaire du Livre : observer qui fuit ou se méfie, combattre qui menace ; page en français, « ??? » pour le reste, partie d\'avant relue', async () => {
+  const L = async (m) => M[m] || await import(SRC + m + '.js'), FA = await L('fauna'), G = (await L('explore')).updateFieldGuide, IB = await L('interact_beast'), CB = await L('combat'), C = await L('sim_core'), K = FA.FAUNA_KINDS;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); const p = s.playerIdx, by = {};
+  assert(s.taps.includes(G.feed) && s.guide.beast === 0 && s.guide.fauna === 0, 'livre vierge, écoute posée'); s.ext[p].inv = {}; s.minute = 12 * 60;
+  for (const g of M.causes.groupsOf(s, true).G.values()) if (FA.FAUNA[g.sp] && !by[g.sp]) by[g.sp] = g;
+  const alone = (k) => { // la première adulte de son espèce, seule avec le héros à quatre pas (à trois, l'aurochs charge)
+    const g = by[k], a = g.ids.find((i) => getNpc(s, i).stage >= 1), q = getNpc(s, a, {}); for (let i = 0; i < s.npcCount; i++) if (i !== p && i !== a) { const n = getNpc(s, i); if (Math.abs(n.gridX - q.gridX) < 14 && Math.abs(n.gridY - q.gridY) < 14) setNpc(s, i, { gridX: 900, gridY: 900 }); }
+    let c = null; for (const d of [4, 3, 2, 1]) for (let y = -d; y <= d && !c; y++) for (let x = -d; x <= d && !c; x++) if (Math.max(Math.abs(x), Math.abs(y)) === d && !s.blocked(q.gridX + x, q.gridY + y)) c = [q.gridX + x, q.gridY + y];
+    assert(c, k + ' : une case libre'); setNpc(s, p, { gridX: c[0], gridY: c[1], hp: 100, maxHp: 100 }); setNpc(s, a, { bitFlags: getNpc(s, a).bitFlags & ~(FL.ASLEEP | FL.FLEE) }); return a;
+  };
+  const mine = () => IB.findBeastAction(s, getNpc(s, p, {})), shy = [];
+  for (const k of K) if (FA.faunaOf.shy({ kind: k })) {
+    const a = alone(k), it = mine(); shy.push(k); assert(it && it.idx === a && it.sub === 'observe' && it.label === 'Observer ' + FA.faunaName.le(k), `${k} : ${JSON.stringify(it)}`);
+    const r = IB.useBeast(s, p, it, 'observe'); assert(r.ok && r.text.startsWith(`${FA.FAUNA[k].fr} : ${FA.FAUNA[k].lore} (Bestiaire)`) && G.has(s, 'fauna', k), r.text); const z = mine(); assert(!z || z.sub !== 'observe', k + ' : déjà au Livre');
+  }
+  assert(shy.join() === 'fox,chamois,roe,aurochs,tarpan,elk,rat', 'on observe : ' + shy);
+  // qui menace ne se contemple pas : un vrai coup échangé le fait connaître, une seule annonce
+  s.minute = 23 * 60;
+  for (const k of ['lynx', 'ghoul', 'basilisk', 'troll']) {
+    const a = alone(k), it = mine(); assert(!it || it.sub !== 'observe', k + ' : à observer ?'); M.state.drainSimEvents(s); assert(!G.has(s, 'fauna', k), k + ' : pas encore');
+    const q = getNpc(s, a, {}); let c = null; for (let y = -1; y <= 1 && !c; y++) for (let x = -1; x <= 1 && !c; x++) if ((x || y) && !s.blocked(q.gridX + x, q.gridY + y)) c = [q.gridX + x, q.gridY + y]; assert(c, k + ' : au contact'); setNpc(s, p, { gridX: c[0], gridY: c[1] }); setNpc(s, a, { hp: 9000, maxHp: 9000 });
+    const cb = CB.enterCombat(s, p), sl = cb.slots.indexOf(p); assert(cb.slots.includes(a), k + ' : au combat'); let r = null; for (let t = 0; t < 40 && !(r && r.hit); t++) { cb.turn = sl; cb.ap[sl] = 10; r = CB.execAction(s, p, { kind: 'attack', targetIdx: a, part: 0 }); } assert(r && r.hit, k + ' : touchée ' + JSON.stringify(r)); s.combat = null; for (const i of [p, a]) setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.COMBAT });
+    M.state.drainSimEvents(s); assert(G.has(s, 'fauna', k), k + ' : au Livre'); const ev = M.state.drainSimEvents(s).filter((e) => e.t === 'bestiary'); assert(ev.length === 1 && ev[0].key === k, k + ' : annoncée une fois'); s.events.push({ t: 'death', idx: a, by: p, tick: s.tick }); M.state.drainSimEvents(s); assert(!M.state.drainSimEvents(s).some((e) => e.t === 'bestiary'), k + ' : pas deux fois');
+  }
+  assert(s.guide.fauna === (1 << K.length) - 1, 'toutes'); const bn = (await L('progress_fx')).progressText(s, { t: 'bestiary', kind: 'fauna', key: 'troll' }); assert(bn.title === 'Bestiaire · Troll' && bn.text === 'Dort le jour sous les rochers des hauteurs et chasse la nuit.', 'annonce : ' + JSON.stringify(bn));
+  // les bêtes d'avant y entrent aussi au combat ; un combat entre bêtes n'apprend rien au héros ; la bête du bétail n'a pas de page
+  const wolf = spawn(s, { faction: 3, bitFlags: 256 | FL.ALIVE, beastVar: 0, stage: 1, gridX: 900, gridY: 900 }), cow = spawn(s, { faction: 3, bitFlags: 256 | FL.ALIVE, beastVar: 3, stage: 1, gridX: 900, gridY: 900 }); s.ext[cow] = { kind: 'cow' };
+  s.events.push({ t: 'scuffle', a: wolf, d: cow, dmg: 4, tick: s.tick }); M.state.drainSimEvents(s); assert(s.guide.beast === 0 && G.of(s, cow) === null && G.of(s, p) === null, 'vu de loin : rien'); s.events.push({ t: 'hit', a: wolf, d: p, dmg: 4, tick: s.tick }); M.state.drainSimEvents(s); assert(G.has(s, 'beast', 'wolf'), 'le loup qui mord, on le connaît');
+  // la page : pastilles des deux listes, en français, une ligne par bête connue, « ??? » pour le reste
+  const doc = globalThis.document, mk = () => { const e = { kids: [], className: '', textContent: '', appendChild(c) { e.kids.push(c); return c; }, replaceChildren() { e.kids.length = 0; } }; return e; }, flat = (e) => [e, ...[...(e.kids || e.children)].flatMap(flat)];
+  s.guide.fauna = 1 << K.indexOf('troll'); let all; try { if (!doc) globalThis.document = { createElement: mk }; const el = globalThis.document.createElement('div'); (await L('ui_views')).renderFieldGuide(el, s); all = flat(el); } finally { if (!doc) delete globalThis.document; } // dans le navigateur, la vraie page
+  const chips = all.filter((e) => /^chip/.test(e.className)), on = chips.filter((e) => e.className === 'chip on').map((e) => e.textContent), P = all.filter((e) => /^Troll : dort le jour/.test(e.textContent));
+  assert(chips.length === G.lists.herb.length + G.lists.beast.length + K.length && on.includes('Troll') && on.includes('Loup') && chips.filter((e) => e.textContent === '???').length === chips.length - on.length && P.length === 1, 'page : ' + on.join(', ')); assert(!all.some((e) => /undefined|null|_/.test(e.textContent)) && G.lists.beast.every((k) => /^[A-ZÉ]/.test(G.fr('beast', k)) && G.lore('beast', k).length > 30), 'que du français');
+  // aller-retour ; une partie d'avant (octets 36 à 39 à zéro) garde ses quatre bêtes et rouvre des pages vides
+  s.guide.beast = 9; s.guide.fauna = 0x7ff; s.guide.herb = 5; const b = await M.save.loadLocalTlv((await M.save.saveLocalTlv(s)).bytes); assert(b.guide.beast === 9 && b.guide.fauna === 0x7ff && b.guide.herb === 5, 'gardé');
+  s.guide.fauna = undefined; const o = await M.save.loadLocalTlv((await M.save.saveLocalTlv(s)).bytes); assert(o.guide.fauna === 0 && o.guide.beast === 9 && G(o, 'fauna', 'elk').isNew && o.guide.fauna === 128, 'partie d\'avant');
+});
+await test('Bestiaire en balade : une espèce sans niche libre se serre au lieu de manquer, les compagnons la nomment, la bête dressée la piste, on l\'observe sans perdre l\'attaque ni le cri', async () => {
+  const L = async (m) => M[m] || await import(SRC + m + '.js'), FA = await L('fauna'), ME = await L('mate_eye'), IB = await L('interact_beast'), TA = await L('taming'), PL = await L('pet_lines'), LO = await L('lore'), C = await L('sim_core'), NL = await L('npc_look'), K = FA.FAUNA_KINDS;
+  const s = createWorldState(6); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); const p = s.playerIdx, by = {}, R = s.w.cz.g;
+  // aucune ruine au cœur dégagé, tous les trous fermés par les cantons du chevreuil : la goule et le rat viennent quand même, sans s'asseoir sur un autre gîte
+  const dens = [...M.causes.groupsOf(s, true).G.values()].filter((g) => g.n && R[g.id]); for (const g of dens) if (FA.FAUNA[g.sp]) (by[g.sp] = by[g.sp] || []).push(g);
+  const none = K.filter((k) => !by[k]); assert(by.ghoul && by.rat && by.troll && none.length <= 1, 'absentes du pays : ' + none); for (const k of ['ghoul', 'rat']) for (const g of by[k]) assert(dens.every((q) => q === g || Math.hypot(q.x - g.x, q.y - g.y) >= 5), k + ' : gîte partagé');
+  // qui bat la campagne sait où gîte le troll, et le marque
+  const T = by.troll[0], hu = [...Array(s.npcCount).keys()].find((i) => i !== p && getNpc(s, i).bitFlags & FL.ALIVE && NL.npcRole(getNpc(s, i, {}), s.ext[i]) === 'hunter'); assert(hu >= 0, 'un chasseur'); setNpc(s, hu, { gridX: T.x, gridY: T.y });
+  const told = []; for (let c, k = 0; k < 12 && (c = LO.denFor(s, hu)); k++) { told.push(c.sp); s.pins.length = 0; LO.tellDen(s, c); if (c.sp === 'troll') { assert(/^Tanière : trolls/.test(s.pins[0].label), JSON.stringify(s.pins)); break; } s.w.cz.g[c.id].k = 'camp'; }
+  assert(told.includes('troll'), 'le chasseur parle du troll : ' + told);
+  // un compagnon nomme ce qui rôde (une vraie bête : BEAST seul, jamais HOSTILE) et montre le gibier ; jamais le bétail
+  const w = createWorldState(77), X = 900, Y = 900; w.minute = 600; const h = spawn(w, { gridX: X, gridY: Y, bitFlags: FL.PLAYER, hp: 80, maxHp: 80 }); w.playerIdx = h; w.ext[h] = { inv: {}, gear: { weapon: 'fists' }, spells: {}, perks: [], traits: [] }; w.blocked = () => false;
+  const m = spawn(w, { gridX: X + 1, gridY: Y, faction: 0, hp: 80, maxHp: 80, loyalty: 150 }); w.ext[m] = { inv: {}, gear: { weapon: 'fists' }, follow: 1 };
+  const said = (npc, ext) => { const i = spawn(w, { ...npc, bitFlags: npc.bitFlags | FL.ALIVE, gridX: X + 8, gridY: Y }); w.ext[i] = ext; w.day++; w.events.length = 0; ME.stepMateEye(w, 1); w.minute++; ME.stepMateEye(w, 1); const l = w.events.filter((e) => e.t === 'mate_eye' && e.o === i); setNpc(w, i, { hp: 0, bitFlags: FL.DEAD, gridX: 0, gridY: 0 }); return l.map((e) => e.k + ' ' + e.text); };
+  for (const k of K) { const l = said(FA.faunaNpc(k), { kind: k }), F0 = FA.FAUNA[k]; assert(l.length === 1 && l[0].startsWith(F0.pred || F0.cry ? 'beast ' : 'game ') && l[0].toLowerCase().includes(FA.faunaName.un(k)) && !/%/.test(l[0]) && (!(F0.pred || F0.cry) || l[0].includes(F0.lore.split('. ')[0])), k + ' : ' + JSON.stringify(l)); }
+  const wild = (v) => ({ faction: 3, bitFlags: FL.BEAST, beastVar: v, stage: 1, hp: 80, maxHp: 80 }); assert(/^beast .*loup.*meute/.test(said(wild(0), {})[0]) && /^beast .*wyrm/.test(said(wild(2), { boss: 1 })[0]) && /^game .*cerf/.test(said(wild(3), {})[0]), 'loup, wyrm, cerf'); assert(!said(wild(3), { kind: 'sheep' }).length && !said(wild(0), { tamed: 1 }).length && !said(wild(0), { mst: m }).length, 'ni mouton, ni bête à quelqu\'un');
+  // à trois pas d'une bête neuve : l'observer, l'attaquer ou la chasser ; plus loin, l'observer ; le gibier qui fuit : l'observer
+  const menu = (k, d) => { const i = spawn(w, { ...FA.faunaNpc(k), bitFlags: FL.BEAST | FL.ALIVE, gridX: X, gridY: Y + d }); w.ext[i] = { kind: k, grp: 9000 + i }; const it = IB.findBeastAction(w, getNpc(w, h, {})), r = it && it.idx === i ? it.sub + ':' + it.menu.map((o) => o.k) : ''; if (d === 3 && k === 'elk') { const a = IB.useBeast(w, h, it, 'shoo'); assert(a.ok && !w.guide.fauna, 'chassée d\'un cri : ' + a.text); } setNpc(w, i, { hp: 0, bitFlags: FL.DEAD, gridX: 0, gridY: 0 }); return r; };
+  assert(menu('elk', 3) === 'observe:observe,attack,shoo' && menu('fox', 3) === 'observe:observe,attack,shoo' && menu('elk', 4) === 'observe:observe' && menu('roe', 3) === 'observe:observe', 'menus : ' + [menu('elk', 3), menu('fox', 3), menu('elk', 4), menu('roe', 3)]);
+  // la bête dressée flaire un chevreuil et entend un troll ; le chevreuil apprivoisé a les gestes du cerf, pas ceux du loup
+  const pet = spawn(w, { ...wild(0), bitFlags: FL.BEAST | FL.ALIVE, gridX: X, gridY: Y + 1 }); w.ext[pet] = { tamed: 2, follow: 1, kind: 'fox', bond: 40 }; const sheep = spawn(w, { ...wild(3), bitFlags: FL.BEAST | FL.ALIVE, gridX: X + 5, gridY: Y }); w.ext[sheep] = { kind: 'sheep' };
+  assert(/rien à pister/.test(TA.doTrick(w, h, pet).text), 'un mouton n\'est pas du gibier'); const ro = spawn(w, { ...FA.faunaNpc('roe'), bitFlags: FL.BEAST | FL.ALIVE, gridX: X + 9, gridY: Y }); w.ext[ro] = { kind: 'roe' }; const tr = TA.doTrick(w, h, pet); assert(tr.x === X + 9 && /du gibier/.test(tr.text), tr.text);
+  w.ext[pet].kind = 'roe'; assert(/Rien ne rôde/.test(TA.doTrick(w, h, pet).text), 'un autre chevreuil ne l\'inquiète pas'); setNpc(w, ro, { ...FA.faunaNpc('troll'), bitFlags: FL.BEAST | FL.ALIVE }); w.ext[ro].kind = 'troll'; assert(/quelque chose rôde/.test(TA.doTrick(w, h, pet).text), 'le troll, si');
+  for (const k of ['hunger', 'remind', 'pet', 'play', 'fear']) assert(PL.petAsk('roe', k, 'Brume') && PL.petAsk('roe', k, 'Brume') === PL.petAsk('stag', k, 'Brume'), 'chevreuil, ' + k);
+  for (const k of Object.keys(TA.TAME)) assert(k === 'wolf' || PL.petAsk(k, 'hunger', 'Brume') !== PL.petAsk('wolf', 'hunger', 'Brume'), 'une bête domptée ne parle pas comme un loup : ' + k);
 });
 await test('Partie v22.3 à v22.5 : bêtes hors registre adoptées ou reparties, parcelles et pans de mur semés retirés, ceux du héros gardés', async () => {
   const C = await import(SRC + 'sim_core.js'), WA = M.wild_adopt, BW = M.build_world, FC = M.farm_crop, G = M.grid;

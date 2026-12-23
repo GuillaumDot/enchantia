@@ -7,7 +7,7 @@ import { getNpc } from './state.js';
 import { previewAction, execAction } from './combat.js'; import { walkToward, guardFirst } from './combat_ai.js';
 import { squadPlan } from './squad.js'; import { armOf } from './combat_body.js';
 import { occupied } from './npc_path.js';
-import { isPrey } from './beast_mood.js'; import { tameKind, faunaOf } from './fauna.js';
+import { isPrey } from './beast_mood.js'; import { tameKind, faunaOf } from './fauna.js'; import { lgdSheet } from './lgd_data.js';
 import { foes, inParty, sideOf, stillFighting, REL, SIDE } from './relations.js'; import { careOf, regroup } from './mate_fight.js';
 import { RESTRAIN, restraintOf } from './restraint.js'; import { armUp } from './afflict.js'; import { comboAct } from './combo_ai.js';
 
@@ -39,7 +39,7 @@ export function fightPlan(s, idx) {
   const low = n.hp / Math.max(1, n.maxHp), t0 = low >= RESTRAIN.serious ? nearestFoe(s, idx, n) : -1, R = t0 >= 0 ? restraintOf(s, idx, t0) : null; // le plus fort retient ses coups (restraint.js)
   if (R) return R.k === 'leave' ? { target: -1, run: FIGHT.limp, n: 0 } : { target: t0, stance: R.k, n: 0 };
   if (n.bitFlags & FL.BEAST) {
-    if (e.boss || e.tamed) return null;
+    if (e.boss || e.tamed || (e.lgd && lgdSheet(n, e).war)) return null; // la légende qui fait face ne rompt jamais
     if (tameKind(e) || isPrey(n, e) || (faunaOf(e) && faunaOf(e).flee)) return { target: -1, run: low < 0.6 ? FIGHT.limp : FIGHT.run, n: 0 }; // gibier, bétail, renard : la fuite (le lynx et la goule se battent)
     if (e.grp === undefined || (n.beastVar & 3) === 2) return null; // bête « à l'ancienne », ours : jusqu'au bout
     if (low < REL.hurt) return rout(s, idx, e, FIGHT.limp);

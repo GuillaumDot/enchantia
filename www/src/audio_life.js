@@ -13,6 +13,7 @@ import { voiceIdOf } from './voice_id.js';
 import { seasonPhase } from './climate.js';
 import { playSynth } from './audio_synth.js';
 import { loopIt } from './audio_files.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 const N = {}, R2 = 18 * 18, rnd = playSynth.rnd, CHAT = ['chat', 'yes', 'chat', 'laugh', 'ask', 'chat', 'chuckle', 'think', 'chat', 'no'];
 const barkOf = (ctx, m) => { const b = ctx.barks && ctx.barks.slots && ctx.barks.slots.find((x) => x.mesh === m && x.life > 0); return b && b.d ? b.d.textContent : ''; };
@@ -21,8 +22,9 @@ const L = { t: 0, from: 0, next: new Map(), talk: new Map(), eco: new Map(), ans
 const STEP = { cow: [0.6, 0.7, 1], horse: [0.7, 0.75, 1], stag: [0.4, 0.9, 1], boar: [0.45, 0.85, 1], pig: [0.4, 0.95, 1], goat: [0.3, 1.15, 1], sheep: [0.3, 1.1, 1],
   wolf: [0.22, 1.3, 0], hound: [0.22, 1.35, 0], bear: [0.6, 0.65, 0], chicken: [0.1, 1.9, 0], rat: [0.07, 2, 0], wyrm: [0.8, 0.5, 2], crow: [0, 1, 0], eel: [0, 1, 0],
   fox: [0.1, 1.6, 0], lynx: [0.12, 1.3, 0], chamois: [0.28, 1.2, 1], roe: [0.22, 1.3, 1], ghoul: [0.3, 0.8, 0] };
+const LOOK = FAUNA_KINDS.filter((k) => FAUNA[k].look); for (const k of LOOK) STEP[k] = FAUNA[k].look.step; // les espèces venues après : leur fiche (fauna.js)
 const HUMAN = [0.5, 1, 0], HERO = [0.8, 1, 0], CHILD = [0.32, 1.3, 0];
-const SIZE = { cow: 0.7, horse: 0.75, bear: 0.6, wyrm: 0.5, chicken: 1.8, rat: 2, goat: 1.2, sheep: 1.15 }; // hauteur des souffles et mastications
+const SIZE = { cow: 0.7, horse: 0.75, bear: 0.6, wyrm: 0.5, chicken: 1.8, rat: 2, goat: 1.2, sheep: 1.15 }; for (const k of LOOK) SIZE[k] = FAUNA[k].look.size; // hauteur des souffles et mastications
 
 export function footstepOf(u) { // userData du mesh -> [volume, hauteur, type] du pas
   if (u.beast) return STEP[u.kind] || STEP.wolf;

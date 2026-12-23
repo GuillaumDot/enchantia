@@ -9,7 +9,7 @@ import { WEAPON_MATRIX, BEAST_TRAITS } from './data_gear.js';
 import { armOf as armInfo } from './arms.js'; import { cuts } from './arm_parts.js';
 import { getNpc, setNpc } from './state.js';
 import { foes } from './relations.js';
-import { dropAt } from './ground.js'; import { faunaTraits } from './fauna.js'; // crocs du renard, du lynx, de la goule
+import { dropAt } from './ground.js'; import { faunaTraits } from './fauna.js'; import { LGD } from './lgd_data.js'; // crocs du renard, du lynx, de la goule
 
 const C = MATH_CAPS, FL = C.FLAGS, N = {}, D = {}, O = {}, B0 = {};
 export const BODY = Object.freeze({ cut: 0.24, bone: 0.15, blunt: 0.1, daze: 0.16, dazeAp: 3, fallAp: 3, bleed: 0.05, boneDays: 6, splintDays: 3,
@@ -24,8 +24,8 @@ const slotOf = (cb, idx) => { for (let i = 0; i < cb.n; i++) if (cb.slots[i] ===
 export const prosOf = (e, f, i) => (!((f >> i) & 1) ? 0 : e && e.pros != null ? (e.pros >> (i * 2)) & 3 : fits((f >> 6) & 3, i));
 
 function natural(n, e) { // crocs, défenses, griffes : la table BEAST_TRAITS (jamais lue avant : un ours frappait comme un poing nu)
-  const v = n.beastVar % 5, st = Math.min(2, n.stage | 0), T = faunaTraits(e), k = (T ? e.kind : v) + ':' + st;
-  return NAT[k] || (NAT[k] = Object.freeze({ base: 'bite', mat: 'flesh', dmg: (T || Object.values(BEAST_TRAITS)[v]).dmg[st], acc: 5, ap: 4, range: 1, pen: 0, sever: 0, grams: 0, ammo: null, nat: true }));
+  const v = n.beastVar % 5, st = Math.min(2, n.stage | 0), T = faunaTraits(e), L = e && e.lgd ? LGD.dmg : 1, k = (T ? e.kind : v) + ':' + st + (L > 1 ? ':l' : '');
+  return NAT[k] || (NAT[k] = Object.freeze({ base: 'bite', mat: 'flesh', dmg: (T || Object.values(BEAST_TRAITS)[v]).dmg[st] * L | 0, acc: 5, ap: 4, range: 1, pen: 0, sever: 0, grams: 0, ammo: null, nat: true }));
 }
 
 // Ce que le corps permet : { acc: malus de précision, step: PA en plus par pas (0-2), two: arme à deux mains, shield, hook }.

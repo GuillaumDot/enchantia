@@ -11,7 +11,7 @@ import { getNpc } from './state.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { worldOf } from './climate.js';
-import { tameKind } from './fauna.js';
+import { tameKind, FAUNA } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M + 6, WILD = ['wolf', 'boar', 'bear', 'stag'];
 export const CAUSE = Object.freeze({ window: 7, serious: 3, grave: 5, base: 1000, site: 900 }); // fenêtre des méfaits (jours), seuils de gravité, premiers numéros de groupe
@@ -41,6 +41,7 @@ export function groupsOf(s, fresh = false) {
     if (f & FL.BEAST ? (n.stage | 0) >= 1 || tameKind(e) : (n.ageLife & 7) >= 3) g.ad++; // bétail et monstres : adultes ; renardeau, chamois d'un an : petits
     if (g.lead < 0 || (!(e.lead >= 0) && s.ext[g.lead].lead >= 0)) g.lead = i; // le chef : celui qui ne suit personne
     if (f & FL.HOSTILE) g.host = true;
+    if (e.lgd) g.lgd = true; // mené par une bête légendaire : on n'en dit le gîte à personne (causesOf)
     if (p && Math.abs(n.gridX - p.gridX) <= NEAR && Math.abs(n.gridY - p.gridY) <= NEAR) g.near = true;
   }
   for (const g of I.G.values()) {
@@ -100,7 +101,8 @@ const WHO = { // [un seul, plusieurs (n)]
   folk: ['Un chasseur', (n) => `${n} chasseurs`], mage: ['Un mage ermite', (n) => `${n} ermites`], thief: ['Un voleur', (n) => `Une pègre de ${n} voleurs`],
   outlaw: ['Un banni retranché', (n) => `${n} hors-la-loi retranchés`],
   fox: ['Un renard', (n) => (n === 2 ? 'Un couple de renards' : `Une famille de ${n} renards`)], lynx: ['Un lynx', (n) => `Une mère lynx et ${n === 2 ? 'son petit' : `ses ${n - 1} petits`}`], chamois: ['Un chamois isolé', (n) => `Une harde de ${n} chamois`], roe: ['Un chevreuil seul', (n) => `Une harde de ${n} chevreuils`], ghoul: ['Une goule', (n) => `Un nid de ${n} goules`] };
-const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups', chamois: 'les chamois', roe: 'les chevreuils', fox: 'les renards' };
+const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups', ...Object.fromEntries(Object.keys(FAUNA).map((k) => [k, 'les ' + FAUNA[k].frs])) };
+const whoOf = (sp) => WHO[sp] || (FAUNA[sp] && FAUNA[sp].who && [FAUNA[sp].who[0], (n) => FAUNA[sp].who[1].replace('%', n)]) || WHO.folk; // la faune récente : sa fiche
 const ORIGIN = { ruin: (t) => `des paysans ${placeOf(t)} ruinés par la disette`, desert: (t) => `des déserteurs de la garde ${placeOf(t)}`, banned: (t) => `des bannis ${placeOf(t)}`, hunger: (t) => `des affamés ${placeOf(t)}` };
 const many = (n, one, more) => `${n} ${n > 1 ? more : one}`, v = (c, one, more) => (c.n > 1 ? more : one);
 const DOING = {
@@ -125,8 +127,8 @@ const DOING = {
 
 // La phrase d'une fiche : qui, où, ce qu'il fait et pourquoi. C'est elle qu'un crieur, un villageois ou le Livre peut dire telle quelle.
 export function causeLine(c) {
-  const w = WHO[c.sp] || WHO.folk, who = c.n > 1 ? w[1](c.n) : w[0], D = DOING[c.kind] || {}, f = D[c.doing] || D[''] || (() => '');
-  const what = f(c), from = c.origin && ORIGIN[c.origin.why] ? ` Ce sont ${ORIGIN[c.origin.why](townName(c.origin.town))}.` : '';
+  const w = whoOf(c.sp), who = c.n > 1 ? w[1](c.n) : w[0], D = DOING[c.kind] || {}, f = D[c.doing] || D[''] || (() => ''), own = FAUNA[c.sp] && FAUNA[c.sp].say && FAUNA[c.sp].say[c.doing];
+  const what = own ? own.replace('{town}', placeOf(townName(c.town))) : f(c), from = c.origin && ORIGIN[c.origin.why] ? ` Ce sont ${ORIGIN[c.origin.why](townName(c.origin.town))}.` : '';
   return `${who}, ${c.where}${what ? ', ' + what : ''}.${from}`;
 }
 
@@ -152,7 +154,7 @@ export function causesOf(s, kind) {
   const I = groupsOf(s), R = s.w.cz.g, M = s.czm; let out;
   if (M && M.I === I && M.t === s.tick && M.e === s.events.length && M.R === R) out = M.out; // même pas, rien de noté depuis : les fiches déjà écrites (la parole les demande à chaque passant)
   else {
-    out = []; for (const g of I.G.values()) { const r = R[g.id]; if (r) out.push(sheet(s, g, r, I)); }
+    out = []; for (const g of I.G.values()) { const r = R[g.id]; if (r && !g.lgd) out.push(sheet(s, g, r, I)); }
     out.sort((a, b) => b.harm - a.harm || a.id - b.id); s.czm = { I, t: s.tick, e: s.events.length, R, out };
   }
   return kind ? out.filter((c) => c.kind === kind) : out.slice();
@@ -162,7 +164,7 @@ export function causesOf(s, kind) {
 causesOf.near = (s, x, y, r) => {
   if (!causesOn(s)) return [];
   const I = groupsOf(s), R = s.w.cz.g, out = [];
-  for (const g of I.G.values()) if (Math.abs(g.x - x) + Math.abs(g.y - y) <= r && R[g.id]) out.push(sheet(s, g, R[g.id], I));
+  for (const g of I.G.values()) if (Math.abs(g.x - x) + Math.abs(g.y - y) <= r && R[g.id] && !g.lgd) out.push(sheet(s, g, R[g.id], I));
   return out.sort((a, b) => b.harm - a.harm || a.id - b.id);
 };
 // La raison d'être de l'être idx (sa meute, sa bande…), ou null (habitant d'un bourg, bétail, bête apprivoisée).
