@@ -134,7 +134,7 @@ function recruit(s, c) { // le bourg c.own engage : un roulier sans attelage d'a
     const e = s.ext[i]; if (!e || e.town !== c.own || e.cart !== undefined || e.follow || e.site !== undefined) continue;
     const n = getNpc(s, i, K), f = n.bitFlags, st = n.ageLife & 7;
     if (!(f & FL.ALIVE) || !(f & FL.CIVIL) || f & (FL.PLAYER | FL.BEAST | FL.HOSTILE | FL.PRISON | FL.PREGNANT | FL.EMPLOYEE) || st < 3 || st > 4) continue;
-    const sc = e.job === 'carter' ? 1000 : e.job || e.cls !== 5 ? -1 : 100 + n.bodyFitness - (n.hunger >> 2);
+    const sc = e.job === 'carter' ? 1000 : e.job || e.mp || e.cls !== 5 ? -1 : 100 + n.bodyFitness - (n.hunger >> 2);
     if (sc > bs) { bs = sc; best = i; }
   }
   return best;

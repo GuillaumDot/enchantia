@@ -62,6 +62,8 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | L'argent total de l'île, jour par jour : il ne doit ni fondre ni gonfler sans raison… | `node tools/money.mjs` (options : en-tête du fichier) |
 | Vols à la tire, cambriolages, cache-cache, postures, flammes portées la nuit, jour par jour ; qui est tenté | `node tools/pilfer.mjs 7 2 --town 0 --purse 90 [--who] [--say 30]` |
 | Échanges entre habitants, jour par jour : ventes, trocs, dons, prêts rendus, refus, tuyaux, qui vend à qui, répliques en clair | `node tools/barter.mjs 7 3 [--say 14] [--only swap,gift]` |
+| Cartographes, jour par jour : éditions, découvertes, voyages des éclaireurs, ventes de cartes, prix, répliques en clair, poids dans la sauvegarde | `node tools/maps.mjs 7 5 [--say 14] [--spots] [--json f]` ; en vraie partie : `tools/pw/shot.mjs --steps tools/pw/steps/cartes.json` (environ 6 min) |
+| Une mécanique tue-t-elle des habitants ? Recensement des morts sur N jours : par cause, par état (bête, hostile, roulier, éclaireur, métier), par but en cours, loin de chez soi ; à comparer avec main | `node tools/deaths.mjs 7 40 [--goal 'survey\|map'] [--list 30] [--root /tmp/base]` |
 | Comment circulent les nouvelles (s.w.nv, news.js) : monde complet sous Node… | `node tools/news.mjs` (options : en-tête du fichier) |
 | Poids des pièces portées (www/models/hm_*.glb, LOD0 et LOD1) après cloth_fit.fitSkirt… | `node tools/skin.mjs` (options : en-tête du fichier) |
 | Planche 3D des armes et boucliers tels que gfx_arms.armMesh les rend… | `node tools/pw/arms.mjs` (options : en-tête du fichier) |

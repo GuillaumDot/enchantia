@@ -14,6 +14,7 @@ import { KINDS, wrOf, docOf, writeDoc, copyDoc, giveDoc, gcDocs, burnDocs } from
 import { compose } from './wr_text.js';
 import { applyMap, heroMapFacts } from './wr_maps.js';
 import { docsOf, penOf, pensIn, stepScribesDay } from './scribes.js';
+import { atlasOf } from './atlas.js';
 import { populateExplorers, stepExplorers, explorerDocs } from './explorers.js';
 export { literacy } from './letters.js';
 
@@ -27,15 +28,16 @@ export const writingsBy = (s, i) => docsOf(s, i).map((d) => ({ title: d.title, k
 export function populateWritings(s) { return populateExplorers(s); } // monde neuf : les éclaireurs (après bourgs et nature)
 export function installWritings(s) { if (!worldOf(s).av) populateExplorers(s); wrOf(s); if (!s.taps.includes(feedWritings)) s.taps.push(feedWritings); return s; }
 
-// Une minute : les éclaireurs marchent ; chaque heure, le feu prend le papier et les bons suivent les charrettes ; chaque jour, papier,
-// fusain, lettres payées à l'écrivain public, et l'oubli des écrits qui ne sont plus nulle part.
+// Une minute : les éclaireurs marchent ; chaque heure, le feu prend le papier et les bons suivent les charrettes.
 export function stepWritings(s, clk) {
   if (!clk) return 0;
   stepExplorers(s, clk);
   if (s.minute % 60 === 0) { burnDocs(s); bons(s); }
-  if (clk === 2) { stepScribesDay(s); gcDocs(s); }
   return 1;
 }
+// Chaque jour nouveau (sim_core.simDay, après les ateliers : minuit, ou la nuit dormie, que simTick ne voit pas passer, et le papier ne revenait
+// pas) : la relève des éclaireurs, papier et fusain des gens de plume, l'oubli des écrits qui ne sont plus nulle part.
+stepWritings.day = (s) => { stepExplorers.day(s); stepScribesDay(s); gcDocs(s); };
 
 // Bon de livraison de chaque attelage chargé (mémoire de passage) : qui l'a écrit, d'où, vers où, quoi.
 function bons(s) {
@@ -97,7 +99,7 @@ export function writeOwn(s, i, what, key) {
   const c = canWrite(s, i, what, key); if (!c.ok) return c;
   const e = s.ext[i], q = literacy(s, i) >= 4 ? 2 : 1;
   for (const m in c.need) e.inv[m] -= c.need[m];
-  const r = what === 'copy' ? copyDoc(s, docOf(s, key), i, q) : writeDoc(s, 'map', i, heroMapFacts(s), { q, r: 'de sa main' });
+  const r = what === 'copy' ? copyDoc(s, docOf(s, key), i, q) : writeDoc(s, 'map', i, heroMapFacts(s), { q, r: 'de sa main', g: i === s.playerIdx ? atlasOf(s).h.slice(-12) : [] });
   if (!r) return { ok: false, why: 'Plus de place.' };
   gainLetters(s, i, LIT.write); s.events.push({ t: 'doc_written', idx: i, k: r.k, tick: s.tick });
   return { ok: true, key: giveDoc(s, r, i), r };

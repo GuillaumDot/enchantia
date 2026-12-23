@@ -15,7 +15,7 @@ export const JOB_FR = Object.freeze({ peasant: ['je travaille la terre', 'travai
   groom: ['je soigne les chevaux', 'soigne les chevaux'], merchant: ['je fais commerce', 'tient boutique'], innkeeper: ['je tiens l\'auberge', 'tient l\'auberge'],
   priest: ['je sers le temple', 'sert le temple'], herbalist: ['je soigne par les simples', 'soigne par les simples'], mage: ['j\'étudie les arts anciens', 'étudie les arts anciens'],
   watch: ['je porte la lance du bourg', 'est du guet'], scout: ['je piste et je guide', 'piste et guide'], home: ['je tiens la maison', 'tient la maison'],
-  beggar: ['je tends la main', 'tend la main'], soldier: ['je sers dans la troupe du roi', 'sert dans la troupe du roi'], ...TX.say });
+  mapper: ['je dessine des cartes', 'dessine des cartes'], beggar: ['je tends la main', 'tend la main'], soldier: ['je sers dans la troupe du roi', 'sert dans la troupe du roi'], ...TX.say });
 // Le métier au féminin (livelihood.TRADES donne le masculin ; mine_jobs.MJ porte déjà le sien).
 export const FEM = Object.freeze({ paysan: 'paysanne', fermier: 'fermière', meunier: 'meunière', forgeron: 'forgeronne', 'maçon': 'maçonne', 'pêcheur': 'pêcheuse',
   'bûcheron': 'bûcheronne', mineur: 'mineuse', chasseur: 'chasseresse', palefrenier: 'palefrenière', marchand: 'marchande', 'prêtre': 'prêtresse', milicien: 'milicienne',
@@ -49,7 +49,7 @@ export function sleepGreet(s, role) {
   return role === 'guard' ? 'Mmh… j\'ai veillé toute la nuit. Laisse-moi dormir…' : 'Mmh… quoi ? Laisse-moi dormir encore un peu…';
 }
 // Le but du moment des métiers que l'histoire range sous un autre rôle (bûcheron, pêcheur, aubergiste…) : { k, line } ou null.
-const GOAL_FR = { logger: ['wood', 'Je fends pour l\'hiver : le bourg brûle plus de bois qu\'on ne croit.', 'Par ce froid, tout le bourg vient me demander du bois.'],
+const GOAL_FR = { mapper: ['map', 'Il reste des blancs sur ma carte, et personne pour aller y voir.'], logger: ['wood', 'Je fends pour l\'hiver : le bourg brûle plus de bois qu\'on ne croit.', 'Par ce froid, tout le bourg vient me demander du bois.'],
   fisher: ['fish', 'Je sors la barque à l\'aube : le poisson n\'attend pas.', 'Le port est pris par la glace. Je ravaude mes filets en attendant.'],
   miner: ['ore', 'Je descends au fond chaque matin. Le minerai part à la forge.'], mason: ['build', 'Il y a toujours un mur à relever. Sans planches ni pierre, pas de chantier.'],
   miller: ['mill', 'La meule tourne tant qu\'il arrive du grain. Si le grenier se vide, le bourg aura faim.'], home: ['home', 'Je tiens la maison : le pot, le linge, les petits.'],

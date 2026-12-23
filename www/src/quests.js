@@ -98,7 +98,7 @@ function finish(s, q, i) { // paie (le vrai payeur : jamais plus que ce qu'il a)
 export function turnInQuest(s, i) { // remise au commanditaire -> sa réplique
   const q = questOf(s, getNpc(s, i, N).entityId); if (!q) return '';
   const c = questCard(s, q);
-  if (!c.ready) return kindOf(q) === 'fetch' || kindOf(q) === 'hunt' ? `Il m'en faut ${q.n}, tu en es à ${c.have}. ${c.hint}` : `Tu n'y es pas encore allé. ${q.place}, n'oublie pas.`;
+  if (!c.ready) return kindOf(q) === 'fetch' || kindOf(q) === 'hunt' ? `Il m'en faut ${q.n}, tu en es à ${c.have}. ${c.hint}` : `Tu n'y es pas encore allé. ${String(q.place || 'Là-bas').replace(/^./, (a) => a.toUpperCase())}, n'oublie pas.`;
   if (kindOf(q) === 'fetch') { const inv = bag(s); let left = q.n; for (const k of Object.keys(inv)) if (left > 0 && match(k, q.key)) { const t = Math.min(left, inv[k] | 0); inv[k] -= t; left -= t; if (PERSONAL.has(q.use)) { const e = ext(s, i), g = e.inv || (e.inv = {}); g[k] = (g[k] | 0) + t; } else if (!/^ruin:/.test(q.w || '')) takeIn(s, i, k, t); } } // ce qu'on remet rejoint les réserves du bourg ; les planches du toit qui fuit, elles, y passent
   return finish(s, q, i);
 }

@@ -49,6 +49,7 @@ import { stepDeadwoodDay } from './deadwood.js'; import { stepNeedUseDay } from 
 import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PNJ choisit ses actes parmi les verbes du héros
 import { installBoss, stepBoss } from './boss_tick.js'; // travailler pour un patron, faire route ensemble (boss_*.js, travel_with.js)
 import { installTextile } from './textile_life.js'; import { stepTextileDay } from './textile_day.js'; import { installBarter, stepBarter } from './barter_life.js'; // échanges, prêts, tuyaux et jours de marché entre habitants (barter_*.js)
+import { installCarto, stepCarto } from './cartographers.js'; // cartographes, lieux inexplorés, cartes vendues et achetées (cartographers.js)
 import { stepElemTime } from './elem_decay.js'; // éléments : feux qui meurent, corps trempés qui sèchent (elem_*.js)
 import { stepWork } from './work_act.js'; // l'ouvrage du héros, coup par coup
 import { stepJobWorld } from './job_world.js'; import { stepBuildSites } from './build_world.js'; import { mendOldSave } from './save_mend.js'; import { installWays, stepWays } from './way_life.js'; import { resetNet } from './way_net.js'; import { stepTownWays } from './way_town.js'; import { installWayMind } from './way_mind.js'; // métiers sur leur objet, chantiers des bourgs, blé des fermes
@@ -131,6 +132,7 @@ export function installSim(s) {
   installViews(s); // avis de chacun dans les causeries, voix, logis des commanditaires sur la carte (views_talk.js)
   installBoss(s); // places, commis, route à deux : crochets du cerveau et de la routine (après installMind et installShadows)
   installBarter(s); installTextile(s); // tisserands, teinturiers, tailleurs et leurs clients (textile_life.js) ; troc, vente, dons, prêts et tuyaux entre voisins (après installViews et installBoss)
+  installCarto(s); // ateliers de cartographe, curieux qui partent dans les blancs de la carte (après installMind, installMemory et installBarter)
   installFealty(s); // fidélité : écoutes, crochets du combat et du dialogue (fealty_tick.js)
   installSurvival(s); // gourde de route des habitants, eau au puits pour le héros, tendons du dépeçage (après installChores et installHomes)
   installLaws(s); // les lois des bourgs (maires, roi en place) et l'âme de chacun : après installRealm (law_tick.js)
@@ -156,6 +158,7 @@ export function simDay(s) {
   stepViewsDay(s); // ce qu'il a vu, vécu, entendu hier change son avis (views_feed.js)
   stepMemoryDay(s); // oubli, gloire qui s'use, dons révélés, regret des recrues (memo_tick.js)
   stepFealtyDay(s); // solde, faim, temps, colère du bourg : la fidélité de chacun bouge (fealty_feed.js)
+  stepCarto.day(s); stepWritings.day(s); // ateliers des cartographes, relève des éclaireurs, papier des gens de plume, écrits perdus (cartographers.js, writings.js)
   return s.day;
 }
 
@@ -170,7 +173,7 @@ export function simTick(s) {
   if (clk) simTick.due.set(s, clk === 2 ? -1 : s.minute); const at = (p) => (clk === 2 ? 2 : s.sub === p && simTick.due.get(s) === s.minute ? 1 : 0);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, at(1)); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepSociety(s, at(2)); stepWorld(s, clk); stepRealm(s, at(2)); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, at(3)); stepWritings(s, at(3)); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, at(4)); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, at(2)); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
+  stepSociety(s, at(2)); stepWorld(s, clk); stepRealm(s, at(2)); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, at(3)); stepCarto(s, at(3)); stepWritings(s, at(3)); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, at(4)); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, at(2)); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); stepBlood(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js) ; qui saigne, qui l'a blessé, ce qu'on en fait (blood_seen.js)
   stepShadows(s, clk); stepChores(s, clk); stepSurvival(s, clk); // ce que le héros ne voit pas, le carnet, l'assassin en chasse (sneak_tick.js)

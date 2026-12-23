@@ -65,6 +65,7 @@ export function armsKit(s, i, n, e, role, lvl) {
   else if (role === 'smith') { k.weapon = F ? K('warhammer') : 'mace_bronze'; k.armor = 'leather_wood'; } // marteau et tablier de cuir
   else if (role === 'merchant') k.weapon = vet && F && TOWNS.get(e.town)?.kind === 'city' ? 'rapier_steel' : K(h2 & 1 ? 'knife' : 'dagger'); // le bourgeois de la cité porte la rapière
   else if (role === 'carter') { k.weapon = h & 1 ? 'whip_wood' : 'club_wood'; k.armor = 'gambeson_wood'; } // le fouet du roulier, le gourdin sous le siège (carter.js)
+  else if (role === 'farmer' && e.mp) k.weapon = 'staff_wood'; // le cartographe : le bâton de qui arpente (mapper.js)
   else if (role === 'farmer') { // faucille aux champs, cognée au camp des bûcherons ; rien pour qui tient la maison, le moulin ou un atelier d'étoffe
     const st = e.site !== undefined ? SITE.get(e.site) : null, indoor = e.tx || e.house && e.wf && Math.round(e.wf[0]) === e.house[0] && Math.round(e.wf[1]) === e.house[1];
     k.tool = e.mj ? MJ_TOOL[e.mj] || '' : st ? (st.kind === 'lumber' || st.kind === 'hut' ? 'hatchet' : '') : indoor || !e.wf ? '' : 'sickle'; // au coron : le pic du piqueur, la hache du boiseur (mine_jobs.js)
