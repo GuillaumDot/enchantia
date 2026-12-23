@@ -17,7 +17,7 @@ export function graft(src, out, meshes, { rename = {}, extras = null, mats = nul
     A.push(o); return A.length - 1;
   };
   const memo = new Map(), keep = (i, t) => { if (!memo.has(i)) memo.set(i, raw(i, t)); return memo.get(i); };
-  const add = (arr, type, ct, o = {}) => { A.push({ bufferView: put(Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength), o.target || 34962), componentType: ct, count: arr.length / NC[type], type, ...(o.normalized ? { normalized: true } : {}), ...(o.min ? { min: o.min, max: o.max } : {}) }); return A.length - 1; };
+  const add = (arr, type, ct, o = {}) => { if (ct === 5126 && arr.some((v) => !Number.isFinite(v))) throw new Error('nombre invalide dans un attribut ' + type + ' (région sans numéro ?)'); A.push({ bufferView: put(Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength), o.target || 34962), componentType: ct, count: arr.length / NC[type], type, ...(o.normalized ? { normalized: true } : {}), ...(o.min ? { min: o.min, max: o.max } : {}) }); return A.length - 1; };
   const zero = (count) => { A.push({ componentType: 5126, count, type: 'VEC3', min: [0, 0, 0], max: [0, 0, 0] }); return A.length - 1; };
   const box = (p) => { const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (let i = 0; i < p.length; i++) { mn[i % 3] = Math.min(mn[i % 3], p[i]); mx[i % 3] = Math.max(mx[i % 3], p[i]); } return { min: mn, max: mx }; };
   const M = [], prim = (o) => {

@@ -3,6 +3,7 @@
 //   tris(g)                  triangles en repère du modèle ; chacun porte sa matière .mat, son nœud .node, .soft si la matière est découpée ou
 //                            transparente (feuillage)
 //   socks(g)                 nœuds vides « sock_* » (points d'abord)
+//   badFloats(g)             nombres invalides (NaN, infini) par attribut, ou null
 //   worlds(g)                matrice monde de chaque nœud
 //   restVertices(g, fn)      sommets de la pose de repos APRÈS habillage par le squelette (matrice des os x inverse de liaison), comme le jeu les dessine
 import fs from 'node:fs';
@@ -18,6 +19,17 @@ export function accessor(g, i) {
   const v = g.json.bufferViews[a.bufferView], [sz, fn, mx] = CT[a.componentType], st = v.byteStride || sz * n, base = (v.byteOffset || 0) + (a.byteOffset || 0), k = a.normalized ? 1 / mx : 1;
   for (let e = 0; e < a.count; e++) for (let c = 0; c < n; c++) { const x = g.bin[fn](base + e * st + c * sz) * k; out[e * n + c] = a.normalized ? Math.max(-1, x) : x; }
   return out;
+}
+// Nombres invalides (NaN, infini) rangés dans un .glb : { 'maille.ATTRIBUT': combien } ou null. Chaque puce les lit à sa façon : la peau numérotée NaN sortait juste sous Chromium, blanche sur iPhone.
+export function badFloats(g) {
+  const N = {}, out = {}; for (const m of g.json.meshes || []) for (const p of m.primitives) for (const t of [p.attributes, ...(p.targets || [])]) for (const k in t) N[t[k]] = m.name + '.' + k;
+  (g.json.accessors || []).forEach((a, i) => {
+    if (a.componentType !== 5126 || a.bufferView === undefined) return;
+    const v = g.json.bufferViews[a.bufferView], n = NC[a.type], st = v.byteStride || 4 * n, base = (v.byteOffset || 0) + (a.byteOffset || 0); let k = 0;
+    for (let e = 0; e < a.count; e++) for (let c = 0; c < n; c++) if ((g.bin[base + e * st + c * 4 + 3] & 127) === 127 && g.bin[base + e * st + c * 4 + 2] > 127) k++;
+    if (k) out[N[i] || 'accesseur ' + i] = k;
+  });
+  return Object.keys(out).length ? out : null;
 }
 export { glb as readGlb, accessor as read };
 const mul = (a, b) => { const r = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let l = 0; l < 4; l++) for (let k = 0; k < 4; k++) r[c * 4 + l] += a[k * 4 + l] * b[c * 4 + k]; return r; };
