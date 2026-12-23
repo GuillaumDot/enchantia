@@ -64,6 +64,8 @@ const TOOLS = {
   knife: T(0.25, -0.055, 0.055, 0.06, Z('edge', 0.06, 0.2, 'cut', 1), Z('point', 0.2, 0.24, 'thrust', 0.85)), tongs: T(0.8, -0.08, 0.14, 0.15, Z('head', 0.3, 0.44, 'blunt', 0.4)),
   pestle: T(0.6, -0.03, 0.12, 0.1, Z('head', 0.16, 0.23, 'blunt', 0.6)), beater: T(0.3, -0.04, 0.2, 0.3, Z('head', 0.3, 0.58, 'blunt', 0.2)), rod: T(0.4, -0.1, 0.2, 0.6, Z('haft', 0.2, 2, 'blunt', 0.1)),
   ladle: T(0.2, -0.05, 0.2, 0.25, Z('head', 0.38, 0.5, 'blunt', 0.15)), brush: T(0.2, -0.065, 0.065, 0, Z('face', -0.06, 0.06, 'blunt', 0.1)),
+  seam: { ...T(0.5, -0.02, 0.02, -0.14, Z('body', -0.3, -0.02, 'blunt', 0.05)), hang: 1 }, drape: { ...T(0.9, -0.02, 0.02, -0.26, Z('body', -0.54, -0.02, 'blunt', 0.05)), hang: 1 },
+  shuttle: T(0.15, -0.06, 0.06, 0, Z('point', 0.08, 0.15, 'blunt', 0.1)), paddle: T(1.3, -0.02, 1.1, 0.65, Z('head', 1.13, 1.37, 'blunt', 0.4)),
   sickle: T(0.4, -0.065, 0.065, 0.12, Z('edge', 0.1, 0.3, 'cut', 0.8)), hatchet: T(0.9, -0.04, 0.26, 0.28, Z('edge', 0.3, 0.42, 'cut', 0.9), Z('haft', 0, 0.3, 'blunt', 0.3))
 };
 
@@ -82,7 +84,7 @@ export function partsOf(key) {
   if (MEMO.size < 4096) MEMO.set(key, r); return r;
 }
 // Anatomie d'un outil, d'une torche, d'une lanterne (sorte de prise de grip.js) ; null si inconnu.
-const WOODEN = /^(torch|broom|beater|rod|ladle|brush)$/;
+const WOODEN = /^(torch|broom|beater|rod|ladle|brush|shuttle|paddle)$/;
 partsOf.tool = (kind) => { const k = 't:' + kind; if (MEMO.has(k)) return MEMO.get(k); const o = TOOLS[kind], r = o ? fin(o, kind, kind, WOODEN.test(kind) ? 'wood' : 'iron', o.kg) : null; MEMO.set(k, r); return r; };
 partsOf.zone = (P, name) => { if (P) for (const z of P.z) if (z[0] === name) return z; return null; };
 // Clé d'une arme de combat ({ base, mat } de data_gear, membre ou crocs) : 'sword_iron', '' pour la chair.

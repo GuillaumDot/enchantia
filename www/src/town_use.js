@@ -8,7 +8,7 @@ import { hf } from './settle_grid.js';
 export const USE = Object.freeze({
   CAP: Object.freeze({ city: 13, town: 8, village: 99, hamlet: 99 }), // foyers logés (avant : 10, 6, 5, 3)
   FR: Object.freeze({ workshop: 'Atelier', granary: 'Grenier', store: 'Entrepôt', barn: 'Grange', shed: 'Remise' }),
-  CRAFT: Object.freeze(['tisserand', 'tanneur', 'tonnelier', 'charpentier', 'potier', 'cordier', 'vannier', 'sellier', 'chandelier', 'boisselier'])
+  CRAFT: Object.freeze(['sabotier', 'tanneur', 'tonnelier', 'charpentier', 'potier', 'cordier', 'vannier', 'sellier', 'chandelier', 'boisselier'])
 });
 
 // Les logis du bourg, dans l'ordre où town_life y installe les foyers : bâtiments à fonction d'abord (taverne, forge…), puis maisons.
@@ -39,4 +39,6 @@ export function useLots(towns) {
     }
   }
 }
+// Les trois premiers ateliers restés libres (les grandes salles ont pris les leurs) habillent le bourg : tailleur, tisserand, teinturier (textile_day.js)
+useLots.cloth = (towns) => { for (const t of towns) t.lots.filter((l) => l.use === 'workshop' && !l.part).slice(0, 3).forEach((l, k) => { l.craft = ['tailleur', 'tisserand', 'teinturier'][k]; l.acc = ['prop_tailor', 'prop_loom', 'prop_dye_vat'][k]; }); }; // acc : son poste devant la porte (town_solid.dress)
 useLots.count = (t) => t.lots.reduce((n, l) => n + (l.use ? 1 : 0), 0);

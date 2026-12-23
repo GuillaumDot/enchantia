@@ -4,6 +4,7 @@
 // être les fait dans son propre ordre (sa graine) et change à sa minute : deux meuniers voisins ne portent pas le sac au même moment.
 // Un geste va avec ce qu'on a devant soi (NEED) : sans enclume, le forgeron affûte ; sans personne, le marchand ne cause pas.
 import { MJ_WORK } from './mine_jobs.js';
+import { TX } from './textile_jobs.js';
 // Métier (livelihood.TRADES) -> boucles de travail ; les métiers de la mine (mine_jobs.MJ_WORK) : piqueur, boiseur, herscheur, trieuse, porion, galibot
 export const TRADE_WORK = Object.freeze({ ...MJ_WORK,
   peasant: ['hoe', 'gather', 'pitch_hay', 'dig', 'carry'], farmer: ['hoe', 'harvest', 'sow', 'pitch_hay', 'dig'], miller: ['carry_sack', 'pour_grain', 'crank', 'sweep'],
@@ -13,7 +14,7 @@ export const TRADE_WORK = Object.freeze({ ...MJ_WORK,
   priest: ['pray', 'bless', 'read', 'talk'], herbalist: ['grind_mortar', 'gather', 'hang_herbs', 'stir'], mage: ['trace_rune', 'read', 'meditate', 'think'],
   watch: ['guard', 'hands_behind', 'hand_on_hilt', 'arms_crossed'], scout: ['hands_hips', 'guard', 'read_map', 'hand_on_hilt'], soldier: ['drill', 'guard', 'hand_on_hilt', 'sharpen'],
   home: ['sweep', 'knead', 'wash', 'stir', 'beat_rug', 'spin_wool'], beggar: ['beg', 'rattle_cup'], child: ['gather', 'carry', 'sweep', 'sow'],
-  mayor: ['read_scroll', 'talk', 'hands_behind', 'arms_crossed'], court: ['hands_behind', 'read_scroll', 'think', 'arms_crossed'] // le maire au panneau (mayor.js) ; la cour (royals.js : chacun ses gestes, ROLE_WORK)
+  mayor: ['read_scroll', 'talk', 'hands_behind', 'arms_crossed'], court: ['hands_behind', 'read_scroll', 'think', 'arms_crossed'], ...TX.work // le maire au panneau (mayor.js) ; la cour (royals.js : chacun ses gestes, ROLE_WORK)
 });
 // Rôles que tradeOf ne distingue pas (roulier, roi, archer des pillards…) -> boucles de travail
 export const ROLE_WORK = Object.freeze({ carter: ['check_wheel', 'tie_load', 'carry_heavy', 'hands_hips'], king: ['hands_behind', 'read_scroll', 'think', 'arms_crossed'],
@@ -29,7 +30,8 @@ const MASONRY = (t) => !!t.wall || /^(rubble|ruin_|wall_|rock_|pillar|statue|cas
 export const NEED = Object.freeze({ hoe: FIELD, sow: FIELD, harvest: FIELD, dig: EARTH, gather: (t) => EARTH(t) || /^(mushroom|haystack|ore_|prop_ore|crop_)/.test(t.k), pitch_hay: on(/^haystack/), muck_out: on(/^(haystack|fence_wood)/),
   forge_strike: FORGE, forge_hammer: FORGE, pump_bellows: FORGE, quench: FORGE, tend_fire: FIRE, chisel: MASONRY, lay_stone: MASONRY, build: (t) => MASONRY(t) || WOOD.test(t.k) || LINE.test(t.k), mine: ROCK, pick_low: ROCK,
   chop: on(WOOD), saw: on(WOOD), stack_logs: on(/^(woodpile|prop_fresh_logs|log_fallen)/), weigh_goods: on(BOARD), pour_ale: on(BOARD), pour_grain: on(BOARD), knead: on(BOARD), grind_mortar: on(BOARD), stir: (t) => FIRE(t) || BOARD.test(t.k),
-  wash: (t) => WET(t) || /^(prop_well|prop_barrel|laundry_line)/.test(t.k), crank: on(/^(prop_well|forge_master)/), beat_rug: on(LINE), hang_herbs: (t) => !!t.wall || LINE.test(t.k), haul_net: WET, fish_wait: WET, check_wheel: CART, tie_load: CART });
+  wash: (t) => WET(t) || /^(prop_well|prop_barrel|laundry_line)/.test(t.k), crank: on(/^(prop_well|forge_master)/), beat_rug: on(LINE), hang_herbs: (t) => !!t.wall || LINE.test(t.k), haul_net: WET, fish_wait: WET, check_wheel: CART, tie_load: CART,
+  weave: on(/^prop_loom/), stir_vat: (t) => FIRE(t) || /^(prop_dye_vat|prop_barrel)/.test(t.k) });
 const LISTS = new Map(), sure = (F) => new Set(F.filter((g) => g !== 'talk' && g !== 'curry_horse')).size; // gestes qui ne demandent personne
 
 // Les gestes de L qui vont avec la place t, dans l'ordre. S'il en manque, de quoi varier : il balaie, il souffle, il affûte (jamais vingt minutes debout, la caisse aux bras).

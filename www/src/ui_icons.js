@@ -4,6 +4,7 @@
 import { GEAR_ART } from './ui_icons_gear.js';
 import { GOODS_ART } from './ui_icons_goods.js';
 import { ARMS_ART } from './ui_icons_arms.js';
+import { WEAR_ART } from './ui_icons_wear.js';
 
 export const MAT_COLOR = { wood: '#b08a5a', bronze: '#c98a4a', iron: '#a8acb2', steel: '#d6dce4', silver: '#e8e8f0', starsteel: '#8ab4ff', flesh: '#d8c8a4' };
 const METAL = { // [base, clair, ombre]
@@ -17,8 +18,13 @@ const ALIAS = { helm: 'helm_nasal', hood: 'helm_hood', care: 'bandage', food: 'b
   yarrow: 'herb', mandrake: 'herb', moss: 'herb', ember_root: 'herb', berries: 'grape', water: 'flask', spirit: 'flask', oil: 'flask', salt: 'wheat_seed', fat: 'meat', tusk: 'bones', antler: 'bones',
   scale: 'hide', heart: 'meat', reed: 'flax', resin: 'honey', mushroom: 'crop', copper: 'coin', relic: 'coin', torch: 'campfire', rope: 'm_leather',
   paper: 'scroll', snare: 'trap', bear_trap: 'trap', spike_pit: 'trap', tripwire_bell: 'trap', oil_slick: 'trap', deadfall: 'trap' };
-const ART = Object.assign({}, GEAR_ART, GOODS_ART, ARMS_ART), CACHE = new Map(); // ARMS_ART : armes, armures, boucliers, coiffes ajoutés (arms.js)
+const ART = Object.assign({}, GEAR_ART, GOODS_ART, ARMS_ART, WEAR_ART), CACHE = new Map(); // ARMS_ART : armes, armures, boucliers, coiffes ajoutés (arms.js)
 
+// Étoffe teinte (« cl_gown:#6a2a24 ») : [base éclaircie pour se lire en petit, clair, ombre].
+function dyed(t) {
+  if (t[0] !== '#') return null; const c = parseInt(t.slice(1), 16), k = (f, a) => '#' + [16, 8, 0].map((b) => Math.min(255, Math.round(((c >> b) & 255) * f + a)).toString(16).padStart(2, '0')).join('');
+  return [k(1.25, 14), k(1.6, 34), k(0.7, 0)];
+}
 function shape(tok, d, pal) {
   const col = pal[tok[0]] || '#888', f = tok[1];
   const paint = f === '~' ? `fill="none" stroke="${col}" stroke-width="2"` : f === '!' ? `fill="${col}"` : `fill="${col}" stroke="${INK}" stroke-width="1.5"`;
@@ -34,7 +40,7 @@ export function iconArt(id) { // id connu ? (les ids « base:matériau » porten
 export function iconSvg(id, mat) { // chaîne SVG 48x48 ; `mat` teinte les parties métalliques (M/H/L)
   const parts = String(id || '').split(':'), tint = mat || parts[1] || 'iron', key = parts[0] + '|' + tint;
   let out = CACHE.get(key); if (out) return out;
-  const a = iconArt(id) || ART.material, m = METAL[tint] || METAL.iron, pal = Object.assign({ M: m[0], H: m[1], L: m[2] }, BASE);
+  const a = iconArt(id) || ART.material, m = METAL[tint] || dyed(tint) || METAL.iron, pal = Object.assign({ M: m[0], H: m[1], L: m[2] }, BASE);
   let body = ''; for (const p of a.d.split(';')) { const i = p.indexOf(':'); body += shape(p.slice(0, i), p.slice(i + 1), pal); }
   if (a.r) body = `<g transform="rotate(${a.r} 24 24)">${body}</g>`;
   out = `<svg viewBox="0 0 48 48" width="1em" height="1em" fill-rule="evenodd" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;

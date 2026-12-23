@@ -40,7 +40,7 @@ export function installLife(s, chat = []) {
   dares.mem = daresMem; daresMem.party = inRaid; odds.share = raidShare; stepReactions.shy = shyOf; doorLock.mem = lockMem; runStep.prey = preyOfStep; preyOfStep.more = expeditionPrey;
   for (const f of goals) add(chooseGoal.more, f);
   add(memoChoices.more, expChoices); add(memoChoices.more, apChoices); add(memoChoices.more.choose, expChoose); add(memoChoices.more.choose, apChoose);
-  memLine.place = topoPlace; memLine.tale = taleLine; chatMem.fix = taleFix; knownPlaces.more = topoPlaces; mindLine.more = lineOf;
+  memLine.place = topoPlace; memLine.tale = taleLine; chatMem.fix = taleFix; knownPlaces.more = topoPlaces; let ml = mindLine.more; while (ml && ml !== lineOf) ml = ml.prev; if (!ml) mindLine.more = lineOf; // au monde suivant, garder les phrases posées par-dessus (troc, patron, marché, eau, textile)
   add(chat, apChat); add(chat, expChat);
   return s;
 }

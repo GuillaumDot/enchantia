@@ -12,7 +12,7 @@ export const CLEAR = /^(wake|get_up|get_up_fast|get_up_hurt)$/; // gestes qui fi
 const POSE = { sleep_turn: 'bed', sit_ground: 'sit', sit_eat: 'sit', sit_drink: 'sit', beg: 'sit', sit_warm: 'sit', sit_rest: 'sit', sit_hug: 'sit', sit_tavern: 'chair', chair_eat: 'chair', chair_drink: 'chair', sleep_curled: 'lie', sleep_bed: 'bed',
   prone: 'prone', kneel: 'kneel', pray: 'kneel', mourn: 'kneel', wash: 'kneel', butcher: 'kneel', rummage: 'kneel', tend_fire: 'kneel', pain_kneel: 'kneel', knock_down: 'down', lie_hurt: 'down', knock_out: 'down', lie_ko: 'down', milk: 'crouch',
   ground_guard: 'down', kick_up: 'down', crawl_back: 'down', beg_mercy: 'kneel', propose: 'kneel', cover_head: 'crouch', pick_lock: 'crouch', drive_reins: 'chair', write_sit: 'chair', die_chair: 'chair',
-  mend_net: 'sit', fletch: 'sit', meditate: 'sit', rattle_cup: 'sit', gut_fish: 'kneel', pick_low: 'kneel', check_wheel: 'crouch' }; // gestes de métier (clips_trade)
+  mend_net: 'sit', sew: 'sit', fletch: 'sit', meditate: 'sit', rattle_cup: 'sit', gut_fish: 'kneel', pick_low: 'kneel', check_wheel: 'crouch' }; // gestes de métier (clips_trade)
 export const poseOf = (name) => (name ? POSE[name.split('@')[0]] || (HOLDS.test(name) ? 'down' : 'stand') : 'stand'); // « nom@variante » (anim_lib) : la posture du geste d'origine
 
 // posture de départ > posture d'arrivée : [clip de passage, sens (1 : à l'endroit, -1 : à l'envers), vitesse]

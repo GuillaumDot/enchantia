@@ -8,6 +8,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { transientOf } from './climate.js';
 import { tradeOf } from './livelihood.js';
+import { TX } from './textile_jobs.js';
 import { wellsAll, waterNear, WELL } from './wells.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, OFF = FL.PLAYER | FL.BEAST | FL.HOSTILE | FL.DEAD | FL.PRISON;
@@ -15,7 +16,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, OFF = FL.PLAYER | FL.BEAST | FL.HOSTILE | FL
 // (big : foyer nombreux, trois seaux) ; drink : soif qui fait boire à la maison ; thirsty : soif qui fait sortir boire ; cap : un habitant
 // ne meurt pas de soif hors-champ (comme la faim, needs.js) ; dry : part d'un repas sans eau (pain sec)
 export const HOME = Object.freeze({ jar: 5, sip: 0.25, cook: 0.4, low: 1.6, carry: 2, big: 4, drink: 40, thirsty: 110, cap: 230, dry: 0.6 });
-const RANK = { home: 0, peasant: 2, farmer: 2, fisher: 2, logger: 2, hunter: 3, mason: 3, groom: 3, miller: 4, smith: 4, merchant: 4, innkeeper: 5, priest: 4, herbalist: 4, watch: 6, scout: 6, soldier: 9 };
+const RANK = { home: 0, peasant: 2, farmer: 2, fisher: 2, logger: 2, hunter: 3, mason: 3, groom: 3, miller: 4, smith: 4, merchant: 4, innkeeper: 5, priest: 4, herbalist: 4, watch: 6, scout: 6, soldier: 9, ...TX.rank };
 export const houseKey = (e) => (e && e.house ? (e.house[0] + 4096) * 8192 + e.house[1] + 4096 : -1);
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 

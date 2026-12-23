@@ -46,6 +46,9 @@ const B = {
   prop_brazier: (o) => { add(o, cyl(0.35, 0.15, 0.5, 8), mat(IRON, 0.5, 0.8), 0, 0.85, 0); add(o, cyl(0.05, 0.05, 0.6, 5), mat(IRON, 0.5, 0.8), 0, 0.3, 0); },
   notice_board: (o) => { for (const x of [-0.92, 0.92]) add(o, box(0.14, 2.4, 0.14), mat(DARKWOOD), x, 1.2, 0); add(o, box(1.8, 1.05, 0.06), mat(WOOD), 0, 1.45, 0); add(o, roofGeo(2.3, 0.7, 0.3), mat(DARKWOOD), 0, 2.45, 0); for (const [x, y, r] of [[-0.58, 1.55, 0.05], [-0.08, 1.6, -0.07], [0.52, 1.66, 0.03], [0.2, 1.2, -0.12]]) add(o, box(0.4, 0.45, 0.01), mat(0xe6d6ae, 0.95, 0), x, y, 0.04).rotation.z = r; }, // panneau d'affichage (boards.js)
   prop_lantern: (o) => { add(o, box(0.18, 0.26, 0.18), mat(0xffb060, 0.4, 0.2), 0, 0.13, 0, 'glow'); },
+  prop_loom: (o) => { for (const s of [-1, 1]) add(o, box(0.12, 2.1, 0.13), mat(DARKWOOD), s * 0.86, 1.05, 0); add(o, box(1.8, 0.1, 0.12), mat(WOOD), 0, 2.05, 0); add(o, box(1.3, 1.4, 0.03), mat(CLOTH), 0, 1.15, 0.05); },
+  prop_dye_vat: (o) => { add(o, cyl(0.54, 0.54, 0.86, 12), mat(WOOD), -0.45, 0.43, -0.1); add(o, cyl(0.36, 0.36, 0.56, 10), mat(WOOD), 0.62, 0.28, 0.12); add(o, box(2.2, 0.06, 0.06), mat(DARKWOOD), 0, 1.9, -0.52); },
+  prop_tailor: (o) => { add(o, box(1.56, 0.06, 0.7), mat(WOOD), -0.38, 0.85, 0); add(o, cyl(0.2, 0.28, 0.85, 8), mat(CLOTH), 0.8, 1.04, 0.02); add(o, cyl(0.03, 0.03, 0.6, 6), mat(DARKWOOD), 0.8, 0.3, 0.02); },
   forge_anvil: (o) => { add(o, box(0.35, 0.5, 0.35), mat(DARKWOOD), 0, 0.25, 0); add(o, box(0.7, 0.2, 0.25), mat(IRON, 0.45, 0.9), 0, 0.6, 0); },
   market_stall: (o) => { add(o, box(2, 0.9, 1), mat(WOOD), 0, 0.45, 0); for (const x of [-0.95, 0.95]) add(o, box(0.08, 2.2, 0.08), mat(DARKWOOD), x, 1.1, 0.45); add(o, box(2.2, 0.06, 1.4), mat(CLOTH, 0.95, 0), 0, 2.2, 0.2).rotation.x = -0.2; },
   tombstone_01: (o) => add(o, box(0.5, 0.8, 0.15), mat(0x55534e), 0, 0.4, 0),

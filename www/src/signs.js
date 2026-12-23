@@ -8,6 +8,8 @@ import { GARB } from './garb.js';
 import { tradeOf } from './livelihood.js';
 import { MJ } from './mine_jobs.js';
 import { SETTLEMENTS } from './settlement.js';
+import { dressLook } from './wardrobe.js';
+import { TX } from './textile_jobs.js';
 
 const hs = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
 const strHash = (k) => { let h = 7; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0; return h; };
@@ -28,14 +30,14 @@ export const STAINS = Object.freeze({
   fisher: S(0xc8c8c0, [0.1, 0.2, 0.7, 0.05], 1, 0.4), hunter: S(0x3a1008, [0.6, 0.7, 0.2, 0], 0, 0.6), groom: S(0x4a3a1a, [0.2, 0.4, 0.9, 0.1], 0, 0.55),
   mage: S(0x101a3a, [0.15, 0.8, 0, 0], 0, 0.6), herbalist: S(0x2e4a1a, [0.6, 0.8, 0.2, 0], 0, 0.55), innkeeper: S(0x5a3a14, [0.5, 0.2, 0, 0], 0, 0.45),
   mason: S(0xa09a90, [0.5, 0.7, 0.6, 0.4], 1, 0.6), home: S(0x6a5a40, [0.6, 0.3, 0, 0], 0, 0.35), carter: S(0x8a7a5a, [0.1, 0.2, 1, 0.3], 1, 0.55),
-  blood: S(0x2a0806, [0.7, 0.9, 0.3, 0], 0, 0.7)
+  blood: S(0x2a0806, [0.7, 0.9, 0.3, 0], 0, 0.7), ...TX.stain
 });
 // Richesse de base par métier (0 misère … 4 noblesse), avant la bourse, le bourg et le rang.
 const BASE = { king: 4, merchant: 2.5, innkeeper: 2.2, smith: 2.2, miller: 2.2, priest: 2, mage: 2, herbalist: 1.6, soldier: 1.6, watch: 1.5, warlord: 2.2, cultist: 1,
   beggar: 0, bandit: 0.5, raider_bow: 0.5, child: 1.2, wanderer: 1, peasant: 1.2, farmer: 1.4, fisher: 1.2, logger: 1.1, miner: 1.1, mason: 1.4, groom: 1.2, home: 1.2,
-  hunter: 1.3, scout: 1.4, site: 1.2, court: 4, mayor: 2.6 }; // court : roi et famille royale (livelihood 'court')
+  hunter: 1.3, scout: 1.4, site: 1.2, court: 4, mayor: 2.6, ...TX.rich }; // court : roi et famille royale (livelihood 'court')
 const APRON = { miller: 0xb8ad98, innkeeper: 0xb0a48c, mason: 0x4a3020, herbalist: 0x6a6248 }; // tablier de toile ou de cuir qui dit le métier
-const HEM = { tunic: 0.65, robe: 0.03, tabard: 0.49, rags: 0.67, vest: 0.92 }; // bas de la surcouche (npc_look.js) : place du galon
+const HEM = { tunic: 0.65, robe: 0.03, tabard: 0.49, rags: 0.67, vest: 0.92, gown: 0.09, surcot: 0.33, coat: 0.38, doublet: 0.87, smock: 0.58, habit: 0.05 }; // bas de la surcouche (npc_look.js) : place du galon
 const BANDS = [0x7a1010, 0x141414, 0x8a6a1a, 0xb0a890, 0x3a1a3a]; // brassards des bandes (par repaire)
 
 // Métier lisible : celui que le monde donne (tradeOf) quand on connaît l'état, sinon le rôle visible.
@@ -60,11 +62,12 @@ export function signLook(L, npc, ext, s) {
   const role = L.role; if (role === 'beast') return L;
   const id = npc.entityId | 0, me = npc.bitFlags & 2, trade = tradeKey(L, npc, ext, s), wl = wealthOf(L, npc, ext, trade), es = npc.esteem | 0, dr = npc.dread | 0;
   const sg = { w: +(wl / 4).toFixed(2), sh: 0, f: 0, c: 0, st: 0, z: [0, 0, 0, 0], pw: 0, sc: 0, bd: 0, fl: 0 };
+  const was = L.over; dressLook(L, npc, ext, trade, wl, s ? s.day : 0); if (L.over !== was && L.pat >= 4 && L.pat < 5) L.pat = HEM[L.over] === undefined ? 0 : 4 + HEM[L.over] / 2; // la mise du métier, puis ce qu'un tailleur a cousu (wardrobe.js) ; le galon suit l'ourlet
   // Bannière : soldats du roi (azur et couronne d'or), guet du bourg (cotte à ses armes), temple, culte, bandes.
   const unit = ext && ext.unit !== undefined, R = s && s.w && s.w.rk, royalGuard = unit && R && R.u && R.u[ext.unit] && R.u[ext.unit].r;
   if ((role === 'king' || role === 'prince' || unit) && (!me || L.over === 'tabard')) { L.overCol = ROYAL; L.trim = GOLD; L.pat = 4.245; sg.sh = 11; sg.f = ROYAL; sg.c = GOLD; if (role === 'king' || role === 'prince' || royalGuard) sg.fl |= 32; } // 32 : bordure d'or
   else if (role === 'guard' && !me && ext && ext.town != null && ARMS_OF[ext.town | 0]) { const a = ARMS_OF[ext.town | 0]; L.overCol = a[0]; L.trim = a[1]; L.pat = 4.245; sg.sh = a[2]; sg.f = a[0]; sg.c = a[1]; }
-  else if (role === 'priest' && L.over === 'robe') { sg.sh = 13; sg.f = L.overCol; sg.c = GOLD; }
+  else if (role === 'priest' && (L.over === 'robe' || L.over === 'habit')) { sg.sh = 13; sg.f = L.overCol; sg.c = GOLD; }
   else if (role === 'cultist') { sg.sh = 12; sg.f = L.overCol; sg.c = 0x7a1010; }
   if (role === 'bandit' || role === 'raider_bow' || role === 'warlord') { const k = ext && ext.site; sg.bd = k === 'ecorcheurs' ? 0x7a1010 : BANDS[hs(k ? strHash(k) : id, 5) % BANDS.length]; sg.fl |= 1; } // brassard : même bande, même couleur
   // Grade : écharpe d'or du capitaine, rouge du chef de bande, d'argent du sergent ; le roi et l'héritier la portent aussi.
@@ -72,8 +75,8 @@ export function signLook(L, npc, ext, s) {
   // Métier : taches du travail, tablier qui le dit.
   const sk = STAINS[trade] ? trade : dr >= 80 ? 'blood' : '', T = STAINS[sk];
   if (T) { sg.st = T.c; sg.z = T.z.map((v) => +Math.min(1, v * (0.45 + T.k)).toFixed(2)); sg.pw = T.pw; }
-  if (APRON[trade] && L.armor < 2 && (L.over === 'none' || L.over === 'tunic' || L.over === 'vest')) { L.over = 'apron'; L.overCol = APRON[trade]; }
-  if (trade === 'fisher' && L.over !== 'none') L.overCol = 0x7a6a3a; // toile cirée
+  if (APRON[trade] && L.armor < 2 && !L.vt && (L.over === 'none' || L.over === 'tunic' || L.over === 'vest')) { L.over = 'apron'; L.overCol = APRON[trade]; }
+  if (trade === 'fisher' && L.over !== 'none' && !L.vt) L.overCol = 0x7a6a3a; // toile cirée
   // Réputation : l'estimé est soigné et porte la fibule d'honneur ; le méprisé se néglige ; qui fait peur se peint le visage.
   if (es >= 110) { sg.fl |= 4; L.dirt = (L.dirt || 0) * 0.6; } else if (es <= 12 && !L.poor) L.dirt = Math.min(1, (L.dirt || 0) + 0.15);
   if (dr >= 80 && !L.paint) L.paint = 0x101010;
@@ -90,7 +93,7 @@ export const WEALTH_FR = Object.freeze(['En haillons', 'Pauvrement vêtu', 'Mise
 export const wealthWord = (L) => WEALTH_FR[Math.max(0, Math.min(4, Math.round(((L.sg && L.sg.w) || 0) * 4)))];
 const STAIN_FR = { smith: 'des traces de suie', miner: 'la poussière de la mine', miller: 'de la farine', farmer: 'de la terre aux genoux', peasant: 'de la terre aux genoux',
   logger: 'de la sciure', fisher: 'du sel sur les jambes', hunter: 'du sang séché', groom: 'de la paille et du fumier', mage: "de l'encre aux doigts", herbalist: "des taches d'herbes",
-  innkeeper: 'des taches de bière', mason: 'la poussière de la pierre', home: 'des taches de cuisine', carter: 'la poussière des routes', blood: 'du sang séché' };
+  innkeeper: 'des taches de bière', mason: 'la poussière de la pierre', home: 'des taches de cuisine', carter: 'la poussière des routes', blood: 'du sang séché', ...TX.mark };
 const of = (n) => (/^[AEIOUÉÈH]/i.test(n) ? "d'" + n : n.startsWith('Les ') ? 'des ' + n.slice(4) : n.startsWith('Le ') ? 'du ' + n.slice(3) : 'de ' + n);
 export function signsText(L) {
   const g = L && L.sg; if (!g) return [];

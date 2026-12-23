@@ -15,6 +15,7 @@ import { illOf } from './body.js';
 import { kitOf } from './outfit.js';
 import { npcChoose } from './interact_npc.js';
 import { homeOf } from './water_home.js';
+import { TX } from './textile_jobs.js';
 import { pantryOf, MARKET } from './market_trip.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, E0 = Object.freeze({}), E0E = Object.freeze([]);
@@ -56,7 +57,7 @@ export const FOODS = Object.freeze(['stew', 'pie', 'roast', 'fish', 'meat', 'bre
 export const FUEL = Object.freeze(['log', 'branch']);
 export const TOOL = Object.freeze({ logger: 'hatchet', miner: 'pickaxe', mason: 'pickaxe', farmer: 'sickle', peasant: 'sickle', herbalist: 'sickle', fisher: 'rod' });
 // Matières qu'un métier rachète à ses voisins (elles rejoignent le soir l'ouvrage du bourg : barter_day.js).
-export const MATS = Object.freeze({ innkeeper: ['meat', 'fish', 'mushroom', 'honey'], smith: ['ore_coal', 'ore_iron', 'hide'], herbalist: ['mushroom', 'honey'], priest: ['herb', 'honey'], mason: ['plank', 'log'], groom: ['wheat'], miller: ['wheat', 'wool'], mage: ['herb', 'mushroom'] });
+export const MATS = Object.freeze({ innkeeper: ['meat', 'fish', 'mushroom', 'honey'], smith: ['ore_coal', 'ore_iron', 'hide'], herbalist: ['mushroom', 'honey'], priest: ['herb', 'honey'], mason: ['plank', 'log'], groom: ['wheat'], miller: ['wheat', 'wool'], mage: ['herb', 'mushroom'], ...TX.mats });
 const LIKES = ['fish', 'cheese', 'honey', 'meat', 'berries', 'ale', 'milk', 'bread', 'mushroom', 'ale']; // le péché mignon de chacun
 const WORTH = { hatchet: 12, pickaxe: 14, sickle: 9, rod: 5, cheese: 3, roast: 5, jerky: 4, stew: 5, pie: 6, egg: 1, herb: 3, berries: 2, log: 1, branch: 1, ore_coal: 3 }; // là où la référence générale ne distingue pas
 const food = new Set(FOODS);

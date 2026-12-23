@@ -22,7 +22,7 @@ import { patchDarkDioramaMaterial } from './gfx_materials.js';
 const H = Math.PI / 2, SCAN = 0.4, C = { t: 0 };
 // Angle de l'objet au-delà de l'axe du pouce, vers les phalanges (rad) ; décalage le long de l'objet (m).
 const TH = { blade1: 0.45, haft1: 0.2, pole1: 1.25, bow: 0, cord: 1.1, fist: 0, walk: 0.05, blade2: 0.35, xbow: 1.45, hammer: 0.2, trowel: 0.6, knife: 0.5, tongs: 0.45, pestle: 0,
-  beater: 0.3, rod: 0.7, ladle: 0.45, brush: 0.9, sickle: 0.3, hatchet: 0.2, saw: 0.55 };
+  beater: 0.3, rod: 0.7, ladle: 0.45, brush: 0.9, sickle: 0.3, hatchet: 0.2, saw: 0.55, shuttle: 0.9 };
 const SHIFT = { walk: -0.55, pole1: -0.1 };
 const SHD = { hi: [0.04, -0.02, 0.34], l: [0, -0.16, 0.04], r: [0.04, 0.24, 0.02] }, SHD0 = [0, 0, 0]; // bouclier en garde dirigée : devant, en travers, hauteur (m)
 const AIM = [0.38, 0.26, 0.14, 0.1, 0.08], GUARD = [[0.24, -0.16, -0.26], [0.28, -0.09, -0.18], [0.32, -0.03, -0.12], [0.34, 0, -0.08], [0.35, 0.02, -0.06]]; // pointe en garde (rad) ; main du bouclier : devant, en travers, hauteur (m)

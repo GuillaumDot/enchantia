@@ -24,14 +24,14 @@ export function clothRegions(key, scene) { // une fois par .glb chargé : les ma
   return scene;
 }
 
-const APRON_OF = new WeakMap(); // géométrie du tablier de cuir -> sa copie de toile (région 3 cuir -> 5 surcouche), une fois
+const APRON_OF = new WeakMap(); // géométrie du tablier de cuir -> ses copies de toile (région 3 cuir -> 5 surcouche ; 1 lin de la chemise, noué sur une robe : cloth 2), une fois
 export function clothApron(meshes, cloth) { // tablier de toile (meunier, aubergiste, paysan) ou de cuir (forgeron, maçon) : L.apron, harmony.js
   for (const m of meshes || []) {
     if (!m.isMesh) continue;
-    const o = m.geometry.userData.leather || m.geometry; let c = APRON_OF.get(o);
+    const o = m.geometry.userData.leather || m.geometry, M = APRON_OF.get(o) || APRON_OF.set(o, []).get(o), to = cloth === 2 ? 1 : 5; let c = M[to];
     if (!c && cloth) {
-      const a = o.getAttribute('_region'), out = new Float32Array(a.count); for (let i = 0; i < a.count; i++) { const v = Math.round(a.getX(i)); out[i] = v === 3 ? 5 : v; }
-      c = o.clone(); c.userData = { leather: o }; c.setAttribute('_region', new THREE.BufferAttribute(out, 1)); APRON_OF.set(o, c);
+      const a = o.getAttribute('_region'), out = new Float32Array(a.count); for (let i = 0; i < a.count; i++) { const v = Math.round(a.getX(i)); out[i] = v === 3 ? to : v; }
+      c = o.clone(); c.userData = { leather: o }; c.setAttribute('_region', new THREE.BufferAttribute(out, 1)); M[to] = c;
     }
     m.geometry = cloth ? c : o;
   }

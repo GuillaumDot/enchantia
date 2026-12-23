@@ -4,7 +4,7 @@ import { WEAPON_MATRIX, ARMOR_MATRIX, ALCHEMY_MATRIX, RECIPES } from './data_gea
 import { craftGear, brewAlchemy, cookMeal, brewDrink } from './crafting.js';
 import { craftAtBench } from './building.js';
 import { itemInfo } from './inventory.js';
-import { SEW_BOOK, SEW_WHERE } from './surv_items.js';
+import { SEW_BOOK, SEW_WHERE } from './surv_items.js'; import { CLOTH_BOOK } from './textile.js';
 
 export const CRAFT_CATS = [['all', 'Tout'], ['weapon', 'Armes'], ['armor', 'Armures'], ['ammo', 'Munitions'], ['care', 'Soins'],
   ['food', 'Cuisine'], ['potion', 'Alchimie'], ['tool', 'Outils'], ['build', 'Construction'], ['trap', 'Pièges'], ['material', 'Matériaux']];
@@ -50,7 +50,7 @@ function build() { // catalogue figé, construit une fois (les matrices sont con
     const make = n === 1 && (r.bench === 'wood' || r.bench === 'stone') ? (s, i) => craftAtBench(s, i, r.bench, k) : (s, i) => craftGear(s, i, k);
     add({ id: k, cat, label: labelOf(k), bench: r.bench, icon: iconOf(k, cat), vars: [v(r.out, r.inp, make, { n })] });
   }
-  for (const r of SEW_BOOK) add(r); // fil, corde, aiguille en os, gourde en peau (surv_items.js)
+  for (const r of [...SEW_BOOK, ...CLOTH_BOOK]) add(r); // fil, corde, aiguille en os, gourde en peau (surv_items.js)
   for (const m in cookMeal.need) add({ id: m, cat: 'food', label: m === 'fish' ? 'Poisson grillé' : labelOf(m), bench: 'fire', icon: 'food', vars: [v(m, cookMeal.need[m], (s, i) => cookMeal(s, i, m))] });
   for (const d in brewDrink.need) add({ id: d, cat: 'food', label: labelOf(d), bench: 'fire', icon: 'drink', vars: [v(d, brewDrink.need[d], (s, i) => brewDrink(s, i, d))] });
   const herbs = {};

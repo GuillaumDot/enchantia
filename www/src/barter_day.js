@@ -12,13 +12,14 @@ import { tradeOf } from './livelihood.js';
 import { useItem } from './inventory.js';
 import { homeOf } from './water_home.js';
 import { pantryOf, MARKET } from './market_trip.js';
+import { TX } from './textile_jobs.js';
 import { shareOf, wantsOf, worth, trader, isFood, FUEL, TOOL } from './barter_need.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 // every : une part tous les N jours (1 : chaque nuit) ; cut : prix de gros ; tools : outils que le bourg garde ; purse : cuivres gardés ; spare : unités laissées
 export const PART = Object.freeze({ every: 1, cut: 0.65, tools: 3, purse: 4, spare: 1, wake: 6, dusk: 20 });
 const MAKE = { fisher: [['fish', 2]], hunter: [['meat', 2], ['hide', 1]], farmer: [['milk', 2], ['cheese', 2], ['honey', 1]], peasant: [['bread', 2], ['berries', 2], ['herb', 1], ['mushroom', 2]],
-  logger: [['log', 3], ['plank', 2], ['branch', 4]], miner: [['ore_coal', 2]], herbalist: [['herb', 2]], innkeeper: [['ale', 3]], miller: [['bread', 3]], groom: [['wool', 2], ['cheese', 2]], home: [['cheese', 1], ['bread', 2]] };
+  logger: [['log', 3], ['plank', 2], ['branch', 4]], miner: [['ore_coal', 2]], herbalist: [['herb', 2]], innkeeper: [['ale', 3]], miller: [['bread', 3]], groom: [['wool', 2], ['cheese', 2]], home: [['cheese', 1], ['bread', 2]], ...TX.make };
 const good = (k) => marketReport.item(k), unit = (k) => marketReport.units(k);
 const gross = (s, i, k, n) => Math.max(1, Math.round(worth(s, i, k) * n * PART.cut)); // prix de gros : ce que le bourg demande, ou rend
 

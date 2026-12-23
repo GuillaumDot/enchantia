@@ -37,6 +37,7 @@ export const GRIP = Object.freeze({
   broom: { line: 1, a: 0, f: 0.45, lead: 'down', dip: 0.9, len: 1.42 },
   saw: { one: 1, fam: 'hatchet' }, hammer: { one: 1, fam: 'hammer' }, trowel: { one: 1 }, knife: { one: 1, fam: 'knife' }, tongs: { one: 1, fam: 'hammer' },
   pestle: { one: 1, fam: 'mortar' }, beater: { one: 1 }, rod: { one: 1, fam: 'rod' }, ladle: { one: 1, fam: 'pot' }, brush: { one: 1, fam: 'tame' },
+  seam: { one: 1, hang: 1, fam: 'needle' }, drape: { one: 1, hang: 1, fam: 'needle' }, shuttle: { one: 1, fam: 'needle' }, paddle: { line: 1, a: 0, f: 0.45, lead: 'down', dip: 0.75, len: 1.35 }, // l'habit qu'on coud et la pièce d'étoffe (ils pendent de la main), la navette, la perche du teinturier
   sickle: { one: 1, fam: 'sickle' }, hatchet: { one: 1, fam: 'hatchet' },
   // Arme d'une main trop lourde pour ce bras (arm_heft.handleOf : two) : l'autre main vient serrer sous la première.
   blade1b: { rigid: 1, a: 0, f: -0.09 }, haft1b: { rigid: 1, a: 0, f: -0.11 },
@@ -56,7 +57,8 @@ export const WORK_TOOL = Object.freeze({
   dig: 'spade', muck_out: 'shovel', hoe: 'hoe', pitch_hay: 'fork', mine: 'pick', chop: 'felling', harvest: 'scythe',
   gather: 'sickle', sweep: 'broom', saw: 'saw', build: 'hammer', chisel: 'hammer', forge_hammer: 'hammer', forge_strike: 'hammer', lay_stone: 'trowel',
   butcher: 'knife', skin_hide: 'knife', gut_fish: 'knife', fletch: 'knife', quench: 'tongs', grind_mortar: 'pestle', beat_rug: 'beater',
-  fish_cast: 'rod', fish_wait: 'rod', stir: 'ladle', curry_horse: 'brush'
+  fish_cast: 'rod', fish_wait: 'rod', stir: 'ladle', curry_horse: 'brush',
+  sew: 'seam', weave: 'shuttle', measure_cloth: 'drape', fold_cloth: 'drape', stir_vat: 'paddle'
 });
 // Clé d'objet tenu (ext.hand, arme qui sert d'outil) -> sorte de prise d'outil.
 const KEY_TOOL = [[/^pickaxe/, 'pick'], [/^(hatchet|axe_)/, 'felling'], [/^scythe/, 'scythe'], [/^sickle/, 'sickle'], [/^(knife|dagger)/, 'knife'],

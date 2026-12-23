@@ -122,6 +122,7 @@ for (const t of SETTLEMENTS) if (t.plan) posterns(t); // sentier qui traverse l'
 useLots(SETTLEMENTS); // aucun bâtiment vide : logis des foyers, et pour les autres grenier, entrepôts, ateliers, granges (town_use.js)
 layHalls.castle = growCastle;
 layHalls(SETTLEMENTS, SITES, (x, y) => townWet(x, y) === 1 || (cellAt(x, y) <= T0.CLEAR && probe(x, y).wet > 0)); // les grandes salles : taverne, temple, chapelle, donjon, auberge-relais (settle_halls.js)
+useLots.cloth(SETTLEMENTS); // tailleur, tisserand, teinturier : les premiers ateliers que les salles ont laissés
 gardens(SETTLEMENTS); // jardins clos des maisons : enclos, portillon, sentier jusqu'à la rue (settle_garden.js), tracés avant l'ajustement des clôtures
 fitFences([...SETTLEMENTS, ...SITES], townWet); // clôtures et murets ajustés : poteaux sur chaque coin, ouverts où passe un chemin, jamais dans l'eau (fence_line.js)
 groves(SETTLEMENTS); // bosquets et arbres de village, une fois chemins et clôtures posés (settle_grove.js)
