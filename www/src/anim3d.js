@@ -91,21 +91,21 @@ function poolLimb(scene) {
   return LIMB_POOL[limbCursor++ & 15];
 }
 
-export function applyDismembermentVisual(mesh, injuryFlags, scene) {
-  const prev = mesh.userData.injury | 0, pros = (injuryFlags >> 6) & 3;
+export function applyDismembermentVisual(mesh, injuryFlags, scene) { // pièces du corps de repli seulement (Body) : un corps riggé règle les siennes (human_anim.injure), une bête modelée garde ses pattes
+  const prev = mesh.userData.injury | 0, pros = (injuryFlags >> 6) & 3, body = mesh.getObjectByName('Body'), own = body && !body.getObjectByName('GlbBeast'), find = (n) => (own ? body.getObjectByName(n) : undefined); // modèle de bête monté dans Body : rien à y chercher
   RIG_SPEC.limbs.forEach((l, i) => {
-    const lost = (injuryFlags >> i) & 1, m = mesh.getObjectByName('Mesh_' + l), pi = injuryFlags & 0x1000 ? (injuryFlags >> (8 + i)) & 1 : pros; // bit 12 : prothèse par membre (combat_fx.bodyLook)
-    if (!m) return;
-    m.visible = !lost;
-    const st = mesh.getObjectByName('Mesh_Stump_' + l), pr = mesh.getObjectByName('Mesh_Prosthetic_' + l);
-    if (st) st.visible = !!lost && !pi;
-    if (pr) pr.visible = !!lost && pi > 0;
-    if (lost && !((prev >> i) & 1) && scene) {
+    const lost = (injuryFlags >> i) & 1, m = find('Mesh_' + l), pi = injuryFlags & 0x1000 ? (injuryFlags >> (8 + i)) & 1 : pros; // bit 12 : prothèse par membre (combat_fx.bodyLook)
+    if (lost && !((prev >> i) & 1) && scene && !mesh.userData.beast) { // membre tombé : humains seulement (boîte couleur peau), une bête modelée garde ses pattes
       const p = poolLimb(scene); p.visible = true;
       p.position.set(mesh.position.x + 0.6, 0.12, mesh.position.z + 0.3); p.rotation.set(0, i, Math.PI / 2);
     }
+    if (!m) return;
+    m.visible = !lost;
+    const st = find('Mesh_Stump_' + l), pr = find('Mesh_Prosthetic_' + l);
+    if (st) st.visible = !!lost && !pi;
+    if (pr) pr.visible = !!lost && pi > 0;
   });
-  const head = mesh.getObjectByName('Mesh_Head');
+  const head = find('Mesh_Head');
   if (head) head.visible = !((injuryFlags >> 4) & 1);
   mesh.userData.injury = injuryFlags;
   return mesh;

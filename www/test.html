@@ -13544,6 +13544,48 @@ await test('Sauvegarde : une partie d\'avant (LZW, ou en clair) se relit à l\'i
   for (let k = 11; k < now.length; k += 4001) { const u = now.slice(); u[k] ^= 4; assert(await SV.loadLocalTlv(u) === null, 'fichier abîmé : refusé, sans plantage'); } assert(await SV.loadLocalTlv(now.subarray(0, now.length >> 1)) === null, 'fichier coupé : refusé');
 });
 // <<< tests sauvegarde
+// >>> tests bête frappée sans cube
+await test('Bête frappée : le corps de repli est caché et renommé à l\'arrivée du modèle, aucun coup ni aucune blessure ne le rallume (tête-cube du premier coup)', async () => {
+  const T = await import('./vendor/three.module.min.js'), A = await import(SRC + 'anim3d.js'), AM = await import(SRC + 'asset_manifest.js'), CF = await import(SRC + 'combat_fx.js');
+  const seen = (m) => { const L = []; m.traverseVisible((o) => { if (o.isMesh) L.push(o.name); }); return L.sort().join(' '); };
+  const s = createWorldState(2), wi = spawn(s, { beastVar: 3, bitFlags: FL.BEAST, stage: 1 }), n = getNpc(s, wi, {});
+  const beast = () => A.buildEntityMesh(n, { beast: true, kind: 'chicken' }), model = () => { const g = new T.Group(), m = new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.4), new T.MeshBasicMaterial()); m.name = 'beast_model'; g.add(m); return g; };
+  const a = beast(); assert(seen(a) === 'Mesh_ArmL Mesh_ArmR Mesh_Head Mesh_LegL Mesh_LegR Mesh_Torso', 'avant le modèle : le repli en six boîtes (' + seen(a) + ')');
+  assert(AM.upgradeBeast.mount(a, model(), 'chicken') && seen(a) === 'beast_model', 'modèle arrivé : lui seul à l\'écran (' + seen(a) + ')');
+  A.applyDismembermentVisual(a, CF.bodyLook(s, wi, n), null); assert(seen(a) === 'beast_model', 'premier coup sur une bête sans blessure, à l\'écran : ' + seen(a)); // le geste du joueur : fx_router.landHit à chaque coup porté
+  for (let f = 0; f < 256; f++) for (const pr of [0, 0x1000, 0x1f00]) { A.applyDismembermentVisual(a, f | pr, null); if (seen(a) !== 'beast_model') assert(false, 'blessure ' + f + ', à l\'écran : ' + seen(a)); }
+  const b = beast(); A.applyDismembermentVisual(b, 0x1000 | 5, null); assert(!/ArmL|LegL/.test(seen(b)) && /Mesh_Head/.test(seen(b)), 'blessée avant le modèle : le repli perd ses pattes (' + seen(b) + ')'); // le coup tombe avant le fichier
+  AM.upgradeBeast.mount(b, model(), 'chicken'); A.applyDismembermentVisual(b, 0x1000, null); assert(seen(b) === 'beast_model', 'coup avant puis après le modèle, à l\'écran : ' + seen(b));
+  for (const nm of ['Mesh_Torso', 'Mesh_Head', 'Mesh_ArmL', 'Mesh_LegR', 'Pivot_ArmL']) assert(!a.getObjectByName(nm), nm + ' : encore trouvable sous son nom vivant'); // la règle : une pièce retirée change de nom (comme le repli humain), aucune recherche par nom exact ne la retrouve
+  const c = beast(); assert(!AM.upgradeBeast.mount(c, null, 'chicken') && /Mesh_Torso/.test(seen(c)), 'fichier manquant : le repli reste');
+  const fx = await src('fx_router'), cf = await src('combat_fx'); assert(/applyDismembermentVisual\(m, bodyLook/.test(fx) && /applyDismembermentVisual\(m, look/.test(cf), 'les deux chemins du coup passent par ce geste');
+  const own = model(); own.children[0].name = 'Mesh_ArmL'; const o = beast(); AM.upgradeBeast.mount(o, own, 'chicken'); A.applyDismembermentVisual(o, 0x1000 | 1, null); assert(seen(o) === 'Mesh_ArmL', 'une pièce du modèle nommée comme le repli reste entière (' + seen(o) + ')'); // modèle monté : le coup n'y touche pas
+  // patte tranchée : la boîte couleur peau est un bras humain ; ni posée ni lancée pour une bête. L'humain d'abord : la réserve sert bien cette scène
+  const sc = new T.Scene(), up = () => sc.children.filter((q) => q.visible).length, h = A.buildEntityMesh(getNpc(s, spawn(s, { faction: 1 }), {}), {}), d = beast();
+  A.applyDismembermentVisual(h, 0x1000 | 4, sc); assert(up() === 1 && !h.getObjectByName('Mesh_LegL').visible, 'humain qui perd une jambe : un membre tombé (' + up() + ')');
+  A.applyDismembermentVisual(d, 0x1000 | 4, sc); assert(up() === 1, 'bête qui perd une patte : aucune boîte posée (' + (up() - 1) + ')');
+  assert(/if \(!m\.userData\.beast\) spawnSeveredLimb\(/.test(fx), 'ni lancée (fx_router, événement sever)');
+});
+await test('Humain riggé frappé deux fois : un seul dessin du corps, les pièces fondues ne se rallument pas ; un membre perdu tombe toujours', async () => {
+  const T = await import('./vendor/three.module.min.js'), A = await import(SRC + 'anim3d.js'), s = createWorldState(2), h = A.buildEntityMesh(getNpc(s, spawn(s, { faction: 1 }), {}), {});
+  const seen = () => { const L = []; h.traverseVisible((o) => { if (o.isMesh) L.push(o.name); }); return L.sort().join(' '); };
+  // corps monté comme human_anim.upgradeHuman : repli renommé et caché, pièces fondues en un dessin (rig_fuse) que human_anim.injure règle seul
+  const hb = h.getObjectByName('Body'), rg = new T.Group(); hb.traverse((o) => { if (/^(Socket_|Mesh_|Pivot_)/.test(o.name)) o.name = 'Proc' + o.name; }); hb.visible = false; rg.name = 'RigHolder'; h.add(rg);
+  for (const nm of ['Mesh_Corps', 'Mesh_Torso', 'Mesh_Head', 'Mesh_ArmL', 'Mesh_ArmR', 'Mesh_LegL', 'Mesh_LegR']) { const m = new T.Mesh(); m.name = nm; m.visible = nm === 'Mesh_Corps'; rg.add(m); }
+  for (let k = 0; k < 2; k++) { A.applyDismembermentVisual(h, 0x1000, null); assert(seen() === 'Mesh_Corps', 'coup ' + (k + 1) + ', à l\'écran : ' + seen()); }
+  const sc = new T.Scene(); A.applyDismembermentVisual(h, 0x1000 | 4, sc); assert(sc.children.filter((o) => o.visible).length === 1 && seen() === 'Mesh_Corps', 'jambe perdue : un membre tombé, le corps réglé par human_anim (' + seen() + ')');
+});
+if (HAS_DOM) await test('Bête frappée, vrais modèles : chaque espèce modelée (cerf, loup, ours, poule, wyrm…) ne montre que son modèle après un coup', async () => {
+  const A = await import(SRC + 'anim3d.js'), AM = await import(SRC + 'asset_manifest.js'), kinds = Object.keys(AM.ASSET_MANIFEST).filter((k) => /^beast_/.test(k)).map((k) => k.slice(6)), bad = [];
+  assert(kinds.length >= 18, 'espèces modelées : ' + kinds.length);
+  for (const kind of kinds) { const m = A.buildEntityMesh({ entityId: 7, beastVar: 3, stage: 1, bitFlags: FL.BEAST }, { beast: true, kind });
+    if (!(await AM.upgradeBeast(m, kind))) { bad.push(kind + ' : modèle absent'); continue; }
+    const g = m.getObjectByName('GlbBeast'), look = () => { const out = [], inn = []; m.traverseVisible((o) => { if (!o.isMesh) return; let p = o; while (p && p !== g) p = p.parent; (p ? inn : out).push(o.name); }); return { out, n: inn.length }; }, n0 = look().n;
+    if (!n0) bad.push(kind + ' : modèle invisible'); // le modèle se voit, et reste entier quelle que soit la blessure
+    for (const f of [0x1000, 0x100f, 0x1010, 0x1f1f]) { A.applyDismembermentVisual(m, f, null); const v = look(); if (v.out.length || v.n !== n0) { bad.push(kind + ' (' + f.toString(16) + ') : ' + v.out.join(' ') + ' ' + v.n + '/' + n0); break; } } }
+  assert(!bad.length, 'hors du modèle après le coup : ' + bad.join(' | '));
+});
+// <<< tests bête frappée sans cube
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
