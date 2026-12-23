@@ -73,10 +73,11 @@ export function npcChoices(s, i, mode = 'root') {
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i), out = [], me = ext(s, s.playerIdx);
   if (mode === 'trade') {
     const inv = shop(s, i);
-    Object.keys(inv).filter((k) => inv[k] > 0).slice(0, 4).forEach((k) => out.push({ k: 'buy:' + k, label: `Acheter ${itemName(k)} — ${buyPrice(s, i, k)} c`, off: p.copper < buyPrice(s, i, k) }));
+    const W = npcChoose.wares && npcChoose.wares(s, i), most = W ? 8 : 4; // à son étal, tout ce qui est sur le comptoir (stall_hero.js)
+    (W || Object.keys(inv).filter((k) => inv[k] > 0).slice(0, most)).forEach((k) => out.push({ k: 'buy:' + k, label: `Acheter ${itemName(k)} — ${buyPrice(s, i, k)} c`, off: p.copper < buyPrice(s, i, k) }));
     const worn = new Set(Object.values(me.gear || {}));
-    Object.keys(me.inv).filter((k) => me.inv[k] > (worn.has(k) ? 1 : 0) && value(k) >= 2).sort((a, b) => value(b) - value(a)).slice(0, 4)
-      .forEach((k) => out.push({ k: 'sell:' + k, label: `Vendre ${itemName(k)} (${me.inv[k]}) — ${sellPrice(s, i, k)} c`, off: n.copper < sellPrice(s, i, k) }));
+    Object.keys(me.inv).filter((k) => me.inv[k] > (worn.has(k) ? 1 : 0) && value(k) >= 2).sort((a, b) => value(b) - value(a)).slice(0, most)
+      .forEach((k) => out.push({ k: 'sell:' + k, label: `Vendre ${itemName(k)} (${me.inv[k]}) — ${npcChoose.no && npcChoose.no.off(s, i, k) ? 'non merci' : sellPrice(s, i, k) + ' c'}`, off: n.copper < sellPrice(s, i, k) || !!(npcChoose.no && npcChoose.no.off(s, i, k)) }));
     out.push({ k: 'back', label: 'Assez marchandé.' });
     return out;
   }
@@ -118,6 +119,7 @@ function trade(s, i, k) {
     return `Marché conclu : ${itemName(key)} pour ${c} cuivre.`;
   }
   const hot = socialChoose.hot(s, i, key); if (hot) return hot;
+  const no = npcChoose.no && me.inv[key] > 0 && npcChoose.no.sell(s, i, key); if (no) return no; // il en a trop, ou n'en a pas l'usage (refuse_life.js)
   const c = sellPrice(s, i, key); if (n.copper < c || !(me.inv[key] > 0)) return 'Je n\'ai plus de quoi te payer.';
   me.inv[key]--; e.inv[key] = (e.inv[key] | 0) + 1; setNpc(s, s.playerIdx, { copper: p.copper + c }); setNpc(s, i, { copper: n.copper - c }); s.events.push({ t: 'coin', idx: i, tick: s.tick }); hand(s, i, 'sell', s.playerIdx, i, key, 1); knackUse(s, s.playerIdx, 'haggle', KN.pts.trade); if (c >= 100) knackFeat(s, s.playerIdx, 'haggle'); // cent cuivres : l'épreuve du marchand
   return `Je t'en donne ${c} cuivre. Affaire faite.`;
@@ -182,7 +184,7 @@ function answer(s, i, k) {
   }
   if (k === 'hire') {
     if (mates.full(s)) return { text: 'Tu as déjà trop de monde avec toi.' };
-    if (p.copper < HIRE[r]) return { text: 'Paie d\'abord, on causera ensuite.' };
+    if (p.copper < HIRE[r]) return { text: 'Paie d\'abord, on causera ensuite.' }; const no = npcChoose.no && npcChoose.no.hire(s, i, HIRE[r]); if (no) return { text: no };
     setNpc(s, s.playerIdx, { copper: p.copper - HIRE[r] }); setNpc(s, i, { copper: n.copper + HIRE[r], faction: 0, bitFlags: n.bitFlags & ~FL.CIVIL, loyalty: Math.max(n.loyalty, 150) });
     e.follow = 1; e.hired = s.day; if (s.rt && s.rt[i]) s.rt[i].gvT = s.tick + 42; if (!(e.inv.bandage > 0)) provide(s, i, 'bandage', 1); // de quoi panser le héros au combat (fight_ai.js) : acheté au bourg sur sa solde
     hand(s, i, 'hire', s.playerIdx, i, '', 0); return { text: 'Entendu. Je te suis. Montre-moi le chemin.', close: true };
@@ -195,7 +197,7 @@ function answer(s, i, k) {
   if (k === 'dismiss') { e.follow = 0; e.hired = 0; e.order = null; setNpc(s, i, { faction: 1, bitFlags: n.bitFlags | FL.CIVIL }); return { text: (handOver.settle(s) ? 'Reprends ce que tu m\'avais prêté. ' : '') + 'Bonne route. Tu sais où me trouver.', close: true }; }
   if (k === 'way') return { text: nearestPlace(s, n) };
   if (k === 'gift') {
-    const me = ext(s, s.playerIdx), g = GIFTS.find((x) => me.inv[x] > 0), r2 = courtNpc(s, s.playerIdx, i, g);
+    const me = ext(s, s.playerIdx), L = GIFTS.filter((x) => me.inv[x] > 0), pk = npcChoose.no && L.length ? npcChoose.no.gift(s, i, L) : { k: L[0] }; if (pk.no) return { text: pk.no }; const g = pk.k, r2 = courtNpc(s, s.playerIdx, i, g);
     if (!r2.ok) return { text: r2.reason === 'married' ? 'C\'est gentil, mais mon cœur est déjà pris.' : 'Merci… mais non.' };
     if (g) hand(s, i, 'gift', s.playerIdx, i, g);
     return { text: r2.affection >= 60 ? `Pour moi ? (${itemName(g)}) Tu sais parler à mon cœur.` : r2.affection >= 30 ? `Oh… merci. (${itemName(g)})` : `Hm. Merci. (${itemName(g)})` };
@@ -215,4 +217,4 @@ function answer(s, i, k) {
 npcChoose.roleOf = roleOf; npcChoose.greet = (s, i) => { const e = s.ext[i] || (s.ext[i] = {}); const t = faceGreet(s, i) || askGreet(s, i) || socialChoose.greet(s, i) || voiced(s, i, talkGreet(s, i), hash2D(i, s.day, 5)); if (e.op === undefined) e.op = 0; return t; }; // le témoin ou le lecteur de l'avis qui le reconnaît (witness_talk.js), puis renommée, foyer, justice ; sinon ce qu'il voit ou fait. On se parle : on se connaît désormais
 npcChoose.questLog = questLog; rsvChoose.run = npcChoose; rsvChoose.more = (s, i) => knackSay(s, i) + masterLine(s, i) + (npcChoose.whoMore ? npcChoose.whoMore(s, i) : ''); // la question reposée quand sa langue se délie
 npcChoose.questState = questState; // 0 rien, 1 à prendre, 2 en cours, 3 à rendre (marqueurs, dialogue)
-npcChoose.market = { shop, STOCK, sellPrice }; // les mêmes étals et les mêmes prix pour les habitants entre eux (mind_trade.js)
+npcChoose.market = { shop, STOCK, sellPrice, buyPrice }; // les mêmes étals et les mêmes prix pour les habitants entre eux (mind_trade.js)

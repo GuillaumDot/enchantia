@@ -53,6 +53,9 @@ hatchet:la hache|ta hache|une hache|une hache|haches
 pickaxe:la pioche|ta pioche|une pioche|une pioche|pioches
 sickle:la serpe|ta serpe|une serpe|une serpe|serpes
 rod:la canne à pêche|ta canne à pêche|une canne à pêche|une canne à pêche|cannes à pêche`.split('\n').map((l) => { const k = l.indexOf(':'); return [l.slice(0, k), Object.freeze(l.slice(k + 1).split('|'))]; })));
+// Les mots d'un objet : [« la hache », « ta hache », « une hache », « une hache » (un), « haches » (plusieurs)] ou null. D'autres fils y ajoutent les leurs (wordsOf.more : clé -> ces cinq mots, ou null).
+export const wordsOf = (k) => { if (WORDS[k]) return WORDS[k]; for (const f of wordsOf.more) { const w = f(k); if (w) return w; } return null; };
+wordsOf.more = [];
 export const FOODS = Object.freeze(['stew', 'pie', 'roast', 'fish', 'meat', 'bread', 'cheese', 'jerky', 'milk', 'berries', 'mushroom', 'honey', 'egg']);
 export const FUEL = Object.freeze(['log', 'branch']);
 export const TOOL = Object.freeze({ logger: 'hatchet', miner: 'pickaxe', mason: 'pickaxe', farmer: 'sickle', peasant: 'sickle', herbalist: 'sickle', fisher: 'rod' });
@@ -98,9 +101,13 @@ export function wantsOf(s, i) {
   if (n.cold > NEED.cold && H && !warmed(s, H.k) && !FUEL.some((k) => inv[k] > 0)) add('log', 2, 50);
   if (!stall) for (const k of MATS[t] || []) if ((got['+' + k] | 0) < NEED.mats) add(k, NEED.mats, 40);
   if (!stall && (n.copper | 0) >= NEED.purse && !got.fav) { const k = likeOf(s, i); if (!(inv[k] > 0)) add(k, 1, 22); } // une envie, une fois par jour
+  if (!stall && wantsOf.wish) { const k = wantsOf.wish(s, i); if (k && !(inv[k] > 0) && !out.some((w) => w.k === k)) add(k, 1, 30); } // ce qu'il a vu sur un étal et qui lui fait envie
   if (!stall && Object.keys(got).some((k) => isFood(k))) out.push({ k: 'other', n: 2, w: 20, swap: 1 }); // il a fait du pain : il le troquerait volontiers contre autre chose
+  for (const f of wantsOf.more) { const L = f(s, i); if (L) out.push(...L); }
   return out.sort((a, b) => b.w - a.w);
 }
+wantsOf.more = []; // d'autres fils y posent leurs envies : (s, i) -> [{ k, n, w: 0..100 }] ou null (la carte d'une contrée, un livre…)
+wantsOf.wish = null; // (s, i) -> l'objet d'un étal qui lui fait envie aujourd'hui, ou '' (stall_life.js)
 wantsOf.gave = null; // (s, i, outil) -> vient-il de le rendre ? (barter.js)
 const warmed = (s, k) => { const T = transientOf(s); return !!(T.fw && T.fw.get(k) === s.day); };
 wantsOf.warm = (s, k) => { const T = transientOf(s); (T.fw || (T.fw = new Map())).set(k, s.day); }; // ce foyer a eu son feu aujourd'hui
@@ -110,7 +117,7 @@ export function spareOf(s, i) {
   if (!trader(s, i)) return [];
   const e = s.ext[i], inv = e.inv || E0, out = []; let kit = null, n = null, t = '';
   for (const k in inv) {
-    if (!(inv[k] > 0) || !WORDS[k]) continue;
+    if (!(inv[k] > 0) || !WORDS[k]) continue; // les objets des autres fils passent par spareOf.more
     if (!n) { n = getNpc(s, i, {}); kit = (kitOf(s, i) || E0).inv || E0; t = tradeOf(s, i, n, e); }
     const mk = npcChoose.market, stall = e.shopDay === s.day && mk && mk.STOCK[npcRole(n, e)], shown = stall && k in stall;
     let q = inv[k] - (e.lz && e.lz[k] !== undefined ? 1 : 0) - lentIn(e, k) - shareOf.got(s, i, k);
@@ -122,9 +129,11 @@ export function spareOf(s, i) {
     if (e.nu && !shown && !isFood(k)) q = Math.min(q, 0); // promis à un ouvrage (need_use.js)
     if (q > 0) out.push([k, q]);
   }
+  for (const f of spareOf.more) { const L = f(s, i); if (L) for (const x of L) { const q = x[1] - shareOf.got(s, i, x[0]); if (q > 0 && !out.some((o) => o[0] === x[0])) out.push([x[0], q]); } }
   const m = s.mind && s.mind[i]; if (m && m.q && m.q.key) return out.filter(([k]) => k !== m.q.key && !k.startsWith(m.q.key)); // promis à un commanditaire
   return out.sort((a, b) => worth(s, i, b[0]) - worth(s, i, a[0]));
 }
+spareOf.more = []; // et ce qu'on peut céder d'eux : (s, i) -> [[objet, n]] ou null
 // Dans la liste L de ce que l'autre peut céder, ce qui répond au besoin w : [objet, n] ou null ('food' : ce qu'il préfère, sinon le moins cher).
 export function meets(s, i, w, L) {
   if (w.k === 'other') { const inv = (s.ext[i] || E0).inv || E0; return L.find((x) => isFood(x[0]) && !(inv[x[0]] > 0)) || null; }

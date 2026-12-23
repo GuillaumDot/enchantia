@@ -1,0 +1,228 @@
+[
+ {
+  "at": [
+   28,
+   50
+  ],
+  "wait": 8,
+  "eval": "Promise.all(['state','sim_core','stall_site','stall_hero','stall_keep','duo_fx','gfx_stall','npc_routine','combat'].map((m) => import('./src/' + m + '.js'))).then(([ST, SC, SI, SH, SK, DF, G, NR, CB]) => { const me = s.playerIdx, keep = { hunger: 10, thirst: 0, fatigue: 0, cold: 0, gridX: 28, gridY: 50 }; const T = () => { SC.simTick(s); if (s.combat) { let g = 0; while (s.combat && g++ < 5000) CB.runAiTurn(s, s.combat.slots[s.combat.turn]); s.combat = null; ST.setNpc(s, me, { ...keep, hp: 50, bitFlags: ST.getNpc(s, me, {}).bitFlags | 1 }); } }; let n = 0; while (!(s.day === 1 && s.minute >= 600) && n++ < 40000) { T(); s.events.length = 0; if (n % 600 === 0) ST.setNpc(s, me, keep); } ST.setNpc(s, me, { ...keep, copper: 60 }); s.arrest = null; if (s.soc) s.soc.law = {}; app.ctx.needsResync = true;  window.__ev = []; const push = s.events.push.bind(s.events); s.events.push = (...a) => { for (const e of a) if (/^(npc_trade|barter|gift)$/.test(e.t)) { const q = SK.across(s, e.idx ?? e.a, e.from ?? e.b); window.__ev.push([e.t, s.minute, e.idx ?? e.a, e.from ?? e.b, e.item || e.give, q ? 'comptoir' : '-'].join(' ')); } return push(...a); }; window.__go = () => { let n = 0; while (n++ < 6000 && s.minute < 1000) { for (const o of SI.stallsOf.all()) { if (Math.hypot(o.x - 30, o.y - 52) > 9) continue; const A = SI.stallAt(s, o.id), k = SK.keeperAt(s, o.id); if (!A || k < 0 || SK.tending(s, k, A) !== 2) continue; for (let i = 0; i < s.npcCount; i++) { const m = s.mind && s.mind[i]; if (m && m.k === 'stall' && m.S[0].id === o.id && m.t > 0 && SK.across(s, k, i)) return window.__pr = { id: o.id, k, i, min: s.minute, t: m.t, key: m.S[0].key }; } } T(); if (n % 300 === 0) ST.setNpc(s, me, keep); } return 'rien'; }; return [s.day, s.minute, s.weather]; })"
+ },
+ {
+  "wait": 0.5,
+  "eval": "(() => { const C = app.ctx.camera, R = app.renderer || app.ctx.renderer; import('./src/duo_fx.js').then((DF) => { window.__DF = DF; }); import('./src/stall_site.js').then((m) => { window.__SI = m; }); import('./src/stall_keep.js').then((m) => { window.__SK = m; }); if (!R.__o) { const old = R.__o = R.render.bind(R); R.render = (sc, c) => { if (c === C && window.__cam && sc.overrideMaterial && sc.overrideMaterial.depthFunc === 6) return; const D0 = c === C && window.__cam && window.__beat === 1 && window.__DF && window.__DF.stepDuo.list.find((q) => q.over); if (D0 && window.__SK) { const A = window.__SK.stallOf(s, D0.a) || window.__SK.stallOf(s, D0.b), L = A && D0.m.map((m) => window.__SI.stallAt.local(A, m.position.x, m.position.z)), lx = L && (L[0].lz > 0 ? L[0] : L[1]).lx; if (A) { const y = D0.m[0].position.y, a = window.__SI.stallAt.point(A, lx + 2.3, 2.0), b = window.__SI.stallAt.point(A, lx, 0); window.__cam = [[a[0], y + 2.0, a[1]], [b[0], y + 1.05, b[1]]]; } } if (c === C && window.__cam) { C.position.set(...window.__cam[0]); C.lookAt(...window.__cam[1]); C.updateMatrixWorld(true); C.updateProjectionMatrix(); } const r = old(sc, c); if (c === C && window.__DF && !window.__held) for (const D of window.__DF.stepDuo.list) if (D.over && D.ph === 'act' && D.i === (window.__beat ?? D.beats.length - 1) && D.t > D.beats[D.i].hit + (window.__after ?? 0.1)) { window.__hold = window.__held = 1; } return r; }; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => { if (window.__hold) { window.__pend = f; return 0; } return raf(f); }; window.__go2 = () => { window.__hold = 0; const f = window.__pend; window.__pend = null; if (f) raf(f); return 1; }; } window.__view = (id, lx = 2.5, lz = 2.1, h = 2.0, tx = 0.3) => import('./src/stall_site.js').then((SI) => { const y = app.ctx.entityMeshes.get(s.playerIdx + 1).position.y, A = SI.stallAt(s, id), a = SI.stallAt.point(A, lx, lz), b = SI.stallAt.point(A, tx, 0); window.__cam = [[a[0], y + h, a[1]], [b[0], y + 1.05, b[1]]]; return id; }); return 1; })()"
+ },
+ {
+  "wait": 4,
+  "eval": "window.__view(11, 2.6, 2.1, 1.9, 0.2)"
+ },
+ {
+  "wait": 4,
+  "eval": "1",
+  "shot": "/mnt/project-files/rendu/etals-1-etal-garni.png"
+ },
+ {
+  "wait": 0.2,
+  "eval": "(() => { window.__beat = 1; window.__stage = () => Promise.all(['state','stall_site','stall_hero','stall_keep','barter'].map((m) => import('./src/' + m + '.js'))).then(([ST, SI, SH, SK, B]) => { window.__prs = window.__prs || []; const P0 = window.__prs[0]; if (window.__done || (P0 && s.mind[P0.i] && s.mind[P0.i].k === 'stall')) return 'ok'; const id = 11, A = SI.stallAt(s, id), k = SK.keeperAt(s, id), L = SH.laidOut(s, id); if (!A || k < 0 || SK.tending(s, k, A) !== 2 || !L.length || !(app.ctx.entityMeshes.get(k + 1) && ((m) => { const q = SI.stallAt.local(A, m.position.x, m.position.z); return m.visible && !m.userData.duo && q.lz < 0 && Math.abs(q.lz) < 1.3 && Math.abs(q.lx) < 1.6; })(app.ctx.entityMeshes.get(k + 1))) || (s.rt[k] && s.rt[k].halt && s.rt[k].halt.t > s.tick)) return { t: s.minute, non: [k, A ? SK.tending(s, k, A) : -1, L.length, ((m) => { if (!m) return 'nu'; const q = SI.stallAt.local(A, m.position.x, m.position.z); return [m.visible ? 'V' : '-', m.userData.duo ? 'duo' : '', q.lx.toFixed(2), q.lz.toFixed(2), s.rt[k] && s.rt[k].halt ? s.rt[k].halt.t - s.tick : ''].join(' '); })(app.ctx.entityMeshes.get(k + 1))] }; const C = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = ST.getNpc(s, i, {}), m = app.ctx.entityMeshes.get(i + 1), u = (m && m.userData) || {}, r = s.rt[i]; if (i === s.playerIdx || i === k || !e || (n.bitFlags & 1) === 0 || e.town === undefined || e.job === 'merchant' || e.job === 'guard' || e.job === 'hunter' || (e.age !== undefined && e.age < 16) || u.beast || u.tote || u.hold || u.seat || SK.stallOf(s, i) || (r && r.halt && r.halt.t > s.tick) || (r && /^(serve|busy|haul|patrol|sleep|visit)$/.test(r.act || ''))) continue; const d = Math.hypot(n.gridX - A.front[0][0], n.gridY - A.front[0][1]); if (d < 30) C.push([d, i]); } C.sort((a, b) => a[0] - b[0]); const now = s.day * 1440 + s.minute; for (const [d, b] of C) { ST.setNpc(s, b, { copper: 90, hunger: 180 }); const key = (L.find((x) => { const q = B.dealOf(s, b, k, x[0]); return q && q.x === k && q.v === 'sell'; }) || [''])[0]; if (!key) continue; const F = A.front.find((c) => !s.blocked(c[0], c[1], b)) || A.front[0]; ST.setNpc(s, b, { gridX: F[0], gridY: F[1] }); s.mind[b] = { k: 'stall', S: [{ k: 'stall', to: k, id, key }], si: 0, born: now, life: 240, tg: undefined }; s.mindSet.add(b); app.ctx.needsResync = true; window.__prs = [{ id, k, i: b, d: +d.toFixed(1), key }]; window.__pr = window.__prs[0]; return { t: s.minute, out: window.__prs, n: C.length }; } window.__prs = []; return { t: s.minute, aucun: C.length }; }); window.__watch = () => Promise.all(['state','sim_core','stall_site','stall_hero','stall_keep','duo_fx','gfx_stall','npc_routine','combat','barter'].map((m) => import('./src/' + m + '.js'))).then(([ST, SC, SI, SH, SK, DF, G, NR, CB, B]) => {  const f = (A, i) => { const m = app.ctx.entityMeshes.get(i + 1); if (!m) return 'pas de corps'; const u = m.userData, q = SI.stallAt.local(A, m.position.x, m.position.z), a = NR.npcActivity(s, i) || {}, F = u.rig && u.rig.flow && u.rig.flow.act; return [q.lx.toFixed(2) + ',' + q.lz.toFixed(2), m.visible ? 'V' : '-', 'cap' + (((m.rotation.y - A.rot) * 57.3 + 540) % 360 - 180).toFixed(0), u.act || '-', F ? F.D.name : '-', a.act + '/' + a.verb + '/' + a.with, u.duo ? 'duo:' + u.duo.ph + (u.duo.over ? 'C' : '') : '', u.tote ? 'tote' : u.hold ? 'hold' : u.agS ? 'agS' : u.clgS ? 'clg' : ''].join(' '); }; const hh = []; for (const [k, m] of app.ctx.entityMeshes) { const u = m.userData; if (!u.beast && u.faction && u.d2 !== undefined) hh.push([k - 1, Math.sqrt(u.d2) | 0, u.bgH ? 'b' : u.hide ? 'h' : m.visible ? 'V' : '-'].join('')); } for (const pr of window.__done ? [] : window.__prs) { const A = SI.stallAt(s, pr.id), mk = app.ctx.entityMeshes.get(pr.k + 1), mi = app.ctx.entityMeshes.get(pr.i + 1), X = A && SK.across(s, pr.k, pr.i), n = ST.getNpc(s, pr.i, {}); if (!X || !mk || !mi || !mk.visible || !mi.visible || mk.userData.duo || mi.userData.duo || (s.rt[pr.k] && s.rt[pr.k].halt && s.rt[pr.k].halt.t > s.tick) || Math.hypot(mi.position.x - n.gridX * 2, mi.position.z - n.gridY * 2) > 0.5 || mi.userData.spd > 0.2) continue; window.__done = pr; window.__view(pr.id, X.lx + 2.3, 2.0, 2.0, X.lx); if (!window.__ev.some((x) => x.includes(' ' + pr.k + ' ' + pr.i + ' '))) B.doDeal(s, { v: 'sell', x: pr.k, y: pr.i, k: pr.key, n: 1, c: B.askPrice(s, pr.k, pr.i, pr.key), w: 0 }); } if (!window.__done && window.__DF) { const D = window.__DF.stepDuo.list.find((q) => q.over); if (D) for (const o of SI.stallsOf.all()) { const kk = SK.keeperAt(s, o.id); if (kk < 0) continue; const A2 = SI.stallAt(s, o.id); if (!A2) continue; for (const w of [D.a, D.b]) if (w === kk) { const X2 = SK.across(s, D.a, D.b); if (X2) { window.__done = { id: o.id, k: D.a, i: D.b }; window.__view(o.id, X2.lx + 2.3, 2.0, 2.0, X2.lx); } } } } if (window.__done && !window.__hold && !(window.__DF && window.__DF.stepDuo.list.some((q) => q.over))) { if ((window.__lost = (window.__lost | 0) + 1) > 2) { window.__done = null; window.__prs = []; window.__lost = 0; } } else window.__lost = 0; const on = window.__done; return { on: on ? on.id : 0, hold: window.__hold | 0, duo: window.__DF ? window.__DF.stepDuo.list.filter((D) => D.over).map((D) => [D.ph, D.i, +D.t.toFixed(2), D.gapH === undefined ? '' : +D.gapH.toFixed(2)].join('/')).join(' ') : '', t: s.minute, p: window.__prs.map((pr) => [pr.id, f(SI.stallAt(s, pr.id), pr.k), f(SI.stallAt(s, pr.id), pr.i)].join(' || ')), log: DF.stepDuo.log.splice(0), why: DF.stepDuo.why, ev: window.__ev.splice(0).filter((x) => /comptoir/.test(x)) }; }); return 1; })()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.3,
+  "eval": "window.__stage()"
+ },
+ {
+  "wait": 0.8,
+  "eval": "window.__watch()"
+ },
+ {
+  "wait": 0.2,
+  "eval": "(() => { const D = window.__DF && window.__DF.stepDuo.list.find((x) => x.over); if (!D || D.ph !== 'act') return 0; const o = { i: D.i, t: +D.t.toFixed(2), palms: +D.pm[0].distanceTo(D.pm[1]).toFixed(2), hd: D.hd.join('') }; o.b = [0, 1].map((j) => { const m = D.m[j], q = D.m[1 - j], u = m.userData, K = u.rig.lods[u.rig.cur], g = (n) => K.root.getObjectByName(n), dx = q.position.x - m.position.x, dz = q.position.z - m.position.z, dl = Math.hypot(dx, dz), V = D.pm[0].clone(), f = (p) => [+(((p.x - m.position.x) * dx + (p.z - m.position.z) * dz) / dl).toFixed(2), +(p.y - m.position.y).toFixed(2)], sd = D.hd[j], w = (n) => f(g(n).getWorldPosition(V)), r = u.reach, up = g('Chest').getWorldDirection(V.clone()); const Q = g('Chest').getWorldQuaternion(new (D.m[0].quaternion.constructor)()), y = V.clone().set(0, 1, 0).applyQuaternion(Q); return { sh: w('UpperArm_' + sd), el: w('LowerArm_' + sd), wr: w('Hand_' + sd), palm: f(D.pm[j]), hips: w('Hips'), spine: w('Spine'), chest: w('Chest'), tilt: +(Math.atan2((y.x * dx + y.z * dz) / dl, y.y)).toFixed(2), r: r ? { p: f(r.p), t: +r.t.toFixed(2), a: +r.a.toFixed(2), h: r.h, k: r.k, lean: r.lean, hand: r.hand } : 0, lod: u.rig.cur, near: u.lodNear, sc: +m.scale.y.toFixed(2) }; }); return o; })()",
+  "shot": "/mnt/project-files/rendu/etals-2-vente-au-comptoir.png"
+ },
+ {
+  "eval": "(() => { window.__beat = 9; window.__held = 0; window.__hold && window.__go2(); window.__cam = null; return 1; })()"
+ },
+ {
+  "at": [
+   29,
+   49
+  ],
+  "wait": 6,
+  "eval": "Promise.all(['stall_hero','stall_keep','mind_will'].map((m) => import('./src/' + m + '.js'))).then(([SH, SK, MW]) => { const me = s.playerIdx, k = SK.keeperAt(s, 11); if (k < 0) return 'personne à cet étal'; SH.laidOut(s, 11); s.ext[k].inv.rope = 40; s.ext[me].inv.rope = 2; MW.favor(s, k, me, 20); window.__k = k; return k; })"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Acheter, vendre/i.test(x.textContent)); if (b) b.click(); return b ? b.textContent : [...document.querySelectorAll('button')].map((x) => x.textContent).join(' | ').slice(0, 700); })()"
+ },
+ {
+  "wait": 3,
+  "eval": "Promise.all(['ui_dialog'].map((m) => import('./src/' + m + '.js'))).then(([UD]) => { const open = () => [...document.querySelectorAll('button')].some((x) => /Comment vas-tu/.test(x.textContent)); if (open()) return 'ouvert par le bouton'; UD.openDialog(app, window.__k); return 'ouvert à la main : ' + open(); })"
+ },
+ {
+  "wait": 2.5,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /quelque chose à échanger/i.test(x.textContent)); if (b) b.click(); return b ? b.textContent : [...document.querySelectorAll('button')].map((x) => x.textContent).join(' | ').slice(0, 700); })()"
+ },
+ {
+  "wait": 2.5,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /proposer autre chose/i.test(x.textContent)); if (b) b.click(); return b ? b.textContent : [...document.querySelectorAll('button')].map((x) => x.textContent).join(' | ').slice(0, 700); })()"
+ },
+ {
+  "wait": 2.5,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /corde/i.test(x.textContent)); if (b) b.click(); return b ? b.textContent : [...document.querySelectorAll('button')].map((x) => x.textContent).join(' | ').slice(0, 700); })()"
+ },
+ {
+  "wait": 4,
+  "eval": "JSON.stringify([...document.querySelectorAll('button')].map((x) => x.textContent).filter((x) => /—|plus/.test(x)).join(' | ').slice(0, 300))",
+  "shot": "/mnt/project-files/rendu/etals-3-refus.png"
+ }
+]

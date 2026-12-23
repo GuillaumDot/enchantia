@@ -38,7 +38,8 @@ export function richClip(base, a, i, minute, mood, trade, o) {
   if (mood) return base; // peur, garde, alerte : life_anim a déjà choisi
   if (act && a.use === 'chest' && base === 'loot_chest') return chest(((minute | 0) + i * 5) % 16);
   if (act === 'work' && !(o && o.job) && a.verb && waitBeat.hold(a.verb)) return waitBeat.hold(a.verb); // une course, un but à lui : le geste de la chose, ou il attend debout ; pas son métier (duo.js)
-  if (act === 'work') { if (o && o.job && base) return base; const w = trade !== undefined ? workOf(a.role, trade, i, slot, o) : null; if (w) return w; const j = JOBS[a.role]; return j ? workOf.from(o ? fitList(j, o.th) : j, slot, 1, o) : base; }
+  if (act === 'work') { if (o && o.job && base) return base; // verbe « stand » : il tient un étal, il compte, pèse, vante sa marchandise (stall_life.js)
+    const w = a.verb === 'stand' ? workOf('merchant', 'merchant', i, slot, o) : trade !== undefined ? workOf(a.role, trade, i, slot, o) : null; if (w) return w; const j = JOBS[a.role]; return j ? workOf.from(o ? fitList(j, o.th) : j, slot, 1, o) : base; }
   if (base === 'guard' && a && /^(watch|patrol)$/.test(a.act) && /^(guard|scout)$/.test(a.role || '')) return workOf(a.role, a.role === 'scout' ? 'scout' : 'watch', i, slot); // de garde le jour : il change de pose, pas une boucle de 1,2 s
   if (act === 'drill') return drillClip(a.dr, minute);
   if (act === 'eat' && (a.use || base === 'sit_tavern')) return base === 'sit_tavern' ? (slot % 3 === 2 ? 'chair_drink' : 'chair_eat') : base; // sur un siège (pas en tailleur au travers), ou debout à l'âtre, au comptoir

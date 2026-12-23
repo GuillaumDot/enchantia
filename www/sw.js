@@ -134,6 +134,8 @@ MODULES.push('ways', 'way_route', 'way_life', 'way_town', 'way_mind', 'way_hero'
 MODULES.push('under', 'mine_sites', 'mine_plan', 'mine_map', 'mine_walk', 'mine_crew', 'mine_fx', 'mine_props', 'gfx_mine', 'gfx_mine_kit', 'mine_dig', 'mine_found', 'mine_life', 'gfx_mine_mouth'); // mines du sous-sol
 MODULES.push('textile', 'wardrobe', 'ui_icons_wear', 'textile_jobs', 'textile_day', 'textile_lines', 'textile_life', 'textile_talk'); // textile
 MODULES.push('wild_spots', 'atlas', 'mapper', 'map_trade', 'survey', 'map_talk', 'cartographers', 'carto_links', 'map_ink', 'map_way'); // cartographes
+MODULES.push('stall_site', 'stall_keep', 'stall_goods', 'stall_life', 'stall_hero', 'stall_show', 'gfx_stall'); // étals
+MODULES.push('refuse', 'refuse_life'); // refus
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

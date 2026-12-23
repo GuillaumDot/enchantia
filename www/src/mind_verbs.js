@@ -136,7 +136,7 @@ export function runStep(s, i, m, st, now) {
   }
   const X = runStep.more && runStep.more[st.k]; return X ? X(s, i, m, st, now, n, e, near) : -1; // verbes posés par d'autres modules (water_goals : puits, cruche ; market_trip : étal)
 }
-runStep.more = {}; Object.assign(runStep, { reach, busy, beat, gesture, spot }); // pour ces verbes : aller, durer, le geste, où trouver quelqu'un
+runStep.more = {}; Object.assign(runStep, { reach, busy, beat, gesture, spot, meet: (s, i, m, j) => { const [x, y] = spot(s, j); return reach(s, i, m, x, y, 1); }, shout: () => 0 }); // pour ces verbes : aller, durer, le geste, où trouver quelqu'un, aller à lui (stall_life : devant son comptoir), crier sa marchandise (barter_goals)
 
 // Passant charitable à moins de 12 cases (adulte, éveillé, avec quelques pièces) ; -1 sinon.
 function passerby(s, i, n) {
@@ -158,10 +158,10 @@ function deal(s, i, m, st, now, n, e, near) {
     if (!(m.tg >= 0)) return -1;
   }
   const o = getNpc(s, m.tg, J); if (!(o.bitFlags & FL.ALIVE)) return -1;
-  const [ox, oy] = spot(s, m.tg), g = reach(s, i, m, ox, oy, 1); if (g <= 0) return g;
+  const g = runStep.meet(s, i, m, m.tg); if (g <= 0) return g; // au comptoir s'il tient un étal
   if (busy(m, now, DUR[st.k])) return 0;
   if (st.k === 'buy') return npcBuy(s, i, m.tg, st.key, st.n || 1).ok ? 1 : -1;
-  if (st.k === 'sell') { let ok = false; for (const k of st.keys) ok = npcSell(s, i, m.tg, k, (e.inv && e.inv[k]) | 0).ok || ok; return ok ? 1 : -1; }
+  if (st.k === 'sell') { let ok = false, no = null; for (const k of st.keys) { const r = npcSell(s, i, m.tg, k, (e.inv && e.inv[k]) | 0); ok = r.ok || ok; if (r.why) no = [k, r.why]; } if (!ok && no && runStep.no) runStep.no(s, i, m.tg, ...no); return ok ? 1 : -1; }
   if (st.k === 'order') return commission(s, i, m.tg, st.key).ok ? 1 : -1;
   if (st.k === 'heal') return npcHeal(s, m.tg, i).ok ? 1 : -1;
   if (st.k === 'nurse') return npcHeal(s, i, m.tg).ok ? 1 : -1; // le geste : événement care (anim_live)

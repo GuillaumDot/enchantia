@@ -151,7 +151,7 @@ function arrive(s, i, c) {
   if (c.cliff) { if (occupantAt(s, c.x, c.y, i) >= 0) return; setNpc(s, i, { gridX: c.x, gridY: c.y }); release(s, i, c); s.events.push({ t: 'climb_end', idx: i, x: c.x, y: c.y, k: c.k, tick: s.tick }); return; }
   c.ph = 'top'; c.h = c.top;
   s.events.push({ t: 'climb_top', idx: i, x: c.x, y: c.y, k: c.k, town: c.town, room: c.room, tick: s.tick });
-  if (c.over) { const v = c.over; c.over = null; climbOver(s, i, v[0], v[1]); }
+  if (c.over) { const v = c.over; c.over = null; if (!climbOver(s, i, v[0], v[1]) && i !== s.playerIdx && !(s.th && s.th[i])) climbDown(s, i); } // la place d'en face vient d'être prise : un passant redescend de son côté, il ne reste pas perché
 }
 
 // Un pas (100 ms) pour tous ceux qui grimpent. Retourne leur nombre.

@@ -17,6 +17,7 @@ import { MEET } from './npc_meet.js';
 import { dealOf, doDeal, loansOf, repay, BARTER } from './barter.js';
 import { wantsOf, spareOf, trader } from './barter_need.js';
 import { whoFor, dropTip, tipsOf } from './barter_tips.js';
+import { keeperAt, servingIn } from './stall_keep.js'; import { stallAt } from './stall_site.js';
 import { dealLines, backLines, lateLines, cry, some, your, coins } from './barter_lines.js';
 
 const N = {}, J = {}, FREE = /^(work|wander|social|eat)$/, DUTY = /^(guard|soldier|mayor|king|scout)$/;
@@ -62,7 +63,7 @@ function fairGoal(s, i, act, W) {
 // --- les gestes ---
 function visit(s, i, m, st, now, n, e, near) { // chez le voisin : demander, ou proposer
   const j = st.to, R = runStep; if (!trader(s, j)) return -1;
-  const [x, y] = R.spot(s, j), g = R.reach(s, i, m, x, y, 1); if (g <= 0) return g;
+  const g = R.meet(s, i, m, j); if (g <= 0) return g;
   if (R.busy(m, now, FAIR.talk)) return 0;
   const M = chooseGoal.mem(s, i), h = hh(s, i, j); if (M.swd !== s.day) { M.swd = s.day; M.swn = 0; } M.swn++;
   dropTip(s, i, st.give ? 'need' : 'has', j, st.key); if (st.give) dropTip(s, i, 'need', j, 'food');
@@ -71,24 +72,27 @@ function visit(s, i, m, st, now, n, e, near) { // chez le voisin : demander, ou 
 }
 function back(s, i, m, st, now) { // rapporter ce qu'on a emprunté
   const j = st.to, R = runStep, r = loansOf(s, i).find((q) => q[0] === j && q[2] === st.key); if (!r || !(trader(s, j) || j === s.playerIdx)) return -1;
-  const [x, y] = R.spot(s, j), g = R.reach(s, i, m, x, y, 1); if (g <= 0) return g;
+  const g = R.meet(s, i, m, j); if (g <= 0) return g;
   if (R.busy(m, now, 2)) return 0;
   return giveLoan(s, i, r) ? 1 : -1;
 }
 function fair(s, i, m, st, now, n, e, near) { // la place, un jour de marché
   const B = fairAt(st.id), R = runStep; if (!B) return -1;
-  if (!m.fu) { const w = Math.max(1, B.x1 - B.x0 - 1), d = Math.max(1, B.y1 - B.y0 - 1), h = hash2D(i, s.day, 0xfa1) >>> 0, p = freeNear(s, B.x0 + 1 + (h % w), B.y0 + 1 + ((h >>> 8) % d), 4, n.gridX, n.gridY); if (!p) return -1; m.fu = now + 600; m.fp = p; m.fn = 0; m.fh = h; }
-  const F = fairOf(s, st.id); if (s.minute >= FAIR.close * 60 || now > m.fu || s.weather === 3) { F.delete(i); return 1; }
-  if (!m.fs) { const g = R.reach(s, i, m, m.fp[0], m.fp[1], 1); if (g <= 0) return g; m.fs = now + (spareOf(s, i).length ? FAIR.stand : 0) + 1; m.fu = now + FAIR.stay; m.t = 0; }
+  if (!m.fu && spareOf(s, i).length) { const o = keeperAt.free(s, st.id, n.gridX, n.gridY), S = o && stallAt(s, o.id); if (S && keeperAt.take(s, o.id, i, m)) { m.fu = now + 600; m.fp = S.back; m.fn = 0; m.fh = hash2D(i, s.day, 0xfa1) >>> 0; } } // qui a de quoi vendre prend un étal libre ; plus d'étal : à même la place
+  if (!m.fu) { const w = Math.max(1, B.x1 - B.x0 - 1), d = Math.max(1, B.y1 - B.y0 - 1), h = hash2D(i, s.day, 0xfa1) >>> 0; let p = null; for (let k = 0; k < 8 && (!p || stallAt.uses(s, st.id, p[0], p[1])); k++) p = freeNear(s, B.x0 + 1 + ((h + k * 7) % w), B.y0 + 1 + (((h >>> 8) + k * 5) % d), 4, n.gridX, n.gridY); if (!p) return -1; m.fu = now + 600; m.fp = p; m.fn = 0; m.fh = h; }
+  const F = fairOf(s, st.id); if (s.minute >= FAIR.close * 60 || now > m.fu || s.weather === 3) { F.delete(i); keeperAt.leave(s, i, m); return 1; }
+  const mine = m.sid === undefined ? null : stallAt(s, m.sid); if (mine) { m.c = [mine.cx, mine.cy]; st.o = 'stand'; }
+  if (!m.fs) { const g = R.reach(s, i, m, m.fp[0], m.fp[1], mine ? 0 : 1); if (g <= 0) return g; m.fs = now + (mine ? FAIR.stay : spareOf(s, i).length ? FAIR.stand : 0) + 1; m.fu = m.fs + (mine ? FAIR.stand : FAIR.stay - FAIR.stand); m.t = mine ? m.fs : 0; }
   F.set(i, now);
-  if (now < m.fs) { if (near && (now + m.fh) % FAIR.cry === 0) shout(s, i, n, m.fh + now); return 0; } // il tient sa place, et le dit
+  if (now < m.fs && !(mine && now % 5 === 0 && !spareOf(s, i).length)) { if (near && (now + m.fh) % FAIR.cry === 0) shout(s, i, n, m.fh + now); return 0; } // il tient sa place, et le dit
+  if (mine) { keeperAt.leave(s, i, m); m.c = null; m.t = 0; st.o = undefined; m.fs = Math.min(m.fs, now); } // tout vendu, ou l'heure passe : à son tour de voir les autres
   if (m.fj === undefined) { // l'acheteur cherche qui a ce qu'il lui faut
     if ((now + m.fh) % 5) return 0;
-    let b = null; for (const j of fairFolk(s, st.id)) { if (j === i || (m.fd && m.fd.includes(j))) continue; const d = dealOf(s, i, j); if (d && d.v !== 'no' && d.v !== 'dear' && (!b || d.w > b.w)) b = { w: d.w, j }; }
+    let b = null; for (const j of new Set([...fairFolk(s, st.id), ...servingIn(s, st.id).map((q) => q[0])])) { if (j === i || (m.fd && m.fd.includes(j))) continue; const d = dealOf(s, i, j); if (d && d.v !== 'no' && d.v !== 'dear' && (!b || d.w > b.w)) b = { w: d.w, j }; }
     if (!b) { if (++m.fn > 3) { F.delete(i); return 1; } return 0; }
     m.fj = b.j; m.t = 0;
   }
-  const o = getNpc(s, m.fj, J), g = trader(s, m.fj) ? R.reach(s, i, m, o.gridX, o.gridY, 1) : -1; if (g === 0) return 0;
+  const g = trader(s, m.fj) ? R.meet(s, i, m, m.fj) : -1; if (g === 0) return 0;
   if (g > 0 && R.busy(m, now, FAIR.talk)) return 0;
   const j = m.fj, d = g > 0 ? dealOf(s, i, j) : null; m.fj = undefined; m.t = 0; (m.fd || (m.fd = [])).push(j);
   if (d) settle(s, d, hh(s, i, j)); return m.fd.length >= FAIR.deals ? (F.delete(i), 1) : 0;
@@ -96,7 +100,7 @@ function fair(s, i, m, st, now, n, e, near) { // la place, un jour de marché
 function shout(s, i, n, h) { // le cri du vendeur, pour qui est près (bulle)
   const L = spareOf(s, i), Q = s._mt && s._mt.q, me = s.playerIdx; if (!L.length || !Q || Q.length > 3 || me < 0) return;
   const p = getNpc(s, me, J); if (Math.max(Math.abs(p.gridX - n.gridX), Math.abs(p.gridY - n.gridY)) > MEET.ear * 2) return;
-  Q.push({ i, text: cry(L[h % L.length][0], h >>> 3), t: s.tick }); s.events.push({ t: 'cry', idx: i, k: L[h % L.length][0], tick: s.tick });
+  const k = L[h % L.length][0]; s.events.push({ t: 'cry', idx: i, k, tick: s.tick }); if (!runStep.hawk || runStep.hawk(s, i, k, h >>> 3) < 0) Q.push({ i, text: cry(k, h >>> 3), t: s.tick }); // un passant qui n'en veut pas le lui dit (refuse_life.js)
 }
 
 // L'échange d, fait et dit. Rend vrai s'il a eu lieu.
@@ -121,6 +125,6 @@ function line(s, i, m) {
 // À poser une fois (barter_life.installBarter), après installMind : buts, gestes, parole. Sans effet la deuxième fois.
 export function installBarterGoals(mindLine) {
   for (const f of [repayGoal, swapGoal, fairGoal]) if (!chooseGoal.more.includes(f)) chooseGoal.more.push(f);
-  Object.assign(runStep.more, { swap: visit, repay: back, fair });
+  Object.assign(runStep.more, { swap: visit, repay: back, fair }); runStep.shout = shout;
   if (mindLine.more !== line && line.prev === undefined) { line.prev = mindLine.more; mindLine.more = line; }
 }

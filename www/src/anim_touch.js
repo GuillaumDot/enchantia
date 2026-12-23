@@ -60,6 +60,15 @@ function hold(T, L, u, h, dt, mesh) {
   }
 }
 
+// Le buste en avant, des reins et de la poitrine, juste assez pour que la main arrive (r.lean : au plus, rad) : par-dessus un comptoir.
+function lean(T, L, mesh, r, w) {
+  const A = r.hand === 'L' ? ARM.L : ARM.R, U = T.b[A[0]], F = T.b[A[1]], H = T.b[A[2]], Sp = T.b[JOLT[0]], Ch = T.b[JOLT[1]]; if (!U || !F || !H || !Sp || !Ch) return;
+  L.root.updateWorldMatrix(true, true); U.getWorldPosition(vS); F.getWorldPosition(vE); H.getWorldPosition(vH);
+  const arm = vS.distanceTo(vE) + vE.distanceTo(vH) - 0.02, dy = r.p.y - vS.y, can = Math.sqrt(Math.max(0, arm * arm - dy * dy)), short = Math.hypot(r.p.x - vS.x, r.p.z - vS.z) - can; if (short <= 0) return;
+  const lever = JOLT_K[0] * (vS.y - Sp.getWorldPosition(vA).y) + JOLT_K[1] * (vS.y - Ch.getWorldPosition(vB).y), a = Math.min(r.lean, short / Math.max(0.1, lever)) * w;
+  mesh.getWorldQuaternion(qM); vF.copy(X).applyQuaternion(qM); for (let i = 0; i < 2; i++) { qD.setFromAxisAngle(vF, a * JOLT_K[i]); turnWorld(T, JOLT[i], qD); }
+}
+
 function rigPost(R, L, u, dt, mesh) {
   const r = u.reach, j = u.jolt, h = u.hold; if (!r && !j && !h) return;
   const T = L.touch || init(L);
@@ -79,7 +88,7 @@ function rigPost(R, L, u, dt, mesh) {
     r.t += dt;
     const w = r.t < r.a ? sm(r.t / r.a) : r.t < r.a + r.h ? 1 : 1 - sm(Math.min(1, (r.t - r.a - r.h) / r.r));
     if (r.t >= r.a + r.h + r.r) u.reach = null;
-    else if (w > 0.01) { L.root.updateWorldMatrix(true, true); reach(T, L, r, w * r.k); }
+    else if (w > 0.01) { if (r.lean) lean(T, L, mesh, r, w); L.root.updateWorldMatrix(true, true); reach(T, L, r, w * r.k); }
   }
   if (h) hold(T, L, u, h, dt, mesh); // les mains restent sur la charge portée, la charge suit le buste
   for (const n of T.on) T.q1[n].copy(T.b[n].quaternion);
@@ -96,7 +105,7 @@ export function joltBody(mesh, dir, k = 1) {
 export function reachFor(mesh, x, y, z, opt = {}) {
   const u = mesh.userData; if (!u.rig) return null;
   const r = u.reachB || (u.reachB = { p: new THREE.Vector3() }); // un seul objet par corps, réécrit
-  r.p.set(x, y, z); r.hand = opt.hand || 'R'; r.t = 0; r.a = opt.in || 0.5; r.h = opt.hold ?? 0.15; r.r = opt.out || 0.35; r.k = opt.k ?? 1;
+  r.p.set(x, y, z); r.hand = opt.hand || 'R'; r.t = 0; r.a = opt.in || 0.5; r.h = opt.hold ?? 0.15; r.r = opt.out || 0.35; r.k = opt.k ?? 1; r.lean = opt.lean || 0; // lean : le buste se penche au plus d'autant (rad) vers ce qu'il tend, par-dessus un comptoir
   u.reach = r; return r;
 }
 
