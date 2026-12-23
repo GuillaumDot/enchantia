@@ -48,12 +48,11 @@ function roeSites(s, sx, sy) {
 // Gîtes possibles de l'espèce k, du meilleur au moins bon. taken : gîtes déjà pris ([[x, y], …]).
 export function niches(s, I, R, k, taken) {
   const sx = s.start ? s.start.x : 0, sy = s.start ? s.start.y : 0, by = (a, b) => b.v - a.v;
-  if (FAUNA[k].nest) return nestNiches(s, k, sx, sy, faunaGroups(I, R, k).map((g) => [g.x, g.y]), taken);
+  const N = FAUNA[k].nest;
+  if (N) { const l = nestNiches(s, k, sx, sy, faunaGroups(I, R, k).map((g) => [g.x, g.y]), taken); // nest.hunt [cases, têtes] : le chasseur s'installe où le gibier abonde, la harde d'abord, puis la plus proche
+    return N.hunt ? l.map((c) => { const n = gameNear(I, c.x, c.y, N.hunt[0], -1).n; return Object.assign(c, { n, v: n - c.d / 150 }); }).filter((c) => c.n >= N.hunt[1]).sort(by) : l; }
   if (k === 'roe') { const rx = faunaGroups(I, R, 'roe').map((g) => [g.x, g.y]);
     return roeSites(s, sx, sy).filter((c) => !rx.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < NICHE.roeApart) && !taken.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < 16)).map((c) => ({ ...c })); }
-  if (k === 'lynx') { const lx = densOf(I, R, ['lynx']);
-    return openDens(s, k, sx, sy, NICHE.R, taken, undefined, true).filter((c) => far(s, k, c) && bioOk(s, k, c.x, c.y) && quiet(c.x, c.y) >= 14 && !lx.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < NICHE.lynxApart))
-      .map((c) => { const n = gameNear(I, c.x, c.y, NICHE.game[0], -1).n; return Object.assign(c, { n, v: n - c.d / 150 }); }).filter((c) => c.n >= NICHE.game[1]).sort(by); } // assez de gibier : la harde d'abord, puis la plus proche
   if (k === 'fox') { // une lisière par bourg qui a des poules, à 22-34 cases du poulailler, loin d'un autre renard
     const fx = densOf(I, R, ['fox']), out = [], done = new Set();
     for (const g of I.G.values()) {
@@ -93,11 +92,11 @@ export function seedFauna(s, I) {
   const C = registry(s), taken = [...I.G.values()].map((g) => [g.x, g.y]); let k = 0;
   for (const sp of ORDER) {
     const F0 = FAUNA[sp], want = NICHE[sp] - faunaGroups(I, C.g, sp).length;
-    for (let m = 0; m < want; m++) {
+    for (let m = 0, t = 0; m < want && t < want * 3; t++) { // un gîte refusé (en vue du héros, sans case libre) ne coûte pas sa place à l'espèce
       const c = niches(s, I, C.g, sp, taken)[0]; if (!c) break;
       const h = hash2D(c.x, c.y, s.seed ^ 0xfa0a) >>> 0, n = F0.sz[0] + (h % (F0.sz[1] - F0.sz[0] + 1)), g = settle(s, sp, c, n, F0.cause === 'herd' ? Math.floor(n / 3) : 0);
       taken.push([c.x, c.y]); if (!g) continue;
-      k += g.ids.length;
+      k += g.ids.length; m++;
       I.G.set(g.id, { id: g.id, ids: g.ids, n: g.ids.length, ad: g.ids.length, lead: g.ids[0], x: c.x, y: c.y, hun: 60, sp, near: false, host: false, hum: false }); // visible des suivants
     }
   }

@@ -1289,7 +1289,7 @@ Object.assign(EXPORTS, {
 // >>> bestiaire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('fauna_niche'); ALL.push('fauna_niche');
 Object.assign(EXPORTS, {
-  fauna_niche: 'nestSites nestNiches' });
+  fauna_niche: 'nestSites nestNiches heart' });
 // <<< bestiaire
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -10481,7 +10481,8 @@ await test('Faune : renard des lisières, lynx des hardes, chamois des hauteurs,
   if (!pair) { const q = G('fox')[0], r0 = R[q.id], c = FS.settle(s, 'fox', { x: r0.p[0] + 4, y: r0.p[1] + 4, farm: r0.t[1] }, 2); pair = c && G('fox').find((g) => g.id === c.id); } // la taille d'un couple suit le hachage de sa lisière : sinon on en installe un
   assert(pair && pair.ad >= 2, 'un couple de renards : ' + G('fox').map((g) => g.ad + '/' + g.n));
   for (const i of pair.ids) setNpc(s, i, { hunger: 20 }); s.events.length = 0;
-  for (s.day = 2; s.day <= 5 && !s.events.some((e) => e.t === 'cause' && e.k === 'born' && e.g === pair.id); s.day++) FF.stepFaunaDay(s, Z.groupsOf(s, true), R);
+  const born = () => s.events.some((e) => e.t === 'cause' && e.k === 'born' && e.g === pair.id), YR = M.data_world.MATH_CAPS.DAYS_SUMMER + M.data_world.MATH_CAPS.DAYS_WINTER; // un jour sur deux au printemps, tiré par le numéro du groupe : trois printemps au plus
+  for (let y = 0; y < 3 && !born(); y++) for (s.day = y * YR + 2; s.day <= y * YR + 5 && !born(); s.day++) FF.stepFaunaDay(s, Z.groupsOf(s, true), R);
   const kits = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].grp === pair.id && s.ext[i].cub != null && getNpc(s, i).bitFlags & FL.ALIVE) kits.push(i);
   assert(kits.length >= 1 && kits.every((i) => s.ext[i].kind === 'fox' && !(getNpc(s, i).stage | 0)), 'des renardeaux au printemps : ' + kits.length);
   s.day = s.ext[kits[0]].cub + FA.GROW; FF.growFauna(s); assert(kits.every((i) => getNpc(s, i).stage === 1 && s.ext[i].cub === undefined), 'ils ont grandi');
@@ -12730,7 +12731,7 @@ await test('Faune dense, toute au registre : chaque bête et chaque brigand a so
       if (!(n.bitFlags & (FL.BEAST | FL.HOSTILE)) || e.tamed || e.site !== undefined || (n.bitFlags & FL.BEAST && /^(pig|goat|sheep|horse|cow|chicken)$/.test(e.kind || ''))) continue;
       const c = M.causes.causeOf(s, i); if (e.grp === undefined) continue; wild++;
       assert(R[e.grp] && c && c.line.length > 20, 'sans raison d\'être : ' + i + ' ' + (e.kind || n.beastVar)); assert(e.mobRole === undefined && e.lair === undefined, 'plus de repaire hors du registre');
-      if (n.bitFlags & FL.BEAST) { if (/^(stag|roe|chamois|boar)$/.test(e.kind || ['wolf', 'boar', 'bear', 'stag'][n.beastVar & 3])) prey++; else hunt++; }
+      if (n.bitFlags & FL.BEAST) { const k = e.kind || ['wolf', 'boar', 'bear', 'stag'][n.beastVar & 3], f = M.fauna.FAUNA[k]; if (f ? !f.pred : /^(stag|boar)$/.test(k)) prey++; else hunt++; } // proie : toute espèce dont la fiche ne dit pas chasseur
     }
     assert(wild >= 200 && prey > hunt * 2, `graine ${sd} : ${wild} au registre, ${prey} proies pour ${hunt} chasseurs`);
     assert(C.worldCheck(s) === '', C.worldCheck(s)); setNpc(s, 5, { entityId: 4242 }); assert(/numéro/.test(C.worldCheck(s)), 'worldCheck voit un être mal numéroté');
