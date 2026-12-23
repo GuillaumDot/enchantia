@@ -1,6 +1,6 @@
 // www/src/act_pick.js — Épure des touches (pur, 0 DOM) : parmi tous les gestes possibles, lesquels montrer sous le pouce droit.
 // Combat : un gros bouton (Frapper, ou Finir le tour quand plus rien ne se joue), trois à côté à places fixes (la garde, la voix,
-// le geste du moment), le reste dans le volet « Tout ». Hors combat : le gros bouton fait ce qui est devant le héros, autour ne
+// le geste du moment), le reste dans le volet « Tout ». Une case visée : le gros bouton devient « Avancer ». Hors combat : le gros bouton fait ce qui est devant le héros, autour ne
 // reste que ce qui sert maintenant ; rien de grisé à l'écran. La voix choisit seule son meilleur mot (intimider à chances égales).
 export const PICK = Object.freeze({ side: 3, sure: 60, fair: 35 });
 export const WAIT = Object.freeze({ key: 'wait', grp: 'end', label: 'Finir le tour', ap: 0, icon: 'icon_wait' });
@@ -22,11 +22,12 @@ export function bestVoice(opts) {
   return best || opts.find((o) => o.key === 'yield') || null;
 }
 
-// list = tous les gestes du tour [{ key, grp: strike|guard|voice|help|cling|door|lob|shove|use, label, ap, off, hit?, best? }], ap = PA restants.
+// list = tous les gestes du tour [{ key, grp: go|strike|guard|voice|help|cling|door|lob|shove|use, label, ap, off, hit?, best? }], ap = PA restants.
 // -> { main, side: [≤ 3], rest: [le reste, pour le volet], more: un geste du volet est jouable }
-// mine faux (le tour d'un autre) : le gros bouton accélère le jeu, ou lui rend son allure.
+// mine faux (le tour d'un autre) : le gros bouton accélère le jeu, ou lui rend son allure ; rien d'autre, l'écran est à la scène.
 export function pickCombat(list, ap, mine = true, fast = false) {
-  const strike = list.find((a) => a.grp === 'strike'), main = !mine ? pickCombat.fast[fast ? 1 : 0] : canDo(strike, ap) ? strike : WAIT, side = [];
+  if (!mine) return { main: pickCombat.fast[fast ? 1 : 0], side: [], rest: [], more: false };
+  const strike = list.find((a) => a.grp === 'strike'), go = list.find((a) => a.grp === 'go'), main = canDo(go, ap) ? go : canDo(strike, ap) ? strike : WAIT, side = [];
   const guard = list.find((a) => a.grp === 'guard'), voice = list.find((a) => a.grp === 'voice' && a.best);
   if (guard) side.push(guard); // place fixe, même grisée : on voit que la garde est levée
   if (voice && (canDo(voice, ap) || voice.near)) side.push(voice);

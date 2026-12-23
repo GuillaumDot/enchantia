@@ -6,7 +6,7 @@
 import { getNpc } from './state.js';
 import { previewAction, enterCombat } from './combat.js';
 import { woundNeed } from './combat_body.js';
-import { combatDo, combatApproach, myTurn } from './combat_flow.js';
+import { combatDo, combatApproach, myTurn, dropAim } from './combat_flow.js'; import { planStrike } from './ap_plan.js';
 import { aggress } from './relations.js';
 import { hapticTap } from './native_bridge.js'; import { limbsOf, LIMB, LIMB_FR } from './combo.js'; import { oddsOf } from './act_pick.js';
 
@@ -43,6 +43,7 @@ export function openAnatomy(app, target, sx, sy) {
   const t = getNpc(s, target, N), f = t.injuryFlags | 0, bone = (s.ext[target] && s.ext[target].bone) | 0, beast = !!(t.bitFlags & 256);
   if (!(t.bitFlags & 1) || (t.ageLife & 7) < 2) return false;
   if (!myTurn(app)) { toast(app, 'Attendez votre tour'); return false; }
+  if (app.cflow && app.cflow.goal) dropAim(app); // on vise un corps : la case d'avant et sa bulle s'effacent
   const base = previewAction(s, me, { kind: 'attack', targetIdx: target, part: 0 }), far = base.reason === 'range' || base.reason === 'sight'; // trop loin : on choisit quand même, le héros ira au contact puis frappera là
   close(app); const A = app.anat || (app.anat = {}), root = (A.root = el('div', 'anat', app.hud.root)), box = el('div', 'anat-box' + (beast ? ' beast' : ''), root);
   root.onpointerdown = (e) => { if (e.target === root) { e.stopPropagation(); close(app); } };
@@ -57,7 +58,7 @@ export function openAnatomy(app, target, sx, sy) {
   for (const k of ['kick', 'knee', 'elbow', 'pommel', 'bash'].filter((x) => limbsOf(s, me).includes(x))) { const act = { kind: 'attack', targetIdx: target, part: LIMB[k].zone === 'h' ? 1 : 0, limb: k }, pv = previewAction(s, me, act), ok = far || pv.ok;
     const b = el('button', 'anat-l' + (ok ? '' : ' off'), row); el('b', '', b, LIMB_FR[k]); el('span', '', b, far || !pv.ok ? '' : `${pv.hit}\u202f%`); b.dataset.odds = !far && pv.ok ? oddsOf(pv.hit) : '';
     b.onclick = (e) => { e.stopPropagation(); if (!ok) { hapticTap('light'); return; } close(app); hapticTap('medium'); if (far) combatApproach(app, target, act); else combatDo(app, act); }; }
-  el('i', 'anat-ap', box, far ? 'trop loin' : `${base.ap} PA`);
+  const go = far && s.combat ? planStrike(s, me, target, s.combat.ap[s.combat.turn]) : null; el('i', 'anat-ap', box, go ? (go.k === 'join' ? `${go.ap}\u202fPA (${go.n}\u202fpas)` : 'trop loin') : `${base.ap} PA`);
   const c = app.ctx && app.ctx.canvas, m = app.ctx && app.ctx.entityMeshes.get(t.entityId);
   if (sx == null && m && c) { const v = m.position.clone(); v.y += 1; v.project(app.ctx.camera); sx = (v.x * 0.5 + 0.5) * c.clientWidth; sy = (-v.y * 0.5 + 0.5) * c.clientHeight; }
   place(app, box, 292, 222, sx ?? window.innerWidth / 2, sy ?? window.innerHeight / 2);

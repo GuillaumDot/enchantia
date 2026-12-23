@@ -145,11 +145,12 @@ function show1(D) {
   if (y >= 0) l.scrollTo({ top: y, behavior: scrollBeh() });
 }
 function pick(app, D, k, label) {
-  if (!D.src) return null; // dialogue déjà fermé (bouton fantôme)
+  const src = D.src, idx = D.idx; if (!src) return null; // dialogue déjà fermé (bouton fantôme)
   D.asked.add(k);
   const prev = D.full;
-  const r = D.src.pick(k) || {};
-  if (D.idx >= 0) { const s = app.state; noteDialog(s, D.idx, k, r); noteTalk(s, D.idx, k); D.src.title = titleFor(s, D.idx); } // « Qui es-tu ? » : on sait son nom ; présent, vol : il s'en souviendra
+  const r = src.pick(k) || {};
+  if (idx >= 0) { const s = app.state; noteDialog(s, idx, k, r); noteTalk(s, idx, k); src.title = titleFor(s, idx); } // « Qui es-tu ? » : on sait son nom ; présent, vol : il s'en souviendra
+  if (D.src !== src) { if (r.close) toast(app, r.text); return r; } // le choix a ouvert un autre dialogue (l'étal : son marchand) ou fermé celui-ci : rien d'autre à fermer ici
   if (r.mode) { D.more = D.more && r.mode === D.mode; D.mode = r.mode; }
   if (r.text !== undefined && r.text !== '') {
     if (prev) D.log = pushExchange(D.log, 'npc', prev);
@@ -181,8 +182,9 @@ export function openDialog(app, idx, greet, lead = '') { // lead : sa première 
 openDialog.hail = (app, idx, far = 14) => { openDialog.hailing = true; const t = openDialog(app, idx); openDialog.hailing = false; if (app.dlg.src) app.dlg.src.far = far; return t; };
 // Menu d'action générique : { title, sub, text, x, y, menu:[{k,label}], onPick(k) -> texte, bye? }. Un choix exécute puis ferme ; bye = libellé du refus ('' : aucun).
 openDialog.sheet = (app, o) => {
-  const D = ui(app); D.idx = -1; app.talkIdx = -1;
-  return show(app, D, { title: o.title, sub: o.sub, at: { x: o.x, y: o.y },
+  const D = ui(app), s = app.state, p = s && s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null; D.idx = -1; app.talkIdx = -1;
+  const far = p ? Math.max(2, Math.max(Math.abs(o.x - p.gridX), Math.abs(o.y - p.gridY)) + 1) || 2 : 2; // bête à trois cases, lot de terre vu de son coin : ouvert de loin, le menu ne se referme pas tout seul
+  return show(app, D, { title: o.title, sub: o.sub, at: { x: o.x, y: o.y, far },
     list: () => (o.bye === '' ? o.menu : o.menu.concat({ k: 'bye', label: o.bye || 'Rien.' })), pick: (k) => (k === 'bye' ? { close: true } : { text: o.onPick(k), close: true }) }, o.text);
 };
 openDialog.pick = (app, k) => app.dlg && app.dlg.src ? pick(app, app.dlg, k) : null;
@@ -198,7 +200,7 @@ export function stepDialog(app, dt) {
   const D = app.dlg, s = app.state; if (!D || !D.src || !s) return false;
   const p = getNpc(s, s.playerIdx, P), at = D.idx >= 0 ? getNpc(s, D.idx, N) : null;
   const far = at ? !(at.bitFlags & 1) || Math.max(Math.abs(at.gridX - p.gridX), Math.abs(at.gridY - p.gridY)) > (D.src.far || 2)
-    : D.src.at && Math.max(Math.abs(D.src.at.x - p.gridX), Math.abs(D.src.at.y - p.gridY)) > 2;
+    : D.src.at && Math.max(Math.abs(D.src.at.x - p.gridX), Math.abs(D.src.at.y - p.gridY)) > (D.src.at.far || 2);
   if (s.combat || far) { closeDialog(app); return false; }
   const tc = D.idx >= 0 && !D.src.far ? talkClock(s, D.idx) : null; // le temps file : il presse le héros (la phrase s'ajoute à la suite), puis s'en va (talk_clock.js)
   if (tc && tc.close) { say(D, tc.text); toast(app, tc.text); closeDialog(app); return false; }

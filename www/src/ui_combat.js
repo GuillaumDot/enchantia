@@ -7,9 +7,9 @@ import { faceOf, reactState } from './combat_react.js';
 import { isDown } from './combat_body.js';
 import { bodyLine } from './combat_fx.js';
 import { talkLine, talkBark } from './restraint_fx.js'; import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
-import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js'; import { heftLine } from './arm_heft.js';
+import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js'; import { heftLine } from './arm_heft.js'; import { plateOf } from './ui_plate.js';
 
-const N = {}, M = {}, _v = new THREE.Vector3(), MAX = 16, CHIPS = 7, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
+const N = {}, M = {}, _h = {}, _v = new THREE.Vector3(), MAX = 16, CHIPS = 7, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit',
   priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur', merchant: 'Marchand', beggar: 'Mendiant', child: 'Enfant', wanderer: 'Vagabond' };
 const BEAST = ['Loup', 'Sanglier', 'Ours', 'Cerf'], PART = ['', ' à la tête', ' au bras gauche', ' au bras droit', ' à la jambe gauche', ' à la jambe droite'];
@@ -30,7 +30,7 @@ function ui(app) {
   if (app.cui !== undefined) return app.cui;
   if (typeof document === 'undefined' || !app.hud || !app.ctx) return (app.cui = null);
   const root = el('div', 'cbt', app.hud.root), U = { root, key: '', logT: [], rings: [], line: null, bannerT: 0, intent: null, intentT: 0 };
-  U.init = el('div', 'cbt-init', root); U.banner = el('div', 'cbt-banner', root); U.log = el('div', 'cbt-log', root);
+  U.init = el('div', 'cbt-init', root); U.banner = el('div', 'cbt-banner', root); U.log = el('div', 'cbt-log', (app.hud.portraits && app.hud.portraits[0].parentNode) || root); // le journal suit les portraits, à gauche : le bas de l'écran reste à la scène
   U.aim = el('div', 'cbt-aim', root); U.tag = el('div', 'cbt-tag', root);
   const ring = new THREE.RingGeometry(0.62, 0.8, 32, 1, Math.PI * 0.72, Math.PI * 1.56).rotateX(-Math.PI / 2); // ouvert sur 100° : le dos
   for (let i = 0; i < MAX; i++) { // pool fixe : zéro allocation en jeu
@@ -39,12 +39,22 @@ function ui(app) {
   }
   U.line = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.16).rotateX(-Math.PI / 2).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ color: 0xd8432c, transparent: true, depthWrite: false, depthTest: false }));
   U.line.renderOrder = 6; U.line.visible = false; U.line.layers.set(5); app.ctx.scene.add(U.line);
+  (app.ctx.after || (app.ctx.after = {})).cbt = (dt) => placed(app, U, dt); // après le dessin, comme les paroles et l'étiquette (render3d)
   return (app.cui = U);
 }
 
-function screen(app, mesh, y) { // position écran au-dessus d'un mesh
-  const c = app.ctx.canvas; _v.set(mesh.position.x, mesh.position.y + y, mesh.position.z).project(app.ctx.camera);
-  return [(_v.x * 0.5 + 0.5) * c.clientWidth, (-_v.y * 0.5 + 0.5) * c.clientHeight, _v.z < 1];
+// L'étiquette d'intention collée à la tête de celui qui agit (couché, à quatre pattes : là où elle est), et les places que le combat prend à
+// l'écran : une parole ne passe dessous ni la bulle d'aperçu, ni l'ordre de jeu, ni les portraits et leur journal, et ne se pose pas sur la tête
+// du héros, où elle semblerait la sienne (bark_spot.js).
+const boxOf = (e) => { const r = e.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.bottom, bw: r.width, bh: r.height } : null; };
+function placed(app, U, dt) {
+  const c = app.ctx.canvas, im = U.tagOn && app.ctx.entityMeshes.get(U.tagOn);
+  const at = (m, d) => { const H = plateOf.head(m, _h); _v.set(H.x, H.y - d, H.z).project(app.ctx.camera); return [(_v.x * 0.5 + 0.5) * c.clientWidth, (-_v.y * 0.5 + 0.5) * c.clientHeight]; };
+  if (im) { const [x, y] = at(im, 0); U.tag.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }
+  const on = !!app.state.combat, aim = U.aim.classList.contains('on'); if (!on && !aim) { app.ctx.hudBoxes = null; U.boxT = 0; return; }
+  if ((U.boxT -= dt) > 0 && U.boxAim === aim && !U.aimNew) return; U.boxT = 0.3; U.boxAim = aim; U.aimNew = false; // relu trois fois par seconde, et dès que la bulle change
+  const me = on && app.ctx.entityMeshes.get(app.state.playerIdx + 1), top = me && at(me, 0), low = me && at(me, 0.5);
+  app.ctx.hudBoxes = [aim && U.aim, on && U.init, on && (U.log.parentNode === U.root ? U.log : U.log.parentNode)].map((e) => e && boxOf(e)).filter(Boolean); if (me) app.ctx.hudBoxes.push({ x: low[0], y: low[1], bw: Math.max(12, (low[1] - top[1]) * 0.6), bh: Math.max(14, low[1] - top[1]) }); // plus étroit que sa tête : ses propres paroles s'y posent
 }
 
 function drawInit(U, s, cb) { // ordre de jeu à partir de l'acteur courant ; PV en barre
@@ -89,8 +99,7 @@ export function drawCombatUi(app, dt, F) {
   else drawInit(U, s, cb);
   drawRings(app, U, s, cb, F, t);
   const im = cb && F.phase === 'act' && U.intent && U.intent.a === F.cur && app.ctx.entityMeshes.get(F.cur + 1);
-  U.tag.classList.toggle('on', !!im);
-  if (im) { U.tag.dataset.side = side(s, F.cur); const [x, y] = screen(app, im, 2.5); U.tag.style.transform = `translate(${x | 0}px,${y | 0}px) translate(-50%,-100%)`; }
+  U.tag.classList.toggle('on', !!im); U.tagOn = im ? F.cur + 1 : 0; if (im) U.tag.dataset.side = side(s, F.cur);
   if ((U.bannerT -= dt) <= 0 || app.hud.toast.classList.contains('on')) U.banner.classList.remove('on'); // un mot du geste joué remplace la bannière
   for (let i = U.logT.length - 1; i >= 0; i--) if ((U.logT[i] -= dt) <= 0) { U.logT.splice(i, 1); if (U.log.firstChild) U.log.firstChild.remove(); }
   if (app.hud.reticle.style.display === 'none') U.aim.classList.remove('on');
@@ -147,32 +156,32 @@ export function combatLog(app, e) {
   talkBark(app, e, (i) => app.ctx.entityMeshes.get(i + 1)); // le plus fort qui raisonne ou nargue : sa réplique au-dessus de sa tête (restraint_fx.js)
   if (!s.combat && e.t !== 'death') return false;
   const l = line(s, e); if (!l) return false;
-  el('div', 'cbt-l ' + l[0], U.log, l[1]); U.logT.push(4.5);
-  while (U.log.childNodes.length > 3) { U.log.firstChild.remove(); U.logT.shift(); } // trois lignes, qui s'effacent : le combat se lit sur la scène
+  el('div', 'cbt-l ' + l[0], U.log, l[1]); U.logT.push(3.6);
+  while (U.log.childNodes.length > 2) { U.log.firstChild.remove(); U.logT.shift(); } // deux lignes, qui s'effacent : le combat se lit sur la scène
   return true;
 }
 
-// Bulle d'aperçu au réticule (tap 1) : chances, dégâts, coût, ou raison du refus.
+// Bulle d'aperçu au réticule (tap 1), deux lignes : qui, puis chances, dégâts, coût ou raison du refus. Ce que disent déjà le gros bouton (le geste)
+// et la rangée de losanges (ce qu'il restera) n'y est pas répété.
 export function showAim(app, o) {
   const U = ui(app); if (!U) return o; const s = app.state, r = app.hud.reticle.getBoundingClientRect();
   if (!o) { U.aim.classList.remove('on'); return o; }
-  let h;
+  let h; const wait = o.mine ? '' : '<br><small>Attendez votre tour</small>';
   if (o.kind === 'attack') {
-    const pv = o.pv, ok = pv.ok && o.mine;
+    const pv = o.pv, more = [o.blk ? `🛡 pare <b>${o.blk}%</b>` : '', heftLine(pv), ...(pv.notes || []), pv.read].filter(Boolean);
     h = `<b class="${side(s, o.idx)}">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span><br>`
-      + (pv.reason && pv.reason !== 'ap' ? `<em>${pv.reason === 'range' && o.melee ? 'Trop loin : au corps à corps, il faut être côte à côte' : REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
-        : `Toucher <b>${pv.hit}%</b> · Dégâts <b>${pv.min}–${pv.max}</b> · <b>${pv.ap} PA</b>${o.blk ? `<br>🛡 Bouclier : pare <b>${o.blk}%</b> des coups` : ''}${heftLine(pv) ? `<br><i class="kn-read">${heftLine(pv)}</i>` : ''}${pv.notes && pv.notes.length ? `<br><i>${pv.notes.join(' · ')}</i>` : ''}${pv.read ? `<br><i class="kn-read">${pv.read}</i>` : ''}`)
-      + `<br><small>${!o.mine ? 'Attendez votre tour' : !o.fight ? 'Retouchez pour engager le combat' : ok ? 'Retouchez pour frapper · appui long : viser un membre' : pv.reason === 'range' || pv.reason === 'sight' ? 'Retouchez pour vous approcher' : pv.reason === 'ap' ? `Il vous reste ${o.ap} PA` : ''}</small>`;
+      + (o.plan && o.plan.n ? (o.plan.k === 'join' ? `Y aller et frapper : <b>${o.plan.ap} PA</b>` : `<em>Trop loin pour frapper ce tour</em>`) : pv.reason && pv.reason !== 'ap' ? `<em>${pv.reason === 'range' && o.melee ? 'Trop loin : il faut être côte à côte' : REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
+        : `<b>${pv.hit}%</b> · <b>${pv.min}–${pv.max}</b> dégâts · ${pv.reason === 'ap' ? `<em>${pv.ap} PA requis</em>` : `<b>${pv.ap} PA</b>`}${more.length ? `<br><i class="kn-read">${more.join(' · ')}</i>` : ''}`)
+      + (o.mine && !o.fight ? '<br><small>Retouchez pour engager le combat</small>' : wait);
   } else if (o.kind === 'mate') { // un des vôtres : son état, son ordre
-    h = `<b class="ally">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span>${o.bleed ? ' <em>saigne</em>' : ''}${o.order ? `<br>Ordre : <b>${(ORDERS.find((q) => q.k === o.order) || ORDERS[0]).label.replace('…', '')}</b><br><small>${o.inn ? '' : 'Loin de la mêlée · '}Retouchez : ses ordres</small>` : `<br><small>${o.inn ? 'Il se bat à vos côtés' : 'Il ne prend pas part au combat'}</small>`}`;
+    h = `<b class="ally">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span>${o.bleed ? ' <em>saigne</em>' : ''}<br>${o.order ? `Ordre : <b>${(ORDERS.find((q) => q.k === o.order) || ORDERS[0]).label.replace('…', '')}</b><small>${o.inn ? '' : ' · loin de la mêlée'} · retouchez : ses ordres</small>` : `<small>${o.inn ? 'Il se bat à vos côtés' : 'Il ne prend pas part au combat'}</small>`}`;
   } else {
-    const ok = o.mine && o.cost <= o.ap, k = o.risk || { opp: 0, watch: 0 };
-    h = `Avancer : <b>${o.cells} case${o.cells > 1 ? 's' : ''}</b> · <b>${o.cost} PA</b> (reste ${o.ap})`
-      + (k.opp ? `<br><em>⚠ ${k.opp} attaque${k.opp > 1 ? 's' : ''} d'opportunité : vous quittez le contact</em>` : '') + (k.watch ? `<br><em>⚠ ${k.watch} ennemi${k.watch > 1 ? 's vous guettent' : ' vous guette'}</em>` : '')
-      + `<br><small>${!o.mine ? 'Attendez votre tour' : ok ? 'Retouchez pour avancer' : 'Pas assez de PA : avance jusqu\'à épuisement'}</small>`;
+    const k = o.risk || { opp: 0, watch: 0 };
+    h = (!o.cells ? (o.ap > 0 ? 'Aucun chemin jusque-là' : 'Plus de points pour marcher') : `<b>${o.cells} case${o.cells > 1 ? 's' : ''}</b> · <b>${o.cost} PA</b>${o.done ? '' : ` <em>sur ${o.all}</em>`}`)
+      + (k.opp ? `<br><em>⚠ ${k.opp} coup${k.opp > 1 ? 's' : ''} gratuit${k.opp > 1 ? 's' : ''} : vous quittez le contact</em>` : '') + (k.watch ? `<br><em>⚠ ${k.watch} ennemi${k.watch > 1 ? 's vous guettent' : ' vous guette'}</em>` : '') + wait;
   }
   U.aim.innerHTML = h; U.aim.classList.add('on');
-  const w = U.aim.offsetWidth / 2 + 8, x = Math.max(w, Math.min(innerWidth - w, r.left + r.width / 2)), y = Math.max(U.aim.offsetHeight + 8, r.top - 8); // la bulle ne sort jamais de l'écran
-  U.aim.style.transform = `translate(${x | 0}px,${y | 0}px) translate(-50%,-100%)`;
+  const w = U.aim.offsetWidth / 2 + 8, x = Math.max(w, Math.min(innerWidth - w, r.left + r.width / 2)), P = app.hud.apx && app.hud.apx.box.getBoundingClientRect(), low = P && P.width && x + w > P.left && x - w < P.right ? P.top - 4 : innerHeight - 8, y = Math.max(U.aim.offsetHeight + 8, Math.min(low, r.top - 8)); // la bulle ne sort jamais de l'écran, ni ne couvre les points d'action
+  U.aim.style.transform = `translate(${x | 0}px,${y | 0}px) translate(-50%,-100%)`; U.aimNew = true;
   return o;
 }

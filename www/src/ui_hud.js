@@ -3,7 +3,7 @@
 import { getNpc } from './state.js'; import { topLevel } from './disciplines.js';
 import { renderCharcoalMap } from './ui_views.js';
 import { initCompass, updateCompass, drawMiniOverlay } from './ui_compass.js'; import { attachSeal, petalInfo } from './ui_seal.js';
-import { initThumb, drawThumb, closeAll } from './ui_thumb.js';
+import { drawAp } from './ui_ap.js'; import { initThumb, drawThumb, closeAll } from './ui_thumb.js';
 import { clockOf, workLine, workMark } from './work_clock.js'; import { updateBars } from './ui_bars.js'; import { compassMarks } from './map_data.js';
 import { dayGoal } from './job_quota.js';
 
@@ -97,7 +97,8 @@ export function updateHud(hud, v) {
   });
   if (v.s) { hud.st = v.s; heroStats(hud, v.s); }
   const fight = !!v.inCombat;
-  if (fight) drawThumb(hud, hud.th, v.actions || [], v.ap ?? 10, !!v.undo, v.mine !== false, !!v.fast); else closeAll(hud); // un gros bouton, trois gestes, Tout (act_pick.js)
+  if (fight) hud.th.legend = v.plan ? v.plan.legend : null;
+  if (fight) drawAp(hud, v.ap ?? 10, v.mine !== false, v.plan, drawThumb(hud, hud.th, v.actions || [], v.ap ?? 10, !!v.undo, v.mine !== false, !!v.fast).main); else { closeAll(hud); drawAp.end(hud); } // un gros bouton, trois gestes, Tout (act_pick.js) ; les dix points du tour (ui_ap.js)
   const me = v.party && v.party[0]; setFlag(hud, 'calm', hud.root, 'calm', !fight && !!me && me.hp >= me.maxHp); // indemne et au calme : le portrait s'efface (Diorama)
   setFlag(hud, 'fight', hud.root, 'in-combat', fight);
   if (fight && hud.seal && hud.seal.open) hud.seal.close();
