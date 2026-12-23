@@ -16,7 +16,7 @@ import { iconSvg } from './ui_icons.js'; import { knackBox } from './ui_knack.js
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const DIRS = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest', 'au nord', 'au nord-est'];
-export const PERK_FR = { steady_hand: ['Main sûre', 'Précision +5'], iron_lungs: ['Souffle de fer', 'Fatigue −15 %'], butcher: ['Boucher', 'Dépeçage +25 %'], banker: ['Banquier', 'Réserve de PA +3'],
+export const PERK_FR = { steady_hand: ['Main sûre', 'Précision +5'], iron_lungs: ['Souffle de fer', 'Fatigue −15 %'], butcher: ['Boucher', 'Dépeçage +25 %'], banker: ['Banquier', 'Garde 3 PA d\'un tour à l\'autre'],
   quickstep: ['Pas vif', 'Actions −1 PA'], keen_eye: ['Œil vif', 'Critique +10 %'], bonesetter: ['Rebouteux', 'Soins +10'], hardy: ['Endurci', 'Réduction +5 %'], piercer: ['Perce-armure', 'Pénétration +10 %'],
   sapper: ['Sapeur', 'Dégâts aux portes ×2'], forgemaster: ['Maître-forgeron', 'Qualité de forge +15'], green_thumb: ['Main verte', 'Récoltes +20 %'], angler: ['Pêcheur', 'Pêche +25 %'],
   miner: ['Mineur', 'Minerai +25 %'], steward: ['Intendant', 'Revenus du fief +10 %'] };

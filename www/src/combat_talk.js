@@ -81,6 +81,7 @@ export function talkExec(s, cb, slot, idx, act, pv) {
   const R = cb && cb.rs && cb.rs[t];
   if (k === 'mock' && R && /hot|proud|bold/.test(traitsOf(s, t).temper.k)) R.ang += ok ? 0.35 : 0.2; // ça le pique au vif
   if (!ok) return { ok: true, hit: false, kind: k };
+  if (k === 'mock' && cb) (cb.hitBy || (cb.hitBy = {}))[t] = idx; // provoqué : c'est à lui qu'il en veut (combat_flow.pickAiTarget)
   const left = wear(s, t, k === 'trick' && ev.fx === 'flames' ? 'bluff' : k, pv.odds || 1);
   if (left <= 0) {
     if (t === s.playerIdx) { if (shaken(s, t)) { stun(s, t, RESTRAIN.shaken); s.events.push({ t: 'shaken', idx: t, by: idx, tick: s.tick }); } }

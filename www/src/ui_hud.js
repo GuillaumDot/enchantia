@@ -97,7 +97,7 @@ export function updateHud(hud, v) {
   });
   if (v.s) { hud.st = v.s; heroStats(hud, v.s); }
   const fight = !!v.inCombat;
-  if (fight) drawThumb(hud, hud.th, v.actions || [], v.ap ?? 10, !!v.undo); else closeAll(hud); // un gros bouton, trois gestes, Tout (act_pick.js)
+  if (fight) drawThumb(hud, hud.th, v.actions || [], v.ap ?? 10, !!v.undo, v.mine !== false, !!v.fast); else closeAll(hud); // un gros bouton, trois gestes, Tout (act_pick.js)
   const me = v.party && v.party[0]; setFlag(hud, 'calm', hud.root, 'calm', !fight && !!me && me.hp >= me.maxHp); // indemne et au calme : le portrait s'efface (Diorama)
   setFlag(hud, 'fight', hud.root, 'in-combat', fight);
   if (fight && hud.seal && hud.seal.open) hud.seal.close();

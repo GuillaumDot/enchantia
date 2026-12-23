@@ -174,7 +174,7 @@ function mess(s, i, n, e, p, hour) {
   const need = p.hunger > BODY.bad ? 'hunger' : p.thirst > BODY.bad ? 'thirst' : '';
   if (!need) { if (n.loyalty < 128 && hour === 20) p.loyalty = n.loyalty + 4; return; }
   p.loyalty = Math.max(0, n.loyalty - 6);
-  if (p.loyalty < 40) { delete e.follow; delete e.order; s.events.push({ t: 'body', idx: i, k: 'mate_left', tick: s.tick }); }
+  if (p.loyalty < 40) { delete e.follow; delete e.order; e.hired = 0; p.faction = 1; p.bitFlags = (n.bitFlags | FL.CIVIL) & ~FL.HOSTILE; s.events.push({ t: 'body', idx: i, k: 'mate_left', tick: s.tick }); } // un simple habitant : plus dans ton camp, plus à ta solde
   else if (hour % 4 === 0) s.events.push({ t: 'body', idx: i, k: 'mate_' + need, tick: s.tick });
 }
 const MEALS = [7, 12, 19]; function waterNear(s, x, y, r = 8) { for (let dy = -r; dy <= r; dy += 2) for (let dx = -r; dx <= r; dx += 2) if ((getCell(s.grid, x + dx, y + dy) & 15) === 4) return true; return false; }

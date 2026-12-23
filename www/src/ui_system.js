@@ -2,11 +2,11 @@
 // application des réglages d'expérience : lecture du monde (Diorama : rien ne flotte à l'écran ; Guidé : marqueurs, flèches et
 // mini-carte), son du jeu (coupé : la musique du téléphone continue seule), vibrations, micro-indices. Export .enc par la feuille
 // de partage du téléphone (Fichiers, AirDrop, Messages), import sans filtre de type (iOS grise les extensions qu'il ne connaît pas).
-import { QUALITY_TIERS } from './data_world.js';
+import { QUALITY_TIERS, MATH_CAPS } from './data_world.js';
 import { stepPerf } from './gfx_perf.js';
 import { unlock } from './audio.js';
 import { hapticTap } from './native_bridge.js';
-import { mates } from './squad.js';
+import { mates } from './squad.js'; import { getNpc } from './state.js'; import { mateLabel, gearPick, sackBox } from './ui_mate_gear.js';
 import { renderSheet } from './ui_sheet.js';
 import { PHYS } from './phys_body.js';
 
@@ -95,10 +95,15 @@ export function renderDiag(el, app) { // onglet Diagnostic : ce que le télépho
 
 export function renderMates(el, app, idx) { // Compagnons : la même fiche que le héros, pour chacun des vôtres
   el.replaceChildren();
-  const s = app.state, list = mates(s);
+  const s = app.state, list = mates.shown(s);
   if (!list.length) { h('p', 'note', el, 'Vous marchez seul. Une recrue, une bête apprivoisée ou un proche qui vous suit apparaîtra ici, avec la même fiche que la vôtre.'); return el; }
   const cur = list.includes(idx) ? idx : list[0], bar = h('div', 'set-actions', el), body = h('div', '', el);
-  for (const i of list) { const b = h('button', i === cur ? 'on' : '', bar, (s.ext[i] && s.ext[i].name) || 'Compagnon ' + (list.indexOf(i) + 1)); b.onclick = () => renderMates(el, app, i); }
-  renderSheet(body, app, null, cur);
+  for (const i of list) { const b = h('button', i === cur ? 'on' : '', bar, mateLabel(s, i)); b.onclick = () => renderMates(el, app, i); }
+  const beast = getNpc(s, cur, {}).bitFlags & MATH_CAPS.FLAGS.BEAST;
+  const sheet = (msg = '', ok = true) => {
+    body.replaceChildren(); if (msg) h('p', 'mg-msg ' + (ok ? 'good' : 'bad'), body, msg);
+    renderSheet(h('div', '', body), app, null, cur, { name: mateLabel(s, cur), pick: beast ? null : (slot) => gearPick(body, app, cur, slot, sheet) }); if (!beast) sackBox(body, app, cur, sheet);
+  };
+  sheet();
   return el;
 }

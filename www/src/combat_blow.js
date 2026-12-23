@@ -13,7 +13,7 @@ import { getNpc, setNpc } from './state.js';
 import { ARMOR_MATRIX } from './data_gear.js';
 import { bodyKg, forceOf } from './heft.js';
 import { loadOf } from './body.js';
-import { armOf, stun, BODY } from './combat_body.js';
+import { armOf, stun, BODY } from './combat_body.js'; import { getMasteryModifiers } from './combat.js';
 import { guardOf } from './combat_guard.js';
 import { shoveInto } from './combat_env.js';
 import { buffOf } from './mastery.js';
@@ -67,7 +67,8 @@ export function koChance(s, a, t, k, w = armOf(s, a), kind = kindOf(w.base), har
 export function afterBlow(s, a, t, part, dmg, crit, lethal) {
   if (!(dmg > 0)) return null;
   const w = armOf(s, a), L = strikeOf.last(a, t, s.tick, w.base), kind = L ? L.kind : kindOf(w.base), hard = L ? L.hard : 1, edge = L ? Math.max(0.5, L.edge) : 1, at = getNpc(s, a, A);
-  setNpc(s, a, { fatigue: Math.min(255, at.fatigue + BLOW.tired + heavyOf(s, a) * BLOW.tiredLoad + (L ? L.tired : 0)) }); // l'armure et le sac pèsent à chaque coup, l'arme trop lourde aussi
+  const wind = getMasteryModifiers(s, a, 'fists').fatigueRed, tire = (BLOW.tired + heavyOf(s, a) * BLOW.tiredLoad + (L ? L.tired : 0)) * (1 - wind), whole = Math.floor(tire + 1e-6);
+  setNpc(s, a, { fatigue: Math.min(255, at.fatigue + whole + (wind && s.rng() < tire - whole ? 1 : 0)) }); // l'armure et le sac pèsent à chaque coup, l'arme trop lourde aussi
   const f = clamp(0, 3, Math.round(blowForce(s, a, t, dmg, w) * clamp(0.6, 1.25, hard) * 10) / 10), ev = { t: 'blow', a, d: t, f, kind, part, tick: s.tick }; if (L) { ev.z = L.z; ev.mat = L.mat; if (/^(mail|plate)$/.test(armorOf(s, t))) ev.ar = 1; }
   if (lethal) { s.events.push(ev); return ev; }
   const d = getNpc(s, t, D), k = dmg / Math.max(1, d.maxHp), beast = !!(d.bitFlags & FL.BEAST);

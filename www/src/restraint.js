@@ -10,16 +10,16 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { traitsOf } from './hero_traits.js';
 import { discLevel, D } from './disciplines.js';
-import { judge, nerveOf } from './judge.js';
+import { judge, nerveOf, mightOf, seemOf } from './judge.js';
 import { isPredator } from './beast_mood.js';
 import { inParty, sideOf, isFeud, REL, SIDE } from './relations.js';
 import { opinionOf, TONE } from './npc_bonds.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
-// trop faible pour lui (rapport de forces), pour une bête ; portée de voix ; usure du cran ; colère par part de PV perdue, par tour ;
+// trop faible pour lui (rapport de forces, les siens compris), pour une bête ; alone : et lui-même plus fort, sans compter sa bande ; portée de voix ; usure du cran ; colère par part de PV perdue, par tour ;
 // tours de retenue avant de tourner le dos ; seuil de PV qui rend sérieux ; Cercle pour les tours ; cran rendu au héros après un frisson
 export const RESTRAIN = Object.freeze({ weak: 2.2, beast: 2.5, voice: 4, wear: Object.freeze({ reason: 0.3, mock: 0.25, trick: 0.35, bluff: 0.4 }),
-  hurt: 3, wane: 0.12, turns: 4, serious: 0.6, magic: 25, shaken: 2, regain: 0.5 });
+  alone: 1.4, hurt: 3, wane: 0.12, turns: 4, serious: 0.6, magic: 25, shaken: 2, regain: 0.5 });
 const SPARE = { gentle: 1, pious: 1, loyal: 1, wary: 1, thrifty: 1, stoic: 1, hardy: 1, curious: 1, dreamy: 1 };
 const MOCK = { proud: 1, hot: 1, jovial: 1, greedy: 1, bold: 1, sly: 1 };
 const TOY = { sly: 1, curious: 1, dreamy: 1, proud: 1, jovial: 1 };
@@ -30,7 +30,7 @@ export function stanceOf(s, i, t) {
   if (i === s.playerIdx || inParty(s, i) || t < 0) return 'serious';
   const n = getNpc(s, i, N), e = s.ext[i] || {}, r = judge(s, i, t);
   if (n.bitFlags & FL.BEAST) return !e.kind && !e.boss && r.odds >= RESTRAIN.beast && (n.hunger | 0) <= 200 && (isPredator(n, e) || (n.beastVar & 3) === 1) ? 'bluff' : 'serious'; // repue : elle gronde et charge pour rire ; affamée, elle mange
-  if (r.odds < RESTRAIN.weak || (t === s.playerIdx && isFeud(s, i) && opinionOf(s, i) <= TONE.fear)) return 'serious'; // à sa mesure, ou une vieille haine
+  if (r.odds < RESTRAIN.weak || mightOf(s, i) / Math.max(0.5, seemOf(s, t, 1)) < RESTRAIN.alone || (t === s.playerIdx && isFeud(s, i) && opinionOf(s, i) <= TONE.fear)) return 'serious'; // à sa mesure, ou une vieille haine
   const tk = traitsOf(s, i).temper.k, warm = t === s.playerIdx && opinionOf(s, i) >= TONE.warm, duty = sideOf(s, i, n) === SIDE.TOWN;
   if (warm || (duty && !MOCK[tk])) return 'spare'; // un ami, ou un garde qui fait son devoir : on raisonne
   if (TOY[tk] && discLevel(s, i, D.CERCLE) >= RESTRAIN.magic) return 'toy';

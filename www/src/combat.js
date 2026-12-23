@@ -6,11 +6,13 @@ import { getCell, setCell } from './grid.js'; import { armOf, wound, fall, sever
 
 import { blowMods, afterBlow } from './combat_blow.js'; import { koSkip } from './afflict.js'; // genre du coup, poids, assommer, enduits
 import { withLimb, comboMods, comboAfter } from './combo.js'; // enchaînements ; pied, genou, coude, pommeau, bouclier
-import { faunaTraits } from './fauna.js'; // renard, lynx, chamois, goule : leur cuir et leur dépouille
+import { occupantAt, swapAfterStep } from './collide.js'; import { faunaTraits } from './fauna.js'; // renard, lynx, chamois, goule : leur cuir et leur dépouille
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {};
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const isChild = (s, i) => (s.dv.getUint8(i * 64 + 63) & 7) < 2; // Protection Absolue O(1)
+// Talents qui encaissent (Endurci) : ce que le corps retire en plus de l'armure.
+const soak = (e) => { let r = 0; for (const k of (e && e.perks) || []) r += (PERKS[k] && PERKS[k].dr) || 0; return r; };
 const flags = (s, i) => s.dv.getUint32(i * 64 + 32, true);
 const cells = (m) => m / C.CELL_M;
 
@@ -63,10 +65,11 @@ function preview0(s, actorIdx, act) {
   res.hit = clamp(C.ACC_MIN, C.ACC_MAX, Math.round(cls.acc + a.level * C.DISC_ACC + w.acc + m.acc - cover
     + (ha > hd ? C.HEIGHT : 0) - C.ANATOMY[part] - pen));
   const effDT = Math.max(0, dt * (1 - clamp(0, C.ARMOR_PEN_MAX, m.pen)));
-  const dr = clamp(0, C.DR_MAX, ar.dr), raw = w.dmg + m.dmg;
+  const dr = clamp(0, C.DR_MAX, ar.dr + soak(de)), raw = w.dmg + m.dmg;
   res.min = Math.max(1, Math.floor((raw * 0.8 - effDT) * (1 - dr)));
   res.max = Math.max(1, Math.floor((raw * 1.2 - effDT) * (1 - dr)));
   duelMods(s, actorIdx, t, res); blowMods(s, actorIdx, t, w, res, part); comboMods(s, actorIdx, t, res); // attaque combinée, parade de l'arme adverse (mastery.js) ; armure contre tranchant, pointe ou masse, poids porté (combat_blow.js)
+  if (part === 1) { res.min = Math.round(res.min * C.HEAD_DMG); res.max = Math.round(res.max * C.HEAD_DMG); } // à la tête : moins sûr, mais il le sent passer
   res.ap = Math.max(C.AP_FLOOR_ACTION, w.ap - m.apRed + (res.apHeft | 0)); // arme trop lourde pour ce bras : un PA de plus ; bois vif : un de moins (arm_heft.js)
   res.ok = slot < 0 || cb.ap[slot] >= res.ap; if (!res.ok) res.reason = 'ap';
   return res;
@@ -83,9 +86,13 @@ function exec0(s, actorIdx, act) {
   if (!pv.ok || !(flags(s, actorIdx) & FL.ALIVE)) return { ok: false, reason: pv.ok ? 'dead' : pv.reason || 'ap' };
   if (slot >= 0) cb.ap[slot] -= pv.ap; if (isEnvAct(act)) { if (cb) cb.undo = null; return envExec(s, cb, slot, actorIdx, act, pv); }
   if (act.kind === 'move') {
-    const a = getNpc(s, actorIdx, A), ev = s.events.length;
-    if (cb) cb.undo = { idx: actorIdx, x: a.gridX, y: a.gridY, ap: pv.ap };
+    const a = getNpc(s, actorIdx, A), ev = s.events.length, x0 = a.gridX, y0 = a.gridY, rl = cb && actorIdx === s.playerIdx && s.cellAt ? occupantAt(s, act.x, act.y, actorIdx) : -1; // rl : le compagnon dont le héros prend la place
+    if (cb) cb.undo = { idx: actorIdx, x: x0, y: y0, ap: pv.ap };
     if (s.blocked && s.blocked(act.x, act.y, actorIdx)) { if (slot >= 0) cb.ap[slot] += pv.ap; return { ok: false, reason: 'blocked' }; }
+    if (rl >= 0) { // relève : ils échangent leurs places, dos à dos ; personne ne peut en profiter
+      const m = getNpc(s, rl, B), mx = m.gridX, my = m.gridY; face(s, actorIdx, rl); setNpc(s, actorIdx, { gridX: act.x, gridY: act.y, actionAnim: 1 }); swapAfterStep(s, actorIdx, x0, y0); cb.undo.m = rl; cb.undo.mx = mx; cb.undo.my = my;
+      const n0 = s.events.length, up = arrive(s, cb, actorIdx); if (s.events.length !== n0) cb.undo = null; s.events.push({ t: 'relay', a: actorIdx, idx: rl, tick: s.tick }); return { ok: true, kind: 'move', stopped: !up, relay: rl };
+    }
     if (cb && !leave(s, cb, actorIdx, act.x, act.y)) { cb.undo = null; return { ok: true, kind: 'move', stopped: true }; } // fauché par une attaque d'opportunité
     setNpc(s, actorIdx, { gridX: act.x, gridY: act.y, actionAnim: 1 }); const up = !cb || arrive(s, cb, actorIdx); // vigilance adverse, feu, huile
     if (cb && s.events.length !== ev) cb.undo = null; // un pas qui a coûté du sang ne s'annule pas
@@ -96,10 +103,10 @@ function exec0(s, actorIdx, act) {
   if (act.kind === 'heal') { // Prêtre-Guérisseur : fournitures + PA, portée 1 case, zéro soin magique
     const t = getNpc(s, act.targetIdx, B), a = getNpc(s, actorIdx, A), e = ext(s, actorIdx);
     if (Math.max(Math.abs(t.gridX - a.gridX), Math.abs(t.gridY - a.gridY)) > 1 || (e.inv.bandage | 0) < 1) { if (slot >= 0) cb.ap[slot] += pv.ap; return { ok: false, reason: 'supplies_or_range' }; }
-    e.inv.bandage--; setNpc(s, act.targetIdx, { hp: Math.min(t.maxHp, t.hp + 12 + jobFx(s, actorIdx, 'bandage', 'care')), injuryFlags: t.injuryFlags & ~32 }); splint(s, act.targetIdx); s.events.push({ t: 'care', a: actorIdx, d: act.targetIdx, k: 'heal', tick: s.tick }); return { ok: true, kind: 'heal' };
+    e.inv.bandage--; setNpc(s, act.targetIdx, { hp: Math.min(t.maxHp, t.hp + 12 + jobFx(s, actorIdx, 'bandage', 'care') + ((e.perks || []).includes('bonesetter') ? PERKS.bonesetter.heal : 0)), injuryFlags: t.injuryFlags & ~32 }); splint(s, act.targetIdx); s.events.push({ t: 'care', a: actorIdx, d: act.targetIdx, k: 'heal', tick: s.tick }); return { ok: true, kind: 'heal' };
   }
   const t = act.targetIdx, hit = s.rng() * 100 < pv.hit;
-  setNpc(s, actorIdx, { actionAnim: 2, targetId: t + 1 }); if (cb) s.memory.set(t, s.tick + C.COMBAT_MEMORY_S); noteAttack(s, actorIdx, t); face(s, actorIdx, t);
+  setNpc(s, actorIdx, { actionAnim: 2, targetId: t + 1 }); if (cb) { s.memory.set(t, s.tick + C.COMBAT_MEMORY_S); (cb.hitBy || (cb.hitBy = {}))[t] = actorIdx; } noteAttack(s, actorIdx, t); face(s, actorIdx, t);
   if (!hit) { s.events.push({ t: 'miss', a: actorIdx, d: t, part: act.part | 0, react: act.react, tick: s.tick }); comboAfter(s, actorIdx, t, act, false, 0); coverHit(s, actorIdx, t); return { ok: true, hit: false }; }
   const m = getMasteryModifiers(s, actorIdx, act.limb ? 'fists' : ext(s, actorIdx).gear.weapon), crit = s.rng() < 0.05 + m.crit;
   const dmg = ghostHit(s, actorIdx, t, parry(s, actorIdx, t, guardHit(s, actorIdx, t, Math.max(1, Math.floor((pv.min + s.rng() * (pv.max - pv.min + 1)) * (crit ? 1.5 : 1))), act.part | 0, crit))); // bouclier / casque, parade en réaction, puis fantôme : seuls l'argent et le feu mordent (ghosts.js)
@@ -161,8 +168,8 @@ export function resolveDoorAction(s, actorIdx, x, y, mode = 'open') {
 export function undoMove(s) {
   const cb = s.combat;
   if (!cb || !cb.undo) return false;
-  const u = cb.undo, slot = slotOf(cb, u.idx);
-  setNpc(s, u.idx, { gridX: u.x, gridY: u.y }); if (slot >= 0) cb.ap[slot] += u.ap;
+  const u = cb.undo, slot = slotOf(cb, u.idx), o = occupantAt(s, u.x, u.y, u.idx); if (o >= 0 && o !== u.m) { cb.undo = null; return false; } // un compagnon accouru a pris la case : on ne revient pas dessus
+  setNpc(s, u.idx, { gridX: u.x, gridY: u.y }); if (u.m >= 0) setNpc(s, u.m, { gridX: u.mx, gridY: u.my }); if (slot >= 0) cb.ap[slot] += u.ap;
   cb.undo = null; return true;
 }
 

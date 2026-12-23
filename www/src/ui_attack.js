@@ -30,7 +30,7 @@ const foe = (s, i) => foes(s, s.playerIdx, i); // camps : relations.js (jamais s
 
 function combatTarget(app) { // cible visée au tap, sinon l'ennemi vivant le plus proche dans la bulle
   const s = app.state, cb = s.combat, aim = app.cflow ? app.cflow.aim : -1;
-  if (aim >= 0 && aim !== s.playerIdx && alive(s, aim)) return aim;
+  if (aim >= 0 && aim !== s.playerIdx && alive(s, aim) && foe(s, aim)) return aim; // jamais un des siens
   const p = getNpc(s, s.playerIdx, P); let best = -1, bd = 1e9;
   for (let k = 0; k < cb.n; k++) {
     const i = cb.slots[k]; if (i === s.playerIdx || !alive(s, i) || !foe(s, i)) continue;

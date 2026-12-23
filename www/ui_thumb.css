@@ -28,7 +28,7 @@
 .th-go .th-c { right: 4px; top: 6px; }
 .th-ap { position: absolute; left: -16px; bottom: 6px; padding: 2px 6px; border-radius: 9px; font: bold 11px/1.2 Georgia, serif; font-style: normal; color: var(--gold-hi);
   background: rgba(8,6,5,.92); border: 1px solid var(--gold); white-space: nowrap; }
-.th-go.wait .th-ap { display: none; }
+.th-go.wait .th-ap, .th-go.fast .th-ap { display: none; } .th-go.fast { opacity: .8; } .th-go.fast.lit { opacity: 1; border-color: var(--gold-hi, #f0d28a); }
 .th-all { --a: 90deg; --r: 188px; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; font-size: 22px; line-height: 1; color: var(--gold-hi); border: 1px solid var(--gold); background: var(--panel); box-shadow: var(--edge); }
 .th-fin { --a: 180deg; --r: 196px; width: 52px; height: 52px; min-height: 0; padding: 0; border-radius: 50%; font-size: 11px; color: var(--gold-hi); border: 2px solid var(--gold);
   background: url(./ui/icon_wait.webp) center 34% / 46% no-repeat, var(--panel); box-shadow: var(--edge); }

@@ -85,7 +85,7 @@ const EXPORTS = {
   gfx_atmos: 'ATMOS_PROFILES createAtmos stepAtmos',
   audio_amb: 'stepAmbience', human_rig: 'loadHumanGlb humanPieces humanTints humanMorphs buildRiggedHuman humanClips', human_anim: 'upgradeHuman', human_pose: 'postPose loopPhase', beast_quad: 'rigBeastGlb rigBeastProc', beast_gait: 'SPECIES makeDriver', life_anim: 'WORKS workClip lifeMood applyLifeAnim openFacing', gfx_decor: 'FELL fellAngle stepTread feedDecorFx stepDecor',
   combat_flow: 'PACE pickAiTarget aiStep myTurn combatMoveTo combatApproach combatDo combatAim stepCombatFlow feedCombatEvents', ui_combat: 'combatName drawCombatUi combatBanner combatLog showAim', combat_guard: 'HELM_GUARD guardOf blockChance guardHit',
-  combat_env: 'ENV isEnvAct guarding staggered fireAt sight reach envMods moveCost stoneAt shoveInto envPreview envExec turnEnv', combat_ai: 'AI walkToward routed aiAct reachable rescue overwatch', ui_tactics: 'tacticTarget combatActions doTactic drawTactics',
+  combat_env: 'ENV isEnvAct guarding staggered fireAt sight reach envMods moveCost stoneAt shoveInto envPreview envExec turnEnv', combat_ai: 'AI walkToward routed aiAct reachable rescue overwatch guardFirst', ui_tactics: 'tacticTarget combatActions doTactic drawTactics',
   inventory: 'ITEM_SLOTS itemInfo listInventory gearStats equipItem unequipSlot useItem dropItem grantStarterKit itemRarity compareItem setBelt useBelt beltState RAW_FOOD', ui_inventory: 'refreshPlayerMesh renderInventory', ui_icons: 'MAT_COLOR iconArt iconSvg', ui_icons_gear: 'GEAR_ART', ui_icons_goods: 'GOODS_ART', ui_sheet: 'CLASS_FR classFr renderSheet', craft_book: 'CRAFT_CATS BENCH_FR labelOf whereOf recipeBook variantStatus listRecipes craftRecipe', ui_craft: 'renderCraft', gfx_fire: 'FIRE_ANCHORS createFire stepFire', ui_inv_doll: 'SLOT_FR renderDoll', ui_inv_drag: 'bindDrag',
   combat_body: 'BODY PROS LIMB_FR prosOf bodyOf armOf limp stun severLimb terror wound woundNeed isDown fall harm revivePreview reviveExec bodyTurn splint healBodies fitProsthesis',
   combat_react: 'REACT dirOf faceOf face arcOf flankMods reactState leave arrive parry watchPreview watchExec turnStart moveRisk',
@@ -1182,6 +1182,16 @@ Object.assign(EXPORTS, {
   gfx_shadow: 'thinPiece shadowKind installShadowKinds SHADOW_ONLY shadowMerge',
   rig_fuse: 'fuseBody' });
 // <<< fluidité
+// >>> combat et groupe : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('mate_fight', 'formation', 'mate_gear', 'fight_tale'); ALL.push('mate_fight', 'formation', 'mate_gear', 'ui_mate_gear', 'fight_tale', 'ui_fight_end');
+Object.assign(EXPORTS, {
+  mate_fight: 'MATE pickFoe careOf regroup joinLate',
+  formation: 'FORMS TRACE formOf setForm ranksOf seatAt trace',
+  mate_gear: 'LEND handWhy handOver dressMate choicesFor sparesOf',
+  ui_mate_gear: 'mateLabel gearPick sackBox',
+  fight_tale: 'feedTale taleWords tagOf',
+  ui_fight_end: 'fightEnd' });
+// <<< combat et groupe
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -12441,6 +12451,136 @@ await test('Avis : un affamé dont le bourg n\'est pas dans l\'économie ne fait
   assert(err === '', 'stepViewsDay passe sur un bourg inconnu : ' + err);
 });
 // <<< tests dialogues lisibles & faune dense v22.5
+// >>> tests combat et groupe v22.7
+const mkFight = async (seed, o = {}) => { // une prairie rase, le héros en (20,20), ses recrues R et les brigands F où l'on veut
+  const [G, CO, CF, SQ, FA] = await Promise.all(['grid', 'collide', 'combat_flow', 'squad', 'fight_ai'].map((m) => import(SRC + m + '.js'))), s = createWorldState(seed); CO.installCollide(s, G.getCell); s.minute = 720; s.tick = 400;
+  for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) G.setCell(s.grid, x, y, 0);
+  const add = (x, y, n, e) => { const i = spawn(s, { gridX: x, gridY: y, ageLife: 3, bodyFitness: 150, level: 6, hp: 130, maxHp: 130, ...n }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'sword_iron', armor: null }, spells: {}, points: 0, ...e }; return i; };
+  const p = add(20, 20, { faction: 0, bitFlags: FL.PLAYER, ...o.hero }, o.hx); s.playerIdx = p;
+  const R = (o.team || []).map(([x, y, n, e]) => add(x, y, { faction: 0, ...n }, { follow: 1, order: 'follow', stance: 'agg', inv: { bandage: 1 }, ...e })), F = (o.foes || []).map(([x, y, n, e]) => add(x, y, { faction: 2, bitFlags: FL.HOSTILE, ...n }, { lead: -1, ...e }));
+  const app = { state: s }, at = (i) => { const n = getNpc(s, i, {}); return [n.gridX, n.gridY]; }, far = (a, b) => Math.max(Math.abs(at(a)[0] - at(b)[0]), Math.abs(at(a)[1] - at(b)[1]));
+  const turn = (i, n = 1) => { const out = []; let g = 0; for (let k = 0; k < n && s.combat; k++) { while (s.combat && s.combat.slots[s.combat.turn] !== i && g++ < 400) M.combat.endTurn(s); s.events.length = 0; const r = s.combat && s.combat.round; while (s.combat && s.combat.round === r && s.combat.slots[s.combat.turn] === i && g++ < 4000) CF.stepCombatFlow(app, 1); out.push(...s.events.splice(0)); } return out; }; // les autres passent, i joue son tour
+  return { s, p, R, F, G, CO, CF, SQ, FA, app, at, far, turn, hp: (i) => getNpc(s, i, {}).hp, start: () => M.combat.enterCombat(s, p) };
+};
+await test('Recrues au combat : un tour n\'est jamais perdu (soin, garde, retour au héros), repli vers lui, passif qui riposte, rendu épargné', async () => {
+  let w = await mkFight(701, { hero: { hp: 20 }, team: [[20, 21, {}, { stance: 'def' }]], foes: [[20, 14]] }); w.start(); let ev = w.turn(w.R[0]);
+  assert(ev.some((e) => e.t === 'ally_heal' && e.of === w.p) && w.hp(w.p) > 20, 'défensif, personne à portée : elle panse quand même le héros'); assert(!ev.some((e) => e.t === 'intent_ai'), 'pas d\'intention contre personne');
+  w = await mkFight(702, { team: [[20, 26, {}, { order: 'defend' }]], foes: [[20, 19]] }); w.start(); w.turn(w.R[0]); assert(w.far(w.R[0], w.p) <= 3, 'protéger : trop loin, la laisse la laisse revenir (' + w.far(w.R[0], w.p) + ')');
+  w = await mkFight(703, { team: [[20, 25, {}, { stance: 'def' }]], foes: [[13, 14]] }); w.start(); w.turn(w.R[0]); assert(w.far(w.R[0], w.p) <= 2, 'défensif sans cible : il revient près du héros');
+  w = await mkFight(704, { team: [[20, 16, {}, { order: 'retreat' }]], foes: [[24, 15]] }); w.start(); assert(w.SQ.squadPlan(w.s, w.R[0]).flee, 'repli : fuit'); w.turn(w.R[0], 2); assert(w.far(w.R[0], w.p) <= 2 && w.SQ.orderOf(w.s, w.R[0]) === 'defend', 'repli : il revient vers le héros, puis le protège');
+  w = await mkFight(705, { team: [[22, 20, {}, { stance: 'pas' }]], foes: [[23, 20]] }); w.start(); assert(w.SQ.squadPlan(w.s, w.R[0]).target === -1, 'passif : pas le premier coup'); ev = w.turn(w.R[0]); assert(ev.some((e) => e.t === 'guard' && e.idx === w.R[0]) && !ev.some((e) => e.t === 'hit' || e.t === 'miss'), 'passif menacé : il se couvre');
+  setNpc(w.s, w.F[0], { targetId: w.R[0] + 1 }); assert(w.SQ.squadPlan(w.s, w.R[0]).target === w.F[0], 'passif frappé : il riposte');
+  w = await mkFight(706, { team: [[20, 19]], foes: [[20, 18], [23, 16]] }); w.start(); (w.s.combat.out = new Set()).add(w.F[0]); assert(w.SQ.squadPlan(w.s, w.R[0]).target === w.F[1] && w.CF.pickAiTarget(w.s, w.R[0]) === w.F[1], 'on épargne celui qui s\'est rendu');
+  w.s.combat.out.clear(); w.s.combat.ko = { [w.F[0]]: 99 }; assert(w.SQ.squadPlan(w.s, w.R[0]).target === w.F[1], 'et celui qui est assommé'); w.s.ext[w.R[0]].order = 'attack'; w.s.ext[w.R[0]].tgt = w.F[0]; assert(w.SQ.squadPlan(w.s, w.R[0]).target === w.F[0], 'sauf ordre d\'attaquer');
+  w = await mkFight(707, { team: [[20, 21, {}, { stance: 'def', gear: { weapon: 'bow_wood', armor: null }, inv: { arrow: 9 } }]], foes: [[20, 14]] }); w.start(); assert(w.SQ.squadPlan(w.s, w.R[0]).target === w.F[0], 'défensif : l\'archer tire de sa place');
+  w = await mkFight(708, { team: [[20, 20 - 1, { injuryFlags: 32 }, { order: 'hold' }]], foes: [[20, 13]] }); w.start(); w.turn(w.R[0]); assert(!(getNpc(w.s, w.R[0]).injuryFlags & 32), 'tenir : il arrête son sang');
+  w = await mkFight(709, { hero: { gridX: 25 }, team: [[20, 20, {}, { order: 'hold' }]], foes: [[20, 19], [22, 20]] }); w.start(); w.s.memory.set(w.F[1], w.s.tick + 120); assert(w.SQ.squadPlan(w.s, w.R[0]).target === w.F[0], 'tenir : il frappe qui est à sa portée');
+  w = await mkFight(710, { hero: { hp: 30 }, team: [[20, 23]], foes: [[27, 20]] }); w.start(); ev = w.turn(w.R[0]); assert(ev.some((e) => e.t === 'ally_heal' && e.of === w.p), 'il court panser le héros à trois cases');
+  w = await mkFight(711, { hero: { gridX: 24 }, team: [[20, 21, {}, { order: 'hold', inv: { bandage: 2 } }], [20, 20, { hp: 20 }, { order: 'hold', inv: {} }]], foes: [[20, 15]] }); w.start(); w.turn(w.R[0]); assert(w.hp(w.R[1]) > 20, 'il panse aussi un camarade');
+});
+await test('Recrues au combat : la cible tombe, on passe à la suivante ; Protéger couvre le héros ; la relève échange les places', async () => {
+  let w = await mkFight(720, { team: [[20, 19]], foes: [[20, 18, { hp: 1 }], [21, 18]] }); w.start(); let hits = null;
+  for (let k = 0; k < 12 && !hits; k++) { w = await mkFight(720 + k, { team: [[20, 19]], foes: [[20, 18, { hp: 1 }], [21, 18]] }); w.start(); const ev = w.turn(w.R[0]); const i = ev.findIndex((e) => e.t === 'hit' && e.d === w.F[0] && !e.react); if (i >= 0 && !ev.slice(0, i).some((e) => e.t === 'miss') && !(getNpc(w.s, w.F[0]).bitFlags & FL.ALIVE)) hits = ev.slice(i + 1); }
+  assert(hits && hits.some((e) => (e.t === 'hit' || e.t === 'miss') && e.d === w.F[1]) && hits.some((e) => e.t === 'intent_ai' && e.d === w.F[1]), 'il enchaîne sur le suivant dans le même tour');
+  w = await mkFight(740, { team: [[21, 20, {}, { order: 'defend' }]], foes: [[20, 19]] }); w.start(); const pv = () => M.combat.previewAction(w.s, w.F[0], { kind: 'attack', targetIdx: w.p, part: 0 }), a = pv(); w.s.ext[w.R[0]].order = 'follow'; const b = pv();
+  assert(b.hit - a.hit === 20 && a.notes.some((n) => /Couvert/.test(n)) && !b.notes.some((n) => /Couvert/.test(n)), 'protéger : −20 aux coups portés au héros (' + b.hit + ' → ' + a.hit + ')');
+  w = await mkFight(741, { team: [[20, 21]], foes: [[20, 19]] }); w.start(); const cb = w.s.combat; while (cb.slots[cb.turn] !== w.p) M.combat.endTurn(w.s); w.s.events.length = 0; const hp = w.hp(w.p);
+  const AI = await import(SRC + 'combat_ai.js'); assert(AI.reachable(w.s, w.p, 3).some(([x, y]) => x === 20 && y === 21) && !AI.reachable(w.s, w.F[0], 9).some(([x, y]) => x === 20 && y === 21), 'le héros peut prendre la place d\'une recrue, pas l\'ennemi');
+  assert(M.combat.execAction(w.s, w.p, { kind: 'move', x: 20, y: 21 }).ok && w.at(w.p).join() === '20,21' && w.at(w.R[0]).join() === '20,20', 'échange de places, jamais deux corps sur une case');
+  assert(w.hp(w.p) === hp && !w.s.events.some((e) => e.t === 'react') && w.s.events.some((e) => e.t === 'relay' && e.idx === w.R[0]), 'la relève couvre le départ : pas d\'attaque d\'opportunité');
+  assert(M.combat.undoMove(w.s) && w.at(w.p).join() === '20,20' && w.at(w.R[0]).join() === '20,21', 'annuler rend sa place à chacun');
+});
+await test('Groupe : il passe par où passe le héros (mur percé d\'une case), quatre formations sans doublon, tireurs derrière, cheval monté à part', async () => {
+  const wall = (w, x0, len, gap) => { for (let x = x0; x < x0 + len; x++) for (let y = 0; y < 48; y++) if (y !== gap) w.G.setCell(w.s.grid, x, y, 0x00100000 >>> 0); };
+  const FM = await import(SRC + 'formation.js'), walkTo = (w, x1, pace) => { let tp = 0; const last = w.R.map((i) => w.at(i)); while (w.at(w.p)[0] < x1) { const [x, y] = w.at(w.p); setNpc(w.s, w.p, { gridX: x + 1 }); w.CO.swapAfterStep(w.s, w.p, x, y); for (let q = 0; q < pace; q++) { w.s.tick++; w.SQ.stepSquad(w.s); w.R.forEach((i, k) => { const a = w.at(i); if (Math.max(Math.abs(a[0] - last[k][0]), Math.abs(a[1] - last[k][1])) > 2) tp++; last[k] = a; }); } } return tp; };
+  for (const len of [1, 6]) for (const n of [3, 5]) { const w = await mkFight(760, { hero: { gridX: 8 }, team: [[7, 19], [7, 20], [7, 21], [6, 19], [6, 21]].slice(0, n) }); wall(w, 16, len, 20); const tp = walkTo(w, 30, 5); for (let q = 0; q < 40; q++) { w.s.tick++; w.SQ.stepSquad(w.s); } assert(tp === 0 && w.R.every((i) => w.far(i, w.p) <= 3), `passage de ${len} case(s), ${n} recrues : regroupées sans saut (${w.R.map((i) => w.far(i, w.p))}, ${tp} sauts)`); }
+  const team = [[18, 20], [18, 21, {}, { gear: { weapon: 'bow_wood', armor: null } }], [18, 19], [17, 20], [17, 21, {}, { gear: { weapon: 'bow_wood', armor: null } }]];
+  for (const f of FM.FORMS) {
+    const w = await mkFight(761, { team }); assert(FM.setForm(w.s, f.k) && FM.formOf(w.s) === f.k, 'formation ' + f.k); walkTo(w, 28, 5); for (let q = 0; q < 60; q++) { w.s.tick++; w.SQ.stepSquad(w.s); }
+    const c = w.R.map((i) => w.at(i).join()); assert(new Set(c.concat(w.at(w.p).join())).size === 6, f.k + ' : une case chacun ' + c); assert(w.R.every((i) => w.far(i, w.p) <= (f.k === 'file' ? 5 : 3)), f.k + ' : groupés (' + w.R.map((i) => w.far(i, w.p)) + ')');
+    const x = w.R.map((i) => w.at(i)[0] - w.at(w.p)[0]); if (f.k === 'line') assert(x[0] === 0 && x[2] === 0 && x[1] < 0 && x[4] < 0, 'ligne : la mêlée à hauteur du héros, les arcs derrière (' + x + ')'); if (f.k === 'file') assert(w.R.every((i) => w.at(i)[1] === 20), 'file : dans ses pas'); if (f.k === 'ring') assert(Math.max(...x) > 0 && Math.min(...x) < 0, 'autour : devant et derrière (' + x + ')');
+  }
+  const w = await mkFight(762, { team: [[19, 20], [20, 20, { bitFlags: FL.BEAST }, { order: 'ride', kind: 'horse', tamed: 1 }], [21, 20, { bitFlags: FL.BEAST }, { tamed: 1 }]] });
+  assert(w.SQ.giveOrder(w.s, 'hold').n === 2 && w.s.ext[w.R[1]].order === 'ride', 'un ordre à tous ne fait pas descendre de cheval'); assert(w.SQ.mates.men(w.s).length === 1 && w.SQ.mates.shown(w.s).join() === [w.R[0], w.R[2]].join(), 'les bêtes ne prennent la place de personne ; la monture n\'a pas de portrait');
+});
+await test('Groupe : qui était resté en arrière accourt dans la mêlée, la bande d\'en face appelle ses veilleurs ; tenir reste tenir', async () => {
+  const w = await mkFight(770, { hero: { hp: 400, maxHp: 400 }, team: [[20, 32], [32, 20, {}, { order: 'hold' }]], foes: [[20, 17, { hp: 400, maxHp: 400 }, { grp: 5 }], [20, 7, {}, { grp: 5 }], [8, 8, {}, { grp: 6 }]] }); w.start(); const cb = w.s.combat, ev = [], inn = (i) => cb.slots.includes(i);
+  assert(!inn(w.R[0]) && !inn(w.F[1]), 'trop loin au premier coup'); for (let r = 0; r < 5 && w.s.combat; r++) { const r0 = cb.round; for (let k = 0; k < 20; k++) { w.s.tick++; w.SQ.stepSquad(w.s); } while (w.s.combat && cb.round === r0) M.combat.endTurn(w.s); ev.push(...w.s.events.splice(0)); }
+  assert(inn(w.R[0]) && ev.some((e) => e.t === 'squad_join' && e.idx === w.R[0] && !e.foe), 'le compagnon a rejoint le combat'); assert(!inn(w.R[1]) && w.at(w.R[1]).join() === '32,20', 'celui qui tient sa place y reste');
+  assert(inn(w.F[1]) && ev.some((e) => e.t === 'squad_join' && e.idx === w.F[1] && e.foe) && !inn(w.F[2]), 'un homme de la même bande arrive, pas ceux d\'une autre'); assert(ev.findIndex((e) => e.idx === w.R[0]) < ev.findIndex((e) => e.idx === w.F[1]), 'les tiens d\'abord');
+});
+await test('Combat : à la tête on risque plus et on fait plus mal, l\'escrimeur esquive de face, Endurci et Rebouteux comptent, pousser offre un coup aux siens', async () => {
+  let w = await mkFight(780, { foes: [[20, 19]] }); w.start(); const pv = (part) => M.combat.previewAction(w.s, w.p, { kind: 'attack', targetIdx: w.F[0], part }), a = pv(0), h = pv(1);
+  assert(h.hit === a.hit - 25 && h.max >= Math.floor(a.max * 1.5) - 1, `tête : ${h.hit} % pour ${h.max}, buste : ${a.hit} % pour ${a.max}`);
+  w.s.ext[w.F[0]].perks = ['hardy']; w.s.ext[w.F[0]].gear.armor = 'leather'; const k1 = pv(0).max; w.s.ext[w.F[0]].perks = []; assert(pv(0).max > k1, 'Endurci encaisse'); w.s.ext[w.F[0]].gear.armor = null;
+  const DI = await import(SRC + 'disciplines.js'), e = w.s.ext[w.F[0]]; DI.learn(w.s, w.F[0])[DI.D.MELEE] = 0; const a0 = pv(0).hit; DI.learn(w.s, w.F[0])[DI.D.MELEE] = DI.xpFor(80); const d = pv(0); assert(d.hit === a0 - 16 && d.notes.some((n) => /Esquive/.test(n)), 'esquive : ' + a0 + ' → ' + d.hit);
+  e.gear.weapon = 'fists'; assert(!pv(0).notes.some((n) => /Esquive/.test(n)), 'à mains nues, pas d\'esquive d\'escrimeur');
+  w = await mkFight(781, { hero: { hp: 20 }, hx: { inv: { bandage: 2 } } }); M.combat.execAction(w.s, w.p, { kind: 'heal', targetIdx: w.p }); const h1 = w.hp(w.p); setNpc(w.s, w.p, { hp: 20 }); w.s.ext[w.p].perks = ['bonesetter']; M.combat.execAction(w.s, w.p, { kind: 'heal', targetIdx: w.p }); assert(w.hp(w.p) === h1 + 10, 'Rebouteux : 10 PV de plus');
+  let opp = 0; for (let k = 0; k < 8 && !opp; k++) { w = await mkFight(782 + k, { team: [[21, 20]], foes: [[20, 19]] }); w.start(); while (w.s.combat.slots[w.s.combat.turn] !== w.p) M.combat.endTurn(w.s); setNpc(w.s, w.R[0], { gridX: 21, gridY: 20 }); setNpc(w.s, w.F[0], { gridX: 20, gridY: 19 }); w.s.events.length = 0; const r = M.combat.execAction(w.s, w.p, { kind: 'shove', targetIdx: w.F[0] }); if (r.hit) { opp = w.s.events.filter((x) => x.t === 'react' && x.k === 'opp').map((x) => x.a).join() === String(w.R[0]) ? 1 : -1; } }
+  assert(opp === 1, 'poussé hors du contact du compagnon : lui seul a son coup gratuit');
+});
+await test('Groupe : on équipe les siens (tendre, porter, reprendre ; poids, distance, combat), place comptée en gens, départ de faim propre', async () => {
+  const MG = await import(SRC + 'mate_gear.js'), IV = await import(SRC + 'inventory.js'), w = await mkFight(790, { hx: { inv: { sword_steel: 1, bandage: 3, helm_iron: 1 }, gear: { weapon: 'sword_steel', armor: null } }, team: [[21, 20, {}, { inv: { pitchfork: 1 }, gear: { weapon: 'fists', armor: null } }], [35, 20], [20, 21, { bitFlags: FL.BEAST }, { tamed: 1 }]] }), [m, loin, chien] = w.R, e = w.s.ext[m], me = w.s.ext[w.p];
+  const top = MG.choicesFor(w.s, m, 'weapon')[0]; assert(top && top.key === 'sword_steel' && top.from === 'me' && top.up > 0, 'le mieux d\'abord : ' + (top && top.key));
+  const r = MG.dressMate(w.s, m, 'sword_steel'); assert(r.ok && e.gear.weapon === 'sword_steel' && e.inv.sword_steel === 1 && !me.inv.sword_steel && me.gear.weapon === 'fists' && w.s.events.some((x) => x.t === 'equip' && x.idx === m), 'il porte l\'épée, le héros ne l\'a plus en main');
+  const loy = getNpc(w.s, m, {}).loyalty; assert(MG.handOver(w.s, m, w.p, 'sword_steel').ok && me.inv.sword_steel === 1 && e.gear.weapon === 'fists' && getNpc(w.s, m, {}).loyalty === loy && !e.lent, 'ce qu\'on lui a prêté se reprend sans un mot');
+  setNpc(w.s, m, { loyalty: 120 }); e.inv.dagger_iron = 1; assert(MG.handOver(w.s, m, w.p, 'dagger_iron').ok && getNpc(w.s, m, {}).loyalty === 120 - MG.LEND.hurt, 'ce qui était à lui, à contrecœur');
+  w.s.items.push({ key: 'sword_iron', q: 80, owner: w.p, name: 'Croc' }); const f = MG.dressMate(w.s, m, 'sword_iron'); assert(f.ok && w.s.items.length === 1 && w.s.items[0].owner === m && w.s.items[0].name === 'Croc', 'l\'objet forgé change de main, pas de nom');
+  assert(/loin/.test(MG.handOver(w.s, w.p, loin, 'bandage').text) && /bête/.test(MG.handOver(w.s, w.p, chien, 'bandage').text) && me.inv.bandage === 3, 'trop loin, ou sans mains : rien ne bouge');
+  const kg = IV.itemInfo('bandage').grams; me.inv.bandage = 5000; assert(kg > 0 && !MG.handOver(w.s, w.p, m, 'bandage', 5000).ok, 'trop lourd : refusé'); me.inv.bandage = 3;
+  const g = await mkFight(791, { team: [[21, 20]], foes: [[20, 18]] }); g.start(); g.s.ext[g.p].inv.bandage = 1; assert(/combat/.test(MG.handOver(g.s, g.p, g.R[0], 'bandage').text), 'pas en plein combat');
+  assert(w.SQ.mates.men(w.s).length === 2 && !w.SQ.mates.full(w.s), 'le chien ne prend la place de personne');
+  const BO = await import(SRC + 'body.js'), h = await mkFight(792, { team: [[21, 20, { loyalty: 41, hunger: 250, thirst: 250 }, { hired: 1, inv: {} }]] }); for (let k = 0; k < 400 && h.s.ext[h.R[0]].follow; k++) { h.s.minute += 60; h.s.tick += 60; setNpc(h.s, h.R[0], { hunger: 250, thirst: 250, hp: 100 }); BO.stepBody(h.s); }
+  const n = getNpc(h.s, h.R[0], {}); assert(!h.s.ext[h.R[0]].follow && n.faction === 1 && !h.s.ext[h.R[0]].hired && n.bitFlags & FL.CIVIL, 'parti affamé : un habitant, plus un homme à toi (' + [h.s.ext[h.R[0]].follow, n.faction, n.loyalty] + ')');
+});
+await test('Combat : le bilan dit qui a fait quoi, chacun a son nom, on accélère le tour des autres, un seul compagnon sous ses ordres', async () => {
+  const FT = await import(SRC + 'fight_tale.js'), AP = await import(SRC + 'act_pick.js'), T = {};
+  let w = await mkFight(780, { hero: { hp: 60 }, team: [[20, 21, { hp: 40, injuryFlags: 32 }]], foes: [[20, 19, { hp: 1 }], [22, 20], [23, 20]] }); w.start(); const [a, b, c] = w.F, r = w.R[0], cb = w.s.combat;
+  assert(FT.feedTale(T, w.s, [{ t: 'combat_start' }, { t: 'hit', a: w.p, d: a, dmg: 12 }, { t: 'death', idx: a }, { t: 'hit', a: b, d: r, dmg: 30 }, { t: 'hit', a: r, d: b, dmg: 7 }, { t: 'down', idx: r }]) === null, 'pas de bilan pendant le combat');
+  setNpc(w.s, a, { hp: 0, bitFlags: 0 }); setNpc(w.s, b, { bitFlags: getNpc(w.s, b, {}).bitFlags | FL.FLEE }); (cb.out || (cb.out = new Set())).add(c); w.s.combat = null;
+  const e = FT.feedTale(T, w.s, [{ t: 'combat_end', rounds: 3 }, { t: 'revive', idx: r, by: w.p }]);
+  assert(e && e.k === 'won' && e.rounds === 3 && e.fell === 1 && e.fled === 1 && e.gave === 1, 'bilan : un à terre, un en fuite, un rendu ' + JSON.stringify(e && [e.k, e.fell, e.fled, e.gave]));
+  assert(e.rows.length === 2 && e.rows[0].i === w.p && e.rows[0].dealt === 12 && e.rows[0].fell === 1 && e.rows[1].taken === 30 && e.rows[1].down && !e.rows[1].dead, 'une ligne par combattant du groupe'); assert(FT.taleWords(e).title === 'Victoire' && /1 à terre/.test(FT.taleWords(e).sub) && /1 en fuite/.test(FT.taleWords(e).sub), 'le bilan en mots');
+  assert(FT.feedTale(T, w.s, [{ t: 'combat_end', rounds: 0 }]) === null, 'une relève d\'héritier n\'est pas une victoire');
+  w = await mkFight(781, { foes: [[24, 20], [25, 20]] }); w.start(); FT.feedTale(T, w.s, [{ t: 'combat_start' }, { t: 'hit', a: w.F[0], d: w.p, dmg: 5 }]); w.s.combat = null; assert(FT.feedTale(T, w.s, [{ t: 'combat_end', rounds: 2 }]).k === 'broke', 'ils sont debout : combat rompu');
+  w = await mkFight(782, { foes: [[20, 18], [21, 18], [22, 18]] }); w.start(); const CN = (await import(SRC + 'fight_tale.js')).tagOf, L = w.F.map((i) => CN(w.s, i, () => 'Bandit')); assert(new Set(L).size === 3 && L.every((n) => /^Bandit \d$/.test(n)) && CN(w.s, w.F[1], () => 'Bandit') === L[1], 'trois bandits, trois noms, qui ne changent plus : ' + L);
+  const P = AP.pickCombat([{ key: 'attack', grp: 'strike', off: true, ap: 4 }], 0, false); assert(P.main.key === 'fast' && P.main.label === 'Accélérer', 'hors de son tour : le gros bouton accélère'); assert(AP.pickCombat([], 0).main === AP.WAIT, 'à son tour : il finit le tour');
+  w = await mkFight(783, { team: [[20, 21], [21, 21], [19, 21]] }); const Q = w.SQ; Q.toggleSelect.only(w.s, w.R[1]); assert(Q.selected(w.s).join() === String(w.R[1]), 'un portrait touché : lui seul'); Q.toggleSelect.only(w.s, w.R[2]); assert(Q.selected(w.s).join() === String(w.R[2]), 'un autre : lui seul à son tour');
+  const MC = await import(SRC + 'mate_care.js'); w = await mkFight(784, { hero: { hp: 30 }, hx: { inv: { bandage: 5 } }, team: [[20, 21, { hp: 30 }, { inv: {} }], [23, 20, { hp: 30 }, { inv: {} }]] }); const h = MC.tend.all(w.s);
+  assert(w.hp(w.p) > 30 && w.hp(w.R[0]) > 30 && h.done === 2 && h.coming === 1, 'panser tout le monde : soi, le voisin, et l\'autre vient ' + JSON.stringify(h));
+});
+await test('Combat et groupe, relecture : ni va-et-vient ni coup perdu (détour gardé, Protéger rentre une fois, archer dans la neige, reddition, annuler, bilan)', async () => {
+  const FT = await import(SRC + 'fight_tale.js'), path = (w, i) => { const cb = w.s.combat, r = cb.round, out = [w.at(i).join()]; let g = 0; while (w.s.combat && cb.slots[cb.turn] !== i && g++ < 400) M.combat.endTurn(w.s); const r0 = cb.round; g = 0; while (w.s.combat && cb.round === r0 && cb.slots[cb.turn] === i && g++ < 600) { w.CF.stepCombatFlow(w.app, 1); const q = w.at(i).join(); if (q !== out[out.length - 1]) out.push(q); } return out; }, back = (L) => L.length - new Set(L).size;
+  let w = await mkFight(801, { hero: { gridY: 18, hp: 4000, maxHp: 4000 }, team: [[20, 19]], foes: [[20, 17, { hp: 4000, maxHp: 4000 }]] }); for (let x = 0; x < 48; x++) if (x !== 20 && x !== 24) w.G.setCell(w.s.grid, x, 18, 0x00100000); w.start(); let L = []; for (let k = 0; k < 4 && w.far(w.R[0], w.F[0]) > 1; k++) { const q = path(w, w.R[0]); assert(back(q) === 0, 'brèche tenue par le héros : pas d\'aller-retour ' + q.join(' ')); L = L.concat(q); } assert(w.far(w.R[0], w.F[0]) <= 1, 'il passe par l\'autre brèche ' + L.join(' '));
+  w = await mkFight(802, { hero: { hp: 4000, maxHp: 4000 }, team: [[21, 20, {}, { order: 'defend' }]], foes: [[20, 16, { hp: 900, maxHp: 900 }]] }); for (let x = 14; x < 27; x++) w.G.setCell(w.s.grid, x, 17, 0x00100000); w.start(); for (let k = 0; k < 3; k++) { const q = path(w, w.R[0]); assert(back(q) <= 1 && w.far(w.R[0], w.p) <= 1, 'Protéger, ennemi derrière un muret : il rentre une fois et reste ' + q.join(' ')); }
+  w = await mkFight(803, { hero: { hp: 9000, maxHp: 9000 }, foes: [[20, 16, { hp: 900, maxHp: 900 }, { gear: { weapon: 'bow_wood', armor: null }, inv: { arrow: 99 } }]] }); for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) w.G.setCell(w.s.grid, x, y, 7); w.start(); assert(w.turn(w.F[0]).filter((e) => (e.t === 'hit' || e.t === 'miss') && e.a === w.F[0]).length === 3, 'archer dans la neige : un pas de recul à 2 PA ne lui coûte pas un tir');
+  w = await mkFight(804, { team: [[31, 20]], foes: [[20, 18], [21, 18]] }); w.start(); const cb = w.s.combat; (cb.out = new Set()).add(w.p); for (let k = 0; k < 60; k++) { w.s.tick++; w.SQ.stepSquad(w.s); } assert(!cb.slots.includes(w.R[0]), 'le héros s\'est rendu : le retardataire ne relance pas le combat');
+  w = await mkFight(805, { team: [[22, 22]], foes: [[20, 12]] }); w.start(); while (w.s.combat.slots[w.s.combat.turn] !== w.p) M.combat.endTurn(w.s); assert(M.combat.execAction(w.s, w.p, { kind: 'move', x: 20, y: 21 }).ok, 'le héros avance'); setNpc(w.s, w.R[0], { gridX: 20, gridY: 20 }); assert(!M.combat.undoMove(w.s) && w.far(w.p, w.R[0]) === 1, 'annuler : la case est reprise, il reste où il est');
+  const T = {}, tale = async (seed, n, f) => { const w = await mkFight(seed, { team: [[20, 21]], foes: Array.from({ length: n }, (_, k) => [20 + k, 18]) }); w.start(); FT.feedTale(T, w.s, [{ t: 'combat_start' }]); FT.feedTale(T, w.s, f(w, w.s.combat)); w.s.combat = null; return [FT.feedTale(T, w.s, [{ t: 'combat_end', rounds: 2 }]), w]; };
+  let [e] = await tale(806, 1, (w) => [{ t: 'rout', idx: w.F[0] }]); assert(e.k === 'fled' && e.fled === 1 && e.up === 0, 'le fuyard a fui, il n\'est pas « encore debout »');
+  [e] = await tale(807, 1, (w, cb) => { cb.ko = { [w.F[0]]: cb.round + 5 }; return []; }); assert(e.k === 'won' && e.cold === 1 && /1 assommé/.test(FT.taleWords(e).sub), 'un assommé n\'est pas une reddition');
+  [e] = await tale(808, 2, (w, cb) => { cb.out = new Set([w.F[1]]); return [{ t: 'hit', a: w.p, d: w.F[0], dmg: 9 }, { t: 'down', idx: w.F[0] }]; }); assert(e.k === 'won' && e.fell === 1 && e.gave === 1 && e.up === 0, 'à terre puis relevé après coup : il compte comme tombé');
+  const [d, wd] = await tale(809, 1, (w) => { setNpc(w.s, w.R[0], { hp: 0, bitFlags: 0 }); w.s.ext[w.R[0]].follow = 0; return [{ t: 'death', idx: w.R[0] }]; }); assert(d.rows.some((r) => r.i === wd.R[0] && r.dead), 'le compagnon mort est au bilan');
+  w = await mkFight(810, { team: [[20, 21]], foes: [[20, 18]] }); w.start(); let nm = 'Alice'; const nb = (i) => (i === w.R[0] ? nm : 'Bandit'); FT.tagOf(w.s, w.R[0], nb); nm = 'Bandit'; assert(FT.tagOf(w.s, w.R[0], nb) === 'Alice', 'tombé, il garde son nom');
+});
+await test('Groupe, relecture : ce qui était à elle ne disparaît pas, le prêté revient au départ, le plus beau change de main, la file se pose', async () => {
+  const MG = await import(SRC + 'mate_gear.js'), GR = await import(SRC + 'ground.js'), MC = await import(SRC + 'mate_care.js'), FM = await import(SRC + 'formation.js');
+  let w = await mkFight(820, { hx: { inv: { sword_steel: 1, helm_kettle: 1, bandage: 2 } }, team: [[21, 20, {}, { inv: {}, gear: { weapon: 'spear_iron', armor: 'gambeson' } }]] }), m = w.R[0], e = w.s.ext[m], me = w.s.ext[w.p];
+  assert(MG.dressMate(w.s, m, 'sword_steel', 'me').ok && e.gear.weapon === 'sword_steel' && e.inv.spear_iron === 1, 'sa lance de métier passe dans son sac, elle ne disparaît pas'); assert(MG.handOver(w.s, m, w.p, 'gambeson').ok && me.inv.gambeson === 1 && !e.gear.armor, 'on peut lui prendre ce qu\'elle porte');
+  MG.dressMate(w.s, m, 'helm_kettle', 'me'); MG.handOver(w.s, w.p, m, 'bandage', 2); e.follow = 0; const back = MG.handOver.settle(w.s); assert(back === 1 && me.inv.sword_steel === 1 && me.inv.helm_kettle === 1 && !e.lent && e.gear.weapon === 'fists' && !e.gear.head && e.inv.bandage === 2 && !me.inv.bandage, 'congédiée : le prêté revient, les soins donnés le restent ' + JSON.stringify([back, me.inv, e.inv, e.gear, e.lent]));
+  assert(MG.handOver.settle(w.s) === 0, 'une seule fois');
+  w = await mkFight(821, { hx: { inv: { sword_steel: 1 } }, team: [[21, 20, {}, { inv: {} }]] }); m = w.R[0]; w.s.items.push({ key: 'sword_steel', q: 90, owner: w.p, name: 'Aube' }); MG.dressMate(w.s, m, 'sword_steel', 'me'); assert(w.s.items[0].owner === m && w.s.ext[w.p].inv.sword_steel === 1, 'le plus beau des deux, celui qu\'on lui a montré');
+  setNpc(w.s, m, { gridX: 40, gridY: 30 }); w.s.ext[m].follow = 0; w.s.events.length = 0; MC.stepMateCare(w.s, 1); const pile = GR.pileAt(w.s, 40, 30); assert(pile && pile.f && pile.f[0].name === 'Aube' && pile.own && !w.s.items.length && w.s.events.some((x) => x.t === 'lend_back' && x.drop), 'parti au loin : posé où il se tient, sous ta garde');
+  w = await mkFight(822, { hx: { inv: { sword_steel: 1 } }, team: [[21, 20, {}, { inv: { sword_steel: 1 } }]] }); m = w.R[0]; assert(MG.dressMate(w.s, m, 'sword_steel', 'me').ok && w.s.ext[m].inv.sword_steel === 2 && !w.s.ext[w.p].inv.sword_steel, 'de ton sac : c\'est le tien qui passe'); 
+  w = await mkFight(823, { hero: { hp: 130 }, hx: { inv: { bandage: 1 } }, team: [[23, 20, { hp: 30 }, { inv: {} }], [20, 23, { hp: 30 }, { inv: {} }]] }); const h = MC.tend.all(w.s); assert(h.coming === 1 && h.left === 1, 'un seul bandage : un seul vient ' + JSON.stringify(h));
+  w = await mkFight(824, { hero: { gridX: -30 }, team: [[-31, 20]] }); w.SQ.stepSquad(w.s); setNpc(w.s, w.p, { gridX: -29 }); w.SQ.stepSquad(w.s); assert(w.s.squad.dx === 1 && w.s.squad.dy === 0, 'à l\'ouest du monde aussi, la formation suit le sens de la marche');
+  let seed = 1; const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296; let turning = 0;
+  for (let t = 0; t < 24; t++) for (const [n, f] of [[4, 'file'], [7, 'back']]) { seed = t * 7919 + n * 31 + 1; const w = await mkFight(830, { team: Array.from({ length: n }, (_, k) => [20 + k % 5, 22 + (k / 5 | 0)]) }), s = w.s; FM.setForm(s, f); let dx = 1, dy = 0;
+    for (let k = 0; k < 30; k++) { if (rnd() < 0.35) { dx = Math.floor(rnd() * 3) - 1; dy = Math.floor(rnd() * 3) - 1; } const [x, y] = w.at(w.p), nx = Math.max(8, Math.min(40, x + dx)), ny = Math.max(8, Math.min(40, y + dy)), o = w.R.find((i) => w.at(i)[0] === nx && w.at(i)[1] === ny); setNpc(s, w.p, { gridX: nx, gridY: ny }); if (o !== undefined && (nx !== x || ny !== y)) setNpc(s, o, { gridX: x, gridY: y }); for (let q = 0; q < 4; q++) { s.tick++; w.SQ.stepSquad(s); } }
+    for (let q = 0; q < 300; q++) { s.tick++; w.SQ.stepSquad(s); } let mv = 0; for (let q = 0; q < 200; q++) { s.tick++; mv += w.SQ.stepSquad(s); } if (mv) turning++; }
+  assert(turning === 0, 'héros arrêté : ils se posent (' + turning + ' groupes sur 48 tournent encore)');
+});
+// <<< tests combat et groupe v22.7
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

@@ -4,38 +4,48 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { enterCombat, execAction } from './combat.js'; import { comboAct } from './combo_ai.js';
 import { politeStep } from './crowd.js'; import { occupantAt } from './collide.js';
-import { foes, aggress, isFeud } from './relations.js';
+import { aggress, isFeud } from './relations.js'; import { pickFoe, joinLate, MATE } from './mate_fight.js';
+import { ranksOf, seatAt, trace, formOf, TRACE } from './formation.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, P = {};
 export const ORDERS = [
-  { k: 'follow', label: 'Suivre', hint: 'En formation derrière toi', ico: 'flank', g: '➜' },
+  { k: 'follow', label: 'Suivre', hint: 'En formation avec toi', ico: 'flank', g: '➜' },
   { k: 'hold', label: 'Tenir', hint: 'Ne bouge plus d\'ici', ico: 'guard', g: '⛨' },
   { k: 'goto', label: 'Aller à…', hint: 'Touche le sol', pick: 'cell', g: '⌖' },
   { k: 'attack', label: 'Attaquer…', hint: 'Touche un ennemi', pick: 'npc', ico: 'attack', g: '⚔' },
   { k: 'defend', label: 'Protéger', hint: 'Colle à toi, frappe tes agresseurs', g: '🛡' },
   { k: 'retreat', label: 'Repli', hint: 'Rompt le combat, revient vers toi', ico: 'retreat', g: '↩' }
 ];
-export const STANCES = [{ k: 'agg', label: 'Agressif' }, { k: 'def', label: 'Défensif' }, { k: 'pas', label: 'Passif' }];
+export const STANCES = [{ k: 'agg', label: 'Agressif', hint: 'Va chercher l\'ennemi' }, { k: 'def', label: 'Défensif', hint: 'Reste près de toi, garde levée' }, { k: 'pas', label: 'Passif', hint: 'Ne fait que rendre les coups' }];
 const LINES = { follow: 'Je te suis.', hold: 'Je tiens ici.', goto: 'J\'y vais.', attack: 'À l\'attaque !', defend: 'Je te couvre.', retreat: 'On décroche !' };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const alive = (s, i) => i >= 0 && i < s.npcCount && (getNpc(s, i, B).bitFlags & FL.ALIVE) && !(getNpc(s, i, B).bitFlags & FL.CARCASS);
-const sq = (s) => s.squad || (s.squad = { sel: [], dx: 0, dy: 1, px: -1, py: -1 });
+const sq = (s) => s.squad || (s.squad = { sel: [], dx: 0, dy: 1 });
 
 export const isMate = (s, i) => { const e = s.ext[i]; return !!e && !!e.follow && i !== s.playerIdx && alive(s, i); };
 export function mates(s) { const out = []; for (const k in s.ext) if (isMate(s, +k)) out.push(+k); return out.sort((a, b) => a - b); }
+// Gens et bêtes à part : la place se compte en gens (mates.MAX), le chien et le cheval ne prennent celle de personne. shown : l'ordre des
+// portraits (les gens d'abord, puis les bêtes ; le cheval qu'on monte n'en a pas).
+mates.MAX = 4;
+mates.men = (s) => mates(s).filter((i) => !(getNpc(s, i, B).bitFlags & FL.BEAST));
+mates.full = (s) => mates.men(s).length >= mates.MAX;
+mates.shown = (s) => { const m = mates(s), men = mates.men(s); return men.concat(m.filter((i) => !men.includes(i) && s.ext[i].order !== 'ride')); };
 export const orderOf = (s, i) => (s.ext[i] && s.ext[i].order) || 'follow';
 export const stanceOf = (s, i) => (s.ext[i] && s.ext[i].stance) || 'agg';
 
 // Sélection : vide = toute l'escouade.
-export function selected(s) { const m = mates(s), sel = sq(s).sel.filter((i) => m.includes(i)); return sel.length ? sel : m; }
+const under = (s) => mates(s).filter((i) => s.ext[i].order !== 'ride'); // le cheval monté n'obéit qu'aux rênes : un ordre à tous mettait le héros à pied
+export function selected(s) { const m = under(s), sel = sq(s).sel.filter((i) => m.includes(i)); return sel.length ? sel : m; }
 export function toggleSelect(s, i) {
   const S = sq(s); if (i < 0) { S.sel = []; return S.sel; }
-  const m = mates(s); if (!m.includes(i)) return S.sel;
+  const m = under(s); if (!m.includes(i)) return S.sel;
   S.sel = S.sel.filter((j) => m.includes(j));
   S.sel = S.sel.includes(i) ? S.sel.filter((j) => j !== i) : S.sel.concat(i);
   if (S.sel.length === m.length) S.sel = [];
   return S.sel;
 }
+
+toggleSelect.only = (s, i) => { sq(s).sel = under(s).includes(i) ? [i] : []; return sq(s).sel; }; // lui seul (portrait ou compagnon touché)
 
 // Une cible est attaquable si elle est hostile ou si c'est une bête sauvage non apprivoisée.
 export function canAttack(s, t) {
@@ -70,6 +80,7 @@ function busy(s, x, y, self) {
   return !!(s.blocked && s.blocked(x, y, self)) || occupantAt(s, x, y, self) >= 0; // une seule règle d'occupation (collide.js)
 }
 
+const wall = (s, x, y, i) => !!(s.blocked && s.blocked(x, y)) && !(s.ford && s.ford(x, y, i)); // décor seul : le coin se juge depuis la case du chemin, pas depuis celle de la recrue
 // Premier pas vers (gx, gy) : direct si possible, sinon A* borné (rayon 14, 600 nœuds) sur les cases libres.
 function nextStep(s, i, gx, gy) {
   const n = getNpc(s, i, A), x0 = n.gridX, y0 = n.gridY, sx = Math.sign(gx - x0), sy = Math.sign(gy - y0);
@@ -83,7 +94,8 @@ function nextStep(s, i, gx, gy) {
     for (const [dx, dy] of RING.slice(1, 9)) {
       const nx = x + dx, ny = y + dy, k = key(nx, ny), c = g.get(key(x, y)) + 1;
       if (Math.abs(nx - x0) > 14 || Math.abs(ny - y0) > 14 || g.has(k) && g.get(k) <= c) continue;
-      if (busy(s, nx, ny, i) && !(nx === gx && ny === gy)) continue;
+      if (dx && dy && (wall(s, nx, y, i) || wall(s, x, ny, i))) continue;
+      if ((wall(s, nx, ny, i) || occupantAt(s, nx, ny, i) >= 0) && !(nx === gx && ny === gy)) continue;
       g.set(k, c); from.set(k, key(x, y)); open.push([nx, ny, c + Math.max(Math.abs(gx - nx), Math.abs(gy - ny))]);
     }
   }
@@ -101,21 +113,15 @@ function walk(s, i, gx, gy) {
 
 stepSquad.walk = walk; // un pas vers (gx, gy) : courses des compagnons (mate_go.js)
 
-// Formation derrière le héros selon sa dernière direction de marche (rang 0 derrière, puis flancs arrière).
-function slot(s, rank, tight) {
-  const p = getNpc(s, s.playerIdx, P), S = sq(s), bx = -S.dx, by = -S.dy, qx = -by, qy = bx, c = (v) => Math.max(-2, Math.min(2, v));
-  const off = (tight ? [[bx, by], [qx, qy], [-qx, -qy], [bx + qx, by + qy]] : [[2 * bx, 2 * by], [bx + qx, by + qy], [bx - qx, by - qy], [2 * bx + qx, 2 * by + qy]])[rank % 4];
-  return [p.gridX + c(off[0]), p.gridY + c(off[1])];
-}
-
 // Par pas de simulation, hors combat : chaque recrue applique son ordre. Retourne le nombre de pas faits.
 export function stepSquad(s) {
-  if (s.combat || s.playerIdx < 0) return 0;
+  if (s.playerIdx < 0) return 0; if (s.combat) return joinLate(s); // la mêlée a commencé sans eux : ils accourent (mate_fight.js)
   const p = getNpc(s, s.playerIdx, P), S = sq(s), list = mates(s), go = s.wt && s.wt.mate && s.wt.mate.go; let moved = 0;
-  if (S.px >= 0 && (p.gridX !== S.px || p.gridY !== S.py)) { S.dx = Math.sign(p.gridX - S.px); S.dy = Math.sign(p.gridY - S.py); }
-  S.px = p.gridX; S.py = p.gridY;
-  list.forEach((i, rank) => {
-    const e = s.ext[i], n = getNpc(s, i, B), o = e.order || 'follow', d = cheb(n, p), rc = s.react && s.react[i];
+  const z = S.tr && S.tr[S.tr.length - 1]; if (z && (p.gridX !== z[0] || p.gridY !== z[1])) { S.dx = Math.sign(p.gridX - z[0]); S.dy = Math.sign(p.gridY - z[1]); S.pas = {}; } // le sens de sa marche, aussi dans l'ouest du monde (x < 0)
+  const tr = trace(S, p.gridX, p.gridY), form = formOf(s), walk4 = list.filter((i) => !/^(hold|goto|attack|ride)$/.test(s.ext[i].order || '')), fk = form === 'file' ? `${p.gridX},${p.gridY}:${walk4}` : ''; // en file, le rang se garde tant que le héros ne bouge pas
+  const pas = S.pas || (S.pas = {}), rk = fk && S.fk === fk ? S.rk : (S.rk = ranksOf(s, walk4, form)); S.fk = fk;
+  list.forEach((i, r0) => {
+    const e = s.ext[i], n = getNpc(s, i, B), o = e.order || 'follow', d = cheb(n, p), rank = rk[i] ?? r0, rc = s.react && s.react[i];
     if (o === 'ride') { if (n.gridX !== p.gridX || n.gridY !== p.gridY) { setNpc(s, i, { gridX: p.gridX, gridY: p.gridY }); moved++; } return; } // le cheval que monte le héros reste sous lui (steed.js)
     if (rc && rc.act === 'engage' && rc.t > s.tick) return; // au contact d'une menace (npc_react.js) : pas de tiraillement avec la formation
     if (go && go[i]) return; // en course (mate_go.js) : il revient de lui-même
@@ -135,49 +141,35 @@ export function stepSquad(s) {
       return;
     }
     if (o === 'retreat' && d <= 2) e.order = 'follow';
-    if (d > 24) { const f = spot(s, ...slot(s, rank, false), rank, i); setNpc(s, i, { gridX: f[0], gridY: f[1] }); moved++; return; } // trop loin : rejoint
-    const [gx, gy] = slot(s, rank, o === 'defend'), dg = Math.max(Math.abs(n.gridX - gx), Math.abs(n.gridY - gy));
-    if (dg === 0 || (d <= (o === 'defend' ? 1 : 2) && dg <= 1) || (s.tick + i) % ((d > 6 ? 2 : 4) + ((n.posture | 0) % 3 ? 2 : 0))) return; // baissé : il avance à pas comptés (squad_sense.js)
-    if (walk(s, i, gx, gy)) moved++;
+    if (d > 24) { const c = tr[Math.max(0, tr.length - 1 - TRACE.back)], f = spot(s, c[0], c[1], rank, i); setNpc(s, i, { gridX: f[0], gridY: f[1] }); moved++; return; } // perdu : il reparaît sur la trace du héros
+    const [gx, gy] = seatAt(s, S, rank, walk4.length, o === 'defend', form), dg = Math.max(Math.abs(n.gridX - gx), Math.abs(n.gridY - gy)), ds = Math.max(Math.abs(gx - p.gridX), Math.abs(gy - p.gridY)), near = dg <= 1 && d <= (o === 'defend' ? 1 : Math.max(2, ds)); // ds : sa place à elle peut être loin du héros (bout de file)
+    if (dg === 0 || (o !== 'defend' && (pas[i] | 0) > 24 && d <= Math.max(2, ds) + 1) || (near && (form === 'back' || o === 'defend' || busy(s, gx, gy, i))) || (s.tick + i) % ((d > 6 ? 2 : 4) + ((n.posture | 0) % 3 ? 2 : 0))) return; // baissé : il avance à pas comptés (squad_sense.js)
+    if (d > Math.max(TRACE.far, ds) && dg > 2) { const q = trace.next(tr, n.gridX, n.gridY); if (q && walk(s, i, q[0], q[1])) { moved++; return; } const f = q && trace.next(tr, n.gridX, n.gridY, (x, y) => occupantAt(s, x, y, i) >= 0); if (f && f !== q && walk(s, i, f[0], f[1])) { moved++; return; } } // distancé : par où le héros est passé
+    if (walk(s, i, gx, gy)) { moved++; pas[i] = (pas[i] | 0) + 1; } // pas faits depuis que le héros s'est arrêté : sa place est murée par les autres, il finit par se poser
   });
   return moved;
 }
 
-// Plan de tour en combat pour une recrue : null si ce n'est pas une recrue (IA normale).
-// { target, hold (ne se déplace pas), flee (s'éloigne de l'ennemi), leash (cases max autour du héros) }.
+// Plan de tour en combat pour une recrue : null si ce n'est pas une recrue (IA normale). mate : même sans cible elle joue (mate_fight.regroup).
+// { target, hold (ne se déplace pas), flee (rejoint le héros), leash (cases max autour du héros), near (où elle se tient), pas (passive) }.
 export function squadPlan(s, idx) {
   if (!isMate(s, idx) || !s.combat) return null;
-  const e = s.ext[idx], o = e.order || 'follow', st = e.stance || 'agg', cb = s.combat, me = getNpc(s, idx, A), p = getNpc(s, s.playerIdx, P);
-  if (o === 'retreat') return { target: -1, flee: true };
-  if (o === 'attack' && alive(s, e.tgt) && cb.slots.includes(e.tgt)) return { target: e.tgt };
-  if (st === 'pas') return { target: -1, hold: o === 'hold' };
-  const ref = o === 'defend' ? p : me; let best = -1, bd = 1e9;
-  for (let j = 0; j < cb.n; j++) {
-    const t = cb.slots[j]; if (t === idx || !alive(s, t)) continue;
-    const n = getNpc(s, t, B); if (!foes(s, idx, t)) continue;
-    const d = cheb(n, ref) - (s.memory && s.memory.get(t) > s.tick ? 2 : 0);
-    if ((st === 'def' || o === 'defend') && cheb(n, p) > 4 && cheb(n, me) > 1) continue; // défensif : ne part pas loin du héros
-    if (d < bd) { bd = d; best = t; }
-  }
-  return { target: best, hold: o === 'hold', leash: o === 'defend' || st === 'def' ? 3 : 0 };
+  const e = s.ext[idx], o = e.order || 'follow', st = e.stance || 'agg', tight = o === 'defend' || st === 'def';
+  if (o === 'retreat') return { target: -1, flee: true, near: MATE.near, mate: 1 };
+  if (o === 'attack' && alive(s, e.tgt) && s.combat.slots.includes(e.tgt)) return { target: e.tgt, near: MATE.near, mate: 1 };
+  return { target: pickFoe(s, idx, o, st), hold: o === 'hold', leash: tight ? MATE.leash : 0, near: o === 'defend' ? 1 : MATE.near, pas: st === 'pas', mate: 1 };
 }
 
 // Une action de recrue en combat : 'attack' | 'move' | 'done'.
 squadPlan.step = function (s, idx, plan) {
-  const me = getNpc(s, idx, A);
-  if (plan.flee) {
-    let foe = null, fd = 1e9; for (let j = 0; j < s.combat.n; j++) { const t = s.combat.slots[j]; if (!alive(s, t)) continue; const n = getNpc(s, t, B); if (foes(s, idx, t) && cheb(n, me) < fd) { fd = cheb(n, me); foe = { x: n.gridX, y: n.gridY }; } }
-    if (!foe || fd > 6) return 'done';
-    const x = me.gridX + Math.sign(me.gridX - foe.x), y = me.gridY + Math.sign(me.gridY - foe.y);
-    return execAction(s, idx, { kind: 'move', x, y }).ok || execAction(s, idx, { kind: 'move', x, y: me.gridY }).ok || execAction(s, idx, { kind: 'move', x: me.gridX, y }).ok ? 'move' : 'done';
-  }
   if (!alive(s, plan.target)) return 'done';
   const r = execAction(s, idx, comboAct(s, idx, plan.target)); // son enchaînement : zone, pied, coude, bouclier (combo_ai.js)
   if (r.ok) return 'attack';
   if (r.reason !== 'range' || plan.hold) return 'done';
-  const t = getNpc(s, plan.target, B), p = getNpc(s, s.playerIdx, P), x0 = me.gridX, y0 = me.gridY, nx = x0 + Math.sign(t.gridX - x0), ny = y0 + Math.sign(t.gridY - y0);
+  const me = getNpc(s, idx, A), t = getNpc(s, plan.target, B), p = getNpc(s, s.playerIdx, P), x0 = me.gridX, y0 = me.gridY, nx = x0 + Math.sign(t.gridX - x0), ny = y0 + Math.sign(t.gridY - y0);
+  const far = plan.leash ? Math.max(plan.leash, cheb(me, p) - 1) : 0; // hors laisse, un pas qui rapproche du héros reste permis
   for (const [x, y] of [[nx, ny], [nx, y0], [x0, ny]]) {
-    if ((x === x0 && y === y0) || (plan.leash && Math.max(Math.abs(x - p.gridX), Math.abs(y - p.gridY)) > plan.leash)) continue;
+    if ((x === x0 && y === y0) || (far && Math.max(Math.abs(x - p.gridX), Math.abs(y - p.gridY)) > far)) continue;
     if (execAction(s, idx, { kind: 'move', x, y }).ok) return 'move';
   }
   return 'done';
