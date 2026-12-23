@@ -5,7 +5,7 @@
 //   node tools/pw/teint.mjs planche.png --who 4 --own         les 4 habitants les plus proches, chacun avec SON teint (celui de son look) ; un être caché par un mur est passé
 // Options : --hours 9,12.5 · --at 40,52 · --seed 7 · --dist 1 · --wait 5 (s avant chaque mesure) · --tier 0 · --dpr 2 (image pour l'user) · --root <arbre> (avant/après)
 //   --face : caméra devant l'être ; sinon côté soleil (là où la peau brûle)
-//   --create : l'écran de création, vrais boutons « Teint » touchés l'un après l'autre (812×375), une vignette du héros par teint
+//   --create : l'écran de création, vrais boutons « Peau » touchés l'un après l'autre (812×375), une vignette du héros par teint
 //   --puce : un nombre invalide (NaN) dans un modèle est lu comme sur la puce de l'iPhone (dernière matière, blanche) et non comme sous Chromium (0, la peau)
 // Lecture : « vu » = médiane des pixels de peau, « au soleil » = leur 85e centile, L = sa clarté (0 à 100, CIELAB) ; « blanc » = part des
 // pixels clairs et sans teinte ; « écart » = clarté entre le teint le plus clair et le plus sombre : proche de 0, tous ont la même peau.
@@ -18,7 +18,7 @@ const out = argv[0]; if (!out) { console.log(fs.readFileSync(new URL(import.meta
 const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 const lab = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }), y = 0.2126 * r + 0.7152 * g + 0.0722 * b; return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
 const t0 = Date.now(), lap = () => ((Date.now() - t0) / 1000).toFixed(0) + ' s', CHIP = () => { const f = WebGL2RenderingContext.prototype.shaderSource; WebGL2RenderingContext.prototype.shaderSource = function (o, t) { return f.call(this, o, t.replace(/clamp\(vReg \+ \.5, 0\., 13\.\)/, '(isnan(vReg) ? 13. : clamp(vReg + .5, 0., 13.))')); }; };
-const g = await openGame({ ...(create ? { w: 812, h: 375, stay: true } : { w: 420, h: 300 }), dpr, root, seed, init: chip ? CHIP : null }), P = g.page; let bad = 0;
+const g = await openGame({ ...(create ? { w: 812, h: 375, create: true } : { w: 420, h: 300 }), dpr, root, seed, init: chip ? CHIP : null }), P = g.page; let bad = 0;
 const measure = () => P.evaluate(async ([who, own, dist, W, H, shade]) => {
   const T = await import('./vendor/three.module.min.js'), S = await import('./src/state.js'), HS = await import('./src/hero_start.js'), a = window.__app, x = a.ctx, s = a.state, R = x.renderer, me = S.getNpc(s, s.playerIdx, {}), A = {}, res = []; let seen = 0;
   const tintOf = (m) => { let t = null; m && m.traverse((o) => { const q = o.isMesh && (Array.isArray(o.material) ? o.material[0] : o.material); if (q && q.userData.tint && !t) t = q.userData.tint; }); return t; };
@@ -53,7 +53,7 @@ try {
   };
   if (create) { const r = [];
     for (let k = 1; k <= 6; k++) {
-      await P.evaluate((k) => document.querySelector(`[aria-label="Teint ${k}"]`).click(), k);
+      await P.evaluate((k) => document.querySelector(`[aria-label="Peau ${k}"]`).click(), k);
       await P.waitForFunction(() => { const x = window.__app.ctx, m = x.entityMeshes.get(window.__app.state.playerIdx + 1); return m && m.getObjectByName('Rig0'); }, null, { timeout: 60000 }); await sleep(1500); r.push(...await measure());
     }
     say('création', r);

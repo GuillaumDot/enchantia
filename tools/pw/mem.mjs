@@ -75,7 +75,7 @@ try {
   };
   console.log(`Mo vivants · écran 812 × 375 × ${opt('--dpr', 3)}`); await weigh('départ');
   if (CREATE) for (let k = 1; k <= CREATE; k++) { // vrais boutons du volet, l'un après l'autre
-    await g.page.evaluate((k) => { const B = [...document.querySelectorAll('.nc-sw'), document.querySelector('[data-k="hair"]')].filter(Boolean); if (!B.length) throw new Error('boutons introuvables'); B[k % B.length].click(); }, k); await sleep(400);
+    await g.page.evaluate((k) => { const B = [...document.querySelectorAll('.nh-sw'), document.querySelector('[data-k="hair"]')].filter(Boolean); if (!B.length) throw new Error('boutons introuvables'); B[k % B.length].click(); }, k); await sleep(400);
     if (k % Math.ceil(CREATE / 3) === 0) await weigh(`${k} essais`);
   }
   const towns = CREATE ? [] : has('--at') || has('--still') ? [['sur place', ...opt('--at', '40,52').split(',').map(Number)]] : await g.page.evaluate((n) => import('./src/settlement.js').then((m) => { const T = m.SETTLEMENTS, k = Math.max(1, Math.floor(T.length / n)); return T.filter((t, i) => i % k === 0).slice(0, n).map((t) => [t.name || t.id || '?', t.x, t.y]); }), STOPS);

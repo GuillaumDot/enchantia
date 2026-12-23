@@ -38,7 +38,7 @@ let bad = 0; try {
     window.__mark = () => { for (const [id, m] of M) if (!m.userData.__tag && m.userData.rig && m.userData.rig.flow) { m.userData.__tag = new CorpsPerdu(); W.push([id, new WeakRef(m)]); } };
     window.__lost = () => { let gone = 0, held = 0; for (const [id, w] of W) { const m = w.deref(); if (!m) gone++; else if (M.get(id) !== m) held++; else delete m.userData.__tag; } return [W.length, gone, held]; };
   });
-  if (CREATE) for (let k = 1; k <= CREATE; k++) { await g.page.evaluate((k) => { window.__mark(); const B = [...document.querySelectorAll('.nc-sw')]; B[k % B.length].click(); }, k); await sleep(400); }
+  if (CREATE) for (let k = 1; k <= CREATE; k++) { await g.page.evaluate((k) => { window.__mark(); const B = [...document.querySelectorAll('.nh-sw')]; B[k % B.length].click(); }, k); await sleep(400); }
   else {
     await g.page.evaluate(() => import('./src/body_reap.js').then((m) => { m.REAP.after = 1; m.REAP.keep = 0; }, () => 0));
     const T = await g.page.evaluate((n) => import('./src/settlement.js').then((m) => { const L = m.SETTLEMENTS, k = Math.max(1, Math.floor(L.length / n)); return L.filter((t, i) => i % k === 0).slice(0, n).map((t) => [t.x, t.y]); }), STOPS);
