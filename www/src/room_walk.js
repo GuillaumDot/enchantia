@@ -126,7 +126,7 @@ export function roomLeave(s, i, n, r, hx, hy) {
   if ((n.gridX === rm.in[0] && n.gridY === rm.in[1]) || (nx && !go)) { // sur le pas de la porte, ou juste devant quand on y dort
     const ox = hx === undefined ? rm.out[0] : hx, oy = hy === undefined ? rm.out[1] : hy;
     const at = occupied(s, ox, oy, i) ? makeWay.beyond(s, i, n.gridX, n.gridY, ox, oy, BODY_COL.doorWidth) : [ox, oy]; if (!at) return false; // le seuil est pris : on passe à côté si l'on tient de front
-    setDoor(s, rm.id, true, rm.in[0], rm.in[1]); setNpc(s, i, { gridX: at[0], gridY: at[1] }); r.in = 0; r.rw = null; return true;
+    setDoor(s, rm.id, true, rm.in[0], rm.in[1], -1); setNpc(s, i, { gridX: at[0], gridY: at[1] }); r.in = 0; r.rw = null; return true;
   }
   if (go && !occupied(s, go[0], go[1], i)) setNpc(s, i, { gridX: go[0], gridY: go[1] });
   else if (!nx) setNpc(s, i, { gridX: rm.in[0], gridY: rm.in[1] }); // muré par un meuble déplacé : on le pose sur le pas de la porte

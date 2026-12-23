@@ -141,8 +141,8 @@ export function updateNpcLife(ctx, s, p, dt) {
     const u = mesh.userData, dx = px - mesh.position.x, dz = pz - mesh.position.z, d2 = dx * dx + dz * dz;
     if (d2 > FAR2 && !mesh.visible) { const far = !!(s.rt && s.rt[i] && s.rt[i].in && !(s.dv.getUint32(i * 64 + 32, true) & FL.COMBAT)); u.hide = far; u.inT = far ? 1 : 0; if (!far) u.out = true; u.near = false; continue; } // loin et hors champ : rien à animer
     const n = getNpc(s, i, N);
-    const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s) puis disparaît (render3d)
-    u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = (ins && (!u.out || u.inT > 0.7) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u, i))) || !heroSees(s, i); // sauf dans la maison ouverte (gfx_interior) ; caché et pas repéré : le héros ne le voit pas (stealth.js)
+    const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s ; 1,4 s quand on voit la porte ouverte) puis disparaît (render3d)
+    u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = (ins && (!u.out || u.inT > (ctx.doorFx && ctx.doorFx.size ? 1.4 : 0.7)) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u, i))) || !heroSees(s, i); // sauf dans la maison ouverte (gfx_interior) ; caché et pas repéré : le héros ne le voit pas (stealth.js)
     if (!ins) { u.out = true; if (u.offU) ctx.roomShow.free(u); } // ressorti : il quitte le siège, le lit ou l'âtre
     if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2; L.hum.push(u); } // budget d'humains dessinés
     if (!mesh.visible || u.hide || !u.faction) continue;

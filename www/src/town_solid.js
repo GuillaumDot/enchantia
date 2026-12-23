@@ -13,7 +13,7 @@ import { SITES } from './settle_sites.js';
 import { FOOTR, footOf, footDiscs, cellShut } from './foot.js';
 import { fenceAt } from './fence_line.js';
 import { lotCells } from './room_fit.js';
-import { gateShut } from './gate_frame.js';
+import { gateShut, wallsOf } from './gate_frame.js';
 
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const SOLID = new Set(), KEEP = new Set(), CNT = new Map(); // CNT : combien de choses rendent la case solide
@@ -47,7 +47,8 @@ for (const t of SETTLEMENTS) {
     KEEP.add(K(l.door[0], l.door[1]));
     for (const [k, x, y, rot, i] of dress(t, l)) prop(k, x, y, rot, 1, i < 0 ? -1 : t.id * 1024 + i);
   }
-  t.props.forEach((p, i) => prop(p.k, p.x, p.y, p.rot, p.sx || 1, t.id * 1024 + i));
+  const C = wallsOf.castle(t); if (C) for (const c of C.through) KEEP.add(K(c[0], c[1])); // porte du château : élargie comme on la dessine, son passage reste libre
+  t.props.forEach((p, i) => prop(p.k, p.x, p.y, p.rot, C && p.k === 'castle_gate_z5' ? C.sx : p.sx || 1, t.id * 1024 + i));
   for (const w of t.works || []) lot(w.x, w.y); // bergerie, cabane de bûcheron, chapelle, donjon (settle_kits.js)
   for (const f of t.farms) { if (f.house) lot(f.house.x, f.house.y); prop('haystack', f.hay[0], f.hay[1], f.a); }
   for (const q of t.garden || []) if (!/crop/.test(q.m)) prop(q.m, q.x, q.y, q.rot, q.s, -1, q.s); // objets des cours (garden_fill.js)

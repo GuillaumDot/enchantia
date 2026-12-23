@@ -80,6 +80,16 @@ makeWay.beyond = (s, i, x0, y0, x, y, w = 2, wx = null, wy = null) => {
   for (const t of tries) if ((t[0] !== x0 || t[1] !== y0) && !blockedAt(s, t[0], t[1], i) && occupantAt(s, t[0], t[1], i) < 0) { to = t; break; }
   put(s, i, ox, oy); return to;
 };
+// Un attelage, une charrette, quelqu'un que rien ne fait bouger tient la case devant by : le pas qui le contourne (de biais, sinon de
+// côté quand la voie continue de là), ou null. Une porte de ville à deux cases ne se bouche plus pour une charrette.
+makeWay.round = (s, by, dx, dy) => {
+  if ((dx && dy) || s.combat) return null;
+  const [x, y] = posOf(s, by); if (solidAt(s, x + dx, y + dy, by)) return null;
+  const C = s.wt && s.wt.cartAt, open = (a, b) => !solidAt(s, a, b, by) && occupantAt(s, a, b, by) < 0 && !(C && C.size && C.get(a * 4096 + b)), sd = [[dy, dx], [-dy, -dx]];
+  for (const [a, b] of sd) if (!blockedAt(s, x + dx + a, y + dy + b, by)) return [dx + a, dy + b];
+  for (const [a, b] of sd) if (!blockedAt(s, x + a, y + b, by) && open(x + a + dx, y + b + dy)) return [a, b];
+  return null;
+};
 // by passe épaule contre épaule à côté de celui qui ne peut pas céder (x, y) et se pose derrière lui. Rend sa case, ou null.
 makeWay.past = (s, by, x, y, wx = null, wy = null) => {
   const o = occupantAt(s, x, y, by), [x0, y0] = posOf(s, by); if (o < 0 || cheb(x0, y0, x, y) !== 1) return null;

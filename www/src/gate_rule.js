@@ -12,6 +12,7 @@ import { postsOf } from './ward_posts.js';
 import { soc, standing } from './repute.js';
 import { causesOn, townPlight } from './causes.js';
 import { noteMethod } from './ward_adapt.js';
+import { isPredator } from './beast_mood.js';
 import { recognize } from './wanted.js'; // avis de recherche : le guetteur doit le reconnaître (PR 108)
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {}, H = {};
@@ -77,7 +78,7 @@ const cleared = (s, id) => !!(s.wd && s.wd.ok && s.wd.ok[id] === s.day);
 // Le jour, que fait-on de j à la porte du lieu id ? 0 il passe, 1 on le retient (on le fouille, on l'interroge), 2 on le refuse.
 export function admitOf(s, id, j, lvl = filterOf(s, id), by = -1) { // by : le guetteur qui le dévisage (reconnaît-il l'avis de recherche ?)
   const n = getNpc(s, j, N), e = s.ext[j] || {};
-  if (n.bitFlags & (FL.HOSTILE | FL.BEAST)) return 2; // un brigand, une bête : la porte se ferme devant eux
+  if (n.bitFlags & FL.HOSTILE || isPredator(n, e)) return 2; // un brigand, un loup : la porte se ferme devant eux
   if (e.town === id || e.qt !== undefined || e.unit !== undefined) return 0; // les gens du lieu, le guet, la troupe
   const hero = j === s.playerIdx || (e.follow && e.follow >= 0);
   if (hero) {
@@ -91,6 +92,7 @@ export function admitOf(s, id, j, lvl = filterOf(s, id), by = -1) { // by : le g
   return lvl >= 3 && e.job === 'beggar' ? 2 : 1;
 }
 
+const tame = (s, j) => { const n = getNpc(s, j, H); return !!(n.bitFlags & FL.BEAST) && !(n.bitFlags & FL.HOSTILE) && !isPredator(n, s.ext[j]); };
 // Le portail g doit-il être ouvert maintenant ? near : êtres à moins de 3 cases (doors.stepDoors). closed(j) : règle de nuit (ward_gate).
 export function gateWant(s, g, near, nightShut) {
   const W = wd(s), kp = keeperAt(s, g);
@@ -98,11 +100,12 @@ export function gateWant(s, g, near, nightShut) {
     for (const j of near) { if (nightShut(s, g, j)) continue; const q = getNpc(s, j, H); if (kp >= 0 || insideOf(g, q.gridX, q.gridY) || s.ext[j]?.town === g.town) return true; }
     return false;
   }
-  const lvl = filterOf(s, g.town), iq = W.iq || (W.iq = {}), post = g.cells.length <= 2; // poterne : barrée de l'intérieur, jour et nuit
+  const lvl = filterOf(s, g.town), iq = W.iq || (W.iq = {}), post = g.cells.length <= 2; // poterne sans guetteur : ouverte le jour tant que le bourg est calme, sinon barrée de l'intérieur
   let pass = false, bar = false;
   for (const j of near) {
+    if (tame(s, j)) continue; // une poule, un cheval d'attelage : ni ouvert, ni fermé pour eux (une poule devant la porte la fermait au nez du héros)
     const q = getNpc(s, j, H), inside = insideOf(g, q.gridX, q.gridY), a = admitOf(s, g.town, j, lvl, kp);
-    if (post) { if (inside || s.ext[j]?.town === g.town) pass = true; continue; }
+    if (post) { if (inside || s.ext[j]?.town === g.town || (lvl <= 1 && a === 0)) pass = true; else bar = true; continue; }
     if (a === 2 && !inside) { bar = true; continue; }
     if (inside || a === 0) { pass = true; continue; }
     if (kp < 0 || j === s.playerIdx || (s.ext[j] && s.ext[j].follow)) continue; // le héros se présente lui-même ; sans guetteur, personne n'ouvre
@@ -110,7 +113,7 @@ export function gateWant(s, g, near, nightShut) {
     if (s.tick - w.t >= FEAR.inspect * (lvl >= 3 ? 2 : 1)) pass = true; // fouillé, interrogé : on le laisse entrer
   }
   if (bar && kp >= 0 && !g.cells.some((c) => near.some((j) => { const q = getNpc(s, j, H); return q.gridX === c[0] && q.gridY === c[1]; }))) return false; // le guetteur ferme devant le brigand
-  return pass || (lvl <= 1 && !post);
+  return pass || (lvl <= 1 && !(post && bar)); // poterne : poussée devant un brigand, une bête, un homme recherché
 }
 gateWant.forget = (s, j) => { if (s.wd && s.wd.iq) delete s.wd.iq[j]; };
 

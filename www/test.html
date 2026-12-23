@@ -1165,6 +1165,17 @@ Object.assign(EXPORTS, {
   barter_life: 'LIFE meetDeal stepBarter installBarter',
   barter_talk: 'heroSpare barterChoices barterChoose' });
 // <<< échanges entre habitants
+// >>> portail en biais : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('gate_slant'); ALL.push('gate_slant');
+Object.assign(EXPORTS, {
+  gate_slant: 'slantOf' });
+// <<< portail en biais
+// >>> portes des maisons : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('door_leaf'); ALL.push('door_leaf', 'gfx_doors');
+Object.assign(EXPORTS, {
+  door_leaf: 'LEAF leafTris splitLeaf swing hall',
+  gfx_doors: 'stepDoorFx' });
+// <<< portes des maisons
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -11512,6 +11523,83 @@ await test('Murs et portails : portail dans l\'axe du rempart et sur la rue, pan
     const was = run(false), now = run(true); gates += now; assert(now >= was, 'portail ' + f.x.toFixed(1) + ',' + f.y.toFixed(1) + ' rendu infranchissable par ses piles');
   }
   assert(walls > 300 && rot >= 10 && gates >= (GF.GATE_GROUPS.length + castles.length) * 0.8 && GF.wallsOf.bad().length === 0, walls + ' pièces, ' + rot + ' portails dans l\'axe, ' + gates + '/' + (GF.GATE_GROUPS.length + castles.length) + ' franchissables, ' + cells + ' cases lues, sous une pièce : ' + JSON.stringify(GF.wallsOf.bad()));
+});
+
+await test('Portes des maisons : chaque modèle rend son battant, il tourne sans toucher celui qui le pousse, et de biais sur le seuil on prend la porte', async () => {
+  const L = M.door_leaf, RF = await import(SRC + 'room_fit.js'), D = M.doors, IN = M.interiors, noDoor = [];
+  for (const k of Object.keys(RF.BLDG)) { // la porte peinte dans chaque .glb
+    const b = await bin(`models/${k}.glb`), dv = new DataView(b.buffer, b.byteOffset), n = dv.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))), at = b.byteOffset + 28 + n;
+    const read = (i) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], T = { 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array, 5121: Uint8Array }[a.componentType], c = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], st = v.byteStride || c * T.BYTES_PER_ELEMENT, out = [];
+      for (let q = 0; q < a.count; q++) { const o = at + (v.byteOffset || 0) + (a.byteOffset || 0) + q * st; out.push(...new T(b.buffer.slice(o, o + c * T.BYTES_PER_ELEMENT))); } return out; };
+    const p = j.meshes[j.nodes.find((q) => q.name === k).mesh].primitives[0], pos = read(p.attributes.POSITION), idx = read(p.indices), S = L.splitLeaf(pos, read(p.attributes.NORMAL), null, idx);
+    if (!S) { noDoor.push(k); continue; }
+    assert(S.n >= 14 && S.wall.length + S.n * 3 === idx.length && S.leaves.length === (S.D.two ? 2 : 1), k + ' : rien de perdu entre mur et battant (' + S.n + ')');
+    for (let i = 0; i < S.wall.length; i += 3) { const c = [0, 1, 2].map((q) => (pos[S.wall[i] * 3 + q] + pos[S.wall[i + 1] * 3 + q] + pos[S.wall[i + 2] * 3 + q]) / 3); assert(!(Math.abs(c[0]) < S.D.hw - 0.04 && c[1] > 0.15 && c[1] < 2 && c[2] > 2.6 && c[2] < 2.95), k + ' : le passage est libre, rien ne reste peint dans l\'embrasure'); }
+    for (const l of S.leaves) { const xs = l.pos.filter((_, i) => i % 3 === 0).map((x) => -x * l.sd); assert(l.pos.length > 60 && Math.min(...xs) > -0.01 && Math.max(...xs) < 1.03 && l.nrm.length === l.pos.length, k + ' : le battant tient à ses gonds'); }
+  }
+  assert(noDoor.every((k) => /dock/.test(k)), 'sans battant : ' + noDoor.join(' '));
+  for (const way of [1, -1]) { // le balayage : jamais sur celui qui pousse (0,3 m de rayon), à une case de la façade
+    const d = { a: 0, v: 0 }, me = way > 0 ? [0, 4] : [0, 2]; let t = 0, near = 9, hi = 0, t1 = 0;
+    for (; t < 3 && L.swing(d, true, 1 / 60); t += 1 / 60) { const w = L.swing.at(d.a, way), c = Math.cos(w.rot), q = Math.sin(w.rot); hi = Math.max(hi, d.a); if (!t1 && d.a > L.LEAF.wide) t1 = t; for (let x = 0; x <= 1; x += 0.1) near = Math.min(near, Math.hypot(w.x + x * c - me[0], w.z - x * q - me[1])); }
+    assert(near > 0.32 && t1 > 0.1 && t1 < 0.45 && hi < L.LEAF.open + 0.12 && d.a === L.LEAF.open, `sens ${way} : à ${near.toFixed(2)} m du corps, grande ouverte en ${t1.toFixed(2)} s, dépasse de ${(hi - L.LEAF.open).toFixed(2)}`);
+    const w = L.swing.at(d.a, way), g = L.swing.at(d.a, way, L.LEAF.TWO, 1), o = L.swing.at(0, way); assert(Math.sign(w.z - Math.sin(w.rot) - 2.7) === -way && Math.sign(g.z + Math.sin(g.rot) - 2.7) === -way && Math.abs(o.x + 0.5) < 1e-9 && Math.abs(o.z - L.LEAF.Z0) < 1e-9, 'elle s\'éloigne de lui, les deux battants de l\'atelier aussi ; close, elle est à sa place'); for (t = 0; t < 4 && L.swing(d, false, 1 / 60); t += 1 / 60) assert(d.a >= 0, 'elle bute, sans traverser son montant'); assert(d.a === 0, 'close');
+  }
+  const H = L.hall(1), H0 = L.hall(0); assert(H.pos.length === H.col.length && Math.max(...H.col) > Math.max(...H0.col) * 2, 'la nuit, la lueur du foyer');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const p = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.ALIVE }); s.playerIdx = p; s.ext[p] = {};
+  const r = IN.ROOMS.find((q) => q.in && q.d && !s.blocked(q.out[0], q.out[1])), t = [r.d[1], r.d[0]], lk = D.bumpDoor.locked, op = D.bumpDoor.opened; D.bumpDoor.locked = null; D.bumpDoor.opened = null;
+  try {
+    setNpc(s, p, { gridX: r.out[0], gridY: r.out[1] }); const a = D.bumpDoor.aim(s, p, -r.d[0] + t[0], -r.d[1] + t[1]);
+    assert(a && a.dx === -r.d[0] && a.dy === -r.d[1] && !D.bumpDoor.aim(s, p, -r.d[0] * 0.5 + t[0], -r.d[1] * 0.5 + t[1]) && !D.bumpDoor.aim(s, p, r.d[0], r.d[1]), 'de biais vers la porte : il la prend ; le long du mur : il passe');
+    assert(D.bumpDoor(s, p, a.dx, a.dy) === r && D.isOpen.way(s, r.id) === 1, 'poussée de la rue, elle va vers le dedans'); D.setDoor(s, r.id, false, r.in[0], r.in[1]);
+    setNpc(s, p, { gridX: r.in[0], gridY: r.in[1] }); const b = D.bumpDoor.aim(s, p, r.d[0] + t[0], r.d[1] + t[1]); assert(b && b.dx === r.d[0] && b.dy === r.d[1] && D.bumpDoor(s, p, b.dx, b.dy) === r && D.isOpen.way(s, r.id) === -1, 'poussée du dedans, elle va vers la rue');
+    D.setDoor(s, r.id, false, r.in[0], r.in[1]); setNpc(s, p, { gridX: r.out[0], gridY: r.out[1] }); D.bumpDoor.locked = Object.assign(() => true, { quiet: () => true }); assert(!D.bumpDoor.aim(s, p, -r.d[0] + t[0], -r.d[1] + t[1]), 'fermée à clé : de biais, il longe la façade');
+  } finally { D.bumpDoor.locked = lk; D.bumpDoor.opened = op; }
+});
+await test('Portails de ville : le corps traverse chaque voûte, poterne ouverte le jour, porte en biais, poule devant la porte, charrette dans la rue', async () => {
+  const SC = await import(SRC + 'sim_core.js'), L = await import(SRC + 'loco.js'), Bm = await import(SRC + 'bumps.js'), FB = M.foot_bumps || await import(SRC + 'foot_bumps.js'), GF = await import(SRC + 'gate_frame.js'), CR = await import(SRC + 'crowd.js'), BM = M.beast_mood || await import(SRC + 'beast_mood.js');
+  const GR = M.gate_rule, WG = M.ward_gate, I = M.interiors, S = M.settlement, D = M.doors, C = M.collide, FLG = M.data_world.MATH_CAPS.FLAGS;
+  const s = createWorldState(7); C.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Passant' }); SC.installSim(s); const p = s.playerIdx;
+  // le chemin des cases, du dehors au dedans, par la voûte ; portes tenues pour ouvertes
+  const cut = (f, x0, y0, x, y) => x !== x0 && y !== y0 && (s.blocked(x0, y) || s.blocked(x, y0)) && !GF.gateShut.slant(x0, y0, x, y);
+  const way = (f) => {
+    const side = (x, y) => (x - f.x) * f.nx + (y - f.y) * f.ny, G = new Set(f.through.map(String)), q = f.through.map((c) => [c]), seen = new Set(G), arm = {};
+    while (q.length && !(arm.in && arm.out)) {
+      const P = q.shift(), [x, y] = P[P.length - 1], v = side(x, y); if (!G.has(x + ',' + y) && Math.abs(v) > 0.9) { arm[v > 0 ? 'out' : 'in'] = arm[v > 0 ? 'out' : 'in'] || P; continue; }
+      for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const X = x + i, Y = y + j, k = X + ',' + Y; if (seen.has(k) || s.blocked(X, Y) || Math.hypot(X - f.x, Y - f.y) > 5 || cut(f, x, y, X, Y)) continue; seen.add(k); q.push(P.concat([[X, Y]])); }
+    }
+    return arm;
+  };
+  // les pleins du portail et de l'enceinte, comme gfx_town les inscrit ; le corps du héros marche case après case
+  const solids = (t, f, castle) => { const B = Bm.bumpReg(), W = { wall: ['castle_wall_z5', 2.05], tower: ['watchtower_z2', 1], pal: ['wall_wood', 1.03] }; for (const w of GF.wallsOf(t)) if (W[w.k]) FB.footBumps(B, W[w.k][0], w.x * 2, w.y * 2, w.rot, w.sx || W[w.k][1], 1, -1, t.id); FB.footBumps(B, 'castle_gate_z5', f.x * 2, f.y * 2, f.rot, f.sx, castle ? f.sx : 1.25, -1, t.id); if (!castle) FB.footBumps(B, 'prop_portcullis', f.x * 2, f.y * 2, f.rot, f.sx, 1, -1, t.id); return B; };
+  const walk = (B, P) => { // rend le nombre de cases atteintes par le corps
+    const m = { position: { x: P[0][0] * 2, y: 0, z: P[0][1] * 2, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, rotation: { x: 0, y: Math.atan2(P[1][0] - P[0][0], P[1][1] - P[0][1]), z: 0 }, userData: { vmax: 1.93, sp: 'human' } }, h = { bumps: B };
+    for (let i = 1; i < P.length; i++) { let ok = 0; for (let k = 0; k < 120 && !ok; k++) { L.stepLocomotion(m, P[i][0] * 2, P[i][1] * 2, 1 / 30, h); const cs = m.userData.mv.cs; ok = Math.hypot(m.position.x - (cs ? cs[0] : P[i][0] * 2), m.position.z - (cs ? cs[1] : P[i][1] * 2)) < 0.35; } if (!ok) return i; }
+    return P.length;
+  };
+  const F = I.GATES.map((g) => ({ f: g.f, t: S.SETTLEMENTS[g.town], g })); for (const t of S.SETTLEMENTS) { const c = GF.wallsOf.castle(t); if (c) F.push({ f: c, t, g: null }); }
+  let dead = 0; assert(F.length > 8, 'des portails');
+  for (const { f, t, g } of F) {
+    const a = way(f), nm = t.name + (g ? ' g' + g.id : ' (château)'); if (!(a.out && a.in) && g && g.cells.length <= 2 && !dead++) continue; assert(a.out && a.in, nm + ' : un chemin passe sous la voûte'); // une poterne du fort peut buter sur une maison (4 mondes sur 48)
+    const P = a.out.slice().reverse().concat(a.in[0] + '' === a.out[0] + '' ? a.in.slice(1) : a.in), B = solids(t, f, !g);
+    for (const [w, Q] of [['entre', P], ['sort', P.slice().reverse()]]) { const n = walk(B, Q); assert(n === Q.length, `${nm} : le corps ${w} (arrêté à la case ${n}/${Q.length}, ${Q[Math.min(n, Q.length - 1)]})`); }
+  }
+  const Bp = Bm.bumpReg(); assert(FB.footBumps(Bp, 'prop_portcullis', 0, 0, 0, 1, 1, -1, 3) === 0 && FB.footBumps(Bp, 'prop_portcullis', 0, 0, 0, 1, 1, -1, -2) > 0, 'herse d\'un bourg : la porte de la simulation arrête, pas son dessin ; grille d\'une cellule : pleine');
+  // poterne : ouverte le jour dans un bourg calme, poussée devant un brigand, barrée quand on a peur et la nuit
+  const pg = I.GATES.find((g) => g.cells.length <= 2 && WG.nightClosed(Object.assign(s, { minute: 23 * 60 }), g.town)); assert(pg, 'une poterne close la nuit'); const pt = S.SETTLEMENTS[pg.town], hr = () => s.day * 24 + Math.floor(s.minute / 60), out = way(pg.f).out, Z = out[out.length - 1];
+  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i); if (i !== p && Math.hypot(n.gridX - pg.x, n.gridY - pg.y) < 9) setNpc(s, i, { gridX: pt.x, gridY: pt.y }); }
+  setNpc(s, p, { gridX: Z[0], gridY: Z[1] }); const fear = (v) => { s.wd.fe = { [pg.town]: [hr(), v] }; };
+  fear(0); assert(!WG.gateOpenNow(s, pg, [p]), 'la nuit, la poterne est barrée'); s.minute = 600; fear(0); assert(WG.gateOpenNow(s, pg, [p]) && !WG.shutGateNear(s, Z[0], Z[1]), 'le jour, au calme, on passe la poterne');
+  fear(50); assert(!WG.gateOpenNow(s, pg, [p]), 'quand on craint les brigands, elle est barrée'); fear(0);
+  const bri = s.npcCount; spawn(s, { gridX: Z[0], gridY: Z[1], faction: 2, bitFlags: FLG.HOSTILE, ageLife: 3 }); s.ext[bri] = { town: 103 }; assert(!WG.gateOpenNow(s, pg, [bri]), 'un brigand seul la trouve poussée'); setNpc(s, bri, { gridX: 0, gridY: 0 });
+  // une poule devant la porte ne la fait pas fermer ; un loup, si
+  const bg = I.GATES.find((g) => { const w = S.SETTLEMENTS[g.town]; return g.cells.length > 2 && w.walls.some((q) => q.k === 'wall'); }), gd = Array.from({ length: s.npcCount }, (_, i) => i).filter((i) => s.ext[i] && s.ext[i].town === bg.town && s.ext[i].qt !== undefined).find((i) => M.ward.onWatch(s, i)), bw = way(bg.f), O = bw.out[bw.out.length - 1], N2 = bw.in[bw.in.length - 1];
+  assert(gd !== undefined, 'un guetteur de jour'); setNpc(s, gd, { gridX: N2[0], gridY: N2[1] }); assert(GR.keeperAt(s, bg) >= 0, 'la porte est tenue'); s.wd.fe = { [bg.town]: [hr(), 0] };
+  const hen = s.npcCount; spawn(s, { gridX: O[0], gridY: O[1], faction: 0, bitFlags: FLG.BEAST, ageLife: 3, beastVar: 3 }); s.ext[hen] = { kind: 'chicken' }; assert(WG.gateOpenNow(s, bg, [p, hen]), 'une poule devant la porte : elle reste ouverte');
+  s.ext[hen] = {}; setNpc(s, hen, { beastVar: 0 }); assert(BM.isPredator(getNpc(s, hen), s.ext[hen]) && !WG.gateOpenNow(s, bg, [p, hen]), 'un loup : le guetteur ferme'); setNpc(s, hen, { gridX: 1, gridY: 0 });
+  // une charrette tient la case devant : on la contourne
+  const e = (() => { for (let y = 40; y < 160; y++) for (let x = -40; x < 60; x++) { let ok = 1; for (let j = -1; j <= 1 && ok; j++) for (let i = -1; i <= 2 && ok; i++) if (s.blocked(x + i, y + j) || I.roomAt(x + i, y + j) || C.occupantAt(s, x + i, y + j, p) >= 0) ok = 0; if (ok) return [x, y]; } return null; })();
+  setNpc(s, p, { gridX: e[0], gridY: e[1] }); setNpc(s, hen, { gridX: e[0] + 1, gridY: e[1] }); s.ext[hen] = { kind: 'horse', cart: 1 };
+  const q = CR.makeWay.round(s, p, 1, 0); assert(CR.makeWay(s, p, e[0] + 1, e[1]) === null && q && q[0] === 1 && Math.abs(q[1]) === 1, 'un cheval attelé barre la rue : un pas de biais le contourne'); assert(CR.makeWay.round(s, p, 1, 1) === null, 'en biais, la glissade suffit');
 });
 // <<< tests murs et portails
 // >>> tests v22.1 world systems (perception PNJ, éléments/temps, travail borné, objectifs métier)

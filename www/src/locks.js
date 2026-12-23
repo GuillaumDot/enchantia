@@ -131,7 +131,7 @@ export function bumpLocked(s, r, i, x0, y0) {
   const L = lk(s); if (!(L.msg > s.tick && L.mr === r.id)) { L.msg = s.tick + 30; L.mr = r.id; s.events.push({ t: 'lock', k: 'locked', what: 'door', id: r.id, idx: i, pick: hasPick(s, i), why: doorLock.why(s, r), x: r.out[0], y: r.out[1], tick: s.tick }); }
   return true;
 }
-bumpLocked.has = hasPick;
+bumpLocked.has = hasPick; bumpLocked.quiet = (s, r, x0, y0) => doorLock(s, r, roomAt(x0, y0) === r) > 0; // sans rien annoncer (doors.bumpDoor.aim)
 
 // Une fois par seconde : le héros qui rôde dans la maison d'autrui la nuit, debout ou torche au poing, peut réveiller un dormeur.
 export function stepLocks(s) {

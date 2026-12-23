@@ -154,6 +154,7 @@ export function stepMoveInput(app, dt) {
   if (!d) { app.move = null; J.walking = false; return; } // but atteint au plus près (maison, PNJ…)
   if (climbStick(app, d)) { J.walking = false; return; } // sur une paroi : le stick monte, redescend, franchit (ui_climb.js)
   if (!tap && J.dir && (J.dir.dx !== d.dx || J.dir.dy !== d.dy) && holdDir(v, rotA, J.dir)) d = J.dir; // hystérésis : pas de zigzag 8 directions
+  if (!tap && d.dx && d.dy) { const c = Math.cos(rotA), q = Math.sin(rotA); d = bumpDoor.aim(s, s.playerIdx, v.x * c + v.y * q, v.y * c - v.x * q) || d; } // de biais devant une porte : on la prend, on ne glisse pas devant
   const turned = !J.dir || J.dir.dx !== d.dx || J.dir.dy !== d.dy;
   if (!J.walking) { J.walking = true; J.acc = stepS; }
   J.acc += dt;
@@ -172,8 +173,9 @@ export function stepMoveInput(app, dt) {
   if (way === 'aside') { J.acc = stepS; return; } // l'autre s'écarte : on passe au pas suivant
   if (way === 'swap') { ok = true; r = { x: p.gridX + ex, y: p.gridY + ey }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); } // coincé : on échange
   if (!ok && !way && r && r.reason === 'blocked') { // un dormeur, un cavalier, quelqu'un qui ne bouge pas : au deuxième essai, on passe à côté si l'on tient de front
-    const hk = p.gridX * 4096 + p.gridY + (ex + 2) * 1e8 + (ey + 2) * 1e9, to = J.hk === hk ? makeWay.past(s, s.playerIdx, p.gridX + ex, p.gridY + ey) : null; J.hk = hk;
+    const hk = p.gridX * 4096 + p.gridY + (ex + 2) * 1e8 + (ey + 2) * 1e9, again = J.hk === hk, to = again ? makeWay.past(s, s.playerIdx, p.gridX + ex, p.gridY + ey) : null, q = again && !to ? makeWay.round(s, s.playerIdx, ex, ey) : null; J.hk = hk;
     if (to) { ok = true; r = { x: to[0], y: to[1] }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); J.acc = -stepS; } // deux cases : deux temps de marche
+    if (q) { const m = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: q[0], dy: q[1] }); if (m && m.t !== 'reject') { ok = true; r = m; J.path = null; } } // une charrette dans la rue, sous la porte : on la contourne
   }
   if (!ok && !tap && r && r.reason === 'blocked' && climbBump(app, p, d)) return; // poussée contre la paroi : bouton « Grimper », on enjambe ce qui arrive à la taille
   if (!ok) { if (tap) J.path = null; if (tap && (J.fail = (J.fail | 0) + 1) > 3) app.move = null; return; }

@@ -20,7 +20,7 @@ function addOne(B, wx, wz, c, s, rot, mx, mz, ax, az, h, sh, id, tw) {
 // Inscrit dans B (registre g) les formes dures de k posé au point monde (wx, wz), tourné de rot (rotation.y), étiré sx, sz ;
 // id : l'objet déplaçable (movables.js) ou -1 ; tw : son bourg (bumpReset.town). Retourne le nombre de formes inscrites.
 export function footBumps(B, k, wx, wz, rot = 0, sx = 1, sz = sx, id = -1, tw = -1) {
-  if (!B) return 0;
+  if (!B || (tw >= 0 && k === 'prop_portcullis')) return 0; // herse d'un portail de bourg : levée ou baissée, c'est la porte de la simulation qui arrête (doors.js) ; inscrite, elle retenait le corps sous une voûte ouverte
   const c = Math.cos(rot), s = Math.sin(rot);
   const bd = BLDG[k];
   if (bd) { // 4 murs extérieurs du bâtiment à son gabarit exact, façade +Z percée à la porte

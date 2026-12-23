@@ -8,7 +8,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
 import { roomAt, furnAt, roomByOut } from './interiors.js';
 import { isOpen } from './doors.js';
-import { stepGates } from './gfx_gate.js';
+import { stepGates } from './gfx_gate.js'; import { stepDoorFx } from './gfx_doors.js'; import { LEAF } from './door_leaf.js';
 import { loadAsset } from './asset_manifest.js';
 import { MATH_CAPS } from './data_world.js';
 import { cutLot } from './gfx_town.js';
@@ -76,10 +76,10 @@ function open(ctx, r, s) {
     if (d.wall) A.hung.push(o);
     if (d.k === 'torch_wall' && ctx.fireFx) ctx.fireFx.sp.push(o.userData.fire = { a: o, an: [0, 0.62, 0.42, 0.22] });
   }, d.g ? gearPack.load().then(() => gearShow(d.g, 'wall')) : 0); }
-  add('prop_door_wood', (o) => { // battant : charnière sur le montant, s'ouvre vers l'extérieur
+  add('prop_door_wood', (o) => { // battant : charnière sur le montant, s'ouvre loin de qui la pousse, comme vu de la rue (gfx_doors.js)
     const th = Math.atan2(r.d[0], r.d[1]), lx = (r.col | 0) * 2 - DW, cs = Math.cos(th), sn = Math.sin(th);
     o.position.set(r.x * 2 + lx * cs + R * sn, y0 + 0.05, r.y * 2 - lx * sn + R * cs); o.rotation.y = th; o.scale.set(DW * 2 / 0.89, DH / 1.9, 1.4);
-    A.door = o.getObjectByName('Pivot_Hinge') || o; A.door0 = A.door.rotation.y;
+    A.door = o.getObjectByName('Pivot_Hinge') || o; A.door0 = A.door.rotation.y; if (isOpen(s, r.id)) A.door.rotation.y += LEAF.open * isOpen.way(s, r.id); // elle vient de tourner dehors
   });
   ctx.roomIn = r.id;
   return A;
@@ -106,10 +106,11 @@ function place(u, it, x, y, use) {
 export function stepInteriorFx(app, dt) {
   const ctx = app.ctx, s = app.state; if (!ctx || !s || s.playerIdx < 0 || typeof document === 'undefined') return null;
   const I = app.rooms || (app.rooms = { A: null, acc: 0 }), p = getNpc(s, s.playerIdx, P);
-  const at = roomAt(p.gridX, p.gridY), o = at || aloft(s, s.playerIdx) ? null : roomByOut(p.gridX, p.gridY), r = at && at.in ? at : o && isOpen(s, o.id) ? o : null;
+  stepDoorFx(ctx, s, dt, p.gridX, p.gridY); // battants des maisons, vus de la rue (gfx_doors.js)
+  const at = roomAt(p.gridX, p.gridY), o = at || aloft(s, s.playerIdx) ? null : roomByOut(p.gridX, p.gridY), q = at && at.in ? at : o && isOpen(s, o.id) ? o : null, r = q && ((I.A && I.A.r === q) || stepDoorFx.wide(ctx, q.id)) ? q : null; // la porte tourne d'abord, la maison s'ouvre en coupe ensuite
   let A = I.A;
   if (A && A.r !== r) { A.dead = true; close(ctx, A); A = I.A = null; }
-  if (r && !A) { A = I.A = open(ctx, r, s); resolveSoundAsset('door_creak')(); }
+  if (r && !A) { A = I.A = open(ctx, r, s); }
   if (!ctx.roomShow) { // habitant rentré : visible dans la pièce ouverte ; assis sur le siège, couché dans le lit, debout devant le meuble dont il se sert (abord.js)
     ctx.roomShow = (x, y, u, i) => {
       const a = app.rooms.A, ok = !!a && roomAt(x, y) === a.r, f = ok && furnAt(x, y), w = ok && !f && i >= 0 && roomWalkUse(app.state, i), it = f || (w && furnAt(w.x, w.y));
@@ -127,6 +128,6 @@ export function stepInteriorFx(app, dt) {
     const h = ctx.hmap ? groundSmooth.cell(ctx.hmap, A.r.x, A.r.y) : 0; if (h && Math.abs(h - A.y0) > 0.08) { A.dead = true; close(ctx, A); I.A = null; return A.r; } // le relief est arrivé après la pièce (chargement, téléport) : on la repose
     for (const o of A.hung) { o.visible = Math.sin(o.rotation.y) * (ctx.camera.position.x - o.position.x) + Math.cos(o.rotation.y) * (ctx.camera.position.z - o.position.z) > 0; if (o.userData.fire) o.userData.fire.an[3] = o.visible ? 0.22 : 0; } // ce qui pend à un mur escamoté (face à la caméra) disparaît avec lui
   }
-  if (A.door) { const on = isOpen(s, A.r.id), t = A.door0 + (on ? -1.75 : 0); if (A.on !== undefined && A.on !== on) resolveSoundAsset('door_creak')(); A.on = on; A.door.rotation.y += (t - A.door.rotation.y) * Math.min(1, dt * 7); }
+  if (A.door) { const on = isOpen(s, A.r.id), t = A.door0 + (on ? LEAF.open * isOpen.way(s, A.r.id) : 0); if (A.on !== undefined && A.on !== on) resolveSoundAsset('door_creak')(); A.on = on; A.door.rotation.y += (t - A.door.rotation.y) * Math.min(1, dt * 7); }
   return A.r;
 }

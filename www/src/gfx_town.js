@@ -152,7 +152,7 @@ function stream(ctx, cx, cy) { // au plus un bourg construit par passage (pas de
   return best ? 1 : 0;
 }
 
-export function cutLot(e, on) { if (e.cut === on) return; e.cut = on; for (const q of e.parts) { q.im.setMatrixAt(q.i, on ? ZERO : q.m); q.im.instanceMatrix.needsUpdate = true; } } // masque / rétablit une maison instanciée
+export function cutLot(e, on) { if (e.cut === on) return; e.cut = on; for (const q of e.parts) { if (q.off) q.off.visible = !on; q.im.setMatrixAt(q.i, on || q.off ? ZERO : q.m); q.im.instanceMatrix.needsUpdate = true; } } // masque / rétablit une maison instanciée (q.off : sa porte tourne, gfx_doors.js dessine ce groupe à la place)
 
 function townTick(ctx, px, pz) {
   const g = ctx.grid; if (!g || (ctx.townT = (ctx.townT | 0) + 1) % 20 !== 1) return 0;
