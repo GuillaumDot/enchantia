@@ -10,8 +10,13 @@ import { LEGENDS, lgdSheet } from './lgd_data.js';
 import { TRAIL } from './lgd_trail.js';
 
 const MAX = 6, GEO = {}, _c = new THREE.Color(), _t = new THREE.Vector4();
-const DISC = () => new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2), PATCH = () => new THREE.RingGeometry(0.001, 1, 13, 3).rotateX(-Math.PI / 2), BALL = () => new THREE.IcosahedronGeometry(1, 1), STICK = () => new THREE.CylinderGeometry(1, 1, 1, 6), BOX = () => new THREE.BoxGeometry(1, 1, 1);
-const MUD = 0x1d150e, EARTH = 0x2b2015, TURNED = 0x6b5238, BONE = 0xb9ad93, BLOOD = 0x3a0806, WOOD = 0x3b2a1c, SAP = 0xa9834f, GRASS = 0x4a4a22, STONE = 0x5d5a55;
+const DISC = () => new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2), BALL = () => new THREE.IcosahedronGeometry(1, 1), STICK = () => new THREE.CylinderGeometry(1, 1, 1, 6), BOX = () => new THREE.BoxGeometry(1, 1, 1);
+function PATCH() { // une tache au bord irrégulier : terre retournée, souille
+  const g = new THREE.RingGeometry(0.001, 1, 17, 3).rotateX(-Math.PI / 2), a = g.attributes.position.array;
+  for (let i = 0; i < a.length; i += 3) { const k = Math.round(Math.atan2(a[i + 2], a[i]) * 17 / (2 * Math.PI) + 17) % 17, d = 0.78 + (hash2D(k, 5, 91) >>> 0) % 100 / 300; a[i] *= d; a[i + 2] *= d; }
+  return g;
+}
+const MUD = 0x1d150e, EARTH = 0x2b2015, TURNED = 0x453d33, BONE = 0xb9ad93, BLOOD = 0x3a0806, WOOD = 0x3b2a1c, SAP = 0xa9834f, GRASS = 0x4a4a22, STONE = 0x5d5a55;
 // p(forme, couleur, x, y, z, sx, sy, sz, rotation autour de y, penché en x, en z)
 const p = (g, hex, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) => ({ g, hex, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)) });
 const print = (x, z, r, a = 0) => [p(DISC, MUD, x, 0.012, z, 0.13 * r, 1, 0.12 * r, a), ...[-0.13, -0.045, 0.045, 0.13].map((d) => p(DISC, MUD, x + (d * Math.cos(a) + 0.17 * Math.sin(a)) * r, 0.013, z + (0.17 * Math.cos(a) - d * Math.sin(a)) * r - Math.abs(d) * 0.3 * r, 0.04 * r, 1, 0.055 * r, a))];
