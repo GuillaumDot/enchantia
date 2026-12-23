@@ -59,15 +59,19 @@
  },
  {
   "wait": 1,
-  "eval": "Promise.all(['state'].map((m) => import('./src/' + m + '.js'))).then(([ST]) => { const p = ST.getNpc(s, s.playerIdx, {}), q = window.__q; ST.setNpc(s, s.playerIdx, { hp: 400, maxHp: 400 }); ST.setNpc(s, q.i, { gridX: p.gridX + 3, gridY: p.gridY + 2, bitFlags: ST.getNpc(s, q.i, {}).bitFlags & ~64 }); return ST.getNpc(s, q.i, {}).hp; })"
+  "eval": "Promise.all(['state', 'grid'].map((m) => import('./src/' + m + '.js'))).then(([ST, G]) => { const p = ST.getNpc(s, s.playerIdx, {}), q = window.__q; let B = null; const open = (x, y) => { let k = 0; for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) if (s.blocked(x + a, y + b) || ((G.getCell(s.grid, x + a, y + b) >>> 0) & 3) === 2) k++; return k; }; for (let a = -24; a <= 24; a += 2) for (let b = -24; b <= 24; b += 2) { const k = open(p.gridX + a, p.gridY + b) + Math.hypot(a, b) / 40; if (!B || k < B[0]) B = [k, p.gridX + a, p.gridY + b]; } ST.setNpc(s, s.playerIdx, { gridX: B[1], gridY: B[2], hp: 400, maxHp: 400 }); ST.setNpc(s, q.i, { gridX: B[1] - 2, gridY: B[2] + 2, bitFlags: ST.getNpc(s, q.i, {}).bitFlags & ~64 }); return [B, ST.getNpc(s, q.i, {}).hp]; })"
  },
  {
-  "wait": 3,
+  "wait": 5,
   "shot": "/mnt/project-files/rendu/legende_loup.png",
   "eval": "({ hud: document.getElementById('hud').innerText.slice(0, 400), toast: document.getElementById('toast').textContent, z: window.__q && window.__q.z, combat: !!s.combat, nm: s.ext[window.__q.i].lgd })"
  },
  {
-  "wait": 14,
+  "wait": 1,
+  "eval": "import('./src/threat.js').then((T) => import('./src/state.js').then((ST) => { const n = ST.getNpc(s, window.__q.i, {}), p = ST.getNpc(s, s.playerIdx, {}); return [n.gridX - p.gridX, n.gridY - p.gridY, n.hp, T.isThreat(n, s, window.__q.i), s.ext[window.__q.i].act]; }))"
+ },
+ {
+  "wait": 30,
   "shot": "/mnt/project-files/rendu/legende_combat.png",
   "eval": "({ hud: document.getElementById('hud').innerText.slice(0, 400), toast: document.getElementById('toast').textContent, z: window.__q && window.__q.z, combat: !!s.combat, nm: s.ext[window.__q.i].lgd })"
  }

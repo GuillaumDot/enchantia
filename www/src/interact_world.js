@@ -36,7 +36,7 @@ export function findWorldAction(s, p) {
     if (!L.owned && !L.people) menu.push({ k: 'deed', label: `Acheter l'acte (${L.price} c)` });
     return { kind: 'world', sub: 'lot', label: L.owned ? 'Ta maison …' : L.stage === 3 ? 'Ruine …' : 'Maison vide …', x: L.x, y: L.y, key: L.key, menu, text: lotText(L) };
   }
-  const sg = signNear(s, p.gridX, p.gridY); if (sg) return { kind: 'world', sub: 'sign', label: 'Examiner', x: sg.r[0], y: sg.r[1], tier: PRIO.use }; // le signe d'une bête légendaire (lgd_trail.js), avant le bois mort et l'arbre d'à côté
+  const sg = signNear(s, p.gridX, p.gridY); if (sg) return { kind: 'world', sub: 'spoor', label: 'Examiner', x: sg.r[0], y: sg.r[1], tier: PRIO.use }; // le signe d'une bête légendaire (lgd_trail.js), avant le bois mort et l'arbre d'à côté
   const v = s.cellAt ? s.cellAt(p.gridX, p.gridY) : 0;
   if (groundHolds(s, p.gridX, p.gridY, v) && readTracks(s, p.gridX, p.gridY, 3).length) return { kind: 'world', sub: 'tracks', label: 'Lire les traces', x: p.gridX, y: p.gridY };
   return null;
@@ -52,7 +52,7 @@ export function useWorld(s, idx, it, opt) {
     const r = douse(s, idx, b);
     return r.ok ? { ok: true, text: r.heat <= 0 ? 'Le dernier foyer s\'éteint dans un sifflement.' : `Tu jettes ton seau. ${b.chain ? 'La chaîne tient bon.' : 'Personne ne t\'aide.'}` } : { ok: false, text: r.reason === 'water' ? 'Pas de puits ni de mare ici : rien pour remplir un seau.' : 'Tes bras ne suivent plus.' };
   }
-  if (it.sub === 'sign') return readSign(s, idx, it.x, it.y);
+  if (it.sub === 'spoor') return readSign(s, idx, it.x, it.y);
   if (it.sub === 'tracks') return { ok: true, text: trackText(readTracks(s, p.gridX, p.gridY, 4)) };
   if (it.sub === 'cart' || it.sub === 'wreck') {
     const c = cartsOf(s).find((q) => q.id === it.id); if (!c) return { ok: false, text: 'Il n\'y a plus rien.' };

@@ -53,7 +53,7 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Déplacements du héros au milieu des gens, dans une vraie partie : arrêts par cause, corps qui se traversent (avant/après) | `node tools/pw/walk.mjs --at 40,52 [--secs 9] [--root /tmp/base]` |
 | Gabarit des êtres (rayon, longueur, hauteur, yeux) mesuré sur leurs modèles → `body_data.js` | `node tools/bodies.mjs` (`--check` : vérifie seulement) |
 | Modeler les bêtes, les armes et sacs, les humains et leurs habits (sans navigateur) → `www/models` | `node scripts/make_beings.mjs [espèces] [--dry]` · `node scripts/make_gear.mjs [pièces]` · `node scripts/make_humans.mjs [habits\|pièces] --jobs 4 --from /tmp/base/www/models` (arbre du commit 831b07b : corps et habits d’origine) |
-| Planche des bêtes, des humains et des armes dans la vraie chaîne de rendu | `node tools/pw/beings.mjs out.png [--only 'wolf\|fox'] [--humans] [--root /tmp/base]` · `node tools/pw/rig.mjs out.png --looks looks.json --clip walk` |
+| Planche des bêtes, des humains et des armes dans la vraie chaîne de rendu | `node tools/pw/beings.mjs out.png [--only 'wolf\|fox'] [--legends] [--humans] [--root /tmp/base]` · `node tools/pw/rig.mjs out.png --looks looks.json --clip walk` |
 | Gros plan d’êtres dans une vraie partie (charrette, cavalier, héros, loup, garde) | `node tools/pw/near.mjs dossier/ cart mount hero wolf guard@12` |
 | L'argent total de l'île, jour par jour : il ne doit ni fondre ni gonfler sans raison… | `node tools/money.mjs` (options : en-tête du fichier) |
 | Échanges entre habitants, jour par jour : ventes, trocs, dons, prêts rendus, refus, tuyaux, qui vend à qui, répliques en clair | `node tools/barter.mjs 7 3 [--say 14] [--only swap,gift]` |

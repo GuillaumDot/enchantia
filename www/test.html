@@ -10517,7 +10517,7 @@ await test('Légendes : la traque se resserre signe à signe sans donner le gît
   const R = [q.z[2]]; for (const [dx, dy] of [[-18, 6], [4, -24], [9, 21]]) { const r = put(dx, dy); LT.readSign(s, p, r[0], r[1]); R.push(q.z[2]); assert(inside() && (q.z[0] !== c[0] || q.z[1] !== c[1]), 'le gîte est dans la zone, jamais en son centre'); }
   assert(R.join() === '1,2,3,4' && LT.trailPlaces(s, []).every((o) => o.kind === 'trail' && o.ring === 8), 'quatre signes, de 120 à 16 m : ' + R);
   const by = put(3, 2), IW = M.interact_world || await import(SRC + 'interact_world.js'); setNpc(s, p, { gridX: by[0] + 1, gridY: by[1] }); const hit = IW.findWorldAction(s, getNpc(s, p, {}));
-  assert(hit && hit.sub === 'sign' && hit.label === 'Examiner' && hit.x === by[0] && hit.tier < 11 && IW.useWorld(s, p, hit).text.length > 20, 'à côté du signe, le bouton dit Examiner, avant le bois mort'); setNpc(s, p, { gridX: 900, gridY: 900 });
+  assert(hit && hit.sub === 'spoor' && hit.label === 'Examiner' && hit.x === by[0] && hit.tier < 11 && IW.useWorld(s, p, hit).text.length > 20, 'à côté du signe, le bouton dit Examiner, avant le bois mort'); setNpc(s, p, { gridX: 900, gridY: 900 });
   const old = put(70, 0, 0, 24 * 9), t2 = LT.readSign(s, p, old[0], old[1]); assert(/froide/.test(t2.text) && q.z[2] === 4, 'une vieille trace au loin est froide : ' + t2.text);
   const den = put(60, 10, LL.SIGN.den), t3 = LT.readSign(s, p, den[0], den[1]); assert(q.z[2] === 1 && inside() && /changé de gîte/.test(t3.text), 'un gîte vide relance la traque plus loin : ' + t3.text);
   assert(LT.openTrail(s, q, c[0] + 30, c[1], 0) === false && s.ext[q.i].lgd === 2 && LT.trailName(s, q) === LD.lgdCap(q.k), 'on lui en parle : la bête a un nom, la piste reste la meilleure');

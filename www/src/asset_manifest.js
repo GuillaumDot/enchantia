@@ -94,7 +94,8 @@ function loadGlb(key) {
   if (!loader) loader = new GLTFLoader();
   const p = new Promise((res) => {
     if (typeof document === 'undefined') return res(null);
-    loader.load(`./models/${key}.glb`, (g) => res(g), undefined, () => res(null)); // fallback silencieux
+    const go = (left) => loader.load(`./models/${key}.glb`, res, undefined, () => (left ? setTimeout(go, left > 1 ? 1500 : 6000, left - 1) : res(null))); // fallback silencieux
+    go(/^beast_/.test(key) ? 2 : 0); // une bête dont le modèle rate au réseau est redemandée deux fois : sinon des boîtes jusqu'au prochain lancement
   }).then((g) => {
     const def = ASSET_MANIFEST[key];
     if (!g) { cache.set(key, NO_FALLBACK.has(def.cat) ? null : { scene: applyDarkDioramaRecipe(buildFallbackAsset(key), def), clips: [], procedural: true }); return cache.get(key); }
