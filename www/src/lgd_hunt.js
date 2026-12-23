@@ -28,21 +28,22 @@ const alive = (s, i) => i >= 0 && i < s.npcCount && !!(getNpc(s, i, O).bitFlags 
 export function callHunts(s) {
   if (!s.w || !s.w.lgd || !s.w.nv) return 0; const E = expOf(s); let k = 0;
   for (const q of legendsOf(s)) {
-    if (E.L.length >= EXP.max || s.day - (q.h ?? -99) < LHUNT.rest) continue; const e = s.ext[q.i]; if (!e || E.L.some((x) => x[1] === e.grp)) continue;
+    if (E.L.length >= EXP.max || s.day - (q.h ?? -99) < LHUNT.rest) continue; const e = s.ext[q.i]; if (!e || E.L.some((x) => x[1] === e.grp || recOf(s, x) === q)) continue;
     const ki = LGD_KINDS.indexOf(q.k), prize = bountyOf(s, q);
     for (const T of TOWNS) {
       if (s.day - (E.cd[T.id] ?? -99) < EXP.cool || E.L.some((x) => x[6] === T.id)) continue;
       const o = newsAt(s, T.id, 1).find((v) => v.t.k === 'lgd' && v.t.a[0] === ki && v.t.a[1] <= SAID.man && s.day - v.t.d <= LHUNT.news && v.t.d >= q.d); if (!o || Math.hypot(o.t.x - T.x, o.t.y - T.y) > LHUNT.range + T.r) continue;
       if (!(prize && prize.town === T.id) && (hash2D(q.i * 32 + T.id, s.day, s.seed ^ 0x4a7) >>> 0) % LHUNT.bold) continue; // sans prime, la dépouille ne décide pas tous les soirs
       const P = stepExpeditionCall.muster(s, T.id, { kind: 'lgd', sp: q.k }); if (!P || P.length < 3) continue;
-      E.L.push([P[0], e.grp, o.t.x, o.t.y, s.day, 0, T.id, 1, stepExpeditionCall.kind('lgd') << 1, 0, ...P.slice(1)]); E.cd[T.id] = s.day; q.h = s.day; k++;
+      E.L.push([P[0], e.grp, o.t.x, o.t.y, s.day, 0, T.id, q.i, stepExpeditionCall.kind('lgd') << 1, 0, ...P.slice(1)]); E.cd[T.id] = s.day; q.h = s.day; k++;
       say(s, P[0], `On a revu ${LEGENDS[q.k].fr}. Demain à l'aube, je remonte sa piste. Qui vient ?`);
       s.events.push({ t: 'expedition', k: 'call', idx: P[0], town: T.id, gid: e.grp, n: P.length, lgd: q.k, tick: s.tick }); break;
     }
   }
   return k;
 }
-const recOf = (s, X0) => legendsOf(s).find((q) => s.ext[q.i] && s.ext[q.i].grp === X0[1]) || null;
+// La bête d'une chasse : l'être X0[7], pas son groupe (un vieux cerf resté seul rejoint la harde voisine). fell : sa fin, si elle n'est plus.
+const recOf = (s, X0) => (X0[8] >> 1 === stepExpeditionCall.kind('lgd') ? legendRec(s, X0[7]) : null), fell = (s, X0) => s.w.lgd.K.slice().reverse().find((T) => T.i === X0[7] && T.d >= X0[4]);
 
 // Le jour de la chasse (expeditionGoal.lgd) : aller aux dernières traces, s'attendre, remonter la piste, trouver la bête, la prendre.
 export function huntGoal(s, i, X0) {
@@ -74,13 +75,20 @@ export function slip(s, j, set) {
 // La fin d'une chasse (expedition.end) : la prime payée par le bourg, ou la bête qui déguerpit et le bruit qui court.
 export function huntEnd(s, X0, r, P, dead) {
   const q = recOf(s, X0);
-  if (!q) { const T = s.w.lgd.K[s.w.lgd.K.length - 1], c = r === 'won' && T ? Math.min(300, 60 + 25 * T.b + 40 * T.n) : 0; if (c && T.b + T.n > 0 && P.length) { const got = townWage(s, X0[6], c), each = Math.floor(got / P.length); for (const i of P) setNpc(s, i, { copper: Math.min(65535, (getNpc(s, i, N).copper | 0) + each) }); } return; }
+  if (!q) { // une tête, une prime : au héros qui a pris l'avis s'il a porté le coup, à moitié s'il en était, à la troupe sinon
+    const T = r === 'won' && fell(s, X0); if (!T || !(T.b + T.n > 0) || !P.length) return;
+    const Q = T.h && (s.quests || []).find((x) => x.kind === 'stalk' && x.tg === T.i && !x.fail); let c = Math.min(300, 60 + 25 * T.b + 40 * T.n);
+    if (Q) { if (Q.done || T.by === s.playerIdx) return; c >>= 1; Q.reward = c; }
+    const each = Math.floor(townWage(s, X0[6], c) / P.length); for (const i of P) setNpc(s, i, { copper: Math.min(65535, (getNpc(s, i, N).copper | 0) + each) }); return;
+  }
   q.r = 1; q.h = s.day; if (!P.length) return;
   bornAt(s, 'lgd', X0[2], X0[3], { lv: 1, u: `lg:${q.k}:h:${s.day}`, a: [LGD_KINDS.indexOf(q.k), SAID.back, X0[0], dead], carry: P });
 }
 
 export function installLgdHunt() {
   runStep.more.track = trackStep; runStep.slip = slip; expeditionGoal.lgd = huntGoal; stepExpeditionCall.more = callHunts; stepExpedition.end = huntEnd; stepExpedition.gone = (s, X0) => !recOf(s, X0);
+  stepExpedition.won = (s, X0) => { const T = !recOf(s, X0) && fell(s, X0); return !!T && T.by >= 0 && (party(X0).includes(T.by) || (T.by === s.playerIdx && !!(X0[8] & 1))); };
+  stepExpedition.word = (s, X0, r) => (r === 'won' ? 'C\'est fini. On l\'a eue, la vieille bête.' : !recOf(s, X0) ? 'Elle est morte sans nous. Rentrons.' : '');
   stepExpedition.foe = (s, X0, de) => { const q = recOf(s, X0); return q ? (de ? lgdDe(q.k) : LEGENDS[q.k].fr) : 'la bête'; };
   talkTap.party = (s, i) => { const X0 = expWith(s, i); return X0 ? party(X0).filter((j) => j !== i && alive(s, j)) : []; };
   stepExpedition.join = (s, X0) => { const q = recOf(s, X0); if (q) openTrail(s, q, X0[2], X0[3], 1); }; // le héros qui se joint à eux part sur la même piste

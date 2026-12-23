@@ -4,7 +4,7 @@
 import { faunaOf, faunaName } from './fauna.js';
 
 const F = Object.freeze;
-export const LGD = F({ first: 2, start: 2, gap: 4, max: 6, age: 20, old: 3, mourn: 30, town: F([18, 80]), apart: 30, span: 130, move: 6, ring: 5, near: 60, hp: 3, lv: 6, dmg: 1.3, anger: 9, dead: 6, wit: 14, duel: F([0.32, 82, 14, 30]) });
+export const LGD = F({ first: 2, start: 2, gap: 4, max: 6, age: 20, old: 3, mourn: 30, town: F([18, 80]), apart: 30, span: 130, move: 6, ring: 5, near: 60, hp: 3, lv: 6, dmg: 1.3, anger: 9, dead: 6, hush: 10, wit: 14, duel: F([0.32, 82, 14, 30]) });
 // n : têtes qu'il faut à son groupe · w : à quel point le pays parle de cette bête (départage) · war : il fait face et attaque ; sinon il fuit,
 // et ne se bat qu'acculé · push : pas dont son coup fait reculer · call : les siens accourent · venom : dose par morsure · init : vivacité ·
 // tint : [r, v, b, part] sur sa robe · tr : dépouille [nom, prix] · trace : signe de son passage · look : ce qu'en dit qui l'a aperçu ·

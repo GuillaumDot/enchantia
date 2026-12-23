@@ -5,9 +5,9 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { hash2D } from './state.js';
 import { groundSmooth } from './loco.js';
-import { legendsOf, SIGN } from './lgd_life.js';
+import { SIGN } from './lgd_life.js';
 import { LEGENDS, lgdSheet } from './lgd_data.js';
-import { TRAIL } from './lgd_trail.js';
+import { TRAIL, trailsOf } from './lgd_trail.js';
 
 const MAX = 6, GEO = {}, _c = new THREE.Color(), _t = new THREE.Vector4();
 const DISC = () => new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2), BALL = () => new THREE.IcosahedronGeometry(1, 1), STICK = () => new THREE.CylinderGeometry(1, 1, 1, 6), BOX = () => new THREE.BoxGeometry(1, 1, 1);
@@ -37,7 +37,7 @@ const SHAPE = {
   man: () => [...stain(1.3), p(BOX, 0x4b3a30, 0.1, 0.04, 0.35, 0.75, 0.04, 0.5, 0.5), p(BOX, 0x3c2e27, -0.22, 0.07, 0.42, 0.3, 0.05, 0.32, 1.2), p(STICK, WOOD, -0.5, 0.05, -0.1, 0.025, 1.1, 0.025, 0.9, Math.PI / 2)],
   den: () => lair(1.35, WOOD)
 };
-const OF = { [SIGN.raid]: 'raid', [SIGN.man]: 'man', [SIGN.den]: 'den' };
+const OF = { [SIGN.prey]: 'kill', [SIGN.raid]: 'raid', [SIGN.man]: 'man', [SIGN.den]: 'den' };
 export function shapeOf(k) { // toutes les pièces d'une forme en une géométrie, couleurs par sommet
   if (GEO[k]) return GEO[k]; const P = [], C = [], Q = [];
   for (const { g, hex, m } of SHAPE[k]()) {
@@ -47,7 +47,7 @@ export function shapeOf(k) { // toutes les pièces d'une forme en une géométri
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return (GEO[k] = G);
 }
 // La forme du signe r = [x, y, heure, ce qui s'est passé] de la bête d'espèce k.
-export const signShape = (k, r) => (r[3] === SIGN.kill ? 'kill' : OF[r[3]] || LEGENDS[k].sh);
+export const signShape = (k, r) => (OF[r[3]] || LEGENDS[k].sh);
 
 // Une copie de la forme G tournée de yaw et posée point par point sur le sol autour de (wx, wz) m.
 function drape(h, G, wx, wz, yaw) {
@@ -59,7 +59,7 @@ function drape(h, G, wx, wz, yaw) {
 // À la cadence du décor (gfx_world.stepWorldGfx) : pose les signes à portée du héros. -> signes montrés
 export function stepLgdGfx(ctx, s, me) {
   let L = null, n = 0; const see = TRAIL.see;
-  for (const q of legendsOf(s)) for (const r of q.g) if (Math.abs(r[0] - me.gridX) <= see && Math.abs(r[1] - me.gridY) <= see) (L || (L = [])).push([q, r]);
+  for (const q of trailsOf.all(s)) for (const r of q.g || []) if (Math.abs(r[0] - me.gridX) <= see && Math.abs(r[1] - me.gridY) <= see) (L || (L = [])).push([q, r]);
   const M = ctx.lgdSigns; if (!L && !M) return 0;
   const B = M || (ctx.lgdSigns = { mat: new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), at: [] });
   for (; L && n < L.length && n < MAX; n++) {

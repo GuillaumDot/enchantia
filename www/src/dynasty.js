@@ -113,5 +113,8 @@ export function newSurvivor(s, hero, dead = s.playerIdx) {
   if (p < 0) { s.playerIdx = was; return { ok: false, reason: 'cap' }; }
   s.playerIdx = was;
   s.fog.fill(0); s.pins.length = 0; s.guide = { herb: 0, beast: 0, fauna: 0 }; s.quests = (s.quests || []).filter((q) => q.done);
+  const B = s.w && s.w.lgd; if (B) for (const q of [...B.L, ...B.K]) { // ni les pistes, ni le nom des grandes bêtes
+    delete q.z; delete q.nm; delete q.kn; if (B.K.includes(q)) delete q.h; for (const r of q.g || []) r.length = 4; const e = s.ext[q.i]; if (e && e.lgd > 1) e.lgd = 1;
+  }
   return { ok: true, heir: p, gen: settle(s, dead, p, 'stranger'), tie: 'stranger' };
 }

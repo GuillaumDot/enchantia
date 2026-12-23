@@ -31,14 +31,14 @@ function feed(s, g, meat) { // la proie est partagée entre les mangeurs
   g.hun = Math.max(0, g.hun - share);
 }
 function victim(s, q) { // le petit, sinon le dernier du groupe (jamais le chef s'il en reste d'autres)
-  let v = q.ids[q.ids.length - 1];
-  for (const i of q.ids) if (!(getNpc(s, i, N).stage | 0) && !(s.ext[i] && s.ext[i].kind) && i !== q.lead) { v = i; break; }
+  const ids = slay.prey(s, q.ids); let v = ids.length ? ids[ids.length - 1] : -1;
+  for (const i of ids) if (!(getNpc(s, i, N).stage | 0) && !(s.ext[i] && s.ext[i].kind) && i !== q.lead) { v = i; break; }
   return v;
 }
 
 function hunt(s, g, r, H, I, h) {
   const bear = r.k === 'bear', big = r.k === 'apex';
-  let q = gameNear(I, g.x, g.y, H.reach, -1).list.find((p) => (!bear || p.sp === 'boar') && p.n >= (g.hun >= H.desperate ? 1 : 3)) || null, stock = false; // réduite à deux bêtes, une harde se cache : on ne la trouve qu'affamé
+  let q = gameNear(I, g.x, g.y, H.reach, -1).list.find((p) => (!bear || p.sp === 'boar') && p.n >= (g.hun >= H.desperate ? 1 : 3) && victim(s, p) >= 0) || null, stock = false; // réduite à deux bêtes, une harde se cache : on ne la trouve qu'affamé
   if (!q || g.hun >= H.desperate) { // plus de gibier, ou la faim l'emporte sur la peur de l'homme : le bétail des fermes
     const L = stockNear(I, g.x, g.y, H.stock, big).filter((p) => p.n > 0 && (MEAT[p.sp] | 0) >= (g.n > 2 ? 200 : 50));
     if (L.length && (!q || L[0].dd < q.dd)) { q = L[0]; stock = true; }
@@ -52,8 +52,7 @@ function hunt(s, g, r, H, I, h) {
   if (stock) {
     setState(s, g.id, 'raid', ['t', q.farm]); note(s, 'raid', g.id, { town: q.farm, prey: sp, x: q.x, y: q.y }, 1);
     if (g.n > 1 && (hash2D(v, h, s.seed ^ 0xdefe) >>> 0) % Math.max(3, 8 - Math.round(tally.of(s, r))) === 0) { // le fermier défend son bien, mieux à chaque rapine : un pillard n'en revient pas
-      const d = g.ids.find((i) => i !== g.lead) ?? g.ids[0]; slay(s, d, 'farmer', -1, false); g.ids = g.ids.filter((i) => i !== d); g.n--;
-      note(s, 'loss', g.id, { town: q.farm });
+      const d = g.ids.find((i) => i !== g.lead) ?? g.ids[0]; if (slay(s, d, 'farmer', -1, false)) { g.ids = g.ids.filter((i) => i !== d); g.n--; note(s, 'loss', g.id, { town: q.farm }); }
     }
   } else { setState(s, g.id, 'hunt', ['g', q.id]); note(s, 'kill', g.id, { prey: sp, of: q.id, x: q.x, y: q.y }); tally(s, q.id, 1); }
   return 1;

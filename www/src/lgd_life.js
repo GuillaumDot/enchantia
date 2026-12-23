@@ -57,17 +57,18 @@ function elect(s, I, R, B) { // le plus vieux règne, la plus grande troupe, les
   return best && crown(s, best);
 }
 
-// La bête q et les siens gagnent un autre gîte, au plus sauvage, à l'écart des bourgs mais au pays (LGD.town), jamais l'un des deux derniers. -> vrai si elle a bougé
+// La bête q et les siens gagnent un autre gîte, au plus sauvage, à l'écart des bourgs mais au pays (LGD.town), l'un des deux derniers seulement faute de mieux. -> vrai si elle a bougé
 export function roam(s, I, q) {
   const e = s.ext[q.i], g = e && I.G.get(e.grp); if (!g || g.near) return false;
   const sp = q.k, F0 = FAUNA[sp], old = q.o, L = [];
-  for (const c of openDens(s, sp, g.x, g.y, LGD.span, legendsOf(s).filter((r) => r !== q).map((r) => legendDen(s, r)), LGD.apart, !!(F0 && F0.nest && F0.nest.rim))) {
+  const his = legendsOf(s).filter((r) => r !== q).map((r) => legendDen(s, r));
+  for (let R = 1; R < 2 && !L.length; R += 0.7) for (const c of openDens(s, sp, g.x, g.y, LGD.span * R, his, LGD.apart, !!(F0 && F0.nest && F0.nest.rim))) { // rien à portée : elle va voir plus loin
     if (c.d < 14 || inView(s, c.x, c.y)) continue; const t = townNear(c.x, c.y, null);
-    if (!t || t.d < LGD.town[0] || t.d > LGD.town[1] || (F0 && !F0.bio.includes(sampleBiome(s.seed, c.x, c.y, O).b)) || (F0 && !F0.pred && !F0.wood && herdRoom.pasture(s.seed, sp, c.x, c.y) < 0.25)) continue;
-    let near = false; for (let j = 0; j < old.length; j += 2) if (Math.hypot(old[j] - c.x, old[j + 1] - c.y) < 16) near = true;
-    if (!near) L.push({ c, v: Math.min(24, quiet(c.x, c.y)) + 40 * wildness(s.seed, c.x, c.y) + Math.min(45, t.d) - c.d / 5 });
+    if (!t || t.d < LGD.town[0] || t.d > LGD.town[1] * R || (F0 && !F0.bio.includes(sampleBiome(s.seed, c.x, c.y, O).b)) || (F0 && !F0.pred && !F0.wood && herdRoom.pasture(s.seed, sp, c.x, c.y) < 0.25)) continue;
+    let near = 0; for (let j = 0; j < old.length; j += 2) if (Math.hypot(old[j] - c.x, old[j + 1] - c.y) < 16) near = 1;
+    L.push({ c, near, v: Math.min(24, quiet(c.x, c.y)) + 40 * wildness(s.seed, c.x, c.y) + Math.min(45, t.d) - c.d / 5 });
   }
-  L.sort((a, b) => b.v - a.v); q.m = s.day; delete q.r; // rien de mieux ailleurs : elle reste jusqu'au prochain tour
+  L.sort((a, b) => a.near - b.near || b.v - a.v); q.m = s.day; delete q.r; while (L.length && L[L.length - 1].near > L[0].near) L.pop(); // un ancien gîte ne sert que s'il n'y a rien d'autre : sinon, passé un mois, plus aucune ne bougeait
   const w = L[(hash2D(q.i, s.day, s.seed ^ 0x70a3) >>> 0) % Math.min(3, L.length || 1)], x = g.x, y = g.y; if (!w || !relocate(s, g.ids, w.c.x, w.c.y)) return false;
   for (const j of g.ids) Object.assign(s.ext[j], { den: [w.c.x, w.c.y], home: [w.c.x, w.c.y] });
   g.x = w.c.x; g.y = w.c.y; const r = s.w.cz.g[g.id]; if (r) r.p = [g.x, g.y];
@@ -87,10 +88,11 @@ function pass(s, q) { // sa sortie du jour : un signe à portée de son gîte
 // La bête q n'est plus : tuée par by (le héros, un habitant), par une autre bête, la faim ou l'âge ; ou domptée (how).
 export function fallen(s, q, by = -1, how = '') {
   const B = s.w.lgd, k = B.L.indexOf(q); if (k < 0) return null; B.L.splice(k, 1); B.D[q.k] = s.day;
+  if (by >= 0 && getNpc(s, by, V).bitFlags & FL.BEAST) by = (s.ext[by] || {}).follow ? s.playerIdx : -1; // une bête n'est pas un chasseur ; celle du héros l'est pour lui
   const n = getNpc(s, q.i, N), c = q.g[q.g.length - 1] || [n.gridX, n.gridY], off = !n.gridX && !n.gridY, T = { k: q.k, i: q.i, by, d: s.day, x: off ? c[0] : n.gridX, y: off ? c[1] : n.gridY, n: q.n, b: q.b };
-  if (how) T.how = how; if (by === s.playerIdx || (s.ext[by] || {}).follow || heroNear(s, T.x, T.y)) T.h = 1; else if (q.z) { T.z = q.z; T.g = q.g; T.nm = s.ext[q.i] && s.ext[q.i].lgd > 1 ? 1 : 0; } // h : le héros y était ; sinon il la cherche encore
+  if (how) T.how = how; if (by === s.playerIdx && by >= 0 || (s.ext[by] || {}).follow || heroNear(s, T.x, T.y)) T.h = 1; else if (q.z) { T.z = q.z; T.g = q.g; T.nm = s.ext[q.i] && s.ext[q.i].lgd > 1 ? 1 : 0; } // h : le héros y était ; sinon il la cherche encore
   B.K.push(T); if (B.K.length > LGD.dead) B.K.shift();
-  if (T.h && by >= 0 && !(s.milestones & 8)) { s.milestones |= 8; s.events.push({ t: 'milestone', key: 'apex_slain', tick: s.tick }); } // jalon « Le grand prédateur abattu »
+  if (T.h && by >= 0 && how !== 'tame' && !(s.milestones & 8)) { s.milestones |= 8; s.events.push({ t: 'milestone', key: 'apex_slain', tick: s.tick }); } // jalon « Le grand prédateur abattu »
   emit(s, by >= 0 ? 'slain' : 'lost', q, { by, how, x: T.x, y: T.y }); return T;
 }
 
@@ -98,6 +100,11 @@ export function fallen(s, q, by = -1, how = '') {
 export function stepLegends(s, I, R) {
   const W = worldOf(s), B = W.lgd || (W.lgd = { L: [], D: {}, K: [] });
   let moved = false;
+  for (const T of B.K) { // morte sans que le héros l'ait su : le pays finit par remarquer qu'on ne la voit plus, puis les derniers signes s'effacent
+    if (!T.z && !T.g) continue; const n = s.day - T.d;
+    if (n >= 2 * LGD.hush) { delete T.z; delete T.g; T.kn = 1; } else if (n >= LGD.hush && T.by < 0 && !T.hu) { T.hu = 1; emit(s, 'gone', T, { x: T.x, y: T.y }); }
+  }
+  s.ext.forEach((e, i) => { if (e && e.lgd && !e.tamed && !e.follow && !legendRec(s, i) && alive(s, i)) delete e.lgd; }); // domptée puis rendue au pays : une bête comme les autres
   for (const q of B.L.slice()) {
     const e = s.ext[q.i];
     if (!e || !e.lgd || !alive(s, q.i)) { fallen(s, q); continue; }

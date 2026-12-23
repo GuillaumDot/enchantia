@@ -47,6 +47,7 @@ export function talkTap(s, ev) {
     } else if (e.k === 'slain' && e.by >= 0 && e.how !== 'tame') { // qui l'a tuée le raconte, là où il va
       bornAt(s, 'lgd', e.x, e.y, { lv: 2, u: `lg:${e.sp}:x:${s.day}`, a: [ki(e.sp), SAID.slain, e.by], carry: e.by === s.playerIdx ? [] : [e.by, ...(talkTap.party ? talkTap.party(s, e.by) : [])] }); c++;
     }
+    else if (e.k === 'gone') { const T = near(e.x, e.y); tell(s, e.sp, SAID.gone, e.x, e.y, { at: T.id, a: [ki(e.sp), SAID.gone, -1] }); c++; } // morte seule : on finit par remarquer qu'on ne la voit plus
   }
   return c;
 }
@@ -68,7 +69,7 @@ export function lgdLine(s, t, place = -1) {
 
 // Le héros apprend une nouvelle (tidings.heroHears.more) : la traque s'ouvre là où le signe a été vu, ou se ferme.
 export function heardLgd(s, t, place = -1) {
-  if (t.k !== 'lgd') return false; const k = LGD_KINDS[t.a[0]]; if (t.a[1] === SAID.slain) return trailOver(s, k) > 0;
+  if (t.k !== 'lgd') return false; const k = LGD_KINDS[t.a[0]]; if (t.a[1] === SAID.slain || t.a[1] === SAID.gone) return trailOver(s, k) > 0;
   const q = legendsOf(s).find((r) => r.k === k) || (s.w.lgd ? s.w.lgd.K.find((r) => r.k === k && r.z && r.d >= t.d) : null);
   return q ? openTrail(s, q, t.x, t.y, place >= 0 && place === t.at ? 1 : 0, t.d) : false;
 }

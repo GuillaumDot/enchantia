@@ -94,7 +94,7 @@ export function needLive(s, q) {
 export function needOffer(s, i) {
   const list = needsOf(s); if (!list.length) return null;
   const busy = new Set((s.quests || []).filter((q) => !q.done && q.w).map((q) => q.w));
-  const d = list.find((x) => x.giver === i && !busy.has(x.id)); if (!d) return null;
+  const d = list.find((x) => x.giver === i && !busy.has(x.id) && !(x.kind === 'stalk' && (s.quests || []).some((q) => !q.done && q.kind === 'stalk' && q.tg === x.tg))); if (!d) return null;
   const n = getNpc(s, i, N), q = { giver: n.entityId, idx: i, role: npcRole(n, s.ext[i]), key: d.key, n: d.n, reward: d.rw, done: false, day: s.day, kind: d.kind, ch: 0, have: 0,
     w: d.id, pay: d.pay, town: d.town, say: d.say, ti: d.ti };
   if (d.kind === 'visit') Object.assign(q, { x: d.x, y: d.y, r: 3, place: d.place, tg: d.tg });

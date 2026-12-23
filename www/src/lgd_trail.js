@@ -18,10 +18,11 @@ const dirTo = (x, y, a, b) => DIR[(Math.round(Math.atan2(b - y, a - x) / (Math.P
 const dead = (s) => (s.w && s.w.lgd ? s.w.lgd.K : []), named = (s, q) => q.nm || ((s.ext[q.i] || {}).lgd | 0) > 1;
 
 // Toutes les pistes que suit le héros : bêtes vivantes, et mortes dont il ignore la fin.
-export const trailsOf = (s) => [...legendsOf(s), ...dead(s)].filter((q) => q.z);
+export const trailsOf = (s) => trailsOf.all(s).filter((q) => q.z);
+trailsOf.all = (s) => [...legendsOf(s), ...dead(s)]; // toutes, celles dont il reste des signes au sol comprises (gfx_lgd.js)
 export const trailName = (s, q) => (named(s, q) ? lgdCap(q.k) : q.z && q.z[4] ? `${lgdName.base(q.k)} hors d'âge` : 'Grosse bête');
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
-const whoIs = (s, q, of) => (named(s, q) ? (of ? lgdDe(q.k) : LEGENDS[q.k].fr) : `${of ? 'd\'' : ''}un ${lgdName.base(q.k).toLowerCase()} hors d'âge`);
+const whoIs = (s, q, of) => (named(s, q) ? (of ? lgdDe(q.k) : LEGENDS[q.k].fr) : `${of ? 'd\'' : ''}un${FAUNA[q.k] && FAUNA[q.k].fem ? 'e' : ''} ${lgdName.base(q.k).toLowerCase()} hors d'âge`);
 
 // On parle de la bête q au héros : un signe vu en (x, y), le jour day. La zone s'ouvre, ou se corrige si c'est plus précis ou plus frais.
 export function openTrail(s, q, x, y, step, day = s.day) {
@@ -33,8 +34,7 @@ export function openTrail(s, q, x, y, step, day = s.day) {
 // Le signe le plus proche de (x, y) à r cases : { q, r: signe } ou null.
 export function signNear(s, x, y, r = TRAIL.touch) {
   let best = null, bd = r + 1e-6;
-  for (const q of legendsOf(s)) for (const g of q.g) { const d = Math.hypot(g[0] - x, g[1] - y); if (d <= bd) { bd = d; best = { q, r: g }; } }
-  for (const q of dead(s)) if (q.g) for (const g of q.g) { const d = Math.hypot(g[0] - x, g[1] - y); if (d <= bd) { bd = d; best = { q, r: g }; } }
+  for (const q of trailsOf.all(s)) for (const g of q.g || []) { const d = Math.hypot(g[0] - x, g[1] - y); if (d <= bd) { bd = d; best = { q, r: g }; } }
   return best;
 }
 
@@ -64,9 +64,9 @@ export function readSign(s, idx, x, y) {
   const c = legendDen(s, q);
   if (lv >= sk[1]) L.push(`${ageFr(nowH(s) - r[2])}. La piste part vers ${dirTo(r[0], r[1], c[0], c[1])}${lv >= sk[2] ? `, à ${Math.max(20, Math.round(Math.hypot(c[0] - r[0], c[1] - r[1]) / 5) * 10)} m environ` : ''}.${lv >= sk[2] && FAUNA[k] && FAUNA[k].night ? ' La bête ne sort que la nuit.' : ''}`);
   if (again) { if (z0) z0[4] |= know; return { ok: true, text: L.join(' ') }; }
-  const was = z0 ? z0[2] : -1, more = lv >= sk[1] ? 1 : 0, step = st === 'left' ? 1 + more : Math.min(TRAIL.r.length - 1, Math.max(was, 0) + 1 + more), at = around(s, q, step);
+  const was = z0 ? z0[2] : -1, more = lv >= sk[1] ? 1 : 0, left = r[3] === SIGN.den, step = left ? 1 + more : Math.min(TRAIL.r.length - 1, Math.max(was, 0) + 1 + more), at = around(s, q, step);
   q.z = [at[0], at[1], step, s.day, know]; gainXp(s, idx, D.TRAQUE, TRAIL.xp);
-  L.push(st === 'left' && was > step ? 'La bête a changé de gîte : ta carte se corrige.' : step === was ? 'Son gîte est tout près.' : `La traque se resserre : ${TRAIL.r[step] * 2} m à la ronde${z0 ? '' : ', c\'est marqué sur ta carte'}.`);
+  L.push(left && was >= step ? 'La bête a changé de gîte : ta carte se corrige.' : step === was ? (Math.hypot(c[0] - r[0], c[1] - r[1]) <= TRAIL.r[2] ? 'Son gîte est tout près.' : 'La piste ramène au même gîte.') : `La traque se resserre : ${TRAIL.r[step] * 2} m à la ronde${z0 ? '' : ', c\'est marqué sur ta carte'}.`);
   return { ok: true, text: L.join(' '), step };
 }
 

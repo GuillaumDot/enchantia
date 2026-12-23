@@ -98,13 +98,13 @@ export function stepExpedition(s) {
 }
 function end(s, X0) {
   const E = expOf(s), kd = kindOf(s, X0), left = groupLeft(s, X0[GID]), kl = X0[KL] | 0, P = party(X0).filter((i) => alive(s, i)), dead = party(X0).length - P.length;
-  const lg = kd === LGD, won = lg ? kl > 0 && stepExpedition.gone(s, X0) : kl >= Math.max(1, Math.ceil(X0[N0] / 2)) || (left === 0 && kl > 0), r = won ? 'won' : dead ? 'lost' : 'fled';
+  const lg = kd === LGD, won = lg ? stepExpedition.won(s, X0) : kl >= Math.max(1, Math.ceil(X0[N0] / 2)) || (left === 0 && kl > 0), r = won ? 'won' : dead ? 'lost' : 'fled';
   E.L.splice(E.L.indexOf(X0), 1); E.cd[X0[TN]] = s.day;
   if (won) for (const a of P) for (const b of P) if (a !== b) remember(s, 'help', a, b, { w: 3, noWit: 1 }); // frères d'armes
   if (won && X0[HERO] & 1 && alive(s, s.playerIdx)) for (const b of P) remember(s, 'help', s.playerIdx, b, { w: 5, noWit: 1 });
   if (r !== 'fled') topoMark(s, X0[X], X0[Y], (x, y) => topoNoun(s, x, y, won ? (lg ? 'de-la-Bête' : TAIL[kd] || 'aux-Loups') : 'des-Braves'), won ? MKEY.slay : MKEY.maul, X0[LD], -1); // l'endroit garde le souvenir du combat
   const L = alive(s, X0[LD]) ? X0[LD] : P[0];
-  if (L >= 0) say(s, L, won ? 'C\'est fini. Ils ne reviendront plus nous saigner.' : dead ? 'On n\'était pas assez… Ils sont restés là-bas.' : 'Ils nous ont échappé. Ce n\'est que partie remise.');
+  if (L >= 0) say(s, L, (lg && stepExpedition.word(s, X0, r)) || (won ? 'C\'est fini. Ils ne reviendront plus nous saigner.' : dead ? 'On n\'était pas assez… Ils sont restés là-bas.' : (lg ? 'Elle nous a échappé.' : 'Ils nous ont échappé.') + ' Ce n\'est que partie remise.'));
   if (lg && stepExpedition.end) stepExpedition.end(s, X0, r, P, dead);
   s.events.push({ t: 'expedition', k: r, idx: X0[LD], town: X0[TN], gid: X0[GID], dead, left, kills: kl, tick: s.tick });
 }
@@ -112,7 +112,7 @@ function end(s, X0) {
 // on compte, et l'endroit du combat devient celui de l'expédition (le lieu qu'on baptisera).
 export function countKill(s, e) {
   if (e.t !== 'death' || !(e.by >= 0) || !live(s).length) return 0; const g = (s.ext[e.idx] || {}).grp; if (g === undefined) return 0;
-  const X0 = live(s).find((x) => x[GID] === g && x[PH] === 1 && (party(x).includes(e.by) || (e.by === s.playerIdx && x[HERO] & 1))); if (!X0) return 0;
+  const X0 = live(s).find((x) => (kindOf(s, x) === LGD ? x[N0] === e.idx : x[GID] === g) && x[PH] === 1 && (party(x).includes(e.by) || (e.by === s.playerIdx && x[HERO] & 1))); if (!X0) return 0;
   const q = getNpc(s, e.idx, O); X0[KL] = (X0[KL] | 0) + 1; X0[X] = q.gridX; X0[Y] = q.gridY; return 1;
 }
 // Où est le groupe gid maintenant (centre de ses membres vivants), ou null.

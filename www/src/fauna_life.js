@@ -33,8 +33,8 @@ function feed(s, g, pts) { // le repas est partagé
   g.hun = Math.max(0, g.hun - share);
 }
 function pick(s, q, young) { // dans le groupe q : un petit d'abord (young : un petit ou rien), jamais le chef s'il en reste d'autres
-  let v = young ? -1 : q.ids[q.ids.length - 1];
-  for (const i of q.ids) if (!(getNpc(s, i, N).stage | 0) && i !== q.lead) { v = i; break; }
+  const ids = slay.prey(s, q.ids); let v = young || !ids.length ? -1 : ids[ids.length - 1];
+  for (const i of ids) if (!(getNpc(s, i, N).stage | 0) && i !== q.lead) { v = i; break; }
   return v;
 }
 function kill(s, g, q, v, why) { slay(s, v, why, g.id, true); q.ids = q.ids.filter((i) => i !== v); q.n--; }
@@ -46,15 +46,15 @@ function raid(s, g, r, H, I, h, ok) { // le bétail d'une ferme (ok : espèces q
   setState(s, g.id, 'raid', ['t', q.farm]); note(s, 'raid', g.id, { town: q.farm, prey: q.sp, x: q.x, y: q.y }, 1);
   if ((hash2D(v, h, s.seed ^ 0xf0c5) >>> 0) % Math.max(3, 8 - Math.round(tally.of(s, r)))) return 1;
   const d = g.ids.find((i) => i !== g.lead) ?? g.ids[0]; // piège, fourche ou chien : un pillard n'en revient pas
-  slay(s, d, 'farmer', -1, false); g.ids = g.ids.filter((i) => i !== d); g.n--; note(s, 'loss', g.id, { town: q.farm });
+  if (slay(s, d, 'farmer', -1, false)) { g.ids = g.ids.filter((i) => i !== d); g.n--; note(s, 'loss', g.id, { town: q.farm }); }
   return 1;
 }
 
 function lynxHunt(s, g, r, H, I, R, h) { // le gibier de sa fiche (lynx : chevreuil, chamois, faon d'une harde de cerfs, renard) : le plus proche hors de vue
   const P = FAUNA[g.sp].prey, calf = (q) => !P.includes(q.sp) && P.includes(q.sp + '0'); // « stag0 » : le petit seulement
   let best = null, bd = H.reach;
-  for (const q of gameNear(I, g.x, g.y, H.reach, -1).list) if (q.dd < bd && !inView(s, q.x, q.y) && (P.includes(q.sp) || (calf(q) && pick(s, q, true) >= 0))) { best = q; bd = q.dd; }
-  for (const q of I.G.values()) { if (q === g || !FAUNA[q.sp] || FAUNA[q.sp].game || !P.includes(q.sp) || !q.n || !R[q.id] || inView(s, q.x, q.y)) continue; const d = Math.hypot(q.x - g.x, q.y - g.y); if (d < bd) { best = q; bd = d; } } // renards, rats
+  for (const q of gameNear(I, g.x, g.y, H.reach, -1).list) if (q.dd < bd && !inView(s, q.x, q.y) && (P.includes(q.sp) || calf(q)) && pick(s, q, calf(q)) >= 0) { best = q; bd = q.dd; }
+  for (const q of I.G.values()) { if (q === g || !FAUNA[q.sp] || FAUNA[q.sp].game || !P.includes(q.sp) || !q.n || !R[q.id] || inView(s, q.x, q.y) || pick(s, q, false) < 0) continue; const d = Math.hypot(q.x - g.x, q.y - g.y); if (d < bd) { best = q; bd = d; } } // renards, rats
   if (!best) return g.hun >= H.desperate ? raid(s, g, r, H, I, h, (sp) => P.includes(sp)) : 0;
   if ((hash2D(g.id, h, s.seed ^ 0x1e7c) >>> 0) % 100 >= H.odds + (g.hun >= H.desperate ? 15 : 0)) return 0;
   const v = pick(s, best, calf(best)); if (v < 0) return 0;

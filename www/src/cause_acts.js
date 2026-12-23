@@ -41,6 +41,7 @@ export function slay(s, i, cause, gid = -1, eaten = true) {
   s.events.push({ t: 'death', idx: i, cause, late: 1, off: 1, g: gid, tick: s.tick });
   return true;
 }
+slay.prey = (s, ids) => ids.filter((i) => !(s.ext[i] && s.ext[i].lgd)); // ceux qu'une chasse hors de vue peut prendre : jamais la légende (la meute se nourrissait d'elle sans la tuer, et son groupe la perdait)
 
 function freeCell(s, x, y) { // case dégagée près de (x, y), lue sans générer de chunk
   const was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true);
