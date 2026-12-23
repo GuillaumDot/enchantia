@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // tools/pw/vie.mjs — Les corps des habitants autour du héros, mesurés image par image dans une vraie partie (Chromium) : ce qui trahit un
 // automate (arrêt sec, demi-tour d'un coup, saut, glissade, dos tourné, debout sur un banc, chaises musicales, clignotement).
-//   node tools/pw/vie.mjs --at 44,62 --hour 9 [--secs 40] [--warm 45] [--seed 7] [--root /tmp/base] [--json releve.json] [--qui]
+//   node tools/pw/vie.mjs --at 44,62 --hour 9 [--secs 40] [--warm 45] [--seed 7] [--root /tmp/base] [--json releve.json] [--raw prefixe] [--qui]
 //   --at et --hour prennent plusieurs lieux : --at '44,62;41,57' --hour '9;19' (chaque heure à chaque lieu). --qui : nomme les pires cas
 //   (indice, métier, instant, clip). Rien n'est dessiné pendant le relevé (pleine cadence), niveau de détail moyen (tier 1).
 // Comparer deux arbres (--root d'un `git worktree add` de origin/main), jamais un chiffre seul : les gens présents changent d'une passe à
@@ -41,7 +41,7 @@ function measure(R, dt) {
       const a = F[k - 1], b = F[k], gap = b[0] - a[0], d = Math.hypot(b[1] - a[1], b[2] - a[2]); if (a[9] !== b[9]) O.blink++;
       if (b[5]) { O.seated++; if (b[6] && !LOW.test(b[6])) O.up++; }
       if (gap < 0.12 && b[9] && a[9]) { if (d > 0.5) O[b[5] && !a[5] ? 'sit' : 'jump'].push(W(d, i, b)); }
-      if (gap > 0.2 || d > 0.2 || a[5] || b[5]) { seg = []; segs.push(seg); } seg.push(b);
+      if (gap > 0.2 || d > 0.2 || a[5] || b[5] || !a[9] || !b[9]) { seg = []; segs.push(seg); } seg.push(b);
     }
     for (const G of segs) if (G.length > 8) paces(G, i, O, W);
   }
@@ -60,12 +60,13 @@ function measure(R, dt) {
   }
   return { O, min: dt / 60, n: Object.keys(R).length };
 }
-function paces(G, i, O, W) { // un tronçon sans trou : vitesse lissée sur 0,1 s, arrêts et départs, demi-tours
-  const V = G.map((q, k) => { let a = k, b = k; while (a > 0 && q[0] - G[a][0] < 0.05) a--; while (b < G.length - 1 && G[b][0] - q[0] < 0.05) b++; const t = G[b][0] - G[a][0]; return t > 0 ? Math.hypot(G[b][1] - G[a][1], G[b][2] - G[a][2]) / t : 0; });
+function paces(G, i, O, W) { // un tronçon sans trou : vitesse lissée sur 0,2 s ; un arrêt ou un départ ne compte que si le corps reste posé 0,4 s
+  const V = G.map((q, k) => { let a = k, b = k; while (a > 0 && q[0] - G[a - 1][0] < 0.101) a--; while (b < G.length - 1 && G[b + 1][0] - q[0] < 0.101) b++; const t = G[b][0] - G[a][0]; return t > 0 ? Math.hypot(G[b][1] - G[a][1], G[b][2] - G[a][2]) / t : 0; });
+  const rest = (k, s) => { let j = k; while (G[j] && Math.abs(G[j][0] - G[k][0]) < 0.4) { if (V[j] > 0.3) return false; j += s; } return !!G[j]; };
   let free = -9;
   for (let k = 1; k < G.length; k++) {
-    if (V[k - 1] > 1 && V[k] <= 1) { let j = k; while (j < G.length && V[j] > 0.15 && V[j] <= 1) j++; if (j < G.length && V[j] <= 0.15) O.stop.push(W(G[j][0] - G[k - 1][0], i, G[j])); }
-    if (V[k - 1] <= 0.15 && V[k] > 0.15) { let j = k; while (j < G.length && V[j] < 1 && V[j] > 0.15) j++; if (j < G.length && V[j] >= 1) O.start.push(W(G[j][0] - G[k - 1][0], i, G[j])); }
+    if (V[k - 1] > 1 && V[k] <= 1) { let j = k; while (j < G.length && V[j] > 0.15 && V[j] <= 1) j++; if (j < G.length && V[j] <= 0.15 && rest(j, 1)) O.stop.push(W(G[j][0] - G[k - 1][0], i, G[j])); }
+    if (V[k - 1] <= 0.15 && V[k] > 0.15) { let j = k; while (j < G.length && V[j] < 1 && V[j] > 0.15) j++; if (j < G.length && V[j] >= 1 && rest(k - 1, -1)) O.start.push(W(G[j][0] - G[k - 1][0], i, G[j])); }
     if (G[k][0] < free) continue; let top = 0; for (let j = k + 1; j < G.length && G[j][0] - G[k][0] <= 0.3; j++) top = Math.max(top, Math.abs(wrap(G[j][3] - G[k][3]))); if (top > Math.PI / 2) { O.turn.push(W(top * 57.3, i, G[k])); free = G[k][0] + 0.6; }
   }
 }
@@ -93,7 +94,7 @@ try {
     await tp(g.page, x, y); await hour(g.page, h - WARM / 60); await openEyes(g.page); await pass(WARM);
     await g.page.evaluate(() => { const E = window.__vie; E.rec = {}; E.t0 = window.__app.ctx.time; E.on = 1; }); await pass(SECS);
     const r = await g.page.evaluate(() => { const E = window.__vie; E.on = 0; return { rec: E.rec, dt: window.__app.ctx.time - E.t0, err: E.err }; }); if (r.err) console.log('✗ ' + r.err);
-    const k = `${x},${y} à ${h} h`; if (!Object.keys(r.rec).length) { console.log(`\n${k} : personne`); continue; } const M = measure(r.rec, r.dt); say(k, M); out[k] = M.O;
+    const k = `${x},${y} à ${h} h`; if (opt('--raw')) fs.writeFileSync(opt('--raw') + `_${x}_${y}_${h}.json`, JSON.stringify(r.rec)); if (!Object.keys(r.rec).length) { console.log(`\n${k} : personne`); continue; } const M = measure(r.rec, r.dt); say(k, M); out[k] = M.O;
   }
   if (opt('--json')) fs.writeFileSync(opt('--json'), JSON.stringify(out));
 } finally { if (g.errors.length) { console.log('✗ erreurs de la page :\n  ' + [...new Set(g.errors)].slice(0, 5).join('\n  ')); process.exitCode = 1; } await g.close(); }

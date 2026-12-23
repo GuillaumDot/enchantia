@@ -40,6 +40,7 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Ce qui bloque le pas contre ce qui se voit, case par case, en vraie partie (mur invisible, corps au travers) | `node tools/pw/solid.mjs --at 40,52 [--r 16] [--root arbre]` |
 | Escalades en vraie partie : écart à la paroi, pieds posés en haut | `node tools/pw/scale.mjs --at 40,52 [--only 'tree\|well'] [--shots dossier]` |
 | Abord : habitants à leurs meubles, héros et ouvriers dehors (distance au bon point, cap) | `node tools/pw/abord.mjs [--type 'inn\|smithy'] [--out] [--work] [--shots dossier]` |
+| Corps des habitants dans une vraie partie : arrêts et départs secs, demi-tours d'un coup, sauts, glissades, dos tourné, debout sur un siège, chaises musicales ; comparer deux arbres (`--root`) | `node tools/pw/vie.mjs --at '44,62;41,57' --hour '9;19' [--qui] [--raw prefixe]` |
 | Déplacements du héros au milieu des gens, dans une vraie partie : arrêts par cause, corps qui se traversent (avant/après) | `node tools/pw/walk.mjs --at 40,52 [--secs 9] [--root /tmp/base]` |
 | Gabarit des êtres (rayon, longueur, hauteur, yeux) mesuré sur leurs modèles → `body_data.js` | `node tools/bodies.mjs` (`--check` : vérifie seulement) |
 | Modeler les bêtes, les armes et sacs, les humains et leurs habits (sans navigateur) → `www/models` | `node scripts/make_beings.mjs [espèces] [--dry]` · `node scripts/make_gear.mjs [pièces]` · `node scripts/make_humans.mjs [habits\|pièces] --jobs 4 --from /tmp/base/www/models` (arbre du commit 831b07b : corps et habits d’origine) |
