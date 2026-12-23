@@ -99,25 +99,37 @@ export function nudge(s, x, y, by) {
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 // Chemin case par case de (x0, y0) vers (gx, gy) : A* 8 directions sur le décor (coût √2 en diagonale, pas de coin coupé),
 // rayon R, 2500 nœuds max. Si le but est solide ou hors d'atteinte : chemin vers la case atteignable la plus proche.
-export function pathTo(s, x0, y0, gx, gy, R = 40, who = s.playerIdx) { // who : celui qui marche (son gué n'est pas celui d'un autre)
+// busy(x, y) : cases à éviter en plus du décor ; toll(x0, y0, x, y) : ce que coûte le pas, 1 au moins, à la place de la longueur (pathTo.clear).
+export function pathTo(s, x0, y0, gx, gy, R = 40, who = s.playerIdx, busy = null, toll = null) { // who : celui qui marche (son gué n'est pas celui d'un autre)
   if (x0 === gx && y0 === gy) return [];
   const me = s.playerIdx; // trajet du héros : les portes de maison sont franchissables (elles s'ouvrent en les poussant)
   const W = 2 * R + 1, key = (x, y) => (x - x0 + R) * W + (y - y0 + R), from = new Map(), g = new Map();
   const heap = [], push = (n) => { heap.push(n); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= n[0]) break; heap[i] = heap[p]; i = p; } heap[i] = n; };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= last[0]) break; heap[i] = heap[c]; i = c; } heap[i] = last; } return top; };
-  const hh = (x, y) => { const ax = Math.abs(gx - x), ay = Math.abs(gy - y); return Math.max(ax, ay) + 0.414 * Math.min(ax, ay); };
+  const hh = (x, y) => { const ax = Math.abs(gx - x), ay = Math.abs(gy - y); return Math.max(ax, ay) + (toll ? 0 : 0.414 * Math.min(ax, ay)); };
   const k0 = key(x0, y0); g.set(k0, 0); from.set(k0, -1); push([hh(x0, y0), x0, y0]);
   let best = k0, bh = hh(x0, y0);
   for (let it = 0; heap.length && it < 2500; it++) {
     const [, x, y] = pop(), k = key(x, y), gc = g.get(k), h = hh(x, y);
     if (h < bh) { bh = h; best = k; } if (!h) break;
     for (const [dx, dy] of D8) {
-      const nx = x + dx, ny = y + dy; if (Math.abs(nx - x0) > R || Math.abs(ny - y0) > R) continue;
+      const nx = x + dx, ny = y + dy; if (Math.abs(nx - x0) > R || Math.abs(ny - y0) > R || (busy && busy(nx, ny))) continue;
       if (hit(s, x, y, nx, ny, me, 1, who) || (dx && dy && (hit(s, x, y, x + dx, y, me, 1, who) || hit(s, x, y, x, y + dy, me, 1, who)) && !gateShut.slant(x, y, nx, ny))) continue;
-      const nk = key(nx, ny), c = gc + (dx && dy ? 1.414 : 1); if (g.has(nk) && g.get(nk) <= c) continue;
+      const nk = key(nx, ny), c = gc + (toll ? toll(x, y, nx, ny) + (dx && dy ? 0.01 : 0) : dx && dy ? 1.414 : 1); if (g.has(nk) && g.get(nk) <= c) continue;
       g.set(nk, c); from.set(nk, k); push([c + hh(nx, ny), nx, ny]);
     }
   }
   const out = []; for (let k = best; k !== k0 && k !== -1 && k !== undefined; k = from.get(k)) out.push([Math.floor(k / W) - R + x0, (k % W) - R + y0]);
   return out.reverse();
 }
+// Le même chemin, en contournant aussi les êtres (relevés une fois, pas à chaque case) et les charrettes : celui qu'on peut marcher tout de suite,
+// au moindre coût si toll est donné.
+// Le but peut être pris (la cible) ; le héros passe par la place d'un compagnon.
+pathTo.clear = (s, x0, y0, gx, gy, R, who, toll = null) => {
+  const dv = s.dv, T = new Set(), C = s.wt && s.wt.cartAt, K = (x, y) => x * 4096 + y;
+  for (let j = 0, b = 0; j < s.npcCount; j++, b += ST) {
+    const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true);
+    if (j !== who && Math.abs(x - x0) <= R && Math.abs(y - y0) <= R && (x !== gx || y !== gy) && isBodySolid(s, j) && !(who === s.playerIdx && mateOf(s, j))) T.add(K(x, y));
+  }
+  return pathTo(s, x0, y0, gx, gy, R, who, (x, y) => T.has(K(x, y)) || !!(C && C.size && C.get(K(x, y))), toll);
+};

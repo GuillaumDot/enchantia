@@ -138,7 +138,7 @@ export function stepBodyFx(app, dt) {
     if (cb) for (let k = 0; k < cb.n; k++) if (cb.slots[k] !== s.playerIdx) sync(app, cb.slots[k]);
     const w = windOf(s, W), hud = app.hud, show = !!cb && w.k >= 6 && hud && hud.root;
     if (show && !B.wind) { B.wind = document.createElement('div'); B.wind.className = 'cbt-wind'; hud.root.appendChild(B.wind); }
-    if (B.wind) { B.wind.classList.toggle('on', !!show); if (show) { const a = Math.atan2(w.dx, -w.dy) + ((ctx.rotA) || 0); B.wind.innerHTML = `<i style="rotate:${a.toFixed(2)}rad">➤</i> Vent ${w.k >= 16 ? 'violent' : w.k >= 10 ? 'fort' : 'vif'} : il dévie les tirs de travers`; } }
+    if (B.wind) { B.wind.classList.toggle('on', !!show); if (show) { const a = Math.atan2(w.dx, -w.dy) + ((ctx.rotA) || 0); B.wind.innerHTML = `<i style="rotate:${a.toFixed(2)}rad">➤</i> Vent ${w.k >= 16 ? 'violent' : w.k >= 10 ? 'fort' : 'vif'} : tirs déviés`; } }
   }
   return B.n > 0;
 }
