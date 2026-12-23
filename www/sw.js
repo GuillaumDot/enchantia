@@ -145,6 +145,7 @@ MODULES.push('sim_check'); // cœur headless
 MODULES.push('road_width', 'cart_lane', 'cart_drive', 'cart_sway', 'road_bed', 'cart_link'); // routes larges et voies
 MODULES.push('gfx_small_kit', 'gfx_small_water', 'gfx_small_open'); // petite faune
 MODULES.push('surrender', 'pursuit'); // reddition
+MODULES.push('audio_mem', 'body_reap', 'autosave'); // mémoire
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

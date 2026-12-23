@@ -25,9 +25,9 @@ import { REAL, loadAll, loopIt } from './audio_files.js';
 import { createEar, stepEar } from './audio_ear.js';
 import { wireV22, soundV22, feedV22 } from './audio_v22.js'; import { pulseV22 } from './audio_v22_life.js'; // sons EAV-5 (refonte v22)
 import { stepElemAudio, feedElemAudio, wireElemAudio, ELEM_MIX } from './audio_elem.js'; // éléments, travail, signaux (EAV-6, assets v22.2)
-import { mixOf } from './audio_soft.js'; // sons EAV-5 ramenés dans le mélange et adoucis
+import { soundStore } from './audio_mem.js'; import { mixOf } from './audio_soft.js'; // sons EAV-5 ramenés dans le mélange et adoucis
 
-const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, voices: 0, buf: new Map(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
+const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, voices: 0, buf: soundStore(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
 const P = {};
 const API = { playAt, playUi, playVariant, setCombatMusic, say: (i, what, lvl, o) => sayVoice(A, A.game, i, what, lvl, o), hush: (i) => hush(A, i) }; // say : mimique d'un habitant (audio_voice.js)
 const SURF_STEP = ['grass', 'mud', 'stone', 'stone', 'water', 'mud', 'stone', 'snow', 'wood']; // GridCell Surface -> famille de pas
@@ -55,7 +55,7 @@ export async function unlock() { // au premier tap iOS (WKWebView exige un geste
   A.noise = nb;
   installReverb(A, ear); startAmbience();
   A.load = load; A.voice = voice; A.shot = (k, x, z, vol) => voice(k, A.amb, x, 4, z, vol); // utilisés par audio_amb.js (boucles + one-shots fichiers)
-  for (const k of ['amb_owl', 'amb_wolf_howl', 'beast_crow_idle', 'beast_rooster', 'beast_puppy', 'beast_lamb', 'beast_chick']) for (let v = 1; v <= (REAL[k] || 4); v++) load(`./audio/${k}_${v}.mp3`); // préchargement : pas de bip de repli
+  for (const k of ['amb_owl', 'amb_wolf_howl', 'beast_crow_idle', 'beast_rooster', 'beast_puppy', 'beast_lamb', 'beast_chick']) for (let v = 1; v <= (REAL[k] || 4); v++) { const u = `./audio/${k}_${v}.mp3`; A.buf.pin.add(u); load(u); } // préchargement : pas de bip de repli
   return ctx;
 }
 
@@ -142,7 +142,7 @@ function nearestFire(c, x, z) { // feu de camp le plus proche (tableau ctx.fires
   return FIRE;
 }
 function playerPulse(s, dt) { // 4 Hz : zone courante (ambiance) + battement de cœur sous 25 % PV
-  A.hb -= dt; A.tick -= dt; if (A.tick > 0) return; A.tick = 0.25;
+  A.hb -= dt; A.tick -= dt; if (A.tick > 0) return; A.tick = 0.25; A.buf.step(0.25); // sons muets rendus (audio_mem.js)
   if (!s.dv || s.playerIdx === undefined) return;
   const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); setZoneAmbience(z); stepElemAudio(A, s, p, 0.25); pulseV22(s, p, z, 0.25); // lits EAV-5 d'abord : A.bed dit aux boucles de main de se taire
   stepAmbience(A, A.lx, A.lz, z, s.minute / 60, s.weather, A.elemFire ? null : nearestFire(A.app, A.lx, A.lz), 0.25); // vie sonore synthétisée (audio_amb.js)

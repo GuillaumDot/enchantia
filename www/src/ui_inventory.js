@@ -2,7 +2,7 @@
 // Toucher = fiche, double-toucher = équiper / utiliser / ranger, glisser = déposer sur un emplacement, la ceinture ou le sac.
 import { weaponStory } from './ui_forge.js'; import { ensureProgCss } from './ui_disc.js'; import { knackLine } from './knack.js';
 import { getNpc } from './state.js';
-import { buildEntityMesh } from './anim3d.js';
+import { buildEntityMesh } from './anim3d.js'; import { freeBody } from './body_reap.js';
 import { iconSvg } from './ui_icons.js';
 import { renderDoll, SLOT_FR } from './ui_inv_doll.js';
 import { bindDrag } from './ui_inv_drag.js'; import { bagMap } from './bag_map.js'; import { getPhysique } from './ecology.js';
@@ -22,7 +22,7 @@ export function refreshPlayerMesh(app) { // nouveau mesh à la même place : loo
   const s = app.state, ctx = app.ctx; if (!ctx || !ctx.entityMeshes || s.playerIdx < 0) return null;
   const n = getNpc(s, s.playerIdx), old = ctx.entityMeshes.get(n.entityId);
   const m = buildEntityMesh(n, { beast: false, ext: s.ext[s.playerIdx], day: s.day, s });
-  if (old) { m.position.copy(old.position); m.rotation.copy(old.rotation); m.scale.copy(old.scale); ctx.scene.remove(old); }
+  if (old) { m.position.copy(old.position); m.rotation.copy(old.rotation); m.scale.copy(old.scale); freeBody(old); }
   else m.position.set(n.gridX * 2, 0, n.gridY * 2);
   ctx.scene.add(m); ctx.entityMeshes.set(n.entityId, m);
   return m;

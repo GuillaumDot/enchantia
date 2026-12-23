@@ -61,6 +61,7 @@ export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {
   await page.evaluate(() => document.getElementById('create').click());
   await page.waitForFunction(() => document.getElementById('begin'), null, { timeout: wait });
   if (o.stay) { await page.evaluate(() => window.__unfreeze()); return g; } // volet de création laissé ouvert (teint.mjs --create)
+  if (o.create) return g; // rester sur l'écran de création (mem.mjs --create)
   if (!o.wake) await page.evaluate(() => import('./src/wake_view.js').then((m) => { m.WAKEV.d = 0.05; m.WAKEV.wait = 0; })); // paupières (PR 106) : 1 à 3 images/s en swiftshader -> plus d'une minute d'écran noir ; wake: true pour les garder
   await page.evaluate(() => { document.getElementById('begin').click(); window.__unfreeze(); });
   await page.waitForFunction(() => window.__app && window.__app.running && !window.__app.creating && window.__app.ctx, null, { timeout: wait });

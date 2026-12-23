@@ -3,7 +3,7 @@
 //                hors du champ. Encart validé : il entre par le bas de l'image, à pied, jusque-là (introEnd puis stepIntro.walk) ;
 //   mode 'rest'  la reprise : le groupe dort, la caméra s'approche, l'heure est retenue (s.sub) ; hold : combat figé, rien ne bouge.
 // Pendant ce temps : besoins figés, aucune menace n'engage. Un danger qui passe quand même referme l'encart.
-import { getNpc, setNpc } from './state.js'; import { getCell } from './grid.js';
+import { getNpc, setNpc } from './state.js'; import { getCell } from './grid.js'; import { freeBody } from './body_reap.js';
 import { dressHero } from './hero_start.js';
 import { entryOf } from './start_sites.js';
 import { REST, party } from './rest.js';
@@ -74,7 +74,7 @@ export function introRestyle(app, hero, rebuild) {
   const s = app.state, ctx = app.ctx; dressHero(s, hero);
   const id = getNpc(s, s.playerIdx, N).entityId, old = ctx && ctx.entityMeshes.get(id);
   if (!old) return null;
-  ctx.scene.remove(old); ctx.entityMeshes.delete(id); rebuild(app);
+  ctx.scene.remove(old); freeBody(old); ctx.entityMeshes.delete(id); rebuild(app); // chaque essai de la création rend le corps d'avant (body_reap.js)
   const m = ctx.entityMeshes.get(id); if (m) { m.position.copy(old.position); m.rotation.y = old.rotation.y; }
   return m;
 }

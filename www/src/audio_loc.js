@@ -49,7 +49,7 @@ export function stepLocAmbience(A, px, py, dt) { // appelé à 4 Hz par audio.js
   for (const w of want) {
     let o = L.get(w.f);
     if (!o) { if (L.size >= MAX) continue; o = { s: null, g: null, t: 0, url: `./audio/amb_loc_${w.f}.mp3` }; L.set(w.f, o); A.load(o.url); }
-    const b = A.buf.get(o.url); if (!b || !b.duration) continue; // pas encore décodée (ou fichier absent : silence)
+    const b = A.buf.get(o.url); if (!b && !A.buf.has(o.url)) A.load(o.url); if (!b || !b.duration) continue; // pas encore décodée (ou fichier absent : silence)
     if (!o.s) {
       o.s = A.ctx.createBufferSource(); o.g = A.ctx.createGain(); o.s.buffer = b; o.s.loop = true; o.g.gain.value = 0;
       o.s.connect(o.g); o.g.connect(INDOOR.test(w.f) && A.loc ? A.loc : A.amb); o.s.start();

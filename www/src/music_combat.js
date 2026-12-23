@@ -28,7 +28,8 @@ function release(A, b, after = 0.1, fade = 1.5) { // fondu de sortie puis débra
 }
 const fileOf = (tier) => { const f = FILES[tier]; return f ? f[MUS.enc % f.length] : ''; };
 const useFile = (tier) => !!fileOf(tier);
-const want = (A, tier) => { const f = fileOf(tier); if (f && A.load) A.load(`./audio/${f}.mp3`); }; // préchargé avant d'en avoir besoin
+// Un morceau pèse 25 Mo une fois décodé : demandé quand le danger change (le séquenceur tient la mesure en attendant), jamais d'avance.
+const want = (A, tier) => { const f = fileOf(tier); if (f && A.load) A.load(`./audio/${f}.mp3`); };
 
 function fileOn(A, tier) { // morceau enregistré en boucle (silence si absent : le séquenceur reprend)
   const key = fileOf(tier), url = `./audio/${key}.mp3`, c = A.ctx;
@@ -45,6 +46,8 @@ function setTier(A, tier) { // changement de morceau, toujours à la barre de me
   if (useFile(tier) && !(MUS.noFile & (1 << tier))) fileOn(A, tier);
 }
 
+const ends = (A) => { if (A.load) { A.load('./audio/mus_win_1.mp3'); A.load('./audio/mus_lose_1.mp3'); } }; // la fin peut venir d'un coup : prêtes pendant tout le combat (redemandées : audio_mem.js)
+
 // Début du combat : rapport de forces, palier, semonce. s.combat doit être posé.
 export function startCombatMusic(A, s) {
   if (!A || !A.ctx || MUS.off) return -1;
@@ -53,7 +56,7 @@ export function startCombatMusic(A, s) {
   MUS.on = true; MUS.tier = -1; MUS.heat = heatOf(MUS.th, 1); MUS.bus = bus(A); MUS.M = { ctx: A.ctx, noise: A.noise };
   const t = A.ctx.currentTime + 0.05, tier = tierOf(MUS.th.ratio, MUS.th.boss);
   STINGS.start(MUS.M, MUS.bus.g, t, SCORES[tier].root);
-  for (const k of [tier - 1, tier + 1]) want(A, k); if (A.load) { A.load('./audio/mus_win_1.mp3'); A.load('./audio/mus_lose_1.mp3'); }
+  ends(A);
   setTier(A, tier); MUS.want = tier; MUS.step = 0; MUS.next = t + 0.55; MUS.look = 0.5;
   return tier;
 }
@@ -73,8 +76,8 @@ export function stepCombatMusic(A, s, dt) {
   if (!MUS.on || !A.ctx || A.ctx.state !== 'running') return 0;
   if (s.combat && s.combat !== MUS.cb) MUS.cb = s.combat;
   if ((MUS.look -= dt) <= 0) {
-    MUS.look = 0.5; encounterThreat(s, MUS.cb, MUS.th);
-    MUS.want = nextTier(MUS.tier, MUS.th.ratio, MUS.th.boss); MUS.heat += (heatOf(MUS.th, MUS.cb ? MUS.cb.round : 1) - MUS.heat) * 0.35;
+    MUS.look = 0.5; ends(A); encounterThreat(s, MUS.cb, MUS.th);
+    const w = nextTier(MUS.tier, MUS.th.ratio, MUS.th.boss); if (w !== MUS.want) want(A, w); MUS.want = w; MUS.heat += (heatOf(MUS.th, MUS.cb ? MUS.cb.round : 1) - MUS.heat) * 0.35;
   }
   const c = A.ctx, now = c.currentTime; let k = 0;
   if (MUS.next < now - 0.5) MUS.next = now + 0.05; // l'onglet a dormi : on repart sans rattraper

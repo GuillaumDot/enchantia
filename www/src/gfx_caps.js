@@ -29,11 +29,12 @@ function put(b) { // bouts des capsules en monde (rognés), rayons à l'échelle
   u.capOn = 1;
 }
 
-// Par image (scene.onBeforeRender, render3d.js) : les corps inscrits encore affichés reçoivent leurs capsules, les autres s'éteignent.
+// Par image (scene.onBeforeRender, render3d.js) : les corps inscrits encore affichés reçoivent leurs capsules, les autres s'éteignent. Un
+// corps retiré de la scène garde son parent direct : c'est le haut de la chaîne qui dit s'il est là (sinon il restait inscrit pour toujours).
 export function capsFrame() {
   for (let i = ON.length - 1; i >= 0; i--) {
-    const b = ON[i]; let shown = !!b.parent; for (let o = b; o && shown; o = o.parent) shown = o.visible;
-    if (shown && b.userData.capNear) put(b); else { off(b); b.userData.capIn = 0; ON[i] = ON[ON.length - 1]; ON.pop(); }
+    const b = ON[i]; let shown = true, top = b; for (let o = b; o && shown; o = o.parent) { shown = o.visible; top = o; }
+    if (shown && top.isScene && b.userData.capNear) put(b); else { off(b); b.userData.capIn = 0; ON[i] = ON[ON.length - 1]; ON.pop(); }
   }
 }
 capsFrame.one = (b) => { if (b.userData.capR) put(b); }; // outils (tools/pw/clip.mjs) : un corps posé à la main, matrices à jour

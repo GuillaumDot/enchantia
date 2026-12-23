@@ -71,6 +71,7 @@ function answer(s, i, what, m, meshes) {
   }
 }
 
+const RIVER = './audio/amb_river.mp3';
 function stepRiver(A, grid, gx, gy, wet, dt) { // ruisseau : distance à la case d'eau la plus proche (1 fois par seconde), gain lissé
   if ((L.rt -= dt) <= 0 && grid) {
     L.rt = 1; let best = 99;
@@ -80,12 +81,13 @@ function stepRiver(A, grid, gx, gy, wet, dt) { // ruisseau : distance à la case
   const c = A.ctx, near = L.rd < 7.5 && !A.indoor;
   if (!L.river) {
     if (!near || !A.noise) return 0;
-    const s = c.createBufferSource(), g = c.createGain(), rb = A.buf && A.buf.get('./audio/amb_river.mp3'); g.gain.value = 0;
+    const s = c.createBufferSource(), g = c.createGain(), rb = A.buf && A.buf.get(RIVER); g.gain.value = 0;
     if (rb && rb.duration) { s.connect(g); s.start(0, loopIt(s, rb, 'amb_river')); } // vraie eau courante (0 A.D.)
-    else { if (A.load) A.load('./audio/amb_river.mp3'); s.buffer = A.noise; s.loop = true; s.start(); for (const [f, q, k] of [[1100, 0.5, 1], [3400, 0.8, 0.35], [420, 0.7, 0.5]]) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; bg.gain.value = k; s.connect(b); b.connect(bg); bg.connect(g); } }
+    else { s.buffer = A.noise; s.loop = true; s.start(); for (const [f, q, k] of [[1100, 0.5, 1], [3400, 0.8, 0.35], [420, 0.7, 0.5]]) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; bg.gain.value = k; s.connect(b); b.connect(bg); bg.connect(g); } }
     g.connect(A.amb); L.river = { g, s, file: !!(rb && rb.duration) };
   }
-  if (!near && !L.river.file && L.river.g.gain.value < 0.002 && A.buf && A.buf.get('./audio/amb_river.mp3')?.duration) { L.river.s.stop(); L.river = null; return 0; } // le fichier est arrivé : la prochaine approche le prendra
+  const rb = L.river.file ? null : near ? A.load && A.load(RIVER) : A.buf && A.buf.get(RIVER); // demandé tant qu'on est au bord : la vraie eau prend la place du bruit dès qu'elle est décodée
+  if (rb && rb.duration) { L.river.g.gain.setTargetAtTime(0, c.currentTime, 0.4); L.river.s.stop(c.currentTime + 2.5); L.river = null; return 0; }
   const v = near ? 0.3 * (1 - L.rd / 7.5) * (wet ? 0.6 : 1) * (1 - (A.lakeK || 0) * 0.75) : 0; // eau qui dort (audio_elem) : le ruisseau se retire sous le clapotis
   L.river.g.gain.setTargetAtTime(v, c.currentTime, 0.5);
   return v;
@@ -132,3 +134,4 @@ export function stepLifeAudio(app, A, play, dt) {
 }
 stepLifeAudio.state = L;
 stepLifeAudio.answer = answer;
+stepLifeAudio.river = stepRiver;
