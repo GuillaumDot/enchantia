@@ -1286,6 +1286,23 @@ Object.assign(EXPORTS, {
   greet_peer: 'halfDay peerGreet',
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
+// >>> infiltration et vol : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('stance', 'cover', 'infiltrate', 'stoop_life', 'hide_seek', 'carry_light', 'pilfer', 'pilfer_run', 'pilfer_goals', 'sneak_life', 'sneak_lines', 'pilfer_talk'); ALL.push('stance', 'cover', 'infiltrate', 'stoop_life', 'hide_seek', 'carry_light', 'pilfer', 'pilfer_run', 'pilfer_goals', 'sneak_life', 'sneak_lines', 'pilfer_talk', 'sneak_fx');
+Object.assign(EXPORTS, {
+  stance: 'STANCE upright stoop rise stoopWhy slowOf stepStance',
+  cover: 'COVER sides eyesAround sightGap exposure shadePath lowCover hideNear',
+  infiltrate: 'CREEP send creepOf drop backOf stepCreeps',
+  stoop_life: 'DUCK duckFrom stalkPrey',
+  hide_seek: 'SEEK gameOf stepSeek seekDrive seekLines',
+  carry_light: 'CARRY kindle snuff stepCarry',
+  pilfer: 'PILFER temptOf markFor roomFor handSeen lift stain',
+  pilfer_run: 'RUN heroKnows aftermath cryThief runOf runDrive stepRuns chaseThief',
+  pilfer_goals: 'STEAL stealGoal nightThieves installPilfer',
+  sneak_life: 'installSneaks stepSneaks',
+  sneak_lines: 'SNEAK_SAY sneakLine sneakSays',
+  pilfer_talk: 'HUSH pilferChoices pilferChoose',
+  sneak_fx: 'feedSneakFx' });
+// <<< infiltration et vol
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -6143,7 +6160,7 @@ await test('Nuit et voleurs : vraie nuit (lune, torches, lanternes), témoins da
   let live = null, tries = []; for (let n = 0; n < 40 && live !== 'live'; n++) { s.tick += 10 - (s.tick % 10); live = B.stepBurglary(s, (...a) => al.push(a)); tries.push(live); if (live !== 'live') { s.day += 28; T.d = {}; T.k = -1; } }
   assert(live === 'live', 'près du héros, le voleur vient en personne : ' + tries.join(','));
   {
-    const a = T.a, th = getNpc(s, a.i), ro = I.roomById(a.rid).out; assert(s.ext[a.i].calm > s.tick && s.wd.rally[a.i].x === ro[0] && Math.max(Math.abs(th.gridX - ro[0]), Math.abs(th.gridY - ro[1])) <= 10, 'le voleur rôde près de la porte, sans chercher querelle au héros');
+    const a = T.a, th = getNpc(s, a.i), ro = I.roomById(a.rid).out; assert(s.ext[a.i].calm > s.tick && (await import(SRC + 'infiltrate.js')).creepOf(s, a.i).x === ro[0] && Math.max(Math.abs(th.gridX - ro[0]), Math.abs(th.gridY - ro[1])) <= 10, 'le voleur rôde près de la porte, sans chercher querelle au héros');
     setNpc(s, a.i, { gridX: ro[0], gridY: ro[1] }); s.ext[a.i].dx = [0, 0, 0, 0, 0, DI.xpFor(95), 0];
     for (let k = 0; k < 60 && T.a && T.a.st !== 'flee'; k++) { s.tick += 10 - (s.tick % 10); delete s.wd.al[I.roomById(a.rid).town]; B.stepBurglary(s, (...q) => al.push(q)); s.tick += 10; }
     assert(!T.a || T.a.st === 'flee', 'crochetée, vidée, il repart : ' + (T.a && T.a.st));
@@ -9348,6 +9365,77 @@ await test('Discrétion : de vrais assassins (qui, pourquoi, contrat payé), ét
   assert(q.combat && !q.combat.pre.sur.includes(h) && ev.some((e) => e.t === 'alarm' && e.kind === 'asn' && e.idx === mt), 'la sentinelle crie : le héros n\'est pas surpris');
   assert(/stepShadows\(s, clk\)/.test(await src('sim_core')) && /feedStealthFx\(app, ev\)/.test(await src('main')), 'branché dans le cœur et la mise en scène');
 });
+
+// une clairière sans relief ni mur, un héros au loin, des êtres posés à la main : ce que partagent les tests d'infiltration et de vol
+const glade = async (minute = 12 * 60, seed = 9) => {
+  const q = createWorldState(seed); M.collide.installCollide(q, M.grid.getCell); q.minute = minute; q.tick = 1000; q.day = 6; let o = null;
+  for (let y = -80; y < 200 && !o; y += 4) for (let x = -80; x < 200 && !o; x += 4) { let ok = true; for (let dx = -12; dx <= 12 && ok; dx++) for (let dy = -12; dy <= 12; dy++) if (q.blocked(x + dx, y + dy)) { ok = false; break; } if (ok) o = [x, y]; }
+  const g = () => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }), put = (dx, dy, n = {}, e = {}) => { const i = spawn(q, { gridX: o[0] + dx, gridY: o[1] + dy, faction: 1, bitFlags: FL.CIVIL, primaryDisc: 5, ageLife: 3, hp: 40, maxHp: 40, copper: 20, ...n }); q.ext[i] = { ...g(), town: 0, ...e }; return i; };
+  q.playerIdx = put(60, 60, { faction: 0, bitFlags: FL.PLAYER, hp: 80, maxHp: 80 }, { town: undefined }); q.rt = {}; q.react = {}; q.wd = null; return { q, o, put };
+};
+
+await test('Infiltration : on se baisse pour une raison et un temps, on passe par l\'ombre et les murs, un regard qui s\'attarde découvre, le chasseur rampe, le passant se cache', async () => {
+  const SN = await import(SRC + 'stance.js'), CV = await import(SRC + 'cover.js'), IN = await import(SRC + 'infiltrate.js'), DU = await import(SRC + 'stoop_life.js'), SL = await import(SRC + 'sneak_life.js'), PC = await import(SRC + 'perceive.js'), ST = await import(SRC + 'stealth.js');
+  let { q, o, put } = await glade(12 * 60); SL.installSneaks(q); const a = put(0, 0), m = put(2, 0, {}, { follow: 1 }), P = (i) => getNpc(q, i).posture % 3;
+  assert(SN.stoop(q, a, 1, 30, 'hunt') && P(a) === 1 && q.events.some((e) => e.t === 'stoop' && e.idx === a && e.p === 1 && e.why === 'hunt') && SN.slowOf(getNpc(q, a)) > 1.3, 'accroupi, il va moins vite');
+  assert(!SN.stoop(q, m, 1, 30, 'hunt') && P(m) === 0, 'la recrue suit son chef, pas ce module'); q.tick += 31; SN.stepStance(q); assert(P(a) === 0 && !SN.stoopWhy(q, a), 'sa raison passée, il se relève');
+  setNpc(q, a, { posture: 2 }); q.tick = 2000; SN.stepStance(q); assert(P(a) === 0, 'une posture relue sans raison s\'efface');
+  setNpc(q, q.playerIdx, { gridX: o[0] + 9, gridY: o[1] }); SN.stoop(q, a, 2, 50, 'play'); assert(ST.heroSees(q, a), 'qui joue ou chasse au grand jour reste visible du héros'); SN.rise(q, a); setNpc(q, q.playerIdx, { gridX: o[0] + 60 });
+  // la nuit : il arrive sans être vu, baissé dès qu'un œil porte ; en plein jour, à découvert devant un garde, il est vu ou renonce
+  const go = async (minute, bold, to) => { const G = await glade(minute), i = G.put(-9, 0), w = G.put(9, 1, { primaryDisc: 0 }), t = G.put(6, 0, { bitFlags: FL.CIVIL | FL.ASLEEP }); G.q.rt[w] = { face: 1, fx: G.o[0], fy: G.o[1], tx: G.o[0] + 9, ty: G.o[1] + 1, kind: 'idle', act: 'work', seen: 0 };
+    IN.send(G.q, i, G.o[0] + to, G.o[1], { r: 0, bold, time: 1500 }); let low = 0, st = ''; for (let k = 0; k < 1600; k++) { G.q.tick++; IN.stepCreeps(G.q); SN.stepStance(G.q); if (getNpc(G.q, i).posture % 3) low++; st = IN.creepOf(G.q, i) ? IN.creepOf(G.q, i).st : st; if (/there|seen|late/.test(st)) break; } return { st, low, G, i, by: (IN.creepOf(G.q, i) || {}).by, w, t }; };
+  const n = await go(1 * 60, 0, 5), d = await go(12 * 60, 1, 8);
+  assert(n.st === 'there' && n.low > 10, 'de nuit, il arrive, courbé à portée d\'œil : ' + [n.st, n.low]); assert(d.st === 'seen' && d.by === d.w, 'en plein jour devant un garde, il est vu par lui : ' + [d.st, d.by]);
+  assert(n.G.q.ext[n.i].go === 1 && IN.drop(n.G.q, n.i) && n.G.q.ext[n.i].go === undefined && getNpc(n.G.q, n.i).posture % 3 === 0, 'fini : debout, rendu à sa vie');
+  { const { q: z } = n.G; z.ext[n.i].go = 1; z.ext[n.i].sneak = 99999; SL.installSneaks(z); assert(z.ext[n.i].go === undefined, 'relu d\'une sauvegarde en pleine approche, il reprend sa routine'); }
+  // un mur entre lui et le garde vaut une cachette
+  { const G = await glade(12 * 60), i = G.put(0, 0), b = G.q.blocked, W = new Set(); for (let y = -3; y <= 3; y++) W.add((G.o[0] + 3) + ',' + (G.o[1] + y)); G.q.blocked = (x, y, s) => W.has(x + ',' + y) || b(x, y, s);
+    const h = CV.hideNear(G.q, i, G.o[0], G.o[1], [{ x: G.o[0] + 9, y: G.o[1] }], { r: 6, min: 3, near: 0 }); assert(h && h.x < G.o[0] + 3 && Math.abs(h.x - G.o[0]) <= 6, 'il se cache de l\'autre côté du mur : ' + JSON.stringify(h && [h.x - G.o[0], h.y - G.o[1]]));
+    // un loup loin de chez lui : il s'y jette, et ne détale que découvert
+    const wf = G.put(9, 0, { bitFlags: FL.BEAST | FL.HOSTILE }, { kind: 'wolf', town: undefined }); G.q.ext[i].home = [G.o[0] - 60, G.o[1]]; let r = null; for (let k = 0; k < 40 && !r; k++) { r = DU.duckFrom(G.q, i, getNpc(G.q, i), null, wf, getNpc(G.q, wf), 9); if (!r) { const j = G.put(0, 0); G.q.ext[j].home = [G.o[0] - 60, G.o[1]]; r = DU.duckFrom(G.q, j, getNpc(G.q, j), null, wf, getNpc(G.q, wf), 9); } }
+    assert(r && r.act === 'hide' && r.by === wf, 'le passant se cache du loup'); }
+  // le chasseur courbé approche une proie sans l'alerter ; de près, vu, il ne l'est plus
+  { const G = await glade(12 * 60); SL.installSneaks(G.q); const h = G.put(0, 0), deer = G.put(8, 0, { bitFlags: FL.BEAST, faction: 3 }, { kind: 'deer', town: undefined }); assert(DU.stalkPrey(G.q, h, deer, 8) === !PC.noticed(G.q, deer, h) && getNpc(G.q, h).posture % 3 > 0 && DU.stalkPrey.on(G.q, h), 'courbé, il approche'); }
+});
+
+await test('Vol à la tire : la misère et l\'âme y poussent, la loi en détourne ; dans le dos, sans témoin, la bourse passe ; senti ou vu, on crie, un garde court, rend le butin', async () => {
+  const PF = await import(SRC + 'pilfer.js'), RN = await import(SRC + 'pilfer_run.js'), SO = await import(SRC + 'soul.js'), HT = await import(SRC + 'hero_traits.js'), SL = await import(SRC + 'sneak_life.js'), ST = await import(SRC + 'stealth.js');
+  let { q, o, put } = await glade(12 * 60); SL.installSneaks(q); const pick = (re, no) => { for (let k = 0; k < 400; k++) { const i = put(20, -8, { copper: 2, hunger: 40 }); if (re.test(HT.traitsOf(q, i).temper.k) && !(no && no.test(HT.traitsOf(q, i).origin.k))) return i; setNpc(q, i, { bitFlags: 0 }); } return -1; };
+  const sly = pick(/^(sly|greedy)$/, /novice|pilgrim/), good = pick(/^(gentle|pious|loyal)$/, /orphan|deserter/), t0 = PF.temptOf(q, sly);
+  assert(t0 >= PF.PILFER.min && PF.temptOf(q, good) < PF.PILFER.min, 'le rusé sans le sou y songe, le bon cœur non : ' + [t0, PF.temptOf(q, good)]);
+  setNpc(q, good, { hunger: 200, copper: 0 }); assert(PF.temptOf(q, good) >= 30, 'le ventre vide, même lui y songe'); q.ext[sly].fl = 3; assert(PF.temptOf(q, sly) < t0 - 40, 'trois condamnations font réfléchir'); q.ext[sly].fl = 0;
+  // dans le dos d'un homme qui regarde ailleurs, sans témoin
+  const v = put(0, 0, { copper: 60 }), back = (i, j) => { setNpc(q, i, { gridX: o[0] - 1, gridY: o[1] }); q.rt[j] = { face: 1, fx: o[0] + 5, fy: o[1], tx: o[0], ty: o[1], act: 'work', kind: 'idle' }; }; back(sly, v);
+  const m = PF.markFor(q, sly); assert(m && m.j === v && m.what === 'purse', 'il choisit la bourse pleine'); q.minute = 23 * 60; setNpc(q, v, { bitFlags: getNpc(q, v).bitFlags | FL.ASLEEP });
+  let H = PF.handSeen(q, sly, v); assert(!H.felt && !H.seen.length, 'endormi, nul ne voit la main'); const s0 = SO.soulOf(q, sly), L = PF.lift(q, sly, v, 'purse');
+  assert(L.n >= 3 && getNpc(q, v).copper === 60 - L.n && getNpc(q, sly).copper === 2 + L.n, 'les pièces changent de poche, aucune ne se crée'); q.events.length = 0; RN.aftermath(q, sly, v, L, H, 0);
+  assert(q.events.some((e) => e.t === 'pilfer' && e.idx === sly && e.of === v && !e.felt) && !RN.runOf(q, sly) && SO.soulOf(q, sly) <= s0, 'ni cri ni poursuite ; son âme s\'en ressent');
+  setNpc(q, v, { bitFlags: getNpc(q, v).bitFlags & ~FL.ASLEEP }); q.tick += 1100 - (q.tick % 10); RN.stepRuns(q); assert(q.events.some((e) => e.t === 'pilfer_miss' && e.idx === v) && ST.isWary(q, v), 'plus tard, il s\'en aperçoit et se méfie');
+  // de face, en plein jour : senti ; il crie, le garde accourt, reprend le butin et l'amende tombe
+  q.minute = 12 * 60; const w = put(5, 3, { copper: 50 }), g = put(8, 3, { primaryDisc: 0, copper: 0 }); setNpc(q, sly, { gridX: o[0] + 4, gridY: o[1] + 3 }); q.rt[w] = { face: 1, fx: o[0] + 3, fy: o[1] + 3, tx: o[0] + 5, ty: o[1] + 3, act: 'work', kind: 'idle' }; q.rt[sly] = { act: '', tx: 0, ty: 0 }; q.rt[g] = { act: 'work', tx: 0, ty: 0 };
+  H = PF.handSeen(q, sly, w); assert(H.felt, 'de face, il sent la main'); const c0 = getNpc(q, w).copper, L2 = PF.lift(q, sly, w, 'purse'); q.events.length = 0; q.tick += 10 - (q.tick % 10); RN.aftermath(q, sly, w, L2, H, 0); const r = RN.runOf(q, sly);
+  assert(r && r.c === g && q.events.some((e) => e.t === 'pilfer_cry' && e.idx === w) && RN.runDrive(q, sly).act === 'play', 'au voleur ! il file, le garde court'); q.tick += 10; RN.stepRuns(q); assert(q.wd.rally[g] && q.wd.rally[g].x === getNpc(q, sly).gridX, 'le garde court là où il est');
+  setNpc(q, g, { gridX: getNpc(q, sly).gridX + 1, gridY: getNpc(q, sly).gridY }); q.tick += 10; RN.stepRuns(q); assert(getNpc(q, w).copper === c0 && !RN.runOf(q, sly) && q.events.some((e) => e.t === 'pilfer_end' && e.how === 'caught') && q.ext[sly].fl === 1, 'la main au collet : butin rendu, première condamnation');
+  // le héros : rarement, une petite part, et l'argent reste sur le voleur
+  setNpc(q, q.playerIdx, { gridX: o[0] + 1, gridY: o[1] - 6, copper: 100 }); const L3 = PF.lift(q, sly, q.playerIdx, 'purse'); assert(L3.n >= 5 && L3.n <= 12 && getNpc(q, q.playerIdx).copper === 100 - L3.n, 'au héros, 5 à 12 % : ' + L3.n);
+  setNpc(q, v, { gridX: o[0] + 50 }); setNpc(q, w, { gridX: o[0] + 50 }); setNpc(q, g, { gridX: o[0] + 50 }); setNpc(q, sly, { gridX: o[0], gridY: o[1] - 6 }); assert(!(PF.markFor(q, sly) || {}).key && (PF.markFor(q, sly) || {}).j !== q.playerIdx, 'pas deux fois de suite'); q.day += 4; assert(PF.markFor(q, sly) && PF.markFor(q, sly).j === q.playerIdx, 'quatre jours après, de nouveau');
+});
+
+await test('Cache-cache et lumière : les enfants d\'un bourg jouent à se cacher, le passant de nuit s\'éclaire d\'une flamme prêtée, qui se cache la souffle, une recrue éclaire le héros', async () => {
+  const SC = await import(SRC + 'sim_core.js'), HS = await import(SRC + 'hide_seek.js'), CL = await import(SRC + 'carry_light.js'), LT = await import(SRC + 'light.js'), SN = await import(SRC + 'stance.js'), EC = await import(SRC + 'economy.js'), STT = await import(SRC + 'settlement.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); const T = STT.SETTLEMENTS[0], H = s.playerIdx, hold = () => setNpc(s, H, { gridX: T.x, gridY: T.y, hunger: 20, thirst: 20 }); hold(); s.minute = 10 * 60;
+  const ev = []; let low = 0; for (let k = 0; k < 2000; k++) { SC.simTick(s); if (k % 10 === 0) hold(); for (const e of M.state.drainSimEvents(s)) if (e.t === 'seek' || (e.t === 'stoop' && e.why === 'play')) ev.push(e); }
+  const c = (k) => ev.filter((e) => e.k === k).length; low = ev.filter((e) => e.t === 'stoop' && e.p).length;
+  assert(c('count') >= 1 && c('go') >= 1 && low >= 2 && c('found') >= 1 && c('end') >= 1, 'une partie entière : ' + [c('count'), c('go'), low, c('found'), c('end')]); assert(ev.filter((e) => e.k === 'found').every((e) => (getNpc(s, e.idx).ageLife & 7) < 3), 'des enfants');
+  // la nuit, un passant qui a du chemin prend une torche au bûcher, et la rend
+  let { q, o, put } = await glade(23 * 60); q.day = 20; setNpc(q, q.playerIdx, { gridX: o[0], gridY: o[1] + 4 }); q.w = s.w; const i = put(0, 0, {}, { home: [o[0] + 11, o[1]] }); q.rt[i] = { kind: 'idle', act: 'sleep', tx: o[0] + 11, ty: o[1], hx: o[0] + 11, hy: o[1], seen: 1e9 }; q.tick = 1200;
+  q.rt[i].act = 'home'; CL.stepCarry(q); assert(LT.litOf(q, i) && (q.ext[i].inv.torch === 1 || q.ext[i].inv.lantern === 1), 'il s\'éclaire'); const near = put(1, 0, {}, {}); q.rt[near] = { ...q.rt[i] }; q.tick += 10; CL.stepCarry(q); assert(!LT.litOf(q, near), 'son voisin de route profite de sa flamme');
+  SN.stoop(q, i, 1, 50, 'fear'); q.tick += 10; CL.stepCarry(q); assert(!LT.litOf(q, i) && !(q.ext[i].inv.torch > 0) && !(q.ext[i].inv.lantern > 0), 'qui se cache la souffle ; elle retourne au logis');
+  // l'escouade
+  const m = put(1, 5, { faction: 0 }, { follow: 1, inv: { torch: 1 } }); setNpc(q, i, { gridX: o[0] + 60 }); setNpc(q, near, { gridX: o[0] + 60 }); q.events.length = 0; q.tick += 400; CL.stepCarry(q); assert(LT.litOf(q, m) && q.events.some((e) => e.t === 'mate_light' && e.on === 1), 'une recrue éclaire le héros');
+  setNpc(q, q.playerIdx, { posture: 1 }); q.tick += 10; CL.stepCarry(q); assert(!LT.litOf(q, m) && q.ext[m].inv.torch === 1 && q.events.some((e) => e.t === 'mate_light' && !e.on && e.why === 'hide'), 'il se baisse : elle souffle sa torche, qui reste à elle');
+});
+
 // <<< tests discrétion
 // >>> tests mine et corons
 await test('Mine et corons : maisonnettes de mineurs près des mines, métiers de la fosse, charbon, filon, boisage, éboulement, filières par charrettes', async () => {

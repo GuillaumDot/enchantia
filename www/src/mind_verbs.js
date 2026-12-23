@@ -52,12 +52,12 @@ const busy = (m, now, d) => { if (!m.t) { m.t = now + d; return true; } return n
 const beat = (m, now) => !m.t || (m.t - now) % 3 === 0; // près du héros, le geste se rejoue toutes les 3 minutes de jeu (3 s) tant que dure l'ouvrage
 
 // Un échange de coups entre le chasseur i et sa proie j. -> 1 proie abattue, -1 il rompt (ou tombe), 0 on continue.
-function duel(s, i, j, near) {
-  const c = capOf(s, i), p = preyOf(s, j), h = hash2D(i * 977 + j, s.tick, s.seed | 0) >>> 0, acc = 0.55 + Math.min(0.3, c.lvl * 0.02) + c.w.acc / 100 + (odds.know ? odds.know(s, i, p.k) : 0);
+function duel(s, i, j, near, sly = false) { // sly : elle ne l'a pas vu venir, son premier coup est le bon et elle ne détale pas
+  const c = capOf(s, i), p = preyOf(s, j), h = hash2D(i * 977 + j, s.tick, s.seed | 0) >>> 0, acc = 0.55 + Math.min(0.3, c.lvl * 0.02) + c.w.acc / 100 + (odds.know ? odds.know(s, i, p.k) : 0) + (sly ? 0.2 : 0);
   if (h % 100 < acc * 100 && strike(s, i, j, c.dmg)) return 1;
   if ((!p.flee || (h >>> 8) % 100 < 25) && (h >>> 16) % 100 < 60 && strike(s, j, i, p.dmg)) return -1;
   const me = getNpc(s, i, N); if (me.hp < me.maxHp * 0.3) return -1; // blessé : il rompt et rentre se soigner
-  if (p.flee && (h >>> 24) % 100 < (near ? 8 : 15)) return -2; // le cerf détale
+  if (p.flee && !sly && (h >>> 24) % 100 < (near ? 8 : 15)) return -2; // le cerf détale
   return 0;
 }
 
@@ -83,11 +83,12 @@ export function runStep(s, i, m, st, now) {
         const L = q ? preyFor(s, q, n.gridX, n.gridY, st.key) : runStep.prey ? runStep.prey(s, i, st) : []; // sans commanditaire : vendetta, expédition (scars.js)
         m.tg = L.find((j) => dares(s, i, j)); if (m.tg === undefined) return -1;
       }
-      const t = getNpc(s, m.tg, J), g = reach(s, i, m, t.gridX, t.gridY, capOf(s, i).w.range > 1 ? 4 : 1); if (g < 0) return g; if (g === 0) return 0;
+      const t = getNpc(s, m.tg, J), sly = near && !m.hot && runStep.stalk ? runStep.stalk(s, i, m.tg, cheb(n, t.gridX, t.gridY)) : false; getNpc(s, m.tg, J); // il approche courbé, sans bruit (stoop_life.js)
+      const g = reach(s, i, m, t.gridX, t.gridY, capOf(s, i).w.range > 1 ? 4 : 1); if (g < 0) return g; if (g === 0) return 0; m.hot = 1;
       for (let k = 0; k < (near ? 1 : 12); k++) { // près du héros : un échange par minute (on le voit) ; au loin, le combat se résout d'un coup
-        const r = duel(s, i, m.tg, near);
-        if (r === 1) { m.kill = m.tg; m.tg = undefined; if (q && (q.kind || 'fetch') === 'hunt') q.have = (q.have | 0) + 1; return 1; }
-        if (r === -1) return -1; if (r === -2) { m.tg = undefined; return 0; }
+        const r = duel(s, i, m.tg, near, sly);
+        if (r === 1) { m.kill = m.tg; m.tg = undefined; m.hot = 0; if (q && (q.kind || 'fetch') === 'hunt') q.have = (q.have | 0) + 1; return 1; }
+        if (r === -1) return -1; if (r === -2) { m.tg = undefined; m.hot = 0; return 0; }
         if (near) return 0;
       }
       return 0;

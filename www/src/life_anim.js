@@ -50,6 +50,7 @@ export function lifeMood(s, i, n, e, a) {
   }
   const r = reactOf(s, i), arrived = a && a.arrived;
   if (r && r.act === 'engage') { o.mood = 'engage'; o.pace = 0.5; o.clip = 'guard'; }
+  else if (r && r.act === 'hide') { o.mood = 'fear'; o.pace = 0.5; } // il court se cacher, puis ne bouge plus (sa posture : stance.js)
   else if ((r && r.act === 'shelter') || f & FL.FLEE) { o.mood = 'fear'; o.pace = 0.6; if (arrived) o.clip = 'flee_cower'; }
   else if (r && r.act === 'mourn') { o.mood = 'mourn'; o.pace = 0.9; if (arrived) o.clip = 'crouch'; }
   else if (r && r.act === 'tend') { o.mood = 'worry'; o.pace = 0.6; if (arrived) o.clip = r.v === undefined ? 'sit_ground' : 'kneel'; } // soigner un blessé, ou attendre qu'on ait fini (blood_seen.js)
