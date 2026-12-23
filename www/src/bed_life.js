@@ -5,28 +5,29 @@
 // habitant éveillé le refuse. Dormir, faire la sieste, s'allonger : la même règle que pour un lit bâti ou un banc (obj_use.js, ext.on).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
-import { roomAt } from './interiors.js';
+import { roomAt, roomSpots } from './interiors.js';
 import { sleepMinutes } from './camp.js';
 import { residents } from './owner.js';
 import { mine } from './locks.js';
 import { bunkFor } from './barracks.js';
 import { townFor, townPay } from './economy.js';
 import { useObj, seatOf, usersOf } from './obj_use.js';
-import { pickSpot } from './room_walk.js';
+import { pickSpot, roomStay } from './room_walk.js';
+import { emitSound } from './npc_sense.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const BED = Object.freeze({ rent: 10, napRent: 4 }); // une nuit, une sieste à l'auberge (cuivres)
 const INN = /^(tavern|tavern_port|inn)$/;
-const bedsOf = (rm) => rm.beds || (rm.beds = rm.items.filter((q) => q.use === 'bed'));
+const bedsOf = (rm) => rm.beds || (rm.beds = roomSpots.all(rm, 'bed')); // ceux de tous les niveaux, le rez-de-chaussée d'abord
 
-// Le lit de i dans la pièce rm : [x, y] ; [] : il est d'ici, mais tous les lits sont à d'autres (par terre) ; null : pas d'ici.
+// Le lit de i dans la pièce rm : [x, y] ou [x, y, niveau] ; [] : il est d'ici, mais tous les lits sont à d'autres (par terre) ; null : pas d'ici.
 export function ownBed(s, i, rm) {
   const b = bunkFor(s, i, rm); if (b) return b;
   if (rm.type === 'barracks' || rm.type === 'prison') return null;
   const L = residents(s, rm.id), k = L.indexOf(i), B = bedsOf(rm); if (k < 0 || !B.length) return null;
-  return B[k] ? [B[k].cx, B[k].cy] : [];
+  return B[k] || [];
 }
-pickSpot.own = ownBed;
+pickSpot.own = ownBed; emitSound.woke = roomStay.look; // réveillé à l'étage par un bruit, il descend voir
 pickSpot.busy = (s, x, y) => usersOf(s, seatOf.bed(x, y)).length > 0; // le héros allongé là (sa case reste celle d'à côté)
 
 export function bedMenu(s, r) {
@@ -37,7 +38,7 @@ export function bedMenu(s, r) {
 function witness(s, r, i) { // habitant éveillé dans la pièce, qui n'est pas des siens
   for (let j = 0; j < s.npcCount; j++) {
     const n = getNpc(s, j, N); if (j === i || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.ASLEEP | FL.DEAD | FL.BEAST) || !(n.bitFlags & FL.CIVIL) || (s.ext[j] || {}).follow) continue;
-    if (roomAt(n.gridX, n.gridY) === r) return true;
+    if (roomAt.on(r, n.gridX, n.gridY)) return true; // au même niveau
   }
   return false;
 }

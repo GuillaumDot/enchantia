@@ -5,8 +5,9 @@
 // remonte avec lui. Sert au début d'une partie (après « Commencer »), à la reprise, et au réveil d'un sommeil ou d'un évanouissement.
 import { playAction, playWakeUp } from './anim3d.js';
 import { ZOOM_TIERS } from './gfx_camera.js';
+import { shadowMerge } from './gfx_shadow.js';
 
-export const WAKEV = { d: 3.6, wait: 2.6, okMs: 38, okN: 5, blur: 9, pitch0: 0.44, zoom0: 2.1 }; // durée (s), attente max des images régulières, seuil (ms), nombre, flou (px), caméra de départ
+export const WAKEV = { ready: 5, d: 3.6, wait: 2.6, okMs: 38, okN: 5, blur: 9, pitch0: 0.44, zoom0: 2.1 }; // durée (s), attente max des images régulières, seuil (ms), nombre, flou (px), caméra de départ
 const W = { el: null, top: null, bot: null, veil: null, t: -1, wait: 0, ok: 0, app: null, pm: null, woke: false, then: null, soft: false };
 const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const lid = (top) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:-10%;width:120%;height:52%;background:#000;${top ? 'top:0;border-radius:0 0 50% 50%/0 0 26% 26%' : 'bottom:0;border-radius:50% 50% 0 0/26% 26% 0 0'};will-change:transform`; return d; };
@@ -21,9 +22,20 @@ function build() {
 export function lidsAt(k) { return k < 0.22 ? sm(k / 0.22) * 0.32 : k < 0.34 ? 0.32 - sm((k - 0.22) / 0.12) * 0.27 : 0.05 + sm((k - 0.34) / 0.6) * 0.95; }
 
 function warm(app) { // tout compiler pendant que les yeux sont fermés : pas de saccade à la première image
-  const c = app.ctx; if (!c || !c.renderer) return;
-  try { c.renderer.compile(c.scene, c.camera); } catch (e) { /* contexte perdu : il se refera */ }
+  const c = app.ctx; if (!c || !c.renderer || c.warmAt === (c.frame | 0)) return; c.warmAt = c.frame | 0; // déjà fait, aucune image dessinée depuis
+  try { c.renderer.compile(c.scene, c.camera); shadowMerge.warm(c.renderer, c.scene, c.camera); } catch (e) { /* contexte perdu : il se refera */ }
 }
+
+// Avant la toute première image (main.startGame) : tous les programmes demandés d'un coup, le navigateur les compile en parallèle et le
+// titre reste vivant ; sans cela la première image les compilait un par un, écran figé. Lumières et ciel doivent être posés : ils font
+// partie du programme (sinon tout est compilé deux fois). Au plus WAKEV.ready s : la partie part de toute façon.
+closeEyes.ready = async (app) => {
+  const c = app.ctx, gl = c && c.renderer && c.renderer.getContext(); if (!gl) return 0;
+  warm(app); const x = gl.getExtension('KHR_parallel_shader_compile'), t0 = performance.now(); if (!x) return 0;
+  const L = c.renderer.info.programs.map((p) => p.program);
+  while (performance.now() - t0 < WAKEV.ready * 1000 && L.some((p) => gl.isProgram(p) && !gl.getProgramParameter(p, x.COMPLETION_STATUS_KHR))) await new Promise((k) => setTimeout(k, 16));
+  return performance.now() - t0;
+};
 
 // Les yeux se ferment (noir tout de suite). opt.pm : le héros (il est couché jusqu'au réveil) ; opt.then : appelé, yeux ouverts ;
 // opt.soft : simple voile noir le temps que les images soient régulières (création du héros), sans sommeil ni battement.

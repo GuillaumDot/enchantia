@@ -52,6 +52,7 @@ export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {
     const raf = window.requestAnimationFrame.bind(window); window.__pf = []; window.__calls = [];
     window.requestAnimationFrame = (cb) => raf((t) => { const a = performance.now(); cb(t); window.__pf.push(performance.now() - a); const r = window.__app && window.__app.ctx && window.__app.ctx.renderer; if (r) window.__calls.push(r.info.render.calls); });
   }, { seed });
+  if (o.init) await page.addInitScript(o.init); // sonde posée avant le jeu (fluid.mjs : appels WebGL comptés)
   await serve(page, root);
   await page.goto(`${o.secure ? 'https' : 'http'}://g/index.html`); // secure : contexte sûr (AudioWorklet), service worker bloqué
   await page.waitForFunction(() => document.getElementById('create'), null, { timeout: wait });
@@ -62,6 +63,7 @@ export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {
   if (!o.wake) await page.evaluate(() => import('./src/wake_view.js').then((m) => { m.WAKEV.d = 0.05; m.WAKEV.wait = 0; })); // paupières (PR 106) : 1 à 3 images/s en swiftshader -> plus d'une minute d'écran noir ; wake: true pour les garder
   await page.evaluate(() => { document.getElementById('begin').click(); window.__unfreeze(); });
   await page.waitForFunction(() => window.__app && window.__app.running && !window.__app.creating && window.__app.ctx, null, { timeout: wait });
+  if (!o.scenes) await page.evaluate(() => { window.__app.sceneOff = true; }); // ni arrivée dans un lieu ni caméra contemplative (gfx_scene.js) pendant une capture ; scenes: true pour les garder (tools/pw/scenes.mjs)
   // Le héros ouvre les yeux (wake_view.js) : image par image sous swiftshader cela prend des minutes, la capture est noire et la caméra
   // du réveil écrase le zoom demandé. On laisse les paupières se fermer, puis on joue le réveil d'un trait (deux passes : voile, réveil).
   for (let k = 0; k < 2; k++) {

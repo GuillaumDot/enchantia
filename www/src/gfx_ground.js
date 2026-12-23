@@ -31,7 +31,7 @@ function logsPile(g) {
 function state(ctx) {
   if (ctx.gnd) return ctx.gnd;
   const glint = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }), MAX);
-  glint.count = 0; glint.frustumCulled = false; glint.renderOrder = 5; ctx.scene.add(glint);
+  glint.count = 0; glint.frustumCulled = false; glint.renderOrder = 5; glint.userData.below = 1; ctx.scene.add(glint);
   return (ctx.gnd = { objs: new Map(), seen: new Set(), hits: [], glint, t: 0, rev: -1, time: 0, live: false });
 }
 

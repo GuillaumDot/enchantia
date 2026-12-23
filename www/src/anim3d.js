@@ -7,6 +7,7 @@ import { deriveNpcLook } from './npc_look.js';
 import { buildHumanModel } from './gfx_human.js';
 import { rigBeastProc } from './beast_quad.js';
 import { bodyRadius } from './body_col.js';
+import { poseOf } from './anim_graph.js';
 import { createAnimState, setClip, evalPose, stepSpring, loadAnimClips, ANIM_HOOKS, hasClip } from './anim_blend.js';
 
 const G = {}, M = {}, packs = [];
@@ -183,7 +184,7 @@ function autoLocomotion(dt, mesh, u) { // marche en mouvement (u.spd : loco.js) 
   if (u.spd > 0.12 || u.it < (walking ? 0.15 : 0.35)) return;
   let want = u.tote || ((npc || u.seat) && (u.act || (u.look && u.look.idle))) || 'idle'; // u.tote : la charge portée à bras (gfx_tote.js) ; u.seat : le héros en selle (cart_fx.seatRiders)
   if (want !== 'idle' && !has(want)) want = 'idle';
-  if (u.anim === want) return;
+  if (u.anim === want && !((u.seat || u.offU === 2) && poseOf.lost(u.rig && u.rig.flow, want))) return; // assis ou couché sur un meuble, la tenue perdue (un geste l'a fait lever) se reprend
   if (u.anim === 'sleep_curled' && has('wake')) { playAction(mesh, 'wake'); u.actOn = 'wake'; u.it = 0; return; }
   if (want === u.look?.idle && !u.act && u.anim === 'idle' && u.it < 1.2 + ((u.entityId | 0) % 7) * 0.3) return; // idle de métier après une pause
   playAction(mesh, want); u.actOn = want; u.it = 0;

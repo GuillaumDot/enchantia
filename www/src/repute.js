@@ -9,7 +9,7 @@ import { getNpc, setNpc } from './state.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { addOpinion } from './npc_bonds.js';
-import { roomAt } from './interiors.js';
+import { roomAt, furnAt } from './interiors.js';
 import { inParty } from './relations.js';
 import { visOf, lightAt, seeRange } from './light.js';
 import { hiding, noticed } from './perceive.js';
@@ -80,6 +80,7 @@ export function witnesses(s, x, y, skip = -1, r = 0, by = -1) {
     if (Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) > (fight ? 12 : R)) continue;
     const rt = s.rt && s.rt[i], rm = roomAt(n.gridX, n.gridY), inside = (rt && rt.in) || (rm && rm.in);
     if (!fight && (room && room.in ? rm !== room : inside)) continue;
+    if (!fight && room && room.lv && furnAt.cut.line(n.gridX, n.gridY, x, y)) continue; // à l'étage, une cloison cache aussi
     if (!fight && hid && !noticed(s, i, cul)) continue; // il s'est glissé sans être vu
     out.push(i);
   }

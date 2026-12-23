@@ -39,7 +39,7 @@ export function updateBars(hud, v) {
   const s = v.s; if (!s || s.playerIdx < 0 || !hud.portraits) return;
   const B = mountBars(hud), fight = !!v.inCombat;
   const now = performance.now() / 1000; IDS[0] = s.playerIdx;
-  if (B.of !== s || now - B.at > LIST || now < B.at) { B.of = s; B.at = now; const L = mates(s); for (let k = 1; k < 4; k++) IDS[k] = L[k - 1] ?? -1; }
+  if (B.of !== s || now - B.at > LIST || now < B.at) { B.of = s; B.at = now; const L = mates.shown(s); for (let k = 1; k < 4; k++) IDS[k] = L[k - 1] ?? -1; }
   for (let k = 0; k < B.length; k++) {
     const b = B[k], i = IDS[k]; if (i < 0) continue;
     if (b.nd.hidden === !fight) { b.nd.hidden = fight; b.ft.hidden = !fight; }

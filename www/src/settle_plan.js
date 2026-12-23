@@ -4,6 +4,7 @@
 // et quartiers par fonction (marché, parvis du temple, place d'armes, artisans, auberges, beaux quartiers, bas-quartiers).
 // Sortie : même contrat que les bourgs organiques (t.lots, t.walls, t.gates, t.market) + t.sq (places) et lot.q (quartier).
 import { TC, hf, put, at, freeRect, fillRect, pave, plant } from './settle_grid.js';
+import { fitWall } from './settle_wall.js';
 
 export const PLAN = { // gabarits (t.plan = le tracé réel du bourg, varié par la graine) : W demi-largeur de l'enceinte, c pan coupé, lines = rues (écart au centre), rd = chemin de ronde
   city: { W: 20, c: 7, lines: [-14, -5, 5, 14], av: 5, rd: 18 },
@@ -131,7 +132,7 @@ function assign(t) { // chaque bâtiment de fonction dans son quartier, au plus 
 export function posterns(t) { // un sentier (port, mare, mine…) a percé l'enceinte : vraie poterne à la place du pan de mur
   const P = t.plan, seen = [];
   octo(P.W, P.c, 0.34, (x, y, an) => {
-    if (at(t.x + x, t.y + y) !== TC.GATE || t.gates.some((g) => Math.hypot(x - g.lx, y - g.ly) < 2.5) || seen.some((q) => Math.hypot(x - q[0], y - q[1]) < 3)) return;
+    if (at(t.x + x, t.y + y) !== TC.GATE || t.gates.some((g) => Math.hypot(x - g.lx, y - g.ly) < 2.5) || seen.some((q) => Math.hypot(x - q[0], y - q[1]) < 3) || !fitWall.leads({ rot: -an - Math.PI / 2 }, Math.round(t.x + x), Math.round(t.y + y))) return;
     seen.push([x, y]); t.walls = t.walls.filter((w) => w.k === 'tower' || w.k === 'gate' || Math.hypot(w.x - t.x - x, w.y - t.y - y) > (t.pal ? 1.2 : 1.7));
     t.walls.push({ x: t.x + x, y: t.y + y, rot: -an - Math.PI / 2, k: 'gate', a: an, post: 1 });
   });

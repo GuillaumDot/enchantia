@@ -53,7 +53,7 @@ export function npcSentence(s, i, key, tn, by = -1, less = 0) {
   }
   if (lvl === 1) { const f = Math.min(n.copper | 0, FINE[key] | 0); if (f) { setNpc(s, i, { copper: (n.copper | 0) - f }); townPay(s, tn, f); } }
   else { // geôle ; la corde : une nuit en cellule, puis l'aube
-    const r = cellNear(tn), at = r && (roomSpots(r, 'bed')[0] || r.in);
+    const r = cellNear(tn), at = r && roomSpots.jail(r, i);
     if (at) { setNpc(s, i, { gridX: at[0], gridY: at[1], bitFlags: (getNpc(s, i, N).bitFlags | FL.PRISON) & ~(FL.ASLEEP | FL.COMBAT) }); e.jl = s.day + LNPC.jail[lvl]; e.go = 1; if (s.rt) delete s.rt[i]; }
     else if (lvl >= 4) { hang(s, i, tn); }
     if (lvl >= 4 && at) e.rope = 1;

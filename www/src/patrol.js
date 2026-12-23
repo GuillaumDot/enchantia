@@ -83,7 +83,10 @@ export function guardStep(s, i, n, r, act) {
     if (near1(n, iv.x, iv.y) || r.stuck > BEAT.stuck) { if (!iv.at) iv.at = s.tick; const sw = ((s.tick - iv.at) / 20 | 0) & 3; r.face = 1; r.fx = n.gridX + [1, 0, -1, 0][sw] * 4; r.fy = n.gridY + [0, 1, 0, -1][sw] * 4; } // il tourne la tête, d'un côté puis de l'autre
     r.act = act; return true;
   }
-  if (act !== 'patrol' && !(act === 'watch' && (postOf(s, i) || {}).k === 'beat')) { r.bt = null; return false; }
+  const q = act === 'watch' || act === 'patrol' ? postOf(s, i) : null;
+  if (q && q.top && act === 'patrol') { if (r.post !== q || r.tx !== q.x || r.ty !== q.y) { r.post = q; aim(r, q); r.bt = null; } r.act = act; return true; } // sa ronde de jour se fait sur le rempart (npc_routine : au pied de l'escalier, il monte)
+  if (act === 'watch' && r.act === act && q && q.x !== undefined && q.k !== 'fire' && r.post !== q) r.act = ''; // seul dans son quart, il change de poste (ward_posts.postOf) : la routine le remet en route
+  if (act !== 'patrol' && !(q && q.k === 'beat')) { r.bt = null; return false; }
   if (e.qt === undefined && (!camp || Math.hypot(n.gridX - (placeById(e.town) || n).x, n.gridY - (placeById(e.town) || n).y) > 18)) return false; // le brigand en maraude garde sa route ; seul le guet fait la ronde des bourgs
   const B = beatOf(s, e.town); if (B.length < 2) return false;
   let b = r.bt;

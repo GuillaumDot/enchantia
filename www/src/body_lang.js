@@ -46,21 +46,45 @@ export function beatAt(text, from, to) {
   return b;
 }
 
-const NO = /^(non\b|jamais|hors de question|certainement pas|pas question|n'y compte pas)/i, YES = /^(oui\b|d'accord|bien sûr|volontiers|entendu|marché conclu|merci|avec plaisir)/i;
-const HA = /^(ha\b|ha ha|ah ah|hé hé|haha|héhé)/i;
-// Geste d'ouverture d'une réplique (ou null : le bavardage seul). tone : 'warm', '', 'cold', 'fear' (npc_bonds) ; h : hachage.
-export function speechGesture(text, tone, h) {
-  const t = String(text || '').trim(), k = (h >>> 0) % 6;
-  if (!t) return null;
-  if (NO.test(t)) return 'shake_head';
-  if (YES.test(t)) return 'nod';
-  if (tone === 'fear') return k < 3 ? 'shrug' : null; // il se fait petit
-  if (HA.test(t)) return tone === 'cold' ? null : 'laugh';
-  if (/\?\s*$/.test(t)) return k < 2 ? 'shrug' : k < 4 ? 'think' : null;
-  if (/!\s*$/.test(t)) return tone === 'cold' ? 'point' : k < 2 ? 'hands_hips' : null;
-  if (tone === 'cold') return k < 3 ? 'arms_crossed' : null;
-  if (t.length > 110) return k < 2 ? 'think' : k < 4 ? 'shrug' : null;
-  return k === 0 ? 'shrug' : null;
+// Le SENS d'une phrase, lu sans accents ni majuscules, du plus tranché au plus vague ; IN : en tête de phrase, même après un juron
+// (« Ma foi ! J'irai pas »). Chaque sens a ses gestes, le premier d'abord ; rien que des clips qui finissent (une tenue resterait collée).
+const IN = '(?:^|[.!…:] ?)', NUM = '(?:\\d+|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze|quinze|vingt|trente|cent)', re = (x) => new RegExp(x);
+const SENSE = [
+  [re(IN + "(non\\b(?! ?\\?)|jamais\\b|hors de question|certainement pas|pas question|n'y compte pas|j'irai pas|dans tes reves)|tu te trompes|je dis le contraire|c'est faux|pas d'accord|je refuse"), ['shake_head']],
+  [/\bmerci\b|je (te|vous) remercie|je (te|lui) dois (beaucoup|la vie)|que (les dieux|la flamme)|je prie|benis|la flamme (veille|est tout|m'a)/, ['hand_heart']],
+  [re(IN + "(oui\\b|d'accord|bien sur|volontiers|entendu\\b|marche conclu|avec plaisir)|bien vrai|tu l'as dit|pas tort|^(je sais|si tu le dis)"), ['nod', 'nod', 'nod_slow']],
+  [/entre nous|moins fort|pas si fort|un secret|en secret|voix basse|a personne\b|tu n'as rien entendu|\bchut\b/, ['whisper']],
+  [/\bpitie\b|prends garde|\battention\b|mefie-toi|mefiez-vous|sois prudent|doucement|tout doux|calme-toi|du calme|pas peur|ne crains rien|\bgare a\b|pas de mal/, ['calm_hands']],
+  [re(IN + '(halte|arrete|pas un pas)\\b'), ['raise_hand']],
+  [/dehors\b|hors d'ici|file d'ici|va-t'en|pousse-toi|decampe|ote-toi/, ['point']],
+  [/est morte?\b|sont morts|\bmorts? (de|cet|cette|au|a la)\b|\bdeuil|malheur|\bhelas|pleure|orphelin|enterre|disette|famine|hiver a pris|on manque|\bperdu/, ['eyes_down', 'eyes_down', 'hand_heart']],
+  [/nous saignent|maudit|je vais te (tuer|saigner|casser|crever|montrer)|tu (vas )?(le )?(payer|regretter)|voleur|menteur|canaille|ordure|crapule|vaurien|gredin|maison du vice/, ['fist_shake', 'beat_hand']],
+  [/\b(au|vers le|plein) (nord|sud)(-(est|ouest))?\b|\b(a|vers) l'(est|ouest)\b|par la\b(?! flamme)|la-bas|de ce cote|derriere (le|la|les|l')\b|pres (de|du|d')\b ?[a-z]|sur la route|tout droit|a (gauche|droite)\b|(prends|suis) (le|la) (chemin|route|sentier)|je (viens de|descends a|monte a)\b/, ['point_way']],
+  [re('\\b' + NUM + ' [a-z]{4,}|\\bcuivres?\\b|combien|le prix\\b|la paie\\b'), ['count_fingers']],
+  [/voyons\b|\bhmm|reflechi|je me demande|j'y pense/, ['chin_stroke']],
+  [/tu te souviens|si je me souviens/, ['chin_stroke', 'open_hand']],
+  [/sais pas|je ne sais|peut-etre|faut voir|on verra|qui sait|va savoir|tant pis|aucune idee|\bbah\b|personne[.,]|m'en parle pas/, ['shrug']],
+  [re(IN + '(le |bien le )?(bonjour|bonsoir|salut|ohe)|bienvenu|te voila|bonne (route|nuit|journee)|adieu|au revoir|a bientot|porte-toi bien'), ['wave', 'open_hand', 'nod_slow']],
+  [/quelle joie|quel bonheur|on y (rit|chante|danse|boit)|longue vie|\bvive\b|sante !|magnifique|formidable|merveill|la fete/, ['spread_hands', 'laugh', 'hand_heart']],
+  [/j'aime bien|heureusement|on est bien|me plait|un ami\b|mon ami|l'ami\b/, ['spread_hands', 'hand_heart', 'open_hand']]
+];
+const LIGHT = ['open_hand', 'beat_hand', 'open_hand', 'shrug', 'beat_hand'], fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/’/g, "'");
+const HA = /^(ha\b|ha ha|ah ah|he he|haha|hehe)/;
+function pickG(L, x, last) { for (let k = 0; k < L.length; k++) { const g = L[(x + k) % L.length]; if (g !== last) return g; } return LIGHT[x & 1] === last ? LIGHT[1 - (x & 1)] : LIGHT[x & 1]; } // jamais deux fois de suite le même
+// Geste d'ouverture d'une réplique (ou null : le bavardage seul). tone : 'warm', '', 'cold', 'fear' (npc_bonds) ; h : hachage (l'être et sa
+// phrase) ; last : le geste de sa phrase d'avant. Une phrase simple : une ponctuation légère de la main, une fois sur deux.
+export function speechGesture(text, tone, h, last) {
+  const raw = String(text || '').trim(); if (!raw) return null;
+  const t = fold(raw); let x = Math.imul((h >>> 0) ^ 0x9e3779b9, 2654435761) >>> 0; x = (x ^ (x >>> 15)) >>> 0;
+  const ask = /\?\s*$/.test(t), cry = /!\s*$/.test(t), y = x >>> 3;
+  if (tone === 'cold' && cry) return pickG(['point'], y, last);
+  if (tone === 'fear' && !re(IN + 'non\\b').test(t)) return x & 1 ? pickG(/pitie|pas de mal/.test(t) ? ['calm_hands'] : ['eyes_down', 'shrug'], y, last) : null; // il se fait petit
+  if (HA.test(t)) return tone === 'cold' ? null : pickG(['laugh'], y, last);
+  for (const [r, L] of SENSE) if (r.test(t)) return tone === 'cold' && /^(hand_heart|spread_hands|wave|laugh)$/.test(L[0]) ? (x & 1 ? pickG(['look_off'], y, last) : null) : pickG(L, L.length > 2 && x % 3 ? 0 : y, last);
+  if (tone === 'cold') return x & 1 ? pickG(['look_off', 'shrug'], y, last) : null;
+  if (ask) return x % 5 < 3 ? pickG(['shrug', 'open_hand'], y, last) : null;
+  if (cry) return x % 5 < 3 ? pickG(['beat_hand', 'spread_hands'], y, last) : null;
+  return x % 100 < (t.length > 110 ? 75 : 52) ? pickG(LIGHT, y, last) : null;
 }
 
 // Celui qui écoute, quand la réplique finit : hochement (> 0), tête qui se relève (< 0) ou rien. h : hachage.
@@ -68,7 +92,7 @@ export function listenBeat(text, h) {
   const t = String(text || '').trim(), k = (h >>> 0) % 4;
   if (!t) return 0;
   if (/\?\s*$/.test(t)) return -0.5; // une question : il relève la tête, il va répondre
-  if (NO.test(t)) return k < 2 ? -0.3 : 0;
+  if (SENSE[0][0].test(fold(t))) return k < 2 ? -0.3 : 0;
   return k < 3 ? 0.8 : 0;
 }
 
@@ -90,7 +114,7 @@ noticeOf.startle = (kind, d, dread, guard) => { const R = JUMP[kind] || 0; retur
 export const FOCUS = Object.freeze({ LINE: 2.4, TURN: 5.6, NEAR: 4, FIRST: 1.3, EVERY: 6, PEEK: 0.9, PITCH: 0.7 });
 
 // Gestes de tâche dont les yeux restent sur l'ouvrage (la tête du clip s'incline déjà : le regard reste droit devant).
-export const TASK_EYES = /^(forge_hammer|forge_strike|sharpen|tend_fire|hoe|harvest|sow|dig|sweep|knead|wash|stir|wipe_mug|write_desk|read|carry|sit_eat|pray|kneel|crouch|mend|chop|saw)$/;
+export const TASK_EYES = /^(forge_hammer|forge_strike|sharpen|tend_fire|hoe|harvest|sow|dig|sweep|knead|wash|stir|wipe_mug|write_desk|read|carry|sit_eat|pray|kneel|crouch|mend|chop|saw|chisel|lay_stone|build|gather|pitch_hay|muck_out|quench|pump_bellows|mine|pick_low|grind_mortar|hang_herbs|weigh_goods|count_coins|pour_grain|pour_ale|stack_logs|skin_hide|fletch|gut_fish|mend_net|haul_net|crank|curry_horse|check_wheel|tie_load|spin_wool|beat_rug|read_scroll|read_map|trace_rune|carry_heavy)$/;
 
 // Quelqu'un d'occupé et le héros tout près depuis hn s (< 0 : loin) : le regarde-t-il ? Il le remarque après son temps de réaction, le
 // regarde FIRST s, puis lève les yeux de temps en temps (sauf first : en pleine conversation, seul le premier coup d'œil). t : horloge de l'être.

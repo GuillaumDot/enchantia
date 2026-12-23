@@ -4,7 +4,7 @@
 // (échange de place), un villageois bousculé fait un pas de côté ; chemin A* pour le déplacement au tap.
 import { MATH_CAPS } from './data_world.js';
 import { roomBlock } from './doors.js';
-import { roomAt } from './interiors.js';
+import { roomAt } from './interiors.js'; import { gateShut } from './gate_frame.js';
 import { iceAt } from './climate.js';
 import { waterDepthAt, wadeLimit } from './elem_water.js';
 import { getCell } from './grid.js';
@@ -54,7 +54,7 @@ export function blockedAt(s, x, y, self) {
   if (!(self >= 0) || self >= s.npcCount) return solidAt(s, x, y);
   const b = self * ST, x0 = s.dv.getInt16(b + 4, true), y0 = s.dv.getInt16(b + 6, true);
   if (hit(s, x0, y0, x, y, self)) return true;
-  if (Math.abs(x - x0) === 1 && Math.abs(y - y0) === 1 && (hit(s, x0, y0, x0, y, self) || hit(s, x0, y0, x, y0, self))) return true;
+  if (Math.abs(x - x0) === 1 && Math.abs(y - y0) === 1 && (hit(s, x0, y0, x0, y, self) || hit(s, x0, y0, x, y0, self)) && !gateShut.slant(x0, y0, x, y)) return true;
   const C = s.wt && s.wt.cartAt, c = C && C.size ? C.get(x * 4096 + y) : null; if (c && self !== c.h && self !== c.drv) return true; // une charrette (ou une épave) : seuls son cheval et son roulier y sont chez eux (caravan.js)
   const o = occupantAt(s, x, y, self); if (o < 0) return false;
   return !(self === s.playerIdx && mateOf(s, o)); // le héros passe : la recrue prend sa place (swapAfterStep)
@@ -113,7 +113,7 @@ export function pathTo(s, x0, y0, gx, gy, R = 40, who = s.playerIdx) { // who : 
     if (h < bh) { bh = h; best = k; } if (!h) break;
     for (const [dx, dy] of D8) {
       const nx = x + dx, ny = y + dy; if (Math.abs(nx - x0) > R || Math.abs(ny - y0) > R) continue;
-      if (hit(s, x, y, nx, ny, me, 1, who) || (dx && dy && (hit(s, x, y, x + dx, y, me, 1, who) || hit(s, x, y, x, y + dy, me, 1, who)))) continue;
+      if (hit(s, x, y, nx, ny, me, 1, who) || (dx && dy && (hit(s, x, y, x + dx, y, me, 1, who) || hit(s, x, y, x, y + dy, me, 1, who)) && !gateShut.slant(x, y, nx, ny))) continue;
       const nk = key(nx, ny), c = gc + (dx && dy ? 1.414 : 1); if (g.has(nk) && g.get(nk) <= c) continue;
       g.set(nk, c); from.set(nk, k); push([c + hh(nx, ny), nx, ny]);
     }

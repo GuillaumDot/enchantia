@@ -3,7 +3,7 @@
 // la même taille que le rendu. Les bâtiments, les remparts et la table BUILT sont décidés ici et dessinés par gfx_town / gfx_build.
 //   thingAt(s, x, y, x0, y0)   { k modèle, x, y (cases), rot, sx, sy, sz, sort, town, room, id } ou null. (x0, y0) : d'où l'on vient, ou rien
 //                              (dans une pièce, on affronte le meuble, jamais le mur). sort : tree dead pal wall tower roof rock stone ruin prop built
-//   thingAt.block(x, y, type, rot, style, k)   le bâtiment d'une parcelle (gfx_town)   thingAt.WALL   modèle et étirement d'une pièce de rempart
+//   thingAt.block(x, y, type, rot, style, k)   le bâtiment d'une parcelle (gfx_town)   wallKey (rampart.js) : modèle et étirement d'une pièce de rempart
 import { getCell } from './grid.js';
 import { SETTLEMENTS, townCell, TC } from './settlement.js';
 import { SITES } from './settle_sites.js';
@@ -11,6 +11,8 @@ import { featAt, featCode, FEAT, FC } from './biome_feat.js';
 import { fenceAt } from './fence_line.js';
 import { footOf, footDiscs, cellShut } from './foot.js';
 import { gateShut, wallsOf } from './gate_frame.js';
+import { heart } from './settle_halls.js';
+import { wallKey } from './rampart.js';
 import { roomAt, furnAt, GATES } from './interiors.js';
 import { lotCells, modelFor } from './room_fit.js';
 import { objAt, objById } from './movables.js';
@@ -21,8 +23,7 @@ import { treePose, treeHash as hc } from './tree_pose.js';
 export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', castle_wall: 'castle_wall_z5', castle_gate: 'castle_gate_z5', well: 'prop_well', wood_pile: 'woodpile', signpost: 'signpost', door: 'prop_door_wood', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
   chair: 'int_chair_wood', rug: 'int_rug', candelabra: 'int_candelabra', bookshelf: 'int_bookshelf', cupboard: 'int_cupboard', alchemy_table: 'int_alchemy_table' }); // structure -> modèle (plus de cube)
 const WOODY = { stilt: 'wood', wood: 'wood', stone: 'stone' }; // architecture par région : bois des marais et des forêts, pierre des marches (room_fit.js)
-const WALL = Object.freeze({ wall: ['castle_wall_z5', 2.05], gate: ['castle_gate_z5', 1.15], tower: ['watchtower_z2', 1], pal: ['wall_wood', 1.03] }); // pal : palissade des villes de bois
-const RAMP = { castle_wall_z5: 'wall', castle_gate_z5: 'wall', watchtower_z2: 'tower', wall_wood: 'pal', palisade_burnt: 'pal', ruin_wall_01: 'ruin' };
+const RAMP = { castle_wall_z5: 'wall', castle_wall_walk: 'wall', watchtower_wood: 'tower', castle_gate_z5: 'wall', watchtower_z2: 'tower', wall_wood: 'pal', palisade_burnt: 'pal', ruin_wall_01: 'ruin' };
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0, kx = (k) => (k >>> 16) << 16 >> 16, ky = (k) => (k & 0xffff) << 16 >> 16;
 const thing = (k, x, y, rot, sx, sy, sz, sort, town = -1, room = 0, id = -1) => ({ k, x, y, rot, sx, sy, sz, sort, town, room, id });
 
@@ -68,16 +69,16 @@ function index() { // case -> bâtiment, case -> pièce de rempart ; fait au pre
   };
   for (const t of SETTLEMENTS) {
     const st = WOODY[t.style] || '';
-    for (const l of t.lots) { const type = modelFor.type(l); if (type !== 'cemetery') lot(t, l.x, l.y, type, l.rot, st); }
+    for (const l of t.lots) { const type = modelFor.type(l); if (type !== 'cemetery' && !l.part) lot(t, ...heart(l), type, l.rot, st); }
     for (const f of t.farms) if (f.house) lot(t, f.house.x, f.house.y, 'farm', f.house.rot, st);
     for (const w of t.works || []) lot(t, w.x, w.y, '', w.rot, st, w.k);
-    const W = wallsOf(t).map((w) => thing(WALL[w.k][0], w.x, w.y, w.rot, w.sx || WALL[w.k][1], 1, 1, RAMP[WALL[w.k][0]], t.id));
+    const W = wallsOf(t).map((w) => { const [k, sx] = wallKey(t, w); return thing(k, w.x, w.y, w.rot, w.sx || sx, 1, 1, RAMP[k], t.id); }); // pan dallé ou à escalier, tour de pierre ou de bois (rampart.js)
     for (const g of GATES) if (g.town === t.id) W.push(thing('castle_gate_z5', g.x, g.y, g.f.rot, g.f.sx, 1 + (g.f.sx - 1) * 0.45, 1.25, 'wall', t.id));
     const C = wallsOf.castle(t); for (const p of t.props) if (RAMP[p.k]) W.push(thing(p.k, p.x, p.y, p.rot, C && p.k === 'castle_gate_z5' ? C.sx : p.sx || 1, 1, 1, RAMP[p.k], t.id));
     walls(W);
   }
   for (const t of SITES) walls(t.props.filter((p) => RAMP[p.k]).map((p) => thing(p.k, p.x, p.y, p.rot, p.sx || 1, 1, 1, RAMP[p.k], t.id))); // enceinte d'un repaire
-  for (const t of SITES) for (const l of t.lots) if (l.key !== 'stilt_hut' || lotCells.room(l.x, l.y)) lot(t, l.x, l.y, 'cabin', l.rot, 'wood'); else IX.block.set(K(Math.round(l.x), Math.round(l.y)), thing(l.key, l.x, l.y, l.rot, l.sx, 1, l.sx, 'roof', t.id));
+  for (const t of SITES) for (const l of t.lots) if (l.key !== 'stilt_hut' || lotCells.room(l.x, l.y)) lot(t, ...heart(l), 'cabin', l.rot, 'wood'); else IX.block.set(K(Math.round(l.x), Math.round(l.y)), thing(l.key, l.x, l.y, l.rot, l.sx, 1, l.sx, 'roof', t.id));
   return IX;
 }
 function walls(W) { // chaque case touchée garde la pièce dont le pied est le plus près de son centre ; à égalité, la plus haute
@@ -91,6 +92,6 @@ function walls(W) { // chaque case touchée garde la pièce dont le pied est le 
     }
   }
 }
-thingAt.block = block; thingAt.WALL = WALL; thingAt.WOODY = WOODY;
+thingAt.block = block; thingAt.WOODY = WOODY;
 const isWall = (s, x, y) => { const c = getCell.sidx(getCell(s.grid, x, y)), st = c ? s.structures[c - 1] : null; return !!st && !st.broken && /^wall|^door/.test(st.kind); };
 thingAt.rot = (s, st, k) => (k.startsWith('wall') ? (isWall(s, st.x, st.y - 1) || isWall(s, st.x, st.y + 1) ? Math.PI / 2 : 0) : k === 'roof' ? 0 : ((st.uid * 1.7) % 4 | 0) * Math.PI / 2); // cap d'une construction : un mur suit ses voisins

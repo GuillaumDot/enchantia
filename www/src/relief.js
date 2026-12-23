@@ -30,7 +30,7 @@ function disc(x, y, r, r0, own = 0) { // own : motif hors les murs, qui garde so
 }
 for (const t of [...SETTLEMENTS].sort((a, b) => (b.r | 0) - (a.r | 0))) disc(t.x, t.y, t.r ? t.r + (t.flat ?? 7) : 6, t.r || 3);
 for (const t of SETTLEMENTS) for (const f of t.flats || []) disc(f[0], f[1], f[2], f[3], 1); // motifs à l'écart qui veulent un sol de niveau (settle_feat.js, settle_kits.js)
-for (const t of SITES) disc(t.x, t.y, t.r + 4, t.r);
+for (const t of SITES) disc(t.x, t.y, (t.wide || t.r) + 4, t.wide || t.r); // wide : une grande salle bâtie à côté (settle_halls.js)
 for (const l of LOCATIONS) disc(l.x, l.y, 6, 3);
 
 const N = { h: 0, l: 0, w: 0, e: 0 }; // sol naturel, niveau de l'eau si la case est en eau, eau naturelle (rivière, lac, mer), élévation ; objet réutilisé

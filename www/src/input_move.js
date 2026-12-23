@@ -119,7 +119,7 @@ function readVector(J) { // tactile > manette > clavier
 // Appelé à chaque frame par main. Pilote le joueur hors combat ; en combat le joystick s'efface (tour par tour au tap).
 export function stepMoveInput(app, dt) {
   const J = initMoveInput(app), s = app.state; if (!s) return;
-  const v = readVector(J), p = getNpc(s, s.playerIdx, N);
+  const v = readVector(J), p = getNpc(s, s.playerIdx, N); if (v.m > 0 || J.touch >= 0 || J.padAct) app.touchT = performance.now(); // pouce tenu, manette : il joue (s.idleIn ne court qu'une fois tout lâché)
   if (J.padAct) { J.padAct = false; doAct(app); }
   if (J.zone) J.zone.classList.toggle('off', !!s.combat);
   if ((J.scan -= dt) <= 0) { // perception 4 Hz : œil + bouton contextuel
@@ -154,13 +154,14 @@ export function stepMoveInput(app, dt) {
   if (!d) { app.move = null; J.walking = false; return; } // but atteint au plus près (maison, PNJ…)
   if (climbStick(app, d)) { J.walking = false; return; } // sur une paroi : le stick monte, redescend, franchit (ui_climb.js)
   if (!tap && J.dir && (J.dir.dx !== d.dx || J.dir.dy !== d.dy) && holdDir(v, rotA, J.dir)) d = J.dir; // hystérésis : pas de zigzag 8 directions
+  if (!tap && d.dx && d.dy) { const c = Math.cos(rotA), q = Math.sin(rotA); d = bumpDoor.aim(s, s.playerIdx, v.x * c + v.y * q, v.y * c - v.x * q) || d; } // de biais devant une porte : on la prend, on ne glisse pas devant
   const turned = !J.dir || J.dir.dx !== d.dx || J.dir.dy !== d.dy;
   if (!J.walking) { J.walking = true; J.acc = stepS; }
   J.acc += dt;
   // Pas suivant quand le mesh arrive à la case (vitesse constante, sans à-coup) ; demi-tour / virage : tout de suite s'il est proche.
   const lag = mesh ? stepMoveInput.lag(mesh, p) : 0;
   const lead = Math.max(0.35, (u.vmax * u.vmax) / 22 + 0.25), rev = J.dir && d.dx === -J.dir.dx && d.dy === -J.dir.dy;
-  if (mesh ? !(lag <= lead || rev || (turned && lag < 1) || J.acc >= stepS * 3) : J.acc < stepS) return;
+  if (mesh ? !(lag <= lead || rev || (turned && lag < 1) || J.acc >= stepS * (u.sitS && u.sitS.ph !== 'out' ? 1 : 3)) : J.acc < stepS) return;
   if (!mesh || J.acc >= stepS) J.acc = Math.min(J.acc - stepS, stepS); else J.acc = 0;
   const sw = stagger(s, s.playerIdx, p, d.dx, d.dy); // ivre : un pas sur trois part de travers
   let r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: sw[0], dy: sw[1] }), ok = r && r.t !== 'reject';
@@ -172,8 +173,9 @@ export function stepMoveInput(app, dt) {
   if (way === 'aside') { J.acc = stepS; return; } // l'autre s'écarte : on passe au pas suivant
   if (way === 'swap') { ok = true; r = { x: p.gridX + ex, y: p.gridY + ey }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); } // coincé : on échange
   if (!ok && !way && r && r.reason === 'blocked') { // un dormeur, un cavalier, quelqu'un qui ne bouge pas : au deuxième essai, on passe à côté si l'on tient de front
-    const hk = p.gridX * 4096 + p.gridY + (ex + 2) * 1e8 + (ey + 2) * 1e9, to = J.hk === hk ? makeWay.past(s, s.playerIdx, p.gridX + ex, p.gridY + ey) : null; J.hk = hk;
+    const hk = p.gridX * 4096 + p.gridY + (ex + 2) * 1e8 + (ey + 2) * 1e9, again = J.hk === hk, to = again ? makeWay.past(s, s.playerIdx, p.gridX + ex, p.gridY + ey) : null, q = again && !to ? makeWay.round(s, s.playerIdx, ex, ey) : null; J.hk = hk;
     if (to) { ok = true; r = { x: to[0], y: to[1] }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); J.acc = -stepS; } // deux cases : deux temps de marche
+    if (q) { const m = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: q[0], dy: q[1] }); if (m && m.t !== 'reject') { ok = true; r = m; J.path = null; } } // une charrette dans la rue, sous la porte : on la contourne
   }
   if (!ok && !tap && r && r.reason === 'blocked' && climbBump(app, p, d)) return; // poussée contre la paroi : bouton « Grimper », on enjambe ce qui arrive à la taille
   if (!ok) { if (tap) J.path = null; if (tap && (J.fail = (J.fail | 0) + 1) > 3) app.move = null; return; }
@@ -201,8 +203,9 @@ function tapDir(J, s, p, tap) {
 }
 
 // Retard du corps (m) sur la case où il doit être. Au repos il n'est pas toujours au centre : écarté d'un étal ou d'un puits (loco.js mv.cs),
-// au contact de l'objet qu'il pousse ou prend (gfx_contact.js, gfx_tote.js : hx, hz), rangé devant quelqu'un (mv.qx) : là, il est arrivé.
+// au contact de l'objet qu'il pousse ou prend (gfx_contact.js, gfx_tote.js : hx, hz), rangé devant quelqu'un (mv.qx), sur le dallage du rempart
+// (u.off : rampart_fx.js) : là, il est arrivé.
 stepMoveInput.lag = (mesh, p) => {
-  const u = mesh.userData, so = u.spot, mv = u.mv || {}, cs = mv.cs, tx = p.gridX * CELL, tz = p.gridY * CELL, x = mesh.position.x - (mv.qx || 0) - (mv.cx || 0), z = mesh.position.z - (mv.qz || 0) - (mv.cz || 0);
+  const u = mesh.userData, so = u.spot, mv = u.mv || {}, cs = mv.cs, off = u.off && !u.off.talk ? u.off : null, tx = p.gridX * CELL + (off ? off[0] : 0), tz = p.gridY * CELL + (off ? off[1] : 0), x = mesh.position.x - (mv.qx || 0) - (mv.cx || 0), z = mesh.position.z - (mv.qz || 0) - (mv.cz || 0);
   return Math.min(Math.hypot(x - tx, z - tz), so && so.hx !== undefined ? Math.hypot(x - so.hx, z - so.hz) : 9, cs && cs[2] === tx && cs[3] === tz ? Math.hypot(x - cs[0], z - cs[1]) : 9);
 };

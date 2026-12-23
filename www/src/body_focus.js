@@ -5,12 +5,14 @@
 //  - holdLook(m, tg) : tenir le regard de m sur tg = { m: mesh | x, z, h (hauteur au-dessus de ses pieds), sec, pri (0 ambiance, 1 geste,
 //    2 échange), face (se tourner du corps), open (rad : le corps tourné de côté, les yeux sur la cible), spk (s de parole), nod, nodAt } ; une cible plus forte n'est pas chassée ;
 //  - chatLook(L, A, B, text, h, tone) : A dit text à B (bavardage, rencontre) : B et le cercle regardent A, A parle avec le corps ;
+//    chatLook.say(A, text, tone, h) : le geste de sa phrase, avec les mains qui lui restent (hands_free.js), jamais deux fois le même ;
 //  - sceneLook(u, a, aware, d2, px, pz, dt) : par image et par PNJ proche (npc_life) : héros à portée, ouvrage ; circleLook(L) : le cercle ;
 //  - lookOf(u, m, dt, out) : par image (npc_life.npcPost) : la cible du regard, son code, le tangage voulu ; faceOf : se tourner du corps ;
 //  - feedFocusFx(app, ev) : approche et rencontre entre gens (npc_meet.js), par body_fx.feedBodyFx.
 import { BODY_DATA } from './body_data.js';
 import { getNpc } from './state.js';
 import { FOCUS, TASK_EYES, peekAt, taskGlance, pitchTo, listenBeat, speechGesture } from './body_lang.js';
+import { fitGesture, holdsOf } from './hands_free.js';
 
 const LOW = /^(sit_|sleep|lie_|kneel|crouch|beg|mourn|pray|rest|mend)/, N = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const seedOf = (u) => ((u.entityId | 0) * 0.6180339887) % 1, live = (f) => f && f.t < f.sec;
@@ -30,18 +32,28 @@ export function holdLook(m, tg) {
   return true;
 }
 
-export function chatLook(L, A, B, text, h, tone) {
+export function chatLook(L, A, B, text, h, tone, g0) { // g0 : le geste de cette phrase-là (prise de bec), sinon tiré du texte
   if (!A || !B || A === B) return;
   const op = chatLook.stand ? chatLook.stand(A, B, tone, h >>> 0) : 0; // la bonne distance, les corps ouverts en V (talk_body.js)
-  holdLook(A, { m: B, sec: FOCUS.TURN, pri: 2, face: true, spk: FOCUS.LINE, open: op });
-  holdLook(B, { m: A, sec: FOCUS.TURN, pri: 2, face: true, nod: listenBeat(text, h >>> 0), nodAt: FOCUS.LINE, open: -op }); // il écoute, réagit à la fin
-  const R = A.userData.rig, g = speechGesture(text, tone || '', h >>> 0);
-  if (g && R && R.flow && R.has(g) && !LOW.test(A.userData.act || '') && !(A.userData.spd > 0.3)) R.play(A, g); // debout : la main appuie ce qu'il dit
+  holdLook(A, { m: B, sec: FOCUS.TURN, pri: 2, face: upright(A), spk: FOCUS.LINE, open: op });
+  holdLook(B, { m: A, sec: FOCUS.TURN, pri: 2, face: upright(B), nod: listenBeat(text, h >>> 0), nodAt: FOCUS.LINE, open: -op }); // il écoute, réagit à la fin
+  const v = B.userData; A.userData.lsT = 0; v.lsT = FOCUS.LINE + 0.6; // il écoute avec le corps (hands_free.talkHold), le poids sur une jambe (idle_vary.js)
+  if (h & 2 && v.ivS && v.ivS.next > 0.4) v.ivS.next = 0.4; // une fois sur deux, il change de jambe en se mettant à écouter
+  chatLook.say(A, text, tone, h, g0); // la main appuie ce qu'il dit : debout, assis, à l'ouvrage, en marchant
   if (L && L.near) for (const it of L.near) { // le cercle tourne les yeux vers celui qui parle
     const m = it.mesh, u = m.userData; if (m === A || m === B || u.beast || !u.look || !m.visible) continue;
-    if (Math.hypot(m.position.x - A.position.x, m.position.z - A.position.z) < 3.6 && it.a && it.a.arrived && /^(social|eat)$/.test(it.a.act)) holdLook(m, { m: A, sec: FOCUS.LINE, pri: 1 });
+    if (Math.hypot(m.position.x - A.position.x, m.position.z - A.position.z) < 3.6 && inRing(it)) holdLook(m, { m: A, sec: FOCUS.LINE, pri: 1 });
   }
 }
+
+const NOLO = { nolo: true }, upright = (m) => !TASK_EYES.test(m.userData.act || ''); // penché sur l'ouvrage, la tête seule se tourne
+chatLook.say = (A, text, tone, h, g0) => { // le geste d'une phrase (g0 : imposé) ; rend le nom joué, ou null
+  const u = A && A.userData, R = u && u.rig, F = R && R.flow; if (!F || u.beast || u.fight || u.agS || u.duo) return null; // agS : une dispute mène déjà les mains (talk_more.js) ; duo : l'objet passe de main en main (duo_fx.js)
+  const a = F.act; if (a && !a.out && (a.then || a.lock || a.W || a.keep)) return null; // un passage (s'asseoir, se relever), un coup, un salut ne se coupent pas
+  const g = g0 || speechGesture(text, tone || '', h >>> 0, u.spG), f = g ? fitGesture(g, holdsOf.now(u), u.spd > 0.3, fitGesture.held(u)) : null;
+  if (!f || !R.has(f.g)) return null;
+  u.spG = g; R.play(A, f.g, undefined, f.nolo ? NOLO : undefined); return f.g;
+};
 
 export function sceneLook(u, a, aware, d2, px, pz, dt) {
   u.gaze = aware && d2 < 49 ? (u.gz0 || (u.gz0 = { x: 0, z: 0 })) : null; // le héros à 7 m (celui qui n'a rien à faire le regarde)
@@ -51,15 +63,17 @@ export function sceneLook(u, a, aware, d2, px, pz, dt) {
   if (aware && a && a.arrived && TASK_EYES.test(u.act || '')) u.wk = TASK; else if (u.wk === TASK) u.wk = null;
 }
 
+// Du cercle : à la veillée ou au repas, arrivé, ou assis sur son banc (gfx_use : u.seat).
+const inRing = (it) => !!(it.a && (it.a.arrived || it.mesh.userData.seat) && /^(social|eat)$/.test(it.a.act));
 // Après la boucle des PNJ proches : dans un cercle (veillée, repas, causette), chacun regarde un voisin, change de temps en temps,
 // et parfois personne (le feu, ses mains).
 export function circleLook(L) {
   const W = L.near, ck = (L.ck = (L.ck || 0) + L.dt);
   for (const it of W) {
-    const m = it.mesh, u = m.userData; if (u.beast || !u.look || !it.a || !it.a.arrived || !/^(social|eat)$/.test(it.a.act) || u.wk === TASK) continue;
+    const m = it.mesh, u = m.userData; if (u.beast || !u.look || !inRing(it) || u.wk === TASK) continue;
     const sd = seedOf(u), k = Math.floor((ck + sd * 17) / (4 + sd * 3)), h = Math.imul(k + 7, 2654435761) ^ (u.entityId | 0) * 40503;
     let n = 0, pick = null;
-    for (const jt of W) { const o = jt.mesh; if (o === m || o.userData.beast || !jt.a || !jt.a.arrived || !/^(social|eat)$/.test(jt.a.act) || Math.hypot(o.position.x - m.position.x, o.position.z - m.position.z) > 3.6) continue; n++; if ((h >>> 3) % n === 0) pick = o; }
+    for (const jt of W) { const o = jt.mesh; if (o === m || o.userData.beast || !inRing(jt) || Math.hypot(o.position.x - m.position.x, o.position.z - m.position.z) > 3.6) continue; n++; if ((h >>> 3) % n === 0) pick = o; }
     u.wk = (h >>> 1) % 4 === 0 ? null : pick; u.wkT = 0.2;
   }
 }
@@ -106,8 +120,9 @@ function meshOf(app, i) { return i >= 0 && i < app.state.npcCount ? app.ctx.enti
 // Approche (celui qui vient fixe celui qu'il va voir ; l'autre le remarque) et rencontre (ils se font face le temps de l'échange).
 export function feedFocusFx(app, ev) {
   for (const e of ev) {
-    if (e.t !== 'approach' && e.t !== 'meet') continue;
-    const A = meshOf(app, e.by), B = meshOf(app, e.to); if (!A || !B) continue;
+    if (e.t !== 'approach' && e.t !== 'meet' && e.t !== 'talk_halt') continue;
+    const A = meshOf(app, e.t === 'talk_halt' ? e.a : e.by), B = meshOf(app, e.t === 'talk_halt' ? e.b : e.to); if (!A || !B) continue;
+    if (e.t === 'talk_halt') { holdLook(A, { m: B, sec: e.n / 10, pri: 1, face: true }); if (!e.join) holdLook(B, { m: A, sec: e.n / 10, pri: 1, face: true }); continue; } // la halte à deux (npc_halt.js)
     if (e.t === 'approach') { holdLook(A, { m: B, sec: 14, pri: 1 }); holdLook(B, { m: A, sec: 2.5, pri: 0 }); continue; }
     holdLook(A, { m: B, sec: 9, pri: 2, face: true }); holdLook(B, { m: A, sec: 9, pri: 2, face: true });
     const L = app.ctx.npcLife; if (L) L.mt = { by: e.by, to: e.to, A, B };

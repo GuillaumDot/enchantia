@@ -6,6 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { layerOf } from './layer_fit.js';
 import { fitJob } from './layer_job.js';
 import { capRadii, capClear } from './cloth_caps.js';
+import { fuseBody } from './rig_fuse.js';
 
 const CACHE = new Map(), JOBS = new Map(); let WK = null, SEQ = 0; // JOBS : calculs complets en cours (layer_job.js en Worker), par numéro
 const BODY = /^Mesh_(ArmL|ArmR|LegL|LegR|Torso|Head)$/;
@@ -91,7 +92,7 @@ function worker() { // faux sans Worker de module (tests sous Node, vieux naviga
     WK.onmessage = (e) => { // le rangement complet remplace le rapide, sur tous ceux qui portent encore cette tenue
       const J = JOBS.get(e.data.id); JOBS.delete(e.data.id); if (!J || e.data.error) return;
       const geos = geosOf(J.who[0].list, e.data, J.C); geos.capR = J.C.R; CACHE.set(J.key, geos); fitRig.left = geos.left;
-      for (const w of J.who) if (w.body.userData.fitKey === J.key) put(w.list, geos);
+      for (const w of J.who) if (w.body.userData.fitKey === J.key) { put(w.list, geos); fuseBody(w.body); }
     };
     WK.onerror = () => { WK = false; JOBS.clear(); };
   } catch (e) { WK = false; }

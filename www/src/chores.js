@@ -11,17 +11,17 @@ import { stepWellsHour, feedWells } from './wells.js';
 import { quench, cook } from './water_home.js';
 import { installWaterGoals, herd } from './water_goals.js';
 import { installMarket, table, fedToday } from './market_trip.js';
-import { installDine } from './tavern_meal.js';
+import { installDine } from './tavern_meal.js'; import { installHalls, stepHalls } from './hall_life.js';
 import { innStay, innSleeps } from './inn_stay.js';
 
 // À appeler une fois (sim_core.installSim), après installMind et installUse : sans effet la deuxième fois.
 export function installChores(s) {
   stepBody.quench = quench; stepNeeds.cook = cook; stepNeeds.herd = herd; stepNeeds.table = table; stepEconomyDay.fed = fedToday;
-  installWaterGoals(s); installMarket(s); installDine(s);
+  installWaterGoals(s); installMarket(s); installDine(s); installHalls(s);
   stepCarter.inn = innStay;
   if (stepNpcRoutines.cart !== innSleeps) { innSleeps.prev = stepNpcRoutines.cart; stepNpcRoutines.cart = innSleeps; } // dormir au lit de l'auberge, sinon au bivouac (cart_camp)
   if (s.taps && !s.taps.includes(feedWells)) s.taps.push(feedWells); // un puits empoisonné (crise du jour) est condamné
   return s;
 }
-// Un pas du cœur : la nappe rend l'eau des puits à chaque heure pleine.
-export function stepChores(s, clk) { return clk && s.minute % 60 === 0 ? stepWellsHour(s) : 0; }
+// Un pas du cœur : chaque minute, les grandes salles se peuplent (hall_life.js) ; la nappe rend l'eau des puits à chaque heure pleine.
+export function stepChores(s, clk) { if (clk) stepHalls(s); return clk && s.minute % 60 === 0 ? stepWellsHour(s) : 0; }

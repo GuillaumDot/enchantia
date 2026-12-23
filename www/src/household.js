@@ -39,7 +39,7 @@ export function proposeTo(s, a, b) {
 }
 
 // Paroisse (temple) la plus proche de (x, y) : la pièce, ou null.
-export function parishOf(x, y) { let best = null, bd = 1e9; for (const r of ROOMS) { if (r.type !== 'temple') continue; const d = Math.hypot(r.x - x, r.y - y); if (d < bd) { bd = d; best = r; } } return best; }
+export function parishOf(x, y) { let best = null, bd = 1e9; for (const r of ROOMS) { if (r.type !== 'temple' && r.type !== 'chapel') continue; const d = Math.hypot(r.x - x, r.y - y); if (d < bd) { bd = d; best = r; } } return best; }
 
 // La noce peut-elle se dire maintenant à l'autel ? '' = oui, sinon la raison en clair.
 export function weddingBlock(s, a) {

@@ -6,7 +6,7 @@
 // bourse change de main, le loup meurt). Budget : une tranche de npcCount / 30 réflexions par minute, et les plans en cours.
 // État transitoire s.mind[idx] (jamais sauvegardé : après un chargement, chacun refait son choix) ; seul le carnet s.w.af reste.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js';
+import { getNpc } from './state.js'; import { realX } from './fold.js';
 import { npcRole } from './npc_look.js';
 import { scheduleAct, stepNpcRoutines } from './npc_routine.js';
 import { reactOf } from './npc_react.js';
@@ -110,12 +110,23 @@ export function stepMind(s, clk) {
 export function driveNpc(s, i, n, r, act) {
   const m = s.mind && s.mind[i]; if (!m) return null;
   const e = s.ext[i] || {}, h = e.home || [r.hx, r.hy];
-  if (act === 'drink' && !URGENT[m.k]) return null; // son soir à la taverne (habits.js) : ce qui n'est pas pressé attendra demain
-  if (act === 'sleep' || act === 'wake') return URGENT[m.k] || Math.hypot(n.gridX - h[0], n.gridY - h[1]) < 30 ? null : { act: 'rest', tx: n.gridX, ty: n.gridY }; // loin de chez lui : il veille sur place
+  if ((act === 'drink' || (act === 'serve' && r.cer)) && !URGENT[m.k]) return null; // l'office, l'audience (hall_life.js), son soir à la taverne (habits.js) : ce qui n'est pas pressé attendra demain
+  if (act === 'sleep' || act === 'wake') return URGENT[m.k] || Math.hypot(realX(n.gridX) - h[0], n.gridY - h[1]) < 30 ? null : { act: 'rest', tx: n.gridX, ty: n.gridY }; // loin de chez lui : il veille sur place
+  const D = m.t && (m.tx === undefined || Math.max(Math.abs(n.gridX - m.tx), Math.abs(n.gridY - m.ty)) <= (m.tr | 0)) ? driveNpc.at(s, m, n) : null; if (D) return D; // à pied d'œuvre : il reste sur sa case, tourné vers l'autre ou la chose, au lieu de le pousser
   if (m.tx === undefined) return { act: 'work', tx: n.gridX, ty: n.gridY };
-  if (!m.wp || m.wk !== m.tx * 4096 + m.ty || (n.gridX === m.wp[0] && n.gridY === m.wp[1])) { m.wp = waypoint(s, n, m.tx, m.ty); m.wk = m.tx * 4096 + m.ty; }
+  const w = m.wp, by = w ? Math.max(Math.abs(n.gridX - w[0]), Math.abs(n.gridY - w[1])) : 9; // une étape est passée dès qu'il la touche : quelqu'un peut s'y tenir (npc_path.settle)
+  if (!w || m.wk !== m.tx * 4096 + m.ty || by === 0 || (by === 1 && Math.max(Math.abs(m.tx - w[0]), Math.abs(m.ty - w[1])) > 2)) { m.wp = waypoint(s, n, m.tx, m.ty); m.wk = m.tx * 4096 + m.ty; }
   return { act: 'work', tx: m.wp[0], ty: m.wp[1], fx: m.c ? m.c[0] : undefined, fy: m.c ? m.c[1] : undefined };
 }
+
+// L'étape en cours sur place : with (l'habitant à qui il a affaire, -1 sinon) et verb (ce qu'il fait), pour que son corps joue un client,
+// un bûcheron, un fidèle, et non son métier (gesture.richClip, duo_near.js).
+const FACES = /^(buy|sell|order|heal|learn|alms|nurse|beg|shop|turn|ask)$/;
+driveNpc.at = (s, m, n) => {
+  const st = m.S && m.S[m.si]; if (!st) return null;
+  const j = !FACES.test(st.k) ? -1 : st.k === 'turn' ? (m.q ? m.q.idx : -1) : st.k === 'ask' ? st.to : m.tg ?? -1, o = j >= 0 ? getNpc(s, j, G) : null, c = o ? [o.gridX, o.gridY] : m.c;
+  return { act: 'work', tx: n.gridX, ty: n.gridY, fx: c ? c[0] : undefined, fy: c ? c[1] : undefined, with: j, verb: st.o || st.k };
+};
 
 // Ce que l'habitant dirait de ce qu'il fait (1re personne), ou '' s'il suit simplement sa journée.
 export function mindLine(s, i) {

@@ -1,6 +1,6 @@
 # Points LINK entre modules
 
-Généré par `node tools/links.mjs --open --write` le 2026-12-16 sur : main, PR 115, PR 116, PR 120, PR 121, PR 124.
+Généré par `node tools/links.mjs --open --write` le 2026-12-23 sur : main, PR 142, PR 185, PR 186, PR 187, PR 188, PR 189, PR 190, PR 191, PR 192, PR 193.
 Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans dépendre de sa présence (il marche seul sur main).
 
 ## Convention
@@ -10,24 +10,35 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 - Les noms dans WANT font foi : le fil fournisseur exporte ces noms-là, ou la fusion d'harmonisation accorde l'un à l'autre. À l'harmonisation, les imports dynamiques peuvent devenir statiques.
 - Une ligne « ✗ fonction absente » = les deux fils n'ont pas le même nom : à accorder avant ou pendant la fusion (sinon `ask` rend `null` en silence).
 
-## Demandes (59)
+## Demandes (67)
 
 | demandeur | forme | module voisin | fonction | état | vu dans |
 |---|---|---|---|---|---|
 | anim_links | registre | knack.js | rankOf | ✓ sur main | main |
 | anim_links | registre | knack.js | famOf | ✓ sur main | main |
+| blood_who | crochet (branché) | ?.js | justOf.hook ← ? | ✗ module introuvable | main |
 | carry_links | registre | arms.js | armOf | ✓ sur main | main |
 | cart_road | LINK (à brancher) | relief.js | slopeAt.rise | ✓ sur main | main |
 | cart_road | LINK (à brancher) | heft.js | strain | ✓ sur main | main |
 | cart_road | LINK (à brancher) | heft.js | forceOf | ✓ sur main | main |
 | cart_road | LINK (à brancher) | heft.js | massOf | ✓ sur main | main |
+| cart_road | LINK (à brancher) | heft.js | loadedKg | ✓ sur main | main |
 | cart_road | LINK (à brancher) | heft.js | effort | ✓ sur main | main |
 | cart_road | LINK (à brancher) | owner.js | ownerOf | ✓ sur main | main |
 | cart_road | LINK (à brancher) | owner.js | keepersOf | ✓ sur main | main |
+| fealty_links | registre | npc_tame.js | petOwner | ✓ sur main | main |
+| fealty_links | registre | npc_tame.js | freePet | ✓ sur main | main |
+| fealty_links | registre | band_rank.js | rankOf | ✓ sur main | main |
+| fealty_links | registre | band_rank.js | bandOf | ✓ sur main | main |
+| fealty_links | registre | boss.js | handOf | ✓ sur main | main |
+| fealty_links | registre | mettle.js | mettleOf | ✓ sur main | main |
+| home_links | registre | npc_patience.js | patienceOf | ✓ sur main | main |
+| home_links | registre | npc_patience.js | patienceLeft | ✓ sur main | main |
 | judge_links | registre | wound_seen.js | seenOn | ✓ sur main | main |
 | judge_links | registre | wounds.js | bloodScent | ✓ sur main | main |
 | judge_links | registre | heft.js | forceOf | ✓ sur main | main |
 | judge_links | registre | causes.js | causeOf | ✓ sur main | main |
+| relations | crochet (branché) | ?.js | joins.hook ← ? | ✗ module introuvable | main |
 | talk_links | registre | causes.js | causeOf | ✓ sur main | main |
 | talk_links | registre | causes.js | causesOf | ✓ sur main | main |
 | talk_links | registre | causes.js | townPlight | ✓ sur main | main |
@@ -70,16 +81,15 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 | wr_links | registre | ruin_past.js | ruinsNear | ✓ sur main | main |
 | wr_links | registre | ruin_past.js | pastLine | ✓ sur main | main |
 | wr_links | registre | interact_npc.js | nameOf | ✓ sur main | main |
-| cart_road | LINK (à brancher) | heft.js | loadedKg | ✓ sur main | PR 120 |
-| home_links | registre | npc_patience.js | patienceOf | ✓ sur main | PR 121 |
-| home_links | registre | npc_patience.js | patienceLeft | ✓ sur main | PR 121 |
 
-## Notes « à brancher » dans le code (7)
+## Notes « à brancher » dans le code (9)
 
+- assassins.js:75 (main) : crochet à brancher à la fusion du fil « mémoire du monde » : (s) => [[client, cible, raison], …]
 - body.js:220 (main) : à brancher sur l'horloge, comme stepNeeds.clock
 - cart_jobs.js:9 (main) : endormi : on peut jauger, pousser, fouiller (vol, si quelqu'un le voit). À qui est la cargaison : owner.js quand il est là (LINK.owner).
-- cart_jobs.js:108 (main) : la cargaison est-elle à quelqu'un, et qui s'en soucie ici ? (owner.js quand il est là)
+- cart_jobs.js:110 (main) : la cargaison est-elle à quelqu'un, et qui s'en soucie ici ? (owner.js quand il est là)
 - cart_road.js:8 (main) : LINK : les modules des fils voisins, posés d'une ligne à la fusion (relief.js : pente réelle ; heft.js : poids et force ;
 - carter.js:9 (main) : charrette enlisée (heave) : seules lectures du poids et de la force, relayées par heft.js quand il est là (cart_road.LINK.heft).
 - dress_fx.js:42 (main) : crochet posé par gfx_carry à la fusion (carryLook), appelé avant le rhabillage du modèle riggé
-- cart_jobs.js:110 (PR 120) : la cargaison est-elle à quelqu'un, et qui s'en soucie ici ? (owner.js quand il est là)
+- memo.js:125 (main) : Torts graves entre habitants, pour qui voudrait commander un assassin (LINK fil « discrétion et assassins », PR 133 : à la fusion,
+- npc_spat.js:52 (main) : LINK fil « patrons et route » (PR 153, à la fusion) : qui fait route ensemble (s.wt.road, s.wt.rp), le commis et son patron (s.w.jb)

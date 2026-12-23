@@ -39,7 +39,7 @@ export default async function ({ imp, seed, grid, town, land, cell }) {
     const S = new Set(), q = []; for (const k of N) { S.add(k); q.push(Math.floor(k / 8192) - 4096, (k % 8192) - 4096); } // à pied depuis la rue : seuils, cours, repères
     while (q.length) { const y = q.pop(), x = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = K(nx, ny); if (S.has(k) || Math.abs(nx - t.x) > t.r + 36 || Math.abs(ny - t.y) > t.r + 36 || !walk(nx, ny)) continue; S.add(k); q.push(nx, ny); } }
     const near = (x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (S.has(K(Math.round(x) + dx, Math.round(y) + dy))) return true; return false; };
-    for (const r of I.ROOMS) if (r.town === t.id) { if (!r.out || !S.has(K(r.out[0], r.out[1]))) shut++; if (r.out) hs = Math.imul(hs ^ (r.out[0] * 8192 + r.out[1]), 0x9e3779b1) >>> 0; }
+    for (const r of I.ROOMS) if (r.town === t.id && !r.part) { if (!r.out || !S.has(K(r.out[0], r.out[1]))) shut++; if (r.out) hs = Math.imul(hs ^ (r.out[0] * 8192 + r.out[1]), 0x9e3779b1) >>> 0; }
     for (const l of t.lots) if (l.yard && !near(l.yard.x, l.yard.y, 1)) shutY++;
     for (const [f, s] of Object.entries(t.spots || {})) if (s && !near(s.x, s.y, /pond|harbor|stilts|mine/.test(f) ? 6 : 3)) shutY++;
     for (const f of t.farms) if (f.house) { fh++; const r = I.ROOMS.find((q) => q.x === f.house.x && q.y === f.house.y), c = r && r.out ? at(r.out[0], r.out[1]) : 0; if (c === TC.YARD || c >= TC.ROAD) fy++; }

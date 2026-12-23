@@ -30,7 +30,7 @@ export function mechOf(s, what, id, who = s.playerIdx) {
   const lvl = what === 'winch' ? (big ? GATE_LOCK[t.kind] : 0) : what === 'gate' ? gateLock(s, g, who) : what === 'chest' ? chestLock(s, r, who) : doorLock(s, r, false, who);
   if (!lvl) return null;
   const royal = what === 'chest' && chestLock.royal(s, r), hard = lvl > TUNE.simple;
-  const k = what === 'winch' ? 'heavy' : !hard ? 'pins' : what === 'gate' ? 'heavy' : what === 'door' ? 'levers' : r.type === 'temple' ? 'seal' : 'strong';
+  const k = what === 'winch' ? 'heavy' : !hard ? 'pins' : what === 'gate' ? 'heavy' : what === 'door' ? 'levers' : /^(temple|chapel)$/.test(r.type) ? 'seal' : 'strong';
   const n = k === 'pins' ? lvl + 1 : k === 'levers' ? Math.min(6, lvl) : k === 'strong' ? (royal ? 4 : 3) : k === 'seal' ? (lvl >= 5 ? 8 : 6) : lvl >= 5 ? 4 : 3;
   const fr = what === 'winch' ? 'Treuil de la herse' : royal ? 'Coffre à secret du roi' : k === 'seal' ? 'Sceau du temple' : what === 'gate' && k === 'heavy' ? 'Serrure de la poterne' : MECH[k].fr;
   return { k, what, id, lvl, n, royal, fr, x, y, town };

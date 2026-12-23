@@ -69,11 +69,12 @@ function strike(s, cb, r, t, k) { // coup gratuit de r sur t ; false si t est ho
 const up = (s, i) => (getNpc(s, i, O).bitFlags & FL.ALIVE) !== 0;
 
 // idx va quitter sa case pour (nx, ny) : il tourne la tête, et chaque ennemi qu'il laisse derrière lui peut frapper. false s'il tombe.
-export function leave(s, cb, idx, nx, ny) {
+// by : celui qui l'a poussé (il n'a pas de coup gratuit ; le poussé recule sans tourner la tête, mais les autres en profitent).
+export function leave(s, cb, idx, nx, ny, by = -1) {
   const R = rx(cb), me = getNpc(s, idx, A), x0 = me.gridX, y0 = me.gridY;
-  if (nx !== x0 || ny !== y0) R.face[idx] = dirOf(nx - x0, ny - y0);
+  if (by < 0 && (nx !== x0 || ny !== y0)) R.face[idx] = dirOf(nx - x0, ny - y0);
   for (let k = 0; k < cb.n; k++) {
-    const r = cb.slots[k]; if (r === idx || R.used[r]) continue;
+    const r = cb.slots[k]; if (r === idx || r === by || R.used[r]) continue;
     const n = getNpc(s, r, B);
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.FLEE || cheb(n, x0, y0) !== 1 || cheb(n, nx, ny) <= 1) continue;
     if (!foes(s, r, idx) || staggered(s, r) || guarding(s, r) || armOf(s, r, n).ammo) continue;

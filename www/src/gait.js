@@ -4,7 +4,7 @@
 // (un ressort peu amorti, lu par loco.js). Les vieux et les blessés traînent ; chacun garde sa cadence propre. Lu par loco.js
 // (élan, cap, buste) et human_pose.js (appui lourd à chaque pas, roulis des épaules).
 
-export const GAIT = Object.freeze({ acc: 6.2, dec: 10, turn: 2.2, body: 11, kg: 72, lean: 0.022, sway: 0.016, dip: 0.018, hero: 1.55 });
+export const GAIT = Object.freeze({ acc: 6.2, dec: 10, wacc: 2.7, wdec: 3.5, turn: 2.2, body: 11, kg: 72, lean: 0.022, sway: 0.016, dip: 0.018, hero: 1.55 });
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
 
 // kg : corps seul ; load : ce qu'il porte (kg, armure comprise) ; armor : 0-3 (cuir, mailles, plates) ; old, hurt : 0/1 ;
@@ -15,6 +15,7 @@ export function gaitOf(kg, load, armor, old, hurt, seed, hero, out = {}) {
   out.m = m;
   out.acc = (GAIT.acc * age * quick) / (Math.pow(m, 0.85) * drag);
   out.dec = GAIT.dec / Math.pow(m, 0.55);
+  out.wa = hero ? 0 : clamp(1.9, 3, (GAIT.wacc * age) / (Math.sqrt(m) * drag)); out.wd = clamp(2.6, 4, GAIT.wdec / Math.pow(m, 0.4)); // au pas, sans hâte : l'élan et le frein d'un passant (body_turn.js) ; 0 : le héros n'en a pas
   out.turn = (GAIT.turn * age * quick) / (Math.pow(m, 0.6) * drag);
   out.body = (GAIT.body * (hero ? 1.25 : 1)) / Math.pow(m, 0.35);
   out.lean = GAIT.lean * (0.8 + m * 0.2);

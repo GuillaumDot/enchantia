@@ -163,7 +163,7 @@ export function tryPush(s, who, o, dx, dy) {
 // Pousse pour de bon : l'objet avance d'une case, chacun y laisse de la fatigue et y gagne de la force (heft.strain).
 export function pushObj(s, who, o, dx, dy) {
   const list = typeof who === 'number' ? [who] : who; let r = tryPush(s, list, o, dx, dy);
-  if (r.why === 'being') { const b = occupantAt(s, r.x, r.y, list[0]); if (canYield(s, b, list[0]) && sideStep(s, b, list[0])) r = tryPush(s, list, o, dx, dy); } // « Attention ! » : qui se tient derrière la caisse s'écarte (crowd.js)
+  if (r.why === 'being') { const b = occupantAt(s, r.x, r.y, list[0]); if (canYield(s, b, list[0], true) && sideStep(s, b, list[0])) r = tryPush(s, list, o, dx, dy); } // « Attention ! » : qui se tient derrière la caisse s'écarte (crowd.js)
   if (!r.ok) return r;
   shift(s, o, r.x, r.y, list[0]); for (const i of list) strain(s, i, r.ratio);
   return r;

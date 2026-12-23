@@ -1,4 +1,4 @@
-// scripts/decor/walls.mjs — Fortifications et pièces bâties : courtine de pierre, porterie, tour de guet, palissade, mur et toit du
+// scripts/decor/walls.mjs — Fortifications et pièces bâties : courtine de pierre à escalier, porterie, palissade, mur et toit du
 // bâtisseur, herse, battant de porte, tablier de pont, clôture, chevaux de frise, bannière, trône. Chaque pièce REMPLIT ce que la
 // simulation ferme (une case de rempart = 2 m : mur, parapet, chemin de ronde, escalier ou banquette de terre) et dit par sa forme
 // comment on l'aborde : côté des champs raide (une ligne de prises tous les 1,0 à 1,4 m), côté du bourg facile (escalier, échelle,
@@ -289,8 +289,8 @@ export const MODELS = {
     B(m, S, ASH_DARK, -HW, HW, 3.5, TOP, DZ - 0.2, PO + 0.02, { ao: 0 }); // bandeau
     paving(m, S, [ASH_LIGHT, 0x4f5156, 0x5b5c5f], TOP + 0.004, -HW, HW, -DZ, 0.14, 6, 2); paving(m, S, [ASH_LIGHT, 0x4f5156], TOP + 0.004, -HW, -1.08, 0.14, PO, 1, 1); paving(m, S, [ASH_LIGHT, 0x4f5156], TOP + 0.004, 1.08, HW, 0.14, PO, 1, 1);
     for (const d of [-1, 1]) { // créneaux des flancs
-      B(m, S, ASH_DARK, d * 1.08, d * HW, TOP, 3.95, 0.4, PO, { ao: 0 }); B(m, S, ASH_DARK, d * (HW - 0.28), d * HW, TOP, 3.95, -DZ, 0.4, { ao: 0 });
-      B(m, S, pick(m, ASH), d * 1.3, d * HW, 3.95, 4.35, 0.4, PO, { ao: 0, jit: 0.04 }); for (const z of [-0.45, 0.0]) B(m, S, pick(m, ASH), d * (HW - 0.28), d * HW, 3.95, 4.35, z - 0.15, z + 0.15, { ao: 0, jit: 0.04 });
+      B(m, S, ASH_DARK, d * 1.08, d * HW, TOP, 3.95, 0.4, PO, { ao: 0 }); B(m, S, ASH_DARK, d * (HW - 0.28), d * HW, TOP, 3.95, 0.14, 0.4, { ao: 0 }); // du côté du bourg le flanc est ouvert : le guet passe de la tour voisine au-dessus du portail (rampart.js)
+      B(m, S, pick(m, ASH), d * 1.3, d * HW, 3.95, 4.35, 0.4, PO, { ao: 0, jit: 0.04 }); B(m, S, pick(m, ASH), d * (HW - 0.28), d * HW, 3.95, 4.35, 0.14, 0.4, { ao: 0, jit: 0.04 }); B(m, S, pick(m, ASH), d * (HW - 0.22), d * HW, TOP, 4.35, -DZ, -0.48, { ao: 0, jit: 0.04 });
     }
     B(m, S, ASH_CORE, -1.08, 1.08, TOP, 4.9, 0.14, PO, { ao: 0, jit: 0.03 }); // logis de la herse
     facing(m, S, ASH, 'z', PO, 1, -1.08, 1.08, TOP, 4.9, { h: 0.325, ao: 0 }); facing(m, S, ASH, 'z', 0.14, -1, -1.08, 1.08, TOP, 4.9, { h: 0.325, ao: 0, skip: (ua, ub, ya, yb) => Math.abs((ua + ub) / 2) < 0.3 && ya < 4.45 });
@@ -304,29 +304,6 @@ export const MODELS = {
       for (const y of [0.45, 1.4, 2.35]) B(m, 'iron_band', IRON, d * 0.03, d * 0.82, y - 0.045, y + 0.045, -0.565, -0.435, { ao: 0 });
     }
     m.sock('perch', [0, TOP, -0.25]); m.sock('door', [0, 0, DZ], 180); turn(m);
-  } },
-
-  // Tour de guet : fût de pierre à huit pans sur talus (2,84 m entre faces), trois bandeaux (1,4, 2,8 et 4,1 m : les seules prises
-  // des faces), plate-forme en encorbellement à 5 m sous un toit de bardeaux porté par huit poteaux. Côté bourg (+Z dans le jeu) :
-  // l'échelle, barreaux tous les 0,4 m, par l'ouverture du parapet.
-  watchtower_z2: { spec: { fit: [2.9, 3.3], h: [7.85, 7.95], tris: 1476, nodes: ['roof_detachable'], socks: ['perch'] }, build(m) {
-    const S = 'tower_wall', R = 'tower_roof', RS = 1.385, RB = 1.537, RC = 1.62, b = 0.075, AP = Math.cos(PI / 8), STONE = 0x4c453f, WOODC = 0x3a2a1d;
-    const prof = [[RB, 0], [RS, 0.9], [RS, 1.3], [RS + b, 1.3], [RS + b, 1.4], [RS, 1.4], [RS, 2.7], [RS + b, 2.7], [RS + b, 2.8], [RS, 2.8], [RS, 4], [RS + b, 4], [RS + b, 4.1], [RS, 4.1], [RS, 4.55], [RC, 4.9], [RC, 5], [0, 5]];
-    m.put(lathe(prof, 8), S, STONE, { rot: [0, PI / 8, 0], jit: 0.035, ao: 0.22, shade: (x, y, z) => (0.9 + 0.2 * ((Math.round(Math.atan2(x, z) / (PI / 4)) + 8) % 3) / 2) * (y > 4.95 ? 0.85 : 1) });
-    for (let k = 0; k < 8; k++) { // parapet (ouvert devant l'échelle), poteaux du toit
-      const a = k * PI / 4, r = RC * AP - 0.1; if (k !== 4) B2(m, S, tone(STONE, 0.95 + 0.1 * (k % 3) / 2), [Math.sin(a) * r, 5.375, Math.cos(a) * r], [2 * RC * Math.sin(PI / 8), 0.75, 0.2], a);
-      const c = a + PI / 8; B2(m, S, tone(WOODC, 1.1), [Math.sin(c) * (RC - 0.12), 5.85, Math.cos(c) * (RC - 0.12)], [0.13, 1.7, 0.13], c);
-    }
-    const slit = (a, y) => { const r = RS * AP + 0.012, t = [Math.cos(a), -Math.sin(a)], n = [Math.sin(a), Math.cos(a)], p = (u, v) => [n[0] * r + t[0] * u, v, n[1] * r + t[1] * u]; m.put(quad(p(-0.045, y), p(0.045, y), p(0.045, y + 0.6), p(-0.045, y + 0.6)), S, VOID, { jit: 0, ao: 0 }); };
-    slit(0, 1.8); slit(PI / 2, 3.1); slit(-PI / 2, 3.1); slit(PI / 4, 3.2); slit(-PI / 4, 1.9); slit(0, 3.25);
-    const ZL = -(RC * AP) - 0.035; // échelle : montants plaqués à l'encorbellement, barreaux en saillie
-    for (const d of [-1, 1]) { B(m, S, WOODC, d * 0.25, d * 0.31, 0, 5.6, ZL - 0.03, ZL + 0.03, { ao: 0.2 }); for (const y of [1.6, 3.3]) B(m, S, tone(WOODC, 0.85), d * 0.25, d * 0.31, y, y + 0.06, ZL, -(RS * AP) + 0.02, { ao: 0 }); }
-    for (let k = 1; k <= 13; k++) B(m, S, tone(WOODC, 1.2), -0.34, 0.34, k * 0.4 - 0.05, k * 0.4, ZL - 0.085, ZL - 0.025, { ao: 0 });
-    m.in('roof_detachable', () => {
-      m.put(lathe([[0, 6.62], [2.05, 6.45], [1.2, 6.9], [0, 7.75]], 8), R, 0x3e2b1c, { rot: [0, PI / 8, 0], jit: 0.06, ao: 0 });
-      m.put(spike(0.06, 0.3, 4), R, 0x2a2420, { at: [0, 7.75, 0], ao: 0 });
-    });
-    m.sock('perch', [0, 5, 0]); turn(m);
   } }
 };
-function B2(m, mat, col, at, size, yaw) { m.put(box(size[0], size[1], size[2]), mat, col, { at, rot: [0, yaw, 0], ao: 0, jit: 0.04 }); } // boîte tournée autour de Y
+export const KIT = { PI, tone, pick, B, extrude, xpoly, spike, facing, paving, turn, ASH, ASH_CORE, ASH_DARK, ASH_LIGHT, VOID, LOG, CUT, TIMBER, PLANK, EARTH, ROPE }; // l'atelier des fortifications, partagé avec ramparts.mjs

@@ -51,7 +51,7 @@ export function feedSociety(s, ev) {
       const p0 = getNpc(s, s.playerIdx, P), r = roomAt(e.x, e.y) || roomAt(p0.gridX, p0.gridY);
       if (!r || ownerOf(s, { rid: r.id }).free || (s.lk && s.lk.ix && s.lk.ix.gift === r.id)) continue; // ou le crédule t'a dit de te servir (intrude.js) // chez soi, chez les siens ou dans une maison à personne, on se sert (owner.js)
       let v = 0; for (const q in e.got) { v += (q === 'copper' ? 1 : barterTrade.valueOf(q)) * e.got[q]; if (q !== 'copper') { const h = S.hot[q] || (S.hot[q] = [0, r.town, s.day]); h[0] += e.got[q]; h[1] = r.town; h[2] = s.day; } }
-      const p = getNpc(s, s.playerIdx, P); commit(s, r.type === 'temple' ? 'sacrilege' : 'theft', p.gridX, p.gridY, { value: v, town: r.town }); k++;
+      const p = getNpc(s, s.playerIdx, P); commit(s, /^(temple|chapel)$/.test(r.type) ? 'sacrilege' : 'theft', p.gridX, p.gridY, { value: v, town: r.town }); k++;
     } else if (e.t === 'rent_default' && e.idx === s.playerIdx) { // outil loué, jamais rendu ni payé : pour le bailleur et son bourg, c'est un vol
       const g = getNpc(s, e.by, N), t = (s.ext[e.by] || E0).town, h = S.hot[e.key] || (S.hot[e.key] = [0, t, s.day]); h[0]++;
       commit(s, 'theft', g.gridX, g.gridY, { value: barterTrade.valueOf(e.key), town: t, wit: [e.by], victim: e.by }); k++;

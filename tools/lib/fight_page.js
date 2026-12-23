@@ -19,7 +19,7 @@
       await until(() => document.getElementById('begin'), 300000, 'création'); note('création');
       const V = await mod('wake_view'); V.WAKEV.d = 0.05; V.WAKEV.wait = 0;
       document.getElementById('begin').click();
-      await until(() => window.__app.running && !window.__app.creating && window.__app.ctx, 600000, 'partie'); note('partie');
+      await until(() => window.__app.running && !window.__app.creating && window.__app.ctx, 600000, 'partie'); note('partie'); window.__app.sceneOff = true; // pas de caméra contemplative : personne ne touche l'écran
       for (let k = 0; k < 2; k++) { await sleep(1500); for (let i = 0; i < 900 && V.closeEyes.open(); i++) V.stepWake(window.__app, 0.05); }
       for (let i = 0; i < 3; i++) V.stepWake(window.__app, 60);
       return 'partie lancée';

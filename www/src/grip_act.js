@@ -13,6 +13,7 @@ import { findClimbAction, useClimb } from './climb_use.js';
 import { wieldOf, setWield } from './wield.js';
 import { stuckText, useHeft } from './interact_heft.js';
 import { usesOf, useObj, seatOf, standUp } from './obj_use.js'; import { findWellAction, useWell } from './well_use.js';
+import { roomAt } from './interiors.js';
 
 const N = {}, P = {};
 const near8 = (p, face) => { // cases voisines, celle qu'il regarde d'abord
@@ -39,6 +40,7 @@ export function findGrip(s, face) {
   if (aloft(s, hero)) { const c = findClimbAction(s, p); return c ? { verb: 'down', label: c.label, end: true, x: c.x, y: c.y, it: c } : null; }
   const on = seatOf(s, hero); if (on) return { verb: 'up', label: 'Se lever', end: false, id: on[0], x: p.gridX, y: p.gridY };
   if (s.combat) return null;
+  const rm = roomAt(p.gridX, p.gridY); if (rm && rm.lv) return null; // d'un étage ou d'une cave, on n'empoigne rien de la rue
   let first = null, use = null; const fx = face ? p.gridX + Math.sign(face[0]) : NaN, fy = face ? p.gridY + Math.sign(face[1]) : NaN;
   const wa = findWellAction(s, p), well = wa && { verb: 'well', label: wa.menu[0].label, end: false, x: wa.x, y: wa.y, it: wa }; if (well && wa.x === fx && wa.y === fy) return well; // le puits qu'il regarde : boire d'abord (well_use.js)
   for (const [x, y] of near8(p, face)) {

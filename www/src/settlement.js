@@ -14,11 +14,14 @@ import { useLots } from './town_use.js';
 import { planTown, posterns } from './settle_plan.js';
 import { urbanDress } from './settle_urban.js';
 import { villagePlan } from './settle_village.js';
+import { fitWall } from './settle_wall.js';
 import { pickSite } from './settle_pick.js';
 import { layRoad } from './settle_road.js';
 import { layoutKits } from './settle_kits.js';
 import { layoutCorons } from './settle_coron.js';
 import { probe, toward } from './settle_land.js';
+import { layHalls } from './settle_halls.js';
+import { growCastle } from './settle_castle.js';
 import { gardens } from './settle_garden.js';
 import { fillGardens } from './garden_fill.js';
 import { groves } from './settle_grove.js';
@@ -117,10 +120,13 @@ for (const t of SETTLEMENTS) if (!t.plan) villagePlan.wear(t); // place au conto
 layRoad.mend(ROADS); // jonctions des sentiers sur les routes : chaussée sans trou, même sur l'eau
 for (const t of SETTLEMENTS) if (t.plan) posterns(t); // sentier qui traverse l'enceinte : poterne (settle_plan.js)
 useLots(SETTLEMENTS); // aucun bâtiment vide : logis des foyers, et pour les autres grenier, entrepôts, ateliers, granges (town_use.js)
+layHalls.castle = growCastle;
+layHalls(SETTLEMENTS, SITES, (x, y) => townWet(x, y) === 1 || (cellAt(x, y) <= T0.CLEAR && probe(x, y).wet > 0)); // les grandes salles : taverne, temple, chapelle, donjon, auberge-relais (settle_halls.js)
 gardens(SETTLEMENTS); // jardins clos des maisons : enclos, portillon, sentier jusqu'à la rue (settle_garden.js), tracés avant l'ajustement des clôtures
 fitFences([...SETTLEMENTS, ...SITES], townWet); // clôtures et murets ajustés : poteaux sur chaque coin, ouverts où passe un chemin, jamais dans l'eau (fence_line.js)
 groves(SETTLEMENTS); // bosquets et arbres de village, une fois chemins et clôtures posés (settle_grove.js)
 fillGardens(SETTLEMENTS); // contenu des cours et jardins selon l'usage du bâtiment (garden_fill.js)
+for (const t of SETTLEMENTS) if (t.walls.length) fitWall(t); // la muraille ferme les cases où on la voit, et elles seules (settle_wall.js)
 
 export const LOC_POS = {}; // clé de lieu -> case devant la porte (accessible), lue par data_world LOCATIONS
 for (const t of SETTLEMENTS) {

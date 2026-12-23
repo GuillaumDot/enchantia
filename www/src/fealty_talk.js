@@ -8,7 +8,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { traitsOf } from './hero_traits.js';
 import { remember } from './memo.js';
-import { knowOf } from './kin_know.js';
+import { knowOf } from './kin_know.js'; import { mates } from './squad.js';
 import { coinText } from './money.js';
 import { affOf } from './mind_will.js';
 import { desert } from './army.js';
@@ -19,11 +19,10 @@ import { askLine, lordLine, lordAsk } from './fealty_lines.js';
 import { ACT } from './fealty_acts.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
-export const TALK = Object.freeze({ share: 0.1, shareMin: 3, shareMax: 60, gain: 12, trust: 4, lure: FEAL.wavering + 15, follow: 3 });
+export const TALK = Object.freeze({ share: 0.1, shareMin: 3, shareMax: 60, gain: 12, trust: 4, lure: FEAL.wavering + 15 });
 const day = (s, i, k) => { const F = fyOf(s), key = k + i; return (F.tk || (F.tk = new Map())).get(key) === s.day; };
 const mark = (s, i, k) => fyOf(s).tk.set(k + i, s.day);
 const near = (s, i, j) => { const a = getNpc(s, i, N), b = getNpc(s, j, P); return Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY)) <= ACT.hush; };
-const followers = (s) => Object.keys(s.ext).filter((k) => s.ext[k] && s.ext[k].follow && getNpc(s, +k, P).bitFlags & FL.ALIVE).length;
 const LURABLE = /^(chief|officer|patron)$/;
 
 // Les choix (memoChoices.more) : [{ k, label, low }] ; low : rangés avec « Autres ».
@@ -67,7 +66,7 @@ export function fealtyChoose(s, i, k) {
 // Détourner un homme de celui qu'il sert : il faut qu'il doute, qu'il ne te veuille pas de mal, et de la place dans ta troupe.
 function lure(s, i, L, T) {
   const me = s.playerIdx, v = fealtyOf(s, i), n = getNpc(s, i, N), e = s.ext[i] || (s.ext[i] = {}), lord = lordWord(s, i, L.j, L.k); mark(s, i, 'lu');
-  if (followers(s) >= TALK.follow) return { text: 'Avec toute la troupe que tu traînes déjà ? Non merci.' };
+  if (mates.full(s)) return { text: 'Avec toute la troupe que tu traînes déjà ? Non merci.' };
   if (v >= FEAL.faithful || affOf(s, i, me) < 0) { remember(s, 'lie', me, L.j, { noWit: 1, w: 2 }); return { text: v >= FEAL.devoted ? `Trahir ${lord} ? Jamais. Et je le lui dirai.` : `Non. Je ne laisse pas tomber ${lord}.` }; }
   if (v >= FEAL.wavering && !/^(greedy|sly|hot|proud|bold)$/.test(T)) return { text: `Tu as peut-être raison… Mais je ne laisse pas tomber ${lord}. Pas encore.` };
   const old = L.j; leaveLord(s, i, n, e, L);

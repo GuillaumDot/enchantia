@@ -15,19 +15,22 @@ import { faceToward } from './loco.js';
 import { bondOf } from './npc_bonds.js';
 import { hash2D, getNpc } from './state.js';
 
-export const TMORE = Object.freeze({ step: [3, 6], lag: 0.3, near: 0.1, chest: -0.08, chin: -0.1, console: { r: 1.6, every: [20, 40], scan: 1 } });
+export const TMORE = Object.freeze({ step: [3, 6], lag: 0.3, near: 0.1, far: 3.5, still: 0.6, off: 0.6, wait: 4, chest: -0.08, chin: -0.1, console: { r: 1.6, every: [20, 40], scan: 1 } });
 const LV = [['hands_hips', 'arms_crossed'], ['point', 'point'], ['fist_shake', 'spit']], KID = ['tap_foot', 'tap_foot', 'weep'];
 const NAMES = ['Chest', 'Head'], N = {}, G = { app: null };
 const pick = (u, k, a, b) => a + ((hash2D(u.entityId | 0, k, 0x7A1) >>> 0) % 1000) / 1000 * (b - a);
 
 function argue(u, R, dt, mesh, L) {
   const Q = u.agS, o = Q.o; if (!o || !o.parent) { stop(u); return; }
+  const dd = Math.hypot(o.position.x - mesh.position.x, o.position.z - mesh.position.z), go = Math.max(u.spd || 0, o.userData.spd || 0);
+  if (!Q.lv && (go > TMORE.still || dd > TMORE.far) && (Q.w = (Q.w || 0) + dt) < TMORE.wait) return; // ils finissent leur pas avant de se disputer
+  Q.m = go > TMORE.still ? (Q.m || 0) + dt : 0; if (dd > TMORE.far || Q.m > TMORE.off) { stop(u); return; } // l'un s'en va : c'est fini (un petit pas de mise à distance ne compte pas)
   if ((Q.t += dt) < 0) return; // il répond en miroir, un peu après
   if (Q.t >= Q.next) {
     if (Q.lv >= 3) { if (R.has('back_off')) R.play(mesh, 'back_off'); stop(u); return; } // on se sépare
     const g = Q.kid ? KID[Q.lv] : LV[Q.lv][(hash2D(u.entityId | 0, Q.lv, 0x7A2) >>> 0) & 1]; faceToward(mesh, o.position.x, o.position.z);
     if (R.has(g)) R.play(mesh, g, undefined, Q.lv ? undefined : { for: TMORE.step[1] }); Q.lv++; Q.next = Q.t + pick(u, Q.lv, TMORE.step[0], TMORE.step[1]);
-    holdLook(mesh, { m: o, sec: TMORE.step[1] + 1, pri: 2 });
+    holdLook(mesh, { m: o, sec: TMORE.step[1] + 1, pri: 2, face: true });
   }
   const d = TMORE.near * Math.min(2, Q.lv - 1); if (d > 0 && (!u.lng || u.lng === Q.lg)) { const dx = o.position.x - mesh.position.x + (u.lng ? u.lng[0] : 0), dz = o.position.z - mesh.position.z + (u.lng ? u.lng[1] : 0), l = Math.hypot(dx, dz) || 1; Q.lg[0] = dx / l * d; Q.lg[1] = dz / l * d; u.lng = Q.lg; } // un pas vers l'autre
   const w = Math.min(1, Q.t / 0.6), T = addAxes(addOf(L, 'tmT', NAMES), mesh); addTurn(T, 'Chest', T.ax, TMORE.chest * w); addTurn(T, 'Head', T.ax, TMORE.chin * w); // poitrine gonflée, menton levé

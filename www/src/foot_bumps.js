@@ -20,12 +20,12 @@ function addOne(B, wx, wz, c, s, rot, mx, mz, ax, az, h, sh, id, tw) {
 // Inscrit dans B (registre g) les formes dures de k posé au point monde (wx, wz), tourné de rot (rotation.y), étiré sx, sz ;
 // id : l'objet déplaçable (movables.js) ou -1 ; tw : son bourg (bumpReset.town). Retourne le nombre de formes inscrites.
 export function footBumps(B, k, wx, wz, rot = 0, sx = 1, sz = sx, id = -1, tw = -1) {
-  if (!B) return 0;
+  if (!B || (tw >= 0 && k === 'prop_portcullis')) return 0; // herse d'un portail de bourg : levée ou baissée, c'est la porte de la simulation qui arrête (doors.js) ; inscrite, elle retenait le corps sous une voûte ouverte
   const c = Math.cos(rot), s = Math.sin(rot);
   const bd = BLDG[k];
   if (bd) { // 4 murs extérieurs du bâtiment à son gabarit exact, façade +Z percée à la porte
     const x0 = bd[0] * sx - OUT, x1 = bd[1] * sx + OUT, z0 = bd[2] * sz - OUT, z1 = bd[3] * sz + OUT, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, hw = (x1 - x0) / 2, hd = (z1 - z0) / 2, t = WT / 2;
-    const r = roomAt(Math.round(wx / 2), Math.round(wz / 2)), dc = r && r.in ? (r.col | 0) * 2 : 0, DW = r && r.in ? FIT.door * sx + 0.22 : 0; // porte du modèle, embrasure comprise ; bâtiment qui ne se visite pas : plein
+    const r = roomAt(Math.round(wx / 2), Math.round(wz / 2)), dc = r && r.in ? (r.col | 0) * 2 : 0, DW = r && r.in && !r.lv ? FIT.door * sx + 0.22 : 0; // porte du modèle, embrasure comprise ; bâtiment qui ne se visite pas : plein
     if (!DW) return addOne(B, wx, wz, c, s, rot, xm, zm, hd, hw, 3.2, 'box', id, tw);
     let n = addOne(B, wx, wz, c, s, rot, xm, z0 + t, t, hw, 3.2, 'box', id, tw); // fond
     n += addOne(B, wx, wz, c, s, rot, x0 + t, zm, hd, t, 3.2, 'box', id, tw); // gauche

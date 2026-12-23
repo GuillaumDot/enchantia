@@ -5,6 +5,7 @@ import { stepWater22 } from './gfx_water22.js';
 import { stepAtmos } from './gfx_atmos.js';
 import { installGrade } from './gfx_grade.js';
 import { moonLight, litOf } from './light.js';
+import { installShadowKinds } from './gfx_shadow.js';
 
 export const ZONE_PROFILES = Object.freeze([
   null,
@@ -47,7 +48,7 @@ function envFor(L, key) {
 export function createLighting(ctx) {
   const { renderer, scene } = ctx;
   installGrade(renderer); renderer.toneMappingExposure = 1.3; // ACES + étalonnage (gfx_grade)
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; installShadowKinds(renderer);
   const hemi = new THREE.HemisphereLight(0x9aa8c0, 0x2a1e14, 0.8);
   const sun = new THREE.DirectionalLight(0xffe2c0, 1.2);
   sun.castShadow = true; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
@@ -117,9 +118,15 @@ export function updateLighting(ctx, s, zone, dt) {
   ctx.renderer.toneMappingExposure = (1.3 + 0.75 * (1 - U.uNightFactor.value) * (0.5 + 0.5 * storm)) * (1 - 0.3 * dk); // albédos sombres (Dark Diorama) : le jour s'expose plus fort, la nuit garde ses noirs
   const env = t < 0.5 ? A.env : B.env;
   ctx.scene.environment = envFor(L, env); ctx.scene.environmentIntensity = (0.25 + 0.35 * (1 - U.uNightFactor.value)) * (env === 'dusk' || env === 'dawn' ? 0.4 : 1) * (1 - 0.8 * dk); // ciel orangé : sinon l'ambiance vire au rouge uniforme
+  if (ctx.below) underground(ctx, L, U);
   ctx.renderer.shadowMap.needsUpdate = L.tier > 0 || (L.frame & 1) === 0; // Tier 0 : ombres 1 frame/2
   stepPointLights(ctx, L, dt);
   stepAtmos(ctx, s, zone, dt); // particules, brume au sol, puits de lumière
+}
+
+function underground(ctx, L, U) { // cave, crypte, cachots : ni soleil ni ciel, les torches et l'œil qui s'habitue
+  L.sun.intensity = 0; U.uSunCol.value.setRGB(0, 0, 0); U.uNightFactor.value = 1; L.dk = 0.3; L.hemi.color.setHex(0x6a6058); L.hemi.groundColor.setHex(0x2a241e); L.hemi.intensity = 0.55;
+  ctx.scene.environmentIntensity = 0.12; ctx.scene.fog.color.setRGB(0, 0, 0); ctx.renderer.setClearColor(0x000000, 1); ctx.renderer.toneMappingExposure = 1.45;
 }
 
 function stepPointLights(ctx, L, dt) { // lanterne joueur + feux les plus proches, flicker déterministe ±12 %

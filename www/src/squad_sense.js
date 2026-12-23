@@ -4,7 +4,7 @@
 // porté à deux, escalade, bête, sommeil, fuite). orderWhy : un ordre a-t-il un sens maintenant (ui_squad grise les autres).
 // État transitoire s._sqp (jamais sauvegardé) ; les répliques attendent dans s._sqp.say, que ui_squad affiche en bulles.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc, hash2D } from './state.js';
+import { getNpc, setNpc, hash2D } from './state.js'; import { roomAt } from './interiors.js';
 import { mates, canAttack } from './squad.js';
 import { traitsOf } from './hero_traits.js';
 import { haulOf } from './haul.js';
@@ -19,7 +19,7 @@ const ASK = { // ce qu'il se demande en voyant le chef se baisser, selon son car
 const LIE = { curious: 'À plat ventre ? Pourquoi ?', proud: 'Dans la boue, vraiment ?', jovial: 'Je vais salir ma chemise.', dreamy: 'On dort ici ?' };
 const UP = { curious: 'C\'est passé ?', hot: 'Enfin !', dreamy: 'On repart ?', wary: 'Prudence quand même.' };
 const st = (s) => s._sqp || (s._sqp = { p: -1, due: new Map(), mine: new Set(), say: [], next: 0 });
-const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
+const cheb = (a, b) => (roomAt.apart(a.gridX, a.gridY, b.gridX, b.gridY) ? 99 : Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY))); // un plancher entre eux : loin
 
 // Ce qui le tient debout : '' si rien ; sinon 'combat' | 'beast' | 'busy' | 'haul' | 'climb' | 'load'.
 export function standsFor(s, i, n = getNpc(s, i, N)) {

@@ -9,6 +9,9 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Où part le temps d'un test ou d'un script (profil CPU : fonctions les plus chères, cumulé et propre) | `node tools/prof.mjs --only '^Cerveau commun'` · `node tools/prof.mjs scripts/soak.mjs 7 5` · `--top 20` |
 | Prévoir une fusion de PR | `node tools/merge.mjs plan 85 86 89 … [--test]` |
 | Fusionner un lot de PR | `node tools/merge.mjs run 85 86 … [--union]` puis `node tools/check.mjs` |
+| Fluidité d'une vraie partie : images longues et leur cause, dessins, triangles, programmes compilés | `node tools/pw/fluid.mjs --at 40,52 --secs 24 [--root /tmp/base] [--who] [--still]` |
+| Temps de chargement par étape (titre, création, début de partie) : processeur, écrans figés, programmes | `node tools/pw/load.mjs [--root /tmp/base] [--top 12]` |
+| À-coups de la simulation (pas de 100 ms trop longs, et la fonction en cause ; empreinte du monde avant/après) | `node tools/tick.mjs --at 40,52 --mins 240 [--from 8] [--phase] [--root /tmp/base]` |
 | Perf avant/après | `node tools/pw/perf.mjs --base origin/main --at 40,52 --passes 2` |
 | Passage d'une version à la suivante dans WebKit (moteur de l'iPhone), vrai service worker | `/usr/bin/python3.12 tools/wk/upgrade.py --sw --maxage 0 /tmp/ancien:title:45 .:title:60 .:title:40` (`--fail motif=N` : réseau instable) |
 | Habits, sacs, outils qui se traversent, là où ça se voit | `node tools/pw/clip.mjs --where [--pose 'idle\|walk\|sit'] [--only robe] [--seams --root /tmp/base]` (`--all` : cachées aussi) |
@@ -19,6 +22,7 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Sang versé : souvenirs (blessé sans raison, repoussé à bon droit, mordu), ce que font les témoins d'un blessé selon ce qu'ils savent, soins, phrases | `node tools/blood.mjs 7 5 [--brawl 3] [--lines]` (`--brawl N` : N rixes posées par jour près du voyageur) |
 | Modèles des bêtes de fauna.js (renard, lynx, chamois, chevreuil, goule), squelette posé par beast_quad | `node scripts/make_fauna_glb.mjs [fox …]` |
 | Balade en forêt : part du temps où une bête sauvage est en vue, petite faune des bois à l'écran (Node, sans navigateur) | `node tools/balade.mjs [graine] --days 3 --walks 6 --hours 1` |
+| Ce que le héros saisit des conversations d'un bourg (listen.js) : dites, à l'ancienne portée, saisies, bribes, nouvelles apprises | `node tools/listen.mjs 7 5 [--from 17] [--town brumeval] [--curieux] [--verbose]` (~8 s) ; scène à trois couples : `tools/pw/steps/ecoute.json` |
 | Relire les dialogues d'un bourg (réserve, cohérence) et ce que les passants se disent | `node tools/talk.mjs brumeval [--hours 9] [--q who,why,r_life] [--only guard] [--pairs 20]` |
 | Premier regard : ce que chacun dégage, sa peur, sa fierté, son cran, ce qu'il pense du héros, réactions de la rue et des passants | `node tools/regard.mjs brumeval [--hero rags\|rich\|plates\|bloody] [--days-dirty N] [--pairs 20] [--only guard]` |
 | Génération du monde (tracé, ponts, biomes, jardins, villages, flore) sur 4 graines : compteurs, défauts « ! », empreintes « = » qui ne doivent pas bouger (parties en cours) ; avant/après | `node tools/gen.mjs [--seeds 7,99] [--only 'ponts\|jardins'] [--base /tmp/base]` ; une section par fichier de `tools/gen/` |
@@ -28,24 +32,31 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Objets en l'air ou enterrés dans une vraie partie (bornes, charrettes, ruines, pièces des bourgs, êtres) | `node tools/pw/afloat.mjs [--at x,y] [--sites] [--root /tmp/base]` |
 | Touches du pouce droit avant/après (exploration, combat, voix, viser, Tout) | `node tools/pw/hud.mjs /tmp/cap/x [--root /tmp/base] [--only combat] [--dpr 2]` |
 | Cinéma du combat dans une vraie partie : zoom puis dézoom d'entrée, réplique, riposte (boutons pressés) | `node tools/pw/cine.mjs /tmp/cine [--dpr 2] [--only dezoom] [--trace]` |
-| Fluidité de la caméra sous Node : à-coups (départ sec, arrêt net, saut de focale) du cadrage du combat, des plans, des dialogues, du zoom ; avant/après | `node tools/camfeel.mjs [--base /tmp/base] [--only 'cadrage\|coups'] [--trace dialogue --at 1.0]` |
+| Scènes de la caméra dans une vraie partie : arrivée dans un lieu, panorama, contre-champ, téléphone posé, vainqueur, mort | `node tools/pw/scenes.mjs /tmp/sc [--only 'arrivee\|calme'] [--dpr 2]` |
+| Fluidité de la caméra sous Node : à-coups (départ sec, arrêt net, saut de focale) du cadrage du combat, des plans, des dialogues, du zoom, des scènes (arrivée, victoire, mort, calme) ; avant/après | `node tools/camfeel.mjs [--base /tmp/base] [--only 'cadrage\|coups'] [--trace dialogue --at 1.0]` |
 | Vrais enregistrements libres -> www/audio/*.mp3 : coupe, hauteur, niveau, boucles sans couture, crédits… | `node tools/audio_import.mjs` (options : en-tête du fichier) |
 | Quel vrai enregistrement devient quelle clé du jeu (lu par tools/audio_import.mjs), et ses crédits… | `node tools/audio_plan.mjs` (options : en-tête du fichier) |
 | Chronique d'une partie sous Node : ce dont l'île se souvient après N jours (memo.js), héros et noirs… | `node tools/chronicle.mjs` (options : en-tête du fichier) |
 | Écrit www/credits.html (page Crédits du jeu, servie hors ligne par sw.js)… | `node tools/credits.mjs` (options : en-tête du fichier) |
 | Combien d'êtres l'île tient-elle ? Monde complet sous Node (sim_core), population multipliée… | `node tools/crowd.mjs` (options : en-tête du fichier) |
 | Fabriquer les modèles du décor (arbres, maisons, murs, meubles, objets) : une recette par famille dans `scripts/decor/`, contrat vérifié (emprise, hauteur, triangles, points d'abord) ; ensuite `foot.mjs` | `node scripts/make_decor.mjs ['barrel\|oak'] [--only trees] [--list]` |
+| Grandes salles (taverne, église, château, relais) : plans ASCII d'une graine, présents et absents à leur service, suivi d'un habitant | `node tools/halls.mjs [--seed 7]` · `--life` · `--who 212:692 --at 10.3` · étages et caves de tout bâtiment : `--levels 'tavern\|castle' [--all]` |
 | Emprise, prises et points d'abord de chaque modèle, mesurés sur ses vrais triangles (`foot_data.js`, `shape_data.js`) ; `--check` à jour ? ; `--perch` chaque perchoir porte-t-il un corps ? | `node tools/foot.mjs [--check] [--perch] [--show prop_well --climb]` |
 | Planche des modèles du décor avec corps témoin | `node tools/pw/decor.mjs` (options : en-tête) |
 | Ce qui bloque le pas contre ce qui se voit, case par case, en vraie partie (mur invisible, corps au travers) | `node tools/pw/solid.mjs --at 40,52 [--r 16] [--root arbre]` |
+| Portails de ville : franchir chacun au stick et au tap, dans les deux sens (cause si ça coince : porte, décor, gens, chemin) | `node tools/gates.mjs [--seeds 1,2,3] [--days 2] [--hour 10] [--town brumeval] [--list]` |
+| Le même passage dans une vraie partie : le corps que l'on voit, au clavier (le cœur seul ne voit pas une pile qui retient le corps) | `node tools/pw/gates.mjs --town brumeval [--secs 12] [--shot dossier]` |
+| Portes des maisons en vraie partie (entrer, sortir, stick de biais, battant vu de la rue) | `node tools/pw/doors.mjs [--side 1] [--type inn] [--max 5] [--root /tmp/base]` |
 | Escalades en vraie partie : écart à la paroi, pieds posés en haut | `node tools/pw/scale.mjs --at 40,52 [--only 'tree\|well'] [--shots dossier]` |
 | Abord : habitants à leurs meubles, héros et ouvriers dehors (distance au bon point, cap) | `node tools/pw/abord.mjs [--type 'inn\|smithy'] [--out] [--work] [--shots dossier]` |
+| Corps des habitants dans une vraie partie : arrêts et départs secs, demi-tours d'un coup, sauts, glissades, dos tourné, debout sur un siège, chaises musicales ; comparer deux arbres (`--root`) | `node tools/pw/vie.mjs --at '44,62;41,57' --hour '9;19' [--qui] [--raw prefixe]` |
 | Déplacements du héros au milieu des gens, dans une vraie partie : arrêts par cause, corps qui se traversent (avant/après) | `node tools/pw/walk.mjs --at 40,52 [--secs 9] [--root /tmp/base]` |
 | Gabarit des êtres (rayon, longueur, hauteur, yeux) mesuré sur leurs modèles → `body_data.js` | `node tools/bodies.mjs` (`--check` : vérifie seulement) |
 | Modeler les bêtes, les armes et sacs, les humains et leurs habits (sans navigateur) → `www/models` | `node scripts/make_beings.mjs [espèces] [--dry]` · `node scripts/make_gear.mjs [pièces]` · `node scripts/make_humans.mjs [habits\|pièces] --jobs 4 --from /tmp/base/www/models` (arbre du commit 831b07b : corps et habits d’origine) |
 | Planche des bêtes, des humains et des armes dans la vraie chaîne de rendu | `node tools/pw/beings.mjs out.png [--only 'wolf\|fox'] [--humans] [--root /tmp/base]` · `node tools/pw/rig.mjs out.png --looks looks.json --clip walk` |
 | Gros plan d’êtres dans une vraie partie (charrette, cavalier, héros, loup, garde) | `node tools/pw/near.mjs dossier/ cart mount hero wolf guard@12` |
 | L'argent total de l'île, jour par jour : il ne doit ni fondre ni gonfler sans raison… | `node tools/money.mjs` (options : en-tête du fichier) |
+| Échanges entre habitants, jour par jour : ventes, trocs, dons, prêts rendus, refus, tuyaux, qui vend à qui, répliques en clair | `node tools/barter.mjs 7 3 [--say 14] [--only swap,gift]` |
 | Comment circulent les nouvelles (s.w.nv, news.js) : monde complet sous Node… | `node tools/news.mjs` (options : en-tête du fichier) |
 | Poids des pièces portées (www/models/hm_*.glb, LOD0 et LOD1) après cloth_fit.fitSkirt… | `node tools/skin.mjs` (options : en-tête du fichier) |
 | Planche 3D des armes et boucliers tels que gfx_arms.armMesh les rend… | `node tools/pw/arms.mjs` (options : en-tête du fichier) |
@@ -54,5 +65,8 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Planche des prises en main des humains riggés… | `node tools/pw/grip.mjs` (options : en-tête du fichier) |
 | Planche des icônes peintes (ui_icons.js) avec leur nom français… | `node tools/pw/icons.mjs` (options : en-tête du fichier) |
 | Planche des humains riggés (human_rig.buildRiggedHuman) posés par un clip… | `node tools/pw/rig.mjs` (options : en-tête du fichier) |
+| Remparts : le tour des chemins de ronde marché tous les 10 cm contre les triangles des modèles (Node) | `node tools/ramparts.mjs --seeds 7,11 [--town nom] [--list]` |
+| Guet heure par heure d'un lieu : qui est en haut, combien de places parcourues, dangers vus (Node) | `node tools/guard.mjs brumeval` · `all --hours 6` · `--who` |
+| Remparts dans une vraie partie : pieds des guetteurs, sauts, montée du héros, vues | `node tools/pw/rampart.mjs --at 40,52 --hour 10 --follow 40` · `--hero` · `--out dossier` |
 | Murs traversés et murs invisibles, dans une vraie partie (Chromium)… | `node tools/pw/walls.mjs` (options : en-tête du fichier) |
 | Le combat de tools/pw/fight.mjs rejoué dans WebKitGTK (moteur de l'iPhone)… | `/usr/bin/python3.12 tools/wk/fight.py` (options : en-tête du fichier) |

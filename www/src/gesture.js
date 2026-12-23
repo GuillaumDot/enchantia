@@ -3,7 +3,8 @@
 // (anim_lib.js) le montre : le métier par tranches de 20 min, le repas assis, la veillée, le salut selon le rôle et l'opinion, les
 // petits gestes d'attente selon l'heure, la force d'un coup et la zone touchée, le geste du héros pour chaque interaction.
 import { actMore } from './gest_more.js';
-import { workOf } from './gest_trade.js'; // les gestes du métier réel, chacun dans son ordre
+import { waitBeat } from './duo.js';
+import { workOf, fitList } from './gest_trade.js'; // les gestes du métier réel, chacun dans son ordre
 
 // Gestes de métier qui alternent toutes les 20 min de jeu (deux voisins ne font pas le même au même moment) ; des boucles seulement
 export const JOBS = { farmer: ['hoe', 'harvest', 'sow', 'dig'], smith: ['forge_strike', 'sharpen', 'forge_hammer', 'tend_fire'], hunter: ['sharpen', 'crouch', 'hands_hips'],
@@ -11,6 +12,7 @@ export const JOBS = { farmer: ['hoe', 'harvest', 'sow', 'dig'], smith: ['forge_s
   scholar: ['read', 'think', 'talk'], beggar: ['beg'], bandit: ['sharpen', 'arms_crossed'], cultist: ['pray', 'kneel'], warlord: ['arms_crossed', 'hands_hips'], wanderer: ['sit_warm', 'arms_crossed'],
   homemaker: ['sweep', 'knead', 'wash', 'stir'], innkeeper: ['wipe_mug', 'talk', 'carry', 'sweep'], host: ['wipe_mug', 'talk', 'sweep'], servant: ['sweep', 'carry', 'wipe_mug'],
   scribe: ['write_desk', 'read', 'write_desk'], clerk: ['write_desk', 'read', 'think'], copyist: ['write_desk', 'read'], chronicler: ['write_desk', 'think', 'read'] }; // les quatre derniers : fil Écrits
+const KEEPER = /^(innkeeper|host|servant)$/, chest = (m) => (m < 6 ? 'rummage' : m < 9 ? 'count_coins' : m < 11 ? 'loot_chest' : 'idle_breath'); // au coffre, par tranches de 16 min : fouiller, regarder ce qu'on a en main, refermer, souffler
 const CALM = /^(idle|idle_breath)?$/, SEATED = ['sit_warm', 'sit_ground', 'sit_drink', 'sit_eat'], PLAY = ['clap', 'dance', 'cheer', 'laugh'];
 
 // L'exercice (drill.js, rôle dr : 1 meneur, 2 et 3 assaut et parade, 4 seul) selon la minute de jeu : salut toutes les demi-heures, l'un
@@ -25,16 +27,22 @@ function drillClip(dr, minute) {
 
 // Clip d'arrêt d'un PNJ : « base » est ce que donnaient la routine et l'humeur (npc_life.activityClip, life_anim), on l'enrichit.
 // a : activité (npc_routine) ; i : index ; minute : minute du jour ; mood : humeur (life_anim) ; trade : métier réel (livelihood.tradeOf).
-export function richClip(base, a, i, minute, mood, trade) {
-  const slot = Math.floor(minute / 20) + i, act = a && a.arrived ? a.act : '';
+// o (facultatif) : { job : il fait un vrai ouvrage, base est son geste (work_act.activeWork), th : sa place (work_fit.standAt), near : quelqu'un à portée de voix, beast : une bête }.
+export function richClip(base, a, i, minute, mood, trade, o) {
+  const slot = workOf.slot(i, minute), act = a && a.arrived ? a.act : '';
+  if (base === 'wipe_mug' && act && a.use === 'bar' && !KEEPER.test(a.role || '')) base = 'lean_rail'; // le client s'accoude au comptoir, le tavernier essuie ses chopes
   if (mood === 'mourn') return base === 'crouch' ? (slot % 2 ? 'mourn' : 'pray') : base;
   if (mood === 'play') return act === 'play' ? PLAY[slot % PLAY.length] : base;
   if (mood === 'cold') return CALM.test(base || '') ? 'shiver' : base;
   if (mood === 'hurt') return CALM.test(base || '') ? 'hold_wound' : base;
   if (mood) return base; // peur, garde, alerte : life_anim a déjà choisi
-  if (act === 'work') { const w = trade !== undefined ? workOf(a.role, trade, i, slot) : null; if (w) return w; const j = JOBS[a.role]; return j ? j[slot % j.length] : base; }
+  if (act && a.use === 'chest' && base === 'loot_chest') return chest(((minute | 0) + i * 5) % 16);
+  if (act === 'work' && !(o && o.job) && a.verb && waitBeat.hold(a.verb)) return waitBeat.hold(a.verb); // une course, un but à lui : le geste de la chose, ou il attend debout ; pas son métier (duo.js)
+  if (act === 'work') { if (o && o.job && base) return base; const w = trade !== undefined ? workOf(a.role, trade, i, slot, o) : null; if (w) return w; const j = JOBS[a.role]; return j ? workOf.from(o ? fitList(j, o.th) : j, slot, 1, o) : base; }
+  if (base === 'guard' && a && /^(watch|patrol)$/.test(a.act) && /^(guard|scout)$/.test(a.role || '')) return workOf(a.role, a.role === 'scout' ? 'scout' : 'watch', i, slot); // de garde le jour : il change de pose, pas une boucle de 1,2 s
   if (act === 'drill') return drillClip(a.dr, minute);
   if (act === 'eat' && (a.use || base === 'sit_tavern')) return base === 'sit_tavern' ? (slot % 3 === 2 ? 'chair_drink' : 'chair_eat') : base; // sur un siège (pas en tailleur au travers), ou debout à l'âtre, au comptoir
+  if ((act === 'drink' || act === 'social') && a.use === 'seat' && base === 'sit_tavern') return slot % (act === 'drink' ? 3 : 4) < (act === 'drink' ? 2 : 1) ? 'chair_drink' : base; // à la taverne, à la veillée : une chope de temps en temps
   if (act === 'eat') return slot % 3 === 2 ? 'sit_drink' : 'sit_eat';
   if (act === 'social' && base === 'sit_ground') return SEATED[slot % SEATED.length];
   if (act === 'social' && base === 'talk') return slot % 4 === 3 ? 'arms_crossed' : 'talk';
@@ -42,17 +50,24 @@ export function richClip(base, a, i, minute, mood, trade) {
   return base;
 }
 
-// Salut d'un PNJ au passage du héros. tone : 'warm', '', 'cold', 'fear' (npc_bonds.toneOf) ; busy : au travail, à table ; h : hachage.
-export function greetFor(role, tone, h, busy) {
+// Salut d'un PNJ au passage du héros. tone : 'warm', '', 'cold', 'fear' (npc_bonds.toneOf) ; busy : au travail, à table ; h : hachage (autre à
+// chaque rencontre) ; o : { walk (il marche : rien qui prenne les jambes), last (son salut d'avant, jamais redit), high (le héros est noble :
+// on s'incline), both (les deux mains prises : la tête seule) }. Tous durent une seconde au moins et se lisent de la caméra du jeu.
+const NOPT = {}, HI = { hail: ['wave', 'raise_hand', 'wave', 'hand_heart'], day: ['wave', 'raise_hand', 'nod_slow', 'wave_low'], armed: ['salute', 'raise_hand', 'nod_slow'], calm: ['raise_hand', 'nod_slow', 'salute', 'raise_hand'], bow: ['bow', 'hand_heart', 'nod_slow'],
+  shop: ['wave', 'beckon', 'hand_heart'], kid: ['wave', 'cheer', 'wave_big'], kidly: ['wave', 'wave_big'], work: ['raise_hand', 'wave_low', 'nod_slow'], some: ['raise_hand', 'nod_slow', 'wave_low'], head: ['nod_slow', 'nod_up'],
+  vow: ['hand_heart', 'raise_hand', 'nod_slow'], go: ['wave_big', 'raise_hand', 'wave'], pass: ['raise_hand', 'wave_low', 'nod_slow', 'wave'] };
+export function greetFor(role, tone, h, busy, o = NOPT) {
   if (tone === 'fear' || tone === 'cold' || /^(bandit|raider_bow|beggar)$/.test(role || '')) return null;
-  if (busy) return 'nod';
-  const warm = tone === 'warm';
-  if (/^(guard|scout|warlord)$/.test(role)) return warm ? 'salute' : 'nod';
-  if (/^(priest|scholar|cultist)$/.test(role)) return 'bow';
-  if (role === 'merchant') return warm ? (h & 1 ? 'beckon' : 'wave') : 'nod';
-  if (role === 'child') return warm && h & 1 ? 'cheer' : 'wave';
-  return warm ? 'wave' : h & 1 ? 'nod' : 'wave';
+  const warm = tone === 'warm', arm = /^(guard|scout|warlord)$/.test(role);
+  if (busy) return greetFor.pick(o.both ? HI.head : warm ? HI.work : HI.some, h, o.last);
+  if (o.walk) return greetFor.pick(o.high ? HI.vow : warm ? HI.go : HI.pass, h, o.last);
+  if (arm || o.high) return greetFor.pick(!arm ? HI.bow : warm || o.high ? HI.armed : HI.calm, h, o.last);
+  return greetFor.pick(/^(priest|scholar|cultist)$/.test(role) ? HI.bow : role === 'merchant' ? (warm ? HI.shop : HI.some) : role === 'child' ? (warm ? HI.kid : HI.kidly) : warm ? HI.hail : HI.day, h, o.last);
 }
+greetFor.pick = (L, h, last) => { const x = Math.imul(h >>> 0, 2654435761) >>> 0, k = (x ^ (x >>> 15)) >>> 0; for (let j = 0; j < L.length; j++) if (L[(k + j) % L.length] !== last) return L[(k + j) % L.length]; return L[0]; }; // pas deux fois de suite le même
+greetFor.list = HI;
+// Celui qui n'aime pas ou qui craint : il fixe froidement ('stare') ou détourne la tête ('away') ; g : un geste de tête ou null.
+greetFor.cold = (tone, h) => (tone === 'fear' ? { look: 'away', g: 'eyes_down' } : tone === 'cold' ? { look: greetFor.pick(['away', 'stare', 'away'], h), g: null } : null);
 
 // Petit geste d'attente d'un PNJ debout sans rien à faire (ou null : il reste tranquille). hour : heure du jour ; ill : malade.
 export function fidgetFor(hour, mood, role, h, ill) {

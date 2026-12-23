@@ -133,7 +133,8 @@ export function causeLine(c) {
 const WHY = { herd: 'graze', pack: 'prey', bear: 'forage', apex: 'feed', band: 'loot', hold: 'plot', gang: 'need', camp: 'game', hermit: 'quiet', fox: 'prey', lynx: 'prey', ghoul: 'dead' };
 const SP = { hold: 'outlaw', gang: 'thief', hermit: 'mage' }, FED = { band: 1, hold: 1, camp: 1, hermit: 1 };
 function sheet(s, g, r, I) {
-  const w = whereIs(g.x, g.y), t = r.t, toll = Math.round(tally.of(s, r));
+  if (!g.wh || g.wh.x !== g.x || g.wh.y !== g.y) { g.wh = whereIs(g.x, g.y); g.wh.x = g.x; g.wh.y = g.y; } // le lieu d'une tanière ne se recherche qu'une fois (60 lieux à passer en revue)
+  const w = g.wh, t = r.t, toll = Math.round(tally.of(s, r));
   const c = { id: g.id, kind: r.k, sp: SP[r.k] || g.sp, n: g.n, x: g.x, y: g.y, near: w.id, where: w.text, since: r.d | 0, why: WHY[r.k], doing: r.st || '', town: -1, road: -1, prey: -1, preySp: '',
     toll, harm: 0, quiet: r.q | 0, food: FED[r.k] ? Math.round(r.f || 0) : -1, purse: Math.round(r.c || 0), famine: FED[r.k] ? r.h | 0 : r.f | 0 };
   if (t) { if (t[0] === 't') c.town = t[1]; else if (t[0] === 'r') c.road = t[1]; else { c.prey = t[1]; const q = I.G.get(t[1]); c.preySp = q ? q.sp : ''; } }
@@ -156,6 +157,14 @@ export function causesOf(s, kind) {
   }
   return kind ? out.filter((c) => c.kind === kind) : out.slice();
 }
+// Les mêmes fiches, seulement celles dont la tanière est à moins de r pas (|dx| + |dy|) : les passants se le demandent sans cesse, et écrire
+// les 60 fiches du pays pour en garder deux faisait des pas de simulation de 40 ms (npc_cross).
+causesOf.near = (s, x, y, r) => {
+  if (!causesOn(s)) return [];
+  const I = groupsOf(s), R = s.w.cz.g, out = [];
+  for (const g of I.G.values()) if (Math.abs(g.x - x) + Math.abs(g.y - y) <= r && R[g.id]) out.push(sheet(s, g, R[g.id], I));
+  return out.sort((a, b) => b.harm - a.harm || a.id - b.id);
+};
 // La raison d'être de l'être idx (sa meute, sa bande…), ou null (habitant d'un bourg, bétail, bête apprivoisée).
 export function causeOf(s, idx) {
   const e = s.ext[idx]; if (!e || e.grp === undefined || !causesOn(s)) return null;

@@ -1,13 +1,14 @@
 // www/src/home_fx.js — Mise en scène des maisons vivantes (intrude.js, theft_law.js, keys.js) : ce que crie l'habitant surpris chez lui
 // selon sa réaction (il se défend, a peur, croit l'intrus, appelle la garde), le bandeau du héros pris à voler (pas de l'échelle),
-// le voleur des repaires condamné, la pendaison sur la place, la clé confiée, les coups à la porte (knock.js). Aucun état de jeu.
+// le voleur des repaires condamné, la pendaison sur la place, la clé confiée, les coups à la porte (knock.js), les paroles des grandes salles (hall_life.js). Aucun état de jeu.
 import { getNpc } from './state.js';
 import { showBark } from './npc_barks.js';
 import { playAt } from './audio.js';
 import { placeName } from './repute.js';
 import { LADDER_FR } from './theft_law.js';
 import { personOf } from './npc_names.js';
-import { playAction } from './anim3d.js';
+import { knockFx } from './knock_fx.js';
+import { roomById } from './interiors.js';
 
 const N = {}, CELL = 2;
 const SAY = {
@@ -15,6 +16,12 @@ const SAY = {
   fear: ['Au secours !', 'Ne me faites pas de mal…', 'Prenez ce que vous voulez !', 'Pitié !'],
   gullible: ['Oh ! Je ne vous attendais pas…', 'Tiens, une visite ?', 'Vous cherchez quelqu\'un ?'],
   guard: ['À la garde !', 'Gardes ! Un intrus !', 'Au voleur ! À la garde !', 'Quelqu\'un ! Il y a un voleur !'] };
+// Ce qu'on dit tout haut dans une grande salle (hall_life.js) : l'office, l'audience du roi, la requête du sujet, l'histoire de la veillée.
+const HALL = {
+  office: ['Que la paix soit sur cette maison.', 'Souvenons-nous de ceux qui ne sont plus.', 'Partagez le pain, il en restera toujours.', 'Que chacun rentre l\'âme légère.'],
+  court: ['Qu\'on le laisse parler.', 'La cour t\'écoute.', 'Justice sera rendue.', 'Au suivant.'],
+  plead: ['Sire, la récolte n\'a rien donné…', 'Sire, je demande justice.', 'Mes enfants ont faim, Sire.', 'Un mot de vous suffirait, Sire.'],
+  tell: ['C\'était avant le mur, du temps des loups…', 'Et la barque revint, mais vide.', 'Alors la porte s\'ouvrit toute seule…', 'Mon grand-père l\'a vu, de ses yeux !'] };
 const HERO = { fight: '⚔ On se défend : tu es chez lui.', fear: 'Il a peur de toi. On te verra quand même sortir.', guard: '⚠ Il appelle la garde !' };
 
 const meshOf = (app, s, i) => (i >= 0 && i < s.npcCount ? app.ctx.entityMeshes.get(getNpc(s, i, N).entityId) : null);
@@ -27,7 +34,7 @@ function toast(app, msg) {
   t.textContent = msg; t.classList.add('on'); clearTimeout(app.hmT); app.hmT = setTimeout(() => t.classList.remove('on'), 4200);
 }
 const near = (s, x, y, r) => { const p = getNpc(s, s.playerIdx, N); return Math.max(Math.abs(p.gridX - x), Math.abs(p.gridY - y)) <= r; };
-const nameOf = (s, i) => { try { return personOf(s, i).full || 'un voleur'; } catch (e) { return 'un voleur'; } };
+const nameOf = (s, i, no = 'un voleur') => { try { return personOf(s, i).full || no; } catch (e) { return no; } };
 
 export function feedHomeFx(app, ev) {
   const s = app.state; if (!s || !app.ctx || typeof document === 'undefined') return;
@@ -44,9 +51,13 @@ export function feedHomeFx(app, ev) {
     } else if (e.t === 'hanged' && e.idx !== s.playerIdx) {
       const n = getNpc(s, e.idx, N); if (near(s, n.gridX, n.gridY, 60)) toast(app, `On a pendu ${nameOf(s, e.idx)} à ${placeName(e.town)}, à l'aube.`);
     } else if (e.t === 'knock') { // on toque (knock.js) : le visiteur frappe trois coups, celui de dedans répond s'il est en vue
-      const v = e.idx !== s.playerIdx && meshOf(app, s, e.idx); if (v && v.visible) playAction(v, 'post_notice');
+      const v = e.idx !== s.playerIdx && meshOf(app, s, e.idx); if (v && v.visible) knockFx(v, roomById(e.rid), app.ctx); // il vient devant la porte, lui fait face et frappe
       if (e.who >= 0 && e.line) say(app, s, e.who, [e.line], e.ans === 'no' || e.ans === 'rude');
       if (e.ans === 'rude' && e.idx === s.playerIdx) toast(app, `« ${e.line} »`);
+    } else if (e.t === 'hall') { // les grandes salles : une parole, ou ce que l'office et le roi apportent
+      const n = getNpc(s, e.idx, N); if (e.say && HALL[e.k]) say(app, s, e.idx, HALL[e.k], false);
+      else if (e.k === 'peace') toast(app, 'L\'office t\'apaise.');
+      else if ((e.k === 'alms' || e.k === 'heard') && near(s, n.gridX, n.gridY, 8)) toast(app, e.k === 'alms' ? `Le roi fait l'aumône à ${nameOf(s, e.idx, 'un sujet')}.` : `Le roi a entendu ${nameOf(s, e.idx, 'un sujet')}.`);
     } else if (e.t === 'key' && e.to === s.playerIdx) {
       toast(app, '🔑 On te confie une clé : tu entres chez eux comme chez toi.');
     }

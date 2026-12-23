@@ -57,7 +57,7 @@ export function npcCaught(s, i, tn) {
   if (k >= 4) { hang(s, i, tn); return k; }
   const fine = Math.min(n.copper | 0, THEFT.fine[k - 1]); if (fine) { setNpc(s, i, { copper: (n.copper | 0) - fine }); townPay(s, tn, fine); } // l'amende va à la caisse du bourg
   if (k === 3) { // le crime : la geôle, pour de vrai
-    const r = cellNear(tn), at = r && (roomSpots(r, 'bed')[0] || r.in);
+    const r = cellNear(tn), at = r && roomSpots.jail(r, i);
     if (at) { setNpc(s, i, { gridX: at[0], gridY: at[1], bitFlags: (getNpc(s, i, N).bitFlags | FL.PRISON) & ~(FL.ASLEEP | FL.COMBAT) }); e.jl = s.day + THEFT.npcJail; e.go = 1; if (s.rt) delete s.rt[i]; }
   }
   return k;

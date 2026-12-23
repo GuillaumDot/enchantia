@@ -62,7 +62,7 @@ export function createElemFx(ctx) {
   E.wind.frustumCulled = false; E.wind.renderOrder = 2; E.wind.visible = false; E.wk = wk;
   E.pLife = new Float32Array(PUFF); E.pMax = new Float32Array(PUFF); E.pPos = new Float32Array(PUFF * 3); E.pVel = new Float32Array(PUFF * 4); E.pK = new Uint8Array(PUFF);
   E.rLife = new Float32Array(RING); E.rPos = new Float32Array(RING * 4);
-  ctx.scene.add(E.puff, E.ring, E.wind);
+  ctx.scene.add(E.puff, E.ring, E.wind); E.puff.userData.below = E.ring.userData.below = 1;
   loadAsset('prop_firepit_embers_ash').then((m) => { if (!m || m.userData.procedural) return; for (let i = 0; i < ASH; i++) { const o = i ? m.clone(true) : m; o.visible = false; ctx.scene.add(o); E.ashPool.push(o); } });
   ctx.elemFx = E;
   return E;

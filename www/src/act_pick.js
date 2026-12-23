@@ -24,8 +24,9 @@ export function bestVoice(opts) {
 
 // list = tous les gestes du tour [{ key, grp: strike|guard|voice|help|cling|door|lob|shove|use, label, ap, off, hit?, best? }], ap = PA restants.
 // -> { main, side: [≤ 3], rest: [le reste, pour le volet], more: un geste du volet est jouable }
-export function pickCombat(list, ap) {
-  const strike = list.find((a) => a.grp === 'strike'), main = canDo(strike, ap) ? strike : WAIT, side = [];
+// mine faux (le tour d'un autre) : le gros bouton accélère le jeu, ou lui rend son allure.
+export function pickCombat(list, ap, mine = true, fast = false) {
+  const strike = list.find((a) => a.grp === 'strike'), main = !mine ? pickCombat.fast[fast ? 1 : 0] : canDo(strike, ap) ? strike : WAIT, side = [];
   const guard = list.find((a) => a.grp === 'guard'), voice = list.find((a) => a.grp === 'voice' && a.best);
   if (guard) side.push(guard); // place fixe, même grisée : on voit que la garde est levée
   if (voice && (canDo(voice, ap) || voice.near)) side.push(voice);
@@ -36,6 +37,8 @@ export function pickCombat(list, ap) {
   const rest = list.filter((a) => a !== main && !side.includes(a));
   return { main, side, rest, more: rest.some((a) => canDo(a, ap)) };
 }
+
+pickCombat.fast = [Object.freeze({ key: 'fast', grp: 'end', label: 'Accélérer', ap: 0, icon: 'icon_wait' }), Object.freeze({ key: 'fast', grp: 'end', label: 'Ralentir', ap: 0, icon: 'icon_wait', lit: true })];
 
 // Mot d'action : « Prendre la lanterne » et « Prendre » disent la même chose.
 const verb = (l) => String(l || '').toLowerCase().replace(/[^a-zàâçéèêëîïôûùüÿœ' ].*$/, '').trim().split(' ')[0];

@@ -27,7 +27,14 @@ export function realmOf(s) {
   return W.rk || (W.rk = { d: s.day, c: CROWN.start, tax: 2, k: -1, ke: 0, cn: s.day, u: [], ur: {}, ec: [0], log: [] });
 }
 export const chronicle = (s, R, code, at = -1) => { R.log.push([s.day, code, at]); if (R.log.length > 12) R.log.shift(); s.events.push({ t: 'crown', k: code, at, tick: s.tick }); };
-export const manor = () => SETTLEMENTS[CROWN.seat].lots.find((l) => l.q === 'noble') || SETTLEMENTS[CROWN.seat].lots[0];
+// Où vit le roi : le logis du château, dans l'enceinte (settle_castle.js), sinon la demeure noble de la cité. manor.court : la grande salle du trône.
+export const manor = () => (SETTLEMENTS[CROWN.seat].spots.castle || {}).seat || SETTLEMENTS[CROWN.seat].lots.find((l) => l.q === 'noble') || SETTLEMENTS[CROWN.seat].lots[0];
+manor.court = () => (SETTLEMENTS[CROWN.seat].spots.castle || {}).court || null;
+manor.sit = (e) => { const l = manor(), c = manor.court(); e.house = [Math.round(l.x), Math.round(l.y)]; e.home = l.door; const w = c || l; e.work = w.door; if (c) e.wf = [c.x, c.y]; return e; }; // le roi loge au logis et tient audience dans la grande salle (hall_life.js)
+manor.posts = () => { // les deux gardes royaux : de part et d'autre de la grande porte
+  const l = manor(), c = manor.court(); if (!c) return [-2, 2].map((k) => ({ work: [l.door[0] - 1, l.door[1] + k], wf: [Math.round(l.x), Math.round(l.y)] }));
+  const [dx, dy] = c.hall.d; return [-1, 1].map((k) => ({ work: [c.door[0] + k * dy, c.door[1] - k * dx], wf: [c.door[0] + 4 * dx, c.door[1] + 4 * dy] }));
+};
 
 export function freeAt(s, x, y) { for (const [a, b] of RING) if (!(s.blocked && s.blocked(x + a, y + b))) return [x + a, y + b]; return [x, y]; }
 // Un sujet du roi naît au monde neuf (roi, garde royale) : posé libre près de (x, y), profil complet, ancres de vie.
@@ -46,7 +53,7 @@ export function crownKing(s, R = realmOf(s)) {
   if (alive(s, R.k) && getNpc(s, R.k, N).entityId === R.ke) return R.k;
   const T = SETTLEMENTS[CROWN.seat], l = manor(), plaza = [Math.round(T.x), Math.round(T.y) + 1];
   const i = spawnSubject(s, l.door[0], l.door[1], { cls: 1, level: 12, copper: 60, weapon: 'sword_steel', armor: 'plate_steel',
-    ext: { job: 'king', town: T.id, house: [Math.round(l.x), Math.round(l.y)], home: l.door, work: l.door, wf: plaza, hearth: plaza, fam: 'de Brumeval', age: 44 } });
+    ext: manor.sit({ job: 'king', town: T.id, wf: plaza, hearth: plaza, fam: 'de Brumeval', age: 44 }) });
   if (i < 0) return -1;
   R.k = i; R.ke = getNpc(s, i, N).entityId; chronicle(s, R, 'reign', T.id);
   return i;
@@ -64,8 +71,8 @@ function succession(s, R) {
   if (!blood && u0 && alive(s, u0.c)) heir = u0.c;
   else if (!blood) for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.unit === undefined || e.town !== CROWN.seat || !alive(s, i)) continue; const lv = getNpc(s, i, K).level; if (lv > bl) { bl = lv; heir = i; } }
   if (heir < 0) { if (R.k !== -1) chronicle(s, R, 'vacant', CROWN.seat); R.k = -1; R.ke = 0; return -1; }
-  const e = s.ext[heir], l = manor();
-  delete e.unit; delete e.rank; e.job = 'king'; e.cls = 1; e.house = [Math.round(l.x), Math.round(l.y)]; e.work = l.door; e.home = l.door;
+  const e = s.ext[heir];
+  delete e.unit; delete e.rank; e.job = 'king'; e.cls = 1; manor.sit(e);
   if (u0 && u0.c === heir) u0.c = -1;
   if (s.rt) s.rt[heir] = null;
   R.k = heir; R.ke = getNpc(s, heir, K).entityId; chronicle(s, R, blood ? 'heir_crowned' : 'crowned', CROWN.seat);

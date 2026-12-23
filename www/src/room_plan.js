@@ -6,13 +6,14 @@
 // lui, de face de préférence. Sinon le meuble va ailleurs, ou n'est pas posé. Les sièges entourent leur table, tournés vers elle.
 // planRoom(r) -> items [{ k, x, y, rot, use, sc, cx, cy, room, face }] ; face : angle du rendu de celui qui s'en sert (assis, couché, debout).
 import { FOOT_DATA } from './foot_data.js';
+import { hallPlan } from './hall_plan.js';
 
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 // Souhait : [modèle, usage, places (C coin du fond, B mur du fond, S côté, F coin de façade, M milieu), échelle, sièges autour (tables)].
 // Usage vide = décor qu'on traverse (tapis, chandelier) ; 'table' = meuble plein qui ne se sert pas (on s'assied autour).
 const W = (k, use, at, sc = 1, n = 0) => [k, use, at, sc, n];
 const BED = W('int_bed', 'bed', 'CS'), HEARTH = W('int_hearth', 'hearth', 'BS'), CHEST = W('int_chest', 'chest', 'SCF'), RUG = W('int_rug', '', 'R'), CANDLE = W('int_candelabra', '', 'F');
-const TABLE = (n) => W('int_table_wood', 'table', 'MS', 1, n), BENCH = W('int_bench', 'seat', 'S'), CUP = W('int_cupboard', 'store', 'SBF'), BARREL = W('prop_barrel', 'store', 'CFS');
+const TABLE = (n) => W('int_table_wood', 'table', 'MS', 1, n), BENCH = W('int_bench', 'seat', 'S'), PEW = W('int_pew', 'seat', 'S', 0.9), CUP = W('int_cupboard', 'store', 'SBF'), BARREL = W('prop_barrel', 'store', 'CFS');
 const CRATE = W('prop_crate', 'store', 'CFS'), BOOKS = W('int_bookshelf', 'store', 'SB');
 export const PLANS = {
   shack: [BED, W('campfire_01', 'hearth', 'BS', 0.7), CRATE, BENCH],
@@ -21,9 +22,9 @@ export const PLANS = {
   manor: [BED, HEARTH, CHEST, TABLE(4), BED, BOOKS, CUP, RUG, CANDLE, CANDLE],
   farm: [BED, HEARTH, CHEST, TABLE(3), BED, BARREL, CRATE],
   cabin: [BED, HEARTH, CHEST, TABLE(2), BED],
-  tavern: [W('int_table_wood', 'bar', 'B', 1.25), BED, HEARTH, TABLE(4), W('prop_barrel', 'store', 'C'), TABLE(4), TABLE(3), W('prop_barrel_02', 'store', 'CF'), W('int_cupboard', 'store', 'SF'), CANDLE], // la salle d'abord : comptoir, le lit de l'aubergiste, qui se loue quand il est debout (bed_life.js), l'âtre, une table
+  tavern: [W('int_bar', 'bar', 'B'), BED, HEARTH, TABLE(4), W('prop_barrel', 'store', 'C'), TABLE(4), TABLE(3), W('prop_barrel_02', 'store', 'CF'), W('int_cupboard', 'store', 'SF'), CANDLE], // la salle d'abord : comptoir, le lit de l'aubergiste, qui se loue quand il est debout (bed_life.js), l'âtre, une table
   smithy: [W('forge_master', 'forge', 'BS', 0.8), W('int_table_wood', 'store', 'CS'), BENCH, BARREL, CHEST],
-  temple: [W('shrine_z1', 'altar', 'B', 0.9), W('int_chest', 'chest', 'BSC', 0.8), BENCH, BENCH, BENCH, BENCH, W('int_candelabra', 'store', 'C'), W('int_candelabra', 'store', 'C'), RUG, CANDLE, CANDLE],
+  temple: [W('int_altar', 'altar', 'B', 0.9), W('int_chest', 'chest', 'BSC', 0.8), PEW, PEW, BENCH, BENCH, W('int_candelabra', 'store', 'C'), W('int_candelabra', 'store', 'C'), RUG, CANDLE, CANDLE],
   barracks: [BED, BED, BED, W('int_straw_bed', 'bed', 'CS'), CHEST, W('int_cupboard', 'store', 'BS'), TABLE(2), W('prop_barricade', '', 'F', 0.5)], // dortoir : trois lits, une paillasse, le coffre de la chambrée (barracks.bunkFor)
   prison: [BED, BED, W('prop_portcullis', 'store', 'B', 0.95), TABLE(1), CHEST],
   bathhouse: [W('prop_well', 'store', 'C', 0.8), HEARTH, W('prop_well', 'store', 'C', 0.8), BENCH, BENCH],
@@ -57,6 +58,7 @@ const RQ = (nx, nz) => (nz > 0 ? 0 : nx > 0 ? 1 : nx < 0 ? -1 : 2); // quart de 
 
 // Plan de la pièce r (r.w x r.dp, porte en r.col, miroir mir) en repère local (lx le long de la façade, lz = 1 rangée de la porte).
 export function planRoom(r, mir = 1) {
+  const drawn = r.hall && hallPlan(r); if (drawn) return drawn; // grande salle : son plan est dessiné (hall_plan.js), jamais retourné
   const hw = (r.w - 1) >> 1, z0 = 2 - r.dp, door = [(r.col | 0) * mir, 1], cells = [];
   for (let lz = z0; lz <= 1; lz++) for (let lx = -hw; lx <= hw; lx++) cells.push([lx, lz]);
   const key = (x, z) => (x + 8) * 32 + (z + 8), inR = (x, z) => x >= -hw && x <= hw && z >= z0 && z <= 1;

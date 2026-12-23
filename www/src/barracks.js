@@ -89,7 +89,7 @@ export function bunkFor(s, i, rm) {
   const e = s.ext[i]; if (!e || (e.unit === undefined && !e.guet) || !rm || (rm.type !== 'barracks' && rm.type !== 'prison')) return null;
   const B = s.bkb || (s.bkb = {}); let c = B[rm.id];
   if (!c || c.d !== s.day) {
-    const beds = roomSpots(rm, 'bed'), L = lodgersOf(s, e.home), A = L.filter((j) => s.ext[j].qt === 0), Bq = L.filter((j) => s.ext[j].qt === 1), C = L.filter((j) => !(s.ext[j].qt === 0 || s.ext[j].qt === 1));
+    const beds = rm.type === 'prison' ? roomSpots(rm, 'bed') : roomSpots.all(rm, 'bed'), L = lodgersOf(s, e.home), A = L.filter((j) => s.ext[j].qt === 0), Bq = L.filter((j) => s.ext[j].qt === 1), C = L.filter((j) => !(s.ext[j].qt === 0 || s.ext[j].qt === 1));
     const m = new Map(), w = Math.max(A.length, Bq.length);
     if (beds.length) { A.forEach((j, k) => m.set(j, beds[k % beds.length])); Bq.forEach((j, k) => m.set(j, beds[k % beds.length])); C.forEach((j, k) => m.set(j, beds[(w + k) % beds.length])); }
     c = B[rm.id] = { d: s.day, m };

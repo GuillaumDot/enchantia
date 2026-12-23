@@ -30,7 +30,7 @@ export function createPhysicsFx(ctx) {
         if (uMask[k] > .5) { vec4 tx = texture2D(uTex, vec2(vUv.x, 1. - (float(k) + vUv.y) / 8.)); c = tx.rgb; a = tx.a * vA; }
         gl_FragColor = vec4(c, a); }` });
   const trails = new THREE.Mesh(tg, trailMat); trails.frustumCulled = false; trails.renderOrder = 2;
-  ctx.scene.add(proj, shards, limbs, trails);
+  ctx.scene.add(proj, shards, limbs, trails); for (const m of [proj, shards, limbs, trails]) m.userData.below = 1;
   const ph = ctx.phys = { ctx, proj, shards, limbs, trails, tPos, tAlpha, tCol,
     pState: new Float32Array(PROJ * 10), pT: new Float32Array(PROJ), pCur: 0, // x y z vx vy vz kind live(1 vol / 2 planté) stuckT seed
     sState: new Float32Array((SHARDS + LIMBS) * 9), sCur: 0, lCur: 0, // x y z vx vy vz rx ry life

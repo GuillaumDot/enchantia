@@ -71,12 +71,15 @@ function infill(t, k, loose) { // toute parcelle libre qui touche une rue reçoi
 function rampart(t, st) { // enceinte du fort : ovale, grand axe tourné par la graine ; portes = routes qui la traversent ; tours régulières
   const n = Math.round(TAU * t.r / 2), ph = hf(t.id, 7) * 6.28, ecc = 0.04 + hf(t.id, 8) * 0.12, R = (a) => t.r * (1 + ecc * Math.cos(2 * (a - ph))) + Math.sin(a * 3 + ph) * 0.4;
   for (let i = 0; i < n * 3; i++) { const a = (i / (n * 3)) * TAU; put(t.x + Math.cos(a) * R(a), t.y + Math.sin(a) * R(a), TC.WALL); }
-  const tw = Math.max(2, Math.round(n / (5 + Math.floor(hf(t.id, 9) * 3))));
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU, gate = st.some((s) => s.road && off(a, s.a) < 1.6 / t.r);
-    t.walls.push({ x: t.x + Math.cos(a) * R(a), y: t.y + Math.sin(a) * R(a), rot: -a - Math.PI / 2, k: gate ? 'gate' : i % tw === (tw >> 1) ? 'tower' : 'wall', a });
-  }
-  t.walls = t.walls.filter((w, i, l) => w.k !== 'gate' || l[i - 1]?.k !== 'gate'); // une seule porte par route
+  const tw = Math.max(2, Math.round(n / (5 + Math.floor(hf(t.id, 9) * 3)))), P = (i) => { const a = (i / n) * TAU; return [t.x + Math.cos(a) * R(a), t.y + Math.sin(a) * R(a)]; };
+  const side = (p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1]; return { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, rot: -Math.atan2(-dx, dy) - Math.PI / 2, len: Math.hypot(dx, dy) }; }; // corde de l'ovale : son milieu, son cap (le long du mur, pas du rayon)
+  const S = [], HW = 1.6, jamb = (s, d) => { const p = P(s.i); return [p[0] - Math.sin(s.a) * HW * d, p[1] + Math.cos(s.a) * HW * d]; }; // une porte regarde sa route (cap du rayon) : le mur vient à ses piles
+  for (let i = 0; i < n; i++) { const a = (i / n) * TAU, gate = st.some((s) => s.road && off(a, s.a) < 1.6 / t.r); if (gate && S.length && S[S.length - 1].gate && S[S.length - 1].i === i - 1) continue; if (gate || i % tw === (tw >> 1)) S.push({ i, gate, a }); } // une seule porte par route
+  S.forEach((s, j) => { // tours et portes, dans l'ordre ; entre elles, des pans égaux qui se touchent bout à bout, de cœur de tour à cœur de tour
+    const p = P(s.i), e = S[(j + 1) % S.length], i0 = s.i + (s.gate ? HW / 2 : 0), i1 = e.i + (j + 1 < S.length ? 0 : n) - (e.gate ? HW / 2 : 0), m = Math.max(1, Math.round(i1 - i0)), V = (q) => (q === 0 && s.gate ? jamb(s, 1) : q === m && e.gate ? jamb(e, -1) : P(i0 + (i1 - i0) * q / m));
+    t.walls.push({ x: p[0], y: p[1], rot: s.gate ? -s.a - Math.PI / 2 : side(P(s.i - 0.5), P(s.i + 0.5)).rot, k: s.gate ? 'gate' : 'tower', a: s.a });
+    if (i1 - i0 > 0.2) for (let q = 0; q < m; q++) { const c = side(V(q), V(q + 1)); t.walls.push({ x: c.x, y: c.y, rot: c.rot, k: 'wall', a: ((i0 + (i1 - i0) * (q + 0.5) / m) / n) * TAU, sx: c.len * 1.03 }); }
+  });
 }
 
 function common(t, k) { // pré commun du village-rond : couronne de maisons tournées vers lui, chemin de ronde devant les portes

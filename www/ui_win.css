@@ -67,3 +67,8 @@
 .win-pages button.on { color: var(--gold-hi); border-color: var(--gold); background: rgba(201,164,92,.14); }
 /* Ouverture douce des fenêtres (désactivée si l'appareil demande moins d'animations). */
 @media (prefers-reduced-motion: no-preference) { .win:not(.hidden) .win-body, .win:not(.hidden) .win-tabs { animation: winIn .18s ease-out; } @keyframes winIn { from { opacity: 0; transform: translateY(6px); } } }
+/* Compagnons : équiper les siens (ui_mate_gear.js) */
+.mg-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; } .mg-row { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 10px 4px 6px; text-align: left; border-image: none; border: 1px solid #3a3128; border-radius: 8px; background: rgba(0,0,0,.3); box-shadow: none; font-variant: normal; letter-spacing: 0; }
+.mg-row .inv-ico { flex: none; font-size: 34px; } .mg-row .sh-st { flex: 1; } .mg-row .sh-st b { font-size: 13px; } .mg-row .sh-st small { font-size: 11px; font-variant: normal; letter-spacing: 0; } .mg-row i { font-style: normal; font-size: 13px; white-space: nowrap; } .mg-row .good, .mg-msg.good { color: #9ac85a; } .mg-row .bad, .mg-msg.bad { color: #e0a070; } .mg-row.off, .mg-chip.off { opacity: .45; }
+.mg-sack { margin-top: 8px; } .mg-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; } .mg-chip { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 2px 12px 2px 6px; border-image: none; border: 1px solid #3a3128; border-radius: 20px; background: rgba(0,0,0,.3); box-shadow: none; font-size: 12px; font-variant: normal; letter-spacing: 0; } .mg-chip .inv-ico { font-size: 26px; } .mg-msg { margin: 6px 0; font-size: 13px; }
+@media (max-width: 620px) { .mg-rows { grid-template-columns: 1fr; } }

@@ -6,7 +6,7 @@
 // hauts faits ont déjà les leurs). La gloire s'use si l'on ne fait plus rien ; une légende, elle, reste.
 // Sauvegardé : s.w.rn = { L: [[idx, gloire, ombre, code dominant, compte, rang, jour, surnom]], p: [prodiges révélés] } (24 au plus).
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc } from './state.js';
+import { getNpc, setNpc } from './state.js'; import { realX } from './fold.js';
 import { worldOf } from './climate.js';
 import { placeAt } from './repute.js';
 import { birth, tidByKey } from './tidings.js';
@@ -62,7 +62,7 @@ function rise(s, r) {
   if (to <= r[RK]) return false;
   r[RK] = to; r[EP] = r[D] > r[G] ? (r[TK] >= 20 ? r[TK] : 20) : r[TK] < 20 ? r[TK] : 11; r[DAY] = s.day;
   const i = r[I], n = getNpc(s, i, N), me = i === s.playerIdx;
-  if (!me) { setNpc(s, i, { level: Math.min(RENOWN.lv, (n.level | 0) + 1) }); birth(s, 'renown', { at: placeAt(n.gridX, n.gridY), x: n.gridX, y: n.gridY, lv: Math.min(2, to - 1), a: [i, r[EP], to], u: `rn:${i}:${to}` }); }
+  if (!me) { setNpc(s, i, { level: Math.min(RENOWN.lv, (n.level | 0) + 1) }); birth(s, 'renown', { at: placeAt(realX(n.gridX), n.gridY), x: realX(n.gridX), y: n.gridY, lv: Math.min(2, to - 1), a: [i, r[EP], to], u: `rn:${i}:${to}` }); }
   s.events.push({ t: 'renown', idx: i, rank: to, ep: r[EP], dark: r[D] > r[G] ? 1 : 0, tick: s.tick });
   return true;
 }

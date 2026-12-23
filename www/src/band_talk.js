@@ -7,14 +7,14 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { worldOf } from './climate.js';
 import { note } from './causes.js';
-import { isCalm } from './interact_beast.js';
+import { isCalm } from './interact_beast.js'; import { mates } from './squad.js';
 import { traitsOf } from './hero_traits.js';
 import { personOf } from './npc_names.js';
 import { RANKS } from './outlaw_fate.js';
 import { bandOf, rankOf, rankName } from './band_rank.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
-export const TALK = Object.freeze({ fee: 20, lvl: 3, follow: 3, share: 10, loyal: Object.freeze(['loyal', 'proud', 'stoic']) });
+export const TALK = Object.freeze({ fee: 20, lvl: 3, share: 10, loyal: Object.freeze(['loyal', 'proud', 'stoic']) });
 const recOf = (s, i) => { const e = s.ext[i], C = s.w && s.w.cz; return e && e.grp !== undefined && C && C.g[e.grp] ? C.g[e.grp] : null; };
 const isBandit = (s, i) => { const n = getNpc(s, i, N); return !!(n.bitFlags & FL.HOSTILE) && !(n.bitFlags & FL.BEAST) && (n.ageLife & 7) >= 3 && rankOf(s, i) >= 0; };
 const her = (s, i) => personOf(s, i).sex === 1;
@@ -86,8 +86,8 @@ function leave(s, i) {
 }
 
 function come(s, i, r) {
-  const e = s.ext[i], n = getNpc(s, i, N), t = traitsOf(s, i).temper.k, F = Object.keys(s.ext).filter((j) => s.ext[j] && s.ext[j].follow).length;
-  if (F >= TALK.follow) return 'Tu as déjà ta troupe. Il n\'y a pas de place pour moi.';
+  const e = s.ext[i], n = getNpc(s, i, N), t = traitsOf(s, i).temper.k;
+  if (mates.full(s)) return 'Tu as déjà ta troupe. Il n\'y a pas de place pour moi.';
   const tired = rankOf(s, i) === 3 || (r.h | 0) >= 1 || !!e.was;
   if (TALK.loyal.includes(t) || !tired) return t === 'loyal' ? 'Je ne trahis pas les miens. Va-t\'en.' : 'Et retourner gratter la terre pour trois sous ? Non.';
   const g = e.grp; for (const k of ['grp', 'den', 'lead', 'hearth', 'site']) delete e[k];

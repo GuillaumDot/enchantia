@@ -26,6 +26,7 @@ export const ASSET_MANIFEST = Object.freeze({
   tree_dead_01: E('kenney', 'set', 2), stump_01: E('kenney', 'set', 2), palisade_burnt: E('avramania', 'set', 2), watchtower_z2: E('avramania', 'building', 2, { roof: true }),
   tree_twisted_01: E('kenney', 'set', 3), reeds_01: E('kenney', 'set', 3), boat_row: E('kenney', 'set', 3), bridge_wood: E('kenney', 'set', 3),
   ruin_wall_01: E('kaykit', 'set', 4), pillar_broken: E('kaykit', 'set', 4), archway_stone: E('kaykit', 'set', 4), rubble_pile: E('kaykit', 'set', 4),
+  castle_wall_walk: E('custom', 'set', 5), watchtower_wood: E('custom', 'building', 2, { roof: true }), rampart_plank: E('custom', 'set', 4), // chemin de ronde dallé, tour des palissades, passerelle (scripts/decor/ramparts.mjs)
   castle_wall_z5: E('kenney', 'set', 5), castle_gate_z5: E('kenney', 'set', 5), throne_z5: E('kaykit', 'set', 5), banner_z5: E('kaykit', 'set', 5, { sway: true }),
   int_table_wood: E('kaykit', 'interactive'), int_bench: E('kaykit', 'interactive'), int_bed: E('kaykit', 'interactive'), int_straw_bed: E('custom', 'interactive'), int_chest: E('kaykit', 'interactive', 0, { pivot: 'Pivot_Lid' }),
   int_hearth: E('avramania', 'interactive', 0, { light: true }), prop_door_wood: E('avramania', 'interactive', 0, { pivot: 'Pivot_Hinge' }),
@@ -47,6 +48,8 @@ export const ASSET_MANIFEST = Object.freeze({
   bldg_mill: E('custom', 'building', 0, { roof: true, pivot: 'Pivot_Sails' }), bldg_dock: E('custom', 'set'), cave_entrance: E('custom', 'set'), boat_barque: E('custom', 'set', 0, { pivot: 'Pivot_OarL' }),
   wall_wood: E('custom', 'interactive'), wall_stone: E('custom', 'interactive'), roof: E('custom', 'interactive'), forge_master: E('custom', 'interactive', 0, { light: true }), mill: E('custom', 'interactive', 0, { pivot: 'Pivot_Stone' }),
   int_candelabra: E('custom', 'interactive', 0, { light: true }), int_alchemy_table: E('custom', 'interactive', 0, { light: true }),
+  ...Object.fromEntries(['tavern', 'tavern_l', 'tavern_r', 'tavern_sq', 'church', 'castle'].map((k) => ['hall_' + k, E('custom', 'building', 0, { roof: true })])), // grandes salles à leur vraie taille (scripts/decor/halls.mjs)
+  ...Object.fromEntries(['bar', 'kegs', 'table_long', 'pew', 'altar', 'lectern', 'font', 'pillar', 'post', 'chandelier', 'screen', 'weapon_rack', 'tapestry', 'window_glass', 'window', 'bed_royal', 'stair_wood', 'stair_stone', 'ladder', 'stairwell', 'hatch', 'shelf', 'wine_rack', 'coffin', 'sacks'].map((k) => ['int_' + k, E('custom', 'interactive')])), // leurs meubles (hall_furniture.mjs), étages et caves (levels.mjs)
   ...Object.fromEntries(['int_chair_wood', 'int_bookshelf', 'int_rug', 'int_cupboard'].map((k) => [k, E('custom', 'interactive')])),
   ...Object.fromEntries(['crop_stage1', 'crop_stage2', 'crop_stage3', 'corpse_stage1', 'corpse_stage2', 'corpse_stage3', 'ore_copper', 'ore_iron', 'ore_silver', 'ore_gold', 'ore_coal', 'ore_starsteel'].map((k) => [k, E('custom', 'set')])),
   ...Object.fromEntries(['chicken', 'goat', 'sheep', 'pig', 'cow', 'wyrm', 'eel', 'fox', 'lynx', 'chamois', 'roe', 'ghoul'].map((k) => ['beast_' + k, E('custom', 'beast')])), // faune : scripts/make_fauna_glb.mjs

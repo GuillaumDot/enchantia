@@ -56,7 +56,7 @@ export function feedSoul(s, ev) {
       case 'ally_heal': if (good(s, e.idx, 'care', e.of)) k++; break;
       case 'mate_care': if (e.idx !== e.d && good(s, e.idx, 'care', e.d)) k++; break;
       case 'alms': if (good(s, e.idx, 'alms', e.to ?? -1)) k++; break;
-      case 'share': if (good(s, e.a, 'gift', e.b)) k++; break;
+      case 'gift': if (e.need && good(s, e.from, 'gift', e.idx)) k++; break; // donné à qui en avait besoin (barter.js) ; un pain de trop n'est pas une vertu
       case 'skin_share': if (good(s, e.from, 'gift', e.idx)) k++; break;
       case 'npc_quest': if (e.k === 'done' && good(s, e.by, 'help', e.giver)) k++; break;
       case 'knack_lesson': case 'lesson': case 'npc_lesson': if (good(s, e.by, 'teach', e.idx)) k++; break;

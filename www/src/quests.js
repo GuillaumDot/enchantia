@@ -6,7 +6,7 @@
 // role, key, n, reward, day, done, kind, ch, have, who, at, x, y, r, place, it, tr, w, pay, town, say, ti } ; les anciennes
 // sauvegardes (sans kind) restent des « fetch ».
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc } from './state.js';
+import { getNpc, setNpc } from './state.js'; import { realX } from './fold.js';
 import { npcRole } from './npc_look.js';
 import { beastKind } from './herd.js';
 import { setWaypoint } from './map_data.js';
@@ -24,7 +24,7 @@ const bag = (s) => { const e = ext(s, s.playerIdx); return e.inv || (e.inv = {})
 const match = (k, key) => k === key || (key.endsWith('_') && k.startsWith(key));
 const count = (inv, key) => Object.keys(inv).reduce((a, k) => a + (match(k, key) ? inv[k] | 0 : 0), 0);
 const kindOf = (q) => q.kind || 'fetch';
-const flags = (s, i) => s.dv.getUint32(i * 64 + 32, true);
+const flags = (s, i) => s.dv.getUint32(i * 64 + 32, true), posX = (s, i) => s.dv.getInt16(i * 64 + 4, true), posY = (s, i) => s.dv.getInt16(i * 64 + 6, true);
 const news = (s, text) => { const q = s.qnews || (s.qnews = []); if (q.length < 6) q.push(text); };
 const prey = (s, i, f) => (f & FL.BEAST ? beastKind(getNpc(s, i, N), s.ext[i]) : f & FL.HOSTILE ? 'bandit' : '');
 
@@ -35,7 +35,7 @@ export const questReady = (s, q) => questHave(s, q) >= q.n;
 export const questCard = (s, q) => questInfo(q, questHave(s, q));
 
 function preyNear(s, key, g) { // la proie existe-t-elle vraiment, vivante, à portée du commanditaire ?
-  for (let i = 0; i < s.npcCount; i++) { const f = flags(s, i); if (!(f & FL.ALIVE) || i === s.playerIdx || prey(s, i, f) !== key) continue; const n = getNpc(s, i, P); if (Math.abs(n.gridX - g.gridX) <= PREY && Math.abs(n.gridY - g.gridY) <= PREY) return true; }
+  for (let i = 0; i < s.npcCount; i++) { if (Math.abs(posX(s, i) - g.gridX) > PREY || Math.abs(posY(s, i) - g.gridY) > PREY) continue; const f = flags(s, i); if (f & FL.ALIVE && i !== s.playerIdx && prey(s, i, f) === key) return true; } // la portée d'abord : lire l'espèce de 700 êtres pour chaque demandeur coûtait 20 ms
   return false;
 }
 
@@ -113,7 +113,7 @@ export function abandonQuest(s, q) { // le commanditaire ne proposera plus rien 
 
 function aim(s, q, scan) { // pose l'objectif de la boussole sur la cible de la quête suivie (seulement quand elle change)
   const k = kindOf(q); let x, y, name;
-  if (questReady(s, q)) { const g = getNpc(s, q.idx, N); x = g.gridX; y = g.gridY; name = q.who || 'Commanditaire'; }
+  if (questReady(s, q)) { const g = getNpc(s, q.idx, N); x = realX(g.gridX); y = g.gridY; name = q.who || 'Commanditaire'; }
   else if (k === 'visit' || k === 'deliver' || k === 'spectre' || k === 'cart') { x = q.x; y = q.y; name = k === 'spectre' ? 'Spectre : ' + q.foe : q.place; }
   else if (k === 'hunt' && scan) { // piste : la proie vivante la plus proche
     const p = getNpc(s, s.playerIdx, P); let bd = TRAIL;

@@ -19,9 +19,9 @@ import { residents } from './owner.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, M = {};
 // Force des serrures (0 = pas de serrure) : porte et coffre, par type de pièce (interiors.js ROOM_FR).
-export const DOOR_LOCK = Object.freeze({ cottage: 1, shack: 0, house: 2, manor: 4, farm: 1, cabin: 1, tavern: 0, tavern_port: 0, inn: 0, smithy: 3, temple: 0,
+export const DOOR_LOCK = Object.freeze({ cottage: 1, shack: 0, house: 2, manor: 4, farm: 1, cabin: 1, tavern: 0, tavern_port: 0, inn: 0, smithy: 3, temple: 0, chapel: 0, castle: 4, keep: 4,
   barracks: 4, prison: 5, bathhouse: 2, mill: 2, herbalist: 2, stable: 1, black_market: 3, workshop: 2, granary: 3, store: 3, barn: 1, shed: 1 });
-export const CHEST_LOCK = Object.freeze({ cottage: 0, shack: 0, house: 1, manor: 3, farm: 0, cabin: 0, tavern: 1, tavern_port: 1, inn: 1, smithy: 2, temple: 3,
+export const CHEST_LOCK = Object.freeze({ cottage: 0, shack: 0, house: 1, manor: 3, farm: 0, cabin: 0, tavern: 1, tavern_port: 1, inn: 1, smithy: 2, temple: 3, chapel: 2, castle: 4, keep: 3,
   barracks: 2, prison: 3, bathhouse: 1, mill: 1, herbalist: 1, stable: 0, black_market: 4, workshop: 1, granary: 0, store: 2, barn: 0, shed: 0 });
 export const GATE_LOCK = Object.freeze({ hamlet: 1, village: 2, town: 3, city: 4, fort: 4 });
 export const ROYAL_LOCK = 5; // le coffre de la demeure où loge le roi (crown.js) : le plus fort de l'île
@@ -131,7 +131,7 @@ export function bumpLocked(s, r, i, x0, y0) {
   const L = lk(s); if (!(L.msg > s.tick && L.mr === r.id)) { L.msg = s.tick + 30; L.mr = r.id; s.events.push({ t: 'lock', k: 'locked', what: 'door', id: r.id, idx: i, pick: hasPick(s, i), why: doorLock.why(s, r), x: r.out[0], y: r.out[1], tick: s.tick }); }
   return true;
 }
-bumpLocked.has = hasPick;
+bumpLocked.has = hasPick; bumpLocked.quiet = (s, r, x0, y0) => doorLock(s, r, roomAt(x0, y0) === r) > 0; // sans rien annoncer (doors.bumpDoor.aim)
 
 // Une fois par seconde : le héros qui rôde dans la maison d'autrui la nuit, debout ou torche au poing, peut réveiller un dormeur.
 export function stepLocks(s) {

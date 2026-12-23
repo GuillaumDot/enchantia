@@ -99,7 +99,7 @@ function reach(F, ax, ay, az, q, r, feet, A) {
 
 function clearPost(R, L, u, dt, mesh) {
   const F = FLD, c = u.clr || (u.clr = [0, 0]), C = L.clr || init(L), p = mesh.position, mv = u.mv || {};
-  const feet = p.y - (mv.lift || 0), quiet = !F || !C.ok || u.beast || u.seat || u.lift || (u.off && !u.off.talk) || LOW.test(R.fu || R.lo || '');
+  const feet = p.y - (mv.lift || 0), quiet = !F || !C.ok || u.beast || u.seat || u.lift || u.off || LOW.test(R.fu || R.lo || '');
   if (quiet || !fieldAt(F, p.x, p.z, o) || o.d > CLEAR.reach) { // posé ailleurs (vite rendu à sa place), ou rien à portée
     if (c[0] || c[1]) { const k = Math.exp(-dt * (quiet ? 6 : 1.2)); c[0] *= k; c[1] *= k; if (Math.abs(c[0]) + Math.abs(c[1]) < 0.004) c[0] = c[1] = 0; }
     u.capeMax = 9; C.h[0][0] = C.h[0][1] = C.h[1][0] = C.h[1][1] = 0; return;
@@ -120,7 +120,7 @@ function clearPost(R, L, u, dt, mesh) {
   }
   for (const n of C.on) C.q1[n].copy(C.b[n].quaternion);
   reset(acc); // 2. le corps et ce qu'il porte
-  const soft = u.spot || u.lnP || LEAN.test(R.fu || '') ? CLEAR.soft : 0;
+  const soft = (u.spot && !u.spot.talk) || u.lnP || LEAN.test(R.fu || '') ? CLEAR.soft : 0;
   const bR = bodyRadius.fromMesh(mesh) + CLEAR.cloth, hR = u.age !== undefined && (u.age & 7) < 3 ? bR * 0.62 : CLEAR.head * s;
   for (const n of BODY) hit(F, v.setFromMatrixPosition(C.b[n].matrixWorld), (n === 'Head' ? hR : bR) * (soft || 1), feet, acc, B);
   for (const G of C.gear) if (G.hand < 0 && G.m.visible) for (const q of G.pts) if (!far(v.copy(q).applyMatrix4(G.m.matrixWorld))) reach(F, vC.x, vC.y, vC.z, v, CLEAR.gear, feet, acc);

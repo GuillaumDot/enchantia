@@ -21,12 +21,15 @@ import { gardenPieces } from './gfx_garden.js';
 import { BLDG, lotCells, modelFor } from './room_fit.js';
 import { townSolid } from './town_solid.js';
 import { footOf as emprise } from './foot.js';
+import { wallKey } from './rampart.js';
 import { wallsOf } from './gate_frame.js';
+import { heart } from './settle_halls.js';
 import { thingAt } from './thing_at.js';
+import { shadowMerge } from './gfx_shadow.js';
 
 const C = 2;
 const SMALL = /int_|prop_|fence|tomb|wood|laundry|hay|anvil|mushroom|boat|banner|sign/;
-const WALL = thingAt.WALL, WOODY = thingAt.WOODY; // pièces de rempart, architecture par région : les mêmes pour l'œil et pour la grimpe (thing_at.js)
+const WOODY = thingAt.WOODY; // architecture par région : les mêmes pour l'œil et pour la grimpe (thing_at.js)
 const ALL = [...SETTLEMENTS, ...SITES];
 const hv = (x, y, k) => { let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
@@ -74,13 +77,14 @@ function buildTown(ctx, t) {
     const st = WOODY[t.style] || '';
     for (const l of t.lots) {
       const type = modelFor.type(l);
-      lotId = (roomAt(l.x, l.y) || cur).id | 0;
-      if (type !== 'cemetery') room(spawn, ctx, l.x, l.y, type, l.rot, st);
+      const [hx, hy] = heart(l); lotId = (roomAt(hx, hy) || cur).id | 0;
+      if (type !== 'cemetery' && !l.part) room(spawn, ctx, hx, hy, type, l.rot, st); // l.part : aile d'une grande salle (settle_halls.js)
       lotId = 0; for (const [k, x, y, rot, i] of townSolid.dress(t, l)) put(spawn, ctx, k, x, y, rot, 1, 1, i); // accessoire de façade, tombes
     }
     lotId = 0;
     const tg = GATES.filter((g) => g.town === t.id); // portails dans l'axe du rempart, sur le passage réel de la rue + herse mobile (gfx_interior)
-    for (const w of wallsOf(t)) { const [k, sx] = WALL[w.k]; put(spawn, ctx, k, w.x, w.y, w.rot, w.sx || sx, 1); } // pans rognés et comblés jusqu'aux portails (gate_frame.js)
+    for (const w of wallsOf(t)) { const [k, sx] = wallKey(t, w); put(spawn, ctx, k, w.x, w.y, w.rot, w.sx || sx, 1); } // pans rognés et comblés jusqu'aux portails (gate_frame.js)
+    for (const b of wallKey.planks(t)) put(spawn, ctx, 'rampart_plank', b.x, b.y, b.rot, b.len, 1, -1, b.h); // passerelles des angles (rampart.js)
     for (const g of tg) {
       const rot = g.f.rot, sx = g.f.sx, a = put(spawn, ctx, 'castle_gate_z5', g.x, g.y, rot, sx, 1.25), b = put(spawn, ctx, 'prop_portcullis', g.x, g.y, rot, sx * 0.98, 1);
       if (a) a.scale.y = 1 + (sx - 1) * 0.45; if (b) { b.scale.y = (a ? a.scale.y : 1) * 1.08; b.userData.vr = 0; const dr = dressGate(ctx, a, b, g, sx, a ? a.scale.y : 1); cur.pieces.push(dr.grp); (ctx.gateProps || (ctx.gateProps = [])).push({ a: b, g, d: a, dr }); } // battants vers l'intérieur (gfx_gate.js)
@@ -90,8 +94,8 @@ function buildTown(ctx, t) {
       if (f.house) room(spawn, ctx, f.house.x, f.house.y, 'farm', f.house.rot, st);
       lotId = 0; put(spawn, ctx, 'haystack', f.hay[0], f.hay[1], f.a);
     }
-    for (const w of t.works || []) room(spawn, ctx, w.x, w.y, '', w.rot, st, w.k); // bâtiments de travail des motifs (settle_kits.js)
-  } else for (const l of t.lots) { lotId = (roomAt(l.x, l.y) || cur).id | 0; if (l.key === 'stilt_hut' && !lotCells.room(l.x, l.y)) put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); else room(spawn, ctx, l.x, l.y, 'cabin', l.rot, 'wood'); } // lieu de regroupement (settle_sites.js)
+    for (const w of t.works || []) { lotId = w.hall ? (roomAt(w.x, w.y) || cur).id | 0 : 0; room(spawn, ctx, w.x, w.y, '', w.rot, st, w.k); } lotId = 0; // bâtiments de travail des motifs (settle_kits.js)
+  } else for (const l of t.lots) { const [hx, hy] = heart(l); lotId = (roomAt(hx, hy) || cur).id | 0; if (l.key === 'stilt_hut' && !lotCells.room(l.x, l.y)) put(spawn, ctx, l.key, l.x, l.y, l.rot, l.sx, l.sx); else room(spawn, ctx, hx, hy, 'cabin', l.rot, 'wood'); } // lieu de regroupement (settle_sites.js)
   lotId = 0;
   const cg = wallsOf.castle(t); // porte du château élargie sur l'escalier de sa rue (gate_frame.js)
   t.props.forEach((p, i) => (t.kind === 'mark' && p.sx > 1.3 ? big(spawn, ctx, p, i) : cg && p.k === 'castle_gate_z5' ? openWay(ctx, put(spawn, ctx, p.k, p.x, p.y, p.rot, cg.sx, cg.sx, i)) : put(spawn, ctx, p.k, p.x, p.y, p.rot, p.sx || 1, p.sx && !BATCH.test(p.k) ? p.sx : 1, i)));
@@ -119,20 +123,34 @@ function dropTown(ctx, rec) { // bourg trop loin : objets retirés de la scène,
   for (const id of rec.lots) ctx.lotInst.delete(id);
 }
 
+// Un lot est dessiné en entier dès qu'un coin s'en voit : les pièces lourdes d'un bourg (remparts, maisons) vont donc par voisinage, et ce qui
+// est derrière soi ou loin de la zone d'ombre n'est plus envoyé. Un lot léger reste d'un bloc : un dessin de plus coûte plus que ses triangles.
+const HEAVY = 3000, SPAN = 9; // triangles à partir desquels on partage ; étendue (cases) en dessous de laquelle on ne partage plus
+function bunches(list, tris) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of list) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  if (list.length * tris < HEAVY || Math.max(x1 - x0, y1 - y0) <= SPAN) return [list];
+  const k = x1 - x0 > y1 - y0 ? 'x' : 'y', mid = k === 'x' ? (x0 + x1) / 2 : (y0 + y1) / 2;
+  return [...bunches(list.filter((p) => p[k] <= mid), tris), ...bunches(list.filter((p) => p[k] > mid), tris)];
+}
+
 const _m = new THREE.Matrix4();
-function batch(ctx, rec, key, root) {
-  const list = rec.batch[key], g = new THREE.Group(); root.updateMatrixWorld(true);
-  root.traverse((o) => {
-    if (!o.isMesh) return;
-    const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = im.receiveShadow = true;
-    list.forEach((p, i) => {
-      im.setMatrixAt(i, footOf.mat(_m, p, p.sx, key.startsWith('pillar') ? p.sx : p.sy || 1, p.sz, o.matrixWorld)); // cisaillé : le rempart suit la pente
-      if (p.pi >= 0) { let e = rec.mv.get(p.pi); if (!e) rec.mv.set(p.pi, e = { a: null, parts: [], p, key }); e.parts.push({ im, i, w: o.matrixWorld }); }
-      if (p.lot) { const L = ctx.lotInst || (ctx.lotInst = new Map()); let e = L.get(p.lot); if (!e) { L.set(p.lot, e = { x: p.x * C, z: p.y * C, parts: [], cut: false }); rec.lots.push(p.lot); } e.parts.push({ im, i, m: _m.clone() }); } // instance masquable (maison ouverte en coupe)
-    });
-    im.computeBoundingSphere(); g.add(im);
-  });
-  g.userData = { town: rec.t.id, t: rec.t, key: 'batch_' + key }; ctx.scene.add(g); rec.groups.push(g);
+function batch(ctx, rec, key, root) { // un groupe par voisinage, une ombre par modèle et non par matière (gfx_shadow.js)
+  const ms = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh) ms.push(o); });
+  const sh = shadowMerge(root, ms), tris = ms.reduce((n, o) => n + (o.geometry.index || o.geometry.attributes.position).count / 3, 0);
+  for (const list of bunches(rec.batch[key], tris)) {
+    const g = new THREE.Group();
+    for (const o of ms.concat(sh.fused)) {
+      const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = im.receiveShadow = true;
+      if (!sh.own.has(o)) { im.layers.mask = o.layers.mask; if (o.name === 'ombre') { im.name = 'ombre'; im.receiveShadow = false; im.userData.noGrip = 1; } else im.castShadow = false; }
+      list.forEach((p, i) => {
+        im.setMatrixAt(i, footOf.mat(_m, p, p.sx, key.startsWith('pillar') ? p.sx : p.sy || 1, p.sz, o.matrixWorld)); // cisaillé : le rempart suit la pente
+        if (p.pi >= 0) { let e = rec.mv.get(p.pi); if (!e) rec.mv.set(p.pi, e = { a: null, parts: [], p, key }); e.parts.push({ im, i, w: o.matrixWorld }); }
+        if (p.lot) { const L = ctx.lotInst || (ctx.lotInst = new Map()); let e = L.get(p.lot); if (!e) { L.set(p.lot, e = { x: p.x * C, z: p.y * C, parts: [], cut: false }); rec.lots.push(p.lot); } e.parts.push({ im, i, m: _m.clone(), k: key }); } // instance masquable (maison ouverte en coupe)
+      });
+      im.computeBoundingSphere(); g.add(im);
+    }
+    g.userData = { town: rec.t.id, t: rec.t, key: 'batch_' + key }; ctx.scene.add(g); rec.groups.push(g);
+  }
 }
 
 const _s = new THREE.Sphere();
@@ -152,7 +170,7 @@ function stream(ctx, cx, cy) { // au plus un bourg construit par passage (pas de
   return best ? 1 : 0;
 }
 
-export function cutLot(e, on) { if (e.cut === on) return; e.cut = on; for (const q of e.parts) { q.im.setMatrixAt(q.i, on ? ZERO : q.m); q.im.instanceMatrix.needsUpdate = true; } } // masque / rétablit une maison instanciée
+export function cutLot(e, on) { if (e.cut === on) return; e.cut = on; for (const q of e.parts) { if (q.off) q.off.visible = !on; q.im.setMatrixAt(q.i, on || q.off ? ZERO : q.m); q.im.instanceMatrix.needsUpdate = true; } } // masque / rétablit une maison instanciée (q.off : sa porte tourne, gfx_doors.js dessine ce groupe à la place)
 
 function townTick(ctx, px, pz) {
   const g = ctx.grid; if (!g || (ctx.townT = (ctx.townT | 0) + 1) % 20 !== 1) return 0;

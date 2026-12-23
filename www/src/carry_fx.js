@@ -49,9 +49,9 @@ function barks(ctx, s, wave) {
   const d2 = (m) => (m.position.x - hx) ** 2 + (m.position.z - hz) ** 2, loud = (k) => (k === 'warn' || k === 'draw' ? 0 : 1);
   wave.sort((a, b) => loud(a[0][3]) - loud(b[0][3]) || d2(a[1]) - d2(b[1]));
   let n = 0;
-  for (const [[tick, w, , k, why], m] of wave) {
+  for (const [[tick, w, i, k, why], m] of wave) {
     const t = uneaseLine(k, why, hash2D(w, tick | 0, 31)); if (!t) continue;
-    showBark(ctx.barks, m, t, !loud(k)); m.userData.talkT = 2.4; if (++n >= 2) break;
+    showBark(ctx.barks, m, t, !loud(k), 0, i); m.userData.talkT = 2.4; if (++n >= 2) break;
   }
   if (n) F.barkT = 1.2;
   return n;

@@ -13,7 +13,7 @@ import { bloodScent } from './wounds.js';
 import { isFeud, inParty } from './relations.js';
 import { judge, JUDGE } from './judge.js'; import { initOf, opener, awareOf, INIT } from './initiative.js';
 import { sightOf, spot, moved, canHide, noticeR, speedOf } from './perceive.js'; import { strike } from './eco_hunt.js';
-import { hailOn, hailBegin, hailStep } from './hail_hero.js'; import { circleStep } from './mob_pack.js'; // le brigand qui veut ta bourse te hèle avant d'attaquer
+import { roomAt } from './interiors.js'; import { hailOn, hailBegin, hailStep } from './hail_hero.js'; import { circleStep } from './mob_pack.js'; // le brigand qui veut ta bourse te hèle avant d'attaquer
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, O = {};
 export const SIGHT = [5, 3, 2]; // rayon de détection (cases) : debout / accroupi / couché
@@ -116,7 +116,7 @@ export function stepThreats(s, st, dt, sprint = false) {
     const n = getNpc(s, i, N);
     if (!isThreat(n, s, i)) { const t0 = th[i]; if (t0 && t0.m === 'hail' && t0.h.r) hailStep(s, i, n, t0, cheb(n, p), p, dt, out); if (t0) delete th[i]; continue; } // payé, il se calme : l'issue du hèlement se dit encore
     let d = cheb(n, p), t = th[i], go = 0;
-    if (d > THREAT.far) { if (t) { if (t.st >= ST.ALERT && t.m !== 'stalk') out.push({ k: 'lost', idx: i }); delete th[i]; } continue; }
+    if (d > THREAT.far || roomAt.apart(n.gridX, n.gridY, p.gridX, p.gridY)) { if (t) { if (t.st >= ST.ALERT && t.m !== 'stalk') out.push({ k: 'lost', idx: i }); delete th[i]; } continue; }
     const R = noticeR(s, i, s.playerIdx, sprint); // vue, ouïe, flair, sens du Cercle de i ; bruit et discrétion du héros
     if (thm && thm[i]) { if (thm[i].u > s.tick && d > 1) { if (t) delete th[i]; continue; } delete thm[i]; } // il a déjà choisi de le laisser
     if (!t) { if (d > Math.max(R, H)) continue; t = th[i] = { st: ST.IDLE, sus: 0, t: 0, see: 0, m: '', w: 0, d0: d, x: n.gridX, y: n.gridY }; }
@@ -171,7 +171,7 @@ export function pickAttackTarget(s, maxD = 6) {
     const n = getNpc(s, i, N);
     if (!(n.bitFlags & FL.ALIVE) || !isAdult(n) || inParty(s, i) || !((n.bitFlags & (FL.HOSTILE | FL.BEAST)) || isFeud(s, i) || (s.th && s.th[i]))) continue; // jamais sa propre bête apprivoisée
     if (n.bitFlags & FL.BEAST && s.ext[i] && s.ext[i].kind && !s.ext[i].boss && !(s.th && s.th[i])) continue; // ni le bétail : pour l'abattre, on le touche du doigt
-    const d = cheb(n, p); if (d > maxD) continue;
+    const d = cheb(n, p); if (d > maxD || roomAt.apart(n.gridX, n.gridY, p.gridX, p.gridY)) continue;
     const t = s.th && s.th[i], sc = d - (t ? t.st * 2 : 0);
     if (sc < bs) { bs = sc; best = i; }
   }

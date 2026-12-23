@@ -44,7 +44,7 @@ function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheva
   }
   campDrivers(ctx, s, G, p); // les rouliers à leur bivouac, assis au feu ou couchés (gfx_bivouac.js)
   seatRiders(ctx, s, G); // les cavaliers sur leur cheval
-  seatUsers(ctx, s, G); // assis, couchés sur un banc, une caisse, une charrette (gfx_use.js)
+  seatUsers(ctx, s, G, dt); // assis, couchés sur un banc, une caisse, une charrette (gfx_use.js)
   releaseDrivers(G, G.held);
   for (const [id, o] of G.carts) if (!G.seen.has(id)) { ctx.scene.remove(o); G.carts.delete(id); }
   docksTick(ctx, s, p, G, FAR, groundY); // bornes de chargement des relais
@@ -82,7 +82,7 @@ function ruins(ctx, G, s, p) { // maison à l'état de ruine : le modèle instan
   for (const T of SETTLEMENTS) {
     if (!(T.r > 0) || Math.abs(T.x - p.gridX) > T.r + 60 || Math.abs(T.y - p.gridY) > T.r + 60) continue;
     for (const l of T.lots || []) {
-      const key = lotKey(l), w = wearOf(s, key), gone = w >= ENTROPY.ruin, had = G.ruins.get(key); if (!gone && !had) continue;
+      if (l.part) continue; const key = lotKey(l), w = wearOf(s, key), gone = w >= ENTROPY.ruin, had = G.ruins.get(key); if (!gone && !had) continue;
       const room = roomAt(Math.round(l.x), Math.round(l.y)), e = room && L.get(room.id | 0);
       if (gone) {
         if (e && !e.cut) cutLot(e, true);

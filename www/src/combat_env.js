@@ -6,8 +6,8 @@
 import { MATH_CAPS } from './data_world.js'; import { knackFx } from './knack.js';
 import { getNpc, setNpc } from './state.js';
 import { getCell, getCover } from './grid.js';
-import { foes } from './relations.js';
-import { flankMods, watchPreview, watchExec } from './combat_react.js';
+import { foes } from './relations.js'; import { furnAt } from './interiors.js';
+import { leave, flankMods, watchPreview, watchExec } from './combat_react.js';
 import { bodyOf, limp, harm, revivePreview, reviveExec } from './combat_body.js';
 import { weatherMods, lobPreview, lobExec, bashPreview, bashExec } from './combat_chem.js';
 import { talkPreview, talkExec } from './combat_talk.js';
@@ -16,7 +16,8 @@ import { loadOf } from './body.js'; import { afflictTurn } from './afflict.js';
 import { clingPreview, clingExec, clingTurn, clingBack } from './cling.js'; // s'accrocher à la wyrm
 
 const C = MATH_CAPS, FL = C.FLAGS, O = {}, T = {}, BO = {};
-export const ENV = { shoveAp: 3, guardAp: 2, throwAp: 2, throwR: 6, guard: 20, guardCover: 35, pinned: 25, tree: 15, night: 15, stun: 3, hard: 2 };
+export const ENV = { shoveAp: 3, guardAp: 2, throwAp: 2, throwR: 6, cover: 20, guard: 20, guardCover: 35, pinned: 25, tree: 15, night: 15, stun: 3, hard: 2 };
+const FAR = C.BUBBLE_OUT_M / C.CELL_M;
 const KIND = { shove: 1, guard: 1, throw: 1, watch: 2, lob: 2, revive: 2, bash: 2, cling: 2, reason: 3, mock: 3, trick: 3, bluff: 3, yield: 3 }; // 2 : gestes des modules voisins (vigilance, lancer, relever, briser) ; 3 : parler (combat_talk.js)
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
@@ -43,7 +44,7 @@ function opaque(s, x, y) {
 
 // Ligne de vue entre deux cases : { clear, trees } (arbres traversés, extrémités exclues).
 export function sight(s, x0, y0, x1, y1, out = {}) {
-  const dx = x1 - x0, dy = y1 - y0, n = Math.max(Math.abs(dx), Math.abs(dy)); out.clear = true; out.trees = 0;
+  const dx = x1 - x0, dy = y1 - y0, n = Math.max(Math.abs(dx), Math.abs(dy)); out.clear = !furnAt.cut.line(x0, y0, x1, y1); out.trees = 0; if (!out.clear) return out;
   for (let i = 1; i < n; i++) {
     const x = Math.round(x0 + dx * i / n), y = Math.round(y0 + dy * i / n);
     if (opaque(s, x, y)) { out.clear = false; return out; }
@@ -54,18 +55,23 @@ export function sight(s, x0, y0, x1, y1, out = {}) {
 
 // Peut-on frapper ? '' oui | 'range' trop loin | 'sight' obstacle entre les deux.
 export function reach(s, a, d, w) {
-  const dist = cheb(a, d);
+  const dist = cheb(a, d); if (dist === 1 && furnAt.cut(a.gridX, a.gridY, d.gridX, d.gridY)) return 'sight'; // une cloison entre eux
   if (!w.ammo) { // corps à corps : côte à côte, ou à deux cases pour une arme d'allonge (pique, fouet : range 2 sans munition)
     if (dist > 1) return dist > Math.min(2, w.range | 0) ? 'range' : sight(s, a.gridX, a.gridY, d.gridX, d.gridY, T).clear ? '' : 'sight';
     return a.gridX !== d.gridX && a.gridY !== d.gridY && solid(s, a.gridX, d.gridY) && solid(s, d.gridX, a.gridY) ? 'sight' : '';
   }
-  if (dist > w.range) return 'range';
+  if (dist > (s.combat ? Math.min(w.range, FAR) : w.range)) return 'range'; // au-delà de la bulle, il n'y a plus de combat
   return sight(s, a.gridX, a.gridY, d.gridX, d.gridY, T).clear ? '' : 'sight';
 }
 
 function pinned(s, idx, a) { // un ennemi vivant sur une case voisine
   const cb = s.combat; if (!cb) return false;
   for (let i = 0; i < cb.n; i++) { const o = cb.slots[i]; if (o === idx) continue; const n = getNpc(s, o, O); if (n.bitFlags & FL.ALIVE && cheb(n, a) === 1 && foes(s, idx, o)) return true; }
+  return false;
+}
+function covered(s, ti, d) { // un compagnon à l'ordre « Protéger », debout et d'aplomb, sur une case voisine
+  const cb = s.combat; if (!cb) return false;
+  for (let i = 0; i < cb.n; i++) { const o = cb.slots[i], e = s.ext[o]; if (o === ti || !e || !e.follow || e.order !== 'defend') continue; const n = getNpc(s, o, O); if (n.bitFlags & FL.ALIVE && cheb(n, d) === 1 && !staggered(s, o)) return true; }
   return false;
 }
 const backed = (s, d, a) => getCover(s.grid, d.gridX, d.gridY, a.gridX, a.gridY) >= 50 || getCover(s.grid, d.gridX, d.gridY) >= 50;
@@ -80,6 +86,7 @@ export function envMods(s, ai, a, ti, d, w, res) {
     if ((s.minute < 300 || s.minute >= 1260) && cheb(a, d) > 3 && !fireNear(s, d.gridX, d.gridY, 3)) { pen += ENV.night; notes.push(`Nuit −${ENV.night}`); }
   }
   if (guarding(s, ti)) { const gu = guardUp(s, ti), cov = ranged && backed(s, d, a), g = cov ? Math.max(ENV.guardCover, gu.pen) : gu.pen; pen += g; notes.push(`${cov ? 'Abrité' : gu.word} −${g}`); } // bouclier, lame ou esquive (guard_up.js)
+  if (ti === s.playerIdx && covered(s, ti, d)) { pen += ENV.cover; notes.push(`Couvert −${ENV.cover}`); } // un compagnon chargé de le protéger se tient contre lui
   if (staggered(s, ti)) { pen -= 10; notes.push('Cible déséquilibrée +10'); }
   pen -= flankMods(s, a, d, ti, notes) + clingBack(s, ai, ti, notes); if (ranged) pen += weatherMods(s, a, d, w, notes); // de flanc, dans le dos ; vent de travers, brouillard
   const hurtArm = bodyOf(s, ai, a, BO).acc; if (hurtArm) { pen += hurtArm; notes.push(`Bras blessé −${hurtArm}`); }
@@ -150,7 +157,7 @@ export function envExec(s, cb, slot, idx, act, pv) {
   if (KIND[k] === 2) return k === 'watch' ? watchExec(s, idx) : k === 'lob' ? lobExec(s, idx, act, pv) : k === 'revive' ? reviveExec(s, idx, act) : k === 'cling' ? clingExec(s, cb, slot, idx, act, pv) : bashExec(s, idx, act);
   if (act.kind === 'guard') { E.guard[slot] = 1; s.events.push({ t: 'guard', idx, tick: s.tick }); return { ok: true, kind: 'guard' }; }
   const a = getNpc(s, idx, {}), d = getNpc(s, t, {}), ts = cb ? slotOf(cb, t) : -1, roll = (lo, hi) => Math.floor(lo + s.rng() * (hi - lo + 1));
-  setNpc(s, idx, { actionAnim: 2, targetId: t + 1 }); if (cb) s.memory.set(t, s.tick + C.COMBAT_MEMORY_S);
+  setNpc(s, idx, { actionAnim: 2, targetId: t + 1 }); if (cb) { s.memory.set(t, s.tick + C.COMBAT_MEMORY_S); (cb.hitBy || (cb.hitBy = {}))[t] = idx; }
   if (act.kind === 'throw') { const e = s.ext[idx]; if (e && e.inv && (e.inv.stone | 0) > 0) e.inv.stone--; } // la pierre du sac part, touchée ou non
   if (s.rng() * 100 >= pv.hit) { s.events.push({ t: act.kind === 'shove' ? 'shove' : 'miss', a: idx, d: t, ok: false, tick: s.tick }); return { ok: true, hit: false, kind: act.kind }; }
   if (act.kind === 'throw') {
@@ -160,8 +167,8 @@ export function envExec(s, cb, slot, idx, act, pv) {
   }
   const to = shoveInto(s, a, d, t); let lethal = false;
   if (ts >= 0) { E.guard[ts] = 0; E.stun[ts] = to.into ? ENV.stun : ENV.stun - 1; }
-  if (!to.into) setNpc(s, t, { gridX: to.x, gridY: to.y, actionAnim: 3 });
   s.events.push({ t: 'shove', a: idx, d: t, ok: true, into: to.into, tick: s.tick });
+  if (!to.into) { if (cb && !leave(s, cb, t, to.x, to.y, idx)) return { ok: true, hit: true, kind: 'shove', into: '', lethal: true }; setNpc(s, t, { gridX: to.x, gridY: to.y, actionAnim: 3 }); } // arraché au contact des autres : chacun a son coup gratuit
   if (pv.max) lethal = hurt(s, idx, t, roll(pv.min, pv.max), to.into);
   if (to.into === 'body' && to.other >= 0) hurt(s, idx, to.other, roll(2, 4), 'body');
   return { ok: true, hit: true, kind: 'shove', into: to.into, lethal };

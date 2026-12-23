@@ -6,13 +6,13 @@
 // (durée en minutes de jeu ; près du héros, l'événement npc_act fait jouer le geste du héros à l'habitant).
 // runStep -> 1 étape faite, 0 en cours, -1 plan à abandonner.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc, hash2D } from './state.js';
+import { getNpc, setNpc, hash2D } from './state.js'; import { realX } from './fold.js';
 import { useEnv } from './interact_env.js';
 import { useItem } from './inventory.js';
 import { strike } from './eco_hunt.js';
 import { butcherCarcass } from './combat.js';
 import { parishOf } from './household.js';
-import { solidAt } from './collide.js';
+import { solidAt, occupantAt } from './collide.js'; import { canYield } from './crowd.js';
 import { inBubble, farStep, freeNear, sparse } from './mind_go.js';
 import { capOf, preyOf, dares, willOf, odds } from './mind_will.js';
 import { stallFor, npcBuy, npcSell, commission, npcHeal, npcLesson, npcAlms, masterFor } from './mind_trade.js';
@@ -25,7 +25,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, J = {};
 export const DUR = Object.freeze({ chop: 10, gather: 6, mine: 14, fish: 18, drink: 2, butcher: 8, buy: 4, sell: 4, order: 30, heal: 10, nurse: 12, learn: 60, pray: 30, eat: 4, alms: 2, beg: 6, take: 5, turn: 5, wait: 30, deadwood: 5, use: 30 });
 const KIND = { chop: 'tree', gather: 'bush', mine: 'ore', fish: 'water', drink: 'water', deadwood: 'tree' };
 const cheb = (n, x, y) => Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y));
-const gesture = (s, i, kind, o, sub, x, y) => s.events.push({ t: 'npc_act', idx: i, kind, o, sub, x, y, tick: s.tick });
+const gesture = (s, i, kind, o, sub, x, y) => { const h = s.rt && s.rt[i] && s.rt[i].halt; if (!h || h.t <= s.tick) s.events.push({ t: 'npc_act', idx: i, kind, o, sub, x, y, tick: s.tick }); }; // en halte avec quelqu'un (npc_halt.js) : son geste attend
 
 // Ressource de nature k la plus proche de (x, y) à r cases (spirale) : [x, y] ou null. Le minerai se prend aussi sur la roche nue.
 // want : le buisson doit pouvoir donner cette cueillette (baies, champignons, miel… selon le pays, useEnv.gives).
@@ -42,11 +42,11 @@ function findKind(s, x, y, k, r = 14, want = '') {
 // Aller à (x, y) à r cases : près du héros la routine marche (m.tx, m.ty lus par drive), au loin une minute de marche résumée.
 function reach(s, i, m, x, y, r) {
   const n = getNpc(s, i, N); if (cheb(n, x, y) <= r) { m.wait = 0; return 1; }
-  if (inBubble(s, n)) { m.tx = x; m.ty = y; m.tr = r; return ++m.wait > 240 ? -1 : 0; } // plus de 4 h sans y arriver : on renonce
+  if (inBubble(s, n)) { m.tx = x; m.ty = y; m.tr = r; return (m.wait = (m.wait | 0) + 1) > 240 ? -1 : 0; } // plus de 4 h sans y arriver : on renonce
   m.tx = x; m.ty = y; m.tr = r; return farStep(s, i, m, x, y, r);
 }
 // Où trouver l'habitant j : sa case, ou le seuil de sa maison s'il est rentré (on frappe à la porte : il sort sur le pas).
-function spot(s, j) { const o = getNpc(s, j, J), e = s.ext[j]; return e && e.home && sparse(s, () => solidAt(s, o.gridX, o.gridY)) ? e.home : [o.gridX, o.gridY]; }
+function spot(s, j) { const o = getNpc(s, j, J), e = s.ext[j]; return e && e.home && (realX(o.gridX) !== o.gridX || sparse(s, () => solidAt(s, o.gridX, o.gridY))) ? e.home : [realX(o.gridX), o.gridY]; }
 // Attendre la fin du geste (durée d minutes, à partir de l'arrivée).
 const busy = (m, now, d) => { if (!m.t) { m.t = now + d; return true; } return now < m.t; };
 const beat = (m, now) => !m.t || (m.t - now) % 3 === 0; // près du héros, le geste se rejoue toutes les 3 minutes de jeu (3 s) tant que dure l'ouvrage
@@ -68,6 +68,7 @@ export function runStep(s, i, m, st, now) {
     case 'go': return reach(s, i, m, st.x, st.y, st.r ?? 1);
     case 'env': { // couper, cueillir, miner, pêcher, boire : la cible se cherche autour de l'habitant, puis autour de son foyer
       if (!m.c) { m.c = findKind(s, n.gridX, n.gridY, KIND[st.o], 10, st.key) || (e.home ? findKind(s, e.home[0], e.home[1], KIND[st.o], 18, st.key) : null); if (!m.c) return -1; m.a = freeNear(s, m.c[0], m.c[1], 2, n.gridX, n.gridY); if (!m.a) return -1; }
+      if (m.wait > 3 && canYield.atPost(s, occupantAt(s, m.a[0], m.a[1], i))) m.a = freeNear.open(s, m.c[0], m.c[1], 2, n.gridX, n.gridY, i) || m.a; // quelqu'un y travaille déjà : une autre place autour de la même chose
       const g = reach(s, i, m, m.a[0], m.a[1], 0); if (g <= 0) return g;
       if (near && beat(m, now)) gesture(s, i, 'env', st.o, KIND[st.o], m.c[0], m.c[1]);
       if (busy(m, now, DUR[st.o])) return 0;

@@ -5,6 +5,7 @@ import { cubic, reliefCell } from './relief.js';
 import { GAIT0, turnRate, cornerK, leanStep } from './gait.js';
 import { BUMP, bumpTop, clearSpot, steerBy } from './bumps.js';
 import { bodyRadius } from './body_col.js';
+import { TURN, beatOf, calmOf, cruise, paceTo, turnStep } from './body_turn.js'; // l'habitant qui n'est pas pressé : rotation bornée, élan et frein doux, petit pas sans se retourner
 
 const SNAP = 8, SL = [0, 0]; // m (au-delà : téléportation) ; élan, freinage, virage et buste : la démarche de chacun (gait.js, u.gait)
 const WALK_V = { rig: 1.5, proc: 2.6 }; // m/s couverts par le cycle walk à vitesse 1 (rig : 1,0 s, vitesse moyenne du pied d’appui mesurée ; procédural : 0,63 s)
@@ -15,6 +16,7 @@ const row = (h, r, x, t) => cubic(h[r | ((x - 1) & 63)], h[r | (x & 63)], h[r | 
 // Hauteur du sol en un point monde (m) : surface lissée entre les centres de cases (fenêtre 64 x 64 repliée de render3d),
 // la même que le maillage du sol (gfx_terrain.js) : les pieds suivent la pente, jamais de marche.
 export function groundSmooth(h, wx, wz) {
+  const L = h.lv; if (L && wx > L.x0 && wx < L.x1 && wz > L.z0 && wz < L.z1) return L.y; // le plancher de l'étage où est le héros (groundSmooth.level)
   const fx = wx / 2, fz = wz / 2, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, w = h.win;
   if (w && h.grid && (ix - 1 < w[0] || ix + 2 > w[2] || iz - 1 < w[1] || iz + 2 > w[3])) return cubic(far(h, iz - 1, ix, tx), far(h, iz, ix, tx), far(h, iz + 1, ix, tx), far(h, iz + 2, ix, tx), tz); // hors de la fenêtre remplie : le relief lui-même
   return cubic(row(h, ((iz - 1) & 63) << 6, ix, tx), row(h, (iz & 63) << 6, ix, tx), row(h, ((iz + 1) & 63) << 6, ix, tx), row(h, ((iz + 2) & 63) << 6, ix, tx), tz);
@@ -22,11 +24,13 @@ export function groundSmooth(h, wx, wz) {
 // Hauteur d'une case (x, y entiers) dans une fenêtre du rendu (hmap marche, gmap sol nu, wmap eau) : la fenêtre repliée ne vaut que
 // pour les cases que gfx_terrain.fillRelief vient d'y écrire (h.win) ; au-delà (bornes et charrettes à 36 cases, ruines à 60, port,
 // image qui suit un saut avant syncChunks) l'indice replié tombe sur une autre case : on lit alors le relief (relief.js).
-const _R = {}, far = (h, y, x, t) => cubic(groundSmooth.cell(h, x - 1, y), groundSmooth.cell(h, x, y), groundSmooth.cell(h, x + 1, y), groundSmooth.cell(h, x + 2, y), t);
-groundSmooth.cell = (h, x, y) => {
+const _R = {}, far = (h, y, x, t) => cubic(base(h, x - 1, y), base(h, x, y), base(h, x + 1, y), base(h, x + 2, y), t);
+const base = groundSmooth.base = (h, x, y) => {
   const w = h.win; if (!w || !h.grid || (x >= w[0] && x <= w[2] && y >= w[1] && y <= w[3])) return h[((y & 63) << 6) | (x & 63)];
   reliefCell(h.grid, x, y, _R); return h.foot ? h.foot(h, x, y, _R) : _R[h.pick]; // h.foot : les pieds sont au fond de l'eau, pas dessus (gfx_terrain.js)
 };
+groundSmooth.cell = (h, x, y) => { const L = h.lv; return L && x * 2 > L.x0 && x * 2 < L.x1 && y * 2 > L.z0 && y * 2 < L.z1 ? L.y : base(h, x, y); };
+groundSmooth.level = (h, box) => { h.lv = box; }; // { x0, x1, z0, z1, y } en m : tout ce qui se pose dans cette boîte (corps, meubles, feux, caméra) se pose à y ; null : le relief (gfx_interior.js)
 
 function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
@@ -34,8 +38,18 @@ function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 export function faceToward(mesh, x, z) {
   if (!mesh || !Number.isFinite(x) || !Number.isFinite(z)) return;
   const u = mesh.userData, mv = u.mv || (u.mv = { vx: 0, vz: 0, yaw: mesh.rotation.y, lean: 0, bank: 0 });
-  if (Math.hypot(x - mesh.position.x, z - mesh.position.z) > 0.05) mv.yaw = Math.atan2(x - mesh.position.x, z - mesh.position.z);
+  if (!(Math.hypot(x - mesh.position.x, z - mesh.position.z) > 0.05)) return;
+  mv.yaw = Math.atan2(x - mesh.position.x, z - mesh.position.z);
+  if (u.faction !== 0 && !u.fight && !u.beast) { const f = u.fcY || (u.fcY = { yaw: 0, t: 0 }); f.yaw = mv.yaw; f.t = TURN.hold; } // un habitant : ce cap tient (npc_life.npcPost le lit), sa routine ne le reprend pas aussitôt
 }
+// Angle (rad, positif) qui le sépare du cap demandé ; le cap demandé tant qu'il tient (undefined ensuite ; une fois par image) ; est-il
+// presque tourné, donc prêt pour son geste ? (q.tw : l'attente, 0,8 s au plus ; o : l'autre, qui doit lui faire face aussi). Héros, combat, bête, marche : toujours prêt.
+faceToward.left = (mesh) => { const u = mesh.userData, f = u.fcY; return u.mv ? Math.abs(wrap((f && f.t > 0 ? f.yaw : u.mv.yaw) - mesh.rotation.y)) : 0; };
+faceToward.held = (u) => { const f = u.fcY; return f && f.t > 0 && !u.fight ? f.yaw : undefined; }; // le temps s'écoule dans stepLocomotion : aussi pour un corps trop loin pour être animé (sinon il se tournait une minute après vers un point vide)
+faceToward.ready = (mesh, q, dt, o) => {
+  const u = mesh.userData; if (!u.mv || !calmOf(u, u.mv) || u.spd > 0.25) return true;
+  q.tw = (q.tw ?? TURN.wait) - dt; return q.tw <= 0 || (faceToward.left(mesh) < TURN.left && (!o || Math.abs(wrap(Math.atan2(mesh.position.x - o.position.x, mesh.position.z - o.position.z) - o.rotation.y)) < 2 * TURN.left));
+};
 
 // Une frame pour une entité : suit la cible (tx, tz), oriente, colle au sol, fixe u.spd (m/s) et u.rate (cadence d'anim).
 export function stepLocomotion(mesh, tx, tz, dt, hmap) {
@@ -43,38 +57,43 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const mv = u.mv || (u.mv = { vx: 0, vz: 0, yaw: mesh.rotation.y, lean: 0, bank: 0 });
   if (mesh.rotation.order !== 'YXZ') mesh.rotation.order = 'YXZ';
   if (mv.cx || mv.cz) { p.x -= mv.cx; p.z -= mv.cz; mv.cx = mv.cz = 0; } if (mv.qx || mv.qz) { p.x -= mv.qx; p.z -= mv.qz; mv.qx = mv.qz = 0; } // l'écart au décor et aux autres corps (body_sep.js) de l'image d'avant est rendu : le pas se calcule sur la vraie route
+  const fc = u.fcY; if (fc && fc.t > 0 && dt > 0) fc.t = u.fight ? 0 : fc.t - dt;
   const st = u.seat; // tenu par ce qui le porte (roulier sur son banc : cart_fx.js) : ni pas ni inertie
+  if (u.spot && u.spot.talk && (st || u.off || u.lift || u.fight)) u.spot = null; // le pas de causerie (talk_body.js) s'efface devant tout ce qui tient le corps
   if (st && Number.isFinite(st.x)) { p.set(st.x, st.y, st.z); mesh.rotation.set(0, st.yaw, 0); mv.vx = mv.vz = 0; mv.yaw = st.yaw; mv.tx = tx; mv.tz = tz; mv.lt = 0; u.spd = 0; u.rate = 1; return 0; }
   const so = u.spot; // pas fait vers la chose qu'on touche (anim_live.js) : tenu tant que la case simulée ne change pas
   if (so) { if (so.tx === undefined) { so.tx = tx; so.tz = tz; } if (so.tx !== tx || so.tz !== tz) u.spot = null; else { tx = so.x; tz = so.z; } }
   if (u.off) { tx += u.off[0]; tz += u.off[1]; } // contre la paroi qu'il grimpe, ou sur le faîte (climb_fx.js)
   const sg = u.stg; if (sg) { tx += sg[0]; tz += sg[1]; } // titubation (stagger_fx.js) : de vrais pas loin du coup, face à lui, puis retour
   const B = hmap && hmap.bumps, blim = !B || u.off || u.lift ? 99 : u.agile ? BUMP.mantle : BUMP.step; u.gh = hmap; // bosses franchies sans détour (bumps.js) ; u.gh : le sol pour les pieds (foot_plant.js)
-  const hlim = u.spot ? BUMP.hard : blim; // qui vient au contact d'un objet exprès (u.spot : pousser, s'adosser) s'en approche ; les autres contournent ses boîtes dures
   const rad = Math.min(BUMP.reg, bodyRadius.fromMesh(mesh)); // jamais plus que la marge où les obstacles sont inscrits (sinon il entre dedans, puis saute)
-  if (blim < 99) { const c = mv.cs || (mv.cs = [0, 0, NaN, NaN, -1]); if (c[2] !== tx || c[3] !== tz || c[4] !== B.n) { clearSpot(B, tx, tz, p.x, p.z, hlim, rad, c); c[2] = tx; c[3] = tz; c[4] = B.n; } tx = c[0]; tz = c[1]; } // pas debout dans un rocher ni dans une caisse
+  if (mv.jm > 0.6 && Math.hypot(tx - p.x, tz - p.z) < (u.enR === 0 ? 0.3 : 2.2)) { if (B && u.enR !== 0) clearSpot.hard(B, p.x, p.z, p.x, p.z, rad, SL); if (!B || u.enR === 0 || Math.hypot(SL[0] - p.x, SL[1] - p.z) < 0.02) mv.jm = 0; } // il a rattrapé sa case et n'est plus dans la pièce : il contourne de nouveau
+  const hlim = mv.jm > 0.6 || (u.spot && !u.spot.talk) ? BUMP.hard : blim; // qui vient au contact d'un objet exprès (u.spot : pousser, s'adosser) s'en approche ; les autres contournent ses boîtes dures
+  if (blim < 99) { const c = mv.cs || (mv.cs = [0, 0, NaN, NaN, -1]); if (c[2] !== tx || c[3] !== tz || c[4] !== B.n || c[5] !== hlim || (mv.be && mv.lt > 1.5)) { clearSpot(B, tx, tz, p.x, p.z, hlim, rad, c); c[2] = tx; c[3] = tz; c[4] = B.n; c[5] = hlim; } tx = c[0]; tz = c[1]; } // pas debout dans un rocher ni dans une caisse
   if (mv.lx || mv.lz) { p.x -= mv.lx; p.z -= mv.lz; mv.lx = mv.lz = 0; } // fente du coup (fight_fx.js) : ôtée avant le pas, remise après
   let dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
   if (!(dist <= SNAP)) { p.x = tx; p.z = tz; mv.vx = mv.vz = 0; dist = 0; dx = dz = 0; } // apparition / téléportation (ou position NaN)
   if (!(dt > 0) || !(dt < 1)) { if (hmap) p.y = groundSmooth(hmap, p.x, p.z); return u.spd || 0; } // 1re frame / onglet réveillé : dt invalide
   // PNJ : la simulation avance par cases à sa propre cadence (broute 1,8 s, fuite 0,5 s) -> croisière = reste à parcourir / cadence mesurée
-  mv.lt = (mv.lt || 0) + dt;
+  mv.lt = (mv.lt || 0) + dt; const qi = calmOf(u, mv), cm = dist > 4.2 ? 0 : qi, G = u.gait || GAIT0; // cm : 2 au pas, 1 il court, 0 réponse vive
   if (tx !== mv.tx || tz !== mv.tz) {
     if (mv.tx !== undefined && mv.lt > 0.12) mv.iv = mv.lt > 2.6 ? u.pace || mv.iv || 1 : mv.iv ? mv.iv + (mv.lt - mv.iv) * 0.6 : mv.lt;
     mv.tx = tx; mv.tz = tz; mv.lt = 0; mv.sx = p.x; mv.sz = p.z; mv.cv = Math.max(0.8, Math.min(7.5, (dist / Math.max(0.25, mv.iv || u.pace || 1)) * 0.97)); // 3 % de retard : jamais d'arrêt entre deux cases ; sx, sz : d'où part ce pas (il finit d'aplomb dans ce sens)
+    if (cm === 2) mv.cv = cruise(dist, beatOf(u, mv));
   }
-  if (u.push > 0) u.push -= dt; const direct = u.faceLock || u.push > 0 || !!sg; // porté contre une paroi, projeté par un coup (anim_blow.js) : il glisse droit, sans virage
-  const G = u.gait || GAIT0, vmax = (u.push > 0 ? 6 : sg ? sg[2] : u.vmax || mv.cv || LOCO.vNpc) + Math.max(0, dist - 3.2) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance
-  const want0 = dist > 1e-3 && !u.lock ? Math.min(vmax, Math.sqrt(2 * G.dec * dist)) : 0; // freinage pour s'arrêter pile sur la case ; u.lock : il se relève d'abord (anim_flow.js)
-  const sp0 = Math.hypot(mv.vx, mv.vz); if (!Number.isFinite(mv.hd)) mv.hd = sp0 > 0.05 ? Math.atan2(mv.vx, mv.vz) : mesh.rotation.y;
+  mv.bk = cm && dist > 1e-3 && dist < TURN.step && (mv.bk || (u.spd || 0) < TURN.rest) ? 1 : 0; // moins d'un pas à faire, à l'arrêt : de côté ou à reculons, sans se retourner
+  if (u.push > 0) u.push -= dt; const direct = u.faceLock || u.push > 0 || !!sg || !!(cm && mv.bk), wk = cm && !direct; // porté contre une paroi, projeté par un coup (anim_blow.js) : il glisse droit, sans virage
+  const tc = cm === 2 ? beatOf(u, mv) : 0, vmax = (u.push > 0 ? 6 : sg ? sg[2] : u.vmax || mv.cv || LOCO.vNpc) + Math.max(0, dist - (cm === 2 ? 4.2 : 3.2)) * 1.5; // rattrapage seulement si la simulation a pris > 1,5 case d’avance
+  const want0 = dist > 1e-3 && !u.lock ? Math.min(vmax, cm === 2 ? paceTo(G, mv, dist, !u.spot && u.enR !== 0, tc) : Math.sqrt(2 * G.dec * dist)) : 0; // freinage pour s'arrêter pile sur la case ; u.lock : il se relève d'abord (anim_flow.js)
+  const y0 = mesh.rotation.y, sp0 = wk ? Math.max(0, mv.vx * Math.sin(y0) + mv.vz * Math.cos(y0)) : Math.hypot(mv.vx, mv.vz), near = wk && dist <= TURN.near; if (wk) mv.hd = y0; if (!Number.isFinite(mv.hd)) mv.hd = sp0 > 0.05 ? Math.atan2(mv.vx, mv.vz) : mesh.rotation.y;
   const ht = dist > 1e-3 ? (blim < 99 && dist > 0.3 ? steerBy(B, p.x, p.z, tx, tz, Math.atan2(dx, dz), hlim, mv, rad) : Math.atan2(dx, dz)) : mv.hd, da = wrap(ht - mv.hd), tr = (direct ? 99 : turnRate(G, sp0) * (u.fight ? 2 : 1)) * dt; mv.ah = ht; // cap voulu (la tête le devance : npc_life.npcPost)
-  mv.hd = wrap(mv.hd + (da > tr ? tr : da < -tr ? -tr : da)); // le cap tourne à sa vitesse : un arc en marche, un pivot à l'arrêt
-  const ck = direct ? 1 : cornerK(wrap(ht - mv.hd)), want = want0 * (sp0 < 0.6 ? ck * ck * ck : ck) * (mv.bu ? 0.4 : 1), lim = (u.push > 0 ? 40 : want > sp0 ? G.acc : G.dec) * dt; // il ralentit avant un virage serré ; à l'arrêt il pivote d'abord, puis part
+  if (wk) { if (want0 > 0 && !near) mv.yaw = ht; } else mv.hd = wrap(mv.hd + (da > tr ? tr : da < -tr ? -tr : da)); // au pas, il va où son corps regarde, et le corps se tourne ; le cap tourne à sa vitesse : un arc en marche, un pivot à l'arrêt
+  const ck = direct ? 1 : near ? (Math.cos(da) > 0 ? 1 : 0) : cornerK(wrap(ht - mv.hd)), want = want0 * (sp0 < 0.6 ? ck * ck * ck : ck) * (mv.bu ? 0.4 : 1), lim = (u.push > 0 ? 40 : want > sp0 ? (cm === 2 ? G.wa : G.acc) : cm === 2 ? (ck < 0.9 || mv.lt > tc ? TURN.late + 1 : G.wd * 1.2) : G.dec) * dt; // il ralentit avant un virage serré ; à l'arrêt il pivote d'abord, puis part
   const sp1 = want > sp0 ? Math.min(want, sp0 + lim) : Math.max(want, sp0 - lim);
   mv.vx = Math.sin(mv.hd) * sp1; mv.vz = Math.cos(mv.hd) * sp1;
-  let nx = p.x + mv.vx * dt, nz = p.z + mv.vz * dt;
-  if (blim < 99 && hlim < BUMP.hard) { clearSpot.hard(B, nx, nz, p.x, p.z, rad, SL); nx = SL[0]; nz = SL[1]; }
-  if (dist <= sp1 * dt + 1e-3 || (Math.hypot(tx - nx, tz - nz) < 0.05 && sp1 < 0.6)) { nx = tx; nz = tz; mv.vx = mv.vz = 0; if (!direct && sp0 > 0.25) { const fx = tx - (mv.sx ?? p.x), fz = tz - (mv.sz ?? p.z); mv.yaw = mv.hd = Math.hypot(fx, fz) > 0.3 ? Math.atan2(fx, fz) : ht; } } // arrivé : posé sur sa case, d'aplomb dans le sens de sa marche
+  let nx = p.x + mv.vx * dt, nz = p.z + mv.vz * dt, hit = false;
+  if (blim < 99 && hlim < BUMP.hard) { clearSpot.hard(B, nx, nz, p.x, p.z, rad, SL); nx = SL[0]; nz = SL[1]; const jam = (qi || (!u.gait && !u.beast)) && sp1 > 0.3 && Math.hypot(nx - p.x, nz - p.z) < sp1 * dt * 0.4; mv.jm = jam ? (mv.jm || 0) + dt : Math.max(0, (mv.jm || 0) - dt * 0.2); hit = !!jam && sp1 > TURN.push; if (hit && cm) { mv.vx *= TURN.push / sp1; mv.vz *= TURN.push / sp1; } } // arrêté par une pièce dure : il pousse à petits pas, il ne court pas sur place
+  if (dist <= sp1 * dt + 1e-3 || (Math.hypot(tx - nx, tz - nz) < (cm === 2 ? 0.012 : 0.05) && sp1 < 0.6)) { nx = tx; nz = tz; mv.vx = mv.vz = 0; if (!direct && !wk && sp0 > 0.25) { const fx = tx - (mv.sx ?? p.x), fz = tz - (mv.sz ?? p.z); mv.yaw = mv.hd = Math.hypot(fx, fz) > 0.3 ? Math.atan2(fx, fz) : ht; } } // arrivé : posé sur sa case, d'aplomb dans le sens de sa marche
   else if (want0 > 0) { const ex = tx - nx, ez = tz - nz, el = Math.hypot(ex, ez), lat = (ex * mv.vz - ez * mv.vx) / Math.max(0.2, sp1); if (el < 1.2 && Math.abs(lat) > 0.02) { nx += (ex / el) * Math.min(el, 0.6 * dt); nz += (ez / el) * Math.min(el, 0.6 * dt); } } // près du but, l'arc se resserre : jamais d'orbite autour de la case
   const cl = u.clr; if (cl && (cl[0] || cl[1])) { mv.cx = cl[0]; mv.cz = cl[1]; } // écarté du décor qu'il frôle (body_clear.js) : un pas de côté posé par-dessus la route, sans virage ni retard
   const sq = u.sepS; if (sq) { if (sq.on-- <= 0) { const k = Math.exp(-dt * 4); sq.x *= k; sq.z *= k; sq.qx *= k; sq.qz *= k; sq.vx = sq.vz = 0; } mv.qx = sq.qx; mv.qz = sq.qz; } // il se range devant un autre corps
@@ -84,12 +103,12 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   mv.bu = bt - bl > 0.3; if (mv.bu && !mv.bm && bt > BUMP.step) mv.bm = bt; // mv.bm : il se hisse (walk_fx.js joue le geste)
   mv.bl = bl + (bt - bl) * Math.min(1, dt * (mv.bu ? 3.2 : 9));
   if (hmap) p.y = groundSmooth(hmap, p.x, p.z) + mv.lift + mv.bl;
-  const sp = Math.hypot(mv.vx, mv.vz);
-  if (sp > 0.25 && !direct) mv.yaw = Math.atan2(mv.vx, mv.vz);
+  const sp = Math.hypot(mv.vx, mv.vz), ss = hit ? Math.min(sp, TURN.push) : sp;
+  if (sp > 0.25 && !direct && !wk) mv.yaw = Math.atan2(mv.vx, mv.vz);
   const sh = u.shaft, held = !!sh && sh[1]-- > 0; if (held) mv.yaw = sh[0]; // cheval entre ses brancards (cart_rig.js) : le corps garde le cap de l'attelage, quel que soit son pas
-  const dy = wrap(mv.yaw - mesh.rotation.y), turn = dy * Math.min(1, dt * (held ? 12 : G.body));
+  const dy = wrap(mv.yaw - mesh.rotation.y), turn = cm && !held ? turnStep(G, mv, dy, sp, dt, cm) : (mv.tw = 0, dy * Math.min(1, dt * (held ? 12 : G.body)));
   mesh.rotation.y = wrap(mesh.rotation.y + turn);
-  const yawRate = dt > 0 ? turn / dt : 0, accel = dt > 0 ? (sp - (u.spd || 0)) / dt : 0;
+  const yawRate = dt > 0 ? turn / dt : 0, accel = dt > 0 ? (ss - (u.spd || 0)) / dt : 0;
   mv.lean = leanStep(mv, Math.min(0.15, sp * G.lean + Math.max(-0.06, Math.min(0.07, accel * 0.012))), G.settle, dt); // buste en avant en course ; à l'arrêt il continue sur sa lancée puis revient
   mv.bank += (Math.max(-0.1, Math.min(0.1, -yawRate * sp * 0.012)) - mv.bank) * Math.min(1, dt * 8); // penche dans le virage
   if (hmap && !u.beast) { const ax = Math.sin(mesh.rotation.y) * 0.6, az = Math.cos(mesh.rotation.y) * 0.6, g = (groundSmooth(hmap, p.x + ax, p.z + az) - groundSmooth(hmap, p.x - ax, p.z - az)) / 1.2; mv.sl = (mv.sl || 0) + ((sp > 0.3 && !u.lift ? Math.max(-0.07, Math.min(0.13, g * 0.32)) : 0) - (mv.sl || 0)) * Math.min(1, dt * 4); } // penché dans la montée, retenu dans la descente
@@ -98,7 +117,11 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
     const ax = Math.sin(mesh.rotation.y) * 0.7, az = Math.cos(mesh.rotation.y) * 0.7, pit = Math.atan((groundSmooth(hmap, p.x + ax, p.z + az) - groundSmooth(hmap, p.x - ax, p.z - az)) / 1.4);
     mv.pit = (mv.pit || 0) + (Math.max(-0.5, Math.min(0.5, pit)) - (mv.pit || 0)) * Math.min(1, dt * 6); mesh.rotation.x -= mv.pit;
   }
-  u.spd = sp + (u.spdX || 0); // u.spdX : un pas posé hors de la case (work_more.js : le paysan avance le long du sillon)
-  u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, sp / (u.rig ? WALK_V.rig * strideK(sp) : WALK_V.proc)));
+  u.spd = ss + (u.spdX || 0); // u.spdX : un pas posé hors de la case (work_more.js : le paysan avance le long du sillon)
+  u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, ss / (u.rig ? WALK_V.rig * strideK(ss) : WALK_V.proc)));
   return sp;
 }
+
+// Le corps reste-t-il montré ? Un coup mortel se résout après la lecture des événements : une image se dessine avant l'annonce de la mort (fx_router pose
+// alors keepVisible). Sans ce délai de trois images, il s'éteignait un instant et le plan du coup décisif n'avait plus de sujet. Mort dès l'arrivée : jamais.
+stepLocomotion.stays = (u, alive) => { u.staysN = alive ? 3 : Math.max(0, (u.staysN | 0) - 1); return u.staysN > 0; };

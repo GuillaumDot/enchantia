@@ -4,22 +4,22 @@
 // combat s'arrête quand il n'y a plus personne à combattre, et le fuyard reste calme un moment (plus de combat sans fin).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { execAction } from './combat.js';
-import { squadPlan } from './squad.js';
+import { previewAction, execAction } from './combat.js'; import { walkToward, guardFirst } from './combat_ai.js';
+import { squadPlan } from './squad.js'; import { armOf } from './combat_body.js';
 import { occupied } from './npc_path.js';
 import { isPrey } from './beast_mood.js'; import { tameKind, faunaOf } from './fauna.js';
-import { foes, inParty, sideOf, REL, SIDE } from './relations.js';
+import { foes, inParty, sideOf, stillFighting, REL, SIDE } from './relations.js'; import { careOf, regroup } from './mate_fight.js';
 import { RESTRAIN, restraintOf } from './restraint.js'; import { armUp } from './afflict.js'; import { comboAct } from './combo_ai.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, P = {}, OUT = C.BUBBLE_OUT_M / C.CELL_M;
-export const FIGHT = Object.freeze({ run: 6, limp: 4, alone: 0.7, heal: 0.4 }); // cases par tour en fuite (valide / blessé), seuils de PV
+export const FIGHT = Object.freeze({ run: 6, limp: 4, alone: 0.7 }); // cases par tour en fuite (valide / blessé), seuil de PV
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const alive = (s, i) => i >= 0 && (getNpc(s, i, B).bitFlags & FL.ALIVE) !== 0;
 
 function nearestFoe(s, idx, me) { // on ne frappe pas qui s'est rendu (cb.out)
   const cb = s.combat; let best = -1, bd = 1e9;
-  for (let k = 0; k < cb.n; k++) { const t = cb.slots[k]; if (t === idx || !alive(s, t) || !foes(s, idx, t) || (cb.out && cb.out.has(t)) || (cb.ko && cb.ko[t] > cb.round)) continue; const d = cheb(getNpc(s, t, B), me); if (d < bd) { bd = d; best = t; } }
+  for (let k = 0; k < cb.n; k++) { const t = cb.slots[k]; if (t === idx || !alive(s, t) || !foes(s, idx, t) || stillFighting.quit(cb, t)) continue; const d = cheb(getNpc(s, t, B), me); if (d < bd) { bd = d; best = t; } }
   return best;
 }
 
@@ -32,7 +32,7 @@ function rout(s, idx, e, steps) { // décroche : calme un moment après le comba
 export function fightPlan(s, idx) {
   const cb = s.combat; if (!cb) return null;
   const sp = squadPlan(s, idx);
-  if (sp) return aid(s, idx, sp);
+  if (sp) return careOf(s, idx, sp);
   if (idx === s.playerIdx) return null;
   if (cb.out && cb.out.has(idx)) return { target: -1, run: FIGHT.limp, n: 0 }; // il a renoncé : il s'éloigne
   const n = getNpc(s, idx, A), e = s.ext[idx] || (s.ext[idx] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }); armUp(s, idx); // fiole sortie, lame enduite (afflict.js)
@@ -56,14 +56,6 @@ export function fightPlan(s, idx) {
   return null;
 }
 
-function aid(s, idx, plan) { // recrue avec un bandage : elle panse le héros (ou elle-même) quand ça tourne mal
-  const e = s.ext[idx]; if (plan.flee || !e || !(e.inv && e.inv.bandage > 0) || getNpc(s, idx, A).bitFlags & FL.BEAST) return plan;
-  const me = getNpc(s, idx, A), p = getNpc(s, s.playerIdx, P);
-  if (p.bitFlags & FL.ALIVE && p.hp < p.maxHp * FIGHT.heal && cheb(me, p) <= 1) plan.heal = s.playerIdx;
-  else if (me.hp < me.maxHp * FIGHT.heal) plan.heal = idx;
-  return plan;
-}
-
 function runStep(s, idx, plan) { // un pas de fuite : la case libre voisine la plus loin de l'ennemi le plus proche ; acculé, on mord
   const me = getNpc(s, idx, A), cb = s.combat;
   if (plan.n++ >= plan.run || Math.abs(me.gridX - cb.cx) > OUT || Math.abs(me.gridY - cb.cy) > OUT) return 'done';
@@ -79,36 +71,45 @@ function runStep(s, idx, plan) { // un pas de fuite : la case libre voisine la p
 // ou sur un axe seulement). leash : cases max autour du héros (recrues en défense).
 export function approach(s, idx, t, leash = 0) {
   const me = getNpc(s, idx, A), q = getNpc(s, t, B), x0 = me.gridX, y0 = me.gridY, gx = q.gridX, gy = q.gridY, R = 7, W = 2 * R + 1;
-  if (!s.blocked || Math.max(Math.abs(gx - x0), Math.abs(gy - y0)) > R + 1) return false;
-  const seen = new Int8Array(W * W), qx = [x0], qy = [y0], p = getNpc(s, s.playerIdx, P), px = p.gridX, py = p.gridY; seen[R * W + R] = 9;
+  approach.found = false; if (!s.blocked || Math.max(Math.abs(gx - x0), Math.abs(gy - y0)) > R + 1) return false; // found : un passage existe, même si les PA manquent pour le premier pas
+  const seen = new Int8Array(W * W), qx = [x0], qy = [y0], p = getNpc(s, s.playerIdx, P), px = p.gridX, py = p.gridY, far = leash ? Math.max(leash, cheb(me, p) - 1) : 0; seen[R * W + R] = 9;
   for (let h = 0; h < qx.length; h++) {
     const x = qx[h], y = qy[h], first = seen[(x - x0 + R) * W + y - y0 + R];
-    if (h && Math.max(Math.abs(gx - x), Math.abs(gy - y)) <= 1) {
+    if (h && Math.max(Math.abs(gx - x), Math.abs(gy - y)) <= 1) { approach.found = true;
       return execAction(s, idx, { kind: 'move', x: x0 + D8[first - 1][0], y: y0 + D8[first - 1][1] }).ok;
     }
     for (let k = 0; k < 8; k++) {
       const nx = x + D8[k][0], ny = y + D8[k][1], c = (nx - x0 + R) * W + ny - y0 + R;
       if (Math.abs(nx - x0) > R || Math.abs(ny - y0) > R || seen[c] || s.blocked(nx, ny) || occupied(s, nx, ny, idx)) continue;
       if (D8[k][0] && D8[k][1] && (s.blocked(x, ny) || s.blocked(nx, y))) continue; // pas d'angle coupé le long d'un obstacle (collide.js)
-      if (leash && Math.max(Math.abs(nx - px), Math.abs(ny - py)) > leash) continue; // la laisse borne tout le chemin : un autre détour reste possible
+      if (far && Math.max(Math.abs(nx - px), Math.abs(ny - py)) > far) continue; // la laisse borne tout le chemin : un autre détour reste possible
       seen[c] = h ? first : k + 1; qx.push(nx); qy.push(ny);
     }
   }
   return false;
 }
 
+const inHand = (s, idx, t) => { const r = previewAction(s, idx, { kind: 'attack', targetIdx: t, part: 0 }).reason; return !r || r === 'ap'; }; // à portée de coup, là où il est
 // Une action du plan : 'attack' | 'move' | 'heal' | 'done'.
 fightPlan.step = function (s, idx, plan) {
   if (plan.run) return runStep(s, idx, plan);
   if (plan.stance) return stanceStep(s, idx, plan);
+  if (plan.tie) { plan.tie = 0; if (execAction(s, idx, { kind: 'tourniquet', targetIdx: idx }).ok) return 'care'; } // son sang d'abord
+  if (plan.go) { const p = getNpc(s, s.playerIdx, P); if (cheb(getNpc(s, idx, A), p) > 1 && walkToward(s, idx, p.gridX, p.gridY)) return 'move'; plan.go = 0; if (cheb(getNpc(s, idx, A), p) <= 1) plan.heal = s.playerIdx; } // il court au héros mal en point
   if (plan.heal !== undefined) { const t = plan.heal; plan.heal = undefined; if (execAction(s, idx, { kind: 'heal', targetIdx: t }).ok) { s.events.push({ t: 'ally_heal', idx, of: t, tick: s.tick }); return 'heal'; } }
+  if (plan.mate && (plan.flee || !alive(s, plan.target))) return regroup(s, idx, plan);
+  if (plan.back && !inHand(s, idx, plan.target)) return regroup(s, idx, plan); // il est revenu près du héros : il y reste (sinon un pas vers l'ennemi, un pas vers toi, jusqu'au dernier PA)
   if (plan.detour && alive(s, plan.target)) { // il contourne un obstacle : il garde son chemin (sinon aller-retour au pied du mur)
     if (execAction(s, idx, comboAct(s, idx, plan.target)).ok) return 'attack';
     if (cheb(getNpc(s, idx, A), getNpc(s, plan.target, B)) > 1 && approach(s, idx, plan.target, plan.leash)) return 'move'; // déjà au contact (plus de PA pour frapper) : il ne bouge pas
   }
+  const pv = plan.mate && alive(s, plan.target) ? previewAction(s, idx, { kind: 'attack', targetIdx: plan.target, part: 0 }) : null; // Protéger, Défensif : la garde avant le coup
+  if (pv && pv.ok && !armOf(s, idx).ammo && guardFirst(s, idx, s.combat.ap[s.combat.slots.indexOf(idx)], pv.ap, !!plan.leash)) return 'guard';
   const r = squadPlan.step(s, idx, plan);
-  if (r !== 'done' || plan.flee || plan.hold || !alive(s, plan.target) || cheb(getNpc(s, idx, A), getNpc(s, plan.target, B)) <= 1) return r;
-  return approach(s, idx, plan.target, plan.leash) ? (plan.detour = 1, 'move') : 'done';
+  if (r !== 'done' || !alive(s, plan.target)) return r;
+  const touch = cheb(getNpc(s, idx, A), getNpc(s, plan.target, B)) <= 1;
+  if (!touch && !plan.hold && !plan.pas && approach(s, idx, plan.target, plan.leash)) { plan.detour = 1; return 'move'; }
+  const g = plan.mate ? regroup(s, idx, plan, touch || !plan.leash) : 'done'; if (g === 'move') plan.back = 1; return g; // plus de quoi frapper, ou hors d'atteinte : il se couvre, au plus près du héros s'il le garde
 };
 // Fin d'un tour IA : acted = il a frappé ou bougé. Deux tours de suite (quatre s'il est tout près) sans pouvoir ni atteindre ni approcher
 // sa cible, ou sans pouvoir fuir (ravin, mur, fourré infranchissable) : il renonce et ne compte plus dans le combat (relations.stillFighting lit cb.out), au lieu d'un face-à-face sans fin.

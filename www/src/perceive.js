@@ -15,7 +15,7 @@ import { getCell } from './grid.js';
 import { discLevel, D } from './disciplines.js';
 import { traitsOf } from './hero_traits.js';
 import { ask } from './judge_links.js';
-import { ambient, visOf, seeRange } from './light.js';
+import { ambient, visOf, seeRange } from './light.js'; import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, Q = {}, V = {}, A = {}, B = {}, A2 = {}, B2 = {}, OUT = { eye: 0, ear: 0, magic: 0, day: 0, nv: 0 };
 // [yeux de jour, yeux de nuit, oreilles] en cases ; bêtes : loup, sanglier, ours, cerf ; bétail
@@ -100,7 +100,8 @@ export function stealthOf(s, i, n = getNpc(s, i, V), stalk = false) {
 // (qui regarde ailleurs : sa place, son chemin), l'œil perd EYES.back cases. noticeR.know(s, o, i) : i connaît les habitudes de o (stakeout).
 export function noticeR(s, o, i, sprint = false) {
   const S = sensesOf(s, o), ear = S.ear, mag = S.magic, a = getNpc(s, o, A), nose = a.bitFlags & FL.BEAST ? 2 * (ask('bloodScent', s, i) | 0) : 0;
-  const b = getNpc(s, i, B), eye = (S.day ? seeRange(S.day, Math.max(visOf(s, i), S.nv)) : S.eye) - (behind(s, o, a, b) ? EYES.back : 0), k = noticeR.know ? noticeR.know(s, o, i) : 0;
+  const b = getNpc(s, i, B); if (roomAt.apart(a.gridX, a.gridY, b.gridX, b.gridY)) return 0; // un plancher entre eux
+  const eye = (S.day ? seeRange(S.day, Math.max(visOf(s, i), S.nv)) : S.eye) - (behind(s, o, a, b) ? EYES.back : 0), k = noticeR.know ? noticeR.know(s, o, i) : 0;
   return Math.max(0, Math.round(Math.max(eye - stealthOf(s, i) - k, ear + nose + noiseOf(s, i, sprint) - k, mag)));
 }
 // i est-il dans le dos de o ? o regarde le point qu'il fixe (s.rt fx/fy) ou là où il va ; le héros et ceux qui ne vont nulle part voient tout autour.

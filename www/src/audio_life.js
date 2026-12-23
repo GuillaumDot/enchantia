@@ -52,7 +52,7 @@ export function lifeSound(s, i, n, u, a) {
   if (a.act === 'sleep') return ['syn_snore', 0.5, 1, 4.2, 5.2];
   if (a.act === 'eat') return (i + (L.t / 5 | 0)) % 4 ? ['syn_chew', 0.45, 1, 3, 6] : ['syn_mug', 0.5, 1, 4, 8];
   if (a.act === 'social') return ['@' + CHAT[(i + (L.t / 6 | 0)) % CHAT.length], 0.35, 1, 4, 9]; // '@' : mimique de la voix de l'habitant
-  if (a.act !== 'work') return null;
+  if (a.act !== 'work' || a.verb) return null; // une course, un but à lui (npcActivity.verb) : pas les bruits de son métier
   if (a.role === 'smith') return ['syn_hammer', 0.7, 1, 0.8, (i + (L.t / 4 | 0)) % 4 ? 1 : 2.6]; // 3 coups puis il regarde sa pièce
   if ((a.role === 'farmer' || a.role === 'homemaker' || a.role === 'servant') && (i + (L.t / 11 | 0)) % 5 === 0) return ['@hum', 0.4, 1, 6, 12]; // on fredonne à l'ouvrage
   if (a.role === 'farmer') return i % 2 ? ['syn_hoe', 0.6, 1, 1.5, 2.6] : ['syn_scythe', 0.6, 1, 1.4, 2.2];
@@ -109,7 +109,7 @@ export function stepLifeAudio(app, A, play, dt) {
       if (key && L.gap <= 0) { play.playAt(key, m.position.x, 1, m.position.z, eco === 'stalk' ? 0.35 : 0.8, eco === 'stalk' ? 0.72 : 1.12); L.gap = 0.5; made++; if (u.kind === 'chicken' || u.kind === 'crow') play.playAt('syn_flap', m.position.x, 1, m.position.z, 0.6); }
     }
     const talking = !u.beast && u.talkT > 0, heard = !!L.talk.get(i);
-    if (talking && !heard && L.gap <= 0) { L.talk.set(i, true); if (play.say) play.say(i, barkOf(ctx, m) || 'chat', 'auto'); else play.playAt('syn_babble', m.position.x, 1.5, m.position.z, 0.75, humanPitch(s, i, n)); L.gap = 0.35; made++; } // toute bulle se fait entendre, à la voix de celui qui parle
+    if (talking && !heard && L.gap <= 0) { L.talk.set(i, true); if (play.say) { const b = barkOf(ctx, m); play.say(i, b || 'chat', b ? 'auto' : 'murmur'); } else play.playAt('syn_babble', m.position.x, 1.5, m.position.z, 0.75, humanPitch(s, i, n)); L.gap = 0.35; made++; } // toute bulle se fait entendre, à la voix de celui qui parle ; ce que le héros n'écoute pas (listen.js) n'est qu'un murmure
     if (!talking) L.talk.set(i, false);
     if (made || talking) continue;
     const snd = lifeSound(s, i, n, u, u.beast ? null : npcActivity(s, i)); if (!snd) { L.next.delete(i); continue; }

@@ -3,6 +3,7 @@
 // un fondu léger, le prénom juste dessous s'il est connu (ui_plate.js), rien d'autre pour un inconnu.
 import * as THREE from '../vendor/three.module.min.js';
 import { plateOf, sideClass, idxOfMesh } from './ui_plate.js';
+import { caught } from './listen.js';
 
 const GREET = {
   smith: ['Pas le temps, j\'ai trois lames à finir pour la milice.', 'Si tu casses ton arme, tu sais où me trouver.', 'Le fer de la mine est plein de scories, ces temps-ci.'],
@@ -49,7 +50,7 @@ const ALARM = { // réactions (npc_react.js)
   gift: ['Tiens, pour la route.', 'Prends, tu l\'as bien mérité.'], growl: ['Grrr…', 'Rrrh…'], child: ['Maman !', 'J\'ai peur !'],
   ally: ['On m\'attaque !', 'À moi !', 'Par ici, vite !'], ally_engage: ['Je m\'en occupe !', 'Reste derrière moi !', 'Celui-là est pour moi !'], // recrues (npc_react.cover)
   dread: ['C\'est lui… rentrez !', 'Fermez les volets !', 'Ne le regardez pas.'], // bourg terrorisé (ashes.js)
-  feud: ['À la garde ! À l\'assassin !', 'Tu vas le payer !', 'Halte, criminel !'], ally_heal: ['Tiens bon, je te panse.', 'Ne bouge pas.'] // rancune (relations.js), soin (fight_ai.js)
+  feud: ['À la garde ! À l\'assassin !', 'Tu vas le payer !', 'Halte, criminel !'], ally_heal: ['Tiens bon, je te panse.', 'Ne bouge pas.'], squad_join: ['J\'arrive !', 'Tenez bon !', 'Me voilà !'], squad_back: ['Je te couvre.', 'Je suis là.'], kin_join: ['Par ici, vous autres !', 'Ils sont là !', 'À la curée !'] // rancune (relations.js), soin (fight_ai.js)
 };
 const BOND = { // bavardages selon le lien (npc_bonds.bondOf)
   kin: [['T\'as rentré le bois ?', 'Oui, oui. Comme hier.'], ['Les petits dorment ?', 'Enfin. Parle bas.'], ['On tiendra l\'hiver ?', 'On a toujours tenu.']],
@@ -93,10 +94,12 @@ export function createBarks(ctx) {
   return (ctx.barks = { ctx, layer, slots, cur: 0, s: null, tg: -1 });
 }
 
-// Bulle au-dessus de la tête du mesh (remplace la bulle précédente du même PNJ). hostile : liseré rouge.
-export function showBark(b, mesh, text, hostile = false, wait = 0) { // wait (s) : la parole vient plus tard (riposte au combat, cine_beats)
+// Bulle au-dessus de la tête du mesh (remplace la bulle précédente du même PNJ). hostile : liseré rouge. Le héros n'en lit que ce qu'il
+// entend (listen.caught : mur, distance, sommeil) ; to : l'habitant à qui il parle, il faut alors l'écouter ; showBark.HEARD : déjà jugé.
+export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1) { // wait (s) : la parole vient plus tard (riposte au combat, cine_beats)
   if (!b || !mesh || !text) return;
-  if (wait > 0) { (b.later || (b.later = [])).push({ mesh, text, hostile, wait }); return; }
+  if (wait > 0) { (b.later || (b.later = [])).push({ mesh, text, hostile, wait, to }); return; }
+  if (b.s && to !== showBark.HEARD) { text = caught(b.s, idxOfMesh(mesh), text, hostile, to); if (!text) return; }
   let s = b.slots.find((x) => x.mesh === mesh && x.life > 0);
   if (!s) s = b.slots[b.cur++ % SLOTS];
   const idx = idxOfMesh(mesh), pl = plateOf(b.s, idx); // le prénom ne s'affiche que si le héros le connaît (kin_know.js)
@@ -106,9 +109,11 @@ export function showBark(b, mesh, text, hostile = false, wait = 0) { // wait (s)
   s.d.style.display = 'block'; s.bw = 0; // taille mesurée à la première image (empilement)
 }
 
+showBark.HEARD = -2;
+
 export function stepBarks(b, dt) {
   if (!b) return;
-  if (b.later && b.later.length) for (let i = b.later.length - 1; i >= 0; i--) { const L = b.later[i]; if ((L.wait -= dt) <= 0) { b.later.splice(i, 1); showBark(b, L.mesh, L.text, L.hostile); } }
+  if (b.later && b.later.length) for (let i = b.later.length - 1; i >= 0; i--) { const L = b.later[i]; if ((L.wait -= dt) <= 0) { b.later.splice(i, 1); showBark(b, L.mesh, L.text, L.hostile, 0, L.to); } }
   const hud = document.getElementById('hud'), photo = hud && hud.classList.contains('photo');
   b.layer.style.display = photo ? 'none' : 'block';
   const cam = b.ctx.camera, w = b.ctx.canvas.clientWidth, h = b.ctx.canvas.clientHeight, on = PLACED; on.length = 0;

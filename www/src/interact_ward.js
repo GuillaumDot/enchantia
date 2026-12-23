@@ -7,7 +7,8 @@ import { getNpc, setNpc } from './state.js';
 import { wd, wardOf, wardState, placeById, WARD, LEVEL_FR, UPGRADE_FR, fundWard, night } from './ward.js';
 import { postsOf } from './ward_posts.js';
 import { upOf, goUp, goDown } from './ward_wall.js';
-import { sightOf } from './ward_watch.js';
+import { sightOf, raiseAlarm } from './ward_watch.js';
+import { stepLookout, dirFr } from './lookout.js';
 import { visOf, seeRange, moonOf } from './light.js';
 import { shutGateNear, gateMenu, gateChoose } from './ward_gate.js';
 import { GATES } from './interiors.js';
@@ -17,9 +18,8 @@ import { isPredator } from './beast_mood.js';
 import { fearOf, filterOf, admitOf, clearHero, FEE, FILTER_FR } from './gate_rule.js';
 import { adaptLine } from './ward_adapt.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, P = {}, DIRS = ['à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest', 'au nord', 'au nord-est'];
+const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y));
-const dirOf = (dx, dy) => DIRS[((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8];
 
 // Un garde éveillé du lieu regarde-t-il le héros (6 cases) ? -> index, ou -1. Le héros a la permission du jour : personne ne l'arrête.
 function watcher(s, id, p) {
@@ -31,36 +31,36 @@ function watcher(s, id, p) {
   }
   return -1;
 }
-function stairNear(P, k) { if (k < 0) return true; const n = P.ring.length; return P.posts.some((q) => q.k === 'ronde' && Math.min(Math.abs(q.a - k), n - Math.abs(q.a - k)) <= 2); }
 
 // Geste du guet à portée du héros p : { kind: 'ward', sub, label, ... } ou null.
 export function findWardAction(s, p) {
   const u = upOf(s, s.playerIdx);
   if (u) {
-    const P = postsOf(s, u.p), menu = [{ k: 'w_look', label: 'Scruter les alentours' }];
-    if (stairNear(P, u.k)) menu.push({ k: 'w_down', label: 'Descendre' });
+    const menu = [{ k: 'w_look', label: 'Scruter les alentours' }];
+    if (!(s.wd.al[u.p] > s.tick) && wardOf(s, u.p).kind !== 'camp' && stepLookout.from(s, sightOf.menace)) menu.push({ k: 'w_alarm', label: 'Donner l\'alerte' });
+    const by = goDown.near(s, u); if (by) menu.push({ k: 'w_down', label: 'Descendre' });
     return { kind: 'ward', sub: 'top', label: u.k < 0 ? 'Tour de guet …' : 'Chemin de ronde …', x: p.gridX, y: p.gridY, p: u.p, menu,
-      text: u.k < 0 ? 'Du haut de la tour, le pays s\'étend jusqu\'aux bois.' : stairNear(P, u.k) ? 'L\'escalier de la tour descend juste là.' : 'Le chemin de ronde file d\'une tour à l\'autre. On ne descend que par les tours.' };
+      text: u.k < 0 ? 'Du haut de la tour, le pays s\'étend jusqu\'aux bois.' : by ? 'Un escalier descend juste là.' : 'Le chemin de ronde fait le tour des murs, à travers les tours. On ne descend que par les escaliers.' };
   }
   const g = shutGateNear(s, p.gridX, p.gridY);
   if (g) { const m = gateMenu(s, g); return { kind: 'ward', sub: 'gate', label: 'Appeler le guet …', x: g.x, y: g.y, g: g.id, menu: m.menu, text: m.text }; }
   const W = wd(s);
   for (const id in W.P) {
     const P = W.P[id], t = placeById(+id); if (!t || Math.abs(t.x - p.gridX) > t.r + 30 || Math.abs(t.y - p.gridY) > t.r + 30) continue;
-    for (const q of P.posts) if (q.top && cheb(p, q.x, q.y) <= 1) return { kind: 'ward', sub: 'up', label: q.k === 'tower' ? 'Monter à la tour' : 'Monter au chemin de ronde', x: q.x, y: q.y, p: +id, post: q };
+    for (const q of P.ups) if (cheb(p, q.x, q.y) <= 1) return { kind: 'ward', sub: 'up', label: q.k === 'tower' ? 'Monter à la tour' : 'Monter au chemin de ronde', x: q.x, y: q.y, p: +id, post: q };
   }
   return null;
 }
 
 // Ce qu'on voit d'en haut : bêtes et brigands à portée de vue (quelques lignes), et la carte se dévoile.
 function lookOut(s, p, id, up) {
-  const R = sightOf(s, id, up) + 4, seen = {}; // d'en haut, la nuit, on ne distingue que ce qui est éclairé (light.js)
+  const R = Math.max(sightOf(s, id, up) + 4, stepLookout.far(s, upOf(s, s.playerIdx) || { k: up < 0 ? -1 : 0 })), seen = {}; // d'en haut, la nuit, on ne distingue que ce qui est éclairé (light.js)
   revealFog(s, p.gridX, p.gridY, R + 6);
   for (let j = 0; j < s.npcCount; j++) {
     if (j === s.playerIdx) continue;
     const n = getNpc(s, j, N); if (!(n.bitFlags & FL.ALIVE) || cheb(n, p.gridX, p.gridY) > seeRange(R, visOf(s, j))) continue;
     const k = n.bitFlags & FL.HOSTILE && !(n.bitFlags & FL.BEAST) ? 'brigand' : isPredator(n, s.ext[j]) ? ['loup', '', 'ours', ''][n.beastVar & 3] : '';
-    if (!k) continue; const d = dirOf(n.gridX - p.gridX, n.gridY - p.gridY), key = k + '|' + d; seen[key] = (seen[key] | 0) + 1;
+    if (!k) continue; const d = dirFr(n.gridX - p.gridX, n.gridY - p.gridY), key = k + '|' + d; seen[key] = (seen[key] | 0) + 1;
   }
   const lines = Object.keys(seen).map((key) => { const [k, d] = key.split('|'), c = seen[key]; return `${c > 1 ? c + ' ' + k + 's' : 'un ' + k} ${d}`; });
   return lines.length ? `Tu repères ${lines.slice(0, 4).join(', ')}.` : night(s) ? `Rien ne bouge dans la nuit${moonOf(s) > 0.6 ? ', sous la lune' : ' noire'}, à portée de lanterne.` : 'Rien d\'inquiétant à l\'horizon.';
@@ -74,11 +74,15 @@ export function useWard(s, idx, it, opt) {
     const w = watcher(s, it.p, p);
     if (w >= 0) return { ok: false, text: '« Halte ! Le chemin de ronde est au guet. Demande la permission au sergent. »', by: w };
     if (!goUp(s, idx, it.p, it.post)) return { ok: false, text: 'Un guetteur occupe le haut de l\'escalier.' };
-    return { ok: true, text: it.post.k === 'tower' ? 'Tu grimpes l\'échelle jusqu\'à la plate-forme.' : 'Tu montes l\'escalier de la tour jusqu\'au chemin de ronde.' };
+    return { ok: true, text: it.post.k === 'tower' ? 'Tu grimpes l\'échelle jusqu\'à la plate-forme.' : 'Tu montes l\'escalier jusqu\'au chemin de ronde.' };
   }
   if (it.sub === 'top') {
     const u = upOf(s, idx); if (!u) return { ok: false, text: '' };
-    if (opt === 'w_down') return goDown(s, idx) ? { ok: true, text: 'Tu redescends au pied de la tour.' } : { ok: false, text: '' };
+    if (opt === 'w_down') return goDown(s, idx) ? { ok: true, text: 'Tu redescends au pied du mur.' } : { ok: false, text: '' };
+    if (opt === 'w_alarm') { // ce que le héros a vu d'en haut, il le crie : le lieu s'éveille, et s'en souvient
+      const z = stepLookout.from(s, sightOf.menace); if (!z || !raiseAlarm(s, u.p, idx, z.tg, z.what)) return { ok: false, text: 'Fausse alerte : plus rien ne bouge.' };
+      const q = getNpc(s, z.tg, N); addRepute(s, u.p, 2, 0); return { ok: true, text: `« Aux armes ! ${dirFr(q.gridX - p.gridX, q.gridY - p.gridY).replace(/^./, (c) => c.toUpperCase())} ! » Tout ${placeName(u.p)} t'a entendu.` };
+    }
     return { ok: true, text: lookOut(s, p, u.p, u.k < 0 ? -1 : 1) };
   }
   return { ok: false, text: '' };
@@ -90,7 +94,7 @@ export function wardChoices(s, i) {
   const e = s.ext[i], n = getNpc(s, i, N); if (!e || e.qt === undefined || n.bitFlags & FL.HOSTILE || e.town === undefined) return [];
   const w = wardOf(s, e.town), out = [{ k: 'w_ask', label: 'Comment se tient le guet ?' }];
   if (w.u < 3) out.push({ k: 'w_fund', label: `Payer ${UPGRADE_FR[w.u + 1]} (${WARD.fund[w.u + 1]} c)`, off: getNpc(s, s.playerIdx, P).copper < WARD.fund[w.u + 1] });
-  if (postsOf(s, e.town).posts.some((q) => q.top) && !onWatchOk(s, e.town)) out.push({ k: 'w_perm', label: 'Puis-je monter sur le rempart ?' });
+  if (postsOf(s, e.town).ups.length && !onWatchOk(s, e.town)) out.push({ k: 'w_perm', label: 'Puis-je monter sur le rempart ?' });
   if (filterOf(s, e.town) >= 2 && admitOf(s, e.town, s.playerIdx) === 1) { const f = FEE[filterOf(s, e.town)]; out.push({ k: 'w_pass', label: f ? `Se présenter (droit de passage ${f} c)` : 'Se présenter', off: getNpc(s, s.playerIdx, P).copper < f }); } // filtrage à l'entrée (gate_rule.js)
   return out;
 }

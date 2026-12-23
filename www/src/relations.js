@@ -8,7 +8,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { beastTemper } from './beast_mood.js';
-import { opener } from './initiative.js';
+import { opener } from './initiative.js'; import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, O = {}, E0 = Object.freeze({});
 export const SIDE = Object.freeze({ PARTY: 0, TOWN: 1, OUTLAW: 2, WILD: 3 });
@@ -61,7 +61,7 @@ export function muster(s, cx, cy, R, cap) {
   const flee = [], guards = [];
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, B), f = n.bitFlags;
-    if (!(f & FL.ALIVE) || Math.abs(n.gridX - cx) > R || Math.abs(n.gridY - cy) > R) continue;
+    if (!(f & FL.ALIVE) || Math.abs(n.gridX - cx) > R || Math.abs(n.gridY - cy) > R || roomAt.apart(n.gridX, n.gridY, cx, cy)) continue;
     const j = joins(s, i);
     if (j === 1) { inn.push(i); if (sideOf(s, i, n) >= 2) foe++; }
     else if (j === 2) guards.push(i);
@@ -129,7 +129,8 @@ export function noteAttack(s, a, d) {
   const n = getNpc(s, d, O), cb = s.combat;
   if (cb && cb.out && cb.out.delete(d) && s.ext[d]) s.ext[d].calm = 0; // frapper qui s'est rendu : il se défend de nouveau (restraint.js)
   if (n.bitFlags & FL.BEAST) { aggress(s, d); return 0; }
-  return sideOf(s, d, n) === SIDE.TOWN && !isFeud(s, d) ? provoke(s, d) : 0;
+  const sd = sideOf(s, d, n); if (cb && sd === SIDE.OUTLAW) draft(s, d); // abattu de loin, il restait hors du combat et mourait sans jouer
+  return sd === SIDE.TOWN && !isFeud(s, d) ? provoke(s, d) : 0;
 }
 
 // Le combat continue-t-il ? Il faut, dans la bulle (rayon out autour du centre), un vivant de chaque bord (ennemis du héros / les autres).
@@ -137,8 +138,9 @@ export function stillFighting(s, cb, out) {
   let p = 0, h = 0; const me = Math.max(0, s.playerIdx);
   for (let k = 0; k < cb.n; k++) {
     const i = cb.slots[k], n = getNpc(s, i, B);
-    if (!(n.bitFlags & FL.ALIVE) || Math.abs(n.gridX - cb.cx) > out || Math.abs(n.gridY - cb.cy) > out || (cb.out && cb.out.has(i)) || (cb.ko && cb.ko[i] > cb.round)) continue; // cb.out : il a renoncé (fight_ai.js) ; cb.ko : assommé (afflict.js)
+    if (!(n.bitFlags & FL.ALIVE) || Math.abs(n.gridX - cb.cx) > out || Math.abs(n.gridY - cb.cy) > out || stillFighting.quit(cb, i)) continue;
     if (i !== me && foes(s, me, i)) { if (!(n.bitFlags & FL.FLEE)) h++; } else p++; // un fuyard ne compte plus (combat_ai.routed)
   }
   return p > 0 && h > 0;
 }
+stillFighting.quit = (cb, i) => !!((cb.out && cb.out.has(i)) || (cb.ko && cb.ko[i] > cb.round)); // hors de combat : il a renoncé ou s'est rendu (cb.out), il est assommé (cb.ko, afflict.js)
