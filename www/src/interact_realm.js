@@ -29,13 +29,13 @@ const known = (s, R) => (R.kn || []).filter((j) => alive(s, j) && s.ext[j] && s.
 export function realmChoices(s, i) {
   const R = s.w && s.w.rk, n = getNpc(s, i, N), e = s.ext[i] || {}, out = []; if (!R || !human(n)) return out;
   const p = getNpc(s, s.playerIdx, P), king = kingOf(s) === i, u = unitOf(s, i), k = tradeOf(s, i, n, e);
-  if (king) return [{ k: 'r_audience', label: 'Sire, comment va le royaume ?' }];
+  if (king) return [{ k: 'r_audience', label: 'Sire, comment va le royaume ?' }].concat(realmChoices.more ? realmChoices.more(s, i, true) : []);
   if (e.town !== undefined) out.push({ k: 'r_life', label: 'De quoi vis-tu ?' }, { k: 'r_king', label: 'Que dit-on du roi ?' });
   if (gradeOf(s, i) >= 0 || e.job === 'mayor' || isRoyal(s, i)) out.push({ k: 'r_rank', label: e.job === 'mayor' ? 'Quelle est ta charge ?' : isRoyal(s, i) ? 'Qui êtes-vous ?' : 'Qui commande ici ?' }); // caserne, mairie, cour (kingdom.js)
   if (k === 'beggar') out.push({ k: 'r_alms', label: `Tiens, pour toi (${REALM_TALK.alms} c)`, off: p.copper < REALM_TALK.alms });
   if (u && known(s, R).length) out.push({ k: 'r_denounce', label: 'J\'ai repéré un homme des Écorcheurs.' });
   if (u && u.captain && u.unpaid && u.owed) out.push({ k: 'r_lend', label: `Avancer la solde de la troupe (${u.owed} c)`, off: p.copper < u.owed });
-  return out;
+  return realmChoices.more ? out.concat(realmChoices.more(s, i, false)) : out; // l'entente entre bourgs : maire, habitants (amity_talk.js)
 }
 
 // Réponse au sujet k (null si ce n'est pas un sujet du royaume).
@@ -90,5 +90,5 @@ export function realmChoose(s, i, k) {
     return { text: `Mon trésor compte ${Math.floor(R.c)} cuivres, et chaque matin la solde en emporte une part.` + (worst && worst[1].a >= 30 ? ` ${worst[0].name} gronde : ${worst[1].why.slice(0, 2).map((g) => GRIEF_FR[g]).join(', ') || 'je ne sais quoi'}.` : '')
       + (ec >= 30 ? ' Les Écorcheurs ont des yeux dans ma ville. Trouve-les : mes capitaines paieront.' : '') + ((R.dt | 0) ? ` La couronne te doit ${R.dt} cuivres ; tu les auras.` : '') + ' ' + ruleLine(s, R) }; // son humeur, ses requêtes (crown_rule.js)
   }
-  return null;
+  return realmChoose.more ? realmChoose.more(s, i, k) : null;
 }

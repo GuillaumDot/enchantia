@@ -1,0 +1,1287 @@
+{
+"roots": {
+ "As": {"dir":"voix/mod-sounds","url":"https://github.com/AntumMT/mod-sounds","name":"AntumMT mod-sounds"},
+ "Be": {"dir":"voix/beestation-hornet","url":"https://github.com/BeeStation/BeeStation-Hornet","name":"BeeStation"},
+ "Cc": {"dir":"voix/cc0-public-domain-sounds","url":"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds","name":"CC0 Public Domain Sounds"},
+ "Cd": {"dir":"voix/cdda-soundpacks","url":"https://github.com/Fris0uman/CDDA-Soundpacks","name":"CDDA-Soundpacks"},
+ "Cm": {"dir":"voix/cme","url":"https://github.com/BlockMen/cme","name":"Creatures MOB-Engine"},
+ "Db": {"dir":"voix/dogblocks","url":"https://github.com/HybridDog/dogblocks","name":"dogblocks"},
+ "Dm": {"dir":"voix/dmobs","url":"https://github.com/minetest-mobs-mods/dmobs","name":"dmobs"},
+ "Dv": {"dir":"voix/delta-v","url":"https://github.com/DeltaV-Station/Delta-v","name":"Delta-V"},
+ "Es": {"dir":"voix/esc-50","url":"https://github.com/karolpiczak/ESC-50","name":"ESC-50"},
+ "Fl": {"dir":"voix/fleurs","url":"https://storage.googleapis.com/xtreme_translations/FLEURS102/ (archives par langue)","name":"FLEURS"},
+ "Gs": {"dir":"voix/goob-station","url":"https://github.com/Goob-Station/Goob-Station","name":"Goob Station"},
+ "Im": {"dir":"voix/imp-station-14","url":"https://github.com/impstation/imp-station-14","name":"Imp Station 14"},
+ "Mg": {"dir":"voix/megaglest-data","url":"https://github.com/MegaGlest/megaglest-data","name":"MegaGlest"},
+ "Nf": {"dir":"voix/frontier-station-14","url":"https://github.com/new-frontiers-14/frontier-station-14","name":"Frontier Station 14"},
+ "Oc": {"dir":"voix/openclonk","url":"https://github.com/openclonk/openclonk","name":"OpenClonk"},
+ "Od": {"dir":"voix/opendungeons","url":"https://github.com/OpenDungeons/OpenDungeons","name":"OpenDungeons"},
+ "Ox": {"dir":"voix/opensfx","url":"https://github.com/OpenTTD/OpenSFX","name":"OpenSFX"},
+ "Pa": {"dir":"voix/paradise","url":"https://github.com/ParadiseSS13/Paradise","name":"Paradise Station"},
+ "Sl": {"dir":"voix/ss14-starlight","url":"https://github.com/ss14Starlight/space-station-14","name":"SS14 Starlight"},
+ "Ss": {"dir":"voix/space-station-14","url":"https://github.com/space-wizards/space-station-14","name":"Space Station 14"},
+ "St": {"dir":"voix/stendhal","url":"https://github.com/arianne/stendhal","name":"Stendhal"},
+ "Tg": {"dir":"voix/tgstation","url":"https://github.com/tgstation/tgstation","name":"tgstation"},
+ "Vl": {"dir":"voix/voxelibre","url":"https://github.com/VoxeLibre/VoxeLibre","name":"VoxeLibre"}
+},
+"banks": {
+ "m1": {"sex":0,"tongue":"midi","lang":"latin","f0":100},
+ "m2": {"sex":0,"tongue":"midi","lang":"perse","f0":161},
+ "m3": {"sex":0,"tongue":"midi","lang":"napateen","f0":108},
+ "f1": {"sex":1,"tongue":"midi","lang":"latin","f0":200},
+ "f2": {"sex":1,"tongue":"midi","lang":"perse","f0":237},
+ "f3": {"sex":1,"tongue":"midi","lang":"napateen","f0":224},
+ "f4": {"sex":1,"tongue":"midi","lang":"grec ancien","f0":217},
+ "m4": {"sex":0,"tongue":"nord","lang":"islandais","f0":116},
+ "m5": {"sex":0,"tongue":"nord","lang":"islandais","f0":104},
+ "m6": {"sex":0,"tongue":"est","lang":"estonien","f0":95},
+ "m7": {"sex":0,"tongue":"est","lang":"estonien","f0":127},
+ "m8": {"sex":0,"tongue":"est","lang":"lituanien","f0":125},
+ "m9": {"sex":0,"tongue":"nord","lang":"gallois","f0":113},
+ "f5": {"sex":1,"tongue":"nord","lang":"islandais","f0":203},
+ "f6": {"sex":1,"tongue":"nord","lang":"islandais","f0":234},
+ "f7": {"sex":1,"tongue":"est","lang":"lituanien","f0":190},
+ "f8": {"sex":1,"tongue":"midi","lang":"georgien","f0":205},
+ "f9": {"sex":1,"tongue":"nord","lang":"gallois","f0":256},
+ "f10": {"sex":1,"tongue":"est","lang":"estonien","f0":187}
+},
+"who": [
+ "0 A.D., © Wildfire Games — CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/, http://www.wildfiregames.com/)",
+ "Google, corpus FLEURS (Conneau et al., 2022, arXiv 2205.12446) — CC-BY 4.0",
+ "ala (OpenClonk) — CC-BY 3.0",
+ "micahlg — CC0 1.0",
+ "The Glest Team and The MegaGlest Team — CC-BY-SA 3.0",
+ "Reitanna — CC0 1.0",
+ "AderuMoro — CC-BY 4.0",
+ "Team Forbidden (Warfork) — CC0 1.0",
+ "Titus Tscharntke, Raphael Schröder and Philipp Tscharntke (MegaGlest) — CC-BY-SA 3.0",
+ "UncleSigmund — CC0 1.0",
+ "tim.kahn — CC-BY 4.0",
+ "AP3850 — CC0 1.0",
+ "Jordan Irwin (AntumDeluge) — CC0 1.0",
+ "Eneasz — CC0 1.0",
+ "canucklovingbrit — CC0 1.0",
+ "ShadowFlayer — CC0 1.0",
+ "Ch0cchi — CC-BY 3.0",
+ "sagetyrtle — CC0 1.0",
+ "caculo — CC0 1.0",
+ "Joe DeShon — CC-BY 3.0",
+ "FrostyFrost — CC0 1.0",
+ "tgfcoder — CC0 1.0",
+ "dastudiospr — CC0 1.0",
+ "Ashe Kirk (OwlStorm) — CC0 1.0",
+ "thatkellytrna — CC0 1.0",
+ "drotzruhn — CC-BY 4.0",
+ "loisgwenllian — CC0 1.0",
+ "domrodrig — CC0 1.0",
+ "JGrayArt — CC0 1.0",
+ "Jonathan Shaw (InspectorJ) — CC-BY 3.0",
+ "domvoice — CC0 1.0",
+ "Danieka — CC0 1.0",
+ "sherby168 — CC0 1.0",
+ "sadboysuss (tgstation) — CC-BY-SA 3.0",
+ "redemptionarc (tgstation) — CC-BY-SA 3.0",
+ "ckvoiceover — CC-BY 4.0",
+ "LittleRainySeasons — CC-BY 3.0",
+ "dmoran87 — CC0 1.0",
+ "BoilingSand — CC-BY 3.0",
+ "klankbeeld — CC-BY 3.0",
+ "nickrave — CC0 1.0",
+ "Adam_N — CC0 1.0",
+ "Walter_Odington — CC0 1.0",
+ "Topschool — CC0 1.0",
+ "esperar — CC0 1.0",
+ "Erik Pritzens — CC0 1.0",
+ "mattyharm — CC0 1.0",
+ "trentbh — CC0 1.0",
+ "Anton Porsche (dersuperanton) — CC-BY 3.0",
+ "taure — CC0 1.0",
+ "stevelalonde — CC-BY 3.0",
+ "Erdie — CC-BY 3.0",
+ "poissonmort — CC-BY 3.0",
+ "Julien Matthey — CC0 1.0",
+ "winsx87 — CC0 1.0",
+ "PickleJones — CC0 1.0",
+ "josetb — CC0 1.0",
+ "pack \"80 CC0 creature SFX\" (author not named in the repo) — CC0 1.0",
+ "jimbo555 — CC0 1.0",
+ "husky70 — CC0 1.0",
+ "Sempoo — CC0 1.0",
+ "manofham — CC0 1.0",
+ "JosephSardin — CC0 1.0",
+ "ra_gun — CC0 1.0",
+ "lolamadeus — CC0 1.0",
+ "FunnyMan374 — CC0 1.0",
+ "felix.blume — CC0 1.0",
+ "milkotz (coupe par dragomagol) — CC0 1.0",
+ "Yuval — CC-BY 3.0",
+ "David R Barnes, Wuzzy — CC0 1.0",
+ "zwier — CC0 1.0",
+ "mikewest — CC0 1.0",
+ "cognito perceptu — CC0 1.0",
+ "confusion_music — CC-BY 3.0",
+ "Blender Foundation — CC-BY 3.0",
+ "swiftoid — CC0 1.0",
+ "Winry Marini — CC-BY 3.0",
+ "Stephan — CC0 1.0",
+ "Jofae (Angry Pig Oinking), coupe par les contributeurs de tgstation — CC0 1.0",
+ "tompallant — CC0 1.0",
+ "qubodup, coupe de Angry Pig Oinking de Jofae (CC0) — CC0 1.0",
+ "TheAcidRomance — CC0 1.0",
+ "ideiasemvideo — CC0 1.0",
+ "MatiasEzcurra — CC0 1.0",
+ "JarredGibb — CC0 1.0",
+ "1pjladd2 — CC0 1.0",
+ "Andune — CC-BY 3.0",
+ "GoodListener — CC-BY 3.0",
+ "ERH — CC-BY 3.0",
+ "foxen10 — CC0 1.0",
+ "dobroide, Wuzzy — CC-BY 3.0",
+ "pgonsilva — CC-BY 3.0",
+ "Tomlija — CC-BY 3.0",
+ "ahill86 — CC0 1.0",
+ "esperri — CC0 1.0",
+ "Jace — CC0 1.0",
+ "UnderlinedDesigns — CC0 1.0",
+ "Pierre Grandjean — CC0 1.0",
+ "qubodup — CC0 1.0",
+ "Glitchedtones — CC0 1.0",
+ "auteur non nomme (paquet dogblocks de HybridDog) — CC0 1.0",
+ "Lisa Redfern — domaine public",
+ "lavenderdotpet (collection CC0-Public-Domain-Sounds) — CC0 1.0",
+ "TobiasKosmos, coupe par les contributeurs de Paradise Station — CC-BY 3.0",
+ "StephenSaldanha — CC-BY 3.0",
+ "bspiller5 — CC-BY 3.0",
+ "moffet — CC0 1.0",
+ "www.bonson.ca — CC-BY 3.0",
+ "dobroide — CC-BY 3.0",
+ "evsecrets — CC0 1.0",
+ "Rudmer_Rotteveel — CC0 1.0",
+ "eksaa — CC0 1.0",
+ "Titus Tscharntke et l'equipe MegaGlest — CC-BY-SA 3.0",
+ "signorvaso — CC0 1.0",
+ "jsbarrett — CC0 1.0",
+ "videog — CC0 1.0",
+ "AGFX — CC-BY 3.0",
+ "poorenglishjuggler — CC0 1.0",
+ "Barbamiz — CC0 1.0",
+ "AGFX — CC0 1.0",
+ "killyourpepe — CC0 1.0",
+ "auteur non nommé (paquet dogblocks de HybridDog, chiens beagle et berger allemand) — CC0 1.0",
+ "newagesoup — CC-BY 3.0",
+ "auteur non nommé (paquet dogblocks de HybridDog, dogblocks_gs) — CC0 1.0",
+ "strongbot — CC0 1.0",
+ "U.S. Fish & Wildlife Service — domaine public",
+ "tbsounddesigns — CC-BY 3.0",
+ "Ian Fairley — CC-BY 3.0 ou 4.0 selon la date de la source (https://www.youtube.com/watch?v=VFsHjBbrebk)",
+ "Nagaty Studio — CC-BY 3.0",
+ "YleArkisto — CC-BY 3.0",
+ "videog — CC-BY 3.0",
+ "craigsmith — CC0 1.0",
+ "Pfranzen — CC-BY 4.0",
+ "About Zoos — CC-BY 3.0 ou 4.0 selon la date de la source (https://www.youtube.com/watch?v=VJ0RCZXu0v4)",
+ "Garuda1982 — CC-BY 3.0",
+ "fabiopx — CC0 1.0",
+ "soundscalpel.com — CC-BY 3.0",
+ "Mewsel — CC0 1.0",
+ "LittleBigSounds — CC0 1.0",
+ "magnus589 — CC0 1.0",
+ "lordomega — CC0 1.0",
+ "Motion_S — CC-BY 4.0",
+ "jnargus — CC-BY 3.0 ou 4.0 selon la date de la source (https://www.youtube.com/watch?v=BGjFP1CP7E0)",
+ "Anton — CC-BY 3.0",
+ "nfrae — CC0 1.0",
+ "Suprasummun — CC0 1.0",
+ "InDaHouse20 — CC0 1.0",
+ "Zabuhailo — CC0 1.0",
+ "peridactyloptrix — CC0 1.0",
+ "temawas — CC0 1.0",
+ "Oneirophile — CC0 1.0",
+ "Sarahussain374, retouché par Rinary (SS14 Starlight) — CC0 1.0",
+ "cmusounddesign — CC-BY 3.0",
+ "Christyboy100, retouché par Rinary (SS14 Starlight) — CC-BY 3.0",
+ "schots — CC0 1.0",
+ "blimp66 (Dave_Girtsman) — CC-BY 3.0",
+ "ebcrosby, retouché par Rinary (SS14 Starlight) — CC-BY 3.0",
+ "TRNGLE — CC-BY 3.0",
+ "ignotus — CC-BY 3.0",
+ "reinsamba — CC-BY 3.0",
+ "blukotek — CC0 1.0",
+ "ebcrosby — CC-BY 3.0",
+ "2create — CC0 1.0",
+ "NPXcoot — CC-BY-SA 4.0",
+ "Florian Reichelt — CC0 1.0",
+ "qubodup — CC-BY 3.0",
+ "Info-farmer — domaine public",
+ "Mike Koenig — CC-BY 3.0",
+ "jamesrodavidson — CC-BY 3.0",
+ "Ringwaul — CC-BY 3.0",
+ "ArriGD — CC0 1.0",
+ "FuzzyTuesday — CC0 1.0",
+ "Dorothy Jean Thompson (pyro13djt) — CC-BY 3.0",
+ "Under7dude — CC0 1.0",
+ "artisticdude — CC0 1.0",
+ "Bart K. (OpenGameArt.org) — CC-BY-SA 3.0",
+ "Ogrebane — CC0 1.0",
+ "rubberduck (OpenGameArt) — CC0 1.0",
+ "haratman — CC0 1.0",
+ "bananplyte — CC0 1.0",
+ "LittleRobotSoundFactory — CC-BY 3.0 ou 4.0 selon la date de la source (https://freesound.org/people/LittleRobotSoundFactory/sounds/316208/)",
+ "CGEffex — CC-BY 3.0",
+ "shyguy014 — CC0 1.0",
+ "JoseAgudelo — CC0 1.0",
+ "Breviceps — CC0 1.0",
+ "toefur — CC0 1.0",
+ "bmccoy2 — CC-BY 3.0",
+ "SieuAmThanh — CC0 1.0",
+ "polymorpheva — CC0 1.0",
+ "Samuel Strågefors (straget) — CC0 1.0",
+ "Q.K. — CC0 1.0",
+ "Morris Gevirtz — CC-BY 4.0",
+ "conleec — CC0 1.0",
+ "Robert.Crosley — CC-BY 4.0",
+ "nigelcoop — CC0 1.0",
+ "pepv — CC0 1.0",
+ "Bansemer — CC0 1.0",
+ "y89312 — CC-BY 3.0",
+ "NaturesTemper — CC0 1.0",
+ "Idanwin et Titus Tscharntke (MegaGlest) — CC-BY-SA 3.0",
+ "Anthousai — CC0 1.0",
+ "Titus Tscharntke (MegaGlest) — CC-BY-SA 3.0",
+ "contributeurs de Flare — CC-BY-SA 3.0"
+],
+"rows": [
+ {"key": "vp_m1_greet", "takes": [
+  ["Z:voice/latin/civ/civ_male_hello_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_male_heal_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m1_ask", "takes": [
+  ["Z:voice/latin/civ/civ_male_my_lord_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_male_what_is_it_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m1_yes", "takes": [
+  ["Z:voice/latin/civ/civ_male_herd_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_male_hunt_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m1_no", "takes": [
+  ["Z:voice/latin/civ/civ_male_fight_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m1_chat", "takes": [
+  ["Z:voice/latin/civ/civ_male_build_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_male_walk_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_male_repair_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_male_work_land_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_male_fish_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m1_call", "takes": [
+  ["Z:voice/latin/civ/civ_male_march_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_male_gather_together_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_male_garrison_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m1_alarm", "takes": [
+  ["Z:voice/latin/civ/civ_male_attack_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_male_go_out_against_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_male_retreat_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m2_greet", "takes": [
+  ["Z:voice/persian/civ/civ_male_hello_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_male_hello_2.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m2_ask", "takes": [
+  ["Z:voice/persian/civ/civ_male_orders_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_male_yes_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_male_what_is_it_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m2_yes", "takes": [
+  ["Z:voice/persian/civ/civ_male_I_will_go_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_male_ready_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m2_no", "takes": [
+  ["Z:voice/persian/civ/civ_male_forward_2.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m2_chat", "takes": [
+  ["Z:voice/persian/civ/civ_male_build_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_male_fish_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_male_hunt_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_male_mine_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_male_wood_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m2_call", "takes": [
+  ["Z:voice/persian/civ/civ_male_your_soldier_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_male_garrison_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_male_gather_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m2_alarm", "takes": [
+  ["Z:voice/persian/civ/civ_male_attack_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_male_to_war_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_male_forward_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m3_greet", "takes": [
+  ["Z:voice/napatan/civ/civ_male_walk_01.ogg#0.00-0.72",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_repair_02.ogg#0.06-0.71",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m3_ask", "takes": [
+  ["Z:voice/napatan/civ/civ_male_my_lord_01.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_march_01.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_go_out_against_02.ogg#0.07-0.76",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m3_yes", "takes": [
+  ["Z:voice/napatan/civ/civ_male_build_01.ogg#1.06-1.50",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_repair_04.ogg#0.93-1.68",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m3_no", "takes": [
+  ["Z:voice/napatan/civ/civ_male_attack_05.ogg#0.12-0.64",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m3_chat", "takes": [
+  ["Z:voice/napatan/civ/civ_male_walk_02.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_build_02.ogg#0.01-1.5",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_repair_01.ogg#0.09-1.72",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_heal_02.ogg#0.01-2.20",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_go_out_against_02.ogg#0.82-2.56",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m3_long", "takes": [
+  ["Z:voice/napatan/civ/civ_male_go_out_against_01.ogg#0.00-2.65",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_heal_01.ogg#0.04-2.30",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m3_call", "takes": [
+  ["Z:voice/napatan/civ/civ_male_gather_01.ogg#0.10-1.66",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_garrison_01.ogg#0.17-2.17",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_gather_02.ogg#0.09-1.79",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m3_alarm", "takes": [
+  ["Z:voice/napatan/civ/civ_male_attack_01.ogg#0.10-1.35",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_attack_02.ogg#0.09-1.28",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_male_attack_03.ogg#0.10-1.49",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f1_greet", "takes": [
+  ["Z:voice/latin/civ/civ_female_hello_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_female_heal_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f1_ask", "takes": [
+  ["Z:voice/latin/civ/civ_female_my_lord_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_female_what_is_it_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f1_yes", "takes": [
+  ["Z:voice/latin/civ/civ_female_herd_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_female_walk_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f1_no", "takes": [
+  ["Z:voice/latin/civ/civ_female_fish_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f1_chat", "takes": [
+  ["Z:voice/latin/civ/civ_female_build_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_female_repair_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_female_work_land_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_female_hunt_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f1_call", "takes": [
+  ["Z:voice/latin/civ/civ_female_garrison_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_female_gather_together_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f1_alarm", "takes": [
+  ["Z:voice/latin/civ/civ_female_attack_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/latin/civ/civ_female_go_out_against_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f2_greet", "takes": [
+  ["Z:voice/persian/civ/civ_female_hello_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_female_hello_2.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f2_ask", "takes": [
+  ["Z:voice/persian/civ/civ_female_orders_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_female_yes_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_female_what_is_it_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f2_yes", "takes": [
+  ["Z:voice/persian/civ/civ_female_I_will_go_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_female_ready_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f2_no", "takes": [
+  ["Z:voice/persian/civ/civ_female_forward_2.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f2_chat", "takes": [
+  ["Z:voice/persian/civ/civ_female_build_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_female_fish_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_female_hunt_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_female_mine_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_female_wood_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f2_call", "takes": [
+  ["Z:voice/persian/civ/civ_female_your_soldier_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_female_garrison_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_female_gather_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f2_alarm", "takes": [
+  ["Z:voice/persian/civ/civ_female_attack_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_female_to_war_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/persian/civ/civ_female_forward_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f3_greet", "takes": [
+  ["Z:voice/napatan/civ/civ_female_heal_02.ogg#0.09-0.73",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_repair_03.ogg#0.00-0.64",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f3_ask", "takes": [
+  ["Z:voice/napatan/civ/civ_female_what_is_it_01.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_what_is_it_02.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_my_lord_01.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f3_yes", "takes": [
+  ["Z:voice/napatan/civ/civ_female_herd_01.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_build_03.ogg#0.97-1.43",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f3_no", "takes": [
+  ["Z:voice/napatan/civ/civ_female_attack_03.ogg#0.66-1.29",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f3_chat", "takes": [
+  ["Z:voice/napatan/civ/civ_female_walk_02.ogg#0.06-1.34",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_hunt_02.ogg#0.06-1.36",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_fish_01.ogg#0.00-1.87",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_work_land_01.ogg#0.00-1.79",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_build_02.ogg#0.07-1.44",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f3_long", "takes": [
+  ["Z:voice/napatan/civ/civ_female_go_out_against_01.ogg#0.09-3.12",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_retreat_01.ogg#0.10-2.54",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f3_call", "takes": [
+  ["Z:voice/napatan/civ/civ_female_gather_01.ogg#0.03-1.23",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_garrison_01.ogg#0.04-1.56",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_march_01.ogg#0.00-1.28",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f3_alarm", "takes": [
+  ["Z:voice/napatan/civ/civ_female_attack_01.ogg#0.04-1.29",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_attack_02.ogg#0.00-1.24",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/napatan/civ/civ_female_retreat_02.ogg#0.13-2.46",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f4_greet", "takes": [
+  ["Z:voice/greek/civ/civ_female_march_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/greek/civ/civ_female_heal_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f4_ask", "takes": [
+  ["Z:voice/greek/civ/civ_female_what_is_it_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/greek/civ/civ_female_my_lord_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/greek/civ/civ_female_what_is_it_2.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f4_yes", "takes": [
+  ["Z:voice/greek/civ/civ_female_herd_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/greek/civ/civ_female_repair_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f4_no", "takes": [
+  ["Z:voice/greek/civ/civ_female_work_land_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f4_chat", "takes": [
+  ["Z:voice/greek/civ/civ_female_garrison_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/greek/civ/civ_female_hunt_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/greek/civ/civ_female_walk_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/greek/civ/civ_female_fish_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/greek/civ/civ_female_build_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f4_call", "takes": [
+  ["Z:voice/greek/civ/civ_female_gather_together_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/greek/civ/civ_female_go_out_against_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_f4_alarm", "takes": [
+  ["Z:voice/greek/civ/civ_female_attack_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:voice/greek/civ/civ_female_retreat_1.ogg",0,"https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vp_m4_greet", "takes": [
+  ["Fl:is_is/1555702870831966993.wav#2.465-3.310",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/3924990191971254755.wav#7.740-8.500",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m4_ask", "takes": [
+  ["Fl:is_is/9627303751770241547.wav#5.655-7.000",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/17125709123866127673.wav#3.045-4.190",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/15723390690113204329.wav#0.115-0.705",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m4_yes", "takes": [
+  ["Fl:is_is/10213161200598245920.wav#5.010-5.760",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/17377380139674410904.wav#12.425-12.870",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m4_no", "takes": [
+  ["Fl:is_is/1455384402912282372.wav#4.335-4.840",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m4_chat", "takes": [
+  ["Fl:is_is/7585486969926141889.wav#1.805-3.005",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/5736439262547895092.wav#10.935-12.600",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/17125709123866127673.wav#0.420-2.435",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/965579256903448611.wav#8.435-10.670",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/12096439779290990573.wav#6.265-7.630",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m4_long", "takes": [
+  ["Fl:is_is/16758296474966542120.wav#2.990-6.840",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/10935161815374948426.wav#5.665-9.605",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m5_greet", "takes": [
+  ["Fl:is_is/13858737711615445742.wav#1.705-2.520",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/14615121641664322307.wav#2.190-2.740",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m5_ask", "takes": [
+  ["Fl:is_is/4491817802707826297.wav#1.260-2.255",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/11750080497419074968.wav#3.440-4.160",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/14299931436115341688.wav#7.320-8.595",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m5_yes", "takes": [
+  ["Fl:is_is/8807904215831629409.wav#7.285-7.885",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/5743132057168797740.wav#6.845-7.395",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m5_no", "takes": [
+  ["Fl:is_is/14904600458501532981.wav#4.750-5.245",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m5_chat", "takes": [
+  ["Fl:is_is/8130088538173377204.wav#4.845-6.355",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/13558669085311513598.wav#1.840-3.425",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/15148376100928681865.wav#7.915-9.665",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/8413062723019203615.wav#9.680-11.965",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/15471631955295380531.wav#8.685-10.050",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m5_long", "takes": [
+  ["Fl:is_is/10777832524687676321.wav#0.655-3.750",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/13558669085311513598.wav#3.785-7.460",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m6_greet", "takes": [
+  ["Fl:et_ee/10447909786144324099.wav#11.215-11.810",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/11458828270895734931.wav#9.195-9.760",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m6_ask", "takes": [
+  ["Fl:et_ee/10827581425988498365.wav#2.680-3.705",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/10840533354242463918.wav#6.760-7.925",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/10333128417173154924.wav#11.620-12.250",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m6_yes", "takes": [
+  ["Fl:et_ee/11160676967615604171.wav#5.895-6.545",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/10840533354242463918.wav#4.370-4.860",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m6_no", "takes": [
+  ["Fl:et_ee/11513221225443924029.wav#6.080-6.555",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m6_chat", "takes": [
+  ["Fl:et_ee/1026899216806560626.wav#0.690-1.985",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/11061739614206815842.wav#4.360-5.880",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/10827581425988498365.wav#0.530-2.480",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/10881504086057584245.wav#9.365-11.635",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/11162317275005337806.wav#0.520-2.045",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m6_long", "takes": [
+  ["Fl:et_ee/10823548761413270356.wav#4.790-8.365",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/10963413834194659891.wav#3.045-6.475",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m7_greet", "takes": [
+  ["Fl:et_ee/6436754066466938530.wav#0.880-1.300",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/1437599614180651311.wav#0.905-1.635",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m7_ask", "takes": [
+  ["Fl:et_ee/10800753945053193699.wav#6.245-7.445",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/4929937394032582562.wav#1.345-2.410",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/1086695473861883926.wav#3.865-4.805",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m7_yes", "takes": [
+  ["Fl:et_ee/14745635900072618601.wav#0.895-1.665",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/13798000200444196803.wav#1.680-2.330",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m7_no", "takes": [
+  ["Fl:et_ee/10112754958202354205.wav#4.675-5.240",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m7_chat", "takes": [
+  ["Fl:et_ee/575180201224864111.wav#0.670-1.770",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/14346462447387647756.wav#0.825-2.470",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/15499239086253376896.wav#5.470-7.430",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/11963967615731180168.wav#1.095-3.350",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/4607432619334264707.wav#0.815-2.120",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m7_long", "takes": [
+  ["Fl:et_ee/14138638002338897289.wav#0.750-4.150",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/4876122663459624494.wav#2.145-5.630",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m8_greet", "takes": [
+  ["Fl:lt_lt/11117780753468932070.wav#13.045-13.745",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/10338738753542279302.wav#3.180-3.910",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m8_ask", "takes": [
+  ["Fl:lt_lt/12441948239341095825.wav#0.480-2.080",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/11477031370736460401.wav#6.390-7.810",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/11963399355177630349.wav#10.310-11.330",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m8_yes", "takes": [
+  ["Fl:lt_lt/10893694710572622856.wav#0.260-1.080",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/11021160932712402138.wav#0.425-1.235",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m8_no", "takes": [
+  ["Fl:lt_lt/10927088223606244514.wav#3.475-4.205",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m8_chat", "takes": [
+  ["Fl:lt_lt/11949333458232224108.wav#6.740-7.850",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/10191570659477052406.wav#0.555-2.170",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/12116729124481485772.wav#10.310-12.270",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/10532121236514276748.wav#3.515-5.860",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/11173857782923699462.wav#2.855-4.375",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m8_long", "takes": [
+  ["Fl:lt_lt/11974663253351917823.wav#0.490-3.695",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/12099401451536140793.wav#0.500-3.440",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m9_greet", "takes": [
+  ["Fl:cy_gb/10318293054200512279.wav#0.735-1.525",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/11097522773408488858.wav#2.775-3.545",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m9_ask", "takes": [
+  ["Fl:cy_gb/10818473188410472727.wav#0.350-1.515",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10857676328144321222.wav#5.200-6.140",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/11584855008918870329.wav#11.575-12.285",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m9_yes", "takes": [
+  ["Fl:cy_gb/10698931748493352946.wav#7.160-7.910",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10626449824691468656.wav#9.785-10.395",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m9_no", "takes": [
+  ["Fl:cy_gb/10601885080419404805.wav#6.740-7.370",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m9_chat", "takes": [
+  ["Fl:cy_gb/11491384138385338619.wav#6.430-7.575",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10729539495768979598.wav#11.240-12.840",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10906146552794257212.wav#5.315-7.250",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/11795627018153150054.wav#6.500-8.795",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10318293054200512279.wav#14.865-16.360",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_m9_long", "takes": [
+  ["Fl:cy_gb/10818473188410472727.wav#5.670-8.755",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/11123057269816566685.wav#6.980-9.895",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f5_greet", "takes": [
+  ["Fl:is_is/1724273200663479810.wav#0.895-1.700",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/7794935901261343991.wav#1.120-1.835",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f5_ask", "takes": [
+  ["Fl:is_is/4451715706687368273.wav#6.175-7.285",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/2401858644230665800.wav#0.680-1.720",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/18143916026623202906.wav#2.760-3.805",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f5_yes", "takes": [
+  ["Fl:is_is/17253417164216845905.wav#3.120-3.920",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/1246836432665830475.wav#8.395-9.280",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f5_no", "takes": [
+  ["Fl:is_is/9518758976782799451.wav#5.975-6.690",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f5_chat", "takes": [
+  ["Fl:is_is/5084475894269260440.wav#12.460-13.675",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/17455816338510477542.wav#12.870-14.450",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/4797806732912045752.wav#14.150-16.290",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/4435086883783205056.wav#9.095-11.460",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/17891677681238811616.wav#6.715-8.160",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f5_long", "takes": [
+  ["Fl:is_is/8800412057384678164.wav#0.415-4.270",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/2137410873466262532.wav#9.360-12.135",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f6_greet", "takes": [
+  ["Fl:is_is/18199120674063847935.wav#0.945-1.750",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/9980983153687753135.wav#3.175-4.095",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f6_ask", "takes": [
+  ["Fl:is_is/7122128360986851902.wav#8.565-9.370",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/9257771299169589196.wav#11.830-12.915",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/16734564972793019712.wav#7.090-8.320",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f6_yes", "takes": [
+  ["Fl:is_is/9980983153687753135.wav#4.880-5.610",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/960174699661496996.wav#4.720-5.320",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f6_no", "takes": [
+  ["Fl:is_is/16741648647602171055.wav#5.290-5.890",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f6_chat", "takes": [
+  ["Fl:is_is/18199120674063847935.wav#3.915-5.145",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/2050253507380748697.wav#0.655-2.170",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/5291362025261310265.wav#0.260-2.150",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/11911665286695400016.wav#0.810-3.040",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/312440546879664316.wav#7.730-9.070",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f6_long", "takes": [
+  ["Fl:is_is/371042592674008763.wav#0.650-3.340",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:is_is/7643631052955616537.wav#0.675-4.430",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f7_greet", "takes": [
+  ["Fl:lt_lt/3736156350211169172.wav#5.280-5.815",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/2987610134875837849.wav#0.760-1.640",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f7_ask", "takes": [
+  ["Fl:lt_lt/9989227445542425527.wav#8.270-9.265",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/11246604024001258646.wav#13.870-15.225",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/2827487645635483211.wav#4.820-6.315",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f7_yes", "takes": [
+  ["Fl:lt_lt/11246604024001258646.wav#4.935-5.395",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/7762717707716565353.wav#6.755-7.190",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f7_no", "takes": [
+  ["Fl:lt_lt/9852827468902165776.wav#4.175-4.700",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f7_chat", "takes": [
+  ["Fl:lt_lt/18162769587028115838.wav#9.265-10.405",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/15685299065706573944.wav#5.200-6.910",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/4543295459093051184.wav#6.340-8.230",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/1645941653197522846.wav#5.255-7.415",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/6460339509574374233.wav#3.660-5.135",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f7_long", "takes": [
+  ["Fl:lt_lt/9694112792896034036.wav#0.720-3.805",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:lt_lt/786106271199825122.wav#3.610-7.215",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f8_greet", "takes": [
+  ["Fl:ka_ge/14450360577781664243.wav#1.770-2.575",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:ka_ge/14306465273888441543.wav#6.995-7.635",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f8_ask", "takes": [
+  ["Fl:ka_ge/11938224549396996652.wav#4.460-5.730",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:ka_ge/12756463265426941681.wav#8.215-9.270",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:ka_ge/10489497216756843523.wav#3.030-4.280",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f8_yes", "takes": [
+  ["Fl:ka_ge/10454577088665759308.wav#5.085-5.450",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:ka_ge/11275853186246877673.wav#3.835-4.385",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f8_no", "takes": [
+  ["Fl:ka_ge/12756463265426941681.wav#2.095-2.400",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f8_chat", "takes": [
+  ["Fl:ka_ge/11403494046974555704.wav#8.245-9.550",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:ka_ge/11803485391636205594.wav#1.965-3.565",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:ka_ge/10454577088665759308.wav#6.895-8.880",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:ka_ge/13791175482806127849.wav#9.445-11.760",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:ka_ge/11814195355876986697.wav#19.075-20.445",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f8_long", "takes": [
+  ["Fl:ka_ge/11530430412003875908.wav#9.980-12.920",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:ka_ge/14808817992760657587.wav#9.315-12.355",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f9_greet", "takes": [
+  ["Fl:cy_gb/10659537957683396693.wav#3.000-3.695",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10506039180046417469.wav#13.660-14.430",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f9_ask", "takes": [
+  ["Fl:cy_gb/10520272876031171349.wav#10.480-11.265",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10593333204346851083.wav#18.715-19.505",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10506039180046417469.wav#11.510-12.195",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f9_yes", "takes": [
+  ["Fl:cy_gb/10602164224694553911.wav#14.965-15.485",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10593333204346851083.wav#17.445-18.025",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f9_no", "takes": [
+  ["Fl:cy_gb/10789077334918459866.wav#5.180-5.830",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f9_chat", "takes": [
+  ["Fl:cy_gb/10228002388413194907.wav#5.640-6.780",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10789077334918459866.wav#1.585-3.085",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10520272876031171349.wav#21.240-23.275",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10089450078909066462.wav#1.700-4.085",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10775747750339362291.wav#10.475-11.790",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f9_long", "takes": [
+  ["Fl:cy_gb/10228002388413194907.wav#12.620-16.025",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:cy_gb/10803689777637795554.wav#14.125-16.990",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f10_greet", "takes": [
+  ["Fl:et_ee/10111881554876400460.wav#0.725-1.425",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/5258367372389345398.wav#4.590-5.440",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f10_ask", "takes": [
+  ["Fl:et_ee/6007249791143923486.wav#1.170-2.225",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/5482932971286949036.wav#6.320-6.850",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f10_yes", "takes": [
+  ["Fl:et_ee/5673487786052837767.wav#5.675-6.370",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/11580867873905124137.wav#4.570-5.120",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f10_no", "takes": [
+  ["Fl:et_ee/3864441763429507298.wav#1.100-1.705",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f10_chat", "takes": [
+  ["Fl:et_ee/10741337970984854123.wav#0.910-2.345",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/11881541793207294816.wav#7.180-9.220",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/2617558215636924417.wav#8.795-11.005",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vp_f10_long", "takes": [
+  ["Fl:et_ee/5258367372389345398.wav#6.310-9.965",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"],
+  ["Fl:et_ee/3486954604925276245.wav#1.815-4.705",1,"https://huggingface.co/datasets/google/fleurs (README.md : license cc-by-4.0)"]]},
+ {"key": "vo_pain_m", "takes": [
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Adventurer.ocg/Hurt7.wav#0-0.54",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Cd:sound/CC-Sounds/deal_damage/hurt_m/hurt_m_1.ogg#0.02-0.41",3,"github.com/Fris0uman/CDDA-Soundpacks sound/CC-Sounds/deal_damage/hurt_m/credits.md (freesound.org/people/micahlg/sounds/413181)"],
+  ["Mg:techs/megapack/factions/magic/units/initiate/sounds/initiate_die3.wav#0-0.6",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Mg:techs/megapack/commondata/sounds/guard_die3.wav#0-0.91",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Mg:techs/megapack/commondata/sounds/technician_die3.wav#0.03-0.43",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Z:actor/human/death/male_death_48.ogg#0.16-1",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vo_pain_f", "takes": [
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Steampunk.ocg/Hurt1.wav#0.01-0.78",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Cd:sound/CC-Sounds/deal_damage/hurt_f/hurt_f_3.ogg#0.03-0.52",5,"github.com/Fris0uman/CDDA-Soundpacks sound/CC-Sounds/deal_damage/hurt_f/credits.md (freesound.org/people/Reitanna/sounds/344004)"],
+  ["Cd:sound/CC-Sounds/deal_damage/hurt_f/hurt_f_5.ogg#0-0.4",6,"github.com/Fris0uman/CDDA-Soundpacks sound/CC-Sounds/deal_damage/hurt_f/credits.md (freesound.org/people/AderuMoro/sounds/213295)"],
+  ["Mg:techs/megapack/factions/magic/units/summoner/sounds/summoner_die1.wav#0-0.4",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Cc:warfork-cc0/sounds/players/female/pain100.ogg#0.03-0.42",7,"github.com/lavenderdotpet/CC0-Public-Domain-Sounds warfork-cc0/warfork_assets_cc0.txt"],
+  ["Mg:techs/megapack/factions/norsemen/units/cudgel_lady/sounds/technician_die2.wav#0.04-0.9",8,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"]]},
+ {"key": "vo_effort_m", "takes": [
+  ["Mg:techs/megapack/commondata/sounds/guard_attack11.wav#0.08-0.64",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Mg:techs/megapack/commondata/sounds/swordman_attack1.wav#0.04-0.64",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Z:actor/human/death/male_death_08.ogg#0.53-0.9",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Mg:techs/megapack/commondata/sounds/axe_thrower_attack3.wav#0-0.44",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Cc:warfork-cc0/sounds/players/male/dash_1.ogg#0-0.35",7,"github.com/lavenderdotpet/CC0-Public-Domain-Sounds warfork-cc0/warfork_assets_cc0.txt"]]},
+ {"key": "vo_effort_f", "takes": [
+  ["Cc:warfork-cc0/sounds/players/female/dash_2.ogg#0.06-0.37",7,"github.com/lavenderdotpet/CC0-Public-Domain-Sounds warfork-cc0/warfork_assets_cc0.txt"],
+  ["Cc:warfork-cc0/sounds/players/female/dash_1.ogg#0.02-0.35",7,"github.com/lavenderdotpet/CC0-Public-Domain-Sounds warfork-cc0/warfork_assets_cc0.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Steampunk.ocg/Hurt6.wav#0-0.33",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Z:actor/human/death/female_death_11.ogg#0.9-1.3",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Cc:warfork-cc0/sounds/players/female/jump_1.ogg#0.02-0.33",7,"github.com/lavenderdotpet/CC0-Public-Domain-Sounds warfork-cc0/warfork_assets_cc0.txt"]]},
+ {"key": "vo_attack_m", "takes": [
+  ["Z:actor/human/death/male_death_53.ogg#0.21-0.75",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Adventurer.ocg/Shock1.wav#0.04-0.39",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Alchemist.ocg/Die1.wav#0.07-0.4",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["St:data/sounds/lossless_sources/cyclops-yell-01.flac#0-0.31",9,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/people/UncleSigmund/sounds/30989)"],
+  ["Mg:techs/megapack/commondata/sounds/axe_thrower_attack2.wav#0.05-0.43",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"]]},
+ {"key": "vo_attack_f", "takes": [
+  ["Z:actor/human/death/female_death_02.ogg#0.02-0.77",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Steampunk.ocg/Shock1.wav#0.02-0.4",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Cc:warfork-cc0/sounds/players/female/pain50.ogg#0.02-0.28",7,"github.com/lavenderdotpet/CC0-Public-Domain-Sounds warfork-cc0/warfork_assets_cc0.txt"],
+  ["Mg:techs/megapack/factions/norsemen/units/valkyrie/sounds/valkyrie_attack2.wav#0.86-1.15",8,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"]]},
+ {"key": "vo_death_m", "takes": [
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Alchemist.ocg/Die1.wav#0.6-1.49",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Mg:techs/megapack/factions/norsemen/units/swordman/sounds/swordman_die4.wav#0.05-1.42",8,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Z:actor/human/death/male_death_36.ogg#0.46-1.41",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Adventurer.ocg/Die2.wav#0.01-0.9",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"]]},
+ {"key": "vo_death_f", "takes": [
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Steampunk.ocg/Die1.wav#0-0.99",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Z:actor/human/death/female_death_03.ogg#0.02-0.83",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Mg:techs/megapack/factions/magic/units/summoner/sounds/summoner_die4.wav#0.03-1.25",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Z:actor/human/death/female_death_01.ogg#0.01-1.01",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vo_fear_m", "takes": [
+  ["Z:actor/human/death/male_death_39.ogg#0.23-1.15",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:actor/human/death/male_death_51.ogg#0.28-1.85",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Mg:techs/megapack/factions/magic/units/initiate/sounds/initiate_die1.wav#0-1.17",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Alchemist.ocg/Scream1.wav#0.01-0.9",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"]]},
+ {"key": "vo_fear_f", "takes": [
+  ["Mg:techs/megapack/factions/magic/units/summoner/sounds/summoner_die3.wav#0-0.87",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Cd:sound/CC-Sounds/speech/ferals/female_scream_1.ogg#0.01-1.08",10,"github.com/Fris0uman/CDDA-Soundpacks sound/CC-Sounds/speech/ferals/credits.md (freesound.org/people/tim.kahn/sounds/631835)"],
+  ["Z:actor/human/death/female_death_08.ogg#0-0.78",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Cc:warfork-cc0/sounds/players/female/death.ogg#0-0.95",7,"github.com/lavenderdotpet/CC0-Public-Domain-Sounds warfork-cc0/warfork_assets_cc0.txt"]]},
+ {"key": "vo_laugh_m", "takes": [
+  ["St:data/sounds/lossless_sources/cyclops-laugh-01.flac#0.79-1.73",11,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/people/AP3850/sounds/221798)"],
+  ["St:data/sounds/lossless_sources/laugh-old-man-01.flac#0.5-1.52",12,"github.com/arianne/stendhal doc/sources/audio-sfx.txt"],
+  ["Es:audio/3-119459-A-26.wav#0-1.47",13,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/Eneasz/sounds/119459)"],
+  ["St:data/sounds/lossless_sources/ho-ho-ho-2.flac#0-1.89",14,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/people/canucklovingbrit/sounds/110642)"],
+  ["St:data/sounds/lossless_sources/laugh-evil-04.flac#0.52-1.99",15,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/people/ShadowFlayer/sounds/401605)"]]},
+ {"key": "vo_laugh_f", "takes": [
+  ["St:data/sounds/lossless_sources/giggle-female-01.flac#0-1.68",16,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/people/Ch0cchi/sounds/15288)"],
+  ["Es:audio/1-36164-B-26.wav#0-2.4",17,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/sagetyrtle/sounds/36164)"],
+  ["Es:audio/1-73123-A-26.wav#1.39-2.53",17,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/sagetyrtle/sounds/73123)"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Steampunk.ocg/Laughter1.wav#0.36-1.14",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Es:audio/1-33658-A-26.wav#0.24-1.45",17,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/sagetyrtle/sounds/33658)"]]},
+ {"key": "vo_laugh_c", "takes": [
+  ["Es:audio/4-164243-A-26.wav#1.4-2.9",18,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/caculo/sounds/164243)"],
+  ["Es:audio/4-164243-A-26.wav#2.9-4.27",18,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/caculo/sounds/164243)"]]},
+ {"key": "vo_chuckle_m", "takes": [
+  ["St:data/sounds/lossless_sources/cyclops-laugh-01.flac#2.35-3.26",11,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/people/AP3850/sounds/221798)"],
+  ["St:data/sounds/lossless_sources/laugh-old-man-02.flac#0.31-1.21",12,"github.com/arianne/stendhal doc/sources/audio-sfx.txt"],
+  ["Es:audio/3-119459-A-26.wav#2.37-3.36",13,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/Eneasz/sounds/119459)"]]},
+ {"key": "vo_chuckle_f", "takes": [
+  ["Es:audio/1-72695-A-26.wav#0.92-2.07",17,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/sagetyrtle/sounds/72695)"],
+  ["St:data/sounds/lossless_sources/giggle-female-02.flac#0-1.71",16,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/people/Ch0cchi/sounds/15288)"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Steampunk.ocg/Laughter2.wav#1.06-1.62",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"]]},
+ {"key": "vo_cough_m", "takes": [
+  ["St:data/sounds/lossless_sources/cough-male-01.flac#0-0.7",19,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/people/joedeshon/sounds/266019)"],
+  ["St:data/sounds/lossless_sources/cough-male-02.flac#0-1.02",20,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/people/FrostyFrost/sounds/348364)"],
+  ["Es:audio/3-146873-A-24.wav#0.1-1.32",21,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/tgfcoder/sounds/146873)"],
+  ["Ss:Resources/Audio/Voice/Human/male_cough_1.ogg#0.08-0.61",22,"github.com/space-wizards/space-station-14 Resources/Audio/Voice/Human/attributions.yml (freesound.org/people/dastudiospr/sounds/537150)"]]},
+ {"key": "vo_cough_f", "takes": [
+  ["Ss:Resources/Audio/Voice/Human/female_cough_1.ogg#0-1.15",23,"github.com/space-wizards/space-station-14 Resources/Audio/Voice/Human/attributions.yml (freesound.org/people/OwlStorm/sounds/151213)"],
+  ["Ss:Resources/Audio/Voice/Human/female_cough_2.ogg#0.02-0.57",24,"github.com/space-wizards/space-station-14 Resources/Audio/Voice/Human/attributions.yml (freesound.org/people/thatkellytrna/sounds/425777)"],
+  ["Be:sound/emotes/female/female_cough_7.ogg#0.17-1.03",25,"github.com/BeeStation/BeeStation-Hornet sound/attributions.txt (freesound.org/people/drotzruhn/sounds/405206)"],
+  ["Es:audio/3-142604-A-24.wav#1.57-1.97",26,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/loisgwenllian/sounds/142604)"]]},
+ {"key": "vo_sneeze_m", "takes": [
+  ["Es:audio/2-119102-A-21.wav#0.1-0.85",27,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/domrodrig/sounds/119102)"],
+  ["Es:audio/4-156843-A-21.wav#0.34-0.86",28,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/JGrayArt/sounds/156843)"],
+  ["St:data/sounds/lossless_sources/sneeze-male-01.flac#0-0.66",29,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (same recording is CC-BY 4.0 in space-station-14, freesound.org/people/InspectorJ/sounds/352177)"]]},
+ {"key": "vo_sneeze_f", "takes": [
+  ["Es:audio/3-150231-A-21.wav#0.22-0.91",30,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/domvoice/sounds/150231)"],
+  ["Es:audio/5-221518-A-21.wav#1.77-2.2",31,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/Danieka/sounds/221518)"],
+  ["Ss:Resources/Audio/Voice/Human/female_sneeze_1.ogg#0.06-1.05",32,"github.com/space-wizards/space-station-14 Resources/Audio/Voice/Human/attributions.yml (freesound.org/people/sherby168/sounds/540771)"]]},
+ {"key": "vo_sigh_m", "takes": [
+  ["Mg:techs/megapack/commondata/sounds/technician_die2.wav#1.97-2.68",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Z:actor/human/death/male_death_56.ogg#0.37-1.31",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Tg:sound/mobs/humanoids/human/sigh/male_sigh3.ogg#0.66-1.29",33,"github.com/tgstation/tgstation sound/mobs/humanoids/human/sigh/attribution.txt"]]},
+ {"key": "vo_sigh_f", "takes": [
+  ["Tg:sound/mobs/humanoids/human/sigh/female_sigh2.ogg#0.07-1.27",34,"github.com/tgstation/tgstation sound/mobs/humanoids/human/sigh/attribution.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Steampunk.ocg/Die2.wav#1.17-1.83",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Tg:sound/mobs/humanoids/human/sigh/female_sigh1.ogg#1.21-2.67",34,"github.com/tgstation/tgstation sound/mobs/humanoids/human/sigh/attribution.txt"]]},
+ {"key": "vo_yawn_m", "takes": [
+  ["Ss:Resources/Audio/Voice/Human/male_yawn_1.ogg#0.1-1.43",35,"github.com/space-wizards/space-station-14 Resources/Audio/Voice/Human/attributions.yml (freesound.org/people/ckvoiceover/sounds/401338)"]]},
+ {"key": "vo_yawn_f", "takes": [
+  ["St:data/sounds/yawn-female-1.ogg#0.03-2.35",36,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/people/LittleRainySeasons/sounds/334053)"],
+  ["Ss:Resources/Audio/Voice/Human/female_yawn_1.ogg#0.04-2.08",5,"github.com/space-wizards/space-station-14 Resources/Audio/Voice/Human/attributions.yml (freesound.org/people/Reitanna/sounds/252239)"]]},
+ {"key": "vo_sob_m", "takes": [
+  ["Z:actor/human/death/male_death_22.ogg#0.52-1.81",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Alchemist.ocg/Die2.wav#0.74-1.63",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Mg:techs/megapack/commondata/sounds/guard_die1.wav#0-1.53",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Z:actor/human/death/male_death_34.ogg#0.36-1.98",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "vo_sob_f", "takes": [
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Steampunk.ocg/Scream1.wav#0.07-0.94",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Z:actor/human/death/female_death_05.ogg#0.11-1.35",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Mg:techs/megapack/factions/norsemen/units/cudgel_lady/sounds/technician_die1.wav#0-1.87",8,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Cd:sound/CC-Sounds/speech/ferals/female_anguish_heavy_breathing_2.ogg#0.07-1.26",37,"github.com/Fris0uman/CDDA-Soundpacks sound/CC-Sounds/speech/ferals/credits.md (freesound.org/people/dmoran87/sounds/128772)"]]},
+ {"key": "vo_sob_c", "takes": [
+  ["Es:audio/2-50666-A-20.wav#0.36-2.24",38,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/BoilingSand/sounds/50666)"],
+  ["Es:audio/2-50665-A-20.wav#0.01-2.5",38,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/BoilingSand/sounds/50665)"],
+  ["Es:audio/5-198411-A-20.wav#0.44-2.81",39,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/klankbeeld/sounds/198411)"]]},
+ {"key": "vo_gasp_m", "takes": [
+  ["Es:audio/3-112557-A-23.wav#2.53-3.28",40,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/nickrave/sounds/112557)"],
+  ["Es:audio/1-30709-A-23.wav#1.53-2.95",9,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/UncleSigmund/sounds/30709)"],
+  ["Es:audio/3-166125-A-23.wav#0.84-2.4",41,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/Adam_N/sounds/166125)"]]},
+ {"key": "vo_gasp_f", "takes": [
+  ["Es:audio/1-18631-A-23.wav#3.78-4.71",42,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/Walter_Odington/sounds/18631)"],
+  ["Cd:sound/CC-Sounds/speech/ferals/female_anguish_heavy_breathing_1.ogg#0-0.53",37,"github.com/Fris0uman/CDDA-Soundpacks sound/CC-Sounds/speech/ferals/credits.md (freesound.org/people/dmoran87/sounds/128772)"],
+  ["Cc:warfork-cc0/sounds/players/female/gasp.ogg#0.05-1.01",7,"github.com/lavenderdotpet/CC0-Public-Domain-Sounds warfork-cc0/warfork_assets_cc0.txt"]]},
+ {"key": "vo_hum_m", "takes": [
+  ["St:data/sounds/lossless_sources/npc/hum_happy.flac#0.28-2.46",43,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/s/361077)"]]},
+ {"key": "vo_hum_f", "takes": [
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Steampunk.ocg/Singing2.wav#0.05-1.66",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Steampunk.ocg/Singing1.wav#0.1-2.55",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"]]},
+ {"key": "vo_groan_m", "takes": [
+  ["Mg:techs/megapack/commondata/sounds/technician_die1.wav#2.77-3.58",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Mg:techs/megapack/commondata/sounds/archer_die3.wav#0.03-0.93",4,"github.com/MegaGlest/megaglest-data docs/README.data-license.txt + docs/AUTHORS.data.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Alchemist.ocg/EvilConfirm2.wav#0-1.1",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"]]},
+ {"key": "vo_groan_f", "takes": [
+  ["St:data/sounds/lossless_sources/npc/mm_hmm_female-01.flac#0.03-0.81",44,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/people/esperar/sounds/170767)"],
+  ["Z:actor/human/death/female_death_07.ogg#0.88-1.5",0,"github.com/0ad/0ad binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Steampunk.ocg/Die2.wav#0.02-0.65",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"]]},
+ {"key": "vo_snore", "takes": [
+  ["Tg:sound/mobs/humanoids/human/snore/snore_male1.ogg#0.05-1.18",33,"github.com/tgstation/tgstation sound/mobs/humanoids/human/snore/attribution.txt"],
+  ["Es:audio/3-151557-B-28.wav#1.43-3.12",45,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/Erik%20Pritzens/sounds/151557)"],
+  ["Ss:Resources/Audio/Voice/Human/snore1.ogg#0.54-2.19",46,"github.com/space-wizards/space-station-14 Resources/Audio/Voice/Human/attributions.yml (freesound.org/people/mattyharm/sounds/432995)"],
+  ["Es:audio/5-233312-A-28.wav#3.1-4.65",47,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/trentbh/sounds/233312)"],
+  ["Tg:sound/mobs/humanoids/human/snore/snore_female3.ogg#0.02-0.93",34,"github.com/tgstation/tgstation sound/mobs/humanoids/human/snore/attribution.txt"]]},
+ {"key": "vo_whistle", "takes": [
+  ["St:data/sounds/lossless_sources/npc/whistling-01.flac#0.3-1.34",48,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/s/433651)"],
+  ["St:data/sounds/lossless_sources/npc/whistling-01.flac#2.49-4.75",48,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/s/433651)"],
+  ["Ss:Resources/Audio/Voice/Human/whistle_1.ogg#0-0.88",49,"github.com/space-wizards/space-station-14 Resources/Audio/Voice/Human/attributions.yml (freesound.org/people/taure/sounds/411638)"],
+  ["St:data/sounds/lossless_sources/npc/whistling-01.flac#4.75-6.78",48,"github.com/arianne/stendhal doc/sources/audio-sfx.txt (freesound.org/s/433651)"]]},
+ {"key": "vo_baby", "takes": [
+  ["Es:audio/2-80482-A-20.wav#0.15-2.3",50,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/stevelalonde/sounds/80482)"],
+  ["Es:audio/1-22694-A-20.wav#2.53-4.64",51,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/Erdie/sounds/22694)"],
+  ["Es:audio/1-60997-B-20.wav#2.98-4.99",52,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/poissonmort/sounds/60997)"],
+  ["Es:audio/4-167077-A-20.wav#3.78-4.85",53,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/Julien%20Matthey/sounds/167077)"],
+  ["Es:audio/3-152007-E-20.wav#1.51-3.16",54,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/winsx87/sounds/152007)"],
+  ["Es:audio/3-151080-A-20.wav#2.59-4.14",55,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/PickleJones/sounds/151080)"]]},
+ {"key": "vo_oldpain", "takes": [
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Alchemist.ocg/Hurt6.wav#0.02-0.84",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Alchemist.ocg/Hurt1.wav#0.02-0.68",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Alchemist.ocg/Hurt4.wav#0-0.43",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"],
+  ["Oc:planet/Sound.ocg/Clonk.ocg/Skin.ocg/Alchemist.ocg/Hurt2.wav#0.03-0.36",2,"github.com/openclonk/openclonk planet/Sound.ocg/authors.txt"]]},
+ {"key": "vo_drunk", "takes": [
+  ["Gs:Resources/Audio/_NF/Voice/Human/belch_3.ogg#0.02-0.43",56,"github.com/Goob-Station/Goob-Station Resources/Audio/_NF/Voice/Human/attributions.yml (freesound.org/people/josetb/sounds/678963)"],
+  ["Cc:80-CC0-creature-SFX/burp_01.ogg#0-0.5",57,"github.com/lavenderdotpet/CC0-Public-Domain-Sounds LICENSE + folder 80-CC0-creature-SFX"],
+  ["Gs:Resources/Audio/_NF/Voice/Human/belch_2.ogg#0-0.4",58,"github.com/Goob-Station/Goob-Station Resources/Audio/_NF/Voice/Human/attributions.yml (freesound.org/people/jimbo555/sounds/630482)"]]},
+ {"key": "vo_throat", "takes": [
+  ["Es:audio/4-157296-A-24.wav#1.4-2.32",59,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/husky70/sounds/157296)"],
+  ["Es:audio/2-123896-A-24.wav#0.73-1.2",60,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/Sempoo/sounds/123896)"],
+  ["Es:audio/1-63679-A-24.wav#2.57-3.67",17,"github.com/karolpiczak/ESC-50 LICENSE (freesound.org/people/sagetyrtle/sounds/63679)"]]},
+ {"key": "beast_cow_idle", "takes": [
+  ["Z:actor/fauna/animal/cattle_02.ogg#0.08-1.74",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:actor/fauna/animal/cattle_06.ogg#0.16-2.2",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Pa:sound/creatures/cow.ogg",61,"https://github.com/ParadiseSS13/Paradise - sound/Attributions.txt ; https://freesound.org/s/700380/"],
+  ["As:sounds/sounds_cow_moo_02.ogg#0.24-2.37",62,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/177253/"],
+  ["Es:audio/1-81269-A-3.wav#0.05-2.02",63,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/ra_gun/sounds/81269/"]]},
+ {"key": "beast_cow_alert", "takes": [
+  ["Z:actor/fauna/animal/cattle_05.ogg#0.03-1.9",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Es:audio/5-194899-C-3.wav#0.71-2.54",64,"https://freesound.org/people/lolamadeus/sounds/194899/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["St:data/sounds/cow-2.ogg#0.05-2.4",65,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/FunnyMan374/sounds/112068/"]]},
+ {"key": "beast_cow_attack", "takes": [
+  ["Z:actor/fauna/animal/cattle_03.ogg#0.06-1.68",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Es:audio/5-194899-B-3.wav#0.08-1.31",64,"https://freesound.org/people/lolamadeus/sounds/194899/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/3-163727-A-3.wav#0-2.02",66,"https://freesound.org/people/felix.blume/sounds/163727/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_cow_hurt", "takes": [
+  ["Es:audio/5-194899-D-3.wav#3.66-4.44",64,"https://freesound.org/people/lolamadeus/sounds/194899/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/5-194899-A-3.wav#0.33-1.31",64,"https://freesound.org/people/lolamadeus/sounds/194899/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Z:actor/fauna/animal/cattle_04.ogg#0.17-1.64",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "beast_cow_death", "takes": [
+  ["As:sounds/sounds_cow_moo_01.ogg#0-1.94",62,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/177253/"],
+  ["Es:audio/5-194899-D-3.wav#0-2.27",64,"https://freesound.org/people/lolamadeus/sounds/194899/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_sheep_idle", "takes": [
+  ["Z:actor/fauna/animal/sheep_10.ogg#0.01-1.1",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Ss:Resources/Audio/Animals/sheep1.ogg",67,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Animals/attributions.yml ; https://freesound.org/people/milkotz/sounds/618865/"],
+  ["Cm:sheep/sounds/creatures_sheep.3.ogg#0.01-1.13",68,"https://github.com/BlockMen/cme - sheep/README.txt"],
+  ["Ox:src/wav/osfx_36.wav",69,"https://github.com/OpenTTD/OpenSFX - src/opensfx.psfo"],
+  ["Es:audio/5-200329-A-8.wav#1.93-3.3",70,"https://freesound.org/people/zwier/sounds/200329/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_sheep_alert", "takes": [
+  ["As:sounds/sounds_sheep_baa.ogg",71,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/414342/"],
+  ["Ss:Resources/Audio/Animals/sheep2.ogg",67,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Animals/attributions.yml ; https://freesound.org/people/milkotz/sounds/618865/"],
+  ["St:data/sounds/sheep-03.ogg",72,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/cognito%20perceptu/sounds/88423/"]]},
+ {"key": "beast_sheep_attack", "takes": [
+  ["St:data/sounds/sheep-01.ogg#0.05-1.21",72,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/cognito%20perceptu/sounds/88423/"],
+  ["Cm:sheep/sounds/creatures_sheep.1.ogg#0.08-1.37",73,"https://github.com/BlockMen/cme - sheep/README.txt"]]},
+ {"key": "beast_sheep_hurt", "takes": [
+  ["Cm:sheep/sounds/creatures_sheep.2.ogg#0.06-0.67",73,"https://github.com/BlockMen/cme - sheep/README.txt"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_sheep.ogg",74,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md"],
+  ["Es:audio/5-200329-B-8.wav#1.97-3.41",70,"https://freesound.org/people/zwier/sounds/200329/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_sheep_death", "takes": [
+  ["Ss:Resources/Audio/Animals/sheep3.ogg",67,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Animals/attributions.yml ; https://freesound.org/people/milkotz/sounds/618865/"],
+  ["Es:audio/5-200329-C-8.wav#0.56-2.26",70,"https://freesound.org/people/zwier/sounds/200329/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_lamb", "takes": [
+  ["As:sounds/sounds_lamb.ogg",75,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/182509/"]]},
+ {"key": "beast_goat_idle", "takes": [
+  ["Z:actor/fauna/death/goat_13.ogg#0.08-1",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:actor/fauna/death/goat_10.ogg#0.03-0.69",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Ss:Resources/Audio/Animals/goat_bah.ogg#0.4-1.25",76,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Animals/attributions.yml ; YouTube, lien dans ce fichier"],
+  ["As:sounds/sounds_goat_bleat_03.ogg",77,"https://github.com/AntumMT/mod-sounds - sources.md ; https://pdsounds.org/ (ziegengatter)"]]},
+ {"key": "beast_goat_alert", "takes": [
+  ["Z:actor/fauna/death/goat_11.ogg#0.09-1.22",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:actor/fauna/death/goat_12.ogg#0.07-1.18",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:actor/fauna/death/goat_15.ogg#0.69-1.6",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "beast_goat_attack", "takes": [
+  ["Z:actor/fauna/death/goat_12.ogg#1.39-2.01",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["As:sounds/sounds_goat_bleat_01.ogg",77,"https://github.com/AntumMT/mod-sounds - sources.md ; https://pdsounds.org/ (ziegengatter)"]]},
+ {"key": "beast_goat_hurt", "takes": [
+  ["Z:actor/fauna/death/goat_14.ogg#0.09-0.9",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["As:sounds/sounds_goat_bleat_02.ogg",77,"https://github.com/AntumMT/mod-sounds - sources.md ; https://pdsounds.org/ (ziegengatter)"]]},
+ {"key": "beast_goat_death", "takes": [
+  ["Z:actor/fauna/death/goat_16.ogg#0.12-1.84",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:actor/fauna/death/goat_17.ogg#0.12-1.46",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "beast_pig_idle", "takes": [
+  ["Tg:sound/mobs/non-humanoids/pig/pig2.ogg#0.02-0.61",78,"https://github.com/ParadiseSS13/Paradise - sound/Attributions.txt (Jofae, 352698, Creative Commons 0) ; https://github.com/tgstation/tgstation - sound/mobs/non-humanoids/attribution.txt (meme lien, sans licence ; assets du depot en CC-BY-SA 3.0) ; https://freesound.org/s/352698/"],
+  ["Tg:sound/mobs/non-humanoids/pig/pig1.ogg#0.04-0.47",78,"https://github.com/ParadiseSS13/Paradise - sound/Attributions.txt (Jofae, 352698, Creative Commons 0) ; https://github.com/tgstation/tgstation - sound/mobs/non-humanoids/attribution.txt (meme lien, sans licence ; assets du depot en CC-BY-SA 3.0) ; https://freesound.org/s/352698/"],
+  ["Es:audio/2-166644-A-2.wav#2.12-2.9",66,"https://freesound.org/people/felix.blume/sounds/166644/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/3-257858-A-2.wav#2.72-3.24",79,"https://freesound.org/people/tompallant/sounds/257858/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/3-257858-A-2.wav#4.42-4.86",79,"https://freesound.org/people/tompallant/sounds/257858/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_pig_alert", "takes": [
+  ["Ss:Resources/Audio/Animals/pig_oink.ogg",80,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Animals/attributions.yml ; https://freesound.org/people/qubodup/sounds/442906/"],
+  ["Es:audio/1-260640-B-2.wav#0.44-1.1",81,"https://freesound.org/people/TheAcidRomance/sounds/260640/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/2-166644-B-2.wav#3.72-4.35",66,"https://freesound.org/people/felix.blume/sounds/166644/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_pig_attack", "takes": [
+  ["Es:audio/4-132383-B-2.wav#0.82-1.65",82,"https://freesound.org/people/ideiasemvideo/sounds/132383/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/4-132383-B-2.wav#4.07-4.69",82,"https://freesound.org/people/ideiasemvideo/sounds/132383/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_pig_hurt", "takes": [
+  ["Es:audio/1-260640-A-2.wav#3.34-4.02",81,"https://freesound.org/people/TheAcidRomance/sounds/260640/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/4-147240-A-2.wav#3.53-4.6",83,"https://freesound.org/people/MatiasEzcurra/sounds/147240/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_pig_death", "takes": [
+  ["Es:audio/1-260640-C-2.wav#0.58-2.74",81,"https://freesound.org/people/TheAcidRomance/sounds/260640/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/3-233151-A-2.wav#0-2.03",84,"https://freesound.org/people/JarredGibb/sounds/233151/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_boar_idle", "takes": [
+  ["Es:audio/3-257858-A-2.wav@0.8#0.16-1.12",79,"https://freesound.org/people/tompallant/sounds/257858/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/2-158746-C-2.wav@0.8#1.05-1.85",66,"https://freesound.org/people/felix.blume/sounds/158746/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/5-127990-A-2.wav@0.8#0.2-1.01",85,"https://freesound.org/people/1pjladd2/sounds/127990/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/4-147240-A-2.wav@0.8#2.6-2.9",83,"https://freesound.org/people/MatiasEzcurra/sounds/147240/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_boar_alert", "takes": [
+  ["Es:audio/4-132383-A-2.wav@0.8#3.58-4.4",82,"https://freesound.org/people/ideiasemvideo/sounds/132383/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/4-132383-B-2.wav@0.8#0.14-0.82",82,"https://freesound.org/people/ideiasemvideo/sounds/132383/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/2-166644-A-2.wav@0.8#0.74-1.28",66,"https://freesound.org/people/felix.blume/sounds/166644/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_boar_attack", "takes": [
+  ["Es:audio/4-132383-B-2.wav@0.8#1.68-3.12",82,"https://freesound.org/people/ideiasemvideo/sounds/132383/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/2-166644-C-2.wav@0.8#4.29-4.9",66,"https://freesound.org/people/felix.blume/sounds/166644/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_boar_hurt", "takes": [
+  ["Es:audio/1-260640-B-2.wav@0.8#0.02-0.43",81,"https://freesound.org/people/TheAcidRomance/sounds/260640/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/4-147240-A-2.wav@0.8#0.3-1.52",83,"https://freesound.org/people/MatiasEzcurra/sounds/147240/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_boar_death", "takes": [
+  ["Es:audio/1-260640-B-2.wav@0.8#1.54-3",81,"https://freesound.org/people/TheAcidRomance/sounds/260640/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_horse_idle", "takes": [
+  ["St:data/sounds/horse-snort-01.ogg",86,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/Andune/sounds/61605/"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_horse_random.1.ogg#0-0.96",87,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/GoodListener/sounds/322454/"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_horse_random.2.ogg#0.13-1.23",88,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/ERH/sounds/32043/"],
+  ["Z:actor/fauna/animal/horse_idle1.ogg",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "beast_horse_alert", "takes": [
+  ["St:data/sounds/horse-whinny-01.ogg",89,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/foxen10/sounds/149024/"],
+  ["St:data/sounds/horse-whinny-02.ogg#0.14-2.02",29,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/InspectorJ/sounds/419231/"],
+  ["Ox:src/wav/osfx_38.wav",90,"https://github.com/OpenTTD/OpenSFX - src/opensfx.psfo"]]},
+ {"key": "beast_horse_attack", "takes": [
+  ["Z:actor/fauna/animal/horse_attack1.ogg#0.06-1.46",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:actor/fauna/animal/horse_attack2.ogg#0.01-1.34",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:actor/fauna/animal/horse_attack3.ogg",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "beast_horse_hurt", "takes": [
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_horse_death.ogg#0.03-0.9",87,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/GoodListener/sounds/322445/"],
+  ["Z:actor/fauna/death/death_horse_10.ogg#0-2.05",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:actor/fauna/animal/horse_death1.ogg#0.03-1.49",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "beast_horse_death", "takes": [
+  ["Z:actor/fauna/death/death_horse_11.ogg#0.2-1.93",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Z:actor/fauna/animal/horse_death2.ogg#0.05-1.43",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "beast_hound_idle", "takes": [
+  ["Es:audio/4-182395-A-0.wav#0.68-1.23",91,"https://freesound.org/people/pgonsilva/sounds/182395/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Db:sounds/dogblocks_r.0.ogg",92,"https://github.com/HybridDog/dogblocks - LICENSE.txt ; https://freesound.org/people/Tomlija/sounds/102547/"],
+  ["Z:voice/global/civ_dog_bark.ogg#0-0.5",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"],
+  ["Es:audio/4-207124-A-0.wav#2.1-2.45",93,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/ahill86/sounds/207124/"]]},
+ {"key": "beast_hound_alert", "takes": [
+  ["Es:audio/2-118964-A-0.wav#0.09-1.06",94,"https://freesound.org/people/esperri/sounds/118964/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/3-155312-A-0.wav#0.01-1.47",95,"https://freesound.org/people/Jace/sounds/155312/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/4-191687-A-0.wav#1.76-2.12",96,"https://freesound.org/people/UnderlinedDesigns/sounds/191687/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/5-203128-A-0.wav#3.08-3.89",97,"https://freesound.org/people/Pierre%20Grandjean/sounds/203128/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/4-183992-A-0.wav#3.71-4.63",98,"https://freesound.org/people/qubodup/sounds/183992/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_hound_attack", "takes": [
+  ["Ss:Resources/Audio/Voice/Vulpkanin/dog_growl2.ogg",99,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Voice/Vulpkanin/attributions.yml ; https://freesound.org/people/Glitchedtones/sounds/372533/"],
+  ["Db:sounds/dogblocks_gs.11.ogg#0.1-1.4",100,"https://github.com/HybridDog/dogblocks - LICENSE.txt"],
+  ["St:data/sounds/dog-angry-low-1.ogg#0.09-1.98",101,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://soundbible.com/2034-Growling-Snarling-Dogs.html"],
+  ["Cc:angerdog/angerdog5.ogg#1.5-3.87",102,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"]]},
+ {"key": "beast_hound_hurt", "takes": [
+  ["Db:sounds/dogblocks_b.1.ogg#0-0.98",100,"https://github.com/HybridDog/dogblocks - LICENSE.txt"],
+  ["Pa:sound/creatures/dog_yelp.ogg",103,"https://github.com/ParadiseSS13/Paradise - sound/Attributions.txt ; https://freesound.org/people/TobiasKosmos/sounds/163280/"],
+  ["Db:sounds/dogblocks_bf.0.ogg",104,"https://github.com/HybridDog/dogblocks - LICENSE.txt ; https://freesound.org/people/StephenSaldanha/sounds/121891/"]]},
+ {"key": "beast_hound_death", "takes": [
+  ["Db:sounds/dogblocks_p.0.ogg",105,"https://github.com/HybridDog/dogblocks - LICENSE.txt ; https://freesound.org/people/bspiller5/sounds/180256/"],
+  ["Db:sounds/dogblocks_bf.1.ogg",104,"https://github.com/HybridDog/dogblocks - LICENSE.txt ; https://freesound.org/people/StephenSaldanha/sounds/121891/"]]},
+ {"key": "beast_puppy", "takes": [
+  ["St:data/sounds/puppy-bark-1.ogg#0-0.92",106,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/moffet/sounds/72579/"],
+  ["St:data/sounds/puppy-bark-1.ogg#0.92-1.47",106,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/moffet/sounds/72579/"]]},
+ {"key": "beast_chicken_idle", "takes": [
+  ["Es:audio/3-187549-B-6.wav#0.4-1.12",66,"https://freesound.org/people/felix.blume/sounds/187549/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["St:data/sounds/chicken-02.ogg#0.66-2.34",107,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/www.bonson.ca/sounds/24967/"],
+  ["Cm:chicken/sounds/creatures_chicken.1.ogg#0.18-1.24",108,"https://github.com/BlockMen/cme - chicken/README.txt"],
+  ["Cm:chicken/sounds/creatures_chicken.3.ogg",108,"https://github.com/BlockMen/cme - chicken/README.txt"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_chicken_buck.2.ogg",109,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/evsecrets/sounds/346961/"],
+  ["Z:actor/fauna/animal/chicken_11.ogg",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "beast_chicken_alert", "takes": [
+  ["Ss:Resources/Audio/Animals/chicken_cluck_happy.ogg",110,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Animals/attributions.yml ; https://freesound.org/people/Rudmer_Rotteveel/sounds/316920/"],
+  ["St:data/sounds/chicken-01.ogg#0.41-1.13",107,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/www.bonson.ca/sounds/24967/"],
+  ["Es:audio/4-232495-A-6.wav#0.8-1.58",111,"https://freesound.org/people/eksaa/sounds/232495/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Mg:tilesets/forest/sounds/chicken.wav#0.01-1.68",112,"https://github.com/MegaGlest/megaglest-data - docs/README.data-license.txt et docs/AUTHORS.data.txt (licence globale, sans origine fichier par fichier)"]]},
+ {"key": "beast_chicken_attack", "takes": [
+  ["St:data/sounds/chicken-03.ogg",110,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/Rudmer_Rotteveel/sounds/316921/"],
+  ["Es:audio/4-232495-A-6.wav#2.3-3.4",111,"https://freesound.org/people/eksaa/sounds/232495/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"]]},
+ {"key": "beast_chicken_hurt", "takes": [
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_chicken_hurt.ogg",109,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/evsecrets/sounds/346961/"],
+  ["Cm:chicken/sounds/creatures_chicken_hit.1.ogg",108,"https://github.com/BlockMen/cme - chicken/README.txt"],
+  ["Es:audio/3-171281-A-6.wav#3.25-3.78",113,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/signorvaso/sounds/171281/"]]},
+ {"key": "beast_chicken_death", "takes": [
+  ["Es:audio/3-171281-A-6.wav#1.64-2.36",113,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/signorvaso/sounds/171281/"],
+  ["Z:actor/fauna/animal/chicken_13.ogg#0-2.49",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt"]]},
+ {"key": "beast_rooster", "takes": [
+  ["Es:audio/5-200339-A-1.wav#1.33-3.23",114,"https://freesound.org/people/jsbarrett/sounds/200339/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/3-149189-A-1.wav#1.7-3.4",115,"https://freesound.org/people/videog/sounds/149189/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["Es:audio/1-43382-A-1.wav#0.02-2.72",116,"https://freesound.org/people/AGFX/sounds/43382/ ; https://github.com/karolpiczak/ESC-50 - LICENSE"],
+  ["As:sounds/sounds_rooster.ogg",117,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/269496/"]]},
+ {"key": "beast_chick", "takes": [
+  ["St:data/sounds/chicken-chick-1.ogg",118,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/Barbamiz/sounds/116135/"],
+  ["St:data/sounds/chicken-chick-2.ogg#0.02-0.84",118,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/Barbamiz/sounds/116135/"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_chicken_child.ogg",119,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/AGFX/sounds/43380/"]]},
+ {"key": "beast_wolf_idle", "takes": [
+  ["St:data/sounds/wolf-howl-02.ogg#0.03-3.99",120,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/killyourpepe/sounds/395192/"],
+  ["Db:sounds/dogblocks_b.7.ogg@0.8#0.5-1.45",121,"https://github.com/HybridDog/dogblocks - LICENSE.txt (« the other sounds are CC0 »)"],
+  ["Db:sounds/dogblocks_b.3.ogg@0.8",121,"https://github.com/HybridDog/dogblocks - LICENSE.txt (« the other sounds are CC0 »)"]]},
+ {"key": "beast_wolf_alert", "takes": [
+  ["St:data/sounds/wolf-growl-01.ogg#0-2.45",122,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/newagesoup/sounds/338674/"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_wolf_growl.ogg#0-1.99",123,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://github.com/HybridDog/dogblocks - LICENSE.txt"],
+  ["Db:sounds/dogblocks_gs.8.ogg#1.97-2.99",121,"https://github.com/HybridDog/dogblocks - LICENSE.txt (« the other sounds are CC0 »)"],
+  ["Ss:Resources/Audio/Voice/Vulpkanin/dog_growl3.ogg",99,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Voice/Vulpkanin/attributions.yml ; https://freesound.org/people/Glitchedtones/sounds/372533/"]]},
+ {"key": "beast_wolf_attack", "takes": [
+  ["Db:sounds/dogblocks_gs.9.ogg#0.38-1.12",121,"https://github.com/HybridDog/dogblocks - LICENSE.txt (« the other sounds are CC0 »)"],
+  ["Ss:Resources/Audio/Voice/Vulpkanin/dog_snarl2.ogg#0-1.67",124,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Voice/Vulpkanin/attributions.yml ; https://freesound.org/people/strongbot/sounds/341090/"],
+  ["Cc:angerdog/angerdog6.ogg#1.17-3.01",102,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_wolf_bark.3.ogg#0.02-0.45",123,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://github.com/HybridDog/dogblocks - LICENSE.txt"]]},
+ {"key": "beast_wolf_hurt", "takes": [
+  ["Db:sounds/dogblocks_b.2.ogg#0-0.9",121,"https://github.com/HybridDog/dogblocks - LICENSE.txt (« the other sounds are CC0 »)"],
+  ["Db:sounds/dogblocks_p.5.ogg@0.85#0-0.62",105,"https://github.com/HybridDog/dogblocks - LICENSE.txt ; https://freesound.org/people/bspiller5/sounds/180256/"],
+  ["Db:sounds/dogblocks_b.8.ogg@0.85",121,"https://github.com/HybridDog/dogblocks - LICENSE.txt (« the other sounds are CC0 »)"]]},
+ {"key": "beast_wolf_death", "takes": [
+  ["Db:sounds/dogblocks_b.5.ogg@0.85#0-1.07",121,"https://github.com/HybridDog/dogblocks - LICENSE.txt (« the other sounds are CC0 »)"],
+  ["Db:sounds/dogblocks_p.3.ogg@0.75#0-0.81",105,"https://github.com/HybridDog/dogblocks - LICENSE.txt ; https://freesound.org/people/bspiller5/sounds/180256/"]]},
+ {"key": "beast_bear_idle", "takes": [
+  ["As:sounds_src/sounds_bear_01.flac",125,"https://github.com/AntumMT/mod-sounds - sources.md ; https://fws.gov/video/sound.htm"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_bear_growl.2.ogg#0.24-2.46",126,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/tbsounddesigns/sounds/416859/ et https://freesound.org/people/tbsounddesigns/sounds/416862/"],
+  ["As:sounds_src/sounds_leopard_saw_02.flac@0.9#3.0-4.43",127,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=VFsHjBbrebk"],
+  ["Z:actor/fauna/animal/elephant_select2.ogg@0.85#0.05-1.03",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"]]},
+ {"key": "beast_bear_alert", "takes": [
+  ["As:sounds_src/sounds_bear_02.flac",125,"https://github.com/AntumMT/mod-sounds - sources.md ; https://fws.gov/video/sound.htm"],
+  ["As:sounds_src/sounds_leopard_growl_03.flac@0.8#0.04-2.0",127,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=VFsHjBbrebk"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_bear_growl.3.ogg#0.05-1.57",126,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/tbsounddesigns/sounds/416859/ et https://freesound.org/people/tbsounddesigns/sounds/416862/"]]},
+ {"key": "beast_bear_attack", "takes": [
+  ["Ss:Resources/Audio/Animals/bear.ogg#0.04-1.74",128,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Animals/attributions.yml ; https://www.youtube.com/watch?v=pz6eZbESlU8"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_bear_attack.2.ogg#0.14-0.9",129,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/YleArkisto/sounds/249441/"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_bear_attack.1.ogg",129,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/YleArkisto/sounds/249441/"],
+  ["As:sounds_src/sounds_tiger_roar_01.flac@0.75#0.04-1.42",130,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/149190/"]]},
+ {"key": "beast_bear_hurt", "takes": [
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_bear_hurt.1.ogg#0.09-0.59",129,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/YleArkisto/sounds/249441/"],
+  ["Z:actor/fauna/animal/elephant_order2.ogg",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"],
+  ["As:sounds_src/sounds_leopard_roar_04.flac@0.75#0.01-0.65",127,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=VFsHjBbrebk"]]},
+ {"key": "beast_bear_death", "takes": [
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_bear_death.1.ogg#0-1.12",129,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/YleArkisto/sounds/249441/"],
+  ["As:sounds_src/sounds_leopard_growl_02.flac@0.7#1.51-2.72",127,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=VFsHjBbrebk"]]},
+ {"key": "beast_stag_idle", "takes": [
+  ["As:sounds_src/sounds_camel_01.flac@0.85#0.03-3.3",131,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/437937/"],
+  ["As:sounds_src/sounds_sea_lion_03.flac@0.85#0-1.21",66,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/499564/"],
+  ["As:sounds_src/sounds_lion_bellow.flac@1.15#0.04-1.19",66,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/405211/"]]},
+ {"key": "beast_stag_alert", "takes": [
+  ["Ss:Resources/Audio/Animals/kangaroo_grunt.ogg@0.85",132,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Animals/attributions.yml ; https://freesound.org/people/pfranzen/sounds/322744/"],
+  ["As:sounds_src/sounds_jaguar_saw.flac#0.65-1.16",133,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=VJ0RCZXu0v4"],
+  ["As:sounds_src/sounds_leopard_snort.flac#0-0.48",127,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=VFsHjBbrebk"]]},
+ {"key": "beast_stag_attack", "takes": [
+  ["As:sounds_src/sounds_sea_lion_01.flac@0.85#0-0.78",66,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/499564/"],
+  ["Z:actor/fauna/animal/elephant_select1.ogg#0-0.93",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"],
+  ["As:sounds_src/sounds_sea_lion_02.flac@0.85#0-0.76",66,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/499564/"]]},
+ {"key": "beast_stag_hurt", "takes": [
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_donkey_hurt.ogg@0.85",134,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/Garuda1982/sounds/539505/"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_donkey_random.1.ogg@0.85#0.6-1.21",134,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/Garuda1982/sounds/539505/"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_donkey_death.ogg@0.85",134,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/Garuda1982/sounds/539505/"]]},
+ {"key": "beast_stag_death", "takes": [
+  ["Z:actor/fauna/animal/elephant_trained1.ogg#0.32-2.9",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"],
+  ["Z:actor/fauna/animal/elephant_attack3.ogg@0.9#0.5-2.62",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"]]},
+ {"key": "beast_roe_idle", "takes": [
+  ["Es:audio/3-170015-A-0.wav@0.85#1.21-1.65",135,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/fabiopx/sounds/170015/"],
+  ["Es:audio/1-110389-A-0.wav@0.85#0-0.38",136,"https://github.com/karolpiczak/ESC-50 - LICENSE (sous-ensemble ESC-10) ; https://freesound.org/people/soundscalpel.com/sounds/110389/"]]},
+ {"key": "beast_roe_alert", "takes": [
+  ["Es:audio/3-180256-A-0.wav@0.85#3.02-3.62",105,"https://github.com/karolpiczak/ESC-50 - LICENSE (sous-ensemble ESC-10) ; https://freesound.org/people/bspiller5/sounds/180256/"],
+  ["Es:audio/5-208030-A-0.wav@0.85#1.26-1.96",137,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/Mewsel/sounds/208030/"],
+  ["Es:audio/3-163459-A-0.wav@0.9#0.28-1.08",138,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/LittleBigSounds/sounds/163459/"],
+  ["Es:audio/1-97392-A-0.wav@0.85#1.01-1.36",92,"https://github.com/karolpiczak/ESC-50 - LICENSE (sous-ensemble ESC-10) ; https://freesound.org/people/Tomlija/sounds/97392/"]]},
+ {"key": "beast_roe_attack", "takes": [
+  ["Es:audio/3-155312-A-0.wav@0.85#2.39-2.73",95,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/Jace/sounds/155312/"],
+  ["Es:audio/4-184575-A-0.wav@0.85#1.89-2.23",139,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/magnus589/sounds/184575/"]]},
+ {"key": "beast_roe_hurt", "takes": [
+  ["Db:sounds/dogblocks_p.1.ogg@0.9",105,"https://github.com/HybridDog/dogblocks - LICENSE.txt ; https://freesound.org/people/bspiller5/sounds/180256/"],
+  ["Db:sounds/dogblocks_p.4.ogg@0.95",105,"https://github.com/HybridDog/dogblocks - LICENSE.txt ; https://freesound.org/people/bspiller5/sounds/180256/"]]},
+ {"key": "beast_roe_death", "takes": [
+  ["Db:sounds/dogblocks_b.0.ogg#0.42-1.0",121,"https://github.com/HybridDog/dogblocks - LICENSE.txt (« the other sounds are CC0 »)"],
+  ["Ss:Resources/Audio/Voice/Vulpkanin/vulp_scream3.ogg@0.85#0-0.78",140,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Voice/Vulpkanin/attributions.yml ; https://freesound.org/people/lordomega/sounds/514959/"]]},
+ {"key": "beast_fox_idle", "takes": [
+  ["Gs:Resources/Audio/_DV/Voice/Kitsune/fox_squeal1.ogg",141,"https://github.com/Goob-Station/Goob-Station - Resources/Audio/_DV/Voice/Kitsune/attributions.yml ; https://freesound.org/people/Motion_S/sounds/178412/"],
+  ["As:sounds_src/sounds_raccoon_chatter_baby_02.flac",142,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=BGjFP1CP7E0"],
+  ["Db:sounds/dogblocks_ft.19.ogg#0.01-1.36",143,"https://github.com/HybridDog/dogblocks - LICENSE.txt ; https://freesound.org/people/Anton/sounds/157322/"],
+  ["Db:sounds/dogblocks_ft.10.ogg#0.04-0.41",143,"https://github.com/HybridDog/dogblocks - LICENSE.txt ; https://freesound.org/people/Anton/sounds/157322/"]]},
+ {"key": "beast_fox_alert", "takes": [
+  ["Ss:Resources/Audio/Voice/Vulpkanin/vulp_scream1.ogg#0-0.78",140,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Voice/Vulpkanin/attributions.yml ; https://freesound.org/people/lordomega/sounds/514959/"],
+  ["Es:audio/1-100032-A-0.wav@1.1#2.24-2.55",144,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/nfrae/sounds/100032/"],
+  ["Es:audio/3-180977-A-0.wav@1.1#0.02-1.49",145,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/Suprasummun/sounds/180977/"],
+  ["Es:audio/2-114587-A-0.wav#0.3-1.19",146,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/InDaHouse20/sounds/114587/"]]},
+ {"key": "beast_fox_attack", "takes": [
+  ["Es:audio/3-146972-A-5.wav@1.15#0-0.95",147,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/Zabuhailo/sounds/146972/"],
+  ["Ss:Resources/Audio/Voice/Vulpkanin/vulp_scream4.ogg#0-0.78",140,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Voice/Vulpkanin/attributions.yml ; https://freesound.org/people/lordomega/sounds/514959/"],
+  ["Es:audio/3-180977-A-0.wav@1.1#4.26-4.9",145,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/Suprasummun/sounds/180977/"]]},
+ {"key": "beast_fox_hurt", "takes": [
+  ["Ss:Resources/Audio/Voice/Vulpkanin/vulp_scream2.ogg#0-0.78",140,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Voice/Vulpkanin/attributions.yml ; https://freesound.org/people/lordomega/sounds/514959/"],
+  ["Es:audio/2-114587-A-0.wav@1.1#2.63-3.21",146,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/InDaHouse20/sounds/114587/"],
+  ["Db:sounds/dogblocks_ft.9.ogg@1.1#0.63-1.24",143,"https://github.com/HybridDog/dogblocks - LICENSE.txt ; https://freesound.org/people/Anton/sounds/157322/"]]},
+ {"key": "beast_fox_death", "takes": [
+  ["Db:sounds/dogblocks_b.13.ogg@1.15#0-0.99",121,"https://github.com/HybridDog/dogblocks - LICENSE.txt (« the other sounds are CC0 »)"],
+  ["As:sounds_src/sounds_raccoon_chatter_baby_01.flac@0.8",142,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=BGjFP1CP7E0"]]},
+ {"key": "beast_lynx_idle", "takes": [
+  ["Es:audio/5-214759-A-5.wav@0.7#0-0.8",148,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/peridactyloptrix/sounds/214759/"],
+  ["Es:audio/4-133047-C-5.wav@0.75#0-0.78",149,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/temawas/sounds/133047/"],
+  ["Es:audio/4-120160-A-5.wav@0.7#1.3-2.13",150,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/Oneirophile/sounds/120160/"],
+  ["Sl:Resources/Audio/_Starlight/Voice/Felionoid/cat_meow1.ogg@0.85#0.08-1.23",151,"https://github.com/ss14Starlight/space-station-14 - Resources/Audio/_Starlight/Voice/Felionoid/attributions.yml ; https://freesound.org/people/Sarahussain374/sounds/812250/"]]},
+ {"key": "beast_lynx_alert", "takes": [
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_cat_hiss.ogg@0.85",152,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/cmusounddesign/sounds/71899/"],
+  ["As:sounds_src/sounds_leopard_growl_02.flac@1.25#0-1.45",127,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=VFsHjBbrebk"],
+  ["Sl:Resources/Audio/_Starlight/Voice/Felionoid/cat_growl1.ogg@0.85#0.04-1.33",153,"https://github.com/ss14Starlight/space-station-14 - Resources/Audio/_Starlight/Voice/Felionoid/attributions.yml ; https://freesound.org/people/Christyboy100/sounds/495693/"]]},
+ {"key": "beast_lynx_attack", "takes": [
+  ["As:sounds_src/sounds_leopard_roar_02.flac@1.3#0.03-1.06",127,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=VFsHjBbrebk"],
+  ["As:sounds_src/sounds_leopard_snarl_01.flac@1.25#0.08-2.73",127,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=VFsHjBbrebk"],
+  ["As:sounds_src/sounds_tiger_snarl_02.flac@1.4",154,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/439280/"]]},
+ {"key": "beast_lynx_hurt", "takes": [
+  ["As:sounds_src/sounds_cat_meow.flac@0.85#0-0.82",155,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/397661/"],
+  ["Sl:Resources/Audio/_Starlight/Voice/Felionoid/cat_meow4.ogg@0.85#0.07-0.56",156,"https://github.com/ss14Starlight/space-station-14 - Resources/Audio/_Starlight/Voice/Felionoid/attributions.yml ; https://freesound.org/people/ebcrosby/sounds/334435/"],
+  ["Es:audio/5-214759-B-5.wav@0.8#0.10-0.96",148,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/peridactyloptrix/sounds/214759/"]]},
+ {"key": "beast_lynx_death", "takes": [
+  ["Ss:Resources/Audio/Animals/cat_meow.ogg@0.8#0.06-0.85",157,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Animals/attributions.yml ; https://freesound.org/people/TRNGLE/sounds/368006/"],
+  ["Dv:Resources/Audio/Nyanotrasen/Voice/Felinid/cat_meow2.ogg@0.9#0.01-1.05",158,"https://github.com/DeltaV-Station/Delta-v - Resources/Audio/Nyanotrasen/Voice/Felinid/attributions.yml ; https://freesound.org/people/ignotus/sounds/26104/"]]},
+ {"key": "beast_chamois_idle", "takes": [
+  ["Z:actor/fauna/animal/sheep_11.ogg@1.3#0.01-1.1",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"],
+  ["As:sounds_src/sounds_goat_bleat_01.flac@1.15#0.01-0.43",77,"https://github.com/AntumMT/mod-sounds - sources.md ; https://pdsounds.org/pdsounds_files/files/audio/ziegengatter.mp3"],
+  ["As:sounds_src/sounds_goat_bleat_02.flac@1.15#0.01-0.76",77,"https://github.com/AntumMT/mod-sounds - sources.md ; https://pdsounds.org/pdsounds_files/files/audio/ziegengatter.mp3"]]},
+ {"key": "beast_chamois_alert", "takes": [
+  ["Es:audio/1-47273-A-21.wav@1.4#1.93-2.4",159,"https://github.com/karolpiczak/ESC-50 - LICENSE (sous-ensemble ESC-10) ; https://freesound.org/people/reinsamba/sounds/47273/"],
+  ["Z:actor/fauna/animal/horse_select1.ogg@1.6#0.34-1.12",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"],
+  ["Ss:Resources/Audio/Voice/Vulpkanin/vulp_sneeze.ogg#0-0.39",160,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Voice/Vulpkanin/attributions.yml ; https://freesound.org/people/blukotek/sounds/424949/"]]},
+ {"key": "beast_chamois_attack", "takes": [
+  ["Z:actor/fauna/animal/horse_idle2.ogg@1.6#0.23-0.84",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"],
+  ["Z:actor/fauna/animal/horse_select2.ogg@1.5#0.18-1.66",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"]]},
+ {"key": "beast_chamois_hurt", "takes": [
+  ["Es:audio/5-200329-A-8.wav@1.35#1.08-1.77",70,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/zwier/sounds/200329/"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_ocelot_hurt.ogg@1.1",161,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/ebcrosby/sounds/332979/"]]},
+ {"key": "beast_chamois_death", "takes": [
+  ["Es:audio/5-200329-B-8.wav@1.25#1.92-3.27",70,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/zwier/sounds/200329/"],
+  ["Z:actor/fauna/death/goat_17.ogg@1.2#0.12-1.46",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"]]},
+ {"key": "beast_wyrm_idle", "takes": [
+  ["Nf:Resources/Audio/_NF/Animals/dinosaur_breath2.ogg#0.24-3.09",162,"https://github.com/new-frontiers-14/frontier-station-14 - Resources/Audio/_NF/Animals/attributions.yml ; https://freesound.org/people/2create/sounds/670510/"],
+  ["St:data/sounds/alligator-1.ogg@0.85",125,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt"],
+  ["As:sounds_src/sounds_leopard_saw_02.flac@0.65#6.02-7.9",127,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=VFsHjBbrebk"],
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_ender_dragon_shoot.ogg#0-3.3",163,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md"]]},
+ {"key": "beast_wyrm_alert", "takes": [
+  ["St:data/sounds/snake-cobra-1.ogg#0.02-2.22",164,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/s/423454/"],
+  ["Nf:Resources/Audio/_NF/Animals/dinosaur_breath1.ogg#0.18-2.4",162,"https://github.com/new-frontiers-14/frontier-station-14 - Resources/Audio/_NF/Animals/attributions.yml ; https://freesound.org/people/2create/sounds/670510/"],
+  ["As:sounds_src/sounds_tiger_snarl_01.flac@0.65#0-1.3",130,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/149190/"],
+  ["St:data/sounds/orc-snarl-01.ogg@0.75#0.01-2.02",165,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/qubodup/sounds/212764/"]]},
+ {"key": "beast_wyrm_attack", "takes": [
+  ["St:data/sounds/lion-roar-01.ogg@0.8#0.02-1.98",166,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://commons.wikimedia.org/wiki/File:Lion_raring-sound1TamilNadu178.ogg"],
+  ["As:sounds_src/sounds_leopard_roar_05.flac@0.6#0.05-1.5",127,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.youtube.com/watch?v=VFsHjBbrebk"],
+  ["Z:actor/fauna/animal/lion_attack2.ogg#2.63-5.33",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"],
+  ["Dm:sounds/roar.ogg@0.8",167,"https://github.com/minetest-mobs-mods/dmobs - license.txt ; http://soundbible.com/1165-Dinosaur-Roar.html"]]},
+ {"key": "beast_wyrm_hurt", "takes": [
+  ["Im:Resources/Audio/_Impstation/Voice/Dino/dino_gasp.ogg#0.01-1.76",168,"https://github.com/impstation/imp-station-14 - Resources/Audio/_Impstation/Voice/Dino/attributions.yml ; https://freesound.org/people/jamesrodavidson/sounds/192364/"],
+  ["Oc:planet/Sound.ocg/Animals.ocg/Monster.ocg/Growl3.wav@0.7#0.02-0.77",169,"https://github.com/openclonk/openclonk - planet/Sound.ocg/authors.txt"],
+  ["Oc:planet/Sound.ocg/Animals.ocg/Monster.ocg/Die.wav@0.8#0.19-1.12",169,"https://github.com/openclonk/openclonk - planet/Sound.ocg/authors.txt"]]},
+ {"key": "beast_wyrm_death", "takes": [
+  ["Z:actor/fauna/animal/elephant_death2.ogg@0.8#0.16-2.51",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"],
+  ["Z:actor/fauna/animal/lion_attack1.ogg#0.08-4.27",0,"https://github.com/0ad/0ad - binaries/data/mods/public/audio/LICENSE.txt (citer « Wildfire Games », lier https://creativecommons.org/licenses/by-sa/3.0/ et https://wildfiregames.com)"]]},
+ {"key": "beast_ghoul_idle", "takes": [
+  ["St:data/sounds/undead-5.ogg",170,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/ArriGD/sounds/144005/"],
+  ["Cd:sound/CC-Sounds/speech/zombie/speech_zombie_groan_1.ogg",171,"https://github.com/Fris0uman/CDDA-Soundpacks - sound/CC-Sounds/speech/zombie/credits.md ; https://freesound.org/people/FuzzyTuesday/sounds/730386/"],
+  ["St:data/sounds/undead-06.ogg#0-2.49",172,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/pyro13djt/sounds/256032/"],
+  ["As:sounds_src/sounds_zombie_growl_01.flac#0-1.19",173,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/163440/"],
+  ["Od:sounds/Spatial/Creatures/Default/Slap/zombie-19.ogg",174,"https://github.com/OpenDungeons/OpenDungeons - CREDITS ; http://opengameart.org/content/zombies-sound-pack"],
+  ["F:soundfx/enemies/zombie_ment.ogg#0.07-2.4",175,"https://github.com/flareteam/flare-game - README (art et données en CC-BY-SA 3.0) et wiki Credits (lien vers OpenGameArt.org exigé) ; http://opengameart.org/content/25-spooky-sound-effects"]]},
+ {"key": "beast_ghoul_alert", "takes": [
+  ["F:soundfx/enemies/zombie_phys.ogg",175,"https://github.com/flareteam/flare-game - README (art et données en CC-BY-SA 3.0) et wiki Credits (lien vers OpenGameArt.org exigé) ; http://opengameart.org/content/25-spooky-sound-effects"],
+  ["As:sounds_src/sounds_zombie_growl_03.flac",173,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/163445/"],
+  ["Od:sounds/Spatial/Creatures/Default/Slap/zombie-23.ogg",174,"https://github.com/OpenDungeons/OpenDungeons - CREDITS ; http://opengameart.org/content/zombies-sound-pack"],
+  ["Od:sounds/Spatial/Creatures/Default/Slap/zombie-1.ogg#0.04-0.84",174,"https://github.com/OpenDungeons/OpenDungeons - CREDITS ; http://opengameart.org/content/zombies-sound-pack"]]},
+ {"key": "beast_ghoul_attack", "takes": [
+  ["Od:sounds/Spatial/Creatures/Default/Slap/zombie-4.ogg",174,"https://github.com/OpenDungeons/OpenDungeons - CREDITS ; http://opengameart.org/content/zombies-sound-pack"],
+  ["Od:sounds/Spatial/Creatures/Default/Slap/zombie-22.ogg",174,"https://github.com/OpenDungeons/OpenDungeons - CREDITS ; http://opengameart.org/content/zombies-sound-pack"],
+  ["St:data/sounds/monster-1.ogg#0-0.95",176,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://opengameart.org/content/monster-sound-effects-2"],
+  ["Cc:80-CC0-creature-SFX/monster_06.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"]]},
+ {"key": "beast_ghoul_hurt", "takes": [
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_zombie_hurt.ogg",178,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/haratman/sounds/393749/"],
+  ["Od:sounds/Spatial/Creatures/Default/Slap/zombie-12.ogg",174,"https://github.com/OpenDungeons/OpenDungeons - CREDITS ; http://opengameart.org/content/zombies-sound-pack"],
+  ["As:sounds_src/sounds_zombie_damage.flac#0-0.31",173,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/163447/"],
+  ["Cd:sound/CC-Sounds/mon_death/zombie_death/zombie_death_3.ogg",179,"https://github.com/Fris0uman/CDDA-Soundpacks - sound/CC-Sounds/mon_death/zombie_death/credits.md ; https://freesound.org/people/bananplyte/sounds/452347/"]]},
+ {"key": "beast_ghoul_death", "takes": [
+  ["Vl:mods/ENTITIES/mobs_mc/sounds/mobs_mc_zombie_death.ogg",178,"https://github.com/VoxeLibre/VoxeLibre - mods/ENTITIES/mobs_mc/LICENSE-media.md ; https://freesound.org/people/haratman/sounds/393749/"],
+  ["Cd:sound/CC-Sounds/mon_death/zombie_death/zombie_death_2.ogg",180,"https://github.com/Fris0uman/CDDA-Soundpacks - sound/CC-Sounds/mon_death/zombie_death/credits.md ; https://freesound.org/people/LittleRobotSoundFactory/sounds/316208/"],
+  ["As:sounds_src/sounds_undead_moan_01.flac#0.12-2.21",12,"https://github.com/AntumMT/mod-sounds - sources.md ; https://opengameart.org/node/81246"]]},
+ {"key": "beast_eel_idle", "takes": [
+  ["Cc:40-cc0-water-splash-slime-sfx/splash_11.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"],
+  ["Cc:40-cc0-water-splash-slime-sfx/splash_13.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"],
+  ["Cc:40-cc0-water-splash-slime-sfx/splash_12.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"]]},
+ {"key": "beast_eel_alert", "takes": [
+  ["St:data/sounds/snake-cobra-2.ogg#0.02-1.36",164,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/s/423454/"],
+  ["Cc:40-cc0-water-splash-slime-sfx/splash_05.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"],
+  ["Cc:40-cc0-water-splash-slime-sfx/splash_02.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"]]},
+ {"key": "beast_eel_attack", "takes": [
+  ["Oc:planet/Sound.ocg/Liquids.ocg/Splash1.wav#0-1.57",181,"https://github.com/openclonk/openclonk - planet/Sound.ocg/authors.txt ; https://freesound.org/people/CGEffex/sounds/98335/"],
+  ["Oc:planet/Sound.ocg/Liquids.ocg/Splash3.wav#0.01-1.29",181,"https://github.com/openclonk/openclonk - planet/Sound.ocg/authors.txt ; https://freesound.org/people/CGEffex/sounds/98335/"],
+  ["Cc:40-cc0-water-splash-slime-sfx/splash_04.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"]]},
+ {"key": "beast_eel_hurt", "takes": [
+  ["Cc:80-CC0-creature-SFX/burble_02.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"],
+  ["Cc:40-cc0-water-splash-slime-sfx/splash_14.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"]]},
+ {"key": "beast_eel_death", "takes": [
+  ["Cc:80-CC0-creature-SFX/burble_01.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"],
+  ["Cc:40-cc0-water-splash-slime-sfx/splash_07.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"]]},
+ {"key": "beast_rat_idle", "takes": [
+  ["St:data/sounds/rat-squeak-02.ogg#0-0.42",182,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/shyguy014/sounds/463789/"],
+  ["St:data/sounds/rat-squeak-03.ogg",183,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/JoseAgudelo/sounds/472399/"],
+  ["Ss:Resources/Audio/Animals/mouse_squeak.ogg",184,"https://github.com/space-wizards/space-station-14 - Resources/Audio/Animals/attributions.yml ; https://freesound.org/people/Breviceps/sounds/445958/"],
+  ["St:data/sounds/rat-squeak-01.ogg#0-0.46",185,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/toefur/sounds/288941/"],
+  ["As:sounds_src/sounds_squirrel_02.flac#0.37-0.85",186,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/342105/"]]},
+ {"key": "beast_rat_alert", "takes": [
+  ["St:data/sounds/rat-squeak-02.ogg#1.53-2.26",182,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/shyguy014/sounds/463789/"],
+  ["St:data/sounds/rat-squeak-01.ogg#0.64-1.41",185,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/toefur/sounds/288941/"],
+  ["Cc:80-CC0-creature-sfx-2/misc_14.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"]]},
+ {"key": "beast_rat_attack", "takes": [
+  ["St:data/sounds/rat-angry-02.ogg",187,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/SieuAmThanh/sounds/397651/"],
+  ["Cc:80-CC0-creature-sfx-2/misc_17.ogg",177,"https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds - LICENSE"]]},
+ {"key": "beast_rat_hurt", "takes": [
+  ["St:data/sounds/bat-2.ogg#0.92-1.69",188,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/polymorpheva/sounds/104205/"],
+  ["St:data/sounds/bat-1.ogg#0.02-1.11",188,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/polymorpheva/sounds/104205/"],
+  ["St:data/sounds/rat-squeak-02.ogg#0.48-1.2",182,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/shyguy014/sounds/463789/"]]},
+ {"key": "beast_rat_death", "takes": [
+  ["St:data/sounds/bat-3.ogg#0.01-1.23",188,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/polymorpheva/sounds/104205/"],
+  ["St:data/sounds/bat-2.ogg@0.9#0-0.85",188,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/polymorpheva/sounds/104205/"]]},
+ {"key": "beast_crow_idle", "takes": [
+  ["St:data/sounds/bird-crow-02.ogg#0.01-0.65",189,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/straget/sounds/404687/"],
+  ["Es:audio/1-56233-A-9.wav#1.33-1.98",190,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/Q.K./sounds/56233/"],
+  ["Es:audio/1-56233-A-9.wav#2.0-2.68",190,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/Q.K./sounds/56233/"],
+  ["Es:audio/4-138344-A-9.wav#1.91-2.52",9,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/UncleSigmund/sounds/138344/"],
+  ["As:sounds_src/sounds_crow_caw.flac#0-0.56",191,"https://github.com/AntumMT/mod-sounds - sources.md ; https://www.xeno-canto.org/617630"],
+  ["Es:audio/4-173865-A-9.wav#2.25-3.15",192,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/conleec/sounds/173865/"]]},
+ {"key": "beast_crow_alert", "takes": [
+  ["Nf:Resources/Audio/_NF/Animals/crow_caw1.ogg#0-0.75",193,"https://github.com/new-frontiers-14/frontier-station-14 - Resources/Audio/_NF/Animals/attributions.yml ; https://freesound.org/people/Robert.Crosley/sounds/634860/"],
+  ["Es:audio/1-56234-A-9.wav#1.37-2.52",190,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/Q.K./sounds/56234/"],
+  ["Es:audio/4-173865-B-9.wav#1.54-2.45",192,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/conleec/sounds/173865/"],
+  ["Es:audio/1-75162-A-9.wav#0.01-0.93",194,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/nigelcoop/sounds/75162/"]]},
+ {"key": "beast_crow_attack", "takes": [
+  ["St:data/sounds/bird-crow-01.ogg#0.56-0.93",29,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/InspectorJ/sounds/418262/"],
+  ["Es:audio/4-188287-A-9.wav#3.2-3.6",195,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/pepv/sounds/188287/"]]},
+ {"key": "beast_crow_hurt", "takes": [
+  ["Es:audio/3-117293-A-9.wav#0.56-1.16",196,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/Bansemer/sounds/117293/"],
+  ["Es:audio/4-188287-A-9.wav#0.02-0.35",195,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/pepv/sounds/188287/"]]},
+ {"key": "beast_crow_death", "takes": [
+  ["Es:audio/1-75162-A-9.wav#1.14-2.49",194,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/nigelcoop/sounds/75162/"],
+  ["Es:audio/3-117293-A-9.wav@0.9#3.73-4.41",196,"https://github.com/karolpiczak/ESC-50 - LICENSE ; https://freesound.org/people/Bansemer/sounds/117293/"]]},
+ {"key": "amb_wolf_howl", "takes": [
+  ["St:data/sounds/wolf-howl-01.ogg#0-4.85",197,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/y89312/sounds/139901/"],
+  ["St:data/sounds/werewolf_howl-01.ogg#0.05-4.22",198,"https://github.com/arianne/stendhal - doc/sources/audio-sfx.txt ; https://freesound.org/people/NaturesTemper/sounds/398430/"],
+  ["Mg:tilesets/desert2/sounds/wolf.wav@0.75",199,"https://github.com/MegaGlest/megaglest-data - docs/AUTHORS.data.txt et docs/README.data-license.txt"]]},
+ {"key": "amb_owl", "takes": [
+  ["As:sounds_src/sounds_owl_hoot.flac",200,"https://github.com/AntumMT/mod-sounds - sources.md ; https://freesound.org/s/398734/"],
+  ["Mg:tilesets/autumn/sounds/owl.ogg#0.2-1.74",201,"https://github.com/MegaGlest/megaglest-data - docs/AUTHORS.data.txt et docs/README.data-license.txt"],
+  ["F:soundfx/environment/forest_owl_loop.ogg#3.71-4.97",202,"https://github.com/flareteam/flare-game - README (art et données en CC-BY-SA 3.0) ; auteur du fichier non nommé"]]}
+]
+}

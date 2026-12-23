@@ -13,10 +13,11 @@ import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_int
 import { paceOf, stagger } from './body.js'; import { waterDrag } from './elem_water.js';
 import { bumpPush, dragPace, dragAfterStep } from './movables.js';
 import { climbStick, climbBump, stepClimbUi } from './ui_climb.js';
+import { vaultStep } from './vault_ui.js';
 import { steedOf } from './steed.js';
 import { stepWalkFx } from './walk_fx.js';
 import { stepClear } from './body_clear.js';
-import { markView } from './mark_view.js';
+import { markView } from './mark_view.js'; import { UNDER } from './under.js'; import { bumpMine } from './mine_walk.js'; import { mineFx } from './mine_fx.js'; import { stepMineGfx } from './gfx_mine.js';
 import { placeExplore } from './ui_thumb.js'; import { lookFrom, keyOf } from './act_rank.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
@@ -132,7 +133,7 @@ export function stepMoveInput(app, dt) {
   }
   stepThreatFx(app, dt); stepAttackUi(app, dt); stepGripUi(app, dt); // marqueurs de menace, boutons Attaquer / Utiliser / Action (ui_grip.js)
   stepQuestFx(app, dt, J.it); // marqueurs de quête / de dialogue au-dessus des PNJ
-  stepInteriorFx(app, dt); // maison ouverte en coupe, porte qui pivote, herses des portails
+  stepInteriorFx(app, dt); stepMineGfx(app, dt); // la galerie (gfx_mine.js) ; maison ouverte en coupe, porte qui pivote, herses des portails
   stepWardFx(app, dt); stepNightFx(app); // guetteurs perchés (ward_fx.js) ; torches, lanternes et braseros qui brûlent (night_fx.js)
   stepInteractFx(app, dt, J.it); // props animés, anneau + étiquette sur la cible, dialogue
   stepClimbUi(app, dt); stepWalkFx(app, dt); stepClear(app, dt); // corps en l'air, jauge de souffle (ui_climb.js) ; rochers franchis en marchant (walk_fx.js)
@@ -153,6 +154,7 @@ export function stepMoveInput(app, dt) {
   let d = tap ? tapDir(J, s, p, tap) : stickToGrid(v.x, v.y, rotA);
   if (!d) { app.move = null; J.walking = false; return; } // but atteint au plus près (maison, PNJ…)
   if (climbStick(app, d)) { J.walking = false; return; } // sur une paroi : le stick monte, redescend, franchit (ui_climb.js)
+  if (vaultStep.busy(app)) { J.walking = true; J.acc = stepS; J.dir = d; return; } // au-dessus d'une barrière (vault.js) : le pas suivant attend qu'il retombe
   if (!tap && J.dir && (J.dir.dx !== d.dx || J.dir.dy !== d.dy) && holdDir(v, rotA, J.dir)) d = J.dir; // hystérésis : pas de zigzag 8 directions
   if (!tap && d.dx && d.dy) { const c = Math.cos(rotA), q = Math.sin(rotA); d = bumpDoor.aim(s, s.playerIdx, v.x * c + v.y * q, v.y * c - v.x * q) || d; } // de biais devant une porte : on la prend, on ne glisse pas devant
   const turned = !J.dir || J.dir.dx !== d.dx || J.dir.dy !== d.dy;
@@ -163,11 +165,13 @@ export function stepMoveInput(app, dt) {
   const lead = Math.max(0.35, (u.vmax * u.vmax) / 22 + 0.25), rev = J.dir && d.dx === -J.dir.dx && d.dy === -J.dir.dy;
   if (mesh ? !(lag <= lead || rev || (turned && lag < 1) || J.acc >= stepS * (u.sitS && u.sitS.ph !== 'out' ? 1 : 3)) : J.acc < stepS) return;
   if (!mesh || J.acc >= stepS) J.acc = Math.min(J.acc - stepS, stepS); else J.acc = 0;
-  const sw = stagger(s, s.playerIdx, p, d.dx, d.dy); // ivre : un pas sur trois part de travers
-  let r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: sw[0], dy: sw[1] }), ok = r && r.t !== 'reject';
+  const free = !(u.push > 0) && drag === 1 && steedOf.up(s) < 0, cr = Math.cos(rotA), sr = Math.sin(rotA), hop = !free ? null : tap ? J.path && vaultStep.tour(app, p, J.path, tap) : J.sprint ? vaultStep(app, p, d, v.x * cr + v.y * sr, v.y * cr - v.x * sr, true) : null; // en courant : par-dessus, sans s'arrêter ; au tap, plutôt qu'un long détour (vault_ui.js)
+  const sw = hop ? [0, 0] : stagger(s, s.playerIdx, p, d.dx, d.dy); // ivre : un pas sur trois part de travers
+  let r = hop || dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: sw[0], dy: sw[1] }), ok = r && r.t !== 'reject'; if (hop) { J.path = null; J.acc = 0; }
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: 0 })) && r.t !== 'reject'; // glisse sur l'obstacle
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: 0, dy: d.dy })) && r.t !== 'reject';
   if (!ok && bumpDoor(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS * 0.6; return; } // porte poussée : elle s'ouvre, on entre au pas suivant
+  const mi = ok ? null : bumpMine(s, s.playerIdx, d.dx, d.dy); if (mi) { J.acc = 0; J.path = null; mineFx(app, mi); return; } // droit dans la bouche de la mine, ou dehors (mine_walk.js)
   if (!ok && !tap && bumpPush(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS; return; } // contre un objet : il s'arc-boute, l'objet cède ou non (movables.js) ; les bras chargés, c'est la charge qui le pousse
   const [ex, ey] = ok ? [d.dx, d.dy] : makeWay.on(s, s.playerIdx, d.dx, d.dy), way = !ok && r && r.reason === 'blocked' && makeWay(s, s.playerIdx, p.gridX + ex, p.gridY + ey); // « Pardon ! » (crowd.js)
   if (way === 'aside') { J.acc = stepS; return; } // l'autre s'écarte : on passe au pas suivant
@@ -181,8 +185,8 @@ export function stepMoveInput(app, dt) {
   if (!ok) { if (tap) J.path = null; if (tap && (J.fail = (J.fail | 0) + 1) > 3) app.move = null; return; }
   J.fail = 0; dragAfterStep(s, s.playerIdx, p.gridX, p.gridY); swapAfterStep(s, s.playerIdx, p.gridX, p.gridY); // une recrue sous les pas du héros prend sa place
   J.dir = d;
-  revealFog(s, r.x, r.y, post ? 6 : 8); // bruits de pas : calés sur le cycle de marche (ANIM_HOOKS.footstep)
-  const mk = markView(s, r.x, r.y); if (mk && app.hud && app.hud.toast) { const t = app.hud.toast; t.textContent = mk.text; t.classList.add('on'); clearTimeout(J.tt); J.tt = setTimeout(() => t.classList.remove('on'), 4200); } // point remarquable : la carte se dévoile (Zelda : les tours)
+  const up = r.x >= UNDER.EDGE; if (up) revealFog(s, r.x, r.y, post ? 6 : 8); // sous terre, la carte du jour ne se dévoile pas ; bruits de pas : calés sur le cycle de marche (ANIM_HOOKS.footstep)
+  const mk = up && markView(s, r.x, r.y); if (mk && app.hud && app.hud.toast) { const t = app.hud.toast; t.textContent = mk.text; t.classList.add('on'); clearTimeout(J.tt); J.tt = setTimeout(() => t.classList.remove('on'), 4200); } // point remarquable : la carte se dévoile (Zelda : les tours)
   if (J.sprint && (++J.steps & 3) === 0) setNpc(s, s.playerIdx, { fatigue: Math.min(255, p.fatigue + 1) }); // la course use (Kenshi)
 }
 

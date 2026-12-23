@@ -14,6 +14,7 @@ import { topoKnown, atTopo } from './toponym.js';
 import { LORE, loreOf } from './lore.js';
 import { heroCrafts } from './apprentice_hero.js';
 import { expLine } from './expedition.js';
+import { beastLines } from './lgd_trail.js';
 
 const N = {};
 export const LEG = Object.freeze({ deeds: 5, heroes: 6, gifts: 4, places: 12 });
@@ -50,6 +51,8 @@ export function renderLegends(el, s) {
   if (!H.length && !G.length) h('p', 'note', b, '« Ici, on ne te parle d\'aucun héros. Les nouvelles vont de bourg en bourg. »');
   for (const x of H) row(b, `${personOf(s, x.i).first} ${x.ep}, ${RANK_FR[x.rank]}${x.did ? ' : ' + x.did : ''}.`, !x.dark);
   for (const t of G) row(b, '✧ ' + t);
+  const B = beastLines(s), v = part(el, 'Bêtes légendaires'); if (!B.length) h('p', 'note', v, '« Il y a au fond des bois des bêtes que personne n\'a su prendre. Écoute les chasseurs, regarde le sol. »');
+  for (const x of B) row(v, x.t, !!x.end);
   const T = topoKnown(s).slice(-LEG.places).reverse(), c = part(el, 'Lieux nommés');
   if (!T.length) h('p', 'note', c, '« Les grands faits donnent leur nom aux lieux. Écoute les gens. »');
   for (const t of T) row(c, `${t.name[0].toUpperCase() + t.name.slice(1)} — baptisé ${agoFr(s, t.day)}${t.a >= 0 ? ', pour ' + personOf(s, t.a).first : ''} (on dit « ${atTopo(t.name)} »).`);

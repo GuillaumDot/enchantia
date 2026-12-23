@@ -9,7 +9,7 @@ import { npcChoices, npcChoose, nameOf, LINES } from './interact_npc.js';
 import { factionIcon, repIcon, uiUrl } from './ui_status.js';
 import { kenCard } from './ui_ken.js'; import { meet, noteTalk } from './kin_know.js'; import { noteDialog } from './nemesis.js'; import { plateOf } from './ui_plate.js'; import { portraitOf } from './gfx_portrait.js';
 import { personOf } from './npc_names.js';
-import { talkOpen, talkTurn } from './npc_patience.js'; import { talkStart, talkClock, talkStop } from './talk_clock.js'; import { famGroup, paceOf } from './talk_show.js';
+import { TX, TX_JOBS } from './textile_jobs.js'; import { talkOpen, talkTurn } from './npc_patience.js'; import { talkStart, talkClock, talkStop } from './talk_clock.js'; import { famGroup, paceOf } from './talk_show.js';
 import { DLG_CSS } from './talk_css.js'; import { isAtBottom, scrollState, shouldAutoScroll, isScrollDrag, pushExchange } from './talk_read.js';
 const N = {}, P = {};
 const ROLE_FR = { guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit', priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur',
@@ -17,7 +17,7 @@ const ROLE_FR = { guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit', pries
 const ROLE_F = { scout: 'Éclaireuse', scholar: 'Érudite', priest: 'Prêtresse', smith: 'Forgeronne', farmer: 'Paysanne', hunter: 'Chasseresse', merchant: 'Marchande',
   beggar: 'Mendiante', wanderer: 'Vagabonde', bandit: 'Brigande', raider_bow: 'Pillarde', warlord: 'Cheffe de guerre', carter: 'Roulière' };
 const roleOf = (s, i, n) => npcRole(n, s.ext[i]);
-const roleFr = (s, i, n) => { const r = roleOf(s, i, n); return (personOf(s, i).sex && ROLE_F[r]) || ROLE_FR[r] || ''; };
+const roleFr = (s, i, n) => { const r = roleOf(s, i, n), t = s.ext[i] && s.ext[i].tx; if (t && TX_JOBS[t]) { const f = TX_JOBS[t][0], m = (personOf(s, i).sex && TX.fem[f]) || f; return m[0].toUpperCase() + m.slice(1); } return (s.ext[i] || {}).mp ? 'Cartographe' : (personOf(s, i).sex && ROLE_F[r]) || ROLE_FR[r] || ''; };
 const HOT = /^(rob|s_fight|strike|h_fight|defy|rs_scare|threat|menace)$/; // choix qui menacent ou tirent l'arme (interact_npc, interact_social, hail_lines, pick_halt, reserve_talk, witness_talk, justice)
 const titleFor = (s, i) => { const pl = plateOf(s, i); return pl && pl.known ? pl.name + (pl.title ? ' ' + pl.title : '') : pl && pl.fem ? 'Inconnue' : 'Inconnu'; }; // le nom se gagne en parlant
 const scrollBeh = () => (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth');

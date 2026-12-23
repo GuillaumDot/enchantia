@@ -21,7 +21,7 @@ const mine = (t) => t.k === 'feat' || t.k === 'deed';
 // Ce que le héros a entendu et que le lieu de i ignore encore (le plus grave et le plus frais d'abord) ; jamais ses propres actes.
 export function toTell(s, i) {
   const p = placeOf(s, i); if (!ok(s) || p < 0) return [];
-  return heroNews(s).filter((h) => !mine(h.t) && h.t.k !== 'seen' && s.day - h.t.d <= TELL.fresh && h.t.kn[p] === undefined)
+  return heroNews(s).filter((h) => !mine(h.t) && h.t.k !== 'seen' && s.day - h.t.d <= TELL.fresh && h.t.kn[p] === undefined && !(newsChoose.told && newsChoose.told(s, i, h.t)))
     .sort((a, b) => b.t.lv - a.t.lv || b.t.d - a.t.d).slice(0, TELL.list).map((h) => h.t);
 }
 // Les hauts faits et bonnes actions du héros qu'on ignore ici.
@@ -48,7 +48,8 @@ export function newsChoose(s, i, k) {
   const p = placeOf(s, i);
   if (k === 'tell') return { text: 'Ah ? Raconte.', mode: 'tell' };
   if (k.startsWith('tell:')) {
-    const t = tidById(s, +k.slice(5)); if (!t || p < 0 || !learn(s, t, p, 'hero')) return { text: 'On le savait déjà.', mode: 'root' };
+    const t = tidById(s, +k.slice(5)), no = t && p >= 0 && newsChoose.deaf ? newsChoose.deaf(s, i, t) : ''; if (no) return { text: no, mode: toTell(s, i).length ? 'tell' : 'root' }; // ça ne l'intéresse pas (refuse_life.js) : à dire à un autre
+    if (!t || p < 0 || !learn(s, t, p, 'hero')) return { text: 'On le savait déjà.', mode: 'root' };
     s.events.push({ t: 'told', id: t.i, by: s.playerIdx, to: i, place: p, tick: s.tick });
     const more = toTell(s, i).length;
     return { text: t.lv >= 2 ? 'Par tous les dieux… Je vais le dire à tout le monde.' : 'Tiens donc. Merci de me l\'apprendre.', mode: more ? 'tell' : 'root' };

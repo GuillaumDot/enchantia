@@ -33,6 +33,7 @@ const mem = (s, i) => { const M = s.mmem || (s.mmem = new Map()); let o = M.get(
 export function questPlan(s, i, q, W = willOf(s, i), C = capOf(s, i)) {
   const me = getNpc(s, i, N), g = getNpc(s, q.idx, G), k = q.kind || 'fetch', S = [{ k: 'take', j: q.idx }];
   let min = walkMin(cheb(me, g.gridX, g.gridY)), gain = q.reward + Object.keys(q.it || {}).reduce((a, x) => a + value(x) * q.it[x], 0);
+  if (k === 'stalk') return null; // une bête légendaire se chasse en troupe (lgd_hunt.js)
   if (k === 'hunt') {
     if (spareOf(s, q.key) < q.n) return null; // il en resterait trop peu
     const L = preyFor(s, q, me.gridX, me.gridY); if (L.length < q.n || !dares(s, i, L[0], W)) return null;

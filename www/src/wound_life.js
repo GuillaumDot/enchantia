@@ -53,6 +53,7 @@ export function feedWounds(s, ev) {
       case 'hit': if (e.dmg > 0 && woundHit(s, e.a, e.d, e.part | 0, e.dmg, e.crit, e.env)) k++; break;
       case 'scuffle': if (e.dmg > 0 && woundHit(s, e.a, e.d, biteZone(s, e.a, e.d), e.dmg, false)) k++; break;
       case 'pain': if (woundHit(s, -1, e.idx, 0, e.dmg, false, e.why || 'bleed')) k++; break;
+      case 'fray': if (e.k === 'hit' && e.dmg > 0 && woundHit(s, e.a, e.d, e.part | 0, e.dmg, false, 'fist')) k++; break; // un coup de poing : un bleu, pas une entaille (amity_fray.js)
       case 'gash': markZone(s, e.idx, 0, { cut: 3, blood: 2 }); k++; break;
       case 'sever': markZone(s, e.idx, e.limb + 2, { blood: 3 }); markZone(s, e.idx, 0, { blood: 2 }); k++; break; // le moignon : la manche et le torse trempés
       case 'fracture': markZone(s, e.idx, e.limb + 2, { bruise: 3 }); k++; break;

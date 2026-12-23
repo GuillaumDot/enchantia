@@ -40,7 +40,7 @@ export function moreNpcChoose(s, i, k) {
 // Bête sauvage que idx peut chasser d'un cri : ni la sienne ni celle d'un autre, ni un petit bétail.
 export function canShoo(s, i, d = 0) {
   const n = getNpc(s, i, N), e = s.ext[i] || {};
-  return d <= MORE.near && (n.beastVar & 3) !== 3 && !e.tamed && !e.follow && !e.boss && !(n.bitFlags & (FL.FLEE | FL.ASLEEP));
+  return d <= MORE.near && (n.beastVar & 3) !== 3 && !e.tamed && !e.follow && !e.boss && !e.lgd && !(n.bitFlags & (FL.FLEE | FL.ASLEEP));
 }
 // idx crie sur la bête i. Tout le voisinage l'entend. Elle détale si son humeur la retenait déjà (beast_mood) ou si elle a peur (mettle) ;
 // celle qui charge, qui a faim ou qui garde sa tanière ne cède pas. La meute qui la suit pense comme elle.

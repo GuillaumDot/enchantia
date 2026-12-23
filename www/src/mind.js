@@ -65,7 +65,7 @@ function advance(s, i, m, now) {
     if (r === 0) return;
     if (r < 0) return end(s, i, m, false);
     const kill = m.kill; m.si = r === 2 ? m.S.findIndex((x) => x.k === 'turn') : m.si + 1;
-    m.t = 0; m.c = null; m.a = null; m.tg = undefined; m.wait = 0; m.tx = undefined; m.wp = null; m.bd = undefined; m.kill = kill;
+    m.t = 0; m.hot = 0; m.c = null; m.a = null; m.tg = undefined; m.wait = 0; m.tx = undefined; m.wp = null; m.bd = undefined; m.kill = kill;
     if (m.si < 0) return end(s, i, m, false);
   }
 }
@@ -73,7 +73,7 @@ function advance(s, i, m, now) {
 function think(s, i, now) {
   const n = getNpc(s, i, N), e = s.ext[i]; if (!able(s, i, n, e) || n.bitFlags & FL.ASLEEP) return;
   const act = actOf(s, i, n, e); if (act === 'sleep' || act === 'wake') return;
-  const g = chooseGoal(s, i, act); if (!g) return;
+  const g = chooseGoal(s, i, act); if (!g || (chooseGoal.stay && chooseGoal.stay(s, i, act, g))) return; // un marchand qui sert reste à son étal (stall_life.js)
   if (g.mem) chooseGoal.mem(s, i)[g.mem] = s.day;
   s.mind[i] = { k: g.k, S: g.S, si: 0, born: now, life: Math.max(MIND.life, Math.round((g.min | 0) * 1.5)), j: g.j, tg: undefined }; // une longue route a droit à plus de temps
   s.mindSet.add(i); if (g.k === 'quest') claim(s, getNpc(s, g.j, G).entityId, i);
@@ -87,7 +87,7 @@ function tidy(s) {
   const mk = npcChoose.market, z = {};
   s.ext.forEach((e, j) => {
     if (!e) return;
-    if (e.shopDay < s.day) { const r = npcChoose.roleOf(s, j), st = mk && mk.STOCK[r]; if (st && e.inv && e.town !== undefined) { for (const k in r === 'merchant' ? e.inv : st) z[k] = 0; stockShop(s, j, z); for (const k in z) { if (!(e.inv[k] > 0)) delete e.inv[k]; delete z[k]; } } delete e.shopDay; } // le marchand revend aussi au bourg ce qu'il a racheté
+    if (e.shopDay < s.day) { const r = npcChoose.roleOf(s, j), st = mk && mk.STOCK[r]; if (st && e.inv && e.town !== undefined) { for (const k in r === 'merchant' ? e.inv : st) z[k] = 0; stockShop(s, j, z); for (const k in z) { if (!(e.inv[k] > 0)) delete e.inv[k]; delete z[k]; } if (npcChoose.no) npcChoose.no.clear(s, j, st); } delete e.shopDay; } // le marchand revend aussi au bourg ce qu'il a racheté ; le trop-plein sans filière part avec les colporteurs (refuse_life.js)
     if (e.qNo < s.day) delete e.qNo; if (e.questDay < s.day) delete e.questDay;
     if (e.inv && !e.follow && j !== s.playerIdx) for (const h of HERBS) if (e.inv[h] > 0) { e.inv.herb = (e.inv.herb | 0) + e.inv[h]; delete e.inv[h]; } // pour un habitant, une simple herbe (l'herbier reste au héros)
   });
@@ -108,6 +108,7 @@ export function stepMind(s, clk) {
 
 // Branché sur la routine (bulle du héros) : où marcher pour son but, ou null (l'emploi du temps reprend la main).
 export function driveNpc(s, i, n, r, act) {
+  const x = driveNpc.more ? driveNpc.more(s, i, n, r, act) : null; if (x) return x; // le jeu des enfants, le voleur qui file, celui qui le poursuit (sneak_life.js)
   const m = s.mind && s.mind[i]; if (!m) return null;
   const e = s.ext[i] || {}, h = e.home || [r.hx, r.hy];
   if ((act === 'drink' || (act === 'serve' && r.cer)) && !URGENT[m.k]) return null; // l'office, l'audience (hall_life.js), son soir à la taverne (habits.js) : ce qui n'est pas pressé attendra demain
@@ -119,12 +120,14 @@ export function driveNpc(s, i, n, r, act) {
   return { act: 'work', tx: m.wp[0], ty: m.wp[1], fx: m.c ? m.c[0] : undefined, fy: m.c ? m.c[1] : undefined };
 }
 
+driveNpc.more = null; // (s, i, n, r, act) -> { act, tx, ty, fx, fy } ou null
+
 // L'étape en cours sur place : with (l'habitant à qui il a affaire, -1 sinon) et verb (ce qu'il fait), pour que son corps joue un client,
 // un bûcheron, un fidèle, et non son métier (gesture.richClip, duo_near.js).
-const FACES = /^(buy|sell|order|heal|learn|alms|nurse|beg|shop|turn|ask)$/;
+const FACES = /^(buy|sell|order|heal|learn|alms|nurse|beg|shop|turn|ask|stall|swap|repay|parley|report)$/, TO = /^(ask|swap|repay)$/;
 driveNpc.at = (s, m, n) => {
   const st = m.S && m.S[m.si]; if (!st) return null;
-  const j = !FACES.test(st.k) ? -1 : st.k === 'turn' ? (m.q ? m.q.idx : -1) : st.k === 'ask' ? st.to : m.tg ?? -1, o = j >= 0 ? getNpc(s, j, G) : null, c = o ? [o.gridX, o.gridY] : m.c;
+  const j = !FACES.test(st.k) ? -1 : st.k === 'turn' ? (m.q ? m.q.idx : -1) : TO.test(st.k) ? st.to : m.tg ?? -1, o = j >= 0 ? getNpc(s, j, G) : null, c = o ? [o.gridX, o.gridY] : m.c;
   return { act: 'work', tx: n.gridX, ty: n.gridY, fx: c ? c[0] : undefined, fy: c ? c[1] : undefined, with: j, verb: st.o || st.k };
 };
 
@@ -137,5 +140,7 @@ export function mindLine(s, i) {
   return LINE[m.k] || (mindLine.more ? mindLine.more(s, i, m) : '');
 }
 mindLine.more = null; // expédition, vendetta, apprentissage (life_tick)
+// Seule façon de poser une phrase par-dessus les autres : une fois par chaîne, même au deuxième monde de la page (jamais de boucle) ; f appelle f.prev.
+mindLine.chain = (f) => { let q = mindLine.more; while (q && q !== f) q = q.prev; if (!q) { f.prev = mindLine.more; mindLine.more = f; } };
 // Plan en cours de i (lecture pour les tests et l'interface), ou null.
 export const mindOf = (s, i) => (s.mind && s.mind[i]) || null;

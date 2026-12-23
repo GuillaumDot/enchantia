@@ -6,13 +6,10 @@ import { updateFieldGuide } from './explore.js';
 import { stepSquad } from './squad.js';
 import { tameInfo, feedWild, feedPet, petBeast, doTrick, foodFr } from './taming.js';
 import { RATION, barnOf, deliverHay } from './fodder.js';
-import { steedMenu, steedUse } from './steed.js'; import { aimAt, PRIO } from './act_rank.js'; import { isThreat } from './threat.js'; import { canShoo, shooBeast } from './interact_more.js';
+import { faunaOf, faunaName } from './fauna.js'; import { steedMenu, steedUse } from './steed.js'; import { aimAt, PRIO } from './act_rank.js'; import { isThreat } from './threat.js'; import { canShoo, shooBeast } from './interact_more.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
-const KIND = ['wolf', 'boar', 'bear', 'stag'], FR = ['Loup', 'Sanglier', 'Ours', 'Cerf'];
 const PET = ['Croc', 'Brume', 'Cendre', 'Givre', 'Suie', 'Orage'];
-const LORE = ['chasse en meute, attaque à vue. Nourri de viande, il peut s\'attacher à toi.', 'charge tête baissée. Il raffole de champignons et de baies ; la viande le détourne un temps.',
-  'puissant et solitaire. Le miel et le poisson l\'adoucissent, mais il faut du métier pour le lier.', 'fuit à l\'approche. Accroupis-toi pour l\'approcher ; des baies offertes l\'apprivoisent.'];
 const SHOO = [{ k: 'shoo', label: 'La chasser d\'un cri' }];
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -21,6 +18,12 @@ const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, 
 export function isCalm(s, i) { const e = s.ext[i]; return !!e && !!(e.follow || e.tamed || e.calm > s.tick || (isCalm.band && isCalm.band(s, i))); } // isCalm.band : un frère de la bande du héros (band_talk.js)
 
 export const petName = (n) => PET[(n.entityId | 0) % PET.length];
+
+// À observer : le cerf, et toute espèce à fiche qui fuit ou reste sur ses gardes, tant qu'elle manque au bestiaire. Celle qui menace, on ne la contemple pas.
+function toWatch(s, i, n, e) {
+  if (e.boss || e.tamed || (e.kind ? !faunaOf.shy(e) : (n.beastVar & 3) !== 3)) return false;
+  return !updateFieldGuide.has(s, e.kind ? 'fauna' : 'beast', e.kind || 'stag') && !isThreat(n, s, i);
+}
 
 // Action animale la plus pertinente (≤ 3 cases pour nourrir, ≤ 4 pour un cerf, ≤ 1 pour un compagnon). Goûts et stades : taming.js.
 // Bête sauvage qu'on peut amadouer : menu Attaquer, puis Amadouer / Apprivoiser (au-delà du contact, Attaquer y court : interact_fx).
@@ -31,7 +34,7 @@ export function findBeastAction(s, p) {
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N), f = n.bitFlags;
     if (!(f & FL.BEAST) || !(f & FL.ALIVE) || f & FL.CARCASS) continue;
-    const d = cheb(n, p), v = n.beastVar & 3, e = s.ext[i] || {}, x = d <= 4 ? tameInfo(s, i) : null;
+    const d = cheb(n, p), e = s.ext[i] || {}, x = d <= 4 ? tameInfo(s, i) : null;
     let it = e.kind === 'horse' ? steedMenu(s, i, d) : null; // cheval à prendre par la bride, à monter, à vendre (steed.js)
     if (it) {} else if (e.tamed && d <= 1) {
       const menu = [{ k: 'pet', label: 'Caresser' }];
@@ -45,7 +48,9 @@ export function findBeastAction(s, p) {
       it = { sub: 'attack', label: 'Attaquer …', menu: [{ k: 'attack', label: 'Attaquer' }].concat(tame, canShoo(s, i, d) ? SHOO : []) }; // bête sauvage : Attaquer d'abord, Amadouer ensuite (Guigui, 2026-12-17), la chasser d'un cri
     } else if (hay && d <= 1 && RATION[e.kind] && !e.tamed) { // bête domestique : un peu de foin, ou toute la botte à la grange de son bourg
       const b = barnOf(s, e); it = { sub: 'feed', label: 'Donner du foin', menu: [{ k: 'hay', label: 'Donner du foin' }].concat(b >= 0 ? [{ k: 'barn', label: 'Déposer le foin à la grange' }] : []) };
-    } else if (v === 3 && !e.kind && d <= 4 && !(s.guide.beast & 8)) it = { sub: 'observe', label: 'Observer le cerf', menu: [{ k: 'observe', label: 'Observer' }] };
+    } else if (d <= 4 && toWatch(s, i, getNpc(s, i, N), e)) { // à trois pas, observer n'ôte ni l'attaque ni le cri (le gibier qui fuit n'a que l'observation, comme le cerf)
+      it = { sub: 'observe', label: 'Observer ' + (e.kind ? faunaName.le(e.kind) : 'le cerf'), menu: [{ k: 'observe', label: 'Observer' }].concat(d <= 3 && canShoo(s, i, d) ? [{ k: 'attack', label: 'Attaquer' }, ...SHOO] : []) };
+    }
     else if (d <= 3 && canShoo(s, i, d)) { // rien à lui offrir : l'attaquer ou la chasser ; elle passe avant le reste si elle menace, après tout si elle ne fait que passer
       it = { sub: 'attack', label: 'Attaquer …', menu: [{ k: 'attack', label: 'Attaquer' }].concat(SHOO) }; if (!isThreat(getNpc(s, i, N), s, i)) it.tier = PRIO.world;
     }
@@ -56,13 +61,16 @@ export function findBeastAction(s, p) {
 
 const heart = (s, i, r) => (useBeast.heart && r && r.ok ? useBeast.heart(s, i, r) : r); // ce qu'on lit sur la bête : peur, affection, fierté (beast_heart.js)
 export function useBeast(s, idx, it, opt) {
-  const i = it.idx, n = getNpc(s, i, N), v = n.beastVar & 3, e = ext(s, i), o = opt || it.menu[0].k;
+  const i = it.idx, n = getNpc(s, i, N), e = ext(s, i), o = opt || it.menu[0].k;
   if (!(n.bitFlags & FL.ALIVE)) return { ok: false, text: 'Trop tard.' };
   const mo = useBeast.more && useBeast.more(s, idx, i, o); if (mo) return mo;
   if (o === 'shoo') return shooBeast(s, idx, i);
   if (it.sub === 'steed') return steedUse(s, i, o);
-  if ((o === 'observe' || o === 'lure' || o === 'tame') && !e.kind && !e.boss) updateFieldGuide(s, 'beast', KIND[v]);
-  if (o === 'observe') return heart(s, i, { ok: true, text: `${FR[v]} : ${LORE[v]} (Bestiaire)` });
+  if (o === 'observe') { // le savoir du chasseur, le même qu'au Livre
+    const g = updateFieldGuide.of(s, i); if (!g) return { ok: false, text: 'Rien à en apprendre.' };
+    updateFieldGuide(s, g[0], g[1]); return heart(s, i, { ok: true, text: `${updateFieldGuide.fr(g[0], g[1])} : ${updateFieldGuide.lore(g[0], g[1])} (Bestiaire)` });
+  }
+  if (o === 'lure' || o === 'tame') updateFieldGuide.see(s, i);
   if (o === 'lure' || o === 'tame') return heart(s, i, Object.assign(feedWild(s, idx, i), { clip: 'loot_chest' })); // goûts, métier requis, stades : taming.js
   if (o === 'feed') return heart(s, i, Object.assign(feedPet(s, idx, i), { clip: 'loot_chest' }));
   if (o === 'hay' || o === 'barn') { const me = ext(s, idx); if (!(me.inv.hay > 0)) return { ok: false, text: 'Plus de foin.' };
@@ -86,5 +94,4 @@ export function stepCompanions(s) {
   }
   return stepSquad(s);
 }
-stepCompanions.LORE = LORE;
 findBeastAction.more = null; useBeast.more = null; // pet_menu.installPetMenu

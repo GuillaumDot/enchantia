@@ -35,7 +35,7 @@ export function stallFor(s, i, key, town, role = '', rad = 40, cu = 0) {
     if (j === i) continue;
     const e = s.ext[j], n = getNpc(s, j, A); if (!e || !(n.bitFlags & FL.ALIVE) || e.follow || (n.copper | 0) < cu) continue;
     if (town >= 0 ? e.town !== town : Math.max(Math.abs(n.gridX - me.gridX), Math.abs(n.gridY - me.gridY)) > rad) continue;
-    L.push([Math.hypot(n.gridX - me.gridX, n.gridY - me.gridY), j]);
+    L.push([Math.hypot(n.gridX - me.gridX, n.gridY - me.gridY) + (r === 'merchant' && stallFor.away ? stallFor.away(s, j) : 0), j]); // celui qui est à son étal d'abord
   }
   L.sort((a, b) => a[0] - b[0]);
   for (const [, j] of L) { if (!key || role) return j; mk.shop(s, j); if ((s.ext[j].inv[key] | 0) > 0) return j; } // l'étal se garnit d'abord (une fois par jour, dans le stock du bourg), du plus proche au plus loin
@@ -55,14 +55,15 @@ export function npcBuy(s, buyer, seller, key, n = 1) {
 
 // seller vend n × key à l'étal de buyer (prix de rachat du héros : 60 % du prix du lieu, selon la bourse de l'étal). -> { ok, n, got }
 export function npcSell(s, seller, buyer, key, n = 1) {
-  const si = inv(s, seller), bi = inv(s, buyer), mk = npcChoose.market; let k = 0, got = 0;
+  const si = inv(s, seller), bi = inv(s, buyer), mk = npcChoose.market; let k = 0, got = 0, why = '';
   for (; k < n && (si[key] | 0) > 0; k++) {
+    why = npcSell.full ? npcSell.full(s, buyer, key) || '' : ''; if (why) break; // il en a déjà trop, ou n'en a pas l'usage (refuse.js)
     const c = mk && mk.sellPrice ? mk.sellPrice(s, buyer, key) : Math.max(1, Math.floor(marketValue(s, buyer, key, value(key)) * TRADE.cut));
     if ((getNpc(s, buyer, N).copper | 0) < c) break;
     si[key]--; bi[key] = (bi[key] | 0) + 1; pay(s, buyer, seller, c); got += c;
   }
   if (!si[key]) delete si[key]; sold(s, buyer, seller, got, key, k);
-  return { ok: k > 0, n: k, got };
+  return { ok: k > 0, n: k, got, why: k ? '' : why };
 }
 
 const needOf = (key) => { const w = WEAPON_MATRIX[key]; return TOOL_IN[key] || (w ? { ['ingot_' + w.mat]: Math.max(1, Math.ceil(w.grams / 1000)) } : null); };

@@ -18,7 +18,7 @@ import { saidFx } from './said_fx.js';
 import { GAZE, gazeStep, torsoOf, aversion } from './body_lang.js';
 import { holdLook, lookOf, sceneLook, circleLook, chatLook, faceOf, pitchStep } from './body_focus.js'; // regard tenu sur l'ouvrage, l'autre, la chose
 import { talkHold } from './hands_free.js'; import { USE_CLIP } from './room_walk.js'; import { heardAt } from './npc_sense.js';
-import { standAt } from './work_fit.js'; import { activeWork } from './work_act.js'; // sa place devant sa chose ; un vrai ouvrage
+import { tending } from './stall_keep.js'; import { standAt } from './work_fit.js'; import { activeWork } from './work_act.js'; // sa place devant sa chose ; un vrai ouvrage
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M, FIT = { job: false, th: null, near: false, beast: false, dt: 0 }; // FIT : sa place et qui est à portée (gesture.richClip) ; dt : la durée de l'image
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
@@ -166,7 +166,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s ; 1,4 s quand on voit la porte ouverte) puis disparaît (render3d)
     u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = (ins && (!u.out || u.inT > (ctx.doorFx && ctx.doorFx.size ? 1.4 : 0.7)) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u, i))) || !heroSees(s, i); // sauf dans la maison ouverte (gfx_interior) ; caché et pas repéré : le héros ne le voit pas (stealth.js)
     if (!ins) { u.out = true; if (u.offU) ctx.roomShow.free(u); } // ressorti : il quitte le siège, le lit ou l'âtre
-    if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2; L.hum.push(u); } else { u.bgH = false; u.shT = undefined; } // budget d'humains dessinés
+    if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2 < 900 && !s.combat && tending.busy(s, i) ? d2 * 0.25 : d2; L.hum.push(u); } else { u.bgH = false; u.shT = undefined; } // budget d'humains dessinés ; un étal garni montre d'abord son vendeur et son client
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;

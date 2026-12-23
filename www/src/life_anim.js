@@ -6,6 +6,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { reactOf } from './npc_react.js';
 import { beastTemper } from './beast_mood.js';
+import { tameKind } from './fauna.js';
 import { limpOf } from './wounds.js'; import { limpLeg } from './mob_pose.js';
 import { watchUp } from './beast_phase.js'; // la proie qui relève la tête : le même instant que la simulation (eco_hunt)
 import { workOf } from './gest_trade.js'; import { activeWork } from './work_act.js'; // l'ouvrage en cours, du héros ou d'un habitant : le geste suit l'étape
@@ -42,14 +43,15 @@ export function lifeMood(s, i, n, e, a) {
     else if (hurt) o.mood = 'hurt';
     else if (lifeMood.heart && (o.mood = lifeMood.heart(s, i, n, e))) {} // peur, affection, fierté (beast_heart.js, branché par impress_links.js)
     else if ((e.tamed || e.follow) && dp <= 2) o.mood = 'happy';
-    else if (!(n.stage | 0) && !e.kind && (Math.floor(s.minute / 7) + i) % 3 === 0) o.mood = 'play'; // les petits chahutent par moments
-    else if (v !== 3 && !e.kind && !e.tamed && dp <= 5 && beastTemper(s, i, n) === 1) o.mood = 'growl';
-    else if (v === 3 && !e.kind && dp <= 8 && !((p.posture | 0) % 3)) o.mood = 'alert'; // le cerf a repéré le joueur debout
+    else if (!(n.stage | 0) && !tameKind(e) && (Math.floor(s.minute / 7) + i) % 3 === 0) o.mood = 'play'; // les petits chahutent par moments
+    else if (v !== 3 && !tameKind(e) && !e.tamed && dp <= 5 && beastTemper(s, i, n) === 1) o.mood = 'growl';
+    else if (v === 3 && !tameKind(e) && dp <= 8 && !((p.posture | 0) % 3)) o.mood = 'alert'; // le cerf a repéré le joueur debout
     if (!o.src && p && (o.mood === 'alert' || o.mood === 'growl')) { o.src = true; o.sx = p.gridX; o.sy = p.gridY; } // ce qui l'inquiète : le joueur
     return o;
   }
   const r = reactOf(s, i), arrived = a && a.arrived;
   if (r && r.act === 'engage') { o.mood = 'engage'; o.pace = 0.5; o.clip = 'guard'; }
+  else if (r && r.act === 'hide') { o.mood = 'fear'; o.pace = 0.5; } // il court se cacher, puis ne bouge plus (sa posture : stance.js)
   else if ((r && r.act === 'shelter') || f & FL.FLEE) { o.mood = 'fear'; o.pace = 0.6; if (arrived) o.clip = 'flee_cower'; }
   else if (r && r.act === 'mourn') { o.mood = 'mourn'; o.pace = 0.9; if (arrived) o.clip = 'crouch'; }
   else if (r && r.act === 'tend') { o.mood = 'worry'; o.pace = 0.6; if (arrived) o.clip = r.v === undefined ? 'sit_ground' : 'kneel'; } // soigner un blessé, ou attendre qu'on ait fini (blood_seen.js)

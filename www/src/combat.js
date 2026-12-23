@@ -2,7 +2,7 @@
 import { MATH_CAPS, CLASSES } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, PERKS, SYNERGIES, BEAST_TRAITS } from './data_gear.js';
 import { getNpc, setNpc } from './state.js'; import { ghostHit } from './ghosts.js'; import { masteryMods, duelMods } from './mastery.js'; import { jobFx } from './knack_jobs.js';
-import { getCell, setCell } from './grid.js'; import { armOf, wound, fall, severLimb, splint, bodyTurn } from './combat_body.js'; import { leave, arrive, face, parry, turnStart } from './combat_react.js'; import { stain, coverHit } from './combat_chem.js'; import { evacuateChildrenToSafety } from './family.js'; import { guardHit } from './combat_guard.js'; import { foes, muster, noteAttack, stillFighting } from './relations.js'; import { isEnvAct, envPreview, envExec, envMods, reach, moveCost, turnEnv } from './combat_env.js'; import { preCombat, seize, turnSurprise } from './initiative.js';
+import { getCell, setCell } from './grid.js'; import { armOf, wound, fall, severLimb, splint, bodyTurn } from './combat_body.js'; import { leave, arrive, face, parry, turnStart } from './combat_react.js'; import { stain, coverHit } from './combat_chem.js'; import { evacuateChildrenToSafety } from './family.js'; import { guardHit } from './combat_guard.js'; import { foes, muster, noteAttack, stillFighting } from './relations.js'; import { afterFight } from './surrender.js'; import { isEnvAct, envPreview, envExec, envMods, reach, moveCost, turnEnv } from './combat_env.js'; import { preCombat, seize, turnSurprise } from './initiative.js';
 
 import { blowMods, afterBlow } from './combat_blow.js'; import { koSkip } from './afflict.js'; // genre du coup, poids, assommer, enduits
 import { withLimb, comboMods, comboAfter } from './combo.js'; // enchaînements ; pied, genou, coude, pommeau, bouclier
@@ -181,7 +181,7 @@ export function endTurn(s) {
   cb.bank[sl] = Math.min(bank, cb.ap[sl]); cb.undo = null;
   if (!sideAlive(s, cb) || cb.round > 200) {
     for (let i = 0; i < cb.n; i++) { const idx = cb.slots[i]; setNpc(s, idx, { bitFlags: flags(s, idx) & ~FL.COMBAT }); }
-    cb.over = true; s.combat = null; s.events.push({ t: 'combat_end', rounds: cb.round, tick: s.tick }); bodyTurn(s, cb, true); // les tombés du camp vainqueur se relèvent
+    cb.over = true; s.combat = null; s.events.push({ t: 'combat_end', rounds: cb.round, tick: s.tick }); bodyTurn(s, cb, true); afterFight(s, cb); // les tombés du camp vainqueur se relèvent ; qui n'épargne pas se lance à la poursuite
     return cb;
   }
   let guard = 0;
@@ -198,7 +198,7 @@ export function runAiTurn(s, idx) {
     const o = cb.slots[i];
     if (o === idx || !(flags(s, o) & FL.ALIVE)) continue;
     const n = getNpc(s, o, B);
-    if (!foes(s, idx, o)) continue;
+    if (!foes(s, idx, o) || stillFighting.spared(cb, idx, o)) continue;
     const d = Math.max(Math.abs(n.gridX - me.gridX), Math.abs(n.gridY - me.gridY)) - (s.memory.get(o) > s.tick ? 2 : 0);
     if (d < bd) { bd = d; best = o; }
   }

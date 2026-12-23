@@ -10,7 +10,7 @@ import { getNpc, setNpc } from './state.js';
 import { getCell } from './grid.js';
 import { transientOf } from './climate.js';
 import { barnOf } from './fodder.js';
-import { tameKind } from './fauna.js';
+import { tameKind, FAUNA, FAUNA_KINDS } from './fauna.js';
 import { grass, forage, wildness } from './habitat.js';
 
 const FL = MATH_CAPS.FLAGS;
@@ -19,9 +19,10 @@ const FL = MATH_CAPS.FLAGS;
 // thirsty : elle part boire ; parched : assoiffée, le groupe cherche un pays mieux arrosé ; hours : l'aube et le crépuscule, où l'on boit.
 export const WATER = Object.freeze({ reach: 30, far: 46, gain: 7, hunt: 6, doze: 2, rain: 4, snow: 4, thirsty: 100, parched: 180, look: 3,
   hours: Object.freeze([5, 6, 7, 8, 17, 18, 19, 20, 21]) });
-const FAR = { wolf: 1, bear: 1, lynx: 1 }, SP = ['wolf', 'boar', 'bear', 'stag'], FOOD = { boar: 1, bear: 1 }, HUNT = { wolf: 1, lynx: 1, fox: 1 };
-const COVER = { wolf: 0.5, bear: 0.5, boar: 0.4, lynx: 0.5, fox: 0.3, roe: 0.4 }; // les bêtes des bois aiment le couvert ; cerf et chamois, le pays ouvert
-export const DRINKS = Object.freeze({ wolf: 1, boar: 1, bear: 1, stag: 1, fox: 1, lynx: 1, chamois: 1, roe: 1 }); // espèces qui boivent d'elles-mêmes
+const FAR = { wolf: 1, bear: 1 }, SP = ['wolf', 'boar', 'bear', 'stag'], FOOD = { boar: 1, bear: 1 }, HUNT = { wolf: 1 };
+const COVER = { wolf: 0.5, bear: 0.5, boar: 0.4 }, DR = { wolf: 1, boar: 1, bear: 1, stag: 1 }; // les bêtes des bois aiment le couvert ; cerf et chamois, le pays ouvert
+for (const k of FAUNA_KINDS) { const F0 = FAUNA[k], L = F0.land || {}; if (L.far) FAR[k] = 1; if (L.cover) COVER[k] = L.cover; if (F0.pred) HUNT[k] = 1; else if (F0.wood) FOOD[k] = 1; if (!F0.dry) DR[k] = 1; } // la faune : sa fiche (fauna.js)
+export const DRINKS = Object.freeze(DR); // espèces qui boivent d'elles-mêmes
 export const spOf = (n, e) => (e && e.kind) || SP[n.beastVar & 3];
 export const reachOf = (sp) => (FAR[sp] ? WATER.far : WATER.reach);
 const isWater = (s, x, y) => (getCell(s.grid, x, y) & 15) === 4;
@@ -30,7 +31,7 @@ const isWater = (s, x, y) => (getCell(s.grid, x, y) & 15) === 4;
 export function drinker(s, n, e) {
   if (!(n.bitFlags & FL.BEAST) || n.bitFlags & FL.PLAYER) return false;
   if (!e) return true;
-  return !(e.boss || e.tamed || e.follow || e.mst !== undefined || e.farm !== undefined || e.kind === 'ghoul' || tameKind(e)) && barnOf(s, e) < 0;
+  return !(e.boss || e.tamed || e.follow || e.mst !== undefined || e.farm !== undefined || (e.kind && !DRINKS[e.kind]) || tameKind(e)) && barnOf(s, e) < 0;
 }
 
 function ring(s, x, y, r) { // première case d'eau en couronnes de 1 à r cases autour de (x, y)

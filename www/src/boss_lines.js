@@ -4,6 +4,7 @@
 // renvoi, de paie, et la conversation de la route. Les mêmes phrases servent au héros et aux habitants entre eux.
 
 // Tours de main : [nom, ce que dit le patron, points de geste, savoir (lore.LKEY) ou ''] — appris au 1er, 3e et 6e jour d'ouvrage.
+import { TX } from './textile_jobs.js';
 export const TECH = Object.freeze({
   smith: [['Le fer qui parle', 'Regarde la couleur, pas le sablier : rouge cerise pour battre, jaune paille pour souder. Le fer te dit quand.', 30, ''],
     ['Laisser tomber le marteau', 'Ne pousse pas le marteau, laisse-le tomber. C\'est son poids qui forge ; toi, tu le guides.', 40, ''],
@@ -37,7 +38,8 @@ export const TECH = Object.freeze({
   foreman: [['Pousser du dos', 'La berline se pousse du dos et des jambes, pas des bras. Les bras, tu en auras besoin demain.', 30, ''],
     ['La berline qui penche', 'Si la berline penche, tu lâches. Elle tombera seule ; toi, tu restes entier.', 40, ''], ['Le grisou qui siffle', 'Le grisou ne sent rien. Mais la lampe baisse et la roche siffle : tu remontes, et tu cries.', 50, 'ore']],
   mayor: [['Garde haute', 'Garde haute, toujours. Celui qui frappe pour faire peur lâche pied si tu tiens trois coups.', 30, 'bandit'],
-    ['La ronde qui change', 'On ne fait jamais la ronde deux fois à la même heure. Le voleur, lui, compte.', 40, ''], ['Lire un visage', 'Regarde les mains et les yeux, pas les habits. Les habits, ça s\'achète.', 50, '']]
+    ['La ronde qui change', 'On ne fait jamais la ronde deux fois à la même heure. Le voleur, lui, compte.', 40, ''], ['Lire un visage', 'Regarde les mains et les yeux, pas les habits. Les habits, ça s\'achète.', 50, '']],
+  ...TX.tech
 });
 
 // Tâches du jour : [genre, clé (objet, ou lieux possibles), nombre, ce que dit le patron]. Rapportées avant la fin de la journée.
@@ -58,7 +60,8 @@ export const MIS = Object.freeze({
   herbalist: [['fetch', 'herb', 3, 'Trois herbes, cueillies au matin.'], ['fetch', 'mushroom', 2, 'Deux champignons des sous-bois. Je te dirai lesquels.']],
   mage: [['fetch', 'mushroom', 2, 'Deux champignons des sous-bois pour mes études.'], ['visit', ['autel', 'carrefour'], 1, 'Va voir les pierres gravées et décris-les moi.']],
   foreman: [['fetch', 'plank', 2, 'Deux planches pour les étais. Sans étais, personne ne descend.'], ['fetch', 'ore_', 2, 'Deux morceaux de minerai pour finir la berline du jour.']],
-  mayor: [['visit', ['carrefour', 'relais', 'autel'], 1, 'Fais la ronde jusqu\'au carrefour et reviens me dire ce que tu as vu sur la route.']]
+  mayor: [['visit', ['carrefour', 'relais', 'autel'], 1, 'Fais la ronde jusqu\'au carrefour et reviens me dire ce que tu as vu sur la route.']],
+  ...TX.mis
 });
 
 // Embauche : ce que dit le patron qui prend (par métier), ou pourquoi il refuse.
@@ -66,16 +69,16 @@ export const YES = Object.freeze({ smith: 'Un bras de plus à la forge, ça ne s
   fisher: 'Les filets se raccommodent pas tout seuls. Viens.', logger: 'Tu as des bras ? Alors tu as de l\'ouvrage.', miner: 'Si tu n\'as pas peur du noir, je te prends.', mason: 'J\'ai un mur à monter. Viens.',
   hunter: 'Je te prends, mais tu marches derrière moi et tu te tais.', groom: 'Les bêtes ont besoin de soins tous les jours. Je te prends.', merchant: 'Un commis honnête, c\'est rare. On verra si tu l\'es.',
   innkeeper: 'La salle est pleine tous les soirs. Je te prends.', priest: 'Les malades ne manquent pas. Je te prends.', herbalist: 'J\'ai besoin de mains qui ne tremblent pas.', mage: 'Tu porteras mes livres et tu te tairas.',
-  foreman: 'Il me manque un herscheur. Tu pousseras la berline.', mayor: 'Il me faut un milicien de plus. Tu feras la ronde dans le bourg.' });
+  foreman: 'Il me manque un herscheur. Tu pousseras la berline.', mayor: 'Il me faut un milicien de plus. Tu feras la ronde dans le bourg.', ...TX.yes });
 export const NO = Object.freeze({ full: 'J\'ai déjà tout le monde qu\'il me faut.', poor: 'Le bourg ne paie plus personne en ce moment. Je ne pourrais pas te payer.', winter: 'Rien à faire tant que l\'eau est prise par la glace.',
   ban: 'Je t\'ai mis à la porte. Je ne vais pas te reprendre si vite.', wary: 'Je ne te connais pas assez, et ce que je vois ne me plaît pas.', same: 'Tu travailles déjà pour moi, non ?', none: 'Je n\'ai pas d\'ouvrage à donner.' });
 export const IDLE = Object.freeze({ smith: 'La forge n\'a plus de minerai : je n\'ai même pas de quoi m\'occuper moi-même.', miller: 'Plus de grain à moudre. Repasse après la moisson.', merchant: 'Les étals sont vides, je n\'ai rien à vendre.',
-  innkeeper: 'Plus rien à servir. Personne ne vient.', mason: 'Rien à bâtir, rien à réparer en ce moment.', foreman: 'La mine ne tourne plus. On attend.' });
+  innkeeper: 'Plus rien à servir. Personne ne vient.', mason: 'Rien à bâtir, rien à réparer en ce moment.', foreman: 'La mine ne tourne plus. On attend.', ...TX.idle });
 export const busyLine = (who) => `Tu sers déjà chez ${who}. Un seul patron à la fois.`;
 export const terms = (h, w) => `De ${h(w.a)} à ${h(w.z)}, repas de ${h(w.l0)} à ${h(w.l1)}. ${w.pay} cuivre${w.pay > 1 ? 's' : ''} le soir, selon l'ouvrage. ${w.tol} avertissements, et c'est la porte.`;
 // Où se fait l'ouvrage de chaque poste (journal du héros).
 export const WHERE = Object.freeze({ smith: 'à la forge', miller: 'au moulin', farmer: 'aux champs', fisher: 'à la pêche', logger: 'au bois', miner: 'à la mine', mason: 'au chantier',
-  hunter: 'à la chasse', groom: 'à l\'écurie', merchant: 'à l\'étal', innkeeper: 'à l\'auberge', priest: 'au temple', herbalist: 'à l\'officine', mage: 'à l\'étude', foreman: 'à la berline', mayor: 'à la milice' });
+  hunter: 'à la chasse', groom: 'à l\'écurie', merchant: 'à l\'étal', innkeeper: 'à l\'auberge', priest: 'au temple', herbalist: 'à l\'officine', mage: 'à l\'étude', foreman: 'à la berline', mayor: 'à la milice', ...TX.where });
 
 // Reproches (why), dernier avertissement, renvoi, paie, accueil du matin.
 export const STRIKE = Object.freeze({ late: 'Tu arrives à cette heure-ci ? Je ne te paie pas à traîner au lit.', left: 'Tu es parti avant la fin. Ici, on finit la journée.',

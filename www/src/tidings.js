@@ -71,8 +71,10 @@ export function reachedHere(s, u, x, y) { if (!s.w || !s.w.nv) return null; cons
 export function heroHears(s, id, how = 'walker', place = -1) {
   const T = tidOf(s), t = tidById(s, id); if (!t || T.h.some((h) => h[0] === id)) return false;
   T.h.unshift([id, s.day, H[how] ?? 1, place]); if (T.h.length > TID.hero) T.h.length = TID.hero;
+  if (heroHears.more) heroHears.more(s, t, place);
   return true;
 }
+heroHears.more = null; // f(s, nouvelle, lieu) : ce que le héros en tire (lgd_talk : la traque s'ouvre)
 // Ce que sait le héros : [{ t, d (jour), how, at (lieu où il l'a apprise) }], du plus récent au plus ancien.
 export function heroNews(s) { const out = []; for (const [id, d, how, at] of tidOf(s).h) { const t = tidById(s, id); if (t) out.push({ t, d, how: HOW[how], at }); } return out; }
 export const heroKnows = (s, id) => tidOf(s).h.some((h) => h[0] === id);

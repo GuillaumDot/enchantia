@@ -75,7 +75,7 @@ function usurp(s, R, P, ctx, mut) {
   const old = R.k, i = P[0], e = s.ext[i], l = manor(), T = SETTLEMENTS[CROWN.seat], plaza = [Math.round(T.x), Math.round(T.y) + 1];
   const oe = s.ext[old]; if (oe) { delete oe.job; delete oe.house; oe.deposed = s.day; oe.home = plaza; oe.work = plaza; if (s.rt) s.rt[old] = null; outfitNpc(s, old); } // le roi déchu : ext.deposed (ext.was = la vie d'avant d'un brigand, cause_acts.js)
   R.u.forEach((u) => { if (u.c === i) u.c = -1; });
-  delete e.unit; delete e.rank; delete e.plot; delete e.guet; e.job = 'king'; e.cls = 1; e.town = T.id; e.wf = plaza; e.hearth = plaza; manor.sit(e);
+  delete e.unit; delete e.rank; delete e.plot; delete e.guet; e.job = 'king'; e.cls = 1; if (e.town !== T.id) e.nat ??= e.town ?? -1; e.town = T.id; e.wf = plaza; e.hearth = plaza; manor.sit(e);
   if (s.rt) s.rt[i] = null; outfitNpc(s, i);
   const ral = ralliedTowns(s, R), pn = getNpc(s, i, N), half = pn.copper >> 1; setNpc(s, i, { copper: pn.copper - half }); R.c += half; // sa bourse et le don des bourgs ralliés
   for (const id in ral) { const t = townOf(s, +id); if (t) { const g = Math.max(0, Math.floor((t.c - CROWN.floor * t.pop) * RISING.gift)); t.c -= g; R.c += g; } }

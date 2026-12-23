@@ -92,6 +92,7 @@ export const EVENTS = { crises: CRISES, total: CRISES.length * LOCATIONS.length 
 
 export const MILESTONES = ['first_forge', 'domain_claimed', 'first_child', 'apex_slain', 'map_complete',
   'throne_seen', 'master_craft', 'dynasty_3'];
+MILESTONES.fr = { first_forge: 'Première forge', domain_claimed: 'Un domaine à soi', first_child: 'Premier enfant', apex_slain: 'Le grand prédateur abattu', map_complete: 'La carte entière', throne_seen: 'Le trône vu de ses yeux', master_craft: 'Un chef-d\'œuvre', dynasty_3: 'Trois générations' }; // Livre et annonce
 
 export const I18N = {
   fr: {

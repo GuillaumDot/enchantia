@@ -11,13 +11,14 @@ import { playAt } from './audio.js';
 import { LAND, landOf, dropAt } from './climb_land.js';
 import { climbLevel, breathNow } from './climb.js';
 import { loadOf } from './body.js';
+import { stepLocomotion } from './loco.js';
 
 const CM = MATH_CAPS.CELL_M, FL = MATH_CAPS.FLAGS, N = {}, D = new Map(), STAY = 6; // s : le corps garde sa place près de la paroi après la réception
 const HANG = { t: 0.4, arm: 0.6, min: 0.3, let: 18 }; // lâcher le bas d'une paroi : 0,4 s suspendu, le corps descend de la longueur des bras
 
 // Le corps m (être e.idx) lâche prise : événement climb_fall { h, dmg, why } du cœur. app.ctx pour la poussière.
 export function dropBody(app, s, m, e) {
-  const u = m.userData, mv = u.mv || (u.mv = {}), n = getNpc(s, e.idx, N), x = s.ext[e.idx], bone = (x && x.bone) | 0, inj = n.injuryFlags | 0;
+  const u = m.userData, mv = stepLocomotion.mv(m), n = getNpc(s, e.idx, N), x = s.ext[e.idx], bone = (x && x.bone) | 0, inj = n.injuryFlags | 0;
   const b = breathNow(s, e.idx), alive = !!(n.bitFlags & FL.ALIVE), y = Math.max(0, mv.lift || 0, u.lift || 0);
   const kind = alive ? landOf(e.h, { lvl: climbLevel(s, e.idx, n), load: loadOf(n).ratio, legs: !!((inj | bone) & 12), wind: b.max > 0 ? b.st / b.max : 1, bone: e.dmg > 0 && !!(bone & 15) }) : '';
   u.off = [m.position.x - n.gridX * CM, m.position.z - n.gridY * CM]; // au pied de la paroi, pas au centre de sa case

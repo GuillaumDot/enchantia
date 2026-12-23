@@ -17,7 +17,7 @@ function line(s, i, m) { return seekLine(s, i, m) || (line.prev ? line.prev(s, i
 export function installBoss(s) {
   if (!chooseGoal.more.includes(seekGoal)) chooseGoal.more.push(seekGoal);
   runStep.more.ask = askVerb; askVerb.R = runStep; roadChoose.why = mindLine;
-  if (mindLine.more !== line && line.prev === undefined) { line.prev = mindLine.more; mindLine.more = line; }
+  mindLine.chain(line);
   const D = stepNpcRoutines.drive;
   if (!D || !D.road) { const f = (s2, i, n, r, act) => roadHold(s2, i, n) || (D ? D(s2, i, n, r, act) : null); f.road = 1; stepNpcRoutines.drive = f; }
   const H = stepNpcRoutines.habit;

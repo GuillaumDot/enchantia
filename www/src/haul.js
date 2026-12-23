@@ -23,7 +23,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.
 const BUSY = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS | FL.ASLEEP | FL.BEAST;
 // own : cases entre un objet et le poste / la maison de qui y tient ; see : d'où on le remarque ; reach : jusqu'où on va le chercher ; jobs :
 // rangements à la fois ; pace : pas par case ; far : minutes avant qu'un bourg range sans témoin ; mess : seuil du tapage ; wait, ask, quit : patience.
-export const HAUL = Object.freeze({ own: 5, see: 7, reach: 22, jobs: 2, pace: 9, far: 180, mess: 3, wait: 60, ask: 900, quit: 900 });
+export const HAUL = Object.freeze({ own: 5, see: 7, reach: 22, jobs: 2, pace: 9, far: 180, mess: 3, wait: 60, ask: 900, quit: 900, late: 50 });
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0, DOORS = new Set();
 for (const t of SETTLEMENTS) for (const l of t.lots) DOORS.add(K(l.door[0], l.door[1]));
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -112,7 +112,7 @@ function worker(s, H, o, k, need) { // celui qui y tient s'il l'a remarqué ; po
 function helper(s, H, j, o, ef) { // le voisin libre le plus fort, s'il suffit à faire l'appoint
   let best = -1, bf = 0;
   for (let i = 0; i < s.npcCount; i++) {
-    if (i === s.playerIdx || i === j.who || !s.ext[i]) continue;
+    if (i === s.playerIdx || i === j.who || i === j.no || !s.ext[i]) continue;
     const n = getNpc(s, i, P); if (cheb(n.gridX, n.gridY, o.x, o.y) > HAUL.see + 5 || !free(s, H, i)) continue;
     const f = forceOf(s, i); if (f > bf) { bf = f; best = i; }
   }
@@ -144,7 +144,8 @@ function work(s, H, j) { // un pas du rangement : venir au contact, s'arc-bouter
   }
   if (cheb(n.gridX, n.gridY, o.x, o.y) > 1) { if (s.tick - j.t > HAUL.quit) drop(s, H, j); return; }
   const nx = j.path[j.pi], ny = j.path[j.pi + 1], list = [j.who];
-  if (j.help >= 0) { const m = getNpc(s, j.help, P); if (!fit(s, j.help)) { H.who.delete(j.help); poke(s, j.help); j.help = -2; } else if (cheb(m.gridX, m.gridY, o.x, o.y) <= 2) list.push(j.help); else if (s.tick - j.t < 300) return; }
+  const m = j.help >= 0 ? getNpc(s, j.help, P) : null, hd = m ? cheb(m.gridX, m.gridY, o.x, o.y) : 0, ok = m && fit(s, j.help); if (m && hd < (j.hd ?? 99)) { j.hd = hd; j.ht = s.tick; } // le voisin appelé : s'il n'approche plus (enfermé entre deux étals, retenu ailleurs), on en appelle un autre, une fois
+  if (m) { if (!ok || (hd > 2 && s.tick - j.ht > HAUL.late && j.no === undefined)) { H.who.delete(j.help); poke(s, j.help); j.no = j.help; j.help = ok ? -1 : -2; j.hd = 99; } else if (hd <= 2) list.push(j.help); else if (s.tick - j.t < 300) return; }
   const ef = effort(s, list, kgOf(s, o), gripOf(getCell(s.grid, o.x, o.y), getCell(s.grid, nx, ny), objInfo(o.k).roll));
   if (!ef.ok) { // trop lourd : un voisin, sinon il reste là et demande (crew.extra : il pousse avec le héros)
     if (j.help === -1 && (j.help = helper(s, H, j, o, ef)) >= 0) { j.t = s.tick; say(s, 'help', j.who, o, j.help); return; }

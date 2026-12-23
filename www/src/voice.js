@@ -54,7 +54,7 @@ export function voiceOf(s, i) {
   const st = storyOf(s, i), tm = traitsOf(s, i).temper.k, ori = st && st.before, L = HEY[tm] || HEY.stoic, a = hh(s, i, 1), role = npcRole(n, s.ext[i]); // le pays d'où il vient : son histoire (npc_story)
   const hey = [L[a % L.length], LAND[ori] && a % 3 === 0 ? LAND[ori] : L[(a + 1 + ((a >>> 4) % (L.length - 1))) % L.length]];
   const age = st ? st.age : 30, J = JOB_FR[role] || JOB_FR[st && st.fam], job = J ? J[personOf(s, i).sex ? 1 : 0] : '', t0 = TIC[hh(s, i, 2) % TIC.length];
-  const tic = t0.includes('{job}') ? (job && age >= 16 ? t0.replace('{job}', job) : ', parole.') : t0, js = JOB_SAY[role] ?? JOB_SAY[st && st.fam];
+  const tic = t0.includes('{job}') ? (job && age >= 16 ? t0.replace('de {job}', (/^[aeiouéèêh]/i.test(job) ? 'd\'' : 'de ') + job) : ', parole.') : t0, js = JOB_SAY[role] ?? JOB_SAY[st && st.fam];
   const saying = SAYINGS[js !== undefined && hh(s, i, 3) % 3 === 0 ? js : hh(s, i, 4) % SAYINGS.length];
   const v = { tm, role, age, hey, tic, oath: OATH[hh(s, i, 5) % OATH.length], saying, terse: TERSE.has(tm), chatty: CHATTY.has(tm),
     hello: (role !== 'farmer' && ROLE_HELLO[role] && hh(s, i, 6) % 3) ? ROLE_HELLO[role] : (HELLO[tm] || HELLO.stoic)[hh(s, i, 7) & 1], ck: hh(s, i, 8) };

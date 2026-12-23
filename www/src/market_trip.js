@@ -49,21 +49,21 @@ function bill(s, H) {
   }
   return out;
 }
-// Acheter `days` jours de vivres pour le foyer H au bourg town : -> { parts, paid } (rien si l'étal est vide ou que personne n'a de quoi).
+// Acheter `days` jours de vivres pour le foyer H au bourg town : -> { parts, paid, took: { bien: unités } } (rien si l'étal est vide ou que personne n'a de quoi).
 export function buyFood(s, H, town, days = MARKET.days) {
-  if (!townOf(s, town) || !townMeal(s, town)) return { parts: 0, paid: 0 };
+  if (!townOf(s, town) || !townMeal(s, town)) return { parts: 0, paid: 0, took: {} };
   const owe = new Map(); let parts = 0;
   for (const [p, c, q] of bill(s, H)) {
     const have = (getNpc(s, p, K).copper | 0) - (owe.get(p) || 0), d = Math.min(days, Math.floor(have / c)); if (d <= 0) continue;
     owe.set(p, (owe.get(p) || 0) + d * c); parts += d * q;
   }
-  let units = parts / MARKET.per, got = 0;
-  for (const k of FOOD) { while (units - got >= 1 && townTake(s, town, k, 1)) got++; } // des unités entières, le plus périssable d'abord
+  let units = parts / MARKET.per, got = 0; const took = {};
+  for (const k of FOOD) { while (units - got >= 1 && townTake(s, town, k, 1)) { got++; took[k] = (took[k] | 0) + 1; } } // des unités entières, le plus périssable d'abord
   if (units - got > 0) for (const k of FOOD) if (townTake(s, town, k, units - got)) { got = units; break; }
   if (got < units) { const f = got / Math.max(1e-6, units); parts = Math.floor(parts * f); for (const [p, c] of owe) owe.set(p, Math.floor(c * f)); units = got; }
   let paid = 0; for (const [p, c] of owe) { if (c <= 0) continue; setNpc(s, p, { copper: getNpc(s, p, K).copper - c }); paid += c; }
   if (paid) townPay(s, town, paid);
-  return { parts, paid };
+  return { parts, paid, took };
 }
 
 // --- le but (chooseGoal.more) : le garde-manger baisse, celui qui tient la maison va au marché le matin ---
@@ -81,11 +81,11 @@ function shop(s, i, m, st, now, n, e, near) { // à l'étal : marchander, payer,
   if (m.tg === undefined) { m.tg = -1; for (const r of SELLERS) { m.tg = stallFor(s, i, '', e.town, r); if (m.tg >= 0) break; } }
   if (m.tg < 0) return -1;
   const o = getNpc(s, m.tg, K); if (!(o.bitFlags & FL.ALIVE)) return -1;
-  const [ox, oy] = R.spot(s, m.tg), g = R.reach(s, i, m, ox, oy, 1); if (g <= 0) return g;
+  const [ox, oy] = R.spot(s, m.tg), g = R.meet(s, i, m, m.tg); if (g <= 0) return g; // au comptoir s'il est à son étal (stall_life.js)
   if (R.busy(m, now, MARKET.haggle)) return 0;
   const H = homeOf(s, i, e); if (!H) return -1;
   (T(s).mk || (T(s).mk = new Map())).set(H.k, s.day);
-  const b = buyFood(s, H, e.town); m.pk = b.parts;
+  const b = buyFood(s, H, e.town); m.pk = b.parts; if (shop.sold) shop.sold(s, m.tg, b.took);
   s.events.push({ t: 'market_buy', idx: i, seller: m.tg, town: e.town, parts: b.parts, paid: b.paid, x: ox, y: oy, tick: s.tick });
   return b.parts > 0 ? 1 : -1;
 }
@@ -104,7 +104,7 @@ function line(s, i, m) { return (m.k === 'market' ? (m.pk > 0 ? LINE.stow : LINE
 // À poser une fois (chores.installChores) : le but, les deux gestes, la parole. Sans effet la deuxième fois.
 export function installMarket(s) {
   if (!chooseGoal.more.includes(market)) chooseGoal.more.push(market);
-  runStep.more.shop = shop; runStep.more.stow = stow;
-  if (mindLine.more !== line && line.prev === undefined) { line.prev = mindLine.more; mindLine.more = line; }
+  runStep.more.shop = shop; runStep.more.stow = stow; // shop.sold(s, vendeur, took) : ce qui part de son étal (stall_life.js)
+  mindLine.chain(line);
   return s;
 }

@@ -6,11 +6,12 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { traitsOf } from './hero_traits.js';
 import { discLevel, D } from './disciplines.js';
-import { readOf, judge, JUDGE } from './judge.js';
+import { readOf } from './judge.js';
 import { foes, sideOf, SIDE } from './relations.js';
 import { stun } from './combat_body.js';
 import { dropAt } from './ground.js';
-import { RESTRAIN, wear, yieldTo, shaken, inVoice } from './restraint.js';
+import { RESTRAIN, wear, shaken, inVoice } from './restraint.js';
+import { plead, giveIn, canPlead } from './surrender.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 export const TALK = Object.freeze({ reason: 2, mock: 2, trick: 3, bluff: 2, yield: 0, backfire: 8, dazzle: 3, frost: 2 });
@@ -24,7 +25,6 @@ export const WORDS = Object.freeze({
   mock: ['C\'est tout ce que tu as ?', 'Ma grand-mère frappe plus fort.', 'Tu danses bien, au moins.', 'Allez, encore une fois, pour rire.', 'Tu tiens ton arme à l\'envers.'],
   dazzle: ['Regarde la jolie lumière.'], disarm: ['Oups. Tu as perdu quelque chose ?'], frost: ['Attention, ça glisse.'], flames: ['Ça chauffe, hein ?'],
   yield: ['Assez ! Je me rends.', 'Pitié, j\'arrête !', 'C\'est bon, c\'est bon…'],
-  accept: ['Sage décision. Ta bourse, maintenant.', 'Voilà qui est raisonnable.'],
   enrage: ['Assez joué !', 'Tu l\'auras voulu.', 'Bon. Fini de rire.'],
   spurn: ['Tu n\'en vaux pas la peine.', 'Va jouer ailleurs.', 'Je perds mon temps.']
 });
@@ -36,20 +36,10 @@ export const isTalkAct = (act) => !!KIND[act.kind];
 export const sayOf = (k, h) => { const a = WORDS[k]; return a ? a[(h >>> 0) % a.length] : ''; };
 export const trickOf = (s, i) => TRICK[traitsOf(s, i).temper.k] || 'frost';
 
-// Céder est-il accepté ? Pas par une bête affamée qui veut le manger : il faut fuir.
-function deaf(s, i) {
-  const cb = s.combat; if (!cb) return true; let any = false;
-  for (let k = 0; k < cb.n; k++) {
-    const j = cb.slots[k]; if (j === i || !foes(s, i, j) || !(getNpc(s, j, O).bitFlags & FL.ALIVE) || (cb.out && cb.out.has(j))) continue;
-    any = true; if (!(getNpc(s, j, O).bitFlags & FL.BEAST) || judge(s, j, i).want < JUDGE.hot) return false;
-  }
-  return any;
-}
-
 // Aperçu (même forme que previewAction) : { ok, hit, ap, reason, notes }.
 export function talkPreview(s, idx, act, apLeft, res) {
   const k = act.kind; res.ap = TALK[k]; res.notes = res.notes || [];
-  if (k === 'yield') { res.ok = !!s.combat && !deaf(s, idx); res.reason = res.ok ? '' : 'deaf'; res.hit = res.ok ? 100 : 0; return res; }
+  if (k === 'yield') { res.reason = canPlead(s, idx); res.ok = !res.reason; res.hit = res.ok ? 100 : 0; return res; }
   const t = act.targetIdx; if (t == null || t < 0 || t === idx || !foes(s, idx, t)) { res.reason = 'target'; return res; }
   const a = getNpc(s, idx, N), d = getNpc(s, t, O), beastT = d.bitFlags & FL.BEAST, odds = readOf(s, idx, t, 1).odds, lg = Math.log2(Math.max(0.25, odds));
   if (!(d.bitFlags & FL.ALIVE)) { res.reason = 'target'; return res; }
@@ -72,7 +62,7 @@ function lineOf(s, idx, t, k) {
 // Exécute ; les PA sont déjà débités par combat.execAction.
 export function talkExec(s, cb, slot, idx, act, pv) {
   const k = act.kind, t = act.targetIdx;
-  if (k === 'yield') return giveUp(s, idx);
+  if (k === 'yield') { const r = plead(s, idx); if (!r.no && slot >= 0) cb.ap[slot] = 0; return r; } // accepté : son tour s'achève ; refusé : il lui reste ses PA (surrender.js)
   const ok = s.rng() * 100 < pv.hit, line = lineOf(s, idx, t, k), ev = { t: 'talk', k, a: idx, d: t, ok, line, fx: '', tick: s.tick };
   setNpc(s, idx, { actionAnim: 2, targetId: t + 1 });
   if (k === 'trick' && s.rng() * 100 < TALK.backfire) { ev.fx = 'backfire'; ev.ok = false; stun(s, idx, TALK.frost); s.events.push(ev); return { ok: true, hit: false, kind: k }; } // le tracé se retourne
@@ -85,7 +75,7 @@ export function talkExec(s, cb, slot, idx, act, pv) {
   const left = wear(s, t, k === 'trick' && ev.fx === 'flames' ? 'bluff' : k, pv.odds || 1);
   if (left <= 0) {
     if (t === s.playerIdx) { if (shaken(s, t)) { stun(s, t, RESTRAIN.shaken); s.events.push({ t: 'shaken', idx: t, by: idx, tick: s.tick }); } }
-    else yieldTo(s, t, idx);
+    else giveIn(s, t, idx);
   }
   return { ok: true, hit: true, kind: k, left };
 }
@@ -100,15 +90,4 @@ function trick(s, idx, t) {
     if (!(e.inv && e.inv[key] > 0)) dropAt(s, d.gridX, d.gridY, { [key]: 1 }); // elle gît à ses pieds, à ramasser
   }
   return fx;
-}
-
-// idx cède : il sort du combat avec les siens ; un brigand prend la moitié de la bourse de celui qui cède.
-function giveUp(s, idx) {
-  const cb = s.combat; let to = -1, robber = -1;
-  for (let k = 0; k < cb.n; k++) { const j = cb.slots[k]; if (j !== idx && foes(s, idx, j) && getNpc(s, j, O).bitFlags & FL.ALIVE) { if (to < 0) to = j; if (robber < 0 && sideOf(s, j, getNpc(s, j, O)) === SIDE.OUTLAW) robber = j; } }
-  yieldTo(s, idx, to); const k0 = cb.slots.indexOf(idx); if (k0 >= 0) cb.ap[k0] = 0; // il a baissé les armes : son tour s'achève
-  const me = getNpc(s, idx, N), c = robber >= 0 ? Math.floor((me.copper | 0) / 2) : 0;
-  if (c > 0) { const r = getNpc(s, robber, O); setNpc(s, idx, { copper: me.copper - c }); setNpc(s, robber, { copper: (r.copper | 0) + c }); s.events.push({ t: 'robbed', idx, by: robber, c, tick: s.tick }); }
-  s.events.push({ t: 'talk', k: 'accept', a: robber >= 0 ? robber : to, d: idx, ok: true, line: to >= 0 && !(getNpc(s, to, O).bitFlags & FL.BEAST) ? WORDS.accept[robber >= 0 ? 0 : 1] : '', fx: '', tick: s.tick });
-  return { ok: true, hit: true, kind: 'yield', c };
 }

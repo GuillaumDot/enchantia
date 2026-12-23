@@ -93,6 +93,7 @@ let G0 = 0; // hauteur du sol au centre de la case en cours
 export function addFloraCell(ctx, seed, x, y, v, top) {
   const surf = v & 15, cover = (v >> 10) & 3, b = lowBiome.at(seed, x, y), bi = b.b;
   ctx.floraKind = -1; G0 = top;
+  if (x < -1024) return 0; // au fond de la mine : gfx_mine.js
   if (surf === 4) { const i = ((y & 63) << 6) | (x & 63); if (ctx.wmap && !(cover === 3)) waterFlora(F, ctx, x, y, b, ctx.wmap[i], top); return 0; } // eau : roseaux, nénuphars (pas sous un pont)
   if ((v >> 20) & 1 && roomAt(x, y)) return 0; // sol d'une maison visitable : ni herbe ni relief (gfx_interior)
   const rel = 0, gy = top, st = wildCell(ctx.grid, x, y, v); // stade de reconquête (wild.js)

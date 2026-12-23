@@ -6,7 +6,7 @@ import { getCell, setCell } from './grid.js';
 import { placeModule } from './building.js';
 import { sleepFor, warmUp } from './rest.js';
 import { saveLocalTlv } from './save.js';
-import { feedHearth, relight } from './hearth.js'; import { extinguishFire } from './elem_phys.js';
+import { traceStart } from './way_hero.js'; import { feedHearth, relight } from './hearth.js'; import { extinguishFire } from './elem_phys.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, OCC = 1 << 20, INT = 1 << 21;
 export const CAMP_OPTS = ['rest', 'sleep', 'take', 'fire_feed', 'fire_light'];
@@ -101,10 +101,16 @@ export function placeCampfire(s, idx, dir) {
   return { ok: false, text: 'Pas de place libre pour le feu ici.' };
 }
 
+// Des pavés taillés d'avance (vieux « Route pavée » du sac) : rendus en pierres, la route se trace en marchant (way_hero.js).
+function pavers(s, idx) {
+  const e = ext(s, idx), n = e.inv.road | 0; if (n < 1) return { ok: false, text: 'Plus rien à poser.' };
+  if (!traceStart(s, 'road')) return { ok: false, text: 'Pas ici.' }; delete e.inv.road; e.inv.stone = (e.inv.stone | 0) + n * 2; return { ok: true, text: 'Marche : la route te suit. Tes pavés serviront de pierres.' };
+}
 // Pose n'importe quel module de construction du sac (mur, toit, porte, meuble…) sur la case devant soi, sinon une case voisine libre.
 placeCampfire.any = (s, idx, key, dir) => {
   if (key === 'campfire') return placeCampfire(s, idx, dir);
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
+  if (key === 'road') return pavers(s, idx);
   const p = getNpc(s, idx, N), ring = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
   if (dir && (dir[0] || dir[1])) ring.unshift([Math.sign(dir[0]), Math.sign(dir[1])]);
   for (const [dx, dy] of ring) {

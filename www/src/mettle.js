@@ -12,6 +12,7 @@ import { traitsOf } from './hero_traits.js';
 import { nerveOf, mightOf } from './judge.js';
 import { pastScars } from './wounds.js';
 import { isPredator, packSize } from './beast_mood.js';
+import { tameKind } from './fauna.js';
 import { beastPride, beastLove, HEART } from './beast_heart.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, Q = {};
@@ -38,7 +39,7 @@ mettleOf.calm = (s, i) => { const c = s._mtl && s._mtl.get(i); return c && c.st 
 function read(s, i, role, look = true) {
   const n = getNpc(s, i, N), e = s.ext[i] || {}, f = n.bitFlags, age = n.ageLife & 7, beast = !!(f & FL.BEAST), T = beast ? '' : traitsOf(s, i).temper.k;
   if (!(f & FL.ALIVE)) return { fear: 0, pride: 0, grit: 0, love: 0, of: -1, k: '', danger: -1 };
-  let grit = ((beast ? 0.85 + (e.boss ? 0.5 : 0) : nerveOf(s, i)) - 0.3) / 1.3 + // la bête : pas nerveOf (il lit beastTemper, qui lit ce cœur-ci)
+  let grit = ((beast ? 0.85 + (e.boss || e.lgd ? 0.5 : 0) : nerveOf(s, i)) - 0.3) / 1.3 + // la bête : pas nerveOf (il lit beastTemper, qui lit ce cœur-ci)
     Math.min(0.15, (n.level | 0) / 80) + (beast ? 0 : Math.min(0.1, bits(pastScars(n, e) | 0) * 0.03));
   if (age < 3) grit -= 0.15; else if (age >= 4) grit -= 0.08;
   grit = cl(grit);
@@ -59,7 +60,7 @@ function read(s, i, role, look = true) {
 // le combat en cours. Les siens à côté rassurent (judge.bandOf n'est pas rappelé ici : une lecture par être et par 5 minutes suffit).
 function threat(s, i, n, e, beast) {
   const x = n.gridX, y = n.gridY, me = n.bitFlags, mine = mightOf(s, i), side = me & FL.HOSTILE; let d = me & FL.COMBAT ? 0.35 : 0, who = -1, k = 0;
-  const wild = beast && !(e.tamed || e.follow || e.farm !== undefined || e.kind || e.boss), pred = beast && isPredator(n, e); // bête sauvage : l'homme ; proie : le prédateur
+  const wild = beast && !(e.tamed || e.follow || e.farm !== undefined || tameKind(e) || e.boss), pred = beast && isPredator(n, e); // bête sauvage : l'homme ; proie : le prédateur
   for (let j = 0; j < s.npcCount; j++) {
     if (j === i || Math.abs(s.dv.getInt16(j * 64 + 4, true) - x) > METTLE.near || Math.abs(s.dv.getInt16(j * 64 + 6, true) - y) > METTLE.near) continue; // la portée d'abord, l'être entier ensuite
     const q = getNpc(s, j, Q), f = q.bitFlags;

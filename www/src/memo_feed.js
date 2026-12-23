@@ -7,12 +7,15 @@ import { getNpc } from './state.js'; import { realX } from './fold.js';
 import { beastKind } from './herd.js';
 import { commit } from './repute.js';
 import { remember, forgetDay, SPECIES } from './memo.js';
+import { LGD_KINDS, lgdSheet } from './lgd_data.js';
+import { FAUNA } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, B = {};
 // Actes du héros (repute.DEEDS) -> genre de souvenir. Les morts passent par l'événement 'death' (avec son auteur), pas par ici.
 const DEED_MEM = { extort: 'rob', theft: 'theft', theft_grave: 'theft', theft_crime: 'theft', theft_death: 'theft', break_in: 'theft', assault: 'beat', brawl: 'beat',
   help: 'help', gift: 'gift', arson: 'burn' };
 const sp = (s, i) => { const n = getNpc(s, i, B), e = s.ext[i]; if (!(n.bitFlags & FL.BEAST)) return n.bitFlags & FL.HOSTILE || n.faction >= 2 ? 5 : -1; const k = e && e.boss ? 'wyrm' : beastKind(n, e); return SPECIES.indexOf(k); };
+const lgdMem = (s, i) => { const e = s.ext[i]; return e && e.lgd ? 40 + LGD_KINDS.indexOf(lgdSheet.kind(getNpc(s, i, B), e)) : -1; }; // rang d'une bête légendaire dans un souvenir (memo_say.BEAST_FR)
 const isHuman = (s, i) => i >= 0 && i < s.npcCount && !(getNpc(s, i, N).bitFlags & FL.BEAST);
 const wild = (s, i) => { const e = s.ext[i]; return !(e && (e.farm !== undefined || e.tamed || e.follow || e.cart !== undefined)); };
 const where = (s, i) => { const n = getNpc(s, i, N); return { x: realX(n.gridX), y: n.gridY }; };
@@ -28,7 +31,8 @@ export function feedMemo(s, ev) {
           if (by >= 0 && e.wit && isHuman(s, by)) { if (e.wit.length) remember(s, 'kill', by, v, { ...where(s, v), wit: e.wit, noWit: 1 }); else remember(s, 'kill', -1, v, { ...where(s, v), noWit: 1 }); k++; } // coup silencieux, assassin : seuls ceux qui l'ont vu savent qui ; sinon « quelqu'un l'a tué »
           else if (by >= 0 && by !== v && isHuman(s, by)) { const k5 = sp(s, v) === 5; remember(s, k5 ? 'slay' : 'kill', by, v, { ...where(s, v), x0: k5 ? 5 : 0, w: k5 ? 4 : 9 }); k++; } // un brigand abattu est un exploit ; un habitant tué, un meurtre
           else if (by >= 0 && !isHuman(s, by)) { const q = sp(s, by); if (q >= 0) { remember(s, 'maul', -10 - q, v, { ...where(s, v), x0: q, w: 8 }); k++; } } // la bête a tué : les siens s'en souviennent
-        } else if (by >= 0 && isHuman(s, by) && wild(s, v)) { const q = sp(s, v); if (q >= 0 && q !== 3) { remember(s, 'slay', by, -1, { ...where(s, v), x0: q, w: [3, 3, 7, 1, 9][q] }); k++; } } // le cerf ne compte pas pour un exploit
+        } else if (by >= 0 && isHuman(s, by) && lgdMem(s, v) >= 0) { remember(s, 'slay', by, -1, { ...where(s, v), x0: lgdMem(s, v), w: 14 }); k++; } // une bête légendaire : on le racontera longtemps
+          else if (by >= 0 && isHuman(s, by) && wild(s, v)) { const q = sp(s, v), F0 = FAUNA[SPECIES[q]]; if (q >= 0 && q !== 3 && !(F0 && F0.flee)) { remember(s, 'slay', by, -1, { ...where(s, v), x0: q, w: F0 ? Math.max(1, Math.round(F0.wit.worth / 4)) : [3, 3, 7, 1, 9][q] }); k++; } } // le gibier qui fuit (cerf, chamois, renard) ne compte pas pour un exploit
         break;
       }
       case 'scuffle': if (e.dmg > 0 && !e.dead && isHuman(s, e.d) && !isHuman(s, e.a) && wild(s, e.a)) { const q = sp(s, e.a); if (q >= 0) { remember(s, 'maul', -10 - q, e.d, { x0: q, w: 2, noWit: 1 }); k++; } } break; // mordu : il s'en souviendra, la prochaine fois
@@ -39,7 +43,7 @@ export function feedMemo(s, ev) {
       case 'robbed': if (e.by >= 0 && e.idx >= 0) { remember(s, 'rob', e.by, e.idx, { w: 6 }); k++; } break;
       case 'cart_rob': if (e.idx >= 0 && s.playerIdx >= 0) { remember(s, 'rob', s.playerIdx, e.idx, { x: e.x, y: e.y, w: 6 }); k++; } break;
       case 'ko': if (e.by >= 0 && e.idx >= 0 && isHuman(s, e.by) && isHuman(s, e.idx) && !(e.wit && !e.wit.length)) { remember(s, 'beat', e.by, e.idx, e.wit ? { wit: e.wit, noWit: 1 } : {}); k++; } break; // assommé par derrière sans témoin : personne ne sait qui (takedown.js)
-      case 'yield': if (e.to >= 0 && e.idx >= 0 && isHuman(s, e.idx)) { remember(s, 'spare', e.to, e.idx, { w: 4 }); k++; } break;
+      case 'yield': if (!e.no && e.to >= 0 && e.idx >= 0 && isHuman(s, e.idx)) { remember(s, 'spare', e.to, e.idx, { w: 4 }); k++; } break;
       case 'wedding': if (e.a >= 0 && e.b >= 0) { remember(s, 'wed', e.a, e.b, { noWit: 1 }); k++; } break;
       default: break;
     }

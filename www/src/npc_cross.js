@@ -86,6 +86,7 @@ function say(s, a, b, x, h = 0) {
   overheard(s, a, b, x); return x;
 }
 cross.say = say;
+cross.deaf = null; // (s, a, b, nouvelle) => ce que répond b s'il ne veut pas l'entendre, '' sinon
 cross.more = []; // d'autres fils ajoutent ce qui passe d'une bouche à l'autre : (s, a, b, h) => { k, line, reply } | null
 
 // Ce que a dit à b : une nouvelle, un souvenir, l'avis sur le héros, un savoir. null s'il n'a rien de vrai à dire ou ne veut pas.
@@ -102,6 +103,7 @@ function tiding(s, a, b) {
   for (const id of carried(s, a)) { if (have.has(id)) continue; const t = tidById(s, id); if (t && t.k !== 'realm' && !(t.a && t.a[0] === b && /^(missing|rob|death)$/.test(t.k)) && (!best || t.lv > best.lv || (t.lv === best.lv && (t.d > best.d || (t.d === best.d && t.i > best.i))))) best = t; } // le plus grave, puis le plus frais
   if (!best) return null;
   const line = factLine(s, best); if (!line) return null;
+  const no = cross.deaf ? cross.deaf(s, a, b, best) : ''; if (no) return { by: a, k: 'news', id: 'n:' + best.i, lvl: best.lv, line: `Tu sais la nouvelle ? ${line}`, reply: no }; // il n'en a que faire : il ne la répétera pas (refuse.js)
   give(s, b, best.i);
   return { by: a, k: 'news', id: 'n:' + best.i, lvl: best.lv, line: `Tu sais la nouvelle ? ${line}`, reply: best.lv >= 2 ? 'Pas possible… Il faut que je le dise aux miens.' : 'Ah ? Je ne savais pas.' };
 }

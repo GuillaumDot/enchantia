@@ -52,12 +52,13 @@ const busy = (m, now, d) => { if (!m.t) { m.t = now + d; return true; } return n
 const beat = (m, now) => !m.t || (m.t - now) % 3 === 0; // près du héros, le geste se rejoue toutes les 3 minutes de jeu (3 s) tant que dure l'ouvrage
 
 // Un échange de coups entre le chasseur i et sa proie j. -> 1 proie abattue, -1 il rompt (ou tombe), 0 on continue.
-function duel(s, i, j, near) {
-  const c = capOf(s, i), p = preyOf(s, j), h = hash2D(i * 977 + j, s.tick, s.seed | 0) >>> 0, acc = 0.55 + Math.min(0.3, c.lvl * 0.02) + c.w.acc / 100 + (odds.know ? odds.know(s, i, p.k) : 0);
+function duel(s, i, j, near, sly = false) { // sly : elle ne l'a pas vu venir, son premier coup est le bon et elle ne détale pas
+  const p = preyOf(s, j); if (p.lgd && runStep.slip && runStep.slip(s, j)) return -1; // elle a filé : personne ne la reverra aujourd'hui (lgd_hunt.js)
+  const c = capOf(s, i), h = hash2D(i * 977 + j, s.tick, s.seed | 0) >>> 0, acc = 0.55 + Math.min(0.3, c.lvl * 0.02) + c.w.acc / 100 + (odds.know ? odds.know(s, i, p.k) : 0) + (sly ? 0.2 : 0) - (p.lgd ? p.lgd[0] : 0); // p.lgd : [esquive, chances de mordre, de filer] d'une bête légendaire (LGD.duel)
   if (h % 100 < acc * 100 && strike(s, i, j, c.dmg)) return 1;
-  if ((!p.flee || (h >>> 8) % 100 < 25) && (h >>> 16) % 100 < 60 && strike(s, j, i, p.dmg)) return -1;
-  const me = getNpc(s, i, N); if (me.hp < me.maxHp * 0.3) return -1; // blessé : il rompt et rentre se soigner
-  if (p.flee && (h >>> 24) % 100 < (near ? 8 : 15)) return -2; // le cerf détale
+  if ((!p.flee || (h >>> 8) % 100 < 25) && (h >>> 16) % 100 < (p.lgd ? p.lgd[1] : 60) && strike(s, j, i, p.lgd && odds.share ? Math.max(1, Math.round(p.dmg / odds.share(s, i))) : p.dmg)) return -1; // une bête légendaire ne mord qu'un homme à la fois : la troupe se partage ses coups
+  const me = getNpc(s, i, N); if (me.hp < me.maxHp * 0.3) { if (p.lgd && !p.flee && (h >>> 12) % 100 < p.lgd[3]) strike(s, j, i, p.dmg); return -1; } // blessé : il rompt et rentre se soigner ; à une bête légendaire, on ne tourne pas le dos sans risque
+  if (p.flee && !sly && (h >>> 24) % 100 < (p.lgd ? p.lgd[2] : near ? 8 : 15)) { if (p.lgd && runStep.slip) runStep.slip(s, j, 1); return p.lgd ? -1 : -2; } // le cerf détale ; une bête légendaire ne se laisse pas rattraper deux fois (lgd_hunt.js)
   return 0;
 }
 
@@ -83,11 +84,12 @@ export function runStep(s, i, m, st, now) {
         const L = q ? preyFor(s, q, n.gridX, n.gridY, st.key) : runStep.prey ? runStep.prey(s, i, st) : []; // sans commanditaire : vendetta, expédition (scars.js)
         m.tg = L.find((j) => dares(s, i, j)); if (m.tg === undefined) return -1;
       }
-      const t = getNpc(s, m.tg, J), g = reach(s, i, m, t.gridX, t.gridY, capOf(s, i).w.range > 1 ? 4 : 1); if (g < 0) return g; if (g === 0) return 0;
+      const t = getNpc(s, m.tg, J), sly = near && !m.hot && runStep.stalk ? runStep.stalk(s, i, m.tg, cheb(n, t.gridX, t.gridY)) : false; getNpc(s, m.tg, J); // il approche courbé, sans bruit (stoop_life.js)
+      const g = reach(s, i, m, t.gridX, t.gridY, capOf(s, i).w.range > 1 ? 4 : 1); if (g < 0) return g; if (g === 0) return 0; m.hot = 1;
       for (let k = 0; k < (near ? 1 : 12); k++) { // près du héros : un échange par minute (on le voit) ; au loin, le combat se résout d'un coup
-        const r = duel(s, i, m.tg, near);
-        if (r === 1) { m.kill = m.tg; m.tg = undefined; if (q && (q.kind || 'fetch') === 'hunt') q.have = (q.have | 0) + 1; return 1; }
-        if (r === -1) return -1; if (r === -2) { m.tg = undefined; return 0; }
+        const r = duel(s, i, m.tg, near, sly);
+        if (r === 1) { m.kill = m.tg; m.tg = undefined; m.hot = 0; if (q && (q.kind || 'fetch') === 'hunt') q.have = (q.have | 0) + 1; return 1; }
+        if (r === -1) return -1; if (r === -2) { m.tg = undefined; m.hot = 0; return 0; }
         if (near) return 0;
       }
       return 0;
@@ -135,7 +137,7 @@ export function runStep(s, i, m, st, now) {
   }
   const X = runStep.more && runStep.more[st.k]; return X ? X(s, i, m, st, now, n, e, near) : -1; // verbes posés par d'autres modules (water_goals : puits, cruche ; market_trip : étal)
 }
-runStep.more = {}; Object.assign(runStep, { reach, busy, beat, gesture, spot }); // pour ces verbes : aller, durer, le geste, où trouver quelqu'un
+runStep.more = {}; Object.assign(runStep, { reach, busy, beat, gesture, spot, meet: (s, i, m, j) => { const [x, y] = spot(s, j); return reach(s, i, m, x, y, 1); }, shout: () => 0 }); // pour ces verbes : aller, durer, le geste, où trouver quelqu'un, aller à lui (stall_life : devant son comptoir), crier sa marchandise (barter_goals)
 
 // Passant charitable à moins de 12 cases (adulte, éveillé, avec quelques pièces) ; -1 sinon.
 function passerby(s, i, n) {
@@ -157,10 +159,10 @@ function deal(s, i, m, st, now, n, e, near) {
     if (!(m.tg >= 0)) return -1;
   }
   const o = getNpc(s, m.tg, J); if (!(o.bitFlags & FL.ALIVE)) return -1;
-  const [ox, oy] = spot(s, m.tg), g = reach(s, i, m, ox, oy, 1); if (g <= 0) return g;
+  const g = runStep.meet(s, i, m, m.tg); if (g <= 0) return g; // au comptoir s'il tient un étal
   if (busy(m, now, DUR[st.k])) return 0;
   if (st.k === 'buy') return npcBuy(s, i, m.tg, st.key, st.n || 1).ok ? 1 : -1;
-  if (st.k === 'sell') { let ok = false; for (const k of st.keys) ok = npcSell(s, i, m.tg, k, (e.inv && e.inv[k]) | 0).ok || ok; return ok ? 1 : -1; }
+  if (st.k === 'sell') { let ok = false, no = null; for (const k of st.keys) { const r = npcSell(s, i, m.tg, k, (e.inv && e.inv[k]) | 0); ok = r.ok || ok; if (r.why) no = [k, r.why]; } if (!ok && no && runStep.no) runStep.no(s, i, m.tg, ...no); return ok ? 1 : -1; }
   if (st.k === 'order') return commission(s, i, m.tg, st.key).ok ? 1 : -1;
   if (st.k === 'heal') return npcHeal(s, m.tg, i).ok ? 1 : -1;
   if (st.k === 'nurse') return npcHeal(s, i, m.tg).ok ? 1 : -1; // le geste : événement care (anim_live)

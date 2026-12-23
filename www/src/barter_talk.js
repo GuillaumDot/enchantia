@@ -17,9 +17,10 @@ import { addMapPin } from './explore.js';
 import { npcChoose } from './interact_npc.js';
 import { socialChoose } from './interact_social.js';
 import { BARTER, askPrice, dealOf, doDeal, loansOf, repay } from './barter.js';
-import { NEED, WORDS, wantsOf, spareOf, meets, worth, trader, isFood, isTool } from './barter_need.js';
+import { NEED, wordsOf, wantsOf, spareOf, meets, worth, trader, isFood, isTool } from './barter_need.js';
 import { tipsOf, priceGap } from './barter_tips.js';
 import { some, your, count, coins, tipLines } from './barter_lines.js';
+import { whyNot, refuseLine, said } from './refuse.js';
 
 const N = {}, NONE = Object.freeze({ only: false, list: [] }), ANY = Object.freeze({ k: 'food', n: 1, w: 10 }), MOST = 3;
 const cap = (t) => t[0].toUpperCase() + t.slice(1), purse = (s, i) => getNpc(s, i, N).copper | 0;
@@ -28,16 +29,18 @@ const its = (k) => your(k).replace(/^t/, 's'), my = (k) => your(k).replace(/^t/,
 // Ce que le héros peut céder : son sac, moins ce qu'il porte, loue ou a emprunté : [[objet, n]].
 export function heroSpare(s) {
   const e = s.ext[s.playerIdx] || {}, inv = e.inv || {}, worn = new Set(Object.values(e.gear || {})), out = [];
-  for (const k in inv) { if (!WORDS[k]) continue; const q = inv[k] - (worn.has(k) ? 1 : 0) - (e.lz && e.lz[k] !== undefined ? 1 : 0) - (e.ln || []).reduce((a, r) => a + (r[2] === k ? r[3] : 0), 0); if (q > 0) out.push([k, q]); }
+  for (const k in inv) { if (!wordsOf(k)) continue; const q = inv[k] - (worn.has(k) ? 1 : 0) - (e.lz && e.lz[k] !== undefined ? 1 : 0) - (e.ln || []).reduce((a, r) => a + (r[2] === k ? r[3] : 0), 0); if (q > 0) out.push([k, q]); }
   return out.sort((a, b) => worth(s, s.playerIdx, b[0]) - worth(s, s.playerIdx, a[0]));
 }
 const buyAt = (s, i, k, n = 1) => Math.max(1, Math.round(askPrice(s, i, s.playerIdx, k, n) * socialChoose.price(s, i))); // l'accueil du bourg compte
-const sellAt = (s, i, k, w = 0, n = 1) => Math.max(1, Math.round(worth(s, i, k) * haggle(s, i, s.playerIdx) * (0.85 + affOf(s, i, s.playerIdx) / 500 + w / 400) * n));
+const shopOf = (s, i) => !!npcChoose.market.STOCK[npcRole(getNpc(s, i, N), s.ext[i])]; // un marchand, une échoppe : ses prix à lui
+const sellAt = (s, i, k, w = 0, n = 1) => { const v = Math.max(1, Math.round(worth(s, i, k) * haggle(s, i, s.playerIdx) * (0.85 + affOf(s, i, s.playerIdx) / 500 + w / 400) * n)); return shopOf(s, i) ? Math.min(v, npcChoose.market.buyPrice(s, i, k) * n) : v; }; // jamais plus que ce qu'il en demande lui-même
+const pitchAt = (s, i, k) => (shopOf(s, i) ? npcChoose.market.sellPrice(s, i, k) : sellAt(s, i, k)); // ce qu'il n'a pas demandé : au prix où une échoppe rachète
 const canLend = (s, x, y) => affOf(s, x, y) >= BARTER.friend && ((s.ext[y] || {}).ln || []).length < BARTER.loans && !(dealOf.trust && !dealOf.trust(s, x, y));
 
 // Les affaires possibles là, tout de suite : [{ k, label, off? }] (trocs, dons, prêts, achats, ventes).
 function offers(s, i) {
-  const me = s.playerIdx, L = spareOf(s, i), W = wantsOf(s, i).filter((w) => !w.swap), mine = heroSpare(s), out = [], shop = !!npcChoose.market.STOCK[npcRole(getNpc(s, i, N), s.ext[i])];
+  const me = s.playerIdx, L = spareOf(s, i), W = wantsOf(s, i).filter((w) => !w.swap), mine = heroSpare(s), out = [], shop = shopOf(s, i);
   let c = 0; for (const [k, q] of L) {
     if (c >= MOST || isTool(k)) continue;
     for (const w of [...W, ANY]) {
@@ -49,14 +52,18 @@ function offers(s, i) {
   for (const w of W) { const m = w.w >= NEED.urgent && meets(s, i, w, mine); if (m) out.push({ k: 'bt:d:' + m[0], label: `Lui donner ${count(m[0])}` }); }
   const tl = L.find((x) => isTool(x[0])); if (tl && canLend(s, i, me)) out.push({ k: 'bt:e:' + tl[0], label: `Emprunter ${its(tl[0])}` });
   for (const w of W) if (isTool(w.k) && mine.some((x) => x[0] === w.k) && ((s.ext[i].ln || []).length < BARTER.loans)) out.push({ k: 'bt:p:' + w.k, label: `Lui prêter ${my(w.k)}` });
-  if (shop) out.push({ k: 'trade', label: 'Voir ce que tu vends' }); else for (const [k] of L.slice(0, MOST)) out.push({ k: 'bt:b:' + k, label: `Acheter ${count(k)} — ${buyAt(s, i, k)} c`, off: purse(s, me) < buyAt(s, i, k) });
+  if (shop) out.push({ k: 'trade', label: 'Voir ce que tu vends' }); else for (const [k] of L.slice(0, npcChoose.wares && npcChoose.wares(s, i) ? MOST * 2 : MOST)) out.push({ k: 'bt:b:' + k, label: `Acheter ${count(k)} — ${buyAt(s, i, k)} c`, off: purse(s, me) < buyAt(s, i, k) });
   const sold = new Set(); for (const w of W) { const m = meets(s, i, w, mine); if (!m || sold.has(m[0]) || sold.size >= MOST) continue; sold.add(m[0]); const p = sellAt(s, i, m[0], w.w); out.push({ k: 'bt:v:' + m[0], label: `Lui vendre ${count(m[0])} — ${p} c`, off: purse(s, i) < p }); }
+  if (mine.length) out.push({ k: 'bt:o', label: 'Te proposer autre chose' });
   return out;
 }
+// Ce que le héros lui propose sans qu'il l'ait demandé : à lui d'en vouloir ou non (refuse.js) ; ce qu'il a refusé reste grisé jusqu'au soir.
+const PITCH = 6, pitch = (s, i) => heroSpare(s).slice(0, PITCH).map(([k]) => { const no = said(s, i, k), p = pitchAt(s, i, k); return { k: 'bt:o:' + k, label: `${cap(count(k))} — ${no ? 'non merci' : p + ' c'}`, off: no || purse(s, i) < p }; });
 // Les choix du dialogue avec i : à la racine (demander, rendre, réclamer), ou les affaires (mode 'barter').
 export function barterChoices(s, i, mode = 'root') {
   const me = s.playerIdx; if (me < 0) return NONE;
   if (mode === 'barter') return { only: true, list: offers(s, i).concat({ k: 'bt:end', label: 'Rien de plus.' }) };
+  if (mode === 'pitch') return { only: true, list: pitch(s, i).concat({ k: 'bt:end', label: 'Rien de plus.' }) };
   if (mode !== 'root') return NONE;
   const list = [];
   for (const r of loansOf(s, me)) if (r[0] === i) list.push({ k: 'bt:r:' + r[2], label: `Te rendre ${r[2] === 'copper' ? 'tes ' + coins(r[3]) : your(r[2])}`, fam: 'now' });
@@ -87,6 +94,12 @@ function tip(s, i, h) {
 const YES = ['Marché conclu.', 'Tope là.', 'Affaire faite.', 'Ça me va.'];
 const warm = (s, i, d) => { const e = s.ext[i]; e.op = Math.max(-100, Math.min(100, (e.op | 0) + d)); };
 
+function propose(s, i, k, h, say) { // il prend, au prix du voisin, ou il dit pourquoi pas
+  const me = s.playerIdx, p = pitchAt(s, i, k), how = shopOf(s, i) ? 'buy' : 'offer', hot = socialChoose.hot(s, i, k); if (hot) return { text: hot, mode: 'root' };
+  if (!heroSpare(s).some((x) => x[0] === k) || purse(s, i) < p) return say('Plus maintenant, non.', 'pitch');
+  const why = said(s, i, k) ? 'idle' : whyNot(s, i, k, how); if (why) { said.no(s, i, k); s.events.push({ t: 'refuse', a: me, b: i, what: 'offer', k, why, tick: s.tick }); return say(refuseLine(s, i, k, why, h, how), 'pitch'); }
+  doDeal(s, { v: 'sell', x: me, y: i, k, n: 1, c: p, w: 0 }); knackUse(s, me, 'haggle', KN.pts.trade); return say(`Va pour ${coins(p)}. ${YES[h % YES.length]}`, 'pitch');
+}
 // Réponse au choix k ('bt:…'), ou null si ce n'est pas un choix d'ici.
 export function barterChoose(s, i, k) {
   if (!k.startsWith('bt:')) return null;
@@ -96,7 +109,8 @@ export function barterChoose(s, i, k) {
   if (act === 'c') { const r = loansOf(s, i).find((x) => x[0] === me && x[2] === key); return say(r && repay(s, i, r) ? 'Tiens, et merci encore.' : 'Je ne l\'ai plus… Je suis désolé.', 'root'); }
   if (affOf(s, i, me) <= BARTER.foe) return say('Avec toi ? Passe ton chemin.', 'root');
   if (act === 'tip') return say(tip(s, i, h), 'root');
-  if (act === 'ask') { const t = intro(s, i); return t ? say(t) : say('Rien à échanger aujourd\'hui, et il ne me manque rien.', 'root'); }
+  if (act === 'ask') { const t = intro(s, i); return t ? say(t) : say('Rien à échanger aujourd\'hui, et il ne me manque rien.', heroSpare(s).length ? 'barter' : 'root'); }
+  if (act === 'o') return key ? propose(s, i, key, h, say) : say('Montre toujours.', 'pitch');
   const c = offers(s, i).find((x) => x.k === k); if (!c || c.off) return say('Plus maintenant, non.'); // la journée a passé, ou la bourse est vide
   const hot = /^[xvd]$/.test(act) && socialChoose.hot(s, i, act === 'x' ? key2 : key); if (hot) return { text: hot, mode: 'root' }; // butin volé ici : reconnu
   const W = wantsOf(s, i).filter((w) => !w.swap), w = (W.find((x) => meets(s, i, x, [[key, 1]])) || { w: 0 }).w;

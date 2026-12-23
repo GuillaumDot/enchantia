@@ -16,15 +16,12 @@ export const TRIM = D({
   act_anvil: -4, act_build_hammer: -5, act_build_saw: -2.5, act_cauldron_bubble: -8, act_chop: -8, act_hoe_dig: -5, act_mine: -8.5,
   act_harvest: -1, act_log_split: -2, act_rock_crumble: -1, act_tree_fall: -1.5, act_cook_chop: -4.5, act_cook_stir: -5.5,
   act_forge_bellows: -5, act_forge_quench: -2, act_climb_grip_stone: -3, act_climb_grip_wood: -6.5, act_climb_land: -5,
-  act_climb_scrape_stone: -2, act_climb_scrape_wood: -4, act_climb_slip: -1, amb_thunder_near: -3, amb_thunder_far: -8, // le lointain sortait plus fort que le proche
-  npc_c_murmur: -4.5, npc_o_murmur: -4.5, npc_m_murmur: -4.5, npc_f_murmur: -4.5, npc_c_work: -3, npc_o_work: -3, npc_m_work: -3, npc_f_work: -3,
-  beast_fox_idle: -5, beast_pig_idle: -5, beast_boar_idle: -4, beast_hound_idle: -3, beast_eel_idle: -2, beast_cow_idle: -1.5,
-  beast_wolf_idle: -1.5, beast_chamois_idle: -1.5, beast_ghoul_idle: -1.5, beast_fox_alert: -3.5, beast_stag_alert: -2, beast_boar_death: -2
+  act_climb_scrape_stone: -2, act_climb_scrape_wood: -4, act_climb_slip: -1, amb_thunder_near: -3, amb_thunder_far: -8 // le lointain sortait plus fort que le proche
 });
 // Plafond des aigus (Hz) : bruits procéduraux trop soufflés ; 8,5 kHz pour les autres gestes EAV-5 (la chaîne 3D coupe déjà à 9,65 kHz) ; voix, cris et tonnerre intacts.
 export const CAP = D({ step_stone: 4000, step_grass: 5000, step_snow: 5500, act_climb_grip_stone: 4500, act_harvest: 5000, act_climb_scrape_stone: 5000,
   beast_claw: 5500, act_forge_quench: 6000, act_cook_chop: 6000, act_rock_crumble: 6500, act_log_split: 7000, act_mine: 7000 });
-const WHOLE = /^(npc_|beast_[a-z]+_(idle|alert|attack|hurt|death)$|amb_)/;
+const WHOLE = /^amb_/;
 
 // Le fichier `<key>_<v>.mp3` vient-il d'EAV-5 ? (familles mêlées : variantes 5 et plus.)
 export function eav5Of(key, v) { const n = EAV5_REAL[key]; return !!n && (n < 8 || (v | 0) >= 5); }

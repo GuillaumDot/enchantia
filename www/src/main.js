@@ -1,6 +1,6 @@
 // www/src/main.js — Composition root : GlobalCrashGuard, boucle rAF Zéro-GC, ports (rendu, audio, UI, stockage, Worker).
 import { installCollide } from './collide.js'; import { feedProgressFx } from './progress_fx.js';
-import { MATH_CAPS, I18N } from './data_world.js';
+import { MATH_CAPS, I18N, MILESTONES } from './data_world.js';
 import { getNpc, setNpc, getRenderSnapshot, drainSimEvents } from './state.js';
 import { getCell } from './grid.js'; import { townCell } from './settlement.js'; import { bootSeed } from './boot.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
@@ -18,7 +18,7 @@ import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc
 import { beastKind } from './herd.js';
 import { feedLifeFx } from './life_fx.js'; import { feedNemesisFx } from './nemesis_fx.js'; import { feedDecorFx } from './gfx_decor.js'; import { feedWorldFx } from './world_fx.js'; import { feedHeftFx } from './gfx_heft.js'; import { feedWardFx } from './ward_fx.js'; import { feedNightFx } from './night_fx.js'; import { feedStealthFx } from './stealth_fx.js'; import { feedHomeFx } from './home_fx.js'; import { feedPickFx } from './pick_fx.js'; import { feedHailFx } from './hail_fx.js'; import { feedSpatFx } from './spat_fx.js'; import { feedDress } from './dress_fx.js';
 import { feedFealtyFx } from './fealty_fx.js'; // la fidélité des tiens : mots, bulles, fiche, escouade
-import { feedElemFx } from './vfx_elem.js'; import { feedWorkFx } from './hero_work_fx.js'; // les éléments v22.2 : feu éteint, cendres, impact du travail
+import { feedElemFx } from './vfx_elem.js'; import { feedWorkFx } from './hero_work_fx.js'; import { stepWayFx, feedWayFx } from './way_fx.js'; import { feedMineFx } from './mine_fx.js'; // les éléments v22.2 : feu éteint, cendres, impact du travail
 import { feedSocietyFx } from './ui_society.js'; import { openSquad, squadSelect, updateSquadHud } from './ui_squad.js';
 import { saveLocalTlv, loadLocalTlv, exportSaveFile, importSaveFile, resetCampaign } from './save.js';
 import { dozeOff, wakeUp } from './rest.js'; import { campResume } from './camp_set.js'; import { openRest, riseUp } from './rest_open.js'; import { restMenu } from './ui_rest.js'; import { keepFight } from './fight_keep.js'; import { feedBody } from './ui_body.js'; import { openSuccession } from './ui_dynasty.js';
@@ -60,7 +60,7 @@ function onEvents(app) {
   feedSocietyFx(app, ev); // bandeaux, interpellation, geôle (ui_society.js) ; les actes eux-mêmes sont jugés dans le cœur (sim_core.installSim)
   routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedNemesisFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedWoundFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); feedHeftFx(app, ev); feedWardFx(app, ev); feedNightFx(app, ev); feedStealthFx(app, ev); feedHomeFx(app, ev); feedPickFx(app, ev); feedHailFx(app, ev); feedSpatFx(app, ev); feedDress(app, ev); // VFX, physique, textes flottants, anim, audio
   feedFealtyFx(app, ev); // paliers et actes de fidélité (fealty_fx.js)
-  feedElemFx(app, ev); feedWorkFx(app, ev); // feu éteint, cendres, impact du travail (vfx_elem.js, assets v22.2)
+  feedElemFx(app, ev); feedWorkFx(app, ev); feedWayFx(app, ev); feedMineFx(app, ev); // feu éteint, cendres, impact du travail (vfx_elem.js, assets v22.2)
   for (const e of ev) {
     if (e.t === 'hitstop') appState.hitstop = e.ms / 1000;
     else if (e.t === 'shake') appState.shake = e.k;
@@ -69,7 +69,7 @@ function onEvents(app) {
     else if (e.t === 'spawn') { const id = s.dv.getUint32(e.idx * 64, true), m = e.again && app.ctx.entityMeshes.get(id); if (m) { app.ctx.scene.remove(m); app.ctx.entityMeshes.delete(id); } buildMeshes(app); } // place de bête reprise (cause_acts.bring) : peut-être une autre espèce, modèle refait
     else if (e.t === 'placed' || e.t === 'collapse' || e.t === 'camp_take' || e.t === 'bash' || e.t === 'hearth' || (e.t === 'fire_out' && e.camp) || e.t === 'ice') app.ctx.needsResync = true; // feu mort ou rallumé : cendres ou flammes (hearth.js) ; la glace prend ou rompt : on marche dessus ou dans le lit (gfx_terrain.js)
     else if (e.t === 'day') newDay(s); // nuit dormie au feu (camp.js)
-    else if (e.t === 'milestone' || e.t === 'crisis') { app.hud.toast.textContent = e.key || e.crisis.replace(/_/g, ' '); app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2500); }
+    else if (e.t === 'milestone' || e.t === 'crisis') { app.hud.toast.textContent = e.key ? MILESTONES.fr[e.key] || e.key : e.crisis.replace(/_/g, ' '); app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2500); }
   }
 }
 
@@ -91,7 +91,7 @@ function frame(t) {
   s.idleIn = (t - app.touchT) / 1000; // secondes sans toucher l'écran : au-delà de 45, les compagnons montent le camp (camp_set.js)
   if (!app.dead && !(app.creating && app.creating.hold)) { app.acc += dt; while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); } } // héros mort : le monde retient son souffle le temps de choisir qui continue
   onEvents(app);
-  if (app.dead) app.move = null; else if (app.creating) stepIntro(app, dt); else { stepIntro.walk(app, dt); stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); } // joystick / manette / clavier + détection + action contextuelle
+  if (app.dead) app.move = null; else if (app.creating) stepIntro(app, dt); else { stepIntro.walk(app, dt); stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); stepWayFx(app, dt); } // joystick / manette / clavier + détection + action contextuelle
   stepBodyFx(app, dt); stepWoundFx(app, dt); // sol qui brûle, mots flottants du corps (combat_fx.js) ; sang, bandages, cicatrices à l'écran (gfx_wounds.js)
   const p = getNpc(s, s.playerIdx, N), ctx = app.ctx;
   renderFrame.world(ctx, s, p, dt, s.settings.shake === false ? 0 : app.shake); app.shake *= 0.85; // caméra cinématique, lumière Z1-Z5, météo

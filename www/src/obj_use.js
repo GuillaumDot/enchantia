@@ -68,7 +68,7 @@ export function usesOf(s, i, o) {
     if (on && on[0] === o.id && k === (on[1] ? 'lie' : 'sit')) continue; // il y est déjà ainsi
     if (k === 'sit' && (lying || U.length >= (CAP[K] || 1))) continue;
     if (LIE.test(k) && U.some((u) => u[0] !== i)) continue;
-    out.push({ k, label: k === 'look' && K === 'stall' ? 'Regarder l\'étal' : USE_FR[k] });
+    out.push({ k, label: k === 'look' && K === 'stall' ? (useObj.stall ? useObj.stall.label(s, o) : 'Regarder l\'étal') : USE_FR[k] });
   }
   return out;
 }
@@ -99,8 +99,8 @@ export function useAct(s, i, it, opt) {
 }
 
 // Contenu du moment (le stock du bourg l'a peut-être vidé depuis) : { inv, x, y, id, tid, own } ; gardé pour la journée.
-function boxOf(s, i, o) {
-  const U = st(s); if (U.day !== s.day) { U.box = {}; U.day = s.day; }
+function boxOf(s, i, o, own) { // own : une boîte déjà faite (la marchandise d'un étal)
+  const U = st(s); if (U.day !== s.day) { U.box = {}; U.day = s.day; } if (own) return (U.box[o.id] = own);
   let b = U.box[o.id]; if (b) { b.x = o.x; b.y = o.y; return b; }
   const kp = keeperOf(s, o), e = kp.who >= 0 ? s.ext[kp.who] : null, tid = townFor(s, e || { town: o.t >= 0 ? o.t : placeAt(o.hx, o.hy), work: [o.hx, o.hy] }), t = townOf(s, tid);
   const H = HOLD[kindOf(o.k)] || HOLD.crate, L = (e && H[e.job]) || H['*'], inv = {};
@@ -122,7 +122,8 @@ export function useObj(s, i, o, k) {
     const r = sleepAt(s, i, null, k === 'nap' ? USE.nap : undefined, K === 'bed' ? USE.soft : 0); standUp(s, i); return r; // le héros : la nuit passe d'un coup (camp.js), allongé sur le banc ou dans la charrette
   }
   if (k === 'look') {
-    const b = boxOf(s, i, o); st(s).open = { id: o.id, x: b.x, y: b.y, idx: i, t: s.tick };
+    const sh = K === 'stall' && useObj.stall ? useObj.stall(s, i, o) : null; if (sh && !sh.box) return sh; // quelqu'un y sert, ou rien n'y est (stall_hero.js)
+    const b = boxOf(s, i, o, sh && sh.box); st(s).open = { id: o.id, x: b.x, y: b.y, idx: i, t: s.tick };
     s.events.push({ t: 'obj_look', idx: i, id: o.id, k: o.k, x: o.x, y: o.y, tick: s.tick });
     return Object.keys(b.inv).length ? { ok: true, text: '', box: b, clip: 'loot_chest' } : { ok: false, text: K === 'stall' ? 'L\'étal est vide.' : `${cap(le)} est vide.`, clip: 'loot_chest' };
   }
@@ -150,7 +151,8 @@ export function feedUse(s, evs) {
   for (const e of evs) {
     if (e.t !== 'loot' || e.idx !== O.idx || e.x !== O.x || e.y !== O.y) continue;
     const b = U.box[O.id]; if (!b) continue; let v = 0;
-    for (const k in e.got) { const g = marketReport.item(k); if (g) townTake(s, b.tid, g, Math.min(e.got[k] * marketReport.units(k), stockOf(townOf(s, b.tid) || { g: [] }, g))); v += barterTrade.valueOf(k) * e.got[k]; }
+    if (b.who !== undefined && useObj.stall) useObj.stall.taken(s, b, e.got);
+    for (const k in e.got) { const g = b.who === undefined && marketReport.item(k); if (g) townTake(s, b.tid, g, Math.min(e.got[k] * marketReport.units(k), stockOf(townOf(s, b.tid) || { g: [] }, g))); v += barterTrade.valueOf(k) * e.got[k]; }
     if (!b.own && v > 0 && e.idx === s.playerIdx) { const p = getNpc(s, e.idx, P); commit(s, 'theft', p.gridX, p.gridY, { value: v, town: b.tid }); }
   }
 }

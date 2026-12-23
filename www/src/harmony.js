@@ -66,12 +66,18 @@ export function harmonyLook(L, npc, ext) {
   L.belt = L.boots;
   if (apron && !L.apron) L.overCol = L.boots;
   // Cape : tissée dans les tons de l'ensemble (entre la couleur forte et les braies), sombre ; la fourrure reste fourrure.
-  if (L.cloak && !L.fur && L.cloak !== FUR) {
+  if (L.cloak && !L.fur && L.cloak !== FUR && !L.ck) {
     if (S) L.cloak = S.cloak;
     else { const [ch, , cL] = toHsl(L.cloak), ph = toHsl(L.pants)[0], hue = mixHue(A[0], ph, 0.5); let lv = cl(cL, 0.14, 0.25); if (Math.abs(lv - top) < 0.05) lv = top > 0.2 ? top - 0.06 : top + 0.07; L.cloak = toHex(mixHue(ch, hue, 0.75), Math.min(0.28, A[1] * 0.8 + 0.05), cl(lv, 0.1, 0.3)); }
   }
+  // Lin blanchi du voile et du béguin, feutre du chapeau, laine du bonnet, teinture sourde du chaperon ; le scapulaire du froc, plus sombre que lui.
+  if (!L.hk) {
+    if (L.head === 'veil' || L.head === 'biggin') L.headCol = poor ? LINEN[1] : rich ? LINEN[4] : LINEN[h(7) % 4];
+    else if (L.head === 'felt') L.headCol = FELT[h(5) % 4]; else if (L.head === 'tuque' || L.head === 'chaperon') { const b = toHsl(L.headCol || L.pants), gap = hueGap(b[0], A[0]); L.headCol = toHex(gap > 40 && gap < 140 && A[1] > 0.2 ? A[0] : b[0], Math.min(b[1], 0.42), cl(b[2], 0.16, 0.34)); }
+  }
+  if (L.over === 'habit' && !L.head.startsWith('ch') && !L.hk) L.headCol = toHex(A[0], Math.min(A[1], 0.3), cl(aL * 0.55, 0.08, 0.2));
   // Coiffe : capuche taillée dans la cape (ou les braies), foulard accordé à la couleur forte, bonnet de feutre sans surcouche.
-  if (L.headCol !== MAIL) {
+  if (L.headCol !== MAIL && !L.hk) {
     if (S && S.head && (L.head === 'bandana' || L.head === 'hood')) L.headCol = S.head;
     else if (L.head === 'hood') L.headCol = L.cloak || (S ? S.cloak : tone(L.pants, 0.2, 0.16, 0.3));
     else if (L.head === 'bandana' && L.headCol) { const b = toHsl(L.headCol), gap = hueGap(b[0], A[0]); L.headCol = gap > 35 && gap < 140 && b[1] > 0.2 && A[1] > 0.2 ? toHex(A[0], Math.min(b[1], A[1]), cl(b[2], 0.18, 0.36)) : tone(L.headCol, 0.5, 0.14, 0.38); }

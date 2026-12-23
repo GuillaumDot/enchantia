@@ -69,7 +69,7 @@ export function routeFxEvents(app, ev) {
     } else if (e.t === 'sever') {
       const m = meshes.get(e.idx + 1), t = getNpc(s, e.idx, NT);
       if (!m) continue;
-      spawnSeveredLimb(ctx.phys, m.position.x, m.position.y, m.position.z, Math.sin(m.rotation.y + 1.6), Math.cos(m.rotation.y + 1.6), gore, t.ageLife & 7);
+      if (!m.userData.beast) spawnSeveredLimb(ctx.phys, m.position.x, m.position.y, m.position.z, Math.sin(m.rotation.y + 1.6), Math.cos(m.rotation.y + 1.6), gore, t.ageLife & 7); // le membre lancé est un bras humain (boîte couleur peau) : pas pour une bête, dont le modèle garde ses pattes
       if (hooks.sound) hooks.sound('hit_crit_dismember', m);
       spawnFloatingText(ctx.floatText, 'sever', '✂', m.position.x, m.position.y + 2, m.position.z);
     } else if (e.t === 'death' || e.t === 'down') { // à terre : même chute ; mort tardive (late) : il gît déjà

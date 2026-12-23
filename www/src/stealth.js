@@ -5,13 +5,13 @@
 // un habitant qui s'est senti suivi reste sur ses gardes le reste du jour (wary : ext.wy). Transitoire : s.wt.hs, s.wt.hc ; sauvé : ext.wy.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { hiding, noticed, noticeR } from './perceive.js';
+import { hiding, noticed, noticeR, inCover } from './perceive.js'; import { lightAt } from './light.js';
 import { inParty } from './relations.js';
 import { witnesses } from './repute.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
-// keep : vu une fois, il reste à l'œil (ticks) ; chill : un frisson au plus toutes les … ; near : rayon du frisson ; edge : il s'en faut de …
-export const STEALTH = Object.freeze({ keep: 80, chill: 1200, near: 4, edge: 1 });
+// keep : vu une fois, il reste à l'œil (ticks) ; chill : un frisson au plus toutes les … ; near : rayon du frisson ; edge : il s'en faut de … ; eye : cases où l'on suit des yeux qui se baisse
+export const STEALTH = Object.freeze({ keep: 80, chill: 1200, near: 4, edge: 1, eye: 12 });
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const wt = (s) => s.wt || (s.wt = {});
 
@@ -21,10 +21,17 @@ export function heroSees(s, i) {
   const h = s.playerIdx; if (h < 0 || i === h || i >= s.npcCount) return true;
   const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.COMBAT || s.combat || inParty(s, i) || !hiding(s, i, n)) return true;
   const t = s.th && s.th[i]; if (t) return t.see >= 1 || (t.st >= 2 && t.m !== 'stalk');
+  if (heroSees.open && heroSees.open(s, i)) return true; // il se baisse au vu de tous (chasse, jeu, peur : stance.js)
   const W = wt(s), H = W.hs || (W.hs = new Map()), k = H.get(i);
-  if (k !== undefined && (k > s.tick || k === -s.tick - 1)) return k > 0; // déjà tranché à ce pas
+  if (k !== undefined && (k > s.tick || k === -s.tick - 1)) { if (k > 0 && k - s.tick < 10 && heroSees.plain(s, i, n)) H.set(i, s.tick + STEALTH.keep); return k > 0; } // déjà tranché à ce pas ; à découvert et en pleine lumière, on ne perd pas des yeux celui qu'on a repéré
   const v = noticed(s, h, i); H.set(i, v ? s.tick + STEALTH.keep : -s.tick - 1); return v;
 }
+
+// Le héros l'a sous les yeux au moment où il se baisse (stance.js, infiltrate.js) : il le garde à l'œil un moment. Encore visible : proche,
+// à découvert, en pleine lumière.
+heroSees.keep = (s, i) => { const h = s.playerIdx; if (h < 0 || i === h) return; const n = getNpc(s, i, N); if (hiding(s, i, n) || cheb(n, getNpc(s, h, P)) > STEALTH.eye) return; const W = wt(s); (W.hs || (W.hs = new Map())).set(i, s.tick + STEALTH.keep); };
+heroSees.plain = (s, i, n) => cheb(n, getNpc(s, s.playerIdx, P)) <= STEALTH.eye && !inCover(s, n.gridX, n.gridY) && lightAt(s, n.gridX, n.gridY) > 0.6;
+heroSees.open = null; // (s, i) -> vrai : posé par sneak_life.js
 
 // L'être o a-t-il failli remarquer i (il s'en faut de STEALTH.edge cases) sans le voir ?
 export function almost(s, o, i) {

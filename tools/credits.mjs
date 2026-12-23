@@ -14,14 +14,13 @@ const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const link = (t) => esc(t).replace(/(https?:\/\/[^\s,)]+)/g, '<a href="$1" rel="noopener">$1</a>');
 
 export function creditsHtml(md) {
-  const groups = new Map(); let voices = '';
+  const groups = new Map(), short = (L) => { const m = new Map(); for (const f of L) { const r = /^(.*?)_(\d+)\.mp3$/.exec(f) || [0, f.replace(/\.mp3$/, ''), 0]; if (!m.has(r[1])) m.set(r[1], []); m.get(r[1]).push(+r[2]); } return [...m].map(([k, n]) => (n.length > 1 ? `${k} ×${n.length}` : n[0] ? `${k}_${n[0]}` : k)).join(', '); }; // « beast_cow_idle ×5 »
   for (const l of md.split('\n')) {
     const m = /^\| ([\w.-]+\.mp3) \| ([^|]*) \| (.*) \|$/.exec(l);
     if (m) { const k = m[3].trim(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m[1]); continue; }
-    if (/^0 A\.D\., © Wildfire Games — CC-BY-SA 3\.0 : répliques/.test(l)) voices = l;
   }
   const order = [...groups].sort((a, b) => b[1].length - a[1].length);
-  const sec = order.map(([who, files]) => `<h3>${link(who)}</h3>\n<p class="f">${files.length} fichier${files.length > 1 ? 's' : ''} : ${files.map((f) => f.replace(/\.mp3$/, '')).join(', ')}</p>`).join('\n');
+  const sec = order.map(([who, files]) => `<h3>${link(who)}</h3>\n<p class="f">${files.length} fichier${files.length > 1 ? 's' : ''} : ${short(files)}</p>`).join('\n');
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -40,8 +39,8 @@ export function creditsHtml(md) {
 <h2>Police</h2>
 <p>IM Fell English SC — © 2010 Igino Marini, SIL Open Font License 1.1 (texte complet : <a href="./fonts/OFL.txt">fonts/OFL.txt</a>).</p>
 <h2>Sons et voix</h2>
-<p>Vrais enregistrements libres. Modifications faites pour le jeu : coupés, silences retirés, fondus, niveau ramené, parfois hauteur changée (« @0.88 » dans la table des sources), boucles recousues, convertis en MP3. Les fichiers tirés d'œuvres sous CC-BY-SA 3.0 restent sous CC-BY-SA 3.0 (<a href="https://creativecommons.org/licenses/by-sa/3.0/" rel="noopener">https://creativecommons.org/licenses/by-sa/3.0/</a>), modifications comprises ; ceux sous CC-BY 3.0 sous CC-BY 3.0 (<a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener">https://creativecommons.org/licenses/by/3.0/</a>). Fichier par fichier, la source d'origine est dans docs/CREDITS_AUDIO.md du dépôt.</p>
-${voices ? `<p>Voix des habitants : ${link(voices)}</p>\n` : ''}${sec}
+<p>Vrais enregistrements libres. Modifications faites pour le jeu : coupés, silences retirés, fondus, niveau ramené, parfois hauteur changée (« @0.88 » dans la table des sources), boucles recousues, convertis en MP3. Les fichiers tirés d'œuvres sous CC-BY-SA 3.0 restent sous CC-BY-SA 3.0 (<a href="https://creativecommons.org/licenses/by-sa/3.0/" rel="noopener">https://creativecommons.org/licenses/by-sa/3.0/</a>), modifications comprises ; ceux sous CC-BY 3.0 sous CC-BY 3.0 (<a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener">https://creativecommons.org/licenses/by/3.0/</a>) ; ceux sous CC-BY 4.0 sous CC-BY 4.0 (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">https://creativecommons.org/licenses/by/4.0/</a>) ; celui sous CC-BY-SA 4.0 sous CC-BY-SA 4.0 (<a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener">https://creativecommons.org/licenses/by-sa/4.0/</a>), modifications comprises. Là où la table dit « CC-BY 3.0 ou 4.0 », la version est celle de la page d'origine à la date du dépôt (lien dans la table). Fichier par fichier, la source d'origine est dans docs/CREDITS_AUDIO.md du dépôt.</p>
+${sec}
 </main>
 <p class="back"><a href="./">← Retour au jeu</a></p>
 </body>

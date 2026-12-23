@@ -52,8 +52,9 @@ function mesh(name, g, parent, x = 0, y = 0, z = 0) {
   o.name = name; o.position.set(x, y, z); parent.add(o); return o;
 }
 
+const LONG = /^(robe|gown|habit)$/; // jusqu'aux pieds
 function torso(L, k) { // corps fixe : buste, bassin, ceinture, surcouche, armure, cape, objets de dos
-  const b = k.build, sh = b.sh, th = b.thick, hip = b.hip, ax = 0.3 * sh, shirt = k.bare ? k.skin : k.over === 'robe' ? k.overCol : k.shirt, met = k.metal;
+  const b = k.build, sh = b.sh, th = b.thick, hip = b.hip, ax = 0.3 * sh, shirt = k.bare ? k.skin : LONG.test(k.over) ? k.overCol : k.shirt, met = k.metal;
   P(L, SPH(), shirt, 0, 1.55, -0.01, 0.17 * sh, 0.07, 0.11); // trapèzes
   P(L, SPH(), shirt, 0, 1.36, 0, 0.235 * sh * th, 0.21, 0.145 * th);
   if (k.sex) for (const s of [-1, 1]) P(L, SPH(8, 6), shirt, s * 0.07, 1.31, 0.085, 0.068, 0.06, 0.055);
@@ -67,7 +68,7 @@ function torso(L, k) { // corps fixe : buste, bassin, ceinture, surcouche, armur
   if (k.over === 'vest') P(L, SPH(10, 6, PI / 2 + 0.38, 2 * PI - 0.76, 0, PI * 0.72), ov, 0, 1.36, 0, 0.255 * sh * th, 0.23, 0.16 * th);
   else if (k.over === 'tabard') { for (const z of [0.165, -0.155]) P(L, BOX(), ov, 0, 0.98, z * th, 0.3 * sh, 0.95, 0.02); P(L, BOX(), k.trim || 0xb09030, 0, 1.3, 0.18 * th, 0.1, 0.12, 0.01); }
   else if (k.over === 'apron') { P(L, BOX(), 0x4a3020, 0, 0.98, 0.165 * th, 0.3, 0.85, 0.025); P(L, BOX(), 0x3a2418, 0, 1.5, 0.13, 0.26, 0.025, 0.02); }
-  else if (k.over === 'robe') { P(L, CYL(0.2, 0.34, 12, true), ov, 0, 0.5, 0, hip, 0.9, 0.85); P(L, BOX(), k.trim || k.belt, 0, 1.1, 0.15, 0.06, 0.7, 0.02); }
+  else if (LONG.test(k.over)) { P(L, CYL(0.2, 0.34, 12, true), ov, 0, 0.5, 0, hip, 0.9, 0.85); P(L, BOX(), k.trim || k.belt, 0, 1.1, 0.15, 0.06, 0.7, 0.02); }
   else if (k.over === 'rags') { P(L, CYL(0.19, 0.27, 9, true), ov, 0, 0.76, 0, hip, 0.36, 0.8); P(L, BOX(), ov, 0, 1.3, 0.13 * th, 0.06, 0.55, 0.03, 0, 0, 0.7); }
   else P(L, CYL(0.18, 0.23, 10, true), shirt, 0, 0.83, 0, hip, 0.22, 0.78);
   if (k.armor === 1) { P(L, SPH(), 0x6a5438, 0, 1.33, 0, 0.25 * sh * th, 0.24, 0.16 * th); for (const y of [1.2, 1.3, 1.42]) P(L, TOR(0.06, 12), 0x4a3a26, 0, y, 0, 0.22 * sh * th, 0.14 * th, 1, PI / 2); }
@@ -114,7 +115,7 @@ function headParts(L, k) { // tête locale (centre du crâne) : visage, cheveux,
 }
 
 function limb(L, k, arm) { // membre local au pivot (vers -Y)
-  const t = k.build.thick * (k.sex ? 0.88 : 1), met = k.metal, sl = k.bare ? k.skin : k.over === 'robe' ? k.overCol : k.shirt;
+  const t = k.build.thick * (k.sex ? 0.88 : 1), met = k.metal, sl = k.bare ? k.skin : LONG.test(k.over) ? k.overCol : k.shirt;
   if (arm) {
     P(L, CAP(0.068, 0.28), k.armor >= 2 ? met : sl, 0, -0.15, 0, t, 1, t, 0, 0, 0, k.armor >= 2 ? 1 : 0);
     P(L, CAP(0.058, 0.24), k.rolled || k.bare ? k.skin : sl, 0, -0.45, 0.01, t, 1, t);

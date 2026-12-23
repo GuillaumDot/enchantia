@@ -10,6 +10,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { worldOf } from './climate.js';
 import { placeAt } from './repute.js';
+import { FAUNA_KINDS } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 // Genres de souvenirs (ordre figé : l'indice est sauvegardé ; ajouter en fin). w force de départ, keep 0 jours, 1 mois, 2 toute la partie ;
@@ -22,7 +23,7 @@ export const MK = Object.freeze([
   ['wed', 6, 2, 40, 10, 0], ['avenge', 6, 2, 30, 40, 10], ['wound', 3, 0, -30, -15, -6], ['fend', 2, 0, -10, 0, 4] // sang versé sans raison / à bon droit (blood_who.js)
 ]);
 export const MKEY = Object.freeze(Object.fromEntries(MK.map((k, j) => [k[0], j])));
-export const SPECIES = Object.freeze(['wolf', 'boar', 'bear', 'stag', 'wyrm', 'bandit']);
+export const SPECIES = Object.freeze(['wolf', 'boar', 'bear', 'stag', 'wyrm', 'bandit', '', ...FAUNA_KINDS]); // rang sauvegardé : ajouter en fin ; '' (6) : une bête sans nom d'espèce (blood_who.js) ; ensuite la faune, dans l'ordre de ses fiches
 export const MEMO = Object.freeze({ max: 160, wit: 3, see: 8, merge: 5, fade: [0.86, 0.975, 1], keep: 2, forget: 0.7, told: 6 });
 const KIN = new Set([MKEY.kill, MKEY.save, MKEY.help, MKEY.rob, MKEY.beat, MKEY.broke, MKEY.fall, MKEY.wed, MKEY.avenge, MKEY.maul, MKEY.left, MKEY.wound]); // ce qui touche toute la famille
 

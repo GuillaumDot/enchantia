@@ -3,7 +3,8 @@
 // pierre, le pêcheur ravaude son filet assis, le hale et vide le poisson, le bûcheron empile, le mineur pique à genoux, le chasseur
 // racle la peau et empenne ses flèches, le palefrenier étrille et cure l'écurie, on fourche le foin, le marchand compte et pèse,
 // l'aubergiste verse, le prêtre bénit, l'herboriste pile et pend ses simples, le mage trace ses runes et médite, le soldat s'exerce,
-// la maison bat les tapis et file la laine, le mendiant agite sa sébile, le roulier vérifie la roue et serre la charge.
+// la maison bat les tapis et file la laine, le mendiant agite sa sébile, le roulier vérifie la roue et serre la charge,
+// le tailleur coud, mesure et plie, le tisserand lance la navette, le teinturier remue sa cuve.
 import { KNEE1 } from './clips_move.js';
 const K = (s) => s.replace(/\n\s*/g, '');
 const LEGS = 'thL:-.3 shL:.35 thR:.2 shR:.28', SL = 'hp:0,0,0,0,-.71,0 th:-2.23,0,.24 sh:2.55 ft:-.31'; // appuis décalés ; jambes de l'assis par terre
@@ -75,5 +76,19 @@ export const TRADE_CLIPS = {
   check_wheel: { d: 2.8, loop: 1, ...SEAT, k: K(`0|${LOW} sp:.42 ch:.14 hd:.1,.2 uaR:-1.2,-.2,.3 faR:-.5 uaL:-.7,-.2,.05 faL:-.9;1|uaR:-1.35,-.1,.4 faR:-.3 haR:.3;1.6|hd:.1,-.1;
     2.2|uaR:-1.2,-.2,.3 faR:-.5 haR:0 hd:.1,.2`) },
   tie_load: { d: 1.4, loop: 1, ev: '.5:grip', k: K(`0|sp:-.05 ch:-.05 hd:-.1 uaL:-1.9,-.2,.15 faL:-.6 uaR:-1.75,-.2,.15 faR:-.8 ${LEGS};.5|hp:0,0,0,0,-.04,-.05 sp:-.15 ch:-.1 uaL:-1.4,-.25,.1 faL:-1.1 uaR:-1.3,-.25,.1 faR:-1.2;
-    .9|sp:-.08 uaL:-1.85,-.2,.15 faL:-.65 uaR:-1.7,-.2,.15 faR:-.85`) }
+    .9|sp:-.08 uaL:-1.85,-.2,.15 faL:-.65 uaR:-1.7,-.2,.15 faR:-.85`) },
+  // Tailleur : assis en tailleur, l'aiguille pique puis tire le fil au bout du bras ; debout, l'aune tendue d'une main à l'autre ; plier l'étoffe
+  sew: { d: 2.4, loop: 1, ...SEAT, k: K(`0|${SL} sp:.32 ch:.2 hd:.42 uaR:-.85,-.4,.05 faR:-1.45 uaL:-.85,-.35,.05 faL:-1.5;.4|uaL:-.9,-.42,0 faL:-1.45 haL:.35;
+    1|uaL:-1.35,.05,.42 faL:-1.15 haL:-.1 hd:.34,.12 ch:.16,.08;1.3|uaL:-1.4,.1,.48 faL:-1.05;1.8|uaL:-.95,-.3,.08 faL:-1.5 haL:.1 hd:.42,0 ch:.2,0;2.1|uaR:-.9,-.35,.08 faR:-1.5 haR:-.15`) },
+  measure_cloth: { d: 3, loop: 1, ev: '.9:rustle 2.2:rustle', k: K(`0|sp:.1 ch:.05 hd:.2 uaL:-1.15,-.35,.1 faL:-1.1 uaR:-1.15,-.35,.1 faR:-1.1 ${LEGS};.9|sp:.05,.08 ch:0,.12 hd:.1,-.3 uaL:-1.3,-.1,.35 faL:-.7 uaR:-1.5,.35,.75 faR:-.2 haR:-.2;
+    1.5|hd:.12,-.35;2.2|sp:.15 ch:.1 hd:.3 uaL:-1.1,-.4,.05 faL:-1.2 uaR:-1.1,-.4,.05 faR:-1.2 haR:0;2.6|sp:.12 ch:.06 hd:.22`) },
+  fold_cloth: { d: 3, loop: 1, ev: '.7:rustle 1.9:rustle', k: K(`0|sp:.05 ch:.02 hd:.12 uaL:-1.45,.2,.5 faL:-.45 uaR:-1.45,.2,.5 faR:-.45 ${LEGS};.7|sp:.12 hd:.22 uaL:-1.2,-.4,.08 faL:-.95 uaR:-1.2,-.4,.08 faR:-.95;
+    1.2|sp:.25 ch:.12 hd:.32 ua:-.8,-.4,.05 fa:-1.35;1.9|sp:.3 ch:.15 uaR:-.95,-.25,.1 faR:-.9 haR:.3;2.4|uaR:-.75,-.4,.05 faR:-1.3 haR:0`) },
+  // Tisserand, debout au métier : la navette passe d'une main à l'autre entre les fils, puis le peigne tasse d'un coup sec
+  weave: { d: 2.4, loop: 1, ev: '.35:whoosh_s .8:poke 1.55:whoosh_s 2:poke', k: K(`0|sp:.28 ch:.14 hd:.25 uaL:-1.2,-.1,.3 faL:-.85 uaR:-1.15,.1,.5 faR:-.7 ${LEGS};.35|sp:.28,.08 ch:.14,.12 uaR:-1.25,-.45,.02 faR:-.75 uaL:-1.2,-.3,.12 faL:-.95 hd:.25,.18;
+    .8|sp:.18 ch:.08,0 uaL:-.85,-.15,.25 faL:-1.35 uaR:-.95,-.2,.2 faR:-1.25;1.2|sp:.28 ch:.14 uaL:-1.15,.1,.5 faL:-.7 uaR:-1.2,-.1,.3 faR:-.85 hd:.25;
+    1.55|sp:.28,-.08 ch:.14,-.12 uaL:-1.25,-.45,.02 faL:-.75 uaR:-1.2,-.3,.12 faR:-.95 hd:.25,-.18;2|sp:.18 ch:.08,0 uaL:-.95,-.2,.2 faL:-1.25 uaR:-.85,-.15,.25 faR:-1.35`) },
+  // Teinturier : à deux mains sur la perche, il retourne l'étoffe au fond de la cuve, puis en lève un pan pour juger la couleur
+  stir_vat: { d: 2.8, loop: 1, ev: '.7:squirt 2:squirt', k: K(`0|hp:0,0,0,0,-.03 sp:.4 ch:.18 hd:.15 uaL:-1.2,-.35,.08 faL:-.5 uaR:-.95,-.45,.05 faR:-.85 ${LEGS};.7|sp:.48,.15 ch:.2,.12 uaL:-1.3,-.1,.25 faL:-.35 uaR:-1.05,-.6,-.02 faR:-.75;
+    1.4|hp:0,0,0,0,-.06 sp:.55 ch:.24 hd:.2 uaL:-1.1,-.35,.08 faL:-.35 uaR:-.85,-.45,.05 faR:-.7;2|sp:.45,-.15 ch:.18,-.12 uaL:-1.2,-.55,0 faL:-.45 uaR:-1,-.2,.2 faR:-.8`) }
 };

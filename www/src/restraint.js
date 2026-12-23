@@ -12,6 +12,7 @@ import { traitsOf } from './hero_traits.js';
 import { discLevel, D } from './disciplines.js';
 import { judge, nerveOf, mightOf, seemOf } from './judge.js';
 import { isPredator } from './beast_mood.js';
+import { tameKind } from './fauna.js';
 import { inParty, sideOf, isFeud, REL, SIDE } from './relations.js';
 import { opinionOf, TONE } from './npc_bonds.js';
 
@@ -29,7 +30,7 @@ const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - 
 export function stanceOf(s, i, t) {
   if (i === s.playerIdx || inParty(s, i) || t < 0) return 'serious';
   const n = getNpc(s, i, N), e = s.ext[i] || {}, r = judge(s, i, t);
-  if (n.bitFlags & FL.BEAST) return !e.kind && !e.boss && r.odds >= RESTRAIN.beast && (n.hunger | 0) <= 200 && (isPredator(n, e) || (n.beastVar & 3) === 1) ? 'bluff' : 'serious'; // repue : elle gronde et charge pour rire ; affamée, elle mange
+  if (n.bitFlags & FL.BEAST) return !tameKind(e) && !e.boss && !e.lgd && r.odds >= RESTRAIN.beast && (n.hunger | 0) <= 200 && (isPredator(n, e) || (n.beastVar & 3) === 1) ? 'bluff' : 'serious'; // repue : elle gronde et charge pour rire ; affamée, elle mange
   if (r.odds < RESTRAIN.weak || mightOf(s, i) / Math.max(0.5, seemOf(s, t, 1)) < RESTRAIN.alone || (t === s.playerIdx && isFeud(s, i) && opinionOf(s, i) <= TONE.fear)) return 'serious'; // à sa mesure, ou une vieille haine
   const tk = traitsOf(s, i).temper.k, warm = t === s.playerIdx && opinionOf(s, i) >= TONE.warm, duty = sideOf(s, i, n) === SIDE.TOWN;
   if (warm || (duty && !MOCK[tk])) return 'spare'; // un ami, ou un garde qui fait son devoir : on raisonne
@@ -46,7 +47,7 @@ export function wear(s, i, k, odds) {
 }
 
 // i cède devant to : il baisse les armes et sort du combat (le héros cède avec les siens). Retourne la liste de ceux qui cèdent.
-export function yieldTo(s, i, to) {
+export function yieldTo(s, i, to, no = false) { // no : to lui refuse la grâce (surrender.js), il sort de la mêlée quand même et s'éloigne
   const cb = s.combat; if (!cb) return [];
   const who = i === s.playerIdx ? Array.from(cb.slots.subarray(0, cb.n)).filter((j) => inParty(s, j)) : [i], out = cb.out || (cb.out = new Set());
   for (const j of who) {
@@ -54,8 +55,8 @@ export function yieldTo(s, i, to) {
     const e = s.ext[j] || (s.ext[j] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
     e.calm = e.rest = s.tick + REL.routT; // il ne revient pas à la charge
   }
-  if (i === s.playerIdx) for (let k = 0; k < cb.n; k++) { const j = cb.slots[k], e = s.ext[j]; if (!inParty(s, j) && e) { e.calm = s.tick + REL.routT; e.prov = 0; } }
-  s.events.push({ t: 'yield', idx: i, to, tick: s.tick });
+  for (let k = 0; k < cb.n; k++) { const e = s.ext[cb.slots[k]]; if (e && e.order === 'attack' && who.includes(e.tgt)) { e.order = 'follow'; e.tgt = -1; } } // l'ordre d'abattre un homme qui se rend tombe
+  s.events.push({ t: 'yield', idx: i, to, no: no ? 1 : 0, tick: s.tick });
   return who;
 }
 

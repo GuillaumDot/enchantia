@@ -1,0 +1,52 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 10,
+  "wait": 12,
+  "eval": "Promise.all(['state','mine_sites','fauna','beast_voice','audio_fx','way_hero','cartographers','atlas'].map((m) => import('./src/' + m + '.js'))).then(([ST, MS, FA, BV, FX, WH]) => { window.__m = { ST, MS, FA, BV, FX, WH }; ST.setNpc(s, s.playerIdx, { hunger: 0, thirst: 0, fatigue: 0 }); s.ext[s.playerIdx].inv.torch = 3; const L = s.structures.filter((q) => q.kind === 'market_stall').length; return { ver: document.getElementById('ver') && document.getElementById('ver').textContent, etals: L, tisserands: s.ext.filter((e) => e && e.tx).length, cartographes: s.ext.filter((e) => e && e.mp).length }; })",
+  "shot": "/mnt/project-files/rendu/v22_8/brumeval.png"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { const { ST, FA } = window.__m, p = ST.getNpc(s, s.playerIdx, {}); let b = null, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = ST.getNpc(s, i, {}); if (!e || e.kind !== 'aurochs' || !(n.bitFlags & 1) || Math.abs(n.gridX) > 1000) continue; const d = Math.hypot(n.gridX - p.gridX, n.gridY - p.gridY); if (d < bd) { bd = d; b = i; } } if (b === null) return 'aucun aurochs'; const n = ST.getNpc(s, b, {}); window.__a = b; for (let r = 7; r < 14; r++) for (let a = 0; a < 16; a++) { const x = Math.round(n.gridX + Math.cos(a / 2.55) * r), y = Math.round(n.gridY + Math.sin(a / 2.55) * r); if (!s.blocked(x, y, s.playerIdx)) { ST.setNpc(s, s.playerIdx, { gridX: x, gridY: y }); return [b, bd | 0, x, y]; } } })()"
+ },
+ {
+  "wait": 16,
+  "eval": "(() => { const { ST, FX, BV } = window.__m, i = window.__a, m = app.ctx.entityMeshes.get(ST.getNpc(s, i, {}).entityId); return { vu: !!m, asset: m && m.userData.kind, voix: ['idle', 'alert', 'attack', 'pain', 'death'].map((k) => FX.voiceKey(s, i, k)), cri: m ? FX.cryAt(s, i, 'idle', m) : null, repos: BV.restCall('aurochs', 12, 0) }; })()",
+  "shot": "/mnt/project-files/rendu/v22_8/aurochs.png"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const { ST, MS } = window.__m, m = MS.wildMines()[0]; ST.setNpc(s, s.playerIdx, { gridX: m.cave[0] - m.in[0] * 2, gridY: m.cave[1] - m.in[1] * 2 }); return [m.name, m.cave, m.in, m.ore]; })()"
+ },
+ {
+  "wait": 16,
+  "shot": "/mnt/project-files/rendu/v22_8/mine_dehors.png",
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => x.offsetParent && /[Ee]ntrer|[Dd]escendre|⛏/.test(x.textContent + (x.ariaLabel || '') + x.title)); if (b) b.click(); return b ? 'clic : ' + b.textContent.trim() : [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => (x.textContent.trim() || x.ariaLabel || x.title || '').slice(0, 26)).filter(Boolean); })()"
+ },
+ {
+  "wait": 8,
+  "eval": "(() => { const { ST, WH } = window.__m, p = ST.getNpc(s, s.playerIdx, {}); return { x: p.gridX, y: p.gridY, chemin: WH.traceStart(s, 'trail'), boutons: [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => (x.textContent.trim() || x.ariaLabel || x.title || '').slice(0, 26)).filter(Boolean) }; })()",
+  "shot": "/mnt/project-files/rendu/v22_8/mine_dedans.png"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => x.offsetParent && /[Ss]ortir|☀|[Rr]emonter/.test(x.textContent + (x.ariaLabel || '') + x.title)); if (b) b.click(); return b ? 'clic : ' + b.textContent.trim() : [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => (x.textContent.trim() || x.ariaLabel || x.title || '').slice(0, 26)).filter(Boolean); })()"
+ },
+ {
+  "wait": 8,
+  "eval": "(() => { const { ST } = window.__m, p = ST.getNpc(s, s.playerIdx, {}); return [p.gridX, p.gridY]; })()"
+ },
+ {
+  "wait": 1,
+  "eval": "import('./src/caravan.js').then((C) => { const { ST } = window.__m, L = C.cartsOf(s).filter((c) => !c.dead && Math.abs(c.x) < 400), c = L[0]; if (!c) return 'aucun attelage'; for (let r = 4; r < 9; r++) for (let a = 0; a < 16; a++) { const x = Math.round(c.x + Math.cos(a / 2.55) * r), y = Math.round(c.y + Math.sin(a / 2.55) * r); if (!s.blocked(x, y, s.playerIdx)) { ST.setNpc(s, s.playerIdx, { gridX: x, gridY: y }); return [L.length, c.x, c.y, x, y]; } } })"
+ },
+ {
+  "wait": 16,
+  "shot": "/mnt/project-files/rendu/v22_8/route.png",
+  "eval": "({ toast: document.getElementById('toast').textContent, combat: !!s.combat })"
+ }
+]

@@ -14,10 +14,12 @@ import { ALLOYS } from './forge_work.js';
 import { prepOf } from './alchemy.js';
 import { getNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
+import { LGD_KINDS, lgdTrophy } from './lgd_data.js';
 import { placeName } from './repute.js';
 import { itemName } from './interact_env.js';
 import { nameOf } from './interact_npc.js';
 import { placeAt, RENT } from './owner.js';
+import { docOf, KINDS } from './wr_store.js';
 
 // Ce que la nature donne, et par quel geste.
 export const SOURCE_FR = Object.freeze({ wood: 'coupé en forêt', rock: 'tiré de la roche', vein: 'extrait d\'un filon', field: 'récolté aux champs', pick: 'cueilli dans la nature',
@@ -26,7 +28,7 @@ export const SOURCE_FR = Object.freeze({ wood: 'coupé en forêt', rock: 'tiré 
 const RAW = {}, raw = (src, keys) => { for (const k of keys.split(' ')) RAW[k] = src; };
 raw('wood', 'log resin'); raw('rock', 'stone'); raw('vein', 'ore_iron ore_coal ore_copper ore_silver ore_gold ore_starsteel');
 raw('field', CROPS.map((c) => c.key).join(' ') + ' grape fodder'); raw('pick', 'herb berries mushroom reed honey sage nightshade yarrow mandrake moss ember_root saffron wolfsbane');
-raw('hunt', 'meat pelt hide tusk fat antler scale heart bones fang gall feather sinew'); raw('herd', 'wool milk egg'); raw('fish', 'fish'); raw('water', 'water'); raw('shore', 'salt');
+raw('hunt', 'meat pelt hide tusk fat antler scale heart bones fang gall feather sinew ' + LGD_KINDS.map(lgdTrophy).join(' ')); raw('herd', 'wool milk egg'); raw('fish', 'fish'); raw('water', 'water'); raw('shore', 'salt');
 raw('old', 'relic'); raw('mint', 'copper'); raw('time', 'rot'); raw('dead', 'twig branch'); // bois mort (deadwood.js)
 // Ouvrages que ni l'Atelier ni la forge ne listaient : la recette dit enfin de quoi ils sont faits.
 const X = (inp, bench) => ({ inp, bench });
@@ -35,7 +37,7 @@ const EXTRA = { rope: X({ thread: 4 }, 'hand'), thread: X({ flax: 1 }, 'hand'), 
   spirit: X({ ale: 1 }, 'alembic'), helm_hood: X({ wool: 2 }, 'hand'), helm_cap: X({ leather: 1 }, 'hand'), helm_skullcap: X({ ingot_iron: 1 }, 'forge'), helm_nasal: X({ ingot_iron: 2 }, 'forge'),
   helm_kettle: X({ ingot_iron: 2 }, 'forge'), helm_horned: X({ ingot_iron: 2, antler: 2 }, 'forge'),
   helm_straw: X({ wheat: 2 }, 'hand'), helm_fur: X({ pelt: 1 }, 'hand'), helm_coif: X({ ingot_iron: 3, leather: 1 }, 'forge'), helm_bascinet: X({ ingot_iron: 2 }, 'forge'), helm_greathelm: X({ ingot_iron: 3 }, 'forge'), ingot_bronze: X(ALLOYS.bronze.inp, 'forge'), ingot_silver: X(ALLOYS.silver.inp, 'forge'), ingot_starsteel: X(ALLOYS.starsteel.inp, 'forge') };
-const VERB = { forge: 'Forgé', wood: 'Façonné à l\'établi', stone: 'Taillé', hand: 'Fait à la main', fire: 'Préparé au feu', alembic: 'Distillé' };
+const VERB = { pen: 'Écrit', draw: 'Dessiné', forge: 'Forgé', wood: 'Façonné à l\'établi', stone: 'Taillé', hand: 'Fait à la main', fire: 'Préparé au feu', alembic: 'Distillé' };
 const TRADE = { forge: 4, alembic: 3 }; // établi -> métier (classe) de l'artisan ; les autres ouvrages se font au foyer
 
 export const sourceOf = (key) => RAW[key] || '';
@@ -83,8 +85,14 @@ function crafter(s, town, cls) {
   C.m.set(k, best >= 0 ? best : far); return C.m.get(k);
 }
 
+// Un écrit, une carte : son auteur, son bourg, son jour (wr_store.js).
+function penned(s, key, r) {
+  const hand = r.a >= 0 && r.a < s.npcCount && getNpc(s, r.a, N).entityId === r.e ? r.a : -1;
+  return { key, how: 'made', src: '', by: r.k === 'map' ? 'draw' : 'pen', mats: KINDS[r.k].need, raw: null, maker: hand, pen: r.n, town: r.t ?? -1, day: r.d | 0, spoil: false };
+}
 // Origine d'un exemplaire. ref : { idx, key } (porté), { item } (objet forgé suivi), { x, y, key } (posé là).
 export function originOf(s, ref) {
+  const dk = ref.item ? '' : String(ref.key), doc = dk.startsWith('wr_') && docOf(s, dk); if (doc) return penned(s, dk, doc);
   const it = ref.item || null, key = it ? it.key : ref.key, m = madeOf(key), o = { key, how: RAW[key] ? 'raw' : m ? 'made' : 'unknown', src: RAW[key] || '', by: m ? m.bench : '', mats: m ? m.inp : null, raw: rawOf(key), maker: -1, town: -1, day: 0, spoil: false };
   const lz = !it && ref.idx >= 0 && (s.ext[ref.idx] || E0).lz, idx = it ? it.owner : lz && lz[ref.key] !== undefined ? lz[ref.key] % 1000 : ref.idx, e = idx >= 0 ? s.ext[idx] || E0 : E0; // loué : d'où le tient son bailleur
   if (it && it.mark) { o.maker = (it.mark & 0xffff) - 1; o.day = (it.mark >>> 16) & 0xff; o.town = (s.ext[o.maker] || E0).town ?? -1; if (o.maker === s.playerIdx) o.town = -2; return o; } // le poinçon dit tout
@@ -100,7 +108,7 @@ export function originOf(s, ref) {
 
 const FR = { barley: 'orge', hops: 'houblon', grape: 'raisin', fodder: 'fourrage', water: 'eau', copper: 'cuivre', charcoal: 'charbon de bois', paper: 'papier', spirit: 'eau-de-vie', snare: 'collet',
   bear_trap: 'piège à ours', spike_pit: 'fosse à pieux', tripwire_bell: 'fil à clochette', oil_slick: 'flaque d\'huile', deadfall: 'assommoir' };
-const SELF = { forge: 'Forgé', wood: 'Façonné', stone: 'Taillé', fire: 'Préparé', alembic: 'Distillé' };
+const SELF = { pen: 'Écrit', draw: 'Dessiné', forge: 'Forgé', wood: 'Façonné', stone: 'Taillé', fire: 'Préparé', alembic: 'Distillé' };
 const label = (k) => FR[k] || (k.endsWith('_seed') ? 'semences' : itemName(k)), cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const list = (o) => Object.keys(o).map((k) => label(k) + (o[k] > 1 ? ' ×' + o[k] : '')).join(', ');
 const who = (s, i) => { const n = getNpc(s, i, N), e = s.ext[i] || E0; return nameOf(n, e) + (e.fam ? ' ' + e.fam : ''); };
@@ -110,7 +118,7 @@ export function originText(s, o) {
   if (o.how === 'raw') return `${cap(label(o.key))} : ${SOURCE_FR[o.src]}${o.town >= 0 && o.src !== 'old' && o.src !== 'mint' ? ', du côté ' + placeName.of(o.town) : ''}.`;
   if (o.how !== 'made') return '';
   const self = o.maker >= 0 && o.maker === s.playerIdx, place = o.far !== undefined ? o.far : o.town;
-  const by = self ? 'de tes mains' : o.maker >= 0 ? `par ${who(s, o.maker)}` + (place >= 0 ? ', ' + placeName.of(place) : '') : place >= 0 ? at(place) : '';
+  const by = self ? 'de tes mains' : o.maker >= 0 || o.pen ? `par ${o.pen || who(s, o.maker)}` + (place >= 0 ? ', ' + placeName.of(place) : '') : place >= 0 ? at(place) : '';
   const head = `${self ? SELF[o.by] || 'Fait' : VERB[o.by] || 'Fait'}${by ? ' ' + by : ''}${o.day ? `, au jour ${o.day}` : ''}${o.far !== undefined && o.town >= 0 ? `, venu par la route jusqu'${at(o.town).replace(/^à /, 'à ')}` : ''}.`;
   const rawK = o.raw ? Object.keys(o.raw).filter((k) => !(o.mats && o.mats[k])) : [];
   return (o.spoil ? 'Butin de rapine. ' : '') + head + (o.mats ? ` Il y faut : ${list(o.mats)}` + (rawK.length ? ` (au départ : ${rawK.map(label).join(', ')}).` : '.') : '');

@@ -3,7 +3,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D, nextItemUid, dispatchIntent } from './state.js';
 import { getCell } from './grid.js';
-import { placeModule } from './building.js';
+import { placeModule } from './building.js'; import { wayAction, useWay } from './way_hero.js';
 import { resolveDoorAction } from './combat.js';
 import { dropAt, pileAt, findPile, lookOf } from './ground.js'; import { aimAt } from './act_rank.js';
 import { openLoot, takeLoot } from './loot.js';
@@ -105,6 +105,7 @@ findWorldObject.all = (s, p) => {
     const q = buildInfo(s, p.gridX + dx, p.gridY + dy);
     if (q) L.push({ kind: 'site', id: q.id, label: 'Bâtir', name: 'Chantier', x: q.x, y: q.y, dist: Math.max(Math.abs(dx), Math.abs(dy)), sidx: 0 });
   }
+  const wy = wayAction(s, p); if (wy) L.push(wy); // sentier, route ou parvis en chantier (way_hero.js)
   const g = findPile(s, p); // objets au sol : un objet seul se ramasse, un tas s'ouvre (fenêtre de fouille)
   if (g) L.push(Object.assign(g, { label: g.units === 1 ? 'Ramasser' : 'Fouiller', name: pileName(pileAt(s, g.x, g.y)) }));
   return L;
@@ -118,6 +119,7 @@ export function useWorldObject(s, idx, it) {
     const got = takeLoot(s, idx, openLoot(s, { ref: pile, x: pile.x, y: pile.y })).got;
     return { ok: true, text: '+ ' + lootText(got), loot: got, clip: 'loot_chest' };
   }
+  if (it.kind === 'way') return s.combat ? { ok: false, text: 'Pas le moment !' } : useWay(s, it); // un pas de chemin après l'autre (way_life.js)
   if (it.kind === 'site') return s.combat ? { ok: false, text: 'Pas le moment !' } : helpSite(s, idx, it.id); // un coup de main au chantier public (build_world.js)
   const st = s.structures[(it.sidx | 0) - 1];
   if (!st || st.broken || st.taken) return { ok: false, text: 'Plus rien ici.' };

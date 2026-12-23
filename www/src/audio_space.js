@@ -62,6 +62,7 @@ export function spatialIn(A, dest, x, y, z, vol = 1, keep = false, kind = -1, lo
   if (SP.cap) { ch.cap = SP.cap; lp.Q.value = -3; SP.cap = 0; } // aigus plafonnés (audio_soft.mixOf, posé par audio.voice), sans bosse de résonance
   lp.type = 'lowpass'; g.gain.value = vol; g.connect(lp); lp.connect(p); p.connect(dest);
   if (SP.verb) { ch.w = c.createGain(); g.connect(ch.w); ch.w.connect(SP.verb.in); }
+  if (!Number.isFinite(x + y + z)) { x = SP.lx; y = 0; z = SP.lz; }
   const occ = moveSpatial(ch, x, y, z, vol, true);
   if (kind >= 0 && spatialIn.heard) spatialIn.heard(x, z, A.lx ?? SP.lx, A.lz ?? SP.lz, loud * g.gain.value / (vol || 1), occ, kind); // ce que le héros entend se voit
   return keep ? ch : g;
@@ -69,6 +70,7 @@ export function spatialIn(A, dest, x, y, z, vol = 1, keep = false, kind = -1, lo
 
 // Replace une source : distance, occlusion, vent et bulle d'écoute recalculés (une source qui dure : 4 fois par seconde au plus).
 export function moveSpatial(ch, x, y, z, vol = 1, now = false) {
+  if (!Number.isFinite(x + y + z)) { x = SP.lx; y = 0; z = SP.lz; if (!Number.isFinite(x + z)) return 0; } // position invalide : chez l'auditeur, jamais une exception en pleine image (un AudioParam refuse le non fini)
   const p = ch.p, d = Math.hypot(x - SP.lx, z - SP.lz), occ = SP.grid && d > 3 ? occlusion(SP.grid, SP.lx / 2, SP.lz / 2, x / 2, z / 2) : 0;
   const wc = d > 8 ? windCarry(SP.wind, x, z, SP.lx, SP.lz) : 0, o = SP.range < 0 ? 0 : heardOut(d, SP.range); // hors de la bulle d'écoute
   const f1 = Math.min(18000 / (1 + d * 0.05) * (1 + 0.3 * wc), 9000 * (1 - occ) + 650), f0 = ch.cap ? Math.min(f1, ch.cap) : f1, f = o ? f0 + (Math.min(f0, HEARD.out[1]) - f0) * o : f0;

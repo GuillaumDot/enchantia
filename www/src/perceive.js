@@ -10,6 +10,7 @@
 // celui qui se cache n'est remarqué, même tout contre, que par plus fort que lui (noticed). L'assassin (ext.asn) s'y entend mieux que personne.
 import { MATH_CAPS } from './data_world.js';
 import { ARMOR_MATRIX } from './data_gear.js';
+import { faunaOf } from './fauna.js';
 import { getNpc, hash2D } from './state.js';
 import { getCell } from './grid.js';
 import { discLevel, D } from './disciplines.js';
@@ -40,8 +41,9 @@ export function inCover(s, x, y) {
 // Les sens de l'être i : { eye, ear, magic } en cases (objet réutilisé). magic : présence sentie à travers couvert, nuit et discrétion.
 export function sensesOf(s, i) {
   const n = getNpc(s, i, Q), e = s.ext[i] || {}, f = n.bitFlags, night = isNight(s), o = OUT;
-  const b = f & FL.BEAST ? (e.kind ? SENSE.kind : SENSE.beast[n.beastVar & 3]) : SENSE.human;
-  o.eye = b[0]; o.ear = b[2]; o.magic = 0; o.nv = f & FL.BEAST ? (e.kind ? 0.2 : NV[n.beastVar & 3]) : 0;
+  const w = f & FL.BEAST && faunaOf(e) ? faunaOf(e).wit : null; // renard, lynx, goule… : leurs sens à eux (fauna.js), pas ceux du bétail
+  const b = f & FL.BEAST ? (w ? w.eye : e.kind ? SENSE.kind : SENSE.beast[n.beastVar & 3]) : SENSE.human;
+  o.eye = b[0]; o.ear = b[2]; o.magic = 0; o.nv = f & FL.BEAST ? (w ? w.nv : e.kind ? 0.2 : NV[n.beastVar & 3]) : 0;
   if (!(f & FL.BEAST)) {
     const tr = traitsOf(s, i), a = ORI[tr.origin.k], t = TMP[tr.temper.k], h = (hash2D(n.entityId | 0, 0x5E5E, 0) >>> 0) % EYES.gift;
     if (a) { o.eye += a[0]; o.nv += a[1] * 0.3; o.ear += a[2]; } // le berger, le mineur : l'œil fait au noir
@@ -124,7 +126,7 @@ export function sightOf(s, i) { return Math.max(sensesOf(s, i).eye, OUT.magic); 
 
 // Vitesse de i en cases par seconde : 'walk', 'run' ou 'sneak'. Espèce, forme, charge, armure, jambe blessée, sang perdu, épuisement.
 export function speedOf(s, i, k = 'run') {
-  const n = getNpc(s, i, V), e = s.ext[i] || {}, f = n.bitFlags, b = f & FL.BEAST ? (e.kind ? PACE.kind : PACE.beast[n.beastVar & 3]) : PACE.human;
+  const n = getNpc(s, i, V), e = s.ext[i] || {}, f = n.bitFlags, b = f & FL.BEAST ? (faunaOf(e) ? faunaOf(e).wit.pace : e.kind ? PACE.kind : PACE.beast[n.beastVar & 3]) : PACE.human;
   let v = k === 'run' ? b[1] : b[0] * (k === 'sneak' ? PACE.sneak : 1);
   if (!(f & FL.BEAST)) { const a = ARMOR_MATRIX[(e.gear || {}).armor]; v *= 1 + ((n.bodyFitness | 0) - 100) / 600 - (a ? a.grams / 80000 : 0) - Math.min(0.3, (n.carryGrams | 0) / 100000); }
   if (n.injuryFlags & 12) v *= 0.55; if (n.hp < n.maxHp * 0.35) v *= 0.8; if (n.fatigue > 190) v *= 0.75;

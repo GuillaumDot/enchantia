@@ -15,6 +15,7 @@ import { tradeOf, tradeRuns, TRADES } from './livelihood.js';
 import { worldOf, frozen } from './climate.js';
 import { townOf } from './economy.js';
 import { willOf, affOf, favor } from './mind_will.js';
+import { TX } from './textile_jobs.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, B = {}, W = {};
 // Métier du patron -> [bras qu'il prend, famille de geste (knack.FAM), rayon de l'ouvrage (cases), rôle du commis (npc_look), métier du héros s'il diffère]
@@ -23,7 +24,7 @@ export const POST = Object.freeze({
   logger: [2, 'hatchet', 10, 'farmer'], miner: [2, 'pickaxe', 8, 'farmer'], mason: [2, 'pickaxe', 6, 'farmer'], hunter: [1, 'knife', 10, 'hunter'],
   groom: [1, 'tame', 5, 'hunter'], merchant: [1, 'haggle', 4, 'merchant'], innkeeper: [2, 'pot', 4, 'merchant'], priest: [1, 'bandage', 4, 'priest'],
   herbalist: [1, 'mortar', 5, 'priest'], mage: [1, 'rite', 4, 'scholar'],
-  foreman: [3, 'pickaxe', 7, '', 'putter'], mayor: [1, 'sword', 0, '', 'watch'] }); // porion : herscheur à la berline ; maire : milicien dans le bourg (le héros seul)
+  foreman: [3, 'pickaxe', 7, '', 'putter'], mayor: [1, 'sword', 0, '', 'watch'], ...TX.post }); // porion : herscheur à la berline ; maire : milicien dans le bourg (le héros seul)
 export const TKEYS = Object.freeze(Object.keys(POST)); // code du métier dans les contrats : ne jamais réordonner
 // late : minutes de grâce ; gone : absence tolérée en fin de journée ; idle : part d'ouvrage exigée ; tol : avertissements avant la porte ;
 // hand : part du gage d'un commis habitant ; max : contrats entre habitants ; ban : jours sans reprendre celui qu'on a chassé ; mend : bons jours qui effacent un avertissement

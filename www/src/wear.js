@@ -6,7 +6,8 @@
 // Les habits suivent la même morphologie que le corps (mêmes morphs, human_rig.humanMorphs) : ils s'adaptent, la peau reste dessous.
 
 // Ce que chaque pièce couvre : torse, haut du bras, avant-bras, cuisse, jambe.
-export const COVER = Object.freeze({ tunic: [1, 1, 0, 1, 0], vest: [1, 0, 0, 0, 0], robe: [1, 1, 0, 1, 1], tabard: [1, 0, 0, 0, 0], apron: [1, 0, 0, 1, 0], rags: [1, 1, 0, 1, 0] });
+export const COVER = Object.freeze({ tunic: [1, 1, 0, 1, 0], vest: [1, 0, 0, 0, 0], robe: [1, 1, 0, 1, 1], tabard: [1, 0, 0, 0, 0], apron: [1, 0, 0, 1, 0], rags: [1, 1, 0, 1, 0],
+  gown: [1, 1, 0, 1, 1], surcot: [1, 0, 0, 1, 0], coat: [1, 1, 1, 0, 0], doublet: [1, 1, 1, 0, 0], smock: [1, 1, 1, 1, 0], habit: [1, 1, 1, 1, 1] }); // habits des tailleurs (textile.js)
 const ARMOR = [null, [1, 1, 1, 0, 0], [1, 1, 0, 1, 0], [1, 1, 1, 1, 1]]; // gambison, mailles, plates (jambières comprises)
 // Surcouches permises par-dessus chaque armure : une tunique ou une robe sur des mailles, les mailles la traversent.
 const OVER_OK = [null, /^(none|tabard|apron|vest)$/, /^(none|tabard)$/, /^(none|tabard)$/];

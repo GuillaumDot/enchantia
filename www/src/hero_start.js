@@ -51,14 +51,13 @@ export function heroExt(h) {
   return out;
 }
 
-// Repère le plus proche à moins de 25 m : jalon de route (borne, lanterne, cairn : road_marks.js) ou murs d'un bourg. null sinon.
+// Repère le plus proche à moins de 25 m : jalon de route (borne, lanterne, cairn : road_marks.js) ou murs d'un bourg s'ils sont plus près. null sinon.
 export function landmark(x, y, r = MARK_R) {
   let best = null, bd = r + 0.01;
   for (const c of ROAD_MARKS) {
     if (Math.hypot(c.x - x, c.y - y) > c.r + r) continue;
     for (const k in c.batch) for (const m of c.batch[k]) { const d = Math.hypot(m.x - x, m.y - y); if (d < bd) { bd = d; best = { k, x: m.x, y: m.y, d, fr: MARK_FR[k] || 'd\'un jalon' }; } }
   }
-  if (best) return best;
   for (const t of SETTLEMENTS) { const d = Math.hypot(t.x - x, t.y - y) - t.r; if (t.r > 0 && d < bd) { bd = d; best = { k: 'town', x: t.x, y: t.y, d, fr: MARK_FR.town + ' de ' + t.name }; } }
   return best;
 }
