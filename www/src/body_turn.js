@@ -15,9 +15,9 @@ export const TURN = Object.freeze({
 });
 const HASTE = /^(flee|fear|chase|engage)$/;
 
-// 0 : réponse vive ; 1 : il court (rotation bornée seulement) ; 2 : il marche ou se tient là (élan et frein doux aussi).
+// 0 : réponse vive ; 1 : il court (rotation bornée seulement) ; 2 : il marche ou se tient là (élan et frein doux aussi). Le cheval entre ses brancards (u.shaft) : 0, l'attelage tient son cap.
 export function calmOf(u, mv) {
-  const G = u.gait; if (!G || !(G.wa > 0) || (u.beast && !G.beast) || u.fight || u.faceLock || u.stg || u.push > 0 || (u.spot && u.tote && !(u.itS && u.itS.tote === u.tote)) || HASTE.test(u.mood || '')) return 0;
+  const G = u.gait; if (!G || !(G.wa > 0) || (u.beast && !G.beast) || (u.shaft && u.shaft[1] > 0) || u.fight || u.faceLock || u.stg || u.push > 0 || (u.spot && u.tote && !(u.itS && u.itS.tote === u.tote)) || HASTE.test(u.mood || '')) return 0;
   return (u.pace || mv.iv || 1.2) < TURN.jog ? 1 : 2;
 }
 

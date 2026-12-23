@@ -20,7 +20,7 @@ function measure(R) { // pattes au repos, dans le repère du modèle (beast_quad
 function paws(R, dt, mesh) {
   const u = mesh.userData, P = R.P, info = R.info; if (!info.paw || !P.spine || P.legs.length !== 4 || !P.legs[0].knee) return;
   const S = u.pawS || (u.pawS = { G: pawsNew(), M: null, B: { home: [[0, 0], [0, 0], [0, 0], [0, 0]], gw: null, limp: -1, k: 1 }, w: [0, 0, 0, 0], x: NaN, z: NaN, vx: 0, vz: 0, yaw: 0, yr: 0, dr: [0, 0], dv: [0, 0], f: 0 }), G = S.G;
-  if (u.lodNear === false || !u.gh || u.off || u.seat || u.lift > 0.02) { G.on = false; S.x = NaN; S.w.fill(0); return; }
+  if (u.lodNear === false || !u.gh || u.off || u.seat || u.lift > 0.02) { if (G.on && S.M) for (let i = 0; i < 4; i++) P.legs[i].hip.position.copy(S.M[i].h); G.on = false; S.x = NaN; S.w.fill(0); S.dr[0] = S.dr[1] = S.dv[0] = S.dv[1] = 0; return; } // l'épaule glissée revient à sa place : loin, plus rien ne la remet
   const M = S.M || (S.M = measure(R)), sc = mesh.scale.x || 1, p = mesh.position, yaw = mesh.rotation.y, B = S.B, H = info.hipH * sc, gh = u.gh, ground = (x, z) => groundUnder(gh, x, z);
   // combien chaque patte appartient à la marche : la pose rendue par les gestes, comparée à celle de la marche seule
   const r0 = R.rest.get(P.spine), far = Math.max(Math.abs(P.spine.position.z - r0.z) / 0.5, (P.spine.position.y - r0.y) / 0.22) / info.hipH, own = (R.pawW === undefined ? 1 : R.pawW) * (1 - s01(0.5, 1, far)); // tronc lancé loin de ses pattes (morsure, bond, saut de joie) : elles le suivent
