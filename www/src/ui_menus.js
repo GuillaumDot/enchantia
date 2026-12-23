@@ -27,7 +27,6 @@ const TABS = {
 const NAMES = { character: 'Personnage', map: 'Monde', kin: 'Compagnons', sys: 'Système' };
 const ALIAS = { sheet: ['character', 0, 0], inv: ['character', 1], craft: ['character', 2], book: ['character', 3], quests: ['map', 1], family: ['kin', 1], bonds: ['kin', 2], settings: ['sys', 0],
   disc: ['character', 0, 1], repute: ['character', 0, 2], forge: ['character', 2, 1], alchemy: ['character', 2, 2], circle: ['character', 2, 3], almanac: ['character', 3, 1], legends: ['character', 3, 2], realm: ['map', 2] }; // [fenêtre, onglet, page]
-const MS_FR = { first_forge: 'Première forge', domain_claimed: 'Un domaine à soi', first_child: 'Premier enfant', apex_slain: 'Le grand prédateur abattu', map_complete: 'La carte entière', throne_seen: 'Le trône vu de ses yeux', master_craft: 'Un chef-d\'œuvre', dynasty_3: 'Trois générations' };
 let win = null; const LAST = {}; // dernière page lue de chaque fenêtre : les signets rouvrent là où on l'avait laissée
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 
@@ -98,7 +97,7 @@ export function renderRoadBook(el, s) {
   if (line.length) { const lg = h('div', 'book-ms', el); h('h4', '', lg, 'Lignée'); for (const t of line) h('div', 'ms done', lg, '✝ ' + t); }
   const ms = h('div', 'book-ms', el);
   h('h4', '', ms, 'Grands Accomplissements');
-  MILESTONES.forEach((m, i) => h('div', (s.milestones >> i) & 1 ? 'ms done' : 'ms', ms, ((s.milestones >> i) & 1 ? '✦ ' : '· ') + (MS_FR[m] || m.replace(/_/g, ' '))));
+  MILESTONES.forEach((m, i) => h('div', (s.milestones >> i) & 1 ? 'ms done' : 'ms', ms, ((s.milestones >> i) & 1 ? '✦ ' : '· ') + (MILESTONES.fr[m] || m.replace(/_/g, ' '))));
   const log = h('div', 'book-log', el);
   h('h4', '', log, 'Chronique');
   for (const e of (s.eventLog || []).slice(-6).reverse()) h('p', '', log, `J${e.day} — ${(e.crisis || e.t).replace(/_/g, ' ')} ${e.loc ? '(' + e.loc + ')' : ''}`);
