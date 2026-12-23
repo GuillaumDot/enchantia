@@ -99,6 +99,7 @@ reliefCell.deck = (grid, b, s, water) => { if (!grid.rel) reliefCell(grid, b.x0,
 // Une case entière : out.walk = là où l'on marche (sol, glace ou tablier), out.ground = sol nu (lit sous l'eau et sous un pont),
 // out.water = niveau de l'eau ou NaN. Règles de voisinage : une berge domine toujours l'eau voisine, une route rejoint son pont.
 export function reliefCell(grid, x, y, out = {}) {
+  if (x < -1024) { out.walk = out.ground = grid.ug ? grid.ug.floor(x, y) : 4; out.water = NaN; return out; } // au fond d'une mine (mine_map.js)
   const a = raw(grid, x, y), k = (y - a.oy) * CS + (x - a.ox), v = getCell(grid, x, y);
   if (a.W[k] !== a.W[k] || a.V[k] !== v) { // V : la case telle qu'on l'a lue ; une case éditée (pont posé, mare comblée) se relit
     a.V[k] = v; const surf = v & 15, h = a.H[k], l = a.L[k], span = surf === 2 && ((v >> 10) & 3) === 3 && a.F[k] === 1; // route sur l'eau = pont ; dans un bourg : quai plein

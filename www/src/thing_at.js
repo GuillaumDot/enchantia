@@ -18,6 +18,7 @@ import { lotCells, modelFor } from './room_fit.js';
 import { objAt, objById } from './movables.js';
 import { townSolid } from './town_solid.js';
 import { wildShut } from './wild_solid.js';
+import { ugOf } from './mine_map.js';
 import { treePose, treeHash as hc } from './tree_pose.js';
 
 export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', castle_wall: 'castle_wall_z5', castle_gate: 'castle_gate_z5', well: 'prop_well', wood_pile: 'woodpile', signpost: 'signpost', door: 'prop_door_wood', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
@@ -40,6 +41,7 @@ export function thingAt(s, x, y, x0, y0) {
   const gone = (id) => { const o = id >= 0 ? objById(s, id) : null; return !!o && o.away; };
   const p = townSolid.on(x, y, gone); if (p) return RAMP[p.k] ? I.wall.get(K(x, y)) || thing(p.k, p.x, p.y, p.rot, p.sx, 1, 1, RAMP[p.k]) : thing(p.k, p.x, p.y, p.rot, p.sx, 1, p.sz, 'prop', -1, 0, p.id);
   const f = fenceAt(x, y); if (f) return fence(f, x, y);
+  const mu = tc || !((v >> 20) & 1) ? null : ugOf.mouth(s, x, y); if (mu) return thing('cave_entrance', mu.m.cave[0], mu.m.cave[1], Math.atan2(-mu.m.in[0], -mu.m.in[1]), 1, 1, 1, 'prop'); // entrée d'une mine (gfx_mine_mouth.js)
   if (((v >> 10) & 3) === 2) { const T = treePose.at(seed, x, y); return thing(T.k, x + T.ox / 2, y + T.oz / 2, T.rot, T.sx, T.sy, T.sz, T.sp === 2 ? 'dead' : 'tree'); }
   const ft = tc ? null : featAt(seed, x, y); if (!ft) return null;
   const fc = featCode(ft, x, y, featAt.d);

@@ -5,6 +5,7 @@ import { revealFog, inspectSecretSite } from './explore.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { featsIn, FEAT_FR } from './biome_feat.js';
+import { ugOf } from './mine_map.js';
 const FEAT_ICON = ['', '≈', '✿', '◌', '▲', '♣', '♨', '☗', '◓'], FT = []; // curiosités naturelles découvertes (étang, clairière, cercle de pierres…)
 const TOWN_ICON = { city: '♜', village: '⌂', hamlet: '⌂', cross: '✚', inn: '🍺', lumber: '🪓', shrine: '✟', bandit: '☠',
   mine: '⚒', fisher: '⚓', ruin: '☠', tower: '♖', hermit: '❦', nomad: '⛺', stones: '◌', hunt: '➶', graves: '✟', hut: '♣', mark: '✦' }; // lieux du grand monde (settle_camps.js)
@@ -31,6 +32,7 @@ export function knownPlaces(s, out = []) {
   for (const t of SETTLEMENTS) if (revealFog.isRevealed(s, t.x, t.y)) out.push({ x: t.x, y: t.y - (t.r ? 3 : 0), kind: 'town', town: t.kind, name: t.name, icon: TOWN_ICON[t.kind] || '⌂' }); // villes nommées (settlement.js)
   for (const t of SITES) if (revealFog.isRevealed(s, t.x, t.y)) out.push({ x: t.x, y: t.y, kind: 'town', town: t.kind, name: t.name, icon: TOWN_ICON[t.kind] }); // relais, camps, autel, repaire
   for (const l of LOCATIONS) if (revealFog.isRevealed(s, l.x, l.y)) out.push({ x: l.x, y: l.y, kind: l.key, name: PLACE_NAMES[l.key] || l.key, icon: PLACE_ICONS[l.key] || '•', zone: l.zone });
+  for (const U of ugOf(s).list) if (U.wild || U.made) { const [x, y] = U.m.cave; if ((U.made && U.m.by < 0) || revealFog.isRevealed(s, x, y)) out.push({ x, y, kind: 'mine', name: U.name, icon: TOWN_ICON.mine }); } // vieilles mines et mines ouvertes (mine_map.js)
   for (const f of featsIn(s.seed, -256, -256, 255, 255, FT)) if (revealFog.isRevealed(s, f.x, f.y)) out.push({ x: f.x, y: f.y, kind: 'feat', feat: f.k, name: FEAT_FR[f.k], icon: FEAT_ICON[f.k], minor: true });
   const seen = new Set();
   for (const st of s.structures || []) {

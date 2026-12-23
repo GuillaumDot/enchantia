@@ -1340,6 +1340,24 @@ Object.assign(EXPORTS, {
   way_map: 'drawWays',
   way_net: 'NETW joinPaths shortcut linkOf resetNet useNet enlist stepNet feedNet byWay apart' });
 // <<< chemins construits
+// >>> mines du sous-sol : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('under', 'mine_sites', 'mine_plan', 'mine_map', 'mine_walk', 'mine_crew', 'mine_props', 'mine_dig', 'mine_found', 'mine_life'); ALL.push('under', 'mine_sites', 'mine_plan', 'mine_map', 'mine_walk', 'mine_crew', 'mine_fx', 'mine_props', 'gfx_mine', 'gfx_mine_kit', 'mine_dig', 'mine_found', 'mine_life', 'gfx_mine_mouth');
+Object.assign(EXPORTS, {
+  under: 'UNDER depthOf surfX underX',
+  mine_sites: 'MSITE slopeSide mineSpot wildMines mineGround',
+  mine_plan: 'PLAN CK planCell planAt minePlan',
+  mine_map: 'UGS WORKED mineFrom ugOf mineAt cutAt oreAt ugState canCut carve growMine frontsOf ugFloor',
+  mine_walk: 'VERBS mouthOf gateOf shaftOf shutOf landing findMine pass useMine bumpMine',
+  mine_crew: 'CREW crewBelow postBelow shift manStations stepMineCrew',
+  mine_fx: 'mineFx feedMineFx',
+  mine_props: 'decode propsOf',
+  gfx_mine: 'stepMineGfx',
+  gfx_mine_kit: 'mineKit',
+  mine_dig: 'DIG shoreOf bossOf gasAt digMenu digAct',
+  mine_found: 'FOUND digSite openMine findDig heroOpen stepFoundDay townOpen',
+  mine_life: 'MLIFE fateOf peopleMine',
+  gfx_mine_mouth: 'stepMouths' });
+// <<< mines du sous-sol
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -13964,6 +13982,68 @@ await test('Chemins construits : une route bâtie raccourcit celle des charrette
   WN.resetNet(); assert(ROADS.length === n0 && CR.PATHS.every((p, k) => p.join() === base[k]) && JSON.stringify(CR.NODE) === nodes, 'un autre monde : les routes du premier jour');
 });
 // <<< tests chemins construits
+// >>> tests mines du sous-sol
+const undergroundWorld = async (seed = M.settle_grid.hf.seed) => { // une partie posée, le héros avec sa pioche ; go(U) le mène devant la mine U
+  const SC = await import(SRC + 'sim_core.js'), s = createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); const p = s.playerIdx, e = s.ext[p];
+  setNpc(s, p, { hp: 100, maxHp: 100 }); e.inv = { ...e.inv, pickaxe: 1, plank: 40, torch: 3 }; const W = M.mine_walk, P = () => getNpc(s, p, {});
+  const go = (U, sub = 'in') => { if (sub === 'in') { const o = W.mouthOf(s, U); setNpc(s, p, { gridX: o[0], gridY: o[1] }); } const it = W.findMine(s, P()); return it && it.sub === sub ? W.useMine(s, p, it) : { ok: false, text: 'bouton : ' + (it ? it.sub : 'aucun') }; };
+  return { SC, s, p, e, W, P, go };
+};
+await test('Mines du sous-sol : 10 vieilles mines aux flancs des vallées et des monts, galeries d\'un seul tenant sous une grille à part, bouche libre, même tirage à chaque partie', async () => {
+  const S = M.mine_sites, MM = M.mine_map, UN = M.under, L = S.wildMines(), G = M.grid;
+  assert(L.length === 10 && L.filter((m) => m.side === 'val').length >= 3 && L.filter((m) => m.side === 'mont').length >= 3, 'vallées et monts : ' + L.map((m) => m.side));
+  assert(new Set(L.map((m) => m.key)).size === 10 && new Set(L.map((m) => m.name)).size === 10, 'chacune son nom'); assert(L.every((m) => !M.settlement.SETTLEMENTS.some((t) => t.r > 0 && Math.hypot(t.x - m.x, t.y - m.y) < t.r)), 'hors des bourgs');
+  for (const x of [-300, 0, 250]) for (const k of [1, 2]) assert(UN.depthOf(UN.underX(x, k)) === k && UN.surfX(UN.underX(x, k)) === x && UN.depthOf(x) === 0, 'repli : ' + x);
+  const s = createWorldState(M.settle_grid.hf.seed); M.collide.installCollide(s, G.getCell); const R = MM.ugOf(s); assert(R.list.length >= 10, 'registre : ' + R.list.length);
+  for (const U of R.list) {
+    MM.ugOf.dig(U); const g = M.mine_walk.gateOf(U), seen = new Set([MM.ugOf.K(g[0], g[1])]), q = [g]; assert(!s.blocked(g[0], g[1]), U.key + ' : on arrive sur une case libre');
+    while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of MM.ugOf.dirs) { const k = MM.ugOf.K(x + dx, y + dy); if (!seen.has(k) && !s.blocked(x + dx, y + dy)) { seen.add(k); q.push([x + dx, y + dy]); } } }
+    const one = [...U.at.keys()].filter((k) => { const [x, y] = M.mine_props.decode(k); return UN.depthOf(x) === 1 && !s.blocked(x, y); }); assert(one.every((k) => seen.has(k)), U.key + ' : galeries d\'un seul tenant, ' + one.filter((k) => !seen.has(k)).length + ' cases à part');
+    assert(seen.size < U.at.size + 1 && seen.size > 60, U.key + ' : rien ne fuit hors des galeries, ' + seen.size); const o = M.mine_walk.mouthOf(s, U); assert(!s.blocked(o[0], o[1]), U.key + ' : bouche libre');
+  }
+  const wall = R.list[0], w = M.mine_walk.gateOf(wall); assert(s.blocked(UN.underX(wall.x0 - 5, 1), w[1]) && G.getCell(s.grid, -2000, 900) & (1 << 20), 'hors des mines : de la roche'); const h = M.relief.heightAt(s.grid, w[0], w[1]); assert(h > 3 && h < 5, 'sol du fond de niveau : ' + h);
+});
+await test('Mines, entrer et sortir : le bouton à la bouche, la descenderie, les compagnons suivent, le cheval attend, les mineurs à leur poste ; vieille mine habitée une seule fois', async () => {
+  const { SC, s, p, W, P, go } = await undergroundWorld(), MM = M.mine_map, UN = M.under, R = () => MM.ugOf(s).list, work = R().find((U) => !U.wild && !U.made); s.minute = 600; s.weather = 0;
+  if (work) {
+    const o = W.mouthOf(s, work), mate = spawn(s, { gridX: o[0], gridY: o[1] - 1, faction: 1, bitFlags: FL.CIVIL | FL.ALIVE, hp: 50, maxHp: 50, ageLife: 3 }), horse = spawn(s, { gridX: o[0], gridY: o[1] + 1, beastVar: 3, bitFlags: FL.BEAST | FL.ALIVE, hp: 50, maxHp: 50 });
+    s.ext[mate] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, follow: 1 }; s.ext[horse] = { ...s.ext[mate], inv: {}, kind: 'horse', tamed: 1 }; assert(go(work).ok && UN.depthOf(P().gridX) === 1, 'au fond'); assert(UN.depthOf(getNpc(s, mate, {}).gridX) === 1 && UN.depthOf(getNpc(s, horse, {}).gridX) === 0, 'l\'ami suit, le cheval attend'); 
+    const crew = M.mine_crew.crewBelow(s, work); assert(crew.length > 0 && crew.filter((i) => UN.depthOf(getNpc(s, i, {}).gridX) > 0).length >= Math.min(2, crew.length), 'l\'équipe est au fond : ' + crew.length);
+    const c = W.shaftOf(work, 1); if (c && MM.ugOf.hall(work, 0, 2)) { const l = W.landing(s, p, c[0], c[1]); setNpc(s, p, { gridX: l[0], gridY: l[1] }); assert(go(work, 'down').ok && UN.depthOf(P().gridX) === 2, 'étage du fond'); assert(go(work, 'up').ok && UN.depthOf(P().gridX) === 1, 'on remonte'); }
+    const g = W.gateOf(work); setNpc(s, p, { gridX: g[0], gridY: g[1] }); s.minute = 1300; assert(go(work, 'out').ok && UN.depthOf(P().gridX) === 0 && !s.blocked(P().gridX, P().gridY) && s.ext[horse].order !== 'hold', 'au jour, le cheval suit de nouveau');
+    for (let k = 0; k < 400; k++) SC.simTick(s); assert(crew.every((i) => UN.depthOf(getNpc(s, i, {}).gridX) === 0), 'la nuit, personne ne reste au fond');
+    const lost = crew[0], c0 = W.gateOf(work), l0 = W.landing(s, lost, c0[0] + work.m.in[0] * 3, c0[1] + work.m.in[1] * 3); setNpc(s, lost, { gridX: l0[0], gridY: l0[1], hp: 5 }); s.minute = 600; s.ugc = null; M.mine_crew.stepMineCrew(s, 1); assert(UN.depthOf(getNpc(s, lost, {}).gridX) === 0, 'un blessé sorti de l\'équipe ne reste pas pris au fond'); setNpc(s, lost, { hp: 50 });
+    s.combat = { on: 1 }; assert(W.useMine.no(s, p, { key: work.key, sub: 'in' }) !== '' && !W.useMine(s, p, { key: work.key, sub: 'in' }).ok, 'pas en plein combat'); s.combat = null;
+  }
+  const ML = M.mine_life, dead = R().find((U) => U.wild && ML.fateOf(s, U) === 'dead'), dry = R().find((U) => U.wild && ML.fateOf(s, U) !== 'dead'), ghouls = () => Object.values(s.ext).filter((e) => e && e.kind === 'ghoul').length, piles = () => [...M.ground.groundOf(s).values()].filter((q) => q.x < UN.UNDER.EDGE).length;
+  for (const U of [dead, dry]) { if (!U) continue; const g0 = ghouls(), p0 = piles(), q = go(U); assert(q.ok && q.text.startsWith(U.name + '. '), q.text); assert(U === dead ? ghouls() >= g0 + 2 : ghouls() === g0, 'les morts attirent les goules, une veine tarie non : ' + [g0, ghouls()]); assert(piles() > p0, 'ce qu\'ils ont laissé'); const g1 = ghouls(), p1 = piles(); setNpc(s, p, { hp: 100 }); assert(go(U).text === U.name && ghouls() === g1 && piles() === p1, 'une seule fois'); }
+  assert(M.light.lightAt(s, UN.underX(0, 1), 700) < 0.1 && (await import(SRC + 'body.js')).shelterOf(s, P().gridX, P().gridY) >= 1 && M.audio_mat.surfaceOf(M.grid.getCell(s.grid, P().gridX, P().gridY)) === 'hard', 'le noir, l\'abri, le pas sur la roche');
+});
+await test('Mines, creuser : la case s\'ouvre, le minerai au sac, la berline payée chez les autres, étais, éboulement, grisou, tout tient dans la sauvegarde', async () => {
+  const { SC, s, p, e, W, P, go } = await undergroundWorld(), MM = M.mine_map, D = M.mine_dig, UN = M.under, wild = MM.ugOf(s).list.find((U) => U.wild && U.ore !== 'coal'); s.w.cz = null; go(wild); const S0 = MM.ugState(s, wild), n0 = wild.at.size;
+  const face = (U, ok = () => true) => { for (const k of U.at.keys()) { const [x, y] = M.mine_props.decode(k); if (s.blocked(x, y)) continue; for (const [dx, dy] of MM.ugOf.dirs) if (MM.canCut(s, x + dx, y + dy) && ok(x + dx, y + dy)) return [x, y, x + dx, y + dy]; } return null; };
+  const hit = (U, f, o = 'mine') => { setNpc(s, p, { gridX: f[0], gridY: f[1], fatigue: 0 }); return D.digAct(s, p, { x: f[2], y: f[3] }, o); };
+  const v = face(wild, (x, y) => MM.ugOf.vein(x, y)), key = 'ore_' + MM.oreAt(wild, v[2], v[3]), had = e.inv[key] | 0, q = hit(wild, v); assert(q.ok && (e.inv[key] | 0) > had && !s.blocked(v[2], v[3]) && wild.at.size === n0 + 1, 'filon abattu : ' + q.text);
+  assert(D.shoreOf(s, wild) < 40 && !D.digAct(s, p, { x: v[2], y: v[3] }, 'mine').ok, 'le boisage porte plus ; une case ouverte ne se creuse plus'); const sh = D.shoreOf(s, wild), pl = e.inv.plank; assert(hit(wild, v, 'shore').ok && D.shoreOf(s, wild) > sh && e.inv.plank === pl - 2, 'étai : deux planches');
+  s.rng = () => 0; S0[MM.UGS.shore] = 10; let fall = 0, n = 0; while (n++ < 12 && !fall) { const f = face(wild); const r = hit(wild, f); if (/Éboulement/.test(r.text)) fall = 1; } assert(fall && getNpc(s, p, {}).hp < 100, 'sans étai, ça tombe'); setNpc(s, p, { hp: 100 });
+  const inv = e.inv.pickaxe; delete e.inv.pickaxe; assert(/pioche/.test(hit(wild, face(wild)).text), 'sans pioche, rien'); e.inv.pickaxe = inv;
+  const coal = MM.ugOf(s).list.find((U) => U.ore === 'coal'); if (coal) { MM.ugOf.dig(coal); let g = null; for (const U of MM.ugOf(s).list) { if (U.ore !== 'coal' || g) continue; MM.ugOf.dig(U); const f = face(U, (x, y) => D.gasAt(U, x, y)); if (f) g = [U, f]; }
+    if (g) { if (g[0].wild) MM.ugState(s, g[0])[MM.UGS.shore] = 100; e.lit = s.tick + 900; const r = hit(...g); assert(/grisou prend feu/.test(r.text) && getNpc(s, p, {}).hp <= 70, 'torche et grisou : ' + r.text); delete e.lit; setNpc(s, p, { hp: 100 }); } }
+  const boss = MM.ugOf(s).list.find((U) => !U.wild && !U.made); if (boss) { MM.ugOf.dig(boss); const f = face(boss, (x, y) => MM.ugOf.vein(x, y) && !D.gasAt(boss, x, y)), o = Object.values(e.inv).reduce((a, b) => a + b, 0), r = hit(boss, f); assert(r.ok && /mine|cuivre/.test(r.text) && Object.values(e.inv).reduce((a, b) => a + b, 0) === o, 'chez les autres, à la tâche : ' + r.text); }
+  const cut = wild.at.size, r = await M.save.saveLocalTlv(s), s2 = await M.save.loadLocalTlv(r.bytes); M.collide.installCollide(s2, M.grid.getCell); const U2 = MM.ugOf.reset(s2).by.get(wild.key); MM.ugOf.dig(U2); assert(U2.at.size === cut && [...wild.at.keys()].every((k) => U2.at.has(k)) && U2.st[MM.UGS.seen] & 1, 'la galerie creusée revient : ' + [cut, U2.at.size, U2.st]);
+});
+await test('Mines, en ouvrir une : le héros au flanc d\'un versant (cadre de bois, pioche), elle est à lui ; un bourg qui manque de fer ouvre la sienne et y met des bras ; elle grandit', async () => {
+  const { SC, s, p, e, W, P, go } = await undergroundWorld(), F = M.mine_found, MM = M.mine_map, UN = M.under, me = P(); let q = null;
+  for (let r = 12; r < 200 && !q; r += 3) for (let a = 0; a < 6.28 && !q; a += 0.2) q = F.digSite(s, Math.round(me.gridX + Math.cos(a) * r), Math.round(me.gridY + Math.sin(a) * r), 0); assert(q, 'un versant où percer');
+  setNpc(s, p, { gridX: q.x - q.dx, gridY: q.y - q.dy, fatigue: 0 }); let it = W.findMine(s, P()); assert(it && it.sub === 'dig', 'le bouton « Ouvrir une mine » : ' + (it && it.label)); const pl = e.inv.plank; e.inv.plank = 2; assert(/planches/.test(W.useMine(s, p, it).text) && !(s.w.mf || []).length, 'sans bois, non'); e.inv.plank = pl;
+  const nd = s.domains.length, r = W.useMine(s, p, it); assert(r.ok && s.w.mf.length === 1 && e.inv.plank === pl - F.FOUND.plank && s.domains.length === nd + 1 && s.domains[nd].ug === r.key, 'ouverte : ' + r.text); const U = MM.ugOf(s).by.get(r.key); assert(!s.blocked(P().gridX, P().gridY) && go(U).ok && UN.depthOf(P().gridX) === 1, 'on y entre'); assert(U.n < 30 && MM.frontsOf(s, U, 3).length > 0, 'tout est à creuser');
+  const c = MM.growMine(s, U, 5); assert(c.length === 5 && c.every(([x, y]) => !s.blocked(x, y)), 'elle avance'); W.useMine(s, p, W.findMine(s, Object.assign(P(), {}))); setNpc(s, p, { gridX: me.gridX, gridY: me.gridY });
+  const E = M.economy; let T = null, V = null; for (const t of M.settlement.SETTLEMENTS) { if (T || !(t.r > 0) || (t.spots && t.spots.mine)) continue; const g = E.townOf(s, t.id).g; g[7] = 1; g[12] = 1; g[9] = 5; g[6] = 20; for (s.day = 5; s.day < 9 && !T; s.day++) { V = F.townOpen(s, t); if (V) T = t; } }
+  assert(T && V.made && V.m.by === T.id, 'un bourg ouvre sa mine'); const hands = M.mine_crew.crewBelow(s, V); assert(hands.length >= 2 && hands.every((i) => s.ext[i].mj === 'hewer' && s.ext[i].town === T.id), 'ses propres gens y descendent : ' + hands.length);
+  const g = E.townOf(s, T.id).g, k = V.ore === 'coal' ? 12 : 7, a = g[k]; F.stepFoundDay(s); assert(g[k] > a, 'le bourg en vit'); assert(s.w.mf.length <= F.FOUND.towns + F.FOUND.mine, 'pas plus de mines que prévu'); assert((await import(SRC + 'map_data.js')).knownPlaces(s).some((x) => x.kind === 'mine' && x.name === U.name), 'la sienne est sur la carte');
+  const b = await M.save.saveLocalTlv(s); assert(b.bytes.length < SC.SIM.SAVE_MAX, 'sauvegarde : ' + b.bytes.length); const sc = await src('sim_core'), im = await src('input_move'), mn = await src('main'); assert(/stepMineCrew\(s/.test(sc) && /stepMineGfx\(app/.test(im) && /feedMineFx\(app/.test(mn), 'branché');
+});
+// <<< tests mines du sous-sol
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

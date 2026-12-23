@@ -131,6 +131,7 @@ MODULES.push('beast_step', 'beast_paws'); // pas des bêtes
 MODULES.push('vault_site', 'vault', 'vault_path', 'clips_vault', 'vault_prof', 'vault_fx', 'vault_ik', 'vault_ui'); // franchir
 MODULES.push('stance', 'cover', 'infiltrate', 'stoop_life', 'hide_seek', 'carry_light', 'pilfer', 'pilfer_run', 'pilfer_goals', 'sneak_life', 'sneak_lines', 'pilfer_talk', 'sneak_fx'); // infiltration et vol
 MODULES.push('ways', 'way_route', 'way_life', 'way_town', 'way_mind', 'way_hero', 'way_fx', 'ui_ways', 'way_map', 'way_net'); // chemins construits
+MODULES.push('under', 'mine_sites', 'mine_plan', 'mine_map', 'mine_walk', 'mine_crew', 'mine_fx', 'mine_props', 'gfx_mine', 'gfx_mine_kit', 'mine_dig', 'mine_found', 'mine_life', 'gfx_mine_mouth'); // mines du sous-sol
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

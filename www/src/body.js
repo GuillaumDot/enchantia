@@ -60,7 +60,7 @@ export function exposure(s, wet = 0) { // wet : trempé (0..1, elem_decay.js), l
 }
 
 // Abri : 2 = près d'un feu allumé (3 cases), 1 = sous un toit, 0 = dehors.
-export function shelterOf(s, x, y) { return fireNear(s, x, y, 3) ? 2 : roomAt(x, y) ? 1 : 0; }
+export function shelterOf(s, x, y) { return fireNear(s, x, y, 3) ? 2 : roomAt(x, y) || x < -1024 ? 1 : 0; }
 
 // Charge portée : { grams, max, ratio, lvl } — lvl 0 libre, 1 chargé, 2 surchargé, 3 cloué sur place. Le cuivre pèse (inventory.carried).
 export function loadOf(n) {
