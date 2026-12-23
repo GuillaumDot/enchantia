@@ -13,6 +13,7 @@ import { bumpDoor } from './doors.js'; import { stepInteriorFx } from './gfx_int
 import { paceOf, stagger } from './body.js'; import { waterDrag } from './elem_water.js';
 import { bumpPush, dragPace, dragAfterStep } from './movables.js';
 import { climbStick, climbBump, stepClimbUi } from './ui_climb.js';
+import { vaultStep } from './vault_ui.js';
 import { steedOf } from './steed.js';
 import { stepWalkFx } from './walk_fx.js';
 import { stepClear } from './body_clear.js';
@@ -153,6 +154,7 @@ export function stepMoveInput(app, dt) {
   let d = tap ? tapDir(J, s, p, tap) : stickToGrid(v.x, v.y, rotA);
   if (!d) { app.move = null; J.walking = false; return; } // but atteint au plus près (maison, PNJ…)
   if (climbStick(app, d)) { J.walking = false; return; } // sur une paroi : le stick monte, redescend, franchit (ui_climb.js)
+  if (vaultStep.busy(app)) { J.walking = true; J.acc = stepS; J.dir = d; return; } // au-dessus d'une barrière (vault.js) : le pas suivant attend qu'il retombe
   if (!tap && J.dir && (J.dir.dx !== d.dx || J.dir.dy !== d.dy) && holdDir(v, rotA, J.dir)) d = J.dir; // hystérésis : pas de zigzag 8 directions
   if (!tap && d.dx && d.dy) { const c = Math.cos(rotA), q = Math.sin(rotA); d = bumpDoor.aim(s, s.playerIdx, v.x * c + v.y * q, v.y * c - v.x * q) || d; } // de biais devant une porte : on la prend, on ne glisse pas devant
   const turned = !J.dir || J.dir.dx !== d.dx || J.dir.dy !== d.dy;
@@ -163,8 +165,9 @@ export function stepMoveInput(app, dt) {
   const lead = Math.max(0.35, (u.vmax * u.vmax) / 22 + 0.25), rev = J.dir && d.dx === -J.dir.dx && d.dy === -J.dir.dy;
   if (mesh ? !(lag <= lead || rev || (turned && lag < 1) || J.acc >= stepS * (u.sitS && u.sitS.ph !== 'out' ? 1 : 3)) : J.acc < stepS) return;
   if (!mesh || J.acc >= stepS) J.acc = Math.min(J.acc - stepS, stepS); else J.acc = 0;
-  const sw = stagger(s, s.playerIdx, p, d.dx, d.dy); // ivre : un pas sur trois part de travers
-  let r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: sw[0], dy: sw[1] }), ok = r && r.t !== 'reject';
+  const free = !(u.push > 0) && drag === 1 && steedOf.up(s) < 0, cr = Math.cos(rotA), sr = Math.sin(rotA), hop = !free ? null : tap ? J.path && vaultStep.tour(app, p, J.path, tap) : J.sprint ? vaultStep(app, p, d, v.x * cr + v.y * sr, v.y * cr - v.x * sr, true) : null; // en courant : par-dessus, sans s'arrêter ; au tap, plutôt qu'un long détour (vault_ui.js)
+  const sw = hop ? [0, 0] : stagger(s, s.playerIdx, p, d.dx, d.dy); // ivre : un pas sur trois part de travers
+  let r = hop || dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: sw[0], dy: sw[1] }), ok = r && r.t !== 'reject'; if (hop) { J.path = null; J.acc = 0; }
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: 0 })) && r.t !== 'reject'; // glisse sur l'obstacle
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: 0, dy: d.dy })) && r.t !== 'reject';
   if (!ok && bumpDoor(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS * 0.6; return; } // porte poussée : elle s'ouvre, on entre au pas suivant

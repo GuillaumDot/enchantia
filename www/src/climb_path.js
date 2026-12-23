@@ -12,11 +12,9 @@ const FL = MATH_CAPS.FLAGS, N = {};
 export const VAULT = Object.freeze({ detour: 5, top: CLIMB.ledge, kinds: /^(rock|stone|ruin|prop)$/ }); // cases de détour qui valent un passage par-dessus ; hauteur au plus ; ce qu'un passant franchit
 
 // Le détour (chemin P de npc_path) mérite-t-il un passage par-dessus ? P n'atteint pas (tx, ty), ou fait plus de detour cases de trop.
-export function detourLong(P, x0, y0, tx, ty) {
-  const n = P.length >> 1; if (!n) return true;
-  if (P[P.length - 2] !== tx || P[P.length - 1] !== ty) return true;
-  return n > Math.max(Math.abs(tx - x0), Math.abs(ty - y0)) + VAULT.detour;
-}
+export function detourLong(P, x0, y0, tx, ty) { return detourLong.of(P, x0, y0, tx, ty) > VAULT.detour; }
+// Cases de trop que fait ce chemin (99 : il n'y arrive pas).
+detourLong.of = (P, x0, y0, tx, ty) => { const n = P.length >> 1; return !n || P[P.length - 2] !== tx || P[P.length - 1] !== ty ? 99 : n - Math.max(Math.abs(tx - x0), Math.abs(ty - y0)); };
 
 // i passe par-dessus la case voisine (n.gridX + dx, n.gridY + dy) et retombe derrière, si c'est sensé. true : il s'y est lancé.
 export function vaultOver(s, i, n, dx, dy) {

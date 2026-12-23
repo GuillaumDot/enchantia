@@ -57,7 +57,7 @@ function feetPost(R, L, u, dt, mesh) {
   const T = wants(R, u, ph), k = Math.min(1, dt * PRIG.rate), gap = !F || F.frame !== ph.f + 1; ph.f = F ? F.frame : 0;
   let any = 0; for (const p in ph.w) { ph.w[p] = gap ? 0 : ph.w[p] + (T[p] - ph.w[p]) * k; any = Math.max(any, ph.w[p]); }
   if (gap) { ph.G.on = false; ph.py = NaN; ph.x = NaN; }
-  if (any < 0.01 || !(dt > 0)) { ph.G.on = false; ph.py = NaN; if (u.pint && !ph.ok) intentDrop(u, mesh); return; }
+  if (any < 0.01 || !(dt > 0)) { ph.G.on = false; ph.py = NaN; ph.x = NaN; if (F && F.lc) ph.pph = F.lc.ph; if (u.pint && !ph.ok) intentDrop(u, mesh); return; }
   const B = bonesOf(L, R, mesh); if (!B.ok) return;
   let D = B.D; if (Math.abs(B.b.Hips.parent.getWorldScale(vA).y - D.sc) > 1e-3) D = measure(L, B, mesh);
   ph.P = bodyParams(u.bear, u.gait, ph.P);
@@ -65,11 +65,12 @@ function feetPost(R, L, u, dt, mesh) {
   const hm = u.gh, ground = (x, z) => groundUnder(hm, x, z), p = mesh.position, yaw = mesh.rotation.y, lc = F.lc;
   // le corps : vitesse, élan, virage (mesurés sur la position montrée)
   if (Number.isFinite(ph.x) && Math.hypot(p.x - ph.x, p.z - ph.z) > 3) { ph.x = NaN; ph.G.on = false; } // téléporté : tout repart d'ici
-  const ix = Number.isFinite(ph.x) ? (p.x - ph.x) / dt : 0, iz = Number.isFinite(ph.x) ? (p.z - ph.z) / dt : 0, kv = Math.min(1, dt * 12); ph.x = p.x; ph.z = p.z;
+  if (!Number.isFinite(ph.x)) { ph.x = p.x; ph.z = p.z; ph.vx = (u.mv && u.mv.vx) || 0; ph.vz = (u.mv && u.mv.vz) || 0; ph.x -= ph.vx * dt; ph.z -= ph.vz * dt; ph.yaw = yaw; } // il reprend la main (après un saut, un siège) : à la vitesse du corps, pas à celle d'un bond depuis sa dernière place
+  const ix = (p.x - ph.x) / dt, iz = (p.z - ph.z) / dt, kv = Math.min(1, dt * 12); ph.x = p.x; ph.z = p.z;
   const vx = ph.vx + (ix - ph.vx) * kv, vz = ph.vz + (iz - ph.vz) * kv, fx = Math.sin(yaw), fz = Math.cos(yaw);
   const ka = Math.min(1, dt * 6); ph.ax += (((vx - ph.vx) * fx + (vz - ph.vz) * fz) / dt - ph.ax) * ka; ph.vx = vx; ph.vz = vz;
   const yr = Math.atan2(Math.sin(yaw - ph.yaw), Math.cos(yaw - ph.yaw)) / dt; ph.yaw = yaw; ph.yr += (yr - ph.yr) * ka;
-  const spd = Math.hypot(vx, vz), dph = ((lc.ph - ph.pph + 1) % 1) / dt; ph.pph = lc.ph; if (lc.cyc && spd > 0.3) ph.cyc += (lc.cyc - ph.cyc) * Math.min(1, dt * 20); else if (dph > 0.05 && dph < 4) ph.cyc += (1 / dph - ph.cyc) * ka; ph.t += dt;
+  const spd = Math.hypot(vx, vz), dph = ((lc.ph - ph.pph + 1) % 1) / dt; ph.pph = lc.ph; if (lc.cyc && spd > 0.3) ph.cyc += (lc.cyc - ph.cyc) * Math.min(1, dt * 20); else if (ph.ok && dph > 0.05 && dph < 4) ph.cyc += (Math.min(2.4, 1 / dph) - ph.cyc) * ka; ph.t += dt;
   if (lc.m < 0.05 && spd < 0.1) ph.go = 0; else if (!ph.go && spd > 0.12) { ph.go = 1; if (lc.m < 0.3 && ph.G.on) ph.pph = lc.ph = gaitStep.first(ph.G, p, vx, vz); } // premier pas
   vL.set(fz, 0, -fx); vF.set(fx, 0, fz); // gauche et devant du corps (horizontaux)
   const P = ph.P, Bd = ph.B, gy = ground(p.x, p.z);

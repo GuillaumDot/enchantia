@@ -69,6 +69,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const mv = mvOf(mesh);
   if (mesh.rotation.order !== 'YXZ') mesh.rotation.order = 'YXZ';
   if (mv.cx || mv.cz) { p.x -= mv.cx; p.z -= mv.cz; mv.cx = mv.cz = 0; } if (mv.qx || mv.qz) { p.x -= mv.qx; p.z -= mv.qz; mv.qx = mv.qz = 0; } // l'écart au décor et aux autres corps (body_sep.js) de l'image d'avant est rendu : le pas se calcule sur la vraie route
+  if (u.vlt && u.vlt.step(mesh, tx, tz, dt, hmap)) return u.spd || 0; // il franchit un obstacle : vault_fx.js tient le corps
   const fc = u.fcY; if (fc && fc.t > 0 && dt > 0) fc.t = u.fight ? 0 : fc.t - dt;
   const st = u.seat; // tenu par ce qui le porte (roulier sur son banc : cart_fx.js) : ni pas ni inertie
   if (u.spot && u.spot.talk && (st || u.off || u.lift || u.fight)) u.spot = null; // le pas de causerie (talk_body.js) s'efface devant tout ce qui tient le corps

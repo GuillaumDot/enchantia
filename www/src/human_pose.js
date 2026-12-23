@@ -55,10 +55,10 @@ function tilt(P, n, axis, a) { const b = P.b[n]; if (!b || !a) return; mark(P, n
 
 export function postPose(R, L, u, dt) {
   const P = L.pose || initPose(L, u); undo(P); P.t += dt;
-  const walking = R.fu === 'walk' || R.lo === 'walk_cycle' || R.lo === 'limp_injured';
+  const air = !!u.vlt && !!u.vlt.air, walking = !air && (R.fu === 'walk' || R.lo === 'walk_cycle' || R.lo === 'limp_injured'); // air : au-dessus d'un obstacle (vault_fx.js), le bassin et les pieds sont au geste
   const k = walking ? R.strideK || strideK(u.spd || 0) : 1; // la course a son propre clip (anim_flow.js) : la foulée de marche n'y est plus étirée
   if (Math.abs(k - 1) > 0.01) for (const n of SWING) amplify(P, n, n.indexOf('Arm') > 0 ? 1 + (k - 1) * 1.4 : k);
-  const idle = !R.fu && !walking && GROUNDED.test(R.lo || ''), t = P.t, sd = P.sd;
+  const idle = !air && !R.fu && !walking && GROUNDED.test(R.lo || ''), t = P.t, sd = P.sd;
   if (idle && u.lodNear !== false) { // respiration (buste), transfert de poids lent (colonne), bras qui pendent sans être figés
     const br = Math.sin(t * (1.45 + sd * 0.4)), sh = Math.sin(t * 0.23 + sd * 6) * 0.7 + Math.sin(t * 0.61 + sd * 3) * 0.3;
     tilt(P, 'Chest', X, br * 0.022); tilt(P, 'Spine', Z, sh * 0.03); tilt(P, 'Spine', X, Math.sin(t * 0.17 + sd * 9) * 0.015);
@@ -79,9 +79,9 @@ export function postPose(R, L, u, dt) {
   const G = walking && u.gait && R.flow ? u.gait : null, ph = G ? R.flow.lc.ph : 0, ld = G ? stepLoad(ph) * Math.min(1, (u.spd || 0) / 1.2) : 0; // le poids tombe sur la jambe d'appui (gait.js)
   if (G) { tilt(P, 'Spine', X, G.dip * ld * 1.4); tilt(P, 'Chest', Z, Math.sin(ph * Math.PI * 2) * G.sway); } // le buste plonge à l'appui, les épaules roulent d'un pied sur l'autre
   const h = P.b.Hips, hop = (md[2] > 0.02 && up === 1 ? Math.abs(Math.sin(t * (walking ? 6.5 : 4.2))) * 0.05 * md[2] * (walking || Math.sin(t * 0.7 + sd * 9) > 0 ? 1 : 0) : 0) - (G ? G.dip * 0.5 * ld : 0); // appui lourd : le bassin s'enfonce un peu
-  if (h && P.b.Foot_L && (walking || idle)) { // pieds au sol : le pied d'appui touche le sol (le clip le laisse flotter à mi-pas)
+  if (h && P.b.Foot_L && (walking || idle || (air && P.drop > 0.002))) { // pieds au sol : le pied d'appui touche le sol (le clip le laisse flotter à mi-pas)
     const s = stOf(P, 'Hips'); if (!s.yOn) { s.y = h.position.y; s.yOn = true; }
-    const lift = footY(P, h) - P.ankle, want = Math.max(0, Math.min(0.12, lift));
+    const to = air ? 0 : Math.max(0, Math.min(0.12, footY(P, h) - P.ankle)), lim = air || P.air > 0 ? dt * 0.5 : 1, want = P.drop + Math.max(-lim, Math.min(lim, to - P.drop)); P.air = air ? 0.35 : Math.max(0, (P.air || 0) - dt); // il retombe : le bassin retrouve son appui en un tiers de seconde, pas d'un coup
     P.drop = want; h.position.y -= want - hop;
   } else P.drop = 0;
   seal(P);
