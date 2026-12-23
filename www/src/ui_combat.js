@@ -44,14 +44,17 @@ function ui(app) {
 }
 
 // L'étiquette d'intention collée à la tête de celui qui agit (couché, à quatre pattes : là où elle est), et les places que le combat prend à
-// l'écran : une parole ne passe dessous ni la bulle d'aperçu, ni l'ordre de jeu, ni les portraits et leur journal (bark_spot.js).
+// l'écran : une parole ne passe dessous ni la bulle d'aperçu, ni l'ordre de jeu, ni les portraits et leur journal, et ne se pose pas sur la tête
+// du héros, où elle semblerait la sienne (bark_spot.js).
 const boxOf = (e) => { const r = e.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.bottom, bw: r.width, bh: r.height } : null; };
 function placed(app, U, dt) {
   const c = app.ctx.canvas, im = U.tagOn && app.ctx.entityMeshes.get(U.tagOn);
-  if (im) { const H = plateOf.head(im, _h); _v.set(H.x, H.y, H.z).project(app.ctx.camera); U.tag.style.transform = `translate(${((_v.x * 0.5 + 0.5) * c.clientWidth).toFixed(1)}px,${((-_v.y * 0.5 + 0.5) * c.clientHeight).toFixed(1)}px) translate(-50%,-100%)`; }
+  const at = (m, d) => { const H = plateOf.head(m, _h); _v.set(H.x, H.y - d, H.z).project(app.ctx.camera); return [(_v.x * 0.5 + 0.5) * c.clientWidth, (-_v.y * 0.5 + 0.5) * c.clientHeight]; };
+  if (im) { const [x, y] = at(im, 0); U.tag.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }
   const on = !!app.state.combat, aim = U.aim.classList.contains('on'); if (!on && !aim) { app.ctx.hudBoxes = null; U.boxT = 0; return; }
   if ((U.boxT -= dt) > 0 && U.boxAim === aim && !U.aimNew) return; U.boxT = 0.3; U.boxAim = aim; U.aimNew = false; // relu trois fois par seconde, et dès que la bulle change
-  app.ctx.hudBoxes = [aim && U.aim, on && U.init, on && (U.log.parentNode === U.root ? U.log : U.log.parentNode)].map((e) => e && boxOf(e)).filter(Boolean);
+  const me = on && app.ctx.entityMeshes.get(app.state.playerIdx + 1), top = me && at(me, 0), low = me && at(me, 0.5);
+  app.ctx.hudBoxes = [aim && U.aim, on && U.init, on && (U.log.parentNode === U.root ? U.log : U.log.parentNode)].map((e) => e && boxOf(e)).filter(Boolean); if (me) app.ctx.hudBoxes.push({ x: low[0], y: low[1], bw: Math.max(12, (low[1] - top[1]) * 0.6), bh: Math.max(14, low[1] - top[1]) }); // plus étroit que sa tête : ses propres paroles s'y posent
 }
 
 function drawInit(U, s, cb) { // ordre de jeu à partir de l'acteur courant ; PV en barre
