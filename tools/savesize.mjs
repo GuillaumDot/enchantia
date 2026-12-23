@@ -2,14 +2,16 @@
 // tools/savesize.mjs — Où partent les octets de la sauvegarde (limite 90 Ko, SIM.SAVE_MAX) : par bloc du fichier, par clé du JSON
 // (ext, w, soc, gnd…), par sous-clé de s.w, et par champ d'ext (poids cumulé sur tous les êtres). Monde complet sous Node (sim_core),
 // voyageur nourri qui change de bourg comme dans scripts/soak.mjs.
-//   node tools/savesize.mjs [graine=7] [jours=10] [--every 5] [--top 12]
+//   node tools/savesize.mjs [graine=7] [jours=10] [--every 5] [--top 12] [--dump dossier]   (--dump : la sauvegarde de chaque relevé, jour_N.enc)
 // Avant d'ajouter un champ d'ext ou une clé de s.w : mesurer ici avant/après ; un champ fréquent peut prendre un alias dans save.js
 // (jamais une clé d'ext d'une seule lettre majuscule : réservées aux alias).
+import fs from 'fs';
 import { pathToFileURL } from 'url';
 import { srcDir } from './lib/repo.mjs';
 
 const imp = (m) => import(pathToFileURL(srcDir() + '/' + m + '.js').href);
 const pos = process.argv.slice(2).filter((a) => !a.startsWith('--')), opt = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? +process.argv[i + 1] : d; };
+const di = process.argv.indexOf('--dump'), dump = di > 0 ? process.argv[di + 1] : ''; if (dump) { pos.splice(pos.indexOf(dump), 1); fs.mkdirSync(dump, { recursive: true }); }
 const seed = +(pos[0] || 7) >>> 0, days = +(pos[1] || 10), every = opt('--every', 5), top = opt('--top', 12);
 globalThis.ENCHANTIA_SEED = seed; // la graine fixe les bourgs : posée avant de charger le jeu
 const [core, state, grid, collide, save, town] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'save', 'settlement'].map(imp));
@@ -28,10 +30,11 @@ function tend(hour) { // même voyageur que scripts/soak.mjs : nourri, et il cha
 
 async function report() {
   const r = await save.saveLocalTlv(s), b = r.bytes, dv = new DataView(b.buffer, b.byteOffset, b.byteLength), blocks = [];
+  if (dump) fs.writeFileSync(`${dump}/jour_${s.day}.enc`, b);
   let json = null; try { json = JSON.parse(save.saveLocalTlv.text(b)); } catch (e) { /* ancien format */ }
   for (let p = 10; p < b.length - 4;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true), u = b.subarray(p + 5, p + 5 + l); blocks.push([t, l]); if (!json && u[0] === 123) try { json = JSON.parse(new TextDecoder().decode(u)); } catch (e) { /* pas le JSON */ } p += 5 + l; }
   console.log(`\njour ${s.day} : ${kb(r.size)} sur ${kb(core.SIM.SAVE_MAX)} (${s.npcCount} êtres, ${s.grid.edits.size} cases retouchées)`);
-  const NAMES = { 1: 'META', 2: 'NPCS (64 o/être)', 3: 'EDITS (8 o/case)', 4: 'FORGED', 5: 'RAW (inventaires, 5 o/objet)', 6: 'DICT', 7: 'JSON', 8: 'FOG', 9: 'JSON compressé', 10: 'ÊTRES compressés (colonnes)', 21: 'ARMS' }; // save.js T
+  const NAMES = { 1: 'META', 2: 'NPCS (64 o/être)', 3: 'EDITS (8 o/case)', 4: 'FORGED', 5: 'RAW (inventaires, 5 o/objet)', 6: 'DICT', 7: 'JSON', 8: 'FOG', 9: 'JSON compressé', 10: 'ÊTRES compressés (colonnes)', 21: 'ARMS', 34: 'NPCS', 36: 'FORGED', 37: 'RAW (inventaires)', 38: 'DICT', 39: 'JSON compressé', 40: 'FOG', 43: 'ÊTRES compressés (colonnes)', 44: 'EDITS compressées (colonnes)', 53: 'ARMS' }; // save.js T, + 32 : compressé
   console.log('  blocs : ' + blocks.sort((a, c) => c[1] - a[1]).filter(([, l]) => l >= 512).map(([t, l]) => `${NAMES[t] || 'bloc ' + t} ${kb(l).trim()}`).join(' · '));
   if (!json) return;
   const keys = Object.keys(json).map((k) => [k, len(json[k])]).sort((a, c) => c[1] - a[1]);

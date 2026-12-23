@@ -1286,6 +1286,11 @@ Object.assign(EXPORTS, {
   greet_peer: 'halfDay peerGreet',
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
+// >>> sauvegarde : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('pack_flate'); ALL.push('pack_flate');
+Object.assign(EXPORTS, {
+  pack_flate: 'flatePack flateUnpack' });
+// <<< sauvegarde
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5388,11 +5393,15 @@ await test('Harmonisation 85-100 : une balance, une force, un propriétaire, un 
     assert(hz < 0 || (Hf.forceOf(s, hz) === 110 + s.ext[hz].lv * 15 && CT.forceOf(s, hz) === Hf.forceOf(s, hz)), 'cheval : la force de son niveau, la même partout');
     assert(/role === 'carter'/.test(await src('arsenal')) && /outfitNpc\(s, i\)/.test(await src('carter')), 'le roulier porte la tenue de son métier');
     assert(/rest\.cz = 1/.test(sv) && /e\.calm = 1e12; delete e\.cz/.test(sv), 'bétail à jamais paisible : 1 octet dans la sauvegarde'); }
-  { // sauvegarde compressée (pack.js) : sans perte, dictionnaire plein et remis à zéro, KwKwK, flux abîmé refusé, monde relu à l'identique
+  { // sauvegarde compressée (pack_flate.js ; pack.js pour relire les anciennes) : sans perte, dictionnaire plein et remis à zéro, KwKwK, flux abîmé refusé, monde relu à l'identique
     const PK = await import(SRC + 'pack.js'), same = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
     let sd = 7; const big = new Uint8Array(300000); for (let i = 0; i < big.length; i++) { sd = (Math.imul(sd, 1103515245) + 12345) >>> 0; big[i] = (sd >>> 20) & 31; }
     for (const u of [new Uint8Array(0), Uint8Array.from([7]), new TextEncoder().encode('abababababababab'), new TextEncoder().encode('TOBEORNOTTOBEORTOBEORNOT#'), new Uint8Array(70000), big]) assert(same(PK.lzwUnpack(PK.lzwPack(u)), u), 'aller-retour sans perte : ' + u.length + ' octets');
     const z = PK.lzwPack(big); assert(PK.lzwUnpack(z.subarray(0, z.length >> 1)) === null, 'flux tronqué : refusé');
+    const PF = M.pack_flate, fib = []; for (let c = 0, a = 1, b = 1; c < 22; c++, [a, b] = [b, a + b]) for (let k = 0; k < a; k++) fib.push(c); const txt0 = new TextEncoder().encode(JSON.stringify(s.ext.slice(0, 200)));
+    for (const u of [new Uint8Array(0), Uint8Array.from([7]), Uint8Array.from([7, 7]), new Uint8Array(70000), Uint8Array.from(fib), big, txt0]) assert(same(PF.flateUnpack(PF.flatePack(u)), u), 'deflate, aller-retour sans perte : ' + u.length + ' octets');
+    const zf = PF.flatePack(txt0); assert(zf.length < PK.lzwPack(txt0).length * 0.72, 'bien plus petit que le LZW : ' + zf.length + ' / ' + PK.lzwPack(txt0).length); assert(PF.flateUnpack(zf.subarray(0, zf.length >> 1)) === null && PF.flateUnpack(zf.subarray(0, 3)) === null, 'flux tronqué : refusé'); for (let k = 9; k < zf.length; k += 97) { const w = zf.slice(); w[k] ^= 1 << (k & 7); const r = PF.flateUnpack(w); assert(r === null || r.length === txt0.length, 'flux abîmé : jamais de plantage'); }
+    { const { inflateRawSync, deflateRawSync } = typeof process !== 'undefined' && process.versions ? await import('node:zlib') : {}; if (inflateRawSync) { assert(same(new Uint8Array(inflateRawSync(zf.subarray(4))), txt0), 'un vrai flux deflate, lu par zlib'); const zz = deflateRawSync(txt0), w = new Uint8Array(zz.length + 4); w.set(zf.subarray(0, 4)); w.set(zz, 4); assert(same(PF.flateUnpack(w), txt0), 'et celui de zlib lu par nous'); } }
     const sv = await M.save.saveLocalTlv(s), txt = M.save.saveLocalTlv.text(sv.bytes), back = await M.save.loadLocalTlv(sv.bytes);
     assert(sv.size < 60000 && txt.length > 40000 && back && back.npcCount === s.npcCount && SC.worldHash(back) === SC.worldHash(s) && back.ext.filter(Boolean).length === s.ext.filter(Boolean).length, 'monde sauvé compressé (' + sv.size + ' o, JSON de ' + txt.length + ' caractères) puis relu à l\'identique'); }
   { // guet de nuit (99) et royaume (92) : le garde de porte sert le roi, les miliciens du bourg (ext.guet) sont payés par sa caisse
