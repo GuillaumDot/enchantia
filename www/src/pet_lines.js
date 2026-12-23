@@ -5,7 +5,7 @@
 import { foodFr } from './taming.js';
 
 // Demandes : [loup, renard, lynx, ours, sanglier, cerf, chamois, wyrm] ; '' : l'espèce ne le fait pas.
-const SP = ['wolf', 'fox', 'lynx', 'bear', 'boar', 'stag', 'chamois', 'wyrm'], LIKE = { roe: 'stag' }; // le chevreuil a les gestes du cerf
+const SP = ['wolf', 'fox', 'lynx', 'bear', 'boar', 'stag', 'chamois', 'wyrm'], LIKE = { roe: 'stag', tarpan: 'stag' }; // le chevreuil et le tarpan ont les gestes du cerf
 export const PET_ASK = Object.freeze({
   hunger: ['%n gémit doucement et fixe ton sac.', '%n tourne autour de ton sac, le museau frémissant.', '%n miaule, grave, et frotte sa tête contre ta besace.', '%n grogne et renifle ton sac avec insistance.',
     '%n pousse ton sac du groin en grognant.', '%n tend le cou vers ton sac et souffle par les naseaux.', '%n bêle et cherche ta main du museau.', '%n gronde, les crocs découverts, les yeux sur ton sac.'],

@@ -13056,6 +13056,7 @@ await test('Bestiaire en balade : une espèce sans niche libre se serre au lieu 
   assert(/rien à pister/.test(TA.doTrick(w, h, pet).text), 'un mouton n\'est pas du gibier'); const ro = spawn(w, { ...FA.faunaNpc('roe'), bitFlags: FL.BEAST | FL.ALIVE, gridX: X + 9, gridY: Y }); w.ext[ro] = { kind: 'roe' }; const tr = TA.doTrick(w, h, pet); assert(tr.x === X + 9 && /du gibier/.test(tr.text), tr.text);
   w.ext[pet].kind = 'roe'; assert(/Rien ne rôde/.test(TA.doTrick(w, h, pet).text), 'un autre chevreuil ne l\'inquiète pas'); setNpc(w, ro, { ...FA.faunaNpc('troll'), bitFlags: FL.BEAST | FL.ALIVE }); w.ext[ro].kind = 'troll'; assert(/quelque chose rôde/.test(TA.doTrick(w, h, pet).text), 'le troll, si');
   for (const k of ['hunger', 'remind', 'pet', 'play', 'fear']) assert(PL.petAsk('roe', k, 'Brume') && PL.petAsk('roe', k, 'Brume') === PL.petAsk('stag', k, 'Brume'), 'chevreuil, ' + k);
+  for (const k of Object.keys(TA.TAME)) assert(k === 'wolf' || PL.petAsk(k, 'hunger', 'Brume') !== PL.petAsk('wolf', 'hunger', 'Brume'), 'une bête domptée ne parle pas comme un loup : ' + k);
 });
 await test('Partie v22.3 à v22.5 : bêtes hors registre adoptées ou reparties, parcelles et pans de mur semés retirés, ceux du héros gardés', async () => {
   const C = await import(SRC + 'sim_core.js'), WA = M.wild_adopt, BW = M.build_world, FC = M.farm_crop, G = M.grid;
