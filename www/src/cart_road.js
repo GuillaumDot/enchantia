@@ -18,7 +18,7 @@ export const ROAD = Object.freeze({ slow: 6, crawl: 12, give: 0.6, dry: 6, frost
 export const LINK = { relief: null, heft: null, owner: null }; // posés par sim_core.js (fusion 85-100) : pente réelle, poids et force, propriétaire
 // Tracés continus des routes (les rares sauts de la liste de cases sont comblés), nœuds = bourgs et carrefours. La liste n'est pas
 // toujours dans l'ordre du trajet (cases ajoutées pour épaissir un coin) : le fil qui repasse sur une de ses cases, à 30 cases au plus,
-// laisse là sa boucle ou son aller-retour (l'attelage y tournait en rond). CUT[r] : cases ôtées (cart_turn.migrate recale les vieilles parties).
+// laisse là sa boucle ou son aller-retour (l'attelage y tournait en rond). CUT[r] : cases ôtées, celle où il se recroise comprise (cart_turn.migrate recale les vieilles parties).
 const CUT = [];
 const RAW = ROADS.map((r, i) => {
   const c = r.cells, p = [c[0], c[1]], at = new Map([[c[0] * 4096 + c[1], 0]]); CUT[i] = 0;
@@ -26,7 +26,7 @@ const RAW = ROADS.map((r, i) => {
     let x = p[p.length - 2], y = p[p.length - 1];
     while (x !== c[k] || y !== c[k + 1]) {
       x += Math.sign(c[k] - x); y += Math.sign(c[k + 1] - y); const q = x * 4096 + y, j = at.get(q);
-      if (j === undefined || p.length - j > 60) { at.set(q, p.length); p.push(x, y); } else while (p.length > j + 2) { const v = p.pop(), u = p.pop(); at.delete(u * 4096 + v); CUT[i]++; }
+      if (j === undefined || p.length - j > 60) { at.set(q, p.length); p.push(x, y); } else for (CUT[i]++; p.length > j + 2; CUT[i]++) { const v = p.pop(), u = p.pop(); at.delete(u * 4096 + v); }
     }
   }
   return p;

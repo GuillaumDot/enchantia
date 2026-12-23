@@ -95,7 +95,8 @@ export function haltAt(s, c, hour) {
 // Chaque pas d'un attelage qui monte, charge ou redescend. true : la minute est prise (caravan.stepCarts passe au suivant).
 export function haltStep(s, c, hour) {
   if (!c.hs) return false;
-  if (c.hs < 0) { // on redescend : un passant qui ne s'écarte pas, on refait le chemin autour de lui ; à la route, on reprend
+  if (c.hs < 0) { // on redescend : un passant qui ne s'écarte pas, on refait le chemin autour de lui ; à la route, on reprend ; elle n'est pas là (vieille partie, route refaite) : on refait la fin du chemin
+    if (c.by && !c.by.length) { const P = lanePath(s, c.r, c.d); if (cheb(P[c.kb * 2], P[c.kb * 2 + 1], c.x, c.y) > 1) haltStep.dodge(s, c); }
     if (!c.by) { c.hv = -c.hs; delete c.hs; } else if ((c.stuck | 0) >= 12 && c.by.length && haltStep.dodge(s, c, true)) c.stuck = 0;
     return false;
   }

@@ -9,7 +9,7 @@ import { lanePath } from './cart_lane.js';
 import { MATH_CAPS } from './data_world.js';
 import { setNpc } from './state.js';
 import { nudge, solidAt, occupantAt } from './collide.js';
-import { haltStep } from './cart_halt.js';
+import { haltStep, haltsOf } from './cart_halt.js';
 
 export const CPV = 2; // version des tracés : 1 = les routes entrent dans les bourgs jusqu'au relais (cart_town.js) ; 2 = le fil ne fait plus de boucle (cart_road.js)
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]], FL = MATH_CAPS.FLAGS, ST = 64;
@@ -18,7 +18,8 @@ const voie = (s, c) => lanePath(s, c.r, c.d); // sa voie, à droite de la route 
 const cartOn = (s, x, y) => { const m = s.wt && s.wt.cartAt; return (m && m.get(x * 4096 + y)) || null; };
 
 // Vieilles parties : la route commençait à la porte ; les indices des attelages, marcheurs et cavaliers glissent de la voie ajoutée.
-// Parties d'avant la version 2 : une boucle ôtée du fil décale ce qui suit ; chacun reprend l'indice de la case où il se tient.
+// Parties d'avant la version 2 : une boucle ôtée du fil décale ce qui suit ; chacun reprend l'indice de la case où il se tient,
+// ou celui de l'embranchement s'il est à un lieu, loin de la route.
 export function migrate(s, w) {
   const L = len.lane, old = !(w.cpv >= 1), sh = (r, k) => Math.min(len(r) - 1, k + (old && L[r] ? L[r][0] : 0));
   const fit = (r, d, k, x, y, walk = 0) => {
@@ -26,7 +27,7 @@ export function migrate(s, w) {
     for (let j = Math.max(0, k - c - 2); j <= Math.min(n - 1, k + 1); j++) { const e = cheb(P[j * 2], P[j * 2 + 1], x, y) * 4 + (j === k || j === k - c ? 0 : 1); if (e < bd) { bd = e; b = j; } }
     return b;
   };
-  for (const c of w.carts || []) { if (!(c.r >= 0 && c.r < L.length)) continue; const k0 = sh(c.r, c.k), k = fit(c.r, c.d, k0, c.x, c.y); if (c.kb !== undefined) c.kb = Math.max(0, Math.min(len(c.r) - 1, sh(c.r, c.kb) + k - k0)); c.k = k; }
+  for (const c of w.carts || []) { if (!(c.r >= 0 && c.r < L.length)) continue; const st = c.hs ? haltsOf(c.r).find((q) => q.i === Math.abs(c.hs) - 1) : null, k0 = sh(c.r, c.k), k = st ? st.k : fit(c.r, c.d, k0, c.x, c.y); if (c.kb !== undefined) c.kb = Math.max(0, Math.min(len(c.r) - 1, sh(c.r, c.kb) + k - k0)); c.k = k; }
   for (const i in s.ext) { const e = s.ext[i]; if (e) for (const a of [e.walk, e.ride]) if (a && L[a[0]]) a[2] = fit(a[0], a[1], sh(a[0], a[2]), s.dv.getInt16(i * ST + 4, true), s.dv.getInt16(i * ST + 6, true), a === e.walk ? 1 : 0); }
   w.cpv = CPV;
 }
@@ -126,7 +127,7 @@ export function meet(s, c, w, far) {
   if (c.hs) return haltStep.dodge(s, c) ? 'by' : (c.stuck = (c.stuck | 0) + 1) > 20 ? 'through' : 'wait'; // sur le sentier d'un lieu : on refait le chemin autour de lui
   if (!far && nearEnd(c) && len.inLane(c.r, c.k) && !live(s, w)) return 'park'; // au relais, la place est prise par un attelage à l'arrêt : on se gare là (s'il roule vers nous, on se croise ou l'un recule)
   if (w.st === 0 && w.r === c.r && w.d === c.d) { // on le suit : il avance ; s'il doit reculer, on recule devant lui
-    if (wants(s, w, c.cx, c.cy) || wants(s, w, c.x, c.y)) { fresh(s, c, w.id); return (c.stuck = (c.stuck | 0) + 1) > (c.id < w.id ? 2 : 6) ? 'through' : 'wait'; } // voie repliée (épingle) : il vise notre case, on se faufile l'un après l'autre
+    if (!w.hs && (wants(s, w, c.cx, c.cy) || wants(s, w, c.x, c.y))) { fresh(s, c, w.id); return (c.stuck = (c.stuck | 0) + 1) > (c.id < w.id ? 2 : 6) ? 'through' : 'wait'; } // voie repliée (épingle) : il vise notre case, on se faufile l'un après l'autre ; s'il monte à un lieu ou en revient, il fera le tour
     return seq(s) - (nb(s).get(-c.id) || -99) < 3 && canBack(s, c) ? 'back' : 'wait';
   }
   if (far) { const P2 = voie(s, c), k2 = (c.k + 2 * c.d) * 2; if (w.x !== P2[k2] || w.y !== P2[k2 + 1] || yielder(s, c, w) !== c) { fresh(s, c, w.id); return (c.stuck = (c.stuck | 0) + 1) > 4 ? 'through' : 'wait'; } } // c'est à lui de sortir de la chaussée (ou sa caisse y est encore) : on garde une case d'écart, pas de nez à nez
@@ -198,11 +199,11 @@ export function giveWay(s, c, nx, ny, stall, w) {
   if (o < 0 && nx !== c.x && ny !== c.y && !solidAt(s, nx, ny)) { // en biais, un coin est tenu (la caisse d'un attelage qu'on croise, un passant) : on passe en équerre par l'autre coin, sans le frôler
     let rig = 0;
     for (const [fx, fy] of [[nx, c.y], [c.x, ny]]) {
-      const q = cartOn(s, fx, fy); if (q && q !== c) rig = 1;
+      const q = cartOn(s, fx, fy); if (q) rig = 1;
       if (q || (fx === c.cx && fy === c.cy) || s.blocked(fx, fy, c.h)) continue;
       if (!c.by) c.kb = c.k + c.d; c.by = [fx, fy, ...(c.by || [])]; snip(s, c); return false;
     }
-    if (rig) { fresh(s, c, 0); return (c.stuck = (c.stuck | 0) + 1) > 4; } // l'autre coin est un mur (poche d'une ruelle) : après cinq minutes on passe au ras de sa caisse plutôt que de se bloquer l'un l'autre
+    if (rig) { fresh(s, c, 0); return (c.stuck = (c.stuck | 0) + 1) > 4; } // l'autre coin est un mur (poche d'une ruelle) : après cinq minutes on passe au ras de la caisse, la sienne ou celle d'en face, plutôt que de rester bloqué
   }
   if (nudge(s, nx, ny, c.h)) return true;
   fresh(s, c, 0); const n = (c.stuck = (c.stuck | 0) + 1), f = o >= 0 ? s.dv.getUint32(o * ST + 32, true) : 0, e = (o >= 0 && s.ext[o]) || {};
