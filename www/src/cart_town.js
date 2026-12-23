@@ -6,19 +6,21 @@
 // autre route quand on peut l'éviter. Les carrefours (r = 0) n'ont ni voie ni relais.
 import { SETTLEMENTS, ROADS, TC, townCell } from './settlement.js';
 import { townSolid } from './town_solid.js';
+import { wetAt } from './settle_land.js';
 
 const BY = Object.fromEntries(SETTLEMENTS.map((t) => [t.key, t]));
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const K = (x, y) => (x + 2048) * 4096 + (y + 2048);
 export const laneFree = (x, y) => townCell(x, y) >= TC.ROAD && !townSolid(x, y); // rue, place, porte ou route, sans maison ni étal
 const open = (x, y) => { const c = townCell(x, y); return c !== TC.WALL && c !== TC.LOT && c !== TC.FARM && !townSolid(x, y); }; // herbe du bourg, cour : on y passe en coupant
+const dry = (x, y) => open(x, y) && (townCell(x, y) >= TC.ROAD || !wetAt(x, y)); // mais pas à travers le fleuve à côté de son pont
 export const RELAY = {}; // clé de bourg -> { x, y, bays: [[x, y, route, bout]] } ; bout 0 = départ de la route (a), 1 = arrivée (b)
 
 function hub(t) { const m = t.sq && t.sq.market; return m ? [(m.x0 + m.x1) >> 1, (m.y0 + m.y1) >> 1] : t.market ? [Math.round(t.market[0]), Math.round(t.market[1])] : [t.x, t.y]; }
 
 // Plus court chemin 8 directions (pas de coin coupé) de (sx, sy) vers (gx, gy) dans la boîte du bourg ; cases d'arrivée sans le départ.
 function bfs(t, sx, sy, gx, gy, avoid, loose) {
-  const ok = loose ? open : laneFree;
+  const ok = loose === 2 ? open : loose ? dry : laneFree;
   const R = Math.max(t.r + 6, Math.abs(sx - t.x) + 3, Math.abs(sy - t.y) + 3), from = new Map([[K(sx, sy), -1]]), q = [sx, sy];
   for (let h = 0; h < q.length; h += 2) {
     const x = q[h], y = q[h + 1];
@@ -54,7 +56,7 @@ export function townLanes(raw) {
     for (const [i, end, sx, sy] of st.sort((a, b) => Math.hypot(a[2] - hx, a[3] - hy) - Math.hypot(b[2] - hx, b[3] - hy))) { // la porte la plus proche choisit d'abord
       let bi = 0, bd = 1e9; free.forEach((b, j) => { const d = Math.hypot(b[0] - sx, b[1] - sy); if (d < bd) { bd = d; bi = j; } });
       const [bx, by] = free.splice(bi, 1)[0], avoid = new Set(B.filter((b) => b[0] !== bx || b[1] !== by).map((b) => K(b[0], b[1])));
-      const path = bfs(t, sx, sy, bx, by, avoid) || bfs(t, sx, sy, bx, by, null) || bfs(t, sx, sy, bx, by, avoid, 1); if (!path) continue; // par les rues, sinon en coupant par l'herbe
+      const path = bfs(t, sx, sy, bx, by, avoid) || bfs(t, sx, sy, bx, by, null) || bfs(t, sx, sy, bx, by, avoid, 1) || bfs(t, sx, sy, bx, by, avoid, 2); if (!path) continue; // par les rues, sinon en coupant par l'herbe
       RELAY[key].bays.push([bx, by, i, end]);
       if (end) post[i] = path; else { const rev = []; for (let k = path.length - 2; k >= 0; k -= 2) rev.push(path[k], path[k + 1]); pre[i] = rev; } // a : de la baie vers la porte
     }

@@ -42,12 +42,12 @@ function place(t, d, i, towns, roads) { // où poser le lieu dans CETTE partie
   const clear = (x, y, R) => { for (let dy = -R; dy <= R; dy += 2) for (let dx = -R; dx <= R; dx += 2) if (at(x + dx, y + dy) > TC.CLEAR) return false; return true; };
   if (d.road) { // le long de la route : plusieurs abscisses et les deux côtés, le sol le plus sec et le plus plat l'emporte
     const r = roads.find((q) => q.a === d.road[0] && q.b === d.road[1]) || roads[0], p = r.pts, off = Math.round((d.off || 6) * (0.85 + hf(i, 0x21, 5) * 0.4)); let best = null, bs = -1e9;
-    for (let k = -6; k <= 6; k++) for (const sd of d.side ? [d.side] : [1, -1]) {
+    for (let far = off; far <= off + 10 && (far === off || bs < -100); far += 5) for (let k = -6; k <= 6; k++) for (const sd of d.side ? [d.side] : [1, -1]) { // toute la route au bord du fleuve : un peu plus loin d'elle
       const u = Math.min(0.86, Math.max(0.14, d.u + (hf(i, 0x21, 7) - 0.5) * 0.2 + k * 0.035)), j = Math.min(p.length - 2, Math.floor(p.length * u));
-      const tx = p[j + 1][0] - p[j][0], ty = p[j + 1][1] - p[j][1], tl = Math.hypot(tx, ty) || 1, x = Math.round(p[j][0] - ty / tl * sd * off), y = Math.round(p[j][1] + tx / tl * sd * off);
+      const tx = p[j + 1][0] - p[j][0], ty = p[j + 1][1] - p[j][1], tl = Math.hypot(tx, ty) || 1, x = Math.round(p[j][0] - ty / tl * sd * far), y = Math.round(p[j][1] + tx / tl * sd * far);
       const gap = Math.min(...towns.map((q) => Math.hypot(q.x - x, q.y - y) - q.r), ...SITES.map((q) => Math.hypot(q.x - x, q.y - y) - q.r - 2)) - t.r; // route courte entre deux bourgs rapprochés : le plus loin des deux
       const o = around(x, y, t.r + 1, t.r + 9, {}, 2, 12), land = ((o.bog + o.wet) / o.n) * 6 + (/inn|nomad/.test(t.kind) ? (o.rock / o.n) * 4 - (o.meadow / o.n) * 2 : 0) + (probe(x, y).e > 0.78 ? 3 : 0); // relais, halte : au sec, dans le pré, pas au marais ni sur la roche
-      const sc = fit('', x, y, t.r) + fit('', p[j][0], p[j][1], 2) * 0.5 - Math.abs(k) * 0.25 + hf(i, k, sd + 9) * 0.8 - (gap < 10 ? (10 - gap) * 3 : 0) - land - (bank(x, y) < t.r + 3 ? 60 : 0) - (bank(p[j][0], p[j][1]) < 1.5 ? 30 : 0); // ni dans le lit du fleuve, ni sur son pont
+      const sc = fit('', x, y, t.r) + fit('', p[j][0], p[j][1], 2) * 0.5 - Math.abs(k) * 0.25 + hf(i, k, sd + 9) * 0.8 - (gap < 10 ? (10 - gap) * 3 : 0) - land - (bank(x, y) < t.r + 3 ? 200 : 0) - (bank(p[j][0], p[j][1]) < 1.5 ? 30 : 0); // ni dans le lit du fleuve, ni sur son pont
       if (sc > bs) { bs = sc; best = { x, y, face: Math.atan2(-ty / tl * sd, tx / tl * sd), rx: p[j][0], ry: p[j][1] }; }
     }
     Object.assign(t, best || { x: Math.round(p[p.length >> 1][0]) + 6, y: Math.round(p[p.length >> 1][1]), face: 0, rx: p[p.length >> 1][0], ry: p[p.length >> 1][1] });

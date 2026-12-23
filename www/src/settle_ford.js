@@ -59,10 +59,11 @@ fordPts.bank = (pts) => {
   const S = dense(pts), B = S.map((p) => bank(p[0], p[1])), M = 2;
   for (let i = 0; i < S.length; i++) {
     if (B[i] >= M) continue; let j = i, bed = 0, lo = M; while (j < S.length && B[j] < M) { if (B[j] < 1) bed++; lo = Math.min(lo, B[j++]); }
-    if (lo < 1.75 && i && j < S.length) { // chaussée large : une case de part et d'autre, et l'arrondi à la case
-      const a = bank.side(S[i][0], S[i][1]), b = bank.side(S[j - 1][0], S[j - 1][1]), m = (i + j) >> 1;
-      if (a === b) for (let k = i; k < j; k++) S[k] = bank.off(S[k][0], S[k][1], a, M);
-      else if (bed * STEP > 3 - 3.2 * lo) for (let k = i; k < j; k++) S[k] = bank.off(S[k][0], S[k][1], k < m ? a : b, M); // plus long que le lit n'est large : un biais
+    if (lo < 1.75) { // chaussée large : une case de part et d'autre, et l'arrondi à la case ; une porte au bord de l'eau garde sa place (p, q), la route s'en écarte tout de suite
+      const a = bank.side(S[i][0], S[i][1]), b = bank.side(S[j - 1][0], S[j - 1][1]), m = (i + j) >> 1, p = Math.max(1, i), q = Math.min(S.length - 1, j);
+      if (a === b) for (let k = p; k < q; k++) S[k] = bank.off(S[k][0], S[k][1], a, M);
+      else if (bed * STEP > 3 - 3.2 * lo) for (let k = p; k < q; k++) S[k] = bank.off(S[k][0], S[k][1], k < m ? a : b, M); // plus long que le lit n'est large : un biais
+      else { let c0 = i, c1 = j - 1; while (c0 < j && B[c0] > -1) c0++; while (c1 > i && B[c1] > -1) c1--; for (let k = p; k < q; k++) if (k < c0 - 8 || k > c1 + 8) S[k] = bank.off(S[k][0], S[k][1], k < c0 ? a : b, M); } // elle le passe d'un trait, mais le longeait de trop près avant ou après
     }
     i = j;
   }

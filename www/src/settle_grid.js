@@ -58,8 +58,9 @@ export function track(x0, y0, x1, y1, seed, c = TC.STREET, wide = 0) { // wide :
     const t = u / Math.max(1, l), w = Math.sin(Math.PI * t) * (hf(seed, 5) - 0.5) * l * 0.3, nx = -(y1 - y0) / (l || 1), ny = (x1 - x0) / (l || 1);
     const x = Math.round(x0 + (x1 - x0) * t + nx * w), y = Math.round(y0 + (y1 - y0) * t + ny * w), o = at(x, y);
     if (o === TC.LOT || o === TC.YARD) continue;
+    const n = out.length, lx = out[n - 2], ly = out[n - 1]; if (put.bed && n && x !== lx && y !== ly && (put.bed(x, y) || put.bed(lx, ly))) { put(x, ly, c); out.push(x, ly); } // un pas en biais au-dessus du fleuve : une case fait le coude, sinon personne ne passe
     put(x, y, o === TC.WALL ? TC.STREET : c); out.push(x, y);
-    if (wide) { const x2 = Math.round(x0 + (x1 - x0) * t + nx * (w + 1)), y2 = Math.round(y0 + (y1 - y0) * t + ny * (w + 1)), o2 = at(x2, y2); if (o2 < TC.YARD) put(x2, y2, c); }
+    if (wide) { const x2 = Math.round(x0 + (x1 - x0) * t + nx * (w + 1)), y2 = Math.round(y0 + (y1 - y0) * t + ny * (w + 1)), o2 = at(x2, y2); if (o2 < TC.YARD && !(put.bed && put.bed(x2, y2) && !put.bed(x, y))) put(x2, y2, c); } // le long du fleuve, la 2e case ne mord pas sur son lit
   }
   return out;
 }

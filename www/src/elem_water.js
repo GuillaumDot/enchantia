@@ -23,7 +23,7 @@ const wet = (g, x, y) => (getCell(g, x, y) & 15) === 4, shore = (g, x, y) => !we
 export function waterDepthAt(s, x, y) {
   const g = s && s.grid; if (!g || !wet(g, x, y)) return 0;
   const { rv, e, b } = sampleBiome(s.seed, x, y, S), rc = reliefCell(g, x, y, RC), bed = rc.water > rc.ground ? rc.water - rc.ground : 0.12;
-  if (rv === 2) { // fleuve : profond partout, sauf la case au ras d'une berge quand elle n'est pas sur l'axe (une barrière sans trou, même à la source)
+  if (rv === 2 || (e < 0.2 && fleuveAt(s.seed, x, y, FV).d < FV.w)) { // fleuve : profond partout, sauf la case au ras d'une berge quand elle n'est pas sur l'axe (une barrière sans trou, de la source au bout de l'estuaire, où son chenal reste creusé sous la mer)
     const d = fleuveAt(s.seed, x, y, FV).d; return d > 0.75 && shore(g, x, y) ? W.fordMax : W.fleuve + Math.max(0, 1 - d / 5) * 0.8;
   }
   if (rv) { // rivière : la berge, et les gués (une anse de 16 m sur cinq, tirée de la graine) ; ailleurs le courant est profond

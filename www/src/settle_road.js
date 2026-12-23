@@ -24,11 +24,12 @@ function wetCost(pts) { // eau sous le tracé (une rivière coûte peu, un lac b
   const w = fordCost(pts); wetCost.w = w; return w + len * 0.15;
 }
 const rd = (x, y) => at(x, y) >= TC.ROAD, free = (x, y) => at(x, y) < TC.TOWN || at(x, y) === TC.FARM;
-function mend(out) { // chaussée sans trou ni pincement en diagonale : un pont se traverse d'une rive à l'autre
+function mend(out, end) { // chaussée sans trou ni pincement en diagonale : un pont se traverse d'une rive à l'autre
+  const fill = (x, y) => free(x, y) && (end || !put.bed(x, y)); // dans le lit du fleuve, au dernier passage seulement : avant, un sentier réservé puis tracé ailleurs y laissait une case de route perdue
   for (let i = 0; i < out.length; i += 2) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
     const x = out[i] + dx, y = out[i + 1] + dy;
-    if (!rd(x, y)) { if (free(x, y) && ((rd(x - 1, y) && rd(x + 1, y)) || (rd(x, y - 1) && rd(x, y + 1)))) put(x, y, TC.ROAD); continue; }
-    for (const sy of [-1, 1]) if (rd(x + 1, y + sy) && !rd(x + 1, y) && !rd(x, y + sy) && free(x + 1, y)) put(x + 1, y, TC.ROAD);
+    if (!rd(x, y)) { if (fill(x, y) && ((rd(x - 1, y) && rd(x + 1, y)) || (rd(x, y - 1) && rd(x, y + 1)))) put(x, y, TC.ROAD); continue; }
+    for (const sy of [-1, 1]) if (rd(x + 1, y + sy) && !rd(x + 1, y) && !rd(x, y + sy) && fill(x + 1, y)) put(x + 1, y, TC.ROAD);
   }
 }
 
@@ -63,4 +64,4 @@ export function layRoad(ROADS, a, b, wide) { // départ / arrivée aux portes de
   for (let i = 0; i < out.length; i += 2) for (let dy = -m - 1; dy <= m + 1; dy++) for (let dx = -m - 1; dx <= m + 1; dx++) if (dx * dx + dy * dy <= (m + 1) ** 2) put(out[i] + dx, out[i + 1] + dy, TC.CLEAR);
   ROADS.push({ a: a.key, b: b.key, pts, cells: out, wide: wide ? 1 : 0 });
 }
-layRoad.mend = (ROADS) => { for (let k = 0; k < 2; k++) for (const r of ROADS) mend(r.cells); }; // après les sentiers des lieux : les jonctions sur l'eau n'ont pas de trou non plus
+layRoad.mend = (ROADS) => { for (let k = 0; k < 2; k++) for (const r of ROADS) mend(r.cells, true); }; // après les sentiers des lieux : les jonctions sur l'eau n'ont pas de trou non plus
