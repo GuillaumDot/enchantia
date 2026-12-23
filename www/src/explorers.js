@@ -142,7 +142,7 @@ function lost(s, A) { // mort en route : journal et carte restent sur le corps s
 }
 // Un éclaireur mort n'est pas remplacé le lendemain : un jour, un jeune du pays, curieux et sans attache, prend la route à son tour.
 function heir(s) {
-  const L = avOf(s), towns = AV.homes.map(homeOf).filter((t) => t && t.id < 100); if (L.length >= AV.homes.length || !towns.length || (hash2D(s.day, 0x5c0, s.seed) >>> 0) % AV.heir) return -1;
+  const L = avOf(s), towns = AV.homes.map(homeOf).filter((t) => t && t.id < 100); if (L.length >= AV.homes.length || !towns.length || (hash2D(s.day, 0x5c0, s.seed) >>> 0) % AV.heir || L.some((A) => !A.n && A.nx === s.day + 1)) return -1; // un seul par matin : la geôle fait passer plusieurs jours d'un coup
   const t = towns.sort((a, b) => L.filter((A) => A.h === a.id).length - L.filter((A) => A.h === b.id).length || a.id - b.id)[0]; let best = -1, bw = 0;
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e || e.town !== t.id || e.site !== undefined || e.follow || e.unit !== undefined || e.jt || e.mj || e.mp || e.av || e.atel || i === s.playerIdx || (e.children && e.children.length) || (e.age | 0) > 40) continue;

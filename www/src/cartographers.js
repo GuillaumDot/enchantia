@@ -28,7 +28,7 @@ export const mapHooks = Object.freeze({
 });
 
 function feed(s, evs) {
-  for (const ev of evs) if (ev.t === 'quest_done') { if (commisDone(s, ev) === 2) news(s, `${deriveNpcLook.sexOf(getNpc(s, ev.idx, N), s.ext[ev.idx]) === 1 ? 'La' : 'Le'} cartographe attend que vous nommiez votre découverte.`); } // 2 : un lieu à baptiser
+  for (const ev of evs) if (ev.t === 'quest_done') { const k = commisDone(s, ev); if (k === 1) news(s, 'Le lieu entre au livre de l\'atelier.'); else if (k === 2) news(s, `${deriveNpcLook.sexOf(getNpc(s, ev.idx, N), s.ext[ev.idx]) === 1 ? 'La' : 'Le'} cartographe attend que vous nommiez votre découverte.`); } // 2 : un lieu à baptiser
 }
 const names = (s, out) => { if (names.prev) names.prev(s, out); namePlaces(s, out); };
 

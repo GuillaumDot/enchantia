@@ -26,7 +26,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, M = {};
 export const CARTO = Object.freeze({ towns: Object.freeze(['brumeval', 'saules', 'rochefer', 'havre']), land: 46, know: 110, stock: Object.freeze([2, 3, 2]), paper: Object.freeze([2, 1, 1]), day: 2, grow: 4, wait: 4, long: 14, keep: 6, seat: 2, dangers: 150 });
 const CLOTH = /^(tisserand|teinturier|tailleur|tanneur|cordier|cuisinier|berger)$/; // ateliers des gens du tissu et de la cuisine : pas les siens
 const T = new Map(SETTLEMENTS.map((t) => [t.id, t]));
-const good = atelierOf.held; // une seule règle pour tous : payer, vendre, dessiner (atlas.js)
+const good = (s, c) => atelierOf.held(s, c); // une seule règle pour tous : payer, vendre, dessiner (atlas.js) ; lue à l'appel, jamais à l'import (cycle)
 
 // Aptitude de l'habitant i à tenir la plume dans le bourg t (0 : non).
 function fit(s, i, t) {

@@ -54,7 +54,7 @@ function take(s, i) {
   if (questLog(s).length >= MAX_QUESTS) return 'Tu as déjà trop à faire. Reviens quand ton carnet sera plus léger.';
   const o = commisFor(s, i); if (!o) return 'Plus un blanc à portée de marche. Je n\'aurais jamais cru dire ça.';
   const g = getNpc(s, i, N), w = whereFr(o.p.x, o.p.y), q = { giver: g.entityId, idx: i, role: 'mapper', key: '', n: 1, reward: o.reward, done: false, day: s.day, kind: 'visit', ch: 0, have: 0, mp: o.p.id, x: o.p.x, y: o.p.y, r: o.p.r + 1, place: 'le blanc de la carte, ' + w,
-    say: `Ma carte est blanche ${w}. Va voir, et reviens me dire.`, who: personOf(s, i).first, at: townNear(g.gridX, g.gridY), ti: 'Un blanc sur la carte', endT: 'Je l\'ajoute au livre. La prochaine édition le montrera.' };
+    say: `Ma carte est blanche ${w}. Va voir, et reviens me dire.`, who: personOf(s, i).first, at: townNear(g.gridX, g.gridY), ti: 'Un blanc sur la carte', endT: 'Voilà donc ce qu\'il y a là-bas. Tu as de bons yeux.' };
   (s.quests || (s.quests = [])).push(q); if (!questLog(s).some((x) => x.tr)) trackQuest(s, q);
   return `Ici, ${w} : rien, du blanc. Des bergers parlent ${deUn(spotName.un(o.p))}, mais aucun ne sait dire où au juste. Va, regarde bien, reviens. ${cu(o.reward)} à la clé.`;
 }
@@ -122,7 +122,7 @@ export function mapChoose(s, i, k) {
   if (act === 'name') return Q.length ? say(`${cap(spotSaid(findOf(s, Q[0]).p))}. Je t'écoute.`, 'mp_name') : say('Quel lieu ?');
   if (act === 'nm') {
     const x = +key; if (Q[0] !== x) return say('C\'est trop tard, l\'encre est sèche.', Q.length ? 'mp_name' : 'root');
-    const n = rename(s, x, code === '=' ? atlasOf(s).d[x][3] : code === 'me' ? firstOf(s, me) : +code); queue(s); s.events.push({ t: 'spot', k: 'named', idx: me, id: findOf(s, x).p.id, name: n, tick: s.tick }); // « me » : son prénom, fût-il fait de chiffres ; sinon un rang
+    const n = rename(s, x, code === '=' ? atlasOf(s).d[x][3] : code === 'me' ? firstOf(s, me) : +code); knowName(s, x); queue(s); s.events.push({ t: 'spot', k: 'named', idx: me, id: findOf(s, x).p.id, name: n, tick: s.tick }); // « me » : son prénom, fût-il fait de chiffres ; sinon un rang
     return say(`${cap(n)}. C'est écrit, et ce sera écrit sur toutes les cartes de l'île.${Q.length ? ` Et ${spotSaid(findOf(s, Q[0]).p)} ?` : ''}`, Q.length ? 'mp_name' : 'root');
   }
   if (act === 'job') { const o = jobOf(s, i); return say(o ? `Je t'attends toujours : ${o.place}.` : take(s, i)); }

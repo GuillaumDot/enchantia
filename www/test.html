@@ -1287,7 +1287,7 @@ Object.assign(EXPORTS, {
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
 // >>> cartographes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('wild_spots', 'atlas', 'mapper', 'map_trade', 'survey', 'map_talk', 'cartographers', 'carto_links'); ALL.push('wild_spots', 'atlas', 'mapper', 'map_trade', 'survey', 'map_talk', 'cartographers', 'carto_links', 'map_ink');
+CORE.push('wild_spots', 'atlas', 'mapper', 'map_trade', 'survey', 'map_talk', 'cartographers', 'carto_links', 'map_way'); ALL.push('wild_spots', 'atlas', 'mapper', 'map_trade', 'survey', 'map_talk', 'cartographers', 'carto_links', 'map_ink', 'map_way');
 Object.assign(EXPORTS, {
   wild_spots: 'WILD SPOT_FR spotsOf spotById spotNear spotName',
   atlas: 'ATLAS atlasOf foundIx findOf firstOf spotSaid discover knowName rename atelierIn atelierOf atelierNear blanksOf worthOf learn drawnOn heroSees namePlaces',
@@ -1297,7 +1297,8 @@ Object.assign(EXPORTS, {
   map_talk: 'COMMIS heroFinds commisFor commisDone mapChoices mapChoose',
   cartographers: 'mapHooks installCarto stepCarto',
   carto_links: 'hookMaps loadCartoLinks',
-  map_ink: 'INK inkMap' });
+  map_ink: 'INK inkMap',
+  map_way: 'MAPWAY seatOf roadReach mapWay homeGoal strayOf' });
 // <<< cartographes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -5102,6 +5103,51 @@ await test('Cartographes, relecture : accords, noms uniques, baptême une seule 
     for (const q of EX) At.discover(s, p, q.id); const cn = A.d.map((r, x) => At.findOf(s, x)).filter((f) => f && f.p.k === K.CHAOS).map((f) => f.name), xl = At.foundIx(s, EX[39].id); assert(new Set(cn).size === cn.length && cn.length >= 40 && cn.some((n) => / II$/.test(n)) && !cn.some(bad), 'quarante chaos, quarante noms : ' + cn.slice(-4));
     A.n = [xl, At.foundIx(s, EX[38].id)]; const ln = Tk.mapChoices(s, c0.i, 'mp_name').list, nb = At.findOf(s, xl).name; assert(ln.length === 2 && ln[0].k === `mp:nm:${xl}:=` && ln[0].label === nb[0].toUpperCase() + nb.slice(1), 'plus un nom de libre : ' + ln.map((o) => o.label)); pick(c0.i, ln[0].k); assert(At.findOf(s, xl).name === nb && At.rename.done(s, xl) && A.n.length === 1, 'la liste avance');
   } finally { W.spotsOf.more = more0; }
+});
+await test('Cartographes sur les chemins : un lac se contourne par la route, chacun rentre chez soi, un éclaireur par matin, l\'héritier sait les noms donnés', async () => {
+  const X = await cartoWorld(), { s, p, A, wild_spots: W, atlas: At, map_trade: Mt, map_talk: Tk, survey: Su, explorers: Ex, wr_text: Tx, wr_store: St, writings: Wr, mind_goals: Mg, settlement: Se, quests: Qu, livelihood: Lv, mapper: Ma } = X, I = async (m) => M[m] || await import(SRC + m + '.js');
+  const [Mw, Go, Ro, Cr, IW] = [await I('map_way'), await I('mind_go'), await I('wr_roads'), await I('npc_cross'), await I('interact_write')], G = Su.installSurvey.goals, pick = (i, k) => IW.writeChoose(s, i, k), at = (i) => getNpc(s, i, {}), put = (i, x, y) => setNpc(s, i, { gridX: x, gridY: y }), late = Mw.MAPWAY.late * 60;
+  const free = (x, y) => !M.collide.solidAt(s, x, y), c = A.c[1], T = Se.SETTLEMENTS.find((t) => t.id === c.t), pa = s.ext.findIndex((e, i) => e && i !== p && e.town === c.t && e.home && Lv.tradeOf(s, i) === 'peasant' && at(i).bitFlags & FL.ALIVE), e = s.ext[pa]; assert(pa >= 0 && Go.walkMin(10) > 0, 'un paysan loin du héros');
+  // --- tout droit, il bute sur l'eau ou la roche et renonce ; par les chemins, il arrive ---
+  const go = (fn, from) => { put(pa, from[0], from[1]); s.minute = 420; const m = { S: [], life: 900 }; let g = 0, k = 0; while (!g && k++ < 900 && s.minute < 1200) { s.minute++; g = fn(m); } return g; }, L = [];
+  for (const c1 of A.c.slice(1)) for (let a = 0; a < 16 && L.length < 6; a++) for (const r of [50, 80]) {
+    const w = s.ext[c1.i].work, y = Math.round(w[1] + r * Math.sin(a * Math.PI / 8)), x = Math.round(w[0] + r * Math.cos(a * Math.PI / 8)), to = Go.freeNear(s, Math.round(w[0]), Math.round(w[1]), 3) || [Math.round(w[0]), Math.round(w[1])]; if (!free(x, y) || Math.hypot(x - at(p).gridX, y - at(p).gridY) < 40) continue;
+    if (Go.walkMin(Ro.walkPath(x, y, to[0], to[1]).length / 2) > 500 || L.length >= 6) continue; if (go((m) => Go.farStep(s, pa, m, to[0], to[1], 2), [x, y]) > 0) continue; L.push([x, y, to]);
+  }
+  const by = L.map(([x, y, to]) => go((m) => Mw.roadReach(s, pa, m, to[0], to[1], 2), [x, y])); assert(L.length >= 2 && by.filter((g) => g > 0).length * 2 >= L.length, `${L.length} départs où l'on renonce tout droit ; par les chemins : ${by}`);
+  { const [x, y, to] = L[by.findIndex((g) => g > 0)]; put(pa, x, y); s.minute = late - 10; let g = 0; const m = { S: [], life: 900 }; for (let k = 0; k < 130 && !g; k++) g = Mw.roadReach(s, pa, m, to[0], to[1], 2); assert(g === -1, 'si tard, il ne s\'engage pas dans le détour'); }
+  // --- parti loin pour une carte (noté, sauvé), il rentre chez lui, puis n'y pense plus ; près de chez lui, rien à faire ---
+  const h0 = Mw.seatOf(e), m0 = { S: [], life: 900 }; delete e.mh; put(pa, h0[0] + 3, h0[1]); assert(G.homeGoal(s, pa) === null, 'jamais parti'); Mw.mapWay(s, pa, m0, { x: h0[0] + 60, y: h0[1], r: 1 }, 0, at(pa), e); assert(e.mh === 1, 'il part : noté');
+  const sv = await M.save.loadLocalTlv((await M.save.saveLocalTlv(s)).bytes); assert(sv.ext[pa].mh === 1, 'et sauvé'); const wk = e.work; e.work = undefined; put(pa, h0[0] + 40, h0[1]); s.minute = 600; const o = G.homeGoal(s, pa); assert(o && o.k === 'maphome' && o.S[0].home === 1 && o.S[0].x === h0[0] && o.S[0].y === h0[1] && o.o.min > 40, 'il rentre : ' + JSON.stringify(o));
+  s.mind = s.mind || []; s.mind[pa] = { ...o, si: 0 }; assert(/^Je rentre chez moi/.test((await I('mind')).mindLine(s, pa)), 'il le dit'); s.mind[pa] = null; s.minute = late; assert(G.homeGoal(s, pa) === null, 'trop tard ce soir'); s.minute = 600; Mg.chooseGoal.mem(s, pa).mh = s.day; assert(G.homeGoal(s, pa) === null && e.mh === 1, 'un essai par jour');
+  put(pa, h0[0] + 1, h0[1]); assert(Mw.mapWay(s, pa, { S: [], life: 90 }, o.S[0], 0, at(pa), e) === 1 && e.mh === undefined, 'rentré : oublié'); e.mh = 1; assert(G.homeGoal(s, pa) === null && e.mh === undefined, 'déjà chez lui'); e.work = wk;
+  assert(Mw.strayOf({ home: [10, 10], work: [90, 10] }, { gridX: 80, gridY: 10 }) === 10 && Mw.seatOf(s.ext[c.i]) === s.ext[c.i].work, 'le plus près des deux ; le cartographe, à sa table');
+  // --- le cartographe est dehors : on ne lui court pas après ; revenu, on y va ---
+  const seat = at(c.i), out = At.blanksOf(s, c, T.x, T.y).filter((q) => !q.name); At.discover(s, pa, out[0].id); s.minute = 540; put(pa, h0[0], h0[1]); delete Mg.chooseGoal.mem(s, pa).nw; put(c.i, seat.gridX + 400, seat.gridY); assert(G.newsGoal(s, pa, 'wander') === null && e.fd.length === 1, 'dehors'); put(c.i, seat.gridX, seat.gridY); const ng = G.newsGoal(s, pa, 'wander'); assert(ng && ng.S[0].to === c.i, 'à sa table : il y va');
+  // --- ce qu'il en dit en chemin : au cartographe, à un autre ; une fois à chacun ---
+  const sp = Cr.cross.more.find((f) => f.name === 'spread'), a1 = sp(s, pa, c.i), R = new Set(); assert(a1 && /J'ai trouvé /.test(a1.line) && /Passe à l'atelier/.test(a1.reply) && sp(s, pa, c.i) === null, 'au cartographe'); for (let b = 0; b < 40; b++) if (b !== pa && b !== p && s.ext[b] && !s.ext[b].mp) R.add((sp(s, pa, b) || {}).reply); R.delete(undefined); assert(R.size === 2 && [...R].some((t) => /cartographe/.test(t)) && [...R].some((t) => /fou/.test(t)), 'aux autres : ' + [...R]);
+  // --- le curieux : un des trois blancs les plus proches, pas toujours le même ---
+  const W1 = { curious: 0.9, brave: 0.6, sloth: 0, greed: 0.5, role: 'farmer' }, seen = new Set(); setNpc(s, pa, { hunger: 20, hp: at(pa).maxHp }); s.weather = 0; const d0 = s.day; for (let d = 0; d < 60; d++) { s.day = d0 + d; s.minute = 480; Mg.chooseGoal.mem(s, pa).sv = -99; const q = G.surveyGoal(s, pa, 'wander', W1); if (!q) continue; assert(q.S[0].k === 'mapway', 'il prendra les chemins'); seen.add(q.S[1].id); } s.day = d0;
+  const n0 = at(pa), had = new Set(e.fd.map((x) => A.d[x][0])), B = At.blanksOf(s, At.atelierNear(s, n0.gridX, n0.gridY), n0.gridX, n0.gridY, Su.SURVEY.far).filter((q) => !had.has(q.id) && q.k !== 6).map((q) => q.id); assert(seen.size >= Math.min(2, B.length) && seen.size <= 3, `il en choisit ${seen.size} sur ${B.length}`);
+  // --- la geôle fait passer plusieurs jours d'un coup, le même matin : une seule relève ---
+  const av = s.w.av; av.splice(1); let dh = 0; while (Ex.stepExplorers.day(s) < 0 && dh++ < 60) s.day++; const n1 = av.length; for (let k = 0; k < 6; k++) Ex.stepExplorers.day(s); assert(n1 === 2 && av.length === 2, 'un par matin : ' + av.length); s.day = d0;
+  // --- commandes : pas ce que vise un éclaireur en route ; le refus de qui l'exècre ; trois cartes au plus à la fois ---
+  const near = (i) => put(p, at(i).gridX, at(i).gridY + 1), j1 = Tk.commisFor(s, c.i); assert(j1, 'une commande'); av[0].st = 1; const tg0 = av[0].tg; av[0].tg = [j1.p.id]; for (let d = 0; d < 9; d++) { s.day = d0 + d; const j = Tk.commisFor(s, c.i); assert(!j || j.p.id !== j1.p.id, 'un éclaireur y va déjà'); } s.day = d0; av[0].tg = tg0; av[0].st = 0;
+  near(c.i); for (const q of [c, A.c[0]]) for (const ty of [0, 1, 2]) s.ext[c.i].inv[`wr_map_${q.ed[ty]}`] = 2; // les siennes, et celles d'un confrère
+  assert(Mt.mapStall(s, c.i).length > 3 && Tk.mapChoices(s, c.i, 'mp_maps').list.filter((q) => q.k.startsWith('mp:see:')).length === 3, 'trois à la fois, sur ' + Mt.mapStall(s, c.i).length);
+  // --- la carte de la main du défunt ne change pas de texte pour l'héritier ; lui, devenu le héros, baptise ce qu'il a trouvé avant, et sait le nom qu'il donne ---
+  const xn = At.discover(s, p, out[2].id).x, xu = At.discover(s, pa, out[3].id).x; At.discover(s, p, out[3].id); const rf = pick(c.i, 'mp:find'); assert(A.n.join() === String(xn) && !A.k.includes(xu), 'un seul à nommer');
+  assert(new RegExp(`${W.spotName.seen(out[2])[0]} avant toi\\. Quel nom ${W.spotName.un(out[2]).startsWith('des ') ? 'leur' : 'lui'} donnes-tu`).test(rf.text), 'accordé : ' + rf.text); const af = s.ext[c.i].affection, kb = Mt.mapStall(s, c.i)[0]; s.ext[c.i].affection = { ...af, [p]: -400 };
+  for (const k of ['mp:maps', 'mp:see:' + kb, 'mp:buy:' + kb, 'mp:job']) assert(/ni carte ni encre/.test(pick(c.i, k).text), 'il l\'exècre : ' + k); assert(!s.ext[p].inv[kb], 'rien de vendu'); const nm = pick(c.i, Tk.mapChoices(s, c.i, 'mp_name').list[0].k); assert(/C'est écrit/.test(nm.text) && At.rename.done(s, xn), 'mais le nom revient à qui a vu : ' + nm.text); if (af) s.ext[c.i].affection = af; else delete s.ext[c.i].affection;
+  s.ext[p].lt = 200; s.ext[p].inv.paper = 4; s.ext[p].inv.charcoal = 3; const own = Wr.writeOwn(s, p, 'map'), od = St.docOf(s, own.key), txt = () => Tx.compose(s, od).lines.join('\n'), t0 = txt(), F = (x) => At.drawnOn(s, od).find((f) => f.x === x); assert(own.ok && t0.includes(At.findOf(s, xn).bare) && F(xu).anon && F(xu).name === W.spotName.un(out[3]), 'sa carte : ' + t0);
+  s.playerIdx = pa; try {
+    assert(txt() === t0 && !A.n.length && F(xn).name === At.findOf(s, xn).name, 'l\'héritier lit la même carte : ' + txt()); if (!A.h.includes(xu)) A.h.push(xu); put(pa, at(c.i).gridX, at(c.i).gridY + 1); c.b = c.b.filter((x) => x !== xu); pick(c.i, 'mp:find');
+    assert(A.n.includes(xu) && !A.k.includes(xu), 'il a trouvé ce lieu avant d\'être le héros : à lui de le nommer'); while (A.n[0] !== xu) pick(c.i, Tk.mapChoices(s, c.i, 'mp_name').list[0].k); pick(c.i, Tk.mapChoices(s, c.i, 'mp_name').list[0].k); assert(A.k.includes(xu) && F(xu).name === At.findOf(s, xu).name, 'et il sait le nom qu\'il lui donne');
+  } finally { s.playerIdx = p; }
+  // --- la commande remise : ce qu'on annonce est vrai (au livre, ou un nom attendu) ; la table quittée, le lieu reste au héros ---
+  A.n.length = 0; const feed = s.taps.find((f) => /commisDone/.test(String(f))), job = (i) => { near(i); pick(i, 'mp:job'); return Qu.questLog(s).find((q) => q.mp && q.idx === i && !q.done); }, done = (q) => { q.done = true; q.end = s.day; s.qnews = []; feed(s, [{ t: 'quest_done', idx: q.idx }]); return s.qnews.join(' '); };
+  const qa = job(c.i); assert(qa && !/livre/.test(qa.endT), 'commande'); At.discover(s, pa, qa.mp); const w1 = done(qa); assert(/entre au livre/.test(w1) && !/nommiez/.test(w1) && c.b.includes(At.foundIx(s, qa.mp)), 'trouvé par un autre : ' + w1);
+  s.quests = (s.quests || []).filter((q) => q !== qa); const c2 = A.c[2], qb = job(c2.i); assert(qb, 'seconde commande'); s.ext[c2.i].follow = 1; const w2 = done(qb), xb = At.foundIx(s, qb.mp); assert(!w2 && xb >= 0 && A.h.includes(xb) && !c2.b.includes(xb) && Tk.heroFinds(s, c).includes(xb), 'sans atelier, le lieu reste au héros, qui le dira ailleurs : ' + w2); delete s.ext[c2.i].follow;
 });
 // <<< tests écrits
 // >>> tests parole des PNJ

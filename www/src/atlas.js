@@ -84,8 +84,8 @@ export function learn(s, c, x) { if (!c || !atlasOf(s).d[x] || c.b.includes(x)) 
 export function drawnOn(s, r) {
   const A = s.w && s.w.at; if (!A) return [];
   const L = r.g || (r.x && r.x[2] !== 1 && A.c[r.x[0]] ? A.c[r.x[0]].b.slice(0, r.x[1]) : []);
-  const own = r.r === 'de sa main' && r.a === s.playerIdx, un = (f) => { const n = spotName.un(f.p); return { ...f, name: n, bare: n[0].toUpperCase() + n.slice(1), anon: 1 }; }; // anon : wr_tale le range après les noms
-  return L.map((x) => findOf(s, x)).filter(Boolean).map((f) => (own && !f.p.name && !A.k.includes(f.x) ? un(f) : f)); // de sa main : il ne peut écrire un nom que nul ne lui a dit
+  const own = r.r === 'de sa main', un = (f) => { const n = spotName.un(f.p); return { ...f, name: n, bare: n[0].toUpperCase() + n.slice(1), anon: 1 }; }; // anon : wr_tale le range après les noms
+  return L.map((x) => findOf(s, x)).filter(Boolean).map((f) => (own && !f.p.name && !A.k.includes(f.x) ? un(f) : f)); // de la main du héros, ou de celui dont il hérite : pas un nom que nul ne leur a dit
 }
 
 // Une minute : ce que le héros voit en passant. Rend la découverte neuve, sinon null.
