@@ -59,10 +59,10 @@ export function dropAim(app) {
 }
 // Tap au sol en combat : déplacement case par case animé.
 export function combatMoveTo(app, x, y) { const F = flow(app), s = app.state; if (!myTurn(app)) return false; dropAim(app); F.queue = { x, y, to: -1, path: planMove(s, s.playerIdx, x, y, s.combat.ap[s.combat.turn]).path }; F.todo = null; F.t = 0; return true; }
-// Venir au contact (ou à portée de tir) de la cible par le trajet annoncé, puis jouer then s'il est donné ; pour un coup, seulement si les PA y
+// Venir au contact (ou à portée de tir) de la cible par le trajet annoncé, puis jouer then s'il est donné ; pour un coup d'arme, seulement si les PA y
 // suffisent (« Aller frapper ») : sinon on ne fait que s'approcher, comme le bouton le disait (ap_plan.planStrike).
 export function combatApproach(app, target, then = null) { const F = flow(app), s = app.state, me = s.playerIdx, t = getNpc(s, target, B), x = t.gridX, y = t.gridY; if (!myTurn(app)) return false; dropAim(app);
-  const ap = s.combat.ap[s.combat.turn], hit = !then || then.kind === 'attack', w = hit ? planStrike(s, me, target, ap) : planMove(s, me, x, y, ap, 1); F.queue = { x, y, to: target, near: hit ? 0 : 1, then: hit && w.k === 'near' ? null : then, path: w.path }; F.todo = null; F.t = 0; return true; }
+  const ap = s.combat.ap[s.combat.turn], hit = !then || (then.kind === 'attack' && !then.limb), w = hit ? planStrike(s, me, target, ap) : planMove(s, me, x, y, ap, 1); F.queue = { x, y, to: target, near: hit ? 0 : 1, then: hit && w.k === 'near' ? null : then, path: w.path }; F.todo = null; F.t = 0; return true; }
 // Action du joueur : jouée dès que son personnage est arrivé sur sa case (jamais un coup porté de loin à l'écran).
 export function combatDo(app, act) { const F = flow(app); if (!myTurn(app)) return false; dropAim(app); F.todo = act; F.wait = 0; return true; }
 
