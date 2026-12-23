@@ -26,7 +26,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, M = {};
 export const CARTO = Object.freeze({ towns: Object.freeze(['brumeval', 'saules', 'rochefer', 'havre']), land: 46, know: 110, stock: Object.freeze([2, 3, 2]), paper: Object.freeze([2, 1, 1]), day: 2, grow: 4, wait: 4, long: 14, keep: 6, seat: 2, dangers: 150 });
 const CLOTH = /^(tisserand|teinturier|tailleur|tanneur|cordier|cuisinier|berger)$/; // ateliers des gens du tissu et de la cuisine : pas les siens
 const T = new Map(SETTLEMENTS.map((t) => [t.id, t]));
-const good = (s, c) => { const e = s.ext[c.i], n = c.i >= 0 && c.i < s.npcCount ? getNpc(s, c.i, N) : null; return !!n && !!e && n.entityId === c.e && !!(n.bitFlags & FL.ALIVE) && !!e.mp && e.town === c.t && !/^(beggar|carter|mayor|king)$/.test(e.job || '') && e.unit === undefined; };
+const good = (s, c) => { const e = s.ext[c.i], n = c.i >= 0 && c.i < s.npcCount ? getNpc(s, c.i, N) : null; return !!n && !!e && n.entityId === c.e && !!(n.bitFlags & FL.ALIVE) && !!e.mp && e.town === c.t && !/^(beggar|carter|mayor|king)$/.test(e.job || '') && e.unit === undefined && c.i !== s.playerIdx && !e.follow; }; // devenu le héros (héritier) ou parti à sa suite : la table est libre
 
 // Aptitude de l'habitant i à tenir la plume dans le bourg t (0 : non).
 function fit(s, i, t) {
@@ -79,7 +79,7 @@ export function stepMappersDay(s) {
   let k = 0;
   for (const c of atlasOf(s).c) {
     if (!good(s, c)) {
-      const old = c.i >= 0 && s.ext[c.i]; if (old && old.mp && getNpc(s, c.i, N).entityId === c.e) { delete old.mp; if (getNpc(s, c.i, N).bitFlags & FL.ALIVE) outfitNpc(s, c.i); }
+      const old = c.i >= 0 && s.ext[c.i]; if (old && old.mp && getNpc(s, c.i, N).entityId === c.e) { delete old.mp; if (getNpc(s, c.i, N).bitFlags & FL.ALIVE && c.i !== s.playerIdx && !old.follow) outfitNpc(s, c.i); } // le héros et les siens gardent ce qu'ils portent
       if (c.i >= 0) { c.i = -1; c.v = s.day; }
       if (s.day - (c.v | 0) < CARTO.seat || seatMapper(s, c) < 0) continue;
       c.ed = null; s.events.push({ t: 'mapper', idx: c.i, town: c.t, tick: s.tick });
@@ -94,15 +94,21 @@ export function stepMappersDay(s) {
 }
 
 // L'habitant (ou l'éclaireur) i rapporte à l'atelier c ce qu'il a vu : payé de la bourse du cartographe, puis de la caisse du bourg, qui
-// veut savoir ce qui l'entoure. Rend { n, paid, best } (best : la plus belle trouvaille) ou null s'il n'apprend rien.
+// veut savoir ce qui l'entoure. Rend { n, paid, owe, best } (best : la plus belle trouvaille) ou null s'il n'apprend rien.
 export function report(s, i, c, L = (s.ext[i] || {}).fd || []) {
-  if (c.i < 0) return null; const news = L.filter((x) => !c.b.includes(x)); if (i !== s.playerIdx) delete s.ext[i].fd; if (!news.length) return null; // table vide : il garde ses trouvailles pour le prochain
+  if (c.i < 0 || !good(s, c)) return null; const news = L.filter((x) => !c.b.includes(x)); if (i !== s.playerIdx) delete s.ext[i].fd; if (!news.length) return null; // table vide (ou son homme mort ce matin) : il garde ses trouvailles pour le prochain
   let due = 0; for (const x of news) { due += worthOf(s, x); learn(s, c, x); }
-  const own = Math.min(due, Math.max(0, (getNpc(s, c.i, N).copper | 0) - CARTO.keep)); setNpc(s, c.i, { copper: getNpc(s, c.i, N).copper - own });
-  const paid = own + townWage(s, c.t, due - own); setNpc(s, i, { copper: getNpc(s, i, N).copper + paid });
+  const paid = payOut(s, c, i, due), owe = i === s.playerIdx ? due - paid : 0; if (owe) c.ow = (c.ow | 0) + owe; // au héros, l'atelier doit le reste (report.owed)
   s.events.push({ t: 'map_report', idx: i, to: c.i, n: news.length, c: paid, tick: s.tick }); if (paid && i !== s.playerIdx) s.events.push({ t: 'npc_trade', idx: i, from: c.i, c: paid, tick: s.tick });
-  return { n: news.length, paid, best: news.find((x) => (atlasOf(s).d[x] || [])[2] === i) ?? news[0] };
+  return { n: news.length, paid, owe, best: news.find((x) => (atlasOf(s).d[x] || [])[2] === i) ?? news[0] };
 }
+// due cuivres de l'atelier c à i : de la bourse du cartographe (il garde CARTO.keep), puis de la caisse du bourg. Rend ce qui est versé.
+function payOut(s, c, i, due) {
+  const own = Math.min(due, Math.max(0, (getNpc(s, c.i, N).copper | 0) - CARTO.keep)); setNpc(s, c.i, { copper: getNpc(s, c.i, N).copper - own });
+  const paid = own + townWage(s, c.t, due - own); setNpc(s, i, { copper: getNpc(s, i, N).copper + paid }); return paid;
+}
+// Le héros repasse : l'atelier (son homme, ou le successeur) lui verse ce qu'il lui doit encore. Rend ce qui est versé.
+report.owed = (s, c) => { const due = c.ow | 0; if (!due || !good(s, c)) return 0; const paid = payOut(s, c, s.playerIdx, due); if (!(c.ow = due - paid)) delete c.ow; return paid; };
 
 // Une fois par monde neuf, ou à la première ouverture d'une partie d'avant : les ateliers, leur homme, ce qu'il sait déjà de son coin de pays.
 export function installMappers(s) {

@@ -22,7 +22,7 @@ import { ask } from './wr_links.js';
 const FL = MATH_CAPS.FLAGS, N = {};
 export const PEN = Object.freeze({ clerk: 'clerc du fisc', scribe: 'écrivain public', copyist: 'copiste du temple', chronicler: 'chroniqueur', herbalist: 'herboriste',
   merchant: 'marchand', hunter: 'chasseur', guard: 'sergent du guet', explorer: 'éclaireur', mapper: 'cartographe' });
-const PEN_F = { scribe: 'écrivaine publique', chronicler: 'chroniqueuse', merchant: 'marchande', hunter: 'chasseuse' }; // au féminin, quand il change
+const PEN_F = { scribe: 'écrivaine publique', chronicler: 'chroniqueuse', merchant: 'marchande', hunter: 'chasseuse', explorer: 'éclaireuse' }; // au féminin, quand il change
 const penFr = (s, i, k) => (PEN_F[k] && deriveNpcLook.sexOf(getNpc(s, i, N), s.ext[i]) === 1 ? PEN_F[k] : PEN[k]);
 const SEAT = 0, TAX = [0, 5, 9, 12, 16], LEDGER = [0, 1, 2, 4, 5, 8], STOCK = { paper: 6, charcoal: 4, leather: 2 };
 const BOOKISH = { clerk: 1, scribe: 1, copyist: 1, chronicler: 1, explorer: 1, mapper: 1 };

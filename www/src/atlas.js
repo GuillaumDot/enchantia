@@ -2,10 +2,11 @@
 // le premier qui le trouve le nomme, et la découverte s'inscrit ici. Elle ne vaut rien tant qu'elle reste dans sa tête : il la porte à un
 // atelier de cartographe (mapper.js), qui la paie et l'écrit dans son grand livre ; ce que Brumeval sait, Rochefer l'ignore encore. Le livre
 // appartient à l'atelier : le successeur en hérite. Le héros découvre comme les autres, de ses yeux, et vend ses trouvailles.
-// Sauvegardé : s.w.at = { d: [[lieu, jour, qui, nom]] découvertes, c: ateliers [{ t bourg, i, e cartographe, m lieux-dits connus (bits),
+// Sauvegardé : s.w.at = { d: [[lieu, jour, qui, nom, 1 si le héros l'a baptisé]] découvertes, c: ateliers [{ t bourg, i, e cartographe, m lieux-dits connus (bits),
 // b [rang des découvertes, dans l'ordre où il les a apprises], dg [x, y, sorte] dangers, no édition, n lieux de l'édition, d son jour }],
 // h: vues par le héros, k: noms qu'il connaît } ; ext.fd = [découvertes que l'habitant n'a encore vendues à personne].
 import { getNpc, hash2D } from './state.js';
+import { MATH_CAPS } from './data_world.js';
 import { worldOf } from './climate.js';
 import { SETTLEMENTS } from './settlement.js';
 import { personOf } from './npc_names.js';
@@ -13,7 +14,7 @@ import { densNear } from './wr_maps.js';
 import { whereFr } from './wr_tale.js';
 import { spotsOf, spotById, spotNear, spotName } from './wild_spots.js';
 
-const N = {}, IX = new WeakMap(), [ID, DAY, WHO, CODE] = [0, 1, 2, 3];
+const N = {}, H = {}, IX = new WeakMap(), [ID, DAY, WHO, CODE, DONE] = [0, 1, 2, 3, 4], ROMAN = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 // see : cases du bord où le héros voit un lieu ; den : cases où une tanière donne son nom ; far : jusqu'où l'on porte une trouvaille ; bag : trouvailles gardées en tête
 export const ATLAS = Object.freeze({ see: 2, den: 8, far: 210, bag: 8, fresh: 4, known: 2 });
 export function atlasOf(s) { const W = worldOf(s); return W.at || (W.at = { d: [], c: [], h: [], k: [] }); }
@@ -38,7 +39,8 @@ function naming(s, i, p) {
   if (den && free(100 + den.k)) return 100 + den.k;
   if (h % 3 === 0 && me && free(me)) return me;
   const L = spotName.tails(p.k); for (let j = 0; j < L; j++) if (free((h + j) % L)) return (h + j) % L;
-  return me || 0;
+  if (me && free(me)) return me;
+  for (let j = 0; ; j++) { const c = `${me || 'Personne'} ${ROMAN[j] || j + 2}`; if (free(c)) return c; } // plus de noms que de lieux : « le Bosquet de Renaud II »
 }
 // i a vu le lieu id de ses yeux. Rend { x, fresh } (fresh : le premier au monde) ; quiet : ne le crie pas (monde neuf).
 export function discover(s, i, id, quiet = 0) {
@@ -52,16 +54,18 @@ export function discover(s, i, id, quiet = 0) {
 // Le héros apprend le nom d'un lieu (lu sur une carte, dit par un cartographe). Vrai si c'est du neuf.
 export function knowName(s, x) { const K = atlasOf(s).k; if (K.includes(x) || !atlasOf(s).d[x]) return false; K.push(x); return true; }
 // Son nom change : le héros l'a trouvé, il choisit (map_talk.js).
-export function rename(s, x, code) { const r = atlasOf(s).d[x]; if (r) r[CODE] = code; return r ? findOf(s, x).name : ''; }
+export function rename(s, x, code) { const r = atlasOf(s).d[x]; if (r) { r[CODE] = code; r[DONE] = 1; } return r ? findOf(s, x).name : ''; }
+rename.done = (s, x) => !!(atlasOf(s).d[x] || [])[DONE]; // baptisé : on ne le renomme plus, ni ici ni dans un autre atelier
 
 // --- les ateliers ---
 export const atelierIn = (s, town) => atlasOf(s).c.find((c) => c.t === town) || null;
-export const atelierOf = (s, i) => atlasOf(s).c.find((c) => c.i === i && c.i >= 0) || null; // celui que tient l'habitant i
+const held = (s, c) => c.i >= 0 && c.i < s.npcCount && !!(getNpc(s, c.i, H).bitFlags & MATH_CAPS.FLAGS.ALIVE); // son homme tué ce matin : la table est vide dès maintenant, pas demain
+export const atelierOf = (s, i) => atlasOf(s).c.find((c) => c.i === i && held(s, c)) || null; // celui que tient l'habitant i
 const TOWN = new Map(SETTLEMENTS.map((t) => [t.id, t]));
 // L'atelier tenu le plus proche de (x, y), à r cases au plus.
 export function atelierNear(s, x, y, r = ATLAS.far) {
   let best = null, bd = r;
-  for (const c of atlasOf(s).c) { const t = TOWN.get(c.t), d = t && c.i >= 0 ? Math.hypot(t.x - x, t.y - y) : 1e9; if (d <= bd) { bd = d; best = c; } }
+  for (const c of atlasOf(s).c) { const t = TOWN.get(c.t), d = t && held(s, c) ? Math.hypot(t.x - x, t.y - y) : 1e9; if (d <= bd) { bd = d; best = c; } }
   return best;
 }
 // Ce qui manque au livre de l'atelier c, autour de (x, y) dans r cases : lieux du plus proche au plus lointain.
@@ -75,7 +79,8 @@ export function learn(s, c, x) { if (!c || !atlasOf(s).d[x] || c.b.includes(x)) 
 export function drawnOn(s, r) {
   const A = s.w && s.w.at; if (!A) return [];
   const L = r.g || (r.x && r.x[2] !== 1 && A.c[r.x[0]] ? A.c[r.x[0]].b.slice(0, r.x[1]) : []);
-  return L.map((x) => findOf(s, x)).filter(Boolean);
+  const own = r.r === 'de sa main' && r.a === s.playerIdx, un = (f) => { const n = spotName.un(f.p); return { ...f, name: n, bare: n[0].toUpperCase() + n.slice(1), anon: 1 }; };
+  return L.map((x) => findOf(s, x)).filter(Boolean).map((f) => (own && !f.p.name && !A.k.includes(f.x) ? un(f) : f)); // de sa main : il ne peut écrire un nom que nul ne lui a dit
 }
 
 // Une minute : ce que le héros voit en passant. Rend la découverte neuve, sinon null.

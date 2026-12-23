@@ -5,6 +5,8 @@
 // Buts et gestes du cerveau commun (mind_goals.chooseGoal.more, mind_verbs.runStep.more) : la marche, la fatigue, les loups sont vrais.
 import { getNpc, hash2D } from './state.js';
 import { MATH_CAPS } from './data_world.js';
+import { FEAT } from './biome_feat.js';
+import { useEnv } from './interact_env.js';
 import { transientOf } from './climate.js';
 import { chooseGoal } from './mind_goals.js';
 import { runStep } from './mind_verbs.js';
@@ -21,8 +23,9 @@ import { bestMap, handMap, mapsOf, mapWant, sortOf, MAPT } from './map_trade.js'
 
 const N = {}, FL = MATH_CAPS.FLAGS, FREE = /^(work|wander|social|eat)$/, DUTY = /^(guard|soldier|mayor|king|consort|prince|dowager|scout|priest|smith|merchant|beggar)$/;
 // far : cases jusqu'au blanc ; own : pour le cartographe ; every : jours entre deux sorties ; out : curieux dehors à la fois ; from, to : heures de départ ;
-// home : heure où l'on doit avoir porté la nouvelle ; look : minutes à relever le lieu ; tries : journées où il est parti la porter pour rien
-export const SURVEY = Object.freeze({ far: 90, own: 60, every: 6, out: 5, from: 6.5, to: 14, home: 19.5, look: 6, talk: 4, eye: 3, tries: 4 });
+// home : heure où l'on doit avoir porté la nouvelle ; look : minutes à relever le lieu ; tries : journées où il est parti la porter pour rien ;
+// den : courage qu'il faut pour aller relever une tanière
+export const SURVEY = Object.freeze({ far: 90, own: 60, every: 6, out: 5, from: 6.5, to: 14, home: 19.5, look: 6, talk: 4, eye: 3, tries: 4, den: 0.7 });
 export const MAP_NAME = Object.freeze(['la Grande carte du pays', 'la Carte des routes', 'la Carte des terres sauvages']);
 const lc = (t) => t.replace(/^L([ea])s? /, (a) => a.toLowerCase()), hh = (s, a, b) => hash2D(a * 977 + b, s.day * 1440 + (s.minute | 0), s.seed | 0) >>> 0;
 const outOf = (s) => { const T = transientOf(s); return T.sv || (T.sv = new Map()); }; // i -> lieu visé : deux curieux ne partent pas pour le même étang
@@ -38,7 +41,8 @@ function surveyGoal(s, i, act, W) { // partir vers un blanc
   const n = getNpc(s, i, N); if (n.hp < n.maxHp * 0.7 || n.hunger > 120 || (!mine && DUTY.test(npcRole(n, e)))) return null;
   const c = mine ? atelierOf(s, i) : atelierNear(s, n.gridX, n.gridY); if (!c) return null;
   const busy = new Set([...S.values(), ...((s.w && s.w.av) || []).flatMap((A) => (A.st ? A.tg : []))]), had = new Set((e.fd || []).map((x) => (atlasOf(s).d[x] || [])[0]));
-  const p = blanksOf(s, c, n.gridX, n.gridY, mine ? SURVEY.own : SURVEY.far).find((q) => !busy.has(q.id) && !had.has(q.id)); if (!p) { M.sv = s.day; return null; }
+  const B = blanksOf(s, c, n.gridX, n.gridY, mine ? SURVEY.own : SURVEY.far).filter((q) => !busy.has(q.id) && !had.has(q.id) && (q.k !== FEAT.DEN || W.brave >= SURVEY.den)).slice(0, 3); // la tanière : aux chasseurs, aux éclaireurs, aux téméraires
+  const p = B[(hash2D(i, s.day, 0x5e8) >>> 0) % (B.length || 1)]; if (!p) { M.sv = s.day; return null; } // un des trois plus proches : le premier peut être hors d'atteinte (un lac, une falaise)
   S.set(i, p.id); const d = walkMin(Math.hypot(p.x - n.gridX, p.y - n.gridY));
   return { k: 'survey', sc: mine ? 66 : 46 + 22 * W.curious + 8 * W.brave - 14 * W.sloth, S: [{ k: 'go', x: p.x, y: p.y, r: p.r + 1 }, { k: 'mapsee', id: p.id }], o: { mem: 'sv', min: d * 2 } };
 }
@@ -48,7 +52,7 @@ function newsGoal(s, i, act) { // porter ses trouvailles à l'atelier
   if (e.mp) return { k: 'maprep', sc: 74, S: [{ k: 'mapdraw' }] }; // le cartographe : il rentre et met au propre
   if (!L.some((x) => !c.b.includes(x))) { delete e.fd; return null; } // l'atelier sait déjà tout cela
   const M = chooseGoal.mem(s, i); if (M.nw === s.day) return null; if (M.nw !== M.nc) { M.nc = M.nw; M.nk = (M.nk | 0) + 1; } if ((M.nk | 0) >= SURVEY.tries) { M.nk = 0; delete e.fd; return null; } // un lac, une falaise entre eux : il finit par se lasser
-  const m = getNpc(s, c.i, N), d = walkMin(Math.hypot(m.gridX - n.gridX, m.gridY - n.gridY)); if (s.minute + d > SURVEY.home * 60) return null;
+  const m = getNpc(s, c.i, {}), d = walkMin(Math.hypot(m.gridX - n.gridX, m.gridY - n.gridY)); if (s.minute + d > SURVEY.home * 60) return null; // {} : getNpc réécrirait n
   return { k: 'maprep', sc: 72, S: [{ k: 'maprep', to: c.i }], o: { min: d, mem: 'nw' } };
 }
 const claims = (s, j, key) => { let k = 0; for (const o of s.mindSet || []) { const m = s.mind[o], st = m && m.S[0]; if (st && st.k === 'mapbuy' && st.to === j && st.key === key) k++; } return k; }; // déjà en chemin pour cette copie
@@ -59,12 +63,13 @@ function buyGoal(s, i, act) { // la carte qu'il lui faut, au bourg
   const b = bestMap(s, i, e.town, shop ? MAPT.gross : 1, (j, k) => shop && !s.ext[j].mp ? false : (s.ext[j].inv[k] | 0) > claims(s, j, k) + (shop ? MAPT.last : 0)); if (!b) { M.mb = s.day; return null; }
   return { k: shop ? 'mapstock' : 'mapbuy', sc: 24 + b.w * 0.6 + (purse > 60 ? 6 : 0), S: [{ k: 'mapbuy', to: b.j, key: b.key, f: shop ? MAPT.gross : 1 }], o: { mem: 'mb' } };
 }
-const PICK = { 3: 'mushroom', 4: 'reed', 6: 'herb', 8: 'berries' };
+const PICK = { [FEAT.POND]: ['reed', 'herb'], [FEAT.GLADE]: ['herb', 'berries'], [FEAT.GROVE]: ['mushroom', 'herb'], [FEAT.BURN]: ['berries', 'herb'] }; // ni chaos ni tanière : loups et ours y gîtent
+const pickAt = (s, p) => { const G = useEnv.gives ? useEnv.gives(s, p.x, p.y) : null; return (PICK[p.k] || []).find((g) => !G || G.includes(g)) || ''; }; // ce que ce pays donne vraiment
 function useGoal(s, i, act, W, C) { // la carte sert : cueillir là où elle montre un bon coin
   if (act !== 'work' && act !== 'wander') return null; const h = s.minute / 60; if (h < SURVEY.from || h > 13 || s.season === 3) return null;
   const M = chooseGoal.mem(s, i); if (M.mg > s.day - 4) return null; const key = mapsOf(s, i).find((k) => { const r = docOf(s, k); return r && sortOf(r) === 2; }); if (!key || !C.tools.gather || s.ext[i].mp || s.ext[i].av || DUTY.test(W.role)) return null;
-  const n = getNpc(s, i, N), L = drawnOn(s, docOf(s, key)).filter((f) => PICK[f.p.k] && Math.hypot(f.p.x - n.gridX, f.p.y - n.gridY) < SURVEY.far); if (!L.length) { M.mg = s.day; return null; }
-  const f = L[(hash2D(i, s.day, 0x9a9) >>> 0) % L.length], g = PICK[f.p.k];
+  const n = getNpc(s, i, N), L = drawnOn(s, docOf(s, key)).filter((f) => PICK[f.p.k] && Math.hypot(f.p.x - n.gridX, f.p.y - n.gridY) < SURVEY.far && pickAt(s, f.p)); if (!L.length) { M.mg = s.day; return null; }
+  const f = L[(hash2D(i, s.day, 0x9a9) >>> 0) % L.length], g = pickAt(s, f.p);
   return { k: 'mapgo', sc: 52 + 10 * W.greed, S: [{ k: 'go', x: f.p.x, y: f.p.y, r: f.p.r + 1 }, { k: 'env', o: 'gather', key: g, x: f.x }, { k: 'env', o: 'gather', key: g }], o: { mem: 'mg', min: walkMin(Math.hypot(f.p.x - n.gridX, f.p.y - n.gridY)) * 2 } };
 }
 
@@ -74,9 +79,9 @@ function see(s, i, m, st, now, n, e, near) { // sur place : il regarde, compte s
   const p = spotById(s, st.id); if (!p) return -1; read(s, i, m, now, near, p.x, p.y); if (runStep.busy(m, now, SURVEY.look)) return 0;
   outOf(s).delete(i); return discover(s, i, st.id) ? 1 : -1;
 }
-const paidFr = (r) => (r.paid ? `Voilà ${r.paid} cuivre${r.paid > 1 ? 's' : ''}.` : 'Je te paierai quand la caisse sera moins vide.');
+const paidFr = (r) => (r.paid ? `Voilà ${r.paid} cuivre${r.paid > 1 ? 's' : ''}.` : 'La caisse est vide, mais ce sera au livre, et sur la carte.');
 function tell(s, i, m, st, now, n, e, near) { // chez le cartographe : raconter, montrer du doigt, être payé
-  const j = st.to, c = atelierOf(s, j), R = runStep; if (!c) return -1;
+  const j = st.to, c = atelierOf(s, j), R = runStep; if (!c) return -1; // atelierOf : nul si son homme est mort en chemin
   const [x, y] = R.spot(s, j), g = R.reach(s, i, m, x, y, 1); if (g <= 0) return g;
   read(s, i, m, now, near, x, y); if (R.busy(m, now, SURVEY.talk)) return 0;
   const M = chooseGoal.mem(s, i); M.nk = 0; M.nc = M.nw; const r = report(s, i, c); if (!r) return 1; const f = findOf(s, r.best);
@@ -98,11 +103,11 @@ function buy(s, i, m, st, now, n, e, near) { // devant l'étal, la carte change 
   cross.say(s, i, j, { k: 'map', line: shop ? `Mets-moi ${mapFr(s, st.key)}, ${tradeOf(s, i) === 'innkeeper' ? 'mes voyageurs me la demandent' : 'je la revendrai à mon étal'}.` : `Il me faudrait ${mapFr(s, st.key)}.`, reply: `${c} cuivre${c > 1 ? 's' : ''}. ${THANKS[h % THANKS.length]}` }, h); return 1;
 }
 
-// Ce qu'il raconte en chemin de sa dernière trouvaille (une fois par personne et par jour, pas ce que tout le monde sait).
+// Ce qu'il raconte en chemin de sa dernière trouvaille (pas deux fois de suite à la même personne, pas ce que tout le monde sait).
 function spread(s, a, b) {
   const L = (s.ext[a] || {}).fd; if (!L || !L.length) return null;
   const f = findOf(s, L[L.length - 1]), M = chooseGoal.mem(s, a); if (!f || f.who !== a || f.day < s.day - 3 || M.sp === s.day * 4096 + b) return null; M.sp = s.day * 4096 + b;
-  return { k: 'spot', line: `J'ai trouvé ${spotSaid(f.p)}. ${f.p.name ? `C'est ${nm(f)}` : spotName.call(nm(f))}.`, reply: hash2D(a, b, s.day) & 1 ? 'Va le dire au cartographe, il paie ce genre de nouvelle.' : 'Tu as marché jusque-là ? Il faut être fou.' };
+  return { k: 'spot', line: `J'ai trouvé ${spotSaid(f.p)}. ${f.p.name ? `C'est ${nm(f)}` : spotName.call(nm(f))}.`, reply: (s.ext[b] || {}).mp ? 'Passe à l\'atelier : une nouvelle pareille, je la paie.' : (hash2D(a, b, s.day) >>> 0) & 1 ? (s.ext[a].mp ? 'Ce sera sur ta prochaine carte ?' : 'Va le dire au cartographe, il paie ce genre de nouvelle.') : 'Tu as marché jusque-là ? Il faut être fou.' };
 }
 // Le chasseur voit du pays en suivant le gibier (chaque heure).
 export function huntersSee(s) {
@@ -122,11 +127,12 @@ function line(s, i, m) {
   if (m.k === 'mapgo') { const f = findOf(s, (m.S[1] || {}).x); return f ? `Ma carte montre un bon coin : ${nm(f)}. Je vais y cueillir.` : ''; }
   return line.prev ? line.prev(s, i, m) : '';
 }
-// À poser une fois (cartographers.installCarto), après installMind. Sans effet la deuxième fois.
+// À poser à chaque monde (cartographers.installCarto), après installMind. Sans effet si c'est déjà en place.
 export function installSurvey(mindLine) {
   for (const f of [surveyGoal, newsGoal, buyGoal, useGoal]) if (!chooseGoal.more.includes(f)) chooseGoal.more.push(f);
   Object.assign(runStep.more, { mapsee: see, maprep: tell, mapdraw: draw, mapbuy: buy });
   if (!cross.more.includes(spread)) cross.more.push(spread);
-  if (mindLine.more !== line && line.prev === undefined) { line.prev = mindLine.more; mindLine.more = line; }
+  let f = mindLine.more, k = 0; while (f && f !== line && k++ < 32) f = f.prev; // déjà dans la chaîne ? (installLife la refait à chaque monde)
+  if (f !== line) { line.prev = mindLine.more; mindLine.more = line; }
 }
 installSurvey.goals = { surveyGoal, newsGoal, buyGoal, useGoal };

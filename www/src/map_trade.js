@@ -43,7 +43,7 @@ export function mapWant(s, i, key) {
 
 // La carte passe de a (vendeur) à b contre la part f de son prix. Rend ce qui est payé, 0 si l'affaire ne se fait pas.
 export function handMap(s, a, b, key, f = 1) {
-  const ea = s.ext[a], eb = s.ext[b]; if (!ea || !eb || !((ea.inv[key] | 0) > 0)) return 0;
+  const ea = s.ext[a], eb = s.ext[b]; if (!ea || !eb || !((ea.inv[key] | 0) > 0) || !alive(getNpc(s, a, A)) || !alive(getNpc(s, b, B))) return 0; // un mort ne vend ni n'achète (tué dans la journée, l'atelier le garde jusqu'au matin)
   const c = Math.max(1, Math.round(priceFor(s, a, b, key) * f)); if ((getNpc(s, b, B).copper | 0) < c) return 0;
   setNpc(s, b, { copper: getNpc(s, b, B).copper - c }); setNpc(s, a, { copper: getNpc(s, a, A).copper + c });
   if (!(ea.inv[key] -= 1)) delete ea.inv[key]; eb.inv = eb.inv || {}; eb.inv[key] = (eb.inv[key] | 0) + 1; shed(s, b, key);
@@ -58,7 +58,10 @@ function shed(s, i, key) {
 // Chaque matin : une carte de deux éditions en retard, usée aux plis, finit au feu (sauf celles du héros). Rend le nombre jeté.
 export function wearMaps(s) {
   let k = 0; const C = atlasOf(s).c; if (!C.some((c) => c.no > MAPT.worn)) return 0;
-  for (let i = 0; i < s.npcCount; i++) if (i !== s.playerIdx) for (const key of mapsOf(s, i)) { const r = docOf(s, key), c = r && r.x && C[r.x[0]]; if (c && c.no - r.x[3] >= MAPT.worn) { delete s.ext[i].inv[key]; k++; } }
+  for (let i = 0; i < s.npcCount; i++) {
+    const L = i === s.playerIdx ? [] : mapsOf(s, i); if (!L.length || getNpc(s, i, N).bitFlags & FL.PLAYER) continue; // ni le héros, ni un joueur invité
+    for (const key of L) { const r = docOf(s, key), c = r && r.x && C[r.x[0]]; if (c && c.no - r.x[3] >= MAPT.worn) { delete s.ext[i].inv[key]; k++; } }
+  }
   return k;
 }
 
@@ -67,7 +70,7 @@ export function mapStall(s, j) { const e = s.ext[j]; return !e ? [] : e.mp || e.
 // La meilleure affaire de l'habitant i au bourg town : { j vendeur, key, w envie, c prix } ou null. ok(j, clé) écarte une copie (déjà promise).
 export function bestMap(s, i, town, f = 1, ok = null) {
   const c = atelierIn(s, town), purse = (getNpc(s, i, N).copper | 0) - MAPT.keep; let best = null;
-  const L = c && c.i >= 0 ? [c.i] : []; for (const j of rollOf(s).role.merchant || []) if (j !== i && (s.ext[j] || {}).town === town && alive(getNpc(s, j, A))) L.push(j);
+  const L = c && c.i >= 0 && alive(getNpc(s, c.i, A)) ? [c.i] : []; for (const j of rollOf(s).role.merchant || []) if (j !== i && (s.ext[j] || {}).town === town && alive(getNpc(s, j, A))) L.push(j);
   for (const j of L) if (j !== i) for (const key of mapStall(s, j)) {
     if (ok && !ok(j, key)) continue;
     const w = mapWant(s, i, key); if (w < MAPT.min || (best && w <= best.w)) continue;
@@ -92,7 +95,7 @@ export function sellAlong(s, i, town) {
 }
 // À l'atelier c, sa trouvaille payée, l'éclaireur prend des copies en gros pour les revendre en chemin (les vieilles, il les rend).
 sellAlong.report = (s, i, c) => {
-  if (!c || c.i < 0) return 0; let k = 0;
+  if (!c || c.i < 0 || !alive(getNpc(s, c.i, A))) return 0; let k = 0;
   for (const key of mapsOf(s, i)) { const r = docOf(s, key); if (r && r.x && atlasOf(s).c[r.x[0]] === c && r.x[3] < c.no) delete s.ext[i].inv[key]; }
   for (const key of mapsOf(s, c.i).sort((a, b) => sortRank(s, a) - sortRank(s, b))) { if (mapsOf(s, i).length >= MAPT.carry) break; if (s.ext[i].inv[key] || (s.ext[c.i].inv[key] | 0) < 2) continue; if ((getNpc(s, i, N).copper | 0) > MAPT.keep + 4 && handMap(s, c.i, i, key, MAPT.gross)) k++; }
   return k;

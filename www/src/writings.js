@@ -26,15 +26,16 @@ const near = (s, i, r) => { const a = getNpc(s, i, N), b = getNpc(s, s.playerIdx
 export const writingsBy = (s, i) => docsOf(s, i).map((d) => ({ title: d.title, k: d.k }));
 
 export function populateWritings(s) { return populateExplorers(s); } // monde neuf : les éclaireurs (après bourgs et nature)
-export function installWritings(s) { if (!worldOf(s).av) populateExplorers(s); wrOf(s); if (!s.taps.includes(feedWritings)) s.taps.push(feedWritings); return s; }
+export function installWritings(s) { if (!worldOf(s).av) populateExplorers(s); const W = wrOf(s); if (W.sd === undefined) W.sd = s.day; if (!s.taps.includes(feedWritings)) s.taps.push(feedWritings); return s; } // sd : jour du dernier pas quotidien
 
 // Une minute : les éclaireurs marchent ; chaque heure, le feu prend le papier et les bons suivent les charrettes ; chaque jour, papier,
 // fusain, lettres payées à l'écrivain public, et l'oubli des écrits qui ne sont plus nulle part.
 export function stepWritings(s, clk) {
   if (!clk) return 0;
-  stepExplorers(s, clk);
+  const W = wrOf(s); if (W.sd === undefined) W.sd = s.day; const nd = clk === 2 || W.sd < s.day; W.sd = s.day; // le jour compté, pas minuit : une nuit dormie saute simTick (rest.passTime), et le papier ne revenait pas
+  stepExplorers(s, nd ? 2 : clk);
   if (s.minute % 60 === 0) { burnDocs(s); bons(s); }
-  if (clk === 2) { stepScribesDay(s); gcDocs(s); }
+  if (nd) { stepScribesDay(s); gcDocs(s); }
   return 1;
 }
 

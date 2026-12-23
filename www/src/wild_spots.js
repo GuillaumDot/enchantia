@@ -9,17 +9,18 @@ import { SITES } from './settle_sites.js';
 import { MAP_IDS } from './wr_tale.js';
 
 export const WILD = Object.freeze({ site: 20000, more: 30000, half: 256 });
-// Nature du lieu (biome_feat.FEAT ; 9 : lieu-dit) : article et nom, comment on le dit avant qu'il ait un nom, ce qui peut le distinguer.
+// Nature du lieu (biome_feat.FEAT ; 9 : lieu-dit) : article et nom, comment on le dit avant qu'il ait un nom, ce qui peut le distinguer. Plus de noms que
+// la graine la plus riche n'a de lieux d'une nature (24 étangs, 24 ruines, 20 bosquets sur 30 graines) ; un nom s'ajoute EN FIN de liste (le rang est sauvegardé).
 const K = (art, noun, un, tail) => Object.freeze({ art, noun, un, tail: Object.freeze(tail.split('|')) });
 export const SPOT_FR = Object.freeze([null,
-  K('l\'', 'Étang', 'un étang', 'aux Hérons|Noir|aux Libellules|du Reflet|Dormant|aux Joncs|de la Lune|aux Loutres|Vert|du Silence|aux Grenouilles|Profond|des Saules Gris|aux Canards|Blanc|de l\'Anguille'),
-  K('la ', 'Clairière', 'une clairière en fleurs', 'aux Biches|Dorée|des Abeilles|Secrète|aux Papillons|du Matin|des Amants|Bleue|aux Fraises|de l\'Aube|Perdue|aux Merles|Ronde|des Fées'),
-  K('les ', 'Pierres', 'un cercle de pierres levées', 'Muettes|du Serment|des Sept Sœurs|Penchées|du Vieux Culte|qui Veillent|Grises|du Solstice|des Géants|sans Nom|Dressées|du Berger'),
-  K('le ', 'Chaos', 'un chaos de roche', 'du Géant|Gris|aux Corbeaux|Fendu|du Tonnerre|aux Vipères|Rouge|de l\'Éboulis|du Bouquetin|des Marmites'),
-  K('le ', 'Bosquet', 'un bosquet de très vieux arbres', 'aux Chouettes|des Aïeux|Sacré|du Vieux Chêne|aux Murmures|Moussu|du Cerf Blanc|de l\'Ermite'),
-  K('le ', 'Bois', 'un bois brûlé', 'Brûlé|de Cendre|Noir|du Grand Feu|Calciné|aux Tisons|des Braises|sans Oiseaux'),
-  K('les ', 'Ruines', 'des ruines', 'Oubliées|du Vieux Mur|au Lierre|sans Toit|du Clocher Muet|des Anciens|aux Corneilles|de la Veuve|du Dernier Feu|aux Orties|Noires|du Puits Sec|des Disparus|aux Chats|du Guet Perdu|Penchées'),
-  K('la ', 'Tanière', 'une tanière dans la roche', 'aux Os|du Loup Borgne|Noire|aux Griffes|du Vieux Mâle|Profonde|aux Mouches|du Blaireau|Vide|Puante|de la Ravine'),
+  K('l\'', 'Étang', 'un étang', 'aux Hérons|Noir|aux Libellules|du Reflet|Dormant|aux Joncs|de la Lune|aux Loutres|Vert|du Silence|aux Grenouilles|Profond|des Saules Gris|aux Canards|Blanc|de l\'Anguille|aux Nénuphars|du Brochet|Gelé|aux Sarcelles|de la Brume|Rond|aux Carpes|du Vieux Pêcheur|Clair|aux Roseaux|de la Noyée|aux Tritons'),
+  K('la ', 'Clairière', 'une clairière en fleurs', 'aux Biches|Dorée|des Abeilles|Secrète|aux Papillons|du Matin|des Amants|Bleue|aux Fraises|de l\'Aube|Perdue|aux Merles|Ronde|des Fées|aux Lièvres|Claire|du Bûcheron|aux Jacinthes|Tranquille|des Trois Hêtres'),
+  K('les ', 'Pierres', 'un cercle de pierres levées', 'Muettes|du Serment|des Sept Sœurs|Penchées|du Vieux Culte|qui Veillent|Grises|du Solstice|des Géants|sans Nom|Dressées|du Berger|Blanches|de la Lune|aux Runes|Couchées|du Sabbat|des Ancêtres|Moussues|du Pacte|qui Chantent|de l\'Orage'),
+  K('le ', 'Chaos', 'un chaos de roche', 'du Géant|Gris|aux Corbeaux|Fendu|du Tonnerre|aux Vipères|Rouge|de l\'Éboulis|du Bouquetin|des Marmites|du Diable|Noir|aux Aigles|des Trois Dents|Écroulé|de la Foudre'),
+  K('le ', 'Bosquet', 'un bosquet de très vieux arbres', 'aux Chouettes|des Aïeux|Sacré|du Vieux Chêne|aux Murmures|Moussu|du Cerf Blanc|de l\'Ermite|aux Geais|Tordu|des Druides|du Hêtre Creux|aux Écureuils|Sombre|de la Source|au Gui|du Grand If|aux Loirs|Millénaire|des Sept Troncs|aux Ronces|de la Dame|Chenu|aux Pics'),
+  K('le ', 'Bois', 'un bois brûlé', 'Brûlé|de Cendre|Noir|du Grand Feu|Calciné|aux Tisons|des Braises|sans Oiseaux|de Suie|Mort|du Foudroyé|aux Fumerolles|des Troncs Nus|Roussi'),
+  K('les ', 'Ruines', 'des ruines', 'Oubliées|du Vieux Mur|au Lierre|sans Toit|du Clocher Muet|des Anciens|aux Corneilles|de la Veuve|du Dernier Feu|aux Orties|Noires|du Puits Sec|des Disparus|aux Chats|du Guet Perdu|Penchées|Blanches|du Moulin Mort|aux Ronces|de la Tour Fendue|Muettes|du Vieux Pont|aux Hiboux|des Moines|du Seigneur Oublié|aux Lézards|de la Peste|Grises'),
+  K('la ', 'Tanière', 'une tanière dans la roche', 'aux Os|du Loup Borgne|Noire|aux Griffes|du Vieux Mâle|Profonde|aux Mouches|du Blaireau|Vide|Puante|de la Ravine|aux Crânes|de la Louve|Froide|aux Ronces|du Grand Gris|Basse|aux Plumes|de l\'Éboulis|Maudite|aux Racines|du Solitaire'),
   K('', '', 'un lieu-dit', '')]);
 const BEAST = { 0: 'aux Loups', 1: 'aux Sangliers', 2: 'de l\'Ours', 3: 'aux Cerfs', 4: 'du Wyrm', 9: 'aux Brigands', 10: 'des Chasseurs' }; // ce qui gîte là (wr_maps.densNear)
 const C = { seed: null, n: -1, L: [], by: new Map() };
@@ -43,7 +44,7 @@ export function spotNear(s, x, y, r = 2, ok = null) {
 }
 const ART = { Charbonnière: 'la ', Cabane: 'la ', Hutte: 'la ', Houillère: 'la ', Aiguille: 'l\'', Saule: 'le ', Coron: 'le ' }; // lieux-dits : leur article
 const SITE_UN = { Charbonnière: 'une charbonnière', Cabane: 'une cabane', Hutte: 'une hutte', Houillère: 'une houillère', Aiguille: 'une aiguille de pierre', Saule: 'un saule immense', Coron: 'un coron' }; // un lieu-dit, dit par qui ne sait pas son nom
-const deOf = (n) => (/^[AEIOUYÉÈÊÎÔ]/i.test(n) ? 'd\'' : 'de ') + n;
+const deOf = (n) => (/^([AEIOUHÉÈÊÎÔ]|Y(?![aeiouéè]))/i.test(n) ? 'd\'' : 'de ') + n; // d'Héloïse, d'Yves, de Yolande
 
 // Nom d'un lieu. code : prénom de qui l'a trouvé (texte), 100 + bête qui y gîte, ou rang dans la liste des noms de sa nature.
 export function spotName(p, code) {

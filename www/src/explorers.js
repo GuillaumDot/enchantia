@@ -11,7 +11,7 @@ import { dispatchIntent, getNpc, setNpc, hash2D } from './state.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { worldOf, transientOf } from './climate.js';
 import { placeById, placeName } from './repute.js';
-import { npcRole } from './npc_look.js';
+import { npcRole, deriveNpcLook } from './npc_look.js';
 import { MAP_IDS, whereFr } from './wr_tale.js';
 import { densNear, bitOf, MAPQ } from './wr_maps.js';
 import { walkPath, aimOf, homeOf } from './wr_roads.js';
@@ -138,7 +138,7 @@ function arrive(s, A) {
 function lost(s, A) { // mort en route : journal et carte restent sur le corps si le héros est assez près pour le fouiller
   if (!(A.i >= 0 && A.i < s.npcCount) || getNpc(s, A.i, N).entityId !== A.e) return;
   const me = getNpc(s, A.i, N), hero = getNpc(s, s.playerIdx, P); if (Math.max(Math.abs(me.gridX - hero.gridX), Math.abs(me.gridY - hero.gridY)) > AV.far * 2) return;
-  for (const d of explorerDocs(s, A.i, A)) { const r = writeDoc(s, d.k, A.i, d.f, { t: d.t, r: 'éclaireur', q: d.q, g: d.g }); if (r) giveDoc(s, r, A.i); }
+  for (const d of explorerDocs(s, A.i, A)) { const r = writeDoc(s, d.k, A.i, d.f, { t: d.t, r: deriveNpcLook.sexOf(me, s.ext[A.i]) === 1 ? 'éclaireuse' : 'éclaireur', q: d.q, g: d.g }); if (r) giveDoc(s, r, A.i); }
 }
 // Un éclaireur mort n'est pas remplacé le lendemain : un jour, un jeune du pays, curieux et sans attache, prend la route à son tour.
 function heir(s) {
