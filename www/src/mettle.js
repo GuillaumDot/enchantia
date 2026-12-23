@@ -61,9 +61,9 @@ function threat(s, i, n, e, beast) {
   const x = n.gridX, y = n.gridY, me = n.bitFlags, mine = mightOf(s, i), side = me & FL.HOSTILE; let d = me & FL.COMBAT ? 0.35 : 0, who = -1, k = 0;
   const wild = beast && !(e.tamed || e.follow || e.farm !== undefined || e.kind || e.boss), pred = beast && isPredator(n, e); // bête sauvage : l'homme ; proie : le prédateur
   for (let j = 0; j < s.npcCount; j++) {
-    if (j === i) continue;
+    if (j === i || Math.abs(s.dv.getInt16(j * 64 + 4, true) - x) > METTLE.near || Math.abs(s.dv.getInt16(j * 64 + 6, true) - y) > METTLE.near) continue; // la portée d'abord, l'être entier ensuite
     const q = getNpc(s, j, Q), f = q.bitFlags;
-    if (!(f & FL.ALIVE) || f & FL.ASLEEP || Math.abs(q.gridX - x) > METTLE.near || Math.abs(q.gridY - y) > METTLE.near) continue;
+    if (!(f & FL.ALIVE) || f & FL.ASLEEP) continue;
     const foe = beast ? (f & FL.BEAST ? !pred && isPredator(q, s.ext[j]) : wild ? (q.ageLife & 7) >= 3 && !(f & FL.GHOST) : !!(f & FL.HOSTILE)) : side ? (f & FL.PLAYER || (!(f & FL.HOSTILE) && !(f & FL.BEAST) && (q.ageLife & 7) >= 3 && (q.level | 0) >= 4)) : f & FL.HOSTILE;
     if (!foe) continue;
     const odds = mine / Math.max(0.5, mightOf(s, j)), v = cl(1.2 - odds) * (1 - Math.max(Math.abs(q.gridX - x), Math.abs(q.gridY - y)) / (METTLE.near + 2));

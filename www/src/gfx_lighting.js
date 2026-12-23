@@ -5,6 +5,7 @@ import { stepWater22 } from './gfx_water22.js';
 import { stepAtmos } from './gfx_atmos.js';
 import { installGrade } from './gfx_grade.js';
 import { moonLight, litOf } from './light.js';
+import { installShadowKinds } from './gfx_shadow.js';
 
 export const ZONE_PROFILES = Object.freeze([
   null,
@@ -47,7 +48,7 @@ function envFor(L, key) {
 export function createLighting(ctx) {
   const { renderer, scene } = ctx;
   installGrade(renderer); renderer.toneMappingExposure = 1.3; // ACES + étalonnage (gfx_grade)
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; installShadowKinds(renderer);
   const hemi = new THREE.HemisphereLight(0x9aa8c0, 0x2a1e14, 0.8);
   const sun = new THREE.DirectionalLight(0xffe2c0, 1.2);
   sun.castShadow = true; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;

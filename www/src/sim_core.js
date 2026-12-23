@@ -155,23 +155,26 @@ export function simDay(s) {
 }
 
 // Un pas de 100 ms (1 minute de jeu = 10 pas). Retourne 0 (rien), 1 (nouvelle minute) ou 2 (nouveau jour, simDay déjà appliqué).
+// L'ouvrage d'une minute ne tombe pas dans un seul pas (à l'heure pleine, 30 ms : une image figée) : `at(p)` donne à chaque étape lourde son pas
+// dans la minute. Au nouveau jour, tout se fait d'un coup : la partie est sauvée juste après.
 export function simTick(s) {
   if (!s.simOn) installSim(s);
   s.tick++;
   const clk = stepClockAndWeather.tick(s); // 1 min de jeu = 1 s réelle
   if (clk === 2) simDay(s);
+  if (clk) simTick.due.set(s, clk === 2 ? -1 : s.minute); const at = (p) => (clk === 2 ? 2 : s.sub === p && simTick.due.get(s) === s.minute ? 1 : 0);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
-  stepNeeds.clock(s, clk); stepVitals(s, clk); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepSociety(s, clk); stepWorld(s, clk); stepRealm(s, clk); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, clk); stepWritings(s, clk); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, clk); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, clk); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
+  stepNeeds.clock(s, clk); stepVitals(s, at(1)); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
+  stepSociety(s, at(2)); stepWorld(s, clk); stepRealm(s, at(2)); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, at(3)); stepWritings(s, at(3)); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, at(4)); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, at(2)); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); stepBlood(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js) ; qui saigne, qui l'a blessé, ce qu'on en fait (blood_seen.js)
   stepShadows(s, clk); stepChores(s, clk); stepSurvival(s, clk); // ce que le héros ne voit pas, le carnet, l'assassin en chasse (sneak_tick.js)
-  stepCarrySim(s, clk); stepRegards(s, clk); // regards.js : on s'incline, on toise, on recule devant qui passe ; lames tirées ou rangées, cercles tracés d'avance, ce que les témoins en pensent (carry_sim.js)
+  stepCarrySim(s, clk); stepRegards(s, at(5)); // regards.js : on s'incline, on toise, on recule devant qui passe ; lames tirées ou rangées, cercles tracés d'avance, ce que les témoins en pensent (carry_sim.js)
   stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)
   stepErrands(s); stepMateCare(s, clk); stepMateEye(s, clk); stepMateAsk(s, clk); stepPetLife(s, clk); // les compagnons vivent leur vie : petites courses, soins, repas, ce qu'ils voient (mate_*.js)
   stepBarter(s, clk); // part de chaque métier à l'aube, denrées rangées le soir, prêts en retard (barter_life.js)
   stepBoss(s, clk); // la journée chez le patron, les commis, la route à deux (boss_tick.js)
-  stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, clk); stepCross(s, clk); stepSpats(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js)
+  stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, at(6)); stepCross(s, at(7)); stepSpats(s, clk); // l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js)
   stepFealty(s, clk); // à bout, on part ou on trahit (fealty_acts.js)
   stepLaws(s, clk); // couvre-feu, édits de l'aube, condamnés, aveux (law_tick.js), après le jour du royaume
   stepHearths(s, clk); stepElemTime(s, clk); // feux de camp vivants (hearth.js), éléments (elem_decay.js)
@@ -181,6 +184,7 @@ export function simTick(s) {
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }
+simTick.due = new WeakMap(); // minute dont l'ouvrage court encore : dormir ou charger la change, le reste est abandonné
 
 // Empreinte de l'état chaud (FNV-1a sur les 64 octets de chaque PNJ + horloge) : deux mondes de même graine doivent donner la même.
 export function worldHash(s) {

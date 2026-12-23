@@ -77,7 +77,7 @@ const res = GAME ? await g.page.evaluate(async (O) => (await import('/__clipgame
       const root = rig[lod]; if (!root) { row.lod[lod] = { err: 'pas de modèle' }; continue; }
       const clips = root.userData.clips || (rig[0] && rig[0].userData.clips) || []; clipNames = clipNames || clips.map((c) => c.name);
       const pm = root.userData.pm, cape = root.userData.cape, groups = { corps: [] };
-      root.traverse((m) => { if (m.isMesh && m.geometry.attributes._tuck && m.geometry.attributes._tuck.getX(0) > 0.5) groups.corps.push(m); });
+      root.traverse((m) => { if (m.isMesh && !m.userData.fused && m.geometry.attributes._tuck && m.geometry.attributes._tuck.getX(0) > 0.5) groups.corps.push(m); });
       for (const k in pm) { const l = []; for (const x of pm[k]) if (x.traverse) x.traverse((m) => { if (m.isMesh) l.push(m); }); if (l.length) groups[k.replace(/^hm_/, '')] = l; }
       let hold = 0;
       if (o.carry) {

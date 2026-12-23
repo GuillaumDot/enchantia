@@ -7,6 +7,7 @@ import { ANIM_HOOKS } from './anim_blend.js';
 import { postPose, loopPhase } from './human_pose.js';
 import { createFlow, flowPlay, flowStep, flowDrop } from './anim_flow.js';
 import { ageScale, mountInfant, shrinkProcedural } from './rig_child.js';
+import { fuseBody } from './rig_fuse.js';
 
 const LIMBS = ['ArmL', 'ArmR', 'LegL', 'LegR'], LIMB_BONE = { ArmL: 'UpperArm_L', ArmR: 'UpperArm_R', LegL: 'UpperLeg_L', LegR: 'UpperLeg_R' };
 const LOOP = /^(guard|prone|sleep_curled|flee_cower|hold_lantern|forge_hammer|sit_tavern|sit_ground|carry_wounded|work_homemaker|crouch|talk)$/;
@@ -32,6 +33,7 @@ function injure(L, flags) { // membre perdu : os à l'échelle 0 + moignon ; pro
     show('Mesh_' + l, !lost); show('Mesh_Stump_' + l, !!lost && !pi); show('Mesh_Prosthetic_' + l, !!lost && pi > 0);
     const b = r.getObjectByName(LIMB_BONE[l]); if (b) b.userData.lost = lost && !pi;
   });
+  fuseBody.split(r, flags & 15); // entier : un seul dessin (rig_fuse.js)
   const h = r.getObjectByName('Head'); if (h) h.userData.lost = (flags >> 4) & 1;
 }
 

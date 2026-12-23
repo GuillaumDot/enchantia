@@ -32,7 +32,7 @@ function bump(ctx, h, o, x, y) { // ses bosses (bumps.js) le suivent : rien sous
 function place(h, wx, wy, wz, done, tx = 0, tz = 0) { // pose la pièce, ou chaque instance du lot, au point monde donné (tx, tz : couché comme la pente)
   h.gone = 0; if (h.a) { h.a.position.set(wx, wy, wz); h.a.rotation.set(tx, h.a.rotation.y, tz, 'YXZ'); return; }
   const p = h.p; _o.position.set(wx, wy, wz); _o.rotation.set(tx, p.rot, tz, 'YXZ'); _o.scale.set(p.sx, p.sy ?? (h.key.startsWith('pillar') ? p.sx : 1), p.sz); _o.updateMatrix();
-  for (const q of h.parts) { q.im.setMatrixAt(q.i, _m.multiplyMatrices(_o.matrix, q.w)); q.im.instanceMatrix.needsUpdate = true; if (done) q.im.computeBoundingSphere(); }
+  for (const q of h.parts) { q.im.setMatrixAt(q.i, _m.multiplyMatrices(_o.matrix, q.w)); q.im.instanceMatrix.needsUpdate = true; q.im.computeBoundingSphere(); if (q.im.parent) q.im.parent.userData.bs = null; } // son voisinage (gfx_town.near) s'étend avec elle
 }
 function hide(h) { h.gone = 1; if (h.a) { h.a.position.y = -80; return; } for (const q of h.parts) { q.im.setMatrixAt(q.i, ZERO); q.im.instanceMatrix.needsUpdate = true; } } // dans un sac (obj_use : MOVE.GONE) : nulle part
 // Point monde d'un objet posé sur la case (x, y) : il garde le décalage qu'il avait dans sa case d'origine (rien n'est au cordeau).

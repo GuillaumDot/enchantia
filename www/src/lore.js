@@ -86,7 +86,7 @@ function threatBits(s, j) {
   return v;
 }
 // Tanières et repaires à moins de LORE_FX.far cases de (x, y), du plus nuisible au moins nuisible.
-function near(s, x, y) { return causesOf(s).filter((c) => c.x !== undefined && Math.abs(c.x - x) + Math.abs(c.y - y) <= LORE_FX.far); }
+function near(s, x, y) { return causesOf.near(s, x, y, LORE_FX.far); }
 
 // Où gîte ce qui ronge le pays de i, s'il le sait (habitant du coin, chasseur, éclaireur, garde) et si le héros n'a pas déjà le repère.
 export function denFor(s, i) {

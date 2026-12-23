@@ -52,6 +52,7 @@ export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {
     const raf = window.requestAnimationFrame.bind(window); window.__pf = []; window.__calls = [];
     window.requestAnimationFrame = (cb) => raf((t) => { const a = performance.now(); cb(t); window.__pf.push(performance.now() - a); const r = window.__app && window.__app.ctx && window.__app.ctx.renderer; if (r) window.__calls.push(r.info.render.calls); });
   }, { seed });
+  if (o.init) await page.addInitScript(o.init); // sonde posée avant le jeu (fluid.mjs : appels WebGL comptés)
   await serve(page, root);
   await page.goto(`${o.secure ? 'https' : 'http'}://g/index.html`); // secure : contexte sûr (AudioWorklet), service worker bloqué
   await page.waitForFunction(() => document.getElementById('create'), null, { timeout: wait });
