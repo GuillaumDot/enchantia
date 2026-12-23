@@ -5,9 +5,10 @@ import { cubic, reliefCell } from './relief.js';
 import { GAIT0, turnRate, cornerK, leanStep } from './gait.js';
 import { BUMP, bumpTop, clearSpot, steerBy } from './bumps.js';
 import { bodyRadius } from './body_col.js';
+import { beastGait } from './beast_step.js';
 import { TURN, beatOf, calmOf, cruise, paceTo, turnStep } from './body_turn.js'; // l'habitant qui n'est pas pressé : rotation bornée, élan et frein doux, petit pas sans se retourner
 
-const SNAP = 8, SL = [0, 0]; // m (au-delà : téléportation) ; élan, freinage, virage et buste : la démarche de chacun (gait.js, u.gait)
+const SNAP = 8, SL = [0, 0], BEAST0 = beastGait(60); // m (au-delà : téléportation) ; élan, freinage, virage et buste : la démarche de chacun (gait.js, u.gait)
 const WALK_V = { rig: 1.5, proc: 2.6 }; // m/s couverts par le cycle walk à vitesse 1 (rig : 1,0 s, vitesse moyenne du pied d’appui mesurée ; procédural : 0,63 s)
 export const LOCO = { vNpc: 2.0, rateMin: 0.45, rateMax: 2.2 };
 export function strideK(spd) { return Math.max(1, Math.min(1.45, 1 + (spd - 1.9) * 0.22)); } // foulée du rig : > 1 en course (human_pose.js)
@@ -77,7 +78,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   if (!(dist <= SNAP)) { p.x = tx; p.z = tz; mv.vx = mv.vz = 0; dist = 0; dx = dz = 0; } // apparition / téléportation (ou position NaN)
   if (!(dt > 0) || !(dt < 1)) { if (hmap) p.y = groundSmooth(hmap, p.x, p.z); return u.spd || 0; } // 1re frame / onglet réveillé : dt invalide
   // PNJ : la simulation avance par cases à sa propre cadence (broute 1,8 s, fuite 0,5 s) -> croisière = reste à parcourir / cadence mesurée
-  mv.lt = (mv.lt || 0) + dt; const qi = calmOf(u, mv), cm = dist > 4.2 ? 0 : qi, G = u.gait || GAIT0; // cm : 2 au pas, 1 il court, 0 réponse vive
+  mv.lt = (mv.lt || 0) + dt; const qi = calmOf(u, mv), cm = dist > 4.2 ? 0 : qi, G = u.gait || (u.beast ? BEAST0 : GAIT0); // cm : 2 au pas, 1 il court, 0 réponse vive ; une bête trop loin pour avoir sa fiche (gait_feed) vire comme une bête moyenne
   if (tx !== mv.tx || tz !== mv.tz) {
     if (mv.tx !== undefined && mv.lt > 0.12) mv.iv = mv.lt > 2.6 ? u.pace || mv.iv || 1 : mv.iv ? mv.iv + (mv.lt - mv.iv) * 0.6 : mv.lt;
     mv.tx = tx; mv.tz = tz; mv.lt = 0; mv.sx = p.x; mv.sz = p.z; mv.cv = Math.max(0.8, Math.min(7.5, (dist / Math.max(0.25, mv.iv || u.pace || 1)) * 0.97)); // 3 % de retard : jamais d'arrêt entre deux cases ; sx, sz : d'où part ce pas (il finit d'aplomb dans ce sens)
