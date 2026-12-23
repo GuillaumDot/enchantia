@@ -126,5 +126,5 @@ function line(s, i, m) {
 export function installBarterGoals(mindLine) {
   for (const f of [repayGoal, swapGoal, fairGoal]) if (!chooseGoal.more.includes(f)) chooseGoal.more.push(f);
   Object.assign(runStep.more, { swap: visit, repay: back, fair }); runStep.shout = shout;
-  if (mindLine.more !== line && line.prev === undefined) { line.prev = mindLine.more; mindLine.more = line; }
+  mindLine.chain(line);
 }

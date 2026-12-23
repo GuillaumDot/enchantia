@@ -78,7 +78,7 @@ export function nightThieves(s, key, last, chance) {
 
 export function installPilfer(mindLine) { // une fois par monde ; sans effet la deuxième
   if (!chooseGoal.more.includes(stealGoal)) chooseGoal.more.push(stealGoal); runStep.more.steal = steal;
-  if (mindLine.more !== line && line.prev === undefined) { line.prev = mindLine.more; mindLine.more = line; }
+  mindLine.chain(line);
 }
 // À « Que fais-tu ? », il ment.
 const LIES = ['Moi ? Rien. Je prends l\'air.', 'J\'attends quelqu\'un.', 'Je regarde les gens passer. C\'est interdit ?'];

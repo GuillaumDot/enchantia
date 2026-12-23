@@ -108,7 +108,7 @@ export function installStalls(mindLine) {
   for (const f of [standGoal, stallGoal]) if (!chooseGoal.more.includes(f)) chooseGoal.more.push(f);
   Object.assign(runStep.more, { stand, stall: buyAt }); runStep.meet = meet; if (runStep.more.shop) runStep.more.shop.sold = sold; chooseGoal.stay = stays; stallFor.away = away; haltPair.over = across; wantsOf.wish = (z, i) => wish(z).get(i) || '';
   if (stepNpcRoutines.post !== post) { post.prev = stepNpcRoutines.post; stepNpcRoutines.post = post; }
-  if (mindLine.more !== line && line.prev === undefined) { line.prev = mindLine.more; mindLine.more = line; }
+  mindLine.chain(line);
 }
 // Chaque minute (barter_life.stepBarter) : les marchands regarnissent ; près du héros, ils crient ce qu'ils ont. Rend le nombre d'étals tenus.
 export function stepStalls(s) {

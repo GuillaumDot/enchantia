@@ -108,7 +108,7 @@ const EXPORTS = {
   npc_bonds: 'DEEDS TONE opinionOf addOpinion toneOf deedOfDeath witness bondOf townOpinion stepBondsDay greetGift', life_fx: 'lifeToast deedText feedLifeFx',
   audio_synth: 'synthKit SYNTH playSynth', audio_synth_fx: 'FX_SYNTH', audio_life: 'footstepOf lifeSound stepLifeAudio', audio_events: 'useSound equipSound craftSound feedSoundEvents interactSound stepSoundPoll wireSoundEvents',
   squad: 'ORDERS STANCES isMate mates orderOf stanceOf selected toggleSelect canAttack giveOrder setStance stepSquad squadPlan', ui_squad: 'openSquad render squadTap squadSelect updateSquadHud',
-  sim_core: 'SIM populateWorld installSim simDay simTick worldHash worldCheck',
+  sim_core: 'SIM populateWorld installSim simDay simTick',
   gfx_passes: 'createXray sleepWhenHidden drawPasses',
   hero_traits: 'ORIGINS TEMPERS traitsOf traitFx',
   hints: 'HINTS hintSeen hintOnce hintDue',
@@ -1425,6 +1425,11 @@ Object.assign(EXPORTS, {
   beast_voice: 'BEAST_STATES cryKey takesOf beastPitch takeOf voiceSeason restCall answerOf',
   voice_bank: 'VB tractAt redite castFor phraseOf cryOf stepBanks' });
 // <<< voix des êtres
+// >>> cœur headless : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('sim_check'); ALL.push('sim_check');
+Object.assign(EXPORTS, {
+  sim_check: 'worldHash worldCheck' });
+// <<< cœur headless
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));

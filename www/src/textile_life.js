@@ -51,7 +51,7 @@ function spare(s, ev) {
 // Une fois par monde (sim_core.installSim, après installBarter) : crochets idempotents ; une partie relue retrouve ses places et ses courses.
 export function installTextile(s) {
   if (!chooseGoal.more.includes(garbGoal)) chooseGoal.more.push(garbGoal);
-  runStep.more.garb = visit; if (mindLine.more !== line && line.prev === undefined) { line.prev = mindLine.more; mindLine.more = line; }
+  runStep.more.garb = visit; mindLine.chain(line);
   if (s.taps && !s.taps.includes(spare)) s.taps.push(spare);
   if (SETTLEMENTS.length && s.npcCount > 1) stepTextileDay.wake(s);
   return s;

@@ -105,6 +105,6 @@ function line(s, i, m) { return (m.k === 'market' ? (m.pk > 0 ? LINE.stow : LINE
 export function installMarket(s) {
   if (!chooseGoal.more.includes(market)) chooseGoal.more.push(market);
   runStep.more.shop = shop; runStep.more.stow = stow; // shop.sold(s, vendeur, took) : ce qui part de son étal (stall_life.js)
-  if (mindLine.more !== line && line.prev === undefined) { line.prev = mindLine.more; mindLine.more = line; }
+  mindLine.chain(line);
   return s;
 }

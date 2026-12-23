@@ -140,5 +140,7 @@ export function mindLine(s, i) {
   return LINE[m.k] || (mindLine.more ? mindLine.more(s, i, m) : '');
 }
 mindLine.more = null; // expédition, vendetta, apprentissage (life_tick)
+// Seule façon de poser une phrase par-dessus les autres : une fois par chaîne, même au deuxième monde de la page (jamais de boucle) ; f appelle f.prev.
+mindLine.chain = (f) => { let q = mindLine.more; while (q && q !== f) q = q.prev; if (!q) { f.prev = mindLine.more; mindLine.more = f; } };
 // Plan en cours de i (lecture pour les tests et l'interface), ou null.
 export const mindOf = (s, i) => (s.mind && s.mind[i]) || null;

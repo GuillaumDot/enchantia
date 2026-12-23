@@ -42,7 +42,7 @@ function line(s, i, m) { return m.k === 'trail' ? SAY : line.prev ? line.prev(s,
 
 export function installWayMind(s) { // une fois (sim_core.installSim), après le cerveau
   if (!chooseGoal.more.includes(wants)) chooseGoal.more.push(wants);
-  runStep.more.lay = lay; if (mindLine.more !== line && line.prev === undefined) { line.prev = mindLine.more; mindLine.more = line; }
+  runStep.more.lay = lay; mindLine.chain(line);
   return s;
 }
 installWayMind.wants = wants;

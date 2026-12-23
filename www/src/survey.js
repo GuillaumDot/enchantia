@@ -135,7 +135,6 @@ export function installSurvey(mindLine) {
   for (const f of [surveyGoal, newsGoal, buyGoal, useGoal, homeGoal]) if (!chooseGoal.more.includes(f)) chooseGoal.more.push(f);
   Object.assign(runStep.more, { mapsee: see, maprep: tell, mapdraw: draw, mapbuy: buy, mapway: mapWay });
   if (!cross.more.includes(spread)) cross.more.push(spread);
-  let f = mindLine.more, k = 0; while (f && f !== line && k++ < 32) f = f.prev; // déjà dans la chaîne ? (installLife la refait à chaque monde)
-  if (f !== line) { line.prev = mindLine.more; mindLine.more = line; }
+  mindLine.chain(line);
 }
 installSurvey.goals = { surveyGoal, newsGoal, buyGoal, useGoal, homeGoal };

@@ -12,7 +12,7 @@ import { townWage } from './economy.js';
 import { traitsOf } from './hero_traits.js';
 import { literacy, witOf, LIT } from './letters.js';
 import { placeById } from './repute.js';
-import { outfitNpc } from './outfit.js';
+import { outfitNpc } from './outfit.js'; import { npcRole } from './npc_look.js';
 import { personOf } from './npc_names.js';
 import { MAP_IDS, aP, tale } from './wr_tale.js';
 import { bitOf, densNear, MAPQ } from './wr_maps.js';
@@ -28,19 +28,22 @@ const CLOTH = /^(tisserand|teinturier|tailleur|tanneur|cordier|cuisinier|berger)
 const T = new Map(SETTLEMENTS.map((t) => [t.id, t]));
 const good = (s, c) => atelierOf.held(s, c); // une seule règle pour tous : payer, vendre, dessiner (atlas.js) ; lue à l'appel, jamais à l'import (cycle)
 
-// Aptitude de l'habitant i à tenir la plume dans le bourg t (0 : non).
-function fit(s, i, t) {
+// Bourg où les ateliers d'étoffe (textile_day.js) ont pris les bras libres : un autre métier donne le sien, s'il lui en reste un.
+const SPARE = /^(logger|fisher|mason|farmer|priest|smith)$/;
+// Aptitude de l'habitant i à tenir la plume dans le bourg t (0 : non). left : combien font chaque métier de rechange (seatMapper) ; sans lui, les bras libres seuls.
+function fit(s, i, t, left = null) {
   const e = s.ext[i]; if (!e || e.town !== t || e.site !== undefined || e.cart !== undefined || (e.job && e.job !== 'farmer') || e.follow || e.unit !== undefined || e.jt || e.mj || e.av || i === s.playerIdx) return 0;
   const n = getNpc(s, i, M); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.BEAST | FL.HOSTILE | FL.EMPLOYEE | FL.PRISON) || (n.ageLife & 7) < 3 || (e.age | 0) > 60) return 0;
-  const k = tradeOf(s, i, n, e); if (k !== 'peasant' && k !== 'home') return 0;
+  const k = tradeOf(s, i, n, e); if (k !== 'peasant' && k !== 'home' && !(left && SPARE.test(k))) return 0; if (left && left !== true && !(left[k] > 1)) return 0;
   const own = e.atel && e.craft && !CLOTH.test(e.craft); if (e.craft && !own) return 0;
   return 10 + (own ? 40 : 0) + literacy(s, i) * 8 + witOf(s, i) / 5 + (traitsOf(s, i).temper.k === 'curious' ? 12 : 0) - (k === 'home' ? 8 : 0);
 }
 // Installe un cartographe à l'atelier c. Rend son index, -1 si personne n'a l'étoffe.
 export function seatMapper(s, c) {
-  let best = -1, bw = 0; for (let i = 0; i < s.npcCount; i++) { const w = fit(s, i, c.t); if (w > bw) { bw = w; best = i; } }
+  let best = -1, bw = 0; const seek = (left) => { for (let i = 0; i < s.npcCount; i++) { const w = fit(s, i, c.t, left); if (w > bw) { bw = w; best = i; } } };
+  seek(null); if (best < 0) { const left = {}; for (let i = 0; i < s.npcCount; i++) if (fit(s, i, c.t, true)) { const k = tradeOf(s, i); left[k] = (left[k] || 0) + 1; } seek(left); }
   if (best < 0) return -1;
-  const e = s.ext[best]; e.mp = 1; e.lt = Math.max(e.lt | 0, LIT.xp[4]); if (e.atel) e.craft = 'cartographe';
+  const e = s.ext[best]; if (npcRole(getNpc(s, best, N), e) !== 'farmer') e.job = 'farmer'; e.mp = 1; e.lt = Math.max(e.lt | 0, LIT.xp[4]); if (e.atel) e.craft = 'cartographe';
   else if (e.home) { e.work = [...e.home]; if (e.house) e.wf = [...e.house]; } // sans atelier : il dessine chez lui
   if (s.rt) s.rt[best] = null; outfitNpc(s, best);
   c.i = best; c.e = getNpc(s, best, N).entityId; delete c.v; return best;

@@ -25,7 +25,7 @@ export function installSurvival(s) {
   if (stepBody.quench !== quenchRoad) { quenchRoad.prev = stepBody.quench; stepBody.quench = quenchRoad; } // par-dessus la cruche du foyer
   if (runStep.more.well && runStep.more.well !== wellFill) { wellFill.prev = runStep.more.well; runStep.more.well = wellFill; } // qui puise remplit sa gourde
   if (!chooseGoal.more.includes(trekGoal)) chooseGoal.more.push(trekGoal);
-  if (mindLine.more !== line) { line.prev = mindLine.more; mindLine.more = line; }
+  mindLine.chain(line);
   if (stripCorpse.keys !== keys) { keys.prev = stripCorpse.keys; stripCorpse.keys = keys; } // ses clés (homes.js), sa gourde
   butcherCarcass.more = sinewYield; useEnv.menu = (st, i, k, m, x, y) => { waterMenu(st, i, k, m); digMenu(st, i, k, m, x, y); }; useEnv.nom = digMenu.nom; useEnv.bar = (st, x, y) => x < -1024 && !canCut(st, x, y); useEnv.more = (st, i, it, o) => digAct(st, i, it, o) || waterAct(st, i, it, o); carryOf.more = beltSkin;
   const M = npcChoose.market && npcChoose.market.STOCK;
