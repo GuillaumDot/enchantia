@@ -47,3 +47,5 @@ export function stallAt(s, id) {
 }
 stallAt.local = (S, px, pz) => { const dx = px - S.x * CM, dz = pz - S.y * CM; return { lx: dx * S.uy - dz * S.ux, lz: dx * S.ux + dz * S.uy }; };
 stallAt.point = (S, lx, lz) => [S.x * CM + lx * S.uy + lz * S.ux, S.y * CM - lx * S.ux + lz * S.uy];
+// La case (x, y) est-elle à qui tient un étal du lieu t (un pas autour) ou à ses clients ? On ne s'installe pas là (jour de marché).
+stallAt.uses = (s, t, x, y) => stallsOf(t).some((o) => { const S = stallAt(s, o.id); return !!S && (Math.max(Math.abs(S.back[0] - x), Math.abs(S.back[1] - y)) <= 1 || S.front.some((c) => c[0] === x && c[1] === y)); });

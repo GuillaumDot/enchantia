@@ -33,13 +33,14 @@ export function keeperAt(s, id) {
   const K = book(s), q = K.by.get(id); if (!q) return -1;
   if (q[1]) return fit(s, q[0]) ? q[0] : -1;
   const m = s.mind && s.mind[q[0]]; if (m && m.sid === id && fit(s, q[0])) return q[0];
-  K.by.delete(id); return -1; // il a remballé, ou n'est plus en état
+  back(K, id); const k = K.by.get(id); return k && fit(s, k[0]) ? k[0] : -1; // il a remballé, ou n'est plus en état
 }
+const back = (K, id) => { K.by.delete(id); for (const [i, o] of K.of) if (o === id) { K.by.set(id, [i, 1]); return; } }; // l'étal prêté revient au marchand du jour, s'il en avait un
 keeperAt.shop = (s, id) => { const q = book(s).by.get(id); return !!(q && q[1]); };
 // Prendre un étal libre pour quelques heures (m : son plan en cours, qui le tient tant qu'il dure). Vrai s'il est à lui.
 keeperAt.take = (s, id, i, m) => { const k = keeperAt(s, id); if (k >= 0 && k !== i) return false; if (book(s).of.has(i) || !stallAt(s, id)) return false; m.sid = id; book(s).by.set(id, [i, 0]); return true; };
 keeperAt.mine = (s, i) => book(s).of.get(i) ?? -1; // l'étal du marchand i (-1 : il n'en a pas)
-keeperAt.leave = (s, i, m) => { const K = book(s), q = m.sid !== undefined && K.by.get(m.sid); if (q && q[0] === i && !q[1]) K.by.delete(m.sid); m.sid = undefined; };
+keeperAt.leave = (s, i, m) => { const K = book(s), q = m.sid !== undefined && K.by.get(m.sid); if (q && q[0] === i && !q[1]) back(K, m.sid); m.sid = undefined; };
 // Un étal libre du bourg t, le plus près de (x, y), ou null.
 keeperAt.free = (s, t, x, y) => { let b = null, bd = 1e9; for (const o of stallsOf(t)) { const d = Math.hypot(o.x - x, o.y - y); if (d < bd && keeperAt(s, o.id) < 0 && stallAt(s, o.id)) { bd = d; b = o; } } return b; };
 
@@ -65,20 +66,27 @@ export function stallPost(s, i, n, r) {
   if (r.role !== 'merchant') return false; const S = stallOf(s, i); if (!S) return false;
   r.tx = S.back[0]; r.ty = S.back[1]; r.fx = S.cx; r.fy = S.cy; return true;
 }
+// Chaque minute (stall_life.stepStalls) : le marchand qu'on a écarté de sa place (quelqu'un s'y tenait, un chemin bouché) y revient dès qu'elle est libre.
+stallPost.again = (s, id) => {
+  const i = keeperAt(s, id), r = i >= 0 && s.rt && s.rt[i]; if (!r || r.act !== 'work' || r.in || r.dv || (s.mind && s.mind[i])) return false;
+  const n = getNpc(s, i, N), S = inBubble(s, n) ? stallAt(s, id) : null; if (!S || (r.tx === S.back[0] && r.ty === S.back[1]) || occupantAt(s, S.back[0], S.back[1], i) >= 0 || !stallPost(s, i, n, r)) return false;
+  r.face = 1; r.path = null; r.stuck = 0; return true;
+};
 
 // Crochet mind_verbs.runStep.counter : aller voir j quand il tient un étal, c'est venir devant son comptoir ; s'il y a déjà quelqu'un, faire
 // la queue. -> 1 arrivé, 0 en route ou il attend, -1 il renonce ; null : j n'est pas à un étal (on va à lui comme avant).
 export function counter(s, i, m, j, reach) {
   const S = stallOf(s, j); if (!S || !tending(s, j, S)) return null;
   const n = getNpc(s, i, N), held = (c) => occupantAt(s, c[0], c[1], i) >= 0, mine = m.sfc && m.sfd === S.id && S.front.some((c) => c[0] === m.sfc[0] && c[1] === m.sfc[1]);
-  if (!inBubble(s, n)) { const g = reach(s, i, m, S.front[0][0], S.front[0][1], 1); return g > 0 && !m.t && tending(s, j, S) < 2 ? wait(s, m) : g; } // loin du héros, personne ne se gêne
+  if (!inBubble(s, n)) { const g = reach(s, i, m, S.front[0][0], S.front[0][1], 1); if (g > 0 && !m.t && tending(s, j, S) < 2) return wait(s, m); if (g > 0) m.sfw = 0; return g; } // loin du héros, personne ne se gêne
+  if (m.sfd !== S.id) m.sfw = 0; // un autre vendeur : l'attente repart de zéro
   if (!mine || held(m.sfc)) { m.sfd = S.id; m.sfc = S.front.find((c) => !held(c)) || null; }
   if (m.sfc) { m.sfq = null; const g = reach(s, i, m, m.sfc[0], m.sfc[1], 0); if (g > 0 && !m.t && tending(s, j, S) < 2) return wait(s, m); if (g > 0) m.sfw = 0; return g; } // le vendeur arrive : on l'attend
   const x = Math.round(S.x + S.ux * SITE.line), y = Math.round(S.y + S.uy * SITE.line);
   if (!m.sfq || held(m.sfq)) m.sfq = freeNear.open(s, x, y, 2, n.gridX, n.gridY, i); if (!m.sfq) return wait(s, m);
   const g = reach(s, i, m, m.sfq[0], m.sfq[1], 0); return g > 0 ? wait(s, m) : g;
 }
-const wait = (s, m) => { const now = s.day * 1440 + (s.minute | 0); if (!m.sfw) m.sfw = now; return now - m.sfw > KEEP.turn ? -1 : 0; };
+const wait = (s, m) => { const now = s.day * 1440 + (s.minute | 0); if (!m.sfw) m.sfw = now; if (now - m.sfw <= KEEP.turn) return 0; m.sfw = 0; return -1; };
 
 // a et b de part et d'autre d'un comptoir ? { S, k: qui tient l'étal (0 : a, 1 : b), lx: où le client se tient, le long du comptoir (m) } ou null.
 export function across(s, a, b, max = 3.3) {

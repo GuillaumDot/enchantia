@@ -79,7 +79,7 @@ function back(s, i, m, st, now) { // rapporter ce qu'on a emprunté
 function fair(s, i, m, st, now, n, e, near) { // la place, un jour de marché
   const B = fairAt(st.id), R = runStep; if (!B) return -1;
   if (!m.fu && spareOf(s, i).length) { const o = keeperAt.free(s, st.id, n.gridX, n.gridY), S = o && stallAt(s, o.id); if (S && keeperAt.take(s, o.id, i, m)) { m.fu = now + 600; m.fp = S.back; m.fn = 0; m.fh = hash2D(i, s.day, 0xfa1) >>> 0; } } // qui a de quoi vendre prend un étal libre ; plus d'étal : à même la place
-  if (!m.fu) { const w = Math.max(1, B.x1 - B.x0 - 1), d = Math.max(1, B.y1 - B.y0 - 1), h = hash2D(i, s.day, 0xfa1) >>> 0, p = freeNear(s, B.x0 + 1 + (h % w), B.y0 + 1 + ((h >>> 8) % d), 4, n.gridX, n.gridY); if (!p) return -1; m.fu = now + 600; m.fp = p; m.fn = 0; m.fh = h; }
+  if (!m.fu) { const w = Math.max(1, B.x1 - B.x0 - 1), d = Math.max(1, B.y1 - B.y0 - 1), h = hash2D(i, s.day, 0xfa1) >>> 0; let p = null; for (let k = 0; k < 8 && (!p || stallAt.uses(s, st.id, p[0], p[1])); k++) p = freeNear(s, B.x0 + 1 + ((h + k * 7) % w), B.y0 + 1 + (((h >>> 8) + k * 5) % d), 4, n.gridX, n.gridY); if (!p) return -1; m.fu = now + 600; m.fp = p; m.fn = 0; m.fh = h; }
   const F = fairOf(s, st.id); if (s.minute >= FAIR.close * 60 || now > m.fu || s.weather === 3) { F.delete(i); keeperAt.leave(s, i, m); return 1; }
   const mine = m.sid === undefined ? null : stallAt(s, m.sid); if (mine) { m.c = [mine.cx, mine.cy]; st.o = 'stand'; }
   if (!m.fs) { const g = R.reach(s, i, m, m.fp[0], m.fp[1], mine ? 0 : 1); if (g <= 0) return g; m.fs = now + (mine ? FAIR.stay : spareOf(s, i).length ? FAIR.stand : 0) + 1; m.fu = m.fs + (mine ? FAIR.stand : FAIR.stay - FAIR.stand); m.t = mine ? m.fs : 0; }

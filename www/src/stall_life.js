@@ -95,7 +95,7 @@ function buyAt(s, i, m, st, now, n) { // au comptoir : regarder, demander, march
 function meet(s, i, m, j) { const c = counter(s, i, m, j, runStep.reach); if (c !== null) return c; const [x, y] = runStep.spot(s, j); return runStep.reach(s, i, m, x, y, 1); }
 function post(s, i, n, r) { if (!stallPost(s, i, n, r) && post.prev) post.prev(s, i, n, r); }
 // chooseGoal.stay : un marchand qui sert ne laisse son étal que pour ce qui presse (tant qu'il fait bon et que c'est l'heure).
-const stays = (s, i, act, g) => act === 'work' && g.sc < STALL.stick && keeperAt.mine(s, i) >= 0;
+const stays = (s, i, act, g) => act === 'work' && g.sc < STALL.stick && keeperAt.mine(s, i) >= 0 && keeperAt(s, keeperAt.mine(s, i)) === i;
 const sold = (s, j, took) => { const S = stallOf(s, j); return S && keeperAt.shop(s, S.id) ? foodSold(s, S.id, j, took) : 0; }; // vivres d'un foyer (market_trip.shop)
 const away = (s, j) => { const S = stallOf(s, j); return S ? (tending(s, j, S) ? 0 : 40) : 20; }; // on va d'abord chez qui est à son étal
 
@@ -113,6 +113,7 @@ export function installStalls(mindLine) {
 // Chaque minute (barter_life.stepBarter) : les marchands regarnissent ; près du héros, ils crient ce qu'ils ont. Rend le nombre d'étals tenus.
 export function stepStalls(s) {
   let c = 0; const now = clock(s);
+  for (const o of stallsOf.all()) if (keeperAt.shop(s, o.id)) stallPost.again(s, o.id);
   for (const t of stallsOf.towns()) for (const [i, S] of servingIn(s, t)) {
     c++; if (!keeperAt.shop(s, S.id) || tending(s, i, S) < 2) continue;
     if (waresOf(s, S.id)) foodSold.again(s, S.id, i);

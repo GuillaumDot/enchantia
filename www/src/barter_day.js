@@ -12,7 +12,7 @@ import { tradeOf } from './livelihood.js';
 import { useItem } from './inventory.js';
 import { homeOf } from './water_home.js';
 import { pantryOf, MARKET } from './market_trip.js';
-import { shareOf, wantsOf, worth, trader, isFood, FUEL, TOOL } from './barter_need.js';
+import { shareOf, spareOf, wantsOf, worth, trader, isFood, FUEL, TOOL } from './barter_need.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 // every : une part tous les N jours (1 : chaque nuit) ; cut : prix de gros ; tools : outils que le bourg garde ; purse : cuivres gardés ; spare : unités laissées
@@ -56,6 +56,9 @@ export function handOut(s) {
   }
   return c;
 }
+// Partie reprise en pleine journée : les parts du matin ne sont pas sauvegardées. Ce que chacun a de trop, de son ouvrage, en tient lieu : il
+// le vend, et le range le soir. Rend le nombre d'objets retrouvés.
+handOut.recall = (s) => { let c = 0; for (const L of folk(s).values()) for (const [i, tr] of L) if (MAKE[tr]) for (const [k, q] of spareOf(s, i)) if (MAKE[tr].some((x) => x[0] === k)) { shareOf.add(s, i, k, q); c += q; } return c; };
 
 function warm(s, H, k, n, id) { // le poêle : toute la maisonnée a chaud ; ce bois-là, le bourg n'a pas à le fournir
   for (const j of H.L) { const p = getNpc(s, j, N); if (p.cold > 20) setNpc(s, j, { cold: 20 }); }
