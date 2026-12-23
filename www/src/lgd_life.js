@@ -43,6 +43,8 @@ export function crown(s, g) {
   return emit(s, 'rise', q);
 }
 
+const heroNear = (s, x, y) => { if (s.playerIdx < 0) return false; const p = getNpc(s, s.playerIdx, V); return Math.hypot(p.gridX - x, p.gridY - y) <= LGD.wit; };
+
 function elect(s, I, R, B) { // le plus vieux règne, la plus grande troupe, les plus hauts faits ; à égalité, une espèce qui n'en a jamais eu
   let best = null, bv = -1;
   for (const g of I.G.values()) {
@@ -85,8 +87,8 @@ function pass(s, q) { // sa sortie du jour : un signe à portée de son gîte
 // La bête q n'est plus : tuée par by (le héros, un habitant), par une autre bête, la faim ou l'âge ; ou domptée (how).
 export function fallen(s, q, by = -1, how = '') {
   const B = s.w.lgd, k = B.L.indexOf(q); if (k < 0) return null; B.L.splice(k, 1); B.D[q.k] = s.day;
-  const n = getNpc(s, q.i, N), c = q.g[q.g.length - 1] || [n.gridX, n.gridY], off = !n.gridX && !n.gridY, T = { k: q.k, by, d: s.day, x: off ? c[0] : n.gridX, y: off ? c[1] : n.gridY, n: q.n, b: q.b };
-  if (how) T.how = how; if (q.z) T.z = q.z;
+  const n = getNpc(s, q.i, N), c = q.g[q.g.length - 1] || [n.gridX, n.gridY], off = !n.gridX && !n.gridY, T = { k: q.k, i: q.i, by, d: s.day, x: off ? c[0] : n.gridX, y: off ? c[1] : n.gridY, n: q.n, b: q.b };
+  if (how) T.how = how; if (by === s.playerIdx || (s.ext[by] || {}).follow || heroNear(s, T.x, T.y)) T.h = 1; else if (q.z) { T.z = q.z; T.g = q.g; T.nm = s.ext[q.i] && s.ext[q.i].lgd > 1 ? 1 : 0; } // h : le héros y était ; sinon il la cherche encore
   B.K.push(T); if (B.K.length > LGD.dead) B.K.shift();
   emit(s, by >= 0 ? 'slain' : 'lost', q, { by, how, x: T.x, y: T.y }); return T;
 }

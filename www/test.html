@@ -1292,11 +1292,14 @@ Object.assign(EXPORTS, {
   fauna_niche: 'nestSites nestNiches heart' });
 // <<< bestiaire
 // >>> légendes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('lgd_data', 'lgd_life', 'lgd_fight'); ALL.push('lgd_data', 'lgd_life', 'lgd_fight');
+CORE.push('lgd_data', 'lgd_life', 'lgd_fight', 'lgd_trail', 'lgd_talk', 'lgd_hunt'); ALL.push('lgd_data', 'lgd_life', 'lgd_fight', 'lgd_trail', 'lgd_talk', 'lgd_hunt');
 Object.assign(EXPORTS, {
   lgd_data: 'LGD LEGENDS LGD_KINDS lgdSheet lgdDe lgdCap lgdTrophy lgdVenom lgdName lgdInfo',
   lgd_life: 'SIGN legendsOf legendRec legendDen legendGroup mark crown roam fallen stepLegends lgdTap',
-  lgd_fight: 'LGDF rally lgdBlow lgdYield installLgdFight' });
+  lgd_fight: 'LGDF rally lgdBlow lgdYield installLgdFight',
+  lgd_trail: 'TRAIL trailsOf trailName openTrail signNear signState readSign glimpse trailPlaces stalkState stalkAim stalkHint trailOver',
+  lgd_talk: 'SAID LTALK stepLgdTalk talkTap lgdLine heardLgd lgdChoices lgdChoose lgdNeeds bountyOf',
+  lgd_hunt: 'LHUNT callHunts huntGoal trackStep huntEnd installLgdHunt slip' });
 // <<< légendes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }

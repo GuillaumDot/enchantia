@@ -36,7 +36,7 @@ export function nameOf(s, m, w, x, y) {
   const k = m[1], g = groundOf(s, x, y);
   if (k === MKEY.maul && w >= TOPO.maul && SP[m[6]] && m[3] >= 0) return `${NOUN[g]}-${SP[m[6]]}`;
   if (k === MKEY.kill && w >= TOPO.kill && first(s, m[3])) return `la Croix-${first(s, m[3])}`;
-  if (k === MKEY.slay && (m[6] === 2 || m[6] === 4) && first(s, m[2])) return `${g === 'water' ? 'le Gué' : g === 'rock' ? 'la Roche' : 'le Pas'}-${first(s, m[2])}`;
+  if (k === MKEY.slay && (m[6] === 2 || m[6] === 4 || m[6] >= 40) && first(s, m[2])) return `${g === 'water' ? 'le Gué' : g === 'rock' ? 'la Roche' : 'le Pas'}-${first(s, m[2])}`;
   if (k === MKEY.burn && w >= TOPO.burn) return g === 'tree' ? 'le Bois-Brûlé' : g === 'field' ? 'le Pré-Brûlé' : 'la Grange-Brûlée';
   return '';
 }

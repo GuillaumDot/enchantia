@@ -19,6 +19,12 @@ import { mindLine } from './mind.js';
 import { stepReactions } from './npc_react.js';
 import { doorLock } from './locks.js';
 import { knownPlaces } from './map_data.js';
+import { trailPlaces, glimpse } from './lgd_trail.js';
+import { talkTap, stepLgdTalk, heardLgd, lgdChoices, lgdChoose, lgdNeeds } from './lgd_talk.js';
+import { installLgdHunt } from './lgd_hunt.js';
+import { joins } from './relations.js';
+import { heroHears } from './tidings.js';
+import { registerNeedSource } from './world_quests.js';
 
 export const LIFE = Object.freeze({ topo: 5, exp: 20, call: 19 }); // minutes entre deux regards : lieux nommés, expéditions finies ; heure des appels
 const add = (L, f) => { if (!L.includes(f)) L.push(f); };
@@ -34,23 +40,27 @@ function lineOf(s, i, m) {
 }
 const expChat = (s, a, b) => { const t = expLine(s, a); return t ? [[t, 'Que les dieux vous gardent.']] : []; };
 
+const places = (s, out) => { topoPlaces(s, out); trailPlaces(s, out); return out; }; // lieux nommés, zones de traque
+
 export function installLife(s, chat = []) {
   for (const f of [avengeAfter, topoAfter]) add(remember.after, f);
   if (!s.taps.includes(lifeTap)) s.taps.push(lifeTap);
   dares.mem = daresMem; daresMem.party = inRaid; odds.share = raidShare; stepReactions.shy = shyOf; doorLock.mem = lockMem; runStep.prey = preyOfStep; preyOfStep.more = expeditionPrey;
   for (const f of goals) add(chooseGoal.more, f);
   add(memoChoices.more, expChoices); add(memoChoices.more, apChoices); add(memoChoices.more.choose, expChoose); add(memoChoices.more.choose, apChoose);
-  memLine.place = topoPlace; memLine.tale = taleLine; chatMem.fix = taleFix; knownPlaces.more = topoPlaces; mindLine.more = lineOf;
+  memLine.place = topoPlace; memLine.tale = taleLine; chatMem.fix = taleFix; knownPlaces.more = places; mindLine.more = lineOf;
+  if (!s.taps.includes(talkTap)) s.taps.push(talkTap); // bêtes légendaires : nouvelles, traque, renseignements payés, primes
+  heroHears.more = heardLgd; add(memoChoices.more, lgdChoices); add(memoChoices.more.choose, lgdChoose); registerNeedSource(lgdNeeds); installLgdHunt(); joins.raid = inRaid;
   add(chat, apChat); add(chat, expChat);
   return s;
 }
 // Chaque minute de jeu (stepMemory) : de temps en temps, les lieux nommés que le héros approche, les expéditions finies.
 export function stepLife(s) {
-  let k = 0;
+  glimpse(s); let k = 0;
   if (s.minute % LIFE.topo === 0) k += stepTopo(s);
   if (s.minute % LIFE.exp === 0) k += stepExpedition(s);
   if (s.minute === LIFE.call * 60) k += stepExpeditionCall(s);
   return k;
 }
 // Chaque nuit (stepMemoryDay) : départs et fins d'expédition, apprentis qui avancent ou sont reçus.
-export function stepLifeDay(s) { return stepExpeditionDay(s) + stepApprenticeDay(s); }
+export function stepLifeDay(s) { return stepExpeditionDay(s) + stepApprenticeDay(s) + stepLgdTalk(s); }

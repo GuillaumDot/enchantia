@@ -18,9 +18,9 @@ export const RENOWN = Object.freeze({ max: 24, rank: [12, 30, 60], fade: 0.985, 
 // Surnoms (masculin, féminin) par code : 0..5 espèce abattue (memo.SPECIES), 10 vies sauvées, 11 services, 12 vengeance, 13 parole tenue,
 // 20 meurtres, 21 vols, 22 incendies, 23 coups.
 export const EPI = Object.freeze({ 0: ['le Louvetier', 'la Louvetière'], 1: ['Brise-Hure', 'Brise-Hure'], 2: ['Abat-l\'Ours', 'Abat-l\'Ours'], 4: ['Fléau-du-Wyrm', 'Fléau-du-Wyrm'],
-  5: ['Chasse-Brigands', 'Chasse-Brigands'], 10: ['Main-Douce', 'Main-Douce'], 11: ['le Serviable', 'la Serviable'], 12: ['le Vengeur', 'la Vengeresse'],
+  5: ['Chasse-Brigands', 'Chasse-Brigands'], 6: ['Tombe-Légende', 'Tombe-Légende'], 10: ['Main-Douce', 'Main-Douce'], 11: ['le Serviable', 'la Serviable'], 12: ['le Vengeur', 'la Vengeresse'],
   13: ['Parole-Tenue', 'Parole-Tenue'], 20: ['le Boucher', 'la Bouchère'], 21: ['le Détrousseur', 'la Détrousseuse'], 22: ['Brûle-Granges', 'Brûle-Granges'], 23: ['Poing-de-Fer', 'Poing-de-Fer'] });
-const DID = { 0: 'a abattu plus de loups qu\'on n\'en peut compter', 1: 'a tué des sangliers à l\'épieu', 2: 'a abattu un ours', 4: 'a tenu tête au wyrm', 5: 'a fait le ménage parmi les brigands',
+const DID = { 0: 'a abattu plus de loups qu\'on n\'en peut compter', 1: 'a tué des sangliers à l\'épieu', 2: 'a abattu un ours', 4: 'a tenu tête au wyrm', 5: 'a fait le ménage parmi les brigands', 6: 'a eu la tête d\'une bête dont on parlait au coin du feu',
   10: 'a sauvé plus d\'une vie', 11: 'ne refuse jamais un coup de main', 12: 'a vengé les siens', 13: 'tient toujours parole',
   20: 'a du sang sur les mains', 21: 'détrousse les gens', 22: 'met le feu aux granges', 23: 'cogne pour un oui pour un non' };
 export const RANK_FR = Object.freeze(['', 'dont on parle', 'héros du pays', 'légende']);
@@ -31,7 +31,7 @@ const rec = (s, i) => (s.w && s.w.rn ? s.w.rn.L.find((r) => r[I] === i) : undefi
 // Ce que vaut le souvenir m pour la gloire de son auteur : [gloire, ombre, code], ou null.
 function worth(m, w) {
   const k = m[1];
-  if (k === MKEY.slay) return m[6] === 3 ? null : [w, 0, m[6]];
+  if (k === MKEY.slay) return m[6] === 3 ? null : [w, 0, m[6] >= 40 ? 6 : m[6]]; // 40 et plus : une bête légendaire
   if (k === MKEY.save) return [w / 2, 0, 10];
   if (k === MKEY.help) return [0.4, 0, 11];
   if (k === MKEY.avenge) return [5, 0, 12];

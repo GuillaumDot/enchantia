@@ -7,8 +7,9 @@ import { SITES } from './settle_sites.js';
 import { PLACE_NAMES } from './map_data.js';
 import { itemName } from './interact_env.js';
 import { FAUNA, FAUNA_KINDS } from './fauna.js';
+import { lgdDe } from './lgd_data.js'; import { stalkHint } from './lgd_trail.js';
 
-export const QUEST_KINDS = Object.freeze(['fetch', 'hunt', 'visit', 'deliver', 'spectre']); // spectre : prime des gardes (ghost_hunt.js)
+export const QUEST_KINDS = Object.freeze(['fetch', 'hunt', 'visit', 'deliver', 'spectre', 'stalk']); // spectre : prime des gardes (ghost_hunt.js) ; stalk : bête légendaire (lgd_trail.js)
 // Étape : genre, clé (objet / cible / lieux possibles), quantité, cuivre, objets offerts, demande, remerciement ; why = la cause dans le
 // monde sans laquelle l'étape n'est pas proposée (need_why.js), use = ce que le commanditaire fait de ce qu'on rapporte (need_use.js).
 const S = (k, key, n, rw, it, t, end, why, use, more) => ({ k, key, n, rw, it, t, end, ...(why ? { why, use } : {}), ...more });
@@ -74,7 +75,7 @@ export const stepDef = (q) => (q.ch && CHAINS[q.role] ? CHAINS[q.role].steps[q.c
 export const rewardText = (q) => q.rwT || [`${q.reward} cuivre`].concat(Object.keys(q.it || {}).map((k) => `${q.it[k]} × ${itemName(k)}`)).join(', ');
 export function goalText(q) {
   const k = q.kind || 'fetch';
-  return k === 'cart' ? `Dégager ${q.place}` : k === 'spectre' ? `Faire taire le spectre ${de(q.foe)}, ${q.place}` : k === 'hunt' ? `Abattre ${q.n} ${targetName(q.key, q.n)}` : k === 'visit' ? `Se rendre : ${q.place}` : k === 'deliver' ? `Livrer le colis : ${q.place}`
+  return k === 'stalk' ? `Avoir la tête ${lgdDe(q.key)}` : k === 'cart' ? `Dégager ${q.place}` : k === 'spectre' ? `Faire taire le spectre ${de(q.foe)}, ${q.place}` : k === 'hunt' ? `Abattre ${q.n} ${targetName(q.key, q.n)}` : k === 'visit' ? `Se rendre : ${q.place}` : k === 'deliver' ? `Livrer le colis : ${q.place}`
     : `Rapporter ${q.n} × ${itemName(itemKey(q.key))}`;
 }
 export const offerText = (q) => `${q.say || (stepDef(q) || {}).t || JOB_TEXT[q.kind](q)}\n${goalText(q)}. Récompense : ${rewardText(q)}.`;
@@ -89,5 +90,5 @@ export function questInfo(q, have = 0) {
   return { title: ch ? ch.name : q.ti ? q.ti : k === 'cart' ? 'Coup de main' : k === 'spectre' ? 'Prime : spectre' : k === 'hunt' ? 'Prime de chasse' : k === 'visit' ? 'Reconnaissance' : k === 'deliver' ? 'Livraison' : 'Commande',
     step: ch ? `${q.ch}/${ch.steps.length}` : '', goal: ready ? `Retourner voir ${who}` : goalText(q), have, n: q.n, ready, kind: k,
     count: k === 'fetch' || k === 'hunt' ? `${have}/${q.n}` : '', giver: who + (q.at ? ', ' + q.at : ''), reward: rewardText(q),
-    hint: ready ? '' : k === 'cart' ? 'Poussez à la roue avec le roulier ; à plusieurs, c\'est mieux.' : k === 'spectre' ? 'La nuit, près de ses os. Argent, acier d\'étoile ou torche ; ou mets ses os en terre de jour.' : k === 'visit' || k === 'deliver' ? (k === 'deliver' ? 'Payé à l\'arrivée.' : 'Suivez la marque ◆ de la boussole.') : HINT[q.key] || '' };
+    hint: ready ? '' : k === 'stalk' ? stalkHint(q) : k === 'cart' ? 'Poussez à la roue avec le roulier ; à plusieurs, c\'est mieux.' : k === 'spectre' ? 'La nuit, près de ses os. Argent, acier d\'étoile ou torche ; ou mets ses os en terre de jour.' : k === 'visit' || k === 'deliver' ? (k === 'deliver' ? 'Payé à l\'arrivée.' : 'Suivez la marque ◆ de la boussole.') : HINT[q.key] || '' };
 }

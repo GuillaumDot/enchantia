@@ -7,6 +7,7 @@ import { personOf } from './npc_names.js';
 import { aP } from './npc_story.js';
 import { knows } from './npc_talk.js';
 import { MK, holds } from './memo.js';
+import { LEGENDS, LGD_KINDS } from './lgd_data.js';
 
 const N = {};
 // genre -> [participe, préposition de l'objet ('' : direct, 'à', 'chez')]. Ce qui ne se raconte pas n'a pas d'entrée.
@@ -15,7 +16,8 @@ const VERB = { kill: ['tué', ''], save: ['soigné', ''], help: ['rendu service'
   lie: ['menti', 'à'], burn: ['mis le feu', 'chez'], wed: ['épousé', ''], avenge: ['vengé', ''], promise: ['fait une promesse', 'à'],
   wound: ['blessé', ''], fend: ['repoussé', ''] }; // sang versé sans raison, ou à bon droit (blood_who.js)
 const MAUL = ['mordu', 'blessé', 'lacéré', 'blessé', 'brûlé', 'blessé']; // ce que fait chaque espèce à qui survit
-export const BEAST_FR = Object.freeze([['un loup', 'les loups'], ['un sanglier', 'les sangliers'], ['un ours', 'les ours'], ['un cerf', 'les cerfs'], ['le wyrm', 'le wyrm'], ['un brigand', 'les brigands']]);
+const LEG = []; LGD_KINDS.forEach((k, j) => { LEG[40 + j] = [LEGENDS[k].fr, LEGENDS[k].fr]; }); // 40 et plus : les bêtes légendaires, par leur nom (memo_feed.lgdMem)
+export const BEAST_FR = Object.freeze(Object.assign(LEG, [['un loup', 'les loups'], ['un sanglier', 'les sangliers'], ['un ours', 'les ours'], ['un cerf', 'les cerfs'], ['le wyrm', 'le wyrm'], ['un brigand', 'les brigands']]));
 const fem = (s, i) => i >= 0 && i < s.npcCount && personOf(s, i).sex === 1;
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 export const agoFr = (s, d) => { const k = s.day - d; return k <= 0 ? 'aujourd\'hui' : k === 1 ? 'hier' : k < 60 ? `il y a ${k} jours` : 'il y a longtemps'; };

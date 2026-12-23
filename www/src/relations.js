@@ -53,9 +53,10 @@ export function joins(s, i) {
   }
   if (n.faction !== 1 && !(f & FL.CIVIL)) return 1;
   if (isFeud(s, i)) return 1;
+  if (joins.raid && joins.raid(s, i)) return f & FL.ASLEEP ? 0 : 2; // en expédition : il se bat, armé ou non (expedition.inRaid)
   return armed(n, e) && !(f & FL.ASLEEP) && n.hp > n.maxHp * REL.quit ? 2 : 0;
 }
-joins.hook = null; // f(s, i, n, e) -> 0 ou 2 pour trancher, -1 sans avis (fealty_tick l'installe)
+joins.raid = null; joins.hook = null; // f(s, i, n, e) -> 0 ou 2 pour trancher, -1 sans avis (fealty_tick l'installe)
 
 // Qui entre dans la bulle de combat centrée sur (cx, cy), rayon R, cap places : { inn: combattants (ordre d'index), flee: civils qui fuient }.
 export function muster(s, cx, cy, R, cap) {

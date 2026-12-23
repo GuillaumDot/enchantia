@@ -14,6 +14,7 @@ import { CHAINS, placeOf, townNear, endText, questInfo, rewardText, targetName }
 import { payOut, handOver, takeIn } from './outfit.js';
 import { needOffer, needLive, questPay } from './world_quests.js';
 import { spectreBounty, spectreGone } from './ghost_hunt.js';
+import { LEGENDS, lgdDe } from './lgd_data.js'; import { stalkState, stalkAim } from './lgd_trail.js'; import { legendGroup } from './lgd_life.js';
 import { whyOf } from './need_why.js'; import { useNeed, PERSONAL } from './need_use.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, FAR = 30, NEAR = 16, TRAIL = 120, PREY = 140;
@@ -26,7 +27,7 @@ const count = (inv, key) => Object.keys(inv).reduce((a, k) => a + (match(k, key)
 const kindOf = (q) => q.kind || 'fetch';
 const flags = (s, i) => s.dv.getUint32(i * 64 + 32, true), posX = (s, i) => s.dv.getInt16(i * 64 + 4, true), posY = (s, i) => s.dv.getInt16(i * 64 + 6, true);
 const news = (s, text) => { const q = s.qnews || (s.qnews = []); if (q.length < 6) q.push(text); };
-const prey = (s, i, f) => (f & FL.BEAST ? beastKind(getNpc(s, i, N), s.ext[i]) : f & FL.HOSTILE ? 'bandit' : '');
+const prey = (s, i, f) => (f & FL.BEAST ? ((s.ext[i] || {}).lgd ? '' : beastKind(getNpc(s, i, N), s.ext[i])) : f & FL.HOSTILE ? 'bandit' : '');
 
 export const questLog = (s) => list(s).filter((q) => !q.done);
 export const questOf = (s, giver) => list(s).find((q) => q.giver === giver && !q.done);
@@ -98,7 +99,7 @@ function finish(s, q, i) { // paie (le vrai payeur : jamais plus que ce qu'il a)
 export function turnInQuest(s, i) { // remise au commanditaire -> sa réplique
   const q = questOf(s, getNpc(s, i, N).entityId); if (!q) return '';
   const c = questCard(s, q);
-  if (!c.ready) return kindOf(q) === 'fetch' || kindOf(q) === 'hunt' ? `Il m'en faut ${q.n}, tu en es à ${c.have}. ${c.hint}` : `Tu n'y es pas encore allé. ${q.place}, n'oublie pas.`;
+  if (!c.ready) return kindOf(q) === 'fetch' || kindOf(q) === 'hunt' ? `Il m'en faut ${q.n}, tu en es à ${c.have}. ${c.hint}` : kindOf(q) === 'stalk' ? `Elle court toujours. ${c.hint}` : `Tu n'y es pas encore allé. ${q.place}, n'oublie pas.`;
   if (kindOf(q) === 'fetch') { const inv = bag(s); let left = q.n; for (const k of Object.keys(inv)) if (left > 0 && match(k, q.key)) { const t = Math.min(left, inv[k] | 0); inv[k] -= t; left -= t; if (PERSONAL.has(q.use)) { const e = ext(s, i), g = e.inv || (e.inv = {}); g[k] = (g[k] | 0) + t; } else if (!/^ruin:/.test(q.w || '')) takeIn(s, i, k, t); } } // ce qu'on remet rejoint les réserves du bourg ; les planches du toit qui fuit, elles, y passent
   return finish(s, q, i);
 }
@@ -115,10 +116,11 @@ function aim(s, q, scan) { // pose l'objectif de la boussole sur la cible de la 
   const k = kindOf(q); let x, y, name;
   if (questReady(s, q)) { const g = getNpc(s, q.idx, N); x = realX(g.gridX); y = g.gridY; name = q.who || 'Commanditaire'; }
   else if (k === 'visit' || k === 'deliver' || k === 'spectre' || k === 'cart') { x = q.x; y = q.y; name = k === 'spectre' ? 'Spectre : ' + q.foe : q.place; }
+  else if (k === 'stalk') { const z = stalkAim(s, q); if (z) ({ x, y, name } = z); } // le centre de la zone, jamais la bête
   else if (k === 'hunt' && scan) { // piste : la proie vivante la plus proche
     const p = getNpc(s, s.playerIdx, P); let bd = TRAIL;
     for (let i = 0; i < s.npcCount; i++) {
-      const f = flags(s, i); if (!(f & FL.ALIVE) || prey(s, i, f) !== q.key) continue;
+      const f = flags(s, i); if (!(f & FL.ALIVE) || prey(s, i, f) !== q.key || legendGroup(s, (s.ext[i] || {}).grp)) continue; // les siens non plus : la boussole mènerait à la bête légendaire
       const n = getNpc(s, i, N), d = Math.hypot(n.gridX - p.gridX, n.gridY - p.gridY); if (d < bd) { bd = d; x = n.gridX; y = n.gridY; }
     }
     name = 'Piste : ' + targetName(q.key);
@@ -153,7 +155,10 @@ export function stepQuests(s) {
       else { q.done = true; q.fail = 3; q.end = s.day; news(s, `Plus besoin : ${q.ti || 'quête'}, la cause a disparu.`); if (q.tr) trackQuest(s, questLog(s)[0] || null); continue; }
     }
     if (k === 'hunt' && (q.have | 0) < q.n) (need || (need = {}))[q.key] = 1;
-    else if (k === 'spectre' && !q.have && spectreGone(s, q.key)) { q.have = 1; news(s, `Le spectre ${q.foe} ne tuera plus.`); }
+    else if (k === 'stalk' && !q.have) {
+      const st = stalkState(s, q); if (st === 1) { q.have = 1; news(s, `La traque est finie : tu as eu la tête ${lgdDe(q.key)}.`); }
+      else if (st === 2) { q.done = true; q.fail = 3; q.end = s.day; news(s, `Trop tard : on ne reverra plus ${LEGENDS[q.key].fr}.`); if (q.tr) trackQuest(s, questLog(s)[0] || null); continue; }
+    } else if (k === 'spectre' && !q.have && spectreGone(s, q.key)) { q.have = 1; news(s, `Le spectre ${q.foe} ne tuera plus.`); }
     else if ((k === 'visit' || k === 'deliver') && !q.have && Math.hypot(q.x - p.gridX, q.y - p.gridY) <= q.r) {
       q.have = 1;
       if (k === 'deliver') { news(s, `Colis remis à ${q.place}.`); finish(s, q, q.idx); continue; }

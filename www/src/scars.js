@@ -41,7 +41,7 @@ export function fearOf(s, i, j) { const q = speciesOf(s, j); return q < 0 ? 0 : 
 // mind_will.dares : courage devant j (multiplie la part de PV qu'il accepte de risquer). En expédition, la troupe donne du cœur.
 export function daresMem(s, i, j) {
   const f = fearOf(s, i, j), k = f > 0 ? 1 / (1 + f * SCAR.fear) : Math.min(1.35, 1 - f * SCAR.brave);
-  return k * (daresMem.party && daresMem.party(s, i) ? 1.5 : 1);
+  const P = daresMem.party ? daresMem.party(s, i) : 0; return k * (P ? (P > 1 ? P : 1.5) : 1); // un nombre : ceux qui sont partis pour cette bête-là (lgd_hunt.js)
 }
 daresMem.party = null; // posé par expedition.js
 // npc_react : de combien de cases plus tôt il fuit ce qu'il craint (0..6). Un combattant qui craint la bête ne s'y frotte plus seul.

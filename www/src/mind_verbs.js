@@ -53,11 +53,12 @@ const beat = (m, now) => !m.t || (m.t - now) % 3 === 0; // près du héros, le g
 
 // Un échange de coups entre le chasseur i et sa proie j. -> 1 proie abattue, -1 il rompt (ou tombe), 0 on continue.
 function duel(s, i, j, near) {
-  const c = capOf(s, i), p = preyOf(s, j), h = hash2D(i * 977 + j, s.tick, s.seed | 0) >>> 0, acc = 0.55 + Math.min(0.3, c.lvl * 0.02) + c.w.acc / 100 + (odds.know ? odds.know(s, i, p.k) : 0);
+  const p = preyOf(s, j); if (p.lgd && runStep.slip && runStep.slip(s, j)) return -1; // elle a filé : personne ne la reverra aujourd'hui (lgd_hunt.js)
+  const c = capOf(s, i), h = hash2D(i * 977 + j, s.tick, s.seed | 0) >>> 0, acc = 0.55 + Math.min(0.3, c.lvl * 0.02) + c.w.acc / 100 + (odds.know ? odds.know(s, i, p.k) : 0) - (p.lgd ? p.lgd[0] : 0); // p.lgd : [esquive, chances de mordre, de filer] d'une bête légendaire (LGD.duel)
   if (h % 100 < acc * 100 && strike(s, i, j, c.dmg)) return 1;
-  if ((!p.flee || (h >>> 8) % 100 < 25) && (h >>> 16) % 100 < 60 && strike(s, j, i, p.dmg)) return -1;
-  const me = getNpc(s, i, N); if (me.hp < me.maxHp * 0.3) return -1; // blessé : il rompt et rentre se soigner
-  if (p.flee && (h >>> 24) % 100 < (near ? 8 : 15)) return -2; // le cerf détale
+  if ((!p.flee || (h >>> 8) % 100 < 25) && (h >>> 16) % 100 < (p.lgd ? p.lgd[1] : 60) && strike(s, j, i, p.lgd && odds.share ? Math.max(1, Math.round(p.dmg / odds.share(s, i))) : p.dmg)) return -1; // une bête légendaire ne mord qu'un homme à la fois : la troupe se partage ses coups
+  const me = getNpc(s, i, N); if (me.hp < me.maxHp * 0.3) { if (p.lgd && !p.flee && (h >>> 12) % 100 < p.lgd[3]) strike(s, j, i, p.dmg); return -1; } // blessé : il rompt et rentre se soigner ; à une bête légendaire, on ne tourne pas le dos sans risque
+  if (p.flee && (h >>> 24) % 100 < (p.lgd ? p.lgd[2] : near ? 8 : 15)) { if (p.lgd && runStep.slip) runStep.slip(s, j, 1); return p.lgd ? -1 : -2; } // le cerf détale ; une bête légendaire ne se laisse pas rattraper deux fois (lgd_hunt.js)
   return 0;
 }
 

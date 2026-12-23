@@ -28,6 +28,8 @@ function giverOf(s, town, trades) { // le premier habitant adulte du bourg qui a
   return -1;
 }
 
+faunaNeeds.giver = giverOf;
+
 // Besoins du jour nés de la faune (même forme que world_quests.detect). Lu une fois par jour (cache de needsOf).
 export function faunaNeeds(s) {
   const out = [];

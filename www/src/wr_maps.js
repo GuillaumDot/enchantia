@@ -10,6 +10,7 @@ import { placeById } from './repute.js';
 import { revealFog, addMapPin } from './explore.js';
 import { MAP_IDS, BEAST_FR } from './wr_tale.js';
 import { docOf } from './wr_store.js';
+import { legendGroup } from './lgd_life.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const MAPQ = Object.freeze({ err: [12, 7, 3, 0], dangers: 6 }); // écart (cases) selon la main ; croix au plus
@@ -22,7 +23,7 @@ export const idsOf = (mask) => MAP_IDS.filter((id, b) => (mask >>> b) & 1);
 export function densNear(s, x, y, r, max = MAPQ.dangers) {
   const G = new Map();
   for (let i = 0; i < s.npcCount; i++) {
-    const e = s.ext[i]; if (!e || !e.den || e.grp == null || (e.kind && e.kind !== 'wyrm')) continue; // le bétail des fermes n'est pas un danger
+    const e = s.ext[i]; if (!e || !e.den || e.grp == null || (e.kind && e.kind !== 'wyrm') || legendGroup(s, e.grp)) continue; // le bétail des fermes n'est pas un danger ; le gîte d'une bête légendaire, personne ne l'a vu
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE)) continue;
     const d = Math.max(Math.abs(e.den[0] - x), Math.abs(e.den[1] - y)); if (d > r) continue;
     const k = n.bitFlags & FL.BEAST ? (e.kind === 'wyrm' ? 4 : n.beastVar & 3) : n.bitFlags & FL.HOSTILE ? 9 : 10, g = G.get(e.grp);

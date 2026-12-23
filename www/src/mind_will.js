@@ -11,6 +11,8 @@ import { traitsOf } from './hero_traits.js';
 import { beastKind } from './herd.js';
 import { useEnv } from './interact_env.js';
 import { mask } from './mind_links.js';
+import { LGD, lgdSheet } from './lgd_data.js';
+import { faunaTraits } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 export const WILL = Object.freeze({ rich: 90, poor: 8, ledger: 48, fade: 0.96, foes: ['wolf', 'boar', 'bear', 'stag', 'bandit'] });
@@ -53,8 +55,9 @@ export function capOf(s, i) {
 export function preyOf(s, j) {
   const n = getNpc(s, j, O);
   if (!(n.bitFlags & FL.BEAST)) { const w = weapon(s, j); return { hp: n.hp, dmg: Math.round(w.dmg * (1 + (n.level | 0) / 20)), flee: false, k: 'bandit' }; }
-  const k = beastKind(n, s.ext[j]), T = BEAST_TRAITS[k];
-  return { hp: n.hp, dmg: T ? T.dmg[Math.min(2, n.stage | 0)] : 6, flee: !!(T && T.flee), k };
+  const k = beastKind(n, s.ext[j]), T = faunaTraits(s.ext[j]) || BEAST_TRAITS[k]; // les espèces de fauna.js ont leurs propres crocs
+  const T2 = lgdSheet(n, s.ext[j]), d = T ? T.dmg[Math.min(2, n.stage | 0)] : 6; if (T2) return { hp: n.hp, dmg: Math.round(d * LGD.dmg), flee: !T2.war, k, lgd: LGD.duel }; // une bête légendaire : ses crocs, et son sang-froid
+  return { hp: n.hp, dmg: d, flee: !!(T && T.flee), k };
 }
 
 // Issue prévue d'une traque de i contre j (sans rien écrire) : { win, cost } — coups à donner, PV qu'il en coûtera.

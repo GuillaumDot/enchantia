@@ -17,7 +17,7 @@ import { addWear } from './entropy.js';
 import { CROWN, alive, crownPay, chronicle } from './crown.js';
 import { tradeOf } from './livelihood.js';
 import { expose } from './unrest.js';
-import { selfNeeds } from './need_self.js';
+import { selfNeeds } from './need_self.js'; import { legendGroup } from './lgd_life.js';
 import { faunaNeeds } from './fauna_need.js'; // renard du poulailler, lynx des chèvres, goules des tombes
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {}, TOWNS = SETTLEMENTS.filter((t) => t.r > 0), SRC = [faunaNeeds];
@@ -31,7 +31,7 @@ function scan(s) { // un passage : brigands et loups vivants, habitants par bour
   const out = { host: [], wolf: [], by: {} };
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || i === s.playerIdx) continue;
-    if (n.bitFlags & FL.BEAST) { if (beastKind(n, s.ext[i]) === 'wolf' && !(s.ext[i] && (s.ext[i].tamed || s.ext[i].follow))) out.wolf.push([n.gridX, n.gridY]); continue; }
+    if (n.bitFlags & FL.BEAST) { if (beastKind(n, s.ext[i]) === 'wolf' && !(s.ext[i] && (s.ext[i].tamed || s.ext[i].follow || legendGroup(s, s.ext[i].grp)))) out.wolf.push([n.gridX, n.gridY]); continue; }
     if (n.bitFlags & FL.HOSTILE) { out.host.push([n.gridX, n.gridY]); continue; }
     const e = s.ext[i]; if (!e || e.town === undefined || e.site !== undefined || (n.ageLife & 7) < 3 || e.follow) continue;
     const b = out.by[e.town] || (out.by[e.town] = {}), k = e.unit !== undefined ? (e.rank ? 'captain' : 'soldier') : tradeOf(s, i, n, e);
@@ -84,7 +84,7 @@ export function needsOf(s, town) {
 }
 // Le besoin existe-t-il encore (relu sur l'état du monde, pas sur le cache) ? Ce qu'on rapporte reste toujours bienvenu.
 export function needLive(s, q) {
-  if (!q.w || q.kind === 'fetch') return true;
+  if (!q.w || q.kind === 'fetch' || q.kind === 'stalk') return true; // la traque d'une bête légendaire se clôt quand il apprend sa fin (lgd_trail.stalkState)
   const [k, id] = q.w.split(':'), T = SETTLEMENTS[+id]; if (!T) return true;
   if (k === 'band' || k === 'pack') { const sc = scan(s); return !!near(k === 'band' ? sc.host : sc.wolf, T, k === 'band' ? NEED.band : NEED.pack); }
   return detect(s, T, scan(s), s.w && s.w.rk).some((d) => d.id === q.w) || SRC.some((fn) => (fn(s) || []).some((d) => d && d.id === q.w)); // besoins des sources branchées (registerNeedSource)
@@ -98,6 +98,7 @@ export function needOffer(s, i) {
   const n = getNpc(s, i, N), q = { giver: n.entityId, idx: i, role: npcRole(n, s.ext[i]), key: d.key, n: d.n, reward: d.rw, done: false, day: s.day, kind: d.kind, ch: 0, have: 0,
     w: d.id, pay: d.pay, town: d.town, say: d.say, ti: d.ti };
   if (d.kind === 'visit') Object.assign(q, { x: d.x, y: d.y, r: 3, place: d.place, tg: d.tg });
+  if (d.kind === 'stalk') Object.assign(q, { tg: d.tg, x: d.x, y: d.y });
   if (d.lot) q.lot = d.lot;
   if (d.use) Object.assign(q, { use: d.use, tg: d.tg }); // à quoi ça va servir, et pour qui (need_use.js)
   return q;

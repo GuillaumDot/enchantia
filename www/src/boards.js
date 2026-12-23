@@ -20,7 +20,7 @@ import { literacy, garble } from './letters.js';
 import { personOf } from './npc_names.js';
 
 export const BOARD = Object.freeze({ near: 1.8, bounties: 4, wanted: 2, decrees: 2, tales: 4 });
-const TALE = /^(crisis|death|missing|rob|body|ghost)$/, SECRET = /^(plot|spy)$/;
+const TALE = /^(crisis|death|missing|rob|body|ghost|lgd)$/, SECRET = /^(plot|spy)$/;
 
 // Ce qui est cloué au panneau du lieu `place` : { place, name, bounties, wanted, decrees, tales, gazette } (texte en clair).
 // Le maire y cloue les avis à son passage (mayor.js, boardOf.posted : clés déjà clouées) ; all = tout ce qui pourrait l'être.
