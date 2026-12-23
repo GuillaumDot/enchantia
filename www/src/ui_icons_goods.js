@@ -56,6 +56,7 @@ export const GOODS_ART = {
   map: { d: 'B:M4 10l12-4 16 4 12-4v32l-12 4-16-4-12 4Z;b~:M16 6v32M32 10v32;K~:M8 30c6-2 6-10 12-12s9 4 14 0 6-6 7-8;R~:M33 19l4 4M37 19l-4 4;N!:c12,16,2.400;S!:c24,30,2' },
   // survie : gourde en peau bouchée, bobine de fil, aiguille en os, faisceau de tendons
   waterskin: { d: 'E:M24 12c-3 0-4 2-4 4v2C12 20 8 28 9 35c1 7 8 10 15 10s14-3 15-10c1-7-3-15-11-17v-2c0-2-1-4-4-4Z;F!:M13 30c0-5 3-9 8-11-3 3-5 7-5 12Z;e~:M11 36c8 4 18 4 26 0;W:M21 6h6v7h-6Z' },
+  satchel: { d: 'e:M14 20C14 4 34 4 34 20l-3 1C31 9 17 9 17 21Z;E:M6 18h36l-2 25H8Z;F!:M6 18h36l-3 13c-8 4-22 4-30 0Z;e~:M9 31c8 5 22 5 30 0;G:M21 29h6v7h-6Z' },
   thread: { d: 'W:M12 8h24v5H12Z;W:M12 35h24v5H12Z;B:M15 13h18v22H15Z;b~:M15 17l18 3M15 22l18 3M15 27l18 3M15 32l18 2' },
   needle: { d: 'B:M23 4h2l1 36-2 4-2-4Z;K!:c24,9,0.900,2.200;b~:M24 9c6 4 10 12 4 18' },
   sinew: { d: 'B:M8 20c10-6 22-6 32 0v8c-10 6-22 6-32 0Z;b~:M10 24c9-4 19-4 28 0M10 28c9-3 19-3 28 0;R:M22 17h4v15h-4Z' }

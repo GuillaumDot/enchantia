@@ -113,7 +113,7 @@ export function stepVitals(s, clk) {
 
 // Le jeu se ferme : le héros et son groupe s'endorment là où ils sont (rien ne bouge tant que le jeu est fermé).
 export function dozeOff(s) {
-  if (!s || s.playerIdx < 0 || s.combat || s.settings.nap) return false;
+  if (!s || s.playerIdx < 0 || s.combat || s.settings.nap || !(getNpc(s, s.playerIdx, N).bitFlags & FL.ALIVE)) return false; // mort : les siens veillent, personne ne se couche
   const who = party(s); if (!who.length) return false;
   flag(s, who, true); s.settings.nap = 1;
   return true;
@@ -127,7 +127,7 @@ export function wakeUp(s) {
   if (!s.combat) for (let i = 0; i < s.npcCount; i++) { const f = getNpc(s, i, N).bitFlags; if (f & FL.COMBAT) setNpc(s, i, { bitFlags: f & ~FL.COMBAT }); }
   flag(s, party(s), false);
   s.graceT = s.tick + REST.grace;
-  if (was) s.events.push({ t: 'wake', idx: s.playerIdx, grace: REST.grace, tick: s.tick });
+  if (was && getNpc(s, s.playerIdx, N).bitFlags & FL.ALIVE) s.events.push({ t: 'wake', idx: s.playerIdx, grace: REST.grace, tick: s.tick });
   return was;
 }
 wakeUp.grace = (s) => s.tick < (s.graceT | 0);

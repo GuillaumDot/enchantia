@@ -8,7 +8,7 @@ import { renderDoll, SLOT_FR } from './ui_inv_doll.js';
 import { bindDrag } from './ui_inv_drag.js'; import { bagMap } from './bag_map.js'; import { getPhysique } from './ecology.js';
 import { openReader, openWriter } from './ui_read.js';
 import { ITEM_SLOTS, itemInfo, itemRarity, compareItem, listInventory, equipItem, unequipSlot, useItem, dropItem, grantStarterKit, setBelt } from './inventory.js';
-import { freshnessOf } from './elem_decay.js'; import { statusIcons, uiUrl } from './ui_status.js';
+import { freshnessOf } from './elem_decay.js'; import { stepPocket } from './pocket.js'; import { statusIcons, uiUrl } from './ui_status.js';
 import { originOf, originText, ownerText } from './origin.js'; import { ownerOf } from './owner.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
@@ -90,7 +90,7 @@ function bag(mid, s, idx, items) {
   list.forEach((r, i) => cell(grid, r, s, idx, M.tiles[i]));
   if (all) for (let i = M.used; i < Math.min(M.used + M.free, M.used + FREE_MAX); i++) h('i', 'inv-cell empty' + (i >= M.heavyAt ? ' hv' : ''), grid); // la force qui reste ; en pointillé ambre, le pas alourdi
   const kg = list.reduce((a, r) => a + r.grams * r.n, 0), n = `${list.length} objet${list.length > 1 ? 's' : ''} · ${(kg / 1000).toFixed(1)} kg`;
-  h('div', 'inv-foot muted', mid, all ? n + ` · une case = un kilo` + (M.over ? ` · surchargé de ${M.over} kg` : '') + '' : n);
+  h('div', 'inv-foot muted', mid, all ? stepPocket.line(s, idx) || n + ` · une case = un kilo` + (M.over ? ` · surchargé de ${M.over} kg` : '') + '' : n);
   return bar;
 }
 

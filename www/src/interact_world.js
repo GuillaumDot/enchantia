@@ -3,7 +3,6 @@
 // une maison délabrée, acheter l'acte d'une maison vide. findWorldAction propose (gameplay.findInteraction), useWorld exécute.
 import { getNpc, setNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
-import { groundHolds } from './climate.js';
 import { readTracks, trackText } from './tracks.js';
 import { GOOD_FR } from './economy.js';
 import { cartAt, cartsOf, stepCarts } from './caravan.js';
@@ -37,8 +36,7 @@ export function findWorldAction(s, p) {
     return { kind: 'world', sub: 'lot', label: L.owned ? 'Ta maison …' : L.stage === 3 ? 'Ruine …' : 'Maison vide …', x: L.x, y: L.y, key: L.key, menu, text: lotText(L) };
   }
   const sg = signNear(s, p.gridX, p.gridY); if (sg) return { kind: 'world', sub: 'spoor', label: 'Examiner', x: sg.r[0], y: sg.r[1], tier: PRIO.use }; // le signe d'une bête légendaire (lgd_trail.js), avant le bois mort et l'arbre d'à côté
-  const v = s.cellAt ? s.cellAt(p.gridX, p.gridY) : 0;
-  if (groundHolds(s, p.gridX, p.gridY, v) && readTracks(s, p.gridX, p.gridY, 3).length) return { kind: 'world', sub: 'tracks', label: 'Lire les traces', x: p.gridX, y: p.gridY };
+  if (readTracks(s, p.gridX, p.gridY, 3).length) return { kind: 'world', sub: 'tracks', label: 'Lire les traces', x: p.gridX, y: p.gridY, tier: PRIO.world + 1 }; // après cueillir, boire, ramasser : ce bouton est leur seul accès
   return null;
 }
 

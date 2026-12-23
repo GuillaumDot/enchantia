@@ -1,6 +1,6 @@
 // www/src/hero_traits.js — Origine (16) et Tempérament (16) : d'où l'on vient, comment on réagit (pur, headless).
 // Symétrie héros / PNJ : le héros choisit (ext.ori, ext.tmp), chaque PNJ a les siens, tirés par la graine sans rien stocker.
-// Les effets restent modestes et ne touchent que des grandeurs existantes : un souvenir dans le sac, quelques pièces, la carrure,
+// Les effets restent modestes et ne touchent que des grandeurs existantes : un souvenir à la ceinture, quelques pièces, la carrure,
 // l'estime des gens, le moral. Un vagabond reste un vagabond : aucune origine ne rend riche.
 import { hash2D } from './state.js';
 
@@ -8,7 +8,7 @@ const O = (k, fr, line, fx) => Object.freeze({ k, fr, line, fx: Object.freeze(fx
 export const ORIGINS = Object.freeze([
   O('serf', 'Serf en fuite', 'Le dos fait à la peine, la peur du maître aux trousses.', { fit: 12, esteem: -6, inv: { wheat: 2 } }),
   O('shepherd', 'Berger des landes', 'Des nuits dehors et deux poignées de laine brute.', { fit: 6, inv: { wool: 2 } }),
-  O('fisher', 'Enfant de pêcheur', 'Les mains crevassées, un poisson séché au fond du sac.', { fit: 3, inv: { fish: 1 } }),
+  O('fisher', 'Enfant de pêcheur', 'Les mains crevassées, un poisson séché à la ceinture.', { fit: 3, inv: { fish: 1 } }),
   O('lumber', 'Bûcheron', 'Des épaules de cognée, peu de mots.', { fit: 14, fat: 4 }),
   O('miner', 'Mineur de fond', 'Les poumons gris, le cuir épais.', { maxHp: 5, fit: 4 }),
   O('smith', 'Apprenti de forge', 'Chassé de l\'enclume avant d\'avoir sa marque.', { fit: 8, maxHp: 2 }),

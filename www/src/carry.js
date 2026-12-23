@@ -79,7 +79,8 @@ export function carryOf(s, i, out = {}) {
   if ((n.copper | 0) >= BAG.purse && out.belt.length < MAXB) out.belt.push((n.copper | 0) >= BAG.heavy ? 'purse_big' : 'purse');
   const kg = out.kg, by = kg >= BAG.big ? 3 : kg >= BAG.pack ? 2 : kg >= BAG.satchel ? 1 : 0, rb = n.bitFlags & FL.PLAYER ? 0 : ROLE_BAG[role] | 0;
   out.bag = rb === 4 ? (by >= 3 ? 3 : 4) : Math.max(by, rb);
-  if (role === 'beggar' || (n.bitFlags & FL.PLAYER && !out.bag && !g.armor)) out.roll = 1; // le baluchon du vagabond (départ du héros)
+  if (e.nosac) { out.bag = inv.satchel > 0 ? Math.max(1, by) : 0; out.roll = 0; if (!out.bag) out.top = ''; } // né sans sac : rien au dos tant qu'il n'a pas de besace (pocket.js)
+  else if (role === 'beggar' || (n.bitFlags & FL.PLAYER && !out.bag && !g.armor)) out.roll = 1; // le baluchon du vagabond
   if (out.top && !out.bag) out.bag = 2; // un fagot se sangle sur un sac
   return out;
 }

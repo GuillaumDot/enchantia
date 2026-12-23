@@ -97,9 +97,9 @@ MILESTONES.fr = { first_forge: 'Première forge', domain_claimed: 'Un domaine à
 export const I18N = {
   fr: {
     welcome: 'Bienvenue sur Enchantia', tap: 'Touchez pour commencer', create: 'Nouvelle vie', resume: 'Reprendre',
-    hint_first: 'Un feu de camp brûle tout près. Rejoignez-le.', crash: 'Erreur interceptée — la partie est sauvegardée.',
+    crash: 'Erreur interceptée — la partie est sauvegardée.',
     win_character: 'Personnage', win_inv: 'Sac', win_book: 'Livre Ancien', win_craft: 'Atelier', win_map: 'Carte au Fusain',
-    note1: 'Boire avant d\'avoir soif.', note2: 'L\'hiver tue ceux qui n\'ont pas de toit.', note3: 'Un garrot sauve un bras.',
+    note1: 'Garder du bois sec avant le Jour 21 : l\'hiver tue qui n\'a pas de feu.', note2: 'Ne jamais se battre sans couvert : un mur, un arbre, une charrette.', note3: 'Laver le sang avant d\'entrer en ville : on le voit, on en parle.',
     rumor: (w) => `On murmure : ${w}.`
   }
 };

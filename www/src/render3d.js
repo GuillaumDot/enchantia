@@ -176,7 +176,7 @@ export function renderFrame(ctx, snap, dt, s = null) {
 // Environnement par frame (appelé par main) : uniforms globaux, caméra cinématique, lumière Z1-Z5, fondus. Hors liste d'exports figée.
 renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   ctx.grid = s.grid; ctx.state = s; ctx.combatOn = !!s.combat; // ctx.state : l'humidité du sol nourrit la flore (flora_hydro.js, lu par gfx_flora au prochain syncChunks)
-  stepPerf(ctx, dt, (t) => { setQualityTier(ctx, t); s.settings.tier = t; }); // garde 60 FPS : baisse auto du Tier
+  stepPerf(ctx, dt, (t) => { setQualityTier(ctx, t); s.settings.low = t; }); // garde 60 FPS : baisse auto du Tier, pour cette partie seulement (le choix du joueur, settings.tier, ne bouge pas)
   updateWorldUniforms(s, dt);
   updateCamera.frame(ctx, s, p); if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
   updateLighting(ctx, s, p.zone || 1, dt);

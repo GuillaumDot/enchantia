@@ -21,18 +21,14 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.35 Georgia, 'Times New Roman', serif; overflow: hidden; overscroll-behavior: none; touch-action: none; }
 #game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
 #welcome { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; gap: 18px; }
-#welcome::after { content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at center, rgba(7,8,11,0) 35%, rgba(7,8,11,.78) 100%); }
-#welcome > :not(canvas) { position: relative; z-index: 2; text-shadow: 0 2px 12px #000; }
-#welcome h1 { font-weight: normal; letter-spacing: .12em; margin: 0; font-size: 28px; }
-#welcome p { color: var(--dim); margin: 0; animation: pulse 2s infinite; }
-#choices { display: flex; gap: 14px; }
-#choices[hidden], #tap[hidden] { display: none; }
-#welcome.loading #choices button { opacity: .4; } #boot { font-size: 13px; max-width: 84vw; text-align: center; min-height: 1.3em; } #welcome .bootfix { display: flex; gap: 10px; } .bootfix button { font-size: 14px; }
+#welcome h1 { font-weight: normal; font-variant: small-caps; letter-spacing: .1em; margin: 0; font-size: clamp(26px, 5.2vw, 44px); color: var(--enc-text); text-align: center; }
+#welcome p { color: var(--dim); margin: 0; font-size: 14px; letter-spacing: .06em; animation: pulse 3s infinite; }
+#welcome [hidden] { display: none !important; }
+#boot { font-size: 13px; max-width: 84vw; text-align: center; min-height: 1.3em; } #welcome .bootfix { display: flex; gap: 10px; } .bootfix button { font-size: 14px; }
 @keyframes pulse { 50% { opacity: .35; } }
 button { font: inherit; color: var(--ink); background: linear-gradient(180deg, rgba(38,31,26,.92), rgba(16,13,12,.92)); border: 1px solid var(--enc-border); border-radius: 6px; padding: 10px 16px; min-height: 44px;
   border-image: var(--enc-frame) 24 fill / 12px stretch; box-shadow: inset 0 0 0 1px rgba(0,0,0,.6), 0 2px 6px rgba(0,0,0,.5); letter-spacing: .04em; font-variant: small-caps; }
-#welcome h1, .win-bar { font-variant: small-caps; letter-spacing: .14em; color: var(--enc-text); }
-#welcome h1 { text-shadow: 0 0 18px rgba(201,135,58,.35), 0 2px 10px #000; }
+.win-bar { font-variant: small-caps; letter-spacing: .14em; color: var(--enc-text); }
 .danger { border-color: var(--enc-danger) !important; color: #f0b0a0; }
 #toast { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.8); padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .3s; pointer-events: none; } #toast.on { opacity: 1; }
 </style>
@@ -50,10 +46,11 @@ button { font: inherit; color: var(--ink); background: linear-gradient(180deg, r
 <div id="toast"></div>
 <div id="portrait">Tournez votre téléphone en paysage.</div>
 <div id="welcome" class="loading">
-  <h1>Enchantia</h1>
-  <div id="choices"><button id="create">Nouvelle partie</button><button id="resume" disabled>Continuer</button></div>
+  <h1>Bienvenue sur Enchantia</h1>
+  <p id="touch" hidden>Touche l'écran</p>
   <p id="boot">Chargement…</p>
-  <small id="ver" style="position:fixed;right:10px;bottom:6px;z-index:3;opacity:.45;font-size:11px">v22.8.0</small>
+  <div id="choices" hidden><button id="create">Nouvelle partie</button><button id="resume" disabled>Continuer</button></div>
+  <small id="ver" hidden>v22.8.0</small>
 </div>
 <script type="module" src="./src/boot.js"></script>
 <script>

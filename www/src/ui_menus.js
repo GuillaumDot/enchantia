@@ -6,7 +6,6 @@ import { renderInventory } from './ui_inventory.js';
 import { renderQuestJournal } from './ui_quests.js'; import { renderDisciplines } from './ui_disc.js'; import { renderForge } from './ui_forge.js'; import { renderAlchemy, renderCircle } from './ui_alchemy.js';
 import { renderSystem, renderSaveTab, renderDiag, renderMates } from './ui_system.js';
 import { renderCredits } from './ui_credits.js';
-import { startNotes } from './hero_start.js';
 import { lineage } from './dynasty.js';
 import { renderRepute } from './ui_society.js'; import { renderAlmanac } from './world_fx.js'; import { renderRealm } from './ui_realm.js';
 import { renderCraftMatrix, renderCharcoalMap, renderDomainRegistry, renderFamilyPanel, renderFieldGuide } from './ui_views.js';
@@ -54,6 +53,8 @@ export function openWindow(app, name, tab, page) {
     return null;
   }
   if (ALIAS[name]) { const a = ALIAS[name]; tab = tab ?? a[1]; page = page ?? (a[2] | 0); name = a[0]; }
+  if (app.creating && name !== 'sys') return null; // reprise ouverte : Réglages seuls, le héros dort
+  if (name !== 'sys') app.acted = 1; // première interaction : l'indice (hints.js)
   if (tab == null) { const l = LAST[name] || [0, 0]; tab = l[0]; page = page ?? l[1]; } // fenêtre seule : la page où on l'avait laissée
   page = page | 0;
   const tabs = TABS[name];
@@ -63,7 +64,7 @@ export function openWindow(app, name, tab, page) {
   leaf.unseal(w);
   w.current = name; w.at = [name, tab, page]; LAST[name] = [tab, page]; engrave(true);
   w.nav.replaceChildren();
-  for (const k of Object.keys(TABS)) {
+  for (const k of app.creating ? ['sys'] : Object.keys(TABS)) {
     const b = h('button', k === name ? 'on' : '', w.nav, NAMES[k]); b.dataset.k = k;
     b.onclick = () => openWindow(app, k);
   }
@@ -91,8 +92,7 @@ export function renderRoadBook(el, s) {
   el.replaceChildren();
   const notes = h('div', 'book-notes', el);
   h('h4', '', notes, 'Notes de survie');
-  for (const l of (s.dv && s.playerIdx >= 0 ? startNotes(s) : ['note1', 'note2', 'note3'].map((k) => T[k]))) h('p', 'note', notes, '« ' + l + ' »'); // repères concrets, calculés là où vous êtes (hero_start.js)
-  for (const t of ['Couché, on peut dormir n\'importe où. Près d\'un feu, c\'est mieux.', 'Qui porte trop n\'avance plus.', 'Une escouade affamée ne suit pas longtemps.']) h('p', 'note', notes, '« ' + t + ' »');
+  for (const k of ['note1', 'note2', 'note3']) h('p', 'note', notes, '« ' + T[k] + ' »'); // la page 1 : trois notes de survie, rien d'autre ; le reste se découvre
   const line = lineage(s); // ceux qui ont porté le flambeau avant (dynasty.js)
   if (line.length) { const lg = h('div', 'book-ms', el); h('h4', '', lg, 'Lignée'); for (const t of line) h('div', 'ms done', lg, '✝ ' + t); }
   const ms = h('div', 'book-ms', el);

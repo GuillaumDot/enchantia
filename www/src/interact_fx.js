@@ -108,7 +108,7 @@ function itName(app, it) {
 
 // Exécute l'interaction avec mise en scène ; retourne le texte du toast ('' si dialogue ouvert / roue).
 export function actInteract(app, it) {
-  const s = app.state; if (!it || !s) return '';
+  const s = app.state; if (!it || !s) return ''; app.acted = 1; // première interaction : l'indice (hints.js)
   const I = setup(app), p = getNpc(s, s.playerIdx, P), pm = app.ctx.entityMeshes.get(p.entityId), [x, , z] = targetPos(app, it);
   faceToward(pm, x, z); // tient tant que le héros ne repart pas (loco.js)
   hapticTap('light'); resolveSoundAsset('ui_tap')();
@@ -208,7 +208,7 @@ export function stepInteractFx(app, dt, it) {
   const key = I.it.kind + (I.it.idx ?? I.it.sidx ?? I.it.x + ',' + I.it.y) + I.it.label + (I.it.sidx ? '' : I.it.name) + (pl ? pl.lv + ':' + pl.side : '');
   if (I.tag && key !== I.key) {
     I.key = key; const nm = itName(app, I.it);
-    I.tag.className = pl ? 'ia-tag np ' + (pl.known ? sideClass(pl.side) : 'unk') : 'ia-tag'; // un habitant : son prénom, sans cadre ; inconnu : l'icône seule
+    I.tag.className = pl ? 'ia-tag np ' + (pl.known ? sideClass(pl.side) : 'unk') : I.it.idx !== undefined ? 'ia-tag be' : 'ia-tag'; // un habitant : son prénom, sans cadre ; inconnu : l'icône seule
     I.tag.innerHTML = pl ? (pl.known ? `<span>${pl.name}</span>` : `<i>${ic}</i>`) : `<b>E</b><i>${ic}</i>${nm || I.it.label}`; // le verbe est sur le bouton d'action (pas de doublon)
   }
   if (I.tag) {

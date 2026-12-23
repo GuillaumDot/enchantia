@@ -7,7 +7,7 @@ import { MATH_CAPS, LOCATIONS } from './data_world.js';
 import { getNpc, setNpc, nextItemUid } from './state.js';
 import { nameOf } from './interact_npc.js';
 import { dropAt } from './ground.js'; import { roomAt } from './interiors.js';
-import { startLife } from './hero_start.js';
+import { startLife } from './hero_start.js'; import { wakeUp } from './rest.js'; import { startScene } from './start_scene.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 export const TIES = Object.freeze({ spouse: ['Conjoint', 'veuf'], child: ['Enfant', 'héritier'], apprentice: ['Apprenti', 'successeur'], companion: ['Compagnon', 'compagnon'], stranger: ['Inconnu', 'vagabond'] });
@@ -70,7 +70,7 @@ function settle(s, dead, heir, tie) { // le flambeau passe : drapeaux, générat
   for (const k of ['weapon', 'armor', 'off', 'head']) { if (g[k] === undefined) g[k] = null; if (g[k] && g[k] !== 'fists' && !(eh.inv[g[k]] > 0)) eh.inv[g[k]] = 1; }
   if (s.combat && !s.combat.slots.includes(heir)) { s.combat.over = true; s.combat = null; s.events.push({ t: 'combat_end', rounds: 0, tick: s.tick }); }
   if (gen >= 2 && tie !== 'stranger') s.milestones |= 128; // troisième du même sang ou de la même maison
-  delete s.settings.dead; s.settings.wp = null;
+  delete s.settings.dead; s.settings.wp = null; wakeUp(s); // quittée devant l'écran de succession, la partie avait pu rendormir les siens : l'héritier et eux sont debout
   s.graceT = s.tick + 30; // trois secondes pour reprendre ses esprits (rest.js)
   s.events.push({ t: 'succession', from: dead, to: heir, tie, gen: gen + 1, tick: s.tick });
   return gen + 1;
@@ -111,6 +111,7 @@ export function newSurvivor(s, hero, dead = s.playerIdx) {
   const was = s.playerIdx; s.playerIdx = -1;
   const p = startLife(s, hero, gen);
   if (p < 0) { s.playerIdx = was; return { ok: false, reason: 'cap' }; }
+  startScene(s); startScene.late(s); startScene.winter(s); ext(s, p).nosac = 1; // ce que ce départ-là trouve autour de lui ; l'hiver, haillons doublés et feu tout près (start_scene.js)
   s.playerIdx = was;
   s.fog.fill(0); s.pins.length = 0; s.guide = { herb: 0, beast: 0, fauna: 0 }; s.quests = (s.quests || []).filter((q) => q.done);
   const B = s.w && s.w.lgd; if (B) for (const q of [...B.L, ...B.K]) { // ni les pistes, ni le nom des grandes bêtes

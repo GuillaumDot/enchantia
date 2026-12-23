@@ -126,6 +126,7 @@ MODULES.push('npc_halt', 'said_fx'); // rencontres
 MODULES.push('work_fit', 'clips_breath', 'tool_hold', 'work_live', 'hand_item'); // ouvrage
 MODULES.push('duo', 'hand_give', 'duo_near', 'duo_fx'); // gestes à deux
 MODULES.push('clips_talk', 'hands_free', 'greet_peer', 'greet_fx'); // gestes de parole
+MODULES.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open', 'beast_fear', 'gfx_carcass', 'prefs', 'gfx_rest'); // début de partie
 MODULES.push('fauna_niche'); // bestiaire
 MODULES.push('lgd_data', 'lgd_life', 'lgd_fight', 'lgd_trail', 'lgd_talk', 'lgd_hunt', 'gfx_lgd'); // légendes
 MODULES.push('pack_flate'); // sauvegarde
