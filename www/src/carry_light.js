@@ -3,7 +3,8 @@
 // moyens ; deux voisins qui font route ensemble n'en allument qu'une. Rentré chez soi, au jour, près d'un feu, on la souffle et on la
 // range. Qui se cache (stance.js), qui se glisse (infiltrate.js), le brigand à l'affût restent dans le noir. Dans l'escouade, un compagnon
 // éclaire le chemin du héros la nuit, et souffle sa flamme dès que le chef se baisse ou allume la sienne.
-// La flamme elle-même (usure, pluie, qui la voit) : light.js. Transitoire : s.wt.clt (Map être -> 'torch' | 'lantern' empruntée au logis).
+// La flamme elle-même (usure, pluie, qui la voit) : light.js. s.wt.clt : Map être -> 'torch' | 'lantern' prêtée par le logis, ou 'own'
+// (la sienne) ; ext.lq (1 torche, 2 lanterne) garde le prêt dans la sauvegarde : relu, il se rend quand même (kindle.back).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { transientOf } from './climate.js';
@@ -20,7 +21,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.
 // peine ; share : cases où la flamme du voisin suffit ; most : flammes portées à la fois autour du héros ; wood : bois du bourg pour une torche
 export const CARRY = Object.freeze({ dark: 0.4, day: 0.5, here: 0.25, far: 4, share: 3, most: 9, wood: 0.2, mate: 9, wait: 40 });
 const WELL_OFF = /^(merchant|priest|mayor|smith|scholar|king|consort|prince)$/;
-const lent = (s) => { const T = transientOf(s); return T.clt || (T.clt = new Map()); };
+const LQ = [, 'torch', 'lantern'], lent = (s) => { const T = transientOf(s); return T.clt || (T.clt = new Map()); };
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y));
 
 // i allume ce qu'il a ; sinon ce que son logis lui prête (une torche coûte du bois au bourg). Vrai s'il éclaire.
@@ -29,14 +30,16 @@ export function kindle(s, i) {
   if ((inv.lantern | 0) < 1 && ((inv.torch | 0) < 1 || storm)) {
     if (e.follow || (e.town === undefined && e.cart === undefined)) return false;
     const k = WELL_OFF.test(npcRole(getNpc(s, i, N), e)) || e.cart !== undefined ? 'lantern' : 'torch'; if (k === 'torch' && (storm || !townTake(s, e.town, 'wood', CARRY.wood))) return false;
-    inv[k] = (inv[k] | 0) + 1; lent(s).set(i, k);
-  }
+    inv[k] = (inv[k] | 0) + 1; e.lq = LQ.indexOf(k); lent(s).set(i, k);
+  } else if (!lent(s).has(i)) lent(s).set(i, 'own');
   return !!((inv.lantern | 0) > 0 && !(e.lo !== undefined && e.lo < 60 && !(inv.oil > 0)) ? lightTorch.lantern(s, i) : lightTorch(s, i)).ok;
 }
+// Au chargement (sneak_life.js) : qui tient un prêt du logis.
+kindle.back = (s) => { let c = 0; s.ext.forEach((e, i) => { if (e && e.lq && !lent(s).has(i)) { lent(s).set(i, LQ[e.lq]); c++; } }); return c; };
 // i souffle sa flamme ; ce qu'il tenait du logis y retourne (rien ne pèse sur la sauvegarde).
 export function snuff(s, i) {
   const e = s.ext[i]; if (!e) return false; const was = litOf(s, i); if (was) { if (e.lk) lightTorch.lantern(s, i); else lightTorch(s, i); }
-  const L = lent(s), k = L.get(i); if (!k) return was; L.delete(i);
+  const L = lent(s), k = L.get(i); if (!k) return was; L.delete(i); if (k === 'own') return was; delete e.lq;
   if (e.inv && e.inv[k] > 0 && --e.inv[k] <= 0) delete e.inv[k]; if (k === 'torch') delete e.lt; else delete e.lo;
   return was;
 }

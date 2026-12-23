@@ -96,7 +96,7 @@ function live(s, a, raiseAlarm) {
     if (cheb(n, r.out[0], r.out[1]) <= 1) { a.st = 'pick'; drop(s, i, true); }
     else if (!c) return end();
     else if (c.st === 'seen') { const by = c.by, hero = by === s.playerIdx; s.events.push({ t: 'lurker', idx: i, by, x: n.gridX, y: n.gridY, tick: s.tick }); if (!hero && by >= 0) raiseAlarm(s, r.town, by, i, 'bandit'); run(); } // un passant, un garde, le héros l'a surpris dans l'ombre
-    else if (c.st === 'late') slip();
+    else if (c.st === 'late') { slip(); return a.st; }
   }
   if (a.st === 'pick') { stoop(s, i, 1, 30, 'thief'); // accroupi devant la serrure ; il y passe le temps que demande la serrure (pick_halt.npcPick) : qui le voit peut l'interpeller
     const j = npcPick(s, i, 'door', r.id), q = j.halt || s.tick < j.until ? null : pickLock(s, i, 'door', r.id);
@@ -135,16 +135,16 @@ export function stepBurglary(s, raiseAlarm) {
   const T = tf(s); if (T.a) return live(s, T.a, raiseAlarm);
   const h = Math.floor(s.minute / 60), key = s.day * 24 + h;
   if (h < THIEF.h0 || h >= THIEF.h1 || T.k === key) return null;
-  T.k = key; let out = null;
+  T.k = key; let out = null; const hit = (i, r) => { const q = strikeAt(s, T, i, r, p); if (out !== 'live') out = q; };
   const p = getNpc(s, s.playerIdx, P), chance = THIEF.base * Math.max(0, 1 - ambient(s) * THIEF.dim);
   for (const [camp, gang] of gangs(s)) {
     if (s.day - (T.d[camp] ?? -99) < THIEF.rest || (hash2D(camp, key, s.seed ^ 0x7e1) >>> 0) % 100 >= chance) continue;
     T.d[camp] = s.day;
     const r = targetOf(s, camp, key), i = gang[(hash2D(key, camp, s.seed) >>> 0) % gang.length], e = s.ext[i]; if (!r) continue;
     e.inv = e.inv || {}; if (!(e.inv.lockpick > 0)) e.inv.lockpick = 1; // le voleur de la bande a ses crochets
-    out = strikeAt(s, T, i, r, p);
+    hit(i, r);
   }
-  if (stepBurglary.local) for (const [i, town] of stepBurglary.local(s, key, T.d, chance)) { const r = localTarget(s, i, town, key); if (r) out = strikeAt(s, T, i, r, p); } // un voisin sans scrupule (pilfer_goals.js)
+  if (stepBurglary.local) for (const [i, town] of stepBurglary.local(s, key, T.d, chance)) { const r = localTarget(s, i, town, key); if (r) hit(i, r); } // un voisin sans scrupule (pilfer_goals.js)
   return out;
 }
 stepBurglary.local = null; // (s, heure, dernier coup par bourg, chance) -> [[voleur, bourg]]

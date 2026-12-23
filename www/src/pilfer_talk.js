@@ -6,6 +6,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { personOf } from './npc_names.js';
 import { npcRole } from './npc_look.js';
+import { knowOf, KNOW } from './kin_know.js';
 import { willOf, affOf, favor } from './mind_will.js';
 import { sway } from './soul.js';
 import { wary } from './stealth.js';
@@ -18,6 +19,7 @@ import { heroKnows, chaseThief } from './pilfer_run.js';
 const FL = MATH_CAPS.FLAGS, N = {}, V = {}, NONE = Object.freeze({ only: false, list: [] });
 export const HUSH = 0.5; // part du butin que rapporte le silence du héros
 const name = (s, i) => personOf(s, i).first, what = (L) => (L.item ? itemInfo(L.item).name.toLowerCase() : L.n > 1 ? `${L.n} pièces` : 'une pièce');
+const seen = (s, i) => (knowOf(s, i) >= KNOW.name ? name(s, i) : personOf(s, i).sex ? 'cette femme' : 'cet homme'); // le héros ne nomme que ceux qu'il connaît
 const guard = (s, i) => npcRole(getNpc(s, i, N), s.ext[i]) === 'guard';
 // Les voleurs que le héros peut dénoncer à i : le voleur de i si i est la victime, tous si i est garde.
 function known(s, i) { const K = s.wt && s.wt.pfk, out = []; if (K) for (const t of [...K.keys()]) { const k = heroKnows(s, t); if (k && t !== i && getNpc(s, t, V).bitFlags & FL.ALIVE && (k.of === i || guard(s, i))) out.push([t, k]); } return out.slice(0, 2); }
@@ -25,8 +27,8 @@ function known(s, i) { const K = s.wt && s.wt.pfk, out = []; if (K) for (const t
 export function pilferChoices(s, i, mode = 'root') {
   if (mode !== 'root' || s.playerIdx < 0 || !(s.wt && s.wt.pfk && s.wt.pfk.size)) return NONE; const k = heroKnows(s, i), L = [];
   if (k && k.of === s.playerIdx) L.push({ k: 'pf:mine', label: k.L ? `Rends-moi mes ${what(k.L)}.` : 'Je t\'ai senti fouiller ma bourse.' });
-  else if (k && k.L) L.push({ k: 'pf:back', label: `Je t'ai vu voler ${name(s, k.of)}. Rends-lui.` }, { k: 'pf:hush', label: 'Mon silence a un prix.' });
-  for (const [t, q] of known(s, i)) L.push({ k: 'pf:tell:' + t, label: q.of === i ? `C'est ${name(s, t)} qui t'a volé.` : `J'ai vu ${name(s, t)} voler ${q.of === s.playerIdx ? 'ma bourse' : name(s, q.of)}.` });
+  else if (k && k.L) L.push({ k: 'pf:back', label: `Je t'ai vu voler ${seen(s, k.of)}. Rends-lui.` }, { k: 'pf:hush', label: 'Mon silence a un prix.' });
+  for (const [t, q] of known(s, i)) L.push({ k: 'pf:tell:' + t, label: q.of === i ? `C'est ${seen(s, t)} qui t'a volé.` : `J'ai vu ${seen(s, t)} voler ${q.of === s.playerIdx ? 'ma bourse' : seen(s, q.of)}.` });
   return L.length ? { only: false, list: L } : NONE;
 }
 // Cède-t-il ? Le cran du voleur contre la carrure du héros, sa renommée auprès de lui, un garde tout près.

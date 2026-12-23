@@ -21,8 +21,8 @@ import { PILFER, temptOf, markFor, roomFor, handSeen, lift, stain } from './pilf
 import { aftermath } from './pilfer_run.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, J = {}, V = {}, RASH = /^(hot|bold|dreamy)$/;
-// wait : minutes à guetter le moment ; near : d'où part l'approche ; aware : cases où il remarque qu'on le regarde ; lone : à si peu d'yeux, il se glisse au lieu de marcher ; far : % de prise au loin
-export const STEAL = Object.freeze({ wait: 25, near: 6, aware: 5, lone: 2, far: 10, nightMin: 55, gap: 5, pick: 6 });
+// wait : minutes à guetter le moment ; near : d'où part l'approche ; aware : cases où il remarque qu'on le regarde ; dare : minutes d'attente après quoi il risque un seul regard ; lone : à si peu d'yeux, il se glisse au lieu de marcher ; far : % de prise au loin
+export const STEAL = Object.freeze({ wait: 25, near: 6, aware: 5, dare: 10, lone: 2, far: 10, nightMin: 55, gap: 5, pick: 6 });
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 
 export function stealGoal(s, i, act) {
@@ -46,8 +46,8 @@ function steal(s, i, m, st, now, n, e, near) {
     if (cheb(n, q) > 1 || !m.back) { const b = backOf(s, i, j); m.tx = b[0]; m.ty = b[1]; m.tr = 0; if (now - m.sw > STEAL.wait * 2) return -1; if (n.gridX !== b[0] || n.gridY !== b[1]) { if (cheb(n, q) > 1 || (m.bt = (m.bt | 0) + 1) < 6) return 0; } m.back = 1; } // dans son dos, l'air de rien
   }
   const H = handSeen(s, i, j), k = traitsOf(s, i).temper.k, rash = RASH.test(k) || n.hunger >= 190, me = getNpc(s, i, V); // il ne connaît que les regards qu'il remarque : les proches ; le rusé sent aussi une bourse bien gardée
-  const sees = (w) => cheb(getNpc(s, w, J), me) <= STEAL.aware, eyes = H.seen.some(sees) || (H.seen.hero && sees(s.playerIdx)) || H.seen.mate !== undefined || (H.felt && k === 'sly');
-  if (eyes && !(rash && now - m.sw > 8)) { if (now - m.sw < STEAL.wait) return 0; drop(s, i); s.events.push({ t: 'pilfer_balk', idx: i, by: H.seen[0] ?? -1, of: j, tick: s.tick }); return -1; } // trop d'yeux : il attend, puis renonce
+  const sees = (w) => cheb(getNpc(s, w, J), me) <= STEAL.aware, eyes = H.seen.filter(sees).length + (H.seen.hero && sees(s.playerIdx) ? 1 : 0) + (H.seen.mate !== undefined ? 1 : 0) + (H.felt && k === 'sly' ? 2 : 0);
+  if (eyes > (now - m.sw > STEAL.dare ? 1 : 0) && !(rash && now - m.sw > 8)) { if (now - m.sw < STEAL.wait) return 0; drop(s, i); s.events.push({ t: 'pilfer_balk', idx: i, by: H.seen[0] ?? -1, of: j, tick: s.tick }); return -1; } // trop d'yeux : il attend, puis renonce
   roomFor(s, town, true); s.events.push({ t: 'npc_act', idx: i, kind: 'steal', o: 'steal', sub: st.what, x: q.gridX, y: q.gridY, tick: s.tick });
   const L = H.felt && j === s.playerIdx ? null : lift(s, i, j, st.what, st.key); drop(s, i); if (e.sneak) delete e.sneak; m.tx = undefined;
   if (!L && !H.felt) return -1; aftermath(s, i, j, L, H, town); return L && !H.felt ? 1 : -1;
