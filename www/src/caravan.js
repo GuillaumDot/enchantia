@@ -78,11 +78,11 @@ function trade(s, c, T, U) {
   for (const [k, n0, p] of buy) { const n = Math.floor(Math.min(n0, free, purse / Math.max(0.1, p))); if (n <= 0) continue; t.g[k] -= n; c.g[k] = (c.g[k] | 0) + n; purse -= n * p; paid += n * p; free -= n; }
   t.c += paid - sold; c.c = purse;
   if (c.c > CARAVAN.float) { const spend = (c.c - CARAVAN.float) * 0.5; c.c -= spend; t.c += spend; } // auberge, charron, fourrage : les gains du roulier reviennent aux bourgs
-  return sold + paid;
+  return stepCarts.dealt ? stepCarts.dealt(s, c, T, U, sold, paid) : sold + paid; // octroi et registre des échanges entre bourgs (amity_trade.js)
 }
 
 function depart(s, c, key) { // au bourg (ou au carrefour) : choisir la destination la plus profitable, troquer, repartir
-  const T = stockTown(key), all = towns(key, T ? null : (c.d > 0 ? ROADS[c.r].a : ROADS[c.r].b)), open = all.filter((o) => !roadShut(s, o[0][0])), opts = open.length ? open : all; // les axes barrés, on les contourne tant qu'il reste une autre route
+  const T = stockTown(key), all = towns(key, T ? null : (c.d > 0 ? ROADS[c.r].a : ROADS[c.r].b)), free = all.filter((o) => !roadShut(s, o[0][0])), open = free.filter((o) => !(stepCarts.ban && stepCarts.ban(s, c, o[1]))), opts = open.length ? open : free.length ? free : all; // les axes barrés, on les contourne tant qu'il reste une autre route
   if (!opts.length) { turnBack(s, c); return; } // cul-de-sac : demi-tour en boucle
   if (T && T.id === c.own && c.c < CARTER.wage * 5) { const t = townOf(s, T.id), adv = Math.min(30, Math.max(0, Math.floor(t.c - 40))); t.c -= adv; c.c += adv; } // son bourg réarme la bourse d'un attelage à sec
   let best = opts[(c.id + s.day) % opts.length], bm = 0;
@@ -90,11 +90,11 @@ function depart(s, c, key) { // au bourg (ou au carrefour) : choisir la destinat
     for (const o of opts) { // marge espérée, partagée entre les attelages déjà en route vers ce bourg
       let m = 0, n = 1; for (let k = 0; k < GOODS.length; k++) m += Math.max(0, margin(s, T, o[1], k)) + (c.g[k] > 0 ? goodPrice(s, o[1].id, k) * 0.3 : 0);
       for (const q of cartsOf(s)) if (q !== c && q.st === 0 && q.to === o[1].id) n++;
-      if (m / n > bm) { bm = m / n; best = o; }
+      const w = stepCarts.bias ? stepCarts.bias(s, c, T, o[1]) : 1; if (m * w / n > bm) { bm = m * w / n; best = o; } // pacte, froid ou besoin entre les deux bourgs (amity_trade.js)
     }
   }
   const [r, d] = best[0], how = aimAt(s, c, r, d); if (how === 'busy') { c.w = s.day * 24 + s.minute / 60 + 0.1; return true; } // la voie est prise : on patiente au relais, rien n'est troqué
-  if (T) trade(s, c, T, best[1]);
+  if (T && !(stepCarts.ban && stepCarts.ban(s, c, T))) trade(s, c, T, best[1]); // portes fermées aux siens : il passe sans rien troquer
   if (how === 'jump') place(c); c.st = 0; c.stuck = 0; c.to = best[1].id; // on rejoint la voie de la route choisie par les rues, demi-tour en boucle s'il le faut
 }
 

@@ -86,7 +86,7 @@ export function levyTithe(s, R, held, strike = {}) {
   if (R.k < 0) return { got, from };
   for (const id in held) {
     const t = townOf(s, +id); if (!t || t.want >= 2 || strike[id]) continue;
-    const due = Math.round(CROWN.tax[R.tax] * t.pop / 10), take = Math.max(0, Math.min(due, Math.floor(t.c - CROWN.floor * t.pop)));
+    const due = Math.round(CROWN.tax[R.tax] * t.pop / 10 * (levyTithe.rate ? levyTithe.rate(s, +id) : 1)), take = Math.max(0, Math.min(due, Math.floor(t.c - CROWN.floor * t.pop)));
     if (take > 0) { t.c -= take; R.c += take; got += take; from[id] = take; }
   }
   return { got, from };

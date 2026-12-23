@@ -39,7 +39,8 @@ export const NEWS_SAY = Object.freeze({
   tyrant: [2, () => 'On a pendu un pauvre hère à Brumeval, pour l\'exemple.'], largesse: [1, () => 'Le roi a fait l\'aumône aux pauvres de Brumeval.'],
   tribute: [2, (at) => `Le maire ${ofAt(at)} paie tribut aux brigands pour qu'ils laissent le bourg en paix.`], expel: [1, (at) => `Le maire a chassé un habitant ${at}.`],
   town_grow: [1, (at) => `Le maire fait bâtir ${at}.`], loyal_gift: [1, (at) => `Le maire ${ofAt(at)} envoie de l'or au trésor du roi.`],
-  defy: [2, (at) => `Le maire ${ofAt(at)} tient tête au roi : le bourg ne versera plus la dîme.`] });
+  defy: [2, (at) => `Le maire ${ofAt(at)} tient tête au roi : le bourg ne versera plus la dîme.`],
+  peace: [2, (at) => `Le roi a fait cesser une querelle de bourgs ${at} : la trêve est jurée devant lui.`], charter: [2, (at) => `Le roi a accordé une charte ${at} : ses rouliers ne paient plus l'octroi.`] });
 
 const TAX_SAY = ['Cette année, le roi ne lève aucune dîme.', 'La dîme est légère cette année.', 'La dîme est ordinaire cette année, ni plus ni moins.', 'La dîme est lourde cette année.',
   'La dîme est écrasante cette année : on ne s\'en relèvera pas.'];
@@ -107,5 +108,5 @@ function item(s, id, day) {
 // Ce que le héros a entendu, pour l'onglet Royaume : [{ id, kind, lvl, line, at, day, heard }] du plus récent au plus ancien.
 export function heardBrief(s) {
   const R = s.w && s.w.rk; if (!R) return [];
-  return (R.hd || []).map(([id, d]) => Object.assign(item(s, id, d), { heard: d }));
+  return (R.hd || []).map(([id, d]) => Object.assign(item(s, id, d), { heard: d })).concat(heardBrief.more ? heardBrief.more(s) : []); // pactes, portes fermées, rixes entendus (amity_talk.js)
 }
