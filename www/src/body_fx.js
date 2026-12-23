@@ -10,7 +10,7 @@ import { getNpc, hash2D } from './state.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { speechGesture, beatAt, listenBeat, noticeOf } from './body_lang.js';
 import { feedFocusFx } from './body_focus.js';
-import { startle } from './react_fx.js';
+import { startle } from './react_fx.js'; import { faceToward } from './loco.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, TOUGH = /^(guard|scout|hunter|bandit|warlord|raider|soldier|knight)/;
 
@@ -32,6 +32,7 @@ export function stepTalkBody(app, dt, talking) {
   const u = nm.userData, pu = pm.userData, full = D.full || '', sh = Math.min(full.length, D.shown | 0);
   u.tkT = 0.3; // npc_life : il fait face au héros, même au travail, et le regarde
   B.pg.x = nm.position.x; B.pg.z = nm.position.z; pu.gaze = B.pg; // le héros regarde celui qui lui parle
+  if (!(pu.spd > 0.2) && !pu.lift && !pu.faceLock && !pu.off && !/^(sit|sleep|lie)/.test(pu.act || '')) faceToward(pm, nm.position.x, nm.position.z); // et se tourne vers lui : la caméra passe sur lui quand il écoute (gfx_talk_shots.js)
   if (full !== B.txt) { // nouvelle réplique : un geste d'ouverture selon ce qu'il dit et ce qu'il pense du héros
     B.txt = full; B.sh = 0; B.spk = true;
     const tone = toneFor(s, app.talkIdx, toneOf(opinionOf(s, app.talkIdx))), g = speechGesture(full, tone, hash2D(app.talkIdx, full.length, s.day) >>> 0), R = u.rig;

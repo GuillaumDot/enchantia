@@ -84,7 +84,7 @@ function frameCombat(ctx, cam, s, tx, tz, inCb, dt) {
     }
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = Math.hypot(x1 - x0, z1 - z0) / 2 + 3;
     ox = (cx - tx) * 0.7 + (ax - cx) * 0.25; oz = (cz - tz) * 0.7 + (az - cz) * 0.25; // centre du combat, penché vers l'acteur du tour
-    const half = Math.tan((ctx.camera.fov || 30) * Math.PI / 360) * Math.min(1, ctx.camera.aspect || 1);
+    const half = Math.tan(15 * Math.PI / 180) * Math.min(1, ctx.camera.aspect || 1); // focale de jeu (30°), jamais celle du plan en cours : le cadre ne respire pas à chaque gros plan
     fit = Math.max(0, Math.min(52, r / Math.max(0.1, half)) - (cam.dU || 0)); pmin = 0.86; // recul en plus du zoom choisi (cam.dU, gfx_camera) : la grue se pose d'elle-même ; plongée tactique ~50°
   }
   const w = inCb ? FRAME_W : FRAME_W * 0.7; // le cadre s'élargit et se penche sur le combat comme une grue (élan puis pose), puis revient

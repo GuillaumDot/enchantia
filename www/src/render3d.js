@@ -149,7 +149,7 @@ export function renderFrame(ctx, snap, dt, s = null) {
       const parts = u.parts || prepEntity(mesh);
       stepLocomotion(mesh, tx, tz, dt, ctx.hmap); // vitesse réelle, inertie, rotation lissée, pieds au sol
       const ex = mesh.position.x - fx, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez; // au-delà de la vue (zoom) ou rentré chez soi (npc_life u.hide) : pas dessiné
-      mesh.visible = u.keepVisible === true || (((snap.meta[i * 2 + 1] >>> 24) & 1) === 1 && !u.hide && d2 < cull2);
+      mesh.visible = u.keepVisible === true || (stepLocomotion.stays(u, (snap.meta[i * 2 + 1] >>> 24) & 1) && !u.hide && d2 < cull2); // tué ce tour-ci : le corps attend l'événement de sa mort, une image plus tard
       const post = Math.max((snap.meta[i * 2 + 1] >> 8) & 3, u.mood === 'stalk' && !u.beast ? 1 : 0), near = mesh.visible && d2 < BUBBLE2; // posture : couché -> prone, accroupi -> crouch (clips du prompt) ; le brigand qui guette marche accroupi (brigand_ambush)
       if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die' && !(u.rig && u.rig.flow)) playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; } // humain riggé : anim_flow lit u.post (marche accroupie, reptation)
       u.lodNear = mesh.visible && d2 < 225; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 frame/2, > 22 m statique (translation seule) ; caché (chez soi, hors vue) : ni IK ni raycast
@@ -180,7 +180,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   updateCamera.frame(ctx, s, p); if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
   updateLighting(ctx, s, p.zone || 1, dt);
   if ((p.zone | 0) !== ctx.lastZone) { ctx.lastZone = p.zone | 0; preloadZone(ctx.lastZone || 1); } // décors .glb de la nouvelle région
-  const g = ctx.terrain.material.userData.uGrid.value; g.w += ((s.combat ? 1 : 0) - g.w) * Math.min(1, dt * 4); g.x = p.gridX * 2; g.y = p.gridY * 2; GLOBAL_UNIFORMS.uFocus.value.copy(ctx.focus); // grille orange en combat
+  const g = ctx.terrain.material.userData.uGrid.value; g.w += ((s.combat ? (ctx.cine && ctx.cine.on ? 0.08 : 1) : 0) - g.w) * Math.min(1, dt * 6 / ((ctx.cine && ctx.cine.app.tk) || 1)); g.x = p.gridX * 2; g.y = p.gridY * 2; GLOBAL_UNIFORMS.uFocus.value.copy(ctx.focus); // grille orange en combat, effacée le temps d'un plan, au rythme de la caméra même au ralenti
   trackTransitions(ctx, p.zone || 1, (getCell(s.grid, p.gridX, p.gridY) >> 23) & 1);
   updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor); stepFire(ctx); // feux vivants : flammes, braises, fumée
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);

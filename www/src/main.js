@@ -82,8 +82,8 @@ function frame(t) {
   if (!app.running) return;
   requestAnimationFrame(frame);
   let dt = Math.min(0.05, (t - app.last) / 1000 || 0); app.last = t;
-  if (app.fast) { if (!app.state.combat) app.fast = false; else if (!myTurn(app)) dt = Math.min(0.05, dt * 2.5); } // « Accélérer » : le tour des autres passe plus vite, jusqu'à la fin du combat
-  if (app.slow > 0) { app.slow -= dt; dt *= 0.3; } // ralenti du coup décisif (hit_mark.js)
+  app.tk = 1; if (app.fast) { if (!app.state.combat) app.fast = false; else if (!myTurn(app)) dt = Math.min(0.05, dt * 2.5); } // « Accélérer » : le tour des autres passe plus vite, jusqu'à la fin du combat
+  if (app.slow > 0) { app.slow -= dt; dt *= app.tk = 0.3; } // ralenti du coup décisif (hit_mark.js)
   if (app.gpuPaused) return;
   stepWake(app, dt); // paupières (wake_view.js)
   if (app.hitstop > 0) { app.hitstop -= dt; return; } // TactileJuice hitstop 40 ms

@@ -58,7 +58,7 @@ export function drawPasses(ctx) { // ctx.xrayBits : calques X-Ray présents cett
   const r = ctx.renderer, sc = ctx.scene, cam = ctx.camera, kids = sc.children;
   if (ctx.kidCount !== kids.length) { ctx.kidCount = kids.length; for (let i = 0; i < kids.length; i++) if (kids[i].isLight) kids[i].layers.mask = -1; } // nouvelle lumière : tous calques
   r.info.reset(); r.clear(); const out = ctx.below ? indoorsOnly(kids, ctx.below) : null; // à la cave : seulement ce qui s'y trouve
-  cam.layers.mask = 1; r.render(sc, cam);
+  cam.layers.mask = ctx.cine && ctx.cine.bare ? 1 : 33; r.render(sc, cam); // calque 5 (32) : repères de jeu posés au sol (anneaux, trait de visée), effacés pendant un plan de cinéma (gfx_scene.js)
   const bits = ctx.xrayCount ? ctx.xrayBits | 0 : 0;
   if (!bits) { back(out); return; }
   sc.matrixWorldAutoUpdate = false; // déjà à jour : la passe de scène vient de les calculer

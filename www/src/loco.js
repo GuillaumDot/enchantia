@@ -105,3 +105,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, sp / (u.rig ? WALK_V.rig * strideK(sp) : WALK_V.proc)));
   return sp;
 }
+
+// Le corps reste-t-il montré ? Un coup mortel se résout après la lecture des événements : une image se dessine avant l'annonce de la mort (fx_router pose
+// alors keepVisible). Sans ce délai de trois images, il s'éteignait un instant et le plan du coup décisif n'avait plus de sujet. Mort dès l'arrivée : jamais.
+stepLocomotion.stays = (u, alive) => { u.staysN = alive ? 3 : Math.max(0, (u.staysN | 0) - 1); return u.staysN > 0; };

@@ -36,7 +36,7 @@ const lerpAng = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * 
 function setup(app) {
   if (app.ia) return app.ia;
   const ctx = app.ctx, s = app.state;
-  const mk = (r0, r1, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf0c060, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending })); m.renderOrder = 6; m.visible = false; ctx.scene.add(m); return m; };
+  const mk = (r0, r1, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf0c060, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending })); m.renderOrder = 6; m.visible = false; m.layers.set(5); ctx.scene.add(m); return m; };
   const I = app.ia = { props: new Map(), ring: mk(0.62, 0.78, 0.8), halo: mk(0.2, 0.62, 0.18), t: 0, sync: 0, face: [], key: '', tag: null, it: null };
   ctx.structSkip = (sidx) => { const st = app.state.structures[sidx - 1]; return !!(st && (PROP[st.kind] || BUILT[st.kind]) && !st.broken); }; // plus de cubes : vrais props
   if (seedStarterLoot(s)) ctx.needsResync = true;

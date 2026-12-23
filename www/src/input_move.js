@@ -119,7 +119,7 @@ function readVector(J) { // tactile > manette > clavier
 // Appelé à chaque frame par main. Pilote le joueur hors combat ; en combat le joystick s'efface (tour par tour au tap).
 export function stepMoveInput(app, dt) {
   const J = initMoveInput(app), s = app.state; if (!s) return;
-  const v = readVector(J), p = getNpc(s, s.playerIdx, N);
+  const v = readVector(J), p = getNpc(s, s.playerIdx, N); if (v.m > 0 || J.touch >= 0 || J.padAct) app.touchT = performance.now(); // pouce tenu, manette : il joue (s.idleIn ne court qu'une fois tout lâché)
   if (J.padAct) { J.padAct = false; doAct(app); }
   if (J.zone) J.zone.classList.toggle('off', !!s.combat);
   if ((J.scan -= dt) <= 0) { // perception 4 Hz : œil + bouton contextuel
