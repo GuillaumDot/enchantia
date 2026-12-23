@@ -53,7 +53,7 @@ try {
   };
   if (create) { const r = [];
     for (let k = 1; k <= 6; k++) {
-      await P.evaluate((k) => document.querySelector(`[aria-label="Peau ${k}"]`).click(), k);
+      await P.evaluate((k) => document.querySelector(`[aria-label="Peau ${k}"], [aria-label="Teint ${k}"]`).click(), k);
       await P.waitForFunction(() => { const x = window.__app.ctx, m = x.entityMeshes.get(window.__app.state.playerIdx + 1); return m && m.getObjectByName('Rig0'); }, null, { timeout: 60000 }); await sleep(1500); r.push(...await measure());
     }
     say('création', r);
