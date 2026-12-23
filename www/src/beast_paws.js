@@ -39,7 +39,7 @@ function paws(R, dt, mesh) {
   for (let i = 0; i < 4; i++) { B.home[i][0] = M[i].home[0] * sc; B.home[i][1] = M[i].home[1] * sc; }
   pawsStep(G, B, dt, ground);
   // le tronc : hauteur que permettent les pattes de devant, puis de derrière ; il descend et bascule d'autant (jamais de cassure)
-  const sp = P.spine, mid = Math.max(G.trav / 2 * (1 - PAWS.glide), G.trav / 2 - PAWS.gMax * H), lx = S.vx * PAWS.lead, lz = S.vz * PAWS.lead, wo = PAWS.w; // lx, lz : un temps d'avance, le retard du ressort est rattrapé sp.updateWorldMatrix(true, false);
+  const sp = P.spine, mid = Math.max(G.trav / 2 * (1 - PAWS.glide), G.trav / 2 - PAWS.gMax * H), lx = S.vx * PAWS.lead, lz = S.vz * PAWS.lead, wo = PAWS.w; sp.updateWorldMatrix(true, false); // lx, lz : un temps d'avance, le retard du ressort est rattrapé
   for (let g = 0; g < 2; g++) {
     let need = 0; for (let i = g * 2; i < g * 2 + 2; i++) { const L = M[i].L, RR = (L.l1 + L.l2) * PAWS.reach * sc; V.copy(M[i].h).applyMatrix4(sp.matrixWorld); V.x += lx; V.z += lz; const c = clamp((G.p[i].x - V.x) * Math.sin(yaw) + (G.p[i].z - V.z) * Math.cos(yaw), -PAWS.gMax * H / PAWS.glide, PAWS.gMax * H / PAWS.glide) * PAWS.glide; need = Math.max(need, reachDrop(G.p[i], V.x + Math.sin(yaw) * c, V.y, V.z + Math.cos(yaw) * c, RR, mid) * W[i]); }
     const RR = (M[g * 2].L.l1 + M[g * 2].L.l2) * PAWS.reach * sc, base = (RR - Math.sqrt(RR * RR - Math.min(mid, RR * 0.8) ** 2)) * PAWS.low * (W[g * 2] + W[g * 2 + 1]) / 2, T = clamp(Math.max(need, base), 0, 0.4 * H), n = Math.max(1, Math.ceil(dt / 0.012)), k = dt / n; for (let q = 0; q < n; q++) { S.dv[g] += (wo * wo * (T - S.dr[g]) - 2 * wo * S.dv[g]) * k; S.dr[g] += S.dv[g] * k; }

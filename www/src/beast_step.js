@@ -13,7 +13,7 @@ export const PAWS = Object.freeze({
   trav: 0.8, limp: 0.16, // chemin d'un appui au plus (× hanche) : au-delà, la bête quitte le sol entre deux appuis ; appui écourté de la patte blessée
   lift: [0.07, 0.1, 0.15], fore: 0.5, go: 0.12, // hauteur du pas (× hanche) au pas, au trot, au galop ; part de l'appui devant la hanche ; m/s : elle marche
   err: 0.13, yaw: 0.5, rest: 0.12, T: 0.33, far: 1.7, lag: 0.3, air: 0.62, // à l'arrêt : écart toléré (× hanche), pivot (rad/s) ; pause entre deux pas, durée d'un pas (s, × √hanche) ; reposées d'un coup ; retard toléré en marche ; vol le plus long (s)
-  reach: 0.992, soft: 0.02, low: 0.5, w: 40, lead: 0.05, side: 0.45, knee: 1.9, glide: 0.35, gMax: 0.13 // patte jamais tout à fait tendue ; tronc tenu bas (part de ce que demande la foulée) pour que les pattes restent un peu pliées ; écart de côté, pli au plus (rad) ; l'épaule et la hanche glissent avec la patte (part, × hanche au plus)
+  reach: 0.992, soft: 0.02, low: 0.7, w: 40, lead: 0.015, side: 0.45, knee: 1.9, glide: 0.35, gMax: 0.13 // patte jamais tout à fait tendue ; tronc tenu bas (part de ce que demande la foulée) pour que les pattes restent un peu pliées ; écart de côté, pli au plus (rad) ; l'épaule et la hanche glissent avec la patte (part, × hanche au plus)
 });
 const G9 = 9.81, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), s01 = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, frac = (x) => x - Math.floor(x);
 
