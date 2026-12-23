@@ -2,19 +2,21 @@
 // (pièces connexes en disque mince de part et d'autre de la caisse, avec leurs rayons, leur moyeu et leur bandage), on les détache
 // sur un essieu qui tourne de la distance parcourue divisée par le rayon. Attelée, elle ne glisse plus de case en case : le bout du
 // timon reste à la croupe du cheval et l'essieu suit (cinématique de remorque), elle coupe donc les virages comme une vraie, épouse
-// la pente entre elle et sa bête et cahote sur ses roues. Le cheval, lui, tire : u.pull lu par beast_gait.js. Une épave garde le
-// modèle à la roue brisée, penché sur le bas-côté ; une charrette traînée sur sa roue cassée aussi, de guingois ; une roue de fortune
-// la fait boiter ; renversée, elle est couchée sur le flanc, dételée. Les géométries découpées sont partagées par toutes les charrettes.
+// la pente entre elle et sa bête et cahote sur ses roues. Le cheval, lui, tire : u.pull lu par beast_gait.js. L'essieu rompu, ou en
+// épave, elle prend le modèle à terre, une roue tombée à côté ; ce que la route lui a fait d'autre (roue cassée, roue de fortune, planches
+// perdues, rapiéçages) : gfx_cartwear.js. Renversée, elle est couchée sur le flanc, dételée. Géométries découpées partagées par toutes.
 import * as THREE from '../vendor/three.module.min.js';
 import { getAssetSync } from './asset_manifest.js';
 import { groundSmooth } from './loco.js';
 import { horsePt, TACK } from './gfx_harness.js';
 import { lead } from './cart_drive.js';
 import { sway } from './cart_sway.js';
+import { dressCart, workOf, LOOK } from './gfx_cartwear.js';
 
 const SPLIT = new Map(), _i = new THREE.Matrix4(), _t = new THREE.Matrix4(), _v = new THREE.Vector3();
 const SHAFT = { wide: 1.14, free: 0.3, swing: 2.6 }; // brancards écartés autour de la bête ; écart toléré entre le pas du cheval et l'attelage (rad) ; la caisse le rattrape (rad/s)
-export const cartKey = (c) => (c.st === 2 || c.wh === 2 ? 'prop_cart_02' : 'prop_cart'); // épave ou roue cassée : la charrette à la roue tombée
+const down = (c) => (c.st === 2 ? !c.ok : c.bk > 0); // l'essieu à terre
+export const cartKey = (c) => (down(c) ? 'prop_cart_02' : 'prop_cart'); // épave ou essieu rompu : la charrette à la roue tombée
 
 function comps(geo, M) { // pièces connexes d'une primitive, boîtes dans le repère de la charrette (positions quantifiées : getX dénormalise)
   const p = geo.attributes.position, n = p.count, par = new Int32Array(n), f = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
@@ -55,6 +57,7 @@ function rig(o) { // repère les roues et les brancards, les monte sur un essieu
     for (const c of P.list) { zmax = Math.max(zmax, c.max[2]); if (c.s[1] > 0.4 && c.s[0] < c.s[1] * 0.35 && Math.abs(c.s[1] - c.s[2]) < c.s[1] * 0.12 && Math.abs(c.c[0]) > 0.25 && (!best || c.s[1] > best.s[1])) best = c; }
   });
   if (!best) return C;
+  C.flat = prims.some((q) => q.P.list.some((c) => c.s[0] > 0.8 && c.s[2] > 0.8 && c.s[1] < 0.4 && c.max[1] < 0.4)); // une roue déjà couchée à côté : le modèle penche de lui-même, tout est posé au sol
   C.r = best.s[1] / 2; C.D = Math.max(1.6, zmax); C.tx = Math.abs(best.c[0]); C.az = best.c[2]; C.yc = best.min[1]; C.ty = C.yc; C.tz = C.D;
   const piv = new THREE.Object3D(); piv.name = 'CartAxle'; piv.position.set(0, best.c[1], best.c[2]); piv.updateMatrix(); o.add(piv); C.axle = piv;
   const bar = (c) => c.s[2] > 0.9 && c.s[0] < 0.22 && c.s[1] > 0.2 && c.max[2] > zmax - 0.08 && Math.abs(c.c[0]) > 0.12, B = prims.flatMap((q) => q.P.list.filter(bar)); // les deux brancards : longs, minces, jusqu'au bout
@@ -64,15 +67,16 @@ function rig(o) { // repère les roues et les brancards, les monte sur un essieu
     hinge = new THREE.Object3D(); hinge.name = 'CartShafts'; hinge.position.set(0, hy, hz); o.add(hinge); mid = new THREE.Object3D(); hinge.add(mid);
     C.shaft = { hinge, mid, a0: Math.atan2(dy, dz), L: Math.hypot(dy, dz), y: hy, z: hz, x: (Math.abs(B[0].c[0]) + Math.abs(B[1].c[0])) / 2, th: NaN, k: 1 }; C.ty = Math.min(B[0].min[1], B[1].min[1]);
   }
-  for (const { m, rel, P } of prims) {
-    const tag = P.list.map((c) => (hinge && bar(c) ? 2 : Math.abs(c.c[1] - best.c[1]) < 0.08 && Math.abs(c.c[2] - best.c[2]) < 0.08 && Math.abs(c.c[0]) > 0.3 && c.s[1] <= best.s[1] + 0.12 && c.s[0] < 0.4 ? 1 : 0));
+  for (const q of prims) {
+    const { m, rel, P } = q; q.geo = q.body = m.geometry;
+    const tag = P.list.map((c) => (hinge && bar(c) ? 2 : Math.abs(c.c[1] - best.c[1]) < 0.08 && Math.abs(c.c[2] - best.c[2]) < 0.08 && Math.abs(c.c[0]) > 0.3 && c.s[1] <= best.s[1] + 0.12 && c.s[0] < 0.4 ? 1 : 0)); q.tag = tag;
     if (!tag.some(Boolean)) continue;
     let S = SPLIT.get(m.geometry.uuid); if (!S) { S = split(m.geometry, P.vid, tag); SPLIT.set(m.geometry.uuid, S); SPLIT.set(S.body.uuid, S); }
-    if (tag.includes(1)) { const w = part(m, S.wheel, 'CartWheel'); w.matrix.copy(piv.matrix).invert().multiply(rel); piv.add(w); }
+    if (tag.includes(1)) { const w = part(m, S.wheel, 'CartWheel'); w.matrix.copy(piv.matrix).invert().multiply(rel); piv.add(w); q.W = w; }
     if (tag.includes(2)) { const w = part(m, S.shaft, 'CartShaft'), sh = C.shaft; w.matrix.makeRotationX(-sh.a0).multiply(_t.makeTranslation(0, -sh.y, -sh.z)).multiply(rel); mid.add(w); } // couché à l'horizontale autour de la charnière
-    m.geometry = S.body;
+    m.geometry = q.body = S.body;
   }
-  return C;
+  C.prims = prims; return C;
 }
 
 // Les brancards de la charrette o : attelée, ils montent de la caisse au flanc de la bête (ty, tz : la sangle, dans le repère de la
@@ -97,8 +101,8 @@ export function swapCart(o, c, dt) {
 
 // Une image pour la charrette c (caravan.js) : gy = hauteur du sol de sa case. Pose position, cap, pente, cahots, roues.
 export function stepCart(ctx, o, c, dt, gy, s = null) {
-  const U = o.userData, C = U.cart || rig(o), wreck = c.st === 2, tip = !wreck && c.tip > 0, p = o.position, k = Math.min(1, dt * 2.2);
-  const hm = c.h >= 0 ? ctx.entityMeshes.get(c.h + 1) : null, tied = !!(!wreck && !tip && hm && hm.visible && Math.hypot(hm.position.x - p.x, hm.position.z - p.z) < C.D + 2.6);
+  const U = o.userData, C = U.cart || rig(o), wreck = c.st === 2 && !c.ok, bk = !wreck && down(c), tip = !wreck && c.tip > 0, p = o.position, k = Math.min(1, dt * 2.2);
+  const hm = c.h >= 0 ? ctx.entityMeshes.get(c.h + 1) : null, tied = !!(c.st < 2 && !tip && hm && hm.visible && Math.hypot(hm.position.x - p.x, hm.position.z - p.z) < C.D + 2.6);
   let dr = null; if (o.rotation.order !== 'YXZ') o.rotation.order = 'YXZ';
   if (!Number.isFinite(U.yaw)) U.yaw = 0;
   if (hm) { hm.userData.pull = tied ? 3 : 0; hm.userData.pullK = 1 + Math.min(1, (c.tw | 0) / 100) * 0.9; } // elle tire : redit à chaque image, oublié en trois (beast_gait.js) ; à bout de souffle, l'encolure tombe
@@ -118,15 +122,16 @@ export function stepCart(ctx, o, c, dt, gy, s = null) {
   const fwd = (p.x - C.x) * Math.sin(U.yaw) + (p.z - C.z) * Math.cos(U.yaw), v = dt > 0 ? Math.min(1, Math.abs(fwd) / dt) : 0; C.x = p.x; C.z = p.z;
   if (Math.abs(fwd) < 3) { C.ang += fwd / C.r; C.dist += Math.abs(fwd); } // au-delà : apparition, pas un trajet
   const W = C.sw || (C.sw = { r: 0, rv: 0, p: 0, pv: 0, y: 0, yv: 0, yaw: U.yaw, v: 0, l: 0, next: 0, n: 0 }); if (dt > 0) sway(W, c.id, Math.abs(fwd) < 3 ? fwd / dt : 0, U.yaw, dr ? dr.sim.kg : 300, dr ? dr.sim.rough : 0.9, dt); // les ressorts de la caisse (cart_sway.js)
-  if (C.axle && !wreck) C.axle.rotation.x = C.ang; // la roue tourne de ce qu'elle a roulé
+  if (C.axle && !wreck && !bk) C.axle.rotation.x = C.ang; // la roue tourne de ce qu'elle a roulé
+  const up = wreck || bk ? false : dressCart(o, C, c, workOf(s, c)), ws = c.ws || 1, lame = c.wh === 2 && !up && !bk; // l'état des roues et de la caisse ; calée sur un billot le temps de l'ouvrage
   const sy = Math.sin(U.yaw), cy = Math.cos(U.yaw), ax = p.x + sy * C.az, az = p.z + cy * C.az, gr = (x, z) => (ctx.hmap ? groundSmooth(ctx.hmap, x, z) : gy); // chaque roue sur son propre sol, pas la caisse sur celui de sa case
   const gP = gr(ax + cy * C.tx, az - sy * C.tx), gM = gr(ax - cy * C.tx, az + sy * C.tx), g = (gP + gM) / 2, roll = tip ? 0 : Math.max(-0.35, Math.min(0.35, Math.atan2(gP - gM, 2 * C.tx))); // en travers d'une pente : la caisse penche, aucune roue dans le sol
   const tA = C.ty - C.yc, tB = Math.max(0.5, C.tz - C.az), tR = Math.hypot(tA, tB), gF = gr(ax + sy * tB, az + cy * tB); // dételée : roues ET bout des brancards sur le sol (A cos a - B sin a = gF - g)
   const slope = tied || tip ? 0 : Math.max(-0.35, Math.min(0.35, Math.acos(Math.max(-1, Math.min(1, (gF - g) / tR))) - Math.atan2(tB, tA)));
   const pitch = tied ? Math.max(-0.22, Math.min(0.22, Math.atan2(p.y - hm.position.y, C.D))) : slope; // attelée : les brancards montent ou descendent vers la bête
-  p.y += (g - (tip ? 0 : C.yc * Math.cos(pitch) - C.az * Math.sin(pitch)) - (wreck ? Math.min(0.5, (c.rot | 0) * 0.06) : c.bog > 0 ? 0.24 : tip ? -0.6 : c.wh === 2 ? 0.12 : 0) + W.y - p.y) * Math.min(1, dt * (tied ? 9 : 2.2));
-  const lean = wreck ? 0.34 : tip ? 1.38 : c.bog > 0 ? 0.06 : c.wh === 2 ? 0.2 + Math.sin(C.dist * 3.7) * 0.03 * v : (c.wh === 1 ? Math.sin(C.dist * 2.1) * 0.035 * v : 0) + W.r; // enlisée : enfoncée de guingois ; roue cassée : sur le moyeu ; roue de fortune : elle boite
-  o.rotation.set(wreck ? 0.1 + slope : tip ? 0 : pitch + W.p + (c.bog > 0 ? 0.05 : 0), U.yaw, lean + roll);
+  p.y += (g - (tip ? 0 : C.yc * Math.cos(pitch) - C.az * Math.sin(pitch)) - (wreck ? Math.min(0.5, (c.rot | 0) * 0.06) : c.bog > 0 ? 0.24 : tip ? -0.6 : lame ? LOOK.drop : 0) + W.y - p.y) * Math.min(1, dt * (tied ? 9 : 2.2));
+  const lean = wreck ? (C.flat ? 0 : 0.34) : tip ? 1.38 : c.bog > 0 ? 0.06 : up || bk ? 0 : lame ? -ws * (LOOK.lean + Math.sin(C.dist * 3.7) * 0.03 * v) : (c.wh === 1 ? -ws * (0.02 + Math.sin(C.ang) * 0.035 * v) : 0) + W.r; // enlisée : enfoncée de guingois ; roue cassée : sur ce qui en reste, de ce côté ; roue de fortune : elle boite
+  o.rotation.set(wreck ? (C.flat ? 0 : 0.1) + slope : tip ? 0 : pitch + W.p + (c.bog > 0 ? 0.05 : 0), U.yaw, lean + roll);
   if (C.shaft) { // les brancards montent jusqu'à la sangle du cheval, dans le repère de la caisse (gfx_harness.TACK)
     let ty = 0, tz = 0;
     if (tied) { horsePt(hm, 0, TACK.girth[1], TACK.girth[2], _v); const mv = hm.userData.mv, a = o.rotation.x, wy = _v.y - p.y, wz = (_v.x + (mv ? mv.vx * dt : 0) - p.x) * Math.sin(U.yaw) + (_v.z + (mv ? mv.vz * dt : 0) - p.z) * Math.cos(U.yaw); ty = wy * Math.cos(a) + wz * Math.sin(a); tz = wz * Math.cos(a) - wy * Math.sin(a); }

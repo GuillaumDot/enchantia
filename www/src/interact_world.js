@@ -9,7 +9,7 @@ import { cartAt, cartsOf, stepCarts } from './caravan.js';
 import { blazeNear, douse } from './fire.js';
 import { lotNear, repairLot, buyDeed, ENTROPY } from './entropy.js';
 import { coinText } from './money.js';
-import { cartLook, cartUse } from './cart_jobs.js';
+import { cartLook, cartUse } from './cart_jobs.js'; import { careMenu } from './cart_hands.js';
 import { pullText } from './cart_load.js';
 import { signNear, readSign } from './lgd_trail.js';
 import { PRIO } from './act_rank.js';
@@ -24,8 +24,8 @@ export function findWorldAction(s, p) {
   if (b) return { kind: 'world', sub: 'douse', label: 'Jeter un seau', x: b.x, y: b.y, urgent: true, key: b.key };
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const c = cartAt(s, p.gridX + dx, p.gridY + dy); if (!c) continue;
-    if (c.st === 2) return { kind: 'world', sub: 'wreck', label: 'Épave …', x: c.cx, y: c.cy, id: c.id, text: `Une charrette abandonnée${c.off ? ' sur le bas-côté' : ' en travers de la route'}. Le bois ${c.rot > 4 ? 'est pourri aux trois quarts' : c.rot > 1 ? 'commence à pourrir' : 'est encore sain'}.`,
-      menu: [...(c.off ? [] : [{ k: 'push', label: 'Pousser sur le bas-côté' }]), { k: 'salvage', label: 'Démonter (planches)' }, { k: 'leave', label: 'Laisser' }] };
+    if (c.st === 2) return { kind: 'world', sub: 'wreck', label: 'Épave …', x: c.cx, y: c.cy, id: c.id, text: `Une charrette abandonnée${c.off ? ' sur le bas-côté' : ' en travers de la route'}. ${c.ok ? 'Remise en état : il ne lui manque qu\'un cheval.' : `Le bois ${c.rot > 4 ? 'est pourri aux trois quarts' : c.rot > 1 ? 'commence à pourrir' : 'est encore sain'}.`}`,
+      menu: [...careMenu(s, c), ...(c.off ? [] : [{ k: 'push', label: 'Pousser sur le bas-côté' }]), { k: 'salvage', label: 'Démonter (planches)' }, { k: 'leave', label: 'Laisser' }] };
     return { kind: 'world', sub: 'cart', label: 'Attelage', x: c.cx, y: c.cy, id: c.id, ...cartLook(s, c) }; // sans meneur, endormi ou enlisé : jauger, pousser, fouiller (cart_jobs.js)
   }
   const L = lotNear(s, p.gridX, p.gridY, 1.5);
@@ -54,7 +54,7 @@ export function useWorld(s, idx, it, opt) {
   if (it.sub === 'tracks') return { ok: true, text: trackText(readTracks(s, p.gridX, p.gridY, 4)) };
   if (it.sub === 'cart' || it.sub === 'wreck') {
     const c = cartsOf(s).find((q) => q.id === it.id); if (!c) return { ok: false, text: 'Il n\'y a plus rien.' };
-    const cu = it.sub === 'cart' && opt ? cartUse(s, idx, c, opt) : null; if (cu) return cu;
+    const cu = opt && (it.sub === 'cart' || /^(do:|hitch)/.test(opt)) ? cartUse(s, idx, c, opt) : null; if (cu) return cu;
     if (it.sub === 'cart') return { ok: true, text: `${cargo(c) ? 'Sous la bâche : ' + cargo(c) : 'La charrette roule à vide'}${c.to !== undefined && NAME[c.to] ? `. Elle ${c.st === 1 ? 'repartira pour' : 'roule vers'} ${NAME[c.to]}` : ''}. ${c.h >= 0 ? pullText.here(s, c) : 'Les brancards sont vides.'}` };
     if (opt === 'leave') return { ok: true, text: '' };
     if (opt === 'push') { const ok = stepCarts.shove(s, c, { x: p.gridX, y: p.gridY }); if (ok) setNpc(s, idx, { fatigue: Math.min(255, p.fatigue + 12), esteem: Math.min(255, p.esteem + 2) }); if (ok && c.rot >= 99) stepCarts.rot(s); return { ok, text: !ok ? 'Pas la place de la pousser.' : c.rot >= 99 ? 'Tu t\'arc-boutes : l\'épave bascule par-dessus le parapet et sombre. Le pont est libre.' : 'Tu t\'arc-boutes : l\'épave bascule sur le bas-côté. La route est libre.' }; }

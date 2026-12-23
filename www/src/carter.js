@@ -129,10 +129,10 @@ export function dig(s, c, mud, fit) {
   return c.bog > 0 ? false : freeCart(s, c, help.length ? 'cart' : 'self');
 }
 
-function recruit(s, c) { // le bourg c.own engage : un roulier sans attelage d'abord, sinon le bras des champs le plus solide
+function recruit(s, town) { // le bourg engage : un roulier sans attelage d'abord, sinon le bras des champs le plus solide
   let best = -1, bs = -1;
   for (let i = 0; i < s.npcCount; i++) {
-    const e = s.ext[i]; if (!e || e.town !== c.own || e.cart !== undefined || e.follow || e.site !== undefined) continue;
+    const e = s.ext[i]; if (!e || e.town !== town || e.cart !== undefined || e.follow || e.site !== undefined) continue;
     const n = getNpc(s, i, K), f = n.bitFlags, st = n.ageLife & 7;
     if (!(f & FL.ALIVE) || !(f & FL.CIVIL) || f & (FL.PLAYER | FL.BEAST | FL.HOSTILE | FL.PRISON | FL.PREGNANT | FL.EMPLOYEE) || st < 3 || st > 4) continue;
     const sc = e.job === 'carter' ? 1000 : e.job || e.mp || e.cls !== 5 ? -1 : 100 + n.bodyFitness - (n.hunger >> 2);
@@ -143,35 +143,42 @@ function recruit(s, c) { // le bourg c.own engage : un roulier sans attelage d'a
 // Le bourg qui arme la charrette c lui trouve un meneur. Sur place : il monte aussitôt ; sinon il part la rejoindre à pied.
 export function relieve(s, c) {
   if (!BY_ID[c.own]) { const T = nearTown(c.cx, c.cy); c.own = T ? T.id : -1; }
-  const T = BY_ID[c.own], t = T && townOf(s, T.id), i = t ? recruit(s, c) : -1; if (i < 0) return -1;
+  const T = BY_ID[c.own], t = T && townOf(s, T.id), i = t ? recruit(s, T.id) : -1; if (i < 0) return -1;
   const bonus = Math.min(CARTER.hire, Math.max(0, Math.floor(t.c))); t.c -= bonus; setNpc(s, i, { copper: getNpc(s, i, K).copper + bonus });
   s.events.push({ t: 'carter_hired', idx: i, id: c.id, town: c.own, tick: s.tick });
   const e0 = (NODE[T.key] || [])[0], here = [ROADS[c.r].a, ROADS[c.r].b].includes(T.key) && (c.k === 0 || c.k === roadLen(c.r) - 1) && Math.hypot(c.cx - T.x, c.cy - T.y) <= T.r + 12;
   if (here || !e0) return take(s, c, i);
-  const r = e0[0], d = -e0[1]; afoot(s, i, r, d, d > 0 ? roadLen(r) - 1 : 0, c.id); c.rel = i; // au bout d'une route qui touche le bourg : le premier pas choisira le chemin
-  return i;
+  c.rel = i; return leave(s, i, e0, c.id);
 }
+function leave(s, i, e0, goal) { const r = e0[0], d = -e0[1]; afoot(s, i, r, d, d > 0 ? roadLen(r) - 1 : 0, goal); return i; } // au bout d'une route qui touche le bourg : le premier pas choisira le chemin
+// Un homme du bourg T part à pied vers la charrette c pour la réparer (cart_rescue.js) ; more : ce qu'il va y faire. Son index, ou -1.
+relieve.take = take;
+relieve.send = (s, T, c, more) => { const i = recruit(s, T.id), e0 = (NODE[T.key] || [])[0]; if (i < 0 || !e0) return -1; Object.assign(s.ext[i], more); return leave(s, i, e0, c.id); };
 
-// Une minute des marcheurs (relèves en route, rouliers qui rentrent). Retourne leur nombre.
+// Une minute des marcheurs (relèves et charrons en route, rouliers qui rentrent). stepWalkers.wants, .fix, .home : cart_rescue.js (e.fx :
+// il va réparer). Retourne leur nombre.
 export function stepWalkers(s) {
   const L = s.w && s.w.walk; if (!L || !L.length) return 0;
   for (let j = L.length - 1; j >= 0; j--) {
     const i = L[j], e = s.ext[i], n = getNpc(s, i, N), f = n.bitFlags;
-    if (!e || !e.walk || !(f & FL.ALIVE) || e.follow) { if (e) { delete e.walk; delete e.goal; if (e.cart === 0) delete e.cart; } L.splice(j, 1); continue; }
+    if (!e || !e.walk || !(f & FL.ALIVE) || e.follow) { if (e) { for (const q of ['walk', 'goal', 'fx', 'fm', 'nag']) delete e[q]; if (e.cart === 0) delete e.cart; } L.splice(j, 1); continue; }
     if (f & (FL.ASLEEP | FL.COMBAT | FL.FLEE | FL.PRISON) || (s.react && s.react[i] && s.react[i].act === 'hail')) continue; // hélé par un brigand : il s'arrête
-    let c = e.goal ? cartOf(s, e.goal) : null; if (c && !(c.st < 2 && c.drv < 0)) c = null;
-    if (!c) e.goal = 0; // la charrette a trouvé preneur, ou n'est plus qu'une épave : il rentre
+    let c = e.goal ? cartOf(s, e.goal) : null; if (c && !(e.fx ? stepWalkers.wants(c, e, i) : c.st < 2 && c.drv < 0)) c = null;
+    if (!c) { e.goal = 0; delete e.fx; delete e.fm; } // la charrette a trouvé preneur, ou n'est plus qu'une épave : il rentre
     let [r, d, k] = e.walk;
-    if (c && c.r === r && Math.abs(c.k - k) <= 1) { take(s, c, i); L.splice(j, 1); s.events.push({ t: 'cart_drv', idx: i, id: c.id, x: c.cx, y: c.cy, tick: s.tick }); continue; }
+    if (c && c.r === r && Math.abs(c.k - k) <= 1) {
+      if (e.fx) { if (!stepWalkers.fix(s, i, e, c)) { e.goal = 0; delete e.fx; delete e.fm; if (!e.walk) L.splice(j, 1); } continue; }
+      take(s, c, i); L.splice(j, 1); s.events.push({ t: 'cart_drv', idx: i, id: c.id, x: c.cx, y: c.cy, tick: s.tick }); continue;
+    }
     if (c && c.r === r) { d = Math.sign(c.k - k); k += d; }
     else if (k !== (d > 0 ? roadLen(r) - 1 : 0)) k += d;
     else { // à un nœud : la route de la charrette si elle part d'ici, sinon le plus court chemin vers elle (ou vers chez lui)
       const key = d > 0 ? ROADS[r].b : ROADS[r].a, T = BY_ID[e.town], goals = c ? [ROADS[c.r].a, ROADS[c.r].b] : [T ? T.key : key];
       const hop = goals.includes(key) ? (c ? [c.r, key === ROADS[c.r].a ? 1 : -1] : null) : hopToward(key, goals);
-      if (!hop) { settle(s, i, n); L.splice(j, 1); continue; } // arrivé (ou nulle route n'y mène : il s'installe où il est)
+      if (!hop) { if (e.nag >= 0) stepWalkers.home(s, e); settle(s, i, n); L.splice(j, 1); continue; } // arrivé (ou nulle route n'y mène : il s'installe où il est)
       r = hop[0]; d = hop[1]; k = d > 0 ? 0 : roadLen(r) - 1;
     }
-    e.walk[0] = r; e.walk[1] = d; e.walk[2] = k; const P = lanePath(s, r, d, 1), x = P[k * 2], y = P[k * 2 + 1]; // sur le bord : la chaussée est aux attelages
+    if (e.nag >= 0) stepWalkers.lead(s, e, n); e.walk[0] = r; e.walk[1] = d; e.walk[2] = k; const P = lanePath(s, r, d, 1), x = P[k * 2], y = P[k * 2 + 1]; // sur le bord : la chaussée est aux attelages
     setNpc(s, i, { gridX: x, gridY: y }); e.home[0] = x; e.home[1] = y;
   }
   return L.length;
