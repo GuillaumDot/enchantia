@@ -12,6 +12,7 @@ import { SITES } from './settle_sites.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { TC, cellAt } from './settle_grid.js';
 import { PATHS, roadLen as len } from './cart_road.js';
+import { lanePath } from './cart_lane.js';
 import { solidAt } from './collide.js';
 import { goodPrice, townPay } from './economy.js';
 import { placeOf } from './wild.js';
@@ -108,7 +109,7 @@ export function haltStep(s, c, hour) {
     s.events.push({ t: 'cart_stop', id: c.id, site: st ? SITES[st.i].key : '', night: c.hn | 0, x: c.x, y: c.y, tick: s.tick });
     return true;
   }
-  const P = PATHS[c.r], k = c.kb !== undefined ? c.kb : c.k, way = wayTo(s, c, P[k * 2], P[k * 2 + 1]); // on repart : le tour de la caisse, puis le sentier
+  const P = lanePath(s, c.r, c.d), k = c.kb !== undefined ? c.kb : c.k, way = wayTo(s, c, P[k * 2], P[k * 2 + 1]); // on repart : le tour de la caisse, puis le sentier
   if (!way) { if ((c.stuck = (c.stuck | 0) + 1) < 60) return true; c.by = []; } // la cour encombrée : on attend qu'elle se libère
   else c.by = way.slice(0, -2);
   c.kb = k; c.hs = -c.hs; delete c.hb; delete c.hn; c.stuck = 0;
@@ -116,7 +117,7 @@ export function haltStep(s, c, hour) {
 }
 // Un autre attelage sur le sentier ou dans la cour : on refait le chemin autour de lui (cart_turn.meet). false : pas de passage.
 haltStep.dodge = (s, c, avoid = false) => {
-  const P = PATHS[c.r], up = c.hs > 0 && c.by && c.by.length, gx = up ? c.by[c.by.length - 2] : P[c.kb * 2], gy = up ? c.by[c.by.length - 1] : P[c.kb * 2 + 1];
+  const P = lanePath(s, c.r, c.d), up = c.hs > 0 && c.by && c.by.length, gx = up ? c.by[c.by.length - 2] : P[c.kb * 2], gy = up ? c.by[c.by.length - 1] : P[c.kb * 2 + 1];
   const way = wayTo(s, c, gx, gy, avoid); if (!way) return false;
   c.by = up ? way : way.slice(0, -2); return true;
 };

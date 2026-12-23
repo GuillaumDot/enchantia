@@ -70,6 +70,7 @@ const inRoad = (r, k) => k >= 0 && k < roadLen(r);
 export function mudAt(s, r, k, wet = wetOf(s)) { return inRoad(r, k) ? ((soil(s, r, k) >> 2) & 7) * wet : 0; }
 // Boue d'une case quelconque (bas-côté d'un contournement).
 export function mudCell(s, x, y, wet = wetOf(s)) { return softOf(peek(s, x, y), 0) * wet; }
+mudCell.peek = peek;
 // La case k monte-t-elle quand on y arrive dans le sens d ? (1 oui, 0 non)
 export function climbs(s, r, k, d) {
   if (!inRoad(r, k) || !inRoad(r, k - d)) return 0;
@@ -122,8 +123,8 @@ export function hopToward(from, goals) {
 // Contournement par le bas-côté : l'attelage (cheval en c.x, c.y, case k de sa route) double les `n` cases suivantes, prises par un
 // attelage en panne. Retourne les cases à suivre [x1, y1, x2, y2...] du côté le moins boueux, ni eau ni obstacle (free(x, y) = libre
 // pour lui) ; null s'il n'y a pas la place (pont, murs, bout de route).
-export function detour(s, c, n, free) {
-  const P = PATHS[c.r], d = c.d, ke = c.k + (n + 1) * d; if (!inRoad(c.r, ke)) return null;
+export function detour(s, c, n, free, P = PATHS[c.r]) { // P : la voie suivie (cart_lane.js), sinon le fil de la route
+  const d = c.d, ke = c.k + (n + 1) * d; if (!inRoad(c.r, ke)) return null;
   const k1 = c.k + d, ux = P[k1 * 2] - c.x, uy = P[k1 * 2 + 1] - c.y, wet = wetOf(s); let best = null, bm = 1e9;
   for (const [px, py] of ux && uy ? [[-ux, 0], [0, -uy]] : [[-uy, ux], [uy, -ux]]) { // un côté puis l'autre (route en biais : les deux cases qui la bordent)
     const out = []; let m = 0, x0 = c.x, y0 = c.y;
