@@ -1,6 +1,7 @@
 // www/src/ui_map.js — Carte du monde : terrain révélé (cache incrémental), brouillard doux, lieux découverts, repères, objectif suivi.
 // Gestes : glisser = déplacer, pincer / molette = zoom, toucher = sélectionner (zone de 26 px, adaptée au doigt).
 import { getNpc } from './state.js';
+import { surfX } from './under.js';
 import { getCell, createChunkCache } from './grid.js';
 import { revealFog, addMapPin } from './explore.js';
 import { knownPlaces, getWaypoint, setWaypoint, cellColor, fmtDist, camBearing, PIN_KINDS } from './map_data.js';
@@ -58,7 +59,7 @@ function fogLayer(s) { // 128 x 128, étiré avec lissage : bords de brouillard 
 
 // --- Dessin
 function draw(m) {
-  const { cv, g, s } = m, dpr = m.dpr, w = cv.width / dpr, hh = cv.height / dpr, p = getNpc(s, s.playerIdx), z = V.z;
+  const { cv, g, s } = m, dpr = m.dpr, w = cv.width / dpr, hh = cv.height / dpr, p = surfX.of(getNpc(s, s.playerIdx)), z = V.z;
   const sx = (x) => (x - V.cx) * z + w / 2, sy = (y) => (y - V.cy) * z + hh / 2;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = `rgb(${PAPER})`; g.fillRect(0, 0, w, hh);
@@ -152,7 +153,7 @@ function tap(m, cx, cy, c) { // le lieu le plus proche du doigt (rayon 26 px), s
 
 // --- Panneau d'information + actions sur la sélection
 function panel(m) {
-  const box = m.info, s = m.s, p = getNpc(s, s.playerIdx), sel = m.sel, wp = getWaypoint(s);
+  const box = m.info, s = m.s, p = surfX.of(getNpc(s, s.playerIdx)), sel = m.sel, wp = getWaypoint(s);
   box.replaceChildren(); box.classList.toggle('idle', !sel); // rien de choisi : une ligne discrète, la carte prend la place
   if (!sel) { h('p', 'muted', box, 'Touchez un lieu ou un point de la carte.'); return; }
   h('b', '', box, `${sel.icon ? sel.icon + ' ' : ''}${sel.name}`);
@@ -165,7 +166,7 @@ function panel(m) {
 
 export function renderWorldMap(el, s, app) {
   el.replaceChildren(); el.classList.add('map-body');
-  const p = getNpc(s, s.playerIdx), wrap = h('div', 'map-wrap', el), cv = h('canvas', 'map-cv', wrap), info = h('div', 'map-info', el);
+  const p = surfX.of(getNpc(s, s.playerIdx)), wrap = h('div', 'map-wrap', el), cv = h('canvas', 'map-cv', wrap), info = h('div', 'map-info', el);
   const m = { cv, g: cv.getContext('2d'), s, info, sel: null, dirty: true, dpr: Math.min(2, window.devicePixelRatio || 1) };
   V.cx = p.gridX; V.cy = p.gridY; // toujours rouvrir centré sur le héros
   V.bearing = app && app.ctx ? camBearing(app.ctx.rotA) : 0;

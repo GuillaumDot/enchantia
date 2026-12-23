@@ -74,6 +74,7 @@ import { installSurvival, stepSurvival } from './survival.js'; // gourdes en pea
 import { installReserve } from './reserve_talk.js'; // réserve des habitants : noms tus, mensonges, langues déliées (reserve.js)
 import { installFealty, stepFealty, stepFealtyDay } from './fealty_tick.js'; // fidélité de chacun envers qui il sert : rester, défendre, trahir, partir (fealty.js)
 import { stepLevels } from './levels.js'; import { findStair } from './stairs.js'; import { toteOf } from './tote.js'; import { grabbed } from './movables.js'; import { roomAt } from './interiors.js'; import { realX } from './fold.js';
+import { ugOf } from './mine_map.js'; import { propsOf } from './mine_props.js'; import { peopleMine } from './mine_life.js'; import { useMine } from './mine_walk.js'; import { shift, manStations, stepMineCrew } from './mine_crew.js'; import { depthOf, surfX } from './under.js';
 import { smells } from './reserve.js'; import { reactTo } from './hail.js';
 import { installViews } from './views_talk.js'; import { stepViewsDay } from './views_feed.js'; // avis que chacun se forge, et qu'on se dit (views.js)
 import { installBlood } from './blood_talk.js'; import { stepBlood } from './blood_seen.js'; // sang versé : qui l'a fait, ce qu'on en sait, ce qu'on en fait (blood_*.js)
@@ -108,7 +109,7 @@ export function installSim(s) {
   if (!s.taps.includes(ghostTap)) s.taps.push(ghostTap); // morts sans repos : qui reviendra hanter (ghosts.js)
   installWorld(s); // monde vivant : climat, stocks des bourgs, attelages (world_tick.js)
   installHaul(s); // les habitants rangent et réagissent quand on déplace leurs objets (haul.js)
-  installUse(s); stepNpcRoutines.seated = seatedStill; stepNpcRoutines.cart = cartSleeps; stepNpcRoutines.post = postFor.plan; stepNpcRoutines.water = waterGoal; // bêtes assoiffées à la berge (wild_water.js) ; bancs, caisses, charrettes, lanternes : on s'en sert sans les déplacer (obj_use.js)
+  installUse(s); stepNpcRoutines.seated = seatedStill; stepNpcRoutines.cart = cartSleeps; stepNpcRoutines.post = postFor.plan; stepNpcRoutines.water = waterGoal; ugOf.shut = propsOf.shut; ugOf.reset(s); stepNpcRoutines.layer = shift; stepLight.mine = propsOf.lamps; useMine.before = peopleMine; useMine.after = (st, i, U, k) => manStations(st, U, depthOf(getNpc(st, i, N).gridX)); // mines (mine_map.js, mine_crew.js) ; bêtes assoiffées à la berge (wild_water.js) ; bancs, caisses, charrettes, lanternes : on s'en sert sans les déplacer (obj_use.js)
   installClimb(s); // grimpe et vol : qui grimpe ne marche pas, qui vole passe partout (climb_ai.js)
   installOrigin(s); // le héros retient d'où lui vient chaque ouvrage (origin.js)
   installWounds(s); // chaque coup laisse sa marque, là où il porte (wound_life.js)
@@ -181,7 +182,7 @@ export function simTick(s) {
   stepLaws(s, clk); // couvre-feu, édits de l'aube, condamnés, aveux (law_tick.js), après le jour du royaume
   stepHearths(s, clk); stepElemTime(s, clk); // feux de camp vivants (hearth.js), éléments (elem_decay.js)
   stepSenseReact(s, clk); // qui vient d'entendre un bruit s'en étonne (sense_react.js)
-  stepHeroWork(s); stepWork(s, s.playerIdx, SIM.TICK_S); // couper, miner : l'ouvrage du héros, coup par coup (work_hero.js)
+  stepMineCrew(s, clk); stepHeroWork(s); stepWork(s, s.playerIdx, SIM.TICK_S); // relèves des mineurs (mine_crew.js) ; couper, miner : l'ouvrage du héros, coup par coup (work_hero.js)
   stepJobWorld(s, clk); stepBuildSites(s, clk); // métiers sous les yeux du héros (job_world.js), chantiers des bourgs (build_world.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
@@ -207,8 +208,9 @@ export function worldCheck(s) {
     alive++;
     if (n.entityId !== i + 1) return `numéro ${n.entityId} au rang ${i}`; // l'escouade, les groupes et le rendu retrouvent un être par numéro = rang + 1
     if (n.maxHp < 1) return `PV ${n.hp}/${n.maxHp} (PNJ ${i})`;
-    const gx = realX(n.gridX), rm = gx !== n.gridX && roomAt(n.gridX, n.gridY); if (gx < -2000 || gx > 2000 || n.gridY < -2000 || n.gridY > 2000) return `position ${n.gridX},${n.gridY} (PNJ ${i})`;
-    if (gx !== n.gridX && !(rm && rm.levels && roomAt.level(rm, roomAt.lv(rm, n.gridX)) && roomAt.lv(rm, n.gridX) !== rm.lv)) return `étage perdu ${n.gridX},${n.gridY} (PNJ ${i})`; // replié : une pièce, un niveau qui existe et qu'on ne montre pas
+    const ug = depthOf(n.gridX), gx = ug ? surfX(n.gridX) : realX(n.gridX), rm = !ug && gx !== n.gridX && roomAt(n.gridX, n.gridY); if (gx < -2000 || gx > 2000 || n.gridY < -2000 || n.gridY > 2000) return `position ${n.gridX},${n.gridY} (PNJ ${i})`;
+    if (ug && s.blocked && s.blocked(n.gridX, n.gridY)) return `muré ${n.gridX},${n.gridY} (PNJ ${i})`;
+    if (!ug && gx !== n.gridX && !(rm && rm.levels && roomAt.level(rm, roomAt.lv(rm, n.gridX)) && roomAt.lv(rm, n.gridX) !== rm.lv)) return `étage perdu ${n.gridX},${n.gridY} (PNJ ${i})`; // replié : une pièce, un niveau qui existe et qu'on ne montre pas
   }
   if (alive < 40) return 'île dépeuplée : ' + alive + ' vivants';
   if (s.events.length > 4096) return 'file d\'événements non vidée : ' + s.events.length;

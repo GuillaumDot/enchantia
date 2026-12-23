@@ -12,7 +12,7 @@ import { runStep } from './mind_verbs.js';
 import { mindLine } from './mind.js';
 import { npcChoose } from './interact_npc.js';
 import { quenchRoad, trekGoal, wellFill, trekLine, stepRoadWater, corpseSkin, beltSkin } from './thirst_road.js';
-import { waterMenu, waterAct } from './water_hero.js';
+import { waterMenu, waterAct } from './water_hero.js'; import { digMenu, digAct } from './mine_dig.js'; import { canCut } from './mine_map.js';
 import { sinewYield, stepStitch } from './sewing.js';
 
 // Ce que les étals tiennent en plus (pris au stock d'étoffes et d'outils du bourg, economy.stockShop).
@@ -27,7 +27,7 @@ export function installSurvival(s) {
   if (!chooseGoal.more.includes(trekGoal)) chooseGoal.more.push(trekGoal);
   if (mindLine.more !== line) { line.prev = mindLine.more; mindLine.more = line; }
   if (stripCorpse.keys !== keys) { keys.prev = stripCorpse.keys; stripCorpse.keys = keys; } // ses clés (homes.js), sa gourde
-  butcherCarcass.more = sinewYield; useEnv.menu = waterMenu; useEnv.more = waterAct; carryOf.more = beltSkin;
+  butcherCarcass.more = sinewYield; useEnv.menu = (st, i, k, m, x, y) => { waterMenu(st, i, k, m); digMenu(st, i, k, m, x, y); }; useEnv.bar = (st, x, y) => x < -1024 && !canCut(st, x, y); useEnv.more = (st, i, it, o) => digAct(st, i, it, o) || waterAct(st, i, it, o); carryOf.more = beltSkin;
   const M = npcChoose.market && npcChoose.market.STOCK;
   if (M) for (const r in SHOP) if (M[r]) for (const k in SHOP[r]) if (M[r][k] === undefined) M[r][k] = SHOP[r][k];
   return s;

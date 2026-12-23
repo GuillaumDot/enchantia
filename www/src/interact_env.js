@@ -78,7 +78,7 @@ function menuFor(s, idx, k, x, y) {
   const m = menuRaw(p, k).map(need);
   if (k === 'tree' && deadwoodAt(s, x, y)) m.splice(toolInHand(s, idx, 'chop') ? 1 : 0, 0, { k: 'deadwood', label: 'Ramasser du bois mort' }); // à la main ; hache en main : couper d'abord (deadwood.js)
   if (k === 'water' && (marksOf(s.ext[idx]).blood.some((v) => v) || grimeAt(s, idx) >= GRIME.wash)) m.splice(1, 0, { k: 'wash', label: 'Se laver' }); // le sang s'en va à l'eau froide (wounds.js), la crasse aussi (grime.js)
-  if (useEnv.menu) useEnv.menu(s, idx, k, m); // remplir la gourde (water_hero.js)
+  if (useEnv.menu) useEnv.menu(s, idx, k, m, x, y); // remplir la gourde (water_hero.js)
   return m;
 }
 function menuRaw(p, k) {
@@ -97,7 +97,7 @@ export function findEnvAction(s, p) {
   let best = null, bs = 99; const mower = toolOwned(s, s.playerIdx, 'mow'); // l'herbe haute n'est une action que pour qui a de quoi faucher
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = p.gridX + dx, y = p.gridY + dy, k = kindAt(s, x, y) || (mower && tallAt(s, x, y) ? 'grass' : null);
-    if (!k) continue;
+    if (!k || (useEnv.bar && useEnv.bar(s, x, y))) continue; // bar : au fond de la mine, la roche qu'on ne percera pas (mine_dig.js)
     const sc = PRI[k] * 2 + (dx || dy ? 1 : 0) + aimAt(p, x, y) / 10; // à genre égal : sous les pieds, puis celui qu'il regarde (act_rank.js)
     if (sc < bs) { bs = sc; best = { k, x, y }; }
   }

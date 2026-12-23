@@ -174,6 +174,7 @@ export function stepNpcRoutines(s) {
     if (talking && !(stepNpcRoutines.pass && stepNpcRoutines.pass(s, i)) && !(stepNpcRoutines.tire && stepNpcRoutines.tire(s, i, n, r))) continue; // 3 à 4 s, deux personnes au plus à la fois (npc_halt.js) ; le joueur est à côté : on s'arrête pour lui parler (Gothic), sauf pressé ou qui vient de le planter là (talk_clock.js)
     if (sleep) continue;
     if (e && e.on && stepNpcRoutines.seated && stepNpcRoutines.seated(s, i, act)) continue; // assis au repas ou à la veillée (obj_use.js)
+    if (stepNpcRoutines.layer && stepNpcRoutines.layer(s, i, n, r, act)) { moved++; continue; } // un mineur va au fond, ou en remonte (mine_crew.js)
     if ((act === 'watch' || act === 'patrol') && r.post && r.post.top && n.gridX === r.post.x && n.gridY === r.post.y && r.tx === r.post.x && r.ty === r.post.y && e && goUp(s, i, e.town, r.post)) continue; // au pied de la tour : on monte
     if ((s.tick + i * 5) % (ov ? ov.pace || 6 : SPEED[act] || 12) === 0 && stepPath(s, i, getNpc(s, i, N), r, p)) moved++;
   }
@@ -204,6 +205,6 @@ stepNpcRoutines.sleeps = (s, i, n) => {
 // Un habitant occupé à un but (hold, mind.js) marche déjà lui-même : son ancre est sa place.
 stepNpcRoutines.anchors = (s) => {
   const a = new Int16Array(s.npcCount * 2).fill(-32768);
-  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], r = s.rt && s.rt[i], c = e && !e.follow && !e.tamed && !e.go && ((r && r.in && e.house) || levelOf(getNpc(s, i, N).gridX) !== null || (stepNpcRoutines.hold && stepNpcRoutines.hold(s, i)) ? [getNpc(s, i, N).gridX, getNpc(s, i, N).gridY] : e.home || e.den); if (c) { a[i * 2] = c[0]; a[i * 2 + 1] = c[1]; } } // rentré chez soi : l'ancre est sa place (lit, siège), le Worker ne le déplace pas
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], r = s.rt && s.rt[i], c = e && !e.follow && !e.tamed && !e.go && ((r && r.in && e.house) || levelOf(getNpc(s, i, N).gridX) !== null || getNpc(s, i, N).gridX < -1024 || (stepNpcRoutines.hold && stepNpcRoutines.hold(s, i)) ? [getNpc(s, i, N).gridX, getNpc(s, i, N).gridY] : e.home || e.den); if (c) { a[i * 2] = c[0]; a[i * 2 + 1] = c[1]; } } // rentré chez soi : l'ancre est sa place (lit, siège), le Worker ne le déplace pas
   return a;
 };

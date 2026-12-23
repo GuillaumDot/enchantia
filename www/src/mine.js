@@ -95,7 +95,7 @@ export function mineRuns(s, tn) { const m = MINES.find((q) => q.town === tn); re
 
 // Ce qu'un homme ou une femme de la mine dit de son métier (livelihood.tradeLine) : son poste, et ce qui ne va pas au carreau.
 export function mineLine(s, i) {
-  const e = s.ext[i], m = e && mineOf(e.mine); if (!m) return '';
+  const e = s.ext[i], m = e && mineOf(e.mine); if (!m) return mineLine.more ? mineLine.more(s, i) : ''; // mine ouverte en jeu (mine_found.js)
   const S = mineState(s, m), job = mjName(e), at = m.name.replace(/^Mine /, 'la mine ').replace(/^Houillère /, 'la houillère ');
   const what = { piqueur: 'J\'abats le minerai au front de taille', piqueuse: 'J\'abats le minerai au front de taille', boiseur: 'J\'étaie la galerie', boiseuse: 'J\'étaie la galerie', herscheur: 'Je pousse les berlines jusqu\'au jour', herscheuse: 'Je pousse les berlines jusqu\'au jour',
     trieur: 'Je trie le minerai au carreau', trieuse: 'Je trie le minerai au carreau', porion: 'Je mène l\'équipe et j\'écoute la roche', galibot: 'Je porte la lampe et les outils', galibote: 'Je porte la lampe et les outils' }[job] || 'Je vis de la mine';

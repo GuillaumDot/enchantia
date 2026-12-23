@@ -43,6 +43,10 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
         else if (e.sub === 'tree') { cell('wood_break', e); cell('syn_thud', e, 0.8); } // l'arbre tombe
         else cell(e.sub === 'bush' ? 'syn_rustle' : 'syn_drop', e);
         break;
+      case 'mine_cut': cell('act_rock_crumble', e); break;
+      case 'mine_open': for (let i = 0; i < 3; i++) setTimeout(() => cell(i < 2 ? 'act_mine' : 'act_rock_crumble', e), i * 260); break;
+      case 'mine_go': if (e.idx === s.playerIdx) for (let i = 0; i < 3; i++) setTimeout(() => cell(e.k === 'up' || e.k === 'down' ? 'step_wood' : 'step_stone', e), i * 190); break; // quelques pas sur la roche, ou sur l'échelle
+      case 'mine_fall':
       case 'collapse': cell('wood_shatter', e); cell('syn_rumble', e); break;
       case 'lightning': cell('syn_rumble', e, 1); cell('wood_break', e, 0.7); break; // la foudre fend un grand arbre (forest_life.js)
       case 'explosion': cell('grisou_detonate', e); break;

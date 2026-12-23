@@ -12,6 +12,7 @@ import { wildShut } from './wild_solid.js';
 import { townWet } from './settle_feat.js';
 import { wildStatic } from './wild.js';
 import { landAt } from './land.js'; import { variantOf } from './biome_var.js';
+import { mineGround } from './mine_sites.js'; import { depthOf } from './under.js';
 
 const CS = 32;
 const SURF = { GRASS: 0, DIRT: 1, ROAD: 2, ROCK: 3, WATER: 4, FARM: 5, ORE: 6, SNOW: 7, INTERIOR: 8, PAVE: 9 }; // PAVE : dalles des places et avenues (settle_grid.pave)
@@ -26,7 +27,7 @@ const TK = [0, 0, 0, 0.22, 0.6, 1], BR = [0, 0.02, 0.05, 0.14, 0.3, 0]; // par s
 // Biomes naturels (biome.js) + villes/routes (settlement.js) : lacs, rivières (ponts sur les routes), relief en terrasses,
 // éboulis sur les pentes raides, forêts, marais, tourbières, névés, grèves, landes. Bourgs et clairières aplanis.
 // Curiosités (biome_feat.js) : étangs, cercles de pierres, chaos rocheux, bosquets, bois brûlés, ruines, tanières.
-function genCell(seed, x, y) {
+function genCell(seed, x, y, mg = seed === hf.seed ? mineGround.wild() : null) { // mg : le sol des bouches de mine (mine_sites.js ; grid.mg quand on en a ouvert en jeu)
   const b = sampleBiome(seed, x, y, S), e = b.e, r = hash2D(x, y, seed ^ 0x9e37) & 0xffff, u = r / 65536, bi = b.b;
   const tc = townCell(x, y), road = tc >= TC.ROAD, built = tc >= TC.TOWN && !road; // rues, places, routes entre lieux / bourgs (settlement.js)
   const ef = e - b.c * Math.max(0, e - 0.46) * 0.9; // les lieux habités sont aplanis
@@ -63,6 +64,7 @@ function genCell(seed, x, y) {
   }
   if (townSolid.walk(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, charrette… : ferme le passage là où son modèle le couvre (town_solid.js, foot.js)
   if (ft && surf !== SURF.WATER && wildShut(ft, x, y)) { flags |= 1; cover = 3; } // curiosité du dehors (wild_solid.js)
+  const mc = mg && !tc ? mg.get(mineGround.key(x, y)) : 0; if (mc && surf !== SURF.WATER) { surf = mc === 2 ? SURF.DIRT : SURF.ROCK; cover = mc === 1 ? 3 : 0; flags = mc === 1 ? flags | 1 : flags & ~1; } // bouche d'une mine : elle ferme ses cases, le devant est battu, la roche affleure
   const moist = surf === SURF.WATER ? 7 : Math.min(7, (b.m * 7 + (bi === BIOME.MARSH || bi === BIOME.BOG ? 2 : 0) + (b.w > 0.6 ? 1 : 0)) | 0);
   return pack(surf, 0, moist, cover, h, (r >> 8) & 7, surf === SURF.WATER ? (e >= 0.2 ? 1 : 0) : st, flags, 0); // bits 17-19 : eau = 1 si eau vive peu profonde (gèle l'hiver, climate.js), 0 lac ou mer ; sinon stade de reconquête
 }
@@ -87,11 +89,12 @@ function chunk(c, cx, cy) {
 
 const ekey = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 
+const base = (c, x, y) => (x < -1024 ? (c.ug ? c.ug.cell(x, y) : SOLID) : genCell(c.seed, x, y, c.mg || undefined)), SOLID = ((1 << 20) | (3 << 10) | (3 << 12) | SURF.ROCK) >>> 0; // sous terre (under.js) : galerie ou roche, dit la mine (mine_map.js)
 export function getCell(c, x, y) {
   const k = ekey(x, y), e = c.edits.get(k);
-  if (e !== undefined) return e;
+  if (e !== undefined) return e; if (x < -1024) return base(c, x, y);
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), a = chunk(c, cx, cy), i = (y - cy * CS) * CS + (x - cx * CS), v = a[i];
-  return v === NONE ? (a[i] = genCell(c.seed, x, y)) : v;
+  return v === NONE ? (a[i] = base(c, x, y)) : v;
 }
 // Lecture clairsemée (peuplement, recherches lointaines) : chaque case est de toute façon calculée seule ; le drapeau reste, ses lecteurs le testent.
 getCell.sparse = (c, on) => { c.sparse = on ? new Map() : null; };
@@ -102,13 +105,13 @@ getCell.sidx = (v) => ((v >> 4) & 7 ? 0 : v >>> 24);
 export function setCell(c, x, y, v) {
   v >>>= 0;
   c.edits.set(ekey(x, y), v);
-  if ((v >> 4) & 7) c.active.add(ekey(x, y));
+  if ((v >> 4) & 7) c.active.add(ekey(x, y)); if (depthOf(x)) return;
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS);
   chunk(c, cx, cy)[(y - cy * CS) * CS + (x - cx * CS)] = v;
 }
 
 // Une retouche redevenue identique au terrain d'origine (objet remis à sa place, movables.js) est oubliée : elle ne pèse plus dans la sauvegarde.
-setCell.tidy = (c, x, y) => { const k = ekey(x, y); if (c.edits.get(k) === genCell(c.seed, x, y)) { c.edits.delete(k); c.active.delete(k); } return !c.edits.has(k); };
+setCell.tidy = (c, x, y) => { const k = ekey(x, y); if (c.edits.get(k) === base(c, x, y)) { c.edits.delete(k); c.active.delete(k); } return !c.edits.has(k); };
 
 export function getCover(c, x, y, fromX = x, fromY = y) {
   const sx = Math.sign(fromX - x), sy = Math.sign(fromY - y);

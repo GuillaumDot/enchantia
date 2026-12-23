@@ -48,6 +48,7 @@ export function factLine(s, t, place = -1) {
   switch (t.k) {
     case 'deed': { const k = KEYS[t.a[0]], h = heroAs(s, place, t); return `${h[0].toUpperCase() + h.slice(1)} ${DID[k] || 'a fait parler de lui'} ${where}.`; }
     case 'realm': return (newsItem(s, t.u, t.d) || {}).line || '';
+    case 'mine': return `On a ouvert une mine neuve ${nearPl(t.a[0])}. On y embauche.`;
     case 'crisis': { const c = t.a[0]; if (c.startsWith('mort_de_')) return `On dit que ${c.slice(8).replace(/_/g, ' ')} est mort. Paix à son âme.`; const w = CRISIS_FR[c]; return w ? `On parle ${deArt(w)} ${where}.` : ''; }
     case 'death': { const [v, how, by] = t.a, nm = who(s, v), w = t.at >= 0 ? where : t.x || t.y ? nearPl(nearestPl(t.x, t.y)) : 'sur les chemins', e = fem(s, v) ? 'e' : '';
       return how === 0 ? `${nm} a été tué${e} par ${BEAST[by] || 'une bête'} ${w}.` : how === 1 ? `${nm} a été assassiné${e} par des brigands ${w}.` : how === 2 ? `${nm} a été tué${e} par un mort qui ne repose pas, ${w}.` : `${nm} a été tué${e} ${w}, on ne sait par qui.`; }

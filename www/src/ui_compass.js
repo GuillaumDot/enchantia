@@ -1,6 +1,7 @@
 // www/src/ui_compass.js — Boussole en bandeau (cap de la caméra, 150° visibles) + marques : objectif suivi, lieux connus proches.
 // Surcouche de la mini-carte : lieux, objectif (flèche au bord s'il est loin), cône de vue. Tout est relu à 4 Hz au plus.
 import { getNpc } from './state.js';
+import { surfX } from './under.js';
 import { compassMarks, knownPlaces, getWaypoint, bearingTo, fmtDist, wrapAngle } from './map_data.js';
 
 const FOV = Math.PI * 150 / 180, DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
@@ -18,7 +19,7 @@ export function updateCompass(c, v) {
   const s = v.s; if (!c || !s || s.playerIdx < 0) return;
   const now = performance.now();
   if (now - c.t > 250) {
-    c.t = now; const p = getNpc(s, s.playerIdx);
+    c.t = now; const p = surfX.of(getNpc(s, s.playerIdx));
     c.marks = compassMarks(s, p.gridX, p.gridY, 4);
     const key = c.marks.map((m) => m.icon + (m.b * 60 | 0)).join();
     if (key !== c.key) { c.key = key; c.b = NaN; }
@@ -60,13 +61,13 @@ function draw(c, b) {
 export function drawMiniOverlay(cv, s, p, b) {
   const g = cv.getContext('2d'), R = cv.width >> 1;
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '10px serif';
-  for (const q of knownPlaces(s)) {
+  if (p.gridX >= -1024) for (const q of knownPlaces(s)) { // au fond d'une mine, la mini-carte montre la galerie (ui_views.js)
     const dx = q.x - p.gridX, dy = q.y - p.gridY; if (q.minor || dx * dx + dy * dy > (R - 6) * (R - 6)) continue;
     g.fillStyle = 'rgba(20,14,9,.8)'; g.beginPath(); g.arc(R + dx, R + dy, 6, 0, 7); g.fill(); g.fillStyle = '#f3e6c4'; g.fillText(q.icon, R + dx, R + dy + 1);
   }
   const wp = getWaypoint(s);
   if (wp) {
-    const dx = wp.x - p.gridX, dy = wp.y - p.gridY, d = Math.hypot(dx, dy), a = bearingTo(p.gridX, p.gridY, wp.x, wp.y), r = Math.min(d, R - 8);
+    const px = surfX(p.gridX), dx = wp.x - px, dy = wp.y - p.gridY, d = Math.hypot(dx, dy), a = bearingTo(px, p.gridY, wp.x, wp.y), r = Math.min(d, R - 8);
     g.translate(R + Math.sin(a) * r, R - Math.cos(a) * r); g.rotate(a); g.fillStyle = '#e2473a'; g.strokeStyle = '#fff3d0'; g.lineWidth = 1;
     g.beginPath(); if (d > R - 8) { g.moveTo(0, -7); g.lineTo(6, 4); g.lineTo(-6, 4); } else { g.moveTo(0, -6); g.lineTo(5, 0); g.lineTo(0, 6); g.lineTo(-5, 0); }
     g.closePath(); g.fill(); g.stroke(); g.setTransform(1, 0, 0, 1, 0, 0);

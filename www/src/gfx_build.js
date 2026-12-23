@@ -87,7 +87,7 @@ function syncCorpses(ctx, B, s, p) { // life.js stepCorpseCleanup : stateTimer 0
 
 function syncOres(ctx, B, s, p) { // un filon par case de minerai visible (même tirage que ecology.mineAction)
   const half = Math.min(FAR, ctx.view >> 1); let k = 0;
-  B.ores = [];
+  B.ores = []; if (p.gridX < -1024) return; // au fond, le filon affleure dans la paroi (gfx_mine_kit.js)
   for (let y = p.gridY - half; y <= p.gridY + half && k < 32; y++) for (let x = p.gridX - half; x <= p.gridX + half && k < 32; x++) {
     if ((getCell(s.grid, x, y) & 15) !== 6) continue;
     const h = hash2D(x, y, s.seed ^ 0x0e); k++;

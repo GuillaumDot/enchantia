@@ -60,6 +60,7 @@ export function foundDomain(s, idx, kind = 'hold', name = '', x, y) {
   const r = claimDomain(s, idx, x, y, name || `${FIEFS[kind].fr} de ${(s.ext[idx] || {}).name || 'personne'}`);
   if (!r.ok) return { ok: false, text: r.reason === 'copper' ? 'Il te faut 200 cuivres pour borner la terre.' : r.reason === 'too_close' ? 'Trop près d\'un autre domaine.' : 'Il faut une clairière dégagée.' };
   s.domains[r.id - 1].kind = kind; s.events.push({ t: 'fief', kind, id: r.id, tick: s.tick });
+  if (kind === 'mine' && foundDomain.mine && foundDomain.mine(s, idx, s.domains[r.id - 1])) return { ok: true, id: r.id, text: 'Mine fondée : la bouche est percée, là, dans le versant. À toi de creuser, ou d\'embaucher.' }; // mine_found.js
   return { ok: true, id: r.id, text: `${FIEFS[kind].fr} fondé${kind === 'hold' ? '' : 'e'}. Il te faut des bras, à présent.` };
 }
 

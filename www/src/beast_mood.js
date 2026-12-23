@@ -61,7 +61,7 @@ export function beastTemper(s, i, n) {
 function faunaTemper(s, e, n, p, d, hurt, starving) {
   const k = e.kind, fire = fireNear(s, p.gridX, p.gridY) || fireNear(s, n.gridX, n.gridY);
   if (k === 'fox') return d <= 1 && !hurt ? 1 : 0;
-  if (k === 'ghoul') return fire || hurt ? 0 : nightOut(s.minute) || starving ? 2 : 1;
+  if (k === 'ghoul') return fire || hurt ? 0 : nightOut(s.minute) || n.gridX < -1024 || starving ? 2 : 1; // sous terre, il fait toujours nuit
   if (hurt || d <= 2 || cubNear(s, e.grp, p)) return 2;
   return fire ? 1 : d <= 6 || starving ? 1 : 0;
 }

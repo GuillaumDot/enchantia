@@ -14,7 +14,7 @@ import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
 import { findBeastAction, useBeast, isCalm } from './interact_beast.js'; import { butcherYield } from './practice.js';
 import { findSignpost, useSignpost } from './signpost.js';
 import { findBoard, useBoard } from './boards.js';
-import { findRoomAction, useRoom } from './room_use.js'; import { findStair } from './stairs.js'; import { roomAt, furnAt } from './interiors.js';
+import { findRoomAction, useRoom } from './room_use.js'; import { findStair } from './stairs.js'; import { findMine, useMine } from './mine_walk.js'; import { roomAt, furnAt } from './interiors.js';
 import { stepThreats, isThreat, SIGHT as TH_SIGHT, detectionRadius as thRadius } from './threat.js';
 import { aggress } from './relations.js';
 import { restSpot } from './rest.js'; import { sleepAt } from './camp.js';
@@ -66,7 +66,7 @@ function pickAct(s, p, prev) {
   }
   const b = findBeastAction(s, p); // bête sauvage : Attaquer d'abord, Amadouer ensuite (interact_beast.js) ; menaçante, elle passe au rang de l'attaque
   if (b) { if (isThreat(getNpc(s, b.idx, N), s, b.idx)) { b.tier = PRIO.attack; for (let k = L.length - 1; k >= 2; k--) if (L[k].idx === b.idx) L.splice(k, 1); } L.push(b); }
-  L.push(findWorldAction(s, p), haltNpc.find(s, p), findHeftAction(s, p), findWardAction(s, p), findRoomAction(s, p), findStair(s, p), findGhostAction(s, p), findBoard(s, p), findCorpse(s, p),
+  L.push(findWorldAction(s, p), haltNpc.find(s, p), findHeftAction(s, p), findWardAction(s, p), findRoomAction(s, p), findStair(s, p), findMine(s, p), findGhostAction(s, p), findBoard(s, p), findCorpse(s, p),
     restSpot(s, p), findSignpost(s, p), findWellAction(s, p), findEnvAction(s, p), findGhostAction.ruin(s, p), jobAct(s, p), ...findWorldObject.all(s, p)); // maison en feu, voleur, objet empoigné ou à bouger, rempart, porte et meubles, spectre, panneaux, dépouille, sommeil, ressource, ruine, coffre / porte / feu / tombe / tas au sol
   const hr = roomAt(p.gridX, p.gridY); if (hr && hr.lv) for (let k = 0; k < L.length; k++) { const t = L[k], q = !t || t.kind === 'room' ? null : t.idx !== undefined && t.idx >= 0 ? getNpc(s, t.idx, N) : t; if (q && Number.isFinite(q.gridX ?? q.x) && (!roomAt.on(hr, q.gridX ?? q.x, q.gridY ?? q.y) || furnAt.cut.line(p.gridX, p.gridY, q.gridX ?? q.x, q.gridY ?? q.y))) L[k] = null; } // d'un étage ou d'une cave, ni rien ni personne de la rue ou de derrière une cloison
   for (const it of L) if (it && !Number.isFinite(it.aim)) it.aim = Number.isFinite(it.x) ? aimAt(p, it.x, it.y) : it.dist;
@@ -101,6 +101,7 @@ export function interact(s, hud, it) {
   if (it.kind === 'search') { const pile = stripCorpse(s, it.idx, it.name || 'Dépouille'); return pile ? useWorldObject(s, s.playerIdx, { kind: 'pickup', x: pile.x, y: pile.y }).text : 'Il ne porte plus rien.'; } // ses biens passent au sol, on se sert
   if (it.kind === 'ward') return useWard(s, s.playerIdx, it, it.opt).text; // rempart, tour, herse (interact_ward.js)
   if (it.kind === 'room') return useRoom(s, s.playerIdx, it, it.opt).text;
+  if (it.kind === 'mine') return useMine(s, s.playerIdx, it).text; // entrer dans une mine, en sortir, changer d'étage (mine_walk.js)
   if (it.kind === 'sign') return useSignpost(s, it, it.opt).text; // panneau : destination -> objectif (signpost.js)
   if (it.kind === 'board') return useBoard(s, it, it.opt).text; // panneau d'affichage : primes, avis de recherche, nouvelles (boards.js)
   if (it.kind === 'env') return useEnv(s, s.playerIdx, it, it.opt).text;
