@@ -124,7 +124,7 @@ export function overtake(s, c, w, gait) {
 export function trot(s, c, pl, mud) {
   const n = len(c.r), k = c.k + c.d; if (c.by || c.hs || c.st !== 0 || mud > 0 || pl.pace > 1 || pl.e > LANES.light || (c.tw | 0) >= LANES.puff || c.id % 3 === 0 || k < 1 || k >= n - 1 || len.inLane(c.r, k)) return null;
   const L = lanePath(s, c.r, c.d), x = L[k * 2], y = L[k * 2 + 1], at = s.wt.cartAt, fx = c.x - c.cx, fy = c.y - c.cy; if (cheb(x, y, c.x, c.y) !== 1 || laneAt.narrow(s, c.r, k)) return null;
-  for (let j = 0; j < 4; j++) { const a = (c.k + j * c.d) * 2, b = a + 2 * c.d; if (b < 0 || b >= n * 2 || (L[b] - L[a]) * fx + (L[b + 1] - L[a + 1]) * fy <= 0 || (j && at.get(L[b] * 4096 + L[b + 1]))) return null; } // un virage, un attelage devant : au pas
+  for (let j = -4; j < 4; j++) { const a = (c.k + j * c.d) * 2, b = a + 2 * c.d; if (a < 0 || a >= n * 2 || b < 0 || b >= n * 2 || (L[b] - L[a]) * fx + (L[b + 1] - L[a + 1]) * fy <= 0 || (j > 0 && at.get(L[b] * 4096 + L[b + 1]))) return null; } // un virage (devant, ou à peine passé), un attelage devant : au pas
   if (at.get(x * 4096 + y) || s.blocked(x, y, c.h)) return null;
   c.tw = (c.tw | 0) + 1; return [x, y];
 }

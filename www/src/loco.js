@@ -51,6 +51,14 @@ faceToward.ready = (mesh, q, dt, o) => {
   q.tw = (q.tw ?? TURN.wait) - dt; return q.tw <= 0 || (faceToward.left(mesh) < TURN.left && (!o || Math.abs(wrap(Math.atan2(mesh.position.x - o.position.x, mesh.position.z - o.position.z) - o.rotation.y)) < 2 * TURN.left));
 };
 
+// Cheval attelé : le conducteur (cart_drive.js) l'a déjà placé pour cette image ; ici le corps : l'encolure vers le virage, l'échine sur la pente, la cadence des jambes.
+function led(mesh, u, mv, dr, dt, hmap) {
+  const p = mesh.position, sh = u.shaft, base = sh && sh[1]-- > 0 ? sh[0] : dr.yaw, dy = wrap(base + Math.max(-0.24, Math.min(0.24, wrap(dr.yaw - base))) - mesh.rotation.y), turn = dy * Math.min(1, dt * 10);
+  p.x = dr.x; p.z = dr.z; mesh.rotation.y = wrap(mesh.rotation.y + turn); mv.yaw = mv.hd = mesh.rotation.y; mv.tw = 0; mv.lean = 0; mv.bank += (Math.max(-0.05, Math.min(0.05, -dr.k * dr.v * dr.v * 0.02)) - mv.bank) * Math.min(1, dt * 5);
+  if (hmap) { const ax = Math.sin(mesh.rotation.y) * 0.7, az = Math.cos(mesh.rotation.y) * 0.7, pit = Math.atan((groundSmooth(hmap, p.x + ax, p.z + az) - groundSmooth(hmap, p.x - ax, p.z - az)) / 1.4); p.y = groundSmooth(hmap, p.x, p.z); mv.pit = (mv.pit || 0) + (Math.max(-0.5, Math.min(0.5, pit)) - (mv.pit || 0)) * Math.min(1, dt * 6); }
+  mesh.rotation.x = (u.strain || 0) - (mv.pit || 0); mesh.rotation.z = mv.bank; u.spd = dr.v; u.rate = Math.max(LOCO.rateMin, Math.min(LOCO.rateMax, dr.v / (u.rig ? WALK_V.rig * strideK(dr.v) : WALK_V.proc))); return dr.v;
+}
+
 // Une frame pour une entité : suit la cible (tx, tz), oriente, colle au sol, fixe u.spd (m/s) et u.rate (cadence d'anim).
 export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const u = mesh.userData, p = mesh.position;
@@ -60,7 +68,8 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const fc = u.fcY; if (fc && fc.t > 0 && dt > 0) fc.t = u.fight ? 0 : fc.t - dt;
   const st = u.seat; // tenu par ce qui le porte (roulier sur son banc : cart_fx.js) : ni pas ni inertie
   if (u.spot && u.spot.talk && (st || u.off || u.lift || u.fight)) u.spot = null; // le pas de causerie (talk_body.js) s'efface devant tout ce qui tient le corps
-  if (st && Number.isFinite(st.x)) { p.set(st.x, st.y, st.z); mesh.rotation.set(0, st.yaw, 0); mv.vx = mv.vz = 0; mv.yaw = st.yaw; mv.tx = tx; mv.tz = tz; mv.lt = 0; u.spd = 0; u.rate = 1; return 0; }
+  if (st && Number.isFinite(st.x)) { p.set(st.x, st.y, st.z); mesh.rotation.set(st.rx || 0, st.yaw, st.rz || 0); mv.vx = mv.vz = 0; mv.yaw = st.yaw; mv.tx = tx; mv.tz = tz; mv.lt = 0; u.spd = 0; u.rate = 1; return 0; }
+  const dr = u.drive; if (dr && dr.on > 0 && dt > 0 && dt < 1) { dr.on--; mv.tx = tx; mv.tz = tz; mv.lt = 0; return led(mesh, u, mv, dr, dt, hmap); } // cheval attelé, mené par son conducteur (cart_drive.js)
   const so = u.spot; // pas fait vers la chose qu'on touche (anim_live.js) : tenu tant que la case simulée ne change pas
   if (so) { if (so.tx === undefined) { so.tx = tx; so.tz = tz; } if (so.tx !== tx || so.tz !== tz) u.spot = null; else { tx = so.x; tz = so.z; } }
   if (u.off) { tx += u.off[0]; tz += u.off[1]; } // contre la paroi qu'il grimpe, ou sur le faîte (climb_fx.js)

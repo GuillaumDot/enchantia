@@ -38,7 +38,7 @@ function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheva
     if (nu) { if (o) ctx.scene.remove(o); else { nu.position.set(c.cx * 2, groundY(ctx, c.cx, c.cy), c.cy * 2); nu.userData.yaw = Math.atan2(c.x - c.cx, c.y - c.cy); } o = nu; ctx.scene.add(o); G.carts.set(c.id, o); }
     if (!o) continue;
     G.seen.add(c.id);
-    o.userData.tied = stepCart(ctx, o, c, dt, groundY(ctx, c.cx, c.cy)); // attelée : brancards au flanc du cheval, roues qui tournent ; épave : penchée sur le bas-côté
+    o.userData.tied = stepCart(ctx, o, c, dt, groundY(ctx, c.cx, c.cy), s); // attelée : brancards au flanc du cheval, roues qui tournent ; épave : penchée sur le bas-côté
     const dm = seatDriver(ctx, s, o, c, G); if (dm) G.held.add(dm); // le roulier sur son banc, à la roue, ou dans la bâche (cart_fx.js)
     cargoTick(o, c, dt); // ce qu'elle transporte, sur le plancher (gfx_cargo.js)
   }

@@ -1287,10 +1287,13 @@ Object.assign(EXPORTS, {
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
 // >>> routes larges et voies : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('road_width', 'cart_lane'); ALL.push('road_width', 'cart_lane');
+CORE.push('road_width', 'cart_lane', 'cart_drive', 'cart_sway', 'road_bed'); ALL.push('road_width', 'cart_lane', 'cart_drive', 'cart_sway', 'road_bed');
 Object.assign(EXPORTS, {
   road_width: 'ROADW roadWidth widenRoads',
-  cart_lane: 'LANES lanePath laneAt narrowAhead overtake trot' });
+  cart_lane: 'LANES lanePath laneAt narrowAhead overtake trot',
+  cart_drive: 'DRIVE newDrive drive readRig roomOf lead',
+  cart_sway: 'SWAY sway',
+  road_bed: 'BED bedAt' });
 // <<< routes larges et voies
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
