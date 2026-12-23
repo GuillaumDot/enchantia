@@ -10531,7 +10531,7 @@ await test('Légendes : la traque se resserre signe à signe sans donner le gît
   LL.fallen(s, q, hunter, 'lgd'); assert(LT.stalkState(s, Q) === 0 && LT.trailsOf(s).length === 1 && !(s.milestones & 8), 'il la cherche encore'); assert(/vieux|froide|net/.test(LT.readSign(s, p, den[0], den[1]).text), 'plus rien de frais');
   const L2 = await M.save.loadLocalTlv((await M.save.saveLocalTlv(s)).bytes); assert(JSON.stringify(L2.w.lgd) === JSON.stringify(s.w.lgd) && L2.ext[LL.legendsOf(s)[0].i].lgd === s.ext[LL.legendsOf(s)[0].i].lgd, 'tout se sauvegarde');
   assert(M.lgd_talk.heardLgd(s, { k: 'lgd', a: [LD.LGD_KINDS.indexOf(q.k), M.lgd_talk.SAID.slain, hunter], x: 0, y: 0, d: at, at: -1 }) && LT.stalkState(s, Q) === 2 && !LT.trailsOf(s).length && /par d'autres/.test(LT.beastLines(s)[0].t), 'on le lui apprend, la piste se ferme');
-  const q2 = LL.legendsOf(s)[0], d2 = LL.legendDen(s, q2); LL.fallen(s, q2, p); assert(LT.stalkState(s, { tg: q2.i }) === 1 && s.milestones & 8 && s.events.some((e) => e.key === 'apex_slain') && /sous tes yeux/.test(LT.beastLines(s)[0].t), 'de sa main : jalon et Livre');
+  const q2 = LL.legendsOf(s)[0], d2 = LL.legendDen(s, q2); LL.fallen(s, q2, p); assert(LT.stalkState(s, { tg: q2.i }) === 1 && s.milestones & 8 && s.events.some((e) => e.key === 'apex_slain') && /sous tes yeux/.test(LT.beastLines(s)[0].t), 'de sa main : jalon et Livre'); assert(s.ext[q2.i].lgd === 2, 'morte de sa main : il sait son nom, la dépouille le porte');
 });
 
 await test('Légendes : le pays en parle, le chasseur se paie, le bourg met la tête à prix ; une troupe se lève, suit la piste, gagne ou laisse filer', async () => {
@@ -10555,6 +10555,14 @@ await test('Légendes : le pays en parle, le chasseur se paie, le bourg met la t
   assert(!s.w.ex.L.length && s.events.some((e) => e.t === 'expedition' && e.k === 'won') && P.some((i, k) => getNpc(s, i).copper > cu[k]), 'la prime se partage'); 
 });
 
+await test('Bête tuée : le sursaut du coup passe avant la chute, elle reste à terre au lieu de se relever', async () => {
+  const L = async (m) => await import(SRC + m + '.js'), A = await L('anim3d'), F = await L('fight_fx'), T = await import('./vendor/three.module.min.js');
+  const s = createWorldState(7), sc = new T.Group(), wolf = { faction: 3, bitFlags: 256 | FL.ALIVE, beastVar: 0, stage: 1 }, a = spawn(s, { ...wolf, gridX: 10, gridY: 10 }), d = spawn(s, { ...wolf, gridX: 11, gridY: 10 });
+  const mk = (i) => { const m = A.buildEntityMesh(getNpc(s, i, {}), { beast: true, kind: 'wolf' }); sc.add(m); return m; }, app = { state: s, ctx: { entityMeshes: new Map([[a + 1, mk(a)], [d + 1, mk(d)]]) } }, m = app.ctx.entityMeshes.get(d + 1);
+  const hit = { t: 'hit', a, d, dmg: 9, part: 0 }, log = [], late = F.fightLate, play = (n) => () => { log.push(n); A.playAction(m, n); }; F.feedFight(app, [hit, { t: 'death', idx: d, by: a }]);
+  assert(late(app, hit, play('hit')) && late.at(d, play('die')) && !log.length, 'le contact est attendu'); for (let k = 0; k < 20; k++) F.stepFight(app.ctx, s, 0.1); // une image lente : tout échoit ensemble
+  assert(log.join() === 'hit,die' && m.userData.anim === 'die', log.join() + ' : ' + m.userData.anim); for (let k = 0; k < 40; k++) m.userData.rig.update(0.05, m); assert(m.userData.rig.dead > 0.95, 'couchée : ' + m.userData.rig.dead);
+});
 await test('Légendes, à la longue : elles bougent encore passé un mois ; morte seule, le pays finit par le dire ; une tête, une prime ; un loup n\'est pas un chasseur ; domptée puis lâchée, une bête comme les autres', async () => {
   const C = await import(SRC + 'sim_core.js'), LL = M.lgd_life, LT = M.lgd_trail, TK = M.lgd_talk, LH = M.lgd_hunt, LD = M.lgd_data, EX = M.expedition, CT = M.cause_tick || await import(SRC + 'cause_tick.js'), WQ = M.world_quests || await import(SRC + 'world_quests.js'), AD = M.asks_do || await import(SRC + 'asks_do.js'), AS = M.asks || await import(SRC + 'asks.js'), ME = M.memo || await import(SRC + 'memo.js'), TB = M.tid_born || await import(SRC + 'tid_born.js'), TS = M.tid_say || await import(SRC + 'tid_say.js');
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); M.grid.getCell.sparse(s.grid, true); const p = s.playerIdx; setNpc(s, p, { gridX: 900, gridY: 900 });

@@ -91,6 +91,7 @@ export function fallen(s, q, by = -1, how = '') {
   if (by >= 0 && getNpc(s, by, V).bitFlags & FL.BEAST) by = (s.ext[by] || {}).follow ? s.playerIdx : -1; // une bête n'est pas un chasseur ; celle du héros l'est pour lui
   const n = getNpc(s, q.i, N), c = q.g[q.g.length - 1] || [n.gridX, n.gridY], off = !n.gridX && !n.gridY, T = { k: q.k, i: q.i, by, d: s.day, x: off ? c[0] : n.gridX, y: off ? c[1] : n.gridY, n: q.n, b: q.b };
   if (how) T.how = how; if (by === s.playerIdx && by >= 0 || (s.ext[by] || {}).follow || heroNear(s, T.x, T.y)) T.h = 1; else if (q.z) { T.z = q.z; T.g = q.g; T.nm = s.ext[q.i] && s.ext[q.i].lgd > 1 ? 1 : 0; } // h : le héros y était ; sinon il la cherche encore
+  if (T.h && how !== 'tame' && s.ext[q.i]) s.ext[q.i].lgd = 2; // morte sous ses yeux : il sait son nom, le Livre le dit
   B.K.push(T); if (B.K.length > LGD.dead) B.K.shift();
   if (T.h && by >= 0 && how !== 'tame' && !(s.milestones & 8)) { s.milestones |= 8; s.events.push({ t: 'milestone', key: 'apex_slain', tick: s.tick }); } // jalon « Le grand prédateur abattu »
   emit(s, by >= 0 ? 'slain' : 'lost', q, { by, how, x: T.x, y: T.y }); return T;
