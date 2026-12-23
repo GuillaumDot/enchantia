@@ -90,6 +90,18 @@ export function entryOf(s, x, y, look) {
   }
   return best;
 }
+// Au moment d'entrer (la création a duré, la rue a vécu) : la case de départ, ou sa plus proche voisine d'où personne ne barre les premiers pas.
+entryOf.clear = (s, at, from) => {
+  const me = s.playerIdx, L = []; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) L.push([from[0] + dx, from[1] + dy, Math.hypot(dx, dy)]);
+  const l0 = Math.hypot(from[0] - at[0], from[1] - at[1]) || 1, ux = (from[0] - at[0]) / l0, uy = (from[1] - at[1]) / l0;
+  for (const [x, y] of L.sort((a, b) => a[2] - b[2])) {
+    if ((x - at[0]) * ux + (y - at[1]) * uy < ENTRY.min || !straight(s, x, y, at[0], at[1]) || s.blocked(x, y, me)) continue; // toujours hors du champ, par le bas
+    const n = Math.max(Math.abs(x - at[0]), Math.abs(y - at[1])); let ok = true;
+    for (let k = 1; k <= 3 && ok; k++) ok = !s.blocked(Math.round(x + (at[0] - x) * k / n), Math.round(y + (at[1] - y) * k / n), me);
+    if (ok) return [x, y];
+  }
+  return from;
+};
 
 // Le départ de cette graine (salt : génération). { k, kind, x, y, from, yaw, mark, … } ; un départ introuvable laisse la place au suivant.
 export function pickScene(s, salt = 0, only = -1) {

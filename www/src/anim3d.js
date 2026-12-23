@@ -182,7 +182,7 @@ function autoLocomotion(dt, mesh, u) { // marche en mouvement (u.spd : loco.js) 
   if (!LOCO.test(u.anim) && u.anim !== u.actOn) { if (STAY.test(u.anim) || u.t < (u.spd > 0.35 ? (u.rig && u.rig.busy > 0.15 && HURT.test(u.anim) ? Math.min(1.1, u.t + u.rig.busy) : 0.4) : Math.max(2.5, u.rig && u.rig.busy ? u.t + u.rig.busy : 0))) return; u.actOn = null; } // coup reçu, réveil… : la marche reprend la main (héros compris)
   if (u.spd > 0.35) { if (!walking) { playAction(mesh, 'walk'); u.it = 0; u.actOn = null; } return; }
   if (u.spd > 0.12 || u.it < (walking ? 0.15 : 0.35)) return;
-  let want = u.tote || ((npc || u.seat) && (u.act || (u.look && u.look.idle))) || 'idle'; // u.tote : la charge portée à bras (gfx_tote.js) ; u.seat : le héros en selle (cart_fx.seatRiders)
+  let want = u.tote || u.nap || ((npc || u.seat) && (u.act || (u.look && u.look.idle))) || 'idle'; // u.tote : la charge portée à bras (gfx_tote.js) ; u.seat : le héros en selle (cart_fx.seatRiders) ; u.nap : le héros endormi à la reprise d'une partie (intro.js)
   if (want !== 'idle' && !has(want)) want = 'idle';
   if (u.anim === want && !((u.seat || u.offU === 2) && poseOf.lost(u.rig && u.rig.flow, want))) return; // assis ou couché sur un meuble, la tenue perdue (un geste l'a fait lever) se reprend
   if (u.anim === 'sleep_curled' && has('wake')) { playAction(mesh, 'wake'); u.actOn = 'wake'; u.it = 0; return; }

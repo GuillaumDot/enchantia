@@ -157,7 +157,8 @@ function face(yaw) { // l'oreille suit le regard de la caméra : ce qui est à d
   if (l.forwardX) { l.forwardX.setTargetAtTime(fx, t, 0.03); l.forwardY.value = 0; l.forwardZ.setTargetAtTime(fz, t, 0.03); l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0; } else if (l.setOrientation) l.setOrientation(fx, 0, fz, 0, 1, 0); // glissé 30 ms : pas de clic au virage
 }
 // Son du jeu coupé dans les Réglages : le moteur s'endort, la musique du téléphone continue seule (session « ambient », native_bridge).
-unlock.sound = (on) => { unlockAudio.off = !on; const c = A.ctx; if (c) (on ? c.resume() : c.suspend()).catch(() => {}); return !!on; }; // coupé : les gestes ne le relancent plus
+unlock.sound = (on) => { const was = unlockAudio.off; unlockAudio.off = !on; const c = A.ctx; if (on && was && !c) unlock().catch(() => {}); // partie ouverte son coupé (rien n'avait été créé, la musique du téléphone jouait seule) : il naît sur ce geste
+  if (c) (on ? c.resume() : c.suspend()).catch(() => {}); return !!on; }; // coupé : les gestes ne le relancent plus
 unlock.surround = (on) => { SP.hrtf = on !== false; return SP.hrtf; }; // Réglages « Son 3D » : HRTF (casque) ou panoramique simple (haut-parleur)
 unlock.music = (on) => { MUS.off = on === false; if (MUS.off && MUS.on) stopCombatMusic(A, null, 'swap'); return !MUS.off; }; // Réglages « Musique de combat »
 

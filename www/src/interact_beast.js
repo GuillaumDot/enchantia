@@ -77,6 +77,7 @@ export function useBeast(s, idx, it, opt) {
 
 // Par pas de simulation : les compagnons (ext.follow) appliquent leur ordre d'escouade (squad.js : suivre, tenir, aller à…).
 export function stepCompanions(s) {
+  if (s.settings.nap && !s.combat) return; // partie quittée ou pas encore reprise : tout le groupe dort (rest.dozeOff, rest_open.js)
   const nap = s.wt && s.wt.wait && s.wt.wait.slept, sn = s.wt && s.wt.mate && s.wt.mate.nap; // dormeurs du camp (npc_camp.js) : le vrai sommeil, jusqu'au départ ou à l'alerte ; le somme du jour (mate_answer.js)
   for (const k in s.ext) {
     const e = s.ext[k]; if (!e || !e.follow) continue;

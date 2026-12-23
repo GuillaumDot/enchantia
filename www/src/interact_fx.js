@@ -108,7 +108,7 @@ function itName(app, it) {
 
 // Exécute l'interaction avec mise en scène ; retourne le texte du toast ('' si dialogue ouvert / roue).
 export function actInteract(app, it) {
-  const s = app.state; if (!it || !s) return '';
+  const s = app.state; if (!it || !s) return ''; app.acted = 1; // première interaction : l'indice (hints.js)
   const I = setup(app), p = getNpc(s, s.playerIdx, P), pm = app.ctx.entityMeshes.get(p.entityId), [x, , z] = targetPos(app, it);
   faceToward(pm, x, z); // tient tant que le héros ne repart pas (loco.js)
   hapticTap('light'); resolveSoundAsset('ui_tap')();
