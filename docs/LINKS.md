@@ -1,6 +1,6 @@
 # Points LINK entre modules
 
-Généré par `node tools/links.mjs --open --write` le 2026-12-23 sur : main, PR 142, PR 185, PR 186, PR 187, PR 188, PR 189, PR 190, PR 191, PR 192, PR 193.
+Généré par `node tools/links.mjs --open --write` le 2026-12-23 sur : main, PR 142, PR 195, PR 196, PR 197, PR 198, PR 199, PR 200, PR 201, PR 202, PR 203, PR 204, PR 205, PR 206, PR 207, PR 208, PR 209.
 Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans dépendre de sa présence (il marche seul sur main).
 
 ## Convention
@@ -10,7 +10,7 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 - Les noms dans WANT font foi : le fil fournisseur exporte ces noms-là, ou la fusion d'harmonisation accorde l'un à l'autre. À l'harmonisation, les imports dynamiques peuvent devenir statiques.
 - Une ligne « ✗ fonction absente » = les deux fils n'ont pas le même nom : à accorder avant ou pendant la fusion (sinon `ask` rend `null` en silence).
 
-## Demandes (67)
+## Demandes (71)
 
 | demandeur | forme | module voisin | fonction | état | vu dans |
 |---|---|---|---|---|---|
@@ -81,6 +81,10 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 | wr_links | registre | ruin_past.js | ruinsNear | ✓ sur main | main |
 | wr_links | registre | ruin_past.js | pastLine | ✓ sur main | main |
 | wr_links | registre | interact_npc.js | nameOf | ✓ sur main | main |
+| carto_links | registre | barter_need.js | wantsOf | ✓ sur main | PR 197 |
+| carto_links | registre | barter_need.js | spareOf | ✓ sur main | PR 197 |
+| carto_links | registre | barter_need.js | wordsOf | ✓ PR 207 | PR 197 |
+| carto_links | registre | refuse.js | whyNot | ✓ PR 207 | PR 197 |
 
 ## Notes « à brancher » dans le code (9)
 
