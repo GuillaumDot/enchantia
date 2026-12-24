@@ -6,6 +6,7 @@ import { featsIn, FEAT } from './biome_feat.js';
 import { RUIN, FALL, VIOLENT, ruinKind, ruinFall, ruinSpots } from './ruin_plan.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { OUTER } from './settle_strait.js';
 import { moodOf, ruinTemper, MOOD } from './ghost_mind.js';
 
 export const GHOST_KIND = Object.freeze({ LOST: 0, REVENANT: 1, WAILING: 2, WARDEN: 3 }); // âme en peine, revenant, pleureuse, gardien
@@ -103,6 +104,7 @@ function make(seed, f, id, taken) {
   cache.set(id, p); return p;
 }
 
+const OLD = { sunken: [RUIN.FORT, FALL.WAR], crypts: [RUIN.CHAPEL, FALL.PLAGUE], caldera: [RUIN.FORT, FALL.FIRE], glacier: [RUIN.CHAPEL, FALL.FAMINE] }; // monuments de Z4 et Z5 (settle_master.js)
 const NAMED = { vieuxguet: [RUIN.FORT, FALL.WAR], steles: [RUIN.FIELD, FALL.WAR] }; // lieux nommés du grand monde (settle_camps.js)
 // Toutes les ruines de l'île : curiosités FEAT.RUIN + forts et champs de bataille nommés. Calculé une fois par graine.
 export function ruinList(seed) {
@@ -111,6 +113,7 @@ export function ruinList(seed) {
   const taken = new Set(SITES.map((t) => t.name)), L = [];
   for (const f of featsIn(seed, -720, -720, 720, 720, [])) if (f.k === FEAT.RUIN) L.push(make(seed, f, 'f' + f.id, taken));
   for (const t of SITES) if (NAMED[t.key]) L.push(make(seed, { key: t.key, x: t.x, y: t.y, r: t.r, z: t.zone | 0, kind: NAMED[t.key][0], fall: NAMED[t.key][1], name: t.name }, 's' + t.key));
+  for (const t of OUTER.places) if (OLD[t.key]) L.push(make(seed, { key: t.key, x: t.x, y: t.y, r: t.r, z: t.zone | 0, kind: OLD[t.key][0], fall: OLD[t.key][1], name: t.name }, 's' + t.key));
   return (all = L);
 }
 export const ruinById = (seed, id) => ruinList(seed).find((p) => p.id === id) || null;

@@ -22,7 +22,7 @@ function seen(s, m, pts) {
   const L = []; let on = null; for (const [x, y] of pts) { if (!revealFog.isRevealed(s, Math.round(x), Math.round(y))) { on = null; continue; } if (!on) L.push(on = []); on.push(x + 0.5, y + 0.5); }
   LINES.set(pts, { m, v: m.seenVer, L }); return L;
 }
-let PATHS = null; const paths = () => PATHS || (PATHS = [...SITES.map((t) => t.path), ...OUTER.paths.map((r) => r.cells)].filter(Boolean).map((c) => { const p = []; for (let i = 0; i < c.length; i += 2) p.push([c[i], c[i + 1]]); return p; }));
+let PATHS = null; const paths = () => PATHS || (PATHS = [...[...SITES, ...OUTER.places].map((t) => t.path), ...OUTER.paths.map((r) => r.cells)].filter(Boolean).map((c) => { const p = []; for (let i = 0; i < c.length; i += 2) p.push([c[i], c[i + 1]]); return p; }));
 let SPANS = null; // les ponts des routes (ni les berges, ni les gués)
 const spans = () => { if (SPANS) return SPANS; const S = new Set([bridgeAt.grand.of()].filter(Boolean)); for (const r of ROADS) for (const [x, y] of r.pts) { const b = bridgeAt(Math.round(x), Math.round(y)); if (b && !b.quay && b.type > BRIDGE.STONES) S.add(b); } SPANS = [...S].map((b) => ({ b, key: bridgeOk.key(b), x: Math.round((b.line[0] + b.line[2]) / 2), y: Math.round((b.line[1] + b.line[3]) / 2) })); return SPANS; };
 

@@ -50,6 +50,7 @@ export function placesOf(seed) {
   }
   for (const t of sites) { const q = SITE[t.kind]; if (q) add(q[0], q[1], 'site', t.id, t.name, t.x, t.y, q[2], t.zone); }
   if (here) {
+    for (const t of OUTER.places) if (t.kind === 'ruin') add(LOOT, 4, 'outer', t.key, t.name, t.x, t.y, LAIR.HAUNT, t.zone); // le monument du pays (settle_master.js)
     for (const m of MINES) add(FARM, 1, 'mine', m.key, m.name, m.x, m.y);
     for (const m of wildMines()) add(LOOT, 0.7, 'mine', m.key, m.name, m.x, m.y);
   }

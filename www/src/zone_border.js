@@ -12,6 +12,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { BRIDGE, bridgeAt } from './bridge_plan.js';
+import { OUTER } from './settle_strait.js';
 import { ARMY, rosters } from './army.js';
 import { inView, bring } from './cause_acts.js';
 import { townOf } from './economy.js';
@@ -28,7 +29,8 @@ let L = null;
 
 export function passesOf() {
   if (L) return L; const seed = zoneGraph.of().seed, at = (x, y) => { const c = subZoneAt.both(seed, x, y); return c >= 0x8000 ? 0 : c & 255; }, out = [];
-  const add = (a, b, x, y, road, r) => { if (a > b) [a, b] = [b, a]; if (out.some((p) => p.a === a && p.b === b && Math.hypot(p.x - x, p.y - y) < BORDER.apart)) return; out.push({ i: out.length, a, b, x, y, road, royal: r && r.royal ? 1 : 0, ...what(r, x, y) }); };
+  const add = (a, b, x, y, road, r) => { if (a > b) [a, b] = [b, a]; const q = r && [...OUTER.places, ...OUTER.passes].find((o) => (o.pass || o).a === a && (o.pass || o).b === b && (o.pass || o).road === road && Math.hypot(o.x - x, o.y - y) <= BORDER.apart); if (q) { x = q.x; y = q.y; } // tenu à la porte runique, sinon entre les deux épaules du col (settle_master.js)
+    if (out.some((p) => p.a === a && p.b === b && Math.hypot(p.x - x, p.y - y) < BORDER.apart)) return; out.push({ i: out.length, a, b, x, y, road, royal: r && r.royal ? 1 : 0, ...what(r, x, y) }); };
   ROADS.forEach((r, k) => { const c = r.cells; let z = at(c[0], c[1]); for (let j = 2; j < c.length; j += 2) { const q = at(c[j], c[j + 1]); if (q !== z && q && z && Math.abs(q - z) === 1) add(z, q, c[j], c[j + 1], k, r); if (q) z = q; } });
   const G = zoneGraph(seed); for (let z = 1; z < 5; z++) if (!out.some((p) => p.a === z && p.b === z + 1)) { // aucune chaussée : le sentier des bois, d'un repaire à l'autre
     const P = G.zones[z - 1].poles[SUB.MOBS - 1], Q = G.zones[z].poles[SUB.MOBS - 1], n = Math.max(1, Math.round(Math.hypot(Q.x - P.x, Q.y - P.y))); let hit = null;
@@ -37,7 +39,8 @@ export function passesOf() {
   for (const t of SETTLEMENTS) { const g = (t.gates || []).find((q) => q.to && q.to[0] === -1); if (g) out.push({ i: out.length, a: 5, b: 0, x: Math.round(g.x), y: Math.round(g.y), road: -1, royal: 1, kind: 'gate', name: 'la porte du Grand Pont' }); }
   return (L = out);
 }
-function what(r, x, y) { // un pont sur la chaussée, la porte d'un bourg clos, sinon un défilé
+function what(r, x, y) { // la porte runique, un pont sur la chaussée, la porte d'un bourg clos, sinon un défilé
+  if (r && r.royal && OUTER.places.some((t) => t.kind === 'runes' && Math.hypot(t.x - x, t.y - y) < 2)) return { kind: 'gate', name: 'la porte runique' };
   if (r) { const c = r.cells; let j = 0, bd = 1e9; for (let k = 0; k < c.length; k += 2) { const d = Math.abs(c[k] - x) + Math.abs(c[k + 1] - y); if (d < bd) { bd = d; j = k; } }
     for (let k = Math.max(0, j - BORDER.span * 2); k <= Math.min(c.length - 2, j + BORDER.span * 2); k += 2) { const b = bridgeAt(c[k], c[k + 1]); if (b && !b.quay) return { kind: 'bridge', name: 'le ' + BRIDGE.NAME[b.type], br: bridgeOk.key(b) }; } }
   for (const t of SETTLEMENTS) if ((t.walls || []).length && (t.gates || []).some((g) => Math.hypot(g.x - x, g.y - y) <= BORDER.gate)) return { kind: 'gate', name: 'la porte ' + (/^Les /.test(t.name) ? 'des ' + t.name.slice(4) : /^[AEIOUYÉ]/.test(t.name) ? 'd\'' + t.name : 'de ' + t.name) };

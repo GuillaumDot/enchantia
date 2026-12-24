@@ -2,9 +2,11 @@
 // son nom, son rôle et sa région, mais cherche autour de son emplacement de principe le site que le pays lui offre dans CETTE
 // partie : un coeur plat et sec, des terres à labourer à sa porte, et ce que son nom promet — Port-aux-Saules sur une eau,
 // Gué-du-Moulin au bord d'une rivière, Rochefer au pied de la roche, Tourbe-Noire dans la tourbière, Fort Gardebrume sur une
-// hauteur, Sylve-Haute et Bois-Joli sous les arbres. need : poids de chaque attente { river, lake, water, forest, rock, bog, hill, meadow, hidden }.
+// hauteur, Sylve-Haute et Bois-Joli sous les arbres. need : poids de chaque attente { river, lake, water, forest, rock, bog, hill, meadow, hidden, dry, fleuve }.
 import { probe, around, bank } from './settle_land.js';
 import { hf } from './settle_grid.js';
+import { fleuveOf } from './fleuve.js';
+import { variantOf } from './zone_canon.js';
 
 const REACH = { city: 22, town: 26, village: 26, hamlet: 24, cross: 14 }, GAP = 20, H = {};
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -18,6 +20,7 @@ function wants(need, c, h, pool) { // ce que le lieu attend de ses abords (couro
   if (need.rock) sc += need.rock * (Math.min(1, h.rock / (q * 0.5)) * 3 + c.e * 2);
   if (need.bog) sc += need.bog * Math.min(1, (h.bog + pool * 2) / (q * 0.5)) * 3;
   if (need.hill) sc += need.hill * clamp((c.e - h.e) * 30, -1, 2);
+  if (need.dry) sc -= need.dry * Math.min(1, h.wet / 4) * 3; // une butte : pas d'eau au pied des murs
   if (need.meadow) sc += need.meadow * (h.meadow / q) * 3;
   return sc;
 }
@@ -35,13 +38,13 @@ function score(d, x, y, R, floor) { // note d'un site de bourg : coeur (3 cercle
   const dd = Math.hypot(x - d.x, y - d.y) / R, core = -wet * (need.bog ? 2.5 : 5) - (hi - lo) * 30 - dd * dd * 1.8 + (hf(d.id * 977 + 13, x * 31 + y, 0x51fe) - 0.5) * 1.4;
   if (core + d.top < floor) return -98; // même avec des abords parfaits, ce site ne battrait pas le meilleur déjà vu
   const h = around(x, y, r + 4, r + 14, H, 4, 12);
-  return core + 1.5 * h.flat / h.n + wants(need, c, h, pool);
+  return core + 1.5 * h.flat / h.n + wants(need, c, h, pool) + (need.fleuve ? need.fleuve * 4 * (1 - Math.min(1, Math.abs(bank(x, y) - r - 11) / 9)) : 0); // un port du Fleuve : la place d'un bassin entre ses murs et la rive
 }
 
 // Site d'un bourg d : { x, y } le mieux noté à portée de son emplacement de principe, à bonne distance des lieux déjà fondés.
 // Ce que son nom promet (rivière, lac, tourbière) introuvable à portée : il va le chercher plus loin (wide).
 export function pickSite(d, placed = [], wide = 1) {
-  const R = Math.round((REACH[d.kind] || 20) * wide), r = d.r | 0, st = wide > 1 ? 5 : 4, need = d.need || {}; let best = null, bs = -50;
+  const R = Math.round((d.reach || REACH[d.kind] || 20) * wide), r = d.r | 0, st = wide > 1 ? 5 : 4, need = d.need || {}; let best = null, bs = -50;
   d.top = 1.5; for (const k in need) d.top += need[k] * (k === 'hill' ? 2 : k === 'forest' || k === 'rock' ? 5 : 4); // le mieux que des abords puissent rapporter
   for (let oy = -R; oy <= R; oy += st) for (let ox = -R; ox <= R; ox += st) {
     if (ox * ox + oy * oy > R * R) continue;
@@ -55,6 +58,20 @@ export function pickSite(d, placed = [], wide = 1) {
     if (need.river >= 2 ? h.river < 2 : need.lake >= 2 ? h.lake < 3 : h.bog < 6) { const far = pickSite(d, placed, 1.8); if (far.fit > best.fit) best = far; }
   }
   return best || (wide < 4 ? pickSite(d, placed, wide * 1.7) : { x: d.x, y: d.y, fit: -99 }); // tout est pris à portée (un voisin s'est rapproché) : plus loin
+}
+// Ce que la variante de la Z1 impose aux ports et à la capitale, avant de chercher leur site : Bourg de Colline, une hauteur au sec ; Port de Brume,
+// la rive du Fleuve commun, avec bassin et ponton ; Port-aux-Saules la suit s'il passe à sa portée (d.far), sinon il garde son lac. Le pays historique ne bouge pas.
+const old = (seed) => variantOf.combo(seed).join('') === '00012';
+pickSite.land = (T, seed) => {
+  const v = variantOf(seed, 1), b = T[0], s = T.find((t) => t.key === 'saules');
+  if (v === 1) { b.need = { hill: 5, meadow: 1, dry: 4 }; b.reach = 38; }
+  if (v === 2 && shore(b, seed, 1e3)) b.feat = ['orchard', 'pasture', 'harbor', 'dock'];
+  if (!old(seed) && shore(s, seed, 125)) s.feat = ['harbor', 'dock', 'pasture'];
+  return T;
+};
+function shore(d, seed, far) { // l'emplacement de principe glisse jusqu'à la rive la plus proche
+  let q = null, bd = far; for (const p of fleuveOf(seed).pts) { const e = Math.hypot(p[0] - d.x, p[1] - d.y), z = probe.raw(p[0], p[1]); if (e < bd && z < 2.4 && (!d.ring || (z >= 1 && z < d.ring[1] - 0.1))) { bd = e; q = p; } }
+  if (!q) return false; const l = Math.hypot(d.x - q[0], d.y - q[1]) || 1, m = Math.min(l, d.r + 14); d.x = Math.round(q[0] + (d.x - q[0]) / l * m); d.y = Math.round(q[1] + (d.y - q[1]) / l * m); d.need = { meadow: 0.5, fleuve: 3 }; return true;
 }
 pickSite.at = (seed, d) => { const old = probe.use(seed), r = pickSite(d); probe.use(old); return r; }; // même bourg, autre graine (essais, outils)
 

@@ -19,11 +19,11 @@ function free(x, y, R) { // disque entièrement libre : ni parcelle, ni champ, n
   }
   return true;
 }
-function spot(t, R, a0, d0, kind, tie = 0.03) { // meilleure place libre autour du bourg pour ce motif : le pays décide (settle_land.fit), a0 départage
+function spot(t, R, a0, d0, kind, tie = 0.03, near = Infinity) { // meilleure place libre autour du bourg pour ce motif : le pays décide (settle_land.fit), a0 départage
   const c = [];
   for (let i = 0; i < 32; i++) {
     const a = a0 + (i & 1 ? -1 : 1) * ((i + 1) >> 1) * 0.2;
-    for (let d = d0; d <= d0 + 7.5; d += 2.5) { const x = Math.round(t.x + Math.cos(a) * d), y = Math.round(t.y + Math.sin(a) * d); if (free(x, y, R + 1)) c.push({ x, y, a, pen: i * tie + (d - d0) * 0.12 }); }
+    for (let d = d0; d <= d0 + 7.5; d += 2.5) { const x = Math.round(t.x + Math.cos(a) * d), y = Math.round(t.y + Math.sin(a) * d); if (bank(x, y) < near && free(x, y, R + 1)) c.push({ x, y, a, pen: i * tie + (d - d0) * 0.12 }); }
   }
   const b = bestSpot(kind, c, R, t.id); if (!b) return null;
   for (let dy = -R - 1; dy <= R + 1; dy++) for (let dx = -R - 1; dx <= R + 1; dx++) WET.set(K(b.x + dx, b.y + dy), 3); // 3 = emprise réservée
@@ -36,6 +36,13 @@ function link(t, s, R, wall, k = '') { // sentier de l'élément à la rue, la p
   pathFrom.ask(t, s.x - s.dx * n, s.y - s.dy * n, { k }, () => track(g[0], g[1], x, y, t.id * 13 + R));
 }
 function water(s, R, seed) { const n = Math.ceil(R) + 1; for (let dy = -n; dy <= n; dy++) for (let dx = -n; dx <= n; dx++) if (Math.hypot(dx, dy) <= R * (0.82 + hf(Math.round(Math.atan2(dy, dx) * 3), seed, 7) * 0.26)) WET.set(K(s.x + dx, s.y + dy), 1); }
+function bankward(t) { let a = 0, b = 1e9; for (let i = 0; i < 24; i++) { const q = i * 0.2618, d = bank(t.x + Math.cos(q) * (t.r + 9), t.y + Math.sin(q) * (t.r + 9)); if (d < b) { b = d; a = q; } } return a; } // un port du fleuve creuse son bassin de ce côté
+function channel(s) { // le bassin s'ouvre sur le Fleuve commun, s'il est à côté : un chenal de trois cases ; rend sa première case dans le lit, ou null
+  let x = s.x, y = s.y, f = bank(x, y); if (!(f < 16)) return null; const C = [];
+  for (let i = 0; i < 24 && f > -0.5; i++) { let b = f, bx = x, by = y; for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const q = bank(x + k, y + j); if (q < b - 0.01) { b = q; bx = x + k; by = y + j; } } if (bx === x && by === y) return null; x = bx; y = by; f = b; C.push(x, y); if (at(x, y) > TC.TOWN) return null; }
+  if (f >= 0) return null; for (let i = 0; i < C.length; i += 2) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const X = C[i] + k, Y = C[i + 1] + j; if (at(X, Y) <= TC.TOWN && bank(X, Y) > 0) { WET.set(K(X, Y), 1); put(X, Y, TC.TOWN); } }
+  return [x, y];
+}
 const fence = (t, s, w, d, gate, k = 'wood') => fenceRun.rect(t, s, w / 2 + 0.4, d / 2 + 0.4, gate, k); // enclos rectangulaire (w x d cases, axe = direction du bourg), entrée côté bourg ; k : bois ou vieux mur (fence_line.js)
 
 const BUILD = {
@@ -46,8 +53,8 @@ const BUILD = {
     return s;
   },
   harbor(t, a0, wall) { // bassin : quai côté bourg, barque au mouillage, filets et tonneaux de salaison
-    const tav = t.lots.find((l) => l.loc === 'tavern_port'), s = spot(t, 5, tav ? Math.atan2(tav.y - t.y, tav.x - t.x) : a0, t.r + 6, 'shore', tav ? 0.06 : 0.03); if (!s) return null;
-    disk(s.x, s.y, 7, TC.TOWN); water(s, 5, t.id); link(t, s, 5.5, wall, 'harbor');
+    const tav = t.lots.find((l) => l.loc === 'tavern_port'), s = (bank(t.x, t.y) < t.r + 30 && spot(t, 5, bankward(t), t.r + 6, 'shore', 0.2, 16)) || spot(t, 5, tav ? Math.atan2(tav.y - t.y, tav.x - t.x) : a0, t.r + 6, 'shore', tav ? 0.06 : 0.03); if (!s) return null;
+    disk(s.x, s.y, 7, TC.TOWN); water(s, 5, t.id); const m = channel(s); if (m) s.mouth = m; link(t, s, 5.5, wall, 'harbor');
     const qx = s.x - s.dx * 5.6, qy = s.y - s.dy * 5.6; disk(qx - s.dx * 1.2 - s.dy * 1.4, qy - s.dy * 1.2 + s.dx * 1.4, 0.8, TC.TOWN); disk(qx, qy, 1.6, TC.PLAZA); // quai en terre battue, remblayé jusque sous la lanterne
     P(t, 'boat_row', s.x + s.dy * 2, s.y - s.dx * 2, s.a + 0.6); P(t, 'boat_row', s.x - s.dx * 1.5 - s.dy * 2.6, s.y - s.dy * 1.5 + s.dx * 2.6, s.a - 1.1);
     for (const sd of [-1, 1]) P(t, 'laundry_line', qx - s.dy * sd * 3.4, qy + s.dx * sd * 3.4, s.a); // filets qui sèchent
@@ -111,7 +118,7 @@ export function pondAt(x, y, R, seed) { water({ x, y }, R, seed); } // étang d'
 // Outils des motifs voisins (settle_kits.js) : place libre choisie par le pays, sentier, clôture, eau, arbre, case sans eau ni arbre.
 layoutFeats.h = { spot, link, fence, water, tree: (x, y) => WET.set(K(Math.round(x), Math.round(y)), 2), dry: (x, y) => { const v = WET.get(K(Math.round(x), Math.round(y))) | 0; return v !== 1 && v !== 2 && bank(x, y) > 1; } };
 const LEVEL = { pond: 3, harbor: 5, stilts: 4 }; // une eau tient sur un sol de niveau : replat propre au motif (t.flats : biome.js, relief.js)
-const keep = (t, f, s) => { if (!s) return null; t.spots[f] = s; if (LEVEL[f]) t.flats.push([s.x, s.y, LEVEL[f] + 3, LEVEL[f] + 1]); return s; };
+const keep = (t, f, s) => { if (!s) return null; t.spots[f] = s; if (LEVEL[f]) t.flats.push([s.x, s.y, LEVEL[f] + 3, LEVEL[f] + 1, ...(s.mouth ? [s.mouth] : [])]); return s; }; // mouth : un bassin ouvert sur le fleuve en prend le niveau (relief.js)
 layoutFeats.add = (t, f, a0, wall) => { const s = keep(t, f, BUILD[f](t, a0, wall)); if (s) t.feat = [...(t.feat || []), f]; return s; }; // motif ajouté par le pays : compté comme les autres (économie, métiers)
 
 export function layoutFeats(towns, KIND) {

@@ -15,6 +15,7 @@ import { OUTER } from './settle_strait.js';
 import { bridgeAt } from './bridge_plan.js';
 import { bedAt } from './road_bed.js';
 import { cellAt, hf, TC } from './settle_grid.js';
+import { lift } from './landform.js';
 
 // MACRO, FINE, PEAK : mètres par unité d'élévation ; BANK : berge au-dessus de l'eau ; BED : lit sous l'eau ; DECK : tablier d'un pont
 // au-dessus de l'eau ; QUAY : sol d'un bourg au-dessus de son eau ; EDGE : largeur (cases) du talus autour d'un replat ; SLOPE : du talus vers le fleuve.
@@ -33,9 +34,10 @@ function disc(x, y, r, r0, own = 0) { // own : motif hors les murs, qui garde so
   for (let ty = (y - m) >> 5; ty <= (y + m) >> 5; ty++) for (let tx = (x - m) >> 5; tx <= (x + m) >> 5; tx++) { const k = DK(tx, ty); (IDX.get(k) || IDX.set(k, []).get(k)).push(i); }
 }
 for (const t of [...SETTLEMENTS].sort((a, b) => (b.r | 0) - (a.r | 0))) disc(t.x, t.y, t.r ? t.r + (t.flat ?? 7) : 6, t.r || 3);
-for (const t of SETTLEMENTS) for (const f of t.flats || []) disc(f[0], f[1], f[2], f[3], 1); // motifs à l'écart qui veulent un sol de niveau (settle_feat.js, settle_kits.js)
+const MOUTH = new Map(); // replat d'un bassin de port ouvert sur le Fleuve -> la case du lit où son chenal débouche
+for (const t of SETTLEMENTS) for (const f of t.flats || []) { const i = DISCS.length; disc(f[0], f[1], f[2], f[3], 1); if (f[4] && DISCS.length > i) MOUTH.set(i, f[4]); } // motifs à l'écart qui veulent un sol de niveau (settle_feat.js, settle_kits.js)
 for (const t of SITES) disc(t.x, t.y, (t.wide || t.r) + 4, t.wide || t.r); // wide : une grande salle bâtie à côté (settle_halls.js)
-for (const t of OUTER.places) if (t.kind !== 'bridge') disc(t.x, t.y, t.r + 4, t.r); // parvis du Grand Pont, citadelle
+for (const t of OUTER.places) if (t.kind !== 'bridge' && t.kind !== 'runes' && t.kind !== 'quay') disc(t.x, t.y, t.r + 4, t.r); // parvis du Grand Pont, citadelle
 for (const l of LOCATIONS) disc(l.x, l.y, 6, 3);
 
 const N = { h: 0, l: 0, w: 0, e: 0 }; // sol naturel, niveau de l'eau si la case est en eau, eau naturelle (rivière, lac, mer), élévation ; objet réutilisé
@@ -44,15 +46,16 @@ function natural(seed, x, y) {
   const ef = lo + (e - lo) * (1 - g.bank * 0.85); // plaine d'inondation : les bosses s'effacent en approchant de la rivière
   const pk = Math.max(0, lo - 0.6), q = lo * 9, st = (sm(0.3, 0.7, q - Math.floor(q)) - (q - Math.floor(q))) * P.STEP * sm(0.52, 0.7, lo); // escarpements d'altitude : la pente se concentre en ressauts
   const big = (P.MACRO * m + P.PEAK * pk * pk + st) * k;
-  N.h = P.FINE * (ef - 0.2) + big;
-  N.e = e; N.w = g.rv || e < 0.2 ? 1 : 0; N.l = N.w ? Math.max(0, big + P.FINE * m * k - 0.1) : N.h - 0.1; // rivière, lac, mer ; sinon mare ou bassin dans sa cuvette
+  N.e = e; N.w = g.rv || e < 0.2 ? 1 : 0; N.h = P.FINE * (ef - 0.2) + big + (N.w ? 0 : lift(seed, x, y)); // butte, crête de frontière, cratère (landform.js)
+  N.l = N.w ? Math.max(0, big + P.FINE * m * k - 0.1) : N.h - 0.1; // rivière, lac, mer ; sinon mare ou bassin dans sa cuvette
   return N;
 }
 
 function levelOf(c, i) { // altitude du replat i : celle du pays en son centre (grandes formes), jamais plus bas qu'un quai
   let v = c.rel.lv[i >> 2]; if (v === v) return v;
+  const q = MOUTH.get(i); if (q) return (c.rel.lv[i >> 2] = natural(c.seed, q[0], q[1]).l + P.QUAY);
   const g = sampleBiome.elev(c.seed, DISCS[i], DISCS[i + 1]), m = Math.max(0, g.lo - 0.2), pk = Math.max(0, g.lo - 0.6);
-  return (c.rel.lv[i >> 2] = Math.max(P.QUAY + 0.15, ((P.MACRO + P.FINE) * m + P.PEAK * pk * pk) * sm(0.2, 0.3, g.e)));
+  return (c.rel.lv[i >> 2] = Math.max(P.QUAY + 0.15, ((P.MACRO + P.FINE) * m + P.PEAK * pk * pk) * sm(0.2, 0.3, g.e) + lift(c.seed, DISCS[i], DISCS[i + 1])));
 }
 
 function chunkOf(c, x, y) {

@@ -16,15 +16,19 @@ import { stepCarts } from './caravan.js';
 import { craftWatercraft, navigateWater } from './explore.js';
 import { inView } from './cause_acts.js';
 import { riverTowns } from './artery_river.js';
+import { OUTER } from './settle_strait.js';
+import { MASTER } from './settle_master.js';
 import { znOf, BEAT } from './zone_state.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, r1 = (v) => Math.round(v * 10) / 10, NO = FL.PLAYER | FL.BEAST | FL.HOSTILE | FL.PRISON | FL.PREGNANT | FL.EMPLOYEE | FL.COMBAT | FL.FLEE;
 const ID = 0, AT = 1, TO = 2, GO = 3, COIN = 4, G = 5, WHO = 6, OWN = 7; // rangs d'une barge
 // near : un bourg à tant de cases de l'eau a son embarcadère (sinon, les plus proches) ; max : barges ; down, up : rangs du tracé (5 cases) par minute ; from, to : heures de route ;
-// stay : heures à quai ; purse : cuivres d'une barge neuve ; cost : planches que le bourg met dans une barge ; every : jours avant d'en refaire une ; relay : heure de la relève de nuit, au quai ; board : cases à pied jusqu'à sa barque
-export const BARGE = Object.freeze({ near: 70, max: 3, down: 0.2, up: 0.1, from: 6, to: 20, stay: 5, purse: 60, cost: 20, every: 6, relay: 2, board: 5 });
+// stay : heures à quai ; haul : cases par heure du charroi entre un embarcadère et son bourg ; tour : jours où une barge vise la même zone, avant la suivante ; purse : cuivres d'une barge neuve ; cost : planches que le bourg met dans une barge ; every : jours avant d'en refaire une ; relay : heure de la relève de nuit, au quai ; board : cases à pied jusqu'à sa barque
+export const BARGE = Object.freeze({ near: MASTER.berth, max: 3, down: 0.2, up: 0.1, from: 6, to: 20, stay: 5, haul: 12, tour: 3, purse: 60, cost: 20, every: 6, relay: 2, board: 5 });
 const seedOf = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0, listOf = (s) => (s.w && s.w.zn && s.w.zn.a.bg) || [];
-export function bargeStops(seed) { const L = riverTowns(seed), A = L.filter((q) => q.d <= BARGE.near); return A.length > 2 ? A : L; }
+let ST = null; // les quais, dans l'ordre du courant : les bourgs riverains, puis l'embarcadère de chaque zone qui n'en a pas (settle_master.js)
+export function bargeStops(seed) { if (ST && ST.seed === seed) return ST.L; const L = riverTowns(seed), A = L.filter((q) => q.d <= BARGE.near), B = A.length > 2 ? A : L, Q = seed === OUTER.seed ? OUTER.quays.filter((q) => !B.some((o) => o.T === q.T)) : []; ST = { seed, L: [...B, ...Q].sort((a, b) => a.i - b.i) }; return ST.L; }
+const homes = (seed) => bargeStops(seed).filter((q) => q.x === undefined); // un armateur vit au bord de l'eau
 const stopOf = (s, id) => bargeStops(seedOf(s)).find((q) => q.T.id === id) || null;
 
 function bargee(s, own, night) { // un homme du bourg, sans attache ni emploi de route : le moins riche ; de jour, jamais un homme que le héros a sous les yeux
@@ -45,10 +49,10 @@ function seat(s, b) { // le batelier est à sa barre ; mort ou parti : la barge 
   const i = b[WHO]; if (i < 0) return; const e = s.ext[i], n = getNpc(s, i, N); if (!e || !(n.bitFlags & FL.ALIVE) || !e.bh || e.follow || n.bitFlags & (FL.HOSTILE | FL.PRISON)) { if (e) { delete e.bh; delete e.afloat; if (e.cart === 0) delete e.cart; } b[WHO] = -1; return; }
   const p = here(s, b), x = Math.round(p[0]), y = Math.round(p[1]); if (n.gridX !== x || n.gridY !== y) setNpc(s, i, { gridX: x, gridY: y }); e.home = [x, y];
 }
-function berth(s, b, here1, h) { // à quai : on vend, on achète pour la suite, on repart quand c'est chargé
-  const L = bargeStops(seedOf(s)), T = here1.T; let best = null, bv = -1;
+function berth(s, b, here1, h) { // à quai : on vend, on achète pour la suite, on repart quand c'est chargé ; tous les BARGE.tour jours une autre zone est servie, là où la marge est la meilleure
+  const A = bargeStops(seedOf(s)), T = here1.T, want = 1 + (b[ID] * 2 + Math.floor(h / 24 / BARGE.tour)) % 5, W = T.zone === want ? [] : A.filter((q) => q.T.zone === want), L = W.length ? W : A; let best = null, bv = -1;
   for (const q of L) { if (q === here1) continue; let v = 0; for (let k = 0; k < 13; k++) v += Math.max(0, stepCarts.margin(s, T, q.T, k)); v = v / (1 + Math.abs(q.i - here1.i) / 60) + (((b[ID] * 7 + s.day * 3 + q.T.id) % 5) / 50); if (v > bv) { bv = v; best = q; } }
-  if (!best) return; const c = { id: -b[ID], g: b[G], c: b[COIN], own: b[OWN], cx: Math.round(T.x), cy: Math.round(T.y), st: 1 }; stepCarts.trade(s, c, T, best.T); b[G] = c.g; b[COIN] = Math.round(c.c); b[TO] = best.T.id; b[GO] = Math.round(h + BARGE.stay);
+  if (!best) return; const c = { id: -b[ID], g: b[G], c: b[COIN], own: b[OWN], cx: Math.round(T.x), cy: Math.round(T.y), st: 1 }; stepCarts.trade(s, c, T, best.T); b[G] = c.g; b[COIN] = Math.round(c.c); b[TO] = best.T.id; b[GO] = Math.round(h + BARGE.stay + (here1.x === undefined ? 0 : here1.d / BARGE.haul));
   const i = b[WHO]; if (i >= 0) { const n = getNpc(s, i, N), t = townOf(s, T.id), pay = Math.min(4, b[COIN]); b[COIN] -= pay; setNpc(s, i, { copper: n.copper + pay, hunger: 0, thirst: 0 }); if (pay > 1) { t.c += 1; setNpc(s, i, { copper: n.copper + pay - 1 }); } } // sa paie, son repas à l'auberge
   s.events.push({ t: 'barge_in', id: b[ID], town: T.id, to: best.T.id, x: Math.round(T.x), y: Math.round(T.y), tick: s.tick });
 }
@@ -64,13 +68,13 @@ export function stepBarges(s, beat, t) {
   let n = 0; const run = t.hour >= BARGE.from && t.hour < BARGE.to;
   if (beat === BEAT.MIN) { for (const b of L) { if (run) n += sail(s, b, 1, t.h); seat(s, b); } return n; }
   if (beat === BEAT.HOUR) { for (const b of L) { if (b[WHO] < 0 && (t.hour === BARGE.from || t.hour === BARGE.relay || (s.day < 2 && run))) { const p = here(s, b), night = t.hour === BARGE.relay; if (!(night ? near(s, p) : inView(s, Math.round(p[0]), Math.round(p[1])))) b[WHO] = bargee(s, b[OWN], night); } if (!t.live && run) n += sail(s, b, 60, t.h); if (t.hour === 12 || t.hour === 19) eat(s, b); } return n; }
-  if (L.length < Math.min(BARGE.max, bargeStops(seedOf(s)).length - 1) && s.day % BARGE.every === 0) for (const q of bargeStops(seedOf(s))) { // un chantier de bourg remplace la barge perdue : ses planches, sa caisse
+  if (L.length < Math.min(BARGE.max, bargeStops(seedOf(s)).length - 1) && s.day % BARGE.every === 0) for (const q of homes(seedOf(s))) { // un chantier de bourg remplace la barge perdue : ses planches, sa caisse
     const w = townOf(s, q.T.id); if (L.some((b) => b[OWN] === q.T.id) || !w || w.g[6] < BARGE.cost || w.c < BARGE.purse * 2) continue; w.g[6] -= BARGE.cost; w.c -= BARGE.purse; launch(s, L, q); break;
   }
   return 0;
 }
 function launch(s, L, q) { const id = L.reduce((m, b) => Math.max(m, b[ID]), 0) + 1; L.push([id, q.i, q.T.id, s.day * 24 + BARGE.from, BARGE.purse, {}, -1, q.T.id]); return id; }
-stepBarges.install = (s, Z) => { if (Z.a.bg) return; Z.a.bg = []; const S = bargeStops(seedOf(s)); if (S.length > 1) for (const q of S.slice(0, Math.min(BARGE.max, S.length - 1))) launch(s, Z.a.bg, q); };
+stepBarges.install = (s, Z) => { if (Z.a.bg) return; Z.a.bg = []; const S = homes(seedOf(s)); if (S.length > 1) for (const q of S.slice(0, Math.min(BARGE.max, S.length - 1))) launch(s, Z.a.bg, q); };
 
 // --- La barque du héros ---
 const CRAFT = WATERCRAFT.find((q) => q.key === 'barque'), NEED = { plank: 4 + CRAFT.cap * 3, rope: CRAFT.cap }; // le prix d'explore.craftWatercraft

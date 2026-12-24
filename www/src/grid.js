@@ -13,7 +13,7 @@ import { wildShut } from './wild_solid.js';
 import { townWet } from './settle_feat.js';
 import { wildStatic } from './wild.js';
 import { landAt } from './land.js'; import { variantOf } from './biome_var.js';
-import { mineGround } from './mine_sites.js'; import { depthOf } from './under.js';
+import { lift } from './landform.js'; import { mineGround } from './mine_sites.js'; import { depthOf } from './under.js';
 
 const CS = 32;
 const SURF = { GRASS: 0, DIRT: 1, ROAD: 2, ROCK: 3, WATER: 4, FARM: 5, ORE: 6, SNOW: 7, INTERIOR: 8, PAVE: 9 }; // PAVE : dalles des places et avenues (settle_grid.pave)
@@ -55,6 +55,7 @@ function genCell(seed, x, y, mg = seed === hf.seed ? mineGround.wild() : null) {
     else if (bi === BIOME.ALPINE) surf = b.r > 0.42 && !(b.cs < 0) ? SURF.SNOW : u < 0.08 ? SURF.ORE : SURF.ROCK; // névés entre les dalles nues (aucun sur une caldeira)
     else if (bi === BIOME.HIGHLAND) surf = e > 0.82 ? (u < 0.06 ? SURF.ORE : SURF.ROCK) : b.r > 0.62 ? SURF.ROCK : SURF.DIRT;
     else if (bi === BIOME.HEATH && b.r > 0.55) surf = SURF.DIRT;
+    const up = tc ? 0 : lift(seed, x, y); if (up > 1.6 && lift.rocky(x, y) && b.r > 0.75 - Math.min(up, 6) * 0.1 && surf !== SURF.ORE) surf = SURF.ROCK; // crête de frontière, couronne du cratère : la roche perce (landform.js)
     const vg = tc ? -1 : variantOf.ground(b); if (vg >= 0 && surf !== SURF.ORE) surf = vg; // pierrier, alpage (biome_var.js)
     if ((fc === FC.ASH && u < 0.7) || (surf === SURF.GRASS && u < b.ca)) surf = SURF.DIRT; // bois brûlé ; terre de cendre du pays (b.ca, zone_canon.js : Frontière Maudite)
     else if (b.cr > 0 && (surf === SURF.GRASS || surf === SURF.DIRT) && u >= 1 - b.cr) surf = SURF.ROCK; // roche nue : caldeira, coteaux rocailleux, chaos de l'île PvP
