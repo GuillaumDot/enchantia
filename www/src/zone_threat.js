@@ -68,7 +68,7 @@ function sortie(s, Z, z, t, I) {
 // Le héros est là : rien ne se tire au sort. La bande se poste au bord de sa vue et descend sur le lieu à pied (npc_routine : ext.work) ; ce qui
 // suit se joue sur la grille, coup par coup. Q.v[groupe] = [lieu, heure où ils rentrent].
 function come(s, p, i, g, t) {
-  const Q = loopOf(s), dx = g.x - p.x, dy = g.y - p.y, D = Math.max(1, Math.hypot(dx, dy)); let k = 0; while (k < D && inView(s, p.x + dx * k / D, p.y + dy * k / D, 3)) k += 2;
+  const Q = loopOf(s), dx = g.x - p.x, dy = g.y - p.y, D = Math.max(1, Math.hypot(dx, dy)); let k = 0; while (k < D && inView(s, p.x + dx * k / D, p.y + dy * k / D, 7)) k += 2; // 7 : chacun se place à 6 cases au plus du point visé
   if (k < D && !relocate(s, g.ids, Math.round(p.x + dx * k / D), Math.round(p.y + dy * k / D), true)) return false; for (const j of g.ids) s.ext[j].work = [p.x, p.y];
   (Q.v || (Q.v = {}))[g.id] = [p.key, t.h + THREAT.stay]; znOf.tell(s, 'raid', p.z, { i, key: p.key, town: p.town, grp: g.id, x: p.x, y: p.y, won: 0, who: -1, dead: 0, live: 1 }); return true;
 }

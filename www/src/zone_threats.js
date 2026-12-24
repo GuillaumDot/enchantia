@@ -18,14 +18,15 @@ import { zoneAt } from './biome.js';
 import { variantOf } from './zone_canon.js';
 import { wildSpots } from './zone_lairs.js';
 import { ruinList } from './ruin_past.js';
+import { SETTLEMENTS } from './settlement.js';
 import { seedFolk, stepFolkHour, stepFolkDay } from './zone_folk.js';
 import { stepBlood } from './zone_night.js';
 import { stepVeils } from './zone_master.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
-// march : ours des Marches (Z3) au moins ; packs, size : meutes de la Z5, têtes ; herds : hardes qui les nourrissent ; reach : du gîte au gibier ; hp, lvl : ce que l'alpha a de plus ;
+// march : ours des Marches (Z3) au moins ; first : têtes de la meute des Terres Basses (Z2) quand le peuplement n'y en a mis aucune ; packs, size : meutes de la Z5, têtes ; herds : hardes qui les nourrissent ; reach : du gîte au gibier ; hp, lvl : ce que l'alpha a de plus ;
 // rise : jours avant qu'une meute sans alpha en ait un nouveau.
-export const ALPHA = Object.freeze({ march: 2, packs: 2, size: 4, bears: 1, herds: 4, reach: 55, hp: 1.25, lvl: 14, rise: 12 });
+export const ALPHA = Object.freeze({ march: 2, first: 3, packs: 2, size: 4, bears: 1, herds: 4, reach: 55, hp: 1.25, lvl: 14, rise: 12 });
 const GAME = [['tarpan', 'chamois'], ['chamois', 'elk'], ['tarpan', 'aurochs']]; // ce qui paît encore en Z5 : caldeira, glacier, terres foudroyées
 const free = (c, taken, d) => !taken.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < d);
 
@@ -48,11 +49,13 @@ function pack(s, c, v, n, alpha = true) { // une meute (v 0) ou un ours (v 2) ; 
 export function seedThreats(s, I) {
   const taken = [...groupsOf(s, true).G.values()].map((g) => [g.x, g.y]); let k = seedFolk(s, taken);
   const lie = (z, sp, calm, far) => wildSpots(s, z, sp, (x, y) => (wetFor(s, sp, x, y) ? livable(s, sp, x, y) : -1), calm, far);
+  const hunting = (z, far) => { const J = groupsOf(s, true); return lie(z, 'wolf', 14, far).map((c) => ({ ...c, g: gameNear(J, c.x, c.y, ALPHA.reach, -1).n })).sort((a, b) => b.g - a.g || b.v - a.v); }; // là où il y a du gibier d'abord
   let bears = [...groupsOf(s, true).G.values()].filter((g) => g.sp === 'bear' && +zoneAt(s.seed, g.x, g.y) === 3).length; // le premier peuplement ne va qu'à 180 cases du départ : les Marches ont leurs ours, même plus loin
   for (const c of lie(3, 'bear', 14, 70)) { if (bears >= ALPHA.march) break; if (free(c, taken, 24)) { taken.push([c.x, c.y]); k += pack(s, c, 2, 1, false); bears++; } }
+  if (![...groupsOf(s, true).G.values()].some((g) => g.sp === 'wolf' && +zoneAt(s.seed, g.x, g.y) === 2)) for (const c of hunting(2, 70)) if (free(c, taken, 24)) { taken.push([c.x, c.y]); k += pack(s, c, 0, ALPHA.first, false); break; } // … et les Terres Basses leurs premiers loups
   const sp = GAME[variantOf(s.seed, 5)], P = lie(5, sp[0], 10, 90); let h = 0;
   for (const c of P) { if (h >= ALPHA.herds) break; if (!free(c, taken, 24)) continue; const g = settle(s, sp[h % 2], c, 5, 1); if (g) { taken.push([c.x, c.y]); k += g.ids.length; h++; } }
-  const J = groupsOf(s, true), D = lie(5, 'wolf', 14, 90).map((c) => ({ ...c, g: gameNear(J, c.x, c.y, ALPHA.reach, -1).n })).sort((a, b) => b.g - a.g || b.v - a.v), own = [];
+  const D = hunting(5, 90), own = [];
   for (let m = 0; m < ALPHA.packs + ALPHA.bears; m++) { const c = D.find((o) => o.g > 0 && free(o, taken, 14) && free(o, own, m < ALPHA.packs ? 46 : 30)) || D.find((o) => free(o, taken, 14) && free(o, own, 46)); if (!c) break; own.push([c.x, c.y]); taken.push([c.x, c.y]); k += m < ALPHA.packs ? pack(s, c, 0, ALPHA.size) : pack(s, c, 2, 1); }
   s.czi = null; return k;
 }
@@ -73,8 +76,9 @@ export function stepThreatsDay(s, I, R) {
 export function threatsOf(s, z) {
   const out = {}, add = (k) => { out[k] = (out[k] | 0) + 1; }, in5 = (x, y) => x > -1024 && !zoneAt.pvp(s.seed, x, y) && +zoneAt(s.seed, x, y) === z;
   for (const g of groupsOf(s, true).G.values()) {
-    const r = recOf(s, g.id); if (!r || !g.n || !in5(g.x, g.y)) continue;
-    if (r.k === 'gang') add('gang'); else if (r.k === 'band' || r.k === 'hold') { add('bandit'); if (z === 3) add('clan'); } else if (r.k === 'nomad') { add('nomad'); if (z === 3) add('clan'); }
+    const r = recOf(s, g.id); if (r && g.n && r.k === 'gang') { if (SETTLEMENTS[r.t[1]].zone === z) add('gang'); continue; } // la pègre est de sa ville, où que soient ses hommes ce soir
+    if (!r || !g.n || !in5(g.x, g.y)) continue;
+    if (r.k === 'band' || r.k === 'hold') { add('bandit'); if (z === 3) add('clan'); } else if (r.k === 'nomad') { add('nomad'); if (z === 3) add('clan'); }
     else if (r.k === 'pack') add('wolf'); else if (r.k === 'bear') add('bear'); else if (r.k === 'circle') add('circle'); else if (r.k === 'apex' && g.sp === 'wyrm') add('dragon'); else if (g.sp === 'golem' || g.sp === 'vampire') add(g.sp);
     if (g.ids.some((i) => s.ext[i].alf)) add('alpha');
   }
