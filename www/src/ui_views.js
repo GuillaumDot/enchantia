@@ -14,7 +14,7 @@ const SURF = ['#3b4630', '#5a4a36', '#7a705e', '#6a6864', '#13222e', '#4f3f2a', 
 
 export function renderCraftMatrix(el, s, idx, app) { return renderCraft(el, app || { state: s }); } // Atelier v2 : ui_craft.js
 
-export function renderCharcoalMap(el, s, app) { return renderWorldMap(el, s, app); } // carte complète : ui_map.js
+export function renderCharcoalMap(el, s, app, open) { return renderWorldMap(el, s, app, open); } // carte complète : ui_map.js
 
 // Mini-carte ronde du HUD : 1 px = 1 case autour du joueur, brouillard respecté, PNJ proches en points.
 renderCharcoalMap.mini = (cv, s, p) => {

@@ -20,7 +20,7 @@ import { literacy, garble } from './letters.js';
 import { personOf } from './npc_names.js';
 
 export const BOARD = Object.freeze({ near: 1.8, bounties: 4, wanted: 2, decrees: 2, tales: 4 });
-const TALE = /^(crisis|death|missing|rob|body|ghost|fray|pact|ban|lgd)$/, SECRET = /^(plot|spy)$/;
+const TALE = /^(crisis|death|missing|rob|body|ghost|fray|pact|ban|lgd|zone)$/, SECRET = /^(plot|spy)$/;
 
 // Ce qui est cloué au panneau du lieu `place` : { place, name, bounties, wanted, decrees, tales, gazette } (texte en clair).
 // Le maire y cloue les avis à son passage (mayor.js, boardOf.posted : clés déjà clouées) ; all = tout ce qui pourrait l'être.
@@ -71,6 +71,7 @@ export function heroReads(s, place) {
   const B = boardOf(s, place); let n = 0;
   for (const x of [...B.wanted, ...B.decrees, ...B.tales]) if (heroHears(s, x.id, 'letter', place)) n++;
   if (B.gazette) for (const x of B.gazette.items) if (heroHears(s, x.id, 'gazette', place)) n++;
+  if (heroReads.more) heroReads.more(s, place, readBoard(s, place)); // les primes lues restent sur sa carte (zone_ken.js)
   return n;
 }
 

@@ -8,6 +8,7 @@ import { renderSystem, renderSaveTab, renderDiag, renderMates } from './ui_syste
 import { renderCredits } from './ui_credits.js';
 import { lineage } from './dynasty.js';
 import { renderRepute } from './ui_society.js'; import { renderAlmanac } from './world_fx.js'; import { renderRealm } from './ui_realm.js';
+import { renderZones } from './ui_zones.js';
 import { renderCraftMatrix, renderCharcoalMap, renderDomainRegistry, renderFamilyPanel, renderFieldGuide } from './ui_views.js';
 import { attachSeal, petalInfo } from './ui_seal.js'; import { bindBook, leaf, engrave } from './ui_book.js'; import { turnPage } from './ui_flick.js'; import { renderBonds } from './ui_bonds.js'; import { renderLegends } from './ui_legends.js';
 
@@ -17,14 +18,14 @@ const T = I18N.fr;
 const TABS = {
   character: [['Fiche', [['Fiche', (b, app) => renderSheet(b, app, (k, t) => openWindow(app, k, t))], ['Disciplines', (b, app) => renderDisciplines(b, app)], ['Renommée', (b, app) => renderRepute(b, app)]]], ['Sac', (b, app) => renderInventory(b, app)],
     ['Atelier', [['Recettes', (b, app) => renderCraftMatrix(b, app.state, app.state.playerIdx, app)], ['Forge', (b, app) => renderForge(b, app)], ['Alchimie', (b, app) => renderAlchemy(b, app)], ['Cercle', (b, app) => renderCircle(b, app, () => openWindow(app, null))], ['Chemins', (b, app) => renderWays(b, app, () => openWindow(app, null))]]],
-    ['Livre Ancien', [['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Almanach', (b, app) => renderAlmanac(b, app.state)], ['Légendes', (b, app) => renderLegends(b, app.state)]]], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
-  map: [['Carte au Fusain', (b, app) => renderCharcoalMap(b, app.state, app)], ['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Royaume', (b, app) => renderRealm(b, app.state)], ['Registre du Fief', (b, app) => renderDomainRegistry(b, app.state)]],
+    ['Livre Ancien', [['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Almanach', (b, app) => renderAlmanac(b, app.state)], ['Légendes', (b, app) => renderLegends(b, app.state)], ['Pays', (b, app) => renderZones(b, app, (n, tab) => openWindow(app, n, tab))]]], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
+  map: [['Carte au Fusain', (b, app) => renderCharcoalMap(b, app.state, app, (n, q) => { renderZones.show = q; openWindow(app, n); })], ['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Royaume', (b, app) => renderRealm(b, app.state)], ['Registre du Fief', (b, app) => renderDomainRegistry(b, app.state)]],
   kin: [['Compagnons', (b, app) => renderMates(b, app)], ['Famille & Foyer', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)],
     ['Liens', [['Ennemis jurés', (b, app) => renderBonds(b, app, -1)], ['Alliés jurés', (b, app) => renderBonds(b, app, 1)], ['Visages connus', (b, app) => renderBonds(b, app, 0)]]]], // Némésis dans les deux sens (ui_bonds.js)
   sys: [['Réglages', (b, app) => renderSystem(b, app)], ['Sauvegarde', (b, app) => renderSaveTab(b, app)], ['Diagnostic', (b, app) => renderDiag(b, app)], ['Crédits', (b) => renderCredits(b)]] // licences des sons, de la police (ui_credits.js)
 };
 const NAMES = { character: 'Personnage', map: 'Monde', kin: 'Compagnons', sys: 'Système' };
-const ALIAS = { sheet: ['character', 0, 0], inv: ['character', 1], craft: ['character', 2], book: ['character', 3], quests: ['map', 1], family: ['kin', 1], bonds: ['kin', 2], settings: ['sys', 0],
+const ALIAS = { sheet: ['character', 0, 0], inv: ['character', 1], craft: ['character', 2], book: ['character', 3], zones: ['character', 3, 3], quests: ['map', 1], family: ['kin', 1], bonds: ['kin', 2], settings: ['sys', 0],
   disc: ['character', 0, 1], repute: ['character', 0, 2], forge: ['character', 2, 1], alchemy: ['character', 2, 2], circle: ['character', 2, 3], almanac: ['character', 3, 1], legends: ['character', 3, 2], realm: ['map', 2] }; // [fenêtre, onglet, page]
 let win = null; const LAST = {}; // dernière page lue de chaque fenêtre : les signets rouvrent là où on l'avait laissée
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };

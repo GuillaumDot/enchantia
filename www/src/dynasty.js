@@ -113,7 +113,7 @@ export function newSurvivor(s, hero, dead = s.playerIdx) {
   if (p < 0) { s.playerIdx = was; return { ok: false, reason: 'cap' }; }
   startScene(s); startScene.late(s); startScene.winter(s); ext(s, p).nosac = 1; // ce que ce départ-là trouve autour de lui ; l'hiver, haillons doublés et feu tout près (start_scene.js)
   s.playerIdx = was;
-  s.fog.fill(0); s.pins.length = 0; s.guide = { herb: 0, beast: 0, fauna: 0 }; s.quests = (s.quests || []).filter((q) => q.done);
+  s.fog.fill(0); if (s.fogx) s.fogx.clear(); if (s.w) delete s.w.zs; s.pins.length = 0; s.guide = { herb: 0, beast: 0, fauna: 0 }; s.quests = (s.quests || []).filter((q) => q.done);
   const B = s.w && s.w.lgd; if (B) for (const q of [...B.L, ...B.K]) { // ni les pistes, ni le nom des grandes bêtes
     delete q.z; delete q.nm; delete q.kn; if (B.K.includes(q)) delete q.h; for (const r of q.g || []) r.length = 4; const e = s.ext[q.i]; if (e && e.lgd > 1) e.lgd = 1;
   }

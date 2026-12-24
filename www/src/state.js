@@ -50,7 +50,7 @@ export function createWorldState(seed = 1, cap = createWorldState.CAP) {
     version: 21, seed: seed >>> 0, cap, npcBuf: buf, dv: new DataView(buf), npcCount: 0, playerIdx: -1,
     tick: 0, minute: 6 * 60, day: 1, season: 0, year: 1, weather: 0, rng: createPrng(seed ^ 0xA5A5A5A5),
     grid: createChunkCache(seed, 192), itemUid: 0, ext: [], items: [], structures: [], fields: [], pens: [], domains: [],
-    pins: [], fog: new Uint8Array(2048), guide: { herb: 0, beast: 0, fauna: 0 }, milestones: 0, combat: null, uses: new Map(),
+    pins: [], fog: new Uint8Array(2048), fogx: new Map(), guide: { herb: 0, beast: 0, fauna: 0 }, milestones: 0, combat: null, uses: new Map(),
     memory: new Map(), locations: null, nodes: null, lan: null, settings: { gore: 1, tier: 1, shake: true },
     handlers: Object.create(null), blocked: null, events: [], eventsSpare: [], taps: [], layout: BY_NAME,
     snap: { tick: 0, day: 0, minute: 0, count: 0, pos: new Float32Array(cap * 3), meta: new Uint32Array(cap * 2) }
