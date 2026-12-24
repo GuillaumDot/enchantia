@@ -183,7 +183,7 @@ export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sa
   let f = fbm(x, y, 22, seed ^ 0x3355, 3) * 0.75 + m * 0.35 - 0.1 + forestZ * 0.2;
   f = cl(f) * (1 - c) * (1 - sm(0.45, 0.9, s) * 0.8) * (1 - sm(0.55, 0.95, gb) * 0.7); // pentes raides et berges : moins d'arbres
   out.e = e; out.m = m; out.t = t; out.s = s; out.w = w; out.rv = rv; out.pv = pv; out.z = pv ? ringOf(zr) : Math.round(zf); out.sea = zr > COAST - 0.05 ? 1 : 0; out.c = c; out.f = f; out.b = b;
-  out.ca = P.ca; out.cr = P.cr; out.cs = P.cs; out.cd = P.cd;
+  out.ca = P.ca; out.cr = P.cr; out.cs = P.cs; out.cd = P.cd; out.cw = P.cw;
   out.r = vnoise(x, y, 5, seed ^ 0x2468) * 0.6 + vnoise(x, y, 2.5, seed ^ 0x1357) * 0.4;
   out.st = cl((vnoise(x, y, 7, seed ^ 0x57a) - 0.5) * 1.6 + 0.5); // peuplement : les arbres d'un même bosquet se ressemblent (espèce, teinte)
   return out;

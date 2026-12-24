@@ -37,7 +37,7 @@ for (const t of [...SETTLEMENTS].sort((a, b) => (b.r | 0) - (a.r | 0))) disc(t.x
 const MOUTH = new Map(); // replat d'un bassin de port ouvert sur le Fleuve -> la case du lit où son chenal débouche
 for (const t of SETTLEMENTS) for (const f of t.flats || []) { const i = DISCS.length; disc(f[0], f[1], f[2], f[3], 1); if (f[4] && DISCS.length > i) MOUTH.set(i, f[4]); } // motifs à l'écart qui veulent un sol de niveau (settle_feat.js, settle_kits.js)
 for (const t of SITES) disc(t.x, t.y, (t.wide || t.r) + 4, t.wide || t.r); // wide : une grande salle bâtie à côté (settle_halls.js)
-for (const t of OUTER.places) if (t.kind !== 'bridge' && t.kind !== 'runes' && t.kind !== 'quay') disc(t.x, t.y, t.r + 4, t.r); // parvis du Grand Pont, citadelle
+for (const t of OUTER.places) if (t.kind !== 'bridge' && t.kind !== 'runes' && t.kind !== 'quay') disc(t.x, t.y, t.pit ? 6 : t.r + 4, t.pit ? 3 : t.r); // parvis du Grand Pont, citadelle
 for (const l of LOCATIONS) disc(l.x, l.y, 6, 3);
 
 const N = { h: 0, l: 0, w: 0, e: 0 }; // sol naturel, niveau de l'eau si la case est en eau, eau naturelle (rivière, lac, mer), élévation ; objet réutilisé

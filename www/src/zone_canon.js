@@ -6,6 +6,7 @@
 //   so  sommets arrondis (0..1, land.elev) : de hautes crêtes se tassent en pics au lieu d'être rabotées à plat au plafond du relief
 //   gg  gorges (0..1, land.raw) : un plateau tranché de canyons au fil des rivières
 //   kn an  pluie, humidité   kt at  froid qui monte avec la zone, température   ca cendre  cr roche nue  cs neige (-1 : aucune)  cd bois morts
+//   cw  le pays planté des Terres Basses (zone_dress.js) : 1 futaie de sapins, 2 bocage, 3 coteaux en bancs de roche ; ni sol ni relief n'en dépendent
 // La combinaison « historique » (Vallée Fluviale, Forêt de Pins, Marais Brumeux, Mines Effondrées, Terres Foudroyées) est le pays
 // d'avant les variantes : son profil est neutre, land.js y rend ses valeurs d'origine au bit près. SALT est choisi pour que les deux
 // graines de référence de la suite (7 et 5) la tirent, et que les graines de tools/gen.mjs (7, 4242, 99, 123) couvrent à elles
@@ -16,7 +17,7 @@ export const SUB_NAME = Object.freeze(['', 'Farm', 'Troc', 'Loot', 'Mobs']);
 export const ZSTATE = Object.freeze({ WILD: 0, HELD: 1, CORRUPT: 2, PEACE: 3 });
 export const ZSTATE_NAME = Object.freeze(['Sauvage', 'Occupé', 'Corrompu', 'Pacifié']);
 
-const N0 = { kh: 1, ah: 0, kl: 1, al: 0, kf: 1, af: 0, km: 1, am: 0, kr: 1, ae: 0, ap: 0, av: 0, so: 0, kc: 1, kn: 1, an: 0, kt: 1, at: 0, gg: 0, ca: 0, cr: 0, cs: 0, cd: 0 };
+const N0 = { kh: 1, ah: 0, kl: 1, al: 0, kf: 1, af: 0, km: 1, am: 0, kr: 1, ae: 0, ap: 0, av: 0, so: 0, kc: 1, kn: 1, an: 0, kt: 1, at: 0, gg: 0, ca: 0, cr: 0, cs: 0, cd: 0, cw: 0 };
 const P = (o) => Object.freeze({ ...N0, ...o }), fz = Object.freeze;
 const V = (key, name, style, o) => fz({ key, name, style, P: P(o) });
 const Z = (z, key, name, res, threats, vars) => fz({ z, key, name, res: fz(res), threats: fz(threats), vars: fz(vars) });
@@ -26,9 +27,9 @@ export const ZONES = fz([
     V('hill', 'Bourg de Colline', 'terrace', { kr: 1.9, ae: 0.04, ap: 0.2, av: 0.13, an: -0.14 }),
     V('port', 'Port de Brume', 'harbor', { ae: -0.05, an: 0.09, at: -0.02, am: 0.3 })]),
   Z(2, 'basses', 'Terres Basses', ['copper', 'coal', 'stone'], ['wolf', 'bandit'], [ // cuivre, charbon de surface, pierre, relais ; loups, bandits
-    V('pines', 'Forêt de Pins', 'timber', {}),
-    V('bocage', 'Plaines de Bocage', 'hedge', { kf: 0.15, kr: 0.5, ap: 0.3, av: -0.04, an: -0.03 }),
-    V('slopes', 'Coteaux Rocailleux', 'drystone', { kf: 0.4, kr: 2.2, ae: 0.04, an: -0.11, cr: 0.14 })]),
+    V('pines', 'Forêt de Pins', 'timber', { cw: 1 }),
+    V('bocage', 'Plaines de Bocage', 'hedge', { kf: 0.15, kr: 0.5, ap: 0.3, av: -0.04, an: -0.03, cw: 2 }),
+    V('slopes', 'Coteaux Rocailleux', 'drystone', { kf: 0.4, kr: 2.2, ae: 0.04, an: -0.11, cr: 0.05, cw: 3 })]),
   Z(3, 'marches', 'Marches Sauvages', ['herb', 'iron', 'flint', 'sulfur'], ['bear', 'clan', 'nomad'], [ // plantes rares, fer, silex, soufre ; nomades, marché noir, ours, clans
     V('marsh', 'Marais Brumeux', 'stilts', {}),
     V('gorges', 'Gorges Venteuses', 'ledge', { km: 0, kl: 0, gg: 1, an: -0.09 }),
@@ -87,7 +88,7 @@ export function profileAt(seed, zf, pvp, out = {}) {
   }
   out.kr = A.kr + (B.kr - A.kr) * w; out.ae = A.ae + (B.ae - A.ae) * w; out.ap = A.ap + (B.ap - A.ap) * w; out.av = A.av + (B.av - A.av) * w; out.so = A.so + (B.so - A.so) * w;
   out.gg = A.gg + (B.gg - A.gg) * w; out.kc = A.kc + (B.kc - A.kc) * w; out.kn = A.kn + (B.kn - A.kn) * w; out.an = A.an + (B.an - A.an) * w;
-  out.ca = C.ca; out.cr = C.cr; out.cs = C.cs; out.cd = C.cd;
+  out.ca = C.ca; out.cr = C.cr; out.cs = C.cs; out.cd = C.cd; out.cw = C.cw;
   return out;
 }
 profileAt.rings = RINGS;

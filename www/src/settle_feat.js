@@ -5,7 +5,7 @@
 // townWet(x, y) : 1 = eau, 2 = arbre de verger (lu par grid.genCell) — indépendant de la graine, comme les bourgs.
 import { TC, hf, put, at, disk, track, planted } from './settle_grid.js';
 import { bestSpot, bank } from './settle_land.js';
-import { fenceRun } from './fence_line.js';
+import { fenceRun } from './fence_line.js'; import { settleStyle } from './settle_style.js';
 import { pathFrom } from './settle_path.js';
 
 const WET = new Map(), K = (x, y) => (x + 4096) * 8192 + (y + 4096);
@@ -101,7 +101,7 @@ const BUILD = {
     ['ore_iron', 'ore_coal', 'ore_copper', 'ore_iron'].forEach((k, i) => { const a = s.a + (i < 2 ? 1 : -1) * (1.5 + (i & 1) * 0.6); P(t, k, s.x + Math.cos(a) * 3.6, s.y + Math.sin(a) * 3.6, a); });
     P(t, 'prop_cart_02', s.x - s.dx * 1.2, s.y - s.dy * 1.2, s.a + Math.PI / 2); P(t, 'rubble_pile', s.x - s.dx * 2.6 + s.dy * 2.6, s.y - s.dy * 2.6 - s.dx * 2.6, 1, 0.8);
     for (const sd of [-1, 1]) P(t, 'prop_lantern', s.x + s.dx * 0.6 - s.dy * sd * 2.4, s.y + s.dy * 0.6 + s.dx * sd * 2.4); P(t, 'prop_crate_02', s.x - s.dx * 2.8 - s.dy * 2, s.y - s.dy * 2.8 + s.dx * 2);
-    return s;
+    if (t.frame) settleStyle.frame(t, P, s); return s;
   },
   watch(t) { // tour de guet et bannière à l'entrée principale
     const g = t.gates[0]; if (!g) return null;

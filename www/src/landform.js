@@ -12,7 +12,7 @@ import { OUTER } from './settle_strait.js';
 import { cellAt, hf, TC } from './settle_grid.js';
 import { variantOf } from './zone_canon.js';
 
-export const FORM = Object.freeze({ butte: 9.5, crest: 8, side: 6, long: 26, bowl: 9, mound: 5, zone: 105 }); // m : hauteur de la butte, d'une crête sur la Route Royale, ailleurs ; cases de crête de chaque côté ; m : couronne, tertre ; cases par anneau (land.js RING)
+export const FORM = Object.freeze({ butte: 9.5, crest: 8, side: 6, long: 26, bowl: 9, mound: 5, pit: 4.2, zone: 105 }); // m : hauteur de la butte, d'une crête sur la Route Royale, ailleurs ; cases de crête de chaque côté ; m : couronne, tertre, carrière ; cases par anneau (land.js RING)
 const sm = (a, b, t) => { const k = t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a); return k * k * (3 - 2 * k); };
 const T = 32, H = 32, IDX = new Array(H * 2 * H * 2), F = {};
 let L = null;
@@ -24,6 +24,7 @@ const BUILD = {
     return (f.royal ? FORM.crest : FORM.side) * (0.8 + n * 0.45) * Math.max((1 - sm(3, 9, u)) * (1 - sm(11, 17, v)), (1 - sm(2, 9, z)) * (1 - sm(FORM.long - 8, FORM.long + 4, d))) * sm(1.4, 5, S.road);
   },
   bowl(f, x, y, d, n, S) { const q = d + (n - 0.5) * 5; return FORM.bowl * (0.8 + n * 0.4) * sm(14, 21, q) * (1 - sm(23, 37, q)) * sm(2.4, 7, S.road); },
+  pit(f, x, y, d, n, S) { const b = Math.abs(Math.atan2(Math.sin(Math.atan2(y - f.y, x - f.x) - f.face), Math.cos(Math.atan2(y - f.y, x - f.x) - f.face))); return FORM.pit * (0.85 + n * 0.3) * sm(3.2, 6.6, d) * (1 - sm(9, 17, d)) * sm(0.6, 1.2, b) * sm(1.2, 4, S.road); },
   mound(f, x, y, d) { return FORM.mound * (1 - sm(4, 10.5, d)); }
 };
 const RIM = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7]; // une route qui longe l'eau reste à son niveau, comme celle qui la passe
@@ -36,7 +37,7 @@ function forms() {
   if (L) return L; L = []; const add = (k, x, y, r, o) => { const f = { k, x: Math.round(x), y: Math.round(y), r, h: null, ...o }, i = L.push(f) - 1; for (let j = (f.y - r) >> 5; j <= (f.y + r) >> 5; j++) for (let q = (f.x - r) >> 5; q <= (f.x + r) >> 5; q++) if (j >= -H && j < H && q >= -H && q < H) { const c = (j + H) * H * 2 + q + H; (IDX[c] || (IDX[c] = [])).push(i); } };
   const b = SETTLEMENTS[0]; if (variantOf(hf.seed, 1) === 1) { const top = b.r + (b.flat ?? 7) + 2; add('butte', b.x, b.y, top + 42, { top, up: rise(b) }); }
   for (const p of OUTER.passes || []) add('crest', p.x, p.y, FORM.long + 5, { a: p.a, royal: p.royal, dx: p.dx, dy: p.dy });
-  for (const t of OUTER.places) { if (t.bowl) add('bowl', t.x, t.y, 41, {}); if (t.mound) add('mound', t.mound[0], t.mound[1], 12, {}); }
+  for (const t of OUTER.places) { if (t.bowl) add('bowl', t.x, t.y, 41, {}); if (t.pit) add('pit', t.x, t.y, 18, { face: t.face }); if (t.mound) add('mound', t.mound[0], t.mound[1], 12, {}); }
   return L;
 }
 

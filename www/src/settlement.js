@@ -33,7 +33,7 @@ import { straitOf } from './strait.js';
 import { layStrait } from './settle_strait.js';
 import { layMaster } from './settle_master.js';
 import { layRoyal } from './settle_royal.js';
-import { variantOf } from './zone_canon.js';
+import { settleStyle } from './settle_style.js';
 export const TC = T0;
 const DEFS = [ // x, y : emplacement de principe (le site réel est cherché autour) ; r en cases (1 case = 2 m) ; need : ce que le lieu attend du pays ; o = écarts au gabarit KIND
   { key: 'brumeval', name: 'Brumeval', kind: 'city', x: 58, y: 50, r: 24, ring: [1, 1.65], need: { river: 1, meadow: 1 }, locs: ['market', 'temple', 'tavern', 'smithy', 'barracks', 'prison', 'bathhouse'], feat: ['orchard', 'pasture', 'pond'] },
@@ -77,11 +77,10 @@ const grow = (d, i) => (d.kind === 'village' || d.kind === 'hamlet' ? Math.round
 const seats = () => DEFS.map((d, i) => ({ ...d, r: d.r + grow(d, i), locs: d.locs || [], id: i, zone: d.zone || 1, lots: [], walls: [], props: [], farms: [], gates: [], flats: [] }));
 export const SETTLEMENTS = pickSite.land(seats(), hf.seed);
 export const ROADS = [];
-if (variantOf(hf.seed, 4) === 0) Object.assign(SETTLEMENTS[13], { style: 'stilt', feat: ['mine', 'stilts', 'dock'] }); // Citadelle Engloutie : la Z4 est sous l'eau, les mineurs logent sur pilotis
 function found(T, st) { const done = []; for (const t of [...T].sort((a, b) => !!a.at - !!b.at || b.r - a.r)) { // les plus gros d'abord, puis les deux du détroit ; at0 : emplacement de principe
-  if (t.at) { t.x = st[t.at].x; t.y = st[t.at].y; } t.at0 = [t.x, t.y]; const p = t.at === 'fort' ? t : pickSite(t, done); t.x = p.x; t.y = p.y; done.push(t);
+  if (t.at) { t.x = st[t.at].x; t.y = st[t.at].y; } t.at0 = t.at0 || [t.x, t.y]; const p = t.at === 'fort' ? t : pickSite(t, done); t.x = p.x; t.y = p.y; done.push(t);
   t.zone = probe.zone(t.x, t.y, t.zone); } return T; } // la vraie zone du site, lue comme celle du héros (biome.zoneAt) : sa région promise ne vaut que dans la bande où deux zones se touchent
-found(SETTLEMENTS, ST);
+found(SETTLEMENTS, ST); settleStyle(SETTLEMENTS, hf.seed); // l'allure de chaque bourg : son pays la donne (settle_style.js)
 townCell.sites = (seed) => { const old = probe.use(seed); hf.use(seed); try { return found(pickSite.land(seats(), seed), straitOf(seed)); } finally { probe.use(old); hf.use(hf.seed); } }; // où sont les bourgs d'une autre graine (essais, outils) : mêmes règles, même endroit que dans son monde
 const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 
@@ -145,7 +144,7 @@ layHalls.castle = growCastle;
 layHalls(SETTLEMENTS, SITES, (x, y) => townWet(x, y) === 1 || (cellAt(x, y) <= T0.CLEAR && probe(x, y).wet > 0)); // les grandes salles : taverne, temple, chapelle, donjon, auberge-relais (settle_halls.js)
 useLots.cloth(SETTLEMENTS); // tailleur, tisserand, teinturier : les premiers ateliers que les salles ont laissés
 gardens(SETTLEMENTS); // jardins clos des maisons : enclos, portillon, sentier jusqu'à la rue (settle_garden.js), tracés avant l'ajustement des clôtures
-fitFences([...SETTLEMENTS, ...SITES], townWet); // clôtures et murets ajustés : poteaux sur chaque coin, ouverts où passe un chemin, jamais dans l'eau (fence_line.js)
+settleStyle.steps(SETTLEMENTS); fitFences([...SETTLEMENTS, ...SITES], townWet); // clôtures et murets ajustés : poteaux sur chaque coin, ouverts où passe un chemin, jamais dans l'eau (fence_line.js)
 groves(SETTLEMENTS); // bosquets et arbres de village, une fois chemins et clôtures posés (settle_grove.js)
 fillGardens(SETTLEMENTS); // contenu des cours et jardins selon l'usage du bâtiment (garden_fill.js)
 for (const t of SETTLEMENTS) if (t.walls.length) fitWall(t); // la muraille ferme les cases où on la voit, et elles seules (settle_wall.js)

@@ -9,7 +9,7 @@ import { LAND, fbm as landFbm, vnoise, zoneRaw, COAST, elev, landAt } from './la
 import { ringOf } from './isles.js';
 import { LOCATIONS } from './data_world.js';
 import { SITES } from './settle_sites.js';
-import { OUTER } from './settle_strait.js';
+import { OUTER } from './settle_strait.js'; import { dressTrees, dressSpecies } from './zone_dress.js';
 import { SETTLEMENTS } from './settlement.js';
 import { variantOf } from './biome_var.js'; import { surfX } from './under.js';
 
@@ -26,7 +26,7 @@ const CLR = new Map(), CK = (x, y) => (x + 64) * 256 + (y + 64);
 function clr(x, y, r) { for (let ty = (y - r - 11) >> 5; ty <= (y + r + 11) >> 5; ty++) for (let tx = (x - r - 11) >> 5; tx <= (x + r + 11) >> 5; tx++) { const k = CK(tx, ty); (CLR.get(k) || CLR.set(k, []).get(k)).push(x, y, r); } }
 for (const l of LOCATIONS) clr(l.x, l.y, 6);
 for (const t of SETTLEMENTS) { clr(t.x, t.y, t.r ? t.r + Math.min(3, t.flat ?? 3) : 6); for (const f of t.flats || []) clr(f[0], f[1], f[2]); } // + replats des motifs à l'écart (mare, port, cimetière, château)
-for (const t of [...SITES, ...OUTER.places]) if (t.kind !== 'bridge' && t.kind !== 'runes' && t.kind !== 'quay') clr(t.x, t.y, (t.wide || t.r) + 4);
+for (const t of [...SITES, ...OUTER.places]) if (t.kind !== 'bridge' && t.kind !== 'runes' && t.kind !== 'quay' && !t.pit) clr(t.x, t.y, (t.wide || t.r) + 4);
 function clearingAt(x, y) { // 1 au coeur d'un lieu (village, taverne, camp…), 0 à 5 cases de son bord : lisière douce
   const l = CLR.get(CK(x >> 5, y >> 5)); if (!l) return 0;
   let best = 1e9;
@@ -70,7 +70,7 @@ function wood(b, s) {
 // qui s'éclaircit côté forêt ; les deux côtés se rejoignent à LO de l'écart, jamais une marche. Rives et névés gardent leur loi.
 const LO = 0.38;
 export function treeChance(s) {
-  const b = s.b, n = s.nb; let a = variantOf.trees(s, wood(b, s));
+  const b = s.b, n = s.nb; let a = dressTrees(s, variantOf.trees(s, wood(b, s)));
   if ((b === BIOME.MEADOW || b === BIOME.HEATH) && s.w > 0.45 && !(s.c > 0)) a = Math.max(a, sm(0.45, 0.8, s.w) * 0.09); // galerie clairsemée au bord de l'eau : on l'atteint toujours entre deux arbres
   if (!(s.k < 1) || n === b || b === BIOME.SHORE || n === BIOME.SHORE) return a;
   const o = wood(n, s), k = 1 - s.k, q = k * Math.sqrt(k);
@@ -82,6 +82,7 @@ export function treeSpecies(s, h) {
   const cold = (s.t ?? 0.5) < 0.38;
   if (s.st !== undefined) h = h < 0.72 ? s.st * 0.92 : (h - 0.72) / 0.28; // 7 arbres sur 10 suivent leur peuplement, les autres s'y mêlent (bois mort épars, jamais tout un bosquet sauf au marais)
   if (h < s.cd) return 2; // bois morts du pays (zone_canon.js : Terres Foudroyées, Caldeira, plateau des cendres de l'île PvP)
+  const own = dressSpecies(s, h); if (own >= 0) return own; // futaie de sapins, haies de feuillus (zone_dress.js)
   switch (s.b) {
     case BIOME.DEEPWOOD: return cold ? (h < 0.7 ? 0 : 1) : h < 0.6 ? 1 : h < 0.96 ? 0 : 2;
     case BIOME.MARSH: return h < 0.8 ? 1 : 2;

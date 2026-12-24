@@ -20,6 +20,7 @@ const bad = (c) => c === TC.LOT || c === TC.WALL || path(c);
 // Tracé d'une clôture : pts = [[x, y], …] (cases, fractions permises) ; k 'wood' | 'stone' | 'hedge' ; gate : entrée entre le dernier et le
 // premier poteau (battant ouvert) ; loop : tracé fermé.
 export function fenceRun(t, pts, k = 'wood', gate = 0, loop = 0) {
+  if (k === 'wood' && t.fk) k = t.fk; // le pays clôt de haies ou de pierre sèche (settle_style.js)
   const run = { k, p: pts.flatMap((q) => [q[0], q[1]]), gate: gate ? 1 : 0, loop: loop ? 1 : 0, q: null, leaf: null };
   (t.fences || (t.fences = [])).push(run); return run;
 }

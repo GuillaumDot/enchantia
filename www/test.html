@@ -1287,7 +1287,7 @@ Object.assign(EXPORTS, {
   greet_fx: 'PEERS signTo lookAway stepPeers' });
 // <<< parole et saluts
 // >>> zones : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle', 'bridge_state', 'bridge_works', 'artery_river', 'river_barge', 'under_road', 'air_lanes', 'air_life', 'zone_goods', 'zone_res', 'zone_lairs', 'zone_night', 'zone_master', 'zone_folk', 'zone_threats', 'settle_master', 'landform'); ALL.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle', 'bridge_state', 'bridge_works', 'artery_river', 'river_barge', 'under_road', 'air_lanes', 'air_life', 'gfx_river', 'zone_goods', 'zone_res', 'zone_craft', 'zone_lairs', 'zone_night', 'zone_master', 'zone_folk', 'zone_threats', 'settle_master', 'landform');
+CORE.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle', 'bridge_state', 'bridge_works', 'artery_river', 'river_barge', 'under_road', 'air_lanes', 'air_life', 'zone_goods', 'zone_res', 'zone_lairs', 'zone_night', 'zone_master', 'zone_folk', 'zone_threats', 'settle_master', 'landform', 'settle_quarry', 'zone_dress', 'settle_style'); ALL.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle', 'bridge_state', 'bridge_works', 'artery_river', 'river_barge', 'under_road', 'air_lanes', 'air_life', 'gfx_river', 'zone_goods', 'zone_res', 'zone_craft', 'zone_lairs', 'zone_night', 'zone_master', 'zone_folk', 'zone_threats', 'settle_master', 'landform', 'settle_quarry', 'zone_dress', 'settle_style');
 Object.assign(EXPORTS, {
   zone_canon: 'SUB SUB_NAME ZSTATE ZSTATE_NAME ZONES variantOf profileAt zoneLabel',
   isles: 'ISLES pvpOf onPvp ringOf',
@@ -1320,7 +1320,10 @@ Object.assign(EXPORTS, {
   zone_folk: 'FOLK seedFolk stepFolkHour stepFolkDay',
   zone_threats: 'ALPHA crownAlpha seedThreats stepThreatsHour stepThreatsDay threatsOf',
   settle_master: 'MASTER layMaster',
-  landform: 'FORM lift' });
+  landform: 'FORM lift',
+  settle_quarry: 'QUARRY quarryAt layQuarries',
+  zone_dress: 'D DRESS dressTrees dressSpecies dressCell',
+  settle_style: 'STYLES settleStyle' });
 // <<< zones
 // >>> début de partie : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'rest_open', 'beast_fear'); ALL.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open', 'beast_fear', 'gfx_carcass', 'prefs', 'gfx_rest');
@@ -9192,13 +9195,13 @@ await test('Formes : ce qu\'on voit est ce qui bloque et ce qui se grimpe — to
   assert(shut > 2500 && bad.length <= 2, `${bad.length} cases fermées sans modèle sur ${shut} : ${JSON.stringify(bad.slice(0, 6))}`);
   assert(['roof', 'prop', 'tree', 'pal', 'wall', 'tower'].every((q) => seen[q]), 'sortes vues : ' + Object.keys(seen)); assert(open > trees * 0.8, `forêt : ${open} arbres sur ${trees} se longent`);
   // l'arbre du pas, de la grimpe et du dessin est le même ; il se grimpe à la fourche du modèle, même quand sa case est libre
-  let ty = null; for (let y = 0; y < 60 && !ty; y++) for (let x = -90; x < -30 && !ty; x++) { const v = M.grid.getCell(s.grid, x, y); if (((v >> 10) & 3) === 2 && !s.blocked(x, y) && !s.blocked(x, y + 1) && Cs.siteAt(s, x, y).cap > 140) ty = [x, y]; }
+  let ty = null; for (let y = 0; y < 60 && !ty; y++) for (let x = -90; x < -30 && !ty; x++) { const v = M.grid.getCell(s.grid, x, y); if (((v >> 10) & 3) === 2 && ((M.grid.getCell(s.grid, x, y - 1) >> 10) & 3) !== 2 && !s.blocked(x, y) && !s.blocked(x, y + 1) && Cs.siteAt(s, x, y).cap > 140) ty = [x, y]; } // un arbre seul devant soi : en futaie serrée, on grimpe à celui d'en face
   const P = { ...Tp.treePose.at(sd, ty[0], ty[1]) }, o = Cs.siteAt(s, ty[0], ty[1], ty[0], ty[1] + 1); assert(o && /tree|dead/.test(o.k) && o.m === P.k && Math.abs(o.stand - shapeOf(P.k).perch * P.sy) < 1e-9 && Math.abs(o.cx - P.ox) < 1e-6 && Cs.siteAt.solo(o), 'l\'arbre qu\'on voit : ' + JSON.stringify(o));
   // il la longe : il grimpe depuis sa propre case, en partant de celle d'où il vient, et redescend au pied
   const Cl = await import(SRC + 'climb.js'), Ca = await import(SRC + 'climb_ai.js'), Dc = await import(SRC + 'disciplines.js'); Ca.installClimb(s);
   const p = spawn(s, { gridX: ty[0], gridY: ty[1], bitFlags: FL.PLAYER, level: 3, ageLife: 3, primaryDisc: 7 }); s.playerIdx = p; s.ext[p] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, clm: Dc.xpFor(40) };
   const Ga = M.grip_act || await import(SRC + 'grip_act.js'), g = Ga.findGrip(s, [0, -1]); assert(g && g.verb === 'climb', 'le bouton propose de grimper ce qu\'il touche : ' + JSON.stringify(g));
-  assert(Ga.useGrip(s, g, [0, -1]).ok && Cl.aloft(s, p) && getNpc(s, p).gridY === ty[1] + 1, 'il part de la case d\'où il vient'); let n = 0; while (n++ < 400 && Cl.aloft(s, p).ph !== 'top') { s.tick++; Ca.stepClimbWorld(s); } assert(Cl.aloft(s, p).ph === 'top', 'perché'); Cl.climbDown(s, p); n = 0; while (n++ < 400 && Cl.aloft(s, p)) { s.tick++; Ca.stepClimbWorld(s); } assert(!Cl.aloft(s, p) && getNpc(s, p).hp > 0, 'redescendu');
+  assert(Ga.useGrip(s, g, [0, -1]).ok && Cl.aloft(s, p) && getNpc(s, p).gridY === ty[1] + 1, 'il part de la case d\'où il vient : ' + JSON.stringify([ty, getNpc(s, p).gridX, getNpc(s, p).gridY, g, Cl.aloft(s, p)])); let n = 0; while (n++ < 400 && Cl.aloft(s, p).ph !== 'top') { s.tick++; Ca.stepClimbWorld(s); } assert(Cl.aloft(s, p).ph === 'top', 'perché'); Cl.climbDown(s, p); n = 0; while (n++ < 400 && Cl.aloft(s, p)) { s.tick++; Ca.stepClimbWorld(s); } assert(!Cl.aloft(s, p) && getNpc(s, p).hp > 0, 'redescendu');
   // une arche : ses piles ferment, son passage reste ouvert ; une pierre levée ferme sa case, un tronc couché se foule
   const D = Ft.footDiscs('archway_stone', 0, 0, 0, 1, 1); assert(!Ft.cellShut.close(D, 0, 0), 'on passe sous l\'arche'); assert(Ft.footOf.soft('log_fallen_01') === 'log' && !Ft.footOf.soft('pillar_broken'), 'souple ou dur');
   const st = BF.featsIn(sd, -600, -600, 600, 600, []).filter((f) => f.k === BF.FEAT.STONES); let cl = 0, al = 0; for (const f of st) BF.featProps(f, []).forEach((q, i) => { if (q.k !== 'pillar_broken') return; al++; if (WS.wildShut.cells(f, i).length) cl++; }); assert(al > 10 && cl > al * 0.8, `pierres levées pleines : ${cl} / ${al}`);
@@ -9863,7 +9866,8 @@ await test('Compagnons autonomes : ils te soignent, se soignent, mangent, boiven
   const base = createWorldState(77); let X = 0, Y = 0;
   for (let y = -60; y < 160 && !X; y += 3) for (let x = -60; x < 160 && !X; x += 3) {
     let ok = true; for (let dx = -2; dx <= 2 && ok; dx++) for (let dy = -2; dy <= 2; dy++) { const v = M.grid.getCell(base.grid, x + dx, y + dy); if (v & (3 << 20) || (v & 15) === 4 || (v & 15) === 3 || v >>> 24 || ((v >> 10) & 3) >= 2 || IE.useEnv.kindAt(base, x + dx, y + dy)) { ok = false; break; } }
-    if (ok && MG.nearKind(base, x, y, 'bush', 7, 'berries') && near(base, x, y, 'water', 7) && near(base, x, y, 'tree', 7) && !['mushroom', 'honey'].some((q) => MG.nearKind(base, x, y, 'bush', 10, q))) { X = x; Y = y; } // pays de baies : des baies à cueillir l'été, ni champignons ni miel au printemps
+    const nb = ok && MG.nearKind(base, x + 1, y, 'bush', 7); // le premier buisson où il ira : c'est lui qui doit porter des baies
+    if (nb && IE.useEnv.gives(base, nb[0], nb[1]).includes('berries') && near(base, x, y, 'water', 7) && near(base, x, y, 'tree', 7) && !['mushroom', 'honey'].some((q) => MG.nearKind(base, x, y, 'bush', 10, q))) { X = x; Y = y; } // pays de baies : des baies à cueillir l'été, ni champignons ni miel au printemps
   }
   assert(X || Y, 'clairière');
   const world = (minute = 12 * 60) => { const w = createWorldState(77); w.blocked = (x, y, self) => self !== undefined && [...Array(w.npcCount).keys()].some((j) => j !== self && getNpc(w, j).gridX === x && getNpc(w, j).gridY === y && getNpc(w, j).bitFlags & FL.ALIVE); w.minute = minute; const h = spawn(w, { gridX: X, gridY: Y, bitFlags: FL.PLAYER }); w.playerIdx = h; setNpc(w, h, { hp: 80, maxHp: 80 }); w.ext[h] = { inv: {}, gear: { weapon: 'fists' } }; return w; };
@@ -9891,7 +9895,7 @@ await test('Compagnons autonomes : ils te soignent, se soignent, mangent, boiven
   assert(ev(w, 'mate_say', (e) => e.idx === a && e.k === 'ask_food').length === 1, 'sac vide : il te demande un morceau, une fois');
   // 5. il va cueillir (serpe), boire à l'eau, et revient ; l'escouade ne le tire pas en arrière pendant la course
   w = world(15 * 60); w.day = 9; a = mate(w, 1, 0, { inv: { knife: 1 } }); setNpc(w, a, { hunger: 200, thirst: 0 }); minutes(w, 30);
-  assert(ev(w, 'mate_go', (e) => e.idx === a && e.k === 'gather').length && ev(w, 'npc_act', (e) => e.idx === a && e.o === 'gather').length && getNpc(w, a).hunger < 200, 'il cueille de quoi manger, avec le geste du héros');
+  assert(ev(w, 'mate_go', (e) => e.idx === a && e.k === 'gather').length && ev(w, 'npc_act', (e) => e.idx === a && e.o === 'gather').length && getNpc(w, a).hunger < 200, 'il cueille de quoi manger, avec le geste du héros : ' + JSON.stringify([X, Y, getNpc(w, a).hunger, w.events.filter((e) => e.idx === a).slice(-6)]));
   w = world(15 * 60); w.day = 1; a = mate(w, 1, 0, { inv: { knife: 1 } }); setNpc(w, a, { hunger: 150, thirst: 0 }); minutes(w, 60);
   assert(ev(w, 'mate_go', (e) => e.idx === a && e.k === 'gather').length === MC.CARE.tries, 'au printemps les buissons ne donnent que des herbes : trois essais, puis rien avant deux heures');
   w = world(15 * 60); a = mate(w, 1, 0); setNpc(w, a, { thirst: 170 }); minutes(w, 30);
@@ -16395,6 +16399,31 @@ await test('Zones : lieux, à la sortie du pont trois débouchés à 40° au moi
   let hole = 0; for (let k = 0; k < 360; k += 2) { const x = Math.round(t.x + Math.cos(k * Math.PI / 180) * t.r), y = Math.round(t.y + Math.sin(k * Math.PI / 180) * t.r); if (ST.townCell(x, y) !== TC.WALL) hole++; } assert(hole > 10 && hole < 70, 'enceinte : ' + (hole / 1.8).toFixed(0) + ' % d\'ouvertures');
 });
 
+await test('Zones : pays, forêt de pins, bocage et coteaux ne se confondent pas : futaie de sapins, haies et pièces de terre, bancs de roche', async () => {
+  const CA = M.zone_canon, B = M.biome, G = M.grid, D = M.zone_dress || await import(SRC + 'zone_dress.js'), OF = {}, m = {}; for (let sd = 1; sd < 60; sd++) { const k = CA.variantOf.of(sd, 2).key; (OF[k] || (OF[k] = [])).push(sd); }
+  for (const k of ['pines', 'bocage', 'slopes']) { const o = m[k] = { n: 0, tree: 0, fir: 0, hedge: 0, rock: 0, bush: 0 }, S = {};
+    for (const sd of OF[k].slice(0, 2)) { const g = G.createChunkCache(sd, 256); for (let y = -240; y <= 240; y += 5) for (let x = -240; x <= 240; x += 3) {
+      if (B.zoneAt(sd, x, y) !== 2 || M.settlement.townCell(x, y)) continue; const v = G.getCell(g, x, y), c = (v >> 10) & 3; if ((v & 15) === 4 || c === 3) continue; const b = B.sampleBiome(sd, x, y, S); if (b.cw === undefined || b.c > 0.3) continue; o.n++;
+      if (c === 2) { o.tree++; if (B.treeSpecies(b, M.state.hash2D(x, y, sd) / 4294967296) === 0) o.fir++; } if ((v & 15) === 3) o.rock++; const d = D.dressCell(sd, x, y, b); if (d === D.D.HEDGE) { o.hedge++; if (c === 1) o.bush++; } } }
+    for (const q of ['tree', 'hedge', 'rock']) o[q] /= o.n; o.fir /= o.tree * o.n; }
+  const t = JSON.stringify(m); assert(m.pines.tree > 0.14 && m.pines.fir > 0.7 && m.pines.tree > 2 * m.bocage.tree && m.pines.tree > 2 * m.slopes.tree, 'la Forêt de Pins : une futaie, et de sapins : ' + t);
+  assert(m.bocage.hedge > 0.05 && m.bocage.hedge < 0.2 && m.bocage.bush > 0.5 * m.bocage.hedge * m.bocage.n && m.pines.hedge === 0 && m.slopes.hedge === 0, 'les haies du bocage : ' + t); assert(m.slopes.rock > 2 * m.bocage.rock && m.slopes.rock > 2 * m.pines.rock, 'les bancs de roche des coteaux : ' + t);
+  // une pièce de bocage est close et se passe : chaque côté de haie a sa brèche
+  { const s = { cw: 2, b: 0, c: 0, s: 0, w: 0, e: 0.4, r: 0 }, sd = OF.bocage[0], h = (x, y) => { const d = D.dressCell(sd, x, y, s); return d === D.D.HEDGE || d === D.D.TRUNK; }, seen = new Set(['0,0']), q = []; let sx = 0, sy = 0; while (h(sx, sy)) sx++; q.push([sx, sy]); let far = 0; while (q.length && far < 60 && seen.size < 3e4) { const [x, y] = q.shift(); far = Math.max(far, Math.hypot(x - sx, y - sy)); for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + u) + ',' + (y + v); if (!seen.has(k) && !h(x + u, y + v)) { seen.add(k); q.push([x + u, y + v]); } } } assert(far >= 60, 'enfermé dans sa pièce : ' + far); }
+});
+await test('Zones : pays, le Loot du Foyer se fouille : ruine, tombe ou vieille mine, jamais une pierre nue ; la Ferme Brûlée tient sa cachette à portée de main', async () => {
+  const RP = M.ruin_past || await import(SRC + 'ruin_past.js'), ZG = M.zone_graph || await import(SRC + 'zone_graph.js'), here = M.settlement.townCell.seed >>> 0, p = ZG.zoneGraph(here).zones[0].poles[2], b = M.settle_strait.OUTER.places.find((t) => t.key === 'burnt');
+  assert(p.place.what === 'mine' || p.place.what === 'spot' || RP.ruinAt(here, p.x, p.y), 'rien à fouiller au pôle Loot de la Z1 : ' + p.name + ' en ' + p.x + ',' + p.y);
+  if (!b) return; const s = createWorldState(here); M.collide.installCollide(s, M.grid.getCell); const q = RP.ruinAt(here, b.x, b.y); assert(q && q.cache.items.copper > 0 && !M.collide.solidAt(s, q.cache.x, q.cache.y), 'la cachette : ' + JSON.stringify(q && q.cache));
+  const seen = new Set([q.cache.x + ',' + q.cache.y]), Q = [[q.cache.x, q.cache.y]]; let out = 0; while (Q.length && !out) { const [x, y] = Q.pop(); if (Math.hypot(x - b.x, y - b.y) > b.r + 4) out = 1; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + u) + ',' + (y + v); if (!seen.has(k) && !M.collide.solidAt(s, x + u, y + v)) { seen.add(k); Q.push([x + u, y + v]); } } } assert(out && b.path.length > 4, 'on y entre par le sentier');
+});
+await test('Zones : pays, l\'allure des bourgs suit la variante : bois, pierre sèche, haies, pilotis, basalte ; deux pays d\'une même zone ne se bâtissent pas pareil', async () => {
+  const CA = M.zone_canon, ST = M.settlement, SY = M.settle_style || await import(SRC + 'settle_style.js'), here = ST.townCell.seed >>> 0, T0 = [{ id: 0, kind: 'city', r: 24, feat: [] }, { id: 1, kind: 'village', r: 11, feat: ['mine', 'pond'] }, { id: 2, kind: 'hamlet', r: 6, feat: ['pond'] }, { id: 3, kind: 'town', r: 16, feat: [] }];
+  for (let z = 1; z <= 5; z++) { const sig = new Map(); for (let sd = 1; sd < 60 && sig.size < 3; sd++) { const V = CA.variantOf.of(sd, z); if (sig.has(V.key)) continue; assert(SY.STYLES[V.style], 'allure inconnue : ' + V.style); const T = T0.map((t) => ({ ...t, zone: z, feat: [...t.feat] })); SY.settleStyle(T, sd); const b = z === 1 && ST.townCell.sites(sd)[0]; sig.set(V.key, JSON.stringify([T.map((t) => [t.style, t.fk, t.tint, t.frame, t.feat]), SY.STYLES[V.style].steps, b && b.feat.includes('harbor')])); }
+    assert(sig.size === 3 && new Set(sig.values()).size === 3, 'Z' + z + ' : deux pays au même visage : ' + [...sig].join(' | ')); }
+  for (const t of ST.SETTLEMENTS) { const V = CA.variantOf.of(here, t.zone), S = SY.STYLES[V.style]; assert(t.pays === V.style, t.name + ' : pays ' + t.pays); if (!t.r) continue;
+    const runs = (t.fences || []).filter((r) => r.q && r.q.length > 5), k = (q) => runs.filter((r) => r.k === q).length; if (S.fence) assert(!k('wood') && k(S.fence) >= k(S.fence === 'stone' ? 'hedge' : 'stone'), t.name + ' : clôtures de ' + V.name + ' : ' + runs.map((r) => r.k)); if (S.build === 'wood' && (t.kind === 'village' || t.kind === 'hamlet') && !(t.o && t.o.wall) && t.style !== 'stilt') assert(t.style === 'wood', t.name + ' : ' + t.style); if (S.tint) assert(t.tint === S.tint, t.name + ' : teinte'); if (S.steps) assert(k('stone') && runs.some((r) => r.step), t.name + ' : pas un gradin'); if (S.frame && t.spots.mine) assert(t.props.filter((p) => p.k === 'int_post').length >= 4, t.name + ' : mine sans boisage'); }
+});
 await test('Zones : relief, la variante se lit dans le pays : bourg de colline sur sa butte, ports sur le Fleuve jusqu\'à la mer, gorges aux parois hautes, chaussées qui se montent', async () => {
   const ST = M.settlement, B = M.biome, L = M.land, CA = M.zone_canon, F = M.fleuve, R = M.relief, G = M.grid, here = ST.townCell.seed >>> 0, hill = [4242, 3, 13, 2, 38], port = [99, 1, 12, 14, 24, 46], q = {};
   const LF = M.landform || await import(SRC + 'landform.js'), SF = M.settle_feat, SL = M.settle_land || await import(SRC + 'settle_land.js'), CR = M.cart_road || await import(SRC + 'cart_road.js');
@@ -16476,7 +16505,7 @@ await test('Zones : graphe, sur 12 graines 5 zones et 20 pôles posés sur de vr
       for (const p of z.poles) {
         const { what, id } = p.place, near = (q, d) => !!q && Math.hypot(q.x - p.x, q.y - p.y) <= d, c = Z.subZoneAt.both(seed, p.x, p.y); assert(p.name && c === (z.z | p.k << 8), say(p, 'Z' + z.z + ' lu ' + c));
         const F = []; if (what === 'feat') BF.featsIn(seed, p.x - 2, p.y - 2, p.x + 2, p.y + 2, F);
-        assert(what === 'town' ? near(towns[id], 1) : what === 'field' ? near(towns[id >> 4].farms[id & 15], 2) : what === 'spot' ? Object.values(towns[id].spots).some((q) => near(q, 1)) : what === 'site' ? sites.some((q) => q.id === id && near(q, 1)) : what === 'mine' ? mines.some((q) => q.key === id && near(q, 1)) : what === 'feat' ? F.some((q) => q.id === id) : what === 'bank' && fl.fleuveAt(seed, p.x, p.y, {}).d < 24, say(p, 'pas un lieu du monde :'));
+        assert(what === 'town' ? near(towns[id], 1) : what === 'field' ? near(towns[id >> 4].farms[id & 15], 2) : what === 'spot' ? Object.values(towns[id].spots).some((q) => near(q, 1)) : what === 'site' ? sites.some((q) => q.id === id && near(q, 1)) : what === 'mine' ? mines.some((q) => q.key === id && near(q, 1)) : what === 'feat' ? F.some((q) => q.id === id) : what === 'outer' ? near(M.settle_strait.OUTER.places.find((q) => q.key === id), 1) : what === 'bank' && fl.fleuveAt(seed, p.x, p.y, {}).d < 24, say(p, 'pas un lieu du monde :'));
       }
       assert(z.lairs.length && z.lairs.every((l) => l.kind >= 1 && l.kind <= 5 && l.name), 'graine ' + seed + ' : pas de foyer en Z' + z.z);
     }
@@ -16993,6 +17022,16 @@ await test('Zones : ressources, chaque matière du canon se trouve dans sa zone,
     for (const q of C.ZONES) for (const r of q.res) { const k = R.veinOf.canon(r); assert(k && got[q.z].has(r === 'herb' ? ['mandrake', 'saffron', 'wolfsbane'][C.variantOf(seed, 3)] : k), `graine ${seed} : ${r} manque en Z${q.z} : ` + [...got[q.z]]); }
     for (const z of [1, 2]) { const o = R.veinOf.odds(seed, z); assert(['copper', 'iron', 'coal'].every((k) => o[k] > 0.15) && !Object.keys(o).some((k) => FAR.test(k)), 'départ jouable, rien des lointains : ' + JSON.stringify(o)); }
   }
+});
+await test('Zones : ressources, une carrière tient ce que la zone promet quel que soit le relief : cuivre et charbon en Z2, fer en Z3, au jour, à portée d\'un bourg et au bout d\'un sentier', async () => {
+  const { G, CO, seed } = await lieuxWay(), Q = M.settle_quarry, ZR = M.zone_res, OUT = M.settle_strait.OUTER, s = createWorldState(seed); s.grid = G.createChunkCache(seed, 256); CO.installCollide(s, G.getCell);
+  for (const [z, ore, name] of Q.QUARRY.list) {
+    const t = OUT.places.find((o) => o.kind === 'quarry' && o.ore === ore); assert(t && t.zone === z && t.name === name && M.biome.zoneAt(seed, t.x, t.y) === z, name + ' : absente'); const L = []; let rock = 0;
+    for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) { const c = G.getCell(s.grid, t.x + x, t.y + y) & 15; if (c === 6 && ZR.veinOf(seed, t.x + x, t.y + y).k === ore) L.push([t.x + x, t.y + y]); if (c === 3) rock++; } assert(L.length >= 10 && rock >= 25, name + ' : ' + L.length + ' cases de filon, ' + rock + ' de roche');
+    const d = Math.min(...M.settlement.SETTLEMENTS.filter((o) => o.r > 0).map((o) => Math.hypot(o.x - t.x, o.y - t.y))); assert(d < 110 && t.path && t.path.length > 4, name + ' à ' + d.toFixed(0) + ' cases du bourg le plus proche');
+    const K = (x, y) => (x + 4096) * 8192 + y + 4096, e = t.path.length - 2, S = new Set([K(t.x, t.y)]), W = [t.x, t.y]; let road = 0, face = 0; for (let i = 0; i < W.length && i < 6e4; i += 2) { const x = W[i], y = W[i + 1]; if (Math.hypot(x - t.path[e], y - t.path[e + 1]) < 3 || Math.hypot(x - t.path[0], y - t.path[1]) < 2) road = 1; if (L.some((q) => Math.abs(q[0] - x) + Math.abs(q[1] - y) === 1)) face++; if (road && face > 4) break; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = K(x + a, y + b); if (!S.has(k) && !CO.solidAt(s, x + a, y + b, 0)) { S.add(k); W.push(x + a, y + b); } } } assert(road && face > 4, name + ' : on n\'y entre pas, ou le filon est hors de portée');
+  }
+  assert(Q.quarryAt(seed + 1, OUT.places.find((o) => o.kind === 'quarry').x + 5, 0) === '', 'une autre graine n\'a pas ces carrières');
 });
 await test('Zones : ressources, la pioche, l\'affleurement et la galerie disent le même filon ; cuivre, fer et charbon vraiment au jour en Z1 et Z2 (graine 7)', async () => {
   const R = M.zone_res, G = M.zone_goods, Ec = await import(SRC + 'ecology.js'), MM = M.mine_map || await import(SRC + 'mine_map.js'), s = createWorldState(7), Z = M.biome.zoneAt, near = new Set(), cells = []; s.rng = () => 0.9;

@@ -104,7 +104,7 @@ function make(seed, f, id, taken) {
   cache.set(id, p); return p;
 }
 
-const OLD = { sunken: [RUIN.FORT, FALL.WAR], crypts: [RUIN.CHAPEL, FALL.PLAGUE], caldera: [RUIN.FORT, FALL.FIRE], glacier: [RUIN.CHAPEL, FALL.FAMINE] }; // monuments de Z4 et Z5 (settle_master.js)
+const OLD = { burnt: [RUIN.FARM, FALL.FIRE], sunken: [RUIN.FORT, FALL.WAR], crypts: [RUIN.CHAPEL, FALL.PLAGUE], caldera: [RUIN.FORT, FALL.FIRE], glacier: [RUIN.CHAPEL, FALL.FAMINE] }; // monuments de Z4 et Z5 (settle_master.js)
 const NAMED = { vieuxguet: [RUIN.FORT, FALL.WAR], steles: [RUIN.FIELD, FALL.WAR] }; // lieux nommés du grand monde (settle_camps.js)
 // Toutes les ruines de l'île : curiosités FEAT.RUIN + forts et champs de bataille nommés. Calculé une fois par graine.
 export function ruinList(seed) {

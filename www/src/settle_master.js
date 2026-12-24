@@ -9,13 +9,15 @@
 //   OUTER.quays   [{ T (bourg), i (point du tracé du Fleuve), d, x, y }] : l'embarcadère (kind 'quay') des zones dont aucun bourg ne touche le Fleuve, et de
 //                 la capitale si elle en est loin ; un sentier le relie à la route, le charroi fait le reste (river_barge.js).
 // Les Mines Effondrées ont leurs vieilles mines, les Terres Foudroyées leurs bois brûlés : rien à y ajouter.
-import { TC, hf, put, at, disk, pave } from './settle_grid.js';
+import { TC, hf, put, at, disk, pave, plant } from './settle_grid.js';
+import { fitFences } from './fence_line.js';
 import { probe, bank, wetAt } from './settle_land.js';
 import { pondAt, townWet } from './settle_feat.js';
 import { trail } from './settle_trail.js';
 import { OUTER } from './settle_strait.js';
 import { variantOf } from './zone_canon.js';
 import { fleuveOf } from './fleuve.js';
+import { layQuarries } from './settle_quarry.js';
 
 export const MASTER = Object.freeze({ apart: 30, town: 2, shift: 14, slide: 26, mart: 125, far: 160, berth: 70, walk: 90, step: 11, half: 470 }); // cases : écart entre deux cols, marge d'un bourg, glissement du col puis de la porte le long de la route, distance au marché de sa zone (deux pôles ne se touchent pas), à la route ; un bourg à berth cases du Fleuve y a son quai ; un embarcadère à plus de walk cases de toute route n'a pas de sentier ; maille et étendue de la recherche
 const TAU = Math.PI * 2, rot = (x, y) => Math.atan2(x, y);
@@ -56,21 +58,28 @@ function runes(towns, roads) { // la porte runique : au plus près du col, au se
   return null;
 }
 
-const near = (roads, x, y) => { let b = null, bd = 1e9; for (const r of roads) for (let i = 0; i < r.cells.length; i += 4) { const d = (r.cells[i] - x) ** 2 + (r.cells[i + 1] - y) ** 2; if (d < bd) { bd = d; b = [r.cells[i], r.cells[i + 1]]; } } b.d = Math.sqrt(bd); return b; };
+const inTown = (towns, x, y, m) => towns.some((t) => (t.x - x) ** 2 + (t.y - y) ** 2 < (t.r + m) ** 2), through = (towns, x, y, g, ford = 99) => { const n = Math.ceil(Math.hypot(g[0] - x, g[1] - y) / 3); let w = 0; for (let i = 1; i < n; i++) { const X = x + (g[0] - x) * i / n, Y = y + (g[1] - y) * i / n; if (inTown(towns, X, Y, 9) || (i > 4 && bank(X, Y) < 5) || (i > 3 && wetAt(X, Y) && ++w > ford)) return true; } return false; }; // un sentier neuf laisse aux bourgs leurs clos, leurs pâtures et leurs vergers, ne passe pas le Fleuve et ne le longe pas au ras de l'eau ; ford : mailles d'eau douce permises
+let open = null; // les chaussées hors des bourgs
+const near = (x, y) => { let b = null, bd = 1e9; for (let i = 0; i < open.length; i += 4) { const d = (open[i] - x) ** 2 + (open[i + 1] - y) ** 2; if (d < bd) { bd = d; b = [open[i], open[i + 1]]; } } b.d = Math.sqrt(bd); return b; };
 function seat(z, M, towns, sites, roads) { // sa place : au milieu de sa zone, à l'écart des routes sans être introuvable, sur le terrain qu'il lui faut
-  const { step, half } = MASTER, R = M.wide; let best = null, bs = -1e9;
+  const half = M.half || MASTER.half, step = M.step || MASTER.step, R = M.wide; let best = null, bs = -1e9;
   for (let j = -half; j <= half; j += step) for (let i = -half; i <= half; i += step) {
     const x = Math.round(i + (hf(i, j, 0x51a) - 0.5) * step), y = Math.round(j + (hf(i, j, 0x51b) - 0.5) * step), zr = probe.raw(x, y); if (Math.abs(zr - z) > 0.34 || zr > 5.15) continue;
-    if (bank(x, y) < R + 5 || [...towns, ...sites, ...OUTER.places].some((t) => Math.hypot(t.x - x, t.y - y) < (t.wide || t.r) + R + 12)) continue;
-    const mk = Math.min(...towns.map((t) => (t.zone === z ? Math.hypot(t.x - x, t.y - y) : 999))), g = near(roads, x, y); if (g.d < R + 5 || g.d > MASTER.far) continue; let wet = 0, lo = 9, hi = -9, n = 0, shut = 0;
+    if (bank(x, y) < R + 5 || [...towns, ...sites, ...OUTER.places].some((t) => Math.hypot(t.x - x, t.y - y) < (t.wide || t.r) + R + (M.near && t.r > 5 ? 26 : M.gap || 12))) continue;
+    const mk = Math.min(...towns.map((t) => (t.zone === z ? Math.hypot(t.x - x, t.y - y) : 999))), g = near(x, y); if (g.d < R + 5 || g.d > MASTER.far || through(M.gap ? [] : towns, x, y, g, M.near || M.gap ? 0 : 99)) continue; let wet = 0, lo = 9, hi = -9, n = 0, shut = 0;
     for (let k = 0; k < 24 && !shut; k++) { const a = k * 2.399, d = R * Math.sqrt((k + 0.5) / 24), q = probe(x + Math.cos(a) * d, y + Math.sin(a) * d); n++; if (q.wet) wet++; lo = Math.min(lo, q.e); hi = Math.max(hi, q.e); if (at(x + Math.cos(a) * d, y + Math.sin(a) * d) > TC.CLEAR) shut = 1; }
     if (shut) continue; let cut = 0; for (let u = 0.1; u < 1; u += 0.1) if (wetAt(x + (g[0] - x) * u, y + (g[1] - y) * u)) cut++;
-    const v = (M.high ? (lo + hi) * 2 : 0) - (hi - lo) * 9 - wet / n * 5 - cut * 0.7 - Math.max(0, g.d - 40) / 45 - Math.abs(zr - z) * 2 - Math.max(0, MASTER.mart - mk) / 12 + hf(i, j, 0x51c) * 1.2; if (v > bs) { bs = v; best = { x, y, g }; }
+    const v = (M.high ? (lo + hi) * 2 : 0) - (hi - lo) * 9 - wet / n * 5 - cut * 0.7 - Math.max(0, g.d - 40) / 45 - Math.abs(zr - z) * 2 - (M.near ? Math.abs(mk - M.near) / 14 : Math.max(0, MASTER.mart - mk) / 12) - (M.gap ? Math.hypot(x, y) / 14 : 0) + hf(i, j, 0x51c) * 1.2; if (v > bs) { bs = v; best = { x, y, g }; }
   }
   return best;
 }
 
 const BUILD = {
+  burnt: { name: 'Ferme Brûlée', r: 5, wide: 6, step: 5, gap: 4, half: 120, lay(t, a) { // Z1, quand rien d'autre ne s'y fouille : quatre pans noircis, une charrette, la cachette sous les gravats (ruin_past.js)
+    const x = Math.cos(a), y = Math.sin(a), on = (u, v) => [t.x + x * u - y * v, t.y + y * u + x * v]; disk(t.x, t.y, 3.4, TC.TOWN); t.w = 0.95;
+    P(t, 'ruin_wall_01', ...on(-2.4, 0), -a - Math.PI / 2, 1.9); for (const e of [-1, 1]) P(t, 'ruin_wall_01', ...on(-0.4, 2.3 * e), -a, e > 0 ? 1.6 : 1.1); P(t, 'palisade_burnt', ...on(2.2, 2), -a - Math.PI / 2);
+    P(t, 'rubble_pile', ...on(-1.2, -1), 0.7, 0.9); P(t, 'prop_cart', ...on(3.6, -2.4), a + 0.6); P(t, 'prop_firepit_embers_ash', ...on(0.2, 0.9), 0, 1.4); P(t, 'tree_dead_01', ...on(-4, 3.2)); P(t, 'log_fallen_01', ...on(1.6, -3.6), 0.4);
+  } },
   sunken: { name: 'Citadelle des Eaux Noires', r: 12, wide: 13, lay(t, a) { // une chaussée mène à la cour encore sèche ; l'eau a pris le reste, les murs en sortent
     const R = t.r - 1, x = Math.cos(a), y = Math.sin(a), n = Math.round(TAU * R / 2), off = (b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))) * R;
     disk(t.x, t.y, R + 2, TC.TOWN); for (const [b, d, r, k] of [[1.25, 6.8, 5.2, 1], [-1.25, 6.8, 5.2, 2], [2.5, 7.4, 4.8, 3], [-2.5, 7.4, 4.8, 4], [Math.PI, 7, 4.4, 5]]) pondAt(Math.round(t.x + Math.cos(a + b) * d), Math.round(t.y + Math.sin(a + b) * d), r, t.id * 8 + k);
@@ -103,7 +112,7 @@ function quays(towns, roads, done) { // un ponton sur la rive, du côté de la r
   const F = fleuveOf(hf.seed).pts, far = (t) => Math.min(...F.map((p) => Math.hypot(p[0] - t.x, p[1] - t.y))), live = towns.filter((t) => t.r > 0), Q = OUTER.quays = [];
   for (let z = 1; z <= 5; z++) {
     const T = live.filter((t) => t.zone === z && (z > 1 || t.id === towns[0].id)); if (!T.length || T.some((t) => far(t) <= MASTER.berth)) continue; let b = null, bs = 1e9;
-    for (let i = 3; i < F.length - 3; i++) { const [x, y] = F[i]; if (probe.zone(Math.round(x), Math.round(y)) !== z || probe(Math.round(x), Math.round(y)).sea) continue; const g = near(roads, x, y), t = T.reduce((a, c) => (Math.hypot(c.x - x, c.y - y) < Math.hypot(a.x - x, a.y - y) ? c : a)), s = g.d + Math.hypot(t.x - x, t.y - y) * 0.25; if (s >= bs) continue;
+    for (let i = 3; i < F.length - 3; i++) { const [x, y] = F[i]; if (probe.zone(Math.round(x), Math.round(y)) !== z || probe(Math.round(x), Math.round(y)).sea) continue; const g = near(x, y), t = T.reduce((a, c) => (Math.hypot(c.x - x, c.y - y) < Math.hypot(a.x - x, a.y - y) ? c : a)), s = g.d + Math.hypot(t.x - x, t.y - y) * 0.25; if (s >= bs || (g.d < MASTER.walk && through(towns, x, y, g, 0))) continue;
       for (const e of [-1, 1]) { const ax = F[i + 1][0] - F[i - 1][0], ay = F[i + 1][1] - F[i - 1][1], l = Math.hypot(ax, ay) || 1, nx = -ay / l * e, ny = ax / l * e; let u = 0; while (u < 16 && bank(x + nx * u, y + ny * u) < 0.7) u += 0.5; const X = x + nx * u, Y = y + ny * u; let ok = u < 16 && (g[0] - x) * nx + (g[1] - y) * ny > 0; // la route est de ce côté
         for (let v = 0; v <= 6 && ok; v += 2) for (const w of [-3, 0, 3]) { const A = X + nx * v - ny * w, B = Y + ny * v + nx * w; if (at(A, B) > TC.CLEAR || (v > 0 && (wetAt(A, B) || bank(A, B) < 0.5))) ok = false; } if (ok && s < bs) { bs = s; b = { i, t, g, X, Y, nx, ny }; } } }
     if (!b) continue; const { X, Y, nx, ny } = b, q = lay('quai' + z, ('Embarcadère ' + (/^[AEIOUYÉ]/.test(b.t.name) ? 'd\'' : 'de ') + b.t.name).replace('de Les ', 'des '), 'quay', Math.round(X + nx * 4), Math.round(Y + ny * 4), 3, z), on = (u, v) => [X + nx * u - ny * v, Y + ny * u + nx * v];
@@ -113,11 +122,17 @@ function quays(towns, roads, done) { // un ponton sur la rive, du côté de la r
 }
 
 export function layMaster(towns, sites, roads) {
-  OUTER.seed = hf.seed >>> 0; OUTER.passes = passes(towns, roads); runes(towns, roads); const done = [];
-  for (const z of [4, 5]) {
-    const M = BUILD[variantOf.of(hf.seed, z).key]; if (!M) continue; const s = seat(z, M, towns, sites, roads); if (!s) continue;
-    const t = lay(variantOf.of(hf.seed, z).key, M.name, 'ruin', s.x, s.y, M.r, z), a = Math.atan2(s.g[1] - s.y, s.g[0] - s.x); t.face = a; M.lay(t, a);
-    const d = M.r - 1; t.path = trail(roads, t.x + Math.cos(a) * d, t.y + Math.sin(a) * d, s.g[0], s.g[1], t.id, 1); for (let u = 2; u <= d + 1; u += 0.5) for (const v of [-1, 0, 1]) { const X = t.x + Math.cos(a) * u - Math.sin(a) * v, Y = t.y + Math.sin(a) * u + Math.cos(a) * v; if (at(X, Y) !== TC.PLAZA) put(X, Y, TC.STREET); } done.push(t);
-  }
-  quays(towns, roads, done); trail.all(done, () => {}, townWet); return done;
+  OUTER.seed = hf.seed >>> 0; open = []; const ways = [{ cells: open }]; for (const r of roads) for (let i = 0; i < r.cells.length; i += 2) if (!inTown(towns, r.cells[i], r.cells[i + 1], 14)) open.push(r.cells[i], r.cells[i + 1]); OUTER.passes = passes(towns, roads); runes(towns, roads); const done = [];
+  const raise = (z, key, M) => {
+    const s = M && seat(z, M, towns, sites, roads); if (!s) return;
+    const t = lay(key, M.name, 'ruin', s.x, s.y, M.r, z), a = Math.atan2(s.g[1] - s.y, s.g[0] - s.x); t.face = a; M.lay(t, a);
+    const d = M.r - 1; t.path = trail(ways, t.x + Math.cos(a) * d, t.y + Math.sin(a) * d, s.g[0], s.g[1], t.id, 1); for (let u = 2; u <= d + 1; u += 0.5) for (const v of [-1, 0, 1]) { const X = t.x + Math.cos(a) * u - Math.sin(a) * v, Y = t.y + Math.sin(a) * u + Math.cos(a) * v; if (at(X, Y) !== TC.PLAZA) put(X, Y, TC.STREET); } done.push(t);
+  };
+  for (const z of [4, 5]) { const { key } = variantOf.of(hf.seed, z); raise(z, key, BUILD[key]); }
+  quays(towns, ways, done); layQuarries({ lay, P, seat, towns, sites, roads: ways, done });
+  if (![...sites.filter((t) => t.kind === 'ruin' || t.kind === 'graves'), ...towns.slice(1).map((t) => t.spots && t.spots.grave).filter(Boolean)].some((q) => probe.zone(Math.round(q.x), Math.round(q.y)) === 1)) raise(1, 'burnt', BUILD.burnt);
+  // le cimetière de la capitale touche son marché : il ne fait pas un pôle à lui seul
+  put.free(); trail.all(done, () => {}, townWet); // le trait d'attente d'un sentier mouillé s'efface avant que le vrai se trace
+  for (const t of towns) if (t.trees) t.trees = t.trees.filter(([x, y]) => { if (![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => at(x + i, y + j) >= TC.ROAD)) return true; plant.cut(x, y); return false; }); // ces sentiers arrivent les derniers : l'arbre qui les touche s'abat, la clôture s'ouvre
+  fitFences([...towns, ...sites], townWet); return done;
 }

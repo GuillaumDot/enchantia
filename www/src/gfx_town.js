@@ -109,7 +109,7 @@ function buildTown(ctx, t) {
   Promise.all([...keys].map((k) => ctx.townLoad(k).then((root) => {
     if (!root || rec.dead) return; const fp = footOf(k, root);
     if (rec.batch[k]) { footOf.fit(ctx.grid, k, fp, rec.batch[k], pl); batch(ctx, rec, k, root); }
-    for (const q of rec.solo) if (q.key === k) { footOf.fit(ctx.grid, k, fp, [q], pl); if (!q.k) { q.a.position.y = q.h; if (q.tx || q.tz) q.a.rotation.set(q.tx, q.a.rotation.y, q.tz, 'YXZ'); } }
+    for (const q of rec.solo) if (q.key === k) { dye(q.a, rec.t, k); footOf.fit(ctx.grid, k, fp, [q], pl); if (!q.k) { q.a.position.y = q.h; if (q.tx || q.tz) q.a.rotation.set(q.tx, q.a.rotation.y, q.tz, 'YXZ'); } }
   }, () => null))).then(() => { rec.solo = null; const im = !rec.dead && footOf.plinths(pl); if (!im) return; const g = new THREE.Group(); g.add(im); g.userData = { town: rec.t.id, t: rec.t, key: 'found' }; ctx.scene.add(g); rec.groups.push(g); });
 }
 
@@ -134,7 +134,11 @@ function bunches(list, tris) {
   return [...bunches(list.filter((p) => p[k] <= mid), tris), ...bunches(list.filter((p) => p[k] > mid), tris)];
 }
 
-const _m = new THREE.Matrix4();
+const _m = new THREE.Matrix4(), _tc = new THREE.Color(), DYED = new Map(), STONY = /^(bldg_|hall_|house_|castle_|ruin_wall|wall_|rampart|tavern|mill|pillar|watchtower_z2|archway)/;
+const hue = (t, key) => (t.tint && STONY.test(key) ? _tc.setRGB(t.tint[0], t.tint[1], t.tint[2]) : null); // la pierre du pays : basalte, glace, terre brûlée, cendre des tombes (settle_style.js)
+function dye(a, t, key) { // pièce seule (portes, tours) : sa matière teintée, une par pays
+  if (hue(t, key)) a.traverse((o) => { if (!o.isMesh || !o.material || !o.material.color || o.name === 'ombre') return; const m0 = o.material, id = m0.uuid + t.pays; let m = DYED.get(id); if (!m) { DYED.set(id, m = m0.clone()); m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = m0.customProgramCacheKey; m.color.multiply(_tc); DYED.set(m.uuid + t.pays, m); } o.material = m; });
+}
 function batch(ctx, rec, key, root) { // un groupe par voisinage, une ombre par modèle et non par matière (gfx_shadow.js)
   const ms = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh) ms.push(o); });
   const sh = shadowMerge(root, ms), tris = ms.reduce((n, o) => n + (o.geometry.index || o.geometry.attributes.position).count / 3, 0);
@@ -148,6 +152,7 @@ function batch(ctx, rec, key, root) { // un groupe par voisinage, une ombre par 
         if (p.pi >= 0) { let e = rec.mv.get(p.pi); if (!e) rec.mv.set(p.pi, e = { a: null, parts: [], p, key }); e.parts.push({ im, i, w: o.matrixWorld }); }
         if (p.lot) { const L = ctx.lotInst || (ctx.lotInst = new Map()); let e = L.get(p.lot); if (!e) { L.set(p.lot, e = { x: p.x * C, z: p.y * C, parts: [], cut: false }); rec.lots.push(p.lot); } e.parts.push({ im, i, m: _m.clone(), k: key }); } // instance masquable (maison ouverte en coupe)
       });
+      if (im.name !== 'ombre' && hue(rec.t, key)) for (let i = 0; i < list.length; i++) im.setColorAt(i, _tc);
       im.computeBoundingSphere(); g.add(im);
     }
     g.userData = { town: rec.t.id, t: rec.t, key: 'batch_' + key }; ctx.scene.add(g); rec.groups.push(g);

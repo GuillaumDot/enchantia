@@ -38,7 +38,7 @@ export function treeLook(b, sp, h, x, y) {
     if (p === 2) return h < 0.4 ? 'birch' : OAK[(h * 30) % 3 | 0];
     return h < 0.2 ? 'birch' : OAK[(h * 30) % 3 | 0];
   }
-  if (sp === 2) return null;
+  if (sp === 2 || (sp === 0 && b.cw === 1)) return null; // Forêt de Pins : le sapin tiré est un sapin (zone_dress.js)
   if (sp === 1 && wet && h < 0.82) return 'willow'; // ripisylve : les saules suivent rivières et rives de lac
   const far = b.cd > 0.5; // pays de bois morts (Terres Foudroyées, Caldeira, plateau des cendres) : les arbres tordus y restent chez eux
   switch (bi) {
