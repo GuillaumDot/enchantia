@@ -66,10 +66,10 @@ const FIND = {
     }
   },
   * wolf(s, rng) { const L = mix(marks(), rng), bare = []; for (const min of [3, 1, 0]) for (const [mx, my] of L) for (const [x, y] of ring(mx, my, min > 1 ? [8, 10, 6] : [7, 9, 11], rng)) if ((!min || wooded(s, x, y) >= min) && wild(s, x, y)) { if (trees(s, x, y) >= 5) yield { x, y }; else if (min) bare.push({ x, y }); } yield* bare; }, // une vraie lisière, avec ses arbres ; au pays de collines, presque sans bois, de vrais arbres ; sinon un bouquet
-  * hermit(s, rng) {
+  * hermit(s, rng, lax) {
     const F = []; for (const T of HOME) for (const f of T.farms) F.push([f, T]);
-    const L = mix(F, rng); for (const z of [1, 2]) for (const [f, T] of L) for (const [x, y] of ring(f.x, f.y, [9, 11, 13, 15, 17], rng)) if (wild(s, x, y, z) && (z < 2 || ring(x, y, [4, 8], ZERO).some(([u, v]) => landZ(s, u, v) === 1)) && // z 2 : des champs du pays de départ débordent sur la lisière, à 8 cases au plus
-      checkClearance(s.grid, x, y, MATH_CAPS.CLEARANCE)) yield { x, y, town: T.id, farm: [Math.round(f.x), Math.round(f.y)] };
+    const L = mix(F, rng); for (const z of [1, 2]) for (const [f, T] of L) for (const [x, y] of ring(f.x, f.y, lax ? [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] : [9, 11, 13, 15, 17], rng)) if (wild(s, x, y, z) && (z < 2 || lax || ring(x, y, [4, 8], ZERO).some(([u, v]) => landZ(s, u, v) === 1)) && // z 2 : des champs du pays de départ débordent sur la lisière, à 8 cases au plus
+      checkClearance(s.grid, x, y, MATH_CAPS.CLEARANCE)) yield { x, y, town: T.id, farm: [Math.round(f.x), Math.round(f.y)], barn: f.house ? [f.house.x, f.house.y] : f.hay };
   },
   * convoy(s, rng) {
     for (let t = 0; t < 400; t++) {
@@ -114,17 +114,18 @@ entryOf.clear = (s, at, from) => {
   return from;
 };
 
+const roof = (c) => { const d = Math.hypot(c.barn[0] - c.x, c.barn[1] - c.y); return d <= 12 ? { k: 'farm', x: c.barn[0], y: c.barn[1], d, fr: 'd\'une ferme' } : null; };
 // Le départ de cette graine (salt : génération). { k, kind, x, y, from, yaw, mark, … } ; un départ introuvable laisse la place au suivant.
 export function pickScene(s, salt = 0, only = -1) {
   const rng = createPrng((s.seed ^ 0x57a27 ^ Math.imul(salt | 0, 0x9e3779b1)) >>> 0), k0 = only >= 0 ? only : Math.floor(rng() * START_KINDS.length);
   for (let j = 0; j < (only >= 0 ? 1 : START_KINDS.length); j++) {
-    const k = (k0 + j) % START_KINDS.length, near = START_KINDS[k] === 'convoy'; let left = 90;
-    for (const c of FIND[START_KINDS[k]](s, rng)) {
+    const k = (k0 + j) % START_KINDS.length, near = START_KINDS[k] === 'convoy';
+    for (const lax of START_KINDS[k] === 'hermit' ? [0, 1] : [0]) { let left = 90; for (const c of FIND[START_KINDS[k]](s, rng, lax)) { // lax : ni borne ni puits près des champs, l'ermite se repère au toit de la ferme
       if (--left < 0) break;
-      const mark = near ? { k: 'prop_cart', x: c.cart[0], y: c.cart[1], d: Math.hypot(c.cart[0] - c.x, c.cart[1] - c.y), fr: 'd\'une charrette' } : markNear(c.x, c.y); if (!mark) continue;
+      const mark = near ? { k: 'prop_cart', x: c.cart[0], y: c.cart[1], d: Math.hypot(c.cart[0] - c.x, c.cart[1] - c.y), fr: 'd\'une charrette' } : markNear(c.x, c.y) || (lax ? roof(c) : null); if (!mark) continue;
       const e = entryOf(s, c.x, c.y, c.look || [mark.x, mark.y]); if (!e || (e.d < ENTRY.far && left > 45)) continue; // d'abord les places où l'on entre vraiment de loin
       return { ...c, k, kind: START_KINDS[k], mark, yaw: e.yaw, from: e.from };
-    }
+    } }
   }
   return null;
 }

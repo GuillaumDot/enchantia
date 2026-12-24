@@ -43,13 +43,13 @@ const reach = (p) => { const f = footOf(p.k); return f ? Math.min(1.6, Math.max(
 
 // La salle h tient-elle, pour la parcelle i de t ? own : cases déjà à elle. Rend { cost, parts, move } ou null.
 function tries(t, h, i, own, M, wet) {
-  const parts = new Set(), C = hallCells(h), IN = new Set(C.map((c) => K(c[0], c[1]))), [ox, oy] = outOf(h), oc = cellAt(ox, oy); let cost = 0;
+  const parts = new Set(), C = hallCells(h), IN = new Set(C.map((c) => K(c[0], c[1]))), [ox, oy] = outOf(h), oc = cellAt(ox, oy); let cost = 0, corn = 0;
   if (IN.has(K(ox, oy)) || oc === TC.LOT || oc === TC.WALL || wet(ox, oy) || planted(ox, oy)) return null;
   for (const [x, y] of C) {
     const k = K(x, y); if (own.has(k)) continue;
     const j = M.lots.get(k);
     if (j !== undefined) { const l = t.lots[j]; if (!(j >= 0) || !l.use || !HALL.annex.test(l.use) || l.hall || l.part || l.loc || l.shop) return null; parts.add(j); continue; }
-    if ((cellAt(x, y) > TC.YARD && !planted(x, y)) || wet(x, y) || M.keep.has(k) || M.post.has(k)) return null;
+    if ((cellAt(x, y) > TC.YARD && !planted(x, y)) || wet(x, y) || M.keep.has(k) || M.post.has(k) || (cellAt(x, y) === TC.FARM && ++corn > 7)) return null; // elle mord sur le coin d'un champ, elle ne le remplace pas
     if (planted(x, y)) cost += 0.5; // l'arbre de la cour est abattu
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (M.keep.has(K(x + a, y + b)) && (x + a !== ox || y + b !== oy)) return null; // jamais contre un seuil
   }

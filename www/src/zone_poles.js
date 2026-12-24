@@ -25,7 +25,7 @@ import { SUB } from './zone_canon.js';
 
 export const LAIR = Object.freeze({ CAMP: 1, CAVE: 2, HAUNT: 3, GRAVE: 4, BOG: 5 });
 const F = FEAT, { FARM, TROC, LOOT, MOBS } = SUB, SHARE = { want: 0.16, min: 0.07, pull: 9, near: 0.18, far: [0, 250, 0, 1000, 1000], wide: 100 }; // part visée du plus petit pôle, part sous laquelle un choix est refusé, poids de cette part, écart mini entre deux pôles (en côtés du carré de même surface que la zone : 24 cases en Z1, 95 en Z5 ; un champ, lui, touche au marché), éloignement du marché qui coûte un point (cases, par rôle : on y porte la récolte, on en part chercher la bête), distance moyenne d'une case à son pôle qui coûte un point (cases : rien en Z1, deux points dans la couronne de Z5)
-const RANK = { city: 9, town: 6, village: 3.5, hamlet: 1, cross: -9 }, ROYAL = 4, POOR = -2; // le marché d'une zone : son plus gros bourg ; un village de la Route Royale passe avant une ville à l'écart ; ce que vaut un lieu sans rapport avec son rôle
+const RANK = { city: 9, town: 6, village: 3.5, hamlet: 1, cross: -9 }, ROYAL = 4, POOR = -2; // le marché d'une zone : son plus gros bourg ; un village de la Route Royale passe avant une ville à l'écart, un hameau jamais avant un village ; ce que vaut un lieu sans rapport avec son rôle
 const SITE = { // lieu-dit -> [rôle, poids, genre de foyer]
   lumber: [FARM, 0.95], fisher: [FARM, 0.9], coron: [FARM, 0.75], hut: [FARM, 0.6], hunt: [FARM, 0.5],
   ruin: [LOOT, 1], graves: [LOOT, 0.95, LAIR.GRAVE], mark: [LOOT, 0.45], stones: [LOOT, 0.4], shrine: [LOOT, 0.3],
@@ -41,7 +41,7 @@ export function placesOf(seed) {
   const add = (k, w, what, id, name, x, y, lair, z = 0) => { x = Math.round(x); y = Math.round(y); z ||= zone(x, y); cand[z][k].push({ x, y, w, what, id, name, r: k === TROC ? towns[id].r : 0, ...(lair ? { lair } : {}) }); };
   const royal = ['brumeval', sy > 0 ? 'moulin' : 'cendres', sy > 0 ? 'havre' : 'gardebrume', 'etancons', 'basalte'];
   for (const t of towns) {
-    if (t.r) add(TROC, RANK[t.kind] + t.r / 16 + (royal.includes(t.key) ? ROYAL : 0), 'town', t.id, t.name, t.x, t.y, 0, t.zone);
+    if (t.r) add(TROC, RANK[t.kind] + t.r / 16 + (royal.includes(t.key) && RANK[t.kind] >= RANK.village ? ROYAL : 0), 'town', t.id, t.name, t.x, t.y, 0, t.zone);
     if (t.kind === 'village' || t.kind === 'hamlet') add(FARM, 0.8, 'town', t.id, t.name, t.x, t.y, 0, t.zone); // un village entier vit de sa terre
     if (t.kind === 'cross') add(MOBS, /Pendus/.test(t.name) ? 0.55 : 0.3, 'town', t.id, t.name, t.x, t.y, LAIR.CAMP, t.zone); // coupe-jarrets de la croisée
     (t.farms || []).forEach((f, i) => add(FARM, zone(f.x, f.y) === t.zone ? 0.95 : 0.45, 'field', t.id * 16 + i, 'Champs ' + de(t.name), f.x, f.y)); // un champ de l'autre côté de la frontière nourrit la zone de son bourg

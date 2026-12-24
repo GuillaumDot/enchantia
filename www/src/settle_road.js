@@ -66,3 +66,20 @@ export function layRoad(ROADS, a, b, wide) { // départ / arrivée aux portes de
   ROADS.push({ a: a.key, b: b.key, pts, cells: out, wide: wide ? 1 : 0 });
 }
 layRoad.mend = (ROADS) => { for (let k = 0; k < 2; k++) for (const r of ROADS) mend(r.cells, true); }; // après les sentiers des lieux : les jonctions sur l'eau n'ont pas de trou non plus
+// Tout à la fin : une maison, un pré ou le terrain d'un hameau posé sur l'axe avait laissé un trou dans la chaussée, et la charrette le
+// comblait à travers champs (cart_link.js). Le trou se paie en chaussée neuve, au plus court autour de ce qui est bâti ou mouillé.
+layRoad.close = (ROADS, wet) => {
+  const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]], near = (x, y) => D8.some(([i, j]) => rd(x + i, y + j)); let n = 0;
+  const step = (x, y) => { const c = at(x, y); return c === TC.LOT || c === TC.WALL || wet(x, y) ? 0 : c >= TC.ROAD ? 10 : c === TC.YARD ? 60 : 40; };
+  for (const r of ROADS) for (let i = 2; i < r.cells.length; i += 2) {
+    const x0 = r.cells[i - 2], y0 = r.cells[i - 1], gx = r.cells[i], gy = r.cells[i + 1], far = Math.max(Math.abs(gx - x0), Math.abs(gy - y0)); if (far < 2 || far > 44) continue;
+    const D = new Map([[K(x0, y0), [0, null, x0, y0]]]), Q = [[[x0, y0]]], end = K(gx, gy); let hit = null; // une file par coût : le moins cher d'abord
+    for (let d = 0; d < Q.length && !hit; d++) for (const [x, y] of Q[d] || []) {
+      const me = D.get(K(x, y)); if (me[0] !== d) continue; if (K(x, y) === end) { hit = me; break; }
+      for (const [dx, dy] of D8) { const u = x + dx, v = y + dy; if (Math.max(Math.abs(u - x0), Math.abs(v - y0)) > far + 12) continue; const c = K(u, v) === end ? 10 : step(u, v); if (!c || (dx && dy && (!step(u, y) || !step(x, v)))) continue; const e = d + Math.round(c * (dx && dy ? 1.4 : 1)), o = D.get(K(u, v)); if (!o || e < o[0]) { D.set(K(u, v), [e, me, u, v]); (Q[e] || (Q[e] = [])).push([u, v]); } }
+    }
+    const lay = []; for (let q = hit; q; q = q[1]) { const c = at(q[2], q[3]); if (c < TC.TOWN || c === TC.FARM || (c === TC.TOWN && !near(q[2], q[3]))) lay.push(q); }
+    for (const q of lay) { put(q[2], q[3], TC.ROAD); n++; }
+  }
+  return n;
+};

@@ -7,6 +7,7 @@
 // Havre-Gris, Bois-Joli, Fort Gardebrume), Z4 montagne (Rochefer, Les Étançons), Z5 frontière (Fort Basalte). style = architecture, shops = échoppes, feat = settle_feat.js.
 import { TC as T0, hf, at, cellAt, disk } from './settle_grid.js';
 import { dressTown } from './settle_dress.js';
+import { farms } from './settle_farm.js';
 import { layoutSites, SITES } from './settle_sites.js';
 import { layoutFeats, townWet } from './settle_feat.js';
 import { fitFences } from './fence_line.js';
@@ -19,7 +20,7 @@ import { pickSite } from './settle_pick.js';
 import { layRoad } from './settle_road.js';
 import { layoutKits } from './settle_kits.js';
 import { layoutCorons } from './settle_coron.js';
-import { probe, toward } from './settle_land.js';
+import { probe, toward, wetAt } from './settle_land.js';
 import { layHalls } from './settle_halls.js';
 import { growCastle } from './settle_castle.js';
 import { gardens } from './settle_garden.js';
@@ -128,6 +129,7 @@ function assign(t) { // fonction des bâtiments par quartier : temple au coeur, 
 for (const t of SETTLEMENTS) layout(t);
 for (const l of LINKS) { const [a, b] = l, royal = ROYAL.has(l + ''); layRoad(ROADS, SETTLEMENTS[a], SETTLEMENTS[b], royal || KIND[SETTLEMENTS[a].key].plan || KIND[SETTLEMENTS[b].key].plan); if (royal) ROADS[ROADS.length - 1].royal = 1; }
 layRoyal([0, ST.sy > 0 ? 1 : 3, SIDE3, 13, 14].map((i) => SETTLEMENTS[i]), ROADS.filter((r) => r.royal), [ST.x, SETTLEMENTS[14].y + ST.sy * (SETTLEMENTS[14].plan.W + 3)]); // elle traverse les bourgs sur trois cases, de la place de Brumeval à la chaussée du pont (settle_royal.js)
+farms.mend(SETTLEMENTS); // une ferme dont une route a pris le champ se refait à côté (settle_farm.js)
 layoutSites(SETTLEMENTS, ROADS); // auberge-relais, camps, autel, repaire (settle_sites.js)
 layoutFeats(SETTLEMENTS, KIND); // mares, port, vergers, pâtures, chantier de coupe, mine, tour de guet (settle_feat.js)
 layoutKits(SETTLEMENTS, KIND); // motifs selon le pays : bûcheron, bergerie, chapelle et cimetière, moulin, rucher, donjon (settle_kits.js)
@@ -147,6 +149,8 @@ groves(SETTLEMENTS); // bosquets et arbres de village, une fois chemins et clôt
 fillGardens(SETTLEMENTS); // contenu des cours et jardins selon l'usage du bâtiment (garden_fill.js)
 for (const t of SETTLEMENTS) if (t.walls.length) fitWall(t); // la muraille ferme les cases où on la voit, et elles seules (settle_wall.js)
 widenRoads(ROADS, SETTLEMENTS, SITES, townWet); // routes et sentiers à la largeur des attelages, là où rien n'est posé (road_width.js)
+layRoad.close(ROADS, wetAt); // aucun trou dans la chaussée d'une route : les charrettes ne coupent plus à travers champs (settle_road.js)
+layRoyal.clear([...SETTLEMENTS, ...SITES], ROADS); // ni étal sur l'axe de la Route Royale, ni objet dans le lit du Fleuve (settle_royal.js)
 layStrait(SETTLEMENTS[14]); // chaussée du Grand Pont, parvis, chemins de l'île PvP, citadelle (settle_strait.js)
 
 export const LOC_POS = {}; // clé de lieu -> case devant la porte (accessible), lue par data_world LOCATIONS
