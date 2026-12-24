@@ -55,7 +55,7 @@ export function waterOf(s, x, y) {
 // Distance (cases) de (x, y) à l'eau la plus proche, Infinity s'il n'y en a pas à portée de lecture.
 export const waterDist = (s, x, y) => { const w = waterOf(s, x, y); return w ? Math.hypot(w[0] - x, w[1] - y) : Infinity; };
 // Un gîte (x, y) a-t-il de l'eau à portée de l'espèce sp ?
-export const wetFor = (s, sp, x, y) => waterDist(s, x, y) <= reachOf(sp);
+export const wetFor = (s, sp, x, y) => waterDist(s, x, y) <= reachOf(sp) && !(wetFor.foul && wetFor.foul(s, waterOf(s, x, y))); // foul : l'eau morte du fleuve (artery_river.js)
 // Ce que vaut le lieu (x, y) pour l'espèce sp : de quoi manger (l'herbe ; glands, racines et baies ; ou le gibier qu'ils nourrissent),
 // de l'eau à portée (-1 sans), un couvert pour les bêtes des bois. Sert au premier peuplement (wild_life) et aux départs (wild_home).
 export function livable(s, sp, x, y) {
@@ -91,7 +91,7 @@ export function thirstHour(s, i, n, e, hour, winter) {
   const asleep = n.bitFlags & FL.ASLEEP, wx = s.weather | 0, pred = FAR[spOf(n, e)] || (n.beastVar & 3) === 0;
   let t = (n.thirst | 0) + (asleep ? WATER.doze : pred ? WATER.hunt : WATER.gain) - (wx === 2 || wx === 3 ? WATER.rain : 0) - (winter || wx === 4 ? WATER.snow : 0);
   if (!asleep && t >= 30 && atWater(s, n.gridX, n.gridY)) { // au bord de l'eau : elle boit
-    t = 0; if (seen(s, i)) s.events.push({ t: 'beast_drink', idx: i, x: n.gridX, y: n.gridY, tick: s.tick });
+    t = 0; if (wetFor.sick) wetFor.sick(s, i, n); if (seen(s, i)) s.events.push({ t: 'beast_drink', idx: i, x: n.gridX, y: n.gridY, tick: s.tick });
   } else if (!asleep && !seen(s, i) && t >= WATER.thirsty && (WATER.hours.includes(hour) || t >= WATER.parched)) { // hors de vue : l'aller-retour à l'eau
     const c = (e && e.den) || [n.gridX, n.gridY];
     if (wetFor(s, spOf(n, e), c[0], c[1])) t = 0;

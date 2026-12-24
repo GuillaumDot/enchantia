@@ -51,7 +51,7 @@ export function sourceNear(s, x, y, r) {
   return waterNear(s, x, y, r) ? { w: null } : null;
 }
 function fill(s, i, n, e, src) { // boire tout son soûl et remplir ses gourdes à la source
-  const g = refillSkins(s, i, n, e); if (src && src.w && g) drawWater(s, src.w, g * ROAD.well);
+  const g = refillSkins(s, i, n, e); if (src && src.w && g) drawWater(s, src.w, g * ROAD.well); if (src && !src.w && waterNear.sip) waterNear.sip(s, i, n.gridX, n.gridY, ROAD.src + 2); // l'eau du fleuve souillé
   if (g) s.events.push({ t: 'skin_fill', idx: i, n: g, well: src && src.w ? src.w.id : -1, tick: s.tick });
   return 0;
 }

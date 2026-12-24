@@ -14,11 +14,11 @@ export function fishCap(s, x, y) { const v = getCell(s.grid, x, y); return (v >>
 // Poissons présents dans la maille de (x, y).
 export function fishAt(s, x, y) { const f = s.w && s.w.fs && s.w.fs[key(x, y)]; return f === undefined ? fishCap(s, x, y) : f[0]; }
 // Part de la population (0..1) : la chance de touche s'y règle.
-export function fishOdds(s, x, y) { const f = s.w && s.w.fs && s.w.fs[key(x, y)]; return f === undefined ? 1 : f[0] / f[1]; }
+export function fishOdds(s, x, y) { const f = s.w && s.w.fs && s.w.fs[key(x, y)]; return (f === undefined ? 1 : f[0] / f[1]) * (fishCap.clear ? fishCap.clear(s, x, y) : 1); } // clear : fleuve souillé (artery_river.js)
 
 // Prend jusqu'à n poissons à la maille ; rend le nombre pris (entier).
 export function takeFish(s, x, y, n = 1) {
-  const m = stock(s), k = key(x, y), e = m[k] || [fishCap(s, x, y), fishCap(s, x, y)], q = Math.max(0, Math.min(Math.floor(e[0]), n | 0));
+  const m = stock(s), k = key(x, y), e = m[k] || [fishCap(s, x, y), fishCap(s, x, y)], q = Math.max(0, Math.min(Math.floor(e[0] * (fishCap.clear ? fishCap.clear(s, x, y) : 1)), n | 0));
   e[0] = Math.round((e[0] - q) * 10) / 10; m[k] = e; return q;
 }
 // Une case d'eau de la maille de (x, y) (une case sur deux sondée : les rivières sont étroites), ou -1.

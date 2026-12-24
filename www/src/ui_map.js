@@ -23,7 +23,7 @@ function syncCache(s) {
     C.seed = s.seed; C.drawn.fill(0); C.todo.clear(); C.fogKey = -1;
   }
   if (!C.grid || C.grid.seed !== s.grid.seed >>> 0) C.grid = createChunkCache(s.grid.seed, 256); // cache à part : ne vide pas celui du rendu 3D
-  C.grid.edits = s.grid.edits; C.grid.winter = s.grid.winter; C.grid.ways = s.grid.ways;
+  C.grid.edits = s.grid.edits; C.grid.winter = s.grid.winter; C.grid.ways = s.grid.ways; C.grid.fallen = s.grid.fallen;
   let changed = false;
   for (let i = 0; i < s.fog.length; i++) {
     const nw = s.fog[i] & ~C.drawn[i]; if (!nw) continue;

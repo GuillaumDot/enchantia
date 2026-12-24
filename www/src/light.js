@@ -96,7 +96,7 @@ export function lightAt(s, x, y) {
 // À quel point l'être i se voit (0..1) : la lumière où il se tient, toute s'il porte une torche allumée.
 export function visOf(s, i) {
   if (litOf(s, i)) return 1;
-  const n = getNpc(s, i, N); return lightAt(s, n.gridX, n.gridY);
+  const n = getNpc(s, i, N); return lightAt(s, n.gridX, n.gridY) * (visOf.veil ? visOf.veil(s, n.gridX, n.gridY) : 1); // la fumée cache (air_lanes.js)
 }
 // Portée de vue utile (cases) d'un œil qui voit à R en plein jour, sur une cible éclairée à vis.
 export function seeRange(R, vis) { return Math.max(1, Math.round(R * (LIGHT.see + (1 - LIGHT.see) * vis))); }

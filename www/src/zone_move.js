@@ -59,7 +59,7 @@ function migrate(s, G, z) { // un groupe hostile de la zone z passe dans la suiv
   if (z >= 5) return null; const I = groupsOf(s), R = s.w.cz ? s.w.cz.g : {}, here = (i) => s.dv.getUint8(i * 64 + 8) === z && !(s.dv.getUint8(i * 64 + 9) & 0x80);
   const L = [...I.G.values()].filter((g) => R[g.id] && LEAVE[R[g.id].k] !== undefined && !(R[g.id].lay > s.day) && !g.near && !g.lgd && g.n && g.ids.every((i) => here(i) && !inView(s, s.dv.getInt16(i * 64 + 4, true), s.dv.getInt16(i * 64 + 6, true)))).sort((a, b) => LEAVE[R[a.id].k] - LEAVE[R[b.id].k] || b.n - a.n || a.id - b.id);
   for (const g of L.slice(0, 3)) {
-    const r = R[g.id], c = spotIn(s, G, I, R, g, r, z + 1); if (!c) continue; const p = mayCross.pass(z, g.x, g.y), o = { to: z + 1, g: g.id, kind: r.k, n: g.n, p: p ? p.i : -1 };
+    const r = R[g.id], c = spotIn(s, G, I, R, g, r, z + 1); if (!c) continue; const p = mayCross.pass(z, g.x, g.y, s), o = { to: z + 1, g: g.id, kind: r.k, n: g.n, p: p ? p.i : -1 };
     if (!mayCross(s, g.id, g.x, g.y, c.x, c.y)) { znOf.tell(s, 'repel', z, o); return null; } // le poste du passage les a vus venir : ils font demi-tour
     if (!relocate(s, g.ids, c.x, c.y, g.hum)) continue;
     for (const i of g.ids) { const e = s.ext[i]; e.den = [c.x, c.y]; if (!g.hum) e.home = [c.x, c.y]; else { e.hearth = [c.x, c.y]; e.work = [c.w.x, c.w.y]; } } // qui n'a pas trouvé de place suit à pied

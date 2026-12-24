@@ -2,8 +2,9 @@
 // chaque chaussée change de zone (un pont, la porte d'un bourg, un défilé), et le sentier des bois là où aucune route ne relie deux zones voisines
 // (arêtes du graphe, zone_graph.js). Un poste tenu, c'est de vrais gardes ou de vrais ouvrages à cet endroit : une garnison voisine y envoie des
 // hommes (l'ordre de marche d'army.js : ext.m0, unité.m), le héros y bâtit (mur, palissade, porte) ou y laisse des compagnons. Il retient les bandes, les meutes et les
-// migrations ; il ne bloque aucune case : les habitants, les rouliers et les cavaliers passent comme avant.
-//   passesOf() -> [{ i, a, b (zones, a < b ; b 0 : l'île PvP), x, y, kind: 'bridge' | 'gate' | 'pass', name, road (indice de ROADS ou -1), royal }]
+// migrations ; il ne bloque aucune case : les habitants, les rouliers et les cavaliers passent comme avant. Un pont rompu (bridge_state.js)
+// ne laisse passer personne, hors gel : bandes et meutes prennent un autre passage, et l'on n'y poste plus de gardes.
+//   passesOf() -> [{ i, a, b (zones, a < b ; b 0 : l'île PvP), x, y, kind: 'bridge' | 'gate' | 'pass', name, br (clé du pont), road (indice de ROADS ou -1), royal }]
 //   holdOf(s, p) -> { guards, works, hold 0..0,9 } ; borderFlow(s, a, b) -> part de ce qui passe encore entre deux zones voisines (1 : passages ouverts)
 //   mayCross(s, gid, x0, y0, x1, y1) -> le groupe gid peut-il aller de l'une à l'autre case aujourd'hui ? (même zone : toujours) ; .pass : par où
 //   stepBorders(s, d)   chaque jour : relève les hommes rentrés, envoie une garnison tenir le passage d'où vient la menace. { t: 'zone', k: 'post', z, p, town, n }
@@ -16,7 +17,8 @@ import { inView, bring } from './cause_acts.js';
 import { townOf } from './economy.js';
 import { SUB, ZSTATE } from './zone_canon.js';
 import { zoneGraph, subZoneAt } from './zone_graph.js';
-import { zoneState, znOf } from './zone_state.js';
+import { zoneState, znOf, bridgeOk } from './zone_state.js';
+import { frozen } from './climate.js';
 
 // near : cases autour du passage où l'on compte gardes et ouvrages ; guard, work : ce que chacun retient ; most : un poste ne ferme jamais tout ; apart : écart entre
 // deux passages ; span : cases de chaussée où l'on cherche un pont ; gate : distance d'une porte ; days, men, units : durée, hommes et postes d'une garnison ; wood : bûches par jour
@@ -37,7 +39,7 @@ export function passesOf() {
 }
 function what(r, x, y) { // un pont sur la chaussée, la porte d'un bourg clos, sinon un défilé
   if (r) { const c = r.cells; let j = 0, bd = 1e9; for (let k = 0; k < c.length; k += 2) { const d = Math.abs(c[k] - x) + Math.abs(c[k + 1] - y); if (d < bd) { bd = d; j = k; } }
-    for (let k = Math.max(0, j - BORDER.span * 2); k <= Math.min(c.length - 2, j + BORDER.span * 2); k += 2) { const b = bridgeAt(c[k], c[k + 1]); if (b && !b.quay) return { kind: 'bridge', name: 'le ' + BRIDGE.NAME[b.type] }; } }
+    for (let k = Math.max(0, j - BORDER.span * 2); k <= Math.min(c.length - 2, j + BORDER.span * 2); k += 2) { const b = bridgeAt(c[k], c[k + 1]); if (b && !b.quay) return { kind: 'bridge', name: 'le ' + BRIDGE.NAME[b.type], br: bridgeOk.key(b) }; } }
   for (const t of SETTLEMENTS) if ((t.walls || []).length && (t.gates || []).some((g) => Math.hypot(g.x - x, g.y - y) <= BORDER.gate)) return { kind: 'gate', name: 'la porte ' + (/^Les /.test(t.name) ? 'des ' + t.name.slice(4) : /^[AEIOUYÉ]/.test(t.name) ? 'd\'' + t.name : 'de ' + t.name) };
   return { kind: 'pass', name: r ? 'le défilé' : 'le sentier des bois' };
 }
@@ -52,15 +54,16 @@ export function holdOf(s, p) {
 }
 holdOf.fresh = (s) => HOLD.delete(s); // on vient de bâtir, ou d'envoyer des hommes
 
-export function borderFlow(s, a, b) { const P = passesOf().filter((p) => p.a === Math.min(a, b) && p.b === Math.max(a, b)); return P.length ? P.reduce((v, p) => v + 1 - holdOf(s, p).hold, 0) / P.length : 1; }
+const cutAt = (s, p) => p.br !== undefined && !bridgeOk(s, p.br) && !frozen(s); // le pont de ce passage est tombé, et l'eau n'est pas prise
+export function borderFlow(s, a, b) { const P = passesOf().filter((p) => p.a === Math.min(a, b) && p.b === Math.max(a, b)); return P.length ? P.reduce((v, p) => v + (cutAt(s, p) ? 0 : 1 - holdOf(s, p).hold), 0) / P.length : 1; }
 
 export function mayCross(s, gid, x0, y0, x1, y1) {
   if (!s.w || !s.w.zn) return true; const seed = (s.grid ? s.grid.seed : s.seed) >>> 0, z = (x, y) => { const c = subZoneAt.both(seed, Math.round(x), Math.round(y)); return c >= 0x8000 ? 0 : c & 255; };
   const a = z(x0, y0), b = z(x1, y1); if (a === b || !a || !b) return true;
-  for (let k = Math.min(a, b); k < Math.max(a, b); k++) { const p = mayCross.pass(k, x0, y0); if (p && (hash2D(gid, s.day * 8 + k, s.seed ^ 0xb04d) >>> 0) % 100 < holdOf(s, p).hold * 100) return false; }
+  for (let k = Math.min(a, b); k < Math.max(a, b); k++) { const p = mayCross.pass(k, x0, y0, s); if (!p || (hash2D(gid, s.day * 8 + k, s.seed ^ 0xb04d) >>> 0) % 100 < holdOf(s, p).hold * 100) return false; }
   return true;
 }
-mayCross.pass = (a, x, y) => { let best = null, bd = 1e9; for (const p of passesOf()) if (p.a === a && p.b === a + 1) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } } return best; };
+mayCross.pass = (a, x, y, s = null) => { let best = null, bd = 1e9; for (const p of passesOf()) if (p.a === a && p.b === a + 1 && !(s && cutAt(s, p))) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } } return best; };
 
 function relieve(s, i, e) { // il rentre : son toit, son poste d'avant (ext.pk : le poste tenu au passage, { k, x, y, fx, fy, h toit, u maison })
   const q = e.pk, n = getNpc(s, i, N), at = q.h || e.work; delete e.pk; if (q.h) e.home = q.h; if (q.u) e.house = q.u; if (e.m0) { e.work = e.m0; delete e.m0; } if (s.rt) s.rt[i] = null;
@@ -85,7 +88,7 @@ export function stepBorders(s) {
   if (kept.size >= BORDER.units) return 0;
   const ro = rosters(s, R), bad = (z) => { const v = zoneState(s, z); return v === ZSTATE.HELD || v === ZSTATE.CORRUPT ? 2 : v === ZSTATE.WILD ? 1 : 0; };
   for (const p of passesOf()) {
-    if (!p.b || kept.size + k >= BORDER.units || holdOf(s, p).hold >= 0.4) continue; let best = -1, bd = BORDER.reach;
+    if (!p.b || kept.size + k >= BORDER.units || cutAt(s, p) || holdOf(s, p).hold >= 0.4) continue; let best = -1, bd = BORDER.reach;
     R.u.forEach((u, uid) => { const T = SETTLEMENTS[u.t]; if (!T || u.r || u.m || u.n || ro[uid].length < 3) return; const own = T.zone, far = own === p.a ? p.b : own === p.b ? p.a : 0; if (!far || bad(far) <= bad(own)) return; const d = Math.hypot(T.x - p.x, T.y - p.y); if (d < bd) { bd = d; best = uid; } }); // le bourg du côté le plus calme garde sa porte
     if (best >= 0 && picket(s, R, ro, best, p)) k++;
   }

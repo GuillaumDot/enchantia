@@ -21,7 +21,8 @@ function plank(ctx, x, y) { // une case de pont : 5 lames en travers du passage,
 // Toutes les 20 images (gfx_town.townTick) : lit le pays par blocs de 8 x 8 autour du joueur (6 blocs neufs au plus par passage) et
 // pose ce qui y passe l'eau. place(key, x, y, rot, sx, sz) pose un modèle (gfx_town.put). Rend le nombre d'ouvrages et de planchers.
 export function bridgeTick(ctx, cx, cy, place) {
-  const D = ctx.deck || (ctx.deck = { set: new Set(), scan: new Set(), built: new Map(), count: 0 }), g = ctx.grid, X = Math.floor(cx / 8), Y = Math.floor(cy / 8); let n = 0, k6 = 0;
+  const D = ctx.deck || (ctx.deck = { set: new Set(), scan: new Set(), built: new Map(), count: 0 }), g = ctx.grid, X = Math.floor(cx / 8), Y = Math.floor(cy / 8), rev = g.fallen ? g.fallen.rev | 0 : 0; let n = 0, k6 = 0;
+  if ((D.rev ?? (D.rev = rev)) !== rev) { bridgeKit.clear(ctx); D.set.clear(); D.scan.clear(); D.built.clear(); D.count = 0; D.rev = rev; k6 = -43; } // un tablier est tombé ou reposé : les ouvrages d'alentour se rebâtissent d'un coup, sans les cases ôtées
   for (let r = 0; r <= 3 && k6 < 6; r++) for (let by = Y - r; by <= Y + r; by++) for (let bx = X - r; bx <= X + r; bx++) { // du plus près au plus loin
     const k = K(bx, by); if (k6 >= 6 || D.scan.has(k)) continue; D.scan.add(k); k6++;
     for (let y = by * 8; y < by * 8 + 8; y++) for (let x = bx * 8; x < bx * 8 + 8; x++) {

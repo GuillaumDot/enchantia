@@ -30,7 +30,7 @@ export function installSurvival(s) {
   if (!chooseGoal.more.includes(trekGoal)) chooseGoal.more.push(trekGoal);
   mindLine.chain(line);
   if (stripCorpse.keys !== keys) { keys.prev = stripCorpse.keys; stripCorpse.keys = keys; } // ses clés (homes.js), sa gourde
-  butcherCarcass.more = (...a) => sinewYield(...a) + lgdYield(...a); useEnv.menu = (st, i, k, m, x, y) => { waterMenu(st, i, k, m); digMenu(st, i, k, m, x, y); }; useEnv.nom = digMenu.nom; useEnv.bar = (st, x, y) => x < -1024 && !canCut(st, x, y); useEnv.more = (st, i, it, o) => digAct(st, i, it, o) || waterAct(st, i, it, o); carryOf.more = beltSkin;
+  butcherCarcass.more = (...a) => sinewYield(...a) + lgdYield(...a); useEnv.menu = (st, i, k, m, x, y) => { waterMenu(st, i, k, m); digMenu(st, i, k, m, x, y); if (useEnv.artery) useEnv.artery(st, i, k, m, x, y); }; useEnv.nom = digMenu.nom; useEnv.bar = (st, x, y) => x < -1024 && !canCut(st, x, y); useEnv.more = (st, i, it, o) => digAct(st, i, it, o) || waterAct(st, i, it, o) || (useEnv.arteryAct ? useEnv.arteryAct(st, i, it, o) : null); carryOf.more = beltSkin;
   const M = npcChoose.market && npcChoose.market.STOCK;
   if (M) for (const r in SHOP) if (M[r]) for (const k in SHOP[r]) if (M[r][k] === undefined) M[r][k] = SHOP[r][k];
   return s;
