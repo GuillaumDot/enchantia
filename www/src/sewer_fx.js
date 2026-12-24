@@ -24,7 +24,7 @@ function lay(ctx, o, x, z, rot) {
 }
 export function syncMouths(ctx, B, s, p, H) {
   const U = s.w && s.w.zn && s.w.zn.a.ug; let n = 0; if (!U) return 0;
-  if (s.grid && !s.grid.ug) { s.grid.ug = new Set(mouthsOf(s).filter((m) => m.sew).map((m) => m.x + ',' + m.y)); if (mouthsOf(s).some((m) => m.sew && Math.abs(m.x - p.gridX) < 34 && Math.abs(m.y - p.gridY) < 34)) ctx.needsResync = true; } // l'herbe déjà posée dessus s'en va (gfx_flora_edge.js)
+  if (s.grid && !s.grid.drains) { s.grid.drains = new Set(mouthsOf(s).filter((m) => m.sew).map((m) => m.x + ',' + m.y)); if (mouthsOf(s).some((m) => m.sew && Math.abs(m.x - p.gridX) < 34 && Math.abs(m.y - p.gridY) < 34)) ctx.needsResync = true; } // l'herbe déjà posée dessus s'en va (gfx_flora_edge.js)
   for (const m of mouthsOf(s)) {
     if (Math.abs(m.x - p.gridX) > FAR || Math.abs(m.y - p.gridY) > FAR) continue; const shut = U[2 + m.m] !== undefined && U[2 + m.m] <= 0, x = m.px * 2, z = m.py * 2, y = H.groundY(ctx, m.x, m.y); n++;
     if (!m.sew) { H.want(ctx, B, 'ug' + m.m, shut ? 'rubble_pile' : 'cave_entrance', x, y - (shut ? 0 : 0.05), z, m.rot, shut ? 1.4 : 0.42); continue; }
