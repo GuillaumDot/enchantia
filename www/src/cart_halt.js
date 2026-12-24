@@ -17,6 +17,7 @@ import { solidAt } from './collide.js';
 import { goodPrice, townPay } from './economy.js';
 import { placeOf } from './wild.js';
 import { mineOffer, mineWants, mineDeal } from './mine_trade.js';
+import { haulLeft, haulTake } from './farm_haul.js'; // la vraie réserve du lieu
 
 export const HALT = Object.freeze({ load: 36, take: 8, dwell: 0.4, eve: 16, dawn: 6, cheap: 0.7, gain: 1.2, room: 4 });
 const SELL = { lumber: [5, 6], mine: [7], fisher: [3], hunt: [2], nomad: [10, 11], inn: [4, 1] }; // ce que chaque lieu fournit (economy.GOODS)
@@ -74,7 +75,7 @@ function offer(s, c, st) {
   const t = SITES[st.i], U = destOf(c), out = []; if (!SELL[t.kind] || !U || !open(s, t)) return out;
   if (t.kind === 'mine') return mineOffer(s, c, t, U, HALT.gain); // le tas réel du carreau, payé à la caisse de la mine (mine_trade.js)
   let room = HALT.load - loadOf(c);
-  for (const k of SELL[t.kind]) { const p = goodPrice(s, st.town, k) * HALT.cheap; if (room >= HALT.room && goodPrice(s, U.id, k) > p * HALT.gain && c.c >= p * 2) { const n = Math.min(HALT.take, room); out.push([k, n, p]); room -= n; } }
+  for (const k of SELL[t.kind]) { const p = goodPrice(s, st.town, k) * HALT.cheap, have = haulLeft(s, st.i, k); if (room >= HALT.room && have >= 1 && goodPrice(s, U.id, k) > p * HALT.gain && c.c >= p * 2) { const n = Math.min(HALT.take, room, have); out.push([k, n, p]); room -= n; } }
   return out;
 }
 
@@ -106,7 +107,7 @@ export function haltStep(s, c, hour) {
   if (!c.hb) { // arrivé dans la cour : on charge, ou on dételle pour la nuit
     c.hb = 1; c.st = 1; const now = s.day * 24 + hour;
     if (st && SITES[st.i].kind === 'mine') mineDeal(s, c, SITES[st.i], offer(s, c, st)); // vendre ce qui manque au coron, charger le minerai
-    else if (st) for (const [k, n0, p] of offer(s, c, st)) { const n = Math.min(n0, Math.floor(c.c / Math.max(0.1, p))); if (n <= 0) continue; c.g[k] = (c.g[k] | 0) + n; c.c -= n * p; townPay(s, st.town, n * p); }
+    else if (st) for (const [k, n0, p] of offer(s, c, st)) { const n = haulTake(s, st.i, k, Math.min(n0, Math.floor(c.c / Math.max(0.1, p)))); if (n <= 0) continue; c.g[k] = (c.g[k] | 0) + n; c.c -= n * p; townPay(s, st.town, n * p); }
     c.w = c.hn ? (hour >= 12 ? (s.day + 1) * 24 : s.day * 24) + HALT.dawn : now + HALT.dwell;
     s.events.push({ t: 'cart_stop', id: c.id, site: st ? SITES[st.i].key : '', night: c.hn | 0, x: c.x, y: c.y, tick: s.tick });
     return true;

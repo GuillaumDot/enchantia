@@ -29,6 +29,7 @@ export function worldToast(e, near = true, mine = false) {
     case 'tracked': return 'On suit tes traces.';
     case 'shortage': return near ? (e.good === 'wood' ? `Plus une bûche à ${nm(e.town)} : les foyers sont froids.` : `${nm(e.town)} manque de vivres : les prix flambent.`) : '';
     case 'crop_lost': return near ? `${CAUSE[e.cause] || 'Le gel a tué'} les blés de ${nm(e.town)}.` : '';
+    case 'field_burnt': return near ? `Le feu a mangé les blés de ${nm(e.town)}.` : '';
     case 'harvest': return near ? `On moissonne à ${nm(e.town)}.` : '';
     case 'cart_wreck': return !near ? '' : e.left ? 'Une charrette reste sur la route, brancards à terre : on a emmené son cheval.' : 'Un cheval de trait gît sur la route : sa charrette barre le passage.';
     case 'cart_push': return !near ? '' : e.sunk ? 'L\'épave bascule dans la rivière : le pont est libre.' : 'L\'épave est poussée sur le bas-côté : la route est libre.';

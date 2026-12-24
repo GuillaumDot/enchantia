@@ -1,0 +1,51 @@
+// www/src/zone_ledger.js — Le registre de la boucle des zones (pur, 0 DOM/Three/aléa) : ce que zone_loop.js et ses voisins gardent d'un jour à
+// l'autre, et les pertes de chaque bourg, lues dans les vrais méfaits (attelage dépouillé, grenier rançonné, bourse volée, maison vidée).
+//   s.w.zl = { f: [par foyer (rang de Z.f) : { n têtes au plus fort, from bourg pillé en dernier ou -1, l { bien: unités }, it { objet: n }, p tas posé [x, y, total], h heure
+//       où il ne se pose pas, lo déjà compté pillé }],
+//     h { lieu: { bien: unités } } réserves des Farms éloignées et gerbes des champs (farm_haul.js) ; w { lieu: heure } ouvriers apeurés jusque-là ;
+//     o { lieu: [groupe, foyer, heure] } Farms occupées, v { groupe: [lieu, heure du retour] } descentes sous les yeux du héros (zone_threat.js) ; t { bourg: [pertes, groupe] } ; b primes affichées (zone_bounty.js) ;
+//     m troupes en marche (zone_raid.js) ; c porteurs en route { i, p lieu, k bien, q, t bourg, w trajet, b 1 au retour } ;
+//     e { attelage: [garde, heure, bourg] } escortes ; g voleurs qui n'ont pas encore déposé leur sac }
+// Lieu : 'f<bourg>.<rang>' un champ, 's<rang>' un lieu-dit, 'm<clé>' une mine (farm_haul.farmPlaces).
+import { MATH_CAPS } from './data_world.js';
+import { getNpc } from './state.js';
+import { worldOf } from './climate.js';
+import { SETTLEMENTS, ROADS } from './settlement.js';
+import { FI } from './zone_state.js';
+
+const FL = MATH_CAPS.FLAGS, N = {}, KEY = Object.fromEntries(SETTLEMENTS.map((t) => [t.key, t.id]));
+export const LEDGER = Object.freeze({ fade: 0.9, food: 2, house: 25, worker: 30 }); // ce qui reste d'une perte le lendemain ; cuivres d'une ration, d'une maison vidée, d'un ouvrier tombé
+export const r1 = (v) => Math.round(v * 10) / 10;
+
+export function loopOf(s) { const W = worldOf(s); return W.zl || (W.zl = { f: [], h: {}, w: {}, o: {}, t: {}, b: [], m: [], c: [], e: {}, g: [] }); }
+export const loopAt = (s) => (s.w && s.w.zl) || null;
+// Le foyer (rang dans Z.f) du groupe gid, ou -1.
+export function homeOf(s, gid) { const Z = s.w && s.w.zn; return Z && gid >= 0 ? Z.f.findIndex((f) => f[FI.GRP] === gid) : -1; }
+
+// Le bourg town perd v cuivres de biens par la faute du groupe gid (-1 : on ne sait pas).
+export function lose(s, town, v, gid = -1) {
+  if (!SETTLEMENTS[town] || !(v > 0)) return 0;
+  const T = loopOf(s).t, r = T[town] || (T[town] = [0, -1]); r[0] = r1(r[0] + v); if (gid >= 0) r[1] = gid;
+  return r[0];
+}
+export const lossOf = (s, town) => { const Q = loopAt(s), r = Q && Q.t[town]; return r ? r[0] : 0; };
+lose.day = (s) => { const T = loopOf(s).t; for (const id in T) { T[id][0] = r1(T[id][0] * LEDGER.fade); if (T[id][0] < 1) delete T[id]; } };
+
+// Écoute du cœur (s.taps) : les méfaits réels du jour, et d'où vient le butin de chaque repaire.
+export function lossTap(s, evs) {
+  const Q = loopAt(s); if (!Q) return;
+  for (const e of evs) {
+    if (e.t === 'cause' && (e.k === 'rob' || e.k === 'racket' || e.k === 'theft')) {
+      const v = (e.food || 0) * LEDGER.food + (e.coins || 0), gang = e.k === 'theft'; let at = e.town;
+      if (e.k === 'rob') { const R = ROADS[e.road]; if (R) { for (const k of [R.a, R.b]) lose(s, KEY[k], v / 2, e.g); at = KEY[R.a]; } else { at = nearTown(e.x, e.y); lose(s, at, v, e.g); } } // l'attelage manque aux deux bouts de sa route ; un passant détroussé, au bourg voisin
+      else lose(s, at, v, gang ? -1 : e.g); // la pègre est du bourg même : ni repaire à prendre, ni prime
+      const i = homeOf(s, e.g); if (i >= 0 && Q.f[i]) Q.f[i].from = at ?? -1;
+    } else if (e.t === 'ward' && e.k === 'burgled' && e.idx >= 0) { const g = (s.ext[e.idx] || {}).grp; lose(s, e.p, LEDGER.house, g ?? -1); if (g !== undefined) { Q.g.push(e.idx); const i = homeOf(s, g); if (i >= 0 && Q.f[i]) Q.f[i].from = e.p; } }
+  }
+}
+
+export function nearTown(x, y) { let b = -1, bd = 1e9; for (const T of SETTLEMENTS) if (T.r > 0) { const d = Math.hypot(T.x - x, T.y - y); if (d < bd) { bd = d; b = T.id; } } return b; }
+export const living = (s, i) => i >= 0 && i < s.npcCount && !!(s.dv.getUint8(i * 64 + 32) & FL.ALIVE);
+// La force d'un être au combat, hors de la vue : son rang, ses points de vie, ses blessures ; celle d'une troupe, leur somme.
+export function mightOf(s, i) { const n = getNpc(s, i, N), st = n.bitFlags & FL.BEAST ? (n.stage | 0) >= 1 : (n.ageLife & 7) >= 3; return !st ? 2 : (n.level | 0) * 8 + n.hp / 4 + (s.ext[i] && s.ext[i].gear && s.ext[i].gear.weapon && s.ext[i].gear.weapon !== 'fists' ? 12 : 0) - (n.injuryFlags ? 12 : 0); }
+export const forceOf = (s, ids) => ids.reduce((a, i) => a + (living(s, i) ? Math.max(4, mightOf(s, i)) : 0), 0);

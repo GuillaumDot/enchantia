@@ -53,7 +53,7 @@ export function stepOutlawsMinute(s) {
   const hour = s.minute / 60; if (hour < 6 || hour >= 19) return 0;
   const R = s.w.cz.g, I = groupsOf(s); let k = 0;
   for (const g of I.G.values()) {
-    const r = R[g.id]; if (!r || r.k !== 'band' || r.st === 'racket' || !r.w || g.ad < 2 || g.near || inView(s, r.w[0], r.w[1])) continue;
+    const r = R[g.id]; if (!r || r.k !== 'band' || r.st === 'racket' || !r.w || r.lay > s.day || g.ad < 2 || g.near || inView(s, r.w[0], r.w[1])) continue;
     if ((r.a && r.a[0] === s.day) || (r.f >= g.n * OUTLAW.larder * 0.6 && (r.c | 0) >= 20)) continue; // un coup par jour au plus, et seulement quand le garde-manger se vide
     for (const c of cartsOf(s)) if (c.st === 0 && c.rb !== s.day && !c.esc && Math.max(Math.abs(c.x - r.w[0]), Math.abs(c.y - r.w[1])) <= OUTLAW.near) { rob(s, c, g, r); k++; break; } // c.esc : escorte (fil royaume)
   }
@@ -95,7 +95,7 @@ export function stepOutlawsHour(s, I, R, hour) {
   for (const g of I.G.values()) {
     const r = R[g.id]; if (!r || !g.n) continue;
     if (ARMED(r.k) && (hour === 7 || hour === 12 || hour === 19)) eat(s, g, r);
-    if (r.k === 'band' && r.st === 'racket' && hour === 2 && !g.near && r.f < g.n * OUTLAW.larder * 0.6) racket(s, g, r, h); // seulement quand le garde-manger se vide
+    if (r.k === 'band' && r.st === 'racket' && hour === 2 && !g.near && !(r.lay > s.day) && r.f < g.n * OUTLAW.larder * 0.6) racket(s, g, r, h); // seulement quand le garde-manger se vide
     if (r.k === 'gang' && hour === 3 && !g.near) theft(s, g, r);
   }
 }
@@ -103,8 +103,8 @@ export function stepOutlawsHour(s, I, R, hour) {
 function fence(s, g, r) { // le butin se revend à moitié prix dans le bourg le plus proche qui n'est pas leur proie
   const L = r.l; if (!L) return;
   const T = (townNear(g.x, g.y, (q) => !(r.t && r.t[0] === 't' && r.t[1] === q.id)) || {}).T, t = T && townOf(s, T.id); if (!t) return;
-  let got = 0;
-  for (const k in L) { const p = goodPrice(s, T.id, +k) * 0.5, q = Math.min(L[k], Math.floor(Math.max(0, t.c) / Math.max(0.5, p))); if (q > 0) { t.g[+k] += q; t.c -= q * p; got += q * p; L[k] -= q; } if (!(L[k] > 0)) delete L[k]; }
+  let got = 0; const keep = stepOutlawsDay.keep ? stepOutlawsDay.keep(s, g) : 0; // la part qui reste au trésor du repaire, et grossit avec son âge (foyer_loot.js)
+  for (const k in L) { const p = goodPrice(s, T.id, +k) * 0.5, q = Math.min(L[k] - Math.ceil(L[k] * keep), Math.floor(Math.max(0, t.c) / Math.max(0.5, p))); if (q > 0) { t.g[+k] += q; t.c -= q * p; got += q * p; L[k] -= q; } if (!(L[k] > 0)) delete L[k]; }
   if (!Object.keys(L).length) delete r.l;
   if (got >= 1) { r.c = (r.c | 0) + Math.floor(got); note(s, 'fence', g.id, { town: T.id, coins: Math.floor(got) }); }
 }

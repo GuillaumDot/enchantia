@@ -13,7 +13,7 @@ import { tidOf, newsAt, heroHears } from './tidings.js';
 import { gazetteAt } from './gazette.js';
 import { wantedAt, describe } from './wanted.js';
 import { factLine, sayTiding, inPl, ago } from './tid_say.js';
-import { needsOf } from './world_quests.js';
+import { needsOf, needOffer } from './world_quests.js';
 import { spectreBounty } from './ghost_hunt.js';
 import { acceptQuest, questOffer } from './quests.js';
 import { literacy, garble } from './letters.js';
@@ -79,7 +79,7 @@ export function takeBounty(s, place, id) {
   const d = needsOf(s, place).find((x) => x.id === id);
   if (!d) return { ok: false, text: id.startsWith('spectre:') ? 'Pour cette prime-là, il faut voir la garde.' : 'L\'avis a été arraché : l\'affaire est réglée.' };
   if ((s.quests || []).some((q) => !q.done && q.w === id)) return { ok: false, text: 'Tu t\'en occupes déjà.' };
-  const q = acceptQuest(s, d.giver, 'panneau');
+  needOffer.want = id; const q = acceptQuest(s, d.giver, 'panneau'); needOffer.want = ''; // l'avis qu'on arrache, pas une autre demande du même homme
   if (!q) return { ok: false, text: 'Quelqu\'un s\'en occupe déjà.' };
   if (q.full) return { ok: false, text: 'Ton carnet est plein : finis d\'abord ce que tu as promis.' };
   return { ok: true, q, text: `${d.ti || 'Prime'} : à rendre à ${personOf(s, d.giver).first}${q.reward ? `, ${q.reward} cuivres promis` : ''}.` };
