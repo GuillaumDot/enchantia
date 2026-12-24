@@ -63,7 +63,7 @@ export function stepBarges(s, beat, t) {
   const L = listOf(s); if (frozen(s)) { for (const b of L) if (b[WHO] >= 0) { ashore(s, b[WHO]); b[WHO] = -1; s.events.push({ t: 'barge_iced', id: b[ID], x: Math.round(here(s, b)[0]), y: Math.round(here(s, b)[1]), tick: s.tick }); } return 0; } // pas d'homme sur une barge prise
   let n = 0; const run = t.hour >= BARGE.from && t.hour < BARGE.to;
   if (beat === BEAT.MIN) { for (const b of L) { if (run) n += sail(s, b, 1, t.h); seat(s, b); } return n; }
-  if (beat === BEAT.HOUR) { for (const b of L) { if (b[WHO] < 0 && (t.hour === BARGE.from || t.hour === BARGE.relay)) { const p = here(s, b), night = t.hour === BARGE.relay; if (!(night ? near(s, p) : inView(s, Math.round(p[0]), Math.round(p[1])))) b[WHO] = bargee(s, b[OWN], night); } if (!t.live && run) n += sail(s, b, 60, t.h); if (t.hour === 12 || t.hour === 19) eat(s, b); } return n; }
+  if (beat === BEAT.HOUR) { for (const b of L) { if (b[WHO] < 0 && (t.hour === BARGE.from || t.hour === BARGE.relay || (s.day < 2 && run))) { const p = here(s, b), night = t.hour === BARGE.relay; if (!(night ? near(s, p) : inView(s, Math.round(p[0]), Math.round(p[1])))) b[WHO] = bargee(s, b[OWN], night); } if (!t.live && run) n += sail(s, b, 60, t.h); if (t.hour === 12 || t.hour === 19) eat(s, b); } return n; }
   if (L.length < Math.min(BARGE.max, bargeStops(seedOf(s)).length - 1) && s.day % BARGE.every === 0) for (const q of bargeStops(seedOf(s))) { // un chantier de bourg remplace la barge perdue : ses planches, sa caisse
     const w = townOf(s, q.T.id); if (L.some((b) => b[OWN] === q.T.id) || !w || w.g[6] < BARGE.cost || w.c < BARGE.purse * 2) continue; w.g[6] -= BARGE.cost; w.c -= BARGE.purse; launch(s, L, q); break;
   }
@@ -82,7 +82,7 @@ export function boatMenu(s, idx, k, m, x, y) {
 export function boatAct(s, idx, it, o) {
   if (o !== 'boat_go' && o !== 'boat_make') return null; const e = s.ext[idx], n = getNpc(s, idx, N);
   if (o === 'boat_make') { const r = craftWatercraft(s, idx, CRAFT.key); if (r.ok) { e.boat.x = n.gridX; e.boat.y = n.gridY; } return r.ok ? { ok: true, text: 'Ta barque est prête, tirée sur la berge.', clip: 'forge_hammer' } : { ok: false, text: `Il te faut ${NEED.plank} planches et ${NEED.rope} cordes.` }; }
-  if (!boatNear(e, it.x, it.y)) return { ok: false, text: 'Ta barque est restée plus loin.' }; const r = navigateWater(s, idx, it.x - n.gridX, it.y - n.gridY);
+  if (!boatNear(e, it.x, it.y)) return { ok: false, text: 'Ta barque est restée plus loin.' }; if ((getCell(s.grid, it.x, it.y) & 15) !== 4) return { ok: false, text: 'Approche-toi de l\'eau.' }; const r = navigateWater(s, idx, it.x - n.gridX, it.y - n.gridY);
   return r.ok ? { ok: true, text: 'Tu pousses la barque et tu prends les rames.' } : { ok: false, text: { frozen: 'La glace tient la rivière.', overload: 'Trop chargé : elle coulerait.', current: 'Le courant du détroit te rejette.', reef: 'Pas ici : des rochers.' }[r.reason] || 'Pas moyen d\'embarquer ici.' };
 }
 export function sailTo(s, it) { // le pas d'un être à flot : rame sur l'eau, ou échouage ; undefined : pas à flot
