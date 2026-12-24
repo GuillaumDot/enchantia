@@ -88,7 +88,7 @@ export function takeBounty(s, place, id) {
   return { ok: true, q, text: `${d.ti || 'Prime'} : à rendre à ${personOf(s, d.giver).first}${q.reward ? `, ${q.reward} cuivres promis` : ''}.` };
 }
 
-// Au rang de la fouille : devant un étal, la visée choisit entre le panneau et la marchandise (act_rank.aimAt). Le héros planté face à lui le lit, même
+// Au rang de « se servir » (le puits voisin garde son tour) ; mais le héros planté face à lui le lit, même
 // si quelqu'un traîne à côté (l'étal du marché est contre lui : sans cela, « Parler » ou « Prendre » le cachaient sur toutes ses cases) ; tourné vers
 // l'homme, c'est à l'homme qu'il parle.
 const faced = (p, b) => { const L = aimAt.look, dx = b.x - p.gridX, dy = b.y - p.gridY, d = Math.hypot(dx, dy); return !!(L && d > 0 && (L.fx || L.fy) && (dx * L.fx + dy * L.fy) / d >= 0.8); };
@@ -98,7 +98,7 @@ export function findBoard(s, p) {
   for (const b of boards()) { const d = Math.max(Math.abs(b.x - p.gridX), Math.abs(b.y - p.gridY)); if (d <= BOARD.near && d < bd) { bd = d; best = b; } }
   if (!best) return null;
   const B = boardOf(s, best.place), n = B.bounties.length + B.wanted.length + B.decrees.length + B.tales.length + (B.gazette ? 1 : 0);
-  return { kind: 'board', label: 'Lire le panneau', name: 'Panneau d\'affichage', x: best.x, y: best.y, dist: Math.round(bd), place: best.place, tier: faced(p, best) ? PRIO.talk - 0.5 : PRIO.loot, text: n ? `${n} avis cloué${n > 1 ? 's' : ''}.` : 'Le panneau est vide.' };
+  return { kind: 'board', label: 'Lire le panneau', name: 'Panneau d\'affichage', x: best.x, y: best.y, dist: Math.round(bd), place: best.place, tier: faced(p, best) ? PRIO.talk - 0.5 : PRIO.use, text: n ? `${n} avis cloué${n > 1 ? 's' : ''}.` : 'Le panneau est vide.' };
 }
 // Sans écran (tests, partie sans DOM) : lecture en une ligne, ou prise d'une prime (opt 'take:<id>').
 export function useBoard(s, it, opt = '') {
