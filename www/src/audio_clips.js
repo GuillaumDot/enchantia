@@ -36,7 +36,7 @@ const BY_CLIP = { 'impact:chop': ['syn_chop', 0.8], 'impact:mine': ['syn_mine', 
   'knock:knock': ['fol_knock', 0.6], 'knock:build': ['syn_hammer', 0.6], 'knock:post_notice': ['fol_knock', 0.5, 1.15], 'thud:knock_down': ['syn_fall', 0.7], 'thud:knock_out': ['syn_fall', 0.75],
   'thud:land_hard': ['syn_fall', 0.6], 'thud:land_soft': ['syn_surf_soft', 0.35], 'thud:land_crouch': ['syn_surf_soft', 0.45], 'thud:land_roll': ['syn_surf_soft', 0.5], 'thud:topple_kneel': ['syn_surf_soft', 0.5], 'thud:topple_sit': ['syn_surf_soft', 0.5],
   'grab:handshake': ['syn_surf_soft', 0.25, 1.4], 'grab:filch': ['fol_cloth', 0.2, 1.3], 'grab:vault': ['syn_surf_hard', 0.35, 1.2],
-  'poke:chisel': ['syn_hammer', 0.45, 1.35], 'poke:lay_stone': ['fol_knock', 0.4, 0.9], 'impact:pick_low': ['syn_mine', 0.7, 1.05], 'impact:forge_strike': ['syn_hammer', 0.75], 'cut:gut_fish': ['syn_butcher', 0.4, 1.2],
+  'poke:chisel': ['syn_hammer', 0.45, 1.35], 'poke:lay_stone': ['fol_knock', 0.4, 0.9], 'impact:pick_low': ['syn_mine', 0.7, 1.05], 'impact:forge_strike': ['syn_hammer', 0.75], 'impact:forge_hammer': ['syn_hammer', 0.7], 'cut:gut_fish': ['syn_butcher', 0.4, 1.2],
   'scrape:skin_hide': ['syn_butcher', 0.35, 0.85], 'thud:stack_logs': ['syn_fall', 0.45, 1.25], 'swish:pump_bellows': ['fol_whoosh', 0.35, 0.6], 'squirt:quench': ['syn_sizzle', 0.6],
   'click:count_coins': ['syn_mat_coin', 0.3], 'click:rattle_cup': ['syn_mat_coin', 0.35, 0.9], 'click:weigh_goods': ['syn_mat_coin', 0.25, 0.8] }; // gestes de métier (clips_trade)
 // Cris : marque -> [mimique, force] ; '' = babil (une prière, un secret). cry/halt : l'appel qui accompagne le geste.
@@ -87,6 +87,7 @@ export function wireClipSounds(app, A, P, step) {
     if (!near(m)) return;
     if (!pre) { pre = true; for (const k in REAL) if (k.startsWith('fol_')) loadAll(A, k, REAL[k]); } // pas de synthèse de repli : on charge d'avance
     const u = m.userData, s = app.state, idx = (u.entityId | 0) - 1, hero = idx === s.playerIdx;
+    if (s.combat && clip === 'forge_hammer') return; // le monde retient son souffle : la forge se tait pendant un combat
     if (name === 'snore') { if (!voiceIdOf.snores(u.entityId)) return; u.folT = now(); } // audio_life ne ronfle pas par-dessus
     const v = clipVoice(name, clip);
     if (v) { if (!wait(m, name, 4) && P.say) P.say(idx, v[0] || 'x'.repeat(16 + (idx % 9)) + '.', v[1], v[1] === 'whisper' ? { whisper: true } : undefined); return; }

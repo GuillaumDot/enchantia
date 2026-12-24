@@ -1611,6 +1611,11 @@ Object.assign(EXPORTS, {
   gfx_foyer: 'FIRE_LIFE foyerLook syncFoyers',
   gfx_kind: 'dressKind' });
 // <<< zones ecran
+// >>> gestes de base : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('clips_base'); ALL.push('clips_base');
+Object.assign(EXPORTS, {
+  clips_base: 'BASE_CLIPS' });
+// <<< gestes de base
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -2365,6 +2370,9 @@ await test('Combat tactique : contact obligatoire, ligne de vue, terrain, pousse
       if (w.combat && F.myTurn(app) && app.cflow.phase === 'play') C.endTurn(w); }
     assert(!w.combat, 'combat tactique sans fin ' + k); }
   assert(close > 50, 'des coups au contact ' + close);
+  ({ s, p, f } = mk(11, 10)); s.ext[f].gear.weapon = 'bow_wood'; s.ext[f].inv = { arrow: 40 }; C.enterCombat(s, p); app = { state: s }; let bows = 0;
+  for (let k = 0; k < 600 && s.combat && bows < 3; k++) { F.stepCombatFlow(app, 0.1); for (const e of s.events.splice(0)) if ((e.t === 'hit' || e.t === 'miss') && e.a === f && !e.react) { bows++; assert(app.cflow.t > F.PACE.loose - 1e-6, 'tir suivant avant que la flèche parte : ' + app.cflow.t); } if (s.combat && F.myTurn(app) && app.cflow.phase === 'play') C.endTurn(s); }
+  assert(bows > 1, 'l\'archer tire à son rythme : ' + bows);
   ({ s, p, f } = mk(8, 10)); s.ext[f].inv = { bandage: 1 }; setNpc(s, f, { injuryFlags: 32 }); C.enterCombat(s, p); s.combat.turn = s.combat.slots.indexOf(f);
   assert(AI.aiAct(s, f, p) === 'care' && !(getNpc(s, f).injuryFlags & 32), 'l\'ennemi pose un garrot');
   ({ s, p, f } = mk(7, 10, { bitFlags: FL.BEAST | FL.HOSTILE, beastVar: 0, stage: 1 })); setNpc(s, f, { hp: 5, maxHp: 80 }); C.enterCombat(s, p); s.combat.turn = s.combat.slots.indexOf(f); // à deux cases : rompre au contact coûte une attaque d'opportunité (combat_react)
@@ -10625,6 +10633,7 @@ await test('Coups lisibles : anticipation ralentie, frappe accélérée, durée 
     { const { F, u, run } = mk(); run(0.2); AF.flowPlay(F, u, 'slash_back'); run(0.2); F.hs = 0.1; F.hsK = FR.READ.rate; const t0 = F.act.t; run(0.08); assert(F.act.t - t0 < 0.01, 'hit-stop : le geste presque figé'); run(0.1); assert(F.act.t - t0 > 0.05, 'puis il reprend'); }
     { const { F, u, run } = mk(); run(0.2); AF.flowPlay(F, u, 'overhead'); run(0.75); const a = F.act; const r = AF.flowPlay(F, u, 'jab'); assert(r === a && a.D.name === 'overhead' && a.re, 'fin d\'un coup lourd : le coup suivant attend');
       let jab = false; for (let k = 0; k < 120 && !jab; k++) { run(1 / 60); jab = !!(F.act && F.act.D.name === 'jab'); } assert(jab, 'puis il part');
+      AF.flowPlay(F, u, 'overhead'); run(0.75); u.weapon = 'sword'; u.strike = 'jab'; AF.flowPlay(F, u, 'attack'); assert(F.act.re && F.act.re[3] === 'jab' && !u.strike, 'le coup choisi attend avec lui'); jab = false; for (let k = 0; k < 120 && !jab; k++) { run(1 / 60); jab = !!(F.act && F.act.D.name === 'jab'); } assert(jab, 'et c\'est lui qui part'); run(2); AF.flowPlay(F, u, 'overhead'); run(0.75); u.strike = 'finish_down'; AF.flowPlay(F, u, 'attack'); AF.flowPlay(F, u, 'stagger_back'); run(3); assert(!u.strike, 'attente coupée par un coup reçu : le coup choisi tombe avec elle');
       AF.flowPlay(F, u, 'overhead'); run(0.75); assert(AF.flowPlay(F, u, 'stagger_back').D.name === 'stagger_back', 'une réaction coupe la fin du coup lourd'); }
     { const { F, u, run } = mk(); u.fight = 1; u.guard = 'guard_blade'; run(1); u.guard = 'guard_blade_hi'; u.guardT = 0.36; run(0.1); const f1 = F.lc.gf; run(0.4);
       assert(F.lc.g0 === 'guard_blade' && F.lc.g1 === 'guard_blade_hi' && f1 > 0.2 && f1 < 0.4 && F.lc.gf === 1, 'garde : passage en fondu d\'une direction à l\'autre'); }
@@ -13044,6 +13053,9 @@ await test('Rien dans le sol : corps mort couché sur une pente, points d\'appui
   assert(P && Math.abs(P[3] - GG.GGUARD.skin) < 1e-6 && Math.abs(P[1] - 0.2) < 0.02 && Math.abs(P[0]) < 0.02 && Math.abs(P[2] + P[0] * 1 + P[1] * 6 - LO.groundSmooth(slopeZ, 1, 6)) < 0.01, 'plan du sol pour le shader des habits : pente ' + P[0].toFixed(2) + ', ' + P[1].toFixed(2) + ', hauteur ' + (P[2] + P[0] + P[1] * 6).toFixed(3) + ' pour ' + LO.groundSmooth(slopeZ, 1, 6).toFixed(3));
   H.feetPre(R, L); assert(hips.position.y === 0.12 && Math.abs(hips.rotation.x + Math.PI / 2) < 1e-9, 'retouche défaite avant le mixer');
   u.ride = 1; step(); assert(P[3] === 0, 'en selle : plus de plan du sol'); u.ride = 0;
+  // debout, jambe arrière à peine pliée et pied un peu sous le sol : relevé, le genou garde son côté (il se retournait une image, tout le corps se figeait)
+  H.feetPre(R, L); F.dead = false; u.gh = new Float32Array(4096); mesh.position.set(1, 0, 6); hips.rotation.x = 0; hips.position.y = 0.76; const TL = root.getObjectByName('UpperLeg_L'), KL = root.getObjectByName('LowerLeg_L'), FL = root.getObjectByName('Foot_L'), w3 = (o) => o.getWorldPosition(new THREE.Vector3()), side3 = () => { mesh.updateMatrixWorld(true); const k = w3(KL).sub(w3(TL)), a = w3(FL).sub(w3(TL)).normalize(); return k.addScaledVector(a, -k.dot(a)); };
+  for (const bend of [0.03, 0.08, 0.12, 0.25]) { TL.rotation.x = Math.PI + 0.45; KL.rotation.x = bend; const a0 = side3(), y0 = w3(FL).y; H.feetPre(R, L); F.frame++; H.feetPost(R, L, u, 1 / 60, mesh); const a1 = side3(), y1 = w3(FL).y; assert(y1 > y0 + 0.03 && a1.normalize().dot(a0.normalize()) > 0.8, `pied relevé de ${((y1 - y0) * 100).toFixed(0)} cm, genou plié de ${bend} : il garde son côté (${a1.dot(a0).toFixed(2)})`); H.feetPre(R, L); }
   // charrette dételée en travers d'une pente : les deux roues touchent, aucune dans le sol
   const CR = await import(SRC + 'cart_rig.js'), pos = [], idx = [], addGeo = (g) => { const p = g.attributes.position, b0 = pos.length / 3; for (let i = 0; i < p.count; i++) pos.push(p.getX(i), p.getY(i), p.getZ(i)); for (const i of g.index.array) idx.push(b0 + i); };
   addGeo(new THREE.BoxGeometry(1.1, 0.4, 2).translate(0, 0.8, 0)); addGeo(new THREE.BoxGeometry(0.07, 0.07, 1.3).translate(0.35, 0.5, 1.6));
@@ -17566,6 +17578,19 @@ await test('Perf : minuit ne relit pas le pays : au pas où chaque bête choisit
   assert(mw < 4 * WH.HOME.scout + 4000, 'le soir, par petits bouts : ' + mw); let far = 0; for (const q of M.causes.groupsOf(s, true).G.values()) if (!q.hum && q.farm === undefined) far++; assert(far > 40 && n > 1000, 'un vrai monde : ' + far + ' groupes sauvages');
 });
 // <<< tests perf
+// >>> gestes récrits (clips_*.js) : tests à part
+await test('Gestes récrits : les gestes de base passent avant le modèle, le marteau de forge sonne à l\'instant du coup, une garde tournée garde les appuis de la garde, un geste des deux bras ne se retourne pas chez le gaucher', async () => {
+  const { LIB, libInfo } = await import(SRC + 'anim_lib.js'), { BASE_CLIPS } = await import(SRC + 'clips_base.js'), { clipSound } = await import(SRC + 'audio_clips.js'), { varyOf } = await import(SRC + 'gest_vary.js'), { WORKS } = await import(SRC + 'work_fx.js');
+  assert(Object.keys(BASE_CLIPS).length === 22 && Object.keys(BASE_CLIPS).every((n) => LIB[n] === BASE_CLIPS[n]), 'gestes de base dans la bibliothèque');
+  for (const [n, d, t] of [['attack_sword', 0.6, 0.34], ['attack_axe', 0.73, 0.41], ['attack_spear', 0.6, 0.33]]) { const I = libInfo(n); assert(I.d === d && I.ev[0][0] === t && I.ev[0][1] === 'hit', n + ' : durée et instant du coup'); }
+  const F = libInfo('forge_hammer'), snd = clipSound(F.ev[0][1], 'forge_hammer', false); assert(F.loop && F.ev[0][1] === 'impact' && snd && snd[0] === 'syn_hammer' && WORKS.forge_hammer, 'le marteau sonne et rebondit');
+  const { craft } = (await import(SRC + 'fx_router.js')).routeFxEvents, C = (out, cat) => craft({ out, cat }); assert(C('ingot_iron', 'material') === 'forge_hammer' && C('sword_iron', 'weapon') === 'forge_hammer' && C('potion_heal', 'potion') === 'stir' && C('prep_000', 'potion') === 'stir' && C('bandage') === 'fold_cloth' && C('satchel', 'tool') === 'fold_cloth' && C('thread', 'material') === 'fold_cloth' && C('sulfur_balm', 'care') === 'stir' && C('campfire', 'build') === 'build' && C('torch') === 'build' && C('needle', 'tool') === 'build', 'seule la forge manie le marteau');
+  const { recipeBook } = await import(SRC + 'craft_book.js'), { poseOf } = await import(SRC + 'anim_graph.js'); for (const r of recipeBook()) for (const v of r.vars) { const c = C(v.out, r.cat); assert(LIB[c] && poseOf(c) === 'stand' && (c !== 'forge_hammer' || r.bench === 'forge'), `${v.out} (${r.bench}) : ${c}`); } assert((await import(SRC + 'combat_flow.js')).PACE.loose > libInfo('attack_bow').ev[0][0] / 0.82, 'la flèche d\'un maladroit part avant le tir suivant');
+  const legs = (n) => { const M2 = {}; for (const k of LIB[n].k.split(';')) for (const x of k.split('|')[1].trim().split(/\s+/)) { const i = x.indexOf(':'), o = x.slice(0, i); if (/^(th|sh|ft)/.test(o) && !M2[o]) M2[o] = x.slice(i + 1).split(',').map(Number); } return M2; };
+  for (const g of ['box', 'blade', 'heavy', 'pole']) for (const v of ['hi', 'l', 'r']) { const a = legs('guard_' + g), b = legs(`guard_${g}_${v}`); for (const o in a) assert(b[o] && a[o].every((q, i) => Math.abs(q - (b[o][i] || 0)) < 0.12), `guard_${g}_${v} : ${o} bouge quand la garde tourne (${a[o]} / ${b[o]})`); }
+  for (const n of ['shrug', 'clap', 'hands_hips', 'hands_behind', 'shiver', 'sit_warm', 'calm_hands', 'spread_hands', 'balance', 'adjust_collar']) assert(LIB[n] && !varyOf.mir(n), n + ' : des deux bras, rien à retourner'); assert(varyOf.mir('wave'), 'saluer : de sa bonne main');
+});
+// <<< gestes récrits
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

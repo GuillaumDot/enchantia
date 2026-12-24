@@ -12,12 +12,12 @@ import { faceToward } from './loco.js'; import { feedTale } from './fight_tale.j
 import { fightLate } from './fight_fx.js';
 import { fightPlan } from './fight_ai.js'; import { isMate, orderOf } from './squad.js';
 import { foes, inParty, stillFighting } from './relations.js';
-import { armOf } from './combat_body.js';
+import { armOf } from './combat_body.js'; import { famOf } from './fight_style.js';
 import { moveRisk } from './combat_react.js';
 import { planMove, planStrike } from './ap_plan.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, D = {};
-export const PACE = { start: 0.6, telegraph: 0.9, attack: 0.75, move: 0.3, step: 0.26, empty: 0.7, guard: 14, mate: 0.55, next: 0.35 }; // mate : part du temps que prend le tour d'un compagnon ; next : il change de cible
+export const PACE = { start: 0.6, telegraph: 0.9, attack: 0.75, move: 0.3, step: 0.26, empty: 0.7, guard: 14, mate: 0.55, next: 0.35, loose: 0.8 }; // loose : la flèche part avant qu'on bande l'arc pour la suivante ; mate : part du temps que prend le tour d'un compagnon ; next : il change de cible
 const alive = (s, i) => i >= 0 && (getNpc(s, i, D).bitFlags & FL.ALIVE) !== 0;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 
@@ -120,7 +120,7 @@ function aiPhase(app, F, cur) {
   F.wait = 0; const pl = F.plan, free = pl && F.target >= 0 && !pl.flee && !pl.run && !pl.hold && !pl.leash && pl.heal === undefined && !pl.stance && !pl.pas && !pl.tie && !pl.go; // recrue sans consigne de place : même cerveau que les autres
   const r = ++F.n > PACE.guard ? 'done' : pl && !free ? ((!pl.flee && !pl.run && rescue(s, cur)) || fightPlan.step(s, cur, pl)) : aiStep(s, cur, F.target); // une recrue relève d'abord celui qui est à terre
   if (r === 'done') { if (!(pl && (pl.flee || pl.run))) overwatch(s, cur, F.target); fightPlan.idle(s, cur, F.n > 1, F.target); endTurn(s); return F; } // ne peut ni frapper ni approcher : il finira par renoncer
-  F.t = r === 'move' ? (pl && pl.run ? PACE.step : PACE.move) : T(PACE.attack); return F;
+  F.t = r === 'move' ? (pl && pl.run ? PACE.step : PACE.move) : Math.max(T(PACE.attack), famOf(armOf(s, cur).base) === 'ranged' ? PACE.loose : 0); return F;
 }
 
 // Appelé à chaque frame (main.frame) : pilote les tours IA au rythme humain + dessine l'UI de combat.

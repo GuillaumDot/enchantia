@@ -110,7 +110,10 @@ function deep(E, F, hm, tol, A, near, o) { // sommet le plus enfoncé (o : sa po
   }
   return d;
 }
-function lift(B, nu, nl, ne, d) { const U = B.b[nu]; wp(B.b[ne], vA); wp(B.b[nl], vK); wp(U, vB); vP.copy(vK).multiplyScalar(2).sub(vB).sub(vA).add(Y); twoBone(B, nu, nl, ne, vC.set(vA.x, vA.y + d, vA.z), vP, 1); U.updateWorldMatrix(false, true); }
+function lift(B, nu, nl, ne, d) { // le joint du milieu garde son côté ; vers le haut seulement quand le membre est tendu (ajouté d'office, un genou à peine plié se retournait une image)
+  const U = B.b[nu]; wp(B.b[ne], vA); wp(B.b[nl], vK); wp(U, vB); vC.subVectors(vA, vB).normalize(); vP.subVectors(vK, vB); vP.addScaledVector(vC, -vP.dot(vC)); vP.addScaledVector(Y, Math.max(0, 0.005 - vP.length()));
+  twoBone(B, nu, nl, ne, vC.set(vA.x, vA.y + d, vA.z), vP, 1); U.updateWorldMatrix(false, true);
+}
 function tip(B, ne, A, T, d) { // tourne l'os ne au joint A pour monter le point T de d (descendre si d < 0)
   vN.subVectors(T, A); const L2 = vN.lengthSq(), hz = Math.hypot(vN.x, vN.z), y = clamp(vN.y + d, -Math.sqrt(L2) * 0.98, Math.sqrt(L2) * 0.98), k = hz > 1e-5 ? Math.sqrt(Math.max(0, L2 - y * y)) / hz : 0;
   vC.set(vN.x * k, y, vN.z * k); turnWorld(B, ne, qT.setFromUnitVectors(vN.normalize(), vC.normalize())); B.b[ne].updateWorldMatrix(false, true);

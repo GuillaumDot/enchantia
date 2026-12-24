@@ -47,13 +47,14 @@ export function varyOf(name, u, has) {
 }
 
 // Main et ampleur : catalogue bâti au premier usage (tous les gestes hors combat, chutes, allures et passages)
-const NOMIR = /^(eat|sit_eat|sit_drink|chair_|drink|read|write|seal|hold_|torch|light_|hand_on_hilt|salute|handshake|sheathe|draw|don_|filch|raise_blade|invoke|ward_off|check_purse)/;
+const NOMIR = /^(eat|sit_eat|sit_drink|chair_|drink|read|write|seal|hold_|torch|light_|hand_on_hilt|salute|handshake|sheathe|draw|don_|filch|raise_blade|invoke|ward_off|check_purse|shrug|clap$|hands_|shiver$|sit_(warm|rest)$|calm_hands|balance$|lean_rail|adjust_collar|spread_hands)/;
 let MIR = null, AMPL = null;
 function cat() {
   MIR = new Set(); AMPL = new Set();
   for (const F of [LIFE, SIM, VARY_CLIPS, TALK_CLIPS]) for (const k in F) if (!NOMIR.test(k) && /(ua|fa|ha)[LR]:/.test((F[F[k].mir] || F[k]).k || '')) MIR.add(k); // un geste d'un seul bras
   for (const F of [WORK, LIFE, SIM, TASK, VARY_CLIPS, TRADE_CLIPS, TALK_CLIPS]) for (const k in F) AMPL.add(k);
 }
+varyOf.mir = (n) => { if (!MIR) cat(); return MIR.has(n); }; // un gaucher le fait de l'autre main : un geste des deux bras n'a rien à changer (NOMIR)
 function handed(name, b, has) {
   if (!b || !name || name.includes('@')) return name;
   if (!MIR) cat();
