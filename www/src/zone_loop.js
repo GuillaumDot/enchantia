@@ -32,14 +32,15 @@ import { stepHaul, farmPlaces } from './farm_haul.js';
 const FMAX = 40; // foyers au plus dans la sauvegarde
 
 export function stepZoneLoop(s, G, Z, beat, t) {
-  transientOf(s).zh = t.h; // l'heure qu'on joue (farm_haul.workRate)
+  const W = transientOf(s); W.zh = t.h; // l'heure qu'on joue (farm_haul.workRate)
   if (beat === BEAT.DAY) {
     for (const r of Z.z) r[ZI.DAYS]++;
-    const I = groupsOf(s, true); lose.day(s);
+    const I = groupsOf(s, true); W.zg = t.h; lose.day(s);
     Z.f.forEach((F, i) => { tendHoard.back(s, i, t.h); const { g, r } = holderOf(s, i, I); if (r) gather(s, i, g, r, t.d); });
     stepHaul.day(s, t); stepThreat.day(s, Z, t, I); stepBounties(s, Z, t, I); stepRaids.day(s, Z, t, I);
   } else if (beat === BEAT.HOUR) {
-    const I = groupsOf(s, true); stepFoyers(s, Z, t, I); stepThreat(s, Z, t, I); stepRaids(s, Z, t); stepHaul(s, t); mindLine.chain(walkLine); // à l'heure, pas à l'installation : life_tick.js, posé après, repart de sa propre phrase
+    const I = groupsOf(s, W.zg !== t.h); stepFoyers(s, Z, t, I); // à minuit, le jour vient de les compter
+    stepThreat(s, Z, t, I); stepRaids(s, Z, t); stepHaul(s, t); mindLine.chain(walkLine); // à l'heure, pas à l'installation : life_tick.js, posé après, repart de sa propre phrase
     if (t.live) stocks(s, G, Z);
   } else { stepFoyers.minute(s, Z, t); stepHaul.fire(s); }
 }

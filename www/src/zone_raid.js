@@ -59,11 +59,12 @@ export function stepRaids(s, Z, t) {
 function march(s, Z, m, t) { // false : la troupe se défait
   m.id = m.id.filter((i) => living(s, i)); if (!m.id.length) { drop(s, m); return false; }
   const T = SETTLEMENTS[m.t], g = groupsOf(s, true).G.get(m.g);
-  if (m.ph === 0) { if (t.h >= m.h) { if (!g) return false; m.ph = 1; m.w = trip([T.x, T.y], [g.x, g.y], t.h); } return true; }
+  if (m.ph === 0) { if (t.h >= m.h) { if (!g) return false; m.id = m.id.filter((i) => !expWith(s, i)); if (m.id.length < RAID.min) return false; m.ph = 1; // l'un d'eux est peut-être parti ailleurs dans la nuit (expedition.js)
+      m.w = trip([T.x, T.y], [g.x, g.y], t.h); } return true; }
   if (m.ph === 1) {
-    if (!g) { back(s, m, t, true); return true; } // ils sont morts avant, ou sous leurs coups, sous les yeux du héros
     if (!tripAt(s, m.id, m.w, t.h)) return true;
-    if ((g.near || inView(s, g.x, g.y)) && t.h < m.w.h1 + RAID.fight) return true; // le héros est là : ils se battent pour de bon
+    if (!g) { back(s, m, t, !!m.hot); return true; } // tombés sous leurs coups, devant le héros ; ou morts avant : ils rapportent ce qui traîne, sans la prime
+    if ((g.near || inView(s, g.x, g.y)) && t.h < m.w.h1 + RAID.fight) { m.hot = 1; return true; } // le héros est là : ils se battent pour de bon
     if (Math.hypot(g.x - m.w.b[0], g.y - m.w.b[1]) > 12) { m.w = trip(m.w.b, [g.x, g.y], t.h); return true; } // le groupe a bougé : on le suit
     back(s, m, t, fight(s, m, g, t)); return true;
   }
@@ -82,7 +83,7 @@ function fight(s, m, g, t) {
 }
 function back(s, m, t, won) { // sur le retour ; vainqueurs, ils emportent le trésor du foyer
   const F = s.w.zn.f[m.i]; m.ph = 2; m.won = won ? 1 : 0; const at = m.w ? m.w.b : [F[FI.X], F[FI.Y]];
-  if (won && F && !inView(s, F[FI.X], F[FI.Y]) && (homeOf(s, m.g) === m.i || F[FI.GRP] < 0)) m.o = drawHoard(s, m.i);
+  if ((won || F[FI.GRP] < 0) && !inView(s, F[FI.X], F[FI.Y]) && (homeOf(s, m.g) === m.i || F[FI.GRP] < 0)) m.o = drawHoard(s, m.i);
   m.w = trip(at, [SETTLEMENTS[m.t].x, SETTLEMENTS[m.t].y], t.h);
 }
 function drop(s, m) { // tous morts en chemin : ce qu'ils portaient reste où ils sont tombés

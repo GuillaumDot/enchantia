@@ -1,9 +1,11 @@
 // www/src/zone_ledger.js — Le registre de la boucle des zones (pur, 0 DOM/Three/aléa) : ce que zone_loop.js et ses voisins gardent d'un jour à
 // l'autre, et les pertes de chaque bourg, lues dans les vrais méfaits (attelage dépouillé, grenier rançonné, bourse volée, maison vidée).
-//   s.w.zl = { f: [par foyer (rang de Z.f) : { n têtes au plus fort, from bourg pillé en dernier ou -1, l { bien: unités }, it { objet: n }, p tas posé [x, y, total] }],
+//   s.w.zl = { f: [par foyer (rang de Z.f) : { n têtes au plus fort, from bourg pillé en dernier ou -1, l { bien: unités }, it { objet: n }, p tas posé [x, y, total], h heure
+//       où il ne se pose pas, lo déjà compté pillé }],
 //     h { lieu: { bien: unités } } réserves des Farms éloignées et gerbes des champs (farm_haul.js) ; w { lieu: heure } ouvriers apeurés jusque-là ;
-//     o { lieu: [groupe, foyer, heure] } Farms occupées (zone_threat.js) ; t { bourg: [pertes, groupe] } ; b primes affichées (zone_bounty.js) ;
-//     m troupes en marche (zone_raid.js) ; c porteurs en route ; e { attelage: garde } escortes ; g voleurs qui n'ont pas encore déposé leur sac }
+//     o { lieu: [groupe, foyer, heure] } Farms occupées, v { groupe: [lieu, heure du retour] } descentes sous les yeux du héros (zone_threat.js) ; t { bourg: [pertes, groupe] } ; b primes affichées (zone_bounty.js) ;
+//     m troupes en marche (zone_raid.js) ; c porteurs en route { i, p lieu, k bien, q, t bourg, w trajet, b 1 au retour } ;
+//     e { attelage: [garde, heure, bourg] } escortes ; g voleurs qui n'ont pas encore déposé leur sac }
 // Lieu : 'f<bourg>.<rang>' un champ, 's<rang>' un lieu-dit, 'm<clé>' une mine (farm_haul.farmPlaces).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
