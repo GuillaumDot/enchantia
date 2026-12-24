@@ -15,7 +15,7 @@ export const ANSWER = Object.freeze({
   plead: ['Pitié, j\'ai des enfants…', 'Laisse-moi passer, je t\'en prie.', 'Je n\'ai rien fait de mal…'],
   warn: ['La garde est juste derrière moi !', 'Au secours ! À la garde !', 'Le guet arrive, file !'],
   defy: ['Viens la chercher, si tu l\'oses.', 'Passe ton chemin, voleur.', 'Essaie donc.'],
-  flee: ['Au secours !', 'À l\'aide !', 'Laissez-moi !'],
+  flee: ['Au secours !', 'À l\'aide !', 'Laissez-moi !'], whip: ['Hue ! Hue ! Vous n\'aurez rien !', 'Écartez-vous, elle ne s\'arrête pas !', 'Hue, mon gros ! Fonce !'],
   strike: ['Tu l\'auras voulu !', 'Jamais !', 'Pas aujourd\'hui !'], mute: ['…']
 });
 export const REPLY = Object.freeze({

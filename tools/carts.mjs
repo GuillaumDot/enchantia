@@ -4,6 +4,7 @@
 //   node tools/carts.mjs [--seed 7] [--days 6] [--root /tmp/base] [--where]      --where : où l'on attend le plus (case, route, qui)
 //   --why : chaque attente de 15 minutes, chaque demi-tour sur place, chaque attelage sur un autre, avec celui qui barre
 //   --wear : casses, réparations et entretien (qui, quoi), minutes à terre, état des roues, des caisses et des essieux à la fin
+//   --flags : qui arrête les charrettes, pourquoi, ce que répond le roulier, comment ça finit (cart_flag.js), et des échanges mot à mot
 //   node tools/carts.mjs --loops [--seed 7]                                     voies qui repassent sur leurs propres cases (boucles)
 //   node tools/carts.mjs --plan 2,60 [--seed 7]                                  plan ASCII des deux voies de la route 2 autour de l'indice 60
 import path from 'path';
@@ -32,10 +33,16 @@ if (argv.includes('--loops')) { // une voie qui repasse sur une de ses cases à 
 core.populateWorld(s, { name: 'Veilleur' }); core.installSim(s);
 const front = (c) => { const P = lanes ? lanes.lanePath(s, c.r, c.d) : CR.PATHS[c.r], k = c.by ? c.kb : c.k + c.d, x = c.by && c.by.length ? c.by[0] : P[k * 2], y = c.by && c.by.length ? c.by[1] : P[k * 2 + 1], o = collide.occupantAt(s, x, y, c.h), e = o >= 0 ? s.ext[o] || {} : {}, n = o >= 0 ? state.getNpc(s, o, {}) : null; return ` · devant (${x},${y}) ${collide.solidAt(s, x, y) ? 'mur' : ''}${s.blocked(x, y, c.h) ? ' barré' : ' libre'}${CV.cartAt(s, x, y) ? ' charrette ' + CV.cartAt(s, x, y).id : ''} ${o >= 0 ? `être ${o} ${e.job || e.sp || ''} site ${e.site} ${n.bitFlags.toString(16)}` : ''}`; };
 const L = () => CV.cartsOf(s), last = new Map(), seen = new Map(), where = new Map(), T = { trot: 0, cells: 0, wait: 0, over: 0, jump: 0, flip: 0, cross: 0, halted: 0, pass: 0, off: 0, on: 0, roll: 0 }, ev = {}, daily = [], W = {}, down = { n: 0, max: 0 };
+const FQ = {}, talk = new Map(), said = []; // --flags
+function flags(e) {
+  if (e.t === 'cart_off') { FQ['descend/' + e.how] = (FQ['descend/' + e.how] | 0) + 1; return; }
+  const k = e.w + '/' + (e.k === 'done' ? 'fait:' + e.r : e.k === 'no' ? 'non:' + e.why : e.k); if (e.k !== 'do') FQ[k] = (FQ[k] | 0) + 1;
+  if (e.k === 'call') talk.set(e.id, [`j${s.day} ${(s.minute / 60) | 0}h${String(s.minute % 60).padStart(2, '0')} n°${e.id} ${e.x},${e.y}`]); const q = talk.get(e.id); if (!q) return; q.push(`${e.k === 'yes' || e.k === 'no' || e.k === 'rush' || e.why === 'slow' ? 'roulier' : 'l\'autre'} : ${e.line}`); if (/done|huff/.test(e.k)) { said.push(q.join('\n    ')); talk.delete(e.id); }
+}
 for (let m = 0; m < days * 1440; m++) {
   state.setNpc(s, s.playerIdx, { hunger: 40, thirst: 40, cold: 0, fatigue: 20, hp: 100 });
   for (let i = 0; i < 10; i++) { core.simTick(s); let g = 0; while (s.combat && g++ < 5000) combat.runAiTurn(s, s.combat.slots[s.combat.turn]); }
-  for (const e of s.events.splice(0)) if (/^cart_|^carter_/.test(e.t)) { ev[e.t] = (ev[e.t] | 0) + 1; if (/^cart_(care|snap|call|back|aid|collapse|left)$/.test(e.t)) { const k = e.t.slice(5) + (e.k ? ':' + e.k : '') + (e.by ? '/' + e.by : '') + (e.fx ? ':' + e.fx : '') + (e.why ? ':' + e.why : ''); W[k] = (W[k] | 0) + 1; } }
+  for (const e of s.events.splice(0)) if (/^cart_|^carter_/.test(e.t)) { if (e.t === 'cart_flag' || e.t === 'cart_off') flags(e); ev[e.t] = (ev[e.t] | 0) + 1; if (/^cart_(care|snap|call|back|aid|collapse|left)$/.test(e.t)) { const k = e.t.slice(5) + (e.k ? ':' + e.k : '') + (e.by ? '/' + e.by : '') + (e.fx ? ':' + e.fx : '') + (e.why ? ':' + e.why : ''); W[k] = (W[k] | 0) + 1; } }
   for (const c of L()) if (c.st < 2 && c.bk > 0) { down.n++; down.max = Math.max(down.max, c.bk); }
   const A = L().filter((c) => c.st < 2), now = new Map();
   for (const c of A) {
@@ -62,3 +69,4 @@ console.log(`  attelage sur attelage ${T.over} · trot ${T.trot} · sauts ${T.ju
 console.log('  ' + Object.entries(ev).map(([k, v]) => `${k} ${v}`).join(' · '));
 if (argv.includes('--wear')) { const A = L().filter((c) => c.st < 2), q = (k) => { const v = A.map((c) => c[k] || 0).sort((a, b) => a - b); return `${k} ${v.map((x) => Math.round(x)).join(' ')}`; }; console.log('  entretien : ' + Object.entries(W).sort().map(([k, v]) => `${k} ${v}`).join(' · ') + ` · à terre ${down.n} min (au plus ${down.max})`); console.log('  ' + ['wr', 'bd', 'dry'].map(q).join('\n  ')); }
 if (argv.includes('--where')) console.log('  attentes : ' + [...where].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + ' ' + v).join(' · '));
+if (argv.includes('--flags')) { console.log('  arrêts : ' + Object.entries(FQ).sort().map(([k, v]) => k + ' ' + v).join(' · ')); const n = Math.max(1, Math.floor(said.length / 12)); said.filter((_, i) => i % n === 0).slice(0, 12).forEach((q) => console.log('  ' + q)); }

@@ -27,7 +27,7 @@ function bench(o) { // banc, plancher et flanc de la charrette dans son repère 
   o.traverse((m) => { if (!m.isMesh || m.name === 'CartShaft' || !m.geometry.attributes.position) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); B.union(_b.copy(m.geometry.boundingBox).applyMatrix4(_t.multiplyMatrices(_i, m.matrixWorld))); });
   if (B.isEmpty()) B.set(new THREE.Vector3(-0.7, 0, -1.2), new THREE.Vector3(0.7, 1.2, 2.2));
   const L = B.max.z - B.min.z; // les brancards dépassent loin devant : le banc est au bord avant de la caisse
-  return (U.bench = { seat: B.max.y * 0.62, bed: B.max.y * 0.5, z: B.min.z + L * 0.52, back: B.min.z + L * 0.2, side: Math.max(0.5, B.max.x) + 0.35 });
+  return (U.bench = { seat: B.max.y * 0.62, bed: B.max.y * 0.5, z: B.min.z + L * 0.52, back: B.min.z + L * 0.2, tail: B.min.z + 0.1, side: Math.max(0.5, B.max.x) + 0.35 });
 }
 function put(u, o, lx, ly, lz, yaw) { // tient le meneur en (lx, ly, lz) du repère de la charrette, tourné de yaw par rapport à elle
   const a = o.userData.yaw || 0, c = Math.cos(a), sn = Math.sin(a), p = o.position, st = u.seat || (u.seat = {});
@@ -56,10 +56,11 @@ export function seatDriver(ctx, s, o, c, G) {
   else if (c.bk > 0 && !(f & FL.ASLEEP)) { put(u, o, -B.side - 0.5, 0, B.back, -Math.PI / 2); u.act = (ctx.time + c.id) % 40 < 30 ? 'sit_ground' : 'arms_crossed'; } // assis au bord du chemin, il attend qu'on passe
   else if (c.bog > 0 && !(f & FL.ASLEEP)) { const sg = (c.id & 1) * 2 - 1; put(u, o, (B.side - 0.15) * sg, 0, B.back, -sg * Math.PI / 2); u.act = (ctx.time + c.id) % 2.4 < 1.8 ? 'push' : 'idle_breath'; } // à la roue, coup d'épaule après coup d'épaule
   else if (f & FL.ASLEEP) { put(u, o, 0, B.bed, B.back, Math.PI / 2); u.act = 'sleep_curled'; } // roulé dans la bâche
-  else { put(u, o, 0, B.seat - 0.45, B.z, 0); u.act = 'sit_tavern'; } // sur le banc
+  else { put(u, o, c.ps && c.ps.length ? -seatDriver.SIDE : 0, B.seat - 0.45, B.z, 0); u.act = 'sit_tavern'; } // sur le banc, où il fait de la place au voyageur (cart_flag_fx.seatLift)
   u.faceT = undefined; G.drv.add(m);
   return m;
 }
+Object.assign(seatDriver, { put, bench, meshOf, SIDE: 0.31 });
 const beastSaddle = (k) => (k === 'horse' || !BODY_DATA[k] ? TACK.seat : BODY_DATA[k].h * 0.72); // autre monture : aux trois quarts de sa hauteur
 // Une image : les cavaliers en selle, assis sur le dos de leur bête (riders.js) ; à la porte où ils attendent, la nuit, ils mettent pied à terre.
 function astride(ctx, s, i, h, G) { // l'être i assis sur le dos de la bête h

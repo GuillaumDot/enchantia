@@ -56,7 +56,7 @@ function end(s, i, m, ok, why = '') {
 }
 
 function advance(s, i, m, now) {
-  const n = getNpc(s, i, N), e = s.ext[i];
+  const n = getNpc(s, i, N), e = s.ext[i]; if (stepMind.hold && stepMind.hold(s, i)) { m.born++; return; } // il arrête une charrette, ou il est à bord : son but l'attend
   if (!able(s, i, n, e) || now - m.born > m.life) return end(s, i, m, false, now - m.born > m.life ? 'age' : 'off');
   if (!URGENT[m.k] && /^(sleep|wake)$/.test(actOf(s, i, n, e))) { m.born++; return; } // la nuit, on s'arrête (au loin : sur place ; près du héros : drive le fait asseoir) ; la nuit ne vieillit pas le plan
   for (let h = 0; h < MIND.hops; h++) {
@@ -64,8 +64,7 @@ function advance(s, i, m, now) {
     const r = runStep(s, i, m, st, now);
     if (r === 0) return;
     if (r < 0) return end(s, i, m, false);
-    const kill = m.kill; m.si = r === 2 ? m.S.findIndex((x) => x.k === 'turn') : m.si + 1;
-    m.t = 0; m.hot = 0; m.c = null; m.a = null; m.tg = undefined; m.wait = 0; m.tx = undefined; m.wp = null; m.bd = undefined; m.kill = kill;
+    stepMind.next(m, r === 2 ? m.S.findIndex((x) => x.k === 'turn') : m.si + 1);
     if (m.si < 0) return end(s, i, m, false);
   }
 }
@@ -105,6 +104,9 @@ export function stepMind(s, clk) {
   for (let c = 0; c < k; c++) { const i = s.mindCur = ((s.mindCur | 0) + 1) % s.npcCount; if (!s.mind[i]) think(s, i, now); }
   return s.mindSet.size;
 }
+
+stepMind.hold = null; // (s, i) -> son but est suspendu (cart_flag.js)
+stepMind.next = (m, si = m.si + 1) => { m.si = si; m.t = 0; m.hot = 0; m.c = null; m.a = null; m.tg = undefined; m.wait = 0; m.tx = undefined; m.wp = null; m.bd = undefined; }; // à l'étape si, table rase
 
 // Branché sur la routine (bulle du héros) : où marcher pour son but, ou null (l'emploi du temps reprend la main).
 export function driveNpc(s, i, n, r, act) {

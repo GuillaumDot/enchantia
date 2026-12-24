@@ -102,6 +102,7 @@ export function stepCarter(s, c, hour) {
   }
   const f = n.bitFlags, e = s.ext[i];
   if (f & (FL.COMBAT | FL.FLEE | FL.PRISON) || c.fl !== undefined || (s.react && s.react[i] && s.react[i].act === 'hail')) return 1; // il a quitté son siège (c.fl : il a fui le héros, ou gît à côté, cart_heist.js), ou un brigand le hèle (hail_road.js) : l'attelage attend
+  if (stepCarter.flag && stepCarter.flag(s, c)) return 1; // quelqu'un l'a arrêté : ils parlent à la portière (cart_flag.js)
   if (stepCarter.inn && stepCarter.inn(s, c, i, n, hour)) return 1; // la nuit à l'auberge du relais : soupe, lit, retour à l'aube (inn_stay.js)
   if (!c.cp && (n.gridX !== c.cx || n.gridY !== c.cy)) setNpc(s, i, { gridX: c.cx, gridY: c.cy }); // au bivouac (cart_camp.js), il est à sa place, au bois ou au feu
   e.home[0] = c.cp ? c.cp.x : c.cx; e.home[1] = c.cp ? c.cp.y : c.cy;
@@ -162,7 +163,7 @@ export function stepWalkers(s) {
   for (let j = L.length - 1; j >= 0; j--) {
     const i = L[j], e = s.ext[i], n = getNpc(s, i, N), f = n.bitFlags;
     if (!e || !e.walk || !(f & FL.ALIVE) || e.follow) { if (e) { for (const q of ['walk', 'goal', 'fx', 'fm', 'nag']) delete e[q]; if (e.cart === 0) delete e.cart; } L.splice(j, 1); continue; }
-    if (f & (FL.ASLEEP | FL.COMBAT | FL.FLEE | FL.PRISON) || (s.react && s.react[i] && s.react[i].act === 'hail')) continue; // hélé par un brigand : il s'arrête
+    if (e.lift || f & (FL.ASLEEP | FL.COMBAT | FL.FLEE | FL.PRISON) || (s.react && s.react[i] && s.react[i].act === 'hail')) continue; // à bord d'une charrette (cart_lift.js) ; hélé par un brigand : il s'arrête
     let c = e.goal ? cartOf(s, e.goal) : null; if (c && !(e.fx ? stepWalkers.wants(c, e, i) : c.st < 2 && c.drv < 0)) c = null;
     if (!c) { e.goal = 0; delete e.fx; delete e.fm; } // la charrette a trouvé preneur, ou n'est plus qu'une épave : il rentre
     let [r, d, k] = e.walk;

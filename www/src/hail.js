@@ -21,7 +21,7 @@ import { inParty, isFeud } from './relations.js';
 import { jingles } from './money.js';
 import { causeOf, causesOn, recOf, note } from './causes.js';
 import { REPLY, ANSWER, pickLine } from './hail_lines.js';
-import { ROAD, cartOfV, loadOf, mounted, loot } from './hail_road.js';
+import { ROAD, cartOfV, loadOf, mounted, loot, whips } from './hail_road.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, G = {};
 // voice : portée de la sommation (cases) ; close : il vient à deux pas ; toll : péage ; poor : en dessous, on est vraiment sans le sou ;
@@ -81,6 +81,7 @@ export function npcAnswer(s, v, b, dem, round = 0) {
   if (isFighter(q, e) || inParty(s, v)) return J.k === 'attack' || J.k === 'ambush' ? 'strike' : J.k === 'shun' ? (near && round === 0 ? 'warn' : 'pay') : 'defy'; // garde, chasseur, recrue
   if (near && round === 0 && h < 70) return 'warn';
   if (ride && h < 55) return 'flee'; // en selle : il pique des deux
+  if (round === 0 && dem.k === 'load' && whips.dares(s, v, h)) return 'flee'; // le roulier hardi fouette sa bête et force le passage
   if (!has) return h < 60 ? 'poor' : 'plead';
   if (round === 0 && LIAR[tk] && h < 55) return dem.k === 'toll' || dem.k === 'load' ? 'haggle' : 'poor'; // le rusé ment, l'économe marchande
   if (round === 0 && (tk === 'thrifty' || tk === 'greedy') && h < 60) return 'haggle';
@@ -104,7 +105,7 @@ export function reactTo(s, b, v, ans, dem, round = 0) {
     case 'warn': r = guardsNear(s, v, b) || (GULL[tk] && h < 50) || h < 12 ? 'flee' : round > 0 ? (grit >= 1 ? 'attack' : 'back') : 'insist'; break;
     case 'defy': r = grit < 0.9 ? 'back' : PROUD[tk] || grit >= JUDGE.ambush || want >= JUDGE.hot || h < 50 ? 'attack' : 'back'; break;
     case 'mute': r = grit >= 1 ? 'attack' : 'back'; break;
-    case 'flee': r = mounted(s, v) ? 'mock' : want >= JUDGE.hot || (want >= 0.8 && speedOf(s, b) > speedOf(s, v)) ? 'chase' : 'mock'; break;
+    case 'flee': r = mounted(s, v) || whips.on(s, v) ? 'mock' : want >= JUDGE.hot || (want >= 0.8 && speedOf(s, b) > speedOf(s, v)) ? 'chase' : 'mock'; break;
     case 'strike': r = grit < 0.6 ? 'back' : 'attack'; break;
   }
   if ((r === 'take' || r === 'beat') && !owed && !food && !gd) r = soft ? 'spare' : 'mock'; // rien à prendre
@@ -134,4 +135,4 @@ export function settle(s, b, v, R) {
   return R;
 }
 // La réplique de la victime (bulle) pour sa réponse.
-export const answerLine = (s, v, ans) => pickLine(ANSWER[ans], roll(s, v, v, 3));
+export const answerLine = (s, v, ans) => pickLine(ANSWER[ans === 'flee' && whips.on(s, v) ? 'whip' : ans], roll(s, v, v, 3));
