@@ -20,7 +20,9 @@ const near = Object.freeze({ bear: 2 }); // affamé, l'ours descend jusqu'en Z2 
 const at = (seed, x, y) => (zoneAt.pvp(seed, x, y) ? 0 : +zoneAt(seed, x, y));
 
 // L'espèce sp peut-elle s'établir en (x, y) ? (départ, faim, essaimage)
-export const denOk = (seed, sp, x, y) => !MINZ[sp] || at(seed, x, y) >= (near[sp] || MINZ[sp]);
+// denOk.from : zone la plus basse où ce groupe-là consent à aller (l'alpha de la Z5 : wild_fate.js) ; 0, celle de l'espèce.
+export const denOk = (seed, sp, x, y) => !MINZ[sp] || at(seed, x, y) >= Math.max(denOk.from, near[sp] || MINZ[sp]);
+denOk.from = 0;
 // … et y naître au premier jour du monde ?
 export const wildOk = (seed, sp, x, y) => { const z = at(seed, x, y); return z > 0 && z >= (MINZ[sp] || 1); };
 

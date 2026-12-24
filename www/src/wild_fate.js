@@ -67,7 +67,8 @@ function predDay(s, I, R, g, r, winter) {
   const bear = r.k === 'bear';
   r.f = g.hun >= 160 ? (r.f | 0) + 1 : 0; // jours de famine (au-delà de 240, on dépérit : il faut partir avant)
   if (r.f >= FATE.famine && !g.near) { // plus rien à chasser ici : la meute (ou l'ours) part suivre le gibier
-    const c = bestRange(s, I, R, g.sp, g.x, g.y, FATE.reach, bear ? 1 : 3, g.id) || farms(s, I, R, g);
+    const alf = g.ids.some((i) => s.ext[i].alf); let c = null; denOk.from = alf ? 5 : 0; // un alpha ne quitte pas la Frontière (Z5) : il y change de vallée
+    try { c = bestRange(s, I, R, g.sp, g.x, g.y, FATE.reach, bear || alf ? 1 : 3, g.id) || (alf ? null : farms(s, I, R, g)); } finally { denOk.from = 0; }
     if (c && relocate(s, g.ids, c.x, c.y)) { for (const i of g.ids) Object.assign(s.ext[i], { den: [c.x, c.y], home: [c.x, c.y] }); setState(s, g.id, 'roam'); r.f = 0; note(s, 'move', g.id, { x: c.x, y: c.y }); return; }
     setState(s, g.id, 'starve');
   }

@@ -22,11 +22,13 @@ import { pickOf } from './zone_res.js';
 import { variantOf } from './zone_canon.js';
 import { zoneNests, wildSpots } from './zone_lairs.js';
 import { veil } from './zone_master.js';
+import { zoneGraph } from './zone_graph.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, INT = 1 << 21, BREAD = 1, ORE = 7, HERB = 11, r1 = (v) => Math.round(v * 10) / 10;
 // clans, size : clans nomades, têtes ; stay : jours à un camp ; bag : pièces d'une même marchandise au plus ; hungry : jours sans pain avant
-// de prendre les armes ; cells, adepts : cénacles, têtes ; rite : cristaux d'un golem ; hermits : ermites de la Z5 ; meal : ration (un tiers)
-export const FOLK = Object.freeze({ clans: 2, size: 4, stay: 9, bag: 6, hungry: 5, cells: 2, adepts: 3, rite: 12, hermits: 3, meal: 1 / 3 });
+// de prendre les armes ; cells, adepts : cénacles, têtes ; rite : cristaux d'un golem ; hermits : ermites de la Z5 ; meal : ration (un tiers) ; away : cases
+// au-delà desquelles on n'est plus au camp
+export const FOLK = Object.freeze({ clans: 2, size: 4, stay: 9, bag: 6, hungry: 5, cells: 2, adepts: 3, rite: 12, hermits: 3, meal: 1 / 3, away: 12 });
 const WARES = [['sulfur', 'nightshade'], ['flint', 'sulfur'], ['wolfsbane', 'flint']]; // par variante de la Z3 : marais, gorges, vieille forêt
 const free = (c, taken, d) => !taken.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < d);
 
@@ -112,8 +114,24 @@ function circle(s, I, R, g, r) {
   if (r.st !== 'dig' && s.day - r.d >= 2) setState(s, g.id, 'dig');
 }
 
-// Une heure : les repas, pris sur leurs vivres (ceux des ermites et des chasseurs : retreats.js).
+// Le soir, qui n'a plus rien à faire au loin (une course en ville, une demande rendue : mind.js) songe à son camp : ext.mh, et demain il
+// en reprend le chemin à pied (map_way.homeGoal). S'il n'y est toujours pas le soir suivant, hors de vue, il y est rentré comme il a pu.
+// Sans cela, un clan se défaisait en dix jours, chacun resté là où sa dernière affaire l'avait mené.
+function dusk(s, I, R) {
+  let k = 0;
+  for (const g of I.G.values()) {
+    const r = R[g.id]; if (!r || (r.k !== 'nomad' && r.k !== 'hermit')) continue;
+    for (const i of g.ids) {
+      const e = s.ext[i], h = e.home, n = getNpc(s, i, N); if (!h || (s.mind && s.mind[i]) || e.follow || n.bitFlags & (FL.PRISON | FL.COMBAT) || Math.hypot(n.gridX - h[0], n.gridY - h[1]) < FOLK.away) continue;
+      k++; if (!e.mh) { e.mh = 1; continue; }
+      if (!inView(s, n.gridX, n.gridY) && !inView(s, h[0], h[1])) { delete e.mh; setNpc(s, i, { gridX: h[0], gridY: h[1] }); zoneGraph.stamp(s, i); }
+    }
+  }
+  return k;
+}
+// Une heure : les repas, pris sur leurs vivres (ceux des ermites et des chasseurs : retreats.js) ; le soir, le retour au camp.
 export function stepFolkHour(s, I, R, hour) {
+  if (hour === 22) return dusk(s, I, R);
   if (hour !== 7 && hour !== 12 && hour !== 19) return 0; let k = 0;
   for (const g of I.G.values()) {
     const r = R[g.id]; if (!r || (r.k !== 'nomad' && r.k !== 'circle')) continue;
