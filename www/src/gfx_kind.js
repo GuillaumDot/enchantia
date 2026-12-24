@@ -25,13 +25,15 @@ function crystals(at, n) {
   return mergeGeometries(L);
 }
 
-// La cape : du col à la croupe, elle épouse le dos et tombe des deux côtés ; l'ourlet est en loques, la doublure rouge se voit au bord.
+// La cape : agrafée au col, elle passe la bosse du dos et tombe derrière la redingote, ses bords ramenés vers l'avant ; l'ourlet est en loques,
+// la doublure rouge se voit au bord. BACK : [y, z, demi-largeur] du milieu du dos, du haut du col à l'ourlet.
+const BACK = [[1.5, 0.05, 0.13], [1.425, 0.03, 0.15], [1.42, -0.08, 0.215], [1.33, -0.2, 0.235], [1.18, -0.3, 0.235], [0.98, -0.41, 0.24], [0.78, -0.49, 0.255], [0.58, -0.54, 0.275], [0.38, -0.58, 0.295], [0.2, -0.62, 0.31]];
 function cape() {
-  const NU = 10, NV = 9, P = [], C = [], I = [], a = new THREE.Color(0x340a12), b = new THREE.Color(0x8e1820), c = new THREE.Color();
+  const NU = 10, NV = BACK.length - 1, P = [], C = [], I = [], a = new THREE.Color(0x340a12), b = new THREE.Color(0x8e1820), c = new THREE.Color();
   for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
-    const s = i / NU * 2 - 1, v = j / NV, w = Math.abs(s), hem = j === NV || w === 1 ? (u(i * 17 + j, 7) - 0.35) * 0.13 : 0, col = j === 0 ? 1 : 0;
-    P.push(s * (0.13 + v * 0.17 + w * 0.05) * (col ? 1.35 : 1), 0.985 - v * 0.05 - v ** 3 * 0.34 - w ** 1.7 * (0.2 + 0.3 * v) + (col ? 0.17 * (0.75 + w * 0.5) : 0) + hem * 0.7, 0.43 - v * 1.18 + (col ? 0.07 - w * 0.1 : 0) - hem);
-    c.copy(a).lerp(b, Math.max(col, j === NV || w === 1 ? 0.85 : v * 0.25)); C.push(c.r, c.g, c.b);
+    const s = i / NU * 2 - 1, v = j / NV, w = Math.abs(s), [y, z, r] = BACK[j], hem = j === NV || w === 1 && j > 1 ? (u(i * 17 + j, 7) - 0.35) * 0.09 : 0, col = j === 0, sh = Math.max(0, 1 - Math.abs(j - 2) / 2);
+    P.push(s * r * (1 - 0.12 * w * w), y + (col ? w * w * 0.03 : -w * w * 0.05 * sh) + (j === NV ? hem : 0), z + w ** 2.2 * (col ? 0.1 : 0.13 + 0.05 * sh) + (j === NV ? 0 : hem * 0.5) - (i % 2 ? 0.02 * v : 0)); // plis creux un rang sur deux
+    c.copy(a).lerp(b, Math.max(col ? 1 : 0, j === NV || w === 1 ? 0.85 : v * 0.25)); C.push(c.r, c.g, c.b);
     if (i < NU && j < NV) { const o = j * (NU + 1) + i; I.push(o, o + 1, o + NU + 1, o + 1, o + NU + 2, o + NU + 1); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
@@ -39,8 +41,8 @@ function cape() {
 
 // [nom, os, matière, géométrie] : les cotes sont celles des modèles beast_golem et beast_vampire au repos, avant vers +z.
 const KIT = {
-  golem: [['Eyes', 'Neck', () => glow('ice', 0x9fe8ff), () => eyes(0.085, 1.515, 0.955, 0.042)], ['Crystals', 'Spine', stone, () => crystals([[0.34, 1.78, 0.3, 0.42, -0.2, -0.5], [-0.36, 1.76, 0.22, 0.36, -0.2, 0.5], [0.05, 1.84, -0.05, 0.5, -0.5, 0], [-0.1, 1.55, -0.5, 0.34, -0.8, 0.1]], 4)]],
-  vampire: [['Eyes', 'Neck', () => glow('blood', 0xff3a24), () => eyes(0.036, 0.812, 0.722, 0.019)], ['Cape', 'Spine', lit, cape]]
+  golem: [['Eyes', 'Neck', () => glow('ice', 0x9fe8ff), () => eyes(0.085, 1.67, 1.02, 0.036)], ['Crystals', 'Spine', stone, () => crystals([[0.2, 1.84, 0.02, 0.4, -0.35, -0.4], [-0.22, 1.8, -0.06, 0.36, -0.4, 0.45], [0.02, 1.76, -0.2, 0.5, -0.6, 0], [-0.08, 1.44, -0.46, 0.34, -0.85, 0.1]], 4)]],
+  vampire: [['Eyes', 'Neck', () => glow('blood', 0xff3a24), () => eyes(0.031, 1.452, 0.504, 0.0125)], ['Cape', 'Spine', lit, cape]]
 };
 export function dressKind(g, kind) {
   const K = KIT[kind]; if (!K) return 0; g.updateMatrixWorld(true); let n = 0;
