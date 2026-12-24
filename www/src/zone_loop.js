@@ -63,7 +63,7 @@ stepZoneLoop.install = (s, G, Z) => {
   if (!(s.taps || (s.taps = [])).includes(lossTap)) s.taps.push(lossTap);
   if (!chooseGoal.more.includes(walkGoal)) chooseGoal.more.push(walkGoal);
   registerNeedSource(bountyNeeds); stepOutlawsDay.keep = keepShare; stepWildFate.gone = leaveCamp; inRaid.more = onRaid;
-  loopOf(s); peopleFoyers(s, G, Z); stepHaul.install(s); stocks(s, G, Z);
+  loopOf(s); peopleFoyers(s, G, Z); stepHaul.install(s); if (!Z.n.some((r) => r[0])) stocks(s, G, Z); // une partie reprise garde ceux de son heure
 };
 
 stepZoneLoop.check = (s, G, Z) => {
