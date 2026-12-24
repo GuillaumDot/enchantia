@@ -14,7 +14,7 @@ import { revealFog, updateFieldGuide } from './explore.js';
 import { HOW, heroNews } from './tidings.js';
 import { factLine, ago } from './tid_say.js';
 import { kenOf } from './zone_ken.js';
-import { landName, lairName, ringLine, SUB_FR, SUB_DO, SUB_ICON, LAIR_ICON, FOYER_FR, STATE_SAY, RES_FR } from './zone_say.js';
+import { landName, lairName, ringLine, SUB_FR, SUB_DO, SUB_ICON, LAIR_ICON, FOYER_FR, STATE_SAY, RES_FR } from './zone_words.js';
 
 const GOODS = ['pain', 'grain', 'viande', 'bois', 'fer'], SRC = { seen: 'vu', walker: 'dit par un voyageur', carter: 'dit par un roulier', rider: 'apporté par un cavalier', letter: 'lu', gazette: 'lu dans la Gazette', book: 'lu dans la chronique', hero: 'vu' };
 const seedOf = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0, src = (h) => SRC[HOW[h]] || 'entendu', low = (t) => t[0].toLowerCase() + t.slice(1);
@@ -48,7 +48,7 @@ export function zoneSheet(s, z, pv = 0) {
   for (const f of out.foyers) if (f.st !== FOYER.GONE) out.dangers.push(`${f.name} : ${f.line}.`);
   for (const k in K.b) { const [x, y] = kenOf.cell(+k); if (zoneIn(s, x, y) === z + (pv ? 5 : 0)) out.dangers.push(`${K.b[k][0] > 0 ? 'Un pont abîmé' : 'Un pont rompu'} (${src(K.b[k][2])} ${ago(s, K.b[k][1])}).`); }
   if (w) { if (w[0] >= 30) out.dangers.push(w[0] >= 60 ? 'L\'eau du Fleuve est souillée : on n\'en boit pas.' : 'L\'eau du Fleuve est trouble.'); if (w[1] >= 30) out.dangers.push('L\'air porte de la cendre et de la fumée.'); }
-  for (const { t, d } of heroNews(s)) { if (out.news.length >= 3) break; if (t.k === 'zone' || !(t.x || t.y) || zoneIn(s, t.x, t.y) !== z + (pv ? 5 : 0)) continue; const l = factLine(s, t, -1); if (l) out.news.push(`${l} (${ago(s, d)})`); }
+  for (const { t, d } of heroNews(s)) { if (out.news.length >= 3) break; if (t.k === 'zfact' || (t.k === 'zone' && !t.a[0]) || !(t.x || t.y) || zoneIn(s, t.x, t.y) !== z + (pv ? 5 : 0)) continue; const l = factLine(s, t, -1); if (l) out.news.push(`${l} (${ago(s, d)})`); }
   return out;
 }
 

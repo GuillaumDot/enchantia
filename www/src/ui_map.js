@@ -9,7 +9,7 @@ import { uiImage, PIN_ICONS } from './ui_status.js';
 import { mapScan } from './map_scan.js';
 import { mapTiles } from './map_tiles.js';
 import { zoneLines } from './map_zones.js';
-import { landName, SUB_FR } from './zone_say.js';
+import { landName, SUB_FR } from './zone_words.js';
 
 const ZMAX = 10, HIT = 26, FAR = 1.4; // zoom le plus proche ; rayon du doigt ; en deçà de FAR, seuls les bourgs gardent leur nom
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };

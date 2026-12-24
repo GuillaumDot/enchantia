@@ -5,7 +5,7 @@
 import { lifeToast } from './life_fx.js';
 import { revealFog } from './explore.js';
 import { zoneGraph } from './zone_graph.js';
-import { enterLine, changeLine } from './zone_say.js';
+import { enterLine, changeLine } from './zone_words.js';
 
 const WAIT = 900, TRIES = 8; // ms entre deux essais, essais avant d'y renoncer
 

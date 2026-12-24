@@ -10,7 +10,7 @@ import { FEATS } from './feats.js';
 import { seenLine, seenSig, describe } from './wanted.js';
 import { tidOf, newsAt, placeNear, heroHears, tidById } from './tidings.js';
 import { BEAST_FR } from './memo_say.js';
-import { zoneFact } from './zone_say.js';
+import { zoneFact } from './zone_words.js';
 
 const N = {}, KEYS = Object.keys(DEEDS);
 export const CRISIS_FR = Object.freeze({ drought: 'la sécheresse', flood: 'une crue', plague: 'la peste', bandits: 'des brigands', wolves: 'des loups', fire: 'un incendie', famine: 'la faim', feud: 'une querelle de familles',
@@ -60,7 +60,7 @@ export function factLine(s, t, place = -1) {
     case 'feat': { const [d, g] = t.a, h = heroAs(s, place, t), what = d < 0 ? 'a pris un camp de brigands' : (FEAT_FR[d] || [])[g] || 'a accompli un exploit'; return `${h[0].toUpperCase() + h.slice(1)} ${what}${t.at >= 0 ? ' ' + where : ''}.`; }
     case 'ghost': return `On a vu un mort errer ${t.at >= 0 ? where : 'dans la campagne'}, la nuit.`;
     case 'seen': return seenLine(t);
-    case 'zone': return zoneFact(s, t); // l'état d'un pays, un foyer, un pont (zone_say.js)
+    case 'zfact': return zoneFact(s, t); // l'état d'un pays, un foyer, un pont (zone_words.js)
     case 'named': { const d = tidById(s, t.a[0]), P = s.playerIdx >= 0 ? personOf(s, s.playerIdx) : null, k = d && d.k === 'deed' ? KEYS[d.a[0]] : '', f = P && P.sex === 1;
       return P ? `${k ? `${f ? 'Celle' : 'Celui'} qui ${DID[k] || 'a fait ça'} ${d.at >= 0 ? (d.at === place ? 'ici même' : inPl(d.at)) : 'sur les chemins'}` : 'Le recherché'}, c'est ${P.first}. ${who(s, t.a[1])} l'a reconnu${f ? 'e' : ''} en face.` : ''; }
     default: return factLine.more ? factLine.more(s, t, place) || '' : ''; // héros et prodiges (renown.js, prodigy.js)

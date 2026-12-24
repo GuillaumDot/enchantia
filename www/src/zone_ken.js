@@ -1,5 +1,5 @@
 // www/src/zone_ken.js — Ce que le héros SAIT des pays, et rien de plus (pur, 0 DOM/Three/aléa). Trois façons d'apprendre : voir (il y est passé),
-// entendre (une nouvelle sorte 'zone' qu'on lui a racontée : tidings.js), lire (un panneau, boards.js). La carte et la fiche ne lisent que ceci,
+// entendre (une nouvelle sorte 'zfact' qu'on lui a racontée, ou 'zone' [0, z, état], celle des habitants : tidings.js), lire (un panneau, boards.js). La carte et la fiche ne lisent que ceci,
 // jamais l'état vrai du monde : un foyer rasé hier au bout de l'île reste « actif » sur sa carte tant que personne ne le lui a dit.
 //   s.w.zs = { u,          un bit par sous-zone où il a mis le pied (rang : zoneGraph.node)
 //     z: [5 × 0 | [état, jour où il l'a su, moyen (rang de HOW), jour où ça a commencé, d'après ce qu'il sait]]
@@ -13,7 +13,7 @@
 // pays avant de parler, et pas deux fois le même en moins de KEN.AGAIN minutes sauf si son état a changé : longer une frontière ne redit rien (celle des
 // pays a déjà son hystérésis, zoneGraph.stamp ; entre deux sous-zones, ces deux règles suffisent).
 // Changements dont il est témoin : événement { t: 'zone', k: 'turn', w (ZW), z, st, kind, x, y }. Les autres naissent en nouvelles là où des gens
-// l'ont vu (KEN.TELL : ce que ce module raconte ; mettre 0 si un autre module raconte déjà la même chose).
+// l'ont vu (KEN.TELL : ce que ce module raconte ; 0 : se taire ; un état déjà raconté sous la sorte 'zone' ne l'est pas deux fois).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { worldOf } from './climate.js';
@@ -27,7 +27,7 @@ import { HOW, heroNews, birth, placeNear, tidOf } from './tidings.js';
 import { bornAt } from './tid_born.js';
 import { marketReport } from './economy.js';
 import { heroReads } from './boards.js';
-import { ZW } from './zone_say.js';
+import { ZW } from './zone_words.js';
 
 export const KEN = { DAY: 24, NIGHT: 12, BEAST: 14, STAY: 2, AGAIN: 240, BOARDS: 4, TELL: { state: 1, foyer: 1, bridge: 1 } }; // vue (cases) d'un foyer ou d'un pont de jour, de nuit ; d'une bête ; minutes
 const FL = MATH_CAPS.FLAGS, N = {}, RV = {}, MEN = 1 << 12, H = Object.fromEntries(HOW.map((k, i) => [k, i]));
@@ -97,9 +97,10 @@ function water(s, K, z, x, y) { // l'eau se juge au bord du Fleuve, la cendre pa
 }
 
 // --- Ses oreilles : ce qu'on lui a raconté, s'il n'en sait pas de plus frais
+const said = (t) => t.k === 'zone' && t.a[0] === 0; // LINK zone_say.zoneBorn : l'état d'un pays que les habitants racontent
 function hear(s, K) {
   for (const { t, how } of heroNews(s)) {
-    if (t.k !== 'zone') continue; const [z, w, v, k, kind] = t.a, by = H[how] ?? 1, newer = (o) => !o || t.d > o[w === ZW.FOYER ? 2 : 1];
+    if (t.k !== 'zfact' && !said(t)) continue; const [z, w, v, k, kind] = said(t) ? [t.a[1], ZW.STATE, t.a[2]] : t.a, by = H[how] ?? 1, newer = (o) => !o || t.d > o[w === ZW.FOYER ? 2 : 1];
     if (w === ZW.STATE && newer(K.z[z - 1])) K.z[z - 1] = [v, t.d, by, t.d];
     else if (w === ZW.FOYER && newer(K.f[k])) K.f[k] = [z, v, t.d, by, kind | 0];
     else if (w === ZW.BRIDGE && newer(K.b[k])) { if (v < 100) K.b[k] = [v, t.d, by]; else delete K.b[k]; }
@@ -116,9 +117,9 @@ function tell(s, o, hz, pv, hx, hy) {
   const Z = s.w.zn, S = { z: Z.z.map((r) => r[0]), f: new Map(foyersOf(s).map((f) => [key(f.x, f.y), f])), b: new Map(Object.keys(Z.a.br).map((k) => [+k, Z.a.br[k][0] > 0 ? 100 : 0])) }, A = o.snap; o.snap = S; if (!A) return;
   const near = (x, y) => Math.hypot(x - hx, y - hy) <= KEN.DAY, turn = (w, z, st, q) => znOf.tell(s, 'turn', z, { w, st, ...q });
   S.z.forEach((st, i) => { const z = i + 1; if (st === A.z[i]) return; const p = poleOf(z, SUB.TROC); // les gens du marché le vivent
-    if (KEN.TELL.state) birth(s, 'zone', { at: placeNear(p.x, p.y), x: p.x, y: p.y, lv: 1, a: [z, ZW.STATE, st], u: `z:${z}:${s.day}:${st}` }); if (z === hz && !pv) turn(ZW.STATE, z, st); });
+    if (KEN.TELL.state && !tidOf(s).L.some((t) => said(t) && t.a[1] === z && t.a[2] === st && s.day - t.d < 2)) birth(s, 'zfact', { at: placeNear(p.x, p.y), x: p.x, y: p.y, lv: 1, a: [z, ZW.STATE, st], u: `z:${z}:${s.day}:${st}` }); if (z === hz && !pv) turn(ZW.STATE, z, st); });
   for (const [k, f] of S.f) { const a = A.f.get(k), was = a ? a.st : FOYER.GONE; if (was === f.st || (f.st === FOYER.WEAK && was === FOYER.REBUILD)) continue; const q = { kind: f.kind, x: f.x, y: f.y };
-    if (KEN.TELL.foyer) bornAt(s, 'zone', f.x, f.y, { lv: f.st === FOYER.GONE || f.st === FOYER.LIVE ? 1 : 0, a: [f.z, ZW.FOYER, f.st, k, f.kind], u: `f:${k}:${s.day}:${f.st}` }); if (near(f.x, f.y)) turn(ZW.FOYER, f.z, f.st, q); }
+    if (KEN.TELL.foyer) bornAt(s, 'zfact', f.x, f.y, { lv: f.st === FOYER.GONE || f.st === FOYER.LIVE ? 1 : 0, a: [f.z, ZW.FOYER, f.st, k, f.kind], u: `f:${k}:${s.day}:${f.st}` }); if (near(f.x, f.y)) turn(ZW.FOYER, f.z, f.st, q); }
   for (const k of new Set([...S.b.keys(), ...A.b.keys()])) { const v = S.b.get(k) ?? 100; if (v === (A.b.get(k) ?? 100)) continue; const [x, y] = cell(k), z = subZoneAt.both((s.grid ? s.grid.seed : s.seed) >>> 0, x, y, 0) & 255;
-    if (KEN.TELL.bridge) bornAt(s, 'zone', x, y, { lv: 1, a: [z, ZW.BRIDGE, v, k], u: `b:${k}:${s.day}:${v}` }); if (near(x, y)) turn(ZW.BRIDGE, z, v, { x, y }); }
+    if (KEN.TELL.bridge) bornAt(s, 'zfact', x, y, { lv: 1, a: [z, ZW.BRIDGE, v, k], u: `b:${k}:${s.day}:${v}` }); if (near(x, y)) turn(ZW.BRIDGE, z, v, { x, y }); }
 }

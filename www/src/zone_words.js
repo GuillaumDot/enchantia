@@ -1,8 +1,8 @@
-// www/src/zone_say.js — Les mots des zones pour le joueur (pur, 0 DOM) : jamais « Z3 » ni « Mobs », mais « Marais Brumeux », « Terres hostiles ».
+// www/src/zone_words.js — Les mots des zones pour le joueur (pur, 0 DOM) : jamais « Z3 » ni « Mobs », mais « Marais Brumeux », « Terres hostiles ».
 // Lu par l'annonce d'entrée (zone_fx.js), la carte (map_zones.js), la fiche (zone_sheet.js) et ceux qui racontent (tid_say.factLine).
 //   landName(s, z, pv)      nom du pays : la variante de la zone tirée de la graine (« Gorges Venteuses »), l'anneau sur l'île d'en face
 //   enterLine(s, e, pole)   annonce d'un passage { z, sub, pv, big } : [grand, petit] ; big : on change de zone, sinon de sous-zone seulement
-//   zoneFact(s, t)          la nouvelle t (sorte 'zone', a = [zone, quoi (ZW), valeur, clé de la case, genre]) telle qu'un habitant la dit, '' si rien à dire
+//   zoneFact(s, t)          la nouvelle t (sorte 'zfact', a = [zone, quoi (ZW), valeur, clé de la case, genre]) telle qu'un habitant la dit, '' si rien à dire
 //   changeLine(s, e)        un changement dont le héros est témoin (événement { t: 'zone', k: 'turn' } de zone_ken.js), '' sinon
 //   lairName(z, x, y, kind) le nom d'un foyer : celui de son lieu sur le tracé
 import { SUB, ZONES, ZSTATE_NAME, variantOf, profileAt } from './zone_canon.js';
