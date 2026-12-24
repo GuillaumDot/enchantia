@@ -133,6 +133,10 @@ export default {
       if (Math.abs(d - 0.108) < 0.0045 && t > 0.45) return mul(hex(0x3a2c28), 0.8); // bouche
       const r = Math.hypot(t - EYE[0], d - EYE[1]); if (r < 0.03 && x > 0.06) col = mix(col, hex(0x3a2a22), sstep(0.03, 0.02, r) * 0.8); // tour de l'œil
     }
+    if (c.part === 'body' && c.ny > 0.35) { // garrot et croupe eclaircis
+      const wth = Math.exp(-((c.z - 0.45) ** 2) / 0.05) + Math.exp(-((c.z + 0.55) ** 2) / 0.06);
+      col = mix(col, hex(0xd8a070), Math.min(1, wth) * sstep(0.35, 0.75, c.ny) * 0.7);
+    }
     return mul(col, k);
   }
 };

@@ -10,7 +10,7 @@ import { spring, kick } from './hit_read.js';
 
 // clip -> [vibration (pierre 1,5, bois 0,8, terre 0), recul, rebond du marteau]
 export const WORKS = Object.freeze({ chop: [0.8, 1, 0], mine: [1.5, 1.2, 0], pick_low: [1.5, 1, 0], hoe: [0, 0.8, 0], dig: [0, 1, 0], harvest: [0.3, 0.4, 0], sharpen: [0.5, 0.2, 0],
-  build: [0.8, 0.6, 0], saw: [0.6, 0.3, 0], gut_fish: [0.2, 0.3, 0], skin_hide: [0.3, 0.3, 0], stack_logs: [0.3, 0.8, 0], forge_strike: [1.2, 0.8, 1] });
+  build: [0.8, 0.6, 0], saw: [0.6, 0.3, 0], gut_fish: [0.2, 0.3, 0], skin_hide: [0.3, 0.3, 0], stack_logs: [0.3, 0.8, 0], forge_strike: [1.2, 0.8, 1], forge_hammer: [1, 0.7, 0.7] });
 export const WORKFX = Object.freeze({ rec: [9, 0.6, 0.06], vib: [62.8, 0.35, 0.03], reb: [14, 0.5, 0.14], novice: 1.4, tire: 0.25 });
 const HIT = /^(impact|cut|scrape|knock|thud)$/, NAMES = ['Hips', 'Chest', 'Neck', 'UpperArm_R', 'LowerArm_R', 'LowerArm_L'];
 const KR = kick(WORKFX.rec[0], WORKFX.rec[1]), KV = kick(WORKFX.vib[0], WORKFX.vib[1]), KB = kick(WORKFX.reb[0], WORKFX.reb[1]);

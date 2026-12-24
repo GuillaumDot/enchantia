@@ -41,6 +41,6 @@ export function infant(lod = 0) {
 export const BOX = [[-0.0575, 0.442, 0], [0.0575, 0.5685, 0.08]];
 export function buildInfant(src, out, tex) {
   const o = infant(), bytes = graft(src, out, { human_infant_mesh: o }, { nodes: { human_infant_mesh: LIE } });
-  const e = encodeTexture(paintFace(FACES.infant, { w: BOX[1][0] - BOX[0][0], h: BOX[1][1] - BOX[0][1], top: BOX[1][1] }, (x, y) => [x, y], 256), 88, true); fs.writeFileSync(tex, e.bytes);
+  const e = encodeTexture(paintFace(FACES.infant, { w: BOX[1][0] - BOX[0][0], h: BOX[1][1] - BOX[0][1], top: BOX[1][1] }, (x, y) => [x, y], 256), 90, true); fs.writeFileSync(tex, e.bytes);
   return { bytes, tris: o.idx.length / 3, verts: o.reg.length, box: o.box };
 }

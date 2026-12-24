@@ -83,7 +83,7 @@ export function postPose(R, L, u, dt) {
     const s = stOf(P, 'Hips'); if (!s.yOn) { s.y = h.position.y; s.yOn = true; }
     const to = air ? 0 : Math.max(0, Math.min(0.12, footY(P, h) - P.ankle)), lim = air || P.air > 0 ? dt * 0.5 : 1, want = P.drop + Math.max(-lim, Math.min(lim, to - P.drop)); P.air = air ? 0.35 : Math.max(0, (P.air || 0) - dt); // il retombe : le bassin retrouve son appui en un tiers de seconde, pas d'un coup
     P.drop = want; h.position.y -= want - hop;
-  } else P.drop = 0;
+  } else { P.drop = 0; P.air = 0.35; } // un geste s'efface : le bassin retrouve son appui sans marche, comme après un saut
   seal(P);
 }
 

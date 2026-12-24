@@ -33,6 +33,11 @@ function ribbon(m, cell, pts, w, o = {}) {
   return m;
 }
 // Brin courbe : part de `at`, long de len, penché vers `yaw` de l0 (au pied) à l1 (à la pointe), en n tronçons. n = 1, l0 = l1 : carte droite.
+// Lot 4.2 : les cases 10 (herbe) et 11 (paille) de l'atlas sont devenues gris neutre ; leur ancienne couleur revient dans `col`.
+// nouveau col = ancien col x moyenne ancienne / moyenne nouvelle, en linéaire, canal par canal (moyennes mesurées sur l'atlas).
+const OLD42 = { 10: [0.0674, 0.0866, 0.0158], 11: [0.1026, 0.0773, 0.0197] }, NEW42 = { 10: [0.5043, 0.5043, 0.5043], 11: [0.5025, 0.5025, 0.5025] };
+const s2l = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), l2s = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+const col42 = (cell, col = 0xffffff) => { let h = 0; for (let i = 0; i < 3; i++) { const v = Math.round(255 * Math.min(1, l2s(s2l(((col >> (16 - 8 * i)) & 255) / 255) * OLD42[cell][i] / NEW42[cell][i]))); h = h * 256 + v; } return h; };
 function blade(m, cell, at, w, len, yaw, l0, l1, n, o = {}) {
   const pts = [at]; let [x, y, z] = at;
   for (let i = 0; i < n; i++) { const th = l0 + ((l1 - l0) * (i + 0.5)) / n, d = len / n; x += Math.sin(yaw) * Math.sin(th) * d; y += Math.cos(th) * d; z += Math.cos(yaw) * Math.sin(th) * d; pts.push([x, y, z]); }
@@ -110,12 +115,12 @@ function plot(m) {
 }
 
 // Champignon : pied clair, chapeau bombé (bord, épaule, sommet), dessous pâle. Plein mais minuscule : on l'enjambe.
-function shroom(m, x, z, r, h, n, cap, lean) {
+function shroom(m, x, z, r, h, n, cap, lean, o = {}) {
   const hc = r * 0.62, yr = h - hc, tx = x + lean[0], tz = z + lean[1], a0 = m.r(0, 1), sr = r * 0.36 + 0.008;
-  solid(m, loft([vring(5, 0.02, sr * 1.3, x, z, a0), vring(5, yr + hc * 0.25, sr, tx, tz, a0)]), 'mushroom_flesh', 0xc9bb9c, { ao: 0.3, jit: 0.06 });
+  const ns = o.ns || 5; solid(m, loft([vring(ns, 0.02, sr * 1.3, x, z, a0), vring(ns, yr + hc * 0.25, sr, tx, tz, a0)]), 'mushroom_flesh', 0xc9bb9c, { ao: 0.3, jit: 0.06 });
   const rim = vring(n, yr, (j) => r * (0.94 + 0.1 * m.rnd()), tx, tz, a0), sh = vring(n, yr + hc * 0.62, r * 0.68, tx, tz, a0);
   solid(m, [...loft([rim, sh]), ...fan(sh, [tx, h, tz])], 'mushroom_flesh', cap, { ao: 0, jit: 0.1, shade: (px, py) => 0.82 + 0.3 * sstep((h - py) / hc) });
-  solid(m, fan(rim, [tx, yr + hc * 0.22, tz], true), 'mushroom_flesh', 0xa89878, { ao: 0, jit: 0.05 });
+  if (!o.flat) solid(m, fan(rim, [tx, yr + hc * 0.22, tz], true), 'mushroom_flesh', 0xa89878, { ao: 0, jit: 0.05 }); // dessous : omis si le plafond de triangles l'impose
 }
 
 // Bûche le long de X : dix pans, un pan à plat dessus ; bouts de bois frais. half : fendue en deux, le plat clair vers le ciel.
@@ -149,7 +154,7 @@ export const MODELS = {
   fern_01: { spec: { fit: [0, 0], h: [0.38, 0.5], tris: 54, nodes: ['leaves'] }, build(m) {
     for (let k = 0; k < 9; k++) {
       const young = k >= 7, a = young ? m.r(0, TAU) : (k / 7) * TAU + m.r(-0.18, 0.18), s = young ? m.r(0.85, 1) : m.r(0.8, 1.06), P = young ? [[0.02, 0], [0.09, 0.24], [0.22, 0.4], [0.4, 0.4]] : [[0.03, 0], [0.2, 0.31], [0.5, m.r(0.4, 0.45)], [0.82, m.r(0.2, 0.3)]];
-      ribbon(m, 9, P.map(([r, y]) => [Math.sin(a) * r * s, y * s, Math.cos(a) * r * s]), [0.08, 0.27, 0.25, 0.1].map((w) => w * s), { uv: [0.2, 0.8, 0, 1], side: [Math.cos(a), 0, -Math.sin(a)], lo: 0.42, out: 0.5, k: m.r(0.86, 1) });
+      ribbon(m, 9, P.map(([r, y]) => [Math.sin(a) * r * s, y * s, Math.cos(a) * r * s]), [0.08, 0.27, 0.25, 0.1].map((w) => w * s), { uv: [0.06, 0.94, 0, 1], side: [Math.cos(a), 0, -Math.sin(a)], lo: 0.42, out: 0.5, k: m.r(0.86, 1) });
     }
   } },
   // Touffe d'herbe verte : trois cartes croisées au cœur, trois couchées vers le dehors. Souple.
@@ -158,16 +163,16 @@ export const MODELS = {
   grass_clump_02: { spec: { fit: [0, 0], h: [0.6, 0.74], tris: 12, nodes: ['leaves'] }, build(m) { clump(m, 11, [0.62, 0.7], [0.34, 0.46], [0.05, 0.14], [0.5, 0.6], [0.32, 0.44], [0.4, 0.56], [0.08, 0.86, 0, 1]); } },
   // Roseaux : gerbe étroite et droite de paille, cinq tiges qui dépassent, coiffées d'un plumet brun qui penche. Souple.
   reeds_01: { spec: { fit: [0, 0], h: [1.25, 1.55], tris: 320, nodes: ['leaves'] }, build(m) {
-    for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU + m.r(-0.3, 0.3); blade(m, k % 3 === 1 ? 10 : 11, [Math.sin(a) * 0.04, 0, Math.cos(a) * 0.04], [0.24, 0.3, 0.26], m.r(0.9, 1.15), a, 0.03, m.r(0.25, 0.45), 2, { uv: [0.08, 0.9, 0.05, 1], lo: 0.6, up: 0.5, flat: 1, out: 0.3, k: m.r(0.85, 1) }); }
+    for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU + m.r(-0.3, 0.3); blade(m, k % 3 === 1 ? 10 : 11, [Math.sin(a) * 0.04, 0, Math.cos(a) * 0.04], [0.24, 0.3, 0.26], m.r(0.9, 1.15), a, 0.03, m.r(0.25, 0.45), 2, { uv: [0.08, 0.9, 0.05, 1], lo: 0.6, up: 0.5, flat: 1, out: 0.3, col: col42(k % 3 === 1 ? 10 : 11), k: m.r(0.85, 1) }); }
     for (let k = 0; k < 5; k++) {
       const a = k * 1.2566 + 0.4 + m.r(-0.3, 0.3), q = m.r(0.05, 0.14), b = [Math.sin(a) * q, 0, Math.cos(a) * q], L = k === 0 ? 1.34 : m.r(1.1, 1.32), th = m.r(0.03, 0.12), top = [b[0] + Math.sin(a) * Math.sin(th) * L, Math.cos(th) * L, b[2] + Math.cos(a) * Math.sin(th) * L];
-      for (const s of [0.3, 1.87]) ribbon(m, 11, [b, top], [0.07, 0.05], { uv: [0.3, 0.55, 0.25, 1], side: [Math.cos(a + s), 0, -Math.sin(a + s)], lo: 0.7, up: 0.3, flat: 1, out: 0, k: 0.95 });
-      blade(m, 11, [top[0], top[1] - 0.06, top[2]], [0.1, 0.2, 0.17, 0.05], m.r(0.28, 0.36), a + m.r(-0.6, 0.6), 0.25, 1.5, 3, { uv: [0.08, 0.86, 0, 0.85], lo: 1, up: 0.6, flat: 1, out: 0, col: 0xe2c2ac, k: m.r(0.85, 1) });
+      for (const s of [0.3, 1.87]) ribbon(m, 11, [b, top], [0.07, 0.05], { uv: [0.3, 0.55, 0.25, 1], side: [Math.cos(a + s), 0, -Math.sin(a + s)], lo: 0.7, up: 0.3, flat: 1, out: 0, col: col42(11), k: 0.95 });
+      blade(m, 11, [top[0], top[1] - 0.06, top[2]], [0.1, 0.2, 0.17, 0.05], m.r(0.28, 0.36), a + m.r(-0.6, 0.6), 0.25, 1.5, 3, { uv: [0.08, 0.86, 0, 0.85], lo: 1, up: 0.6, flat: 1, out: 0, col: col42(11, 0xe2c2ac), k: m.r(0.85, 1) });
     }
   } },
   // Massettes de berge : éventail de longues feuilles vertes qui retombent, cinq quenouilles brunes au bout de leur hampe. Souple.
   prop_reeds_bank: { spec: { fit: [0, 0], h: [1.3, 1.55], tris: 710, nodes: ['leaves'] }, build(m) {
-    for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + m.r(-0.25, 0.25), L = m.r(0.75, 1.0); blade(m, 10, [Math.sin(a) * 0.04, 0, Math.cos(a) * 0.04], [0.22, 0.28, 0.26, 0.18], L, a, 0.1, m.r(0.8, 1.15), 3, { uv: [0.08, 0.92, 0, 1], lo: 0.58, up: 0.7, flat: 0.8, out: 0.4, col: 0xe8f4dc, k: m.r(0.85, 1) }); }
+    for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + m.r(-0.25, 0.25), L = m.r(0.75, 1.0); blade(m, 10, [Math.sin(a) * 0.04, 0, Math.cos(a) * 0.04], [0.22, 0.28, 0.26, 0.18], L, a, 0.1, m.r(0.8, 1.15), 3, { uv: [0.08, 0.92, 0, 1], lo: 0.58, up: 0.7, flat: 0.8, out: 0.4, col: col42(10, 0xe8f4dc), k: m.r(0.85, 1) }); }
     for (let k = 0; k < 5; k++) {
       const a = k * 1.2566 + m.r(-0.3, 0.3), q = m.r(0.05, 0.14), b = [Math.sin(a) * q, 0, Math.cos(a) * q], L = k === 0 ? 1.45 : m.r(1.0, 1.4), th = m.r(0.02, 0.14), at = (t) => [b[0] + Math.sin(a) * Math.sin(th) * L * t, Math.cos(th) * L * t, b[2] + Math.cos(a) * Math.sin(th) * L * t];
       for (const s of [0.4, 1.97]) {
@@ -176,12 +181,12 @@ export const MODELS = {
         ribbon(m, 7, [at(0.74), at(0.78), at(0.9), at(0.93)], [0.03, 0.075, 0.07, 0.025], { uv: [0.2, 0.6, 0, 1], side, lo: 1, up: 0.3, flat: 1, out: 0, col: 0xfff0e0 });
       }
     }
-    for (let k = 0; k < 5; k++) blade(m, 11, [m.r(-0.1, 0.1), 0, m.r(-0.1, 0.1)], 0.3, m.r(0.4, 0.55), k * 1.2566 + 0.6, 0.5, 0.5, 1, { uv: [0.08, 0.86, 0.1, 1], lo: 0.6, up: 0.6, flat: 0.8, k: 0.85 });
+    for (let k = 0; k < 5; k++) blade(m, 11, [m.r(-0.1, 0.1), 0, m.r(-0.1, 0.1)], 0.3, m.r(0.4, 0.55), k * 1.2566 + 0.6, 0.5, 0.5, 1, { uv: [0.08, 0.86, 0.1, 1], lo: 0.6, up: 0.6, flat: 0.8, col: col42(11), k: 0.85 });
   } },
   // Touradon des sols mouillés : fontaine de laîches qui jaillit et retombe sur un coussin de feuilles larges. Souple.
   prop_wetland_tuft: { spec: { fit: [0, 0], h: [0.55, 0.75], tris: 314, nodes: ['leaves'] }, build(m) {
-    for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + m.r(-0.3, 0.3); blade(m, 10, [m.r(-0.03, 0.03), 0, m.r(-0.03, 0.03)], [0.2, 0.24, 0.2, 0.12], m.r(0.62, 0.74), a, 0.04, 0.75, 3, { uv: [0.08, 0.92, 0, 1], lo: 0.6, up: 0.5, flat: 1, out: 0.3, col: 0xe2f6e2, k: m.r(0.85, 1) }); }
-    for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + 0.3 + m.r(-0.25, 0.25); blade(m, 10, [Math.sin(a) * 0.04, 0, Math.cos(a) * 0.04], [0.2, 0.24, 0.2, 0.1], m.r(0.44, 0.56), a, 0.4, m.r(2.0, 2.4), 3, { uv: [0.08, 0.92, 0, 1], lo: 0.6, out: 0.6, flat: 0.3, col: 0xe2f6e2, k: m.r(0.8, 1) }); }
+    for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + m.r(-0.3, 0.3); blade(m, 10, [m.r(-0.03, 0.03), 0, m.r(-0.03, 0.03)], [0.2, 0.24, 0.2, 0.12], m.r(0.62, 0.74), a, 0.04, 0.75, 3, { uv: [0.08, 0.92, 0, 1], lo: 0.6, up: 0.5, flat: 1, out: 0.3, col: col42(10, 0xe2f6e2), k: m.r(0.85, 1) }); }
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + 0.3 + m.r(-0.25, 0.25); blade(m, 10, [Math.sin(a) * 0.04, 0, Math.cos(a) * 0.04], [0.2, 0.24, 0.2, 0.1], m.r(0.44, 0.56), a, 0.4, m.r(2.0, 2.4), 3, { uv: [0.08, 0.92, 0, 1], lo: 0.6, out: 0.6, flat: 0.3, col: col42(10, 0xe2f6e2), k: m.r(0.8, 1) }); }
     for (let k = 0; k < 5; k++) { const a = k * 1.2566 + m.r(-0.3, 0.3), r = m.r(0.19, 0.25); tuft(m, k & 1 ? 0 : 2, [Math.sin(a) * r, 0.07, Math.cos(a) * r], [Math.sin(a) * 0.45, 1, Math.cos(a) * 0.45], m.r(0.28, 0.34), m.r(0, TAU), { out: 0.3, k: m.r(0.75, 0.9), keep: false }); }
   } },
   // Nénuphars : six feuilles à encoche posées à plat sur l'eau, trois fleurs blanches ouvertes. Tout sous 0,1 m : on patauge au travers.
@@ -197,24 +202,24 @@ export const MODELS = {
       solid(m, fan(vring(5, y + 0.012, 0.02 * s, x, z), [x, y + 0.04 * s, z]), 'lily_petal', 0xc2a654, { ao: 0, jit: 0.06 });
     }
   } },
-  // Champignons : six cèpes de trois âges serrés sur un coussin de mousse. Pleins mais minuscules (moins de 0,3 m) : on les enjambe.
+  // Champignons : quatre cèpes de trois âges serrés sur un coussin de mousse. Pleins mais minuscules (moins de 0,3 m) : on les enjambe.
   mushroom_cluster_01: { spec: { fit: [0.7, 0.56], h: [0.24, 0.31], tris: 256 }, build(m) {
-    const R = vring(7, 0, (j) => 0.31 * (0.9 + 0.2 * m.rnd())).map(([x, y, z]) => [x, y, z * 0.8]), S = vring(7, 0.04, 0.22).map(([x, y, z]) => [x * (0.9 + 0.2 * m.rnd()), y, z * 0.8]);
+    const R = vring(5, 0, (j) => 0.31 * (0.9 + 0.2 * m.rnd())).map(([x, y, z]) => [x, y, z * 0.8]), S = vring(5, 0.04, 0.22).map(([x, y, z]) => [x * (0.9 + 0.2 * m.rnd()), y, z * 0.8]);
     solid(m, [...loft([R, S]), ...fan(S, [0, 0.06, 0])], 'mushroom_flesh', 0x3a4a2a, { ao: 0.15, jit: 0.14 });
-    for (const [x, z, r, h, n, cap, lean] of [[-0.04, 0.0, 0.135, 0.29, 7, 0x8a6740, [0.01, 0.02]], [0.16, -0.07, 0.1, 0.22, 7, 0x93703f, [0.03, -0.01]], [-0.19, -0.08, 0.085, 0.17, 6, 0x7d5a38, [-0.03, -0.01]], [0.07, 0.13, 0.07, 0.135, 6, 0x9a7846, [0.01, 0.03]], [-0.13, 0.13, 0.055, 0.1, 6, 0x84603c, [-0.02, 0.02]], [0.23, 0.07, 0.045, 0.085, 6, 0x9a7846, [0.02, 0.01]]]) shroom(m, x, z, r, h, n, cap, lean);
+    for (const [x, z, r, h, n, cap, lean] of [[-0.04, 0.0, 0.135, 0.29, 5, 0x8a6740, [0.01, 0.02]], [0.16, -0.07, 0.105, 0.22, 4, 0x93703f, [0.03, -0.01]], [-0.19, -0.08, 0.09, 0.17, 4, 0x7d5a38, [-0.03, -0.01]], [0.07, 0.13, 0.075, 0.14, 4, 0x9a7846, [0.01, 0.03]]]) shroom(m, x, z, r, h, n, cap, lean, { ns: 4, flat: true }); // lot 4.4 : 4 champignons, 100 triangles au plus
   } },
   // Céréale, jeune pousse : cinq rangs de brins verts sur les billons d'une planche de 2 x 2 m. Souple, la terre est sous 0,12 m.
-  crop_stage1: { spec: { fit: [0, 0], h: [0.3, 0.42], tris: 557, nodes: ['crop_leaves'] }, build(m) { rows(m, bed(m), 10, 0.34, { uv: [0.08, 0.92, 0.4, 1], col: 0xc0dca8 }); } },
+  crop_stage1: { spec: { fit: [0, 0], h: [0.3, 0.42], tris: 557, nodes: ['crop_leaves'] }, build(m) { rows(m, bed(m), 10, 0.34, { uv: [0.08, 0.92, 0.4, 1], col: col42(10, 0xc0dca8) }); } },
   // Céréale en herbe : les mêmes rangs à mi-hauteur, verts et serrés. Souple.
-  crop_stage2: { spec: { fit: [0, 0], h: [0.62, 0.8], tris: 692, nodes: ['crop_leaves'] }, build(m) { rows(m, bed(m), 10, 0.7, { uv: [0.08, 0.92, 0.04, 1], col: 0xa8c890, w: 0.46 }); } },
+  crop_stage2: { spec: { fit: [0, 0], h: [0.62, 0.8], tris: 692, nodes: ['crop_leaves'] }, build(m) { rows(m, bed(m), 10, 0.7, { uv: [0.08, 0.92, 0.04, 1], col: col42(10, 0xa8c890), w: 0.46 }); } },
   // Céréale mûre : paille dorée à hauteur de poitrine, épis qui penchent. Souple : on fauche au travers.
-  crop_stage3: { spec: { fit: [0, 0], h: [1.1, 1.32], tris: 887, nodes: ['crop_leaves'] }, build(m) { rows(m, bed(m), 11, 1.24, { uv: [0.06, 0.88, 0.1, 1], col: 0xfff6dc, w: 0.5, bend: 0.4, seg: 2 }); } },
+  crop_stage3: { spec: { fit: [0, 0], h: [1.1, 1.32], tris: 887, nodes: ['crop_leaves'] }, build(m) { rows(m, bed(m), 11, 1.24, { uv: [0.06, 0.88, 0.1, 1], col: col42(11, 0xfff6dc), w: 0.5, bend: 0.4, seg: 2 }); } },
   // Parcelle labourée : quatre sillons frais, mottes et cailloux. Tout sous 0,12 m : on marche dessus.
   prop_field_tilled: { spec: { fit: [0, 0], h: [0.08, 0.12], tris: 416 }, build(m) { plot(m); } },
   // Parcelle levée : la même terre, une pousse verte tous les trente centimètres sur chaque sillon. Souple.
   prop_field_sprouts: { spec: { fit: [0, 0], h: [0.2, 0.34], tris: 776, nodes: ['crop_leaves'] }, build(m) {
     const { rnd, Z } = plot(m), R = (a, b) => a + (b - a) * rnd();
-    for (const z of Z) for (let i = 0; i < 5; i++) { const x = -0.56 + i * 0.28 + R(-0.04, 0.04), a = R(0, 3.14); for (const s of [0, 1.57]) blade(m, 10, [x, 0.08, z + R(-0.02, 0.02)], 0.2, R(0.17, 0.24), a + s, R(-0.2, 0.2), R(-0.2, 0.2), 1, { node: 'crop_leaves', uv: [0.2, 0.8, 0.5, 1], lo: 0.7, up: 0.3, flat: 1, out: 0, col: 0xc8e6b0, k: R(0.9, 1) }); }
+    for (const z of Z) for (let i = 0; i < 5; i++) { const x = -0.56 + i * 0.28 + R(-0.04, 0.04), a = R(0, 3.14); for (const s of [0, 1.57]) blade(m, 10, [x, 0.08, z + R(-0.02, 0.02)], 0.2, R(0.17, 0.24), a + s, R(-0.2, 0.2), R(-0.2, 0.2), 1, { node: 'crop_leaves', uv: [0.2, 0.8, 0.5, 1], lo: 0.7, up: 0.3, flat: 1, out: 0, col: col42(10, 0xc8e6b0), k: R(0.9, 1) }); }
   } },
   // Vieille souche : pied évasé de cinq racines, dessus plat de 0,68 m à 0,52 m où l'on monte d'un pas et où l'on s'assoit ;
   // amadouviers sur le flanc, mousse au pied. Pleine, ronde, ramassée.

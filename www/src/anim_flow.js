@@ -86,7 +86,7 @@ export function flowPlay(F, u, name, dir, opt) {
   if (D.tier === 2) {
     if (S0 && settling(F) && D.pose === 'stand' && D.hit < 0 && !REACT.test(n)) { F.act.re = [name, dir, opt]; return F.act; } // il finit de s'asseoir, puis fait son geste
     if (!held && pose !== 'stand' && pose !== 'crouch' && poseOf.rise.test(n) && !F.dead) { const a = stand(F, false); if (a && a.then) { a.re = [name, dir, opt]; return a; } } // assis, à genoux : il se relève, puis frappe
-    const A = F.act; if (D.hit > 0 && A && !A.out && lockLeft(A.W, A.t, A.D.d, A.rate, A.D.out * 0.85) > 0) { A.re = [name, dir, opt]; return A; } // la fin d'un coup lourd ne se coupe pas : le suivant attend (fight_read.js)
+    const A = F.act; if (D.hit > 0 && A && !A.out && lockLeft(A.W, A.t, A.D.d, A.rate, A.D.out * 0.85) > 0) { A.re = [name, dir, opt, /^attack(_|$)/.test(name) ? n : null]; return A; } // le coup choisi (dégâts, son) est celui qui sera rejoué ; la fin d'un coup lourd ne se coupe pas : le suivant attend (fight_read.js)
     const e = enter(F, D, 2, 1, ((opt && opt.rate) || D.rate) * rk, D.in);
     if (D.hit > 0 && flowPlay.warp) e.W = flowPlay.warp(u, n, D); // anticipation | frappe | récupération (strike_fx.js)
     if (CLEAR.test(n) && cur) e.then = { stance: null };
@@ -160,7 +160,7 @@ export function flowStep(F, L, u, dt, mesh) {
     if (e.life > 0 && !e.out && (e.life -= de) <= 0) stand(F, false); // tenue à durée comptée : on se relève
     for (const p of PARTS) if (on(e, p)) (e.tier === 2 ? A : S)[p] += wOf(e, p, lc.m);
   }
-  if (F.pend) { const r = F.pend; F.pend = null; flowPlay(F, F.u || u, r[0], r[1], r[2]); } // debout : le geste attendu part (relevé puis frappe, détour par la pose debout)
+  if (F.pend) { const r = F.pend; F.pend = null; if (r[3] && !F.dead) (F.u || u).strike = r[3]; flowPlay(F, F.u || u, r[0], r[1], r[2]); } // debout : le geste attendu part (relevé puis frappe, détour par la pose debout)
   for (const e of F.ents) for (const p of PARTS) {
     const c = on(e, p) && part(F, e.D, p), w = c ? wOf(e, p, lc.m) : 0; if (!(w > 0)) continue;
     use(L, c, e.tier === 2 ? w / Math.max(1, A[p]) : (w / Math.max(1, S[p])) * (1 - Math.min(1, A[p])), e.t, fr);

@@ -7,12 +7,12 @@
 // Hampe : levée à deux mains au-dessus du front, pointe vers le côté menacé. Bouclier : levé au-dessus de la tête, ou porté du côté
 // menacé, l'arme armée derrière. Appuis de la garde neutre (pas de glissade d'une direction à l'autre) ; souffle à 0,5 Hz sur le buste.
 const LO = {
-  box: 'hp:0,-.4,0,0,-.1,0 thL:-.45,0,.05 shL:.55 ftL:-.05 thR:.3,0,.12 shR:.5 ftR:.1',
-  blade: 'hp:0,-.6,0,0,-.07,0 thL:-.4,0,.1 shL:.45 thR:.25,0,.15 shR:.4 ftR:.15',
-  dagger: 'hp:0,-.45,0,0,-.1,0 thL:-.45,0,.08 shL:.55 thR:.3,0,.12 shR:.5 ftR:.1',
-  heavy: 'hp:0,-.3,0,0,-.13,0 thL:-.4,0,.22 shL:.55 thR:.3,0,.25 shR:.5',
-  pole: 'hp:0,-.7,0,0,-.1,0 thL:-.5,0,.12 shL:.55 thR:.3,0,.18 shR:.5',
-  shield: 'hp:0,-.35,0,0,-.08,0 thL:-.4,0,.1 shL:.45 thR:.25,0,.15 shR:.4 ftR:.1',
+  box: 'hp:0,-.4,0,0,-.1,0 thL:-.62,-.02,.05 shL:.88 ftL:-.26,.01,-.05 thR:.23,.11,.16 shR:.56 ftR:-.48,-.02,-.18',
+  blade: 'hp:0,-.6,0,0,-.07,0 thL:-.52,-.02,.1 shL:.68 ftL:-.16,.02,-.1 thR:.23,.12,.18 shR:.39 ftR:-.41,0,-.2',
+  dagger: 'hp:0,-.45,0,0,-.1,0 thL:-.62,-.02,.08 shL:.87 ftL:-.25,.02,-.08 thR:.23,.11,.16 shR:.56 ftR:-.48,-.02,-.18',
+  heavy: 'hp:0,-.3,0,0,-.13,0 thL:-.63,-.07,.23 shL:.97 ftL:-.35,.04,-.22 thR:.24,.18,.31 shR:.57 ftR:-.5,-.03,-.35',
+  pole: 'hp:0,-.7,0,0,-.1,0 thL:-.64,-.04,.12 shL:.81 ftL:-.17,.02,-.12 thR:.27,.14,.22 shR:.48 ftR:-.44,-.03,-.25',
+  shield: 'hp:0,-.35,0,0,-.08,0 thL:-.55,-.03,.1 shL:.75 ftL:-.19,.02,-.1 thR:.18,.1,.18 shR:.49 ftR:-.46,-.01,-.2',
 };
 // [famille, direction, buste (sp rx,ry), poitrine (ch rx,ry), tête (hd rx,ry), bras]
 const POSES = [

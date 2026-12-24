@@ -5,11 +5,13 @@
 import { cyl, ball, lathe, tris as tri } from './kit.mjs';
 import { face, bx, bar, pole, tint, PI } from './house_kit.mjs';
 
-const WD = 0x5e452b, DK = 0x35271a, IRON = 0x36373c, ST = 0x77726a, LN = 0x938c7e, HALF = PI / 2, H = 2.7, geo = (g) => (Array.isArray(g) ? tri(g) : g);
+const WD = 0x725436, DK = 0x4b3927, IRON = 0x3f4045, ST = 0x77726a, LN = 0x938c7e, HALF = PI / 2, H = 2.7, geo = (g) => (Array.isArray(g) ? tri(g) : g);
 const Q = (m) => (g, mat, c, o = {}) => m.put(geo(g), mat, c, { ao: 0.16, jit: 0.07, ...o });
 const jar = (q, x, y, z, h, c) => q(lathe([[h * 0.28, 0], [h * 0.44, h * 0.35], [h * 0.4, h * 0.7], [h * 0.2, h * 0.86], [h * 0.28, h]], 6), 'clay', c, { at: [x, y, z], ao: 0 });
 const keg = (q, x, y, z, r, l) => { q(cyl(r, r, l, 9), 'wood', tint(WD, 0.95), { at: [x, y, z], rot: [HALF, 0, 0], jit: 0.12 }); for (const t of [-0.3, 0.3]) q(cyl(r * 1.05, r * 1.05, 0.03, 9, true), 'metal_parts', IRON, { at: [x, y, z + t * l], rot: [HALF, 0, 0] }); };
-const sack = (q, x, y, z, w, h, yaw, c) => { q(lathe([[w * 0.32, 0], [w * 0.5, h * 0.18], [w * 0.52, h * 0.5], [w * 0.4, h * 0.78], [w * 0.13, h * 0.9], [w * 0.22, h]], 8), 'burlap', c, { at: [x, y, z], rot: [0, yaw, 0], sc: [1, 1, 0.8], jit: 0.05 }); q(cyl(w * 0.15, w * 0.15, 0.03, 7, true), 'rope', 0x7a6238, { at: [x, y + h * 0.9, z], ao: 0 }); };
+const sackS = (q, x, z, w, h, yaw, c, S) => { q(lathe([[w * 0.36, 0], [w * 0.52, h * 0.1], [w * 0.56, h * 0.32], [w * 0.5, h * 0.55], [w * 0.34, h * 0.74], [w * 0.14, h * 0.84], [w * 0.2, h * 0.9], [w * 0.1, h * 0.95], [w * 0.17, h]], 7), 'sack_cloth', c, { at: [x, 0, z], rot: [0.06, yaw, -0.04], sc: [1, 1, 0.86], ...S }); q(cyl(w * 0.16, w * 0.16, 0.035, 5, true), 'rope', 0x7a6238, { at: [x, h * 0.845, z], ao: 0 }); };
+const keg5 = (q, x, y, z, r, l) => { q(cyl(r, r, l, 5), 'wood', tint(WD, 0.95), { at: [x, y, z], rot: [HALF, 0, 0], jit: 0.12 }); for (const t of [-0.3, 0.3]) q(cyl(r * 1.05, r * 1.05, 0.03, 5, true), 'metal_parts', IRON, { at: [x, y, z + t * l], rot: [HALF, 0, 0] }); };
+const sack = (q, x, y, z, w, h, yaw, c) => { q(lathe([[w * 0.32, 0], [w * 0.5, h * 0.18], [w * 0.52, h * 0.5], [w * 0.4, h * 0.78], [w * 0.13, h * 0.9], [w * 0.22, h]], 8), 'sack_cloth', c, { at: [x, y, z], rot: [0, yaw, 0], sc: [1, 1, 0.8], jit: 0.05 }); q(cyl(w * 0.15, w * 0.15, 0.03, 7, true), 'rope', 0x7a6238, { at: [x, y + h * 0.9, z], ao: 0 }); };
 
 export const MODELS = {
   // Volée de bois droite, de gauche à droite le long du mur : onze marches, deux limons, main courante et balustres du côté de la pièce. Ouverte dessous.
@@ -58,9 +60,9 @@ export const MODELS = {
   } },
   // Casier à vin : croisillons où dorment les bouteilles, deux tonnelets au pied.
   int_wine_rack: { spec: { fit: [1.72, 0.62], h: [1.8, 2.05], tris: 1150, socks: ['use'] }, build(m) {
-    const q = Q(m); for (const x of [-0.82, 0, 0.82]) q(bx(x - 0.035, x + 0.035, 0, 1.9, -0.26, 0.14, 'D'), 'wood_dark', DK); for (const y of [0.62, 0.92, 1.22, 1.52, 1.86]) q(bx(-0.84, 0.84, y - 0.035, y, -0.26, 0.14), 'wood', tint(WD, m.r(0.85, 1.1)));
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { if (m.r(0, 1) < 0.12) continue; const x = -0.66 + i * 0.25 + (i > 2 ? 0.07 : 0), y = 0.69 + j * 0.3; q(cyl(0.055, 0.055, 0.26, 6, true), 'glass_bottle', [0x23301c, 0x2c2418, 0x1c2a26][(i + j) % 3], { at: [x, y, -0.05], rot: [HALF, 0, 0], ao: 0, jit: 0.1 }); q(cyl(0.02, 0.03, 0.14, 5), 'glass_bottle', 0x4a2018, { at: [x, y, 0.14], rot: [HALF, 0, 0], ao: 0 }); }
-    for (const x of [-0.42, 0.42]) { keg(q, x, 0.3, -0.03, 0.25, 0.5); q(bx(x - 0.26, x + 0.26, 0, 0.07, -0.16, 0.1, 'D'), 'wood_dark', DK); } m.sock('use', [0, 0, 0.8], 180);
+    const q = Q(m); for (const x of [-0.82, 0, 0.82]) q(bx(x - 0.035, x + 0.035, 0, 1.9, -0.26, 0.14, 'D'), 'wood_dark', DK); for (const y of [0.62, 0.92, 1.22, 1.52, 1.86]) q(bx(-0.84, 0.84, y - 0.035, y, -0.26, 0.14, 'DB'), 'wood', tint(WD, m.r(0.85, 1.1)));
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { if (m.r(0, 1) < 0.12) continue; const x = -0.66 + i * 0.25 + (i > 2 ? 0.07 : 0), y = 0.69 + j * 0.3; q(cyl(0.024, 0.055, 0.40, 5, true), 'clay_bottle', [0x23301c, 0x2c2418, 0x1c2a26][(i + j) % 3], { at: [x, y, -0.04], rot: [HALF, 0, 0], ao: 0, jit: 0.1 }); }
+    for (const x of [-0.42, 0.42]) { keg5(q, x, 0.3, -0.03, 0.25, 0.5); q(bx(x - 0.26, x + 0.26, 0, 0.07, -0.16, 0.1, 'D'), 'wood_dark', DK); } m.sock('use', [0, 0, 0.8], 180);
   } },
   // Sarcophage : cuve de pierre à arcatures, dalle débordante, gisant aux mains jointes, la tête du côté du mur.
   int_coffin: { spec: { fit: [0.98, 1.9], h: [0.95, 1.2], tris: 460, socks: ['use'] }, build(m) {
@@ -71,8 +73,8 @@ export const MODELS = {
   } },
   // Sacs de grain : cinq sacs ficelés, trois debout au fond, un couché, un sac ouvert et sa pelle.
   int_sacks: { spec: { fit: [1.45, 1.35], h: [0.75, 1.0], tris: 720, socks: ['use'] }, build(m) {
-    const q = Q(m), C = [0x8a7450, 0x7c6844, 0x94805a]; sack(q, -0.38, 0, -0.26, 0.52, 0.86, 0.3, C[0]); sack(q, 0.1, 0, -0.3, 0.54, 0.8, 1.1, C[1]); sack(q, 0.46, 0, -0.12, 0.44, 0.7, 2, C[2]);
-    q(lathe([[0.17, 0], [0.25, 0.14], [0.25, 0.42], [0.2, 0.6], [0.08, 0.68]], 8), 'burlap', C[1], { at: [-0.02, 0.21, 0.3], rot: [0, 0, HALF], sc: [0.82, 1, 0.95], jit: 0.05 }); q(lathe([[0.2, 0], [0.27, 0.12], [0.26, 0.34], [0.29, 0.42]], 9), 'burlap', C[2], { at: [0.34, 0, 0.3], jit: 0.05 }); q(cyl(0.25, 0.25, 0.02, 9), 'grain', 0xa88438, { at: [0.34, 0.37, 0.3], ao: 0 });
-    q(bar([0.38, 0.4, 0.32], [0.54, 0.72, 0.4], 0.03), 'wood', tint(WD, 1.2), { ao: 0 }); q(pole([0.34, 0.37, 0.31], [0.41, 0.43, 0.33], 0.07, 0.04, 6), 'metal_parts', IRON, { ao: 0 }); m.sock('use', [0, 0, 0.85], 180);
+    const q = Q(m), C = [0x8a7450, 0x7c6844, 0x94805a], S = { smooth: true, jit: 0.04 };
+    sackS(q, -0.4, -0.28, 0.56, 0.84, 0.2, C[0], S); sackS(q, 0.12, -0.34, 0.58, 0.78, 1.3, C[1], S); sackS(q, 0.44, -0.02, 0.48, 0.68, 2.2, C[2], S);
+    q(lathe([[0.18, 0], [0.27, 0.1], [0.25, 0.3], [0.29, 0.42], [0.26, 0.46]], 8), 'sack_cloth', C[2], { at: [0.3, 0, 0.36], ...S }); q(cyl(0.25, 0.25, 0.02, 10), 'grain', 0xa88438, { at: [0.3, 0.42, 0.36], ao: 0 }); for (let i = 0; i < 5; i++) q(ball(0.025, 4, 2), 'grain', 0xb8944a, { at: [0.3 + Math.cos(i * 0.9) * 0.3, 0.02, 0.66 + Math.abs(Math.sin(i * 0.9)) * 0.12], ao: 0 }); q(bar([0.3, 0.44, 0.36], [0.5, 0.74, 0.42], 0.03), 'wood', tint(WD, 1.2), { ao: 0 }); q(pole([0.26, 0.42, 0.35], [0.33, 0.47, 0.37], 0.07, 0.04, 6), 'metal_parts', IRON, { ao: 0 }); m.sock('use', [0, 0, 0.85], 180);
   } }
 };

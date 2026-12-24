@@ -38,6 +38,40 @@ function facing(m, mat, cols, plan, w, dir, u0, u1, y0, y1, o = {}) {
     }
   }
 }
+// Parement de rempart pensé pour l'étirement x2,05 du jeu : pierres de 0,19 à 0,25 m en X, joints de 4 cm en Y et 2 cm en X.
+// Pas de joint au bord (la pierre du bord continue celle du pan voisin), une assise affaissée de 5 cm, deux pierres saillantes,
+// une pierre claire et une sombre toutes les huit environ, mousse 0x3e4a2f sur les dessus. ruin : pierres manquantes.
+const MOSS = 0x3e4a2f;
+function facingR(m, mat, cols, plan, w, dir, u0, u1, y0, y1, o = {}) {
+  const { h = 0.3, len = 0.215, gx = 0.02, gy = 0.04, lift = 0.004, proud = 0.012, ao = 0.16, skip = null, ruin = 0, sagRow = -1, top = false, moss = 0.0 } = o;
+  const rows = Math.max(1, Math.round((y1 - y0) / h)), rh = (y1 - y0) / rows; let k = 0;
+  const quadP = (ua, ub, ya, yb, d) => plan === 'z' ? [[ua, ya, d], [ub, ya, d], [ub, yb, d], [ua, yb, d]] : [[d, ya, ub], [d, ya, ua], [d, yb, ua], [d, yb, ub]];
+  for (let r = 0; r < rows; r++) {
+    let ya = y0 + r * rh + gy / 2, yb = y0 + (r + 1) * rh - gy / 2;
+    if (r === sagRow) { ya -= 0.05; yb -= 0.05; }
+    // découpe : pierres de len, bords u0 et u1 au milieu d'une pierre
+    const cuts = [u0]; let u = u0 + len * m.r(0.45, 0.6);
+    while (u < u1 - len * 0.45) { cuts.push(u); u += len * m.r(0.9, 1.16); }
+    cuts.push(u1);
+    if ((r & 1) && cuts.length > 3) { const off = len * 0.5; for (let i = 1; i < cuts.length - 1; i++) cuts[i] = Math.min(u1 - 0.04, cuts[i] + off); }
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const edge = i === 0 || i === cuts.length - 2;
+      const ua = cuts[i] + (i === 0 ? 0 : gx / 2), ub = cuts[i + 1] - (i === cuts.length - 2 ? 0 : gx / 2);
+      k++;
+      let col = tone(pick(m, cols), m.r(0.9, 1.06));
+      if (k % 8 === 3) col = tone(col, 1.22); else if (k % 8 === 6) col = tone(col, 0.78);
+      const out = (k % 11 === 4 || k % 11 === 9) ? 0.035 : (m.rnd() < 0.2 ? proud : 0);
+      const d = w + dir * (lift + out);
+      if (skip && skip(ua, ub, ya, yb)) continue;
+      if (ruin && !edge && m.rnd() < ruin) continue;
+      const P = quadP(ua, ub, ya, yb, d); if (dir < 0) P.reverse(); m.put(quad(...P), mat, col, { jit: 0, ao });
+      if (top && r === rows - 1 && m.rnd() < moss) { // mousse sur le dessus : bande posée sur la pierre, débordant vers l'intérieur
+        const M = plan === 'z' ? [[ua, yb, d], [ub, yb, d], [ub, yb, d - dir * 0.12], [ua, yb, d - dir * 0.12]] : [[d, yb, ub], [d, yb, ua], [d - dir * 0.12, yb, ua], [d - dir * 0.12, yb, ub]];
+        m.put(quad(...M), mat, MOSS, { jit: 0, ao: 0 });
+      }
+    }
+  }
+}
 function paving(m, mat, cols, y, x0, x1, z0, z1, nx, nz, gap = 0.02) { // dallage : carreaux tournés vers le haut
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const xa = x0 + (x1 - x0) * i / nx + gap / 2, xb = x0 + (x1 - x0) * (i + 1) / nx - gap / 2, za = z0 + (z1 - z0) * j / nz + gap / 2, zb = z0 + (z1 - z0) * (j + 1) / nz - gap / 2;
@@ -51,9 +85,9 @@ function turn(m) { // demi-tour autour de Y : la façade écrite vers +Z regarde
 }
 
 // Teintes (sRGB, avant le x0,55 du jeu) calées sur les anciens modèles : pierre de château froide, moellon chaud, bois sombre.
-const ASH = [0x4b4d52, 0x45474d, 0x525359, 0x3f4247, 0x4a4b4a], ASH_CORE = 0x2f3135, ASH_DARK = 0x393b40, ASH_LIGHT = 0x56585d, VOID = 0x0b0c0e;
+const ASH = [0x6f7279, 0x686b72, 0x787a80, 0x60646b, 0x6e7070], ASH_CORE = 0x34363b, ASH_DARK = 0x55585e, ASH_LIGHT = 0x84868b, VOID = 0x0b0c0e;
 const RUB = [0x66614f, 0x57554a, 0x6d6857, 0x4c4d43, 0x5f584a, 0x545a48], RUB_CORE = 0x36342d, COPE = 0x6a675b;
-const LOG = [0x4d3520, 0x44301d, 0x553a24, 0x3d2a19], CUT = 0x5e452b, TIMBER = 0x33251a, PLANK = [0x4a3526, 0x423022, 0x52392a, 0x3c2b1f], EARTH = 0x3a3027, ROPE = 0x5e5238, IRON = 0x34312c, RUST = 0x3e2f25;
+const LOG = [0x614429, 0x563d25, 0x6b4a2e, 0x4d3620], CUT = 0x5e452b, TIMBER = 0x443223, PLANK = [0x5a4130, 0x513b2b, 0x644634, 0x4a3527], EARTH = 0x3a3027, ROPE = 0x5e5238, IRON = 0x8c8881, RUST = 0x6d5140;
 
 export const MODELS = {
   // Courtine : pan de 2,04 m (étiré x 2,05 = deux cases) épais de 1,8 m. Champs : talus, parement lisse, une ligne de pierres
@@ -64,18 +98,18 @@ export const MODELS = {
     const stair = (x) => (x < X0 ? 0 : x >= X0 + N * RUN ? WALK : (Math.floor((x - X0) / RUN + 1e-6) + 1) * RISE);
     m.put(xpoly([[ZO, 0], [0.88, 0], [ZO, 0.5]], -L, L), D, ASH_DARK, { jit: 0.04 }); // talus
     B(m, D, ASH_CORE, -L, L, 0, WALK, ZI, ZO, { jit: 0.03 }); // âme du mur
-    facing(m, S, ASH, 'z', ZO, 1, -L, L, 0.5, 2.0, { h: 0.3, len: 0.38 });
+    facingR(m, S, ASH, 'z', ZO, 1, -L, L, 0.5, 2.0, { h: 0.3, sagRow: 2, ruin: 0.06 });
     for (const x of [-0.62, 0.05, 0.72]) B(m, S, ASH_LIGHT, x - 0.17, x + 0.17, 1.17, 1.3, ZO, ZO + 0.09, { ao: 0 }); // boutisses usées et appui de l'archère : la ligne de prises
     m.put(quad([0.015, 1.34, ZO + 0.02], [0.085, 1.34, ZO + 0.02], [0.085, 1.96, ZO + 0.02], [0.015, 1.96, ZO + 0.02]), D, VOID, { jit: 0, ao: 0 }); // archère
     for (const [x, y] of [[-0.86, 0.86], [-0.3, 0.86], [0.44, 0.86], [0.92, 0.86], [-0.86, 1.76], [-0.3, 1.76], [0.44, 1.76], [0.92, 1.76]]) m.put(quad([x - 0.05, y, ZO + 0.02], [x + 0.05, y, ZO + 0.02], [x + 0.05, y + 0.1, ZO + 0.02], [x - 0.05, y + 0.1, ZO + 0.02]), D, VOID, { jit: 0, ao: 0 }); // trous de boulin
     for (let i = 0; i < 6; i++) { const x = -0.85 + i * 0.34; m.put(xpoly([[ZO, 1.98], [PO, 2.12], [PO, 2.2], [ZO, 2.2]], x - 0.07, x + 0.07), D, ASH_DARK, { ao: 0 }); } // corbeaux sous le parapet
     B(m, D, ASH_DARK, -L, L, 2.2, WALK, PI0, PO + 0.02, { ao: 0 }); // bandeau
     B(m, D, ASH_CORE, -L, L, WALK, 2.95, PI0, PO, { ao: 0 }); // parapet
-    facing(m, S, ASH, 'z', PO, 1, -L, L, WALK, 2.95, { h: 0.33, len: 0.4, ao: 0 }); facing(m, S, ASH, 'z', PI0, -1, -L, L, WALK, 2.95, { h: 0.33, len: 0.4, ao: 0 });
-    for (const x of [-0.68, 0, 0.68]) { B(m, S, pick(m, ASH), x - 0.21, x + 0.21, 2.95, 3.39, PI0, PO, { ao: 0, jit: 0.04 }); B(m, S, ASH_LIGHT, x - 0.23, x + 0.23, 3.39, 3.45, PI0 - 0.02, PO + 0.02, { ao: 0, jit: 0.03 }); } // merlons coiffés
+    facingR(m, S, ASH, 'z', PO, 1, -L, L, WALK, 2.95, { h: 0.33, ao: 0, top: true, moss: 0.6, ruin: 0.05 }); facingR(m, S, ASH, 'z', PI0, -1, -L, L, WALK, 2.95, { h: 0.33, ao: 0, ruin: 0.05 });
+    [-0.765, -0.255, 0.255, 0.765].forEach((x, i) => { const hb = i === 2 ? 3.2 : 3.39; B(m, S, i === 2 ? tone(pick(m, ASH), 1.2) : pick(m, ASH), x - 0.115, x + 0.115, 2.95, hb, PI0, PO, { ao: 0, jit: 0.04 }); B(m, S, ASH_LIGHT, x - 0.125, x + 0.125, hb, hb + 0.06, PI0 - 0.02, PO + 0.02, { ao: 0, jit: 0.03 }); if (i !== 2) B(m, S, MOSS, x - 0.1, x + 0.1, hb + 0.06, hb + 0.066, PI0 + 0.02, PO - 0.02, { ao: 0 }); }); // 4 merlons de 0,23 m, un rompu, mousse sur les coiffes
     paving(m, S, ASH, 2.954, -L, L, PI0, PO, 5, 1); paving(m, S, [ASH_LIGHT, 0x4f5156, 0x5b5c5f], WALK + 0.004, -L, L, ZI, PI0, 5, 2); // dessus du parapet, dalles du chemin de ronde
     B(m, D, ASH_DARK, -L, L, 2.2, WALK, ZI - 0.05, ZI + 0.06, { ao: 0 }); // rive du chemin de ronde
-    facing(m, S, ASH, 'z', ZI, -1, -L, L, 0, 2.2, { h: 0.275, len: 0.36, skip: (ua, ub, ya, yb) => yb <= stair(ua) + 0.01 });
+    facingR(m, S, ASH, 'z', ZI, -1, -L, L, 0, 2.2, { h: 0.275, skip: (ua, ub, ya, yb) => yb <= stair(ua) + 0.01, ruin: 0.05 });
     for (let i = 0; i < N; i++) { // escalier plein, contre le mur
       const x = X0 + i * RUN, h = (i + 1) * RISE; B(m, D, ASH_CORE, x, x + RUN, 0, h, ZS, ZI, { jit: 0.03 });
       facing(m, S, ASH, 'z', ZS, -1, x, x + RUN, 0, h, { h: RISE, len: 1 }); m.put(quad([x + 0.01, h + 0.004, ZI], [x + RUN - 0.01, h + 0.004, ZI], [x + RUN - 0.01, h + 0.004, ZS], [x + 0.01, h + 0.004, ZS]), S, tone(ASH_LIGHT, m.r(0.92, 1.08)), { jit: 0, ao: 0 });
@@ -250,7 +284,7 @@ export const MODELS = {
   // Trône : estrade (0,2 m), socle à ressaut (0,5 m), assise au coussin (0,6 m, sock_sit), accoudoirs pleins (0,95 m) et haut dossier
   // de pierre à deux bandeaux (1,5 et 2,05 m) coiffé d'une tablette plate (2,35 m) hérissée de trois fers : on l'escalade par les côtés.
   throne_z5: { spec: { fit: [1.74, 1.44], h: [2.85, 2.95], tris: 591, socks: ['sit', 'perch'] }, build(m) {
-    const S = 'stone_throne', C = 'cloth_cushion', I = 'iron_throne', DAIS = 0x35383a, STONE = 0x2a2426, CRIM = 0x601619;
+    const S = 'stone_throne', C = 'cloth_cushion', I = 'iron_throne', DAIS = 0x4a4e51, STONE = 0x3d3436, CRIM = 0x7a2426;
     B(m, S, DAIS, -0.85, 0.85, 0, 0.2, -0.7, 0.7, { jit: 0.05 }); paving(m, S, [0x3b3e40, 0x33363a, 0x404245], 0.204, -0.85, 0.85, -0.7, 0.7, 4, 3); // estrade dallée
     B(m, S, tone(STONE, 1.12), -0.7, 0.7, 0.2, 0.5, -0.64, 0.42, { ao: 0.1 }); // socle
     B(m, S, STONE, -0.46, 0.46, 0.5, 0.54, -0.4, 0.36, { ao: 0 }); B(m, C, CRIM, -0.38, 0.38, 0.54, 0.6, -0.36, 0.3, { ao: 0, jit: 0.05 }); // assise, coussin
@@ -276,13 +310,13 @@ export const MODELS = {
     const ring = (x, y) => Math.abs(x) < PASS + 0.2 && (y < SPR || Math.hypot(x, y - SPR) < PASS + 0.21);
     for (const d of [-1, 1]) { // parements des piles
       const a = d < 0 ? -HW : PASS, b = d < 0 ? -PASS : HW;
-      facing(m, S, ASH, 'z', DZ + 0.06, 1, a, b, 0, 1, { h: 0.33, len: 0.46 }); facing(m, S, ASH, 'z', DZ, 1, d < 0 ? -HW : PASS + 0.2, d < 0 ? -PASS - 0.2 : HW, 1, 1.9, { h: 0.3 });
+      facing(m, S, ASH, 'z', DZ + 0.06, 1, a, b, 0, 1, { len: 0.44, h: 0.33, }); facing(m, S, ASH, 'z', DZ, 1, d < 0 ? -HW : PASS + 0.2, d < 0 ? -PASS - 0.2 : HW, 1, 1.9, { len: 0.44, h: 0.3 });
       facing(m, S, [ASH_LIGHT, 0x505257], 'z', DZ, 1, d < 0 ? -PASS - 0.2 : PASS, d < 0 ? -PASS : PASS + 0.2, 1, SPR, { h: 0.275, len: 1, lift: 0.02, proud: 0 }); // piédroits
       B(m, S, ASH_LIGHT, d * (PASS - 0.02), d * HW, 1.9, 2, DZ, DZ + 0.07, { ao: 0, jit: 0.04 }); // imposte
-      facing(m, S, ASH, 'z', -DZ, -1, d < 0 ? -HW : RW, d < 0 ? -RW : HW, 0, TOP, { h: 0.3 }); facing(m, S, ASH, 'x', d * PASS, -d, ZR, DZ, 0, SPR, { h: 0.3, len: 0.4 });
-      facing(m, S, ASH, 'x', d * HW, d, -DZ, DZ, 2.4, TOP, { h: 0.3, len: 0.4 });
+      facing(m, S, ASH, 'z', -DZ, -1, d < 0 ? -HW : RW, d < 0 ? -RW : HW, 0, TOP, { len: 0.44, h: 0.3 }); facing(m, S, ASH, 'x', d * PASS, -d, ZR, DZ, 0, SPR, { len: 0.44, h: 0.3, });
+      facing(m, S, ASH, 'x', d * HW, d, -DZ, DZ, 2.4, TOP, { len: 0.44, h: 0.3, });
     }
-    facing(m, S, ASH, 'z', DZ, 1, -HW, HW, 2, 2.87, { h: 0.29, skip: (ua, ub, ya, yb) => ring((ua + ub) / 2, (ya + yb) / 2) }); facing(m, S, ASH, 'z', DZ, 1, -HW, HW, 2.95, 3.3, { h: 0.35, ao: 0 }); facing(m, S, ASH, 'z', -DZ, -1, -RW, RW, RH, TOP, { h: 0.37, ao: 0 });
+    facing(m, S, ASH, 'z', DZ, 1, -HW, HW, 2, 2.87, { len: 0.44, h: 0.29, skip: (ua, ub, ya, yb) => ring((ua + ub) / 2, (ya + yb) / 2) }); facing(m, S, ASH, 'z', DZ, 1, -HW, HW, 2.95, 3.3, { len: 0.44, h: 0.35, ao: 0 }); facing(m, S, ASH, 'z', -DZ, -1, -RW, RW, RH, TOP, { len: 0.44, h: 0.37, ao: 0 });
     for (let k = 0; k < 9; k++) { const t0 = PI * k / 9, t1 = PI * (k + 1) / 9, r0 = PASS, r1 = PASS + 0.2, z = DZ + 0.022, p = (r, t) => [r * Math.cos(t), SPR + r * Math.sin(t), z]; m.put(quad(p(r0, t0), p(r1, t0 + 0.012), p(r1, t1 - 0.012), p(r0, t1)), S, tone(k === 4 ? ASH_LIGHT : pick(m, ASH), k === 4 ? 1.12 : 1.06), { jit: 0, ao: 0 }); } // claveaux
     B(m, S, ASH_LIGHT, -HW, HW, 2.87, 2.95, DZ, DZ + 0.07, { ao: 0, jit: 0.04 }); // larmier
     for (let i = 0; i < 8; i++) { const x = -1.5 + i * 3 / 7; m.put(xpoly([[DZ, 3.28], [PO, 3.42], [PO, 3.5], [DZ, 3.5]], x - 0.08, x + 0.08), S, ASH_DARK, { ao: 0 }); } // corbeaux
@@ -293,7 +327,7 @@ export const MODELS = {
       B(m, S, pick(m, ASH), d * 1.3, d * HW, 3.95, 4.35, 0.4, PO, { ao: 0, jit: 0.04 }); B(m, S, pick(m, ASH), d * (HW - 0.28), d * HW, 3.95, 4.35, 0.14, 0.4, { ao: 0, jit: 0.04 }); B(m, S, pick(m, ASH), d * (HW - 0.22), d * HW, TOP, 4.35, -DZ, -0.48, { ao: 0, jit: 0.04 });
     }
     B(m, S, ASH_CORE, -1.08, 1.08, TOP, 4.9, 0.14, PO, { ao: 0, jit: 0.03 }); // logis de la herse
-    facing(m, S, ASH, 'z', PO, 1, -1.08, 1.08, TOP, 4.9, { h: 0.325, ao: 0 }); facing(m, S, ASH, 'z', 0.14, -1, -1.08, 1.08, TOP, 4.9, { h: 0.325, ao: 0, skip: (ua, ub, ya, yb) => Math.abs((ua + ub) / 2) < 0.3 && ya < 4.45 });
+    facing(m, S, ASH, 'z', PO, 1, -1.08, 1.08, TOP, 4.9, { len: 0.44, h: 0.325, ao: 0 }); facing(m, S, ASH, 'z', 0.14, -1, -1.08, 1.08, TOP, 4.9, { len: 0.44, h: 0.325, ao: 0, skip: (ua, ub, ya, yb) => Math.abs((ua + ub) / 2) < 0.3 && ya < 4.45 });
     for (const d of [-1, 1]) facing(m, S, ASH, 'x', d * 1.08, d, 0.14, PO, TOP, 4.9, { h: 0.325, len: 0.3, ao: 0 });
     m.put(quad([0.26, TOP, 0.135], [-0.26, TOP, 0.135], [-0.26, 4.45, 0.135], [0.26, 4.45, 0.135]), S, VOID, { jit: 0, ao: 0 }); // porte du logis
     for (const x of [-0.55, 0.55]) m.put(quad([x - 0.035, 3.95, PO + 0.02], [x + 0.035, 3.95, PO + 0.02], [x + 0.035, 4.55, PO + 0.02], [x - 0.035, 4.55, PO + 0.02]), S, VOID, { jit: 0, ao: 0 }); // archères
@@ -306,4 +340,4 @@ export const MODELS = {
     m.sock('perch', [0, TOP, -0.25]); m.sock('door', [0, 0, DZ], 180); turn(m);
   } }
 };
-export const KIT = { PI, tone, pick, B, extrude, xpoly, spike, facing, paving, turn, ASH, ASH_CORE, ASH_DARK, ASH_LIGHT, VOID, LOG, CUT, TIMBER, PLANK, EARTH, ROPE }; // l'atelier des fortifications, partagé avec ramparts.mjs
+export const KIT = { PI, tone, pick, B, extrude, xpoly, spike, facing, facingR, MOSS, paving, turn, ASH, ASH_CORE, ASH_DARK, ASH_LIGHT, VOID, LOG, CUT, TIMBER, PLANK, EARTH, ROPE }; // l'atelier des fortifications, partagé avec ramparts.mjs

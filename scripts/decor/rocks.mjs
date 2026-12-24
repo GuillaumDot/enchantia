@@ -100,33 +100,50 @@ export const MODELS = {
   // Gros rocher : bloc principal à dessus plat (1,15 m) épaulé de marches à 0,3 et 0,6 m ; on y monte par tous les côtés.
   rock_large: { spec: { fit: [2.4, 2.2], h: [1.05, 1.25], tris: 340 }, build(m) {
     const S = 'stone_rock';
+    // Lot 4.4 : mêmes 5 blocs et dessus plats, symétrie cassée (lacets, décalages légers), strates inclinées, fissures, arêtes hautes claires, mousse, lichens.
     rock(m, S, ROCK, { at: [-0.08, -0.08], r: [0.72, 0.66], y: [0, 1.15], n: 8, top: 0.68, tcol: ROCK_T });
-    rock(m, S, ROCK_D, { at: [0.6, 0.18], r: [0.46, 0.52], y: [0, 0.6], top: 0.74, tcol: MOSS });
-    rock(m, S, ROCK, { at: [-0.58, 0.42], r: [0.44, 0.42], y: [0, 0.58], top: 0.72, tcol: ROCK_T });
-    rock(m, S, ROCK_D, { at: [-0.25, -0.62], r: [0.56, 0.34], y: [0, 0.62], top: 0.72, tcol: ROCK_T });
-    rock(m, S, ROCK, { at: [0.2, 0.68], r: [0.36, 0.26], y: [0, 0.3], n: 6, top: 0.74, cham: 0, tcol: MOSS });
+    rock(m, S, ROCK_D, { at: [0.6, 0.18], r: [0.46, 0.52], y: [0, 0.6], top: 0.74, tcol: MOSS, rot: 0.15 });
+    rock(m, S, ROCK, { at: [-0.58, 0.42], r: [0.44, 0.42], y: [0, 0.58], top: 0.72, tcol: ROCK_T, rot: -0.1 });
+    rock(m, S, ROCK_D, { at: [-0.25, -0.62], r: [0.56, 0.34], y: [0, 0.62], top: 0.72, tcol: ROCK_T, rot: 0.12 });
+    rock(m, S, ROCK, { at: [0.2, 0.66], r: [0.36, 0.26], y: [0, 0.3], n: 6, top: 0.74, cham: 0, tcol: MOSS, rot: -0.1 });
+    const parts = [...m.nodes.get(m.key).parts];
+    const crack = (x, y, z, x0, z0, x1, z1, w) => { // distance d'un point au segment [x0,z0]-[x1,z1] dans le plan XZ
+      const dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < w; };
+    for (const p of parts) { const R = p.P, ys = []; for (let v = 1; v < R.length; v += 3) ys.push(R[v]); const hi = Math.max(...ys), edge = hi - 0.2 * (hi - Math.min(...ys));
+      paint(p, (x, y, z, ny) => {
+      const strat = 0.5 + 0.5 * Math.sin((y + 0.22 * x - 0.14 * z) * 22), f0 = 0.9 + 0.18 * strat; // strates inclinées
+      let f = [f0, f0, f0];
+      if (crack(x, y, z, -0.32, -0.05, -0.2, 0.42, 0.03) && y > 0.35 && ny < 0.6) f = [0.5, 0.5, 0.5]; // fissure 1
+      if (crack(x, y, z, 0.12, -0.2, 0.3, 0.1, 0.03) && y > 0.3 && ny < 0.6) f = [0.5, 0.5, 0.5]; // fissure 2
+      if (ny > 0.3 && y > edge) f = f.map((v) => v * 1.25); // arêtes hautes de chaque bloc plus claires d'un quart
+      const moss = ny > 0.55 && ((x < -0.25 && z > 0.1) || (x > 0.35 && z > 0.0 && y < 0.62) || (z < -0.45 && x < 0.1));
+      if (moss) return [f[0] * 0.72, f[1] * 1.05, f[2] * 0.62];
+      const lich = ny > 0.3 && [[0.21, 1.15, -0.19], [-0.34, 1.15, 0.04], [0.45, 0.6, 0.32], [-0.68, 0.58, 0.55], [-0.2, 0.62, -0.75]].some(([a, b, c]) => Math.hypot(x - a, (y - b) * 1.3, z - c) < 0.17);
+      if (lich) return [2.3, 2.3, 1.95]; // lichens 0x8a8a72 lisibles : centres posés sur des sommets existants (rayon 13 cm ne touchait presque aucun sommet)
+      return f; }); }
   } },
 
   // Tas de gravats : butte basse de pierraille et de moellons éboulés, une poutre brisée prise dedans ; on marche dessus (0,45 m au plus).
-  rubble_pile: { spec: { fit: [1.9, 1.7], h: [0.36, 0.5], tris: 486 }, build(m) {
+rubble_pile: { spec: { fit: [1.9, 1.7], h: [0.36, 0.5], tris: 486 }, build(m) {
+    // Tas de blocs taillés empilés, 5 gros blocs, une poutre qui dépasse.
     const S = 'stone_rubble';
-    rock(m, S, ROCK_D, { at: [0, 0], r: [0.84, 0.72], y: [0, 0.24], n: 9, top: 0.62, belly: 0.98, foot: 1.04, cham: 0.3, tcol: ROCK, ao: 0.35 });
-    m.put(box(1.05, 0.11, 0.13), 'wood_beam', 0x2e2219, { at: [-0.12, 0.23, 0.06], rot: [0.05, 0.62, 0.09], jit: 0.03 });
-    for (const [x, z, w, h, d, y, rx, ry, rz] of [[0.08, -0.05, 0.44, 0.24, 0.4, 0.33, 0.05, 0.45, -0.04], [-0.46, 0.26, 0.42, 0.2, 0.28, 0.21, 0.12, -0.4, 0.14], [0.5, -0.2, 0.34, 0.22, 0.28, 0.2, -0.14, 0.9, 0.1],
-      [0.36, 0.38, 0.32, 0.18, 0.24, 0.17, 0.1, 0.2, -0.16], [-0.28, -0.42, 0.38, 0.2, 0.26, 0.19, -0.12, 1.2, 0.06], [-0.6, -0.14, 0.24, 0.16, 0.2, 0.13, 0.2, 0.7, 0.2]])
-      m.put(box(w, h, d), S, tone(m, CUT, 0.12), { at: [x, y, z], rot: [rx, ry, rz], jit: 0.02, ao: 0.2 });
-    for (const [x, z, r, h] of [[0.02, 0.52, 0.2, 0.3], [0.62, 0.22, 0.17, 0.24], [-0.02, -0.56, 0.16, 0.24]]) rock(m, S, tone(m, ROCK, 0.1), { at: [x, z], r: [r, r * 0.8], y: [0.06, h], n: 5, cham: 0, top: 0.6, rot: m.r(0, 3) });
+    rock(m, S, ROCK_D, { at: [0, 0], r: [0.82, 0.7], y: [0, 0.16], n: 8, top: 0.8, belly: 1.0, foot: 1.02, cham: 0.2, tcol: ROCK, ao: 0.35 });
+    const B = [[-0.3, 0.1, -0.2, 0.62, 0.2, 0.42, 0.16, 0.3, 0.05], [0.34, 0.12, 0.05, 0.56, 0.22, 0.4, 0.17, -0.5, -0.06], [-0.05, 0.29, -0.05, 0.54, 0.18, 0.38, 0.12, 0.9, 0.04],
+      [0.42, 0.1, -0.42, 0.4, 0.18, 0.32, 0.12, 1.3, 0.1], [-0.52, 0.08, 0.34, 0.44, 0.18, 0.3, 0.12, -1.0, -0.1], [0.1, 0.08, 0.46, 0.42, 0.16, 0.3, 0.1, 0.4, 0.12]];
+    for (const [x, y, z, w, h, d, yy, ry, rz] of B) m.put(box(w, h, d), S, tone(m, CUT_L, 0.1), { at: [x, y + h / 2 - 0.02, z], rot: [yy * 0.3, ry, rz], jit: 0.03, ao: 0.2 });
+    m.put(box(1.5, 0.12, 0.14), 'wood_beam', 0x4a3524, { at: [0.05, 0.34, 0.12], rot: [0.02, 0.55, 0.03], jit: 0.03 });
   } },
 
   // Filon de charbon : strates de schiste en retrait l'une sur l'autre, veines noires entre elles ; chaque strate est une marche.
-  ore_coal: { spec: { fit: [2.1, 1.9], h: [0.95, 1.1], tris: 699, socks: ['use'] }, build(m) {
-    const S = 'stone_rock', C = 'coal_seam', SH = 0x45433d, BL = 0x191817, dip = [0.07, 0.03];
-    const P = [[0, 0, 0.95, 0.8, 0, 0.3, S, SH], [-0.1, 0, 0.82, 0.74, 0.28, 0.48, C, BL], [-0.22, 0.02, 0.68, 0.64, 0.46, 0.76, S, 0x4d4a43], [-0.3, 0, 0.56, 0.54, 0.74, 0.9, C, BL], [-0.36, -0.02, 0.46, 0.46, 0.88, 1.05, S, SH]];
-    P.forEach(([x, z, rx, rz, y0, y1, mat, col], i) => rock(m, mat, col, { at: [x, z], r: [rx, rz], y: [y0, y1], n: 8, top: 0.9, belly: 1.0, foot: 0.96, cham: i ? 0 : 0.3, tilt: dip, tcol: mat === C ? 0x22201f : ROCK_T, jit: mat === C ? 0.2 : 0.08, rough: 0.07, ao: i ? 0 : 0.3 }));
-    for (const [x, y, z, r] of [[0.74, 0.4, 0.12, 0.11], [0.62, 0.39, -0.3, 0.09], [0.5, 0.6, 0.3, 0.1], [0.78, 0.1, 0.46, 0.13], [0.3, 0.86, -0.1, 0.08]]) lump(m, C, BL, [x, y, z], r, 5, 3, [1, 0.75, 1], { jit: 0.3 });
+ore_coal: { spec: { fit: [2.1, 1.9], h: [0.95, 1.1], tris: 699, socks: ['use'] }, build(m) {
+    // Bloc fendu, facettes noires dans la fente.
+    const S = 'stone_rock', C = 'coal_seam', SH = 0x45433d, BL = 0x191817;
+    rock(m, S, SH, { at: [-0.28, 0], r: [0.62, 0.7], y: [0, 1.02], n: 6, top: 0.78, belly: 1.02, foot: 0.98, cham: 0.18, tcol: ROCK_T, rough: 0.1 });
+    rock(m, S, tone(m, SH, 0.95), { at: [0.42, 0.05], r: [0.55, 0.66], y: [0, 0.9], n: 6, top: 0.76, belly: 1.02, foot: 0.98, cham: 0.18, tcol: ROCK_T, rough: 0.1, rot: 0.4 });
+    for (const [x, y, z, w, h, d, ry] of [[0.06, 0.45, 0.42, 0.1, 0.8, 0.5, 0.1], [0.05, 0.5, -0.35, 0.1, 0.85, 0.45, -0.15], [0.07, 0.95, 0.02, 0.12, 0.08, 0.9, 0]]) m.put(box(w, h, d), C, BL, { at: [x, y, z], rot: [0, ry, 0.05], jit: 0.15, ao: 0 });
+    for (const [x, y, z] of [[-0.5, 0.35, 0.62], [0.7, 0.3, 0.55], [-0.2, 0.7, 0.6]]) lump(m, C, BL, [x, y, z], 0.12, 4, 2, [1, 0.7, 0.6], { jit: 0.25 });
     m.sock('use', [0.3, 0, 1.2], 180);
   } },
-
   // Filon de cuivre : pépites rousses en traînée sur la face avant, croûtes de vert-de-gris sur les replats.
   ore_copper: { spec: { fit: [2.1, 1.9], h: [0.95, 1.1], tris: 638, nodes: ['metal_vein'], socks: ['use'] }, build(m) {
     const S = 'stone_rock', V = 'metal_vein_copper', CU = 0xa65f38, VG = 0x4a7862; m.mat(V, { metal: 0.85, rough: 0.42 });
@@ -141,18 +158,18 @@ export const MODELS = {
   } },
 
   // Filon d'or : un dyke de quartz clair traverse le bloc et le dépasse en crête ; l'or y court en filet et en grains.
-  ore_gold: { spec: { fit: [2.1, 1.9], h: [0.95, 1.1], tris: 673, nodes: ['metal_vein'], socks: ['use'] }, build(m) {
-    const S = 'stone_rock', V = 'metal_vein_gold', AU = 0xb08a2e, QZ = 0x99958a; m.mat(V, { metal: 0.85, rough: 0.38 });
-    oreBase(m, S, [0x48463f, ROCK_D, ROCK_T, ROCK_T], [[[0.08, -0.08], [0.6, 0.58], [0, 1.0], 8, 0.68], [[-0.54, -0.06], [0.4, 0.48], [0, 0.55]], [[0.54, 0.38], [0.36, 0.34], [0, 0.5]], [[-0.14, 0.58], [0.34, 0.24], [0, 0.3], 6, 0.76]]);
-    const at = [0.08, 0.015, -0.08], rot = [0.2, -0.6, 0], L = local(at, rot), O = [[-0.7, 0], [0.7, 0], [0.76, 0.5], [0.6, 0.92], [0.4, 1.04], [-0.42, 1.04], [-0.62, 0.92], [-0.78, 0.5]];
-    m.put(prismXY(O, -0.06, 0.06), S, QZ, { at, rot, jit: 0.1, ao: 0.25 });
+ore_gold: { spec: { fit: [2.1, 1.9], h: [0.95, 1.1], tris: 673, nodes: ['metal_vein'], socks: ['use'] }, build(m) {
+    // Deux veines obliques brisées et 8 pépites.
+    const S = 'stone_rock', V = 'metal_vein_gold', AU = 0xb08a2e; m.mat(V, { metal: 0.85, rough: 0.38 });
+    const [M] = oreBase(m, S, [0x48463f, ROCK_D, ROCK_T, ROCK_T], [[[0.05, -0.05], [0.66, 0.6], [0, 1.02], 8, 0.7], [[-0.55, 0.02], [0.38, 0.44], [0, 0.52]], [[0.56, 0.36], [0.34, 0.32], [0, 0.46]]]);
     m.in('metal_vein', () => {
-      for (let i = 2; i < 8; i++) { const a = O[i], b = O[(i + 1) % 8], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); m.put(box(len * 0.82, 0.035, 0.035).rotateZ(Math.atan2(dy, dx)).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0), V, AU, { at, rot, jit: 0.1, ao: 0 }); }
-      for (let i = 0; i < 12; i++) { const t = (i + m.r(0.2, 0.8)) / 12, k = 2 + Math.floor(t * 6), a = O[k], b = O[(k + 1) % 8], f = m.rnd(); lump(m, V, tone(m, AU, 0.12), L([lerp(a[0], b[0], f) * 0.97, lerp(a[1], b[1], f) * 0.97, i % 2 ? 0.065 : -0.065]), m.r(0.035, 0.055), 4, 2, [1, 1, 1]); }
+      const vein = (P, r0) => m.put(limb(P.map(([a, y]) => M.on(a, y, 1.02)), r0, r0 * 0.7, 4), V, AU, { jit: 0.1, ao: 0 });
+      vein([[0.95, 0.12], [1.25, 0.4], [1.15, 0.52], [1.5, 0.88]], 0.05);
+      vein([[2.25, 0.15], [2.0, 0.42], [2.12, 0.55], [1.85, 0.9]], 0.05);
+      for (const [a, y] of [[1.0, 0.22], [1.3, 0.42], [1.45, 0.8], [2.2, 0.25], [2.05, 0.55], [1.9, 0.85], [1.7, 0.3], [1.65, 0.68]]) lump(m, V, tone(m, AU, 0.12), M.on(a, y, 1.04), 0.075, 4, 2, [1, 1, 1]);
     });
     m.sock('use', [0, 0, 1.2], 180);
   } },
-
   // Filon de fer : rognons d'hématite brun-rouge en grappe sur le flanc et l'épaule, roche tachée de rouille.
   ore_iron: { spec: { fit: [2.1, 1.9], h: [0.95, 1.1], tris: 594, nodes: ['rock_base', 'metal_vein'], socks: ['use'] }, build(m) {
     const S = 'stone_rock', V = 'metal_vein_iron', FE = 0x663d2b, RU = 0x4a3c32; m.mat(V, { metal: 0.85, rough: 0.5 }); let M, A;
@@ -165,15 +182,14 @@ export const MODELS = {
   } },
 
   // Filon d'argent : schiste anguleux fendu de filets clairs qui montent en zigzag, quelques cristaux aux croisements.
-  ore_silver: { spec: { fit: [2.1, 1.9], h: [0.95, 1.1], tris: 479, nodes: ['metal_vein'], socks: ['use'] }, build(m) {
+ore_silver: { spec: { fit: [2.1, 1.9], h: [0.95, 1.1], tris: 479, nodes: ['metal_vein'], socks: ['use'] }, build(m) {
+    // Filets de 6 à 7 cm et 5 cristaux.
     const S = 'stone_rock', V = 'metal_vein_silver', AG = 0xa9aeb2, SL = 0x47474a; m.mat(V, { metal: 0.85, rough: 0.3 });
-    const B = [[[0, -0.12], [0.62, 0.54], [0, 1.06], 6, 0.8, 0.4], [[0.5, 0.3], [0.44, 0.38], [0, 0.6], 5, 0.8, -0.3], [[-0.52, 0.22], [0.42, 0.44], [0, 0.48], 5, 0.8, 0.9], [[-0.04, 0.6], [0.32, 0.22], [0, 0.26], 5, 0.8, 0.2]];
-    const [M, A] = B.map(([at, r, y, n, top, rot], i) => rock(m, S, i % 2 ? 0x3a3a3d : SL, { at, r, y, n, top, rot, belly: 1.0, foot: 1.0, cham: i < 3 ? 0.12 : 0, rough: 0.14, tilt: [m.r(-0.05, 0.05), m.r(-0.05, 0.05)], tcol: 0x525256 }));
+    const [M] = [[[0, -0.1], [0.66, 0.58], [0, 1.04], 7, 0.78, 0.3], [[-0.52, 0.24], [0.4, 0.4], [0, 0.46], 5, 0.8, 0.9]].map(([at, r, y, n, top, rot], i) => rock(m, S, i ? 0x3a3a3d : SL, { at, r, y, n, top, rot, belly: 1.0, foot: 1.0, cham: 0.12, rough: 0.12, tcol: 0x525256 }));
     m.in('metal_vein', () => {
-      const vein = (R, P, r0 = 0.034) => m.put(limb(P.map(([a, y]) => R.on(a, y, 1.015)), r0, r0 * 0.5, 3), V, AG, { jit: 0.12, ao: 0 });
-      vein(M, [[1.0, 0.12], [1.25, 0.36], [1.05, 0.58], [1.4, 0.8], [1.3, 0.98]]); vein(M, [[2.1, 0.2], [1.9, 0.45], [2.25, 0.66], [2.05, 0.92]]); vein(M, [[1.25, 0.36], [1.6, 0.44], [1.9, 0.45]], 0.026);
-      vein(A, [[0.9, 0.1], [0.6, 0.3], [0.95, 0.5]], 0.03);
-      for (const [a, y] of [[1.25, 0.36], [1.9, 0.45], [1.4, 0.8], [2.25, 0.66]]) lump(m, V, AG, M.on(a, y, 1.0), 0.055, 4, 2, [1, 1.3, 1]);
+      const vein = (P) => m.put(limb(P.map(([a, y]) => M.on(a, y, 1.02)), 0.034, 0.03, 3), V, AG, { jit: 0.12, ao: 0 });
+      vein([[0.9, 0.15], [1.15, 0.45], [1.0, 0.7], [1.3, 0.95]]); vein([[2.0, 0.18], [1.8, 0.5], [2.05, 0.78]]); vein([[1.15, 0.45], [1.5, 0.55], [1.8, 0.5]]);
+      for (const [a, y, t] of [[1.0, 0.3, 0.2], [1.25, 0.85, -0.3], [1.9, 0.62, 0.35], [1.5, 0.5, 0.1], [2.1, 0.25, -0.2]]) shard(m, V, AG, M.on(a, y, 0.98), 0.2, 0.045, a, t, 4);
     });
     m.sock('use', [0.1, 0, 1.2], 180);
   } },
@@ -205,39 +221,39 @@ export const MODELS = {
   // Bouche de mine : massif en gradins (une marche tous les 0,5 à 0,6 m jusqu'au sommet, 4,4 m), galerie boisée ouverte vers +Z
   // (1,7 m entre les poteaux, 2,25 m sous le chapeau, 2,4 m de profondeur) où l'on entre vraiment ; roche pleine des deux côtés et derrière.
   cave_entrance: { spec: { fit: [6.7, 7.0], h: [4.2, 4.8], tris: 1233, nodes: ['leaves'], socks: ['door', 'perch'] }, build(m) {
-    const S = 'stone_rock', W = 'wood_prop', G = 0x45433b, GD = 0x383630, GT = 0x525045, X = 0.92, H = 2.36, Zb = -1.5, Zf = 0.98;
-    crag(m, S, G, { at: [-1.8, -0.5], r: [1.4, 1.56], n: 8, tiers: [[0.58, 1.0], [1.15, 0.87, 0.12, -0.04], [1.75, 0.74, 0.24, -0.1], [2.42, 0.62, 0.36, -0.16]], tcol: GT, clip: (p) => { p[0] = Math.min(p[0], -X); return p; } });
-    crag(m, S, GD, { at: [1.78, -0.42], r: [1.42, 1.48], n: 8, tiers: [[0.55, 1.0], [1.12, 0.88, -0.1], [1.7, 0.76, -0.22, -0.06], [2.28, 0.64, -0.34, -0.1], [2.86, 0.5, -0.5, -0.24]], tcol: GT, clip: (p) => { p[0] = Math.max(p[0], X); return p; } });
-    crag(m, S, GD, { at: [0, -2.42], r: [2.5, 0.92], n: 9, tiers: [[0.6, 1.0], [1.2, 0.92, 0, 0.03], [1.8, 0.84, 0, 0.07], [2.4, 0.76, 0, 0.1], [2.98, 0.64, 0, 0.14]], tcol: GT });
-    crag(m, S, G, { at: [0, -0.36], r: [1.5, 1.22], n: 8, y0: H, tiers: [[3.02, 1.0]], tcol: GT, ao: 0 });
-    crag(m, S, G, { at: [0.05, -1.75], r: [1.42, 1.25], n: 7, y0: 2.9, tiers: [[3.5, 1.0], [3.98, 0.76, 0, -0.08], [4.42, 0.52, 0.05, -0.14]], tcol: GT, ao: 0 });
-    rock(m, S, G, { at: [-1.5, 0.2], r: [0.62, 0.72], y: [0, 2.5], n: 8, top: 0.74, tcol: GT, clip: (p) => { p[0] = Math.min(p[0], -X); return p; } }); rock(m, S, GD, { at: [1.5, 0.22], r: [0.62, 0.7], y: [0, 2.62], n: 8, top: 0.74, tcol: GT, clip: (p) => { p[0] = Math.max(p[0], X); return p; } });
-    rock(m, S, G, { at: [-2.62, 0.62], r: [0.5, 0.42], y: [0, 0.6], top: 0.72, tcol: MOSS }); rock(m, S, GD, { at: [2.66, 0.56], r: [0.46, 0.44], y: [0, 0.56], top: 0.72, tcol: GT });
-    rock(m, S, GD, { at: [-2.3, -2.5], r: [0.8, 0.7], y: [0, 1.2], top: 0.7, tcol: GT }); rock(m, S, G, { at: [2.36, -2.4], r: [0.76, 0.74], y: [0, 1.75], top: 0.66, tcol: MOSS });
-    const dk = (x, y, z) => 0.55 + 0.45 * Math.max(0, Math.min(1, (z - Zb) / (Zf - Zb))) ** 2; // la galerie : parois sombres, noires au fond
-    for (const q of [[[-X + 0.02, 0, Zf], [-X + 0.02, 0, Zb], [-X + 0.02, H, Zb], [-X + 0.02, H, Zf]], [[X - 0.02, 0, Zb], [X - 0.02, 0, Zf], [X - 0.02, H, Zf], [X - 0.02, H, Zb]], [[-X, 0, Zb], [X, 0, Zb], [X, H, Zb], [-X, H, Zb]], [[-X, H, Zb], [X, H, Zb], [X, H, Zf], [-X, H, Zf]]])
-      m.put(quad(...q), S, 0x1d1b18, { jit: 0, ao: 0.4, shade: dk });
-    for (const [z, k] of [[Zf - 0.11, 1], [-0.2, 0.6]]) { // cadres de boisage : deux poteaux et un chapeau, le second plus sombre au fond
-      for (const sx of [-1, 1]) blk(m, W, mul(0x4a3524, k), sx * (X + 0.13) - 0.1, sx * (X + 0.13) + 0.1, 0, 2.26, z - 0.11, z + 0.11, { rot: [0, 0, -sx * 0.02] });
-      blk(m, W, mul(0x503a27, k), -X - 0.36, X + 0.36, 2.25, 2.5, z - 0.13, z + 0.13, { ao: 0 });
-    }
-    for (const sx of [-1, 1]) m.put(box(0.1, 0.62, 0.12), W, 0x443020, { at: [sx * (X - 0.08), 2.02, Zf - 0.11], rot: [0, 0, sx * 0.7], jit: 0.02, ao: 0 }); // aisseliers
+    // Une seule masse asymétrique : contour anguleux, 3 pans cassés, surplomb au-dessus de l'ouverture, blocs au pied.
+    const S = 'stone_rock', X = 0.9, H = 2.32, Zb = -1.5, Zf = 0.98, TOP = 0x7a766a, FACE = 0x5f5b50, HOLLOW = 0x33312b;
+    const O = [[-3.15, 1.05], [-2.95, -0.9], [-2.3, -2.35], [-0.9, -3.0], [0.9, -2.95], [2.35, -2.3], [3.05, -0.8], [2.85, 0.95], [1.9, 1.55], [1.1, 1.35], [-1.05, 1.45], [-2.0, 1.6]];
+    const rings = [[1.0, 0, 0, 0], [1.03, 1.1, 0.02, -0.03], [0.96, 2.3, 0.06, -0.08], [0.84, 3.25, -0.15, -0.2], [0.6, 4.05, -0.45, -0.45], [0.3, 4.5, -0.7, -0.7]];
+    const R = rings.map(([k, y, dx, dz]) => O.map(([x, z], i) => { const j = 1 + m.r(-0.05, 0.05); return [x * k * j + dx, y + (i % 3 === 0 && y > 0 && y < 4.4 ? m.r(-0.12, 0.12) : 0), z * k * j + dz]; }));
+    const n = O.length, T = [], U = [];
+    for (let k = 0; k + 1 < R.length; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (k <= 1 && i === 9) continue; T.push([R[k][i], R[k + 1][i], R[k + 1][j]], [R[k][i], R[k + 1][j], R[k][j]]); }
+    const hub = mid(R.at(-1)); for (let i = 0; i < n; i++) U.push([hub, R.at(-1)[(i + 1) % n], R.at(-1)[i]]);
+    m.put(tris(T), S, FACE, { jit: 0.1, ao: 0.25 }); m.put(tris(U), S, TOP, { jit: 0.06, ao: 0 });
+    const A = R[0], B = R[1], P0 = A[9], P1 = A[10], Q0 = B[9], Q1 = B[10];
+    const dk = (x, y, z) => 0.35 + 0.65 * Math.max(0, Math.min(1, (z - Zb) / (Zf - Zb))) ** 2;
+    for (const q of [[[-X, 0, 1.5], [-X, 0, Zb], [-X, H, Zb], [-X, H, 1.5]], [[X, 0, Zb], [X, 0, 1.4], [X, H, 1.4], [X, H, Zb]], [[-X, 0, Zb], [X, 0, Zb], [X, H, Zb], [-X, H, Zb]], [[-X, H, Zb], [X, H, Zb], [X, H, 1.4], [-X, H, 1.5]], [[-X, 0.01, Zb], [-X, 0.01, 1.5], [X, 0.01, 1.4], [X, 0.01, Zb]]])
+      m.put(quad(...q), S, HOLLOW, { jit: 0, ao: 0.3, shade: dk });
+    m.put(box(2.7, 0.42, 0.9), S, FACE, { at: [-0.1, H + 0.5, 1.55], rot: [0.12, 0.05, -0.04], jit: 0.06, ao: 0 });
+    for (const [x, y, z, w, h, d, ry] of [[-2.75, 1.6, -0.2, 0.25, 1.9, 1.4, 0.25], [0.2, 1.9, -2.8, 1.8, 1.7, 0.25, 0.1], [2.75, 1.2, -0.4, 0.25, 1.5, 1.5, -0.3]]) m.put(box(w, h, d), S, mul(FACE, 0.9), { at: [x, y, z], rot: [0, ry, 0], jit: 0.08, ao: 0.2 });
+    for (const [x, z, r, h] of [[-2.9, 1.3, 0.42, 0.5], [-2.1, 1.75, 0.34, 0.38], [-1.35, 1.85, 0.28, 0.3], [1.45, 1.75, 0.36, 0.42], [2.3, 1.35, 0.44, 0.55], [2.85, 0.2, 0.32, 0.36], [-3.0, -1.6, 0.36, 0.4]]) rock(m, S, tone(m, FACE, 0.1), { at: [x, z], r: [r, r * 0.85], y: [0, h], n: 5, cham: 0.2, top: 0.7, tcol: TOP, rot: m.r(0, 3) });
+    for (const sx of [-1, 1]) blk(m, 'wood_prop', 0x4a3524, sx * 1.02 - 0.09, sx * 1.02 + 0.09, 0, 2.3, 1.42, 1.6, { rot: [0, 0, -sx * 0.02] });
+    blk(m, 'wood_prop', 0x503a27, -1.25, 1.25, 2.3, 2.52, 1.4, 1.62, { ao: 0 }); // cadre de boisage de l'entrée
     m.node('leaves', [0, 1.2, 0]);
     for (const [x, y, z, ry, s] of [[-2.2, 1.42, 0.5, 0.4, 0.62], [2.3, 0.82, 0.62, -0.5, 0.56], [-1.3, 3.22, 0.2, 0.2, 0.5], [1.5, 3.2, -0.2, -0.9, 0.55], [0.5, 4.58, -2.0, 0.6, 0.4]]) for (const d of [0, 1.57]) m.leaf(9, [x, y, z], [s * 0.6, s], [0.25, ry + d, 0], 0x8a9a70);
     m.sock('door', [0, 0, Zf]); m.sock('perch', [0.1, 4.42, -1.85]);
   } },
-
   // Colonne brisée : socle carré, base, trois tambours cannelés à collier ; la cassure descend en trois marches (1,05, 1,6, 2,15 m).
-  pillar_broken: { spec: { fit: [1.25, 1.25], h: [2.0, 2.3], tris: 444, socks: ['perch'] }, build(m) {
-    const S = 'stone_pillar', d = Math.PI / 180, part = (g, c, tc = CUT_L) => { m.put(g.side, S, c, { jit: 0.05, ao: 0.25 }); if (g.top) m.put(g.top, S, tc, { jit: 0.05, ao: 0 }); };
-    blk(m, S, CUT_D, -0.58, 0.58, 0, 0.3, -0.58, 0.58, { rot: [0, 0.06, 0] });
-    part(revolve([[0.5, 0.3], [0.5, 0.4], [0.41, 0.5]], { s: 12, cap: true, hub: 0.5 }), CUT_D, CUT);
-    part(revolve([[0.385, 0.5], [0.375, 0.93], [0.455, 0.99], [0.455, 1.05]], { s: 12, flute: 0.1, cap: true, hub: 1.05 }), CUT);
-    part(revolve([[0.375, 1.05], [0.365, 1.48], [0.445, 1.54], [0.445, 1.6]], { s: 8, flute: 0.1, a0: 100 * d, a1: 340 * d, cap: true, walls: true, at: [-0.02, 0.01] }), tone(m, CUT, 0.08), CUT_D);
-    part(revolve([[0.365, 1.6], [0.355, 2.1]], { s: 4, flute: 0.1, a0: 160 * d, a1: 280 * d, cap: true, hub: 2.17, walls: true, top: (i) => [0.06, -0.04, 0.05, -0.06, 0.02][i], at: [-0.03, 0] }), tone(m, CUT, 0.08), CUT_D);
+pillar_broken: { spec: { fit: [1.25, 1.25], h: [2.0, 2.3], tris: 444, socks: ['perch'] }, build(m) {
+    // Fût à 10 pans cannelé, base moulurée, cassure en biais, un tambour couché.
+    const S = 'stone_pillar', part = (g, c, tc = CUT_L, o = {}) => { m.put(g.side, S, c, { jit: 0.05, ao: 0.2, ...o }); if (g.top) m.put(g.top, S, tc, { jit: 0.05, ao: 0, ...o }); };
+    blk(m, S, CUT_D, -0.6, 0.6, 0, 0.22, -0.6, 0.6, { rot: [0, 0.05, 0] });
+    part(revolve([[0.52, 0.22], [0.52, 0.32], [0.46, 0.36], [0.46, 0.44], [0.4, 0.5]], { s: 10, cap: false }), CUT_D, CUT);
+    part(revolve([[0.36, 0.5], [0.35, 2.12]], { s: 10, flute: 0.12, cap: true, hub: 2.1, top: (i) => [-0.1, -0.04, 0.02, 0.05, 0.02, -0.05, -0.12, -0.17, -0.18, -0.15][i] }), CUT);
+    const lie = { at: [0.62, 0.35, 0.0], rot: [0, 0.5, Math.PI / 2], jit: 0.05, ao: 0.2 }, rim = (i) => { const a = (i * TAU) / 10, r = 0.34 * (i % 2 ? 0.88 : 1); return [Math.cos(a) * r, 0, Math.sin(a) * r]; };
+    m.put(revolve([[0.34, 0], [0.34, 0.46]], { s: 10, flute: 0.12 }).side, S, tone(m, CUT, 1.02), lie); m.put(tris(Array.from({ length: 10 }, (_, i) => [[0, 0, 0], rim(i), rim((i + 1) % 10)])), S, CUT_L, { ...lie, ao: 0 }); // le bout visible est plein
     m.sock('perch', [-0.2, 2.13, -0.16]);
   } },
-
   // Pan de mur en ruine : semelle et cinq assises de pierres de taille ; le bout +X descend en escalier (une assise de 0,4 m par marche),
   // le bout -X est en harpe (une pierre d'attente sur deux), le dessus du haut bout est un chemin de 0,6 m.
   ruin_wall_01: { spec: { fit: [2.1, 0.9], h: [2.2, 2.4], tris: 1100, nodes: ['ivy_leaves'], socks: ['perch'] }, build(m) {
@@ -257,19 +273,19 @@ export const MODELS = {
 
   // Statue brisée : deux degrés, un piédestal à corniche, un gisant debout en robe, l'épée plantée devant lui ; tête et bras droit
   // manquent (la tête repose sur le premier degré). On monte par les degrés, la corniche, la ceinture, la garde, jusqu'aux épaules.
-  statue_broken: { spec: { fit: [1.6, 1.6], h: [2.2, 2.5], tris: 550, socks: ['perch', 'use'] }, build(m) {
-    const S = 'stone_statue', ST = 0x6b695c, SD = 0x55544a, SL = 0x78766a, part = (g, c, o = {}) => { m.put(g.side, S, c, { jit: 0.05, ao: 0, ...o }); if (g.top) m.put(g.top, S, c, { jit: 0.04, ao: 0 }); };
-    blk(m, S, SD, -0.75, 0.75, 0, 0.28, -0.75, 0.75); blk(m, S, ST, -0.53, 0.53, 0.28, 0.56, -0.53, 0.53); blk(m, S, SD, -0.37, 0.37, 0.56, 1.04, -0.37, 0.37); blk(m, S, SL, -0.46, 0.46, 1.04, 1.15, -0.46, 0.46);
-    part(revolve([[0.31, 1.15], [0.3, 1.24], [0.26, 1.48], [0.215, 1.68]], { s: 8, el: 0.78, flute: 0.07 }), ST); // robe aux plis
-    part(revolve([[0.215, 1.66], [0.29, 1.7], [0.29, 1.76], [0.22, 1.78]], { s: 8, el: 0.78 }), SD); // ceinture : prise
-    part(revolve([[0.22, 1.78], [0.27, 2.0], [0.3, 2.2], [0.2, 2.28]], { s: 8, el: 0.62, cap: true, hub: 2.32, top: (i) => (i < 4 ? 0.1 : -0.06) }), ST); // buste, cassé en biais aux épaules
-    m.put(box(0.13, 0.42, 0.14), S, SL, { at: [-0.3, 2.0, 0.05], rot: [-0.5, 0, 0.12], jit: 0.02, ao: 0 }); m.put(box(0.13, 0.13, 0.34), S, SL, { at: [-0.2, 1.86, 0.2], rot: [0, 0.5, 0], jit: 0.02, ao: 0 }); // bras gauche replié sur la garde
-    lump(m, S, SD, [0.3, 2.14, 0], 0.1, 5, 3, [1, 0.8, 1], { jit: 0.08 }); // moignon de l'épaule droite
-    blk(m, S, SL, -0.035, 0.035, 1.15, 1.98, 0.25, 0.3); blk(m, S, SL, -0.2, 0.2, 1.8, 1.87, 0.23, 0.32); // l'épée, pointe au socle ; la garde : prise
-    lump(m, S, ST, [0.61, 0.42, 0.61], 0.14, 6, 4, [0.9, 1.05, 1], { jit: 0.06, rot: [0.5, 0.8, 1.2] }); // la tête tombée
+statue_broken: { spec: { fit: [1.6, 1.6], h: [2.2, 2.5], tris: 550, socks: ['perch', 'use'] }, build(m) {
+    // Figure drapée debout, tête et bras droit manquants, tête tombée au pied du socle, plis d'au moins 8 cm.
+    const S = 'stone_statue', ST = 0x6b695c, SD = 0x55544a, SL = 0x78766a, part = (g, c, o = {}) => { m.put(g.side, S, c, { jit: 0.05, ao: 0.1, ...o }); if (g.top) m.put(g.top, S, c, { jit: 0.04, ao: 0, ...o }); };
+    blk(m, S, SD, -0.74, 0.74, 0, 0.22, -0.74, 0.74); blk(m, S, ST, -0.56, 0.56, 0.22, 0.4, -0.56, 0.56);
+    part(revolve([[0.36, 0.4], [0.34, 0.62], [0.3, 1.3], [0.26, 1.62]], { s: 12, el: 0.8, flute: 0.26 }), ST);
+    part(revolve([[0.26, 1.6], [0.3, 1.66], [0.3, 1.72], [0.25, 1.76]], { s: 12, el: 0.8 }), SD);
+    part(revolve([[0.25, 1.76], [0.3, 1.95], [0.33, 2.14], [0.22, 2.24], [0.1, 2.28]], { s: 10, el: 0.66, flute: 0.12, cap: true, hub: 2.3, top: (i) => (i < 5 ? 0.06 : -0.05) }), ST);
+    m.put(box(0.15, 0.5, 0.16), S, SL, { at: [-0.36, 1.86, 0.04], rot: [-0.25, 0, 0.15], jit: 0.02, ao: 0 });
+    m.put(box(0.14, 0.14, 0.36), S, SL, { at: [-0.3, 1.64, 0.22], rot: [0, 0.3, 0], jit: 0.02, ao: 0 });
+    lump(m, S, SD, [0.34, 2.08, 0], 0.11, 5, 3, [1, 0.8, 1], { jit: 0.08 });
+    lump(m, S, ST, [0.5, 0.53, 0.5], 0.14, 6, 4, [0.9, 1.05, 1], { jit: 0.06, rot: [0.5, 0.8, 1.2] });
     m.sock('perch', [0, 2.3, 0]); m.sock('use', [0, 0, 1.3], 180);
   } },
-
   // Brasero de pierre : dé carré, fût à collier, vasque évasée cerclée de fer, braises éteintes au creux (le feu du jeu s'y pose à 1,35 m).
   brazier_ruin: { spec: { fit: [1.15, 1.15], h: [1.4, 1.6], tris: 611, socks: ['use'] }, build(m) {
     const S = 'stone_brazier', I = 'iron_band', ST = 0x5a5146, FE = 0x4a342a; m.mat(I, { metal: 0.85, rough: 0.5 });
@@ -311,7 +327,7 @@ export const MODELS = {
 
   // Tombe : stèle à épaules et tête ronde un peu penchée sur son socle, dalle basse fendue devant elle (on y pose les pieds).
   tombstone_01: { spec: { fit: [0.9, 1.4], h: [1.0, 1.15], tris: 453, socks: ['use'] }, build(m) {
-    const S = 'stone_grave', G = 0x4a4944, GD = 0x3b3a36, GL = 0x56554f;
+    const S = 'stone_grave', G = 0x767570, GD = 0x62615d, GL = 0x84837d;
     blk(m, S, GD, -0.4, 0.4, 0, 0.2, -0.66, -0.3);
     const at = [0, 0.2, -0.48], rot = [-0.07, 0, 0.035];
     m.put(prismXY([[-0.33, 0], [0.33, 0], [0.33, 0.44], [-0.33, 0.44]], -0.08, 0.08), S, G, { at, rot, jit: 0.02, ao: 0.2 });
@@ -342,7 +358,7 @@ export const MODELS = {
   // Palissade brûlée : sept pieux calcinés, deux encore pointus, les autres rongés jusqu'à des chicots ; une lisse tient au revers.
   // On passe par la brèche (deux chicots à 1,3 m) : chicot de 0,7 m, lisse, chicots, puis les pieux de plus en plus hauts.
   palisade_burnt: { spec: { fit: [2.1, 0.6], h: [2.8, 3.2], tris: 519, socks: ['perch'] }, build(m) {
-    const S = 'wood_charred', CH = 0x211c18, BR = 0x3a2a1f, AS = 0x4b4843, H = [2.95, 2.5, 1.9, 1.3, 1.28, 0.7, 2.15], z0 = 0.05;
+    const S = 'wood_charred', CH = 0x3c342e, BR = 0x65503c, AS = 0x6a6660, H = [2.95, 2.5, 1.9, 1.3, 1.28, 0.7, 2.15], z0 = 0.05;
     H.forEach((h, i) => {
       const x = -0.86 + i * 0.2867, r = m.r(0.125, 0.14), sharp = i === 0 || i === 6, lean = [m.r(-0.03, 0.03), m.r(-0.02, 0.02)];
       const prof = sharp ? [[r * 1.05, 0], [r, h * 0.5], [r * 0.92, h - 0.42], [0.025, h]] : [[r * 1.05, 0], [r, h * 0.55], [r * 0.86, h - 0.16], [r * (h < 1.5 ? 0.62 : 0.4), h]];

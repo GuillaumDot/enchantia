@@ -83,7 +83,7 @@ export function applyDarkDioramaRecipe(root, opts = {}) { // Vertex AO, x0.55, r
       if (s.map && s.map.name === 'veg_leaf_atlas') s.map = SHARED.leaf || (SHARED.leaf = s.map);
       const rigged = opts.cat === 'human' || opts.cat === 'piece'; // vêtements skinnés : pas de vent d'arbre (la cape suit l'os Cape)
       const sway = !rigged && (!!opts.sway || /leaf|leaves|banner|cloth|cape/i.test(path)), surf = !sway && SURF_CAT.test(opts.cat) ? surfUniform(o, m.name, path) : null; // objets, armes, bêtes : matière lue dans le nom (gfx_surface.js)
-      patchDarkDioramaMaterial(s, { sway, surf, rimLight: !!opts.rim || opts.cat === 'beast', build: opts.cat === 'building', dither: rigged || opts.cat === 'beast' ? false : sway ? true : 'hole' }); // bêtes = acteurs : rim discret, pas de reflet vitreux
+      patchDarkDioramaMaterial(s, { sway, surf, decor: !!o.geometry.getAttribute('_surf'), rimLight: !!opts.rim || opts.cat === 'beast', build: opts.cat === 'building', dither: rigged || opts.cat === 'beast' ? false : sway ? true : 'hole' }); // bêtes = acteurs : rim discret, pas de reflet vitreux
       if (Array.isArray(o.material)) o.material[i] = s; else o.material = s;
     });
     if (o.isSkinnedMesh) root.userData.skinned = true; // Base Mesh futur : AnimationMixer branché par anim3d

@@ -6,11 +6,30 @@ import { girdle, strap, block, horn, lathe, sheet, on, V } from './trim.mjs';
 const TAU = Math.PI * 2, tipped = (m) => ({ ...m, bone: 'Head' }), oval = (y0, w, h, z0) => (x, y, z) => Math.min((1 - Math.hypot(x / w, (y - y0) / h)) * Math.min(w, h), z - z0);
 const face = oval(1.652, 0.074, 0.107, 0.0);
 
-// Voile : lin posé sur les cheveux, serré d'un bandeau, qui tombe sur les épaules et dans le dos.
+// Voile : pans larges et lisses, 3-4 grands plis derrière les épaules, ourlet de 1,5 cm, bande sous le menton.
 export function veil(K) {
-  const b = BODY[K.b], G = skull(0.02, { tag: 8 }); G.cone([0, 1.7, -0.045], [0, 1.36, -0.075], 0.098, 0.15, { bone: 'Neck', part: 'Torso', k: 0.05, s: [1.04, 1, 0.72] }); dress(b.B, 0.03, (q) => isTorso(q) || isArm(q), { tag: 8, k: 0.035 }, G);
-  const relief = (x, y, z) => 0.007 * Math.sin(Math.atan2(x, z) * 10 + 0.6) * ss(1.66, 1.42, y), front = (x, y, z) => Math.min(z + 0.018 - 0.05 * ss(1.6, 1.42, y), 1.602 - y), low = (a) => 1.4 - 0.075 * ss(1.5, Math.PI, Math.abs(a)) + 0.006 * Math.sin(a * 11), f = (x, y, z) => G.dist(x, y, z);
-  return { arms: true, soft: { G, h: 0.005, tris: K.lod ? 180 : 540, relief, open: [face, front, (x, y, z) => low(Math.atan2(x, z)) - y, (x, y) => Math.abs(x) - 0.2], line: (x, y, z) => y < 1.66, rim: 0.005 }, trim: [tipped(girdle(f, (a) => 1.757 - 0.02 * (1 - Math.cos(a)), 0.016, { n: K.n(20), out: 0.005, reg: 9 }))] };
+  const b = BODY[K.b], G = skull(0.02, { tag: 8 });
+  G.cone([0, 1.7, -0.045], [0, 1.35, -0.080], 0.102, 0.165, { bone: 'Neck', part: 'Torso', k: 0.055, s: [1.08, 1, 0.74] });
+  dress(b.B, 0.032, (q) => isTorso(q) || isArm(q), { tag: 8, k: 0.038 }, G);
+  // 3-4 grands plis lisses uniquement derrière les épaules (jamais de stries fines type cheveux)
+  const relief = (x, y, z) => {
+    const a = Math.atan2(x, z), backW = ss(0.95, 1.85, Math.abs(a));
+    return 0.010 * Math.sin(a * 4 + 0.35) * backW * ss(1.66, 1.40, y);
+  };
+  const front = (x, y, z) => Math.min(z + 0.018 - 0.05 * ss(1.6, 1.42, y), 1.602 - y);
+  const low = (a) => 1.39 - 0.08 * ss(1.4, Math.PI, Math.abs(a)) + 0.008 * Math.cos(a * 3);
+  const f = (x, y, z) => G.dist(x, y, z);
+  const skin = skull(0.002).dist;
+  const trim = [
+    tipped(girdle(f, (a) => 1.757 - 0.02 * (1 - Math.cos(a)), 0.016, { n: K.n(20), out: 0.005, reg: 9 })),
+    // Bande de lin sous le menton (guimpe)
+    ...(K.lod ? [] : [1, -1].map((q) => strap(skin, [[0.086 * q, 1.665, 0.008], [0.076 * q, 1.615, 0.032], [0.046 * q, 1.578, 0.058], [0.002 * q, 1.565, 0.068]], 0.018, { n: 4, out: 0.005, reg: 8 }))),
+  ];
+  return {
+    arms: true,
+    soft: { G, h: K.lod ? 0.0075 : 0.0055, tris: K.lod ? 150 : 410, relief, open: [face, front, (x, y, z) => low(Math.atan2(x, z)) - y, (x, y) => Math.abs(x) - 0.21], marks: K.lod ? [] : [[(x, y, z) => low(Math.atan2(x, z)) + 0.015 - y, 9]], line: (x, y, z) => y < 1.66, rim: 0.015 },
+    trim,
+  };
 }
 // Béguin : coiffe de lin serrée, liée sous le menton.
 export function biggin(K) {
