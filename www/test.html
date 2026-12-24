@@ -1555,7 +1555,7 @@ Object.assign(EXPORTS, {
 CORE.push('zone_ledger', 'foyer_loot', 'foyer', 'farm_haul', 'zone_walk', 'zone_threat', 'zone_bounty', 'zone_raid'); ALL.push('zone_ledger', 'foyer_loot', 'foyer', 'farm_haul', 'zone_walk', 'zone_threat', 'zone_bounty', 'zone_raid');
 Object.assign(EXPORTS, {
   zone_ledger: 'LEDGER r1 loopOf loopAt homeOf lose lossOf lossTap living mightOf forceOf nearTown heroTook',
-  foyer_loot: 'HOARD GOOD_ITEM raider ruinOf deadOf putHoard drawHoard hoardOf tallyHoard orphan tendHoard keepShare gather unload leaveCamp',
+  foyer_loot: 'HOARD GOOD_ITEM raider ruinOf deadOf putHoard drawHoard hoardOf tallyHoard orphan tendHoard keepShare gather unload leaveCamp takeOver',
   foyer: 'FOY foyerName holderOf peopleFoyers weaken stepFoyers',
   farm_haul: 'HAUL farmPlaces handsAt heldBy workRate haulLeft haulTake stepHaul',
   zone_walk: 'WALK trip tripAt walkOf walkGoal walkLine',
@@ -17106,6 +17106,14 @@ await test('Zones : affichage — l\'écran : l\'annonce passe par le bandeau de
 await test('Zones : relecture, le poste de frontière d\'un soldat ne touche pas aux préparations que le héros connaît', async () => {
   const { s } = await etatsOf(), p = s.playerIdx, W = await import(SRC + 'ward_posts.js'), Al = await import(SRC + 'alchemy.js'); s.ext[p].pk = [0, 1, 2, 3, 4]; M.zone_border.stepBorders(s); assert(Al.knownCount(s, p) === 5, 'minuit passe, les cinq recettes restent : ' + Al.knownCount(s, p));
   const g = s.ext.findIndex((e) => e && e.qt !== undefined && e.town !== undefined); s.ext[g].pk = [3]; const q = W.postOf(s, g); assert(!q || !Array.isArray(q), 'un garde qui sait une recette garde un vrai poste');
+});
+await test('Zones : relecture, le trésor d\'un foyer vidé passe à ceux qui s\'y installent, et ne se dédouble pas quand la fiche des morts se ferme d\'abord', async () => {
+  const L = M.foyer_loot, C = M.causes, prep = async () => { const w = await loopWorld(), { s, Z, FI } = w, i = bandHome(s), gid = Z.f[i][FI.GRP], r = C.recOf(s, gid); still(s); r.c = 235; r.f = 40; r.l = { 5: 12 }; L.tallyHoard(s, i); for (const j of C.groupsOf(s, true).G.get(gid).ids.slice()) w.A.slay(s, j, 'soldier', -1, false); M.state.drainSimEvents(s); s.czi = null; return { ...w, i, gid, r, F: Z.f[i] }; };
+  { const { s, A, i, F, FI } = await prep(); loopRun(s, 1); assert(F[FI.GRP] === -1 && F[FI.PURSE] === 235 && F[FI.FOOD] >= 40, 'morts : tout reste au lieu ' + F.join());
+    const R = C.registry(s), id = R.n++, ids = []; R.g[id] = { k: 'band', st: 'ambush', d: s.day, t: ['r', 0], w: [F[FI.X], F[FI.Y]], p: [F[FI.X], F[FI.Y]], c: 7, f: 3 }; for (let k = 0; k < 3; k++) ids.push(A.bring(s, F[FI.X] + k, F[FI.Y], { faction: 2, bitFlags: M.data_world.MATH_CAPS.FLAGS.HOSTILE, ageLife: 4 }, { grp: id, lead: k ? ids[0] : -1, home: [F[FI.X], F[FI.Y]], work: [F[FI.X], F[FI.Y]] })); s.czi = null; const f0 = F[FI.FOOD]; loopRun(s, 1);
+    const h = L.hoardOf(s, i), q = R.g[id]; assert(F[FI.GRP] === id && q.c === 242 && q.f >= f0 && q.l[5] === 12 && h.c === 242 && h.l[5] === 12, 'la bande d\'après a hérité du trésor : ' + JSON.stringify([F, q, h])); }
+  { const { s, i, gid, F, FI } = await prep(), W = M.wild_fate || await import(SRC + 'wild_fate.js'), R = C.registry(s).g, n0 = s.gnd ? s.gnd.size : 0; W.stepWildFate(s, C.groupsOf(s, true), R); assert(!R[gid], 'la fiche des morts est fermée'); loopRun(s, 1); const h = L.hoardOf(s, i);
+    assert(F[FI.GRP] === -1 && h.c === 235 && h.l[5] === 12 && (s.gnd ? s.gnd.size : 0) === n0, 'un seul trésor, au lieu, et pas de tas en double : ' + JSON.stringify([F, h.c, h.f, h.l, s.gnd && s.gnd.size - n0])); }
 });
 // <<< tests zones relecture simu
 // >>> tests zones accords

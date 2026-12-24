@@ -69,6 +69,9 @@ export function orphan(s, i, dead) {
   if (o) putHoard(s, i, o); else tally(s, i);
 }
 
+// Un groupe s'installe au lieu : ce que les précédents y ont laissé est à lui, bien pour bien ; une bande le porte sur sa fiche.
+export function takeOver(s, i, gid) { const o = raider(recOf(s, gid)) ? drawHoard(s, i) : null; s.w.zn.f[i][FI.GRP] = gid; if (o) putHoard(s, i, o); else tally(s, i); }
+
 function title(s, i) { const F = s.w.zn.f[i], X = extra(s, i), r = recOf(s, F[FI.GRP]), T = SETTLEMENTS[X.from]; return T ? `Butin pillé ${placeTo(T.name)}` : raider(r) || F[FI.KIND] === LAIR.CAMP ? 'Butin de brigands' : F[FI.KIND] === LAIR.CAVE ? 'Restes de proies' : 'Dépouilles'; }
 function lay(s, i) { // le trésor sort de la fiche et devient un vrai tas
   const F = s.w.zn.f[i], X = extra(s, i), g = recOf(s, F[FI.GRP]), o = drawHoard(s, i, raider(g) ? Math.max(1, X.n | 0) * HOARD.eat : 0), items = { ...o.it }; let n = 0;
@@ -124,9 +127,12 @@ export function unload(s) {
   });
   return k;
 }
-// Une bande sans repaire qui s'éteint laisse au camp ce qu'elle avait (wild_fate.js) : un tas que le monde reprend en cinq jours.
-export function leaveCamp(s, r) {
-  if (!raider(r) || !r.p || inView(s, r.p[0], r.p[1])) return null; const items = {}, at = bring.free(s, r.p[0], r.p[1]); if (!at) return null;
+// Une bande éteinte dont la fiche se ferme (wild_fate.js) : au foyer qu'elle tenait, son trésor reste au lieu, une seule fois (la ligne n'en
+// était que le reflet) ; sans repaire, un tas à son camp, que le monde reprend en cinq jours.
+export function leaveCamp(s, r, id = -1) {
+  if (!raider(r)) return null; const i = homeOf(s, id);
+  if (i >= 0) { const F = s.w.zn.f[i], X = extra(s, i), o = drawHoard(s, i); F[FI.PURSE] = o.c; F[FI.FOOD] = o.f; X.l = o.l; X.it = o.it; return null; }
+  if (!r.p || inView(s, r.p[0], r.p[1])) return null; const items = {}, at = bring.free(s, r.p[0], r.p[1]) || r.p;
   if (r.c > 0) items.copper = r.c | 0; if (r.f >= 1) items.bread = Math.floor(r.f); for (const k in r.l || {}) { const key = GOOD_ITEM[k]; if (r.l[k] >= 1) items[key] = (items[key] | 0) + Math.floor(r.l[k]); }
   r.c = 0; r.f = 0; delete r.l; return dropAt(s, at[0], at[1], items, { title: 'Butin de brigands' });
 }

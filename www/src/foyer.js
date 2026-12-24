@@ -18,7 +18,7 @@ import { FI, FOYER, znOf } from './zone_state.js';
 import { loopOf, homeOf, heroTook } from './zone_ledger.js';
 import { MINZ, wildOk, denOk } from './zone_lairs.js';
 import { lawOf } from './zone_law.js';
-import { raider, orphan, deadOf, tallyHoard, tendHoard, unload } from './foyer_loot.js';
+import { raider, orphan, takeOver, deadOf, tallyHoard, tendHoard, unload } from './foyer_loot.js';
 
 const FL = MATH_CAPS.FLAGS, CALM = { herd: 1, camp: 1, hermit: 1, fox: 1, gang: 1, nomad: 1, golem: 1 };
 const EASY = [[], ['band'], ['lynx'], ['band'], [], []]; // au pays de départ (zone 1) : ni goule au cimetière, ni meute ; tout au plus trois brigands sur la route
@@ -42,7 +42,7 @@ function claim(s, Z, I, only, reach) {
   const R = registry(s).g, L = [];
   for (const g of I.G.values()) { const r = R[g.id]; if (!r || !g.n || CALM[r.k] || homeOf(s, g.id) >= 0) continue; for (const i of only) { const F = Z.f[i], d = dist(F, g); if (d <= FOY.near || (d <= reach && guests(F).includes(r.k))) L.push([d, i, g.id, g.n]); } }
   const out = []; L.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  for (const [, i, id, n] of L) if (Z.f[i][FI.GRP] < 0 && homeOf(s, id) < 0) { Z.f[i][FI.GRP] = id; loopOf(s).f[i].n = n; out.push(i); }
+  for (const [, i, id, n] of L) if (Z.f[i][FI.GRP] < 0 && homeOf(s, id) < 0) { takeOver(s, i, id); loopOf(s).f[i].n = n; out.push(i); }
   return out;
 }
 
@@ -103,7 +103,7 @@ function seek(s, Z, I, i, day) {
   if (best.full) { id = swarm(s, best.g, best.r, F); if (id < 0) return false; }
   else if (!relocate(s, best.g.ids, F[FI.X], F[FI.Y], raider(best.r))) return false;
   else if (raider(best.r)) { const w = roadNear(F[FI.X], F[FI.Y]); best.r.t = ['r', w.r]; best.r.w = [w.x, w.y]; for (const j of best.g.ids) s.ext[j].work = best.r.w; note(s, 'move', id, { x: F[FI.X], y: F[FI.Y] }); }
-  F[FI.GRP] = id; return true;
+  takeOver(s, i, id); return true;
 }
 
 export function stepFoyers(s, Z, t, I) {

@@ -113,7 +113,7 @@ export function stepWildFate(s, I, R) {
   for (const id in R) { // plus personne : la fiche se referme (« la meute du Bois-Noir n'est plus »)
     if (+id >= top || I.G.has(+id) && I.G.get(+id).n) continue; // top : né aujourd'hui d'un groupe qui s'est scindé, I ne le connaît pas encore
     const r = R[id]; if (r.p && inView(s, r.p[0], r.p[1])) continue;
-    note(s, 'gone', +id, { x: r.p ? r.p[0] : 0, y: r.p ? r.p[1] : 0, was: r.k }); if (stepWildFate.gone) stepWildFate.gone(s, r); delete R[id]; gone++; // gone : ce qu'elle avait reste au camp (foyer_loot.js)
+    note(s, 'gone', +id, { x: r.p ? r.p[0] : 0, y: r.p ? r.p[1] : 0, was: r.k }); if (stepWildFate.gone) stepWildFate.gone(s, r, +id); delete R[id]; gone++; // gone : ce qu'elle avait reste au foyer ou au camp (foyer_loot.js)
   }
   return gone;
 }
