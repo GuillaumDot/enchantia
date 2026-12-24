@@ -47,8 +47,8 @@ const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, 
 export const nameOf = (n, e) => shortName(n, e); // prénom unique dans son bourg, titre compris (Frère, Maître) : npc_names.js
 const roleOf = (s, i) => npcRole(getNpc(s, i, N), s.ext[i]);
 const value = (k) => barterTrade.valueOf ? barterTrade.valueOf(k) : 3;
-const buyPrice = (s, i, k) => Math.max(1, Math.ceil(marketValue(s, i, k, value(k)) * socialChoose.price(s, i) * priceMood(s, i) * lookPrice(s, i) * haggle(s, s.playerIdx, i) * Math.min(1.35, memoPrice(s, i)))); // prix du lieu (economy.js) x accueil du bourg (repute.js) x client couvert de sang (wound_seen.js) x marchandage (knack_jobs.js)
-const sellPrice = (s, i, k) => Math.max(1, Math.floor(marketValue(s, i, k, value(k)) * 0.6 / haggle(s, i, s.playerIdx))); // prix du lieu : la rareté paie (economy.js) ; le meilleur marchandeur tire le prix (knack_jobs.js)
+const buyPrice = (s, i, k, v = value(k)) => Math.max(1, Math.ceil(marketValue(s, i, k, v) * socialChoose.price(s, i) * priceMood(s, i) * lookPrice(s, i) * haggle(s, s.playerIdx, i) * Math.min(1.35, memoPrice(s, i)))); // prix du lieu (economy.js) x accueil du bourg (repute.js) x client couvert de sang (wound_seen.js) x marchandage (knack_jobs.js)
+const sellPrice = (s, i, k, v = value(k)) => Math.max(1, Math.floor(marketValue(s, i, k, v) * 0.6 / haggle(s, i, s.playerIdx))); // prix du lieu : la rareté paie (economy.js) ; le meilleur marchandeur tire le prix (knack_jobs.js)
 export const followers = (s) => mates.men(s).length; // les gens de la troupe (mates.MAX au plus, squad.js)
 
 function shop(s, i) { // stock du métier : l'étal se garnit chaque matin dans les réserves du bourg, rien ne sort de nulle part
