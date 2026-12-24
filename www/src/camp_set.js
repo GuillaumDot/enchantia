@@ -7,67 +7,29 @@
 // Au retour du verrouillage, rien n'a bougé dans le monde (rest.dozeOff) : le camp est simplement là, chacun à sa place.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
-import { placeCampfire } from './camp.js'; import { hearthLit, relight } from './hearth.js';
+import { hearthLit } from './hearth.js';
 import { cookMeal } from './crafting.js';
-import { useEnv } from './interact_env.js';
 import { mates } from './squad.js';
-import { sendOn, nearKind, goOf } from './mate_go.js';
+import { askFire } from './mate_fire.js'; // le bois, le foyer, l'allumage
 import { stepCamp } from './npc_camp.js';
 import { lineOf } from './mate_lines.js';
 import { transientOf } from './climate.js';
-import { deadwoodAt } from './deadwood.js';
-import { RECIPES } from './data_gear.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const CAMPSET = Object.freeze({ idle: 45, resume: 30, ring: 2, room: 200, again: 5, warm: 5, eve: 17 * 60 }); // s (ou min de jeu) ; s ; cases ; structures ; min ; cases ; heure
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const night = (s) => s.minute >= 19 * 60 || s.minute < 6 * 60;
-const say = (s, i, k) => s.events.push({ t: 'mate_say', idx: i, k, text: lineOf(s, i, k), tick: s.tick });
 const RING = [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [2, 1], [-2, -1], [1, 2], [-1, -2], [2, 2], [-2, 2], [2, -2], [-2, -2]];
 
 // L'état de l'attente (le même que npc_wait.js, créé ici s'il n'existe pas encore : retour du verrouillage).
 export function waitState(s) { const T = transientOf(s); return T.wait || (T.wait = { x: 0, y: 0, m: 0, fire: null, said: {}, lit: {} }); }
 
-function lay(s, w, i, quiet) { // le feu du sac posé à côté de lui ; celui qui le pose le reprendra au départ (npc_wait.packUp)
-  const r = placeCampfire(s, i); if (!r.ok) return false;
-  const st = s.structures[r.sidx - 1]; w.fire = { by: i, uid: st ? st.uid : 0, x: r.x, y: r.y };
-  s.events.push({ t: 'wait_fire', idx: i, x: r.x, y: r.y, k: 'fire', quiet: quiet ? 1 : 0, tick: s.tick }); // quiet : il vient de parler, le geste suffit
-  return true;
-}
-
-const deadNear = (s, x, y) => { for (let d = 1; d <= 9; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === d && deadwoodAt(s, x + dx, y + dy)) return [x + dx, y + dy]; return null; }; // arbre au bois mort le plus proche du camp (9 cases : on reste à portée de voix)
-// Faire du feu au camp : 'fire' (sorti du sac), 'built' (monté sur place : planches et pierres, ou bois mort), 'deadwood' (parti ramasser
-// le bois tombé), 'chop' (parti couper du bois, hache en main) ou ''.
-export function makeFire(s, w, who, by = -1) {
-  if (hearthLit.camp(s, w, CAMPSET.warm)) return '';
-  const old = hearthLit.own(s, w); if (old) return who.some((i) => !(getNpc(s, i, N).bitFlags & FL.BEAST) && relight(s, i, old).ok) ? 'fire' : ''; // le nôtre est mort : on le rallume, on n'en pose pas un second
-  if ((s.structures || []).length >= CAMPSET.room) return '';
-  for (const i of who) if (((s.ext[i].inv || {}).campfire | 0) > 0 && lay(s, w, i, i === by)) return 'fire';
-  for (const i of who) {
-    const v = s.ext[i].inv || {}, n = getNpc(s, i, N), wood = (v.plank | 0) >= 2 ? 'plank' : (v.log | 0) >= 2 ? 'log' : '';
-    if (!wood || n.bitFlags & FL.BEAST) continue;
-    const own = (v.stone | 0) >= 2; if (!own && !nearKind(s, n.gridX, n.gridY, 'rock', 3)) continue;
-    v[wood] -= 2; if (!v[wood]) delete v[wood]; if (own) { v.stone -= 2; if (!v.stone) delete v.stone; }
-    v.campfire = (v.campfire | 0) + 1; s.events.push({ t: 'crafted', idx: i, out: 'campfire', cat: 'build', n: 1, tick: s.tick });
-    if (lay(s, w, i, true)) { say(s, i, 'build'); return 'built'; }
-  }
-  const need = RECIPES.campfire.inp; // bois mort du sac (deadwood.js) : la recette de l'Atelier, sans pierres
-  for (const i of who) {
-    const v = s.ext[i].inv || {}; if (getNpc(s, i, N).bitFlags & FL.BEAST || !Object.keys(need).every((k) => (v[k] | 0) >= need[k])) continue;
-    for (const k in need) { v[k] -= need[k]; if (!v[k]) delete v[k]; }
-    v.campfire = (v.campfire | 0) + 1; s.events.push({ t: 'crafted', idx: i, out: 'campfire', cat: 'build', n: 1, tick: s.tick });
-    if (lay(s, w, i, true)) { say(s, i, 'build'); return 'built'; }
-  }
-  const t = deadNear(s, w.x, w.y); // ramasser le bois tombé au pied d'un arbre proche du camp, à la main, avant d'en abattre un
-  for (let k = who.length - 1; t && k >= 0; k--) { // le dernier du rang y va : le meilleur reste de garde
-    const i = who[k]; if (goOf(s, i) || getNpc(s, i, N).bitFlags & FL.BEAST || (w.role && w.role[i] === 'guard')) continue;
-    if (sendOn(s, i, 'deadwood', t[0], t[1], { line: lineOf(s, i, 'chop') })) return 'deadwood';
-  }
-  for (const i of who) {
-    if (goOf(s, i) || useEnv.toolFor(s, i, 'chop') === null) continue;
-    const n = getNpc(s, i, N), t = nearKind(s, n.gridX, n.gridY, 'tree'); if (t && sendOn(s, i, 'chop', t[0], t[1], { line: lineOf(s, i, 'chop') })) return 'chop';
-  }
-  return '';
+// Faire du feu au camp (mate_fire.askFire) : 'fire' (sorti du sac, rallumé, monté sur place), 'deadwood' (parti au bois mort), 'chop' (parti
+// couper du bois) ou ''. by : celui qui a proposé le camp ; le guetteur reste à son poste, le dernier du rang y va d'abord.
+export function makeFire(s, w, who, by = -1, ask = false) {
+  if (hearthLit.camp(s, w, CAMPSET.warm) || askFire.busy(s) >= 0) return '';
+  const L = who.slice().reverse().filter((i) => !(w.role && w.role[i] === 'guard')), r = askFire(s, by >= 0 ? [by, ...L.filter((i) => i !== by)] : L, ask);
+  return !r.ok ? '' : r.k === 'built' ? 'fire' : r.k;
 }
 
 // Faut-il du feu ? La nuit, le soir, le froid, ou de quoi cuire dans un sac.
@@ -76,17 +38,18 @@ export function wantsFire(s, who) {
   const need = cookMeal.need; return who.some((i) => { const v = (s.ext[i] && s.ext[i].inv) || {}; return Object.keys(need).some((m) => Object.keys(need[m]).every((k) => (v[k] | 0) >= need[m][k])); });
 }
 
-// On s'installe (une fois par halte) : why 'idle' (le joueur a lâché l'écran) ou 'resume' (retour du verrouillage). Rend vrai si fait.
-export function campSet(s, w, who, why) {
+// On s'installe (une fois par halte) : why 'idle' (le joueur a lâché l'écran), 'resume' (retour du verrouillage) ou 'ask' (le héros l'a dit : by répond,
+// et le feu se fait de toute façon). Rend vrai si fait.
+export function campSet(s, w, who, why, by = -1) {
   const men = who.filter((i) => !(getNpc(s, i, N).bitFlags & FL.BEAST)); if (w.camp || !men.length) return false; // les bêtes seules ne campent pas
   let a = men[0]; for (const i of men) if (getNpc(s, i, N).loyalty > getNpc(s, a, P).loyalty) a = i;
-  w.camp = { why, t: s.tick, fire: wantsFire(s, who) };
-  s.events.push({ t: 'camp_set', idx: a, why, text: lineOf(s, a, why === 'resume' ? 'resume' : 'camp'), x: w.x, y: w.y, tick: s.tick });
-  if (w.camp.fire) makeFire(s, w, who, a);
+  const ask = why === 'ask'; if (ask && men.includes(by)) a = by; w.camp = { why, t: s.tick, fire: ask || wantsFire(s, who) };
+  s.events.push({ t: 'camp_set', idx: a, why, text: ask ? '' : lineOf(s, a, why === 'resume' ? 'resume' : 'camp'), x: w.x, y: w.y, tick: s.tick });
+  if (w.camp.fire) makeFire(s, w, who, a, ask);
   return true;
 }
 // Chaque minute de camp (npc_wait) : le feu voulu se fait dès que le bois est là (retour du bûcheron).
-campSet.tick = (s, w, who) => (w.camp && w.camp.fire && !w.fire && w.m % CAMPSET.again === 0 ? makeFire(s, w, who) : '');
+campSet.tick = (s, w, who) => (w.camp && w.camp.fire && !w.fire && w.m % CAMPSET.again === 0 ? makeFire(s, w, who, -1, w.camp.why === 'ask') : '');
 
 function freeRing(s, x, y, k, self) { // case libre autour du héros, à 1 ou 2 pas, une par compagnon
   for (let j = 0; j < RING.length; j++) { const [dx, dy] = RING[(j + k) % RING.length]; if (!(s.blocked && s.blocked(x + dx, y + dy, self))) return [x + dx, y + dy]; }

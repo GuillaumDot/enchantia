@@ -11,7 +11,7 @@ import { mates } from './squad.js';
 import { mateState, goOf, sendOn, nearKind } from './mate_go.js';
 import { traitsOf } from './hero_traits.js';
 import { fireNear } from './npc_wait.js'; import { hearthLit } from './hearth.js';
-import { waitState, makeFire } from './camp_set.js';
+import { waitState } from './camp_set.js'; import { askFire } from './mate_fire.js';
 import { brewOf } from './camp_work.js';
 import { brewAlchemy, cookMeal } from './crafting.js';
 import { smallAt, huntSmall } from './small_life.js';
@@ -25,7 +25,6 @@ import { COOKING_MATRIX } from './data_gear.js';
 import { RAW_FOOD } from './inventory.js';
 import { heldBy } from './memo.js';
 import { memLine } from './memo_say.js';
-import { deadwoodAt } from './deadwood.js';
 import { lineOf } from './mate_lines.js';
 import { jobOf, canDo, emit } from './mate_ask.js';
 import { moodOf, sexed, taleSay } from './mate_ask_lines.js';
@@ -47,20 +46,9 @@ export function dishOf(s, i) {
   const a = inv(s, i), b = inv(s, s.playerIdx);
   return DISHES.find((m) => { const need = cookMeal.need[m]; return need && Object.keys(need).every((k) => (a[k] | 0) + (b[k] | 0) >= need[k]); }) || '';
 }
-// Comment i ferait du feu : 'bag' (un feu dans le sac), 'build' (planches ou bûches, pierres), 'dead' (bois mort à 9 cases), 'chop' (une hache) ; ''.
-export function fireWay(s, i) {
-  const v = inv(s, i), n = getNpc(s, i, N); if (n.bitFlags & FL.BEAST) return '';
-  if ((v.campfire | 0) > 0) return 'bag';
-  if (((v.plank | 0) >= 2 || (v.log | 0) >= 2) && ((v.stone | 0) >= 2 || nearKind(s, n.gridX, n.gridY, 'rock', 3))) return 'build';
-  if ((v.twig | 0) >= 3 && (v.branch | 0) >= 2) return 'build';
-  for (let r = 1; r <= 9; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && deadwoodAt(s, n.gridX + dx, n.gridY + dy)) return 'dead';
-  return n.bitFlags & FL.ALIVE && nearKind(s, n.gridX, n.gridY, 'tree') ? 'chop' : '';
-}
-// Faire le feu au camp, là où est le héros. Rend ce que makeFire a fait ('' : rien).
-export function lightFire(s, i) {
-  const w = waitState(s), p = getNpc(s, s.playerIdx, P); if (!w.m) { w.x = p.gridX; w.y = p.gridY; }
-  return makeFire(s, w, [i, ...mates(s).filter((j) => j !== i)], i);
-}
+// Comment i ferait du feu : 'bag', 'build', 'dead', 'chop' ; '' (mate_fire.js). Faire le feu près du héros : { ok, k, text } ; i s'en charge.
+export const fireWay = (s, i) => askFire.way(s, i);
+export const lightFire = (s, i) => askFire(s, [i, ...mates(s).filter((j) => j !== i)]);
 
 // Part chasser le petit gibier à quelques cases (le geste du héros n'existe pas pour ça : la course porte son acte).
 export function goHunt(s, i) {
@@ -88,7 +76,7 @@ const SV = {
   brew: [(j, T, O, s, i) => j === 'herbalist' || j === 'priest' || discLevel(s, i, D.REMEDES) >= 10, 'Prépare-nous un remède.', (s, i) => !!brewOf(s, i), brew, 180],
   pray: [(j, T, O) => j === 'priest' || T === 'pious' || O === 'pilgrim' || O === 'novice', 'Dis une prière pour nous.', () => true, pray, 1200],
   fire: [(j, T, O) => /^(smith|mason|miner|logger)$/.test(j) || O === 'lumber' || O === 'miner' || O === 'smith', 'Monte-nous un feu.',
-    (s, i) => { const p = getNpc(s, s.playerIdx, P), w = s.wt && s.wt.wait; return !fireNear(s, p.gridX, p.gridY, 5) && !(w && hearthLit.camp(s, w, 5)) && !!fireWay(s, i); }, fire, 30],
+    (s, i) => { const p = getNpc(s, s.playerIdx, P), w = s.wt && s.wt.wait; return !fireNear(s, p.gridX, p.gridY, 5) && !(w && hearthLit.camp(s, w, 5)) && !!fireWay(s, i); }, fire, 5],
   blade: [(j, T, O) => j === 'smith' || O === 'smith', 'Jette un œil à ma lame.', (s) => !!wielded(s, s.playerIdx), blade, 60],
   spar: [(j, T, O, s, i) => j === 'soldier' || j === 'watch' || T === 'bold' || T === 'hot' || O === 'deserter' || discLevel(s, i, D.MELEE) >= 20, 'Entraînons-nous un peu.',
     (s) => { const h = hourOf(s), w = s.wt && s.wt.wait; return h >= 7 && h < 19 && !!w && w.m >= 2; }, spar, 1200],
@@ -140,7 +128,7 @@ function pray(s, i) {
   const T = traitsOf(s, i), j = jobOf(s, i);
   return PRAYER[j] || PRAYER[T.origin.k] || PRAYER.pious;
 }
-function fire(s, i) { const r = lightFire(s, i); return { fire: 'Voilà, le feu est posé.', built: lineOf(s, i, 'build'), deadwood: 'Je ramasse du bois mort, je reviens.', chop: 'Je vais couper du bois.' }[r] || ''; }
+function fire(s, i) { return lightFire(s, i).text; }
 function blade(s, i) {
   const L = weaponLore(wielded(s, s.playerIdx)); if (!L) return 'Tu n\'as rien à me montrer. Prends au moins un couteau.';
   const k = L.kills, name = L.name ? `« ${L.name} »… ` : '';

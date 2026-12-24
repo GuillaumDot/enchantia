@@ -7,14 +7,14 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { mates } from './squad.js';
-import { mateState } from './mate_go.js';
-import { kitOf, tend } from './mate_care.js';
+import { voiceChoices, voiceChoose, installMateVoice } from './mate_voice.js'; import { askHeal, stepHeal, kitFor } from './mate_heal.js'; import { bedDown, bedOf } from './mate_bed.js'; import { orderSay } from './mate_order_lines.js';
+import { orderChoices, orderChoose, installMateOrders, pitch, careMate } from './mate_order.js'; // les ordres de camp : dormir, feu, soin, camper, manger
 import { traitsOf } from './hero_traits.js';
 import { useItem } from './inventory.js'; import { isSkin, sipFrom, SKIN } from './surv_items.js';
 import { itemName } from './interact_env.js';
 import { cohAdd } from './squad_bonds.js';
 import { remember } from './memo.js';
-import { waitState, campSet } from './camp_set.js';
+import { waitState } from './camp_set.js'; import { askFire } from './mate_fire.js'; import { placeCampfire } from './camp.js'; import { kindle } from './deadwood.js';
 import { threatNear, waterAhead } from './mate_scout.js';
 import { askOf, bagOf, fetchOf, bump, close, emit, jobOf, MASK } from './mate_ask.js';
 import { fireWay, lightFire, mateServices, doService } from './mate_serve.js';
@@ -23,8 +23,6 @@ import { memoChoices } from './interact_memo.js';
 import { npcChoose } from './interact_npc.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
-const clock = (s) => (s.day | 0) * 1440 + (s.minute | 0);
-const night = (s) => { const h = ((s.minute / 60) | 0) % 24; return h >= 19 || h < 6; };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const WISE = new Set(['wary', 'sly']), FETCH = { hunt: 'Va chasser, il y a du gibier par ici.', fish: 'Va pêcher, l\'eau n\'est pas loin.', gather: 'Va cueillir, il y a des buissons.' };
 const humans = (s) => [s.playerIdx, ...mates(s).filter((j) => !(getNpc(s, j, N).bitFlags & FL.BEAST))];
@@ -44,17 +42,11 @@ function lend(s, a, b) {
   if (g) { setNpc(s, b, { thirst: Math.max(0, n.thirst - g * SKIN.gulp) }); s.events.push({ t: 'skin_share', idx: b, from: a, tick: s.tick }); }
   return g > 0;
 }
-// Il s'endort ici : au camp de nuit (npc_camp le réveille au départ, à l'alerte, au jour), ou pour un somme (mate_ask le réveille).
-function doze(s, i, nap) {
-  const n = getNpc(s, i, N), w = waitState(s); setNpc(s, i, { bitFlags: n.bitFlags | FL.ASLEEP });
-  const p = getNpc(s, s.playerIdx, P), M = mateState(s);
-  if (!nap && night(s)) (w.slept || (w.slept = {}))[i] = 1; else (M.nap || (M.nap = {}))[i] = [clock(s) + 90, p.gridX, p.gridY];
-}
 
 // Les réponses possibles à sa demande en cours : [{ k: 'mq:food:give', label, off }].
 export function askAnswers(s, i) {
   const q = askOf(s, i); if (!q) return [];
-  const me = s.playerIdx, f = bagOf(s, me), dr = bagOf(s, me, true), kit = kitOf(s, me), out = [], A = (a, label, off = false) => out.push({ k: `mq:${q.k}:${a}`, label, off });
+  const me = s.playerIdx, f = bagOf(s, me), dr = bagOf(s, me, true), out = [], A = (a, label, off = false) => out.push({ k: `mq:${q.k}:${a}`, label, off });
   if (q.k === 'food') {
     A('give', f ? `Tiens, mange ça (${itemName(f)}).` : 'Tiens, mange ça.', !f);
     const go = fetchOf(s, i); if (go) A('go', FETCH[go]);
@@ -62,13 +54,13 @@ export function askAnswers(s, i) {
     A('later', 'Pas maintenant. Tiens bon.'); A('no', 'Débrouille-toi.');
   } else if (q.k === 'meal') { A('yes', 'D\'accord, on mange.', !f && !bagOf(s, i)); A('walk', 'Mange en marchant.'); A('later', 'Au prochain arrêt.'); }
   else if (q.k === 'fire') {
-    const w = fireWay(s, i), h = fireWay(s, me); if (w) A('make', 'Fais-le, toi.'); if (h) A('hero', 'Je m\'en occupe.');
+    A('make', 'Fais-le, toi.', !fireWay(s, i)); if (askFire.has(s, me)) A('hero', 'Je m\'en occupe.');
     A('no', threatNear(s, me, 25) ? 'Pas de feu : on nous verrait.' : 'Pas de feu ce soir.');
   } else if (q.k === 'sleep') { A('camp', 'On s\'arrête ici pour la nuit.'); A('nap', 'Dors un peu, je veille.'); A('push', 'Encore un effort.'); }
   else if (q.k === 'drink') { A('give', dr ? (isSkin(dr) ? 'Tiens, bois à ma gourde.' : `Tiens, bois (${itemName(dr)}).`) : 'Tiens, bois.', !dr); A('water', 'Cherchons de l\'eau.'); A('later', 'Tiens bon.'); }
   else if (q.k === 'heal') {
-    const p = getNpc(s, me, P), n = getNpc(s, i, N); if (cheb(p, n) <= 1) A('hero', 'Laisse-moi te panser.', !kit);
-    A('give', 'Tiens, panse-toi.', !kit); A('later', 'Plus tard.');
+    const p = getNpc(s, me, P), n = getNpc(s, i, N); if (cheb(p, n) <= 1) A('hero', 'Laisse-moi te panser.', !kitFor(s, me, i));
+    A('give', 'Tiens, panse-toi.', !kitFor(s, i, i)); A('later', 'Plus tard.');
   } else if (q.k === 'pray') { A('yes', 'Prions ensemble.'); A('alone', 'Prie pour nous deux.'); A('no', 'Sans moi.'); }
   else if (q.k === 'tale') { A('yes', 'Vas-y, raconte !'); A('no', 'Pas ce soir.'); }
   else if (q.k === 'stars') { A('look', 'Montre-moi.'); A('no', 'Dors, rêveur.'); }
@@ -93,24 +85,25 @@ export function answerMate(s, i, key) {
     } else if (a === 'walk') { const f = bagOf(s, i); if (f) useItem(s, i, f); again = MASK.soon; }
     else { bump(s, i, hard ? { op: -1 } : {}); again = 60; }
   } else if (k === 'fire') {
-    if (a === 'make' || a === 'hero') {
-      const by = a === 'make' ? i : me, r = lightFire(s, by); if (!r) return { text: 'Pas moyen de faire du feu ici.' };
-      if (a === 'make') text = { fire: 'Voilà le feu.', built: 'Je monte le foyer, deux minutes.', deadwood: 'Je ramasse du bois mort, je reviens.', chop: 'Je vais couper du bois.' }[r] || text;
-      bump(s, i, { op: a === 'hero' ? 2 : 1 });
+    if (a === 'make') { const r = lightFire(s, i); if (!r.ok) return { text: r.text }; text = r.text; bump(s, i, { op: 1 }); again = MASK.gap; } // il va au bois s'il le faut, et revient l'allumer (mate_fire.js)
+    else if (a === 'hero') { // le héros le fait de ses mains, avec le bois de son sac
+      const r = (s.ext[me].inv.campfire | 0) > 0 ? placeCampfire(s, me) : kindle(s, me); if (!r.ok) return { text: r.text };
+      const w = waitState(s), st = s.structures[(r.sidx | 0) - 1]; if (st) w.fire = { by: me, uid: st.uid, x: r.x, y: r.y, ask: 1 }; bump(s, i, { op: 2 });
     } else if (threatNear(s, me, 25) && (WISE.has(tk) || /^(scout|hunter|watch|soldier)$/.test(jobOf(s, i)))) { text = replySay(s, i, 'fire:wise'); bump(s, i, { op: 1 }); }
     else bump(s, i, hard ? { op: -2 } : {});
   } else if (k === 'sleep') {
-    if (a === 'camp') { const w = waitState(s), p = getNpc(s, me, P); if (!w.m) { w.x = p.gridX; w.y = p.gridY; w.m = 1; } campSet(s, w, mates(s), 'idle'); doze(s, i, false); bump(s, i, { op: 2 }); }
-    else if (a === 'nap') { doze(s, i, true); bump(s, i, { op: 2, loy: 1 }); }
+    if (a === 'camp' || a === 'nap') { // il se couche pour de bon (mate_bed.js) ; « on s'arrête ici » : le camp se monte, le feu avec
+      const why = bedOf.why(s, i), o = mates(s).find((j) => j !== i && !(getNpc(s, j, N).bitFlags & (FL.BEAST | FL.ASLEEP))); if (why) return { text: orderSay(s, i, why) };
+      if (a === 'camp') pitch(s, o ?? i); if (a === 'nap' || !askFire.bed(s, i)) bedDown(s, i, a === 'nap'); bump(s, i, { op: 2, loy: a === 'nap' ? 1 : 0 });
+    }
     else { bump(s, i, hard ? { op: -2, loy: -1, why: 'denied' } : { op: -1 }); setNpc(s, i, { moral: Math.max(0, n.moral - 6) }); again = MASK.soon; }
   } else if (k === 'drink') {
     if (a === 'give') { const d = bagOf(s, me, true); if (!d || !(isSkin(d) ? lend(s, me, i) : hand(s, me, i, d))) return { text: 'Tu n\'as rien à boire, toi non plus.' }; bump(s, i, { op: 3, loy: 2, why: 'fed' }); mem = n.thirst >= 220; }
     else if (a === 'water') { text = waterAhead(s, i); again = MASK.soon; }
     else { bump(s, i, hard ? { op: -1 } : {}); again = MASK.soon; }
   } else if (k === 'heal') {
-    const kit = kitOf(s, me);
-    if (a === 'hero') { if (!kit || !tend(s, me, i, kit)) return { text: 'Approche, je n\'y arrive pas d\'ici.' }; bump(s, i, { op: 4, loy: 3, why: 'cared' }); mem = n.hp < n.maxHp * 0.5; }
-    else if (a === 'give') { if (!kit || !hand(s, me, i, kit, false) || !tend(s, i, i, kit)) return { text: 'Tu n\'as rien pour panser.' }; bump(s, i, { op: 3, loy: 2, why: 'cared' }); }
+    if (a === 'hero') { mem = n.hp < n.maxHp * 0.5; if (!careMate(s, i)) return { text: 'Approche, je n\'y arrive pas d\'ici.' }; }
+    else if (a === 'give') { if (!askHeal(s, i).ok) return { text: 'Tu n\'as rien pour panser.' }; stepHeal(s); bump(s, i, { op: 3, loy: 2, why: 'cared' }); again = 60; } // et il va jusqu'au bout (mate_heal.js)
     else { bump(s, i, hard ? { op: -2 } : { op: -1 }); again = 60; }
   } else if (k === 'pray') {
     if (a === 'yes') { lift(s, [me, i], 8); bump(s, i, { op: 3 }); cohAdd(s, 1); }
@@ -137,8 +130,10 @@ export function installMateAsk() {
   if (installMateAsk.on) return; installMateAsk.on = true;
   memoChoices.more.push((s, i) => {
     const e = s.ext[i]; if (!e || !e.follow) return [];
-    const ask = askAnswers(s, i); return ask.concat(mateServices(s, i).map((c) => ({ ...c, low: ask.length > 0 })));
+    const ask = askAnswers(s, i), sv = mateServices(s, i).map((c) => ({ ...c, low: ask.length > 0 })), fire = sv.some((c) => c.k === 'ms:fire');
+    return ask.concat(sv, orderChoices(s, i).filter((c) => !(fire && c.k === 'mo:fire')));
   });
-  memoChoices.more.choose.push((s, i, k) => (k.startsWith('mq:') ? answerMate(s, i, k.slice(3)) : k.startsWith('ms:') ? doService(s, i, k.slice(3)) : null));
+  memoChoices.more.choose.push((s, i, k) => (k.startsWith('mq:') ? answerMate(s, i, k.slice(3)) : k.startsWith('ms:') ? doService(s, i, k.slice(3)) : orderChoose(s, i, k)));
+  memoChoices.more.push(voiceChoices); memoChoices.more.choose.push(voiceChoose); installMateOrders(); installMateVoice();
   const g = npcChoose.greet; npcChoose.greet = (s, i) => { const t = g(s, i); return mateGreet(s, i) || t; };
 }

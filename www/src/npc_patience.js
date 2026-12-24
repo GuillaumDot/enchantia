@@ -33,7 +33,7 @@ export function patienceOf(s, i) {
   if (n.bitFlags & FL.ASLEEP || act === 'sleep') { p -= 2; why = 'sleep'; }
   else if (act === 'work' && !/^(merchant|beggar|priest)$/.test(r)) { p -= 1; why = why || 'work'; } // comptoir, aumône, temple : écouter fait partie du métier
   else if (act === 'social' || act === 'eat') p += 1; // la journée est finie : on a le temps
-  p += (op >= 60 ? 3 : op >= 30 ? 2 : op <= -20 ? -2 : 0) + (e.follow === s.playerIdx ? 2 : 0); // un ami, un compagnon de route : plus de temps
+  p += (op >= 60 ? 3 : op >= 30 ? 2 : op <= -20 ? -2 : 0) + (e.follow ? 2 : 0); // un ami, un compagnon de route : plus de temps
   return { max: Math.max(1, Math.min(PATIENCE.max, p)), why };
 }
 

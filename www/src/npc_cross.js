@@ -82,7 +82,7 @@ cross.first = []; // ce qui passe avant la causerie : (s, a, b, h) => nombre de 
 // a dit x.line à b, qui répond x.reply, chacun de sa voix (voice.js) : événement, et bulles si le héros est à portée d'oreille.
 function say(s, a, b, x, h = 0) {
   x.line = voiced(s, a, x.line, h); x.reply = voiced(s, b, x.reply, h >>> 7);
-  s.events.push({ t: 'cross', a, b, k: x.k, line: x.line, reply: x.reply, day: s.day, tick: s.tick });
+  s.events.push({ t: 'cross', a, b, k: x.k, line: x.line, reply: x.reply, day: s.day, tick: s.tick, ...(x.id ? { f: { line: x.line, lvl: x.lvl | 0, id: x.id } } : null) });
   overheard(s, a, b, x); return x;
 }
 cross.say = say;

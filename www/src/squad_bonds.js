@@ -6,6 +6,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { sideOf } from './relations.js';
+import { personOf } from './npc_names.js';
 
 const FL = MATH_CAPS.FLAGS, C = MATH_CAPS, A = {}, B = {};
 export const BONDS = Object.freeze({ start: 40, friend: 35, rival: -35, combo: 5, cohStep: 20, friendAcc: 4, win: 3, kill: 1, revive: 6, heal: 1, down: -4, death: -15, camp: 3,
@@ -64,20 +65,22 @@ export function comboMods(s, a, t, res) {
 }
 
 // --- Ce que l'escouade vit (appelé par practice.js, au fil des événements) ---
+// Les derniers faits du groupe, transitoires (s.wt.deeds, 10 au plus) : { k, a, b, m (minute), … } ; ils en reparlent en marchant (mate_talk.js).
+function deed(s, k, a, b = -1, o = {}) { const D = s.wt ? s.wt.deeds || (s.wt.deeds = []) : null; if (!D) return; D.push({ k, a, b, m: (s.day | 0) * 1440 + (s.minute | 0), ...o }); if (D.length > 10) D.shift(); }
 export function bondKill(s, k, v, assist) { // k achève v ; assist = celui des siens qui l'avait entamé juste avant
   if (!inSquad(s, k)) return;
-  cohAdd(s, BONDS.kill);
+  cohAdd(s, BONDS.kill); if (k !== s.playerIdx) deed(s, 'kill', k, assist >= 0 && assist !== k ? assist : -1, { beast: !human(s, v) });
   if (assist >= 0 && assist !== k && inSquad(s, assist)) pairAdd(s, k, assist, pairOf(s, k, assist) < -10 ? BONDS.pSteal : BONDS.pAssist);
 }
-export function bondDown(s, i) { if (inSquad(s, i) || (s.ext[i] && s.ext[i].follow)) cohAdd(s, BONDS.down); }
-export function bondRevive(s, by, i) { if (inSquad(s, by) && inSquad(s, i)) { cohAdd(s, BONDS.revive); pairAdd(s, by, i, BONDS.pRevive); } }
-export function bondHeal(s, by, i) { if (by !== i && inSquad(s, by) && inSquad(s, i)) { cohAdd(s, BONDS.heal); pairAdd(s, by, i, BONDS.pHeal); } }
+export function bondDown(s, i) { if (inSquad(s, i) || (s.ext[i] && s.ext[i].follow)) { cohAdd(s, BONDS.down); if (i !== s.playerIdx && human(s, i)) deed(s, 'down', i); } }
+export function bondRevive(s, by, i) { if (inSquad(s, by) && inSquad(s, i)) { cohAdd(s, BONDS.revive); pairAdd(s, by, i, BONDS.pRevive); deed(s, 'revive', by, i); } }
+export function bondHeal(s, by, i) { if (by !== i && inSquad(s, by) && inSquad(s, i)) { cohAdd(s, BONDS.heal); pairAdd(s, by, i, BONDS.pHeal); deed(s, 'heal', by, i); } }
 export function bondDeath(s, i) { // un des siens est mort : le groupe encaisse, ses liens s'effacent
   const h = hero(s), e = s.ext[i]; if (!h || !e || !e.follow || i === s.playerIdx) return;
-  cohAdd(s, BONDS.death);
+  cohAdd(s, BONDS.death); if (human(s, i)) deed(s, 'death', i, -1, { n: personOf(s, i).first });
   if (h.pair) for (const k in h.pair) { const [a, b] = k.split(':'); if (+a === i || +b === i) delete h.pair[k]; }
 }
-export function bondWin(s) { if (squadOf(s).length > 1) cohAdd(s, BONDS.win); }
+export function bondWin(s) { if (squadOf(s).length > 1) { cohAdd(s, BONDS.win); deed(s, 'win', s.playerIdx); } }
 export function bondCamp(s) { // une nuit au même feu : la cohésion monte, les amitiés se nouent, les rancunes couvent
   const q = squadOf(s).filter((i) => human(s, i)); if (q.length < 2) return 0;
   cohAdd(s, BONDS.camp);

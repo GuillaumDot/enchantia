@@ -38,7 +38,7 @@ export function kinWord(s, i, j) {
 export function nameFor(s, i, j, to = -1) {
   if (j <= -10) return BEAST_FR[-10 - j] ? BEAST_FR[-10 - j][0] : 'une bête';
   if (j < 0 || j >= s.npcCount) return 'quelqu\'un';
-  if (j === s.playerIdx && !knows(s, i, j)) return fem(s, j) ? 'l\'étrangère' : 'l\'étranger';
+  if (j === s.playerIdx && !knows(s, i, j) && !(s.ext[i] && s.ext[i].follow)) return fem(s, j) ? 'l\'étrangère' : 'l\'étranger';
   const k = kinWord(s, i, j), nm = personOf(s, j).first; return k ? `${k} ${nm}` : nm;
 }
 

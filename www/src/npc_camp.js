@@ -16,7 +16,7 @@ import { shiftOf, noteShift, WATCH } from './mate_watch.js'; // tours de garde l
 import { workOf, stepWork } from './camp_work.js'; // cueillette, pêche, remèdes, cercle de garde
 
 const FL = MATH_CAPS.FLAGS, N = {}, T = {};
-export const CAMP = { every: 10, cook: 15, mend: 10, sleep: 40, see: 8, alert: 30, hurt: 0.7, hungry: 150, heal: 12 }; // minutes ; cases ; part de PV
+export const CAMP = { every: 10, cook: 15, mend: 10, sleep: 40, soon: 12, see: 8, alert: 30, hurt: 0.7, hungry: 150, heal: 12 }; // minutes ; cases ; part de PV
 export const CAMP_LINES = { alert: ['Debout ! Quelqu\'un approche.', 'Alerte ! On a de la visite.', 'Réveillez-vous, ils arrivent !'],
   cook: ['Ça sent bon, approchez.', 'Mangez tant que c\'est chaud.'], mend: ['Bouge pas, je te panse.', 'Serre les dents.'], guard: ['Je prends le premier tour de garde.', 'Dormez, je veille.'] };
 const MEALS = ['roast', 'stew', 'pie', 'fish', 'jerky', 'bread', 'porridge'];
@@ -38,7 +38,8 @@ export function campRoles(s, who, night, fire, t) {
 }
 
 function wake(s, w, why) { // le camp se lève
-  for (const k in w.slept) { const i = +k, n = getNpc(s, i, N); if (n.bitFlags & FL.ASLEEP && !koNow(s, i)) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); }
+  if (wake.beds && (why === 'alert' || why === 'fight')) wake.beds(s, why); // ceux que le héros a envoyés dormir ne se lèvent, eux, que pour ça (mate_bed.js)
+  for (const k in w.slept) { const i = +k, n = getNpc(s, i, N); if (n.bitFlags & FL.ASLEEP && !koNow(s, i) && !(s.wt.mate && s.wt.mate.nap && s.wt.mate.nap[i])) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); }
   if (why && Object.keys(w.slept).length) s.events.push({ t: 'camp_wake', why, tick: s.tick });
   w.slept = {};
 }
@@ -77,7 +78,7 @@ export function stepCamp(s, w, who, night, fire) {
     else if (r === 'cook' && w.m % CAMP.cook === 0) cook(s, w, i, who);
     else if (r === 'mend' && w.m % CAMP.mend === 0) mend(s, i, who);
     else if (r === 'forage' || r === 'fish' || r === 'brew' || r === 'ward') stepWork(s, w, i, r);
-    else if (r === 'rest' && night && w.m >= CAMP.sleep && s.tick - (w.alertAt || -1e9) > CAMP.alert * 10 && !(n.bitFlags & FL.ASLEEP) && !koNow(s, i)) { setNpc(s, i, { bitFlags: n.bitFlags | FL.ASLEEP }); w.slept[i] = 1; }
+    else if (r === 'rest' && night && w.m >= (w.ask ? CAMP.soon : CAMP.sleep) && s.tick - (w.alertAt || -1e9) > CAMP.alert * 10 && !(n.bitFlags & FL.ASLEEP) && !koNow(s, i)) { setNpc(s, i, { bitFlags: n.bitFlags | FL.ASLEEP }); w.slept[i] = 1; }
   }
 }
 stepCamp.wake = wake; // npc_wait : le héros repart, le combat commence

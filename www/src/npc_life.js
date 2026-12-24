@@ -167,6 +167,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = (ins && (!u.out || u.inT > (ctx.doorFx && ctx.doorFx.size ? 1.4 : 0.7)) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u, i))) || !heroSees(s, i); // sauf dans la maison ouverte (gfx_interior) ; caché et pas repéré : le héros ne le voit pas (stealth.js)
     if (!ins) { u.out = true; if (u.offU) ctx.roomShow.free(u); } // ressorti : il quitte le siège, le lit ou l'âtre
     if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2 < 900 && !s.combat && tending.busy(s, i) ? d2 * 0.25 : d2; L.hum.push(u); } else { u.bgH = false; u.shT = undefined; } // budget d'humains dessinés ; un étal garni montre d'abord son vendeur et son client
+    if (!u.faction) { if (u.talkT > 0) u.talkT -= dt; if (u.lsT > 0) u.lsT -= dt; } // les siens aussi finissent leur phrase (sinon, ni assis ni couchés après la première)
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;

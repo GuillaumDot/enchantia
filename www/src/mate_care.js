@@ -19,7 +19,7 @@ import { COOKING_MATRIX, ALCHEMY_MATRIX } from './data_gear.js';
 import { mates } from './squad.js';
 import { mateState, sendOn, nearKind, goOf } from './mate_go.js';
 import { useEnv } from './interact_env.js';
-import { lineOf } from './mate_lines.js'; import { handOver } from './mate_gear.js';
+import { lineOf } from './mate_lines.js'; import { handOver } from './mate_gear.js'; import { stepHeal, askHeal, openCut, dress, kitFor } from './mate_heal.js'; import { orderSay } from './mate_order_lines.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, T = {};
 export const CARE = Object.freeze({ hurt: 0.6, low: 0.35, reach: 6, gap: 6, eat: 120, meal: 60, starve: 170, risk: 190, thirst: 110, ask: 180, again: 180, dry: 120, tries: 3 }); // part de PV ; cases ; minutes ; paliers ; minutes ; buissons tentés
@@ -38,10 +38,12 @@ export function kitOf(s, i) {
   return '';
 }
 kitOf.heals = (k) => { // cet objet soigne-t-il ?
-  if (k === 'bandage') return true;
+  if (k === 'bandage' || k === 'sulfur_balm') return true;
   if (k.startsWith('prep_')) { const x = prepOf(k); return !!x && (x.plant.fx === 'heal' || x.plant.fx === 'clot'); }
   const a = k.startsWith('potion_') && ALCHEMY_MATRIX[k.slice(7)]; return !!a && (a.effect === 'antiseptic' || a.effect === 'clot');
 };
+
+kitOf.clots = (k) => (k.startsWith('prep_') ? ((prepOf(k) || {}).plant || {}).fx === 'clot' : k.startsWith('potion_') && (ALCHEMY_MATRIX[k.slice(7)] || {}).effect === 'clot'); // elle arrête le sang sans rendre de forces : inutile à qui ne saigne pas
 
 // a soigne d avec key : sur lui-même, le geste du héros (useItem) ; sur un autre, à une case : le bandage (combat 'heal' + la plaie
 // couverte), ou il lui fait boire la préparation. Rend vrai si le soin est fait.
@@ -86,15 +88,22 @@ export function foodOf(s, i, drink = false) {
 
 function patientOf(s, i, list) { // qui soigner d'abord : le héros, puis lui-même, puis un autre ; -1 si personne
   const p = getNpc(s, s.playerIdx, P);
-  if (s.playerIdx >= 0 && needsCare(p) && !(p.bitFlags & FL.COMBAT)) return s.playerIdx;
-  if (needsCare(getNpc(s, i, N))) return i;
+  if (s.playerIdx >= 0 && needsCare(p) && !(p.bitFlags & FL.COMBAT) && cheb(getNpc(s, i, N), p) <= CARE.reach) return s.playerIdx; // hors de portée : il s'occupe d'abord de ceux qu'il peut soigner
+  if (needsCare(getNpc(s, i, N)) || openCut(s, i)) return i;
   for (const j of list) if (j !== i && needsCare(getNpc(s, j, T))) return j;
   return -1;
 }
 
+function bare(s, M, i, halted, now) { // il saigne, sans bandage : deux poignées d'herbes ou un garrot ; à la halte, il va en cueillir ; sinon il le dit
+  if (!(getNpc(s, i, N).injuryFlags & 32)) return false; const q = kitFor(s, i, i), B = M.bare || (M.bare = {});
+  if (q) return q.from === i && !!dress(s, i, i); // le sac du héros : il le lui demande (mate_ask, « heal »)
+  if (now - (B[i] ?? -1e9) < CARE.again) return false; B[i] = now;
+  if (halted) { const r = askHeal(s, i); s.events.push({ t: 'mate_say', idx: i, k: 'heal', text: r.text, tick: s.tick }); } else s.events.push({ t: 'mate_say', idx: i, k: 'heal', text: orderSay(s, i, 'heal_none'), tick: s.tick });
+  return true;
+}
 function care(s, M, i, list, halted, now) {
-  const key = kitOf(s, i); if (!key) return false;
-  const d = patientOf(s, i, list); if (d < 0) return false;
+  const kit = kitOf(s, i); if (!kit) return bare(s, M, i, halted, now);
+  const d = patientOf(s, i, list); if (d < 0) return false; const v = s.ext[i].inv, key = kitOf.clots(kit) && !(getNpc(s, d, T).injuryFlags & 32) ? Object.keys(v).find((k) => (v[k] | 0) > 0 && kitOf.heals(k) && !kitOf.clots(k)) : kit; if (!key) return false; // l'achillée arrête le sang : on ne la boit pas pour rien
   if (now - (M.cared[d] ?? -1e9) < CARE.gap) return false; for (const j in M.go) if (+j !== i && M.go[j].k === 'tend' && M.go[j].d === d) return false; // pansé à l'instant, ou un autre y va : pas trois paires de mains sur la même plaie
   if (d === i) { if (tend(s, i, i, key)) { say(s, i, 'heal_self'); return true; } return false; }
   const me = getNpc(s, i, N), t = getNpc(s, d, P), far = cheb(me, t), worst = t.hp < t.maxHp * CARE.low;
@@ -131,9 +140,11 @@ export function stepMateCare(s, clk) {
   if (!clk || s.combat || s.playerIdx < 0) return 0;
   handOver.settle(s); const M = mateState(s), now = nowOf(s), w = s.wt && s.wt.wait, halted = !!(w && w.m >= 2), list = mates(s); let k = 0;
   if (M.meal && now - M.meal > 60) M.meal = 0;
+  k += stepHeal(s); // le soin que le héros a demandé va jusqu'au bout (mate_heal.js)
   for (const i of list) {
     const n = getNpc(s, i, N), e = s.ext[i];
-    if (n.bitFlags & (FL.ASLEEP | FL.BEAST | FL.COMBAT) || koNow(s, i) || goOf(s, i) || e.order === 'ride' || (M.next[i] | 0) > now) continue;
+    if (n.bitFlags & FL.ASLEEP && n.injuryFlags & 32 && !(n.bitFlags & FL.BEAST) && dress(s, i, i)) { k++; continue; } // il saigne en dormant : la douleur le tire du sommeil, il se panse et se rendort
+    if (n.bitFlags & (FL.ASLEEP | FL.BEAST | FL.COMBAT) || koNow(s, i) || goOf(s, i) || askHeal.of(s, i) || e.order === 'ride' || (M.next[i] | 0) > now) continue;
     if (care(s, M, i, list, halted, now) || drink(s, M, i, halted) || eat(s, M, i, halted, now)) { M.next[i] = now + CARE.gap; k++; }
   }
   return k;

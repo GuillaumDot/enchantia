@@ -79,6 +79,7 @@ export function feedWaitFx(app, e) {
   if (e.t === 'camp_wake') { for (const k in app.state.ext) { const m = app.state.ext[k].follow && app.ctx.entityMeshes.get(+k + 1), R = m && m.userData.rig; // les dormeurs se lèvent
     if (R && R.flow && R.flow.stance && /sleep|lie/.test(R.flow.stance.D.name)) { m.userData.lnP = null; R.play(m, 'wake'); } } return; }
   const s = app.state, m = app.ctx.entityMeshes.get(e.idx + 1), R = m && m.userData.rig; if (!m || !R || !R.flow) return;
+  if (e.t === 'mate_up') { if (R.flow.stance && /sleep|lie/.test(R.flow.stance.D.name)) { m.userData.lnP = null; R.play(m, 'wake'); } return; } // on l'appelle, ou il a assez dormi (mate_bed.js)
   if (e.t === 'wait_moan') {
     const pool = WAIT_LINES[e.k] || WAIT_LINES.night; say(app, m, pool[(e.line | 0) % pool.length]);
     const pm = app.ctx.entityMeshes.get(s.playerIdx + 1); if (pm && !R.flow.stance) faceToward(m, pm.position.x, pm.position.z);
@@ -93,4 +94,4 @@ export function feedWaitFx(app, e) {
     if (e.k === 'fire' && e.x !== undefined) { faceToward(m, e.x * CM, e.y * CM); R.play(m, 'tend_fire', undefined, { for: 3 }); }
   }
 }
-feedWaitFx.reads = /^(wait_(moan|fire|alert)|camp_(cook|wake))$/;
+feedWaitFx.reads = /^(wait_(moan|fire|alert)|camp_(cook|wake)|mate_up)$/;
