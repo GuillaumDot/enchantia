@@ -23,7 +23,8 @@ export const HUNGER = Object.freeze({
   bear: Object.freeze({ rate: 2, at: 150, reach: 40, stock: 50, odds: 40, per: 0, desperate: 150 }),
   apex: Object.freeze({ rate: 1.5, at: 160, reach: 300, stock: 300, odds: 60, per: 0, desperate: 160 }),
   eel: Object.freeze({ rate: 1, at: 150, reach: 45, stock: 45, odds: 40, per: 0, desperate: 150 }),
-  lean: 180 // l'ours à qui ni baies ni sangliers ne suffisent prend le faon ou le vieux cerf
+  lean: 180, // l'ours à qui ni baies ni sangliers ne suffisent prend le faon ou le vieux cerf
+  alpha: 2.5 // un alpha mène les siens plus loin : la Z5 est vide, il ne la quitte pas (wild_fate.js), et sa meute y mourait de faim tous les vingt jours
 });
 export const lean = (s) => s.day > YEAR && (s.day - 1) % YEAR < 5; // les cinq premiers jours après l'hiver : rien à cueillir encore
 
@@ -39,8 +40,8 @@ function victim(s, q) { // le petit, sinon le dernier du groupe (jamais le chef 
 }
 
 function hunt(s, g, r, H, I, h) {
-  const bear = r.k === 'bear', big = r.k === 'apex';
-  let q = (big && g.sp !== 'eel' && stepFoodChain.wind ? stepFoodChain.wind(s, g, I, H.reach) : gameNear(I, g.x, g.y, H.reach, -1).list).find((p) => (!bear || p.sp === 'boar' || g.hun >= HUNGER.lean) && p.n >= (g.hun >= H.desperate ? 1 : 3) && victim(s, p) >= 0) || null, stock = false; // réduite à deux bêtes, une harde se cache : on ne la trouve qu'affamé
+  const bear = r.k === 'bear', big = r.k === 'apex', far = H.reach * (s.ext[g.lead] && s.ext[g.lead].alf ? HUNGER.alpha : 1);
+  let q = (big && g.sp !== 'eel' && stepFoodChain.wind ? stepFoodChain.wind(s, g, I, H.reach) : gameNear(I, g.x, g.y, far, -1).list).find((p) => (!bear || p.sp === 'boar' || g.hun >= HUNGER.lean) && p.n >= (g.hun >= H.desperate ? 1 : 3) && victim(s, p) >= 0) || null, stock = false; // réduite à deux bêtes, une harde se cache : on ne la trouve qu'affamé
   if (!q || g.hun >= H.desperate) { // plus de gibier, ou la faim l'emporte sur la peur de l'homme : le bétail des fermes
     const L = stockNear(I, g.x, g.y, H.stock, big).filter((p) => p.n > 0 && (MEAT[p.sp] | 0) >= (g.n > 2 ? 200 : 50));
     if (L.length && (!q || L[0].dd < q.dd)) { q = L[0]; stock = true; }

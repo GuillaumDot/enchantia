@@ -55,7 +55,7 @@ function people(s, i, F, I) {
   if (F[FI.KIND] !== LAIR.CAVE) return;
   const room = Math.floor(gameNear(I, x, y, 60, -1).n / 2) - mouths(I, x, y), wolf = z < MINZ.bear || room >= 2; if (room < 1 && (wolf || forage(s.seed, x, y) < 0.5)) return; // ni gibier ni baies : la grotte reste vide, une bête que la faim déplace la trouvera
   const C = registry(s), id = C.n++, ids = [];
-  for (let m = 0; m < (wolf ? Math.max(2, Math.min(4, room)) : z > 3 && room > 1 ? 2 : 1); m++) { const j = bring(s, x, y, { faction: 3, bitFlags: FL.BEAST, beastVar: wolf ? 0 : 2, stage: 1, hunger: 70 }, { den: [x, y], home: [x, y], grp: id, lead: ids.length ? ids[0] : -1 }); if (j >= 0) ids.push(j); }
+  for (let m = 0; m < (wolf ? Math.max(3, Math.min(4, room)) : z > 3 && room > 1 ? 2 : 1); m++) { const j = bring(s, x, y, { faction: 3, bitFlags: FL.BEAST, beastVar: wolf ? 0 : 2, stage: 1, hunger: 70 }, { den: [x, y], home: [x, y], grp: id, lead: ids.length ? ids[0] : -1 }); if (j >= 0) ids.push(j); }
   if (ids.length) C.g[id] = { k: wolf ? 'pack' : 'bear', st: wolf ? 'hunt' : 'forage', d: s.day, p: [x, y] }; else C.n--;
 }
 export function peopleFoyers(s, G, Z) {
