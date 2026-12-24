@@ -16,7 +16,7 @@ let KIT = null;
 function roll() { // la couche : natte de laine, couverture repliée, ballot au chevet (géométries partagées)
   if (!KIT) KIT = { mat: new THREE.BoxGeometry(0.72, 0.05, 1.85), cover: new THREE.BoxGeometry(0.66, 0.07, 0.9), bun: new THREE.CylinderGeometry(0.13, 0.13, 0.55, 8), wool: new THREE.MeshStandardMaterial({ color: 0x6a6458, roughness: 1 }), red: new THREE.MeshStandardMaterial({ color: 0x7a3a2a, roughness: 1 }), tan: new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 1 }) };
   const g = new THREE.Group(), a = new THREE.Mesh(KIT.mat, KIT.wool), b = new THREE.Mesh(KIT.cover, KIT.red), p = new THREE.Mesh(KIT.bun, KIT.tan);
-  a.position.y = 0.025; b.position.set(0, 0.06, -0.35); p.rotation.z = Math.PI / 2; p.position.set(0, 0.12, 0.8);
+  a.position.y = 0.025; b.position.set(0, 0.06, 0.35); p.rotation.z = Math.PI / 2; p.position.set(0, 0.12, -0.8); // la tête du dormeur est vers -z
   for (const m of [a, b, p]) { m.castShadow = false; m.receiveShadow = true; g.add(m); }
   g.userData.bivouac = 1; return g;
 }
@@ -52,7 +52,7 @@ campDrivers.lodgers = (ctx, s, G, p) => {
     const m = meshOf(ctx, s, i), x = n.gridX, y = n.gridY; if (!m || !m.visible || !roomAt(x, y)) continue; let r = R.get(i);
     if (!r) { r = roll(); const F = roomById(L[0]).free, free = (a, b) => F.some((q) => q[0] === a && q[1] === b); r.userData.yaw = free(x - 1, y) || free(x + 1, y) ? H : 0; if (free(x, y - 1) || free(x, y + 1)) r.userData.yaw = 0; ctx.scene.add(r); R.set(i, r); }
     const g = ctx.hmap ? groundSmooth(ctx.hmap, x * C, y * C) : ctx.grid ? heightAt(ctx.grid, x, y) : 0, yaw = r.userData.yaw; r.position.set(x * C, g + 0.01, y * C); r.rotation.set(0, yaw, 0); seen.add(i);
-    const u = m.userData, at = u.seat || (u.seat = {}); at.x = x * C; at.z = y * C; at.y = g + 0.06; at.yaw = yaw + H; u.act = 'sleep_curled'; u.faceT = undefined; G.drv.add(m); G.held.add(m);
+    const u = m.userData, at = u.seat || (u.seat = {}); at.yaw = yaw + H; at.x = x * C - Math.sin(at.yaw) * 0.18; at.z = y * C - Math.cos(at.yaw) * 0.18; at.y = g + 0.06; u.act = 'sleep_curled'; u.faceT = undefined; G.drv.add(m); G.held.add(m);
   }
   for (const [i, r] of R) if (!seen.has(i)) { ctx.scene.remove(r); R.delete(i); }
   return seen.size;
