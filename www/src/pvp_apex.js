@@ -1,5 +1,5 @@
 // www/src/pvp_apex.js — L'apex errant et la Citadelle (pur) : un seul wyrm au centre de l'île PvP. Le jour il dort dans la cour, sur son trésor ;
-// la nuit il chasse les bêtes et les morts des anneaux 3 à 5, et rentre à l'aube y poser ce qu'il a pris. Tué, un autre vient par le ciel après
+// la nuit il chasse les bêtes et les morts des anneaux 3 à 5, le vent dans le dos (air_life.js), et rentre à l'aube y poser ce qu'il a pris. Tué, un autre vient par le ciel après
 // neuf à quatorze jours : jamais deux à la fois, jamais sous les yeux du héros.
 //   Z.p.ap = [PV % (0 : mort), x, y, état (0 à la Citadelle, 1 en chasse, + 16 sorti dans la grille), jour du retour, proies prises, sac { objet: nombre }]
 //   Z.p.c  = [trésor { objet: nombre } (0 une fois le coffre posé), jour du dernier pillage, pillages, coffre (rang dans s.structures + 1 ; -1 : un tas),
@@ -18,6 +18,7 @@ import { placeModule } from './building.js';
 import { groundOf, removePile, dropAt, pileAt } from './ground.js';
 import { CAMP, pvpSheet } from './pvp_fauna.js';
 import { pvpCamps, AWAY, HEAD } from './pvp_camps.js';
+import { stepAirLife } from './air_life.js';
 
 const AP = Object.freeze({ back: [9, 6], every: 24, weak: 45, bite: 115, heal: 14, lvl: 18, hp: 520, max: 60, coins: 2000 }); // retour : jours, écart ; il chasse une nuit sur deux ou trois, puis digère ; sous ces PV il reste au gîte ; coup ; PV par jour ; plafonds du coffre
 const FL = MATH_CAPS.FLAGS, N = {}, seedOf = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0, roll = (s, a, b) => hash2D(a, b, s.seed ^ 0x41e5) >>> 0;
@@ -48,7 +49,7 @@ pvpApex.hour = (s, G, Z, h, hour) => {
   const a = Z.p.ap; if (!(a[0] > 0) || a[3] & AWAY) return 0; // mort, ou dans la grille : pvp_near.js le mène
   if (a[3]) pvpApex.home(s, Z); // l'heure d'avant il chassait : il est rentré avec ses prises
   if (!night(hour) || a[0] < AP.weak || roll(s, h, 1) % AP.every) return 0;
-  const P = pvpCamps.plan(s, G), d = (q) => Math.hypot(q.x - a[1], q.y - a[2]), L = pvpCamps.rows(Z).filter((q) => q.z >= 3 && !(q.r[1] & AWAY) && q.r.length > HEAD && pvpSheet(q.r[0]).camp !== CAMP.MONSTER).map((q) => ({ ...q, ...pvpCamps.post(P, q.z, q.j, q.r) })).sort((p, q) => d(p) - d(q)).slice(0, 4);
+  const P = pvpCamps.plan(s, G), d = (q) => stepAirLife.cost(s, a[1], a[2], q.x, q.y), L = pvpCamps.rows(Z).filter((q) => q.z >= 3 && !(q.r[1] & AWAY) && q.r.length > HEAD && pvpSheet(q.r[0]).camp !== CAMP.MONSTER).map((q) => ({ ...q, ...pvpCamps.post(P, q.z, q.j, q.r) })).sort((p, q) => d(p) - d(q)).slice(0, 4);
   return L.length ? pvpApex.eat(s, Z, h, L[roll(s, h, 2) % L.length]) : 0;
 };
 pvpApex.eat = (s, Z, h, q) => { // il fond sur le groupe q ({ z, r, x, y }), loin des regards

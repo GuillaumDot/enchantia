@@ -70,13 +70,14 @@ export function layCuts(s) {
 // Ce qu'il faut pour refaire l'ouvrage : [bois (planches), pierre (blocs), journées d'homme].
 export function billOf(b) { const n = Math.min(BR.hole, Math.max(2, Math.round(b.span))), m = [[0, 3], [3, 0], [6, 0.5], [2, 8], [3, 10]][b.type]; const w = Math.round(n * m[0]), p = Math.round(n * m[1]); return [w, p, Math.max(2, Math.round(w / 5 + p / 4))]; }
 
+const landOf = (s, b, at) => (b.type === BRIDGE.GRAND ? 5 : zoneAt(s.seed, at[0], at[1])); // le pays qui le perd : le milieu du Grand Pont est déjà du côté de l'île PvP, dont les anneaux se comptent aussi de 1 à 5
 function fall(s, b, k, q, who) { // il tombe : ceux qui étaient dessus vont à l'eau, la cargaison coule, chacun regagne la rive
   const G = gapOf(b), S = new Set(), [w, p, d] = billOf(b); for (let i = 0; i < G.length; i += 2) S.add(G[i] * 4096 + G[i + 1]);
   q[BR.ST] = 0; q[BR.DUE] = 0; q[BR.WOOD] = w; q[BR.STONE] = p; q[BR.WORK] = d; q[BR.TOWN] = -1; let lost = 0; const at = [G[0], G[1]];
   for (const c of cartsOf(s)) if (c.rot < 99 && (S.has(c.cx * 4096 + c.cy) || (c.st < 2 && S.has(c.x * 4096 + c.y)))) { stepCarts.sink(s, c); lost++; }
   layCuts(s);
   for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, N); if (!S.has(n.gridX * 4096 + n.gridY)) continue; const to = bank(s, b, n.gridX, n.gridY); setNpc(s, i, { gridX: to[0], gridY: to[1], ...(n.bitFlags & FL.ALIVE ? { hp: Math.max(1, n.hp - 8 - n.level), cold: Math.min(255, n.cold + 60) } : {}) }); const r = s.rt && s.rt[i]; if (r) { r.path = null; r.tx = to[0]; r.ty = to[1]; } s.events.push({ t: 'bridge_dunk', idx: i, key: +k, tick: s.tick }); }
-  s.events.push({ t: 'placed', kind: 'bridge', x: at[0], y: at[1], tick: s.tick }, { t: 'bridge_down', key: +k, x: at[0], y: at[1], why: BR.why[q[BR.WHY]] || '', who, lost, tick: s.tick }); znOf.tell(s, 'bridge', zoneAt(s.seed, at[0], at[1]), { key: +k, on: 0, why: BR.why[q[BR.WHY]] || '', x: at[0], y: at[1] });
+  s.events.push({ t: 'placed', kind: 'bridge', x: at[0], y: at[1], tick: s.tick }, { t: 'bridge_down', key: +k, x: at[0], y: at[1], why: BR.why[q[BR.WHY]] || '', who, lost, tick: s.tick }); znOf.tell(s, 'bridge', landOf(s, b, at), { key: +k, on: 0, why: BR.why[q[BR.WHY]] || '', x: at[0], y: at[1] });
 }
 
 // Abîme le pont b de n points (cause : rang dans BR.why ; who : l'être qui le fait, -1 : personne). Rend l'état qui reste.
@@ -90,7 +91,7 @@ export function hurtBridge(s, b, n, why = 0, who = -1) {
 export function mendBridge(s, b, n = 100) {
   const A = znOf(s).a.br, k = bridgeOk.key(b), q = A[k]; if (!q) return 100; const down = q[BR.ST] <= 0; if (down && n < 100) return 0;
   q[BR.ST] = Math.min(100, q[BR.ST] + n); if (q[BR.ST] >= 100) delete A[k]; layCuts(s);
-  if (down) { const G = gapOf(b); s.events.push({ t: 'placed', kind: 'bridge', x: G[0], y: G[1], tick: s.tick }, { t: 'bridge_up', key: k, x: G[0], y: G[1], tick: s.tick }); znOf.tell(s, 'bridge', zoneAt(s.seed, G[0], G[1]), { key: k, on: 1, x: G[0], y: G[1] }); }
+  if (down) { const G = gapOf(b); s.events.push({ t: 'placed', kind: 'bridge', x: G[0], y: G[1], tick: s.tick }, { t: 'bridge_up', key: k, x: G[0], y: G[1], tick: s.tick }); znOf.tell(s, 'bridge', landOf(s, b, G), { key: k, on: 1, x: G[0], y: G[1] }); }
   return A[k] ? A[k][BR.ST] : 100;
 }
 // L'ouvrage à r cases de (x, y) : { b, k, st } ou null. Lu sur le plan : un pont rompu se trouve aussi.

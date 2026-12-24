@@ -58,9 +58,9 @@ function drift(s, L) {
   for (const q of L) { q[X] = Math.round(q[X] + w.dx / l * d); q[Y] = Math.round(q[Y] + w.dy / l * d); q[F] = r1(q[F] * AIR.keep[q[K]] * (wet ? AIR.rain : 1)); q[AGE]++; }
   for (let i = L.length - 1; i >= 0; i--) if (L[i][F] < AIR.min || Math.abs(L[i][X]) > AIR.far || Math.abs(L[i][Y]) > AIR.far) L.splice(i, 1);
 }
-function zones(s, Z, t) { // le ciel de chaque zone : ce qu'en couvrent les panaches (cinq points par panache)
+function zones(s, Z, t) { // le ciel de chaque zone (celles de l'île PvE : la cendre qui a passé le détroit ne compte plus) : ce qu'en couvrent les panaches (cinq points par panache)
   const seed = (s.grid ? s.grid.seed : s.seed) >>> 0, A = [0, 0, 0, 0, 0];
-  for (const q of Z.a.pf) { if (q[K] === SKY.SMELL) continue; const R = radius(q) * 0.6; for (const [a, b] of [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R]]) { const z = zoneAt(seed, Math.round(q[X] + a), Math.round(q[Y] + b)); if (z >= 1 && z <= 5) A[z - 1] += q[F] * (q[K] === SKY.ASH ? 0.05 : 0.12); } }
+  for (const q of Z.a.pf) { if (q[K] === SKY.SMELL) continue; const R = radius(q) * 0.6; for (const [a, b] of [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R]]) { const z = zoneAt(seed, Math.round(q[X] + a), Math.round(q[Y] + b)); if (z >= 1 && z <= 5 && !zoneAt.pvp(seed, Math.round(q[X] + a), Math.round(q[Y] + b))) A[z - 1] += q[F] * (q[K] === SKY.ASH ? 0.05 : 0.12); } }
   for (let z = 0; z < 5; z++) { const v = Math.min(100, Math.max(A[z], Z.a.ws[z] * 0.8)); Z.a.ws[z] = v < 1 ? 0 : r1(v); if (t.hour === 7 && v >= AIR.heavy) znOf.tell(s, 'sky', z + 1, { v: Math.round(v) }); } // le ciel du matin, s'il est lourd
 }
 function choke(s, t) { // au plus épais, chacun tousse et se fatigue ; on suffoque sans en mourir : celui qui reste là s'use

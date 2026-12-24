@@ -48,15 +48,15 @@ function scent(s, I, R) { // le nez au vent : la faim remonte l'odeur
   return n;
 }
 function migrate(s, I, R, t) { // l'hiver pousse les hardes d'une zone haute vers une zone plus douce, quelques-unes par jour
-  const seed = seedOf(s); let left = LIFE.move; const L = [...I.G.values()].filter((g) => R[g.id] && R[g.id].k === 'herd' && !R[g.id].up && !g.near && g.n && !g.hum && zoneAt(seed, g.x, g.y) >= 3);
+  const seed = seedOf(s); let left = LIFE.move; const L = [...I.G.values()].filter((g) => R[g.id] && R[g.id].k === 'herd' && !R[g.id].up && !g.near && g.n && !g.hum && zoneAt(seed, g.x, g.y) >= 3 && !zoneAt.pvp(seed, g.x, g.y));
   L.sort((a, b) => (hash2D(a.id, t.d, seed ^ 0x3176) >>> 0) - (hash2D(b.id, t.d, seed ^ 0x3176) >>> 0)); const packs = densOf(I, R, ['pack', 'apex']);
   for (const g of L.slice(0, LIFE.move * 2)) {
     if (!left) break; const z0 = zoneAt(seed, g.x, g.y), T = takenBy(I, g); let b = null, bv = -1e9;
     for (const D of LIFE.steps) { for (let k = 0; k < 8; k++) {
-      const a = k * Math.PI / 4, x = Math.round(g.x + Math.cos(a) * D), y = Math.round(g.y + Math.sin(a) * D), z = zoneAt(seed, x, y); if (!(z >= 1 && z < z0) || Math.abs(x) > 700 || Math.abs(y) > 700) continue;
+      const a = k * Math.PI / 4, x = Math.round(g.x + Math.cos(a) * D), y = Math.round(g.y + Math.sin(a) * D), z = zoneAt(seed, x, y); if (!(z >= 1 && z < z0) || zoneAt.pvp(seed, x, y) || Math.abs(x) > 700 || Math.abs(y) > 700) continue; // jamais de l'autre côté du détroit : ses anneaux se comptent aussi de 1 à 5
       const C = openDens(s, g.sp, x, y, 36, T, HABITAT.apart * 0.3, !!HOME.rim[g.sp]).slice(0, 6), W = C.length ? null : townNear(x, y, null); // l'hiver les hardes se serrent dans les fonds : l'écart d'été ne compte plus
       if (!C.length && (!W || W.d > HABITAT.town * 2) && !(s.blocked && s.blocked(x, y)) && livable(s, g.sp, x, y) > 0.3) C.push({ x, y });
-      for (const c of C) { if (inView(s, c.x, c.y) || zoneAt(seed, c.x, c.y) >= z0 || packs.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < HABITAT.pack * 0.6)) continue; const v = livable(s, g.sp, c.x, c.y) - D / 120; if (v > bv) { bv = v; b = c; } }
+      for (const c of C) { if (inView(s, c.x, c.y) || zoneAt(seed, c.x, c.y) >= z0 || zoneAt.pvp(seed, c.x, c.y) || packs.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < HABITAT.pack * 0.6)) continue; const v = livable(s, g.sp, c.x, c.y) - D / 120; if (v > bv) { bv = v; b = c; } }
     } if (b) break; }
     if (!b) continue; const was = [g.x, g.y], r = R[g.id]; if (!settleAt(s, g, b)) continue; r.up = was; setState(s, g.id, 'low'); note(s, 'move', g.id, { x: b.x, y: b.y, why: 'low' }); left--;
     znOf.tell(s, 'migrate', z0, { to: zoneAt(seed, b.x, b.y), g: g.id, kind: 'herd', sp: g.sp, n: g.n, x: b.x, y: b.y, p: -1, why: 'low' }); // même forme que zone_move.js : z le pays quitté, to celui où elle va
@@ -71,9 +71,13 @@ export function stepAirLife(s, G, Z, beat, t) {
   return s.season === 1 ? migrate(s, groupsOf(s), R, t) : 0;
 }
 
-// Les proies d'un grand volant : sous le vent d'abord et plus loin, jamais plus de la moitié de la portée face à lui.
+// Les proies d'un grand volant : sous le vent d'abord et plus loin, jamais plus de la moitié de la portée face à lui. Le wyrm du pays (food_chain.js) ;
+// celui de l'île PvP choisit sa nuit de chasse du même œil (pvp_apex.js : .cost).
+// along : -1 face au vent … 1 vent dans le dos, pour aller de (x, y) en (px, py) ; cost : la distance qu'il lui en coûte.
+stepAirLife.along = (s, x, y, px, py) => { const w = windOf(s); return w.f ? ((px - x) * w.dx + (py - y) * w.dy) / (Math.hypot(w.dx, w.dy) || 1) / Math.max(1, Math.hypot(px - x, py - y)) : 0; };
+stepAirLife.cost = (s, x, y, px, py) => Math.hypot(px - x, py - y) * (1.6 - stepAirLife.along(s, x, y, px, py));
 stepAirLife.wind = (s, g, I, reach) => {
-  const w = windOf(s), l = Math.hypot(w.dx, w.dy) || 1, along = (q) => ((q.x - g.x) * w.dx + (q.y - g.y) * w.dy) / l / Math.max(1, q.dd); if (!w.f) return gameNear(I, g.x, g.y, reach, -1).list;
-  return gameNear(I, g.x, g.y, reach * LIFE.down, -1).list.filter((q) => q.dd <= reach * (along(q) > 0.3 ? LIFE.down : along(q) > -0.3 ? 1 : 0.5)).sort((a, b) => (a.dd * (1.6 - along(a))) - (b.dd * (1.6 - along(b))));
+  if (!windOf(s).f) return gameNear(I, g.x, g.y, reach, -1).list; const up = (q) => stepAirLife.along(s, g.x, g.y, q.x, q.y), cost = (q) => stepAirLife.cost(s, g.x, g.y, q.x, q.y);
+  return gameNear(I, g.x, g.y, reach * LIFE.down, -1).list.filter((q) => { const a = up(q); return q.dd <= reach * (a > 0.3 ? LIFE.down : a > -0.3 ? 1 : 0.5); }).sort((a, b) => cost(a) - cost(b));
 };
 stepFoodChain.wind = stepAirLife.wind;
