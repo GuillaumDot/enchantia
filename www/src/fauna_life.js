@@ -13,6 +13,7 @@ import { huntSmall } from './small_life.js';
 import { MEAT } from './food_chain.js';
 import { FAUNA, FAUNA_MEAT, nightOut } from './fauna.js';
 import { corpseNear, devour, GHOUL } from './fauna_ghoul.js';
+import { lawOf } from './zone_law.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, F = Object.freeze, meat = (sp) => (MEAT[sp] | 0) || FAUNA_MEAT[sp] | 0;
 // rate (+ winter) : faim par heure ; at : faim qui fait chercher ; desperate : faim qui fait descendre sur les fermes ; reach / stock :
@@ -83,7 +84,7 @@ export function stepFaunaHour(s, I, R, hour) {
     for (const i of g.ids) setNpc(s, i, { hunger: Math.max(0, Math.min(250, getNpc(s, i, N).hunger + rate)) }); // au-delà de 240 on dépérit (life.js)
     g.hun = Math.max(0, Math.min(250, g.hun + rate));
     if (g.near) continue; // sous les yeux du héros : eco_hunt.js
-    if (g.hun < H.at) { if (r.st !== 'den' && r.st !== 'roam') setState(s, g.id, r.k === 'ghoul' ? 'den' : 'hunt'); continue; }
+    if (g.hun < H.at / (r.k === 'ghoul' ? lawOf(s, g.lead).ghoul : 1)) { if (r.st !== 'den' && r.st !== 'roam') setState(s, g.id, r.k === 'ghoul' ? 'den' : 'hunt'); continue; }
     if (r.k === 'lynx') { // lynx : au crépuscule, la nuit, à l'aube ; troll : la nuit ; basilic : au soleil
       const out = F0.night ? night : F0.day === 'sun' ? hour >= 8 && hour < 19 : !(hour >= 9 && hour < 17);
       if (out || g.hun >= H.desperate) k += lynxHunt(s, g, r, H, I, R, h);

@@ -12,6 +12,7 @@ const WANT = Object.freeze({
   wound_seen: ['seenOn', 'seenText'], // ce qui se voit sur un être, du plus frappant au plus discret (fil Blessures)
   ruin_past: ['ruinLine'], // la ruine voisine du bourg et ses morts, comme on les raconte (fil Ruines)
   writings: ['writingsBy', 'literacy'], // livres et écrits : ce qu'un habitant a écrit, s'il sait lire
+  zone_say: ['zoneLine'], // l'état du pays où il vit (zones)
   tid_say: ['heardHere', 'hearTiding'] // nouvelles apportées au lieu par des gens (tidings.js), et ce que le héros en retient
 });
 export const LINKS = {}; // nom de fonction -> fonction trouvée

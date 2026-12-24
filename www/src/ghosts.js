@@ -11,6 +11,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { worldOf } from './climate.js';
 import { ruinsNear, ruinById, GHOST_KIND as K, NEED } from './ruin_past.js';
 import { MOOD, REACH, SIGHT, npcMood, sightOf, shows, leash } from './ghost_mind.js';
+import { lawOf } from './zone_law.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, D = {}, SEEN = new WeakMap();
 export const GH = Object.freeze({ MAX: 24, POOL: 6, NEAR: 26, WAKE: 60, DROP: 120, BANISH: 7, FADE: 40, WRATH: 40, CORPSE: 4 });
@@ -26,7 +27,7 @@ export const ghostsOf = (s) => { const w = worldOf(s); return w.gh || (w.gh = { 
 export const liveGhosts = (s) => s.ght || (s.ght = new Map()); // case de PNJ -> fiche, pour le rendu et le combat (non sauvegardé)
 export const isGhost = (s, i) => i >= 0 && i < s.npcCount && !!(getNpc(s, i, N).bitFlags & FL.GHOST);
 export const ghostById = (s, id) => ghostsOf(s).g.find((r) => r[G.ID] === id) || null;
-const night = (s) => s.minute >= 21 * 60 || s.minute < 5 * 60;
+const night = (s, k = 0) => s.minute >= (21 - k) * 60 || s.minute < (5 + k) * 60; // k : heures de plus, soir et matin, dans un pays corrompu
 const inTown = (x, y) => SETTLEMENTS.some((t) => t.r > 0 && Math.hypot(t.x - x, t.y - y) <= t.r + 3);
 const flags = (s, i) => getNpc(s, i, N).bitFlags;
 export const seedOf = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0; // graine des curiosités (biome_feat), donc des ruines
@@ -146,7 +147,7 @@ function hostile(s, rec, a) { // contre qui se dresse-t-il ? a = distance du hé
 // Un pas par minute de jeu (sim_core.simTick) : lever, faire apparaître la nuit près du héros, dissiper à l'aube, colère, justice.
 export function stepGhosts(s, clk) {
   if (!clk || s.playerIdx < 0) return 0;
-  const gh = ghostsOf(s), p = getNpc(s, s.playerIdx, P), nt = night(s);
+  const gh = ghostsOf(s), p = getNpc(s, s.playerIdx, P), nt = night(s, lawOf(s, s.playerIdx).dusk);
   if (s.minute % 10 === 0 || clk === 2 || !SEEN.has(s)) SEEN.set(s, sightOf(s, s.playerIdx)); // regard du héros sur l'invisible
   const sight = SEEN.get(s);
   if (s.minute % 10 === 0 || clk === 2) syncRuins(s, p);

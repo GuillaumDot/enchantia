@@ -51,6 +51,8 @@ export function drawHoard(s, i, eat = 0) { // vide le trésor (en laissant eat r
   if (on) { r.c = 0; r.f = r1((r.f || 0) - o.f); delete r.l; } else { F[FI.PURSE] = 0; F[FI.FOOD] = r1(F[FI.FOOD] - o.f); X.l = {}; }
   X.it = {}; return o;
 }
+// Une bande partie de son repaire n'a plus que ce qu'elle porte : sa fiche (zone_raid.js).
+drawHoard.band = (r) => { if (!raider(r)) return null; const o = { c: r.c | 0, f: r.f || 0, l: r.l || {}, it: {} }; r.c = 0; r.f = 0; delete r.l; return o; };
 const sort = (inv) => { const o = { c: 0, f: 0, l: {}, it: {} }; for (const k in inv) { const n = inv[k] | 0; if (!(n > 0)) continue; const g = BACK.get(k); if (k === 'copper') o.c += n; else if (g === undefined) o.it[k] = n; else if (FOOD(g)) o.f += n; else o.l[g] = n; } return o; };
 export function hoardOf(s, i) { // ce que tient le trésor maintenant, tas posé compris
   const F = s.w.zn.f[i], X = extra(s, i), r = recOf(s, F[FI.GRP]), on = raider(r), o = { c: on ? r.c | 0 : F[FI.PURSE], f: on ? r.f || 0 : F[FI.FOOD], l: { ...((on ? r.l : X.l) || {}) }, it: { ...X.it }, laid: 0 };

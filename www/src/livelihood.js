@@ -15,6 +15,7 @@ import { wearOf, addWear, lotKey, ENTROPY } from './entropy.js';
 import { MJ } from './mine_jobs.js';
 import { TX, TX_JOBS } from './textile_jobs.js';
 import { mineRuns, mineLine } from './mine.js';
+import { lawOf } from './zone_law.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, K = {}, E0 = Object.freeze({});
 // Métier : [nom, gage d'été, gage d'hiver] en cuivres par jour (un repas coûte 1 cuivre, trois par jour).
@@ -163,9 +164,9 @@ export function stepLivelihoodDay(s) {
   return out;
 }
 
-function exodus(s, T) { // la ville la plus proche dont la caisse paie encore ses gens (la capitale à défaut)
+function exodus(s, T) { // la ville la plus proche dont la caisse paie encore ses gens (la capitale à défaut) ; un pays gâté ou aux mains des bandes paraît plus loin (zone_law.js)
   let D = null, bd = 1e9;
-  for (const U of SETTLEMENTS) { if (U.id === T.id || !(U.kind === 'city' || U.kind === 'town')) continue; const t = townOf(s, U.id), d = Math.hypot(U.x - T.x, U.y - T.y); if (t && t.c > t.pop * 8 && d < bd) { bd = d; D = U; } }
+  for (const U of SETTLEMENTS) { if (U.id === T.id || !(U.kind === 'city' || U.kind === 'town')) continue; const t = townOf(s, U.id), d = Math.hypot(U.x - T.x, U.y - T.y) / lawOf.at(s, U.zone).way; if (t && t.c > t.pop * 8 && d < bd) { bd = d; D = U; } }
   return D || (T.id ? SETTLEMENTS[0] : null);
 }
 

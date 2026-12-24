@@ -19,6 +19,8 @@ import { loopOf, homeOf, lose, forceOf, r1, LEDGER } from './zone_ledger.js';
 import { raider, putHoard } from './foyer_loot.js';
 import { holderOf } from './foyer.js';
 import { farmPlaces, handsAt } from './farm_haul.js';
+import { lawOf } from './zone_law.js';
+import { mayCross } from './zone_border.js';
 
 const N = {}, HUNT = { band: 1, hold: 1, pack: 1, bear: 1 };
 // Par zone : ce qu'un foyer actif ajoute par jour, seuil des attaques, jours entre deux, part d'attaques mortelles, seuil d'occupation.
@@ -30,7 +32,7 @@ export const pressOf = (s, z) => { const Z = s.w && s.w.zn; return Z ? node(Z, z
 
 stepThreat.day = (s, Z, t, I) => { // la pression du jour, et ce que la zone a perdu
   const add = [0, 0, 0, 0, 0];
-  Z.f.forEach((F, i) => { const z = F[FI.Z] - 1, H = holderOf(s, i, I); add[z] += F[FI.ST] === FOYER.LIVE ? THREAT.grow[z] * (H.g ? Math.min(1.5, 0.5 + H.n / 6) : 0.3) : F[FI.ST] === FOYER.WEAK ? -THREAT.tired : F[FI.ST] === FOYER.GONE ? (t.d < F[FI.DUE] ? -THREAT.calm : -0.2) : 0; }); // un lieu qu'on vient de vider soulage ; un lieu vide depuis longtemps ne compte presque plus
+  Z.f.forEach((F, i) => { const z = F[FI.Z] - 1, H = holderOf(s, i, I); add[z] += F[FI.ST] === FOYER.LIVE ? THREAT.grow[z] * lawOf.at(s, z + 1).press * (H.g ? Math.min(1.5, 0.5 + H.n / 6) : 0.3) : F[FI.ST] === FOYER.WEAK ? -THREAT.tired : F[FI.ST] === FOYER.GONE ? (t.d < F[FI.DUE] ? -THREAT.calm : -0.2) : 0; }); // un lieu qu'on vient de vider soulage ; un lieu vide depuis longtemps ne compte presque plus
   for (let z = 1; z <= 5; z++) { const q = node(Z, z), f = Z.n[zoneGraph.node(z, SUB.FARM)]; q[NI.PRESS] = Math.round(Math.max(0, Math.min(100, q[NI.PRESS] + add[z - 1])) * 10) / 10; f[NI.LOSS] = r1(f[NI.LOSS] * LEDGER.fade); }
   for (const key in loopOf(s).o) { const p = farmPlaces().find((q) => q.key === key); if (p) lose(s, p.town, THREAT.rent, loopOf(s).o[key][0]); if (p && p.mine) { const S = mineState(s, MINES.find((m) => m.key === p.mine)); S[MN.shut] = Math.max(S[MN.shut], t.d + 1); } } // on n'y descend plus
 };
@@ -54,7 +56,7 @@ function sortie(s, Z, z, t, I) {
   Z.f.forEach((F, i) => { if (F[FI.Z] !== z || F[FI.ST] !== FOYER.LIVE) return; const { g, r } = holderOf(s, i, I); if (g && r && HUNT[r.k] && g.ad >= 1 && !g.near && !(r.lay > t.d) && !Object.values(Q.o).some((o) => o[0] === g.id)) L.push([i, g, r]); });
   if (!L.length) return false; const [i, g, r] = L[(hash2D(t.d, z, s.seed ^ 0x51e) >>> 0) % L.length];
   const near = (q) => inView(s, q.x, q.y, 10), bold = t.live && z > 1 && r.k === 'band' && !(Q.v && Q.v[g.id]); let p = null, bd = THREAT.reach;
-  for (const q of farmPlaces()) { const d = Math.hypot(q.x - g.x, q.y - g.y) + (q.z === z ? 0 : 20); if (d < bd && !Q.o[q.key] && !(near(q) && !(bold && q.z > 1)) && !(Q.w[q.key] > t.h)) { bd = d; p = q; } }
+  for (const q of farmPlaces()) { const d = Math.hypot(q.x - g.x, q.y - g.y) + (q.z === z ? 0 : 20); if (d < bd && !Q.o[q.key] && !(near(q) && !(bold && q.z > 1)) && !(Q.w[q.key] > t.h) && (q.z === z || mayCross(s, g.id, g.x, g.y, q.x, q.y))) { bd = d; p = q; } } // un passage tenu les arrête (zone_border.js)
   return !p ? false : near(p) ? come(s, p, i, g, t) : raid(s, Z, p, i, g, r, t);
 }
 // Le héros est là : rien ne se tire au sort. La bande se poste au bord de sa vue et descend sur le lieu à pied (npc_routine : ext.work) ; ce qui

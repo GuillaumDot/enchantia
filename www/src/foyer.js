@@ -14,7 +14,7 @@ import { settle } from './fauna_seed.js';
 import { LAIR } from './zone_poles.js';
 import { zoneGraph } from './zone_graph.js';
 import { FI, FOYER, znOf } from './zone_state.js';
-import { loopOf, homeOf } from './zone_ledger.js';
+import { loopOf, homeOf, heroTook } from './zone_ledger.js';
 import { raider, orphan, deadOf, tallyHoard, tendHoard, unload } from './foyer_loot.js';
 
 const FL = MATH_CAPS.FLAGS, CALM = { herd: 1, camp: 1, hermit: 1, fox: 1, gang: 1 };
@@ -65,7 +65,8 @@ export function peopleFoyers(s, G, Z) {
 
 function turn(s, i, st, due, why) {
   const F = s.w.zn.f[i], was = F[FI.ST]; F[FI.ST] = st; F[FI.DUE] = due;
-  znOf.tell(s, 'foyer', F[FI.Z], { i, st, was, why, grp: F[FI.GRP], x: F[FI.X], y: F[FI.Y] });
+  const by = st === FOYER.GONE && heroTook(s, i, s.w.zn.h) ? { by: s.playerIdx } : {}; // vidé par le héros : son empreinte sur le pays (zone_mood.js)
+  znOf.tell(s, 'foyer', F[FI.Z], { i, st, was, why, grp: F[FI.GRP], x: F[FI.X], y: F[FI.Y], ...by });
 }
 export function weaken(s, i, why, t) { // les survivants se regroupent au gîte et ne sortent plus de quelques jours
   const F = s.w.zn.f[i], H = holderOf(s, i), due = t.d + FOY.weak[F[FI.Z] - 1]; if (F[FI.ST] === FOYER.GONE) return;

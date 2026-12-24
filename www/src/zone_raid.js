@@ -18,7 +18,7 @@ import { npcRole } from './npc_look.js';
 import { FI, znOf } from './zone_state.js';
 import { loopOf, loopAt, lossOf, forceOf, mightOf, living, homeOf, r1 } from './zone_ledger.js';
 import { raider, drawHoard, GOOD_ITEM } from './foyer_loot.js';
-import { weaken } from './foyer.js';
+import { weaken, FOY } from './foyer.js';
 import { routOf } from './zone_threat.js';
 import { closeBounty, BOUNTY } from './zone_bounty.js';
 import { trip, tripAt } from './zone_walk.js';
@@ -65,7 +65,7 @@ function march(s, Z, m, t) { // false : la troupe se défait
     if (!tripAt(s, m.id, m.w, t.h)) return true;
     if (!g) { back(s, m, t, !!m.hot); return true; } // tombés sous leurs coups, devant le héros ; ou morts avant : ils rapportent ce qui traîne, sans la prime
     if ((g.near || inView(s, g.x, g.y)) && t.h < m.w.h1 + RAID.fight) { m.hot = 1; return true; } // le héros est là : ils se battent pour de bon
-    if (Math.hypot(g.x - m.w.b[0], g.y - m.w.b[1]) > 12) { m.w = trip(m.w.b, [g.x, g.y], t.h); return true; } // le groupe a bougé : on le suit
+    if (Math.hypot(g.x - m.w.b[0], g.y - m.w.b[1]) > 12) { m.w = trip(m.w.b, [g.x, g.y], t.h); const h = homeOf(s, m.g); if (h >= 0) m.i = h; return true; } // le groupe a bougé : on le suit
     back(s, m, t, fight(s, m, g, t)); return true;
   }
   if (!tripAt(s, m.id, m.w, t.h)) return true;
@@ -76,14 +76,15 @@ function fight(s, m, g, t) {
   const A = forceOf(s, m.id), B = forceOf(s, g.ids), p = (A * A) / Math.max(1, A * A + B * B), won = roll(s, m.g, t.h, 0x6a1) < p;
   const fall = (ids, part, who, gid) => { const k = Math.min(ids.length, Math.round(ids.length * part)), L = ids.slice().sort((a, b) => mightOf(s, a) - mightOf(s, b)); for (let j = 0; j < k; j++) slay(s, L[j], who, gid, false); return k; };
   const lostB = fall(g.ids, won ? RAID.die + 0.3 * p : 0.3 * p, 'raiders', -1), lostA = fall(m.id, won ? 0.4 * (1 - p) : 0.5 * (1 - p), raider(recOf(s, m.g)) ? 'band' : 'wild', m.g);
-  m.id = m.id.filter((i) => living(s, i)); const F = s.w.zn.f[m.i];
-  znOf.tell(s, 'raiders', F[FI.Z], { on: won ? 'won' : 'lost', town: m.t, grp: m.g, idx: m.id[0] ?? -1, i: m.i, dead: lostA, slain: lostB, x: F[FI.X], y: F[FI.Y] });
-  if (won) { routOf(s, m.g, t); weaken(s, m.i, 'raid', t); }
+  m.id = m.id.filter((i) => living(s, i)); const h = homeOf(s, m.g), F = s.w.zn.f[h < 0 ? m.i : h]; // où ils gîtent aujourd'hui, pas où ils gîtaient le jour de l'affiche
+  znOf.tell(s, 'raiders', F[FI.Z], { on: won ? 'won' : 'lost', town: m.t, grp: m.g, idx: m.id[0] ?? -1, i: h < 0 ? m.i : h, dead: lostA, slain: lostB, x: Math.round(g.x), y: Math.round(g.y) });
+  if (won) { routOf(s, m.g, t); if (h >= 0) weaken(s, h, 'raid', t); else { const r = recOf(s, m.g); if (r) r.lay = t.d + 3; } }
   return won;
 }
 function back(s, m, t, won) { // sur le retour ; vainqueurs, ils emportent le trésor du foyer
-  const F = s.w.zn.f[m.i]; m.ph = 2; m.won = won ? 1 : 0; const at = m.w ? m.w.b : [F[FI.X], F[FI.Y]];
-  if ((won || F[FI.GRP] < 0) && !inView(s, F[FI.X], F[FI.Y]) && (homeOf(s, m.g) === m.i || F[FI.GRP] < 0)) m.o = drawHoard(s, m.i);
+  const h = homeOf(s, m.g); if (h >= 0) m.i = h; const F = s.w.zn.f[m.i]; m.ph = 2; m.won = won ? 1 : 0; const at = m.w ? m.w.b : [F[FI.X], F[FI.Y]];
+  if ((h >= 0 ? won : F[FI.GRP] < 0 && Math.hypot(at[0] - F[FI.X], at[1] - F[FI.Y]) <= FOY.gone) && !inView(s, F[FI.X], F[FI.Y])) m.o = drawHoard(s, m.i);
+  if (won && h < 0) { const q = drawHoard.band(recOf(s, m.g)); if (q) { if (!m.o) m.o = q; else { m.o.c += q.c; m.o.f += q.f; for (const k in q.l) m.o.l[k] = (m.o.l[k] || 0) + q.l[k]; } } } // partis de leur repaire : on leur reprend ce qu'ils portent
   m.w = trip(at, [SETTLEMENTS[m.t].x, SETTLEMENTS[m.t].y], t.h);
 }
 function drop(s, m) { // tous morts en chemin : ce qu'ils portaient reste où ils sont tombés

@@ -151,6 +151,7 @@ MODULES.push('cart_body', 'cart_care', 'cart_rescue', 'cart_hands', 'gfx_cartwea
 MODULES.push('ap_plan', 'ui_ap'); // points d'action
 MODULES.push('mark_at', 'bark_spot', 'gfx_mark', 'mark_spot'); // marqueur et bulles
 MODULES.push('zone_ledger', 'foyer_loot', 'foyer', 'farm_haul', 'zone_walk', 'zone_threat', 'zone_bounty', 'zone_raid'); // zones, boucle
+MODULES.push('zone_law', 'zone_facts', 'zone_border', 'zone_move', 'zone_mood', 'zone_say'); // zones etats
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

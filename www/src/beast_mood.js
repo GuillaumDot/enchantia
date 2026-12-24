@@ -6,6 +6,7 @@ import { getNpc } from './state.js';
 import { bloodScent } from './wounds.js';
 import { faunaOf, tameKind, nightOut } from './fauna.js';
 import { LGD, lgdSheet } from './lgd_data.js';
+import { lawOf } from './zone_law.js';
 
 const FL = MATH_CAPS.FLAGS, O = {}, Q = {};
 export const TEMPER = Object.freeze({ FEAR: 0, WARY: 1, ANGRY: 2 });
@@ -42,7 +43,7 @@ export function beastTemper(s, i, n) {
   const p = getNpc(s, s.playerIdx, Q), d = cheb(n, p);
   if (d > MOOD.far) return 2;
   if ((e.prov | 0) > s.tick) return 2; // provoquée (blessée par le joueur ou les siens)
-  const hurt = n.hp < n.maxHp * 0.35, starving = n.hunger > 200 || (v === 0 && d <= 8 && bloodScent(s, s.playerIdx) > 0); // l'odeur du sang rend la meute hardie (wounds.js)
+  const hurt = n.hp < n.maxHp * 0.35, starving = n.hunger > 200 / lawOf(s, i).bold || (v === 0 && d <= 8 && bloodScent(s, s.playerIdx) > 0); // l'odeur du sang rend la meute hardie (wounds.js)
   if (faunaOf(e)) return faunaTemper(s, e, n, p, d, hurt, starving, i);
   if (hurt) return v === 2 ? 2 : 0; // l'ours blessé devient fou, les autres décrochent
   if (!starving && (fireNear(s, p.gridX, p.gridY) || fireNear(s, n.gridX, n.gridY))) return 1; // le feu les tient à distance

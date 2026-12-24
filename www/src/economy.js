@@ -104,7 +104,7 @@ function produce(s, T, t, c, winter, dy) { // ce que les habitants vivants tiren
     if (winter) { if (t.f[i] > 0) { t.f[i] = 0; s.events.push({ t: 'crop_lost', town: T.id, tick: s.tick }); } continue; } // le gel tue ce qui est en terre
     if (dy >= WINTER - 8 && t.f[i] === 0) continue; // trop tard pour semer : la moisson n'arriverait pas avant le gel
     t.f[i] += 12.5 * Math.min(1, hands / Math.max(1, t.f.length)) * (wx === 2 ? 1.2 : dry > 5 ? 0.6 : 1) * tools * (stepEconomyDay.yield ? stepEconomyDay.yield(s, T.id, i) : 1); // yield : un champ occupé ne se laboure plus (farm_haul.js)
-    if (t.f[i] >= 100) { t.f[i] = 0; g[G.grain] += stepEconomyDay.reap ? stepEconomyDay.reap(s, T.id, YIELD, hands) : YIELD; s.events.push({ t: 'harvest', town: T.id, tick: s.tick }); }
+    if (t.f[i] >= 100) { const y = stepEconomyDay.crop ? stepEconomyDay.crop(s, T.id, YIELD) : YIELD; t.f[i] = 0; g[G.grain] += stepEconomyDay.reap ? stepEconomyDay.reap(s, T.id, y, hands) : y; s.events.push({ t: 'harvest', town: T.id, tick: s.tick }); } // crop : gâté, prélevé (zone_move.js) ; reap : ce que les bras rentrent (farm_haul.js)
   }
   if (sp.pasture) { g[G.meat] += 2; g[G.cloth] += 1; g[G.herb] += 1; }
   if (sp.orchard && !winter) g[G.herb] += 2;

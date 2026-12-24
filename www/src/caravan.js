@@ -96,7 +96,7 @@ function depart(s, c, key) { // au bourg (ou au carrefour) : choisir la destinat
     for (const o of opts) { // marge espérée, partagée entre les attelages déjà en route vers ce bourg
       let m = 0, n = 1; for (let k = 0; k < GOODS.length; k++) m += Math.max(0, margin(s, T, o[1], k)) + (c.g[k] > 0 ? goodPrice(s, o[1].id, k) * 0.3 : 0);
       for (const q of cartsOf(s)) if (q !== c && q.st === 0 && q.to === o[1].id) n++;
-      const w = stepCarts.bias ? stepCarts.bias(s, c, T, o[1]) : 1; if (m * w / n > bm) { bm = m * w / n; best = o; } // pacte, froid ou besoin entre les deux bourgs (amity_trade.js)
+      const w = (stepCarts.bias ? stepCarts.bias(s, c, T, o[1]) : 1) * (stepCarts.way ? stepCarts.way(s, T, o[1]) : 1); if (m * w / n > bm) { bm = m * w / n; best = o; } // pacte, froid ou besoin entre les deux bourgs (amity_trade.js) ; état du pays où l'on va (zone_law.js)
     }
   }
   const [r, d] = best[0], how = aimAt(s, c, r, d); if (how === 'busy') { c.w = s.day * 24 + s.minute / 60 + 0.1; return true; } // la voie est prise : on patiente au relais, rien n'est troqué
@@ -210,7 +210,7 @@ export function stepCartsDay(s, only = false) {
     L.splice(i, 1);
   }
   if (!only) stepStudDay(s); // les poulains des écuries deviennent chevaux
-  index(s); if (only || salvageDay(s, alive < CARAVAN.start) || alive >= CARAVAN.start || s.day % 3) return alive; // une épave encore saine vaut mieux qu'une neuve
+  index(s); if (only || salvageDay(s, alive < CARAVAN.start) || alive >= CARAVAN.start + (stepCarts.more ? stepCarts.more(s) : 0) || s.day % 3) return alive; // une épave encore saine vaut mieux qu'une neuve
   const B = buildCart(s), e = B && NODE[B.T.key][0]; if (!e) return alive; // un bourg à charrons fait une charrette, le cheval vient d'un éleveur
   const c = { id: L.reduce((m, q) => Math.max(m, q.id), 0) + 1, r: e[0], d: e[1], k: 0, g: {}, c: 40, st: 1, w: 0, rot: 0, h: -1, ax: B.ax };
   if (B.rim) c.rim = 1;
