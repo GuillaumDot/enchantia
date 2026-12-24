@@ -24,6 +24,7 @@ import { stepFaunaHour } from './fauna_life.js';
 import { stepFaunaDay } from './fauna_fate.js';
 import { ghoulTap } from './fauna_ghoul.js';
 import { wildReturn } from './wild_return.js';
+import { denOk } from './zone_lairs.js';
 import { stepBandRanks } from './band_rank.js';
 import { stepBandViews } from './band_view.js';
 import { stepNpcTame } from './npc_tame.js';
@@ -82,7 +83,7 @@ export function installCauses(s) {
   for (const g of I.G.values()) { const e = s.ext[g.lead], k = kindOf(s, g, e); if (k && !C.g[g.id]) C.g[g.id] = seed(s, I, g, k, e); }
   for (const g of I.G.values()) { // un prédateur sans gibier à portée va d'abord là où il y en a (il ne reste pas à mourir de faim)
     const r = C.g[g.id]; if (!r || (r.k !== 'pack' && r.k !== 'bear') || gameNear(I, g.x, g.y, 60, -1).n >= 3) continue;
-    const c = bestRange(s, I, C.g, g.sp, g.x, g.y, 60, 3, g.id) || stepWildFate.farms(s, I, C.g, g); if (c && relocate(s, g.ids, c.x, c.y)) { for (const i of g.ids) Object.assign(s.ext[i], { den: [c.x, c.y], home: [c.x, c.y] }); g.x = c.x; g.y = c.y; r.p = [c.x, c.y]; }
+    const c = denOk.as(s, g.ids, () => bestRange(s, I, C.g, g.sp, g.x, g.y, 60, 3, g.id) || stepWildFate.farms(s, I, C.g, g), true); if (c && relocate(s, g.ids, c.x, c.y)) { for (const i of g.ids) Object.assign(s.ext[i], { den: [c.x, c.y], home: [c.x, c.y] }); g.x = c.x; g.y = c.y; r.p = [c.x, c.y]; }
   }
   C.s0 = {}; for (const id in I.stock) C.s0[id] = I.stock[id]; // bétail de chaque bourg au départ (ce qu'il perd lui coûte)
   seedOutlaws(s, I); seedRetreats(s, I); seedFauna(s, I); seedThreats(s, I); // renards, lynx, chamois, goules : chacun dans sa niche (fauna_seed.js) ; puis ce qui rôde dans chaque zone (zone_threats.js)

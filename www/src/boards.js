@@ -30,7 +30,8 @@ export function boardOf(s, place, all = false) {
   const P = !all && boardOf.posted ? boardOf.posted(s, place) : null;
   if (P) { const B = boardOf(s, place, true), on = (k) => P.has(k); B.bounties = B.bounties.filter((x) => on('b:' + x.id)); B.wanted = B.wanted.filter((x) => on('w:' + x.id)); B.decrees = B.decrees.filter((x) => on('d:' + x.id)); B.tales = B.tales.filter((x) => on('t:' + x.id)); if (B.gazette && !on('g:' + B.gazette.no)) B.gazette = null; return B; }
   const mine = new Set((s.quests || []).filter((q) => !q.done && q.w).map((q) => q.w));
-  for (const d of needsOf(s, place)) {
+  const ND = needsOf(s, place), prime = (d) => d.id.startsWith('prime:');
+  for (const d of [...ND.filter(prime), ...ND.filter((d) => !prime(d))]) { // la prime d'un bourg saigné en haut du panneau : elle passe avant les petits services (zone_bounty.js)
     if (SECRET.test(d.id.split(':')[0]) || out.bounties.length >= BOARD.bounties) continue;
     const g = getNpc(s, d.giver, {}), taken = !!(questOffer.taken && questOffer.taken(s, g.entityId));
     out.bounties.push({ id: d.id, giver: d.giver, ti: d.ti || 'Avis', say: d.say || '', rw: d.rw | 0, pay: d.pay === 'crown' ? 'la Couronne' : d.pay === 'town' ? 'la caisse du bourg' : personOf(s, d.giver).first,

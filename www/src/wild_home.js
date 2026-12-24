@@ -11,7 +11,7 @@ import { relocate } from './cause_acts.js';
 import { pastureAt, PASTURE } from './pasture.js';
 import { WATER, wetFor, livable, thirstOf, waterOf, DRINKS } from './wild_water.js';
 import { FAUNA, FAUNA_KINDS } from './fauna.js';
-import { denOk } from './zone_lairs.js';
+import { denOk, wildOk } from './zone_lairs.js';
 
 const O = {};
 // span : portée d'une recherche ; bare : pré ras qui fait partir la harde, fresh : ce que la nouvelle pâture peut avoir été broutée ;
@@ -32,9 +32,9 @@ function homeFor(s, I, R, g, why) { // le meilleur gîte pour le groupe g qui pa
     const a = k * Math.PI / 4, w = waterOf(s, Math.round(g.x + Math.cos(a) * r), Math.round(g.y + Math.sin(a) * r)); if (!w) continue;
     const c = beside(s, w[0], w[1], [5, 8], taken); if (c) { c.d = Math.hypot(c.x - g.x, c.y - g.y); cand.push(c); }
   }
-  let best = null, bv = -1e9;
+  const fit = wildOk(s.seed, g.sp, g.x, g.y) ? wildOk : denOk; let best = null, bv = -1e9; // la soif ne fait pas quitter sa zone (seule la faim fait descendre l'ours : zone_lairs.js), et une berge n'y échappe pas
   for (const c of cand) {
-    if (c.d < 6 || !wetFor(s, g.sp, c.x, c.y) || packs.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < HABITAT.pack * 0.6)) continue;
+    if (c.d < 6 || !fit(s.seed, g.sp, c.x, c.y) || !wetFor(s, g.sp, c.x, c.y) || packs.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < HABITAT.pack * 0.6)) continue;
     if (why === 'fresh' && (pastureAt(s, c.x, c.y).g > HOME.fresh || grass(s.seed, c.x, c.y) < 0.4)) continue;
     if (why === 'low' && high(s, c.x, c.y)) continue;
     const v = livable(s, g.sp, c.x, c.y) - c.d / 90;
@@ -74,7 +74,7 @@ export function stepHomesDay(s, I, R) {
       if (move(s, g, r, { x: up[0], y: up[1] }, 'up')) k++;
       continue;
     }
-    const was = [g.x, g.y], c = homeFor(s, I, R, g, why);
+    const was = [g.x, g.y], c = denOk.as(s, g.ids, () => homeFor(s, I, R, g, why));
     if (c && move(s, g, r, c, why)) { k++; if (why === 'low') r.up = was; }
   }
   return k;

@@ -22,9 +22,9 @@ const at = (seed, x, y) => (zoneAt.pvp(seed, x, y) ? 0 : +zoneAt(seed, x, y));
 
 // L'espèce sp peut-elle s'établir en (x, y) ? (départ, faim, essaimage)
 // denOk.from : zone la plus basse où ce groupe-là consent à aller, posée par denOk.as(s, êtres, recherche) ; 0, celle de l'espèce.
-export const denOk = (seed, sp, x, y) => !MINZ[sp] || at(seed, x, y) >= Math.max(denOk.from, near[sp] || MINZ[sp]);
-denOk.from = 0;
-denOk.as = (s, ids, fn) => { denOk.from = ids.some((i) => s.ext[i] && s.ext[i].alf) ? 5 : 0; try { return fn(); } finally { denOk.from = 0; } }; // fn cherche un gîte pour ce groupe-là : un alpha ne quitte pas la Frontière
+export const denOk = (seed, sp, x, y) => !MINZ[sp] || at(seed, x, y) >= Math.max(denOk.from, (!denOk.fed && near[sp]) || MINZ[sp]);
+denOk.from = 0; denOk.fed = false;
+denOk.as = (s, ids, fn, fed = false) => { denOk.from = ids.some((i) => s.ext[i] && s.ext[i].alf) ? 5 : 0; denOk.fed = fed; try { return fn(); } finally { denOk.from = 0; denOk.fed = false; } }; // fn cherche un gîte pour ce groupe-là : un alpha ne quitte pas la Frontière, une bête nourrie (fed) sa zone
 // … et y naître au premier jour du monde ?
 export const wildOk = (seed, sp, x, y) => { const z = at(seed, x, y); return z > 0 && z >= Math.max(denOk.from, MINZ[sp] || 1); };
 
