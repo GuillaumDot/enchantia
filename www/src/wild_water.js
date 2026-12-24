@@ -25,7 +25,7 @@ for (const k of FAUNA_KINDS) { const F0 = FAUNA[k], L = F0.land || {}; if (L.far
 export const DRINKS = Object.freeze(DR); // espèces qui boivent d'elles-mêmes
 export const spOf = (n, e) => (e && e.kind) || SP[n.beastVar & 3];
 export const reachOf = (sp) => (FAR[sp] ? WATER.far : WATER.reach);
-const isWater = (s, x, y) => (getCell(s.grid, x, y) & 15) === 4;
+const isWater = (s, x, y) => getCell.water(s.grid, x, y);
 
 // Bête sauvage qui boit d'elle-même (ni bétail à l'auge, ni bête tenue, ni goule, ni monstre).
 export function drinker(s, n, e) {
@@ -34,8 +34,8 @@ export function drinker(s, n, e) {
   return !(e.boss || e.tamed || e.follow || e.mst !== undefined || e.farm !== undefined || (e.kind && !DRINKS[e.kind]) || tameKind(e)) && barnOf(s, e) < 0;
 }
 
-function ring(s, x, y, r) { // première case d'eau en couronnes de 1 à r cases autour de (x, y)
-  for (let d = 0; d <= r; d++) for (let dy = -d; dy <= d; dy++) {
+function crown(s, x, y, d) { // première case d'eau à d cases tout juste de (x, y), ou null
+  for (let dy = -d; dy <= d; dy++) {
     const step = Math.abs(dy) === d ? 1 : 2 * d;
     for (let dx = -d; dx <= d; dx += step || 1) if (isWater(s, x + dx, y + dy)) return [x + dx, y + dy];
   }
@@ -46,16 +46,21 @@ export function waterOf(s, x, y) {
   const T = transientOf(s), M = T.wm || (T.wm = new Map()), k = ((x >> 2) + 8192) * 16384 + ((y >> 2) + 8192);
   let v = M.get(k);
   if (v !== undefined) return v;
-  const was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true);
-  v = ring(s, (x & ~3) + 2, (y & ~3) + 2, WATER.far + 2);
-  if (!was) getCell.sparse(s.grid, false);
+  v = null; for (let d = 0; d <= WATER.far + 2 && !v; d++) v = crown(s, (x & ~3) + 2, (y & ~3) + 2, d);
   if (M.size > 20000) M.clear();
   M.set(k, v); return v;
 }
+// La même recherche à petits pas : q = [x, y, couronne], n cases neuves au plus (rend ce qu'il en reste, -1 si la recherche n'a pas abouti).
+// Ce qui est lu reste (grid.getCell.water) : waterOf ne coûte alors plus rien. L'éclaireur de wild_home.js s'en sert le soir.
+waterOf.ahead = (s, q, n) => {
+  const n0 = getCell.water.n() + n;
+  for (; q[2] <= WATER.far + 2; q[2]++) { if (getCell.water.n() >= n0) return -1; if (crown(s, (q[0] & ~3) + 2, (q[1] & ~3) + 2, q[2])) break; }
+  return Math.max(0, n0 - getCell.water.n());
+};
 // Distance (cases) de (x, y) à l'eau la plus proche, Infinity s'il n'y en a pas à portée de lecture.
 export const waterDist = (s, x, y) => { const w = waterOf(s, x, y); return w ? Math.hypot(w[0] - x, w[1] - y) : Infinity; };
 // Un gîte (x, y) a-t-il de l'eau à portée de l'espèce sp ?
-export const wetFor = (s, sp, x, y) => waterDist(s, x, y) <= reachOf(sp);
+export const wetFor = (s, sp, x, y) => waterDist(s, x, y) <= reachOf(sp) && !(wetFor.foul && wetFor.foul(s, waterOf(s, x, y))); // foul : l'eau morte du fleuve (artery_river.js)
 // Ce que vaut le lieu (x, y) pour l'espèce sp : de quoi manger (l'herbe ; glands, racines et baies ; ou le gibier qu'ils nourrissent),
 // de l'eau à portée (-1 sans), un couvert pour les bêtes des bois. Sert au premier peuplement (wild_life) et aux départs (wild_home).
 export function livable(s, sp, x, y) {
@@ -91,7 +96,7 @@ export function thirstHour(s, i, n, e, hour, winter) {
   const asleep = n.bitFlags & FL.ASLEEP, wx = s.weather | 0, pred = FAR[spOf(n, e)] || (n.beastVar & 3) === 0;
   let t = (n.thirst | 0) + (asleep ? WATER.doze : pred ? WATER.hunt : WATER.gain) - (wx === 2 || wx === 3 ? WATER.rain : 0) - (winter || wx === 4 ? WATER.snow : 0);
   if (!asleep && t >= 30 && atWater(s, n.gridX, n.gridY)) { // au bord de l'eau : elle boit
-    t = 0; if (seen(s, i)) s.events.push({ t: 'beast_drink', idx: i, x: n.gridX, y: n.gridY, tick: s.tick });
+    t = 0; if (wetFor.sick) wetFor.sick(s, i, n); if (seen(s, i)) s.events.push({ t: 'beast_drink', idx: i, x: n.gridX, y: n.gridY, tick: s.tick });
   } else if (!asleep && !seen(s, i) && t >= WATER.thirsty && (WATER.hours.includes(hour) || t >= WATER.parched)) { // hors de vue : l'aller-retour à l'eau
     const c = (e && e.den) || [n.gridX, n.gridY];
     if (wetFor(s, spOf(n, e), c[0], c[1])) t = 0;

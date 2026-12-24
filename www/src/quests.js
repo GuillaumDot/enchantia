@@ -15,7 +15,7 @@ import { payOut, handOver, takeIn } from './outfit.js';
 import { needOffer, needLive, questPay } from './world_quests.js';
 import { spectreBounty, spectreGone } from './ghost_hunt.js';
 import { LEGENDS, lgdDe } from './lgd_data.js'; import { stalkState, stalkAim } from './lgd_trail.js'; import { legendGroup } from './lgd_life.js';
-import { whyOf } from './need_why.js'; import { useNeed, PERSONAL } from './need_use.js';
+import { placeTo } from './causes.js'; import { whyOf } from './need_why.js'; import { useNeed, PERSONAL } from './need_use.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, FAR = 30, NEAR = 16, TRAIL = 120, PREY = 140;
 export const MAX_QUESTS = 4;
@@ -112,15 +112,19 @@ export function abandonQuest(s, q) { // le commanditaire ne proposera plus rien 
   return true;
 }
 
+// La prime d'un bourg vise un groupe et lui seul (zone_bounty.js : 'prime:<bourg>:<groupe>') : ni la piste ni le compte ne prennent une autre bande.
+const bandOf = (q) => (q.w && q.w.startsWith('prime:') ? +q.w.split(':')[2] : -1), inBand = (s, i, b) => b < 0 || (!!s.ext[i] && s.ext[i].grp === b);
+function headsOf(s, b) { let k = 0; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].grp === b && flags(s, i) & FL.ALIVE) k++; return k; }
+
 function aim(s, q, scan) { // pose l'objectif de la boussole sur la cible de la quête suivie (seulement quand elle change)
   const k = kindOf(q); let x, y, name;
   if (questReady(s, q)) { const g = getNpc(s, q.idx, N); x = realX(g.gridX); y = g.gridY; name = q.who || 'Commanditaire'; }
   else if (k === 'visit' || k === 'deliver' || k === 'spectre' || k === 'cart') { x = q.x; y = q.y; name = k === 'spectre' ? 'Spectre : ' + q.foe : q.place; }
   else if (k === 'stalk') { const z = stalkAim(s, q); if (z) ({ x, y, name } = z); } // le centre de la zone, jamais la bête
   else if (k === 'hunt' && scan) { // piste : la proie vivante la plus proche
-    const p = getNpc(s, s.playerIdx, P); let bd = TRAIL;
+    const p = getNpc(s, s.playerIdx, P), b = bandOf(q); let bd = b < 0 ? TRAIL : 1e9; // le bourg a dit où ils gîtent : on les suit de loin
     for (let i = 0; i < s.npcCount; i++) {
-      const f = flags(s, i); if (!(f & FL.ALIVE) || prey(s, i, f) !== q.key || legendGroup(s, (s.ext[i] || {}).grp)) continue; // les siens non plus : la boussole mènerait à la bête légendaire
+      const f = flags(s, i); if (!(f & FL.ALIVE) || (b < 0 ? prey(s, i, f) !== q.key || legendGroup(s, (s.ext[i] || {}).grp) : !inBand(s, i, b))) continue; // les siens non plus : la boussole mènerait à la bête légendaire
       const n = getNpc(s, i, N), d = Math.hypot(n.gridX - p.gridX, n.gridY - p.gridY); if (d < bd) { bd = d; x = n.gridX; y = n.gridY; }
     }
     name = 'Piste : ' + targetName(q.key);
@@ -150,8 +154,9 @@ export function stepQuests(s) {
       if (q.tr) trackQuest(s, questLog(s)[0] || null);
       continue;
     }
-    if (q.w && !q.rdy && s.qt % 20 === 2 && !needLive(s, q)) { // la cause a disparu sans lui : ce qu'il a fait compte, le reste s'éteint
-      if ((q.have | 0) > 0) { q.reward = Math.round(q.reward * q.have / q.n); q.n = q.have; }
+    const band = bandOf(q), left = band >= 0 && !q.rdy && s.qt % 20 === 2 ? headsOf(s, band) : -1; if (left > 0 && left + (q.have | 0) < q.n) q.n = left + (q.have | 0); // l'un d'eux est tombé ou parti sans lui : il en reste moins à abattre, le bourg paie autant
+    if (q.w && !q.rdy && s.qt % 20 === 2 && (band >= 0 ? !left : !needLive(s, q))) { // la cause a disparu sans lui : ce qu'il a fait compte, le reste s'éteint
+      if ((q.have | 0) > 0) { if (band < 0) q.reward = Math.round(q.reward * q.have / q.n); q.n = q.have; } // une bande anéantie, c'est la prime entière
       else { q.done = true; q.fail = 3; q.end = s.day; news(s, `Plus besoin : ${q.ti || 'quête'}, la cause a disparu.`); if (q.tr) trackQuest(s, questLog(s)[0] || null); continue; }
     }
     if (k === 'hunt' && (q.have | 0) < q.n) (need || (need = {}))[q.key] = 1;
@@ -164,7 +169,7 @@ export function stepQuests(s) {
       if (k === 'deliver') { news(s, `Colis remis à ${q.place}.`); finish(s, q, q.idx); continue; }
     }
     const rdy = questReady(s, q) ? 1 : 0;
-    if (rdy && !q.rdy) news(s, `Objectif atteint : retournez voir ${q.who || 'le commanditaire'}.`);
+    if (rdy && !q.rdy) news(s, `Objectif atteint : retourne voir ${q.who || 'le commanditaire'}${q.at ? ', ' + placeTo(q.at) : ''}.`);
     q.rdy = rdy;
     if (q.tr) aim(s, q, s.qt % 20 === 1);
   }
@@ -172,7 +177,7 @@ export function stepQuests(s) {
   const prev = s.qw, cur = new Map(); // proies vivantes vues près du joueur au passage précédent : mortes depuis = abattues
   if (prev) for (const [i, k] of prev) {
     if (flags(s, i) & FL.ALIVE) continue;
-    for (const q of open) if (!q.done && kindOf(q) === 'hunt' && q.key === k && (q.have | 0) < q.n) { q.have = (q.have | 0) + 1; if (q.have < q.n) news(s, `Chasse, ${targetName(k)} : ${q.have}/${q.n}`); }
+    for (const q of open) if (!q.done && kindOf(q) === 'hunt' && (bandOf(q) < 0 ? q.key === k : inBand(s, i, bandOf(q))) && (q.have | 0) < q.n) { q.have = (q.have | 0) + 1; if (q.have < q.n) news(s, `Chasse, ${targetName(k)} : ${q.have}/${q.n}`); }
   }
   for (let i = 0; i < s.npcCount; i++) {
     const f = flags(s, i); if (!(f & FL.ALIVE) || i === s.playerIdx) continue;

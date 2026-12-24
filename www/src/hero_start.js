@@ -6,7 +6,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { dispatchIntent, getNpc, setNpc, nextItemUid } from './state.js';
 import { checkClearance } from './grid.js';
-import { zoneAt } from './biome.js';
+import { zoneAt } from './biome.js'; import { zoneRaw } from './land.js';
 import { featAt } from './biome_feat.js';
 import { SETTLEMENTS, ROADS, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
@@ -27,7 +27,7 @@ export const VAGRANT_KIT = Object.freeze({ dagger_bronze: 1, bread: 2, bandage: 
 const NAMES = [['Aldric', 'Bertil', 'Corwin', 'Doran', 'Edric', 'Garin', 'Hakon', 'Josse', 'Lothar', 'Renaud', 'Tibald', 'Ysgar'],
   ['Aelis', 'Brunhild', 'Clervie', 'Dalia', 'Edda', 'Gisla', 'Hermine', 'Isaure', 'Maëlle', 'Odile', 'Sibille', 'Ysolde']];
 const DIRS = ['au nord', 'au nord-est', 'à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest'];
-const TOWNS = SETTLEMENTS.filter((t) => t.r > 0 && t.zone === 1), FL = MATH_CAPS.FLAGS, HOSTILE = /bandit|ruin/, N = {};
+const TOWNS = SETTLEMENTS.filter((t) => t.r > 0 && t.locs.length), FL = MATH_CAPS.FLAGS, HOSTILE = /bandit|ruin/, N = {};
 const MARK_FR = { prop_lantern: 'd\'une lanterne de route', pillar_broken: 'd\'une borne de pierre', rubble_pile: 'd\'un cairn', town: 'des murs' }, MARK_R = 12; // 12 cases = 24 m
 const at = (list, i) => list[Math.max(0, Math.min(list.length - 1, i | 0))];
 const key = (list, k) => (list.some((o) => o[0] === k) ? k : list[0][0]);
@@ -70,17 +70,18 @@ function roadGap(x, y) { // distance (cases) à la route la plus proche, 99 si a
 
 // 0 = interdit ; 1 = sûr mais perdu en pleine nature ; 2 = bord de route ; 3 = lisière d'un bourg (là où dorment les sans-toit).
 export function startKind(s, x, y, zmax = 1) { // zmax : plus haute zone admise
-  if (zoneAt(s.seed, x, y) > zmax) return 0;
+  if (startKind.zone(s, x, y) > zmax) return 0;
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (townCell(x + dx, y + dy)) return 0; // ni rue, ni cour, ni maison, ni chaussée
   if (!checkClearance(s.grid, x, y, MATH_CAPS.CLEARANCE) || (s.blocked && s.blocked(x, y))) return 0;
   let edge = 0;
-  for (const t of SETTLEMENTS) { const d = Math.hypot(t.x - x, t.y - y) - t.r; if (t.r > 0 && d < (t.zone > 1 ? 30 : 4)) return 0; if (t.r > 0 && d < 20) edge = 1; } // jamais aux abords d'un bourg des zones 2 à 4
+  for (const t of SETTLEMENTS) { const d = Math.hypot(t.x - x, t.y - y) - t.r; if (t.r > 0 && d < (t.locs.length ? 4 : 30)) return 0; if (t.r > 0 && d < 20) edge = 1; } // jamais aux abords d'un bourg du vaste monde (les quatre du pays de départ portent les lieux nommés)
   for (const t of SITES) { const d = Math.hypot(t.x - x, t.y - y) - t.r; if (d < (HOSTILE.test(t.kind) || t.danger ? 34 : 4)) return 0; }
   const f = featAt(s.seed, x, y); if (f) return 0; // étang, tanière, ruine, chaos rocheux : pas un endroit où s'endormir
   for (const [dx, dy] of [[14, 0], [-14, 0], [0, 14], [0, -14]]) { const g = featAt(s.seed, x + dx, y + dy); if (g && g.k === 8) return 0; } // tanière voisine
   const g = roadGap(x, y);
   return g >= 2 && g <= 7 ? 2 : edge ? 3 : 1;
 }
+startKind.zone = (s, x, y) => { const z = zoneAt(s.seed, x, y); return zoneRaw.last() ? 9 : z; }; // zone de la graine ; 9 sur l'île PvP, dont le rivage est une autre zone 1 : personne n'y commence sa vie
 
 export function pickStart(s, salt = 0) { // le départ tiré par la graine (start_sites.js) ; salt : génération (un successeur ne débarque pas là où le premier est arrivé)
   const sc = pickScene(s, salt); if (sc) return sc;
@@ -90,9 +91,9 @@ export function pickStart(s, salt = 0) { // le départ tiré par la graine (star
   return { x: 8, y: 8, k: 1, kind: 'comer', mark: null, yaw: 0, from: null };
 }
 
-export function nearestTown(x, y) { // bourg habité de zone 1 le plus proche : { name, d (cases), dir }
+export function nearestTown(x, y) { // bourg du pays de départ le plus proche : { name, d (cases), dir }
   let best = null, bd = 1e9;
-  for (const t of TOWNS) { const d = Math.hypot(t.x - x, t.y - y); if (d < bd) { bd = d; best = t; } } // bourgs de zone 1 seulement
+  for (const t of TOWNS) { const d = Math.hypot(t.x - x, t.y - y); if (d < bd) { bd = d; best = t; } } // la capitale et ses trois bourgs
   if (!best) return null;
   const b = Math.atan2(best.x - x, -(best.y - y)); // 0 = nord, sens horaire (map_data.js)
   return { name: best.name, d: Math.round(bd), dir: DIRS[((Math.round(b / (Math.PI / 4)) % 8) + 8) % 8] };

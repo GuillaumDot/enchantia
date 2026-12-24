@@ -7,17 +7,20 @@
 import { hash2D } from './state.js';
 import { sampleBiome } from './biome.js';
 import { getCell } from './grid.js';
+import { fleuveAt } from './fleuve.js';
 import { LOCATIONS } from './data_world.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { OUTER } from './settle_strait.js';
 import { bridgeAt } from './bridge_plan.js';
 import { bedAt } from './road_bed.js';
-import { cellAt, TC } from './settle_grid.js';
+import { cellAt, hf, TC } from './settle_grid.js';
+import { lift } from './landform.js';
 
 // MACRO, FINE, PEAK : mètres par unité d'élévation ; BANK : berge au-dessus de l'eau ; BED : lit sous l'eau ; DECK : tablier d'un pont
-// au-dessus de l'eau ; QUAY : sol d'un bourg au-dessus de son eau ; EDGE : largeur (cases) du talus autour d'un replat.
-export const RELIEF = Object.freeze({ MACRO: 11, FINE: 4, PEAK: 34, STEP: 1.1, MICRO: 0.2, BANK: 0.04, BED: 0.45, DECK: 0.45, QUAY: 0.45, EDGE: 7, CELL_M: 2 });
-const P = RELIEF, CS = 32, CAP = 32;
+// au-dessus de l'eau ; QUAY : sol d'un bourg au-dessus de son eau ; EDGE : largeur (cases) du talus autour d'un replat ; SLOPE : du talus vers le fleuve.
+export const RELIEF = Object.freeze({ MACRO: 11, FINE: 4, PEAK: 34, STEP: 1.1, MICRO: 0.2, BANK: 0.04, BED: 0.45, DECK: 0.45, QUAY: 0.45, EDGE: 7, SLOPE: 8, CELL_M: 2 });
+const P = RELIEF, CS = 32, CAP = 80; // CAP : 1,7 Mo ; les attelages du pays entier tiennent dedans (à 32, une à deux dizaines de dalles refaites par heure de jeu)
 const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 // Replats : disques [x, y, rayon, emprise] des bourgs entiers, des lieux de regroupement et des lieux isolés (mêmes disques que les
@@ -31,8 +34,10 @@ function disc(x, y, r, r0, own = 0) { // own : motif hors les murs, qui garde so
   for (let ty = (y - m) >> 5; ty <= (y + m) >> 5; ty++) for (let tx = (x - m) >> 5; tx <= (x + m) >> 5; tx++) { const k = DK(tx, ty); (IDX.get(k) || IDX.set(k, []).get(k)).push(i); }
 }
 for (const t of [...SETTLEMENTS].sort((a, b) => (b.r | 0) - (a.r | 0))) disc(t.x, t.y, t.r ? t.r + (t.flat ?? 7) : 6, t.r || 3);
-for (const t of SETTLEMENTS) for (const f of t.flats || []) disc(f[0], f[1], f[2], f[3], 1); // motifs à l'écart qui veulent un sol de niveau (settle_feat.js, settle_kits.js)
+const MOUTH = new Map(); // replat d'un bassin de port ouvert sur le Fleuve -> la case du lit où son chenal débouche
+for (const t of SETTLEMENTS) for (const f of t.flats || []) { const i = DISCS.length; disc(f[0], f[1], f[2], f[3], 1); if (f[4] && DISCS.length > i) MOUTH.set(i, f[4]); } // motifs à l'écart qui veulent un sol de niveau (settle_feat.js, settle_kits.js)
 for (const t of SITES) disc(t.x, t.y, (t.wide || t.r) + 4, t.wide || t.r); // wide : une grande salle bâtie à côté (settle_halls.js)
+for (const t of OUTER.places) if (t.kind !== 'bridge' && t.kind !== 'runes' && t.kind !== 'quay') disc(t.x, t.y, t.pit ? 6 : t.r + 4, t.pit ? 3 : t.r); // parvis du Grand Pont, citadelle
 for (const l of LOCATIONS) disc(l.x, l.y, 6, 3);
 
 const N = { h: 0, l: 0, w: 0, e: 0 }; // sol naturel, niveau de l'eau si la case est en eau, eau naturelle (rivière, lac, mer), élévation ; objet réutilisé
@@ -41,15 +46,16 @@ function natural(seed, x, y) {
   const ef = lo + (e - lo) * (1 - g.bank * 0.85); // plaine d'inondation : les bosses s'effacent en approchant de la rivière
   const pk = Math.max(0, lo - 0.6), q = lo * 9, st = (sm(0.3, 0.7, q - Math.floor(q)) - (q - Math.floor(q))) * P.STEP * sm(0.52, 0.7, lo); // escarpements d'altitude : la pente se concentre en ressauts
   const big = (P.MACRO * m + P.PEAK * pk * pk + st) * k;
-  N.h = P.FINE * (ef - 0.2) + big;
-  N.e = e; N.w = g.rv || e < 0.2 ? 1 : 0; N.l = N.w ? Math.max(0, big + P.FINE * m * k - 0.1) : N.h - 0.1; // rivière, lac, mer ; sinon mare ou bassin dans sa cuvette
+  N.e = e; N.w = g.rv || e < 0.2 ? 1 : 0; N.h = P.FINE * (ef - 0.2) + big + (N.w ? 0 : lift(seed, x, y)); // butte, crête de frontière, cratère (landform.js)
+  N.l = N.w ? Math.max(0, big + P.FINE * m * k - 0.1) : N.h - 0.1; // rivière, lac, mer ; sinon mare ou bassin dans sa cuvette
   return N;
 }
 
 function levelOf(c, i) { // altitude du replat i : celle du pays en son centre (grandes formes), jamais plus bas qu'un quai
   let v = c.rel.lv[i >> 2]; if (v === v) return v;
+  const q = MOUTH.get(i); if (q) return (c.rel.lv[i >> 2] = natural(c.seed, q[0], q[1]).l + P.QUAY);
   const g = sampleBiome.elev(c.seed, DISCS[i], DISCS[i + 1]), m = Math.max(0, g.lo - 0.2), pk = Math.max(0, g.lo - 0.6);
-  return (c.rel.lv[i >> 2] = Math.max(P.QUAY + 0.15, ((P.MACRO + P.FINE) * m + P.PEAK * pk * pk) * sm(0.2, 0.3, g.e)));
+  return (c.rel.lv[i >> 2] = Math.max(P.QUAY + 0.15, ((P.MACRO + P.FINE) * m + P.PEAK * pk * pk) * sm(0.2, 0.3, g.e) + lift(c.seed, DISCS[i], DISCS[i + 1])));
 }
 
 function chunkOf(c, x, y) {
@@ -64,6 +70,18 @@ function chunkOf(c, x, y) {
   R.k = k; R.a = a; return a;
 }
 
+// Le Fleuve commun garde sa pente de la source à la mer : le replat d'un bourg s'arrête à sa rive au lieu de soulever l'eau. Part du replat
+// dans la hauteur d'une case à b cases de l'eau et à e cases des murs ou d'une maison : 0 dans le lit, 1 au pied du bâti et à SLOPE cases du lit.
+const FV = {}, bank = (b, e) => (b <= 0 ? 0 : e <= 0 ? 1 : sm(0, Math.min(P.SLOPE, b + e), b));
+reliefCell.shore = bank;
+const LOTS = new Map(); // maisons par dalle de 32 cases : chacune garde son sol de niveau, même entre les murs et l'eau
+for (const t of SETTLEMENTS) for (const l of t.lots) for (let ty = (l.y - 11) >> 5; ty <= (l.y + 11) >> 5; ty++) for (let tx = (l.x - 11) >> 5; tx <= (l.x + 11) >> 5; tx++) { const k = DK(tx, ty); (LOTS.get(k) || LOTS.set(k, []).get(k)).push(l); }
+function drop(seed, x, y, e) { // ce que la rive retire au replat en (x, y), à e cases des murs : 0 loin du fleuve, 1 dans son lit
+  const f = fleuveAt(seed, x, y, FV), b = f.d - f.w; if (b >= P.SLOPE) return 0;
+  if (b > 0 && e > 0) for (const l of LOTS.get(DK(x >> 5, y >> 5)) || []) e = Math.min(e, Math.hypot(x - l.x, y - l.y) - 3);
+  return 1 - bank(b, e);
+}
+
 const S = { h: 0, l: 0, wet: 0, keep: 1, flat: false };
 function bare(c, x, y) { // sol nu d'une case : relief naturel et replats, sans chemin ni grain ; objet réutilisé
   const n = natural(c.seed, x, y), list = IDX.get(DK(x >> 5, y >> 5)), wet = n.w; let h = n.h, l = n.l, keep = 1, flat = false, rim = 9;
@@ -75,7 +93,7 @@ function bare(c, x, y) { // sol nu d'une case : relief naturel et replats, sans 
       sw += w; sl += w * levelOf(c, i); if (t > T) T = t; if (dist <= r0) hard = 1; if (dist - r0 < rim) rim = dist - r0;
     }
     if (sw > 0) {
-      const lv = sl / sw, tg = T * (hard ? 1 : sm(0.2, 0.3, n.e)); // hors des murs, le sol redescend vers la rive d'un lac ou de la mer
+      const lv = sl / sw, tg = T * (hard ? 1 : sm(0.2, 0.3, n.e)) * (1 - drop(c.seed, x, y, rim)); // hors des murs, le sol redescend vers la rive d'un lac, de la mer ou du fleuve
       h += (lv - h) * tg * 0.97; l += (lv - P.QUAY - l) * (n.e < 0.2 ? hard : tg); keep = 1 - tg; flat = hard === 1 && tg > 0.97; // lac et mer restent à leur niveau ; bassin, bief et rivière suivent le replat
     }
   }
@@ -136,7 +154,10 @@ export function reliefCell(grid, x, y, out = {}) {
   const a = raw(grid, x, y), k = (y - a.oy) * CS + (x - a.ox), v = getCell(grid, x, y);
   if (a.W[k] !== a.W[k] || a.V[k] !== v) { // V : la case telle qu'on l'a lue ; une case éditée (pont posé, mare comblée) se relit
     a.V[k] = v; const surf = v & 15, h = a.H[k], l = a.L[k], span = surf === 2 && ((v >> 10) & 3) === 3 && a.F[k] === 1; // route sur l'eau = pont ; dans un bourg : quai plein
-    if (surf === 4 || span) { a.G[k] = h < l ? Math.min(h, l - 0.12) : l - P.BED; a.W[k] = span ? deckAt(grid, x, y, l + P.DECK) : l; }
+    const gp = grid.seed === hf.seed && !getCell.fell(grid, x, y) ? bridgeAt.grand(x, y) : null, far4 = gp && Math.abs(x - gp.x0) === 4;
+    if (gp && (!far4 || natural(grid.seed, x, y).e < 0.15)) { // Grand Pont : tablier, parapets et chaussée surélevée d'une seule ligne ; l'eau au ras du parapet le porte aussi, sinon son bord s'affaisserait au lissage
+      const w = natural(grid.seed, x, y).w; a.W[k] = line(grid, gp, (y - gp.y0) / (gp.y1 - gp.y0), w ? l + P.DECK : -1e9); a.G[k] = w ? (h < l ? Math.min(h, l - 0.12) : l - P.BED) : a.W[k] - (Math.abs(x - gp.x0) < 3 && Math.abs(y - gp.y0) >= gp.bank - 1 ? 0.6 + Math.max(0, a.W[k]) * 0.07 : 0); if (!w) a.L[k] = NaN; // au sec : pas d'eau à lire ; sous le dallage la terre reste en retrait : lissée au bord de la falaise, elle le percerait
+    } else if (surf === 4 || span) { a.G[k] = h < l ? Math.min(h, l - 0.12) : l - P.BED; a.W[k] = span ? deckAt(grid, x, y, l + P.DECK) : l; }
     else {
       let lo = -1e9; const road = surf === 2 || surf === 9;
       for (let j = 0; j < 9; j++) {

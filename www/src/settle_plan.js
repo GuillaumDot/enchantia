@@ -37,10 +37,12 @@ function gatesOf(t, P, links, all) { // une porte par côté : la route vise la 
   const G = [];
   for (const l of links) {
     const dx = Math.cos(l.a), dy = Math.sin(l.a), s = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 2) : dy > 0 ? 1 : 3;
-    const old = G.find((g) => g.s === s); if (old) { old.to.push(l.to); continue; }
-    const tan = s & 1 ? dx : dy; G.push({ s, o: (tan >= 0 ? 1 : -1) * P.av, to: [l.to], road: 1 });
+    const old = G.find((g) => g.s === s); if (old) { old.to.push(l.to); old.royal |= l.royal | 0; continue; }
+    const tan = s & 1 ? dx : dy; G.push({ s, o: (tan >= 0 ? 1 : -1) * P.av, to: [l.to], road: 1, royal: l.royal | 0 });
   }
   if (all) for (let s = 0; s < 4; s++) if (!G.some((g) => g.s === s)) G.push({ s, o: (hf(t.id, s, 41) < 0.5 ? 1 : -1) * P.av, to: [], road: 0 }); // poterne vers les champs
+  const R = G.filter((g) => g.royal).sort((p, q) => p.to[0] - q.to[0]); // Route Royale : portes en vis-à-vis dans le même axe (celle du pont, to -1, commande), avenues en équerre prolongées jusqu'à se croiser
+  if (R.length > 1) { if (R[0].s === (R[1].s ^ 2)) R[1].o = R[0].o; else R[0].deep = R[1].deep = 2; }
   for (const g of G) { // centre de la porte : avenue large de 2 cases (la rue o et sa voisine côté dehors)
     const [nx, ny] = SIDE[g.s], m = g.o + Math.sign(g.o) * 0.5;
     g.lx = nx * P.W + (nx ? 0 : m); g.ly = ny * P.W + (ny ? 0 : m); g.a = g.s * Math.PI / 2; g.x = t.x + g.lx; g.y = t.y + g.ly;
@@ -68,7 +70,9 @@ function streets(t, P, G) { // damier borné par le chemin de ronde, avenues dal
   octo(rd, P.c * rd / P.W, 0.34, (x, y) => put(t.x + x, t.y + y, TC.STREET));
   for (const g of G) {
     const [nx, ny] = SIDE[g.s];
-    for (let d = -P.av; d <= P.W + 2; d++) for (const o of [g.o, g.o + Math.sign(g.o)]) {
+    const sd = Math.sign(g.o), city = t.kind === 'city', third = g.royal ? [city ? g.o - sd : g.o + 2 * sd] : []; // Route Royale : une troisième voie, prise à l'îlot qui garde ses maisons
+    g.ax = g.o + (g.royal ? (city ? 0 : sd) : sd * 0.5); g.hw = g.royal ? 1.5 : 1; // axe et demi-largeur de l'avenue
+    for (let d = -P.av - (g.deep | 0); d <= P.W + 2; d++) for (const o of [g.o, g.o + sd, ...third]) {
       const x = t.x + nx * d + (nx ? 0 : o), y = t.y + ny * d + (ny ? 0 : o); put(x, y, TC.STREET); pave(x, y);
     }
   }

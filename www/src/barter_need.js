@@ -15,7 +15,7 @@ import { illOf } from './body.js';
 import { kitOf } from './outfit.js';
 import { npcChoose } from './interact_npc.js';
 import { homeOf } from './water_home.js';
-import { TX } from './textile_jobs.js';
+import { TX } from './textile_jobs.js'; import { wordsOfGood } from './zone_goods.js';
 import { pantryOf, MARKET } from './market_trip.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, E0 = Object.freeze({}), E0E = Object.freeze([]);
@@ -55,12 +55,12 @@ sickle:la serpe|ta serpe|une serpe|une serpe|serpes
 rod:la canne à pêche|ta canne à pêche|une canne à pêche|une canne à pêche|cannes à pêche`.split('\n').map((l) => { const k = l.indexOf(':'); return [l.slice(0, k), Object.freeze(l.slice(k + 1).split('|'))]; })));
 // Les mots d'un objet : [« la hache », « ta hache », « une hache », « une hache » (un), « haches » (plusieurs)] ou null. D'autres fils y ajoutent les leurs (wordsOf.more : clé -> ces cinq mots, ou null).
 export const wordsOf = (k) => { if (WORDS[k]) return WORDS[k]; for (const f of wordsOf.more) { const w = f(k); if (w) return w; } return null; };
-wordsOf.more = [];
+wordsOf.more = [wordsOfGood]; // les matières des zones (zone_goods.js)
 export const FOODS = Object.freeze(['stew', 'pie', 'roast', 'fish', 'meat', 'bread', 'cheese', 'jerky', 'milk', 'berries', 'mushroom', 'honey', 'egg']);
 export const FUEL = Object.freeze(['log', 'branch']);
 export const TOOL = Object.freeze({ logger: 'hatchet', miner: 'pickaxe', mason: 'pickaxe', farmer: 'sickle', peasant: 'sickle', herbalist: 'sickle', fisher: 'rod' });
 // Matières qu'un métier rachète à ses voisins (elles rejoignent le soir l'ouvrage du bourg : barter_day.js).
-export const MATS = Object.freeze({ innkeeper: ['meat', 'fish', 'mushroom', 'honey'], smith: ['ore_coal', 'ore_iron', 'hide'], herbalist: ['mushroom', 'honey'], priest: ['herb', 'honey'], mason: ['plank', 'log'], groom: ['wheat'], miller: ['wheat', 'wool'], mage: ['herb', 'mushroom'], ...TX.mats });
+export const MATS = Object.freeze({ innkeeper: ['meat', 'fish', 'mushroom', 'honey'], smith: ['ore_coal', 'ore_iron', 'hide', 'coke', 'flint'], herbalist: ['mushroom', 'honey', 'sulfur'], priest: ['herb', 'honey', 'sulfur'], mason: ['plank', 'log', 'clay', 'limestone'], groom: ['wheat'], miller: ['wheat', 'wool'], mage: ['herb', 'mushroom', 'crystal'], ...TX.mats });
 const LIKES = ['fish', 'cheese', 'honey', 'meat', 'berries', 'ale', 'milk', 'bread', 'mushroom', 'ale']; // le péché mignon de chacun
 const WORTH = { hatchet: 12, pickaxe: 14, sickle: 9, rod: 5, cheese: 3, roast: 5, jerky: 4, stew: 5, pie: 6, egg: 1, herb: 3, berries: 2, log: 1, branch: 1, ore_coal: 3 }; // là où la référence générale ne distingue pas
 const food = new Set(FOODS);
@@ -117,7 +117,7 @@ export function spareOf(s, i) {
   if (!trader(s, i)) return [];
   const e = s.ext[i], inv = e.inv || E0, out = []; let kit = null, n = null, t = '';
   for (const k in inv) {
-    if (!(inv[k] > 0) || !WORDS[k]) continue; // les objets des autres fils passent par spareOf.more
+    if (!(inv[k] > 0) || !(WORDS[k] || wordsOfGood(k))) continue; // et les matières des zones ; les objets des autres fils passent par spareOf.more
     if (!n) { n = getNpc(s, i, {}); kit = (kitOf(s, i) || E0).inv || E0; t = tradeOf(s, i, n, e); }
     const mk = npcChoose.market, stall = e.shopDay === s.day && mk && mk.STOCK[npcRole(n, e)], shown = stall && k in stall;
     let q = inv[k] - (e.lz && e.lz[k] !== undefined ? 1 : 0) - lentIn(e, k) - shareOf.got(s, i, k);

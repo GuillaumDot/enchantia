@@ -67,7 +67,7 @@ export function selfNeeds(s, sc) {
     // pas de toit à soi : une maison vide attend (une demande par bourg et par jour)
     const V = vacantOf(s, id, H);
     if (V.length && c < SELF.max) for (const r in b) { if (NOT.has(r)) continue;
-      const i = b[r].find((j) => !s.ext[j].house && !s.ext[j].nu && !one.has(j)); if (i === undefined) continue;
+      const i = b[r].find((j) => !s.ext[j].house && s.ext[j].cart === undefined && !s.ext[j].nu && !one.has(j)); if (i === undefined) continue;
       const lot = V[0], n = planks(wearOf(s, lot), SELF.settle), cu = getNpc(s, i, N).copper | 0;
       if (!short(t, n, cu, goodPrice(s, id, PL) * n)) continue;
       if (add('settle', id, i, { key: 'plank', n, rw: n * 4, pay: 'town', use: 'settle', tg: lot, ti: 'Un toit à soi',

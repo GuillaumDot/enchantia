@@ -7,10 +7,13 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { registry, setState, note, tally } from './causes.js';
+import { denOk } from './zone_lairs.js';
 import { herdRoom, openDens, gameNear, stockNear, densOf, bestRange, beside, HABITAT } from './habitat.js';
 import { bring, relocate, relead, inView } from './cause_acts.js';
-import { MEAT } from './food_chain.js';
+import { MEAT, HUNGER } from './food_chain.js';
 import { FAUNA } from './fauna.js';
+import { lawOf } from './zone_law.js';
+import { mayCross } from './zone_border.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, VAR = { wolf: 0, boar: 1, bear: 2, stag: 3 };
 export const FATE = Object.freeze({ pack: 6, birth: Object.freeze({ stag: 4, boar: 4, wolf: 8, bear: 30 }), famine: 2, lone: 80, reach: 60, harried: 3 });
@@ -52,12 +55,12 @@ function herdDay(s, I, R, g, r, winter) {
     const go = young(s, g, Math.floor(g.n / 2));
     if (c && go.length >= 2) { const id = newGroup(s, 'herd', 'graze'); regroup(s, go, id, c.x, c.y); note(s, 'split', g.id, { to: id, n: go.length, x: c.x, y: c.y }); return; }
   }
-  if (g.ad >= 2 && g.n < room && !roll(s, g.id, 1, FATE.birth[g.sp] || (FAUNA[g.sp] && FAUNA[g.sp].birth) || 6)) cub(s, g, FAUNA[g.sp] ? FAUNA[g.sp].v : VAR[g.sp], g.sp === 'boar' ? 2 + roll(s, g.id, 2, 2) : 1); // une portée tant que l'herbe suffit
+  if (g.ad >= 2 && g.n < room && !roll(s, g.id, 1, lawOf.birth(s, g.lead, FATE.birth[g.sp] || (FAUNA[g.sp] && FAUNA[g.sp].birth) || 6))) cub(s, g, FAUNA[g.sp] ? FAUNA[g.sp].v : VAR[g.sp], g.sp === 'boar' ? 2 + roll(s, g.id, 2, 2) : 1); // une portée tant que l'herbe suffit
 }
 
 function farms(s, I, R, g) { // sans gibier nulle part, la meute descend à la lisière des pâturages : c'est là que naissent les loups « du village »
   const packs = densOf(I, R, ['pack', 'bear', 'apex'], g.id);
-  for (const q of stockNear(I, g.x, g.y, HABITAT.span * 2, false)) if ((MEAT[q.sp] | 0) >= 200) { const c = beside(s, q.x, q.y, [28, 40], packs, 30); if (c) return c; }
+  for (const q of stockNear(I, g.x, g.y, HABITAT.span * 2, false)) if ((MEAT[q.sp] | 0) >= 200) { const c = beside(s, q.x, q.y, [28, 40], packs, 30); if (c && denOk(s.seed, g.sp, c.x, c.y)) return c; }
   return null;
 }
 stepWildFate.farms = farms;
@@ -66,13 +69,13 @@ function predDay(s, I, R, g, r, winter) {
   const bear = r.k === 'bear';
   r.f = g.hun >= 160 ? (r.f | 0) + 1 : 0; // jours de famine (au-delà de 240, on dépérit : il faut partir avant)
   if (r.f >= FATE.famine && !g.near) { // plus rien à chasser ici : la meute (ou l'ours) part suivre le gibier
-    const c = bestRange(s, I, R, g.sp, g.x, g.y, FATE.reach, bear ? 1 : 3, g.id) || farms(s, I, R, g);
-    if (c && relocate(s, g.ids, c.x, c.y)) { for (const i of g.ids) Object.assign(s.ext[i], { den: [c.x, c.y], home: [c.x, c.y] }); setState(s, g.id, 'roam'); r.f = 0; note(s, 'move', g.id, { x: c.x, y: c.y }); return; }
+    const alf = g.ids.some((i) => s.ext[i].alf), c = denOk.as(s, g.ids, () => bestRange(s, I, R, g.sp, g.x, g.y, FATE.reach, bear || alf ? 1 : 3, g.id) || (alf ? null : farms(s, I, R, g))); // un alpha ne quitte pas la Frontière (Z5) : il y change de vallée
+    if (c && mayCross(s, g.id, g.x, g.y, c.x, c.y) && relocate(s, g.ids, c.x, c.y)) { for (const i of g.ids) Object.assign(s.ext[i], { den: [c.x, c.y], home: [c.x, c.y] }); setState(s, g.id, 'roam'); r.f = 0; note(s, 'move', g.id, { x: c.x, y: c.y }); return; }
     setState(s, g.id, 'starve');
   }
   if (r.st === 'roam' && s.day - r.d >= 2) setState(s, g.id, bear ? 'forage' : 'hunt');
   if (bear) { // l'ourson devenu adulte quitte sa mère pour un antre à lui
-    if (g.ad >= 2 && !g.near) { const c = bestRange(s, I, R, 'bear', g.x, g.y, 40, 0, g.id), go = young(s, g, 1); if (c && go.length) { const id = newGroup(s, 'bear', 'forage'); regroup(s, go, id, c.x, c.y); note(s, 'split', g.id, { to: id, n: 1 }); } }
+    if (g.ad >= 2 && !g.near) { const c = denOk.as(s, g.ids, () => bestRange(s, I, R, 'bear', g.x, g.y, 40, 0, g.id), true), go = young(s, g, 1); if (c && go.length) { const id = newGroup(s, 'bear', 'forage'); regroup(s, go, id, c.x, c.y); note(s, 'split', g.id, { to: id, n: 1 }); } }
     else if (!winter && g.n === 1 && g.hun < 100 && !roll(s, g.id, 3, FATE.birth.bear)) cub(s, g, 2);
     return;
   }
@@ -85,13 +88,13 @@ function predDay(s, I, R, g, r, winter) {
     const c = bestRange(s, I, R, 'wolf', g.x, g.y, FATE.reach, 4, g.id), go = young(s, g, 2);
     if (c && go.length === 2) { const id = newGroup(s, 'pack', 'hunt'); regroup(s, go, id, c.x, c.y); note(s, 'split', g.id, { to: id, n: 2, x: c.x, y: c.y }); return; }
   }
-  if (!winter && g.hun < 120 && g.ad >= 2 && g.n < FATE.pack && gameNear(I, g.x, g.y, FATE.reach, -1).n >= 2 * g.n && !roll(s, g.id, 4, FATE.birth.wolf)) cub(s, g, 0, 1 + roll(s, g.id, 5, 2));
+  if (!winter && g.hun < 120 && g.ad >= 2 && g.n < FATE.pack && gameNear(I, g.x, g.y, FATE.reach, -1).n >= 2 * g.n && !roll(s, g.id, 4, lawOf.birth(s, g.lead, FATE.birth.wolf))) cub(s, g, 0, 1 + roll(s, g.id, 5, 2));
 }
 
 function apexDay(s, I, R, g, r) {
   r.f = g.hun >= 180 ? (r.f | 0) + 1 : 0;
   if (r.f < FATE.famine || g.near) return;
-  const sp = g.sp === 'eel' ? 'eel' : 'wyrm', reach = sp === 'eel' ? 45 : 110, taken = [...I.G.values()].map((q) => [q.x, q.y]);
+  const sp = g.sp === 'eel' ? 'eel' : 'wyrm', reach = sp === 'eel' ? 45 : HUNGER.apex.reach, taken = [...I.G.values()].map((q) => [q.x, q.y]);
   let best = null, bv = 0;
   for (const c of openDens(s, sp, g.x, g.y, 220, taken, HABITAT.pack)) { const v = gameNear(I, c.x, c.y, reach, -1).n + stockNear(I, c.x, c.y, reach, true).length * 3 - c.d / 80; if (v > bv) { bv = v; best = c; } }
   if (best && relocate(s, g.ids, best.x, best.y)) { for (const i of g.ids) Object.assign(s.ext[i], { den: [best.x, best.y], home: [best.x, best.y] }); if (sp === 'wyrm') s.lair = [best.x, best.y]; setState(s, g.id, 'roam'); r.f = 0; note(s, 'move', g.id, { x: best.x, y: best.y }); }
@@ -99,7 +102,7 @@ function apexDay(s, I, R, g, r) {
 
 // Un jour de jeu pour toute la vie sauvage du registre. Retourne le nombre de fiches refermées (groupes éteints).
 export function stepWildFate(s, I, R) {
-  const winter = s.season === 1; let gone = 0;
+  const winter = s.season === 1, top = registry(s).n; let gone = 0;
   for (const g of [...I.G.values()]) {
     const r = R[g.id]; if (!r || !g.n) continue;
     r.p = [g.x, g.y];
@@ -108,9 +111,9 @@ export function stepWildFate(s, I, R) {
     else if (r.k === 'apex') apexDay(s, I, R, g, r);
   }
   for (const id in R) { // plus personne : la fiche se referme (« la meute du Bois-Noir n'est plus »)
-    if (I.G.has(+id) && I.G.get(+id).n) continue;
+    if (+id >= top || I.G.has(+id) && I.G.get(+id).n) continue; // top : né aujourd'hui d'un groupe qui s'est scindé, I ne le connaît pas encore
     const r = R[id]; if (r.p && inView(s, r.p[0], r.p[1])) continue;
-    note(s, 'gone', +id, { x: r.p ? r.p[0] : 0, y: r.p ? r.p[1] : 0, was: r.k }); delete R[id]; gone++;
+    note(s, 'gone', +id, { x: r.p ? r.p[0] : 0, y: r.p ? r.p[1] : 0, was: r.k }); if (stepWildFate.gone) stepWildFate.gone(s, r, +id); delete R[id]; gone++; // gone : ce qu'elle avait reste au foyer ou au camp (foyer_loot.js)
   }
   return gone;
 }

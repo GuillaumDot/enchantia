@@ -2,6 +2,7 @@
 // le fil principal n'a plus qu'à la lire et à brancher les règles (20 à 40 ms). Sans Worker (vieux téléphone, panne, plus de 12 s) : même
 // monde, bâti ici. Une sauvegarde relue rend le même monde qu'une partie bâtie sur place : même codec, mêmes règles (sim_core.installSim).
 //   makeWorld.warm(seed)       pendant le titre, quand aucune partie n'est gardée : le Worker charge ses règles ;
+//   makeWorld.graph(seed)      pendant le titre, quand une partie est gardée : le Worker bâtit le graphe des zones (une centaine de ms), puis s'en va ;
 //   await makeWorld(seed, hero) -> état prêt à jouer ; makeWorld.last = { via: 'worker' | 'main', ms (là-bas), here (ici), total }.
 import { createWorldState } from './state.js';
 import { getCell } from './grid.js';
@@ -9,6 +10,7 @@ import { installCollide } from './collide.js';
 import { populateWorld, installSim } from './sim_core.js';
 import { exportSaveFile, importSaveFile } from './save.js';
 import { startScene } from './start_scene.js';
+import { zoneGraph } from './zone_graph.js';
 
 export const DAWN = 7 * 60 + 40; // la partie commence quand les gens sortent : portes ouvertes, premiers feux, charrettes en route
 const WAIT = 12000, W = { w: null, seed: -1, off: 0 };
@@ -18,9 +20,10 @@ export function bakeWorld(seed, hero) { // le monde entier, d'un trait
   const s = createWorldState(seed >>> 0); s.minute = DAWN; installCollide(s, getCell); // s.blocked avant le peuplement : personne ne naît dans un mur
   populateWorld(s, hero); return installSim(s);
 }
-export function packWorld(s) { return { bytes: exportSaveFile(s), start: s.start || null }; } // s.start (le départ) ne vit que le temps de l'arrivée : hors de la sauvegarde
+export function packWorld(s) { return { bytes: exportSaveFile(s), start: s.start || null, zones: zoneGraph.pack() }; } // hors de la sauvegarde : s.start (le départ) ne vit que le temps de l'arrivée ; le graphe des zones, déjà bâti là-bas
+packWorld.zones = () => zoneGraph.pack();
 export async function openWorld(p) { // la sauvegarde du Worker redevient un monde qui tourne ; les traces fraîches ne se sauvent pas : on les repose
-  const s = await importSaveFile(p.bytes); if (!s) throw new Error('monde illisible');
+  zoneGraph.take(p.zones); const s = await importSaveFile(p.bytes); if (!s) throw new Error('monde illisible');
   installCollide(s, getCell); installSim(s); s.start = p.start; startScene.tracks(s);
   return s;
 }
@@ -50,4 +53,8 @@ export async function makeWorld(seed, hero = null) {
   return s;
 }
 makeWorld.warm = (seed) => { const w = worker(seed >>> 0); if (w) w.postMessage({ cmd: 'warm', seed: seed >>> 0 }); return !!w; };
+makeWorld.graph = (seed) => { // reprise avant la réponse : le graphe se bâtit ici, comme sans Worker (take ne remplace jamais un graphe déjà là)
+  const w = worker(seed >>> 0); if (!w) return false;
+  w.onmessage = (e) => { if (e.data.cmd === 'graph') zoneGraph.take(e.data.zones); if (W.w === w) drop(); }; w.postMessage({ cmd: 'graph', seed: seed >>> 0 }); return true;
+};
 makeWorld.last = null;

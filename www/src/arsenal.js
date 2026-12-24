@@ -36,9 +36,10 @@ const CULTURE = {
   saules: P([[['spear', 'buckler', 'gambeson', 'cap'], ['sabre', 'buckler', 'leather', 'cap']], [['sabre', 'buckler', 'leather', 'coif'], ['spear', 'shield', 'mail', 'nasal']], [['sabre', 'buckler', 'brigandine', 'coif']]], ['bow'], ['knife', 'trident']),
   havre: P([[['spear', 'buckler', 'gambeson', 'cap'], ['trident', null, 'gambeson', 'cap']], [['sabre', 'buckler', 'mail', 'coif'], ['halberd', null, 'mail', 'kettle']], [['sabre', 'kite', 'brigandine', 'coif']]], ['bow', 'javelin'], ['knife', 'trident'], 1),
   sylve: P([[['spear', 'shield', 'leather', 'hood'], ['longbow', null, 'leather', 'hood']], [['axe', 'shield', 'leather', 'cap'], ['longbow', null, 'mail', 'cap']], [['sword', 'shield', 'mail', 'nasal']]], ['longbow'], ['knife', 'staff'], 1),
+  basalte: P([[['spear', 'kite', 'gambeson', 'kettle'], ['crossbow', null, 'gambeson', 'kettle']], [['halberd', null, 'mail', 'kettle'], ['crossbow', null, 'brigandine', 'kettle'], ['warhammer', 'kite', 'mail', 'nasal']], [['greataxe', null, 'brigandine', 'bascinet']]], ['crossbow'], ['knife', 'warpick'], 1), // la garnison du Grand Pont
   tourbe: P([[['trident', null, 'gambeson', 'cap'], ['spear', null, 'hide', 'cap']], [['spear', 'shield', 'leather', 'cap']], [['spear', 'shield', 'mail', 'nasal']]], ['javelin', 'bow'], ['knife', 'trident'], 1)
 };
-const SAME = { moulin: 'brumeval', cendres: 'brumeval', carrefour: 'brumeval', ruchers: 'sylve', croix: 'sylve', boisjoli: 'sylve' };
+const SAME = { moulin: 'brumeval', cendres: 'brumeval', carrefour: 'brumeval', ruchers: 'sylve', croix: 'sylve', boisjoli: 'sylve', etancons: 'rochefer' };
 const cultOf = (town) => { const t = TOWNS.get(town), k = t && t.key; return CULTURE[k] || CULTURE[SAME[k]] || CULTURE.brumeval; };
 const pick = (a, h) => a[h % a.length];
 

@@ -14,7 +14,7 @@ import { postOf } from './ward_posts.js';
 import { goUp } from './ward_wall.js';
 import { guardStep } from './patrol.js'; import { slowOf } from './stance.js'; import { faunaOf } from './fauna.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
+const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, FAR = 5;
 const BUSY = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS | FL.GHOST; // un fantôme n'a plus d'emploi du temps
 
 // Emplois du temps : [heure de début, activité] (le décalage par PNJ évite les départs synchronisés).
@@ -29,11 +29,11 @@ const SCHED = {
   stag: [[0, 'sleep'], [5, 'graze'], [10.5, 'rest'], [16, 'graze'], [21.5, 'sleep']], // broute à l'aube et au crépuscule
   boar: [[0, 'sleep'], [6.5, 'graze'], [12.5, 'rest'], [15, 'graze'], [20.5, 'sleep']],
   bear: [[0, 'sleep'], [7, 'graze'], [13, 'rest'], [15, 'graze'], [20, 'sleep']],
-  dusk: [[0, 'sleep'], [4.5, 'hunt'], [9.5, 'rest'], [16.5, 'hunt'], [22.5, 'sleep']], sun: [[0, 'sleep'], [7.5, 'hunt'], [11.5, 'rest'], [15, 'hunt'], [19.5, 'sleep']], // faune (champ day de fauna.js) : renard et lynx à l'aube et au crépuscule, basilic au soleil
+  dusk: [[0, 'sleep'], [4.5, 'hunt'], [9.5, 'rest'], [16.5, 'hunt'], [22.5, 'sleep']], sun: [[0, 'sleep'], [7.5, 'hunt'], [11.5, 'rest'], [15, 'hunt'], [19.5, 'sleep']], ward: [[0, 'rest']], // faune (champ day de fauna.js) : renard et lynx à l'aube et au crépuscule, basilic au soleil ; ward : le golem à son poste, jour et nuit
   ...WATCH_SCHED // quarts du guet, sentinelles, veilleur (ward.js)
 };
 const KIND = { guard: 'guard', scout: 'roamer', hunter: 'roamer', child: 'child', beast: 'beast', bandit: 'hostile', raider_bow: 'hostile', cultist: 'hostile', warlord: 'hostile' };
-const SPECIES = ['wolf', 'boar', 'bear', 'stag'], WILD = /^(wolf|boar|bear|stag|dusk|sun)$/, wildOf = (n, e) => (faunaOf(e) && faunaOf(e).day) || SPECIES[n.beastVar & 3];
+const SPECIES = ['wolf', 'boar', 'bear', 'stag'], WILD = /^(wolf|boar|bear|stag|dusk|sun|ward)$/, wildOf = (n, e) => (faunaOf(e) && faunaOf(e).day) || SPECIES[n.beastVar & 3];
 const SPEED = { play: 7, patrol: 11, graze: 18, wander: 13, hunt: 8, mourn: 9, haul: 9, rally: 6 }; // ticks par case (100 ms) : 12 ≈ 1,7 m/s
 const RADIUS = { wander: 6, play: 4, graze: 6, hunt: 11 };
 const OUTDOOR = /^(work|patrol|wander|play)$/, INDOOR = /^(sleep|eat|shelter)$/;
@@ -134,15 +134,15 @@ function goInside(s, i, n, r, e, inside) { // entrer chez soi par la porte, marc
 export function stepNpcRoutines(s) {
   if (s.combat || s.playerIdx < 0) return 0;
   const p = getNpc(s, s.playerIdx, P);
-  let moved = 0;
+  let moved = 0; const d = s.dv, up = s.wd ? s.wd.up : null;
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
-    const d = s.dv, b = i * 64; // loin du héros : trois champs lus bruts suffisent (seul l'état « busy » de la routine y change)
-    if ((Math.abs(realX(d.getInt16(b + 4, true)) - p.gridX) > NEAR || Math.abs(d.getInt16(b + 6, true) - p.gridY) > NEAR) && !(s.wd && s.wd.up[i] !== undefined)) { const f = d.getUint32(b + 32, true); if (s.rt && s.rt[i] && (!(f & FL.ALIVE) || f & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i]))) s.rt[i].act = 'busy'; continue; }
+    const b = i * 64; // loin du héros : trois champs lus bruts suffisent (seul l'état « busy » de la routine y change), deux fois par seconde
+    if ((Math.abs(d.getInt16(b + 6, true) - p.gridY) > NEAR || Math.abs(realX(d.getInt16(b + 4, true)) - p.gridX) > NEAR) && !(up && up[i] !== undefined)) { if ((s.tick + i) % FAR) continue; const f = d.getUint32(b + 32, true); if (s.rt && s.rt[i] && (!(f & FL.ALIVE) || f & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i]))) s.rt[i].act = 'busy'; continue; }
     const n = getNpc(s, i, N), e = s.ext[i];
     // traqueur annoncé (s.th, threat.js) : c'est lui qui le déplace
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i])) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
-    if (s.wd && s.wd.up[i] !== undefined) { const r = rtOf(s, i, n); r.act = 'watch'; r.tx = n.gridX; r.ty = n.gridY; r.seen = s.tick; continue; } // sur le chemin de ronde : ward_wall.js le mène
+    if (up && up[i] !== undefined) { const r = rtOf(s, i, n); r.act = 'watch'; r.tx = n.gridX; r.ty = n.gridY; r.seen = s.tick; continue; } // sur le chemin de ronde : ward_wall.js le mène
     if (e && (e.follow || e.tamed || e.cart !== undefined || e.go)) continue; // compagnon : interact_beast.stepCompanions ; cheval attelé : caravan.js ; éclaireur en route : explorers.js
     if (Math.abs(realX(n.gridX) - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
     const ov = reactOf(s, i) || haulOf(s, i); // réaction en cours (npc_react.js) : à l'abri / veillée remplacent l'emploi du temps, le combat le suspend

@@ -1,12 +1,19 @@
-// www/src/explore.js — Carte au Fusain (brouillard 128x128 bits + 64 pins), barques, spéléo, Herbier/Bestiaire.
+// www/src/explore.js — Carte au Fusain (brouillard : 128x128 bits autour du départ, dalles au loin, fog_far.js ; 64 repères), barques, spéléo, Herbier/Bestiaire.
 import { MATH_CAPS, WATERCRAFT } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { iceAt } from './climate.js';
 import { getCell, setCell } from './grid.js';
 import { featAt, FEAT } from './biome_feat.js';
 import { FAUNA, FAUNA_KINDS } from './fauna.js';
+import { zoneAt } from './biome.js';
+import { onPvp } from './isles.js';
+import { farFog } from './fog_far.js';
+import { zoneRaw, COAST } from './land.js';
+import { reliefCell } from './relief.js';
+import { bridgeAt } from './bridge_plan.js';
+import { hf } from './settle_grid.js';
 
-const GN = {}, FOG = 128, FOG_CELL = 4; // 1 bit = 4x4 cases ; carte 512x512 cases centrée sur 0
+const GN = {}, FOG = 128, FOG_CELL = 4, LAND = 66000; // 1 bit = 4x4 cases ; s.fog : 512x512 cases centrées sur 0, le reste des deux îles en dalles (s.fogx, fog_far.js) ; LAND : la terre des deux îles, en bits (2,8 + 1,4 km²)
 const HERBS = ['sage', 'nightshade', 'yarrow', 'mandrake', 'moss', 'ember_root', 'saffron', 'wolfsbane'];
 const BEASTS = ['wolf', 'boar', 'bear', 'stag', 'wyrm', 'rat', 'crow', 'eel'];
 const LISTS = { herb: HERBS, beast: BEASTS, fauna: FAUNA_KINDS }; // fauna : un bit par fiche de fauna.js, à part (son 'rat' est le rat géant)
@@ -30,15 +37,16 @@ export function revealFog(s, x, y, r = 6) {
   for (let dy = -r; dy <= r; dy += 2) for (let dx = -r; dx <= r; dx += 2) {
     if (dx * dx + dy * dy > r * r) continue;
     const b = fogBit(x + dx, y + dy);
-    if (b < 0) continue;
+    if (b < 0) { if (farFog.set(s, x + dx, y + dy) > 0) n++; continue; } // au-delà du carré du départ
     const byte = b >> 3, m = 1 << (b & 7);
     if (!(s.fog[byte] & m)) { s.fog[byte] |= m; n++; }
   }
   if (n && !(s.milestones & 16) && revealFog.ratio(s) > 0.5) { s.milestones |= 16; s.events.push({ t: 'milestone', key: 'map_complete', tick: s.tick }); }
   return n;
 }
-revealFog.ratio = (s) => { let c = 0; for (let i = 0; i < s.fog.length; i++) { let v = s.fog[i]; while (v) { c += v & 1; v >>= 1; } } return c / (FOG * FOG); };
-revealFog.isRevealed = (s, x, y) => { const b = fogBit(x, y); return b >= 0 && !!(s.fog[b >> 3] & (1 << (b & 7))); };
+revealFog.count = (s) => { let c = 0; for (let i = 0; i < s.fog.length; i++) c += farFog.pop(s.fog[i]); return c + farFog.count(s); };
+revealFog.ratio = (s) => Math.min(1, revealFog.count(s) / LAND); // part des deux îles que le héros a vue
+revealFog.isRevealed = (s, x, y) => { const b = fogBit(x, y); return b >= 0 ? !!(s.fog[b >> 3] & (1 << (b & 7))) : farFog(s, x, y); };
 
 export function addMapPin(s, x, y, icon = 0, label = '') {
   if (s.pins.length >= MATH_CAPS.MAP_PINS) return { ok: false, reason: 'full' };
@@ -47,7 +55,7 @@ export function addMapPin(s, x, y, icon = 0, label = '') {
 }
 
 export function sellMapCopy(s, sellerIdx, buyerIdx) {
-  const ratio = revealFog.ratio(s), price = Math.max(5, Math.round(ratio * 400));
+  const price = Math.max(5, Math.round(revealFog.count(s) / (FOG * FOG) * 400)); // payée à la terre dessinée
   const b = getNpc(s, buyerIdx), a = getNpc(s, sellerIdx), e = ext(s, sellerIdx);
   if ((e.inv.paper | 0) < 1 || (e.inv.charcoal | 0) < 1) return { ok: false, reason: 'materials' };
   if (b.copper < price) return { ok: false, reason: 'buyer_poor' };
@@ -67,11 +75,22 @@ export function craftWatercraft(s, idx, kind = 'barque') {
   return { ok: true, boat: e.boat };
 }
 
+// Le large : à SWELL unités de zone du rivage (~35 cases), la houle ramène toute barque, bien avant le bord de la grille (x = ±1024).
+// Une rive à pic : la barque n'accoste pas une case plus haute que BANK mètres au-dessus de son eau, ni le Grand Pont (on y entre par le fort).
+const SWELL = 0.35, BANK = 1.4, RA = {}, RB = {};
+const offing = (s, n, x, y) => { const z = zoneRaw(s.seed, x, y); return z > COAST + SWELL && z >= zoneRaw(s.seed, n.gridX, n.gridY); }; // on peut toujours revenir
+const steep = (s, n, x, y) => (s.grid.seed === hf.seed && !!bridgeAt.grand(x, y)) || reliefCell(s.grid, x, y, RB).walk - reliefCell(s.grid, n.gridX, n.gridY, RA).water > BANK;
+// Sous un pont : la case d'eau où la barque ressort, en gardant son cap ; null si ce n'est pas le tablier d'un pont, ou s'il est trop long (Grand Pont, quai).
+const under = (s, x, y, dx, dy) => { if (s.grid.seed !== hf.seed) return null; for (let k = 0; k < 9; k++, x += dx, y += dy) { if ((getCell(s.grid, x, y) & 15) === 4) return k ? [x, y] : null; const b = bridgeAt(x, y); if (!b || b.quay || bridgeAt.grand(x, y)) return null; } return null; };
 export function navigateWater(s, idx, dx, dy) {
   const e = ext(s, idx), n = getNpc(s, idx), cb = s.combat;
   if (!e.boat) return { ok: false, reason: 'no_boat' };
-  const nx = n.gridX + Math.sign(dx), ny = n.gridY + Math.sign(dy), v = getCell(s.grid, nx, ny), water = (v & 15) === 4;
+  let nx = n.gridX + Math.sign(dx), ny = n.gridY + Math.sign(dy), v = getCell(s.grid, nx, ny); const out = (v & 15) !== 4 && e.afloat && under(s, nx, ny, Math.sign(dx), Math.sign(dy));
+  if (out) { [nx, ny] = out; v = getCell(s.grid, nx, ny); } const water = (v & 15) === 4;
   if (water && (iceAt(s, nx, ny, v) || (!s.w && s.season === 1))) return { ok: false, reason: 'frozen' }; // la glace coupe les barques (climate.js) ; lac et mer restent libres
+  if (water && onPvp(s.seed, nx, ny) && zoneAt.sea(s.seed, nx, ny)) return { ok: false, reason: 'current' }; // le courant du détroit rejette toute barque : le Grand Pont est le seul passage (strait.js)
+  if (water && offing(s, n, nx, ny)) return { ok: false, reason: 'swell' };
+  if (!water && steep(s, n, nx, ny)) return { ok: false, reason: 'high' };
   if (n.carryGrams > e.boat.carry) return { ok: false, reason: 'overload' };
   if (cb) { const sl = cb.slots.indexOf(idx); if (sl >= 0) { if (cb.ap[sl] < 3) return { ok: false, reason: 'ap' }; cb.ap[sl] -= 3; } }
   if (!water) { // échouage sûr : seulement sur rivage praticable
@@ -85,6 +104,9 @@ export function navigateWater(s, idx, dx, dy) {
   revealFog(s, nx, ny, 8);
   return { ok: true };
 }
+
+navigateWater.under = under;
+navigateWater.why = Object.freeze({ frozen: 'La glace tient l\'eau.', overload: 'Trop chargé : elle coulerait.', current: 'Le courant du détroit te rejette.', swell: 'La houle du large te ramène vers la côte.', high: 'Trop haut pour accoster ici.', reef: 'Pas ici : des rochers.' }); // dit au héros (river_barge.js, input_move.js)
 
 export function inspectSecretSite(s, idx, x, y) {
   const h = hash2D(x, y, s.seed ^ 0x5ec2e7), v = getCell(s.grid, x, y), e = ext(s, idx);

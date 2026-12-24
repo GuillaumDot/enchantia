@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // tools/check.mjs — Toutes les règles du dépôt en une commande, code de sortie fidèle (0 = tout bon).
-//   node tools/check.mjs                 règles + suite test.html sous Node
+//   node tools/check.mjs                 règles + suite test.html sous Node (graine 7) + tracé des zones sur trois autres graines (gen.mjs --only zones --zero)
 //   node tools/check.mjs --fast          règles seules (quelques secondes)
 //   node tools/check.mjs --browser       + import réel de chaque module dans Chromium et suite test.html dans la page
 //   node tools/check.mjs --soak 7 70     + soak du monde complet (graine, jours) : sauvegarde < 90 Ko, déterminisme
@@ -8,9 +8,9 @@
 //   node tools/check.mjs --fast --all    cherche les commentaires suspects dans tous les modules, pas seulement les lignes modifiées
 // Règles : syntaxe (node --check), 220 lignes par module, chaque module dans sw.js ET test.html (ALL + EXPORTS exacts),
 // CORE pur (0 three/DOM/audio/fetch), 0 Math.random même en commentaire, versions sw.js = index.html, doublons de listes,
-// aucun nombre invalide (NaN) dans un .glb.
+// aucun nombre invalide (NaN) dans un .glb, aucun champ d'ext qui soit liste chez l'un et objet chez l'autre quand l'un des deux est modifié.
 // Avertissements (n'échouent pas) : commentaire `//` qui semble avaler du code sur une ligne modifiée, clé ext d'une lettre majuscule,
-// champ d'ext rangé sous deux genres par deux modules dont un modifié (ext.kn : {points} contre 5 : plantage au premier mélange).
+// champ d'ext rangé sous deux autres genres par deux modules dont un modifié (ext.kn : {points} contre 5 : plantage au premier mélange).
 import { spawn, spawnSync } from 'child_process';
 import path from 'path';
 import fs from 'fs';
@@ -87,7 +87,10 @@ if (mb) {
   }
   const touched = new Set((has('--all') ? mods.map((m) => m + '.js') : (git('diff', '--name-only', mb, '--', 'www/src').stdout || '').split('\n').map((f) => path.basename(f))).filter(Boolean)), X = new Map();
   for (const m of mods) for (const [k, g] of extFieldsOf(T[m])) (X.get(k) || X.set(k, new Map()).get(k)).set(m + '.js', g);
-  for (const [k, M] of X) if (new Set([...M.values()].flatMap((g) => [...g])).size > 1 && [...M.keys()].some((f) => touched.has(f))) { warn(`ext.${k} : ${[...M].map(([f, g]) => f + ' ' + [...g].join('/')).join(', ')} : deux genres sous un même nom (l'un plante sur la valeur de l'autre) : renommer l'un`); nw++; }
+  for (const [k, M] of X) { // une liste contre un objet : l'un efface ou plante l'autre (ext.pk : recettes contre poste de garde, toutes oubliées à minuit), donc une erreur
+    const K = new Set([...M.values()].flatMap((g) => [...g])); if (K.size < 2 || ![...M.keys()].some((f) => touched.has(f))) continue; nw++;
+    (K.has('liste') && K.has('objet') ? fail : warn)(`ext.${k} : ${[...M].map(([f, g]) => f + ' ' + [...g].join('/')).join(', ')} : deux genres sous un même nom (l'un plante sur la valeur de l'autre) : renommer l'un`);
+  }
   if (!nw) ok(has('--all') ? 'tous les modules : aucun commentaire suspect' : `lignes modifiées depuis ${/^[0-9a-f]{40}$/.test(mb) ? mb.slice(0, 7) : mb} : aucun commentaire suspect`);
 }
 
@@ -95,6 +98,7 @@ if (mb) {
 const run = (label, cmd, a) => { console.log(`— ${label} : ${[path.relative(ROOT, cmd) || cmd, ...a].join(' ')}`); const r = spawnSync(process.execPath, [cmd, ...a], { cwd: ROOT, stdio: 'inherit' }); if (r.status !== 0) fail(`${label} en échec (code ${r.status})`); };
 run('formes mesurées sur les modèles', path.join(ROOT, 'tools', 'foot.mjs'), ['--check']); run('perchoirs', path.join(ROOT, 'tools', 'foot.mjs'), ['--perch']); // un .glb refait sans remesurer : on se cogne ou l'on grimpe dans le vide
 if (!has('--fast')) run('suite test.html (Node)', path.join(ROOT, 'tools', 'test.mjs'), ['--quiet']);
+if (!has('--fast')) run('zones, îles et fleuve sur trois autres graines', path.join(ROOT, 'tools', 'gen.mjs'), ['--only', 'zones', '--seeds', '4242,99,123', '--zero']); // la suite ne trace que la graine 7 ; avec elle, ces trois-là couvrent les 15 variantes et les deux côtés du Grand Pont
 if (has('--browser')) run('navigateur', path.join(ROOT, 'tools', 'pw', 'browser.mjs'), []);
 if (has('--soak')) run('soak', path.join(ROOT, 'scripts', 'soak.mjs'), [arg('--soak', '7'), argv[argv.indexOf('--soak') + 2] && !argv[argv.indexOf('--soak') + 2].startsWith('--') ? argv[argv.indexOf('--soak') + 2] : '70']);
 

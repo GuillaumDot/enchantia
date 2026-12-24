@@ -38,9 +38,9 @@ export function treeLook(b, sp, h, x, y) {
     if (p === 2) return h < 0.4 ? 'birch' : OAK[(h * 30) % 3 | 0];
     return h < 0.2 ? 'birch' : OAK[(h * 30) % 3 | 0];
   }
-  if (sp === 2) return null;
+  if (sp === 2 || (sp === 0 && b.cw === 1)) return null; // Forêt de Pins : le sapin tiré est un sapin (zone_dress.js)
   if (sp === 1 && wet && h < 0.82) return 'willow'; // ripisylve : les saules suivent rivières et rives de lac
-  const far = b.z >= 5; // Frontière Maudite : les arbres tordus y restent chez eux
+  const far = b.cd > 0.5; // pays de bois morts (Terres Foudroyées, Caldeira, plateau des cendres) : les arbres tordus y restent chez eux
   switch (bi) {
     case B.MEADOW: return b.t < 0.38 ? (sp === 1 || h < 0.5 ? 'birch' : null) : h < 0.3 ? 'birch' : OAK[(h * 10) % 3 | 0];
     case B.PINEWOOD: return sp === 0 ? (h < 0.12 ? 'birch' : null) : far ? null : h < 0.7 ? 'birch' : OAK[(h * 30) % 3 | 0];
@@ -61,7 +61,7 @@ treeLook.grow = (b, h2, x, y) => {
   return treeLook.old(b, x, y) ? 1.42 + hc(x, y, 105) * 0.26 : 1;
 };
 treeLook.old = (b, x, y) => { // vétéran : jamais en lisière, jamais là où le sol ne porte pas de grands arbres
-  if (!(b.f > 0.55) || (b.k !== undefined && b.k < 0.8) || b.c > 0 || b.z >= 5 || b.b === B.BOG || b.b === B.SHORE || b.b === B.ALPINE || b.b === B.HIGHLAND) return false;
+  if (!(b.f > 0.55) || (b.k !== undefined && b.k < 0.8) || b.c > 0 || b.cd > 0.5 || b.b === B.BOG || b.b === B.SHORE || b.b === B.ALPINE || b.b === B.HIGHLAND) return false;
   return hc(x, y, 106) < (variantOf(b) === VAR.OLD ? 0.066 : 0.024);
 };
 

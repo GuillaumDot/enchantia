@@ -100,6 +100,10 @@ climbs.rise = (s, r, k, d) => {
   const P = PATHS[r], a = (k - d) * 2, b = k * 2; if (!LINK.relief) return ((soil(s, r, k) & 3) - (soil(s, r, k - d) & 3)) * 0.08;
   return LINK.relief.slopeAt.rise(s.grid, P[a], P[a + 1], P[b], P[b + 1]) / (P[a] !== P[b] && P[a + 1] !== P[b + 1] ? 2.83 : 2);
 };
+climbs.pair = (s, r, k, d) => { // les deux d'un coup : [ça monte, pente], une seule lecture du relief
+  if (!LINK.relief || !inRoad(r, k) || !inRoad(r, k - d)) return [climbs(s, r, k, d), climbs.rise(s, r, k, d)];
+  const P = PATHS[r], a = (k - d) * 2, b = k * 2, v = LINK.relief.slopeAt.rise(s.grid, P[a], P[a + 1], P[b], P[b + 1]); return [v > ROAD.steep ? 1 : 0, v / (P[a] !== P[b] && P[a + 1] !== P[b + 1] ? 2.83 : 2)];
+};
 // Part du poids de l'attelage qu'il faut vaincre pour l'arracher à la boue (0,35 sur sol ferme, plus de 1 dans un labour noyé).
 export const dragOf = (mud) => 0.35 + mud * 0.035;
 
@@ -124,15 +128,16 @@ export function bogEase(s) { const w = wetOf(s); return w === 0 ? ROAD.frost : w
 // Axes barrés connus des rouliers (ils se le disent aux haltes) : s.w.rd = { route: jour jusqu'auquel on l'évite }.
 export function shutRoad(s, r, days = ROAD.shut) { const W = worldOf(s); (W.rd || (W.rd = {}))[r] = s.day + days; return r; }
 export function roadShut(s, r) { const d = s.w && s.w.rd; if (!d || !(d[r] >= s.day)) { if (d && d[r] !== undefined) delete d[r]; return false; } return true; }
+roadShut.cut = () => false; roadShut.gap = () => false; roadShut.any = () => false; // un pont rompu sur la route r (s, r, à pied) ; la case k est-elle dans le trou (s, r, k, à pied), y en a-t-il un quelque part (s) : bridge_state.js
 
 // Premier tronçon [route, sens] du plus court chemin (en cases) du nœud `from` vers l'un des nœuds `goals` ; null si on y est ou si rien n'y mène.
-export function hopToward(from, goals) {
+export function hopToward(from, goals, s = null) { // s : le monde, pour ne pas prendre un pont rompu à pied ou à cheval
   if (goals.includes(from)) return null;
   const dist = { [from]: 0 }, first = {}, open = [from];
   while (open.length) {
     open.sort((a, b) => dist[b] - dist[a]); const k = open.pop();
     if (goals.includes(k)) return first[k];
-    for (const e of NODE[k] || []) { const d = dist[k] + roadLen(e[0]); if (dist[e[2]] === undefined || d < dist[e[2]]) { dist[e[2]] = d; first[e[2]] = first[k] || e; if (!open.includes(e[2])) open.push(e[2]); } }
+    for (const e of NODE[k] || []) { if (s && roadShut.cut(s, e[0], 1)) continue; const d = dist[k] + roadLen(e[0]); if (dist[e[2]] === undefined || d < dist[e[2]]) { dist[e[2]] = d; first[e[2]] = first[k] || e; if (!open.includes(e[2])) open.push(e[2]); } }
   }
   return null;
 }

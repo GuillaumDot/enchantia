@@ -22,7 +22,9 @@ français, courtes.
 | Carte, plan ASCII d'un bourg, lieux | `node tools/map.mjs png carte.png --at 0,0` · `town brumeval` · `find port` (tous : `--seed N`) |
 | Outils de domaine (fusion, perf, WebKit, sons, faune, fidélité, sang, dialogues, regards, corps, sol, touches, cinéma, caméra, planches…) | une ligne par outil dans `tools/README.md` : `grep -i 'mot' tools/README.md` |
 
-Lieux graine 7 : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; colline -52,14 ; pont 99,48. Bourgs, routes et lieux
+Lieux graine 7 : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; colline -52,14 ; Fleuve commun
+(source 414,37, au plus près de l'origine 18,-22, mer -478,-53), ses ponts 95,-30 et -67,-32 ; Les Étançons (mineurs, Z4) 78,309 ;
+Fort Basalte (Z5) 96,439 ; Grand Pont colonne x 100, y 455 à 591 ; île PvP : parvis 100,597, citadelle 230,866. Bourgs, fleuve, routes et lieux
 changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node tools/map.mjs find --seed N` avant de viser une case.
 
 ## Règles du code (vérifiées par `tools/check.mjs` et `test.html`)

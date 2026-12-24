@@ -17,6 +17,7 @@ export const GLOBAL_UNIFORMS = {
   uTime: { value: 0 }, uWindVec: { value: new THREE.Vector2(0.35, 0.12) }, uWinterFactor: { value: 0 },
   uMoisture: { value: 0 }, uNightFactor: { value: 0 }, uWindowGlow: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0) }, uDetail: { value: 1 }, // soleil (gfx_lighting) : feuillage translucide ; uDetail = 0 au Tier 0 (grain et relief coupés)
   uSurfMap: { value: surfTex }, uSurfOrigin: { value: new THREE.Vector2() }, uDepthMap: { value: depthTex },
+  uFight: { value: 0 }, // un combat de nuit : les corps se détachent du noir (gfx_lighting.js)
   uTread: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 0, 1, 0)) } // êtres qui foulent l'herbe : x, z, rayon, force (gfx_decor.js)
 };
 // GridCell Surface (0..8) -> kind d'atlas : grass mud cobble basalt mud(berge) mud(ferme) stone snow wood
@@ -35,7 +36,7 @@ writeSurfCell.hard = (x, y, on) => { depthData[(((y & 63) << 6) | (x & 63)) * 2 
 commitSurfMap.depth = () => { depthTex.needsUpdate = true; };
 
 const GLSL_COMMON = /* glsl */`
-uniform float uTime, uWinterFactor, uMoisture, uNightFactor, uWindowGlow, uDetail; uniform vec2 uWindVec, uSurfOrigin; uniform vec3 uFocus, uSunDir, uSunCol; uniform sampler2D uSurfMap, uDepthMap; uniform vec4 uTread[6];
+uniform float uTime, uWinterFactor, uMoisture, uNightFactor, uWindowGlow, uDetail, uFight; uniform vec2 uWindVec, uSurfOrigin; uniform vec3 uFocus, uSunDir, uSunCol; uniform sampler2D uSurfMap, uDepthMap; uniform vec4 uTread[6];
 varying vec3 vWP; varying vec3 vWN; varying float vLY;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -95,7 +96,7 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     // Opacité : tout reste plein, toits, murs, feuillage, mobilier (choix de Guigui, 2026-12-16) : plus de lucarne tramée autour du
     // héros. Celui qui passe derrière se voit en silhouette (gfx_passes.js, X-ray). L'option dither est gardée pour les appelants, sans effet.
     let tail = sway ? DETAIL.leaf : '';
-    if (rimLight) tail += 'outgoingLight += (diffuseColor.rgb * .7 + vec3(.03, .045, .06)) * pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 4.) * (.14 + uNightFactor * .3);\n'; // rim teinté par l\'albédo : contour lisible sans halo bleu « fantôme »
+    if (rimLight) tail += 'outgoingLight += (diffuseColor.rgb * .7 + vec3(.03, .045, .06)) * pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 4.) * (.14 + uNightFactor * .3) + uFight * (diffuseColor.rgb * .16 + (diffuseColor.rgb * .5 + vec3(.07, .09, .12)) * pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.2));\n'; // rim teinté par l\'albédo : contour lisible sans halo bleu « fantôme »
     if (windows) tail += `{ vec2 _f = abs(vWN.x) > .5 ? vWP.zy : vWP.xy; vec2 _g = fract(_f * vec2(.5, .6));
       float _win = step(.38, _g.x) * step(_g.x, .62) * step(.35, _g.y) * step(_g.y, .7) * step(.3, abs(vWN.x) + abs(vWN.z));
       outgoingLight += vec3(1., .61, .23) * _win * uWindowGlow * step(.55, h21(floor(_f * .5) + floor(vWP.xz)));

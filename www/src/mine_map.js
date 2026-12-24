@@ -9,17 +9,17 @@ import { MINES } from './settle_coron.js';
 import { wildMines, mineGround } from './mine_sites.js';
 import { minePlan, planCell, planAt, PLAN, CK } from './mine_plan.js';
 import { depthOf, surfX, underX, UNDER } from './under.js';
-import { worldOf } from './climate.js';
+import { worldOf } from './climate.js'; import { sideOre } from './zone_res.js'; import { zoneAt } from './biome.js'; import { hf } from './settle_grid.js';
 
 export const UGS = Object.freeze({ n: 0, d1: 1, d2: 2, shore: 3, seen: 4 }); // s.w.ug[clé]
 const D4 = [[1, 0], [0, 1], [-1, 0], [0, -1]], ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const FLOOR = (1 | (1 << 7) | (1 << 12) | (8 << 20)) >>> 0, WALL = ((3 << 10) | (3 << 12) | (1 << 20)) >>> 0; // sol de terre battue sous un toit ; roche pleine
-const OREFR = ['iron', 'copper', 'coal', 'silver', 'gold', 'starsteel'];
+const OREFR = ['iron', 'copper', 'coal', 'silver', 'gold', 'starsteel', 'coke', 'sulfur', 'flint', 'crystal', 'orichalc']; // l'indice est sauvegardé : on n'ajoute qu'à la fin
 export const WORKED = 150, FRESH = 8; // cases déjà creusées d'une mine en activité, d'une mine qu'on vient d'ouvrir
 
-// Une mine ouverte en jeu, telle qu'on la garde : [x, y, sens 0-3, minerai 0-5, bourg (-1 : le héros), jour] -> la même forme que les autres.
+// Une mine ouverte en jeu, telle qu'on la garde : [x, y, sens 0-3, minerai (OREFR), bourg (-1 : le héros), jour] -> la même forme que les autres.
 export function mineFrom(r) {
-  const [x, y, d, o, t, day] = r, dir = D4[d & 3]; return { key: `f${x}_${y}`, name: mineFrom.nom ? mineFrom.nom(t) : 'Mine neuve', x, y, cave: [x, y], in: [...dir], ore: OREFR[o] || 'iron', side: 'mont', zone: 1, made: 1, by: t, day, town: -1, site: -1 };
+  const [x, y, d, o, t, day] = r, dir = D4[d & 3]; return { key: `f${x}_${y}`, name: mineFrom.nom ? mineFrom.nom(t) : 'Mine neuve', x, y, cave: [x, y], in: [...dir], ore: OREFR[o] || 'iron', side: 'mont', zone: zoneAt(hf.seed >>> 0, x, y) || 1, made: 1, by: t, day, town: -1, site: -1 };
 }
 const inward = (m) => { if (m.in) return m.in; const dx = m.cave[0] - m.x, dy = m.cave[1] - m.y; return Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dy)]; };
 
@@ -59,7 +59,7 @@ function cellAt(R, x, y) {
 // Genre d'une case creusée (mine_plan.CK), 0 si c'est de la roche.
 export const cutAt = (s, x, y) => { const U = mineAt(s, x, y); return U ? U.at.get(K(x, y)) || 0 : 0; };
 // Le minerai d'une case de filon : surtout celui de la mine, parfois un autre ; à l'étage du dessous, un meilleur de temps en temps.
-export function oreAt(U, x, y) { const h = (hash2D(x, y, 0x0e) >>> 0) % 100, deep = depthOf(x) > 1; return h < 72 ? U.ore : deep && h > 93 ? (U.m.zone > 3 ? 'gold' : 'silver') : U.ore === 'coal' ? 'iron' : h < 86 ? 'coal' : 'copper'; }
+export function oreAt(U, x, y) { return sideOre(U.ore, U.m.zone, (hash2D(x, y, 0x0e) >>> 0) % 100, depthOf(x) > 1); }
 
 // L'état gardé de la mine U (créé quand quelque chose y change vraiment).
 export function ugState(s, U) { if (U.st) return U.st; const W = worldOf(s), R = W.ug || (W.ug = {}); if (s.ug) s.ug.w = W; dig(U); return (U.st = R[U.key] = R[U.key] || [U.n, '', '', U.wild ? 40 : 80, 0]); }

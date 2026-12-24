@@ -1,39 +1,67 @@
-// www/src/land.js — Terrain brut de l'île (pur, ZÉRO import) : ce que la nature donne AVANT que les hommes s'installent.
+// www/src/land.js — Terrain brut des deux îles (pur) : ce que la nature donne AVANT que les hommes s'installent.
 // Lu par biome.js (qui y ajoute les clairières des lieux habités) et par settle_land.js (qui choisit où bâtir : sol plat, eau,
-// forêt, roche). Aucune dépendance : settlement.js peut le lire sans cycle d'imports. Mêmes valeurs que l'ancien biome.js.
-// Régions Z1-Z5 en anneaux puis la mer -> élévation (fbm + crêtes) -> rivières -> humidité -> température -> biome (Whittaker).
+// forêt, roche). Trois feuilles sans import pour seules dépendances (zone_canon.js : profil de la variante tirée par la graine ;
+// isles.js : place de l'île PvP ; fleuve.js : tracé du Fleuve commun) : settlement.js peut le lire sans cycle d'imports.
+// Île -> régions Z1-Z5 en anneaux puis la mer -> élévation (fbm + crêtes) -> rivières et fleuve -> humidité -> température -> biome (Whittaker).
+import { profileAt } from './zone_canon.js';
+import { ISLES, pvpOf, onPvp, ringOf } from './isles.js';
+import { fleuveOf, fleuveAt } from './fleuve.js';
 export const LAND = Object.freeze({ MEADOW: 0, PINEWOOD: 1, DEEPWOOD: 2, MARSH: 3, HIGHLAND: 4, HEATH: 5, BIRCH: 6, BOG: 7, ALPINE: 8, SHORE: 9 });
 const BIOME = LAND;
-function hash2D(x, y, seed) { // même hachage que state.hash2D (recopié : zéro import)
-  let h = (seed ^ Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1)) >>> 0;
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
+// Bruit de valeur sur une grille de pas sc, puis ses octaves. Lu des millions de fois (à l'ouverture et à chaque case fabriquée) : les quatre
+// coins de la maille sont hachés sur place, leurs produits partagés, sans appel ni division ; au bit près ce que donne hash2D (un test l'impose).
+const K = 1 / 4294967296;
 export function vnoise(x, y, sc, seed) {
-  const gx = Math.floor(x / sc), gy = Math.floor(y / sc), fx = (x / sc) - gx, fy = (y / sc) - gy;
-  const a = hash2D(gx, gy, seed) / 4294967296, b = hash2D(gx + 1, gy, seed) / 4294967296;
-  const c = hash2D(gx, gy + 1, seed) / 4294967296, d = hash2D(gx + 1, gy + 1, seed) / 4294967296;
-  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+  const px = x / sc, py = y / sc, gx = Math.floor(px), gy = Math.floor(py), fx = px - gx, fy = py - gy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = 1 - u;
+  const X = Math.imul(gx | 0, 0x27d4eb2d), T = (X + 0x27d4eb2d) | 0, Y = seed ^ Math.imul(gy | 0, 0x165667b1), Z = seed ^ Math.imul((gy | 0) + 1, 0x165667b1);
+  let h = Y ^ X; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); let p = ((h ^ (h >>> 16)) >>> 0) * w;
+  h = Y ^ T; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); p += ((h ^ (h >>> 16)) >>> 0) * u;
+  h = Z ^ X; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); let q = ((h ^ (h >>> 16)) >>> 0) * w;
+  h = Z ^ T; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); q += ((h ^ (h >>> 16)) >>> 0) * u;
+  return (p * (1 - v) + q * v) * K;
 }
 
 export function fbm(x, y, sc, seed, oct = 3) { // 0..1, contraste ré-étiré (la somme d'octaves se tasse autour de 0.5)
-  let s = 0, a = 0.5, t = 0;
-  for (let i = 0; i < oct; i++) { s += vnoise(x, y, sc, (seed + i * 0x9e3779b9) >>> 0) * a; t += a; a *= 0.5; sc *= 0.5; }
-  const r = (s / t - 0.5) * (1.55 + oct * 0.12) + 0.5;
+  let s = 0, a = 0.5, px = x / sc, py = y / sc;
+  for (let i = 0; i < oct; i++, a *= 0.5, px *= 2, py *= 2, seed = (seed + 0x9e3779b9) | 0) { // vnoise recopié : appelé, il coûterait deux fois plus
+    const gx = Math.floor(px), gy = Math.floor(py), fx = px - gx, fy = py - gy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = 1 - u;
+    const X = Math.imul(gx | 0, 0x27d4eb2d), T = (X + 0x27d4eb2d) | 0, Y = seed ^ Math.imul(gy | 0, 0x165667b1), Z = seed ^ Math.imul((gy | 0) + 1, 0x165667b1);
+    let h = Y ^ X; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); let p = ((h ^ (h >>> 16)) >>> 0) * w;
+    h = Y ^ T; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); p += ((h ^ (h >>> 16)) >>> 0) * u;
+    h = Z ^ X; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); let q = ((h ^ (h >>> 16)) >>> 0) * w;
+    h = Z ^ T; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); q += ((h ^ (h >>> 16)) >>> 0) * u;
+    s += (p * (1 - v) + q * v) * K * a;
+  }
+  const r = (s / (1 - 2 * a) - 0.5) * (1.55 + oct * 0.12) + 0.5;
   return r < 0 ? 0 : r > 1 ? 1 : r;
 }
 
 const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-// Région continue 1..5 (anneaux autour de l'origine, bords déformés) : la difficulté et le climat montent en s'éloignant.
-// Au-delà de COAST (valeur brute, ~470 cases = 940 m du centre) le sol plonge : l'île (~2,8 km²) est entourée d'eau profonde.
+// Coordonnée de bord de l'île où l'on est : 1 au centre … COAST au rivage, plus en mer. Île PvE : anneaux autour de l'origine,
+// bords déformés (~470 cases = 940 m du centre, ~2,8 km²) : la difficulté et le climat montent en s'éloignant, Z1 au centre, Z5 en
+// couronne. Île PvP (isles.js) : même échelle de 1 à COAST, rivage en étoile autour de son centre (le bruit ne dépend que de la
+// direction : la coordonnée ne redescend jamais en s'éloignant), anneaux inversés (isles.ringOf). Au-delà de COAST le sol plonge :
+// chaque île est entourée d'eau profonde. La valeur PvE est rendue telle quelle sous COAST ; au large, la plus petite des deux.
 const RING = 105;
 export const COAST = 5.3;
-export function zoneRaw(seed, x, y) { return 1 + Math.max(0, (Math.hypot(x, y) + (fbm(x, y, 70, seed ^ 0x2f0e, 2) - 0.5) * 70) / RING - 0.15); }
+const hyp = (x, y) => { x = Math.abs(x); y = Math.abs(y); const m = x > y ? x : y; if (m === 0) return 0; x /= m; y /= m; return Math.sqrt(x * x + y * y) * m; }; // Math.hypot écrit sur place (le même nombre au bit près dans tous les moteurs, sans la liste d'arguments qu'il fabrique) : lu à chaque case
+const pve = (seed, x, y) => 1 + Math.max(0, (hyp(x, y) + (fbm(x, y, 70, seed ^ 0x2f0e, 2) - 0.5) * 70) / RING - 0.15);
+function pvp(seed, x, y) {
+  const p = pvpOf(seed), dx = x - p.cx, dy = y - p.cy, d = hyp(dx, dy), k = d < 1 ? 0 : ISLES.LOBE / d; // bruit lu sur un cercle, dans la direction de la case
+  return 1 + Math.max(0, (d + (fbm(p.cx + dx * k, p.cy + dy * k, 50, seed ^ 0x9b1d, 2) - 0.5) * ISLES.WARP * Math.min(1, d / ISLES.LOBE)) / p.ring - 0.15);
+}
+let PV = 0; // île de la dernière coordonnée rendue par isle : 0 PvE, 1 PvP
+function isle(seed, x, y) {
+  const zr = pve(seed, x, y); PV = 0;
+  if (zr < COAST || !onPvp(seed, x, y)) return zr;
+  const zp = pvp(seed, x, y); if (zp >= zr) return zr;
+  PV = 1; return zp;
+}
+export function zoneRaw(seed, x, y) { return isle(seed, x, y); }
+zoneRaw.pvp = (seed, x, y) => (isle(seed, x, y), PV); // 1 : la coordonnée rendue est celle de l'île PvP (sa terre et ses eaux)
+zoneRaw.last = () => PV; // l'île de la dernière coordonnée lue, sans la recalculer (biome.zoneAt)
 
 // Bruits de l'élévation qui ne dépendent que de la case (pas de la région) : gardés dans un petit cache à adresse directe. landAt lit
 // l'élévation de la case et de ses deux voisines (pente) : sans cache, chaque case calculait trois fois ses 14 octaves ; avec, une fois.
@@ -53,26 +81,49 @@ function noiseAt(seed, x, y) { // indice dans NV : wx, wy (déformés), crête, 
 noiseAt.reset = () => NOK.fill(0);
 elev.reset = noiseAt.reset; // vide le cache (tests : le même relief, gardé ou recalculé)
 
-// Élévation brute + lit de rivière (sans pente) : réutilisé pour les voisins (différence finie).
-const E = { e: 0, rv: 0, bank: 0, rw: 0, lo: 0, hi: 0 };
-export function elev(seed, x, y, zf, lo) {
+// Élévation brute + lit de rivière (sans pente) : réutilisé pour les voisins (différence finie). zf : coordonnée de bord de la
+// case (zoneRaw), pv : son île (0 PvE, 1 PvP). Le profil P (zone_canon.profileAt : relief, crêtes, climat de la variante que la
+// graine a tirée pour cette zone, ou de l'anneau PvP) est gardé tant que graine, coordonnée et île ne changent pas : landAt le lit
+// une fois pour la case et ses voisines. elev.at(seed, x, y, lo) : la même élévation, île et coordonnée cherchées ici.
+const E = { e: 0, rv: 0, bank: 0, rw: 0, rn: 0, lo: 0, hi: 0 }, P = { sd: -1, zf: 0, pv: 0 }, F = { d: 0, w: 0, t: 0, k: 0, e: 0, v: 0, s: 0 };
+// Sommets arrondis (profil so) : au-dessus de 0,6 la montée ralentit, sans cassure de pente, et n'atteint le plafond 1 qu'à 1,4. Sans cela
+// de hautes crêtes sont coupées net à 1 : 4 cases sur 10 des Pics Glaciaires formaient un seul plateau, à la même hauteur au centimètre.
+const round = (v, so) => { if (v <= 0.6) return v; const t = Math.min(1, (v - 0.6) / 0.8); return v + (0.6 + 0.4 * t * (2 - t) - v) * so; };
+export function elev(seed, x, y, zf, lo, pv = 0) {
+  const f = fleuveAt(seed, x, y, F); // lu d'abord : le premier appel d'une graine trace le fleuve, et passe par raw
+  raw(seed, x, y, zf, lo, pv); if (f.d < f.w + f.v) carve(f, zf, lo); return E;
+}
+// Le Fleuve commun (fleuve.js) creuse sa vallée jusqu'au niveau de son lit, qui ne remonte jamais vers l'aval : berges douces en plaine,
+// gorge dans les hauteurs ; aucune coupure d'altitude, contrairement aux ruisseaux. rv = 2 : son chenal. Dans la mer, plus de chenal.
+function carve(f, zf, lo) {
+  if (E.e < 0.2 && zf > COAST - 0.28) return;
+  E.e = fleuveAt.cut(E.e); if (lo) E.lo = fleuveAt.cut(E.lo);
+  E.bank = Math.max(E.bank, 1 - sm(f.w, f.w + 5, f.d)); if (E.rw < 0.024) E.rw = 0.024; if (f.d < f.w) E.rv = 2;
+}
+// Gorges (profil gg) : fond du canyon, plateau (élévation, et part des ondulations du pays), demi-largeur du fond et des parois (en bruit de rivière : 0,006 par case environ).
+const GORGE = Object.freeze({ low: 0.33, high: 0.82, roll: 0.13, floor: 0.034, wall: 0.018 }), gorge = (n, q) => GORGE.low + (GORGE.high - GORGE.low) * q + (n - 0.5) * GORGE.roll;
+function raw(seed, x, y, zf, lo, pv) { // le terrain sans le fleuve
   const o = noiseAt(seed >>> 0, x, y) * 6, wx = NV[o], wy = NV[o + 1], ridge = NV[o + 2];
-  const hi = sm(3.2, 4.1, zf), low = sm(2.5, 3.0, zf) * (1 - sm(3.5, 3.9, zf)); // Z4 relevé, Z3 affaissé
-  let e = NV[o + 3] * 0.7 + ridge * ridge * (0.1 + hi * 0.3) + hi * 0.12 - low * 0.1 + 0.1;
+  if (P.zf !== zf || P.sd !== seed || P.pv !== pv) { profileAt(seed, zf, pv, P); P.sd = seed; P.zf = zf; P.pv = pv; }
+  const hi = P.hi, low = P.low, rk = ridge * ridge * (0.1 + hi * 0.3) * P.kr; // hautes terres relevées, basses terres affaissées, crêtes
+  let e = NV[o + 3] * 0.7 + rk + hi * 0.12 - low * 0.1 + 0.1 + P.ae; e += (0.5 + P.av - e) * P.ap; if (P.so > 0) e = round(e, P.so); // socle de la variante, plateau aplani, sommets
   // Rivières : lignes de niveau d'un bruit lent, larges en plaine, ruisseaux en montée, sources au pied des collines.
-  const rn = NV[o + 4];
-  const w = (0.008 + sm(0.56, 0.3, e) * 0.016) * (1 - sm(0.5, 0.56, e)), bank = 1 - sm(w, w * 5 + 0.02, rn);
-  const cut = bank * 0.08 * (1 - hi * 0.5), sea = zf > COAST - 0.28; e -= cut; // la rivière creuse sa vallée (berges en pente douce)
+  const rn = NV[o + 4], G = P.gg; let q = 0; // pays de gorges : la rivière coule au fond d'un canyon à parois raides, le reste est un plateau
+  if (G > 0) { q = sm(GORGE.floor, GORGE.floor + GORGE.wall * (0.6 + vnoise(x, y, 44, seed ^ 0x90e9) * 1.5), rn); e += (gorge(NV[o + 3], q) - e) * G; }
+  const w = (0.008 + sm(0.56, 0.3, e) * 0.016) * (1 - sm(0.5, 0.56, e)), bank = (1 - sm(w, w * 5 + 0.02, rn)) * (1 - q * G);
+  const cut = bank * 0.08 * (1 - hi * 0.5) * P.kc, sea = zf > COAST - 0.28; e -= cut; // la rivière creuse sa vallée (berges en pente douce ; gorges)
   if (sea) e = e * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2; // grève puis mer profonde
   if (lo) { // relief.js : la même élévation sans ses petites ondulations (2 octaves sur 4) = grandes formes du pays
     if (NV[o + 5] !== NV[o + 5]) NV[o + 5] = fbm(wx, wy, 56, seed ^ 0x51, 2);
-    let m = (0.5 + (NV[o + 5] - 0.5) * 0.907) * 0.7 + ridge * ridge * (0.1 + hi * 0.3) + hi * 0.12 - low * 0.1 + 0.1 - cut;
+    let m = (0.5 + (NV[o + 5] - 0.5) * 0.907) * 0.7 + rk + hi * 0.12 - low * 0.1 + 0.1 + P.ae; m += (0.5 + P.av - m) * P.ap; if (P.so > 0) m = round(m, P.so); if (G > 0) m += (gorge(0.5 + (NV[o + 5] - 0.5) * 0.907, q) - m) * G; m -= cut;
     if (sea) m = m * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2;
     E.lo = cl(m); E.hi = hi;
   }
-  E.e = cl(e); E.rv = w > 0.001 && rn < w ? 1 : 0; E.bank = bank; E.rw = w;
+  E.e = cl(e); E.rv = w > 0.001 && rn < w ? 1 : 0; E.bank = bank; E.rw = w; E.rn = rn; // rn : écart à la ligne de niveau d'une rivière (l'eau est à moins de rw : wild_water.js)
   return E;
 }
+elev.at = (seed, x, y, lo) => { const zr = isle(seed, x, y); return elev(seed, x, y, zr, lo, PV); };
+fleuveOf.ground = { coast: COAST, zone: (seed, x, y) => pve(seed, x, y), angle: (seed) => Math.atan2(pvpOf(seed).uy, pvpOf(seed).ux), sol: (seed, x, y) => raw(seed, x, y, pve(seed, x, y), 1, 0).lo };
 // Arbre de décision des biomes (Whittaker) à partir de e, m, t ; db : décalage du bruit boulaie / prairie (lecture de l'autre côté du seuil).
 const Q = { seed: 0, x: 0, y: 0, j: 0, s: 0, lake: 0, bank: 0, rv: 0, rw: 0, bs: 0, bl: 0, dry: 0, fo: 0, ma: 0, bn: 0, bg: 0, k: 1, nb: 0 }; // case en cours ; bn, bg : bruits lus au plus une fois
 function pick(e, m, t, db) {
@@ -104,27 +155,29 @@ function rim(b, e, m, t) {
   for (let i = 0; i < TT.length; i += 2) { const h = TT[i] + Q.j * TT[i + 1], k = Math.abs(t - h) / WT; if (k < Q.k) { const n = pick(e, m, t > h ? h - 1e-6 : h + 1e-6, 0); if (n !== b) { Q.k = k; Q.nb = n; } } }
   if (Q.bn === Q.bn) { const h = 0.5 - Q.fo * 0.12 - Q.bn, k = Math.abs(h) / WB; if (k < Q.k) { const n = pick(e, m, t, h + (h > 0 ? 1e-6 : -1e-6)); if (n !== b) { Q.k = k; Q.nb = n; } } }
 }
-// Une eau à portée de grève : lac, mer ou rivière à 3 ou 6 cases dans l'une des huit directions (lue pour les seules cases de grève).
-function shoreNear(seed, x, y, zr) {
-  for (let r = 3; r < 7; r += 3) for (let i = 0; i < 8; i++) { const o = elev(seed, x + SX[i] * r, y + SX[(i + 2) & 7] * r, zr); if (o.e < 0.2 || o.rv) return true; }
+// Une eau à portée de grève : lac, mer ou rivière à 3 ou 6 cases (R) dans l'une des huit directions (lue pour les seules cases de grève).
+function shoreNear(seed, x, y, zr, pv, R) {
+  for (let r = 3; r <= R; r += 3) for (let i = 0; i < 8; i++) { const o = elev(seed, x + SX[i] * r, y + SX[(i + 2) & 7] * r, zr, 0, pv); if (o.e < 0.2 || o.rv) return true; }
   return false;
 }
 const SX = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7];
 // Échantillon complet d'une case, écrit dans `out` (zéro allocation) ; c = clairière du lieu habité (0 : terrain vierge) :
-// e élévation, m humidité, t température, s pente, w eau proche (0..1), rv rivière (0/1), z région 1..5, sea mer (0/1),
-// f densité forestière (massifs + clairières), c clairière, r micro-relief, b biome ; hors mode lite aussi :
+// e élévation, m humidité, t température, s pente, w eau proche (0..1), rv rivière (1 ruisseau de bruit, 2 chenal du Fleuve commun), pv île (0 PvE, 1 PvP), z zone 1..5 dans la
+// numérotation de son île (PvP : anneaux inversés), sea mer (0/1), f densité forestière (massifs + clairières), c clairière, r micro-
+// relief, b biome, ca cr cs cd habillage de la zone (cendre, roche nue, neige, bois morts : zone_canon.js) ; hors mode lite aussi :
 // k lisière : 0 à la frontière de biome, 1 au cœur (à RIM cases et plus) ; nb biome de l'autre côté de cette frontière (b au cœur) ;
 // v variante (bruit lent, biome_var.variantOf) ; g bosquets (0..1, taches d'une dizaine de cases) ; landAt.pool : mares du marais.
 export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sans la pente (3 fois moins cher) : sondes de settle_land.js
   seed >>>= 0;
-  const zr = zoneRaw(seed, x, y), zf = Math.min(5.49, zr), ex = lite ? -1 : elev(seed, x + 1, y, zr).e, ey0 = lite ? -1 : elev(seed, x, y + 1, zr).e, g = elev(seed, x, y, zr), e = g.e, ey = lite ? e : ey0;
+  const el = fleuveAt.near(seed, x, y) ? elev : raw; // loin du fleuve : une seule lecture pour les trois élévations
+  const zr = isle(seed, x, y), pv = PV, zf = Math.min(5.49, zr), ex = lite ? -1 : el(seed, x + 1, y, zr, 0, pv).e, ey0 = lite ? -1 : el(seed, x, y + 1, zr, 0, pv).e, g = el(seed, x, y, zr, 0, pv), e = g.e, ey = lite ? e : ey0, vale = el === elev && F.d < F.w + F.v;
   const s = lite ? 0 : cl((Math.abs(ex - e) + Math.abs(ey - e)) * 9);
   const lake = sm(0.3, 0.18, e), w = Math.max(g.bank, lake);
-  const forestZ = sm(1.4, 2.0, zf) * (1 - sm(2.6, 3.1, zf)), marshZ = sm(2.4, 2.9, zf) * (1 - sm(3.6, 4.0, zf)), hi = sm(3.2, 4.1, zf);
+  const forestZ = P.fo, marshZ = P.ma, hi = P.hi; // pays de forêt, pays de marais, hautes terres : profil de la case (lu par elev juste au-dessus)
   const rain = fbm(x + 913, y - 377, 80, seed ^ 0x77e1, 3);
-  const m = cl(rain * 0.72 + w * 0.32 + forestZ * 0.14 + marshZ * 0.2 - hi * 0.08 + 0.02);
+  const m = cl(rain * 0.72 * P.kn + w * 0.32 + forestZ * 0.14 + marshZ * 0.2 - hi * 0.08 + 0.02 + P.an);
   const shade = (ey - e) * 6; // versants nord (y+) plus frais
-  const t = cl(0.9 - e * 0.62 - shade + (fbm(x - 640, y + 210, 120, seed ^ 0x3e3, 2) - 0.5) * 0.3 - (zf - 1) * 0.05);
+  const t = cl(0.9 - e * 0.62 - shade + (fbm(x - 640, y + 210, 120, seed ^ 0x3e3, 2) - 0.5) * 0.3 - P.tz);
   Q.seed = seed; Q.x = x; Q.y = y; Q.j = (vnoise(x, y, 4, seed ^ 0x5a5) - 0.5) * 0.08; // lisières dentelées, pas de frontière droite
   Q.s = s; Q.lake = lake; Q.bank = g.bank; Q.rv = g.rv; Q.fo = forestZ; Q.ma = marshZ; Q.bn = Q.bg = NaN; Q.rw = lite ? 1 : g.rw; Q.bs = Q.bl = Q.dry = 0;
   if (!lite) { // variante du biome (bruit lent à part) et bosquets ; elle élargit ou resserre aussi la plage
@@ -132,11 +185,13 @@ export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sa
     if (zf > COAST - 0.32) Q.bs = 0.265 + out.v * 0.075 + Q.j * 0.4; else if (marshZ < 0.3) Q.bl = 0.222 + out.v * 0.03 + Q.j * 0.3;
   }
   const rv = g.rv, gb = g.bank; let b = pick(e, m, t, 0);
-  if (!lite && b === BIOME.SHORE && e >= Math.max(0.2, Q.bs) && !shoreNear(seed, x, y, zr)) { Q.dry = 1; b = pick(e, m, t, 0); } // cuvette ou vallon sans eau : pas de grève à sec
+  if (!lite && b === BIOME.SHORE && e >= Math.max(0.2, vale ? 0 : Q.bs) && !shoreNear(seed, x, y, zr, pv, vale ? 3 : 6)) { Q.dry = 1; b = pick(e, m, t, 0); } // cuvette, vallon sans eau, haut de la berge du fleuve : pas de grève à sec
   if (!lite) { rim(b, e, m, t); out.k = Q.k; out.nb = Q.nb; }
   let f = fbm(x, y, 22, seed ^ 0x3355, 3) * 0.75 + m * 0.35 - 0.1 + forestZ * 0.2;
   f = cl(f) * (1 - c) * (1 - sm(0.45, 0.9, s) * 0.8) * (1 - sm(0.55, 0.95, gb) * 0.7); // pentes raides et berges : moins d'arbres
-  out.e = e; out.m = m; out.t = t; out.s = s; out.w = w; out.rv = rv; out.z = Math.round(zf); out.sea = zr > COAST - 0.05 ? 1 : 0; out.c = c; out.f = f; out.b = b;
+  out.e = e; out.m = m; out.t = t; out.s = s; out.w = w; out.rv = rv; out.pv = pv; out.z = pv ? ringOf(zr) : Math.round(zf); out.sea = zr > COAST - 0.05 ? 1 : 0; out.c = c; out.f = f; out.b = b;
+  out.ca = P.ca; out.cr = P.cr; out.cs = P.cs; out.cd = P.cd; out.cw = P.cw;
+  if (lite && b !== BIOME.MARSH && b !== BIOME.BOG) { out.r = out.st = 0; return out; } // la sonde du tracé ne lit ce bruit que pour les mares
   out.r = vnoise(x, y, 5, seed ^ 0x2468) * 0.6 + vnoise(x, y, 2.5, seed ^ 0x1357) * 0.4;
   out.st = cl((vnoise(x, y, 7, seed ^ 0x57a) - 0.5) * 1.6 + 0.5); // peuplement : les arbres d'un même bosquet se ressemblent (espèce, teinte)
   return out;

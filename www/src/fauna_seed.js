@@ -24,7 +24,7 @@ const O = {};
 const NEST = FAUNA_KINDS.filter((k) => FAUNA[k].nest); // les espèces semées par leur fiche, dans l'ordre du catalogue
 export const NICHE = Object.freeze({ chamois: 7, lynx: 4, fox: 8, ghoul: 3, roe: 56, ...Object.fromEntries(NEST.map((k) => [k, FAUNA[k].nest.n])), R: 240, herd: 40, lynxApart: 60, roeApart: 17, roeR: 200, roeQuiet: 9, game: Object.freeze([60, 4]),
   d: Object.freeze({ chamois: 30, lynx: 45, fox: 15, ghoul: 90, roe: 12 }), come: 4, graves: 12, stele: 18, tight: 6 });
-const OLD = ['chamois', 'lynx', 'fox', 'ghoul', 'roe'], ORDER = [...OLD, ...NEST.filter((k) => !OLD.includes(k))], ST0 = { herd: 'graze', lynx: 'hunt', fox: 'hunt', ghoul: 'den' }; // le chevreuil en dernier : un lynx de plus viendra (faunaArrivals) s'il fait son gibier
+const OLD = ['chamois', 'lynx', 'fox', 'ghoul', 'roe'], ORDER = [...OLD, ...NEST.filter((k) => !OLD.includes(k))], ST0 = { herd: 'graze', lynx: 'hunt', fox: 'hunt', ghoul: 'den', golem: 'guard', vampire: 'den' }; // le chevreuil en dernier : un lynx de plus viendra (faunaArrivals) s'il fait son gibier
 const bioOk = (s, k, x, y) => FAUNA[k].bio.includes(sampleBiome(s.seed, x, y, O).b);
 const far = (s, k, c) => Math.hypot(c.x - (s.start ? s.start.x : 0), c.y - (s.start ? s.start.y : 0)) >= NICHE.d[k];
 export const faunaGroups = (I, R, k) => [...I.G.values()].filter((g) => g.sp === k && g.n > 0 && R[g.id]);
@@ -116,7 +116,7 @@ export function seedFauna(s, I) {
 export function faunaArrivals(s, I, R) {
   let k = 0;
   for (const sp of ORDER) {
-    if (faunaGroups(I, R, sp).length >= NICHE[sp] || (hash2D(sp.length * 31, s.day, s.seed ^ 0xa771) >>> 0) % NICHE.come || (sp === 'ghoul' && !ghoulCall(s))) continue; // la goule ne vient qu'après des morts
+    if (faunaGroups(I, R, sp).length >= NICHE[sp] || (hash2D(sp.length * 31, s.day, s.seed ^ 0xa771) >>> 0) % NICHE.come || (sp === 'ghoul' && !ghoulCall(s)) || FAUNA[sp].still) continue; // la goule ne vient qu'après des morts ; un golem ne vient pas : on le lève (zone_folk.js)
     const taken = [...I.G.values()].map((g) => [g.x, g.y]), c = rooms(s, I, R, sp, taken).find((o) => !inView(s, o.x, o.y, 8));
     if (!c) continue;
     const g = settle(s, sp, c, FAUNA[sp].cause === 'herd' ? 2 : 1, 0, true); if (g) k += g.ids.length; // une harde revient par couple

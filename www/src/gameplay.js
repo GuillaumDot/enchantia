@@ -1,8 +1,8 @@
 // www/src/gameplay.js — Boucle d'exploration : détection furtive (posture, nuit, course), embuscades, action contextuelle (Parler/Attaquer/Dépecer/Fouiller).
 // Inspirations : furtivité accroupie et œil de détection (Gothic), pause tactique à l'embuscade (Baldur's Gate), fatigue de course (Kenshi).
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc, hash2D } from './state.js';
-import { zoneAt } from './biome.js';
+import { getNpc, hash2D } from './state.js';
+import { zoneGraph } from './zone_graph.js';
 import { getCell } from './grid.js';
 import { enterCombat, previewAction, execAction, butcherCarcass } from './combat.js';
 import { getHeraldRumors } from './life.js';
@@ -37,8 +37,7 @@ export function detectionRadius(s, posture = 0, sprint = false) { return thRadiu
 // Jauge d'alerte 0..1 (œil). Délègue à threat.js : la menace s'annonce (« ? », « ! », cri), approche, puis engage au contact.
 // Retourne { alert, combat, by, ev } ; combat = true quand l'ennemi annoncé vient d'engager.
 export function stepAwareness(s, st, dt, sprint = false) {
-  const pz = getNpc(s, s.playerIdx, P); // région Z1-Z5 = position (anneaux de biome.js, Z5 = Frontière Maudite) ; s.pvp : île du Pont, zone figée
-  if (s.grid && !s.pvp) { const z = zoneAt(s.grid.seed, pz.gridX, pz.gridY, pz.zone); if (z !== pz.zone) setNpc(s, s.playerIdx, { zone: z }); }
+  if (s.grid && s.playerIdx >= 0) zoneGraph.stamp(s, s.playerIdx); // zone, sous-zone et île (s.pvp : celle d'au-delà du Grand Pont) = position du héros, rien d'autre : ni ticket, ni drapeau posé ailleurs
   return stepThreats(s, st, dt, sprint);
 }
 

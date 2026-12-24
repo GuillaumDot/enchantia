@@ -12,6 +12,7 @@ import { coinText } from './money.js';
 import { passTime } from './rest.js';
 import { ghostsOf, liveGhosts, ruinGhostOf, appease, lootRuin, cacheTaken, seedOf, moodOfRec, G, ST, BIT } from './ghosts.js';
 import { MOOD, moodWord, faithGain } from './ghost_mind.js';
+import { placeOf } from './causes.js';
 import { ruinAt, pastTale, GHOST_KIND as K, NEED, GHOST_FR } from './ruin_past.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
@@ -28,7 +29,7 @@ function who(s, rec) { // « Berthe, paysan de Gué-du-Moulin » / « Raoul, cap
   const nm = ghostName(s, rec);
   if (rec[G.SRC] < 0) { const r = ruinGhostOf(s, rec); return r ? `${nm}, ${r.spec.role} de ${r.past.name}` : nm; }
   const e = s.ext[rec[G.SRC]] || {}, t = e.town !== undefined ? town(e.town) : null, job = JOB_FR[e.job] || JOB_FR[npcRole(getNpc(s, rec[G.SRC], N), e)] || 'voyageur';
-  return t ? `${nm}, ${job} de ${t.name}` : `${nm}, ${job}`;
+  return t ? `${nm}, ${job} ${placeOf(t.name)}` : `${nm}, ${job}`;
 }
 export const bloodPrice = (s, rec) => Math.min(400, 40 + 15 * (rec[G.SRC] >= 0 ? getNpc(s, rec[G.SRC], N).level : 1));
 

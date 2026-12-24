@@ -6,7 +6,7 @@
 //        "eval": "app.ctx.zoom = 3", "win": "map", "shot": "a.png" }, …] (les étapes s'enchaînent dans la même partie)
 // Options : --root <arbre> (worktree de main pour un avant/après), --seed 7, --wait s après téléport (défaut 18 : le monde se
 // recharge), --eval "js" (app, s, ctx connus), --zoom n (molette, + = dézoom), --night (minuit tenu). Erreurs de la page affichées.
-// Lieux graine 7 : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; pont 99,48 ; colline -52,14. Les bourgs changent
+// Lieux graine 7 : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; ponts du Fleuve commun 95,-30 et -67,-32 ; colline -52,14. Les bourgs changent
 // avec la graine : node tools/map.mjs find --seed N.
 import fs from 'fs';
 import { openGame, tp, hour, run, shot, sleep, openEyes } from './lib.mjs';

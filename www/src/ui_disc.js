@@ -40,7 +40,7 @@ export function discGives(d, lvl) {
     if (lvl >= 25) out.push('critique +5 %'); if (lvl >= 50) out.push('pénétration +5 %'); if (lvl >= 75) out.push('coup −1 PA'); if (lvl >= 100) out.push('critique +10 %');
     return out.join(' · ') + (d ? ' avec arcs, arbalètes et frondes.' : ' avec toute arme de contact.');
   }
-  if (d === 2) { const n = [...PROFILES.blade, ...GUARDS.blade, ...COATS].filter((p) => p.lvl <= lvl).length; return `Qualité de forge +${lvl >> 1} · ${n} pièces sur 14 à ta portée (profils, gardes, enduits).`; }
+  if (d === 2) { const n = [...PROFILES.blade, ...GUARDS.blade, ...COATS].filter((p) => p.lvl <= lvl).length; return `Qualité de forge +${lvl >> 1} · ${n} pièces sur ${PROFILES.blade.length + GUARDS.blade.length + COATS.length} à ta portée (profils, gardes, enduits).`; }
   if (d === 3) return `Préparations : puissance +${lvl >> 1} %, ${Math.min(95, 55 + lvl)} % de réussite.`;
   if (d === 4) return lvl >= 50 ? 'Bois et cueillette +2 par geste.' : lvl >= 25 ? 'Bois et cueillette +1 par geste.' : 'Au niveau 25 : bois et cueillette +1 par geste.';
   if (d === 5) {

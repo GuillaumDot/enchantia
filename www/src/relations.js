@@ -14,7 +14,7 @@ import { opener } from './initiative.js'; import { roomAt } from './interiors.js
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, O = {}, E0 = Object.freeze({});
 export const SIDE = Object.freeze({ PARTY: 0, TOWN: 1, OUTLAW: 2, WILD: 3 });
-export const REL = Object.freeze({ see: 8, feudDays: 1, bounty: 10, quit: 0.3, hurt: 0.35, provT: 600, routT: 1500 });
+export const REL = Object.freeze({ see: 8, wake: 6, feudDays: 1, bounty: 10, quit: 0.3, hurt: 0.35, provT: 600, routT: 1500 });
 const ARMED = [1, 1, 0, 0, 0, 0, 1, 0]; // classes qui se battent : garde, éclaireur, chasseur (comme npc_react.isFighter)
 const armed = (n, e) => (n.ageLife & 7) >= 3 && !!ARMED[((e && e.cls) ?? n.primaryDisc) & 7];
 
@@ -35,10 +35,11 @@ export function sideOf(s, i, n) {
 // a et b sont-ils ennemis ? Hors-la-loi et bêtes sauvages contre tous les autres camps ; bourg contre héros seulement s'il y a rancune.
 export function foes(s, a, b) {
   const sa = sideOf(s, a), sb = sideOf(s, b);
-  if (sa === sb) return false;
+  if (sa === sb) return sa === SIDE.WILD && !!foes.wild && foes.wild(s, a, b); // sur l'île PvP, les camps se battent entre eux (pvp_near.js)
   if (sa <= 1 && sb <= 1) return isFeud(s, sa === 1 ? a : b);
   return true;
 }
+foes.wild = null;
 
 // i prend-il part à un combat qui éclate près de lui ? 0 = non, 1 = oui, 2 = garde : seulement s'il a un ennemi à combattre.
 export function joins(s, i) {
@@ -56,20 +57,23 @@ export function joins(s, i) {
   if (joins.raid && joins.raid(s, i)) return f & FL.ASLEEP ? 0 : 2; // en expédition : il se bat, armé ou non (expedition.inRaid)
   return armed(n, e) && !(f & FL.ASLEEP) && n.hp > n.maxHp * REL.quit ? 2 : 0;
 }
+const packOf = (s, i, n) => { const e = s.ext[i] || E0; return e.grp === undefined || tameKind(e) || (n.beastVar & 3) === 3 || n.bitFlags & FL.FLEE || e.calm > s.tick || e.ko > s.tick ? -1 : e.grp; }; // la meute d'une bête endormie, si elle peut se lever
 joins.raid = null; joins.hook = null; // f(s, i, n, e) -> 0 ou 2 pour trancher, -1 sans avis (fealty_tick l'installe)
 
 // Qui entre dans la bulle de combat centrée sur (cx, cy), rayon R, cap places : { inn: combattants (ordre d'index), flee: civils qui fuient }.
 export function muster(s, cx, cy, R, cap) {
   let inn = [], foe = 0;
-  const flee = [], guards = [];
+  const flee = [], guards = [], abed = [];
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, B), f = n.bitFlags;
     if (!(f & FL.ALIVE) || Math.abs(n.gridX - cx) > R || Math.abs(n.gridY - cy) > R || roomAt.apart(n.gridX, n.gridY, cx, cy)) continue;
     const j = joins(s, i);
     if (j === 1) { inn.push(i); if (sideOf(s, i, n) >= 2) foe++; }
+    else if (f & FL.BEAST && f & FL.ASLEEP && Math.max(Math.abs(n.gridX - cx), Math.abs(n.gridY - cy)) <= REL.wake && packOf(s, i, n) >= 0) abed.push(i);
     else if (j === 2) guards.push(i);
     else if (!(f & FL.BEAST) && (n.ageLife & 7) >= 2 && (n.faction === 1 || f & FL.CIVIL)) flee.push(i);
   }
+  if (foe && abed.length) { const G = new Set(inn.map((i) => (s.ext[i] || E0).grp)); inn = inn.concat(abed.filter((i) => G.has(s.ext[i].grp))); } // on se bat contre l'un des leurs : le bruit lève la meute (surprise : combat.preCombat)
   if (foe) inn = inn.concat(guards); // la garde ne tire l'épée que s'il y a un brigand ou une bête à repousser
   if (inn.length > cap) { // trop de monde : le héros, puis les siens (en laissant jusqu'à 4 places aux autres), puis les plus proches du centre
     const d = (i) => Math.max(Math.abs(getNpc(s, i, B).gridX - cx), Math.abs(getNpc(s, i, B).gridY - cy));

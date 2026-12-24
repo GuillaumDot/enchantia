@@ -12,7 +12,7 @@ import { dropAt } from './ground.js';
 import { lightTorch } from './light.js'; import { coatWith } from './afflict.js';
 import { armOf, HELMS as HM } from './arms.js';
 import { kindle, makeTorch } from './deadwood.js';
-import { survInfo, isSkin, skinsIn, sipFrom, skinKey, SKIN } from './surv_items.js'; import { clothInfo, isCloth, wearItem, wearing } from './textile.js'; import { lgdInfo } from './lgd_data.js';
+import { survInfo, isSkin, skinsIn, sipFrom, skinKey, SKIN } from './surv_items.js'; import { clothInfo, isCloth, wearItem, wearing } from './textile.js'; import { lgdInfo } from './lgd_data.js'; import { goodInfo } from './zone_goods.js';
 const BUILD_FR = { wall_wood: 'Mur en bois', wall_stone: 'Mur en pierre', castle_wall: 'Mur du château', castle_gate: 'Portail du château', well: 'Puits', wood_pile: 'Réserve de bois', signpost: 'Panneau', road: 'Route pavée', door: 'Porte', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras',
   chair: 'Chaise', bookshelf: 'Bibliothèque', cupboard: 'Armoire', rug: 'Tapis', candelabra: 'Candélabre', alchemy_table: 'Table d\'alchimie' };
 
@@ -36,7 +36,7 @@ const cap = (k) => k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ');
 export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats }
   if (itemInfo.wr && (key.startsWith('wr_') || key === 'paper')) return itemInfo.wr(key); // écrits et papier : wr_store.js
   if (itemInfo.key && key.startsWith('key_')) return itemInfo.key(key); // clés de maison et de poterne : homes.js
-  const sv = survInfo(key) || clothInfo(key) || lgdInfo(key); if (sv) return sv; // gourde en peau, fil, tendons, aiguille, corde (surv_items.js)
+  const sv = survInfo(key) || clothInfo(key) || lgdInfo(key) || goodInfo(key); if (sv) return sv; // gourde en peau, fil, tendons, aiguille, corde (surv_items.js)
   const w = WEAPON_MATRIX[key], a = ARMOR_MATRIX[key];
   if (w) return { key, kind: 'weapon', slot: 'weapon', two: TWO_HANDS.test(w.base), label: key === 'fists' ? 'Poings' : armOf.label(key), icon: w.base, mat: w.mat, grams: w.grams,
     stats: { Dégâts: w.dmg, Précision: w.acc, Pénétration: Math.round(w.pen * 100) + ' %', Portée: w.range, PA: w.ap } };
@@ -136,8 +136,8 @@ export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   if (c) Object.assign(patch, { hunger: n.hunger - (c.hunger | 0) * 2, thirst: n.thirst - (c.thirst | 0) * 2, intox: n.intox + (c.intox | 0) });
   const raw = !c && RAW_FOOD[key];
   if (raw) { Object.assign(patch, { hunger: n.hunger - raw[0] * 2, thirst: n.thirst - raw[1] * 2 }); if (raw[2] && (hash2D(idx + s.tick, s.day, s.seed ^ 0xea7) >>> 0) % raw[2] === 0) catchIll(s, idx, 2, key === 'rot' ? 2 : 1); } // cru ou gâté : le ventre peut le payer
-  if (key === 'herb' || fx === 'antiseptic' || fx === 'warm') cureIll(s, idx, key === 'herb' ? 1 : 3);
-  if (key === 'bandage' || fx === 'antiseptic') Object.assign(patch, { hp: Math.min(n.maxHp, n.hp + 12), injuryFlags: n.injuryFlags & ~32 });
+  if (key === 'herb' || key === 'sulfur_balm' || fx === 'antiseptic' || fx === 'warm') cureIll(s, idx, key === 'herb' ? 1 : key === 'sulfur_balm' ? 2 : 3);
+  if (key === 'bandage' || key === 'sulfur_balm' || fx === 'antiseptic') Object.assign(patch, { hp: Math.min(n.maxHp, n.hp + 12), injuryFlags: n.injuryFlags & ~32 });
   if (key === 'tourniquet' || fx === 'clot') patch.injuryFlags = n.injuryFlags & ~32;
   if (fx === 'sleep') patch.fatigue = n.fatigue - 60;
   if (fx === 'warm') patch.cold = n.cold - 60;

@@ -28,7 +28,7 @@ await serve(g.page, BASE, (p) => (p === '/__beings.html' ? { body: `<!doctype ht
 await g.page.goto('http://g/__beings.html');
 const r = await g.page.evaluate(async ([keys, COLS, cw, ch, TOP, GAIT, T, BG, LGD]) => {
   const THREE = await import('./vendor/three.module.min.js'), AM = await import('./src/asset_manifest.js');
-  const BQ = await import('./src/beast_quad.js').catch(() => null), BC = await import('./src/body_col.js').catch(() => null), BD = await import('./src/body_data.js').catch(() => null);
+  const GK = await import('./src/gfx_kind.js').catch(() => null), BQ = await import('./src/beast_quad.js').catch(() => null), BC = await import('./src/body_col.js').catch(() => null), BD = await import('./src/body_data.js').catch(() => null);
   const rows = Math.ceil(keys.length / COLS), W = COLS * cw, H = rows * ch, cv = document.getElementById('c');
   const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); rd.setSize(W, H); rd.setPixelRatio(window.devicePixelRatio); rd.setClearColor(parseInt(BG, 16)); rd.setScissorTest(true);
   rd.outputColorSpace = THREE.SRGBColorSpace; (await import('/src/gfx_grade.js')).installGrade(rd); rd.toneMappingExposure = 0.9; // étalonnage du jeu
@@ -43,7 +43,7 @@ const r = await g.page.evaluate(async ([keys, COLS, cw, ch, TOP, GAIT, T, BG, LG
     const key = keys[i], kind = key.replace(/^(beast|ambient)_/, ''), a = /^sign_/.test(key) ? new THREE.Group().add(new THREE.Mesh(GL.shapeOf(kind.slice(5)), new THREE.MeshLambertMaterial({ vertexColors: true }))) : await AM.loadAsset(key).catch(() => null);
     if (!a || a.userData.procedural) { errs.push('pas de modèle : ' + key); continue; }
     let root = a, tris = 0, drv = null;
-    if (BQ && /^beast_/.test(key) && !/^(chicken|wyrm|eel)$/.test(kind)) { const q = BQ.rigBeastGlb(a, kind); if (q) { root = q.group; drv = q.driver; } else errs.push('non riggé : ' + key); }
+    if (BQ && /^beast_/.test(key) && !/^(chicken|wyrm|eel)$/.test(kind)) { const q = BQ.rigBeastGlb(a, kind); if (q) { root = q.group; drv = q.driver; if (GK) GK.dressKind(root, kind); } else errs.push('non riggé : ' + key); }
     if (drv && GAIT) { const fake = new THREE.Group(), SPD = { idle: 0, walk: 1.1, trot: 3, gallop: 6.5 }; fake.userData = { spd: SPD[GAIT] || 0, kind, entityId: 7 }; // allure (vitesse) ou geste (graze, drink, sit, sleep, die, howl…)
       try { if (SPD[GAIT] === undefined) drv.play(fake, GAIT); for (let n = 0; n < 90; n++) drv.update((1.5 + T) / 90, fake); } catch (e) { errs.push(key + ' allure : ' + e.message); } }
     const holder = new THREE.Group(); holder.add(root); scene.add(holder); holder.updateMatrixWorld(true);

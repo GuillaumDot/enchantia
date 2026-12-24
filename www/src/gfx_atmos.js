@@ -1,19 +1,10 @@
-// www/src/gfx_atmos.js — Atmosphère par zone : poussière/feuilles/flocons + lucioles/braises/spores (GPU, 0 calcul CPU par particule),
+// www/src/gfx_atmos.js — Atmosphère de chaque pays (zone_air.js) : poussière/feuilles/flocons + lucioles/braises/spores (GPU, 0 calcul CPU par particule),
 // nappes de brume au sol, puits de lumière (Tier 2). 4 draw calls max, aucune allocation par frame.
 import * as THREE from '../vendor/three.module.min.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
+import { airOf } from './zone_air.js';
 
 const COUNT = [110, 180, 260], MIST = 18, RAYS = 6, R = 22, H = 11;
-// Par zone : [poussière couleur, taille, chute m/s, tourbillon, densité, forme 0 rond / 1 feuille] [lueur couleur, taille, montée, densité jour, densité nuit] brume, rayons
-export const ATMOS_PROFILES = Object.freeze([
-  null,
-  { d: [0xd8cdb4, 0.13, 0.12, 0.6, 0.55, 0], g: [0xffd27a, 0.42, 0.12, 0.0, 0.55], mist: 0.35, rays: 0.8 }, // Z1 village : pollen doré, lucioles
-  { d: [0xb07a3a, 0.55, 0.55, 1.4, 0.5, 1], g: [0xffc070, 0.36, 0.1, 0.0, 0.3], mist: 0.45, rays: 0.7 }, // Z2 marches : feuilles mortes, poussière ocre
-  { d: [0xa8b89a, 0.12, -0.05, 0.4, 0.6, 0], g: [0x9ef07a, 0.4, 0.06, 0.35, 0.8], mist: 1.0, rays: 0.4 }, // Z3 marais : spores, feux follets
-  { d: [0x6a6460, 0.14, 0.25, 0.8, 0.6, 0], g: [0xff7a2a, 0.4, 0.9, 0.35, 0.6], mist: 0.5, rays: 0.6 }, // Z4 ruines : cendres, braises
-  { d: [0xc8d4e6, 0.11, 0.6, 2.2, 0.65, 0], g: [0xbcd8ff, 0.26, 0.05, 0.0, 0.15], mist: 0.7, rays: 0.5 } // Z5 cimes : cristaux de givre au vent
-]);
-
 const PVS = `#include <fog_pars_vertex>
 attribute vec4 aSeed; uniform float uH, uScale, uTime, uSize, uFall, uSwirl, uDens, uGlow, uLeaf; uniform vec3 uFocus, uFires[4]; uniform vec2 uWind;
 varying float vA, vRot, vSd; varying vec3 vWP;
@@ -111,7 +102,7 @@ export function createAtmos(ctx) {
 
 const _c = new THREE.Color(), _sz = new THREE.Vector2();
 export function stepAtmos(ctx, s, zone, dt) { // appelé par updateLighting (0 allocation)
-  const first = !ctx.atmos, A = ctx.atmos || createAtmos(ctx), U = GLOBAL_UNIFORMS, L = ctx.lighting, zp = ATMOS_PROFILES[Math.max(1, Math.min(5, zone | 0))];
+  const first = !ctx.atmos, A = ctx.atmos || createAtmos(ctx), U = GLOBAL_UNIFORMS, L = ctx.lighting, zp = (L && L.air) || airOf(s.seed, zone, s.pvp);
   const night = U.uNightFactor.value, winter = U.uWinterFactor.value, tier = ctx.tier | 0, k = first ? 1 : Math.min(1, dt * 0.5), w = s.weather | 0;
   const hour = s.minute / 60, dawn = Math.max(0, 1 - Math.abs(hour - 6.5) / 2), wet = w === 2 || w === 3, indoor = ctx.indoor ? 0 : 1;
   const du = A.dust.material.uniforms, gu = A.glow.material.uniforms, cnt = COUNT[tier] || COUNT[1];
@@ -132,7 +123,7 @@ export function stepAtmos(ctx, s, zone, dt) { // appelé par updateLighting (0 a
   A.cg.lerp(_c.setHex(G[0]), k); gu.uCol.value.copy(A.cg); gu.uSize.value = G[1]; gu.uFall.value = -G[2]; gu.uH.value = G[2] > 0.5 ? 8 : 3.5; gu.uSwirl.value = 0.8; // lucioles basses, braises hautes
   for (let i = 0; i < 4; i++) { const p = L && L.points[i + 1]; if (p && p.intensity > 0 && p.visible) A.fires[i].set(p.position.x, p.position.y - 1, p.position.z); else A.fires[i].set(0, -99, 0); }
   // brume au sol : marais, aube, nuit, pluie
-  A.k.mist += ((zp.mist * (0.55 + dawn * 0.8 + night * 0.4) + (wet ? 0.35 : 0)) * indoor - A.k.mist) * k;
+  A.k.mist += ((zp.mist * (0.55 + dawn * 0.8 + night * 0.4) + (wet ? 0.35 : 0)) * indoor + ((L && L.mist) || 0) * 1.4 - A.k.mist) * k;
   const mu = A.mist.material.uniforms; mu.uMist.value = A.k.mist; mu.uCol.value.copy(ctx.scene.fog.color).multiplyScalar(1.3).lerp(_c.setRGB(0.55, 0.6, 0.66), 0.2 + 0.2 * night); // brume éclairée (lune la nuit)
   A.mist.visible = A.k.mist > 0.02;
   // puits de lumière (Tier 2) : soleil bas, temps clair

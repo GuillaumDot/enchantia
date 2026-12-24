@@ -7,6 +7,7 @@ import { MATH_CAPS } from './data_world.js';
 import { dispatchIntent, getNpc, setNpc } from './state.js';
 import { checkClearance, getCell } from './grid.js';
 import { townNear, TOWNS } from './habitat.js';
+import { zoneGraph } from './zone_graph.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M + 8, GONE = FL.ALIVE | FL.DEAD | FL.CARCASS | FL.PLAYER;
 const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, -2], [2, -2], [-2, 2], [3, 0], [0, 3], [-3, 0], [0, -3]];
@@ -70,7 +71,7 @@ export function bring(s, x, y, npc, extra = {}) {
     for (const e of s.ext) if (e && e.lead === i) e.lead = -1;
     s.events.push({ t: 'spawn', idx: i, again: 1, tick: s.tick });
   } else i = dispatchIntent(s, { type: 'spawn', npc: { zone: 1, ...npc, gridX: at[0], gridY: at[1] } });
-  if (i >= 0) s.ext[i] = Object.assign(blank(), extra);
+  if (i >= 0) { s.ext[i] = Object.assign(blank(), extra); zoneGraph.stamp(s, i); } // sa zone, dès qu'il est posé
   return i;
 }
 bring.free = freeCell;
@@ -82,7 +83,7 @@ export function relocate(s, ids, x, y, camp = false) {
   ids.forEach((i, m) => {
     const n = getNpc(s, i, N), e = s.ext[i]; if (!e || !(n.bitFlags & FL.ALIVE) || inView(s, n.gridX, n.gridY)) return;
     const a = (m / Math.max(1, ids.length)) * Math.PI * 2, r = camp ? 2 : m ? 1 : 0, at = freeCell(s, Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r)); if (!at) return;
-    setNpc(s, i, { gridX: at[0], gridY: at[1], bitFlags: n.bitFlags & ~(FL.FLEE | FL.COMBAT) }); forget(s, i);
+    setNpc(s, i, { gridX: at[0], gridY: at[1], bitFlags: n.bitFlags & ~(FL.FLEE | FL.COMBAT) }); forget(s, i); zoneGraph.stamp(s, i);
     e.den = [x, y]; e.home = at; if (camp) e.hearth = [x, y]; k++;
   });
   return k;

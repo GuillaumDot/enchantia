@@ -49,7 +49,7 @@ export function feedWardFx(app, ev) {
         if (!heroNear(s, e.x, e.y, HEAR)) break;
         const m = meshOf(app, s, e.idx), x = m ? m.position.x : e.x * CELL, z = m ? m.position.z : e.y * CELL;
         if (!camp) playAt(e.horn ? 'syn_horn' : 'syn_toll', x, 4, z, 1);
-        if (!camp) toast(app, `${e.what === 'hero' ? '⚠ Le guet t\'a repéré' : '⚠ Alerte'} à ${placeName(e.p)} : ${WHAT[e.what] || 'une menace'} !`);
+        if (!camp) toast(app, `${e.what === 'hero' ? '⚠ Le guet t\'a repéré' : '⚠ Alerte'} ${placeName.at(e.p)} : ${WHAT[e.what] || 'une menace'} !`);
         else if (e.tg === s.playerIdx) toast(app, '⚠ La sentinelle donne l\'alarme : toute la bande se lève !');
         break;
       }

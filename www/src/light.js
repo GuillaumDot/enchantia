@@ -12,6 +12,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { OUTER } from './settle_strait.js';
 import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, B = 8;
@@ -46,7 +47,7 @@ let FIX = null; const FID = new Map(); // FID : id d'objet déplaçable (movable
 function fixed() {
   if (FIX) return FIX;
   FIX = new Map();
-  for (const t of [...SETTLEMENTS, ...SITES]) (t.props || []).forEach((p, i) => {
+  for (const t of [...SETTLEMENTS, ...SITES, ...OUTER.places]) (t.props || []).forEach((p, i) => {
     const L = STATIC[p.k]; if (!L) return;
     const k = (Math.floor(p.x / B) + 512) * 4096 + Math.floor(p.y / B) + 512, id = t.id * 1024 + i;
     (FIX.get(k) || FIX.set(k, []).get(k)).push([p.x, p.y, L[0], L[1], id]); FID.set(id, L);
@@ -95,7 +96,7 @@ export function lightAt(s, x, y) {
 // À quel point l'être i se voit (0..1) : la lumière où il se tient, toute s'il porte une torche allumée.
 export function visOf(s, i) {
   if (litOf(s, i)) return 1;
-  const n = getNpc(s, i, N); return lightAt(s, n.gridX, n.gridY);
+  const n = getNpc(s, i, N); return lightAt(s, n.gridX, n.gridY) * (visOf.veil ? visOf.veil(s, n.gridX, n.gridY) : 1); // la fumée cache (air_lanes.js)
 }
 // Portée de vue utile (cases) d'un œil qui voit à R en plein jour, sur une cible éclairée à vis.
 export function seeRange(R, vis) { return Math.max(1, Math.round(R * (LIGHT.see + (1 - LIGHT.see) * vis))); }

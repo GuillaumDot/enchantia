@@ -69,7 +69,7 @@ function sync(ctx, s) { // deux fois par seconde : ce qui est hors place l'est a
   }
 }
 
-const H = { handle, place, spot, st }; // aides prêtées à gfx_tote.js (porter à bras) et gfx_use.js (assis : stepHeftGfx.H)
+const H = { handle, place, spot, st, hide }; // aides prêtées à gfx_tote.js (porter à bras) et gfx_use.js (assis : stepHeftGfx.H)
 
 // Par image (render3d.renderFrame.world). p : le héros.
 export function stepHeftGfx(ctx, s, p, dt) {

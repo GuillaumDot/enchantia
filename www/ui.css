@@ -192,7 +192,7 @@ select, input[type=range] { font: inherit; color: var(--enc-text); background: #
 .map-tools button { width: 46px; height: 46px; min-height: 0; padding: 0; font-size: 22px; border-radius: 50%; background: rgba(20,14,9,.85); border: 2px solid var(--gold); color: var(--gold-hi); }
 .map-north { position: absolute; left: 10px; top: 8px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(20,14,9,.8); color: #e2473a; font: bold 16px Georgia, serif; border: 1px solid var(--gold); pointer-events: none; }
 .map-north::before { content: '▲'; position: absolute; top: -9px; font-size: 9px; color: #e2473a; }
-.map-pct { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 10px; background: rgba(20,14,9,.7); color: #e8dcc0; font-size: 11px; pointer-events: none; }
+.map-pct { position: absolute; left: 50px; top: 14px; padding: 2px 8px; border-radius: 10px; background: rgba(20,14,9,.7); color: #e8dcc0; font-size: 11px; pointer-events: none; }
 .map-info { min-height: 56px; padding: 6px 10px; border: 1px solid rgba(201,164,92,.35); border-radius: 6px; background: rgba(20,14,9,.6); }
 .map-info b { color: var(--gold-hi); font-size: 15px; } .map-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .map-acts button { min-height: 40px; padding: 0 14px; font-size: 13px; } .map-acts button.on { border-color: var(--blood-hi); color: #ffd0c0; }

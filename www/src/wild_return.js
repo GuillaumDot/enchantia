@@ -9,6 +9,7 @@ import { hash2D } from './state.js';
 import { registry, note } from './causes.js';
 import { openDens, bestRange, grass, densOf, HABITAT } from './habitat.js';
 import { bring, inView } from './cause_acts.js';
+import { wildOk } from './zone_lairs.js';
 
 const FL = MATH_CAPS.FLAGS;
 export const RETURN = Object.freeze({ every: 3, floor: Object.freeze({ stag: 8, boar: 3, wolf: 3, bear: 2 }), pair: Object.freeze({ stag: 4, boar: 3, wolf: 3, bear: 1 }),
@@ -20,9 +21,9 @@ const groupsOfSp = (I, R, sp) => [...I.G.values()].filter((g) => g.n > 0 && g.sp
 // Un territoire libre pour l'espèce : loin du héros, du bon herbage pour le gibier, du gibier à portée pour un prédateur.
 function spotFor(s, I, R, sp) {
   const all = [...I.G.values()].map((g) => [g.x, g.y]), h = hash2D(sp.length, s.day, s.seed ^ 0x2e7a) >>> 0, cx = -40 + (h % 200), cy = -40 + ((h >>> 8) % 180);
-  if (sp === 'wolf' || sp === 'bear') { const c = bestRange(s, I, R, sp, cx, cy, 60, sp === 'bear' ? 0 : 2); if (c && !inView(s, c.x, c.y, 8)) return c; }
+  if (sp === 'wolf' || sp === 'bear') { const c = bestRange(s, I, R, sp, cx, cy, 60, sp === 'bear' ? 0 : 2); if (c && !inView(s, c.x, c.y, 8) && wildOk(s.seed, sp, c.x, c.y)) return c; }
   const packs = densOf(I, R, ['pack', 'apex']);
-  return openDens(s, sp, cx, cy, HABITAT.span, all).find((c) => !inView(s, c.x, c.y, 8) && (sp === 'wolf' || sp === 'bear' || grass(s.seed, c.x, c.y) >= 0.4)
+  return openDens(s, sp, cx, cy, HABITAT.span, all).find((c) => !inView(s, c.x, c.y, 8) && wildOk(s.seed, sp, c.x, c.y) && (sp === 'wolf' || sp === 'bear' || grass(s.seed, c.x, c.y) >= 0.4)
     && !packs.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < HABITAT.pack * 0.6)) || null;
 }
 

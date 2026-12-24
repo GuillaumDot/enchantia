@@ -10,14 +10,15 @@
 import { MATH_CAPS } from './data_world.js';
 import { createPrng } from './state.js';
 import { getCell, checkClearance } from './grid.js';
-import { zoneAt, sampleBiome, BIOME } from './biome.js';
+import { sampleBiome, BIOME } from './biome.js';
 import { SETTLEMENTS, ROADS, townCell, TC } from './settlement.js';
 import { ROAD_MARKS } from './road_marks.js';
 import { landmark, startKind } from './hero_start.js';
 
 export const START_KINDS = Object.freeze(['slum', 'comer', 'wolf', 'hermit', 'convoy']);
 export const ENTRY = Object.freeze({ far: 7, min: 5, turns: 16 }); // cases entre le bord bas de l'image et l'arrivée ; caps essayés
-const Z1 = SETTLEMENTS.filter((t) => t.zone === 1), WOOD = new Set([BIOME.PINEWOOD, BIOME.DEEPWOOD, BIOME.BIRCH]);
+const HOME = SETTLEMENTS.filter((t) => t.locs.length || t.zone === 1), WOOD = new Set([BIOME.PINEWOOD, BIOME.DEEPWOOD, BIOME.BIRCH]);
+const landZ = (s, x, y) => startKind.zone(s, x, y); // zone du pays sous les pieds (hero_start.js : 9 sur l'île PvP) ; HOME : le pays de départ, la capitale et ses trois bourgs, dont la zone suit le terrain
 const free = (s, x, y) => !(s.blocked && s.blocked(x, y)) && (getCell(s.grid, x, y) & 15) !== 4;
 const indoors = (s, x, y) => (getCell(s.grid, x, y) >>> 23) & 1;
 const street = (x, y) => { const c = townCell(x, y); return c === TC.STREET || c === TC.PLAZA; };
@@ -37,7 +38,7 @@ const seen = (T, x, y, r) => { const E = eyes(T), n = (L) => (L.some((q) => Math
 // Repères de l'intérieur et des portes des bourgs, que landmark() (jalons des routes, murs vus du dehors) ne connaît pas.
 const FIX_FR = { prop_well: 'd\'un puits', prop_cart: 'd\'une charrette', prop_cart_02: 'd\'une charrette', prop_lantern: 'd\'une lanterne', signpost: 'd\'une borne', tavern: 'd\'une taverne' };
 let FIX = null; const ZERO = () => 0;
-function fixtures() { if (FIX) return FIX; FIX = []; for (const T of Z1) { for (const p of T.props) if (FIX_FR[p.k]) FIX.push([p.k, p.x, p.y]); for (const l of T.lots) if (l.loc === 'tavern') FIX.push(['tavern', l.door[0], l.door[1]]); } return FIX; }
+function fixtures() { if (FIX) return FIX; FIX = []; for (const T of HOME) { for (const p of T.props) if (FIX_FR[p.k]) FIX.push([p.k, p.x, p.y]); for (const l of T.lots) if (l.loc === 'tavern') FIX.push(['tavern', l.door[0], l.door[1]]); } return FIX; }
 export function markNear(x, y, r = 12) { // le repère le plus proche à r cases (24 m) : { k, x, y, d, fr } ou null
   let b = landmark(x, y, r); if (b && b.k === 'town' && b.d < 0) b = null; // dans les murs, un mur n'oriente personne
   let bd = b ? b.d : r + 0.01;
@@ -49,7 +50,7 @@ const marks = () => { const L = []; for (const c of ROAD_MARKS) for (const k in 
 // Chaque départ rend ses cases possibles, dans un ordre tiré par la graine : la première qui convient est la bonne.
 const FIND = {
   * slum(s, rng) {
-    for (const T of Z1.filter((t) => t.kind === 'city')) {
+    for (const T of HOME.filter((t) => t.kind === 'city')) {
       const inn = T.lots.filter((l) => l.loc === 'tavern'), low = T.lots.filter((l) => l.q === 'low'), quay = [];
       for (let i = 0; i < 160; i++) { const a = rng() * 6.2832, r = rng() * (T.r + 4), x = Math.round(T.x + Math.cos(a) * r), y = Math.round(T.y + Math.sin(a) * r); if (street(x, y) && [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dy]) => (getCell(s.grid, x + dx, y + dy) & 15) === 4)) quay.push([x, y]); }
       const near = { quay: quay.slice(0, 6), porch: inn.map((l) => l.door), alley: low.map((l) => l.door) }, L = {};
@@ -59,21 +60,21 @@ const FIND = {
     }
   },
   * comer(s, rng) {
-    for (const T of mix(Z1.filter((t) => t.kind !== 'city' && t.gates.length), rng)) for (const z of [1, 2]) for (const g of mix(T.gates, rng)) for (const d of [5, 6, 4, 7]) for (const o of [0, 1, -1, 2, -2]) {
+    const L = mix(HOME.filter((t) => t.kind !== 'city' && t.gates.length), rng); for (const z of [1, 2]) for (const T of L) for (const g of mix(T.gates, rng)) for (const d of [5, 6, 4, 7]) for (const o of [0, 1, -1, 2, -2]) {
       const c = Math.cos(g.a), n = Math.sin(g.a), x = Math.round(g.x + c * d - n * o), y = Math.round(g.y + n * d + c * o);
-      if (zoneAt(s.seed, x, y) === z && free(s, x, y)) yield { x, y, town: T.id, look: [T.x, T.y] }; // un bourg de zone 1, d'abord par une porte qui l'est aussi ; jamais par la zone 3
+      if (landZ(s, x, y) === z && free(s, x, y)) yield { x, y, town: T.id, look: [T.x, T.y] }; // un bourg du pays de départ, d'abord par une porte qui donne sur la zone 1 ; jamais par la zone 3
     }
   },
-  * wolf(s, rng) { const L = mix(marks(), rng), bare = []; for (const min of [3, 1]) for (const [mx, my] of L) for (const [x, y] of ring(mx, my, min > 1 ? [8, 10, 6] : [7, 9, 11], rng)) if (wooded(s, x, y) >= min && wild(s, x, y)) { if (trees(s, x, y) >= 5) yield { x, y }; else bare.push({ x, y }); } yield* bare; }, // une vraie lisière, avec ses arbres ; sinon un bouquet
-  * hermit(s, rng) {
-    const F = []; for (const T of Z1) for (const f of T.farms) F.push([f, T]);
-    const L = mix(F, rng); for (const z of [1, 2]) for (const [f, T] of L) for (const [x, y] of ring(f.x, f.y, [9, 11, 13, 15, 17], rng)) if (wild(s, x, y, z) && (z < 2 || ring(x, y, [4, 8], ZERO).some(([u, v]) => zoneAt(s.seed, u, v) === 1)) && // z 2 : des champs d'un bourg de zone 1 débordent sur la lisière, à 8 cases au plus
-      checkClearance(s.grid, x, y, MATH_CAPS.CLEARANCE)) yield { x, y, town: T.id, farm: [Math.round(f.x), Math.round(f.y)] };
+  * wolf(s, rng) { const L = mix(marks(), rng), bare = []; for (const min of [3, 1, 0]) for (const [mx, my] of L) for (const [x, y] of ring(mx, my, min > 1 ? [8, 10, 6] : [7, 9, 11], rng)) if ((!min || wooded(s, x, y) >= min) && wild(s, x, y)) { if (trees(s, x, y) >= 5) yield { x, y }; else if (min) bare.push({ x, y }); } yield* bare; }, // une vraie lisière, avec ses arbres ; au pays de collines, presque sans bois, de vrais arbres ; sinon un bouquet
+  * hermit(s, rng, lax) {
+    const F = []; for (const T of HOME) for (const f of T.farms) F.push([f, T]);
+    const L = mix(F, rng); for (const z of [1, 2]) for (const [f, T] of L) for (const [x, y] of ring(f.x, f.y, lax ? [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] : [9, 11, 13, 15, 17], rng)) if (wild(s, x, y, z) && (z < 2 || lax || ring(x, y, [4, 8], ZERO).some(([u, v]) => landZ(s, u, v) === 1)) && // z 2 : des champs du pays de départ débordent sur la lisière, à 8 cases au plus
+      checkClearance(s.grid, x, y, MATH_CAPS.CLEARANCE)) yield { x, y, town: T.id, farm: [Math.round(f.x), Math.round(f.y)], barn: f.house ? [f.house.x, f.house.y] : f.hay };
   },
   * convoy(s, rng) {
     for (let t = 0; t < 400; t++) {
       const r = Math.floor(rng() * ROADS.length), c = ROADS[r].cells, n = c.length >> 1, k = Math.floor((0.12 + rng() * 0.76) * n), cx = c[k * 2], cy = c[k * 2 + 1];
-      if (zoneAt(s.seed, cx, cy) !== 1 || SETTLEMENTS.some((q) => q.r > 0 && Math.hypot(q.x - cx, q.y - cy) < q.r + 9)) continue;
+      if (landZ(s, cx, cy) !== 1 || SETTLEMENTS.some((q) => q.r > 0 && Math.hypot(q.x - cx, q.y - cy) < q.r + 9)) continue;
       const a = c[Math.min(n - 1, k + 2) * 2] - c[Math.max(0, k - 2) * 2], b = c[Math.min(n - 1, k + 2) * 2 + 1] - c[Math.max(0, k - 2) * 2 + 1], L = Math.hypot(a, b) || 1, sd = rng() < 0.5 ? 1 : -1;
       const wx = Math.round(cx - b / L * 2 * sd), wy = Math.round(cy + a / L * 2 * sd); // la charrette a versé sur le bas-côté
       if (!free(s, wx, wy) || townCell(wx, wy) >= TC.LOT) continue;
@@ -113,17 +114,18 @@ entryOf.clear = (s, at, from) => {
   return from;
 };
 
+const roof = (c) => { const d = Math.hypot(c.barn[0] - c.x, c.barn[1] - c.y); return d <= 12 ? { k: 'farm', x: c.barn[0], y: c.barn[1], d, fr: 'd\'une ferme' } : null; };
 // Le départ de cette graine (salt : génération). { k, kind, x, y, from, yaw, mark, … } ; un départ introuvable laisse la place au suivant.
 export function pickScene(s, salt = 0, only = -1) {
   const rng = createPrng((s.seed ^ 0x57a27 ^ Math.imul(salt | 0, 0x9e3779b1)) >>> 0), k0 = only >= 0 ? only : Math.floor(rng() * START_KINDS.length);
   for (let j = 0; j < (only >= 0 ? 1 : START_KINDS.length); j++) {
-    const k = (k0 + j) % START_KINDS.length, near = START_KINDS[k] === 'convoy'; let left = 90;
-    for (const c of FIND[START_KINDS[k]](s, rng)) {
+    const k = (k0 + j) % START_KINDS.length, near = START_KINDS[k] === 'convoy';
+    for (const lax of START_KINDS[k] === 'hermit' ? [0, 1] : [0]) { let left = 90; for (const c of FIND[START_KINDS[k]](s, rng, lax)) { // lax : ni borne ni puits près des champs, l'ermite se repère au toit de la ferme
       if (--left < 0) break;
-      const mark = near ? { k: 'prop_cart', x: c.cart[0], y: c.cart[1], d: Math.hypot(c.cart[0] - c.x, c.cart[1] - c.y), fr: 'd\'une charrette' } : markNear(c.x, c.y); if (!mark) continue;
+      const mark = near ? { k: 'prop_cart', x: c.cart[0], y: c.cart[1], d: Math.hypot(c.cart[0] - c.x, c.cart[1] - c.y), fr: 'd\'une charrette' } : markNear(c.x, c.y) || (lax ? roof(c) : null); if (!mark) continue;
       const e = entryOf(s, c.x, c.y, c.look || [mark.x, mark.y]); if (!e || (e.d < ENTRY.far && left > 45)) continue; // d'abord les places où l'on entre vraiment de loin
       return { ...c, k, kind: START_KINDS[k], mark, yaw: e.yaw, from: e.from };
-    }
+    } }
   }
   return null;
 }

@@ -10,7 +10,7 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { worldOf } from './climate.js';
 import { townOf } from './economy.js';
-import { PATHS, NODE, roadLen, roadName, hopToward } from './cart_road.js';
+import { PATHS, NODE, roadLen, roadName, hopToward, roadShut } from './cart_road.js';
 import { lanePath } from './cart_lane.js';
 import { horseFor, buyHorse, spawnHorse } from './cart_make.js';
 import { occupantAt, nudge } from './collide.js';
@@ -58,7 +58,7 @@ export function stepRidersDay(s) {
     }
     const far = STOCK.filter((U) => U !== T && U.key !== T.key).sort((a, b) => Math.hypot(a.x - T.x, a.y - T.y) - Math.hypot(b.x - T.x, b.y - T.y)), m = stepRidersDay.mail ? stepRidersDay.mail(s, e.town) : -1;
     const U = (m >= 0 && far.find((V) => V.id === m)) || far[sc % Math.min(3, far.length)]; // le courrier d'abord, sinon un des trois bourgs les plus proches
-    const hop = U && hopToward(T.key, [U.key]); if (!hop) continue;
+    const hop = U && hopToward(T.key, [U.key], s); if (!hop) continue;
     const [r, d] = hop, k = d > 0 ? 0 : roadLen(r) - 1;
     e.r0 = e.home ? [e.home[0], e.home[1]] : [n.gridX, n.gridY]; e.cart = 0; e.ride = [r, d, k, U.id, 0];
     berth(s, i, e, mountOk(s, i, e)); L.push(i); out++;
@@ -87,6 +87,7 @@ function berth(s, i, e, h) { // au bout de la route, il attend à côté de la b
 function step(s, i, e, h) { // une case ; true s'il est arrivé (au bourg visé, ou rentré) ; null : barré, il retient sa bête
   const R = e.ride; let [r, d, k] = R;
   if (k !== (d > 0 ? roadLen(r) - 1 : 0)) { // un attelage, un passant devant : il double par le bas-côté, jamais à travers
+    if (roadShut.gap(s, r, k + d, 1)) { R[1] = -d; R.length = 5; delete e.rs; return false; } // le pont est rompu : demi-tour, il cherchera un autre chemin
     const P = lanePath(s, r, d), q = (k + d) * 2, tx = P[q], ty = P[q + 1], cx = e.rs ? e.rs[0] : P[k * 2], cy = e.rs ? e.rs[1] : P[k * 2 + 1];
     const go = () => cheb(cx, cy, tx, ty) <= 1 && clear(s, tx, ty, i, h);
     if (go() || (cheb(cx, cy, tx, ty) <= 1 && !(s.wt && s.wt.cartAt && s.wt.cartAt.get(tx * 4096 + ty)) && (place(s, i, e), nudge(s, tx, ty, i)) && go())) { R[2] = k + d; R.length = 5; delete e.rs; return false; } // un passant devant : il se range
@@ -94,13 +95,14 @@ function step(s, i, e, h) { // une case ; true s'il est arrivé (au bourg visé,
     for (const [dx, dy] of SIDE) { const x = tx + dx, y = ty + dy; if (cheb(cx, cy, x, y) <= 1 && (x !== cx || y !== cy) && clear(s, x, y, i, h, 1)) { R[2] = k + d; R.length = 5; e.rs = [x, y]; return false; } }
     if ((R[5] = (R[5] | 0) + 1) <= RIDE.wait) return null;
     const end = d > 0 ? roadLen(r) - 1 : 0; // rien ne s'ouvre : il coupe par le pré et reprend la route plus loin, jamais à travers ; au bout, il met pied à terre où il est
-    for (let j = 2; j <= 4 && (k + j * d - end) * d <= 0; j++) { const q2 = (k + j * d) * 2; if (clear(s, P[q2], P[q2 + 1], i, h)) { R[2] = k + j * d; R.length = 5; delete e.rs; return false; } }
+    for (let j = 2; j <= 4 && (k + j * d - end) * d <= 0 && !roadShut.gap(s, r, k + j * d, 1); j++) { const q2 = (k + j * d) * 2; if (clear(s, P[q2], P[q2 + 1], i, h)) { R[2] = k + j * d; R.length = 5; delete e.rs; return false; } }
     if ((k + 4 * d - end) * d >= 0) { R[2] = end; R.length = 5; e.rs = [cx, cy]; return false; }
     return null;
   }
   const T = T_ID[R[4] ? e.town : R[3]], key = roadName(r)[d > 0 ? 1 : 0];
   if (!T || key === T.key) return true;
-  const hop = hopToward(key, [T.key]); if (!hop) return true; // plus de chemin : il s'arrête là
+  let hop = hopToward(key, [T.key], s); if (!hop && roadShut.any(s)) { const H = T_ID[e.town]; if (R[4] || !H) return null; R[4] = 1; if (H.key === key) return true; hop = hopToward(key, [H.key], s); if (!hop) return null; } // ponts rompus : il rentre chez lui, ou il attend
+  if (!hop) return true; // plus de chemin : il s'arrête là
   delete e.rs; r = hop[0]; d = hop[1]; R[0] = r; R[1] = d; R[2] = d > 0 ? 0 : roadLen(r) - 1; return false;
 }
 

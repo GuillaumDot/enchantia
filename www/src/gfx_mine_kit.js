@@ -8,7 +8,7 @@ import { groundSmooth } from './loco.js';
 import { oreAt, ugOf } from './mine_map.js';
 import { decode } from './mine_props.js';
 import { planCell, planAt } from './mine_plan.js';
-import { depthOf, underX, surfX } from './under.js';
+import { depthOf, underX, surfX } from './under.js'; import { VEIN as LODES } from './zone_goods.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), box = new THREE.BoxGeometry(1, 1, 1), nug = new THREE.DodecahedronGeometry(1, 0), MAT = {};
 // Une pépite dans la paroi : seulement les faces tournées vers la galerie (+z), pour s'effacer avec la paroi vue de dos.
@@ -17,7 +17,7 @@ const std = (k, o) => MAT[k] || (MAT[k] = new THREE.MeshStandardMaterial(o)), rn
 const wood = () => std('wood', { color: 0x4a3420, roughness: 0.95, emissive: 0x1c120a, emissiveIntensity: 0.6 }), iron = () => std('iron', { color: 0x5a5550, roughness: 0.5, metalness: 0.55, emissive: 0x12100e, emissiveIntensity: 0.7 });
 // Matière d'une pépite prise dans la paroi : elle s'efface avec elle, quand la paroi tourne le dos à la caméra.
 const onWall = (k, o) => { if (MAT[k]) return MAT[k]; const m = std(k, o); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmat4 wallM = modelMatrix * instanceMatrix; if (dot((wallM * vec4(0.0, 0.0, 1.0, 0.0)).xyz, cameraPosition - wallM[3].xyz) < 0.0) transformed *= 0.0;'); }; return m; };
-const VEIN = { iron: [0x8a4a2c, 0x2a120a], copper: [0x3f8a6a, 0x0e2a20], coal: [0x121216, 0x050507], silver: [0xc4ccd6, 0x2a2e34], gold: [0xd8a53a, 0x4a3208], starsteel: [0x7fa0ff, 0x24368a] };
+const VEIN = Object.fromEntries(Object.entries(LODES).map(([k, v]) => [k, v.c])); // teintes : zone_goods.js
 const HB = 2.3; // hauteur sous chapeau (m)
 
 function inst(G, geo, mat, L, shadow) { // L : [x, y, z, rx, ry, rz, sx, sy, sz]
@@ -66,7 +66,7 @@ function veins(G, U, k, y, cx, cz) { // le minerai affleure là où une case de 
       for (let i = 0; i < 7; i++) { const u = rnd(ox * 9 + i, oz, 21) * 1.7 - 0.85, v = 0.25 + rnd(ox, oz * 9 + i, 22) * 1.75, r = 0.09 + rnd(ox + i, oz - i, 23) * 0.15; L.push([X - dy * u + dx * v * 0.05 - cx, g + v, Z + dx * u + dy * v * 0.05 - cz, 0, Math.atan2(-dx, -dy), i, r * 1.25, r, r * 0.8]); }
     }
   }
-  for (const [o, L] of by) { const c = VEIN[o] || VEIN.iron; inst(G, bump, onWall('w' + o, { color: c[0], emissive: c[1], emissiveIntensity: 1.1, roughness: o === 'coal' ? 0.35 : 0.42, metalness: /gold|silver|starsteel|copper/.test(o) ? 0.6 : 0.15, flatShading: true }), L); }
+  for (const [o, L] of by) { const c = VEIN[o] || VEIN.iron; inst(G, bump, onWall('w' + o, { color: c[0], emissive: c[1], emissiveIntensity: 1.1, roughness: /^co[ak]/.test(o) ? 0.35 : 0.42, metalness: /gold|silver|starsteel|copper|orichalc/.test(o) ? 0.6 : 0.15, flatShading: true }), L); }
 }
 
 function shaft(G, U, k, y, cx, cz, P, beams) { // la descenderie : en haut un trou cerclé de bois et le bout de l'échelle ; en bas, l'échelle qui monte dans le noir

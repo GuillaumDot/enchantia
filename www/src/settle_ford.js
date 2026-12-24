@@ -3,7 +3,7 @@
 // pont droit au plus étroit du lit, tout près de là (un pont se bâtit où la rivière est la plus mince, d'une berge à l'autre,
 // dans l'axe de la grille de préférence : un tablier droit, pas une chaussée en escalier), avec une rampe d'accès dans son axe.
 // Le coût d'un tracé (fordCost) compte chaque nappe d'eau d'un seul tenant : une rivière coûte peu, un lac beaucoup (on le contourne).
-import { wetAt } from './settle_land.js';
+import { wetAt, bank } from './settle_land.js';
 
 const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]], STEP = 0.5, MAX = 14;
 function dense(pts) { // le tracé échantillonné tous les STEP
@@ -53,6 +53,22 @@ export function fordPts(pts, keep) {
   }
   return S;
 }
+// Le long du Fleuve commun (dernier temps du tracé) : une route ne marche pas dans son lit. Celle qui le rogne et ressort du même côté suit
+// la berge, à deux cases de l'eau ; celle qui le remonte avant de passer le franchit d'un trait, en face, puis suit l'autre berge.
+fordPts.bank = (pts) => {
+  const S = dense(pts), B = S.map((p) => bank(p[0], p[1])), M = 2;
+  for (let i = 0; i < S.length; i++) {
+    if (B[i] >= M) continue; let j = i, bed = 0, lo = M; while (j < S.length && B[j] < M) { if (B[j] < 1) bed++; lo = Math.min(lo, B[j++]); }
+    if (lo < 1.75) { // chaussée large : une case de part et d'autre, et l'arrondi à la case ; une porte au bord de l'eau garde sa place (p, q), la route s'en écarte tout de suite
+      const a = bank.side(S[i][0], S[i][1]), b = bank.side(S[j - 1][0], S[j - 1][1]), m = (i + j) >> 1, p = Math.max(1, i), q = Math.min(S.length - 1, j);
+      if (a === b) for (let k = p; k < q; k++) S[k] = bank.off(S[k][0], S[k][1], a, M);
+      else if (bed * STEP > 3 - 3.2 * lo) for (let k = p; k < q; k++) S[k] = bank.off(S[k][0], S[k][1], k < m ? a : b, M); // plus long que le lit n'est large : un biais
+      else { let c0 = i, c1 = j - 1; while (c0 < j && B[c0] > -1) c0++; while (c1 > i && B[c1] > -1) c1--; for (let k = p; k < q; k++) if (k < c0 - 8 || k > c1 + 8) S[k] = bank.off(S[k][0], S[k][1], k < c0 ? a : b, M); } // elle le passe d'un trait, mais le longeait de trop près avant ou après
+    }
+    i = j;
+  }
+  return dense(S);
+};
 function onDeck(p, A, B) { // p sur le segment A-B (le pont lui-même)
   const vx = B[0] - A[0], vy = B[1] - A[1], l2 = vx * vx + vy * vy || 1, u = ((p[0] - A[0]) * vx + (p[1] - A[1]) * vy) / l2;
   return u >= -0.01 && u <= 1.01 && Math.abs((p[0] - A[0]) * vy - (p[1] - A[1]) * vx) / Math.sqrt(l2) < 0.3;
@@ -60,20 +76,20 @@ function onDeck(p, A, B) { // p sur le segment A-B (le pont lui-même)
 
 // Route qui contourne un lac : plus court chemin (A*) sur une maille de 2 cases, la pente et l'eau comptées (lac presque interdit,
 // rivière franchie en peu de cases), lissé ensuite. Utilisé quand aucun tracé sinueux n'évite une grande eau (fordCost.long).
-export function fordRoute(p0, p1, cost) {
-  const G = 2, x0 = Math.min(p0[0], p1[0]) - 70, y0 = Math.min(p0[1], p1[1]) - 70, W = Math.ceil((Math.abs(p1[0] - p0[0]) + 140) / G) + 1, H = Math.ceil((Math.abs(p1[1] - p0[1]) + 140) / G) + 1;
+export function fordRoute(p0, p1, cost, G = 2) { // G : maille (cases)
+  const x0 = Math.min(p0[0], p1[0]) - 70, y0 = Math.min(p0[1], p1[1]) - 70, W = Math.ceil((Math.abs(p1[0] - p0[0]) + 140) / G) + 1, H = Math.ceil((Math.abs(p1[1] - p0[1]) + 140) / G) + 1;
   const N = W * H, g = new Float64Array(N).fill(1e18), from = new Int32Array(N).fill(-1), done = new Uint8Array(N), node = (p) => Math.round((p[1] - y0) / G) * W + Math.round((p[0] - x0) / G);
-  const cx = (i) => x0 + (i % W) * G, cy = (i) => y0 + ((i / W) | 0) * G, s = node(p0), e = node(p1), heap = [[0, s]]; g[s] = 0;
-  const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k) { const q = (k - 1) >> 1; if (heap[q][0] <= heap[k][0]) break; [heap[q], heap[k]] = [heap[k], heap[q]]; k = q; } };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
-  while (heap.length) {
-    const [, i] = pop(); if (done[i]) continue; done[i] = 1; if (i === e) break;
+  const cx = (i) => x0 + (i % W) * G, cy = (i) => y0 + ((i / W) | 0) * G, s = node(p0), e = node(p1), HF = [0], HI = [s]; g[s] = 0; // tas : priorité et maille, deux tableaux de nombres (une paire allouée par poussée coûtait plus que la recherche)
+  const push = (f, i) => { let k = HF.length; HF.push(f); HI.push(i); while (k) { const q = (k - 1) >> 1; if (HF[q] <= f) break; HF[k] = HF[q]; HI[k] = HI[q]; k = q; } HF[k] = f; HI[k] = i; };
+  const pop = () => { const top = HI[0], f = HF.pop(), i = HI.pop(), n = HF.length; if (n) { let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k, v = f; if (a < n && HF[a] < v) { m = a; v = HF[a]; } if (b < n && HF[b] < v) m = b; if (m === k) break; HF[k] = HF[m]; HI[k] = HI[m]; k = m; } HF[k] = f; HI[k] = i; } return top; };
+  while (HF.length) {
+    const i = pop(); if (done[i]) continue; done[i] = 1; if (i === e) break;
     const x = i % W, y = (i / W) | 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const j = ny * W + nx; if (done[j]) continue;
       const c = cost(cx(j), cy(j), cx(i), cy(i)); if (!(c < 1e9)) continue;
-      const v = g[i] + (dx && dy ? 1.414 : 1) * G * c; if (v < g[j]) { g[j] = v; from[j] = i; push(v + Math.hypot(cx(j) - p1[0], cy(j) - p1[1]) * 1.0, j); }
+      const v = g[i] + (dx && dy ? 1.414 : 1) * G * c; if (v < g[j]) { g[j] = v; from[j] = i; push(v + Math.sqrt((cx(j) - p1[0]) ** 2 + (cy(j) - p1[1]) ** 2), j); }
     }
   }
   if (from[e] < 0) return null;

@@ -126,6 +126,7 @@ MODULES.push('npc_halt', 'said_fx'); // rencontres
 MODULES.push('work_fit', 'clips_breath', 'tool_hold', 'work_live', 'hand_item'); // ouvrage
 MODULES.push('duo', 'hand_give', 'duo_near', 'duo_fx'); // gestes à deux
 MODULES.push('clips_talk', 'hands_free', 'greet_peer', 'greet_fx'); // gestes de parole
+MODULES.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle', 'bridge_state', 'bridge_works', 'artery_river', 'river_barge', 'under_road', 'air_lanes', 'air_life', 'gfx_river', 'zone_goods', 'zone_res', 'zone_craft', 'zone_lairs', 'zone_night', 'zone_master', 'zone_folk', 'zone_threats', 'settle_master', 'landform', 'settle_quarry', 'zone_dress', 'settle_style'); // zones
 MODULES.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open', 'beast_fear', 'gfx_carcass', 'prefs', 'gfx_rest'); // début de partie
 MODULES.push('fauna_niche'); // bestiaire
 MODULES.push('lgd_data', 'lgd_life', 'lgd_fight', 'lgd_trail', 'lgd_talk', 'lgd_hunt', 'gfx_lgd'); // légendes
@@ -149,6 +150,11 @@ MODULES.push('audio_mem', 'body_reap', 'autosave'); // mémoire
 MODULES.push('cart_body', 'cart_care', 'cart_rescue', 'cart_hands', 'gfx_cartwear', 'cart_care_fx'); // charrettes : casse et entretien
 MODULES.push('ap_plan', 'ui_ap'); // points d'action
 MODULES.push('mark_at', 'bark_spot', 'gfx_mark', 'mark_spot'); // marqueur et bulles
+MODULES.push('zone_ledger', 'foyer_loot', 'foyer', 'farm_haul', 'zone_walk', 'zone_threat', 'zone_bounty', 'zone_raid'); // zones, boucle
+MODULES.push('zone_law', 'zone_facts', 'zone_border', 'zone_move', 'zone_mood', 'zone_say'); // zones etats
+MODULES.push('pvp_fauna', 'pvp_camps', 'pvp_near', 'pvp_apex'); // zones pvp
+MODULES.push('fog_far', 'zone_words', 'zone_ken', 'map_scan', 'zone_sheet', 'map_tiles', 'zone_fx', 'ui_zones', 'map_zones'); // zones ui
+MODULES.push('zone_tale', 'zone_call', 'artery_use', 'artery_fx', 'zone_air', 'gfx_foyer', 'gfx_kind'); // zones ecran
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

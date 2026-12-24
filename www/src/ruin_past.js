@@ -6,6 +6,7 @@ import { featsIn, FEAT } from './biome_feat.js';
 import { RUIN, FALL, VIOLENT, ruinKind, ruinFall, ruinSpots } from './ruin_plan.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
+import { OUTER } from './settle_strait.js';
 import { moodOf, ruinTemper, MOOD } from './ghost_mind.js';
 
 export const GHOST_KIND = Object.freeze({ LOST: 0, REVENANT: 1, WAILING: 2, WARDEN: 3 }); // âme en peine, revenant, pleureuse, gardien
@@ -83,17 +84,17 @@ function make(seed, f, id, taken) {
   if (taken) taken.add(name);
   const dead = folk.filter((q) => q.fate === 1 || q.fate === 2), ghosts = [], gk = kind === RUIN.FIELD || ((kind === RUIN.TOWER || kind === RUIN.MANOR || kind === RUIN.FORT) && fall === FALL.WAR) ? GHOST_KIND.WARDEN
     : fall === FALL.PLAGUE ? GHOST_KIND.WAILING : VIOLENT[fall] && fall !== FALL.BEAST ? GHOST_KIND.REVENANT : GHOST_KIND.LOST;
-  const nG = Math.min(dead.length, ago > 90 ? (gk === GHOST_KIND.WARDEN ? 1 : 0) : GHN[fall]);
+  const nG = Math.min(dead.length, (ago > 90 ? (gk === GHOST_KIND.WARDEN ? 1 : 0) : GHN[fall]) + moodOf.more(z));
   for (let i = 0; i < nG; i++) {
     const q = dead[i], a = (h >>> (i * 3)) % 8;
     const tmp = ruinTemper(h, i, q.role);
     ghosts.push({ n: q.n, sx: q.sx, role: q.role, kind: gk, need: gk === GHOST_KIND.WAILING || fall === FALL.FAMINE ? NEED.PRAY : NEED.BURY,
-      at: [Math.round(sp.heart[0] + Math.cos(a) * 1.5), Math.round(sp.heart[1] + Math.sin(a) * 1.5)], tmp, mood: moodOf(tmp, false), vic: 0 });
+      at: [Math.round(sp.heart[0] + Math.cos(a) * 1.5), Math.round(sp.heart[1] + Math.sin(a) * 1.5)], tmp, mood: moodOf.zone(z, moodOf(tmp, false)), vic: 0 });
   }
   const chief = /^la bande à /.test(cul.c) ? cul.c.slice(11) : pick(GM, h, 12, 97) + ' ' + pick(EPI, h, 13, 101);
   if (fall === FALL.RAID && ago <= 90 && hu(h, 14, 103) < 0.6) { // un pillard est tombé sous les coups des derniers défenseurs ; il tue encore
     const tmp = ruinTemper(h, 9, 'pillard');
-    ghosts.push({ n: chief, sx: 0, role: 'pillard', kind: GHOST_KIND.REVENANT, need: NEED.BURY, at: [sp.door[0], sp.door[1]], tmp, mood: moodOf(tmp, true), vic: 1 + (h >>> 5) % 4 });
+    ghosts.push({ n: chief, sx: 0, role: 'pillard', kind: GHOST_KIND.REVENANT, need: NEED.BURY, at: [sp.door[0], sp.door[1]], tmp, mood: moodOf.zone(z, moodOf(tmp, true)), vic: 1 + (h >>> 5) % 4 });
   }
   const loot = [{ copper: 60 }, { copper: 40, wheat: 6 }, { copper: 40, relic: 1, dagger_silver: 1 }, { copper: 50, arrow: 20 }, { copper: 260, relic: 1 }, { copper: 30, ore_silver: 3 }, { copper: 120, sword_iron: 1 }, { copper: 30, relic: 1 }][kind];
   const items = {}; for (const k in loot) if (loot[k] > 0) items[k] = Math.max(1, Math.round(loot[k] * (k === 'copper' ? 0.6 + hu(h, 11, 89) * 0.8 : 1)));
@@ -103,6 +104,7 @@ function make(seed, f, id, taken) {
   cache.set(id, p); return p;
 }
 
+const OLD = { burnt: [RUIN.FARM, FALL.FIRE], sunken: [RUIN.FORT, FALL.WAR], crypts: [RUIN.CHAPEL, FALL.PLAGUE], caldera: [RUIN.FORT, FALL.FIRE], glacier: [RUIN.CHAPEL, FALL.FAMINE] }; // monuments de Z4 et Z5 (settle_master.js)
 const NAMED = { vieuxguet: [RUIN.FORT, FALL.WAR], steles: [RUIN.FIELD, FALL.WAR] }; // lieux nommés du grand monde (settle_camps.js)
 // Toutes les ruines de l'île : curiosités FEAT.RUIN + forts et champs de bataille nommés. Calculé une fois par graine.
 export function ruinList(seed) {
@@ -111,6 +113,7 @@ export function ruinList(seed) {
   const taken = new Set(SITES.map((t) => t.name)), L = [];
   for (const f of featsIn(seed, -720, -720, 720, 720, [])) if (f.k === FEAT.RUIN) L.push(make(seed, f, 'f' + f.id, taken));
   for (const t of SITES) if (NAMED[t.key]) L.push(make(seed, { key: t.key, x: t.x, y: t.y, r: t.r, z: t.zone | 0, kind: NAMED[t.key][0], fall: NAMED[t.key][1], name: t.name }, 's' + t.key));
+  for (const t of OUTER.places) if (OLD[t.key]) L.push(make(seed, { key: t.key, x: t.x, y: t.y, r: t.r, z: t.zone | 0, kind: OLD[t.key][0], fall: OLD[t.key][1], name: t.name }, 's' + t.key));
   return (all = L);
 }
 export const ruinById = (seed, id) => ruinList(seed).find((p) => p.id === id) || null;
