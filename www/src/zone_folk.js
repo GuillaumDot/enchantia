@@ -114,24 +114,25 @@ function circle(s, I, R, g, r) {
   if (r.st !== 'dig' && s.day - r.d >= 2) setState(s, g.id, 'dig');
 }
 
-// Le soir, qui n'a plus rien à faire au loin (une course en ville, une demande rendue : mind.js) songe à son camp : ext.mh, et demain il
-// en reprend le chemin à pied (map_way.homeGoal). S'il n'y est toujours pas le soir suivant, hors de vue, il y est rentré comme il a pu.
-// Sans cela, un clan se défaisait en dix jours, chacun resté là où sa dernière affaire l'avait mené.
-function dusk(s, I, R) {
+// Qui n'a plus rien à faire au loin (une course en ville, une demande rendue : mind.js) songe à son camp dans l'heure (ext.mh) et en reprend le
+// chemin à pied (map_way.homeGoal). S'il n'y est toujours pas le soir, hors de vue, il y est rentré comme il a pu. Nomades, ermites et chasseurs
+// des bois : sans cela un camp se vidait en trois jours, chacun resté là où sa dernière affaire l'avait mené.
+const WOODS = /^(nomad|hermit|camp)$/, off = (n, p) => !!p && Math.hypot(n.gridX - p[0], n.gridY - p[1]) >= FOLK.away;
+function homeward(s, I, R, night) {
   let k = 0;
   for (const g of I.G.values()) {
-    const r = R[g.id]; if (!r || (r.k !== 'nomad' && r.k !== 'hermit')) continue;
+    const r = R[g.id]; if (!r || !WOODS.test(r.k)) continue;
     for (const i of g.ids) {
-      const e = s.ext[i], h = e.home, n = getNpc(s, i, N); if (!h || (s.mind && s.mind[i]) || e.follow || n.bitFlags & (FL.PRISON | FL.COMBAT) || Math.hypot(n.gridX - h[0], n.gridY - h[1]) < FOLK.away) continue;
+      const e = s.ext[i], h = e.home, n = getNpc(s, i, N); if (!h || (s.mind && s.mind[i]) || e.follow || n.bitFlags & (FL.PRISON | FL.COMBAT) || !off(n, h) || (!night && e.work && !off(n, e.work))) continue;
       k++; if (!e.mh) { e.mh = 1; continue; }
-      if (!inView(s, n.gridX, n.gridY) && !inView(s, h[0], h[1])) { delete e.mh; setNpc(s, i, { gridX: h[0], gridY: h[1] }); zoneGraph.stamp(s, i); }
+      if (night && !inView(s, n.gridX, n.gridY) && !inView(s, h[0], h[1])) { delete e.mh; setNpc(s, i, { gridX: h[0], gridY: h[1] }); zoneGraph.stamp(s, i); }
     }
   }
   return k;
 }
 // Une heure : les repas, pris sur leurs vivres (ceux des ermites et des chasseurs : retreats.js) ; le soir, le retour au camp.
 export function stepFolkHour(s, I, R, hour) {
-  if (hour === 22) return dusk(s, I, R);
+  if (hour > 6) homeward(s, I, R, hour === 22);
   if (hour !== 7 && hour !== 12 && hour !== 19) return 0; let k = 0;
   for (const g of I.G.values()) {
     const r = R[g.id]; if (!r || (r.k !== 'nomad' && r.k !== 'circle')) continue;

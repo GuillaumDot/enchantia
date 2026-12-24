@@ -26,7 +26,7 @@ import { mayCross, passesOf } from './zone_border.js';
 import { walkOf } from './zone_walk.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, FOOD = [0, 1, 2, 3, 11], r1 = (v) => Math.round(v * 10) / 10, LEAVE = { band: 0, pack: 1, ghoul: 2, bear: 3, lynx: 4 }; // qui part d'un pays pacifié, les plus dangereux d'abord
-export const MOVE = Object.freeze({ take: 90, garrison: 2, carts: 4, folk: 8, herd: 4 }); // portée d'un prélèvement ; soldats du roi qui l'empêchent ; attelages de plus sur l'île ; habitants sous lesquels un bourg ne perd plus personne ; harde trop petite pour la maladie
+export const MOVE = Object.freeze({ take: 90, garrison: 2, carts: 4, folk: 8, herd: 4, game: 16 }); // portée d'un prélèvement ; soldats du roi qui l'empêchent ; attelages de plus sur l'île ; habitants sous lesquels un bourg ne perd plus personne ; harde trop petite pour la maladie ; bêtes sous lesquelles elle ne court plus (un pays malade se dépeuple, il ne se vide pas)
 const roll = (s, a, b, m) => (hash2D(a, b, s.seed ^ 0x2057) >>> 0) % Math.max(1, m), seedOf = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0;
 const zoneAt = (s, x, y) => { const c = subZoneAt.both(seedOf(s), Math.round(x), Math.round(y)); return c >= 0x8000 ? 0 : c & 255; };
 
@@ -85,7 +85,7 @@ function relocateHome(s, j, at) { const den = s.ext[j].den; relocate(s, [j], at[
 function sicken(s, q, d) { // un habitant pris de flux, une bête sauvage morte de maladie (sa carcasse reste), un puits gâté un jour sur deux
   const towns = q.towns.filter((id) => SETTLEMENTS[id].r > 0), T = towns.length ? SETTLEMENTS[towns[roll(s, d, q.z + 11, towns.length)]] : null, R = s.w.cz ? s.w.cz.g : {}; let k = 0;
   if (T) { const L = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.town === T.id && i !== s.playerIdx && !e.follow) { const n = getNpc(s, i, N); if (n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.HOSTILE)) && !(n.disease & 63)) L.push(i); } } if (L.length > MOVE.folk) { catchIll(s, L[roll(s, d, q.z + 13, L.length)], 2, 2); k++; } if (!roll(s, d, q.z + 17, 2)) foulWell(s, Math.round(T.x), Math.round(T.y)); }
-  const H = [...groupsOf(s).G.values()].filter((g) => R[g.id] && R[g.id].k === 'herd' && g.n >= MOVE.herd && !g.near && !g.lgd && zoneAt(s, g.x, g.y) === q.z), g = H.length ? H[roll(s, d, q.z + 19, H.length)] : null, v = g ? g.ids.find((i) => i !== g.lead) : -1;
+  const H = [...groupsOf(s).G.values()].filter((g) => R[g.id] && R[g.id].k === 'herd' && zoneAt(s, g.x, g.y) === q.z), left = H.reduce((v, g) => v + g.n, 0), H1 = H.filter((g) => g.n >= MOVE.herd && !g.near && !g.lgd), g = H1.length && left > MOVE.game ? H1[roll(s, d, q.z + 19, H1.length)] : null, v = g ? g.ids.find((i) => i !== g.lead) : -1;
   if (v >= 0 && slay(s, v, 'needs', -1, false)) { znOf.tell(s, 'blight', q.z, { idx: v }); s.czi = null; k++; }
   return k;
 }
