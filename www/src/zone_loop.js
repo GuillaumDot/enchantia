@@ -72,5 +72,5 @@ stepZoneLoop.check = (s, G, Z) => {
   const Q = loopAt(s); if (!Q) return ''; const held = Z.f.map((f) => f[FI.GRP]).filter((g) => g >= 0);
   if (new Set(held).size !== held.length) return 'un groupe tient deux foyers';
   for (const k in Q.h) for (const g in Q.h[k]) if (!(Q.h[k][g] >= 0)) return `réserve ${k} ${g} : ${Q.h[k][g]}`;
-  return Q.b.length > 4 || Q.m.length > 4 || Q.c.length > 12 ? `primes ${Q.b.length}, troupes ${Q.m.length}, porteurs ${Q.c.length}` : '';
+  return Q.b.length > 4 || Q.m.length > 4 || Q.c.length > 60 ? `primes ${Q.b.length}, troupes ${Q.m.length}, porteurs ${Q.c.length}` : '';
 };

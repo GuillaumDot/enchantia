@@ -2,8 +2,9 @@
 // reste sur place, sur une vraie réserve, tant que personne ne l'emporte : bois et planches des bûcherons, poisson des cabanes, viande du
 // pavillon, étoffes et herbes des rouliers (la mine a déjà son carreau, mine.js). L'attelage qui s'y arrête charge sur cette réserve
 // (cart_halt.js) ; quand elle déborde, l'un des habitants du lieu charge son dos au matin, marche jusqu'au bourg, vend à sa vraie caisse et
-// rentre. L'auberge et le relais revendent ce que leur bourg leur a livré. Aux champs, la moisson se rentre à la mesure des bras : les
-// gerbes de trop attendent dehors, où l'on peut les brûler ou les prendre. Un vrai feu dans un champ (fire.js) détruit la récolte sur pied.
+// rentre. L'auberge et le relais revendent ce que l'un des leurs est allé chercher au bourg. Aux champs, la moisson reste en gerbes : de 7 h à
+// 17 h, les paysans la portent au grenier, trois à la fois, une charge par homme et par jour ; pas de bras, pas de grain. Ce qui attend dehors se
+// brûle ou se vole, et celui qui tombe en chemin a sa charge sur le dos. Un vrai feu dans un champ (fire.js) détruit la récolte sur pied.
 //   farmPlaces() -> [{ key, kind 'field' | 'site' | 'mine', x, y, z, town, i, site, mine }]   handsAt(s, p) -> ouvriers vivants du lieu
 //   haulLeft(s, site, k) / haulTake(s, site, k, n)   ce que l'attelage peut charger, ce qu'il charge
 //   stepHaul(s, t) chaque heure   stepHaul.day(s, t) chaque jour   stepHaul.fire(s) chaque minute, seulement si quelque chose brûle
@@ -24,11 +25,11 @@ import { GOOD_ITEM } from './foyer_loot.js';
 import { tripAt, trip } from './zone_walk.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, G = Object.fromEntries(GOODS.map((k, i) => [k, i]));
-// cap : unités qu'un lieu peut garder d'un bien ; first : au premier jour ; pack : ce qu'un homme porte ; full : la réserve qui le met en route ; dawn : départ ;
-// cheap : prix de gros ; sheaf : gerbes qu'un paysan rentre par jour ; fear : part de travail d'un lieu qu'on vient d'attaquer.
-export const HAUL = Object.freeze({ cap: 60, first: 12, pack: 10, full: 14, dawn: 7, cheap: 0.7, sheaf: 15, fear: 0.5, burn: 1.1 });
+// cap : unités qu'un lieu peut garder d'un bien ; first : au premier jour ; pack : ce qu'un homme porte ; full : la réserve qui le met en route ; low : celle qui envoie
+// l'aubergiste au bourg ; dawn, dusk : heures de portage ; file : paysans d'un bourg en route à la fois ; cheap : prix de gros ; fear : part de travail d'un lieu qu'on vient d'attaquer.
+export const HAUL = Object.freeze({ cap: 60, first: 12, pack: 10, full: 14, low: 6, dawn: 7, dusk: 17, file: 3, cheap: 0.7, fear: 0.5, burn: 1.1 });
 const MAKE = { lumber: [[G.wood, 2.6], [G.plank, 1.2]], fisher: [[G.fish, 2.4]], hunt: [[G.meat, 1.6], [G.cloth, 0.4]], nomad: [[G.cloth, 0.8], [G.herb, 1]] }; // par ouvrier et par jour
-const RESELL = { inn: 1 };
+const RESELL = { inn: [G.ale, G.bread] }, INNS = SITES.map((t, j) => ({ key: 's' + j, kind: 'site', x: t.x, y: t.y, site: j, i: -1, inn: t.kind })).filter((p) => RESELL[p.inn]);
 
 let LIST = null;
 export function farmPlaces() {
@@ -56,49 +57,66 @@ export function workRate(s, key) { const Q = loopAt(s); if (!Q) return 1; return
 
 export function haulLeft(s, j, k) { // sans registre (monde d'essai nu) : comme avant, le lieu fournit
   const Q = loopAt(s), t = SITES[j]; if (!Q || (!MAKE[t.kind] && !RESELL[t.kind])) return Infinity;
-  if (RESELL[t.kind]) { const T = townOf(s, tutor(t.x, t.y)); return T ? Math.max(0, Math.floor(T.g[k] - T.pop / 4)) : 0; }
   return Q.o['s' + j] ? 0 : Math.floor((Q.h['s' + j] || {})[k] || 0);
 }
 export function haulTake(s, j, k, n) {
   const left = haulLeft(s, j, k), q = Math.max(0, Math.min(n, left)); if (left === Infinity || !q) return q;
-  if (RESELL[SITES[j].kind]) { const T = townOf(s, tutor(SITES[j].x, SITES[j].y)); T.g[k] = r1(T.g[k] - q); } else { const H = loopOf(s).h['s' + j]; H[k] = r1(H[k] - q); }
-  return q;
+  const H = loopOf(s).h['s' + j]; H[k] = r1(H[k] - q); return q;
 }
 
-// La moisson : ce que les bras rentrent aujourd'hui ; le reste attend en gerbes (economy.produce).
-function reap(s, town, y, hands) {
-  const H = loopOf(s).h, k = 'f' + town, all = y + ((H[k] || {})[0] || 0), q = Math.min(all, Math.round(hands * HAUL.sheaf)); if (all > q) H[k] = { 0: r1(all - q) }; else delete H[k];
-  return q;
-}
+// La moisson (economy.produce) : coupée, liée, laissée en gerbes au champ. Rien n'entre au grenier avant d'y être porté.
+function reap(s, town, y) { const H = loopOf(s).h, k = 'f' + town; if (y > 0) H[k] = { 0: r1(y + ((H[k] || {})[0] || 0)) }; return 0; }
 stepHaulHooks();
-function stepHaulHooks() { stepEconomyDay.reap = (s, town, y, hands) => (loopAt(s) ? reap(s, town, y, hands) : y); stepEconomyDay.yield = (s, town, i) => workRate(s, `f${town}.${i}`); }
+function stepHaulHooks() { stepEconomyDay.reap = (s, town, y) => (loopAt(s) ? reap(s, town, y) : y); stepEconomyDay.yield = (s, town, i) => workRate(s, `f${town}.${i}`); }
 
 export function stepHaul(s, t) {
   const Q = loopOf(s); let k = 0;
-  if (t.hour === HAUL.dawn) for (const p of farmPlaces()) if (p.kind === 'site' && k < 6) k += leave(s, Q, p, t);
+  if (t.hour === HAUL.dawn) { for (const p of farmPlaces()) if (p.kind === 'site' && k < 6) k += leave(s, Q, p, t); for (const p of INNS) k += restock(s, Q, p, t); }
+  if (t.hour >= HAUL.dawn && t.hour < HAUL.dusk) k += bringIn(s, Q, t);
   if (Q.c.length) Q.c = Q.c.filter((c) => walk(s, Q, c, t));
   return k;
+}
+const fit = (s, Q, i) => { const n = getNpc(s, i, N); return !heroKin(s, i) && n.hp >= n.maxHp * 0.6 && !Q.c.some((c) => c.i === i) && !Q.m.some((m) => m.id.includes(i)); };
+const load = (s, i, key, q) => { const e = s.ext[i]; (e.inv || (e.inv = {}))[key] = (e.inv[key] | 0) + q; }; // sur son dos : qui l'arrête le lui prend
+function bringIn(s, Q, t) { // les gerbes au grenier, chaque homme à son tour, depuis le champ où il travaille
+  let k = 0; const r = (t.hour - HAUL.dawn) * HAUL.file;
+  for (const T of SETTLEMENTS) {
+    const H = Q.h['f' + T.id]; if (!H || !(H[0] >= 1)) continue; const F = farmPlaces().filter((p) => p.kind === 'field' && p.town === T.id && workRate(s, p.key) > 0); if (!F.length) continue;
+    for (const i of handsAt(s, { kind: 'field', town: T.id, x: T.x, y: T.y, site: -1 }).slice(r, r + HAUL.file)) {
+      const q = Math.floor(Math.min(HAUL.pack, H[0])); if (q < 1 || !fit(s, Q, i)) continue; const w = s.ext[i].work || [T.x, T.y], p = F.reduce((a, b) => (Math.hypot(b.x - w[0], b.y - w[1]) < Math.hypot(a.x - w[0], a.y - w[1]) ? b : a));
+      H[0] = r1(H[0] - q); load(s, i, GOOD_ITEM[G.grain], q); Q.c.push({ i, p: p.key, k: G.grain, q, t: T.id, w: trip([p.x, p.y], [T.x, T.y], t.h) }); s.events.push({ t: 'porter', k: 'go', idx: i, town: T.id, good: G.grain, n: q, tick: s.tick }); k++;
+    }
+    if (!(H[0] > 0)) delete Q.h['f' + T.id];
+  }
+  return k;
+}
+function restock(s, Q, p, t) { // l'auberge se vide : l'un des siens descend au bourg chercher de quoi la garnir (c.b : 0 à l'aller, 2 au retour, chargé)
+  const H = Q.h[p.key], town = tutor(p.x, p.y), T = town >= 0 && townOf(s, town); if (!H || !T || workRate(s, p.key) < 1) return 0;
+  const k = RESELL[p.inn].find((g) => (H[g] || 0) < HAUL.low && T.g[g] - T.pop / 4 >= HAUL.pack); if (k === undefined) return 0; const L = handsAt(s, p).filter((i) => fit(s, Q, i)); if (L.length < 2) return 0;
+  Q.c.push({ i: L[t.d % L.length], p: p.key, k, q: HAUL.pack, t: town, b: 0, w: trip([p.x, p.y], [SETTLEMENTS[town].x, SETTLEMENTS[town].y], t.h) }); return 1;
 }
 function leave(s, Q, p, t) { // la réserve déborde : l'un d'eux charge son dos
   const H = Q.h[p.key]; if (!H || workRate(s, p.key) < 1 || Q.c.some((c) => c.p === p.key) || p.town < 0) return 0;
   let k = -1; for (const g in H) if (H[g] >= HAUL.full && (k < 0 || H[g] > H[k])) k = +g; if (k < 0) return 0;
-  const L = handsAt(s, p).filter((j) => !heroKin(s, j)); if (L.length < 2) return 0; // il faut quelqu'un pour garder le lieu
-  const i = L[t.d % L.length], T = SETTLEMENTS[p.town], e = s.ext[i], q = HAUL.pack, key = GOOD_ITEM[k], n = getNpc(s, i, N); if (n.hp < n.maxHp * 0.6) return 0;
-  H[k] = r1(H[k] - q); (e.inv || (e.inv = {}))[key] = (e.inv[key] | 0) + q; // sur son dos : qui l'arrête le lui prend
+  const L = handsAt(s, p).filter((j) => fit(s, Q, j)); if (L.length < 2) return 0; // il faut quelqu'un pour garder le lieu
+  const i = L[t.d % L.length], T = SETTLEMENTS[p.town], q = HAUL.pack; H[k] = r1(H[k] - q); load(s, i, GOOD_ITEM[k], q);
   Q.c.push({ i, p: p.key, k, q, t: p.town, w: trip([p.x, p.y], [T.x, T.y], t.h) });
   s.events.push({ t: 'porter', k: 'go', idx: i, town: p.town, good: k, n: q, tick: s.tick });
   return 1;
 }
 function walk(s, Q, c, t) { // false : le voyage est fini
   if (!living(s, c.i)) return false; if (!tripAt(s, [c.i], c.w, t.h)) return true;
-  const e = s.ext[c.i], key = GOOD_ITEM[c.k], T = townOf(s, c.t); if (c.b) return false;
+  const e = s.ext[c.i], key = GOOD_ITEM[c.k], T = townOf(s, c.t), off = (q) => { if (q > 0 && !((e.inv[key] -= q) > 0)) delete e.inv[key]; }; if (c.b === 1) return false;
+  if (c.b === 2) { const q = Math.min(c.q, (e.inv || {})[key] | 0), H = Q.h[c.p]; off(q); if (H) H[c.k] = r1((H[c.k] || 0) + q); return false; } // rentré à l'auberge
+  if (c.b === 0) { c.q = Math.min(c.q, Math.max(0, Math.floor(T.g[c.k] - T.pop / 4))); T.g[c.k] = r1(T.g[c.k] - c.q); load(s, c.i, key, c.q); c.b = 2; c.w = trip(c.w.b, c.w.a, t.h); return true; } // en consigne : le roulier qui en achètera paie le bourg (cart_halt.js)
+  if (c.p[0] === 'f') { const q = Math.min(c.q, (e.inv || {})[key] | 0); off(q); T.g[c.k] = r1(T.g[c.k] + q); s.events.push({ t: 'porter', k: 'sold', idx: c.i, town: c.t, good: c.k, n: q, pay: 0, tick: s.tick }); c.b = 1; c.w = trip(c.w.b, c.w.a, t.h); return true; } // au grenier commun : ses gages sont sa part
   const have = Math.min(c.q, (e.inv || {})[key] | 0), p = Math.max(0.5, goodPrice(s, c.t, c.k) * HAUL.cheap), q = Math.min(have, Math.floor(Math.max(0, T.c) / p)), pay = townWage(s, c.t, Math.floor(q * p)); // la caisse du bourg achète ce qu'elle peut
-  if (q > 0) { if (!((e.inv[key] -= q) > 0)) delete e.inv[key]; T.g[c.k] = r1(T.g[c.k] + q); setNpc(s, c.i, { copper: getNpc(s, c.i, N).copper + pay }); }
+  if (q > 0) { off(q); T.g[c.k] = r1(T.g[c.k] + q); setNpc(s, c.i, { copper: getNpc(s, c.i, N).copper + pay }); }
   s.events.push({ t: 'porter', k: 'sold', idx: c.i, town: c.t, good: c.k, n: q, pay, tick: s.tick });
   c.b = 1; c.w = trip(c.w.b, c.w.a, t.h); return true;
 }
 
-// Chaque jour : le travail des lieux éloignés remplit leur réserve ; les gerbes restées dehors se rentrent.
+// Chaque jour : le travail des lieux éloignés remplit leur réserve.
 stepHaul.day = (s, t) => {
   const Q = loopOf(s), out = {};
   for (const p of farmPlaces()) {
@@ -109,11 +127,10 @@ stepHaul.day = (s, t) => {
     }
     out[p.key] = H;
   }
-  for (const T of SETTLEMENTS) { const H = Q.h['f' + T.id]; if (!H) continue; const f = (T.farms || []).filter((_, i) => workRate(s, `f${T.id}.${i}`)).length; if (f) townOf(s, T.id).g[0] = r1(townOf(s, T.id).g[0] + reap(s, T.id, 0, handsAt(s, { kind: 'field', town: T.id, x: T.x, y: T.y, site: -1 }).length)); }
   for (const k in Q.w) if (Q.w[k] <= t.h) delete Q.w[k];
   return out;
 };
-stepHaul.install = (s) => { const Q = loopOf(s); for (const p of farmPlaces()) if (p.kind === 'site' && !Q.h[p.key]) { Q.h[p.key] = {}; for (const [k] of MAKE[SITES[p.site].kind]) Q.h[p.key][k] = HAUL.first; } };
+stepHaul.install = (s) => { const Q = loopOf(s); for (const p of farmPlaces()) if (p.kind === 'site' && !Q.h[p.key]) { Q.h[p.key] = {}; for (const [k] of MAKE[SITES[p.site].kind]) Q.h[p.key][k] = HAUL.first; } for (const p of INNS) if (!Q.h[p.key]) Q.h[p.key] = Object.fromEntries(RESELL[p.inn].map((k) => [k, HAUL.first])); };
 
 // Le feu dans les blés : chaque case d'un champ qui brûle emporte sa part de la récolte sur pied, une seule fois par jour ; plus une gerbe n'attend dehors.
 let CELLS = null;
@@ -125,7 +142,7 @@ stepHaul.fire = (s) => {
     const x = ((q >>> 16) << 16) >> 16, y = ((q & 0xffff) << 16) >> 16, C = B.at.has(q) ? null : cropAt(x, y); if (!C || !burningAt(s, x, y)) continue; B.at.set(q, 1);
     const t = townOf(s, C.t), key = C.t * 16 + C.i; if (!t || !(t.f[C.i] > 0)) continue; if (!B.n.has(key)) B.n.set(key, t.f[C.i]);
     t.f[C.i] = Math.max(0, r1(t.f[C.i] - B.n.get(key) * HAUL.burn / C.cells.length)); k++;
-    if (t.f[C.i] === 0) { s.events.push({ t: 'field_burnt', town: C.t, field: C.i, x: C.x, y: C.y, tick: s.tick }); const H = loopOf(s).h; delete H['f' + C.t]; }
+    if (t.f[C.i] === 0) { s.events.push({ t: 'field_burnt', town: C.t, field: C.i, x: C.x, y: C.y, tick: s.tick }); const H = loopOf(s).h; delete H['f' + C.t]; t.y = r1(Math.max(0, (t.y ?? 1) - 1 / t.f.length)); } // et tout le bourg sait que cette moisson ne viendra pas
   }
   return k;
 };

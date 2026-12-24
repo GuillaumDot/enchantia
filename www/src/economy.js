@@ -4,7 +4,7 @@
 // le bois et les planches des bûcherons, le fer de la mine et de la forge. Chaque habitant mange, chaque foyer brûle du bois (trois
 // fois plus l'hiver). Les étals se garnissent dans le stock du bourg, les prix suivent la rareté, les repas et les gages circulent
 // par la caisse du bourg. Avant : stocks de lieux +1 par jour, étals regarnis chaque matin, gages et subsides tombés du ciel.
-// État sauvegardé : s.w.eco = { t: { id: { g: [12 stocks], c: caisse, f: [pousse des champs], want, cold } } }.
+// État sauvegardé : s.w.eco = { t: { id: { g: [12 stocks], c: caisse, f: [pousse des champs], y: ce qu'ils promettent, want, cold } } }.
 import { MATH_CAPS } from './data_world.js';
 import { SETTLEMENTS } from './settlement.js'; import { GOOD } from './zone_goods.js';
 import { worldOf, airTemp, frozen } from './climate.js'; import { takeFish } from './fish_stock.js';
@@ -54,11 +54,14 @@ export const stockOf = (s, id, good) => { const t = townOf(s, id); return t ? t.
 // Besoin quotidien du bourg en un bien (habitants pop, foyers h) : sert aux cibles de stock et donc aux prix.
 function need(k, pop, h, winter) { return k < 4 ? pop * (k === 1 ? 0.6 : k === 0 ? 0.25 : 0.1) : k === 4 ? pop / 8 : k === 5 ? h * 2.2 : k === 9 ? pop / 40 + 0.2 : k === 12 ? pop / 30 + (winter ? h * 0.15 : 0.2) : 0.4; } // charbon : forge, et poêles l'hiver
 
-// Prix d'un bien dans le bourg : référence × rareté (stock comparé à dix jours de besoin), de moitié prix à trois fois le prix.
+// Prix d'un bien dans le bourg : référence × rareté (stock comparé à dix jours de besoin), de moitié prix à trois fois le prix. Le four ne garde jamais plus
+// d'un jour de miches : la réserve de pain d'un bourg, c'est son pain et le grain du grenier (un grain, deux pains). On regarde aussi les champs (t.y, 0 à 1 :
+// ce qu'ils promettent) : sans bras, occupés ou brûlés, le blé et la miche montent en quelques jours, avant que le grenier soit vide.
+const stockAt = (g, k) => (k === G.bread ? g[k] + g[G.grain] * 2 : g[k]), HOPE = 1.2, SIGHT = 0.3; // part du prix en plus quand les champs ne promettent rien ; part du chemin faite en un jour par ce qu'on en dit
 export function goodPrice(s, id, k) {
   const t = townOf(s, id); if (!t) return BASE[k];
   const pop = t.pop || 12, target = Math.max(4, need(k, pop, t.h || 4, s.season === 1) * 10);
-  return BASE[k] * clamp(Math.sqrt(target / Math.max(0.5, t.g[k])), 0.5, 3) * (k < 4 && t.want > 1 ? 1 + Math.min(1, t.want * 0.12) : 1);
+  return BASE[k] * clamp(Math.sqrt(target / Math.max(0.5, stockAt(t.g, k))) * (k < 2 && t.y !== undefined ? 1 + HOPE * (1 - t.y) : 1), 0.5, 3) * (k < 4 && t.want > 1 ? 1 + Math.min(1, t.want * 0.12) : 1);
 }
 // Valeur marchande d'un objet du sac chez le PNJ i (son bourg) ; base = prix de référence de l'objet (locations.valueOf).
 export function marketValue(s, i, key, base) {
@@ -100,13 +103,15 @@ export function townTake(s, id, good, u = 1) {
 
 function produce(s, T, t, c, winter, dy) { // ce que les habitants vivants tirent de leurs champs, bois, mine, port et ateliers
   const g = t.g, sp = T.spots || {}, j = c.j, tools = g[G.tool] >= 1 ? 1 : 0.75, wx = s.weather | 0, dry = worldOf(s).cl.dry | 0;
-  const hands = j[5] + j[1] + j[2]; // fermiers et sans-métier aux champs
+  const hands = j[5] + j[1] + j[2]; let sure = 0; // fermiers et sans-métier aux champs ; sure : ce que promettent les champs
   for (let i = 0; i < t.f.length; i++) {
     if (winter) { if (t.f[i] > 0) { t.f[i] = 0; s.events.push({ t: 'crop_lost', town: T.id, tick: s.tick }); } continue; } // le gel tue ce qui est en terre
     if (dy >= WINTER - 8 && t.f[i] === 0) continue; // trop tard pour semer : la moisson n'arriverait pas avant le gel
     t.f[i] += 12.5 * Math.min(1, hands / Math.max(1, t.f.length)) * (wx === 2 ? 1.2 : dry > 5 ? 0.6 : 1) * tools * (stepEconomyDay.yield ? stepEconomyDay.yield(s, T.id, i) : 1) * (stepEconomyDay.soil ? stepEconomyDay.soil(s, T) : 1); // yield : un champ occupé ne se laboure plus (farm_haul.js) ; soil : eau souillée, cendre (zone_arteries.js)
-    if (t.f[i] >= 100) { const y = stepEconomyDay.crop ? stepEconomyDay.crop(s, T.id, YIELD) : YIELD; t.f[i] = 0; g[G.grain] += stepEconomyDay.reap ? stepEconomyDay.reap(s, T.id, y, hands) : y; s.events.push({ t: 'harvest', town: T.id, tick: s.tick }); } // crop : gâté, prélevé (zone_move.js) ; reap : ce que les bras rentrent (farm_haul.js)
+    sure += Math.min(1, hands / Math.max(1, t.f.length)) * (stepEconomyDay.yield ? stepEconomyDay.yield(s, T.id, i) : 1);
+    if (t.f[i] >= 100) { const y = stepEconomyDay.crop ? stepEconomyDay.crop(s, T.id, YIELD) : YIELD; t.f[i] = 0; g[G.grain] += stepEconomyDay.reap ? stepEconomyDay.reap(s, T.id, y) : y; s.events.push({ t: 'harvest', town: T.id, tick: s.tick }); } // crop : gâté, prélevé (zone_move.js) ; reap : elle reste en gerbes, on la portera (farm_haul.js)
   }
+  if (t.f.length && !winter && dy < WINTER - 8) { const y = t.y ?? 1, n = y + (sure / t.f.length - y) * SIGHT; t.y = n > 0.985 ? 1 : Math.round(n * 100) / 100; }
   if (sp.pasture) { g[G.meat] += 2; g[G.cloth] += 1; g[G.herb] += 1; }
   if (sp.orchard && !winter) g[G.herb] += 2;
   g[G.meat] += j[6] * (winter ? 1 : 2); g[G.cloth] += j[6] * 0.5; // chasse : viande et peaux
