@@ -15,7 +15,7 @@ export const POCKET = Object.freeze({ kinds: 6, grams: 10000, small: 100 });
 export const sackless = (e) => !!(e && e.nosac && !hasBag(e.inv));
 
 // « Sac en peau : il manque une peau et des tendons. », ou qu'il y a de quoi le faire.
-const lack = (inv) => { const q = hasBag.need(inv), L = [...(q.skin ? [q.skin > 1 ? 'deux peaux' : 'une peau'] : []), ...(q.sinew ? ['des tendons'] : [])]; return L.length ? `Sac en peau : il manque ${L.join(' et ')}.` : 'Tu as de quoi te faire un sac en peau (Atelier).'; };
+const lack = (inv) => { const q = hasBag.need(inv), L = [...(q.skin ? [q.skin > 1 ? 'deux peaux' : 'une peau'] : []), ...(q.sinew ? ['des tendons'] : [])]; return L.length ? `Sac en peau : il manque ${L.join(' et ')}.` : 'Tu as de quoi te faire un sac en peau, à l\'Atelier.'; };
 
 // Ce que tiennent les mains et la ceinture : { list: [[clé, nombre, grammes l'un]…] dans l'ordre où c'est venu, kinds, grams, over }.
 export function pocketOf(s, i) {
