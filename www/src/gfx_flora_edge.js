@@ -45,6 +45,7 @@ const bush = (F, ctx, x, y, gy, k, ox, oz, s, g) => F.put(ctx, BUSH[(hc(x, y, k 
 
 export function edgeFlora(F, ctx, x, y, gy, b, v, st) {
   const c = cellAt(x, y), surf = v & 15, fs = ctx.grid.fs | 0; WIN = GLOBAL_UNIFORMS.uWinterFactor.value > 0.45; BLOOM = WIN ? 0 : Math.min(1.25, FLOWER_K[fs]);
+  if (ctx.grid.ug && ctx.grid.ug.has(x + ',' + y)) return true; // la grille d'un égout : rien n'y pousse (sewer_fx.js)
   const fr = fenceAt(x, y), g = c ? edgeFlora.garden(x, y) : null;
   if (!c && !fr) { verge(F, ctx, x, y, gy, b, st, 0); return false; } // pays ouvert : seul le bord d'un chemin ou d'un rempart s'ajoute à la nature
   if (fr) { fenceFoot(F, ctx, x, y, gy, b, fr, g); return true; }

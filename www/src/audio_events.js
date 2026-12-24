@@ -110,6 +110,7 @@ export function interactSound(o, it) {
   if (o === 'fish') return 'syn_cast';
   if (o === 'gather' || o === 'search') return 'syn_rustle';
   if (o.startsWith('cook')) return 'syn_sizzle';
+  if (o === 'ug_dig' || o === 'ug_shut') return 'syn_mat_stone'; // des pierres ôtées de la bouche, ou jetées dessus (under_road.js)
   if (o === 'lure' || o === 'tame') return 'syn_chew';
   if (o === 'pet' || o === 'observe') return 'voice';
   return '';
