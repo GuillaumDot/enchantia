@@ -115,7 +115,7 @@ export function stepRiders(s) {
     if (!e || !e.ride || !(f & FL.ALIVE) || e.follow) { if (e) { free(s, i, e); delete e.ride; delete e.cart; delete e.rw; delete e.rs; if (e.r0) { e.home = e.r0; delete e.r0; } } L.splice(j, 1); continue; }
     const h = mountOk(s, i, e), sp = h < 0 ? 1 : s.ext[h].lv >= 4 ? 3 : 2; if (h < 0 && e.mount !== undefined) free(s, i, e); // cheval tué ou volé : à pied
     const hk = stepRiders.hold ? stepRiders.hold(s, i, e, n) : 0; // hélé ou braqué par le héros : il retient sa bête (> 0), ou file au galop (< 0, de jour comme de nuit) : cart_heist.js
-    if (f & (FL.ASLEEP | FL.COMBAT | FL.FLEE | FL.PRISON) || hk > 0 || (!day && !hk) || e.rw > s.day) continue; // halte, combat, ou nuit à l'auberge là-bas
+    if (f & (FL.ASLEEP | FL.COMBAT | FL.FLEE | FL.PRISON) || hk > 0 || (!day && !hk) || e.rw > s.day || e.lg) continue; // halte, combat, ou nuit à l'auberge là-bas
     let done = false; for (let m = 0; m < sp - Math.min(0, hk) && !done; m++) { const g = step(s, i, e, h); if (g === null) break; done = g; }
     place(s, i, e);
     if (!done) continue;
@@ -131,4 +131,4 @@ export function stepRiders(s) {
 
 // Le cheval de l'être i, s'il en a un en selle : index ou -1 (rendu : cavalier assis sur sa bête).
 stepRiders.hold = null;
-export function mountOf(s, i) { const e = s.ext[i]; return e && e.ride ? mountOk(s, i, e) : -1; }
+export function mountOf(s, i) { const e = s.ext[i]; return e && e.ride && !e.lg ? mountOk(s, i, e) : -1; } // e.lg : à l'auberge, la bête attend dehors

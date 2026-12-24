@@ -72,7 +72,8 @@ export function react(s, j, k, tg, r, raiseAlarm) {
 }
 
 // Le héros est-il un intrus dans r ? Entré quand la porte était close pour un étranger, ou resté là quand la nuit l'a fermée.
-const allowed = (s, r) => mine(s, r) || ((s.ext[s.playerIdx] || E0).kl || []).includes(r.id) || !residents(s, r.id).length;
+// Une auberge, un temple n'ont pas de serrure : la nuit venue, l'aubergiste ne chasse pas ses clients.
+const allowed = (s, r) => /^(tavern|tavern_port|inn|temple|chapel)$/.test(r.type) || mine(s, r) || ((s.ext[s.playerIdx] || E0).kl || []).includes(r.id) || !residents(s, r.id).length;
 
 // Une fois par seconde (sim_core) : intrusion du héros, puis voleur des repaires à l'intérieur d'une maison.
 export function stepIntrusion(s, raiseAlarm) {

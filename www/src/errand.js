@@ -65,6 +65,7 @@ function finish(s, i, e) { // ce qu'il est venu chercher, s'il l'obtient : la bo
 // Pourquoi l'habitant i est-il là ? { k: 'errand'|'trade'|'beg'|'post'|'home', why, town, to, line } (le fil des dialogues y met les mots).
 export function whyHere(s, i) {
   const e = s.ext[i] || {}, n = getNpc(s, i, N), D = drawsOf(s);
+  if (e.lg) return { k: 'inn', town: -1, line: e.cart > 0 ? 'Mon attelage attend dehors. J\'ai pris un lit à l\'auberge, on repart à l\'aube.' : e.ride ? 'Mon cheval se repose, et moi aussi. J\'ai un lit à l\'auberge jusqu\'à l\'aube.' : 'La nuit m\'a surpris loin d\'un lit à moi. J\'en ai loué un à l\'auberge jusqu\'à l\'aube.' }; // inn_stay.js
   if (e.er) { const T = SETTLEMENTS[(s.ext[e.er[1]] || {}).town] || SETTLEMENTS[0]; return { k: 'errand', why: e.er[0], town: T.id, to: e.er[1], line: `Je suis descendu à ${T.name} pour ${ERRAND_FR[e.er[0]]}.` }; }
   if (e.unit !== undefined) return { k: 'post', town: e.town, line: 'Je tiens mon poste : le roi me paie pour ça.' };
   const k = tradeOf(s, i, n, e);

@@ -776,7 +776,7 @@ Object.assign(EXPORTS, {
   water_goals: 'WGO troughOf herd installWaterGoals',
   market_trip: 'MARKET pantryOf table fedToday buyFood installMarket',
   tavern_meal: 'DINE dinerOf dinesAt installDine',
-  inn_stay: 'INN innOf innStay innSleeps',
+  inn_stay: 'INN innStay guestsOf strayOf phaseOf placesOf vacancy rentedBed checkIn checkOut bookBeds backTo stepInns',
   chores: 'installChores stepChores' });
 // <<< puits et marchés
 // >>> casernes et royaume : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
@@ -1639,6 +1639,11 @@ Object.assign(EXPORTS, {
   cart_rush: 'RUSHC rushing canRush dares startRush stepRush',
   cart_flag_fx: 'seatLift feedFlagFx' });
 // <<< charrettes : arrêts
+// >>> nuit à l'auberge : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('inn_night'); ALL.push('inn_night');
+Object.assign(EXPORTS, {
+  inn_night: 'innNight installInns' });
+// <<< nuit à l'auberge
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -12163,15 +12168,43 @@ await test('Marché, taverne, auberge : le foyer va acheter ses vivres à l\'ét
   const place = () => { const n = getNpc(s, d), w = r.rw; return (IR.furnAt(n.gridX, n.gridY) || {}).use || (w && !w.go && w.to && w.to[0] === n.gridX && w.to[1] === n.gridY ? w.use : ''); }; for (let k = 0; k < 600 && !place(); k++) { s.tick++; R.tavern(s, d, getNpc(s, d), r, 'drink'); }
   assert(IR.roomAt(getNpc(s, d).gridX, getNpc(s, d).gridY) === tv && /seat|bar/.test(place()), 'il passe la porte et marche jusqu\'à une place, assise ou debout au comptoir (room_walk.js)');
   s.minute = 20 * 60; for (let k = 0; k < 1500 && r.in; k++) { s.tick++; R.tavern(s, d, getNpc(s, d), r, 'social'); } assert(r.in === 0 && Math.max(Math.abs(getNpc(s, d).gridX - tv.out[0]), Math.abs(getNpc(s, d).gridY - tv.out[1])) <= 1, 'il regagne la porte et ressort (à côté du seuil si quelqu\'un y est)');
-  const relais = M.settle_sites.SITES.findIndex((t) => t.kind === 'inn'), cart = CV.cartsOf(s).find((c) => c.drv >= 0 && M.cart_halt.haltsOf(c.r).some((q) => q.i === relais));
-  if (cart) {
-    Object.assign(cart, { hs: relais + 1, hb: 1, hn: 1, c: 40 }); s.minute = 20 * 60; cart.w = (s.day + 1) * 24 + 6; setNpc(s, cart.drv, { hunger: 70 });
-    assert(IN.innOf(cart) && IN.innStay(s, cart, cart.drv, getNpc(s, cart.drv), 20) && cart.inn && cart.c === 40 - IN.INN.bed - IN.INN.meal && getNpc(s, cart.drv).hunger < 20, 'au relais : lit et soupe payés sur la bourse de la charrette');
-    const at = IN.innOf(cart).at; assert(getNpc(s, cart.drv).gridX === at[0] && getNpc(s, cart.drv).gridY === at[1], 'il dort dans les murs de l\'auberge'); { const rm = IR.roomAt(at[0], at[1]), L = M.settle_sites.SITES[relais].lots.find((q) => /^tavern/.test(q.key)); assert(rm && rm === IR.roomAt(...M.settle_halls.heart(L)) && at + '' !== rm.in + '' && rm.free.some((c) => c + '' === at + ''), 'sur une case libre de la salle du relais, pas dans l\'ancien carré ni sur le seuil'); }
-    s.minute = 22 * 60; assert(IN.innSleeps(s, cart.drv, getNpc(s, cart.drv)) === true, 'couché à l\'auberge');
-    s.day++; s.minute = 6 * 60; assert(!IN.innStay(s, cart, cart.drv, getNpc(s, cart.drv), 6) && !cart.inn, 'à l\'aube, il ressort atteler');
+});
+await test('Nuit à l\'auberge : voyageurs, rouliers, cavaliers et gens sans logis prennent un lit, le paient, y dorment et repartent à l\'aube', async () => {
+  const SC = await import(SRC + 'sim_core.js'), IR = M.interiors, IN = M.inn_stay, EC = M.economy, BL = M.bed_life, OW = M.owner, FO = M.fold, CV = await import(SRC + 'caravan.js'), RD = await import(SRC + 'riders.js'), IT = await import(SRC + 'intrude.js'), NL = await import(SRC + 'npc_look.js'), F = M.data_world.MATH_CAPS.FLAGS;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const inns = IR.ROOMS.filter((r) => /^(tavern|tavern_port|inn)$/.test(r.type) && r.in), rm = inns.filter((r) => r.town < 100).sort((a, b) => IN.placesOf(s, b).length - IN.placesOf(s, a).length)[0], cheb = (n, x, y) => Math.max(Math.abs(FO.realX(n.gridX) - x), Math.abs(n.gridY - y));
+  const P = IN.placesOf(s, rm), own = OW.residents(s, rm.id), beds = IR.roomSpots.all(rm, 'bed'), cell = (q) => q[0] + ',' + q[1] + ',' + (q[2] | 0); assert(own.length && P.length >= 3 && P.filter((q) => !q[3]).length === Math.max(0, beds.length - own.length) && own.every((i, k) => !beds[k] || !P.some((q) => cell(q) === cell(beds[k]))), 'à louer : les lits que la maison n\'occupe pas, puis des paillasses');
+  const calm = (i) => { const e = s.ext[i], n = getNpc(s, i); return e && i !== s.playerIdx && n.bitFlags & F.CIVIL && !(n.bitFlags & (F.HOSTILE | F.BEAST)) && (n.ageLife & 7) >= 3 && !e.follow && e.unit === undefined && !e.guet && e.cart === undefined && !e.go && !e.er && !/^(guard|child)$/.test(NL.npcRole(n, e)); }, all = [...Array(s.npcCount).keys()];
+  const far = all.filter((i) => calm(i) && s.ext[i].house && Math.max(Math.abs(s.ext[i].house[0] - rm.out[0]), Math.abs(s.ext[i].house[1] - rm.out[1])) > 80).slice(0, P.length + 2), poor = all.find((i) => calm(i) && !s.ext[i].house && s.ext[i].town !== undefined);
+  s.day = 3; s.minute = 21.2 * 60; s.w && (s.w.rid = []); for (const i of all) if (i !== s.playerIdx && !far.includes(i) && s.ext[i] && !own.includes(i)) setNpc(s, i, { copper: 0 }); for (const c of CV.cartsOf(s)) c.c = 0; // personne d\'autre n\'a de quoi ce soir
+  const spots = []; for (let r = 3; spots.length < far.length; r++) for (let d = -r; d <= r; d++) for (const [x, y] of [[rm.out[0] + d, rm.out[1] + r], [rm.out[0] + d, rm.out[1] - r]]) if (spots.length < far.length && !s.blocked(x, y) && !IR.roomAt(x, y)) spots.push([x, y]);
+  far.forEach((i, k) => { setNpc(s, i, { gridX: spots[k][0], gridY: spots[k][1], copper: 20, hunger: 60, bitFlags: getNpc(s, i).bitFlags & ~F.ASLEEP }); delete s.mind[i]; s.mindSet.delete(i); }); setNpc(s, s.playerIdx, { gridX: rm.out[0] + 300, gridY: rm.out[1] + 300 });
+  assert(IN.strayOf(s, far[0]) === 'far' && IN.strayOf(s, own[0]) === '', 'loin de chez lui ; l\'aubergiste, lui, est chez lui');
+  if (poor !== undefined) { setNpc(s, poor, { copper: IN.INN.purse }); assert(IN.strayOf(s, poor) === 'roof', 'sans logis, il a de quoi'); setNpc(s, poor, { copper: IN.INN.purse - 1 }); assert(IN.strayOf(s, poor) === '', 'sans logis ni le sou : dehors'); setNpc(s, poor, { copper: 0 }); }
+  const T = EC.townFor(s, { town: rm.town }), c0 = EC.townOf(s, T).c; assert(IN.bookBeds(s) === P.length && IN.bookBeds(s) === 0, 'autant de clients que de places, les derniers restent dehors'); const G = far.filter((i) => s.ext[i].lg);
+  assert(G.length === P.length && new Set(G.map((i) => s.ext[i].lg[4] + ',' + s.ext[i].lg[5])).size === P.length, 'chacun sa place'); s.minute = 20 * 60; IN.stepInns(s); // plus tôt : la soirée en salle
+  assert(G.every((i) => IR.roomAt(getNpc(s, i).gridX, getNpc(s, i).gridY) === rm && !(getNpc(s, i).bitFlags & F.ASLEEP)), 'hors de vue, ils sont en salle, éveillés');
+  const cost = (i) => (s.ext[i].lg[6] & 1 ? IN.INN.pallet : IN.INN.bed) + (s.ext[i].lg[6] & 4 ? IN.INN.meal : 0), sum = G.reduce((a, i) => a + cost(i), 0); IN.stepInns(s);
+  assert(G.every((i) => getNpc(s, i).copper === 20 - cost(i)) && Math.abs(EC.townOf(s, T).c - c0 - sum) < 1e-6 && G.some((i) => s.ext[i].lg[6] & 4), 'lit et soupe payés une fois, à la caisse du bourg');
+  s.minute = 23 * 60; IN.stepInns(s); const R = await import(SRC + 'npc_routine.js'); for (const i of G) { const n = getNpc(s, i), g = s.ext[i].lg; assert(n.bitFlags & F.ASLEEP && n.gridY === g[5] && FO.realX(n.gridX) === FO.realX(g[4]) && R.stepNpcRoutines.sleeps(s, i, n), 'couché dans le lit qu\'il a loué'); }
+  const Z = await M.save.loadLocalTlv((await M.save.saveLocalTlv(s)).bytes); assert(G.every((i) => Z.ext[i].lg + '' === s.ext[i].lg + '' && getNpc(Z, i).gridX === getNpc(s, i).gridX) && IN.guestsOf(Z).size === IN.guestsOf(s).size, 'rechargée en pleine nuit : ils y dorment encore');
+  s.day++; s.minute = 6.2 * 60; IN.stepInns(s); assert(G.every((i) => !s.ext[i].lg && !(getNpc(s, i).bitFlags & F.ASLEEP) && cheb(getNpc(s, i), ...spots[far.indexOf(i)]) <= 2) && IN.guestsOf(s).size === 0, 'à l\'aube, chacun repart d\'où il venait');
+  const cart = CV.cartsOf(s).find((c) => c.drv >= 0 && s.ext[c.drv]); if (cart) { // le roulier : sa charrette paie, elle l\'attend
+    const i = cart.drv, was = [cart.cx, cart.cy], q = spots[0]; Object.assign(cart, { st: 1, c: 40, cx: q[0], cy: q[1] }); for (const k of ['cp', 'rob', 'fl', 'tip', 'fix', 'bog', 'sh']) delete cart[k]; setNpc(s, i, { gridX: q[0], gridY: q[1], copper: 0, bitFlags: getNpc(s, i).bitFlags & ~(F.COMBAT | F.FLEE) }); for (const j of far) setNpc(s, j, { copper: 0 });
+    s.minute = 19.5 * 60; assert(IN.strayOf(s, i) === 'cart' && IN.bookBeds(s) === 1 && s.ext[i].lg, 'le roulier demande un lit'); IN.stepInns(s); assert(cart.c <= 40 - IN.INN.bed && getNpc(s, i).copper === 0 && M.carter.stepCarter.inn(s, cart, i) === true, 'payé sur la bourse de la charrette ; l\'attelage l\'attend');
+    s.day++; s.minute = 5.5 * 60; IN.stepInns(s); assert(!s.ext[i].lg && cheb(getNpc(s, i), ...q) <= 1 && !M.carter.stepCarter.inn(s, cart, i), 'à l\'aube, il ressort atteler'); cart.cx = was[0]; cart.cy = was[1]; cart.c = 0;
   }
-  assert(/stepCarter\.inn/.test(await src('carter')), 'branché sur le meneur');
+  const w = far[0], e = s.ext[w]; e.ride = [0, 1, 0, 0, 1]; e.rw = s.day + 1; e.mount = -1; e.lg = [rm.id, s.day, ...spots[0], ...spots[0], 0]; assert(RD.mountOf(s, w) === -1 && IN.checkIn(s, w, rm) && !IN.checkIn(s, w, rm) && getNpc(s, w).copper === 0, 'le cavalier a déjà réglé en arrivant (riders.js)'); IN.checkOut(s, w); delete e.ride; delete e.rw; delete e.mount;
+  // sous les yeux du héros : il entre par la porte, monte au lit, ressort au matin
+  s.minute = 20.6 * 60; const p = s.playerIdx, F0 = IR.roomAt.level(rm, 0).free.filter((c) => Math.max(Math.abs(c[0] - rm.in[0]), Math.abs(c[1] - rm.in[1])) > 2), hero = F0[0] || rm.free[0]; setNpc(s, w, { gridX: spots[0][0], gridY: spots[0][1], copper: 20, hunger: 5 }); s.w && (s.w.rid = []);
+  const hold = () => { setNpc(s, p, { gridX: hero[0], gridY: hero[1], hp: 200, hunger: 9, thirst: 9, fatigue: 0 }); for (const k in s.react || {}) if (s.react[k] && s.react[k].act === 'shelter') delete s.react[k]; }; hold(); assert(IN.bookBeds(s) === 1 && e.lg, 'une place de libre ce soir');
+  let door = false, bed = false; for (let k = 0; k < 2400 && !bed; k++) { hold(); SC.simTick(s); s.events.length = 0; const n = getNpc(s, w); if (n.gridX === rm.in[0] && n.gridY === rm.in[1]) door = true; bed = !!(n.bitFlags & F.ASLEEP) && e.lg && FO.realX(n.gridX) === FO.realX(e.lg[4]) && n.gridY === e.lg[5]; } assert(door && bed, 'il passe la porte et va se coucher dans son lit : ' + door + ' ' + bed);
+  const ix = IT.stepIntrusion; s.tick = Math.ceil(s.tick / 10) * 10; assert(!s.combat && ix(s, null) === 0, 'la nuit, l\'aubergiste ne chasse pas le héros de la salle');
+  s.day++; s.minute = 5 * 60; for (let k = 0; k < 2400 && e.lg; k++) { hold(); SC.simTick(s); s.events.length = 0; } assert(!e.lg && !(getNpc(s, w).bitFlags & F.ASLEEP) && IR.roomAt(getNpc(s, w).gridX, getNpc(s, w).gridY) !== rm, 'il s\'est levé et il est reparti');
+  // renoncer après minuit ne ferme que la nuit commencée la veille ; un autre être à cet indice n'est plus client
+  s.day = 9; s.minute = 21.5 * 60; setNpc(s, w, { gridX: spots[0][0], gridY: spots[0][1], copper: 20 }); IN.bookBeds(s); assert(e.lg, 'une chambre pour la nuit : ' + [IN.strayOf(s, w), s.minute, !!s.mind[w], getNpc(s, w).bitFlags, s.ext[w].town, IN.guestsOf(s).size]); s.day = 10; s.minute = 36; IN.checkOut(s, w); s.minute = 21.5 * 60; IN.bookBeds(s); assert(e.lg, 'le soir suivant, il peut redemander');
+  delete e.lg; assert(IN.guestsOf(s).has(w) && !IN.checkOut(s, w) && !IN.guestsOf(s).has(w), 'la liste des clients se remet d\'aplomb');
+  assert(/stepCarter\.inn/.test(await src('carter')) && /stepInns\(s\)/.test(await src('chores')) && /stepNpcRoutines\.lodge/.test(await src('npc_routine')), 'branché sur le meneur, les corvées et la routine');
 });
 // <<< tests puits et marchés
 // >>> tests casernes et royaume

@@ -46,6 +46,7 @@ export function snuff(s, i) {
 
 // Marche-t-il dans le noir, dehors ? (r : sa routine) Le guetteur de faction a déjà sa lanterne (ward_watch.js).
 function needs(s, i, n, e, r) {
+  if (e.lg && r && r.in) return false; // couché à l'auberge
   if (e.cart !== undefined && e.cart > 0) return true; // le roulier de nuit
   if (!r || s.tick - (r.seen | 0) > 20 || r.in || r.act === 'sleep' || isSentryKind(r.kind) || onWatch(s, i, n)) return false;
   const left = cheb(n, r.tx, r.ty); return left >= (litOf(s, i) ? 1 : CARRY.far);
