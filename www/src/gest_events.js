@@ -18,6 +18,7 @@ const SQUAD = { follow: 'beckon', hold: 'halt', goto: 'point', attack: 'point', 
 const LOCK = { cry: 'call_out', fail: 'shake_head', picked: 'nod', woken: 'startle', locked: 'shrug' };
 const HAIL_ANS = { pay: 'give', haggle: 'shrug', poor: 'shake_head', plead: 'beg_mercy', warn: 'call_out', defy: 'fist_shake' }; // sommation d'un brigand (hail.js)
 const HAIL_RE = { take: 'take', accept: 'take', strip: 'take', search: 'take', spare: 'shrug', mock: 'laugh', back: 'back_off', insist: 'point', attack: 'war_cry', chase: 'point' };
+const FLAG_G = { yes: 'nod', no: 'shake_head', rush: 'whip_reins', do: 'point' }, FLAG_CALL = { check: 'halt', beg: 'beg_mercy' }; // une charrette qu'on arrête (cart_flag.js)
 const FIST = ['jab', 'punch_r', 'hook_r', 'jab', 'uppercut'];
 const WARD = { alarm: 'call_out', challenge: 'halt', doubt: 'size_up', woken: 'startle', spot: 'point', see: 'size_up', chat: 'nod' }; // ward.js, ward_watch.js : les autres sortes (tir, chute, fonds) n'ont pas de geste ici
 
@@ -77,6 +78,10 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'robbed': return ok(i) ? [G(i, 'fist_shake', null, e.by, { cd: 8 })] : [];
     case 'hail': { if (e.k === 'call' && e.sur && ok(e.a)) return [G(e.a, 'raise_blade', { rate: 1.5 }, e.d, { cd: 2 }), G(e.a, 'halt', null, e.d, { late: 1.6, cd: 2 })]; // surgi : il se dresse d'un coup l'arme levée, puis « halte »
       const c = e.k === 'call' ? 'halt' : e.k === 'answer' ? HAIL_ANS[e.ans] : HAIL_RE[e.r]; return c && ok(e.a) ? [G(e.a, c, null, e.d, { cd: 2 })] : []; } // il hèle, elle répond, il réagit
+    case 'cart_flag': { const c = e.k === 'call' ? FLAG_CALL[e.w] || 'wave' : e.k === 'huff' ? (e.w === 'check' ? 'fist_shake' : 'shrug') : FLAG_G[e.k]; if (c) return ok(e.a) ? [G(e.a, c, null, e.d, { cd: 1 })] : [];
+      return e.k !== 'done' || !ok(e.a) ? [] : e.w === 'check' ? [G(e.a, e.c > 0 ? 'take' : 'wave', null, e.d, { cd: 1 })] : /^(food|drink|beg|buy)$/.test(e.w) ? pair(e.a, 'take', e.d, 'give') : []; }
+    case 'cart_dash': return ok(i) ? [G(i, 'whip_reins', null, -1, { cd: 4 })] : [];
+    case 'cart_off': return ok(i) && e.how !== 'bad' ? [G(i, 'wave', null, -1, { cd: 4, late: 0.6 })] : [];
     case 'equip': // l'arme équipée va au fourreau : dégainer, c'est l'événement « wield » (fil Équipement)
       return ok(i) && !(s.combat && e.slot !== 'weapon') ? [G(i, e.slot !== 'weapon' ? 'don_armor' : 'adjust_belt', null, -1, { cd: 1 })] : [];
     // --- le décor bouge : glace, toit, fantôme ---
@@ -113,7 +118,7 @@ export function simGestures(e, s, P = s.playerIdx) {
 }
 
 // Les événements qu'on lit (pour les tests et pour merge.mjs : un nom repris par un autre fil avec un autre sens se voit ici).
-simGestures.reads = ['hit', 'shove', 'nudge', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'cart_pull', 'cart_flee', 'ally_heal',
+simGestures.reads = ['hit', 'shove', 'nudge', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'cart_pull', 'cart_flee', 'cart_flag', 'cart_dash', 'cart_off', 'ally_heal',
   'fracture', 'gash', 'trap', 'splint', 'prosthetic', 'mended', 'ghost_chill', 'mourn', 'ritual', 'weapon_named', 'feat', 'disc_up', 'talent',
   'tamed', 'force_up', 'knack_up', 'betrothal', 'lesson_letters', 'coin',
   'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'ice_creak', 'ice_break', 'ghost_rise',

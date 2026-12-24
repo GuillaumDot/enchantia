@@ -1,12 +1,13 @@
 // www/src/hail_road.js — Sommations sur les grands chemins (pur, 0 DOM/Three/aléa) : rouliers, cavaliers et voyageurs à pied sont
-// hélés comme tout le monde (hail.js, hail_npc.js). Ce qui change : le roulier ne laisse pas sa charrette (il ne fuit pas, il ne peut
-// pas distancer un homme à pied) et le brigand veut sa charge, sacs et tonneaux qui passent pour de vrai de la charrette à son sac
+// hélés comme tout le monde (hail.js, hail_npc.js). Ce qui change : le roulier ne laisse pas sa charrette (il paie, ou force le passage
+// au trot quand sa charge est légère : whips) et le brigand veut sa charge, sacs et tonneaux qui passent pour de vrai de la charrette à son sac
 // (loot) ; le cavalier peut piquer des deux et filer au galop (gallop : riders lit stepRiders.hold, cart_heist.js), et un homme à pied
 // ne le rattrape pas. Pendant l'échange chacun s'arrête : carter.stepCarter, carter.stepWalkers et le crochet des cavaliers lisent
 // s.react[i].act === 'hail'. État : s.hl.gal = { cavalier: pas jusqu'auquel il galope } (transitoire, rien n'est sauvegardé).
 import { cartsOf } from './caravan.js';
 import { mountOf } from './riders.js';
 import { GOODS } from './economy.js';
+import { dares, startRush, rushing } from './cart_rush.js';
 
 export const ROAD = Object.freeze({ load: 2, gallop: 300, more: 1 }); // unités de charge demandées ; pas de galop ; de plus à la fouille
 
@@ -33,4 +34,8 @@ export function loot(s, b, v, n) {
 
 // Le cavalier v pique des deux : il galope ROAD.gallop pas (riders : cases de plus par minute, de jour comme de nuit).
 export function gallop(s, v) { const H = s.hl || (s.hl = { b: {}, dn: {}, hh: {} }); (H.gal || (H.gal = {}))[v] = s.tick + ROAD.gallop; }
+// Le roulier v fouette sa bête et force le passage (cart_rush.js) : une charge légère, une bête fraîche, la voie libre et du cran.
+export function whips(s, v) { const c = cartOfV(s, v); if (c) startRush(s, c); return !!c; }
+whips.dares = (s, v, h) => { const c = cartOfV(s, v); return !!c && dares(s, c, h); };
+whips.on = (s, v) => { const c = cartOfV(s, v); return !!c && rushing(s, c.id); };
 gallop.on = (s, v) => !!(s.hl && s.hl.gal && s.hl.gal[v] > s.tick);

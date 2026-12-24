@@ -12,14 +12,14 @@ import { LINK, ROAD, softOf, wetOf, mudAt, mudCell, climbs } from './cart_road.j
 // kg d'un lot de chaque marchandise (ordre d'economy.GOODS, 12 en moyenne) ; charrette à vide ; part du poids que retient une bonne
 // route, chaque point de boue, la neige, un moyeu traîné ; effort tenu au pas d'une case par minute, effort de plus par minute de
 // plus, minutes au plus ; effort sans fatigue, souffle perdu par minute d'effort au-delà, rendu par minute d'arrêt, seuil où l'on
-// s'arrête, heures de la halte, force perdue à bout de souffle ; part du poids porté qui freine un cheval monté, et par point de boue.
+// s'arrête, heures de la halte, force perdue à bout de souffle ; part du poids porté qui freine un cheval monté, et par point de boue ; kg d'un voyageur à bord.
 export const LOAD = Object.freeze({ kg: [13, 6, 11, 9, 16, 14, 12, 20, 22, 13, 6, 3, 12], unit: 12, cart: 240, roll: 0.06, mud: 0.014, snow: 0.05, hub: 0.25, ease: 0.6, step: 0.4, max: 6,
-  calm: 0.45, tire: 6, rest: 6, blow: 100, halt: 0.15, weak: 0.25, rider: 0.12, ride: 0.012 });
+  calm: 0.45, tire: 6, rest: 6, blow: 100, halt: 0.15, weak: 0.25, rider: 0.12, ride: 0.012, body: 80 });
 const force = (s, h) => (!(h >= 0) ? 0 : LINK.heft ? LINK.heft.forceOf(s, h) : 110 + ((s.ext[h] || {}).lv || 2) * 15);
 
 // Poids d'un chargement { bien: lots } en kg, et de l'attelage entier (la charrette et sa charge).
 export function cargoKg(g) { let kg = 0; for (const k in g || {}) kg += (g[k] || 0) * (LOAD.kg[k] ?? LOAD.unit); return Math.round(kg); }
-export const rigKg = (c) => rigKg.empty(c) + cargoKg(c.g);
+export const rigKg = (c) => rigKg.empty(c) + cargoKg(c.g) + (c.ps ? c.ps.length * LOAD.body : 0); // c.ps : ceux qu'elle emmène (cart_lift.js)
 rigKg.empty = () => (LINK.heft ? LINK.heft.massOf('prop_cart') : LOAD.cart);
 // Part du poids que le sol retient quand ça roule : boue 0 à 24, neige qui tient sur route ferme, roue cassée traînée sur le moyeu.
 export function rollOf(s, mud = 0, wh = 0) { return LOAD.roll + mud * LOAD.mud + (mud < ROAD.slow && worldOf(s).cl.snow >= CLIMATE.snow ? LOAD.snow : 0) + (wh === 2 ? LOAD.hub : 0); }

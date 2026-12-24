@@ -819,7 +819,7 @@ Object.assign(EXPORTS, {
   hail_npc: 'stepHails',
   hail_hero: 'hailOn hailBegin hailAnswer hailStep hailChoices hailChoose',
   hail_fx: 'feedHailFx',
-  hail_road: 'ROAD cartOfV loadOf mounted loot gallop' });
+  hail_road: 'ROAD cartOfV loadOf mounted loot gallop whips' });
 // <<< sommations des brigands
 // >>> capsules des habits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('cloth_caps'); ALL.push('cloth_caps', 'gfx_caps', 'arm_clear');
@@ -1629,6 +1629,16 @@ Object.assign(EXPORTS, {
   trade_css: 'TRADE_CSS',
   ui_trade: 'renderTrade' });
 // <<< fenêtre de commerce
+// >>> charrettes : arrêts : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('cart_flag', 'cart_flag_do', 'cart_flag_lines', 'cart_lift', 'cart_rush'); ALL.push('cart_flag', 'cart_flag_do', 'cart_flag_lines', 'cart_lift', 'cart_rush', 'cart_flag_fx');
+Object.assign(EXPORTS, {
+  cart_flag: 'FLAG flagOf whyFlag raiseFlag stepFlags',
+  cart_flag_do: 'DEAL priceOf answerFlag settleFlag',
+  cart_flag_lines: 'CALL YES NO RUSH HUFF DO DONE OFF flagLine LATE',
+  cart_lift: 'LIFT aboard rideGain board alight stepLift',
+  cart_rush: 'RUSHC rushing canRush dares startRush stepRush',
+  cart_flag_fx: 'seatLift feedFlagFx' });
+// <<< charrettes : arrêts
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -6468,6 +6478,88 @@ await test('Charrettes : voies jusqu\'au relais des bourgs, personne ne traverse
   const GC = await import(SRC + 'gfx_cargo.js'); assert(JSON.stringify(GC.cargoOf({ 0: 10, 4: 8, 9: 1 })) === '[[0,2],[4,2],[9,1]]' && GC.cargoOf({}).length === 0, 'sacs, tonneaux, caisses');
 });
 // <<< tests charrettes voies
+// >>> tests charrettes : arrêts
+// Un monde à la graine 7, un attelage seul sur sa route, le héros au loin. run(n) : n minutes (attelages, voyageurs, arrêts) ; man : quelqu'un au bord de
+// la route ; goal : ce qu'il a en tête est en (x, y) ; heart : le tempérament du roulier.
+const flagWorld = () => {
+  const CV = M.caravan, CR = M.cart_road, s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); M.world_tick.installWorld(s); s.day = 3; s.minute = 600; s.weather = 0; s.mind = s.mind || {}; s.react = {}; const L = CV.cartsOf(s), up = (c) => { for (const i of [c.drv, c.h]) if (i >= 0) setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP, fatigue: 0, hunger: 0, thirst: 0 }); };
+  const run = (n) => { for (let k = 0; k < n; k++) { s.minute++; s.tick += 10; for (const q of L) up(q); CV.stepCarts(s); M.cart_lift.stepLift(s); M.cart_flag.stepFlags(s); } };
+  for (let k = 0; k < 90; k++) { s.minute++; s.tick += 10; for (const q of L) up(q); CV.stepCarts(s); }
+  const open = (q) => { const n = CR.roadLen(q.r); if (q.st !== 0 || q.to === q.own || !(q.drv >= 0) || q.by || q.bog > 0 || M.cart_halt.haltsOf(q.r).some((h) => { const j = (h.k - q.k) * q.d; return j > -2 && j < 60; })) return false; for (let j = -32; j <= 50; j++) { const k = q.k + j * q.d; if (k < 0 || k >= n || (j >= 0 && j < 14 && M.cart_lane.laneAt.narrow(s, q.r, k))) return false; } return true; };
+  let c = null; for (let k = 0; k < 400 && !(c = L.find(open)); k++) { s.minute++; s.tick += 10; for (const q of L) up(q); CV.stepCarts(s); } if (!c) throw new Error('aucun attelage en pleine route'); s.minute = 600; c.g = { 1: 4 }; c.tw = 0; c.c = 60;
+  for (let i = 0; i < s.npcCount; i++) { const z = getNpc(s, i, {}); if (i !== c.drv && i !== c.h && Math.hypot(z.gridX - c.cx, z.gridY - c.cy) < 60) setNpc(s, i, { gridX: z.gridX + 900 }); } // route déserte
+  L.splice(0, L.length, c); delete s.wt.cartAt; s.events.length = 0;
+  const move = (i, r) => { for (let a = 0; a < 16; a++) { const x = Math.round(c.cx + Math.cos(a * Math.PI / 8) * r), y = Math.round(c.cy + Math.sin(a * Math.PI / 8) * r); if (!s.blocked(x, y) && !(x === c.x && y === c.y) && !(x === c.cx && y === c.cy)) { setNpc(s, i, { gridX: x, gridY: y }); return; } } };
+  const man = (o = {}, e = {}) => { const i = spawn(s, { gridX: c.cx, gridY: c.cy, faction: 1, bitFlags: FL.CIVIL, level: 2, ageLife: 3, hp: 100, maxHp: 100, ...o }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, town: c.own, cls: 5, home: [c.cx + 200, c.cy], ...e }; move(i, 3); return i; };
+  const goal = (i, x, y) => { s.mind[i] = { k: 'visit', tx: x, ty: y, S: [{ k: 'go', x, y }], si: 0 }; }, heart = (i, t) => { s.ext[i].tmp = { gentle: 4, grim: 11, bold: 3, wary: 2, sly: 6 }[t]; };
+  const free = () => { for (let k = 0; k < 200 && !M.cart_rush.canRush(s, c); k++) run(1); }; // jusqu'à une portion droite et dégagée
+  return { s, c, d: c.drv, run, man, move, goal, heart, free };
+};
+await test('Arrêter une charrette : un voyageur demande une place, le roulier s\'arrête ou refuse ; il monte, pèse, descend près d\'où il va, son but intact', async () => {
+  const F = M.cart_flag, D = M.cart_flag_do, LF = M.cart_lift, CV = M.caravan, CR = M.cart_road, LN = M.cart_flag_lines, w = flagWorld(), { s, c, d } = w, T = M.settlement.SETTLEMENTS;
+  const P = CR.PATHS[c.r], q = c.k + c.d * 45, gx = P[q * 2], gy = P[q * 2 + 1], i = w.man({ copper: 9 }), e = s.ext[i], m0 = (n) => getNpc(s, n).copper | 0;
+  // sans raison, il ne fait pas signe ; un but au loin sur cette route en est une, un but derrière lui n'en est pas
+  assert(F.whyFlag(s, c, i) === null, 'personne n\'arrête une charrette pour rien'); w.goal(i, gx, gy); const o = F.whyFlag(s, c, i); assert(o && o.k === 'ride' && o.gain >= F.FLAG.gain, 'sa route : ' + JSON.stringify(o));
+  w.goal(i, P[(c.k - c.d * 30) * 2], P[(c.k - c.d * 30) * 2 + 1]); assert(F.whyFlag(s, c, i) === null, 'elle va dans l\'autre sens'); w.goal(i, gx, gy);
+  // la réponse du roulier : rancune, plus de place, trop lourd, le soir, la bourse
+  w.heart(d, 'grim'); const A = (h = 60, z = o) => D.answerFlag(s, c, { ...z, i }, h); assert(A().a === 'yes' && A().c > 0, 'il paie sa place ' + JSON.stringify(A()));
+  M.mind_will.favor(s, d, i, -60); assert(A().why === 'grudge', 'il lui en veut'); M.mind_will.favor(s, d, i, 60); c.ps = [1, 2]; assert(A().why === 'full', 'complet'); delete c.ps; const g0 = c.g; c.g = { 7: 60 }; assert(A().why === 'heavy', 'trop chargé'); c.g = g0; s.minute = 18.5 * 60; assert(A().why === 'late', 'le soir'); s.minute = 700;
+  setNpc(s, i, { copper: 0 }); assert(A().why === 'broke' && (w.heart(d, 'gentle'), A().a === 'yes' && A().c === 0), 'sans le sou : au bon cœur du roulier'); setNpc(s, i, { copper: 9 }); w.heart(d, 'grim');
+  // de bout en bout : il appelle, elle s'arrête, il vient à la roue, il monte, l'attelage repart avec lui
+  const home = e.home.slice(), kg0 = M.cart_load.rigKg(c), cu = m0(i), box = c.c; s.events.length = 0; w.run(2); assert(F.flagOf(s, c.id) && s.react[i].act === 'hail', 'il fait signe'); const k1 = c.k; w.run(1); const kk = c.k; w.run(1); assert(c.k === kk && Math.abs(kk - k1) <= 2, 'elle attend');
+  w.run(12); const said = () => s.events.filter((x) => x.t === 'cart_flag').map((x) => x.k).join(); assert(LF.aboard(s, i) && c.ps[0] === i && said() === 'call,yes,done' && s.events.every((x) => x.t !== 'cart_flag' || (x.line && !/[{}]/.test(x.line))), 'à bord : ' + said()); const paid = cu - m0(i);
+  assert(paid > 0 && Math.abs(c.c - box - paid) < 0.01 && M.cart_load.rigKg(c) === kg0 + M.cart_load.LOAD.body, 'payé de sa bourse à la caisse, et il pèse'); assert(!s.react[i] && F.whyFlag(s, c, i) === null, 'l\'échange est clos');
+  const p0 = c.k; w.run(12); const n1 = getNpc(s, i); assert(c.k !== p0 && n1.gridX === c.cx && n1.gridY === c.cy && s.mind[i].S[s.mind[i].si].x === gx, 'il roule avec elle, son but l\'attend ' + JSON.stringify([p0, c.k, n1.gridX, n1.gridY, c.cx, c.cy, s.mind[i], e.lift, s.events.map((x) => x.t + (x.k || x.how || ''))]));
+  // coupée en route, la partie reprend avec lui à bord
+  const J = JSON.parse(JSON.stringify([c.ps, e.lift, e.cart, e.home])); assert(J[0][0] === i && J[1][0] === c.id && J[2] === 0, 'à bord dans la sauvegarde');
+  s.events.length = 0; for (let k = 0; k < 160 && LF.aboard(s, i); k++) w.run(1); const off = s.events.find((x) => x.t === 'cart_off'), n2 = getNpc(s, i); assert(off && off.how === 'here' && LN.OFF.here.length && Math.max(Math.abs(n2.gridX - gx), Math.abs(n2.gridY - gy)) <= 6, 'descendu près de son but ' + JSON.stringify([off && off.how, n2.gridX, n2.gridY, gx, gy]));
+  assert(!c.ps && !e.lift && e.cart === undefined && e.home[0] === home[0] && e.home[1] === home[1] && !s.blocked(n2.gridX, n2.gridY), 'chez lui n\'a pas bougé, et il est à pied sur du libre');
+});
+await test('Arrêter une charrette : le garde contrôle, l\'amende va au bourg, le roulier hardi force le passage et le guet s\'en souvient ; le brigand reste derrière', async () => {
+  const F = M.cart_flag, D = M.cart_flag_do, R = M.cart_rush, w = flagWorld(), { s, c, d } = w, SE = M.settlement.SETTLEMENTS, eco = () => s.w.eco.t[T.id].c, P = M.cart_road.PATHS[c.r];
+  const T = SE.filter((t) => t.r > 0 && t.id !== c.own).sort((a, b) => near(a) - near(b))[0]; function near(t) { let v = 1e9; for (let k = c.k; k >= 0 && k < M.cart_road.roadLen(c.r); k += c.d) v = Math.min(v, Math.hypot(P[k * 2] - t.x, P[k * 2 + 1] - t.y) - t.r); return v; }
+  const o = (m, k = 'check') => ({ k, town: T.id, m, i: g, v: d, good: -1, gain: 0, c: 0 }), g = w.man({ level: 9 }, { town: T.id, cls: 0, gear: { weapon: 'spear_iron', armor: 'mail' } }); assert(M.law_npc.isWatch(s, g), 'un homme du guet');
+  // l'argent : du roulier au bourg, au garde s'il se sert, jamais créé
+  c.c = 100; let b0 = eco(), r = D.settleFlag(s, c, o('ban')); assert(r.r === 'ban' && r.c === D.DEAL.fee.ban && c.c === 100 - r.c && Math.abs(eco() - b0 - r.c) < 0.01, 'l\'amende va au bourg'); const cu = getNpc(s, g).copper; r = D.settleFlag(s, c, o('bribe')); assert(r.c === D.DEAL.fee.bribe && getNpc(s, g).copper === cu + r.c, 'le pot-de-vin dans sa poche');
+  c.c = 0; assert(D.settleFlag(s, c, o('esc')).r === 'mild' && c.c === 0, 'rien à prendre, il passe'); c.c = 100; assert(D.settleFlag(s, c, o('')).r === 'ok' && c.c === 100, 'en règle : rien à payer');
+  // forcer le passage : un hardi, bête fraîche, charge légère, route libre
+  c.g = { 1: 2 }; c.tw = 0; w.heart(d, 'wary'); assert(R.canRush(s, c), 'il pourrait filer ' + JSON.stringify([c.st, c.k, c.d, c.x, c.y, c.cx, c.cy, R.canRush.effort(s, c).toFixed(2), [1, 2, 3, 4, 5].map((j) => { const k = c.k + j * c.d, L = M.cart_lane.lanePath(s, c.r, c.d), w = s.wt.cartAt && s.wt.cartAt.get(L[k * 2] * 4096 + L[k * 2 + 1]); return [k, M.cart_lane.laneAt.narrow(s, c.r, k), w && w.id]; })])); assert(!R.dares(s, c, 0), 'le craintif s\'arrête ' + JSON.stringify(M.mind_will.willOf(s, d))); w.heart(d, 'bold'); assert(R.dares(s, c, 0) && !R.dares(s, c, 99) && D.answerFlag(s, c, o('ban'), 0).a === 'rush' && D.answerFlag(s, c, o('ban'), 99).a === 'yes', 'le hardi, pas toujours');
+  const g0 = c.g; c.g = { 7: 60 }; assert(!R.canRush(s, c), 'trop chargé pour filer'); c.g = g0; const k0 = c.k; R.startRush(s, c); w.run(10); assert(Math.abs(c.k - k0) >= 10 && (c.tw > 0 || Math.abs(c.k - k0) === 10), 'il file, sa bête s\'essouffle ' + Math.abs(c.k - k0)); w.run(20); assert(!R.rushing(s, c.id), 'puis reprend son pas');
+  // le lendemain, au bourg qui la cherche, on la reconnaît ; ailleurs, et quand elle s'en va, non
+  const L = M.cart_lane.lanePath(s, c.r, c.d), dT = (k) => Math.hypot(P[k * 2] - T.x, P[k * 2 + 1] - T.y); let k = c.k; while (k > 8 && k < M.cart_road.roadLen(c.r) - 8 && dT(k) > T.r + F.FLAG.gate - 4) k += c.d;
+  s.wt.flag = null; c.eva = T.id; setNpc(s, g, { gridX: c.cx + 3, gridY: c.cy }); if (dT(c.k) > T.r + F.FLAG.gate + 3) assert(!F.whyFlag(s, c, g), 'loin de son bourg, il ne contrôle rien');
+  assert(dT(k) <= T.r + F.FLAG.gate, 'sa route passe au bourg ' + JSON.stringify([c.k, k, dT(k), T.r, T.id, c.to, c.own])); c.k = k; [c.x, c.y] = [L[k * 2], L[k * 2 + 1]]; [c.cx, c.cy] = [L[(k - c.d) * 2], L[(k - c.d) * 2 + 1]]; setNpc(s, d, { gridX: c.cx, gridY: c.cy }); setNpc(s, c.h, { gridX: c.x, gridY: c.y }); w.move(g, 3);
+  const y = F.whyFlag(s, c, g); assert(y && y.k === 'check' && y.m === 'esc' && y.town === T.id, 'reconnue : ' + JSON.stringify(y)); setNpc(s, g, { bitFlags: getNpc(s, g).bitFlags | FL.ASLEEP }); assert(!F.whyFlag(s, c, g), 'un garde qui dort ne voit rien'); setNpc(s, g, { bitFlags: getNpc(s, g).bitFlags & ~FL.ASLEEP });
+  w.heart(d, 'wary'); s.events.length = 0; w.run(1); const q0 = c.c; w.run(18); const ev = s.events.filter((x) => x.t === 'cart_flag'), z = ev[ev.length - 1]; assert(z.k === 'done' && z.r === 'esc' && z.c === D.DEAL.fee.esc && c.eva === undefined && ev.filter((x) => x.k === 'do').length === 2 && new Set(ev.map((x) => x.line)).size === ev.length, 'il paie, l\'affaire est close ' + ev.map((x) => x.k + ':' + x.line).join(' / ')); assert(c.c <= q0 - z.c + 0.01, 'de la caisse');
+  // un brigand hèle le même homme : il fouette sa bête, l'autre reste planté
+  const b = w.man({ faction: 2, bitFlags: FL.HOSTILE, level: 5 }); c.tw = 0; w.heart(d, 'bold'); w.free(); assert(R.canRush(s, c), 'la voie est libre'); const say = () => { s.tick += 7; return M.hail.npcAnswer(s, d, b, { k: 'load', c: 2, f: '' }, 0); }; setNpc(s, g, { gridX: c.cx + 500 }); w.move(b, 3); let flee = 0; for (let h = 0; h < 60; h++) if (say() === 'flee') flee++;
+  assert(flee > 0 && flee < 60, 'parfois il fouette ' + flee); assert(M.hail_road.whips(s, d) && M.hail.reactTo(s, b, d, 'flee', { k: 'load', c: 2, f: '' }).r === 'mock', 'on ne le rattrape pas'); w.heart(d, 'wary'); s.wt.rush.clear(); for (let h = 0; h < 60; h++) assert(say() !== 'flee', 'le craintif, jamais');
+});
+await test('Arrêter une charrette : l\'affamé achète ou mendie, le blessé est emmené, le client fait son marché sur la route ; rien de créé, rien qui bloque', async () => {
+  const F = M.cart_flag, D = M.cart_flag_do, LF = M.cart_lift, w = flagWorld(), { s, c, d } = w, copper = () => { let t = 0; for (let i = 0; i < s.npcCount; i++) t += getNpc(s, i).copper | 0; return t + c.c; };
+  c.g = { 1: 6, 4: 3 }; const i = w.man({ copper: 20, hunger: 200 }); let o = F.whyFlag(s, c, i); assert(o && o.k === 'food' && o.good === 1, 'il a faim ' + JSON.stringify(o)); w.heart(d, 'gentle'); const all = copper();
+  s.events.length = 0; w.run(14); const e1 = s.events.filter((x) => x.t === 'cart_flag'), last = e1[e1.length - 1]; assert(last.k === 'done' && last.w === 'food' && last.c > 0 && c.g[1] === 5 && getNpc(s, i).hunger < 160 && Math.abs(copper() - all) < 0.01, 'il mange, il a payé ' + JSON.stringify(last)); assert(F.whyFlag(s, c, i) === null, 'rassasié');
+  setNpc(s, i, { copper: 0, hunger: 200 }); o = F.whyFlag(s, c, i); assert(o.k === 'beg' && D.answerFlag(s, c, { ...o, i }, 90).a === 'yes', 'sans le sou il mendie, le bon cœur donne'); w.heart(d, 'sly'); if (M.soul.soulOf(s, d) < M.soul.SOUL.good) assert(D.answerFlag(s, c, { ...o, i }, 90).why === 'mean', 'le dur refuse');
+  setNpc(s, i, { hunger: 10, thirst: 200, copper: 20 }); o = F.whyFlag(s, c, i); assert(o.k === 'drink' && o.good === 4, 'un godet');
+  // le blessé : gratis, au bourg où elle va, couché dans la caisse
+  setNpc(s, i, { thirst: 0, hp: 20, maxHp: 100 }); o = F.whyFlag(s, c, i); { assert(o && o.k === 'hurt', 'il saigne ' + JSON.stringify(o)); w.heart(d, 'gentle'); assert(D.answerFlag(s, c, { ...o, i }, 90).c === 0, 'gratis'); const op = M.mind_will.affOf(s, i, d); D.settleFlag(s, c, { ...o, i, c: 0 }); assert(LF.aboard(s, i) && M.mind_will.affOf(s, i, d) > op, 'emmené, il s\'en souvient'); }
+  // la charrette verse : tout le monde descend ; celle qui n'existe plus rend son voyageur le lendemain
+  c.tip = 5; s.events.length = 0; LF.stepLift(s); assert(!LF.aboard(s, i) && !c.ps && s.events.some((x) => x.t === 'cart_off' && x.how === 'bad'), 'versée, il est par terre'); delete c.tip;
+  LF.board(s, c, i, c.cx + 90, c.cy); delete c.ps; s.day++; LF.stepLift(s); assert(!s.ext[i].lift && s.ext[i].cart === undefined, 'jamais oublié à bord');
+  // ce qui interdit l'arrêt : un compagnon du héros, un endormi, une charrette en panne, et deux signes de suite
+  setNpc(s, i, { hp: 100, hunger: 200, copper: 20 }); w.move(i, 2); assert(F.whyFlag(s, c, i), 'de nouveau faim'); s.ext[i].follow = 1; assert(!F.whyFlag(s, c, i), 'il suit le héros'); delete s.ext[i].follow; setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags | FL.ASLEEP }); assert(!F.whyFlag(s, c, i), 'il dort'); setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
+  s.wt.flag = null; c.jb = ['nail', 9]; s.events.length = 0; F.stepFlags(s); assert(!s.events.length, 'à l\'ouvrage : on le laisse'); delete c.jb; F.stepFlags(s); assert(F.flagOf(s, c.id) && s.events.length === 1, 'un signe ' + JSON.stringify([F.whyFlag(s, c, i), s.events, s.minute, c, getNpc(s, i).gridX, getNpc(s, i).gridY])); setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags | FL.COMBAT }); F.stepFlags(s); assert(!F.flagOf(s, c.id) && !s.react[i], 'on l\'attaque : l\'attelage est rendu à sa route');
+  // celui qui allait au marché : le foyer paie la charrette, le bourg n'y est pour rien, le panier est à ranger, et l'on n'y retourne pas le même jour
+  setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.COMBAT, gridX: c.cx + 500 }); const HO = M.water_home.homeOf; let k = -1; for (let j = 0; j < s.npcCount && k < 0; j++) { const H = s.ext[j] && s.ext[j].town >= 0 && !s.ext[j].cart && getNpc(s, j).bitFlags & FL.ALIVE ? HO(s, j) : null; if (H && H.who === j && H.L.length > 1) k = j; }
+  assert(k >= 0, 'un foyer'); const H = HO(s, k), T = s.w.eco.t[s.ext[k].town], purse = () => H.L.reduce((a, j) => a + (getNpc(s, j).copper | 0), 0); for (const j of H.L) setNpc(s, j, { copper: 30 }); setNpc(s, k, { bitFlags: getNpc(s, k).bitFlags & ~FL.ASLEEP, hunger: 0, thirst: 0 }); c.g = { 1: 9, 3: 2 }; s.mind[k] = { k: 'market', S: [{ k: 'shop' }, { k: 'stow' }], si: 0 }; w.move(k, 2); s.wt.flag = null;
+  if (s.rt && s.rt[k]) s.rt[k] = null; const y = F.whyFlag(s, c, k); assert(y && y.k === 'buy' && y.good === -1, 'son marché est là ' + JSON.stringify([y, s.ext[k].cart, getNpc(s, k).bitFlags])); const t0 = T.c, p0 = purse(), b0 = c.c, r = D.settleFlag(s, c, { ...y, i: k });
+  assert(r.r === 'buy' && r.c > 0 && T.c === t0 && purse() === p0 - r.c && Math.abs(c.c - b0 - r.c) < 0.01 && (c.g[1] | 0) + (c.g[3] | 0) < 11 && s.mind[k].pk > 0 && s.mind[k].S[s.mind[k].si].k === 'stow', 'payé, à ranger ' + JSON.stringify([r, p0, purse()]));
+  assert(s.wt.mk.get(H.k) === s.day, 'pas deux marchés le même jour'); for (const j of H.L) setNpc(s, j, { copper: 0 }); s.mind[k].si = 0; assert(!F.whyFlag(s, c, k) && D.settleFlag(s, c, { ...y, i: k }).r === 'none' && T.c === t0, 'sans le sou : rien ne bouge');
+  // les gestes et les bulles : chaque temps de l'échange a le sien
+  const G = M.gest_events || await import(SRC + 'gest_events.js'); for (const k of ['call', 'yes', 'no', 'rush', 'huff', 'do']) assert(G.simGestures({ t: 'cart_flag', k, w: 'check', a: i, d }, s, 0).length === 1, 'geste ' + k); assert(G.simGestures({ t: 'cart_flag', k: 'done', w: 'food', a: i, d }, s, 0).length === 2, 'de la main à la main');
+});
+// <<< tests charrettes : arrêts
 // >>> tests braquage
 await test('Braquage : le roulier cède, détale ou se bat, on le jette à bas, son cheval se vole, se monte et se revend ; cavalier hélé, désarçonné, dépouillé', async () => {
   const CV = M.caravan, CR = M.cart_road, CJ = M.cart_jobs, HE = M.cart_heist, SD = M.steed, RD = M.riders, CM = M.cart_make, RP = M.repute, SQ = await import(SRC + 'squad.js'), EC = M.economy, ST = M.settlement, NI = await import(SRC + 'interact_npc.js');

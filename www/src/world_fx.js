@@ -10,7 +10,7 @@ import { worldBrief } from './world_tick.js';
 import { GOOD_FR, GOODS } from './economy.js';
 import { purseOf, coinText, COIN } from './money.js';
 import { feedGhostFx } from './ghost_fx.js'; import { feedZoneFx } from './zone_fx.js';
-import { feedCartFx } from './cart_fx.js';
+import { feedCartFx } from './cart_fx.js'; import { feedFlagFx } from './cart_flag_fx.js';
 
 const N = {}, TOWN = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t])), nm = (id) => (TOWN[id] ? TOWN[id].name : 'Le bourg'), to = (id) => (TOWN[id] ? placeTo(TOWN[id].name) : 'au bourg'), of = (id) => (TOWN[id] ? placeOf(TOWN[id].name) : 'du bourg'), HEAR = 60;
 const CAUSE = { drought: 'La sécheresse a grillé', blight: 'La rouille a gâté', locusts: 'Les criquets ont rasé', hailstorm: 'La grêle a haché', frost: 'Le gel a tué' };
@@ -58,7 +58,7 @@ export function feedWorldFx(app, ev) {
     if (e.t === 'ice_creak') { if (s.tick - F.creak < 80) continue; F.creak = s.tick; }
     const snd = SND[e.t]; if (snd && near && (e.t !== 'decay' || e.stage === 3)) { if (e.x === undefined && !T) playUi(snd[0], snd[1]); else playAt(snd[0], x * 2, 1, y * 2, snd[1]); }
     const txt = worldToast(e, near, mine); if (txt && lifeToast(app, txt)) k++;
-    k += feedCartFx(app, e, near); // rouliers : enlisement, entraide, relève, braquage, chargement ouvert
+    k += feedCartFx(app, e, near) + feedFlagFx(app, e, near); // rouliers : enlisement, entraide, relève, braquage, chargement ouvert
     if (e.t === 'blaze' || e.t === 'blaze_out' || e.t === 'decay' || e.t === 'cart_wreck' || e.t === 'cart_rot') app.ctx.needsResync = app.ctx.needsResync || false;
   }
   const j = s.wt && s.wt.jingle ? 1 : 0;
