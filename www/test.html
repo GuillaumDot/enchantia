@@ -4317,7 +4317,7 @@ await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de pro
   const menus = await src('ui_menus'); for (const a of ['disc', 'repute', 'forge', 'alchemy', 'circle', 'almanac']) assert(new RegExp('\\b' + a + ": \\['character', \\d, \\d\\]").test(menus), 'raccourci ' + a);
   if (HAS_DOM) {
     const U = await import(SRC + 'ui_menus.js'), app = { state: s, pauseGpuForMenu() {} };
-    for (const [a, n, on] of [['disc', 3, 'Disciplines'], ['repute', 3, 'Renommée'], ['forge', 5, 'Forge'], ['alchemy', 5, 'Alchimie'], ['circle', 5, 'Cercle'], ['almanac', 3, 'Almanach'], ['legends', 3, 'Légendes']]) {
+    for (const [a, n, on] of [['disc', 3, 'Disciplines'], ['repute', 3, 'Renommée'], ['forge', 5, 'Forge'], ['alchemy', 5, 'Alchimie'], ['circle', 5, 'Cercle'], ['almanac', 4, 'Almanach'], ['legends', 4, 'Légendes'], ['zones', 4, 'Pays']]) {
       const win = U.openWindow(app, a), bar = win.body.querySelector('.win-pages');
       assert(bar && bar.children.length === n && bar.querySelector('.on').textContent === on && win.tabs.children.length <= 5 && win.body.querySelector('.win-page').children.length > 0, 'page ' + a);
     }
