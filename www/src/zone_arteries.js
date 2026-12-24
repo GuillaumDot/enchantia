@@ -4,7 +4,7 @@
 //   le souterrain   under_road.js (butin et gens entre les bas-fonds de Z1 et les ruines de Z4)
 //   le ciel   air_lanes.js (fumée, cendre, odeurs au vent)   air_life.js (bêtes qui fuient, flairent, migrent ; le wyrm)
 // Écrit Z.a (zone_state.js). Forme : br { clé: [état, échéance, cause, bois, pierre, journées, bourg, gestes] } (bridge_state.js), rv [9], ws [5],
-// ug [état, échéance, 4 bouches] ; et, ajoutés au bout : bg barges, uq convois sous terre, pf panaches.
+// ug [état, échéance, 4 bouches] ; et, ajoutés au bout : bg barges (bt : la minute où elles en sont), uq convois sous terre, pf panaches.
 //   stepArteries(s, G, Z, beat, t)   mêmes arguments que zone_loop.stepZoneLoop
 //   stepArteries.install(s, G, Z)    monde neuf ou repris : ce qui manque est créé, les ponts rompus sont remis dans la grille
 //   stepArteries.check(s, G, Z) : '' ou le premier défaut

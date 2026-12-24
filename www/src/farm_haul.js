@@ -19,7 +19,7 @@ import { takeFish } from './fish_stock.js';
 import { crewsOf } from './mine_jobs.js';
 import { burningAt } from './fire.js';
 import { farmCrops } from './farm_crop.js';
-import { loopOf, loopAt, living, r1, nearTown as tutor } from './zone_ledger.js';
+import { loopOf, loopAt, living, heroKin, r1, nearTown as tutor } from './zone_ledger.js';
 import { GOOD_ITEM } from './foyer_loot.js';
 import { tripAt, trip } from './zone_walk.js';
 
@@ -82,7 +82,7 @@ export function stepHaul(s, t) {
 function leave(s, Q, p, t) { // la réserve déborde : l'un d'eux charge son dos
   const H = Q.h[p.key]; if (!H || workRate(s, p.key) < 1 || Q.c.some((c) => c.p === p.key) || p.town < 0) return 0;
   let k = -1; for (const g in H) if (H[g] >= HAUL.full && (k < 0 || H[g] > H[k])) k = +g; if (k < 0) return 0;
-  const L = handsAt(s, p); if (L.length < 2) return 0; // il faut quelqu'un pour garder le lieu
+  const L = handsAt(s, p).filter((j) => !heroKin(s, j)); if (L.length < 2) return 0; // il faut quelqu'un pour garder le lieu
   const i = L[t.d % L.length], T = SETTLEMENTS[p.town], e = s.ext[i], q = HAUL.pack, key = GOOD_ITEM[k], n = getNpc(s, i, N); if (n.hp < n.maxHp * 0.6) return 0;
   H[k] = r1(H[k] - q); (e.inv || (e.inv = {}))[key] = (e.inv[key] | 0) + q; // sur son dos : qui l'arrête le lui prend
   Q.c.push({ i, p: p.key, k, q, t: p.town, w: trip([p.x, p.y], [T.x, T.y], t.h) });
