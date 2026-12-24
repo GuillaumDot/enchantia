@@ -14,7 +14,7 @@ let lastSnd = 0;
 
 export function lifeToast(app, text) {
   const t = app.hud && app.hud.toast; if (!t) return false;
-  t.textContent = text; t.classList.add('on'); clearTimeout(t._life); t._life = setTimeout(() => t.classList.remove('on'), 3200);
+  t.textContent = text && text.replace(/ (?=[:;!?»])/g, '\u00a0'); t.classList.add('on'); clearTimeout(t._life); t._life = setTimeout(() => t.classList.remove('on'), 3200);
   return true;
 }
 

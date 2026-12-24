@@ -126,4 +126,7 @@ export function stepFoyers(s, Z, t, I) {
   return k;
 }
 // Chaque minute vécue : le trésor près du héros ; s'il vient d'être pillé, le foyer s'affaiblit.
-stepFoyers.minute = (s, Z, t) => { for (let i = 0; i < Z.f.length; i++) if (tendHoard(s, i, t.h)) weaken(s, i, 'looted', t); };
+stepFoyers.minute = (s, Z, t) => { for (let i = 0; i < Z.f.length; i++) if (tendHoard(s, i, t.h)) weaken(s, i, 'looted', t); else if (Z.f[i][FI.GRP] >= 0 && Z.f[i][FI.ST] !== FOYER.GONE && inView(s, Z.f[i][FI.X], Z.f[i][FI.Y], 16)) fought(s, Z.f[i], i, t); };
+function fought(s, F, i, t) { // devant le héros, un combat décide sur-le-champ : l'heure suivante trouvera la chose faite (mêmes règles que stepFoyers)
+  const H = holderOf(s, i, groupsOf(s, true)), X = loopOf(s).f[i]; if (!H.g) fall(s, i, t, 'dead'); else if (F[FI.ST] === FOYER.LIVE && X.n >= 2 && H.n * 2 <= X.n) weaken(s, i, 'losses', t);
+}

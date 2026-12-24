@@ -13,7 +13,7 @@ import { wellsAll, levelOf, fouled, drawWater } from './wells.js';
 import { HOME } from './water_home.js';
 import { catchIll } from './body.js';
 import { marksOf, washMarks } from './wounds.js'; import { grimeAt, washBody, GRIME } from './grime.js';
-import { skinsIn } from './surv_items.js'; import { refillSkins, skinOf, ROAD } from './thirst_road.js'; import { WATER, waterAct } from './water_hero.js';
+import { skinsIn } from './surv_items.js'; import { placeOf } from './causes.js'; import { refillSkins, skinOf, ROAD } from './thirst_road.js'; import { WATER, waterAct } from './water_hero.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, B = {};
 // wash : seaux pour se laver ; pet : seaux par bête ; reach : cases où une bête boit au seau ; dry : en dessous, le seau remonte vide ;
@@ -23,7 +23,7 @@ export const WUSE = Object.freeze({ wash: 1, pet: 1, reach: 4, dry: 0.2, thirsty
 const FR = { drink: 'Boire', both: 'Boire et remplir la gourde', foul: 'Boire quand même', fill: 'Remplir la gourde', wash: 'Se laver', pet: 'Abreuver ta bête', pets: 'Abreuver tes bêtes' };
 const dirty = (s, i) => marksOf(s.ext[i]).blood.some((v) => v) || grimeAt(s, i) >= GRIME.wash; // le sang (wounds.js), la crasse (grime.js)
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
-const nameOf = (w) => (w.name ? (/^[aeiouhéèêîôAEIOUHÉÈÊÎÔ]/.test(w.name) ? 'Puits d\'' : 'Puits de ') + w.name : 'Puits');
+const nameOf = (w) => (w.name ? 'Puits ' + placeOf(w.name) : 'Puits'); // « Puits des Étançons »
 
 // Les bêtes de i à portée du puits qui ont soif : le héros, ses bêtes domptées et montures ; un PNJ, celles dont il est le maître.
 function petsOf(s, i, w) {
