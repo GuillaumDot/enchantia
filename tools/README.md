@@ -56,6 +56,7 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Emprise, prises et points d'abord de chaque modèle, mesurés sur ses vrais triangles (`foot_data.js`, `shape_data.js`) ; `--check` à jour ? ; `--perch` chaque perchoir porte-t-il un corps ? | `node tools/foot.mjs [--check] [--perch] [--show prop_well --climb]` |
 | Atlas du décor (`textures/decor/atlas_decor.webp`, 16 matières) : `scripts/decor/kit.mjs` écrit `_SURF` dans chaque .glb d'après le nom de la matière, `gfx_decor_tex.js` le lit ; prouver qu'un .glb refait n'a changé que là | `node tools/compare_glb.mjs <models avant> <models après> ['clé']` |
 | Contrôler une livraison d'images et de modèles (tailles, coutures, couleurs, noms, NaN, triangles) contre un clone de main | `python3 tools/controle_grok.py --ref <clone> [sols eau feuilles habits visages decor glb noms \| tout]` |
+| Dalle de neige du sol : reprise de celle de la v23.0.0, couture des 4 m et brindilles effacées (le shader ne lit que u = 0,03 à 0,97) | `python3 scripts/make_snow_tile.py <dossier des textures v23.0.0> www/textures` |
 | Planche des modèles du décor avec corps témoin | `node tools/pw/decor.mjs` (options : en-tête) |
 | Ce qui bloque le pas contre ce qui se voit, case par case, en vraie partie (mur invisible, corps au travers) | `node tools/pw/solid.mjs --at 40,52 [--r 16] [--root arbre]` |
 | Portails de ville : franchir chacun au stick et au tap, dans les deux sens (cause si ça coince : porte, décor, gens, chemin) | `node tools/gates.mjs [--seeds 1,2,3] [--days 2] [--hour 10] [--town brumeval] [--list]` |
