@@ -201,12 +201,12 @@ function holdDir(v, rotA, dir) { // garde la direction courante tant que le stic
 
 // Prochain pas du trajet au tap : chemin A* (collide.pathTo ; à flot, sur l'eau : artery_use.sailPath) recalculé si le but change ou si le héros a quitté le chemin.
 function tapDir(J, s, p, tap) {
-  let P = J.path;
-  if (!P || J.gx !== tap.x || J.gy !== tap.y || !P.length || Math.max(Math.abs(P[0][0] - p.gridX), Math.abs(P[0][1] - p.gridY)) > 1) {
-    const me = s.ext[s.playerIdx]; P = J.path = me && me.afloat ? sailPath(s, p.gridX, p.gridY, tap.x, tap.y) : pathTo(s, p.gridX, p.gridY, tap.x, tap.y); J.gx = tap.x; J.gy = tap.y;
+  let P = J.path; const at = p.gridX * 65536 + p.gridY;
+  if (!P || J.gx !== tap.x || J.gy !== tap.y || !P.length || (J.at !== at && Math.max(Math.abs(P[0][0] - p.gridX), Math.abs(P[0][1] - p.gridY)) > 1)) { // J.at : sous un pont, le pas suivant est plus loin ; un seul calcul par case
+    const me = s.ext[s.playerIdx]; J.at = at; P = J.path = me && me.afloat ? sailPath(s, p.gridX, p.gridY, tap.x, tap.y) : pathTo(s, p.gridX, p.gridY, tap.x, tap.y); J.gx = tap.x; J.gy = tap.y;
   }
   while (P.length && P[0][0] === p.gridX && P[0][1] === p.gridY) P.shift();
-  return P.length ? { dx: P[0][0] - p.gridX, dy: P[0][1] - p.gridY } : null;
+  return P.length ? { dx: Math.sign(P[0][0] - p.gridX), dy: Math.sign(P[0][1] - p.gridY) } : null;
 }
 
 // Retard du corps (m) sur la case où il doit être. Au repos il n'est pas toujours au centre : écarté d'un étal ou d'un puits (loco.js mv.cs),
