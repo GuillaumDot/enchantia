@@ -921,7 +921,7 @@ Object.assign(EXPORTS, {
 // >>> survie : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('surv_items', 'sewing', 'thirst_road', 'water_hero', 'survival'); ALL.push('surv_items', 'sewing', 'thirst_road', 'water_hero', 'survival');
 Object.assign(EXPORTS, {
-  surv_items: 'SKIN isSkin skinLevel skinKey skinsIn sipFrom fillIn survInfo makeSew SEW_BOOK SEW_WHERE',
+  surv_items: 'SKIN isSkin skinLevel skinKey skinsIn sipFrom fillIn survInfo makeSew SEW_BOOK SEW_WHERE hasBag',
   sewing: 'SEW sinewYield stitchNeed stitchWound stepStitch',
   thirst_road: 'ROAD kitSkin skinOf sipSkin refillSkins sourceNear quenchRoad trekGoal wellFill trekLine stepRoadWater corpseSkin beltSkin',
   water_hero: 'WATER waterMenu waterAct',
@@ -3244,6 +3244,33 @@ await test('Sans sac : mains et ceinture seulement, le surplus tombe aux pieds, 
     const b = spawn(g, { gridX: 5, gridY: 5, faction: 1, bitFlags: FL.CIVIL }); g.ext[b] = { nosac: 1, inv: { log: 40 }, gear: { weapon: 'fists', armor: null } }; q.inv = {}; M.survival.stepSurvival(g, 1); assert(g.ext[b].inv.log * I.itemInfo('log').grams <= K.POCKET.grams, 'un miséreux sans sac suit la même règle'); }
   assert(I.itemInfo('satchel').label === 'Besace' && M.origin.known('satchel') && M.craft_book.recipeBook().some((r) => r.id === 'satchel') && M.survival.SHOP.merchant.satchel === 1, 'elle s\'achète au marchand, se coud à l\'Atelier');
   const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.ext[bk.playerIdx].nosac === 1, 'gardé dans la sauvegarde');
+});
+await test('Sac en peau de bête : une chasse suffit, lacé à la main, porté au dos, lève la limite ; l\'habitant sans sac s\'en fait un', async () => {
+  for (const m of ['hero_start', 'inventory', 'collide', 'ground', 'carry', 'locations', 'craft_book', 'origin']) M[m] = M[m] || await import(SRC + m + '.js');
+  const S = M.state, K = M.pocket, I = M.inventory, U = M.surv_items, C = M.craft_book, B = U.hasBag, s = S.createWorldState(33); M.collide.installCollide(s, M.grid.getCell); const p = M.hero_start.startLife(s, { name: 'Trappe' }), e = s.ext[p]; e.nosac = 1;
+  // une seule bête adulte : de quoi faire le sac, sans fil ni aiguille
+  const n = S.getNpc(s, p, {}), wolf = spawn(s, { gridX: n.gridX + 1, gridY: n.gridY, bitFlags: FL.BEAST | FL.CARCASS, beastVar: 0, stage: 1 }); S.setNpc(s, wolf, { bitFlags: FL.BEAST | FL.CARCASS }); M.survival.installSurvival(s);
+  assert(K.stepPocket.tip(s, p) === '' && /il manque deux peaux et des tendons/.test(K.stepPocket.line(s, p)), 'mains vides : le Sac dit ce qu\'il faut : ' + K.stepPocket.line(s, p));
+  const cut = M.combat.butcherCarcass(s, p, wolf), q = B.need(e.inv); assert(cut.ok && q.vi >= 0 && q.skin === 0 && q.sinew === 0, 'un seul loup donne tout : ' + JSON.stringify(cut.loot || cut) + ' ' + JSON.stringify(q));
+  assert(/de quoi te faire un sac/.test(K.stepPocket.tip(s, p)) && /de quoi te faire un sac/.test(K.stepPocket.line(s, p)), 'le dépeçage et le Sac le disent');
+  // l'Atelier : trois façons, chacune prend deux peaux et un tendon, rien d'autre
+  const R = C.recipeBook().find((r) => r.id === 'hidebag'); assert(R && R.vars.length === 3 && R.bench === 'hand', 'trois façons, à la main'); const bag0 = { ...e.inv };
+  [{ hide: 2, sinew: 1 }, { pelt: 2, sinew: 1 }, { hide: 1, pelt: 1, sinew: 1 }].forEach((inv, vi) => { e.inv = { ...inv }; assert(B.need(e.inv).vi === vi, 'façon ' + vi); s.events.length = 0; const r = C.craftRecipe(s, p, 'hidebag', vi); assert(r.ok && e.inv.hidebag === 1 && !e.inv.hide && !e.inv.pelt && !e.inv.sinew, 'faite : ' + JSON.stringify(e.inv)); assert(s.events.filter((x) => x.t === 'crafted' && x.out === 'hidebag' && x.idx === p).length === 1, 'annoncée une fois'); });
+  for (const inv of [{}, { hide: 1, sinew: 1 }, { pelt: 2 }, { hide: 1, pelt: 1 }]) { e.inv = { ...inv }; assert(B.need(e.inv).vi === -1 && [0, 1, 2].every((vi) => !C.craftRecipe(s, p, 'hidebag', vi).ok) && !e.inv.hidebag, 'refusé, rien de pris : ' + JSON.stringify(inv)); assert(JSON.stringify(Object.fromEntries(Object.entries(e.inv).filter((x) => x[1]))) === JSON.stringify(inv), 'intact'); }
+  // porté au dos, il lève la limite ; perdu, elle revient
+  e.inv = { ...bag0, hidebag: 1, log: 40 }; const c = M.carry.carryOf(s, p, {}); assert(c.bag === 5 && M.carry.BAG_FR[5] === 'un sac en peau de bête', 'au dos, il se voit : ' + c.bag); assert(!K.sackless(e) && K.stepPocket(s) === null && e.inv.log === 40 && K.stepPocket.line(s, p) === '' && K.stepPocket.tip(s, p) === '', 'plus de limite, plus de conseil');
+  e.inv.hidebag = 0; assert(K.stepPocket(s).length > 0 && !M.carry.carryOf(s, p, {}).bag, 'sac perdu : les mains débordent, plus rien au dos');
+  // objet complet : nom, poids, prix, dessin, provenance, étal du chasseur ; gardé dans la sauvegarde
+  const inf = I.itemInfo('hidebag'); assert(inf.label === 'Sac en peau de bête' && inf.grams === 1400 && M.economy.marketReport.units('hidebag') === 2.5 && M.origin.known('hidebag') && M.survival.SHOP.hunter.hidebag === 1, 'objet complet');
+  e.inv.hidebag = 1; const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes), be = bk.ext[bk.playerIdx]; assert(be.inv.hidebag === 1 && be.nosac === 1 && !K.sackless(be), 'gardé dans la sauvegarde');
+  // le miséreux qui tient deux peaux et des tendons s'en lace un ; pas la bête, l'endormi, le mort, ni celui qui a déjà un sac
+  const who = (flags, inv, x) => { const i = spawn(s, { gridX: x, gridY: 9, faction: 1, bitFlags: flags }); S.setNpc(s, i, { bitFlags: flags }); s.ext[i] = { nosac: 1, inv, gear: { weapon: 'fists', armor: null } }; return i; }, kit = () => ({ hide: 2, sinew: 1 });
+  const poor = who(FL.ALIVE | FL.CIVIL, kit(), 9), nap = who(FL.ALIVE | FL.CIVIL | FL.ASLEEP, kit(), 10), dead = who(FL.DEAD, kit(), 11), rich = who(FL.ALIVE | FL.CIVIL, { ...kit(), satchel: 1 }, 12), old = who(FL.ALIVE | FL.CIVIL, kit(), 13); delete s.ext[old].nosac;
+  s.events.length = 0; M.survival.stepSurvival(s, 1); assert(s.ext[poor].inv.hidebag === 1 && !s.ext[poor].inv.hide && !s.ext[poor].inv.sinew && M.carry.carryOf(s, poor, {}).bag === 5, 'il se lace un sac, il le porte');
+  assert([nap, dead, rich, old].every((i) => !s.ext[i].inv.hidebag) && s.events.filter((x) => x.t === 'crafted' && x.idx === poor).length === 1 && !s.events.some((x) => x.t === 'crafted' && x.idx !== poor), 'lui seul, annoncé une fois');
+  M.survival.stepSurvival(s, 1); assert(s.ext[poor].inv.hidebag === 1, 'un seul sac'); e.inv = kit(); M.survival.stepSurvival(s, 1); assert(!e.inv.hidebag, 'jamais à la place du joueur');
+  // dessins : sac modelé, icône, son et geste de couture, pas de forge
+  const G = await import(SRC + 'gear_data.js'), A = await import(SRC + 'ui_icons_goods.js'), AE = await import(SRC + 'audio_events.js'), RC = await import(SRC + 'gfx_reach.js'); assert(G.GEAR_DATA.hidebag && RC.REACH.bag[5] > 0.05 && A.GOODS_ART.hidebag && AE.craftSound('hidebag') === AE.craftSound('satchel') && AE.craftSound('hidebag'), 'modèle, emprise, icône, son');
 });
 await test('Relations : camps, garde alliée, gibier qui fuit, déroute, rancune, recrues qui couvrent le héros, obstacles contournés', async () => {
   const RL = await import(SRC + 'relations.js'), FA = await import(SRC + 'fight_ai.js'), CF = await import(SRC + 'combat_flow.js'), RE = await import(SRC + 'npc_react.js'), Th = await import(SRC + 'threat.js'), R = await import(SRC + 'npc_routine.js'), IN = await import(SRC + 'interact_npc.js');

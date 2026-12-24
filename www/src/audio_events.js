@@ -22,7 +22,7 @@ export function equipSound(key) { return !key ? 'syn_equip_cloth' : /bow/.test(k
 export function craftSound(out) { // fabrication hors forge ('' : la forge garde ses fichiers, audio_fx.js)
   const k = out || '', c = COOKING_MATRIX[k];
   if (c) return c.drink ? 'syn_drink' : 'syn_sizzle';
-  return /^potion_|tonic|brew/.test(k) ? 'syn_drink' : /bandage|cloth|rope|leather|wool/.test(k) ? 'syn_equip_cloth' : /plank|bow|arrow|shaft|chest|table|bed|chair|door|wall|fence|palis|campfire|torch|wood|int_/.test(k) ? 'syn_build' : '';
+  return /^potion_|tonic|brew/.test(k) ? 'syn_drink' : /bandage|cloth|rope|leather|wool|thread|waterskin|satchel|hidebag/.test(k) ? 'syn_equip_cloth' : /plank|bow|arrow|shaft|chest|table|bed|chair|door|wall|fence|palis|campfire|torch|wood|int_/.test(k) ? 'syn_build' : '';
 }
 
 function repeat(P, key, x, z, n, gap, vol = 1) { for (let i = 0; i < n; i++) setTimeout(() => P.playAt(key, x, 1, z, vol), i * gap); } // geste répété (3 coups de hache)
@@ -91,7 +91,7 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
       case 'rout': if (near(m) && cryAt(s, e.idx, 'fear', m, 0.7, P)) k++; break;
       case 'combat_start': P.playUi('syn_sting'); k++; break;
       case 'turn': if (e.player) { P.playUi('syn_turn'); k++; } break;
-      case 'crafted': { const key = craftSound(e.out); if (key) { P.playUi(key); k++; } break; }
+      case 'crafted': { if (e.out === 'hidebag' && e.idx !== s.playerIdx && !near(m)) break; const key = craftSound(e.out); if (key) { P.playUi(key); k++; } break; }
       case 'intent': if (e.ok && (e.type === 'tavern' || e.type === 'drink')) { P.playUi(e.type === 'tavern' ? 'syn_mug' : 'syn_drink'); k++; } else if (e.ok && (e.type === 'heal' || e.type === 'act')) { P.playUi('syn_bandage'); k++; } break;
       default:
     }

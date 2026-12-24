@@ -22,8 +22,8 @@ const GLB = { sword: 'wpn_sword', greatsword: 'wpn_sword', axe: 'wpn_axe', spear
 const ANIMW = { sword: 'sword', greatsword: 'sword', axe: 'axe', mace: 'mace', spear: 'spear', bow: 'bow', crossbow: 'bow', dagger: 'dagger', sling: 'fists' };
 export const GESTURE = Object.freeze({ hip: ['draw', 'sheathe'], small: ['draw_belt', 'sheathe_belt'], belt: ['draw_belt', 'sheathe_belt'], back: ['draw_back', 'sheathe_back'],
   shoulder: ['draw_back', 'sheathe_back'], bowback: ['draw_bow', 'sheathe_bow'], shield: ['draw_bow', 'sheathe_bow'] });
-const SWAP = [0.75, 0.9], ARMED = [0.6, 0.3], BAGK = ['', 'satchel', 'pack', 'big', 'basket'], BAGY = [0, 0, -0.08, -0.02, -0.1];
-const BAGD = REACH.bag, bagBox = (b) => (b >= 2 ? GEAR_DATA[BAGK[b]].box : null), BAGW = [0, 0, 2, 3, 4].map((b) => (b ? [-bagBox(b)[0], bagBox(b)[3]] : [0, 0])), BAGH = [0, 0, 2, 3, 4].map((b) => (b ? BAGY[b] + bagBox(b)[4] : 0)); // profondeur, demi-largeur, haut du sac : mesurés sur le modèle
+const SWAP = [0.75, 0.9], ARMED = [0.6, 0.3], BAGK = ['', 'satchel', 'pack', 'big', 'basket', 'hidebag'], BAGY = [0, 0, -0.08, -0.02, -0.1, -0.08];
+const BAGD = REACH.bag, bagBox = (b) => (b >= 2 ? GEAR_DATA[BAGK[b]].box : null), BAGW = [0, 0, 2, 3, 4, 5].map((b) => (b ? [-bagBox(b)[0], bagBox(b)[3]] : [0, 0])), BAGH = [0, 0, 2, 3, 4, 5].map((b) => (b ? BAGY[b] + bagBox(b)[4] : 0)); // profondeur, demi-largeur, haut du sac : mesurés sur le modèle
 const SLOTS = [[-0.15, 0.05, -0.13], [0.15, 0.05, -0.13], [-0.21, 0.05, 0.02], [-0.1, 0.05, 0.15], [0.11, 0.05, 0.14]]; // passants de ceinture (repère des hanches)
 let ARMS = null, armsTried = false; // LINK gfx_arms.armMesh (fil Variété), chargé une fois s'il existe
 const loadArms = () => { armsTried = true; return import('./gfx_arms.js').then((m) => { if (typeof m.armMesh === 'function') ARMS = m.armMesh; }, () => {}); };
