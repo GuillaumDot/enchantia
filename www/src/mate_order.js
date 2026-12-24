@@ -86,7 +86,7 @@ const TALK = { sleep: 'Va dormir.', fire: 'Fais-nous un feu.', camp: 'On campe i
 const CLOSE = /^(sleep|camp|fire|heal|healme)$/;
 export function orderChoices(s, i) {
   const e = s.ext[i]; if (!e || !e.follow || beast(s, i) || s.combat) return [];
-  const q = askOf(s, i), me = s.playerIdx, L = [i], out = [], add = (k, off = false) => out.push({ k: 'mo:' + k, label: TALK[k], off, low: true, fam: 'team' });
+  const q = askOf(s, i), me = s.playerIdx, L = [i], out = [], add = (k, off = false) => out.push({ k: 'mo:' + k, label: TALK[k], off, low: true, fam: 'team', top: 1 });
   if (!(q && q.k === 'sleep')) add('sleep');
   if (!(q && q.k === 'fire') && !campWhy(s, 'fire', L)) add('fire');
   if (!campWhy(s, 'camp', L)) add('camp');

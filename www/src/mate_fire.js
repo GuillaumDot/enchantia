@@ -60,7 +60,7 @@ function end(s, i, k) { const M = mateState(s), J = M.fire; if (J && J.by === i)
 function build(s, i) {
   const p = getNpc(s, s.playerIdx, P), J = mateState(s).fire, put = (st, a) => { const why = light(st, a, J && J.ask); end(st, a, why === 'wood' ? 'fire_short' : why || 'fire_done'); return { ok: !why }; };
   if (cheb(getNpc(s, i, N), p.gridX, p.gridY) <= FIRE.near) return put(s, i);
-  return sendOn(s, i, 'fire', p.gridX, p.gridY, { d: s.playerIdx, life: 30, act: put, lost: (st, a) => put(st, a) }); // coincé : il le fait là où il est
+  return sendOn(s, i, 'fire', p.gridX, p.gridY, { d: s.playerIdx, life: 30, act: put, lost: (st, a, why) => (why === 'off' ? end(st, a, '') : put(st, a)) }); // coincé : il le fait là où il est
 }
 // Une course au bois ; au retour : assez ? il monte le feu ; sinon l'arbre suivant.
 function goWood(s, i) {

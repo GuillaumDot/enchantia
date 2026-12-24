@@ -6,7 +6,7 @@
 // n'est redite qu'au bout de 4 h. Événements mate_eye { idx, k, text, o, x, y } et mate_say ; état transitoire mateState(s).eye.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { mates } from './squad.js';
+import { mates, stepSquad } from './squad.js';
 import { mateState, goOf } from './mate_go.js';
 import { kitOf } from './mate_care.js';
 import { lineOf } from './mate_lines.js';
@@ -68,7 +68,7 @@ const chat = (s, list, now) => stepMateTown(s, list, now) || stepMateTalk(s, lis
 // Une minute de jeu (sim_core.simTick, clk). Rend vrai si quelqu'un a parlé.
 export function stepMateEye(s, clk) {
   if (!clk || s.combat || s.playerIdx < 0) return false;
-  const all = mates(s), list = all.filter((i) => !(getNpc(s, i, N).bitFlags & (FL.ASLEEP | FL.BEAST)) && !goOf(s, i)); if (!list.length) return false; list.pet = all.some((i) => getNpc(s, i, N).bitFlags & FL.BEAST);
+  const all = mates(s), talk = stepSquad.heard(s), list = all.filter((i) => i !== talk && !(getNpc(s, i, N).bitFlags & (FL.ASLEEP | FL.BEAST)) && !goOf(s, i)); if (!list.length) return false; list.pet = all.some((i) => getNpc(s, i, N).bitFlags & FL.BEAST);
   const M = mateState(s), now = clock(s), p = getNpc(s, s.playerIdx, P), i = list[now % list.length], w = s.wt && s.wt.wait, moving = !w || w.m < 8;
   const f = foeOf(s, p, EYE.foe, false); // le danger : tout de suite
   if (f >= 0) { const o = getNpc(s, f, O), e = s.ext[f], key = e && e.grp !== undefined ? 'h' + e.grp : 'f' + f; if (spot(s, M, i, o.bitFlags & FL.BEAST ? 'beast' : 'bandit', key, now, { b: e && e.boss ? 4 : o.beastVar & 3, sp: e && e.kind, o: f, x: o.gridX, y: o.gridY })) return true; }

@@ -16,7 +16,7 @@ import { bandageWound } from './wounds.js';
 import { koNow } from './afflict.js';
 import { prepOf } from './alchemy.js';
 import { COOKING_MATRIX, ALCHEMY_MATRIX } from './data_gear.js';
-import { mates } from './squad.js';
+import { mates, stepSquad } from './squad.js';
 import { mateState, sendOn, nearKind, goOf } from './mate_go.js';
 import { useEnv } from './interact_env.js';
 import { lineOf } from './mate_lines.js'; import { handOver } from './mate_gear.js'; import { stepHeal, askHeal, openCut, dress, kitFor } from './mate_heal.js'; import { orderSay } from './mate_order_lines.js';
@@ -89,7 +89,7 @@ export function foodOf(s, i, drink = false) {
 function patientOf(s, i, list) { // qui soigner d'abord : le héros, puis lui-même, puis un autre ; -1 si personne
   const p = getNpc(s, s.playerIdx, P);
   if (s.playerIdx >= 0 && needsCare(p) && !(p.bitFlags & FL.COMBAT) && cheb(getNpc(s, i, N), p) <= CARE.reach) return s.playerIdx; // hors de portée : il s'occupe d'abord de ceux qu'il peut soigner
-  if (needsCare(getNpc(s, i, N)) || openCut(s, i)) return i;
+  if (needsCare(getNpc(s, i, N)) || (openCut(s, i) && ((s.ext[i].inv || {}).bandage | 0) > 0)) return i; // une plaie qui ne saigne plus : seul un bandage la couvre
   for (const j of list) if (j !== i && needsCare(getNpc(s, j, T))) return j;
   return -1;
 }
@@ -138,13 +138,13 @@ function eat(s, M, i, halted, now) {
 // Une minute de jeu (sim_core.simTick, clk) : chaque compagnon s'occupe de lui, et de toi. Rend le nombre de choses faites.
 export function stepMateCare(s, clk) {
   if (!clk || s.combat || s.playerIdx < 0) return 0;
-  handOver.settle(s); const M = mateState(s), now = nowOf(s), w = s.wt && s.wt.wait, halted = !!(w && w.m >= 2), list = mates(s); let k = 0;
+  handOver.settle(s); const M = mateState(s), now = nowOf(s), w = s.wt && s.wt.wait, halted = !!(w && w.m >= 2), list = mates(s), talk = stepSquad.heard(s); let k = 0;
   if (M.meal && now - M.meal > 60) M.meal = 0;
   k += stepHeal(s); // le soin que le héros a demandé va jusqu'au bout (mate_heal.js)
   for (const i of list) {
     const n = getNpc(s, i, N), e = s.ext[i];
     if (n.bitFlags & FL.ASLEEP && n.injuryFlags & 32 && !(n.bitFlags & FL.BEAST) && dress(s, i, i)) { k++; continue; } // il saigne en dormant : la douleur le tire du sommeil, il se panse et se rendort
-    if (n.bitFlags & (FL.ASLEEP | FL.BEAST | FL.COMBAT) || koNow(s, i) || goOf(s, i) || askHeal.of(s, i) || e.order === 'ride' || (M.next[i] | 0) > now) continue;
+    if (i === talk || n.bitFlags & (FL.ASLEEP | FL.BEAST | FL.COMBAT) || koNow(s, i) || goOf(s, i) || askHeal.of(s, i) || e.order === 'ride' || (M.next[i] | 0) > now) continue;
     if (care(s, M, i, list, halted, now) || drink(s, M, i, halted) || eat(s, M, i, halted, now)) { M.next[i] = now + CARE.gap; k++; }
   }
   return k;

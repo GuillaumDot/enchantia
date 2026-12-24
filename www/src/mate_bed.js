@@ -13,7 +13,7 @@ import { foeNear } from './mate_watch.js';
 import { orderSay } from './mate_order_lines.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
-export const BED = Object.freeze({ fire: 7, least: 60, day: 480, doze: 240, rested: 20, dozed: 70, away: 26, foe: 6, start: 4, dawn: 360, dusk: 19 * 60, harm: 240, cold: 210 }); // cases ; minutes ; minutes ; minutes ; fatigue ; fatigue ; cases ; cases ; cases ; h ; h ; paliers
+export const BED = Object.freeze({ fire: 7, least: 60, day: 480, doze: 240, rested: 20, dozed: 70, away: 26, foe: 6, start: 4, dawn: 360, dusk: 19 * 60, harm: 240, cold: 210, woke: 120 }); // cases ; minutes ; minutes ; minutes ; fatigue ; fatigue ; cases ; cases ; cases ; h ; h ; paliers ; minutes
 const clock = (s) => (s.day | 0) * 1440 + (s.minute | 0);
 const cheb = (n, x, y) => Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y));
 const night = (s) => s.minute >= BED.dusk || s.minute < BED.dawn - BED.least;
@@ -39,7 +39,7 @@ export function bedDown(s, i, doze = false, j = 0) {
   const why = bedOf.why(s, i); if (why) return { ok: false, text: orderSay(s, i, why, j) };
   const M = mateState(s), n = getNpc(s, i, N), now = clock(s), tired = n.fatigue >= 60, dark = night(s);
   while (getNpc(s, i, N).injuryFlags & 32 && dress(s, i, i)); // la plaie d'abord
-  sendOn.drop(s, i);
+  sendOn.drop(s, i); if (M.woke) delete M.woke[i];
   const end = doze ? now + BED.doze : dark ? now + ((BED.dawn - (s.minute | 0) + 1440) % 1440) : now + BED.day, b = { end, least: now + BED.least, rest: doze ? BED.dozed : dark ? -1 : BED.rested };
   (M.nap || (M.nap = {}))[i] = b;
   const f = hearthLit.at(s, n.gridX, n.gridY, BED.fire), far = f ? cheb(n, f.x, f.y) : 0;
@@ -51,6 +51,7 @@ export function bedDown(s, i, doze = false, j = 0) {
 export function bedUp(s, i, why = 'order', quiet = false) {
   const M = s.wt && s.wt.mate, w = s.wt && s.wt.wait, b = bedOf(s, i), n = getNpc(s, i, N), was = !!(n.bitFlags & FL.ASLEEP);
   if (b) { delete M.nap[i]; if (b.go) sendOn.drop(s, i); } if (w && w.slept) delete w.slept[i];
+  if (why === 'order') { const Q = mateState(s); (Q.woke || (Q.woke = {}))[i] = s.tick + BED.woke * 10; } // le tour de sommeil du camp (npc_camp.js) ne le recouche pas aussitôt
   if (!was || koNow(s, i)) return false;
   setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); s.events.push({ t: 'mate_up', idx: i, why, tick: s.tick });
   const text = quiet || beast(n) || why === 'fight' ? '' : orderSay(s, i, 'up_' + why); if (text) s.events.push({ t: 'mate_say', idx: i, k: 'up', text, tick: s.tick });

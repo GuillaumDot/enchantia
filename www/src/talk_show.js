@@ -31,7 +31,7 @@ export function famOf(c) {
 export function famGroup(list, o = {}) {
   const by = new Map(), now = [], bye = [];
   for (const c of list) { if (c.k === 'bye') { bye.push(c); continue; } const f = famOf(c); if (f === 'now') now.push(c); else { if (!by.has(f)) by.set(f, []); by.get(f).push(c); } }
-  const fams = TALK_FAM.filter((t) => by.has(t[0])).map(([f, a, b]) => ({ f, label: o.fem && b ? b : a, items: by.get(f) }));
+  const fams = TALK_FAM.filter((t) => by.has(t[0])).map(([f, a, b]) => ({ f, label: o.fem && b ? b : a, items: by.get(f).sort((x, y) => (y.top | 0) - (x.top | 0)) })); // top : ce qu'on dit le plus souvent, en premier
   const flat = list.length - bye.length <= (o.flat || FAM.flat) || !fams.some((g) => g.items.length > 1);
   return { flat, now, fams, bye };
 }

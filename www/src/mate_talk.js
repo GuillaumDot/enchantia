@@ -11,6 +11,7 @@ import { sampleBiome } from './biome.js';
 import { SETTLEMENTS, townCell } from './settlement.js';
 import { hearthLit } from './hearth.js';
 import { mateState } from './mate_go.js';
+import { stepSquad } from './squad.js';
 import { pairOf, pairAdd, cohAdd, pairWord } from './squad_bonds.js';
 import { pastOf, workOf } from './mate_past.js';
 import { foeNear } from './mate_watch.js';
@@ -26,7 +27,7 @@ const clock = (s) => (s.day | 0) * 1440 + (s.minute | 0);
 const mix = (s, a, b) => hash2D(a, b, (s.seed | 0) ^ 0x7a1c) >>> 0;
 export const talkState = (s) => { const M = mateState(s); return M.tk || (M.tk = { next: 0, used: {}, seen: {}, tie: {}, day: -1, spat: null, spatT: -1e9, met: {}, town: 0 }); };
 // Le héros écoute-t-il déjà quelqu'un (dialogue ouvert), ou avance-t-il à pas de loup ? On se tait.
-export const hushed = (s, p) => { const L = s._ls; return !!(L && L.busy >= 0 && s.tick - L.at <= 30) || (p.posture | 0) % 3 !== 0 || (p.bitFlags & FL.ASLEEP) !== 0; };
+export const hushed = (s, p) => { return stepSquad.heard(s) >= 0 || (p.posture | 0) % 3 !== 0 || (p.bitFlags & FL.ASLEEP) !== 0; };
 
 // Une conversation : L = [[qui, à qui, texte]], chaque réplique attend la fin de l'autre (late, en secondes) ; tone : 'warm', 'cold', ''. k : la sorte.
 export function speak(s, L, tone = '', k = 'banter') {

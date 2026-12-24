@@ -114,11 +114,12 @@ function walk(s, i, gx, gy) {
 }
 
 stepSquad.walk = walk; // un pas vers (gx, gy) : courses des compagnons (mate_go.js)
+stepSquad.heard = (s) => { const L = s._ls; return L && L.busy >= 0 && s.tick - L.at <= 30 ? L.busy : -1; }; // à qui le héros parle (dialogue ouvert, listen.lendEar), ou -1 : il ne s'en va pas au milieu d'une phrase
 
 // Par pas de simulation, hors combat : chaque recrue applique son ordre. Retourne le nombre de pas faits.
 export function stepSquad(s, L = null) { // L : les compagnons vivants, quand l'appelant vient de les relever (interact_beast.stepCompanions)
   if (s.playerIdx < 0) return 0; if (s.combat) return joinLate(s); // la mêlée a commencé sans eux : ils accourent (mate_fight.js)
-  const p = getNpc(s, s.playerIdx, P), S = sq(s), list = L || mates(s), go = s.wt && s.wt.mate && s.wt.mate.go, stay = s.wt && s.wt.mate && s.wt.mate.stay, cp = s.wt && s.wt.wait && s.wt.wait.ask ? s.wt.wait : null; let moved = 0;
+  const p = getNpc(s, s.playerIdx, P), S = sq(s), list = L || mates(s), go = s.wt && s.wt.mate && s.wt.mate.go, stay = s.wt && s.wt.mate && s.wt.mate.stay, talk = stepSquad.heard(s), cp = s.wt && s.wt.wait && s.wt.wait.ask ? s.wt.wait : null; let moved = 0;
   const z = S.tr && S.tr[S.tr.length - 1]; if (z && (p.gridX !== z[0] || p.gridY !== z[1])) { S.dx = Math.sign(p.gridX - z[0]); S.dy = Math.sign(p.gridY - z[1]); S.pas = {}; } // le sens de sa marche, aussi dans l'ouest du monde (x < 0)
   const tr = trace(S, p.gridX, p.gridY), form = formOf(s), walk4 = list.filter((i) => !/^(hold|goto|attack|ride)$/.test(s.ext[i].order || '')), fk = form === 'file' ? `${p.gridX},${p.gridY}:${walk4}` : ''; // en file, le rang se garde tant que le héros ne bouge pas
   const pas = S.pas || (S.pas = {}), rk = fk && S.fk === fk ? S.rk : (S.rk = ranksOf(s, walk4, form)); S.fk = fk;
@@ -126,7 +127,7 @@ export function stepSquad(s, L = null) { // L : les compagnons vivants, quand l'
     const e = s.ext[i], n = getNpc(s, i, B), o = e.order || 'follow', d = cheb(n, p), rank = rk[i] ?? r0, rc = s.react && s.react[i]; if (levelOf(n.gridX) !== null || (n.bitFlags & FL.ASLEEP && o !== 'ride')) return; // resté à un autre étage : levels.js le ramène ; endormi : il dort
     if (o === 'ride') { if (n.gridX !== p.gridX || n.gridY !== p.gridY) { setNpc(s, i, { gridX: p.gridX, gridY: p.gridY }); moved++; } return; } // le cheval que monte le héros reste sous lui (steed.js)
     if (rc && rc.act === 'engage' && rc.t > s.tick) return; // au contact d'une menace (npc_react.js) : pas de tiraillement avec la formation
-    if ((go && go[i]) || (stay && stay[i] > s.tick && d <= 9)) return; // en course (mate_go.js) : il revient de lui-même ; ou il finit sa phrase avec quelqu'un du bourg (mate_town.js)
+    if (i === talk || (go && go[i]) || (stay && stay[i] > s.tick && d <= 9)) return; // en course (mate_go.js) : il revient de lui-même ; ou il finit sa phrase avec quelqu'un du bourg (mate_town.js)
     if (o === 'hold' || o === 'goto') {
       if (e.ax === undefined) { e.ax = n.gridX; e.ay = n.gridY; }
       const da = Math.max(Math.abs(n.gridX - e.ax), Math.abs(n.gridY - e.ay));

@@ -87,7 +87,7 @@ function say(D, text, add) {
   edge(D, q);
 }
 // Un compagnon s'en mêle (mate_voice.js) : son mot, sous la réplique, après elle.
-function aside(D, a) { const q = D.el && D.el.querySelector('.dlg-say>p'); if (!q) return; const w = document.createElement('div'), b = document.createElement('b'); w.className = 'dlg-side'; b.textContent = a.name; w.append(b, a.text); q.after(w); }
+function aside(D, a) { const q = D.el && D.el.querySelector('.dlg-say>p'); if (!q) return; const w = document.createElement('div'), b = document.createElement('b'); w.className = 'dlg-side'; w.style.animationDelay = ((D.pace || []).reduce((n, x) => n + x[2], 0) + 0.4).toFixed(1) + 's'; b.textContent = a.name; w.append(b, a.text); q.after(w); }
 // Dévoile les mots jusqu'à D.shown ; la ligne qui naît sous le bord glisse en vue (défilement doux, pas de saut).
 function reveal(D) {
   const q = D.el && D.el.querySelector('.dlg-say>p'), all = D.shown >= D.full.length && D.pace.length - D.wi > 1; // tout d'un coup (toucher) : on reste où on lit

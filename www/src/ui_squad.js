@@ -148,6 +148,9 @@ export function updateSquadHud(app, party) {
     const i = k ? list[k - 1] : s.playerIdx, p = hud.portraits[k], u = i !== undefined && i >= 0 ? portraitOf(app, i) : null;
     if (u && p.dataset.face !== u) { p.dataset.face = u; p.firstChild.style.backgroundImage = `url(${u}), radial-gradient(circle at 50% 35%, #6a5440, #1a1410)`; p.classList.add('live'); if (!k) hud.face = u; }
   }
+  if (app.ctx && hud && hud.portraits && hud.portraits[0] && (updateSquadHud.n = (updateSquadHud.n | 0) + 1) % 40 === 1) { // la colonne des portraits : les paroles des siens passent à côté (npc_barks.js)
+    const r = list.length ? hud.portraits[0].parentNode.getBoundingClientRect() : null; app.ctx.hudSquad = r && r.width ? { x: r.left + r.width / 2, y: r.bottom, bw: r.width, bh: r.height } : null;
+  }
   const b = app.ctx && app.ctx.barks; for (const q of takeSquadSay(s)) { const m = b && app.ctx.entityMeshes.get(getNpc(s, q.i, N).entityId); if (m && m.visible) { showBark(b, m, q.text); m.userData.talkT = 2; } } // le chef se baisse : ils s'interrogent (squad_sense.js)
   if (hud && hud.orderBtn) { const on = list.length > 0, more = Math.max(0, list.length + 1 - (hud.portraits || []).length); if (hud.orderBtn.dataset.more !== String(more)) { hud.orderBtn.dataset.more = more; hud.orderBtn.classList.toggle('more', more > 0); } if (hud.orderBtn.dataset.sq !== String(on)) { hud.orderBtn.dataset.sq = String(on); hud.orderBtn.style.opacity = on ? '' : '0.45'; } }
 }

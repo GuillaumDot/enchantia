@@ -58,6 +58,7 @@ export function stepErrands(s) {
   for (const key in M.go) {
     const i = +key, g = M.go[key], n = getNpc(s, i, N), e = s.ext[i];
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.ASLEEP || s.combat || !(e && e.follow) || s.playerIdx < 0) { lose(s, i, g, 'off'); continue; }
+    if (i === stepSquad.heard(s)) { g.t++; continue; } // le héros lui parle : il attend la fin
     if (s.tick > g.t) { lose(s, i, g, 'late'); continue; }
     const p = getNpc(s, s.playerIdx, P);
     let tx = g.x, ty = g.y; if (g.d !== undefined) { const d = getNpc(s, g.d, D); tx = d.gridX; ty = d.gridY; } // un soin suit le patient

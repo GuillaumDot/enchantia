@@ -45,9 +45,11 @@ export const ORDER_SAY = Object.freeze({
   fight: [['Pas maintenant !'], ['En plein combat ?!'], ['Après. Si on est vivants.']]
 });
 
-// La réplique de i pour k ; j : son rang parmi ceux qui répondent (deux doux qui se suivent ne disent pas la même chose).
+// La réplique de i pour k ; j : son rang parmi ceux qui répondent. Au même instant, deux des siens ne disent jamais la même phrase : la suivante de son
+// humeur, sinon celle d'une autre, sinon il obéit sans un mot ('').
 export function orderSay(s, i, k, j = 0) {
-  const L = ORDER_SAY[k]; if (!L) return '';
-  const P = L[moodOf(s, i)] || L[0], h = hash2D((s.day | 0) * 24 + ((s.minute / 60) | 0), k.length, (s.seed | 0) ^ 0x0d3a) >>> 0;
-  return sexed(s, i, P[(h + j + i) % P.length]);
+  const L = ORDER_SAY[k]; if (!L) return ''; const M = s._os && s._os.t === s.tick ? s._os : (s._os = { t: s.tick, by: {} });
+  const m = moodOf(s, i), h = hash2D((s.day | 0) * 24 + ((s.minute / 60) | 0), k.length, (s.seed | 0) ^ 0x0d3a) >>> 0;
+  for (let q = 0; q < 3; q++) { const P = L[(m + q) % 3] || L[0]; for (let z = 0; z < P.length; z++) { const x = P[(h + j + i + z) % P.length], by = M.by[x]; if (by === undefined || by === i) { M.by[x] = i; return sexed(s, i, x); } } }
+  return '';
 }

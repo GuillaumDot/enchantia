@@ -28,17 +28,17 @@ export const unwell = (s, i) => { const n = getNpc(s, i, T); return (n.bitFlags 
 const grave = (s, i) => needsCare(getNpc(s, i, T)) || openCut(s, i);
 
 // Ce que i ferait servir pour panser, dans ce sac : 'bandage', 'flax' (il le noue), une préparation qui soigne, 'herb' (deux : une compresse), un garrot ; ''.
-function pickIn(v, blood) {
-  if ((v.bandage | 0) > 0) return 'bandage'; if ((v.flax | 0) > 0) return 'flax';
+function pickIn(v, blood, bare = false) { // bare : il ne reste qu'une plaie à couvrir ; un remède qu'on boit n'y ferait rien
+  if ((v.bandage | 0) > 0) return 'bandage'; if ((v.flax | 0) > 0) return 'flax'; if (bare) return (v.herb | 0) >= HEAL.herb ? 'herb' : '';
   for (const k in v) if ((v[k] | 0) > 0 && kitOf.heals(k) && (blood || !kitOf.clots(k))) return k;
   return (v.herb | 0) >= HEAL.herb ? 'herb' : blood && (v.tourniquet | 0) > 0 ? 'tourniquet' : '';
 }
 // De quoi soigner d, par la main de by : { from, key } (son sac, puis, si c'est grave, celui du patient, du héros et des siens à portée) ; null.
 export function kitFor(s, by, d) {
-  const n = getNpc(s, by, N), blood = bleeds(getNpc(s, d, P)), own = pickIn(bagOf(s, by), blood); if (own) return { from: by, key: own };
-  if (d !== by) { const k = pickIn(bagOf(s, d), blood); if (k) return { from: d, key: k }; }
+  const n = getNpc(s, by, N), q = getNpc(s, d, P), blood = bleeds(q), full = !blood && q.hp >= q.maxHp * HEAL.full, sore = needsCare(q), own = pickIn(bagOf(s, by), blood, full); if (own) return { from: by, key: own };
+  if (d !== by) { const k = pickIn(bagOf(s, d), blood, full); if (k) return { from: d, key: k }; }
   if (!grave(s, d)) return null;
-  for (const j of [s.playerIdx, ...mates(s)]) { if (j === by || j === d || j < 0 || cheb(getNpc(s, j, P), n) > HEAL.reach) continue; const k = pickIn(bagOf(s, j), blood); if (k) return { from: j, key: k }; }
+  for (const j of [s.playerIdx, ...mates(s)]) { if (j === by || j === d || j < 0 || cheb(getNpc(s, j, P), n) > HEAL.reach) continue; const k = pickIn(bagOf(s, j), blood, !sore); if (k) return { from: j, key: k }; }
   return null;
 }
 const move = (a, b, k, q = 1) => { a[k] -= q; if (!a[k]) delete a[k]; if (b) b[k] = (b[k] | 0) + q; };

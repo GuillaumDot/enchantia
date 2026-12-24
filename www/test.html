@@ -10118,7 +10118,7 @@ await test('Ordres de camp dans le monde complet : la recrue à qui on dit de do
     SQ.giveOrder(s, 'follow', { who: [a] }); assert(!(at(a).bitFlags & FL.ASLEEP) && !MB.bedOf(s, a), 'un ordre de marche le réveille');
   }
   // le feu : sac vide, il va au bois et l'allume près du héros
-  set(15 * 60); mins(1); let r = MO.orderCamp(s, 'fire', L); assert(r.ok && r.say.length === 1, 'un seul s\'en charge : ' + r.text);
+  const cold = () => { for (const st of s.structures || []) if (st && st.kind === 'campfire') st.taken = 1; s.wt.wait = null; s.wt.mate = null; }; cold(); set(15 * 60); mins(1); let r = MO.orderCamp(s, 'fire', L); assert(r.ok && r.say.length === 1, 'un seul s\'en charge : ' + r.text);
   const m = mins(20, () => HL.hearthLit.at(s, X[0], X[1], 6)); assert(m < 20, 'feu allumé en moins de 20 minutes');
   assert(MO.campWhy(s, 'fire', L) === 'Un feu brûle déjà' && !MO.orderCamp(s, 'fire', L).ok, 'inutile d\'en refaire un');
   // les soins : blessé, il saigne ; il se panse jusqu'à ne plus saigner ; puis il soigne le héros
@@ -10126,7 +10126,13 @@ await test('Ordres de camp dans le monde complet : la recrue à qui on dit de do
   assert(!(at(L[0]).injuryFlags & 32) && at(L[0]).hp >= 48, `pansé : ${at(L[0]).hp}/80, saigne ${at(L[0]).injuryFlags & 32}`);
   s.ext[L[0]].inv = { bandage: 3 }; setNpc(s, h, { hp: 30, injuryFlags: 32 }); r = MO.orderCamp(s, 'healme', L); assert(r.ok, 'me soigner : ' + r.text); mins(12);
   assert(!(at(h).injuryFlags & 32) && at(h).hp > 34 && far(L[0]) <= 4, 'il t\'a pansé : ' + at(h).hp);
+  // camper la nuit : le feu demandé s'allume avant qu'on dorme ; « Debout » tient (le tour de sommeil du camp ne recouche personne) ; une plaie couverte ou non, on ne vide pas ses potions pour rien
+  cold(); set(22 * 60 + 5); mins(1); assert(MO.orderCamp(s, 'camp', L).ok, 'camper'); mins(35);
+  assert(HL.hearthLit.at(s, X[0], X[1], 9), 'le feu du camp est allumé'); assert(L.some((i) => at(i).bitFlags & FL.ASLEEP), 'on dort au camp');
+  assert(MO.orderCamp(s, 'up', L).ok, 'debout'); let woken = 0; mins(30, () => { if (L.every((i) => !(at(i).bitFlags & FL.ASLEEP))) woken++; return false; }); assert(woken >= 29, 'debout pour de bon : ' + woken);
+  setNpc(s, L[0], { hp: 80, injuryFlags: 0 }); s.ext[L[0]].inv = { sulfur_balm: 4 }; M.wounds.markZone(s, L[0], 2, { cut: 3 }); assert(MH.openCut(s, L[0]), 'plaie à nu'); mins(20); assert((s.ext[L[0]].inv.sulfur_balm | 0) === 4, 'le baume n\'est pas gâché sur une plaie qu\'il ne couvre pas');
   setNpc(s, L[0], { hp: 80, injuryFlags: 0 }); setNpc(s, L[1], { hp: 80, injuryFlags: 0 }); s.ext[L[0]].wd = s.ext[L[1]].wd = undefined;
+  s.tick++; { const q = MO.orderCamp(s, 'sleep', L).say.map((x) => x[1]).filter(Boolean); assert(q.length === 2 && q[0] !== q[1], 'chacun sa réponse : ' + q.join(' / ')); MO.orderCamp(s, 'up', L); }
   assert(MO.campWhy(s, 'up', L) === 'Personne ne dort' && MO.orderCamp(s, 'zut', L).ok === false && !MO.orderCamp(s, 'sleep', []).ok, 'ordre sans objet : refusé, avec la raison');
 });
 
@@ -10167,6 +10173,9 @@ await test('Vie du groupe : ils causent en marchant et au camp sans se répéter
     assert(TW.stepMateTown(w, [a], w.minute + 1440 * w.day), 'il lui parle'); L = said(w, (e) => e.k === 'town'); assert(L.length >= 2 || w.events.some((e) => e.t === 'cross'), 'une vraie conversation');
     assert(w.rt[v].halt && w.rt[v].halt.w === a && w.wt.mate.stay[a] > w.tick, 'chacun s\'arrête pour l\'autre'); w.minute += 90; w.rt[v].halt = null; assert(!TW.stepMateTown(w, [a], w.minute + 1440 * w.day), 'une fois par jour');
   }
+  // le héros parle à l'un des siens : sa course attend, il ne s'en va pas
+  { const LI = await import(SRC + 'listen.js'), MG = await import(SRC + 'mate_go.js'); assert(MG.sendOn(w, a, 'gather', T.x + 6, T.y, {}), 'une course'); LI.lendEar(w, 0, 1, 0, 1, false, a); const g0 = MG.goOf(w, a).t, x0 = getNpc(w, a, {}).gridX;
+    for (let k = 0; k < 20; k++) { w.tick++; MG.stepErrands(w); } assert(getNpc(w, a, {}).gridX === x0 && MG.goOf(w, a).t === g0 + 20, 'il attend la fin'); w.tick += 40; for (let k = 0; k < 12; k++) { w.tick++; MG.stepErrands(w); } assert(getNpc(w, a, {}).gridX !== x0 || !MG.goOf(w, a), 'puis il y va'); MG.sendOn.drop(w, a); setNpc(w, a, { gridX: T.x + 1, gridY: T.y }); }
   // 6. le héros parle à l'habitant : l'un des siens s'en mêle, deux fois au plus, jamais en plein combat
   const D = MT.talkState(w); D.aside = null; w.tick += 5000; let got = 0; for (let k = 0; k < 8; k++) { w.tick += 60; const x = MV.asideOf(w, v, 'hire', { text: 'Entendu.', close: false }); if (x) { got++; assert(x.idx === a && x.text && x.name === NM.personOf(w, a).first, 'son mot : ' + JSON.stringify(x)); } }
   assert(got >= 1 && got <= MV.VOICE_IN.most, 'interventions : ' + got); w.combat = {}; assert(!MV.asideOf(w, v, 'hire', { text: 'x' }), 'pas en combat');

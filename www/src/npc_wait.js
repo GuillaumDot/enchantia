@@ -66,8 +66,8 @@ function lightUp(s, w, who) { // la nuit : un feu si quelqu'un en porte un (hors
 }
 
 function packUp(s, w) { // on repart : celui qui a posé le feu le range dans son sac
-  const f = w.fire, z = s.wt.mate && s.wt.mate.nap; if (f && z) for (const i in z) { const n = getNpc(s, +i, N); if (Math.max(Math.abs(n.gridX - f.x), Math.abs(n.gridY - f.y)) <= WAIT.near) return; } // l'un des siens dort au bord de ce feu : on le lui laisse
-  w.fire = null; w.lit = {}; if (!f) return;
+  const f = w.fire, z = s.wt.mate && s.wt.mate.nap; w.fire = null; w.lit = {}; if (!f) return;
+  if (z) for (const i in z) { const n = getNpc(s, +i, N); if (Math.max(Math.abs(n.gridX - f.x), Math.abs(n.gridY - f.y)) <= WAIT.near) return; } // l'un des siens dort au bord de ce feu : on le lui laisse
   const st = (s.structures || []).find((m) => m.uid === f.uid && m.kind === 'campfire');
   if (st && !st.taken && s.ext[f.by] && getNpc(s, f.by, N).bitFlags & FL.ALIVE) takeCampfire(s, f.by, st);
 }

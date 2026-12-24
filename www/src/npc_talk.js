@@ -147,6 +147,7 @@ const ASK = { guard: 'Halte. Je ne connais pas ta tête : qu\'est-ce qui t\'amè
 const MOOD = { hot: 'Qu\'est-ce que t\'as à me regarder, toi ?', wary: 'On se connaît ? Qu\'est-ce que tu me veux ?', curious: 'Tu n\'es pas d\'ici ! D\'où tu viens ? Qu\'est-ce qui t\'amène ?',
   jovial: 'Un nouveau visage ! Sois le bienvenu.', proud: 'Je ne te connais pas. Tu baisses les yeux, quand on te croise ?', grim: 'Hm. Pas d\'ici, toi.', bold: 'Toi, je ne t\'ai jamais vu. Qui es-tu ?' };
 export function sizeUp(s, i, j) {
+  if (j === s.playerIdx && s.ext[i] && s.ext[i].follow) return ['Oui ? Je t\'écoute.', 'Dis-moi.', 'Tu as besoin de moi ?'][(i + (s.day | 0)) % 3]; // l'un des siens ne le jauge pas comme un inconnu
   const r = npcRole(getNpc(s, i, N), s.ext[i]), tm = traitsOf(s, i).temper.k, ej = s.ext[j] || {}, gj = ej.gear || {};
   const top = (ask('seenOn', s, j) || []).find((x) => x.w >= 5 && WOUND[x.k]); if (top) return woundLine(r, top, personOf(s, j).sex);
   if (r === 'smith' && wielded(s, j)) return 'Tu n\'es pas d\'ici. Montre ta lame : qui te l\'a forgée ?';
