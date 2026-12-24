@@ -65,8 +65,11 @@ function zones(s, Z, t) { // le ciel de chaque zone (celles de l'île PvE : la c
 }
 function choke(s, t) { // au plus épais, chacun tousse et se fatigue ; on suffoque sans en mourir : celui qui reste là s'use
   const L = ofZ(s); if (!L.some((q) => q[K] !== SKY.SMELL && q[F] >= AIR.heavy)) return;
-  for (let i = 0; i < s.npcCount; i++) {
-    const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.gridX < -1024 || n.gridX > 1024) continue; const v = skyAt(s, n.gridX, n.gridY, SKY.SMOKE) + skyAt(s, n.gridX, n.gridY, SKY.ASH) * 0.5; if (v < AIR.heavy) continue;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of L) if (q[K] !== SKY.SMELL) { const R = radius(q); x0 = Math.min(x0, q[X] - R); x1 = Math.max(x1, q[X] + R); y0 = Math.min(y0, q[Y] - R); y1 = Math.max(y1, q[Y] + R); }
+  x0 = Math.max(x0, -1024); x1 = Math.min(x1, 1024); const dv = s.dv; // hors du carré des panaches, rien à respirer : la place d'abord, lue brute
+  for (let i = 0, b = 0; i < s.npcCount; i++, b += 64) {
+    const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true); if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE)) continue; const v = skyAt(s, n.gridX, n.gridY, SKY.SMOKE) + skyAt(s, n.gridX, n.gridY, SKY.ASH) * 0.5; if (v < AIR.heavy) continue;
     setNpc(s, i, { fatigue: Math.min(255, n.fatigue + Math.round(AIR.tire * v / 100)), ...(v >= AIR.choke && n.hp > 12 ? { hp: n.hp - AIR.hurt } : {}) }); if (t.live && (i === s.playerIdx || (hash2D(i, t.h, s.seed ^ 0xa1f) >>> 0) % 3 === 0)) hack(s, i, n, v);
   }
 }

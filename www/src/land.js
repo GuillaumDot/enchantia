@@ -78,7 +78,7 @@ elev.reset = noiseAt.reset; // vide le cache (tests : le même relief, gardé ou
 // case (zoneRaw), pv : son île (0 PvE, 1 PvP). Le profil P (zone_canon.profileAt : relief, crêtes, climat de la variante que la
 // graine a tirée pour cette zone, ou de l'anneau PvP) est gardé tant que graine, coordonnée et île ne changent pas : landAt le lit
 // une fois pour la case et ses voisines. elev.at(seed, x, y, lo) : la même élévation, île et coordonnée cherchées ici.
-const E = { e: 0, rv: 0, bank: 0, rw: 0, lo: 0, hi: 0 }, P = { sd: -1, zf: 0, pv: 0 }, F = { d: 0, w: 0, t: 0, k: 0, e: 0, v: 0, s: 0 };
+const E = { e: 0, rv: 0, bank: 0, rw: 0, rn: 0, lo: 0, hi: 0 }, P = { sd: -1, zf: 0, pv: 0 }, F = { d: 0, w: 0, t: 0, k: 0, e: 0, v: 0, s: 0 };
 // Sommets arrondis (profil so) : au-dessus de 0,6 la montée ralentit, sans cassure de pente, et n'atteint le plafond 1 qu'à 1,4. Sans cela
 // de hautes crêtes sont coupées net à 1 : 4 cases sur 10 des Pics Glaciaires formaient un seul plateau, à la même hauteur au centimètre.
 const round = (v, so) => { if (v <= 0.6) return v; const t = Math.min(1, (v - 0.6) / 0.8); return v + (0.6 + 0.4 * t * (2 - t) - v) * so; };
@@ -109,7 +109,7 @@ function raw(seed, x, y, zf, lo, pv) { // le terrain sans le fleuve
     if (sea) m = m * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2;
     E.lo = cl(m); E.hi = hi;
   }
-  E.e = cl(e); E.rv = w > 0.001 && rn < w ? 1 : 0; E.bank = bank; E.rw = w;
+  E.e = cl(e); E.rv = w > 0.001 && rn < w ? 1 : 0; E.bank = bank; E.rw = w; E.rn = rn; // rn : écart à la ligne de niveau d'une rivière (l'eau est à moins de rw : wild_water.js)
   return E;
 }
 elev.at = (seed, x, y, lo) => { const zr = isle(seed, x, y); return elev(seed, x, y, zr, lo, PV); };

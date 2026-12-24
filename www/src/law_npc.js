@@ -27,12 +27,12 @@ export const isWatch = (s, i, n = getNpc(s, i, G)) => (n.bitFlags & (FL.ALIVE | 
 
 // Le garde du bourg tn le plus proche de i (éveillé, dehors, à LNPC.see) ; -1 si aucun ne le voit.
 export function watchNear(s, i, tn, r = LNPC.see) {
-  const me = getNpc(s, i, N); let best = -1, bd = r + 1;
-  for (let j = 0; j < s.npcCount; j++) {
-    if (j === i || j === s.playerIdx) continue;
+  const me = getNpc(s, i, N), x = me.gridX, y = me.gridY, dv = s.dv; let best = -1, bd = r + 1;
+  for (let j = 0, b = 0; j < s.npcCount; j++, b += 64) {
+    const d = Math.max(Math.abs(dv.getInt16(b + 4, true) - x), Math.abs(dv.getInt16(b + 6, true) - y)); if (d >= bd || j === i || j === s.playerIdx) continue; // la portée d'abord : la ronde le demande pour chaque passant
     const g = getNpc(s, j, G); if (!isWatch(s, j, g) || inside(s, j, g)) continue;
     const e = s.ext[j] || {}; if (tn >= 0 && e.town !== undefined && e.town !== tn) continue;
-    const d = cheb(g, me); if (d < bd) { bd = d; best = j; }
+    bd = d; best = j;
   }
   return best;
 }
@@ -79,13 +79,12 @@ export function deathCrime(s, e, act) {
 export function curfewRound(s) {
   if (!nightNow(s)) return 0;
   const on = TOWNS_LAW.filter((T) => lawOf(s, T.id, 'curfew') > 0); if (!on.length) return 0;
-  let k = 0;
-  for (let i = 0; i < s.npcCount; i++) {
-    if (i === s.playerIdx || inParty(s, i)) continue;
-    const n = getNpc(s, i, N), e = s.ext[i] || {};
-    if ((n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.HOSTILE | FL.BEAST | FL.PRISON)) !== FL.ALIVE || n.faction !== 1 || (n.ageLife & 7) < 3) continue;
+  let k = 0; const dv = s.dv, OUT = FL.ALIVE | FL.ASLEEP | FL.HOSTILE | FL.BEAST | FL.PRISON;
+  for (let i = 0, b = 0; i < s.npcCount; i++, b += 64) {
+    if ((dv.getUint32(b + 32, true) & OUT) !== FL.ALIVE) continue; const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true); // éveillé, et dans un bourg sous couvre-feu : lu brut d'abord
+    const T = on.find((t) => Math.max(Math.abs(t.x - x), Math.abs(t.y - y)) <= t.r); if (!T || i === s.playerIdx || inParty(s, i)) continue;
+    const n = getNpc(s, i, N), e = s.ext[i] || {}; if (n.faction !== 1 || (n.ageLife & 7) < 3) continue;
     if (isWatch(s, i, n) || e.cart !== undefined || e.guet || e.unit !== undefined || e.follow || e.lf === s.day || inside(s, i, n)) continue; // le guet, les rouliers, les soldats ont à faire dehors
-    const T = on.find((t) => Math.max(Math.abs(t.x - n.gridX), Math.abs(t.y - n.gridY)) <= t.r); if (!T) continue;
     const g = watchNear(s, i, T.id); if (g < 0) continue;
     (s.ext[i] || (s.ext[i] = {})).lf = s.day; if (npcSentence(s, i, 'curfew', T.id, g)) k++;
   }
