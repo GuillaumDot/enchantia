@@ -24,7 +24,7 @@ export function installZones(s) {
 }
 
 export function stepZones(s, clk) {
-  for (let i = (s.sub | 0) % SLICE; i < s.npcCount; i += SLICE) zoneGraph.stamp(s, i);
+  zoneGraph.sweep(s, (s.sub | 0) % SLICE, SLICE);
   if (!clk || !s.w.zn) return 0;
   const G = zoneGraph.of(s), Z = s.w.zn, now = s.day * 24 + Math.floor(s.minute / 60); let n = 0;
   const beat = (b, h) => { T.h = h; T.d = Math.floor(h / 24); T.hour = h % 24; T.live = h === now ? 1 : 0; stepZoneLoop(s, G, Z, b, T); stepArteries(s, G, Z, b, T); stepPvpIsle(s, G, Z, b, T); stepZoneMood(s, G, Z, b, T); };

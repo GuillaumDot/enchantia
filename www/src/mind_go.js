@@ -9,7 +9,7 @@ import { getNpc, setNpc } from './state.js'; import { roomAt } from './interiors
 import { getCell } from './grid.js';
 import { solidAt, occupantAt } from './collide.js';
 
-const N = {}, P = {}, D8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const N = {}, P = {}, D8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]], WAY = new Float64Array(8);
 export const GO = Object.freeze({ spd: 0.8, hop: 10, stuck: 45, lost: 90, bubble: MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, way: 12 });
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
@@ -60,13 +60,13 @@ export function farStep(s, i, m, tx, ty, r = 1) {
     let x = n.gridX, y = n.gridY;
     while (m.f >= 1) {
       m.f -= 1;
-      let bx = 0, by = 0, bd = 1e9;
-      for (const [dx, dy] of D8) {
-        const nx = x + dx, ny = y + dy; if ((nx === m.px && ny === m.py) || solidAt(s, nx, ny)) continue;
-        if (dx && dy && (solidAt(s, x + dx, y) || solidAt(s, x, y + dy))) continue; // pas de coin coupé
-        const d = Math.hypot(tx - nx, ty - ny); if (d < bd) { bd = d; bx = dx; by = dy; }
+      let bx = 0, by = 0, bd = 1e9; const here = Math.hypot(tx - x, ty - y);
+      for (let k = 0; k < 8; k++) WAY[k] = x + D8[k][0] === m.px && y + D8[k][1] === m.py ? 1e9 : Math.hypot(tx - (x + D8[k][0]), ty - (y + D8[k][1]));
+      for (;;) { // de la case qui rapproche le plus à celle qui éloigne : la première libre est la bonne, les autres ne se lisent pas
+        let b = 0; for (let k = 1; k < 8; k++) if (WAY[k] < WAY[b]) b = k; if (!(WAY[b] < here + 0.5)) break;
+        const [dx, dy] = D8[b], nx = x + dx, ny = y + dy; if (!solidAt(s, nx, ny) && !(dx && dy && (solidAt(s, x + dx, y) || solidAt(s, x, y + dy)))) { bd = WAY[b]; bx = dx; by = dy; break; } // pas de coin coupé
+        WAY[b] = 1e9;
       }
-      const here = Math.hypot(tx - x, ty - y);
       if ((bx || by) && bd < here + 0.5) { m.px = x; m.py = y; x += bx; y += by; m.stk = Math.max(0, (m.stk | 0) - 1); }
       else if (++m.stk > 4) { // buté : gué, pont ou trouée plus loin sur la ligne
         const L = Math.max(1, here); let hop = null;

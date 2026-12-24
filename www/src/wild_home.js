@@ -17,7 +17,7 @@ import { denOk, wildOk } from './zone_lairs.js';
 const O = {};
 // span : portée d'une recherche ; top : ce que vaut au mieux un lieu (wild_water.livable) ; scout : cases neuves que l'éclaireur lit par minute ; bare : pré ras qui fait partir la harde, fresh : ce que la nouvelle pâture peut avoir été broutée ;
 // rest : jours avant de reprendre son train de vie ; rim : gîte au pied des pierres (chamois, lynx).
-export const HOME = Object.freeze({ span: 110, top: 2.5, scout: 400, bare: PASTURE.BARE, fresh: 30, rest: 3, rim: Object.freeze({ chamois: 1, lynx: 1, ...Object.fromEntries(FAUNA_KINDS.filter((k) => FAUNA[k].nest && FAUNA[k].nest.rim).map((k) => [k, 1])) }) });
+export const HOME = Object.freeze({ span: 110, top: 2.5, scout: 250, bare: PASTURE.BARE, fresh: 30, rest: 3, rim: Object.freeze({ chamois: 1, lynx: 1, ...Object.fromEntries(FAUNA_KINDS.filter((k) => FAUNA[k].nest && FAUNA[k].nest.rim).map((k) => [k, 1])) }) });
 const SNOW = [BIOME.ALPINE, BIOME.HIGHLAND], BASE = { herd: 'graze', pack: 'hunt', bear: 'forage', fox: 'hunt', lynx: 'hunt' }, WHY = ['water', 'fresh', 'low', 'up'];
 const high = (s, x, y) => SNOW.includes(sampleBiome(s.seed, x, y, O).b);
 const grazer = (sp) => sp === 'stag' || !!(FAUNA[sp] && FAUNA[sp].cause === 'herd');
