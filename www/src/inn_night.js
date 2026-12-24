@@ -8,13 +8,14 @@ import { SETTLEMENTS } from './settlement.js';
 import { stepNpcRoutines } from './npc_routine.js';
 import { stepPath, occupied } from './npc_path.js';
 import { setDoor } from './doors.js';
+import { realX, levelOf } from './fold.js';
 import { reactOf } from './npc_react.js';
 import { roomEnter, roomStay, roomLeave, roomWalkUse } from './room_walk.js';
 import { waypoint } from './mind_go.js';
 import { slowOf } from './stance.js';
 import { phaseOf, checkIn, checkOut, backTo, rentedBed } from './inn_stay.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, PACE = 12, TRIES = 14, WAIT = 60; // pas par case ; chemins refaits avant de renoncer ; pas d'attente devant une entrée bouchée
+const FL = MATH_CAPS.FLAGS, N = {}, PACE = 12, TRIES = 14, WAIT = 60, SLIP = 400; // pas par case ; chemins refaits avant de renoncer ; pas d'attente devant une entrée bouchée, puis devant un lit qu'il n'atteint pas
 const cheb = (n, q) => Math.max(Math.abs(n.gridX - q[0]), Math.abs(n.gridY - q[1]));
 const wake = (s, i, n) => { if (n.bitFlags & FL.ASLEEP) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); };
 
@@ -54,6 +55,7 @@ export function innNight(s, i, n, r, p) {
   if (checkIn(s, i, rm)) { const h = roomAt(p.gridX, p.gridY); if (h === rm) s.events.push({ t: 'hall', idx: i, k: 'lodge', say: 1, rid: rm.id, tick: s.tick }); } if (!at) return true;
   const act = (ph === 'bed' || r.full) && !o ? 'sleep' : 'drink', w = r.rw; r.act = act; if (w && (w.out || w.rid !== rm.id || (w.look ? !(r.wk > s.tick) : act === 'sleep' && !w.go && rentedBed.free(s, i, rm, n)))) r.rw = null; // descendu voir ce bruit, il remonte ; son lit s'est libéré, il y va
   roomEnter.visit(s, i, n, r, rm, act); if (act === 'drink' && !o && r.rw.to[0] === rm.in[0] && r.rw.to[1] === rm.in[1]) { r.full = 1; r.rw = null; return true; } // salle comble : plutôt que de barrer l'entrée, il monte se coucher
+  r.bw = act === 'sleep' && !(r.wk > s.tick) && rentedBed.free(s, i, rm, getNpc(s, i, N)) ? (r.bw | 0) + 1 : 0; if (r.bw > SLIP) { setNpc(s, i, { gridX: roomAt.x(rm, realX(G[4]), levelOf(G[4]) | 0), gridY: G[5] }); r.rw = null; r.bw = 0; } // le héros ou l'aubergiste lui barre le passage : il l'enjambe
   const z = act === 'sleep' && !(r.wk > s.tick) && !roomWalkUse.moving(r), f = getNpc(s, i, N).bitFlags;
   if (!!(f & FL.ASLEEP) !== z) setNpc(s, i, { bitFlags: z ? f | FL.ASLEEP : f & ~FL.ASLEEP }); if (!z) roomStay(s, i, getNpc(s, i, N), r, act); return true;
 }

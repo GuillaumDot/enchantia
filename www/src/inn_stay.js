@@ -77,7 +77,7 @@ const say = (s, i, k, rm, paid = 0) => s.events.push({ t: 'inn', idx: i, k, rid:
 // Il a passé la porte : il paie son lit, une fois.
 export function checkIn(s, i, rm) { const e = s.ext[i], G = e.lg; if (G[6] & 2) return false; G[6] |= 2; const c = G[6] & 1 ? INN.pallet : INN.bed, due = !paidUp(s, e) && pay(s, i, e, rm, c); say(s, i, 'in', rm, due ? c : 0); return true; }
 // Il s'en va, ou il renonce (pas de nouvel essai ce soir-là).
-export function checkOut(s, i) { const e = s.ext[i], G = e && e.lg; if (!G) return false; if (G[6] & 2) say(s, i, 'out', roomById(G[0])); else guestsOf(s).no = Object.assign(guestsOf(s).no || {}, { [i]: s.day }); delete e.lg; guestsOf(s).delete(i); if (s.rt) s.rt[i] = null; return true; }
+export function checkOut(s, i) { const e = s.ext[i], G = e && e.lg; if (!G) { guestsOf(s).delete(i); return false; } if (G[6] & 2) say(s, i, 'out', roomById(G[0])); else guestsOf(s).no = Object.assign(guestsOf(s).no || {}, { [i]: G[1] }); delete e.lg; guestsOf(s).delete(i); if (s.rt) s.rt[i] = null; return true; }
 function supper(s, i, n, e, rm) { // la soupe et une chope au coin du feu
   const G = e.lg, t = townOf(s, rm); if (G[6] & 4 || n.hunger <= INN.hungry || (t >= 0 && !townMeal(s, t)) || !pay(s, i, e, rm, INN.meal)) return;
   G[6] |= 4; townTake(s, t, 'ale', INN.ale); setNpc(s, i, { hunger: Math.max(0, n.hunger - NEEDS.meal), thirst: Math.max(0, (n.thirst | 0) - 30) }); say(s, i, 'meal', rm, INN.meal);

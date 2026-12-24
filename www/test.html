@@ -12068,6 +12068,9 @@ await test('Nuit à l\'auberge : voyageurs, rouliers, cavaliers et gens sans log
   let door = false, bed = false; for (let k = 0; k < 2400 && !bed; k++) { hold(); SC.simTick(s); s.events.length = 0; const n = getNpc(s, w); if (n.gridX === rm.in[0] && n.gridY === rm.in[1]) door = true; bed = !!(n.bitFlags & F.ASLEEP) && e.lg && FO.realX(n.gridX) === FO.realX(e.lg[4]) && n.gridY === e.lg[5]; } assert(door && bed, 'il passe la porte et va se coucher dans son lit : ' + door + ' ' + bed);
   const ix = IT.stepIntrusion; s.tick = Math.ceil(s.tick / 10) * 10; assert(!s.combat && ix(s, null) === 0, 'la nuit, l\'aubergiste ne chasse pas le héros de la salle');
   s.day++; s.minute = 5 * 60; for (let k = 0; k < 2400 && e.lg; k++) { hold(); SC.simTick(s); s.events.length = 0; } assert(!e.lg && !(getNpc(s, w).bitFlags & F.ASLEEP) && IR.roomAt(getNpc(s, w).gridX, getNpc(s, w).gridY) !== rm, 'il s\'est levé et il est reparti');
+  // renoncer après minuit ne ferme que la nuit commencée la veille ; un autre être à cet indice n'est plus client
+  s.day = 9; s.minute = 21.5 * 60; setNpc(s, w, { gridX: spots[0][0], gridY: spots[0][1], copper: 20 }); IN.bookBeds(s); assert(e.lg, 'une chambre pour la nuit : ' + [IN.strayOf(s, w), s.minute, !!s.mind[w], getNpc(s, w).bitFlags, s.ext[w].town, IN.guestsOf(s).size]); s.day = 10; s.minute = 36; IN.checkOut(s, w); s.minute = 21.5 * 60; IN.bookBeds(s); assert(e.lg, 'le soir suivant, il peut redemander');
+  delete e.lg; assert(IN.guestsOf(s).has(w) && !IN.checkOut(s, w) && !IN.guestsOf(s).has(w), 'la liste des clients se remet d\'aplomb');
   assert(/stepCarter\.inn/.test(await src('carter')) && /stepInns\(s\)/.test(await src('chores')) && /stepNpcRoutines\.lodge/.test(await src('npc_routine')), 'branché sur le meneur, les corvées et la routine');
 });
 // <<< tests puits et marchés

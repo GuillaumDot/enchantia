@@ -46,6 +46,7 @@ function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheva
     cargoTick(o, c, dt); // ce qu'elle transporte, sur le plancher (gfx_cargo.js)
   }
   campDrivers(ctx, s, G, p); // les rouliers à leur bivouac, assis au feu ou couchés (gfx_bivouac.js)
+  campDrivers.lodgers(ctx, s, G, p); // les clients couchés sur une natte à l'auberge
   seatRiders(ctx, s, G); // les cavaliers sur leur cheval
   seatUsers(ctx, s, G, dt); // assis, couchés sur un banc, une caisse, une charrette (gfx_use.js)
   releaseDrivers(G, G.held);

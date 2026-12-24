@@ -6,8 +6,11 @@ import * as THREE from '../vendor/three.module.min.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { heightAt } from './relief.js';
+import { groundSmooth } from './loco.js';
+import { roomAt, roomById } from './interiors.js';
+import { guestsOf } from './inn_stay.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, C = 2, FAR = 60;
+const FL = MATH_CAPS.FLAGS, N = {}, C = 2, FAR = 60, H = Math.PI / 2;
 const meshOf = (ctx, s, i) => (i >= 0 && i < s.npcCount ? ctx.entityMeshes.get(s.dv.getUint32(i * 64, true)) : null);
 let KIT = null;
 function roll() { // la couche : natte de laine, couverture repliée, ballot au chevet (géométries partagées)
@@ -39,3 +42,18 @@ export function campDrivers(ctx, s, G, p) {
   for (const [id, r] of R) if (!seen.has(id)) { ctx.scene.remove(r); R.delete(id); }
   return k;
 }
+
+// Les clients d'une auberge sans lit libre (inn_stay.js : lg[6] & 1) : la natte déroulée sur le plancher, dans le sens où la place est libre ; il
+// la roule en se levant. Seulement au niveau montré : à un autre étage, l'être n'a pas de corps ici.
+campDrivers.lodgers = (ctx, s, G, p) => {
+  const R = G.pallets || (G.pallets = new Map()), seen = new Set();
+  for (const i of guestsOf(s)) {
+    const L = s.ext[i] && s.ext[i].lg; if (!L || !(L[6] & 1)) continue; const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ASLEEP) || Math.abs(n.gridX - p.gridX) > FAR || Math.abs(n.gridY - p.gridY) > FAR) continue;
+    const m = meshOf(ctx, s, i), x = n.gridX, y = n.gridY; if (!m || !m.visible || !roomAt(x, y)) continue; let r = R.get(i);
+    if (!r) { r = roll(); const F = roomById(L[0]).free, free = (a, b) => F.some((q) => q[0] === a && q[1] === b); r.userData.yaw = free(x - 1, y) || free(x + 1, y) ? H : 0; if (free(x, y - 1) || free(x, y + 1)) r.userData.yaw = 0; ctx.scene.add(r); R.set(i, r); }
+    const g = ctx.hmap ? groundSmooth(ctx.hmap, x * C, y * C) : ctx.grid ? heightAt(ctx.grid, x, y) : 0, yaw = r.userData.yaw; r.position.set(x * C, g + 0.01, y * C); r.rotation.set(0, yaw, 0); seen.add(i);
+    const u = m.userData, at = u.seat || (u.seat = {}); at.x = x * C; at.z = y * C; at.y = g + 0.06; at.yaw = yaw + H; u.act = 'sleep_curled'; u.faceT = undefined; G.drv.add(m); G.held.add(m);
+  }
+  for (const [i, r] of R) if (!seen.has(i)) { ctx.scene.remove(r); R.delete(i); }
+  return seen.size;
+};
