@@ -137,7 +137,7 @@ function nearestPlace(s, n) {
 const SAID = /^(m_chat|news|who|why|past|doing|market|way|work|accept|turnin)$/;
 export function npcChoose(s, i, k) {
   const r = answer(s, i, k); if (r && r.text && SAID.test(k)) r.text = voiced(s, i, r.text, hash2D(i, s.day, k.length * 13));
-  return r;
+  if (npcChoose.after) npcChoose.after(s, i, k, r); return r; // l'un des siens s'en mêle (mate_voice.js)
 }
 function answer(s, i, k) {
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i);
@@ -186,7 +186,7 @@ function answer(s, i, k) {
     if (mates.full(s)) return { text: 'Tu as déjà trop de monde avec toi.' };
     if (p.copper < HIRE[r]) return { text: 'Paie d\'abord, on causera ensuite.' }; const no = npcChoose.no && npcChoose.no.hire(s, i, HIRE[r]); if (no) return { text: no };
     setNpc(s, s.playerIdx, { copper: p.copper - HIRE[r] }); setNpc(s, i, { copper: n.copper + HIRE[r], faction: 0, bitFlags: n.bitFlags & ~FL.CIVIL, loyalty: Math.max(n.loyalty, 150) });
-    e.follow = 1; e.hired = s.day; if (s.rt && s.rt[i]) s.rt[i].gvT = s.tick + 42; if (!(e.inv.bandage > 0)) provide(s, i, 'bandage', 1); // de quoi panser le héros au combat (fight_ai.js) : acheté au bourg sur sa solde
+    e.follow = 1; e.hired = s.day; if (s.rt && s.rt[i]) { s.rt[i].gvT = s.tick + 42; s.rt[i].halt = null; } if (!(e.inv.bandage > 0)) provide(s, i, 'bandage', 1); // de quoi panser le héros au combat (fight_ai.js) : acheté au bourg sur sa solde
     hand(s, i, 'hire', s.playerIdx, i, '', 0); return { text: 'Entendu. Je te suis. Montre-moi le chemin.', close: true };
   }
   if (k === 'stay') { e.order = 'hold'; e.ax = n.gridX; e.ay = n.gridY; return { text: 'Je t\'attends ici. Ne tarde pas.', close: true }; }

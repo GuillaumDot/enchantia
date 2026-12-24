@@ -12,7 +12,7 @@ import { waitOf, isNight, WAIT_LINES } from './npc_wait.js';
 import { CAMP_LINES } from './npc_camp.js';
 
 const CM = MATH_CAPS.CELL_M, N = {};
-export const WAITA = { fire: 7, seat: 1.3, sit: 9, hero: 30, guard: 3.5, rain: /^(2|3)$/ }; // m, m, s d'attente avant de s'asseoir, minutes, m du guetteur au camp, temps
+export const WAITA = { fire: 7, seat: 1.3, sit: 9, hero: 30, guard: 3.5, bed: 1.8, rain: /^(2|3)$/ }; // m, m, s d'attente avant de s'asseoir, minutes, m du guetteur au camp, m du dormeur au feu, temps
 const wet = (s) => WAITA.rain.test(String(s.weather));
 
 function fireOf(ctx, x, z) { // feu allumé le plus proche (ctx.fires : x, y, z par feu, rendu) à moins de WAITA.fire m
@@ -26,7 +26,7 @@ function fireOf(ctx, x, z) { // feu allumé le plus proche (ctx.fires : x, y, z 
 export function waitPose(ctx, s, m, u, i, stT, h) {
   const n = getNpc(s, i, N), mate = waitOf(s, i), cold = n.cold > 90, night = isNight(s);
   if (u.inT > 0) return false;
-  if (mate && ROLE[mate]) return role(ctx, s, m, u, mate, h, night);
+  if (mate && ROLE[mate]) return role(ctx, s, m, u, i, mate, h, night);
   if (wet(s)) return false;
   const f = (night || cold || mate === 'fire') && fireOf(ctx, m.position.x, m.position.z);
   if (f && f.d > 0.6) { // au feu : un pas de côté selon chacun, pour ne pas s'asseoir tous au même endroit
@@ -39,10 +39,22 @@ export function waitPose(ctx, s, m, u, i, stT, h) {
   return true;
 }
 
+// La place d'un dormeur : le long du feu, jamais les bras dans la braise ni couché sur un autre. Six places en cercle, la libre la plus
+// proche ; cercle plein : un second plus loin ; plus rien de libre : il dort où il est.
+function bedOf(ctx, s, m, i, f) {
+  const O = [], a0 = Math.atan2(m.position.x - f.x, m.position.z - f.z);
+  for (const k in s.ext) if (+k !== i && (s.ext[k].follow || +k === s.playerIdx)) { const o = ctx.entityMeshes.get(+k + 1); if (o) O.push((waitOf(s, +k) === 'rest' && o.userData.bedP) || o.position); }
+  for (const R of [WAITA.bed, WAITA.bed * 2]) for (const q of [0, 1, -1, 2, -2, 3]) {
+    const a = a0 + q * (Math.PI / 3), x = f.x + Math.sin(a) * R, z = f.z + Math.cos(a) * R;
+    if (!s.blocked(Math.round(x / CM), Math.round(z / CM)) && O.every((o) => Math.hypot(o.x - x, o.z - z) > 1.4)) return { x, z, a };
+  }
+  return null;
+}
+
 // Les rôles du camp (npc_camp.js) : le guetteur posté face au dehors, le cuisinier qui remue la marmite, le soigneur à genoux, celui
 // qui aiguise sa lame, le dormeur roulé sur le côté. Le centre du camp : le feu, sinon le héros.
 const ROLE = { guard: 1, cook: 1, mend: 1, whet: 1, rest: 1, brew: 1, ward: 1 }; // brew : le remède au feu ; ward : le mage à genoux dans son cercle (camp_work.js)
-function role(ctx, s, m, u, r, h, night) {
+function role(ctx, s, m, u, i, r, h, night) {
   const pm = ctx.entityMeshes.get(s.playerIdx + 1), f = fireOf(ctx, m.position.x, m.position.z), c = f || (pm ? pm.position : m.position);
   const pick = (...L) => L.find((k) => u.rig.has(k)) || L[L.length - 1];
   if (r === 'guard') { const a = ((h >>> 3) % 628) / 100, R = WAITA.guard; // dos au camp, les yeux sur la nuit
@@ -52,7 +64,8 @@ function role(ctx, s, m, u, r, h, night) {
   if (r === 'brew') { const a = f ? Math.atan2(m.position.x - f.x, m.position.z - f.z) + 0.8 : 0; u.spot = f ? { x: f.x + Math.sin(a) * 1.1, z: f.z + Math.cos(a) * 1.1 } : null; u.lnP = { clip: pick('stir', 'kneel', 'sit_rest'), t: 4, for: 25, fx: c.x, fz: c.z }; return true; }
   if (r === 'ward') { u.spot = null; u.lnP = { clip: pick('pray', 'kneel', 'sit_rest'), t: 0, for: 30, fx: c.x, fz: c.z }; return true; }
   if (r === 'whet') { u.spot = null; u.lnP = { clip: pick('sharpen', 'sit_rest'), t: 0, for: 20 + (h % 15) }; return true; }
-  if (r === 'rest') { u.spot = null; u.lnP = { clip: pick('sleep_curled', 'lie_hurt'), t: 0, for: 240 }; return true; } // endormi : le vrai sommeil (body.js)
+  if (r === 'rest') { const b = f && bedOf(ctx, s, m, i, f); u.spot = u.bedP = b ? { x: b.x, z: b.z } : null; // endormi : le vrai sommeil (body.js)
+    u.lnP = { clip: pick('sleep_curled', 'lie_hurt'), t: b ? 6 : 0, for: 240, ...(b && { fx: b.x + Math.cos(b.a) * 3, fz: b.z - Math.sin(b.a) * 3 }) }; return true; }
   return false;
 }
 
@@ -79,6 +92,7 @@ export function feedWaitFx(app, e) {
   if (e.t === 'camp_wake') { for (const k in app.state.ext) { const m = app.state.ext[k].follow && app.ctx.entityMeshes.get(+k + 1), R = m && m.userData.rig; // les dormeurs se lèvent
     if (R && R.flow && R.flow.stance && /sleep|lie/.test(R.flow.stance.D.name)) { m.userData.lnP = null; R.play(m, 'wake'); } } return; }
   const s = app.state, m = app.ctx.entityMeshes.get(e.idx + 1), R = m && m.userData.rig; if (!m || !R || !R.flow) return;
+  if (e.t === 'mate_up') { if (R.flow.stance && /sleep|lie/.test(R.flow.stance.D.name)) { m.userData.lnP = null; R.play(m, 'wake'); } return; } // on l'appelle, ou il a assez dormi (mate_bed.js)
   if (e.t === 'wait_moan') {
     const pool = WAIT_LINES[e.k] || WAIT_LINES.night; say(app, m, pool[(e.line | 0) % pool.length]);
     const pm = app.ctx.entityMeshes.get(s.playerIdx + 1); if (pm && !R.flow.stance) faceToward(m, pm.position.x, pm.position.z);
@@ -93,4 +107,4 @@ export function feedWaitFx(app, e) {
     if (e.k === 'fire' && e.x !== undefined) { faceToward(m, e.x * CM, e.y * CM); R.play(m, 'tend_fire', undefined, { for: 3 }); }
   }
 }
-feedWaitFx.reads = /^(wait_(moan|fire|alert)|camp_(cook|wake))$/;
+feedWaitFx.reads = /^(wait_(moan|fire|alert)|camp_(cook|wake)|mate_up)$/;

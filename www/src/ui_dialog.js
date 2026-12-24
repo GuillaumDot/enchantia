@@ -80,12 +80,15 @@ function edge(D, q) { // fondus : du texte au-dessus, du texte dévoilé dessous
 // La réplique entière est posée d'avance, mots invisibles : la mise en page ne bouge plus pendant la frappe (plus de mot qui saute à la ligne).
 function say(D, text, add) {
   const from = add ? D.full.length + (D.full ? 1 : 0) : 0; D.full = add && D.full ? D.full + ' ' + text : text || '';
+  const z = D.el && D.el.querySelector('.dlg-side'); if (z) z.remove();
   if (!add) { D.shown = 0; D.pace = []; D.wi = 0; D.tw = 0; D.ws = []; D.ln = -1; D.pin = true; D.hand = false; D.to = 0; }
   const P0 = paceOf(D.full, from); D.pace.push(...P0); const q = D.el && D.el.querySelector('.dlg-say>p'); if (!q) return;
   if (!add) { q.textContent = ''; q.scrollTop = 0; q.className = ''; } else if (from) q.append(' ');
   for (const [a, b] of P0) { const w = document.createElement('span'); w.textContent = D.full.slice(a, b); q.appendChild(w); D.ws.push(w); }
   edge(D, q);
 }
+// Un compagnon s'en mêle (mate_voice.js) : son mot, sous la réplique, après elle.
+function aside(D, a) { const q = D.el && D.el.querySelector('.dlg-say>p'); if (!q) return; const w = document.createElement('div'), b = document.createElement('b'); w.className = 'dlg-side'; w.style.animationDelay = ((D.pace || []).reduce((n, x) => n + x[2], 0) + 0.4).toFixed(1) + 's'; b.textContent = a.name; w.append(b, a.text); q.after(w); }
 // Dévoile les mots jusqu'à D.shown ; la ligne qui naît sous le bord glisse en vue (défilement doux, pas de saut).
 function reveal(D) {
   const q = D.el && D.el.querySelector('.dlg-say>p'), all = D.shown >= D.full.length && D.pace.length - D.wi > 1; // tout d'un coup (toucher) : on reste où on lit
@@ -156,7 +159,7 @@ function pick(app, D, k, label) {
   if (r.text !== undefined && r.text !== '') {
     if (prev) D.log = pushExchange(D.log, 'npc', prev);
     if (label && k !== 'bye') D.log = pushExchange(D.log, 'you', label);
-    say(D, r.text);
+    say(D, r.text); if (r.aside && !r.close) aside(D, r.aside);
   }
   if (r.close) { toast(app, r.text); closeDialog(app); return r; }
   render(app, D);

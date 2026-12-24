@@ -21,6 +21,7 @@ import { useItem, RAW_FOOD } from './inventory.js'; import { skinsIn, skinKey, S
 import { smallAt } from './small_life.js';
 import { discLevel, D } from './disciplines.js';
 import { COOKING_MATRIX } from './data_gear.js';
+import { stepBeds } from './mate_bed.js';
 import { askSay, remindSay, sexed, GIVE_UP, HELP, REMIND } from './mate_ask_lines.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
@@ -29,6 +30,7 @@ const SHIFT = { greedy: { food: -35 }, stoic: { food: 30, sleep: 20, thirst: 20,
   dreamy: { sleep: -15 }, wary: { cold: -20 }, hot: { food: -10, cold: -10 }, thrifty: { food: 10 } };
 const ORI = { orphan: { food: 15 }, sailor: { thirst: -20 }, miner: { cold: 15 }, shepherd: { cold: 20 }, serf: { food: 10, sleep: 10 } };
 const HELP_SELF = new Set(['sly', 'greedy', 'hot']), ENDURE = new Set(['loyal', 'stoic', 'hardy', 'proud', 'grim']), ONCE = new Set(['pray', 'tale', 'stars']);
+const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const clock = (s) => (s.day | 0) * 1440 + (s.minute | 0);
 const clamp = (v, lo = 0, hi = 255) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -75,7 +77,7 @@ export const emit = (s, i, k, text, ph = 0) => { if (text) s.events.push({ t: 'm
 function ctx(s, p, w, list) {
   const h = ((s.minute / 60) | 0) % 24, me = s.playerIdx;
   return { halted: w ? w.m | 0 : 0, walk: !w || w.m < 2, hour: h, night: h >= 19 || h < 6, fire: !!(fireNear(s, p.gridX, p.gridY, 5) || (w && hearthLit.camp(s, w, 5))),
-    food: !!bagOf(s, me), kit: !!kitOf(s, me) && !list.some((j) => kitOf(s, j)) };
+    food: !!bagOf(s, me), kit: !!kitOf(s, me) && !list.some((j) => kitOf(s, j) && cheb(getNpc(s, j, N), p) <= MASK.water) }; // un camarade au loin avec son bandage ne le soignera pas
 }
 
 // Le besoin qui le pousse à te parler maintenant ('' : rien), du plus pressant au plus doux.
@@ -136,18 +138,9 @@ function giveUp(s, i, q, n) { // personne n'a répondu
 
 // Une minute de jeu (sim_core.simTick, clk) : les demandes en cours (besoin passé, rappel, abandon), puis au plus une nouvelle par quart
 // d'heure pour toute l'escouade. Rend le nombre de répliques.
-// Le somme du jour (mate_answer « Dors un peu, je veille ») : il se réveille reposé, au bout d'1 h 30, au combat, ou si tu t'en vas.
-function wakeNaps(s, M, now) {
-  const p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null;
-  for (const key in M.nap) {
-    const i = +key, [t, x, y] = M.nap[key], n = getNpc(s, i, N), w = s.wt && s.wt.wait;
-    if (now < t && !s.combat && p && Math.max(Math.abs(p.gridX - x), Math.abs(p.gridY - y)) <= 1 && n.fatigue >= 30 && n.bitFlags & FL.ALIVE) continue;
-    delete M.nap[key]; if (n.bitFlags & FL.ASLEEP && !(w && w.slept && w.slept[i]) && !koNow(s, i)) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP });
-  }
-}
 export function stepMateAsk(s, clk) {
-  if (!clk) return 0;
-  const M0 = s.wt && s.wt.mate, w0 = s.wt && s.wt.wait; if (M0 && M0.nap) wakeNaps(s, M0, clock(s));
+  stepBeds(s, clk); if (!clk) return 0; // ceux que le héros a envoyés dormir (mate_bed.js)
+  const w0 = s.wt && s.wt.wait;
   if (w0 && !w0.m && w0.first !== undefined) delete w0.first; // le héros repart : le tour de garde promis ne tient plus
   if (s.combat || s.playerIdx < 0) return 0;
   const p = getNpc(s, s.playerIdx, P); if (!(p.bitFlags & FL.ALIVE) || p.bitFlags & FL.ASLEEP) return 0;

@@ -11,8 +11,8 @@ export const FAM = Object.freeze({ flat: 7 }); // jusqu'à 7 réponses (sans l'a
 // Clé exacte d'abord (jb:work), puis sa racine avant « : » (lore:ask -> lore). Inconnue : en tête (un fil qui ajoute un sujet le voit).
 const KEYS = { know: 'who why doing r_life r_rank home vw w_trip w_docs mate:past cart:load bd:who bd:why rd:where fy:lord',
   news: 'news said past way bt:tip r_king r_audience mem:tell mem:heroes lore tell boast',
-  us: 'look mem:me gift hire s_court marry s_wed s_home s_key r_alms bd:join bd:share bd:leave bd:come fy:lure l_soul l_confess l_penance',
-  team: 'come stay dismiss ms fy',
+  us: 'look mt:ties mem:me gift hire s_court marry s_wed s_home s_key r_alms bd:join bd:share bd:leave bd:come fy:lure l_soul l_confess l_penance',
+  team: 'come stay dismiss ms mo fy',
   deal: 'mp trade market change tools heal w_paper w_readme s_buy bt tx',
   work: 'work turnin jb ap s_job s_report s_fire lesson show w_lesson cart:push cart:mend cart:care cart:do:axle cart:do:nail cart:do:grease cart:do:wheel',
   ward: 'w_ask w_fund w_perm w_pass w_look w_down r_denounce r_lend s_law l_laws',
@@ -31,7 +31,7 @@ export function famOf(c) {
 export function famGroup(list, o = {}) {
   const by = new Map(), now = [], bye = [];
   for (const c of list) { if (c.k === 'bye') { bye.push(c); continue; } const f = famOf(c); if (f === 'now') now.push(c); else { if (!by.has(f)) by.set(f, []); by.get(f).push(c); } }
-  const fams = TALK_FAM.filter((t) => by.has(t[0])).map(([f, a, b]) => ({ f, label: o.fem && b ? b : a, items: by.get(f) }));
+  const fams = TALK_FAM.filter((t) => by.has(t[0])).map(([f, a, b]) => ({ f, label: o.fem && b ? b : a, items: by.get(f).sort((x, y) => (y.top | 0) - (x.top | 0)) })); // top : ce qu'on dit le plus souvent, en premier
   const flat = list.length - bye.length <= (o.flat || FAM.flat) || !fams.some((g) => g.items.length > 1);
   return { flat, now, fams, bye };
 }

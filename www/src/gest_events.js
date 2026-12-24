@@ -14,7 +14,7 @@ import { hitForce } from './gesture.js';
 const FL = MATH_CAPS.FLAGS, N = {};
 const G = (i, c, o, f, more) => Object.assign({ i, c, o: o || null, f: f === undefined ? -1 : f }, more || null);
 const ok = (i) => typeof i === 'number' && i >= 0;
-const SQUAD = { follow: 'beckon', hold: 'halt', goto: 'point', attack: 'point', defend: 'beckon', retreat: 'call_out' };
+const SQUAD = { follow: 'beckon', hold: 'halt', goto: 'point', attack: 'point', defend: 'beckon', retreat: 'call_out', camp: 'beckon', healme: 'beckon', eat: 'beckon', up: 'beckon' };
 const LOCK = { cry: 'call_out', fail: 'shake_head', picked: 'nod', woken: 'startle', locked: 'shrug' };
 const HAIL_ANS = { pay: 'give', haggle: 'shrug', poor: 'shake_head', plead: 'beg_mercy', warn: 'call_out', defy: 'fist_shake' }; // sommation d'un brigand (hail.js)
 const HAIL_RE = { take: 'take', accept: 'take', strip: 'take', search: 'take', spare: 'shrug', mock: 'laugh', back: 'back_off', insist: 'point', attack: 'war_cry', chase: 'point' };

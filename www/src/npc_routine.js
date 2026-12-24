@@ -197,8 +197,8 @@ export function npcActivity(s, idx) {
 
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)
 stepNpcRoutines.sleeps = (s, i, n) => {
-  const e = s.ext && s.ext[i]; if (e && e.lg && !e.follow) return !!(n.bitFlags & FL.ASLEEP); // client de l'auberge : inn_stay.js le couche et le lève
-  if (e && (e.follow || e.tamed || e.go)) return false; // éclaireur en route, compagnon : il vit au rythme du héros, pas à celui de son espèce
+  const e = s.ext && s.ext[i]; if (e && (e.follow ? !e.go : e.lg)) return !!(n.bitFlags & FL.ASLEEP); // compagnon : il dort quand on le lui dit (mate_bed.js) ; client de l'auberge : inn_stay.js le couche et le lève
+  if (e && (e.tamed || e.go)) return false; // bête domptée, éclaireur en route : jamais à l'horaire de son espèce
   if (e && e.cart > 0 && stepNpcRoutines.cart) { const z = stepNpcRoutines.cart(s, i, n); if (z !== undefined) return z; } // roulier au bivouac (cart_camp.cartSleeps, posé par sim_core)
   const r = s.rt && s.rt[i];
   if (r && s.tick - r.seen < 20) return !!(n.bitFlags & FL.ASLEEP); // dans la bulle : la routine décide
