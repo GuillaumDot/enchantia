@@ -16,7 +16,7 @@ const HEY = { // en tête de réplique, par caractère : chacun en garde deux
   bold: ['Ha !', 'Allons !', 'Parbleu !'], gentle: ['Oh…', 'Ma foi.', 'Ah, tu sais…'], proud: ['Écoute bien.', 'Sache-le.', 'Retiens ça.'],
   sly: ['Hé.', 'Tiens, tiens.', 'Entre nous…'], dreamy: ['Ah…', 'Oh…', 'Tiens…'], thrifty: ['Bah.', 'Eh.', 'Ma foi.'], hardy: ['Bah !', 'Pfff.', 'Allez.'],
   jovial: ['Ha ha !', 'Eh bien !', 'Ma foi !', 'Bonne mère !'], grim: ['Hm.', 'Bah.', '…'], pious: ['Par la flamme !', 'Flamme sainte !', 'Que les dieux m\'entendent.'],
-  curious: ['Oh !', 'Tiens !', 'Dis donc !'], greedy: ['Pardi !', 'Ma foi !', 'Miséricorde !'], loyal: ['Pour sûr.', 'Sur ma parole.', 'Vrai.'] };
+  curious: ['Oh !', 'Tiens !', 'Dis donc !'], greedy: ['Pardi !', 'Ma foi !', 'Miséricorde !'], loyal: ['Ma foi.', 'Eh bien !', 'Ah !'] };
 const LAND = { sailor: 'Par les marées !', fisher: 'Mer et vent !', shepherd: 'Par mes brebis !', miner: 'Coup de grisou !', lumber: 'Nom d\'une souche !',
   smith: 'Par l\'enclume !', herbalist: 'Par les simples !', jester: 'Hop là !', novice: 'Flamme sainte !', pilgrim: 'Flamme sainte !', bastard: 'Par mon sang !', orphan: 'Eh !' }; // le pays d'où l'on vient
 const TIC = [', crois-moi.', ', voilà tout.', ', c\'est moi qui te le dis.', ', que veux-tu.', ', pas vrai ?', ', sur ma tête.', ', ni plus ni moins.', ', va.',
@@ -86,7 +86,7 @@ export function voiced(s, i, t, h = 0, o = {}) {
   const v = voiceOf(s, i), k = (h >>> 0) ^ v.ck, U = s._vo.u, g = U.get(n.entityId | 0) || [9, 9]; let out = t; g[0]++; g[1]++; // répliques depuis son dernier « Ha ! », son dernier tic
   if (o.bark && v.terse) { const f = first(out); if (f.length >= 24 && !/[?:]$/.test(f)) out = f; } // le taciturne coupe court, jamais avant d'avoir rien dit
   if (!opens(out) && g[0] >= 2 && k % (v.chatty ? 3 : v.terse ? 8 : 5) === 0) { out = v.hey[(k >>> 3) & 1] + ' ' + out; g[0] = 0; }
-  if (/[^.…]\.$/.test(out) && !out.endsWith(v.tic) && out.length < 150 && g[1] >= 3 && (k >>> 5) % (v.chatty ? 2 : v.terse ? 6 : 3) === 0) { out = out.slice(0, -1) + v.tic; g[1] = 0; } // un tic toutes les trois répliques au plus
+  if (/[^.…]\.$/.test(out) && !/,[^,.]{1,26}\.$| ans\.$/.test(out) && !out.endsWith(v.tic) && out.length < 150 && g[1] >= 3 && (k >>> 5) % (v.chatty ? 2 : v.terse ? 6 : 3) === 0) { out = out.slice(0, -1) + v.tic; g[1] = 0; } // un tic toutes les trois répliques au plus
   U.set(n.entityId | 0, g);
   if (o.saying && v.chatty && (k >>> 9) % 4 === 0 && !out.includes(v.saying)) out += ' ' + v.saying;
   return out;

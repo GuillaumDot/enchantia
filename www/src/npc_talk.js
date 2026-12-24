@@ -25,8 +25,8 @@ const BEFORE_FR = { serf: 'J\'ai fui la glèbe d\'un seigneur', shepherd: 'J\'ai
   sailor: 'J\'ai navigué, jusqu\'à ce que la mer me recrache ici', jester: 'J\'ai fait rire les foires', orphan: 'J\'ai grandi seul{e}, dans les ruelles',
   herbalist: 'Ma mère cueillait les simples', bastard: 'Je porte le sang d\'un seigneur qui ne m\'a jamais reconnu{e}', pilgrim: 'J\'ai marché de sanctuaire en sanctuaire' };
 const CAME_FR = { master: ' pour apprendre la forge', ore: ' : il y avait du fer et de l\'ouvrage', land: ' : il y avait une terre à reprendre', wed: ' pour me marier',
-  trade: ' : les affaires y sont meilleures', enlist: ' quand le bailli recrutait', game: ' : le gibier est plus gras par ici', sent: ' : le temple m\'y a envoyé',
-  ruins: ' pour les ruines du coin', ruined: ' quand je n\'avais plus rien', road: ', et je ne suis jamais reparti', outlaw: ' : là-bas, on m\'aurait pendu' };
+  trade: ' : les affaires sont meilleures par ici', enlist: ' quand le bailli recrutait', game: ' : le gibier est plus gras par ici', sent: ' : c\'est le temple qui m\'envoie',
+  ruins: ' pour les ruines du coin', ruined: ' quand je n\'avais plus rien', road: ', et je ne suis jamais reparti{e}', outlaw: ' : là-bas, on m\'aurait pendu' };
 const TRADE_FR = { smith: 'je bats le fer', farmer: 'je travaille la terre', merchant: 'je fais commerce', guard: 'je porte la lance du bourg', hunter: 'je chasse',
   scout: 'je piste et je guide', priest: 'je sers le temple', scholar: 'j\'étudie', beggar: 'je tends la main', wanderer: 'je gagne mon pain', bandit: 'je vis de la route' };
 const CURE = { priest: ' Viens au temple, je recouds.', merchant: ' J\'ai des bandages, si tu paies.', farmer: ' Ma femme sait poser un cataplasme.', smith: '' };
@@ -67,7 +67,7 @@ talkWho.parts = (s, i) => {
   const st = storyOf(s, i); if (!st) return [];
   const p = personOf(s, i), f = p.sex, out = [['name', `On m'appelle ${p.full}.`]];
   if (st.role === 'child') { out.push(['kin', kinNow(s, i) || 'Je vis ici.']); return out; }
-  out.push(['home', st.came ? `Je suis ${g(f, 'venu', 'venue')} ${deP(st.born)} il y a ${yrs(st.came)}${CAME_FR[st.why] || ''}.` : st.home >= 0 ? `Je suis ${g(f, 'né', 'née')} ici, ${aP(st.home)}.` : 'Je n\'ai pas de bourg à moi.']);
+  out.push(['home', st.came ? `Je suis ${g(f, 'venu', 'venue')} ${deP(st.born)} il y a ${yrs(st.came)}${agree(CAME_FR[st.why] || '', f)}.` : st.home >= 0 ? `Je suis ${g(f, 'né', 'née')} ici, ${aP(st.home)}.` : 'Je n\'ai pas de bourg à moi.']);
   if (st.before && BEFORE_FR[st.before] && st.before !== (st.role === 'smith' ? 'smith' : '')) out.push(['before', agree(BEFORE_FR[st.before], f) + '.']);
   const tr = jobSay(s, i) || TRADE_FR[st.role] || (st.fam === 'outlaw' ? TRADE_FR.bandit : TRADE_FR[st.fam]) || TRADE_FR.wanderer;
   out.push(['trade', `Voilà ${yrs(st.years)} que ${tr}${st.mentor ? `, depuis qu${/^[AEIOUÉ]/.test(st.mentor.name) ? '\'' : 'e '}${st.mentor.name}, ${deP(st.mentor.of)}, m'a ${g(f, 'pris', 'prise')} sous son aile${st.mentor.dead ? ' (que la terre lui soit légère)' : ''}` : ''}.`]);
@@ -77,6 +77,29 @@ talkWho.parts = (s, i) => {
   return out;
 };
 
+// Dans une vraie causerie, on ne récite pas sa vie : on dit son nom et son métier, le reste vient si l'autre s'y intéresse (talk_thread.js).
+// known : le héros sait déjà son nom (« Parle-moi de toi »).
+talkWho.brief = (s, i, known = false) => {
+  const st = storyOf(s, i); if (!st) return []; const p = personOf(s, i), h = hash2D(i, 53, s.seed | 0) >>> 0, D = talkWho.detail(s, i), out = [];
+  if (!known) out.push(['name', [`On m'appelle ${p.full}.`, `Je m'appelle ${p.full}.`, `Moi, c'est ${p.full}.`][h % 3]]);
+  if (st.role === 'child') return out.concat([['', `J'ai ${yrs(st.age)}.`]]);
+  const tr = jobSay(s, i) || TRADE_FR[st.role] || (st.fam === 'outlaw' ? TRADE_FR.bandit : TRADE_FR[st.fam]) || TRADE_FR.wanderer;
+  out.push(['trade', `${cap(tr)} depuis ${yrs(st.years)}.`]); if (known && D.home) out.push(['home', D.home.replace(/^(Oui, |Non\. )/, '').replace(/^je/, 'Je')]);
+  return out;
+};
+// Ce qu'il répond quand on s'intéresse à lui : { home, before, mentor, kin, past }, absent s'il n'y a rien à en dire.
+talkWho.detail = (s, i) => {
+  const st = storyOf(s, i), D = {}; if (!st) return D; const f = personOf(s, i).sex, e = s.ext[i] || {}; D.kin = kinNow(s, i) || 'Non. Personne ne m\'attend nulle part.';
+  if (st.role === 'child') { if (!e.parents) delete D.kin; return D; }
+  D.home = st.came ? `Non. Je suis ${g(f, 'venu', 'venue')} ${deP(st.born)} il y a ${yrs(st.came)}${agree(CAME_FR[st.why] || '', f)}.` : st.home >= 0 ? `Oui, je suis ${g(f, 'né', 'née')} ici, ${aP(st.home)}.` : 'Je n\'ai pas de bourg à moi.';
+  if (st.before && BEFORE_FR[st.before] && st.before !== (st.role === 'smith' ? 'smith' : '')) D.before = agree(BEFORE_FR[st.before], f) + '.';
+  if (st.mentor) D.mentor = `C'est ${st.mentor.name}, ${st.mentor.of === st.home ? 'd\'ici' : deP(st.mentor.of)}, qui m'a ${g(f, 'pris', 'prise')} sous son aile. ${st.mentor.dead ? 'Que la terre lui soit légère.' : 'Je lui dois beaucoup.'}`;
+  if (st.marks.length) D.past = markLine(st.marks[hash2D(i, s.day, s.seed | 0) % st.marks.length], f);
+  return D;
+};
+talkWho.before = (k, f) => (BEFORE_FR[k] ? agree(BEFORE_FR[k], f) + '.' : ''); // la même phrase, pour le héros à qui on retourne la question (talk_reply.js)
+talkWho.works = (s, i) => { const w = ask('writingsBy', s, i), t = w && w[0] && (w[0].title || (typeof w[0] === 'string' && w[0])); return t ? ` J'ai écrit « ${t} ».` : ''; }; // fil livres et écrits
+
 // « Qu'est-ce qui t'amène ? » : le but du moment, et ce qu'on espère de la vie quand rien ne presse.
 export function talkWhy(s, i) { return talkWhy.parts(s, i).map((p) => p[1]).join(' '); }
 talkWhy.parts = (s, i) => {
@@ -85,17 +108,20 @@ talkWhy.parts = (s, i) => {
   return calm ? [['goal', go.line], ['kin', `Un jour, j'aimerais ${st.amb.text}.`]] : [['goal', go.line]];
 };
 
+talkWhy.brief = (s, i) => talkWhy.parts(s, i).slice(0, 1); // le rêve se demande (talk_thread.js)
+
 // « Parle-moi du pays » : ce que l'île a vécu, dit par quelqu'un qui l'a vécu (les jeunes répètent ce qu'on leur a raconté).
 export function talkPast(s, i) { return talkPast.parts(s, i).map((p) => p[1]).join(' ') || 'Je ne sais pas grand-chose du pays. Demande aux anciens.'; }
 talkPast.parts = (s, i) => { // ce que tout le monde sait n'a pas de sujet ; ce qu'il y a vécu, lui, c'est son passé
   const st = storyOf(s, i); if (!st) return [];
   const C = chronicle(s), seen = C.filter((ev) => st.age - ev.ago >= 6), told = C.filter((ev) => st.age - ev.ago < 6);
   const f = personOf(s, i).sex, h = hash2D(i, 31, s.seed | 0) >>> 0, out = [];
-  if (seen.length) { const ev = seen[h % seen.length]; out.push(['', `J'ai vu ${ev.fr}, il y a ${yrs(ev.ago)}.`]); const m = st.marks.find((x) => x.k === ev.k); if (m) out.push(['past', markLine(m, f, 1)]); }
-  if (told.length) { const ev = told[(h >>> 4) % told.length]; out.push(['', `${seen.length ? 'Et avant moi, ' : 'Les anciens parlent de '}${ev.fr}${seen.length ? ', à ce qu\'on dit.' : '.'}`]); }
-  const ru = ask('ruinLine', s, st.home); if (ru) out.push(['', ru]);
+  if (seen.length) { const ev = seen[h % seen.length]; out.push(['', `J'ai vu ${ev.fr}, il y a ${yrs(ev.ago)}.`]); const m = st.marks.find((x) => x.k === ev.k); if (m) out.push(['past', markLine(m, f, 1), 'mark']); }
+  if (told.length) { const ev = told[(h >>> 4) % told.length]; out.push(['', `${seen.length ? 'Et avant moi, ' : 'Les anciens parlent de '}${ev.fr}${seen.length ? ', à ce qu\'on dit.' : '.'}`, 'told']); }
+  const ru = ask('ruinLine', s, st.home); if (ru) out.push(['', ru, 'ruin']);
   return out;
 };
+talkPast.brief = (s, i) => talkPast.parts(s, i).slice(0, 1); // le reste se demande : « Tu y étais ? », « Et avant ça ? » (talk_thread.js)
 
 // Ce qui saute aux yeux sur le héros : sang, membre perdu, attelle, fièvre, épuisement, ivresse, charge, arme qui a un nom, mise à prix.
 export function talkNotice(s, i) {

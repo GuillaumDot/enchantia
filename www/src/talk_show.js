@@ -17,7 +17,7 @@ const KEYS = { know: 'who why doing r_life r_rank home vw w_trip w_docs mate:pas
   work: 'work turnin jb ap s_job s_report s_fire lesson show w_lesson cart:push cart:mend cart:care cart:do:axle cart:do:nail cart:do:grease cart:do:wheel',
   ward: 'w_ask w_fund w_perm w_pass w_look w_down r_denounce r_lend s_law l_laws',
   hot: 'rob s_fight heist cart:rob strike h_fight defy threat menace',
-  now: 'ans favor mq exp jb:work jb:pay rd:part blood_who blood_tell tx:get' }; // sa question en tête, une faveur due, l'expédition, le patron qui attend, le sang qui coule ; rs_* (après un refus) : inconnues donc en tête
+  now: 'fo re ans favor mq exp jb:work jb:pay rd:part blood_who blood_tell tx:get' }; // sa question en tête, une faveur due, l'expédition, le patron qui attend, le sang qui coule ; rs_* (après un refus) : inconnues donc en tête
 const F = new Map(); for (const f in KEYS) for (const k of KEYS[f].split(' ')) F.set(k, f);
 
 // Famille d'un choix { k, fam? } : clé de TALK_FAM, ou 'now' (montré en tête, hors tiroir).

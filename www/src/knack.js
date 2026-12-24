@@ -215,5 +215,5 @@ export function knackSay(s, i) {
   for (const f of mine.concat(Object.keys(FAM))) { const r = FAM[f] ? rankOf(s, i, f) : 0; if (r >= 2 && (!best || r > best[1])) best = [f, r]; }
   if (!best) return '';
   const at = FAM[best[0]][2];
-  return best[1] >= 4 ? ` ${at[0].toUpperCase() + at.slice(1)}, on me dit génie.` : best[1] === 3 ? ` ${at[0].toUpperCase() + at.slice(1)}, peu me tiennent tête.` : ` Je me débrouille ${at}.`;
+  return best[1] >= 4 ? ` ${at[0].toUpperCase() + at.slice(1)}, on dit que j'ai du génie.` : best[1] === 3 ? ` ${at[0].toUpperCase() + at.slice(1)}, peu me tiennent tête.` : ` Je me débrouille ${at}.`;
 }

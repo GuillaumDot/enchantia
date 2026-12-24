@@ -67,6 +67,7 @@ export function masterLine(s, m) {
   if (best < 0) return '';
   const at = AT[DISC[best].k] || `En ${DISC[best].fr.toLowerCase()}`, T = tierOf(bl), f = personOf(s, m).sex;
   if (T === 'Légende') return ` ${at}, on me tient pour une légende.`;
+  if (T === 'Compagnon') return ` ${at}, j'ai fini mon apprentissage.`;
   return ` ${at}, ${bl >= GATES[2].need ? 'peu me valent : ' : ''}je suis ${(f ? TIER_F[T] : T).toLowerCase()}.`;
 }
 const AT = { melee: 'Au corps à corps', tir: 'Au tir', forge: 'À la forge', remedes: 'Pour les remèdes', terre: 'Aux travaux de la terre', traque: 'À la traque', cercle: 'Pour les cercles' };

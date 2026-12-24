@@ -7,6 +7,8 @@
 //   --hours : heures de jeu simulées avant (routines en place) ; --days : jours entiers ; --op : opinion de chacun sur le héros ;
 //   --only bandit|guard|… : un métier ; --pairs N : N échanges entre habitants (npc_cross) à afficher ;
 //   --views : les avis de chacun (sujet:valeur/raison, views.js) et ce qu'il répond à « Que penses-tu de… ? » ; --kinds : décompte des échanges par genre.
+//   --talk : une conversation suivie avec chacun : le héros répond à l'accueil, pose --q, puis les questions qui s'ouvrent (talk_thread.js).
+//   --tell : le héros sait six nouvelles (dites ici, venues d'ailleurs, sur ses proches, neuves) et les raconte à chacun (tid_known.js).
 //   --spats N : prises de bec d'un jour sur toute l'île (npc_spat.js), décompte par issue et N scènes.
 import { pathToFileURL } from 'url';
 import { srcDir } from './lib/repo.mjs';
@@ -32,6 +34,12 @@ for (const i of L.slice(0, n)) {
   const met = KK.meet(s, i), g = IN.npcChoose.greet(s, i), p = NN.personOf(s, i), V = RS.veilOf(s, i), tag = Object.entries(V).filter(([, v]) => v.v !== 'tell').map(([t, v]) => `${t}:${v.v}/${v.k}`).join(' ');
   console.log(`\n#${i} ${p.full} — ${role(i)}, ${RS.secretsOf(s, i).guile > 1 ? 'rusé ' : ''}${(await imp('hero_traits')).traitsOf(s, i).temper.k}${met ? ' [' + met + ']' : ''}${tag ? '  réserve ' + tag : ''}`);
   console.log(`  accueil : ${g}`);
+  if (argv.includes('--talk')) { // une vraie conversation : le héros répond à sa question, puis chaque réponse ouvre les questions qui la suivent
+    const list = () => IN.npcChoices(s, i, 'root'), go = (c, pad) => { const r = IN.npcChoose(s, i, c.k) || {}; if (c.k === 'who') KK.noteTalk(s, i, 'who'); console.log(`${pad}> ${c.label}\n${pad}  ${r.text || '(rien)'}${r.mode && r.mode !== 'root' ? '  [' + r.mode + ']' : ''}`); };
+    const re = list().filter((c) => c.k.startsWith('re:')); if (re.length) { console.log(`      (${re.map((c) => c.label).join(' | ')})`); go(re[(i + s.day) % re.length], '    '); }
+    for (const k of Qs) { const c = list().find((x) => x.k === k); if (!c) continue; go(c, '    '); for (let z = 0; z < 8; z++) { const f = list().filter((x) => /^(fo|re):/.test(x.k)); if (!f.length) break; go(f[(i + z) % f.length], '      '); } }
+    continue;
+  }
   const keys = new Set(IN.npcChoices(s, i, 'root').map((c) => c.k));
   for (const k of Qs) if (keys.has(k)) { const r = IN.npcChoose(s, i, k) || {}; console.log(`  ${k.padEnd(6)}: ${r.text || '(rien)'}`); }
   if (argv.includes('--views')) {
@@ -41,6 +49,15 @@ for (const i of L.slice(0, n)) {
     const h = IN.npcChoose(s, i, 'home'); if (h && h.text) console.log(`  home  : ${h.text}`);
   }
   const extra = IN.npcChoices(s, i, 'root').filter((c) => /^rs_/.test(c.k)).map((c) => c.label); if (extra.length) console.log(`  choix   : ${extra.join(' | ')}`);
+}
+if (argv.includes('--tell')) { // la même nouvelle dite à chacun : il la savait, ou pas, et le dit à sa façon
+  const TD = await imp('tidings'), KN = await imp('tid_known'), TS = await imp('tid_say'), far = town.SETTLEMENTS.find((t) => t.r > 0 && t.id !== T.id && t.id < 100).id, A = L.filter((i) => role(i) !== 'child');
+  const N = [['crisis', { at: far, a: ['wolves', ''], lv: 1 }, 'carter'], ['crisis', { at: far, a: ['plague', ''], lv: 2 }, ''], ['crisis', { at: T.id, a: ['bandits', ''], lv: 1, d: s.day }, ''], ['rob', { at: -1, x: T.x + 60, y: T.y, a: [A[3], -1, 3], lv: 1 }, 'rider'], ['missing', { at: far, a: [A[1]], lv: 1 }, ''], ['mine', { at: far, a: [far], lv: 1 }, 'letter']];
+  const B = N.map(([k, o, how]) => { const t = TD.birth(s, k, { ...o, u: 'talk:' + k + o.a[0] }); if (how) TD.learn(s, t, T.id, how); TD.heroHears(s, t.i, 'walker', far); return [t, how]; });
+  for (let k = 0; k < 660; k++) { core.simTick(s); state.drainSimEvents(s); if (s.combat) s.combat = null; } // une heure : ce qu'on a apporté fait le tour du bourg (tid_carry.js)
+  for (const [t, how] of B) { console.log(`\n« ${TS.factLine(s, t)} »`);
+    for (const i of L.slice(0, n)) { const x = state.getNpc(s, i); state.setNpc(s, me, { gridX: x.gridX + 1, gridY: x.gridY }); if (!how && t.at !== T.id) delete t.kn[T.id]; const S = KN.stanceOf(s, i, t), r = IN.npcChoose(s, i, 'tell:' + t.i); console.log(`  ${S.k.padEnd(6)} ${role(i)}, ${(await imp('hero_traits')).traitsOf(s, i).temper.k} : ${r.text}`);
+      if (r.mode === 'src') { const c = IN.npcChoices(s, i, 'src'), z = c[i % c.length]; console.log(`           > ${z.label}\n           ${IN.npcChoose(s, i, z.k).text}`); } } }
 }
 const pairs = +opt('--pairs', 0);
 if (pairs) {

@@ -12,7 +12,7 @@ import { UNREST, PLOT_FR, GRIEF_FR, unrestOf } from './unrest.js';
 export const NEWS = Object.freeze({ spread: 120, forget: 6, keep: 16, local: 10, witness: 8 });
 // Ce qu'en dit un habitant, et son importance. at = nom du lieu (« à Rochefer »).
 export const NEWS_SAY = Object.freeze({
-  reign: [1, () => 'Le roi tient toujours sa cour à Brumeval.'], crowned: [2, () => 'On a couronné un nouveau roi à Brumeval !'],
+  reign: [0, () => 'Le roi tient toujours sa cour à Brumeval.'], crowned: [2, () => 'On a couronné un nouveau roi à Brumeval !'],
   vacant: [2, () => 'Le roi est mort, et personne ne tient plus le trône.'], tax_up: [1, () => 'Le conseil du roi a relevé la dîme. Encore.'],
   tax_down: [1, () => 'Le conseil du roi a allégé la dîme, pour une fois.'], arrears: [1, (at) => `La solde en retard a été payée ${at}.`],
   mutiny: [2, (at) => `La troupe gronde ${at} : elle n'est plus payée.`], mutiny_end: [1, (at) => `Les soldats ${at} ont touché leur solde, ils se calment.`],
@@ -53,7 +53,7 @@ const townAt = (x, y) => { let b = null, bd = 1e9; for (const T of TOWNS) { cons
 const reached = (s, at, day, x, y, code) => { // quelqu'un l'a-t-il apportée jusqu'ici (tidings.js, branché par installTidings) ? Sans registre : ~120 cases par jour
   const r = realmNews.reach ? realmNews.reach(s, `r:c:${day}:${code}:${at}`, x, y) : null; if (r !== null) return r;
   const T = placeAt(at); return s.day - day <= NEWS.forget && Math.max(0, Math.hypot(T.x - x, T.y - y) - T.r) <= (s.day - day + 0.5) * NEWS.spread; };
-const de = (g) => (g.startsWith('les ') ? 'des ' + g.slice(4) : g.startsWith('le ') ? 'du ' + g.slice(3) : 'de ' + g);
+const de = (g) => (g.startsWith('les ') ? 'des ' + g.slice(4) : g.startsWith('le ') ? 'du ' + g.slice(3) : /^une? /.test(g) ? 'd\'' + g : 'de ' + g);
 const band = (v, a, b) => (v >= b ? 2 : v >= a ? 1 : 0);
 
 // Faits arrivés jusqu'à la case (x, y) ce jour : [{ id, lvl, line, at, day }], les plus importants et les plus frais d'abord.
@@ -95,9 +95,9 @@ export function newsItem(s, id, day = s.day) { return item(s, id, day); }
 function item(s, id, day) {
   const p = id.split(':'), o = { id, lvl: 1, line: '', at: -1, day, kind: p[1] };
   if (p[1] === 'c') { const say = NEWS_SAY[p[3]]; o.day = +p[2]; o.at = +p[4]; if (say) { o.lvl = say[0]; o.line = say[1](inWord(placeAt(o.at))); } }
-  else if (p[1] === 'k') o.line = p[2] === 'v' ? 'Le trône est vide. Personne ne lève plus la dîme, personne ne paie plus les soldats.'
+  else if (p[1] === 'k') o.lvl = p[2] === 'v' || p[2] === '0' || p[3] !== '1' ? 1 : 0, o.line = p[2] === 'v' ? 'Le trône est vide. Personne ne lève plus la dîme, personne ne paie plus les soldats.'
     : `${['On dit le trône du roi chancelant', 'La garde du roi est solide', 'Le roi tient le royaume d\'une main de fer'][+p[2]]}, et son trésor ${['sonne creux', 'tient', 'déborde'][+p[3]]}.`;
-  else if (p[1] === 't') o.line = TAX_SAY[+p[2]] || TAX_SAY[2];
+  else if (p[1] === 't') o.lvl = p[2] === '2' ? 0 : 1, o.line = TAX_SAY[+p[2]] || TAX_SAY[2];
   else if (p[1] === 'm') { const T = SETTLEMENTS[+p[2]], st = +p[4], why = p.slice(5).filter(Boolean).map((g) => GRIEF_FR[g]).filter(Boolean); o.at = +p[2]; o.lvl = +p[3] >= 2 || st ? 2 : 1;
     o.line = T ? `${['On se plaint un peu', 'On murmure', 'La colère gronde'][+p[3]]} ${inWord(T)}${why.length ? ', surtout ' + why.map(de).join(' et ') : ''}.` + (st ? ` ${PLOT_FR[st][0].toUpperCase() + PLOT_FR[st].slice(1)} s'agite.` : '') : ''; }
   else if (p[1] === 'g') { const T = SETTLEMENTS[+p[4]]; o.at = +p[4]; o.lvl = +p[3] >= 4 ? 2 : 1; o.line = T ? `Les soldats ${ofWord(T)} ne sont plus payés depuis ${p[3]} jour${+p[3] > 1 ? 's' : ''}.` : ''; }

@@ -39,7 +39,8 @@ const worth = (s, c) => { let v = Math.floor(c.c); for (const k in c.g) v += c.g
 const mudOf = (s, c) => (c.by ? mudCell(s, c.x, c.y) : mudAt(s, c.r, c.k));
 const near = (s, i, c, r = 2) => { const n = getNpc(s, i, N); return Math.max(Math.abs(n.gridX - c.cx), Math.abs(n.gridY - c.cy)) <= r; };
 const famOf = (s, i) => (s.ext[i] && s.ext[i].fam) || 'le roulier';
-const routeOf = (c) => { const [a, b] = roadName(c.r); return `la route de ${KEY[a] || a} à ${KEY[b] || b}`; };
+const withArt = (n, of, at) => (/^Les? /.test(n) ? (n[2] === 's' ? of[0] + n.slice(4) : of[1] + n.slice(3)) : at + n); // « des Ruchers à Tourbe-Noire », « aux Étançons »
+const routeOf = (c) => { const [a, b] = roadName(c.r); return `la route ${withArt(KEY[a] || a, ['des ', 'du '], 'de ')} ${withArt(KEY[b] || b, ['aux ', 'au '], 'à ')}`; };
 const news = (s, text) => { const q = s.qnews || (s.qnews = []); if (q.length < 6) q.push(text); };
 const jobOf = (s, c) => questLog(s).find((q) => q.kind === 'cart' && q.cart === c.id) || null;
 // La charrette que mène le PNJ i (null s'il n'est pas roulier en poste).

@@ -93,14 +93,15 @@ export function newsFacts(s, i) {
 }
 // La réponse à « Quelles nouvelles ? » : deux faits au plus. told (facultatif) reçoit les faits dits, pour que le héros les « entende ».
 export function talkNews(s, i, told) {
-  const K = s._mt && s._mt.told, F = newsFacts(s, i), nw = (f) => !(K && K.has(f.id || f.line)), use = F.filter(nw).concat(F.filter((f) => !nw(f))).slice(0, 2); // ce que le héros ne sait pas encore d'abord
-  if (told) told.push(...use);
-  if (use.length) return use.map((f) => f.line).join(' ');
+  const K = s._mt && s._mt.told, kid = npcRole(getNpc(s, i, N), s.ext[i]) === 'child', F0 = newsFacts(s, i), F1 = kid ? F0.filter((f) => !/^r:/.test(f.id)) : F0, F = F1.length ? F1 : F0, nw = (f) => !(K && K.has(f.id || f.line)), use = F.filter(nw).concat(F.filter((f) => !nw(f))).filter((f, x, A) => !A.slice(0, x).some((o) => o.line.slice(0, 14) === f.line.slice(0, 14))).slice(0, 2); // ce que le héros ne sait pas encore d'abord ; jamais deux fois la même tournure
+  const big = use.filter((f) => f.lvl), say = big.length ? big : use.slice(0, 1); // un détail ne se glisse pas à côté d'une vraie nouvelle
+  if (told) told.push(...say);
+  if (say.length) return (big.length ? '' : 'Rien de bien neuf. ') + say.map((f) => (talkNews.say ? talkNews.say(s, i, f) : f.line)).join(' ');
   if (OUT.has(npcRole(getNpc(s, i, N), s.ext[i]))) return 'Les nouvelles, c\'est nous qui les faisons.';
   const st = storyOf(s, i), C = chronicle(s).filter((ev) => st && st.age - ev.ago >= 6), ev = C[hash2D(i, s.day, s.seed | 0) % Math.max(1, C.length)];
   return ev ? `Rien de neuf. Rien de pire que ${ev.fr}, en tout cas.` : 'Rien de neuf. Et c\'est tant mieux.';
 }
-talkNews.plight = (s, tn, role) => askAt('townPlight', 'say', s, tn) || (plightOf(s, tn, role) || {}).line || '';
+talkNews.mourning = mourning; talkNews.plight = (s, tn, role) => askAt('townPlight', 'say', s, tn) || (plightOf(s, tn, role) || {}).line || '';
 
 const first = (t) => (t ? t.split(/(?<=[.!?])\s/)[0] : '');
 // Bulle quand le héros passe : ce que l'habitant voit sur lui, sinon ce qui l'occupe ou le tracasse. c = { act, hostile, h } ; '' = rien de vrai.

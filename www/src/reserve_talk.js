@@ -12,7 +12,8 @@ import { traitsOf } from './hero_traits.js';
 import { addOpinion, opinionOf } from './npc_bonds.js';
 import { personOf } from './npc_names.js';
 import { knowOf, learn, noteTalk, KNOW } from './kin_know.js';
-import { talkWho, talkWhy, talkPast, knows, strangerReply } from './npc_talk.js';
+import { knows, strangerReply } from './npc_talk.js';
+import { followParts, followOn, askBack } from './talk_thread.js'; // l'essentiel d'abord, puis les questions qui suivent
 import { rankOf, knackUse, KN } from './knack.js';
 import { asnOf } from './assassins.js';
 import { realmChoose } from './interact_realm.js';
@@ -24,8 +25,8 @@ import { aliasOf, veilLine, aliasLine, fearName, closeLine, tellTale, loose } fr
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, M2 = {};
 const GATE = { doing: 'goal', news: 'news', r_life: 'gain', w_ask: 'post' }; // les questions dont la réponse vient d'ailleurs : passer ou couper
-const MAIN = { who: 'name', why: 'goal', past: 'past', doing: 'goal', news: 'news', r_life: 'gain', w_ask: 'post' }; // ce que vise la question
-const PARTS = { who: talkWho, why: talkWhy, past: talkPast };
+const MAIN = { who: 'name', why: 'goal', past: 'past', doing: 'goal', news: 'news', r_life: 'gain', w_ask: 'post', home: 'home', before: 'before', mentor: 'trade', art: 'trade', kin: 'kin', loss: 'past', there: 'past', live: 'gain' }; // ce que vise la question (suites « fo:… » : talk_thread.js)
+const mainOf = (k) => MAIN[k] || (/^fo:/.test(k || '') && MAIN[k.slice(3)]) || '';
 const TRY = { rs_give: 1, rs_coin: 2, rs_scare: 4, rs_press: 8, rs_lie: 16 };
 const OUT = new Set(['bandit', 'raider_bow', 'cultist', 'warlord']);
 const NOUN = { smith: ['le forgeron', 'la forgeronne'], farmer: ['le paysan', 'la paysanne'], merchant: ['le marchand', 'la marchande'], guard: ['le garde', 'la garde'],
@@ -47,12 +48,12 @@ export function veil(s, i, parts, what, by = s.playerIdx) {
     if (!t) { out.push(text); said++; continue; }
     const V = tellOf(s, i, t, by);
     if (V.v === 'tell') { out.push(t === 'name' && V.k === 'fear' ? fearName(s, i) : text); said++; continue; }
-    if (R && (V.v === 'lie' || t === MAIN[what] || t === 'name')) { if (V.v === 'lie') R.lie |= BIT[t]; else R.no |= BIT[t]; R.ask = what; } // un détail tu ne s'arrache pas : il viendra avec la confiance
+    if (R && (V.v === 'lie' || t === mainOf(what) || t === 'name')) { if (V.v === 'lie') R.lie |= BIT[t]; else R.no |= BIT[t]; R.ask = what; } // un détail tu ne s'arrache pas : il viendra avec la confiance
     if (V.v === 'lie') {
       const a = t === 'name' ? aliasOf(s, i, secretsOf(s, i).alias || 1) : null, l = a ? aliasLine(s, i, a) : veilLine(s, i, t, V, role);
       if (l) { out.push(l); if (R && a) s.ext[i].ka = a.k; if (R && smells(s, i)) { R.seen |= BIT[t]; out.push(tellTale(s, i)); } continue; }
     }
-    if (t === MAIN[what] || t === 'name' || what === 'stranger') { const l = veilLine(s, i, t, V, role); if (l) out.push(l); else hid = hid || V; }
+    if (t === mainOf(what) || t === 'name' || what === 'stranger') { const l = veilLine(s, i, t, V, role); if (l) out.push(l); else hid = hid || V; }
     else hid = hid || V;
   }
   if (hid && said && what === 'who') out.push(closeLine(s, i, hid.k, hid.v));
@@ -88,14 +89,15 @@ function descOf(s, j) {
 // Le choix k : questions qu'il pourrait taire, puis les manières de lui délier la langue. null si ce n'est pas pour la réserve.
 export function rsvChoose(s, i, k) {
   if (s.playerIdx < 0 || i === s.playerIdx) return null;
-  if (PARTS[k]) {
-    const L = PARTS[k].parts(s, i); if (L.every(([t, x]) => !t || !x || tellOf(s, i, t).v === 'tell')) return null;
-    return { text: veil(s, i, L, k) + (k === 'who' && rsvChoose.more && tellOf(s, i, 'trade').v === 'tell' ? rsvChoose.more(s, i) : '') }; // son art, son don : s'il dit son métier
+  if (/^(who|why|past|fo:\w+)$/.test(k)) {
+    const L = followParts(s, i, k); if (!L.length) return null;
+    const ok = L.every(([t]) => !t || tellOf(s, i, t).v === 'tell'), text = ok ? L.map((x) => x[1]).join(' ') : veil(s, i, L, k) || followParts.no(k);
+    followOn(s, i, k, ok || (k === 'who' && !((rsvOf(s, i).no) & BIT.name))); return { text: text + (ok ? askBack(s, i, k) : '') }; // s'il répond, la causerie continue
   }
   const t = GATE[k];
   if (t) {
     const V = tellOf(s, i, t);
-    if (V.v === 'tell' && k === 'r_life') { const r = realmChoose(s, i, k); if (r) r.text = lifeSay(s, i, r.text); return r; } // « Je suis paysanne. »
+    if (V.v === 'tell' && k === 'r_life') { const r = realmChoose(s, i, k); if (r) { r.text = lifeSay(s, i, r.text); followOn(s, i, k); } return r; } // « Je suis paysanne. »
     if (V.v === 'tell' || (k === 'news' && V.v === 'dodge')) return null;
     const R = rsvOf(s, i); R.ask = k; if (V.v === 'lie') R.lie |= BIT[t]; else R.no |= BIT[t];
     let text = veilLine(s, i, t, V, roleOf(s, i)) || 'Je préfère ne pas en parler.';
@@ -126,7 +128,7 @@ const LOOSE_NO = (s, i, T) => (T === 'hot' ? 'Essaie donc, pour voir !' : 'Tes m
 
 // Délier la langue : un bonus de confiance pour la journée, puis la même question reposée. Réussi si ce qu'elle visait se dit enfin.
 function pry(s, i, R, how, bonus, keep = 0, onFail = null, onWin = null, no = how + 'No') {
-  const H = R.no | R.lie, m = BIT[MAIN[R.ask]], t = H & m ? MAIN[R.ask] : Object.keys(BIT).find((x) => H & BIT[x]) || 'name'; R.d += bonus; // ce qu'il a tu de plus important
+  const H = R.no | R.lie, m = BIT[mainOf(R.ask)], t = H & m ? mainOf(R.ask) : Object.keys(BIT).find((x) => H & BIT[x]) || 'name'; R.d += bonus; // ce qu'il a tu de plus important
   if (tellOf(s, i, t).v !== 'tell') { R.d -= bonus - keep; if (onFail) onFail(); return { text: loose(no, s, i) }; }
   if (onWin) onWin();
   const me = s.playerIdx; knackUse(s, me, 'haggle', KN.pts.trade); s.events.push({ t: 'pried', by: i, how, tick: s.tick }); // il apprend à délier les langues
@@ -185,4 +187,3 @@ export function installReserve() {
   newsFacts.more = carriedNews; // ce qu'il a appris en croisant quelqu'un sur la route (npc_cross.js)
 }
 rsvChoose.run = null; // la question reposée passe par npcChoose (interact_npc.js le pose : pas d'import croisé)
-rsvChoose.more = null; // ce qu'il ajoute à « Qui es-tu ? » : son art, son don (interact_npc.js)

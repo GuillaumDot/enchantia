@@ -140,5 +140,5 @@ export function installMateAsk() {
     const ask = askAnswers(s, i); return ask.concat(mateServices(s, i).map((c) => ({ ...c, low: ask.length > 0 })));
   });
   memoChoices.more.choose.push((s, i, k) => (k.startsWith('mq:') ? answerMate(s, i, k.slice(3)) : k.startsWith('ms:') ? doService(s, i, k.slice(3)) : null));
-  const g = npcChoose.greet; npcChoose.greet = (s, i) => { const t = g(s, i); return mateGreet(s, i) || t; };
+  const g = npcChoose.greet; npcChoose.greet = (s, i) => { const t = g(s, i), m = mateGreet(s, i); if (m && s._th) s._th.q = ''; return m || t; }; // sa demande passe avant son bonjour : la question du bonjour tombe (talk_reply.js)
 }
