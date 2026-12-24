@@ -42,7 +42,7 @@ put.set = (x, y, c) => { put(x, y, c); cells.set(K(x, y), c); }; // pose sans mo
 // cellAt.base : la case telle que le bourg la voyait pendant sa pose (les portes des maisons s'y règlent : interiors.js).
 const HELD = new Map(), LATE = new Map(); put.hold = put.late = false;
 put.free = () => { const l = [...HELD.keys()]; for (const [k, o] of HELD) { LATE.set(k, cells.get(k)); cells.set(k, o); } HELD.clear(); put.late = true; return l; };
-put.clear = (x, y, c) => { const k = K(Math.round(x), Math.round(y)); cells.set(k, c); LATE.delete(k); }; // case rendue à un code plus faible (mur ou parcelle qui change de place : settle_halls.js, settle_castle.js)
+put.clear = (x, y, c) => { const k = K(Math.round(x), Math.round(y)); cells.set(k, c); LATE.delete(k); if (HELD.has(k)) HELD.set(k, c); }; // case rendue à un code plus faible (mur ou parcelle qui change de place : settle_halls.js, settle_castle.js)
 export function cellAt(x, y) { return x < B[0] || x > B[2] || y < B[1] || y > B[3] ? 0 : cells.get(K(x, y)) | 0; }
 cellAt.base = (x, y) => { const k = K(x, y), v = LATE.get(k); return v === undefined ? cells.get(k) | 0 : v; };
 export const at = (x, y) => cellAt(Math.round(x), Math.round(y));

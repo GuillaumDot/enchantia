@@ -1,4 +1,4 @@
-// www/src/zone_res.js — Ce que chaque zone donne, case par case (pur ; aléa = graine et case). Les listes de zone_canon.ZONES[].res y deviennent
+// www/src/zone_res.js — Ce que chaque zone donne, case par case (pur ; aléa = graine et case). Une carrière a son filon à elle (settle_quarry.js). Les listes de zone_canon.ZONES[].res y deviennent
 // vraies : un filon, une roche, une berge, un buisson et un arbre rendent ce que leur zone et sa variante portent, au jour comme au fond.
 //   veinOf(seed, x, y)      le filon d'une case ORE : { k, key, n, mesh, … } (zone_goods.VEIN) ; lu par ecology.mineAction ET gfx_build.syncOres
 //   rockOf(seed, x, y)      [objet, combien] d'une roche cassée : calcaire (Z1), pierre, silex (Z3), cristal (Z4), basalte (Z5)
@@ -13,6 +13,7 @@ import { zoneAt } from './biome.js';
 import { variantOf } from './zone_canon.js';
 import { getCell } from './grid.js';
 import { VEIN } from './zone_goods.js';
+import { quarryAt } from './settle_quarry.js';
 
 const fz = Object.freeze, z0 = (seed, x, y) => zoneAt(seed, x, y) || 1;
 // Poids des filons par zone, puis retouche par variante (zone_canon : vallée, colline, port ; pins, bocage, coteaux ; marais, gorges, vieille
@@ -31,7 +32,7 @@ function lode(seed, z) { // [filon, borne cumulée] de la zone pour cette graine
 const draw = (L, h) => { const v = h % L.sum; for (const [k, b] of L) if (v < b) return k; return L[0][0]; };
 const deck = Object.fromEntries(Object.keys(VEIN).map((k) => [k, fz({ k, ...VEIN[k] })]));
 
-export function veinOf(seed, x, y) { return deck[draw(lode(seed, z0(seed, x, y)), (hash2D(x, y, seed ^ 0x0e) >>> 0) >>> 5)]; }
+export function veinOf(seed, x, y) { const q = quarryAt(seed, x, y); return q && deck[q] ? deck[q] : deck[draw(lode(seed, z0(seed, x, y)), (hash2D(x, y, seed ^ 0x0e) >>> 0) >>> 5)]; }
 
 const ROCK = fz([null, [['limestone', 2, 55], ['stone', 2, 45]], [['stone', 2, 92], ['limestone', 2, 8]], [['stone', 2, 70], ['flint', 2, 30]], [['stone', 2, 94], ['crystal', 1, 6]], [['basalt', 2, 72], ['stone', 2, 28]]]);
 export function rockOf(seed, x, y) { let v = (hash2D(x, y, seed ^ 0x0e) >>> 0) % 100; for (const r of ROCK[z0(seed, x, y)]) if ((v -= r[2]) < 0) return r; return ROCK[2][0]; }

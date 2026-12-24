@@ -100,19 +100,22 @@ function carve(f, zf, lo) {
   E.e = fleuveAt.cut(E.e); if (lo) E.lo = fleuveAt.cut(E.lo);
   E.bank = Math.max(E.bank, 1 - sm(f.w, f.w + 5, f.d)); if (E.rw < 0.024) E.rw = 0.024; if (f.d < f.w) E.rv = 2;
 }
+// Gorges (profil gg) : fond du canyon, plateau (élévation, et part des ondulations du pays), demi-largeur du fond et des parois (en bruit de rivière : 0,006 par case environ).
+const GORGE = Object.freeze({ low: 0.33, high: 0.82, roll: 0.13, floor: 0.034, wall: 0.018 }), gorge = (n, q) => GORGE.low + (GORGE.high - GORGE.low) * q + (n - 0.5) * GORGE.roll;
 function raw(seed, x, y, zf, lo, pv) { // le terrain sans le fleuve
   const o = noiseAt(seed >>> 0, x, y) * 6, wx = NV[o], wy = NV[o + 1], ridge = NV[o + 2];
   if (P.zf !== zf || P.sd !== seed || P.pv !== pv) { profileAt(seed, zf, pv, P); P.sd = seed; P.zf = zf; P.pv = pv; }
   const hi = P.hi, low = P.low, rk = ridge * ridge * (0.1 + hi * 0.3) * P.kr; // hautes terres relevées, basses terres affaissées, crêtes
   let e = NV[o + 3] * 0.7 + rk + hi * 0.12 - low * 0.1 + 0.1 + P.ae; e += (0.5 + P.av - e) * P.ap; if (P.so > 0) e = round(e, P.so); // socle de la variante, plateau aplani, sommets
   // Rivières : lignes de niveau d'un bruit lent, larges en plaine, ruisseaux en montée, sources au pied des collines.
-  const rn = NV[o + 4];
-  const w = (0.008 + sm(0.56, 0.3, e) * 0.016) * (1 - sm(0.5, 0.56, e)), bank = 1 - sm(w, w * 5 + 0.02, rn);
+  const rn = NV[o + 4], G = P.gg; let q = 0; // pays de gorges : la rivière coule au fond d'un canyon à parois raides, le reste est un plateau
+  if (G > 0) { q = sm(GORGE.floor, GORGE.floor + GORGE.wall * (0.6 + vnoise(x, y, 44, seed ^ 0x90e9) * 1.5), rn); e += (gorge(NV[o + 3], q) - e) * G; }
+  const w = (0.008 + sm(0.56, 0.3, e) * 0.016) * (1 - sm(0.5, 0.56, e)), bank = (1 - sm(w, w * 5 + 0.02, rn)) * (1 - q * G);
   const cut = bank * 0.08 * (1 - hi * 0.5) * P.kc, sea = zf > COAST - 0.28; e -= cut; // la rivière creuse sa vallée (berges en pente douce ; gorges)
   if (sea) e = e * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2; // grève puis mer profonde
   if (lo) { // relief.js : la même élévation sans ses petites ondulations (2 octaves sur 4) = grandes formes du pays
     if (NV[o + 5] !== NV[o + 5]) NV[o + 5] = fbm(wx, wy, 56, seed ^ 0x51, 2);
-    let m = (0.5 + (NV[o + 5] - 0.5) * 0.907) * 0.7 + rk + hi * 0.12 - low * 0.1 + 0.1 + P.ae; m += (0.5 + P.av - m) * P.ap; if (P.so > 0) m = round(m, P.so); m -= cut;
+    let m = (0.5 + (NV[o + 5] - 0.5) * 0.907) * 0.7 + rk + hi * 0.12 - low * 0.1 + 0.1 + P.ae; m += (0.5 + P.av - m) * P.ap; if (P.so > 0) m = round(m, P.so); if (G > 0) m += (gorge(0.5 + (NV[o + 5] - 0.5) * 0.907, q) - m) * G; m -= cut;
     if (sea) m = m * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2;
     E.lo = cl(m); E.hi = hi;
   }
@@ -187,7 +190,7 @@ export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sa
   let f = fbm(x, y, 22, seed ^ 0x3355, 3) * 0.75 + m * 0.35 - 0.1 + forestZ * 0.2;
   f = cl(f) * (1 - c) * (1 - sm(0.45, 0.9, s) * 0.8) * (1 - sm(0.55, 0.95, gb) * 0.7); // pentes raides et berges : moins d'arbres
   out.e = e; out.m = m; out.t = t; out.s = s; out.w = w; out.rv = rv; out.pv = pv; out.z = pv ? ringOf(zr) : Math.round(zf); out.sea = zr > COAST - 0.05 ? 1 : 0; out.c = c; out.f = f; out.b = b;
-  out.ca = P.ca; out.cr = P.cr; out.cs = P.cs; out.cd = P.cd;
+  out.ca = P.ca; out.cr = P.cr; out.cs = P.cs; out.cd = P.cd; out.cw = P.cw;
   if (lite && b !== BIOME.MARSH && b !== BIOME.BOG) { out.r = out.st = 0; return out; } // la sonde du tracé ne lit ce bruit que pour les mares
   out.r = vnoise(x, y, 5, seed ^ 0x2468) * 0.6 + vnoise(x, y, 2.5, seed ^ 0x1357) * 0.4;
   out.st = cl((vnoise(x, y, 7, seed ^ 0x57a) - 0.5) * 1.6 + 0.5); // peuplement : les arbres d'un même bosquet se ressemblent (espèce, teinte)

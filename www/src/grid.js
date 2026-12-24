@@ -13,7 +13,7 @@ import { wildShut } from './wild_solid.js';
 import { townWet } from './settle_feat.js';
 import { wildStatic } from './wild.js';
 import { landAt, elev, vnoise } from './land.js'; import { variantOf } from './biome_var.js';
-import { mineGround } from './mine_sites.js'; import { depthOf } from './under.js';
+import { lift } from './landform.js'; import { quarryAt } from './settle_quarry.js'; import { dressCell, D } from './zone_dress.js'; import { mineGround } from './mine_sites.js'; import { depthOf } from './under.js';
 
 const CS = 32;
 const SURF = { GRASS: 0, DIRT: 1, ROAD: 2, ROCK: 3, WATER: 4, FARM: 5, ORE: 6, SNOW: 7, INTERIOR: 8, PAVE: 9 }; // PAVE : dalles des places et avenues (settle_grid.pave)
@@ -55,16 +55,20 @@ function genCell(seed, x, y, mg = seed === hf.seed ? mineGround.wild() : null) {
     else if (bi === BIOME.ALPINE) surf = b.r > 0.42 && !(b.cs < 0) ? SURF.SNOW : u < 0.08 ? SURF.ORE : SURF.ROCK; // névés entre les dalles nues (aucun sur une caldeira)
     else if (bi === BIOME.HIGHLAND) surf = e > 0.82 ? (u < 0.06 ? SURF.ORE : SURF.ROCK) : b.r > 0.62 ? SURF.ROCK : SURF.DIRT;
     else if (bi === BIOME.HEATH && b.r > 0.55) surf = SURF.DIRT;
+    const up = tc ? 0 : lift(seed, x, y); if (up > 1.6 && lift.rocky(x, y) && b.r > 0.75 - Math.min(up, 6) * 0.1 && surf !== SURF.ORE) surf = SURF.ROCK; // crête de frontière, couronne du cratère : la roche perce (landform.js)
     const vg = tc ? -1 : variantOf.ground(b); if (vg >= 0 && surf !== SURF.ORE) surf = vg; // pierrier, alpage (biome_var.js)
     if ((fc === FC.ASH && u < 0.7) || (surf === SURF.GRASS && u < b.ca)) surf = SURF.DIRT; // bois brûlé ; terre de cendre du pays (b.ca, zone_canon.js : Frontière Maudite)
     else if (b.cr > 0 && (surf === SURF.GRASS || surf === SURF.DIRT) && u >= 1 - b.cr) surf = SURF.ROCK; // roche nue : caldeira, coteaux rocailleux, chaos de l'île PvP
-    if (surf !== SURF.ROCK && surf !== SURF.ORE && surf !== SURF.SNOW && tc !== TC.CLEAR) { // accotements des routes dégagés
+    const dc = b.cw > 1 && !tc && !fc ? dressCell(seed, x, y, b) : 0; if (dc && surf !== SURF.ORE) surf = dc === D.BENCH ? SURF.ROCK : dc === D.FALLOW ? SURF.DIRT : surf === SURF.ROCK ? surf : SURF.GRASS; // haies et pièces du bocage, bancs des coteaux (zone_dress.js)
+    if (dc === D.HEDGE || dc === D.TRUNK) { cover = dc === D.TRUNK && TK[st] ? 2 : 1; if (cover === 2) flags |= 1; } // haie taillée près des hommes : pas d'arbre adulte
+    else if (surf !== SURF.ROCK && surf !== SURF.ORE && surf !== SURF.SNOW && tc !== TC.CLEAR && dc !== D.PASTURE && dc !== D.FALLOW) { // accotements des routes dégagés
       const t = fc === FC.TREE ? 1 : treeChance(b) * TK[st], k = (hash2D(x, y, seed ^ 0x7f1) & 0xffff) / 65536; // près des hommes : pas d'arbre adulte, jeunes arbres au fourré
       if (k < t) { cover = 2; flags |= 1; }
       else if (cover === 0 && fc !== FC.ASH && k < t + (bi === BIOME.HEATH ? 0.14 : bi === BIOME.SHORE ? 0.2 : b.f * 0.12 + (b.w > 0.6 ? 0.1 : 0)) + BR[st] * (0.4 + b.m) + (st > 2 ? variantOf.brush(b) : 0)) cover = 1; // broussailles, roseaux ; ronces et fourrés là où l'on n'entretient plus
       if (b.cs > 0 && !tc) { if (cover === 2) surf = SURF.DIRT; else { surf = b.r > 0.68 - b.cs * 0.4 ? SURF.SNOW : SURF.ROCK; cover = 0; } } // Pics Glaciaires : nappes de neige trouées de dalles (bruit lissé, pas un damier de cases), terre gelée sous les arbres, jamais sur une route
     }
   }
+  const qo = quarryAt(seed, x, y); if (qo && surf !== SURF.WATER) { surf = qo === 'stone' ? SURF.ROCK : SURF.ORE; cover = 0; flags &= ~1; } // carrière à ciel ouvert (settle_quarry.js)
   if (townSolid.walk(x, y)) { flags |= 1; cover = 3; } // maison, puits, étal, charrette… : ferme le passage là où son modèle le couvre (town_solid.js, foot.js)
   if (ft && surf !== SURF.WATER && wildShut(ft, x, y)) { flags |= 1; cover = 3; } // curiosité du dehors (wild_solid.js)
   const mc = mg && !tc ? mg.get(mineGround.key(x, y)) : 0; if (mc && surf !== SURF.WATER) { surf = mc === 2 ? SURF.DIRT : SURF.ROCK; cover = mc === 1 ? 3 : 0; flags = mc === 1 ? flags | 1 : flags & ~1; } // bouche d'une mine : elle ferme ses cases, le devant est battu, la roche affleure

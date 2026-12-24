@@ -25,10 +25,10 @@ import { SUB } from './zone_canon.js';
 
 export const LAIR = Object.freeze({ CAMP: 1, CAVE: 2, HAUNT: 3, GRAVE: 4, BOG: 5 });
 const F = FEAT, { FARM, TROC, LOOT, MOBS } = SUB, SHARE = { want: 0.16, min: 0.07, pull: 9, near: 0.18, far: [0, 250, 0, 1000, 1000], wide: 100 }; // part visée du plus petit pôle, part sous laquelle un choix est refusé, poids de cette part, écart mini entre deux pôles (en côtés du carré de même surface que la zone : 24 cases en Z1, 95 en Z5 ; un champ, lui, touche au marché), éloignement du marché qui coûte un point (cases, par rôle : on y porte la récolte, on en part chercher la bête), distance moyenne d'une case à son pôle qui coûte un point (cases : rien en Z1, deux points dans la couronne de Z5)
-const RANK = { city: 9, town: 6, village: 3.5, hamlet: 1, cross: -9 }, ROYAL = 4, POOR = -2; // le marché d'une zone : son plus gros bourg ; un village de la Route Royale passe avant une ville à l'écart ; ce que vaut un lieu sans rapport avec son rôle
+const RANK = { city: 9, town: 6, village: 3.5, hamlet: 1, cross: -9 }, ROYAL = 4, POOR = -2, BARE = -0.8; // le marché d'une zone : son plus gros bourg ; un village de la Route Royale passe avant une ville à l'écart, un hameau jamais avant un village ; BARE : une pierre levée, rien à y fouiller ; ce que vaut un lieu sans rapport avec son rôle
 const SITE = { // lieu-dit -> [rôle, poids, genre de foyer]
   lumber: [FARM, 0.95], fisher: [FARM, 0.9], coron: [FARM, 0.75], hut: [FARM, 0.6], hunt: [FARM, 0.5],
-  ruin: [LOOT, 1], graves: [LOOT, 0.95, LAIR.GRAVE], mark: [LOOT, 0.45], stones: [LOOT, 0.4], shrine: [LOOT, 0.3],
+  ruin: [LOOT, 1], graves: [LOOT, 0.95, LAIR.GRAVE], mark: [LOOT, BARE], stones: [LOOT, BARE], shrine: [LOOT, BARE],
   bandit: [MOBS, 1.05, LAIR.CAMP], tower: [MOBS, 0.4, LAIR.CAMP] };
 const SPOT = { mine: ['Mine', 0.9], lumber: ['Coupe', 0.8], harbor: ['Port', 0.85], pasture: ['Pâtures', 0.7], orchard: ['Vergers', 0.65] };
 const de = (n) => (/^Les /.test(n) ? 'des ' + n.slice(4) : /^Le /.test(n) ? 'du ' + n.slice(3) : (/^[AEÉIOUYH]/.test(n) ? 'd\'' : 'de ') + n);
@@ -41,7 +41,7 @@ export function placesOf(seed) {
   const add = (k, w, what, id, name, x, y, lair, z = 0) => { x = Math.round(x); y = Math.round(y); z ||= zone(x, y); cand[z][k].push({ x, y, w, what, id, name, r: k === TROC ? towns[id].r : 0, ...(lair ? { lair } : {}) }); };
   const royal = ['brumeval', sy > 0 ? 'moulin' : 'cendres', sy > 0 ? 'havre' : 'gardebrume', 'etancons', 'basalte'];
   for (const t of towns) {
-    if (t.r) add(TROC, RANK[t.kind] + t.r / 16 + (royal.includes(t.key) ? ROYAL : 0), 'town', t.id, t.name, t.x, t.y, 0, t.zone);
+    if (t.r) add(TROC, RANK[t.kind] + t.r / 16 + (royal.includes(t.key) && RANK[t.kind] >= RANK.village ? ROYAL : 0), 'town', t.id, t.name, t.x, t.y, 0, t.zone);
     if (t.kind === 'village' || t.kind === 'hamlet') add(FARM, 0.8, 'town', t.id, t.name, t.x, t.y, 0, t.zone); // un village entier vit de sa terre
     if (t.kind === 'cross') add(MOBS, /Pendus/.test(t.name) ? 0.55 : 0.3, 'town', t.id, t.name, t.x, t.y, LAIR.CAMP, t.zone); // coupe-jarrets de la croisée
     (t.farms || []).forEach((f, i) => add(FARM, zone(f.x, f.y) === t.zone ? 0.95 : 0.45, 'field', t.id * 16 + i, 'Champs ' + de(t.name), f.x, f.y)); // un champ de l'autre côté de la frontière nourrit la zone de son bourg
@@ -50,6 +50,7 @@ export function placesOf(seed) {
   }
   for (const t of sites) { const q = SITE[t.kind]; if (q) add(q[0], q[1], 'site', t.id, t.name, t.x, t.y, q[2], t.zone); }
   if (here) {
+    for (const t of OUTER.places) if (t.kind === 'ruin') add(LOOT, t.w || 4, 'outer', t.key, t.name, t.x, t.y, LAIR.HAUNT, t.zone); // le monument du pays (settle_master.js)
     for (const m of MINES) add(FARM, 1, 'mine', m.key, m.name, m.x, m.y);
     for (const m of wildMines()) add(LOOT, 0.7, 'mine', m.key, m.name, m.x, m.y);
   }
@@ -59,7 +60,7 @@ export function placesOf(seed) {
     if (f.k === F.DEN) to(MOBS, 0.95, name, LAIR.CAVE);
     if (f.k === F.CHAOS) { to(MOBS, 0.5, name, LAIR.CAVE); to(FARM, 0.4, 'Carrière' + at); if (f.pv) to(LOOT, 0.7, name); }
     if (f.k === F.BURN) to(MOBS, f.pv ? 0.7 : 0.45, name, LAIR.HAUNT);
-    if (f.k === F.STONES) to(LOOT, 0.5, name);
+    if (f.k === F.STONES) to(LOOT, BARE, name);
     if (wet) to(MOBS, 0.6, 'Marécage' + at, LAIR.BOG);
     if (f.k === F.GROVE) { to(FARM, 0.3, name); if (f.pv) to(LOOT, 0.5, name); }
     if (f.pv && (f.k === F.GLADE || f.k === F.POND)) to(LOOT, 0.4, name);

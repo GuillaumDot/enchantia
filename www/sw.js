@@ -126,7 +126,7 @@ MODULES.push('npc_halt', 'said_fx'); // rencontres
 MODULES.push('work_fit', 'clips_breath', 'tool_hold', 'work_live', 'hand_item'); // ouvrage
 MODULES.push('duo', 'hand_give', 'duo_near', 'duo_fx'); // gestes à deux
 MODULES.push('clips_talk', 'hands_free', 'greet_peer', 'greet_fx'); // gestes de parole
-MODULES.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle', 'bridge_state', 'bridge_works', 'artery_river', 'river_barge', 'under_road', 'air_lanes', 'air_life', 'gfx_river', 'zone_goods', 'zone_res', 'zone_craft', 'zone_lairs', 'zone_night', 'zone_master', 'zone_folk', 'zone_threats'); // zones
+MODULES.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle', 'bridge_state', 'bridge_works', 'artery_river', 'river_barge', 'under_road', 'air_lanes', 'air_life', 'gfx_river', 'zone_goods', 'zone_res', 'zone_craft', 'zone_lairs', 'zone_night', 'zone_master', 'zone_folk', 'zone_threats', 'settle_master', 'landform', 'settle_quarry', 'zone_dress', 'settle_style'); // zones
 MODULES.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open', 'beast_fear', 'gfx_carcass', 'prefs', 'gfx_rest'); // début de partie
 MODULES.push('fauna_niche'); // bestiaire
 MODULES.push('lgd_data', 'lgd_life', 'lgd_fight', 'lgd_trail', 'lgd_talk', 'lgd_hunt', 'gfx_lgd'); // légendes

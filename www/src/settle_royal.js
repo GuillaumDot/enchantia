@@ -29,6 +29,7 @@ function cross(t, cx, cy, R, p0, p1, stops) { // rue de trois cases de p0 à p1 
   const shut = memo(SH, (x, y) => { const c = at(x, y), b = busy.get(K(x, y)); return c === TC.LOT || c === TC.WALL || planted(x, y) || b === 2 || (b && c !== TC.GATE && c !== TC.STREET && c !== TC.ROAD); });
   const door = (x, y) => stops.some((g) => Math.hypot(x - g.x, y - g.y) < GATE), wide = memo(WD, (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (shut(x + i, y + j)) return false; return true; });
   const near3 = (x, y) => { let q = 0; each(x, y, (X, Y) => { if (busy.has(K(X, Y))) q += 2; }); return q; }, rampart = (x, y) => { for (const [i, j] of N8) if (at(x + i * 2, y + j * 2) === TC.WALL) return 3; return 0; };
+  if ([p0, p1].some((p) => Math.max(Math.abs(p[0] - cx), Math.abs(p[1] - cy)) > R)) return null; // hors du carré : l'indice se replierait sur une autre case
   const n = W * W, g = new Float32Array(n).fill(1e9), from = new Int32Array(n).fill(-1), done = new Uint8Array(n), id = (x, y) => (y - y0) * W + x - x0, bins = [], s = id(...p0), e = id(...p1);
   const push = (i, v) => { const b = Math.round(v * 2); (bins[b] || (bins[b] = [])).push(i); };
   g[s] = 0; push(s, 0);
@@ -58,13 +59,23 @@ function whole(r) { // un tronçon d'un seul tenant : là où une ferme ou une m
   fat(c, TC.ROAD);
 }
 
+// Un tronçon qui commence sur la chaussée d'une autre route (brumeval – cendres passe par le Carrefour des Pendus) n'a pas de case à lui sur ce bout :
+// il les reprend, de la porte du bourg t à sa première case, sinon la Route Royale s'arrêtait là, deux cases de large, un étal en travers.
+function lead(r, t, o) {
+  const c = r.cells, tail = r.b === t.key, p = tail ? c.slice(-2) : c.slice(0, 2), d0 = Math.hypot(p[0] - t.x, p[1] - t.y) - t.r; if (d0 < 15) return;
+  const g = t.gates.find((q) => q.to && q.to.includes(o.id)) || [...t.gates].sort((a, b) => Math.hypot(a.x - p[0], a.y - p[1]) - Math.hypot(b.x - p[0], b.y - p[1]))[0]; if (!g) return;
+  const u = [Math.round(g.x + Math.cos(g.a) * 3), Math.round(g.y + Math.sin(g.a) * 3)], q = cross(null, Math.round((u[0] + p[0]) / 2), Math.round((u[1] + p[1]) / 2), Math.ceil(Math.hypot(u[0] - p[0], u[1] - p[1]) / 2) + 14, u, p, []); if (!q) return; // du bout p vers la porte
+  const add = []; if (tail) for (let i = 2; i < q.length; i += 2) add.push(q[i], q[i + 1]); else for (let i = q.length - 2; i >= 2; i -= 2) add.push(q[i], q[i + 1]);
+  if (tail) c.push(...add); else c.unshift(...add);
+}
+
 export function layRoyal(chain, roads, to) {
   const near = (r, t) => { // où le tronçon quitte les abords du bourg
     const c = r.cells, n = c.length >> 1; for (let q = 0; q < n; q++) { const k = r.b === t.key ? n - 1 - q : q, d = Math.hypot(c[k * 2] - t.x, c[k * 2 + 1] - t.y) - t.r; if (d > 9 && d < 15) return [c[k * 2], c[k * 2 + 1]]; }
     return r.b === t.key ? c.slice(-2) : c.slice(0, 2);
   };
   const avenue = (t) => { const g = t.gates.find((o) => o.royal), v = Math.abs(Math.cos(g.a)) > 0.5, e = Math.round(v ? Math.cos(g.a) : Math.sin(g.a)) * (t.plan.av + 1); return v ? [t.x + e, t.y + g.ax] : [t.x + g.ax, t.y + e]; }; // la capitale : la route part de l'avenue, au bord de la grand-place
-  roads.forEach(whole); let miss = 0;
+  roads.forEach(whole); roads.forEach((r, i) => { lead(r, chain[i], chain[i + 1]); lead(r, chain[i + 1], chain[i]); }); let miss = 0;
   chain.forEach((t, i) => {
     const G = t.walls.filter((w) => w.k === 'gate'); // les vraies portes : le faubourg a repoussé t.gates hors les murs
     t.royal = cross(t, t.x, t.y, t.r + 16, i ? near(roads[i - 1], t) : avenue(t), i < roads.length ? near(roads[i], t) : to, G); if (!t.royal) miss++;
@@ -72,3 +83,19 @@ export function layRoyal(chain, roads, to) {
   return miss;
 }
 layRoyal.width = (x, y, ok) => { let w = 99; for (const [dx, dy, l] of D4) { let n = 1; for (const e of [-1, 1]) for (let k = 1; k < 6 && ok(x + dx * k * e, y + dy * k * e); k++) n++; w = Math.min(w, n * l); } return w; };
+// Tout posé : un étal ou une charrette de la halte d'un carrefour tenait l'axe de la Route Royale, un tas de bois ou un poteau de coron le lit
+// du Fleuve commun. Chaque objet mal mis passe sur la case libre la plus proche ; sans place à 5 cases, il disparaît. Rend le nombre d'objets touchés.
+layRoyal.clear = (places, roads) => {
+  const way = new Set(); for (const r of roads) if (r.royal) for (let i = 0; i < r.cells.length; i += 2) each(r.cells[i], r.cells[i + 1], (x, y) => way.add(K(x, y)));
+  let n = 0; const bad = (x, y, big, camp) => { if (put.bed && put.bed(x, y)) return true; if (camp) for (let j = -big; j <= big; j++) for (let i = -big; i <= big; i++) if (way.has(K(x + i, y + j))) return true; return false; };
+  for (const t of places) {
+    const L = t.props || [], camp = t.kind === 'cross' ? 1 : 0, taken = new Set(L.map((p) => K(Math.round(p.x), Math.round(p.y)))); if (!L.length) continue;
+    const move = (p) => {
+      const x = Math.round(p.x), y = Math.round(p.y), big = /stall|cart|campfire/.test(p.k) ? 1 : 0; if (!bad(x, y, big, camp)) return true; n++;
+      for (let r = 1; r <= 5; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const X = x + i, Y = y + j, c = at(X, Y); if (taken.has(K(X, Y)) || planted(X, Y) || c === TC.LOT || c === TC.WALL || c === TC.ROAD || c === TC.STREET || c === TC.GATE || c === TC.FARM || wetAt(X, Y) || bad(X, Y, big + 1, camp)) continue; taken.add(K(X, Y)); p.x = X; p.y = Y; return true; }
+      return false;
+    };
+    const out = new Set(L.filter((p) => !move(p))); if (out.size) t.props = L.filter((p) => !out.has(p));
+  }
+  return n;
+};

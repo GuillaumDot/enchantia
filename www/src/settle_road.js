@@ -52,12 +52,12 @@ export function layRoad(ROADS, a, b, wide) { // départ / arrivée aux portes de
   }
   pts = fordPts(pts, (x, y) => at(x, y) < TC.TOWN || at(x, y) === TC.FARM || at(x, y) >= TC.ROAD); // ponts droits au plus étroit du lit
   pts = fordPts.bank(pts); // le long du fleuve : sur la berge
-  const out = [], seen = new Set();
+  const out = [], share = [Math.round(p0[0]), Math.round(p0[1])], seen = new Set();
   for (let i = 1; i < pts.length; i++) {
     const p = pts[i - 1], q = pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
     for (let u = 0; u < l; u += 0.4) {
       const x = Math.round(p[0] + (q[0] - p[0]) * u / l), y = Math.round(p[1] + (q[1] - p[1]) * u / l), k = K(x, y);
-      if (at(x, y) >= TC.TOWN && at(x, y) !== TC.FARM) continue; // déjà dans le bourg
+      if (at(x, y) >= TC.TOWN && at(x, y) !== TC.FARM) { if (at(x, y) >= TC.ROAD && !seen.has(k)) { seen.add(k); share.push(x, y); } continue; } // déjà dans le bourg, ou sur la chaussée d'une autre route
       if (!seen.has(k)) { seen.add(k); out.push(x, y); }
       const fx = p[0] + (q[0] - p[0]) * u / l, fy = p[1] + (q[1] - p[1]) * u / l, nx = -(q[1] - p[1]) / l, ny = (q[0] - p[0]) / l;
       for (const o of wide ? [-1, 0, 1] : [-0.5, 0.5]) { // chaussée large et lisible : 3 cases vers une ville, 2 sinon
@@ -66,9 +66,27 @@ export function layRoad(ROADS, a, b, wide) { // départ / arrivée aux portes de
       }
     }
   }
+  if (!out.length) out.push(...share); // toute la route suit la chaussée d'une autre (deux bourgs voisins) : elle garde son fil, sinon l'attelage n'a plus de chemin
   mend(out);
   const m = wide ? 2 : 1; // accotements sans arbres (une case au-delà de la chaussée)
   for (let i = 0; i < out.length; i += 2) for (let dy = -m - 1; dy <= m + 1; dy++) for (let dx = -m - 1; dx <= m + 1; dx++) if (dx * dx + dy * dy <= (m + 1) ** 2) put(out[i] + dx, out[i + 1] + dy, TC.CLEAR);
   ROADS.push({ a: a.key, b: b.key, pts, cells: out, wide: wide ? 1 : 0 });
 }
 layRoad.mend = (ROADS) => { for (let k = 0; k < 2; k++) for (const r of ROADS) mend(r.cells, true); }; // après les sentiers des lieux : les jonctions sur l'eau n'ont pas de trou non plus
+// Tout à la fin : une maison, un pré ou le terrain d'un hameau posé sur l'axe avait laissé un trou dans la chaussée, et la charrette le
+// comblait à travers champs (cart_link.js). Le trou se paie en chaussée neuve, au plus court autour de ce qui est bâti ou mouillé.
+layRoad.close = (ROADS, wet) => {
+  const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]], near = (x, y) => D8.some(([i, j]) => rd(x + i, y + j)); let n = 0;
+  const step = (x, y) => { const c = at(x, y); return c === TC.LOT || c === TC.WALL || wet(x, y) ? 0 : c >= TC.ROAD ? 10 : c === TC.YARD ? 60 : 40; };
+  for (const r of ROADS) for (let i = 2; i < r.cells.length; i += 2) {
+    const x0 = r.cells[i - 2], y0 = r.cells[i - 1], gx = r.cells[i], gy = r.cells[i + 1], far = Math.max(Math.abs(gx - x0), Math.abs(gy - y0)); if (far < 2 || far > 44) continue;
+    const D = new Map([[K(x0, y0), [0, null, x0, y0]]]), Q = [[[x0, y0]]], end = K(gx, gy); let hit = null; // une file par coût : le moins cher d'abord
+    for (let d = 0; d < Q.length && !hit; d++) for (const [x, y] of Q[d] || []) {
+      const me = D.get(K(x, y)); if (me[0] !== d) continue; if (K(x, y) === end) { hit = me; break; }
+      for (const [dx, dy] of D8) { const u = x + dx, v = y + dy; if (Math.max(Math.abs(u - x0), Math.abs(v - y0)) > far + 12) continue; const c = K(u, v) === end ? 10 : step(u, v); if (!c || (dx && dy && (!step(u, y) || !step(x, v)))) continue; const e = d + Math.round(c * (dx && dy ? 1.4 : 1)), o = D.get(K(u, v)); if (!o || e < o[0]) { D.set(K(u, v), [e, me, u, v]); (Q[e] || (Q[e] = [])).push([u, v]); } }
+    }
+    const lay = []; for (let q = hit; q; q = q[1]) { const c = at(q[2], q[3]); if (c < TC.TOWN || c === TC.FARM || (c === TC.TOWN && !near(q[2], q[3]))) lay.push(q); }
+    for (const q of lay) { put(q[2], q[3], TC.ROAD); n++; }
+  }
+  return n;
+};

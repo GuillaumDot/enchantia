@@ -8,6 +8,10 @@ import { FAUNA, FAUNA_KINDS } from './fauna.js';
 import { zoneAt } from './biome.js';
 import { onPvp } from './isles.js';
 import { farFog } from './fog_far.js';
+import { zoneRaw, COAST } from './land.js';
+import { reliefCell } from './relief.js';
+import { bridgeAt } from './bridge_plan.js';
+import { hf } from './settle_grid.js';
 
 const GN = {}, FOG = 128, FOG_CELL = 4, LAND = 66000; // 1 bit = 4x4 cases ; s.fog : 512x512 cases centrées sur 0, le reste des deux îles en dalles (s.fogx, fog_far.js) ; LAND : la terre des deux îles, en bits (2,8 + 1,4 km²)
 const HERBS = ['sage', 'nightshade', 'yarrow', 'mandrake', 'moss', 'ember_root', 'saffron', 'wolfsbane'];
@@ -71,12 +75,19 @@ export function craftWatercraft(s, idx, kind = 'barque') {
   return { ok: true, boat: e.boat };
 }
 
+// Le large : à SWELL unités de zone du rivage (~35 cases), la houle ramène toute barque, bien avant le bord de la grille (x = ±1024).
+// Une rive à pic : la barque n'accoste pas une case plus haute que BANK mètres au-dessus de son eau, ni le Grand Pont (on y entre par le fort).
+const SWELL = 0.35, BANK = 1.4, RA = {}, RB = {};
+const offing = (s, n, x, y) => { const z = zoneRaw(s.seed, x, y); return z > COAST + SWELL && z >= zoneRaw(s.seed, n.gridX, n.gridY); }; // on peut toujours revenir
+const steep = (s, n, x, y) => (s.grid.seed === hf.seed && !!bridgeAt.grand(x, y)) || reliefCell(s.grid, x, y, RB).walk - reliefCell(s.grid, n.gridX, n.gridY, RA).water > BANK;
 export function navigateWater(s, idx, dx, dy) {
   const e = ext(s, idx), n = getNpc(s, idx), cb = s.combat;
   if (!e.boat) return { ok: false, reason: 'no_boat' };
   const nx = n.gridX + Math.sign(dx), ny = n.gridY + Math.sign(dy), v = getCell(s.grid, nx, ny), water = (v & 15) === 4;
   if (water && (iceAt(s, nx, ny, v) || (!s.w && s.season === 1))) return { ok: false, reason: 'frozen' }; // la glace coupe les barques (climate.js) ; lac et mer restent libres
   if (water && onPvp(s.seed, nx, ny) && zoneAt.sea(s.seed, nx, ny)) return { ok: false, reason: 'current' }; // le courant du détroit rejette toute barque : le Grand Pont est le seul passage (strait.js)
+  if (water && offing(s, n, nx, ny)) return { ok: false, reason: 'swell' };
+  if (!water && steep(s, n, nx, ny)) return { ok: false, reason: 'high' };
   if (n.carryGrams > e.boat.carry) return { ok: false, reason: 'overload' };
   if (cb) { const sl = cb.slots.indexOf(idx); if (sl >= 0) { if (cb.ap[sl] < 3) return { ok: false, reason: 'ap' }; cb.ap[sl] -= 3; } }
   if (!water) { // échouage sûr : seulement sur rivage praticable
@@ -90,6 +101,8 @@ export function navigateWater(s, idx, dx, dy) {
   revealFog(s, nx, ny, 8);
   return { ok: true };
 }
+
+navigateWater.why = Object.freeze({ frozen: 'La glace tient l\'eau.', overload: 'Trop chargé : elle coulerait.', current: 'Le courant du détroit te rejette.', swell: 'La houle du large te ramène vers la côte.', high: 'Trop haut pour accoster ici.', reef: 'Pas ici : des rochers.' }); // dit au héros (river_barge.js, input_move.js)
 
 export function inspectSecretSite(s, idx, x, y) {
   const h = hash2D(x, y, s.seed ^ 0x5ec2e7), v = getCell(s.grid, x, y), e = ext(s, idx);
