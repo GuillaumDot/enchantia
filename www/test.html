@@ -17174,9 +17174,18 @@ await test('Zones : accords, un pays pacifié et ses bandes : des bandes sans ro
   try {
     zoneSt(Z, 3); assert(kinds().filter((k) => k === 'band').length >= 3 && kinds().includes('pack'), 'au Pays bas : trois bandes au moins, et des meutes'); ROADS.forEach((r) => { r.cells = []; }); s.czi = null;
     const m = MV.migrate(s, G, 2), k = m && s.w.cz.g[m[0]].k; assert(k === 'pack', 'aucune route : une meute part à leur place, vu ' + k);
-    const p = PS.find((q) => q.road >= 0 && (q.a === 3 || q.b === 3) && [...M.zone_state.foyersOf(s, 3), G.zones[2].poles[3]].every((f) => Math.max(Math.abs(f.x - q.x), Math.abs(f.y - q.y)) > 110)); assert(p, 'un passage loin des foyers du pays');
-    ({ s, Z } = await loopWorld()); zoneSt(Z, 3); ROADS[p.road].cells = [p.x, p.y]; const g = MV.migrate(s, G, 2), r = g && s.w.cz.g[g[0]]; assert(r && r.k === 'band', 'une bande part'); assert(r.w[0] === p.x && r.w[1] === p.y && at(r.p[0], r.p[1]) === 3, 'elle guette au passage, chez elle : ' + r.p);
+    const L = PS.filter((q) => q.road >= 0 && (q.a === 3 || q.b === 3) && [...M.zone_state.foyersOf(s, 3), G.zones[2].poles[3]].every((f) => Math.max(Math.abs(f.x - q.x), Math.abs(f.y - q.y)) > 110)); assert(L.length, 'un passage loin des foyers du pays'); ({ s, Z } = await loopWorld()); zoneSt(Z, 3);
+    let g = null, p = null; for (const q of L) { ROADS.forEach((r) => { r.cells = []; }); ROADS[q.road].cells = [q.x, q.y]; s.czi = null; const I = M.causes.groupsOf(s, true); for (const id of I.G.keys()) if ((s.w.cz.g[id] || {}).k === 'pack') s.w.cz.g[id].lay = s.day + 9; g = MV.migrate(s, G, 2); if (g) { p = q; break; } }
+    const r = g && s.w.cz.g[g[0]]; assert(r && r.k === 'band', 'une bande part'); assert(r.w[0] === p.x && r.w[1] === p.y && at(r.p[0], r.p[1]) === 3, 'elle guette au passage, chez elle : ' + r.p);
   } finally { ROADS.forEach((r, j) => { r.cells = kept[j]; }); }
+});
+await test('Zones : accords, l\'ourson devenu grand : il quitte sa mère pour un antre des Marches ou plus loin, jamais au Pays bas ; le groupe né ce jour garde sa fiche, celui qui s\'éteint la perd', async () => {
+  const { s, A } = await loopWorld(), WF = await lire('wild_fate'), R = s.w.cz.g, FL = M.data_world.MATH_CAPS.FLAGS, L = [...M.causes.groupsOf(s, true).G.values()].filter((g) => R[g.id] && R[g.id].k === 'bear' && !s.ext[g.lead].alf); assert(L.length >= 5, 'des ours : ' + L.length);
+  const PS = (await lire('zone_border')).passesOf().filter((p) => p.a === 2 && p.b === 3); L.forEach((g, k) => { const p = PS[k], c = p && M.habitat.beside(s, p.x, p.y, [14, 20, 28, 36], [], 0, (x, y) => +M.biome.zoneAt(s.seed, x, y) === 3); if (c && A.relocate(s, g.ids, c.x, c.y)) { g.x = c.x; g.y = c.y; for (const i of g.ids) s.ext[i].home = [c.x, c.y]; } }); // des mères au bord du Pays bas
+  for (const g of L) for (let k = g.ad; k < 2; k++) assert(A.bring(s, g.x, g.y, { faction: 3, bitFlags: FL.BEAST, beastVar: 2, stage: 1, hp: 80, maxHp: 80, hunger: 60 }, { den: [g.x, g.y], home: [g.x, g.y], grp: g.id, lead: g.lead }) >= 0);
+  const dead = [...M.causes.groupsOf(s, true).G.values()].find((g) => R[g.id] && R[g.id].k === 'herd'), top = s.w.cz.n; for (const i of dead.ids) A.slay(s, i, 'needs', -1, false); s.season = 0; WF.stepWildFate(s, M.causes.groupsOf(s, true), R); s.czi = null;
+  const born = [...M.causes.groupsOf(s, true).G.values()].filter((g) => g.id >= top), bears = born.filter((g) => g.sp === 'bear'); assert(bears.length >= 3, 'de jeunes ours partent : ' + bears.length); assert(born.every((g) => R[g.id]), 'chacun a sa fiche'); assert(!R[dead.id], 'une harde éteinte perd la sienne');
+  const z = bears.map((g) => +M.biome.zoneAt(s.seed, g.x, g.y)); assert(z.every((q) => q >= 3), 'antres dans les zones ' + z);
 });
 // <<< tests zones accords
 const ok = results.filter((r) => r[0]).length;

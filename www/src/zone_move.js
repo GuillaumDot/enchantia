@@ -46,11 +46,11 @@ function crop(s, id, q) {
 
 function spotIn(s, G, I, R, g, r, z) { // un gîte libre dans la zone z : près d'un foyer désert d'abord (foyer.js le lui donnera), sinon d'un foyer du pays ; pour une bande, à portée d'une route, au pire celle d'un passage
   const turn = (Q) => { const k = roll(s, g.id, s.day, Q.length); return [...Q.slice(k), ...Q.slice(0, k)]; }, A = foyersOf(s, z), L = [...turn(A.filter((f) => f.st === FOYER.GONE)), ...turn([...A.filter((f) => f.st !== FOYER.GONE), G.zones[z - 1].poles[SUB.MOBS - 1]]), ...(g.hum ? turn(passesOf().filter((p) => p.road >= 0 && (p.a === z || p.b === z))) : [])], dens = densOf(I, R, Object.keys(R).length ? ['band', 'hold', 'pack', 'bear', 'apex', 'ghoul', 'lynx'] : [], g.id);
-  const ok = (c) => c && zoneAt(s, c.x, c.y) === z && !inView(s, c.x, c.y, 8);
+  const ok = (c) => c && zoneAt(s, c.x, c.y) === z && !inView(s, c.x, c.y, 8), fit = (x, y) => ok({ x, y });
   for (const a of L) {
-    if (g.hum) { const w = roadNear(a.x, a.y); if (w.r < 0 || w.d > 110) continue; const c = beside(s, w.x, w.y, [14, 20, 28], dens, 20); if (ok(c)) return { x: c.x, y: c.y, w }; continue; }
+    if (g.hum) { const w = roadNear(a.x, a.y); if (w.r < 0 || w.d > 110) continue; const c = beside(s, w.x, w.y, [14, 20, 28], dens, 20, fit); if (ok(c)) return { x: c.x, y: c.y, w }; continue; }
     const c = r.k === 'pack' || r.k === 'bear' ? bestRange(s, I, R, g.sp, a.x, a.y, 60, 1, g.id) : null; if (ok(c)) return c;
-    const q = beside(s, a.x, a.y, [8, 16, 26, 38], dens, 20); if (ok(q)) return q;
+    const q = beside(s, a.x, a.y, [8, 16, 26, 38], dens, 20, fit); if (ok(q)) return q;
   }
   return null;
 }

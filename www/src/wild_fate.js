@@ -75,7 +75,7 @@ function predDay(s, I, R, g, r, winter) {
   }
   if (r.st === 'roam' && s.day - r.d >= 2) setState(s, g.id, bear ? 'forage' : 'hunt');
   if (bear) { // l'ourson devenu adulte quitte sa mère pour un antre à lui
-    if (g.ad >= 2 && !g.near) { const c = bestRange(s, I, R, 'bear', g.x, g.y, 40, 0, g.id), go = young(s, g, 1); if (c && go.length) { const id = newGroup(s, 'bear', 'forage'); regroup(s, go, id, c.x, c.y); note(s, 'split', g.id, { to: id, n: 1 }); } }
+    if (g.ad >= 2 && !g.near) { const c = denOk.as(s, g.ids, () => bestRange(s, I, R, 'bear', g.x, g.y, 40, 0, g.id), true), go = young(s, g, 1); if (c && go.length) { const id = newGroup(s, 'bear', 'forage'); regroup(s, go, id, c.x, c.y); note(s, 'split', g.id, { to: id, n: 1 }); } }
     else if (!winter && g.n === 1 && g.hun < 100 && !roll(s, g.id, 3, FATE.birth.bear)) cub(s, g, 2);
     return;
   }
@@ -102,7 +102,7 @@ function apexDay(s, I, R, g, r) {
 
 // Un jour de jeu pour toute la vie sauvage du registre. Retourne le nombre de fiches refermées (groupes éteints).
 export function stepWildFate(s, I, R) {
-  const winter = s.season === 1; let gone = 0;
+  const winter = s.season === 1, top = registry(s).n; let gone = 0;
   for (const g of [...I.G.values()]) {
     const r = R[g.id]; if (!r || !g.n) continue;
     r.p = [g.x, g.y];
@@ -111,7 +111,7 @@ export function stepWildFate(s, I, R) {
     else if (r.k === 'apex') apexDay(s, I, R, g, r);
   }
   for (const id in R) { // plus personne : la fiche se referme (« la meute du Bois-Noir n'est plus »)
-    if (I.G.has(+id) && I.G.get(+id).n) continue;
+    if (+id >= top || I.G.has(+id) && I.G.get(+id).n) continue; // top : né aujourd'hui d'un groupe qui s'est scindé, I ne le connaît pas encore
     const r = R[id]; if (r.p && inView(s, r.p[0], r.p[1])) continue;
     note(s, 'gone', +id, { x: r.p ? r.p[0] : 0, y: r.p ? r.p[1] : 0, was: r.k }); if (stepWildFate.gone) stepWildFate.gone(s, r); delete R[id]; gone++; // gone : ce qu'elle avait reste au camp (foyer_loot.js)
   }
