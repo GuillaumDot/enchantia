@@ -132,7 +132,7 @@ export function layMaster(towns, sites, roads) {
   quays(towns, ways, done); layQuarries({ lay, P, seat, towns, sites, roads: ways, done });
   if (![...sites.filter((t) => t.kind === 'ruin' || t.kind === 'graves'), ...towns.slice(1).map((t) => t.spots && t.spots.grave).filter(Boolean)].some((q) => probe.zone(Math.round(q.x), Math.round(q.y)) === 1)) raise(1, 'burnt', BUILD.burnt);
   // le cimetière de la capitale touche son marché : il ne fait pas un pôle à lui seul
-  put.free(); trail.all(done, () => {}, townWet); // le trait d'attente d'un sentier mouillé s'efface avant que le vrai se trace
+  put.free(); trail.all(done, () => {}, (x, y) => (inTown(towns, x, y, 6) ? 1 : townWet(x, y))); // le trait d'attente d'un sentier mouillé s'efface avant que le vrai se trace ; le détour ne passe pas par un bourg
   for (const t of towns) if (t.trees) t.trees = t.trees.filter(([x, y]) => { if (![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => at(x + i, y + j) >= TC.ROAD)) return true; plant.cut(x, y); return false; }); // ces sentiers arrivent les derniers : l'arbre qui les touche s'abat, la clôture s'ouvre
   fitFences([...towns, ...sites], townWet); return done;
 }

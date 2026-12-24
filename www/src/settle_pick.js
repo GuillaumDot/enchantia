@@ -71,7 +71,7 @@ pickSite.land = (T, seed) => {
 };
 function shore(d, seed, far) { // l'emplacement de principe glisse jusqu'à la rive la plus proche
   let q = null, bd = far; for (const p of fleuveOf(seed).pts) { const e = Math.hypot(p[0] - d.x, p[1] - d.y), z = probe.raw(p[0], p[1]); if (e < bd && z < 2.4 && (!d.ring || (z >= 1 && z < d.ring[1] - 0.1))) { bd = e; q = p; } }
-  if (!q) return false; const l = Math.hypot(d.x - q[0], d.y - q[1]) || 1, m = Math.min(l, d.r + 14); d.at0 = [d.x, d.y]; d.x = Math.round(q[0] + (d.x - q[0]) / l * m); d.y = Math.round(q[1] + (d.y - q[1]) / l * m); d.need = { meadow: 0.5, fleuve: 3 }; return true;
+  if (!q) return false; const l = Math.hypot(d.x - q[0], d.y - q[1]) || 1, m = Math.min(l, d.r + 14); d.at0 = [d.x, d.y]; d.x = Math.round(q[0] + (d.x - q[0]) / l * m); d.y = Math.round(q[1] + (d.y - q[1]) / l * m); d.from = [d.x, d.y]; d.need = { meadow: 0.5, fleuve: 3 }; return true;
 }
 pickSite.at = (seed, d) => { const old = probe.use(seed), r = pickSite(d); probe.use(old); return r; }; // même bourg, autre graine (essais, outils)
 

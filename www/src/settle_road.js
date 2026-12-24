@@ -46,12 +46,12 @@ export function layRoad(ROADS, a, b, wide) { // départ / arrivée aux portes de
   }
   pts = fordPts(pts, (x, y) => at(x, y) < TC.TOWN || at(x, y) === TC.FARM || at(x, y) >= TC.ROAD); // ponts droits au plus étroit du lit
   pts = fordPts.bank(pts); // le long du fleuve : sur la berge
-  const out = [], seen = new Set();
+  const out = [], share = [Math.round(p0[0]), Math.round(p0[1])], seen = new Set();
   for (let i = 1; i < pts.length; i++) {
     const p = pts[i - 1], q = pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
     for (let u = 0; u < l; u += 0.4) {
       const x = Math.round(p[0] + (q[0] - p[0]) * u / l), y = Math.round(p[1] + (q[1] - p[1]) * u / l), k = K(x, y);
-      if (at(x, y) >= TC.TOWN && at(x, y) !== TC.FARM) continue; // déjà dans le bourg
+      if (at(x, y) >= TC.TOWN && at(x, y) !== TC.FARM) { if (at(x, y) >= TC.ROAD && !seen.has(k)) { seen.add(k); share.push(x, y); } continue; } // déjà dans le bourg, ou sur la chaussée d'une autre route
       if (!seen.has(k)) { seen.add(k); out.push(x, y); }
       const fx = p[0] + (q[0] - p[0]) * u / l, fy = p[1] + (q[1] - p[1]) * u / l, nx = -(q[1] - p[1]) / l, ny = (q[0] - p[0]) / l;
       for (const o of wide ? [-1, 0, 1] : [-0.5, 0.5]) { // chaussée large et lisible : 3 cases vers une ville, 2 sinon
@@ -60,6 +60,7 @@ export function layRoad(ROADS, a, b, wide) { // départ / arrivée aux portes de
       }
     }
   }
+  if (!out.length) out.push(...share); // toute la route suit la chaussée d'une autre (deux bourgs voisins) : elle garde son fil, sinon l'attelage n'a plus de chemin
   mend(out);
   const m = wide ? 2 : 1; // accotements sans arbres (une case au-delà de la chaussée)
   for (let i = 0; i < out.length; i += 2) for (let dy = -m - 1; dy <= m + 1; dy++) for (let dx = -m - 1; dx <= m + 1; dx++) if (dx * dx + dy * dy <= (m + 1) ** 2) put(out[i] + dx, out[i + 1] + dy, TC.CLEAR);

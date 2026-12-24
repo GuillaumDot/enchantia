@@ -60,7 +60,7 @@ function genCell(seed, x, y, mg = seed === hf.seed ? mineGround.wild() : null) {
     if ((fc === FC.ASH && u < 0.7) || (surf === SURF.GRASS && u < b.ca)) surf = SURF.DIRT; // bois brûlé ; terre de cendre du pays (b.ca, zone_canon.js : Frontière Maudite)
     else if (b.cr > 0 && (surf === SURF.GRASS || surf === SURF.DIRT) && u >= 1 - b.cr) surf = SURF.ROCK; // roche nue : caldeira, coteaux rocailleux, chaos de l'île PvP
     const dc = b.cw > 1 && !tc && !fc ? dressCell(seed, x, y, b) : 0; if (dc && surf !== SURF.ORE) surf = dc === D.BENCH ? SURF.ROCK : dc === D.FALLOW ? SURF.DIRT : surf === SURF.ROCK ? surf : SURF.GRASS; // haies et pièces du bocage, bancs des coteaux (zone_dress.js)
-    if (dc === D.HEDGE || dc === D.TRUNK) { cover = dc === D.TRUNK ? 2 : 1; if (cover === 2) flags |= 1; }
+    if (dc === D.HEDGE || dc === D.TRUNK) { cover = dc === D.TRUNK && TK[st] ? 2 : 1; if (cover === 2) flags |= 1; } // haie taillée près des hommes : pas d'arbre adulte
     else if (surf !== SURF.ROCK && surf !== SURF.ORE && surf !== SURF.SNOW && tc !== TC.CLEAR && dc !== D.PASTURE && dc !== D.FALLOW) { // accotements des routes dégagés
       const t = fc === FC.TREE ? 1 : treeChance(b) * TK[st], k = (hash2D(x, y, seed ^ 0x7f1) & 0xffff) / 65536; // près des hommes : pas d'arbre adulte, jeunes arbres au fourré
       if (k < t) { cover = 2; flags |= 1; }

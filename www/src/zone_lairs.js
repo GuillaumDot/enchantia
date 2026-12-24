@@ -65,11 +65,11 @@ export function zoneNests(s, k, N) {
 export function dragonLair(s) {
   return memo(s, 'dragon', () => {
     const T = homes(1), Z = zoneGraph(s.seed).zones[4]; let best = null, bv = -1e9;
-    for (const p of [...Z.poles, ...Z.lairs]) for (let t = 0; t < 40; t++) {
+    for (const [calm, room] of [[40, 2], [26, 2], [26, 1], [16, 1]]) if (!best) for (const p of [...Z.poles, ...Z.lairs]) for (let t = 0; t < 40; t++) { // une caldeira de roche sillonnée de sentes garde son dragon : à défaut de coin vaste et perdu, le moins mauvais
       const h = hash2D(p.x + t * 31, p.y - t * 17, s.seed ^ 0xd7a6) >>> 0, x = Math.round(p.x) - 60 + (h % 121), y = Math.round(p.y) - 60 + ((h >>> 9) % 121);
-      if (at(s.seed, x, y) !== 5 || quiet(x, y) < 40) continue;
+      if (at(s.seed, x, y) !== 5 || quiet(x, y) < calm) continue;
       const b = sampleBiome(s.seed, x, y, O); if (b.sea || b.w) continue;
-      const v = b.e * 3 - toTown(T, x, y) / 500; if (v <= bv || !checkClearance(s.grid, x, y, 2)) continue; // haut, mais à portée d'ailes des troupeaux
+      const v = b.e * 3 - toTown(T, x, y) / 500; if (v <= bv || !checkClearance(s.grid, x, y, room)) continue; // haut, mais à portée d'ailes des troupeaux
       bv = v; best = [x, y];
     }
     return best;

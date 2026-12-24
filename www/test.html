@@ -2615,6 +2615,7 @@ await test('Villes : bourgs organiques, lieux dans leur quartier, routes reliée
 await test('Villages reliés : un seul réseau de chemins, places irrégulières, arbres qui se contournent, cours de ferme, troupeaux au pré', async () => {
   const ST = M.settlement, TC = ST.TC, G = M.settle_grid, F = M.fence_line, at = ST.townCell, K = (x, y) => (x + 4096) * 8192 + y + 4096;
   let n = 0, linked = 0, trees = 0, yards = 0, houses = 0, odd = 0, open = 0;
+  for (const r of ST.ROADS) assert(r.cells.length >= 2 && r.cells.every(Number.isInteger), `route ${r.a}-${r.b} sans fil`); // deux bourgs voisins : toute sur la chaussée d'une autre, elle garde son chemin (graine 70 : le jeu ne se chargeait plus)
   for (const t of ST.SETTLEMENTS) {
     const R = t.r + 44, S = new Set(), q = []; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (at(t.x + dx, t.y + dy) >= TC.ROAD) { S.add(K(t.x + dx, t.y + dy)); q.push(t.x + dx, t.y + dy); }
     while (q.length) { const y = q.pop(), x = q.pop(); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = K(x + dx, y + dy); if (S.has(k) || Math.abs(x + dx - t.x) > R || Math.abs(y + dy - t.y) > R || at(x + dx, y + dy) < TC.ROAD) continue; S.add(k); q.push(x + dx, y + dy); } }
@@ -8883,13 +8884,13 @@ await test('Bourgs selon la graine : sites choisis par le pays, plans et motifs 
   for (const m of ['land', 'settle_land', 'settle_pick', 'settle_village', 'settle_road', 'settle_farm', 'settle_kits']) assert(!/three|document\.|window\./.test(await src(m)), m + ' pur');
   assert(!/^import /m.test(await src('boot')) && /import\('\.\/main\.js'\)/.test(await src('boot')) && /townCell\.seed/.test(await src('main')), 'boot.js : aucun import statique, la graine d\'abord, le jeu ensuite ; main.js crée la partie avec elle');
   // même graine, même monde ; autre graine, autres sites
-  const def = (t) => ({ ...t, x: t.at0[0], y: t.at0[1] }), city = T.find((t) => t.kind === 'city'), again = PK.pickSite.at(seed, def(city));
+  const def = (t) => ({ ...t, x: (t.from || t.at0)[0], y: (t.from || t.at0)[1] }), city = T.find((t) => t.kind === 'city'), again = PK.pickSite.at(seed, def(city));
   assert(again.x === city.x && again.y === city.y, 'même graine : la cité au même endroit');
   let moved = 0; for (const t of T) { const a = PK.pickSite.at(seed, def(t)), b = PK.pickSite.at(seed + 1, def(t)); if (Math.hypot(a.x - b.x, a.y - b.y) >= 4) moved++; }
   assert(moved >= 9, 'autre graine : ' + moved + ' bourgs sur ' + T.length + ' fondés ailleurs');
   // un site bâtissable : cœur au sec, dans son pays, loin des voisins ; plusieurs façons de pousser
   for (const t of T) {
-    assert(!SL.wetAt(t.x, t.y) && Math.hypot(t.x - t.at0[0], t.y - t.at0[1]) <= 50, t.key + ' : au sec, dans son pays');
+    assert(!SL.wetAt(t.x, t.y) && Math.hypot(t.x - (t.from || t.at0)[0], t.y - (t.from || t.at0)[1]) <= 50, t.key + ' : au sec, dans son pays');
     for (const q of T) assert(q === t || Math.hypot(q.x - t.x, q.y - t.y) > (t.r | 0) + (q.r | 0) + 10, t.key + ' / ' + q.key + ' : pas l\'un sur l\'autre');
   }
   const forms = new Set(T.map((t) => t.form).filter(Boolean)); assert(forms.size >= 3 && [...forms].every((f) => /^(star|street|green|shore|fort)$/.test(f)), 'formes de villages : ' + [...forms]);
@@ -15685,7 +15686,7 @@ const undergroundWorld = async (seed = M.settle_grid.hf.seed) => { // une partie
   return { SC, s, p, e, W, P, go };
 };
 await test('Mines du sous-sol : 10 vieilles mines aux flancs des vallées et des monts, galeries d\'un seul tenant sous une grille à part, bouche libre, même tirage à chaque partie', async () => {
-  const S = M.mine_sites, MM = M.mine_map, UN = M.under, L = S.wildMines(), G = M.grid;
+  const S = M.mine_sites, MM = M.mine_map, UN = M.under, L = S.wildMines().filter((m) => m.key !== 'crypte'), G = M.grid;
   assert(L.length === 10 && L.filter((m) => m.side === 'val').length >= 3 && L.filter((m) => m.side === 'mont').length >= 3, 'vallées et monts : ' + L.map((m) => m.side));
   assert(new Set(L.map((m) => m.key)).size === 10 && new Set(L.map((m) => m.name)).size === 10, 'chacune son nom'); assert(L.every((m) => !M.settlement.SETTLEMENTS.some((t) => t.r > 0 && Math.hypot(t.x - m.x, t.y - m.y) < t.r)), 'hors des bourgs');
   for (const x of [-300, 0, 250]) for (const k of [1, 2]) assert(UN.depthOf(UN.underX(x, k)) === k && UN.surfX(UN.underX(x, k)) === x && UN.depthOf(x) === 0, 'repli : ' + x);
@@ -16282,7 +16283,7 @@ await test('Zones et v22.8 : aucun chemin construit dans le lit du fleuve hors d
   const bad = [], put = (k, x, y) => { if (bed(Math.round(x), Math.round(y))) bad.push(k + ' ' + x + ',' + y); };
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], q = getNpc(s, i, {}); if (!e) continue; put(e.kind || e.job || 'être', q.gridX, q.gridY); if (e.den) put('tanière', ...e.den); if (IS.onPvp(seed, q.gridX, q.gridY)) bad.push('sur l\'île PvP : ' + (e.kind || e.job) + ' ' + q.gridX + ',' + q.gridY); }
   for (const p of M.wild_spots.spotsOf(s)) { put('lieu ' + p.k, p.x, p.y); if (IS.onPvp(seed, p.x, p.y)) bad.push('lieu sur l\'île PvP ' + p.x + ',' + p.y); }
-  for (const q of M.lgd_life.legendsOf(s)) put('légende ' + q.k, ...M.lgd_life.legendDen(s, q)); const mines = MS.wildMines(); assert(mines.length === MS.MSITE.val + MS.MSITE.mont, 'mines ' + mines.length);
+  for (const q of M.lgd_life.legendsOf(s)) put('légende ' + q.k, ...M.lgd_life.legendDen(s, q)); const mines = MS.wildMines(); assert(mines.filter((m) => m.key !== 'crypte').length === MS.MSITE.val + MS.MSITE.mont, 'mines ' + mines.length); // plus la Crypte des Rois au pays des catacombes
   for (const m of mines) { put('mine', m.x, m.y); put('devant la mine', m.x - m.in[0] * 3, m.y - m.in[1] * 3); } for (const [k] of MS.mineGround.wild()) put('sol de mine', (k >>> 16) << 16 >> 16, (k & 0xffff) << 16 >> 16);
   assert(!bad.length, bad.length + ' mal placés : ' + bad.slice(0, 5).join(' ; '));
   const p = IS.pvpOf(seed); for (const [x, y] of [[0, 0], [120, -90], [FO.pts[60][0] | 0, FO.pts[60][1] | 0], [mines[0].x, mines[0].y], [Math.round(p.cx), Math.round(p.cy)]]) for (const k of [1, 2]) { // les deux couches du sous-sol
