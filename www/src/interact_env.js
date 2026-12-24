@@ -7,7 +7,7 @@ import { occupantAt } from './collide.js';
 import { sampleBiome } from './biome.js';
 import { fishAction, mineAction } from './ecology.js'; import { emitSound } from './npc_sense.js';
 import { cookMeal } from './crafting.js';
-import { inspectSecretSite, updateFieldGuide } from './explore.js';
+import { inspectSecretSite, updateFieldGuide } from './explore.js'; import { pickOf, woodOf } from './zone_res.js'; import { veinOfItem } from './zone_goods.js';
 import { itemInfo } from './inventory.js';
 import { campMenu, campAct, CAMP_OPTS } from './camp.js';
 import { groomMenu, groomAct } from './groom.js';
@@ -144,7 +144,7 @@ export function useEnv(s, idx, it, opt) {
 }
 function act(s, idx, it, o, tool, e, n) {
   if (o === 'chop') {
-    const q = Math.max(1, (/^axe_(steel|starsteel)/.test(tool) ? 4 : 3) + yieldBonus(s, idx) + jobFx(s, idx, tool, 'more')); // le novice gâche du bois, le génie n'en perd pas (knack_jobs.js)
+    const q = Math.max(1, (/^axe_(steel|starsteel)/.test(tool) ? 4 : 3) + yieldBonus(s, idx) + jobFx(s, idx, tool, 'more') + woodOf(s.seed, it.x, it.y)); // le bois de la zone (zone_res.js) ; le novice gâche du bois, le génie n'en perd pas (knack_jobs.js)
     add(e, 'plank', q); fell(s, it.x, it.y, 'tree');
     setNpc(s, idx, { fatigue: Math.max(0, Math.min(255, n.fatigue + 10 + jobFx(s, idx, tool, 'tire'))) }); knackUse(s, idx, tool, KN.pts.tool);
     return { ok: true, text: gain({ plank: q }) + ' — l\'arbre est abattu', clip: 'forge_hammer', loot: { plank: q } };
@@ -156,11 +156,11 @@ function act(s, idx, it, o, tool, e, n) {
     return { ok: true, text: gain({ hay: q }) + ' — l\'herbe est fauchée', clip: 'loot_chest', loot: { hay: q } };
   }
   if (o === 'gather') {
-    const b = sampleBiome(s.seed, it.x, it.y).b | 0, h = hash2D(it.x, it.y, s.seed ^ s.day), [k0, q0, herb] = GATHER[b % GATHER.length][h & 1], fs = floraSeason(s);
+    const b = sampleBiome(s.seed, it.x, it.y).b | 0, h = hash2D(it.x, it.y, s.seed ^ s.day), [k0, q0, herb] = pickOf(s.seed, it.x, it.y, h >>> 0, GATHER[b % GATHER.length][h & 1]), nh = pickOf.many(s.seed, it.x, it.y, herb), fs = floraSeason(s);
     const k = k0 === 'berries' && (fs === 0 || fs === 3) ? 'herb' : k0, q = Math.max(1, q0 + yieldBonus(s, idx) + jobFx(s, idx, tool, 'more')) + (k === 'berries' && smallAt(s, it.x, it.y).bee >= 0.5 ? 1 : 0) + (fs === 2 && (k === 'berries' || k === 'mushroom') ? 1 : 0); knackUse(s, idx, tool, KN.pts.tool); // baies d'été et d'automne, fleurs butinées
-    add(e, k, q); add(e, herb, 1); fell(s, it.x, it.y, 'bush'); // l'herbe de l'herbier est enfin cueillie pour de bon (alchimie)
-    const g = updateFieldGuide(s, 'herb', herb), extra = g.isNew ? ` — Herbier : ${HERB_FR[herb]} !` : `, 1 ${HERB_FR[herb].toLowerCase()}`;
-    return { ok: true, text: gain({ [k]: q }) + extra, clip: 'loot_chest', loot: { [k]: q, [herb]: 1 } };
+    add(e, k, q); add(e, herb, nh); fell(s, it.x, it.y, 'bush'); // l'herbe de l'herbier est enfin cueillie pour de bon (alchimie)
+    const g = updateFieldGuide(s, 'herb', herb), extra = g.isNew ? ` — Herbier : ${HERB_FR[herb]} !` : `, ${nh} ${HERB_FR[herb].toLowerCase()}`;
+    return { ok: true, text: gain({ [k]: q }) + extra, clip: 'loot_chest', loot: { [k]: q, [herb]: nh } };
   }
   if (o === 'wash') { // à genoux au bord de l'eau : le sang frais part, le sang séché pâlit ; on en ressort trempé
     const k = washMarks(s, idx), g = grimeAt(s, idx); if (!k && g < GRIME.wash) return { ok: false, text: 'Rien à laver.' };
@@ -179,7 +179,7 @@ function act(s, idx, it, o, tool, e, n) {
   }
   if (o === 'mine') {
     const r = mineAction(s, idx, it.x, it.y, false);
-    if (r.ok) { emitSound(s, it.x, it.y, 11, 'work', idx); const more = jobFx(s, idx, 'pickaxe', 'more'); if (more) add(e, r.item, more); knackUse(s, idx, tool, KN.pts.tool); if (/^ore_(gold|silver|starsteel)$/.test(r.item)) knackFeat(s, idx, 'pickaxe'); fell(s, it.x, it.y, 'rubble', /^ore_/.test(r.item) ? 1 : 0); return { ok: true, text: gain({ [r.item]: r.amt + more }) + ' — la roche vole en éclats', clip: 'forge_hammer', loot: { [r.item]: r.amt + more } }; } // le doué trouve le bon filon
+    if (r.ok) { emitSound(s, it.x, it.y, 11, 'work', idx); const more = jobFx(s, idx, 'pickaxe', 'more'); if (more) add(e, r.item, more); knackUse(s, idx, tool, KN.pts.tool); if (/^ore_(gold|silver|starsteel|orichalc)$/.test(r.item)) knackFeat(s, idx, 'pickaxe'); fell(s, it.x, it.y, 'rubble', it.sub === 'ore' || veinOfItem(r.item).length ? 1 : 0); return { ok: true, text: gain({ [r.item]: r.amt + more }) + ' — la roche vole en éclats', clip: 'forge_hammer', loot: { [r.item]: r.amt + more } }; } // le doué trouve le bon filon
     return { ok: false, text: r.reason === 'cave_in' ? 'Éboulement ! Tu es blessé.' : r.reason === 'firedamp' ? 'Une odeur de grisou… recule !' : 'La roche résiste.' };
   }
   if (o === 'search') {

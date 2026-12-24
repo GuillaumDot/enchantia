@@ -41,6 +41,7 @@ export function soc(s) { return s.soc || (s.soc = { rep: {}, law: {}, cr: [], ev
 export const placeById = (id) => (id >= 100 ? SITES[id - 100] : SETTLEMENTS[id]) || null;
 export const placeName = (id) => (placeById(id) || {}).name || 'la campagne';
 placeName.of = (id) => { const n = placeName(id); return n.startsWith('Les ') ? 'des ' + n.slice(4) : n.startsWith('Le ') ? 'du ' + n.slice(3) : 'de ' + n; }; // « Forge des Cendres », pas « de Les Cendres »
+placeName.at = (id) => { const n = placeName(id); return n.startsWith('Les ') ? 'aux ' + n.slice(4) : n.startsWith('Le ') ? 'au ' + n.slice(3) : 'à ' + n; };
 
 // Lieu habité dont (x, y) fait partie (bourg, faubourgs et fermes compris), sinon -1 : la campagne n'appartient à personne.
 export function placeAt(x, y) {

@@ -122,8 +122,8 @@ export function stepEnvTouch(ctx, s, dt) {
   const slot = Math.floor(A.t * 4); if (ENV.brush && slot !== A.envS) { A.envS = slot; brush(L, A); } // quatre fois par seconde
   for (const it of L.near) one(ctx, s, L, A, it, dt);
   if (!pm) return;
-  for (const k in s.ext) { // les recrues et compagnons humains
-    const i = +k, e = s.ext[k]; if (!e || !e.follow || e.tamed || i === s.playerIdx) continue;
+  for (let i = 0; i < s.ext.length; i++) { // les recrues et compagnons humains
+    const e = s.ext[i]; if (!e || !e.follow || e.tamed || i === s.playerIdx) continue;
     const m = ctx.entityMeshes.get(i + 1); if (!m || !m.visible || m.userData.faction) continue; // faction du héros seulement : les autres sont déjà dans L.near
     const dx = m.position.x - pm.position.x, dz = m.position.z - pm.position.z; MT.i = i; MT.mesh = m; MT.d2 = dx * dx + dz * dz; one(ctx, s, L, A, MT, dt);
   }

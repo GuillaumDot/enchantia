@@ -10,7 +10,7 @@
 import { WEAPON_MATRIX, ARMOR_MATRIX, ALCHEMY_MATRIX, RECIPES } from './data_gear.js';
 import { MATH_CAPS, CROPS } from './data_world.js';
 import { craftGear, cookMeal, brewDrink } from './crafting.js';
-import { ALLOYS } from './forge_work.js';
+import { ALLOYS } from './forge_work.js'; import { GOOD } from './zone_goods.js'; import { MADE } from './zone_craft.js';
 import { prepOf } from './alchemy.js';
 import { getNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
@@ -24,9 +24,9 @@ import { docOf, KINDS } from './wr_store.js';
 // Ce que la nature donne, et par quel geste.
 export const SOURCE_FR = Object.freeze({ wood: 'coupé en forêt', rock: 'tiré de la roche', vein: 'extrait d\'un filon', field: 'récolté aux champs', pick: 'cueilli dans la nature',
   hunt: 'prélevé sur une bête abattue', herd: 'donné par le bétail', fish: 'pêché', water: 'puisé', shore: 'ramassé sur la grève', old: 'façonné par les Anciens et tiré d\'une ruine',
-  mint: 'frappé au coin du royaume', time: 'gâté par le temps', dead: 'ramassé au pied des arbres' });
+  mint: 'frappé au coin du royaume', time: 'gâté par le temps', dead: 'ramassé au pied des arbres', bank: 'tiré de la berge' });
 const RAW = {}, raw = (src, keys) => { for (const k of keys.split(' ')) RAW[k] = src; };
-raw('wood', 'log resin'); raw('rock', 'stone'); raw('vein', 'ore_iron ore_coal ore_copper ore_silver ore_gold ore_starsteel');
+raw('wood', 'log resin'); raw('rock', 'stone'); raw('vein', 'ore_iron ore_coal ore_copper ore_silver ore_gold ore_starsteel'); for (const k in GOOD) if (GOOD[k].src) RAW[k] = GOOD[k].src; // les matières des zones : zone_goods.js
 raw('field', CROPS.map((c) => c.key).join(' ') + ' grape fodder'); raw('pick', 'herb berries mushroom reed honey sage nightshade yarrow mandrake moss ember_root saffron wolfsbane');
 raw('hunt', 'meat pelt hide tusk fat antler scale heart bones fang gall feather sinew ' + LGD_KINDS.map(lgdTrophy).join(' ')); raw('herd', 'wool milk egg'); raw('fish', 'fish'); raw('water', 'water'); raw('shore', 'salt');
 raw('old', 'relic'); raw('mint', 'copper'); raw('time', 'rot'); raw('dead', 'twig branch'); // bois mort (deadwood.js)
@@ -36,7 +36,7 @@ const EXTRA = { rope: X({ thread: 4 }, 'hand'), thread: X({ flax: 1 }, 'hand'), 
   leather: X({ hide: 1 }, 'hand'), oil: X({ fat: 1 }, 'fire'), charcoal: X({ log: 1 }, 'fire'), paper: X({ reed: 2 }, 'hand'),
   spirit: X({ ale: 1 }, 'alembic'), helm_hood: X({ wool: 2 }, 'hand'), helm_cap: X({ leather: 1 }, 'hand'), helm_skullcap: X({ ingot_iron: 1 }, 'forge'), helm_nasal: X({ ingot_iron: 2 }, 'forge'),
   helm_kettle: X({ ingot_iron: 2 }, 'forge'), helm_horned: X({ ingot_iron: 2, antler: 2 }, 'forge'),
-  helm_straw: X({ wheat: 2 }, 'hand'), helm_fur: X({ pelt: 1 }, 'hand'), helm_coif: X({ ingot_iron: 3, leather: 1 }, 'forge'), helm_bascinet: X({ ingot_iron: 2 }, 'forge'), helm_greathelm: X({ ingot_iron: 3 }, 'forge'), ingot_bronze: X(ALLOYS.bronze.inp, 'forge'), ingot_silver: X(ALLOYS.silver.inp, 'forge'), ingot_starsteel: X(ALLOYS.starsteel.inp, 'forge') };
+  helm_straw: X({ wheat: 2 }, 'hand'), helm_fur: X({ pelt: 1 }, 'hand'), helm_coif: X({ ingot_iron: 3, leather: 1 }, 'forge'), helm_bascinet: X({ ingot_iron: 2 }, 'forge'), helm_greathelm: X({ ingot_iron: 3 }, 'forge'), ingot_bronze: X(ALLOYS.bronze.inp, 'forge'), ingot_silver: X(ALLOYS.silver.inp, 'forge'), ingot_starsteel: X(ALLOYS.starsteel.inp, 'forge'), ...MADE };
 const VERB = { pen: 'Écrit', draw: 'Dessiné', forge: 'Forgé', wood: 'Façonné à l\'établi', stone: 'Taillé', hand: 'Fait à la main', fire: 'Préparé au feu', alembic: 'Distillé' };
 const TRADE = { forge: 4, alembic: 3 }; // établi -> métier (classe) de l'artisan ; les autres ouvrages se font au foyer
 

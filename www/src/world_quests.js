@@ -78,7 +78,7 @@ export function needsOf(s, town) {
     for (const T of TOWNS) list.push(...detect(s, T, sc, R));
     list.push(...selfNeeds(s, sc)); // maison qui prend l'eau, sans-toit, malade, roue de fortune : ce que l'habitant ne peut se procurer seul (need_self.js)
     for (const fn of SRC) for (const d of fn(s) || []) if (d && d.id && alive(s, d.giver)) list.push(d);
-    wt.nd = { d: s.day, list };
+    wt.nd = { d: s.day, list: list.filter((d) => !(d.pay === 'town' && (d.k === 'band' || d.k === 'pack') && !d.id.startsWith('prime:') && list.some((q) => q.k === d.k && q.town === d.town && q.id.startsWith('prime:')))) }; // la caisse ne paie pas deux fois les mêmes : la prime (zone_bounty.js) tient lieu de battue
   }
   return town === undefined ? wt.nd.list : wt.nd.list.filter((d) => d.town === town);
 }
@@ -94,7 +94,7 @@ export function needLive(s, q) {
 export function needOffer(s, i) {
   const list = needsOf(s); if (!list.length) return null;
   const busy = new Set((s.quests || []).filter((q) => !q.done && q.w).map((q) => q.w));
-  const d = list.find((x) => x.giver === i && !busy.has(x.id) && !(x.kind === 'stalk' && (s.quests || []).some((q) => !q.done && q.kind === 'stalk' && q.tg === x.tg))); if (!d) return null;
+  const d = list.find((x) => x.giver === i && (!needOffer.want || x.id === needOffer.want) && !busy.has(x.id) && !(x.kind === 'stalk' && (s.quests || []).some((q) => !q.done && q.kind === 'stalk' && q.tg === x.tg))); if (!d) return null;
   const n = getNpc(s, i, N), q = { giver: n.entityId, idx: i, role: npcRole(n, s.ext[i]), key: d.key, n: d.n, reward: d.rw, done: false, day: s.day, kind: d.kind, ch: 0, have: 0,
     w: d.id, pay: d.pay, town: d.town, say: d.say, ti: d.ti };
   if (d.kind === 'visit') Object.assign(q, { x: d.x, y: d.y, r: 3, place: d.place, tg: d.tg });

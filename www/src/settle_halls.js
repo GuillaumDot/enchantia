@@ -43,13 +43,13 @@ const reach = (p) => { const f = footOf(p.k); return f ? Math.min(1.6, Math.max(
 
 // La salle h tient-elle, pour la parcelle i de t ? own : cases déjà à elle. Rend { cost, parts, move } ou null.
 function tries(t, h, i, own, M, wet) {
-  const parts = new Set(), C = hallCells(h), IN = new Set(C.map((c) => K(c[0], c[1]))), [ox, oy] = outOf(h), oc = cellAt(ox, oy); let cost = 0;
+  const parts = new Set(), C = hallCells(h), IN = new Set(C.map((c) => K(c[0], c[1]))), [ox, oy] = outOf(h), oc = cellAt(ox, oy); let cost = 0, corn = 0;
   if (IN.has(K(ox, oy)) || oc === TC.LOT || oc === TC.WALL || wet(ox, oy) || planted(ox, oy)) return null;
   for (const [x, y] of C) {
     const k = K(x, y); if (own.has(k)) continue;
     const j = M.lots.get(k);
     if (j !== undefined) { const l = t.lots[j]; if (!(j >= 0) || !l.use || !HALL.annex.test(l.use) || l.hall || l.part || l.loc || l.shop) return null; parts.add(j); continue; }
-    if ((cellAt(x, y) > TC.YARD && !planted(x, y)) || wet(x, y) || M.keep.has(k) || M.post.has(k)) return null;
+    if ((cellAt(x, y) > TC.YARD && !planted(x, y)) || wet(x, y) || M.keep.has(k) || M.post.has(k) || (cellAt(x, y) === TC.FARM && ++corn > 7)) return null; // elle mord sur le coin d'un champ, elle ne le remplace pas
     if (planted(x, y)) cost += 0.5; // l'arbre de la cour est abattu
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (M.keep.has(K(x + a, y + b)) && (x + a !== ox || y + b !== oy)) return null; // jamais contre un seuil
   }
@@ -73,7 +73,7 @@ function stow(t, p, IN, M, wet) {
     const k = K(x, y), c = cellAt(x, y); if (IN.has(k) || M.lots.has(k) || M.keep.has(k) || M.post.has(k) || c > TC.YARD || c === TC.NONE || planted(x, y) || wet(x, y)) continue;
     let wall = 0, bad = false;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = K(x + a, y + b); if (M.keep.has(q)) bad = true; if (IN.has(q) || M.lots.has(q)) wall++; }
-    if (bad || t.props.some((q) => q !== p && Math.hypot(q.x - x, q.y - y) < Math.max(1, reach(q) + reach(p)))) continue;
+    if (bad || t.props.some((q) => q !== p && (q.x - x) ** 2 + (q.y - y) ** 2 < Math.max(1, reach(q) + reach(p)) ** 2)) continue;
     const s = Math.hypot(x - p.x, y - p.y) + (wall === 1 ? 0 : wall ? 1.5 : 2.5); if (s < bs) { bs = s; best = [x, y]; }
   }
   if (!best) return false; p.x = best[0]; p.y = best[1]; return true;

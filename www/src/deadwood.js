@@ -9,7 +9,7 @@ import { getCell } from './grid.js';
 import { worldOf } from './climate.js';
 import { floraSeason } from './pasture.js';
 import { RECIPES } from './data_gear.js';
-import { placeCampfire } from './camp.js';
+import { placeCampfire } from './camp.js'; import { sparkOf } from './zone_goods.js';
 
 const N = {}, OCC = 1 << 20;
 export const DEAD = Object.freeze({ back: 3, cap: 64, tire: 3 }); // jours avant que le bois retombe ; cases retenues au plus ; fatigue du geste
@@ -49,7 +49,7 @@ export function stepDeadwoodDay(s) {
 
 // Un feu de camp avec le bois du sac (recette de l'Atelier), allumé sur une case libre à côté (devant d'abord si dir est donné).
 export function kindle(s, idx, dir) {
-  const inv = bag(s, idx), need = RECIPES.campfire.inp;
+  const inv = bag(s, idx), need = sparkOf(RECIPES.campfire.inp, inv); // le briquet épargne le bois (zone_goods.js)
   if (!has(inv, need)) return { ok: false, text: 'Il faut 3 brindilles et 2 branches pour un feu.' };
   spend(inv, need); inv.campfire = (inv.campfire | 0) + 1;
   const r = placeCampfire(s, idx, dir);

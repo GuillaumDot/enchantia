@@ -38,6 +38,7 @@ import { installOrigin } from './origin.js';
 import { installWounds, stepWounds, stepWoundsDay } from './wound_life.js';
 import { installCauses, stepCauses } from './cause_tick.js';
 import { installRealm, stepRealm } from './realm.js';
+import { installZones, stepZones } from './zone_tick.js'; import { installKen, stepKen } from './zone_ken.js';
 import { ghostTap, stepGhosts } from './ghosts.js';
 import { stepProwl } from './ghost_hunt.js';
 import { populateWritings, installWritings, stepWritings } from './writings.js';
@@ -117,12 +118,14 @@ export function installSim(s) {
   installWounds(s); // chaque coup laisse sa marque, là où il porte (wound_life.js)
   installCauses(s); // raisons d'être : chaque meute, harde, monstre, bande, ermite a sa fiche et sa cause (cause_tick.js)
   installRealm(s); // le royaume : roi, garde royale, garnisons, trésor (realm.js)
+  installZones(s); // les cinq zones, leurs sous-zones, leurs foyers ; la zone de chacun (zone_tick.js)
   installWritings(s); // livres et écrits : registre, écoute des naufrages et des morts (writings.js)
   namesOf(s); // prénoms uniques par bourg, avant le premier dialogue (npc_names.js)
   installMind(s); // buts, plans et quêtes des habitants (mind.js)
   installWard(s); // le guet : quarts, chemin de ronde, herses closes la nuit (ward_watch.js)
   installWild(s); installPasture(s); // habitants de départ de chaque lieu, abandon lu par le rendu (wild.js)
   installNews(s); // ce qui arrive naît en un lieu et ne voyage qu'avec quelqu'un (news.js)
+  installKen(s); // ce que le héros sait des pays : vu, entendu, lu (zone_ken.js)
   installWatch(s); installMateAsk(); installPetMenu(); // un compagnon veille quand le héros dort (mate_watch.js, lu par rest.sleepFor) ; recrues et bêtes demandent, on leur répond (mate_answer.js, pet_menu.js)
   installHomes(s, raiseAlarm); // maisons fermées en absence, clés du foyer, réactions à l'effraction, échelle du vol (homes.js)
   installMemory(s); installBlood(s); // l'île se souvient : souvenirs, questions, savoir, héros (memo_tick.js) ; chaque coup qui porte, et qui l'a porté (blood_talk.js)
@@ -175,7 +178,7 @@ export function simTick(s) {
   if (clk) simTick.due.set(s, clk === 2 ? -1 : s.minute); const at = (p) => (clk === 2 ? 2 : s.sub === p && simTick.due.get(s) === s.minute ? 1 : 0);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, at(1)); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepSociety(s, at(2)); stepWorld(s, clk); stepRealm(s, at(2)); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, at(3)); stepCarto(s, at(3)); stepWritings(s, at(3)); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, at(4)); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, at(2)); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
+  stepSociety(s, at(2)); stepWorld(s, clk); stepZones(s, at(9)); stepRealm(s, at(2)); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, at(3)); stepCarto(s, at(3)); stepWritings(s, at(3)); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, at(4)); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, at(2)); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); stepBlood(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js) ; qui saigne, qui l'a blessé, ce qu'on en fait (blood_seen.js)
   stepShadows(s, clk); stepChores(s, clk); stepSurvival(s, clk); // ce que le héros ne voit pas, le carnet, l'assassin en chasse (sneak_tick.js)
@@ -189,6 +192,7 @@ export function simTick(s) {
   stepLaws(s, clk); // couvre-feu, édits de l'aube, condamnés, aveux (law_tick.js), après le jour du royaume
   stepHearths(s, clk); stepElemTime(s, clk); // feux de camp vivants (hearth.js), éléments (elem_decay.js)
   stepSenseReact(s, clk); // qui vient d'entendre un bruit s'en étonne (sense_react.js)
+  stepKen(s, at(8)); // ce que le héros voit et apprend des pays qu'il traverse (zone_ken.js)
   stepMineCrew(s, clk); stepHeroWork(s); stepWork(s, s.playerIdx, SIM.TICK_S); // relèves des mineurs (mine_crew.js) ; couper, miner : l'ouvrage du héros, coup par coup (work_hero.js)
   stepJobWorld(s, clk); stepBuildSites(s, clk); stepWays(s, clk); // métiers sous les yeux du héros (job_world.js), chantiers des bourgs (build_world.js), chemins qu'on construit (way_life.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)

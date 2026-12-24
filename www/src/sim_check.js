@@ -5,6 +5,7 @@ import { roomAt } from './interiors.js';
 import { realX } from './fold.js';
 import { depthOf, surfX } from './under.js';
 import { realmCheck } from './realm.js';
+import { stepZones } from './zone_tick.js';
 import { SIM } from './sim_core.js'; // lu à l'appel, jamais à l'import (cycle)
 
 const FL = MATH_CAPS.FLAGS, N = {};
@@ -34,5 +35,6 @@ export function worldCheck(s) {
   if (alive < 40) return 'île dépeuplée : ' + alive + ' vivants';
   if (s.events.length > 4096) return 'file d\'événements non vidée : ' + s.events.length;
   const rk = s.w && s.w.rk ? realmCheck(s) : ''; if (rk) return 'royaume : ' + rk;
+  const zn = stepZones.check(s); if (zn) return 'zones : ' + zn;
   return '';
 }

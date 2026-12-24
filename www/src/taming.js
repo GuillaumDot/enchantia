@@ -144,7 +144,7 @@ export function doTrick(s, hero, i) {
 // Un des siens (k) vient de tuer v : la bête qui a tué s'attache, les autres bêtes proches aussi (elles ont chassé ensemble).
 export function tameKill(s, k) {
   const a = getNpc(s, k, N), hero = s.playerIdx; let m = 0;
-  for (const j in s.ext) {
+  for (let j = 0; j < s.ext.length; j++) {
     const e = s.ext[j]; if (!e || !e.tamed || !e.follow) continue;
     if (+j === k) { bondAdd(s, k, BOND.kill, hero); m++; } else if (cheb(getNpc(s, +j, O), a) <= 8) { bondAdd(s, +j, BOND.hunt, hero); m++; }
   }

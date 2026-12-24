@@ -114,7 +114,7 @@ function heroStats(hud, s) {
   if (hud.last.sta !== sta) { hud.last.sta = sta; hud.stamina.style.width = sta; }
   NEEDS.forEach(([k], i) => { const lvl = (n[k] | 0) > 190 ? 2 : (n[k] | 0) > 128 ? 1 : 0; if (hud.last['nd' + i] !== lvl) { hud.last['nd' + i] = lvl; hud.needIcons[i].className = ['', 'warn', 'crit'][lvl]; } });
   const now = performance.now(); // mini-carte : 4 redessins / s (cône du regard caméra)
-  if (now - hud.mapT > 250 && renderCharcoalMap.mini) { hud.mapT = now; let mate = false; for (const k in s.ext) if (s.ext[k] && s.ext[k].follow) { mate = true; break; } setFlag(hud, 'mates', hud.root, 'has-mates', mate); // Ordres : seulement avec des recrues
+  if (now - hud.mapT > 250 && renderCharcoalMap.mini) { hud.mapT = now; let mate = false; for (const e of s.ext) if (e && e.follow) { mate = true; break; } setFlag(hud, 'mates', hud.root, 'has-mates', mate); // Ordres : seulement avec des recrues
     drawMiniOverlay(renderCharcoalMap.mini(hud.minimap, s, n), s, n, hud.bearing); hud.mmDir.style.rotate = hud.bearing.toFixed(3) + 'rad'; }
 }
 

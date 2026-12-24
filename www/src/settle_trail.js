@@ -4,6 +4,7 @@
 // ou le gué du plan des ponts, bridge_plan.js). Le lieu, lui, ne bouge pas : il garde son orientation et sa première direction.
 import { TC, hf, at, put, track } from './settle_grid.js';
 import { wetAt } from './settle_land.js';
+import { fordPts } from './settle_ford.js';
 
 const K = (x, y) => (x + 4096) * 8192 + (y + 4096), WET = 9, NODES = 14000; // ce que coûte une case d'eau (terre = 1) ; noeuds explorés au plus
 const bow = (x0, y0, x1, y1, amp) => { // les cases du trait courbé, comme track
@@ -51,9 +52,11 @@ function redo(out, roads, x0, y0, x1, y1, wide, a0, w0, seed) { // vrai si le tr
     }
   }
   if (!P) { track(x0, y0, x1, y1, seed, TC.ROAD, wide); return false; }
+  P = fordPts.bank(P); // jamais dans le lit du Fleuve commun : sur la berge, ou d'une rive à l'autre tout droit
   out.length = 0; for (let i = 0; i < P.length; i++) {
-    const x = Math.round(P[i][0]), y = Math.round(P[i][1]); if (!lay(x, y)) continue;
-    out.push(x, y); if (!wide || wetAt(x, y)) continue; // sur l'eau : une case de large
+    const x = Math.round(P[i][0]), y = Math.round(P[i][1]), lx = i ? Math.round(P[i - 1][0]) : x, ly = i ? Math.round(P[i - 1][1]) : y;
+    if (x !== lx && y !== ly && (wetAt(x, y) || wetAt(lx, ly))) { const c = wetAt(x, ly) && !wetAt(lx, y) ? [lx, y] : [x, ly]; if (lay(c[0], c[1])) out.push(c[0], c[1]); } // un pas en biais sur l'eau : personne ne coupe un coin d'eau, une case fait le coude
+    if (!lay(x, y)) continue; out.push(x, y); if (!wide || wetAt(x, y)) continue; // sur l'eau : une case de large
     const p = P[Math.max(0, i - 2)], q = P[Math.min(P.length - 1, i + 2)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, X = Math.round(P[i][0] - (q[1] - p[1]) / l), Y = Math.round(P[i][1] + (q[0] - p[0]) / l); if (at(X, Y) < TC.YARD && !wetAt(X, Y)) put(X, Y, TC.ROAD);
   }
   return true;

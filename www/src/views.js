@@ -40,7 +40,7 @@ const mourning = (s, e) => [e.spouse, ...(e.children || []), ...(e.parents || []
 // La part lue dans l'état : [[poids, raison], …] pour le sujet t.
 export function baseOf(s, i, t, c = ctxOf(s, i)) {
   const { n, e, role, tr, tm, st, T } = c, P = [], add = (w, why) => { if (w) P.push([w, VW[why]]); };
-  const R = s.w && s.w.rk, out = OUT.test(role), pl = e.town !== undefined ? ask('townPlight', s, e.town) : null, band = pl && pl.some((p) => p.kind === 'band');
+  const R = s.w && s.w.rk, out = OUT.test(role), pl = e.town === undefined || !(t < 2 || t === 7) ? null : c.pl === undefined ? (c.pl = ask('townPlight', s, e.town)) : c.pl, band = pl && pl.some((p) => p.kind === 'band');
   const temp = (map) => add(map[tm] | 0, 'temper');
   if (t === 0) { // le roi
     if (R) add((2 - R.tax) * 2, 'tax');

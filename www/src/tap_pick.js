@@ -16,11 +16,11 @@ import { faceToward, groundSmooth } from './loco.js';
 import { squadTap, squadSelect } from './ui_squad.js'; import { foes } from './relations.js'; import { isMate } from './squad.js';
 import { aggress } from './relations.js';
 import { findRoomAction } from './room_use.js';
-import { wellsAll } from './wells.js'; import { furnAt, roomAt } from './interiors.js';
+import { wellsAll } from './wells.js'; import { boards } from './board_spot.js'; import { furnAt, roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const TAP_TOL = 34; // rayon du doigt (px CSS) autour de la silhouette projetée
-const COL = { move: 0xf3e2c0, talk: 0x8ec8ff, well: 0x8ec8ff, attack: 0xff5a3a, butcher: 0xd08a5a, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, no: 0x9a8a78 };
+const COL = { move: 0xf3e2c0, talk: 0x8ec8ff, well: 0x8ec8ff, board: 0xe8c890, attack: 0xff5a3a, butcher: 0xd08a5a, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, no: 0x9a8a78 };
 const OBJ = { drop: ['pickup', 1.0], chest: ['chest', 1.1], door_wood: ['door', 2.6], campfire: ['rest', 0.9], grave: ['grave', 1.0] };
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -84,6 +84,10 @@ export function pickAt(app, sx, sy) {
     if (cheb(w.x, w.y, p.gridX, p.gridY) > 30) continue;
     const wy = groundAt(ctx, w.x * 2, w.y * 2), sc = score(ctx, r, sx, sy, w.x * 2, wy, w.y * 2, 2.6) + 0.12;
     if (sc < bs) { bs = sc; best = { kind: 'obj', sidx: 'w' + w.id, x: w.x, y: w.y, w: [w.x * 2, wy, w.y * 2], it: { kind: 'well', id: w.id, x: w.x, y: w.y, label: '', name: '' } }; }
+  }
+  for (const b of boards()) { // le panneau du bourg : on tape dessus, le héros va le lire (ui_board.js)
+    if (cheb(b.x, b.y, p.gridX, p.gridY) > 30) continue; const wy = groundAt(ctx, b.x * 2, b.y * 2), sc = score(ctx, r, sx, sy, b.x * 2, wy, b.y * 2, 2.2) + 0.12;
+    if (sc < bs) { bs = sc; best = { kind: 'obj', sidx: 'b' + b.place, x: b.x, y: b.y, w: [b.x * 2, wy, b.y * 2], it: { kind: 'board', place: b.place, x: b.x, y: b.y, label: 'Lire le panneau', name: 'Panneau d\'affichage' } }; }
   }
   for (const g of groundHits(app)) { // objets au sol, dépouilles à fouiller (gfx_ground.js)
     if (cheb(g.x, g.y, p.gridX, p.gridY) > 30) continue;

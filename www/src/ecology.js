@@ -1,5 +1,5 @@
 // www/src/ecology.js — Cultures x sols (terroir), hiver/châssis, péremption & affinage, élevage, pêche, mine/grisou, ateliers.
-import { MATH_CAPS, CROPS, LIVESTOCK, ORES } from './data_world.js';
+import { MATH_CAPS, CROPS, LIVESTOCK } from './data_world.js'; import { veinOf, rockOf } from './zone_res.js';
 import { COOKING_MATRIX } from './data_gear.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell, setCell } from './grid.js'; import { bodyDay } from './physique.js';
@@ -130,7 +130,7 @@ export function fishAction(s, idx, x, y, mode = 'line') {
 export function mineAction(s, idx, x, y, shored = false) {
   const v = getCell(s.grid, x, y), surf = v & 15;
   if (surf !== 3 && surf !== 6) return { ok: false, reason: 'not_rock' };
-  const e = ext(s, idx), n = getNpc(s, idx), h = hash2D(x, y, s.seed ^ 0x0e);
+  const e = ext(s, idx), n = getNpc(s, idx), h = hash2D(x, y, s.seed ^ 0x0e) >>> 0;
   if (!shored && s.rng() < 0.08 * jobFx(s, idx, 'pickaxe', 'fall') / 100) { // effondrement sans étais ; le mineur doué sent la roche (knack_jobs.js)
     setNpc(s, idx, { hp: Math.max(1, n.hp - 25) });
     return { ok: false, reason: 'cave_in' };
@@ -139,8 +139,8 @@ export function mineAction(s, idx, x, y, shored = false) {
     setCell(s.grid, x, y, ((v & ~0xff000070) | (7 << 4) | (20 << 24)) >>> 0);
     return { ok: false, reason: 'firedamp' };
   }
-  const ore = surf === 6 ? ORES[h % ORES.length] : null, key = ore ? 'ore_' + ore.key : 'stone';
-  const amt = ore ? Math.max(1, Math.round(ore.kg * (e.perks.includes('miner') ? 1.25 : 1))) : 2;
+  const ore = surf === 6 ? veinOf(s.seed, x, y) : null, [key, per] = ore ? [ore.key, ore.n] : rockOf(s.seed, x, y); // le filon et la roche de cette zone (zone_res.js)
+  const amt = ore ? Math.max(1, Math.round(per * (e.perks.includes('miner') ? 1.25 : 1))) : per;
   e.inv[key] = (e.inv[key] | 0) + amt;
   setCell(s.grid, x, y, ((v & ~15 & ~(3 << 12)) | 1) >>> 0);
   setNpc(s, idx, { fatigue: n.fatigue + 6 });

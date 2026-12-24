@@ -9,7 +9,8 @@ import { WEAR_ART } from './ui_icons_wear.js';
 export const MAT_COLOR = { wood: '#b08a5a', bronze: '#c98a4a', iron: '#a8acb2', steel: '#d6dce4', silver: '#e8e8f0', starsteel: '#8ab4ff', flesh: '#d8c8a4' };
 const METAL = { // [base, clair, ombre]
   wood: ['#a87a48', '#cfa06a', '#74502c'], bronze: ['#c4823e', '#efb878', '#8a5424'], iron: ['#959aa3', '#c9cdd5', '#5f646d'], steel: ['#bcc5d0', '#f2f5fa', '#7e8794'],
-  silver: ['#d9d9e6', '#ffffff', '#9a9ab0'], starsteel: ['#6a98ee', '#bcd8ff', '#3a5cae'], flesh: ['#d8b48c', '#f0d6b4', '#a8845c'], coal: ['#3a3836', '#5e5a56', '#1c1a18'] };
+  silver: ['#d9d9e6', '#ffffff', '#9a9ab0'], starsteel: ['#6a98ee', '#bcd8ff', '#3a5cae'], flesh: ['#d8b48c', '#f0d6b4', '#a8845c'], coal: ['#3a3836', '#5e5a56', '#1c1a18'],
+  clay: ['#b0683e', '#d8946a', '#7a4224'], lime: ['#d8d2c0', '#f4f0e4', '#a09a86'], flint: ['#5a5650', '#8c867c', '#302e2a'], sulfur: ['#d9c93a', '#f2e88a', '#9a8a18'], crystal: ['#a8dce8', '#e8fbff', '#5a9aaa'], orichalc: ['#e08a4a', '#ffc890', '#9a4e1c'] };
 const INK = '#140e09';
 const BASE = { W: '#8a5a2e', w: '#5a381a', V: '#b98848', E: '#7c4a28', e: '#4c2c16', F: '#a8703e', C: '#b9a27a', c: '#86704c', G: '#e2b24e', g: '#9a6e1e',
   R: '#b9402c', r: '#76241a', B: '#eadfc6', b: '#b4a586', K: '#1e1610', N: '#6f9a3c', n: '#3f6226', Q: '#a8d070', U: '#5187c8', u: '#2c5488',

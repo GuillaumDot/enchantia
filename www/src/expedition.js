@@ -139,7 +139,7 @@ export function expeditionPrey(s, i, st) {
   return out.sort((a, b) => a[0] - b[0]).map((p) => p[1]);
 }
 // scars.daresMem.party : en troupe, on ose davantage.
-export const inRaid = (s, i) => { const X0 = expWith(s, i); return !!X0 && X0[PH] === 1 && (kindOf(s, X0) === LGD ? 2.4 : true); }; // une bête légendaire : ils sont venus pour elle
+export const inRaid = (s, i) => { const X0 = expWith(s, i); return (inRaid.more && inRaid.more(s, i)) || !!X0 && X0[PH] === 1 && (kindOf(s, X0) === LGD ? 2.4 : true); }; // une bête légendaire : ils sont venus pour elle
 
 // Dialogue : se joindre à l'expédition de i (chef ou membre), tant qu'elle n'est pas rentrée.
 export function expChoices(s, i) {

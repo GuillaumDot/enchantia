@@ -3,7 +3,7 @@
 // le plus. À l'aube, si le stock du bourg le permet encore, chacun prend sa part et la paie au prix de gros ; il la vend, la troque ou la donne dans la journée (barter.js). Le soir on range : les vivres au garde-manger
 // (market_trip.js), la bière se boit, le bois chauffe la maisonnée, la matière d'un métier et l'invendu rejoignent le stock du bourg,
 // qui les rembourse. Rien ne se crée ni ne se perd : ni denrée, ni cuivre.
-// État transitoire : s.wt.due (parts de la nuit : [[i, objet, n, unités, prix]]), s.wt.sh (barter_need.shareOf).
+// État transitoire : s.wt.due (parts de la nuit : [[i, objet, n, filière, unités, prix, bourg, matière cuite, combien]]), s.wt.sh (barter_need.shareOf).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { transientOf } from './climate.js';
@@ -12,7 +12,7 @@ import { tradeOf } from './livelihood.js';
 import { useItem } from './inventory.js';
 import { homeOf } from './water_home.js';
 import { pantryOf, MARKET } from './market_trip.js';
-import { TX } from './textile_jobs.js';
+import { TX } from './textile_jobs.js'; import { makeOf } from './zone_res.js'; import { zoneOfTown } from './zone_graph.js'; import { clayDig } from './zone_craft.js';
 import { shareOf, spareOf, wantsOf, worth, trader, isFood, FUEL, TOOL } from './barter_need.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
@@ -38,22 +38,31 @@ export function setAside(s, id, t) {
   for (const [i, tr] of L) {
     const h = hash2D(i, 0xba, s.seed | 0) >>> 0; if ((h + s.day) % PART.every) continue;
     let k = '', n = 1;
+    if (tr === 'mason') { if (kiln(s, i, id, left, due, h + s.day)) c++; continue; }
     if (tr === 'smith') { k = Object.keys(lack).sort((a, b) => lack[b] - lack[a])[0] || ''; if (!k || t.g[GOODS.indexOf('tool')] < PART.tools + 1) continue; lack[k] = 0; } // l'outil dont le bourg manque
-    else { const M = MAKE[tr]; if (!M) continue; [k, n] = M[((h >>> 7) + Math.floor(s.day / PART.every)) % M.length]; }
+    else { const M = MAKE[tr]; if (!M) continue; [k, n] = makeOf(tr, zoneOfTown(id), M[((h >>> 7) + Math.floor(s.day / PART.every)) % M.length], (h >>> 9) + s.day); }
     const g = k === 'rod' ? 'plank' : good(k), z = GOODS.indexOf(g), u = (k === 'rod' ? 1 : unit(k)) * n, cost = gross(s, i, k, n);
     if (!g || left[z] < u + PART.spare || getNpc(s, i, N).copper - cost < PART.purse) continue; left[z] -= u;
     due.push([i, k, n, g, u, cost, id]); c++;
   }
   return c;
 }
+// Le maçon : sa matière vient de la berge ou de la roche, pas du stock ; seul le bois du four sort du bourg, et il le paie (zone_craft.clayDig.mason).
+function kiln(s, i, id, left, due, h) {
+  const e = s.ext[i], o = clayDig.mason(e.inv, zoneOfTown(id), h), w = GOODS.indexOf('wood'); if (!o) return false;
+  if (!o.fire) { const v = e.inv || (e.inv = {}); v[o.k] = (v[o.k] | 0) + o.n; return false; } // rien à payer : il le garde
+  const u = unit('branch') * o.fire, cost = gross(s, i, 'branch', o.fire); if (left[w] < u + PART.spare || getNpc(s, i, N).copper - cost < PART.purse) return false;
+  left[w] -= u; due.push([i, o.k, o.n, 'wood', u, cost, id, o.raw, o.q]); return true;
+}
 // À l'aube : chacun emporte sa part et la paie à la caisse. Rend le nombre de parts.
 export function handOut(s) {
   const T = transientOf(s), D = T.due || []; T.due = []; let c = 0;
-  for (const [i, k, n, g, u, cost, id] of D) {
+  for (const [i, k, n, g, u, cost, id, raw, q] of D) {
     const p = getNpc(s, i, N).copper, e = s.ext[i];
-    if (!e || !trader(s, i) || p < cost || !townTake(s, id, g, u)) continue; // mort ou ruiné dans la nuit, ou stock mangé : la part reste au bourg
+    if (!e || !trader(s, i) || p < cost || (raw && !((e.inv && e.inv[raw]) >= q)) || !townTake(s, id, g, u)) continue; // mort ou ruiné dans la nuit, ou stock mangé : la part reste au bourg
     setNpc(s, i, { copper: p - cost }); townPay(s, id, cost);
-    const v = e.inv || (e.inv = {}); v[k] = (v[k] | 0) + n; shareOf.add(s, i, k, n); c++;
+    const v = e.inv || (e.inv = {}); if (raw) { v[raw] -= q; if (!(v[raw] > 0)) delete v[raw]; }
+    v[k] = (v[k] | 0) + n; shareOf.add(s, i, k, n); c++;
   }
   return c;
 }

@@ -125,12 +125,12 @@ export function bestRange(s, I, R, sp, cx, cy, reach, min = 3, skip = -1) {
   return best;
 }
 // Une case libre, hors des lieux habités, à l'une des distances `rs` de (x, y) : la lisière d'où l'on guette une harde ou un pâturage.
-export function beside(s, x, y, rs, taken = [], apart = HABITAT.apart) {
+export function beside(s, x, y, rs, taken = [], apart = HABITAT.apart, fit = null) { // fit(x, y) : une condition de plus, par exemple rester dans son pays
   const was = s.grid.sparse; let out = null;
   if (!was) getCell.sparse(s.grid, true);
   for (const r of rs) { for (let k = 0; k < 8 && !out; k++) {
     const a = k * Math.PI / 4, cx = Math.round(x + Math.cos(a) * r), cy = Math.round(y + Math.sin(a) * r);
-    if (!settled(cx, cy) && !taken.some((q) => Math.hypot(q[0] - cx, q[1] - cy) < apart) && checkClearance(s.grid, cx, cy, 2)) out = { x: cx, y: cy, k: 0 };
+    if (!settled(cx, cy) && (!fit || fit(cx, cy)) && !taken.some((q) => Math.hypot(q[0] - cx, q[1] - cy) < apart) && checkClearance(s.grid, cx, cy, 2)) out = { x: cx, y: cy, k: 0 };
   } if (out) break; }
   if (!was) getCell.sparse(s.grid, false);
   return out;

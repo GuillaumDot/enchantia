@@ -7,7 +7,7 @@ import { MATH_CAPS, LOCATIONS } from './data_world.js';
 import { getNpc, setNpc, nextItemUid } from './state.js';
 import { nameOf } from './interact_npc.js';
 import { dropAt } from './ground.js'; import { roomAt } from './interiors.js';
-import { startLife } from './hero_start.js'; import { wakeUp } from './rest.js'; import { startScene } from './start_scene.js';
+import { startLife } from './hero_start.js'; import { wakeUp } from './rest.js'; import { startScene } from './start_scene.js'; import { release } from './zone_ledger.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 export const TIES = Object.freeze({ spouse: ['Conjoint', 'veuf'], child: ['Enfant', 'héritier'], apprentice: ['Apprenti', 'successeur'], companion: ['Compagnon', 'compagnon'], stranger: ['Inconnu', 'vagabond'] });
@@ -27,7 +27,7 @@ export function heirs(s, dead = s.playerIdx) {
   add(e.spouse, 'spouse', 3);
   for (const c of e.children || []) add(c, 'child', 2); // adolescent ou adulte
   for (const d of s.domains) if (d.owner === dead) for (const m of d.employees) add(m.idx, 'apprentice', 3);
-  for (const k in s.ext) { const q = s.ext[k]; if (q && q.follow && alive(s, +k) && O.loyalty >= LOYAL) add(+k, 'companion', 3); }
+  for (let k = 0; k < s.ext.length; k++) { const q = s.ext[k]; if (q && q.follow && alive(s, k) && O.loyalty >= LOYAL) add(k, 'companion', 3); }
   return out;
 }
 
@@ -65,7 +65,7 @@ function settle(s, dead, heir, tie) { // le flambeau passe : drapeaux, générat
   setNpc(s, heir, { bitFlags: (h.bitFlags | FL.PLAYER) & ~(FL.CIVIL | FL.ASLEEP | FL.FLEE | FL.EMPLOYEE), faction: 0, lanOwner: d.lanOwner, posture: 0 });
   s.playerIdx = heir;
   Object.assign(eh, { generation: gen, kit: 2, name: eh.name || heroName(s, heir), status: eh.status || TIES[tie][1], belt: eh.belt || [null, null] });
-  delete eh.follow; delete eh.order; delete eh.stance; delete eh.hired; delete eh.work; delete eh.wf;
+  release(s, heir); delete eh.follow; delete eh.order; delete eh.stance; delete eh.hired; delete eh.work; delete eh.wf;
   const g = eh.gear || (eh.gear = { weapon: 'fists', armor: null }); eh.inv = eh.inv || {}; // ce qu'il porte entre dans son sac (inventory.js : l'objet équipé y reste, marqué)
   for (const k of ['weapon', 'armor', 'off', 'head']) { if (g[k] === undefined) g[k] = null; if (g[k] && g[k] !== 'fists' && !(eh.inv[g[k]] > 0)) eh.inv[g[k]] = 1; }
   if (s.combat && !s.combat.slots.includes(heir)) { s.combat.over = true; s.combat = null; s.events.push({ t: 'combat_end', rounds: 0, tick: s.tick }); }
@@ -113,7 +113,7 @@ export function newSurvivor(s, hero, dead = s.playerIdx) {
   if (p < 0) { s.playerIdx = was; return { ok: false, reason: 'cap' }; }
   startScene(s); startScene.late(s); startScene.winter(s); ext(s, p).nosac = 1; // ce que ce départ-là trouve autour de lui ; l'hiver, haillons doublés et feu tout près (start_scene.js)
   s.playerIdx = was;
-  s.fog.fill(0); s.pins.length = 0; s.guide = { herb: 0, beast: 0, fauna: 0 }; s.quests = (s.quests || []).filter((q) => q.done);
+  s.fog.fill(0); if (s.fogx) s.fogx.clear(); if (s.w) delete s.w.zs; s.pins.length = 0; s.guide = { herb: 0, beast: 0, fauna: 0 }; s.quests = (s.quests || []).filter((q) => q.done);
   const B = s.w && s.w.lgd; if (B) for (const q of [...B.L, ...B.K]) { // ni les pistes, ni le nom des grandes bêtes
     delete q.z; delete q.nm; delete q.kn; if (B.K.includes(q)) delete q.h; for (const r of q.g || []) r.length = 4; const e = s.ext[q.i]; if (e && e.lgd > 1) e.lgd = 1;
   }

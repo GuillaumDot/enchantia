@@ -4,15 +4,17 @@
 // tout seul. Genres : pas de pierres (sentier, eau étroite), passerelle de planches (sentier), pont de bois à garde-corps (route),
 // pont de pierre à arches (grande route près d'une ville). Un passage qui a l'eau d'un seul côté n'est pas un pont : c'est une berge
 // remblayée (quay). Construit case par case, au premier usage, une fois tout tracé.
-import { TC, cellAt, hf } from './settle_grid.js';
+import { TC, cellAt, hf, put } from './settle_grid.js';
 import { wetAt } from './settle_land.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
+import { STRAIT, straitOf } from './strait.js';
+import { pvpOf } from './isles.js';
 
-export const BRIDGE = Object.freeze({ STONES: 0, PLANK: 1, WOOD: 2, STONE: 3, NAME: ['gué de pierres', 'passerelle', 'pont de bois', 'pont de pierre'], MAX: 700, STONESPAN: 7, TOWN: 26 }); // cases d'un ouvrage au plus ; portée d'un pont de pierre ; à quelle distance d'une ville
+export const BRIDGE = Object.freeze({ STONES: 0, PLANK: 1, WOOD: 2, STONE: 3, GRAND: 4, NAME: ['gué de pierres', 'passerelle', 'pont de bois', 'pont de pierre', 'Grand Pont'], MAX: 700, STONESPAN: 7, TOWN: 26 }); // cases d'un ouvrage au plus ; portée d'un pont de pierre ; à quelle distance d'une ville
 const K = (x, y) => (x + 4096) * 8192 + (y + 4096), AT = new Map(), N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], N8 = [...N4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const way = (x, y) => { const c = cellAt(x, y); return c === TC.ROAD || c === TC.STREET; };
 const open = (x, y) => cellAt(x, y) < TC.TOWN && wetAt(x, y); // eau que l'on voit : un bourg a comblé la sienne
-const over = (x, y) => { if (!wetAt(x, y)) return false; for (let r = 1; r <= 2; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && open(x + i, y + j)) return true; return false; }; // case de chemin sur une eau qu'on voit à deux pas ; au milieu d'un bourg comblé : quai plein
+const over = (x, y) => { if (!wetAt(x, y)) return false; if (put.bed && put.bed(x, y)) return true; for (let r = 1; r <= 2; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && open(x + i, y + j)) return true; return false; }; // case de chemin sur une eau qu'on voit à deux pas ; au milieu d'un bourg comblé : quai plein ; le Fleuve commun, lui, ne se comble jamais
 const QUAY = Object.freeze({ id: -1, quay: 1, cells: [], type: -1 }); // place ou porte sur l'eau : quai plein
 let LIST = null, RD = null, next = 0;
 const roadAt = (x, y) => { // la route entre deux bourgs qui passe à une case d'ici, ou null
@@ -80,15 +82,26 @@ function build(x0, y0) {
   return b;
 }
 
+let GP; // le Grand Pont : un seul ouvrage, connu d'avance (strait.js), droit d'une île à l'autre ; sa ligne part de la porte du fort (chaussée surélevée jusqu'à la rive)
+function grand(x, y) { // le Grand Pont si (x, y) est sous lui, son parapet ou l'eau qui le borde (4 cases de l'axe), sinon null
+  if (GP === undefined) {
+    const s = straitOf(hf.seed), len = Math.abs(s.y1 - s.a), c = []; for (let v = s.a + s.sy; v !== s.y1; v += s.sy) for (let i = -STRAIT.HALF; i <= STRAIT.HALF; i++) if (cellAt(s.x + i, v) >= TC.ROAD && wetAt(s.x + i, v)) c.push(s.x + i, v);
+    GP = { id: next++, quay: 0, type: BRIDGE.GRAND, cells: c, x0: s.x, y0: s.a, x1: s.x, y1: s.y1, line: [s.x, s.a, s.x, s.y1], len, span: s.len, w: 5, hl: 2.75, hr: 2.75, end: 0, arch: Math.min(2.5, len * 0.02), bank: Math.abs(s.y0 - s.a) }; // bank : cases de la porte du fort à la rive
+  }
+  return Math.abs(x - GP.x0) <= 4 && (y - GP.y0) * (GP.y1 - y) > 0 ? GP : null;
+}
+grand.of = () => { if (GP === undefined) grand(0, 0); return GP; };
+
 export function bridgeAt(x, y) { // ouvrage qui porte la case (quay = 1 : berge remblayée, pas un pont), ou null
   const k = K(x, y), v = AT.get(k); if (v !== undefined) return v;
   const c = cellAt(x, y), wet = c >= TC.ROAD && wetAt(x, y); if (!wet) { if (c >= TC.ROAD) AT.set(k, null); return null; }
+  const g = grand(x, y); if (g && Math.abs(x - g.x0) <= STRAIT.HALF && way(x, y)) { AT.set(k, g); return g; }
   if (!way(x, y) || !over(x, y)) { AT.set(k, QUAY); return QUAY; }
   return build(x, y);
 }
-bridgeAt.along = along; bridgeAt.open = open;
+bridgeAt.along = along; bridgeAt.open = open; bridgeAt.grand = grand;
 export function bridgesOf() { // tous les ouvrages du monde, berges comprises : [{ id, x0, y0, x1, y1, line, len, span, w, hl, hr, type, quay, end, arch, cells: [x, y, …] }]
-  if (LIST) return LIST; const S = new Set();
-  for (let y = -600; y <= 600; y++) for (let x = -600; x <= 600; x++) if (cellAt(x, y) >= TC.ROAD) { const b = bridgeAt(x, y); if (b && b !== QUAY) S.add(b); }
+  if (LIST) return LIST; const S = new Set([grand.of()]), p = pvpOf(hf.seed);
+  for (const [cx, cy, r] of [[0, 0, 600], [p.cx, p.cy, 360]]) for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (cellAt(x, y) >= TC.ROAD) { const b = bridgeAt(x, y); if (b && b !== QUAY) S.add(b); } // les deux îles
   return (LIST = [...S]);
 }

@@ -3,59 +3,81 @@
 // ce qu'il lui faut et prend la meilleure place libre. Une forge va vers le minerai, un bûcheron en lisière, un moulin vers
 // l'eau, un cimetière au sec sur une butte, un champ sur le plat. Tout dépend de la graine du monde (hf.seed) : deux parties
 // ne donnent jamais le même pays, donc jamais les mêmes bourgs.
-//   probe(x, y)            sonde d'une case : { e, f, m, t, b, wet (0 sec, 1 rivière, 2 lac ou mer, 3 mare de marais), z, sea } (sans la pente :
+//   probe(x, y)            sonde d'une case : { e, f, m, t, b, wet (0 sec, 1 rivière, 2 lac ou mer, 3 mare de marais), big (chenal du
+//                          Fleuve commun), z, sea } (sans la pente :
 //                          le dénivelé d'une couronne, hi - lo, en tient lieu)
 //   wetAt(x, y)            eau naturelle sur la case (rapide : élévation seule)
-//   around(x, y, r0, r1)   bilan d'une couronne : { n, wet, river, lake, forest, rock, bog, meadow, flat, e, f }
+//   bank(x, y)             cases jusqu'à la berge du Fleuve commun (0 et moins : dans son lit ; 1e9 : loin) : rien ne se bâtit dedans
+//   around(x, y, r0, r1)   bilan d'une couronne (le fleuve y compte comme rivière et comme grande eau : un port s'y plaît) : { n, wet, river, lake, forest, rock, bog, meadow, flat, e, f }
 //   fit(kind, x, y, R)     note d'une place pour un motif (plus haut = mieux ; -99 : impossible)
 //   bestSpot(kind, cands)  meilleure place parmi des candidats [{ x, y, … }] (note + part de hasard de la graine)
-import { landAt, elev, zoneRaw, LAND } from './land.js';
-import { hf } from './settle_grid.js';
+import { landAt, elev, LAND, zoneRaw } from './land.js';
+import { fleuveAt } from './fleuve.js';
+import { hf, put } from './settle_grid.js';
 
-let SEED = hf.seed, C = new Map(), W = new Map();
-const K = (x, y) => (x + 4096) * 8192 + (y + 4096), S = {};
+// Ce qui a été sondé, par blocs de 16 × 16 cases : C les sondes complètes, W l'eau (1 à sec, 2 mouillée). Le tracé relit ses sondes un million de fois.
+let SEED = hf.seed, C = new Map(), W = new Map(), CK = -1, CB = null, WK = -1, WB = null, SN = 0;
+const S = {}, forget = () => { C = new Map(); W = new Map(); CK = WK = -1; SN = 0; };
+const seen = (x, y) => { const k = ((y >> 4) + 512) * 1024 + (x >> 4) + 512; if (k !== CK) { CB = C.get(k); if (!CB) C.set(k, CB = new Array(256).fill(null)); CK = k; } return CB[(y & 15) << 4 | (x & 15)]; };
+const damp = (x, y) => { const k = ((y >> 4) + 512) * 1024 + (x >> 4) + 512; if (k !== WK) { WB = W.get(k); if (!WB) W.set(k, WB = new Uint8Array(256)); WK = k; } return WB[(y & 15) << 4 | (x & 15)]; };
 const WOODS = (b) => b === LAND.PINEWOOD || b === LAND.DEEPWOOD || b === LAND.BIRCH;
 const OPEN = (b) => b === LAND.MEADOW || b === LAND.BIRCH || b === LAND.HEATH;
 
 export function probe(x, y) {
   x = Math.round(x); y = Math.round(y);
-  const k = K(x, y); let p = C.get(k);
-  if (p) return p;
+  let p = seen(x, y); if (p) return p; const B0 = CB;
   const o = landAt(SEED, x, y, S, 0, true), pool = (o.b === LAND.MARSH && o.r < 0.24) || (o.b === LAND.BOG && o.r < 0.36);
-  p = { e: o.e, f: o.f, m: o.m, t: o.t, b: o.b, wet: o.e < 0.2 ? 2 : o.rv ? 1 : pool ? 3 : 0, z: o.z, sea: o.sea };
-  C.set(k, p); return p;
+  p = { e: o.e, f: o.f, m: o.m, t: o.t, b: o.b, wet: o.e < 0.2 ? 2 : o.rv ? 1 : pool ? 3 : 0, big: o.rv === 2, z: o.z, sea: o.sea };
+  B0[(y & 15) << 4 | (x & 15)] = p; damp(x, y); WB[(y & 15) << 4 | (x & 15)] = p.wet === 1 || p.wet === 2 ? 2 : 1; SN++; return p;
 }
-probe.use = (seed) => { const old = SEED; if ((seed >>> 0) !== SEED) { SEED = seed >>> 0; C = new Map(); W = new Map(); } return old; }; // autre graine (essais) ; rend l'ancienne
-probe.done = () => { C = new Map(); W = new Map(); }; // fin du tracé : les sondes ne servent plus
-probe.n = () => C.size + W.size;
+probe.use = (seed) => { const old = SEED; if ((seed >>> 0) !== SEED) { SEED = seed >>> 0; forget(); } return old; }; // autre graine (essais) ; rend l'ancienne
+probe.done = forget; // fin du tracé : les sondes ne servent plus
+probe.n = () => SN;
+probe.raw = (x, y) => zoneRaw(SEED, x, y); // coordonnée de zone (1 au centre … 5,3 au rivage)
+probe.zone = (x, y, cur = 0) => { const z = Math.min(5.49, zoneRaw(SEED, x, y)); return cur && Math.abs(z - cur) < 0.7 ? cur : Math.round(z); }; // zone 1 à 5 d'un lieu, la règle du héros (biome.zoneAt) : cur, sa région promise, vaut dans la bande frontière
 
 export function wetAt(x, y) { // lac, mer ou rivière sous la case (les mares de marais s'assèchent sous un lieu habité)
   x = Math.round(x); y = Math.round(y);
-  const k = K(x, y), p = C.get(k); if (p) return p.wet === 1 || p.wet === 2;
-  let w = W.get(k);
-  if (w === undefined) { const g = elev(SEED, x, y, zoneRaw(SEED, x, y)); w = g.e < 0.2 || g.rv ? 1 : 0; W.set(k, w); }
-  return w === 1;
+  const v = damp(x, y); if (v) return v === 2;
+  const B0 = WB, g = elev.at(SEED, x, y), w = g.e < 0.2 || g.rv; B0[(y & 15) << 4 | (x & 15)] = w ? 2 : 1; SN++;
+  return !!w;
 }
 
+const FV = {};
+export function bank(x, y) { const f = fleuveAt(SEED, x, y, FV); return f.d - f.w; }
+bank.clear = (x, y, r, gap) => fleuveAt(SEED, x, y, FV).d > r + gap + 6; // aucune case à r de (x, y) n'est à moins de gap de la berge (demi-lit : 6 au plus) : une lecture au lieu d'une par case
+bank.side = (x, y) => fleuveAt(SEED, x, y, FV).s; // la rive : 1 ou -1 (0 : loin du fleuve)
+bank.off = (x, y, s, m) => { // le point de la rive s à m cases de l'eau, en face de (x, y)
+  for (let i = 0; i < 3; i++) { const g = (a, b) => { const f = fleuveAt(SEED, a, b, FV); return f.d * f.s * s; }, d = g(x, y), dx = g(x + 0.5, y) - g(x - 0.5, y), dy = g(x, y + 0.5) - g(x, y - 0.5), l = Math.hypot(dx, dy) || 1, k = fleuveAt(SEED, x, y, FV).w + m - d; if (!(Math.abs(k) < 60)) break; x += dx / l * k; y += dy / l * k; }
+  return [x, y];
+};
+put.bed = (x, y) => { const f = fleuveAt(hf.seed, x, y, FV); return f.d < f.w; };
+
 const A = { n: 0, wet: 0, river: 0, lake: 0, forest: 0, rock: 0, bog: 0, meadow: 0, flat: 0, e: 0, f: 0, lo: 1, hi: 0 };
+const STAR = new Map(); // directions des sondes d'une couronne (cos et sin des n sondes du cercle j), calculées une fois : on sonde des milliers de lieux
+function star(n, j) {
+  const k = j * 128 + n; let L = STAR.get(k); if (L) return L;
+  L = new Float64Array(n * 2); for (let i = 0; i < n; i++) { const a = (i + j * 0.5) * 6.2832 / n; L[i * 2] = Math.cos(a); L[i * 2 + 1] = Math.sin(a); }
+  STAR.set(k, L); return L;
+}
 export function around(x, y, r0, r1, out = A, g = 1, cap = 99) { // couronne r0..r1 sondée en étoile : ce que le lieu a à sa porte (g : maille des sondes, cap : sondes par cercle)
-  out.n = out.wet = out.river = out.lake = out.forest = out.rock = out.bog = out.meadow = out.flat = out.e = out.f = out.hi = 0; out.lo = 1;
+  let N = 0, wet = 0, river = 0, lake = 0, forest = 0, rock = 0, bog = 0, meadow = 0, flat = 0, e = 0, f = 0, lo = 1, hi = 0;
   const rings = Math.max(1, Math.round((r1 - r0) / 4));
   for (let j = 0; j <= rings; j++) {
-    const r = r0 + (r1 - r0) * j / rings, n = Math.min(cap, Math.max(6, Math.round(r * 1.7)));
+    const r = r0 + (r1 - r0) * j / rings, n = Math.min(cap, Math.max(6, Math.round(r * 1.7))), T = star(n, j);
     for (let i = 0; i < n; i++) {
-      const a = (i + j * 0.5) * 6.2832 / n, p = probe(Math.round((x + Math.cos(a) * r) / g) * g, Math.round((y + Math.sin(a) * r) / g) * g);
-      out.n++; out.e += p.e; out.f += p.f; if (p.e < out.lo) out.lo = p.e; if (p.e > out.hi) out.hi = p.e;
-      if (p.wet === 1) out.river++; else if (p.wet === 2) out.lake++;
-      if (p.wet === 1 || p.wet === 2) { out.wet++; continue; }
-      if (WOODS(p.b) && p.f > 0.42) out.forest++;
-      if (p.b === LAND.HIGHLAND || p.b === LAND.ALPINE || p.e > 0.7) out.rock++;
-      if (p.b === LAND.MARSH || p.b === LAND.BOG) out.bog++;
-      if (OPEN(p.b)) out.meadow++;
-      if (p.b !== LAND.BOG && p.b !== LAND.ALPINE && p.b !== LAND.HIGHLAND) out.flat++;
+      const X = Math.round((x + T[i * 2] * r) / g) * g, Y = Math.round((y + T[i * 2 + 1] * r) / g) * g, p = seen(X, Y) || probe(X, Y), b = p.b;
+      N++; e += p.e; f += p.f; if (p.e < lo) lo = p.e; if (p.e > hi) hi = p.e;
+      if (p.wet === 1) { river++; if (p.big) lake++; } else if (p.wet === 2) lake++;
+      if (p.wet === 1 || p.wet === 2) { wet++; continue; }
+      if (WOODS(b) && p.f > 0.42) forest++;
+      if (b === LAND.HIGHLAND || b === LAND.ALPINE || p.e > 0.7) rock++;
+      if (b === LAND.MARSH || b === LAND.BOG) bog++;
+      if (OPEN(b)) meadow++;
+      if (b !== LAND.BOG && b !== LAND.ALPINE && b !== LAND.HIGHLAND) flat++;
     }
   }
-  out.e /= out.n; out.f /= out.n;
+  out.n = N; out.wet = wet; out.river = river; out.lake = lake; out.forest = forest; out.rock = rock; out.bog = bog; out.meadow = meadow; out.flat = flat; out.e = e / N; out.f = f / N; out.lo = lo; out.hi = hi;
   return out;
 }
 

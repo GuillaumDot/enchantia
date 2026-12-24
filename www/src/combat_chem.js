@@ -10,6 +10,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { getCell, setCell } from './grid.js';
+import { mistAt } from './strait.js';
 import { harm, stun, armOf } from './combat_body.js';
 import { sight, fireAt } from './combat_env.js';
 import { damageModule } from './building.js';
@@ -142,7 +143,7 @@ export function weatherMods(s, a, d, w, notes) {
   if (!w.ammo || (getCell(s.grid, a.gridX, a.gridY) >> 23) & 1) return 0;
   const dx = d.gridX - a.gridX, dy = d.gridY - a.gridY, dist = Math.max(Math.abs(dx), Math.abs(dy)), W = windOf(s, W0); let pen = 0;
   if (W.k && dist > 1) { const p = Math.round(W.k * Math.abs(dx * W.dy - dy * W.dx) / (Math.hypot(dx, dy) * Math.hypot(W.dx, W.dy)) * Math.min(1, dist / 6)); if (p >= 2) { pen += p; notes.push(`Vent de travers −${p}`); } }
-  if (s.weather === 1 && dist > CHEM.fogR) { pen += CHEM.fog; notes.push(`Brouillard −${CHEM.fog}`); }
+  if ((s.weather === 1 || mistAt(s.grid.seed, a.gridX, a.gridY) > 0.5) && dist > CHEM.fogR) { pen += CHEM.fog; notes.push(`Brouillard −${CHEM.fog}`); }
   return pen;
 }
 

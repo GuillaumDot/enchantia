@@ -9,7 +9,6 @@ import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { LOCATIONS } from './data_world.js';
 import { worldOf, transientOf, airTemp } from './climate.js';
-import { sparse } from './mind_go.js';
 
 // cap : seaux d'un puits (ville : city) ; hour : seaux rendus par heure ; rain : pluie ; dry : jours sans pluie qui tarissent la nappe ;
 // low : sous ce niveau, on le dit ; reach : cases au-delà desquelles un foyer n'est pas « au puits » ; fouled : jours de condamnation
@@ -68,17 +67,14 @@ export function wellNear(s, x, y, r = WELL.reach, n = 1) {
 }
 // Eau vive (rivière, mare, lac) la plus proche de (x, y) à r cases : [x, y] ou null. Lecture clairsemée de la grille.
 export function waterNear(s, x, y, r = WELL.water) {
-  return sparse(s, () => {
-    for (let d = 1; d <= r; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) === d && (getCell(s.grid, x + dx, y + dy) & 15) === 4) return [x + dx, y + dy];
-    }
-    return null;
-  });
+  for (let d = 1; d <= r; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx += dy === d || dy === -d ? 1 : 2 * d) if (getCell.water(s.grid, x + dx, y + dy)) return [x + dx, y + dy]; // anneau par anneau, sans fabriquer les cases
+  return null;
 }
 // Où aller chercher de l'eau depuis (x, y) : { k: 'well', w, x, y } ou { k: 'water', x, y } ; null s'il n'y a rien à portée.
 // Le puits d'abord (eau propre, à deux pas) ; la rivière si le puits est vide, condamné, ou trois fois plus loin qu'elle.
 export function sourceFor(s, x, y, r = WELL.reach, n = 1) {
-  const w = wellNear(s, x, y, r, n), v = waterNear(s, x, y, Math.min(r, WELL.water)), dw = w ? Math.hypot(w.x - x, w.y - y) : 1e9;
+  const w = wellNear(s, x, y, r, n), v0 = waterNear(s, x, y, Math.min(r, WELL.water)), v = v0 && w && waterNear.bad && waterNear.bad(s, v0[0], v0[1]) ? null : v0, // le fleuve souillé (artery_river.js) : tant qu'il y a un puits, on n'y va pas
+    dw = w ? Math.hypot(w.x - x, w.y - y) : 1e9;
   if (w && (!v || dw <= Math.hypot(v[0] - x, v[1] - y) * 3)) return { k: 'well', w, x: w.x, y: w.y };
   return v ? { k: 'water', x: v[0], y: v[1] } : null;
 }

@@ -3,7 +3,7 @@
 import { MATH_CAPS, LOCATIONS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { npcRole } from './npc_look.js';
-import { barterTrade } from './locations.js';
+import { barterTrade } from './locations.js'; import { shelfOf } from './zone_res.js'; import { zoneOfTown } from './zone_graph.js';
 import { courtNpc } from './family.js';
 import { socialChoices, socialChoose } from './interact_social.js';
 import { realmChoices, realmChoose } from './interact_realm.js'; import { lawChoices, lawChoose } from './law_talk.js'; // lois du bourg, âme, confession (law_talk.js)
@@ -53,7 +53,7 @@ export const followers = (s) => mates.men(s).length; // les gens de la troupe (m
 
 function shop(s, i) { // stock du métier : l'étal se garnit chaque matin dans les réserves du bourg, rien ne sort de nulle part
   const e = ext(s, i), r = roleOf(s, i);
-  if (e.shopDay !== s.day && STOCK[r] && !socialChoose.dry(s, r)) { e.shopDay = s.day; stockShop(s, i, STOCK[r]); } // l'étal se garnit dans le stock du bourg, sauf si plus personne n'y vient vendre (ashes.js)
+  if (e.shopDay !== s.day && STOCK[r] && !socialChoose.dry(s, r)) { e.shopDay = s.day; stockShop(s, i, shelfOf(r, e.town === undefined ? 0 : zoneOfTown(e.town), STOCK[r])); } // l'étal se garnit dans le stock du bourg, sauf si plus personne n'y vient vendre (ashes.js)
   return e.inv;
 }
 

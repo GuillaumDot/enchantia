@@ -10,13 +10,14 @@ import { SETTLEMENTS } from './settlement.js';
 import { DEEDS, known, commit, placeAt, witnesses } from './repute.js';
 import { NEWS_SAY, realmNews } from './realm_news.js';
 import { CROWN } from './crown.js';
-import { tidOf, birth, learn, tidById, tidByKey, knownAt, reachedHere } from './tidings.js';
+import { tidOf, birth, learn, tidById, tidByKey, knownAt, reachedHere, heroHears } from './tidings.js';
 import { give, carrierOk, writeLetters, postWant } from './tid_carry.js';
 import { stepRidersDay } from './riders.js';
 import { sigOf, viewOf, seenSig } from './wanted.js';
 import { pensIn } from './scribes.js';
 import { inParty } from './relations.js';
 import { SPECIES } from './memo.js'; import { beastKind } from './herd.js';
+import { zoneBorn } from './zone_say.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, KEYS = Object.keys(DEEDS);
 export const SEVERE = /^(plague|murder|fire|arson|riot|mutiny|kidnap|bandits|tax_revolt|famine|witch_hunt|exode|ville_fantôme|wolves|fever)$/;
@@ -46,9 +47,13 @@ export function tidingTap(s, ev) {
     else if (e.t === 'robbed' && e.idx !== s.playerIdx) { const v = getNpc(s, e.idx, N), sg = e.by >= 0 && e.by !== s.playerIdx ? seenSig(s, e.by, viewOf(s, e.idx, e.by, true)) : undefined; bornAt(s, 'rob', v.gridX, v.gridY, { lv: 1, a: [e.idx, e.by, e.c | 0], carry: [e.idx], skip: e.by, sg }); n++; } // la victime le racontera, et dira à quoi ressemblait le voleur
     else if (e.t === 'evidence' && e.town >= 0) { birth(s, 'body', { at: e.town, lv: 1, a: [KEYS.indexOf(e.kind)] }); n++; }
     else if ((e.t === 'feat' && inParty(s, e.idx)) || e.t === 'camp_take') { const p = getNpc(s, s.playerIdx, N); bornAt(s, 'feat', p.gridX, p.gridY, { lv: e.g || e.t === 'camp_take' ? 2 : 1, a: e.t === 'feat' ? [e.d, e.g] : [-1, 1], carry: party(s) }); n++; }
+    else if (e.t === 'zone' || e.t === 'barge_iced') n += zoneBorn(s, e, landBorn); // un pays change d'état, une bande passe la frontière, une prime, un raid (zone_tale.js)
     else if (e.t === 'ghost_chill' && e.seen >= 2) { const p = getNpc(s, s.playerIdx, N); bornAt(s, 'ghost', p.gridX, p.gridY, { lv: 1, a: [e.mood | 0], u: 'g:' + e.id + ':' + s.day }); n++; }
   }
   return n;
+}
+function landBorn(s, k, o) { // un fait de zone : le bourg concerné le sait ; sur l'île d'en face, seuls le héros et les siens, qui le rapportent
+  if (o.at >= 0) return birth(s, k, o); const p = getNpc(s, s.playerIdx, N), t = bornAt(s, k, p.gridX, p.gridY, { ...o, carry: party(s) }); heroHears(s, t.i, 'seen'); return t;
 }
 const party = (s) => { const out = []; for (let i = 0; i < s.npcCount; i++) if (i !== s.playerIdx && s.ext[i] && s.ext[i].follow) out.push(i); return out; };
 function realmBorn(s, day, code, at) { // décision du roi, trouble d'un bourg : connu là où c'est arrivé (la cour pour ce qui touche au trône)

@@ -12,16 +12,17 @@ const u = (i, k, sd) => (hash2D(i | 0, k, sd | 0) >>> 0) / 4294967296;
 
 // Une espèce venue après les enregistrements (aurochs, tarpan, élan…) emprunte tous les cris d'une voisine, plus graves ou plus aigus : sa
 // fiche le dit (fauna.js look.voice : ['beast_horse', 1.15]) ; look.call : son cri de repos, absent = elle se tait.
-const lookOf = (k) => (FAUNA[k] && FAUNA[k].look) || null, kinOf = (k) => { const L = lookOf(k); return L ? L.voice[0].split('_')[1] : k; };
+const lookOf = (k) => (FAUNA[k] && FAUNA[k].look) || null, kinOf = (k) => { const L = lookOf(k); return L ? (L.cry ? '' : L.voice[0].split('_')[1]) : k; }; // look.cry : pas de gosier, un son par état (la pierre du golem)
 
 // Clé du cri : 'beast_wolf_hurt' ; null si l'espèce n'a pas cette voix (on prend le cri voisin de la même bête).
 export function cryKey(species, what) {
-  const kind = kinOf(species), B = BEASTS[kind]; if (!B) return null; const st = BST[what] || (BEAST_STATES.includes(what) ? what : 'idle');
+  const kind = kinOf(species), B = BEASTS[kind], st = BST[what] || (BEAST_STATES.includes(what) ? what : 'idle'), L = lookOf(species); if (L && L.cry) return L.cry[BEAST_STATES.indexOf(st)]; if (!B) return null;
   for (const k of [st, st === 'death' ? 'hurt' : st === 'hurt' ? 'alert' : 'alert', 'idle', 'attack']) if (B[BEAST_STATES.indexOf(k)]) return `beast_${kind}_${k}`;
   return null;
 }
 cryKey.kin = kinOf; // l'espèce dont elle a les cris (audio_v22_life charge ceux-là)
-export const takesOf = (key) => { const m = /^beast_([a-z]+)_([a-z]+)$/.exec(key), B = m && BEASTS[m[1]]; return B ? B[BEAST_STATES.indexOf(m[2])] | 0 : 0; };
+const STONE = { syn_mat_stone: 4, act_climb_scrape_stone: 3, act_rock_crumble: 3 }; // prises de la pierre (audio_files, audio_eav5)
+export const takesOf = (key) => { const m = /^beast_([a-z]+)_([a-z]+)$/.exec(key), B = m && BEASTS[m[1]]; return B ? B[BEAST_STATES.indexOf(m[2])] | 0 : STONE[key] | 0; };
 
 // Hauteur d'une bête : ±12 % selon son sang, plus grave si elle est grasse, forte ou gradée, plus aiguë petite (cub : 0 né du jour … 1 adulte).
 export function beastPitch(s, i, n, cub = 1) {

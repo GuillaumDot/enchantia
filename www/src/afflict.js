@@ -108,9 +108,9 @@ function heroOut(s, i, e) { // le héros assommé après la bataille : le temps 
 export function stepAfflict(s, clk) {
   if (!clk || !s.ext) return 0;
   let k = 0; const per = s.minute % AFF.every === 0;
-  for (const key in s.ext) {
-    const e = s.ext[key]; if (!e || (!e.poison && !e.ko && !e.sop)) continue;
-    const i = +key, n = getNpc(s, i, N); k++;
+  for (let i = 0; i < s.ext.length; i++) {
+    const e = s.ext[i]; if (!e || (!e.poison && !e.ko && !e.sop)) continue;
+    const n = getNpc(s, i, N); k++;
     if (!(n.bitFlags & FL.ALIVE)) { delete e.poison; delete e.ko; delete e.kk; delete e.sop; continue; }
     if (e.sop && per) { e.sop = Math.max(0, e.sop - 6); if (!e.sop) delete e.sop; }
     if (e.poison && per && !(n.bitFlags & FL.COMBAT)) poisonTick(s, i, e, AFF.decay * AFF.every); // toutes les 5 minutes

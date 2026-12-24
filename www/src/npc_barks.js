@@ -48,7 +48,7 @@ const ALARM = { // réactions (npc_react.js)
   beast: ['Au loup ! Au loup !', 'Une bête ! Rentrez tous !', 'Aux abris !'], bandit: ['Des brigands !', 'La garde ! La garde !', 'Ils arrivent ! Fuyez !'],
   guard: ['Aux armes !', 'Halte, vermine !', 'Pour le bourg !'], guard_beast: ['Arrière, sale bête !', 'Elle est à moi !', 'Restez derrière !'],
   rout: ['Le chef est mort ! Fuyez !', 'Sauve qui peut !', 'J\'y laisserai pas ma peau !'], mourn: ['Non… pas toi…', 'Que la flamme te garde.', '…'],
-  gift: ['Tiens, pour la route.', 'Prends, tu l\'as bien mérité.'], growl: ['Grrr…', 'Rrrh…'], child: ['Maman !', 'J\'ai peur !'],
+  gift: ['Tiens, pour la route.', 'Prends, tu l\'as bien mérité.'], growl: ['Grrr…', 'Rrrh…'], yelp: ['Kaï ! Kaï !', 'Aouh…'], child: ['Maman !', 'J\'ai peur !'],
   ally: ['On m\'attaque !', 'À moi !', 'Par ici, vite !'], ally_engage: ['Je m\'en occupe !', 'Reste derrière moi !', 'Celui-là est pour moi !'], // recrues (npc_react.cover)
   dread: ['C\'est lui… rentrez !', 'Fermez les volets !', 'Ne le regardez pas.'], // bourg terrorisé (ashes.js)
   feud: ['À la garde ! À l\'assassin !', 'Tu vas le payer !', 'Halte, criminel !'], ally_heal: ['Tiens bon, je te panse.', 'Ne bouge pas.'], squad_join: ['J\'arrive !', 'Tenez bon !', 'Me voilà !'], squad_back: ['Je te couvre.', 'Je suis là.'], kin_join: ['Par ici, vous autres !', 'Ils sont là !', 'À la curée !'] // rancune (relations.js), soin (fight_ai.js)
@@ -131,11 +131,17 @@ export function stepBarks(b, dt) {
     if (!s.bw) { s.bw = s.d.offsetWidth || 1; s.bh = s.d.offsetHeight; }
     s.hx = x; s.hy = y; s.hr = Math.max(3, ((-_v.y * 0.5 + 0.5) * h - y) / 2); s.up = tg ? 24 : 0; on.push(s);
   }
-  for (const s of barkSpots(on, w, h, b.ctx.tagBox ? [b.ctx.tagBox, ...(b.ctx.hudBoxes || [])] : b.ctx.hudBoxes)) {
+  for (const s of barkSpots(on, w, h, [b.ctx.tagBox, stepBarks.toast(b, hud, dt), ...(b.ctx.hudBoxes || [])].filter(Boolean))) {
     const k = 1 - s.life / s.max, st = s.d.style; s.vis = Math.max(0, Math.min(1, (s.vis || 0) + (s.on ? dt : -dt) / 0.15));
     st.opacity = (s.on ? Math.min(s.vis, k < 0.08 ? k / 0.08 : k > 0.85 ? (1 - k) / 0.15 : 1) : 0).toFixed(2); if (!s.on) continue;
     st.transform = `translate3d(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-100%)`;
     s.l.hidden = !s.tl; if (s.tl) { const [tx, ty, l, an] = s.tl; s.l.style.width = l.toFixed(1) + 'px'; s.l.style.transform = `translate(${(tx - s.x + s.bw / 2).toFixed(1)}px,${(ty - s.y + s.bh).toFixed(1)}px) rotate(${an.toFixed(3)}rad)`; } // la pointe vers sa bouche
   }
 }
+// La place du bandeau tant qu'il est à l'écran (une annonce de pays tient deux lignes) : une parole passe à côté, jamais dessous. Relu quatre fois par seconde.
+stepBarks.toast = (b, hud, dt) => {
+  const T = b.toast || (b.toast = hud && hud.querySelector('.hud-toast')); if (!T || !T.classList.contains('on')) { b.tbT = 0; return null; }
+  if ((b.tbT = (b.tbT || 0) - dt) <= 0) { const r = T.getBoundingClientRect(); b.tbT = 0.25; b.tb = r.width ? { x: r.left + r.width / 2, y: r.bottom, bw: r.width, bh: r.height } : null; }
+  return b.tb;
+};
 const PLACED = [], _h = {};

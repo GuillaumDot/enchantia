@@ -13,14 +13,15 @@ import { tidOf, newsAt, heroHears } from './tidings.js';
 import { gazetteAt } from './gazette.js';
 import { wantedAt, describe } from './wanted.js';
 import { factLine, sayTiding, inPl, ago } from './tid_say.js';
-import { needsOf } from './world_quests.js';
+import { needsOf, needOffer } from './world_quests.js';
 import { spectreBounty } from './ghost_hunt.js';
 import { acceptQuest, questOffer } from './quests.js';
 import { literacy, garble } from './letters.js';
 import { personOf } from './npc_names.js';
+import { PRIO, aimAt } from './act_rank.js';
 
 export const BOARD = Object.freeze({ near: 1.8, bounties: 4, wanted: 2, decrees: 2, tales: 4 });
-const TALE = /^(crisis|death|missing|rob|body|ghost|fray|pact|ban|lgd)$/, SECRET = /^(plot|spy)$/;
+const TALE = /^(crisis|death|missing|rob|body|ghost|fray|pact|ban|lgd|zone|zfact)$/, SECRET = /^(plot|spy)$/;
 
 // Ce qui est cloué au panneau du lieu `place` : { place, name, bounties, wanted, decrees, tales, gazette } (texte en clair).
 // Le maire y cloue les avis à son passage (mayor.js, boardOf.posted : clés déjà clouées) ; all = tout ce qui pourrait l'être.
@@ -30,7 +31,8 @@ export function boardOf(s, place, all = false) {
   const P = !all && boardOf.posted ? boardOf.posted(s, place) : null;
   if (P) { const B = boardOf(s, place, true), on = (k) => P.has(k); B.bounties = B.bounties.filter((x) => on('b:' + x.id)); B.wanted = B.wanted.filter((x) => on('w:' + x.id)); B.decrees = B.decrees.filter((x) => on('d:' + x.id)); B.tales = B.tales.filter((x) => on('t:' + x.id)); if (B.gazette && !on('g:' + B.gazette.no)) B.gazette = null; return B; }
   const mine = new Set((s.quests || []).filter((q) => !q.done && q.w).map((q) => q.w));
-  for (const d of needsOf(s, place)) {
+  const ND = needsOf(s, place), prime = (d) => d.id.startsWith('prime:');
+  for (const d of [...ND.filter(prime), ...ND.filter((d) => !prime(d))]) { // la prime d'un bourg saigné en haut du panneau : elle passe avant les petits services (zone_bounty.js)
     if (SECRET.test(d.id.split(':')[0]) || out.bounties.length >= BOARD.bounties) continue;
     const g = getNpc(s, d.giver, {}), taken = !!(questOffer.taken && questOffer.taken(s, g.entityId));
     out.bounties.push({ id: d.id, giver: d.giver, ti: d.ti || 'Avis', say: d.say || '', rw: d.rw | 0, pay: d.pay === 'crown' ? 'la Couronne' : d.pay === 'town' ? 'la caisse du bourg' : personOf(s, d.giver).first,
@@ -71,6 +73,7 @@ export function heroReads(s, place) {
   const B = boardOf(s, place); let n = 0;
   for (const x of [...B.wanted, ...B.decrees, ...B.tales]) if (heroHears(s, x.id, 'letter', place)) n++;
   if (B.gazette) for (const x of B.gazette.items) if (heroHears(s, x.id, 'gazette', place)) n++;
+  if (heroReads.more) heroReads.more(s, place, readBoard(s, place)); // les primes lues restent sur sa carte (zone_ken.js)
   return n;
 }
 
@@ -79,19 +82,23 @@ export function takeBounty(s, place, id) {
   const d = needsOf(s, place).find((x) => x.id === id);
   if (!d) return { ok: false, text: id.startsWith('spectre:') ? 'Pour cette prime-là, il faut voir la garde.' : 'L\'avis a été arraché : l\'affaire est réglée.' };
   if ((s.quests || []).some((q) => !q.done && q.w === id)) return { ok: false, text: 'Tu t\'en occupes déjà.' };
-  const q = acceptQuest(s, d.giver, 'panneau');
+  needOffer.want = id; const q = acceptQuest(s, d.giver, personOf(s, d.giver).first); needOffer.want = ''; // l'avis qu'on arrache, pas une autre demande du même homme
   if (!q) return { ok: false, text: 'Quelqu\'un s\'en occupe déjà.' };
   if (q.full) return { ok: false, text: 'Ton carnet est plein : finis d\'abord ce que tu as promis.' };
   return { ok: true, q, text: `${d.ti || 'Prime'} : à rendre à ${personOf(s, d.giver).first}${q.reward ? `, ${q.reward} cuivres promis` : ''}.` };
 }
 
+// Au rang de « se servir » (le puits voisin garde son tour) ; mais le héros planté face à lui le lit, même
+// si quelqu'un traîne à côté (l'étal du marché est contre lui : sans cela, « Parler » ou « Prendre » le cachaient sur toutes ses cases) ; tourné vers
+// l'homme, c'est à l'homme qu'il parle.
+const faced = (p, b) => { const L = aimAt.look, dx = b.x - p.gridX, dy = b.y - p.gridY, d = Math.hypot(dx, dy); return !!(L && d > 0 && (L.fx || L.fy) && (dx * L.fx + dy * L.fy) / d >= 0.8); };
 // Panneau à portée du héros (case + voisines) -> intention { kind:'board', label, name, x, y, dist, place, text }.
 export function findBoard(s, p) {
   let best = null, bd = 99;
   for (const b of boards()) { const d = Math.max(Math.abs(b.x - p.gridX), Math.abs(b.y - p.gridY)); if (d <= BOARD.near && d < bd) { bd = d; best = b; } }
   if (!best) return null;
   const B = boardOf(s, best.place), n = B.bounties.length + B.wanted.length + B.decrees.length + B.tales.length + (B.gazette ? 1 : 0);
-  return { kind: 'board', label: 'Lire le panneau', name: 'Panneau d\'affichage', x: best.x, y: best.y, dist: Math.round(bd), place: best.place, text: n ? `${n} avis cloué${n > 1 ? 's' : ''}.` : 'Le panneau est vide.' };
+  return { kind: 'board', label: 'Lire le panneau', name: 'Panneau d\'affichage', x: best.x, y: best.y, dist: Math.round(bd), place: best.place, tier: faced(p, best) ? PRIO.talk - 0.5 : PRIO.use, text: n ? `${n} avis cloué${n > 1 ? 's' : ''}.` : 'Le panneau est vide.' };
 }
 // Sans écran (tests, partie sans DOM) : lecture en une ligne, ou prise d'une prime (opt 'take:<id>').
 export function useBoard(s, it, opt = '') {

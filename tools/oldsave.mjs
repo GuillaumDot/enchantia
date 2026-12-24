@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // tools/oldsave.mjs — Reprendre dans la version de travail une partie faite par une autre version (avant une fusion) : monde complet
 // sous Node, voyageur nourri qui change de bourg (comme scripts/soak.mjs). Sort en erreur si la partie est illisible, si un combat ne
-// finit pas, si un être ou s.w porte une valeur invalide (NaN).
+// finit pas, si un être ou s.w porte une valeur invalide (NaN). Une partie d'une autre VERSION de sauvegarde doit être écartée : il le dit et sort bien.
 //   git worktree add /tmp/ancien origin/main
 //   node tools/oldsave.mjs make --tree /tmp/ancien --seed 7 --days 7 /tmp/v7.sav     (la partie, jouée par l'ancienne version)
 //   node tools/oldsave.mjs play --seed 7 --days 8 /tmp/v7.sav                        (reprise par l'arbre courant)
@@ -19,7 +19,12 @@ const TOWNS = town.SETTLEMENTS.filter((t) => t.r > 0), ALIVE = 1;
 
 let s;
 if (op === 'make') { s = state.createWorldState(seed); collide.installCollide(s, grid.getCell); core.populateWorld(s, { name: 'Veilleur' }); core.installSim(s); } else {
-  s = await save.loadLocalTlv(new Uint8Array(fs.readFileSync(file))); if (!s) stop('partie illisible'); s = s.state || s;
+  const raw = new Uint8Array(fs.readFileSync(file)); s = await save.loadLocalTlv(raw);
+  if (!s) { // autre VERSION de sauvegarde (save.js) : le monde a été refait, la partie doit être écartée proprement, pas reprise
+    const was = new DataView(raw.buffer, raw.byteOffset).getUint16(4, true), now = +/\bVERSION = (\d+)/.exec(fs.readFileSync(path.join(tree, 'www/src/save.js'), 'utf8'))[1];
+    if (was === now) stop('partie illisible'); console.log(`✓ partie de version ${was} écartée : cet arbre lit la version ${now} (parties à refaire)`); process.exit(0);
+  }
+  s = s.state || s;
   collide.installCollide(s, grid.getCell); core.installSim(s); console.log(`relue : jour ${s.day}, ${s.npcCount} êtres, ${s.grid.edits.size} retouches du sol`);
 }
 

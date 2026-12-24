@@ -57,6 +57,7 @@ export function stepFooting(s) {
     if (ox === -32768 || Math.abs(x - px) > NEAR || Math.abs(y - py) > NEAR || Math.abs(x - ox) > 1 || Math.abs(y - oy) > 1) continue; // apparition, téléport, hors-champ
     const f = dv.getUint32(b + 32, true); if (!(f & FL.ALIVE)) continue;
     const v = s.cellAt(x, y), n = getNpc(s, i, N), kind = kindOf(s, i, n);
+    if ((v & 15) === 4 && s.ext[i] && s.ext[i].afloat) continue; // en barque ou sur une barge : la coque le porte
     if ((v & 15) === 4) { // sur l'eau : gué, glace franche, glace mince (peut céder), ou plus de glace du tout
       const deep = wadeAt(s, i); if (deep > 0 && deep <= wadeLimit(s, i)) { soak(s, i, deep / wadeLimit(s, i)); continue; } // un gué : il a pied, il en sort trempé
       const ice = iceAt(s, x, y, v), roll = (hash2D(x * 31 + i, y * 17 + s.tick, s.seed ^ 0x1ce) & 1023) / 1024;

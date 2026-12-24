@@ -16,6 +16,7 @@ import { dropAt } from './ground.js';
 import { cartsOf } from './caravan.js';
 import { faunaNpc } from './fauna.js';
 import { leaveTrack } from './tracks.js';
+import { zoneGraph } from './zone_graph.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SCENE = Object.freeze({ poor: 3, wolfHp: 0.55, wolfBond: 36, fire: 6, lining: 6, steps: 9 }); // miséreux ; loup : part de vie, lien (dressé : il piste) ; feu de l'hiver (cases) ; chaleur des haillons doublés ; pas des pillards
@@ -69,7 +70,7 @@ const SET = {
 export function startScene(s) { const sc = s.start; if (!sc || s.playerIdx < 0 || !SET[sc.kind]) return 0; return SET[sc.kind](s, sc); }
 
 startScene.late = (s) => { // l'épave : une charrette de plus dans s.w.carts, morte comme caravan.wreck la laisserait
-  const sc = s.start; if (!sc || sc.kind !== 'convoy' || sc.done || !s.w) return 0; sc.done = 1;
+  const sc = s.start, n0 = s.npcCount; if (!sc || sc.kind !== 'convoy' || sc.done || !s.w) return 0; sc.done = 1;
   const L = cartsOf(s), [cx, cy] = sc.cart, T = SETTLEMENTS.filter((t) => t.r > 0).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0];
   const taken = [[cx, cy]], hx = cell(s, sc, cx, cy, 1, 2, 51, taken) || [cx, cy];
   L.push({ id: L.reduce((m, c) => Math.max(m, c.id), 0) + 1, r: sc.road[0], d: 1, k: sc.road[1], g: {}, c: 0, st: 2, w: 0, rot: 0, h: -1, drv: -1, off: 1, own: T.id, x: hx[0], y: hx[1], cx, cy });
@@ -79,6 +80,7 @@ startScene.late = (s) => { // l'épave : une charrette de plus dans s.w.carts, m
   const w = cell(s, sc, cx, cy, 2, 3, 61, taken), plaza = [Math.round(T.x), Math.round(T.y) + 1];
   if (w) { const i = folk(s, w, { cls: 5, copper: 2, hearth: plaza, wf: [cx, cy], town: T.id }); if (i >= 0) { const n = getNpc(s, i, N); setNpc(s, i, { hp: Math.round(n.maxHp * 0.6), moral: 60 }); markZone(s, i, 2, { cut: 1, blood: 1, tear: 1 }); s.ext[i].inv = {}; s.ext[i].gear = { weapon: 'fists', armor: null }; sc.wit = i; } } // le témoin : un voyageur resté là, à pied, sans rien
   const f = cell(s, sc, cx, cy, 6, 9, 71, taken); if (f) { const i = dispatchIntent(s, { type: 'spawn', npc: { gridX: f[0], gridY: f[1], zone: 1, copper: 0, ...faunaNpc('fox', false, 200) } }); if (i >= 0) s.ext[i] = Object.assign(s.ext[i] || {}, { kind: 'fox', home: f, den: f }); } // le charognard attend son heure
+  for (let i = n0; i < s.npcCount; i++) zoneGraph.stamp(s, i); // nés après installZones : leur zone, leur sous-zone
   markZone(s, s.playerIdx, 3, { bruise: 2 });
   startScene.tracks(s); return 1;
 };

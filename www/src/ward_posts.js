@@ -49,6 +49,8 @@ export function postsOf(s, id) {
   if (M) { P.ring = M.pos.map((o) => [o.cx, o.cy]); P.set = new Map(P.ring.map((c, k) => [cellKey(c[0], c[1]), k])); P.lift = t.pal ? LIFT.pal : LIFT.wall; }
   const gates = [], rondes = P.rondes, keep = [], towers = [], entries = [];
   for (const w of t.walls || []) if (w.k === 'gate' && !w.post) { const g = r2(t.x + (w.x - t.x) * 0.86, t.y + (w.y - t.y) * 0.86), f = out(t, w.x, w.y, 3); gates.push({ k: 'gate', x: g[0], y: g[1], fx: f[0], fy: f[1] }); }
+  const front = (t.gates || []).find((g) => g.to && g.to[0] === -1); // fort du Grand Pont (settlement.js) : sa porte du pont est la seule sortie de ceux qui reviennent de l'île PvP, on la tient jour et nuit ; puis celle du pays
+  if (front) { P.hold = 1; const far = (q) => Math.hypot(q.fx - front.x, q.fy - front.y); gates.sort((p, q) => far(p) - far(q)); }
   if (M) for (const j of spread(M.acc.length)) { // chaque accès du rempart est un départ de ronde ; ceux du château à part (keep)
     const A = M.acc[j], o = M.pos[A.k], b = baseOf.free(s, A.x, A.y), n = outward(o); if (!b) continue;
     (A.p.q ? keep : rondes).push({ k: 'ronde', x: b[0], y: b[1], top: P.ring[A.k], a: A.k, acc: A, fx: Math.round(o.x + n[0] * 4), fy: Math.round(o.y + n[1] * 4) });
@@ -61,7 +63,8 @@ export function postsOf(s, id) {
   if (kind === 'city' || kind === 'town' || kind === 'fort') { // nuit : une porte, le rempart, une ronde à pied, le rempart (ou le château)… ; jour : les portes d'abord. Au fort, le rempart d'abord
     const W1 = rondes.slice(); if (keep.length) W1.splice(1, 0, { ...keep[0], alt: rondes[1] || null }); // le mur du château en première veille et le jour ; en seconde veille, celui du bourg
     const A = kind === 'fort' && W1.length ? W1.splice(0, 1) : []; P.posts.push(...A); P.alt = A.length ? gates[0] : rondes[0];
-    for (let i = 0; i < Math.max(gates.length, W1.length); i++) { if (gates[i] && i < 1) P.posts.push(gates[i]); if (W1[i]) P.posts.push(W1[i]); if (i === 0) P.posts.push(BEAT_POST); if (gates[i] && i) P.posts.push(gates[i]); }
+    if (P.hold) P.posts.push(...gates, BEAT_POST, ...W1);
+    else for (let i = 0; i < Math.max(gates.length, W1.length); i++) { if (gates[i] && i < 1) P.posts.push(gates[i]); if (W1[i]) P.posts.push(W1[i]); if (i === 0) P.posts.push(BEAT_POST); if (gates[i] && i) P.posts.push(gates[i]); }
     P.posts.push(...towers); if (gates.length) P.day = [...gates, BEAT_POST, ...rondes, ...towers];
   }
   else if (kind === 'village') { P.posts.push(...towers, ...entries, BEAT_POST, F); P.alt = towers.length ? entries[0] : null; } // la tour voit plus loin que l'entrée
@@ -81,11 +84,12 @@ function crew(s, id) {
 // du lieu (P.alt) une heure sur trois ; le jour, le second garde tient le mur le matin (l'après-midi, la première veille y fait sa ronde) ; au
 // repaire, les deux sentinelles se relaient dans la tour.
 export function postOf(s, i) {
-  const e = s.ext && s.ext[i]; if (!e || e.town === undefined) return null;
+  const e = s.ext && s.ext[i]; if (!e || e.town === undefined) return null; if (e.bp) return e.bp; // détaché au passage d'une zone (zone_border.js)
   const P = postsOf(s, e.town), L = e.qt === 2 && P.day ? P.day : P.posts; if (!L.length) return null;
   const wp = e.wp | 0, q = L[wp % L.length], h = Math.floor(s.minute / 60);
   if (e.qt === 1 && q.alt) return q.alt;
   if (!P.alt) return q;
+  if (P.hold && q.k === 'gate') return wp % L.length === 1 && (h % 3 === 1 || (h > 11 && h < 18)) && P.rondes.length ? P.rondes[0] : q; // la porte du pont ne se quitte pas ; l'homme de la porte du pays fait le rempart une heure sur trois, et l'après-midi
   if (P.kind === 'camp') return q.k === 'beat' && h & 1 ? P.alt : q;
   if (e.qt === 2) return P.rondes.length && q.k === 'gate' && (wp ? h < 12 : h >= 9 && h < 11 && crew(s, e.town)[2] < 2) ? P.rondes[wp % P.rondes.length] : q;
   return wp === 0 && h % 3 === 2 && crew(s, e.town)[e.qt] < 2 ? P.alt : q;

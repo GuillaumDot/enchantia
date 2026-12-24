@@ -2,18 +2,22 @@
 // SingleWriterBoundary : ce Worker ne modifie jamais NpcHotState du thread principal ;
 // il calcule des Lod1DeltaPacket [idx, dx, dy, dHunger, dThirst, dFatigue] appliqués par main.js.
 import { MATH_CAPS } from './data_world.js';
-import { createPrng, hash2D, NPC_STRIDE_64 } from './state.js';
+import { createPrng, NPC_STRIDE_64 } from './state.js';
 
 const FL = MATH_CAPS.FLAGS;
 const DELTA_STRIDE = 6;
 
-export function genMacroWorld(seed, size = 64) {
-  const zones = new Uint8Array(size * size), c = size / 2;
+// L'île PvE (et la rive d'en face, bit 0x80) en size × size carreaux : zone (0 en mer) et octet subZone de chacun, et le graphe des zones, le même que dans le cœur
+// (zone_graph.js) : { size, step (cases par carreau), x0, y0 (coin), zones, subs, graph }. Le graphe tire tout le tracé des bourgs derrière
+// lui : il ne se charge qu'à la demande, le Worker du hors-champ n'en a pas besoin.
+export async function genMacroWorld(seed, size = 64) {
+  const { zoneGraph, subZoneAt } = await import('./zone_graph.js'), { zoneAt } = await import('./biome.js');
+  const zones = new Uint8Array(size * size), subs = new Uint8Array(size * size), x0 = -520, step = 1040 / size;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const d = Math.hypot(x - c, y - c) / c, n = (hash2D(x >> 2, y >> 2, seed) & 255) / 255;
-    zones[y * size + x] = Math.min(5, 1 + Math.floor((d * 0.85 + n * 0.25) * 5));
+    const X = Math.round(x0 + (x + 0.5) * step), Y = Math.round(x0 + (y + 0.5) * step); if (zoneAt.sea(seed, X, Y)) continue;
+    const c = subZoneAt.both(seed, X, Y); zones[y * size + x] = c & 255; subs[y * size + x] = c >> 8;
   }
-  return { size, zones };
+  return { size, step, x0, y0: x0, zones, subs, graph: zoneGraph(seed) };
 }
 
 // anchors (Int16Array [x, y] par PNJ, -32768 = aucun, npc_routine anchors) : hors-champ, chacun rentre au foyer / à la tanière
@@ -40,12 +44,13 @@ export function stepOffscreenLod1(npcBuf, count, seed, tick, px = 0, py = 0, anc
 
 const isWorker = typeof self !== 'undefined' && typeof window === 'undefined' && typeof self.postMessage === 'function';
 if (isWorker) {
-  self.onmessage = (e) => {
+  self.onmessage = async (e) => {
     const m = e.data || {};
     try {
       if (m.cmd === 'genMacroWorld') {
-        const r = genMacroWorld(m.seed >>> 0, m.size || 64);
-        self.postMessage({ cmd: m.cmd, size: r.size, zones: r.zones.buffer }, [r.zones.buffer]);
+        globalThis.ENCHANTIA_SEED ??= m.seed >>> 0; // le Worker a ses propres modules : leurs bourgs sont ceux de la graine demandée
+        const r = await genMacroWorld(m.seed >>> 0, m.size || 64);
+        self.postMessage({ cmd: m.cmd, ...r, zones: r.zones.buffer, subs: r.subs.buffer }, [r.zones.buffer, r.subs.buffer]);
       } else if (m.cmd === 'stepOffscreenLod1') {
         const r = stepOffscreenLod1(m.npcBuf, m.count, m.seed, m.tick, m.px, m.py, m.anchors ? new Int16Array(m.anchors) : null);
         self.postMessage({ cmd: m.cmd, n: r.n, deltas: r.deltas.buffer, npcBuf: m.npcBuf }, [r.deltas.buffer, m.npcBuf]);

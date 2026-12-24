@@ -5,9 +5,10 @@
 import { ROADS } from './settlement.js';
 import { PATHS } from './cart_road.js';
 import { SITES } from './settle_sites.js';
+import { OUTER } from './settle_strait.js';
 import { ROADW, roadWidth } from './road_width.js';
 
-export const BED = Object.freeze({ flat: 0.6, bank: 3.2, trail: 2, win: 5, tall: 2.4 }); // cases : plat gardé au-delà du bord, largeur du talus (route, sentier), demi-fenêtre du profil en long ; tall : hauteur (m) au-delà de laquelle le talus s'élargit, jusqu'au double
+export const BED = Object.freeze({ flat: 0.6, bank: 3.2, trail: 2, win: 5, tall: 2.4, ramp: 1.1, reach: 26 }); // cases : plat gardé au-delà du bord, largeur du talus (route, sentier), demi-fenêtre du profil en long ; tall : hauteur (m) au-delà de laquelle le talus s'élargit, jusqu'au double ; ramp : montée au plus par case (m, soit 55 %) ; reach : longueur d'une rampe taillée dans le versant
 const X = [], Y = [], HALF = [], BANK = [], FIRST = [], LAST = [], IDX = new Map(), B = 16, key = (a, b) => (a + 2048) * 4096 + b + 2048;
 const sm = (a, b, t) => { const k = t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a); return k * k * (3 - 2 * k); };
 function lay(cells, w, bank) {
@@ -17,18 +18,23 @@ function lay(cells, w, bank) {
     for (let b = (y - m) >> 4; b <= (y + m) >> 4; b++) for (let a = (x - m) >> 4; a <= (x + m) >> 4; a++) { const q = key(a, b); (IDX.get(q) || IDX.set(q, []).get(q)).push(i); }
   }
 }
-ROADS.forEach((r, i) => lay(PATHS[i], roadWidth(r), BED.bank)); SITES.forEach((t) => { if (t.path) lay(t.path, ROADW.trail, BED.trail); });
+ROADS.forEach((r, i) => lay(PATHS[i], roadWidth(r), BED.bank)); [...SITES, ...OUTER.places].forEach((t) => { if (t.path) lay(t.path, ROADW.trail, BED.trail); }); OUTER.paths.forEach((r) => lay(r.cells, ROADW.trail, BED.trail)); // et les sentiers de l'île PvP
 
 // Hauteur de la chaussée au point i du fil : moyenne des sols nus de ses voisins, plus lourde au centre. mem : cache d'un monde ;
 // bare(x, y) : { h, wet, flat }, le sol sans chemin (relief.js). La fenêtre se resserre à l'entrée d'un replat : pas de marche à la porte.
 // Près d'une rive, toute la largeur descend avec elle (bare.cap : hauteur permise au fil) : la route longe l'eau de plain-pied, ni penchée ni en surplomb.
 const capOf = (mem, i, bare) => { let v = mem.cap[i]; if (v !== v) v = mem.cap[i] = bare.cap ? bare.cap(X[i], Y[i], HALF[i]) : 1e9; return v; };
-function level(mem, i, bare) {
-  let v = mem[i]; if (v === v) return v; let g = bare(X[i], Y[i]), h = 0, w = 0; if (g.wet) return (mem[i] = 1e9); if (g.flat) return (mem[i] = g.h);
+function level(mem, i, bare) { // une rampe : d'un pont ou d'un creux, la chaussée monte au plus de ramp par case, en tranchée dans le versant (paroi de gorge, butte au bord de l'eau)
+  let v = mem[i]; if (v === v) return v; v = base(mem.raw, mem, i, bare); if (v > 1e8 || bare(X[i], Y[i]).flat) return (mem[i] = v);
+  let lo = -1e9; for (const s of [-1, 1]) for (let j = 1; j <= BED.reach; j++) { const k = i + s * j; if (k < FIRST[i] || k > LAST[i]) break; const u = base(mem.raw, mem, k, bare); if (u > 1e8) { lo = Math.max(lo, bare(X[k], Y[k]).l + 0.3 - BED.ramp * j); break; } if (u + BED.ramp * j < v) v = u + BED.ramp * j; } // jusqu'au prochain pont, qu'elle aborde à son niveau
+  return (mem[i] = Math.max(v, lo));
+}
+function base(raw, mem, i, bare) {
+  let v = raw[i]; if (v === v) return v; let g = bare(X[i], Y[i]), h = 0, w = 0; if (g.wet) return (raw[i] = 1e9); if (g.flat) return (raw[i] = g.h);
   const a = FIRST[i], b = LAST[i], h0 = g.h, top = capOf(mem, i, bare); let R = BED.win, n = 0; const H = level.H;
   for (let j = 1; j <= R; j++) for (const k of [i - j, i + j]) { if (k < a || k > b) { H[n++] = NaN; continue; } g = bare(X[k], Y[k]); if (g.wet) { H[n++] = NaN; continue; } if (g.flat && j < R) R = j; const u = g.h, fl = g.flat; H[n++] = fl ? u : Math.min(u, capOf(mem, k, bare)); }
   h = Math.min(h0, top) * (R + 1); w = R + 1; for (let j = 1; j <= R; j++) for (const u of [H[j * 2 - 2], H[j * 2 - 1]]) if (u === u) { h += u * (R + 1 - j); w += R + 1 - j; } // une case en eau ne compte pas
-  return (mem[i] = Math.min(h / w, top + 0.25));
+  return (raw[i] = Math.min(h / w, top + 0.25));
 }
 level.H = new Float64Array(BED.win * 2);
 const O = { t: 0, h: 0 };
@@ -41,4 +47,4 @@ export function bedAt(mem, x, y, bare, h0) { // h0 : sol nu de la case (un rembl
   }
   if (!(w > 0)) return null; O.t = t; O.h = h / w; return O;
 }
-bedAt.memo = () => { const m = new Float32Array(X.length).fill(NaN); m.cap = new Float32Array(X.length).fill(NaN); return m; }; // à neuf pour chaque monde (relief.js)
+bedAt.memo = () => { const m = new Float32Array(X.length).fill(NaN); m.cap = new Float32Array(X.length).fill(NaN); m.raw = new Float32Array(X.length).fill(NaN); return m; }; // à neuf pour chaque monde (relief.js)

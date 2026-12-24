@@ -42,7 +42,7 @@ export function feedNightFx(app, ev) {
       else if (e.k === 'woken') say(app, s, e.idx, SAY.woken);
     } else if (e.t === 'ward' && (e.k === 'burgled' || e.k === 'thief')) {
       const t = SETTLEMENTS[e.p], r = roomById(e.rid); if (!t || !near(s, t.x, t.y, (t.r | 0) + 20)) continue;
-      toast(app, e.k === 'thief' ? `Le guet de ${placeName(e.p)} a surpris un voleur.` : `On a forcé ${r ? (r.name === 'Demeure' ? 'la Demeure' : 'une ' + r.name.toLowerCase()) : 'une maison'} à ${placeName(e.p)} cette nuit.`);
+      toast(app, e.k === 'thief' ? `Le guet ${placeName.of(e.p)} a surpris un voleur.` : `On a forcé ${r ? (r.name === 'Demeure' ? 'la Demeure' : 'une ' + r.name.toLowerCase()) : 'une maison'} ${placeName.at(e.p)} cette nuit.`);
     }
   }
 }

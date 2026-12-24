@@ -7,14 +7,14 @@ import { openDialog } from './ui_dialog.js';
 import { lifeToast } from './life_fx.js';
 import { fadeTransition } from './gfx_camera.js';
 import { hapticTap } from './native_bridge.js';
-import { soc, PLACES, reputeOf, standing, STAND_FR, deedLine, placeName, DEEDS } from './repute.js';
+import { soc, PLACES, reputeOf, standing, STAND_FR, deedLine, placeName, placeAt, DEEDS } from './repute.js';
 import { jailMenu, jailChoose, wantedLevel } from './justice.js';
 import { terror, ashLine, ASH_FR, ashStage } from './ashes.js';
 import { LAW_LINE, lawEnter, renderLaws } from './ui_laws.js';
 import { AMITY_TOAST } from './amity_lines.js';
 
 const N = {}, LVL = ['', 'tapage', 'vol', 'crime de sang'], KEYS = Object.keys(DEEDS), FACTIONS = [['g', 'La garde'], ['m', 'Les marchands'], ['o', 'Les hors-la-loi']];
-const MOVED = { jailed: 1, released: 1, jailbreak: 1, expelled: 1 }; // le héros a été déplacé : fondu au noir, décor recalé
+const MOVED = { jailed: 1, released: 1, jailbreak: 1, expelled: 1, under_go: 1 }; // le héros a été déplacé : fondu au noir, décor recalé
 const mineKid = (s, i) => ((s.ext[s.playerIdx] || {}).children || []).includes(i);
 const LINE = {
   deed: (s, e) => deedLine(e.kind, e.n, e.lvl),
@@ -31,7 +31,8 @@ const LINE = {
   grown: (s, e) => (mineKid(s, e.idx) ? `Ton enfant grandit : le voilà ${['nourrisson', 'enfant', 'adolescent', 'adulte, prêt à reprendre ton nom'][e.stage]}.` : ''),
   home: (s, e) => (e.meal ? 'Chez toi. Une odeur de soupe t\'accueille.' : e.fire ? 'Chez toi. Le feu est allumé.' : 'Chez toi.'),
   separation: (s, e) => (e.kind === 'heart' ? 'La maison est vide. Sur la table, une alliance.' : ''),
-  exodus: (s, e) => `${e.n} âme${e.n > 1 ? 's ont' : ' a'} quitté ${placeName(e.town)}${e.ghost ? ' : il n\'y reste plus personne.' : ', baluchon sur l\'épaule.'}`,
+  exodus: (s, e) => { // trois émetteurs : ashes.js { town (quitté), n, fam, ghost } ; livelihood.js et zone_move.js, tête par tête { idx, from (quitté), town (qui l'accueille) }
+    const n = e.n || 1, from = e.from ?? e.town; return `${n > 1 ? n + ' âmes ont' : 'Une âme a'} quitté ${placeName(from)}${e.ghost ? '\u00a0: il n\'y reste plus personne.' : e.from !== undefined && e.from !== e.town ? `, baluchon sur l'épaule, pour s'établir ${placeName.at(e.town)}.` : ', baluchon sur l\'épaule.'}`; },
   ash: (s, e) => `${ASH_FR[e.stage]}.`,
   tithe: (s, e) => `Les hameaux te versent la dîme des cendres : ${e.n} c.`
 };
@@ -42,10 +43,18 @@ function jailSheet(app) {
     bye: 'Rester là', menu: jailMenu(s), onPick: (k) => jailChoose(s, k).text });
 }
 
+// Une famille part tête par tête : une seule phrase, et seulement pour qui se trouve au bourg quitté ou au bourg qui l'accueille.
+function leaving(s, ev) {
+  if (!ev.some((e) => e.t === 'exodus' && e.from !== undefined)) return ev; const out = [], by = {}, p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, N) : null, here = p ? placeAt(p.gridX, p.gridY) : -1;
+  for (const e of ev) { if (e.t !== 'exodus' || e.from === undefined) { out.push(e); continue; } const k = e.from + ':' + e.town; if (by[k]) by[k].n++; else if (here >= 0 && (here === e.from || here === e.town)) out.push(by[k] = { ...e, n: 1 }); }
+  return out;
+}
+feedSocietyFx.leaving = leaving; feedSocietyFx.line = (s, e) => (LINE[e.t] ? LINE[e.t](s, e) : '');
+
 // Événements du cœur (main.onEvents, à chaque image) : bandeaux un par un, interpellation, geôle. Retourne le nombre de bandeaux en attente.
 export function feedSocietyFx(app, ev) {
   const s = app.state, U = app.socUi || (app.socUi = { q: [], t: 0, next: 0 }), now = typeof performance !== 'undefined' ? performance.now() : 0;
-  for (const e of ev) {
+  for (const e of leaving(s, ev)) {
     const f = LINE[e.t] || LAW_LINE[e.t] || AMITY_TOAST[e.t], line = f ? f(s, e) : ''; // pactes, portes fermées, rixes, octroi : seulement là où se tient le héros (amity_lines.js)
     if (line && U.q[U.q.length - 1] !== line) U.q.push(line);
     if (e.t === 'halt' || (e.t === 'intrude' && e.k === 'gullible' && e.tg === s.playerIdx)) { hapticTap('heavy'); openDialog.hail(app, e.idx, e.t === 'halt' ? 14 : 6); U.next = now + 1500; } // interpellé, ou trouvé chez quelqu'un (intrude.js)

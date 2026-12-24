@@ -3,7 +3,7 @@
 // stade de décomposition, entrées de grotte découvertes, ponton + barque du port, barque du joueur sur l'eau, anguilles.
 // Pivots animés : ailes du moulin (Pivot_Sails, Z), meule (Pivot_Stone, Y), rames (Pivot_OarL/R).
 import { BUILT, thingAt } from './thing_at.js';
-import { MATH_CAPS, ORES } from './data_world.js';
+import { MATH_CAPS } from './data_world.js'; import { veinOf } from './zone_res.js';
 import { getNpc, hash2D } from './state.js';
 import { getCell } from './grid.js';
 import { getAssetSync } from './asset_manifest.js';
@@ -14,6 +14,7 @@ import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même ho
 import { workLook } from './elem_look.js';
 import { stepPlots } from './gfx_plots.js';
 import { BUILD_CATALOG } from './build_world.js';
+import { syncRiver } from './gfx_river.js'; import { syncFoyers } from './gfx_foyer.js'; import { findBoat } from './artery_use.js';
 
 const FL = MATH_CAPS.FLAGS, FAR = 22, N = {};
 const LIT = { forge_master: [0, 1.0, 0, 0.7] }; // foyer de la grande forge : flammes + lumière (gfx_fire)
@@ -91,12 +92,12 @@ function syncOres(ctx, B, s, p) { // un filon par case de minerai visible (même
   for (let y = p.gridY - half; y <= p.gridY + half && k < 32; y++) for (let x = p.gridX - half; x <= p.gridX + half && k < 32; x++) {
     if ((getCell(s.grid, x, y) & 15) !== 6) continue;
     const h = hash2D(x, y, s.seed ^ 0x0e); k++;
-    B.ores.push(x, y, h % ORES.length, h);
+    B.ores.push(x, y, veinOf(s.seed, x, y).mesh, h);
   }
 }
 function placeOres(ctx, B) {
   const o = B.ores || [];
-  for (let i = 0; i < o.length; i += 4) want(ctx, B, 'o' + o[i] + ',' + o[i + 1], B.mined.has(o[i] + ',' + o[i + 1]) ? 'prop_ore_vein_mined' : 'ore_' + ORES[o[i + 2]].key, o[i] * 2, groundY(ctx, o[i], o[i + 1]) - 0.05, o[i + 1] * 2, ((o[i + 3] >>> 8) % 628) / 100, 0.9 + ((o[i + 3] >>> 4) & 7) * 0.04);
+  for (let i = 0; i < o.length; i += 4) want(ctx, B, 'o' + o[i] + ',' + o[i + 1], B.mined.has(o[i] + ',' + o[i + 1]) ? 'prop_ore_vein_mined' : o[i + 2], o[i] * 2, groundY(ctx, o[i], o[i + 1]) - 0.05, o[i + 1] * 2, ((o[i + 3] >>> 8) % 628) / 100, 0.9 + ((o[i + 3] >>> 4) & 7) * 0.04);
 }
 
 function findPort(s) { // rive la plus proche de la taverne du port : ponton côté terre vers -Z, côté eau vers +Z
@@ -122,6 +123,7 @@ function syncPort(ctx, B, s, p) {
 function syncWater(ctx, B, s, p) { // barque du joueur (explore.craftWatercraft) + anguilles dans l'eau proche
   const e = s.ext[s.playerIdx], onWater = (getCell(s.grid, p.gridX, p.gridY) & 15) === 4, m = ctx.entityMeshes.get(p.entityId);
   B.boat = e && e.afloat && onWater && m ? want(ctx, B, 'boat', 'boat_barque', m.position.x, waterY(ctx, p.gridX, p.gridY, m.position.y), m.position.z, m.rotation.y) : null;
+  const q = findBoat.rest(s); if (q && Math.hypot(q.x - p.gridX, q.y - p.gridY) < 40) want(ctx, B, 'boat0', 'boat_barque', q.x * 2, (getCell(s.grid, q.x, q.y) & 15) === 4 ? waterY(ctx, q.x, q.y, groundY(ctx, q.x, q.y)) : groundY(ctx, q.x, q.y) + 0.1, q.y * 2, ((q.x * 7 + q.y * 3) % 6)); // laissée au bord : elle y est, on la retrouve des yeux
   let k = 0;
   for (let y = p.gridY - 9; y <= p.gridY + 9 && k < 3; y += 3) for (let x = p.gridX - 9; x <= p.gridX + 9 && k < 3; x += 3) {
     const h = hash2D(x, y, s.seed ^ 0xee1); if (h % 7 || (getCell(s.grid, x, y) & 15) !== 4) continue;
@@ -144,11 +146,11 @@ export function stepBuild(ctx, s, p, dt) { // par frame : pivots ; 2 fois par se
   if ((B.t += dt) > 0.5 && ctx.hmap) {
     B.t = 0; B.seen.clear();
     if ((B.ore += 0.5) > 4 || Math.abs(B.cx - p.gridX) + Math.abs(B.cy - p.gridY) > 3) { B.ore = 0; B.cx = p.gridX; B.cy = p.gridY; syncOres(ctx, B, s, p); }
-    syncStructures(ctx, B, s, p); syncCorpses(ctx, B, s, p); syncWork(ctx, B, s, p); syncSites(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); leafLitter(ctx, B, s, p);
+    syncStructures(ctx, B, s, p); syncCorpses(ctx, B, s, p); syncWork(ctx, B, s, p); syncSites(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); syncRiver(ctx, B, s, p, { want, waterY, groundY }); syncFoyers(ctx, B, s, p, { want, groundY }); leafLitter(ctx, B, s, p);
     for (const [id, o] of B.objs) if (!B.seen.has(id)) drop(ctx, B, id, o);
     B.mills = (ctx.setPieces || []).filter((a) => a.userData.key === 'bldg_mill');
   }
-  stepPlots(ctx, s, p, dt);
+  stepPlots(ctx, s, p, dt); syncRiver.frame(ctx, B, s, dt);
  
   for (const a of B.mills || []) { if (!a.visible || a.userData.procedural) continue; const pv = pivot(a, 'Pivot_Sails'); if (pv) pv.rotation.z += dt * 0.6; } // ≈ 0,6 rad/s
   const m = ctx.entityMeshes.get(p.entityId);

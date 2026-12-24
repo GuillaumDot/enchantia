@@ -8,7 +8,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { isPredator } from './beast_mood.js';
 import { townMeal, townPay } from './economy.js';
-import { recOf } from './causes.js';
+import { recOf } from './causes.js'; import { faunaOf } from './fauna.js';
 import { wagePay, potOf } from './livelihood.js';
 import { mineMeal, minePay } from './mine.js';
 import { barnOf, hayShort } from './fodder.js'; import { graze } from './pasture.js'; import { thirstHour } from './wild_water.js';
@@ -52,6 +52,7 @@ function human(s, i, n, e, hour, winter) {
 }
 
 function beast(s, i, n, e, hour, winter) {
+  if (faunaOf(e) && faunaOf(e).still) return; // de pierre : ni faim ni soif
   const asleep = n.bitFlags & FL.ASLEEP;
   thirstHour(s, i, n, e, hour, winter); // la soif des bêtes sauvages : elles vont boire à la rivière, à l'étang (wild_water.js)
   if (isPredator(n, e) || e.boss) {

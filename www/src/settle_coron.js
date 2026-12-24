@@ -5,7 +5,7 @@
 // (mine_jobs.coronFolk) : piqueurs, boiseurs, herscheurs, trieuses, porion, galibots. Rien ni personne là par hasard : on loge près
 // de la fosse parce qu'on y descend chaque matin. MINES : registre des mines, lu par mine.js (filon, carreau, paie).
 import { TC, hf, at, disk, track, fillRect } from './settle_grid.js';
-import { fit, wetAt } from './settle_land.js';
+import { fit, wetAt, probe } from './settle_land.js';
 import { fenceRun } from './fence_line.js';
 
 // Puits ajoutés au grand monde, posés après les points remarquables (les ids des lieux déjà nommés ne bougent pas).
@@ -31,9 +31,9 @@ function freeAt(x, y, R, towns, sites, self) { // disque sans route, ni lot, ni 
 // Où poser le coron de la mine m : au sec et au plat, à 14-24 cases du carreau, de préférence du côté du bourg ou de la route.
 function spotOf(m, towns, sites, self) {
   const T = towns.find((q) => q.id === m.tutor), aim = T ? Math.atan2(T.y - m.y, T.x - m.x) : 0; let best = null, bs = -1e9;
-  for (let i = 0; i < 24; i++) for (let d = CORON.near; d <= CORON.far; d += 2.5) {
-    const a = aim + (i & 1 ? -1 : 1) * ((i + 1) >> 1) * 0.27, x = Math.round(m.x + Math.cos(a) * d), y = Math.round(m.y + Math.sin(a) * d);
-    if (!freeAt(x, y, CORON.r + 2, towns, sites, self)) continue;
+  for (let f = 1; f < 3 && !best; f++) for (let i = 0; i < 24 * f; i++) for (let d = CORON.near; d <= CORON.far; d += 2.5 / f) { // pays serré : un second tour, deux fois plus fin et une case plus près
+    const a = aim + (i & 1 ? -1 : 1) * ((i + 1) >> 1) * 0.27 / f, x = Math.round(m.x + Math.cos(a) * d), y = Math.round(m.y + Math.sin(a) * d);
+    if (!freeAt(x, y, CORON.r + 3 - f, towns, sites, self)) continue;
     const sc = fit('', x, y, CORON.r - 1) - (d - CORON.near) * 0.12 - ((i + 1) >> 1) * 0.05 + (hf(x, y, 0xc0a) - 0.5) * 0.6;
     if (sc > bs) { bs = sc; best = { x, y }; }
   }
@@ -66,13 +66,15 @@ function build(t, m, style) {
 export function layoutCorons(towns, sites) {
   MINES.length = 0;
   const near = (x, y) => { let b = -1, bd = 1e9; for (const T of towns) if (T.r > 0) { const d = Math.hypot(T.x - x, T.y - y); if (d < bd) { bd = d; b = T.id; } } return b; };
-  for (const T of towns) { const s = T.spots && T.spots.mine; if (s) MINES.push({ key: T.key, name: `Mine de ${T.name}`, x: s.x, y: s.y, cave: s.cave, ore: 'iron', town: T.id, site: -1, tutor: T.id, style: T.style }); }
-  for (const q of sites) if (q.kind === 'mine') MINES.push({ key: q.key, name: q.name, x: q.x, y: q.y, cave: q.cave, ore: q.ore || 'iron', town: -1, site: q.id, tutor: near(q.x, q.y), of: q.of, style: q.zone >= 3 ? 'wood' : '' });
+  const own = (T) => { const s = T.spots && T.spots.mine; if (s) MINES.push({ key: T.key, name: `Mine ${/^Les /.test(T.name) ? 'des ' + T.name.slice(4) : 'de ' + T.name}`, x: s.x, y: s.y, cave: s.cave, ore: 'iron', town: T.id, site: -1, tutor: T.id, style: T.style }); };
+  for (const T of towns) if (!T.at) own(T);
+  for (const q of sites) if (q.kind === 'mine') MINES.push({ key: q.key, name: q.name, x: q.x, y: q.y, cave: q.cave, ore: q.ore || 'iron', town: -1, site: q.id, tutor: near(q.x, q.y), of: q.of, style: q.zone >= 3 ? 'wood' : '', zone: q.zone });
+  for (const T of towns) if (T.at) own(T); // la mine des Étançons (settlement.js) en dernier : les corons d'avant gardent leur identifiant
   for (const m of MINES) {
-    const T = towns.find((q) => q.id === m.town), t = { key: 'coron_' + m.key, name: `Coron ${m.of || (T ? 'de ' + T.name : '')}`.trim(), kind: 'coron', mine: m.key, r: CORON.r, n: T ? CORON.big : CORON.n,
-      id: 100 + sites.length, zone: T ? T.zone || 1 : 2, amb: 0, lots: [], props: [], anchors: [], x: 0, y: 0 };
+    const T = towns.find((q) => q.id === m.town), t = { key: 'coron_' + m.key, name: `Coron ${m.of || (T ? m.name.slice(5) : '')}`.trim(), kind: 'coron', mine: m.key, r: CORON.r, n: T ? CORON.big : CORON.n,
+      id: 100 + sites.length, zone: 2, amb: 0, lots: [], props: [], anchors: [], x: 0, y: 0 };
     const sp = spotOf(m, towns, sites, t); if (!sp) continue;
-    t.x = sp.x; t.y = sp.y; build(t, m, m.style || ''); m.coron = t.id; sites.push(t);
+    t.x = sp.x; t.y = sp.y; t.zone = probe.zone(t.x, t.y, T ? T.zone : 0); build(t, m, m.style || ''); m.coron = t.id; sites.push(t);
   }
   return MINES.length;
 }

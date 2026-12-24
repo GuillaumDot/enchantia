@@ -87,6 +87,14 @@ body.enc-fige #game { filter: sepia(.9) saturate(.55) contrast(1.2) brightness(.
 /* ── Titres et annonces dans la même police d'imprimeur ─────────────────────────────────────────── */
 #welcome h1 { font: 34px/1 var(--fell); letter-spacing: .1em; font-variant: normal; }
 #toast, .hud-toast { font-family: var(--fell); font-variant: normal; }
+/* Entrer dans un pays : son nom, puis son état en petit (zone_fx.js). Rien pendant un combat, même déjà affiché. */
+.hud-toast .zn { display: block; font: 20px/1.15 var(--fell); letter-spacing: .06em; color: #f1dfb6; } .hud-toast .zn + small { display: block; font-size: 13px; letter-spacing: .03em; color: #cfbf9a; }
+.hud-toast:has(.zn) { display: block; max-width: 94vw; white-space: nowrap; } #hud.in-combat .hud-toast:has(.zn) { opacity: 0; }
+/* La page des pays (ui_zones.js) : une rangée de pays qui défile du doigt, puis la fiche en deux colonnes quand l'écran est large. */
+.zn-bar { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; } .zn-bar::-webkit-scrollbar { display: none; }
+.zn-bar button { flex: none; min-height: 40px; padding: 4px 14px; font: 14px/1.1 var(--fell); border-bottom: 3px solid var(--zn); } .zn-bar button.on { color: var(--gold-hi); border-color: var(--zn); } .zn-bar button.here::before { content: '⌖ '; color: var(--gold); }
+.zn-sheet { columns: 2 320px; column-gap: 10px; } .zn-sheet .guide { break-inside: avoid; margin: 0 0 10px; padding: 9px 12px; border-radius: 6px; } .zn-sheet h4 { margin: 0 0 4px; } .zn-sheet p { margin: 4px 0; line-height: 1.4; } .zn-sheet .guide > button { min-height: 40px; margin-top: 6px; }
+.zn-sub i { display: inline-block; width: 22px; font-style: normal; color: var(--gold); }
 .sh-who b { font-family: var(--fell); font-variant: normal; letter-spacing: .04em; font-size: 21px; }
 
 /* ── HUD : plus rien ne se chevauche ──────────────────────────────────────────────────────────── */

@@ -7,11 +7,11 @@ import { getCell, checkClearance } from './grid.js'; import { packItems, unpackI
 import { bury, heirs, succeed } from './dynasty.js'; import { keepFight } from './fight_keep.js';
 import { groundSave, groundLoad } from './ground.js';
 import { lzwUnpack } from './pack.js';
-import { flatePack, flateUnpack } from './pack_flate.js';
+import { flatePack, flateUnpack } from './pack_flate.js'; import { farFog } from './fog_far.js';
 
-const FL = MATH_CAPS.FLAGS, VERSION = 22, MAGIC = 0x31434e45; // 'ENC1' ; 22 : bourgs nés de la graine (une partie d'avant, 21, n'a plus son monde : écartée, boot.js fait de même)
+const FL = MATH_CAPS.FLAGS, VERSION = 23, MAGIC = 0x31434e45; // 'ENC1' ; 23 : deux îles, zones à variantes (22 : bourgs nés de la graine ; une partie d'avant n'a plus son monde : écartée, boot.js fait de même)
 const GK = (M, v) => Object.keys(M).filter((k) => (M[k].v | 0) === v), GEAR_KEYS = [...GK(WEAPON_MATRIX, 0), ...GK(ARMOR_MATRIX, 0), ...GK(WEAPON_MATRIX, 2), ...GK(ARMOR_MATRIX, 2)]; // v: 2 = ajoutés après coup, à la fin : les indices des anciennes sauvegardes restent justes
-const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, JSONZ: 9, NPCZ: 10, NPCC: 11, EDITC: 12, ARMS: 21 }, ZIP = 32; // ZIP + n : le bloc n compressé (pack_flate.js) ; NPCC, EDITC : êtres et cases par colonnes ; JSONZ, NPCZ (pack.js), NPCS, EDITS : anciennes sauvegardes, toujours lues // ARMS : pièces, nom et morts des objets forgés (4 octets chacun)
+const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, JSONZ: 9, NPCZ: 10, NPCC: 11, EDITC: 12, FOGX: 13, ARMS: 21 }, ZIP = 32; // ZIP + n : le bloc n compressé (pack_flate.js) ; NPCC, EDITC : êtres et cases par colonnes ; JSONZ, NPCZ (pack.js), NPCS, EDITS : anciennes sauvegardes, toujours lues // ARMS : pièces, nom et morts des objets forgés (4 octets chacun) ; FOGX : brouillard au loin (fog_far.js), absent tant qu'on n'est pas sorti du carré du départ
 let CRC_T = null;
 // Les êtres colonne par colonne (l'octet k de chacun à la suite), puis compressés (pack_flate.js) : 64 o/être -> ~9.
 const cols = (u, w, back = false) => { const n = u.length / w, o = new Uint8Array(u.length); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) if (back) o[i * w + k] = u[k * n + i]; else o[k * n + i] = u[i * w + k]; return o; };
@@ -75,7 +75,7 @@ function encode(s, seq) {
   const json = { ext, structures: s.structures, fields: s.fields, pens: s.pens, domains: s.domains, pins: s.pins, settings: s.settings, cut: s.cut, quests: (s.quests || []).slice(-24), soc: s.soc,
     nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8), w: s.w, gnd: groundSave(s), kit: 1 }; // gnd : objets laissés au sol (ground.js) ; kit : tenues de métier déduites (outfit.js)
   push(T.JSON, new TextEncoder().encode(JSON.stringify(json))); // 5 fois plus petit une fois compressé
-  push(T.FOG, s.fog);
+  push(T.FOG, s.fog); if (s.fogx && s.fogx.size) push(T.FOGX, farFog.pack(s));
   const size = 10 + parts.reduce((a, [, u]) => a + 5 + u.length, 0) + 4, out = new Uint8Array(size), dv = new DataView(out.buffer);
   dv.setUint32(0, MAGIC, true); dv.setUint16(4, VERSION, true); dv.setUint32(6, seq, true);
   let p = 10;
@@ -120,7 +120,7 @@ function decode(bytes) {
   s.grid.cut = s.cut; // ressources récoltées (souches, gravats ; repousse interact_env)
   worn.forEach((w, i) => { const g = w ? kitOf.gear(s, i) : null; if (g) s.ext[i].gear = g; });
   if (j.nodes) s.savedNodes = j.nodes;
-  s.fog.set(tags[T.FOG]);
+  s.fog.set(tags[T.FOG]); farFog.load(s, tags[T.FOGX]);
   return { state: s, seq: dv.getUint32(6, true) };
 }
 

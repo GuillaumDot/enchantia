@@ -4,7 +4,7 @@ import { WEAPON_MATRIX, ARMOR_MATRIX, ALCHEMY_MATRIX, RECIPES } from './data_gea
 import { craftGear, brewAlchemy, cookMeal, brewDrink } from './crafting.js';
 import { craftAtBench } from './building.js';
 import { itemInfo } from './inventory.js';
-import { SEW_BOOK, SEW_WHERE } from './surv_items.js'; import { CLOTH_BOOK } from './textile.js';
+import { SEW_BOOK, SEW_WHERE } from './surv_items.js'; import { CLOTH_BOOK } from './textile.js'; import { RES_BOOK, RES_WHERE } from './zone_craft.js';
 
 export const CRAFT_CATS = [['all', 'Tout'], ['weapon', 'Armes'], ['armor', 'Armures'], ['ammo', 'Munitions'], ['care', 'Soins'],
   ['food', 'Cuisine'], ['potion', 'Alchimie'], ['tool', 'Outils'], ['build', 'Construction'], ['trap', 'Pièges'], ['material', 'Matériaux']];
@@ -20,7 +20,7 @@ const FR = { ore_iron: 'Minerai de fer', ore_coal: 'Charbon', ingot_iron: 'Lingo
 const EFFECT_FR = { antiseptic: 'Antiseptique', poison: 'Poison', clot: 'Coagulant', sleep: 'Somnifère', warm: 'Réchauffant', fire_oil: 'Huile de feu' };
 const MAT_ORDER = ['wood', 'bronze', 'iron', 'steel', 'silver', 'starsteel'];
 // où trouver un ingrédient manquant (indice court affiché sous l'ingrédient)
-const WHERE = [[/^log$/, 'Abattre un arbre (hache)'], [/^(twig|branch)$/, 'Bois mort au pied des arbres (à la main)'], [/^plank$/, 'Bûches à l\'établi à bois'], [/^stone$/, 'Casser une roche (pioche)'], [/^ore_/, 'Miner un filon (pioche)'],
+const WHERE = [[/^log$/, 'Abattre un arbre (hache)'], [/^(twig|branch)$/, 'Bois mort au pied des arbres (à la main)'], [/^plank$/, 'Bûches à l\'établi à bois'], [/^stone$/, 'Casser une roche (pioche)'], ...RES_WHERE, [/^ore_/, 'Miner un filon (pioche)'],
   [/^ingot_(iron|steel)$/, 'Fondre du minerai à la forge'], [/^ingot_/, 'Marchand ou butin'], [/^(leather|hide|pelt|meat|feather|fat)$/, 'Chasser un animal'],
   [/^(wheat|barley|turnip|flax|hops|grape)$/, 'Cultiver ou acheter'], [/^(milk|wool|honey|egg)$/, 'Élevage ou marché'], [/^fish$/, 'Pêcher (canne)'], [/^reed$/, 'Cueillir au bord de l\'eau'],
   [/^(sage|nightshade|yarrow|mandrake|moss|ember_root)$/, 'Cueillir dans la nature'], [/^(water|spirit|oil|salt)$/, 'Marchand ou taverne']];
@@ -30,6 +30,8 @@ export const whereOf = (k) => { for (const [re, t] of SEW_WHERE) if (re.test(k))
 const iconOf = (k, cat) => cat === 'tool' ? itemInfo(k).icon : cat === 'trap' ? 'trap' : cat === 'potion' ? 'potion' : itemInfo(k).icon;
 const v = (out, inp, make, extra = {}) => ({ out, inp, make, n: 1, ...extra });
 
+const OF = / (?:de |d')(bois|bronze|fer|acier|argent|astracier)$/; // « Épée d'acier » : la pièce, et sa matière
+
 let BOOK = null;
 function build() { // catalogue figé, construit une fois (les matrices sont constantes)
   const book = [], add = (r) => book.push(r);
@@ -38,9 +40,9 @@ function build() { // catalogue figé, construit une fois (les matrices sont con
   for (const k in ARMOR_MATRIX) { const a = ARMOR_MATRIX[k]; (groups['a_' + a.base] || (groups['a_' + a.base] = { cat: 'armor', keys: [] })).keys.push(k); }
   for (const g in groups) {
     const keys = groups[g].keys.sort((a, b) => MAT_ORDER.indexOf(a.split('_').pop()) - MAT_ORDER.indexOf(b.split('_').pop()));
-    const l0 = itemInfo(keys[0]).label, base = l0.slice(0, l0.lastIndexOf(' de '));
+    const l0 = itemInfo(keys[0]).label, base = l0.replace(OF, '');
     add({ id: g, cat: groups[g].cat, label: base, bench: 'forge', icon: itemInfo(keys[0]).icon,
-      vars: keys.map((k) => v(k, craftGear.cost(k), (s, i) => craftGear(s, i, k), { tag: itemInfo(k).label.split(' de ').pop(), mat: itemInfo(k).mat })) });
+      vars: keys.map((k) => v(k, craftGear.cost(k), (s, i) => craftGear(s, i, k), { tag: (OF.exec(itemInfo(k).label) || ['', itemInfo(k).label])[1], mat: itemInfo(k).mat })) });
   }
   const CAT = { arrow: 'ammo', bolt: 'ammo', bandage: 'care', tourniquet: 'care', peg: 'care', hook: 'care', articulated: 'care',
     hatchet: 'tool', pickaxe: 'tool', torch: 'tool', campfire: 'tool', sickle: 'tool', rod: 'tool', ingot_iron: 'material', ingot_steel: 'material', plank: 'material', stone_block: 'material',
@@ -50,7 +52,7 @@ function build() { // catalogue figé, construit une fois (les matrices sont con
     const make = n === 1 && (r.bench === 'wood' || r.bench === 'stone') ? (s, i) => craftAtBench(s, i, r.bench, k) : (s, i) => craftGear(s, i, k);
     add({ id: k, cat, label: labelOf(k), bench: r.bench, icon: iconOf(k, cat), vars: [v(r.out, r.inp, make, { n })] });
   }
-  for (const r of [...SEW_BOOK, ...CLOTH_BOOK]) add(r); // fil, corde, aiguille en os, gourde en peau (surv_items.js)
+  for (const r of [...SEW_BOOK, ...CLOTH_BOOK, ...RES_BOOK]) add(r); // fil, corde, aiguille en os, gourde en peau (surv_items.js)
   for (const m in cookMeal.need) add({ id: m, cat: 'food', label: m === 'fish' ? 'Poisson grillé' : labelOf(m), bench: 'fire', icon: 'food', vars: [v(m, cookMeal.need[m], (s, i) => cookMeal(s, i, m))] });
   for (const d in brewDrink.need) add({ id: d, cat: 'food', label: labelOf(d), bench: 'fire', icon: 'drink', vars: [v(d, brewDrink.need[d], (s, i) => brewDrink(s, i, d))] });
   const herbs = {};

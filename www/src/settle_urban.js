@@ -14,7 +14,7 @@ const face = (dx, dy) => Math.atan2(dx, dy); // rotation d'un décor dont la fa�
 export function urbanDress(t) {
   const P = t.plan, city = t.kind === 'city', free = (x, y) => at(x, y) <= TC.YARD, lim = 2 * P.rd - P.c * P.rd / P.W - 1;
   const inside = (x, y) => Math.abs(x - t.x) + Math.abs(y - t.y) <= lim; // en deçà du chemin de ronde (pans coupés)
-  const A = (k, x, y, rot = 0, sx = 1) => t.props.push({ k, x, y, rot, sx });
+  const A = (k, x, y, rot = 0, sx = 1) => { if (!put.bed || !put.bed(x, y)) t.props.push({ k, x, y, rot, sx }); }; // rien dans le lit du fleuve
   const soft = (k, x, y, rot) => { if (free(x, y)) A(k, x, y, rot); }; // jamais sur une rue ni dans une maison
   t.stalls = [];
   const stall = (x, y, dx, dy, i) => { // étal tourné vers (dx, dy), marchand devant, ballots derrière
@@ -55,14 +55,17 @@ export function urbanDress(t) {
   }
   // Avenues et portes
   for (const q of t.gates) {
-    const [nx, ny] = SIDE[q.s], tx = -ny, ty = nx, c = q.o + Math.sign(q.o) * 0.5; // c : axe de l'avenue
-    for (let d = P.av + 2, i = 0; d < P.W - 2; d += city ? 4 : 3, i++) { const sd = i & 1 ? 1 : -1, o = c + sd * 0.85; A('prop_lantern', t.x + nx * d + (nx ? 0 : o), t.y + ny * d + (ny ? 0 : o), q.a); }
+    const [nx, ny] = SIDE[q.s], tx = -ny, ty = nx, c = q.ax; // axe de l'avenue
+    for (let d = P.av + 2, i = 0; d < P.W - 2; d += city ? 4 : 3, i++) { const sd = i & 1 ? 1 : -1, o = c + sd * (q.hw - 0.15); A('prop_lantern', t.x + nx * d + (nx ? 0 : o), t.y + ny * d + (ny ? 0 : o), q.a); }
     const gx = t.x + q.lx, gy = t.y + q.ly;
     for (const sd of [-1, 1]) { A('torch_wall', gx + tx * sd * 1.3 + nx * 0.9, gy + ty * sd * 1.3 + ny * 0.9, face(nx, ny)); if (q.road && city) A('banner_z5', gx + tx * sd * 2.6 + nx * 2.2, gy + ty * sd * 2.6 + ny * 2.2, face(nx, ny)); }
     soft('prop_brazier', gx - nx * 2.5 + tx * 2.2 * Math.sign(q.o), gy - ny * 2.5 + ty * 2.2 * Math.sign(q.o), 0);
-    if (q.road) A('signpost', q.x + nx * 1.5 + tx * 1.9, q.y + ny * 1.5 + ty * 1.9, face(nx, ny)); // au bout du faubourg, là où part la route
+    if (q.road) { const sd = put.bed && put.bed(q.x + nx * 1.5 + tx * 1.9, q.y + ny * 1.5 + ty * 1.9) ? -1.9 : 1.9; A('signpost', q.x + nx * 1.5 + tx * sd, q.y + ny * 1.5 + ty * sd, face(nx, ny)); } // au bout du faubourg, là où part la route
   }
-  if (city) for (const a of P.lines) for (const b of P.lines) if (Math.abs(a) !== Math.abs(b)) A('prop_lantern', t.x + a + Math.sign(a) * 0.4, t.y + b + Math.sign(b) * 0.4, 0); // carrefours des rues
+  if (city) for (const a of P.lines) for (const b of P.lines) if (Math.abs(a) !== Math.abs(b)) { // carrefours des rues ; sur la Route Royale, au bord de la chaussée
+    let x = a + Math.sign(a) * 0.4, y = b + Math.sign(b) * 0.4; for (const q of t.gates) if (q.royal) { const [nx, ny] = SIDE[q.s]; if (nx && x * nx > 0 && Math.abs(y - q.ax) < 1.5) y = q.ax + Math.sign(y) * 1.4; else if (ny && y * ny > 0 && Math.abs(x - q.ax) < 1.5) x = q.ax + Math.sign(x) * 1.4; }
+    A('prop_lantern', t.x + x, t.y + y, 0);
+  }
   // Cours des maisons selon le quartier ; arbre dans les jardins des notables
   for (const l of t.lots) {
     if (!l.yard || l.kind === 'shack') continue;

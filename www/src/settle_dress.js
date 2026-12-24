@@ -19,11 +19,12 @@ export function dressTown(t, st, k) {
 function faubourg(t, st, k) { // cabanes adossées à la route juste hors les murs : la ville déborde de son enceinte
   for (const s of st) {
     if (!s.road || s.post) continue;
-    const g = t.gates.find((q) => q.a === s.a), dx = Math.cos(s.a), dy = Math.sin(s.a), len = k.plan ? 9 : 6;
+    const g = t.gates.find((q) => q.a === s.a), dx = Math.cos(s.a), dy = Math.sin(s.a), len = k.plan ? 9 : 6, off = g.royal ? 3 : 2.6;
+    if (g.royal) { const m = Math.abs(dx) > 0.5 ? 'y' : 'x', c = t[m] + g.ax; for (let u = 0; u <= len; u++) for (let j = -1; j <= 1; j++) put(m === 'y' ? g.x + dx * u : c + j, m === 'y' ? c + j : g.y + dy * u, TC.STREET); g[m] = c; } // Route Royale : trois cases, sur l'axe de l'avenue
     for (let u = 0; u <= len; u += 0.5) put(g.x + dx * u, g.y + dy * u, TC.STREET);
     for (let u = k.plan ? 3 : 1.5; u <= len; u += 3.4) for (let side = -1; side <= 1; side += 2) {
       if (hf(t.id, Math.round(s.a * 100), u * 10 + side) < 0.3) continue;
-      const lx = Math.round(g.x + dx * u - dy * side * 2.6), ly = Math.round(g.y + dy * u + dx * side * 2.6);
+      const lx = Math.round(g.x + dx * u - dy * side * off), ly = Math.round(g.y + dy * u + dx * side * off);
       if (k.plan ? !freeRect(lx, ly, 1) : Math.hypot(lx - t.x, ly - t.y) < t.r + 2.5 || !freeRect(lx, ly, 1, TC.CLEAR)) continue;
       if (k.plan) fillRect(lx, ly, 3, TC.TOWN); // faubourg hors du disque du bourg : sol dégagé autour de la cabane
       fillRect(lx, ly, 1, TC.LOT);
@@ -35,7 +36,7 @@ function faubourg(t, st, k) { // cabanes adossées à la route juste hors les mu
 
 function yards(t, k) { // arrière-cour (bois, linge, tonneaux) ou potager derrière chaque maison, côté opposé à la rue ; courette d'un rang dans les îlots serrés des villes
   for (const l of t.lots) {
-    const fx = Math.sin(l.rot), fy = Math.cos(l.rot), veg = t.kind !== 'city' && hf(l.x, l.y, 31) < 0.45; let n = 0;
+    const fx = Math.sin(l.rot), fy = Math.cos(l.rot), veg = t.kind !== 'city' && t.zone < 5 && hf(l.x, l.y, 31) < 0.45; let n = 0; // rien ne pousse sur la cendre et le basalte : cours de réserves
     for (let b = 2; b <= 3; b++) for (let s = -1; s <= 1; s++) {
       const x = Math.round(l.x - fx * b + fy * s), y = Math.round(l.y - fy * b - fx * s);
       if (at(x, y) <= TC.TOWN) { put(x, y, veg ? TC.FARM : TC.YARD); n++; }
@@ -45,7 +46,7 @@ function yards(t, k) { // arrière-cour (bois, linge, tonneaux) ou potager derri
 }
 
 function props(t, st, k) { // place : puits / braseros / étals ; grand-rue : lanternes ; portes : torches et poteaux ; cours : vie domestique
-  const P = (key, x, y, rot = 0, sx = 1) => t.props.push({ k: key, x, y, rot, sx });
+  const P = (key, x, y, rot = 0, sx = 1) => { if (!put.bed || !put.bed(x, y)) t.props.push({ k: key, x, y, rot, sx }); }; // rien dans le lit du fleuve
   P(t.kind === 'hamlet' ? 'shrine_z1' : 'prop_well', t.x, t.y, hf(t.id, 1) * 6.28);
   for (const a of t.green || []) P('int_bench', t.x + Math.cos(a) * (k.pr - 2.2), t.y + Math.sin(a) * (k.pr - 2.2), Math.atan2(-Math.cos(a), -Math.sin(a))); // banc sous l'arbre du commun, tourné vers le puits
   if (t.kind !== 'hamlet') for (let i = 0; i < (t.kind === 'city' ? 2 : 1); i++) P('brazier_ruin', t.x + (i ? -1.8 : 1.8), t.y + (i ? 1.6 : -1.6)); // veillée sur la place (flammes gfx_fire)
@@ -54,7 +55,8 @@ function props(t, st, k) { // place : puits / braseros / étals ; grand-rue : la
   for (const s of st) {
     if (s.road) {
       const g = t.gates.find((q) => q.a === s.a) || { x: s.end[0], y: s.end[1] }, nx = -Math.sin(s.a), ny = Math.cos(s.a);
-      P('signpost', g.x + Math.cos(s.a) * 1.5 + nx * 1.6, g.y + Math.sin(s.a) * 1.5 + ny * 1.6, Math.atan2(Math.cos(s.a), Math.sin(s.a)));
+      let d = 1.5, sd = 1.6; while (put.bed && d > -8 && put.bed(g.x + Math.cos(s.a) * d + nx * sd, g.y + Math.sin(s.a) * d + ny * sd)) { sd = -sd; if (sd > 0) d--; } // jamais les pieds dans le fleuve : l'autre côté, puis en deçà du pont
+      P('signpost', g.x + Math.cos(s.a) * d + nx * sd, g.y + Math.sin(s.a) * d + ny * sd, Math.atan2(Math.cos(s.a), Math.sin(s.a)));
       const tx = k.wall ? s.end[0] - Math.cos(s.a) * 2 : s.end[0], ty = k.wall ? s.end[1] - Math.sin(s.a) * 2 : s.end[1];
       if (t.kind !== 'hamlet') P('torch_wall', tx - nx * 1.6, ty - ny * 1.6, Math.atan2(nx, ny)); // torche d'entrée (gfx_fire)
     }

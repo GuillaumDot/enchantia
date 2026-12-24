@@ -24,11 +24,13 @@ import { stepFaunaHour } from './fauna_life.js';
 import { stepFaunaDay } from './fauna_fate.js';
 import { ghoulTap } from './fauna_ghoul.js';
 import { wildReturn } from './wild_return.js';
+import { denOk } from './zone_lairs.js';
 import { stepBandRanks } from './band_rank.js';
 import { stepBandViews } from './band_view.js';
 import { stepNpcTame } from './npc_tame.js';
 import { stepHomesDay } from './wild_home.js';
 import { stepLegends, lgdTap } from './lgd_life.js';
+import { seedThreats, stepThreatsHour, stepThreatsDay } from './zone_threats.js';
 
 const MEAT = 2; // index de la viande dans les stocks d'un bourg (economy.GOODS)
 const ORIGINS = ['ruin', 'hunger', 'banned'];
@@ -81,10 +83,10 @@ export function installCauses(s) {
   for (const g of I.G.values()) { const e = s.ext[g.lead], k = kindOf(s, g, e); if (k && !C.g[g.id]) C.g[g.id] = seed(s, I, g, k, e); }
   for (const g of I.G.values()) { // un prédateur sans gibier à portée va d'abord là où il y en a (il ne reste pas à mourir de faim)
     const r = C.g[g.id]; if (!r || (r.k !== 'pack' && r.k !== 'bear') || gameNear(I, g.x, g.y, 60, -1).n >= 3) continue;
-    const c = bestRange(s, I, C.g, g.sp, g.x, g.y, 60, 3, g.id) || stepWildFate.farms(s, I, C.g, g); if (c && relocate(s, g.ids, c.x, c.y)) { for (const i of g.ids) Object.assign(s.ext[i], { den: [c.x, c.y], home: [c.x, c.y] }); g.x = c.x; g.y = c.y; r.p = [c.x, c.y]; }
+    const c = denOk.as(s, g.ids, () => bestRange(s, I, C.g, g.sp, g.x, g.y, 60, 3, g.id) || stepWildFate.farms(s, I, C.g, g), true); if (c && relocate(s, g.ids, c.x, c.y)) { for (const i of g.ids) Object.assign(s.ext[i], { den: [c.x, c.y], home: [c.x, c.y] }); g.x = c.x; g.y = c.y; r.p = [c.x, c.y]; }
   }
   C.s0 = {}; for (const id in I.stock) C.s0[id] = I.stock[id]; // bétail de chaque bourg au départ (ce qu'il perd lui coûte)
-  seedOutlaws(s, I); seedRetreats(s, I); seedFauna(s, I); // renards, lynx, chamois, goules : chacun dans sa niche (fauna_seed.js)
+  seedOutlaws(s, I); seedRetreats(s, I); seedFauna(s, I); seedThreats(s, I); // renards, lynx, chamois, goules : chacun dans sa niche (fauna_seed.js) ; puis ce qui rôde dans chaque zone (zone_threats.js)
   s.czi = null;
   return C;
 }
@@ -110,13 +112,13 @@ function crisisLog(s, C) { // une meute ou une bande qui frappe fort entre au jo
 // Un pas de simulation (clk : 0, 1 minute passée, 2 jour nouveau). Retourne le nombre d'heures traitées.
 export function stepCauses(s, clk) {
   if (!clk || !causesOn(s)) return 0;
-  const C = s.w.cz, hour = Math.floor(s.minute / 60), h = s.day * 24 + hour;
+  const C = s.w.cz, h = s.day * 24 + Math.floor(s.minute / 60);
   stepOutlawsMinute(s);
-  if (C.h >= h) return 0;
+  if (C.h >= h) { stepHomesDay.scout(s); return 0; }
   const I = groupsOf(s, true); let done = 0;
-  for (let n = Math.min(36, h - C.h); n > 0; n--, done++) { stepFoodChain(s, I, C.g, hour); stepFaunaHour(s, I, C.g, hour); stepOutlawsHour(s, I, C.g, hour); stepRetreatsHour(s, I, C.g, hour); }
+  for (let n = Math.min(36, h - C.h); n > 0; n--, done++) { const hour = (h - n + 1) % 24; stepFoodChain(s, I, C.g, hour); stepFaunaHour(s, I, C.g, hour); stepOutlawsHour(s, I, C.g, hour); stepRetreatsHour(s, I, C.g, hour); stepThreatsHour(s, I, C.g, hour); }
   C.h = h;
-  if (C.d !== s.day) { stepWildFate(s, I, C.g); stepHomesDay(s, I, C.g); stepFaunaDay(s, I, C.g); stepOutlawsDay(s, I, C.g); stepBandRanks(s, I, C.g); stepBandViews(s, I, C.g); stepNpcTame(s, I, C.g); stepRetreatsDay(s, I, C.g); wildReturn(s, I, C.g); stepLegends(s, I, C.g); pasture(s, I, C); C.d = s.day; s.czi = null; } // une espèce éteinte revient de loin (wild_return.js) ; chef, lieutenant, essaimage des bandes (band_rank.js) ; qui les rejoint, les ravitaille, les dénonce, les trahit (band_view.js) ; chasseurs, éclaireurs, chefs de bande, enfants prennent un petit (npc_tame.js)
+  if (C.d !== s.day) { stepWildFate(s, I, C.g); stepHomesDay(s, I, C.g); stepFaunaDay(s, I, C.g); stepOutlawsDay(s, I, C.g); stepBandRanks(s, I, C.g); stepBandViews(s, I, C.g); stepNpcTame(s, I, C.g); stepRetreatsDay(s, I, C.g); wildReturn(s, I, C.g); stepLegends(s, I, C.g); stepThreatsDay(s, I, C.g); pasture(s, I, C); C.d = s.day; s.czi = null; } // une espèce éteinte revient de loin (wild_return.js) ; chef, lieutenant, essaimage des bandes (band_rank.js) ; qui les rejoint, les ravitaille, les dénonce, les trahit (band_view.js) ; chasseurs, éclaireurs, chefs de bande, enfants prennent un petit (npc_tame.js)
   crisisLog(s, C);
   return done;
 }

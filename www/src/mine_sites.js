@@ -10,14 +10,14 @@ import { sampleBiome, BIOME } from './biome.js';
 import { townCell, SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { MINES } from './settle_coron.js';
+import { OUTER } from './settle_strait.js';
 import { featAt } from './biome_feat.js';
 import { hf } from './settle_grid.js';
-import { footDiscs, cellShut } from './foot.js';
+import { footDiscs, cellShut } from './foot.js'; import { mineOre } from './zone_res.js';
 
 export const MSITE = Object.freeze({ step: 15, span: 300, val: 5, mont: 5, gap: 58, far: 46, rise: 1.6 }); // maille des sondes, demi-étendue, combien par pays, écarts (cases), montée voulue (m sur 16 m)
 const D4 = [[1, 0], [0, 1], [-1, 0], [0, -1]], S = {}, KEY = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const NAMES = { val: ['Vieille Fosse', 'Puits aux Corneilles', 'Fosse Noire', 'Galerie des Eaux', 'Trou du Sonneur', 'Mine aux Loutres', 'Fosse Sainte-Barbe'], mont: ['Mine des Nains', 'Galerie du Pic', 'Mine Perdue', 'Trou de l\'Ours', 'Mine du Vent', 'Galerie des Rois', 'Mine Haute'] };
-const ORE = { val: [['coal', 'copper', 'iron'], ['coal', 'iron', 'copper'], ['coal', 'iron', 'silver']], mont: [['iron', 'copper', 'coal'], ['iron', 'silver', 'coal'], ['silver', 'gold', 'starsteel']] }; // par région : proche, moyenne, lointaine
 
 const high = (seed, x, y) => { const g = sampleBiome.elev(seed, x, y), p = Math.max(0, g.lo - 0.6); return 15 * g.lo + 34 * p * p; }; // grandes formes du pays (relief.js, sans ses ondulations)
 // Le versant qui monte devant (x, y) : { dx, dy, up } (m sur 8 cases), ou null.
@@ -37,7 +37,7 @@ export function mineSpot(seed, x, y, need) {
 }
 
 // Le minerai du pays, pour une bouche ouverte en (x, y) sur le versant side, région zone.
-mineSpot.ore = (seed, x, y, side, zone) => { const h = hash2D(x, y, seed ^ 0x4e11) >>> 0, L = ORE[side][zone <= 2 ? 0 : zone <= 3 ? 1 : 2]; return L[h % 7 < 4 ? 0 : h % 7 < 6 ? 1 : 2]; };
+mineSpot.ore = (seed, x, y, side, zone) => mineOre(zone, side, hash2D(x, y, seed ^ 0x4e11) >>> 0); // la table de la zone (zone_res.js)
 
 let LIST = null;
 export function wildMines() {
@@ -47,13 +47,15 @@ export function wildMines() {
     if (SETTLEMENTS.some((t) => Math.hypot(t.x - x, t.y - y) < (t.r || 6) + 18) || SITES.some((t) => Math.hypot(t.x - x, t.y - y) < (t.wide || t.r) + 13) || MINES.some((m) => Math.hypot(m.x - x, m.y - y) < MSITE.far)) continue;
     const sd = mineSpot(seed, x, y); if (sd) L.push({ x, y, sd, v: Math.min(sd.up, 6) + ((h >>> 16) % 100) / 25 });
   }
+  for (const t of OUTER.places) if (t.crypt) { const [x, y, dx, dy] = t.crypt; WILD.push({ key: 'crypte', name: t.name, x, y, cave: [x, y], in: [dx, dy], ore: mineSpot.ore(seed, x, y, 'mont', t.zone), side: 'mont', zone: t.zone, wild: 1, town: -1, site: -1 }); } // les Catacombes Royales : on y descend comme dans une vieille mine
   L.sort((a, b) => b.v - a.v || a.x - b.x || a.y - b.y); const n = { val: 0, mont: 0 }, near = { val: 0, mont: 0 };
-  for (const pass of [0, 1]) for (const c of L) { // d'abord deux de chaque pays à portée d'un voyageur (régions 1 à 3), puis les autres
-    const k = c.sd.side; if (n[k] >= MSITE[k] || (!pass && (c.sd.zone > 3 || near[k] >= 2)) || WILD.some((m) => Math.hypot(m.x - c.x, m.y - c.y) < MSITE.gap)) continue;
+  for (const pass of [0, 1, 2, 3]) for (const c of L) { // d'abord deux de chaque pays à portée d'un voyageur (régions 1 à 3), puis les autres ; un pays sans monts ou noyé (zone_canon.js) : plus serrées, puis de l'autre pays
+    const k = c.sd.side; if (n.val + n.mont >= MSITE.val + MSITE.mont) break;
+    if ((pass < 3 && n[k] >= MSITE[k]) || (!pass && (c.sd.zone > 3 || near[k] >= 2)) || WILD.some((m) => Math.hypot(m.x - c.x, m.y - c.y) < MSITE.gap * (pass < 2 ? 1 : 0.7))) continue;
     const h = hash2D(c.x, c.y, seed ^ 0x4e11) >>> 0, z = c.sd.zone; near[k]++; n[k]++;
     WILD.push({ key: `w${c.x}_${c.y}`, name: NAMES[k][(h + n[k]) % NAMES[k].length], x: c.x, y: c.y, cave: [c.x, c.y], in: [c.sd.dx, c.sd.dy], ore: mineSpot.ore(seed, c.x, c.y, k, z), side: k, zone: z, wild: 1, town: -1, site: -1 });
   }
-  const seen = new Set(); for (const m of WILD) { const P = NAMES[m.side]; for (let j = 0; seen.has(m.name) && j < 9; j++) m.name = P[(P.indexOf(m.name) + 1) % P.length]; seen.add(m.name); }
+  const seen = new Set(); for (const m of WILD) if (m.key !== 'crypte') { const P = NAMES[m.side]; for (let j = 0; seen.has(m.name) && j < 9; j++) m.name = P[(P.indexOf(m.name) + 1) % P.length]; seen.add(m.name); }
   return (LIST = WILD);
 }
 
