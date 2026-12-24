@@ -19,6 +19,7 @@ function leafGeo(L, A) { // battant : mêmes attributs que le mur, autant de com
   const g = new THREE.BufferGeometry(), m = L.pos.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(L.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(L.nrm, 3));
   if (L.col) { const n = A.color.itemSize, c = new Float32Array(m * n).fill(1); for (let i = 0; i < m; i++) for (let k = 0; k < 3; k++) c[i * n + k] = L.col[i * 3 + k]; g.setAttribute('color', new THREE.BufferAttribute(c, n)); }
   for (const k in A) if (!g.attributes[k]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(m * A[k].itemSize), A[k].itemSize));
+  if (A._surf) { const S = g.attributes._surf.array; for (let i = 0; i < m; i++) { S[i * 4] = 1; S[i * 4 + 1] = 32768 + L.pos[i * 3] * 512; S[i * 4 + 2] = 32768 + L.pos[i * 3 + 1] * 512; } } // atlas du décor : planches, fil debout
   return g;
 }
 function cutGeo(g, at) { // { D, wall, leaves } : le mur percé (mêmes points, autre index) et ses battants ; null : ce maillage n'a pas de porte. Une fois par modèle

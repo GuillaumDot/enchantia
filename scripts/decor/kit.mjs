@@ -42,6 +42,41 @@ const hashKey = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h 
 const sstep = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const LEAF = { name: 'leaves_mat', alphaMode: 'MASK', alphaCutoff: 0.5, doubleSided: true, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.9 } };
 
+// Atlas du décor (www/textures/decor/atlas_decor.webp) : 16 matières, 4 x 4. _SURF par sommet = [case + 1, u, v, usure], u et v en
+// mètres (32768 + m x 512). La case vient de o.surf ; sinon du nom de la matière ; sinon, dans un bâtiment (une matière pour tous les
+// murs, une pour tout le toit), de la forme et de la teinte de la pièce. 16 = vitre, 17 = braise, -1 = rien (0, 0, 0, 0).
+// Le jeu ignore un sommet dont u vaut 0 : attribut absent (0, 0, 0, 1). Vitre et braise portent donc 32768 aussi.
+export const CELL = { planks: 0, beam: 1, tile: 2, slate: 3, shingle: 4, thatch: 5, plaster: 6, rubble: 7, ashlar: 8, dressed: 9, rock: 10, iron: 11, bark: 12, paving: 13, cloth: 14, moss: 15, glass: 16, ember: 17, none: -1 };
+const BUILD = { wall_stone: 8, wall_plaster: 6, wall_wood: 0, roof_tile: 2, roof_slate: 3, roof_shingle: 4, roof_thatch: 5, roof_plank: 0, tower_wall: 7, tower_roof: 4 };
+const NAMES = [[/^(coals|embers|flame)/, 17], [/^glass_glow$/, 16], [/^(leaves_|water|lily|wax|paper|linen_paper|leather|bone|cheese|bread|veg_|grain|glass|crystal|clay|mushroom|dark_|soil|ash_|charcoal|herb|straw_(goods|rope|flour)|rope|gold|brass|pewter|metal_(brass|vein)|wood_(cut|heart))/, -1],
+  [/^(iron|steel|metal)/, 11], [/^(bark|wood_log)/, 12], [/^(cloth|drape|sack|wool|linen|blanket|burlap)/, 14], [/^straw/, 5], [/^slate_roof/, 3], [/^wood_roof/, 4], [/^earth_bank/, 15], [/^(stone_rock|coal|stone$)/, 10], [/^stone_(hearth|forge|soot)/, 7], [/^stone/, 9], [/^(gate_wood|wood_(hull|stall|vat|door|planks|board))/, 0], [/^(wood|beam|mantel)/, 1]];
+const PANES = /^(14110d|111418|8a5a1e|9a6420|3a4430|2f4a7a|7a3040|3a6a4a|7a5a26|2f4a6a|5a3a6a|3a5a44|3a5a7a|6a3a4a|2f5e58|6a4a2a|6a3a18|5a3216|7a3c16|3c4a5a)$/, HOTS = /^(ff7a22|ffb648|b5621c|b8561c|a8641c|e08a34)$/;
+function cellOf(mat, col, ny, wide, hi) { // ny : pente de la plus grande face non horizontale ; wide : 2e dimension de la pièce (m) ; hi : son plus haut point
+  const d = BUILD[mat]; if (d === undefined) { const n = (NAMES.find((r) => r[0].test(mat)) || [0, -1])[1]; return n === 0 && wide < 0.45 ? 1 : n; }
+  const h = col.getHexString(), [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)), top = Math.max(r, g, b, 1), warm = (r - b) / top, wood = d === 0, stone = d === 8 || d === 3;
+  if (PANES.test(h)) return 16; if (HOTS.test(h)) return 17; if (/^(roof|tower_r)/.test(mat) && ny > 0.2 && ny < 0.985) return d; // vitre, feu, pan de toit
+  if (top < 30) return -1; if (h === '38421f') return 15; if (b >= r && d === 3 && wide > 0.3) return 3; if (b >= r && (top - Math.min(r, g, b) < top * 0.25 || wide > 1.3)) return 11; // suie ; C.moss ; ardoise ; fer, ou dôme de cuivre
+  if (g > r) return wide > 1.3 ? d : wide > 0.45 ? 0 : 1; // enduit vert ; porte ou volet peint : du bois
+  if (warm < 0.235 && (!wood || hi < 1.1)) return stone ? 8 : 7; if (warm < 0.37 && !wood) return stone ? 9 : 6; // pierre (soubassement, souche) ; enduit, ou pierre pâle
+  return wide > 0.45 ? 0 : 1; // bois : large = planches, étroit = poutre
+}
+// UV d'une pièce, en mètres. Pans, murs : v monte le long de la face. Bois, fer, écorce, pierre dressée d'une pièce longue : v suit son fil (axe principal). Pièce ronde : u = angle x rayon.
+function surfUV(P, q, round, cell, id, sx) {
+  const n = P.length / 3, V = (a, i) => new THREE.Vector3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]), F = (v) => (cell >= 2 && cell <= 5 ? v : v.applyQuaternion(q)), X = [], seen = new Map(), c = new THREE.Vector3(), out = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { const v = F(V(P, i)); v.x *= sx; X.push(v); seen.set(v.toArray().map((t) => Math.round(t * 1e4)).join(), v); }
+  const U = [...seen.values()]; for (const v of U) c.addScaledVector(v, 1 / U.length);
+  let L = new THREE.Vector3(0, 1, 0), wide = 0; const w = (a) => Math.max(...U.map((v) => v.dot(a))) - Math.min(...U.map((v) => v.dot(a)));
+  if (cell < 2 || cell >= 9 && cell <= 12) { let a = new THREE.Vector3(1, 0.9, 0.8); for (let k = 0; k < 40; k++) { const s = new THREE.Vector3(); for (const v of U) s.addScaledVector(v.clone().sub(c), v.clone().sub(c).dot(a)); if (s.lengthSq() < 1e-16) break; a = s.normalize(); }
+    const p = new THREE.Vector3(1, 0, 0).cross(a); if (p.lengthSq() < 0.1) p.set(0, 0, 1).cross(a); p.normalize(); wide = Math.max(w(p), w(p.clone().cross(a))); if (w(a) > wide * 1.7 && wide < 0.6) L = a; }
+  const o = cell === 1 || cell >= 9 && cell <= 12 || cell >= 14 ? [(id * 0.377) % 2, (id * 0.619) % 2] : [0, 0], e1 = new THREE.Vector3(L.y, L.z, L.x).cross(L).normalize(), e2 = L.clone().cross(e1); let R = 0; for (const v of U) R += Math.hypot(v.clone().sub(c).dot(e1), v.clone().sub(c).dot(e2)) / U.length;
+  for (let i = 0; i < n; i += 3) {
+    const f = X[i + 1].clone().sub(X[i]).cross(X[i + 2].clone().sub(X[i])).normalize(), up = Math.abs(f.dot(L)) < 0.99 ? L : Math.abs(f.y) > 0.7 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0), t = up.clone().cross(f).normalize(), b = f.clone().cross(t);
+    const m = X[i].clone().add(X[i + 1]).add(X[i + 2]).divideScalar(3).sub(c), a0 = Math.atan2(m.dot(e2), m.dot(e1)), body = round && (cell < 2 || cell > 5) && Math.abs(f.dot(L)) < 0.8;
+    for (let j = i; j < i + 3; j++) { const d = X[j].clone().sub(c), a = Math.atan2(d.dot(e2), d.dot(e1)) - a0; out[j * 2] = o[0] + (body ? (a0 + a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI) * R : X[j].dot(t)); out[j * 2 + 1] = o[1] + X[j].dot(b); }
+  }
+  return out;
+}
+
 export class Model {
   constructor(key, spec = {}) { this.key = key; this.spec = spec; this.seed = hashKey(key); this.nodes = new Map([[key, { at: [0, 0, 0], parts: [] }]]); this.socks = []; this.mats = new Map(); this.cur = key; }
   rnd() { return (this.seed = (this.seed * 16807) % 2147483647) / 2147483647; } // aléa fixe par clé : modèle reproductible
@@ -53,7 +88,7 @@ export class Model {
   // Une pièce. o : at [x, y, z], sc [x, y, z], rot [x, y, z] (rad, X puis Y puis Z), jit (variation de teinte par face), smooth (normales
   // lissées), ao (assombri près du sol, 0 = aucun), shade(x, y, z) -> facteur, uv(x, y, z) -> [u, v], node.
   put(g, mat, col, o = {}) {
-    const { at = [0, 0, 0], sc = [1, 1, 1], rot = [0, 0, 0], jit = 0.06, smooth = false, ao = 0.28, shade = null, uv = null, node = this.cur } = o;
+    const { at = [0, 0, 0], sc = [1, 1, 1], rot = [0, 0, 0], jit = 0.06, smooth = false, ao = 0.28, shade = null, uv = null, node = this.cur, surf = null, wear = 0 } = o, round = /^(Cyl|Cone|Lathe|Sph)/.test(g.type) && (g.parameters.radialSegments || g.parameters.segments || g.parameters.widthSegments) > 4;
     g = g.index ? g.toNonIndexed() : g.clone();
     const M = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0], rot[1], rot[2], 'ZYX')), new THREE.Vector3(...sc));
     g.applyMatrix4(M); const P = g.attributes.position, n = P.count;
@@ -69,7 +104,15 @@ export class Model {
       }
     }
     if (!this.nodes.has(node)) this.node(node);
-    this.nodes.get(node).parts.push({ mat, P: P.array, N: N.array, C, U }); return this;
+    this.nodes.get(node).parts.push({ mat, P: P.array, N: N.array, C, U, S: this.surf(P.array, mat, c, surf, wear, new THREE.Quaternion().setFromRotationMatrix(M).invert(), round) }); return this;
+  }
+  surf(P, mat, col, surf, wear, q, round) { // [case + 1, u, v, usure] par sommet
+    let A = 0, ny = 0; const e = new THREE.Vector3(), f = new THREE.Vector3(), b = new THREE.Box3().setFromArray(P).getSize(new THREE.Vector3()).toArray().sort((x, y) => y - x);
+    for (let i = 0; i < P.length; i += 9) { e.set(P[i + 3] - P[i], P[i + 4] - P[i + 1], P[i + 5] - P[i + 2]).cross(f.set(P[i + 6] - P[i], P[i + 7] - P[i + 1], P[i + 8] - P[i + 2])); const a = e.length(), y = Math.abs(e.y) / a; if (a > A && y < 0.985) { A = a; ny = y; } } // plus grande face, dessus et dessous à plat exclus
+    const cell = surf ?? this.mats.get(mat)?.surf ?? cellOf(mat, col, ny, b[1], Math.max(...P.filter((_, i) => i % 3 === 1))), S = new Uint16Array((P.length / 3) * 4); this.pieces = (this.pieces || 0) + 1; if (cell < 0) return S;
+    const uv = cell > 15 ? null : surfUV(P, q, round, cell, this.pieces, this.spec.sx || (/^castle_wall/.test(this.key) ? 2.05 : 1));
+    for (let i = 0; i < P.length / 3; i++) S.set([cell + 1, 32768 + (uv ? Math.round(uv[i * 2] * 512) : 0), 32768 + (uv ? Math.round(uv[i * 2 + 1] * 512) : 0), Math.round(wear * 65535)], i * 4);
+    return S;
   }
   // Carte de feuillage de l'atlas veg_leaf_atlas (4 x 4 cases : 0 feuillu vert, 1 roux, 2 vert clair, 3 houx, 4 vert sombre, 5 aiguilles,
   // 6 orangé ; 8 lianes, 9 fougère, 10 herbe verte, 11 herbe sèche : hautes de 2 cases). at = centre, size [l, h], rot, centre du houppier c.
@@ -115,24 +158,24 @@ export class Model {
       const by = new Map(); for (const p of nd.parts) { const k = p.mat + (p.U ? '|uv' : ''); (by.get(k) || by.set(k, []).get(k)).push(p); }
       const prims = [];
       for (const [, parts] of by) {
-        const uv = !!parts[0].U, st = uv ? 40 : 32, V = [], I = [], mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+        const uv = !!parts[0].U, st = uv ? 48 : 40, V = [], I = [], mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
         for (const p of parts) { // soudure dans la pièce seulement : deux pièces qui se touchent restent deux composantes (roues de charrette)
           const seen = new Map();
           for (let v = 0; v < p.P.length / 3; v++) {
             const q = [p.P[v * 3] - nd.at[0], p.P[v * 3 + 1] - nd.at[1], p.P[v * 3 + 2] - nd.at[2], p.N[v * 3], p.N[v * 3 + 1], p.N[v * 3 + 2], p.C[v * 3], p.C[v * 3 + 1], p.C[v * 3 + 2], uv ? p.U[v * 2] : 0, uv ? p.U[v * 2 + 1] : 0];
-            const k = q.map((x, j) => Math.round(x * (j < 3 ? 1e4 : j < 6 ? 100 : j < 9 ? 255 : 2048))).join(','); let id = seen.get(k);
-            if (id === undefined) { id = V.length; seen.set(k, id); V.push(q); for (let j = 0; j < 3; j++) { mn[j] = Math.min(mn[j], q[j]); mx[j] = Math.max(mx[j], q[j]); } }
+            const k = q.map((x, j) => Math.round(x * (j < 3 ? 1e4 : j < 6 ? 100 : j < 9 ? 255 : 2048))).join(','); if (!seen.has(k)) seen.set(k, [q, new Map()]); const [q0, ids] = seen.get(k), sf = p.S.subarray(v * 4, v * 4 + 4), ks = sf.join(); let id = ids.get(ks); // même sommet, autre _SURF : dédoublé, aux valeurs déjà soudées
+            if (id === undefined) { id = V.length; ids.set(ks, id); V.push([...q0, ...sf]); for (let j = 0; j < 3; j++) { mn[j] = Math.min(mn[j], q0[j]); mx[j] = Math.max(mx[j], q0[j]); } }
             I.push(id);
           }
         }
         if (V.length > 65535) throw new Error(`${this.key} : trop de sommets (${V.length}) dans ${name}/${parts[0].mat}`);
         const vb = Buffer.alloc(V.length * st);
-        V.forEach((q, v) => { const o = v * st; for (let j = 0; j < 6; j++) vb.writeFloatLE(q[j], o + j * 4); if (uv) { vb.writeFloatLE(q[9], o + 24); vb.writeFloatLE(q[10], o + 28); } for (let j = 0; j < 3; j++) vb.writeUInt16LE(Math.round(q[6 + j] * 65535), o + st - 8 + j * 2); vb.writeUInt16LE(65535, o + st - 2); });
+        V.forEach((q, v) => { const o = v * st; for (let j = 0; j < 6; j++) vb.writeFloatLE(q[j], o + j * 4); if (uv) { vb.writeFloatLE(q[9], o + 24); vb.writeFloatLE(q[10], o + 28); } for (let j = 0; j < 3; j++) vb.writeUInt16LE(Math.round(q[6 + j] * 65535), o + st - 16 + j * 2); vb.writeUInt16LE(65535, o + st - 10); for (let j = 0; j < 4; j++) vb.writeUInt16LE(q[11 + j], o + st - 8 + j * 2); });
         const bv = push(vb, { byteStride: st, target: 34962 }), ib = push(Buffer.from(Uint16Array.from(I).buffer), { target: 34963 }), a = acc.length;
         acc.push({ type: 'VEC3', componentType: 5126, count: V.length, min: mn, max: mx, bufferView: bv, byteOffset: 0 }, { type: 'VEC3', componentType: 5126, count: V.length, bufferView: bv, byteOffset: 12 });
         if (uv) acc.push({ type: 'VEC2', componentType: 5126, count: V.length, bufferView: bv, byteOffset: 24 });
-        acc.push({ type: 'VEC4', componentType: 5123, count: V.length, normalized: true, bufferView: bv, byteOffset: st - 8 }, { type: 'SCALAR', componentType: 5123, count: I.length, bufferView: ib, byteOffset: 0 });
-        prims.push({ attributes: { POSITION: a, NORMAL: a + 1, ...(uv ? { TEXCOORD_0: a + 2 } : {}), COLOR_0: a + (uv ? 3 : 2) }, indices: a + (uv ? 4 : 3), mode: 4, material: matOf(parts[0].mat) });
+        acc.push({ type: 'VEC4', componentType: 5123, count: V.length, normalized: true, bufferView: bv, byteOffset: st - 16 }, { type: 'VEC4', componentType: 5123, count: V.length, bufferView: bv, byteOffset: st - 8 }, { type: 'SCALAR', componentType: 5123, count: I.length, bufferView: ib, byteOffset: 0 });
+        prims.push({ attributes: { POSITION: a, NORMAL: a + 1, ...(uv ? { TEXCOORD_0: a + 2 } : {}), COLOR_0: a + (uv ? 3 : 2), _SURF: a + (uv ? 4 : 3) }, indices: a + (uv ? 5 : 4), mode: 4, material: matOf(parts[0].mat) });
       }
       const n = { name, ...(nd.at.some((v) => v) ? { translation: nd.at } : {}) }; if (prims.length) { n.mesh = meshes.length; meshes.push({ name, primitives: prims }); } nodes.push(n);
     }

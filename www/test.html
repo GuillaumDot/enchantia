@@ -1093,14 +1093,15 @@ Object.assign(EXPORTS, {
   save_mend: 'mendOldSave' });
 // <<< Reprise des vieilles parties
 // >>> décor : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at', 'abord'); ALL.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at', 'abord');
+CORE.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at', 'abord'); ALL.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at', 'abord', 'gfx_decor_tex');
 Object.assign(EXPORTS, {
   shape_data: 'SHAPE_DATA ROOF_DATA',
   shape: 'REACH shapeOf',
   tree_pose: 'TREE_KEY treeHash treePose treeShut',
   wild_solid: 'wildShut',
   thing_at: 'BUILT thingAt',
-  abord: 'ABORD useSpot seatSpot abordAt' });
+  abord: 'ABORD useSpot seatSpot abordAt',
+  gfx_decor_tex: 'DECOR_TILE decorUniforms DECOR' });
 // <<< décor
 // >>> biomes variés : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('biome_var'); ALL.push('biome_var');
@@ -9193,6 +9194,28 @@ await test('Porter, pousser au contact : l\'habitant immobile pose sa charge (le
 });
 // <<< tests porter à bras
 // >>> tests emprise et usage des objets
+await test('Atlas du décor : chaque .glb du décor dit sa matière (_SURF : case, mètres, usure), les toits et les murs de maison en ont une, le shader les lit', async () => {
+  const D = await import(SRC + 'gfx_decor_tex.js'), G = await import(SRC + 'gfx_materials.js'), THREE = await import('./vendor/three.module.min.js'), keys = Object.keys((await import(SRC + 'foot_data.js')).FOOT_DATA);
+  let seen = 0; const cells = new Set();
+  for (const k of keys.filter((k, i) => globalThis.__NODE__ ? /^(bldg_|castle_|tavern|prop_|int_|tree_)/.test(k) : i % 12 === 0)) {
+    const b = await bin(`models/${k}.glb`).catch(() => null); if (!b) continue;
+    const dv = new DataView(b.buffer, b.byteOffset, b.length), n = dv.getUint32(12, true), g = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n)));
+    for (const o of g.meshes) for (const p of o.primitives) {
+      if (p.attributes._SURF === undefined) continue; seen++;
+      const a = g.accessors[p.attributes._SURF], v = g.bufferViews[a.bufferView], at = 28 + n + (v.byteOffset || 0) + (a.byteOffset || 0), mat = (g.materials[p.material] || {}).name || ''; let bad = 0, some = 0;
+      for (let i = 0; i < a.count; i++) { const q = at + i * v.byteStride, c = dv.getUint16(q, true), u = dv.getUint16(q + 2, true); if (c > 18 || (c > 0) !== (u > 0)) bad++; if (c) { some++; cells.add(c); } }
+      assert(a.componentType === 5123 && a.type === 'VEC4' && !a.normalized && !bad, `${k} ${mat} : ${bad} sommets hors atlas`);
+      if (/^bldg_/.test(k) && /^(wall|roof)_/.test(mat)) assert(some > a.count * 0.5, `${k} ${mat} : ${some}/${a.count} sommets avec une matière`);
+    }
+  }
+  assert(seen > (globalThis.__NODE__ ? 250 : 3) && D.DECOR_TILE.length === 16, `${seen} maillages lus`);
+  if (globalThis.__NODE__) assert(cells.size >= 15 && cells.has(17) && cells.has(18), `cases servies : ${[...cells].sort((a, b) => a - b)}`);
+  const sh = (o) => { const m = G.patchDarkDioramaMaterial(new THREE.MeshStandardMaterial(), o), s = { uniforms: {}, vertexShader: '#include <project_vertex>', fragmentShader: '#include <color_fragment>\n#include <normal_fragment_maps>\n#include <opaque_fragment>' }; m.onBeforeCompile(s, {}); return [s, m.customProgramCacheKey()]; };
+  const [on, k1] = sh({ build: true, decor: true }), [off, k0] = sh({ build: true });
+  assert(k1 !== k0 && on.uniforms.uDecorOn && /attribute vec4 _surf/.test(on.vertexShader) && /decorTap\(d_c/.test(on.fragmentShader) && !/uDecor|_surf/.test(off.fragmentShader + off.vertexShader), 'le shader lit l\'atlas quand le modèle le porte, et lui seul');
+  assert(/h21\(floor\(vDo/.test(on.fragmentShader) && !/h21\(floor\(vDo/.test(sh({ decor: true })[0].fragmentShader), 'la nuit, une maison veille ou dort ; une lanterne brûle toujours');
+});
+
 await test('Formes : ce qu\'on voit est ce qui bloque et ce qui se grimpe — toute case fermée porte un modèle, une arche se passe, un tronc se longe, chaque prise vient du .glb', async () => {
   const { shapeOf } = M.shape, { thingAt } = M.thing_at, Cs = await import(SRC + 'climb_site.js'), Ft = M.foot, Tp = M.tree_pose, T = M.settlement, BF = M.biome_feat, WS = M.wild_solid;
   const s = createWorldState(7), sd = s.grid.seed; M.collide.installCollide(s, M.grid.getCell);

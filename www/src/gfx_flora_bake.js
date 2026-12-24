@@ -10,10 +10,10 @@ const cards = new Map(); let loader = null, atlas = null;
 // filter(o) : ne garde que certains maillages (cartes = maillages texturés, tronc = le reste). k : facteur de couleur.
 export function bake(root, upNormals, filter, k = 1) {
   root.updateMatrixWorld(true);
-  const P = [], N = [], C = [], U = [], I = []; let base = 0;
+  const P = [], N = [], C = [], U = [], I = [], S = []; let base = 0; // S : atlas du décor (_SURF), 0 = rien
   root.traverse((o) => {
     if (!o.isMesh || (filter && !filter(o))) return;
-    const g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color, uv = g.attributes.uv;
+    const g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color, uv = g.attributes.uv, sf = g.attributes._surf;
     const mc = (Array.isArray(o.material) ? o.material[0] : o.material).color || _w;
     _nm.getNormalMatrix(o.matrixWorld);
     for (let i = 0; i < pos.count; i++) {
@@ -21,6 +21,7 @@ export function bake(root, upNormals, filter, k = 1) {
       if (upNormals || !nor) N.push(0, 1, 0); else { _v.fromBufferAttribute(nor, i).applyMatrix3(_nm).normalize(); N.push(_v.x, _v.y, _v.z); }
       if (col) C.push(k * mc.r * col.getX(i), k * mc.g * col.getY(i), k * mc.b * col.getZ(i)); else C.push(k * mc.r, k * mc.g, k * mc.b);
       if (uv) U.push(uv.getX(i), uv.getY(i)); else U.push(0, 0);
+      if (sf) S.push(sf.getX(i), sf.getY(i), sf.getZ(i), sf.getW(i)); else S.push(0, 0, 0, 0);
     }
     if (g.index) for (let j = 0; j < g.index.count; j++) I.push(g.index.getX(j) + base);
     else for (let j = 0; j < pos.count; j++) I.push(j + base);
@@ -28,7 +29,7 @@ export function bake(root, upNormals, filter, k = 1) {
   });
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  out.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); out.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); out.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); out.setAttribute('_surf', new THREE.Uint16BufferAttribute(S, 4));
   out.setIndex(base > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1));
   out.computeBoundingSphere();
   return out;
@@ -72,7 +73,7 @@ function leafAtlas() { // un seul THREE.Texture pour toutes les espèces (GLTFLo
 export function floraMaterial(cardsOn, side, sway, dither) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02, side });
   if (cardsOn) { m.map = leafAtlas(); m.alphaTest = 0.5; m.transparent = false; m.side = THREE.DoubleSide; }
-  return patchDarkDioramaMaterial(m, { sway: !!sway, dither: !!dither });
+  return patchDarkDioramaMaterial(m, { sway: !!sway, dither: !!dither, decor: !cardsOn });
 }
 
 // Espèce à cartes : { trunk, leaves } (géométries, null si absent) une fois le .glb arrivé ; null tant qu'il charge ou s'il manque.

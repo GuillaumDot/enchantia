@@ -100,7 +100,7 @@ MODULES.push('wild_adopt'); // faune : parties v22.3 à v22.5
 MODULES.push('farm_crop'); // champs de blé
 MODULES.push('hearth', 'sense_react', 'work_hero', 'hero_work_fx', 'work_act'); // moteur v22.2 branché
 MODULES.push('save_mend'); // Reprise des vieilles parties
-MODULES.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at', 'abord'); // décor
+MODULES.push('shape_data', 'shape', 'tree_pose', 'wild_solid', 'thing_at', 'abord', 'gfx_decor_tex'); // décor
 MODULES.push('biome_var'); // biomes variés
 MODULES.push('bridge_plan', 'gfx_bridge_kit'); // ponts tracés
 MODULES.push('settle_garden', 'gfx_garden', 'garden_fill'); // jardins clos
