@@ -61,7 +61,7 @@ export function talkTurn(s, i, k, run) {
     return { text: c ? (traitsOf(s, i).temper.k === 'hot' ? 'Assez ! Tu me fais perdre mon temps.' : 'Tu radotes. Je t\'ai déjà tout dit.') : END[P.why] || END[''], close: true };
   }
   const r = run() || {};
-  if (c && INFO.test(k) && r.text) r.text = (c > 1 ? 'Tu n\'écoutes pas, ou quoi ? ' : 'Je te l\'ai déjà dit. ') + first(r.text);
+  if (c && INFO.test(k) && r.text) r.text = (c > 1 ? 'Tu n\'écoutes pas, ou quoi ? ' : 'Je te l\'ai déjà dit. ') + first(r.text), s._th && (s._th.q = ''); // coupé court, il ne demande plus rien (talk_reply.js)
   else if (c && r.text && !r.close) r.text = 'Encore ? ' + r.text;
   if (P.left <= 2 && r.text && !r.close && !r.mode) r.text += ' ' + (HURRY[P.why] || HURRY['']);
   return r;

@@ -104,7 +104,7 @@ function tiding(s, a, b) {
   if (!best) return null;
   const line = factLine(s, best); if (!line) return null;
   const no = cross.deaf ? cross.deaf(s, a, b, best) : ''; if (no) return { by: a, k: 'news', id: 'n:' + best.i, lvl: best.lv, line: `Tu sais la nouvelle ? ${line}`, reply: no }; // il n'en a que faire : il ne la répétera pas (refuse.js)
-  give(s, b, best.i);
+  give(s, b, best.i); if (cross.gave) cross.gave(s, a, b, best.i);
   return { by: a, k: 'news', id: 'n:' + best.i, lvl: best.lv, line: `Tu sais la nouvelle ? ${line}`, reply: best.lv >= 2 ? 'Pas possible… Il faut que je le dise aux miens.' : 'Ah ? Je ne savais pas.' };
 }
 // Un souvenir que a garde et que b ne sait pas (le plus fort d'abord) : b le garde aussi.

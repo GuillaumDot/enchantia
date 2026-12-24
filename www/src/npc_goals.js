@@ -61,7 +61,7 @@ function hunterErrand(s, i, n, e, role, st) {
   if (B.mage >= 0 && (h >>> 4) % 3 === 0) opts.push('learn');
   opts.push('sell');
   const k = opts[h % opts.length], here = e.town;
-  if (k === 'buy') { const sm = s.ext[B.smith], tw = sm.town; return goal('buy', `${tw === here ? 'Je ne bouge pas d\'ici' : 'Je descends ' + aP(tw)} : ${nm(s, B.smith)} y forge, le meilleur forgeron de l'île. Il me faut ${WEAPON[role] || 'une arme qui ne casse pas'}.`, tw, B.smith); }
+  if (k === 'buy') { const sm = s.ext[B.smith], tw = sm.town; return goal('buy', `${tw === here ? 'Je ne bouge pas d\'ici' : 'Je descends ' + aP(tw)} : ${nm(s, B.smith)} y forge, ${sm.sex ? 'la meilleure forgeronne' : 'le meilleur forgeron'} de l'île. Il me faut ${WEAPON[role] || 'une arme qui ne casse pas'}.`, tw, B.smith); }
   if (k === 'learn') { const tw = s.ext[B.mage].town; return goal('learn', `On dit que ${nm(s, B.mage)}, ${aP(tw)}, enseigne la magie à qui paie. J'y vais avant l'hiver : une flèche ne suffit pas contre tout.`, tw, B.mage); }
   const d = dearest(s, 'cloth'); return goal('sell', d && d.id !== here ? `Mes peaux se vendent mieux ${aP(d.id)} : ${Math.round(d.price)} cuivres la pièce. J'y porte ce que j'ai tanné.` : 'Je tanne mes peaux ; elles partiront au marché.', d ? d.id : -1);
 }

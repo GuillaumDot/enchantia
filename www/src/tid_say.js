@@ -52,7 +52,7 @@ export function factLine(s, t, place = -1) {
     case 'deed': { const k = KEYS[t.a[0]], h = heroAs(s, place, t); return `${h[0].toUpperCase() + h.slice(1)} ${DID[k] || 'a fait parler de lui'} ${where}.`; }
     case 'realm': return (newsItem(s, t.u, t.d) || {}).line || '';
     case 'mine': return `On a ouvert une mine neuve ${nearPl(t.a[0])}. On y embauche.`;
-    case 'crisis': { const c = t.a[0]; if (c.startsWith('mort_de_')) return `On dit que ${c.slice(8).replace(/_/g, ' ')} est mort. Paix à son âme.`; const w = CRISIS_FR[c]; return w ? `On parle ${deArt(w)} ${where}.` : ''; }
+    case 'crisis': { const c = t.a[0]; if (c.startsWith('mort_de_')) return `On dit que ${c.slice(8).replace(/_/g, ' ')} est mort. Paix à son âme.`; if (c === 'ville_fantôme') return `Il ne reste plus une âme ${where}.`; const w = CRISIS_FR[c]; return w ? `On parle ${deArt(w)} ${where}.` : ''; }
     case 'death': { const [v, how, by] = t.a, nm = who(s, v), w = t.at >= 0 ? where : t.x || t.y ? nearPl(nearestPl(t.x, t.y)) : 'sur les chemins', e = fem(s, v) ? 'e' : '';
       return how === 0 ? `${nm} a été tué${e} par ${(BEAST_FR[by] || BEAST_FR[6])[0]} ${w}.` : how === 1 ? `${nm} a été assassiné${e} par des brigands ${w}.` : how === 2 ? `${nm} a été tué${e} par un mort qui ne repose pas, ${w}.` : `${nm} a été tué${e} ${w}, on ne sait par qui.`; }
     case 'missing': return fem(s, t.a[0]) ? `${who(s, t.a[0])} n'est pas rentrée chez elle. On la cherche.` : `${who(s, t.a[0])} n'est pas rentré chez lui. On le cherche.`;
@@ -69,7 +69,7 @@ export function factLine(s, t, place = -1) {
   }
 }
 const lower = (l) => l[0].toLowerCase() + l.slice(1);
-const deArt = (w) => (/^le /.test(w) ? 'du ' + w.slice(3) : /^les /.test(w) ? 'des ' + w.slice(4) : /^des /.test(w) ? 'de ' + w.slice(4) : /^une? /.test(w) ? 'd\'' + w : 'de ' + w);
+const deArt = (w) => (/^le /.test(w) ? 'du ' + w.slice(3) : /^les /.test(w) ? 'des ' + w.slice(4) : /^des /.test(w) ? (/^des (hé|[aeiouéèê])/.test(w) ? 'd\'' : 'de ') + w.slice(4) : /^une? /.test(w) ? 'd\'' + w : /^de /.test(w) ? w : 'de ' + w);
 function nearestPl(x, y) { let b = 0, bd = 1e9; for (const P of PLACES) { const d = Math.hypot(P.x - x, P.y - y) - (P.r || 0); if (d < bd) { bd = d; b = P.id; } } return b; }
 
 // D'où on le tient (how), quand (d), dit au lieu `place`.
