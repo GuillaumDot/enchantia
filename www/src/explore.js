@@ -80,10 +80,13 @@ export function craftWatercraft(s, idx, kind = 'barque') {
 const SWELL = 0.35, BANK = 1.4, RA = {}, RB = {};
 const offing = (s, n, x, y) => { const z = zoneRaw(s.seed, x, y); return z > COAST + SWELL && z >= zoneRaw(s.seed, n.gridX, n.gridY); }; // on peut toujours revenir
 const steep = (s, n, x, y) => (s.grid.seed === hf.seed && !!bridgeAt.grand(x, y)) || reliefCell(s.grid, x, y, RB).walk - reliefCell(s.grid, n.gridX, n.gridY, RA).water > BANK;
+// Sous un pont : la case d'eau où la barque ressort, en gardant son cap ; null si ce n'est pas le tablier d'un pont, ou s'il est trop long (Grand Pont, quai).
+const under = (s, x, y, dx, dy) => { if (s.grid.seed !== hf.seed) return null; for (let k = 0; k < 9; k++, x += dx, y += dy) { if ((getCell(s.grid, x, y) & 15) === 4) return k ? [x, y] : null; const b = bridgeAt(x, y); if (!b || b.quay || bridgeAt.grand(x, y)) return null; } return null; };
 export function navigateWater(s, idx, dx, dy) {
   const e = ext(s, idx), n = getNpc(s, idx), cb = s.combat;
   if (!e.boat) return { ok: false, reason: 'no_boat' };
-  const nx = n.gridX + Math.sign(dx), ny = n.gridY + Math.sign(dy), v = getCell(s.grid, nx, ny), water = (v & 15) === 4;
+  let nx = n.gridX + Math.sign(dx), ny = n.gridY + Math.sign(dy), v = getCell(s.grid, nx, ny); const out = (v & 15) !== 4 && e.afloat && under(s, nx, ny, Math.sign(dx), Math.sign(dy));
+  if (out) { [nx, ny] = out; v = getCell(s.grid, nx, ny); } const water = (v & 15) === 4;
   if (water && (iceAt(s, nx, ny, v) || (!s.w && s.season === 1))) return { ok: false, reason: 'frozen' }; // la glace coupe les barques (climate.js) ; lac et mer restent libres
   if (water && onPvp(s.seed, nx, ny) && zoneAt.sea(s.seed, nx, ny)) return { ok: false, reason: 'current' }; // le courant du détroit rejette toute barque : le Grand Pont est le seul passage (strait.js)
   if (water && offing(s, n, nx, ny)) return { ok: false, reason: 'swell' };
@@ -102,6 +105,7 @@ export function navigateWater(s, idx, dx, dy) {
   return { ok: true };
 }
 
+navigateWater.under = under;
 navigateWater.why = Object.freeze({ frozen: 'La glace tient l\'eau.', overload: 'Trop chargé : elle coulerait.', current: 'Le courant du détroit te rejette.', swell: 'La houle du large te ramène vers la côte.', high: 'Trop haut pour accoster ici.', reef: 'Pas ici : des rochers.' }); // dit au héros (river_barge.js, input_move.js)
 
 export function inspectSecretSite(s, idx, x, y) {

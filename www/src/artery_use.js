@@ -8,6 +8,7 @@ import { getCell } from './grid.js';
 import { iceAt } from './climate.js';
 import { bridgeOf, gapOf, BR } from './bridge_state.js';
 import { BRIDGE } from './bridge_plan.js';
+import { navigateWater } from './explore.js';
 
 export const REACH = Object.freeze({ gap: 3, deck: 1, boat: 2, sail: 40 }); // cases : jusqu'au trou d'un ouvrage, jusqu'au tablier abîmé, jusqu'à sa barque ; rayon du trajet à la rame
 const cheb = (a, b, c, d) => Math.max(Math.abs(a - c), Math.abs(b - d)), D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -35,11 +36,12 @@ export function findBoat(s, p) {
 }
 findBoat.rest = (s) => { const e = s.ext[s.playerIdx], b = e && !e.afloat && e.boat; return b && b.x !== undefined ? b : null; }; // où il l'a laissée (gfx_build.js, map_zones.js)
 
+const under = (s, x, y, dx, dy) => navigateWater.under(s, x, y, dx, dy); // sous un pont, d'une rive de l'ouvrage à l'autre
 export function sailPath(s, x0, y0, gx, gy) { // au large (l'eau seule), jamais par-dessus une pointe de terre ; le but hors d'atteinte : au plus près
   const R = REACH.sail, W = 2 * R + 1, key = (x, y) => (x - x0 + R) * W + (y - y0 + R), from = new Map([[key(x0, y0), -1]]), Q = [[x0, y0]], land = !wet(s, gx, gy); let best = [x0, y0], bd = Math.hypot(gx - x0, gy - y0);
   for (let i = 0; i < Q.length && bd > 0; i++) {
     const [x, y] = Q[i], k = key(x, y); for (const [dx, dy] of D8) {
-      const u = x + dx, v = y + dy; if (Math.abs(u - x0) > R || Math.abs(v - y0) > R || from.has(key(u, v)) || !wet(s, u, v) || (dx && dy && !wet(s, u, y) && !wet(s, x, v))) continue;
+      let u = x + dx, v = y + dy; if (!wet(s, u, v)) { const o = under(s, u, v, dx, dy); if (!o) continue; [u, v] = o; } else if (dx && dy && !wet(s, u, y) && !wet(s, x, v)) continue; if (Math.abs(u - x0) > R || Math.abs(v - y0) > R || from.has(key(u, v)) || !wet(s, u, v)) continue;
       from.set(key(u, v), k); Q.push([u, v]); const d = Math.hypot(gx - u, gy - v); if (d < bd) { bd = d; best = [u, v]; }
     }
   }

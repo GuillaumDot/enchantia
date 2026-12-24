@@ -185,6 +185,7 @@ export function stepMoveInput(app, dt) {
   if (!ok && r && r.why && navigateWater.why[r.why]) { say(app, J, navigateWater.why[r.why], 2600); if (tap) J.path = null; return; } // à flot : la houle, le courant, une rive à pic
   if (!ok && !tap && r && r.reason === 'blocked' && climbBump(app, p, d)) return; // poussée contre la paroi : bouton « Grimper », on enjambe ce qui arrive à la taille
   if (!ok) { if (tap) J.path = null; if (tap && (J.fail = (J.fail | 0) + 1) > 3) app.move = null; return; }
+  if (mesh && (s.ext[s.playerIdx] || {}).afloat && Math.max(Math.abs(r.x - p.gridX), Math.abs(r.y - p.gridY)) > 1) { mesh.position.x = r.x * CELL; mesh.position.z = r.y * CELL; } // passé sous un pont : il ressort de l'autre côté, sans grimper sur le tablier (explore.navigateWater.under)
   J.fail = 0; dragAfterStep(s, s.playerIdx, p.gridX, p.gridY); swapAfterStep(s, s.playerIdx, p.gridX, p.gridY); // une recrue sous les pas du héros prend sa place
   J.dir = d;
   const up = r.x >= UNDER.EDGE; if (up) revealFog(s, r.x, r.y, post ? 6 : 8); // sous terre, la carte du jour ne se dévoile pas ; bruits de pas : calés sur le cycle de marche (ANIM_HOOKS.footstep)

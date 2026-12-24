@@ -102,6 +102,6 @@ export function boatAct(s, idx, it, o) {
 }
 export function sailTo(s, it) { // le pas d'un être à flot : rame sur l'eau, ou échouage ; undefined : pas à flot
   const e = s.ext[it.idx]; if (!e || !e.afloat || !e.boat) return undefined; const n = getNpc(s, it.idx, N), dx = it.x !== undefined ? it.x - n.gridX : it.dx | 0, dy = it.y !== undefined ? it.y - n.gridY : it.dy | 0; if (!dx && !dy) return undefined;
-  const nx = n.gridX + Math.sign(dx), ny = n.gridY + Math.sign(dy); if ((getCell(s.grid, nx, ny) & 15) !== 4 && s.blocked && s.blocked(nx, ny)) return { t: 'reject', reason: 'blocked', idx: it.idx }; // un mur, une pile
-  const from = [n.gridX, n.gridY], r = navigateWater(s, it.idx, dx, dy); if (!r.ok) return { t: 'reject', reason: 'blocked', why: r.reason, idx: it.idx }; if (r.beached) { e.boat.x = from[0]; e.boat.y = from[1]; delete e.afloat; } return { t: 'move', idx: it.idx, x: nx, y: ny };
+  const nx = n.gridX + Math.sign(dx), ny = n.gridY + Math.sign(dy); if ((getCell(s.grid, nx, ny) & 15) !== 4 && s.blocked && s.blocked(nx, ny) && !navigateWater.under(s, nx, ny, Math.sign(dx), Math.sign(dy))) return { t: 'reject', reason: 'blocked', idx: it.idx }; // un mur, une pile
+  const from = [n.gridX, n.gridY], r = navigateWater(s, it.idx, dx, dy); if (!r.ok) return { t: 'reject', reason: 'blocked', why: r.reason, idx: it.idx }; if (r.beached) { e.boat.x = from[0]; e.boat.y = from[1]; delete e.afloat; } const q = getNpc(s, it.idx, N); return { t: 'move', idx: it.idx, x: q.gridX, y: q.gridY }; // sous un pont, elle ressort plus loin
 }
