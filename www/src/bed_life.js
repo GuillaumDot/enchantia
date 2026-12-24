@@ -22,12 +22,13 @@ const bedsOf = (rm) => rm.beds || (rm.beds = roomSpots.all(rm, 'bed')); // ceux 
 
 // Le lit de i dans la pièce rm : [x, y] ou [x, y, niveau] ; [] : il est d'ici, mais tous les lits sont à d'autres (par terre) ; null : pas d'ici.
 export function ownBed(s, i, rm) {
+  const g = ownBed.guest ? ownBed.guest(s, i, rm) : null; if (g) return g; // client de l'auberge : le lit qu'il loue (inn_stay.js)
   const b = bunkFor(s, i, rm); if (b) return b;
   if (rm.type === 'barracks' || rm.type === 'prison') return null;
   const L = residents(s, rm.id), k = L.indexOf(i), B = bedsOf(rm); if (k < 0 || !B.length) return null;
   return B[k] || [];
 }
-pickSpot.own = ownBed; emitSound.woke = roomStay.look; // réveillé à l'étage par un bruit, il descend voir
+ownBed.guest = null; pickSpot.own = ownBed; emitSound.woke = roomStay.look; // réveillé à l'étage par un bruit, il descend voir
 pickSpot.busy = (s, x, y) => usersOf(s, seatOf.bed(x, y)).length > 0; // le héros allongé là (sa case reste celle d'à côté)
 
 export function bedMenu(s, r) {

@@ -21,6 +21,7 @@ const HALL = {
   office: ['Que la paix soit sur cette maison.', 'Souvenons-nous de ceux qui ne sont plus.', 'Partagez le pain, il en restera toujours.', 'Que chacun rentre l\'âme légère.'],
   court: ['Qu\'on le laisse parler.', 'La cour t\'écoute.', 'Justice sera rendue.', 'Au suivant.'],
   plead: ['Sire, la récolte n\'a rien donné…', 'Sire, je demande justice.', 'Mes enfants ont faim, Sire.', 'Un mot de vous suffirait, Sire.'],
+  lodge: ['Un lit pour la nuit, s\'il en reste.', 'La route a été longue. Un lit, et de la soupe.', 'Je repars à l\'aube. Combien, le lit ?', 'Enfin un toit.'],
   tell: ['C\'était avant le mur, du temps des loups…', 'Et la barque revint, mais vide.', 'Alors la porte s\'ouvrit toute seule…', 'Mon grand-père l\'a vu, de ses yeux !'] };
 const HERO = { fight: '⚔ On se défend : tu es chez lui.', fear: 'Il a peur de toi. On te verra quand même sortir.', guard: '⚠ Il appelle la garde !' };
 
