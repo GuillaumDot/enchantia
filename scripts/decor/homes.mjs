@@ -37,7 +37,7 @@ export const MODELS = {
     for (const [yaw, a, b] of [[PI / 2, -2.6, -1.2], [-PI / 2, 2.6, 1.2], [PI, -2.6, -2.0], [PI, 2.6, 2.2]]) brace(K, yaw, a, 0.65, b, 1.75, tb);
     const L = X0, q = 1.25 / tp; // croupettes : le haut de chaque pignon est coupé par un petit pan
     for (const s of [1, -1]) { const y = s > 0 ? 0 : PI, o = { n: 5, st: 0.06, th: 0.26, yaw: y, jit: 0.08, sag: 0.1 };
-      pan(K, C.thatch, [-L, ye, S], [L, ye, S], [L, yh, S - (yh - ye) / tp], [-L, yh, S - (yh - ye) / tp], o); pan(K, C.thatch, [-L, yh, q], [L, yh, q], [L - 0.9, yr, 0], [-L + 0.9, yr, 0], { ...o, n: 2, th: 0 });
+      pan(K, C.thatch, [-L, ye, S], [L, ye, S], [L, yh, S - (yh - ye) / tp], [-L, yh, S - (yh - ye) / tp], { ...o, sag: 0 }); pan(K, C.thatch, [-L, yh, q], [L, yh, q], [L - 0.9, yr, 0], [-L + 0.9, yr, 0], { ...o, n: 2, th: 0 });
       pan(K, tint(C.straw, 0.86), [q + 0.02, yh - 0.02, L + 0.02].map((v, i) => (i === 0 ? -q : v)), [q, yh - 0.02, L + 0.02], [0, yr, L - 0.9], [0, yr, L - 0.9], { n: 2, st: 0.05, th: 0.22, yaw: s * PI / 2, sag: 0.1 }); }
     for (let i = 0; i < 6; i++) { const a = -L + 0.86 + i * (2 * L - 1.72) / 6; roll(K, [a, yr + 0.04, 0], [a + (2 * L - 1.72) / 6 - 0.02, yr + 0.04, 0], i & 1 ? 0.2 : 0.23, C.straw); } // faîtière de paille tressée
     for (const yaw of [PI / 2, -PI / 2]) { gable(K, yaw, [[-W, H], [W, H], [W, ys(W) - 0.05], [q, yh - 0.05], [-q, yh - 0.05], [-W, ys(W) - 0.05]], W, tint(C.daub, 0.97)); K.R(bx(-W, W, H - 0.02, H + 0.1, W, W + 0.07, 'B'), tb, yaw); for (const u of [-1.3, 1.3]) stud(K, yaw, u, H + 0.1, ys(1.3) - 0.35, tb, { roof: 1 }); win(K, yaw, 0, { y: 3.1, w: 0.5, h: 0.5, sh: null, roof: 1, fr: tb }); }

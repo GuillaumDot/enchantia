@@ -104,7 +104,7 @@ export const FOOT_DATA = Object.freeze({
   ore_silver: [-0.95, 0.61, -0.66, 0.58, 1.04, 0.85, 1.05, 'efefeffffff7'],
   ore_starsteel: [-0.94, 0.94, -0.65, 0.71, 1.13, 0.65, 1, '8f9f3ffffffefdf0'],
   palisade_burnt: [-1, 1.04, -0.19, 0.21, 2.95, 0.98, 0.85, 'fffff'],
-  pillar_broken: [-0.55, 0.65, -0.51, 0.53, 2.17, 0.89, 0.65, 'fffffff3'],
+  pillar_broken: [-0.55, 0.65, -0.51, 0.53, 2.17, 0.9, 0.65, 'fffffff3'],
   prop_barrel: [-0.34, 0.38, -0.34, 0.38, 0.9, 0.9, 0.85, 'ffff'],
   prop_barrel_02: [-0.34, 0.34, -0.45, 0.47, 0.72, 1, 0.7, 'fff7'],
   prop_barricade: [-0.85, 0.87, -0.53, 0.55, 1.31, 0.51, 0.45, '7ffffffffe71'],

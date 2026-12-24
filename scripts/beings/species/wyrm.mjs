@@ -10,13 +10,14 @@ const KEYS = [ // x, y, z, rayon, _SEG
 const AX = []; for (let i = 0; i + 1 < KEYS.length; i++) for (let k = 0; k < 3; k++) { const t = k / 3, q = [KEYS[Math.max(0, i - 1)], KEYS[i], KEYS[i + 1], KEYS[Math.min(KEYS.length - 1, i + 2)]]; AX.push([0, 1, 2, 3, 4].map((j) => 0.5 * (2 * q[1][j] + (q[2][j] - q[0][j]) * t + (2 * q[0][j] - 5 * q[1][j] + 4 * q[2][j] - q[3][j]) * t * t + (3 * q[1][j] - q[0][j] - 3 * q[2][j] + q[3][j]) * t * t * t))); }
 AX.push(KEYS[KEYS.length - 1]);
 const L = [0]; for (let i = 1; i < AX.length; i++) L.push(L[i - 1] + Math.hypot(AX[i][0] - AX[i - 1][0], AX[i][1] - AX[i - 1][1], AX[i][2] - AX[i - 1][2]));
+const dens = (g) => 9 + 12 * (1 - g), U = [0]; for (let i = 1; i < AX.length; i++) U.push(U[i - 1] + (dens(AX[i - 1][4]) + dens(AX[i][4])) / 2 * (L[i] - L[i - 1])); // rangs d'écailles cumulés le long du corps : elles grandissent vers la queue sans s'étirer
 const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((a) => a / l); };
 const P = {}; // projection sur l'axe : i, f, s (longueur), r, seg, c (point), d (dos), e (côté)
 function frame(i, f, out = {}) {
   const a = AX[i], b = AX[i + 1], T = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), w = T[1] * T[1], u = [0, 1 - w, -w];
   const q = u[0] * T[0] + u[1] * T[1] + u[2] * T[2]; out.d = norm([u[0] - T[0] * q, u[1] - T[1] * q, u[2] - T[2] * q]);
   out.e = [T[1] * out.d[2] - T[2] * out.d[1], T[2] * out.d[0] - T[0] * out.d[2], T[0] * out.d[1] - T[1] * out.d[0]]; out.t = T;
-  out.c = [0, 1, 2].map((j) => a[j] + (b[j] - a[j]) * f); out.r = a[3] + (b[3] - a[3]) * f; out.seg = a[4] + (b[4] - a[4]) * f; out.s = L[i] + (L[i + 1] - L[i]) * f; return out;
+  out.c = [0, 1, 2].map((j) => a[j] + (b[j] - a[j]) * f); out.r = a[3] + (b[3] - a[3]) * f; out.seg = a[4] + (b[4] - a[4]) * f; out.s = L[i] + (L[i + 1] - L[i]) * f; out.u = U[i] + (U[i + 1] - U[i]) * f; return out;
 }
 function proj(x, y, z) {
   let best = 1e9, bi = 0, bf = 0;
@@ -79,7 +80,7 @@ export default {
     const F = proj(c.x, c.y, c.z), dx = c.x - F.c[0], dy = c.y - F.c[1], dz = c.z - F.c[2], a = Math.atan2(dx * F.e[0] + dy * F.e[1] + dz * F.e[2], dx * F.d[0] + dy * F.d[1] + dz * F.d[2]), av = Math.abs(a);
     const edge = 2.35 + 0.22 * (K.noise(F.s * 7, 0.3, 0) - 0.5) * 2 + 0.08 * Math.sin(F.s * 23); // bord du ventre irrégulier
     if (av > edge) { const b = (F.s * 11) % 1; return mul(mix(hex(0xb5a684), hex(0x7d7058), n), 0.7 + 0.42 * sstep(0, 0.35, b) - 0.12 * sstep(0.8, 1, b)); } // plaques du ventre
-    const S = 9 + 12 * (1 - F.seg), N = 6 + 7 * (1 - F.seg), u = F.s * S, v = (a / Math.PI) * N, p = ((u + v) % 1 + 1) % 1, q = ((u - v) % 1 + 1) % 1; sc = Math.max(Math.abs(p - 0.5), Math.abs(q - 0.5)); // écailles en losanges
+    const N = 6 + 7 * (1 - F.seg), u = F.u, v = (a / Math.PI) * N, p = ((u + v) % 1 + 1) % 1, q = ((u - v) % 1 + 1) % 1; sc = Math.max(Math.abs(p - 0.5), Math.abs(q - 0.5)); // écailles en losanges
     col = mix(col, hex(0x2a3130), sstep(1.0, 0.25, av) * 0.65); col = mix(col, hex(0x9a9474), sstep(1.8, 2.35, av) * 0.5); // dos sombre, flancs clairs
     const band = Math.sin(F.s * 5.2 + 1.3 * n); col = mix(col, hex(0x262c2b), sstep(0.35, 0.8, band) * sstep(2.0, 1.2, av) * 0.5); // larges bandes
     if (av < 0.55 && F.seg > 0.12) col = mix(col, hex(0xb8b090), 0.45 * sstep(0.55, 0.2, av) * (0.55 + 0.45 * sstep(0.3, 0.45, sc))); // plaques claires du dos

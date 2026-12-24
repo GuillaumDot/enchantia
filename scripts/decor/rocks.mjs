@@ -250,7 +250,8 @@ pillar_broken: { spec: { fit: [1.25, 1.25], h: [2.0, 2.3], tris: 444, socks: ['p
     blk(m, S, CUT_D, -0.6, 0.6, 0, 0.22, -0.6, 0.6, { rot: [0, 0.05, 0] });
     part(revolve([[0.52, 0.22], [0.52, 0.32], [0.46, 0.36], [0.46, 0.44], [0.4, 0.5]], { s: 10, cap: false }), CUT_D, CUT);
     part(revolve([[0.36, 0.5], [0.35, 2.12]], { s: 10, flute: 0.12, cap: true, hub: 2.1, top: (i) => [-0.1, -0.04, 0.02, 0.05, 0.02, -0.05, -0.12, -0.17, -0.18, -0.15][i] }), CUT);
-    m.put(revolve([[0.34, 0], [0.34, 0.46]], { s: 10, flute: 0.12, cap: true, hub: 0.46 }).side, S, tone(m, CUT, 1.02), { at: [0.62, 0.35, 0.0], rot: [0, 0.5, Math.PI / 2], jit: 0.05, ao: 0.2 });
+    const lie = { at: [0.62, 0.35, 0.0], rot: [0, 0.5, Math.PI / 2], jit: 0.05, ao: 0.2 }, rim = (i) => { const a = (i * TAU) / 10, r = 0.34 * (i % 2 ? 0.88 : 1); return [Math.cos(a) * r, 0, Math.sin(a) * r]; };
+    m.put(revolve([[0.34, 0], [0.34, 0.46]], { s: 10, flute: 0.12 }).side, S, tone(m, CUT, 1.02), lie); m.put(tris(Array.from({ length: 10 }, (_, i) => [[0, 0, 0], rim(i), rim((i + 1) % 10)])), S, CUT_L, { ...lie, ao: 0 }); // le bout visible est plein
     m.sock('perch', [-0.2, 2.13, -0.16]);
   } },
   // Pan de mur en ruine : semelle et cinq assises de pierres de taille ; le bout +X descend en escalier (une assise de 0,4 m par marche),

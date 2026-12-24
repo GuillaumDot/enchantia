@@ -58,7 +58,7 @@ function floraLayer(mk, name, key, max, sway, cast, dither, fb) {
   }
   const glb = key ? getAssetSync(key) : null; // lance aussi le chargement du .glb
   const geo = bake(glb || proc(name), name === 'flower' || name === 'lily');
-  const mat = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02, side: key && !LEAFY.test(name) ? THREE.FrontSide : THREE.DoubleSide }), { sway: !!sway, dither: !!dither }); // feuilles des .glb v22.2 : double face
+  const mat = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02, side: key && !LEAFY.test(name) ? THREE.FrontSide : THREE.DoubleSide }), { sway: !!sway, dither: !!dither, decor: !sway }); // roche, souche, tronc couché : atlas du décor (_surf) ; feuilles des .glb v22.2 : double face
   return { im: mk(geo, mat, max, cast), key, max, n: 0, procedural: !glb || !!(glb.userData && glb.userData.procedural) };
 }
 
