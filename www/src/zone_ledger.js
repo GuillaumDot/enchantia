@@ -10,6 +10,8 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { worldOf } from './climate.js';
+import { BEAST_TRAITS } from './data_gear.js';
+import { faunaTraits } from './fauna.js';
 import { SETTLEMENTS, ROADS } from './settlement.js';
 import { FI } from './zone_state.js';
 
@@ -65,6 +67,7 @@ export function release(s, i) {
   for (const k of ['bh', 'afloat', 'cart', 'walk', 'bw', 'ugp', 'ugq', 'mh', 'bp', 'm0']) delete e[k]; if (!Q) return;
   for (const m of Q.m) m.id = m.id.filter((j) => j !== i); Q.c = Q.c.filter((c) => c.i !== i); Q.g = Q.g.filter((j) => j !== i); for (const k in Q.e) if (Q.e[k][0] === i) delete Q.e[k];
 }
-// La force d'un être au combat, hors de la vue : son rang, ses points de vie, ses blessures ; celle d'une troupe, leur somme.
-export function mightOf(s, i) { const n = getNpc(s, i, N), st = n.bitFlags & FL.BEAST ? (n.stage | 0) >= 1 : (n.ageLife & 7) >= 3; return !st ? 2 : (n.level | 0) * 8 + n.hp / 4 + (s.ext[i] && s.ext[i].gear && s.ext[i].gear.weapon && s.ext[i].gear.weapon !== 'fists' ? 12 : 0) - (n.injuryFlags ? 12 : 0); }
+// La force d'un être au combat, hors de la vue : son rang, ses points de vie, son arme ou ses crocs et son cuir, ses blessures ; celle d'une troupe, leur somme.
+const WILD = Object.values(BEAST_TRAITS), teeth = (e, n) => { const T = faunaTraits(e) || WILD[n.beastVar % 5], k = Math.min(2, n.stage | 0); return T.dmg[k] + T.dt[k] * 4; }; // sans quoi un ours pesait le tiers d'un paysan
+export function mightOf(s, i) { const n = getNpc(s, i, N), st = n.bitFlags & FL.BEAST ? (n.stage | 0) >= 1 : (n.ageLife & 7) >= 3; return !st ? 2 : (n.level | 0) * 8 + n.hp / 4 + (n.bitFlags & FL.BEAST ? teeth(s.ext[i], n) : s.ext[i] && s.ext[i].gear && s.ext[i].gear.weapon && s.ext[i].gear.weapon !== 'fists' ? 12 : 0) - (n.injuryFlags ? 12 : 0); }
 export const forceOf = (s, ids) => ids.reduce((a, i) => a + (living(s, i) ? Math.max(4, mightOf(s, i)) : 0), 0);
