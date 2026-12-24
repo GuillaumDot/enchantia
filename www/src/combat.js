@@ -36,7 +36,7 @@ export function enterCombat(s, centerIdx) {
   s.uses.clear();
   const m = muster(s, c.gridX, c.gridY, R, C.BUBBLE_SLOTS); // qui se bat, qui fuit : relations.js (camps, tempérament des bêtes, garde)
   for (const i of m.flee) setNpc(s, i, { bitFlags: flags(s, i) | FL.FLEE }); const pre = preCombat(s, m.inn); // dormeurs et pris au dépourvu, lus avant que la bulle ne réveille tout le monde
-  for (const i of m.inn) { cb.slots[cb.n] = i; cb.ap[cb.n] = C.AP_TURN; cb.n++; setNpc(s, i, { bitFlags: (flags(s, i) | FL.COMBAT) & ~(FL.ASLEEP | FL.FLEE) }); }
+  for (const i of m.inn) { cb.slots[cb.n] = i; cb.ap[cb.n] = C.AP_TURN; cb.n++; setNpc(s, i, { bitFlags: (flags(s, i) | FL.COMBAT) & ~(FL.ASLEEP | FL.FLEE) }); if (s.rt && s.rt[i]) s.rt[i].wk = s.tick + 1200; } // on ne se rendort pas dans les deux heures (npc_routine.js)
   seize(s, cb, pre); s.combat = cb; s.events.push({ t: 'combat_start', n: cb.n, tick: s.tick }); evacuateChildrenToSafety(s, cb.cx, cb.cy, Math.ceil(R)); // le plus vif d'abord (initiative.js) ; protection absolue : les enfants de la bulle sont mis à l'abri
   return cb;
 }

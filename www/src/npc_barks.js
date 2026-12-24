@@ -48,7 +48,7 @@ const ALARM = { // réactions (npc_react.js)
   beast: ['Au loup ! Au loup !', 'Une bête ! Rentrez tous !', 'Aux abris !'], bandit: ['Des brigands !', 'La garde ! La garde !', 'Ils arrivent ! Fuyez !'],
   guard: ['Aux armes !', 'Halte, vermine !', 'Pour le bourg !'], guard_beast: ['Arrière, sale bête !', 'Elle est à moi !', 'Restez derrière !'],
   rout: ['Le chef est mort ! Fuyez !', 'Sauve qui peut !', 'J\'y laisserai pas ma peau !'], mourn: ['Non… pas toi…', 'Que la flamme te garde.', '…'],
-  gift: ['Tiens, pour la route.', 'Prends, tu l\'as bien mérité.'], growl: ['Grrr…', 'Rrrh…'], child: ['Maman !', 'J\'ai peur !'],
+  gift: ['Tiens, pour la route.', 'Prends, tu l\'as bien mérité.'], growl: ['Grrr…', 'Rrrh…'], yelp: ['Kaï ! Kaï !', 'Aouh…'], child: ['Maman !', 'J\'ai peur !'],
   ally: ['On m\'attaque !', 'À moi !', 'Par ici, vite !'], ally_engage: ['Je m\'en occupe !', 'Reste derrière moi !', 'Celui-là est pour moi !'], // recrues (npc_react.cover)
   dread: ['C\'est lui… rentrez !', 'Fermez les volets !', 'Ne le regardez pas.'], // bourg terrorisé (ashes.js)
   feud: ['À la garde ! À l\'assassin !', 'Tu vas le payer !', 'Halte, criminel !'], ally_heal: ['Tiens bon, je te panse.', 'Ne bouge pas.'], squad_join: ['J\'arrive !', 'Tenez bon !', 'Me voilà !'], squad_back: ['Je te couvre.', 'Je suis là.'], kin_join: ['Par ici, vous autres !', 'Ils sont là !', 'À la curée !'] // rancune (relations.js), soin (fight_ai.js)

@@ -91,6 +91,6 @@ export function armOf(key) {
 }
 // Nom affiché : « Fauchon de fer », « Gourdin », « Armure de peaux ». mat = '' ou 'flesh' : le nom seul.
 const M_FR = { wood: 'bois', bronze: 'bronze', iron: 'fer', steel: 'acier', silver: 'argent', starsteel: 'astracier' };
-armOf.label = (key) => { const a = armOf(key); if (!a) return ''; return a.nomat || !M_FR[a.mat] || (a.kind === 'armor' && a.mat === 'wood') ? a.fr : a.fr + ' de ' + M_FR[a.mat]; }; // armure de bois = cuir ou toile seuls
+armOf.label = (key) => { const a = armOf(key); if (!a) return ''; return a.nomat || !M_FR[a.mat] || (a.kind === 'armor' && a.mat === 'wood') ? a.fr : a.fr + (/^[aeiou]/.test(M_FR[a.mat]) ? ' d\'' : ' de ') + M_FR[a.mat]; }; // armure de bois = cuir ou toile seuls
 // Ce que l'objet coûte hors lingots (bois, cuir, peaux) ; null = prix ordinaire de la forge (crafting.js).
 armOf.cost = (key) => { const a = armOf(key); return a && a.cost ? { ...a.cost } : null; };

@@ -64,7 +64,7 @@ export function feedLifeFx(app, ev) {
     } else if (e.t === 'alarm' || e.t === 'rout' || e.t === 'mourn' || e.t === 'growl' || e.t === 'ally_engage' || e.t === 'ally_heal' || e.t === 'feud' || e.t === 'squad_join' || e.t === 'squad_back') {
       if (e.t === 'feud') lifeToast(app, e.n > 1 ? 'La garde se retourne contre toi.' : 'On ne se laissera pas faire.'); // le prix de la faute : justice.js
       if (e.kind === 'ally' && !close(meshes.get(e.idx + 1))) lifeToast(app, 'Une de tes recrues est attaquée !');
-      const kind = e.t === 'alarm' ? e.kind : /^squad_/.test(e.t) && getNpc(s, e.idx, N).bitFlags & 256 ? 'growl' : e.t === 'squad_join' && e.foe ? 'kin_join' : e.t, m = say(app, s, e.idx, kind, e.t === 'growl' || e.t === 'rout'); k++;
+      const beast = e.idx >= 0 && getNpc(s, e.idx, N).bitFlags & 256, kind = e.t === 'alarm' ? e.kind : beast && e.t === 'rout' ? 'yelp' : beast && /^squad_/.test(e.t) ? 'growl' : e.t === 'squad_join' && e.foe ? 'kin_join' : e.t, m = say(app, s, e.idx, kind, e.t === 'growl' || e.t === 'rout'); k++;
       if (m && m.userData.beast && /^(squad|ally_heal)/.test(e.t) && close(m)) voice(app, e.idx, 'idle', m, 1.5); // une bête de la troupe ; les gens : leur bulle se dit (audio_life), l'alarme et la déroute se crient (audio_acts, audio_events)
       if (e.t === 'growl' && m) faceToward(m, pm ? pm.position.x : m.position.x, pm ? pm.position.z : m.position.z);
     } else if (e.t === 'lend_back') { k++; lifeToast(app, `${e.drop ? 'Laissé à terre par qui te quitte' : 'On te rend'} : ${e.items.join(', ')}.`); // mate_gear.settle
