@@ -1,4 +1,4 @@
-// www/src/gfx_lighting.js — Profils Z1-Z5 interpolés, cycle 24 h à 4 clés, ACES + PMREM ciel, budget lumières fixe (1 Dir + 1 Hemi + pool 4/6 Point).
+// www/src/gfx_lighting.js — Air de chaque pays interpolé (zone_air.js : une ligne par variante), cycle 24 h à 4 clés, ACES + PMREM ciel, budget lumières fixe (1 Dir + 1 Hemi + pool 4/6 Point).
 import * as THREE from '../vendor/three.module.min.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { stepWater22 } from './gfx_water22.js';
@@ -7,14 +7,9 @@ import { mistAt } from './strait.js';
 import { skyAt } from './air_lanes.js';
 import { installGrade } from './gfx_grade.js';
 import { moonLight, litOf } from './light.js';
+import { airOf } from './zone_air.js';
 import { installShadowKinds } from './gfx_shadow.js';
 
-export const ZONE_PROFILES = Object.freeze([
-  null,
-  { fog: 0x2a323e, density: 0.016, sun: 0xe6e8f0 }, { fog: 0x3a352b, density: 0.020, sun: 0xd9c5a0 },
-  { fog: 0x1d2b24, density: 0.024, sun: 0xa8bfb4 }, { fog: 0x2b2726, density: 0.022, sun: 0xd4a37a },
-  { fog: 0x2a333f, density: 0.026, sun: 0xc8dcff }
-]);
 // Soleil x2 (PR ambiance) : vraie lumière de jour contrastée, ombres franches ; nuits inchangées. Clés : h = heure centrale, sun = teinte, si = intensité soleil/lune, hi = hémisphère, sky/gnd, fog = luminosité du brouillard, env
 import { winterLook, windOf } from './climate.js';
 const KEYS = [ // haze = teinte de la brume lointaine (perspective atmosphérique : le fond s'éclaircit au lieu de virer au noir)
@@ -59,7 +54,7 @@ export function createLighting(ctx) {
   const points = [];
   for (let i = 0; i < 6; i++) { const p = new THREE.PointLight(i ? 0xff9c3b : 0xffa850, 0, 14, 1.7); p.visible = false; scene.add(p); points.push(p); }
   scene.fog = new THREE.Fog(0x26303d, 60, 140);
-  const L = { hemi, sun, points, pmrem: new THREE.PMREMGenerator(renderer), env: {}, zone: 1, zf: new THREE.Color(0x26303d), zs: new THREE.Color(0xffe6c2), zd: 0.014, moist: 0, mist: 0, t: 0, frame: 0, tier: 1 };
+  const L = { hemi, sun, points, pmrem: new THREE.PMREMGenerator(renderer), env: {}, zone: 1, zt: null, zw: 0.35, zl: 1, zs: new THREE.Color(0xffe6c2), zd: 0.014, moist: 0, mist: 0, t: 0, frame: 0, tier: 1 };
   ctx.lighting = L; ctx.sun = sun; ctx.lantern = points[0];
   return L;
 }
@@ -92,28 +87,32 @@ export function updateWorldUniforms(s, dt) { // horloge/saison/météo -> unifor
   stepWater22(dt, U.uWindVec.value); // rides et écume poussées par ce vent
 }
 
+const lum = (c) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+const tinted = (c, L, k) => c.lerp(_z.copy(L.zt).multiplyScalar(lum(c) / Math.max(0.02, lum(L.zt))), L.zw * k); // la couleur du pays, à la clarté de l'heure
+
 export function updateLighting(ctx, s, zone, dt) {
   const L = ctx.lighting, U = GLOBAL_UNIFORMS, f = ctx.focus;
-  zone = ctx.zoneDebug || zone; // forçage de zone pour les captures de test
   L.t += dt; L.frame++;
   const hour = (s.minute + (s.sub | 0) / 10) / 60, [i0, i1, t] = keyBlend(hour), A = KEYS[i0], B = KEYS[i1];
-  const zp = ZONE_PROFILES[Math.max(1, Math.min(5, zone | 0))], k = Math.min(1, dt * 0.6); // transition douce aux frontières
-  L.zf.lerp(_z.setHex(zp.fog), k); L.zs.lerp(_z.setHex(zp.sun), k); L.zd += (zp.density - L.zd) * k;
+  const zp = L.air = ctx.airDebug || airOf(s.seed, zone, s.pvp), k = L.zt ? Math.min(1, dt * 0.6) : 1; if (!L.zt) L.zt = new THREE.Color(); // transition douce aux frontières ; à l'arrivée en jeu, tout de suite
+  L.zt.lerp(_z.setHex(zp.tint), k); L.zs.lerp(_z.setHex(zp.sun), k); L.zd += (zp.fog - L.zd) * k; L.zw += (zp.w - L.zw) * k; L.zl += (zp.l - L.zl) * k;
   const night = (A.env === 'night' ? 1 - t : B.env === 'night' ? t : 0) + (A.env === 'dusk' || A.env === 'dawn' ? 0.35 * (1 - t) : 0);
   U.uNightFactor.value = Math.min(1, night);
   const dk = U.uNightFactor.value * (1 - Math.min(1, 0.15 + 0.85 * moonLight(s))); L.dk = dk; L.torch = s.playerIdx >= 0 && litOf(s, s.playerIdx); // nuit noire (light.js) : 0 en plein jour ou sous la pleine lune, ~0.85 sans lune
+  U.uFight.value += ((s.combat ? U.uNightFactor.value * (0.6 + 0.4 * dk) : 0) - U.uFight.value) * Math.min(1, dt * 2.5); // on ne se bat pas contre du noir : liseré et plancher de lumière sur les corps (gfx_materials.js)
   U.uWindowGlow.value = hour >= 17 ? Math.min(1, (hour - 17) / 1.5) : hour < 7 ? Math.min(1, (7 - hour) / 1.5) : 0; // fenêtres #ff9c3b
   const storm = s.weather === 3 ? 0.55 : s.weather === 2 || s.weather === 1 ? 0.75 : 1;
   L.sun.color.copy(_a.setHex(A.sun).lerp(_b.setHex(B.sun), t)).multiply(L.zs);
   L.sun.intensity = (A.si + (B.si - A.si) * t) * storm * (1 - 0.85 * dk);
   L.hemi.color.copy(_a.setHex(A.sky).lerp(_b.setHex(B.sky), t)); L.hemi.groundColor.copy(_a.setHex(A.gnd).lerp(_b.setHex(B.gnd), t));
   L.hemi.intensity = (A.hi + (B.hi - A.hi) * t) * 1.25 * (1 - 0.8 * dk);
+  tinted(L.hemi.color, L, 0.45); // l'ombre prend la couleur de l'air : sol et corps en portent la marque
   const wf = U.uWinterFactor.value * 0.6; L.sun.color.lerp(_z.setHex(0xc8d4ea), wf); L.hemi.color.lerp(_z.setHex(0x8a96aa), wf); // hiver : lumière froide et grise
   const elev = A.elev + (B.elev - A.elev) * t, az = hour / 24 * Math.PI * 2;
   _v.set(Math.cos(az) * 30, 18 + elev * 30, Math.sin(az) * 30 + 10);
   U.uSunDir.value.copy(_v).normalize(); U.uSunCol.value.copy(L.sun.color).multiplyScalar(L.sun.intensity * 0.3);
   L.sun.position.copy(f).add(_v); L.sun.target.position.copy(f); L.sun.target.updateMatrixWorld();
-  _f.copy(L.zf).multiplyScalar(A.fog + (B.fog - A.fog) * t).lerp(_a.setHex(A.haze).lerp(_b.setHex(B.haze), t), 0.62).multiplyScalar(storm * 0.4 + 0.6).lerp(_z.setHex(0x7d8898).multiplyScalar(0.25 + 0.75 * (A.fog + (B.fog - A.fog) * t)), U.uWinterFactor.value * 0.7); // hiver : brume neigeuse claire
+  tinted(_f.setHex(A.haze).lerp(_b.setHex(B.haze), t).multiplyScalar(0.7), L, 1).multiplyScalar(L.zl * (storm * 0.4 + 0.6)).lerp(_z.setHex(0x7d8898).multiplyScalar(0.25 + 0.75 * (A.fog + (B.fog - A.fog) * t)), U.uWinterFactor.value * 0.7); // hiver : brume neigeuse claire
   const camDist = ctx.camDist || 27; // caméra perspective rapprochée : brouillard dense dès l'arrière-plan (forêt qui s'efface)
   _f.multiplyScalar(1 - 0.65 * dk);
   L.mist += ((s.grid && !ctx.below ? Math.max(mistAt(s.grid.seed, f.x / 2, f.z / 2), 1 - skyAt.veil(s, f.x / 2, f.z / 2)) : 0) - L.mist) * Math.min(1, dt); // brume d'un débouché de l'île PvP (strait.js), fumée et cendre au vent (air_lanes.js)

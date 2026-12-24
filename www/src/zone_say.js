@@ -2,14 +2,16 @@
 // se tiennent (zone_state.js), le poste est un passage vraiment tenu à portée de marche (zone_border.js), la nouvelle est un changement qui vient d'arriver.
 //   zoneLine(s, i) -> { line, lvl, id } ou null : ce que l'habitant i en dit (npc_news : nouvelles, bulles, bavardages ; par talk_links.ask)
 //   zoneBorn(s, e, birth) -> 1 si l'événement { t: 'zone' } devient une nouvelle qui court de bourg en bourg (tid_born.tidingTap)
-//   zoneNews(t) -> la phrase de cette nouvelle (tid_say.factLine, sorte 'zone' : t.a = [k, z, état ou zone d'arrivée, genre])
+//   zoneNews(s, t) -> la phrase de cette nouvelle (tid_say.factLine, sorte 'zone' : t.a = [k, z, état ou zone d'arrivée, genre] ; k au-delà de 1 : zone_tale.js)
 import { getNpc } from './state.js';
 import { SUB, ZSTATE } from './zone_canon.js';
 import { zoneState, zoneInfo } from './zone_state.js';
 import { poleOf } from './zone_graph.js';
 import { passesOf, holdOf } from './zone_border.js';
+import { inLand, landName } from './zone_words.js';
+import { zoneTale, taleLine } from './zone_tale.js';
 
-const N = {}, IN = ['', 'au Foyer', 'dans les Terres Basses', 'dans les Marches Sauvages', 'du côté des Ruines', 'sur la Frontière Maudite'], { WILD, HELD, CORRUPT, PEACE } = ZSTATE, NEAR = 45;
+const N = {}, { WILD, HELD, CORRUPT, PEACE } = ZSTATE, NEAR = 45;
 // Par état : [tout le monde, ceux du champ, ceux du commerce, ceux du guet]
 const SAY = {
   [WILD]: ['Par ici, ce sont les bêtes qui commandent. On rentre avant le soir.', 'Le gibier pullule, et ce qui le mange aussi. Je rentre mes bêtes avant la nuit.', 'Peu de rouliers osent passer. Ils entendent les loups depuis la route.', 'Trop de crocs dans ces bois pour trois lances. Reste sur la chaussée.'],
@@ -28,13 +30,15 @@ export function zoneLine(s, i) {
 
 const KIND = { pack: ['Une meute', 'e'], bear: ['Un ours', ''], band: ['Une bande de brigands', 'e'], ghoul: ['Des goules', 'es'], lynx: ['Une bête rôdeuse', 'e'] };
 export function zoneBorn(s, e, birth) {
+  const q = zoneTale(s, e); if (q) { birth(s, 'zone', q); return 1; }
   if ((e.k !== 'state' && e.k !== 'migrate') || (e.k === 'migrate' && e.kind !== 'band' && e.kind !== 'pack')) return 0;
   const p = poleOf(e.z, SUB.TROC); if (!p || p.place.what !== 'town') return 0;
   birth(s, 'zone', { u: `z:${e.k}:${e.z}:${s.day}`, at: p.place.id, lv: e.k === 'state' && (e.to === HELD || e.to === CORRUPT) ? 2 : 1, a: e.k === 'state' ? [0, e.z, e.to] : [1, e.z, e.to, e.kind] }); return 1;
 }
-export function zoneNews(t) {
-  const [k, z, to, kind] = t.a, cap = (l) => l[0].toUpperCase() + l.slice(1);
-  if (k) { const q = KIND[kind]; return q ? `${q[0]} ${/^Des/.test(q[0]) ? 'sont' : 'est'} passé${q[1]} ${IN[to]}.` : ''; }
-  return to === WILD ? `Les bêtes ont repris le pays ${IN[z]}.` : to === HELD ? `Les bandes font la loi ${IN[z]}. Elles prennent leur part des récoltes.` : to === CORRUPT ? `Quelque chose a gâté la terre ${IN[z]}. Des familles s'en vont.` : `${cap(IN[z])}, les routes sont redevenues sûres.`;
+export function zoneNews(s, t) {
+  const [k, z, to, kind] = t.a, at = k > 1 ? '' : inLand(s, k ? to : z), cap = (l) => l[0].toUpperCase() + l.slice(1);
+  if (k > 1) return taleLine(s, t.a);
+  if (k) { const q = KIND[kind]; return q ? `${q[0]} ${/^Des/.test(q[0]) ? 'sont' : 'est'} passé${q[1]} ${at}.` : ''; }
+  return to === WILD ? `${cap(at)}, les bêtes ont repris le pays.` : to === HELD ? `Les bandes font la loi ${at}. Elles prennent leur part des récoltes.` : to === CORRUPT ? `Quelque chose a gâté la terre ${at}. Des familles s'en vont.` : `${cap(at)}, les routes sont redevenues sûres.`;
 }
-zoneLine.info = (s, z) => { const q = zoneInfo(s, z); return q ? `${q.name} : ${q.state}` : ''; };
+zoneLine.info = (s, z) => { const q = zoneInfo(s, z); return q ? `${landName(s, z)} : ${q.state}` : ''; };

@@ -15,7 +15,7 @@ import { payOut, handOver, takeIn } from './outfit.js';
 import { needOffer, needLive, questPay } from './world_quests.js';
 import { spectreBounty, spectreGone } from './ghost_hunt.js';
 import { LEGENDS, lgdDe } from './lgd_data.js'; import { stalkState, stalkAim } from './lgd_trail.js'; import { legendGroup } from './lgd_life.js';
-import { whyOf } from './need_why.js'; import { useNeed, PERSONAL } from './need_use.js';
+import { placeTo } from './causes.js'; import { whyOf } from './need_why.js'; import { useNeed, PERSONAL } from './need_use.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, FAR = 30, NEAR = 16, TRAIL = 120, PREY = 140;
 export const MAX_QUESTS = 4;
@@ -169,7 +169,7 @@ export function stepQuests(s) {
       if (k === 'deliver') { news(s, `Colis remis à ${q.place}.`); finish(s, q, q.idx); continue; }
     }
     const rdy = questReady(s, q) ? 1 : 0;
-    if (rdy && !q.rdy) news(s, `Objectif atteint : retournez voir ${q.who || 'le commanditaire'}.`);
+    if (rdy && !q.rdy) news(s, `Objectif atteint : retourne voir ${q.who || 'le commanditaire'}${q.at ? ', ' + placeTo(q.at) : ''}.`);
     q.rdy = rdy;
     if (q.tr) aim(s, q, s.qt % 20 === 1);
   }

@@ -18,6 +18,7 @@ import { spectreBounty } from './ghost_hunt.js';
 import { acceptQuest, questOffer } from './quests.js';
 import { literacy, garble } from './letters.js';
 import { personOf } from './npc_names.js';
+import { PRIO, aimAt } from './act_rank.js';
 
 export const BOARD = Object.freeze({ near: 1.8, bounties: 4, wanted: 2, decrees: 2, tales: 4 });
 const TALE = /^(crisis|death|missing|rob|body|ghost|fray|pact|ban|lgd|zone|zfact)$/, SECRET = /^(plot|spy)$/;
@@ -81,19 +82,23 @@ export function takeBounty(s, place, id) {
   const d = needsOf(s, place).find((x) => x.id === id);
   if (!d) return { ok: false, text: id.startsWith('spectre:') ? 'Pour cette prime-là, il faut voir la garde.' : 'L\'avis a été arraché : l\'affaire est réglée.' };
   if ((s.quests || []).some((q) => !q.done && q.w === id)) return { ok: false, text: 'Tu t\'en occupes déjà.' };
-  needOffer.want = id; const q = acceptQuest(s, d.giver, 'panneau'); needOffer.want = ''; // l'avis qu'on arrache, pas une autre demande du même homme
+  needOffer.want = id; const q = acceptQuest(s, d.giver, personOf(s, d.giver).first); needOffer.want = ''; // l'avis qu'on arrache, pas une autre demande du même homme
   if (!q) return { ok: false, text: 'Quelqu\'un s\'en occupe déjà.' };
   if (q.full) return { ok: false, text: 'Ton carnet est plein : finis d\'abord ce que tu as promis.' };
   return { ok: true, q, text: `${d.ti || 'Prime'} : à rendre à ${personOf(s, d.giver).first}${q.reward ? `, ${q.reward} cuivres promis` : ''}.` };
 }
 
+// Au rang de « se servir » (le puits voisin garde son tour) ; mais le héros planté face à lui le lit, même
+// si quelqu'un traîne à côté (l'étal du marché est contre lui : sans cela, « Parler » ou « Prendre » le cachaient sur toutes ses cases) ; tourné vers
+// l'homme, c'est à l'homme qu'il parle.
+const faced = (p, b) => { const L = aimAt.look, dx = b.x - p.gridX, dy = b.y - p.gridY, d = Math.hypot(dx, dy); return !!(L && d > 0 && (L.fx || L.fy) && (dx * L.fx + dy * L.fy) / d >= 0.8); };
 // Panneau à portée du héros (case + voisines) -> intention { kind:'board', label, name, x, y, dist, place, text }.
 export function findBoard(s, p) {
   let best = null, bd = 99;
   for (const b of boards()) { const d = Math.max(Math.abs(b.x - p.gridX), Math.abs(b.y - p.gridY)); if (d <= BOARD.near && d < bd) { bd = d; best = b; } }
   if (!best) return null;
   const B = boardOf(s, best.place), n = B.bounties.length + B.wanted.length + B.decrees.length + B.tales.length + (B.gazette ? 1 : 0);
-  return { kind: 'board', label: 'Lire le panneau', name: 'Panneau d\'affichage', x: best.x, y: best.y, dist: Math.round(bd), place: best.place, text: n ? `${n} avis cloué${n > 1 ? 's' : ''}.` : 'Le panneau est vide.' };
+  return { kind: 'board', label: 'Lire le panneau', name: 'Panneau d\'affichage', x: best.x, y: best.y, dist: Math.round(bd), place: best.place, tier: faced(p, best) ? PRIO.talk - 0.5 : PRIO.use, text: n ? `${n} avis cloué${n > 1 ? 's' : ''}.` : 'Le panneau est vide.' };
 }
 // Sans écran (tests, partie sans DOM) : lecture en une ligne, ou prise d'une prime (opt 'take:<id>').
 export function useBoard(s, it, opt = '') {

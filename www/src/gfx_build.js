@@ -14,7 +14,7 @@ import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même ho
 import { workLook } from './elem_look.js';
 import { stepPlots } from './gfx_plots.js';
 import { BUILD_CATALOG } from './build_world.js';
-import { syncRiver } from './gfx_river.js';
+import { syncRiver } from './gfx_river.js'; import { syncFoyers } from './gfx_foyer.js'; import { findBoat } from './artery_use.js';
 
 const FL = MATH_CAPS.FLAGS, FAR = 22, N = {};
 const LIT = { forge_master: [0, 1.0, 0, 0.7] }; // foyer de la grande forge : flammes + lumière (gfx_fire)
@@ -123,6 +123,7 @@ function syncPort(ctx, B, s, p) {
 function syncWater(ctx, B, s, p) { // barque du joueur (explore.craftWatercraft) + anguilles dans l'eau proche
   const e = s.ext[s.playerIdx], onWater = (getCell(s.grid, p.gridX, p.gridY) & 15) === 4, m = ctx.entityMeshes.get(p.entityId);
   B.boat = e && e.afloat && onWater && m ? want(ctx, B, 'boat', 'boat_barque', m.position.x, waterY(ctx, p.gridX, p.gridY, m.position.y), m.position.z, m.rotation.y) : null;
+  const q = findBoat.rest(s); if (q && Math.hypot(q.x - p.gridX, q.y - p.gridY) < 40) want(ctx, B, 'boat0', 'boat_barque', q.x * 2, (getCell(s.grid, q.x, q.y) & 15) === 4 ? waterY(ctx, q.x, q.y, groundY(ctx, q.x, q.y)) : groundY(ctx, q.x, q.y) + 0.1, q.y * 2, ((q.x * 7 + q.y * 3) % 6)); // laissée au bord : elle y est, on la retrouve des yeux
   let k = 0;
   for (let y = p.gridY - 9; y <= p.gridY + 9 && k < 3; y += 3) for (let x = p.gridX - 9; x <= p.gridX + 9 && k < 3; x += 3) {
     const h = hash2D(x, y, s.seed ^ 0xee1); if (h % 7 || (getCell(s.grid, x, y) & 15) !== 4) continue;
@@ -145,7 +146,7 @@ export function stepBuild(ctx, s, p, dt) { // par frame : pivots ; 2 fois par se
   if ((B.t += dt) > 0.5 && ctx.hmap) {
     B.t = 0; B.seen.clear();
     if ((B.ore += 0.5) > 4 || Math.abs(B.cx - p.gridX) + Math.abs(B.cy - p.gridY) > 3) { B.ore = 0; B.cx = p.gridX; B.cy = p.gridY; syncOres(ctx, B, s, p); }
-    syncStructures(ctx, B, s, p); syncCorpses(ctx, B, s, p); syncWork(ctx, B, s, p); syncSites(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); syncRiver(ctx, B, s, p, { want, waterY, groundY }); leafLitter(ctx, B, s, p);
+    syncStructures(ctx, B, s, p); syncCorpses(ctx, B, s, p); syncWork(ctx, B, s, p); syncSites(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); syncRiver(ctx, B, s, p, { want, waterY, groundY }); syncFoyers(ctx, B, s, p, { want, groundY }); leafLitter(ctx, B, s, p);
     for (const [id, o] of B.objs) if (!B.seen.has(id)) drop(ctx, B, id, o);
     B.mills = (ctx.setPieces || []).filter((a) => a.userData.key === 'bldg_mill');
   }

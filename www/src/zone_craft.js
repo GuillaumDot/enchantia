@@ -6,6 +6,7 @@
 import { getNpc, setNpc } from './state.js';
 import { makeSew } from './surv_items.js';
 import { bankAt, clayAct } from './zone_res.js';
+import { variantOf } from './zone_canon.js'; import { hf } from './settle_grid.js';
 import { GOOD } from './zone_goods.js';
 import { emitSound } from './npc_sense.js';
 
@@ -24,9 +25,10 @@ export const RES_BOOK = Object.freeze([
   R('ingot_orichalc', 'material', 'Lingot d\'orichalque', 'forge', GOOD.ingot_orichalc.icon, GOOD.ingot_orichalc.say, [V('ingot_orichalc', { ore_orichalc: 3, ingot_steel: 1, coke: 2 }, 1)]),
   R('lantern', 'tool', 'Lanterne', 'forge', 'campfire', 'Vitrée de cristal : ni vent ni pluie', [V('lantern', { crystal: 1, ingot_iron: 2 }, 1)])
 ]);
-export const RES_WHERE = Object.freeze([[/^clay$/, 'Berges des rivières du Foyer (à la main)'], [/^limestone$/, 'Casser la roche du Foyer (pioche)'], [/^flint$/, 'Roches et filons des Marches'], [/^sulfur$/, 'Filons des Marches et de la Frontière'],
-  [/^coke$/, 'Filons des Ruines, ou un forgeron de là-bas'], [/^basalt$/, 'Casser la roche de la Frontière (pioche)'], [/^crystal$/, 'Filons des Ruines'], [/^ore_orichalc$/, 'Filons de la Frontière'], [/^ore_(silver|gold)$/, 'Filons des Ruines'], [/^ore_starsteel$/, 'Filons de la Frontière'],
-  [/^(brick|lime)$/, 'À cuire soi-même (Atelier), ou un maçon du Foyer'], [/^(firesteel|sulfur_balm)$/, 'À faire soi-même (Atelier)'], [/^ingot_orichalc$/, 'Fondre l\'orichalque à la forge']]);
+const land = (z) => variantOf.of(hf.seed, z).name; // le nom que porte ce pays dans ce monde-ci : celui de la carte et des annonces
+export const RES_WHERE = Object.freeze([[/^clay$/, `Berges des rivières, ${land(1)} (à la main)`], [/^limestone$/, `Casser la roche, ${land(1)} (pioche)`], [/^flint$/, `Roches et filons, ${land(3)}`], [/^sulfur$/, `Filons, ${land(3)} et ${land(5)}`],
+  [/^coke$/, `Filons, ${land(4)}, ou un forgeron de là-bas`], [/^basalt$/, `Casser la roche, ${land(5)} (pioche)`], [/^crystal$/, `Filons, ${land(4)}`], [/^ore_orichalc$/, `Filons, ${land(5)}`], [/^ore_(silver|gold)$/, `Filons, ${land(4)}`], [/^ore_starsteel$/, `Filons, ${land(5)}`],
+  [/^(brick|lime)$/, `À cuire soi-même (Atelier), ou un maçon, ${land(1)}`], [/^(firesteel|sulfur_balm)$/, 'À faire soi-même (Atelier)'], [/^ingot_orichalc$/, 'Fondre l\'orichalque à la forge']]);
 export const MADE = Object.freeze(Object.fromEntries(RES_BOOK.filter((r) => GOOD[r.vars[0].out] || r.id === 'lantern').map((r) => [r.vars[0].out, Object.freeze({ inp: r.vars[0].inp, bench: r.bench })])));
 
 // À la berge : « Prendre de l'argile » quand elle en porte (useEnv.menu, useEnv.more). À pleines mains : aucun outil.

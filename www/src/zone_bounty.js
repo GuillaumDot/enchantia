@@ -9,7 +9,8 @@ import { SETTLEMENTS } from './settlement.js';
 import { townOf } from './economy.js';
 import { groupsOf, recOf, whereIs, placeTo } from './causes.js';
 import { mayorOf } from './mayor.js';
-import { FI, FOYER, znOf, zoneInfo } from './zone_state.js';
+import { FI, FOYER, znOf } from './zone_state.js';
+import { inLand } from './zone_words.js';
 import { loopOf, loopAt, homeOf, lossOf } from './zone_ledger.js';
 import { holderOf, foyerName } from './foyer.js';
 
@@ -51,9 +52,9 @@ export function bountyNeeds(s) {
   const Q = loopAt(s); if (!Q || !Q.b.length) return []; const I = groupsOf(s), out = [];
   for (const b of Q.b) {
     const g = I.G.get(b[GID]), r = recOf(s, b[GID]), p = r && PREY[r.k], giver = b[OUT] || !g || !p ? -1 : voice(s, b[TN]); if (giver < 0) continue;
-    const h = homeOf(s, b[GID]), F = s.w.zn.f[h < 0 ? b[FY] : h], z = zoneInfo(s, F[FI.Z]).name, T = SETTLEMENTS[b[TN]]; // ils ont pu changer de gîte depuis (zone_move.js)
+    const h = homeOf(s, b[GID]), F = s.w.zn.f[h < 0 ? b[FY] : h], lair = h < 0 ? '' : foyerName(s, h), at = whereIs(g.x, g.y).text, T = SETTLEMENTS[b[TN]]; // ils ont pu changer de gîte depuis (zone_move.js)
     out.push({ id: `prime:${b[TN]}:${b[GID]}`, k: r.k === 'pack' ? 'pack' : r.k === 'bear' ? 'bear' : 'band', src: 1, town: b[TN], giver, kind: 'hunt', key: p[0], n: g.n, x: Math.round(g.x), y: Math.round(g.y), rw: b[RW], pay: 'town', ti: `Prime ${placeTo(T.name)}`,
-      say: `${g.n > 1 ? `Ces ${g.n} ${p[1]} nous saignent` : 'Il nous saigne'} : ${Math.round(lossOf(s, b[TN]))} cuivres de pertes ces derniers jours. ${h < 0 ? 'On les a vus' : `Leur foyer : ${foyerName(s, h)}, ${z},`} ${whereIs(g.x, g.y).text}. La caisse du bourg paie ${b[RW]} cuivres à qui en vient à bout.` });
+      say: `${g.n > 1 ? `Ces ${g.n} ${p[1]} nous saignent` : 'Il nous saigne'} : ${Math.round(lossOf(s, b[TN]))} cuivres de pertes ces derniers jours. ${h < 0 ? `Dernière trace : ${at}` : `Leur foyer : ${lair}, ${inLand(s, F[FI.Z])}${at.includes(lair) ? '' : ` ; dernière trace ${at}`}`}. La caisse du bourg paie ${b[RW]} cuivres à qui en vient à bout.` });
   }
   return out;
 }

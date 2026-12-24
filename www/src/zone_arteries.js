@@ -13,6 +13,7 @@ import { stepBridgeWorks, bridgeMenu, bridgeAct } from './bridge_works.js';
 import { stepRiver, riverSoil } from './artery_river.js';
 import { stepBarges, boatMenu, boatAct, sailTo } from './river_barge.js';
 import { stepUnder, underAct, findUnder } from './under_road.js';
+import { findBridge, findBoat } from './artery_use.js';
 import { stepAir, airSoil, AIR } from './air_lanes.js';
 import { stepAirLife } from './air_life.js';
 import { stepEconomyDay } from './economy.js';
@@ -28,7 +29,7 @@ export function stepArteries(s, G, Z, beat, t) {
 }
 
 const soil = (s, T) => riverSoil(s, T) * airSoil(s, T), menu = (s, i, k, m, x, y) => { bridgeMenu(s, i, k, m, x, y); boatMenu(s, i, k, m, x, y); }, act = (s, i, it, o) => bridgeAct(s, i, it, o) || boatAct(s, i, it, o) || underAct(s, i, it, o);
-const mouth = (s, p) => findUnder(s, p) || (mouth.prev ? mouth.prev(s, p) : null);
+const mouth = (s, p) => findUnder(s, p) || findBridge(s, p) || findBoat(s, p) || (mouth.prev ? mouth.prev(s, p) : null);
 stepArteries.install = (s, G, Z) => {
   if (!Z.a.pf) Z.a.pf = []; stepBarges.install(s, Z); stepUnder.install(s, Z); bridgeCuts(s); layCuts(s);
   s.sail = sailTo; stepEconomyDay.soil = soil; useEnv.artery = menu; useEnv.arteryAct = act; if (findMine.open !== mouth) { mouth.prev = findMine.open; findMine.open = mouth; }

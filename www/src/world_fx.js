@@ -1,7 +1,7 @@
 // www/src/world_fx.js — Le monde vivant annoncé au joueur (côté interface) : une ligne quand la rivière gèle ou cède, quand l'hiver
 // approche, quand un bourg manque de pain, quand une maison brûle ou qu'un attelage reste en travers de la route ; les sons qui vont
 // avec (tocsin, cloche de l'aube, sabots, seau) ; et l'Almanach du Livre (saison, froid, vent, rivières, routes, bourse, marchés notés).
-import { causesOf } from './causes.js';
+import { causesOf, placeOf, placeTo } from './causes.js';
 import { getNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { playAt, playUi } from './audio.js';
@@ -12,7 +12,7 @@ import { purseOf, coinText, COIN } from './money.js';
 import { feedGhostFx } from './ghost_fx.js'; import { feedZoneFx } from './zone_fx.js';
 import { feedCartFx } from './cart_fx.js';
 
-const N = {}, TOWN = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t])), nm = (id) => (TOWN[id] ? TOWN[id].name : 'au bourg'), HEAR = 60;
+const N = {}, TOWN = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t])), nm = (id) => (TOWN[id] ? TOWN[id].name : 'Le bourg'), to = (id) => (TOWN[id] ? placeTo(TOWN[id].name) : 'au bourg'), of = (id) => (TOWN[id] ? placeOf(TOWN[id].name) : 'du bourg'), HEAR = 60;
 const CAUSE = { drought: 'La sécheresse a grillé', blight: 'La rouille a gâté', locusts: 'Les criquets ont rasé', hailstorm: 'La grêle a haché', frost: 'Le gel a tué' };
 const ICE = ['Débâcle : les rivières sont libres, les barques repartent.', 'Les rivières se prennent : la glace est mince, elle peut céder sous toi.', 'La glace porte : on traverse les rivières à pied. Les barques sont au sec.'];
 const OMEN = { autumn: (e) => `Les nuits fraîchissent. L'hiver dans ${e.days} jours : fais du bois, remplis ton grenier.`, frost: () => 'Gelée blanche ce matin. L\'hiver sera là dans deux jours.',
@@ -27,25 +27,25 @@ export function worldToast(e, near = true, mine = false) {
     case 'ice_break': return mine ? 'La glace cède ! Tu te hisses hors de l\'eau, trempé jusqu\'aux os.' : near ? 'Un craquement, un plongeon : la glace a cédé sous quelqu\'un.' : '';
     case 'ice_creak': return 'La glace craque sous ton poids…';
     case 'tracked': return 'On suit tes traces.';
-    case 'shortage': return near ? (e.good === 'wood' ? `Plus une bûche à ${nm(e.town)} : les foyers sont froids.` : `${nm(e.town)} manque de vivres : les prix flambent.`) : '';
-    case 'crop_lost': return near ? `${CAUSE[e.cause] || 'Le gel a tué'} les blés de ${nm(e.town)}.` : '';
-    case 'field_burnt': return near ? `Le feu a mangé les blés de ${nm(e.town)}.` : '';
-    case 'harvest': return near ? `On moissonne à ${nm(e.town)}.` : '';
+    case 'shortage': return near ? (e.good === 'wood' ? `Plus une bûche ${to(e.town)} : les foyers sont froids.` : `${nm(e.town)} manque de vivres : les prix flambent.`) : '';
+    case 'crop_lost': return near ? `${CAUSE[e.cause] || 'Le gel a tué'} les blés ${of(e.town)}.` : '';
+    case 'field_burnt': return near ? `Le feu a mangé les blés ${of(e.town)}.` : '';
+    case 'harvest': return near ? `On moissonne ${to(e.town)}.` : '';
     case 'cart_wreck': return !near ? '' : e.left ? 'Une charrette reste sur la route, brancards à terre : on a emmené son cheval.' : 'Un cheval de trait gît sur la route : sa charrette barre le passage.';
     case 'cart_push': return !near ? '' : e.sunk ? 'L\'épave bascule dans la rivière : le pont est libre.' : 'L\'épave est poussée sur le bas-côté : la route est libre.';
     case 'cart_rot': return near ? 'L\'épave n\'est plus qu\'un tas de bois pourri.' : '';
     case 'cart_new': return near ? `Un nouvel attelage quitte ${nm(e.town)}${e.rim ? ', roues cerclées de fer' : e.rim === 0 ? ', roues tout bois' : ''}.` : '';
-    case 'blaze': return near ? `Au feu ! Une maison brûle à ${nm(e.town)} !` : '';
+    case 'blaze': return near ? `Au feu ! Une maison brûle ${to(e.town)} !` : '';
     case 'blaze_out': return !near ? '' : e.saved ? (e.chain ? `La chaîne de seaux a tenu : la maison est sauvée${e.helped ? ', et l\'on sait que tu en étais' : ''}.` : 'Le feu s\'éteint de lui-même. Il s\'en est fallu de peu.') : `La maison n'est plus que cendres${e.chain ? ' malgré les seaux' : ' : personne n\'a bougé'}.`;
     case 'wildfire': return 'De la fumée au vent : l\'herbe sèche a pris feu.';
-    case 'decay': return near && e.stage === 3 && e.was < 3 ? `Une maison abandonnée s'est effondrée à ${nm(e.town)}.` : '';
+    case 'decay': return near && e.stage === 3 && e.was < 3 ? `Une maison abandonnée s'est effondrée ${to(e.town)}.` : '';
     case 'roof_fall': return near ? 'Sans mur porteur à côté, le toit s\'effondre.' : '';
     default: return '';
   }
 }
 
 const SND = { ice: ['syn_rumble', 0.5], ice_break: ['syn_splash', 1], ice_creak: ['syn_drop', 0.5], blaze: ['syn_toll', 0.9], wildfire: ['syn_ignite', 0.8], douse: ['syn_splash', 0.8], cart_wreck: ['syn_thud', 0.9], cart_push: ['syn_thud', 0.7],
-  cart_in: ['syn_hoof', 0.6], cart_new: ['syn_hoof', 0.7], harvest: ['syn_scythe', 0.5], roof_fall: ['wood_shatter', 1], decay: ['syn_rumble', 0.6], title_deed: ['syn_fanfare', 0.7], mend: ['syn_hammer', 0.8], omen: ['syn_season', 0.7], tracked: ['syn_sting', 0.6] };
+  cart_in: ['syn_hoof', 0.6], cart_new: ['syn_hoof', 0.7], harvest: ['syn_scythe', 0.5], roof_fall: ['wood_shatter', 1], decay: ['syn_rumble', 0.6], title_deed: ['syn_fanfare', 0.7], mend: ['syn_hammer', 0.8], omen: ['syn_season', 0.7], tracked: ['syn_sting', 0.6], bridge_down: ['wood_shatter', 1], bridge_up: ['syn_hammer', 0.9] }; // leurs mots : zone_call.js
 
 // Événements du cœur drainés par main.onEvents. Retourne le nombre d'annonces faites.
 export function feedWorldFx(app, ev) {

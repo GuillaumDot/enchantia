@@ -125,9 +125,9 @@ stepUnder.install = (s, Z) => { stepBlood.way = deadWay; if (!Z.a.uq) Z.a.uq = [
 // --- Le héros à la bouche ---
 export function findUnder(s, p) {
   const Z = Zof(s); if (!Z || p.gridX < -1024 || p.gridX > 1024) return null; const q = mouthsOf(s).find((o) => cheb(o.x, o.y, p.gridX, p.gridY) <= 1); if (!q) return null; const menu = underMenu(s, s.playerIdx, q);
-  return { kind: 'env', sub: 'under', id: 'ug' + q.m, name: q.name, x: q.x, y: q.y, m: q.m, dist: cheb(q.x, q.y, p.gridX, p.gridY), label: menu[0].label + (menu.length > 1 ? ' …' : ''), menu, tier: PRIO.door };
+  return { kind: 'env', sub: 'under', id: 'ug' + q.m, name: q.name, x: q.x, y: q.y, m: q.m, dist: cheb(q.x, q.y, p.gridX, p.gridY), label: (menu.length > 1 ? `Passage${guardAt(s, q) >= 0 ? `, ${UNDERWAY.toll} c` : ''}` : menu[0].label) + (menu.length > 1 ? ' …' : ''), menu, tier: PRIO.door }; // court : il tient sur le bouton ; la durée et le péage en toutes lettres sont au menu
 }
-export function underMenu(s, idx, q) { const Z = Zof(s), open = ugState(Z, q.m) > 0, g = guardAt(s, q), B = open && pairOf(s, Z, q.m); return open ? [{ k: 'ug_go', label: `Passer dessous${B ? ` (${hoursOf(q, B)} h)` : ''}${g >= 0 ? `, péage ${UNDERWAY.toll} c` : ''}` }, { k: 'ug_shut', label: 'Boucher le passage' }] : [{ k: 'ug_dig', label: 'Déblayer le passage' }]; }
+export function underMenu(s, idx, q) { const Z = Zof(s), open = ugState(Z, q.m) > 0, g = guardAt(s, q), B = open && pairOf(s, Z, q.m); return open ? [{ k: 'ug_go', label: `Passer dessous${B ? ` : ${hoursOf(q, B)} heures dans le noir` : ''}${g >= 0 ? `, ${UNDERWAY.toll} cuivres de péage` : ''}` }, { k: 'ug_shut', label: 'Boucher le passage' }] : [{ k: 'ug_dig', label: 'Déblayer le passage' }]; }
 const light = (s, e) => (e.lit > s.tick ? '' : (e.inv.torch | 0) > 0 ? 'torch' : (e.inv.lantern | 0) > 0 ? 'lantern' : 'none');
 export function underAct(s, idx, it, o) {
   if (o !== 'ug_go' && o !== 'ug_shut' && o !== 'ug_dig') return null; const Z = Zof(s), q = Z && mouthsOf(s)[it.m ?? mouthsOf(s).findIndex((m) => cheb(m.x, m.y, it.x, it.y) <= 1)], e = s.ext[idx], n = getNpc(s, idx, P), no = (text) => ({ ok: false, text }); if (!q) return no('Il n\'y a pas de passage ici.');

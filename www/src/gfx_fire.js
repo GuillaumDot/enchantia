@@ -132,12 +132,12 @@ export function stepFire(ctx) { // après updateSetPieces (Y des décors résolu
   const W = ctx.below, off = (x, z) => W && !(x > W.x0 && x < W.x1 && z > W.z0 && z < W.z1); let n = 0, fc = base; // à la cave : aucun feu du dehors
   for (let j = 0; j < base && n < 64; j++, n++) { C[n * 6] = fires[j * 3]; C[n * 6 + 1] = fires[j * 3 + 1] - 0.2; C[n * 6 + 2] = fires[j * 3 + 2]; C[n * 6 + 3] = 1; C[n * 6 + 4] = 1; C[n * 6 + 5] = lifeAt(s, fires[j * 3], fires[j * 3 + 2]); if (off(fires[j * 3], fires[j * 3 + 2])) C[n * 6 + 1] = -99; }
   const wf = s && s.wt && s.wt.fires; if (wf && wf.size) { ELEM.F = F; ELEM.f = f; ELEM.h = ctx.hmap; ELEM.n = n; ELEM.base = n; wf.forEach(elemOne); n = ELEM.n; }
-  for (const { a, an } of F.sp) {
-    if (n >= 64) break;
+  for (const q of F.sp) { // q.life : un feu qu'on a laissé mourir (foyer détruit : gfx_foyer.js) ; absent : plein feu
+    if (n >= 64) break; const a = q.a, an = q.an, lf = q.life ?? 1;
     const r = a.rotation.y, cs = Math.cos(r), sn = Math.sin(r), x = a.position.x + an[0] * cs + an[2] * sn, z = a.position.z - an[0] * sn + an[2] * cs, y = a.position.y + an[1];
-    if (off(x, z)) continue; C[n * 6] = x; C[n * 6 + 1] = y; C[n * 6 + 2] = z; C[n * 6 + 3] = an[3]; C[n * 6 + 4] = 0; C[n * 6 + 5] = 1; n++;
+    if (off(x, z)) continue; C[n * 6] = x; C[n * 6 + 1] = y; C[n * 6 + 2] = z; C[n * 6 + 3] = an[3]; C[n * 6 + 4] = 0; C[n * 6 + 5] = lf; n++;
     const dx = x - f.x, dz = z - f.z; // décors allumés proches -> lumière / braises / son
-    if (fc < 32 && dx * dx + dz * dz < 1600) { fires[fc * 3] = x; fires[fc * 3 + 1] = y + 0.2; fires[fc * 3 + 2] = z; fc++; }
+    if (lf > 0.2 && fc < 32 && dx * dx + dz * dz < 1600) { fires[fc * 3] = x; fires[fc * 3 + 1] = y + 0.2; fires[fc * 3 + 2] = z; fc++; }
   }
   const lp = ctx.lamps, lc = ctx.lampCount | 0; // torches portées, lanternes du guet, braseros des postes (night_fx.js) : flamme + lumière (sauf la torche du héros : gfx_lighting)
   for (let j = 0; j < lc && n < 64; j++, n++) {

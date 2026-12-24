@@ -6,14 +6,14 @@
 //     f: { case: [zone, état FOYER, jour, moyen, genre LAIR] }      b: { ouvrage: [état 0 rompu … 100, jour, moyen] } (rompus ou abîmés seulement)
 //     k: { bourg: [jour, réserves : pain, grain, viande, bois, fer] } (les prix du même jour sont dans s.w.mk, world_tick.note)
 //     m: [10 × 0 | [bêtes, faune]] vues par pays (5 zones, 5 anneaux), bits des listes du bestiaire ; bit 12 des bêtes : des hommes en armes
-//     w: [5 × 0 | [souillure de l'eau, cendres, jour]]              p: { bourg: [jour, [[titre, prime, qui paie] × 3]] } (4 panneaux au plus) }
+//     c: [trône, maître vivant, jour] une fois la Citadelle vue      w: [5 × 0 | [souillure de l'eau, cendres, jour]]              p: { bourg: [jour, [[titre, prime, qui paie] × 3]] } (4 panneaux au plus) }
 //   installKen(s)  écoutes et crochets        stepKen(s, clk)  une fois par minute de jeu : ses yeux, ses oreilles, l'annonce d'entrée
 //   kenOf(s)       ce qu'il sait (vide et sans effet tant qu'il ne sait rien)   kenOf.key / kenOf.cell : case <-> clé
 // Annonce : événement { t: 'zone', k: 'enter', z, sub, pv, big, first, st } ; jamais à l'ouverture, jamais en combat, deux minutes dans le nouveau
 // pays avant de parler, et pas deux fois le même en moins de KEN.AGAIN minutes sauf si son état a changé : longer une frontière ne redit rien (celle des
 // pays a déjà son hystérésis, zoneGraph.stamp ; entre deux sous-zones, ces deux règles suffisent).
-// Changements dont il est témoin : événement { t: 'zone', k: 'turn', w (ZW), z, st, kind, x, y }. Les autres naissent en nouvelles là où des gens
-// l'ont vu : ici les foyers et les ponts ; l'état d'un pays, lui, se raconte par zone_say.zoneBorn, une seule fois.
+// Le pays où il se tient change d'état : événement { t: 'zone', k: 'turn', w (ZW.STATE), z, st }, à l'heure. Un foyer, un pont près de lui se disent sur
+// le moment (zone_call.js). Au loin, une nouvelle naît là où des gens l'ont vu : ici les foyers et les ponts ; l'état d'un pays, lui, se raconte par zone_say.zoneBorn, une seule fois.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { worldOf } from './climate.js';
@@ -28,7 +28,12 @@ import { bornAt } from './tid_born.js';
 import { marketReport } from './economy.js';
 import { heroReads } from './boards.js';
 import { ZW } from './zone_words.js';
+import { TALE } from './zone_tale.js';
+import { loopAt, homeOf } from './zone_ledger.js';
 import { gapOf } from './bridge_state.js';
+import { hf } from './settle_grid.js';
+import { bridgeAt } from './bridge_plan.js';
+import { pvpApex } from './pvp_apex.js';
 
 export const KEN = { DAY: 24, NIGHT: 12, BEAST: 14, STAY: 2, AGAIN: 240, BOARDS: 4 }; // vue (cases) d'un foyer ou d'un pont de jour, de nuit ; d'une bête ; minutes
 const FL = MATH_CAPS.FLAGS, N = {}, RV = {}, MEN = 1 << 12, H = Object.fromEntries(HOW.map((k, i) => [k, i]));
@@ -53,9 +58,10 @@ export function stepKen(s, clk = 1) {
   if (!(z >= 1 && z <= 5) || !(k >= 1 && k <= 4) || (pv && k < SUB.LOOT)) return 0;
   const x = p.gridX, y = p.gridY, hr = s.minute / 60, dark = hr < 5 || hr >= 21, hour = s.day * 24 + Math.floor(hr);
   if (o.zs !== K) { o.zs = K; o.top = -1; }
-  if (hour !== o.h) { o.h = hour; tell(s, o, z, pv, x, y); } // avant de regarder : ce qui a changé sous ses yeux, il le voit de lui-même
-  const first = !((K.u >>> zoneGraph.node(z, k, pv)) & 1), fresh = !KS(K, z, pv);
-  enter(s, o, c, z, sub, k, pv, first, fresh); K.u |= 1 << zoneGraph.node(z, k, pv);
+  if (hour !== o.h) { o.h = hour; tell(s, o, z, pv); } // avant de regarder : ce qui a changé sous ses yeux, il le voit de lui-même
+  const G = deckAt(s, x, y); if (G) deck(s, o, c, z, sub, pv, Math.abs(y - G.y0) < Math.abs(G.y1 - y) ? 1 : 0); // sur le Grand Pont, on n'est dans aucun pays
+  else { const first = !((K.u >>> zoneGraph.node(z, k, pv)) & 1), fresh = !KS(K, z, pv); o.dk = 0; enter(s, o, c, z, sub, k, pv, first, fresh); K.u |= 1 << zoneGraph.node(z, k, pv); }
+  if (pv && z === 5) throne(s, K, x, y);
   if (!pv) { const i = zoneInfo(s, z); K.z[z - 1] = [i.st, s.day, H.seen, s.day - i.days]; water(s, K, z, x, y); }
   sights(s, K, x, y, dark ? KEN.NIGHT : KEN.DAY); beasts(s, K, pv ? z + 4 : z - 1, x, y, dark ? KEN.BEAST >> 1 : KEN.BEAST);
   const mk = s.w.mk; if (mk && !pv) { const t = placeNear(x, y, 1), M = t >= 0 && mk[t] && mk[t][0] === s.day ? marketReport(s, t) : null; if (M) K.k[t] = [s.day, ...M.rows.map((r) => r.stock)]; }
@@ -75,7 +81,18 @@ function enter(s, o, c, z, sub, k, pv, first, fresh) {
   o.said.set(id, [now, st]); znOf.tell(s, 'enter', z, { sub, pv, big, first: big ? o.fresh : o.first, st });
 }
 
+// Le Grand Pont : ni champs ni rivage sous les pieds, un tablier. Il se nomme une fois, à l'entrée, d'un côté comme de l'autre (out : vers le large).
+const deckAt = (s, x, y) => { if ((s.grid ? s.grid.seed : s.seed) >>> 0 !== hf.seed) return null; const G = bridgeAt.grand.of(); return G && Math.abs(x - G.x0) <= G.hl && (y - G.y0) * (G.y1 - y) > 0 ? G : null; };
+function deck(s, o, c, z, sub, pv, out) {
+  if (!o.at) { o.at = c; o.dk = KEN.STAY; return; }
+  if (o.dk >= KEN.STAY || s.combat || ++o.dk < KEN.STAY) return;
+  const now = s.day * 1440 + s.minute, id = 'g' + out, L = o.said.get(id); o.said.set(id, [now, 0]); if (L && now - L[0] < KEN.AGAIN) return;
+  znOf.tell(s, 'enter', z, { sub, pv, big: true, first: !L, st: -1, deck: out ? 1 : 2 });
+}
+
 // --- Ses yeux
+// Le trône et le maître de l'île, vus de la cour de la Citadelle : [qui tient le trône (Z.p.c[4]), le maître est-il en vie, jour].
+function throne(s, K, x, y) { const P = s.w.zn.p, C = P && P.c && P.ap && pvpApex.cit(s); if (C && Math.hypot(C.x - x, C.y - y) <= KEN.DAY) K.c = [P.c[4] | 0, P.ap[0] > 0 ? 1 : 0, s.day]; }
 function sights(s, K, x, y, R) {
   const near = (a, b) => { const dx = a - x, dy = b - y; return dx * dx + dy * dy <= R * R; };
   for (const f of foyersOf(s)) { if (!near(f.x, f.y) || !revealFog.isRevealed(s, f.x, f.y)) continue; const k = key(f.x, f.y); if (f.st !== FOYER.GONE || K.f[k]) K.f[k] = [f.z, f.st, s.day, H.seen, f.kind]; }
@@ -97,10 +114,12 @@ function water(s, K, z, x, y) { // l'eau se juge au bord du Fleuve, la cendre pa
   if (foul >= 0 || ash > 0 || old) K.w[z - 1] = [foul, ash, s.day];
 }
 
+const lairKnown = (s, i, d, how) => { const f = foyersOf(s)[i], K = own(s), k = f && key(f.x, f.y); if (f && !(K.f[k] && K.f[k][2] >= d)) K.f[k] = [f.z, FOYER.LIVE, d, how, f.kind]; };
 // --- Ses oreilles : ce qu'on lui a raconté, s'il n'en sait pas de plus frais
 const said = (t) => t.k === 'zone' && t.a[0] === 0; // zone_say.zoneBorn : l'état d'un pays, tel que les habitants le racontent
 function hear(s, K) {
   for (const { t, how } of heroNews(s)) {
+    if (t.k === 'zone' && t.a[0] === TALE.BOUNTY && t.a[3]) lairKnown(s, t.a[5], t.d, H[how] ?? 1); // on lui a dit d'où viennent les coups
     if (t.k !== 'zfact' && !said(t)) continue; const [z, w, v, k, kind] = said(t) ? [t.a[1], ZW.STATE, t.a[2]] : t.a, by = H[how] ?? 1, newer = (o) => !o || t.d > o[w === ZW.FOYER ? 2 : 1];
     if (w === ZW.STATE && newer(K.z[z - 1])) K.z[z - 1] = [v, t.d, by, t.d];
     else if (w === ZW.FOYER && newer(K.f[k])) K.f[k] = [z, v, t.d, by, kind | 0];
@@ -109,17 +128,17 @@ function hear(s, K) {
 }
 function read(s, place, B) { // les primes du panneau qu'il vient de lire
   const P = own(s).p; if (!B.bounties.length) { delete P[place]; return; } // plus rien d'affiché : ce qu'il en savait est périmé
-  P[place] = [s.day, B.bounties.slice(0, 3).map((b) => [b.ti, b.rw, b.pay])];
+  P[place] = [s.day, B.bounties.slice(0, 3).map((b) => [b.ti, b.rw, b.pay])]; const Q = loopAt(s); // la tête mise à prix : son foyer se marque sur sa carte
+  for (const b of B.bounties) { const m = /^prime:(\d+):(\d+)$/.exec(b.id || ''), r = m && Q && Q.b.find((q) => q[0] === +m[1] && q[1] === +m[2]); if (r) { const i = homeOf(s, r[1]); lairKnown(s, i < 0 ? r[2] : i, s.day, H.letter); } }
   const L = Object.keys(P); if (L.length > KEN.BOARDS) delete P[L.sort((a, b) => P[a][0] - P[b][0])[0]];
 }
 
 // --- Ce qui change dans les pays se raconte : une fois l'heure, la différence avec la photo d'avant naît là où des gens l'ont vue
-function tell(s, o, hz, pv, hx, hy) {
+function tell(s, o, hz, pv) {
   const Z = s.w.zn, S = { z: Z.z.map((r) => r[0]), f: new Map(foyersOf(s).map((f) => [key(f.x, f.y), f])), b: new Map(Object.keys(Z.a.br).map((k) => [+k, Z.a.br[k][0] > 0 ? 100 : 0])) }, A = o.snap; o.snap = S; if (!A) return;
-  const near = (x, y) => Math.hypot(x - hx, y - hy) <= KEN.DAY, turn = (w, z, st, q) => znOf.tell(s, 'turn', z, { w, st, ...q });
-  S.z.forEach((st, i) => { const z = i + 1; if (st !== A.z[i] && z === hz && !pv) turn(ZW.STATE, z, st); });
-  for (const [k, f] of S.f) { const a = A.f.get(k), was = a ? a.st : FOYER.GONE; if (was === f.st || (f.st === FOYER.WEAK && was === FOYER.REBUILD)) continue; const q = { kind: f.kind, x: f.x, y: f.y };
-    bornAt(s, 'zfact', f.x, f.y, { lv: f.st === FOYER.GONE || f.st === FOYER.LIVE ? 1 : 0, a: [f.z, ZW.FOYER, f.st, k, f.kind], u: `f:${k}:${s.day}:${f.st}` }); if (near(f.x, f.y)) turn(ZW.FOYER, f.z, f.st, q); }
+  S.z.forEach((st, i) => { const z = i + 1; if (st !== A.z[i] && z === hz && !pv) znOf.tell(s, 'turn', z, { w: ZW.STATE, st }); });
+  for (const [k, f] of S.f) { const a = A.f.get(k), was = a ? a.st : FOYER.GONE; if (was === f.st || (f.st === FOYER.WEAK && was === FOYER.REBUILD)) continue;
+    bornAt(s, 'zfact', f.x, f.y, { lv: f.st === FOYER.GONE || f.st === FOYER.LIVE ? 1 : 0, a: [f.z, ZW.FOYER, f.st, k, f.kind], u: `f:${k}:${s.day}:${f.st}` }); }
   for (const k of new Set([...S.b.keys(), ...A.b.keys()])) { const v = S.b.get(k) ?? 100; if (v === (A.b.get(k) ?? 100)) continue; const g = gapOf.at(s, k); if (!g) continue; const { x, y, z } = g;
-    bornAt(s, 'zfact', x, y, { lv: 1, a: [z, ZW.BRIDGE, v, k], u: `b:${k}:${s.day}:${v}` }); if (near(x, y)) turn(ZW.BRIDGE, z, v, { x, y }); }
+    bornAt(s, 'zfact', x, y, { lv: 1, a: [z, ZW.BRIDGE, v, k], u: `b:${k}:${s.day}:${v}` }); }
 }

@@ -31,7 +31,7 @@ const SITE = { // lieu-dit -> [rôle, poids, genre de foyer]
   ruin: [LOOT, 1], graves: [LOOT, 0.95, LAIR.GRAVE], mark: [LOOT, BARE], stones: [LOOT, BARE], shrine: [LOOT, BARE],
   bandit: [MOBS, 1.05, LAIR.CAMP], tower: [MOBS, 0.4, LAIR.CAMP] };
 const SPOT = { mine: ['Mine', 0.9], lumber: ['Coupe', 0.8], harbor: ['Port', 0.85], pasture: ['Pâtures', 0.7], orchard: ['Vergers', 0.65] };
-const de = (n) => (/^Les /.test(n) ? 'des ' + n.slice(4) : /^Le /.test(n) ? 'du ' + n.slice(3) : (/^[AEÉIOUYH]/.test(n) ? 'd\'' : 'de ') + n);
+const de = (n) => (/^Les /.test(n) ? 'des ' + n.slice(4) : /^Le /.test(n) ? 'du ' + n.slice(3) : (/^[AEÉIOUY]/.test(n) ? 'd\'' : 'de ') + n); // « Cimetière de Havre-Gris », comme « la porte de Havre-Gris »
 
 export function placesOf(seed) {
   seed >>>= 0; const here = seed === townCell.seed >>> 0, towns = here ? SETTLEMENTS : townCell.sites(seed), sites = here ? SITES : [], sy = straitOf(seed).sy;

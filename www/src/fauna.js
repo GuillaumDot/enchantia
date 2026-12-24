@@ -84,14 +84,14 @@ export const FAUNA = F({
     lore: 'garde les ruines du pays mort, immobile comme un pilier, jour et nuit. Il ne poursuit personne ; n\'entre pas dans son cercle.', cry: F(['*les pierres grincent*', '*un grondement de meule*']),
     tr: F({ hp: [160, 380, 520], dmg: [16, 30, 42], dt: [10, 16, 20], loot: ['stone', 'crystal'] }), birth: 1e9, litter: F([1, 1]), room: 1, wit: F({ init: 4, eye: [4, 0, 5], nv: 1, pace: [0.6, 1.3], worth: 30 }), meat: 0,
     who: F(['Un golem', '% golems']), say: F({ guard: 'garde ces ruines depuis que les siens sont morts, et frappe qui entre dans son cercle' }), mood: 'ward', ring: F([8, 3]), day: 'ward', kg: F([400, 1400, 2.2]), nest: F({ zone: 4, n: 4, d: 0, apart: 46, near: 4, still: 1 }),
-    look: F({ gait: F({ head: 0.05, sway: 0.1, nod: 0.2, wag: 0, atk: 'rear', sit: 0, watch: 0.05, gal: 0.3 }), voice: F(['beast_bear', 0.42]), step: F([1, 0.4, 0]), size: 0.45, ice: 0.98, print: F([0.8, 0.8]), blow: 'charge', big: 1 }) }),
+    look: F({ gait: F({ head: 0.05, sway: 0.1, nod: 0.2, wag: 0, atk: 'rear', sit: 0, watch: 0.05, gal: 0.3 }), voice: F(['', 0.55]), cry: F(['syn_mat_stone', 'act_climb_scrape_stone', 'act_rock_crumble', 'syn_mat_stone', 'act_rock_crumble']), call: F([45, 100, 0.35]), step: F([1, 0.4, 0]), size: 0.45, ice: 0.98, print: F([0.8, 0.8]), blow: 'charge', big: 1 }) }),
   vampire: F({ v: 0, fr: 'Vampire', frs: 'vampires', hp: F([70, 150]), lvl: 13, sz: F([1, 2]), cause: 'vampire', bio: F([B.HIGHLAND, B.ALPINE, B.HEATH, B.MARSH, B.DEEPWOOD]), spot: F([7]), night: 1, pred: 1, dry: 1, prey: F(['roe', 'chamois', 'goat', 'sheep', 'stag0']),
     lore: 'dort le jour dans les cryptes et sort la nuit saigner bêtes et dormeurs. Le soleil le brûle et le feu le chasse : garde une torche.', cry: F(['*siffle, les crocs découverts*', '*hume l\'air, la tête penchée*']),
     tr: F({ hp: [70, 150, 220], dmg: [10, 20, 30], dt: [2, 4, 6], loot: ['bones'] }), birth: 1e9, litter: F([1, 1]), room: 2, wit: F({ init: 17, eye: [7, 7, 8], nv: 1, pace: [1.2, 3], worth: 24 }), meat: 0,
     who: F(['Un vampire', '% vampires']), say: F({ den: 'dort dans une crypte et attend la nuit', hunt: 'saigne la nuit le gibier des hauteurs, sans le tuer', raid: 'saigne la nuit les troupeaux {town}', sleepers: 'se penche la nuit sur les dormeurs {town}', starve: 'dépérit dans sa crypte : plus une goutte à prendre', roam: 'a changé de crypte' }),
     need: F(['Le vampire des cryptes', 'On retrouve nos bêtes blanches au matin, et des gens qui ne tiennent plus debout', 110]),
     mood: 'blood', ring: F([12, 12]), day: 'wolf', kg: F([90, 72, 0.9]), nest: F({ zone: 4, n: 3, d: 0, apart: 50, near: 4, crypt: 1 }),
-    look: F({ gait: F({ head: 0.18, sway: 0.045, nod: 0.4, wag: 0, atk: 'bite', sit: 0, watch: 0.5, gal: 0.7 }), voice: F(['beast_ghoul', 1.3]), step: F([0.18, 0.95, 0]), call: F([40, 90, 0.35]), size: 0.75, ice: 0.3, print: F([0.35, 0.45]), blow: 'bite' }) })
+    look: F({ gait: F({ head: 0.18, sway: 0.045, nod: 0.4, wag: 0, atk: 'bite', sit: 0, watch: 0.5, gal: 0.7 }), voice: F(['beast_lynx', 0.72]), step: F([0.18, 0.95, 0]), call: F([40, 90, 0.35]), size: 0.75, ice: 0.3, print: F([0.35, 0.45]), blow: 'bite' }) })
 });
 export const FAUNA_KINDS = Object.freeze(Object.keys(FAUNA));
 // Ce que vaut une proie pour qui la mange (points de faim), en plus de food_chain.MEAT.

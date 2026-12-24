@@ -3,7 +3,7 @@
 // rompu sur la carte que si le héros l'a vu ou appris (zone_ken.js).
 //   zoneLines(g, s, M, o)   les traits, sous les lieux      o = { sx, sy, z, w, h } (case -> écran, points par case, cadre)
 //   zoneLines.names(g, s, M, o, label)   les noms des pays, de loin          zoneLines.spots(s, M, hx, hy) -> signes à poser parmi les lieux
-//   zoneLines.badge(g, x, y, q, sel, r)   un signe de sous-zone, de foyer ou de pont
+//   zoneLines.badge(g, x, y, q, sel, r)   un signe de sous-zone, de foyer ou d'ouvrage (pont, passage souterrain, sa barque : kind 'bridge')
 import { drawWays } from './way_map.js';
 import { ROADS } from './settlement.js';
 import { SITES } from './settle_sites.js';
@@ -15,6 +15,8 @@ import { bridgeOk, FOYER } from './zone_state.js';
 import { kenOf } from './zone_ken.js';
 import { zonesKnown, zoneMarks } from './zone_sheet.js';
 import { mapScan } from './map_scan.js';
+import { mouthsOf } from './under_road.js';
+import { findBoat } from './artery_use.js';
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1), LINES = new WeakMap(); // tracé -> ses tronçons vus, refaits quand une terre neuve apparaît
 function seen(s, m, pts) {
@@ -31,6 +33,7 @@ let DECK = null; const deck = () => { if (DECK) return DECK; const b = bridgeAt.
 export function zoneLines(g, s, m, o) {
   const { sx, sy, z } = o, fine = z < 0.6 ? 0.6 : 1, line = (pts) => { for (const L of seen(s, m, pts)) { if (L.length < 4) continue; g.beginPath(); g.moveTo(sx(L[0]), sy(L[1])); for (let i = 2; i < L.length; i += 2) g.lineTo(sx(L[i]), sy(L[i + 1])); g.stroke(); } };
   g.setLineDash([]); g.lineCap = g.lineJoin = 'round';
+  if (z < 0.6) { g.lineWidth = 1.4; for (const R of mapScan.coast(m.seed)) { g.beginPath(); R.forEach(([x, y], i) => (i ? g.lineTo(sx(x), sy(y)) : g.moveTo(sx(x), sy(y)))); g.closePath(); g.fillStyle = 'rgba(120,92,50,.10)'; g.fill(); g.strokeStyle = 'rgba(84,56,28,.42)'; g.stroke(); } } // de loin : deux terres, à peine esquissées
   if (z < 1.6) { g.strokeStyle = m.winter ? 'rgba(206,226,232,.9)' : 'rgba(58,108,140,.9)'; g.lineWidth = Math.max(1.6, z * 4); line(fleuveOf(m.seed).pts); } // de près, on voit l'eau elle-même
   for (const pass of [0, 1]) for (const r of [...ROADS, deck()]) { const w = Math.max((r.royal ? 2.8 : r.wide ? 2.4 : 1.8) * fine, z * (r.royal ? 1.8 : r.wide ? 1.5 : 1.1)); g.strokeStyle = pass ? (r.royal ? 'rgba(240,206,130,.98)' : 'rgba(214,180,128,.95)') : 'rgba(70,44,20,.85)'; g.lineWidth = pass ? w : w + (r.royal ? 2.8 : 2.2) * fine; line(r.pts); } // bordure sombre, chaussée claire ; la Royale plus large et dorée
   drawWays(s, g, z, line); // routes, sentiers et parvis construits (way_map.js)
@@ -52,6 +55,8 @@ const RING = ['#6b6153', '#d08a2e', '#c23020', '#d8b445'], FILL = '#2a1d12';
 zoneLines.spots = (s, m, hx, hy) => {
   const L = zoneMarks(s, m, hx, hy, mapScan.sub), K = kenOf(s);
   for (const q of spans()) { const k = K.b[q.key], known = !!k; if (!revealFog.isRevealed(s, q.x, q.y) && !known) continue; const bad = known && k[0] <= 0; L.push({ x: q.x, y: q.y, kind: 'bridge', name: cap(BRIDGE.NAME[q.b.type]), icon: bad ? '✕' : '♖', st: known ? k[0] : 100, land: bad ? 'rompu : on n\'y passe plus' : known ? 'abîmé, il tient encore' : 'on y passe', minor: !bad }); }
+  if (s.w && s.w.zn) for (const q of mouthsOf(s)) if (revealFog.isRevealed(s, q.x, q.y)) L.push({ x: q.x, y: q.y, kind: 'bridge', name: 'Passage souterrain', icon: '∩', st: 100, land: q.name, minor: false }); // une bouche déjà vue
+  const bt = findBoat.rest(s); if (bt) L.push({ x: bt.x, y: bt.y, kind: 'bridge', name: 'Ta barque', icon: '⛵', st: 100, land: 'laissée au bord de l\'eau', minor: false });
   return L;
 };
 zoneLines.badge = (g, x, y, q, sel, r = 9) => {
