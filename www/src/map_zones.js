@@ -31,6 +31,7 @@ let DECK = null; const deck = () => { if (DECK) return DECK; const b = bridgeAt.
 export function zoneLines(g, s, m, o) {
   const { sx, sy, z } = o, fine = z < 0.6 ? 0.6 : 1, line = (pts) => { for (const L of seen(s, m, pts)) { if (L.length < 4) continue; g.beginPath(); g.moveTo(sx(L[0]), sy(L[1])); for (let i = 2; i < L.length; i += 2) g.lineTo(sx(L[i]), sy(L[i + 1])); g.stroke(); } };
   g.setLineDash([]); g.lineCap = g.lineJoin = 'round';
+  if (z < 0.6) { g.lineWidth = 1.4; for (const R of mapScan.coast(m.seed)) { g.beginPath(); R.forEach(([x, y], i) => (i ? g.lineTo(sx(x), sy(y)) : g.moveTo(sx(x), sy(y)))); g.closePath(); g.fillStyle = 'rgba(120,92,50,.10)'; g.fill(); g.strokeStyle = 'rgba(84,56,28,.42)'; g.stroke(); } } // de loin : deux terres, à peine esquissées
   if (z < 1.6) { g.strokeStyle = m.winter ? 'rgba(206,226,232,.9)' : 'rgba(58,108,140,.9)'; g.lineWidth = Math.max(1.6, z * 4); line(fleuveOf(m.seed).pts); } // de près, on voit l'eau elle-même
   for (const pass of [0, 1]) for (const r of [...ROADS, deck()]) { const w = Math.max((r.royal ? 2.8 : r.wide ? 2.4 : 1.8) * fine, z * (r.royal ? 1.8 : r.wide ? 1.5 : 1.1)); g.strokeStyle = pass ? (r.royal ? 'rgba(240,206,130,.98)' : 'rgba(214,180,128,.95)') : 'rgba(70,44,20,.85)'; g.lineWidth = pass ? w : w + (r.royal ? 2.8 : 2.2) * fine; line(r.pts); } // bordure sombre, chaussée claire ; la Royale plus large et dorée
   drawWays(s, g, z, line); // routes, sentiers et parvis construits (way_map.js)

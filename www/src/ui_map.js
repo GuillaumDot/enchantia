@@ -34,14 +34,14 @@ function draw(m) {
   const sx = (x) => (x - V.cx) * z + w / 2, sy = (y) => (y - V.cy) * z + hh / 2, o = { sx, sy, z, w, h: hh };
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   mapTiles.draw(g, sx, sy, z);
-  const st = z < 0.6 ? 256 : 64, X0 = M.x0, X1 = M.x0 + M.w * 4, Y0 = M.y0, Y1 = M.y0 + M.h * 4; g.strokeStyle = 'rgba(60,40,20,.12)'; g.lineWidth = 1; g.beginPath(); // quadrillage léger tous les 64 cases (128 m), 512 m de loin
+  const st = z < 0.6 ? 256 : 64, X0 = V.cx - w / 2 / z, X1 = V.cx + w / 2 / z, Y0 = V.cy - hh / 2 / z, Y1 = V.cy + hh / 2 / z; g.strokeStyle = 'rgba(60,40,20,.12)'; g.lineWidth = 1; g.beginPath(); // quadrillage léger tous les 64 cases (128 m), 512 m de loin
   for (let k = Math.ceil(X0 / st) * st; k <= X1; k += st) { g.moveTo(sx(k), sy(Y0)); g.lineTo(sx(k), sy(Y1)); } for (let k = Math.ceil(Y0 / st) * st; k <= Y1; k += st) { g.moveTo(sx(X0), sy(k)); g.lineTo(sx(X1), sy(k)); } g.stroke();
   zoneLines(g, s, M, o);
   const wp = getWaypoint(s);
   if (wp) { // objectif : trait pointillé depuis le héros
     g.setLineDash([6, 6]); g.strokeStyle = '#8a1c10'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx(p.gridX + 0.5), sy(p.gridY + 0.5)); g.lineTo(sx(wp.x + 0.5), sy(wp.y + 0.5)); g.stroke(); g.setLineDash([]);
   }
-  g.textAlign = 'center'; g.textBaseline = 'middle'; m.tx = [[55, hh - 18, 114, 30], [w - 32, 105, 58, 214], [w - 58, hh - 18, 116, 24]]; m.shown = []; const k = Math.max(0.36, Math.min(1, z / 0.7)); // de loin, les signes rapetissent, puis ne sont plus que des points de couleur ; ni nom sous l'échelle, ni sous les boutons
+  g.textAlign = 'center'; g.textBaseline = 'middle'; m.tx = [[55, hh - 18, 114, 30], [w - 32, 105, 58, 214], [104, 25, 112, 26]]; m.shown = []; const k = Math.max(0.36, Math.min(1, z / 0.7)); // de loin, les signes rapetissent, puis ne sont plus que des points de couleur ; ni nom sous l'échelle, ni sous les boutons
   const D = m.dots = []; let sel = null;
   for (const q of m.places) {
     const on = m.sel && m.sel.x === q.x && m.sel.y === q.y && m.sel.kind === q.kind; if (!on && (q.minor ? z < 1.6 : q.kind === 'sub' && z < 0.3)) continue;
@@ -64,7 +64,7 @@ function spot(m, { x, y, r, q }, z, sel) {
   g.fillStyle = sel ? '#f3dfa8' : q.kind === 'pin' ? '#e8d6b0' : '#2a1d12'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
   g.lineWidth = sel ? 3 : r > 6 ? 1.5 : 1; g.strokeStyle = sel ? '#8a1c10' : '#c9a45c'; g.stroke();
   const im = q.kind === 'pin' ? uiImage(PIN_ICONS[s.pins[q.pin] ? s.pins[q.pin].icon : 0] || PIN_ICONS[0]) : null, sz = q.minor ? 18 : 24; // repères posés : icônes Bloc 5 (glyphe tant que l'image charge)
-  if (im) g.drawImage(im, x - sz / 2, y - sz / 2, sz, sz); else if (r > 6) { g.font = `${Math.round(r * 1.1)}px serif`; g.fillStyle = q.kind === 'pin' ? '#3a2412' : '#f0e2c0'; g.fillText(q.icon || '•', x, y + 1); }
+  if (im) g.drawImage(im, x - sz / 2, y - sz / 2, sz, sz); else if (r > 6) { g.font = `${Math.round(r * 1.1)}px serif`; g.fillStyle = sel || q.kind === 'pin' ? '#3a2412' : '#f0e2c0'; g.fillText(q.icon || '•', x, y + 1); }
 }
 const free = (m, x, y, w, e) => { if (m.tx.some((b) => Math.abs(b[0] - x) < (b[2] + w) / 2 + 2 && Math.abs(b[1] - y) < (b[3] + e) / 2 + 1)) return false; m.tx.push([x, y, w, e]); return true; }; // deux noms ne se couvrent jamais
 function label(m, txt, x, y, force) {
@@ -153,7 +153,7 @@ export function renderWorldMap(el, s, app, open = null) {
   h('button', '', tools, '⌖').onclick = () => { V.cx = p.gridX; V.cy = p.gridY; if (V.z < 1) V.z = 3; m.dirty = true; };
   const all = h('button', '', tools, '◱'); all.title = 'Voir de loin'; all.setAttribute('aria-label', all.title); all.onclick = () => frame(m);
   h('div', 'map-north', wrap, 'N');
-  h('div', 'map-pct', wrap, `Explorée ${(revealFog.ratio(s) * 100).toFixed(1)} %`);
+  h('div', 'map-pct', wrap, `Explorée ${(revealFog.ratio(s) * 100).toFixed(1).replace('.', ',')}\u00a0%`);
   bindGestures(m); panel(m);
   const loop = () => {
     if (!cv.isConnected) return; // fenêtre fermée : la boucle s'arrête d'elle-même

@@ -5,8 +5,9 @@
 //   mapScan(s) -> M { x0, y0, w, h (points), land, tint, fog (RVBA), node (sous-zone + 1), todo, box, ver (chaque part), seenVer (chaque terre neuve),
 //     span (le cadre de tout ce qu'il a vu, en points) }   une par graine, gardée entre deux ouvertures
 //   mapScan.sync(s, M, hx, hy) -> neufs     mapScan.step(s, M, ms) -> reste ?     M.box : ce qui a changé depuis la dernière pose [x0, y0, x1, y1]
-//   mapScan.near(M, z, pv, hx, hy) -> { n, x, y } où écrire le nom d'un pays : le carré de 64 cases où il en a vu le plus, le plus près de lui à
-//   peu près à égalité (un pays est un anneau : son centre est chez le voisin)    mapScan.sub(M, nœud, hx, hy) : pareil pour une sous-zone
+//   mapScan.near(M, z, pv, hx, hy) -> { n, x, y } où écrire le nom d'un pays : une case vue de ce pays, au milieu du carré de 64 cases où il en a vu le
+//   plus, le plus près de lui à peu près à égalité (un pays est un anneau : son centre est chez le voisin)    mapScan.sub(M, nœud, hx, hy) : pareil pour une sous-zone
+//   mapScan.coast(graine) -> [le rivage de l'île, celui de l'île d'en face], [x, y] tout autour : de loin, un trait estompé dit qu'il y a deux terres, rien de leurs pays
 //   mapScan.at(M, x, y) -> nœud 0..29 ou -1   mapScan.tint[z] : la couleur du pays z
 import { createChunkCache, getCell } from './grid.js';
 import { cellColor } from './map_data.js';
@@ -23,7 +24,7 @@ let M = null;
 
 export function mapScan(s) {
   const seed = (s.grid ? s.grid.seed : s.seed) >>> 0; if (M && M.seed === seed && M.owner === s) return M;
-  const P = pvpOf(seed), R = P.r + 60, x0 = Math.min(-576, low(P.cx - R)), x1 = Math.max(576, high(P.cx + R)), y0 = -576, y1 = high(P.cy + R), w = (x1 - x0) / Q, h = (y1 - y0) / Q;
+  const P = pvpOf(seed), R = P.r + 60, x0 = Math.min(-576, low(P.cx - R)), x1 = Math.max(576, high(P.cx + R)), y0 = Math.min(-576, low(P.cy - R)), y1 = Math.max(576, high(P.cy + R)), w = (x1 - x0) / Q, h = (y1 - y0) / Q;
   const old = M && M.w * M.h === w * h ? M : null, buf = (k) => { if (old) return old[k].fill(0); return new Uint8ClampedArray(w * h * 4); };
   M = { seed, owner: s, x0, y0, w, h, land: buf('land'), tint: buf('tint'), fog: buf('fog'), node: old ? old.node.fill(0) : new Uint8Array(w * h), seen: old ? old.seen.fill(0) : new Uint8Array(w * h), blk: new Map(), memo: new Map(), memoVer: -1, span: null, todo: [], ver: 0, seenVer: 0, box: [0, 0, w, h],
     grid: createChunkCache(seed, 64), winter: s.grid ? s.grid.winter : false };
@@ -75,13 +76,22 @@ mapScan.step = (s, m, ms = 8, now = () => performance.now()) => {
   do { chunk(m, m.todo.pop().k); } while (m.todo.length && now() - t0 < ms);
   m.ver++; return m.todo.length > 0;
 };
+function spotIn(m, b, lo, hi) { // dans ce carré, la case vue de ce pays la plus proche du milieu de ce qu'il en a vu : un signe ne se pose ni sur le vélin vierge ni chez le voisin
+  const X = (b & 255) << 4, Y = (b >> 8) << 4, L = []; let ax = 0, ay = 0, bd = 1e12, c = null; for (let y = Y; y < Y + 16 && y < m.h; y++) for (let x = X; x < X + 16 && x < m.w; x++) { const v = m.node[y * m.w + x]; if (v === 0 || v === 255 || v <= lo || v > hi) continue; L.push([x, y]); ax += x; ay += y; }
+  ax /= L.length; ay /= L.length; for (const q of L) { const d = (q[0] - ax) ** 2 + (q[1] - ay) ** 2; if (d < bd) { bd = d; c = q; } } return c && { x: m.x0 + c[0] * Q + 2, y: m.y0 + c[1] * Q + 2 };
+}
 function best(m, lo, hi, hx, hy) { // gardé tant que rien de neuf n'est dessiné : la carte le redemande à chaque image quand on la fait glisser
   if (m.memoVer !== m.ver) { m.memoVer = m.ver; m.memo.clear(); } const key = `${lo} ${hi} ${hx} ${hy}`; let r = m.memo.get(key); if (r !== undefined) return r;
   const B = new Map(); let n = 0, top = 0, bd = 1e12; r = null;
   for (const [k, c] of m.blk) { const id = k >> 16; if (id < lo || id >= hi) continue; const b = k & 65535, v = (B.get(b) | 0) + c; B.set(b, v); n += c; if (v > top) top = v; }
-  for (const [b, v] of B) { if (v < top * 0.6) continue; const x = m.x0 + (b & 255) * 64 + 32, y = m.y0 + (b >> 8) * 64 + 32, d = (x - hx) ** 2 + (y - hy) ** 2; if (d < bd) { bd = d; r = { n: 0, x, y }; } }
-  if (r) r.n = n; m.memo.set(key, r); return r;
+  for (const [b, v] of B) { if (v < top * 0.6) continue; const x = m.x0 + (b & 255) * 64 + 32, y = m.y0 + (b >> 8) * 64 + 32, d = (x - hx) ** 2 + (y - hy) ** 2; if (d < bd) { bd = d; r = { n: 0, x, y, b }; } }
+  if (r) Object.assign(r, spotIn(m, r.b, lo, hi), { n }); m.memo.set(key, r); return r;
 }
+const SHORE = new Map();
+mapScan.coast = (seed) => { // du large vers la terre, un point tous les 5 degrés
+  let L = SHORE.get(seed); if (L) return L; const P = pvpOf(seed), ring = (cx, cy, r1) => { const O = []; for (let k = 0; k < 72; k++) { const a = k / 36 * Math.PI, c = Math.cos(a), d = Math.sin(a); let r = r1; while (r > 40 && zoneAt.sea(seed, Math.round(cx + c * r), Math.round(cy + d * r))) r -= 6; O.push([cx + c * r, cy + d * r]); } return O; };
+  if (SHORE.size > 8) SHORE.clear(); SHORE.set(seed, L = [ring(0, 0, 520), ring(P.cx, P.cy, P.r + 40)]); return L;
+};
 mapScan.near = (m, z, pv = 0, hx = 0, hy = 0) => { const i = pv ? 20 + (z - 1) * 2 : (z - 1) * 4; return best(m, i, pv ? i + 2 : i + 4, hx, hy); };
 mapScan.sub = (m, id, hx = 0, hy = 0) => best(m, id, id + 1, hx, hy);
 mapScan.at = (m, x, y) => { const fx = Math.floor((x - m.x0) / Q), fy = Math.floor((y - m.y0) / Q), v = fx < 0 || fy < 0 || fx >= m.w || fy >= m.h ? 0 : m.node[fy * m.w + fx]; return v === 0 || v === 255 ? -1 : v - 1; };
