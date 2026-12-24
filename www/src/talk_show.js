@@ -6,7 +6,8 @@
 
 export const TALK_FAM = Object.freeze([['know', 'Parler de lui', 'Parler d\'elle'], ['news', 'Nouvelles et pays'], ['us', 'Entre nous'], ['team', 'Ordres'],
   ['deal', 'Affaires'], ['work', 'Travail et leçons'], ['ward', 'Le guet et la loi'], ['hot', 'Durcir le ton']].map((f) => Object.freeze(f)));
-export const FAM = Object.freeze({ flat: 7 }); // jusqu'à 7 réponses (sans l'adieu) : une seule colonne, sans tiroirs
+export const FAM = Object.freeze({ flat: 7, rows: 9 }); // jusqu'à 7 réponses (sans l'adieu) : une seule colonne, sans tiroirs ; rows : lignes à la racine (touches 1 à 9)
+const LAST = ['hot', 'ward', 'us', 'team', 'work', 'deal']; // quand la conversation prend la place : les tiroirs qui se rangent d'abord dans « Autre chose »
 
 // Clé exacte d'abord (jb:work), puis sa racine avant « : » (lore:ask -> lore). Inconnue : en tête (un fil qui ajoute un sujet le voit).
 const KEYS = { know: 'who why doing r_life r_rank home vw w_trip w_docs mate:past cart:load bd:who bd:why rd:where fy:lord',
@@ -32,7 +33,11 @@ export function famGroup(list, o = {}) {
   const by = new Map(), now = [], bye = [];
   for (const c of list) { if (c.k === 'bye') { bye.push(c); continue; } const f = famOf(c); if (f === 'now') now.push(c); else { if (!by.has(f)) by.set(f, []); by.get(f).push(c); } }
   const fams = TALK_FAM.filter((t) => by.has(t[0])).map(([f, a, b]) => ({ f, label: o.fem && b ? b : a, items: by.get(f) }));
-  const flat = list.length - bye.length <= (o.flat || FAM.flat) || !fams.some((g) => g.items.length > 1);
+  const flat = list.length - bye.length <= (o.flat || FAM.flat) || !fams.some((g) => g.items.length > 1), room = Math.max(3, FAM.rows - bye.length - now.length);
+  if (!flat && fams.length > room) { // sa question, le fil de la conversation : le reste se serre, rien ne se perd
+    const out = new Set(LAST.filter((f) => by.has(f)).slice(0, fams.length - room + 1)), rest = fams.filter((g) => out.has(g.f));
+    return { flat, now, fams: fams.filter((g) => !out.has(g.f)).concat({ f: 'more', label: 'Autre chose', items: rest.flatMap((g) => g.items) }), bye };
+  }
   return { flat, now, fams, bye };
 }
 

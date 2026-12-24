@@ -105,7 +105,8 @@ export function followOn(s, i, k, ok = true) {
 }
 // Les questions qui suivent, trois au plus, la plus fraîche d'abord ; aucune s'il ne veut plus causer.
 export function followChoices(s, i) {
-  const t = s._th; if (!t || t.i !== i || !t.open.length || t.eid !== eidOf(s, i) || patienceLeft(s, i) === 0) return [];
+  const t = s._th; if (!t || t.i !== i || t.q || !t.open.length || // il vient de poser une question (talk_reply.js) : on lui répond d'abord
+    t.eid !== eidOf(s, i) || patienceLeft(s, i) === 0) return [];
   const f = personOf(s, i).sex, kid = roleOf(s, i) === 'child', T = today(s, i), out = [];
   for (const x of t.open) {
     if (out.length >= 3) break; if (T.said.has(mark(x, t)) || !parts(s, i, x, true).length) continue;

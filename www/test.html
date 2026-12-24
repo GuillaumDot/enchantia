@@ -6022,6 +6022,12 @@ await test('Dialogue en familles : réponses rangées par intention, ce qui pres
     && f('w_perm') === 'ward' && f('ms:hunt') === 'team' && f('gift') === 'us' && f('fy:lord') === 'know' && f('fy:ask') === 'team' && f('zz_neuf') === 'now' && f('work', 'now') === 'now'
     && f('l_laws') === 'ward' && f('l_confess') === 'us' && f('blood_who') === 'now', 'familles des clés (lois, âme, sang versé compris) ; une clé inconnue reste à découvert');
   assert(TS.famGroup([{ k: 'who' }, { k: 'why' }, { k: 'trade' }, { k: 'bye' }]).flat && TS.famGroup(Array.from({ length: 12 }, (_, j) => ({ k: 'c' + j }))).flat, 'peu de choix, menus d\'action : à plat');
+  // une conversation en cours : ses questions et ses suites en tête, le reste se serre ; neuf lignes au plus, rien de perdu
+  for (let i = 0, m = 0; i < s.npcCount && m < 150; i++) {
+    const x = getNpc(s, i); if (i === me || !adult(x)) continue; m++; setNpc(s, me, { gridX: x.gridX + 1, gridY: x.gridY }); IN.npcChoose.greet(s, i);
+    for (const k of ['', 'who', 'm_chat']) { if (k) IN.npcChoose(s, i, k); const L = IN.npcChoices(s, i, 'root'), G = TS.famGroup(L), seen = [...G.now, ...G.fams.flatMap((g) => g.items), ...G.bye], r = G.now.length + G.fams.length + G.bye.length;
+      assert(seen.length === L.length && L.every((c) => seen.includes(c)) && (G.flat || (r <= 9 && G.fams.length >= 2 && G.fams[0].f === 'know')), `neuf lignes au plus, rien de perdu : ${r}, ${G.now.map((c) => c.k)} | ${G.fams.map((g) => g.f)}`); }
+  }
   assert(TS.famGroup(Array.from({ length: 8 }, () => ({ k: 'who' })), { fem: true }).fams[0].label === 'Parler d\'elle', 'accordée au féminin');
   // la cadence : chaque mot avec ses espaces, sans trou ; plus de souffle après le point qu'après la virgule ; un long texte ne traîne pas ; une suite n'ajoute que ses mots
   const tx = 'Le pont est tombé, hier. Va voir !', P = TS.paceOf(tx), w = (m) => P.find((p) => tx.slice(p[0], p[1]).trim() === m)[2];
