@@ -27,7 +27,7 @@ export function heirs(s, dead = s.playerIdx) {
   add(e.spouse, 'spouse', 3);
   for (const c of e.children || []) add(c, 'child', 2); // adolescent ou adulte
   for (const d of s.domains) if (d.owner === dead) for (const m of d.employees) add(m.idx, 'apprentice', 3);
-  for (const k in s.ext) { const q = s.ext[k]; if (q && q.follow && alive(s, +k) && O.loyalty >= LOYAL) add(+k, 'companion', 3); }
+  for (let k = 0; k < s.ext.length; k++) { const q = s.ext[k]; if (q && q.follow && alive(s, k) && O.loyalty >= LOYAL) add(k, 'companion', 3); }
   return out;
 }
 

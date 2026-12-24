@@ -39,7 +39,7 @@ export function landing(s, i, x, y, max = 60) {
 
 const why = (s, p, U, k) => (s.combat ? 'Pas en plein combat !' : p.bitFlags & FL.PRISON || s.arrest ? 'On te tient. Réponds d\'abord.' : findStair.busy && findStair.busy(s) ? 'Pose d\'abord ce que tu portes.'
   : riding(s) ? 'Descends de cheval d\'abord : la galerie est basse.' : k === 'in' && shutOf(s, U) ? `Fermée : la galerie s'est éboulée, on déblaie. Reviens dans ${shutOf(s, U) > 1 ? shutOf(s, U) + ' jours' : 'un jour'}.` : '');
-const riding = (s) => { for (const k in s.ext) { const e = s.ext[k]; if (e && e.follow && e.order === 'ride') return true; } return false; };
+const riding = (s) => { for (const e of s.ext) { if (e && e.follow && e.order === 'ride') return true; } return false; };
 
 // Le passage à portée du héros : { kind: 'mine', sub, key, label, name, x, y, dist, tier } ou null.
 export function findMine(s, p) {
@@ -72,7 +72,7 @@ export function useMine(s, idx, it) {
     else if (t && t.st >= 3 && t.m !== 'stalk' && cheb(n.gridX, n.gridY, x0, y0) <= 3 && (!(n.bitFlags & FL.BEAST) || e.kind !== 'horse')) near.push(i); // lancé à tes trousses : le noir ne l'arrête pas
   }
   const q = pass(s, idx, U, it.sub); if (idx === s.playerIdx && s.squad) { s.squad.tr = null; s.squad.fk = ''; } for (const i of near) pass(s, i, U, it.sub);
-  if (it.sub === 'out') for (const k in s.ext) { const e = s.ext[k]; if (!e || !e.wq) continue; delete e.wq; if (e.order === 'hold' && e.follow) e.order = 'follow'; }
+  if (it.sub === 'out') for (const e of s.ext) { if (!e || !e.wq) continue; delete e.wq; if (e.order === 'hold' && e.follow) e.order = 'follow'; }
   s.events.push({ t: 'mine_go', idx, key: U.key, k: it.sub, x: q[0], y: q[1], tick: s.tick });
   if (useMine.after) useMine.after(s, idx, U, it.sub); // l'équipe à son poste, qui habite là (mine_crew.js, mine_life.js)
   return { ok: true, key: U.key, sub: it.sub, text: it.sub === 'in' ? U.name + (old ? '. ' + useMine.before.say(s, U) : '') : it.sub === 'out' ? 'Le jour' : it.sub === 'down' ? 'Étage du fond' : 'Galerie haute' };

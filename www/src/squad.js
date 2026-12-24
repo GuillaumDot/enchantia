@@ -23,7 +23,7 @@ const alive = (s, i) => i >= 0 && i < s.npcCount && (getNpc(s, i, B).bitFlags & 
 const sq = (s) => s.squad || (s.squad = { sel: [], dx: 0, dy: 1 });
 
 export const isMate = (s, i) => { const e = s.ext[i]; return !!e && !!e.follow && i !== s.playerIdx && alive(s, i); };
-export function mates(s) { const out = []; for (const k in s.ext) if (isMate(s, +k)) out.push(+k); return out.sort((a, b) => a - b); }
+export function mates(s) { const out = []; for (let i = 0; i < s.ext.length; i++) if (isMate(s, i)) out.push(i); return out; }
 // Gens et bêtes à part : la place se compte en gens (mates.MAX), le chien et le cheval ne prennent celle de personne. shown : l'ordre des
 // portraits (les gens d'abord, puis les bêtes ; le cheval qu'on monte n'en a pas).
 mates.MAX = 4;
@@ -114,9 +114,9 @@ function walk(s, i, gx, gy) {
 stepSquad.walk = walk; // un pas vers (gx, gy) : courses des compagnons (mate_go.js)
 
 // Par pas de simulation, hors combat : chaque recrue applique son ordre. Retourne le nombre de pas faits.
-export function stepSquad(s) {
+export function stepSquad(s, L = null) { // L : les compagnons vivants, quand l'appelant vient de les relever (interact_beast.stepCompanions)
   if (s.playerIdx < 0) return 0; if (s.combat) return joinLate(s); // la mêlée a commencé sans eux : ils accourent (mate_fight.js)
-  const p = getNpc(s, s.playerIdx, P), S = sq(s), list = mates(s), go = s.wt && s.wt.mate && s.wt.mate.go; let moved = 0;
+  const p = getNpc(s, s.playerIdx, P), S = sq(s), list = L || mates(s), go = s.wt && s.wt.mate && s.wt.mate.go; let moved = 0;
   const z = S.tr && S.tr[S.tr.length - 1]; if (z && (p.gridX !== z[0] || p.gridY !== z[1])) { S.dx = Math.sign(p.gridX - z[0]); S.dy = Math.sign(p.gridY - z[1]); S.pas = {}; } // le sens de sa marche, aussi dans l'ouest du monde (x < 0)
   const tr = trace(S, p.gridX, p.gridY), form = formOf(s), walk4 = list.filter((i) => !/^(hold|goto|attack|ride)$/.test(s.ext[i].order || '')), fk = form === 'file' ? `${p.gridX},${p.gridY}:${walk4}` : ''; // en file, le rang se garde tant que le héros ne bouge pas
   const pas = S.pas || (S.pas = {}), rk = fk && S.fk === fk ? S.rk : (S.rk = ranksOf(s, walk4, form)); S.fk = fk;

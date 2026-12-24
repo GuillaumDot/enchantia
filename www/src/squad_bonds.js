@@ -15,7 +15,7 @@ const hero = (s) => (s.playerIdx >= 0 ? s.ext[s.playerIdx] || (s.ext[s.playerIdx
 const alive = (s, i) => i >= 0 && i < s.npcCount && !!(s.dv.getUint32(i * 64 + 32, true) & FL.ALIVE);
 export const inSquad = (s, i) => i === s.playerIdx || (!!(s.ext[i] && s.ext[i].follow) && alive(s, i));
 const human = (s, i) => !(s.dv.getUint32(i * 64 + 32, true) & FL.BEAST);
-export function squadOf(s) { const out = []; if (s.playerIdx >= 0) out.push(s.playerIdx); for (const k in s.ext) if (+k !== s.playerIdx && inSquad(s, +k)) out.push(+k); return out; }
+export function squadOf(s) { const out = []; if (s.playerIdx >= 0) out.push(s.playerIdx); for (let i = 0; i < s.ext.length; i++) if (i !== s.playerIdx && inSquad(s, i)) out.push(i); return out; }
 
 // Cohésion : 0 tant que le héros est seul ; une escouade neuve démarre à 40.
 export function cohesion(s) { const h = hero(s); if (!h || squadOf(s).length < 2) return 0; if (h.coh === undefined) h.coh = BONDS.start; return h.coh; }

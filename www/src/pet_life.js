@@ -35,7 +35,7 @@ export const dietOf = (s, i) => DIET[speciesOf(getNpc(s, i, N), s.ext[i])] || DI
 export function petFood(s, i, j = s.playerIdx) { const v = (s.ext[j] && s.ext[j].inv) || {}; return dietOf(s, i).find((k) => (v[k] | 0) > 0) || ''; }
 // Les bêtes domptées qui te suivent, vivantes.
 export function tamedOf(s) {
-  const L = []; for (const k in s.ext) { const e = s.ext[k]; if (!e || !e.tamed || !e.follow) continue; const n = getNpc(s, +k, O); if (n.bitFlags & FL.ALIVE && n.bitFlags & FL.BEAST) L.push(+k); }
+  const L = []; for (let i = 0; i < s.ext.length; i++) { const e = s.ext[i]; if (!e || !e.tamed || !e.follow) continue; const n = getNpc(s, i, O); if (n.bitFlags & FL.ALIVE && n.bitFlags & FL.BEAST) L.push(i); }
   return L;
 }
 const say = (s, i, t, k, text, o = {}) => { if (text) s.events.push(Object.assign({ t, idx: i, k, text, tick: s.tick }, o)); return !!text; };

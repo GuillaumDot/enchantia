@@ -48,8 +48,8 @@ export function handOver(s, a, b, key, n = 1) {
 // se tient. Les soins et les vivres donnés le restent ; sur un mort, tout est sur le corps (ground.stripCorpse). Rend le nombre de ceux qui ont rendu.
 handOver.settle = (s) => {
   let k = 0;
-  for (const j in s.ext) {
-    const i = +j, e = s.ext[i], L = e.lent; if (!L || isMate(s, i)) continue; delete e.lent; const n = getNpc(s, i, {}); if (!(n.bitFlags & FL.ALIVE)) continue;
+  for (let i = 0; i < s.ext.length; i++) {
+    const e = s.ext[i], L = e && e.lent; if (!L || isMate(s, i)) continue; delete e.lent; const n = getNpc(s, i, {}); if (!(n.bitFlags & FL.ALIVE)) continue;
     const p = getNpc(s, s.playerIdx, {}), near = Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= LEND.near, pile = {}, forged = [], names = []; let drop = 0;
     for (const key in L) {
       const it = itemInfo(key); if (!it.slot) continue;
