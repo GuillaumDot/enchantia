@@ -81,7 +81,7 @@ const r = await g.page.evaluate(async ([S, passes, COLS, CW, CH, MES, TR, SOL]) 
     for (let t = 0; t <= T; t += dt) {
       while (k < S.steps.length && t >= S.steps[k][0]) {
         const st = S.steps[k++];
-        if (st[1] === 'to') { gx = st[2]; gz = st[3]; } else if (st[1] === 'face') LO.faceToward(mesh, st[2], st[3]); else if (st[1] === 'clip') R.play(mesh, st[2]);
+        if (st[1] === 'to') { gx = st[2]; gz = st[3]; } else if (st[1] === 'face') LO.faceToward(mesh, st[2], st[3]); else if (st[1] === 'clip') { if (st[2].startsWith('attack_')) mesh.userData.strike = st[2]; R.play(mesh, st[2]); } // sans strike, le corps choisit lui-même son coup d'après l'arme
         else if (st[1] === 'play') { const x = mesh.position.x + st[3], y = st[4], z = mesh.position.z + st[5]; R.play(mesh, st[2]); AT.reachFor(mesh, x, LO.groundSmooth(hm, x, z) + y, z, { in: 0.6, hold: 0.15, out: 0.4 }); }
       }
       { const dx = gx - tx, dz = gz - tz, d = Math.hypot(dx, dz); if (d > 1e-3 && Math.hypot(tx - mesh.position.x, tz - mesh.position.z) < 1.1) { const s = Math.min(1, 2 / d); tx += dx * s; tz += dz * s; } } // une case de 2 m à la fois, comme la simulation

@@ -87,6 +87,7 @@ export function wireClipSounds(app, A, P, step) {
     if (!near(m)) return;
     if (!pre) { pre = true; for (const k in REAL) if (k.startsWith('fol_')) loadAll(A, k, REAL[k]); } // pas de synthèse de repli : on charge d'avance
     const u = m.userData, s = app.state, idx = (u.entityId | 0) - 1, hero = idx === s.playerIdx;
+    if (s.combat && clip === 'forge_hammer') return; // le monde retient son souffle : la forge se tait pendant un combat
     if (name === 'snore') { if (!voiceIdOf.snores(u.entityId)) return; u.folT = now(); } // audio_life ne ronfle pas par-dessus
     const v = clipVoice(name, clip);
     if (v) { if (!wait(m, name, 4) && P.say) P.say(idx, v[0] || 'x'.repeat(16 + (idx % 9)) + '.', v[1], v[1] === 'whisper' ? { whisper: true } : undefined); return; }

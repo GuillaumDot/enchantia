@@ -86,7 +86,7 @@ export function flowPlay(F, u, name, dir, opt) {
   if (D.tier === 2) {
     if (S0 && settling(F) && D.pose === 'stand' && D.hit < 0 && !REACT.test(n)) { F.act.re = [name, dir, opt]; return F.act; } // il finit de s'asseoir, puis fait son geste
     if (!held && pose !== 'stand' && pose !== 'crouch' && poseOf.rise.test(n) && !F.dead) { const a = stand(F, false); if (a && a.then) { a.re = [name, dir, opt]; return a; } } // assis, à genoux : il se relève, puis frappe
-    const A = F.act; if (D.hit > 0 && A && !A.out && lockLeft(A.W, A.t, A.D.d, A.rate, A.D.out * 0.85) > 0) { A.re = [name, dir, opt]; return A; } // la fin d'un coup lourd ne se coupe pas : le suivant attend (fight_read.js)
+    const A = F.act; if (D.hit > 0 && A && !A.out && lockLeft(A.W, A.t, A.D.d, A.rate, A.D.out * 0.85) > 0) { A.re = [name, dir, opt]; if (/^attack(_|$)/.test(name)) u.strike = n; return A; } // le coup choisi (dégâts, son) est celui qui sera rejoué ; la fin d'un coup lourd ne se coupe pas : le suivant attend (fight_read.js)
     const e = enter(F, D, 2, 1, ((opt && opt.rate) || D.rate) * rk, D.in);
     if (D.hit > 0 && flowPlay.warp) e.W = flowPlay.warp(u, n, D); // anticipation | frappe | récupération (strike_fx.js)
     if (CLEAR.test(n) && cur) e.then = { stance: null };
