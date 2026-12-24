@@ -68,7 +68,7 @@ export function barterChoices(s, i, mode = 'root') {
   const list = [];
   for (const r of loansOf(s, me)) if (r[0] === i) list.push({ k: 'bt:r:' + r[2], label: `Te rendre ${r[2] === 'copper' ? 'tes ' + coins(r[3]) : your(r[2])}`, fam: 'now' });
   for (const r of loansOf(s, i)) if (r[0] === me) list.push({ k: 'bt:c:' + r[2], label: `Rends-moi ${my(r[2])}.` });
-  if (trader(s, i)) list.push({ k: 'bt:ask', label: 'Tu as quelque chose à échanger ?' }, { k: 'bt:tip', label: 'Qui vend quoi, par ici ?' });
+  if (trader(s, i)) list.push(...(shopOf(s, i) ? [] : [{ k: 'bt:ask', label: 'Tu as quelque chose à échanger ?' }]), { k: 'bt:tip', label: 'Qui vend quoi, par ici ?' });
   return { only: false, list };
 }
 
@@ -121,3 +121,4 @@ export function barterChoose(s, i, k) {
   if (act === 'p') { doDeal(s, { v: 'lend', x: me, y: i, k: key, n: 1, w }); warm(s, i, 4); return say('Vrai ? Je te rapporte ça dès que l\'ouvrage est fait.'); }
   doDeal(s, { v: 'gift', x: me, y: i, k: key, n: 1, w }); warm(s, i, 6); return say('Je ne l\'oublierai pas. Merci.');
 }
+barterChoose.price = { shopOf, buyAt, sellAt, pitchAt }; // les mêmes prix à la balance (trade_deal.js)

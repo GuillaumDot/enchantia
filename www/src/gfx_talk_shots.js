@@ -11,9 +11,11 @@ const faces = (a, b) => a.ry === undefined || Math.cos(a.ry - Math.atan2(b.x - a
 
 export function watchTalk(S, s, dt) { // D = réalisateur (S.begin, S.choose, S.feel posés par gfx_shots)
   const app = S.app, D = app.dlg, idx = app.talkIdx === undefined ? -1 : app.talkIdx, open = idx >= 0 && D && D.src && !s.combat;
+  const deal = !!(app.trade && app.trade.on); if (!deal) S.deal = -1; // fenêtre de commerce (ui_trade.js) : un seul cadre, sur lui, entre les deux panneaux ; pas de contre-champ
   if (!open) { if (S.mode === 'talk') { S.on = false; S.mode = ''; } S.hush = false; return; }
   if (S.hush) { if (D.full === S.txt) return; S.hush = false; S.mode = ''; } // reprise à la réplique suivante
   if (S.mode === 'talk') S.x0 = +D.x0 || 0; // sujet au centre de la bande libre entre la fiche du regard et la colonne des réponses (ui_dialog)
+  if (deal && S.mode === 'talk' && S.b === idx && S.on) { S.txt = D.full; if (S.deal !== idx) { S.deal = idx; S.tkS = 3; S.choose(['etal', 'champ', 'proche'], 0); S.feel(0.3); } return; }
   if (S.mode === 'talk' && S.b === idx) {
     if (D.full === S.txt) return inLine(S, s, D, dt);
     const add = S.txt && D.full.startsWith(S.txt); S.txt = D.full; if (!S.on && !S.begin('talk', s.playerIdx, idx)) return;

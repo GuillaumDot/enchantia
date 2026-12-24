@@ -16,13 +16,13 @@ export const CINE = Object.freeze({
   FOG_MIN: 12 // brume existante utilisée comme profondeur : premier plan net, fond qui s'efface
 });
 export const SHOT_FR = Object.freeze({ epaule: 'par-dessus l\'épaule', contre: 'contre-plongée', plongee: 'plongée', profil: 'travelling latéral', impact: 'plan serré d\'impact',
-  champ: 'champ', deux: 'plan à deux', proche: 'gros plan', read: 'lecture', pick: 'crochetage', large: 'dézoom sur la mêlée',
+  champ: 'champ', etal: 'le marchand derrière sa marchandise', deux: 'plan à deux', proche: 'gros plan', read: 'lecture', pick: 'crochetage', large: 'dézoom sur la mêlée',
   ecoute: 'contre-champ', menace: 'gros plan en contre-plongée', aparte: 'très gros plan', tir: 'dans l\'axe du tir', orbite: 'tour du coup décisif', vainqueur: 'le vainqueur debout', gisant: 'la grue s\'élève au-dessus du mort',
   arrivee: 'arrivée', pano: 'panorama', flane: 'à hauteur d\'homme', loin: 'plan d\'ensemble', aplomb: 'à l\'aplomb', voisin: 'un voisin' });
 export const FIGHT_SHOTS = Object.freeze(['epaule', 'contre', 'plongee', 'profil']);
 export const TALK_SHOTS = Object.freeze(['champ', 'deux', 'proche']);
 
-const TALK_K = { champ: 1, deux: 1, proche: 1, ecoute: 1, menace: 1, aparte: 1 }; // plans de dialogue : le bandeau couvre le bas
+const TALK_K = { champ: 1, etal: 1, deux: 1, proche: 1, ecoute: 1, menace: 1, aparte: 1 }; // plans de dialogue : le bandeau couvre le bas
 const PI = Math.PI, HALF = PI / 2;
 const sm = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -73,6 +73,8 @@ export function shotPose(k, a, b, side, u, out = {}) {
       ty = b.y + b.h * 0.7; yaw = (b.ry || 0) + sd * (0.7 + 0.25 * u); d = Math.max(3, b.h * 2.6) - 0.5 * u; el = 0.08 + 0.04 * u; fov = 34; break;
     case 'champ': // par-dessus l'épaule du héros : le visage du PNJ au-dessus du bandeau de dialogue
       ty = b.y + b.h; yaw = yAB + PI + sd * 0.52; d = gap + 2.1 - 0.3 * e; el = 0.1 + 0.03 * e; fov = gap > 6 ? Math.max(12, 34 * 8 / (gap + 2)) : 34; break;
+    case 'etal': // on fait affaire : le visage du marchand entre la marchandise empilée (vers 1,5 m) et l'auvent, qui le coupe dès 0,15 de pente (0,42 de demi-hauteur ôté plus bas) ; le cadre ne bouge pas
+      yaw = yAB + PI + sd * 0.42; d = gap + 1.7; el = 0.2; fov = gap > 6 ? Math.max(12, 34 * 8 / (gap + 2)) : 27; ty = b.y + b.h - 0.13 * d * Math.tan(fov * PI / 360); break; // encore un peu plus haut : la quantité à choisir s'ouvre sous son menton
     case 'deux': // plan à deux, de profil, qui glisse doucement
       tx = mx; tz = mz; ty = my + Math.max(a.h, b.h) * 0.92; yaw = yAB + sd * (HALF - 0.3 + 0.14 * e); d = gap * 1.05 + 2.2; el = 0.14; fov = 36; break;
     case 'proche': // gros plan, très légère contre-plongée
@@ -128,13 +130,14 @@ export function pickAngle(list, start, a, b, gameYaw, blocked, height, o) {
   const n = list.length, max = (o && o.swing) || CINE.MAX_SWING, B = o && o.bodies && o.bodies.length ? o.bodies : null, wide = !!(o && (o.scene || o.calm)), from = o && o.calm && o.from && (poseCam(o.from, _C), clearLine(blocked, height, _C.x, _C.y, _C.z, o.from.tx, o.from.ty, o.from.tz, null, 0, ROOF)) ? o.from : null; // déjà caché au départ : le trajet ne peut qu'arranger les choses
   for (const m of wide ? (o.calm ? [MARGIN, 0.35] : [MARGIN, 0]) : [0]) for (const bodies of B ? [B, null] : [null]) for (let j = 0; j < n; j++) {
     const k = list[(start + j) % n];
+    const deal = k === 'etal' ? a : null; // on fait affaire : entre les deux il n'y a que le comptoir ; dégagé jusqu'au client suffit, et l'écran couvert permet de passer derrière lui
     shotPose(k, a, b, 1, 0, _P); shotPose(k, a, b, -1, 0, _Q);
     const first = Math.abs(wrap(_P.yaw - gameYaw)) <= Math.abs(wrap(_Q.yaw - gameYaw)) ? 1 : -1;
     for (const side of [first, -first]) {
       const P = shotPose(k, a, b, side, 0, _P);
-      if (Math.abs(wrap(P.yaw - gameYaw)) > max) continue; // pas de demi-tour brutal autour du sujet
+      if (!deal && Math.abs(wrap(P.yaw - gameYaw)) > max) continue; // pas de demi-tour brutal autour du sujet
       let ok = true;
-      for (const u of [0, 1]) { shotPose(k, a, b, side, u, _Q); poseCam(_Q, _C); if (!clearLine(blocked, height, _C.x, _C.y, _C.z, _Q.tx, _Q.ty, _Q.tz, bodies, m, wide ? ROOF : 0)) { ok = false; break; } }
+      for (const u of [0, 1]) { shotPose(k, a, b, side, u, _Q); poseCam(_Q, _C); if (!(deal ? clearLine(blocked, height, _C.x, _C.y, _C.z, a.x, a.y + a.h, a.z, bodies, 0, 0) : clearLine(blocked, height, _C.x, _C.y, _C.z, _Q.tx, _Q.ty, _Q.tz, bodies, m, wide ? ROOF : 0))) { ok = false; break; } }
       if (ok && from) for (const f of [0.4, 0.65, 0.85]) { // le trajet de la grue
         const g = (x, y) => x + (y - x) * f; _Q.tx = g(from.tx, P.tx); _Q.ty = g(from.ty, P.ty); _Q.tz = g(from.tz, P.tz); _Q.el = g(from.el, P.el); _Q.yaw = from.yaw + wrap(P.yaw - from.yaw) * f; _Q.d = Math.exp(g(Math.log(from.d), Math.log(P.d))); poseCam(_Q, _C);
         if (!clearLine(blocked, height, _C.x, _C.y, _C.z, _Q.tx, _Q.ty, _Q.tz, null, 0, ROOF)) { ok = false; break; } }

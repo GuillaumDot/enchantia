@@ -214,15 +214,11 @@
  },
  {
   "wait": 2.5,
-  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /proposer autre chose/i.test(x.textContent)); if (b) b.click(); return b ? b.textContent : [...document.querySelectorAll('button')].map((x) => x.textContent).join(' | ').slice(0, 700); })()"
- },
- {
-  "wait": 2.5,
-  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /corde/i.test(x.textContent)); if (b) b.click(); return b ? b.textContent : [...document.querySelectorAll('button')].map((x) => x.textContent).join(' | ').slice(0, 700); })()"
+  "eval": "(() => { const b = document.querySelector('.trd-side.mine [data-k=\"rope\"]'); if (b) b.click(); return b ? b.textContent : 'pas de corde dans le sac'; })()"
  },
  {
   "wait": 4,
-  "eval": "JSON.stringify([...document.querySelectorAll('button')].map((x) => x.textContent).filter((x) => /—|plus/.test(x)).join(' | ').slice(0, 300))",
+  "eval": "document.querySelector('.trd-who p').textContent",
   "shot": "/mnt/project-files/rendu/etals-3-refus.png"
  }
 ]
