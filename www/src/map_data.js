@@ -2,6 +2,7 @@
 // Repère : case (x, y) -> monde (2x, 2y) ; nord = -y (haut de la carte) ; cap en radians, sens horaire depuis le nord.
 import { LOCATIONS } from './data_world.js';
 import { revealFog, inspectSecretSite } from './explore.js';
+import { farFog } from './fog_far.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { OUTER } from './settle_strait.js';
@@ -9,7 +10,7 @@ import { featsIn, FEAT_FR } from './biome_feat.js';
 import { ugOf } from './mine_map.js';
 const FEAT_ICON = ['', '≈', '✿', '◌', '▲', '♣', '♨', '☗', '◓'], FT = []; // curiosités naturelles découvertes (étang, clairière, cercle de pierres…)
 const TOWN_ICON = { city: '♜', village: '⌂', hamlet: '⌂', cross: '✚', inn: '🍺', lumber: '🪓', shrine: '✟', bandit: '☠',
-  mine: '⚒', fisher: '⚓', ruin: '☠', tower: '♖', hermit: '❦', nomad: '⛺', stones: '◌', hunt: '➶', graves: '✟', hut: '♣', mark: '✦', bridge: '♖', parvis: '◌', citadel: '♜' }; // lieux du grand monde (settle_camps.js)
+  mine: '⚒', fisher: '⚓', ruin: '☠', tower: '♖', hermit: '❦', nomad: '⛺', stones: '◌', hunt: '➶', graves: '✟', hut: '♣', mark: '✦', bridge: '♖', parvis: '◌', citadel: '♜', coron: '⌂' }; // lieux du grand monde (settle_camps.js)
 
 export const PLACE_NAMES = Object.freeze({ tavern: 'Taverne', tavern_port: 'Taverne du port', smithy: 'Forge', mill: 'Moulin', market: 'Marché',
   temple: 'Temple', barracks: 'Caserne', prison: 'Prison', bathhouse: 'Bains', herbalist: 'Herboriste', stable: 'Écurie',
@@ -35,6 +36,7 @@ export function knownPlaces(s, out = []) {
   for (const l of LOCATIONS) if (revealFog.isRevealed(s, l.x, l.y)) out.push({ x: l.x, y: l.y, kind: l.key, name: PLACE_NAMES[l.key] || l.key, icon: PLACE_ICONS[l.key] || '•', zone: l.zone });
   for (const U of ugOf(s).list) if (U.wild || U.made) { const [x, y] = U.m.cave; if ((U.made && U.m.by < 0) || revealFog.isRevealed(s, x, y)) out.push({ x, y, kind: 'mine', name: U.name, icon: TOWN_ICON.mine }); } // vieilles mines et mines ouvertes (mine_map.js)
   for (const f of featsIn(s.seed, -256, -256, 255, 255, FT)) if (revealFog.isRevealed(s, f.x, f.y)) out.push({ x: f.x, y: f.y, kind: 'feat', feat: f.k, name: FEAT_FR[f.k], icon: FEAT_ICON[f.k], minor: true });
+  farFog.each(s, (tx, ty) => { for (const f of featsIn(s.seed, tx * 64, ty * 64, tx * 64 + 63, ty * 64 + 63, FT)) if (farFog(s, f.x, f.y)) out.push({ x: f.x, y: f.y, kind: 'feat', feat: f.k, name: FEAT_FR[f.k], icon: FEAT_ICON[f.k], minor: true }); }); // et celles du lointain, dalle vue par dalle vue
   const seen = new Set();
   for (const st of s.structures || []) {
     if (st.kind !== 'campfire' && st.kind !== 'chest') continue;

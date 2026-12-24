@@ -71,6 +71,8 @@ export function layCuts(s) {
 export function billOf(b) { const n = Math.min(BR.hole, Math.max(2, Math.round(b.span))), m = [[0, 3], [3, 0], [6, 0.5], [2, 8], [3, 10]][b.type]; const w = Math.round(n * m[0]), p = Math.round(n * m[1]); return [w, p, Math.max(2, Math.round(w / 5 + p / 4))]; }
 
 const landOf = (s, b, at) => (b.type === BRIDGE.GRAND ? 5 : zoneAt(s.seed, at[0], at[1])); // le pays qui le perd : le milieu du Grand Pont est déjà du côté de l'île PvP, dont les anneaux se comptent aussi de 1 à 5
+const HOLE = new Map(); // gapOf.at(s, clé) -> { x, y, z, grand } : le milieu de ce qui manque, là où cela se voit (la clé, elle, est un bout du pont), et le pays qui le perd
+gapOf.at = (s, k) => { const id = s.seed + ':' + k; let o = HOLE.get(id); if (o) return o; const b = bridgeOf(k), G = b ? gapOf(b) : []; if (!G.length) return null; const m = (G.length >> 2) * 2; HOLE.set(id, o = { x: G[m], y: G[m + 1], z: landOf(s, b, G), grand: b.type === BRIDGE.GRAND }); return o; };
 function fall(s, b, k, q, who) { // il tombe : ceux qui étaient dessus vont à l'eau, la cargaison coule, chacun regagne la rive
   const G = gapOf(b), S = new Set(), [w, p, d] = billOf(b); for (let i = 0; i < G.length; i += 2) S.add(G[i] * 4096 + G[i + 1]);
   q[BR.ST] = 0; q[BR.DUE] = 0; q[BR.WOOD] = w; q[BR.STONE] = p; q[BR.WORK] = d; q[BR.TOWN] = -1; let lost = 0; const at = [G[0], G[1]];
