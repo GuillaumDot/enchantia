@@ -18,9 +18,10 @@ export function findBridge(s, p) {
   for (const k in A) {
     const b = bridgeOf(k), st = A[k][BR.ST]; if (!b || st >= 100) continue; const down = st <= 0; if (!down && (inv[b.type >= BRIDGE.STONE ? 'stone' : 'plank'] | 0) < 2) continue; // abîmé, il se traverse : le bouton n'en parle qu'à qui porte de quoi
     if (Math.min(cheb(b.x0, b.y0, p.gridX, p.gridY), cheb(b.x1, b.y1, p.gridX, p.gridY)) > cheb(b.x0, b.y0, b.x1, b.y1) + 8) continue;
-    const G = gapOf(b), r = down ? REACH.gap : REACH.deck; for (let i = 0; i < G.length; i += 2) { const d = cheb(G[i], G[i + 1], p.gridX, p.gridY); if (d <= r && d < bd) { bd = d; o = { x: G[i], y: G[i + 1], down }; } }
+    const G = gapOf(b), r = down ? REACH.gap : REACH.deck; for (let i = 0; i < G.length; i += 2) { const d = cheb(G[i], G[i + 1], p.gridX, p.gridY); if (d <= r && d < bd) { bd = d; o = { x: G[i], y: G[i + 1], down, q: A[k] }; } }
   }
-  return o && intent('bridge', o.down ? 'Pont rompu' : 'Pont abîmé', 'bridge_fix', o.down ? 'Rebâtir le pont' : 'Réparer le pont', o.x, o.y, bd);
+  if (!o) return null; const w = o.q[BR.WOOD] > 0, r = o.q[BR.STONE] > 0, able = !o.down || (!w && !r) || (w && (inv.plank || inv.log)) || (r && (inv.stone || inv.stone_block)); // de quoi poser en main : le chantier passe avant le tas de bois tombé à ses pieds ; les mains vides, le tas d'abord
+  const it = intent('bridge', o.down ? 'Pont rompu' : 'Pont abîmé', 'bridge_fix', o.down ? 'Rebâtir le pont' : 'Réparer le pont', o.x, o.y, bd); if (able) it.tier = PRIO.loot - 0.5; return it;
 }
 
 const wet = (s, x, y) => { const v = getCell(s.grid, x, y); return (v & 15) === 4 && !iceAt(s, x, y, v); };

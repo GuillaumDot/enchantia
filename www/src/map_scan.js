@@ -31,7 +31,7 @@ export function mapScan(s) {
   mist(M.fog, w, h, 242); return M;
 }
 // La brume : de longues traînées, pas un aplat. Le motif se répète tous les 256 points (mapScan.mist : map_tiles en couvre aussi le large).
-function mist(f, w, h, a) { for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) { const v = (wav(x * 5 + (wav(y * 3) * 40 | 0)) + wav(y * 7 + x * 2) + wav(x * 3 - y * 4)) * 5; f[o] = PAPER[0] + v; f[o + 1] = PAPER[1] + v; f[o + 2] = PAPER[2] + v; f[o + 3] = a; } return f; }
+function mist(f, w, h, a) { for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) { const v = (wav(x * 5 + (wav(y * 3) * 40 | 0)) + wav(y * 7 + x * 2) + wav(x * 3 - y * 4)) * 3; f[o] = PAPER[0] + v; f[o + 1] = PAPER[1] + v; f[o + 2] = PAPER[2] + v; f[o + 3] = a; } return f; }
 mapScan.mist = mist;
 mapScan.Q = Q; mapScan.PAPER = PAPER; mapScan.tint = TINT;
 
