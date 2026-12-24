@@ -2,7 +2,7 @@
 // tools/anim_clips.mjs — Mesure, montre et traduit les clips du corps (clips_*.js), à la racine du clone, sans navigateur. Avant d'accepter des
 // clips réécrits (ici ou ailleurs) : les comparer à une copie intacte de main (`git worktree add /tmp/ref origin/main`, --ref /tmp/ref).
 //   node tools/anim_clips.mjs --ref /tmp/ref [nom nom…]        contrôle : contrat (tous les clips : réglages, mains au contact, pas perdus,
-//        corps en l'air ou dans le sol, genou qui claque) puis qualité (les clips changés, ou les noms donnés)
+//        corps en l'air ou dans le sol, jambe qui claque) puis qualité (les clips changés, ou les noms donnés)
 //   node tools/anim_clips.mjs --mesure nom nom…                les mesures d'un clip, sans juger
 //   node tools/anim_clips.mjs --pieds nom [--g '0:.12,-.1,0;.5:.12,-.1,0;.7:.12,.3,0'] [--d …]   pose les pieds : recalcule cuisses, genoux et
 //        chevilles pour que chaque pied reste où il est (ou aille aux points t:x,z,cap donnés, en se levant entre deux points), écrit le clip entier
@@ -126,11 +126,11 @@ for (const n of noms) {
   }
   const ua = (s) => Math.min(0, ...[...String(s).matchAll(/\bua[LR]?:(-?[\d.]+)/g)].map((v) => +v[1])); if (ua(txt(L, n)) < Math.min(-2.36, ua(txt(O, n)))) pb.epaule.push(n);
 }
-function coup(R) { let m = 0; for (let f = 2; f < R.length; f++) for (const i of [11, 12, 14, 15]) m = Math.max(m, R[f].q[i].angleTo(R[f - 2].q[i]) * 30); return m; } // cuisses et genoux : tour le plus vif en 1/30 s
+function coup(R) { let m = 0; for (let f = 2; f < R.length; f++) for (const i of [11, 12, 13, 14, 15, 16]) m = Math.max(m, R[f].q[i].angleTo(R[f - 2].q[i]) * 30); return m; } // cuisses, genoux et chevilles : tour le plus vif en 1/30 s
 const liste = (l) => `${l.length} ${l.slice(0, 24).join(', ')}`;
 dit(!pb.noms.length, 'contrat, clips disparus', liste(pb.noms), 'aucun'); dit(!neufs.length, 'contrat, clips ajoutés', liste(neufs), 'aucun'); dit(!pb.reglages.length, 'contrat, réglages (d, loop, hold, ev, stride, mir, morceaux)', liste(pb.reglages), 'ceux de main');
 dit(!pb.fin.length, 'contrat, dernière pose des gestes et passages', liste(pb.fin), 'à 7° près'); dit(!pb.instant.length, 'contrat, mains à l\'instant de chaque événement', liste(pb.instant), 'à 8 cm et 25° près'); dit(!pb.epaule.length, 'contrat, épaule levée', liste(pb.epaule), 'ua au moins -2.36');
-dit(!pb.pas.length, 'contrat, pas et fentes', liste(pb.pas), 'un pied qui avançait avance encore'); dit(!pb.sol.length, 'contrat, corps contre le sol', liste(pb.sol), '0,15 s en l\'air et 5 cm dans le sol de plus que main, au plus'); dit(!pb.coup.length, 'contrat, genou qui claque', liste(pb.coup), '26 rad/s au plus, ou comme main');
+dit(!pb.pas.length, 'contrat, pas et fentes', liste(pb.pas), 'un pied qui avançait avance encore'); dit(!pb.sol.length, 'contrat, corps contre le sol', liste(pb.sol), '0,15 s en l\'air et 5 cm dans le sol de plus que main, au plus'); dit(!pb.coup.length, 'contrat, jambe qui claque', liste(pb.coup), '26 rad/s au plus, ou comme main');
 const poids = fs.readdirSync(path.join(ROOT, 'www/src')).filter((f) => /^clips_/.test(f)).map((f) => [f, fs.readFileSync(path.join(ROOT, 'www/src', f), 'utf8')]), ko = poids.reduce((s, [, t]) => s + Buffer.byteLength(t), 0) / 1024;
 dit(ko <= 420, 'contrat, poids des clips_*.js', `${ko.toFixed(0)} Ko`, '420 Ko au plus'); const longs = poids.filter(([, t]) => t.split('\n').length > 221).map(([f]) => f); dit(!longs.length, 'contrat, modules de plus de 220 lignes', liste(longs), 'aucun');
 const MOBILE = /^(run|crouch_walk|crawl|shuffle|step_|circle_|dodge|hop_|back_off|run_stop|stagger|stumble|bob_weave|feint|vault|land_|lunge|spin_|foot_reset|climb|mantle|fall|fly|knock|topple|die|get_up|go_prone|dance)/, vus = A.length ? A : [...change, ...Object.keys(LIB).filter((n) => !O.LIB[n])]; console.log(`--- qualité : ${vus.length} clip(s)`);
