@@ -1,7 +1,7 @@
 // www/src/input_move.js — Déplacement libre : joystick tactile flottant (pouce gauche), manette (Gamepad API) et clavier ZQSD/WASD/flèches.
 // Zone z-index 0 : les boutons du #hud (placé après) restent prioritaires. Course (stick poussé à fond / Maj / L3) qui fatigue, marche furtive accroupie, glissement le long des obstacles, bouton d'action contextuelle.
 import { getNpc, setNpc, dispatchIntent } from './state.js';
-import { revealFog } from './explore.js';
+import { revealFog, navigateWater } from './explore.js';
 import { hapticTap } from './native_bridge.js';
 import { stepAwareness, findInteraction } from './gameplay.js';
 import { actInteract, stepInteractFx } from './interact_fx.js';
@@ -42,6 +42,7 @@ export function stickToGrid(jx, jy, rotA) {
   return { dx: Math.abs(wx) / l > 0.38 ? Math.sign(wx) : 0, dy: Math.abs(wz) / l > 0.38 ? Math.sign(wz) : 0 };
 }
 
+const say = (app, J, text, ms) => { const t = app.hud && app.hud.toast; if (!t) return; t.textContent = text; t.classList.add('on'); clearTimeout(J.tt); J.tt = setTimeout(() => t.classList.remove('on'), ms); };
 export function initMoveInput(app) {
   if (app.joy) return app.joy;
   const J = app.joy = { x: 0, y: 0, touch: -1, ox: 0, oy: 0, keys: new Set(), acc: 0, walking: false, aw: {}, scan: 0, it: null, sprint: false, steps: 0 };
@@ -181,12 +182,13 @@ export function stepMoveInput(app, dt) {
     if (to) { ok = true; r = { x: to[0], y: to[1] }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); J.acc = -stepS; } // deux cases : deux temps de marche
     if (q) { const m = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: q[0], dy: q[1] }); if (m && m.t !== 'reject') { ok = true; r = m; J.path = null; } } // une charrette dans la rue, sous la porte : on la contourne
   }
+  if (!ok && r && r.why && navigateWater.why[r.why]) { say(app, J, navigateWater.why[r.why], 2600); if (tap) J.path = null; return; } // à flot : la houle, le courant, une rive à pic
   if (!ok && !tap && r && r.reason === 'blocked' && climbBump(app, p, d)) return; // poussée contre la paroi : bouton « Grimper », on enjambe ce qui arrive à la taille
   if (!ok) { if (tap) J.path = null; if (tap && (J.fail = (J.fail | 0) + 1) > 3) app.move = null; return; }
   J.fail = 0; dragAfterStep(s, s.playerIdx, p.gridX, p.gridY); swapAfterStep(s, s.playerIdx, p.gridX, p.gridY); // une recrue sous les pas du héros prend sa place
   J.dir = d;
   const up = r.x >= UNDER.EDGE; if (up) revealFog(s, r.x, r.y, post ? 6 : 8); // sous terre, la carte du jour ne se dévoile pas ; bruits de pas : calés sur le cycle de marche (ANIM_HOOKS.footstep)
-  const mk = up && markView(s, r.x, r.y); if (mk && app.hud && app.hud.toast) { const t = app.hud.toast; t.textContent = mk.text; t.classList.add('on'); clearTimeout(J.tt); J.tt = setTimeout(() => t.classList.remove('on'), 4200); } // point remarquable : la carte se dévoile (Zelda : les tours)
+  const mk = up && markView(s, r.x, r.y); if (mk) say(app, J, mk.text, 4200); // point remarquable : la carte se dévoile (Zelda : les tours)
   if (J.sprint && (++J.steps & 3) === 0) setNpc(s, s.playerIdx, { fatigue: Math.min(255, p.fatigue + 1) }); // la course use (Kenshi)
 }
 

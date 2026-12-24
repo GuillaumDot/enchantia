@@ -83,7 +83,7 @@ export function boatAct(s, idx, it, o) {
   if (o !== 'boat_go' && o !== 'boat_make') return null; const e = s.ext[idx], n = getNpc(s, idx, N);
   if (o === 'boat_make') { const r = craftWatercraft(s, idx, CRAFT.key); if (r.ok) { e.boat.x = n.gridX; e.boat.y = n.gridY; } return r.ok ? { ok: true, text: 'Ta barque est prête, tirée sur la berge.', clip: 'forge_hammer' } : { ok: false, text: `Il te faut ${NEED.plank} planches et ${NEED.rope} cordes.` }; }
   if (!boatNear(e, it.x, it.y)) return { ok: false, text: 'Ta barque est restée plus loin.' }; if ((getCell(s.grid, it.x, it.y) & 15) !== 4) return { ok: false, text: 'Approche-toi de l\'eau.' }; const r = navigateWater(s, idx, it.x - n.gridX, it.y - n.gridY);
-  return r.ok ? { ok: true, text: 'Tu pousses la barque et tu prends les rames.' } : { ok: false, text: { frozen: 'La glace tient la rivière.', overload: 'Trop chargé : elle coulerait.', current: 'Le courant du détroit te rejette.', reef: 'Pas ici : des rochers.' }[r.reason] || 'Pas moyen d\'embarquer ici.' };
+  return r.ok ? { ok: true, text: 'Tu pousses la barque et tu prends les rames.' } : { ok: false, text: navigateWater.why[r.reason] || 'Pas moyen d\'embarquer ici.' };
 }
 export function sailTo(s, it) { // le pas d'un être à flot : rame sur l'eau, ou échouage ; undefined : pas à flot
   const e = s.ext[it.idx]; if (!e || !e.afloat || !e.boat) return undefined; const n = getNpc(s, it.idx, N), dx = it.x !== undefined ? it.x - n.gridX : it.dx | 0, dy = it.y !== undefined ? it.y - n.gridY : it.dy | 0; if (!dx && !dy) return undefined;
