@@ -188,7 +188,7 @@ async function boot() {
   requestAnimationFrame(tick); // cadence réelle de l'écran, mesurée sur le titre : 30 = mode économie d'énergie (gfx_perf.js)
   const has = await loadLocalTlv().catch(() => null), again = !!globalThis.ENCHANTIA_NEW; // again : monde neuf redemandé, la page vient d'être rechargée (boot.js)
   if ((appState.prefs = readPrefs(has && has.settings)).sound === false) unlockAudio.off = true; // son du jeu coupé : aucun contexte audio, la musique du téléphone continue
-  appState.ver = ($('ver') || {}).textContent; if (!has && !again) makeWorld.warm(townCell.seed); // pendant le titre, le Worker apprend les règles (world_gen.js)
+  appState.ver = ($('ver') || {}).textContent; if (!again) (has ? makeWorld.graph : makeWorld.warm)(townCell.seed); // pendant le titre, le Worker apprend les règles, ou bâtit le graphe des zones de la partie gardée (world_gen.js)
   appState.intro = openTitle(w, { resume: !!has, stale: !has && await loadLocalTlv.stale().catch(() => false), restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => { introEnd(appState, hero, buildMeshes); keep(appState.state); }, rest: () => openRestMenu(appState), again: () => bootSeed.again(), face: () => { const m = heroMesh(appState); return m && m.userData.rig ? headShot(appState.ctx, m) : null; }, // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
     start: async (mode, hero) => {
       if (mode === 'new' && has && has.seed === townCell.seed && bootSeed.again()) return new Promise(() => {}); // les bourgs chargés sont ceux de la partie gardée : un autre monde demande une autre graine

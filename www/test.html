@@ -11865,7 +11865,7 @@ await test('Vie d\'ambiance par milieu : hérons, canards, mouettes, crabes, gre
   const all = (q, x, y) => ({ ...Sm.smallAt.water(q, x, y), ...Sm.smallAt.open(q, x, y) }), best = {}, put = (k, v, x, y) => { if (v > 0 && !s.blocked(x, y) && (s.cellAt ? s.cellAt(x, y) : M.grid.getCell(s.grid, x, y) & 15) !== 4 && !(best[k] && best[k][0] >= v)) best[k] = [v, x, y]; }, at = (f, x, y) => { let v = 0; for (const [a, b] of [[8, 0], [-8, 0], [0, 8], [0, -8], [6, 6], [-6, 6], [6, -6], [-6, -6]]) v += f(x + a, y + b); return v; };
   // les densités : le pays, l'heure, la saison, la pluie, et rien d'autre
   let dry = 0, low = 0, bog = 0, frogs = 0, peak = 0;
-  for (let y = -180; y <= 200; y += 10) for (let x = -180; x <= 200; x += 10) {
+  for (const R of [180, 460]) for (let y = -R; y <= 200 && !(R > 180 && ['eau', 'haut', 'lande', 'tourbe'].every((k) => best[k])); y += 10) for (let x = -R; x <= R + 20; x += 10) { // plus loin si le pays de départ n'a ni grève ni tourbière
     const b = M.biome.sampleBiome(s.seed, x, y, O).b, near = Sm.smallAt.shore(s, x, y); s.minute = 600; s.day = 8; const d = all(s, x, y);
     if (y === 0) assert(JSON.stringify(d) === JSON.stringify(all(s2, x, y)), 'même graine, mêmes comptes'); assert(Object.values(d).every((v) => v >= 0 && v <= 1), 'de 0 à 1 : ' + JSON.stringify(d));
     if (near > 5) { dry++; assert(d.heron + d.duck + d.gull + d.crab + d.frog === 0, `loin de l'eau (${x},${y}), ni héron ni canard`); }
@@ -11899,7 +11899,7 @@ await test('Vie d\'ambiance, ce qui se voit : rien ne surgit ni ne s\'efface dan
   const Sm = M.small_life, L = M.biome.BIOME, G = M.grid.getCell, im = async (m) => M[m] || await import(SRC + m + '.js'), THREE = await import('./vendor/three.module.min.js'), [GW, GO, T, LA, CL, W] = await Promise.all(['gfx_small_water', 'gfx_small_open', 'gfx_terrain', 'land', 'climate', 'wild'].map(im));
   const s = createWorldState(7), O = {}, rc = {}, best = {}, C = 12; M.collide.installCollide(s, G); s.day = 8; s.weather = 0; s.minute = 600;
   const put = (k, v, x, y) => { if (v > 0 && !s.blocked(x, y) && (G(s.grid, x, y) & 15) !== 4 && !(best[k] && best[k][0] >= v)) best[k] = [v, x, y]; }; let bare = 0;
-  for (let y = -180; y <= 200; y += 8) for (let x = -180; x <= 200; x += 8) {
+  for (const R of [180, 460]) for (let y = -R; y <= 200 && !(R > 180 && ['eau', 'gel', 'lande', 'haut', 'nuit'].every((k) => best[k])); y += 8) for (let x = -R; x <= R + 20; x += 8) {
     const b = M.biome.sampleBiome(s.seed, x, y, O).b, near = Sm.smallAt.shore(s, x, y), v = G(s.grid, x, y); s.minute = 600; const w = near === 1 ? Sm.smallAt.water(s, x, y) : null; if (w && b === L.SHORE) put('eau', w.gull + w.duck, x, y);
     if (near <= 6) { let ice = 0; for (let j = -4; j <= 4; j += 2) for (let i = -4; i <= 4; i += 2) { const c = G(s.grid, x + i, y + j); if ((c & 15) === 4 && (c >> 17) & 7) ice++; } put('gel', ice, x, y); }
     if (b === L.HEATH) put('lande', Sm.smallAt.open(s, x, y).partridge, x, y); if (b === L.ALPINE || b === L.HIGHLAND) put('haut', Sm.smallAt.open(s, x, y).chough, x, y); s.minute = 1380; if (near === 1) put('nuit', Sm.smallAt.water(s, x, y).frog, x, y);
@@ -16551,6 +16551,16 @@ await test('Zones et v22.9 : le Worker envoie aussi le graphe des zones, qu\'il 
   let n = 0; for (let y = -500; y <= 900; y += 37) for (let x = -500; x <= 500; x += 31) { const c = Z.subZoneAt.both(townCell.seed, x, y); assert(N.subZoneAt.both(townCell.seed, x, y) === c, `octets différents en ${x},${y}`); n++; } assert(n > 1000, 'cases lues');
   const ww = await src('world_worker'), wg = await src('world_gen'); assert(/zones: p\.zones/.test(ww) && wg.indexOf('zoneGraph.take(p.zones)') > 0 && wg.indexOf('zoneGraph.take(p.zones)') < wg.indexOf('importSaveFile(p.bytes)'), 'envoyé par le Worker, posé avant de lire le monde');
 });
+await test('Zones et v22.9 : une partie gardée attend au titre : le Worker bâtit le graphe des zones puis s\'en va ; sans Worker, ou s\'il répond trop tard ou de travers, la reprise le bâtit elle-même', async () => {
+  const { townCell } = await import(SRC + 'settlement.js'), Z = await import(SRC + 'zone_graph.js'), was = globalThis.Worker, L = []; globalThis.Worker = class { constructor() { this.got = []; L.push(this); } postMessage(m) { this.got.push(m); } terminate() { this.dead = 1; } };
+  try {
+    const W = await import(SRC + 'world_gen.js?reprise'), g = W.makeWorld.graph, say = (w, data) => w.onmessage({ data }); assert(W.packWorld.zones() === Z.zoneGraph.pack(), 'le graphe seul, sans bâtir de monde');
+    assert(g(townCell.seed) && L.length === 1 && L[0].got[0].cmd === 'graph' && L[0].got[0].seed === townCell.seed, 'demandé'); say(L[0], { cmd: 'graph', zones: structuredClone(W.packWorld.zones()) }); assert(L[0].dead && Z.zoneGraph.pack() === W.packWorld.zones(), 'trop tard : celui d\'ici reste, le Worker est rendu');
+    g(townCell.seed); say(L[1], { cmd: 'fail', why: 'panne' }); assert(L.length === 2 && L[1].dead, 'une panne ne bloque rien');
+    g(townCell.seed); const p = W.makeWorld(townCell.seed, { name: 'Oswin' }); assert(L.length === 3 && L[2].got.map((m) => m.cmd).join() === 'graph,make', 'monde neuf demandé aussitôt : le même Worker'); say(L[2], { cmd: 'graph', zones: null }); say(L[2], { cmd: 'fail', why: 'x' }); assert((await p).npcCount > 100 && L[2].dead && W.makeWorld.last.via === 'main', 'le monde naît quand même');
+  } finally { if (was) globalThis.Worker = was; else delete globalThis.Worker; }
+  const main = await src('main'); assert(/has \? makeWorld\.graph : makeWorld\.warm/.test(main) && /cmd === 'graph'/.test(await src('world_worker')), 'le titre le demande');
+});
 // <<< tests zones et v22.9
 // >>> tests zones loop : la boucle Farm, Troc, Loot, Mobs et le cycle des foyers
 // Un vrai monde installé, le héros parti au large (rien sous ses yeux), et les heures jouées une à une ou d'un bond, comme au Sommeil.
@@ -16831,7 +16841,7 @@ await test('Zones : artères, le vent mène les bêtes : la harde enfumée chang
 // >>> tests zones pvp
 const PV = { fauna: await import(SRC + 'pvp_fauna.js'), camps: await import(SRC + 'pvp_camps.js'), near: await import(SRC + 'pvp_near.js'), apex: await import(SRC + 'pvp_apex.js'), isle: await import(SRC + 'pvp_isle.js') };
 const pvpWorld = async () => { // le monde entier, le héros sur l'île ; run : n pas, le héros ne meurt pas ; mob : les vivants de l'île dans la grille
-  const w = await zonesWorld(), { s, SC } = w, p = s.playerIdx, Z = s.w.zn, log = [], G = M.zone_graph.zoneGraph.of(s), P = PV.fauna.pvpPlan(w.seed, G.rings), v = M.strait.straitOf(w.seed);
+  const w = await zonesWorld(), { s, SC } = w, p = s.playerIdx, Z = s.w.zn, log = [], G = M.zone_graph.zoneGraph.of(s); s.sub = 9; /* une minute commence au premier pas : dix pas jouent l'horloge, puis la minute des zones */ const P = PV.fauna.pvpPlan(w.seed, G.rings), v = M.strait.straitOf(w.seed);
   const at = (x, y) => setNpc(s, p, { gridX: Math.round(x), gridY: Math.round(y) }), mob = () => { const L = []; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].pvc !== undefined && getNpc(s, i, {}).bitFlags & FL.ALIVE) L.push(i); return L; };
   const run = (n, each) => { for (let k = 0; k < n; k++) { if (s.combat) s.combat = null; if (s.tick % 50 === 0) setNpc(s, p, { hp: 100, hunger: 0, thirst: 0 }); SC.simTick(s); if (each) each(k); for (const e of s.events) if (e.t === 'zone' || e.t === 'death') log.push(e); s.events.length = 0; } };
   return { ...w, p, Z, G, P, v, at, mob, run, log, heads: () => Z.p.r.reduce((a, q) => a + q[0] + q[1] + q[2], 0), rows: () => PV.camps.pvpCamps.rows(Z) };
@@ -16912,7 +16922,7 @@ await test('Zones : PvP, la Citadelle : un trésor réel dans un coffre, jamais 
   assert(Object.keys(had).every((k) => st.inv[k] === had[k]) && Object.keys(st.inv).length === Object.keys(had).length, 'le trésor tel quel'); const own = !s.structures.some((o, i) => o.kind === 'chest' && i !== Z.p.c[3] - 1 && Math.hypot(o.x - c.x, o.y - c.y) < 20); assert(own, 'un seul coffre'); const day = s.day; assert(C.guards(Z, day) === 0, 'pas de garde sans pillard');
   at(st.x + 1, st.y); st.inv = {}; run(12); assert(Z.p.c[2] === 1 && Z.p.c[1] === s.day && log.some((e) => e.k === 'pvp_loot'), 'le vol se sait'); run(30); assert(Z.p.c[2] === 1, 'compté une fois'); at(40, 52); run(12); assert(C.guards(Z, s.day) === 1 && C.guards(Z, s.day + 13) === 0, 'des gardes, puis plus');
   s.day++; s.minute = 0; I(s, G, Z, 2, { h: s.day * 24, d: s.day, hour: 0, live: 1 }); assert(rows().some((q) => (q.r[1] & 15) >= 4 && q.z >= 4), 'un groupe du centre garde une entrée'); Z.p.c[2] = 0;
-  const o = G.rings[1].poles[0]; Z.p.r[1][4] = { bones: 4, pelt: 2 }; s.minute = 600; Z.h = s.day * 24 + 10; Z.d = s.day; at(o.x + 50, o.y); run(12); const pile = [...M.ground.groundOf(s).values()].find((q) => q.title === 'Charnier' && Math.hypot(q.x - o.x, q.y - o.y) < 5); assert(pile && pile.inv.bones === 4 && pile.inv.pelt === 2 && !Z.p.r[1][4].bones, 'le charnier de l\'anneau 2 à son pôle Loot, une fois');
+  const o = G.rings[1].poles[0]; Z.p.r[1][4] = { bones: 4, pelt: 2 }; s.minute = 600; s.sub = 9; Z.h = s.day * 24 + 10; Z.d = s.day; at(o.x + 50, o.y); run(12); const pile = [...M.ground.groundOf(s).values()].find((q) => q.title === 'Charnier' && Math.hypot(q.x - o.x, q.y - o.y) < 5); assert(pile && pile.inv.bones === 4 && pile.inv.pelt === 2 && !Z.p.r[1][4].bones, 'le charnier de l\'anneau 2 à son pôle Loot, une fois');
   at(40, 52); PV.apex.pvpApex.lift(s, Z); assert(Z.p.r[1][4].bones === 4 && ![...M.ground.groundOf(s).values()].includes(pile), 'laissé là, il rentre dans les nombres');
   Z.p.ap = [0, c.x, c.y, 0, s.day + 9, 0, {}]; Z.p.c[4] = 0; const [tx, ty] = A.throneAt(s); for (const q of rows()) if (q.z === 5) q.r.length = PV.camps.HEAD; C.tally(Z); at(tx, ty); run(12); assert(Z.p.c[4] === 2 && log.some((e) => e.k === 'pvp_throne' && e.who === 2), 'le héros sur le trône : ' + JSON.stringify(Z.p.c)); Z.p.c[2] = 2; assert(C.guards(Z, s.day) === 0, 'le maître du trône n\'est pas assiégé par les siens');
 });
@@ -17200,6 +17210,11 @@ await test('Perf : l\'eau d\'une case se lit sans la fabriquer, et dit exactemen
   assert(P.every((p) => p.every(Number.isFinite)) && w > 2000 && !bad.length, `${bad.length} écarts sur ${P.length * 256} cases (${w} d'eau) : ` + JSON.stringify(bad.slice(0, 4)));
   const [x, y] = P[0], was = G.water(a, x, y), v = G(a, x, y); M.grid.setCell(a, x, y, was ? v & ~15 : (v & ~15) | 4); assert(G.water(a, x, y) === !was, 'une retouche se lit'); a.edits.delete(((x & 0xffff) << 16 | (y & 0xffff)) >>> 0);
   G.fall(a, x, y, 4); assert(G.water(a, x, y), 'l\'eau sous un tablier tombé'); G.fall(a, x, y, 0); const m = G.n(), q = G.water(a, x + 1, y); G.water(a, x + 1, y); assert(G.n() === m && typeof q === 'boolean', 'une case connue ne se refait pas');
+});
+await test('Perf : l\'heure des zones a son pas à elle dans la minute, jamais celui où sonnent les bourgs ; à minuit tout se fait d\'un coup, avant la sauvegarde', async () => {
+  const SC = M.sim_core || await import(SRC + 'sim_core.js'), s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); M.grid.getCell.sparse(s.grid, true); setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 });
+  const Z = s.w.zn, W = s.w, to = (h, m) => { s.minute = h * 60 + m; s.sub = 9; }; to(8, 59); SC.simTick(s); to(9, 59); const z0 = Z.h, w0 = W.h; SC.simTick(s); assert(s.minute === 600 && W.h === w0 + 1 && Z.h === z0, 'dix heures : les bourgs seuls'); let at = -1; for (let k = 1; k < 10; k++) { SC.simTick(s); if (Z.h > z0 && at < 0) at = s.sub; } assert(at > 0 && Z.h === s.day * 24 + 10, 'les zones plus tard dans la même minute : pas ' + at);
+  to(23, 59); SC.simTick(s); assert(s.minute === 0 && Z.h === s.day * 24 && Z.d === s.day && W.d === s.day, 'minuit : tout est joué');
 });
 await test('Perf : minuit ne relit pas le pays : au pas où chaque bête choisit son gîte, un monde neuf ne fabrique que quelques milliers de cases ; l\'éclaireur du soir a lu l\'eau d\'avance, et rien ne change au monde', async () => {
   const { s, SC } = await zonesWorld(), G = M.grid.getCell, WH = await import(SRC + 'wild_home.js'), run = (q) => { SC.simTick(q); q.events.length = 0; }; s.minute = 22 * 60; run(s); let mx = 0, mw = 0, n = 0;
