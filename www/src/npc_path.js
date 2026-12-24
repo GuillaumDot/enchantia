@@ -6,7 +6,6 @@ import { politeStep, canYield } from './crowd.js'; import { occupantAt } from '.
 import { isBodySolid } from './body_col.js';
 import { waterDrag } from './elem_water.js';
 
-const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const R = 18, W = 2 * R + 1, MAX_NODES = 900;
 
 const wall = (s, x, y, i) => !!(s.blocked && s.blocked(x, y) && !(s.ford && s.ford(x, y, i))); // décor seul (collide.js sans self ; i passe le gué s'il y a pied) : les êtres sont gérés par busy()
@@ -19,24 +18,24 @@ export function occupied(s, x, y, self) { // lecture brute des trois champs (sta
 }
 
 // Chemin (liste plate [x0,y0,x1,y1…] sans la case de départ) vers (gx, gy) ou vers la case atteignable la plus proche.
+const DX = [1, -1, 0, 0, 1, -1, 1, -1], DY = [0, 0, 1, -1, 1, 1, -1, -1], FROM = new Int32Array(W * W), QUEUE = new Int32Array(W * W), SHUT = new Uint8Array(W * W); // un parcours à la fois : les mêmes tableaux resservent
 export function findPath(s, i, x0, y0, gx, gy, no) { // no : case à éviter (x * 4096 + y), une charrette garée ou quelqu'un qui ne bouge pas
-  const key = (x, y) => (y - y0 + R) * W + (x - x0 + R), from = new Int32Array(W * W).fill(-2), q = new Int32Array(W * W);
-  let qh = 0, qt = 0, best = key(x0, y0), bh = Math.max(Math.abs(gx - x0), Math.abs(gy - y0));
+  const from = FROM.fill(-2), q = QUEUE, shut = SHUT.fill(0), bar = (k, x, y) => (shut[k] || (shut[k] = wall(s, x, y, i) ? 2 : 1)) === 2; // bar : le mur d'une case, lu une seule fois par parcours
+  let qh = 0, qt = 0, best = R * W + R, bh = Math.max(Math.abs(gx - x0), Math.abs(gy - y0));
   from[best] = -1; q[qt++] = best;
   while (qh < qt && qt < MAX_NODES) {
-    const k = q[qh++], x = (k % W) - R + x0, y = ((k / W) | 0) - R + y0, h = Math.max(Math.abs(gx - x), Math.abs(gy - y));
+    const k = q[qh++], c = k % W, l = (k / W) | 0, x = c - R + x0, y = l - R + y0, h = Math.max(Math.abs(gx - x), Math.abs(gy - y));
     if (h < bh) { bh = h; best = k; } if (!h) break;
-    for (const [dx, dy] of D8) {
-      const nx = x + dx, ny = y + dy;
-      if (Math.abs(nx - x0) > R || Math.abs(ny - y0) > R) continue;
-      const nk = key(nx, ny); if (from[nk] !== -2 || nx * 4096 + ny === no || wall(s, nx, ny, i)) continue;
-      if (dx && dy && (wall(s, x + dx, y, i) || wall(s, x, y + dy, i))) continue; // pas de diagonale à travers un angle de mur
+    for (let d = 0; d < 8; d++) {
+      const dx = DX[d], dy = DY[d]; if (c + dx < 0 || c + dx >= W || l + dy < 0 || l + dy >= W) continue;
+      const nk = k + dy * W + dx, nx = x + dx, ny = y + dy; if (from[nk] !== -2 || nx * 4096 + ny === no || bar(nk, nx, ny)) continue;
+      if (dx && dy && (bar(k + dx, nx, y) || bar(k + dy * W, x, ny))) continue; // pas de diagonale à travers un angle de mur
       from[nk] = k; q[qt++] = nk;
     }
   }
   const out = [];
-  for (let k = best; from[k] >= 0; k = from[k]) out.unshift((k % W) - R + x0, ((k / W) | 0) - R + y0);
-  return out;
+  for (let k = best; from[k] >= 0; k = from[k]) out.push(((k / W) | 0) - R + y0, (k % W) - R + x0);
+  return out.reverse();
 }
 
 const line = (s, x, y, fx, fy, i) => { const k = Math.max(Math.abs(fx - x), Math.abs(fy - y)); for (let t = 1; t < k; t++) if (wall(s, Math.round(x + ((fx - x) * t) / k), Math.round(y + ((fy - y) * t) / k), i)) return false; return true; };

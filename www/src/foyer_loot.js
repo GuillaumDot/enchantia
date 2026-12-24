@@ -100,11 +100,11 @@ tendHoard.back = (s, i, h) => { const X = extra(s, i), F = s.w.zn.f[i]; if (X.p 
 export function keepShare(s, g) { const i = homeOf(s, g.id); return i < 0 ? 0 : HOARD.keep + HOARD.more * Math.min(1, Math.max(0, s.day - s.w.zn.f[i][FI.BORN]) / HOARD.age); }
 
 // Chaque jour, le groupe g du foyer i ramasse ce qui traîne : les corps laissés sans sépulture, la cache de sa ruine.
-export function gather(s, i, g, r, d) {
+export function gather(s, i, g, r, d, L = gather.bodies(s)) {
   const F = s.w.zn.f[i]; let k = 0; if (!g || g.near || !(raider(r) || r.k === 'ghoul' || r.k === 'pack' || r.k === 'bear')) return 0;
   const spots = [[F[FI.X], F[FI.Y]], [g.x, g.y]]; if (r.w) spots.push(r.w);
-  for (let j = 0; j < s.npcCount; j++) {
-    const f = s.dv.getUint32(j * 64 + 32, true); if (!(f & FL.DEAD) || f & (FL.ALIVE | FL.BEAST | FL.PLAYER | FL.GHOST) || !s.ext[j] || s.ext[j].bare) continue;
+  for (const j of L) {
+    if (s.ext[j].bare) continue;
     const n = getNpc(s, j, N), x = n.gridX, y = n.gridY; if ((!x && !y) || inView(s, x, y) || !spots.some((q) => Math.hypot(q[0] - x, q[1] - y) <= HOARD.body)) continue;
     const p = stripCorpse(s, j); if (!p) { s.ext[j].bare = 1; continue; } if (p.f || p.own || p.keep) continue; // une arme signée, un tas du héros, un autre trésor : on les laisse
     removePile(s, p); putHoard(s, i, sort(p.inv)); k++;
@@ -113,6 +113,7 @@ export function gather(s, i, g, r, d) {
   if (past && !cacheTaken(s, past.id)) { const it = lootRuin(s, past); if (it) { putHoard(s, i, sort(it)); k++; } }
   return k;
 }
+gather.bodies = (s) => { const L = []; for (let j = 0; j < s.npcCount; j++) { const f = s.dv.getUint32(j * 64 + 32, true); if (f & FL.DEAD && !(f & (FL.ALIVE | FL.BEAST | FL.PLAYER | FL.GHOST)) && s.ext[j] && !s.ext[j].bare) L.push(j); } return L; }; // les corps à fouiller, comptés une fois pour tous les foyers
 // Les voleurs rentrés hors de la vue du héros vident leur sac au trésor (leurs outils et deux jours de pain leur restent).
 export function unload(s) {
   const Q = loopOf(s); if (!Q.g.length) return 0; let k = 0;

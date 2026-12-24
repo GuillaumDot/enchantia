@@ -79,6 +79,10 @@ zoneGraph.stamp = (s, i) => {
   o.at[i] = at; o.c[i] = c; if (me) s.pvp = c >= 0x8000; if (c === old) return 0;
   dv.setUint16(b + 8, c, true); return 1;
 };
+zoneGraph.sweep = (s, from, step) => { // un être sur step, à partir de from : qui n'a pas bougé ne coûte que deux lectures
+  const o = SEEN.get(s), dv = s.dv, all = !o || o.at.length < s.cap;
+  for (let i = from, b = i * 64; i < s.npcCount; i += step, b += step * 64) if (all || i === s.playerIdx || o.at[i] !== dv.getInt32(b + 4, true) || o.c[i] !== dv.getUint16(b + 8, true)) zoneGraph.stamp(s, i);
+};
 
 zoneGraph.pack = () => of(HERE);
 zoneGraph.take = (p) => { if (!p || !p.g || p.g.seed !== HERE || GM.has(HERE)) return false; GM.set(HERE, p); return true; };

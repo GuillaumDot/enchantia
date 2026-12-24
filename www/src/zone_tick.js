@@ -1,7 +1,8 @@
 // www/src/zone_tick.js — La simulation macro des zones (pure, dans le cœur) : elle tient l'heure et passe la main à quatre modules, un par
 // domaine : zone_loop.js (foyers, stocks), zone_arteries.js (fleuve, ponts, souterrain, vents), pvp_isle.js (faune des anneaux), zone_mood.js (états).
 //   installZones(s)     une fois par partie, neuve ou reprise, après le registre des causes (sim_core.installSim)
-//   stepZones(s, clk)   à chaque pas (world_tick.stepWorld) ; clk : 0 un pas, 1 une minute, 2 un jour nouveau. Rejoue dans l'ordre les heures
+//   stepZones(s, clk)   à chaque pas (sim_core.simTick, la minute à son pas à elle : l'heure des bourgs et celle des zones ne tombent pas dans
+//                       la même image) ; clk : 0 un pas, 1 une minute, 2 un jour nouveau. Rejoue dans l'ordre les heures
 //                       sautées (le héros dormait), trois jours au plus : jour à minuit, puis l'heure ; la minute, une seule fois. L'horloge du
 //                       monde (s.day, s.minute) est remise à l'heure qu'on rejoue, puis rendue : le vent, les échéances et les dates sont ceux de cette heure-là
 //   stepZones.check(s)  '' ou le premier défaut (sim_check.worldCheck)
@@ -23,7 +24,7 @@ export function installZones(s) {
 }
 
 export function stepZones(s, clk) {
-  for (let i = (s.sub | 0) % SLICE; i < s.npcCount; i += SLICE) zoneGraph.stamp(s, i);
+  zoneGraph.sweep(s, (s.sub | 0) % SLICE, SLICE);
   if (!clk || !s.w.zn) return 0;
   const G = zoneGraph.of(s), Z = s.w.zn, now = s.day * 24 + Math.floor(s.minute / 60); let n = 0;
   const beat = (b, h) => { T.h = h; T.d = Math.floor(h / 24); T.hour = h % 24; T.live = h === now ? 1 : 0; stepZoneLoop(s, G, Z, b, T); stepArteries(s, G, Z, b, T); stepPvpIsle(s, G, Z, b, T); stepZoneMood(s, G, Z, b, T); };

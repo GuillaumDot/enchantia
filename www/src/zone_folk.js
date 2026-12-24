@@ -67,9 +67,9 @@ export function seedFolk(s, taken) {
     const a = R.find((o) => free(o, taken, 20)); if (!a) break; taken.push([a.x, a.y]);
     k += band(s, a, FOLK.adepts, { k: 'circle', st: 'dig', f: FOLK.adepts * 5, c: 0 }, (m) => ({ disc: m === 1 ? 3 : 2, npc: { faction: 2, bitFlags: FL.HOSTILE, level: m ? 7 : 8, copper: m ? 8 : 40 }, ext: {} })).length;
   }
-  const H = wildSpots(s, 5, 'mage', (x, y) => Math.min(quiet(x, y), 80) + 40 * wildness(s.seed, x, y), 30);
+  const still = (x, y) => Math.min(quiet(x, y), 80) + 40 * wildness(s.seed, x, y); let H = wildSpots(s, 5, 'mage', still, 30); if (!H.length) H = wildSpots(s, 5, 'sage', still, 14, 110); // une Frontière étroite (graine 4242) : moins loin des chemins, mais il y a toujours un ermite
   for (let c = 0; c < FOLK.hermits; c++) {
-    const a = H.find((o) => free(o, taken, 46)); if (!a) break; taken.push([a.x, a.y]);
+    const a = H.find((o) => free(o, taken, 46)) || (c ? null : H.find((o) => free(o, taken, 20)) || H[0]); if (!a) break; taken.push([a.x, a.y]);
     const ids = band(s, a, 1, { k: 'hermit', st: 'train', q: 0, f: 6 }, () => ({ disc: [3, 6, 5][c % 3], npc: { level: 6 + c, copper: 4 }, ext: { hermit: 1 }, work: [a.x, a.y] }), false);
     for (const i of ids) veil(s, i); k += ids.length;
   }

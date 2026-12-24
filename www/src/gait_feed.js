@@ -24,5 +24,5 @@ export function stepGait(ctx, s, A, dt) {
   const L = ctx.npcLife, M = ctx.entityMeshes, hero = M.get(s.playerIdx + 1);
   if (hero) feed(s, s.playerIdx, hero);
   if (L && L.near) for (const it of L.near) if (it.mesh && it.i >= 0) feed(s, it.i, it.mesh);
-  for (const k in s.ext) { const e = s.ext[k]; if (e && e.follow && !e.tamed) { const m = M.get(+k + 1); if (m && m.visible) feed(s, +k, m); } }
+  for (let k = 0; k < s.ext.length; k++) { const e = s.ext[k]; if (e && e.follow && !e.tamed) { const m = M.get(k + 1); if (m && m.visible) feed(s, k, m); } }
 }

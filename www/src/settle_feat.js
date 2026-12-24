@@ -13,9 +13,10 @@ export function townWet(x, y) { const v = WET.get(K(x, y)) | 0; return v === 3 |
 
 const P = (t, k, x, y, rot = 0, sx = 1) => t.props.push({ k, x, y, rot, sx });
 function free(x, y, R) { // disque entièrement libre : ni parcelle, ni champ, ni route ou accotement, ni eau déjà posée, ni lit du fleuve
+  const far = bank.clear(x, y, R, 1);
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy > R * R) continue; const c = at(x + dx, y + dy);
-    if ((c !== 0 && c !== TC.TOWN) || WET.has(K(x + dx, y + dy)) || planted(x + dx, y + dy) || bank(x + dx, y + dy) < 1) return false;
+    if ((c !== 0 && c !== TC.TOWN) || WET.has(K(x + dx, y + dy)) || planted(x + dx, y + dy) || (!far && bank(x + dx, y + dy) < 1)) return false;
   }
   return true;
 }

@@ -22,21 +22,24 @@ function bank(seed, x, y, d, n) { // première rangée de terre franche (n rang�
   for (; k < 260; k++, y += d) { if (!row(seed, x, y)) continue; let j = 1; while (j < n && row(seed, x, y + j * d)) j++; if (j === n) return y; y += (j - 1) * d; k += j - 1; }
   return null;
 }
-function soil(seed, x, y, r, g) { // sol d'un disque : part d'eau, dénivelé et hauteur moyenne des grandes formes
-  let n = 0, w = 0, lo = 1, hi = 0, m = 0;
-  for (let j = -r; j <= r; j += g) for (let i = -r; i <= r; i += g) { if (i * i + j * j > r * r) continue; const o = elev.at(seed, x + i, y + j, true); n++; if (o.e < 0.2 || o.rv) w++; m += o.lo; if (o.lo < lo) lo = o.lo; if (o.lo > hi) hi = o.lo; }
+function soil(seed, x, y, r, g, kw, ks, max) { // sol d'un disque : part d'eau, dénivelé et hauteur moyenne des grandes formes ; null dès que eau × kw + dénivelé × ks atteint max (la place est déjà perdue)
+  let n = 0, w = 0, lo = 1, hi = 0, m = 0, T = 0; for (let j = -r; j <= r; j += g) for (let i = -r; i <= r; i += g) if (i * i + j * j <= r * r) T++;
+  for (let j = -r; j <= r; j += g) {
+    for (let i = -r; i <= r; i += g) { if (i * i + j * j > r * r) continue; const o = elev.at(seed, x + i, y + j, true); n++; if (o.e < 0.2 || o.rv) w++; m += o.lo; if (o.lo < lo) lo = o.lo; if (o.lo > hi) hi = o.lo; }
+    if (w / T * kw + (hi - lo) * ks > max) return null;
+  }
   return { w: w / n, span: hi - lo, m: m / n };
 }
-function mouthsOf(seed, x, y, sy) { // trois caps au sec, écartés de 40° au moins : chacun le plus dégagé autour de sa direction de principe
+function mouthsOf(seed, x, y, sy, max) { // trois caps au sec, écartés de 40° au moins : chacun le plus dégagé autour de sa direction de principe ; null si leur gêne atteint max (la colonne ne battrait plus la meilleure)
   const out = []; let pen = 0;
   for (const k of [0, -1, 1]) {
-    let best = null, bs = 1e9;
+    let best = null, bs = max - pen;
     for (let q = 0; q < 9; q++) {
-      const da = ((q + 1) >> 1) * (q & 1 ? 4 : -4), a = sy * Math.PI / 2 + (k * STRAIT.FAN + (k ? k * Math.abs(da) * (q & 1 ? 1 : -0.6) : da * 0.6)) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); let w = 0;
+      const da = ((q + 1) >> 1) * (q & 1 ? 4 : -4), a = sy * Math.PI / 2 + (k * STRAIT.FAN + (k ? k * Math.abs(da) * (q & 1 ? 1 : -0.6) : da * 0.6)) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); let w = q * 0.15;
       if (out.some((o) => Math.abs(Math.atan2(Math.sin(a - o.a), Math.cos(a - o.a))) < 0.72)) continue;
-      for (let u = STRAIT.PLAZA; u <= STRAIT.MOUTH + 14; u += 1.5) for (const v of [-1.5, 1.5]) w += wet(seed, Math.round(x + c * u - s * v), Math.round(y + s * u + c * v)) * (u < STRAIT.MOUTH + 3 ? 3 : 1);
-      for (let u = STRAIT.MOUTH + 17; u <= 66; u += 3) for (const v of [-0.16, 0, 0.16]) w += wet(seed, Math.round(x + (c - s * v) * u), Math.round(y + (s + c * v) * u)) * 0.5; // et du pays derrière : un cap au ras d'un golfe rabattrait son chemin sur les autres
-      const sc = w + q * 0.15; if (sc < bs) { bs = sc; best = { x: Math.round(x + c * STRAIT.MOUTH), y: Math.round(y + s * STRAIT.MOUTH), a }; }
+      for (let u = STRAIT.PLAZA; u <= STRAIT.MOUTH + 14 && w < bs; u += 1.5) for (const v of [-1.5, 1.5]) w += wet(seed, Math.round(x + c * u - s * v), Math.round(y + s * u + c * v)) * (u < STRAIT.MOUTH + 3 ? 3 : 1);
+      for (let u = STRAIT.MOUTH + 17; u <= 66 && w < bs; u += 3) for (const v of [-0.16, 0, 0.16]) w += wet(seed, Math.round(x + (c - s * v) * u), Math.round(y + (s + c * v) * u)) * 0.5; // et du pays derrière : un cap au ras d'un golfe rabattrait son chemin sur les autres
+      if (w < bs) { bs = w; best = { x: Math.round(x + c * STRAIT.MOUTH), y: Math.round(y + s * STRAIT.MOUTH), a }; }
     }
     if (!best) return null; out.push(best); pen += bs;
   }
@@ -49,15 +52,18 @@ function find(seed) {
     const x = x0 + ((k + 1) >> 1) * (k & 1 ? STRAIT.STEP : -STRAIT.STEP), far = Math.abs(x - x0); if (far * 0.1 >= bs) continue;
     const y0 = bank(seed, x, ym, -sy, 6), y1 = bank(seed, x, ym, sy, 8); if (y0 === null || y1 === null) continue;
     const len = Math.abs(y1 - y0) - 1, base = len * 0.45 + far * 0.1; if (base >= bs) continue;
-    const plaza = { x, y: y1 + sy * STRAIT.PLAZA, r: STRAIT.PLAZA }, land = soil(seed, plaza.x, plaza.y, STRAIT.PLAZA + 2, 2), c1 = base + land.w * 60 + land.span * 40 + Math.max(0, 4.65 - zoneRaw(seed, x, plaza.y + sy * STRAIT.MOUTH)) * 60; if (c1 >= bs) continue; // débouchés encore en Z1 (anneaux inversés : isles.ringOf)
-    const back = soil(seed, x, plaza.y + sy * 48, 40, 6).w * 70; if (c1 + back >= bs) continue; // un vrai pays derrière le parvis, pas une langue de terre entre deux golfes
+    const plaza = { x, y: y1 + sy * STRAIT.PLAZA, r: STRAIT.PLAZA }, land = soil(seed, plaza.x, plaza.y, STRAIT.PLAZA + 2, 2, 60, 40, bs - base); if (!land) continue;
+    const c1 = base + land.w * 60 + land.span * 40 + Math.max(0, 4.65 - zoneRaw(seed, x, plaza.y + sy * STRAIT.MOUTH)) * 60; if (c1 >= bs) continue; // débouchés encore en Z1 (anneaux inversés : isles.ringOf)
+    const far1 = soil(seed, x, plaza.y + sy * 48, 40, 6, 70, 0, bs - c1), back = far1 ? far1.w * 70 : 0; if (!far1 || c1 + back >= bs) continue; // un vrai pays derrière le parvis, pas une langue de terre entre deux golfes
     let fort = null, fs = 1e9;
     for (let d = STRAIT.GAP; d <= STRAIT.FAR; d += 2) {
-      const fx = x - 4, fy = y0 - sy * (d + STRAIT.FORT), g = soil(seed, fx, fy, 17, 3), f = fleuveAt(seed, fx, fy, F); if (f.d - f.w < 22) continue;
-      const z = zoneRaw(seed, fx, fy), sc = g.w * 60 + g.span * 50 + Math.max(0, g.m - 0.4) * 30 + Math.max(0, 4.45 - z) * 90 + d * 0.1; if (sc < fs) { fs = sc; fort = { x: fx, y: fy, d }; }
+      const fx = x - 4, fy = y0 - sy * (d + STRAIT.FORT), f = fleuveAt(seed, fx, fy, F); if (f.d - f.w < 22) continue;
+      const far0 = Math.max(0, 4.45 - zoneRaw(seed, fx, fy)) * 90 + d * 0.1; if (far0 >= fs || c1 + back + far0 >= bs) continue; // trop près du centre : inutile de lire son sol
+      const g = soil(seed, fx, fy, 17, 3, 60, 50, Math.min(fs, bs - c1 - back) - far0); if (!g) continue;
+      const sc = g.w * 60 + g.span * 50 + Math.max(0, g.m - 0.4) * 30 + far0; if (sc < fs) { fs = sc; fort = { x: fx, y: fy, d }; }
     }
     if (!fort || c1 + back + fs >= bs) continue;
-    const mouths = mouthsOf(seed, plaza.x, plaza.y, sy); if (!mouths) continue;
+    const mouths = mouthsOf(seed, plaza.x, plaza.y, sy, (bs - c1 - back - fs) / 2); if (!mouths) continue;
     const sc = c1 + back + fs + mouths.pen * 2 + mouths.reduce((q, m) => q + Math.max(0, 4.65 - zoneRaw(seed, m.x, m.y)) * 60, 0); if (sc < bs) { bs = sc; best = { sy, x, y0, y1, a: fort.y + sy * (STRAIT.FORT + 2), len, fort, plaza, mouths, sc }; }
   }
   const d = Math.hypot(best.fort.x, best.fort.y), k = STRAIT.Z4 / d;

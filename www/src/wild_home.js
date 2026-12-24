@@ -11,12 +11,13 @@ import { relocate } from './cause_acts.js';
 import { pastureAt, PASTURE } from './pasture.js';
 import { WATER, wetFor, livable, thirstOf, waterOf, DRINKS } from './wild_water.js';
 import { FAUNA, FAUNA_KINDS } from './fauna.js';
+import { transientOf } from './climate.js';
 import { denOk, wildOk } from './zone_lairs.js';
 
 const O = {};
-// span : portée d'une recherche ; bare : pré ras qui fait partir la harde, fresh : ce que la nouvelle pâture peut avoir été broutée ;
+// span : portée d'une recherche ; top : ce que vaut au mieux un lieu (wild_water.livable) ; scout : cases neuves que l'éclaireur lit par minute ; bare : pré ras qui fait partir la harde, fresh : ce que la nouvelle pâture peut avoir été broutée ;
 // rest : jours avant de reprendre son train de vie ; rim : gîte au pied des pierres (chamois, lynx).
-export const HOME = Object.freeze({ span: 110, bare: PASTURE.BARE, fresh: 30, rest: 3, rim: Object.freeze({ chamois: 1, lynx: 1, ...Object.fromEntries(FAUNA_KINDS.filter((k) => FAUNA[k].nest && FAUNA[k].nest.rim).map((k) => [k, 1])) }) });
+export const HOME = Object.freeze({ span: 110, top: 2.5, scout: 250, bare: PASTURE.BARE, fresh: 30, rest: 3, rim: Object.freeze({ chamois: 1, lynx: 1, ...Object.fromEntries(FAUNA_KINDS.filter((k) => FAUNA[k].nest && FAUNA[k].nest.rim).map((k) => [k, 1])) }) });
 const SNOW = [BIOME.ALPINE, BIOME.HIGHLAND], BASE = { herd: 'graze', pack: 'hunt', bear: 'forage', fox: 'hunt', lynx: 'hunt' }, WHY = ['water', 'fresh', 'low', 'up'];
 const high = (s, x, y) => SNOW.includes(sampleBiome(s.seed, x, y, O).b);
 const grazer = (sp) => sp === 'stag' || !!(FAUNA[sp] && FAUNA[sp].cause === 'herd');
@@ -24,23 +25,27 @@ const grazer = (sp) => sp === 'stag' || !!(FAUNA[sp] && FAUNA[sp].cause === 'her
 // Les bêtes ne s'établissent que là où elles boivent (les gens, les monstres et les goules ont leurs propres raisons).
 openDens.ok = (s, sp, x, y) => denOk(s.seed, sp, x, y) && (!DRINKS[sp] || wetFor(s, sp, x, y)); // … et dans leur zone (zone_lairs.js)
 
-function homeFor(s, I, R, g, why, rs = [24, 48, 80]) { // le meilleur gîte pour le groupe g qui part pour la raison why ; null si le pays n'en offre pas
+const NEAR = [24, 48, 80], BEYOND = [130, 180, 240], toward = (g, k, r) => [Math.round(g.x + Math.cos(k * Math.PI / 4) * r), Math.round(g.y + Math.sin(k * Math.PI / 4) * r)]; // à r cases du gîte, dans la direction k (0..7)
+function homeFor(s, I, R, g, why, rs = NEAR) { // le meilleur gîte pour le groupe g qui part pour la raison why ; null si le pays n'en offre pas
   const taken = [], packs = R[g.id].k === 'herd' ? densOf(I, R, ['pack', 'apex']) : [];
   for (const q of I.G.values()) if (q !== g) taken.push([q.x, q.y]);
-  const cand = openDens(s, g.sp, g.x, g.y, HOME.span, taken, HABITAT.apart, !!HOME.rim[g.sp]);
-  for (let k = 0; k < 8; k++) for (const r of rs) { // l'eau dans huit directions : une berge vaut une tanière (le pays sans curiosité a ses rivières)
-    const a = k * Math.PI / 4, w = waterOf(s, Math.round(g.x + Math.cos(a) * r), Math.round(g.y + Math.sin(a) * r)); if (!w) continue;
-    const c = beside(s, w[0], w[1], [5, 8], taken); if (c) { c.d = Math.hypot(c.x - g.x, c.y - g.y); cand.push(c); }
-  }
   const fit = wildOk(s.seed, g.sp, g.x, g.y) ? wildOk : denOk; let best = null, bv = -1e9; // la soif ne fait pas quitter sa zone (seule la faim fait descendre l'ours : zone_lairs.js), et une berge n'y échappe pas
-  for (const c of cand) {
-    if (c.d < 6 || !fit(s.seed, g.sp, c.x, c.y) || !wetFor(s, g.sp, c.x, c.y) || packs.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < HABITAT.pack * 0.6)) continue;
-    if (why === 'fresh' && (pastureAt(s, c.x, c.y).g > HOME.fresh || grass(s.seed, c.x, c.y) < 0.4)) continue;
-    if (why === 'low' && high(s, c.x, c.y)) continue;
+  const see = (c) => {
+    if (c.d < 6 || !fit(s.seed, g.sp, c.x, c.y) || !wetFor(s, g.sp, c.x, c.y) || packs.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < HABITAT.pack * 0.6)) return;
+    if (why === 'fresh' && (pastureAt(s, c.x, c.y).g > HOME.fresh || grass(s.seed, c.x, c.y) < 0.4)) return;
+    if (why === 'low' && high(s, c.x, c.y)) return;
     const v = livable(s, g.sp, c.x, c.y) - c.d / 90;
     if (v > bv) { bv = v; best = c; }
+  };
+  for (const c of openDens(s, g.sp, g.x, g.y, HOME.span, taken, HABITAT.apart, !!HOME.rim[g.sp])) see(c);
+  for (const r of rs) { // l'eau dans huit directions : une berge vaut une tanière (le pays sans curiosité a ses rivières)
+    if (HOME.top - (r - WATER.far - 14) / 90 < bv) break; // même parfaite, une berge si lointaine ne vaudrait pas le gîte déjà trouvé : on ne va pas lire son pays
+    for (let k = 0; k < 8; k++) {
+      const w = waterOf(s, ...toward(g, k, r)); if (!w) continue;
+      const c = beside(s, w[0], w[1], [5, 8], taken); if (c) { c.d = Math.hypot(c.x - g.x, c.y - g.y); see(c); }
+    }
   }
-  return best || (why === 'water' && rs[0] < 100 ? homeFor(s, I, R, g, why, [130, 180, 240]) : null); // rien à boire au pays : on va plus loin plutôt que de mourir sur place
+  return best || (why === 'water' && rs[0] < 100 ? homeFor(s, I, R, g, why, BEYOND) : null); // rien à boire au pays : on va plus loin plutôt que de mourir sur place
 }
 
 function move(s, g, r, c, why) {
@@ -82,3 +87,16 @@ export function stepHomesDay(s, I, R) {
 
 // Les prédateurs qui changent de territoire (habitat.bestRange) ne choisissent, eux aussi, qu'un pays où boire.
 bestRange.ok = openDens.ok;
+// L'éclaireur (cause_tick, chaque minute) : il cherche d'avance, par petits bouts, l'eau de chaque gîte, puis celle des huit directions où
+// partirait un groupe sans eau. Il ne décide rien et ne change rien au monde : il lit de jour ce que minuit lisait d'un coup (jeu figé).
+stepHomesDay.scout = (s) => {
+  const I = s.czi, T = transientOf(s), S = T.sc || (T.sc = { at: -1, q: [], k: new Set() }); if (!I) return;
+  if (!S.q.length && S.at !== I.at) {
+    S.at = I.at;
+    for (const g of I.G.values()) { const k = g.x * 65536 + g.y; if (DRINKS[g.sp] && !g.hum && g.farm === undefined && !S.k.has(k)) { S.k.add(k); S.q.push([g.x, g.y, 0, g]); } }
+  }
+  for (let n = HOME.scout; n > 0 && S.q.length;) {
+    const q = S.q[S.q.length - 1]; n = waterOf.ahead(s, q, n); if (n < 0) return;
+    S.q.pop(); n -= 20; if (q[3] && !wetFor(s, q[3].sp, q[0], q[1])) for (let k = 0; k < 8; k++) { for (const r of NEAR) S.q.push([...toward(q[3], k, r), 0]); for (const r of BEYOND) S.q.unshift([...toward(q[3], k, r), 0]); }
+  }
+};

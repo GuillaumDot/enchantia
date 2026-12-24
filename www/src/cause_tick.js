@@ -114,7 +114,7 @@ export function stepCauses(s, clk) {
   if (!clk || !causesOn(s)) return 0;
   const C = s.w.cz, h = s.day * 24 + Math.floor(s.minute / 60);
   stepOutlawsMinute(s);
-  if (C.h >= h) return 0;
+  if (C.h >= h) { stepHomesDay.scout(s); return 0; }
   const I = groupsOf(s, true); let done = 0;
   for (let n = Math.min(36, h - C.h); n > 0; n--, done++) { const hour = (h - n + 1) % 24; stepFoodChain(s, I, C.g, hour); stepFaunaHour(s, I, C.g, hour); stepOutlawsHour(s, I, C.g, hour); stepRetreatsHour(s, I, C.g, hour); stepThreatsHour(s, I, C.g, hour); }
   C.h = h;

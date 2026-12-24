@@ -31,18 +31,18 @@ export function groupsOf(s, fresh = false) {
   const at = s.day * 24 + Math.floor(s.minute / 60); let I = s.czi;
   if (I && I.at === at && !fresh) return I;
   I = s.czi = { at, G: new Map(), stock: {} };
-  const p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null;
-  for (let i = 0; i < s.npcCount; i++) {
+  const p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null, d = s.dv;
+  for (let i = 0, b = 0; i < s.npcCount; i++, b += 64) { // champs lus bruts (state.js : gridX +4, gridY +6, faim +20, taille +26, bitFlags +32, âge +63) : le recensement se refait plusieurs fois par heure
+    const f = d.getUint32(b + 32, true); if (!(f & FL.ALIVE)) continue;
     const e = s.ext[i]; if (!e || e.grp === undefined || e.tamed || e.follow) continue;
-    const n = getNpc(s, i, N), f = n.bitFlags; if (!(f & FL.ALIVE)) continue;
     let g = I.G.get(e.grp);
     if (!g) I.G.set(e.grp, g = { id: e.grp, ids: [], n: 0, ad: 0, lead: -1, x: 0, y: 0, hun: 0, sp: '', near: false, farm: e.farm, host: false, hum: !(f & FL.BEAST) });
-    g.ids.push(i); g.n++; g.hun += n.hunger;
-    if (f & FL.BEAST ? (n.stage | 0) >= 1 || tameKind(e) : (n.ageLife & 7) >= 3) g.ad++; // bétail et monstres : adultes ; renardeau, chamois d'un an : petits
+    g.ids.push(i); g.n++; g.hun += d.getUint8(b + 20);
+    if (f & FL.BEAST ? d.getUint8(b + 26) >= 1 || tameKind(e) : (d.getUint8(b + 63) & 7) >= 3) g.ad++; // bétail et monstres : adultes ; renardeau, chamois d'un an : petits
     if (g.lead < 0 || (!(e.lead >= 0) && s.ext[g.lead].lead >= 0)) g.lead = i; // le chef : celui qui ne suit personne
     if (f & FL.HOSTILE) g.host = true;
     if (e.lgd) g.lgd = true; // mené par une bête légendaire : on n'en dit le gîte à personne (causesOf)
-    if (p && Math.abs(n.gridX - p.gridX) <= NEAR && Math.abs(n.gridY - p.gridY) <= NEAR) g.near = true;
+    if (p && !g.near && Math.abs(d.getInt16(b + 4, true) - p.gridX) <= NEAR && Math.abs(d.getInt16(b + 6, true) - p.gridY) <= NEAR) g.near = true;
   }
   for (const g of I.G.values()) {
     const e = s.ext[g.lead], n = getNpc(s, g.lead, N), c = e.den || e.home || [n.gridX, n.gridY];
@@ -177,9 +177,15 @@ export function causeOf(s, idx) {
   const I = groupsOf(s), g = I.G.get(e.grp), r = s.w.cz.g[e.grp];
   return g && r ? sheet(s, g, r, I) : null;
 }
+// Les fiches des seuls groupes qui s'en prennent à la cible id (w : 't' bourg, 'r' route) : le registre le dit avant d'écrire la moindre ligne.
+function about(s, w, id) {
+  if (!causesOn(s)) return [];
+  const I = groupsOf(s), R = s.w.cz.g, out = []; for (const g of I.G.values()) { const r = R[g.id]; if (r && r.t && r.t[0] === w && r.t[1] === id && !g.lgd) out.push(sheet(s, g, r, I)); }
+  return out.sort((a, b) => b.harm - a.harm || a.id - b.id);
+}
 // Ce qui pèse sur le bourg id, du plus grave au moins grave : meute qui décime le bétail, monstre, bande qui vit sur son dos.
-export const townPlight = (s, id) => causesOf(s).filter((c) => c.town === id && (c.harm > 0 || c.doing === 'raid' || c.doing === 'racket' || c.doing === 'theft'));
+export const townPlight = (s, id) => about(s, 't', id).filter((c) => c.harm > 0 || c.doing === 'raid' || c.doing === 'racket' || c.doing === 'theft');
 // Ce qui menace la route r (index de ROADS) : les bandes qui la rançonnent.
-export const roadPeril = (s, r) => causesOf(s, 'band').filter((c) => c.road === r);
+export const roadPeril = (s, r) => about(s, 'r', r).filter((c) => c.kind === 'band');
 // Ce qu'on en dit au bourg : une phrase par menace ('' si tout va bien).
 townPlight.say = (s, id) => townPlight(s, id).map((c) => c.line).join(' ');

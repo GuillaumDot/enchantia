@@ -23,7 +23,7 @@ let M = null;
 
 export function mapScan(s) {
   const seed = (s.grid ? s.grid.seed : s.seed) >>> 0; if (M && M.seed === seed && M.owner === s) return M;
-  const P = pvpOf(seed), R = P.r + 60, x0 = Math.min(-576, low(P.cx - R)), x1 = Math.max(576, high(P.cx + R)), y0 = -576, y1 = high(P.cy + R), w = (x1 - x0) / Q, h = (y1 - y0) / Q;
+  const P = pvpOf(seed), R = P.r + 60, x0 = Math.min(-576, low(P.cx - R)), x1 = Math.max(576, high(P.cx + R)), y0 = Math.min(-576, low(P.cy - R)), y1 = Math.max(576, high(P.cy + R)), w = (x1 - x0) / Q, h = (y1 - y0) / Q;
   const old = M && M.w * M.h === w * h ? M : null, buf = (k) => { if (old) return old[k].fill(0); return new Uint8ClampedArray(w * h * 4); };
   M = { seed, owner: s, x0, y0, w, h, land: buf('land'), tint: buf('tint'), fog: buf('fog'), node: old ? old.node.fill(0) : new Uint8Array(w * h), seen: old ? old.seen.fill(0) : new Uint8Array(w * h), blk: new Map(), memo: new Map(), memoVer: -1, span: null, todo: [], ver: 0, seenVer: 0, box: [0, 0, w, h],
     grid: createChunkCache(seed, 64), winter: s.grid ? s.grid.winter : false };

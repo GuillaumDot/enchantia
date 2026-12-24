@@ -73,7 +73,7 @@ function stow(t, p, IN, M, wet) {
     const k = K(x, y), c = cellAt(x, y); if (IN.has(k) || M.lots.has(k) || M.keep.has(k) || M.post.has(k) || c > TC.YARD || c === TC.NONE || planted(x, y) || wet(x, y)) continue;
     let wall = 0, bad = false;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = K(x + a, y + b); if (M.keep.has(q)) bad = true; if (IN.has(q) || M.lots.has(q)) wall++; }
-    if (bad || t.props.some((q) => q !== p && Math.hypot(q.x - x, q.y - y) < Math.max(1, reach(q) + reach(p)))) continue;
+    if (bad || t.props.some((q) => q !== p && (q.x - x) ** 2 + (q.y - y) ** 2 < Math.max(1, reach(q) + reach(p)) ** 2)) continue;
     const s = Math.hypot(x - p.x, y - p.y) + (wall === 1 ? 0 : wall ? 1.5 : 2.5); if (s < bs) { bs = s; best = [x, y]; }
   }
   if (!best) return false; p.x = best[0]; p.y = best[1]; return true;

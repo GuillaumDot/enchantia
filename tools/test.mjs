@@ -37,7 +37,9 @@ if (!code.includes(HEAD)) { console.error('test.html : `' + HEAD + '` introuvabl
 // Porte : numéro d'appel, filtre --only, réclamation (en parallèle) ; puis le test d'origine, mesuré.
 code = code.replace(HEAD, 'async function test(name, fn) { const G = globalThis.__G__, i = G.n++; if (!(await G.gate(i, name, fn))) return; const t = performance.now(); await __test0(name, fn); G.done(i, results[results.length - 1], performance.now() - t); }\nasync function __test0(name, fn) {');
 const seed = arg('--seed', null); // graine du monde, posée avant tout import du jeu ; le monde principal des tests (graine 7) la suit, comme en jeu
-if (seed !== null) { globalThis.ENCHANTIA_SEED = +seed >>> 0; code = code.replace(/createWorldState\(7\)/g, `createWorldState(${+seed >>> 0})`).replace(/createChunkCache\(7,/g, `createChunkCache(${+seed >>> 0},`); }
+if (seed !== null) { globalThis.ENCHANTIA_SEED = +seed >>> 0;
+  // Tout appel qui bâtit un monde ou en lit les lieux avec la graine 7 suit ; les relevés de référence (landAt, zoneAt, fleuveAt, elev.at) gardent la 7.
+  code = code.replace(/\b(createWorldState|createChunkCache|makeWorld|bakeWorld|isleOf|world|ruinList|ruinById|pastOf|featsIn|wildOf|wildById|sampleBiome)\(7(?=[,)])/g, `$1(${+seed >>> 0}`).replace(/\bmk\(7\)/g, `mk(${+seed >>> 0})`); }
 
 // --changed : modules modifiés depuis la base, leurs importeurs directs, et les tests qui en parlent ou qui ont changé eux-mêmes.
 let touch = null;

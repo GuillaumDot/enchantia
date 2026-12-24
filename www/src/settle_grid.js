@@ -13,14 +13,22 @@ export const hf = (a, b, c = 0) => { // hachage 0..1 local, déterministe pour u
 hf.seed = SEED;
 hf.use = (seed) => { SALT = saltOf(seed >>> 0); }; // les tirages d'une autre graine (townCell.sites : essais, outils) ; hf.use(hf.seed) pour revenir
 
-const cells = new Map(), B = [1e9, 1e9, -1e9, -1e9], PAVE = new Set(), TREE = new Set(), TKIND = new Map(); // dalles des places et avenues, arbres plantés (et leur genre)
+const DIR = new Array(65536).fill(null), B = [1e9, 1e9, -1e9, -1e9], PAVE = new Set(), TKIND = new Map(); // dalles des places et avenues, arbres plantés (et leur genre)
 const K = (x, y) => (x + 4096) * 8192 + (y + 4096);
+// Les cases posées, par blocs de 32 × 32 octets (DIR, rangés par la clé K) : le code de la case, plus 128 si un arbre y est planté. Le tracé
+// d'un monde les relit trois millions de fois, puis chaque case fabriquée une fois : une table d'octets, et non un dictionnaire.
+const cells = {
+  get(k) { const b = DIR[(k >> 18) << 8 | ((k >> 5) & 255)]; return b && k === (k | 0) ? b[((k >> 13) & 31) << 5 | (k & 31)] & 127 : 0; }, // une place entre deux cases ne porte rien
+  set(k, v) { const d = (k >> 18) << 8 | ((k >> 5) & 255), b = DIR[d] || (DIR[d] = new Uint8Array(1024)), i = ((k >> 13) & 31) << 5 | (k & 31); b[i] = (b[i] & 128) | v; },
+  tree(k) { const b = DIR[(k >> 18) << 8 | ((k >> 5) & 255)]; return !!b && k === (k | 0) && b[((k >> 13) & 31) << 5 | (k & 31)] > 127; },
+  plant(k, on) { const d = (k >> 18) << 8 | ((k >> 5) & 255), b = DIR[d] || (DIR[d] = new Uint8Array(1024)), i = ((k >> 13) & 31) << 5 | (k & 31); b[i] = (b[i] & 127) | (on ? 128 : 0); }
+};
 const up = (o, c) => (o === TC.WALL ? (c === TC.STREET || c === TC.ROAD || c === TC.GATE ? TC.GATE : o) : c > o ? c : o); // une rue traverse l'enceinte : porte ; un quai, une place ou une cour ne percent jamais le rempart
 export function put(x, y, c) {
   x = Math.round(x); y = Math.round(y);
   if (put.bed && c > TC.CLEAR && c !== TC.ROAD && c !== TC.STREET && put.bed(x, y)) return; // le lit du Fleuve commun ne se comble pas : seuls une route, une rue ou un sentier le passent, sur un pont
   const k = K(x, y), o = cells.get(k) | 0, n = up(o, c);
-  if (TREE.has(k)) return; // un arbre planté garde sa case (carré d'herbe dans le pavé)
+  if (cells.tree(k)) return; // un arbre planté garde sa case (carré d'herbe dans le pavé)
   if (put.hold) { if (n !== o && !HELD.has(k)) HELD.set(k, o); } else if (HELD.has(k)) HELD.set(k, up(HELD.get(k), c)); // sous une réservation : ce qui s'y pose vraiment
   if (n === o) return;
   if (put.late && !LATE.has(k)) LATE.set(k, o);
@@ -43,10 +51,10 @@ export function pave(x, y) { PAVE.add(K(Math.round(x), Math.round(y))); } // dal
 export const paved = (x, y) => PAVE.has(K(x, y));
 export function plant(x, y, kind = 0) { // arbre planté : lu par settle_feat.townWet (2 = arbre), jamais sur une rue ou une maison ; kind 0 verger, alignement, place · 1 bosquet de village (essence du pays) · 2 arbre de haie ou de coin de champ
   x = Math.round(x); y = Math.round(y); put(x, y, TC.TOWN); const k = K(x, y);
-  if ((cells.get(k) | 0) > TC.YARD) return false; TREE.add(k); if (kind) TKIND.set(k, kind); return true;
+  if ((cells.get(k) | 0) > TC.YARD) return false; cells.plant(k, true); if (kind) TKIND.set(k, kind); return true;
 }
-export const planted = (x, y) => TREE.has(K(x, y));
-plant.cut = (x, y) => { const k = K(x, y); TREE.delete(k); TKIND.delete(k); }; // abattu : une salle s'étend là (settle_halls.js)
+export const planted = (x, y) => cells.tree(K(x, y));
+plant.cut = (x, y) => { const k = K(x, y); cells.plant(k, false); TKIND.delete(k); }; // abattu : une salle s'étend là (settle_halls.js)
 planted.kind = (x, y) => TKIND.get(K(x, y)) | 0;
 export function disk(cx, cy, r, c) { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) put(x, y, c); }
 export function freeRect(x, y, hw, max = TC.TOWN) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) if (at(x + dx, y + dy) > max || (put.bed && put.bed(x + dx, y + dy))) return false; return true; }

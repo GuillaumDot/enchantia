@@ -26,7 +26,7 @@ export function scaryBeast(s, i) {
 }
 // Le héros a-t-il une telle bête à ses côtés ? Index, ou -1 (la porte gardée la compte : ward_gate.js).
 scaryBeast.by = (s, x, y, r = 4) => {
-  for (const k in s.ext) { const e = s.ext[k]; if (!e || !(e.follow || e.tamed) || !scaryBeast(s, +k)) continue; if (Math.max(Math.abs(B.gridX - x), Math.abs(B.gridY - y)) <= r) return +k; }
+  for (let k = 0; k < s.ext.length; k++) { const e = s.ext[k]; if (!e || !(e.follow || e.tamed) || !scaryBeast(s, k)) continue; if (Math.max(Math.abs(B.gridX - x), Math.abs(B.gridY - y)) <= r) return k; }
   return -1;
 };
 
@@ -35,8 +35,8 @@ export function stepBeastFear(s, clk) {
   if (!clk || s.combat || s.playerIdx < 0) return 0;
   const p = getNpc(s, s.playerIdx, P); if (!(p.bitFlags & FL.ALIVE)) return 0;
   const S = s.rgs || (s.rgs = { cd: new Map(), log: [] }), px = p.gridX, py = p.gridY; let made = 0;
-  for (const k in s.ext) {
-    const i = +k; if (!scaryBeast(s, i) || Math.max(Math.abs(B.gridX - px), Math.abs(B.gridY - py)) > FANG.near) continue;
+  for (let i = 0; i < s.ext.length; i++) {
+    if (!scaryBeast(s, i) || Math.max(Math.abs(B.gridX - px), Math.abs(B.gridY - py)) > FANG.near) continue;
     const x = B.gridX, y = B.gridY, pl = placeAt(x, y); if (pl < 0) continue; // en pleine campagne, personne ne s'en étonne
     const e = s.ext[i], mine = e.mst === undefined, ot = mine ? -1 : (s.ext[e.mst] || {}).town, fr = SAY[speciesOf(B, e)];
     const other = (w) => w !== e.mst && (ot === undefined || ot < 0 || (s.ext[w] || {}).town !== ot), wit = witnesses(s, x, y, i, FANG.see).filter(other); // chez son maître, on la connaît

@@ -20,7 +20,8 @@ function hedge(t, cx, cy, dx, dy, w, dp) { // clôture en U autour de la pièce 
 }
 
 function room(cx, cy, dx, dy, w, dp) { // la pièce tient-elle entière sur un sol libre (ni rue, ni parcelle, ni autre champ, ni lit du fleuve) ?
-  for (let v = -dp / 2; v <= dp / 2; v += 0.5) for (let u = -w / 2; u <= w / 2; u += 0.5) { const x = cx + dx * v - dy * u, y = cy + dy * v + dx * u; if (at(x, y) > TC.CLEAR || bank(x, y) < 1.5) return false; }
+  const far = bank.clear(cx, cy, Math.hypot(w, dp) / 2, 1.5);
+  for (let v = -dp / 2; v <= dp / 2; v += 0.5) for (let u = -w / 2; u <= w / 2; u += 0.5) { const x = cx + dx * v - dy * u, y = cy + dy * v + dx * u; if (at(x, y) > TC.CLEAR || (!far && bank(x, y) < 1.5)) return false; }
   return true;
 }
 

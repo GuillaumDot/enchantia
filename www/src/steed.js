@@ -27,7 +27,7 @@ const live = (s, h) => h >= 0 && h < s.npcCount && !!s.ext[h] && s.ext[h].kind =
 // Le cheval que le héros tient par la bride ou monte : son index, -1 s'il n'en a pas.
 export function steedOf(s) {
   const T = transientOf(s);
-  if (T.steed === undefined) { T.steed = -1; for (const k in s.ext) { const e = s.ext[k]; if (e && e.kind === 'horse' && e.follow) { T.steed = +k; break; } } } // partie reprise : on le retrouve
+  if (T.steed === undefined) { T.steed = -1; for (let k = 0; k < s.ext.length; k++) { const e = s.ext[k]; if (e && e.kind === 'horse' && e.follow) { T.steed = k; break; } } } // partie reprise : on le retrouve
   return T.steed;
 }
 steedOf.up = (s) => { const h = steedOf(s); return h >= 0 && s.ext[h] && s.ext[h].order === 'ride' ? h : -1; }; // monté : son index

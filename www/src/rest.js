@@ -18,7 +18,7 @@ export function party(s) {
   const out = [];
   if (s.playerIdx < 0) return out;
   if (getNpc(s, s.playerIdx, N).bitFlags & FL.ALIVE) out.push(s.playerIdx);
-  for (const k in s.ext) { const e = s.ext[k], i = +k; if (e && (e.follow || e.tamed) && i !== s.playerIdx && i < s.npcCount && getNpc(s, i, N).bitFlags & FL.ALIVE) out.push(i); }
+  for (let i = 0; i < s.ext.length; i++) { const e = s.ext[i]; if (e && (e.follow || e.tamed) && i !== s.playerIdx && i < s.npcCount && getNpc(s, i, N).bitFlags & FL.ALIVE) out.push(i); }
   return out;
 }
 

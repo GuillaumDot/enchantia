@@ -87,11 +87,12 @@ export function useBeast(s, idx, it, opt) {
 export function stepCompanions(s) {
   if (s.settings.nap && !s.combat) return; // partie quittée ou pas encore reprise : tout le groupe dort (rest.dozeOff, rest_open.js)
   const nap = s.wt && s.wt.wait && s.wt.wait.slept, sn = s.wt && s.wt.mate && s.wt.mate.nap; // dormeurs du camp (npc_camp.js) : le vrai sommeil, jusqu'au départ ou à l'alerte ; le somme du jour (mate_answer.js)
-  for (const k in s.ext) {
+  const L = [];
+  for (let k = 0; k < s.ext.length; k++) { // jamais « for … in » sur s.ext à chaque pas : mille clés changées en texte coûtaient 0,15 ms, un dixième du pas
     const e = s.ext[k]; if (!e || !e.follow) continue;
-    const f = getNpc(s, +k, N).bitFlags;
-    if (!(f & FL.ALIVE)) e.follow = 0; else if (f & (FL.ASLEEP | FL.FLEE) && !s.combat && !(((nap && nap[k]) || (sn && sn[k])) && !(f & FL.FLEE))) setNpc(s, +k, { bitFlags: f & ~(FL.ASLEEP | FL.FLEE) }); // un compagnon ne dort pas debout
+    const f = getNpc(s, k, N).bitFlags; if (f & FL.ALIVE && !(f & FL.CARCASS) && k !== s.playerIdx) L.push(k); // les mêmes que squad.mates
+    if (!(f & FL.ALIVE)) e.follow = 0; else if (f & (FL.ASLEEP | FL.FLEE) && !s.combat && !(((nap && nap[k]) || (sn && sn[k])) && !(f & FL.FLEE))) setNpc(s, k, { bitFlags: f & ~(FL.ASLEEP | FL.FLEE) }); // un compagnon ne dort pas debout
   }
-  return stepSquad(s);
+  return stepSquad(s, L);
 }
 findBeastAction.more = null; useBeast.more = null; // pet_menu.installPetMenu

@@ -35,8 +35,8 @@ export function stepZoneLoop(s, G, Z, beat, t) {
   const W = transientOf(s); W.zh = t.h; // l'heure qu'on joue (farm_haul.workRate)
   if (beat === BEAT.DAY) {
     for (const r of Z.z) r[ZI.DAYS]++;
-    const I = groupsOf(s, true); W.zg = t.h; lose.day(s);
-    Z.f.forEach((F, i) => { tendHoard.back(s, i, t.h); const { g, r } = holderOf(s, i, I); if (r) gather(s, i, g, r, t.d); });
+    const I = groupsOf(s, true), L = gather.bodies(s); W.zg = t.h; lose.day(s);
+    Z.f.forEach((F, i) => { tendHoard.back(s, i, t.h); const { g, r } = holderOf(s, i, I); if (r) gather(s, i, g, r, t.d, L); });
     stepHaul.day(s, t); stepThreat.day(s, Z, t, I); stepBounties(s, Z, t, I); stepRaids.day(s, Z, t, I);
   } else if (beat === BEAT.HOUR) {
     const I = groupsOf(s, W.zg !== t.h); stepFoyers(s, Z, t, I); // à minuit, le jour vient de les compter
@@ -63,7 +63,7 @@ stepZoneLoop.install = (s, G, Z) => {
   if (!(s.taps || (s.taps = [])).includes(lossTap)) s.taps.push(lossTap);
   if (!chooseGoal.more.includes(walkGoal)) chooseGoal.more.push(walkGoal);
   registerNeedSource(bountyNeeds); stepOutlawsDay.keep = keepShare; stepWildFate.gone = leaveCamp; inRaid.more = onRaid;
-  loopOf(s); peopleFoyers(s, G, Z); stepHaul.install(s); stocks(s, G, Z);
+  loopOf(s); peopleFoyers(s, G, Z); stepHaul.install(s); if (!Z.n.some((r) => r[0])) stocks(s, G, Z); // une partie reprise garde ceux de son heure
 };
 
 stepZoneLoop.check = (s, G, Z) => {

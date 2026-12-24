@@ -23,7 +23,7 @@ import { lanePath, narrowAhead, overtake, trot } from './cart_lane.js';
 import { CPV, migrate, aimAt, turnBack, rejoin, meet, giveWay } from './cart_turn.js';
 import { relayOf } from './cart_town.js'; import { haltAt, haltStep, haltsOf } from './cart_halt.js'; import { pitchCamp } from './cart_camp.js';
 
-const FL = MATH_CAPS.FLAGS, N = {};
+const FL = MATH_CAPS.FLAGS, N = {}, FLAT = [0, 0];
 export const CARAVAN = Object.freeze({ max: 28, start: 14, load: 36, dawn: 6, dusk: 19, rot: 8, horse: 140, stall: 5, float: 90 });
 const BY = Object.fromEntries(SETTLEMENTS.map((t) => [t.key, t])), ITEM_OF = CARGO;
 
@@ -177,7 +177,7 @@ export function stepCarts(s) {
     const w1 = by ? null : w && w !== c && w.st < 2 ? w : w ? null : meet.ahead(s, c); // un attelage devant, ou de face une case plus loin quand c'est à nous de céder
     if (w1) { const m = meet(s, c, w1, w1 !== w); if (m === 'park') { const T = stockTown(dest(c)); if (T) { c.pk = 1; arrive(s, c, T, hour); continue; } } if (m === 'back') { back = true; nk = c.k - c.d; nx = P[nk * 2]; ny = P[nk * 2 + 1]; } else if (m !== 'through') continue; } // on le suit, on le croise par le côté, on se gare derrière au relais ; dans une ruelle, l'un des deux recule
     else if (w !== c && s.blocked && s.blocked(nx, ny, c.h) && !giveWay(s, c, nx, ny, CARAVAN.stall, w && w.st < 2 ? w : null)) continue; // un passant s'écarte, sinon on patiente puis on le contourne : jamais à travers (w === c : demi-tour d'un bloc, sa propre caisse ne le retient pas)
-    const up = side ? 0 : climbs(s, c.r, nk, c.d), mud = side ? mudCell(s, nx, ny, wet) : mudAt(s, c.r, nk, wet), pl = pullOf(s, c, mud, side ? 0 : climbs.rise(s, c.r, nk, c.d)), ld = Math.round((pl.kg - rigKg.empty(c)) / LOAD.unit); // ld : la charge en lots moyens (ornières, usure)
+    const [up, rise] = side ? FLAT : climbs.pair(s, c.r, nk, c.d), mud = side ? mudCell(s, nx, ny, wet) : mudAt(s, c.r, nk, wet), pl = pullOf(s, c, mud, rise), ld = Math.round((pl.kg - rigKg.empty(c)) / LOAD.unit); // ld : la charge en lots moyens (ornières, usure)
     if ((c.t = (c.t | 0) + 1) < pl.pace) continue; // le poids tiré, la boue, la neige, la côte, la roue traînée se paient en minutes : un fort trait monte au pas, une rosse peine en charge (cart_load.js)
     const ox = c.x, oy = c.y; c.t = 0; c.stuck = 0; c.aid = 0; moving++;
     if (tire(c, pl.e, pl.pace) && (c.by || c.k !== last)) { c.st = 1; c.w = s.day * 24 + hour + LOAD.halt; s.events.push({ t: 'cart_blow', id: c.id, x: c.x, y: c.y, drv: c.drv, tick: s.tick }); } // à bout de souffle : le roulier laisse souffler sa bête

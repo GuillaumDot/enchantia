@@ -8,25 +8,31 @@ import { ISLES, pvpOf, onPvp, ringOf } from './isles.js';
 import { fleuveOf, fleuveAt } from './fleuve.js';
 export const LAND = Object.freeze({ MEADOW: 0, PINEWOOD: 1, DEEPWOOD: 2, MARSH: 3, HIGHLAND: 4, HEATH: 5, BIRCH: 6, BOG: 7, ALPINE: 8, SHORE: 9 });
 const BIOME = LAND;
-function hash2D(x, y, seed) { // même hachage que state.hash2D (recopié : zéro import)
-  let h = (seed ^ Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1)) >>> 0;
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
+// Bruit de valeur sur une grille de pas sc, puis ses octaves. Lu des millions de fois (à l'ouverture et à chaque case fabriquée) : les quatre
+// coins de la maille sont hachés sur place, leurs produits partagés, sans appel ni division ; au bit près ce que donne hash2D (un test l'impose).
+const K = 1 / 4294967296;
 export function vnoise(x, y, sc, seed) {
-  const gx = Math.floor(x / sc), gy = Math.floor(y / sc), fx = (x / sc) - gx, fy = (y / sc) - gy;
-  const a = hash2D(gx, gy, seed) / 4294967296, b = hash2D(gx + 1, gy, seed) / 4294967296;
-  const c = hash2D(gx, gy + 1, seed) / 4294967296, d = hash2D(gx + 1, gy + 1, seed) / 4294967296;
-  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+  const px = x / sc, py = y / sc, gx = Math.floor(px), gy = Math.floor(py), fx = px - gx, fy = py - gy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = 1 - u;
+  const X = Math.imul(gx | 0, 0x27d4eb2d), T = (X + 0x27d4eb2d) | 0, Y = seed ^ Math.imul(gy | 0, 0x165667b1), Z = seed ^ Math.imul((gy | 0) + 1, 0x165667b1);
+  let h = Y ^ X; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); let p = ((h ^ (h >>> 16)) >>> 0) * w;
+  h = Y ^ T; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); p += ((h ^ (h >>> 16)) >>> 0) * u;
+  h = Z ^ X; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); let q = ((h ^ (h >>> 16)) >>> 0) * w;
+  h = Z ^ T; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); q += ((h ^ (h >>> 16)) >>> 0) * u;
+  return (p * (1 - v) + q * v) * K;
 }
 
 export function fbm(x, y, sc, seed, oct = 3) { // 0..1, contraste ré-étiré (la somme d'octaves se tasse autour de 0.5)
-  let s = 0, a = 0.5, t = 0;
-  for (let i = 0; i < oct; i++) { s += vnoise(x, y, sc, (seed + i * 0x9e3779b9) >>> 0) * a; t += a; a *= 0.5; sc *= 0.5; }
-  const r = (s / t - 0.5) * (1.55 + oct * 0.12) + 0.5;
+  let s = 0, a = 0.5, px = x / sc, py = y / sc;
+  for (let i = 0; i < oct; i++, a *= 0.5, px *= 2, py *= 2, seed = (seed + 0x9e3779b9) | 0) { // vnoise recopié : appelé, il coûterait deux fois plus
+    const gx = Math.floor(px), gy = Math.floor(py), fx = px - gx, fy = py - gy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = 1 - u;
+    const X = Math.imul(gx | 0, 0x27d4eb2d), T = (X + 0x27d4eb2d) | 0, Y = seed ^ Math.imul(gy | 0, 0x165667b1), Z = seed ^ Math.imul((gy | 0) + 1, 0x165667b1);
+    let h = Y ^ X; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); let p = ((h ^ (h >>> 16)) >>> 0) * w;
+    h = Y ^ T; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); p += ((h ^ (h >>> 16)) >>> 0) * u;
+    h = Z ^ X; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); let q = ((h ^ (h >>> 16)) >>> 0) * w;
+    h = Z ^ T; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); q += ((h ^ (h >>> 16)) >>> 0) * u;
+    s += (p * (1 - v) + q * v) * K * a;
+  }
+  const r = (s / (1 - 2 * a) - 0.5) * (1.55 + oct * 0.12) + 0.5;
   return r < 0 ? 0 : r > 1 ? 1 : r;
 }
 
@@ -40,9 +46,10 @@ const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 // chaque île est entourée d'eau profonde. La valeur PvE est rendue telle quelle sous COAST ; au large, la plus petite des deux.
 const RING = 105;
 export const COAST = 5.3;
-const pve = (seed, x, y) => 1 + Math.max(0, (Math.hypot(x, y) + (fbm(x, y, 70, seed ^ 0x2f0e, 2) - 0.5) * 70) / RING - 0.15);
+const hyp = (x, y) => { x = Math.abs(x); y = Math.abs(y); const m = x > y ? x : y; if (m === 0) return 0; x /= m; y /= m; return Math.sqrt(x * x + y * y) * m; }; // Math.hypot écrit sur place (le même nombre au bit près dans tous les moteurs, sans la liste d'arguments qu'il fabrique) : lu à chaque case
+const pve = (seed, x, y) => 1 + Math.max(0, (hyp(x, y) + (fbm(x, y, 70, seed ^ 0x2f0e, 2) - 0.5) * 70) / RING - 0.15);
 function pvp(seed, x, y) {
-  const p = pvpOf(seed), dx = x - p.cx, dy = y - p.cy, d = Math.hypot(dx, dy), k = d < 1 ? 0 : ISLES.LOBE / d; // bruit lu sur un cercle, dans la direction de la case
+  const p = pvpOf(seed), dx = x - p.cx, dy = y - p.cy, d = hyp(dx, dy), k = d < 1 ? 0 : ISLES.LOBE / d; // bruit lu sur un cercle, dans la direction de la case
   return 1 + Math.max(0, (d + (fbm(p.cx + dx * k, p.cy + dy * k, 50, seed ^ 0x9b1d, 2) - 0.5) * ISLES.WARP * Math.min(1, d / ISLES.LOBE)) / p.ring - 0.15);
 }
 let PV = 0; // île de la dernière coordonnée rendue par isle : 0 PvE, 1 PvP
@@ -78,7 +85,7 @@ elev.reset = noiseAt.reset; // vide le cache (tests : le même relief, gardé ou
 // case (zoneRaw), pv : son île (0 PvE, 1 PvP). Le profil P (zone_canon.profileAt : relief, crêtes, climat de la variante que la
 // graine a tirée pour cette zone, ou de l'anneau PvP) est gardé tant que graine, coordonnée et île ne changent pas : landAt le lit
 // une fois pour la case et ses voisines. elev.at(seed, x, y, lo) : la même élévation, île et coordonnée cherchées ici.
-const E = { e: 0, rv: 0, bank: 0, rw: 0, lo: 0, hi: 0 }, P = { sd: -1, zf: 0, pv: 0 }, F = { d: 0, w: 0, t: 0, k: 0, e: 0, v: 0, s: 0 };
+const E = { e: 0, rv: 0, bank: 0, rw: 0, rn: 0, lo: 0, hi: 0 }, P = { sd: -1, zf: 0, pv: 0 }, F = { d: 0, w: 0, t: 0, k: 0, e: 0, v: 0, s: 0 };
 // Sommets arrondis (profil so) : au-dessus de 0,6 la montée ralentit, sans cassure de pente, et n'atteint le plafond 1 qu'à 1,4. Sans cela
 // de hautes crêtes sont coupées net à 1 : 4 cases sur 10 des Pics Glaciaires formaient un seul plateau, à la même hauteur au centimètre.
 const round = (v, so) => { if (v <= 0.6) return v; const t = Math.min(1, (v - 0.6) / 0.8); return v + (0.6 + 0.4 * t * (2 - t) - v) * so; };
@@ -109,7 +116,7 @@ function raw(seed, x, y, zf, lo, pv) { // le terrain sans le fleuve
     if (sea) m = m * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2;
     E.lo = cl(m); E.hi = hi;
   }
-  E.e = cl(e); E.rv = w > 0.001 && rn < w ? 1 : 0; E.bank = bank; E.rw = w;
+  E.e = cl(e); E.rv = w > 0.001 && rn < w ? 1 : 0; E.bank = bank; E.rw = w; E.rn = rn; // rn : écart à la ligne de niveau d'une rivière (l'eau est à moins de rw : wild_water.js)
   return E;
 }
 elev.at = (seed, x, y, lo) => { const zr = isle(seed, x, y); return elev(seed, x, y, zr, lo, PV); };
@@ -181,6 +188,7 @@ export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sa
   f = cl(f) * (1 - c) * (1 - sm(0.45, 0.9, s) * 0.8) * (1 - sm(0.55, 0.95, gb) * 0.7); // pentes raides et berges : moins d'arbres
   out.e = e; out.m = m; out.t = t; out.s = s; out.w = w; out.rv = rv; out.pv = pv; out.z = pv ? ringOf(zr) : Math.round(zf); out.sea = zr > COAST - 0.05 ? 1 : 0; out.c = c; out.f = f; out.b = b;
   out.ca = P.ca; out.cr = P.cr; out.cs = P.cs; out.cd = P.cd;
+  if (lite && b !== BIOME.MARSH && b !== BIOME.BOG) { out.r = out.st = 0; return out; } // la sonde du tracé ne lit ce bruit que pour les mares
   out.r = vnoise(x, y, 5, seed ^ 0x2468) * 0.6 + vnoise(x, y, 2.5, seed ^ 0x1357) * 0.4;
   out.st = cl((vnoise(x, y, 7, seed ^ 0x57a) - 0.5) * 1.6 + 0.5); // peuplement : les arbres d'un même bosquet se ressemblent (espèce, teinte)
   return out;

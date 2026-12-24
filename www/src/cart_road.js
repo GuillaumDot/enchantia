@@ -100,6 +100,10 @@ climbs.rise = (s, r, k, d) => {
   const P = PATHS[r], a = (k - d) * 2, b = k * 2; if (!LINK.relief) return ((soil(s, r, k) & 3) - (soil(s, r, k - d) & 3)) * 0.08;
   return LINK.relief.slopeAt.rise(s.grid, P[a], P[a + 1], P[b], P[b + 1]) / (P[a] !== P[b] && P[a + 1] !== P[b + 1] ? 2.83 : 2);
 };
+climbs.pair = (s, r, k, d) => { // les deux d'un coup : [ça monte, pente], une seule lecture du relief
+  if (!LINK.relief || !inRoad(r, k) || !inRoad(r, k - d)) return [climbs(s, r, k, d), climbs.rise(s, r, k, d)];
+  const P = PATHS[r], a = (k - d) * 2, b = k * 2, v = LINK.relief.slopeAt.rise(s.grid, P[a], P[a + 1], P[b], P[b + 1]); return [v > ROAD.steep ? 1 : 0, v / (P[a] !== P[b] && P[a + 1] !== P[b + 1] ? 2.83 : 2)];
+};
 // Part du poids de l'attelage qu'il faut vaincre pour l'arracher à la boue (0,35 sur sol ferme, plus de 1 dans un labour noyé).
 export const dragOf = (mud) => 0.35 + mud * 0.035;
 
