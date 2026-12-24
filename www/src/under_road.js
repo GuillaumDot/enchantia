@@ -1,12 +1,13 @@
 // www/src/under_road.js — Le réseau souterrain (pur, 0 DOM/Three ; aléa = graine). Sous l'île, de vieilles galeries relient les bas-fonds du Foyer (Z1) aux
-// ruines du nord et du sud (Z4) : deux bouches de chaque côté, toujours sur un vrai lieu (la cave d'une taverne de la cité, le repaire des bas-fonds ; les
-// ruines, une mine). La nuit, une bande y fait passer son butin : de vrais biens pris aux charrettes, portés par un de ses hommes, vendus au bourg
-// de l'autre bout avec les pièces de ce bourg ; une bande affamée y passe tout entière. La bande ou la pègre d'à côté garde la bouche : un homme en faction, un
+// ruines du nord et du sud (Z4) : deux bouches de chaque côté, toujours sur un vrai lieu (la cité, le repaire des bas-fonds ; les ruines, une mine). En ville
+// et au village, c'est une bouche d'égout contre un mur de la rue (sewer.js) ; ailleurs, une entrée de galerie. La nuit, une bande y fait passer son
+// butin : de vrais biens pris aux charrettes, portés par un de ses hommes, vendus au bourg de l'autre bout avec les pièces de ce bourg ; une bande affamée y passe tout entière. La bande ou la pègre d'à côté garde la bouche : un homme en faction, un
 // péage. On peut boucher une bouche (pierres) ; ses gardiens la déblaient, le héros aussi. Le héros passe à pied, une torche à la main : des heures sous terre.
 //   Z.a.ug : [état 0..100 (0 : plus rien ne passe), jour de réouverture prévu, puis l'état 0..100 de chacune des quatre bouches (A0, A1 en Z1 ; B0, B1 en Z4)]
 //   Z.a.uq : [[bande, porteur, bouche de départ, d'arrivée, heure absolue d'arrivée, cuivres, { bien: n }, retour 0/1], …]
 //   Le vampire qui gîte près d'une bouche des ruines ressort certaines nuits dans les bas-fonds (zone_night.js : stepBlood.way) ; une bouche bouchée l'arrête.
-//   mouthsOf(s) -> [{ m, z, x, y, name }]   holderOf(s, m) -> le groupe qui la tient, ou null   stepUnder(s, Z, beat, t)   underMenu, underAct
+//   mouthsOf(s) -> [{ m, z, x, y, name, sew, px, py, rot, gx, gy }] (sew : une bouche d'égout ; px, py, rot : où et comment elle est posée ; gx, gy : où se tient qui la garde)   holderOf(s, m) -> le groupe qui la tient, ou null   stepUnder(s, Z, beat, t)   underMenu, underAct
+//   underAct.no(s, idx, it) -> pourquoi le héros ne peut pas y descendre, ou '' : l'écran le demande avant d'ouvrir la grille (sewer_fx.js)
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { getCell, checkClearance } from './grid.js';
@@ -33,6 +34,8 @@ import { keepShare } from './foyer_loot.js';
 import { stepBlood } from './zone_night.js';
 import { zoneNests } from './zone_lairs.js';
 import { FAUNA } from './fauna.js';
+import { livedIn, drainSpot, sewerWords } from './sewer.js';
+import { roomAt } from './interiors.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, GID = 0, WHO = 1, FROM = 2, TO = 3, AT = 4, COIN = 5, LOAD = 6, BACK = 7, r1 = (v) => Math.round(v * 10) / 10, cheb = (a, b, x, y) => Math.max(Math.abs(a - x), Math.abs(b - y));
 // near : une bande à tant de cases d'une bouche s'en sert, hold : la tient ; from : heure des départs ; pace : cases par heure sous terre ; load : butin qui vaut le voyage ; sale : prix payé (part) ;
@@ -41,12 +44,16 @@ export const UNDERWAY = Object.freeze({ near: 150, hold: 110, from: 22, pace: 45
 const Zof = (s) => (s.w && s.w.zn) || null, ugState = (Z, m) => (Z.a.ug[2 + m] === undefined ? 100 : Z.a.ug[2 + m]), sideOf = (m) => (m < 2 ? 0 : 1);
 
 // Une case libre au sec tout près d'un lieu : la bouche ; jamais dans le cercle d'un golem (il garde souvent la même ruine), qui frapperait qui en sort.
-function spot(s, x, y, r0) { const G = zoneNests(s, 'golem', FAUNA.golem.nest), ring = FAUNA.golem.ring[0], far = (u, v) => G.every((q) => cheb(q.x, q.y, u, v) > ring), was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true); let q = null; for (let r = r0; r < r0 + 24 && !q; r++) for (let k = 0; k < 16 && !q; k++) { const a = k * Math.PI / 8, u = Math.round(x + Math.cos(a) * r), v = Math.round(y + Math.sin(a) * r), c = getCell(s.grid, u, v); if ((c & 15) !== 4 && !(c >>> 24) && !(c & (1 << 20)) && checkClearance(s.grid, u, v, 1) && far(u, v)) q = [u, v]; } if (!was) getCell.sparse(s.grid, false); return q || [Math.round(x), Math.round(y)]; }
+const calm = (s) => { const G = zoneNests(s, 'golem', FAUNA.golem.nest), ring = FAUNA.golem.ring[0]; return (u, v) => G.every((q) => cheb(q.x, q.y, u, v) > ring); };
+function spot(s, x, y, r0, far) { const was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true); let q = null; for (let r = r0; r < r0 + 24 && !q; r++) for (let k = 0; k < 16 && !q; k++) { const a = k * Math.PI / 8, u = Math.round(x + Math.cos(a) * r), v = Math.round(y + Math.sin(a) * r), c = getCell(s.grid, u, v); if ((c & 15) !== 4 && !(c >>> 24) && !(c & (1 << 20)) && checkClearance(s.grid, u, v, 1) && far(u, v)) q = [u, v]; } if (!was) getCell.sparse(s.grid, false); return q || [Math.round(x), Math.round(y)]; }
 export function mouthsOf(s) {
-  const T = transientOf(s); if (T.ugm) return T.ugm; const G = zoneGraph.of(s), L = [], add = (z, x, y, r, name) => { const q = spot(s, x, y, r); L.push({ m: L.length, z, x: q[0], y: q[1], name }); };
+  const T = transientOf(s); if (T.ugm) return T.ugm; const G = zoneGraph.of(s), L = [], quiet = calm(s), add = (z, t, r) => { // dans un lieu habité, contre un mur de sa rue ; ailleurs, au plus près du lieu
+    const H = livedIn(t), D = H && drainSpot(s, H, t.x, t.y, quiet), q = D ? [D.x, D.y] : spot(s, t.x, t.y, r, quiet), m = L.length;
+    L.push({ m, z, x: q[0], y: q[1], name: H ? sewerWords.title(H) : t.name, sew: !!H, px: D ? D.px : q[0], py: D ? D.py : q[1], rot: D ? D.rot : H ? 0 : m * 1.7, gx: D ? D.gx : q[0], gy: D ? D.gy : q[1] });
+  };
   const city = SETTLEMENTS.filter((t) => t.zone === 1 && t.r > 0).sort((a, b) => b.r - a.r)[0] || SETTLEMENTS[0], cave = city.lots.find((l) => l.key === 'bldg_tavern' || l.kind === 'tavern' || l.loc === 'tavern') || city.lots.find((l) => l.kind === 'shack') || city;
-  add(1, cave.x, cave.y, 3, 'Cave de la taverne'); const a = G.zones[0].poles[SUB.MOBS - 1], b = G.zones[3].poles[SUB.LOOT - 1]; add(1, a.x, a.y, 4, a.name); add(4, b.x, b.y, 4, b.name);
-  const far = MINES.filter((m) => G.zones[3].poles.some((p) => p.mines.includes(m.key))).sort((p, q) => Math.hypot(q.x - b.x, q.y - b.y) - Math.hypot(p.x - b.x, p.y - b.y))[0], t = far || SITES.find((q, j) => G.zones[3].sites.includes(j)) || G.zones[3].poles[SUB.MOBS - 1]; add(4, t.x, t.y, 5, t.name); // la mine de Z4 la plus éloignée des ruines
+  const a = G.zones[0].poles[SUB.MOBS - 1], b = G.zones[3].poles[SUB.LOOT - 1]; add(1, { x: cave.x, y: cave.y, town: SETTLEMENTS.indexOf(city) }, 3); add(1, a, 4); add(4, b, 4); // la rue de la taverne ; les bas-fonds ; les ruines
+  const far = MINES.filter((m) => G.zones[3].poles.some((p) => p.mines.includes(m.key))).sort((p, q) => Math.hypot(q.x - b.x, q.y - b.y) - Math.hypot(p.x - b.x, p.y - b.y))[0]; add(4, far || SITES.find((q, j) => G.zones[3].sites.includes(j)) || G.zones[3].poles[SUB.MOBS - 1], 5); // la mine de Z4 la plus éloignée des ruines
   return (T.ugm = L);
 }
 const wayLen = (A, B) => Math.max(80, Math.hypot(A.x - B.x, A.y - B.y)), hoursOf = (A, B) => Math.max(3, Math.ceil(wayLen(A, B) / UNDERWAY.pace));
@@ -60,7 +67,7 @@ export function holderOf(s, m) { // la bande, le repaire ou la pègre d'à côt�
 function sentry(s, Z) { // un homme de la bande en faction à la bouche ; il quitte son poste si la bande s'en va ou si la bouche se ferme
   const L = mouthsOf(s), want = new Map(); for (const q of L) { const g = ugState(Z, q.m) > 0 && holderOf(s, q.m); if (!g) continue; const i = g.ids.find((j) => j !== g.lead && s.ext[j] && !s.ext[j].ugq && !want.has(j) && !(getNpc(s, j, N).bitFlags & (FL.PRISON | FL.COMBAT))) ; if (i !== undefined && g.n > 1) want.set(i, q); }
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.ugp && !want.has(i)) { e.home = e.ugp[1]; e.work = e.ugp[2]; delete e.ugp; } }
-  for (const [i, q] of want) { const e = s.ext[i], n = getNpc(s, i, N); if (!e.ugp) e.ugp = [q.m, e.home, e.work]; e.ugp[0] = q.m; e.home = [q.x, q.y]; e.work = [q.x, q.y]; if (!inView(s, n.gridX, n.gridY) && !inView(s, q.x, q.y)) { const c = landing(s, i, q.x, q.y); setNpc(s, i, { gridX: c[0], gridY: c[1] }); zoneGraph.stamp(s, i); } }
+  for (const [i, q] of want) { const e = s.ext[i], n = getNpc(s, i, N); if (!e.ugp) e.ugp = [q.m, e.home, e.work]; e.ugp[0] = q.m; e.home = [q.gx, q.gy]; e.work = [q.gx, q.gy]; if (!inView(s, n.gridX, n.gridY) && !inView(s, q.x, q.y)) { const c = landing(s, i, q.gx, q.gy); setNpc(s, i, { gridX: c[0], gridY: c[1] }); zoneGraph.stamp(s, i); } }
 }
 const guardAt = (s, q) => { for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || !e.ugp || e.ugp[0] !== q.m) continue; const n = getNpc(s, i, N); if (n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.ASLEEP | FL.PRISON)) && cheb(n.gridX, n.gridY, q.x, q.y) <= UNDERWAY.ear) return i; } return -1; };
 
@@ -124,21 +131,26 @@ stepUnder.install = (s, Z) => { stepBlood.way = deadWay; if (!Z.a.uq) Z.a.uq = [
 
 // --- Le héros à la bouche ---
 export function findUnder(s, p) {
-  const Z = Zof(s); if (!Z || p.gridX < -1024 || p.gridX > 1024) return null; const q = mouthsOf(s).find((o) => cheb(o.x, o.y, p.gridX, p.gridY) <= 1); if (!q) return null; const menu = underMenu(s, s.playerIdx, q);
-  return { kind: 'env', sub: 'under', id: 'ug' + q.m, name: q.name, x: q.x, y: q.y, m: q.m, dist: cheb(q.x, q.y, p.gridX, p.gridY), label: (menu.length > 1 ? `Passage${guardAt(s, q) >= 0 ? `, ${UNDERWAY.toll} c` : ''}` : menu[0].label) + (menu.length > 1 ? ' …' : ''), menu, tier: PRIO.door }; // court : il tient sur le bouton ; la durée et le péage en toutes lettres sont au menu
+  const Z = Zof(s); if (!Z || p.gridX < -1024 || p.gridX > 1024 || roomAt(p.gridX, p.gridY)) return null; const q = mouthsOf(s).find((o) => cheb(o.x, o.y, p.gridX, p.gridY) <= 1); if (!q) return null; const menu = underMenu(s, s.playerIdx, q), W = sewerWords(q);
+  return { kind: 'env', sub: 'under', id: 'ug' + q.m, name: q.name, x: q.x, y: q.y, m: q.m, sew: q.sew, dist: cheb(q.x, q.y, p.gridX, p.gridY), label: (menu.length > 1 ? `${W.label}${guardAt(s, q) >= 0 ? `, ${UNDERWAY.toll} c` : ''}` : menu[0].label) + (menu.length > 1 ? ' …' : ''), menu, tier: PRIO.door }; // court : il tient sur le bouton ; la durée et le péage en toutes lettres sont au menu
 }
-export function underMenu(s, idx, q) { const Z = Zof(s), open = ugState(Z, q.m) > 0, g = guardAt(s, q), B = open && pairOf(s, Z, q.m); return open ? [{ k: 'ug_go', label: `Passer dessous${B ? ` : ${hoursOf(q, B)} heures dans le noir` : ''}${g >= 0 ? `, ${UNDERWAY.toll} cuivres de péage` : ''}` }, { k: 'ug_shut', label: 'Boucher le passage' }] : [{ k: 'ug_dig', label: 'Déblayer le passage' }]; }
+export function underMenu(s, idx, q) { const Z = Zof(s), W = sewerWords(q), open = ugState(Z, q.m) > 0, g = guardAt(s, q), B = open && pairOf(s, Z, q.m); return open ? [{ k: 'ug_go', label: `${W.go}${B ? ` : ${hoursOf(q, B)} heures dans le noir` : ''}${g >= 0 ? `, ${UNDERWAY.toll} cuivres de péage` : ''}` }, { k: 'ug_shut', label: W.shut }] : [{ k: 'ug_dig', label: W.dig }]; }
 const light = (s, e) => (e.lit > s.tick ? '' : (e.inv.torch | 0) > 0 ? 'torch' : (e.inv.lantern | 0) > 0 ? 'lantern' : 'none');
+const mouthAt = (s, it) => mouthsOf(s)[it.m ?? mouthsOf(s).findIndex((m) => cheb(m.x, m.y, it.x, it.y) <= 1)];
+const held = (s, n) => (n.bitFlags & FL.PRISON || s.arrest ? 'On te tient. Réponds d\'abord.' : findStair.busy && findStair.busy(s) ? 'Pose d\'abord ce que tu portes.' : n.fatigue > 235 ? 'Tu ne tiens plus debout.' : '');
 export function underAct(s, idx, it, o) {
-  if (o !== 'ug_go' && o !== 'ug_shut' && o !== 'ug_dig') return null; const Z = Zof(s), q = Z && mouthsOf(s)[it.m ?? mouthsOf(s).findIndex((m) => cheb(m.x, m.y, it.x, it.y) <= 1)], e = s.ext[idx], n = getNpc(s, idx, P), no = (text) => ({ ok: false, text }); if (!q) return no('Il n\'y a pas de passage ici.');
-  if (n.bitFlags & FL.PRISON || s.arrest) return no('On te tient. Réponds d\'abord.'); if (findStair.busy && findStair.busy(s)) return no('Pose d\'abord ce que tu portes.'); if (n.fatigue > 235) return no('Tu ne tiens plus debout.'); const inv = e.inv || (e.inv = {});
-  if (o === 'ug_shut') { if ((inv.stone | 0) < UNDERWAY.stone) return no(`Il te faut ${UNDERWAY.stone} pierres pour boucher ce trou.`); if (guardAt(s, q) >= 0) return no('On la garde : on ne te laissera pas faire.'); inv.stone -= UNDERWAY.stone; if (!inv.stone) delete inv.stone; setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + UNDERWAY.tire * 2) }); emitSound(s, q.x, q.y, 9, 'work', idx); shutMouth(s, q.m, s.day + UNDERWAY.wall); const T = (townNear(q.x, q.y, null) || {}).T; if (T && T.zone === q.z && witnesses(s, q.x, q.y, idx).length) addRepute(s, T.id, 4, 0); return { ok: true, clip: 'loot_chest', text: 'La bouche est comblée. Plus personne ne passera par là avant un moment.' }; }
-  if (o === 'ug_dig') { setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + UNDERWAY.tire) }); emitSound(s, q.x, q.y, 9, 'work', idx); const D = transientOf(s), k = (D.ugd = D.ugd || {}); k[q.m] = (k[q.m] | 0) + UNDERWAY.clear; if (k[q.m] < 100) return { ok: true, text: `Tu dégages des pierres (${k[q.m]} %).`, clip: 'loot_chest' }; delete k[q.m]; Z.a.ug[2 + q.m] = 100; sum(Z); znOf.tell(s, 'under', q.z, { on: 1, m: q.m }); return { ok: true, text: 'Un souffle froid : le passage est rouvert.', clip: 'loot_chest' }; }
-  const B = ugState(Z, q.m) > 0 && pairOf(s, Z, q.m); if (!B) return no('Bouché : de l\'autre côté non plus, rien ne passe.'); for (const f of s.ext) { if (f && f.follow && f.order === 'ride') return no('Descends de cheval d\'abord : la galerie est basse.'); }
-  const L = light(s, e), g = guardAt(s, q); if (L === 'none') return no('Il fait noir là-dessous : il te faut une torche.'); let fee = 0;
-  if (g >= 0) { fee = UNDERWAY.toll; if (n.copper < fee) return no(`« ${fee} pièces, ou tu restes au jour. »`); setNpc(s, idx, { copper: n.copper - fee }); setNpc(s, g, { copper: getNpc(s, g, N).copper + fee }); }
-  if (L === 'torch') { inv.torch -= 1; if (!inv.torch) delete inv.torch; } const mates = []; for (let i = 0; i < s.npcCount; i++) { const f = s.ext[i]; if (i !== idx && f && (f.follow || f.tamed) && f.kind !== 'horse' && f.kind !== 'cow' && !/^(hold|goto)$/.test(f.order || '')) { const m = getNpc(s, i, N); if (m.bitFlags & FL.ALIVE && cheb(m.gridX, m.gridY, q.x, q.y) <= 12) mates.push(i); } }
-  const h = hoursOf(q, B), go = (i) => { const c = landing(s, i, B.x, B.y); setNpc(s, i, { gridX: c[0], gridY: c[1] }); zoneGraph.stamp(s, i); const r = s.rt && s.rt[i]; if (r) { r.path = null; r.act = ''; r.tx = c[0]; r.ty = c[1]; r.stuck = 0; r.halt = null; } return c; }; passTime(s, h * 60, { wake: (st) => (getNpc(st, idx, N).bitFlags & FL.ALIVE ? '' : 'dead') });
+  if (o !== 'ug_go' && o !== 'ug_shut' && o !== 'ug_dig') return null; const Z = Zof(s), q = Z && mouthAt(s, it), e = s.ext[idx], n = getNpc(s, idx, P), no = (text) => ({ ok: false, text }), stop = o === 'ug_go' ? underAct.no(s, idx, it) : q ? held(s, n) : 'Il n\'y a pas de passage ici.';
+  if (stop) return no(stop); const inv = e.inv || (e.inv = {}), W = sewerWords(q);
+  if (o === 'ug_shut') { if ((inv.stone | 0) < UNDERWAY.stone) return no(`Il te faut ${UNDERWAY.stone} pierres pour boucher ce trou.`); if (guardAt(s, q) >= 0) return no('On la garde : on ne te laissera pas faire.'); inv.stone -= UNDERWAY.stone; if (!inv.stone) delete inv.stone; setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + UNDERWAY.tire * 2) }); emitSound(s, q.x, q.y, 9, 'work', idx); shutMouth(s, q.m, s.day + UNDERWAY.wall); const T = (townNear(q.x, q.y, null) || {}).T; if (T && T.zone === q.z && witnesses(s, q.x, q.y, idx).length) addRepute(s, T.id, 4, 0); return { ok: true, clip: 'loot_chest', text: W.done }; }
+  if (o === 'ug_dig') { setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + UNDERWAY.tire) }); emitSound(s, q.x, q.y, 9, 'work', idx); const D = transientOf(s), k = (D.ugd = D.ugd || {}); k[q.m] = (k[q.m] | 0) + UNDERWAY.clear; if (k[q.m] < 100) return { ok: true, text: `Tu dégages des pierres (${k[q.m]} %).`, clip: 'loot_chest' }; delete k[q.m]; Z.a.ug[2 + q.m] = 100; sum(Z); znOf.tell(s, 'under', q.z, { on: 1, m: q.m }); return { ok: true, text: W.open, clip: 'loot_chest' }; }
+  const B = pairOf(s, Z, q.m), g = guardAt(s, q), fee = g >= 0 ? UNDERWAY.toll : 0; if (fee) { setNpc(s, idx, { copper: n.copper - fee }); setNpc(s, g, { copper: getNpc(s, g, N).copper + fee }); }
+  if (light(s, e) === 'torch') { inv.torch -= 1; if (!inv.torch) delete inv.torch; } const mates = []; for (let i = 0; i < s.npcCount; i++) { const f = s.ext[i]; if (i !== idx && f && (f.follow || f.tamed) && f.kind !== 'horse' && f.kind !== 'cow' && !/^(hold|goto)$/.test(f.order || '')) { const m = getNpc(s, i, N); if (m.bitFlags & FL.ALIVE && cheb(m.gridX, m.gridY, q.x, q.y) <= 12) mates.push(i); } }
+  const h = hoursOf(q, B), out = B.sew ? [B.x + Math.round(Math.sin(B.rot)), B.y + Math.round(Math.cos(B.rot))] : [B.x, B.y], go = (i) => { const c = landing(s, i, out[0], out[1]); setNpc(s, i, { gridX: c[0], gridY: c[1] }); zoneGraph.stamp(s, i); const r = s.rt && s.rt[i]; if (r) { r.path = null; r.act = ''; r.tx = c[0]; r.ty = c[1]; r.stuck = 0; r.halt = null; } return c; }; passTime(s, h * 60, { wake: (st) => (getNpc(st, idx, N).bitFlags & FL.ALIVE ? '' : 'dead') });
   if (!(getNpc(s, idx, N).bitFlags & FL.ALIVE)) return no('Le noir se referme.'); const c = go(idx); for (const i of mates) go(i); if (s.squad) { s.squad.tr = null; s.squad.fk = ''; } const m = getNpc(s, idx, N); setNpc(s, idx, { fatigue: Math.min(255, m.fatigue + UNDERWAY.tire) });
-  s.events.push({ t: 'under_go', idx, x: c[0], y: c[1], from: q.m, to: B.m, h, fee, tick: s.tick }); return { ok: true, text: `${h} heures dans le noir. Tu ressors : ${B.name}.` };
+  s.events.push({ t: 'under_go', idx, x: c[0], y: c[1], from: q.m, to: B.m, h, fee, tick: s.tick }); return { ok: true, to: B.m, text: `${h} heures ${W.way}. ${B.sew ? `Tu ressors par les ${B.name[0].toLowerCase()}${B.name.slice(1)}` : `Tu ressors : ${B.name}`}.` };
 }
+underAct.no = (s, idx, it) => {
+  const Z = Zof(s), q = Z && mouthAt(s, it), e = s.ext[idx], n = getNpc(s, idx, P); if (!q) return 'Il n\'y a pas de passage ici.'; const no = held(s, n); if (no) return no;
+  if (!(ugState(Z, q.m) > 0 && pairOf(s, Z, q.m))) return 'Bouché : de l\'autre côté non plus, rien ne passe.'; if (s.ext.some((f) => f && f.follow && f.order === 'ride')) return sewerWords(q).low;
+  if (light(s, { lit: e.lit, inv: e.inv || {} }) === 'none') return 'Il fait noir là-dessous : il te faut une torche.'; return guardAt(s, q) >= 0 && n.copper < UNDERWAY.toll ? `« ${UNDERWAY.toll} pièces, ou tu restes au jour. »` : '';
+};

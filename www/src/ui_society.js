@@ -14,7 +14,7 @@ import { LAW_LINE, lawEnter, renderLaws } from './ui_laws.js';
 import { AMITY_TOAST } from './amity_lines.js';
 
 const N = {}, LVL = ['', 'tapage', 'vol', 'crime de sang'], KEYS = Object.keys(DEEDS), FACTIONS = [['g', 'La garde'], ['m', 'Les marchands'], ['o', 'Les hors-la-loi']];
-const MOVED = { jailed: 1, released: 1, jailbreak: 1, expelled: 1, under_go: 1 }; // le héros a été déplacé : fondu au noir, décor recalé
+const MOVED = { jailed: 1, released: 1, jailbreak: 1, expelled: 1 }; // le héros a été déplacé : fondu au noir, décor recalé
 const mineKid = (s, i) => ((s.ext[s.playerIdx] || {}).children || []).includes(i);
 const LINE = {
   deed: (s, e) => deedLine(e.kind, e.n, e.lvl),

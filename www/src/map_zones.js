@@ -15,7 +15,7 @@ import { bridgeOk, FOYER } from './zone_state.js';
 import { kenOf } from './zone_ken.js';
 import { zonesKnown, zoneMarks } from './zone_sheet.js';
 import { mapScan } from './map_scan.js';
-import { mouthsOf } from './under_road.js';
+import { mouthsOf } from './under_road.js'; import { sewerWords } from './sewer.js';
 import { findBoat } from './artery_use.js';
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1), LINES = new WeakMap(); // tracé -> ses tronçons vus, refaits quand une terre neuve apparaît
@@ -55,7 +55,7 @@ const RING = ['#6b6153', '#d08a2e', '#c23020', '#d8b445'], FILL = '#2a1d12';
 zoneLines.spots = (s, m, hx, hy) => {
   const L = zoneMarks(s, m, hx, hy, mapScan.sub), K = kenOf(s);
   for (const q of spans()) { const k = K.b[q.key], known = !!k; if (!revealFog.isRevealed(s, q.x, q.y) && !known) continue; const bad = known && k[0] <= 0; L.push({ x: q.x, y: q.y, kind: 'bridge', name: cap(BRIDGE.NAME[q.b.type]), icon: bad ? '✕' : '♖', st: known ? k[0] : 100, land: bad ? 'rompu : on n\'y passe plus' : known ? 'abîmé, il tient encore' : 'on y passe', minor: !bad }); }
-  if (s.w && s.w.zn) for (const q of mouthsOf(s)) if (revealFog.isRevealed(s, q.x, q.y)) L.push({ x: q.x, y: q.y, kind: 'bridge', name: 'Passage souterrain', icon: '∩', st: 100, land: q.name, minor: false }); // une bouche déjà vue
+  if (s.w && s.w.zn) for (const q of mouthsOf(s)) if (revealFog.isRevealed(s, q.x, q.y)) L.push({ x: q.x, y: q.y, kind: 'bridge', name: sewerWords(q).map, icon: sewerWords(q).icon, st: 100, land: q.name, minor: false }); // une bouche déjà vue
   const bt = findBoat.rest(s); if (bt) L.push({ x: bt.x, y: bt.y, kind: 'bridge', name: 'Ta barque', icon: '⛵', st: 100, land: 'laissée au bord de l\'eau', minor: false });
   return L;
 };

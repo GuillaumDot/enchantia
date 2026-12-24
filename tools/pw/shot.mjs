@@ -5,7 +5,8 @@
 //   node tools/pw/shot.mjs --steps plan.json                              scénario : [{ "at": [x, y], "hour": 18, "wait": 15,
 //        "eval": "app.ctx.zoom = 3", "win": "map", "shot": "a.png" }, …] (les étapes s'enchaînent dans la même partie)
 // Options : --root <arbre> (worktree de main pour un avant/après), --seed 7, --wait s après téléport (défaut 18 : le monde se
-// recharge), --eval "js" (app, s, ctx connus), --zoom n (molette, + = dézoom), --night (minuit tenu). Erreurs de la page affichées.
+// recharge), --eval "js" (app, s, ctx connus), --zoom n (molette, + = dézoom), --night (minuit tenu),
+// --thin 0.4 (la partie tourne à cette netteté, 5 à 10 fois plus vite ; les captures restent nettes). Erreurs de la page affichées.
 // Lieux graine 7 : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; ponts du Fleuve commun 95,-30 et -67,-32 ; colline -52,14. Les bourgs changent
 // avec la graine : node tools/map.mjs find --seed N.
 import fs from 'fs';
@@ -20,7 +21,7 @@ else {
   if (!out) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 10).join('\n')); process.exit(1); }
   steps = [{ at: opt('--at') && opt('--at').split(',').map(Number), hour: opt('--hour') != null ? +opt('--hour') : argv.includes('--night') ? 0 : null, wait: +opt('--wait', opt('--at') ? 18 : 6), eval: opt('--eval'), win: opt('--win'), zoom: opt('--zoom') && +opt('--zoom'), shot: out }];
 }
-const t0 = Date.now(), g = await openGame({ w, h, dpr: +opt('--dpr', 1), root: opt('--root') || undefined, seed: +opt('--seed', 7) });
+const t0 = Date.now(), g = await openGame({ w, h, dpr: +opt('--dpr', 1), root: opt('--root') || undefined, seed: +opt('--seed', 7), thin: +opt('--thin', 0) || undefined });
 try {
   for (const st of steps) {
     if (st.at) await tp(g.page, st.at[0], st.at[1]);

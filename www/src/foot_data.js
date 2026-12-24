@@ -133,6 +133,8 @@ export const FOOT_DATA = Object.freeze({
   roof: [-1, 1.04, -1.26, 0.94, 1.34, 0.97, 1, 'fffffffffffffffffffffffffff3'],
   rubble_pile: [-0.65, 0.75, -0.51, 0.57, 0.46, 0.87, 0.4, 'ffffffff7'],
   ruin_wall_01: [-1.03, 1.05, -0.39, 0.41, 2.3, 0.98, 0.3, 'ffffffffff'],
+  sewer_mouth: [-0.76, 0.76, -0.8, -0.36, 0.69, 1, 0.6, 'ffff'],
+  sewer_shut: [-0.76, 0.76, -0.8, 0.32, 0.69, 0.51, 0.6, 'ffffff81c3c3'],
   shrine_z1: [-0.48, 0.48, -0.56, 0.6, 2.62, 0.96, 0.8, 'fffffff3'],
   signpost: [-0.19, 0.21, -0.08, 0.08, 2.57, 0.75, 0, '3'],
   statue_broken: [-0.58, 0.66, -0.58, 0.62, 2.34, 0.92, 0.4, 'fffffffff'],

@@ -76,7 +76,7 @@ export function setState(s, gid, st, t) {
 }
 
 // « de Brumeval », « des Cendres », « du Repaire des Écorcheurs » ; « à », « aux », « au » de même.
-const ART = [[/^Les /, 'des ', 'aux ', 4], [/^Le /, 'du ', 'au ', 3], [/^(Carrefour|Fort|Repaire|Camp|Relais|Cercle|Pavillon|Champ)\b/, 'du ', 'au ', 0],
+const ART = [[/^Les /, 'des ', 'aux ', 4], [/^Le /, 'du ', 'au ', 3], [/^(Carrefour|Fort|Repaire|Camp|Relais|Cercle|Pavillon|Champ|Coron|Hameau|Domaine)\b/, 'du ', 'au ', 0],
   [/^(Autel|Ermitage)\b/, 'de l\'', 'à l\'', 0], [/^(Mine|Tour)\b/, 'de la ', 'à la ', 0], [/^(Cabanes|Ruines)\b/, 'des ', 'aux ', 0]];
 const art = (name, k) => { for (const a of ART) if (a[0].test(name)) return a[k] + name.slice(a[3]); return (k === 1 ? 'de ' : 'à ') + name; };
 export const placeOf = (name) => art(name, 1);

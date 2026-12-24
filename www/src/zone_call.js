@@ -11,7 +11,7 @@ import { zoneAt } from './biome.js';
 import { FOYER } from './zone_state.js';
 import { gapOf } from './bridge_state.js';
 import { reachAt, riverTowns } from './artery_river.js';
-import { mouthsOf } from './under_road.js';
+import { mouthsOf } from './under_road.js'; import { sewerWords } from './sewer.js';
 import { placeOf, placeTo } from './causes.js';
 import { GOOD_FR } from './economy.js';
 import { changeLine, lairName } from './zone_words.js';
@@ -41,7 +41,7 @@ export function zoneCall(s, e) {
     case 'raiders': return e.on === 'won' || e.on === 'lost' ? (dist(p, e.x, e.y) <= CALL.work ? o(e.on === 'won' ? `La troupe ${placeOf(nm(e.town))} a eu le dessus.` : `La troupe ${placeOf(nm(e.town))} est défaite, elle se replie.`, 2, null, e.x, e.y) : null) : inTown(p, e.town) ? o(tale(), 2, ['syn_horn', 0.4]) : null;
     case 'raid': case 'occupied': { if (dist(p, e.x, e.y) > CALL.work && !inTown(p, e.town)) return null; return o(e.live ? `On descend en armes ${workAt(e.key)}\u00a0!` : tale(), e.live ? 3 : 2, e.k === 'raid' || e.on ? ['syn_horn', 0.5] : null, e.x, e.y); }
     case 'river': { const shore = reachAt(seedOf(s), p.gridX, p.gridY, 6) === e.reach, T = riverTowns(seedOf(s)).find((q) => q.k === e.reach && inTown(p, q.T.id)); return shore || T ? o(e.on ? 'L\'eau du Fleuve se trouble et sent la mort\u00a0: n\'y bois pas.' : 'L\'eau du Fleuve est redevenue claire.', 2) : null; }
-    case 'under': { if (e.town !== undefined) return null; const m = mouthsOf(s)[e.m], d = m ? dist(p, m.x, m.y) : 99; return d <= CALL.mouth && d > 2 ? o(e.on ? 'On déblaie l\'entrée d\'un passage\u00a0: des galeries s\'ouvrent dessous.' : 'On a comblé l\'entrée du passage.', 2, ['syn_rumble', 0.4], m.x, m.y) : null; } // à la bouche même, c'est lui qui creuse : son geste a sa propre phrase
+    case 'under': { if (e.town !== undefined) return null; const m = mouthsOf(s)[e.m], d = m ? dist(p, m.x, m.y) : 99; return d <= CALL.mouth && d > 2 ? o(e.on ? sewerWords(m).cleared : sewerWords(m).filled, 2, ['syn_rumble', 0.4], m.x, m.y) : null; } // à la bouche même, c'est lui qui creuse : son geste a sa propre phrase
     case 'pvp_apex': return !pv ? null : e.how === 'dead' ? o('Le wyrm est mort. Le trône de la Citadelle est vide.', 3, ['syn_fanfare', 0.7]) : o('Une ombre passe sur l\'île\u00a0: un autre wyrm prend la Citadelle.', 3, ['syn_rumble', 0.7]);
     case 'pvp_throne': return e.who === 2 ? o('Tu t\'assieds sur le trône. La Citadelle est à toi, tant que rien ne vient te la reprendre.', 3, ['syn_fanfare', 0.9]) : null;
     case 'pvp_loot': return e.idx === hero ? { ...o('Tu touches au trésor\u00a0: autour de toi, quelque chose se lève.', 3, ['syn_sting', 0.8]), cry: 1 } : null;
