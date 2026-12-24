@@ -33,7 +33,7 @@ if (d_tx) { d_t = decorTap(d_c - 1, vDt.xy, d_gx, d_gy); if (d_c > 2 && d_c < 7)
 if (d_tx && uDetail > .5 && uDecorN > 0.) { vec2 d_n = (d_t.gb - .50196) * 2. * uDecorN; vec3 d_q0 = dFdx(-vViewPosition), d_q1 = dFdy(-vViewPosition), d_a = cross(d_q1, normal), d_b = cross(normal, d_q0);
   vec3 d_T = d_a * d_gx.x + d_b * d_gy.x, d_B = d_a * d_gx.y + d_b * d_gy.y; float d_d = max(dot(d_T, d_T), dot(d_B, d_B)), d_s = d_d > 0. ? inversesqrt(d_d) : 0.;
   normal = normalize(normal + (d_T * d_n.x + d_B * d_n.y) * d_s); }`,
-  glow: (build) => /* glsl : maisons, 6 étages sur 10 veillent ; lanternes, toutes */`
-if (d_on && d_c == 17) outgoingLight += (vec3(1., .61, .23) * .5 + diffuseColor.rgb * 1.4) * uWindowGlow${build ? ' * step(.4, h21(floor(vDo * 2.) + floor(vWP.y / 2.8)))' : ''};
+  glow: (build) => /* glsl : la flamme prend la teinte du verre (vitraux) ; maisons, 6 façades sur 10 veillent, une fenêtre haute jamais coupée en deux ; lanternes, toutes */`
+if (d_on && d_c == 17) { vec3 d_v = diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, .001)); outgoingLight += mix(vec3(1., .61, .23), d_v * d_v, .6) * .5 * uWindowGlow${build ? ' * step(.4, h21(floor(vDo * 2.) + floor(vWN.xz * 1.5 + .5) * 7.))' : ''}; }
 if (d_on && d_c == 18) outgoingLight += diffuseColor.rgb * 1.6;\n`
 });
