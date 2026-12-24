@@ -155,6 +155,7 @@ MODULES.push('zone_law', 'zone_facts', 'zone_border', 'zone_move', 'zone_mood', 
 MODULES.push('pvp_fauna', 'pvp_camps', 'pvp_near', 'pvp_apex'); // zones pvp
 MODULES.push('fog_far', 'zone_words', 'zone_ken', 'map_scan', 'zone_sheet', 'map_tiles', 'zone_fx', 'ui_zones', 'map_zones'); // zones ui
 MODULES.push('zone_tale', 'zone_call', 'artery_use', 'artery_fx', 'zone_air', 'gfx_foyer', 'gfx_kind'); // zones ecran
+MODULES.push('clips_base'); // gestes de base
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

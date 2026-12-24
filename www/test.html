@@ -1610,6 +1610,11 @@ Object.assign(EXPORTS, {
   gfx_foyer: 'FIRE_LIFE foyerLook syncFoyers',
   gfx_kind: 'dressKind' });
 // <<< zones ecran
+// >>> gestes de base : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('clips_base'); ALL.push('clips_base');
+Object.assign(EXPORTS, {
+  clips_base: 'BASE_CLIPS' });
+// <<< gestes de base
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -17543,6 +17548,17 @@ await test('Perf : minuit ne relit pas le pays : au pas où chaque bête choisit
   assert(mw < 4 * WH.HOME.scout + 4000, 'le soir, par petits bouts : ' + mw); let far = 0; for (const q of M.causes.groupsOf(s, true).G.values()) if (!q.hum && q.farm === undefined) far++; assert(far > 40 && n > 1000, 'un vrai monde : ' + far + ' groupes sauvages');
 });
 // <<< tests perf
+// >>> gestes récrits (clips_*.js) : tests à part
+await test('Gestes récrits : les gestes de base passent avant le modèle, le marteau de forge sonne à l\'instant du coup, une garde tournée garde les appuis de la garde, un geste des deux bras ne se retourne pas chez le gaucher', async () => {
+  const { LIB, libInfo } = await import(SRC + 'anim_lib.js'), { BASE_CLIPS } = await import(SRC + 'clips_base.js'), { clipSound } = await import(SRC + 'audio_clips.js'), { varyOf } = await import(SRC + 'gest_vary.js'), { WORKS } = await import(SRC + 'work_fx.js');
+  assert(Object.keys(BASE_CLIPS).length === 22 && Object.keys(BASE_CLIPS).every((n) => LIB[n] === BASE_CLIPS[n]), 'gestes de base dans la bibliothèque');
+  for (const [n, d, t] of [['attack_sword', 0.6, 0.27], ['attack_axe', 0.73, 0.35], ['attack_spear', 0.6, 0.28]]) { const I = libInfo(n); assert(I.d === d && I.ev[0][0] === t && I.ev[0][1] === 'hit', n + ' : durée et instant du coup'); }
+  const F = libInfo('forge_hammer'), snd = clipSound(F.ev[0][1], 'forge_hammer', false); assert(F.loop && F.ev[0][1] === 'impact' && snd && snd[0] === 'syn_hammer' && WORKS.forge_hammer, 'le marteau sonne et rebondit');
+  const legs = (n) => { const M2 = {}; for (const k of LIB[n].k.split(';')) for (const x of k.split('|')[1].trim().split(/\s+/)) { const i = x.indexOf(':'), o = x.slice(0, i); if (/^(th|sh|ft)/.test(o) && !M2[o]) M2[o] = x.slice(i + 1).split(',').map(Number); } return M2; };
+  for (const g of ['box', 'blade', 'heavy', 'pole']) for (const v of ['hi', 'l', 'r']) { const a = legs('guard_' + g), b = legs(`guard_${g}_${v}`); for (const o in a) assert(b[o] && a[o].every((q, i) => Math.abs(q - (b[o][i] || 0)) < 0.12), `guard_${g}_${v} : ${o} bouge quand la garde tourne (${a[o]} / ${b[o]})`); }
+  for (const n of ['shrug', 'clap', 'hands_hips', 'hands_behind', 'shiver', 'sit_warm', 'calm_hands', 'spread_hands', 'balance', 'adjust_collar']) assert(LIB[n] && !varyOf.mir(n), n + ' : des deux bras, rien à retourner'); assert(varyOf.mir('wave'), 'saluer : de sa bonne main');
+});
+// <<< gestes récrits
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

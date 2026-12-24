@@ -29,8 +29,9 @@ import { P2_CLIPS } from './clips_p2.js'; // souffler dans ses mains, sidéré, 
 import { BREATH_CLIPS } from './clips_breath.js'; // souffler en travaillant, parler l'outil en main (work_live.js)
 import { TALK_CLIPS } from './clips_talk.js'; // parler, écouter, gestes d'une phrase (body_lang.speechGesture)
 import { FIGHT2_CLIPS } from './clips_fight2.js'; // roulade, garde à terre, coup de pied d'en bas, ramper, achever par arme (lot P2)
+import { BASE_CLIPS } from './clips_base.js'; // gestes de base (coups d'arme, garde, repos, assis, chutes) : passent avant ceux du .glb
 
-export const LIB = Object.assign({}, MOVE, LIFE, WORK, ACTS, FIGHT, HURT, SIM, TASK, FLOW, DEF, TOTE_CLIPS, COMBO_CLIPS, VARY_CLIPS, TRADE_CLIPS, DRAW_CLIPS, GUARD_CLIPS, FALL_CLIPS, PNJ_CLIPS, P2_CLIPS, FIGHT2_CLIPS, BREATH_CLIPS, TALK_CLIPS);
+export const LIB = Object.assign({}, MOVE, LIFE, WORK, ACTS, FIGHT, HURT, SIM, TASK, FLOW, DEF, TOTE_CLIPS, COMBO_CLIPS, VARY_CLIPS, TRADE_CLIPS, DRAW_CLIPS, GUARD_CLIPS, FALL_CLIPS, PNJ_CLIPS, P2_CLIPS, FIGHT2_CLIPS, BREATH_CLIPS, TALK_CLIPS, BASE_CLIPS);
 export const PARTS = ['lo', 'to', 'al', 'ar'];
 const CODE = { hp: 'Hips', sp: 'Spine', ch: 'Chest', nk: 'Neck', hd: 'Head', ua: 'UpperArm', fa: 'LowerArm', ha: 'Hand', th: 'UpperLeg', sh: 'LowerLeg', ft: 'Foot' };
 const BONES = { lo: ['Hips', 'Spine', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R'], to: ['Chest', 'Neck', 'Head'], al: ['UpperArm_L', 'LowerArm_L', 'Hand_L'], ar: ['UpperArm_R', 'LowerArm_R', 'Hand_R'] };
