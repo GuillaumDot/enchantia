@@ -22,9 +22,9 @@ import { znOf, ZI, BEAT } from './zone_state.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, r1 = (v) => Math.round(v * 10) / 10;
 // flow : part qui passe au bief d'aval en une heure ; keep : ce que l'eau garde ; body, mine, blaze, fire, rot : apport par heure d'un corps, d'une mine, d'une maison en
-// feu, d'une case d'herbe en feu, d'un point de corruption de zone au-dessus de RIVER.rot0 ; near : cases du lit où un corps compte ; sick : elle rend malade ; bad : les bêtes la fuient, les
+// feu, d'une case d'herbe en feu, d'un point de corruption de zone au-dessus de RIVER.rot0 (un pays vraiment gâté : la souillure du fleuve compte elle-même dans la corruption, zone_facts.js, et les deux ne doivent pas s'entretenir) ; near : cases du lit où un corps compte ; sick : elle rend malade ; bad : les bêtes la fuient, les
 // puits riverains s'en ressentent ; field, well : cases du fleuve où un champ est arrosé, un puits atteint
-export const RIVER = Object.freeze({ flow: 0.1, keep: 0.985, body: 0.6, mine: 0.5, blaze: 1.5, fire: 0.1, rot: 0.06, rot0: 20, near: 3, sick: 25, bad: 50, field: 40, well: 45, wash: 90, town: 100 });
+export const RIVER = Object.freeze({ flow: 0.1, keep: 0.985, body: 0.6, mine: 0.5, blaze: 1.5, fire: 0.1, rot: 0.12, rot0: 60, near: 3, sick: 25, bad: 50, field: 40, well: 45, wash: 90, town: 100 });
 const seedOf = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0, rvOf = (s) => (s.w && s.w.zn ? s.w.zn.a.rv : null);
 
 export function foulAt(s, x, y, pad = 2) { const R = rvOf(s); if (!R || x < -1024 || x > 1024 || !fleuveAt.near(seedOf(s), x, y)) return 0; fleuveAt(seedOf(s), x, y, O); return O.d <= O.w + pad ? R[O.k] : 0; }

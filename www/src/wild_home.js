@@ -24,11 +24,11 @@ const grazer = (sp) => sp === 'stag' || !!(FAUNA[sp] && FAUNA[sp].cause === 'her
 // Les bêtes ne s'établissent que là où elles boivent (les gens, les monstres et les goules ont leurs propres raisons).
 openDens.ok = (s, sp, x, y) => denOk(s.seed, sp, x, y) && (!DRINKS[sp] || wetFor(s, sp, x, y)); // … et dans leur zone (zone_lairs.js)
 
-function homeFor(s, I, R, g, why) { // le meilleur gîte pour le groupe g qui part pour la raison why ; null si le pays n'en offre pas
+function homeFor(s, I, R, g, why, rs = [24, 48, 80]) { // le meilleur gîte pour le groupe g qui part pour la raison why ; null si le pays n'en offre pas
   const taken = [], packs = R[g.id].k === 'herd' ? densOf(I, R, ['pack', 'apex']) : [];
   for (const q of I.G.values()) if (q !== g) taken.push([q.x, q.y]);
   const cand = openDens(s, g.sp, g.x, g.y, HOME.span, taken, HABITAT.apart, !!HOME.rim[g.sp]);
-  for (let k = 0; k < 8; k++) for (const r of [24, 48, 80]) { // l'eau dans huit directions : une berge vaut une tanière (le pays sans curiosité a ses rivières)
+  for (let k = 0; k < 8; k++) for (const r of rs) { // l'eau dans huit directions : une berge vaut une tanière (le pays sans curiosité a ses rivières)
     const a = k * Math.PI / 4, w = waterOf(s, Math.round(g.x + Math.cos(a) * r), Math.round(g.y + Math.sin(a) * r)); if (!w) continue;
     const c = beside(s, w[0], w[1], [5, 8], taken); if (c) { c.d = Math.hypot(c.x - g.x, c.y - g.y); cand.push(c); }
   }
@@ -40,7 +40,7 @@ function homeFor(s, I, R, g, why) { // le meilleur gîte pour le groupe g qui pa
     const v = livable(s, g.sp, c.x, c.y) - c.d / 90;
     if (v > bv) { bv = v; best = c; }
   }
-  return best;
+  return best || (why === 'water' && rs[0] < 100 ? homeFor(s, I, R, g, why, [130, 180, 240]) : null); // rien à boire au pays : on va plus loin plutôt que de mourir sur place
 }
 
 function move(s, g, r, c, why) {
