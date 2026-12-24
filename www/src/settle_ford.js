@@ -89,7 +89,7 @@ export function fordRoute(p0, p1, cost, G = 2) { // G : maille (cases)
       if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const j = ny * W + nx; if (done[j]) continue;
       const c = cost(cx(j), cy(j), cx(i), cy(i)); if (!(c < 1e9)) continue;
-      const v = g[i] + (dx && dy ? 1.414 : 1) * G * c; if (v < g[j]) { g[j] = v; from[j] = i; push(v + Math.hypot(cx(j) - p1[0], cy(j) - p1[1]) * 1.0, j); }
+      const v = g[i] + (dx && dy ? 1.414 : 1) * G * c; if (v < g[j]) { g[j] = v; from[j] = i; push(v + Math.sqrt((cx(j) - p1[0]) ** 2 + (cy(j) - p1[1]) ** 2), j); }
     }
   }
   if (from[e] < 0) return null;

@@ -46,9 +46,10 @@ const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 // chaque île est entourée d'eau profonde. La valeur PvE est rendue telle quelle sous COAST ; au large, la plus petite des deux.
 const RING = 105;
 export const COAST = 5.3;
-const pve = (seed, x, y) => 1 + Math.max(0, (Math.hypot(x, y) + (fbm(x, y, 70, seed ^ 0x2f0e, 2) - 0.5) * 70) / RING - 0.15);
+const hyp = (x, y) => { x = Math.abs(x); y = Math.abs(y); const m = x > y ? x : y; if (m === 0) return 0; x /= m; y /= m; return Math.sqrt(x * x + y * y) * m; }; // Math.hypot écrit sur place (le même nombre au bit près dans tous les moteurs, sans la liste d'arguments qu'il fabrique) : lu à chaque case
+const pve = (seed, x, y) => 1 + Math.max(0, (hyp(x, y) + (fbm(x, y, 70, seed ^ 0x2f0e, 2) - 0.5) * 70) / RING - 0.15);
 function pvp(seed, x, y) {
-  const p = pvpOf(seed), dx = x - p.cx, dy = y - p.cy, d = Math.hypot(dx, dy), k = d < 1 ? 0 : ISLES.LOBE / d; // bruit lu sur un cercle, dans la direction de la case
+  const p = pvpOf(seed), dx = x - p.cx, dy = y - p.cy, d = hyp(dx, dy), k = d < 1 ? 0 : ISLES.LOBE / d; // bruit lu sur un cercle, dans la direction de la case
   return 1 + Math.max(0, (d + (fbm(p.cx + dx * k, p.cy + dy * k, 50, seed ^ 0x9b1d, 2) - 0.5) * ISLES.WARP * Math.min(1, d / ISLES.LOBE)) / p.ring - 0.15);
 }
 let PV = 0; // île de la dernière coordonnée rendue par isle : 0 PvE, 1 PvP

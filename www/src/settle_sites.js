@@ -46,7 +46,7 @@ function roadGap(roads, x, y, m) { // distance à la route la plus proche si ell
 }
 
 function place(t, d, i, towns, roads) { // où poser le lieu dans CETTE partie
-  const near = (x, y, m) => towns.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + m) || SITES.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + t.r + 8);
+  const near = (x, y, m) => { for (const q of towns) if ((q.x - x) ** 2 + (q.y - y) ** 2 < (q.r + m) ** 2) return true; for (const q of SITES) if ((q.x - x) ** 2 + (q.y - y) ** 2 < (q.r + t.r + 8) ** 2) return true; return false; };
   const clear = (x, y, R) => { for (let dy = -R; dy <= R; dy += 2) for (let dx = -R; dx <= R; dx += 2) if (at(x + dx, y + dy) > TC.CLEAR) return false; return true; };
   if (d.road) { // le long de la route : plusieurs abscisses et les deux côtés, le sol le plus sec et le plus plat l'emporte
     const r = roads.find((q) => q.a === d.road[0] && q.b === d.road[1]) || roads[0], p = r.pts, off = Math.round((d.off || 6) * (0.85 + hf(i, 0x21, 5) * 0.4)); let best = null, bs = -1e9;

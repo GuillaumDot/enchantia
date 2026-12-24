@@ -63,11 +63,11 @@ function rate(seed, Q, G, top) {
   let i0 = m, i1 = m; while (i0 > 0 && Z[i0] < 4.62) i0--; let up = -1; for (let i = i0; i > 0 && Z[i] > 4.62 && Z[i] < 5.02 && i0 - i < 14; i--) { const e = G.sol(seed, Q[i][0], Q[i][1]); if (i0 - i > 2 && e > up) { up = e; i0 = i; } }
   while (i1 < n - 1 && Z[i1] < G.coast) i1++;
   if (Z[m] > top || i0 < 1 || i1 >= n - 1 || Z[i0] < 4.55) return null;
-  let near = 1e9, flips = 0, bad = 0, lake = 0, dig = 0, deep = 0, flat = 0, run = 1; const K = new Uint8Array(n);
+  let near = 1e18, flips = 0, bad = 0, lake = 0, dig = 0, deep = 0, flat = 0, run = 1; const K = new Uint8Array(n);
   for (let i = i0, z = 5; i <= m; i++) { z = Math.min(z, Math.round(Math.min(5.49, Z[i]))); if (Math.round(Math.min(5.49, Z[i])) !== z) flips++; K[i] = 5 - z; }
   for (let i = m, z = 1; i <= i1; i++) { z = Math.max(z, Math.round(Math.min(5.49, Z[i]))); if (Math.round(Math.min(5.49, Z[i])) !== z) flips++; K[i] = i === m ? 4 : 3 + z; }
-  for (let i = i0; i <= i1; i++) near = Math.min(near, Math.hypot(Q[i][0], Q[i][1])); if (near < FLEUVE.NEAR + 1 || near > FLEUVE.FAR - 1) return null;
-  for (let j = 0; j < HOMES.length; j += 3) { let d = 1e9; for (let i = i0; i <= i1; i++) d = Math.min(d, Math.hypot(Q[i][0] - HOMES[j], Q[i][1] - HOMES[j + 1])); bad += Math.max(0, HOMES[j + 2] + 9 - d); if (j === 3 && d < 32) bad -= 4; } // un bourg n'est pas dans le lit ; Gué-du-Moulin aime sa rivière
+  for (let i = i0; i <= i1; i++) { const q = Q[i], d = q[0] * q[0] + q[1] * q[1]; if (d < near) near = d; } near = Math.sqrt(near); if (near < FLEUVE.NEAR + 1 || near > FLEUVE.FAR - 1) return null;
+  for (let j = 0; j < HOMES.length; j += 3) { const hx = HOMES[j], hy = HOMES[j + 1]; let d = 1e18; for (let i = i0; i <= i1; i++) { const q = Q[i], dx = q[0] - hx, dy = q[1] - hy, v = dx * dx + dy * dy; if (v < d) d = v; } d = Math.sqrt(d); bad += Math.max(0, HOMES[j + 2] + 9 - d); if (j === 3 && d < 32) bad -= 4; } // un bourg n'est pas dans le lit ; Gué-du-Moulin aime sa rivière
   for (let i = i0; i <= i1; i += 2) { const e = G.sol(seed, Q[i][0], Q[i][1]); if (e < 0.2 && Z[i] < G.coast - 0.3) lake++; run = Math.min(run, Math.max(FLEUVE.LOW, e)); dig += e - run; deep = Math.max(deep, e - run); if (run <= FLEUVE.LOW) flat++; }
   return { Q, K, i0, i1, m, flips, note: flips * 25 + bad * 3 + lake * 2.2 + dig * 1.6 + Math.max(0, deep - 0.4) * 40 + flat * 0.12 };
 }
