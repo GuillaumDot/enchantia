@@ -18,7 +18,7 @@ import { steedOf } from './steed.js';
 import { stepWalkFx } from './walk_fx.js';
 import { stepClear } from './body_clear.js';
 import { markView } from './mark_view.js'; import { UNDER } from './under.js'; import { bumpMine } from './mine_walk.js'; import { mineFx } from './mine_fx.js'; import { stepMineGfx } from './gfx_mine.js';
-import { placeExplore } from './ui_thumb.js'; import { lookFrom, keyOf } from './act_rank.js';
+import { placeExplore } from './ui_thumb.js'; import { lookFrom, keyOf } from './act_rank.js'; import { sailPath } from './artery_use.js';
 
 const N = {}, DEAD = 0.18, RUN = 0.86, R_PX = 52; // zone morte, seuil de course, rayon du stick (px)
 const STEP_S = [1.0, 1.6, 2.4], RUN_S = 0.5, CELL = 2; // s par case (2 m) : debout 2 m/s (cycle walk 1,0 s), accroupi, couché ; course 4 m/s
@@ -165,7 +165,7 @@ export function stepMoveInput(app, dt) {
   const lead = Math.max(0.35, (u.vmax * u.vmax) / 22 + 0.25), rev = J.dir && d.dx === -J.dir.dx && d.dy === -J.dir.dy;
   if (mesh ? !(lag <= lead || rev || (turned && lag < 1) || J.acc >= stepS * (u.sitS && u.sitS.ph !== 'out' ? 1 : 3)) : J.acc < stepS) return;
   if (!mesh || J.acc >= stepS) J.acc = Math.min(J.acc - stepS, stepS); else J.acc = 0;
-  const free = !(u.push > 0) && drag === 1 && steedOf.up(s) < 0, cr = Math.cos(rotA), sr = Math.sin(rotA), hop = !free ? null : tap ? J.path && vaultStep.tour(app, p, J.path, tap) : J.sprint ? vaultStep(app, p, d, v.x * cr + v.y * sr, v.y * cr - v.x * sr, true) : null; // en courant : par-dessus, sans s'arrêter ; au tap, plutôt qu'un long détour (vault_ui.js)
+  const free = !(u.push > 0) && !(s.ext[s.playerIdx] || {}).afloat && drag === 1 && steedOf.up(s) < 0, cr = Math.cos(rotA), sr = Math.sin(rotA), hop = !free ? null : tap ? J.path && vaultStep.tour(app, p, J.path, tap) : J.sprint ? vaultStep(app, p, d, v.x * cr + v.y * sr, v.y * cr - v.x * sr, true) : null; // en courant : par-dessus, sans s'arrêter ; au tap, plutôt qu'un long détour (vault_ui.js)
   const sw = hop ? [0, 0] : stagger(s, s.playerIdx, p, d.dx, d.dy); // ivre : un pas sur trois part de travers
   let r = hop || dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: sw[0], dy: sw[1] }), ok = r && r.t !== 'reject'; if (hop) { J.path = null; J.acc = 0; }
   if (!ok && d.dx && d.dy) ok = (r = dispatchIntent(s, { type: 'move', idx: s.playerIdx, dx: d.dx, dy: 0 })) && r.t !== 'reject'; // glisse sur l'obstacle
@@ -196,11 +196,11 @@ function holdDir(v, rotA, dir) { // garde la direction courante tant que le stic
   return l > 0 && (wx * dir.dx + wz * dir.dy) / l > 0.866;
 }
 
-// Prochain pas du trajet au tap : chemin A* (collide.pathTo) recalculé si le but change ou si le héros a quitté le chemin.
+// Prochain pas du trajet au tap : chemin A* (collide.pathTo ; à flot, sur l'eau : artery_use.sailPath) recalculé si le but change ou si le héros a quitté le chemin.
 function tapDir(J, s, p, tap) {
   let P = J.path;
   if (!P || J.gx !== tap.x || J.gy !== tap.y || !P.length || Math.max(Math.abs(P[0][0] - p.gridX), Math.abs(P[0][1] - p.gridY)) > 1) {
-    P = J.path = pathTo(s, p.gridX, p.gridY, tap.x, tap.y); J.gx = tap.x; J.gy = tap.y;
+    const me = s.ext[s.playerIdx]; P = J.path = me && me.afloat ? sailPath(s, p.gridX, p.gridY, tap.x, tap.y) : pathTo(s, p.gridX, p.gridY, tap.x, tap.y); J.gx = tap.x; J.gy = tap.y;
   }
   while (P.length && P[0][0] === p.gridX && P[0][1] === p.gridY) P.shift();
   return P.length ? { dx: P[0][0] - p.gridX, dy: P[0][1] - p.gridY } : null;

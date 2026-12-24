@@ -3,7 +3,7 @@
 // rompu sur la carte que si le héros l'a vu ou appris (zone_ken.js).
 //   zoneLines(g, s, M, o)   les traits, sous les lieux      o = { sx, sy, z, w, h } (case -> écran, points par case, cadre)
 //   zoneLines.names(g, s, M, o, label)   les noms des pays, de loin          zoneLines.spots(s, M, hx, hy) -> signes à poser parmi les lieux
-//   zoneLines.badge(g, x, y, q, sel, r)   un signe de sous-zone, de foyer ou de pont
+//   zoneLines.badge(g, x, y, q, sel, r)   un signe de sous-zone, de foyer ou d'ouvrage (pont, passage souterrain, sa barque : kind 'bridge')
 import { drawWays } from './way_map.js';
 import { ROADS } from './settlement.js';
 import { SITES } from './settle_sites.js';
@@ -15,6 +15,8 @@ import { bridgeOk, FOYER } from './zone_state.js';
 import { kenOf } from './zone_ken.js';
 import { zonesKnown, zoneMarks } from './zone_sheet.js';
 import { mapScan } from './map_scan.js';
+import { mouthsOf } from './under_road.js';
+import { findBoat } from './artery_use.js';
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1), LINES = new WeakMap(); // tracé -> ses tronçons vus, refaits quand une terre neuve apparaît
 function seen(s, m, pts) {
@@ -53,6 +55,8 @@ const RING = ['#6b6153', '#d08a2e', '#c23020', '#d8b445'], FILL = '#2a1d12';
 zoneLines.spots = (s, m, hx, hy) => {
   const L = zoneMarks(s, m, hx, hy, mapScan.sub), K = kenOf(s);
   for (const q of spans()) { const k = K.b[q.key], known = !!k; if (!revealFog.isRevealed(s, q.x, q.y) && !known) continue; const bad = known && k[0] <= 0; L.push({ x: q.x, y: q.y, kind: 'bridge', name: cap(BRIDGE.NAME[q.b.type]), icon: bad ? '✕' : '♖', st: known ? k[0] : 100, land: bad ? 'rompu : on n\'y passe plus' : known ? 'abîmé, il tient encore' : 'on y passe', minor: !bad }); }
+  if (s.w && s.w.zn) for (const q of mouthsOf(s)) if (revealFog.isRevealed(s, q.x, q.y)) L.push({ x: q.x, y: q.y, kind: 'bridge', name: 'Passage souterrain', icon: '∩', st: 100, land: q.name, minor: false }); // une bouche déjà vue
+  const bt = findBoat.rest(s); if (bt) L.push({ x: bt.x, y: bt.y, kind: 'bridge', name: 'Ta barque', icon: '⛵', st: 100, land: 'laissée au bord de l\'eau', minor: false });
   return L;
 };
 zoneLines.badge = (g, x, y, q, sel, r = 9) => {

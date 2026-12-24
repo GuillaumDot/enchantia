@@ -77,11 +77,12 @@ const CRAFT = WATERCRAFT.find((q) => q.key === 'barque'), NEED = { plank: 4 + CR
 const boatNear = (e, x, y) => !!e.boat && (e.boat.x === undefined || Math.max(Math.abs(e.boat.x - x), Math.abs(e.boat.y - y)) <= BARGE.board);
 export function boatMenu(s, idx, k, m, x, y) {
   if (k !== 'water' || x < -1024) return; const e = s.ext[idx] || {}, v = getCell(s.grid, x, y); if (e.afloat || iceAt(s, x, y, v)) return;
-  if (boatNear(e, x, y)) m.push({ k: 'boat_go', label: 'Embarquer' }); else if (!e.boat && Object.keys(NEED).every((q) => ((e.inv || {})[q] | 0) >= NEED[q])) m.push({ k: 'boat_make', label: 'Assembler une barque' });
+  if (boatNear(e, x, y)) m.push({ k: 'boat_go', label: 'Embarquer' }); else if (!e.boat) { const ok = Object.keys(NEED).every((q) => ((e.inv || {})[q] | 0) >= NEED[q]); m.push({ k: 'boat_make', label: 'Assembler une barque' + (ok ? '' : ` : ${NEED.plank} planches, ${NEED.rope} cordes`), ...(ok ? {} : { need: 'de quoi l\'assembler', off: true }) }); } // sans le bois, la ligne reste : c'est ainsi qu'on apprend qu'une barque se fait, et de quoi
 }
 export function boatAct(s, idx, it, o) {
-  if (o !== 'boat_go' && o !== 'boat_make') return null; const e = s.ext[idx], n = getNpc(s, idx, N);
-  if (o === 'boat_make') { const r = craftWatercraft(s, idx, CRAFT.key); if (r.ok) { e.boat.x = n.gridX; e.boat.y = n.gridY; } return r.ok ? { ok: true, text: 'Ta barque est prête, tirée sur la berge.', clip: 'forge_hammer' } : { ok: false, text: `Il te faut ${NEED.plank} planches et ${NEED.rope} cordes.` }; }
+  if (o !== 'boat_go' && o !== 'boat_make' && o !== 'boat_land') return null; const e = s.ext[idx], n = getNpc(s, idx, N);
+  if (o === 'boat_land') { const r = sailTo(s, { idx, x: it.x, y: it.y }); return r && r.t === 'move' && !e.afloat ? { ok: true, text: 'Tu tires la barque contre la berge.' } : { ok: false, text: 'Pas moyen d\'accoster ici.' }; }
+  if (o === 'boat_make') { const r = craftWatercraft(s, idx, CRAFT.key); if (r.ok) { e.boat.x = it.x; e.boat.y = it.y; } return r.ok ? { ok: true, text: 'Ta barque est prête, contre la berge.', clip: 'forge_hammer' } : { ok: false, text: `Il te faut ${NEED.plank} planches et ${NEED.rope} cordes.` }; }
   if (!boatNear(e, it.x, it.y)) return { ok: false, text: 'Ta barque est restée plus loin.' }; if ((getCell(s.grid, it.x, it.y) & 15) !== 4) return { ok: false, text: 'Approche-toi de l\'eau.' }; const r = navigateWater(s, idx, it.x - n.gridX, it.y - n.gridY);
   return r.ok ? { ok: true, text: 'Tu pousses la barque et tu prends les rames.' } : { ok: false, text: { frozen: 'La glace tient la rivière.', overload: 'Trop chargé : elle coulerait.', current: 'Le courant du détroit te rejette.', reef: 'Pas ici : des rochers.' }[r.reason] || 'Pas moyen d\'embarquer ici.' };
 }
