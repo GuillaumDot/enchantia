@@ -11,7 +11,7 @@ import { SITES } from './settle_sites.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { placeModule } from './building.js';
 import { gatherSpots } from './biome_feat.js';
-import { livable, wetFor } from './wild_water.js';
+import { livable, wetFor } from './wild_water.js'; import { wildOk } from './zone_lairs.js';
 const SPOT = { stag: [1, 2], boar: [1, 5], wolf: [8, 4], bear: [8, 4] }; // curiosités où l'espèce se rassemble : étang / clairière / bosquet, tanière / chaos rocheux
 
 const FL = MATH_CAPS.FLAGS, B = BIOME;
@@ -43,14 +43,14 @@ function site(s, g, gi, sx, sy, dens) {
     const f = sp[(q + gi * 3) % sp.length], e = f.k === 1 ? f.r : 0;
     for (const [ox, oy] of [[e, 0], [-e, 0], [0, e], [0, -e]]) {
       const x = f.x + ox, y = f.y + oy, d = Math.hypot(x - sx, y - sy);
-      if (d < g.d[0] || d > g.d[1] || dens.some((w) => Math.hypot(w[0] - x, w[1] - y) < 16) || !checkClearance(s.grid, x, y, 2)) continue;
+      if (d < g.d[0] || d > g.d[1] || dens.some((w) => Math.hypot(w[0] - x, w[1] - y) < 16) || !wildOk(s.seed, g.k, x, y) || !checkClearance(s.grid, x, y, 2)) continue;
       if (!beast) return { x, y, road: null, feat: f.k };
       cand.push({ x, y, road: null, feat: f.k }); break;
     }
   }
   for (let t = 0; t < 240 && cand.length < SITE.all; t++) {
     const h = hash2D(gi * 131 + t, g.k.length * 7 + gi, s.seed) >>> 0, x = -40 + (h % 200), y = -40 + ((h >>> 8) % 180), d = Math.hypot(x - sx, y - sy);
-    if (d < g.d[0] || d > g.d[1] || townCell(x, y)) continue;
+    if (d < g.d[0] || d > g.d[1] || townCell(x, y) || !wildOk(s.seed, g.k, x, y)) continue; // loups et brigands dès la Z2, ours dès la Z3 (zone_lairs.js)
     if ([...SETTLEMENTS, ...SITES].some((T) => Math.hypot(T.x - x, T.y - y) < T.r + (g.k === 'bandit' ? 20 : 12))) continue; // ni dans un bourg ni sur un lieu (repaire, camp…)
     if (dens.some((q) => Math.hypot(q[0] - x, q[1] - y) < 16)) continue;
     if (t < 80 && !g.bio.includes(sampleBiome(s.seed, x, y, o).b)) continue;

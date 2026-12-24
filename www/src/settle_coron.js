@@ -68,7 +68,7 @@ export function layoutCorons(towns, sites) {
   const near = (x, y) => { let b = -1, bd = 1e9; for (const T of towns) if (T.r > 0) { const d = Math.hypot(T.x - x, T.y - y); if (d < bd) { bd = d; b = T.id; } } return b; };
   const own = (T) => { const s = T.spots && T.spots.mine; if (s) MINES.push({ key: T.key, name: `Mine ${/^Les /.test(T.name) ? 'des ' + T.name.slice(4) : 'de ' + T.name}`, x: s.x, y: s.y, cave: s.cave, ore: 'iron', town: T.id, site: -1, tutor: T.id, style: T.style }); };
   for (const T of towns) if (!T.at) own(T);
-  for (const q of sites) if (q.kind === 'mine') MINES.push({ key: q.key, name: q.name, x: q.x, y: q.y, cave: q.cave, ore: q.ore || 'iron', town: -1, site: q.id, tutor: near(q.x, q.y), of: q.of, style: q.zone >= 3 ? 'wood' : '' });
+  for (const q of sites) if (q.kind === 'mine') MINES.push({ key: q.key, name: q.name, x: q.x, y: q.y, cave: q.cave, ore: q.ore || 'iron', town: -1, site: q.id, tutor: near(q.x, q.y), of: q.of, style: q.zone >= 3 ? 'wood' : '', zone: q.zone });
   for (const T of towns) if (T.at) own(T); // la mine des Étançons (settlement.js) en dernier : les corons d'avant gardent leur identifiant
   for (const m of MINES) {
     const T = towns.find((q) => q.id === m.town), t = { key: 'coron_' + m.key, name: `Coron ${m.of || (T ? m.name.slice(5) : '')}`.trim(), kind: 'coron', mine: m.key, r: CORON.r, n: T ? CORON.big : CORON.n,

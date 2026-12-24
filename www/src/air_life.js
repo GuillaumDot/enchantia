@@ -13,6 +13,7 @@ import { relocate, inView, blank } from './cause_acts.js';
 import { stepFoodChain, MEAT, HUNGER } from './food_chain.js';
 import { livable } from './wild_water.js';
 import { HOME } from './wild_home.js';
+import { denOk } from './zone_lairs.js';
 import { skyAt, SKY } from './air_lanes.js';
 import { znOf, BEAT } from './zone_state.js';
 
@@ -29,8 +30,8 @@ function flee(s, I, R) { // la fumée : on part, sans choisir longtemps
   if (!s.w.zn.a.pf.some((q) => q[3] === SKY.SMOKE && q[2] >= LIFE.flee)) return 0; let n = 0;
   for (const g of I.G.values()) {
     const r = R[g.id]; if (!r || g.hum || !g.n || !WILD.includes(r.k) || skyAt(s, g.x, g.y) < LIFE.flee) continue; const w = windOf(s); let b = null, bv = -1e9;
-    for (const c of openDens(s, g.sp, g.x, g.y, LIFE.span, takenBy(I, g), HABITAT.apart * 0.6, !!HOME.rim[g.sp])) { const d = Math.hypot(c.x - g.x, c.y - g.y); if (d < 12 || inView(s, c.x, c.y) || skyAt(s, c.x, c.y) > LIFE.clear) continue; const v = livable(s, g.sp, c.x, c.y) - d / 70 - ((c.x - g.x) * w.dx + (c.y - g.y) * w.dy) / d * 0.4; if (v > bv) { bv = v; b = c; } } // contre le vent plutôt : la fumée ne suivra pas
-    if (!b) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 4, D = k < 8 ? 45 : 80, x = Math.round(g.x + Math.cos(a) * D), y = Math.round(g.y + Math.sin(a) * D); if (inView(s, x, y) || skyAt(s, x, y) > LIFE.clear || (s.blocked && s.blocked(x, y))) continue; const v = livable(s, g.sp, x, y) - k / 40; if (v > bv && v > -1) { bv = v; b = { x, y }; } } // pas un gîte libre : au grand air, n'importe où
+    for (const c of denOk.as(s, g.ids, () => openDens(s, g.sp, g.x, g.y, LIFE.span, takenBy(I, g), HABITAT.apart * 0.6, !!HOME.rim[g.sp]))) { const d = Math.hypot(c.x - g.x, c.y - g.y); if (d < 12 || inView(s, c.x, c.y) || skyAt(s, c.x, c.y) > LIFE.clear) continue; const v = livable(s, g.sp, c.x, c.y) - d / 70 - ((c.x - g.x) * w.dx + (c.y - g.y) * w.dy) / d * 0.4; if (v > bv) { bv = v; b = c; } } // contre le vent plutôt : la fumée ne suivra pas
+    if (!b) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 4, D = k < 8 ? 45 : 80, x = Math.round(g.x + Math.cos(a) * D), y = Math.round(g.y + Math.sin(a) * D); if (inView(s, x, y) || skyAt(s, x, y) > LIFE.clear || (s.blocked && s.blocked(x, y)) || !denOk.as(s, g.ids, () => denOk(s.seed, g.sp, x, y))) continue; const v = livable(s, g.sp, x, y) - k / 40; if (v > bv && v > -1) { bv = v; b = { x, y }; } } // pas un gîte libre : au grand air, n'importe où
     if (!b) continue; settleAt(s, g, b); setState(s, g.id, 'smoke'); note(s, 'move', g.id, { x: b.x, y: b.y, why: 'smoke' }); n++;
   }
   return n;

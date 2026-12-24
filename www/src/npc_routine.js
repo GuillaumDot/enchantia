@@ -29,11 +29,11 @@ const SCHED = {
   stag: [[0, 'sleep'], [5, 'graze'], [10.5, 'rest'], [16, 'graze'], [21.5, 'sleep']], // broute à l'aube et au crépuscule
   boar: [[0, 'sleep'], [6.5, 'graze'], [12.5, 'rest'], [15, 'graze'], [20.5, 'sleep']],
   bear: [[0, 'sleep'], [7, 'graze'], [13, 'rest'], [15, 'graze'], [20, 'sleep']],
-  dusk: [[0, 'sleep'], [4.5, 'hunt'], [9.5, 'rest'], [16.5, 'hunt'], [22.5, 'sleep']], sun: [[0, 'sleep'], [7.5, 'hunt'], [11.5, 'rest'], [15, 'hunt'], [19.5, 'sleep']], // faune (champ day de fauna.js) : renard et lynx à l'aube et au crépuscule, basilic au soleil
+  dusk: [[0, 'sleep'], [4.5, 'hunt'], [9.5, 'rest'], [16.5, 'hunt'], [22.5, 'sleep']], sun: [[0, 'sleep'], [7.5, 'hunt'], [11.5, 'rest'], [15, 'hunt'], [19.5, 'sleep']], ward: [[0, 'rest']], // faune (champ day de fauna.js) : renard et lynx à l'aube et au crépuscule, basilic au soleil ; ward : le golem à son poste, jour et nuit
   ...WATCH_SCHED // quarts du guet, sentinelles, veilleur (ward.js)
 };
 const KIND = { guard: 'guard', scout: 'roamer', hunter: 'roamer', child: 'child', beast: 'beast', bandit: 'hostile', raider_bow: 'hostile', cultist: 'hostile', warlord: 'hostile' };
-const SPECIES = ['wolf', 'boar', 'bear', 'stag'], WILD = /^(wolf|boar|bear|stag|dusk|sun)$/, wildOf = (n, e) => (faunaOf(e) && faunaOf(e).day) || SPECIES[n.beastVar & 3];
+const SPECIES = ['wolf', 'boar', 'bear', 'stag'], WILD = /^(wolf|boar|bear|stag|dusk|sun|ward)$/, wildOf = (n, e) => (faunaOf(e) && faunaOf(e).day) || SPECIES[n.beastVar & 3];
 const SPEED = { play: 7, patrol: 11, graze: 18, wander: 13, hunt: 8, mourn: 9, haul: 9, rally: 6 }; // ticks par case (100 ms) : 12 ≈ 1,7 m/s
 const RADIUS = { wander: 6, play: 4, graze: 6, hunt: 11 };
 const OUTDOOR = /^(work|patrol|wander|play)$/, INDOOR = /^(sleep|eat|shelter)$/;

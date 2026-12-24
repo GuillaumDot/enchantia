@@ -3,6 +3,7 @@
 // Cycle : Actif → Affaibli (la moitié des têtes est tombée, ou le trésor vient d'être pillé : les survivants se regroupent et se tiennent cois)
 // → Actif s'ils tiennent, sinon Détruit (plus personne : son trésor reste sur place) → En reconstruction, quand un vrai groupe s'y installe
 // (une bande sans gîte des environs, ou l'essaim d'un foyer trop plein : personne n'apparaît de rien) → Actif. Plus long en zone haute.
+// Chaque espèce dans sa zone (zone_lairs.MINZ) ; un pays pacifié (zone_law : leave) n'attire plus personne. Le nomade campe et le golem garde : ni l'un ni l'autre ne tient un foyer.
 //   peopleFoyers(s, G, Z)      monde neuf : chaque foyer reçoit le groupe qui vit là ; une tanière sauvage sans bête en reçoit une
 //   stepFoyers(s, Z, t, I)     chaque heure (vécue ou rattrapée)      weaken(s, i, why, t)  un raid, un pillage l'affaiblit
 //   holderOf(s, i) -> { g, r, n } le groupe qui le tient (n : têtes, ou morts sans repos)   foyerName(s, i)
@@ -15,11 +16,13 @@ import { LAIR } from './zone_poles.js';
 import { zoneGraph } from './zone_graph.js';
 import { FI, FOYER, znOf } from './zone_state.js';
 import { loopOf, homeOf, heroTook } from './zone_ledger.js';
+import { MINZ, wildOk, denOk } from './zone_lairs.js';
+import { lawOf } from './zone_law.js';
 import { raider, orphan, deadOf, tallyHoard, tendHoard, unload } from './foyer_loot.js';
 
-const FL = MATH_CAPS.FLAGS, CALM = { herd: 1, camp: 1, hermit: 1, fox: 1, gang: 1 };
+const FL = MATH_CAPS.FLAGS, CALM = { herd: 1, camp: 1, hermit: 1, fox: 1, gang: 1, nomad: 1, golem: 1 };
 const EASY = [[], ['band'], ['lynx'], ['band'], [], []]; // au pays de départ (zone 1) : ni goule au cimetière, ni meute ; tout au plus trois brigands sur la route
-const GUEST = [[], ['band', 'hold'], ['pack', 'bear', 'apex', 'lynx'], ['ghoul', 'band', 'pack'], ['ghoul'], ['ghoul', 'apex', 'lynx']]; // qui vit volontiers dans chaque genre de lieu (LAIR)
+const GUEST = [[], ['band', 'hold'], ['pack', 'bear', 'apex', 'lynx'], ['ghoul', 'band', 'pack', 'vampire', 'circle'], ['ghoul', 'vampire'], ['ghoul', 'apex', 'lynx']]; // qui vit volontiers dans chaque genre de lieu (LAIR)
 // link : cases où un groupe tient ce lieu pour son repaire ; near : il y gîte ; gone : il l'a quitté ; weak, rest, build : jours affaibli, déserté, réinstallé,
 // par zone ; free, reach : d'où vient une bande sans gîte, un essaim ; crowd : têtes d'un groupe trop plein ; seek : heure où l'on s'installe.
 export const FOY = Object.freeze({ link: 45, near: 12, gone: 70, weak: [2, 3, 4, 5, 6], rest: [6, 4, 5, 7, 9], build: [1, 1, 2, 2, 3], free: 90, reach: 220, crowd: Object.freeze({ band: 5, hold: 9, pack: 5, ghoul: 3, bear: 3 }), seek: 5 });
@@ -48,7 +51,7 @@ function people(s, i, F, I) {
   const z = F[FI.Z], x = F[FI.X], y = F[FI.Y]; if (z < 2 || deadOf(s, F)[0] || settled(x, y) || inView(s, x, y)) return;
   if (F[FI.KIND] === LAIR.BOG || F[FI.KIND] === LAIR.GRAVE) { if (z >= 3) settle(s, 'ghoul', { x, y }, 2); return; }
   if (F[FI.KIND] !== LAIR.CAVE) return;
-  const wolf = gameNear(I, x, y, 60, -1).n >= 3, C = registry(s), id = C.n++, ids = [];
+  const wolf = z < MINZ.bear || gameNear(I, x, y, 60, -1).n >= 3, C = registry(s), id = C.n++, ids = [];
   for (let m = 0; m < (wolf ? 4 : z > 3 ? 2 : 1); m++) { const j = bring(s, x, y, { faction: 3, bitFlags: FL.BEAST, beastVar: wolf ? 0 : 2, stage: 1, hunger: 70 }, { den: [x, y], home: [x, y], grp: id, lead: ids.length ? ids[0] : -1 }); if (j >= 0) ids.push(j); }
   if (ids.length) C.g[id] = { k: wolf ? 'pack' : 'bear', st: wolf ? 'hunt' : 'forage', d: s.day, p: [x, y] }; else C.n--;
 }
@@ -89,10 +92,10 @@ function swarm(s, g, r, F) {
 }
 // Un lieu déserté attire un vrai groupe : l'essaim d'un foyer trop plein, sinon une bande des environs qui n'a pas de gîte.
 function seek(s, Z, I, i, day) {
-  const F = Z.f[i], R = registry(s).g; if (inView(s, F[FI.X], F[FI.Y], 8) || deadOf(s, F)[0]) return false;
+  const F = Z.f[i], R = registry(s).g; if (lawOf.at(s, F[FI.Z]).leave || inView(s, F[FI.X], F[FI.Y], 8) || deadOf(s, F)[0]) return false;
   let best = null, bd = 1e9;
   for (const g of I.G.values()) {
-    const r = R[g.id]; if (!r || !g.n || g.near || !guests(F).includes(r.k) || r.k === 'apex' || r.k === 'lynx' || r.lay > day || inView(s, g.x, g.y) || busy(s, g.id)) continue;
+    const r = R[g.id]; if (!r || !g.n || g.near || !guests(F).includes(r.k) || r.k === 'apex' || r.k === 'lynx' || r.k === 'circle' || (!g.hum && !denOk.as(s, g.ids, () => wildOk(s.seed, g.sp, F[FI.X], F[FI.Y]))) || r.lay > day || inView(s, g.x, g.y) || busy(s, g.id)) continue;
     const full = g.n >= FOY.crowd[r.k], home = homeOf(s, g.id) >= 0, d = dist(F, g) + (full ? 0 : 60); if (home ? !full || d > FOY.reach : !full && d - 60 > FOY.free) continue;
     if (d < bd) { bd = d; best = { g, r, full }; }
   }

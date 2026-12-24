@@ -22,6 +22,9 @@ export function moodOf(tmp, outlaw) {
   const m = BASE[tmp] ?? MOOD.COLD;
   return outlaw ? Math.min(MOOD.MURDER, m + 1) : m;
 }
+// La zone où il est tombé pèse sur lui : au Foyer (Z1), les morts ne sont que tristes ; dans les Ruines et au-delà (Z4, Z5), aucun ne pardonne.
+moodOf.zone = (z, m) => (z >= 4 ? Math.max(MOOD.MEAN, m) : z <= 1 ? Math.min(MOOD.COLD, m) : m);
+moodOf.more = (z) => (z === 4 ? 1 : 0); // Z4, le pays des Esprits : un mort de plus se relève par ruine
 // Tempérament d'un mort des ruines (sans fiche de PNJ) : son métier d'abord pour quelques-uns, sinon la graine du lieu.
 export function ruinTemper(h, k, role) {
   if (role === 'pillard') return CRUEL[(hash2D(h, k, 0x7e1) >>> 0) % CRUEL.length];

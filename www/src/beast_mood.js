@@ -10,7 +10,7 @@ import { lawOf } from './zone_law.js';
 
 const FL = MATH_CAPS.FLAGS, O = {}, Q = {};
 export const TEMPER = Object.freeze({ FEAR: 0, WARY: 1, ANGRY: 2 });
-export const MOOD = Object.freeze({ fire: 4, far: 12, boar: 3, den: 6, cub: 4, pack: 3 }); // rayons (cases) et taille de meute hardie
+export const MOOD = Object.freeze({ fire: 4, far: 12, boar: 3, den: 6, cub: 4, pack: 3, post: 9 }); // rayons (cases) et taille de meute hardie
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 
 // Un feu de camp allumé à moins de r cases de (x, y) : les bêtes n'approchent pas d'un bivouac.
@@ -25,6 +25,12 @@ export function packSize(s, i) {
   let c = 0;
   for (let j = 0; j < s.npcCount; j++) { const e = s.ext[j]; if (e && e.grp === g) { const o = getNpc(s, j, O); if (o.bitFlags & FL.ALIVE && (o.stage | 0) >= 1) c++; } }
   return c;
+}
+
+// Suit-elle un alpha vivant (ext.alf, zone_threats.js) ? L'alpha lui-même : oui.
+export function ledByAlpha(s, e) {
+  if (e.alf) return true; const L = e.lead >= 0 ? s.ext[e.lead] : null;
+  return !!(L && L.alf && L.grp === e.grp && getNpc(s, e.lead, O).bitFlags & FL.ALIVE);
 }
 
 function cubNear(s, g, p) { // un petit du groupe g à portée du joueur : la mère charge
@@ -42,11 +48,13 @@ export function beastTemper(s, i, n) {
   if (e.grp === undefined || s.playerIdx < 0) return 2;
   const p = getNpc(s, s.playerIdx, Q), d = cheb(n, p);
   if (d > MOOD.far) return 2;
+  if (e.kind === 'golem') { const w = e.den || e.home; return (!w || Math.max(Math.abs(n.gridX - w[0]), Math.abs(n.gridY - w[1])) <= MOOD.post) && (d <= faunaOf(e).ring[1] || (e.prov | 0) > s.tick) ? 2 : 1; } // il garde sa ruine : il frappe dans son cercle, ne craint ni feu ni blessure, et retourne à son poste
   if ((e.prov | 0) > s.tick) return 2; // provoquée (blessée par le joueur ou les siens)
   const hurt = n.hp < n.maxHp * 0.35, starving = n.hunger > 200 / lawOf(s, i).bold || (v === 0 && d <= 8 && bloodScent(s, s.playerIdx) > 0); // l'odeur du sang rend la meute hardie (wounds.js)
   if (faunaOf(e)) return faunaTemper(s, e, n, p, d, hurt, starving, i);
   if (hurt) return v === 2 ? 2 : 0; // l'ours blessé devient fou, les autres décrochent
-  if (!starving && (fireNear(s, p.gridX, p.gridY) || fireNear(s, n.gridX, n.gridY))) return 1; // le feu les tient à distance
+  const alf = ledByAlpha(s, e); if (alf && v === 0 && packSize(s, i) >= 2) return 2; // derrière un alpha (Z5), ni le feu ni le jour ne les arrêtent
+  if (!starving && !alf && (fireNear(s, p.gridX, p.gridY) || fireNear(s, n.gridX, n.gridY))) return 1; // le feu les tient à distance
   if (v === 0) { // loup : hardi en meute ou affamé, prudent à deux, fuyant seul
     const k = packSize(s, i), night = s.minute < 360 || s.minute >= 1200;
     if (k >= MOOD.pack || starving) return 2;
@@ -67,6 +75,7 @@ function faunaTemper(s, e, n, p, d, hurt, starving, i) {
   const F0 = faunaOf(e), m = F0.mood, R = F0.ring || [6, 2], fire = fireNear(s, p.gridX, p.gridY) || fireNear(s, n.gridX, n.gridY), night = nightOut(s.minute) || n.gridX < -1024; // sous terre, il fait toujours nuit
   if (m === 'shy') return d <= R[0] && !hurt ? 1 : 0;
   if (m === 'night') return fire || hurt ? 0 : night || starving ? 2 : 1;
+  if (m === 'blood') return !night || fire || hurt ? 0 : 2; // le vampire : maître la nuit, en fuite au jour et devant le feu
   if (m === 'bull') return hurt || d <= R[1] || cubNear(s, e.grp, p) ? 2 : 1;
   if (m === 'swarm') return fire || hurt || packSize(s, i) < 3 ? 0 : (night || starving) && d <= R[0] ? 2 : 1;
   if (m === 'brute') return hurt ? 2 : fire ? 1 : night ? 2 : d <= R[1] ? 2 : 1;

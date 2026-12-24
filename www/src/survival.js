@@ -14,7 +14,7 @@ import { npcChoose } from './interact_npc.js';
 import { quenchRoad, trekGoal, wellFill, trekLine, stepRoadWater, corpseSkin, beltSkin } from './thirst_road.js';
 import { waterMenu, waterAct } from './water_hero.js'; import { digMenu, digAct } from './mine_dig.js'; import { canCut } from './mine_map.js';
 import { sinewYield, stepStitch } from './sewing.js';
-import { stepPocket } from './pocket.js';
+import { stepPocket } from './pocket.js'; import { clayMenu, clayDig } from './zone_craft.js';
 import { lgdYield, installLgdFight } from './lgd_fight.js';
 
 // Ce que les étals tiennent en plus (pris au stock d'étoffes et d'outils du bourg, economy.stockShop).
@@ -30,7 +30,7 @@ export function installSurvival(s) {
   if (!chooseGoal.more.includes(trekGoal)) chooseGoal.more.push(trekGoal);
   mindLine.chain(line);
   if (stripCorpse.keys !== keys) { keys.prev = stripCorpse.keys; stripCorpse.keys = keys; } // ses clés (homes.js), sa gourde
-  butcherCarcass.more = (...a) => sinewYield(...a) + lgdYield(...a); useEnv.menu = (st, i, k, m, x, y) => { waterMenu(st, i, k, m); digMenu(st, i, k, m, x, y); if (useEnv.artery) useEnv.artery(st, i, k, m, x, y); }; useEnv.nom = digMenu.nom; useEnv.bar = (st, x, y) => x < -1024 && !canCut(st, x, y); useEnv.more = (st, i, it, o) => digAct(st, i, it, o) || waterAct(st, i, it, o) || (useEnv.arteryAct ? useEnv.arteryAct(st, i, it, o) : null); carryOf.more = beltSkin;
+  butcherCarcass.more = (...a) => sinewYield(...a) + lgdYield(...a); useEnv.menu = (st, i, k, m, x, y) => { waterMenu(st, i, k, m); digMenu(st, i, k, m, x, y); clayMenu(st, i, k, m, x, y); if (useEnv.artery) useEnv.artery(st, i, k, m, x, y); }; useEnv.nom = digMenu.nom; useEnv.bar = (st, x, y) => x < -1024 && !canCut(st, x, y); useEnv.more = (st, i, it, o) => digAct(st, i, it, o) || clayDig(st, i, it, o) || waterAct(st, i, it, o) || (useEnv.arteryAct ? useEnv.arteryAct(st, i, it, o) : null); carryOf.more = beltSkin;
   const M = npcChoose.market && npcChoose.market.STOCK;
   if (M) for (const r in SHOP) if (M[r]) for (const k in SHOP[r]) if (M[r][k] === undefined) M[r][k] = SHOP[r][k];
   return s;

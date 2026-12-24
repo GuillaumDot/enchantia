@@ -5,6 +5,7 @@
 // péage. On peut boucher une bouche (pierres) ; ses gardiens la déblaient, le héros aussi. Le héros passe à pied, une torche à la main : des heures sous terre.
 //   Z.a.ug : [état 0..100 (0 : plus rien ne passe), jour de réouverture prévu, puis l'état 0..100 de chacune des quatre bouches (A0, A1 en Z1 ; B0, B1 en Z4)]
 //   Z.a.uq : [[bande, porteur, bouche de départ, d'arrivée, heure absolue d'arrivée, cuivres, { bien: n }, retour 0/1], …]
+//   Le vampire qui gîte près d'une bouche des ruines ressort certaines nuits dans les bas-fonds (zone_night.js : stepBlood.way) ; une bouche bouchée l'arrête.
 //   mouthsOf(s) -> [{ m, z, x, y, name }]   holderOf(s, m) -> le groupe qui la tient, ou null   stepUnder(s, Z, beat, t)   underMenu, underAct
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
@@ -29,15 +30,18 @@ import { emitSound } from './npc_sense.js';
 import { PRIO } from './act_rank.js';
 import { znOf, BEAT } from './zone_state.js';
 import { keepShare } from './foyer_loot.js';
+import { stepBlood } from './zone_night.js';
+import { zoneNests } from './zone_lairs.js';
+import { FAUNA } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, GID = 0, WHO = 1, FROM = 2, TO = 3, AT = 4, COIN = 5, LOAD = 6, BACK = 7, r1 = (v) => Math.round(v * 10) / 10, cheb = (a, b, x, y) => Math.max(Math.abs(a - x), Math.abs(b - y));
 // near : une bande à tant de cases d'une bouche s'en sert, hold : la tient ; from : heure des départs ; pace : cases par heure sous terre ; load : butin qui vaut le voyage ; sale : prix payé (part) ;
-// toll : péage (cuivres) ; dig : ce que les gardiens déblaient par jour ; every : jours entre deux passages d'une bande entière ; stone : pierres pour boucher ; clear : ce que rend un geste ; ear : portée du gardien
-export const UNDERWAY = Object.freeze({ near: 150, hold: 110, from: 22, pace: 45, load: 3, sale: 0.75, toll: 12, dig: 14, every: 3, stone: 6, clear: 20, ear: 8, tire: 14, wall: 8 });
+// toll : péage (cuivres) ; dig : ce que les gardiens déblaient par jour ; every : jours entre deux passages d'une bande entière ; stone : pierres pour boucher ; clear : ce que rend un geste ; ear : portée du gardien ; crypt : du gîte d'un vampire à la bouche
+export const UNDERWAY = Object.freeze({ near: 150, hold: 110, from: 22, pace: 45, load: 3, sale: 0.75, toll: 12, dig: 14, every: 3, stone: 6, clear: 20, ear: 8, tire: 14, wall: 8, crypt: 85 });
 const Zof = (s) => (s.w && s.w.zn) || null, ugState = (Z, m) => (Z.a.ug[2 + m] === undefined ? 100 : Z.a.ug[2 + m]), sideOf = (m) => (m < 2 ? 0 : 1);
 
-// Une case libre au sec tout près d'un lieu : la bouche.
-function spot(s, x, y, r0) { const was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true); let q = null; for (let r = r0; r < r0 + 14 && !q; r++) for (let k = 0; k < 16 && !q; k++) { const a = k * Math.PI / 8, u = Math.round(x + Math.cos(a) * r), v = Math.round(y + Math.sin(a) * r), c = getCell(s.grid, u, v); if ((c & 15) !== 4 && !(c >>> 24) && !(c & (1 << 20)) && checkClearance(s.grid, u, v, 1)) q = [u, v]; } if (!was) getCell.sparse(s.grid, false); return q || [Math.round(x), Math.round(y)]; }
+// Une case libre au sec tout près d'un lieu : la bouche ; jamais dans le cercle d'un golem (il garde souvent la même ruine), qui frapperait qui en sort.
+function spot(s, x, y, r0) { const G = zoneNests(s, 'golem', FAUNA.golem.nest), ring = FAUNA.golem.ring[0], far = (u, v) => G.every((q) => cheb(q.x, q.y, u, v) > ring), was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true); let q = null; for (let r = r0; r < r0 + 24 && !q; r++) for (let k = 0; k < 16 && !q; k++) { const a = k * Math.PI / 8, u = Math.round(x + Math.cos(a) * r), v = Math.round(y + Math.sin(a) * r), c = getCell(s.grid, u, v); if ((c & 15) !== 4 && !(c >>> 24) && !(c & (1 << 20)) && checkClearance(s.grid, u, v, 1) && far(u, v)) q = [u, v]; } if (!was) getCell.sparse(s.grid, false); return q || [Math.round(x), Math.round(y)]; }
 export function mouthsOf(s) {
   const T = transientOf(s); if (T.ugm) return T.ugm; const G = zoneGraph.of(s), L = [], add = (z, x, y, r, name) => { const q = spot(s, x, y, r); L.push({ m: L.length, z, x: q[0], y: q[1], name }); };
   const city = SETTLEMENTS.filter((t) => t.zone === 1 && t.r > 0).sort((a, b) => b.r - a.r)[0] || SETTLEMENTS[0], cave = city.lots.find((l) => l.key === 'bldg_tavern' || l.kind === 'tavern' || l.loc === 'tavern') || city.lots.find((l) => l.kind === 'shack') || city;
@@ -111,7 +115,9 @@ export function stepUnder(s, Z, beat, t) {
   }
   sum(Z); sentry(s, Z); return people(s, Z, I, R, t);
 }
-stepUnder.install = (s, Z) => { if (!Z.a.uq) Z.a.uq = []; while (Z.a.ug.length < 6) Z.a.ug.push(100); };
+// Le bourg où ressort un vampire dont la crypte (x, y) est près d'une bouche ouverte des ruines ; null sinon.
+function deadWay(s, x, y) { const Z = Zof(s), A = Z && mouthsOf(s).find((q) => q.z === 4 && ugState(Z, q.m) > 0 && Math.hypot(q.x - x, q.y - y) < UNDERWAY.crypt), B = A && pairOf(s, Z, A.m), t = B && townNear(B.x, B.y, null); return t && t.T && t.T.zone === B.z ? t.T : null; }
+stepUnder.install = (s, Z) => { stepBlood.way = deadWay; if (!Z.a.uq) Z.a.uq = []; while (Z.a.ug.length < 6) Z.a.ug.push(100); };
 
 // --- Le héros à la bouche ---
 export function findUnder(s, p) {

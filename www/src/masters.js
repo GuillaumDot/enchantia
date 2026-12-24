@@ -5,7 +5,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { DISC, GATES, discLevel, nextGate, openGate, gainXp, learn, tierOf } from './disciplines.js';
-import { personOf } from './npc_names.js';
+import { personOf } from './npc_names.js'; import { seesMaster, plainLine } from './zone_master.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const LESSON = Object.freeze({ teach: 40, lead: 10, near: 5, fee: [25, 0, 90, 0], daily: 8, xp: 45, trust: 20 });
@@ -22,7 +22,7 @@ const trusts = (s, m) => { const e = s.ext[m] || {}; return !!e.follow || (e.op 
 
 // Ce que m propose au héros aujourd'hui : null, ou { d, gate (indice de palier ou -1), ml (niveau du maître), fee, label, off, why }.
 export function lessonOffer(s, m) {
-  const p = s.playerIdx; if (p < 0 || m === p) return null;
+  const p = s.playerIdx; if (p < 0 || m === p || !seesMaster(s, m)) return null; // un maître caché n'enseigne qu'à qui le reconnaît (zone_master.js)
   let best = null;
   for (let d = 0; d < DISC.length; d++) {
     if (!canTeach(s, m, d)) continue;
@@ -61,6 +61,7 @@ export function takeLesson(s, m) {
 
 // Ce qu'un habitant dit de son art quand on lui demande qui il est ('' s'il n'est maître de rien).
 export function masterLine(s, m) {
+  if (!seesMaster(s, m)) return plainLine(s, m); const word = seesMaster.word(s, m); if (word) return ' ' + word;
   let best = -1, bl = LESSON.teach - 1;
   for (let d = 0; d < DISC.length; d++) { const l = discLevel(s, m, d); if (l > bl) { bl = l; best = d; } }
   if (best < 0) return '';
@@ -76,7 +77,7 @@ export function nearestMaster(s, d, need) {
   const p = s.playerIdx; if (p < 0) return null;
   const me = getNpc(s, p, P); let best = null;
   for (let i = 0; i < s.npcCount; i++) {
-    if (!canTeach(s, i, d, need)) continue;
+    if (!canTeach(s, i, d, need) || (s.ext[i] && s.ext[i].hm === 1)) continue; // celui qui se cache, personne n'en parle
     const dist = Math.hypot(N.gridX - me.gridX, N.gridY - me.gridY) - ((s.ext[i] || {}).follow ? 1e4 : 0); // une recrue qui sait passe avant tout le monde
     if (!best || dist < best.dist) best = { idx: i, dist, lvl: discLevel(s, i, d) };
   }

@@ -5,7 +5,7 @@
 // lingots, gerbes, peaux, os, pièces, flèches) ; plusieurs choses -> un sac. Le bois, la pierre et le minerai ne tiennent pas dans
 // un sac : ils restent en tas à côté. Le monde reprend ce qu'on lui laisse (stepGroundDay) : vivres gâtés en 2 jours hors gel,
 // tas du monde effacés en 5 jours, 96 tas au plus (les plus vieux partent d'abord ; ceux du héros en dernier, ses dépouilles jamais).
-import { MATH_CAPS } from './data_world.js';
+import { MATH_CAPS } from './data_world.js'; import { GOOD } from './zone_goods.js';
 import { COOKING_MATRIX } from './data_gear.js';
 import { getNpc, setNpc, nextItemUid } from './state.js'; import { aimAt } from './act_rank.js';
 
@@ -17,7 +17,7 @@ const RAW = /^(meat|fish|berries|mushroom|egg|milk|turnip|cabbage|fat|heart|rot)
 const key = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const empty = (p) => { for (const k in p.inv) if (p.inv[k] > 0) return false; return true; };
-export const familyOf = (k) => FAM[k] || (k.startsWith('ore_') ? 'ore' : k.startsWith('ingot_') ? 'ingot' : '');
+export const familyOf = (k) => FAM[k] || (GOOD[k] && GOOD[k].fam) || (k.startsWith('ore_') ? 'ore' : k.startsWith('ingot_') ? 'ingot' : '');
 
 // Tous les tas du monde. Les anciens tas rangés dans s.structures (sauvegardes d'avant, ou module qui y écrit encore) sont repris ici.
 export function groundOf(s) {

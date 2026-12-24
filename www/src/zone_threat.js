@@ -50,14 +50,17 @@ export function stepThreat(s, Z, t, I) {
   return k;
 }
 
-// Un groupe de la zone z sort de son foyer : le plus affamé ou le plus fort d'abord, tour à tour.
+// Un groupe de la zone z sort de son foyer, tour à tour ; celui qui n'a aucun lieu de travail à sa portée laisse la place au suivant.
 function sortie(s, Z, z, t, I) {
   const Q = loopOf(s), L = [];
   Z.f.forEach((F, i) => { if (F[FI.Z] !== z || F[FI.ST] !== FOYER.LIVE) return; const { g, r } = holderOf(s, i, I); if (g && r && HUNT[r.k] && g.ad >= 1 && !g.near && !(r.lay > t.d) && !Object.values(Q.o).some((o) => o[0] === g.id)) L.push([i, g, r]); });
-  if (!L.length) return false; const [i, g, r] = L[(hash2D(t.d, z, s.seed ^ 0x51e) >>> 0) % L.length];
-  const near = (q) => inView(s, q.x, q.y, 10), bold = t.live && z > 1 && r.k === 'band' && !(Q.v && Q.v[g.id]); let p = null, bd = THREAT.reach;
-  for (const q of farmPlaces()) { const d = Math.hypot(q.x - g.x, q.y - g.y) + (q.z === z ? 0 : 20); if (d < bd && !Q.o[q.key] && !(near(q) && !(bold && q.z > 1)) && !(Q.w[q.key] > t.h) && (q.z === z || mayCross(s, g.id, g.x, g.y, q.x, q.y))) { bd = d; p = q; } } // un passage tenu les arrête (zone_border.js)
-  return !p ? false : near(p) ? come(s, p, i, g, t) : raid(s, Z, p, i, g, r, t);
+  const near = (q) => inView(s, q.x, q.y, 10), h = hash2D(t.d, z, s.seed ^ 0x51e) >>> 0;
+  for (let m = 0; m < L.length; m++) {
+    const [i, g, r] = L[(h + m) % L.length], bold = t.live && z > 1 && r.k === 'band' && !(Q.v && Q.v[g.id]); let p = null, bd = THREAT.reach;
+    for (const q of farmPlaces()) { const d = Math.hypot(q.x - g.x, q.y - g.y) + (q.z === z ? 0 : 20); if (d < bd && !Q.o[q.key] && !(near(q) && !(bold && q.z > 1)) && !(Q.w[q.key] > t.h) && (q.z === z || mayCross(s, g.id, g.x, g.y, q.x, q.y))) { bd = d; p = q; } } // un passage tenu les arrête (zone_border.js)
+    if (p) return near(p) ? come(s, p, i, g, t) : raid(s, Z, p, i, g, r, t);
+  }
+  return false;
 }
 // Le héros est là : rien ne se tire au sort. La bande se poste au bord de sa vue et descend sur le lieu à pied (npc_routine : ext.work) ; ce qui
 // suit se joue sur la grille, coup par coup. Q.v[groupe] = [lieu, heure où ils rentrent].

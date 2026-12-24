@@ -1,7 +1,7 @@
 // www/src/pvp_fauna.js — Qui vit sur l'île PvP (pur, données et lieux, rien n'est écrit) : 60 à 80 têtes en tout, apex compris, en trois camps
 // ennemis ; du rivage au centre elles sont plus rares et plus fortes. Aucun humain. Chaque groupe a son gîte, tiré de la graine et jamais sauvé.
-//   PVP_KINDS   espèces, rang FIGÉ (il est sauvé dans s.w.zn.p) : ajouter à la fin. Une clé de fauna.js suffit : golem, esprit et vampire y ont
-//               déjà leur place, et entrent dans les anneaux le jour où fauna.js les décrit (kindOk) ; d'ici là leur doublure du tableau RINGS
+//   PVP_KINDS   espèces, rang FIGÉ (il est sauvé dans s.w.zn.p) : ajouter à la fin. Une clé de fauna.js suffit : l'esprit y a déjà sa place, et
+//               entre dans les anneaux le jour où fauna.js le décrit (kindOk) ; d'ici là, sa doublure du tableau RINGS
 //   pvpSheet(k) -> { k, camp, v, hp [petit, adulte], lvl, birth, litter, loot, old (espèce d'avant fauna.js : pas d'ext.kind), day (ses heures, npc_routine) }
 //   pvpPlan(seed, rings) -> { slots: [5 × [{ k (rang), min, max, n, x, y }]], posts: [{ x, y }] } : les groupes de chaque anneau, leur nombre au
 //               premier jour, leur gîte ; posts 1 à 3 : devant chaque débouché du pont, hors de sa brume ; 4 à 6 : les trois entrées de la citadelle
@@ -26,8 +26,8 @@ const RINGS = F([
   [['rat'], 4, 5, ['boar'], 3, 4, ['wolf'], 4, 4, ['rat'], 4, 5, ['ghoul'], 3, 4, ['basilisk'], 1, 1], // le Rivage des Brumes : la vermine et ceux qui en vivent
   [['wolf'], 4, 5, ['ghoul'], 3, 4, ['aurochs'], 4, 5, ['boar'], 3, 3, ['basilisk'], 2, 2],
   [['bear'], 2, 2, ['ghoul'], 2, 3, ['troll'], 2, 2, ['wolf'], 3, 4, ['spirit', 'ghoul'], 2, 3, ['lynx'], 1, 1],
-  [['troll'], 2, 2, ['spirit', 'ghoul'], 2, 3, ['bear'], 2, 2, ['golem', 'basilisk'], 2, 3],
-  [['golem', 'troll'], 1, 2, ['vampire', 'ghoul'], 2, 3, ['bear'], 1, 1, ['basilisk'], 1, 1]]);
+  [['troll'], 2, 2, ['spirit', 'ghoul'], 2, 3, ['bear'], 2, 2, ['golem'], 1, 1],
+  [['golem'], 2, 2, ['vampire'], 2, 3, ['bear'], 1, 1, ['basilisk'], 1, 1]]);
 const kindOk = (k) => !!(BASE[k] || FAUNA[k]), SHEET = {};
 
 export function pvpSheet(q) {

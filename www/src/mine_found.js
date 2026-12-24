@@ -17,7 +17,7 @@ import { PLAN } from './mine_plan.js';
 import { ugOf, ugState, mineFrom, UGS } from './mine_map.js';
 import { mouthOf, landing, findMine, useMine } from './mine_walk.js';
 import { crewBelow } from './mine_crew.js';
-import { UNDER } from './under.js';
+import { UNDER } from './under.js'; import { VEIN } from './zone_goods.js';
 import { PRIO, aimAt } from './act_rank.js';
 import { birth } from './tidings.js';
 
@@ -62,7 +62,7 @@ const wood = (inv) => ((inv.plank | 0) >= FOUND.plank ? 'plank' : (inv.log | 0) 
 export function heroOpen(s, idx, it) {
   const no = heroOpen.no(s, idx, it), e = s.ext[idx], n = getNpc(s, idx, N), q = it.site || digSite(s, n.gridX, n.gridY, 2), w = wood(e.inv); if (no) return { ok: false, text: no };
   e.inv[w] -= FOUND[w]; if (!e.inv[w]) delete e.inv[w]; setNpc(s, idx, { fatigue: Math.min(255, n.fatigue + FOUND.tired) });
-  const U = openMine(s, q, -1), o = mouthOf(s, U); claim(s, idx, U, o); return { ok: true, sub: 'dig', key: U.key, text: `Ta mine est ouverte : du ${{ iron: 'fer', copper: 'cuivre', coal: 'charbon', silver: 'l\'argent', gold: 'l\'or', starsteel: 'l\'astracier' }[U.ore]} au bout du pic.`.replace(/du l'/, 'de l\'') };
+  const U = openMine(s, q, -1), o = mouthOf(s, U); claim(s, idx, U, o); return { ok: true, sub: 'dig', key: U.key, text: `Ta mine est ouverte : ${VEIN[U.ore].un} au bout du pic.` };
 }
 // Ce qui manque pour ouvrir ici, ou ''.
 heroOpen.no = (s, idx, it) => {
@@ -74,7 +74,7 @@ function claim(s, idx, U, o) { // la mine devient un bien du héros : on y embau
   const d = { id: s.domains.length + 1, owner: idx, name: 'Ma mine', kind: 'mine', town: -1, x: o[0], y: o[1], employees: [], flow: 3, laws: 0, stock: { food: 6, plank: 4 }, treasury: 0, caravans: [], rivals: {}, steward: -1, lastSeen: s.day }; s.domains.push(d);
   setNpc(s, idx, { domainId: d.id }); if (!(s.milestones & 2)) { s.milestones |= 2; s.events.push({ t: 'milestone', key: 'domain_claimed', tick: s.tick }); } return bind(d, U, o);
 }
-const bind = (d, U, o) => { d.ug = U.key; d.ore = 'ore_' + U.ore; d.x = o[0]; d.y = o[1]; return d; };
+const bind = (d, U, o) => { d.ug = U.key; d.ore = VEIN[U.ore].key; d.x = o[0]; d.y = o[1]; return d; };
 foundDomain.mine = (s, idx, d) => { if (mine0(s) >= FOUND.mine) return false; const q = digSite(s, d.x, d.y, 4); if (!q) return false; const U = openMine(s, q, -1); bind(d, U, mouthOf(s, U)); if (d.stock.plank) d.stock.plank = Math.max(0, d.stock.plank - FOUND.plank); return true; };
 
 // Un jour des mines ouvertes en jeu (world_tick) : ce qu'on abat, le boisage, et parfois un bourg qui ouvre la sienne.
@@ -82,7 +82,7 @@ export function stepFoundDay(s) {
   const L = listOf(s);
   for (const r of L) {
     const U = ugOf(s).by.get(`f${r[0]}_${r[1]}`); if (!U) continue; const S = ugState(s, U), C = crewBelow(s, U), d = r[4] < 0 && s.domains.find((q) => q.ug === U.key), t = r[4] >= 0 ? townOf(s, r[4]) : null, hands = C.length;
-    if (t) { if (hands < 2) hire(s, U, r[4], FOUND.crew - hands); if (S[UGS.shore] < 25) { /* on n'abat rien : on attend du bois */ } else { const k = r[3] === 2 ? G.coal : G.ore; t.g[k] = r1(Math.max(t.g[k], Math.min(FOUND.cap, t.g[k] + hands * MINE.cut * FOUND.yield * (t.g[G.tool] >= 1 ? 1 : 0.6)))); t.g[G.tool] = r1(Math.max(0, t.g[G.tool] - hands * 0.02)); } }
+    if (t) { if (hands < 2) hire(s, U, r[4], FOUND.crew - hands); if (S[UGS.shore] < 25) { /* on n'abat rien : on attend du bois */ } else { const k = VEIN[U.ore].eco; t.g[k] = r1(Math.max(t.g[k], Math.min(FOUND.cap, t.g[k] + hands * MINE.cut * FOUND.yield * (t.g[G.tool] >= 1 ? 1 : 0.6)))); t.g[G.tool] = r1(Math.max(0, t.g[G.tool] - hands * 0.02)); } }
     let w = S[UGS.shore] - hands * 3; if (w < 80 && t) { const k = t.g[G.plank] >= 1 ? G.plank : t.g[G.wood] >= 2 ? G.wood : -1; if (k >= 0) { t.g[k] = r1(t.g[k] - (k === G.wood ? 2 : 1)); w += 14; } } else if (w < 80 && d && hands && (d.stock.plank | 0) > 0) { d.stock.plank--; w += 14; }
     S[UGS.shore] = Math.max(0, Math.min(100, r1(w))); if (d && hands && S[UGS.shore] < 30) s.events.push({ t: 'mine_weak', key: U.key, x: r[0], y: r[1], tick: s.tick });
   }

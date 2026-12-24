@@ -20,7 +20,7 @@ import { stepBorders } from './zone_border.js';
 // least : jours qu'un état tient au moins ; margin : ce dont un autre doit le dépasser ; ease : part du chemin faite par jour ; held : [base, poids du
 // contrôle perdu] ; rot : [poids, retard] de la corruption (une terre à peine tachée ne compte pas) ; calm : ce que la corruption et les bêtes ôtent à la paix ; home : avance de la paix au Foyer, au premier jour
 export const MOOD = Object.freeze({ least: 3, margin: 8, ease: 1 / 3, held: Object.freeze([36, 2]), rot: Object.freeze([1.3, -8]), calm: Object.freeze([0.5, 0.4]), home: 16, fade: 0.96,
-  kill: Object.freeze({ band: 3, hold: 4, gang: 2, ghoul: 3, pack: 1, bear: 1, apex: 6, civil: -6 }), built: 0.5, foyer: 12, quest: 5, help: 0.4 });
+  kill: Object.freeze({ band: 3, hold: 4, gang: 2, ghoul: 3, pack: 1, bear: 1, apex: 6, golem: 4, vampire: 6, circle: 4, alpha: 6, nomad: -6, camp: -6, hermit: -6, civil: -6 }), built: 0.5, foyer: 12, quest: 5, help: 0.4 });
 const FL = MATH_CAPS.FLAGS, mid = (v) => Math.max(-100, Math.min(100, Math.round(v * 10) / 10));
 
 export function stepZoneMood(s, G, Z, beat, t) {
@@ -49,7 +49,7 @@ function markTap(s, evs) {
   const p = s.playerIdx; if (p < 0 || !s.w || !s.w.zn) return;
   const ours = (i) => i === p || (i >= 0 && !!s.ext[i] && !!s.ext[i].follow), byte = (i) => (s.dv.getUint8(i * 64 + 9) & 0x80 ? 0 : s.dv.getUint8(i * 64 + 8));
   for (const e of evs) {
-    if (e.t === 'death' && e.idx >= 0 && e.idx < s.npcCount && ours(e.by ?? -1)) { const f = s.dv.getUint32(e.idx * 64 + 32, true), r = recOf(s, (s.ext[e.idx] || {}).grp); mark(s, byte(e.idx), r ? MOOD.kill[r.k] || 0 : f & FL.HOSTILE ? MOOD.kill.band : f & FL.BEAST ? 0 : MOOD.kill.civil); }
+    if (e.t === 'death' && e.idx >= 0 && e.idx < s.npcCount && ours(e.by ?? -1)) { const f = s.dv.getUint32(e.idx * 64 + 32, true), x = s.ext[e.idx] || {}, r = recOf(s, x.grp); mark(s, byte(e.idx), x.alf ? MOOD.kill.alpha : r ? MOOD.kill[r.k] || 0 : f & FL.HOSTILE ? MOOD.kill.band : f & FL.BEAST ? 0 : MOOD.kill.civil); }
     else if (e.t === 'placed' && e.x !== undefined && (s.structures || []).some((q) => q.owner === p && q.x === e.x && q.y === e.y && !q.broken)) mark(s, zoneAt(s, e.x, e.y), MOOD.built); // un ouvrage à lui : pas l'arbre qu'il abat
     else if (e.t === 'quest_done') mark(s, byte(p), MOOD.quest);
     else if (e.t === 'deed' && SETTLEMENTS[e.town] && DEEDS[e.kind] && !/^slay/.test(e.kind)) mark(s, SETTLEMENTS[e.town].zone, DEEDS[e.kind][0] * MOOD.help); // un bourg aidé, ou lésé (repute.commit)

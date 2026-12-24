@@ -42,7 +42,7 @@ const BY_TRADE = { hunter: M('wolf', 'boar', 'stag', 'trap') | MF((f) => f.game)
   peasant: M('boar') | MF((f) => f.prey && f.prey.includes('chicken')), smith: M('forge'), miner: M('ore'), logger: M('wood', 'bear'), fisher: M('fish'), herbalist: M('herbs', 'brew'), priest: M('herbs') | MF((f) => f.carrion),
   innkeeper: M('cook', 'haggle'), merchant: M('haggle'), groom: M('tame'), miller: M('cook'), mage: M('wyrm', 'brew'), beggar: M('haggle') };
 const BEASTS = M('wolf', 'boar', 'bear', 'stag', 'bandit') | MF(() => 1);
-const DEN = new Set(['pack', 'bear', 'apex', 'band', 'lynx', 'ghoul']); // ce qui gîte et menace (registre des causes) ; la harde, seuls chasseurs et éclaireurs en parlent
+const DEN = new Set(['pack', 'bear', 'apex', 'band', 'lynx', 'ghoul', 'golem', 'vampire', 'circle']); // ce qui gîte et menace (registre des causes) ; la harde, seuls chasseurs et éclaireurs en parlent
 
 // Ce que i sait de naissance et de métier (sans ce qu'il a appris) : caché pour la journée (s._lo, jamais sauvegardé).
 function innate(s, i) {

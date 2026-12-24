@@ -34,8 +34,8 @@ faunaNeeds.giver = giverOf;
 export function faunaNeeds(s) {
   const out = [];
   for (const c of causesOf(s)) {
-    if (c.kind === 'fox' || c.kind === 'lynx') {
-      const T = SETTLEMENTS[c.town]; if (!T || c.doing !== 'raid' || c.toll < FNEED.toll) continue;
+    if (c.kind === 'fox' || c.kind === 'lynx' || c.kind === 'vampire') {
+      const T = SETTLEMENTS[c.town]; if (!T || (c.doing !== 'raid' && c.doing !== 'sleepers') || c.toll < FNEED.toll) continue;
       const giver = giverOf(s, T.id, c.kind === 'fox' ? ['farmer', 'peasant', 'hunter'] : ['hunter', 'farmer', 'peasant']); if (giver < 0) continue;
       const fox = c.kind === 'fox', own = FAUNA[c.sp] && FAUNA[c.sp].need, key = own ? c.sp : c.kind, n = own ? Math.min(3, c.n) : 1, rw = (own ? own[2] : FNEED[c.kind]) * n; // need : [titre, plainte, cuivres par tête] sur la fiche (rat géant, basilic, troll)
       out.push({ id: key + ':' + T.id, k: c.kind, town: T.id, giver, kind: 'hunt', key, n, x: c.x, y: c.y, rw, pay: 'town', ti: own ? own[0] : fox ? 'Le renard du poulailler' : 'Le lynx des chèvres',
