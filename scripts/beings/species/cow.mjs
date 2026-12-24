@@ -157,7 +157,7 @@ export default {
     let f = -1;
     for (const [p, r] of PATCH) f = Math.max(f, 1 - Math.hypot((wx - p[0]) / r[0], (wy - p[1]) / r[1], (wz - p[2]) / r[2]));
     f += (g - 0.5) * 0.06;
-    let isRed = K.sstep(-0.02, 0.02, f);
+    let isRed = K.sstep(-0.07, 0.07, f); // bord des taches adouci (1 a 2 pixels)
     let col = K.mix(white, cream, K.sstep(0.2, -0.8, c.ny) * 0.5 + (n - 0.5) * 0.3); // dessous un peu jauni
     const rc = K.mix(red, redD, K.sstep(0.35, 0.75, n) * 0.7);
     const u = hu(c.y, c.z), v = hv(c.y, c.z), xh = ax / HS, head = part === 'head' && tag !== 'neck' && tag !== 'dewlap';
@@ -169,6 +169,7 @@ export default {
     isRed *= K.sstep(0.42, 0.52, c.y + (n - 0.5) * 0.12); // bas des pattes blancs
     if (tag === 'tail') isRed *= K.sstep(0.8, 0.95, c.y);
     col = K.mix(col, rc, isRed);
+    { const nk = 1 - Math.hypot(wx / 0.4, (wy - 1.27) / 0.27, (wz - 0.7) / 0.33); if (nk > 0.12 && c.y > 0.9) { isRed = Math.max(isRed, K.sstep(0.12, 0.2, nk)); col = K.mix(col, rc, isRed); } } // trois eclats blancs retires de la tache rousse du cou
     if (tag === 'ear' && c.nz > 0.2) col = K.mix(pink, K.hex(0xa5705f), K.sstep(0.1, 0.26, ax)); // dedans de l'oreille
     if (tag === 'udder' || tag === 'teat') col = K.mix(pink, K.hex(0xedc7b4), K.sstep(0.5, 0.72, c.y) * 0.7 + (n - 0.5) * 0.3);
     if (head) {

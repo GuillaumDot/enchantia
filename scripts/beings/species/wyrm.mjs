@@ -70,17 +70,19 @@ export default {
     let col = mix(hex(0x46504e), hex(0x6c7a72), n), sc;
     if (HEAD(c.y, c.z)) {
       if ((g === 'snout' && c.ny < -0.5 && c.y < 2.16 && c.z > 0.86) || (g === 'jaw' && c.ny > 0.35 && c.z > 0.8)) return mix(hex(0xa84848), hex(0x5e222a), n);
-      const u = Math.abs(((c.z * 21 + c.y * 9) % 1 + 1) % 1 - 0.5), v = Math.abs(((c.x * 21 + c.y * 14) % 1 + 1) % 1 - 0.5); sc = Math.max(u, v);
+      { const S = 26, u = c.z * S + c.y * S * 0.6, v = c.x * S, p = ((u + v) % 1 + 1) % 1, q = ((u - v) % 1 + 1) % 1; sc = Math.max(Math.abs(p - 0.5), Math.abs(q - 0.5)); } // mêmes losanges, plus petits sur la tête
       col = mix(col, hex(0x2e3634), sstep(2.24, 2.34, c.y) * 0.5); col = mix(col, hex(0xb9aa84), sstep(2.0, 1.9, c.y) * 0.55 * (g === 'jaw' ? 1 : 0));
       const r = Math.hypot(c.z - 0.909, c.y - 2.262); if (r < 0.055) col = mix(col, hex(0x242a2e), sstep(0.055, 0.035, r) * 0.8);
       if (Math.hypot(c.z - 1.325, c.y - 2.19, (Math.abs(c.x) - 0.05) * 1.2) < 0.017) return [0.1, 0.07, 0.07];
       return mul(col, 1.06 - 0.36 * sstep(0.4, 0.5, sc));
     }
     const F = proj(c.x, c.y, c.z), dx = c.x - F.c[0], dy = c.y - F.c[1], dz = c.z - F.c[2], a = Math.atan2(dx * F.e[0] + dy * F.e[1] + dz * F.e[2], dx * F.d[0] + dy * F.d[1] + dz * F.d[2]), av = Math.abs(a);
-    if (av > 2.35) { const b = (F.s * 11) % 1; return mul(mix(hex(0xb5a684), hex(0x7d7058), n), 0.7 + 0.42 * sstep(0, 0.35, b) - 0.12 * sstep(0.8, 1, b)); } // plaques du ventre
-    const S = 12.5, N = 9, u = F.s * S, v = (a / Math.PI) * N, p = ((u + v) % 1 + 1) % 1, q = ((u - v) % 1 + 1) % 1; sc = Math.max(Math.abs(p - 0.5), Math.abs(q - 0.5)); // écailles en losanges
+    const edge = 2.35 + 0.22 * (K.noise(F.s * 7, 0.3, 0) - 0.5) * 2 + 0.08 * Math.sin(F.s * 23); // bord du ventre irrégulier
+    if (av > edge) { const b = (F.s * 11) % 1; return mul(mix(hex(0xb5a684), hex(0x7d7058), n), 0.7 + 0.42 * sstep(0, 0.35, b) - 0.12 * sstep(0.8, 1, b)); } // plaques du ventre
+    const S = 9 + 12 * (1 - F.seg), N = 6 + 7 * (1 - F.seg), u = F.s * S, v = (a / Math.PI) * N, p = ((u + v) % 1 + 1) % 1, q = ((u - v) % 1 + 1) % 1; sc = Math.max(Math.abs(p - 0.5), Math.abs(q - 0.5)); // écailles en losanges
     col = mix(col, hex(0x2a3130), sstep(1.0, 0.25, av) * 0.65); col = mix(col, hex(0x9a9474), sstep(1.8, 2.35, av) * 0.5); // dos sombre, flancs clairs
     const band = Math.sin(F.s * 5.2 + 1.3 * n); col = mix(col, hex(0x262c2b), sstep(0.35, 0.8, band) * sstep(2.0, 1.2, av) * 0.5); // larges bandes
-    return mul(col, (0.92 + 0.25 * (p + q) / 2) * (1 - 0.45 * sstep(0.4, 0.49, sc)));
+    if (av < 0.55 && F.seg > 0.12) col = mix(col, hex(0xb8b090), 0.45 * sstep(0.55, 0.2, av) * (0.55 + 0.45 * sstep(0.3, 0.45, sc))); // plaques claires du dos
+    return mul(col, (0.92 + 0.25 * (p + q) / 2) * (1 - 0.5 * sstep(0.38, 0.48, sc)));
   }
 };

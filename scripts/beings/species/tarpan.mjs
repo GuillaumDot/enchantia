@@ -140,6 +140,11 @@ export default {
       if (Math.abs(d - 0.124) < 0.005 && t > 0.43) return mul(hex(0x3a2c28), 0.8); // bouche
       const r = Math.hypot(t - EYE[0], d - EYE[1]); if (r < 0.032 && x > 0.06) col = mix(col, hex(0x2e2623), sstep(0.032, 0.018, r) * 0.85); // tour de l'œil
     }
+    if (!FACE.has(g) && !leg && c.ny > 0.35 && c.y > 0.95) { // dos lisible : raie sombre bordee de clair
+      const ax_ = Math.abs(c.x), lite = sstep(0.03, 0.045, ax_) * sstep(0.11, 0.075, ax_) * sstep(0.35, 0.7, c.ny);
+      col = mix(col, hex(0xcfc6b2), lite * 0.85);
+      col = mix(col, hex(0xbdb4a2), sstep(0.11, 0.16, ax_) * sstep(0.3, 0.22, ax_) * sstep(0.35, 0.7, c.ny) * 0.0);
+    }
     return mul(col, k);
   }
 };

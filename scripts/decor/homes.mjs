@@ -2,7 +2,7 @@
 // rondins, hutte sur pilotis. Même contrat que houses.mjs (house_kit.mjs), sauf la hutte, posée telle quelle sur les lieux d'eau.
 // On monte par ce qu'on voit : soubassement, appuis de fenêtre, lisses, abouts, rive du toit (sock_perch).
 import { cyl } from './kit.mjs';
-import { face, bx, bar, pole, mk, shell, band, posts, stud, brace, win, door, pan, roll, gableRoof, hipRoof, rake, gable, chimney, dormer, battens, stones, tint, C, W, T, DW, DH, PI, SIDES } from './house_kit.mjs';
+import { face, bx, bar, pole, mk, shell, band, posts, stud, brace, win, door, pan, roll, gableRoof, hipRoof, rake, gable, chimney, dormer, battens, stones, mossPatch, tint, C, W, T, DW, DH, PI, SIDES } from './house_kit.mjs';
 
 // Rondin équarri à la hache : nu, deux chanfreins, bouts ; une rainure de 6 cm sépare deux rondins (on y prend pied).
 const log = (a, b, y, z, h = 0.125) => { const e = [z - 0.1, z], P = [[y - h, e[0]], [y - h * 0.45, e[1]], [y + h * 0.45, e[1]], [y + h, e[0]], [y + h, z - 0.24], [y - h, z - 0.24]], mid = [(a + b) / 2, y, z - 0.12], out = [];
@@ -36,13 +36,13 @@ export const MODELS = {
     for (const u of [-1.7, 1.7]) box(0, u); box(PI / 2, 0.6); box(-PI / 2, -0.7); win(K, PI, -1.1, { sh: 0x3b4a35 }); win(K, PI, 1.3, { sh: 0x3b4a35 });
     for (const [yaw, a, b] of [[PI / 2, -2.6, -1.2], [-PI / 2, 2.6, 1.2], [PI, -2.6, -2.0], [PI, 2.6, 2.2]]) brace(K, yaw, a, 0.65, b, 1.75, tb);
     const L = X0, q = 1.25 / tp; // croupettes : le haut de chaque pignon est coupé par un petit pan
-    for (const s of [1, -1]) { const y = s > 0 ? 0 : PI, o = { n: 5, st: 0.06, th: 0.26, yaw: y, jit: 0.08 };
+    for (const s of [1, -1]) { const y = s > 0 ? 0 : PI, o = { n: 5, st: 0.06, th: 0.26, yaw: y, jit: 0.08, sag: 0.1 };
       pan(K, C.thatch, [-L, ye, S], [L, ye, S], [L, yh, S - (yh - ye) / tp], [-L, yh, S - (yh - ye) / tp], o); pan(K, C.thatch, [-L, yh, q], [L, yh, q], [L - 0.9, yr, 0], [-L + 0.9, yr, 0], { ...o, n: 2, th: 0 });
-      pan(K, tint(C.straw, 0.86), [q + 0.02, yh - 0.02, L + 0.02].map((v, i) => (i === 0 ? -q : v)), [q, yh - 0.02, L + 0.02], [0, yr, L - 0.9], [0, yr, L - 0.9], { n: 2, st: 0.05, th: 0.22, yaw: s * PI / 2 }); }
+      pan(K, tint(C.straw, 0.86), [q + 0.02, yh - 0.02, L + 0.02].map((v, i) => (i === 0 ? -q : v)), [q, yh - 0.02, L + 0.02], [0, yr, L - 0.9], [0, yr, L - 0.9], { n: 2, st: 0.05, th: 0.22, yaw: s * PI / 2, sag: 0.1 }); }
     for (let i = 0; i < 6; i++) { const a = -L + 0.86 + i * (2 * L - 1.72) / 6; roll(K, [a, yr + 0.04, 0], [a + (2 * L - 1.72) / 6 - 0.02, yr + 0.04, 0], i & 1 ? 0.2 : 0.23, C.straw); } // faîtière de paille tressée
     for (const yaw of [PI / 2, -PI / 2]) { gable(K, yaw, [[-W, H], [W, H], [W, ys(W) - 0.05], [q, yh - 0.05], [-q, yh - 0.05], [-W, ys(W) - 0.05]], W, tint(C.daub, 0.97)); K.R(bx(-W, W, H - 0.02, H + 0.1, W, W + 0.07, 'B'), tb, yaw); for (const u of [-1.3, 1.3]) stud(K, yaw, u, H + 0.1, ys(1.3) - 0.35, tb, { roof: 1 }); win(K, yaw, 0, { y: 3.1, w: 0.5, h: 0.5, sh: null, roof: 1, fr: tb }); }
     dormer(K, 0, 0, W - 0.5, ys, tp, { w: 1.1, h: 0.46, p: 0.45, ov: 0.18, cw: C.daub, cr: C.thatch, fr: tb });
-    chimney(K, -1.9, -0.5, ys(0.5) - 0.5, yr + 0.55, 0.62, 0.62, C.stone); for (const [x, z] of [[1.9, 1.6], [-0.9, 2.3], [2.3, -1.4]]) K.R(face([[x - 0.35, ys(Math.abs(z) + 0.2) + 0.1, z + Math.sign(z) * 0.2], [x + 0.3, ys(Math.abs(z) + 0.25) + 0.1, z + Math.sign(z) * 0.25], [x + 0.36, ys(Math.abs(z) - 0.2) + 0.1, z - Math.sign(z) * 0.2], [x - 0.2, ys(Math.abs(z) - 0.28) + 0.1, z - Math.sign(z) * 0.28]]), C.moss, 0, { jit: 0.1 }); // mousse
+    chimney(K, -1.9, -0.5, ys(0.5) - 0.5, yr + 0.55, 0.62, 0.62, C.stone); for (const [x, z, rx, rz] of [[1.9, 2.55, 0.55, 0.32], [-0.9, 2.6, 0.6, 0.3], [2.3, -2.5, 0.5, 0.32], [-1.45, -0.5, 0.22, 0.5], [-1.9, -0.95, 0.45, 0.2]]) mossPatch(K, x, z, rx, rz, (x, z) => ys(Math.abs(z)) + 0.06); // mousse en bas de pente et contre la souche
     m.sock('perch', [1.8, ys(W - 0.05) + 0.1, W - 0.05], 0);
   } },
   // Demeure : rez-de-chaussée de pierre, auvent d'ardoise à 3,4 m, étage à pans de bois en encorbellement, oriel, haut toit à croupes,
@@ -75,9 +75,9 @@ export const MODELS = {
     for (const yaw of SIDES) stones(K, yaw, yaw ? [[-1.9, 0.55], [-0.5, 0.5], [0.9, 0.58], [2.2, 0.5]] : [[-2.4, 0.55], [-1.2, 0.5], [1.25, 0.55], [2.3, 0.5]], C.pale, { z: W + 0.05 });
     const WN = [[-1.75, 1.75], [0.9], [-1.4, 1.4], [-1]]; SIDES.forEach((yaw, i) => { for (const u of WN[i]) win(K, yaw, u, { y: 1.2, h: 0.52, sh: 0x6a3a26 }); battens(K, yaw, 1.05, 2.3, i ? WN[i] : [...WN[i], 0], bd, { clear: 0.7 }); });
     door(K, { col: 0x6a3a26 });
-    pan(K, C.shingle, [-X0, ye, Sf], [X0, ye, Sf], [X0, yr, zr], [-X0, yr, zr], { n: 5, th: 0.11 }); pan(K, C.shingle, [-X0, ye, -Sb], [X0, ye, -Sb], [X0, yr, zr], [-X0, yr, zr], { n: 8, th: 0.11 });
+    pan(K, C.shingle, [-X0, ye, Sf], [X0, ye, Sf], [X0, yr, zr], [-X0, yr, zr], { n: 5, th: 0.11, sag: 0.1 }); pan(K, C.shingle, [-X0, ye, -Sb], [X0, ye, -Sb], [X0, yr, zr], [-X0, yr, zr], { n: 8, th: 0.11, sag: 0.1 });
     for (let i = 0; i < 6; i++) roll(K, [-X0 + i * X0 / 3, yr + 0.03, zr], [-X0 + (i + 1) * X0 / 3 - 0.03, yr + 0.03, zr], i & 1 ? 0.1 : 0.12, 0x3a2f1d);
-    for (const [x, z, a, b] of [[-1.6, -1.9, 1.3, 0.8], [1.4, -2.6, 1.0, 0.5], [2.0, 2.0, 0.7, 0.6], [0.3, -0.6, 0.8, 0.5]]) K.R(face([[x - a / 2, ys(z - b / 2) + 0.07, z - b / 2], [x + a / 2, ys(z - b * 0.4) + 0.07, z - b * 0.4], [x + a * 0.4, ys(z + b / 2) + 0.07, z + b / 2], [x - a * 0.45, ys(z + b * 0.35) + 0.07, z + b * 0.35]]), C.moss, 0, { jit: 0.12 }); // mousse
+    for (const [x, z, rx, rz] of [[-1.6, 2.6, 0.65, 0.34], [1.4, 2.65, 0.55, 0.3], [2.0, -2.7, 0.5, 0.32], [-2.25, 0.35, 0.22, 0.5], [-1.8, -0.2, 0.45, 0.2]]) mossPatch(K, x, z, rx, rz, (x, z) => ys(z) + 0.05); // mousse en bas de pente et contre la souche
     for (const [yaw, q] of [[PI / 2, -1], [-PI / 2, 1]]) { // pignons (u = q·z)
       gable(K, yaw, [[-W, H], [W, H], [W, ys(q * W) - 0.03], [q * zr, yr - 0.06], [-W, ys(-q * W) - 0.03]], W, tint(bd, 0.95)); battens(K, yaw, H, (u) => ys(q * u) - 0.12, [q * zr], bd, { roof: 1, clear: 0.5 });
       rake(K, yaw, q * (Sf + 0.03), ye, q * zr, yr, X0 + 0.02, tb, { w: 0.18 }); rake(K, yaw, -q * (Sb + 0.03), ye, q * zr, yr, X0 + 0.02, tb, { w: 0.18 }); K.R(bx(-W, W, H - 0.04, H + 0.08, W, W + 0.07, 'B'), tb, yaw);

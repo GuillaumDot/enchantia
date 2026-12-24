@@ -80,13 +80,25 @@ export function door(K, o = {}) { // vantail fermé en retrait dans l'ouverture,
   K.m.sock('door', [0, 0, W], 180);
 }
 // Pan de toit en rangs qui se recouvrent : bas (A, B) vers haut (D, C), chaque rang relevé de st sur le précédent, rive épaisse de th.
+// Pan de toit : chaque rang est relevé de st ; à partir du deuxième, la contremarche est VERTICALE (vue d'en haut elle ne scintille plus).
+// row : pas des rangs le long de la pente (limites sur des multiples de row) ; sag : faîte affaissé de sag au milieu, le long de l'axe du faîte.
 export function pan(K, col, A, B, C2, D, o = {}) {
-  const { n = 6, st = 0.045, th = 0.12, yaw = 0, jit = 0.07, dark = 0.12 } = o; let N = unit(cross(sub(B, A), sub(D, A))); if (N[1] < 0) N = mul(N, -1);
-  const up = mul(N, st), far = lerp(D, C2, 0.5);
-  for (let i = 0; i < n; i++) {
-    const a = lerp(A, D, i / n), b = lerp(B, C2, i / n), d = lerp(A, D, (i + 1) / n), c = lerp(B, C2, (i + 1) / n), a1 = add(a, up), b1 = add(b, up);
-    const lo = i || !th ? [a, b] : [[a[0], a[1] - th, a[2]], [b[0], b[1] - th, b[2]]];
-    K.R([...face([a1, b1, c, d]), ...face([lo[0], lo[1], b1, a1], far)], tint(col, K.r(1 - jit, 1 + jit) * (1 - dark + dark * (i + 1) / n)), yaw, { jit: 0.03 });
+  const { th = 0.12, yaw = 0, jit = 0.07, dark = 0.12, row = 0, sag = 0, nx = 2 } = o, st = Math.min(0.06, Math.max(0.045, o.st ?? 0.045)); let N = unit(cross(sub(B, A), sub(D, A))); if (N[1] < 0) N = mul(N, -1);
+  const up = mul(N, st), far = lerp(D, C2, 0.5), drop = [0, st / Math.max(N[1], 0.3), 0];
+  const Ls = Math.hypot(...sub(D, A)); let ts;
+  if (row > 0) { ts = [0]; for (let k = 1; k * row < Ls - row * 0.45; k++) ts.push(k * row / Ls); ts.push(1); } else ts = Array.from({ length: (o.n || 6) + 1 }, (_, i) => i / (o.n || 6));
+  const ax = Math.abs(B[0] - A[0]) >= Math.abs(B[2] - A[2]) ? 0 : 2, xs = [A[ax], B[ax], C2[ax], D[ax]], xc = (Math.min(...xs) + Math.max(...xs)) / 2, hx = Math.max(0.01, (Math.max(...xs) - Math.min(...xs)) / 2);
+  const seg = sag ? nx : 1;
+  for (let j = 0; j < seg; j++) {
+    const u0 = j / seg, u1 = (j + 1) / seg;
+    const a0 = lerp(A, B, u0), b0 = lerp(A, B, u1), c0 = lerp(D, C2, u1), d0 = lerp(D, C2, u0);
+    const dn = (P, t) => sag ? [P[0], P[1] - sag * (1 - ((P[ax] - xc) / hx) ** 2) * t, P[2]] : P; // l'affaissement croît vers le faîte
+    for (let i = 0; i < ts.length - 1; i++) {
+      const t0 = ts[i], t1 = ts[i + 1];
+      const a = dn(lerp(a0, d0, t0), t0), b = dn(lerp(b0, c0, t0), t0), d = dn(lerp(a0, d0, t1), t1), c = dn(lerp(b0, c0, t1), t1), a1 = add(a, up), b1 = add(b, up);
+      const lo = i ? [sub(a1, drop), sub(b1, drop)] : !th ? [a, b] : [[a[0], a[1] - th, a[2]], [b[0], b[1] - th, b[2]]];
+      K.R([...face([a1, b1, c, d]), ...face([lo[0], lo[1], b1, a1], far)], tint(col, K.r(1 - jit, 1 + jit) * (1 - dark + dark * t1)), yaw, { jit: 0.03 });
+    }
   }
 }
 export function roll(K, P0, P1, r, col, yaw = 0, o = {}) { // boudin de faîtage ou d'arêtier le long d'une arête
@@ -96,19 +108,33 @@ export function roll(K, P0, P1, r, col, yaw = 0, o = {}) { // boudin de faîtage
 }
 export function gableRoof(K, col, o) { // deux pans, faîte le long de X (repère tourné de yaw) : rives à ±S, pignons de -X1 à X0
   const { ye, yr, S, X0, X1 = X0, yaw = 0, rc = col, rr = 0.11, seg = 1 } = o;
+  const sg = o.sag || 0, ns = sg ? Math.max(seg, 3) : seg, xm = (X0 + X1) / 2, xmid = (X0 - X1) / 2, mid = (x) => sg * Math.max(0, 1 - ((x - xmid) / xm) ** 2);
   for (const s of [1, -1]) pan(K, col, [-X1, ye, s * S], [X0, ye, s * S], [X0, yr, 0], [-X1, yr, 0], o);
-  for (let i = 0; i < seg; i++) { const a = -X1 - 0.03 + (X0 + X1 + 0.06) * i / seg, b = -X1 - 0.03 + (X0 + X1 + 0.06) * (i + 1) / seg; roll(K, [a, yr + 0.03, 0], [b - (seg > 1 ? 0.03 : 0), yr + 0.03, 0], rr * (i & 1 ? 0.9 : 1), tint(rc, K.r(0.9, 1.1)), yaw); }
+  for (let i = 0; i < ns; i++) { const a = -X1 - 0.03 + (X0 + X1 + 0.06) * i / ns, b = -X1 - 0.03 + (X0 + X1 + 0.06) * (i + 1) / ns - (ns > 1 ? 0.03 : 0); roll(K, [a, yr + 0.03 - mid(a), 0], [b, yr + 0.03 - mid(b), 0], rr * (i & 1 ? 0.9 : 1), tint(rc, K.r(0.9, 1.1)), yaw); }
 }
 export function rake(K, yaw, u0, y0, u1, y1, z, col, o = {}) { // planche de rive le long d'un rampant de pignon
   const { w = 0.2, t = 0.07, up = 0.07 } = o, a = [u0, y0 + up, z], b = [u1, y1 + up, z];
   K.R([...face([a, b, [u1, y1 + up - w, z], [u0, y0 + up - w, z]], [(u0 + u1) / 2, (y0 + y1) / 2, z - 1]), ...face([a, b, [u1, y1 + up, z - t], [u0, y0 + up, z - t]])], col, yaw);
 }
 export const gable = (K, yaw, pts, z, col, o = {}) => K.X(!o.main)(face(pts.map((p) => [p[0], p[1], z]), [0, pts[0][1], z - 1]), col, yaw, { jit: 0.03 }); // pan de mur au-dessus de la sablière
+// Plaque de mousse : polygone irrégulier de 7 ou 8 points, posé à 1,5 cm du toit (y = hauteur du toit en (x, z)).
+export function mossPatch(K, cx, cz, rx, rz, ys, col = C.moss) {
+  const n = K.r(0, 1) < 0.5 ? 7 : 8, P = [];
+  for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI + K.r(-0.2, 0.2), k = K.r(0.72, 1.15), x = cx + Math.cos(a) * rx * k, z = cz + Math.sin(a) * rz * k; P.push([x, ys(x, z) + 0.015, z]); }
+  K.R(face(P), col, 0, { jit: 0.12 });
+}
 export function chimney(K, x, z, y0, y1, w, d, col, o = {}) { // souche de cheminée (dans le toit), couronnement, mitres
   const { pots = 0, cap = 0.07, pc = C.tile } = o;
   K.R(bx(x - w / 2, x + w / 2, y0, y1, z - d / 2, z + d / 2, 'DU'), col, 0, { jit: 0.12 });
-  K.R(bx(x - w / 2 - cap, x + w / 2 + cap, y1, y1 + 0.1, z - d / 2 - cap, z + d / 2 + cap), tint(col, 1.18));
-  if (!pots) K.R(bx(x - w / 4, x + w / 4, y1 + 0.1, y1 + 0.105, z - d / 4, z + d / 4, 'DBFLR'), C.soot, 0, { jit: 0 });
+  if (pots) K.R(bx(x - w / 2 - cap, x + w / 2 + cap, y1, y1 + 0.1, z - d / 2 - cap, z + d / 2 + cap), tint(col, 1.18));
+  else { // vrai conduit creux : couronnement en rebord de 12 cm, quatre faces intérieures en suie sur 25 cm
+    const x0 = x - w / 2 - cap, x1 = x + w / 2 + cap, z0 = z - d / 2 - cap, z1 = z + d / 2 + cap, rb = 0.12, hx0 = x0 + rb, hx1 = x1 - rb, hz0 = z0 + rb, hz1 = z1 - rb, yc = y1 + 0.1, yi = yc - 0.25, cc = tint(col, 1.18);
+    K.R([...bx(x0, x1, y1, yc, z0, hz0, 'DB'), ...bx(x0, x1, y1, yc, hz1, z1, 'DB'), ...bx(x0, hx0, y1, yc, hz0, hz1, 'DBLR'), ...bx(hx1, x1, y1, yc, hz0, hz1, 'DBLR')], cc);
+    const q = (P) => face(P, [x, (yi + yc) / 2, z]);
+    K.R([...q([[hx0, yi, hz0], [hx1, yi, hz0], [hx1, yc, hz0], [hx0, yc, hz0]]), ...q([[hx1, yi, hz1], [hx0, yi, hz1], [hx0, yc, hz1], [hx1, yc, hz1]]),
+      ...q([[hx0, yi, hz1], [hx0, yi, hz0], [hx0, yc, hz0], [hx0, yc, hz1]]), ...q([[hx1, yi, hz0], [hx1, yi, hz1], [hx1, yc, hz1], [hx1, yc, hz0]]),
+      ], C.soot, 0, { jit: 0 });
+  }
   for (let i = 0; i < pots; i++) { const px = x + (i - (pots - 1) / 2) * w * 0.55; K.R(bx(px - 0.1, px + 0.1, y1 + 0.1, y1 + 0.38, z - 0.1, z + 0.1, 'DU'), tint(pc, K.r(0.9, 1.1))); K.R(bx(px - 0.1, px + 0.1, y1, y1 + 0.35, z - 0.1, z + 0.1, 'DBFLR'), C.soot, 0, { jit: 0 }); }
 }
 // Lucarne à deux pans posée sur le pan de toit y = ys(z) (repère tourné de yaw), face à zf.

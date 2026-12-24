@@ -5,7 +5,7 @@
 import { cyl, cone, ball, lathe, tris as tri } from './kit.mjs';
 import { face, bx, bar, pole, tint, C, PI } from './house_kit.mjs';
 
-const WD = 0x57432b, DK = 0x35281a, IRON = 0x34353a, HALF = PI / 2, geo = (g) => (Array.isArray(g) ? tri(g) : g), tris = geo;
+const WD = 0x57432b, DK = 0x35281a, IRON = 0x8c8881, HALF = PI / 2, geo = (g) => (Array.isArray(g) ? tri(g) : g), tris = geo;
 const topUv = (r) => (x, y, z) => [x / (2 * r) + 0.5, z / (2 * r) + 0.5]; // braises : texture posée à plat
 const hoop = (r, w, t, n = 12) => [cyl(r, r, w, n, true), cyl(r - t, r - t, w, n, true).scale(-1, 1, 1), ...[1, -1].map((s) => { const P = []; for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI, b = ((i + 1) / n) * 2 * PI, q = (R, k) => [R * Math.sin(k), (s * w) / 2, R * Math.cos(k)]; P.push(...face([q(r, a), q(r, b), q(r - t, b), q(r - t, a)], [0, -s, 0])); } return tris(P); })]; // jante pleine, axe Y
 

@@ -134,6 +134,10 @@ export default {
     if (tag === 'ear') col = c.nz > 0.15 ? K.mix(K.hex(0x7a6258), blk, K.sstep(0.4, 0.8, n)) : blk;
     if (tag === 'tail' || tag === 'tuft') col = K.mix(dark, blk, K.sstep(0.56, 0.5, c.y));
     const k = 0.8 + 0.34 * n + 0.12 * (g - 0.5);
+    if (c.ny > 0.4 && c.part === 'body') { // soies claires sur le dos
+      const br = K.sstep(0.45, 0.75, K.fbm(c.x * 60, c.y * 8, c.z * 60, 2)) * K.sstep(0.4, 0.8, c.ny);
+      col = K.mix(col, K.hex(0xc8b48e), br * 0.75);
+    }
     return [col[0] * k, col[1] * k, col[2] * k];
   }
 };

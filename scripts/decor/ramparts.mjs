@@ -6,7 +6,7 @@
 import { lathe, cyl, box, quad } from './kit.mjs';
 import { KIT } from './walls.mjs';
 
-const { PI, tone, pick, B, extrude, xpoly, spike, facing, paving, turn, ASH, ASH_CORE, ASH_DARK, ASH_LIGHT, VOID, LOG, CUT, TIMBER, PLANK, EARTH } = KIT;
+const { PI, tone, pick, B, extrude, xpoly, spike, facing, facingR, MOSS, paving, turn, ASH, ASH_CORE, ASH_DARK, ASH_LIGHT, VOID, LOG, CUT, TIMBER, PLANK, EARTH } = KIT;
 const B2 = (m, mat, col, at, size, yaw, o = {}) => m.put(box(size[0], size[1], size[2]), mat, col, { at, rot: [0, yaw, 0], ao: 0, jit: 0.04, ...o }); // boîte tournée autour de Y
 const HX = 0.34, HZ = [-1.12, -0.42]; // trappe de la plate-forme (avant le demi-tour : -Z = côté du bourg)
 // Dalle de plate-forme percée de sa trappe : le contour convexe [x, z] coupé en quatre morceaux autour du trou, tiré de y0 à y1.
@@ -27,15 +27,15 @@ export const MODELS = {
     const S = 'stone_castle', D = 'stone_castle_dark', L = 1.02, ZO = 0.72, ZB = -0.78, ZI = -0.92, WALK = 2.3, PI0 = 0.46, PO = 0.8;
     m.put(xpoly([[ZO, 0], [0.88, 0], [ZO, 0.5]], -L, L), D, ASH_DARK, { jit: 0.04 }); // talus
     B(m, D, ASH_CORE, -L, L, 0, WALK, ZB, ZO, { jit: 0.03 }); // âme du mur
-    facing(m, S, ASH, 'z', ZO, 1, -L, L, 0.5, 2.0, { h: 0.3, len: 0.38 });
+    facingR(m, S, ASH, 'z', ZO, 1, -L, L, 0.5, 2.0, { h: 0.3, sagRow: 3 });
     for (const x of [-0.62, 0.05, 0.72]) B(m, S, ASH_LIGHT, x - 0.17, x + 0.17, 1.17, 1.3, ZO, ZO + 0.09, { ao: 0 }); // la ligne de prises
     m.put(quad([0.015, 1.34, ZO + 0.02], [0.085, 1.34, ZO + 0.02], [0.085, 1.96, ZO + 0.02], [0.015, 1.96, ZO + 0.02]), D, VOID, { jit: 0, ao: 0 }); // archère
     for (let i = 0; i < 6; i++) { const x = -0.85 + i * 0.34; m.put(xpoly([[ZO, 1.98], [PO, 2.12], [PO, 2.2], [ZO, 2.2]], x - 0.07, x + 0.07), D, ASH_DARK, { ao: 0 }); } // corbeaux sous le parapet
     B(m, D, ASH_DARK, -L, L, 2.2, WALK, PI0, PO + 0.02, { ao: 0 }); B(m, D, ASH_CORE, -L, L, WALK, 2.95, PI0, PO, { ao: 0 }); // bandeau, parapet
-    facing(m, S, ASH, 'z', PO, 1, -L, L, WALK, 2.95, { h: 0.33, len: 0.4, ao: 0 }); facing(m, S, ASH, 'z', PI0, -1, -L, L, WALK, 2.95, { h: 0.33, len: 0.4, ao: 0 });
-    for (const x of [-0.68, 0, 0.68]) { B(m, S, pick(m, ASH), x - 0.21, x + 0.21, 2.95, 3.39, PI0, PO, { ao: 0, jit: 0.04 }); B(m, S, ASH_LIGHT, x - 0.23, x + 0.23, 3.39, 3.45, PI0 - 0.02, PO + 0.02, { ao: 0, jit: 0.03 }); } // merlons coiffés
+    facingR(m, S, ASH, 'z', PO, 1, -L, L, WALK, 2.95, { h: 0.33, ao: 0 }); facingR(m, S, ASH, 'z', PI0, -1, -L, L, WALK, 2.95, { h: 0.33, ao: 0 });
+    [-0.765, -0.255, 0.255, 0.765].forEach((x, i) => { const hb = i === 1 ? 3.2 : 3.39; B(m, S, i === 1 ? tone(pick(m, ASH), 1.2) : pick(m, ASH), x - 0.115, x + 0.115, 2.95, hb, PI0, PO, { ao: 0, jit: 0.04 }); B(m, S, i === 1 ? ASH_LIGHT : MOSS, x - 0.125, x + 0.125, hb, hb + 0.06, PI0 - 0.02, PO + 0.02, { ao: 0, jit: 0.03 });  }); // 4 merlons de 0,23 m, un rompu, mousse sur les coiffes
     paving(m, S, ASH, 2.954, -L, L, PI0, PO, 5, 1); paving(m, S, [ASH_LIGHT, 0x4f5156, 0x5b5c5f], WALK + 0.004, -L, L, ZI + 0.12, PI0, 5, 3); // dessus du parapet, dalles
-    facing(m, S, ASH, 'z', ZB, -1, -L, L, 0, 1.86, { h: 0.31, len: 0.4 }); // parement du bourg, entre les contreforts
+    facingR(m, S, ASH, 'z', ZB, -1, -L, L, 0, 1.86, { h: 0.31 }); // parement du bourg, entre les contreforts
     for (const x of [-0.68, 0, 0.68]) { B(m, D, ASH_CORE, x - 0.12, x + 0.12, 0, 1.86, ZI, ZB, { jit: 0.03 }); facing(m, S, ASH, 'z', ZI, -1, x - 0.12, x + 0.12, 0, 1.86, { h: 0.31, len: 0.5, proud: 0 }); m.put(xpoly([[ZB, 1.62], [ZI, 1.86], [ZB, 1.86]], x - 0.24, x + 0.24), D, ASH_DARK, { ao: 0 }); } // contreforts et leurs corbeaux
     B(m, D, ASH_DARK, -L, L, 1.86, WALK, ZI, ZB, { ao: 0, jit: 0.03 }); facing(m, S, [ASH_LIGHT, 0x505257], 'z', ZI, -1, -L, L, 1.86, 2.26, { h: 0.4, len: 0.42, ao: 0, proud: 0 }); // bandeau qui porte le dallage
     B(m, S, ASH_LIGHT, -L, L, WALK, WALK + 0.09, ZI - 0.02, ZI + 0.12, { ao: 0, jit: 0.04 }); // rebord

@@ -158,6 +158,10 @@ export default {
       const e = hd(EYE[0], EYE[1]), de = Math.hypot(ax - EX, c.y - e[1], c.z - e[2]); fc = K.mix(fc, black, K.sstep(0.027, 0.019, de) * 0.9); // tour de l'œil
       col = K.mix(col, fc, face);
     }
+    if (tag !== 'ear' && c.ny > 0.35 && c.part === 'body') { // dos lisible : raie sombre bordee de clair
+      const lite = K.sstep(0.03, 0.045, ax) * K.sstep(0.1, 0.07, ax) * K.sstep(0.35, 0.7, c.ny);
+      col = K.mix(col, K.hex(0xc9b48a), lite * 0.8);
+    }
     return [col[0] * k, col[1] * k, col[2] * k];
   }
 };

@@ -120,16 +120,16 @@ export default {
     // nom vu, et une pièce nette (nappe « #n:étiquette ») reprend son étiquette au lieu de celle de la chair voisine.
     if (c.part !== undefined) LAST = c.part;
     const part = LAST || '', tag = part[0] === '#' ? part.slice(part.indexOf(':') + 1) : c.tag, ax = Math.abs(c.x);
-    const cream = K.hex(0xe8dec7), deep = K.hex(0x91866f), dirt = K.hex(0xb7a88c), light = K.hex(0xf6f0e0), dark = K.hex(0x4a4440), black = K.hex(0x1f1b1a);
+    const cream = K.hex(0xe8dec7), deep = K.hex(0x6e6552), dirt = K.hex(0xb7a88c), light = K.hex(0xf6f0e0), dark = K.hex(0x4a4440), black = K.hex(0x1f1b1a);
     const hu = ((c.z - P0[2]) * CT - (c.y - P0[1]) * ST) / HS, hv = ((c.y - P0[1]) * CT + (c.z - P0[2]) * ST) / HS, hx = ax / HS; // place dans le repère de la tête
     if (tag === 'eye') { const e = hd(EYE[0], EYE[1]), du = (c.z - e[2]) * CT - (c.y - e[1]) * ST, dv = (c.y - e[1]) * CT + (c.z - e[2]) * ST; // iris ambré, pupille en barre horizontale
       return Math.abs(dv) < 0.0038 && Math.abs(du) < 0.01 ? [0.05, 0.04, 0.04] : K.mix(K.hex(0xb08a45), K.hex(0x5a4020), K.sstep(0.006, 0.014, Math.hypot(du, dv))); }
     if (tag === 'hoof') return K.mix([0.2, 0.18, 0.16], [0.12, 0.105, 0.1], K.sstep(0.03, 0.01, c.y));
     const n = K.fbm(c.x * 14, c.y * 14, c.z * 14, 3), g = K.fbm(c.x * 90, c.y * 90, c.z * 90, 2);
     // laine : grosses boucles éclairées par le haut, petites boucles dedans, creux plus sombres ; dessus clair, dessous et bas de toison plus sales
-    const wx = c.x * 22 + n * 1.2, wy = c.y * 22, wz = c.z * 22 + n * 1.2, d1 = K.spots(wx, wy, wz), d2 = K.spots(c.x * 64, c.y * 64 + 7, c.z * 64);
+    const wx = c.x * 12 + n * 1.2, wy = c.y * 12, wz = c.z * 12 + n * 1.2, d1 = K.spots(wx, wy, wz), d2 = K.spots(c.x * 64, c.y * 64 + 7, c.z * 64);
     const emb = Math.max(-1, Math.min(1, (K.spots(wx, wy + 0.22, wz) - K.spots(wx, wy - 0.22, wz)) * 2.2));
-    const w = Math.max(0, 1 - 0.55 * K.sstep(0.5, 0.95, d1) - 0.25 * K.sstep(0.45, 0.9, d2) + 0.2 * emb);
+    const w = Math.max(0, 1 - 0.8 * K.sstep(0.42, 0.9, d1) - 0.2 * K.sstep(0.45, 0.9, d2) + 0.35 * emb);
     let wool = K.mix(deep, cream, Math.min(1, w));
     wool = K.mix(wool, light, 0.4 * K.sstep(0.1, 0.9, c.ny) * Math.min(1, w));
     wool = K.mix(wool, dirt, Math.min(1, 0.45 * K.sstep(0.0, -0.8, c.ny) + 0.5 * K.sstep(0.42, 0.28, c.y)));

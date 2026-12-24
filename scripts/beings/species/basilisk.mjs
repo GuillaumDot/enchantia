@@ -148,6 +148,10 @@ export default {
     if (tag === 'nostril' && c.nz > 0.2 && c.ny > -0.2) col = mix(col, black, 0.85);
     if (tag === 'tail') col = mix(col, black, sstep(-1.78, -1.9, c.z) * 0.8); // bout de queue noir
     const sc = K.spots(c.x * 30, c.y * 30, c.z * 30); // écailles
+    if (c.ny > 0.45 && !leg && c.part !== 'head') { // plaques claires du dos
+      const pl = sstep(0.35, 0.48, Math.abs(((c.z * 9) % 1 + 1) % 1 - 0.5)) * sstep(0.45, 0.8, c.ny);
+      col = mix(col, hex(0xd6c48a), pl * 0.55);
+    }
     return mul(col, (0.9 + 0.2 * g) * (1 - 0.26 * sstep(0.5, 0.72, sc) * (1 - under * 0.6)));
   }
 };
