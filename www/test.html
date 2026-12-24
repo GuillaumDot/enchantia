@@ -5789,6 +5789,9 @@ await test('Nouvelle déjà sue : « je le savais », d\'où il le tient, c\'est
   const r5 = ask(c, 'tell:src:true'); assert(!bad(r5.text) && TD.knownAt(s, t, A.id).how === 'hero' && r5.mode !== 'src', 'convaincu, il la répète : ' + r5.text);
   // chaque genre de nouvelle, chaque caractère : jamais une phrase cassée
   for (const tm of ['stoic', 'hot', 'bold', 'proud', 'sly', 'dreamy', 'jovial', 'grim', 'curious', 'greedy']) { mood(b, tm); for (const y of TD.tidOf(s).L) for (const l of [KN.knewLine(s, b, y, { k: 'known', d: 5, how: 'rider' }), KN.takeOn(s, b, y)]) assert(!bad(l), tm + ' : ' + l); }
+  const z = getNpc(s, c).bitFlags; setNpc(s, c, { bitFlags: z | FL.HOSTILE }); for (const y of TD.tidOf(s).L) assert(typeof KN.takeOn(s, c, y) === 'string', 'sans métier (brigand) : une phrase, pas une liste'); setNpc(s, c, { bitFlags: z });
+  // ses hauts faits : racontés une fois à celui-ci, il ne fait pas mine de les découvrir après
+  born('feat', { at: far, lv: 2, a: ['camp', 0] }, 'f'); assert(keys(a).includes('boast'), 'un haut fait à raconter'); ask(a, 'boast'); assert(!keys(a).includes('boast') && keys(b).includes('boast'), 'une fois à chacun'); const r6 = ask(b, 'boast'); assert(!bad(r6.text) && /savait|donc toi/.test(r6.text) && !keys(b).includes('boast'), 'le suivant le savait : ' + r6.text);
   // entre habitants : a raconte à b ce que b savait
   const CA = M.tid_carry; let K = null; TD.learn(s, w, A.id, 'walker'); for (const i of [a, b]) CA.give(s, i, w.i); for (let k = 0; k < 400 && !K; k++) K = KN.crossKnown(s, a, b, k * 977) || KN.crossKnown(s, b, a, k * 977);
   assert(K && K.k === 'known' && /^Tu connais la nouvelle/.test(K.line) && !bad(K.line + K.reply) && !Object.keys(s.w).includes('nvt'), 'entre voisins : ' + (K && K.reply)); void NM; void me; void deaf;
@@ -5823,7 +5826,7 @@ await test('Fil de la conversation : l\'essentiel d\'abord, puis une à trois qu
   assert(ask(b, 'fo:think').text.length > 10 && !fo(b).some((y) => /src|think/.test(y.k)), 'et ce qu\'il en pense, une fois');
 });
 await test('Le héros répond : toute question de l\'accueil a deux réponses au moins, l\'habitant réagit à ce qui est vrai (travail, pain, bourse, nom) ; elles s\'effacent dès qu\'on parle d\'autre chose', async () => {
-  const { s, me, IN, RE, KK, RS, role, town, near, bad, mood, ask } = await talkWorld(), TK = M.npc_talk || await import(SRC + 'npc_talk.js'), QU = M.quests || await import(SRC + 'quests.js'), re = (i) => IN.npcChoices(s, i).filter((c) => /^re:/.test(c.k)), kinds = new Set(), e = s.ext[me], p0 = { ...getNpc(s, me) };
+  const { s, me, IN, RE, KK, RS, PT, role, town, near, bad, mood, ask } = await talkWorld(), TK = M.npc_talk || await import(SRC + 'npc_talk.js'), QU = M.quests || await import(SRC + 'quests.js'), re = (i) => IN.npcChoices(s, i).filter((c) => /^re:/.test(c.k)), kinds = new Set(), e = s.ext[me], p0 = { ...getNpc(s, me) };
   const looks = [() => {}, () => { e.gear = { ...e.gear, armor: 'mail' }; }, () => setNpc(s, me, { injuryFlags: 32 }), () => setNpc(s, me, { injuryFlags: 1 }), () => setNpc(s, me, { hp: 5 }), () => { e.bone = 1; }, () => setNpc(s, me, { hunger: 200 })], L = town(0).slice(0, 40), T = ['hot', 'wary', 'curious', 'bold', 'proud', 'gentle', 'greedy', 'sly', 'loyal', 'jovial'];
   for (let l = 0; l < looks.length; l++) {
     e.gear = { weapon: 'fists', armor: null }; delete e.bone; setNpc(s, me, { injuryFlags: 0, hp: p0.maxHp, hunger: 0 }); looks[l]();
@@ -5843,7 +5846,8 @@ await test('Le héros répond : toute question de l\'accueil a deux réponses au
   // le pain se donne à qui a faim, l'aumône part de la bourse, donner son nom délie la langue
   const b = town(0).find((i) => role(i) === 'farmer'); s.ext[b].op = 10; (s.ext[b].inv || (s.ext[b].inv = {})).bread = 3; assert(!/Tiens/.test(ask(b, 're:empty').text) && s.ext[b].inv.bread === 3, 'le héros n\'a pas faim : il le voit'); setNpc(s, me, { hunger: 150 }); const n0 = e.inv.bread | 0; ask(b, 're:empty'); assert(s.ext[b].inv.bread === 2 && (e.inv.bread | 0) === n0 + 1, 'il partage son pain');
   const m = L.find((i) => role(i) === 'farmer' && i !== b); mood(m, 'jovial'); s.ext[m].op = 0; delete s.ext[m].kw; s._rs = null; const nm = ask(m, 're:name').text; assert(RS.tellOf(s, m, 'name').v !== 'tell' || (nm.includes(M.npc_names.personOf(s, m).full) && KK.knowOf(s, m) > 0), 'il se présente à son tour : ' + nm);
-  // « comment vas-tu ? » : son vrai état
+  // « comment vas-tu ? » : son vrai état ; il retourne la question une fois, pas quand il se répète
+  { s.ext[m].op = 20; s._pt = null; s._thd = null; setNpc(s, m, { hunger: 0, thirst: 0, cold: 0, fatigue: 0, copper: 40, disease: 0, hp: getNpc(s, m).maxHp }); near(m); IN.npcChoose.greet(s, m); PT.talkOpen(s, m); const f1 = PT.talkTurn(s, m, 'm_chat', () => ask(m, 'm_chat')); if (/Et toi \?/.test(f1.text)) assert(re(m).length === 2, 'et le héros peut répondre'); const f2 = PT.talkTurn(s, m, 'm_chat', () => ask(m, 'm_chat')); assert(/déjà dit/.test(f2.text) && !re(m).length, 'redemandé : il coupe court, sans rien attendre : ' + f2.text); }
   setNpc(s, m, { hunger: 0, copper: 40, disease: 0, moral: 200, hp: getNpc(s, m).maxHp }); const f0 = RE.fareOf(s, m); setNpc(s, m, { hp: 1 }); assert(/bless|tient/.test(RE.fareOf(s, m)) && RE.fareOf(s, m) !== f0 && IN.npcChoices(s, m).filter((c) => /vas-tu/.test(c.label)).length === 1, 'blessé, il le dit : ' + RE.fareOf(s, m));
 });
 await test('Rencontres : un inconnu vient voir le héros selon son caractère, la nouvelle importante se dit et s\'entend (bulle, plan), deux inconnus s\'abordent', async () => {

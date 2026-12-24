@@ -62,7 +62,7 @@ export function newsChoose(s, i, k) {
   }
   if (k === 'boast') {
     const L = toBoast(s, i), K = p >= 0 ? deedKnown(s, i, p) : null; if (!L.length || p < 0) return { text: K ? knewDeed(s, i, K) : 'On sait déjà tout ça, va.' };
-    for (const t of L) learn(s, t, p, 'hero');
+    for (const t of L) { learn(s, t, p, 'hero'); toldTo.mark(s, i, t.i); }
     s.events.push({ t: 'told', id: L[0].i, by: s.playerIdx, to: i, place: p, boast: L.length, tick: s.tick });
     const st = standing(s, p);
     return { text: st === 'hated' || st === 'feared' || st === 'disliked' ? 'Hm. On verra si c\'est vrai. Les gens d\'ici ont la mémoire longue.'

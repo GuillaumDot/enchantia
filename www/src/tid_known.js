@@ -67,7 +67,7 @@ const sortOf = (t) => { switch (t.k) {
 
 // Ce que i pense de la nouvelle t, en une phrase ('' s'il n'en pense rien de particulier).
 export function takeOn(s, i, t, h = hOf(s, i, t)) {
-  const k = sortOf(t), T = TAKE[k]; if (!T) return ''; if (/^(sick|anger)$/.test(k) && t.at >= 0 && t.at === placeOf(s, i)) return 'On s\'en serait bien passé.'; const r = roleOf(s, i), l = T[tradeOf(s, i)] || T[r] || (r === 'child' ? '' : pick(T[''], h >>> 5));
+  const k = sortOf(t), T = TAKE[k]; if (!T) return ''; if (/^(sick|anger)$/.test(k) && t.at >= 0 && t.at === placeOf(s, i)) return 'On s\'en serait bien passé.'; const r = roleOf(s, i), tr = tradeOf(s, i), l = (tr && T[tr]) || T[r] || (r === 'child' ? '' : pick(T[''], h >>> 5));
   return l || '';
 }
 const kinTo = (s, i, j) => { const e = s.ext[i] || {}; return e.spouse === j || (e.children || []).includes(j) || (e.parents || []).includes(j); };
@@ -102,6 +102,7 @@ export function knewLine(s, i, t, S = stanceOf(s, i, t), to = s.playerIdx) {
 // --- le héros raconte ---
 const heardOf = (s, i) => { const T = transientOf(s), M = T.nvt || (T.nvt = new Map()); return M.get(i) || M.set(i, new Set()).get(i); };
 export const toldTo = (s, i, id) => heardOf(s, i).has(id);
+toldTo.mark = (s, i, id) => { heardOf(s, i).add(id); }; // le héros vient de le lui dire (ses hauts faits : interact_news.js)
 const close = (s, i, t, h) => { const r = roleOf(s, i); return r === 'guard' && sortOf(t) === 'crime' ? 'Je préviens le poste.' : r === 'child' ? 'Je vais le dire à tout le monde !' : pick(['Merci de me l\'avoir dit.', 'J\'en parlerai aux miens.', 'Ce soir, tout le monde le saura.'], h >>> 11); };
 function spread(s, i, t, p) { // il l'apprend, le bourg aussi : la nouvelle vient du héros
   give(s, i, t.i); if (!learn(s, t, p, 'hero')) return false;
