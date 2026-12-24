@@ -22,7 +22,7 @@ import { ZSTATE, SUB } from './zone_canon.js';
 import { foyersOf, zoneState, znOf, ZI, FOYER } from './zone_state.js';
 import { subZoneAt } from './zone_graph.js';
 import { lawOf } from './zone_law.js';
-import { mayCross } from './zone_border.js';
+import { mayCross, passesOf } from './zone_border.js';
 import { walkOf } from './zone_walk.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, FOOD = [0, 1, 2, 3, 11], r1 = (v) => Math.round(v * 10) / 10, LEAVE = { band: 0, pack: 1, ghoul: 2, bear: 3, lynx: 4 }; // qui part d'un pays pacifié, les plus dangereux d'abord
@@ -44,8 +44,8 @@ function crop(s, id, q) {
   return r1(left - part);
 }
 
-function spotIn(s, G, I, R, g, r, z) { // un gîte libre dans la zone z : près d'un foyer désert d'abord (foyer.js le lui donnera), sinon d'un foyer du pays ; pour une bande, à portée d'une route
-  const turn = (Q) => { const k = roll(s, g.id, s.day, Q.length); return [...Q.slice(k), ...Q.slice(0, k)]; }, A = foyersOf(s, z), L = [...turn(A.filter((f) => f.st === FOYER.GONE)), ...turn([...A.filter((f) => f.st !== FOYER.GONE), G.zones[z - 1].poles[SUB.MOBS - 1]])], dens = densOf(I, R, Object.keys(R).length ? ['band', 'hold', 'pack', 'bear', 'apex', 'ghoul', 'lynx'] : [], g.id);
+function spotIn(s, G, I, R, g, r, z) { // un gîte libre dans la zone z : près d'un foyer désert d'abord (foyer.js le lui donnera), sinon d'un foyer du pays ; pour une bande, à portée d'une route, au pire celle d'un passage
+  const turn = (Q) => { const k = roll(s, g.id, s.day, Q.length); return [...Q.slice(k), ...Q.slice(0, k)]; }, A = foyersOf(s, z), L = [...turn(A.filter((f) => f.st === FOYER.GONE)), ...turn([...A.filter((f) => f.st !== FOYER.GONE), G.zones[z - 1].poles[SUB.MOBS - 1]]), ...(g.hum ? turn(passesOf().filter((p) => p.road >= 0 && (p.a === z || p.b === z))) : [])], dens = densOf(I, R, Object.keys(R).length ? ['band', 'hold', 'pack', 'bear', 'apex', 'ghoul', 'lynx'] : [], g.id);
   const ok = (c) => c && zoneAt(s, c.x, c.y) === z && !inView(s, c.x, c.y, 8);
   for (const a of L) {
     if (g.hum) { const w = roadNear(a.x, a.y); if (w.r < 0 || w.d > 110) continue; const c = beside(s, w.x, w.y, [14, 20, 28], dens, 20); if (ok(c)) return { x: c.x, y: c.y, w }; continue; }
@@ -57,7 +57,8 @@ function spotIn(s, G, I, R, g, r, z) { // un gîte libre dans la zone z : près 
 function migrate(s, G, z) { // un groupe hostile de la zone z passe dans la suivante, au complet
   if (z >= 5) return null; const I = groupsOf(s), R = s.w.cz ? s.w.cz.g : {}, here = (i) => s.dv.getUint8(i * 64 + 8) === z && !(s.dv.getUint8(i * 64 + 9) & 0x80);
   const L = [...I.G.values()].filter((g) => R[g.id] && LEAVE[R[g.id].k] !== undefined && !(R[g.id].lay > s.day) && !g.near && !g.lgd && g.n && g.ids.every((i) => here(i) && !inView(s, s.dv.getInt16(i * 64 + 4, true), s.dv.getInt16(i * 64 + 6, true)))).sort((a, b) => LEAVE[R[a.id].k] - LEAVE[R[b.id].k] || b.n - a.n || a.id - b.id);
-  for (const g of L.slice(0, 3)) {
+  const tried = {}; for (const g of L) { // trois essais par espèce : des bandes sans route où aller ne retiennent pas les meutes
+    if ((tried[R[g.id].k] = (tried[R[g.id].k] | 0) + 1) > 3) continue;
     const r = R[g.id], c = spotIn(s, G, I, R, g, r, z + 1); if (!c) continue; const p = mayCross.pass(z, g.x, g.y, s), o = { to: z + 1, g: g.id, kind: r.k, n: g.n, p: p ? p.i : -1 };
     if (!mayCross(s, g.id, g.x, g.y, c.x, c.y)) { znOf.tell(s, 'repel', z, o); return null; } // le poste du passage les a vus venir : ils font demi-tour
     if (!relocate(s, g.ids, c.x, c.y, g.hum)) continue;

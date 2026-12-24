@@ -17168,6 +17168,16 @@ await test('Zones : accords, la descente du jour revient au groupe suivant quand
   const AL = (await lire('air_life')).stepAirLife, X = await loopWorld(), w = X.s, MV = M.zone_move.stepZoneMoves, G = M.zone_graph.zoneGraph.of(w); w.season = 1; w.day = 22; w.czi = null; AL(w, G, X.Z, M.zone_state.BEAT.DAY, tick0(w, 0)); const a = w.events.find((e) => e.k === 'migrate'); w.season = 0; zoneSt(X.Z, 3); w.events.length = 0; let m = null; for (let d = 0; d < 30 && !m; d++) { w.day++; w.czi = null; for (const y of [1, 2, 3, 4]) if (!m) { MV.migrate(w, G, y); m = w.events.find((e) => e.k === 'migrate'); } } const need = ['z', 'to', 'g', 'kind', 'n', 'x', 'y', 'p'], form = (e) => need.filter((k) => e[k] === undefined); assert(a && m && !form(a).length && !form(m).length && a.to < a.z && m.to === m.z + 1 && a.to >= 1 && a.to <= 4, 'même forme : ' + JSON.stringify([a, m]));
   assert(!w.events.concat(a).some((e) => e.k === 'migrate' && M.biome.zoneAt.pvp(w.seed, e.x, e.y)), 'jamais de l\'autre côté du détroit'); w.weather = 0; const W = M.climate.windOf(w), c = (k) => AL.cost(w, 0, 0, W.dx * 100 * k, W.dy * 100 * k); assert(W.f > 0 && c(1) < c(-1) * 0.5 && /stepAirLife\.cost\(s, a\[1\], a\[2\]/.test(await src('pvp_apex')), 'proie sous le vent d\'abord : ' + [c(1), c(-1)]);
 });
+await test('Zones : accords, un pays pacifié et ses bandes : des bandes sans route où aller ne retiennent pas les meutes ; faute de route près d\'un foyer, elles s\'installent au bord d\'un passage', async () => {
+  const { ROADS } = M.settlement, PS = (await lire('zone_border')).passesOf(), kept = ROADS.map((r) => r.cells), at = (x, y) => +M.biome.zoneAt(s.seed, x, y); let { s, Z } = await loopWorld();
+  const G = M.zone_graph.zoneGraph.of(s), MV = M.zone_move.stepZoneMoves, kinds = () => { const I = M.causes.groupsOf(s, true), R = s.w.cz.g; return [...I.G.values()].filter((g) => R[g.id] && g.n && g.ids.every((i) => s.dv.getUint8(i * 64 + 8) === 2)).map((g) => R[g.id].k); };
+  try {
+    zoneSt(Z, 3); assert(kinds().filter((k) => k === 'band').length >= 3 && kinds().includes('pack'), 'au Pays bas : trois bandes au moins, et des meutes'); ROADS.forEach((r) => { r.cells = []; }); s.czi = null;
+    const m = MV.migrate(s, G, 2), k = m && s.w.cz.g[m[0]].k; assert(k === 'pack', 'aucune route : une meute part à leur place, vu ' + k);
+    const p = PS.find((q) => q.road >= 0 && (q.a === 3 || q.b === 3) && [...M.zone_state.foyersOf(s, 3), G.zones[2].poles[3]].every((f) => Math.max(Math.abs(f.x - q.x), Math.abs(f.y - q.y)) > 110)); assert(p, 'un passage loin des foyers du pays');
+    ({ s, Z } = await loopWorld()); zoneSt(Z, 3); ROADS[p.road].cells = [p.x, p.y]; const g = MV.migrate(s, G, 2), r = g && s.w.cz.g[g[0]]; assert(r && r.k === 'band', 'une bande part'); assert(r.w[0] === p.x && r.w[1] === p.y && at(r.p[0], r.p[1]) === 3, 'elle guette au passage, chez elle : ' + r.p);
+  } finally { ROADS.forEach((r, j) => { r.cells = kept[j]; }); }
+});
 // <<< tests zones accords
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
