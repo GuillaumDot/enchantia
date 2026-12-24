@@ -7,7 +7,7 @@
 //     f: [foyers × [zone, genre LAIR, état FOYER, jour d'échéance, jour de naissance, groupe de s.w.cz ou -1, bourse, vivres, biens, x, y]]
 //     a: { br: { clé: [état 0 rompu … 100 neuf, jour où l'ouvrage sera refait] }, rv: [9 biefs, souillure 0..100], ug: [état, échéance] du
 //          souterrain, ws: [5 zones, cendres et fumée 0..100] }                                                            (zone_arteries.js)
-//     p: { r: [5 anneaux × [3 camps]], ap: [], c: [] } }                                                                      (pvp_isle.js)
+//     p: { r: [5 anneaux × [têtes des bêtes, des morts, des monstres, groupes, restes]], ap: [l'apex], c: [la Citadelle] } }   (pvp_isle.js)
 // Lecteurs : purs, sans effet, justes même avant installZones (pays sauvage, ponts debout, eau claire).
 //   zoneState(s, z) -> 0..3 (ZSTATE)            zoneInfo(s, z) -> { z, v, name, land, st, state, days, troph, ctrl, rot, mark, stock [4], press [4] }
 //   foyersOf(s, z) -> [{ i, z, kind, st, due, born, grp, purse, food, goods, x, y }] (z 0 : tous ; détruits compris)
