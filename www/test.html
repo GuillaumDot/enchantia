@@ -12496,7 +12496,6 @@ const btPair = async () => {
   const like = (i, j, v) => { const d = v - MW.affOf(s, i, j); if (d) MW.favor(s, i, j, d); };
   return { s, L, calm, like, BN };
 };
-const IN_STOCK = (s, j) => M.interact_npc.npcChoose.market.STOCK[M.interact_npc.npcChoose.roleOf(s, j)];
 const btSum = (s, L) => { const o = { copper: 0 }; for (const i of L) { o.copper += getNpc(s, i, {}).copper; const v = s.ext[i].inv || {}; for (const k in v) o[k] = (o[k] | 0) + v[k]; } return JSON.stringify(Object.fromEntries(Object.entries(o).sort())); };
 await test('Échanges entre habitants : on donne aux siens, on prête l\'outil à un ami, on troque, on vend à un prix discuté, on refuse à qui l\'on ne peut pas voir ; rien ne se crée ni ne se perd', async () => {
   const { s, L, calm, like, BN } = await btPair(), B = await import(SRC + 'barter.js'), BL = await import(SRC + 'barter_lines.js'), [a, b] = L; assert(a >= 0 && b >= 0, 'deux voisins');
@@ -12697,7 +12696,7 @@ await test('Fenêtre de commerce : ouverte depuis l\'étal ou la causerie, on to
   const el = app.trade.el, q = (x) => el.querySelector(x), go = q('.trd-go'), rope = () => q('.his [data-k=rope]'), hide = () => q('.mine [data-k=hide]'); assert(app.trade.on && document.body.classList.contains('trading') && rope() && hide() && go.disabled, 'la fenêtre tient l\'écran, rien sur la balance');
   rope().click(); rope().click(); hide().click(); const T = app.trade.T, c0 = cu(me); assert(T.nt === 2 && T.ng === 1 && rope().querySelector('.q').textContent === '2' && !go.disabled && el.querySelectorAll('.trd-pan button').length === 2, 'posés sur la balance : ' + JSON.stringify(T)); q('.trd-pan.l button').click(); assert(app.trade.T.nt === 1, 'toucher un plateau reprend'); rope().click();
   go.click(); assert(E.inv.rope === 2 && E.inv.hide === 2 && cu(me) === c0 - T.pay && go.disabled && app.dlg.full.length > 3, 'tout a changé de main : ' + app.dlg.full); q('.trd-x').click(); assert(!app.dlg.src && !app.trade.on && !document.body.classList.contains('trading'), 'venu de l\'étal, on s\'en va');
-  const a = L.find((j) => j !== i && !IN_STOCK(s, j)); if (a >= 0) { s._tc = null; s.ext[a].inv = { rope: 2, cheese: 4 }; at(a, S.front[0]); Dg.openDialog(app, a); Dg.openDialog.pick(app, 'bt:ask'); assert(app.trade.on && app.dlg.mode === 'barter' && q('.his [data-k=cheese]'), 'chez un voisin aussi'); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })); assert(app.dlg.src && app.dlg.mode === 'root' && !app.trade.on, 'Échap : on reprend la causerie'); }
+  const a = L.find((j) => j !== i && !BT.barterChoose.price.shopOf(s, j)); if (a >= 0) { s._tc = null; s.ext[a].inv = { rope: 2, cheese: 4 }; at(a, S.front[0]); Dg.openDialog(app, a); Dg.openDialog.pick(app, 'bt:ask'); assert(app.trade.on && app.dlg.mode === 'barter' && q('.his [data-k=cheese]'), 'chez un voisin aussi'); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })); assert(app.dlg.src && app.dlg.mode === 'root' && !app.trade.on, 'Échap : on reprend la causerie'); }
   Dg.closeDialog(app); el.remove(); app.dlg.el.remove(); document.body.classList.remove('talking', 'trading');
 });
 await test('Commerce filmé : tant que la fenêtre est ouverte, un seul cadre sur le marchand, ni contre-champ ni changement de plan à chaque réplique ; la causerie reprend ses plans ensuite', async () => {

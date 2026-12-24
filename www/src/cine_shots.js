@@ -74,7 +74,7 @@ export function shotPose(k, a, b, side, u, out = {}) {
     case 'champ': // par-dessus l'épaule du héros : le visage du PNJ au-dessus du bandeau de dialogue
       ty = b.y + b.h; yaw = yAB + PI + sd * 0.52; d = gap + 2.1 - 0.3 * e; el = 0.1 + 0.03 * e; fov = gap > 6 ? Math.max(12, 34 * 8 / (gap + 2)) : 34; break;
     case 'etal': // on fait affaire : le visage du marchand entre la marchandise empilée (vers 1,5 m) et l'auvent, qui le coupe dès 0,15 de pente (0,42 de demi-hauteur ôté plus bas) ; le cadre ne bouge pas
-      ty = b.y + b.h; yaw = yAB + PI + sd * 0.42; d = gap + 1.7; el = 0.17; fov = gap > 6 ? Math.max(12, 34 * 8 / (gap + 2)) : 27; break;
+      yaw = yAB + PI + sd * 0.42; d = gap + 1.7; el = 0.2; fov = gap > 6 ? Math.max(12, 34 * 8 / (gap + 2)) : 27; ty = b.y + b.h - 0.13 * d * Math.tan(fov * PI / 360); break; // encore un peu plus haut : la quantité à choisir s'ouvre sous son menton
     case 'deux': // plan à deux, de profil, qui glisse doucement
       tx = mx; tz = mz; ty = my + Math.max(a.h, b.h) * 0.92; yaw = yAB + sd * (HALF - 0.3 + 0.14 * e); d = gap * 1.05 + 2.2; el = 0.14; fov = 36; break;
     case 'proche': // gros plan, très légère contre-plongée
