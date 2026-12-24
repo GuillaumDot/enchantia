@@ -151,7 +151,7 @@ export function reliefCell(grid, x, y, out = {}) {
   const a = raw(grid, x, y), k = (y - a.oy) * CS + (x - a.ox), v = getCell(grid, x, y);
   if (a.W[k] !== a.W[k] || a.V[k] !== v) { // V : la case telle qu'on l'a lue ; une case éditée (pont posé, mare comblée) se relit
     a.V[k] = v; const surf = v & 15, h = a.H[k], l = a.L[k], span = surf === 2 && ((v >> 10) & 3) === 3 && a.F[k] === 1; // route sur l'eau = pont ; dans un bourg : quai plein
-    const gp = grid.seed === hf.seed ? bridgeAt.grand(x, y) : null, far4 = gp && Math.abs(x - gp.x0) === 4;
+    const gp = grid.seed === hf.seed && !getCell.fell(grid, x, y) ? bridgeAt.grand(x, y) : null, far4 = gp && Math.abs(x - gp.x0) === 4;
     if (gp && (!far4 || natural(grid.seed, x, y).e < 0.15)) { // Grand Pont : tablier, parapets et chaussée surélevée d'une seule ligne ; l'eau au ras du parapet le porte aussi, sinon son bord s'affaisserait au lissage
       const w = natural(grid.seed, x, y).w; a.W[k] = line(grid, gp, (y - gp.y0) / (gp.y1 - gp.y0), w ? l + P.DECK : -1e9); a.G[k] = w ? (h < l ? Math.min(h, l - 0.12) : l - P.BED) : a.W[k] - (Math.abs(x - gp.x0) < 3 && Math.abs(y - gp.y0) >= gp.bank - 1 ? 0.6 + Math.max(0, a.W[k]) * 0.07 : 0); if (!w) a.L[k] = NaN; // au sec : pas d'eau à lire ; sous le dallage la terre reste en retrait : lissée au bord de la falaise, elle le percerait
     } else if (surf === 4 || span) { a.G[k] = h < l ? Math.min(h, l - 0.12) : l - P.BED; a.W[k] = span ? deckAt(grid, x, y, l + P.DECK) : l; }

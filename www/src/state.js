@@ -101,6 +101,7 @@ function move(s, it) {
   const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true);
   const nx = it.x ?? x + (it.dx | 0), ny = it.y ?? y + (it.dy | 0);
   if (Math.abs(nx - x) > 1 || Math.abs(ny - y) > 1) return emit(s, 'reject', { reason: 'step', idx: it.idx });
+  const w = s.sail && s.ext[it.idx] && s.ext[it.idx].afloat ? s.sail(s, it) : undefined; if (w) return emit(s, w.t, w); // à la rame (river_barge.js)
   if (s.blocked && s.blocked(nx, ny, it.idx)) return emit(s, 'reject', { reason: 'blocked', idx: it.idx });
   dv.setInt16(b + 4, nx, true); dv.setInt16(b + 6, ny, true);
   return emit(s, 'move', { idx: it.idx, x: nx, y: ny });

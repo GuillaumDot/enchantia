@@ -4,6 +4,7 @@ import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { stepWater22 } from './gfx_water22.js';
 import { stepAtmos } from './gfx_atmos.js';
 import { mistAt } from './strait.js';
+import { skyAt } from './air_lanes.js';
 import { installGrade } from './gfx_grade.js';
 import { moonLight, litOf } from './light.js';
 import { installShadowKinds } from './gfx_shadow.js';
@@ -115,7 +116,7 @@ export function updateLighting(ctx, s, zone, dt) {
   _f.copy(L.zf).multiplyScalar(A.fog + (B.fog - A.fog) * t).lerp(_a.setHex(A.haze).lerp(_b.setHex(B.haze), t), 0.62).multiplyScalar(storm * 0.4 + 0.6).lerp(_z.setHex(0x7d8898).multiplyScalar(0.25 + 0.75 * (A.fog + (B.fog - A.fog) * t)), U.uWinterFactor.value * 0.7); // hiver : brume neigeuse claire
   const camDist = ctx.camDist || 27; // caméra perspective rapprochée : brouillard dense dès l'arrière-plan (forêt qui s'efface)
   _f.multiplyScalar(1 - 0.65 * dk);
-  L.mist += ((s.grid && !ctx.below ? mistAt(s.grid.seed, f.x / 2, f.z / 2) : 0) - L.mist) * Math.min(1, dt); // brume d'un débouché de l'île PvP (strait.js)
+  L.mist += ((s.grid && !ctx.below ? Math.max(mistAt(s.grid.seed, f.x / 2, f.z / 2), 1 - skyAt.veil(s, f.x / 2, f.z / 2)) : 0) - L.mist) * Math.min(1, dt); // brume d'un débouché de l'île PvP (strait.js), fumée et cendre au vent (air_lanes.js)
   if (L.mist > 0.01) _f.lerp(_z.setHex(0x8a949e).multiplyScalar((0.2 + 0.8 * (1 - night)) * (1 - 0.65 * dk)), L.mist * 0.7);
   ctx.scene.fog.color.copy(_f); ctx.scene.fog.near = camDist * (0.85 - 0.1 * L.mist); ctx.scene.fog.far = camDist + 0.62 / L.zd * (1 - L.mist) + 13 * L.mist;
   ctx.renderer.setClearColor(_f, 1);

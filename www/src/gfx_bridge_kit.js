@@ -6,6 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { BRIDGE, bridgeAt } from './bridge_plan.js';
 import { reliefCell } from './relief.js';
 import { STRAIT } from './strait.js';
+import { getCell } from './grid.js';
 
 const C = 2, R = {}, _o = new THREE.Object3D(), _c = new THREE.Color();
 const WOOD = [0x6b5a45, 0x5f4f3c, 0x75644e, 0x574838, 0x7d6a52], ROCK = [0x7c766a, 0x6e695f, 0x89826f, 0x625e55, 0x7a7262]; // bois gris-brun patiné, pierre du pays : une teinte par pièce
@@ -24,9 +25,12 @@ function pool(ctx, k, n) { // maillage du genre k, avec de la place pour n pièc
   ctx.scene.add(im); return (P[k] = im);
 }
 export function piece(ctx, k, x, y, z, w, h, l, yaw, pitch, tint) { // une pièce : centre (m), tailles, cap, inclinaison ; pieux et pierres : y = leur dessus
+  if (getCell.fell(ctx.grid, Math.round(x / C), Math.round(z / C))) { if (k !== 'pile') return; const cut = Math.min(h * 0.45, 0.7 + tint * 0.9); y -= cut; h -= cut; } // tablier tombé : il ne reste que des pieux rompus
   const im = pool(ctx, k, 1); _o.position.set(x, y, z); _o.rotation.set(pitch, yaw, 0, 'YXZ'); _o.scale.set(w, h, l); _o.updateMatrix();
   im.setMatrixAt(im.count, _o.matrix); im.setColorAt(im.count++, _c.setHex((k === 'rock' || k === 'step' ? ROCK : WOOD)[(tint * 5) | 0]).multiplyScalar(0.86 + ((tint * 37) % 1) * 0.26)); im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
 }
+
+bridgeKit.clear = (ctx) => { for (const k in ctx.kit || {}) ctx.kit[k].count = 0; for (const a of ctx.bridgeWood || []) if (a.removeFromParent) a.removeFromParent(); ctx.bridgeWood = []; }; // tout se repose (gfx_bridge.js)
 
 // Repère d'un ouvrage : at(u, d) = point à u cases de la première rive, à d cases de l'axe ; top(u) = hauteur du tablier (relief.js).
 function frame(grid, b) {
@@ -125,7 +129,7 @@ export function bridgeKit(ctx, b, place) { // pose l'ouvrage b ; rend (x, y) => 
   if (b.type === BRIDGE.STONES) steps(ctx, b, F);
   else if (b.type === BRIDGE.STONE) { stone(ctx, b, F, u0, u1); rails(ctx, b, F, u0, u1, [1, -1], 1); }
   else if (b.type === BRIDGE.PLANK && b.w === 1 && !b.end && place) { // passerelle : le modèle à sa taille, un module tous les 2 m, retourné une fois sur deux (il a un trou de planches), les pieux dessous
-    const m = Math.max(2, Math.round((u1 - u0) * C / 2) - 1), e = 2 / C; for (let i = 0; i < m; i++) { const u = u0 + e + (u1 - u0 - 2 * e) * i / (m - 1), p = F.at(u, 0), a = place('bridge_wood', p.x, p.y, p.yaw + (i & 1 ? Math.PI : 0), 1, 1); if (a) a.position.y = F.top(u) - 0.36 - (i & 1) * 0.012; }
+    const m = Math.max(2, Math.round((u1 - u0) * C / 2) - 1), e = 2 / C; for (let i = 0; i < m; i++) { const u = u0 + e + (u1 - u0 - 2 * e) * i / (m - 1), p = F.at(u, 0), a = !getCell.fell(ctx.grid, Math.round(p.x), Math.round(p.y)) && place('bridge_wood', p.x, p.y, p.yaw + (i & 1 ? Math.PI : 0), 1, 1); if (a) { a.position.y = F.top(u) - 0.36 - (i & 1) * 0.012; (ctx.bridgeWood || (ctx.bridgeWood = [])).push(a); } }
     for (let i = 0; i <= n; i += 2) { const u = u0 + (u1 - u0) * i / Math.max(1, n), y = F.top(u); for (const d of [-0.42, 0.42]) { const p = F.at(u, d); piece(ctx, 'pile', p.x * C, y - 0.1, p.y * C, 1, Math.max(0.5, y - F.bed + 0.4), 1, 0, 0, hash(i, b.id, 7)); } }
   } else { wood(ctx, b, F, u0, u1); rails(ctx, b, F, u0, u1, b.type === BRIDGE.PLANK ? [hash(b.x0, b.y0, 1) < 0.5 ? 1 : -1] : [1, -1], 0); }
   return (x, y) => { bridgeAt.along(b, x, y, o); return o.s * b.len > 0.3 && o.s * b.len < b.len + (b.end ? 0.6 : -0.3) && o.d > -b.hl - 0.12 && o.d < b.hr + 0.12; };

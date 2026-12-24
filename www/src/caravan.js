@@ -66,8 +66,8 @@ export function populateCarts(s, n = CARAVAN.start) {
 const load = (c) => { let n = 0; for (const k in c.g) n += c.g[k]; return n; };
 const keep = (t, k) => Math.max(5, (t.pop | 0) * (k === 0 ? 2 : k === 1 ? 0.9 : k < 4 ? 0.3 : 0)); // ce qu'un bourg ne vend pas : huit jours de grain, le pain du lendemain
 function margin(s, T, U, k) { const t = townOf(s, T.id); return t.g[k] < keep(t, k) + 1 ? 0 : goodPrice(s, U.id, k) - goodPrice(s, T.id, k) * 1.15; }
-function towns(key, from, out = [], hop = 0) { // bourgs atteignables depuis le nœud (à travers les carrefours) : [premier tronçon, bourg]
-  for (const e of NODE[key] || []) { if (e[2] === from) continue; const U = stockTown(e[2]); if (U) out.push([hop || e, U]); else if (hop === 0 || hop === e) towns(e[2], key, out, hop || e); }
+function towns(key, from, out = [], hop = 0, s = null) { // bourgs atteignables depuis le nœud (à travers les carrefours, sans pont rompu) : [premier tronçon, bourg]
+  for (const e of NODE[key] || []) { if (e[2] === from || (s && roadShut.cut(s, e[0]))) continue; const U = stockTown(e[2]); if (U) out.push([hop || e, U]); else if (hop === 0 || hop === e) towns(e[2], key, out, hop || e, s); }
   return out;
 }
 
@@ -88,8 +88,8 @@ function trade(s, c, T, U) {
 }
 
 function depart(s, c, key) { // au bourg (ou au carrefour) : choisir la destination la plus profitable, troquer, repartir
-  const T = stockTown(key), all = towns(key, T ? null : (c.d > 0 ? ROADS[c.r].a : ROADS[c.r].b)), free = all.filter((o) => !roadShut(s, o[0][0])), open = free.filter((o) => !(stepCarts.ban && stepCarts.ban(s, c, o[1]))), opts = open.length ? open : free.length ? free : all; // les axes barrés, on les contourne tant qu'il reste une autre route
-  if (!opts.length) { turnBack(s, c); return; } // cul-de-sac : demi-tour en boucle
+  const T = stockTown(key), all = towns(key, T ? null : (c.d > 0 ? ROADS[c.r].a : ROADS[c.r].b), [], 0, s), free = all.filter((o) => !roadShut(s, o[0][0])), open = free.filter((o) => !(stepCarts.ban && stepCarts.ban(s, c, o[1]))), opts = open.length ? open : free.length ? free : all; // les axes barrés, on les contourne tant qu'il reste une autre route
+  if (!opts.length && roadShut.any(s) && (T || roadShut.cut(s, c.r))) { c.w = s.day * 24 + s.minute / 60 + 3; return true; } if (!opts.length) { turnBack(s, c); return; } // tous les ponts rompus : on attend au bourg qu'ils soient refaits ; cul-de-sac : demi-tour en boucle
   if (T && T.id === c.own && c.c < CARTER.wage * 5) { const t = townOf(s, T.id), adv = Math.min(30, Math.max(0, Math.floor(t.c - 40))); t.c -= adv; c.c += adv; } // son bourg réarme la bourse d'un attelage à sec
   let best = opts[(c.id + s.day) % opts.length], bm = 0;
   if (T) {
@@ -159,7 +159,7 @@ export function stepCarts(s) {
     if (!day || (pitchCamp.tired(s, c) && pitchCamp(s, c, 1))) { c.st = 1; c.w = 0; if (!day) pitchCamp(s, c, 0); continue; } // la nuit tombe en chemin, ou le sommeil le gagne : il campe au bord de la route (cart_camp.js), sinon il dort dans la bâche
     const P = lanePath(s, c.r, c.d), by = c.by, side = by && by.length; let back = false, nk = by ? c.kb : c.k + c.d, nx = side ? by[0] : P[nk * 2], ny = side ? by[1] : P[nk * 2 + 1];
     if (c.bog > 0 && !dig(s, c, by ? mudCell(s, c.x, c.y, wet) : mudAt(s, c.r, c.k, wet), true)) continue; // dans l'ornière : on tire, on pousse
-    if (cartHeld(s, c)) continue; meet.live(s, c); // renversée, roue en taille (cart_wear.js) ; sinon il mène : les autres comptent sur lui pour manœuvrer
+    if (roadShut.gap(s, c.r, nk)) { turnBack(s, c); c.stuck = 0; c.aid = 0; s.events.push({ t: 'cart_turn', id: c.id, r: c.r, x: c.x, y: c.y, cut: 1, tick: s.tick }); continue; } if (cartHeld(s, c)) continue; meet.live(s, c); // renversée, roue en taille (cart_wear.js) ; sinon il mène : les autres comptent sur lui pour manœuvrer
     if (!by && Math.max(Math.abs(nx - c.x), Math.abs(ny - c.y)) > 1) { if (!rejoin(s, c) && (c.stuck = (c.stuck | 0) + 1) > 20) { place(s, c); c.stuck = 0; } continue; } // hors de sa voie (vieille partie, route refaite) : il la rejoint
     const wn = c.stuck < 120 ? narrowAhead(s, c) : null; if (wn && (c.stuck < 40 || (wn.stuck | 0) < 12)) { c.stuck = (c.stuck | 0) + 1; continue; } // un pont, une porte, une ruelle : on laisse sortir celui qui vient, tant qu'il avance
     const w = at.get(nx * 4096 + ny);
@@ -191,7 +191,7 @@ export function stepCarts(s) {
   return moving;
 }
 stepCarts.items = ITEM_OF; // clé d'objet de chaque marchandise (cart_jobs.js : le chargement ouvert comme un coffre)
-stepCarts.index = index; stepCarts.place = place; // reprise de partie : refaire la table des cases occupées
+stepCarts.sink = (s, c) => { const he = s.ext[c.h]; if (he) delete he.cart; c.g = {}; c.c = 0; removePile(s, pileAt(s, c.cx, c.cy)); if (c.st < 2) wreck(s, c, 1); c.rot = 99; c.off = 1; index(s); }; stepCarts.index = index; stepCarts.place = place; stepCarts.trade = trade; stepCarts.margin = margin; // reprise de partie : refaire la table des cases occupées
 stepCarts.shove = (s, w, from) => { const ok = shove(s, w, from); index(s); return ok; }; // le héros pousse l'épave (interact_world.js)
 stepCarts.rot = (s) => stepCartsDay(s, true); // épave démontée : elle disparaît tout de suite
 

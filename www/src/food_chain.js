@@ -38,7 +38,7 @@ function victim(s, q) { // le petit, sinon le dernier du groupe (jamais le chef 
 
 function hunt(s, g, r, H, I, h) {
   const bear = r.k === 'bear', big = r.k === 'apex';
-  let q = gameNear(I, g.x, g.y, H.reach, -1).list.find((p) => (!bear || p.sp === 'boar') && p.n >= (g.hun >= H.desperate ? 1 : 3) && victim(s, p) >= 0) || null, stock = false; // réduite à deux bêtes, une harde se cache : on ne la trouve qu'affamé
+  let q = (big && g.sp !== 'eel' && stepFoodChain.wind ? stepFoodChain.wind(s, g, I, H.reach) : gameNear(I, g.x, g.y, H.reach, -1).list).find((p) => (!bear || p.sp === 'boar') && p.n >= (g.hun >= H.desperate ? 1 : 3) && victim(s, p) >= 0) || null, stock = false; // réduite à deux bêtes, une harde se cache : on ne la trouve qu'affamé
   if (!q || g.hun >= H.desperate) { // plus de gibier, ou la faim l'emporte sur la peur de l'homme : le bétail des fermes
     const L = stockNear(I, g.x, g.y, H.stock, big).filter((p) => p.n > 0 && (MEAT[p.sp] | 0) >= (g.n > 2 ? 200 : 50));
     if (L.length && (!q || L[0].dd < q.dd)) { q = L[0]; stock = true; }

@@ -14,7 +14,7 @@ import { worldOf, transientOf } from './climate.js';
 import { townOf } from './economy.js';
 import { generateUniqueNpcProfile } from './progression.js';
 import { outfitNpc } from './outfit.js';
-import { NODE, roadLen, hopToward, dragOf, bogEase, LINK, ROAD } from './cart_road.js';
+import { NODE, roadLen, hopToward, roadShut, dragOf, bogEase, LINK, ROAD } from './cart_road.js';
 import { lanePath } from './cart_lane.js';
 import { rigKg } from './cart_load.js';
 import { stepBivouac } from './cart_camp.js';
@@ -174,10 +174,12 @@ export function stepWalkers(s) {
     else if (k !== (d > 0 ? roadLen(r) - 1 : 0)) k += d;
     else { // à un nœud : la route de la charrette si elle part d'ici, sinon le plus court chemin vers elle (ou vers chez lui)
       const key = d > 0 ? ROADS[r].b : ROADS[r].a, T = BY_ID[e.town], goals = c ? [ROADS[c.r].a, ROADS[c.r].b] : [T ? T.key : key];
-      const hop = goals.includes(key) ? (c ? [c.r, key === ROADS[c.r].a ? 1 : -1] : null) : hopToward(key, goals);
+      const hop = goals.includes(key) ? (c ? [c.r, key === ROADS[c.r].a ? 1 : -1] : null) : hopToward(key, goals, s);
+      if (!hop && !goals.includes(key) && roadShut.any(s)) continue; // tous les ponts rompus par là : il attend au carrefour
       if (!hop) { if (e.nag >= 0) stepWalkers.home(s, e); settle(s, i, n); L.splice(j, 1); continue; } // arrivé (ou nulle route n'y mène : il s'installe où il est)
       r = hop[0]; d = hop[1]; k = d > 0 ? 0 : roadLen(r) - 1;
     }
+    if (r === e.walk[0] && roadShut.gap(s, r, k, 1)) { e.goal = 0; delete e.fx; delete e.fm; e.walk[1] = -d; continue; } // le pont est rompu : demi-tour
     if (e.nag >= 0) stepWalkers.lead(s, e, n); e.walk[0] = r; e.walk[1] = d; e.walk[2] = k; const P = lanePath(s, r, d, 1), x = P[k * 2], y = P[k * 2 + 1]; // sur le bord : la chaussée est aux attelages
     setNpc(s, i, { gridX: x, gridY: y }); e.home[0] = x; e.home[1] = y;
   }
