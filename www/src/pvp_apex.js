@@ -81,5 +81,7 @@ pvpApex.near = (s, G, Z, here) => {
   }
   if (G && G.rings) G.rings.forEach((R, i) => { const q = Z.p.r[i], o = R.poles[0]; if (i > 3 || !pvpApex.units(q[4]) || !by(o.x, o.y, 72) || inView(s, o.x, o.y, 3)) return; const at = bring.free(s, o.x, o.y); if (at) { dropAt(s, at[0], at[1], q[4], { title: 'Charnier' }); q[4] = {}; } });
 };
+// Un charnier que le héros n'a pas emporté et ne voit plus rentre dans les nombres : ses os peuvent se relever (pvp_camps.js).
+pvpApex.lift = (s, Z) => { for (const p of [...groundOf(s).values()]) if (p.title === 'Charnier' && !p.own && !inView(s, p.x, p.y, 6)) { const q = Z.p.r[zoneAt(seedOf(s), p.x, p.y) - 1]; if (q) for (const k in p.inv) if (p.inv[k] > 0) pvpCamps.drop(q, k, p.inv[k]); removePile(s, p); } };
 pvpApex.rouse = (s, d) => { const p = getNpc(s, s.playerIdx, N), x = p.gridX, y = p.gridY; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].pvc === CAMP.MONSTER) { const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || Math.hypot(n.gridX - x, n.gridY - y) > d) continue; setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); s.ext[i].prov = s.tick + 600; if (s.rt && s.rt[i]) s.rt[i].wk = s.tick + 600; } }; // qui touche au trésor réveille ses gardiens
 pvpApex.held = (s, C) => { for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].pvc !== undefined) { const n = getNpc(s, i, N); if (n.bitFlags & FL.ALIVE && Math.hypot(n.gridX - C.x, n.gridY - C.y) < C.r + 6) return true; } return false; }; // quelqu'un tient encore la cour

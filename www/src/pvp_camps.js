@@ -64,7 +64,7 @@ function live(s, Z, P, q, d) { // un jour d'un groupe
     r[2] = 0; const o = free > 0 && pvpCamps.adults(r) >= 3 && h % (S.birth + 1) === 0 ? pvpCamps.rows(Z).find((g) => g.r !== r && g.r[0] === r[0] && !(g.r[1] & AWAY) && g.r.length - HEAD < P.slots[g.z - 1][g.j].min) : null;
     if (o) { come(s, Z, o.z, o.r, 1, 80, 'kin'); if (S.camp !== CAMP.DEAD) r[r.length - 1] = -d; else r.pop(); } return; // son petit frère prend sa place ; un mort de moins ici
   }
-  if (S.camp === CAMP.DEAD) { if ((ring[4].bones | 0) >= RAID.bones && h % 3 === 0) { if ((ring[4].bones -= RAID.bones) <= 0) delete ring[4].bones; come(s, Z, z, r, 1, 60, 'rise'); } return; } // un mort de plus, fait des os laissés là
+  if (S.camp === CAMP.DEAD) { if ((ring[4].bones | 0) >= RAID.bones && h % 2 === 0) { if ((ring[4].bones -= RAID.bones) <= 0) delete ring[4].bones; come(s, Z, z, r, 1, 60, 'rise'); } return; } // un mort de plus, fait des os laissés là
   if (pvpCamps.adults(r) >= 2) { r[2] = 0; if (s.season !== 1 && h % S.birth === 0) come(s, Z, z, r, Math.min(room, S.litter[0] + (h >>> 8) % (S.litter[1] - S.litter[0] + 1)), -d, 'born'); return; }
   if (n >= T.min) return; // un solitaire à sa place
   if (!r[2]) { r[2] = d + RAID.wait[0] + (h >>> 5) % RAID.wait[1]; return; }

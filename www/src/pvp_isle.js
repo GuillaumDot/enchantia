@@ -20,7 +20,7 @@ const FL = MATH_CAPS.FLAGS;
 
 export function stepPvpIsle(s, G, Z, beat, t) {
   if (beat === BEAT.DAY) { pvpNear.hour(s, G, Z, t.h); pvpCamps.day(s, G, Z, t.d); pvpApex.day(s, G, Z, t.d); } // ce que personne ne voit rentre d'abord dans les nombres : même vie partout
-  else if (beat === BEAT.HOUR) { pvpNear.hour(s, G, Z, t.h); pvpCamps.hour(s, G, Z, t.h); pvpApex.hour(s, G, Z, t.h, t.hour); }
+  else if (beat === BEAT.HOUR) { pvpNear.hour(s, G, Z, t.h); pvpApex.lift(s, Z); pvpCamps.hour(s, G, Z, t.h); pvpApex.hour(s, G, Z, t.h, t.hour); }
   else pvpNear.min(s, G, Z);
 }
 

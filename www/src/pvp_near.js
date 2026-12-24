@@ -12,7 +12,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { pvpOf } from './isles.js';
 import { straitOf, STRAIT } from './strait.js';
-import { bring, inView } from './cause_acts.js';
+import { bring, inView, relead } from './cause_acts.js';
 import { zoneGraph } from './zone_graph.js';
 import { HUNT, strike } from './eco_hunt.js';
 import { isPredator } from './beast_mood.js';
@@ -21,16 +21,16 @@ import { CAMP, pvpSheet, pvpHead } from './pvp_fauna.js';
 import { pvpCamps, AWAY, HEAD } from './pvp_camps.js';
 import { pvpApex } from './pvp_apex.js';
 
-const GO = Object.freeze({ reach: 72, far: 104, pad: 6, bubble: 24, pace: 3, march: 110, at: 12, odds: 2, prowl: 4, wing: 6, near: 24, see: 10, flee: 0.25, bold: 2 }); // on pose à moins de ; on range au-delà de ; marge hors de la vue ; bulle fine ; cases par minute au-delà ; portée d'une descente chez l'ennemi ; à la 12e minute, une heure sur deux ; de nuit, une heure sur quatre, l'apex vient aussi, à tire-d'aile (cases par minute) ; de là, on est chez l'ennemi ; vue d'un ennemi ; PV où l'on décroche ; on s'en prend à deux fois plus fort que soi, pas plus
+const GO = Object.freeze({ reach: 72, far: 104, pad: 6, bubble: 24, pace: 3, march: 110, at: 12, odds: 3, prowl: 9, wing: 6, near: 24, see: 10, flee: 0.25, bold: 2 }); // on pose à moins de ; on range au-delà de ; marge hors de la vue ; bulle fine ; cases par minute au-delà ; portée d'une descente chez l'ennemi ; à la 12e minute, une heure sur trois ; une heure de nuit sur neuf, l'apex vient aussi, à tire-d'aile (cases par minute) ; de là, on est chez l'ennemi ; vue d'un ennemi ; PV où l'on décroche ; on s'en prend à deux fois plus fort que soi, pas plus
 const FL = MATH_CAPS.FLAGS, N = {}, O = {}, H = {}, GID = 1e6, seedOf = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0;
 const hero = (s) => getNpc(s, s.playerIdx, H), near = (p, x, y, d) => Math.hypot(p.gridX - x, p.gridY - y) < d;
 const unseen = (s, ids) => ids.every((i) => { const n = getNpc(s, i, N); return !inView(s, n.gridX, n.gridY, GO.pad); });
 const anyOut = (Z) => { if (Z.p.ap[3] & AWAY) return true; for (const q of Z.p.r) for (const r of q[3]) if (r[1] & AWAY) return true; return false; };
 
-function bands(s) { // les vivants de l'île dans la grille, par groupe
-  const M = new Map();
+function bands(s) { // les vivants de l'île dans la grille, par groupe ; M.dead : ses morts, encore à terre
+  const M = new Map(); M.dead = [];
   for (let i = 0; i < s.npcCount; i++) {
-    const e = s.ext[i]; if (!e || !(e.grp >= GID) || !(getNpc(s, i, N).bitFlags & FL.ALIVE)) continue;
+    const e = s.ext[i]; if (!e || !(e.grp >= GID)) continue; if (!(getNpc(s, i, N).bitFlags & FL.ALIVE)) { if (e.grp > GID) M.dead.push(i); continue; }
     if (e.tamed || e.follow || e.mst !== undefined) { delete e.grp; delete e.pvc; continue; }
     const L = M.get(e.grp); if (!L) M.set(e.grp, [i]); else if (e.lead < 0) L.unshift(i); else L.push(i);
   }
@@ -54,11 +54,17 @@ function placeApex(s, Z) {
   if (!out) settle(s, ids[0], c.x, c.y); a[3] |= AWAY; return ids;
 }
 function read(s, Z, M) { // les nombres suivent la grille : PV, petits, morts. Un groupe éteint rend sa place à la vie de l'île
-  for (const q of pvpCamps.rows(Z)) if (q.r[1] & AWAY) { const L = M.get(pvpCamps.gid(q.z, q.j)); q.r.length = HEAD; if (L) for (const i of L) q.r.push(headOf(s, i)); else { q.r[1] &= ~AWAY; q.r[2] = 0; } }
+  for (const q of pvpCamps.rows(Z)) if (q.r[1] & AWAY) { const L = M.get(pvpCamps.gid(q.z, q.j)); q.r.length = HEAD; if (L) { if (!(s.ext[L[0]].lead < 0)) relead(s, L); for (const i of L) q.r.push(headOf(s, i)); } else { q.r[1] &= ~AWAY; q.r[2] = 0; } }
   const a = Z.p.ap, L = M.get(GID); if (!(a[3] & AWAY)) return;
   if (L) { const n = getNpc(s, L[0], N); a[0] = headOf(s, L[0]); a[1] = n.gridX; a[2] = n.gridY; return; }
   for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].grp === GID) { const n = getNpc(s, i, N); if (n.gridX || n.gridY) { a[1] = n.gridX; a[2] = n.gridY; } delete s.ext[i].grp; }
   pvpApex.die(s, Z, a[1], a[2]);
+}
+function bury(s, Z, D) { // une dépouille que personne ne voit plus rejoint les restes de l'anneau : entière, ses os et sa peau ; dévorée, ses os ; dépecée par le héros, rien
+  for (const i of D) {
+    const n = getNpc(s, i, N), f = n.bitFlags, e = s.ext[i]; if (inView(s, n.gridX, n.gridY, GO.pad)) continue; const q = Z.p.r[((e.grp - GID) >> 5) - 1], S = pvpSheet(e.kind || ['wolf', 'boar', 'bear'][n.beastVar & 3]);
+    if (q && S && (f & FL.CARCASS || (f & FL.DEAD && (e.eaten | 0) >= 20))) { pvpCamps.drop(q, 'bones'); if (f & FL.CARCASS && S.loot[0] && S.loot[0] !== 'bones') pvpCamps.drop(q, S.loot[0]); } pvpCamps.vacate(s, i);
+  }
 }
 function stow(s, Z, M, ok) { // rentrent dans les nombres les groupes que ok accepte et que personne ne voit
   let k = 0;
@@ -80,11 +86,11 @@ function advance(s, M, S) { // au-delà de la bulle fine, la routine ne mène pe
   }
 }
 
-function march(s, Z, P, M) { // une heure sur deux, le plus proche ennemi d'un groupe que le héros côtoie vient chez lui ; la nuit, l'apex choisit sa proie
+function march(s, Z, P, M, who = '') { // une heure sur trois, le plus proche ennemi d'un groupe que le héros côtoie vient chez lui ; la nuit, l'apex choisit sa proie ; who : 'camp' ou 'apex' : sans tirer au sort (essais)
   const h = hash2D(s.day * 24 + ((s.minute / 60) | 0), 71, s.seed ^ 0x2b7) >>> 0, p = hero(s), R = pvpCamps.rows(Z).filter((q) => q.r[1] & AWAY).map((q) => ({ ...q, ...pvpCamps.post(P, q.z, q.j, q.r), c: pvpSheet(q.r[0]).camp, L: M.get(pvpCamps.gid(q.z, q.j)) || [] })).filter((q) => q.L.length);
-  const a = Z.p.ap, T = pvpApex.night(s.minute / 60) && a[0] >= pvpApex.AP.weak && (h >>> 5) % GO.prowl === 0 ? R.filter((q) => q.z >= 3 && q.c !== CAMP.MONSTER).sort((q, r) => Math.hypot(q.x - a[1], q.y - a[2]) - Math.hypot(r.x - a[1], r.y - a[2]))[0] : null;
+  const a = Z.p.ap, T = who !== 'camp' && pvpApex.night(s.minute / 60) && a[0] >= pvpApex.AP.weak && (who || (h >>> 5) % GO.prowl === 0) ? R.filter((q) => q.z >= 3 && q.c !== CAMP.MONSTER).sort((q, r) => Math.hypot(q.x - a[1], q.y - a[2]) - Math.hypot(r.x - a[1], r.y - a[2]))[0] : null;
   if (T) { const A = M.get(GID) || (a[3] & AWAY ? [] : placeApex(s, Z)); if (A && A.length) { settle(s, A[0], T.x, T.y); a[3] |= 1; s.pvm = [[GID, pvpCamps.gid(T.z, T.j)]]; return; } }
-  if (h % GO.odds) return;
+  if (!who && h % GO.odds) return;
   const V = R.filter((q) => near(p, q.x, q.y, 40)).sort((q, r) => Math.hypot(q.x - p.gridX, q.y - p.gridY) - Math.hypot(r.x - p.gridX, r.y - p.gridY))[0]; if (!V) return;
   const f = (q) => pvpCamps.force(q.z, q.r), d = (q) => Math.hypot(q.x - V.x, q.y - V.y), awake = (q) => [0, 45].every((m) => scheduleAct(pvpSheet(q.r[0]).day, (s.minute + m) % 1440, 0, s.seed | 0) !== 'sleep');
   const E = pvpCamps.rows(Z).map((q) => ({ ...q, ...pvpCamps.post(P, q.z, q.j, q.r), c: pvpSheet(q.r[0]).camp, L: M.get(pvpCamps.gid(q.z, q.j)) || [] })).filter((q) => q.c !== V.c && d(q) < GO.march && pvpCamps.adults(q.r) && f(q) > f(V) * 0.6 && awake(q)).sort((q, r) => d(q) - d(r))[0]; if (!E) return;
@@ -96,17 +102,17 @@ function recall(s, Z, P, M) { // l'heure passée, chacun retrouve son gîte, l'a
 }
 
 export const pvpNear = {
-  GO, bands,
+  GO, bands, march,
   hour(s, G, Z, h) {
     if (s.playerIdx < 0 || s.combat || !anyOut(Z)) return 0; const M = bands(s), P = pvpCamps.plan(s, G); read(s, Z, M);
     const at = (g) => { const L = M.get(g); if (!L) return null; const n = getNpc(s, L[0], N); return [n.gridX, n.gridY]; }, J = (s.pvm || []).filter(([a, b]) => { const p = at(a), q = at(b); return p && q && Math.hypot(p[0] - q[0], p[1] - q[1]) < GO.near; }); s.pvm = null;
-    recall(s, Z, P, M); const k = stow(s, Z, M, () => true), row = (g) => pvpCamps.rows(Z).find((q) => pvpCamps.gid(q.z, q.j) === g && !(q.r[1] & AWAY) && q.r.length > HEAD);
+    recall(s, Z, P, M); bury(s, Z, M.dead); const k = stow(s, Z, M, () => true), row = (g) => pvpCamps.rows(Z).find((q) => pvpCamps.gid(q.z, q.j) === g && !(q.r[1] & AWAY) && q.r.length > HEAD);
     for (const [a, b] of J) { const q = row(b), e = a === GID ? null : row(a); if (q && a === GID && !(Z.p.ap[3] & AWAY)) pvpApex.eat(s, Z, h, { ...q, ...pvpCamps.post(P, q.z, q.j, q.r) }); else if (q && e) pvpCamps.clash(s, Z, h, e, q); } // arrivés chez l'ennemi, mais personne pour le voir : la rixe se joue en nombres
     pvpCamps.tally(Z); return k;
   },
   min(s, G, Z) {
     if (s.playerIdx < 0) return 0; const p = hero(s), seed = seedOf(s), I = pvpOf(seed), here = near(p, I.cx, I.cy, I.r * 1.2 + GO.reach); if (!here && !anyOut(Z)) return 0;
-    const P = pvpCamps.plan(s, G), M = bands(s), far = (x, y) => !near(p, x, y, GO.far); read(s, Z, M);
+    const P = pvpCamps.plan(s, G), M = bands(s), far = (x, y) => !near(p, x, y, GO.far); read(s, Z, M); if (!s.combat) bury(s, Z, M.dead);
     if (!s.combat) stow(s, Z, M, (L) => !L.length || far(...s.ext[L[0]].den)); // le gîte, ou le but de qui est en marche
     if (here) {
       for (const q of pvpCamps.rows(Z)) if (!(q.r[1] & AWAY) && q.r.length > HEAD) { const at = pvpCamps.post(P, q.z, q.j, q.r); if (near(p, at.x, at.y, GO.reach)) place(s, q, P); }
