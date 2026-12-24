@@ -32,7 +32,7 @@ raw('hunt', 'meat pelt hide tusk fat antler scale heart bones fang gall feather 
 raw('old', 'relic'); raw('mint', 'copper'); raw('time', 'rot'); raw('dead', 'twig branch'); // bois mort (deadwood.js)
 // Ouvrages que ni l'Atelier ni la forge ne listaient : la recette dit enfin de quoi ils sont faits.
 const X = (inp, bench) => ({ inp, bench });
-const EXTRA = { rope: X({ thread: 4 }, 'hand'), thread: X({ flax: 1 }, 'hand'), needle: X({ bones: 1 }, 'hand'), waterskin: X({ hide: 1, thread: 2 }, 'hand'), satchel: X({ hide: 2, thread: 3 }, 'hand'), // fil, gourde : surv_items.js
+const EXTRA = { rope: X({ thread: 4 }, 'hand'), thread: X({ flax: 1 }, 'hand'), needle: X({ bones: 1 }, 'hand'), waterskin: X({ hide: 1, thread: 2 }, 'hand'), satchel: X({ hide: 2, thread: 3 }, 'hand'), hidebag: X({ hide: 2, sinew: 1 }, 'hand'), // fil, gourde : surv_items.js
   leather: X({ hide: 1 }, 'hand'), oil: X({ fat: 1 }, 'fire'), charcoal: X({ log: 1 }, 'fire'), paper: X({ reed: 2 }, 'hand'),
   spirit: X({ ale: 1 }, 'alembic'), helm_hood: X({ wool: 2 }, 'hand'), helm_cap: X({ leather: 1 }, 'hand'), helm_skullcap: X({ ingot_iron: 1 }, 'forge'), helm_nasal: X({ ingot_iron: 2 }, 'forge'),
   helm_kettle: X({ ingot_iron: 2 }, 'forge'), helm_horned: X({ ingot_iron: 2, antler: 2 }, 'forge'),

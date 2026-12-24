@@ -10,7 +10,7 @@ import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
 import { getNpc } from './state.js';
 import { itemInfo } from './inventory.js';
-import { invKg } from './heft.js';
+import { invKg } from './heft.js'; import { hasBag } from './surv_items.js';
 import { litOf } from './light.js';
 import { npcRole } from './npc_look.js';
 import { ask } from './carry_links.js';
@@ -23,7 +23,7 @@ const TWO = /^(greatsword|bow|crossbow|spear)$/;
 export const SLOT_FR = Object.freeze({ small: 'à la ceinture', hip: 'au fourreau, à la hanche', belt: 'passée à la ceinture', back: 'en travers du dos',
   shoulder: 'en main, la hampe droite', bowback: 'en bandoulière', hand: 'en main' });
 export const BAG = Object.freeze({ satchel: 2.5, pack: 8, big: 19, purse: 30, heavy: 400 }); // kg au sac : besace, sac à dos, gros ballot ; cuivres : bourse, bourse lourde
-export const BAG_FR = Object.freeze(['', 'une besace', 'un sac à dos', 'un gros ballot', 'une hotte']);
+export const BAG_FR = Object.freeze(['', 'une besace', 'un sac à dos', 'un gros ballot', 'une hotte', 'un sac en peau de bête']);
 const ROLE_BAG = { merchant: 3, wanderer: 1, scholar: 1, farmer: 4, carter: 1 }; // le métier se porte : la balle du marchand, la hotte du paysan, la besace du lettré
 const LONG = /^(pickaxe|rod|staff|shovel|scythe|pitchfork|hoe)$/, TOOL = /^(hatchet|sickle|hammer|tongs|knife)$/; // les crochets du voleur restent cachés
 const TOP = [[/^(wood|log|plank|firewood|branch)/, 'wood'], [/^(grain|wheat|flour|barley|seed)/, 'sack'], [/^(hide|fur|pelt|leather)$/, 'hide']];
@@ -48,7 +48,7 @@ export function shieldInfo(key) {
 
 // Ce que l'être i porte et où. Remplit et rend `out` :
 // { kid, wk, w, at, two, sheath, len, sh, shAt, lit, bag, roll, quiv, belt[], long[], top, kg } — wk clé complète (sword_iron), at emplacement
-// rangé, sh clé du bouclier, bag 0 rien 1 besace 2 sac 3 gros ballot 4 hotte, quiv 1 flèches 2 carreaux, belt / long : clés visibles.
+// rangé, sh clé du bouclier, bag 0 rien 1 besace 2 sac 3 gros ballot 4 hotte 5 sac en peau, quiv 1 flèches 2 carreaux, belt / long : clés visibles.
 export function carryOf(s, i, out = {}) {
   const n = getNpc(s, i, N), e = (s.ext && s.ext[i]) || {}, g = e.gear || {}, inv = e.inv || {};
   out.kid = (n.ageLife & 7) < 2 && !(n.bitFlags & FL.PLAYER) ? 1 : 0; out.belt = []; out.long = []; out.top = ''; out.quiv = 0; out.bag = 0; out.roll = 0; out.kg = 0;
@@ -79,7 +79,8 @@ export function carryOf(s, i, out = {}) {
   if ((n.copper | 0) >= BAG.purse && out.belt.length < MAXB) out.belt.push((n.copper | 0) >= BAG.heavy ? 'purse_big' : 'purse');
   const kg = out.kg, by = kg >= BAG.big ? 3 : kg >= BAG.pack ? 2 : kg >= BAG.satchel ? 1 : 0, rb = n.bitFlags & FL.PLAYER ? 0 : ROLE_BAG[role] | 0;
   out.bag = rb === 4 ? (by >= 3 ? 3 : 4) : Math.max(by, rb);
-  if (e.nosac) { out.bag = inv.satchel > 0 ? Math.max(1, by) : 0; out.roll = 0; if (!out.bag) out.top = ''; } // né sans sac : rien au dos tant qu'il n'a pas de besace (pocket.js)
+  if (inv.hidebag > 0 && rb < 3) out.bag = 5; // fait de ses mains, il se voit, quoi qu'il contienne (balle du marchand et hotte du paysan passent devant)
+  if (e.nosac) { out.bag = !hasBag(inv) ? 0 : out.bag === 5 ? 5 : Math.max(1, by); out.roll = 0; if (!out.bag) out.top = ''; } // né sans sac : rien au dos tant qu'il n'en a pas un (pocket.js)
   else if (role === 'beggar' || (n.bitFlags & FL.PLAYER && !out.bag && !g.armor)) out.roll = 1; // le baluchon du vagabond
   if (out.top && !out.bag) out.bag = 2; // un fagot se sangle sur un sac
   return out;

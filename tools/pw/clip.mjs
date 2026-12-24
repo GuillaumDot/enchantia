@@ -18,7 +18,7 @@
 //   Worker (--lod 0 pour qu'il soit sûr : sans rendre la main entre la fabrication et la mesure) ;
 //   --hair : cheveux et barbe comptés (exclus par défaut) ; --nocaps : sans les capsules (avant/après) ; --where où (hauteur, devant/dos, côté) ; --all compte aussi les traversées cachées
 //   et les sorties par les bouts ; --seams compte aussi les coutures (bord de ce qu'un habit fermé couvre).
-// carry = spécification de carry.carryOf (bag 1-4, roll, quiv, wk/w/at, sh/shAt, belt, long, top) montée par gfx_carry (layout).
+// carry = spécification de carry.carryOf (bag 1-5, roll, quiv, wk/w/at, sh/shAt, belt, long, top) montée par gfx_carry (layout).
 // Aussi : écart LOD0/LOD1 de chaque pièce dans la même pose (boîte englobante, cm) et poussée des capsules au repos (gonflement, mm).
 import fs from 'fs';
 import path from 'path';
@@ -34,6 +34,7 @@ export const DEF = [
   { t: 'gros, robe + cape', fat: 240, over: 'robe', cloak: 0x3a3430 }, { t: 'tablier + houe', over: 'apron', tool: 'hoe' }, { t: 'tablier + marteau', over: 'apron', tool: 'hammer', bare: 1 },
   { t: 'gros, tablier + houe', fat: 240, over: 'apron', tool: 'hoe' }, { t: 'tabard mailles + cape', armor: 2, over: 'tabard', cloak: 0x5a2020 }, { t: 'tabard plates + cape', armor: 3, over: 'tabard', cloak: 0x5a2020 },
   { t: 'tunique + cape + sac', over: 'tunic', cloak: 0x3a4a30, carry: { bag: 2 } }, { t: 'gilet + cape + ballot', over: 'vest', cloak: 0x3a4a30, carry: { bag: 3, roll: 1 } },
+  { t: 'haillons + sac en peau', over: 'rags', carry: { bag: 5 } }, { t: 'tunique + cape + sac en peau', over: 'tunic', cloak: 0x3a4a30, carry: { bag: 5, roll: 1 } }, { t: 'robe + sac en peau', over: 'robe', carry: { bag: 5 } },
   { t: 'tablier + hotte', over: 'apron', carry: { bag: 4 } }, { t: 'robe + besace', over: 'robe', carry: { bag: 1 } }, { t: 'cape + arc + carquois', over: 'vest', armor: 1, cloak: 0x3a4a30, carry: BOW },
   { t: 'cape fourrure + carquois', over: 'vest', armor: 1, cloak: 0x4a3a2c, fur: 1, carry: BOW }, { t: 'espadon au dos + cape', armor: 2, over: 'tabard', cloak: 0x3a3430, carry: GS },
   { t: 'bouclier au dos + cape', armor: 1, cloak: 0x3a3430, carry: { sh: 'shield_wood', shAt: 'back' } }, { t: 'haillons + baluchon + bâton', over: 'rags', tool: 'stick', carry: { roll: 1 } },

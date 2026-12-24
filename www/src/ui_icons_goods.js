@@ -54,8 +54,9 @@ export const GOODS_ART = {
   scroll: { d: 'B:M10 9h26v30H10Z;b~:M14 16h18M14 21h18M14 26h14M14 31h16;C:c10,24,4,16;c!:c10,24,1.600,15;C:c36,24,4,16;R:c28,38,4.400,3.600;r!:c28,38,2,1.600' },
   book: { d: 'E:M8 7h30v34H8Z;e!:M8 7h5v34H8Z;B:M38 9h3v30h-3Z;G~:M18 14h14v9H18Z;G!:c25,18.500,2.200;e~:M15 30h19M15 34h15' },
   map: { d: 'B:M4 10l12-4 16 4 12-4v32l-12 4-16-4-12 4Z;b~:M16 6v32M32 10v32;K~:M8 30c6-2 6-10 12-12s9 4 14 0 6-6 7-8;R~:M33 19l4 4M37 19l-4 4;N!:c12,16,2.400;S!:c24,30,2' },
-  // survie : gourde en peau bouchée, bobine de fil, aiguille en os, faisceau de tendons
+  // survie : sac en peau lacé de tendons, gourde en peau bouchée, bobine de fil, aiguille en os, faisceau de tendons
   waterskin: { d: 'E:M24 12c-3 0-4 2-4 4v2C12 20 8 28 9 35c1 7 8 10 15 10s14-3 15-10c1-7-3-15-11-17v-2c0-2-1-4-4-4Z;F!:M13 30c0-5 3-9 8-11-3 3-5 7-5 12Z;e~:M11 36c8 4 18 4 26 0;W:M21 6h6v7h-6Z' },
+  hidebag: { d: 'e:M13 20C8 24 7 36 10 42l4-1C11 35 12 26 16 22ZM35 20c5 4 6 16 3 22l-4-1c3-6 2-15-2-19Z;E:M18 13c-7 5-11 13-10 21 1 8 8 11 16 11s15-3 16-11c1-8-3-16-10-21Z;F!:M13 32c0-7 3-13 8-17-2 6-3 12-2 18Z;e~:M12 38l2-4M17 41l2-4M22 42l2-4M28 41l2-4M33 38l2-4M30 20l3 4M32 27l3 3;E:M16 12l-3-8 6 3 5-4 5 4 6-3-3 8Z;B:M15 11h18v4H15Z;b~:M24 18v22;B:M21 21h6v1.600h-6ZM21 26h6v1.600h-6ZM21 31h6v1.600h-6ZM21 36h6v1.600h-6Z' },
   satchel: { d: 'e:M14 20C14 4 34 4 34 20l-3 1C31 9 17 9 17 21Z;E:M6 18h36l-2 25H8Z;F!:M6 18h36l-3 13c-8 4-22 4-30 0Z;e~:M9 31c8 5 22 5 30 0;G:M21 29h6v7h-6Z' },
   thread: { d: 'W:M12 8h24v5H12Z;W:M12 35h24v5H12Z;B:M15 13h18v22H15Z;b~:M15 17l18 3M15 22l18 3M15 27l18 3M15 32l18 2' },
   needle: { d: 'B:M23 4h2l1 36-2 4-2-4Z;K!:c24,9,0.900,2.200;b~:M24 9c6 4 10 12 4 18' },

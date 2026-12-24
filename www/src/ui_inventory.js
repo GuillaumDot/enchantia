@@ -8,7 +8,7 @@ import { renderDoll, SLOT_FR } from './ui_inv_doll.js';
 import { bindDrag } from './ui_inv_drag.js'; import { bagMap } from './bag_map.js'; import { getPhysique } from './ecology.js';
 import { openReader, openWriter } from './ui_read.js';
 import { ITEM_SLOTS, itemInfo, itemRarity, compareItem, listInventory, equipItem, unequipSlot, useItem, dropItem, grantStarterKit, setBelt } from './inventory.js';
-import { freshnessOf } from './elem_decay.js'; import { stepPocket } from './pocket.js'; import { statusIcons, uiUrl } from './ui_status.js';
+import { freshnessOf } from './elem_decay.js'; import { stepPocket, sackless } from './pocket.js'; import { hasBag } from './surv_items.js'; import { craftRecipe } from './craft_book.js'; import { statusIcons, uiUrl } from './ui_status.js';
 import { originOf, originText, ownerText } from './origin.js'; import { ownerOf } from './owner.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
@@ -118,6 +118,7 @@ function detail(box, el, app, s, idx, items) {
   if (r.slot && !r.equipped) h('button', 'inv-go', btns, 'Équiper').onclick = () => act(el, app, () => doEquip(s, idx, r.key));
   if (r.equipped && r.slot) h('button', '', btns, 'Ranger').onclick = () => act(el, app, () => doUnequip(s, idx, ITEM_SLOTS.find((k) => s.ext[idx].gear[k] === r.key)));
   if (r.use) h('button', 'inv-go', btns, r.use).onclick = () => act(el, app, () => doUse(s, idx, r.key, app, el));
+  if (/^(hide|pelt|sinew)$/.test(r.key) && sackless(s.ext[idx]) && hasBag.need(s.ext[idx].inv).vi >= 0) h('button', 'inv-go', btns, 'Faire un sac').onclick = () => act(el, app, () => { const x = craftRecipe(s, idx, 'hidebag', hasBag.need(s.ext[idx].inv).vi); if (x.ok) view.sel = 'hidebag'; return { gear: x.ok, ok: x.ok, msg: x.ok ? 'Un sac en peau de bête, au dos : tes mains sont libres' : 'Impossible : ingrédients manquants' }; }); // la recette de l'Atelier, sans quitter le Sac
   const put = (n) => act(el, app, () => { const was = r.equipped && r.n <= n, x = dropItem(s, idx, r.key, n); if (x.ok && r.n <= n) view.sel = null; return { gear: was, ok: x.ok, msg: x.ok ? `${r.label}${x.n > 1 ? ' ×' + x.n : ''} : posé à vos pieds` : '' }; });
   h('button', '', btns, 'Poser').onclick = () => put(1); // rien n'est détruit : l'objet reste au sol, visible, à reprendre (ground.js)
   if (r.n > 1) h('button', '', btns, 'Tout poser').onclick = () => put(r.n);

@@ -17,9 +17,9 @@ const KEEP = [0.995, 0.8, 0.55, 0.5, 0.98, 1, 1, 1, 1, 1, 1, 0.85, 1]; // part q
 // Objet du sac -> bien du bourg (et combien d'unités il en coûte) : ce que vend un étal sort du stock, ce qu'on lui vend y retourne.
 const ITEM = { wheat: 'grain', barley: 'grain', bread: 'bread', meat: 'meat', fish: 'fish', ale: 'ale', log: 'wood', torch: 'wood', twig: 'wood', branch: 'wood', plank: 'plank', arrow: 'plank', ore_iron: 'ore', ore_coal: 'coal', charcoal: 'coal',
   ingot_iron: 'iron', dagger_iron: 'iron', helm_cap: 'iron', hatchet: 'tool', pickaxe: 'tool', sickle: 'tool', lockpick: 'tool', bandage: 'cloth', rope: 'cloth', tourniquet: 'cloth', hide: 'cloth',
-  pelt: 'cloth', wool: 'cloth', thread: 'cloth', sinew: 'cloth', waterskin: 'cloth', satchel: 'cloth', needle: 'tool', herb: 'herb', milk: 'herb', honey: 'herb', berries: 'herb', mushroom: 'herb', cheese: 'herb' };
+  pelt: 'cloth', wool: 'cloth', thread: 'cloth', sinew: 'cloth', waterskin: 'cloth', satchel: 'cloth', hidebag: 'cloth', needle: 'tool', herb: 'herb', milk: 'herb', honey: 'herb', berries: 'herb', mushroom: 'herb', cheese: 'herb' };
 for (const k in GOOD) if (GOOD[k].eco) ITEM[k] = GOOD[k].eco[0]; // coke, silex, soufre, cristal, orichalque : zone_goods.js
-const UNITS = { arrow: 0.1, dagger_iron: 2, helm_cap: 2, pelt: 2, torch: 0.5, twig: 0.2, branch: 0.5, thread: 0.25, sinew: 0.5, waterskin: 1.5, satchel: 2.5, needle: 0.1 }; for (const k in GOOD) if (GOOD[k].eco) UNITS[k] = GOOD[k].eco[1]; // fil, gourde : surv_items.js
+const UNITS = { arrow: 0.1, dagger_iron: 2, helm_cap: 2, pelt: 2, torch: 0.5, twig: 0.2, branch: 0.5, thread: 0.25, sinew: 0.5, waterskin: 1.5, satchel: 2.5, hidebag: 2.5, needle: 0.1 }; for (const k in GOOD) if (GOOD[k].eco) UNITS[k] = GOOD[k].eco[1]; // fil, gourde : surv_items.js
 const TOWN = new Map(SETTLEMENTS.filter((t) => t.r > 0).map((t) => [t.id, t]));
 const YIELD = 70; // grain d'une moisson (un champ, huit jours)
 const r1 = (v) => Math.round(v * 10) / 10, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
