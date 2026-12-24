@@ -37,7 +37,7 @@ feedZoneFx.t = 0;
 
 function say(app, e, n) {
   const s = app.state, t = app.hud && app.hud.toast; if (!t || s.combat || s.playerIdx < 0) return 0;
-  const c = s.dv.getUint16(s.playerIdx * 64 + 8, true); if ((c & 255) !== e.z || (!e.big && c >> 8 !== e.sub)) return 0; // déjà ailleurs
+  const c = s.dv.getUint16(s.playerIdx * 64 + 8, true); if (!e.deck && ((c & 255) !== e.z || (!e.big && c >> 8 !== e.sub))) return 0; // déjà ailleurs
   if (t.classList.contains('on')) { if (n < TRIES) feedZoneFx.t = setTimeout(() => say(app, e, n + 1), WAIT); return 0; }
   const G = zoneGraph.of(s), P = (e.pv ? G.rings : G.zones)[e.z - 1].poles.find((p) => p.k === (e.sub & 7)), [big, small] = enterLine(s, e, P && revealFog.isRevealed(s, P.x, P.y) ? P : null);
   lifeToast(app, ''); const b = document.createElement('b'), i = document.createElement('small'); b.className = 'zn'; b.textContent = big; i.textContent = small; t.replaceChildren(b, i);

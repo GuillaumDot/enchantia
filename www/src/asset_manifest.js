@@ -5,6 +5,7 @@ import { patchDarkDioramaMaterial } from './gfx_materials.js';
 import { surfUniform } from './gfx_surface.js';
 import { buildFallbackAsset } from './gfx_props.js';
 import { rigBeastGlb } from './beast_quad.js';
+import { dressKind } from './gfx_kind.js';
 import { patchSegWave, stillDriver } from './beast_still.js';
 import { placeTowns } from './gfx_town.js';
 import { heightAt } from './relief.js';
@@ -167,7 +168,7 @@ upgradeBeast.mount = (mesh, a, kind) => { // le modèle chargé prend la place d
   const body = mesh.getObjectByName('Body'); if (!a || !body) return false;
   const still = /^(chicken|wyrm|eel)$/.test(kind), q = still ? null : rigBeastGlb(a, kind); // .glb statique -> découpé et skinné (beast_quad.js) ; bipède / serpent : pilote rigide (beast_still.js)
   for (const c of body.children) if (c.isMesh || /^Pivot_/.test(c.name)) { c.visible = false; c.traverse((o) => { if (/^(Mesh_|Pivot_)/.test(o.name)) o.name = 'Proc' + o.name; }); } // repli retiré : caché ET renommé, comme le repli humain ; resté 'Mesh_Head', le premier coup le rallumait (anim3d.applyDismembermentVisual : tête-cube sur la bête)
-  const g = q ? q.group : a; g.name = 'GlbBeast'; body.add(g); mesh.userData.piv = null; mesh.userData.parts = null;
+  const g = q ? q.group : a; g.name = 'GlbBeast'; if (q) dressKind(g, kind); body.add(g); mesh.userData.piv = null; mesh.userData.parts = null;
   if (still) mesh.userData.rig = stillDriver(patchSegWave(g, kind), kind);
   if (q) { const old = mesh.userData.rig; mesh.userData.rig = q.driver; if (old) for (const k of ['act', 'actT', 'lie', 'sleep', 'graze', 'dead', 'side', 'ph', 'sd']) q.driver[k] = old[k]; } // reprend la pose du repli
   return true;

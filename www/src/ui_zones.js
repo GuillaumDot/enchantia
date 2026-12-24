@@ -23,6 +23,7 @@ renderZones.show = null;
 function sheet(el, s, Z, toMap) {
   const box = (t) => { const b = h('div', 'guide', el); if (t) h('h4', '', b, t); return b; }, A = box(Z.name), st = h('p', '', A);
   h('span', 'muted', st, Z.kind + ' · '); if (Z.state) { h('b', '', st, Z.state.name); h('span', 'muted', st, ' ' + Z.state.line); if (!Z.dangers.includes(Z.state.say)) h('p', '', A, Z.state.say); } else h('span', 'muted', st, Z.pv ? 'personne n\'y fait la loi' : Z.been ? 'tu n\'en sais pas l\'état' : 'tu n\'en sais presque rien');
+  if (Z.throne) h('p', '', A, Z.throne);
   for (const q of Z.subs) if (q.seen) { const p = h('p', 'zn-sub', A); h('i', '', p, q.icon); h('b', '', p, q.name); h('span', 'muted', p, q.place ? ' · ' + q.place : ' · son cœur reste à trouver'); }
   const left = Z.subs.filter((q) => !q.seen).length; if (left) h('p', 'muted', A, Z.been ? `Tu n'as pas encore vu ${left === 1 ? 'un de ses coins' : left + ' de ses coins'}.` : 'Tu n\'y as jamais mis les pieds.');
   h('button', '', A, 'Voir sur la carte').onclick = toMap;

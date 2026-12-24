@@ -82,7 +82,7 @@ export function takeBounty(s, place, id) {
   const d = needsOf(s, place).find((x) => x.id === id);
   if (!d) return { ok: false, text: id.startsWith('spectre:') ? 'Pour cette prime-là, il faut voir la garde.' : 'L\'avis a été arraché : l\'affaire est réglée.' };
   if ((s.quests || []).some((q) => !q.done && q.w === id)) return { ok: false, text: 'Tu t\'en occupes déjà.' };
-  needOffer.want = id; const q = acceptQuest(s, d.giver, 'panneau'); needOffer.want = ''; // l'avis qu'on arrache, pas une autre demande du même homme
+  needOffer.want = id; const q = acceptQuest(s, d.giver, personOf(s, d.giver).first); needOffer.want = ''; // l'avis qu'on arrache, pas une autre demande du même homme
   if (!q) return { ok: false, text: 'Quelqu\'un s\'en occupe déjà.' };
   if (q.full) return { ok: false, text: 'Ton carnet est plein : finis d\'abord ce que tu as promis.' };
   return { ok: true, q, text: `${d.ti || 'Prime'} : à rendre à ${personOf(s, d.giver).first}${q.reward ? `, ${q.reward} cuivres promis` : ''}.` };

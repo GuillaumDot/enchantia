@@ -25,6 +25,7 @@ export const ringLine = 'Au-delà du Grand Pont, personne ne vit.';
 
 // pole : le lieu qui tient cette sous-zone, si le héros l'a déjà vu (son nom ne se devine pas).
 export function enterLine(s, e, pole = null) {
+  if (e.deck) return ['Le Grand Pont', e.deck === 1 ? 'Au-delà, personne ne vit.' : 'Au bout, la terre ferme.'];
   const k = e.sub & 7, land = landName(s, e.z, e.pv), st = e.pv ? '' : ZSTATE_NAME[zoneState(s, e.z)], what = pole && pole.name ? `${SUB_FR[k]}, ${pole.name}` : SUB_FR[k];
   return e.big ? [land, [e.pv ? ringLine : ZONES[e.z - 1].name, st].filter(Boolean).join(' · ')] : [what, [land, st].filter(Boolean).join(' · ')];
 }

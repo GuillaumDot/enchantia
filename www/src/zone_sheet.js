@@ -1,7 +1,7 @@
 // www/src/zone_sheet.js — La fiche d'un pays et ses signes sur la carte (pur, 0 DOM) : seulement ce que le héros sait (zone_ken.js), daté et sourcé.
 // Ce qu'il n'a ni vu, ni entendu, ni lu n'y est pas, et la fiche le dit (« tu n'as pas vu ses champs ») ; rien ici ne lit l'état vrai du monde.
 //   zonesKnown(s) -> [{ z, pv, name, been }] les pays dont il connaît au moins le nom, dans l'ordre de l'île
-//   zoneSheet(s, z, pv) -> null (terre inconnue) ou { z, pv, name, kind, been, state: { st, name, say, line } | null, subs: [{ k, name, icon, say, seen, place }],
+//   zoneSheet(s, z, pv) -> null (terre inconnue) ou { z, pv, name, kind, been, state: { st, name, say, line } | null, throne: phrase (anneau 5), subs: [{ k, name, icon, say, seen, place }],
 //     gives: [noms] | null, roams: [noms], men, foyers: [{ name, icon, st, line, x, y }], markets: [{ name, line, rows: [{ fr, price, stock }] }],
 //     dangers: [phrases], bounties: [{ ti, rw, pay, line }], news: [phrases] }
 //   zoneMarks(s, M, hx, hy) -> les signes de la carte : { x, y, kind: 'sub' | 'foyer', z, pv, k | st, name, icon } (M : map_scan, où poser un signe
@@ -33,6 +33,7 @@ export function zoneSheet(s, z, pv = 0) {
   const has = (k) => !!((K.u >>> zoneGraph.node(z, k, pv)) & 1), q = pv ? 0 : K.z[z - 1], m = K.m[pv ? z + 4 : z - 1] || [0, 0], w = pv ? 0 : K.w[z - 1], L = updateFieldGuide.lists;
   const out = { z, pv, name: landName(s, z, pv), kind: pv ? 'Île d\'en face' : ZONES[z - 1].name, been: here, state: null, subs: [], gives: null, roams: [], men: false, foyers: [], markets: [], dangers: [], bounties: [], news: [] };
   if (q) { const [st, d, h, from] = q; out.state = { st, name: ZSTATE_NAME[st], say: STATE_SAY[st], line: `${span(s, from)} (${src(h)} ${ago(s, d)})` }; }
+  if (pv && z === 5 && K.c) { const [t, up, d] = K.c; out.throne = `${t === 2 ? 'Le trône de la Citadelle est à toi.' : up ? 'Un wyrm tient la Citadelle, couché sur son trésor.' : 'Le wyrm est mort : le trône de la Citadelle est vide.'} (vu ${ago(s, d)})`; }
   for (const k of kinds(pv)) { const p = Z.poles.find((o) => o.k === k), at = p && revealFog.isRevealed(s, p.x, p.y) ? p.name : ''; out.subs.push({ k, name: SUB_FR[k], icon: SUB_ICON[k], say: SUB_DO[k], seen: has(k), place: at }); }
   if (!pv && (has(SUB.FARM) || has(SUB.TROC))) out.gives = ZONES[z - 1].res.map((r) => RES_FR[r] || r);
   L.beast.forEach((k, i) => { if (m[0] >> i & 1) out.roams.push(updateFieldGuide.fr('beast', k)); }); L.fauna.forEach((k, i) => { if (m[1] >> i & 1) out.roams.push(updateFieldGuide.fr('fauna', k)); });
