@@ -25,7 +25,7 @@ for (const k of FAUNA_KINDS) { const F0 = FAUNA[k], L = F0.land || {}; if (L.far
 export const DRINKS = Object.freeze(DR); // espèces qui boivent d'elles-mêmes
 export const spOf = (n, e) => (e && e.kind) || SP[n.beastVar & 3];
 export const reachOf = (sp) => (FAR[sp] ? WATER.far : WATER.reach);
-const isWater = (s, x, y) => (getCell(s.grid, x, y) & 15) === 4;
+const isWater = (s, x, y) => getCell.water(s.grid, x, y);
 
 // Bête sauvage qui boit d'elle-même (ni bétail à l'auge, ni bête tenue, ni goule, ni monstre).
 export function drinker(s, n, e) {
@@ -34,8 +34,8 @@ export function drinker(s, n, e) {
   return !(e.boss || e.tamed || e.follow || e.mst !== undefined || e.farm !== undefined || (e.kind && !DRINKS[e.kind]) || tameKind(e)) && barnOf(s, e) < 0;
 }
 
-function ring(s, x, y, r) { // première case d'eau en couronnes de 1 à r cases autour de (x, y)
-  for (let d = 0; d <= r; d++) for (let dy = -d; dy <= d; dy++) {
+function crown(s, x, y, d) { // première case d'eau à d cases tout juste de (x, y), ou null
+  for (let dy = -d; dy <= d; dy++) {
     const step = Math.abs(dy) === d ? 1 : 2 * d;
     for (let dx = -d; dx <= d; dx += step || 1) if (isWater(s, x + dx, y + dy)) return [x + dx, y + dy];
   }
@@ -46,12 +46,17 @@ export function waterOf(s, x, y) {
   const T = transientOf(s), M = T.wm || (T.wm = new Map()), k = ((x >> 2) + 8192) * 16384 + ((y >> 2) + 8192);
   let v = M.get(k);
   if (v !== undefined) return v;
-  const was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true);
-  v = ring(s, (x & ~3) + 2, (y & ~3) + 2, WATER.far + 2);
-  if (!was) getCell.sparse(s.grid, false);
+  v = null; for (let d = 0; d <= WATER.far + 2 && !v; d++) v = crown(s, (x & ~3) + 2, (y & ~3) + 2, d);
   if (M.size > 20000) M.clear();
   M.set(k, v); return v;
 }
+// La même recherche à petits pas : q = [x, y, couronne], n cases neuves au plus (rend ce qu'il en reste, -1 si la recherche n'a pas abouti).
+// Ce qui est lu reste (grid.getCell.water) : waterOf ne coûte alors plus rien. L'éclaireur de wild_home.js s'en sert le soir.
+waterOf.ahead = (s, q, n) => {
+  const n0 = getCell.water.n() + n;
+  for (; q[2] <= WATER.far + 2; q[2]++) { if (getCell.water.n() >= n0) return -1; if (crown(s, (q[0] & ~3) + 2, (q[1] & ~3) + 2, q[2])) break; }
+  return Math.max(0, n0 - getCell.water.n());
+};
 // Distance (cases) de (x, y) à l'eau la plus proche, Infinity s'il n'y en a pas à portée de lecture.
 export const waterDist = (s, x, y) => { const w = waterOf(s, x, y); return w ? Math.hypot(w[0] - x, w[1] - y) : Infinity; };
 // Un gîte (x, y) a-t-il de l'eau à portée de l'espèce sp ?

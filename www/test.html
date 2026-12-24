@@ -17188,6 +17188,22 @@ await test('Zones : accords, l\'ourson devenu grand : il quitte sa mère pour un
   const z = bears.map((g) => +M.biome.zoneAt(s.seed, g.x, g.y)); assert(z.every((q) => q >= 3), 'antres dans les zones ' + z);
 });
 // <<< tests zones accords
+// >>> tests perf
+await test('Perf : l\'eau d\'une case se lit sans la fabriquer, et dit exactement ce que dit la case : nature, bourgs, ponts, retouches, tablier tombé', async () => {
+  const G = M.grid.getCell, seed = M.settlement.townCell.seed, h = M.state.hash2D, a = createWorldState(seed).grid, b = createWorldState(seed).grid, P = []; let w = 0, bad = [];
+  for (let k = 0; k < 60; k++) P.push([((h(k, 9, seed) >>> 0) % 1250) - 600, ((h(k, 11, seed) >>> 0) % 1400) - 560]); for (const t of M.settlement.SETTLEMENTS) P.push([t.x - 8, t.y - 8]); for (const p of M.bridge_plan.bridgesOf()) P.push([p.cells[0] - 8, p.cells[1] - 8]);
+  const n0 = G.n(); for (const [x0, y0] of P) for (let i = 0; i < 256; i++) { const x = x0 + (i & 15), y = y0 + (i >> 4), q = G.water(a, x, y), v = (G(b, x, y) & 15) === 4; if (v) w++; if (q !== v) bad.push([x, y, v]); }
+  assert(P.every((p) => p.every(Number.isFinite)) && w > 2000 && !bad.length, `${bad.length} écarts sur ${P.length * 256} cases (${w} d'eau) : ` + JSON.stringify(bad.slice(0, 4)));
+  const [x, y] = P[0], was = G.water(a, x, y), v = G(a, x, y); M.grid.setCell(a, x, y, was ? v & ~15 : (v & ~15) | 4); assert(G.water(a, x, y) === !was, 'une retouche se lit'); a.edits.delete(((x & 0xffff) << 16 | (y & 0xffff)) >>> 0);
+  G.fall(a, x, y, 4); assert(G.water(a, x, y), 'l\'eau sous un tablier tombé'); G.fall(a, x, y, 0); const m = G.n(), q = G.water(a, x + 1, y); G.water(a, x + 1, y); assert(G.n() === m && typeof q === 'boolean', 'une case connue ne se refait pas');
+});
+await test('Perf : minuit ne relit pas le pays : au pas où chaque bête choisit son gîte, un monde neuf ne fabrique que quelques milliers de cases ; l\'éclaireur du soir a lu l\'eau d\'avance, et rien ne change au monde', async () => {
+  const { s, SC } = await zonesWorld(), G = M.grid.getCell, WH = await import(SRC + 'wild_home.js'), run = (q) => { SC.simTick(q); q.events.length = 0; }; s.minute = 22 * 60; run(s); let mx = 0, mw = 0, n = 0;
+  while (s.minute !== 1439 || (s.sub | 0) !== 9) { const a = G.water.n(); run(s); mw = Math.max(mw, G.water.n() - a); n++; } const t = s.day, g0 = G.n(), w0 = G.water.n(); run(s); assert(s.day === t + 1 && s.minute === 0, 'minuit');
+  const g = G.n() - g0, w = G.water.n() - w0; mx = g + w / 3; assert(mx < 35000, `au pas de minuit : ${g} cases fabriquées et ${w} lues pour leur eau (une fabrication vaut trois lectures) ; un pas du soir en lit ${mw} au plus`);
+  assert(mw < 4 * WH.HOME.scout + 4000, 'le soir, par petits bouts : ' + mw); let far = 0; for (const q of M.causes.groupsOf(s, true).G.values()) if (!q.hum && q.farm === undefined) far++; assert(far > 40 && n > 1000, 'un vrai monde : ' + far + ' groupes sauvages');
+});
+// <<< tests perf
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

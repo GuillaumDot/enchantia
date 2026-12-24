@@ -12,7 +12,7 @@ import { featAt, featCode, FEAT, FC } from './biome_feat.js';
 import { wildShut } from './wild_solid.js';
 import { townWet } from './settle_feat.js';
 import { wildStatic } from './wild.js';
-import { landAt } from './land.js'; import { variantOf } from './biome_var.js';
+import { landAt, elev, vnoise } from './land.js'; import { variantOf } from './biome_var.js';
 import { mineGround } from './mine_sites.js'; import { depthOf } from './under.js';
 
 const CS = 32;
@@ -23,13 +23,13 @@ function pack(surf, el, moist, cover, h, light, noise, flags, dur) {
   return (surf | (el << 4) | (moist << 7) | (cover << 10) | (h << 12) | (light << 14) | (noise << 17) | (flags << 20) | (dur << 24)) >>> 0;
 }
 
-const S = {}; // échantillon biome réutilisé (zéro allocation)
+const S = {}; let GN = 0; // échantillon biome réutilisé (zéro allocation) ; cases fabriquées depuis le début (getCell.n)
 const TK = [0, 0, 0, 0.22, 0.6, 1], BR = [0, 0.02, 0.05, 0.14, 0.3, 0]; // par stade de reconquête : part des arbres du biome, ronces et fourrés en plus
 // Biomes naturels (biome.js) + villes/routes (settlement.js) : lacs, rivières (ponts sur les routes), relief en terrasses,
 // éboulis sur les pentes raides, forêts, marais, tourbières, névés, grèves, landes. Bourgs et clairières aplanis.
 // Curiosités (biome_feat.js) : étangs, cercles de pierres, chaos rocheux, bosquets, bois brûlés, ruines, tanières.
 function genCell(seed, x, y, mg = seed === hf.seed ? mineGround.wild() : null) { // mg : le sol des bouches de mine (mine_sites.js ; grid.mg quand on en a ouvert en jeu)
-  const b = sampleBiome(seed, x, y, S), e = b.e, r = hash2D(x, y, seed ^ 0x9e37) & 0xffff, u = r / 65536, bi = b.b;
+  GN++; const b = sampleBiome(seed, x, y, S), e = b.e, r = hash2D(x, y, seed ^ 0x9e37) & 0xffff, u = r / 65536, bi = b.b;
   const tc = townCell(x, y), road = tc >= TC.ROAD, built = tc >= TC.TOWN && !road; // rues, places, routes entre lieux / bourgs (settlement.js)
   const ef = e - b.c * Math.max(0, e - 0.46) * 0.9; // les lieux habités sont aplanis
   let surf = SURF.GRASS, cover = 0, h = ef < 0.5 ? 0 : ef < 0.61 ? 1 : ef < 0.72 ? 2 : 3, flags = 0;
@@ -72,6 +72,20 @@ function genCell(seed, x, y, mg = seed === hf.seed ? mineGround.wild() : null) {
   return pack(surf, 0, moist, cover, h, (r >> 8) & 7, surf === SURF.WATER ? (b.rv === 2 ? 2 : e >= 0.2 ? 1 : 0) : st, flags, 0); // bits 17-19 : nature de l'eau (en-tête), sinon stade de reconquête
 }
 
+// La case est-elle de l'eau ? Exactement ce que dirait genCell, sans la fabriquer : les bêtes cherchent la berge la plus proche sur des
+// dizaines de milliers de cases (wild_water.js), et il y suffit de l'altitude et de la rivière, lues une fois au lieu de trois, sans sol
+// ni forêt ni lisière. Seules les cases basses où un marais peut porter une mare sont fabriquées. WB : ce qui a été lu, par bloc de 32
+// cases (1 à sec, 2 eau) ; le terrain ne change pas, la table sert donc à toutes les parties de cette graine.
+const WB = new Map(); let WS = -1, WK = -1, WA = null, WN = 0; // WN : cases lues depuis le début (getCell.water.n)
+const fens = (seed, x, y) => vnoise(x, y, 7, (seed ^ 0x9001) >>> 0) * 0.94 + vnoise(x, y, 4, (seed ^ 0x9002) >>> 0) * 0.06 < 0.37; // landAt.pool, à son seuil le plus large
+function wetAt(seed, x, y) {
+  const tc = townCell(x, y); WN++; if (tc >= TC.ROAD) return false; if (tc && townWet(x, y) === 1) return true;
+  const q = elev.at(seed, x, y, 0), e = q.e; if (q.rv === 2) return true; if (tc >= TC.TOWN) return false;
+  if (e < 0.2 || q.rv) return true; if (tc) return false;
+  const ft = featAt(seed, x, y), fc = ft ? featCode(ft, x, y, featAt.d) : 0; if (fc) return fc === FC.WATER;
+  return e < 0.38 && fens(seed, x, y) && (genCell(seed, x, y) & 15) === SURF.WATER; // marais et tourbière : au-dessous de 0,38 seulement (land.pick)
+}
+
 // Un chunk se remplit case par case, à la première lecture (genCell est pure : même monde, dans n'importe quel ordre). Avant, une seule
 // case lue générait les 1 024 du chunk : 15 à 30 ms d'un coup, une image figée chaque fois qu'on changeait de chunk en marchant.
 export function createChunkCache(seed, capacity = 16) { // capacity : chunks gardés (8 Ko chacun)
@@ -112,6 +126,14 @@ export function getCell(c, x, y) {
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), a = chunk(c, cx, cy), i = (y - cy * CS) * CS + (x - cx * CS), v = a[i];
   return v === NONE ? (a[i] = baseCell(c, x, y)) : v;
 }
+getCell.water = (c, x, y) => { // la case (x, y) est-elle de l'eau ? comme (getCell(c, x, y) & 15) === 4, retouches comprises, sans remplir de chunk
+  if (c.edits.size) { const e = c.edits.get(ekey(x, y)); if (e !== undefined) return (e & 15) === SURF.WATER; }
+  if (x < -1024 || (c.fallen && c.fallen.size && c.fallen.has(ekey(x, y)))) return (getCell(c, x, y) & 15) === SURF.WATER;
+  const bx = x >> 5, by = y >> 5, k = (bx + 4096) * 8192 + by + 4096; if (c.seed !== WS) { WB.clear(); WS = c.seed; WK = -1; }
+  if (k !== WK) { WA = WB.get(k); if (!WA) WB.set(k, WA = new Uint8Array(1024)); WK = k; }
+  const i = (y & 31) << 5 | (x & 31); return (WA[i] || (WA[i] = wetAt(c.seed, x, y) ? 2 : 1)) === 2;
+};
+getCell.n = () => GN; getCell.water.n = () => WN; // une lecture neuve coûte cent fois une case déjà connue : l'éclaireur compte les premières
 // Lecture clairsemée (peuplement, recherches lointaines) : chaque case est de toute façon calculée seule ; le drapeau reste, ses lecteurs le testent.
 getCell.sparse = (c, on) => { c.sparse = on ? new Map() : null; };
 // Indice de structure d'une case (1..255, 0 = aucune). Les bits 24-31 sont la durée de l'élément quand il y en a un (grisou, feu, sang…) :
