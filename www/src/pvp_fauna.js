@@ -26,8 +26,8 @@ const RINGS = F([
   [['rat'], 4, 5, ['boar'], 3, 4, ['wolf'], 4, 4, ['rat'], 4, 5, ['ghoul'], 3, 4, ['basilisk'], 1, 1], // le Rivage des Brumes : la vermine et ceux qui en vivent
   [['wolf'], 4, 5, ['ghoul'], 3, 4, ['aurochs'], 4, 5, ['boar'], 3, 3, ['basilisk'], 2, 2],
   [['bear'], 2, 2, ['ghoul'], 2, 3, ['troll'], 2, 2, ['wolf'], 3, 4, ['spirit', 'ghoul'], 2, 3, ['lynx'], 1, 1],
-  [['troll'], 2, 2, ['spirit', 'ghoul'], 2, 3, ['bear'], 2, 2, ['golem'], 1, 1],
-  [['golem'], 2, 2, ['vampire'], 2, 3, ['bear'], 1, 1, ['basilisk'], 1, 1]]);
+  [['troll'], 2, 2, ['spirit', 'vampire'], 2, 2, ['bear'], 2, 2, ['golem'], 1, 1], // Golems, Esprits, Vampires : sans fiche d'esprit, deux vampires (la goule est du Rivage et des Marches)
+  [['golem'], 2, 2, ['vampire'], 2, 3, ['bear'], 1, 1, ['troll'], 1, 1]]);
 const kindOk = (k) => !!(BASE[k] || FAUNA[k]), SHEET = {};
 
 export function pvpSheet(q) {

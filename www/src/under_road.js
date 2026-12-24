@@ -37,7 +37,7 @@ import { FAUNA } from './fauna.js';
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, GID = 0, WHO = 1, FROM = 2, TO = 3, AT = 4, COIN = 5, LOAD = 6, BACK = 7, r1 = (v) => Math.round(v * 10) / 10, cheb = (a, b, x, y) => Math.max(Math.abs(a - x), Math.abs(b - y));
 // near : une bande à tant de cases d'une bouche s'en sert, hold : la tient ; from : heure des départs ; pace : cases par heure sous terre ; load : butin qui vaut le voyage ; sale : prix payé (part) ;
 // toll : péage (cuivres) ; dig : ce que les gardiens déblaient par jour ; every : jours entre deux passages d'une bande entière ; stone : pierres pour boucher ; clear : ce que rend un geste ; ear : portée du gardien ; crypt : du gîte d'un vampire à la bouche
-export const UNDERWAY = Object.freeze({ near: 150, hold: 110, from: 22, pace: 45, load: 3, sale: 0.75, toll: 12, dig: 14, every: 3, stone: 6, clear: 20, ear: 8, tire: 14, wall: 8, crypt: 85 });
+export const UNDERWAY = Object.freeze({ near: 150, hold: 110, from: 22, pace: 45, load: 3, sale: 0.75, toll: 12, dig: 14, every: 3, stone: 6, clear: 20, ear: 8, tire: 14, wall: 8, mason: 10, crypt: 85 });
 const Zof = (s) => (s.w && s.w.zn) || null, ugState = (Z, m) => (Z.a.ug[2 + m] === undefined ? 100 : Z.a.ug[2 + m]), sideOf = (m) => (m < 2 ? 0 : 1);
 
 // Une case libre au sec tout près d'un lieu : la bouche ; jamais dans le cercle d'un golem (il garde souvent la même ruine), qui frapperait qui en sort.
@@ -105,13 +105,16 @@ function people(s, Z, I, R, t) { // une bande que la faim tient depuis deux jour
 export function shutMouth(s, m, d = 0) { const Z = Zof(s), U = Z.a.ug; while (U.length < 6) U.push(100); U[2 + m] = 0; U[1] = Math.max(U[1] | 0, d); sum(Z); znOf.tell(s, 'under', mouthsOf(s)[m].z, { on: 0, m }); }
 function sum(Z) { const U = Z.a.ug; U[0] = Math.min(Math.max(ugState(Z, 0), ugState(Z, 1)), Math.max(ugState(Z, 2), ugState(Z, 3))); if (U[0] > 0) U[1] = 0; }
 
+// Celui du bourg qui mure la cave, payé pour cela : le maçon, sinon le plus pauvre des hommes valides. -1 : personne, on ne mure pas.
+function mason(s, id) { let b = -1, bc = 1e9; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.town !== id || e.grp !== undefined || i === s.playerIdx) continue; const n = getNpc(s, i, N), st = n.ageLife & 7; if (!(n.bitFlags & FL.ALIVE) || !(n.bitFlags & FL.CIVIL) || n.bitFlags & (FL.HOSTILE | FL.PRISON | FL.BEAST) || st < 3 || st > 4) continue; const c = n.copper - (e.job === 'mason' ? 1e6 : 0); if (c < bc) { bc = c; b = i; } } return b; }
+
 export function stepUnder(s, Z, beat, t) {
   if (!s.w.cz || beat === BEAT.MIN) return 0; const R = registry(s).g, I = groupsOf(s), U = Z.a.ug;
   if (beat === BEAT.HOUR) { arrive(s, Z, R, t); return t.hour === UNDERWAY.from ? depart(s, Z, I, R, t) : 0; }
   for (const q of mouthsOf(s)) {
     const H = holderOf(s, q.m), st = ugState(Z, q.m); if (st > 0 && st < 100) U[2 + q.m] = Math.min(100, st + UNDERWAY.dig); // le passage rouvert s'élargit
     if (st <= 0 && H && H.n > 1 && (t.d >= (U[1] | 0) || (hash2D(q.m, t.d, s.seed ^ 0xd16) >>> 0) % 7 === 0)) { U[2 + q.m] = UNDERWAY.dig; znOf.tell(s, 'under', q.z, { on: 1, m: q.m }); } // ses gardiens la déblaient, en une semaine à peu près
-    if (st > 0 && H && R[H.id].k === 'gang' && q.m === 0 && tally.of(s, R[H.id]) >= 5) { const T = SETTLEMENTS[R[H.id].t[1]], w = townOf(s, T.id); if (w && w.c > 150 && w.g[6] >= 4 && (hash2D(t.d, 9, s.seed) >>> 0) % 4 === 0) { w.g[6] -= 4; w.c -= 10; shutMouth(s, q.m, t.d + UNDERWAY.wall); } } // le bourg volé de trop fait murer la cave
+    if (st > 0 && H && R[H.id].k === 'gang' && q.m === 0 && tally.of(s, R[H.id]) >= 5) { const T = SETTLEMENTS[R[H.id].t[1]], w = townOf(s, T.id); if (w && w.c > 150 && w.g[6] >= 4 && (hash2D(t.d, 9, s.seed) >>> 0) % 4 === 0) { const i = mason(s, T.id); if (i >= 0) { w.g[6] -= 4; w.c -= UNDERWAY.mason; setNpc(s, i, { copper: getNpc(s, i, N).copper + UNDERWAY.mason }); shutMouth(s, q.m, t.d + UNDERWAY.wall); } } } // le bourg volé de trop fait murer la cave
   }
   sum(Z); sentry(s, Z); return people(s, Z, I, R, t);
 }

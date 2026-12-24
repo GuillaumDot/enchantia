@@ -9,7 +9,7 @@
 //   holderOf(s, i) -> { g, r, n } le groupe qui le tient (n : têtes, ou morts sans repos)   foyerName(s, i)
 import { MATH_CAPS } from './data_world.js';
 import { registry, recOf, groupsOf, note } from './causes.js';
-import { roadNear, gameNear, settled } from './habitat.js';
+import { roadNear, gameNear, settled, forage } from './habitat.js';
 import { bring, relocate, inView } from './cause_acts.js';
 import { settle } from './fauna_seed.js';
 import { LAIR } from './zone_poles.js';
@@ -18,7 +18,7 @@ import { FI, FOYER, znOf } from './zone_state.js';
 import { loopOf, homeOf, heroTook } from './zone_ledger.js';
 import { MINZ, wildOk, denOk } from './zone_lairs.js';
 import { lawOf } from './zone_law.js';
-import { raider, orphan, deadOf, tallyHoard, tendHoard, unload } from './foyer_loot.js';
+import { raider, orphan, takeOver, deadOf, tallyHoard, tendHoard, unload } from './foyer_loot.js';
 
 const FL = MATH_CAPS.FLAGS, CALM = { herd: 1, camp: 1, hermit: 1, fox: 1, gang: 1, nomad: 1, golem: 1 };
 const EASY = [[], ['band'], ['lynx'], ['band'], [], []]; // au pays de départ (zone 1) : ni goule au cimetière, ni meute ; tout au plus trois brigands sur la route
@@ -42,17 +42,20 @@ function claim(s, Z, I, only, reach) {
   const R = registry(s).g, L = [];
   for (const g of I.G.values()) { const r = R[g.id]; if (!r || !g.n || CALM[r.k] || homeOf(s, g.id) >= 0) continue; for (const i of only) { const F = Z.f[i], d = dist(F, g); if (d <= FOY.near || (d <= reach && guests(F).includes(r.k))) L.push([d, i, g.id, g.n]); } }
   const out = []; L.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  for (const [, i, id, n] of L) if (Z.f[i][FI.GRP] < 0 && homeOf(s, id) < 0) { Z.f[i][FI.GRP] = id; loopOf(s).f[i].n = n; out.push(i); }
+  for (const [, i, id, n] of L) if (Z.f[i][FI.GRP] < 0 && homeOf(s, id) < 0) { takeOver(s, i, id); loopOf(s).f[i].n = n; out.push(i); }
   return out;
 }
 
-// Une tanière sauvage loin de tout n'est pas vide au premier jour : des loups là où il y a du gibier, sinon un ours ; des goules dans un marais.
+// Une tanière sauvage loin de tout n'est pas vide au premier jour : des loups là où il y a du gibier (deux bêtes par gueule, celles des voisins
+// comptées), sinon un ours ; des goules dans un marais.
+const mouths = (I, x, y) => { let k = 0; for (const g of I.G.values()) if ((g.sp === 'wolf' || g.sp === 'bear') && Math.hypot(g.x - x, g.y - y) < 90) k += g.n; return k; };
 function people(s, i, F, I) {
   const z = F[FI.Z], x = F[FI.X], y = F[FI.Y]; if (z < 2 || deadOf(s, F)[0] || settled(x, y) || inView(s, x, y)) return;
   if (F[FI.KIND] === LAIR.BOG || F[FI.KIND] === LAIR.GRAVE) { if (z >= 3) settle(s, 'ghoul', { x, y }, 2); return; }
   if (F[FI.KIND] !== LAIR.CAVE) return;
-  const wolf = z < MINZ.bear || gameNear(I, x, y, 60, -1).n >= 3, C = registry(s), id = C.n++, ids = [];
-  for (let m = 0; m < (wolf ? 4 : z > 3 ? 2 : 1); m++) { const j = bring(s, x, y, { faction: 3, bitFlags: FL.BEAST, beastVar: wolf ? 0 : 2, stage: 1, hunger: 70 }, { den: [x, y], home: [x, y], grp: id, lead: ids.length ? ids[0] : -1 }); if (j >= 0) ids.push(j); }
+  const room = Math.floor(gameNear(I, x, y, 60, -1).n / 2) - mouths(I, x, y), wolf = z < MINZ.bear || room >= 2; if (room < 1 && (wolf || forage(s.seed, x, y) < 0.5)) return; // ni gibier ni baies : la grotte reste vide, une bête que la faim déplace la trouvera
+  const C = registry(s), id = C.n++, ids = [];
+  for (let m = 0; m < (wolf ? Math.max(3, Math.min(4, room)) : z > 3 && room > 1 ? 2 : 1); m++) { const j = bring(s, x, y, { faction: 3, bitFlags: FL.BEAST, beastVar: wolf ? 0 : 2, stage: 1, hunger: 70 }, { den: [x, y], home: [x, y], grp: id, lead: ids.length ? ids[0] : -1 }); if (j >= 0) ids.push(j); }
   if (ids.length) C.g[id] = { k: wolf ? 'pack' : 'bear', st: wolf ? 'hunt' : 'forage', d: s.day, p: [x, y] }; else C.n--;
 }
 export function peopleFoyers(s, G, Z) {
@@ -87,9 +90,10 @@ function swarm(s, g, r, F) {
   if (r.k === 'ghoul') R[id] = settle.rec(s, 'ghoul', { x: at[0], y: at[1] }); else R[id] = { k: r.k === 'hold' ? 'band' : r.k, st: w ? 'ambush' : r.k === 'bear' ? 'forage' : 'hunt', d: s.day, p: at };
   if (w) { const f = Math.floor((r.f || 0) / 3), c = Math.floor((r.c | 0) / 3); r.f -= f; r.c = (r.c | 0) - c; Object.assign(R[id], { f, c, o: ['split', g.id], t: ['r', w.r], w: [w.x, w.y] }); }
   for (const j of go) Object.assign(s.ext[j], { grp: id, lead: j === go[0] ? -1 : go[0], ...(w ? { work: [w.x, w.y] } : {}) });
-  note(s, 'split', g.id, { to: id, n: go.length, x: at[0], y: at[1] });
+  note(s, 'split', g.id, { to: id, n: go.length, x: at[0], y: at[1] }); s.czi = null;
   return id;
 }
+stepFoyers.swarm = swarm; // la troupe qu'une forteresse détache sur un lieu de travail (zone_threat.js)
 // Un lieu déserté attire un vrai groupe : l'essaim d'un foyer trop plein, sinon une bande des environs qui n'a pas de gîte.
 function seek(s, Z, I, i, day) {
   const F = Z.f[i], R = registry(s).g; if (lawOf.at(s, F[FI.Z]).leave || inView(s, F[FI.X], F[FI.Y], 8) || deadOf(s, F)[0]) return false;
@@ -103,7 +107,7 @@ function seek(s, Z, I, i, day) {
   if (best.full) { id = swarm(s, best.g, best.r, F); if (id < 0) return false; }
   else if (!relocate(s, best.g.ids, F[FI.X], F[FI.Y], raider(best.r))) return false;
   else if (raider(best.r)) { const w = roadNear(F[FI.X], F[FI.Y]); best.r.t = ['r', w.r]; best.r.w = [w.x, w.y]; for (const j of best.g.ids) s.ext[j].work = best.r.w; note(s, 'move', id, { x: F[FI.X], y: F[FI.Y] }); }
-  F[FI.GRP] = id; return true;
+  takeOver(s, i, id); return true;
 }
 
 export function stepFoyers(s, Z, t, I) {

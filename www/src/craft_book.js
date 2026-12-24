@@ -30,6 +30,8 @@ export const whereOf = (k) => { for (const [re, t] of SEW_WHERE) if (re.test(k))
 const iconOf = (k, cat) => cat === 'tool' ? itemInfo(k).icon : cat === 'trap' ? 'trap' : cat === 'potion' ? 'potion' : itemInfo(k).icon;
 const v = (out, inp, make, extra = {}) => ({ out, inp, make, n: 1, ...extra });
 
+const OF = / (?:de |d')(bois|bronze|fer|acier|argent|astracier)$/; // « Épée d'acier » : la pièce, et sa matière
+
 let BOOK = null;
 function build() { // catalogue figé, construit une fois (les matrices sont constantes)
   const book = [], add = (r) => book.push(r);
@@ -38,9 +40,9 @@ function build() { // catalogue figé, construit une fois (les matrices sont con
   for (const k in ARMOR_MATRIX) { const a = ARMOR_MATRIX[k]; (groups['a_' + a.base] || (groups['a_' + a.base] = { cat: 'armor', keys: [] })).keys.push(k); }
   for (const g in groups) {
     const keys = groups[g].keys.sort((a, b) => MAT_ORDER.indexOf(a.split('_').pop()) - MAT_ORDER.indexOf(b.split('_').pop()));
-    const l0 = itemInfo(keys[0]).label, base = l0.slice(0, l0.lastIndexOf(' de '));
+    const l0 = itemInfo(keys[0]).label, base = l0.replace(OF, '');
     add({ id: g, cat: groups[g].cat, label: base, bench: 'forge', icon: itemInfo(keys[0]).icon,
-      vars: keys.map((k) => v(k, craftGear.cost(k), (s, i) => craftGear(s, i, k), { tag: itemInfo(k).label.split(' de ').pop(), mat: itemInfo(k).mat })) });
+      vars: keys.map((k) => v(k, craftGear.cost(k), (s, i) => craftGear(s, i, k), { tag: (OF.exec(itemInfo(k).label) || ['', itemInfo(k).label])[1], mat: itemInfo(k).mat })) });
   }
   const CAT = { arrow: 'ammo', bolt: 'ammo', bandage: 'care', tourniquet: 'care', peg: 'care', hook: 'care', articulated: 'care',
     hatchet: 'tool', pickaxe: 'tool', torch: 'tool', campfire: 'tool', sickle: 'tool', rod: 'tool', ingot_iron: 'material', ingot_steel: 'material', plank: 'material', stone_block: 'material',

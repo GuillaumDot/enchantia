@@ -29,7 +29,7 @@ export const pvpApex = {
   cit: (s) => straitOf(seedOf(s)).cit,
   chestAt(s) { const c = pvpApex.cit(s), x = Math.cos(c.a), y = Math.sin(c.a); return [Math.round(c.x - x * 2.6 - y * 2), Math.round(c.y - y * 2.6 + x * 2)]; }, // au pied du trône (settle_strait.citadel)
   throneAt(s) { const c = pvpApex.cit(s); return [c.x - Math.cos(c.a) * 3.4, c.y - Math.sin(c.a) * 3.4]; },
-  start(s, Z) { const c = pvpApex.cit(s), h = roll(s, 0, 7); Z.p.ap = [100, c.x, c.y, 0, 0, 0, {}]; Z.p.c = [{ copper: 140 + h % 160, ingot_silver: 2, ingot_gold: 1 + (h >>> 9) % 2, scale: 2, sword_steel: 1 }, 0, 0, 0, 1, 1, 0]; },
+  start(s, Z) { const c = pvpApex.cit(s), h = roll(s, 0, 7); Z.p.ap = [100, c.x, c.y, 0, 0, 0, {}]; Z.p.c = [{ copper: 140 + h % 160, ingot_silver: 2, ore_gold: 2 + (h >>> 9) % 3, scale: 2, sword_steel: 1 }, 0, 0, 0, 1, 1, 0]; },
   // L'inventaire du trésor, où qu'il soit : dans l'état, dans le coffre, ou en tas. null : le coffre a disparu.
   hoard(s, Z) { const c = Z.p.c; if (!c[3]) return c[0]; if (c[3] < 0) { const p = pileAt(s, ...pvpApex.chestAt(s)); return p ? p.inv : null; } const st = s.structures[c[3] - 1]; return st && st.kind === 'chest' && !st.broken && !st.taken ? st.inv || (st.inv = {}) : null; },
   units: (inv) => { let n = 0; for (const k in inv || {}) if (inv[k] > 0) n += k === 'copper' ? 1 : inv[k]; return n; },

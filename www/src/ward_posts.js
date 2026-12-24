@@ -84,7 +84,7 @@ function crew(s, id) {
 // du lieu (P.alt) une heure sur trois ; le jour, le second garde tient le mur le matin (l'après-midi, la première veille y fait sa ronde) ; au
 // repaire, les deux sentinelles se relaient dans la tour.
 export function postOf(s, i) {
-  const e = s.ext && s.ext[i]; if (!e || e.town === undefined) return null; if (e.pk) return e.pk; // détaché au passage d'une zone (zone_border.js)
+  const e = s.ext && s.ext[i]; if (!e || e.town === undefined) return null; if (e.bp) return e.bp; // détaché au passage d'une zone (zone_border.js)
   const P = postsOf(s, e.town), L = e.qt === 2 && P.day ? P.day : P.posts; if (!L.length) return null;
   const wp = e.wp | 0, q = L[wp % L.length], h = Math.floor(s.minute / 60);
   if (e.qt === 1 && q.alt) return q.alt;

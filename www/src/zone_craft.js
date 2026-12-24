@@ -26,7 +26,7 @@ export const RES_BOOK = Object.freeze([
 ]);
 export const RES_WHERE = Object.freeze([[/^clay$/, 'Berges des rivières du Foyer (à la main)'], [/^limestone$/, 'Casser la roche du Foyer (pioche)'], [/^flint$/, 'Roches et filons des Marches'], [/^sulfur$/, 'Filons des Marches et de la Frontière'],
   [/^coke$/, 'Filons des Ruines, ou un forgeron de là-bas'], [/^basalt$/, 'Casser la roche de la Frontière (pioche)'], [/^crystal$/, 'Filons des Ruines'], [/^ore_orichalc$/, 'Filons de la Frontière'], [/^ore_(silver|gold)$/, 'Filons des Ruines'], [/^ore_starsteel$/, 'Filons de la Frontière'],
-  [/^(brick|lime|firesteel|sulfur_balm)$/, 'À faire soi-même (Atelier)'], [/^ingot_orichalc$/, 'Fondre l\'orichalque à la forge']]);
+  [/^(brick|lime)$/, 'À cuire soi-même (Atelier), ou un maçon du Foyer'], [/^(firesteel|sulfur_balm)$/, 'À faire soi-même (Atelier)'], [/^ingot_orichalc$/, 'Fondre l\'orichalque à la forge']]);
 export const MADE = Object.freeze(Object.fromEntries(RES_BOOK.filter((r) => GOOD[r.vars[0].out] || r.id === 'lantern').map((r) => [r.vars[0].out, Object.freeze({ inp: r.vars[0].inp, bench: r.bench })])));
 
 // À la berge : « Prendre de l'argile » quand elle en porte (useEnv.menu, useEnv.more). À pleines mains : aucun outil.
@@ -37,3 +37,13 @@ export function clayDig(s, i, it, o) {
   const e = s.ext[i], inv = e.inv || (e.inv = {}), n = getNpc(s, i, N); inv.clay = (inv.clay | 0) + r.got; setNpc(s, i, { fatigue: Math.min(255, n.fatigue + 8) }); emitSound(s, it.x, it.y, 5, 'work', i);
   return { ok: true, text: `+ ${r.got} argile — la terre colle aux mains`, clip: 'loot_chest', loot: { clay: r.got } };
 }
+
+// Le maçon d'un bourg fait ce que fait le héros, avec les mêmes recettes : un jour il tire du pays sa matière (l'argile des berges, le calcaire
+// du Foyer, le basalte de la Frontière), un autre il la cuit sur un feu de branches prises au bois du bourg (barter_day.setAside, qui la lui fait
+// payer). Il vend ses briques, sa chaux ou son basalte comme les autres leur part. { k, n, raw, q, fire } ou null (rien à tirer, ou assez d'avance).
+const EARTH = Object.freeze([null, ['clay', 'limestone'], ['clay', 'limestone'], ['clay'], null, ['basalt']]), KILN = Object.freeze({ clay: 'brick', limestone: 'lime' }), HEAP = 6;
+clayDig.mason = (inv, z, h) => {
+  const L = EARTH[z]; if (!L) return null; const has = (k) => (inv && inv[k]) | 0;
+  for (let m = 0; m < L.length; m++) { const raw = L[(h + m) % L.length], k = KILN[raw]; if (!k) return has(raw) < HEAP ? { k: raw, n: 2 } : null; const v = RES_BOOK.find((r) => r.id === k).vars[0], q = v.inp[raw]; if (has(k) >= HEAP) continue; return has(raw) >= q ? { k, n: v.n, raw, q, fire: v.inp.branch } : { k: raw, n: 2 }; }
+  return null;
+};
