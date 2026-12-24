@@ -25,8 +25,9 @@ function cross(t, cx, cy, R, p0, p1, stops) { // rue de trois cases de p0 à p1 
   const W = R * 2 + 1, x0 = cx - R, y0 = cy - R, busy = new Map(), cell = (p) => K(Math.round(p.x), Math.round(p.y));
   if (t) { for (const p of t.props) if (!busy.get(cell(p))) busy.set(cell(p), SMALL.test(p.k) ? 0 : 1);
     for (const w of t.walls) if (w.k === 'tower') each(Math.round(w.x), Math.round(w.y), (x, y) => { if (Math.hypot(x - w.x, y - w.y) < 1.5) busy.set(K(x, y), 2); }); } // le pied d'une tour déborde du mur
-  const shut = (x, y) => { const c = at(x, y), b = busy.get(K(x, y)); return c === TC.LOT || c === TC.WALL || planted(x, y) || b === 2 || (b && c !== TC.GATE && c !== TC.STREET && c !== TC.ROAD); };
-  const door = (x, y) => stops.some((g) => Math.hypot(x - g.x, y - g.y) < GATE), wide = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (shut(x + i, y + j)) return false; return true; };
+  const V = R * 2 + 5, SH = new Uint8Array(V * V), WD = new Uint8Array(V * V), memo = (M, f) => (x, y) => { const k = (y - y0 + 2) * V + x - x0 + 2; return (M[k] || (M[k] = f(x, y) ? 2 : 1)) === 2; }; // chaque case jugée une fois : la recherche la regarde des dizaines de fois
+  const shut = memo(SH, (x, y) => { const c = at(x, y), b = busy.get(K(x, y)); return c === TC.LOT || c === TC.WALL || planted(x, y) || b === 2 || (b && c !== TC.GATE && c !== TC.STREET && c !== TC.ROAD); });
+  const door = (x, y) => stops.some((g) => Math.hypot(x - g.x, y - g.y) < GATE), wide = memo(WD, (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (shut(x + i, y + j)) return false; return true; });
   const near3 = (x, y) => { let q = 0; each(x, y, (X, Y) => { if (busy.has(K(X, Y))) q += 2; }); return q; }, rampart = (x, y) => { for (const [i, j] of N8) if (at(x + i * 2, y + j * 2) === TC.WALL) return 3; return 0; };
   const n = W * W, g = new Float32Array(n).fill(1e9), from = new Int32Array(n).fill(-1), done = new Uint8Array(n), id = (x, y) => (y - y0) * W + x - x0, bins = [], s = id(...p0), e = id(...p1);
   const push = (i, v) => { const b = Math.round(v * 2); (bins[b] || (bins[b] = [])).push(i); };

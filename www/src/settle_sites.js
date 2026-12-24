@@ -37,6 +37,14 @@ function nearestRoad(roads, x, y, dry) { // case de route la plus proche (hors b
   return b;
 }
 
+let NR = null; // cases des routes par carré de 16 : pickCamp demande des milliers de fois si une route passe à moins de 12 ou de 46 cases, sans avoir à les relire toutes
+function roadGap(roads, x, y, m) { // distance à la route la plus proche si elle est à moins de m cases, sinon Infinity
+  if (!NR || NR.of !== roads) { NR = new Map(); NR.of = roads; for (const r of roads) for (let i = 0; i < r.cells.length; i += 2) { const k = ((r.cells[i] >> 4) + 512) * 1024 + (r.cells[i + 1] >> 4) + 512, L = NR.get(k); if (L) L.push(r.cells[i], r.cells[i + 1]); else NR.set(k, [r.cells[i], r.cells[i + 1]]); } }
+  let bd = m * m; const far = bd;
+  for (let ty = (y - m) >> 4; ty <= (y + m) >> 4; ty++) for (let tx = (x - m) >> 4; tx <= (x + m) >> 4; tx++) { const L = NR.get((tx + 512) * 1024 + ty + 512); if (L) for (let i = 0; i < L.length; i += 2) { const d = (L[i] - x) ** 2 + (L[i + 1] - y) ** 2; if (d < bd) bd = d; } }
+  return bd < far ? Math.sqrt(bd) : Infinity;
+}
+
 function place(t, d, i, towns, roads) { // où poser le lieu dans CETTE partie
   const near = (x, y, m) => towns.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + m) || SITES.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + t.r + 8);
   const clear = (x, y, R) => { for (let dy = -R; dy <= R; dy += 2) for (let dx = -R; dx <= R; dx += 2) if (at(x + dx, y + dy) > TC.CLEAR) return false; return true; };
@@ -58,7 +66,7 @@ function place(t, d, i, towns, roads) { // où poser le lieu dans CETTE partie
   const need = d.want || WANT[t.kind]; if (!need || (d.road && !(d.off >= 12))) return; // au bord de la route : il y reste
   const hid = HIDDEN.test(t.kind), free = (x, y) => {
     if (near(x, y, 20) || !clear(x, y, t.r + 2)) return false;
-    const g = nearestRoad(roads, x, y); return !g || (hid ? g.d >= 12 : g.d >= t.r + 4 && g.d <= 46);
+    const g = roadGap(roads, x, y, hid ? 12 : 47); return hid ? g === Infinity : g >= t.r + 4 && g <= 46;
   };
   let pick = null, ps = -1e9; // le plus près d'abord ; plus loin tant que le pays ne donne pas ce que le lieu promet (pickCamp.ok)
   for (const w of [1, 1.8, 3, 4.5]) {

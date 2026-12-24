@@ -79,11 +79,11 @@ function onDeck(p, A, B) { // p sur le segment A-B (le pont lui-même)
 export function fordRoute(p0, p1, cost, G = 2) { // G : maille (cases)
   const x0 = Math.min(p0[0], p1[0]) - 70, y0 = Math.min(p0[1], p1[1]) - 70, W = Math.ceil((Math.abs(p1[0] - p0[0]) + 140) / G) + 1, H = Math.ceil((Math.abs(p1[1] - p0[1]) + 140) / G) + 1;
   const N = W * H, g = new Float64Array(N).fill(1e18), from = new Int32Array(N).fill(-1), done = new Uint8Array(N), node = (p) => Math.round((p[1] - y0) / G) * W + Math.round((p[0] - x0) / G);
-  const cx = (i) => x0 + (i % W) * G, cy = (i) => y0 + ((i / W) | 0) * G, s = node(p0), e = node(p1), heap = [[0, s]]; g[s] = 0;
-  const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k) { const q = (k - 1) >> 1; if (heap[q][0] <= heap[k][0]) break; [heap[q], heap[k]] = [heap[k], heap[q]]; k = q; } };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
-  while (heap.length) {
-    const [, i] = pop(); if (done[i]) continue; done[i] = 1; if (i === e) break;
+  const cx = (i) => x0 + (i % W) * G, cy = (i) => y0 + ((i / W) | 0) * G, s = node(p0), e = node(p1), HF = [0], HI = [s]; g[s] = 0; // tas : priorité et maille, deux tableaux de nombres (une paire allouée par poussée coûtait plus que la recherche)
+  const push = (f, i) => { let k = HF.length; HF.push(f); HI.push(i); while (k) { const q = (k - 1) >> 1; if (HF[q] <= f) break; HF[k] = HF[q]; HI[k] = HI[q]; k = q; } HF[k] = f; HI[k] = i; };
+  const pop = () => { const top = HI[0], f = HF.pop(), i = HI.pop(), n = HF.length; if (n) { let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k, v = f; if (a < n && HF[a] < v) { m = a; v = HF[a]; } if (b < n && HF[b] < v) m = b; if (m === k) break; HF[k] = HF[m]; HI[k] = HI[m]; k = m; } HF[k] = f; HI[k] = i; } return top; };
+  while (HF.length) {
+    const i = pop(); if (done[i]) continue; done[i] = 1; if (i === e) break;
     const x = i % W, y = (i / W) | 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
