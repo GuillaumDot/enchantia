@@ -14,16 +14,16 @@ import { zoneTale, taleLine } from './zone_tale.js';
 const N = {}, { WILD, HELD, CORRUPT, PEACE } = ZSTATE, NEAR = 45;
 // Par état : [tout le monde, ceux du champ, ceux du commerce, ceux du guet]
 const SAY = {
-  [WILD]: ['Par ici, ce sont les bêtes qui commandent. On rentre avant le soir.', 'Le gibier pullule, et ce qui le mange aussi. Je rentre mes bêtes avant la nuit.', 'Peu de rouliers osent passer. Ils entendent les loups depuis la route.', 'Trop de crocs dans ces bois pour trois lances. Reste sur la chaussée.'],
-  [HELD]: ['Ici, ce sont les bandes qui font la loi. On baisse les yeux et on paie.', 'Les brigands prennent leur part de chaque moisson. Un sac sur cinq, et on se tait.', 'Les convois se font arrêter. Je couds mes pièces dans l\'avoine.', 'Ils sont plus nombreux que nous. On tient les murs, pas les chemins.'],
-  [CORRUPT]: ['Cette terre est gâtée. Les morts marchent avant même la nuit noire.', 'Le grain pourrit sur pied et les bêtes crèvent sans une blessure.', 'Plus personne ne veut acheter ce qui vient d\'ici. Des familles s\'en vont.', 'Enterre tes morts, étranger. Ceux qu\'on laisse dehors se relèvent.'],
-  [PEACE]: ['On dort la porte ouverte, ces temps-ci. Profites-en.', 'Les loups sont partis plus loin. Les bêtes engraissent enfin.', 'Les convois reviennent, et les prix avec eux. Les routes sont sûres.', 'Calme plat. Les bandes ont levé le camp vers le pays voisin.']
+  [WILD]: ['Par ici, ce sont les bêtes qui commandent. On rentre avant le soir.', 'Le gibier pullule, et ce qui le mange aussi. Je rentre mes bêtes avant la nuit.', 'Peu de rouliers osent passer. Ils entendent les loups depuis la route.', 'Trop de crocs dans ces bois pour trois lances. Reste sur la chaussée.', 'Papa dit que les loups viennent jusqu\'aux champs.'],
+  [HELD]: ['Ici, ce sont les bandes qui font la loi. On baisse les yeux et on paie.', 'Les brigands prennent leur part de chaque moisson. Un sac sur cinq, et on se tait.', 'Les convois se font arrêter. Je couds mes pièces dans l\'avoine.', 'Ils sont plus nombreux que nous. On tient les murs, pas les chemins.', 'Quand les brigands passent, on se cache sous le lit.'],
+  [CORRUPT]: ['Cette terre est gâtée. Les morts marchent avant même la nuit noire.', 'Le grain pourrit sur pied et les bêtes crèvent sans une blessure.', 'Plus personne ne veut acheter ce qui vient d\'ici. Des familles s\'en vont.', 'Enterre tes morts, étranger. Ceux qu\'on laisse dehors se relèvent.', 'La nuit, on entend marcher dehors. J\'aime pas ça.'],
+  [PEACE]: ['On dort la porte ouverte, ces temps-ci. Profites-en.', 'Les loups sont partis plus loin. Les bêtes engraissent enfin.', 'Les convois reviennent, et les prix avec eux. Les routes sont sûres.', 'Calme plat. Les bandes ont levé le camp vers le pays voisin.', 'On a le droit de jouer dehors jusqu\'au soir.']
 };
 const GRP = { farmer: 1, hunter: 1, lumber: 1, fisher: 1, merchant: 2, innkeeper: 2, carter: 2, smith: 2, guard: 3, soldier: 3 };
 
 export function zoneLine(s, i) {
   if (!s.w || !s.w.zn || !(i >= 0)) return null; const n = getNpc(s, i, N), z = s.dv.getUint8(i * 64 + 8), e = s.ext[i] || {}; if (!(z >= 1 && z <= 5) || s.dv.getUint8(i * 64 + 9) & 0x80) return null;
-  const st = zoneState(s, z), g = e.unit !== undefined || e.qt !== undefined ? 3 : GRP[e.job] || [0, 1, 1, 0, 0, 2, 1, 0][(e.cls | 0) & 7] || 0;
+  const st = zoneState(s, z), g = (n.ageLife & 7) < 3 ? 4 : e.unit !== undefined || e.qt !== undefined ? 3 : GRP[e.job] || [0, 1, 1, 0, 0, 2, 1, 0][(e.cls | 0) & 7] || 0;
   if (g === 3) for (const p of passesOf()) if (p.b && (p.a === z || p.b === z) && Math.hypot(p.x - n.gridX, p.y - n.gridY) < NEAR) { const h = holdOf(s, p); if (h.guards) return { line: `On tient ${p.name}, à ${h.guards === 1 ? 'un seul homme' : h.guards + ' hommes'}. Les gens passent, pas les bandes.`, lvl: 1, id: `z:p:${p.i}` }; }
   return { line: SAY[st][g], lvl: st === HELD || st === CORRUPT ? 1 : 0, id: `z:${z}:${st}` }; // un même état ne s'apprend qu'une fois
 }

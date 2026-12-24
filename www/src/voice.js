@@ -19,8 +19,8 @@ const HEY = { // en tête de réplique, par caractère : chacun en garde deux
   curious: ['Oh !', 'Tiens !', 'Dis donc !'], greedy: ['Pardi !', 'Ma foi !', 'Miséricorde !'], loyal: ['Ma foi.', 'Eh bien !', 'Ah !'] };
 const LAND = { sailor: 'Par les marées !', fisher: 'Mer et vent !', shepherd: 'Par mes brebis !', miner: 'Coup de grisou !', lumber: 'Nom d\'une souche !',
   smith: 'Par l\'enclume !', herbalist: 'Par les simples !', jester: 'Hop là !', novice: 'Flamme sainte !', pilgrim: 'Flamme sainte !', bastard: 'Par mon sang !', orphan: 'Eh !' }; // le pays d'où l'on vient
-const TIC = [', crois-moi.', ', voilà tout.', ', c\'est moi qui te le dis.', ', que veux-tu.', ', pas vrai ?', ', sur ma tête.', ', ni plus ni moins.', ', va.',
-  ', hein ?', ', parole.', ', foi de {job}.', ', si tu veux mon avis.', ', tu peux me croire.', ', point.', ', comme je te le dis.', ', vois-tu.'];
+const TIC = [', crois-moi.', ', voilà tout.', ', c\'est moi qui te le dis.', ', que veux-tu.', ', pas vrai ?', ', sur ma tête.', ', tu sais.', ', va.',
+  ', hein ?', ', parole.', ', foi de {job}.', ', si tu veux mon avis.', ', tu peux me croire.', ', je te le dis.', ', pour sûr.', ', vois-tu.'];
 const OATH = ['Par tous les diables', 'Nom d\'un chien', 'Morbleu', 'Sacrebleu', 'Diantre', 'Ventrebleu', 'Tonnerre de feu', 'Saperlotte'];
 export const SAYINGS = Object.freeze(['Qui sème le vent récolte la tempête.', 'Pierre qui roule n\'amasse pas mousse.', 'Le loup ne vient jamais seul.',
   'À chaque jour suffit sa peine.', 'Chat échaudé craint l\'eau froide.', 'Mieux vaut tenir que courir.', 'Il n\'y a pas de fumée sans feu.', 'Qui dort dîne.',
@@ -78,11 +78,12 @@ export function hello(s, i, to = s.playerIdx) {
 const opens = (t) => /^(Hm|Bon|Soit|Ha|Hé|Eh|Oh|Ah|Bah|Pfff|Allez|Allons|Tiens|Ma foi|Pardi|Pour sûr|Vrai|Morbleu|Sacrebleu|Parbleu|Par |Flamme|Que les dieux|Dis donc|Miséricorde|Bonne mère|Écoute|Sache|Retiens|Voyons|Entre nous|Tu veux mon avis|Je vais te dire|Mer et|Coup de|Nom d|Tonnerre|…)/.test(t);
 const first = (t) => { const m = /^.*?[.!?…](?=\s|$)/.exec(t); return m ? m[0] : t; };
 
+const GRAVE = /[Pp]arlons d'autre chose|terre lui soit légère|encore mal|pris des miens|perdu des miens|m'a tout pris|tout perdu|repose au cimetière|On en a enterré|porte le deuil|n'ai plus personne|l'écorce des arbres|veillé les malades|jeté ma lance|n'en parle pas|sous (?:mon|son) aile|^Il y a eu |Récompense :/; // un deuil, un refus, un prix : ni « Ha ! » ni « parole »
 // Habille la réplique t de la voix de i (h : un hachage de l'instant ; même h, même habit). o.bark : une bulle (le taciturne coupe à la
 // première phrase) ; o.plain : ni interjection ni tic. Le sens ne change jamais : on ajoute devant, on termine autrement, rien d'autre.
 export function voiced(s, i, t, h = 0, o = {}) {
   if (!t || i < 0 || i === s.playerIdx || i >= s.npcCount || o.plain) return t || '';
-  const n = getNpc(s, i, N); if (n.bitFlags & (FL.BEAST | FL.PLAYER) || (n.ageLife & 7) < 2) return t;
+  const n = getNpc(s, i, N); if (n.bitFlags & (FL.BEAST | FL.PLAYER) || (n.ageLife & 7) < 2 || GRAVE.test(t)) return t;
   const v = voiceOf(s, i), k = (h >>> 0) ^ v.ck, U = s._vo.u, g = U.get(n.entityId | 0) || [9, 9]; let out = t; g[0]++; g[1]++; // répliques depuis son dernier « Ha ! », son dernier tic
   if (o.bark && v.terse) { const f = first(out); if (f.length >= 24 && !/[?:]$/.test(f)) out = f; } // le taciturne coupe court, jamais avant d'avoir rien dit
   if (!opens(out) && g[0] >= 2 && k % (v.chatty ? 3 : v.terse ? 8 : 5) === 0) { out = v.hey[(k >>> 3) & 1] + ' ' + out; g[0] = 0; }

@@ -173,8 +173,9 @@ export function marketReport(s, id) {
 marketReport.item = (key) => ITEM[key] || null; // filière d'un objet du sac
 marketReport.units = (key) => UNITS[key] || 1; // ce qu'un objet coûte au stock, en unités de sa filière
 // La même chose dite par un marchand : ce qui manque (et se vend cher), ce qui abonde, l'état de la caisse.
+const deList = (L) => L.map((x) => (/^[aeéèêiîoôuh]/i.test(x) ? 'd\'' : 'de ') + x).join(', ').replace(/, (?=[^,]*$)/, ' et ');
 marketReport.say = (s, id) => {
   const m = marketReport(s, id); if (!m) return 'Je vends ce que je porte, rien de plus.';
   const rare = m.rows.filter((r) => r.state < 0).map((r) => `${r.fr} (${r.price} c)`), full = m.rows.filter((r) => r.state > 0).map((r) => r.fr);
-  return (m.want > 1 ? 'On a faim, ici. ' : m.cold > 1 ? 'Plus une bûche au bourg. ' : '') + (rare.length ? `On manque ${/^[aeéèêiîoôuh]/i.test(rare[0]) ? 'd\'' : 'de '}${rare.join(', ')} : apportes-en, on paiera bien. ` : 'On ne manque de rien pour l\'instant. ') + (full.length ? `On a trop ${/^[aeéèêiîoôuh]/i.test(full[0]) ? 'd\'' : 'de '}${full.join(', ')}, ça part à bas prix.` : '') + (m.purse < 20 ? ' La caisse du bourg est vide : les gages attendront.' : '');
+  return (m.want > 1 ? 'On a faim, ici. ' : m.cold > 1 ? 'Plus une bûche au bourg. ' : '') + (rare.length ? `On manque ${deList(rare)} : apportes-en, on paiera bien. ` : 'On ne manque de rien pour l\'instant. ') + (full.length ? `On a trop ${deList(full)}, ça part à bas prix.` : '') + (m.purse < 20 ? ' La caisse du bourg est vide : les gages attendront.' : '');
 };

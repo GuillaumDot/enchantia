@@ -72,5 +72,5 @@ export function prodigyLine(s, t) {
 // Ligne de « Qui es-tu ? » pour un prodige : il le sait (révélé) ou le sent sans le comprendre.
 export function giftLine(s, i) {
   const f = giftOf(s, i); if (!f) return '';
-  return revealed(s, i) ? ` On dit que j'ai un don pour ${SAY[f]}. Moi, je fais juste ce qui me vient.` : ` C'est drôle : ${SAY[f]}, ça m'est venu tout seul. Personne ne m'a jamais rien appris.`;
+  return revealed(s, i) ? ` On dit que j'ai un don pour ${SAY[f]}. Moi, je fais juste ce qui me vient.` : ` C'est drôle : ${SAY[f]}, ça m'est venu tout seul. Ça, personne ne me l'a appris.`;
 }

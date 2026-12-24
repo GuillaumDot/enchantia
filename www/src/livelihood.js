@@ -8,7 +8,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
-import { npcRole } from './npc_look.js';
+import { npcRole, deriveNpcLook } from './npc_look.js';
 import { worldOf, frozen } from './climate.js';
 import { townOf, townWage, townPay } from './economy.js';
 import { wearOf, addWear, lotKey, ENTROPY } from './entropy.js';
@@ -185,7 +185,7 @@ function study(s, i, n, e, masters) {
 export function tradeLine(s, i) {
   const n = getNpc(s, i, N), e = s.ext[i] || E0, key = tradeOf(s, i, n, e), T = TRADES[key], tn = townIdx(e); if (!T || !T[0]) return '';
   if (key === 'beggar') return e.house ? 'Je n\'ai plus un sou. Je tends la main en attendant mieux.' : 'Je n\'ai plus ni sou ni toit. Je dors près du feu de la place.';
-  if (key === 'home') return 'Je tiens la maison : on vit sur ce que rapporte mon conjoint.';
+  if (key === 'home') { const j = e.spouse, q = j != null ? getNpc(s, j, {}) : null; return `Je tiens la maison : on vit sur ce que rapporte ${!q ? 'la famille' : deriveNpcLook.sexOf(q, s.ext[j]) ? 'ma femme' : 'mon mari'}.`; }
   if (MJ[key]) return mineLine(s, i); // le poste à la mine, et ce qui ne va pas au carreau (mine.js)
   if (key === 'soldier' || key === 'child' || tn < 0) return '';
   const due = wageDue(s, i, n, e, tn, s.season === 1), runs = tradeRuns(s, key, tn);

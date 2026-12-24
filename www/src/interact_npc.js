@@ -136,7 +136,7 @@ function nearestPlace(s, n) {
 // Exécute le choix k. Le texte est la réplique du PNJ (ou de la narration), dite de sa voix à lui (voice.js) quand il cause.
 const SAID = /^(m_chat|news|who|why|past|doing|market|way|work|accept|turnin|fo:\w+|re:\w+)$/;
 export function npcChoose(s, i, k) {
-  hail.next(s, i, k); const r = answer(s, i, k); if (r && r.text && SAID.test(k)) r.text = voiced(s, i, r.mode ? r.text : echo(s, i, k, r.text), hash2D(i, s.day, k.length * 13));
+  hail.next(s, i, k); const r = answer(s, i, k); if (r && r.text && SAID.test(k) && !(/^re:/.test(k) && r.text.length < 60)) r.text = voiced(s, i, r.mode ? r.text : echo(s, i, k, r.text), hash2D(i, s.day, k.length * 13));
   return r;
 }
 function answer(s, i, k) {

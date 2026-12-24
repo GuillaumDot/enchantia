@@ -167,7 +167,6 @@ export function cartChoose(s, i, k) {
   if (k === 'cart:go') { const w = cartsOf(s).find((q) => q.id === T.job), q = w && (w.bog > 0 || w.tip > 0) ? takeCartJob(s, w) : null; return { text: !q ? 'Trop tard : elle est repartie.' : q.full ? 'Ton carnet est plein : finis d\'abord ce que tu as promis.' : 'Suis la route, tu ne peux pas la manquer.', mode: 'root' }; }
   if (k.startsWith('heist:')) return heistChoose(s, i, k, c);
   if (!c) return null;
-  if (k === 'who') return { text: `${e.fam || 'Roulier'}, roulier${TOWN[c.own] ? ' de ' + TOWN[c.own].name : ''}. Je mène ce que les bourgs ont de trop là où ça manque. La route nourrit son homme, quand elle ne l'avale pas.` };
   if (k === 'turnin') return { text: 'Pousse donc à la roue, on causera après !' };
   if (k === 'cart:push') { const r = pushCart(s, c); return { text: r.text, close: !!r.freed }; }
   if (k === 'cart:rob') return robCart(s, c);

@@ -12,12 +12,12 @@ import { traitsOf } from './hero_traits.js';
 import { addOpinion, opinionOf } from './npc_bonds.js';
 import { knowOf, learn, KNOW } from './kin_know.js';
 import { storyOf, deP, aP } from './npc_story.js';
-import { talkWho, talkWhy, talkPast } from './npc_talk.js';
+import { kinNow, talkWho, talkWhy, talkPast } from './npc_talk.js';
 import { talkNews } from './npc_news.js';
 import { patienceLeft } from './npc_patience.js';
 import { tidById, knownAt, newsAt, placeNear } from './tidings.js';
 import { factLine } from './tid_say.js';
-import { takeOn, knewLine } from './tid_known.js';
+import { takeOn, knewLine, toldTo } from './tid_known.js';
 import { townOf } from './economy.js';
 
 const N = {}, g = (f, m, w) => (f ? w : m), hOf = (s, i, k) => hash2D(i, k, s.seed | 0) >>> 0;
@@ -40,6 +40,7 @@ const STOP = { coin: 'own post field ox salt debt land roof retire gold granary'
 function stopLine(s, i, a) {
   const n = getNpc(s, i, N), st = storyOf(s, i), f = personOf(s, i).sex, k = Object.keys(STOP).find((x) => STOP[x].split(' ').includes(a.k));
   if (st.role === 'child') return a.k === 'trade' ? 'Il faut d\'abord que je grandisse !' : a.k === 'sea' ? 'C\'est loin, et on ne me laisse pas partir.' : `On dit que je suis trop ${g(f, 'petit', 'petite')}.`;
+  if (a.k === 'fever') return 'Il faudrait un remède, et personne ne l\'a encore trouvé.'; if (a.k === 'sergeant') return 'Il faut qu\'une place se libère, et on est plusieurs à la guetter.';
   if (k === 'coin') return `L'argent, qu'est-ce que tu crois ? ${n.copper < 25 ? 'Je n\'ai presque rien de côté.' : 'Mais j\'en mets de côté, pièce après pièce.'}`;
   if (k === 'fear') return `La peur, si tu veux tout savoir. ${g(f, 'Seul', 'Seule')}, on n'en revient pas.`;
   if (k === 'road') return st.age >= 50 ? 'Mes jambes. Et la route n\'est plus de mon âge.' : 'La route. On ne la prend pas sans raison, par les temps qui courent.';
@@ -50,7 +51,7 @@ function missLine(s, i) {
   const st = storyOf(s, i), p = placeOf(s, i), nw = p >= 0 && s.w && s.w.nv ? newsAt(s, p, 1).find((o) => o.t.at === st.born && /^(crisis|death|missing|rob|body|ghost|fray)$/.test(o.t.k) && s.day - o.t.d <= 8) : null;
   if (nw) return `Si, surtout en ce moment. ${factLine(s, nw.t, p)}`;
   if (/^(outlaw|ruined)$/.test(st.why)) return 'Non. Je n\'y ai laissé que des ennuis.';
-  return st.came >= 15 ? 'Plus maintenant. C\'est ici, chez moi.' : st.came >= 5 ? 'De temps en temps, surtout les soirs de fête.' : 'Tous les jours.';
+  return st.came >= 15 ? 'Plus maintenant. C\'est ici, chez moi.' : st.came >= 5 ? 'Si, de temps en temps, surtout les soirs de fête.' : 'Si. Tous les jours.';
 }
 function liveLine(s, i) { // « Et ça suffit pour vivre ? » : sa bourse, son ventre, le grenier du bourg
   const n = getNpc(s, i, N), e = s.ext[i] || {}, T = e.town !== undefined && e.town < 100 ? townOf(s, e.town) : null;
@@ -66,21 +67,26 @@ function srcLine(s, i, t) { // « Qui te l'a dit ? » : par quel chemin la nouve
 // Les suites : clé -> [sujet de sa réserve, questions du héros, réponse]. {e} : accord avec l'habitant.
 const PAST = (tag) => (s, i) => (talkPast.parts(s, i).find((p) => p[2] === tag) || [])[1];
 const DET = (k) => (s, i) => talkWho.detail(s, i)[k];
+function oldLine(s, i) { // « Et avant ça ? » : ce qu'il n'a pas vu lui-même, et pourquoi
+  const p = talkPast.parts(s, i).find((x) => x[2] === 'told'), st = storyOf(s, i), ago = p && p[3]; if (!ago) return '';
+  const no = st.age < ago ? `Je n'étais pas ${g(personOf(s, i).sex, 'né', 'née')}` : st.age - ago < 6 ? 'J\'étais trop jeune pour m\'en souvenir' : 'Je n\'étais pas encore sur l\'île';
+  return p[1].replace(/^Et avant moi, (.*), à ce qu'on dit\.$/, `Il y a eu $1. ${no}, mais les anciens en parlent encore.`);
+}
 const FO = {
   home: ['home', ['Tu es d\'ici ?', 'Tu es né{e} ici ?'], DET('home')], before: ['before', ['Et avant, tu faisais quoi ?', 'Tu faisais quoi, avant ?'], DET('before')],
   miss: ['', ['Ton pays ne te manque pas ?'], (s, i) => (storyOf(s, i).came ? missLine(s, i) : '')],
   mentor: ['trade', ['Qui t\'a appris le métier ?'], DET('mentor')], kin: ['kin', ['Tu as de la famille ?', 'Et ta famille ?'], DET('kin')],
-  art: ['trade', ['Et tu es doué{e}, à ce que tu fais ?', 'Tu te débrouilles bien ?'], (s, i, look) => ((followParts.art ? followParts.art(s, i, look) : '') + talkWho.works(s, i)).trim()],
+  art: ['trade', ['Et qu\'est-ce que tu sais faire de mieux ?', 'Tu as un talent, toi ?'], (s, i, look) => ((followParts.art ? followParts.art(s, i, look) : '') + talkWho.works(s, i)).trim()],
   loss: ['past', ['La vie n\'a pas toujours été tendre, hein ?'], DET('past')],
   dream: ['dream', ['Et toi, tu rêves de quoi ?', 'Et plus tard, tu aimerais quoi ?'], (s, i) => { const st = storyOf(s, i); return st && st.amb ? `${st.role === 'child' ? 'Moi, je voudrais' : 'Un jour, j\'aimerais'} ${st.amb.text}.` : ''; }],
   stop: ['', ['Qu\'est-ce qui t\'en empêche ?'], (s, i) => stopLine(s, i, storyOf(s, i).amb)],
-  there: ['past', ['Tu y étais ?'], PAST('mark')], old: ['', ['Et avant ça ?', 'Et du temps des anciens ?'], (s, i) => (PAST('told')(s, i) || '').replace(/^(?:Et avant moi, |Les anciens parlent de )(.*?)(?:, à ce qu'on dit)?\.$/, `Il y a eu $1. Je n'étais pas ${g(personOf(s, i).sex, 'né', 'née')}, mais les anciens en parlent encore.`)], ruin: ['', ['Et ces ruines, dans le coin ?'], PAST('ruin')],
+  there: ['past', ['Tu y étais ?'], PAST('mark')], old: ['', ['Et avant ça ?', 'Et du temps des anciens ?'], oldLine], ruin: ['', ['Et ces ruines, dans le coin ?'], PAST('ruin')],
   src: ['', ['Qui te l\'a dit ?', 'Tu le tiens de qui ?'], (s, i) => { const t = factOf(s, i); return t ? srcLine(s, i, t) : ''; }],
   think: ['', ['Et toi, tu en penses quoi ?'], (s, i) => { const t = factOf(s, i); return t ? takeOn(s, i, t) : ''; }],
   live: ['gain', ['Et ça suffit pour vivre ?'], liveLine] };
 const NEXT = { who: 'home kin mentor art', home: 'before miss', kin: 'loss', why: 'dream', dream: 'stop', past: 'there old ruin', news: 'src think', r_life: 'live' };
 const CHILD = { who: 'kin dream' }, ALIKE = new Set(['src', 'think']); // d'une nouvelle à l'autre, on peut reposer ces deux-là
-const NO = { dream: 'Mes rêves, je les garde pour moi.', art: 'Assez pour en vivre.', mentor: 'J\'ai appris, voilà tout.' };
+const NO = { dream: 'Mes rêves, je les garde pour moi.', art: 'Rien d\'extraordinaire.', mentor: 'J\'ai appris, voilà tout.' };
 
 const parts = (s, i, x, look = false) => { const F = FO[x], t = F && storyOf(s, i) ? F[2](s, i, look) : ''; return t ? [[F[0], t]] : []; };
 const mark = (x, t) => (ALIKE.has(x) ? x + ':' + (t.fact ?? '') : x); // « déjà dit » vaut pour une nouvelle, pas pour toutes
@@ -95,7 +101,7 @@ followParts.no = (k) => NO[k.slice(3)] || 'Je préfère ne pas en parler.';
 
 // La question k vient d'avoir sa réponse (ok : il l'a dite, ni tue ni éludée) : les questions qui la suivent s'ouvrent.
 export function followOn(s, i, k, ok = true) {
-  const t = threadOf(s, i), T = today(s, i), x = k.startsWith('fo:') ? k.slice(3) : k; t.open = t.open.filter((y) => y !== x); if (FO[x]) T.said.add(mark(x, t));
+  const t = threadOf(s, i), T = today(s, i), x = k.startsWith('fo:') ? k.slice(3) : k; t.open = t.open.filter((y) => y !== x); if (FO[x]) T.said.add(mark(x, t)); t.last = x;
   if (x === 'loss' || x === 'there') T.said.add('loss').add('there'); // c'est le même souvenir
   if (!ok) { if (FO[x] && FO[x][0]) for (const y in FO) if (FO[y][0] === FO[x][0]) T.said.add(y); return; } // il a refusé d'en parler : on n'y revient pas par un autre bout
   const L = ((roleOf(s, i) === 'child' && CHILD[x]) || NEXT[x] || '').split(' ').filter((y) => y && !T.said.has(mark(y, t))); t.open = [...L, ...t.open.filter((y) => !L.includes(y))];
@@ -109,14 +115,15 @@ export function followChoices(s, i) {
     t.eid !== eidOf(s, i) || patienceLeft(s, i) === 0) return [];
   const f = personOf(s, i).sex, kid = roleOf(s, i) === 'child', T = today(s, i), out = [];
   for (const x of t.open) {
-    if (out.length >= 3) break; if (T.said.has(mark(x, t)) || !parts(s, i, x, true).length) continue;
-    const L = FO[x][1], q = x === 'before' && /^(orphan|bastard|herbalist|fisher)$/.test(storyOf(s, i).before) ? 'Et ton enfance ?' : kid && x === 'kin' ? 'Où sont tes parents ?' : kid && x === 'dream' ? 'Tu veux faire quoi, plus tard ?' : L[hOf(s, i, 71 + x.length) % L.length];
+    if (out.length >= 3) break; if (T.said.has(mark(x, t)) || (x === 'there' && t.last !== 'past') || !parts(s, i, x, true).length) continue;
+    const L = FO[x][1], q = x === 'before' && /^(orphan|bastard|herbalist|fisher)$/.test(storyOf(s, i).before) ? 'Et ton enfance ?' : kid && x === 'kin' ? 'C\'est qui, tes parents ?' : kid && x === 'dream' ? 'Tu veux faire quoi, plus tard ?' : x === 'loss' && kinNow(s, i) && !/cimetière|enterré|n'ai plus/.test(kinNow(s, i)) ? 'Et des jours plus durs, tu en as connu ?' : x === 'stop' && t.last !== 'dream' ? 'Et ton rêve à toi, qu\'est-ce qui l\'empêche ?' : L[hOf(s, i, 71 + x.length) % L.length];
     out.push({ k: 'fo:' + x, label: q.replace('{e}', g(f, '', 'e')), fam: 'now' });
   }
   return out;
 }
 // Il vient de dire ces nouvelles : la dernière est celle dont on parle.
 export function noteNews(s, i, told) {
+  for (const x of told) { const u = /^n:\d+$/.test(x.id || '') ? tidById(s, +x.id.slice(2)) : null; if (u && !/^(deed|feat)$/.test(u.k)) toldTo.mark(s, i, u.i); } // il vient de la dire : on ne la lui apprend plus (ses hauts faits, si : « C'était donc toi ! »)
   const f = told.filter((x) => /^n:\d+$/.test(x.id || '')).slice(-1)[0], t = threadOf(s, i); t.fact = f ? +f.id.slice(2) : null; if (f) followOn(s, i, 'news');
 }
 // « Et toi, tu viens d'où ? » : qui aime causer, ou t'aime bien, retourne la question (une fois par jour). La réponse est à talk_reply.js.
@@ -132,7 +139,7 @@ const hereSay = (l, id) => (id >= 0 && id < 100 ? l.replaceAll('aux abords ' + d
 // Le fait d'abord ; d'où il le tient se demande (src).
 talkNews.say = (s, i, f) => { const p = placeOf(s, i), m = /^n:(\d+)$/.exec(f.id || ''), t = m && s.playerIdx >= 0 ? tidById(s, +m[1]) : null; return (t && factLine(s, t, p)) || hereSay(f.line, p); };
 // Ce qui menace son bourg, en une phrase ('' si rien) : dit en passant (talk_reply.js).
-export function dangerSay(s, i) { return hereSay((talkNews.plight(s, (s.ext[i] || {}).town, roleOf(s, i)) || '').split(/(?<=[.!?])\s/)[0], placeOf(s, i)); }
+export function dangerSay(s, i) { return hereSay((talkNews.plight(s, (s.ext[i] || {}).town, roleOf(s, i)) || '').split(/(?<=[.!?])\s/).find((x) => !/se tient tranquille|^Ce sont /.test(x)) || '', placeOf(s, i)); }
 // Ce qu'il a déjà dit aujourd'hui en réponse à une autre question, il ne le récite pas une seconde fois.
 export function echo(s, i, k, text) {
   const T = today(s, i), M = T.heard || (T.heard = new Map()), L = text.split(/(?<=[.!?…])\s+/), keep = L.filter((x) => x.length < 24 || !M.has(x) || M.get(x) === k);
