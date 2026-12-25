@@ -16,10 +16,10 @@ export const trainingOf = (s) => (s.wt && s.wt.trn && s.wt.trn.me) || null;
 
 // Ce que le bouton Action propose près d'un poste : { kind: 'train', id, x, y, label }, ou null. À la cible : à côté, ou déjà en place pour tirer.
 export function findTrain(s, p) {
-  if (s.combat) return null; const T = trainingOf(s), on = T && T.on ? postOf(s, T.id) : null; if (on) return { kind: 'train', id: T.id, stop: true, post: T.kind, x: on.x, y: on.y, name: '', label: 'Arrêter l\'exercice', dist: 0, aim: 0 }; if (T) return null;
+  if (s.combat) return null; const T = trainingOf(s), on = T && T.on ? postOf(s, T.id) : null; if (on) return { kind: 'train', id: T.id, stop: true, post: T.kind, x: on.x, y: on.y, name: '', label: 'Arrêter', dist: 0, aim: 0 }; if (T) return null;
   for (const q of postsNear(s, p.gridX, p.gridY, TRAIN.far + 1)) {
     const d = Math.max(Math.abs(q.x - p.gridX), Math.abs(q.y - p.gridY)); if (d > 1 && (q.kind === 'dummy' || kindFor(s, s.playerIdx) !== 'target' || !inPlace(s, s.playerIdx, q))) continue;
-    return { kind: 'train', id: q.id, post: q.kind, x: q.x, y: q.y, name: POST_FR[q.kind].replace(/^l[ea] /, ''), label: LABEL[q.kind] + (spentToday(s, s.playerIdx) >= TRAIN.cap ? ' (assez pour aujourd\'hui)' : ''), dist: d, aim: aimAt(p, q.x, q.y) };
+    return { kind: 'train', id: q.id, post: q.kind, x: q.x, y: q.y, name: POST_FR[q.kind].replace(/^l[ea] /, ''), label: LABEL[q.kind], dist: d, aim: aimAt(p, q.x, q.y) };
   }
   return null;
 }

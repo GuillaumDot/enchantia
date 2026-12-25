@@ -94,6 +94,7 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Une mécanique tue-t-elle des habitants ? Recensement des morts sur N jours : par cause, par état (bête, hostile, roulier, éclaireur, métier), par but en cours, loin de chez soi ; à comparer avec main | `node tools/deaths.mjs 7 40 [--goal 'survey\|map'] [--list 30] [--root /tmp/base]` |
 | Étals : heures tenues, par qui, ce qu'ils montrent, affaires conclues au comptoir (marché, stand de vente) | `node tools/stall.mjs 7 3 [--at 30,52] [--log 40]` ; en vraie partie, trois captures : `node tools/pw/shot.mjs --steps tools/pw/steps/etals.json --dpr 2` (8 min) |
 | Nuit à l'auberge en vraie partie : clients du soir en salle à Brumeval, endormis à l'étage, départ à l'aube (qui, où, lit loué, payé ou non) | `node tools/pw/shot.mjs --steps tools/pw/steps/auberge_nuit.json` (~6 min) |
+| Exercice au mannequin et à la cible en vraie partie : le héros par le bouton Action, deux compagnons sur ordre (lance, arc), postes bâtis dans un pré ; état de chacun et trois captures | `node tools/pw/shot.mjs --steps tools/pw/steps/entrainement.json --thin 0.3 --dpr 2` |
 | Comment circulent les nouvelles (s.w.nv, news.js) : monde complet sous Node… | `node tools/news.mjs` (options : en-tête du fichier) |
 | Poids des pièces portées (www/models/hm_*.glb, LOD0 et LOD1) après cloth_fit.fitSkirt… | `node tools/skin.mjs` (options : en-tête du fichier) |
 | Planche 3D des armes et boucliers tels que gfx_arms.armMesh les rend… | `node tools/pw/arms.mjs` (options : en-tête du fichier) |

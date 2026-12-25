@@ -52,6 +52,7 @@ export function postOf(s, id) {
 export const kindFor = (s, i) => (famOf(weaponBase(s, i)) === 'ranged' ? 'target' : 'dummy');
 export const discFor = (kind) => (kind === 'target' ? D.TIR : D.MELEE);
 
+const SHOTS = [5, 4, 6, 3, 7].flatMap((d) => [0, 1, -1, 2, -2].filter((l) => Math.abs(l) <= d * 0.6).map((l) => [d, l])).sort((a, b) => Math.abs(a[0] - 5) + Math.abs(a[1]) * 1.6 - Math.abs(b[0] - 5) - Math.abs(b[1]) * 1.6);
 const roomId = (x, y) => { const r = roomAt(x, y); return r && r.in ? r.id : -1; };
 function lineClear(s, x, y, p) { // rien de solide entre le tireur et la cible
   const n = Math.ceil(Math.hypot(p.x - x, p.y - y) * 2);
@@ -62,8 +63,8 @@ const good = (s, i, x, y, p) => !solidAt(s, x, y) && roomId(x, y) === roomId(p.x
 // La case d'où i s'exerce au poste p, ou null : devant le mannequin d'abord, puis ses côtés ; face à la cible, à bonne distance.
 export function standAt(s, i, p) {
   if (p.kind === 'dummy') return D4.map(([dx, dy]) => [p.x + dx, p.y + dy, dx * p.fx + dy * p.fy]).sort((a, b) => b[2] - a[2]).find((c) => good(s, i, c[0], c[1], p)) || null;
-  for (const d of [5, 4, 6, 3, 7]) for (const l of [0, 1, -1, 2, -2]) {
-    if (Math.abs(l) > d * 0.6) continue; const x = Math.round(p.x + p.fx * d - p.fy * l), y = Math.round(p.y + p.fy * d + p.fx * l);
+  for (const [d, l] of SHOTS) { // bien en face d'abord, à cinq cases environ
+    const x = Math.round(p.x + p.fx * d - p.fy * l), y = Math.round(p.y + p.fy * d + p.fx * l);
     if (good(s, i, x, y, p) && lineClear(s, x, y, p)) return [x, y];
   }
   return null;

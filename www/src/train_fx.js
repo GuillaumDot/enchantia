@@ -17,7 +17,7 @@ import { hapticTap } from './native_bridge.js';
 import { postOf } from './train.js';
 import { startTrain, stopTrain, trainingOf } from './train_hero.js';
 
-const N = {}, NODE = { dummy: 'Pivot_Body', target: 'Pivot_Butt' }, G = { app: null, mv: null, tt: 0 }, SW = new Map(), AIM = new WeakMap();
+const N = {}, NODE = { dummy: 'Pivot_Body', target: 'Pivot_Butt' }, G = { app: null, mv: null, tt: 0 }, SW = new Map(), AIM = new Map(), ON = new Map();
 const FAR = 34, HIT = /^(hit|impact)$/, LOW = [1, 0, 0, 1, 0, 4, 0]; // zones des coups qui s'enchaînent : tête, corps, parfois les jambes
 const NEAR = { fists: 0.72, dagger: 0.85, blade: 1.2, heavy: 1.3, staff: 1.45, pole: 1.75 }; // du corps au mannequin (m), selon l'arme
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
@@ -80,7 +80,7 @@ function strike(app, e) {
   const u = m.userData, R = u.rig; if (!R || !R.flow || s.combat) return 0; const base = weaponBase(s, e.idx), fam = famOf(base), z = LOW[(e.n + e.idx) % LOW.length], X = e.x * 2, Z = e.y * 2;
   if (e.kind === 'dummy') close(s, e.idx, u, X, Z, fam);
   faceToward(m, X, Z); const c = strikeOf(base, z, e.n); if (!R.has(c) || !R.play(m, c)) return 0;
-  u.trnA = { id: e.id, kind: e.kind, x: e.x, y: e.y, n: e.n, z, fam }; return 1;
+  u.trnA = { id: e.id, kind: e.kind, x: e.x, y: e.y, n: e.n, z, fam }; const g = guardOf(base); if (g) ON.set(m, { g, t: 4 }); return 1;
 }
 
 // Dans interact_fx.run : le bouton Action près d'un mannequin ou d'une cible.
@@ -92,10 +92,11 @@ export function trainRun(app, it) {
 // À chaque image, après le pas du héros (main.js).
 export function stepTrainFx(app, dt) {
   G.app = app; if (SW.size) stepRock(dt); const s = app.state, T = trainingOf(s); if (!app.ctx || s.playerIdx < 0) return;
-  for (const m of app.ctx.entityMeshes.values()) { const a = AIM.get(m); if (a && (a.t -= dt) <= 0) { AIM.delete(m); rock(app, a.id, 'target', a.x, a.z, 0.9, 0); } }
+  for (const [m, a] of AIM) if ((a.t -= dt) <= 0) { AIM.delete(m); rock(app, a.id, 'target', a.x, a.z, 0.9, 0); } // la flèche arrive
+  for (const [m, o] of ON) { const u = m.userData, R = u.rig; if ((o.t -= dt) <= 0 || m.parent === null || s.combat || u.spd > 0.5 || u.tkT > 0) ON.delete(m); else if (R && R.flow && !R.flow.act && R.has(o.g)) R.play(m, o.g, undefined, { for: 0.5 }); } // en garde entre deux coups
   if (!T) return; const J = app.joy || null, stick = app.move ? app.move !== G.mv : J && J.walking; if (stick) { stopTrain(s, 'left'); return; } // le pouce reprend la main
   const pm = bodyOf(app, s.playerIdx), R = pm && pm.userData.rig; if (!T.on || !R || !R.flow || pm.userData.spd > 0.3) return;
-  const p = postOf(s, T.id); if (!p) return; faceToward(pm, p.px * 2, p.py * 2); const base = weaponBase(s, s.playerIdx), g = guardOf(base); if (T.kind === 'dummy') close(s, s.playerIdx, pm.userData, p.px * 2, p.py * 2, famOf(base)); if (g && !R.flow.act && R.has(g)) R.play(pm, g, undefined, { for: 0.5 }); // en garde entre deux coups
+  const p = postOf(s, T.id); if (!p) return; faceToward(pm, p.px * 2, p.py * 2); const base = weaponBase(s, s.playerIdx), g = guardOf(base); if (T.kind === 'dummy') close(s, s.playerIdx, pm.userData, p.px * 2, p.py * 2, famOf(base)); if (g) ON.set(pm, { g, t: 0.4 });
 }
 // Événements du cœur (main.onEvents).
 export function feedTrainFx(app, ev) {
