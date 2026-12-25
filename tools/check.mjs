@@ -98,7 +98,7 @@ if (mb) {
 const run = (label, cmd, a) => { console.log(`— ${label} : ${[path.relative(ROOT, cmd) || cmd, ...a].join(' ')}`); const r = spawnSync(process.execPath, [cmd, ...a], { cwd: ROOT, stdio: 'inherit' }); if (r.status !== 0) fail(`${label} en échec (code ${r.status})`); };
 run('formes mesurées sur les modèles', path.join(ROOT, 'tools', 'foot.mjs'), ['--check']); run('perchoirs', path.join(ROOT, 'tools', 'foot.mjs'), ['--perch']); // un .glb refait sans remesurer : on se cogne ou l'on grimpe dans le vide
 if (!has('--fast')) run('suite test.html (Node)', path.join(ROOT, 'tools', 'test.mjs'), ['--quiet']);
-if (!has('--fast')) run('zones, îles et fleuve sur trois autres graines', path.join(ROOT, 'tools', 'gen.mjs'), ['--only', 'zones', '--seeds', '4242,99,123', '--zero']); // la suite ne trace que la graine 7 ; avec elle, ces trois-là couvrent les 15 variantes et les deux côtés du Grand Pont
+if (!has('--fast')) run('zones, îles, fleuve et égouts sur trois autres graines', path.join(ROOT, 'tools', 'gen.mjs'), ['--only', 'zones|egouts', '--seeds', '4242,99,123', '--zero']); // la suite ne trace que la graine 7 ; avec elle, ces trois-là couvrent les 15 variantes et les deux côtés du Grand Pont
 if (has('--browser')) run('navigateur', path.join(ROOT, 'tools', 'pw', 'browser.mjs'), []);
 if (has('--soak')) run('soak', path.join(ROOT, 'scripts', 'soak.mjs'), [arg('--soak', '7'), argv[argv.indexOf('--soak') + 2] && !argv[argv.indexOf('--soak') + 2].startsWith('--') ? argv[argv.indexOf('--soak') + 2] : '70']);
 

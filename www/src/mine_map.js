@@ -41,14 +41,16 @@ const mark = (U, c) => { const [x, y] = planCell(U.m, c[0], c[1]); U.at.set(K(un
 export function ugOf(s) {
   const W = s.w, g = s.grid; if (s.ug && s.ug.w === W && s.ug.g === g) return s.ug;
   const list = MINES.filter((m) => m.cave).concat(g && g.seed === (wildMines.seed ? wildMines.seed() : g.seed) ? wildMines() : [], ((W && W.mf) || []).map(mineFrom)).map((m) => unit(s, m));
-  const R = s.ug = { w: W, g, list, by: new Map(list.map((U) => [U.key, U])), cell: (x, y) => cellAt(R, x, y), floor: ugFloor, rev: 0, last: null };
+  const R = s.ug = { w: W, g, list, by: new Map(list.map((U) => [U.key, U])), cell: (x, y) => (x < LOW && ugOf.deep ? ugOf.deep(s, x, y) : cellAt(R, x, y)), floor: (x, y) => (x < LOW && ugOf.deepFloor ? ugOf.deepFloor(s, x, y) : ugFloor(x, y)), rev: 0, last: null };
   if (g) { g.ug = R; const made = list.filter((U) => U.made); g.mg = null; if (made.length) { g.mg = new Map(mineGround.wild()); for (const U of made) mineGround(U.m, g.mg); g.map.clear(); g.lk = -1; } }
   return R;
 }
+ugOf.deep = ugOf.deepFloor = null; // l'étage du dessous, posé par drain_map.js
 ugOf.reset = (s) => { s.ug = null; return ugOf(s); };
 const inBox = (U, X, y) => X >= U.x0 && X <= U.x1 && y >= U.y0 && y <= U.y1;
 const unitAt = (R, x, y) => { const X = surfX(x), l = R.last; if (l && inBox(l, X, y)) return l; for (const U of R.list) if (inBox(U, X, y)) return (R.last = dig(U)); return null; };
-export const mineAt = (s, x, y) => (x < UNDER.EDGE ? unitAt(ugOf(s), x, y) : null); // la mine où se trouve une case du fond
+const LOW = UNDER.EDGE - UNDER.W * UNDER.DEEP; // plus à l'ouest encore : les égouts (drain_map.js)
+export const mineAt = (s, x, y) => (x < UNDER.EDGE && x >= LOW ? unitAt(ugOf(s), x, y) : null); // la mine où se trouve une case du fond
 
 // Le filon : veines larges de deux ou trois cases, qui courent d'une galerie à l'autre ; plus denses à l'étage du dessous.
 const vein = (x, y) => vnoise(x, y * 1.7, 5, 0x0fe5) > (depthOf(x) > 1 ? 0.6 : 0.66) && (hash2D(x, y, 0x5ea1) >>> 0) % 5 > 0;

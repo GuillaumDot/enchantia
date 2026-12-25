@@ -57,7 +57,7 @@ export function stepElemAudio(A, s, p, dt) {
     L.gustT = 4; L.play.at('el_wind_gust', A.lx - (w.vx / w.speed) * 8, 3, A.lz - (w.vz / w.speed) * 8, ELEM_MIX.el_wind_gust * (0.6 + 0.4 * lv));
   }
   L.gust = w.gust;
-  const [d, life] = nearCamp(A.app, s, A.lx, A.lz), k = d < FIRE_R && !A.indoor ? Math.pow(1 - d / FIRE_R, 1.5) * ELEM_MIX.fire : 0;
+  const [d, life] = nearCamp(A.app, s, A.lx, A.lz), k = d < FIRE_R && (!A.indoor || A.lx < -10240) ? Math.pow(1 - d / FIRE_R, 1.5) * ELEM_MIX.fire : 0;
   fireLife.gains(life, G);
   const on = loopTo(A, 'fire', 'amb_fire_bright', k * G[0], dt) | loopTo(A, 'ember', 'amb_fire_embers', k * G[1], dt);
   A.elemFire = !!on && k > 0; // audio.js : le crépitement de synthèse (audio_amb) se tait près d'un feu qui a ses boucles

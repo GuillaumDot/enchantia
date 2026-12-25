@@ -64,7 +64,7 @@ export function heroKin(s, i) { const p = s.playerIdx, h = p >= 0 ? s.ext[p] : n
 // Le héros reprend la vie de i (dynasty.js) : plus aucune tâche du monde ne le mène. Batelier, il est débarqué chez lui ; les autres registres le perdent.
 export function release(s, i) {
   const e = s.ext[i], Q = loopAt(s); if (!e) return; if (e.bh) { setNpc(s, i, { gridX: e.bh[0], gridY: e.bh[1] }); e.home = e.bh; } if (e.walk) delete e.goal;
-  for (const k of ['bh', 'afloat', 'cart', 'walk', 'bw', 'ugp', 'ugq', 'mh', 'bp', 'm0']) delete e[k]; if (!Q) return;
+  for (const k of ['bh', 'afloat', 'cart', 'walk', 'bw', 'ugp', 'ugq', 'mh', 'bp', 'm0', 'dn']) delete e[k]; if (!Q) return;
   for (const m of Q.m) m.id = m.id.filter((j) => j !== i); Q.c = Q.c.filter((c) => c.i !== i); Q.g = Q.g.filter((j) => j !== i); for (const k in Q.e) if (Q.e[k][0] === i) delete Q.e[k];
 }
 // La force d'un être au combat, hors de la vue : son rang, ses points de vie, son arme ou ses crocs et son cuir, ses blessures ; celle d'une troupe, leur somme.

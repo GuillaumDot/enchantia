@@ -34,7 +34,7 @@ const townOf = (s, rm) => (rm.payT === undefined ? (rm.payT = townFor(s, { town:
 export function guestsOf(s) { const T = transientOf(s); if (!T.lgs) { T.lgs = new Set(); s.ext.forEach((e, i) => { if (e && e.lg) T.lgs.add(i); }); } return T.lgs; }
 // Ce qui le retient loin d'un lit à lui ('cart' | 'ride' | 'errand' | 'scout' | 'far' | 'roof'), ou '' : il a le sien, ou n'est pas libre.
 export function strayOf(s, i, n = getNpc(s, i, K), e = s.ext[i]) {
-  const f = n.bitFlags; if (!e || !(f & FL.ALIVE) || !(f & FL.CIVIL) || f & (OFF | FL.COMBAT | FL.FLEE) || (n.ageLife & 7) < 3 || e.follow || e.tamed || e.jl || e.guet || e.m0 || (e.unit !== undefined && !e.ride) || e.ko > s.tick) return '';
+  const f = n.bitFlags; if (!e || !(f & FL.ALIVE) || !(f & FL.CIVIL) || f & (OFF | FL.COMBAT | FL.FLEE) || (n.ageLife & 7) < 3 || e.follow || e.tamed || e.jl || e.dn || e.guet || e.m0 || (e.unit !== undefined && !e.ride) || e.ko > s.tick) return '';
   if (e.cart > 0) { const c = cartOf(s, e.cart); return c && c.drv === i && c.st === 1 && !c.cp && c.rob === undefined && c.fl === undefined && !(c.tip > 0 || c.fix > 0 || c.bog > 0 || c.sh) ? 'cart' : ''; }
   if (e.ride) return 'ride'; if (e.cart !== undefined) return ''; if (e.er) return 'errand'; if (e.go) return 'scout'; if (/^(guard|child)$/.test(npcRole(n, e))) return '';
   const h = e.house || e.home; if (h && cheb(h[0], h[1], realX(n.gridX), n.gridY) > INN.away) return 'far';

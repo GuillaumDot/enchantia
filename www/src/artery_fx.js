@@ -22,7 +22,7 @@ function turn(app, C) { // un tour de main ; faux : c'est fini, ou il manque de 
   return !r.up;
 }
 export function arteryRun(app, it, o, pm, x, y, z) {
-  if (o === 'ug_go') return sewerRun(app, it, pm); if (o !== 'bridge_fix' || app.state.combat) return null;
+  if (o === 'ug_go' || o === 'ug_in') return sewerRun(app, it, pm, o); if (o !== 'bridge_fix' || app.state.combat) return null;
   const p = getNpc(app.state, app.state.playerIdx, P), C = app.arteryC = { tt: app.arteryC ? app.arteryC.tt : 0, it: { ...it, opt: o }, at: [x, y, z], x: p.gridX, y: p.gridY, t: EVERY, on: true };
   C.on = turn(app, C); return C.text;
 }

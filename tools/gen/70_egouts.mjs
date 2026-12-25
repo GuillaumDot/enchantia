@@ -1,0 +1,12 @@
+// tools/gen/70_egouts.mjs — Les égouts et la vieille galerie (drain_map.js), graine par graine : tout se rejoint quand tout est ouvert ; une bouche
+// condamnée est coupée des trois autres, qui restent reliées ; ses éboulis sont à portée et ne tombent ni sur une échelle ni dans l'égout d'un bourg.
+export default async (W) => {
+  const [state, map, ur, plan] = await Promise.all(['state', 'drain_map', 'under_road', 'drain_plan'].map(W.imp)); if (!map || !plan) return {};
+  const K = plan.drainPlan.K, { DK } = plan, s = state.createWorldState(W.seed); s.w = { zn: { a: { ug: [100, 0, 100, 100, 100, 100] } } }; const M = ur.mouthsOf(s), t0 = performance.now(), D = map.drainUnit.reg(s), ms = performance.now() - t0; W.town.SETTLEMENTS.forEach((T, id) => map.drainUnit(s, id));
+  const flood = (c, shut) => { const S = new Set([K(...c)]), Q = [c]; while (Q.length) { const [x, y] = Q.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = K(x + a, y + b), o = D.at.get(k); if (!o || o === DK.pool || S.has(k) || D.solid.has(k) || D.neck.get(k) === shut) continue; S.add(k); Q.push([x + a, y + b]); } } return S; };
+  const all = flood([M[0].x, M[0].y], -1), at = (S, q) => S.has(K(q.x, q.y)), far = (i) => M.filter((q, j) => j !== i), N = D.road.necks, U = D.L.filter((q) => q.u).map((q) => q.u); let cut = 0, by = 0, off = 0, on = 0, lone = M.filter((q) => !at(all, q)).length;
+  M.forEach((m, i) => { const S = flood([m.x, m.y], i), o = far(i), R = flood([o[0].x, o[0].y], i), L = N.filter((q) => q.m === i); if (o.some((q) => at(S, q))) by++; if (!o.every((q) => at(R, q))) cut++; if (!L.length || Math.min(...L.map((q) => Math.max(Math.abs(q.x - m.x), Math.abs(q.y - m.y)))) > 45) off++; });
+  for (const k of D.neck.keys()) if (M.some((q) => K(q.x, q.y) === k) || U.some((u) => u.plan.at.has(k))) on++;
+  for (const u of U) { const S = flood([u.mouths[0].x, u.mouths[0].y], -1); if (!u.mouths.every((q) => at(S, q)) || !u.plan.nooks.every(([x, y]) => S.has(K(x, y))) || !S.has(K(...u.plan.hall))) lone++; }
+  return { 'réseaux de bourg': U.length, 'galerie (cases)': D.road.line.reduce((n, l) => n + l.length, 0), 'éboulis possibles': N.length, 'galerie tracée en (ms)': Math.round(ms), '!coupés du reste': lone, '!bouche condamnée qu\'on contourne': by, '!bouche condamnée qui coupe les autres': cut, '!éboulis absent ou trop loin': off, '!éboulis sur une échelle ou un égout': on };
+};
