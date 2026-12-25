@@ -3,7 +3,7 @@
 // côté du bourg ; entre les bâches, le râtelier, les sacs tant qu'il y a des vivres, un coffre quand la bourse est pleine. Le camp levé, il n'en
 // reste rien. Bâches et enseigne : un seul maillage par camp, refait quand l'effectif change.
 //   syncMercs(ctx, B, s, p, H)   deux fois par seconde (gfx_build.stepBuild ; H.want pose ou retire)
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 import { patchDarkDioramaMaterial } from './gfx_materials.js';
 import { groundSmooth } from './loco.js';
 import { SETTLEMENTS } from './settlement.js';
