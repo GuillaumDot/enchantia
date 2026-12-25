@@ -46,11 +46,12 @@ function spotOf(s, i, rm, it, k) {
 }
 
 // Meuble et case visés pour l'activité act (ordre de WANTS, chacun commence par un meuble à lui), avec leur niveau k ; sinon une case libre. Le
-// rez-de-chaussée d'abord ; chez soi, celui qui s'affaire monte ou descend une fois sur trois ; dans un lieu public, on reste en bas.
+// rez-de-chaussée d'abord ; chez soi, celui qui s'affaire monte ou descend une fois sur trois ; dans un lieu public, une fois sur cinq (la cave, la crypte, l'étage),
+// et qui ne trouve plus de siège en bas va s'asseoir en haut : les étages et les caves sont à tout le monde, pas seulement au héros.
 export function pickSpot(s, i, rm, act, not = '') {
   const own = act === 'sleep' && pickSpot.own ? pickSpot.own(s, i, rm) : null; // son lit à lui, ou par terre si les lits du foyer sont tous à d'autres (bed_life.ownBed)
   if (own && own.length && !taken(s, rm, own[0], own[1], i, own[2] | 0)) return { to: [own[0], own[1]], use: own[3] ? '' : 'bed', x: own[0], y: own[1], k: own[2] | 0 };
-  const want = own && !own.length ? [] : WANTS[act] || BUSY, F = !rm.floors || rm.type === 'prison' || (PUB.test(rm.type) && act !== 'sleep') ? [] : rm.floors, t = Math.floor(s.tick / 700), up = F.length && want === BUSY && (t + i * 7) % 3 === 0 ? F[(t + i) % F.length].k : 0;
+  const want = own && !own.length ? [] : WANTS[act] || BUSY, F = !rm.floors || rm.type === 'prison' ? [] : rm.floors, t = Math.floor(s.tick / 700), up = F.length && want === BUSY && (t + i * 7) % (PUB.test(rm.type) ? 5 : 3) === 0 ? F[(t + i) % F.length].k : 0;
   for (const k of up ? [up, 0] : [0, ...F.map((f) => f.k)]) {
     const items = (rm.levels ? roomAt.level(rm, k) : rm).items.filter((q) => q.use && q.use !== 'table'), o = i % Math.max(1, items.length);
     for (const use of want) for (let j = 0; j < items.length; j++) {

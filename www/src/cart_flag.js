@@ -68,7 +68,7 @@ function wants(s, c, i, n, e) { // ce qu'il y a sous la bâche et qui lui manque
 // Pourquoi l'habitant i arrêterait la charrette c, ou null. Un marcheur des routes, un voyageur, un garde ; ni compagnon, ni cavalier, ni quelqu'un d'occupé.
 export function whyFlag(s, c, i, n = getNpc(s, i, N)) {
   const e = s.ext[i], r = s.rt && s.rt[i], F = st(s); if (!e || !(n.bitFlags & FL.ALIVE) || n.bitFlags & NO_F || (n.ageLife & 7) < 3) return null;
-  if (e.follow || e.tamed || e.go || e.ride || e.lift || e.lg || e.asn || e.fx || e.ko > s.tick || (e.cart !== undefined && !(e.cart === 0 && e.walk)) || (r && r.in) || (s.react && s.react[i]) || (s.th && s.th[i]) || (s.wd && s.wd.up && s.wd.up[i] !== undefined) || (s.arrest && s.arrest.by === i) || (s._tc && s._tc.get(i) && s._tc.get(i).open)) return null; // en pleine causerie avec le héros (talk_clock.js) : il ne le plante pas là ; e.lg : client de l'auberge, il finit sa nuit (inn_stay.js)
+  if (e.follow || e.tamed || e.go || e.ride || e.lift || e.lg || e.dn || e.asn || e.fx || e.ko > s.tick || (e.cart !== undefined && !(e.cart === 0 && e.walk)) || (r && r.in) || (s.react && s.react[i]) || (s.th && s.th[i]) || (s.wd && s.wd.up && s.wd.up[i] !== undefined) || (s.arrest && s.arrest.by === i) || (s._tc && s._tc.get(i) && s._tc.get(i).open)) return null; // en pleine causerie avec le héros (talk_clock.js) : il ne le plante pas là ; e.lg : client de l'auberge, il finit sa nuit (inn_stay.js)
   return (isWatch(s, i, n) ? check(s, F, c, i, e) : null) || lift(s, c, i, n, e) || wants(s, c, i, n, e);
 }
 

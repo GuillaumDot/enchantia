@@ -65,18 +65,25 @@ export function pass(s, i, U, k) {
 export function useMine(s, idx, it) {
   if (it.sub === 'dig') return useMine.open(s, idx, it); // ouvrir une mine (mine_found.heroOpen)
   const U = ugOf(s).by.get(it.key), p = getNpc(s, idx, P); if (!U) return { ok: false, text: 'La mine n\'est plus là.' };
-  const no = why(s, p, U, it.sub), old = !no && it.sub === 'in' && idx === s.playerIdx && useMine.before ? useMine.before(s, U) : null; if (no) return { ok: false, text: no }; const x0 = p.gridX, y0 = p.gridY, near = [];
-  if (idx === s.playerIdx) for (let i = 0; i < s.npcCount; i++) {
-    const n = getNpc(s, i, N); if (i === idx || cheb(n.gridX, n.gridY, x0, y0) > 12 || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.PRISON) continue; const e = s.ext[i] || {}, t = s.th && s.th[i];
-    if (e.follow || e.tamed) { if (e.kind === 'horse' || e.kind === 'cow') { if (it.sub === 'in' && (e.order || 'follow') === 'follow') { e.order = 'hold'; e.ax = n.gridX; e.ay = n.gridY; e.wq = 1; } } else if (!/^(hold|goto)$/.test(e.order || '')) near.push(i); } // le cheval attend devant la mine
-    else if (t && t.st >= 3 && t.m !== 'stalk' && cheb(n.gridX, n.gridY, x0, y0) <= 3 && (!(n.bitFlags & FL.BEAST) || e.kind !== 'horse')) near.push(i); // lancé à tes trousses : le noir ne l'arrête pas
-  }
-  const q = pass(s, idx, U, it.sub); if (idx === s.playerIdx && s.squad) { s.squad.tr = null; s.squad.fk = ''; } for (const i of near) pass(s, i, U, it.sub);
-  if (it.sub === 'out') for (const e of s.ext) { if (!e || !e.wq) continue; delete e.wq; if (e.order === 'hold' && e.follow) e.order = 'follow'; }
+  const no = why(s, p, U, it.sub), old = !no && it.sub === 'in' && idx === s.playerIdx && useMine.before ? useMine.before(s, U) : null; if (no) return { ok: false, text: no };
+  const near = useMine.train(s, idx, it.sub === 'in'), q = pass(s, idx, U, it.sub); if (idx === s.playerIdx && s.squad) { s.squad.tr = null; s.squad.fk = ''; } for (const i of near) pass(s, i, U, it.sub);
+  if (it.sub === 'out') useMine.train.back(s);
   s.events.push({ t: 'mine_go', idx, key: U.key, k: it.sub, x: q[0], y: q[1], tick: s.tick });
   if (useMine.after) useMine.after(s, idx, U, it.sub); // l'équipe à son poste, qui habite là (mine_crew.js, mine_life.js)
   return { ok: true, key: U.key, sub: it.sub, text: it.sub === 'in' ? U.name + (old ? '. ' + useMine.before.say(s, U) : '') : it.sub === 'out' ? 'Le jour' : it.sub === 'down' ? 'Étage du fond' : 'Galerie haute' };
 }
+// Qui passe avec le héros : ses compagnons présents, qui lui court après ; into : le cheval et la vache attendent dehors (train.back : ils le rejoignent). Aussi l'égout (drain_walk.js).
+useMine.train = (s, idx, into) => {
+  const p = getNpc(s, idx, P), x0 = p.gridX, y0 = p.gridY, near = []; if (idx !== s.playerIdx) return near;
+  for (let i = 0; i < s.npcCount; i++) {
+    const n = getNpc(s, i, N); if (i === idx || cheb(n.gridX, n.gridY, x0, y0) > 12 || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.PRISON) continue; const e = s.ext[i] || {}, t = s.th && s.th[i];
+    if (e.follow || e.tamed) { if (e.kind === 'horse' || e.kind === 'cow') { if (into && (e.order || 'follow') === 'follow') { e.order = 'hold'; e.ax = n.gridX; e.ay = n.gridY; e.wq = 1; } } else if (!/^(hold|goto)$/.test(e.order || '')) near.push(i); } // le cheval attend devant la mine
+    else if (t && t.st >= 3 && t.m !== 'stalk' && cheb(n.gridX, n.gridY, x0, y0) <= 3 && (!(n.bitFlags & FL.BEAST) || e.kind !== 'horse')) near.push(i); // lancé à tes trousses : le noir ne l'arrête pas
+  }
+  return near;
+};
+useMine.train.back = (s) => { for (const e of s.ext) { if (!e || !e.wq) continue; delete e.wq; if (e.order === 'hold' && e.follow) e.order = 'follow'; } };
+useMine.train.held = (s, p) => (s.combat ? 'Pas en plein combat !' : p.bitFlags & FL.PRISON || s.arrest ? 'On te tient. Réponds d\'abord.' : findStair.busy && findStair.busy(s) ? 'Pose d\'abord ce que tu portes.' : riding(s) ? 'Descends de cheval d\'abord : on n\'entre là qu\'à pied.' : '');
 useMine.no = (s, idx, it) => { const U = ugOf(s).by.get(it.key); return U ? why(s, getNpc(s, idx, P), U, it.sub) : 'La mine n\'est plus là.'; }; // ce qui empêche de passer, ou '' (mine_fx.js : pas de fondu pour rien)
 useMine.after = useMine.open = useMine.before = null; // before : qui habite là, posé avant que le héros voie la galerie (mine_life.js)
 

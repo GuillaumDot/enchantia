@@ -60,7 +60,7 @@ function drop(ctx, G) { if (!G) return; ctx.scene.remove(G.o); G.o.traverse((c) 
 // À chaque image (input_move.js, après stepInteriorFx) : la galerie où se tient le héros, refaite quand elle change. Rend la mine montrée, ou null.
 export function stepMineGfx(app, dt) {
   const ctx = app.ctx, s = app.state; if (!ctx || !s || s.playerIdx < 0 || !ctx.hmap || typeof document === 'undefined') return null; const p = getNpc(s, s.playerIdx, P), k = depthOf(p.gridX), U = k ? mineAt(s, p.gridX, p.gridY) : null; let G = app.mineG || null;
-  if (!U) { if (G) { drop(ctx, G); app.mineG = null; } stepMouths(ctx, s, p.gridX, p.gridY); return null; }
+  if (!U) { if (G) { drop(ctx, G); app.mineG = null; } if (stepMineGfx.deep && (p.gridX < -1024 || app.drainG) && stepMineGfx.deep(app, dt)) { uDay.value = daylight(s); return null; } stepMouths(ctx, s, p.gridX, p.gridY); return null; } // plus bas : l'égout (gfx_drain.js)
   if (!G || G.U !== U || G.k !== k || G.rev !== U.rev || G.n !== U.n) {
     const cc = planCell(U.m, 12, 0), cx = underX(cc[0], k) * 2, cz = cc[1] * 2, o = new THREE.Group(), pr = propsOf(U); o.position.set(cx, 0, cz); o.name = 'mine';
     const N = { U, k, rev: U.rev, n: U.n, o, fires: new Set(), t: 0, day: null }; o.add(shell(ctx, U, k, pr, cx, cz)); mineKit(ctx, N, pr, cx, cz); ctx.scene.add(o); drop(ctx, G); G = app.mineG = N;
@@ -69,3 +69,4 @@ export function stepMineGfx(app, dt) {
   if (G.day) { const d = uDay.value = daylight(s); G.day.color.setRGB(0.05 + 0.85 * d, 0.07 + 0.88 * d, 0.12 + 0.86 * d); }
   return U;
 }
+stepMineGfx.rock = mat; stepMineGfx.deep = null; // la matière de la roche ; ce qui se dessine sous les mines (gfx_drain.stepDrainGfx, posé par drain_fx.js)

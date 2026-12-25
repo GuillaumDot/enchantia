@@ -55,10 +55,12 @@ export function cryThief(s, w, i, j, L, town, seen = []) {
 function flee(s, i, c, j, L, town) {
   const n = getNpc(s, i, N), q = getNpc(s, c >= 0 ? c : j, C), a = Math.atan2(n.gridY - q.gridY || 0.01, n.gridX - q.gridX || 0.01), fx = n.gridX + Math.round(Math.cos(a) * 10), fy = n.gridY + Math.round(Math.sin(a) * 10);
   const h = hideNear(s, i, fx, fy, [{ x: q.gridX, y: q.gridY }], { r: 7, min: 6, near: 0, lazy: 0.1 }), e = s.ext[i]; if (e) { delete e.go; delete e.sneak; } if (s.react) delete s.react[i];
+  const m = chaseThief.hole ? chaseThief.hole(s, i, q.gridX, q.gridY) : null; if (m) { st(s).set(i, { c, j, L, town, x: m.x, y: m.y, low: 0, hole: m, end: s.tick + RUN.time, t0: s.tick }); return; } // une bouche d'égout tout près : il y plonge (drain_crew.js)
   st(s).set(i, { c, j, L, town, x: h ? h.x : fx, y: h ? h.y : fy, low: h ? h.low : 0, end: s.tick + RUN.time, t0: s.tick });
 }
 // Le héros a montré le voleur du doigt : le garde c se lance. .stop : il a rendu de lui-même, on le laisse.
 export function chaseThief(s, i, c, j, L, town) { flee(s, i, c, j, L, town); }
+chaseThief.hole = chaseThief.dive = null; // la bouche où plonger, et le plongeon (drain_crew.js)
 chaseThief.stop = (s, i) => { const r = runOf(s, i); if (r) over(s, i, r, 'back'); };
 export const runOf = (s, i) => (s.wt && s.wt.pfr && s.wt.pfr.get(i)) || null;
 // mind.driveNpc.more : le voleur court vers sa cachette.
@@ -73,6 +75,7 @@ export function stepRuns(s) {
   const W = s.wt; if (s.tick % 10 || !W || s.combat) return 0; const R = W.pfr;
   if (R && R.size) for (const [i, r] of R) {
     const n = getNpc(s, i, N); if (!up(n) || !(s.rt && s.rt[i])) { over(s, i, r, 'gone'); continue; }
+    if (r.hole && chaseThief.dive && chaseThief.dive(s, i, r.hole)) { over(s, i, r, 'away'); continue; }
     if (n.gridX === r.x && n.gridY === r.y) stoop(s, i, r.low ? 2 : 1, 40, 'thief'); // tapi dans sa cachette
     const c = r.c >= 0 ? getNpc(s, r.c, C) : null, d = c ? (roomAt.apart(n.gridX, n.gridY, c.gridX, c.gridY) ? 9 : cheb(n, c)) : 99; if (c && !up(c)) { over(s, i, r, 'away'); continue; }
     if (c && d <= 1) { lift.back(s, i, r.j, r.L); const law = npcRole(c, s.ext[r.c]) === 'guard' && r.town >= 0 && r.town < 100; heroKnows.drop(s, i); over(s, i, r, 'caught'); if (law) npcCaught(s, i, r.town); continue; } // la main au collet

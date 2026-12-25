@@ -58,7 +58,7 @@ function end(s, i, m, ok, why = '') {
 function advance(s, i, m, now) {
   const n = getNpc(s, i, N), e = s.ext[i]; if (stepMind.hold && stepMind.hold(s, i)) { m.born++; return; } // il arrête une charrette, ou il est à bord : son but l'attend
   if (!able(s, i, n, e) || now - m.born > m.life) return end(s, i, m, false, now - m.born > m.life ? 'age' : 'off');
-  if (e.lg || (!URGENT[m.k] && /^(sleep|wake)$/.test(actOf(s, i, n, e)))) { m.born++; return; } // la nuit, on s'arrête (au loin : sur place ; près du héros : drive le fait asseoir) ; la nuit ne vieillit pas le plan
+  if (e.lg || e.dn || (!URGENT[m.k] && /^(sleep|wake)$/.test(actOf(s, i, n, e)))) { m.born++; return; } // la nuit, on s'arrête (au loin : sur place ; près du héros : drive le fait asseoir) ; la nuit ne vieillit pas le plan
   for (let h = 0; h < MIND.hops; h++) {
     const st = m.S[m.si]; if (!st) return end(s, i, m, true);
     const r = runStep(s, i, m, st, now);
@@ -70,7 +70,7 @@ function advance(s, i, m, now) {
 }
 
 function think(s, i, now) {
-  const n = getNpc(s, i, N), e = s.ext[i]; if (!able(s, i, n, e) || n.bitFlags & FL.ASLEEP || e.lg) return;
+  const n = getNpc(s, i, N), e = s.ext[i]; if (!able(s, i, n, e) || n.bitFlags & FL.ASLEEP || e.lg || e.dn) return;
   const act = actOf(s, i, n, e); if (act === 'sleep' || act === 'wake') return;
   const g = chooseGoal(s, i, act); if (!g || (chooseGoal.stay && chooseGoal.stay(s, i, act, g))) return; // un marchand qui sert reste à son étal (stall_life.js)
   if (g.mem) chooseGoal.mem(s, i)[g.mem] = s.day;
