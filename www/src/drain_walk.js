@@ -33,7 +33,7 @@ export function findDrain(s, p) {
   if (q) { const f = drainOf.foot(q); return act(mouthShut(s, q) ? 'dig' : 'out', q, f[0], f[1], cheb(f[0], f[1], x, y), mouthShut(s, q) ? 'Bouche condamnée' : 'Au jour'); }
   const c = drainUnit.neck(s, x, y); if (c) return act('dig', { id: 'n' + c.m, m: c.m }, x - surfX(x) + c.x, c.y, 1, 'Éboulis'); return findDrain.more ? findDrain.more(s, p) : null;
 }
-findDrain.more = null;
+findDrain.more = null; // un autre passage au fond (le repaire d'un autre module) : rend une action { kind: 'drain', sub: son mot, id, label, name, x, y, dist, tier } ; useDrain.more(s, idx, it) -> { ok, text } la fait, au plus noir du fondu
 // La bouche dont parle le geste it, où que soit le héros.
 export function mouthOfAct(s, it) { const x = surfX(it.x), L = [mouthNear(s, x, it.y, 0), footAt(s, it.x, it.y, 0)]; return L.find((q) => q && q.id === it.q) || null; }
 
@@ -53,14 +53,15 @@ export function walkIn(s, idx, q) {
 }
 underAct.walk = walkIn;
 export function useDrain(s, idx, it) {
-  if (it.sub === 'dig') { const r = underAct(s, idx, { m: it.m }, 'ug_dig'); return r || { ok: false, text: '' }; } const q = mouthOfAct(s, it); if (!q) return { ok: false, text: 'Il n\'y a pas de passage ici.' };
+  if (!LABEL[it.sub]) return (useDrain.more && useDrain.more(s, idx, it)) || { ok: false, text: '' }; if (it.sub === 'dig') { const r = underAct(s, idx, { m: it.m }, 'ug_dig'); return r || { ok: false, text: '' }; } const q = mouthOfAct(s, it); if (!q) return { ok: false, text: 'Il n\'y a pas de passage ici.' };
   if (it.sub === 'in') return walkIn(s, idx, q); const no = useDrain.why(s, idx, q, 'out'); if (no) return { ok: false, text: no }; through(s, idx, q, 'out'); return { ok: true, text: q.sew ? 'La rue' : q.name };
 }
 useDrain.why = (s, idx, q, k) => {
   const n = getNpc(s, idx, P), no = useMine.train.held(s, n); if (no) return no; if (mouthShut(s, q)) return k === 'in' ? 'Des pierres plein la bouche : on ne passe plus.' : 'Des pierres bouchent la sortie.';
   const fee = k === 'in' ? underAct.toll(s, q) : 0; return fee && n.copper < fee ? `« ${fee} pièces, ou tu restes au jour. »` : '';
 };
-useDrain.no = (s, idx, it) => { if (it.sub === 'dig') return useMine.train.held(s, getNpc(s, idx, P)); const q = mouthOfAct(s, it); return q ? useDrain.why(s, idx, q, it.sub) : 'Il n\'y a pas de passage ici.'; };
+useDrain.more = null;
+useDrain.no = (s, idx, it) => { if (it.sub === 'dig' || !LABEL[it.sub]) return useMine.train.held(s, getNpc(s, idx, P)); const q = mouthOfAct(s, it); return q ? useDrain.why(s, idx, q, it.sub) : 'Il n\'y a pas de passage ici.'; };
 
 // --- Les autres ---
 const nearest = (s, L, x, y) => { let b = null, bd = 1e9; for (const q of L) { if (mouthShut(s, q)) continue; const d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; b = q; } } return b; };

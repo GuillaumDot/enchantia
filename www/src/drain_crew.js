@@ -50,10 +50,10 @@ function evening(s, t) { // qui n'a pas de lit et rien pour en louer un
   }
 }
 const beat = (s, U) => U.beat || (U.beat = [...U.plan.at].filter(([k, v]) => v === DK.run && !(((k | 0) >> 16) % 3 || ((k << 16) >> 16) % 3)).map(([k]) => [(k | 0) >> 16, (k << 16) >> 16]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([x, y]) => { const d = [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([a, b]) => { const k = drainKind(s, underX(x + a, LAYER), y + b); return k === DK.walk || k === DK.hall; }); return d && [underX(x + d[0], LAYER), y + d[1], underX(x, LAYER), y]; }).filter(Boolean)); // le long de la rigole, tous les trois pas
-const rounds = (U) => U.rnd || (U.rnd = [...U.mouths.map((q) => drainOf.foot(q)), [underX(U.plan.hall[0], LAYER), U.plan.hall[1]]]); // d'échelle en échelle, puis la citerne
+function rounds(U) { if (U.rnd) return U.rnd; const L = [...U.mouths.map((q) => drainOf.foot(q)), [underX(U.plan.hall[0], LAYER), U.plan.hall[1]]], R = [L.shift()]; while (L.length) { const [x, y] = R[R.length - 1], b = L.reduce((m, q, i) => (cheb(q[0], q[1], x, y) < cheb(L[m][0], L[m][1], x, y) ? i : m), 0); R.push(L.splice(b, 1)[0]); } return (U.rnd = R); } // d'échelle en échelle et par la citerne, au plus près
 function hire(s, kind, end) { // un homme par cité et par bourg : le plus pauvre à curer, un garde du guet, son quart fini, à faire la ronde
   for (const T of SETTLEMENTS) {
-    if (T.kind !== 'city' && T.kind !== 'town') continue; const id = SETTLEMENTS.indexOf(T); if ([...crewOf(s)].some((j) => s.ext[j].dn[0] === kind && s.ext[j].dn[1] === id)) continue; let b = -1, bc = 1e9;
+    if (T.kind !== 'city' && T.kind !== 'town') continue; const id = SETTLEMENTS.indexOf(T); if ([...crewOf(s)].some((j) => { const G = s.ext[j] && s.ext[j].dn; return G && G[0] === kind && G[1] === id; })) continue; let b = -1, bc = 1e9;
     for (let i = 0; i < s.npcCount; i++) {
       const e = s.ext[i]; if (!e || e.town !== id || i === s.playerIdx || (kind === 1 && e.guet) || e.unit !== undefined || e.mj !== undefined) continue; const n = getNpc(s, i, N), o = npcRole(n, e), c = kind === 2 ? (hash2D(i, s.day, 0x2d) >>> 0) % 997 : n.copper + (e.house ? 40 : 0);
       if (c >= bc || !free(s, i, n, e) || n.bitFlags & FL.ASLEEP || cheb(T.x, T.y, n.gridX, n.gridY) > T.r + 6 || (kind === 2 ? o !== 'guard' || scheduleAct(wardKind(s, i, n, 'guard'), s.minute, i, s.seed | 0) !== 'social' || (s.wd && s.wd.up && s.wd.up[i] !== undefined) : !/^(beggar|farmer)$/.test(o))) continue; b = i; bc = c;
@@ -71,7 +71,9 @@ function porter(s, i, ahead) { // la contrebande : à quelle case de la galerie 
 }
 function goal(s, i, G, ahead = 0) {
   if (G[0] === 4) return porter(s, i, ahead); const t = now(s); if (t >= G[2]) return [G[5], G[6]]; if (G[0] !== 1 && G[0] !== 2) return [G[3], G[4]];
-  const U = drainUnit(s, G[1]), L = U && (G[0] === 1 ? beat(s, U) : rounds(U)); return L && L.length ? L[Math.floor(t / DCREW.stop[G[0] - 1]) % L.length] : [G[5], G[6]];
+  const U = drainUnit(s, G[1]), L = U && (G[0] === 1 ? beat(s, U) : rounds(U)); if (!L || !L.length) return [G[5], G[6]]; const st = DCREW.stop[G[0] - 1], M = memo(s), m = M.get(i) || M.set(i, {}).get(i);
+  if (!ahead || m.at === undefined) { m.at = Math.floor(t / st) % L.length; m.t = 0; return L[m.at]; } const c = L[m.at], n = getNpc(s, i, N); // loin du héros, l'heure dit où il en est ; sous ses yeux, il fait toute l'étape, puis passe à la suivante
+  if (cheb(n.gridX, n.gridY, c[0], c[1]) > 1) return c; if (!m.t) m.t = t; else if (t - m.t >= st) { m.t = 0; m.at = (m.at + 1) % L.length; } return L[m.at];
 }
 const lie = (s, i, on) => { const f = getNpc(s, i, N).bitFlags; if (!!(f & FL.ASLEEP) !== on) setNpc(s, i, { bitFlags: on ? f | FL.ASLEEP : f & ~FL.ASLEEP }); };
 
@@ -97,7 +99,7 @@ function far(s, i, G, used) { // hors de vue : à la minute ; used : les bouches
   if (back && farStep(s, i, m, c[0], c[1], 1)) { M.delete(i); leaveDrain(s, i); } return 0;
 }
 // Un voleur en fuite (pilfer_run.flee) : la bouche la plus proche, si elle est moins loin que son poursuivant.
-function hole(s, i, x, y) { const n = getNpc(s, i, N); if (n.gridX < -1024 || n.gridX > 1024) return null; let b = null, bd = DCREW.dive + 1; for (const q of mouthsNear(s, n.gridX, n.gridY, DCREW.dive)) { if (mouthShut(s, q) || q.town === undefined) continue; const d = cheb(q.x, q.y, n.gridX, n.gridY); if (d < bd && cheb(q.x, q.y, x, y) > d) { bd = d; b = q; } } return b; }
+function hole(s, i, x, y) { const n = getNpc(s, i, N); if (n.gridX < -1024 || n.gridX > 1024) return null; let b = null, bd = DCREW.dive + 1; for (const q of mouthsNear(s, n.gridX, n.gridY, DCREW.dive)) { if (mouthShut(s, q) || q.town === undefined) continue; const d = cheb(q.x, q.y, n.gridX, n.gridY); if (d < bd && cheb(q.x, q.y, x, y) > d) { bd = d; b = q; } } const U = b && drainUnit(s, b.town); return U && bed(s, U) ? b : null; } // pas de réduit libre : il se cache ailleurs
 function dive(s, i, q) { const n = getNpc(s, i, N), U = drainUnit(s, q.town), c = U && bed(s, U); if (!c || cheb(n.gridX, n.gridY, q.x, q.y) > 1) return false; const e = s.ext[i]; if (e.dn) leaveDrain(s, i); send(s, i, n, 3, q.town, now(s) + DCREW.hide[0] + (hash2D(i, s.tick, 0x3d) >>> 0) % DCREW.hide[1], c); passDrain(s, i, q, 'in'); return true; }
 
 // À chaque minute (chores.stepChores).

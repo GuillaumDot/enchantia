@@ -62,6 +62,6 @@ export function drainKit(ctx, s, D, G, q) {
   for (const o of D.road.stuff) if (In.has(K(o.x, o.y))) { const X = underX(o.x, LAYER) * 2, Z = o.y * 2; asset(o.kind, X, y(X, Z), Z, o.rot); }
   for (const c of D.road.necks) if (mouthShut(s, c) && In.has(K(c.x, c.y))) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const X = underX(c.x + i, LAYER) * 2, Z = (c.y + j) * 2; asset('rubble_pile', X, y(X, Z), Z, i * 2 + j, 1.35); } // le col fermé par des pierres
   const lum = { roughness: 0.9, emissiveIntensity: 0.6 };
-  inst(G, box, onWall('pier', { color: 0x6f6a60, emissive: 0x1a1815, ...lum }), pier); inst(G, box, std('iron', { color: 0x4a4038, roughness: 0.55, metalness: 0.5, emissive: 0x14100c, emissiveIntensity: 0.8 }), iron); inst(G, box, std('glow', { color: 0xffc06a, emissive: 0xffa040, emissiveIntensity: 2.4 }), glow);
+  inst(G, box, onWall('pier', { color: 0x6f6a60, emissive: 0x1a1815, ...lum }), pier); inst(G, box, std('iron', { color: 0x3a322c, roughness: 0.8, metalness: 0.1, emissive: 0x14100c, emissiveIntensity: 0.8 }), iron); inst(G, box, std('glow', { color: 0xffc06a, emissive: 0xffa040, emissiveIntensity: 2.4 }), glow);
   inst(G, box, std('straw', { color: 0xa88f52, emissive: 0x241c0c, ...lum }), straw, true); inst(G, box, std('rag', { color: 0x5b4a3c, emissive: 0x140f0b, ...lum }), rag, true);
 }

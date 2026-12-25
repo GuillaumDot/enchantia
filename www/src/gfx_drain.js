@@ -15,7 +15,7 @@ import { drainKit, brick, slab, waterMat, uDay } from './gfx_drain_kit.js';
 import { stepMineGfx } from './gfx_mine.js';
 
 const P = {}, C = 12, NEAR = 26, FAR = 36, HW = 2.95, WATER = 3.68, K = drainPlan.K, D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], rnd = (a, b, c) => (hash2D(a, b, c) >>> 0) / 4294967296;
-const ROWS = [[0, 0], [0.5, 0], [1.5, 0.02], [2.3, 0.16], [HW, 0.62]], SHADE = [0.72, 1, 0.92, 0.55, 0.1], ROCK = [0.4, 0.34, 0.28]; // hauteur, avancée de la voûte (m) ; ombre
+const ROWS = [[0, 0], [0.5, 0], [1.5, 0.02], [2.3, 0.1], [HW, 0.36]], SHADE = [0.72, 1, 0.92, 0.55, 0.1], ROCK = [0.4, 0.34, 0.28]; // hauteur, avancée de la voûte (m) ; ombre
 const jit = (x, z, y, k) => [(vnoise(x + y * 1.7, z, 1.3, 0x61) - 0.5) * k, (vnoise(x, z + y * 1.7, 1.3, 0x62) - 0.5) * k];
 
 // Lumière de chaque case, [lanterne, jour] : elle part des lanternes et des pieds d'échelle et baisse de pas en pas.
@@ -33,15 +33,15 @@ function shell(ctx, D, L, cx, cy) { // le carré (cx, cy) : { o, cells } ou null
   const ox = underX(cx * C + C / 2, LAYER) * 2, oz = (cy * C + C / 2) * 2, o = new THREE.Group(), W = buf(), F = buf(), E = buf(), h = ctx.hmap, wat = [], wuv = []; o.position.set(ox, 0, oz); o.name = 'drain';
   const glow = (x, z) => { let a = 0, d = 0, n = 0; for (const [i, j] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) { const k = K(surfX(Math.round(x / 2 + i)), Math.round(z / 2 + j)), c = L.get(k); if (c) { a += c[0]; d += c[1]; } if (D.at.has(k)) n++; } return n ? [a / n, d / n] : [0, 0]; };
   const put = (b, x, y, z, v, tint, u, w) => { const [a, d] = glow(x, z), g = 0.5 + rnd(Math.round(x * 3), Math.round(z * 3 + y * 7), 5) * 0.16; b.pos.push(x - ox, y, z - oz); b.uv.push(u, w); for (let i = 0; i < 3; i++) { const q = tint[i] * v; b.col.push(q * (g + a * [1.5, 1.1, 0.66][i])); b.sun.push(q * d * [0.95, 1.1, 1.25][i]); } };
-  const fy = (x, z) => groundSmooth(h, x, z) - 0.015;
+  const fy = (x, z) => groundSmooth(h, x, z) - 0.015, brim = (x, z) => [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].some(([i, j]) => { const k = D.at.get(K(surfX(Math.round(x / 2 + i)), Math.round(z / 2 + j))); return k && k < DK.old; }), foot = (x, z) => (brim(x, z) ? [0, 0] : jit(x, z, 0, 0.5)); // foot : le pied d'une paroi de terre ; il ne bouge pas au bord des dalles, sinon le sol s'y ouvre
   for (const [sx, y, k] of cells) {
     const x = underX(sx, LAYER), X = x * 2, Z = y * 2, old = k >= DK.old, b = old ? E : F, wet = k === DK.run || k === DK.pool, n = old ? 2 : 3, st = 2 / n, tint = old ? ROCK.map((v) => v * v * 1.05) : wet ? [0.42, 0.5, 0.36] : [0.74, 0.72, 0.66];
-    const V = (i, j) => { const a = X - 1 + i * st, c = Z - 1 + j * st, q = old ? jit(a, c, 0, 0.5) : [0, 0]; return [a + q[0], fy(a + q[0], c + q[1]), c + q[1]]; };
+    const V = (i, j) => { const a = X - 1 + i * st, c = Z - 1 + j * st, q = old ? foot(a, c) : [0, 0]; return [a + q[0], fy(a + q[0], c + q[1]), c + q[1]]; };
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = V(i, j), c = V(i, j + 1), d = V(i + 1, j + 1), e = V(i + 1, j); for (const v of [a, c, d, a, d, e]) put(b, v[0], v[1], v[2], 0.9, tint, v[0] / (old ? 3 : 2), v[2] / (old ? 3 : 2)); }
     if (wet) for (const [i, j] of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]) { wat.push(X + i - ox, WATER, Z + j - oz); wuv.push((X + i) / 3, (Z + j) / 3); }
     for (const [dx, dy] of D4) {
       const nk = D.at.get(K(sx + dx, y + dy)); if (nk) continue; const tx = -dy, tz = dx, ex = X + dx, ez = Z + dy, G = [], w = old ? E : W, seg = 2, open = (a, c) => D.at.has(K(a, c)), end = [-1, 1].map((e) => (old ? 0 : !open(sx + tx * e, y + tz * e) ? -1 : open(sx + tx * e + dx, y + tz * e + dy) ? 1 : 0)); // end : au coin, la voûte suit aussi celle du mur voisin (sinon une fente noire monte à l'angle)
-      for (let i = 0; i <= seg; i++) { const bx = ex + tx * (i - 1), bz = ez + tz * (i - 1); G.push(ROWS.map(([yy, lean], r) => { const q = old ? jit(bx, bz, r ? yy : 0, 0.5) : [0, 0], l = old ? 0 : lean, m = i === 1 ? 0 : end[i / 2] * (i - 1) * l, gy = old && !r ? fy(bx + q[0], bz + q[1]) : fy(bx, bz); return [bx + q[0] - dx * l + tx * m, r === 4 && old ? gy + yy + (vnoise(bx, bz, 1.7, 0x77) - 0.5) * 0.7 : gy + yy - (r || old ? 0 : 0.05), bz + q[1] - dy * l + tz * m, r]; })); }
+      for (let i = 0; i <= seg; i++) { const bx = ex + tx * (i - 1), bz = ez + tz * (i - 1); G.push(ROWS.map(([yy, lean], r) => { const q = !old ? [0, 0] : r ? jit(bx, bz, yy, 0.5) : foot(bx, bz), l = old ? 0 : lean, m = i === 1 ? 0 : end[i / 2] * (i - 1) * l, gy = old && !r ? fy(bx + q[0], bz + q[1]) : fy(bx, bz); return [bx + q[0] - dx * l + tx * m, r === 4 && old ? gy + yy + (vnoise(bx, bz, 1.7, 0x77) - 0.5) * 0.7 : gy + yy - (r || old ? 0 : 0.05), bz + q[1] - dy * l + tz * m, r]; })); }
       const at = (v, i) => { const r = v[3], moss = old ? 1 : r === 0 ? 0.55 : 1, t = old ? tint : [0.86 * moss, 0.82 * (r ? 1 : 0.78), 0.76 * moss * (r ? 1 : 0.9)]; put(w, v[0], v[1], v[2], SHADE[r], t, ((dx ? Z : X) + i) / 2, (ROWS[r][0] + ROWS[r][1]) / 2); };
       for (let i = 0; i < seg; i++) for (let r = 0; r < 4; r++) { const a = G[i][r], c = G[i + 1][r], d = G[i + 1][r + 1], e = G[i][r + 1], u = i - 1, u1 = i; at(a, u); at(d, u1); at(e, u); at(a, u); at(c, u1); at(d, u1); }
     }
