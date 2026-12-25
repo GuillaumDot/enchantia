@@ -1,0 +1,53 @@
+[
+ {
+  "at": [
+   28,
+   50
+  ],
+  "hour": 10,
+  "wait": 10,
+  "eval": "Promise.all(['state','interact_npc','mate_voice','mate_talk','ui_dialog','data_world','kin_know','pocket','talk_thread'].map((m) => import('./src/' + m + '.js'))).then(([ST, IN, MV, MT, UD, D, K, PK, TH]) => { window.__h = { ST, IN, MV, MT, UD, PK, TH }; window.__btn = (re) => { const L = () => [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]') && !x.classList.contains('fh')); let b = L().find((x) => re.test(x.textContent)); if (!b) for (const h of [...document.querySelectorAll('.dlg button.fh')]) { h.click(); b = L().find((x) => re.test(x.textContent)); if (b) break; } if (b) b.click(); return [b ? b.textContent : null, app.dlg.full, app.dlg.src.list(app.dlg.mode).map((c) => c.label).slice(0, 9)]; }; const p = ST.getNpc(s, s.playerIdx, {}), sp = (dx, dy) => { const i = ST.dispatchIntent(s, { type: 'spawn', npc: { faction: 0, ageLife: 3, level: 4, hp: 100, maxHp: 100, gridX: p.gridX + dx, gridY: p.gridY + dy } }), x = s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }); Object.assign(x, { follow: 1, inv: { bandage: 1 }, gear: { weapon: 'sword_iron', armor: 'leather_bronze', off: null, head: null } }); K.noteTalk(s, i, 'who'); return i; }; window.__r = [sp(-1, 0), sp(-1, 1)]; return window.__r; })"
+ },
+ {
+  "wait": 2,
+  "eval": "Promise.all(['stall_keep','stall_site','stall_hero','state','npc_look'].map((m) => import('./src/' + m + '.js'))).then(([SK, SI, SH, ST, NL]) => { const me = s.playerIdx, E = s.ext[me]; let b = null; for (const o of SI.stallsOf.all()) { if (Math.hypot(o.x - 30, o.y - 52) > 9) continue; const k = SK.keeperAt(s, o.id), A = SI.stallAt(s, o.id); if (!A || k < 0 || NL.npcRole(ST.getNpc(s, k, {}), s.ext[k]) !== 'merchant') continue; const t = SK.tending(s, k, A); if (!b || t > b.t) b = { id: o.id, k, t, A }; } if (!b) return 'aucun marchand'; if (b.t !== 2) ST.setNpc(s, b.k, { gridX: b.A.back[0], gridY: b.A.back[1] }); const F = b.A.front.find((c) => !s.blocked(c[0], c[1], me)) || b.A.front[0]; ST.setNpc(s, me, { gridX: F[0], gridY: F[1], copper: 23, hunger: 40, thirst: 40, fatigue: 0 }); E.inv = { ...E.inv, pelt: 2, hide: 3, rope: 1, wheat: 6, honey: 1, ore_iron: 2, dagger_steel: 1, feather: 5, bones: 3 }; delete E.inv.satchel; delete E.inv.hidebag; E.nosac = 1; window.__r.forEach((r, q) => ST.setNpc(s, r, { gridX: F[0] - 1 + 2 * q, gridY: F[1] + (s.blocked(F[0] - 1 + 2 * q, F[1]) ? 1 : 0) })); app.ctx.needsResync = true; window.__k = b.k; window.__id = b.id; return [b.id, b.k, b.t, s.minute]; })"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { const { UD, MT } = window.__h, out = []; UD.openDialog(app, window.__k); for (let q = 0; q < 4; q++) { const T = MT.talkState(s); T.aside = { i: window.__k, n: q % 2, t: -1e9 }; UD.openDialog.pick(app, 'trade'); const a = document.querySelector('.trd-ally'); out.push([app.dlg.mode, app.dlg.full, a && a.textContent]); if (a && a.textContent) break; UD.openDialog.pick(app, 'back'); } return out; })()"
+ },
+ {
+  "wait": 6,
+  "shot": "OUT/lot_commerce_compagnon.png",
+  "eval": "[...document.querySelectorAll('.trd-side h4, .trd-side .t, .trd-who h4, .trd-who p, .trd-ally')].map((e) => e.innerText)"
+ },
+ {
+  "wait": 0.5,
+  "eval": "(() => { document.querySelector('.trd-x').click(); window.__h.UD.closeDialog ? window.__h.UD.closeDialog(app) : app.dlg.el && document.querySelector('.dlg-x') && document.querySelector('.dlg-x').click(); return [!!(app.dlg && app.dlg.src), document.body.className]; })()"
+ },
+ {
+  "hour": 19,
+  "wait": 3,
+  "eval": "(() => { const { UD } = window.__h; UD.openDialog(app, window.__r[0]); return [app.dlg.full, s._th && s._th.q, [...document.querySelectorAll('.dlg button')].filter((x) => x.offsetParent).map((x) => x.textContent)]; })()"
+ },
+ {
+  "wait": 5,
+  "shot": "OUT/lot_recrue_accueil.png"
+ },
+ {
+  "eval": "__btn(/Parle-moi de toi|Qui es-tu/)"
+ },
+ {
+  "wait": 5,
+  "shot": "OUT/lot_recrue_causerie.png",
+  "eval": "[app.dlg.full, [...document.querySelectorAll('.dlg button')].filter((x) => x.offsetParent).map((x) => x.textContent)]"
+ },
+ {
+  "eval": "(() => { try { return __btn(/Va dormir/); } catch (e) { return 'ordre donné, dialogue fermé'; } })()"
+ },
+ {
+  "wait": 25,
+  "shot": "OUT/lot_recrue_dort.png",
+  "eval": "(() => { const n = window.__h.ST.getNpc(s, window.__r[0], {}); return { dort: !!(n.bitFlags & 2048) , flags: n.bitFlags, minute: s.minute, ligne: app.dlg && app.dlg.full, nap: s.wt && s.wt.mate && s.wt.mate.nap }; })()"
+ }
+]

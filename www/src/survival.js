@@ -18,7 +18,7 @@ import { stepPocket } from './pocket.js'; import { clayMenu, clayDig } from './z
 import { lgdYield, installLgdFight } from './lgd_fight.js';
 
 // Ce que les étals tiennent en plus (pris au stock d'étoffes et d'outils du bourg, economy.stockShop).
-export const SHOP = Object.freeze({ merchant: Object.freeze({ thread: 6, needle: 2, waterskin: 2, satchel: 1 }), hunter: Object.freeze({ sinew: 3, waterskin: 1 }) });
+export const SHOP = Object.freeze({ merchant: Object.freeze({ thread: 6, needle: 2, waterskin: 2, satchel: 1 }), hunter: Object.freeze({ sinew: 3, waterskin: 1, hidebag: 1 }) });
 function line(s, i, m) { return trekLine(m) || (line.prev ? line.prev(s, i, m) : ''); }
 function keys(s, i) { return Object.assign(keys.prev ? keys.prev(s, i) : {}, corpseSkin(s, i)); }
 
@@ -36,5 +36,5 @@ export function installSurvival(s) {
   return s;
 }
 // Un pas du cœur : à chaque heure pleine, les compagnons boivent à la gourde (thirst_road.stepRoadWater) et recousent les plaies. Chaque minute, le
-// héros sans sac lâche ce que ses mains ne tiennent plus (pocket.js).
-export function stepSurvival(s, clk) { if (clk) stepPocket.all(s); return clk && s.minute % 60 === 0 ? stepRoadWater(s) + stepStitch(s) : 0; }
+// héros sans sac lâche ce que ses mains ne tiennent plus ; chaque heure, l'habitant sans sac qui a deux peaux s'en fait un (pocket.js).
+export function stepSurvival(s, clk) { if (clk) stepPocket.all(s); return clk && s.minute % 60 === 0 ? stepRoadWater(s) + stepStitch(s) + stepPocket.sew(s) : 0; }

@@ -49,7 +49,7 @@ const SELF_FR = {
   chilled: ['Je suis gelé{e} jusqu\'aux os.', 'Je ne sens plus mes doigts.'],
   tired: ['Je tombe de fatigue.', 'J\'ai hâte de retrouver mon lit.'],
   warm: ['Bien, et mieux de te voir.', 'Bien. Tu es toujours bienvenu{h} ici.', 'Ça va. Ça fait plaisir qu\'on demande.'],
-  fine: ['Ça va, on tient debout.', 'Comme un jour ordinaire.', 'Je n\'ai pas à me plaindre.', 'Ça va. Et toi, la route ?'],
+  fine: ['Ça va, on tient debout.', 'Comme un jour ordinaire.', 'Je n\'ai pas à me plaindre.', 'Ça va.'],
 };
 
 // Le temps vu par quelqu'un qui parle (codes de life.js : 0 clair, 1 brume, 2 pluie, 3 orage, 4 neige).
@@ -72,12 +72,13 @@ function feelOf(n, e) {
   return (e.op | 0) >= 40 ? 'warm' : 'fine';
 }
 
-export function smallTalk(s, i) {
+export function smallTalk(s, i, short = false) { // short : lui seul, sans la phrase de plus (quand il retourne la question)
   const n = getNpc(s, i, N), e = (s.ext && s.ext[i]) || {}, r = npcRole(n, e); if (n.bitFlags & FL.BEAST) return '';
   const h = hash2D(i * 31 + 7, (s.day | 0) * 48 + (((s.minute | 0) / 30) | 0), (s.seed | 0) ^ 0x7a1c) >>> 0, one = (L, k) => L[(h >>> k) % L.length];
   const feel = feelOf(n, e); if (r === 'child' && feel === 'fine') return one(KID_FR, 3);
   const self = one(SELF_FR[feel], 3).replace('{e}', personOf(s, i).sex ? 'e' : '').replace('{h}', personOf(s, s.playerIdx).sex ? 'e' : '');
-  if (feel === 'cold' || r === 'child') return self;
+  if (short || feel === 'cold' || r === 'child') return self;
   const sky = SKY_FR[skyOf(s)], job = JOB_FR[r] || JOB_FR.wanderer, more = PART_FR[dayPart(s.minute)].concat(sky, job); // une phrase de plus, vraie en ce moment
   return self + ' ' + one(more, 11);
 }
+smallTalk.feel = (s, i) => feelOf(getNpc(s, i, N), (s.ext && s.ext[i]) || {}); // ce qui se sent d'abord : cold, hurt, ill, hungry, chilled, tired, warm, fine

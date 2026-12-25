@@ -73,7 +73,7 @@ import { installMemory, stepMemory, stepMemoryDay } from './memo_tick.js'; // so
 import { installShadows, stepShadows, stepShadowsDay } from './sneak_tick.js'; // discrétion : habitudes, carnet, assassins (sneak_tick.js)
 import { installChores, stepChores } from './chores.js'; // puits, cruche, marché, taverne, auberge (chores.js)
 import { installSurvival, stepSurvival } from './survival.js'; // gourdes en peau, eau de route, fil et tendons (survival.js)
-import { installReserve } from './reserve_talk.js'; // réserve des habitants : noms tus, mensonges, langues déliées (reserve.js)
+import { installReserve } from './reserve_talk.js'; import { installKnown } from './tid_known.js'; // réserve des habitants : noms tus, mensonges, langues déliées (reserve.js)
 import { installFealty, stepFealty, stepFealtyDay } from './fealty_tick.js'; // fidélité de chacun envers qui il sert : rester, défendre, trahir, partir (fealty.js)
 import { stepLevels } from './levels.js'; import { findStair } from './stairs.js'; import { toteOf } from './tote.js'; import { grabbed } from './movables.js';
 import { ugOf } from './mine_map.js'; import { propsOf } from './mine_props.js'; import { peopleMine } from './mine_life.js'; import { useMine } from './mine_walk.js'; import { shift, manStations, stepMineCrew } from './mine_crew.js'; import { depthOf } from './under.js';
@@ -132,7 +132,7 @@ export function installSim(s) {
   installImpress(s); // l'apparence, la peur, la fierté, les actes pèsent sur la vie de chacun (impress_links.js)
   installShadows(s); // verres à la taverne, routines apprises, vrais assassins (sneak_tick.js)
   installChores(s); // eau des puits, cruches, abreuvoirs, garde-manger rempli au marché, repas à la taverne, nuit à l'auberge (après installShadows)
-  installReserve(s); // ce que chacun consent à dire, et à qui (reserve_talk.js)
+  installReserve(s); installKnown(); // ce que chacun consent à dire, et à qui (reserve_talk.js) ; « je le savais déjà » entre passants (tid_known.js)
   installViews(s); // avis de chacun dans les causeries, voix, logis des commanditaires sur la carte (views_talk.js)
   installBoss(s); // places, commis, route à deux : crochets du cerveau et de la routine (après installMind et installShadows)
   installBarter(s); installTextile(s); // tisserands, teinturiers, tailleurs et leurs clients (textile_life.js) ; troc, vente, dons, prêts et tuyaux entre voisins (après installViews et installBoss)

@@ -26,7 +26,7 @@ export function moreNpcChoices(s, i, mode = 'root') {
 }
 
 export function moreNpcChoose(s, i, k) {
-  if (k === 'm_chat') return { text: smallTalk(s, i) };
+  if (k === 'm_chat') return { text: smallTalk(s, i) }; // sans héros en face (interact_npc passe d'abord par talk_reply.replyChoose)
   if (k !== 'm_peace') return null;
   const e = s.ext[i] || {}, op = e.op | 0, t = traitsOf(s, i).temper.k; // une fois par jour et par personne : le reste se gagne par les actes
   if (op >= 0) return { text: 'Je ne t\'en veux pas.' };

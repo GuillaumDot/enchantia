@@ -59,8 +59,8 @@ const AMB = { // ambitions : [clé, texte à la 1re personne]. {T} = un bourg pl
   farmer: [['field', 'racheter le champ voisin'], ['granary', 'avoir assez de grain pour passer deux hivers'], ['ox', 'acheter un bœuf de labour']],
   merchant: [['post', 'ouvrir un comptoir {T}'], ['salt', 'faire venir le sel du continent'], ['debt', 'rembourser ce que je dois au marché noir']],
   guard: [['sergeant', 'passer sergent'], ['retire', 'me retirer sur une terre à moi'], ['avenge', 'retrouver ceux qui ont tué mon frère d\'armes']],
-  hunter: [['apex', 'abattre la grande bête du repaire'], ['bear', 'rapporter une peau d\'ours'], ['lodge', 'être reçu au Pavillon de chasse']],
-  scout: [['map', 'tracer la carte de l\'île entière'], ['lodge', 'être reçu au Pavillon de chasse']],
+  hunter: [['apex', 'abattre la grande bête du repaire'], ['bear', 'rapporter une peau d\'ours'], ['lodge', 'être reçu{e} au Pavillon de chasse']],
+  scout: [['map', 'tracer la carte de l\'île entière'], ['lodge', 'être reçu{e} au Pavillon de chasse']],
   priest: [['altar', 'relever l\'Autel des Brumes'], ['fever', 'que plus personne ne meure de la fièvre'], ['steles', 'nommer chaque tombe du Champ des Stèles']],
   scholar: [['circle', 'percer le secret du Cercle des Anciens'], ['guet', 'lire les pierres de Vieux-Guet'], ['magic', 'trouver un élève digne de ce que je sais']],
   beggar: [['land', 'retrouver un bout de terre'], ['roof', 'avoir un toit avant l\'hiver'], ['child', 'revoir ma fille, partie {T}']],
@@ -98,7 +98,7 @@ export function storyOf(s, i) {
   const years = child ? 0 : why === 'master' ? came : Math.max(1, Math.min(age - 14, came || age - 15) - (h(8) % 4)); // venu apprendre : il pratique depuis son arrivée
   const marks = [];
   if (!child) for (const ev of chronicle(s)) {
-    const then = age - ev.ago; if (then < 6) continue; // trop jeune pour s'en souvenir (ou pas né)
+    const then = age - ev.ago; if (then < 6 || (born === -2 && came < ev.ago)) continue; // trop jeune pour s'en souvenir (ou pas né)
     const here = ev.town === -1 || ev.town === (came && came < ev.ago ? born : home) || (ev.town === 104 && (home === 7 || born === 7)) || ev.k === 'fall'; // la chute de Vieux-Guet : toute l'île l'a vue brûler
     if (!here) continue;
     let how = '';
@@ -115,7 +115,7 @@ export function storyOf(s, i) {
   const ms = h(12) & 1, mk = h(13) % 64, mn = FIRST[ms][mk] === personOf(s, i).first ? FIRST[ms][(mk + 1) % 64] : FIRST[ms][mk]; // jamais son propre prénom
   const M = /^(smith|priest|scholar|hunter|guard)$/.test(role) ? { name: mn, of: why === 'master' && home >= 0 ? home : h(14) % 3 ? born : home, dead: !!(h(15) & 1) } : null;
   const A = AMB[F] || AMB.wanderer, a = A[h(16) % A.length];
-  const st = { role, fam: F, age, home, born, came, why, before, years, mentor: M, marks, amb: { k: a[0], text: a[1].replace('{T}', aP(bigger(s, home, h(17)))).replace('{P}', parentOf(s, e)) } };
+  const st = { role, fam: F, age, home, born, came, why, before, years, mentor: M, marks, amb: { k: a[0], text: a[1].replace('{T}', aP(bigger(s, home, h(17)))).replace('{P}', parentOf(s, e)).replace('{e}', personOf(s, i).sex ? 'e' : '') } };
   C.m.set(n.entityId, st);
   return st;
 }

@@ -67,6 +67,13 @@ export function haltPair(s, a, b, pas = 60, why = '', loud = false) {
   return true;
 }
 
+// Un compagnon du héros m vient parler à l'habitant v (mate_town.js) : v seul s'arrête pour lui, pas pas de simulation. free : v le peut-il ?
+haltPair.free = (s, v) => { const r = ready(s, v, getNpc(s, v, A), 'cross', true); return !!r && !live(s, r); };
+haltPair.solo = (s, v, m, pas) => {
+  const r = ready(s, v, getNpc(s, v, A), 'cross', true); if (!r || live(s, r)) return false; r.halt = { w: m, t: s.tick + pas, t0: s.tick, why: 'mate', go: false, solo: 1 };
+  s.events.push({ t: 'talk_halt', a: v, b: m, n: pas, why: 'mate', tick: s.tick }); return true;
+};
+
 // z se joint à x, qui parle déjà avec un autre : il attend là, puis x se tourne vers lui.
 function join(s, z, x, rz, h, pas, why, d) {
   if (h.j >= 0 && h.j !== z) return false;
@@ -79,7 +86,7 @@ function join(s, z, x, rz, h, pas, why, d) {
 function hold(s, i, n, r, ov) {
   const h = r.halt; if (h.j >= 0 && s.tick >= h.tj) { h.w = h.j; h.j = -1; } // au suivant
   if (s.tick >= h.t - 2 && !(h.j >= 0) && utter.heed(s, i, h.w)) h.t = s.tick + 10; // le héros les écoute, ou s'approche : ils finissent
-  const q = s.rt[h.w], o = getNpc(s, h.w, B), T = s._tc && s._tc.get(i), gone = !q || q.in || q.act === 'busy' || cheb(n, o) > HALT.apart || !(o.bitFlags & FL.ALIVE) || o.bitFlags & OFF; if (gone && h.j >= 0) { h.w = h.j; h.j = -1; return true; }
+  const q = s.rt[h.w], o = getNpc(s, h.w, B), T = s._tc && s._tc.get(i), gone = (!h.solo && (!q || q.in || q.act === 'busy')) || cheb(n, o) > HALT.apart || !(o.bitFlags & FL.ALIVE) || o.bitFlags & OFF; if (gone && h.j >= 0) { h.w = h.j; h.j = -1; return true; }
   if (s.tick >= h.t || ov || gone || r.in || rush(s, i) || (T && T.open) || (s.th && s.th[i] && s.th[i].st)) { r.halt = null; r.hr = s.tick + HALT.rest; return false; }
   if (h.go && s.tick - h.t0 <= HALT.pace * 3 && (s.tick + i * 5) % HALT.pace === 0 && cheb(n, o) > 1) near(s, i, n, r, o);
   return true;

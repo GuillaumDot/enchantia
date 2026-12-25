@@ -49,14 +49,18 @@ function bill(s, H) {
   }
   return out;
 }
-// Acheter `days` jours de vivres pour le foyer H au bourg town : -> { parts, paid, took: { bien: unités } } (rien si l'étal est vide ou que personne n'a de quoi).
-export function buyFood(s, H, town, days = MARKET.days) {
-  if (!townOf(s, town) || !townMeal(s, town)) return { parts: 0, paid: 0, took: {} };
+function means(s, H, days) { // ce que chaque bourse du foyer peut mettre pour `days` jours : { owe: payeur -> cuivres, parts }
   const owe = new Map(); let parts = 0;
   for (const [p, c, q] of bill(s, H)) {
     const have = (getNpc(s, p, K).copper | 0) - (owe.get(p) || 0), d = Math.min(days, Math.floor(have / c)); if (d <= 0) continue;
     owe.set(p, (owe.get(p) || 0) + d * c); parts += d * q;
   }
+  return { owe, parts };
+}
+// Acheter `days` jours de vivres pour le foyer H au bourg town : -> { parts, paid, took: { bien: unités } } (rien si l'étal est vide ou que personne n'a de quoi).
+export function buyFood(s, H, town, days = MARKET.days) {
+  if (!townOf(s, town) || !townMeal(s, town)) return { parts: 0, paid: 0, took: {} };
+  const M = means(s, H, days), owe = M.owe; let parts = M.parts;
   let units = parts / MARKET.per, got = 0; const took = {};
   for (const k of FOOD) { while (units - got >= 1 && townTake(s, town, k, 1)) { got++; took[k] = (took[k] | 0) + 1; } } // des unités entières, le plus périssable d'abord
   if (units - got > 0) for (const k of FOOD) if (townTake(s, town, k, units - got)) { got = units; break; }
@@ -65,6 +69,14 @@ export function buyFood(s, H, town, days = MARKET.days) {
   if (paid) townPay(s, town, paid);
   return { parts, paid, took };
 }
+// Le même panier pris ailleurs qu'à l'étal (une charrette arrêtée : cart_flag_do.js) : `have` unités à vendre. Le foyer paie, son marché du jour est fait ;
+// l'argent et les unités sont à l'appelant. -> { n: unités, parts, paid } ; buyFood.units : ce qu'il pourrait prendre, sans rien payer.
+buyFood.units = (s, H, have = 99) => Math.min(have, Math.floor(means(s, H, MARKET.days).parts / MARKET.per));
+buyFood.from = (s, H, have) => {
+  const { owe, parts } = means(s, H, MARKET.days), n = Math.min(have, Math.floor(parts / MARKET.per)); if (n < 1) return { n: 0, parts: 0, paid: 0 };
+  let paid = 0; for (const [p, c] of owe) { const v = Math.ceil(c * n * MARKET.per / parts); setNpc(s, p, { copper: getNpc(s, p, K).copper - v }); paid += v; }
+  (T(s).mk || (T(s).mk = new Map())).set(H.k, s.day); return { n, parts: n * MARKET.per, paid };
+};
 
 // --- le but (chooseGoal.more) : le garde-manger baisse, celui qui tient la maison va au marché le matin ---
 function market(s, i, act) {

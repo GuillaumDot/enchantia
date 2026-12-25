@@ -17,6 +17,7 @@ import { recruit, foundBand } from './outlaw_fate.js';
 import { armyAt } from './army.js';
 import { lawOf } from './zone_law.js';
 import { mayCross } from './zone_border.js';
+import { dares, startRush } from './cart_rush.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, FOOD = [1, 3, 2, 0], ARMED = (k) => k === 'band' || k === 'hold';
 export const OUTLAW = Object.freeze({ meal: 1 / 3, larder: 9, near: 2, cut: 0.6, hungry: 150, quit: 3, tithe: 0.2, racket: 0.15, theft: 0.2 });
@@ -57,7 +58,7 @@ export function stepOutlawsMinute(s) {
   for (const g of I.G.values()) {
     const r = R[g.id]; if (!r || r.k !== 'band' || r.st === 'racket' || !r.w || r.lay > s.day || g.ad < 2 || g.near || inView(s, r.w[0], r.w[1])) continue;
     if ((r.a && r.a[0] === s.day) || (r.f >= g.n * OUTLAW.larder * 0.6 * lawOf(s, g.lead).raid && (r.c | 0) >= 20)) continue; // un coup par jour au plus, et seulement quand le garde-manger se vide (plus tôt dans un pays occupé, bien plus tard dans un pays pacifié)
-    for (const c of cartsOf(s)) if (c.st === 0 && c.rb !== s.day && !c.esc && Math.max(Math.abs(c.x - r.w[0]), Math.abs(c.y - r.w[1])) <= OUTLAW.near) { rob(s, c, g, r); k++; break; } // c.esc : escorte (fil royaume)
+    for (const c of cartsOf(s)) if (c.st === 0 && c.rb !== s.day && !c.esc && Math.max(Math.abs(c.x - r.w[0]), Math.abs(c.y - r.w[1])) <= OUTLAW.near) { if (dares(s, c, (hash2D(c.id, g.id, s.day) >>> 0) % 100)) { c.rb = s.day; startRush(s, c); s.events.push({ t: 'cart_dash', id: c.id, idx: c.drv, x: c.x, y: c.y, tick: s.tick }); break; } rob(s, c, g, r); k++; break; } // un roulier hardi force le passage (cart_rush.js) // c.esc : escorte (fil royaume)
   }
   return k;
 }

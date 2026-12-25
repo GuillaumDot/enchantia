@@ -294,7 +294,7 @@ Object.assign(EXPORTS, {
   Object.assign(EXPORTS, {
     talk_links: 'LINKS linkModule loadLinks ask askAt has', npc_names: 'FIRST firstOf namesOf personOf shortName',
     npc_story: 'placeById nameOfPlace deP aP chronicle eventOf storyOf', npc_goals: 'bestOf goalOf',
-    npc_talk: 'yrs kinNow talkWho talkWhy talkPast talkNotice talkGreet knows sizeUp strangerReply', npc_news: 'newsFacts talkNews barkOf chatOf',
+    npc_talk: 'yrs kinNow talkWho talkWhy talkPast talkNotice talkGreet knows sizeUp strangerReply selfName', npc_news: 'newsFacts talkNews barkOf chatOf',
     npc_meet: 'MEET hear stepMeet takeSaid' }); }
 // <<< parole des PNJ
 // >>> plans de caméra (attaques, dialogues) : listes à part
@@ -604,7 +604,7 @@ Object.assign(EXPORTS, {
 // >>> compagnons : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('mate_lines', 'mate_go', 'mate_care', 'mate_watch', 'mate_eye', 'camp_work', 'camp_set'); ALL.push('mate_lines', 'mate_go', 'mate_care', 'mate_watch', 'mate_eye', 'camp_work', 'camp_set', 'mate_fx');
 Object.assign(EXPORTS, {
-  mate_lines: 'MATE_LINES BANTER lineOf',
+  mate_lines: 'MATE_LINES lineOf',
   mate_go: 'ERRAND mateState goOf nearKind sendOn stepErrands',
   mate_care: 'CARE needsCare kitOf tend foodOf stepMateCare',
   mate_watch: 'WATCH watchers shiftOf foeNear noteShift WARD installWatch',
@@ -776,7 +776,7 @@ Object.assign(EXPORTS, {
   water_goals: 'WGO troughOf herd installWaterGoals',
   market_trip: 'MARKET pantryOf table fedToday buyFood installMarket',
   tavern_meal: 'DINE dinerOf dinesAt installDine',
-  inn_stay: 'INN innOf innStay innSleeps',
+  inn_stay: 'INN innStay guestsOf strayOf phaseOf placesOf vacancy rentedBed checkIn checkOut bookBeds backTo stepInns',
   chores: 'installChores stepChores' });
 // <<< puits et marchés
 // >>> casernes et royaume : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
@@ -819,7 +819,7 @@ Object.assign(EXPORTS, {
   hail_npc: 'stepHails',
   hail_hero: 'hailOn hailBegin hailAnswer hailStep hailChoices hailChoose',
   hail_fx: 'feedHailFx',
-  hail_road: 'ROAD cartOfV loadOf mounted loot gallop' });
+  hail_road: 'ROAD cartOfV loadOf mounted loot gallop whips' });
 // <<< sommations des brigands
 // >>> capsules des habits : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('cloth_caps'); ALL.push('cloth_caps', 'gfx_caps', 'arm_clear');
@@ -921,7 +921,7 @@ Object.assign(EXPORTS, {
 // >>> survie : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('surv_items', 'sewing', 'thirst_road', 'water_hero', 'survival'); ALL.push('surv_items', 'sewing', 'thirst_road', 'water_hero', 'survival');
 Object.assign(EXPORTS, {
-  surv_items: 'SKIN isSkin skinLevel skinKey skinsIn sipFrom fillIn survInfo makeSew SEW_BOOK SEW_WHERE',
+  surv_items: 'SKIN isSkin skinLevel skinKey skinsIn sipFrom fillIn survInfo makeSew SEW_BOOK SEW_WHERE hasBag',
   sewing: 'SEW sinewYield stitchNeed stitchWound stepStitch',
   thirst_road: 'ROAD kitSkin skinOf sipSkin refillSkins sourceNear quenchRoad trekGoal wellFill trekLine stepRoadWater corpseSkin beltSkin',
   water_hero: 'WATER waterMenu waterAct',
@@ -1616,6 +1616,58 @@ CORE.push('clips_base'); ALL.push('clips_base');
 Object.assign(EXPORTS, {
   clips_base: 'BASE_CLIPS' });
 // <<< gestes de base
+// >>> égouts : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('sewer'); ALL.push('sewer', 'sewer_fx');
+Object.assign(EXPORTS, {
+  sewer: 'SEWER livedIn drainSpot sewerWords',
+  sewer_fx: 'syncMouths sewerRun' });
+// <<< égouts
+// >>> fenêtre de commerce : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('trade_deal'); ALL.push('trade_deal', 'trade_css', 'ui_trade');
+Object.assign(EXPORTS, {
+  trade_deal: 'DEAL shelves tally strike',
+  trade_css: 'TRADE_CSS',
+  ui_trade: 'renderTrade' });
+// <<< fenêtre de commerce
+// >>> charrettes : arrêts : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('cart_flag', 'cart_flag_do', 'cart_flag_lines', 'cart_lift', 'cart_rush'); ALL.push('cart_flag', 'cart_flag_do', 'cart_flag_lines', 'cart_lift', 'cart_rush', 'cart_flag_fx');
+Object.assign(EXPORTS, {
+  cart_flag: 'FLAG flagOf whyFlag raiseFlag stepFlags',
+  cart_flag_do: 'DEAL priceOf answerFlag settleFlag',
+  cart_flag_lines: 'CALL YES NO RUSH HUFF DO DONE OFF flagLine LATE',
+  cart_lift: 'LIFT aboard rideGain board alight stepLift',
+  cart_rush: 'RUSHC rushing canRush dares startRush stepRush',
+  cart_flag_fx: 'seatLift feedFlagFx' });
+// <<< charrettes : arrêts
+// >>> nuit à l'auberge : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('inn_night'); ALL.push('inn_night');
+Object.assign(EXPORTS, {
+  inn_night: 'innNight installInns' });
+// <<< nuit à l'auberge
+// >>> vie du groupe : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('mate_bed', 'mate_fire', 'mate_heal', 'mate_order', 'mate_order_lines', 'mate_talk', 'mate_talk_lines', 'mate_town', 'mate_voice'); ALL.push('mate_bed', 'mate_fire', 'mate_heal', 'mate_order', 'mate_order_lines', 'mate_talk', 'mate_talk_lines', 'mate_town', 'mate_voice');
+Object.assign(EXPORTS, {
+  mate_bed: 'BED bedOf bedDown bedUp stepBeds',
+  mate_fire: 'FIRE woodAt askFire',
+  mate_heal: 'HEAL openCut unwell kitFor dress askHeal stepHeal',
+  mate_order: 'CAMP_ORDERS campWhy pitch careMate orderCamp orderChoices orderChoose installMateOrders',
+  mate_order_lines: 'ORDER_SAY orderSay',
+  mate_talk: 'TALK talkState hushed speak stepMateTalk',
+  mate_talk_lines: 'CHAT THIRD QUARREL JUDGE TOWN REPORT ASIDE TIES fitLine',
+  mate_town: 'TOWNY stepMateTown',
+  mate_voice: 'VOICE_IN asideOf voiceChoices voiceChoose installMateVoice' });
+// <<< vie du groupe
+// >>> nouvelles déjà sues : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('tid_known'); ALL.push('tid_known');
+Object.assign(EXPORTS, {
+  tid_known: 'takeOn stanceOf knewLine toldTo tellNews srcChoices srcChoose knewDeed crossKnown installKnown' });
+// <<< nouvelles déjà sues
+// >>> fil de la conversation : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('talk_thread', 'talk_reply'); ALL.push('talk_thread', 'talk_reply');
+Object.assign(EXPORTS, {
+  talk_thread: 'threadOf threadOpen followParts followOn followChoices noteNews askBack whoLabel dangerSay echo',
+  talk_reply: 'fareOf hail replyChoices replyChoose' });
+// <<< fil de la conversation
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3244,6 +3296,34 @@ await test('Sans sac : mains et ceinture seulement, le surplus tombe aux pieds, 
     const b = spawn(g, { gridX: 5, gridY: 5, faction: 1, bitFlags: FL.CIVIL }); g.ext[b] = { nosac: 1, inv: { log: 40 }, gear: { weapon: 'fists', armor: null } }; q.inv = {}; M.survival.stepSurvival(g, 1); assert(g.ext[b].inv.log * I.itemInfo('log').grams <= K.POCKET.grams, 'un miséreux sans sac suit la même règle'); }
   assert(I.itemInfo('satchel').label === 'Besace' && M.origin.known('satchel') && M.craft_book.recipeBook().some((r) => r.id === 'satchel') && M.survival.SHOP.merchant.satchel === 1, 'elle s\'achète au marchand, se coud à l\'Atelier');
   const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.ext[bk.playerIdx].nosac === 1, 'gardé dans la sauvegarde');
+});
+await test('Sac en peau de bête : une chasse suffit, lacé à la main, porté au dos, lève la limite ; l\'habitant sans sac s\'en fait un', async () => {
+  for (const m of ['hero_start', 'inventory', 'collide', 'ground', 'carry', 'locations', 'craft_book', 'origin']) M[m] = M[m] || await import(SRC + m + '.js');
+  const S = M.state, K = M.pocket, I = M.inventory, U = M.surv_items, C = M.craft_book, B = U.hasBag, s = S.createWorldState(33); M.collide.installCollide(s, M.grid.getCell); const p = M.hero_start.startLife(s, { name: 'Trappe' }), e = s.ext[p]; e.nosac = 1;
+  // une seule bête adulte : de quoi faire le sac, sans fil ni aiguille
+  const n = S.getNpc(s, p, {}), wolf = spawn(s, { gridX: n.gridX + 1, gridY: n.gridY, bitFlags: FL.BEAST | FL.CARCASS, beastVar: 0, stage: 1 }); S.setNpc(s, wolf, { bitFlags: FL.BEAST | FL.CARCASS }); M.survival.installSurvival(s);
+  assert(K.stepPocket.tip(s, p) === '' && /il manque deux peaux et des tendons/.test(K.stepPocket.line(s, p)), 'mains vides : le Sac dit ce qu\'il faut : ' + K.stepPocket.line(s, p));
+  const cut = M.combat.butcherCarcass(s, p, wolf), q = B.need(e.inv); assert(cut.ok && q.vi >= 0 && q.skin === 0 && q.sinew === 0, 'un seul loup donne tout : ' + JSON.stringify(cut.loot || cut) + ' ' + JSON.stringify(q));
+  assert(/de quoi te faire un sac/.test(K.stepPocket.tip(s, p)) && /de quoi te faire un sac/.test(K.stepPocket.line(s, p)), 'le dépeçage et le Sac le disent');
+  const sub = (await import(SRC + 'interact_fx.js')).actInteract.sub; assert(/^Tu as de quoi te faire un sac en peau, à l'Atelier\.$/.test(sub('Butin : 2 × fourrure, 1 × tendons' + K.stepPocket.tip(s, p))) && sub('Butin : 2 × viande') === '' && sub('Coffre : 3 c. Rien de plus') === '', 'la fenêtre de la dépouille garde le conseil, sans redire le butin');
+  // l'Atelier : trois façons, chacune prend deux peaux et un tendon, rien d'autre
+  const R = C.recipeBook().find((r) => r.id === 'hidebag'); assert(R && R.vars.length === 3 && R.bench === 'hand', 'trois façons, à la main'); const bag0 = { ...e.inv };
+  [{ hide: 2, sinew: 1 }, { pelt: 2, sinew: 1 }, { hide: 1, pelt: 1, sinew: 1 }].forEach((inv, vi) => { e.inv = { ...inv }; assert(B.need(e.inv).vi === vi, 'façon ' + vi); s.events.length = 0; const r = C.craftRecipe(s, p, 'hidebag', vi); assert(r.ok && e.inv.hidebag === 1 && !e.inv.hide && !e.inv.pelt && !e.inv.sinew, 'faite : ' + JSON.stringify(e.inv)); assert(s.events.filter((x) => x.t === 'crafted' && x.out === 'hidebag' && x.idx === p).length === 1, 'annoncée une fois'); });
+  for (const inv of [{}, { hide: 1, sinew: 1 }, { pelt: 2 }, { hide: 1, pelt: 1 }]) { e.inv = { ...inv }; assert(B.need(e.inv).vi === -1 && [0, 1, 2].every((vi) => !C.craftRecipe(s, p, 'hidebag', vi).ok) && !e.inv.hidebag, 'refusé, rien de pris : ' + JSON.stringify(inv)); assert(JSON.stringify(Object.fromEntries(Object.entries(e.inv).filter((x) => x[1]))) === JSON.stringify(inv), 'intact'); }
+  // porté au dos, il lève la limite ; perdu, elle revient
+  e.inv = { ...bag0, hidebag: 1, log: 40 }; const c = M.carry.carryOf(s, p, {}); assert(c.bag === 5 && M.carry.BAG_FR[5] === 'un sac en peau de bête', 'au dos, il se voit : ' + c.bag); assert(!K.sackless(e) && K.stepPocket(s) === null && e.inv.log === 40 && K.stepPocket.line(s, p) === '' && K.stepPocket.tip(s, p) === '', 'plus de limite, plus de conseil');
+  e.inv.hidebag = 0; assert(K.stepPocket(s).length > 0 && !M.carry.carryOf(s, p, {}).bag, 'sac perdu : les mains débordent, plus rien au dos');
+  // objet complet : nom, poids, prix, dessin, provenance, étal du chasseur ; gardé dans la sauvegarde
+  const inf = I.itemInfo('hidebag'); assert(inf.label === 'Sac en peau de bête' && inf.grams === 1400 && M.economy.marketReport.units('hidebag') === 2.5 && M.origin.known('hidebag') && M.survival.SHOP.hunter.hidebag === 1, 'objet complet');
+  e.inv.hidebag = 1; const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes), be = bk.ext[bk.playerIdx]; assert(be.inv.hidebag === 1 && be.nosac === 1 && !K.sackless(be), 'gardé dans la sauvegarde');
+  // le miséreux qui tient deux peaux et des tendons s'en lace un ; pas la bête, l'endormi, le mort, ni celui qui a déjà un sac
+  const who = (flags, inv, x) => { const i = spawn(s, { gridX: x, gridY: 9, faction: 1, bitFlags: flags }); S.setNpc(s, i, { bitFlags: flags }); s.ext[i] = { nosac: 1, inv, gear: { weapon: 'fists', armor: null } }; return i; }, kit = () => ({ hide: 2, sinew: 1 });
+  const poor = who(FL.ALIVE | FL.CIVIL, kit(), 9), nap = who(FL.ALIVE | FL.CIVIL | FL.ASLEEP, kit(), 10), dead = who(FL.DEAD, kit(), 11), rich = who(FL.ALIVE | FL.CIVIL, { ...kit(), satchel: 1 }, 12), old = who(FL.ALIVE | FL.CIVIL, kit(), 13); delete s.ext[old].nosac;
+  s.events.length = 0; M.survival.stepSurvival(s, 1); assert(s.ext[poor].inv.hidebag === 1 && !s.ext[poor].inv.hide && !s.ext[poor].inv.sinew && M.carry.carryOf(s, poor, {}).bag === 5, 'il se lace un sac, il le porte');
+  assert([nap, dead, rich, old].every((i) => !s.ext[i].inv.hidebag) && s.events.filter((x) => x.t === 'crafted' && x.idx === poor).length === 1 && !s.events.some((x) => x.t === 'crafted' && x.idx !== poor), 'lui seul, annoncé une fois');
+  M.survival.stepSurvival(s, 1); assert(s.ext[poor].inv.hidebag === 1, 'un seul sac'); e.inv = kit(); M.survival.stepSurvival(s, 1); assert(!e.inv.hidebag, 'jamais à la place du joueur');
+  // dessins : sac modelé, icône, son et geste de couture, pas de forge
+  const G = await import(SRC + 'gear_data.js'), A = await import(SRC + 'ui_icons_goods.js'), AE = await import(SRC + 'audio_events.js'), RC = await import(SRC + 'gfx_reach.js'); assert(G.GEAR_DATA.hidebag && RC.REACH.bag[5] > 0.05 && A.GOODS_ART.hidebag && AE.craftSound('hidebag') === AE.craftSound('satchel') && AE.craftSound('hidebag'), 'modèle, emprise, icône, son');
 });
 await test('Relations : camps, garde alliée, gibier qui fuit, déroute, rancune, recrues qui couvrent le héros, obstacles contournés', async () => {
   const RL = await import(SRC + 'relations.js'), FA = await import(SRC + 'fight_ai.js'), CF = await import(SRC + 'combat_flow.js'), RE = await import(SRC + 'npc_react.js'), Th = await import(SRC + 'threat.js'), R = await import(SRC + 'npc_routine.js'), IN = await import(SRC + 'interact_npc.js');
@@ -5749,6 +5829,119 @@ await test('Parole des PNJ : nom unique par bourg, histoire déduite et cohéren
   const w = humans.find((i) => s.ext[i].spouse != null && role(i) !== 'child'); setNpc(s, s.ext[w].spouse, { bitFlags: getNpc(s, s.ext[w].spouse).bitFlags & ~FL.ALIVE });
   assert(/veu[fv]/.test(TK.talkWho(s, w)) && /deuil/.test(NW.talkNews(s, w)), 'veuvage et deuil : ' + TK.talkWho(s, w));
 });
+// --- Conversations naturelles (tid_known.js, talk_thread.js, talk_reply.js) ---
+const talkWorld = async (seed = 7) => {
+  const SC = await import(SRC + 'sim_core.js'), s = createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const [IN, KN, TH, RE, TD, NM, KK, RS, LO, HT, PT] = await Promise.all(['interact_npc', 'tid_known', 'talk_thread', 'talk_reply', 'tidings', 'npc_names', 'kin_know', 'reserve', 'npc_look', 'hero_traits', 'npc_patience'].map((m) => import(SRC + m + '.js')));
+  const role = (i) => LO.npcRole(getNpc(s, i), s.ext[i]), town = (t) => { const out = []; for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i), e = s.ext[i] || {}; if (i !== s.playerIdx && n.bitFlags & FL.ALIVE && !(n.bitFlags & FL.BEAST) && e.town === t) out.push(i); } return out; };
+  const near = (i) => { const n = getNpc(s, i); setNpc(s, s.playerIdx, { gridX: n.gridX + 1, gridY: n.gridY }); }, bad = (t) => /undefined|NaN|\bnull\b|\[object|\{[a-zA-Z]+\}|  | de une? | à Les | de Les /.test(t), mood = (i, k) => { (s.ext[i] || (s.ext[i] = {})).tmp = HT.TEMPERS.findIndex((x) => x.k === k); s._vo = null; };
+  return { s, me: s.playerIdx, IN, KN, TH, RE, TD, NM, KK, RS, PT, role, town, near, bad, mood, ask: (i, k) => IN.npcChoose(s, i, k), keys: (i, m) => IN.npcChoices(s, i, m).map((c) => c.k) };
+};
+await test('Nouvelle déjà sue : « je le savais », d\'où il le tient, c\'est arrivé ici, c\'est de lui ou des siens qu\'on parle ; le méfiant demande d\'où tu tiens ça ; entre habitants aussi', async () => {
+  const { s, me, KN, TD, NM, role, town, near, bad, mood, ask, keys } = await talkWorld(), IW = M.interact_news, ST = M.settlement.SETTLEMENTS.filter((t) => t.r > 0), A = ST[0], far = ST.find((t) => t !== A && Math.hypot(t.x - A.x, t.y - A.y) > 100).id;
+  s.day = 6; const L = town(A.id).filter((i) => role(i) !== 'child'); for (const i of L.slice(0, 12)) { setNpc(s, i, { gridX: A.x, gridY: A.y }); mood(i, 'loyal'); }
+  const [a, b, c, d] = L.filter((i) => role(i) !== 'guard'), born = (k, o, u) => { const t = TD.birth(s, k, { ...o, u: 'x:known:' + u }); TD.heroHears(s, t.i, 'walker', far); return t; }; near(a);
+  // personne ne la sait ici : il l'apprend du héros, le bourg aussi ; le suivant l'a déjà entendue de lui
+  const w = born('crisis', { at: far, lv: 1, a: ['wolves', ''] }, 'w'), deaf = M.refuse.deafNews; assert(KN.stanceOf(s, a, w).k === 'new' && IW.toTell(s, a).includes(w), 'neuve ici');
+  const r0 = KN.tellNews(s, a, w); assert(r0.k === 'new' && !r0.src && !bad(r0.text) && TD.knownAt(s, w, A.id).how === 'hero' && !IW.toTell(s, a).includes(w), 'il l\'apprend, une seule fois : ' + r0.text);
+  const r1 = KN.tellNews(s, b, w); assert(r1.k === 'hero' && /C'est toi qui l'as raconté ici/.test(r1.text), 'le suivant la tient du héros : ' + r1.text);
+  // un roulier l'a apportée hier : on la propose encore (le héros n'en sait rien), l'habitant la savait et dit d'où
+  const g0 = born('crisis', { at: far, lv: 1, a: ['bandits', ''] }, 'g'); TD.learn(s, g0, A.id, 'carter'); g0.kn[A.id] = (5 << 3) | (g0.kn[A.id] & 7);
+  assert(IW.toTell(s, a).includes(g0) && KN.stanceOf(s, a, g0).k === 'known', 'proposée quand même'); const r2 = ask(a, 'tell:' + g0.i); assert(/savais|sais|entendu|dit|raconté|connais/.test(r2.text) && /roulier/.test(r2.text) && /hier/.test(r2.text) && !bad(r2.text), 'il le savait : ' + r2.text);
+  // arrivée ici même ; elle parle de lui ; elle parle de son conjoint
+  const h = born('crisis', { at: A.id, lv: 1, a: ['fire', ''], d: s.day }, 'h'); TD.learn(s, h, A.id, 'seen'); assert(KN.stanceOf(s, c, h).k === 'seen' && /ici/.test(KN.tellNews(s, c, h).text), 'arrivé ici, tout le monde le sait');
+  const v = born('rob', { at: -1, x: A.x + 60, y: A.y, lv: 1, a: [d, -1, 3] }, 'v'), r3 = KN.tellNews(s, d, v); assert(r3.k === 'him' && /C'est moi qu'on a détroussée?/.test(r3.text), 'c\'est de lui qu\'on parle : ' + r3.text);
+  const m = L.find((i) => s.ext[i].spouse != null && getNpc(s, s.ext[i].spouse).bitFlags & FL.ALIVE), x = born('missing', { at: A.id, lv: 1, a: [s.ext[m].spouse] }, 'x'), r4 = KN.tellNews(s, m, x); assert(r4.k === 'kin' && /m(on|a) (mari|femme)/.test(r4.text), 'les siens : ' + r4.text);
+  // le méfiant demande d'où ça vient : la vérité le convainc ; tant qu'il doute, le bourg n'en sait rien
+  mood(c, 'wary'); let t = null, q = null; for (let k = 0; k < 14 && !(q && q.src); k++) { t = born('crisis', { at: far, lv: 1, a: [['plague', 'riot', 'drought', 'famine', 'rats', 'fever', 'flood'][k % 7], ''] }, 'q' + k); q = KN.tellNews(s, c, t); }
+  assert(q.src && TD.knownAt(s, t, A.id) === null && /\?$/.test(q.text), 'il doute : ' + q.text); const O = keys(c, 'src'); assert(O.length >= 2 && O.every((k) => k.startsWith('tell:src:')), 'trois façons de répondre : ' + O);
+  const r5 = ask(c, 'tell:src:true'); assert(!bad(r5.text) && TD.knownAt(s, t, A.id).how === 'hero' && r5.mode !== 'src', 'convaincu, il la répète : ' + r5.text);
+  // chaque genre de nouvelle, chaque caractère : jamais une phrase cassée
+  for (const tm of ['stoic', 'hot', 'bold', 'proud', 'sly', 'dreamy', 'jovial', 'grim', 'curious', 'greedy']) { mood(b, tm); for (const y of TD.tidOf(s).L) for (const l of [KN.knewLine(s, b, y, { k: 'known', d: 5, how: 'rider' }), KN.takeOn(s, b, y)]) assert(!bad(l), tm + ' : ' + l); }
+  // tant qu'il doute, rien n'est dit : parti sans répondre, on pourra la lui reprendre ; ce qu'il vient d'annoncer lui-même, il ne fait pas semblant de l'apprendre
+  { mood(c, 'grim'); let y = null, r = null; for (let k = 0; k < 14 && !(r && r.src); k++) { y = born('crisis', { at: far, lv: 1, a: ['riot', ''] }, 'dq' + k); r = KN.tellNews(s, c, y); } assert(r.src && !KN.toldTo(s, c, y.i) && IW.toTell(s, c).includes(y), 'il doute encore : la nouvelle reste à dire'); s.wt.nvq = null;
+    const TH = await import(SRC + 'talk_thread.js'), u = born('crisis', { at: far, lv: 2, a: ['flood', ''] }, 'own'); TD.learn(s, u, A.id, 'carter'); assert(IW.toTell(s, d).includes(u), 'le bourg la sait'); TH.noteNews(s, d, [{ line: 'x', lvl: 2, id: 'n:' + u.i }]); assert(!IW.toTell(s, d).includes(u), 'il vient de la dire : on ne la lui apprend pas'); }
+  // la réaction va avec la nouvelle : une mauvaise réputation n'est pas un exploit, un roi mort ne décide plus rien, les rats ne se traquent pas
+  { const on = (k, o) => KN.takeOn(s, b, born(k, { at: far, lv: 2, ...o }, 'tk' + JSON.stringify(o.a))); assert(!/d'autres comme ça|voulu voir/.test(on('renown', { a: [d, 20, 2] })) && /d'autres comme ça|voulu voir/.test(on('renown', { a: [d, 13, 2] })), 'réputation noire'); assert(!/bois|maisons|bêtes plus tôt|traqu/.test(on('crisis', { a: ['rats', ''] })) && !/décide/.test(on('realm', { a: [0, 'vacant'] })), 'rats, trône vide'); }
+  const z = getNpc(s, c).bitFlags; setNpc(s, c, { bitFlags: z | FL.HOSTILE }); for (const y of TD.tidOf(s).L) assert(typeof KN.takeOn(s, c, y) === 'string', 'sans métier (brigand) : une phrase, pas une liste'); setNpc(s, c, { bitFlags: z });
+  // ses hauts faits : racontés une fois à celui-ci, il ne fait pas mine de les découvrir après
+  born('feat', { at: far, lv: 2, a: ['camp', 0] }, 'f'); assert(keys(a).includes('boast'), 'un haut fait à raconter'); ask(a, 'boast'); assert(!keys(a).includes('boast') && keys(b).includes('boast'), 'une fois à chacun'); const r6 = ask(b, 'boast'); assert(!bad(r6.text) && /savait|donc toi/.test(r6.text) && !keys(b).includes('boast'), 'le suivant le savait : ' + r6.text); assert(!/Personne ne savait/.test(r6.text), 'c\'est le héros qui l\'a raconté ici');
+  { const o0 = s.ext[d].op | 0; for (let k = 0; k < 6; k++) TD.learn(s, born('feat', { at: far, lv: 2, a: ['camp', k] }, 'ff' + k), A.id, 'carter'); for (let k = 0; k < 8 && keys(d).includes('boast'); k++) ask(d, 'boast'); assert((s.ext[d].op | 0) - o0 <= 3, 'se vanter dix fois ne rapporte qu\'une fois : ' + ((s.ext[d].op | 0) - o0)); }
+  // entre habitants : a raconte à b ce que b savait
+  const CA = M.tid_carry; let K = null; TD.learn(s, w, A.id, 'walker'); for (const i of [a, b]) CA.give(s, i, w.i); for (let k = 0; k < 400 && !K; k++) K = KN.crossKnown(s, a, b, k * 977) || KN.crossKnown(s, b, a, k * 977);
+  for (let k = 0; k < 400; k++) { const y = [KN.crossKnown(s, a, b, k * 977), KN.crossKnown(s, b, a, k * 977)].find((q) => q && q.id === K.id && q.line === K.line); assert(!y || y.reply !== K.reply, 'jamais deux fois la même nouvelle à la même personne'); }
+  assert(K && K.k === 'known' && /^Tu connais la nouvelle/.test(K.line) && !bad(K.line + K.reply) && !Object.keys(s.w).includes('nvt'), 'entre voisins : ' + (K && K.reply)); void NM; void me; void deaf;
+});
+await test('Fil de la conversation : l\'essentiel d\'abord, puis une à trois questions qui suivent la réponse, posées une fois ; sa réserve tient, la patience aussi ; il connaît alors le héros', async () => {
+  const { s, IN, TH, KK, RS, PT, TD, NM, role, town, near, bad, mood, ask } = await talkWorld(), TK = M.npc_talk || await import(SRC + 'npc_talk.js'), fo = (i) => IN.npcChoices(s, i).filter((c) => /^fo:/.test(c.k)); let long = 0, short = 0, n = 0, most = 0;
+  const all = [0, 1, 2].flatMap((t) => town(M.settlement.SETTLEMENTS.filter((x) => x.r > 0)[t].id).slice(0, 16));
+  for (const i of all) {
+    near(i); IN.npcChoose.greet(s, i); assert(!fo(i).length, 'rien à suivre avant d\'avoir causé'); const said = [], seen = new Set();
+    for (const k of ['who', 'why', 'past', 'news', 'r_life']) {
+      if (!IN.npcChoices(s, i).some((c) => c.k === k)) continue; const lab = IN.npcChoices(s, i).find((c) => c.k === 'who').label; assert(lab === (KK.knowOf(s, i) > 0 ? 'Parle-moi de toi.' : 'Qui es-tu ?'), 'on ne redemande pas son nom : ' + lab);
+      const r = ask(i, k); assert(r.text && !bad(r.text), `${k} : ${r.text}`); if (k === 'who') { KK.noteTalk(s, i, 'who'); long += TK.talkWho(s, i).length; short += r.text.length; n++; }
+      for (let z = 0; z < 12; z++) {
+        const F = fo(i); most = Math.max(most, F.length); if (!F.length) break; assert(F.length <= 3 && F.every((c) => c.fam === 'now' && /[?]$/.test(c.label) && !bad(c.label)), 'trois questions au plus : ' + F.map((c) => c.label));
+        const f = F[(z + i) % F.length], a = ask(i, f.k); assert(!seen.has(f.k + (/src|think/.test(f.k) ? k : '')), 'posée deux fois : ' + f.k); seen.add(f.k + (/src|think/.test(f.k) ? k : '')); assert(a.text && !bad(a.text) && !/\{e\}/.test(a.text), `${f.label} ${a.text}`); said.push(a.text); assert(z < 11, 'le fil a une fin');
+      }
+    }
+    assert(new Set(said.filter((t) => t.length > 40)).size === said.filter((t) => t.length > 40).length, 'il se répète : ' + said.join(' | '));
+  }
+  // « Qu'est-ce qui t'en empêche ? » juste après son rêve ; « Tu y étais ? » juste après l'événement, jamais après « Je n'étais pas né »
+  let late = 0; for (const i of all) { const has = (k) => fo(i).find((c) => c.k === 'fo:' + k); s._thd = null; near(i); IN.npcChoose.greet(s, i); ask(i, 'why'); if (has('dream')) { ask(i, 'fo:dream'); if (has('stop')) assert(/t'en empêche/.test(has('stop').label), 'à chaud'); for (const c of IN.npcChoices(s, i).filter((x) => /^re:/.test(x.k)).slice(0, 1)) { ask(i, c.k); if (has('stop')) { late++; assert(/ton rêve/.test(has('stop').label), 'plus tard, on dit de quoi on parle'); } } } ask(i, 'past'); if (has('old')) { ask(i, 'fo:old'); assert(!has('there'), 'on ne demande pas « Tu y étais ? » à qui n\'était pas né'); } } assert(late > 0, 'le rêve du héros s\'est glissé entre les deux');
+  assert(n > 30 && most >= 2 && short < long * 0.6, `réponses courtes : ${Math.round(short / n)} signes au lieu de ${Math.round(long / n)}`);
+  // d'où il vient et qui sont les siens : on le connaît un peu ; sa patience n'en souffre pas, mais quand elle est à bout, plus de questions
+  const a = town(0).find((i) => role(i) === 'farmer' && s.ext[i].spouse != null); s._thd = null; s._rs = null; mood(a, 'jovial'); s.ext[a].op = 40; s.ext[a].kw = undefined; near(a); IN.npcChoose.greet(s, a); PT.talkOpen(s, a); ask(a, 'who'); KK.noteTalk(s, a, 'who'); const p0 = PT.patienceLeft(s, a);
+  for (const k of ['fo:home', 'fo:kin']) PT.talkTurn(s, a, k, () => ask(a, k)); assert(KK.knowOf(s, a) >= KK.KNOW.life && PT.patienceLeft(s, a) === p0, 'on le connaît mieux, sans l\'avoir lassé');
+  assert(fo(a).length > 0, 'il reste des questions'); s._pt.get(a).until = s.tick + 100; assert(!fo(a).length, 'à bout de patience : plus de questions'); s._pt.get(a).until = 0;
+  // il tait sa famille : la question se pose, il l'élude, et on peut insister
+  const c = town(0).find((i) => i !== a && role(i) === 'farmer' && s.ext[i].spouse != null && NM.personOf(s, i)); mood(c, 'grim'); s.ext[c].op = 0; s.ext[c].kw = (1 << 2) | 1; s._rs = null; near(c); IN.npcChoose.greet(s, c); ask(c, 'who');
+  if (RS.tellOf(s, c, 'kin').v !== 'tell') { const r = ask(c, 'fo:kin'); assert(!r.text.includes(NM.personOf(s, s.ext[c].spouse).first) && IN.npcChoices(s, c).some((x) => x.k === 'rs_press'), 'il élude, on peut insister : ' + r.text); }
+  // une nouvelle : le fait seul, puis « qui te l'a dit ? », puis son avis ; le journal du héros garde la nouvelle
+  const T0 = M.settlement.SETTLEMENTS.filter((t) => t.r > 0)[0], b = town(0).find((i) => role(i) === 'farmer' && i !== a && i !== c); mood(b, 'jovial'); setNpc(s, b, { gridX: T0.x, gridY: T0.y }); near(b); IN.npcChoose.greet(s, b);
+  const t = TD.birth(s, 'death', { at: 1, lv: 2, a: [town(1)[0], 1, 0], u: 'x:thread' }); TD.learn(s, t, T0.id, 'carter'); const told = []; const x = TH.followParts(s, b, 'who'); assert(x.length && x[0][0] === 'name', 'le nom d\'abord');
+  const f = { line: 'x', lvl: 2, id: 'n:' + t.i }; told.push(f); TH.noteNews(s, b, told); const q = fo(b).map((y) => y.k); assert(q.includes('fo:src') && q.includes('fo:think'), 'après une nouvelle : ' + q); const rs = ask(b, 'fo:src'); assert(/roulier/.test(rs.text), 'il dit d\'où il le tient : ' + rs.text);
+  assert(ask(b, 'fo:think').text.length > 10 && !fo(b).some((y) => /src|think/.test(y.k)), 'et ce qu\'il en pense, une fois');
+});
+await test('Lot 226 à 232 : une recrue n\'est pas abordée en inconnue ; ce qu\'elle a entendu avec le héros, on ne le lui apprend plus ; ses ordres restent sous la main', async () => {
+  const { s, IN, KN, TH, RE, NM, TD, role, town, near } = await talkWorld(), MV = M.mate_voice || await import(SRC + 'mate_voice.js'), TS = M.talk_show || await import(SRC + 'talk_show.js'), L = town(0).filter((i) => role(i) === 'farmer' || role(i) === 'guard').slice(0, 12), re = (i) => IN.npcChoices(s, i).filter((c) => /^re:/.test(c.k)).map((c) => c.k), foreign = /^re:(work|pass|name)$/;
+  let asked = 0; for (const i of L) { near(i); IN.npcChoose.greet(s, i); if (re(i).some((k) => foreign.test(k))) asked++; } assert(asked > 0, 'à un inconnu, il répond qui il est, ce qu\'il cherche');
+  for (const i of L) { s.ext[i].follow = 1; near(i); for (const hurt of [0, 1]) { setNpc(s, s.playerIdx, { hp: hurt ? 5 : getNpc(s, s.playerIdx).maxHp }); IN.npcChoose.greet(s, i); assert(!re(i).some((k) => foreign.test(k)), 'l\'un des siens : ' + re(i)); } delete s.ext[i].follow; } setNpc(s, s.playerIdx, { hp: getNpc(s, s.playerIdx).maxHp });
+  assert(RE.hail(s, L[0], 'Qu\'est-ce que tu veux ?') && s._th.q === 'want', 'l\'habitant attend une réponse'); s.ext[L[0]].follow = 1; RE.hail(s, L[0], 'Oui ? Je t\'écoute.'); assert(s._th.q === '', 'la recrue, non'); RE.hail(s, L[0], 'T\'as mal ?'); assert(s._th.q === 'fight', 'sauf si elle s\'inquiète');
+  // elle a entendu la nouvelle avec le héros ; entre passants, elle ne dit pas « l'étranger » de son chef
+  const m = L[0], v = L[1]; near(v); const p = getNpc(s, s.playerIdx); setNpc(s, m, { gridX: p.gridX, gridY: p.gridY + 1, bitFlags: getNpc(s, m).bitFlags & ~FL.ASLEEP }); MV.installMateVoice(); const n = (TD.birth(s, 'fray', { at: 0 }) || {}).i; assert(n >= 0, 'une nouvelle est née'); TH.noteNews(s, v, [{ id: 'n:' + n }]); assert(KN.toldTo(s, v, n) && KN.toldTo(s, m, n) && !KN.toldTo(s, L[2], n), 'l\'un l\'a dite, l\'autre l\'a entendue, un tiers non');
+  for (let h = 0; h < 4096; h += 7) assert(KN.crossKnown(s, v, m, h) === null && KN.crossKnown(s, m, v, h) === null, 'une recrue garde ses mots à elle, et on ne lui dit pas « l\'étranger » devant lui'); const rs = { text: 'Rien de bien neuf. La garde du roi est solide.' }; for (let k = 0; k < 40; k++) { s.tick += 1000; assert(MV.asideOf(s, v, 'news', rs) === null && MV.asideOf(s, v, 'bt:end', { text: 'Autre chose ?' }) === null, 'rien de neuf, ou un étal qu\'on referme : rien à commenter'); let w0 = 0, w1 = 0; for (let k = 0; k < 40; k++) { s.tick += 1000; if (MV.asideOf(s, v, 're:work', { text: 'Moi, je n\'ai rien.' })) w0++; s.day += k % 2; if (MV.asideOf(s, v, 're:work', { text: 'Il me faut du bois.', mode: 'quest' })) w1++; } assert(w0 === 0 && w1 > 0, `« Dis oui » : seulement devant un vrai travail (${w0}, ${w1})`); }
+  // une dispute à trancher prend la tête du dialogue : le tiroir « Ordres » reste
+  const it = (k, fam) => ({ k, label: k, fam }), G = TS.famGroup([...['a', 'b', 'c', 'd', 'e'].map((k) => it(k, 'now')), ...['know', 'news', 'us', 'team', 'deal', 'work', 'hot'].flatMap((f) => [it(f + 1, f), it(f + 2, f)]), { k: 'bye' }]); assert(G.fams.some((g) => g.f === 'team') && G.fams.some((g) => g.f === 'more') && G.fams.flatMap((g) => g.items).length === 14, 'rangés : ' + G.fams.map((g) => g.f));
+});
+await test('Le héros répond : toute question de l\'accueil a deux réponses au moins, l\'habitant réagit à ce qui est vrai (travail, pain, bourse, nom) ; elles s\'effacent dès qu\'on parle d\'autre chose', async () => {
+  const { s, me, IN, RE, KK, RS, PT, role, town, near, bad, mood, ask } = await talkWorld(), TK = M.npc_talk || await import(SRC + 'npc_talk.js'), QU = M.quests || await import(SRC + 'quests.js'), re = (i) => IN.npcChoices(s, i).filter((c) => /^re:/.test(c.k)), kinds = new Set(), e = s.ext[me], p0 = { ...getNpc(s, me) };
+  const looks = [() => {}, () => { e.gear = { ...e.gear, armor: 'mail' }; }, () => setNpc(s, me, { injuryFlags: 32 }), () => setNpc(s, me, { injuryFlags: 1 }), () => setNpc(s, me, { hp: 5 }), () => { e.bone = 1; }, () => setNpc(s, me, { hunger: 200 })], L = town(0).slice(0, 40), T = ['hot', 'wary', 'curious', 'bold', 'proud', 'gentle', 'greedy', 'sly', 'loyal', 'jovial'];
+  for (let l = 0; l < looks.length; l++) {
+    e.gear = { weapon: 'fists', armor: null }; delete e.bone; setNpc(s, me, { injuryFlags: 0, hp: p0.maxHp, hunger: 0 }); looks[l]();
+    L.forEach((i, z) => { if (role(i) !== 'child') mood(i, T[z % T.length]); for (const known of [0, 1]) {
+      const x = s.ext[i]; if (known) x.op = 5; else delete x.op; s._thd = null; near(i); const raw = TK.talkGreet(s, i); IN.npcChoose.greet(s, i); const R = re(i), k = RE.hail.kind(raw); if (k) kinds.add(k);
+      if (!/[?]/.test(raw)) return; if (!R.length) return; // un témoin, un notable : son accueil à lui passe avant
+      assert(R.length >= (k === 'sleep' ? 1 : 2) && R.length <= 3 && R.every((c) => c.fam === 'now' && !bad(c.label)), `« ${raw} » : ${R.map((c) => c.label).join(' | ')}`);
+      const c = R[(z + l) % R.length], a = ask(i, c.k); assert(a && a.text && !bad(a.text), `« ${raw} » ${c.label} : ${a && a.text}`); assert(!re(i).some((y) => R.some((w) => w.k === y.k)) , 'une question, une réponse');
+    } });
+  }
+  for (const t of ['Ce sang, c\'est le tien ? Qui t\'a fait ça ?', 'Tu saignes comme un goret : d\'où tu sors ?', 'T\'as mal ?', 'Pourquoi tu marches comme ça ?']) assert(RE.hail.kind(t) === 'fight', 'un blessé ne cherche pas du travail : ' + t);
+  for (const t of ['Tu te moques ?', 'Tu en veux ?']) assert(RE.hail.kind(t) === 'want', 'question inconnue : des réponses quand même'); assert(kinds.size >= 9 && RE.hail.kind('Bonjour.') === '', 'questions reconnues : ' + [...kinds]);
+  // il oublie sa question dès qu'on parle d'autre chose
+  e.gear = { weapon: 'fists', armor: null }; delete e.bone; setNpc(s, me, { injuryFlags: 0, hp: p0.maxHp, hunger: 0, copper: 50 }); const g = L.find((i) => role(i) === 'guard') ?? town(0).find((i) => role(i) === 'guard'); delete s.ext[g].op; near(g); setNpc(s, g, { bitFlags: getNpc(s, g).bitFlags & ~FL.ASLEEP }); IN.npcChoose.greet(s, g); assert(re(g).some((c) => c.k === 're:work'), 'le garde demande ce qui amène le héros'); ask(g, 'why'); assert(!re(g).length, 'on parle d\'autre chose');
+  // « je cherche du travail » : le sien, ou celui d'un voisin qui en a vraiment
+  let own = 0, sent = 0; for (const i of town(0).filter((x) => role(x) !== 'child').slice(0, 30)) { s.pins = []; const o = QU.questOffer(s, i), r = ask(i, 're:work'); assert(!bad(r.text), r.text); if (o) { own++; assert(r.mode === 'quest' && r.text.includes('Récompense'), 'son ouvrage à lui'); } else if (s.pins.length) { sent++; const j = town(0).find((x) => M.npc_names.personOf(s, x).first === s.pins[0].label); assert(j !== undefined && QU.questOffer(s, j) && KK.knowOf(s, j) > 0 && r.text.includes(s.pins[0].label), 'le voisin a vraiment du travail : ' + r.text); } }
+  assert(own > 0 && sent > 0, `du travail ici (${own}), ou chez un voisin (${sent})`);
+  // le pain se donne à qui a faim, l'aumône part de la bourse, donner son nom délie la langue
+  const b = town(0).find((i) => role(i) === 'farmer'); s.ext[b].op = 10; (s.ext[b].inv || (s.ext[b].inv = {})).bread = 3; assert(!/Tiens/.test(ask(b, 're:empty').text) && s.ext[b].inv.bread === 3, 'le héros n\'a pas faim : il le voit'); setNpc(s, me, { hunger: 150 }); const n0 = e.inv.bread | 0; ask(b, 're:empty'); assert(s.ext[b].inv.bread === 2 && (e.inv.bread | 0) === n0 + 1, 'il partage son pain'); assert(/déjà donné/.test(ask(b, 're:empty').text) && s.ext[b].inv.bread === 2, 'une fois par jour');
+  s.pins = []; for (const i of L.filter((x) => role(x) !== 'child').slice(0, 6)) ask(i, 're:stay'); assert(s.pins.length <= 1, 'un seul repère pour la taverne : ' + s.pins.length);
+  { const i = town(0).find((x) => role(x) !== 'child' && QU.questOffer(s, x)); ask(i, 'work'); ask(i, 'accept'); if (QU.questOf(s, getNpc(s, i).entityId)) { s.pins = []; assert(/déjà donné/.test(ask(i, 're:work').text) && !s.pins.length, 'il t\'a déjà confié un ouvrage'); } }
+  const m = L.find((i) => role(i) === 'farmer' && i !== b); mood(m, 'jovial'); s.ext[m].op = 0; delete s.ext[m].kw; s._rs = null; const nm = ask(m, 're:name').text; assert(RS.tellOf(s, m, 'name').v !== 'tell' || (nm.includes(M.npc_names.personOf(s, m).first) && KK.knowOf(s, m) > 0), 'il se présente à son tour : ' + nm);
+  // « comment vas-tu ? » : son vrai état ; il retourne la question une fois, pas quand il se répète
+  { s.ext[m].op = 20; s._pt = null; s._thd = null; setNpc(s, m, { hunger: 0, thirst: 0, cold: 0, fatigue: 0, copper: 40, disease: 0, hp: getNpc(s, m).maxHp }); near(m); IN.npcChoose.greet(s, m); PT.talkOpen(s, m); const f1 = PT.talkTurn(s, m, 'm_chat', () => ask(m, 'm_chat')); if (/Et toi \?/.test(f1.text)) assert(re(m).length === 2, 'et le héros peut répondre'); const f2 = PT.talkTurn(s, m, 'm_chat', () => ask(m, 'm_chat')); assert(/déjà dit/.test(f2.text) && !re(m).length, 'redemandé : il coupe court, sans rien attendre : ' + f2.text); }
+  setNpc(s, m, { hunger: 0, copper: 40, disease: 0, moral: 200, hp: getNpc(s, m).maxHp }); const f0 = RE.fareOf(s, m); setNpc(s, m, { hp: 1 }); assert(/bless|tient/.test(RE.fareOf(s, m)) && RE.fareOf(s, m) !== f0 && IN.npcChoices(s, m).filter((c) => /vas-tu/.test(c.label)).length === 1, 'blessé, il le dit : ' + RE.fareOf(s, m));
+});
 await test('Rencontres : un inconnu vient voir le héros selon son caractère, la nouvelle importante se dit et s\'entend (bulle, plan), deux inconnus s\'abordent', async () => {
   const SC = await import(SRC + 'sim_core.js'), MT = await import(SRC + 'npc_meet.js'), TK = await import(SRC + 'npc_talk.js'), NW = await import(SRC + 'npc_news.js');
   const LK = await import(SRC + 'talk_links.js'), IN = await import(SRC + 'interact_npc.js'), LO = await import(SRC + 'npc_look.js'), ST = await import(SRC + 'npc_story.js');
@@ -5921,6 +6114,12 @@ await test('Dialogue en familles : réponses rangées par intention, ce qui pres
     && f('w_perm') === 'ward' && f('ms:hunt') === 'team' && f('gift') === 'us' && f('fy:lord') === 'know' && f('fy:ask') === 'team' && f('zz_neuf') === 'now' && f('work', 'now') === 'now'
     && f('l_laws') === 'ward' && f('l_confess') === 'us' && f('blood_who') === 'now', 'familles des clés (lois, âme, sang versé compris) ; une clé inconnue reste à découvert');
   assert(TS.famGroup([{ k: 'who' }, { k: 'why' }, { k: 'trade' }, { k: 'bye' }]).flat && TS.famGroup(Array.from({ length: 12 }, (_, j) => ({ k: 'c' + j }))).flat, 'peu de choix, menus d\'action : à plat');
+  // une conversation en cours : ses questions et ses suites en tête, le reste se serre ; neuf lignes au plus, rien de perdu
+  for (let i = 0, m = 0; i < s.npcCount && m < 150; i++) {
+    const x = getNpc(s, i); if (i === me || !adult(x)) continue; m++; setNpc(s, me, { gridX: x.gridX + 1, gridY: x.gridY }); IN.npcChoose.greet(s, i);
+    for (const k of ['', 'who', 'm_chat']) { if (k) IN.npcChoose(s, i, k); const L = IN.npcChoices(s, i, 'root'), G = TS.famGroup(L), seen = [...G.now, ...G.fams.flatMap((g) => g.items), ...G.bye], r = G.now.length + G.fams.length + G.bye.length;
+      assert(seen.length === L.length && L.every((c) => seen.includes(c)) && (G.flat || (r <= 9 && G.fams.length >= 2 && G.fams[0].f === 'know')), `neuf lignes au plus, rien de perdu : ${r}, ${G.now.map((c) => c.k)} | ${G.fams.map((g) => g.f)}`); }
+  }
   assert(TS.famGroup(Array.from({ length: 8 }, () => ({ k: 'who' })), { fem: true }).fams[0].label === 'Parler d\'elle', 'accordée au féminin');
   // la cadence : chaque mot avec ses espaces, sans trou ; plus de souffle après le point qu'après la virgule ; un long texte ne traîne pas ; une suite n'ajoute que ses mots
   const tx = 'Le pont est tombé, hier. Va voir !', P = TS.paceOf(tx), w = (m) => P.find((p) => tx.slice(p[0], p[1]).trim() === m)[2];
@@ -6427,6 +6626,99 @@ await test('Charrettes : voies jusqu\'au relais des bourgs, personne ne traverse
   const GC = await import(SRC + 'gfx_cargo.js'); assert(JSON.stringify(GC.cargoOf({ 0: 10, 4: 8, 9: 1 })) === '[[0,2],[4,2],[9,1]]' && GC.cargoOf({}).length === 0, 'sacs, tonneaux, caisses');
 });
 // <<< tests charrettes voies
+// >>> tests charrettes : arrêts
+// Un monde à la graine 7, un attelage seul sur sa route, le héros au loin. run(n) : n minutes (attelages, voyageurs, arrêts) ; man : quelqu'un au bord de
+// la route ; goal : ce qu'il a en tête est en (x, y) ; heart : le tempérament du roulier.
+const flagWorld = () => {
+  const CV = M.caravan, CR = M.cart_road, s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); const hero = spawn(s, { gridX: 30, gridY: 96, bitFlags: FL.PLAYER, copper: 50, level: 3 }); s.playerIdx = hero; s.ext[hero] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 };
+  M.town_life.populateTowns(s); M.world_tick.installWorld(s); s.day = 3; s.minute = 600; s.weather = 0; s.mind = s.mind || {}; s.react = {}; const L = CV.cartsOf(s), up = (c) => { for (const i of [c.drv, c.h]) if (i >= 0) setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP, fatigue: 0, hunger: 0, thirst: 0 }); };
+  const run = (n) => { for (let k = 0; k < n; k++) { s.minute++; s.tick += 10; for (const q of L) up(q); CV.stepCarts(s); M.cart_lift.stepLift(s); M.cart_flag.stepFlags(s); } };
+  for (let k = 0; k < 90; k++) { s.minute++; s.tick += 10; for (const q of L) up(q); CV.stepCarts(s); }
+  const open = (q) => { const n = CR.roadLen(q.r); if (q.st !== 0 || q.to === q.own || !(q.drv >= 0) || q.by || q.bog > 0 || M.cart_halt.haltsOf(q.r).some((h) => { const j = (h.k - q.k) * q.d; return j > -2 && j < 60; })) return false; for (let j = -32; j <= 50; j++) { const k = q.k + j * q.d; if (k < 0 || k >= n || (j >= 0 && j < 14 && M.cart_lane.laneAt.narrow(s, q.r, k))) return false; } return true; };
+  let c = null; for (let k = 0; k < 400 && !(c = L.find(open)); k++) { s.minute++; s.tick += 10; for (const q of L) up(q); CV.stepCarts(s); } if (!c) throw new Error('aucun attelage en pleine route'); s.minute = 600; c.g = { 1: 4 }; c.tw = 0; c.c = 60;
+  for (let i = 0; i < s.npcCount; i++) { const z = getNpc(s, i, {}); if (i !== c.drv && i !== c.h && Math.hypot(z.gridX - c.cx, z.gridY - c.cy) < 60) setNpc(s, i, { gridX: z.gridX + 900 }); } // route déserte
+  L.splice(0, L.length, c); delete s.wt.cartAt; s.events.length = 0;
+  const move = (i, r) => { for (let a = 0; a < 16; a++) { const x = Math.round(c.cx + Math.cos(a * Math.PI / 8) * r), y = Math.round(c.cy + Math.sin(a * Math.PI / 8) * r); if (!s.blocked(x, y) && !(x === c.x && y === c.y) && !(x === c.cx && y === c.cy)) { setNpc(s, i, { gridX: x, gridY: y }); return; } } };
+  const man = (o = {}, e = {}) => { const i = spawn(s, { gridX: c.cx, gridY: c.cy, faction: 1, bitFlags: FL.CIVIL, level: 2, ageLife: 3, hp: 100, maxHp: 100, ...o }); s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0, town: c.own, cls: 5, home: [c.cx + 200, c.cy], ...e }; move(i, 3); return i; };
+  const goal = (i, x, y) => { s.mind[i] = { k: 'visit', tx: x, ty: y, S: [{ k: 'go', x, y }], si: 0 }; }, heart = (i, t) => { s.ext[i].tmp = { gentle: 4, grim: 11, bold: 3, wary: 2, sly: 6 }[t]; };
+  const free = () => { for (let k = 0; k < 200 && !M.cart_rush.canRush(s, c); k++) run(1); }; // jusqu'à une portion droite et dégagée
+  return { s, c, d: c.drv, run, man, move, goal, heart, free };
+};
+await test('Arrêter une charrette : un voyageur demande une place, le roulier s\'arrête ou refuse ; il monte, pèse, descend près d\'où il va, son but intact', async () => {
+  const F = M.cart_flag, D = M.cart_flag_do, LF = M.cart_lift, CV = M.caravan, CR = M.cart_road, LN = M.cart_flag_lines, w = flagWorld(), { s, c, d } = w, T = M.settlement.SETTLEMENTS;
+  const P = CR.PATHS[c.r], q = c.k + c.d * 45, gx = P[q * 2], gy = P[q * 2 + 1], i = w.man({ copper: 9 }), e = s.ext[i], m0 = (n) => getNpc(s, n).copper | 0;
+  // sans raison, il ne fait pas signe ; un but au loin sur cette route en est une, un but derrière lui n'en est pas
+  assert(F.whyFlag(s, c, i) === null, 'personne n\'arrête une charrette pour rien'); w.goal(i, gx, gy); const o = F.whyFlag(s, c, i); assert(o && o.k === 'ride' && o.gain >= F.FLAG.gain, 'sa route : ' + JSON.stringify(o));
+  w.goal(i, P[(c.k - c.d * 30) * 2], P[(c.k - c.d * 30) * 2 + 1]); assert(F.whyFlag(s, c, i) === null, 'elle va dans l\'autre sens'); w.goal(i, gx, gy);
+  // la réponse du roulier : rancune, plus de place, trop lourd, le soir, la bourse
+  w.heart(d, 'grim'); const A = (h = 60, z = o) => D.answerFlag(s, c, { ...z, i }, h); assert(A().a === 'yes' && A().c > 0, 'il paie sa place ' + JSON.stringify(A()));
+  M.mind_will.favor(s, d, i, -60); assert(A().why === 'grudge', 'il lui en veut'); M.mind_will.favor(s, d, i, 60); c.ps = [1, 2]; assert(A().why === 'full', 'complet'); delete c.ps; const g0 = c.g; c.g = { 7: 60 }; assert(A().why === 'heavy', 'trop chargé'); c.g = g0; s.minute = 18.5 * 60; assert(A().why === 'late', 'le soir'); s.minute = 700;
+  setNpc(s, i, { copper: 0 }); assert(A().why === 'broke' && (w.heart(d, 'gentle'), A().a === 'yes' && A().c === 0), 'sans le sou : au bon cœur du roulier'); setNpc(s, i, { copper: 9 }); w.heart(d, 'grim');
+  // de bout en bout : il appelle, elle s'arrête, il vient à la roue, il monte, l'attelage repart avec lui
+  const home = e.home.slice(), kg0 = M.cart_load.rigKg(c), cu = m0(i), box = c.c; s.events.length = 0; w.run(2); assert(F.flagOf(s, c.id) && s.react[i].act === 'hail', 'il fait signe'); const k1 = c.k; w.run(1); const kk = c.k; w.run(1); assert(c.k === kk && Math.abs(kk - k1) <= 2, 'elle attend');
+  w.run(12); const said = () => s.events.filter((x) => x.t === 'cart_flag').map((x) => x.k).join(); assert(LF.aboard(s, i) && c.ps[0] === i && said() === 'call,yes,done' && s.events.every((x) => x.t !== 'cart_flag' || (x.line && !/[{}]/.test(x.line))), 'à bord : ' + said()); const paid = cu - m0(i);
+  assert(paid > 0 && Math.abs(c.c - box - paid) < 0.01 && M.cart_load.rigKg(c) === kg0 + M.cart_load.LOAD.body, 'payé de sa bourse à la caisse, et il pèse'); assert(!s.react[i] && F.whyFlag(s, c, i) === null, 'l\'échange est clos');
+  const p0 = c.k; w.run(12); const n1 = getNpc(s, i); assert(c.k !== p0 && n1.gridX === c.cx && n1.gridY === c.cy && s.mind[i].S[s.mind[i].si].x === gx, 'il roule avec elle, son but l\'attend ' + JSON.stringify([p0, c.k, n1.gridX, n1.gridY, c.cx, c.cy, s.mind[i], e.lift, s.events.map((x) => x.t + (x.k || x.how || ''))]));
+  // coupée en route, la partie reprend avec lui à bord
+  const J = JSON.parse(JSON.stringify([c.ps, e.lift, e.cart, e.home])); assert(J[0][0] === i && J[1][0] === c.id && J[2] === 0, 'à bord dans la sauvegarde');
+  s.events.length = 0; for (let k = 0; k < 160 && LF.aboard(s, i); k++) w.run(1); const off = s.events.find((x) => x.t === 'cart_off'), n2 = getNpc(s, i); assert(off && off.how === 'here' && LN.OFF.here.length && Math.max(Math.abs(n2.gridX - gx), Math.abs(n2.gridY - gy)) <= 6, 'descendu près de son but ' + JSON.stringify([off && off.how, n2.gridX, n2.gridY, gx, gy]));
+  assert(!c.ps && !e.lift && e.cart === undefined && e.home[0] === home[0] && e.home[1] === home[1] && !s.blocked(n2.gridX, n2.gridY), 'chez lui n\'a pas bougé, et il est à pied sur du libre');
+});
+await test('Lot 226 à 232 : le client de l\'auberge et celui qui cause avec le héros n\'arrêtent pas de charrette ; le passager d\'un roulier qui dort à l\'auberge y prend un lit, rentre chez lui ou dort sous la bâche', async () => {
+  const F = M.cart_flag, LF = M.cart_lift, CR = M.cart_road, w = flagWorld(), { s, c, d } = w, P = CR.PATHS[c.r], q = c.k + c.d * 45, i = w.man({ copper: 9 }), e = s.ext[i]; w.goal(i, P[q * 2], P[q * 2 + 1]);
+  assert((F.whyFlag(s, c, i) || {}).k === 'ride', 'il a une raison'); e.lg = [0, s.day, 0, 0, 0, 0, 0]; assert(F.whyFlag(s, c, i) === null, 'client de l\'auberge : il finit sa nuit'); delete e.lg;
+  s._tc = new Map([[i, { open: 1 }]]); assert(F.whyFlag(s, c, i) === null, 'en pleine causerie, il ne plante pas le héros'); s._tc = null;
+  assert(LF.board(s, c, i, P[q * 2], P[q * 2 + 1]) && LF.aboard(s, i), 'à bord'); c.st = 1; s.events.length = 0; LF.stepLift(s); assert(LF.aboard(s, i), 'une halte en route : il reste');
+  // la nuit : son voyageur rentre s'il habite à côté, prend un lit s'il peut le payer, sinon il dort sous la bâche (cart_lift.night, inn_stay.bookBeds.join)
+  const IS = M.inn_stay, BK = IS.bookBeds, rm = M.interiors.ROOMS.find((r) => /^(tavern|inn)$/.test(r.type) && r.in), hook = LF.stepLift.lodge, L = e.lift; LF.stepLift.lodge = BK.join; s.minute = 19 * 60; s.ext[d].lg = [rm.id, s.day, 0, 0, 0, 0, 0]; const hs = e.house; delete e.house; L[3] = c.cx + 200;
+  setNpc(s, i, { copper: 0 }); LF.stepLift(s); assert(LF.aboard(s, i) && !e.lg, 'sans le sou : il dort sous la bâche'); setNpc(s, i, { copper: 9 }); s.events.length = 0; LF.stepLift(s); const x = s.events.find((v) => v.t === 'cart_off');
+  assert(!LF.aboard(s, i) && e.cart === undefined && e.lg && e.lg[0] === rm.id && IS.guestsOf(s).has(i) && x && x.how === 'inn' && M.cart_flag_lines.OFF.inn.length, 'il prend un lit, lui aussi'); IS.checkOut(s, i);
+  LF.board(s, c, i, P[q * 2], P[q * 2 + 1]); e.lift[3] = c.cx + 9; e.lift[4] = c.cy; s.events.length = 0; LF.stepLift(s); assert(!LF.aboard(s, i) && !e.lg && s.events.some((v) => v.t === 'cart_off' && v.how === 'here'), 'il habite à côté : il rentre'); LF.stepLift.lodge = hook; delete s.ext[d].lg; if (hs) e.house = hs;
+});
+await test('Arrêter une charrette : le garde contrôle, l\'amende va au bourg, le roulier hardi force le passage et le guet s\'en souvient ; le brigand reste derrière', async () => {
+  const F = M.cart_flag, D = M.cart_flag_do, R = M.cart_rush, w = flagWorld(), { s, c, d } = w, SE = M.settlement.SETTLEMENTS, eco = () => s.w.eco.t[T.id].c, P = M.cart_road.PATHS[c.r];
+  const T = SE.filter((t) => t.r > 0 && t.id !== c.own).sort((a, b) => near(a) - near(b))[0]; function near(t) { let v = 1e9; for (let k = c.k; k >= 0 && k < M.cart_road.roadLen(c.r); k += c.d) v = Math.min(v, Math.hypot(P[k * 2] - t.x, P[k * 2 + 1] - t.y) - t.r); return v; }
+  const o = (m, k = 'check') => ({ k, town: T.id, m, i: g, v: d, good: -1, gain: 0, c: 0 }), g = w.man({ level: 9 }, { town: T.id, cls: 0, gear: { weapon: 'spear_iron', armor: 'mail' } }); assert(M.law_npc.isWatch(s, g), 'un homme du guet');
+  // l'argent : du roulier au bourg, au garde s'il se sert, jamais créé
+  c.c = 100; let b0 = eco(), r = D.settleFlag(s, c, o('ban')); assert(r.r === 'ban' && r.c === D.DEAL.fee.ban && c.c === 100 - r.c && Math.abs(eco() - b0 - r.c) < 0.01, 'l\'amende va au bourg'); const cu = getNpc(s, g).copper; r = D.settleFlag(s, c, o('bribe')); assert(r.c === D.DEAL.fee.bribe && getNpc(s, g).copper === cu + r.c, 'le pot-de-vin dans sa poche');
+  c.c = 0; assert(D.settleFlag(s, c, o('esc')).r === 'mild' && c.c === 0, 'rien à prendre, il passe'); c.c = 100; assert(D.settleFlag(s, c, o('')).r === 'ok' && c.c === 100, 'en règle : rien à payer');
+  // forcer le passage : un hardi, bête fraîche, charge légère, route libre
+  c.g = { 1: 2 }; c.tw = 0; w.heart(d, 'wary'); assert(R.canRush(s, c), 'il pourrait filer ' + JSON.stringify([c.st, c.k, c.d, c.x, c.y, c.cx, c.cy, R.canRush.effort(s, c).toFixed(2), [1, 2, 3, 4, 5].map((j) => { const k = c.k + j * c.d, L = M.cart_lane.lanePath(s, c.r, c.d), w = s.wt.cartAt && s.wt.cartAt.get(L[k * 2] * 4096 + L[k * 2 + 1]); return [k, M.cart_lane.laneAt.narrow(s, c.r, k), w && w.id]; })])); assert(!R.dares(s, c, 0), 'le craintif s\'arrête ' + JSON.stringify(M.mind_will.willOf(s, d))); w.heart(d, 'bold'); assert(R.dares(s, c, 0) && !R.dares(s, c, 99) && D.answerFlag(s, c, o('ban'), 0).a === 'rush' && D.answerFlag(s, c, o('ban'), 99).a === 'yes', 'le hardi, pas toujours');
+  const g0 = c.g; c.g = { 7: 60 }; assert(!R.canRush(s, c), 'trop chargé pour filer'); c.g = g0; const k0 = c.k; R.startRush(s, c); w.run(10); assert(Math.abs(c.k - k0) >= 10 && (c.tw > 0 || Math.abs(c.k - k0) === 10), 'il file, sa bête s\'essouffle ' + Math.abs(c.k - k0)); w.run(20); assert(!R.rushing(s, c.id), 'puis reprend son pas');
+  // le lendemain, au bourg qui la cherche, on la reconnaît ; ailleurs, et quand elle s'en va, non
+  const L = M.cart_lane.lanePath(s, c.r, c.d), dT = (k) => Math.hypot(P[k * 2] - T.x, P[k * 2 + 1] - T.y); let k = c.k; while (k > 8 && k < M.cart_road.roadLen(c.r) - 8 && dT(k) > T.r + F.FLAG.gate - 4) k += c.d;
+  s.wt.flag = null; c.eva = T.id; setNpc(s, g, { gridX: c.cx + 3, gridY: c.cy }); if (dT(c.k) > T.r + F.FLAG.gate + 3) assert(!F.whyFlag(s, c, g), 'loin de son bourg, il ne contrôle rien');
+  assert(dT(k) <= T.r + F.FLAG.gate, 'sa route passe au bourg ' + JSON.stringify([c.k, k, dT(k), T.r, T.id, c.to, c.own])); c.k = k; [c.x, c.y] = [L[k * 2], L[k * 2 + 1]]; [c.cx, c.cy] = [L[(k - c.d) * 2], L[(k - c.d) * 2 + 1]]; setNpc(s, d, { gridX: c.cx, gridY: c.cy }); setNpc(s, c.h, { gridX: c.x, gridY: c.y }); w.move(g, 3);
+  const y = F.whyFlag(s, c, g); assert(y && y.k === 'check' && y.m === 'esc' && y.town === T.id, 'reconnue : ' + JSON.stringify(y)); setNpc(s, g, { bitFlags: getNpc(s, g).bitFlags | FL.ASLEEP }); assert(!F.whyFlag(s, c, g), 'un garde qui dort ne voit rien'); setNpc(s, g, { bitFlags: getNpc(s, g).bitFlags & ~FL.ASLEEP });
+  w.heart(d, 'wary'); s.events.length = 0; w.run(1); const q0 = c.c; w.run(18); const ev = s.events.filter((x) => x.t === 'cart_flag'), z = ev[ev.length - 1]; assert(z.k === 'done' && z.r === 'esc' && z.c === D.DEAL.fee.esc && c.eva === undefined && ev.filter((x) => x.k === 'do').length === 2 && new Set(ev.map((x) => x.line)).size === ev.length, 'il paie, l\'affaire est close ' + ev.map((x) => x.k + ':' + x.line).join(' / ')); assert(c.c <= q0 - z.c + 0.01, 'de la caisse');
+  // un brigand hèle le même homme : il fouette sa bête, l'autre reste planté
+  const b = w.man({ faction: 2, bitFlags: FL.HOSTILE, level: 5 }); c.tw = 0; w.heart(d, 'bold'); w.free(); assert(R.canRush(s, c), 'la voie est libre'); const say = () => { s.tick += 7; return M.hail.npcAnswer(s, d, b, { k: 'load', c: 2, f: '' }, 0); }; setNpc(s, g, { gridX: c.cx + 500 }); w.move(b, 3); let flee = 0; for (let h = 0; h < 60; h++) if (say() === 'flee') flee++;
+  assert(flee > 0 && flee < 60, 'parfois il fouette ' + flee); assert(M.hail_road.whips(s, d) && M.hail.reactTo(s, b, d, 'flee', { k: 'load', c: 2, f: '' }).r === 'mock', 'on ne le rattrape pas'); w.heart(d, 'wary'); s.wt.rush.clear(); for (let h = 0; h < 60; h++) assert(say() !== 'flee', 'le craintif, jamais');
+});
+await test('Arrêter une charrette : l\'affamé achète ou mendie, le blessé est emmené, le client fait son marché sur la route ; rien de créé, rien qui bloque', async () => {
+  const F = M.cart_flag, D = M.cart_flag_do, LF = M.cart_lift, w = flagWorld(), { s, c, d } = w, copper = () => { let t = 0; for (let i = 0; i < s.npcCount; i++) t += getNpc(s, i).copper | 0; return t + c.c; };
+  c.g = { 1: 6, 4: 3 }; const i = w.man({ copper: 20, hunger: 200 }); let o = F.whyFlag(s, c, i); assert(o && o.k === 'food' && o.good === 1, 'il a faim ' + JSON.stringify(o)); w.heart(d, 'gentle'); const all = copper();
+  s.events.length = 0; w.run(14); const e1 = s.events.filter((x) => x.t === 'cart_flag'), last = e1[e1.length - 1]; assert(last.k === 'done' && last.w === 'food' && last.c > 0 && c.g[1] === 5 && getNpc(s, i).hunger < 160 && Math.abs(copper() - all) < 0.01, 'il mange, il a payé ' + JSON.stringify(last)); assert(F.whyFlag(s, c, i) === null, 'rassasié');
+  setNpc(s, i, { copper: 0, hunger: 200 }); o = F.whyFlag(s, c, i); assert(o.k === 'beg' && D.answerFlag(s, c, { ...o, i }, 90).a === 'yes', 'sans le sou il mendie, le bon cœur donne'); w.heart(d, 'sly'); if (M.soul.soulOf(s, d) < M.soul.SOUL.good) assert(D.answerFlag(s, c, { ...o, i }, 90).why === 'mean', 'le dur refuse');
+  setNpc(s, i, { hunger: 10, thirst: 200, copper: 20 }); o = F.whyFlag(s, c, i); assert(o.k === 'drink' && o.good === 4, 'un godet');
+  // le blessé : gratis, au bourg où elle va, couché dans la caisse
+  setNpc(s, i, { thirst: 0, hp: 20, maxHp: 100 }); o = F.whyFlag(s, c, i); { assert(o && o.k === 'hurt', 'il saigne ' + JSON.stringify(o)); w.heart(d, 'gentle'); assert(D.answerFlag(s, c, { ...o, i }, 90).c === 0, 'gratis'); const op = M.mind_will.affOf(s, i, d); D.settleFlag(s, c, { ...o, i, c: 0 }); assert(LF.aboard(s, i) && M.mind_will.affOf(s, i, d) > op, 'emmené, il s\'en souvient'); }
+  // la charrette verse : tout le monde descend ; celle qui n'existe plus rend son voyageur le lendemain
+  c.tip = 5; s.events.length = 0; LF.stepLift(s); assert(!LF.aboard(s, i) && !c.ps && s.events.some((x) => x.t === 'cart_off' && x.how === 'bad'), 'versée, il est par terre'); delete c.tip;
+  LF.board(s, c, i, c.cx + 90, c.cy); delete c.ps; s.day++; LF.stepLift(s); assert(!s.ext[i].lift && s.ext[i].cart === undefined, 'jamais oublié à bord');
+  // ce qui interdit l'arrêt : un compagnon du héros, un endormi, une charrette en panne, et deux signes de suite
+  setNpc(s, i, { hp: 100, hunger: 200, copper: 20 }); w.move(i, 2); assert(F.whyFlag(s, c, i), 'de nouveau faim'); s.ext[i].follow = 1; assert(!F.whyFlag(s, c, i), 'il suit le héros'); delete s.ext[i].follow; setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags | FL.ASLEEP }); assert(!F.whyFlag(s, c, i), 'il dort'); setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
+  s.wt.flag = null; c.jb = ['nail', 9]; s.events.length = 0; F.stepFlags(s); assert(!s.events.length, 'à l\'ouvrage : on le laisse'); delete c.jb; F.stepFlags(s); assert(F.flagOf(s, c.id) && s.events.length === 1, 'un signe ' + JSON.stringify([F.whyFlag(s, c, i), s.events, s.minute, c, getNpc(s, i).gridX, getNpc(s, i).gridY])); setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags | FL.COMBAT }); F.stepFlags(s); assert(!F.flagOf(s, c.id) && !s.react[i], 'on l\'attaque : l\'attelage est rendu à sa route');
+  // celui qui allait au marché : le foyer paie la charrette, le bourg n'y est pour rien, le panier est à ranger, et l'on n'y retourne pas le même jour
+  setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags & ~FL.COMBAT, gridX: c.cx + 500 }); const HO = M.water_home.homeOf; let k = -1; for (let j = 0; j < s.npcCount && k < 0; j++) { const H = s.ext[j] && s.ext[j].town >= 0 && !s.ext[j].cart && getNpc(s, j).bitFlags & FL.ALIVE ? HO(s, j) : null; if (H && H.who === j && H.L.length > 1) k = j; }
+  assert(k >= 0, 'un foyer'); const H = HO(s, k), T = s.w.eco.t[s.ext[k].town], purse = () => H.L.reduce((a, j) => a + (getNpc(s, j).copper | 0), 0); for (const j of H.L) setNpc(s, j, { copper: 30 }); setNpc(s, k, { bitFlags: getNpc(s, k).bitFlags & ~FL.ASLEEP, hunger: 0, thirst: 0 }); c.g = { 1: 9, 3: 2 }; s.mind[k] = { k: 'market', S: [{ k: 'shop' }, { k: 'stow' }], si: 0 }; w.move(k, 2); s.wt.flag = null;
+  if (s.rt && s.rt[k]) s.rt[k] = null; const y = F.whyFlag(s, c, k); assert(y && y.k === 'buy' && y.good === -1, 'son marché est là ' + JSON.stringify([y, s.ext[k].cart, getNpc(s, k).bitFlags])); const t0 = T.c, p0 = purse(), b0 = c.c, r = D.settleFlag(s, c, { ...y, i: k });
+  assert(r.r === 'buy' && r.c > 0 && T.c === t0 && purse() === p0 - r.c && Math.abs(c.c - b0 - r.c) < 0.01 && (c.g[1] | 0) + (c.g[3] | 0) < 11 && s.mind[k].pk > 0 && s.mind[k].S[s.mind[k].si].k === 'stow', 'payé, à ranger ' + JSON.stringify([r, p0, purse()]));
+  assert(s.wt.mk.get(H.k) === s.day, 'pas deux marchés le même jour'); for (const j of H.L) setNpc(s, j, { copper: 0 }); s.mind[k].si = 0; assert(!F.whyFlag(s, c, k) && D.settleFlag(s, c, { ...y, i: k }).r === 'none' && T.c === t0, 'sans le sou : rien ne bouge');
+  // les gestes et les bulles : chaque temps de l'échange a le sien
+  const G = M.gest_events || await import(SRC + 'gest_events.js'); for (const k of ['call', 'yes', 'no', 'rush', 'huff', 'do']) assert(G.simGestures({ t: 'cart_flag', k, w: 'check', a: i, d }, s, 0).length === 1, 'geste ' + k); assert(G.simGestures({ t: 'cart_flag', k: 'done', w: 'food', a: i, d }, s, 0).length === 2, 'de la main à la main');
+});
+// <<< tests charrettes : arrêts
 // >>> tests braquage
 await test('Braquage : le roulier cède, détale ou se bat, on le jette à bas, son cheval se vole, se monte et se revend ; cavalier hélé, désarçonné, dépouillé', async () => {
   const CV = M.caravan, CR = M.cart_road, CJ = M.cart_jobs, HE = M.cart_heist, SD = M.steed, RD = M.riders, CM = M.cart_make, RP = M.repute, SQ = await import(SRC + 'squad.js'), EC = M.economy, ST = M.settlement, NI = await import(SRC + 'interact_npc.js');
@@ -9963,7 +10255,7 @@ await test('Compagnons autonomes : ils te soignent, se soignent, mangent, boiven
   setNpc(w, wolf, { hp: 0, bitFlags: FL.DEAD }); spawn(w, { gridX: X - 6, gridY: Y, faction: 3, bitFlags: FL.BEAST, beastVar: 3 }); w.minute += 60; ME.stepMateEye(w, 1);
   assert(ev(w, 'mate_eye', (e) => e.k === 'game' && /cerf/.test(e.text)).length, 'le cerf, du gibier');
   NW.stepWaiting(w, 1); w.wt.wait.m = 30; w.minute += 60; ME.stepMateEye(w, 1); ME.stepMateEye(w, 1);
-  assert(ev(w, 'mate_say', (e) => e.k === 'banter').length === 2 && ev(w, 'mate_say', (e) => e.k === 'banter' && e.late > 0).length === 1, 'deux causent au camp, la réponse vient après');
+  { const L = ev(w, 'mate_say', (e) => e.k === 'banter'); assert(L.length >= 2 && !L[0].late && L.slice(1).every((e) => e.late > 0) && new Set(L.map((e) => e.idx)).size === 2, 'deux causent au camp, la réponse vient après'); }
   // 8. le joueur lâche l'écran : on monte le camp, le feu se monte sur place (2 planches + 2 pierres) ; touché il y a peu : rien
   w = world(10 * 60); a = mate(w, 1, 0, { inv: { plank: 2, stone: 2, meat: 2 } }); b = mate(w, -1, 0, {}); w.idleIn = 5; minutes(w, 50, (q) => NW.stepWaiting(q, 1));
   assert(!w.wt.wait.camp && !ev(w, 'camp_set').length, 'l\'écran a été touché : pas de camp');
@@ -10042,7 +10334,8 @@ await test('Demandes des recrues et des bêtes : faim, feu, sommeil, chacun à s
   w = world(22 * 60); h = w.playerIdx; a = mate(w, 1, 0); setNpc(w, a, { fatigue: 235 }); step(w);
   assert(MA.askOf(w, a) && MA.askOf(w, a).k === 'sleep', 'il demande à dormir : ' + JSON.stringify(MA.askOf(w, a)));
   AN.answerMate(w, a, 'sleep:nap'); IB.stepCompanions(w); assert(getNpc(w, a).bitFlags & FL.ASLEEP && !MA.askOf(w, a), 'il dort');
-  setNpc(w, h, { gridX: X + 4 }); step(w); assert(!(getNpc(w, a).bitFlags & FL.ASLEEP), 'tu repars : il se réveille');
+  setNpc(w, h, { gridX: X + 4 }); step(w); assert(getNpc(w, a).bitFlags & FL.ASLEEP, 'tu fais trois pas autour de lui : il dort toujours');
+  setNpc(w, h, { gridX: X + 30 }); step(w); assert(!(getNpc(w, a).bitFlags & FL.ASLEEP) && ev(w, 'mate_up', (e) => e.idx === a && e.why === 'far').length === 1, 'tu t\'en vas pour de bon : il se lève et te rejoint');
   // 8. ce que son métier sait faire pour le groupe : le prêtre prie (le moral monte), le marchand estime ton sac, le milicien prend le premier tour
   w = world(19 * 60); h = w.playerIdx; w.ext[h].inv = { meat: 2, bread: 1 }; a = mate(w, 1, 0, { pf: job('priest') }); b = mate(w, 0, 1, { pf: job('merchant') }); const c = mate(w, -1, 0, { pf: job('watch') }); NW.stepWaiting(w, 1); w.wt.wait.m = 5;
   const m0 = getNpc(w, h).moral; assert(SV.mateServices(w, a).some((x) => x.k === 'ms:pray') && IN.npcChoices(w, a).some((x) => x.k === 'ms:pray'), 'on peut demander au prêtre de prier');
@@ -10077,6 +10370,94 @@ await test('Demandes des recrues et des bêtes : faim, feu, sommeil, chacun à s
   // branchements : le cœur, les bulles, la veille, le corps
   const sc = await src('sim_core'), fx = await src('mate_fx');
   assert(/stepMateAsk\(s, clk\); stepPetLife\(s, clk\)/.test(sc) && /installMateAsk\(\); installPetMenu\(\)/.test(sc) && /mate_\(say\|go\|eye\|ask\)\|pet_\(ask\|act\)/.test(fx), 'branchements');
+});
+
+await test('Ordres de camp dans le monde complet : la recrue à qui on dit de dormir dort, le feu s\'allume, la plaie est pansée, une foulée ou un bruit n\'y change rien', async () => {
+  const C = M.sim_core || await import(SRC + 'sim_core.js'), IN = await import(SRC + 'interact_npc.js'), MO = await import(SRC + 'mate_order.js'), MB = await import(SRC + 'mate_bed.js'), MH = await import(SRC + 'mate_heal.js'), MF = await import(SRC + 'mate_fire.js'), HL = await import(SRC + 'hearth.js'), SQ = await import(SRC + 'squad.js'), CB = await import(SRC + 'combat.js');
+  const s = createWorldState(77); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+  const h = s.playerIdx, T = M.settlement.SETTLEMENTS.find((t) => t.r > 0), at = (i) => getNpc(s, i, {}), far = (i) => Math.max(Math.abs(at(i).gridX - at(h).gridX), Math.abs(at(i).gridY - at(h).gridY));
+  const wild = at(h); let L = [], X = null; // une clairière hors du bourg, du bois mort à portée (cherchée, jamais écrite en dur)
+  for (let r = T.r + 12; r < T.r + 110 && !X; r += 3) for (let k = 0; k < 24 && !X; k++) {
+    const x = Math.round(T.x + Math.cos(k * 0.2618) * r), y = Math.round(T.y + Math.sin(k * 0.2618) * r); let ok = true;
+    for (let dy = -3; dy <= 3 && ok; dy++) for (let dx = -3; dx <= 6 && ok; dx++) if (s.blocked(x + dx, y + dy)) ok = false;
+    if (ok) { setNpc(s, h, { gridX: x, gridY: y }); if (MF.woodAt(s, h)) X = [x, y]; }
+  }
+  assert(X, 'clairière près d\'un bois, ' + wild.gridX);
+  for (let i = 0; i < s.npcCount && L.length < 2; i++) { const n = at(i), e = s.ext[i]; if (i !== h && e && e.town === T.id && n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.HOSTILE)) && (n.ageLife & 7) === 3 && n.faction === 1) L.push(i); }
+  assert(L.length === 2, 'deux adultes du bourg');
+  const calm = () => { for (let i = 0; i < s.npcCount; i++) { const n = at(i); if (n.bitFlags & FL.ALIVE && n.bitFlags & (FL.HOSTILE | FL.BEAST) && Math.max(Math.abs(n.gridX - X[0]), Math.abs(n.gridY - X[1])) < 60) setNpc(s, i, { bitFlags: 0 }); } };
+  const step = () => { C.simTick(s); if (s.combat) { let g = 0; while (s.combat && g++ < 4000) CB.runAiTurn(s, s.combat.slots[s.combat.turn]); } }, mins = (n, f) => { let k = 0; for (; k < n; k++) { for (let t = 0; t < 10; t++) step(); if (f && f(k)) break; } return k; };
+  const set = (minute) => { s.minute = minute; s.weather = 0; s.graceT = s.tick + 9999; calm(); setNpc(s, h, { gridX: X[0], gridY: X[1], hp: 80, maxHp: 80, hunger: 10, thirst: 10, fatigue: 20, cold: 0 });
+    L.forEach((i, k) => { setNpc(s, i, { gridX: X[0] + 1 - k, gridY: X[1] + k, hp: 80, maxHp: 80, hunger: 20, thirst: 20, fatigue: 60, cold: 0, loyalty: 180, faction: 0, bitFlags: FL.ALIVE | FL.CIVIL, injuryFlags: 0 }); Object.assign(s.ext[i], { follow: 1, hired: s.day, order: 'follow', inv: {}, op: 30 }); }); };
+  for (const [why, minute, walk] of [['plein jour, le héros fait trois pas', 13 * 60, 1], ['la nuit, sans bouger', 23 * 60, 0]]) { // l'ordre donné en lui parlant ; avant : relevé au bout de 10 min au plus
+    set(minute); mins(2); const [a, b] = L, c = IN.npcChoices(s, a).find((q) => q.k === 'mo:sleep'); assert(c && !c.off, 'choix « Va dormir. »');
+    const r = IN.npcChoose(s, a, 'mo:sleep'); assert(r.text && r.close, 'il répond et y va'); let on = 0, up = [];
+    mins(60, (k) => { if (walk && k % 15 === 5) setNpc(s, h, { gridX: X[0] + (k % 30 === 5 ? 3 : 0) }); if (at(a).bitFlags & FL.ASLEEP) on++; else up.push(k); return false; });
+    assert(on >= 57, `${why} : ${on} minutes de sommeil sur 60, debout à ${up.slice(0, 6)}`); assert(!(at(b).bitFlags & FL.ASLEEP) || minute > 1200, 'l\'autre n\'a pas reçu l\'ordre');
+    SQ.giveOrder(s, 'follow', { who: [a] }); assert(!(at(a).bitFlags & FL.ASLEEP) && !MB.bedOf(s, a), 'un ordre de marche le réveille');
+  }
+  // le feu : sac vide, il va au bois et l'allume près du héros
+  const cold = () => { for (const st of s.structures || []) if (st && st.kind === 'campfire') st.taken = 1; s.wt.wait = null; s.wt.mate = null; }; cold(); set(15 * 60); mins(1); let r = MO.orderCamp(s, 'fire', L); assert(r.ok && r.say.length === 1, 'un seul s\'en charge : ' + r.text);
+  const m = mins(20, () => HL.hearthLit.at(s, X[0], X[1], 6)); assert(m < 20, 'feu allumé en moins de 20 minutes');
+  assert(MO.campWhy(s, 'fire', L) === 'Un feu brûle déjà' && !MO.orderCamp(s, 'fire', L).ok, 'inutile d\'en refaire un');
+  // les soins : blessé, il saigne ; il se panse jusqu'à ne plus saigner ; puis il soigne le héros
+  setNpc(s, L[0], { hp: 28, injuryFlags: 32 }); s.ext[L[0]].inv = { bandage: 5 }; r = MO.orderCamp(s, 'heal', L); assert(r.ok, 'se soigner : ' + r.text); mins(25);
+  assert(!(at(L[0]).injuryFlags & 32) && at(L[0]).hp >= 48, `pansé : ${at(L[0]).hp}/80, saigne ${at(L[0]).injuryFlags & 32}`);
+  s.ext[L[0]].inv = { bandage: 3 }; setNpc(s, h, { hp: 30, injuryFlags: 32 }); r = MO.orderCamp(s, 'healme', L); assert(r.ok, 'me soigner : ' + r.text); mins(12);
+  assert(!(at(h).injuryFlags & 32) && at(h).hp > 34 && far(L[0]) <= 4, 'il t\'a pansé : ' + at(h).hp);
+  // camper la nuit : le feu demandé s'allume avant qu'on dorme ; « Debout » tient (le tour de sommeil du camp ne recouche personne) ; une plaie couverte ou non, on ne vide pas ses potions pour rien
+  cold(); set(22 * 60 + 5); mins(1); assert(MO.orderCamp(s, 'camp', L).ok, 'camper'); mins(35);
+  assert(HL.hearthLit.at(s, X[0], X[1], 9), 'le feu du camp est allumé'); assert(L.some((i) => at(i).bitFlags & FL.ASLEEP), 'on dort au camp');
+  assert(MO.orderCamp(s, 'up', L).ok, 'debout'); let woken = 0; mins(30, () => { if (L.every((i) => !(at(i).bitFlags & FL.ASLEEP))) woken++; return false; }); assert(woken >= 29, 'debout pour de bon : ' + woken);
+  setNpc(s, L[0], { hp: 80, injuryFlags: 0 }); s.ext[L[0]].inv = { sulfur_balm: 4 }; M.wounds.markZone(s, L[0], 2, { cut: 3 }); assert(MH.openCut(s, L[0]), 'plaie à nu'); mins(20); assert((s.ext[L[0]].inv.sulfur_balm | 0) === 4, 'le baume n\'est pas gâché sur une plaie qu\'il ne couvre pas');
+  setNpc(s, L[0], { hp: 80, injuryFlags: 0 }); setNpc(s, L[1], { hp: 80, injuryFlags: 0 }); s.ext[L[0]].wd = s.ext[L[1]].wd = undefined;
+  s.tick++; { const q = MO.orderCamp(s, 'sleep', L).say.map((x) => x[1]).filter(Boolean); assert(q.length === 2 && q[0] !== q[1], 'chacun sa réponse : ' + q.join(' / ')); MO.orderCamp(s, 'up', L); }
+  assert(MO.campWhy(s, 'up', L) === 'Personne ne dort' && MO.orderCamp(s, 'zut', L).ok === false && !MO.orderCamp(s, 'sleep', []).ok, 'ordre sans objet : refusé, avec la raison');
+});
+
+await test('Vie du groupe : ils causent en marchant et au camp sans se répéter, parlent aux gens du bourg, se disputent et tu tranches, se mêlent de tes conversations', async () => {
+  const MT = await import(SRC + 'mate_talk.js'), TL = await import(SRC + 'mate_talk_lines.js'), TW = await import(SRC + 'mate_town.js'), MV = await import(SRC + 'mate_voice.js'), SB = await import(SRC + 'squad_bonds.js'), HA = await import(SRC + 'npc_halt.js'), IN = await import(SRC + 'interact_npc.js'), NM = await import(SRC + 'npc_names.js');
+  await import(SRC + 'mate_answer.js').then((q) => q.installMateAsk());
+  const T = M.settlement.SETTLEMENTS.find((t) => t.r > 0), world = (x, y) => { const w = createWorldState(77); w.blocked = () => false; w.minute = 11 * 60; const h = spawn(w, { gridX: x, gridY: y, bitFlags: FL.PLAYER }); w.playerIdx = h; setNpc(w, h, { hp: 80, maxHp: 80 }); w.ext[h] = { inv: {}, gear: {} }; return w; };
+  const mate = (w, dx, dy, o) => { const p = getNpc(w, w.playerIdx, {}), i = spawn(w, { gridX: p.gridX + dx, gridY: p.gridY + dy, faction: 0, level: 2 }); setNpc(w, i, { hp: 80, maxHp: 80, loyalty: 150 }); w.ext[i] = { inv: {}, gear: { weapon: 'fists' }, follow: 1, ...o }; return i; };
+  const said = (w, f = () => true) => w.events.filter((e) => e.t === 'mate_say' && f(e));
+  // 1. données : toutes les répliques s'accordent et se remplissent
+  let w = world(T.x + T.r + 60, T.y), a = mate(w, 1, 0), b = mate(w, 0, 1), c = mate(w, -1, 0), h = w.playerIdx;
+  const all = [...Object.values(TL.CHAT).flat(), ...TL.QUARREL, ...Object.values(TL.TOWN).flatMap((q) => [...(q.v || []), ...(q.m || [])])].flat(); assert(all.length > 200, 'répliques : ' + all.length);
+  for (const t of all) { const l = TL.fitLine(w, t, a, b, { t: 'Brumeval', o: 'Brumeval', n: 'Oda', s: 'Qui dort dîne.', w: 'ma forge', q: 'Oui.' }); assert(l && !/%[a-z]|[|]|undefined|\(\w+\|/.test(l), 'réplique mal remplie : ' + l); }
+  // 2. trois heures de marche : ils causent, chacun son tour, jamais deux fois la même chose ; ça rapproche
+  const p0 = SB.pairOf(w, a, b) + SB.pairOf(w, a, c) + SB.pairOf(w, b, c); for (let k = 0; k < 240; k++) { w.tick += 10; MT.stepMateTalk(w, [a, b, c], w.minute + 1440 * w.day); w.minute++; }
+  let L = said(w, (e) => e.k === 'banter'); const heads = L.filter((e) => !e.late); assert(heads.length >= 4 && heads.length <= 9, 'causeries en 4 h de marche : ' + heads.length);
+  assert(new Set(L.map((e) => e.text)).size >= L.length - 1 && new Set(L.map((e) => e.idx)).size === 3 && L.every((e) => e.to !== e.idx), 'des phrases neuves, tous parlent');
+  assert(SB.pairOf(w, a, b) + SB.pairOf(w, a, c) + SB.pairOf(w, b, c) > p0, 'parler rapproche');
+  // 3. ce qu'on vient de vivre passe avant la pluie : le coup mortel de b, dit par un autre, une fois
+  w = world(T.x + T.r + 60, T.y); a = mate(w, 1, 0); b = mate(w, 0, 1); w.weather = 2; w.wt = {}; SB.squadOf(w); SB.bondHeal(w, b, a);
+  assert(w.wt.deeds.some((d) => d.k === 'heal' && d.a === b && d.b === a), 'le fait est noté : ' + JSON.stringify(w.wt.deeds));
+  MT.stepMateTalk(w, [a, b], w.minute + 1440 * w.day); L = said(w); assert(L[0].idx === a && L[0].to === b && TL.CHAT.heal.some((q) => TL.fitLine(w, q[0], a, b) === L[0].text) && w.wt.deeds.find((d) => d.k === 'heal').told, 'il le remercie de l\'avoir pansé : ' + L[0].text);
+  // on se tait quand le héros parle à quelqu'un, avance à pas de loup, ou qu'une menace approche
+  w.minute += 200; w.tick += 2000; const n0 = said(w).length; setNpc(w, w.playerIdx, { posture: 1 }); assert(!MT.stepMateTalk(w, [a, b], w.minute + 1440 * w.day) && said(w).length === n0, 'à pas de loup, silence'); setNpc(w, w.playerIdx, { posture: 0 });
+  // 4. ils ne se supportent pas : dispute, le héros tranche ; chacun s'en souvient
+  for (const [k, sg] of [['mt:me', 1], ['mt:you', -1]]) {
+    w = world(T.x + T.r + 60, T.y); a = mate(w, 1, 0); b = mate(w, 0, 1); for (const i of [a, b]) w.ext[i].tmp = M.hero_traits.TEMPERS.findIndex((q) => q.k === 'hot'); SB.squadOf(w); SB.pairAdd(w, a, b, -60); let q = null;
+    for (let d = 0; d < 9 && !q; d++) { MT.talkState(w).next = 0; MT.talkState(w).spatT = -1e9; MT.stepMateTalk(w, [a, b], w.minute + d * 40 + 1440 * w.day); q = MT.talkState(w).spat; }
+    assert(q && said(w, (e) => e.k === 'spat' && e.to === w.playerIdx).length === 1, 'il te prend à témoin');
+    const x = q.a, y = q.b, ch = MV.voiceChoices(w, x).map((v) => v.k); assert(['mt:me', 'mt:you', 'mt:both', 'mt:hand'].every((v) => ch.includes(v)), 'tu peux trancher : ' + ch);
+    const ox = w.ext[x].op | 0, oy = w.ext[y].op | 0, r = MV.voiceChoose(w, x, k); assert(r.text && r.close && !MT.talkState(w).spat, 'tranché'); assert(Math.sign((w.ext[x].op | 0) - ox) === sg && Math.sign((w.ext[y].op | 0) - oy) === -sg, `${k} : ${ox}>${w.ext[x].op} ${oy}>${w.ext[y].op}`);
+    assert(said(w, (e) => e.k === 'judge' && e.idx === y).length === 1 && !MV.voiceChoices(w, x).some((v) => v.k === 'mt:me') && MV.voiceChoices(w, x).some((v) => v.k === 'mt:ties'), 'l\'autre réagit ; c\'est fini');
+    assert(MV.voiceChoose(w, x, 'mt:ties').text.includes(NM.personOf(w, y).first), 'il parle de l\'autre');
+  }
+  // 5. au bourg : un habitant qui passe, ils se parlent ; il s'arrête pour lui ; pas deux fois le même jour
+  w = world(T.x, T.y); a = mate(w, 1, 0); const v = spawn(w, { gridX: T.x + 2, gridY: T.y, faction: 1, bitFlags: FL.CIVIL }); setNpc(w, v, { hp: 60, maxHp: 60 }); w.ext[v] = { inv: {}, gear: {}, town: T.id }; w.rt = []; w.rt[v] = { act: '', path: null, x: 0, y: 0 };
+  w.wt = { wait: { x: T.x, y: T.y, m: 5 } }; assert(HA.haltPair.free(w, v), 'l\'habitant peut s\'arrêter'); {
+    assert(TW.stepMateTown(w, [a], w.minute + 1440 * w.day), 'il lui parle'); L = said(w, (e) => e.k === 'town'); assert(L.length >= 2 || w.events.some((e) => e.t === 'cross'), 'une vraie conversation');
+    assert(w.rt[v].halt && w.rt[v].halt.w === a && w.wt.mate.stay[a] > w.tick, 'chacun s\'arrête pour l\'autre'); w.minute += 90; w.rt[v].halt = null; assert(!TW.stepMateTown(w, [a], w.minute + 1440 * w.day), 'une fois par jour');
+  }
+  // le héros parle à l'un des siens : sa course attend, il ne s'en va pas
+  { const LI = await import(SRC + 'listen.js'), MG = await import(SRC + 'mate_go.js'); assert(MG.sendOn(w, a, 'gather', T.x + 6, T.y, {}), 'une course'); LI.lendEar(w, 0, 1, 0, 1, false, a); const g0 = MG.goOf(w, a).t, x0 = getNpc(w, a, {}).gridX;
+    for (let k = 0; k < 20; k++) { w.tick++; MG.stepErrands(w); } assert(getNpc(w, a, {}).gridX === x0 && MG.goOf(w, a).t === g0 + 20, 'il attend la fin'); w.tick += 40; for (let k = 0; k < 12; k++) { w.tick++; MG.stepErrands(w); } assert(getNpc(w, a, {}).gridX !== x0 || !MG.goOf(w, a), 'puis il y va'); MG.sendOn.drop(w, a); setNpc(w, a, { gridX: T.x + 1, gridY: T.y }); }
+  // 6. le héros parle à l'habitant : l'un des siens s'en mêle, deux fois au plus, jamais en plein combat
+  const D = MT.talkState(w); D.aside = null; w.tick += 5000; let got = 0; for (let k = 0; k < 8; k++) { w.tick += 60; const x = MV.asideOf(w, v, 'hire', { text: 'Entendu.', close: false }); if (x) { got++; assert(x.idx === a && x.text && x.name === NM.personOf(w, a).first, 'son mot : ' + JSON.stringify(x)); } }
+  assert(got >= 1 && got <= MV.VOICE_IN.most, 'interventions : ' + got); w.combat = {}; assert(!MV.asideOf(w, v, 'hire', { text: 'x' }), 'pas en combat');
 });
 // <<< tests demandes des compagnons
 // >>> tests besoins réels (bois mort, quêtes nées des vrais besoins)
@@ -12030,15 +12411,43 @@ await test('Marché, taverne, auberge : le foyer va acheter ses vivres à l\'ét
   const place = () => { const n = getNpc(s, d), w = r.rw; return (IR.furnAt(n.gridX, n.gridY) || {}).use || (w && !w.go && w.to && w.to[0] === n.gridX && w.to[1] === n.gridY ? w.use : ''); }; for (let k = 0; k < 600 && !place(); k++) { s.tick++; R.tavern(s, d, getNpc(s, d), r, 'drink'); }
   assert(IR.roomAt(getNpc(s, d).gridX, getNpc(s, d).gridY) === tv && /seat|bar/.test(place()), 'il passe la porte et marche jusqu\'à une place, assise ou debout au comptoir (room_walk.js)');
   s.minute = 20 * 60; for (let k = 0; k < 1500 && r.in; k++) { s.tick++; R.tavern(s, d, getNpc(s, d), r, 'social'); } assert(r.in === 0 && Math.max(Math.abs(getNpc(s, d).gridX - tv.out[0]), Math.abs(getNpc(s, d).gridY - tv.out[1])) <= 1, 'il regagne la porte et ressort (à côté du seuil si quelqu\'un y est)');
-  const relais = M.settle_sites.SITES.findIndex((t) => t.kind === 'inn'), cart = CV.cartsOf(s).find((c) => c.drv >= 0 && M.cart_halt.haltsOf(c.r).some((q) => q.i === relais));
-  if (cart) {
-    Object.assign(cart, { hs: relais + 1, hb: 1, hn: 1, c: 40 }); s.minute = 20 * 60; cart.w = (s.day + 1) * 24 + 6; setNpc(s, cart.drv, { hunger: 70 });
-    assert(IN.innOf(cart) && IN.innStay(s, cart, cart.drv, getNpc(s, cart.drv), 20) && cart.inn && cart.c === 40 - IN.INN.bed - IN.INN.meal && getNpc(s, cart.drv).hunger < 20, 'au relais : lit et soupe payés sur la bourse de la charrette');
-    const at = IN.innOf(cart).at; assert(getNpc(s, cart.drv).gridX === at[0] && getNpc(s, cart.drv).gridY === at[1], 'il dort dans les murs de l\'auberge'); { const rm = IR.roomAt(at[0], at[1]), L = M.settle_sites.SITES[relais].lots.find((q) => /^tavern/.test(q.key)); assert(rm && rm === IR.roomAt(...M.settle_halls.heart(L)) && at + '' !== rm.in + '' && rm.free.some((c) => c + '' === at + ''), 'sur une case libre de la salle du relais, pas dans l\'ancien carré ni sur le seuil'); }
-    s.minute = 22 * 60; assert(IN.innSleeps(s, cart.drv, getNpc(s, cart.drv)) === true, 'couché à l\'auberge');
-    s.day++; s.minute = 6 * 60; assert(!IN.innStay(s, cart, cart.drv, getNpc(s, cart.drv), 6) && !cart.inn, 'à l\'aube, il ressort atteler');
+});
+await test('Nuit à l\'auberge : voyageurs, rouliers, cavaliers et gens sans logis prennent un lit, le paient, y dorment et repartent à l\'aube', async () => {
+  const SC = await import(SRC + 'sim_core.js'), IR = M.interiors, IN = M.inn_stay, EC = M.economy, BL = M.bed_life, OW = M.owner, FO = M.fold, CV = await import(SRC + 'caravan.js'), RD = await import(SRC + 'riders.js'), IT = await import(SRC + 'intrude.js'), NL = await import(SRC + 'npc_look.js'), F = M.data_world.MATH_CAPS.FLAGS;
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s);
+  const inns = IR.ROOMS.filter((r) => /^(tavern|tavern_port|inn)$/.test(r.type) && r.in), rm = inns.filter((r) => r.town < 100).sort((a, b) => IN.placesOf(s, b).length - IN.placesOf(s, a).length)[0], cheb = (n, x, y) => Math.max(Math.abs(FO.realX(n.gridX) - x), Math.abs(n.gridY - y));
+  const P = IN.placesOf(s, rm), own = OW.residents(s, rm.id), beds = IR.roomSpots.all(rm, 'bed'), cell = (q) => q[0] + ',' + q[1] + ',' + (q[2] | 0); assert(own.length && P.length >= 3 && P.filter((q) => !q[3]).length === Math.max(0, beds.length - own.length) && own.every((i, k) => !beds[k] || !P.some((q) => cell(q) === cell(beds[k]))), 'à louer : les lits que la maison n\'occupe pas, puis des paillasses');
+  const calm = (i) => { const e = s.ext[i], n = getNpc(s, i); return e && i !== s.playerIdx && n.bitFlags & F.CIVIL && !(n.bitFlags & (F.HOSTILE | F.BEAST)) && (n.ageLife & 7) >= 3 && !e.follow && e.unit === undefined && !e.guet && e.cart === undefined && !e.go && !e.er && !/^(guard|child)$/.test(NL.npcRole(n, e)); }, all = [...Array(s.npcCount).keys()];
+  const far = all.filter((i) => calm(i) && s.ext[i].house && Math.max(Math.abs(s.ext[i].house[0] - rm.out[0]), Math.abs(s.ext[i].house[1] - rm.out[1])) > 80).slice(0, P.length + 2), poor = all.find((i) => calm(i) && !s.ext[i].house && s.ext[i].town !== undefined);
+  s.day = 3; s.minute = 21.2 * 60; s.w && (s.w.rid = []); for (const i of all) if (i !== s.playerIdx && !far.includes(i) && s.ext[i] && !own.includes(i)) setNpc(s, i, { copper: 0 }); for (const c of CV.cartsOf(s)) c.c = 0; // personne d\'autre n\'a de quoi ce soir
+  const spots = []; for (let r = 3; spots.length < far.length; r++) for (let d = -r; d <= r; d++) for (const [x, y] of [[rm.out[0] + d, rm.out[1] + r], [rm.out[0] + d, rm.out[1] - r]]) if (spots.length < far.length && !s.blocked(x, y) && !IR.roomAt(x, y)) spots.push([x, y]);
+  far.forEach((i, k) => { setNpc(s, i, { gridX: spots[k][0], gridY: spots[k][1], copper: 20, hunger: 60, bitFlags: getNpc(s, i).bitFlags & ~F.ASLEEP }); delete s.mind[i]; s.mindSet.delete(i); }); setNpc(s, s.playerIdx, { gridX: rm.out[0] + 300, gridY: rm.out[1] + 300 });
+  assert(IN.strayOf(s, far[0]) === 'far' && IN.strayOf(s, own[0]) === '', 'loin de chez lui ; l\'aubergiste, lui, est chez lui');
+  if (poor !== undefined) { setNpc(s, poor, { copper: IN.INN.purse }); assert(IN.strayOf(s, poor) === 'roof', 'sans logis, il a de quoi'); setNpc(s, poor, { copper: IN.INN.purse - 1 }); assert(IN.strayOf(s, poor) === '', 'sans logis ni le sou : dehors'); setNpc(s, poor, { copper: 0 }); }
+  const T = EC.townFor(s, { town: rm.town }), c0 = EC.townOf(s, T).c; assert(IN.bookBeds(s) === P.length && IN.bookBeds(s) === 0, 'autant de clients que de places, les derniers restent dehors'); const G = far.filter((i) => s.ext[i].lg);
+  assert(G.length === P.length && new Set(G.map((i) => s.ext[i].lg[4] + ',' + s.ext[i].lg[5])).size === P.length, 'chacun sa place'); s.minute = 20 * 60; IN.stepInns(s); // plus tôt : la soirée en salle
+  assert(G.every((i) => IR.roomAt(getNpc(s, i).gridX, getNpc(s, i).gridY) === rm && !(getNpc(s, i).bitFlags & F.ASLEEP)), 'hors de vue, ils sont en salle, éveillés');
+  const cost = (i) => (s.ext[i].lg[6] & 1 ? IN.INN.pallet : IN.INN.bed) + (s.ext[i].lg[6] & 4 ? IN.INN.meal : 0), sum = G.reduce((a, i) => a + cost(i), 0); IN.stepInns(s);
+  assert(G.every((i) => getNpc(s, i).copper === 20 - cost(i)) && Math.abs(EC.townOf(s, T).c - c0 - sum) < 1e-6 && G.some((i) => s.ext[i].lg[6] & 4), 'lit et soupe payés une fois, à la caisse du bourg');
+  s.minute = 23 * 60; IN.stepInns(s); const R = await import(SRC + 'npc_routine.js'); for (const i of G) { const n = getNpc(s, i), g = s.ext[i].lg; assert(n.bitFlags & F.ASLEEP && n.gridY === g[5] && FO.realX(n.gridX) === FO.realX(g[4]) && R.stepNpcRoutines.sleeps(s, i, n), 'couché dans le lit qu\'il a loué'); }
+  const Z = await M.save.loadLocalTlv((await M.save.saveLocalTlv(s)).bytes); assert(G.every((i) => Z.ext[i].lg + '' === s.ext[i].lg + '' && getNpc(Z, i).gridX === getNpc(s, i).gridX) && IN.guestsOf(Z).size === IN.guestsOf(s).size, 'rechargée en pleine nuit : ils y dorment encore');
+  s.day++; s.minute = 6.2 * 60; IN.stepInns(s); assert(G.every((i) => !s.ext[i].lg && !(getNpc(s, i).bitFlags & F.ASLEEP) && cheb(getNpc(s, i), ...spots[far.indexOf(i)]) <= 2) && IN.guestsOf(s).size === 0, 'à l\'aube, chacun repart d\'où il venait');
+  const cart = CV.cartsOf(s).find((c) => c.drv >= 0 && s.ext[c.drv]); if (cart) { // le roulier : sa charrette paie, elle l\'attend
+    const i = cart.drv, was = [cart.cx, cart.cy], q = spots[0]; Object.assign(cart, { st: 1, c: 40, cx: q[0], cy: q[1] }); for (const k of ['cp', 'rob', 'fl', 'tip', 'fix', 'bog', 'sh']) delete cart[k]; setNpc(s, i, { gridX: q[0], gridY: q[1], copper: 0, bitFlags: getNpc(s, i).bitFlags & ~(F.COMBAT | F.FLEE) }); for (const j of far) setNpc(s, j, { copper: 0 });
+    s.minute = 19.5 * 60; assert(IN.strayOf(s, i) === 'cart' && IN.bookBeds(s) === 1 && s.ext[i].lg, 'le roulier demande un lit'); IN.stepInns(s); assert(cart.c <= 40 - IN.INN.bed && getNpc(s, i).copper === 0 && M.carter.stepCarter.inn(s, cart, i) === true, 'payé sur la bourse de la charrette ; l\'attelage l\'attend');
+    s.day++; s.minute = 5.5 * 60; IN.stepInns(s); assert(!s.ext[i].lg && cheb(getNpc(s, i), ...q) <= 1 && !M.carter.stepCarter.inn(s, cart, i), 'à l\'aube, il ressort atteler'); cart.cx = was[0]; cart.cy = was[1]; cart.c = 0;
   }
-  assert(/stepCarter\.inn/.test(await src('carter')), 'branché sur le meneur');
+  const w = far[0], e = s.ext[w]; e.ride = [0, 1, 0, 0, 1]; e.rw = s.day + 1; e.mount = -1; e.lg = [rm.id, s.day, ...spots[0], ...spots[0], 0]; assert(RD.mountOf(s, w) === -1 && IN.checkIn(s, w, rm) && !IN.checkIn(s, w, rm) && getNpc(s, w).copper === 0, 'le cavalier a déjà réglé en arrivant (riders.js)'); IN.checkOut(s, w); delete e.ride; delete e.rw; delete e.mount;
+  // sous les yeux du héros : il entre par la porte, monte au lit, ressort au matin
+  s.minute = 20.6 * 60; const p = s.playerIdx, F0 = IR.roomAt.level(rm, 0).free.filter((c) => Math.max(Math.abs(c[0] - rm.in[0]), Math.abs(c[1] - rm.in[1])) > 2), hero = F0[0] || rm.free[0]; setNpc(s, w, { gridX: spots[0][0], gridY: spots[0][1], copper: 20, hunger: 5 }); s.w && (s.w.rid = []);
+  const hold = () => { setNpc(s, p, { gridX: hero[0], gridY: hero[1], hp: 200, hunger: 9, thirst: 9, fatigue: 0 }); for (const k in s.react || {}) if (s.react[k] && s.react[k].act === 'shelter') delete s.react[k]; }; hold(); assert(IN.bookBeds(s) === 1 && e.lg, 'une place de libre ce soir');
+  let door = false, bed = false; for (let k = 0; k < 2400 && !bed; k++) { hold(); SC.simTick(s); s.events.length = 0; const n = getNpc(s, w); if (n.gridX === rm.in[0] && n.gridY === rm.in[1]) door = true; bed = !!(n.bitFlags & F.ASLEEP) && e.lg && FO.realX(n.gridX) === FO.realX(e.lg[4]) && n.gridY === e.lg[5]; } assert(door && bed, 'il passe la porte et va se coucher dans son lit : ' + door + ' ' + bed);
+  const ix = IT.stepIntrusion; s.tick = Math.ceil(s.tick / 10) * 10; assert(!s.combat && ix(s, null) === 0, 'la nuit, l\'aubergiste ne chasse pas le héros de la salle');
+  s.day++; s.minute = 5 * 60; for (let k = 0; k < 2400 && e.lg; k++) { hold(); SC.simTick(s); s.events.length = 0; } assert(!e.lg && !(getNpc(s, w).bitFlags & F.ASLEEP) && IR.roomAt(getNpc(s, w).gridX, getNpc(s, w).gridY) !== rm, 'il s\'est levé et il est reparti');
+  // renoncer après minuit ne ferme que la nuit commencée la veille ; un autre être à cet indice n'est plus client
+  s.day = 9; s.minute = 21.5 * 60; setNpc(s, w, { gridX: spots[0][0], gridY: spots[0][1], copper: 20 }); IN.bookBeds(s); assert(e.lg, 'une chambre pour la nuit : ' + [IN.strayOf(s, w), s.minute, !!s.mind[w], getNpc(s, w).bitFlags, s.ext[w].town, IN.guestsOf(s).size]); s.day = 10; s.minute = 36; IN.checkOut(s, w); s.minute = 21.5 * 60; IN.bookBeds(s); assert(e.lg, 'le soir suivant, il peut redemander');
+  delete e.lg; assert(IN.guestsOf(s).has(w) && !IN.checkOut(s, w) && !IN.guestsOf(s).has(w), 'la liste des clients se remet d\'aplomb');
+  assert(/stepCarter\.inn/.test(await src('carter')) && /stepInns\(s\)/.test(await src('chores')) && /stepNpcRoutines\.lodge/.test(await src('npc_routine')), 'branché sur le meneur, les corvées et la routine');
 });
 // <<< tests puits et marchés
 // >>> tests casernes et royaume
@@ -12659,6 +13068,53 @@ await test('Refuser le héros : cadeau, vente, proposition, embauche, nouvelle ;
   // parti manger : la marchandise reste, la prendre est un vol, à lui
   at(i, [S.back[0], S.back[1] + 14]); s.minute = 760; s.ext[i].shopDay = s.day; if (s.mind) s.mind[i] = null; const z = OU.useObj.stall(s, me, o); if (z.box) { const [k] = Object.entries(z.box.inv)[0], n = s.ext[i].inv[k]; assert(z.box.who === i && !z.box.own, 'c\'est à lui'); SH.stallLook.taken(s, z.box, { [k]: 1 }); assert((s.ext[i].inv[k] | 0) === n - 1, 'pris dans sa marchandise'); } else assert(z.ok === false && z.text, 'personne : ' + JSON.stringify(z));
 });
+await test('Lot 226 à 232 : le seul sac de qui n\'en avait pas se porte, il ne se vend pas ; le second, si', async () => {
+  const { s, SK, SG, K, at } = await stlWorld(), TD = await import(SRC + 'trade_deal.js'), me = s.playerIdx, E = s.ext[me], { id, i, S } = K[0], has = (k) => TD.shelves(s, i).mine.find((r) => r.k === k);
+  at(me, S.front[0]); at(i, S.back); SG.waresOf(s, id); assert(SK.tending(s, i, S) === 2, 'il sert'); E.nosac = 1; E.inv = { hidebag: 1, hide: 2 }; assert(!has('hidebag') && has('hide'), 'au dos, il ne se propose pas');
+  E.inv.satchel = 1; assert(has('hidebag') && !has('satchel'), 'il en reste toujours un : la besace, et l\'autre se vend'); E.inv = { hidebag: 2 }; assert(has('hidebag').n === 1, 'de deux sacs, il en garde un'); delete E.nosac; E.inv = { hidebag: 1 }; assert(has('hidebag'), 'qui n\'en a jamais eu besoin le vend');
+});
+await test('Balance du marchand : mêmes prix que « Commercer », on prend et on donne à la fois, seule la différence se paie, rien ne se crée ni ne se perd', async () => {
+  const { s, SK, SG, SH, K, at } = await stlWorld(), IN = await import(SRC + 'interact_npc.js'), TD = await import(SRC + 'trade_deal.js'), me = s.playerIdx, E = s.ext[me], { id, i, S } = K[0], X = IN.npcChoose.market, cu = (j) => getNpc(s, j, {}).copper; E.gear = { weapon: 'dagger_iron', armor: null };
+  at(me, S.front[0]); at(i, S.back); setNpc(s, me, { copper: 40 }); setNpc(s, i, { copper: 30 }); SG.waresOf(s, id); assert(SK.tending(s, i, S) === 2, 'il sert'); Object.assign(s.ext[i].inv, { rope: 5, torch: 5, antler: 12 }); E.inv = { hide: 4, honey: 2, antler: 3, dagger_iron: 1, key_x: 1, copper: 3 };
+  const V = TD.shelves(s, i), his = (k) => V.his.find((r) => r.k === k), mine = (k) => V.mine.find((r) => r.k === k); assert(V.shop && V.stall && SH.laidOut(s, id).every(([k]) => his(k)), 'tout ce qui est sur le comptoir est à vendre : ' + JSON.stringify(V.his.map((r) => r.k)));
+  assert(his('rope').p === X.buyPrice(s, i, 'rope') && mine('hide').p >= X.sellPrice(s, i, 'hide') && mine('hide').p <= X.buyPrice(s, i, 'hide'), 'ses prix, inchangés'); assert(!mine('dagger_iron') && !mine('key_x') && !mine('copper'), 'ni l\'arme portée, ni une clé, ni la monnaie');
+  assert(mine('antler').no === 'full' && mine('antler').cap === 0 && V.mine[V.mine.length - 1].no, 'ce dont il déborde ferme la liste'); const e0 = s.events.length, t = TD.strike.refuse(s, i, mine('antler'), true); assert(t && s.events.slice(e0).filter((e) => e.t === 'refuse' && e.k === 'antler').length === 1, 'il dit pourquoi : ' + t); TD.strike.refuse(s, i, mine('antler'), true); assert(s.events.slice(e0).filter((e) => e.t === 'refuse').length === 1, 'et ne le répète pas au carnet');
+  const all = () => ['rope', 'torch', 'hide', 'honey', 'antler'].map((k) => (E.inv[k] | 0) + (s.ext[i].inv[k] | 0)).join() + '/' + (cu(me) + cu(i)), a0 = all(), B = { take: { rope: 2, torch: 1 }, give: { hide: 2, honey: 1 } }, T = TD.tally(s, i, B, V), c0 = cu(me), n0 = s.events.length;
+  assert(T.take === 2 * his('rope').p + his('torch').p && T.give === 2 * mine('hide').p + mine('honey').p && T.net === T.take - T.give && T.ok, 'le compte : ' + JSON.stringify(T)); const r = TD.strike(s, i, B); assert(r.ok && r.text, 'marché conclu : ' + r.text);
+  assert(all() === a0 && E.inv.rope === 2 && E.inv.torch === 1 && E.inv.hide === 2 && E.inv.honey === 1 && cu(me) === c0 - T.net, 'chaque chose a changé de sac, seule la différence s\'est payée'); const ev = s.events.slice(n0).map((e) => e.t); assert(ev.filter((x) => x === 'barter').length === 1 && !ev.includes('hand') && ev.filter((x) => x === 'coin').length === (T.net ? 1 : 0), 'un seul geste pour toute l\'affaire : ' + ev);
+  // trop cher ; plus en rayon ; il n'a pas de quoi ; rien
+  setNpc(s, me, { copper: 1 }); const p = TD.tally(s, i, { take: { rope: 2 }, give: {} }); assert(!p.ok && p.short === p.take - 1 && !TD.strike(s, i, { take: { rope: 2 }, give: {} }).ok && cu(me) === 1, 'il manque ' + p.short + ' cuivres'); assert(TD.strike(s, i, { take: { rope: 99 }, give: {} }).stale && TD.strike(s, i, { take: {}, give: { antler: 1 } }).stale, 'plus en rayon, ou il n\'en veut pas'); assert(!TD.tally(s, i, { take: {}, give: {} }).ok, 'rien sur la balance');
+  E.inv = { hide: 2, dagger_steel: 1, dagger_iron: 1 }; setNpc(s, i, { copper: 3 }); const op = s.ext[i].op | 0, D = { take: {}, give: { dagger_steel: 1 } }, Q = TD.tally(s, i, D); assert(Q.ok && Q.lost === -Q.net - 3 && Q.pay === -3, 'il n\'a que trois cuivres : ' + JSON.stringify(Q)); const q = TD.strike(s, i, D); assert(q.ok && cu(i) === 0 && cu(me) === 4 && !E.inv.dagger_steel && s.ext[i].op > op, 'céder pour sa bourse, il s\'en souvient : ' + q.text);
+  assert(!TD.tally(s, i, { take: {}, give: { hide: 1 } }).ok, 'plus un sou : il propose un échange'); assert(TD.shelves(s, i).his.some((r) => r.k === 'dagger_steel'), 'ce qu\'on lui a vendu se rachète');
+});
+await test('Balance avec un simple habitant : ce qu\'il a de trop contre ce qu\'il cherche, prix entre voisins, troc à peu près juste sans appoint, objets prêtés laissés hors du compte', async () => {
+  const { s, L } = await stlWorld(), IN = await import(SRC + 'interact_npc.js'), TD = await import(SRC + 'trade_deal.js'), BN = await import(SRC + 'barter_need.js'), BT = await import(SRC + 'barter_talk.js'), me = s.playerIdx, E = s.ext[me], st = IN.npcChoose.market.STOCK, a = L.find((j) => !st[IN.npcChoose.roleOf(s, j)]); assert(a >= 0, 'un habitant sans échoppe');
+  setNpc(s, a, { hunger: 200, thirst: 0, copper: 0, hp: getNpc(s, a, {}).maxHp }); setNpc(s, me, { copper: 0 }); s.ext[a].inv = { rope: 2, honey: 3 }; s.ext[a].op = 10; E.gear = { weapon: 'fists', armor: null }; E.inv = { bread: 3, sickle: 1 }; E.ln = [[a, getNpc(s, a, {}).entityId | 0, 'sickle', 1, s.day, 0]];
+  const V = TD.shelves(s, a), P = BT.barterChoose.price; assert(!V.shop && !V.stall && V.his.length, 'ce qu\'il a de trop : ' + JSON.stringify(V)); for (const r of V.his) assert(r.p === P.buyAt(s, a, r.k) && BN.spareOf(s, a).some((x) => x[0] === r.k && x[1] === r.n), 'au prix du voisin'); assert(!V.mine.some((r) => r.k === 'sickle'), 'un outil emprunté ne se vend pas');
+  const k = V.his[0], sum = () => ['rope', 'honey', 'bread'].map((x) => (E.inv[x] | 0) + (s.ext[a].inv[x] | 0)).join(), s0 = sum(); let B = null; for (let n = 1; n <= 3 && !B; n++) { const b = { take: { [k.k]: 1 }, give: { bread: n } }, T = TD.tally(s, a, b, V); if (T.ok && V.mine[0].cap >= n) B = b; }
+  if (B) { const r = TD.strike(s, a, B); assert(r.ok && sum() === s0 && E.inv[k.k] === 1, 'le troc est fait sans un cuivre : ' + r.text); }
+  assert(TD.tally(s, a, { take: { [k.k]: 1 }, give: {} }).ok === false, 'sans rien donner ni payer, non'); for (const c of TD.shelves.extra(s, a)) assert(/^bt:[edp]:/.test(c.k) && c.label && c.key, 'prêts et dons à part'); delete E.ln;
+});
+await test('Fenêtre de commerce : ouverte depuis l\'étal ou la causerie, on touche, la balance compte, le bouton conclut ; Échap et ✕ rendent la main ; le vendeur laisse le temps de choisir', async () => {
+  const { s, L, SG, K, at } = await stlWorld(), Dg = await import(SRC + 'ui_dialog.js'), TC = await import(SRC + 'talk_clock.js'), UT = await import(SRC + 'ui_trade.js'), BT = await import(SRC + 'barter_talk.js'), me = s.playerIdx, E = s.ext[me], { id, i, S } = K[0], app = { state: s, ctx: {}, hud: null }, cu = (j) => getNpc(s, j, {}).copper;
+  at(me, S.front[0]); at(i, S.back); SG.waresOf(s, id); Object.assign(s.ext[i].inv, { rope: 5 }); E.gear = { weapon: 'fists', armor: null }; E.inv = { hide: 3 }; setNpc(s, me, { copper: 60 }); setNpc(s, i, { copper: 60 }); s._tc = null;
+  assert(!BT.barterChoices(s, i, 'root').list.some((c) => c.k === 'bt:ask'), 'chez un marchand, une seule porte : « Commercer »'); Dg.openDialog(app, i); const P = s._tc.get(i); P.tl = 40; P.warned = 1; TC.talkClock.deal(s, i); assert(P.tl >= TC.CLOCK.min.deal * TC.CLOCK.tpm && !P.warned, 'le temps de faire affaire'); P.why = 'nurse'; P.tl = 40; TC.talkClock.deal(s, i); assert(P.tl === 40, 'un malade l\'attend : il ne s\'attarde pas'); P.why = 'job'; P.tl = 9999;
+  app.dlg.direct = true; Dg.openDialog.pick(app, 'trade'); assert(app.dlg.mode === 'trade' && /direct = true; openDialog\.pick/.test(await src('use_fx')), 'le bouton de l\'étal mène droit au commerce'); if (typeof document === 'undefined' || globalThis.__NODE__) { assert(!UT.renderTrade(app, null), 'sans écran, rien à dessiner'); Dg.closeDialog(app); return; }
+  const el = app.trade.el, q = (x) => el.querySelector(x), go = q('.trd-go'), rope = () => q('.his [data-k=rope]'), hide = () => q('.mine [data-k=hide]'); assert(app.trade.on && document.body.classList.contains('trading') && rope() && hide() && go.disabled, 'la fenêtre tient l\'écran, rien sur la balance');
+  rope().click(); rope().click(); hide().click(); const T = app.trade.T, c0 = cu(me); assert(T.nt === 2 && T.ng === 1 && rope().querySelector('.q').textContent === '2' && !go.disabled && el.querySelectorAll('.trd-pan button').length === 2, 'posés sur la balance : ' + JSON.stringify(T)); q('.trd-pan.l button').click(); assert(app.trade.T.nt === 1, 'toucher un plateau reprend'); rope().click();
+  go.click(); assert(E.inv.rope === 2 && E.inv.hide === 2 && cu(me) === c0 - T.pay && go.disabled && app.dlg.full.length > 3, 'tout a changé de main : ' + app.dlg.full); q('.trd-x').click(); assert(!app.dlg.src && !app.trade.on && !document.body.classList.contains('trading'), 'venu de l\'étal, on s\'en va');
+  const a = L.find((j) => j !== i && !BT.barterChoose.price.shopOf(s, j)); if (a >= 0) { s._tc = null; s.ext[a].inv = { rope: 2, cheese: 4 }; at(a, S.front[0]); Dg.openDialog(app, a); Dg.openDialog.pick(app, 'bt:ask'); assert(app.trade.on && app.dlg.mode === 'barter' && q('.his [data-k=cheese]'), 'chez un voisin aussi'); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })); assert(app.dlg.src && app.dlg.mode === 'root' && !app.trade.on, 'Échap : on reprend la causerie'); }
+  Dg.closeDialog(app); el.remove(); app.dlg.el.remove(); document.body.classList.remove('talking', 'trading');
+});
+await test('Commerce filmé : tant que la fenêtre est ouverte, un seul cadre sur le marchand, ni contre-champ ni changement de plan à chaque réplique ; la causerie reprend ses plans ensuite', async () => {
+  const { watchTalk } = await import(SRC + 'gfx_talk_shots.js'), s = world(7), me = s.playerIdx = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER }), k = spawn(s, { gridX: 1, gridY: 0, bitFlags: FL.CIVIL }), cuts = [];
+  const app = { talkIdx: k, dlg: { src: {}, full: 'Voilà ce que j\'ai.', shown: 99, x0: 0 }, trade: { on: true } }, S = { app, on: false, mode: '', A: { x: 0, z: 0 }, B: { x: 2, z: 0 }, t: 0, begin(m, a, b) { S.on = true; S.mode = m; S.b = b; return true; }, choose(l) { cuts.push(l[0]); S.t = 0; }, feel() {} };
+  const run = (sec) => { for (let i = 0; i < sec * 10; i++) { S.t += 0.1; watchTalk(S, s, 0.1); } }; run(40); const n = cuts.length; assert(n <= 2 && cuts[n - 1] === 'etal', 'quarante secondes à choisir : ' + cuts); app.dlg.full = 'Deux peaux contre deux torches. Ça me va !'; run(20); assert(cuts.length === n, 'l\'affaire conclue ne fait pas sauter le cadre : ' + cuts);
+  { const h = 1.62, P = M.cine_shots.shotPose('etal', { x: 0, y: 0, z: 1.54, h, ry: 0 }, { x: 0, y: 0, z: 0, h, ry: 0 }, 1, 1, {}), c = M.cine_shots.poseCam(P, {}), k = 0.75 / Math.hypot(c.x, c.z), up = (y) => y + (c.y - y) * k; assert(up(1.45) > 1.5 && up(1.75) < 2, `entre la marchandise et l'auvent : ${up(1.45).toFixed(2)} à ${up(1.75).toFixed(2)} m au comptoir`); }
+  { const h = 1.62, A = { x: 2.5, y: 0, z: 0, h, ry: 0 }, B = { x: 0, y: 0, z: 0, h, ry: 0 }, stall = (x, y) => x <= 0 && Math.abs(y) < 2, pick = (yaw, bl) => M.cine_shots.pickAngle(['etal', 'champ', 'proche'], 0, A, B, yaw, bl, () => -1, {}); // l'étal bloque ses cases : ce n'est pas un mur
+    for (let y = -3; y <= 3; y += 0.5) { const r = pick(y, stall); assert(r.k === 'etal' && !r.fallback, `vue de jeu à ${y} : ${r.k}`); } assert(pick(0, () => true).fallback, 'un vrai mur derrière le client : vue de jeu'); }
+  app.trade.on = false; app.dlg.full = 'Autre chose ?'; run(40); assert(cuts.length > n && cuts.includes('ecoute'), 'fenêtre fermée : les plans de la causerie reviennent : ' + cuts);
+});
 await test('Dialogue : « Que penses-tu de… ? » (le roi, le guet, son bourg, les siens, toi), « Où habites-tu ? » ; le logis du commanditaire et du maître au journal et sur la carte', async () => {
   const R = await import(SRC + 'reserve.js'), NL = await import(SRC + 'npc_look.js'), IN = await import(SRC + 'interact_npc.js'), QH = await import(SRC + 'quest_home.js'), MD = await import(SRC + 'map_data.js'), Q = await import(SRC + 'quests.js'), Mn = await import(SRC + 'npc_names.js');
   const s = await rsvWorld(), me = s.playerIdx, folk = rsvFolk(s, R, NL), ks = (i, m) => IN.npcChoices(s, i, m).map((c) => c.k);
@@ -13265,7 +13721,7 @@ await test('Le temps compte en parlant : chacun a le temps que lui laisse sa jou
   assert(TC.passesBy(s, b) && TC.talkBudget(s, b).why === 'eat' && TC.talkBudget(s, b).min <= 20, 'affamé : ' + JSON.stringify(TC.talkBudget(s, b)));
   s.mind[b] = null; s.minute = 19 * 60 + 30; s.rt[b] = { act: 'social', kind: 'civil' };
   assert(TC.talkBudget(s, b).min >= 100 && !TC.passesBy(s, b), 'le soir, il a le temps : ' + JSON.stringify(TC.talkBudget(s, b)));
-  s.ext[b].follow = s.playerIdx; TC.talkStart(s, b); s.tick += 1e5; assert(TC.talkClock(s, b) === null, 'un compagnon ne plante pas le héros');
+  s.ext[b].follow = 1; TC.talkStart(s, b); s.tick += 1e5; assert(TC.talkClock(s, b) === null, 'un compagnon ne plante pas le héros');
 });
 await test('Prises de bec : celui qu\'on suit trop longtemps s\'énerve selon son caractère et menace ; l\'autre recule ou riposte d\'une pique vraie ; dernier mot, recul ou bousculade ; le héros collant répond', async () => {
   const SP = M.npc_spat, SH = M.spat_hero;
@@ -16959,6 +17415,22 @@ await test('Zones : artères, le souterrain passe un vrai butin des ruines de Z4
   Object.assign(Z.a.ug, [100, 0, 100, 100, 100, 100]); for (const e of s.ext) if (e && e.ugp) delete e.ugp; s.combat = null; s.day = 13; s.minute = 600; hero(L[3]); Object.assign(s.ext[p], { inv: { stone: 6 } }); delete s.ext[p].lit; setNpc(s, p, { fatigue: 0, copper: 50, hunger: 0, thirst: 0 }); let it = U.findUnder(s, getNpc(s, p)); assert(it && it.kind === 'env' && it.menu[0].k === 'ug_go' && /torche/.test(IE.useEnv(s, p, it, 'ug_go').text), 'sans torche, non');
   s.ext[p].inv.torch = 1; const t0 = s.day * 1440 + s.minute, res = IE.useEnv(s, p, it, 'ug_go'), me = getNpc(s, p), out = [L[0], L[1]].sort((a, b) => D(a, L[3]) - D(b, L[3]))[0]; assert(res.ok && s.day * 1440 + s.minute - t0 >= 180 && Math.hypot(me.gridX - out.x, me.gridY - out.y) < 6 && !s.ext[p].inv.torch, 'il ressort ' + JSON.stringify(res) + ' en ' + me.gridX + ',' + me.gridY); for (const e of s.ext) if (e && e.ugp) delete e.ugp;
   hero(out); it = U.findUnder(s, getNpc(s, p)); const shut = IE.useEnv(s, p, it, 'ug_shut'); assert(shut.ok && Z.a.ug[2 + out.m] === 0 && !s.ext[p].inv.stone, 'bouchée ' + JSON.stringify(shut)); it = U.findUnder(s, getNpc(s, p)); for (let k = 0; k < 5; k++) IE.useEnv(s, p, it, 'ug_dig'); assert(Z.a.ug[2 + out.m] === 100 && M.zone_arteries.stepArteries.check(s, null, Z) === '', 'déblayée ' + Z.a.ug);
+});
+await test('Égouts : dans un bourg le souterrain s\'ouvre par une bouche d\'égout contre le mur d\'une maison, jamais par une grotte ; on y passe à pied, la rue reste libre ; ailleurs l\'entrée de galerie reste ; la condamner la mure ; les mots, la carte et les annonces suivent', async () => {
+  const { s } = await zonesWorld(), U = M.under_road, SW = M.sewer, SET = M.settlement.SETTLEMENTS, L = U.mouthsOf(s), Z = s.w.zn, p = s.playerIdx, IE = await import(SRC + 'interact_env.js'), GR = await import(SRC + 'gfx_river.js'), D = Math.hypot;
+  const inTown = (q) => SET.find((t) => t.r > 0 && D(t.x - q.x, t.y - q.y) <= t.r + 1); assert(L[0].sew && inTown(L[0]) && L.every((q) => !inTown(q) || q.sew) && L.some((q) => !q.sew), 'bouches ' + JSON.stringify(L));
+  const wallOf = (q, T) => { const b = [q.x - Math.round(Math.sin(q.rot)), q.y - Math.round(Math.cos(q.rot))], f = [q.x + Math.round(Math.sin(q.rot)), q.y + Math.round(Math.cos(q.rot))], h = M.thing_at.thingAt(s, b[0], b[1]); // la maison derrière, la rue devant
+    assert(h && h.sort === 'roof', T.name + ' : pas de maison derrière ' + JSON.stringify(q)); assert(!s.blocked(q.x, q.y) && !s.blocked(f[0], f[1]) && !M.interiors.roomAt(q.x, q.y), T.name + ' : la rue est prise'); assert(D(q.px - q.x, q.py - q.y) * 2 <= SW.SEWER.off + 1e-6, T.name + ' : loin de sa case');
+    assert(!T.lots.some((l) => l.door && Math.max(Math.abs(l.door[0] - q.x), Math.abs(l.door[1] - q.y)) < SW.SEWER.door), T.name + ' : devant une porte'); assert(D(q.gx - q.x, q.gy - q.y) === 1 && !s.blocked(q.gx, q.gy), T.name + ' : place du guetteur'); };
+  for (const T of SET.filter((t) => t.r > 0)) { const q = SW.drainSpot(s, T, T.x, T.y); assert(q, T.name + ' : aucune place'); wallOf(q, T); } for (const q of L) if (q.sew && inTown(q)) wallOf(q, inTown(q));
+  const seen = (q) => { const K = []; GR.syncRiver({}, { riv: new Map() }, s, { gridX: q.x, gridY: q.y }, { want: (c, B, id, key) => { if (id.startsWith('ug')) K.push(key); return null; }, waterY: () => 0, groundY: () => 0 }); return K.join(); }, out = L.find((q) => !q.sew);
+  Z.a.ug.splice(0, 6, 100, 0, 100, 100, 100, 100); assert(seen(L[0]) === 'sewer_mouth' && seen(out) === 'cave_entrance', 'dessin ' + seen(L[0]) + ' ' + seen(out)); assert(s.grid.ug && s.grid.ug.floor && s.grid.drains.has(L[0].x + ',' + L[0].y) && !s.grid.drains.has(out.x + ',' + out.y), 'la grille sans herbe, le sous-sol intact'); const FE = await import(SRC + 'gfx_flora_edge.js'); assert(FE.edgeFlora({}, { grid: s.grid }, L[0].x, L[0].y, 0, null, 0, 0) === true, 'rien ne pousse sur la grille');
+  for (const e of s.ext) if (e && e.ugp) delete e.ugp; const hero = (q) => setNpc(s, p, { gridX: q.x, gridY: q.y, fatigue: 0, copper: 50 }), at = (q) => { hero(q); return U.findUnder(s, getNpc(s, p)); }; s.combat = null; s.day = 13; s.minute = 600; s.ext[p].inv = { stone: 6 }; delete s.ext[p].lit;
+  const a = at(L[0]), b = at(out); assert(/^Égouts d/.test(a.name) && /^Égout …$/.test(a.label) && /^Descendre dans l'égout/.test(a.menu[0].label) && a.menu[1].label === 'Condamner l\'égout' && /^Passage …$/.test(b.label) && /^Passer dessous/.test(b.menu[0].label), JSON.stringify([a.name, a.label, a.menu, b.label, b.menu]));
+  assert(/torche/.test(U.underAct.no(s, p, at(L[0]))) && s.ext[p].inv.stone === 6, 'refus dit avant d\'ouvrir la grille'); s.ext[p].inv.torch = 1; assert(U.underAct.no(s, p, a) === '' && s.ext[p].inv.torch === 1, 'demander ne coûte rien');
+  const say = (q, on) => { setNpc(s, p, { gridX: q.x + 6, gridY: q.y }); return (M.zone_call.zoneCall(s, { t: 'zone', k: 'under', m: q.m, on }) || {}).l; }; assert(/égout/.test(say(L[0], 1)) && /égout/.test(say(L[0], 0)) && /passage/.test(say(out, 1)) && !/égout/.test(say(out, 0)), 'annonces ' + say(L[0], 1)); hero(L[0]); const shut = IE.useEnv(s, p, a, 'ug_shut'); assert(shut.ok && seen(L[0]) === 'sewer_shut' && at(L[0]).menu[0].label === 'Dégager l\'égout', JSON.stringify(shut)); for (let k = 0; k < 5; k++) IE.useEnv(s, p, a, 'ug_dig'); assert(seen(L[0]) === 'sewer_mouth', 'dégagée');
+  hero(out); s.ext[p].inv.torch = 1; const go = IE.useEnv(s, p, at(out), 'ug_go'), to = L[go.to], me = getNpc(s, p); assert(go.ok && (!to.sew || (/Tu ressors par les égouts d/.test(go.text) && D(me.gridX - to.x, me.gridY - to.y) >= 1)) && !M.interiors.roomAt(me.gridX, me.gridY), 'il ressort dans la rue, pas sur la grille ' + JSON.stringify(go));
+  assert(M.causes.placeOf('Coron des Étançons') === 'du Coron des Étançons' && SW.sewerWords.title({ name: 'Les Étançons' }) === 'Égouts des Étançons', 'noms');
 });
 await test('Zones : artères, la fumée d\'un vrai incendie va sous le vent, jamais contre lui, passe d\'une zone à l\'autre et retombe ; on y voit mal, on y tousse ; la cendre de Z5 salit les récoltes', () => {
   const { s, G, Z } = artWorld(), A = M.air_lanes, F = M.fire, H = M.zone_state.BEAT.HOUR, T = M.settlement.SETTLEMENTS.filter((t) => t.r > 0).sort((a, b) => b.r - a.r)[0], W = () => M.climate.windOf(s), FL = M.data_world.MATH_CAPS.FLAGS; s.day = 5; assert(W().f >= 1 && A.skyAt(s, T.x, T.y) === 0, 'du vent, un ciel clair');

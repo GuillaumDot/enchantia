@@ -41,7 +41,7 @@ const THINGS = Object.freeze({
   palisade_burnt: O('Palissade', 120, 'planté'), signpost: O('Poteau', 30, 'planté'), laundry_line: O('Corde à linge', 5, 'planté'), torch_wall: O('Torche', 3, 'scellé'),
   tombstone_01: O('Pierre tombale', 160, 'scellé'), stump_01: O('Souche', 200, 'enraciné'), dead_tree_swamp: O('Arbre mort', 600, 'enraciné'), tree_dead_02: O('Arbre mort', 600, 'enraciné'),
   woodpile: O('Tas de bois', 350, 'tas'), haystack: O('Meule', 420, 'tas'), rubble_pile: O('Gravats', 800, 'tas'), campfire_01: O('Foyer', 40, 'tas'),
-  cave_entrance: O('Entrée de grotte', 9000, 'maçonné'), mushroom_cluster_01: O('Champignons', 1, 'enraciné')
+  cave_entrance: O('Entrée de grotte', 9000, 'maçonné'), sewer_mouth: O('Bouche d\'égout|f', 1200, 'maçonné'), sewer_shut: O('Bouche d\'égout|f', 1600, 'maçonné'), mushroom_cluster_01: O('Champignons', 1, 'enraciné')
 });
 const UNKNOWN = O('Objet', 0, 'maçonné'), ORE = O('Filon', 5000, 'enraciné');
 const WHY = Object.freeze({ maçonné: 'C\'est maçonné : rien ne le bougera.', planté: 'C\'est planté en terre.', scellé: 'C\'est scellé.', enraciné: 'Ça tient par les racines.', tas: 'Un tas ne se pousse pas : il se charge.' });

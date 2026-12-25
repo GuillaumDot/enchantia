@@ -73,7 +73,7 @@ export function refuseLine(s, i, k, why, h = 0, how = 'gift') {
   if (why === 'useless') return pick([`Qu'est-ce que je ferais ${ofA(k)} ?`, 'Avec le métier que je fais ? Ça ne me servirait à rien.', 'Je n\'en ai pas l\'usage. Vois avec quelqu\'un du métier.'], h);
   if (why === 'taste') return pick([w ? `Je n'aime pas ${the(k)}.` : 'Je n\'aime pas ça.', `${cap(so)} ? Très peu pour moi.`, 'Sans façon. Ça ne me réussit pas.'], h);
   if (why === 'known') return pick(['Je le savais déjà.', 'Tu ne m\'apprends rien.', 'On me l\'a déjà dit deux fois.'], h);
-  if (why === 'mine') return pick(['Ça ne me regarde pas.', 'Les affaires des autres, tu sais…', 'Et alors ? Je m\'occupe des miennes.'], h);
+  if (why === 'mine') return pick(['Ça ne me regarde pas.', 'Les affaires des autres, tu sais…', 'Et alors ? J\'ai bien assez de mes propres affaires.'], h);
   if (why === 'rich') return pick(['Quitter mon toit pour ça ? J\'ai de quoi vivre.', 'Ma bourse est pleine. Trouve quelqu\'un qui a faim.', 'Ça ne m\'intéresse pas. Je suis bien où je suis.'], h);
   return how === 'gift' ? pick(['Non merci, garde-le.', 'Ce n\'est pas la peine, vraiment.'], h) : pick(['Non merci, ça ne m\'intéresse pas.', 'Rien ne me manque aujourd\'hui.', 'Une autre fois, peut-être.', 'Je n\'en ai pas envie, voilà tout.'], h);
 }

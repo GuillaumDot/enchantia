@@ -10,7 +10,7 @@ import { factionIcon, repIcon, uiUrl } from './ui_status.js';
 import { kenCard } from './ui_ken.js'; import { meet, noteTalk } from './kin_know.js'; import { noteDialog } from './nemesis.js'; import { plateOf } from './ui_plate.js'; import { portraitOf } from './gfx_portrait.js';
 import { personOf } from './npc_names.js';
 import { TX, TX_JOBS } from './textile_jobs.js'; import { talkOpen, talkTurn } from './npc_patience.js'; import { talkStart, talkClock, talkStop } from './talk_clock.js'; import { famGroup, paceOf } from './talk_show.js';
-import { DLG_CSS } from './talk_css.js'; import { isAtBottom, scrollState, shouldAutoScroll, isScrollDrag, pushExchange } from './talk_read.js';
+import { renderTrade } from './ui_trade.js'; import { DLG_CSS } from './talk_css.js'; import { isAtBottom, scrollState, shouldAutoScroll, isScrollDrag, pushExchange } from './talk_read.js';
 const N = {}, P = {};
 const ROLE_FR = { guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit', priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur',
   merchant: 'Marchand', beggar: 'Mendiant', child: 'Enfant', wanderer: 'Vagabond', bandit: 'Brigand', raider_bow: 'Pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', carter: 'Roulier' };
@@ -45,6 +45,7 @@ function ui(app) {
   window.addEventListener('resize', () => { if (D.src) { aim(app, D); edge(D, q); } });
   window.addEventListener('keydown', (e) => {
     if (!D.src) return;
+    if (app.trade && app.trade.on) { if (e.code === 'Escape') renderTrade.back(app); return; } // la fenêtre de commerce tient l'écran (ui_trade.js)
     if (e.code === 'Escape') { if (D.fam && D.mode === 'root') { D.fam = null; render(app, D); } else closeDialog(app); } // Échap replie d'abord le tiroir ouvert
     const k = +e.key; if (k >= 1 && k <= 9) { const b = vis(D)[k - 1]; if (b && !b.disabled) b.click(); }
   });
@@ -79,12 +80,15 @@ function edge(D, q) { // fondus : du texte au-dessus, du texte dévoilé dessous
 // La réplique entière est posée d'avance, mots invisibles : la mise en page ne bouge plus pendant la frappe (plus de mot qui saute à la ligne).
 function say(D, text, add) {
   const from = add ? D.full.length + (D.full ? 1 : 0) : 0; D.full = add && D.full ? D.full + ' ' + text : text || '';
+  D.side = null; const z = D.el && D.el.querySelector('.dlg-side'); if (z) z.remove();
   if (!add) { D.shown = 0; D.pace = []; D.wi = 0; D.tw = 0; D.ws = []; D.ln = -1; D.pin = true; D.hand = false; D.to = 0; }
   const P0 = paceOf(D.full, from); D.pace.push(...P0); const q = D.el && D.el.querySelector('.dlg-say>p'); if (!q) return;
   if (!add) { q.textContent = ''; q.scrollTop = 0; q.className = ''; } else if (from) q.append(' ');
   for (const [a, b] of P0) { const w = document.createElement('span'); w.textContent = D.full.slice(a, b); q.appendChild(w); D.ws.push(w); }
   edge(D, q);
 }
+// Un compagnon s'en mêle (mate_voice.js) : son mot, sous la réplique, après elle.
+function aside(D, a) { D.side = { of: D.full, name: a.name, text: a.text }; const q = D.el && D.el.querySelector('.dlg-say>p'); if (!q) return; const w = document.createElement('div'), b = document.createElement('b'); w.className = 'dlg-side'; w.style.animationDelay = ((D.pace || []).reduce((n, x) => n + x[2], 0) + 0.4).toFixed(1) + 's'; b.textContent = a.name; w.append(b, a.text); q.after(w); }
 // Dévoile les mots jusqu'à D.shown ; la ligne qui naît sous le bord glisse en vue (défilement doux, pas de saut).
 function reveal(D) {
   const q = D.el && D.el.querySelector('.dlg-say>p'), all = D.shown >= D.full.length && D.pace.length - D.wi > 1; // tout d'un coup (toucher) : on reste où on lit
@@ -106,7 +110,7 @@ function head(app, D) {
   if (k && k.parentNode !== sayBox) sayBox.insertBefore(k, sayBox.querySelector('.dlg-log'));
 }
 function render(app, D) {
-  if (!D.el || !D.src) return;
+  if (!D.el || !D.src || renderTrade(app, D)) return; // on fait affaire : la balance remplace la liste (ui_trade.js)
   head(app, D); renderLog(D);
   const box = D.el.querySelector('.ch'), o = box.querySelector('.chl'), l = document.createElement('div'); let top = o && D.lm === D.mode ? o.scrollTop : 0; // même liste : on garde sa place
   box.textContent = ''; l.className = 'chl'; box.appendChild(l); D.lm = D.mode; // la liste défile, l'adieu reste en bas
@@ -155,14 +159,14 @@ function pick(app, D, k, label) {
   if (r.text !== undefined && r.text !== '') {
     if (prev) D.log = pushExchange(D.log, 'npc', prev);
     if (label && k !== 'bye') D.log = pushExchange(D.log, 'you', label);
-    say(D, r.text);
+    say(D, r.text); if (r.aside && !r.close) aside(D, r.aside);
   }
   if (r.close) { toast(app, r.text); closeDialog(app); return r; }
   render(app, D);
   return r;
 }
 function show(app, D, src, text) {
-  D.src = src; D.mode = 'root'; D.more = false; D.fam = null; D.nk = null; D.asked.clear(); D.log = []; D.drag = false; say(D, text);
+  D.src = src; D.mode = 'root'; D.direct = false; D.more = false; D.fam = null; D.nk = null; D.asked.clear(); D.log = []; D.drag = false; say(D, text);
   if (D.el) { D.el.hidden = false; render(app, D); requestAnimationFrame(() => D.el.classList.add('on')); document.body.classList.add('talking'); } // le reste de l'interface s'efface (ui_book.css)
   return D.full;
 }
@@ -172,7 +176,7 @@ export function openDialog(app, idx, greet, lead = '') { // lead : sa première 
   if (busy) { toast(app, busy.text); return busy.text; }
   D.idx = idx; app.talkIdx = idx;
   const qs = npcChoose.questState(s, idx), ico = [factionIcon(n, roleOf(s, idx, n))[0]]; if (qs) ico.push(['', 'ui_quest_available', 'ui_quest_active', 'ui_quest_ready'][qs]);
-  const met = meet(s, idx), cold = talkOpen(s, idx); // il se présente s'il t'apprécie ou s'il est bavard (kin_know.js) ; cold : il t'a déjà coupé court (npc_patience.js)
+  const met = meet(s, idx), cold = talkOpen(s, idx); if (cold) s._th = null; // (fâché, il n'attend plus de réponse : talk_thread.js) il se présente s'il t'apprécie ou s'il est bavard (kin_know.js) ; cold : il t'a déjà coupé court (npc_patience.js)
   const list = (m) => { const l = npcChoices(s, idx, m); return cold && m === 'root' ? l.filter((c) => !talkTurn.chat(c.k)) : l; }; // fâché : affaires seulement, plus de causette
   const doPick = (k) => (D.mode === 'root' && !D.src.far ? talkTurn(s, idx, k, () => npcChoose(s, idx, k)) : npcChoose(s, idx, k)); // sa patience selon ses priorités (mind.js)
   return show(app, D, { title: titleFor(s, idx), sub: roleFr(s, idx, n), at: null, ico, face: idx, list, pick: doPick, fem: !!personOf(s, idx).sex },
@@ -187,11 +191,12 @@ openDialog.sheet = (app, o) => {
   return show(app, D, { title: o.title, sub: o.sub, at: { x: o.x, y: o.y, far },
     list: () => (o.bye === '' ? o.menu : o.menu.concat({ k: 'bye', label: o.bye || 'Rien.' })), pick: (k) => (k === 'bye' ? { close: true } : { text: o.onPick(k), close: true }) }, o.text);
 };
-openDialog.pick = (app, k) => app.dlg && app.dlg.src ? pick(app, app.dlg, k) : null;
+openDialog.pick = (app, k, label) => app.dlg && app.dlg.src ? pick(app, app.dlg, k, label) : null;
+openDialog.tell = (app, text, mode = '') => { const D = app.dlg; if (!D || !D.src) return; if (D.full) D.log = pushExchange(D.log, 'npc', D.full); say(D, text); if (mode) D.mode = mode; render(app, D); }; // il répond à un geste de la balance
 export function closeDialog(app) {
   const D = app.dlg; if (!D || !D.src) return '';
   if (D.idx >= 0 && app.state) talkStop(app.state, D.idx); // il reprend sa journée
-  D.idx = -1; D.src = null; app.talkIdx = -1;
+  D.idx = -1; D.src = null; app.talkIdx = -1; if (D.el) renderTrade(app, D);
   kenCard(app, -1); if (D.el) { D.el.classList.remove('on'); document.body.classList.remove('talking'); setTimeout(() => { if (!D.src) D.el.hidden = true; }, 220); }
   return '';
 }
@@ -206,6 +211,6 @@ export function stepDialog(app, dt) {
   if (tc && tc.close) { say(D, tc.text); toast(app, tc.text); closeDialog(app); return false; }
   if (tc) say(D, tc.text, true);
   if (D.pace && D.wi < D.pace.length) { D.tw -= dt; while (D.tw <= 0 && D.wi < D.pace.length) { const w = D.pace[D.wi]; D.shown = Math.max(D.shown, w[1]); D.tw += w[2]; reveal(D); } reveal(D); }
-  return D.idx >= 0;
+  renderTrade.step(app, D); return D.idx >= 0;
 }
 openDialog.nameOf = nameOf; openDialog.roleFr = (s, i) => roleFr(s, i, getNpc(s, i, N));

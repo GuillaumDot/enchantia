@@ -63,7 +63,7 @@ function settle(s, dead, heir, tie) { // le flambeau passe : drapeaux, générat
   const d = getNpc(s, dead, N), h = getNpc(s, heir, O), eh = ext(s, heir), gen = (ext(s, dead).generation | 0) + 1;
   setNpc(s, dead, { bitFlags: d.bitFlags & ~FL.PLAYER });
   setNpc(s, heir, { bitFlags: (h.bitFlags | FL.PLAYER) & ~(FL.CIVIL | FL.ASLEEP | FL.FLEE | FL.EMPLOYEE), faction: 0, lanOwner: d.lanOwner, posture: 0 });
-  s.playerIdx = heir;
+  s.playerIdx = heir; if (s.wt) s.wt.nvt = s.wt.nvq = null; s._th = s._thd = null; // ce que le mort avait dit à chacun ne vaut pas pour lui (tid_known.js, talk_thread.js)
   Object.assign(eh, { generation: gen, kit: 2, name: eh.name || heroName(s, heir), status: eh.status || TIES[tie][1], belt: eh.belt || [null, null] });
   release(s, heir); delete eh.follow; delete eh.order; delete eh.stance; delete eh.hired; delete eh.work; delete eh.wf;
   const g = eh.gear || (eh.gear = { weapon: 'fists', armor: null }); eh.inv = eh.inv || {}; // ce qu'il porte entre dans son sac (inventory.js : l'objet équipé y reste, marqué)

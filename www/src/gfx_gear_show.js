@@ -8,7 +8,7 @@ import { GEAR_DATA } from './gear_data.js';
 import { place, bakeKit, kitMesh, METAL } from './gfx_carry_kit.js';
 import { armOf } from './arms.js';
 
-const H = Math.PI / 2, FACE = /^(shield|buckler|kite|pavise)$/, FLAT = /^(skin|purse|flask)$/, UP = /^(t_lantern|pack|big|basket|satchel)$/;
+const H = Math.PI / 2, FACE = /^(shield|buckler|kite|pavise)$/, FLAT = /^(skin|purse|flask)$/, UP = /^(t_lantern|pack|big|basket|satchel|hidebag)$/;
 const TOOL = { hatchet: 't_hatchet', pickaxe: 't_pick', sickle: 't_sickle', hammer: 't_hammer', tongs: 't_tongs', shovel: 't_shovel', hoe: 't_hoe', rod: 't_rod', torch: 't_torch', lantern: 't_lantern', saw: 't_saw', spade: 't_spade', broom: 't_broom', scythe: 't_scythe' };
 
 // Objet du jeu (clé du sac : sword_iron, pickaxe, waterskin…) -> [modèle, couleur du métal, bois] ; null s'il n'en a pas.

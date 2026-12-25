@@ -1,0 +1,94 @@
+[
+ {
+  "at": [
+   -52,
+   14
+  ],
+  "hour": 11,
+  "wait": 14,
+  "eval": "Promise.all(['state','combat'].map((m) => import('./src/' + m + '.js'))).then(([S,C]) => { const h = s.playerIdx, p = S.getNpc(s, h, {}), e = s.ext[h]; e.nosac = 1; e.inv = { dagger_bronze: 1, bread: 2 }; e.gear.weapon = 'dagger_bronze'; e.gear.armor = e.gear.armor || null; let P = null; for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (!P && !s.blocked(p.gridX + dx, p.gridY + dy)) P = [p.gridX + dx, p.gridY + dy]; const w = S.dispatchIntent(s, { type: 'spawn', npc: { gridX: P[0], gridY: P[1], zone: 1, faction: 0, bitFlags: 256, beastVar: 0, stage: 1 } }); window.__w = w; let near = 0; for (let i = 0; i < s.npcCount; i++) { const n = S.getNpc(s, i, {}); if (i !== h && i !== w && (n.bitFlags & 1) && Math.hypot(n.gridX - p.gridX, n.gridY - p.gridY) < 8) near++; } return { near, w, P, me: [p.gridX, p.gridY], bag: e.nosac }; })"
+ },
+ {
+  "wait": 3,
+  "eval": "Promise.all(['state','data_world'].map((m) => import('./src/' + m + '.js'))).then(([S,D]) => { const F = D.MATH_CAPS.FLAGS; S.setNpc(s, window.__w, { hp: 0, bitFlags: F.BEAST | F.CARCASS }); return S.getNpc(s, window.__w, {}).bitFlags; })"
+ },
+ {
+  "wait": 4,
+  "eval": "(() => { const a = document.querySelector('.joy-act'), lab = a && !a.hidden && a.textContent; if (lab) a.click(); return lab; })()"
+ },
+ {
+  "wait": 5,
+  "eval": "({ inv: s.ext[s.playerIdx].inv, dit: [...document.querySelectorAll('.lw,.loot,.win,.sheet,#toast')].filter((x) => x.offsetParent).map((x) => x.innerText.slice(0, 260)), boutons: [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent.trim().slice(0, 24)).filter(Boolean) })",
+  "shot": "/mnt/project-files/rendu/sac_peau_1_depecer.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => x.offsetParent && /Tout prendre/.test(x.textContent)); if (b) b.click(); return !!b; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "s.ext[s.playerIdx].inv"
+ },
+ {
+  "win": "inv",
+  "wait": 1,
+  "eval": "1"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const c = [...document.querySelectorAll('[data-drag=\"pelt\"]')].find((x) => x.offsetParent); if (c) for (const t of ['pointerdown', 'pointerup']) c.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 7, pointerType: 'touch', button: 0, clientX: 5, clientY: 5 })); return !!c; })()"
+ },
+ {
+  "wait": 1,
+  "eval": "[...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent.trim().slice(0, 24)).filter(Boolean)",
+  "shot": "/mnt/project-files/rendu/sac_peau_2_bouton.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetParent).find((x) => /Faire un sac/.test(x.textContent)); if (b) b.click(); return [!!b, s.ext[s.playerIdx].inv]; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "({ inv: s.ext[s.playerIdx].inv, dit: document.querySelector('.win-body').innerText.slice(-420) })",
+  "shot": "/mnt/project-files/rendu/sac_peau_3_fait.png"
+ },
+ {
+  "wait": 1,
+  "eval": "import('./src/ui_menus.js').then((U) => { U.openWindow(app, null); return 'fermé'; })"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { const m = ctx.entityMeshes.get(s.playerIdx + 1), c = ctx.camera.position; if (m.userData.mv) m.userData.mv.yaw = Math.atan2(m.position.x - c.x, m.position.z - c.z) + 0.5; ctx.cam.zoomT = 2.6; ctx.cam.idle = 0; const g = []; m.traverse((o) => { if (/bag|carry/i.test(o.name || '')) g.push(o.name + ':' + o.visible); }); return [g, m.userData.mv && +m.userData.mv.yaw.toFixed(2)]; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { const m = ctx.entityMeshes.get(s.playerIdx + 1), c = ctx.camera.position; if (m.userData.mv) m.userData.mv.yaw = Math.atan2(m.position.x - c.x, m.position.z - c.z) + 0.5; ctx.cam.zoomT = 2.6; ctx.cam.idle = 0; const g = []; m.traverse((o) => { if (/bag|carry/i.test(o.name || '')) g.push(o.name + ':' + o.visible); }); return [g, m.userData.mv && +m.userData.mv.yaw.toFixed(2)]; })()",
+  "shot": "/mnt/project-files/rendu/sac_peau_4_dos.png"
+ },
+ {
+  "eval": "Promise.all(['state','data_world','pocket'].map((m) => import('./src/' + m + '.js'))).then(([S, D, K]) => { const F = D.MATH_CAPS.FLAGS, h = S.getNpc(s, s.playerIdx, {}); let P = null; for (const [dx, dy] of [[1, 1], [2, 0], [0, 2], [-1, 1], [1, -1]]) if (!P && !s.blocked(h.gridX + dx, h.gridY + dy, s.playerIdx)) P = [h.gridX + dx, h.gridY + dy]; const i = S.dispatchIntent(s, { type: 'spawn', npc: { gridX: P[0], gridY: P[1], zone: 1, faction: 1, bitFlags: F.ALIVE | F.CIVIL, hp: 80, maxHp: 80 } }); s.ext[i] = Object.assign(s.ext[i] || {}, { nosac: 1, inv: { hide: 2, sinew: 1 } }); window.__p = i; return { i, P }; })"
+ },
+ {
+  "wait": 8,
+  "eval": "import('./src/pocket.js').then((K) => { const m = ctx.entityMeshes.get(window.__p + 1), t0 = s.tick, n = K.stepPocket.sew(s); window.__act = []; let k = 0; const it = setInterval(() => { const q = ctx.entityMeshes.get(window.__p + 1); window.__act.push([q && q.userData.rig && q.userData.rig.act, [...document.querySelectorAll('.bark')].filter((b) => b.offsetParent).map((b) => b.textContent)]); if (++k > 12) clearInterval(it); }, 250); return [n, s.ext[window.__p].inv, !!m, m && m.visible, t0]; })"
+ },
+ {
+  "wait": 1.5,
+  "eval": "new Promise((ok) => setTimeout(() => ok(window.__act), 2500))",
+  "shot": "/mnt/project-files/rendu/sac_peau_5_habitant.png"
+ },
+ {
+  "win": "craft",
+  "wait": 1,
+  "eval": "1"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('.cr-cell')].find((c) => /Sac en peau/.test(c.textContent)); if (b) b.click(); return !!b; })()"
+ },
+ {
+  "wait": 1,
+  "eval": "(document.querySelector('.win-body') || document.body).innerText.slice(0, 700)",
+  "shot": "/mnt/project-files/rendu/sac_peau_6_atelier.png"
+ }
+]

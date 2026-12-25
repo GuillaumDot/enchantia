@@ -13,6 +13,7 @@ const B = {
     for (const x of [-0.11, 0.11]) put(L, BOX(), KC.leather2, x, 0, 0.1, 0.04, 0.44, 0.012); },
   big: (L) => { put(L, SPH(9, 7), KC.linen, 0, 0, 0, 0.27, 0.36, 0.19); put(L, BOX(), 0x585040, 0, -0.18, 0.02, 0.42, 0.2, 0.26);
     for (const y of [-0.12, 0.12]) put(L, TOR(0.08, 14), KC.rope, 0, y, 0, 0.26, 0.2, 0.5, PI / 2, 0, 0); put(L, CYL(8, 0.09, 0.09), 0x5a3a32, 0, 0.38, 0, 1, 0.5, 1, 0, 0, PI / 2); },
+  hidebag: (L) => { put(L, SPH(9, 7), 0x6a5138, 0, -0.03, 0, 0.17, 0.2, 0.1); put(L, SPH(7, 5), 0x7d6244, 0, 0.17, 0, 0.09, 0.06, 0.06); put(L, TOR(0.14, 10), KC.rope, 0, 0.14, 0, 0.07, 0.05, 0.1, PI / 2, 0, 0); }, // sac en peau : poche de fourrure, col froncé d'un tendon
   basket: (L) => { put(L, CYL(10, 0.2, 0.14), KC.straw, 0, 0, 0, 1, 0.55, 1); put(L, TOR(0.12, 14), 0x6e5c3a, 0, 0.27, 0, 0.2, 0.2, 0.2, PI / 2, 0, 0);
     for (let k = 0; k < 4; k++) put(L, SPH(6, 5), k & 1 ? 0x4e6a2e : 0x7a5a32, Math.cos(k * 1.6) * 0.09, 0.28, Math.sin(k * 1.6) * 0.09, 0.06, 0.05, 0.06); },
   roll: (L, o) => { const l = o.long ? 0.62 : 0.5, r = o.long ? 0.07 : 0.085; put(L, CYL(8, r, r), o.long ? 0x5a5040 : 0x5a3a32, 0, 0, 0, 1, l, 1, 0, 0, PI / 2);
@@ -42,13 +43,13 @@ const B = {
   sack: (L) => { put(L, SPH(8, 6), KC.linen, 0, 0.12, 0, 0.24, 0.13, 0.15); put(L, CYL(5, 0.02, 0.03), KC.rope, 0.24, 0.12, 0, 1, 0.08, 1, 0, 0, PI / 2); },
   hide: (L) => { put(L, CYL(8, 0.1, 0.1), 0x5e4a38, 0, 0.1, 0, 1, 0.56, 1, 0, 0, PI / 2); for (const x of [-0.18, 0.18]) put(L, TOR(0.1, 10), KC.leather2, x, 0.1, 0, 0.105, 0.105, 0.105, 0, PI / 2, 0); }
 };
-// Pièces d'un objet porté (clé d'objet du sac ou nom de gfx_carry : satchel, pack, big, basket, roll, purse, flask…). null si inconnu.
+// Pièces d'un objet porté (clé d'objet du sac ou nom de gfx_carry : satchel, pack, big, basket, hidebag, roll, purse, flask…). null si inconnu.
 export function gearParts(key, o = {}) { const p = packed(key, o); if (p) return p; const f = B[key]; if (!f) return null; const L = []; f(L, o); return L; }
 gearParts.has = (k) => !!B[k];
 
 // L'objet modelé (gear_pack.js) ramené aux conventions ci-dessus : sac et couverture tournés face au corps et centrés en profondeur, outil
 // de ceinture le fer juste au-dessus du passant, long objet centré (tranchant vers +X), couteau au fourreau pointe en bas.
-const BAGS = { satchel: 1, pack: 1, big: 1, basket: 1, roll: 1 }, AT_BELT = { hatchet: 't_hatchet', hammer: 't_hammer', sickle: 't_sickle', tongs: 't_tongs' };
+const BAGS = { satchel: 1, pack: 1, big: 1, basket: 1, hidebag: 1, roll: 1 }, AT_BELT = { hatchet: 't_hatchet', hammer: 't_hammer', sickle: 't_sickle', tongs: 't_tongs' };
 const LONGS = { pickaxe: 't_pick', rod: 't_rod', staff: 'staff', shovel: 't_shovel', scythe: 't_scythe', pitchfork: 'pitchfork', hoe: 't_hoe' }, SAME = { torch: 't_torch', lantern: 't_lantern', purse_big: 'purse' };
 function packed(key, o) {
   const k = key === 'roll' && o.long ? 'roll_long' : AT_BELT[key] || LONGS[key] || SAME[key] || key, p = GEAR_DATA[k] ? gearPack(k, { sheath: k === 'knife' ? 1 : 0 }) : null; if (!p) return null;

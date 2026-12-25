@@ -125,7 +125,7 @@ export function wakeUp(s) {
   if (!s || s.playerIdx < 0) return false;
   const was = !!s.settings.nap; delete s.settings.nap;
   if (!s.combat) for (let i = 0; i < s.npcCount; i++) { const f = getNpc(s, i, N).bitFlags; if (f & FL.COMBAT) setNpc(s, i, { bitFlags: f & ~FL.COMBAT }); }
-  flag(s, party(s), false);
+  const z = (s.wt && s.wt.mate && s.wt.mate.nap) || {}; flag(s, party(s).filter((i) => !z[i]), false); // celui que le héros avait envoyé dormir dort encore (mate_bed.js)
   s.graceT = s.tick + REST.grace;
   if (was && getNpc(s, s.playerIdx, N).bitFlags & FL.ALIVE) s.events.push({ t: 'wake', idx: s.playerIdx, grace: REST.grace, tick: s.tick });
   return was;

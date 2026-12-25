@@ -90,6 +90,6 @@ export function wakeUp(s, i, by = s.playerIdx) {
   const n = getNpc(s, i, N), t = traitsOf(s, i).temper.k, night = s.minute < 360 || s.minute >= 1260, h = hash2D(i, s.tick, s.seed) >>> 0;
   setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); s.events.push({ t: 'woken', idx: i, by });
   const hot = t === 'hot' || t === 'proud' || (night && t !== 'gentle');
-  if (by === s.playerIdx) addOpinion(s, i, -(hot ? DISPO.wakeHot : DISPO.wake));
+  if (by === s.playerIdx && !(s.ext[i] && s.ext[i].follow)) addOpinion(s, i, -(hot ? DISPO.wakeHot : DISPO.wake));
   return hot ? { line: pick(L.grumpy, h), talk: false } : { line: pick(L.woken, h), talk: true };
 }

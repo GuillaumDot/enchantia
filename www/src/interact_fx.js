@@ -118,7 +118,7 @@ export function actInteract(app, it) {
 }
 
 const LOOTY = { env: 1, butcher: 1, beast: 1 }; // récolte / dépeçage (+ feu ramassé, plat cuisiné) : le gain s'affiche dans la fenêtre de fouille ; objet au sol : pris d'un geste s'il est seul
-const subOf = (m) => (m || '').replace(/^(Butin|Coffre) : .*$/, '').replace(/\+ [^(—]*/, '').replace(/[()—]|: *$/g, ' ').trim();
+const subOf = actInteract.sub = (m) => (m || '').replace(/^Coffre : .*$|^Butin : .*?(\. |$)/, '').replace(/\+ [^(—]*/, '').replace(/[()—]|: *$/g, ' ').trim();
 
 function run(app, it, pm, x, z) {
   const s = app.state, t0 = s.day * 1440 + s.minute, o = it.opt || (it.menu && it.menu[0] && it.menu[0].k) || it.kind, dom = typeof document !== 'undefined', ty = targetPos(app, it)[1];

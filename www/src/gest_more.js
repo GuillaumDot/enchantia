@@ -16,6 +16,7 @@ export function actMore(kind, o, sub, tall) {
   if (kind === 'well') return ['crank', -1, 4.8, 0.9]; // le puits (well_use.js) : on tourne la manivelle du treuil, comme l'habitant (water_goals.js)
   if (kind === 'heft') return o === 'push' ? ['push_heavy', -1, 2.5, 1] : o === 'pull' ? ['pull_drag', -1, 2.5, 1] : null; // l'objet bouge pendant la tenue ; soulever, porter, poser : gfx_tote.js
   if (sub === 'cart' && o === 'push') return ['push_heavy', -1, 3, 1.1]; // épaule à la ridelle, on pousse la charrette embourbée
+  if (sub === 'under') return o === 'ug_shut' ? ['set_down', -1, 0, 0.95] : ['lift_arms', -1, 0, 0.95]; // la grille d'un égout, les pierres d'une bouche : à deux mains (sewer_fx.js)
   if (kind === 'doc' && o === 'write') return ['write_desk', -1, 3.5, 9];
   if (kind === 'job') return sub ? [sub, -1, 3.2, 9] : null; // à l'ouvrage du patron : la boucle du métier, tenue 3 s, relancée toutes les 3 min de jeu (boss_day.js)
   if (kind === 'room' || kind === 'ward' || kind === 'world') { const g = BY_SUB[sub]; if (g) return g; }

@@ -1,0 +1,40 @@
+[
+ {
+  "at": [
+   29,
+   43
+  ],
+  "wait": 4,
+  "eval": "Promise.all(['state','sim_core','inn_stay','interiors','levels','combat','fold','data_world'].map((m) => import('./src/' + m + '.js'))).then(([ST, SC, IN, IR, LV, CB, FO, DW]) => { const F = DW.MATH_CAPS.FLAGS, me = s.playerIdx; window.__rm = IR.ROOMS.find((r) => r.town === 0 && r.type === 'tavern'); window.__to = (h, x, y) => { let n = 0; const d0 = s.day, end = h < s.minute / 60 ? d0 + 1 : d0; while ((s.day < end || s.minute < h * 60) && n++ < 9000) { ST.setNpc(s, me, { gridX: x, gridY: y, hunger: 10, thirst: 5, fatigue: 0, hp: 200 }); SC.simTick(s); s.events.length = 0; if (s.combat) { let g = 0; window.__cb = (window.__cb || 0) + 1; while (s.combat && g++ < 3000) CB.runAiTurn(s, s.combat.slots[s.combat.turn]); s.combat = null; } } app.ctx.needsResync = true; return (s.minute / 60).toFixed(2); }; window.__st = () => { const o = [], N = {}; for (const i of IN.guestsOf(s)) { const g = s.ext[i].lg; if (g[0] !== window.__rm.id) continue; ST.getNpc(s, i, N); const mesh = app.ctx.entityMeshes.get(i + 1); o.push([i, IN.phaseOf(s, i), IR.roomAt(N.gridX, N.gridY) === window.__rm ? 'dedans' : 'dehors', 'niv ' + FO.levelOf(N.gridX), FO.realX(N.gridX) + ',' + N.gridY, N.bitFlags & F.ASLEEP ? 'dort' : 'debout', 'lit ' + FO.realX(g[4]) + ',' + g[5], 'f' + g[6], mesh && mesh.visible ? (window.__pose ? window.__pose(mesh) : '') + 'vu y ' + mesh.position.y.toFixed(2) + ' ' + mesh.position.x.toFixed(1) + ',' + mesh.position.z.toFixed(1) : '-'].join(' ')); } const Q = app.ctx.world && app.ctx.world.pallets; return { nattes: Q ? [...Q].map(([i, r]) => i + ' ' + r.position.toArray().map((v) => v.toFixed(2)) + ' tourne ' + r.userData.yaw.toFixed(1)) : [], h: (s.minute / 60).toFixed(2), combats: window.__cb || 0, o }; }; window.__pose = (m) => { const u = m.userData, K = u.rig && u.rig.lods[u.rig.cur], h = K && K.root.getObjectByName('Head'), b = K && K.root.getObjectByName('Hips'); if (!h || !b) return ''; const V = m.position.clone(), a = h.getWorldPosition(V).y, c = b.getWorldPosition(V).y; return 'tete ' + (a - m.position.y).toFixed(2) + ' hanches ' + (c - m.position.y).toFixed(2) + ' ' + (u.act || '') + ' '; }; window.__climb = (k) => LV.setLevel.climb(s, window.__rm, k); return window.__to(21.4, 29, 43); })"
+ },
+ {
+  "wait": 7,
+  "eval": "window.__st()",
+  "shot": "/mnt/project-files/rendu/auberge-nuit/1-salle-le-soir.png"
+ },
+ {
+  "wait": 0.2,
+  "eval": "window.__to(0.7, 29, 43)"
+ },
+ {
+  "wait": 0.2,
+  "eval": "window.__climb(1)"
+ },
+ {
+  "wait": 45,
+  "eval": "window.__st()",
+  "shot": "/mnt/project-files/rendu/auberge-nuit/2-etage-la-nuit.png"
+ },
+ {
+  "wait": 0.2,
+  "eval": "window.__climb(0)"
+ },
+ {
+  "wait": 0.2,
+  "eval": "window.__to(5.6, 29, 43)"
+ },
+ {
+  "wait": 6,
+  "eval": "window.__st()"
+ }
+]

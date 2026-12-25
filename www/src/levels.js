@@ -52,7 +52,7 @@ setLevel.climb = (s, r, k) => {
 };
 
 // À chaque pas : le héros n'est plus dans la pièce dont on montre l'étage, elle revient au rez-de-chaussée ; héritier trouvé au lit à l'étage, on y va.
-// Une fois par minute de jeu : personne ne reste coincé hors de vue avec une affaire dehors (recruté, en route, appelé au guet).
+// Une fois par minute de jeu : personne ne reste coincé hors de vue avec une affaire dehors (recruté, en route, appelé au guet) ; e.lg : roulier ou éclaireur couché à l'auberge.
 export function stepLevels(s, minute = false) {
   const p = s.playerIdx, S = s.settings || {}; if (p < 0) return;
   const h = getNpc(s, p, P), up = levelOf(h.gridX); if (up !== null) { const r = roomAt(h.gridX, h.gridY); if (!r || !setLevel(s, r, up)) setNpc(s, p, { gridX: realX(h.gridX) }); getNpc(s, p, P); }
@@ -63,7 +63,7 @@ export function stepLevels(s, minute = false) {
     const n = getNpc(s, i, N), r = roomAt(x, n.gridY), e = s.ext[i] || {}, rt = s.rt && s.rt[i], lost = !r || !r.levels || !roomAt.level(r, levelOf(x));
     if (!lost && (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.PRISON)) continue;
     if (!lost && levelOf(x) === r.lv) { setNpc(s, i, { gridX: realX(x) }); continue; }
-    const away = (e.follow && e.order !== 'hold') || e.go || e.cart !== undefined || (s.wd && s.wd.up[i] !== undefined) || (rt && !rt.in && s.tick - rt.seen < 20) || n.bitFlags & (FL.COMBAT | FL.FLEE); if (!lost && !away) continue;
+    const away = (e.follow && e.order !== 'hold') || (!e.lg && (e.go || e.cart !== undefined)) || (s.wd && s.wd.up[i] !== undefined) || (rt && !rt.in && s.tick - rt.seen < 20) || n.bitFlags & (FL.COMBAT | FL.FLEE); if (!lost && !away) continue;
     const c = lost ? e.home || [realX(x), n.gridY] : r.out; setNpc(s, i, { gridX: Math.round(c[0]), gridY: Math.round(c[1]) }); if (rt) { rt.in = 0; rt.rw = null; rt.path = null; }
   }
 }

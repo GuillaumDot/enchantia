@@ -143,6 +143,7 @@ export function stepNpcRoutines(s) {
     // traqueur annoncé (s.th, threat.js) : c'est lui qui le déplace
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i])) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
     if (up && up[i] !== undefined) { const r = rtOf(s, i, n); r.act = 'watch'; r.tx = n.gridX; r.ty = n.gridY; r.seen = s.tick; continue; } // sur le chemin de ronde : ward_wall.js le mène
+    if (e && e.lg && !e.follow && stepNpcRoutines.lodge && stepNpcRoutines.lodge(s, i, n, rtOf(s, i, n), p)) { moved++; continue; } // sa nuit à l'auberge (inn_night.js) : roulier et éclaireur compris
     if (e && (e.follow || e.tamed || e.cart !== undefined || e.go)) continue; // compagnon : interact_beast.stepCompanions ; cheval attelé : caravan.js ; éclaireur en route : explorers.js
     if (Math.abs(realX(n.gridX) - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
     const ov = reactOf(s, i) || haulOf(s, i); // réaction en cours (npc_react.js) : à l'abri / veillée remplacent l'emploi du temps, le combat le suspend
@@ -196,7 +197,8 @@ export function npcActivity(s, idx) {
 
 // Le PNJ i dort-il à cette heure ? (stepAmbientLife : hors de la bulle, mêmes horaires que la routine, loups nocturnes compris)
 stepNpcRoutines.sleeps = (s, i, n) => {
-  const e = s.ext && s.ext[i]; if (e && (e.follow || e.tamed || e.go)) return false; // éclaireur en route, compagnon : il vit au rythme du héros, pas à celui de son espèce
+  const e = s.ext && s.ext[i]; if (e && (e.follow ? !e.go : e.lg)) return !!(n.bitFlags & FL.ASLEEP); // compagnon : il dort quand on le lui dit (mate_bed.js) ; client de l'auberge : inn_stay.js le couche et le lève
+  if (e && (e.tamed || e.go)) return false; // bête domptée, éclaireur en route : jamais à l'horaire de son espèce
   if (e && e.cart > 0 && stepNpcRoutines.cart) { const z = stepNpcRoutines.cart(s, i, n); if (z !== undefined) return z; } // roulier au bivouac (cart_camp.cartSleeps, posé par sim_core)
   const r = s.rt && s.rt[i];
   if (r && s.tick - r.seen < 20) return !!(n.bitFlags & FL.ASLEEP); // dans la bulle : la routine décide
@@ -208,6 +210,6 @@ stepNpcRoutines.sleeps = (s, i, n) => {
 // Un habitant occupé à un but (hold, mind.js) marche déjà lui-même : son ancre est sa place.
 stepNpcRoutines.anchors = (s) => {
   const a = new Int16Array(s.npcCount * 2).fill(-32768);
-  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], r = s.rt && s.rt[i], c = e && !e.follow && !e.tamed && !e.go && ((r && r.in && e.house) || levelOf(getNpc(s, i, N).gridX) !== null || getNpc(s, i, N).gridX < -1024 || (stepNpcRoutines.hold && stepNpcRoutines.hold(s, i)) ? [getNpc(s, i, N).gridX, getNpc(s, i, N).gridY] : e.home || e.den); if (c) { a[i * 2] = c[0]; a[i * 2 + 1] = c[1]; } } // rentré chez soi : l'ancre est sa place (lit, siège), le Worker ne le déplace pas
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], r = s.rt && s.rt[i], c = e && !e.follow && !e.tamed && (!e.go || e.lg) && ((r && r.in && e.house) || e.lg || levelOf(getNpc(s, i, N).gridX) !== null || getNpc(s, i, N).gridX < -1024 || (stepNpcRoutines.hold && stepNpcRoutines.hold(s, i)) ? [getNpc(s, i, N).gridX, getNpc(s, i, N).gridY] : e.home || e.den); if (c) { a[i * 2] = c[0]; a[i * 2 + 1] = c[1]; } } // rentré chez soi : l'ancre est sa place (lit, siège), le Worker ne le déplace pas
   return a;
 };

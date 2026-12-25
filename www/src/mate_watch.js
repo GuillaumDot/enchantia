@@ -10,14 +10,14 @@ import { koNow } from './afflict.js';
 import { lineOf } from './mate_lines.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, O = {};
-export const WATCH = Object.freeze({ shift: 120, start: 19 * 60, alone: 180, see: 8, ward: 3 }); // minutes ; minutes ; minutes ; cases ; cases de plus
+export const WATCH = Object.freeze({ shift: 120, start: 19 * 60, alone: 180, see: 8, ward: 3, spent: 190 }); // minutes ; minutes ; minutes ; cases ; cases de plus ; fatigue de qui ne tiendrait pas la veille
 const armed = (s, i) => { const g = s.ext[i] && s.ext[i].gear; return !!(g && g.weapon && g.weapon !== 'fists'); };
 const sinceDusk = (m) => (((m - WATCH.start) % 1440) + 1440) % 1440;
 
 // Ceux qui peuvent veiller (humains, debout), du plus sûr au moins sûr : rang, arme.
 export function watchers(s, who) {
   const L = who.filter((i) => { const n = getNpc(s, i, N); return n.bitFlags & FL.ALIVE && !(n.bitFlags & FL.BEAST) && !koNow(s, i); });
-  const f = s.wt && s.wt.wait && s.wt.wait.first, v = (i) => (i === f ? 1e4 : 0) + getNpc(s, i, N).level * 4 + (armed(s, i) ? 8 : 0) - i * 1e-3; // « je prends le premier tour » (mate_serve.js)
+  const f = s.wt && s.wt.wait && s.wt.wait.first, z = s.wt && s.wt.mate && s.wt.mate.nap, v = (i) => (i === f ? 1e4 : 0) - (z && z[i] ? 1e3 : 0) - (getNpc(s, i, N).fatigue >= WATCH.spent ? 60 : 0) + getNpc(s, i, N).level * 4 + (armed(s, i) ? 8 : 0) - i * 1e-3; // « je prends le premier tour » (mate_serve.js) ; celui qu'on a envoyé dormir (mate_bed.js), puis les épuisés, passent en dernier
   return L.sort((a, b) => v(b) - v(a));
 }
 
@@ -52,7 +52,9 @@ const W = { on: -1, foe: -1, see: WATCH.see, t0: 0 };
 const clock = (s) => (s.day | 0) * 1440 + (s.minute | 0);
 function flag(s, i, on) { if (i < 0) return; const f = getNpc(s, i, N).bitFlags; if (f & FL.ALIVE) setNpc(s, i, { bitFlags: on ? f | FL.ASLEEP : f & ~FL.ASLEEP }); }
 export const WARD = {
+  tuck: null, // posé par mate_order : ceux qui saignent sont pansés avant de fermer l'œil (mate_heal.dress.all)
   who(s, list) { // la liste des dormeurs, sans le veilleur de cette heure
+    if (WARD.tuck) WARD.tuck(s, list);
     const m = mates(s); W.t0 = clock(s); W.on = shiftOf(s, m, 0); W.foe = -1; W.see = WATCH.see + (s.wt && s.wt.wait && s.wt.wait.ward ? WATCH.ward : 0);
     if (W.on >= 0) s.events.push({ t: 'mate_say', idx: W.on, k: 'watch', text: lineOf(s, W.on, 'watch'), tick: s.tick });
     return list.filter((i) => i !== W.on);

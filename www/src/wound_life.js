@@ -5,7 +5,7 @@
 // de lui selon ce qu'il a : l'habitant d'un bourg lave son linge et le recoud avec l'étoffe du bourg (economy.js : un bourg à court de
 // toile reste en guenilles), le hors-la-loi garde le sang séché, la bête lèche ses plaies ; la recrue se panse avec ses propres bandages.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js';
+import { getNpc, setNpc } from './state.js';
 import { armOf } from './combat_body.js';
 import { armOf as armInfo } from './arms.js';
 import { townOf, GOODS } from './economy.js';
@@ -95,7 +95,7 @@ export function stepWoundsDay(s) {
 
 function tend(s, i, e, n) {
   const m = marksOf(e, {}), mine = e.follow || e.tamed, town = !mine && n.faction === 1 && !(n.bitFlags & (FL.HOSTILE | FL.BEAST)) && (e.house || e.home) ? townOf(s, e.town) : null;
-  if (mine) { if (!(n.bitFlags & FL.BEAST) && (e.inv && e.inv.bandage > 0) && m.cut.some((v, z) => v >= 2 && !m.band[z]) && bandageWound(s, i) >= 0) e.inv.bandage--; return; } // la recrue se panse avec ses bandages
+  if (mine) { if (!(n.bitFlags & FL.BEAST) && (e.inv && e.inv.bandage > 0) && m.cut.some((v, z) => v >= 2 && !m.band[z]) && bandageWound(s, i) >= 0) { e.inv.bandage--; if (n.injuryFlags & 32) setNpc(s, i, { injuryFlags: n.injuryFlags & ~32 }); } return; } // la recrue se panse avec ses bandages
   if (n.bitFlags & FL.BEAST || n.faction >= 2) { if (n.bitFlags & FL.BEAST || s.day % 2 === 0) dry(s, i, m); return; } // la bête lèche ses plaies ; le brigand garde ses taches
   if (!(e.house || e.home)) return; // sans foyer ni linge de rechange : les taches et les trous restent (le mendiant)
   washMarks(s, i);

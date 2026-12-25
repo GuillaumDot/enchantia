@@ -40,13 +40,6 @@ export const MATE_LINES = Object.freeze({
   town: ['%n. Enfin un toit.', 'Voilà %n.'],
   morning: ['Bien dormi ?', 'Debout, la journée commence.']
 });
-// Causeries du soir : la première réplique, la réponse.
-export const BANTER = Object.freeze([
-  ['Tu crois qu\'on mangera chaud demain ?', 'Si personne ne brûle le ragoût, oui.'], ['Tu ronfles, tu sais.', 'Moi ? Jamais.'],
-  ['D\'où tu viens, au juste ?', 'D\'un bourg où il pleut plus qu\'ici.'], ['Le chef sait où il va ?', 'Mieux que nous, j\'espère.'],
-  ['J\'ai mal aux pieds.', 'Tout le monde a mal aux pieds.'], ['Tu as entendu ce bruit ?', 'Le vent. Dors.'],
-  ['Ma mère disait qu\'il ne faut jamais dormir sans feu.', 'Elle avait raison, la tienne.'], ['Tu sais compter les étoiles ?', 'Jusqu\'à ce que je m\'endorme.']
-]);
 const TONE = { grim: (t) => t.replace(/[.!]$/, '…'), jovial: (t) => t, proud: (t) => t, hot: (t) => t.replace(/\.$/, ' !') };
 const BEASTS = ['loup', 'sanglier', 'ours', 'cerf', 'wyrm'], LORE = ['Ça chasse en meute.', 'Ça charge tête baissée.', 'Puissant, mieux vaut l\'éviter.', 'Ça fuit au moindre bruit.', 'Ça crache, puis ça reprend son souffle.'];
 
@@ -60,4 +53,3 @@ export function lineOf(s, i, k, o = {}) {
   const f = TONE[traitsOf(s, i).temper.k];
   return f ? f(t) : t;
 }
-lineOf.banter = (s, a) => BANTER[(hash2D(a, s.day | 0, (s.seed | 0) ^ 0xba7) >>> 0) % BANTER.length];

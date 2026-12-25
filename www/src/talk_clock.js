@@ -13,7 +13,7 @@ import { scheduleAct, stepNpcRoutines } from './npc_routine.js';
 // Minutes de jeu (= secondes réelles) selon ce qui l'occupe ; tpm : pas par minute ; warn : part du temps où il presse ; gone : pas où il
 // passe son chemin ; look : minutes regardées dans son emploi du temps ; floor : de quoi lire l'accueil et une réponse.
 export const CLOCK = Object.freeze({ tpm: 10, warn: 0.6, gone: 300, look: 60, floor: 12,
-  min: Object.freeze({ urgent: 15, quest: 25, plan: 35, sleep: 20, watch: 20, work: 45, job: 180, free: 240, child: 90, roam: 60 }) });
+  min: Object.freeze({ urgent: 15, quest: 25, plan: 35, sleep: 20, watch: 20, work: 45, job: 180, deal: 180, free: 240, child: 90, roam: 60 }) });
 const URGENT = /^(eat|heal|nurse)$/, DUTY = /^(work|watch|patrol|drill|sleep|eat)$/, JOB = /^(merchant|beggar|priest|innkeeper)$/;
 const TEMPER = { gentle: 2, jovial: 2, curious: 2, loyal: 1, pious: 1, dreamy: 1, stoic: 1, hot: -2, grim: -2, proud: -1, wary: -1, thrifty: -1 };
 const ACT = { sleep: 'sleep', watch: 'watch', work: 'work', drill: 'work', patrol: 'work', social: 'free', eat: 'free', drink: 'free', shelter: 'free', play: 'child' };
@@ -32,7 +32,7 @@ const st = (s) => s._tc || (s._tc = new Map());
 // Le temps qu'a l'habitant i pour parler : { min (minutes de jeu), why (clé de LEAVE / WARN) } ; min Infinity : il ne part pas.
 export function talkBudget(s, i) {
   const n = getNpc(s, i, {}), e = s.ext[i] || {}, r = s.rt && s.rt[i], role = npcRole(n, e), m = s.mind && s.mind[i], op = e.op | 0;
-  if (e.follow === s.playerIdx || (s.arrest && s.arrest.by === i)) return { min: Infinity, why: '' }; // compagnon ; le garde qui t'arrête
+  if (e.follow || (s.arrest && s.arrest.by === i)) return { min: Infinity, why: '' }; // compagnon ; le garde qui t'arrête
   const act = r ? r.act : '', kind = r ? r.kind : role === 'child' ? 'child' : 'civil';
   let why = ACT[act] || 'roam'; if (why === 'work' && JOB.test(role)) why = 'job';
   let min = CLOCK.min[why];
@@ -67,6 +67,9 @@ export function talkClock(s, i) {
   if (!P.warned && el >= P.tl * CLOCK.warn) { P.warned = 1; return { text: WARN[P.why] || WARN[''] }; }
   return null;
 }
+
+// On fait affaire : de quoi regarder et peser, même chez qui n'avait qu'un moment ; seul celui qui court à une urgence n'attend pas.
+talkClock.deal = (s, i) => { const P = s._tc && s._tc.get(i); if (!P || !P.open || URGENT.test(P.why)) return; const tl = s.tick - P.t0 + CLOCK.min.deal * CLOCK.tpm; if (tl > P.tl) { P.tl = tl; P.warned = 0; } };
 
 // Fin du dialogue côté héros (Au revoir, éloignement) : l'habitant reprend sa journée.
 export function talkStop(s, i) { const P = s._tc && s._tc.get(i); if (P) P.open = 0; }

@@ -82,7 +82,7 @@ cross.first = []; // ce qui passe avant la causerie : (s, a, b, h) => nombre de 
 // a dit x.line à b, qui répond x.reply, chacun de sa voix (voice.js) : événement, et bulles si le héros est à portée d'oreille.
 function say(s, a, b, x, h = 0) {
   x.line = voiced(s, a, x.line, h); x.reply = voiced(s, b, x.reply, h >>> 7);
-  s.events.push({ t: 'cross', a, b, k: x.k, line: x.line, reply: x.reply, day: s.day, tick: s.tick });
+  s.events.push({ t: 'cross', a, b, k: x.k, line: x.line, reply: x.reply, day: s.day, tick: s.tick, ...(x.id ? { f: { line: x.line, lvl: x.lvl | 0, id: x.id } } : null) });
   overheard(s, a, b, x); return x;
 }
 cross.say = say;
@@ -104,7 +104,7 @@ function tiding(s, a, b) {
   if (!best) return null;
   const line = factLine(s, best); if (!line) return null;
   const no = cross.deaf ? cross.deaf(s, a, b, best) : ''; if (no) return { by: a, k: 'news', id: 'n:' + best.i, lvl: best.lv, line: `Tu sais la nouvelle ? ${line}`, reply: no }; // il n'en a que faire : il ne la répétera pas (refuse.js)
-  give(s, b, best.i);
+  give(s, b, best.i); if (cross.gave) cross.gave(s, a, b, best.i);
   return { by: a, k: 'news', id: 'n:' + best.i, lvl: best.lv, line: `Tu sais la nouvelle ? ${line}`, reply: best.lv >= 2 ? 'Pas possible… Il faut que je le dise aux miens.' : 'Ah ? Je ne savais pas.' };
 }
 // Un souvenir que a garde et que b ne sait pas (le plus fort d'abord) : b le garde aussi.

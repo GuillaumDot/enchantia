@@ -42,7 +42,7 @@ function chatMore(s, a, b, h) {
 }
 chatMore.more = []; // maître et apprenti, expédition (life_tick)
 // « Qui es-tu ? » d'un prodige : il le sait, ou le héros le devine le premier en l'écoutant.
-function whoMore(s, i) { const f = giftOf(s, i); if (!f) return ''; const t = giftLine(s, i); if (!revealed(s, i)) reveal(s, i, f, -1); return t; }
+function whoMore(s, i, look = false) { const f = giftOf(s, i); if (!f) return ''; const t = giftLine(s, i); if (!look && !revealed(s, i)) reveal(s, i, f, -1); return t; }
 
 // Branche tout (monde neuf ou rechargé) ; sans effet la deuxième fois.
 export function installMemory(s) {

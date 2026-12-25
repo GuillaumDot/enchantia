@@ -38,7 +38,7 @@ export function kinWord(s, i, j) {
 export function nameFor(s, i, j, to = -1) {
   if (j <= -10) return BEAST_FR[-10 - j] ? BEAST_FR[-10 - j][0] : 'une bête';
   if (j < 0 || j >= s.npcCount) return 'quelqu\'un';
-  if (j === s.playerIdx && !knows(s, i, j)) return fem(s, j) ? 'l\'étrangère' : 'l\'étranger';
+  if (j === s.playerIdx && !knows(s, i, j) && !(s.ext[i] && s.ext[i].follow)) return fem(s, j) ? 'l\'étrangère' : 'l\'étranger';
   const k = kinWord(s, i, j), nm = personOf(s, j).first; return k ? `${k} ${nm}` : nm;
 }
 
@@ -48,15 +48,15 @@ export function memLine(s, i, m, to = -1) {
   const k = MK[m[1]][0], a = m[2], b = m[3], when = agoFr(s, m[0]), where = (memLine.place && memLine.place(s, m, to)) || atFr(m[4]); // le lieu qu'il a baptisé (toponym.js)
   let core = '';
   if (k === 'slay') { const X = BEAST_FR[m[6]] ? BEAST_FR[m[6]][0] : 'une bête', A = a === i ? 'j\'ai' : a === to ? 'tu as' : `${nameFor(s, i, a, to)} a`; core = `${A} abattu ${b >= 0 && m[6] === 5 ? nameFor(s, i, b, to) : X}`; }
-  else if (k === 'maul') { const X = BEAST_FR[m[6]] ? BEAST_FR[m[6]][0] : 'une bête', dead = b >= 0 && !(getNpc(s, b, N).bitFlags & 1), v = dead ? 'tué' : MAUL[m[6]] || 'blessé'; core = b === i ? `${X} m'a ${v}${fem(s, i) && !dead ? 'e' : ''}` : b === to ? `${X} t'a ${v}` : `${X} a ${v} ${nameFor(s, i, b, to)}`; }
+  else if (k === 'maul') { const X = BEAST_FR[m[6]] ? BEAST_FR[m[6]][0] : 'une bête', dead = b >= 0 && !(getNpc(s, b, N).bitFlags & 1), v = dead ? 'tué' : MAUL[m[6]] || 'blessé'; core = b === i ? `${X} m'a ${v}${fem(s, i) && !dead ? 'e' : ''}` : b === to ? `${X} t'a ${v}${fem(s, b) ? 'e' : ''}` : `${X} a ${v} ${nameFor(s, i, b, to)}`; }
   else if (k === 'left') core = b === i ? `j'ai quitté mon métier pour suivre ${a === to ? 'toi' : nameFor(s, i, a, to)}` : `${nameFor(s, i, b, to)} a tout quitté pour suivre ${a === to ? 'toi' : a === i ? 'moi' : nameFor(s, i, a, to)}`;
   else if (k === 'quit') core = b === i ? `je suis parti${fem(s, i) ? 'e' : ''} de chez ${nameFor(s, i, a, to)}` : `${nameFor(s, i, b, to)} ${a === to ? 't\'a quitté' : 'a quitté ' + nameFor(s, i, a, to)}`;
   else if (k === 'fall') core = `${nameFor(s, i, b, to)} est tombé${fem(s, b) ? 'e' : ''} sous les coups de ${a === to ? 'toi' : nameFor(s, i, a, to)}`;
   else {
     const V = VERB[k]; if (!V) return '';
-    const [pp, prep] = k === 'teach' && m[6] > 0 ? ['appris un secret', 'à'] : V, objF = !prep && fem(s, b) ? 'e' : '';
+    const [pp, prep] = k === 'teach' && m[6] > 0 ? ['appris un secret', 'à'] : V, dir = !prep || k === 'theft', objF = dir && fem(s, b) ? 'e' : '';
     const S = a === i ? 'j\'ai' : a === to ? 'tu as' : `${nameFor(s, i, a, to)} a`;
-    if (b === i) core = a === to ? `tu m'as ${pp}${!prep && fem(s, i) ? 'e' : ''}` : `${nameFor(s, i, a, to)} m'a ${pp}${!prep && fem(s, i) ? 'e' : ''}`;
+    if (b === i) core = a === to ? `tu m'as ${pp}${dir && fem(s, i) ? 'e' : ''}` : `${nameFor(s, i, a, to)} m'a ${pp}${dir && fem(s, i) ? 'e' : ''}`;
     else if (b === to && b >= 0) core = a === i ? `je t'ai ${pp}${objF}` : `${nameFor(s, i, a, to)} t'a ${pp}${objF}`;
     else if (b < 0) core = `${S} ${pp}${prep === 'chez' ? ' au bourg' : ''}`;
     else core = `${S} ${pp} ${prep ? prep + ' ' : ''}${nameFor(s, i, b, to)}`;

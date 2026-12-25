@@ -1,0 +1,18 @@
+[
+ { "at": [36, 55], "hour": 16, "wait": 18,
+   "eval": "Promise.all(['state','npc_look','tidings','settlement','hero_traits','ui_dialog','interact_npc','talk_reply','npc_talk'].map((m) => import('./src/' + m + '.js'))).then(([ST, LK, TD, SE, HT, UD, IN, RE, TK]) => { const me = s.playerIdx, p = ST.getNpc(s, me, {}), T = SE.SETTLEMENTS.filter((t) => t.r > 0), A = T.find((t) => Math.hypot(t.x - p.gridX, t.y - p.gridY) < 40), far = T.find((t) => t !== A && Math.hypot(t.x - A.x, t.y - A.y) > 100), C = []; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}); if (i === me || !(n.bitFlags & 1) || n.bitFlags & 6402 || (n.ageLife & 7) < 3 || n.faction !== 1 || (s.ext[i] || {}).follow || !/farmer|hunter|smith/.test(LK.npcRole(n, s.ext[i])) || s.ext[i].spouse == null) continue; C.push([Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY), i]); } C.sort((a, b) => a[0] - b[0]); let best = C[0][1]; for (const [, i] of C) { const e = s.ext[i]; if (/^(wary|sly|grim|proud|thrifty)$/.test(HT.traitsOf(s, i).temper.k)) continue; delete e.op; delete e.kw; if (/^(want|stay|who|seek)$/.test(RE.hail.kind(TK.talkGreet(s, i)))) { best = i; break; } } ST.setNpc(s, best, { gridX: p.gridX + 1, gridY: p.gridY, hunger: 0, bitFlags: ST.getNpc(s, best, {}).bitFlags & ~2 }); const t = TD.birth(s, 'crisis', { at: far.id, lv: 2, a: ['bandits', ''], u: 'x:shot' }); TD.learn(s, t, A.id, 'carter'); TD.heroHears(s, t.i, 'walker', far.id); app.acc = -1e6; const w = document.getElementById('wake'); if (w) w.hidden = true; window.__btn = (re) => { const L = () => [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]') && !x.classList.contains('fh')); let b = L().find((x) => re.test(x.textContent)); if (!b) for (const h of [...document.querySelectorAll('.dlg button.fh')]) { h.click(); b = L().find((x) => re.test(x.textContent)); if (b) break; } if (b) b.click(); return [b ? b.textContent : null, app.dlg.full, app.dlg.src.list(app.dlg.mode).map((c) => c.label).slice(0, 9)]; }; return [best, C.length, UD.openDialog(app, best), app.dlg.src.list('root').map((c) => c.label).slice(0, 9)]; })" },
+ { "wait": 4, "shot": "OUT/parole_accueil.png" },
+ { "eval": "__btn(/cherche du travail/)" },
+ { "wait": 5, "shot": "OUT/parole_reponse.png" },
+ { "eval": "app.dlg.mode === 'root' ? 'racine' : __btn(/^\\d*(Non|Pas|Rien|Une autre|Retour|Laisse)/)" },
+ { "eval": "__btn(/Qui es-tu|Parle-moi de toi/)" },
+ { "wait": 4, "shot": "OUT/parole_qui.png" },
+ { "eval": "__btn(/famille/)" },
+ { "wait": 3 },
+ { "eval": "__btn(/Comment vas-tu/)" },
+ { "wait": 4, "shot": "OUT/parole_suite.png" },
+ { "eval": "__btn(/Tu connais la nouvelle/)" },
+ { "wait": 1 },
+ { "eval": "__btn(/brigand|bandit/i)" },
+ { "wait": 6, "shot": "OUT/parole_savait.png" }
+]

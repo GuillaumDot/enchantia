@@ -18,7 +18,7 @@ import { findRoomAction, useRoom } from './room_use.js'; import { findStair } fr
 import { stepThreats, isThreat, SIGHT as TH_SIGHT, detectionRadius as thRadius } from './threat.js';
 import { aggress } from './relations.js';
 import { restSpot } from './rest.js'; import { sleepAt } from './camp.js';
-import { findCorpse, stripCorpse } from './ground.js';
+import { findCorpse, stripCorpse } from './ground.js'; import { stepPocket } from './pocket.js';
 import { findClimbAction, useClimb } from './climb_use.js';
 import { findGhostAction, useGhost } from './ghost_talk.js';
 import { findWardAction, useWard } from './interact_ward.js'; import { findWellAction, useWell } from './well_use.js';
@@ -113,7 +113,7 @@ export function interact(s, hud, it) {
   if (it.kind === 'beast' && (it.opt || (it.menu && it.menu[0].k)) === 'attack') return interact(s, hud, { kind: 'attack', idx: it.idx }); // Attaquer, premier geste face à une bête sauvage
   if (it.kind === 'beast') return useBeast(s, s.playerIdx, it, it.opt).text;
   if (it.kind === 'butcher' && !useEnv.grip(s, s.playerIdx, 'skin')) return 'Il te faut un couteau en main pour dépecer.'; // pris au sac s'il y est (tool_hand.js)
-  if (it.kind === 'butcher') { const r = butcherCarcass(s, s.playerIdx, it.idx); if (r.ok) butcherYield(s, s.playerIdx, it.idx, r.loot); return r.ok ? 'Butin : ' + lootText(r.loot) : 'Rien à prélever.'; }
+  if (it.kind === 'butcher') { const r = butcherCarcass(s, s.playerIdx, it.idx); if (r.ok) butcherYield(s, s.playerIdx, it.idx, r.loot); return r.ok ? 'Butin : ' + lootText(r.loot) + stepPocket.tip(s, s.playerIdx) : 'Rien à prélever.'; }
   const h = hash2D(it.idx, s.day, s.seed), rum = (h & 1) ? safeRumor(s) : null;
   return '« ' + (rum || LINES[(h >>> 1) % LINES.length]) + ' »';
 }

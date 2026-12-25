@@ -2,13 +2,20 @@
 // différents d'au moins cent grammes, dix kilos en tout. Ce qu'il a sur lui (arme au fourreau, habit, casque) ne compte pas, ni les menues
 // choses (clé, fil, herbes, linge). Le surplus tombe à ses pieds, le dernier ramassé d'abord, la gourde et la ceinture en tout dernier : un
 // vrai tas (ground.js), à reprendre plus tard.
-// e.nosac = 1 : né sans sac (création, inconnu débarqué) ; une besace dans l'inventaire (achetée au marchand, cousue à l'Atelier, trouvée)
-// lève la limite, la perdre la rend. Les parties d'avant n'ont pas nosac : rien ne change pour elles.
+// e.nosac = 1 : né sans sac (création, inconnu débarqué) ; une besace ou un sac en peau de bête dans l'inventaire (acheté, fait à l'Atelier,
+// trouvé : surv_items.hasBag) lève la limite, le perdre la rend. Les parties d'avant n'ont pas nosac : rien ne change pour elles.
+// Un habitant sans sac qui a deux peaux et des tendons s'en lace un lui-même (stepPocket.sew, chaque heure) : la recette du héros.
+import { MATH_CAPS } from './data_world.js';
+import { getNpc } from './state.js';
 import { itemInfo, dropItem, ITEM_SLOTS } from './inventory.js';
-import { isSkin } from './surv_items.js';
+import { isSkin, hasBag, SEW_BOOK } from './surv_items.js';
 
+const N = {}, FL = MATH_CAPS.FLAGS, BAG = SEW_BOOK.find((r) => r.id === 'hidebag');
 export const POCKET = Object.freeze({ kinds: 6, grams: 10000, small: 100 });
-export const sackless = (e) => !!(e && e.nosac && !((e.inv && e.inv.satchel) > 0));
+export const sackless = (e) => !!(e && e.nosac && !hasBag(e.inv));
+
+// « Sac en peau : il manque une peau et des tendons. », ou qu'il y a de quoi le faire.
+const lack = (inv) => { const q = hasBag.need(inv), L = [...(q.skin ? [q.skin > 1 ? 'deux peaux' : 'une peau'] : []), ...(q.sinew ? ['des tendons'] : [])]; return L.length ? `Sac en peau : il manque ${L.join(' et ')}.` : 'Tu as de quoi te faire un sac en peau, à l\'Atelier.'; };
 
 // Ce que tiennent les mains et la ceinture : { list: [[clé, nombre, grammes l'un]…] dans l'ordre où c'est venu, kinds, grams, over }.
 export function pocketOf(s, i) {
@@ -37,5 +44,17 @@ export function stepPocket(s, i = s.playerIdx) {
 }
 stepPocket.all = (s) => { for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].nosac) stepPocket(s, i); }; // héros ou miséreux : la même règle
 // Ce que dit l'inventaire de celui qui n'a pas de sac.
-stepPocket.line = (s, i) => { if (!sackless(s.ext[i])) return ''; const P = pocketOf(s, i); return `Sans sac : mains et ceinture, ${P.kinds}/${POCKET.kinds} objets, ${(P.grams / 1000).toFixed(1).replace('.', ',')}/${POCKET.grams / 1000} kg`; };
-stepPocket.said = (items) => { const L = items.map(([k, n]) => (n > 1 ? n + ' × ' : '') + itemInfo(k).label.toLowerCase()); return `Tes mains sont pleines : ${L.join(', ')} à tes pieds. Une besace aiderait.`; };
+stepPocket.line = (s, i) => { if (!sackless(s.ext[i])) return ''; const P = pocketOf(s, i); return `Sans sac : mains et ceinture, ${P.kinds}/${POCKET.kinds} objets, ${(P.grams / 1000).toFixed(1).replace('.', ',')}/${POCKET.grams / 1000} kg. ${lack(s.ext[i].inv)}`; };
+stepPocket.said = (items) => { const L = items.map(([k, n]) => (n > 1 ? n + ' × ' : '') + itemInfo(k).label.toLowerCase()); return `Tes mains sont pleines : ${L.join(', ')} à tes pieds. Une besace ou un sac en peau de bête aiderait.`; };
+// Après avoir dépecé (gameplay.js) : ce qui manque encore au sac en peau, tant qu'on n'a pas de sac et qu'on tient au moins une peau.
+stepPocket.tip = (s, i) => { const e = s.ext[i]; return sackless(e) && hasBag.need(e.inv).skin < 2 ? '. ' + lack(e.inv) : ''; };
+// Chaque heure, hors combat : l'habitant sans sac qui a de quoi s'en lace un. Retourne le nombre de sacs faits.
+stepPocket.sew = (s) => {
+  if (s.combat) return 0; let k = 0;
+  for (let i = 0; i < s.npcCount; i++) {
+    const e = s.ext[i]; if (i === s.playerIdx || !sackless(e)) continue;
+    const v = hasBag.need(e.inv).vi; if (v < 0 || (getNpc(s, i, N).bitFlags & (FL.ALIVE | FL.BEAST | FL.ASLEEP)) !== FL.ALIVE) continue;
+    if (BAG.vars[v].make(s, i).ok) { k++; s.events.push({ t: 'crafted', idx: i, out: 'hidebag', cat: 'tool', n: 1, tick: s.tick }); }
+  }
+  return k;
+};

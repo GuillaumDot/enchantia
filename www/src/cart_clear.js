@@ -32,7 +32,7 @@ export function clearRigs(s) {
   const K = rigCells(s), dv = s.dv, hx = s.playerIdx >= 0 ? dv.getInt16(s.playerIdx * ST + 4, true) : 1e9, hy = s.playerIdx >= 0 ? dv.getInt16(s.playerIdx * ST + 6, true) : 1e9; let n = 0;
   for (let j = 0, b = 0; j < s.npcCount; j++, b += ST) {
     const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true), c = K.get(key(x, y)); if (!c || j === c.h || j === c.drv || j === s.playerIdx) continue;
-    const f = dv.getUint32(b + 32, true), e = s.ext[j]; if (!(f & FL.ALIVE) || f & FL.DEAD || (e && (e.cart === c.id || e.ride || e.rider !== undefined))) continue; // équipage ; cavalier et monture : riders.js
+    const f = dv.getUint32(b + 32, true), e = s.ext[j]; if (!(f & FL.ALIVE) || f & FL.DEAD || (e && (e.cart === c.id || e.ride || e.lift || e.rider !== undefined))) continue; // équipage, voyageurs à bord ; cavalier et monture : riders.js
     const to = sideOf(s, K, c, j, x, y); if (!to) continue;
     setNpc(s, j, { gridX: to[0], gridY: to[1] }); n++; if (s.rt && s.rt[j]) s.rt[j].path = null;
     if (Math.abs(x - hx) < 30 && Math.abs(y - hy) < 30) s.events.push({ t: 'nudge', idx: j, by: c.h, how: 'aside', tick: s.tick }); // vu : il s'écarte comme devant le héros

@@ -13,13 +13,13 @@ import { feedBodyFx } from './body_fx.js';
 import { fightLate } from './fight_fx.js';
 import { guardOf } from './combat_guard.js';
 import { markHit, feedHitMarks } from './hit_mark.js';
-import { feedBloodFx } from './blood_fx.js'; import { craftSound } from './audio_events.js'; import { recipeBook } from './craft_book.js';
+import { feedBloodFx } from './blood_fx.js'; import { craftSound } from './audio_events.js'; import { recipeBook } from './craft_book.js'; import { showBark } from './npc_barks.js';
 
 const N = {}, NT = {};
 // intents du cœur -> clips du prompt (anim_clips.json) ; clip absent = sans effet
 let BENCH = null; // ce qui se fabrique -> son établi (craft_book.js), lu au premier ouvrage
 const benchOf = (out) => { if (!BENCH) { BENCH = new Map(); for (const r of recipeBook()) for (const v of r.vars) BENCH.set(v.out, r.bench); } return BENCH.get(out); };
-const CLOTH = /^(cl_|leather_)|bandage|rope|thread|waterskin|satchel|rug|tourniquet/;
+const CLOTH = /^(cl_|leather_)|bandage|rope|thread|waterskin|satchel|hidebag|rug|tourniquet/;
 const craftClip = routeFxEvents.craft = (e) => { // le geste suit l'ouvrage, toujours debout : on remue au feu, on plie l'étoffe, on cloue le bois ; le marteau du forgeron ne bat que le métal
   const o = e.out || '', b = benchOf(o); if (e.cat === 'potion' || e.cat === 'food' || b === 'fire' || b === 'alembic') return 'stir';
   return CLOTH.test(o) ? 'fold_cloth' : (b && b !== 'forge') || craftSound(o) ? 'build' : 'forge_hammer';
@@ -27,6 +27,7 @@ const craftClip = routeFxEvents.craft = (e) => { // le geste suit l'ouvrage, tou
 const INTENT_CLIP = { door: 'interact_door', loot: 'loot_chest', butcher: 'loot_chest', chest: 'loot_chest', tavern: 'sit_tavern', drink: 'drink_potion', act: 'heal_ally', heal: 'heal_ally', carry: 'carry_wounded', homemaker: 'work_homemaker', craft: 'forge_hammer', forge: 'forge_hammer' };
 const hooks = { sound: null, music: null, impact: null, events: null }; // branchés par audio.js / anim3d (jalons 4-5)
 
+const SEWN = ['Deux peaux, un tendon : me voilà avec un sac.', 'Enfin les mains libres.', 'Ça sent la bête, mais ça porte.'];
 export function setFxHooks(h) { Object.assign(hooks, h); return hooks; }
 
 const sty = (ctx, k, alt) => (ctx.floatText && ctx.floatText.styles[k] ? k : alt); // styles Grok si présents
@@ -87,7 +88,10 @@ export function routeFxEvents(app, ev) {
       if (!fightLate.at(e.idx, go)) go(); // il tombe quand le coup arrive
     } else if (e.t === 'collapse' && e.x !== undefined) spawnDebris(ctx.phys, e.x * 2, 0.5, e.y * 2, 14, 5);
     else if (e.t === 'combat_start' || e.t === 'combat_end') { if (hooks.music) hooks.music(e.t === 'combat_start'); }
-    else if (e.t === 'crafted' && e.idx === s.playerIdx) { const m = meshes.get(s.playerIdx + 1); if (m) playAction(m, craftClip(e)); }
+    else if (e.t === 'crafted' && (e.idx === s.playerIdx || e.out === 'hidebag')) { // l'habitant qui se lace un sac (pocket.js : stepPocket.sew) fait le geste du héros, et le dit
+      const m = meshes.get(e.idx + 1); if (!m || (e.idx !== s.playerIdx && !m.visible)) continue;
+      playAction(m, craftClip(e)); if (e.idx !== s.playerIdx) { showBark(ctx.barks, m, SEWN[(e.idx + e.tick) % SEWN.length]); m.userData.talkT = 2.4; }
+    }
     else if (e.t === 'intent' && e.ok && INTENT_CLIP[e.type]) { const m = meshes.get(s.playerIdx + 1); if (m) { playAction(m, INTENT_CLIP[e.type]); if (e.type === 'door' && hooks.sound) hooks.sound('door_creak', m); } }
   }
 }

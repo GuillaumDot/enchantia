@@ -41,7 +41,7 @@ export const STOW = Object.freeze({
   shoulder: ['chest', -0.1, POLE0[0], -0.02, 0, 0, -0.18, 'R', 0, POLE0[1], 0.5, 0.25], shield: ['chest', 0, 0, -0.03, 0, Math.PI, 0, 'L', -0.3, 0],
   buckler: ['hips', 0.22, -0.08, -0.12, 0, Math.PI / 2, 0, 'L', 0, 0]
 });
-export const REACH = Object.freeze({ in: 0.3, out: 0.22, ease: 0.18, catch: 0.3, back: -0.15, bag: [0, 0, GEAR_DATA.pack.box[5], GEAR_DATA.big.box[5], GEAR_DATA.basket.box[5]], over: 0.11, lane: 0.215, roll: GEAR_DATA.roll_long.box[5] }); // s de clip ; dos, sacs, arme par-dessus le bouclier, couloir du bras, couverture roulée sans sac (gfx_carry)
+export const REACH = Object.freeze({ in: 0.3, out: 0.22, ease: 0.18, catch: 0.3, back: -0.15, bag: [0, 0, GEAR_DATA.pack.box[5], GEAR_DATA.big.box[5], GEAR_DATA.basket.box[5], GEAR_DATA.hidebag.box[5]], over: 0.11, lane: 0.215, roll: GEAR_DATA.roll_long.box[5] }); // s de clip ; dos, sacs, arme par-dessus le bouclier, couloir du bras, couverture roulée sans sac (gfx_carry)
 const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eA = new THREE.Euler();
 const sm = (x) => x * x * (3 - 2 * x), EV = (x) => x[1] === 'draw' || x[1] === 'sheathe';
 let KIT = null; // { ik, placeWorld, wrap } de gfx_grip.js

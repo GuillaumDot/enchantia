@@ -14,7 +14,7 @@ import { strike } from './eco_hunt.js';
 import { isFighter, REACT } from './npc_react.js';
 import { HAIL, hl, robber, demandOf, npcAnswer, reactTo, settle, answerLine, roll, guardsNear } from './hail.js';
 import { callLine } from './hail_lines.js';
-import { mounted, gallop } from './hail_road.js';
+import { mounted, gallop, whips } from './hail_road.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, Q = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
 const WANT = { attack: 1, ambush: 1, stand: 1 };
@@ -81,6 +81,7 @@ function step(s, H, R, b) {
     if (d > HAIL.close && (s.tick + b) % 6 === 0) strike.toward(s, b, n, q.gridX, q.gridY);
     if (s.tick - o.t < HAIL.think) return;
     o.ans = npcAnswer(s, o.v, b, o.dem, o.n); o.ph = 1; o.t = s.tick;
+    if (o.ans === 'flee') whips(s, o.v); // le roulier force le passage (cart_rush.js)
     s.events.push({ t: 'hail', k: 'answer', a: o.v, d: b, ans: o.ans, n: o.n, line: answerLine(s, o.v, o.ans), tick: s.tick });
     if (o.ans === 'flee') { R[o.v] = { act: 'shelter', t: s.tick + REACT.shelterT }; if (mounted(s, o.v)) gallop(s, o.v); else if ((s.ext[o.v] || {}).cart === undefined) setNpc(s, o.v, { bitFlags: q.bitFlags | FL.FLEE }); } // elle détale ; le cavalier pique des deux, le voyageur file sur sa route
     return;

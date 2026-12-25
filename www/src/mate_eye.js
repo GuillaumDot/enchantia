@@ -6,10 +6,11 @@
 // n'est redite qu'au bout de 4 h. Événements mate_eye { idx, k, text, o, x, y } et mate_say ; état transitoire mateState(s).eye.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { mates } from './squad.js';
+import { mates, stepSquad } from './squad.js';
 import { mateState, goOf } from './mate_go.js';
 import { kitOf } from './mate_care.js';
 import { lineOf } from './mate_lines.js';
+import { stepMateTalk } from './mate_talk.js'; import { stepMateTown } from './mate_town.js';
 import { groundOf } from './ground.js';
 import { isPredator } from './beast_mood.js';
 import { faunaOf, tameKind } from './fauna.js';
@@ -17,7 +18,7 @@ import { ruinsNear } from './ruin_past.js';
 import { SETTLEMENTS } from './settlement.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, O = {};
-export const EYE = Object.freeze({ gap: 50, foe: 12, game: 10, ground: 5, ruin: 14, again: 240, banter: 30, settle: 10, dusk: 19 * 60 }); // minutes ; cases
+export const EYE = Object.freeze({ gap: 50, foe: 12, game: 10, ground: 5, ruin: 14, again: 240, dusk: 19 * 60 }); // minutes ; cases
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y));
 const clock = (s) => (s.day | 0) * 1440 + (s.minute | 0);
 
@@ -61,21 +62,17 @@ function around(s, M, i, p, now, moving) { // ce qu'il voit autour
   return false;
 }
 
-function banter(s, M, list, now) { // au camp, deux éveillés causent
-  const w = s.wt && s.wt.wait; if (!w || w.m < 20 || list.length < 2 || now - (M.chat || -1e9) < EYE.banter || (w.camp && s.tick - w.camp.t < EYE.settle * 10)) return false; // le camp à peine monté : on s'installe d'abord
-  M.chat = now; const a = list[now % list.length], b = list[(now + 1) % list.length], L = lineOf.banter(s, a + now);
-  s.events.push({ t: 'mate_say', idx: a, to: b, k: 'banter', text: L[0], tick: s.tick }, { t: 'mate_say', idx: b, to: a, k: 'banter', text: L[1], late: 2.6, tick: s.tick });
-  return true;
-}
+// Rien à signaler : ils se parlent entre eux, ou aux gens du bourg.
+const chat = (s, list, now) => stepMateTown(s, list, now) || stepMateTalk(s, list, now);
 
 // Une minute de jeu (sim_core.simTick, clk). Rend vrai si quelqu'un a parlé.
 export function stepMateEye(s, clk) {
   if (!clk || s.combat || s.playerIdx < 0) return false;
-  const list = mates(s).filter((i) => !(getNpc(s, i, N).bitFlags & (FL.ASLEEP | FL.BEAST)) && !goOf(s, i)); if (!list.length) return false;
+  const all = mates(s), talk = stepSquad.heard(s), list = all.filter((i) => i !== talk && !(getNpc(s, i, N).bitFlags & (FL.ASLEEP | FL.BEAST)) && !goOf(s, i)); if (!list.length) return false; list.pet = all.some((i) => getNpc(s, i, N).bitFlags & FL.BEAST);
   const M = mateState(s), now = clock(s), p = getNpc(s, s.playerIdx, P), i = list[now % list.length], w = s.wt && s.wt.wait, moving = !w || w.m < 8;
   const f = foeOf(s, p, EYE.foe, false); // le danger : tout de suite
   if (f >= 0) { const o = getNpc(s, f, O), e = s.ext[f], key = e && e.grp !== undefined ? 'h' + e.grp : 'f' + f; if (spot(s, M, i, o.bitFlags & FL.BEAST ? 'beast' : 'bandit', key, now, { b: e && e.boss ? 4 : o.beastVar & 3, sp: e && e.kind, o: f, x: o.gridX, y: o.gridY })) return true; }
-  if (now < (M.eyeT | 0)) return banter(s, M, list, now);
+  if (now < (M.eyeT | 0)) return chat(s, list, now);
   if (hero(s, M, i, p, now, list) || around(s, M, i, p, now, moving)) { M.eyeT = now + EYE.gap; return true; }
-  return banter(s, M, list, now);
+  return chat(s, list, now);
 }

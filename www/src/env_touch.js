@@ -107,6 +107,9 @@ function one(ctx, s, L, A, it, dt) { // un être à portée : rejoindre sa place
   const m = it.mesh, u = m.userData, R = u.rig; if (u.beast || !R || !R.flow || u.lodNear === false || it.d2 > 625) return;
   if (u.lnP) { arrive(m, u, R, dt); return; }
   const mate = waitOf(s, it.i); // il attend le héros (npc_wait) : il s'assoit tout de suite
+  if (mate === 'rest' && R.flow.stance && !R.flow.act && !/sleep|lie/.test(R.flow.stance.D.name) && (u.rsAt || 0) < A.t) { // assis au feu, on l'envoie dormir : il va se coucher tout de suite
+    u.rsAt = A.t + 8; waitPose(ctx, s, m, u, it.i, 99, 0); return;
+  }
   if (!idleLong(u, R, getNpc(s, it.i, N).bitFlags, dt, mate) || u.stT < (mate ? 1.5 : ENV.still + ((it.i * 7) % 5)) || (u.lnAt || 0) > A.t) return;
   const h = hash2D(it.i, Math.floor(A.t / 30), s.seed | 0) >>> 0, wn = (u.wn = (u.wn | 0) + 1);
   u.lnAt = A.t + (mate ? 4 : 25 + (h % 40)); u.stT = 0;

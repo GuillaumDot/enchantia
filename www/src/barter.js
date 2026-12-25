@@ -113,6 +113,7 @@ function move(s, x, y, k, n) {
   if (!isTool(k)) shareOf.add(s, y, '+' + k, n);
   if (isFood(k) || k === 'ale') shareOf.add(s, y, 'fav', 1);
 }
+doDeal.move = move; // à la balance, plusieurs objets d'un coup (trade_deal.js)
 
 // --- les prêts ---
 const gave = (s) => { const T = transientOf(s); return T.gv || (T.gv = new Map()); }; // qui vient de rendre quoi : il ne le redemande pas aussitôt
