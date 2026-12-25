@@ -13,8 +13,9 @@ import { MERC, mercAt, crewOf, captainOf, landOf } from './merc.js';
 
 // food : cuivres de vivres par homme et par jour quand personne ne les nourrit ; road : cases par jour de marche ; reach : au-delà, on n'y va pas ;
 // dead : ce que coûte un homme perdu ; over, gain : ce qu'il faut offrir de plus à qui a déjà signé ; grudge : jours de rancune envers un mauvais payeur ;
-// loot : part du magot d'une bande sur laquelle on compte ; idle : ce qu'on rabat par jour sans ouvrage (cinq au plus, jamais sous le coût)
-export const BID = Object.freeze({ food: 2, road: 500, reach: 420, dead: 24, margin: 1.05, greed: 0.45, kind: 0.2, over: 1.3, gain: 10, grudge: 20, sly: 0.6, just: 0.55, odds: 0.45, loot: 0.4, idle: 0.05 });
+// loot : part du magot d'une bande sur laquelle on compte ; trust : ce qu'on offre
+// encore à une compagnie sans parole (tout son prix dès le renom ordinaire) ; idle : ce qu'on rabat par jour sans ouvrage (cinq au plus, jamais sous le coût)
+export const BID = Object.freeze({ food: 2, road: 500, reach: 420, dead: 24, margin: 1.05, greed: 0.45, kind: 0.2, over: 1.5, gain: 16, trust: 0.55, grudge: 20, sly: 0.6, just: 0.55, odds: 0.45, loot: 0.4, idle: 0.05 });
 
 export function askOf(s, gid, D) {
   const M = mercAt(s), C = M.g[gid], L = crewOf(s, gid), n = L.length, cap = captainOf(s, gid), T = SETTLEMENTS[D.at], o = { ask: 0, cost: 0, no: '' }; if (cap < 0 || n < MERC.low) return { ...o, no: 'few' };
@@ -31,10 +32,12 @@ export function askOf(s, gid, D) {
 }
 
 const waited = (M, D, day) => (M.wa && M.wa[D.id] !== undefined ? day - M.wa[D.id] : 0);
+// Qui trahit perd son crédit : un employeur honnête offre moins à qui ne tient pas parole.
+const trustOf = (C, D) => (D.by[0] === 'g' ? 1 : Math.min(1, BID.trust + C.rp / 100));
 // Les offres faites à la compagnie gid aujourd'hui : [{ D, bid, ask, cost, net, ok }], la plus rentable d'abord.
 export function offersOf(s, gid) {
   const M = mercAt(s), n = crewOf(s, gid).length, out = [];
-  for (const D of demandsOf(s)) { const a = askOf(s, gid, D); if (a.no) continue; const bid = demandsOf.bid(D, n, waited(M, D, s.day)); if (bid > 0) out.push({ D, bid, ask: a.ask, cost: a.cost, net: bid - a.cost, ok: bid >= a.ask }); }
+  for (const D of demandsOf(s)) { const a = askOf(s, gid, D); if (a.no) continue; const bid = Math.floor(demandsOf.bid(D, n, waited(M, D, s.day)) * trustOf(M.g[gid], D)); if (bid > 0) out.push({ D, bid, ask: a.ask, cost: a.cost, net: bid - a.cost, ok: bid >= a.ask }); }
   return out.sort((a, b) => b.net - a.net || (a.D.id < b.D.id ? -1 : 1));
 }
 // Ce que le contrat en cours vaut encore à la compagnie.
@@ -43,10 +46,10 @@ export const restOf = (s, C, n) => (C.k ? C.k.p - C.k.pd - n * MERC.wage * Math.
 export function auction(s) {
   const M = mercAt(s), all = [], out = [], taken = {}, busy = {}; if (!M) return out;
   for (const gid in M.g) {
-    const C = M.g[gid], n = crewOf(s, gid).length, cap = captainOf(s, gid); if (cap < 0 || C.w || (C.k && C.k.t === 'hunt')) continue; const W = willOf(s, cap), rest = Math.max(10, restOf(s, C, n));
+    const C = M.g[gid], n = crewOf(s, gid).length, cap = captainOf(s, gid); if (cap < 0 || C.w || (C.k && C.k.t === 'hunt')) continue; const W = willOf(s, cap), held = C.k ? Math.max(10, restOf(s, C, n)) * BID.over + BID.gain : 0; // ce qu'il faut leur laisser pour qu'ils lâchent leur parole
     if (C.k && C.k.by[0] === 'h') continue; // le héros a payé d'avance : parole tenue
     const L = offersOf(s, gid).filter((q) => q.ok);
-    L.forEach((q) => { if (C.k && (W.greed < BID.sly || q.D.id === C.k.id || q.net < rest * BID.over + BID.gain)) return; const alt = L.find((x) => x !== q); all.push({ gid: +gid, q, p: Math.max(q.ask, Math.min(q.bid, q.cost + Math.max(0, alt ? alt.net : 0) + 1)), over: !!C.k, second: alt ? alt.D : null }); });
+    L.forEach((q) => { if (C.k && (W.greed < BID.sly || q.D.id === C.k.id || q.net < held)) return; const alt = L.find((x) => x !== q); all.push({ gid: +gid, q, p: Math.max(q.ask, Math.min(q.bid, q.cost + Math.max(held, alt ? alt.net : 0) + 1)), over: !!C.k, second: alt ? alt.D : null }); });
   }
   all.sort((a, b) => b.q.net - a.q.net || a.gid - b.gid);
   for (const m of all) { if (busy[m.gid] || taken[m.q.D.id]) continue; busy[m.gid] = 1; taken[m.q.D.id] = 1; out.push({ gid: m.gid, D: m.q.D, p: m.p, over: m.over, second: m.second }); }

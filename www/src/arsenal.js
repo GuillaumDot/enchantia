@@ -57,7 +57,7 @@ export function armsKit(s, i, n, e, role, lvl) {
   } else if (role === 'merc') { // rien d'assorti : chacun l'arme qu'il a gagnée, l'armure qu'il a pu payer (merc.js)
     k.weapon = pick(lvl >= 9 ? ['longsword_steel', 'greataxe_iron', 'halberd_iron', 'sword_steel', 'warhammer_iron'] : lvl >= 6 ? ['sword_iron', 'falchion_iron', 'axe_iron', 'spear_iron', 'mace_iron', 'bill_iron'] : ['spear_iron', 'axe_iron', 'seax_iron', 'falchion_iron'], h);
     k.armor = pick(lvl >= 9 ? ['mail_iron', 'brigandine_iron', 'scale_iron'] : lvl >= 6 ? ['mail_iron', 'gambeson_wood', 'brigandine_iron', 'leather_wood'] : ['gambeson_wood', 'leather_wood'], h2);
-    if (!/^(longsword|greataxe|halberd|spear|bill|warhammer)/.test(k.weapon)) k.off = h2 & 4 ? 'buckler_wood' : 'shield_wood'; if (h2 % 3) k.head = pick(['helm_kettle', 'helm_nasal', 'helm_skullcap'], h2 >> 4); k.inv.bandage = 1;
+    if (!/^(longsword|greataxe|halberd|spear|bill|warhammer)/.test(k.weapon)) k.off = h2 & 4 ? 'buckler_wood' : 'shield_wood'; if (h2 % 3) k.head = pick(['helm_kettle', 'helm_nasal', 'helm_skullcap'], h2 >>> 4); k.inv.bandage = 1;
   } else if (role === 'king') { k.weapon = 'longsword_steel'; k.armor = 'plate_steel'; } // le roi (crown.js)
   else if (role === 'prince') { k.weapon = K('sword', 'steel'); k.armor = K('mail', 'steel'); } // l'héritier s'exerce avec la Garde (royals.js)
   else if (role === 'consort' || role === 'dowager' || role === 'mayor') k.weapon = K('dagger', role === 'mayor' ? m : 'steel'); // la dague de qui a rang (royals.js, mayor.js)

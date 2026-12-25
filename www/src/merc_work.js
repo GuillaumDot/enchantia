@@ -33,9 +33,10 @@ export function payFrom(s, by, c) {
 }
 
 export function sign(s, gid, D, p) {
-  const C = mercAt(s).g[gid], r = recOf(s, gid), L = crewOf(s, gid); if (!C || !r || !L.length) return false; if (C.k) finish(s, gid, 'betray', D);
-  const hero = D.by[0] === 'h', due = D.t === 'hunt' ? 0 : hero ? p : Math.ceil(p * WORK.first), got = hero ? p : payFrom(s, D.by, due); r.c += got;
-  if (got < due / 2) { if (D.by[0] === 't') mercAt(s).b[D.by[1]] = s.day; return false; } // la bourse sonne creux : ils gardent les arrhes et la rancune
+  const C = mercAt(s).g[gid], r = recOf(s, gid), L = crewOf(s, gid); if (!C || !r || !L.length) return false;
+  const hero = D.by[0] === 'h', due = D.t === 'hunt' ? 0 : hero ? p : Math.ceil(p * WORK.first), got = hero ? p : payFrom(s, D.by, due);
+  if (got < due / 2) { r.c += got; if (D.by[0] === 't') mercAt(s).b[D.by[1]] = s.day; return false; } // la bourse sonne creux : ils gardent les arrhes et la rancune, et le contrat qu'ils avaient
+  if (C.k) finish(s, gid, 'betray', D); r.c += got;
   C.k = { id: D.id, t: D.t, by: D.by, at: D.at, n: Math.max(1, Math.min(L.length, D.n || L.length)), p, pd: got, d: s.day, u: s.day + D.j, x: Math.round(D.x), y: Math.round(D.y), g: D.g ?? -1, st: 0, du: 0 }; C.id = 0;
   setState(s, gid, D.t, D.by[0] === 'g' ? null : ['t', D.at]); demandsOf.reset(s); tell(s, 'sign', gid, { by: D.by, at: D.at, on: D.t, p }); go(s, gid); return true;
 }
