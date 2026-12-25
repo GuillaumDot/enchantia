@@ -84,7 +84,7 @@ export function harmonyLook(L, npc, ext) {
   }
   if (!over && L.head === 'cap') L.overCol = rich ? tone(L.shirt, 0.3, 0.2, 0.3) : FELT[h(5) % 4];
   // Galon : l'or et les livrées restent ; sinon ton sur ton (un cran plus sombre) ou liseré de lin chez les aisés.
-  if ((!S || S.k === 'band') && role !== 'priest' && role !== 'king' && role !== 'warlord' && role !== 'guard' && !(L.trim === 0x9a7a3a && rich)) L.trim = rich && h(6) & 1 ? LINEN[4] : toHex(A[0], Math.min(A[1], 0.45), cl(aL * 0.65, 0.08, 0.3));
+  if ((!S || S.k === 'band') && role !== 'priest' && role !== 'king' && role !== 'warlord' && role !== 'guard' && role !== 'merc' && !(L.trim === 0x9a7a3a && rich)) L.trim = rich && h(6) & 1 ? LINEN[4] : toHex(A[0], Math.min(A[1], 0.45), cl(aL * 0.65, 0.08, 0.3));
   L.suit = S ? S.k : '';
   return L;
 }

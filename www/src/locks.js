@@ -49,6 +49,7 @@ export function doorLock(s, r, inside = false, who = s.playerIdx) {
   return r.type === 'prison' || shut(s) || awayShut(s, r) ? lvl : 0;
 }
 doorLock.why = (s, r) => (r && r.type === 'prison' ? 'jail' : shut(s) ? 'night' : 'away'); // pourquoi c'est fermé (bandeau)
+doorLock.text = (s, r) => { const w = r && doorLock.slate && doorLock.slate(s, r.id), y = doorLock.why(s, r); return w ? `Fermé à clé : ${w}` : y === 'away' ? 'Fermé à clé : il n\'y a personne.' : 'Fermé à clé pour la nuit.'; }; // slate : l'ardoise d'un commerce (shop_words.js)
 doorLock.stranger = (s, r) => !!r && !!(DOOR_LOCK[r.type] | 0) && (shut(s) || awayShut(s, r)); // fermée pour qui n'a pas la clé (effraction : intrude.js)
 // Force de la serrure du coffre de r, 0 s'il s'ouvre (chez soi, clé en poche, déjà crocheté, ou vidé).
 export function chestLock(s, r, who = s.playerIdx) {

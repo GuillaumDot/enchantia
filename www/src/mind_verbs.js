@@ -41,7 +41,8 @@ function findKind(s, x, y, k, r = 14, want = '') {
 
 // Aller à (x, y) à r cases : près du héros la routine marche (m.tx, m.ty lus par drive), au loin une minute de marche résumée.
 function reach(s, i, m, x, y, r) {
-  const n = getNpc(s, i, N); if (cheb(n, x, y) <= r) { m.wait = 0; return 1; }
+  const n = getNpc(s, i, N); if (x < -1024 && n.gridX >= -1024) return -1; // descendu sous terre : on y renonce, on reviendra
+  if (cheb(n, x, y) <= r) { m.wait = 0; return 1; }
   if (inBubble(s, n)) { m.tx = x; m.ty = y; m.tr = r; return (m.wait = (m.wait | 0) + 1) > 240 ? -1 : 0; } // plus de 4 h sans y arriver : on renonce
   m.tx = x; m.ty = y; m.tr = r; return farStep(s, i, m, x, y, r);
 }
@@ -120,7 +121,7 @@ export function runStep(s, i, m, st, now) {
       const q = m.q; if (!q || !giverOk(s, q)) { if (q) npcDrop(s, q, 1); return -1; }
       if ((q.kind === 'visit' || q.kind === 'deliver') && !q.have) return -1;
       if (q.kind === 'deliver') return npcTurnIn(s, i, q).ok ? 1 : -1; // payé à l'arrivée, comme pour le héros
-      const [gx, gy] = spot(s, q.idx), g = reach(s, i, m, gx, gy, 1); if (g <= 0) return g;
+      const [gx, gy] = spot(s, q.idx); if (gx < -1024 && n.gridX >= -1024) return (m.wait = (m.wait | 0) + 1) > 240 ? -1 : 0; const g = reach(s, i, m, gx, gy, 1); if (g <= 0) return g;
       if (busy(m, now, DUR.turn)) return 0;
       return npcTurnIn(s, i, q).ok ? 1 : -1;
     }

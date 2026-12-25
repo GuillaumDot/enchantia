@@ -7,7 +7,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { OUTER } from './settle_strait.js';
 import { featsIn, FEAT_FR } from './biome_feat.js';
-import { ugOf } from './mine_map.js';
+import { ugOf } from './mine_map.js'; import { depthOf } from './under.js';
 const FEAT_ICON = ['', '≈', '✿', '◌', '▲', '♣', '♨', '☗', '◓'], FT = []; // curiosités naturelles découvertes (étang, clairière, cercle de pierres…)
 const TOWN_ICON = { city: '♜', village: '⌂', hamlet: '⌂', cross: '✚', inn: '🍺', lumber: '🪓', shrine: '✟', bandit: '☠',
   mine: '⚒', fisher: '⚓', ruin: '☠', tower: '♖', hermit: '❦', nomad: '⛺', stones: '◌', hunt: '➶', graves: '✟', hut: '♣', mark: '✦', bridge: '♖', parvis: '◌', citadel: '♜', runes: '♖', quay: '⚓', quarry: '⚒', coron: '⌂' }; // lieux du grand monde (settle_camps.js)
@@ -63,7 +63,7 @@ export function compassMarks(s, px, py, max = 4, range = 160) {
   const wp = getWaypoint(s), marks = [];
   if (wp) {
     const d = Math.hypot(wp.x - px, wp.y - py);
-    if (d < 2.5) { setWaypoint(s, null); s.events && s.events.push({ t: 'waypoint_reached', name: wp.name, tick: s.tick }); }
+    if (d < 2.5 && (!wp.dk || wp.dk === depthOf(s.dv.getInt16(s.playerIdx * 64 + 4, true)))) { setWaypoint(s, null); s.events && s.events.push({ t: 'waypoint_reached', name: wp.name, tick: s.tick }); }
     else marks.push({ b: bearingTo(px, py, wp.x, wp.y), d, name: wp.name, icon: PLACE_ICONS.wp, wp: true });
   }
   if (compassMarks.more) compassMarks.more(s, px, py, marks); // l'ouvrage du patron quand il faut y aller (work_clock.workMark)

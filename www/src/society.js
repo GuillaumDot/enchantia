@@ -67,7 +67,7 @@ export function feedSociety(s, ev) {
 // L'inconnu (tie 'stranger'), lui, n'est connu de personne : ni estime, ni crainte, ni couronne de cendres ; l'île reste comme le mort l'a laissée.
 function inherit(s, from, to, tie) {
   const S = soc(s); for (const k in S.rep) { S.rep[k][0] = Math.round(S.rep[k][0] / 2); S.rep[k][1] = Math.round(S.rep[k][1] / 2); }
-  Object.assign(S, { law: {}, cr: [], hot: {}, jail: null, home: null, fl: null }, tie === 'stranger' ? { rep: {}, k: 0, king: 0, ash: 0 } : null); s.arrest = null;
+  Object.assign(S, { law: {}, cr: [], hot: {}, jail: null, home: null, fl: null }, tie === 'stranger' ? { rep: {}, k: 0, king: 0, ash: 0 } : null); s.arrest = null; if (s.w) delete s.w.hb; // ni la bande, ni l'ouvrage en cours
   for (const d of s.domains) if (d.owner === from) d.owner = to;
 }
 

@@ -24,7 +24,7 @@ import { stepNpcRoutines } from './npc_routine.js';
 export const HALT = Object.freeze({ near: 14, apart: 3, pace: 12, lead: 6, step: 14, pad: 16, max: 180, rival: 170, deal: 24, rest: 100, hero: 35, crowd: 2, again: 300 });
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, P = {};
 const OFF = FL.PLAYER | FL.BEAST | FL.HOSTILE | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS | FL.GHOST | FL.ASLEEP;
-const NO = /^(sleep|mourn|busy|haul|tend|rally|shelter|rest|hide|drill)$/, URGENT = /^(eat|heal|nurse)$/, CHAT = /^(cross|meet|spat|memo_told)$/, REST = /^(cross|memo_told)$/;
+const NO = /^(sleep|mourn|busy|haul|tend|rally|shelter|rest|hide|drill|moot)$/, URGENT = /^(eat|heal|nurse)$/, CHAT = /^(cross|meet|spat|memo_told)$/, REST = /^(cross|memo_told)$/;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const rush = (s, i) => { const W = s.wd, v = W && W.iv && W.iv[i], a = W && W.rally && W.rally[i]; return !!((v && v.t > s.tick) || (a && a.t > s.tick)); }; // il court voir un bruit, ou prévenir la garde (patrol.js, ward_watch.js)
 const live = (s, r) => (r && r.halt && r.halt.t > s.tick ? r.halt : null), told = (s, i) => !!(s.rt && s.rt[i] && (s.rt[i].hsay | 0) > s.tick); // il vient de parler au héros, il attend sa réponse (npc_meet.js)

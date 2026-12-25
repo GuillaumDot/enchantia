@@ -101,9 +101,10 @@ export function veilleur(s, id) {
   return (W.vl.m[id] = c.length ? c[(night * 7 + id) % c.length] : -1);
 }
 
-// Genre d'emploi du temps du PNJ i (npc_routine) : quart du guet, sentinelle, veilleur de la nuit, sinon celui de son rôle.
+// Genre d'emploi du temps du PNJ i (npc_routine) : quart du guet, sentinelle, veilleur de la nuit, sinon celui de son rôle ; wardKind.off (moot_go.js) :
+// on l'attend ailleurs, il est relevé.
 export function wardKind(s, i, n, kind) {
-  const e = s.ext && s.ext[i]; if (!e || e.follow || e.tamed) return kind;
+  const e = s.ext && s.ext[i]; if (!e || e.follow || e.tamed) return kind; if (wardKind.off && wardKind.off(s, i)) return 'civil';
   if (e.qt !== undefined) return (n.bitFlags & FL.HOSTILE ? 's' : 'w') + e.qt;
   if (kind === 'civil' && e.town !== undefined && e.town < 100 && placeKind(e.town) === 'hamlet' && veilleur(s, e.town) === i) return 'v';
   return kind;
@@ -132,11 +133,12 @@ export function fundWard(s, id, payer = s.playerIdx) {
 }
 
 // Force du guet d'un lieu (pour les fils voisins : raids, bandes, sièges) : gardes vivants pondérés par le niveau et l'enceinte.
+// wardStrength.more (merc_tick.installMercs) : les épées louées par ce bourg veillent avec le guet.
 export function wardStrength(s, id) {
   const w = wardOf(s, id); let g = 0;
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.town === id && e.qt !== undefined) { const n = getNpc(s, i, N); if (n.bitFlags & FL.ALIVE && !(n.bitFlags & FL.HOSTILE)) g++; } }
   const t = placeById(id);
-  return Math.round(g * (1 + w.lvl / 2) + (t && t.walls && t.walls.length ? 6 : 0) + w.u * 2);
+  return Math.round((g + (wardStrength.more ? wardStrength.more(s, id) : 0)) * (1 + w.lvl / 2) + (t && t.walls && t.walls.length ? 6 : 0) + w.u * 2);
 }
 
 // Une fois par jour : la vigilance retombe, les nouveaux gardes reçoivent leur quart, un bourg souvent alerté se paie des braseros.

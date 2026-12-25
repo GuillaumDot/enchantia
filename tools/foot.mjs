@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // tools/foot.mjs — Emprise au sol de chaque modèle du jeu (www/models/*.glb), mesurée sur ses vrais triangles : ce qui occupe la
-// tranche où passe un corps (de LO à HI au-dessus du sol ; plus bas, on enjambe), vue de dessus, en carreaux de 4 cm. Écrit www/src/foot_data.js (pur,
+// tranche où passe un corps (de LOW à HI au-dessus du sol, ou du plancher d'une estrade ; plus bas, on enjambe), vue de dessus, en carreaux de 4 cm. Écrit www/src/foot_data.js (pur,
 // généré : ne pas éditer à la main), lu par foot.js (cases bloquées, bosses de rendu) et obj_use.js (hauteur d'assise).
 //   node tools/foot.mjs                 mesure tout et écrit www/src/foot_data.js
 //   node tools/foot.mjs --show int_bench --map   une clé : boîte, hauteur, remplissage, et la carte vue de dessus (# plein)
@@ -20,7 +20,7 @@ import { ROOT, www } from './lib/repo.mjs';
 import { glb, tris, socks } from './lib/glb.mjs';
 import { clip, perchOf, roofOf } from '../scripts/decor/perch.mjs';
 
-const LO = 0.3, HI = 1.8, CELL = 0.04, argv = process.argv.slice(2), has = (k) => argv.includes(k), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+const LOW = 0.3, HI = 1.8, CELL = 0.04, argv = process.argv.slice(2), has = (k) => argv.includes(k), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const DIR = path.join(www(), 'models'), OUT = path.join(ROOT, 'www', 'src', 'foot_data.js');
 const SKIP = /^(beast_|human_|hm_|wpn_|armor_|prost_|gear_|ambient_|corpse_|crop_)/, MASK = 0.2; // êtres, pièces portées, cultures (on marche dedans)
 
@@ -41,7 +41,7 @@ function fillHoles(M, nx, nz) { // le dedans d'une forme close (un mur, un muret
 const polyArea = (p) => { let s = 0; for (let k = 0; k < p.length; k++) { const a = p[k], b = p[(k + 1) % p.length]; s += a[0] * b[2] - b[0] * a[2]; } return s / 2; };
 
 export function measure(file) {
-  const leaf = /castle_gate/.test(path.basename(file)) ? /gate_wood|iron_band/ : /gate_wood/, T = tris(glb(file)).filter((t) => !t.soft && !leaf.test(t.mat)); if (!T.length) return null; // feuillage et toile ne retiennent personne ; battants de portail et leurs ferrures (oubliées, elles barraient la voûte) : posés à part, ouverts (gfx_gate.js)
+  const LO = /^moot_stage/.test(path.basename(file)) ? 0.56 : LOW, leaf = /castle_gate/.test(path.basename(file)) ? /gate_wood|iron_band/ : /gate_wood/, T = tris(glb(file)).filter((t) => !t.soft && !leaf.test(t.mat)); if (!T.length) return null; // feuillage et toile ne retiennent personne ; battants de portail et leurs ferrures (oubliées, elles barraient la voûte) : posés à part, ouverts (gfx_gate.js)
   let top = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const t of T) for (const p of t) { top = Math.max(top, p[1]); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
   const nx = Math.ceil((x1 - x0) / CELL) + 1, nz = Math.ceil((z1 - z0) / CELL) + 1, M = new Uint8Array(nx * nz), hi = Math.min(HI, top);
@@ -138,7 +138,7 @@ function all() {
 function text(F) {
   const L = Object.entries(F).map(([k, v]) => `  ${k}: [${v.slice(0, 7).join(', ')}, '${v[7]}'${v[8] ? `, [${v[8].join(', ')}]` : ''}]`), rows = [];
   for (let i = 0; i < L.length; i++) rows.push(L[i] + (i + 1 < L.length ? ',' : ''));
-  return `// www/src/foot_data.js — GÉNÉRÉ par tools/foot.mjs (ne pas éditer) : emprise mesurée des modèles www/models/*.glb, tranche ${LO}-${HI} m.\n`
+  return `// www/src/foot_data.js — GÉNÉRÉ par tools/foot.mjs (ne pas éditer) : emprise mesurée des modèles www/models/*.glb, tranche ${LOW}-${HI} m.\n`
     + `// Clé : [x0, x1, z0, z1, top, fill, seat, mask] (m, repère du modèle ; fill : part pleine de la boîte ; seat : hauteur d'assise, 0 sans ;\n`
     + `// mask : carreaux de ${MASK} m pleins, en hexadécimal, ligne par ligne de z0 à z1, bit faible = x0 ; puis, s'il y a\n`
     + `// un tablier bas où l'on marche, [hauteur, x0, x1, z0, z1]).\n`

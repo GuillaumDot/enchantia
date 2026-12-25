@@ -69,5 +69,6 @@ export function stepDoorFx(ctx, s, dt, px, py) {
   }
   return M.size;
 }
+stepDoorFx.leaf = (e) => { for (const q of e.parts) { const at = splitLeaf.at(GREAT[q.k]), c = q.im.geometry && cutGeo(q.im.geometry, at); if (c) return { D: c.D, m: at ? new THREE.Matrix4().makeTranslation(at[0], 0, at[1]).premultiply(q.m) : q.m }; } return null; }; // la porte du bâtiment e et son repère (gfx_slate.js)
 // La porte de la pièce id est-elle assez ouverte pour qu'on voie dedans ? (la coupe attend que le battant ait tourné) ; sans battant à montrer : oui.
 stepDoorFx.wide = (ctx, id) => { const D = ctx.doorFx && ctx.doorFx.get(id); return !D || D.a > LEAF.wide; };

@@ -54,18 +54,19 @@ export function stepUprisingDay(s, R, ctx) {
     return 'pretender';
   }
   const P = R.pr, royal = ctx.ro[0] ? ctx.ro[0].length : 0, guardPaid = !(R.u[0] && R.u[0].n);
-  const gain = !mut.length && angry.length < RISING.rise ? -15 : angry.length * 2 + mut.length * 3 + Math.max(0, 14 - ctx.might) - (guardPaid && royal >= 2 ? 6 : 0);
+  const sw = stepUprisingDay.swords ? stepUprisingDay.swords(s) : 0; // les compagnies soudoyées : au roi (+), au prétendant (-) (merc_work.swordsOf)
+  const gain = !mut.length && angry.length < RISING.rise ? -15 : angry.length * 2 + mut.length * 3 + Math.max(0, 14 - ctx.might - sw) - (guardPaid && royal >= 2 ? 6 : 0);
   P[2] = Math.max(0, Math.min(RISING.march, P[2] + Math.min(RISING.pace, gain)));
   if (!P[2] && s.day - P[3] >= RISING.give) return giveUp(s, R, P);
   if (P[2] < RISING.march) return '';
   let rebels = angry.length * 2; for (const u of mut) rebels += ctx.ro[R.u.indexOf(u)].length; // la troupe impayée passe au prétendant
-  const loyal = guardPaid ? royal * 2 : royal;
+  const loyal = (guardPaid ? royal * 2 : royal) + Math.max(0, sw); rebels += Math.max(0, -sw);
   return rebels > loyal ? usurp(s, R, P, ctx, mut) : crushed(s, R, P);
 }
 
 function giveUp(s, R, P) { const e = s.ext[P[0]]; if (e && e.plot === 'pr') delete e.plot; chronicle(s, R, 'pretender_end', e && e.town !== undefined ? e.town : CROWN.seat); R.pr = null; R.pz = s.day; return 'pretender_end'; }
 function crushed(s, R, P) {
-  const e = s.ext[P[0]], at = e.town ?? CROWN.seat; delete e.plot; e.jl = s.day + RISING.jail;
+  const e = s.ext[P[0]], at = e.town ?? CROWN.seat; delete e.plot; if (!(stepUprisingDay.trial && stepUprisingDay.trial(s, P[0], at))) e.jl = s.day + RISING.jail;
   const n = getNpc(s, P[0], N); setNpc(s, P[0], { moral: Math.max(0, n.moral - 60) }); if (R.ur[at]) { R.ur[at][0] = Math.min(100, R.ur[at][0] + 10); R.ur[at][5] = 12; }
   chronicle(s, R, 'rising_crushed', at); R.pr = null; R.pz = s.day; return 'rising_crushed';
 }

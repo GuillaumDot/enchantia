@@ -21,7 +21,7 @@ import { personOf } from './npc_names.js';
 import { PRIO, aimAt } from './act_rank.js';
 
 export const BOARD = Object.freeze({ near: 1.8, bounties: 4, wanted: 2, decrees: 2, tales: 4 });
-const TALE = /^(crisis|death|missing|rob|body|ghost|fray|pact|ban|lgd|zone|zfact)$/, SECRET = /^(plot|spy)$/;
+const TALE = /^(crisis|death|missing|rob|body|ghost|fray|pact|ban|lgd|zone|zfact|verdict|merc)$/, SECRET = /^(plot|spy)$/;
 
 // Ce qui est cloué au panneau du lieu `place` : { place, name, bounties, wanted, decrees, tales, gazette } (texte en clair).
 // Le maire y cloue les avis à son passage (mayor.js, boardOf.posted : clés déjà clouées) ; all = tout ce qui pourrait l'être.
@@ -51,6 +51,7 @@ export function boardOf(s, place, all = false) {
   const N = newsAt(s, place, 1);
   for (const o of N) if (o.t.k === 'realm' && out.decrees.length < BOARD.decrees) { const l = factLine(s, o.t, place); if (l) out.decrees.push({ id: o.t.i, line: l, d: o.t.d }); }
   if (boardOf.extra) for (const d of boardOf.extra(s, place)) out.decrees.push(d); // avis du maire : octroi, portes fermées, pactes (amity_lines.js)
+  if (boardOf.moots) for (const d of boardOf.moots(s, place)) out.decrees.unshift(d); // assemblées, procès et exécutions à venir (moot_news.js)
   for (const o of N) if (TALE.test(o.t.k) && out.tales.length < BOARD.tales) { const l = sayTiding(s, o.t, o.how, o.d, place); if (l) out.tales.push({ id: o.t.i, line: l, lv: o.t.lv, k: o.t.k }); }
   const g = gazetteAt(s, place); if (g) out.gazette = { no: g.no, d: g.d, items: g.items.map((t) => ({ id: t.i, line: factLine(s, t, place) })).filter((x) => x.line) };
   return out;

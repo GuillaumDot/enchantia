@@ -1,0 +1,36 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "wait": 14,
+  "eval": "(async () => { const I = (m) => import('./src/' + m + '.js'); const [ST, SPOT, MT, C, CR] = await Promise.all(['state','moot_spot','moot','sim_core','crown'].map(I)); const T = CR.CROWN.seat, m = SPOT.mootAt(T), p = s.playerIdx, [x, y] = m.at(-1, 2); s.w.mt.L.length = 0; s.day++; s.minute = 984; s.weather = 0; const it = MT.bookMoot(s, { t: T, k: 'say', d: s.day, m: 1050 }); for (let k = 0; k < 720; k++) { if (k % 60 === 0) ST.setNpc(s, p, { gridX: x, gridY: y, hunger: 20, thirst: 20, cold: 0, fatigue: 10 }); C.simTick(s); if (k % 200 === 0) { ST.drainSimEvents(s); await new Promise((r) => setTimeout(r, 0)); } } window.__lot = { m, T, x, y }; if (s._mt && s._mt.q) s._mt.q.length = 0; ctx.needsResync = true; ctx.zoom = 0.8; ctx.mootK = s._moot.G.size; return [s.minute, it.o, s._moot.G.size]; })()"
+ },
+ {
+  "wait": 10,
+  "eval": "(async () => { const I = (m) => import('./src/' + m + '.js'), [SH, SL, SW] = await Promise.all(['shop_hours', 'shop_slate', 'shop_words'].map(I)), out = []; for (const P of SH.shopsOf(s).values()) if (P.tn === window.__lot.T) out.push(P.fr + (P.sid !== undefined ? ' étal' : '') + ' : ' + (SH.keeping(s, P) === 2 ? 'ouvert' : (SW.shopWords(s, P) || {}).line)); return { minute: s.minute, crowd: s._moot && s._moot.G.size, hush: app.ctx.barks && app.ctx.barks.b && app.ctx.barks.b.hush, bulles: [...document.querySelectorAll('.bark')].filter((b) => b.offsetParent !== null && b.style.display !== 'none' && +getComputedStyle(b).opacity > 0.1).map((b) => b.className + ' | ' + b.innerText), shops: out }; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "(async () => { const I = (m) => import('./src/' + m + '.js'), [SH, SL, SW] = await Promise.all(['shop_hours', 'shop_slate', 'shop_words'].map(I)), out = []; for (const P of SH.shopsOf(s).values()) if (P.tn === window.__lot.T) out.push(P.fr + (P.sid !== undefined ? ' étal' : '') + ' : ' + (SH.keeping(s, P) === 2 ? 'ouvert' : (SW.shopWords(s, P) || {}).line)); return { minute: s.minute, crowd: s._moot && s._moot.G.size, hush: app.ctx.barks && app.ctx.barks.b && app.ctx.barks.b.hush, bulles: [...document.querySelectorAll('.bark')].filter((b) => b.offsetParent !== null && b.style.display !== 'none' && +getComputedStyle(b).opacity > 0.1).map((b) => b.className + ' | ' + b.innerText), shops: out }; })()",
+  "shot": "OUT/lot_roi.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(async () => { const I = (m) => import('./src/' + m + '.js'), [SH, SW, ST] = await Promise.all(['shop_hours', 'shop_words', 'state'].map(I)), p = s.playerIdx; const L = [...SH.shopsOf(s).values()].filter((P) => P.tn === window.__lot.T && P.rm && /assemblée/.test((SW.shopWords(s, P) || {}).line || '')); if (!L.length) return 'aucune boutique'; const P = L[0]; window.__lot.P = P; ST.setNpc(s, p, { gridX: P.x, gridY: P.y }); app.ctx.needsResync = true; return [P.fr, P.x, P.y, SW.shopWords(s, P).line]; })()"
+ },
+ {
+  "wait": 8,
+  "eval": "(async () => { const [RU, ST] = await Promise.all(['room_use', 'state'].map((m) => import('./src/' + m + '.js'))), d = RU.findRoomAction(s, ST.getNpc(s, s.playerIdx, {})); return [d && d.name, d && d.label, (document.querySelector('.ia-tag') || {}).textContent, app.ctx.slate && app.ctx.slate.n, (app.ctx.slateBox || []).length]; })()",
+  "shot": "OUT/lot_ardoise.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(async () => { const C = await import('./src/sim_core.js'), G = await import('./src/state.js'); let k = 0; while (s._moot.G.size && k++ < 900) { C.simTick(s); if (k % 100 === 0) await new Promise((r) => setTimeout(r, 0)); } return [s.minute, k, s.w.mt.L.length]; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "(async () => { const I = (m) => import('./src/' + m + '.js'), [SH, SL, SW] = await Promise.all(['shop_hours', 'shop_slate', 'shop_words'].map(I)), out = []; for (const P of SH.shopsOf(s).values()) if (P.tn === window.__lot.T) out.push(P.fr + (P.sid !== undefined ? ' étal' : '') + ' : ' + (SH.keeping(s, P) === 2 ? 'ouvert' : (SW.shopWords(s, P) || {}).line)); return { minute: s.minute, crowd: s._moot && s._moot.G.size, hush: app.ctx.barks && app.ctx.barks.b && app.ctx.barks.b.hush, bulles: [...document.querySelectorAll('.bark')].filter((b) => b.offsetParent !== null && b.style.display !== 'none' && +getComputedStyle(b).opacity > 0.1).map((b) => b.className + ' | ' + b.innerText), shops: out }; })()"
+ }
+]

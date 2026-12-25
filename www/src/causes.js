@@ -15,7 +15,7 @@ import { tameKind, FAUNA } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M + 6, WILD = ['wolf', 'boar', 'bear', 'stag'];
 export const CAUSE = Object.freeze({ window: 7, serious: 3, grave: 5, base: 1000, site: 900 }); // fenêtre des méfaits (jours), seuils de gravité, premiers numéros de groupe
-export const CAUSE_KINDS = Object.freeze(['herd', 'pack', 'bear', 'apex', 'band', 'hold', 'gang', 'camp', 'hermit', 'fox', 'lynx', 'ghoul', 'golem', 'vampire', 'nomad', 'circle']);
+export const CAUSE_KINDS = Object.freeze(['herd', 'pack', 'bear', 'apex', 'band', 'hold', 'gang', 'camp', 'hermit', 'fox', 'lynx', 'ghoul', 'golem', 'vampire', 'nomad', 'circle', 'merc']);
 const TOWNS = SETTLEMENTS.filter((t) => t.r > 0), BY_KEY = Object.fromEntries(SETTLEMENTS.map((t) => [t.key, t]));
 const PLACES = [...TOWNS, ...SITES];
 
@@ -98,13 +98,13 @@ const townName = (id) => (SETTLEMENTS[id] || SITES[id - 100] || { name: 'le bour
 const WHO = { // [un seul, plusieurs (n)]
   stag: ['Un cerf isolé', (n) => `Une harde de ${n} cerfs`], boar: ['Un sanglier solitaire', (n) => `Une compagnie de ${n} sangliers`], wolf: ['Un loup solitaire', (n) => `Une meute de ${n} loups`],
   bear: ['Un ours', (n) => `${n} ours`], wyrm: ['Le wyrm', () => 'Le wyrm'], eel: ['Le serpent géant', () => 'Le serpent géant'], bandit: ['Un brigand isolé', (n) => `Une bande de ${n} brigands`],
-  folk: ['Un chasseur', (n) => `${n} chasseurs`], mage: ['Un mage ermite', (n) => `${n} ermites`], thief: ['Un voleur', (n) => `Une pègre de ${n} voleurs`],
+  folk: ['Un chasseur', (n) => `${n} chasseurs`], mage: ['Un mage ermite', (n) => `${n} ermites`], thief: ['Un voleur', (n) => `Une faction de ${n} voleurs`],
   nomad: ['Un nomade', (n) => `Un clan de ${n} nomades`], adept: ['Un adepte du Cercle', (n) => `Un cénacle de ${n} adeptes du Cercle`],
-  outlaw: ['Un banni retranché', (n) => `${n} hors-la-loi retranchés`],
+  merc: ['Un mercenaire', (n) => `Une compagnie de ${n} mercenaires`], outlaw: ['Un banni retranché', (n) => `${n} hors-la-loi retranchés`],
   fox: ['Un renard', (n) => (n === 2 ? 'Un couple de renards' : `Une famille de ${n} renards`)], lynx: ['Un lynx', (n) => `Une mère lynx et ${n === 2 ? 'son petit' : `ses ${n - 1} petits`}`], chamois: ['Un chamois isolé', (n) => `Une harde de ${n} chamois`], roe: ['Un chevreuil seul', (n) => `Une harde de ${n} chevreuils`], ghoul: ['Une goule', (n) => `Un nid de ${n} goules`] };
 const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups', ...Object.fromEntries(Object.keys(FAUNA).map((k) => [k, 'les ' + FAUNA[k].frs])) };
 const whoOf = (sp) => WHO[sp] || (FAUNA[sp] && FAUNA[sp].who && [FAUNA[sp].who[0], (n) => FAUNA[sp].who[1].replace('%', n)]) || WHO.folk; // la faune récente : sa fiche
-const ORIGIN = { ruin: (t) => `des paysans ${placeOf(t)} ruinés par la disette`, desert: (t) => `des déserteurs de la garde ${placeOf(t)}`, banned: (t) => `des bannis ${placeOf(t)}`, hunger: (t) => `des affamés ${placeOf(t)}` };
+const ORIGIN = { ruin: (t) => `des paysans ${placeOf(t)} ruinés par la disette`, desert: (t) => `des déserteurs de la garde ${placeOf(t)}`, banned: (t) => `des bannis ${placeOf(t)}`, hunger: (t) => `des affamés ${placeOf(t)}`, purse: (t) => `des gens ${placeOf(t)} que l'argent du bourg a tentés`, merc: () => 'd\'anciens mercenaires que plus personne ne payait' };
 const many = (n, one, more) => `${n} ${n > 1 ? more : one}`, v = (c, one, more) => (c.n > 1 ? more : one);
 const DOING = {
   herd: { graze: (c) => (c.sp === 'roe' ? 'broute ronces, pousses et glands sous le couvert des bois' : 'pâture là où l\'herbe et l\'eau la retiennent'), roam: () => 'a fui ses prédateurs et cherche une autre pâture', starve: () => 'maigrit sous la neige',
@@ -116,7 +116,7 @@ const DOING = {
   band: { ambush: (c) => `rançonne ${roadName(c.road)}${c.toll ? ` : ${many(c.toll, 'attelage dépouillé', 'attelages dépouillés')} en ${CAUSE.window} jours` : ''}`, racket: (c) => `vit sur le dos ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'rapine', 'rapines')} en ${CAUSE.window} jours` : ''}`,
     hide: () => 'se terre, le ventre vide : plus rien à prendre à sa portée', roam: () => 'a levé le camp pour une route plus passante' },
   hold: { plot: (c) => `${v(c, 'tient son', 'tiennent leur')} repaire au fond des bois et ${v(c, 'complote', 'complotent')} contre le roi${c.purse ? ` : un trésor de ${c.purse} pièces` : ''}` },
-  gang: { theft: (c) => `vole la nuit le grenier et les bourses ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'vol', 'vols')} en ${CAUSE.window} jours` : ''}`, idle: () => 'se tient tranquille : la ville mange à sa faim' },
+  gang: { theft: (c) => `vole la nuit le grenier et les bourses ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'vol', 'vols')} en ${CAUSE.window} jours` : ''}`, idle: () => 'attend son heure, cachée parmi les honnêtes gens', lay: () => 'se terre : le guet cherche son repaire' },
   camp: { hunt: (c) => `${v(c, 'campe', 'campent')} là où passe le gibier`, starve: (c) => `${v(c, "n'a plus de gibier : il lèvera", "n'ont plus de gibier : ils lèveront")} le camp`, roam: (c) => `${v(c, 'a', 'ont')} suivi le gibier` },
   fox: { hunt: () => 'chasse les lièvres et les mulots de la lisière', raid: (c) => `affamé, vient la nuit prendre les poules ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'poule prise', 'poules prises')} en ${CAUSE.window} jours` : ''}`,
     starve: () => 'maigrit : plus un lièvre à prendre', roam: () => 'a changé de lisière', water: () => 'a gagné une lisière près de l\'eau' },
@@ -125,6 +125,7 @@ const DOING = {
     raid: (c) => `affamées, s'en prennent la nuit au bétail ${placeOf(townName(c.town))}`, starve: (c) => `${v(c, 'dépérit', 'dépérissent')} : plus un mort à ronger` },
   nomad: { trade: (c) => `${v(c, 'campe', 'campent')} le temps de cueillir, puis ${v(c, 'troque', 'troquent')} herbes rares, soufre et silex, sans demander d'où vient ce qu'on ${v(c, 'lui', 'leur')} vend`, roam: (c) => `${v(c, 'a', 'ont')} levé le camp pour le suivant`, starve: (c) => `${v(c, 'n\'a', 'n\'ont')} plus de pain : bientôt, il faudra le prendre` },
   circle: { dig: (c) => `${v(c, 'tire', 'tirent')} des cristaux de la roche pour ${v(c, 'ses', 'leurs')} rites`, rite: (c) => `${v(c, 'vient', 'viennent')} de dresser un golem` },
+  merc: { camp: (c) => `${v(c, 'campe et attend', 'campent et attendent')} qu'on ${v(c, 'le', 'les')} paie`, guard: (c) => `${v(c, 'garde', 'gardent')} ${townName(c.town)} contre une solde`, hunt: () => 'est en chasse pour une prime', crown: () => 'se bat pour le roi, tant qu\'il paie', rebel: () => 'se bat pour le prétendant, tant qu\'il paie', truce: () => 'regarde ailleurs, et ce n\'est pas gratuit', hero: () => 'sert qui l\'a payée' },
   hermit: { vexed: (c) => `${v(c, 'est trop souvent dérangé', 'sont trop souvent dérangés')} pour trouver la paix`, train: (c) => `${v(c, 'vit', 'vivent')} à l'écart de tout pour s'exercer en paix${c.quiet ? ` : ${many(c.quiet, 'jour', 'jours')} de calme` : ''}`, roam: () => 'a été dérangé : il a cherché un coin plus tranquille', trade: (c) => `${v(c, 'est descendu troquer ses', 'sont descendus troquer leurs')} simples contre du pain` }
 };
 
@@ -135,8 +136,8 @@ export function causeLine(c) {
   return `${who}, ${c.where}${what ? ', ' + what : ''}.${from}`;
 }
 
-const WHY = { herd: 'graze', pack: 'prey', bear: 'forage', apex: 'feed', band: 'loot', hold: 'plot', gang: 'need', camp: 'game', hermit: 'quiet', fox: 'prey', lynx: 'prey', ghoul: 'dead', golem: 'ward', vampire: 'blood', nomad: 'trade', circle: 'rite' };
-const SP = { hold: 'outlaw', gang: 'thief', hermit: 'mage', nomad: 'nomad', circle: 'adept' }, FED = { band: 1, hold: 1, camp: 1, hermit: 1, nomad: 1, circle: 1 };
+const WHY = { herd: 'graze', pack: 'prey', bear: 'forage', apex: 'feed', band: 'loot', hold: 'plot', gang: 'need', camp: 'game', hermit: 'quiet', fox: 'prey', lynx: 'prey', ghoul: 'dead', golem: 'ward', vampire: 'blood', nomad: 'trade', circle: 'rite', merc: 'pay' };
+const SP = { hold: 'outlaw', gang: 'thief', hermit: 'mage', nomad: 'nomad', circle: 'adept', merc: 'merc' }, FED = { merc: 1, band: 1, hold: 1, camp: 1, hermit: 1, nomad: 1, circle: 1 };
 function sheet(s, g, r, I) {
   if (!g.wh || g.wh.x !== g.x || g.wh.y !== g.y) { g.wh = whereIs(g.x, g.y); g.wh.x = g.x; g.wh.y = g.y; } // le lieu d'une tanière ne se recherche qu'une fois (60 lieux à passer en revue)
   const w = g.wh, t = r.t, toll = Math.round(tally.of(s, r));

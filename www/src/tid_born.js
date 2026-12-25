@@ -63,6 +63,7 @@ function realmBorn(s, day, code, at) { // décision du roi, trouble d'un bourg :
 function deathBorn(s, e) { // un habitant tué : par une bête, un brigand, un mort. Le héros et les siens : c'est un méfait (repute.js).
   const v = getNpc(s, e.idx, N), x = s.ext[e.idx] || {}; if (v.faction !== 1 || v.bitFlags & (FL.BEAST | FL.HOSTILE) || (x.town === undefined && x.site === undefined)) return 0;
   if (e.cause === 'needs') return 0;
+  if (e.cause === 'law') { if (!tidOf(s).L.some((t) => t.k === 'verdict' && t.a[0] === e.idx && s.day - t.d < 12)) bornAt(s, 'verdict', v.gridX, v.gridY, { lv: 2, a: [e.idx, -1, 5], u: `vh:${e.idx}:${s.day}` }); return 1; } // pendu : c'est la sentence qu'on raconte (moot_news.js), pas un meurtre
   const by = e.by ?? -1; if (by >= 0 && inParty(s, by)) return 0;
   const k = getNpc(s, by >= 0 ? by : e.idx, {}), how = e.cause === 'ghost' ? 2 : by >= 0 && k.bitFlags & FL.BEAST || e.cause === 'wild' ? 0 : by >= 0 && k.bitFlags & FL.HOSTILE ? 1 : e.off ? (e.cause === 'band' || e.cause === 'gang' ? 1 : 0) : 3;
   const t = bornAt(s, 'death', v.gridX, v.gridY, { lv: how === 0 ? 1 : 2, a: [e.idx, how, by >= 0 ? (k.bitFlags & FL.BEAST ? SPECIES.indexOf(beastKind(k, s.ext[by])) : by) : -1, x.town >= 0 ? x.town : -1], wit: e.off ? false : undefined, skip: by });

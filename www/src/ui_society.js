@@ -12,6 +12,7 @@ import { jailMenu, jailChoose, wantedLevel } from './justice.js';
 import { terror, ashLine, ASH_FR, ashStage } from './ashes.js';
 import { LAW_LINE, lawEnter, renderLaws } from './ui_laws.js';
 import { AMITY_TOAST } from './amity_lines.js';
+import { MERC_TOAST } from './merc_lines.js';
 
 const N = {}, LVL = ['', 'tapage', 'vol', 'crime de sang'], KEYS = Object.keys(DEEDS), FACTIONS = [['g', 'La garde'], ['m', 'Les marchands'], ['o', 'Les hors-la-loi']];
 const MOVED = { jailed: 1, released: 1, jailbreak: 1, expelled: 1 }; // le héros a été déplacé : fondu au noir, décor recalé
@@ -55,7 +56,7 @@ feedSocietyFx.leaving = leaving; feedSocietyFx.line = (s, e) => (LINE[e.t] ? LIN
 export function feedSocietyFx(app, ev) {
   const s = app.state, U = app.socUi || (app.socUi = { q: [], t: 0, next: 0 }), now = typeof performance !== 'undefined' ? performance.now() : 0;
   for (const e of leaving(s, ev)) {
-    const f = LINE[e.t] || LAW_LINE[e.t] || AMITY_TOAST[e.t], line = f ? f(s, e) : ''; // pactes, portes fermées, rixes, octroi : seulement là où se tient le héros (amity_lines.js)
+    const f = LINE[e.t] || LAW_LINE[e.t] || AMITY_TOAST[e.t] || MERC_TOAST[e.t], line = f ? f(s, e) : ''; // pactes, portes fermées, rixes, octroi : seulement là où se tient le héros (amity_lines.js)
     if (line && U.q[U.q.length - 1] !== line) U.q.push(line);
     if (e.t === 'halt' || (e.t === 'intrude' && e.k === 'gullible' && e.tg === s.playerIdx)) { hapticTap('heavy'); openDialog.hail(app, e.idx, e.t === 'halt' ? 14 : 6); U.next = now + 1500; } // interpellé, ou trouvé chez quelqu'un (intrude.js)
     else if (MOVED[e.t] && app.ctx) fadeTransition(() => { app.ctx.needsResync = true; }, '#000', 600);
@@ -64,7 +65,7 @@ export function feedSocietyFx(app, ev) {
   if (U.q.length && now >= U.t && lifeToast(app, U.q[0])) { U.q.shift(); U.t = now + 3400; } // l'aube apporte parfois plusieurs nouvelles : une à la fois
   if (app.dlg && app.dlg.src) U.next = now + (soc(s).jail ? 20000 : 1500); // « Rester là » : on le laisse tranquille vingt secondes (dormir sur la paillasse, faire les cent pas)
   else if (!s.combat && now > U.next && s.playerIdx >= 0) { // tant que rien n'est décidé, la question revient
-    if (s.arrest) { U.next = now + 1500; openDialog.hail(app, s.arrest.by); } else if (s.intr) { U.next = now + 1500; openDialog.hail(app, s.intr.by, 6); } else if (soc(s).jail) { U.next = now + 5000; jailSheet(app); }
+    if (s.arrest) { U.next = now + 1500; openDialog.hail(app, s.arrest.by); } else if (s.intr) { U.next = now + 1500; openDialog.hail(app, s.intr.by, 6); } else if (soc(s).jail && !(soc(s).jail.out && !soc(s).jail.post)) { U.next = now + 5000; jailSheet(app); }
   }
   return U.q.length;
 }

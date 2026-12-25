@@ -103,7 +103,7 @@ export function bandChoose(s, i, k) {
   const r = recOf(s, i); if (!r) return null;
   if (k === 'bd:who') return { text: who(s, i) };
   if (k === 'bd:why') return { text: why(s, i) };
-  if (k === 'bd:join') return { text: heroBand(s) >= 0 ? 'Tu es déjà d\'une bande.' : join(s, i, r) };
+  if (k === 'bd:join') return { text: heroBand(s) >= 0 ? 'Tu es déjà d\'une bande.' : s.w.mc && s.w.mc.he ? 'Une épée louée ? Finis d\'abord ton contrat.' : join(s, i, r) };
   if (k === 'bd:share') return { text: bandMate(s, i) ? share(s, i, r) : 'Ta part ? Tu n\'es pas des nôtres.' };
   if (k === 'bd:leave') return { text: bandMate(s, i) ? leave(s, i) : 'Tu n\'es pas des nôtres.', close: true };
   if (k === 'bd:come') return { text: come(s, i, r), close: !!s.ext[i].follow };

@@ -9,6 +9,8 @@ import { LADDER_FR } from './theft_law.js';
 import { personOf } from './npc_names.js';
 import { knockFx } from './knock_fx.js';
 import { roomById } from './interiors.js';
+import { guildFx } from './guild_fx.js';
+import { SETTLEMENTS } from './settlement.js';
 
 const N = {}, CELL = 2;
 const SAY = {
@@ -50,7 +52,7 @@ export function feedHomeFx(app, ev) {
       if (e.idx === s.playerIdx) toast(app, step >= 4 ? '☠ Voleur repris : c\'est la peine de mort.' : `⚖ Vol pris sur le fait ${placeName.at(e.town)} : ${what}.` + (step < 4 ? ` La prochaine fois : ${LADDER_FR[step]}.` : ''));
       else { const n = getNpc(s, e.idx, N); if (near(s, n.gridX, n.gridY, 40)) toast(app, `${nameOf(s, e.idx)}, voleur pris par le guet ${placeName.of(e.town)} : ${what}.`); }
     } else if (e.t === 'hanged' && e.idx !== s.playerIdx) {
-      const n = getNpc(s, e.idx, N); if (near(s, n.gridX, n.gridY, 60)) toast(app, `On a pendu ${nameOf(s, e.idx)} ${placeName.at(e.town)}, à l'aube.`);
+      const n = getNpc(s, e.idx, N); if (near(s, n.gridX, n.gridY, 60)) toast(app, `On a pendu ${nameOf(s, e.idx)} ${placeName.at(e.town)}.`);
     } else if (e.t === 'knock') { // on toque (knock.js) : le visiteur frappe trois coups, celui de dedans répond s'il est en vue
       const v = e.idx !== s.playerIdx && meshOf(app, s, e.idx); if (v && v.visible) knockFx(v, roomById(e.rid), app.ctx); // il vient devant la porte, lui fait face et frappe
       if (e.who >= 0 && e.line) say(app, s, e.who, [e.line], e.ans === 'no' || e.ans === 'rude');
@@ -59,6 +61,7 @@ export function feedHomeFx(app, ev) {
       const n = getNpc(s, e.idx, N); if (e.say && HALL[e.k]) say(app, s, e.idx, HALL[e.k], false);
       else if (e.k === 'peace') toast(app, 'L\'office t\'apaise.');
       else if ((e.k === 'alms' || e.k === 'heard') && near(s, n.gridX, n.gridY, 8)) toast(app, e.k === 'alms' ? `Le roi fait l'aumône à ${nameOf(s, e.idx, 'un sujet')}.` : `Le roi a entendu ${nameOf(s, e.idx, 'un sujet')}.`);
+    } else if (e.t === 'guild') { guildFx(e, { toast: (m) => toast(app, m), say: (i, pool, cross) => say(app, s, i, pool, cross), near: (r) => { const T = SETTLEMENTS[e.p]; return !!T && near(s, T.x, T.y, r); } }); // la faction des voleurs
     } else if (e.t === 'key' && e.to === s.playerIdx) {
       toast(app, '🔑 On te confie une clé : tu entres chez eux comme chez toi.');
     }

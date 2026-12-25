@@ -73,7 +73,7 @@ function judge(s, R, id, u, might, ro) {
   let men = 0; R.u.forEach((x, k) => { if (x.t === id) men += ro[k].length; });
   if (might >= UNREST.crush && men >= 2 && alive(s, u[3])) {
     const n = getNpc(s, u[3], N), fine = n.copper >> 1; setNpc(s, u[3], { copper: n.copper - fine, moral: Math.max(0, n.moral - 60) }); R.c += fine;
-    s.ext[u[3]].jl = s.day + 4; u[5] = 12; u[0] = Math.min(100, u[0] + 10); chronicle(s, R, 'crushed', id);
+    if (!(stepUnrestDay.trial && stepUnrestDay.trial(s, u[3], id))) s.ext[u[3]].jl = s.day + 4; u[5] = 12; u[0] = Math.min(100, u[0] + 10); chronicle(s, R, 'crushed', id);
   } else { R.tax = Math.max(0, R.tax - 1); u[0] = Math.max(0, u[0] - 25); chronicle(s, R, 'conceded', id); }
   u[1] = 0; u[2] = 0; u[4] = s.day;
 }
@@ -88,7 +88,7 @@ export function stepPlotDay(s, R, might, ro, capAnger, beggars) {
   ec[0] = Math.max(0, Math.min(UNREST.coup, ec[0] + Math.max(0, 16 - might) + Math.round(capAnger / 25) + Math.min(3, beggars.length) + unpaid * 2 - royal));
   if (ec[0] >= UNREST.spy && ec.length - 1 < UNREST.agents && beggars.length) { const i = beggars[(s.day + ec.length) % beggars.length]; if (s.ext[i].plot === undefined) { s.ext[i].plot = 'ec'; ec.push(i); s.events.push({ t: 'plot', kind: 3, idx: i, town: CROWN.seat, tick: s.tick }); } }
   if (ec[0] < UNREST.coup) return ec[0];
-  if (royal >= 2 && !unpaid) { chronicle(s, R, 'coup_foiled', CROWN.seat); for (const i of ec.slice(1)) expose(s, R, i); R.ec = [0]; return 0; }
+  if (royal >= 2 && !unpaid) { chronicle(s, R, 'coup_foiled', CROWN.seat); for (const i of ec.slice(1)) if (!(stepPlotDay.taken && stepPlotDay.taken(s, R, i))) expose(s, R, i); R.ec = [0]; return 0; } // le premier pris est jugé (trial_src.js), les autres filent
   if (R.c < 60) { ec[0] = UNREST.coup - 10; return 0; } // un trésor vide ne vaut pas le risque : ils attendent qu'il se remplisse
   const loot = crownPay(s, R, Math.floor(R.c * 0.4)), b = getNpc(s, boss, N); setNpc(s, boss, { copper: b.copper + loot });
   chronicle(s, R, 'treasury_robbed', CROWN.seat); crisis(s, 'theft', CROWN.seat); ec[0] = 30;

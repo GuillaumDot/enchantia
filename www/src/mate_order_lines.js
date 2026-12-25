@@ -42,6 +42,11 @@ export const ORDER_SAY = Object.freeze({
   eat: [['Bonne idée, j\'avais un creux.', 'Merci, je mourais de faim.'], ['Enfin.', 'On mange.'], ['Un ventre plein se bat mieux.', 'Volontiers.']],
   eat_full: [['Je n\'ai pas faim, merci.'], ['J\'ai déjà mangé.'], ['Garde ça pour plus tard, je n\'ai pas faim.']],
   eat_none: [['Je n\'ai plus rien à manger…'], ['Manger quoi ? Mon sac est vide.'], ['Avec plaisir. Il ne manque que la nourriture.']],
+  train_go: [['D\'accord, je vais me faire la main.', 'J\'en ai bien besoin.'], ['Bien. J\'ai besoin de cogner.', 'Je m\'y mets.'], ['Un peu d\'exercice, ça ne se refuse pas.', 'Regarde bien, tu vas apprendre.']],
+  train_done: [['Ouf… C\'est assez pour aujourd\'hui.'], ['Assez pour aujourd\'hui. La main se fait.'], ['Fini pour aujourd\'hui. On progresse, doucement.']],
+  train_full: [['J\'ai déjà mon compte pour aujourd\'hui.'], ['Assez pour aujourd\'hui. Demain.'], ['Plus rien à en tirer aujourd\'hui. Demain, si tu veux.']],
+  train_tired: [['Je n\'en peux plus… Laisse-moi souffler.'], ['Trop fatigué%e. Je ne frapperais que du vent.'], ['Mes bras ne suivent plus. Après une bonne nuit.']],
+  train_none: [['Il n\'y a pas de place pour moi, là.'], ['Pas de place. Un à la fois.'], ['C\'est déjà pris. J\'attends mon tour.']],
   fight: [['Pas maintenant !'], ['En plein combat ?!'], ['Après. Si on est vivants.']]
 });
 

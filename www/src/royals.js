@@ -96,6 +96,7 @@ export function syncRoyals(s, R) {
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e || i === k) continue;
     const w = F.get(i), was = ROYAL_JOBS.includes(e.job);
+    if (w && e.job === 'merc') { e.nat ??= Array.isArray(e.was) ? e.was[0] : -1; for (const q of ['mcTo', 'follow', 'grp', 'lead', 'den', 'was']) delete e[q]; } // le sang l'appelle : il quitte sa compagnie (merc.js)
     if (w && e.job !== w) { delete e.unit; delete e.rank; delete e.guet; e.job = w; e.cls = w === 'prince' ? 1 : 2; placeOf(s, i, w); ch++; }
     else if (w && away(e)) { placeOf(s, i, w); ch++; }
     else if (w && w === 'prince' && stage(s, i) >= ROYAL.adult && e.work && e.home && e.work[0] === e.home[0] && e.work[1] === e.home[1]) { placeOf(s, i, w); ch++; } // le cadet a grandi : à la cour de la Garde

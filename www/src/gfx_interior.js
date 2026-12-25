@@ -8,7 +8,8 @@ import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
 import { roomAt, furnAt, roomByOut } from './interiors.js';
 import { isOpen } from './doors.js';
-import { stepGates } from './gfx_gate.js'; import { stepDoorFx } from './gfx_doors.js'; import { LEAF } from './door_leaf.js';
+import { stepGates } from './gfx_gate.js'; import { stepPlank } from './gfx_plank.js';
+import { stepDoorFx } from './gfx_doors.js'; import { LEAF } from './door_leaf.js';
 import { loadAsset } from './asset_manifest.js';
 import { MATH_CAPS } from './data_world.js';
 import { cutLot } from './gfx_town.js';
@@ -69,7 +70,7 @@ function close(ctx, A) {
 }
 
 function open(ctx, r, s) {
-  const k = r.lv | 0, base = (ctx.hmap ? groundSmooth.base(ctx.hmap, r.x, r.y) : 0.1) || 0.1, y0 = base + levelRise(r, k), A = { r, k, base, stairs: [], objs: [], cut: [], mats: [], hung: [], y0, t: 0, door: null, scan: 0, dead: false };
+  const k = r.lv | 0, base = (ctx.hmap ? groundSmooth.base(ctx.hmap, r.x, r.y) : 0.1) || 0.1, y0 = base + levelRise(r, k), A = { r, k, nit: r.items.length, base, stairs: [], objs: [], cut: [], mats: [], hung: [], y0, t: 0, door: null, scan: 0, dead: false };
   if (k < 0) spawnDecal.sweep(ctx.vfx, levelBox(r, 0)); if (k && ctx.hmap) groundSmooth.level(ctx.hmap, levelBox(r, y0)); // tout ce qui se pose dans la pièce se pose sur ce plancher
   A.shell = shell(r, k); A.shell.position.set(r.x * 2, y0, r.y * 2); A.shell.scale.y = 0.2; ctx.scene.add(A.shell); A.objs.push(A.shell);
   const B = ctx.bumps || (ctx.hmap && (ctx.bumps = ctx.hmap.bumps = bumpReg()));
@@ -130,10 +131,10 @@ function sitOn(u, it, lie, P, a, i, act) { // la demande, faite une fois par meu
 export function stepInteriorFx(app, dt) {
   const ctx = app.ctx, s = app.state; if (!ctx || !s || s.playerIdx < 0 || typeof document === 'undefined') return null;
   const I = app.rooms || (app.rooms = { A: null, acc: 0 }), p = getNpc(s, s.playerIdx, P);
-  stepDoorFx(ctx, s, dt, p.gridX, p.gridY); // battants des maisons, vus de la rue (gfx_doors.js)
+  stepPlank(app, p); stepDoorFx(ctx, s, dt, p.gridX, p.gridY); // battants des maisons, vus de la rue (gfx_doors.js) ; planches du repaire, vues de l'égout (gfx_plank.js)
   const at = roomAt(p.gridX, p.gridY), o = at || aloft(s, s.playerIdx) ? null : roomByOut(p.gridX, p.gridY), q = at && at.in ? at : o && isOpen(s, o.id) ? o : null, r = q && ((I.A && I.A.r === q) || stepDoorFx.wide(ctx, q.id)) ? q : null; // la porte tourne d'abord, la maison s'ouvre en coupe ensuite
   let A = I.A;
-  if (A && (A.r !== r || A.k !== (r.lv | 0))) { A.dead = true; close(ctx, A); A = I.A = null; }
+  if (A && (A.r !== r || A.k !== (r.lv | 0) || A.nit !== r.items.length)) { A.dead = true; close(ctx, A); A = I.A = null; }
   if (r && !A) { A = I.A = open(ctx, r, s); }
   ctx.below = A && A.k < 0 && ctx.hmap ? ctx.hmap.lv : null; // à la cave : plus rien du dehors (gfx_passes.js, gfx_lighting.js, gfx_fire.js)
   if (!ctx.roomShow) { // habitant rentré : visible dans la pièce ouverte ; assis sur le siège, couché dans le lit, debout devant le meuble dont il se sert (abord.js)

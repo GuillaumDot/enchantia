@@ -88,7 +88,7 @@ export function findUseAction(s, p) {
   const menu = L.map((u) => ({ k: u.k, label: u.label })); if (canLift(s, i, o).ok) menu.push({ k: 'lift', label: 'Soulever' });
   menu.push({ k: 'push', label: 'Pousser' }, { k: 'pull', label: 'Tirer derrière moi' });
   const kp = keeperOf(s, o), whose = kp.kind === 'self' ? ' À toi.' : kp.kind === 'person' ? ' Quelqu\'un y tient.' : kp.kind === 'town' ? ' Au bourg.' : '';
-  return { kind: 'use', sub: L[0].k, label: L[0].label + ' …', name: objInfo(o.k).fr, x: o.x, y: o.y, id: o.id, k: o.k, dist: bd, menu, text: `${objInfo(o.k).fr} : ${Math.round(kgOf(s, o))} kg.${whose}` };
+  return { kind: 'use', sub: L[0].k, label: L[0].label + ' …', name: objInfo(o.k).fr + (findUseAction.tag ? findUseAction.tag(s, o) : ''), x: o.x, y: o.y, id: o.id, k: o.k, dist: bd, menu, text: `${objInfo(o.k).fr} : ${Math.round(kgOf(s, o))} kg.${whose}` };
 }
 // Exécute un choix du menu (opt, sinon sub) : se lever, un usage (useObj), ou bouger l'objet (interact_heft.useHeft).
 export function useAct(s, i, it, opt) {

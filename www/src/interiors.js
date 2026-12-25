@@ -65,7 +65,7 @@ function plan(r) { // le rez-de-chaussée ; miroir gauche-droite une maison sur 
   swap(r, L);
 }
 function level(r, k) { // le niveau k de la pièce (null : il n'existe pas)
-  if (r.levels.has(k)) return r.levels.get(k); const f = r.floors.find((q) => q.k === k), s = r.stair; if (!f) return null;
+  if (r.levels.has(k)) return r.levels.get(k); const f = r.floors.find((q) => q.k === k) || (k === -1 && r.stair && roomAt.den && roomAt.den(r)), s = r.stair; if (!f) return null; // roomAt.den : le repaire des voleurs, une cave que l'escalier ne montre pas (guild_den.js)
   const [dx, dy] = r.d, a = s.x - r.x, b = s.y - r.y, P = levelPlan({ w: r.w, dp: r.dp, st: [a * dy - b * dx, a * dx + b * dy], spec: f.spec, seed: Math.floor(hv(r.x, r.y, 40 + k) * 1e9) }), L = lay(r, P.items, 1);
   const seg = ([lx, lz, ax]) => { const [x0, y0] = W(r, lx, lz), [x1, y1] = W(r, lx + (ax ? 0 : 1), lz + ax); return [x0, y0, x1, y1]; };
   L.walls = P.walls.map(seg); L.doors = P.doors.map(seg); L.cuts = L.walls.length ? new Set(L.walls.map((e) => edge(...e))) : null; L.h = f.h; L.look = f.look; L.bars = f.bars; L.rooms = P.rooms.map((q) => ({ name: q.name, at: [W(r, q.x0, q.z0), W(r, q.x1, q.z1)] }));
@@ -118,6 +118,10 @@ furnAt.solid = (x, y) => { if (levelOf(x) === null) return SOLID.has(K(x, y)); c
 furnAt.cut = (x0, y0, x, y) => { const L = lvAt(x0, y0), r = L ? null : CELL.get(K(x0, y0)), C = L ? L.cuts : r && r.cuts; return !!C && walled(C, realX(x0), y0, realX(x), y); }; // une cloison entre ces deux cases voisines
 furnAt.cut.line = (x0, y0, x, y) => { const n = Math.max(Math.abs(x - x0), Math.abs(y - y0)); for (let i = 0; i < n; i++) { const at = (k, a, b) => Math.round(a + ((b - a) * k) / n); if (furnAt.cut(at(i, x0, x), at(i, y0, y), at(i + 1, x0, x), at(i + 1, y0, y))) return true; } return false; }; // une cloison quelque part entre les deux
 roomAt.level = level; // le niveau k d'une pièce : { items, furn, solid, free, cuts, walls, doors, rooms, h, look, face }
+roomAt.hatch = (r, on) => { // la trappe d'un repaire (guild_find.js) : au pied de l'échelle du rez-de-chaussée, quand le héros la connaît ; vrai si elle vient de changer
+  const L = r.levels && r.stair && r.levels.get(0), i = L ? L.items.findIndex((q) => q.den) : -1; if (!L || (i >= 0) === !!on) return false; const s = r.stair, [nx, ny] = L.face;
+  if (on) L.items.push({ k: 'int_hatch', x: s.x, y: s.y, rot: Math.atan2(nx, ny), use: '', sc: 1, sy: 1, cx: s.x, cy: s.y, room: r.id, stair: 1, den: 1 }); else L.items.splice(i, 1); return true;
+};
 roomAt.show = (r, k) => { const L = level(r, k); if (!L || !L.items) return false; shown += (k ? 1 : 0) - (r.lv ? 1 : 0); r.lv = k; swap(r, L); return true; }; // les registres seulement : gens et affaires suivent dans levels.js
 roomAt.x = (r, x, k) => (!r.levels || k === r.lv ? x : foldX(x, k)); // la case x du niveau k telle qu'on l'écrit sur quelqu'un
 roomAt.lv = (r, x) => { const k = levelOf(x); return k === null ? r.lv : k; };

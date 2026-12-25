@@ -33,7 +33,7 @@ function payer(s, i, n, e) { // qui paie le repas : soi, sinon le conjoint, sino
 }
 
 function human(s, i, n, e, hour, winter) {
-  const child = (n.ageLife & 7) < 3, patch = { hunger: n.hunger + NEEDS.human }, own = e.grp !== undefined && !!recOf(s, e.grp); // bande, camp, ermite : vivres à eux (outlaws.js, retreats.js)
+  const child = (n.ageLife & 7) < 3, patch = { hunger: n.hunger + NEEDS.human }, grp = e.grp !== undefined ? recOf(s, e.grp) : null, own = !!grp && grp.k !== 'gang'; // bande, camp, ermite : vivres à eux (outlaws.js, retreats.js) ; un voleur du bourg garde son métier et sa table (guild.js)
   const tn = e.town !== undefined && e.site === undefined ? e.town : -1, mp = tn < 0 && e.mine !== undefined; // bourg dont la caisse reçoit les repas et verse les gages (economy.js) ; mp : coron d'une mine isolée, nourri par son garde-manger (mine.js)
   const meal = () => Math.round(NEEDS.meal * (stepNeeds.cook ? stepNeeds.cook(s, i, e, hour) : 1)); // sans eau à la maison, pain sec (water_home.js)
   const tb = !own && MEALS.includes(hour) && patch.hunger > 40 && stepNeeds.table ? stepNeeds.table(s, i, n, e, hour) : 0; // 1 : servi du garde-manger rempli au marché ; -1 : il mange à la taverne (market_trip.js)

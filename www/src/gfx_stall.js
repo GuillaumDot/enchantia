@@ -72,4 +72,5 @@ function sync(ctx, s, p, G, moving) {
 export function stepStallGfx(ctx, s, p, dt) {
   const G = ctx.stl || (ctx.stl = { im: new Map(), sig: '', t: 0 }); const tw = stepHeftGfx.H.st(ctx).tw.length; if (((G.t -= dt) > 0 && !tw) || s.events.some((e) => e.t === 'obj_move')) return false; G.t = tw ? 0 : STAND.every; return sync(ctx, s, p, G, tw > 0); // un meuble glisse : à chaque image
 }
+stepStallGfx.where = where; // l'ardoise pend à son auvent (gfx_slate.js)
 stepStallGfx.stats = (ctx) => { let kinds = 0, items = 0; for (const M of ctx.stl ? ctx.stl.im.values() : []) if (M.n) { kinds++; items += M.n; } return { kinds, items }; };

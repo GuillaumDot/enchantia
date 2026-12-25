@@ -5,6 +5,7 @@
 // graphique (dessins, triangles, programmes compilés, octets) ; le temps de la carte graphique d'un iPhone reste à voir sur l'iPhone.
 //   node tools/pw/fluid.mjs --at 40,52 --secs 24 [--hour 12] [--seed 7] [--root /tmp/base] [--top 14] [--still] [--slow 10] [--json f.json]
 //   --who : à la fin, qui est dessiné (scène et ombres) : dessins et triangles par sorte d'objet
+//   --eval f.js : joué dans la page avant la mesure, pour poser une scène ; (app, s, ctx, I) avec I('module') qui rend un module du jeu
 //   --still : le héros ne bouge pas · --slow N : seuil d'une image longue (ms) · --warm s : attente avant la mesure (10)
 import fs from 'fs';
 import { openGame, tp, hour, sleep, openEyes } from './lib.mjs';
@@ -33,6 +34,7 @@ const g = await openGame({ w: 844, h: 390, dpr: 1, seed: +opt('--seed', 7), root
 const pct = (a, q) => a.length ? a[Math.min(a.length - 1, Math.floor(a.length * q))] : 0, f1 = (v) => v.toFixed(1);
 try {
   await tp(g.page, px, py); if (opt('--hour')) await hour(g.page, +opt('--hour'), 0);
+  if (opt('--eval')) await g.page.evaluate(async (js) => { const app = window.__app; await (0, eval)('(async (app, s, ctx, I) => {' + js + '\n})')(app, app.state, app.ctx, (n) => import('/src/' + n + '.js')); }, fs.readFileSync(opt('--eval'), 'utf8'));
   await sleep(+opt('--warm', 10) * 1000); await openEyes(g.page);
   const cdp = await g.context.newCDPSession(g.page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); await cdp.send('Profiler.start');
   const t0 = await g.page.evaluate(() => { const t = window.__sync(); window.__fl.f.length = 0; window.__fl.on = 1; window.__gl.pass = {}; return t; });

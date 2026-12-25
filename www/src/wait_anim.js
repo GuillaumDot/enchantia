@@ -71,7 +71,7 @@ function role(ctx, s, m, u, i, r, h, night) {
 
 // Le héros dont le joueur a lâché les commandes : il finit par s'asseoir, au feu si l'on en a fait un (la reprise le relève : marcher).
 export function stepHeroWait(ctx, s, pm, A) {
-  const u = pm && pm.userData, R = u && u.rig; if (!R || !R.flow || s.combat || waitOf.idle(s) < WAITA.hero) return;
+  const u = pm && pm.userData, R = u && u.rig; if (!R || !R.flow || s.combat || waitOf.idle(s) < WAITA.hero || (ctx.barks && ctx.barks.hush)) return; // on écoute debout (moot_fx.js)
   if (R.flow.stance || R.busy > 0 || u.lnP || u.spd > 0.05 || (u.hwAt || 0) > A.t) return;
   u.hwAt = A.t + 8; waitPose(ctx, s, pm, u, s.playerIdx, 99, hash2D(s.playerIdx, s.day | 0, 5) >>> 0);
 }

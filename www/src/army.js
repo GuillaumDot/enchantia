@@ -132,7 +132,7 @@ export function stepArmyDay(s, R, ro, flush, recruits = {}) {
 export function armyAt(s, x, y, r = 12) {
   let k = 0;
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.unit === undefined || !alive(s, i)) continue; const n = getNpc(s, i, N); if (Math.abs(n.gridX - x) <= r && Math.abs(n.gridY - y) <= r) k++; }
-  return k;
+  return k + (armyAt.more ? armyAt.more(s, x, y, r) : 0); // les épées louées comptent comme la garnison (merc_work.guardsAt)
 }
 // L'unité du soldat i, pour les dialogues et la fiche : { id, name, cap, n, owed, unpaid, post } ou null.
 export function unitOf(s, i) {

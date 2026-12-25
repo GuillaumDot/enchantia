@@ -33,6 +33,7 @@ export const ASSET_MANIFEST = Object.freeze({
   int_table_wood: E('kaykit', 'interactive'), int_bench: E('kaykit', 'interactive'), int_bed: E('kaykit', 'interactive'), int_straw_bed: E('custom', 'interactive'), int_chest: E('kaykit', 'interactive', 0, { pivot: 'Pivot_Lid' }),
   int_hearth: E('avramania', 'interactive', 0, { light: true }), prop_door_wood: E('avramania', 'interactive', 0, { pivot: 'Pivot_Hinge' }),
   prop_portcullis: E('kaykit', 'interactive', 0, { pivot: 'Pivot_Lift' }), prop_barricade: E('kaykit', 'interactive', 0, { destructible: true }),
+  prop_dummy: E('custom', 'set', 1, { pivot: 'Pivot_Body' }), prop_target: E('custom', 'set', 1, { pivot: 'Pivot_Butt' }), // de quoi s'exercer (scripts/decor/training.mjs)
   wpn_sword: E('avramania', 'gear', 0, { socket: 'Socket_HandR' }), wpn_axe: E('avramania', 'gear', 0, { socket: 'Socket_HandR' }), wpn_spear: E('avramania', 'gear', 0, { socket: 'Socket_HandR' }),
   wpn_bow: E('avramania', 'gear', 0, { socket: 'Socket_HandL' }), wpn_shield: E('avramania', 'gear', 0, { socket: 'Socket_HandL' }),
   armor_tunic: E('custom', 'armor', 0, { tier: 0 }), armor_gambeson: E('custom', 'armor', 0, { tier: 1 }), armor_mail: E('cc0', 'armor', 0, { tier: 2, metal: true }),
@@ -43,7 +44,7 @@ export const ASSET_MANIFEST = Object.freeze({
   // Bloc 4 : décor (pied à Y = 0) ; flora = calques gfx_flora (cartes atlas veg_leaf_atlas) ; human/piece = humains riggés (SkeletonUtils, pas de repli ici)
   campfire_01: E('custom', 'set', 1, { light: true }), torch_wall: E('custom', 'set', 0, { light: true }), haystack: E('custom', 'set', 1), woodpile: E('custom', 'set', 1),
   prop_loom: E('custom', 'set', 1), prop_dye_vat: E('custom', 'set', 1), prop_tailor: E('custom', 'set', 1), // ateliers du textile
-  laundry_line: E('custom', 'set', 1), signpost: E('custom', 'set', 1), notice_board: E('custom', 'set', 0), shrine_z1: E('custom', 'set', 1), mushroom_cluster_01: E('custom', 'set', 2), log_fallen_01: E('custom', 'set', 2),
+  laundry_line: E('custom', 'set', 1), signpost: E('custom', 'set', 1), notice_board: E('custom', 'set', 0), moot_stage: E('custom', 'set', 0), moot_gallows: E('custom', 'set', 0), moot_pillory: E('custom', 'set', 0), moot_stone: E('custom', 'set', 0), shrine_z1: E('custom', 'set', 1), mushroom_cluster_01: E('custom', 'set', 2), log_fallen_01: E('custom', 'set', 2),
   stilt_hut: E('custom', 'building', 3, { roof: true }), dead_tree_swamp: E('custom', 'set', 3), statue_broken: E('custom', 'set', 4), brazier_ruin: E('custom', 'set', 4, { light: true }),
   // Bloc 5 : bâtiments dédiés (toit escamotable), construction joueur, kit intérieur, cultures, filons, bétail, créatures, cadavres
   ...Object.fromEntries(['temple', 'barracks', 'stable', 'baths', 'forge'].map((k) => ['bldg_' + k, E('custom', 'building', 0, { roof: true, light: k === 'forge' || k === 'baths' })])),
@@ -206,7 +207,7 @@ export function updateSetPieces(ctx, px, pz, dt, onIndoor) { // dedans / dehors 
     const t = 1; // le toit reste plein (tout est opaque) : le héros dessous se voit en silhouette (gfx_passes.js)
     if (u.roofK !== t) setRoof(u, t > u.roofK ? Math.min(1, u.roofK + dt * 3) : Math.max(0, u.roofK - dt * 3));
   }
-  inside = inside || !!ctx.roomIn;
+  inside = inside || !!ctx.roomIn || px < -10240; // à l'égout (drain_map.LOW) : ni oiseaux ni pluie ; la mine a ses gouttes et ses craquements (audio_amb.js)
   if (inside !== !!ctx.indoor) { ctx.indoor = inside; if (onIndoor) onIndoor(inside); }
   return inside;
 }

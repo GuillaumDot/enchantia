@@ -1,0 +1,40 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "wait": 14,
+  "eval": "(async () => { const I = (m) => import('./src/' + m + '.js'); const [ST, SPOT, TR, LA, C] = await Promise.all(['state','moot_spot','trial','laws','sim_core'].map(I)); const m = SPOT.mootAt(0), lord = LA.lordOf(s, 0).idx; s.day++; s.minute = 660; s.w.mt.L.length = 0; let a = -1; for (let i = 0; i < s.npcCount && a < 0; i++) { const e = s.ext[i], n = ST.getNpc(s, i, {}); if (e && e.town === 0 && i !== lord && i !== s.playerIdx && !e.job && (n.ageLife & 7) >= 3 && (n.bitFlags & 1) && !(n.bitFlags & 256) && e.cls !== 0 && e.qt === undefined) a = i; } const it = TR.accuse(s, a, 'blood', 0, 4, {}); it.d = s.day; it.m = s.minute + 40; it.h = 60; window.__pl = { a, lord, it, m }; window.__ff = (k) => { for (let i = 0; i < k; i++) { if (!(i % 200)) { const p = ST.getNpc(s, s.playerIdx, {}); ST.setNpc(s, s.playerIdx, { hunger: 20, thirst: 20, fatigue: 10, cold: 0, hp: p.maxHp }); } C.simTick(s); } return [s.day, s.minute, it.n, s.w.mt.L.map((q) => [q.k, q.d, q.m])]; }; window.__til = (f, max) => { let k = 0; while (k < max && !f()) { __ff(10); k += 10; } return [k, s.minute, it.n, it.h]; }; const c = m.at(2, 1); ST.setNpc(s, s.playerIdx, { gridX: c[0], gridY: c[1] }); app.ctx.needsResync = true; return [a, lord, c, __ff(300)]; })()"
+ },
+ {
+  "wait": 4,
+  "eval": "(async () => { const I = (m) => import('./src/' + m + '.js'); return __til(() => __pl.it.n >= 1, 900); })()"
+ },
+ {
+  "wait": 9,
+  "shot": "/mnt/project-files/rendu/place_proces.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetParent && /prendre la parole/i.test(x.textContent)); if (b[0]) b[0].click(); return b.map((x) => x.textContent.trim().slice(0, 60)); })()"
+ },
+ {
+  "wait": 2,
+  "shot": "/mnt/project-files/rendu/place_parole.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetParent && /rigueur/i.test(x.textContent)); if (b[0]) b[0].click(); return b.map((x) => x.textContent.trim().slice(0, 60)); })()"
+ },
+ {
+  "wait": 2,
+  "eval": "(async () => { const I = (m) => import('./src/' + m + '.js'); return __til(() => s.w.mt.L.some((q) => q.k === 'rope'), 900); })()"
+ },
+ {
+  "wait": 1,
+  "eval": "(async () => { const I = (m) => import('./src/' + m + '.js'); const r = s.w.mt.L.find((q) => q.k === 'rope'); if (!r) return 'pas de corde'; s.day = r.d; s.minute = 405; const n0 = __ff(600); return [n0, __til(() => r.n > 1, 400)]; })()"
+ },
+ {
+  "wait": 9,
+  "shot": "/mnt/project-files/rendu/place_potence.png"
+ }
+]

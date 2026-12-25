@@ -4,13 +4,13 @@
 // qu'elle écoule ensuite à moitié prix dans un bourg qui ne la connaît pas) ou en rançonnant la nuit un hameau sans muraille ni garnison du roi. Trop de
 // jours le ventre vide : elle change de route, ses hommes désertent (ils rentrent chez eux ou mendient). Le repaire retranché des
 // Écorcheurs (k 'hold') ne détrousse personne : il vit de la dîme des bandes, recueille leurs déserteurs et en veut au roi (r.p).
-// La pègre d'une ville (k 'gang') : des habitants sans le sou qui volent la nuit le grenier et les bourses du bourg.
+// La faction des voleurs d'un bourg (k 'gang') vit à part : guild.js (qui en est), guild_job.js (ses coups), guild_night.js (ses nuits au repaire).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { townOf, goodPrice, townPay } from './economy.js';
 import { cartsOf } from './caravan.js';
-import { registry, groupsOf, setState, note } from './causes.js';
+import { groupsOf, setState, note } from './causes.js';
 import { roadNear, townNear } from './habitat.js';
 import { slay, inView } from './cause_acts.js';
 import { recruit, foundBand } from './outlaw_fate.js';
@@ -18,29 +18,15 @@ import { armyAt } from './army.js';
 import { lawOf } from './zone_law.js';
 import { mayCross } from './zone_border.js';
 import { dares, startRush } from './cart_rush.js';
+import { seedGuilds, stepGuildDay } from './guild.js';
+import { guildHour } from './guild_job.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, FOOD = [1, 3, 2, 0], ARMED = (k) => k === 'band' || k === 'hold';
-export const OUTLAW = Object.freeze({ meal: 1 / 3, larder: 9, near: 2, cut: 0.6, hungry: 150, quit: 3, tithe: 0.2, racket: 0.15, theft: 0.2 });
+export const OUTLAW = Object.freeze({ meal: 1 / 3, larder: 9, near: 2, cut: 0.6, hungry: 150, quit: 3, tithe: 0.2, racket: 0.15 });
 const r1 = (v) => Math.round(v * 10) / 10, guarded = (s, T) => armyAt(s, T.x, T.y, (T.r | 0) + 8) >= 2; // une garnison du roi (2 soldats) tient le hameau
 
-// La pègre : dans chaque ville murée, les trois adultes les plus pauvres qui n'ont ni toit ni métier sûr. Une seule fois (installCauses).
-export function seedOutlaws(s, I) {
-  const C = registry(s);
-  for (const T of SETTLEMENTS) {
-    if (T.kind !== 'city' && T.kind !== 'town') continue;
-    const poor = [];
-    for (let i = 0; i < s.npcCount; i++) {
-      const e = s.ext[i], n = getNpc(s, i, N); if (!e || e.town !== T.id || e.site !== undefined || e.grp !== undefined || e.job === 'merchant' || (e.cls | 0) === 0) continue;
-      if ((n.bitFlags & (FL.ALIVE | FL.CIVIL | FL.MARRIED | FL.PLAYER | FL.EMPLOYEE)) !== (FL.ALIVE | FL.CIVIL) || (n.ageLife & 7) < 3) continue;
-      poor.push([n.copper, i]);
-    }
-    poor.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    if (poor.length < 6) continue;
-    const id = C.n++; C.g[id] = { k: 'gang', st: 'idle', d: s.day, t: ['t', T.id], o: ['hunger', T.id], f: 0, c: 0, p: [T.x, T.y] };
-    poor.slice(0, 3).forEach(([, i], m) => { s.ext[i].grp = id; s.ext[i].lead = m ? poor[0][1] : -1; });
-  }
-  return I;
-}
+// Une seule fois (installCauses) : chaque ville, chaque bourg, chaque village a sa faction de voleurs, à la taille de sa richesse (guild.js).
+export function seedOutlaws(s, I) { seedGuilds(s); return I; }
 
 function rob(s, c, g, r) { // l'attelage c tombe dans l'embuscade de la bande g : vivres d'abord, puis la bourse, puis la moitié du reste
   const need = Math.max(0, g.n * OUTLAW.larder - r.f); let took = 0;
@@ -77,19 +63,7 @@ function racket(s, g, r, h) { // la nuit, la bande descend sur un hameau : vivre
   for (const k of FOOD) { const q = Math.min(t.g[k] * OUTLAW.racket, want - took); if (q > 0.5) { t.g[k] = r1(t.g[k] - q); took += q; } }
   const coins = Math.floor(Math.max(0, t.c) * 0.1); t.c -= coins; r.c = (r.c | 0) + coins; r.f = r1(r.f + took);
   note(s, 'racket', g.id, { town: T.id, food: Math.round(took), coins }, 1);
-  if (T.walls.length && g.n > 1 && !((hash2D(g.id, h, s.seed ^ 0x9a7d) >>> 0) % 5)) { const d = g.ids.find((i) => i !== g.lead); if (d !== undefined && slay(s, d, 'guard', -1, false)) note(s, 'loss', g.id, { town: T.id }); }
-}
-
-function theft(s, g, r) { // la pègre : le grenier la nuit, et la bourse la mieux garnie du bourg
-  const T = SETTLEMENTS[r.t[1]], t = T && townOf(s, T.id); if (!t) return;
-  let poor = 0; for (const i of g.ids) if (getNpc(s, i, N).copper < 3) poor++;
-  if (!poor && t.want < 1) { setState(s, g.id, 'idle'); return; } // le ventre plein et la bourse garnie : la pègre se tient tranquille
-  let rich = -1, rc = 20;
-  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.town !== T.id || e.grp === g.id) continue; const n = getNpc(s, i, N); if (n.bitFlags & FL.ALIVE && !(n.bitFlags & FL.PLAYER) && n.copper > rc) { rc = n.copper; rich = i; } }
-  let coins = 0; if (rich >= 0) { coins = Math.floor(rc * OUTLAW.theft); setNpc(s, rich, { copper: rc - coins }); }
-  const food = Math.min(t.g[1], g.n); t.g[1] = r1(t.g[1] - food);
-  for (const i of g.ids) { const n = getNpc(s, i, N); setNpc(s, i, { copper: n.copper + Math.floor(coins / g.n), hunger: Math.max(0, n.hunger - Math.round(70 * food / g.n)) }); }
-  setState(s, g.id, 'theft', ['t', T.id]); note(s, 'theft', g.id, { town: T.id, coins, food: Math.round(food), from: rich }, 1);
+  if (T.walls.length && g.n > 1 && !((hash2D(g.id, h, s.seed ^ 0x9a7d) >>> 0) % 5)) { const d = g.ids.find((i) => i !== g.lead); if (d !== undefined && ((stepOutlawsHour.take && stepOutlawsHour.take(s, d, T.id)) || slay(s, d, 'guard', -1, false))) note(s, 'loss', g.id, { town: T.id }); } // pris vivant, il sera jugé sur la place (trial_src.js)
 }
 
 // Une heure de jeu : repas, rapines de nuit (rançon d'un hameau, vols de la pègre).
@@ -99,7 +73,7 @@ export function stepOutlawsHour(s, I, R, hour) {
     const r = R[g.id]; if (!r || !g.n) continue;
     if (ARMED(r.k) && (hour === 7 || hour === 12 || hour === 19)) eat(s, g, r);
     if (r.k === 'band' && r.st === 'racket' && hour === 2 && !g.near && !(r.lay > s.day) && r.f < g.n * OUTLAW.larder * 0.6) racket(s, g, r, h); // seulement quand le garde-manger se vide
-    if (r.k === 'gang' && hour === 3 && !g.near) theft(s, g, r);
+    if (r.k === 'gang' && (hour === 3 || hour === 4)) guildHour(s, g, r, hour); // les coups de la nuit, puis la descente du guet (guild_job.js)
   }
 }
 
@@ -147,6 +121,6 @@ export function stepOutlawsDay(s, I, R) {
     if (r.c > 20) for (const i of g.ids) setNpc(s, i, { copper: getNpc(s, i, N).copper + 1 }), r.c--; // la part de chacun
     recruit(s, I, R, g, r);
   }
-  foundBand(s, I, R);
+  foundBand(s, I, R); stepGuildDay(s);
   return 0;
 }

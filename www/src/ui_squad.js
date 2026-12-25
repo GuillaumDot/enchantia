@@ -1,4 +1,4 @@
-// www/src/ui_squad.js — Panneau d'ordres de l'escouade (bouton Ordres) : recrues à cocher (leur état : sang, faim, distance), 6 ordres de marche, 6 ordres de camp
+// www/src/ui_squad.js — Panneau d'ordres de l'escouade (bouton Ordres) : recrues à cocher (leur état : sang, faim, distance), 6 ordres de marche, 7 ordres de camp
 // (dormir, feu, soin… : mate_order.js), 3 attitudes, 4 formations,
 // mode visée (« Aller à… » = toucher le sol, « Attaquer… » = toucher un ennemi), portraits des recrues dans l'équipe du HUD.
 import { squadSummary } from './squad_bonds.js'; import { ensureProgCss } from './ui_disc.js';
@@ -19,11 +19,11 @@ padding:8px 10px 10px;border-radius:12px;background:rgba(10,8,6,.88);border:1px 
 .sq-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}.sq-ord{min-height:50px;padding:4px;border-radius:8px;border:1px solid var(--iron-hi,#4a3f33);background:var(--panel);box-shadow:none;color:#eadfc8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .sq-ord.off{opacity:.42}.sq-ord .g{font-size:20px;line-height:1}.sq-ord .l{font-variant:small-caps;letter-spacing:.06em}.sq-ord .h{font-size:10.5px;opacity:.6;text-align:center}.sq-ord.cur{border-color:var(--gold,#c9a45c);box-shadow:inset 0 0 0 1px rgba(240,210,138,.35)}
 
-.sq-camp .sq-ord{min-height:42px}.sq-camp .g{font-size:17px}.sq-camp .h{font-size:10px}.sq-st{display:flex;border-radius:8px;overflow:hidden;border:1px solid var(--iron-hi,#4a3f33)}.sq-st button{flex:1;min-height:40px;border:0;border-radius:0;background:rgba(0,0,0,.35);color:#cbbd9f}.sq-st button.on{background:rgba(201,164,92,.25);color:#fff}
+.sq-camp .sq-ord{min-height:42px}.sq-camp .sq-ord:last-child:nth-child(3n+1){grid-column:1/-1}.sq-camp .g{font-size:17px}.sq-camp .h{font-size:10px}.sq-st{display:flex;border-radius:8px;overflow:hidden;border:1px solid var(--iron-hi,#4a3f33)}.sq-st button{flex:1;min-height:40px;border:0;border-radius:0;background:rgba(0,0,0,.35);color:#cbbd9f}.sq-st button.on{background:rgba(201,164,92,.25);color:#fff}
 .sq-empty{opacity:.75;padding:6px 2px 2px}.sq-pick{position:fixed;left:50%;top:max(64px,calc(var(--sat,0px) + 54px));transform:translateX(-50%);z-index:41;pointer-events:auto;display:flex;gap:10px;align-items:center;padding:6px 10px 6px 26px;border-radius:0;
 background:linear-gradient(90deg,transparent,rgba(10,8,6,.9) 14%,rgba(10,8,6,.9) 86%,transparent);border:0;border-top:1px solid var(--gold,#c9a45c);border-bottom:1px solid var(--gold,#c9a45c);color:var(--gold-hi,#f0d28a);font-size:15px;font-variant:small-caps;letter-spacing:.08em}.sq-pick[hidden]{display:none!important}.sq-pick button{min-height:34px;padding:0 12px;border-radius:17px}
 .hud-portrait[data-ord]::after{content:attr(data-ord);position:absolute;left:26px;top:24px;width:20px;height:20px;border-radius:50%;background:#1a140f;border:1px solid var(--gold,#c9a45c);font-size:11px;line-height:19px;text-align:center;color:#f0d28a}
-@media (max-height:430px){.sq-panel{bottom:10px;max-height:calc(100vh - 20px);padding:4px 10px 6px;width:min(480px,58vw)}.sq-camp{grid-template-columns:repeat(6,1fr);gap:5px}.sq-camp .sq-ord{min-height:44px;flex-direction:column;gap:3px;padding:2px 0}.sq-camp .l{font-size:10.5px;letter-spacing:0;white-space:nowrap}.sq-head{margin-bottom:2px}.sq-mates{margin-bottom:6px}.sq-grid{margin-bottom:6px}.sq-chip{min-height:36px}.sq-ord{min-height:38px;flex-direction:row;justify-content:center;gap:7px}.sq-ord .h{display:none}.sq-st button{min-height:36px}}`; // téléphone couché : tout tient sans défiler
+@media (max-height:430px){.sq-panel{bottom:10px;max-height:calc(100vh - 20px);padding:4px 10px 6px;width:min(480px,58vw)}.sq-camp{grid-template-columns:repeat(7,1fr);gap:4px}.sq-camp .sq-ord:last-child:nth-child(n){grid-column:auto}.sq-camp .sq-ord{min-height:44px;flex-direction:column;gap:3px;padding:2px 0}.sq-camp .l{font-size:10.5px;letter-spacing:0;white-space:nowrap}.sq-head{margin-bottom:2px}.sq-mates{margin-bottom:6px}.sq-grid{margin-bottom:6px}.sq-chip{min-height:36px}.sq-ord{min-height:38px;flex-direction:row;justify-content:center;gap:7px}.sq-ord .h{display:none}.sq-st button{min-height:36px}}`; // téléphone couché : tout tient sans défiler
 
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const glyph = (k) => (ORDERS.find((o) => o.k === k) || ORDERS[0]).g;
@@ -50,7 +50,7 @@ function toast(app, msg) {
 
 function barkAll(app, who, line) {
   const s = app.state, b = app.ctx && app.ctx.barks; if (!b || !line) return;
-  who.forEach((i, k) => { const m = app.ctx.entityMeshes.get(getNpc(s, i, N).entityId); if (m) setTimeout(() => showBark(b, m, line), k * 260); });
+  who.forEach((i, k) => { const m = app.ctx.entityMeshes.get(getNpc(s, i, N).entityId); if (m) setTimeout(() => showBark(b, m, line, false, 0, s.playerIdx), k * 260); });
 }
 
 function apply(app, k, o) {
@@ -62,7 +62,7 @@ function apply(app, k, o) {
 // Un ordre de camp : chacun répond à sa façon (mate_order.js), l'un après l'autre.
 function camp(app, k) {
   const s = app.state, b = app.ctx && app.ctx.barks, r = orderCamp(s, k); toast(app, r.text);
-  if (b) r.say.forEach(([i, text], q) => { const m = app.ctx.entityMeshes.get(getNpc(s, i, N).entityId); if (m) setTimeout(() => showBark(b, m, text), q * 700); });
+  if (b) r.say.forEach(([i, text], q) => { const m = app.ctx.entityMeshes.get(getNpc(s, i, N).entityId); if (m) setTimeout(() => showBark(b, m, text, false, 0, s.playerIdx), q * 700); });
   if (r.ok) { toggleSelect(s, -1); openSquad(app, false); } else render(app);
 }
 

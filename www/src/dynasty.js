@@ -65,7 +65,8 @@ function settle(s, dead, heir, tie) { // le flambeau passe : drapeaux, générat
   setNpc(s, heir, { bitFlags: (h.bitFlags | FL.PLAYER) & ~(FL.CIVIL | FL.ASLEEP | FL.FLEE | FL.EMPLOYEE), faction: 0, lanOwner: d.lanOwner, posture: 0 });
   s.playerIdx = heir; if (s.wt) s.wt.nvt = s.wt.nvq = null; s._th = s._thd = null; // ce que le mort avait dit à chacun ne vaut pas pour lui (tid_known.js, talk_thread.js)
   Object.assign(eh, { generation: gen, kit: 2, name: eh.name || heroName(s, heir), status: eh.status || TIES[tie][1], belt: eh.belt || [null, null] });
-  release(s, heir); delete eh.follow; delete eh.order; delete eh.stance; delete eh.hired; delete eh.work; delete eh.wf;
+  release(s, heir); delete eh.follow; delete eh.order; delete eh.stance; delete eh.hired; delete eh.work; delete eh.wf; if (eh.job === 'merc') for (const k of ['mcTo', 'grp', 'lead', 'den', 'hearth', 'job', 'was']) delete eh[k];
+  const M = s.w && s.w.mc; if (M && M.he) { const r = s.w.cz && s.w.cz.g[M.he[0]]; if (r) r.c += M.he[2]; delete M.he; } // sa solde due reste à la bourse ; l'engagement du mort chez les mercenaires ne lie pas son héritier (merc_talk.js)
   const g = eh.gear || (eh.gear = { weapon: 'fists', armor: null }); eh.inv = eh.inv || {}; // ce qu'il porte entre dans son sac (inventory.js : l'objet équipé y reste, marqué)
   for (const k of ['weapon', 'armor', 'off', 'head']) { if (g[k] === undefined) g[k] = null; if (g[k] && g[k] !== 'fists' && !(eh.inv[g[k]] > 0)) eh.inv[g[k]] = 1; }
   if (s.combat && !s.combat.slots.includes(heir)) { s.combat.over = true; s.combat = null; s.events.push({ t: 'combat_end', rounds: 0, tick: s.tick }); }

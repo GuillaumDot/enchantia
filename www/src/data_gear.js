@@ -127,7 +127,7 @@ export const RECIPES = {
   wall_wood: R('wall_wood', { plank: 4 }, 'wood'), wall_stone: R('wall_stone', { stone_block: 4 }, 'stone'),
   castle_wall: R('castle_wall', { stone_block: 6 }, 'stone'), castle_gate: R('castle_gate', { stone_block: 5, ingot_iron: 2, plank: 2 }, 'stone'),
   well: R('well', { stone_block: 5, plank: 2 }, 'stone'),
-  wood_pile: R('wood_pile', { log: 6, plank: 2 }, 'wood'), signpost: R('signpost', { plank: 2 }, 'wood'),
+  wood_pile: R('wood_pile', { log: 6, plank: 2 }, 'wood'), signpost: R('signpost', { plank: 2 }, 'wood'), dummy: R('dummy', { plank: 2, reed: 2 }, 'wood'), target: R('target', { plank: 2, reed: 3 }, 'wood'),
   road: R('road', { stone: 2 }, 'stone'), door: R('door', { plank: 3, ingot_iron: 1 }, 'wood'),
   door_wood: R('door_wood', { plank: 3, ingot_iron: 1 }, 'wood'), roof: R('roof', { plank: 3 }, 'wood'),
   forge_master: R('forge_master', { stone_block: 8, ingot_iron: 4 }, 'stone'), mill: R('mill', { stone_block: 4, plank: 6 }, 'wood'), chair: R('chair', { plank: 2 }, 'wood'),

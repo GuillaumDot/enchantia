@@ -30,7 +30,7 @@ const O = (fr, kg, fixed = '', roll = 1) => { const [n, a] = fr.split('|'); retu
 const THINGS = Object.freeze({
   prop_crate: O('Caisse|f', 28), prop_crate_02: O('Grande caisse|f', 65), prop_barrel: O('Tonneau', 95), prop_barrel_02: O('Gros tonneau', 150),
   prop_cart: O('Charrette à bras|f', 240, '', 0.22), prop_cart_02: O('Chariot', 320, '', 0.22), market_stall: O('Étal|l', 130), int_bench: O('Banc', 32),
-  prop_lantern: O('Lanterne|f', 6), brazier_ruin: O('Vieux brasero', 55), prop_brazier: O('Brasero', 60), prop_barricade: O('Chevaux de frise|p', 85),
+  prop_lantern: O('Lanterne|f', 6), brazier_ruin: O('Vieux brasero', 55), prop_brazier: O('Brasero', 60), prop_barricade: O('Chevaux de frise|p', 85), prop_dummy: O('Mannequin', 60, 'planté'), prop_target: O('Cible|f', 45, 'planté'),
   log_fallen_01: O('Tronc couché', 190, '', 0.5), int_alchemy_table: O('Table d\'alchimie|f', 48), forge_anvil: O('Enclume|l', 140), boat_row: O('Barque|f', 95),
   prop_loom: O('Métier à tisser', 160), prop_tailor: O('Table de coupe|f', 55), prop_dye_vat: O('Cuve de teinture|f', 400, 'maçonné'),
   boat_barque: O('Grande barque|f', 380), banner_z5: O('Bannière|f', 9), statue_broken: O('Statue brisée|f', 1300), pillar_broken: O('Fût de colonne', 900),

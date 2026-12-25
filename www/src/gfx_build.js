@@ -14,7 +14,7 @@ import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même ho
 import { workLook } from './elem_look.js';
 import { stepPlots } from './gfx_plots.js';
 import { BUILD_CATALOG } from './build_world.js';
-import { syncRiver } from './gfx_river.js'; import { syncFoyers } from './gfx_foyer.js'; import { findBoat } from './artery_use.js';
+import { syncRiver } from './gfx_river.js'; import { syncFoyers } from './gfx_foyer.js'; import { syncMercs } from './gfx_mercs.js'; import { findBoat } from './artery_use.js';
 
 const FL = MATH_CAPS.FLAGS, FAR = 22, N = {};
 const LIT = { forge_master: [0, 1.0, 0, 0.7] }; // foyer de la grande forge : flammes + lumière (gfx_fire)
@@ -146,7 +146,7 @@ export function stepBuild(ctx, s, p, dt) { // par frame : pivots ; 2 fois par se
   if ((B.t += dt) > 0.5 && ctx.hmap) {
     B.t = 0; B.seen.clear();
     if ((B.ore += 0.5) > 4 || Math.abs(B.cx - p.gridX) + Math.abs(B.cy - p.gridY) > 3) { B.ore = 0; B.cx = p.gridX; B.cy = p.gridY; syncOres(ctx, B, s, p); }
-    syncStructures(ctx, B, s, p); syncCorpses(ctx, B, s, p); syncWork(ctx, B, s, p); syncSites(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); syncRiver(ctx, B, s, p, { want, waterY, groundY }); syncFoyers(ctx, B, s, p, { want, groundY }); leafLitter(ctx, B, s, p);
+    syncStructures(ctx, B, s, p); syncCorpses(ctx, B, s, p); syncWork(ctx, B, s, p); syncSites(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); syncRiver(ctx, B, s, p, { want, waterY, groundY }); syncFoyers(ctx, B, s, p, { want, groundY }); syncMercs(ctx, B, s, p, { want, groundY }); leafLitter(ctx, B, s, p);
     for (const [id, o] of B.objs) if (!B.seen.has(id)) drop(ctx, B, id, o);
     B.mills = (ctx.setPieces || []).filter((a) => a.userData.key === 'bldg_mill');
   }

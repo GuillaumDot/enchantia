@@ -36,7 +36,7 @@ export function feedMateFx(app, e) {
   if (!m) return;
   if (e.t === 'mate_say' && e.tone !== undefined || e.k === 'aside') { const go = () => talk(app, e, m, hero); if (e.late > 0) setTimeout(go, e.late * 1000); else go(); return; }
   if (e.t === 'mate_say' || e.t === 'mate_go' || e.t === 'job_say') { // job_say : patron, commis, compagnon de route (boss_day.jobSay)
-    const to = e.to !== undefined && e.to >= 0 ? meshOf(app, e.to) : e.t !== 'mate_go' ? hero : null, go = () => { say(app, m, e.text, false, e.to); if (to && R && R.flow && !R.flow.stance) faceToward(m, to.position.x, to.position.z); };
+    const to = e.to !== undefined && e.to >= 0 ? meshOf(app, e.to) : e.t !== 'mate_go' ? hero : null, go = () => { say(app, m, e.text, false, e.to ?? (e.t === 'mate_go' ? -1 : s.playerIdx)); if (to && R && R.flow && !R.flow.stance) faceToward(m, to.position.x, to.position.z); };
     if (e.late > 0) setTimeout(go, e.late * 1000); else go(); return;
   }
   if (e.t === 'sense_turn') { say(app, m, e.text, e.kind === 'fire'); look(m, e.x * CM, e.y * CM, 2.6, 1); return; } // un bruit entendu : la tête et le buste vers lui (sense_react.js)
@@ -46,7 +46,7 @@ export function feedMateFx(app, e) {
     else if (hero) look(m, hero.position.x, hero.position.z, 2, 1);
     return;
   }
-  if (e.t === 'mate_ask') { say(app, m, e.text, e.ph === 1 || e.ph === 2); if (hero && e.ph < 3 && R && R.flow && !R.flow.stance) faceToward(m, hero.position.x, hero.position.z); return; } // une recrue te demande (mate_ask.js)
+  if (e.t === 'mate_ask') { say(app, m, e.text, e.ph === 1 || e.ph === 2, s.playerIdx); if (hero && e.ph < 3 && R && R.flow && !R.flow.stance) faceToward(m, hero.position.x, hero.position.z); return; } // une recrue te demande (mate_ask.js)
   if (e.t === 'pet_ask' || e.t === 'pet_act') { if (m.visible) say(app, m, e.text, e.k === 'alert'); else toast(app, e.text); if (e.x !== undefined) look(m, e.x * CM, e.y * CM, 2.4, 2); else if (hero) look(m, hero.position.x, hero.position.z, 2, 1); return; } // la bête domptée (pet_life.js) : son geste, raconté
   if (e.t === 'camp_set') { say(app, m, e.text); if (hero && R && R.flow && !R.flow.stance) faceToward(m, hero.position.x, hero.position.z); if (e.why === 'resume') toast(app, 'Pendant ton absence, les tiens ont monté le camp.'); return; }
   if (e.t === 'camp_shift') { say(app, m, e.text, false, e.to); const o = meshOf(app, e.to); if (o) { look(m, o.position.x, o.position.z, 2, 2); const r = o.userData.rig; if (r && r.has && r.has('nod')) setTimeout(() => r.play(o, 'nod'), 900); } }

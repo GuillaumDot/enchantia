@@ -22,7 +22,7 @@ import { stepBodySep } from './body_sep.js';
 import { stepBuild } from './gfx_build.js'; import { stepWeatherFx } from './vfx_weather.js';
 
 import { stepWorldGfx } from './gfx_world.js'; import { createTerrain, fillRelief, buildTerrain, groundMatrix } from './gfx_terrain.js';
-import { stepHeftGfx } from './gfx_heft.js'; import { capsFrame } from './gfx_caps.js'; import './arm_clear.js'; import { stepStallGfx } from './gfx_stall.js'; // la marchandise sur les étals
+import { stepHeftGfx } from './gfx_heft.js'; import { capsFrame } from './gfx_caps.js'; import './arm_clear.js'; import { stepStallGfx } from './gfx_stall.js'; import { stepSlateGfx } from './gfx_slate.js'; // la marchandise sur les étals, l'ardoise des commerces fermés
 import { carryLook, stepCarryGfx } from './gfx_carry.js'; import { redressMesh } from './dress_fx.js';
 redressMesh.carry = carryLook; // un habitant rhabillé (dress_fx) rend mains et dos à gfx_carry : fourreaux, arc, bouclier, sacs
 const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15, SHY = { stag: 1, roe: 1, chamois: 1, tarpan: 1, elk: 1 }, _sepM = [], _sepI = []; // gibier qui fuit : caché par les arbres, jamais en silhouette « ennemi »
@@ -152,12 +152,13 @@ export function renderFrame(ctx, snap, dt, s = null) {
       mesh.visible = u.keepVisible === true || (stepLocomotion.stays(u, (snap.meta[i * 2 + 1] >>> 24) & 1) && !u.hide && d2 < cull2); // tué ce tour-ci : le corps attend l'événement de sa mort, une image plus tard
       const post = Math.max((snap.meta[i * 2 + 1] >> 8) & 3, u.mood === 'stalk' && !u.beast ? 1 : 0), near = mesh.visible && d2 < BUBBLE2; // posture : couché -> prone, accroupi -> crouch (clips du prompt) ; le brigand qui guette marche accroupi (brigand_ambush)
       if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die' && !(u.rig && u.rig.flow)) playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; } // humain riggé : anim_flow lit u.post (marche accroupie, reptation)
-      u.lodNear = mesh.visible && d2 < 225; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 image/2, au-delà 1/3 en marche, 1/6 au repos : personne ne glisse, jambes figées ; caché (chez soi, hors vue) : ni IK ni raycast
+      u.lodNear = mesh.visible && d2 < 225 && !u.thin; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 image/2, au-delà 1/3 en marche, 1/6 au repos : personne ne glisse, jambes figées ; caché (chez soi, hors vue) : ni IK ni raycast
       if (near && !u.seat && !u.off && sepN < 64) { _sepM[sepN] = mesh; _sepI[sepN++] = snap.meta[i * 2] - 1; }
-      if (u.tick && mesh.visible) { u.tkA = Math.min(0.2, (u.tkA || 0) + dt); if ((ctx.frame + i) % (u.lodNear ? 1 : d2 < 484 ? 2 : (u.spd || 0) > 0.1 ? 3 : 6) === 0) { u.tick(u.tkA, mesh); u.tkA = 0; } } // un corps caché ne s'anime pas : sa pose reprend où elle était
+      let tk = false; if (u.tick && mesh.visible) { u.tkA = Math.min(0.2, (u.tkA || 0) + dt); if ((ctx.frame + i) % (u.lodNear ? 1 : u.thin ? 3 : d2 < 484 ? 2 : (u.spd || 0) > 0.1 ? 3 : 6) === 0) { tk = true; u.tick(u.tkA, mesh); u.tkA = 0; } } // un corps caché ne s'anime pas : sa pose reprend où elle était
       const mask = near && xr < XRAY_MAX ? 1 | u.xrayBit : 1;
       if (mask !== 1) { xr++; xb |= u.xrayBit; }
-      if (u.mask !== mask) { u.mask = mask; for (let j = 0; j < parts.length; j++) parts[j].layers.mask = mask; }
+      if (u.mask !== mask) { u.mask = mask; if (u.thk !== undefined) u.thk = null; for (let j = 0; j < parts.length; j++) parts[j].layers.mask = mask; }
+      sleepWhenHidden.crowd(mesh, u, tk, ctx.frame + i); // au fond d'une foule (npc_life.budget) : ni ombre portée, ni os recalculés entre deux poses
       if (mesh.visible && cs < SHADOWS && ex * ex + ez * ez < 900 && !u.ghost) { // un mort apparu ne fait pas d'ombre (gfx_ghost.js)
         ctx.contact.setMatrixAt(cs++, groundMatrix(ctx, _m, mesh.position.x, mesh.position.z, 0.03, 0, mesh.scale.x)); // ombre de contact couchée sur la pente
       }
@@ -189,6 +190,6 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepHeardVfx(ctx.heardVfx, dt, s); stepElemFx(ctx.elemFx, dt, s); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
   updateNpcLife(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks
   stepCarryGfx(ctx, s, p, dt); // ce que chacun porte se voit : fourreau, dos, bandoulière, sac, outils ; lame tirée ou rangée (gfx_carry.js)
-  stepWeatherFx(ctx, s, dt); stepBuild(ctx, s, p, dt); stepWorldGfx(ctx, s, p, dt); stepHeftGfx(ctx, s, p, dt); stepStallGfx(ctx, s, p, dt); stepDecor(ctx, dt); // modèles Bloc 5 : construction, cultures, filons, cadavres, port (gfx_build.js)
+  stepWeatherFx(ctx, s, dt); stepBuild(ctx, s, p, dt); stepWorldGfx(ctx, s, p, dt); stepHeftGfx(ctx, s, p, dt); stepStallGfx(ctx, s, p, dt); stepSlateGfx(ctx, s, p, dt); stepDecor(ctx, dt); // modèles Bloc 5 : construction, cultures, filons, cadavres, port (gfx_build.js)
   upgradeFlora(ctx); // .glb Grok arrivés : remplacent les replis procéduraux de la végétation
 };

@@ -26,7 +26,7 @@ export function lawChoices(s, i) {
     if (remorseOf(s, s.playerIdx)) out.push({ k: 'l_confess', label: 'Je voudrais me confesser.' });
     out.push({ k: 'l_penance', label: `Faire pénitence (${LTALK.alms} c au tronc)`, off: p.copper < LTALK.alms || (e.pn | 0) === s.day });
   }
-  return out;
+  return lawChoices.more ? out.concat(lawChoices.more(s, i)) : out; // la place publique (moot_news.js)
 }
 
 // Ce qu'il pense de la loi de son bourg, selon son âme : une phrase.
@@ -67,5 +67,5 @@ export function lawChoose(s, i, k) {
     setNpc(s, h, { copper: p.copper - LTALK.alms }); townPay(s, townOfNpc(s, i), LTALK.alms); e.pn = s.day; sway(s, h, 'penance');
     return { text: 'Pour les pauvres de la paroisse. Que ce soit compté pour toi.' };
   }
-  return null;
+  return lawChoose.more ? lawChoose.more(s, i, k) : null;
 }

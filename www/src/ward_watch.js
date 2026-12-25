@@ -6,7 +6,7 @@
 // brigands) : on passe alors sans être vu, ou on le réveille en le frôlant. Le héros approché la nuit s'entend demander « Qui va là ? ».
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js'; import { realX } from './fold.js';
-import { wd, wardOf, placeById, WARD, onWatch, dozing, night, raiseWard, assignWatch } from './ward.js';
+import { wd, wardOf, placeById, WARD, onWatch, dozing, night, raiseWard, assignWatch, wardKind } from './ward.js';
 import { postOf, postsOf } from './ward_posts.js';
 import { upOf, goUp, installWalls, stepWalls } from './ward_wall.js';
 import { gateShut, gateOpenNow } from './ward_gate.js';
@@ -126,7 +126,7 @@ function found(s, i, n, id, R, dead) {
 }
 
 function missing(s, j, eyes) { // un guetteur des siens manque à l'appel : on le dit, on va voir à son poste, le lieu s'en souvient
-  const W = wd(s), id = s.ext[j].town, by = eyes.find((i) => s.ext[i].town === id); if (by === undefined || (W.bd && W.bd[j])) return; // son corps est déjà trouvé
+  const W = wd(s), id = s.ext[j].town, by = eyes.find((i) => s.ext[i].town === id); if (by === undefined || (W.bd && W.bd[j]) || s.ext[j].gib) return; // son corps est déjà trouvé
   (W.ms || (W.ms = {}))[j] = 1; const q = postOf(s, j), n = getNpc(s, j, T);
   s.events.push({ t: 'ward', k: 'missing', idx: by, tg: j, p: id, tick: s.tick }); raiseWard(s, id, 6); noteMethod(s, id, 'kill');
   investigate(s, by, q && q.x !== undefined ? q.x : n.gridX, q && q.x !== undefined ? q.y : n.gridY);
@@ -152,14 +152,14 @@ export function stepWatch(s) {
       if (n.bitFlags & FL.ASLEEP) { if (upOf(s, i) === undefined) continue; setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); }
       if (cheb(n, p) > POP && upOf(s, i) === undefined && !(n.bitFlags & FL.COMBAT)) toPost(s, i, n, e);
       eyes.push(i);
-    }
+    } else if (wardKind.off && !(n.bitFlags & FL.ASLEEP) && wardKind.off(s, i)) eyes.push(i); // appelé sur la place (moot_go.js), il n'est plus à son poste mais il a des yeux
   }
   s.lamps = lampsOf(s, eyes);
   if (!eyes.length) return 0;
   const dv = s.dv, HB = FL.HOSTILE | FL.BEAST, AW = FL.ALIVE | FL.ASLEEP | FL.DEAD, dead = []; // lecture brute : drapeaux et case, sans décoder la fiche
   for (let j = 0; j < s.npcCount; j++) {
     const b = j * 64, f = dv.getUint32(b + 32, true);
-    if (f & FL.DEAD && !(f & (FL.ALIVE | FL.BEAST)) && dv.getUint16(b + 48, true) <= 1 && !(W.bd && W.bd[j]) && Math.max(Math.abs(dv.getInt16(b + 4, true) - p.gridX), Math.abs(dv.getInt16(b + 6, true) - p.gridY)) <= NEAR) dead.push(j); // mort d'aujourd'hui ou d'hier
+    if (f & FL.DEAD && !(f & (FL.ALIVE | FL.BEAST)) && dv.getUint16(b + 48, true) <= 1 && !(W.bd && W.bd[j]) && !(s.ext[j] && s.ext[j].gib) && Math.max(Math.abs(dv.getInt16(b + 4, true) - p.gridX), Math.abs(dv.getInt16(b + 6, true) - p.gridY)) <= NEAR) dead.push(j); // mort d'aujourd'hui ou d'hier
     if (roll && f & FL.DEAD && s.ext[j] && s.ext[j].qt !== undefined && dv.getUint16(b + 48, true) <= 1 && !(W.ms && W.ms[j])) (W.mi || (W.mi = [])).push(j); // à la relève : un guetteur ne répond plus
     if (!(f & HB) || (f & AW) !== FL.ALIVE || j === s.playerIdx) continue;
     if (Math.max(Math.abs(dv.getInt16(b + 4, true) - p.gridX), Math.abs(dv.getInt16(b + 6, true) - p.gridY)) <= NEAR) foes.push(j);

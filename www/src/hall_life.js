@@ -65,7 +65,7 @@ function dayOf(s) {
 const taken = (s, i, rm, q) => pickSpot.taken(s, rm, q[0], q[1], i); // ses places sont au rez-de-chaussée
 // Où i sert-il à cette minute ? { k, rm, L (places possibles, par préférence) } ou null.
 export function serveAt(s, i, m = s.minute) {
-  const e = s.ext[i], h = m / 60; if (!e || e.town === undefined || e.follow || e.go || e.lg) return null;
+  const e = s.ext[i], h = m / 60; if (!e || e.town === undefined || e.follow || e.go || e.lg || e.dn) return null;
   const D = dayOf(s), v = D.role.get(i), t = D.T.get(e.town), H = HALL_DAY, g = (rm, k, ...L) => { const Q = L.flat(1).filter(Boolean); return Q.length ? { k, rm, L: Q } : null; }; if (!t) return null;
   if (v) {
     const P = placesOf(v.rm);
