@@ -41,11 +41,11 @@ export function bandName(C, k = 0) {
 bandName.pl = (C) => (BANDS[C && C.nm !== undefined ? C.nm : C] || BANDS[0])[0].startsWith('les ');
 
 // Les hommes de la compagnie gid ; ceux que le héros a pris à ses côtés (ext.follow) n'en sont pas le temps de leur engagement.
-export function crewOf(s, gid) { const g = groupsOf(s).G.get(+gid); return g ? g.ids.filter((i) => living(s, i) && s.ext[i].grp === +gid && !s.ext[i].follow && i !== s.playerIdx) : []; }
+export function crewOf(s, gid) { const g = groupsOf(s).G.get(+gid); return g ? g.ids.filter((i) => living(s, i) && s.ext[i].grp === +gid && !s.ext[i].follow && s.ext[i].jl === undefined && i !== s.playerIdx) : []; }
 const best = (s, L) => L.reduce((b, i) => { const v = getNpc(s, i, N).level * 4 + ((hash2D(i, 0x3c4, s.seed) >>> 0) % 4); return v > b[0] ? [v, i] : b; }, [-1, -1])[1];
 // Son capitaine ; mort ou parti, le plus aguerri prend sa place et les autres le suivent.
 export function captainOf(s, gid) {
-  const C = mercAt(s) && mercAt(s).g[gid]; if (!C) return -1; const e = s.ext[C.cap]; if (C.cap !== s.playerIdx && living(s, C.cap) && e && e.grp === +gid && !e.follow) return C.cap;
+  const C = mercAt(s) && mercAt(s).g[gid]; if (!C) return -1; const e = s.ext[C.cap]; if (C.cap !== s.playerIdx && living(s, C.cap) && e && e.grp === +gid && !e.follow && e.jl === undefined) return C.cap;
   C.cap = best(s, crewOf(s, gid)); lead(s, gid, C.cap); return C.cap;
 }
 function lead(s, gid, cap) { for (const i of crewOf(s, gid)) s.ext[i].lead = i === cap ? -1 : cap; }

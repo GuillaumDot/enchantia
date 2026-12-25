@@ -9,7 +9,7 @@ import { getCell, setCell } from './grid.js';
 import { heightAt } from './relief.js';
 import { SETTLEMENTS, townCell, TC } from './settlement.js';
 import { placeModule } from './building.js'; import { occupantAt } from './collide.js';
-import { townOf, townTake, stockOf } from './economy.js';
+import { townOf, townTake, stockOf } from './economy.js'; import { mootAt } from './moot_spot.js';
 
 const OCC = 1 << 20, N = {}, FL = MATH_CAPS.FLAGS;
 // hours : durée en heures de travail ; plank : planches du bourg ; from, to : heures ouvrées ; sites : chantiers ouverts à la fois sur l'île ;
@@ -32,7 +32,7 @@ function owns(s, T, kind) { // le bourg en a-t-il déjà un, du tracé ou bâti 
 export function canBuildAt(s, x, y) { // case libre, sèche, à plat, ni chemin, ni jardin, ni champ
   const v = getCell(s.grid, x, y), h = heightAt(s.grid, x, y), t = townCell(x, y);
   if ((v & 15) === 4 || v & OCC || v >>> 24 || (v >> 22) & 1 || (v >> 10) & 3 || buildInfo(s, x, y) || (t !== TC.TOWN && t !== TC.PLAZA && t !== TC.CLEAR)) return false;
-  if (s.blocked && s.blocked(x, y)) return false;
+  if ((s.blocked && s.blocked(x, y)) || mootAt.kept(x, y)) return false; // ni sur l'estrade, ni là où la foule se tient (moot_spot.js)
   for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (Math.abs(heightAt(s.grid, x + a, y + b) - h) > BUILD_CFG.slope || (s.blocked && s.blocked(x + a, y + b))) return false; // on doit pouvoir en faire le tour
   return true;
 }

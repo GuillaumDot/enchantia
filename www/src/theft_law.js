@@ -5,7 +5,7 @@
 // Le condamné passe sa dernière nuit en geôle (il peut encore creuser ou briser le mur) ; à l'aube, la corde : mort, succession.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
-import { ROOMS, roomSpots } from './interiors.js';
+import { ROOMS, roomSpots, roomAt } from './interiors.js';
 import { soc, known, placeById } from './repute.js';
 import { townPay } from './economy.js';
 
@@ -43,6 +43,7 @@ export function cellNear(tn) {
 export function hang(s, i, tn) {
   const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE)) return false;
   setNpc(s, i, { hp: 0, bitFlags: (n.bitFlags & ~(FL.ALIVE | FL.ASLEEP | FL.PRISON | FL.COMBAT)) | FL.DEAD, stateTimer: 0 });
+  if (s.wd) (s.wd.bd || (s.wd.bd = {}))[i] = 1;
   s.events.push({ t: 'death', idx: i, cause: 'law', why: 'gallows', town: tn, tick: s.tick });
   s.events.push({ t: 'hanged', idx: i, town: tn, tick: s.tick });
   return true;
@@ -55,8 +56,9 @@ export function npcCaught(s, i, tn) {
   const e = s.ext[i] || (s.ext[i] = {}), n = getNpc(s, i, N), k = e.fl = Math.min(4, (e.fl | 0) + 1);
   s.events.push({ t: 'sentence', idx: i, step: k, town: tn, tick: s.tick });
   if (k >= 4) { if (!(npcCaught.trial && npcCaught.trial(s, i, tn, k))) hang(s, i, tn); return k; } // jugé devant le bourg (trial.js), sinon la corde tout de suite
+  if (k === 3 && npcCaught.trial && npcCaught.trial(s, i, tn, k)) return k; // jugé devant le bourg : la peine se dira là, bourse intacte (trial.weigh la regarde)
   const fine = Math.min(n.copper | 0, THEFT.fine[k - 1]); if (fine) { setNpc(s, i, { copper: (n.copper | 0) - fine }); townPay(s, tn, fine); } // l'amende va à la caisse du bourg
-  if (k === 3 && !(npcCaught.trial && npcCaught.trial(s, i, tn, k))) { // le crime : la geôle, pour de vrai
+  if (k === 3) { // le crime : la geôle, pour de vrai
     const r = cellNear(tn), at = r && roomSpots.jail(r, i);
     if (at) { setNpc(s, i, { gridX: at[0], gridY: at[1], bitFlags: (getNpc(s, i, N).bitFlags | FL.PRISON) & ~(FL.ASLEEP | FL.COMBAT) }); e.jl = s.day + THEFT.npcJail; e.go = 1; if (s.rt) delete s.rt[i]; }
   }
@@ -69,7 +71,7 @@ export function stepTheftLawDay(s) {
   let out = 0;
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e || e.jl === undefined || e.jl > s.day) continue;
-    const n = getNpc(s, i, N), r = cellNear(e.town ?? -1); delete e.jl; delete e.go;
+    const n = getNpc(s, i, N), r = roomAt(n.gridX, n.gridY) || cellNear(e.town ?? -1); delete e.jl; delete e.go;
     if (n.bitFlags & FL.ALIVE) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.PRISON, ...(r && r.out ? { gridX: r.out[0], gridY: r.out[1] } : {}) });
     out++;
   }

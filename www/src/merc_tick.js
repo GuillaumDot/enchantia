@@ -2,7 +2,7 @@
 // bourgs : il chaîne des crochets qu'elle pose), stepMercs à chaque pas (une lecture d'heure, le reste une fois par heure et par jour).
 //   L'heure : trajets et arrivées, repas. L'aube : solde et contrats, marché du jour, vie de la compagnie. Le jour est daté (s.w.mc.d).
 //   mercCheck(s) '' ou ce qui cloche (soak, tests)      mercLine(s) une ligne de suivi
-import { armyAt } from './army.js';
+import { armyAt } from './army.js'; import { wardStrength } from './ward.js'; import { SETTLEMENTS } from './settlement.js';
 import { stepUprisingDay } from './uprising.js';
 import { stepRaids } from './zone_raid.js';
 import { walkOf, walkLine } from './zone_walk.js';
@@ -24,6 +24,7 @@ const DAWN = 5;
 function chain(o, k, f) { const prev = o[k]; for (let q = prev; q; q = q.mercPrev) if (q.merc) return; const g = f(prev); g.merc = 1; g.mercPrev = prev; o[k] = g; }
 
 export function installMercs(s) {
+  wardStrength.more = (s2, id) => { const T = SETTLEMENTS[id]; return T ? guardsAt(s2, T.x, T.y, 0) : 0; }; // voleurs et cambrioleurs comptent aussi avec les épées louées
   armyAt.more = guardsAt; stepUprisingDay.swords = swordsOf; stepRaids.swords = escortMan; stepRaids.purse = purseOf; purseOf.hero = heroDay.part; walkOf.more = mercWalk;
   chain(factLine, 'more', (prev) => (s2, t, p) => (t.k === 'merc' ? newsLine(s2, t, p) : prev ? prev(s2, t, p) : ''));
   chain(boardOf, 'extra', (prev) => (s2, place) => (prev ? prev(s2, place) || [] : []).concat(boardMercs(s2, place)));

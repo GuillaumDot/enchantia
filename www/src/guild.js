@@ -53,6 +53,7 @@ export function poolOf(s, id, g = 1) {
 function enrol(s, gid, i, lead) { Object.assign(s.ext[i], { grp: gid, lead }); }
 export function leaveGuild(s, i) { const e = s.ext[i], g = e && e.grp; if (g === undefined) return; delete e.grp; delete e.lead; const L = membersOf(s, g); if (L.length && !L.some((j) => s.ext[j].lead === -1)) relead(s, L); } // il range ses crochets ; s'il commandait, un autre prend sa place
 
+leaveGuild.heir = (s, L, lt) => { if (L.includes(lt)) for (const j of L) s.ext[j].lead = j === lt ? -1 : lt; else relead(s, L); }; // le chef n'est plus là : son lieutenant d'abord
 // La faction du bourg T se forme : n voleurs tirés du vivier, le plus tenté commande, un repaire. Rend son numéro ou -1.
 export function foundGuild(s, T, n, g) {
   const C = registry(s), L = poolOf(s, T.id, g).map((q) => q[1]).slice(0, n); if (!L.length) return -1;
@@ -77,7 +78,7 @@ export function stepGuildDay(s) {
     if (!DEN.towns.test(T.kind)) continue; const G = guildOf(s, T.id), t = townOf(s, T.id), h = hash2D(T.id, s.day, s.seed ^ 0x9d3) >>> 0; if (!t) continue;
     if (!G) { if (h % GUILD.born === 0) { const W = wealthOf(s, T.id); if (guildSize(W.pop, W.g) && foundGuild(s, T, 1, W.g) >= 0) k++; } continue; }
     const { gid, r } = G, me = s.ext[s.playerIdx]; if (me && me.grp === gid) { leaveGuild(s, s.playerIdx); if (s.w && !s.w.hb) s.w.hb = [gid, s.day, s.day]; } // le héros a repris la vie de l'un d'eux : il est de la bande (guild_hero.js)
-    for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.grp === gid && (e.town !== T.id || e.follow || e.unit !== undefined || e.qt !== undefined)) leaveGuild(s, i); } // parti ailleurs, enrôlé : il n'en est plus
+    for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.grp === gid && (e.town !== T.id || e.follow || e.unit !== undefined || e.qt !== undefined || CROWN.test(e.job || ''))) leaveGuild(s, i); } // parti ailleurs, enrôlé : il n'en est plus
     const L = membersOf(s, gid); if (!L.length) { townPay(s, T.id, r.c | 0); delete R[gid]; continue; } // plus personne : on retrouve la bourse, elle retourne au bourg
     if (!L.some((j) => s.ext[j].lead === -1)) relead(s, L);
     const W = wealthOf(s, T.id, r.w), want = guildSize(W.pop, W.g, t.want >= 2); r.w = W.g; r.sp = Math.max(0, (r.sp | 0) - GUILD.calm - (r.br >= s.day ? GUILD.calm : 0)); if (!r.sp) delete r.sp; if (r.br < s.day) delete r.br;

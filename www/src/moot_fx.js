@@ -47,7 +47,7 @@ function holdSheet(app, s) {
 
 function speak(app, s, e) {
   const m = app.ctx.entityMeshes.get(getNpc(s, e.idx, N).entityId); if (!m || !m.visible || !app.ctx.barks) return 0;
-  const t = e.idx === s.playerIdx ? e.line : voiced(s, e.idx, e.line, hash2D(e.id, e.tick, 0x51) >>> 0); showBark(app.ctx.barks, m, t, e.tone === 'boo' || e.k === 'verdict', 0, showBark.HEARD); m.userData.talkT = Math.min(5, 1.2 + t.length * 0.06); return 1;
+  const t = e.idx === s.playerIdx ? e.line : voiced(s, e.idx, e.line, hash2D(e.id, e.tick, 0x51) >>> 0); showBark(app.ctx.barks, m, t, e.tone === 'boo' || e.k === 'verdict', 0, showBark.HEARD, false, false); m.userData.talkT = Math.min(5, 1.2 + t.length * 0.06); return 1;
 }
 // Combien de gens du roi sont devant le héros (k, à chaque minute) : la foule paraît en quelques secondes et s'éclaircit un par un quand elle se
 // disperse, par le fond, au lieu de disparaître d'un coup (npc_life.budget). Finie, l'appareil qui avait peiné a droit à un nouvel essai (gfx_perf.js).

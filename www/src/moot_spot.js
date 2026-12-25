@@ -79,6 +79,12 @@ export function mootAt(id, p) {
   const m = ring(id, c[0], c[1]); CAMPS.set(k, m); return m;
 }
 mootAt.wide = wide;
+// Cases où nul ne bâtit (build_world.canBuildAt : puits, réserve, mannequin) : l'estrade et son tour, le pilori, les places de la foule.
+let KEPT = null;
+mootAt.kept = (x, y) => {
+  if (!KEPT) { KEPT = new Set(); for (const m of moots()) { for (let u = -2; u <= 2; u++) for (let v = -2; v <= 1; v++) KEPT.add(K(...m.at(u, v))); for (const c of m.post ? [...m.seats, m.post] : m.seats) KEPT.add(K(c[0], c[1])); } }
+  return KEPT.has(K(x, y));
+};
 function ring(id, x, y) { // un cercle : le chef sur la première case libre près du feu, les siens en demi-cercle devant lui
   const free = (a, b) => !townSolid(a, b); let at0 = [x, y + 1];
   for (const [a, b] of [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1], [0, 2], [2, 0], [0, -2], [-2, 0]]) if (free(x + a, y + b)) { at0 = [x + a, y + b]; break; }

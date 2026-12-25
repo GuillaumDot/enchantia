@@ -19,14 +19,14 @@ function ui(app) {
 }
 // Par image, après le dessin (à sa place exacte, comme l'étiquette) ; it : ce que vise le bouton du contexte.
 export function stepSlateUi(app, it) {
-  const U = ui(app), s = app.state, G = app.ctx && app.ctx.slate; if (!U || !s || !G) return 0; const p = getNpc(s, s.playerIdx, N); let k = 0;
+  const U = ui(app), s = app.state, G = app.ctx && app.ctx.slate; if (!U || !s || !G) return 0; const p = getNpc(s, s.playerIdx, N), B = app.ctx.slateBox || (app.ctx.slateBox = []); let k = 0; B.length = 0;
   if (G.at.length && !s.combat && !(app.talkIdx >= 0) && !(U.hud && U.hud.classList.contains('photo')) && !roomAt(p.gridX, p.gridY)) {
     const cam = app.ctx.camera, W = app.ctx.canvas.clientWidth, H = app.ctx.canvas.clientHeight;
     for (const q of G.at) {
       if (k >= CHIP.max) break; const P = q.P; if (Math.max(Math.abs(P.x - p.gridX), Math.abs(P.y - p.gridY)) > CHIP.far || (it && (P.rm ? it.kind === 'room' && it.rid === P.rm.id : it.kind === 'use' && it.id === P.sid))) continue;
       _v.set(q.x, q.y, q.z).project(cam); const y = (-_v.y * 0.5 + 0.5) * H; if (_v.z > 1 || Math.abs(_v.x) > 0.94 || y < CHIP.top || _v.y < -0.92) continue; const c = U.L[k++], say = q.w.lead + q.w.h + (P.rm ? P.fr : '');
       if (c.say !== say) { c.say = say; c.t.textContent = P.rm ? `${P.fr} · ${q.w.lead}` : q.w.lead; c.h.textContent = q.w.h; } if (!c.on) { c.on = true; c.d.style.display = 'block'; }
-      c.d.style.transform = `translate3d(${((_v.x * 0.5 + 0.5) * W).toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-100%)`;
+      c.d.style.transform = `translate3d(${((_v.x * 0.5 + 0.5) * W).toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-100%)`; if (!c.b || c.b.say !== say) c.b = { say, bw: c.d.offsetWidth, bh: c.d.offsetHeight, soft: true }; c.b.x = (_v.x * 0.5 + 0.5) * W; c.b.y = y; B.push(c.b); // une parole ne se pose pas dessus (npc_barks.js)
     }
   }
   for (let j = k; j < CHIP.max; j++) if (U.L[j].on) { U.L[j].on = false; U.L[j].d.style.display = 'none'; }

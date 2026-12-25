@@ -50,7 +50,7 @@ function toast(app, msg) {
 
 function barkAll(app, who, line) {
   const s = app.state, b = app.ctx && app.ctx.barks; if (!b || !line) return;
-  who.forEach((i, k) => { const m = app.ctx.entityMeshes.get(getNpc(s, i, N).entityId); if (m) setTimeout(() => showBark(b, m, line), k * 260); });
+  who.forEach((i, k) => { const m = app.ctx.entityMeshes.get(getNpc(s, i, N).entityId); if (m) setTimeout(() => showBark(b, m, line, false, 0, s.playerIdx), k * 260); });
 }
 
 function apply(app, k, o) {
@@ -62,7 +62,7 @@ function apply(app, k, o) {
 // Un ordre de camp : chacun répond à sa façon (mate_order.js), l'un après l'autre.
 function camp(app, k) {
   const s = app.state, b = app.ctx && app.ctx.barks, r = orderCamp(s, k); toast(app, r.text);
-  if (b) r.say.forEach(([i, text], q) => { const m = app.ctx.entityMeshes.get(getNpc(s, i, N).entityId); if (m) setTimeout(() => showBark(b, m, text), q * 700); });
+  if (b) r.say.forEach(([i, text], q) => { const m = app.ctx.entityMeshes.get(getNpc(s, i, N).entityId); if (m) setTimeout(() => showBark(b, m, text, false, 0, s.playerIdx), q * 700); });
   if (r.ok) { toggleSelect(s, -1); openSquad(app, false); } else render(app);
 }
 

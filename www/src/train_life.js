@@ -81,9 +81,10 @@ function rig(s, i, m, st, now, n, e, near) { // il va à l'endroit, plante le po
 
 // --- s'exercer ---
 function train(s, i, m, st, now, n, e, near) {
+  if (near && s.rt && s.rt[i] && s.rt[i].act !== 'work') return 0; // de guet, à l'office, au banquet, à la taverne : sa routine le tient ailleurs, il ne garde pas la place
   const R = runStep; let p = st.id ? postOf(s, st.id) : null;
   if (!p || !m.a || (m.wait > 6 && !m.t)) { const f = sparse(s, () => findPost(s, i, st.kind, e.home[0], e.home[1], TLIFE.far, mine(s, i, e))); if (!f) return st.done ? 1 : -1; p = f.p; st.id = p.id; m.a = f.at; m.wait = 0; } // la place est prise, ou le poste est tombé : un autre
-  if (!takePost(s, i, p)) { st.id = null; return st.done ? 1 : 0; } m.c = [p.x, p.y];
+  const h = holder(s, p.id); if (h >= 0 && h !== i) { st.id = null; return st.done ? 1 : 0; } if (Math.max(Math.abs(n.gridX - p.x), Math.abs(n.gridY - p.y)) <= 12) takePost(s, i, p); m.c = [p.x, p.y]; // il ne la garde qu'en arrivant
   const g = R.reach(s, i, m, m.a[0], m.a[1], 0); if (g <= 0) { m.lt = 0; return g; }
   if (mustFix(p) && !st.fix) { // trop abîmé pour servir : une planche du bourg, et il le remet d'aplomb
     if (near && now % 3 === 0) R.gesture(s, i, 'env', 'mend', 'house', p.x, p.y); if (R.busy(m, now, TLIFE.fix)) return 0; st.fix = 1; m.t = 0;

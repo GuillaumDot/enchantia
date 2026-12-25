@@ -31,7 +31,7 @@ export function guildChoices(s, i, mode = 'root') {
     else { const J = s.w.hb[4]; if (e.lead === -1 || G.r.lt === i) list.unshift({ k: 'gd:job', label: J && J[3] ? 'C\'est fait.' : J && J[0] === 2 ? `Voilà mon écot (${HEIST.dues} c).` : J ? 'Rappelle-moi l\'ouvrage.' : 'Tu as de l\'ouvrage pour moi ?' }); list.push({ k: 'gd:share', label: 'Ma part.' }); if (hotGoods(s).length) list.push({ k: 'gd:fence', label: 'J\'ai de quoi écouler, sans questions.' }); list.push({ k: 'gd:leave', label: 'Je vous quitte.' }); }
     list.push({ k: 'bye', label: 'Au revoir.' }); return { only: true, list };
   }
-  if (e.town === undefined) return NO; if (mine) list.push({ k: 'gd:nod', label: 'Ce soir, on se voit où ?' }); const Q = guildOf(s, e.town); if (!Q) return list.length ? { only: false, list } : NO;
+  if (e.town === undefined) return NO; if (mine && e.jl === undefined) list.push({ k: 'gd:nod', label: 'Ce soir, on se voit où ?' }); const Q = guildOf(s, e.town); if (!Q) return list.length ? { only: false, list } : NO;
   const J = H && s.w.hb[4], p = getNpc(s, s.playerIdx, P);
   if (J && J[0] === 1 && J[1] === i && !J[3]) list.push({ k: 'gd:hush', label: `Voilà pour regarder ailleurs. (${JOB.bribe} c)`, off: p.copper < JOB.bribe });
   if (law(s, i) && !G && denKnown(s, Q) && !(Q.r.sp >= 100)) list.push({ k: 'gd:tell', label: 'Je sais où se cachent les voleurs.' });
@@ -64,7 +64,7 @@ export function guildChoose(s, i, k) {
   if (!k.startsWith('gd:')) return null; const G = G0(s, i), H = heroGuild(s), mine = !!G && !!H && H.gid === G.gid, Q = G || (s.ext[i] && s.ext[i].town !== undefined ? guildOf(s, s.ext[i].town) : null); if (!Q) return { text: 'Je ne vois pas de quoi tu parles.' };
   if (k === 'gd:hush') return { text: hush(s, i) }; if (k === 'gd:tell') return { text: tell(s, i, Q), close: true }; if (k === 'gd:tip') return { text: tip(s, i, Q) }; if (!G) return { text: 'Je ne vois pas de quoi tu parles.' };
   if (k === 'gd:who') return { text: who(s, i, G) }; if (k === 'gd:why') return { text: why(s, i, G) };
-  if (k === 'gd:join') return { text: mine ? 'Tu en es déjà.' : heroBand(s) >= 0 ? 'On ne sert pas deux maîtres. Quitte d\'abord les tiens.' : joinGuild(s, i, G) }; if (!mine) return { text: 'Tu n\'es pas des nôtres.' };
+  if (k === 'gd:join') return { text: mine ? 'Tu en es déjà.' : heroBand(s) >= 0 || (s.w.mc && s.w.mc.he) ? 'On ne sert pas deux maîtres. Quitte d\'abord les tiens.' : joinGuild(s, i, G) }; if (!mine) return { text: 'Tu n\'es pas des nôtres.' };
   if (k === 'gd:job') return { text: jobTalk(s, i, G) }; if (k === 'gd:share') return { text: takeShare(s, i, G) }; if (k === 'gd:fence') return { text: fenceGoods(s, i, G) }; if (k === 'gd:leave') return { text: quitGuild(s, i, G), close: true };
   if (k === 'gd:nod') return { text: G.r.lay > s.day ? 'Nulle part. On se terre, le guet nous cherche. Attends quelques jours.' : `Sous ${denName(G.r)}, passé dix heures. Et baisse la voix, ${heroRank(s).name}.` };
   return null;

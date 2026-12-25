@@ -17,11 +17,11 @@ export function stepSlates(s, clk) {
   if (!clk) return 0; const B = book(s), now = clock(s), L = shopsOf(s); let c = 0;
   for (const P of L.values()) {
     const o = B.get(P.id); if (keeping(s, P) === 2) { if (o) { word(s).set(o.i, now + SLATE.serve); B.delete(P.id); } continue; }
-    c++; const late = o && o.at !== null && now > o.at + SLATE.late, m = o && s.mind && s.mind[o.i];
+    c++; const late = o && o.at !== null && now > o.at + SLATE.late, h = o ? backAt.held(s, P, o.i) : '', sum = h && o.why !== h, m = o && s.mind && s.mind[o.i];
     if (m && o.at !== null && now >= o.at - SLATE.late && SLATE.drop.test(m.k) && m.life > now - m.born) m.life = now - m.born; // l'heure dite approche : il rentre
-    if (o && !late && o.d === s.day && (o.at !== null || now - o.t < SLATE.look) && P.who.includes(o.i)) continue;
+    if (o && !late && !sum && o.d === s.day && (o.at !== null || now - o.t < SLATE.look) && P.who.includes(o.i)) continue;
     const b = backAt(s, P); if (!b) { B.delete(P.id); continue; }
-    if (o && !late && b.at !== null && o.at !== null && Math.abs(b.at - o.at) <= SLATE.late) o.d = s.day; else B.set(P.id, { i: b.i, at: b.at, why: b.why, k: b.k, t: now, d: s.day, c: o && late ? o.c + 1 : 0 });
+    if (o && !late && !sum && b.at !== null && o.at !== null && Math.abs(b.at - o.at) <= SLATE.late) o.d = s.day; else B.set(P.id, { i: b.i, at: b.at, why: b.why, k: b.k, t: now, d: s.day, c: o && late ? o.c + 1 : 0 });
   }
   for (const id of B.keys()) if (!L.has(id)) B.delete(id);
   return c;

@@ -63,8 +63,8 @@ const gate = (tn, n) => { const T = SETTLEMENTS[tn], G = (T.gates || []).map((g)
 // Banni du bourg tn : il refait sa vie dans le bourg d'à côté, sans toit au début.
 export function banish(s, i, tn) {
   const T = SETTLEMENTS[tn], O = TOWNS_LAW.filter((o) => o.id !== tn), to = O.reduce((a, o) => (Math.hypot(o.x - T.x, o.y - T.y) < Math.hypot(a.x - T.x, a.y - T.y) ? o : a)), e = s.ext[i], n = getNpc(s, i, N), was = n.bitFlags & FL.PRISON;
-  release(s, i, null); if (n.faction !== 1) { toCivil(s, i, to.x, to.y); } const at = freeAt(s, Math.round(to.x) + 1, Math.round(to.y) + 2), x = s.ext[i] || e;
-  for (const k of ['house', 'wf', 'grp', 'lead']) delete x[k]; x.nat ??= tn; Object.assign(x, { town: to.id, home: at, work: at, hearth: at });
+  release(s, i, null); if (n.faction !== 1 || e.job === 'merc') { toCivil(s, i, to.x, to.y); } const at = freeAt(s, Math.round(to.x) + 1, Math.round(to.y) + 2), x = s.ext[i] || e;
+  for (const k of ['house', 'wf', 'grp', 'lead', 'mcTo']) delete x[k]; x.nat ??= tn; Object.assign(x, { town: to.id, home: at, work: at, hearth: at });
   if (was || !seen(s, n.gridX, n.gridY)) { setNpc(s, i, { gridX: at[0], gridY: at[1] }); return; } const g = gate(tn, n); led(s).set(i, { x: g[0], y: g[1], end: bookMoot.clock(s) + SENTENCE.walk * 2, home: at });
 }
 // Chaque minute : ceux que l'on mène arrivent, ou sont déjà loin des yeux du héros.

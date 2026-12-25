@@ -29,7 +29,7 @@ const hourOf = (s) => { const h = s.minute / 60; return h < 12 ? h + 24 : h; }, 
 export function denCrew(s, gid, r = recOf(s, gid)) {
   const h = hourOf(s), D = dawnOf(s), out = []; if (!r || h < NIGHT.boss[0] || h > NIGHT.mate[1] + 0.1 || r.lay > s.day || !denRoom(r)) return out;
   for (const i of membersOf(s, gid)) {
-    const e = s.ext[i], f = getNpc(s, i, N).bitFlags; if (f & (FL.PRISON | FL.COMBAT | FL.FLEE) || e.go || e.lg || e.ugp || e.ugq || e.jl !== undefined || e.cart !== undefined) continue;
+    const e = s.ext[i], f = getNpc(s, i, N).bitFlags; if (f & (FL.PRISON | FL.COMBAT | FL.FLEE) || e.follow || e.go || e.lg || e.dn || e.ugp || e.ugq || e.jl !== undefined || e.cart !== undefined) continue;
     const boss = e.lead === -1, W = boss ? NIGHT.boss : NIGHT.mate, j = boss ? 0 : ((h32(s, i, D) % 100) / 100) * NIGHT.jit; if (!boss && (h32(s, D, i) >>> 3) % NIGHT.every) continue;
     if (h >= W[0] + j && h < W[1] - j) out.push([i, boss ? 'boss' : 'mate']);
   }
@@ -86,13 +86,13 @@ const home = (s, i) => { const e = s.ext[i], h = e.home || (e.town !== undefined
 export function stepDen(s) {
   const p = s.playerIdx; if (p < 0 || !s.w || !s.w.cz) return 0; stepFind(s); const M = duties(s), me = getNpc(s, p, Z), low = me.gridX < UNDER.EDGE, hx = surfX(me.gridX), hy = me.gridY, cheb = (x, y) => Math.max(Math.abs(x - hx), Math.abs(y - hy)), inside = roomAt(me.gridX, hy); let k = 0; // low : le héros est sous terre, à l'aplomb du bourg ; il ne voit personne
   if (s.minute % 10 === 0) for (const g in s.w.cz.g) { // la nuit est finie, ou le héros est loin : plus personne en bas
-    const r = s.w.cz.g[g], rm = r.k === 'gang' ? denRoom(r) : null; if (!rm || inside === rm) continue; const away = cheb(rm.x, rm.y) > NEAR;
+    const r = s.w.cz.g[g], rm = r.k === 'gang' ? denRoom(r) : null; if (!rm || inside === rm) continue; const away = low || cheb(rm.x, rm.y) > NEAR;
     for (const i of membersOf(s, +g)) { const n = getNpc(s, i, N); if (denRoom.holds(rm, n) && !M.has(i) && away && !(n.bitFlags & (FL.PRISON | FL.COMBAT)) && home(s, i)) k++; }
   }
   if (s.combat) return k;
   for (const [i, v] of M) {
     const n = getNpc(s, i, N), at = roomAt(n.gridX, n.gridY); if (at === v.rm || cheb(v.rm.x, v.rm.y) >= NEAR || inside === v.rm || (!low && cheb(v.rm.out[0], v.rm.out[1]) <= 5)) continue;
-    const seen = !low && cheb(realX(n.gridX), n.gridY) <= NEAR && !(at && at !== inside); if (seen) continue; // on le voit : il y va à pied
+    const seen = Math.max(Math.abs(realX(n.gridX) - me.gridX), Math.abs(n.gridY - hy)) <= NEAR && !(at && at !== inside); if (seen) continue; // on le voit : il y va à pied
     const q = v.L.find((c) => !pickSpot.taken(s, v.rm, c[0], c[1], i, DEN.k)); if (!q) continue;
     setNpc(s, i, { gridX: roomAt.x(v.rm, q[0], DEN.k), gridY: q[1], bitFlags: n.bitFlags & ~FL.ASLEEP }); k++;
     const r = s.rt && s.rt[i]; if (r) Object.assign(r, { in: 2, dnr: 1, sv: null, tvo: v.rm.out, act: 'serve', path: null, rw: { rid: v.rm.id, to: [q[0], q[1]], k: DEN.k, use: q[4], ix: q[2], iy: q[3], go: 0, t: s.tick, act: 'serve' } });

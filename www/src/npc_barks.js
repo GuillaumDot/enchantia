@@ -100,13 +100,13 @@ export function createBarks(ctx) {
 // cri d'alarme, qui passe devant comme une menace, sans le rouge. Le héros n'en lit que ce qu'il entend (listen.caught : mur, distance, sommeil) ;
 // to : l'habitant à qui il parle, il faut alors l'écouter ; showBark.HEARD : entre habitants, déjà jugé (low : il n'en saisit que des bribes) ;
 // by : dit à un autre que le héros, mais assez fort pour lui parvenir (l'habit seul change).
-export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1, low = false, by = false) { // wait (s) : la parole vient plus tard (riposte au combat, cine_beats)
+export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1, low = false, by) { // wait (s) : la parole vient plus tard (riposte au combat, cine_beats)
   if (!b || !mesh || !text) return;
   if (wait > 0) { (b.later || (b.later = [])).push({ mesh, text, hostile, wait, to, low, by }); return; }
   const idx = idxOfMesh(mesh), me = b.s ? b.s.playerIdx : -1;
-  if (b.hush && to !== showBark.HEARD && !hostile && Math.hypot(mesh.position.x - b.hush[0], mesh.position.z - b.hush[1]) < b.hush[2]) return; // autour d'une assemblée, on se tait (moot_fx.js) : b.hush = [x, z, rayon] en mètres
+  if (b.hush && b.hush[3] && to !== showBark.HEARD && !(me >= 0 && (to === me || idx === me)) && !hostile && Math.hypot(mesh.position.x - b.hush[0], mesh.position.z - b.hush[1]) < b.hush[2]) return; // autour d'une assemblée, on se tait (moot_fx.js) : b.hush = [x, z, rayon] en mètres
   if (b.s && to !== showBark.HEARD) { const t = caught(b.s, idx, text, hostile, to); if (!t) return; low = t !== text; text = t; }
-  const q = { mesh, idx, text, hot: !!hostile && hostile !== 'cry', cry: hostile === 'cry', by: idx !== me && (by || to === showBark.HEARD || (to >= 0 && to !== me)), low: !!low, at: b.t, fi: !!(b.s && b.s.combat) };
+  const q = { mesh, idx, text, hot: !!hostile && hostile !== 'cry', cry: hostile === 'cry', by: idx !== me && (by ?? (to === showBark.HEARD || (to >= 0 && to !== me))), low: !!low, at: b.t, fi: !!(b.s && b.s.combat) };
   const s = b.slots.find((x) => x.mesh === mesh && x.life > 0), turn = s ? turnOf(s, q) : 'now', z = s && s.q[s.q.length - 1];
   if (turn === 'same') { s.life = Math.max(s.life, readTime(text) * READ.keep); if (!(mesh.userData.talkT > 0)) s.said = 0; } // il se répète : sa voix aussi
   else if (turn === 'wait') { if (z && z.at === q.at) s.q.pop(); s.q.push(q); if (s.q.length > READ.queue) s.q.shift(); } else open(b, s || b.slots[takeSlot(b.slots)], q);
@@ -150,7 +150,7 @@ export function stepBarks(b, dt) {
   }
   if (!on.length) { b.hb = null; b.tbT = 0; return; } // les places de l'interface seront relues pour la prochaine parole
   for (const s of showable(on)) { s.on = 0; paint(b, s, dt, w, h); }
-  for (const s of barkSpots(on, w, h, [b.ctx.tagBox, stepBarks.toast(b, hud, dt), ...(b.ctx.hudBoxes || [b.ctx.hudSquad]), ...stepBarks.hud(b, dt)].filter(Boolean), b.pad)) paint(b, s, dt, w, h);
+  for (const s of barkSpots(on, w, h, [b.ctx.tagBox, stepBarks.toast(b, hud, dt), ...(b.ctx.hudBoxes || [b.ctx.hudSquad]), ...(b.ctx.slateBox || []), ...stepBarks.hud(b, dt)].filter(Boolean), b.pad)) paint(b, s, dt, w, h);
 }
 // La bulle serrée sur ses lignes : un texte coupé garderait sinon toute la largeur permise. Mesurée une fois par parole, puis elle éclot.
 function size(s) {

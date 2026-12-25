@@ -88,7 +88,7 @@ export function workHour(s, h) {
   return n;
 }
 
-export function workDay(s) { // l'aube : la solde promise, le pain de l'employeur, la fin des contrats
+export function workDay(s) { demandsOf.reset(s); // l'aube : la solde promise, le pain de l'employeur, la fin des contrats
   const M = mercAt(s); let n = 0;
   for (const gid in M.g) {
     const C = M.g[gid], k = C.k, r = recOf(s, gid), L = crewOf(s, gid); if (!k || !r || k.st === 2 || !L.length) continue; n++;

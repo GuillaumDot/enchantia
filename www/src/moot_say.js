@@ -30,10 +30,10 @@ export function mootsDay(s) {
 // Les édits du matin (laws.lawsDay) : la dernière loi changée de chaque bourg, pour la crier sur la place.
 export function noteEdicts(s, L) { if (!L.length) return; const M = mtOf(s), E = M.e || (M.e = {}); for (const e of L) E[e.town] = [LAWS.indexOf(e.law), e.lvl, e.was, s.day]; }
 
-function open(s, it) {
+function open(s, it) { const M0 = mtOf(s); if (it.q && M0.q && M0.q[it.t]) M0.q[it.t] = M0.q[it.t].filter((k) => !it.q.includes(k)); // partie relue en plein discours : il reprend le même
   const lord = lordOf(s, it.t); if (lord.idx < 0 || lord.idx === s.playerIdx) return null; const i = lord.idx, L = subjectsOf(s, it.t, lord).slice(0, SPEECH.topics), h = hash2D(it.i, s.day, s.seed ^ 0x5a1) >>> 0, [hi, by] = framing(s, lord, it.t, h), B = [{ i, say: hi }];
   for (const q of L) q.L.forEach((say, k) => B.push({ i, say, tone: k === q.L.length - 1 ? q.tone : '', k: 'say', run: k === q.L.length - 1 ? () => subject(s, it, q, lord) : null }));
-  B.push({ i, say: by, tone: 'nod' }); it.w = i; const M = mtOf(s), Q = M.q || (M.q = {}); Q[it.t] = [...(Q[it.t] || []), ...L.map((q) => q.id)].slice(-8); return B; // on ne répète pas le même discours la semaine d'après
+  B.push({ i, say: by, tone: 'nod' }); it.w = i; const M = mtOf(s), Q = M.q || (M.q = {}); it.q = L.map((q) => q.id); Q[it.t] = [...(Q[it.t] || []), ...it.q].slice(-8); return B; // on ne répète pas le même discours la semaine d'après
 }
 function subject(s, it, q, lord) { // ce qu'un sujet change tout de suite
   if (q.hero > 0 && mootOn.hero(s, it) && s.playerIdx >= 0) { // le héros est dans la foule : on le paie devant tous

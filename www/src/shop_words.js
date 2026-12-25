@@ -12,9 +12,9 @@ import { findRoomAction } from './room_use.js';
 import { doorLock } from './locks.js';
 
 const WHY = { meal: 'est à table', rain: 'attend la fin de la pluie', mass: 'est à l\'office', plead: 'plaide sa cause au château', feast: 'est au banquet du château', tell: 'raconte une histoire à l\'auberge', fear: 'ne sort plus le soir : une bête rôde',
-  come: 'arrive', mate: 'marche avec toi', jail: 'est au cachot', road: 'est sur les routes' };
+  come: 'arrive', mate: 'marche avec toi', jail: 'est au cachot', road: 'est sur les routes', moot: 'est à l\'assemblée, sur la place', judged: 'passe en jugement sur la place', post: 'est au pilori sur la place', left: 'a quitté le bourg', deep: 'est aux égouts' };
 const RUN = { quest: 'rend un service', market: 'est au marché', fair: 'est au marché', stall: 'est aux étals', stand: 'tient un étal', water: 'est au puits', drink: 'est au puits', trough: 'est au puits', heal: 'se fait soigner', learn: 'prend une leçon', apprent: 'prend une leçon',
-  pray: 'est à la chapelle', swap: 'est chez un voisin', peddle: 'est chez un voisin', garb: 'choisit un habit', survey: 'relève une carte', envoy: 'porte un message', alms: 'fait l\'aumône' };
+  pray: 'est à la chapelle', swap: 'est chez un voisin', peddle: 'est chez un voisin', garb: 'choisit un habit', survey: 'relève une carte', train: 's\'exerce aux armes', rig: 'dresse un mannequin', envoy: 'porte un message', alms: 'fait l\'aumône' };
 const SHUT = /^(night|rain|fear)$/, FAR = ['', ' demain', ' après-demain'], LAST = 17 * 60; // plus tard, on repassera demain
 
 export function shopWords(s, P) {

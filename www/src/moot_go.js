@@ -29,7 +29,7 @@ const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 function comes(s, i, place, band, all) {
   const e = s.ext[i], n = getNpc(s, i, N); if (!e || i === s.playerIdx || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.BEAST | FL.PRISON | FL.PLAYER | FL.COMBAT | FL.FLEE)) return false;
   if (band >= 0) return e.grp === band && !e.follow;
-  return e.town === place && !(n.bitFlags & FL.HOSTILE) && !e.follow && e.cart === undefined && !e.go && !e.lg && !(e.ko > s.tick) && (all || (!e.guet && !STAY.test(tradeOf(s, i, n, e))));
+  return e.town === place && !(n.bitFlags & FL.HOSTILE) && !e.follow && e.cart === undefined && !e.go && !e.lg && !e.dn && !(e.ko > s.tick) && (all || (!e.guet && !STAY.test(tradeOf(s, i, n, e))));
 }
 // Minute (avant l'heure dite, négative) où il laisse son ouvrage pour être à sa place à temps.
 function leave(s, n, q) { const far = mootFar(s, n.gridX, n.gridY, q.cx, q.cy); return -Math.min(q.role === 'crowd' && !q.all ? CROWD.early : MOOT.gather, (q.all ? 9 : 4) + (far >= 0 ? far * WAY.per : CROWD.out + cheb(n.gridX, n.gridY, q.x, q.y) * WAY.per)); }
@@ -43,7 +43,7 @@ function muster(s, it, m) {
   if (m.big) (who.kin || []).filter((i) => comes(s, i, it.t, -1, 1)).forEach((i, k) => put(i, KIN[k] && at(...KIN[k]), 'kin', front)); // les siens, derrière lui
   if (band < 0) { // deux gardes du bourg, de part et d'autre
     const post = (m.big ? [[-2, 1], [2, 1], [-2, 0], [2, 0]] : [[-1, 0], [1, 1], [-1, 1]]).map(([u, v]) => at(u, v)).filter((c) => !(s.blocked && s.blocked(c[0], c[1])) && !(m.post && m.post[0] === c[0] && m.post[1] === c[1])), g = [];
-    for (let i = 0; i < s.npcCount && (all || it.k !== 'say'); i++) { const e = s.ext[i]; if (!e || e.town !== it.t || e.follow || e.go || e.cart !== undefined || T.G.has(i)) continue; const n = getNpc(s, i, N); if (n.bitFlags & FL.PRISON || !isWatch(s, i, n)) continue; g.push([cheb(n.gridX, n.gridY, m.x, m.y), i]); }
+    for (let i = 0; i < s.npcCount && (all || it.k !== 'say'); i++) { const e = s.ext[i]; if (!e || e.town !== it.t || e.follow || e.go || e.dn || e.cart !== undefined || T.G.has(i)) continue; const n = getNpc(s, i, N); if (n.bitFlags & FL.PRISON || !isWatch(s, i, n)) continue; g.push([cheb(n.gridX, n.gridY, m.x, m.y), i]); }
     g.sort((a, b) => a[0] - b[0]); for (let k = 0; k < (all ? 4 : 2) && k < post.length && g[k]; k++) put(g[k][1], post[k], 'guard', front);
   }
   for (let i = 0; i < s.npcCount; i++) {

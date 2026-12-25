@@ -102,9 +102,11 @@ function back(s, i, M) {
   const e = s.ext[i], C = M.g[e.grp]; delete e.mcTo; if (e.follow) { e.follow = 0; e.hired = 0; e.order = null; const n = getNpc(s, i, N); setNpc(s, i, { faction: 1, bitFlags: (n.bitFlags | FL.CIVIL) & ~FL.HOSTILE }); if (C) sign.tell(s, 'back', e.grp, { idx: i, n: 1 }); }
   if (!C) { discharge(s, i); return; } const b = campSpot.free(s, e.grp, i); Object.assign(e, { den: [C.x, C.y], hearth: [C.x, C.y], home: b, work: [C.x + 4, C.y] }); if (s.rt) s.rt[i] = null;
 }
+// Sorti de cellule : sa compagnie a levé le camp sans lui, ou n'est plus.
+const stray = (s, e, M) => { if (e.job !== 'merc' || e.follow || e.jl !== undefined) return false; const C = M.g[e.grp]; return !C || (!C.w && !!e.den && (e.den[0] !== C.x || e.den[1] !== C.y)); };
 export function heroDay(s) {
   const M = mercAt(s); let k = 0; if (!M || s.playerIdx < 0) return 0;
-  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.mcTo === undefined) continue; if (!living(s, i) || i === s.playerIdx) delete e.mcTo; else if ((!e.follow || s.day >= e.mcTo) && !s.combat) { back(s, i, M); k++; } }
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || (e.mcTo === undefined && !stray(s, e, M))) continue; if (!living(s, i) || i === s.playerIdx) delete e.mcTo; else if ((!e.follow || s.day >= e.mcTo) && !s.combat) { back(s, i, M); k++; } }
   if (k) groupsOf(s, true);
   const he = M.he, C = he && M.g[he[0]], r = C && recOf(s, he[0]); if (!he) return k; if (!C || !r) { delete M.he; return k; }
   if (beside(s, he[0])) { const w = C.k ? MERC.wage + HERO_M.more : MERC.idle; he[3] = s.day; if (r.c >= w) { r.c -= w; he[2] += w; } if (he[2] >= 8 && !((s.day - he[1]) % 3)) sign.tell(s, 'pay', he[0], { c: he[2] }); } else if (s.day - he[3] > HERO_M.gone) { sign.tell(s, 'struck', he[0]); r.c += he[2]; delete M.he; }

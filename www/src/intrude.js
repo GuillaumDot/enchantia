@@ -79,7 +79,7 @@ const allowed = (s, r) => /^(tavern|tavern_port|inn|temple|chapel)$/.test(r.type
 export function stepIntrusion(s, raiseAlarm) {
   if (s.tick % 10 || s.playerIdx < 0 || s.combat) return 0;
   const L = lk(s), p = getNpc(s, s.playerIdx, P), r = roomAt(p.gridX, p.gridY); let n = 0;
-  if (!r || !r.in || allowed(s, r)) { L.ix = null; s.intr = null; }
+  if (!r || !r.in || allowed(s, r) || (r.lv === -1 && roomAt.den && roomAt.den(r))) { L.ix = null; s.intr = null; }
   else {
     if (!L.ix || L.ix.rid !== r.id) L.ix = { rid: r.id, t0: s.tick, guest: !doorLock.stranger(s, r), seen: {}, ok: {} };
     const X = L.ix; if (doorLock.why(s, r) === 'night') X.guest = false; // la nuit tombée, plus personne n'est invité
