@@ -44,8 +44,8 @@ const homes = (z) => SETTLEMENTS.filter((t) => t.r > 0 && t.zone >= z);
 const toTown = (L, x, y) => L.reduce((d, t) => Math.min(d, Math.hypot(t.x - x, t.y - y) - t.r), 1e9);
 
 // Gîtes d'une espèce de ruines, du meilleur au moins bon : [{ x, y, d, v, k, name }]. N : sa fiche nest (zone, crypt).
-export function zoneNests(s, k, N) {
-  return memo(s, 'n' + k, () => {
+export function zoneNests(s, k, N, key = '') { // key : une liste à part, pour qui lit le pays nu (under_road.js)
+  return memo(s, 'n' + k + key, () => {
     const Z = zoneGraph(s.seed).zones[N.zone - 1], T = homes(N.zone - 1), loot = Z.poles.find((p) => p.k === 3), out = [], sx = s.start ? s.start.x : 0, sy = s.start ? s.start.y : 0;
     const L = ruinList(s.seed).filter((p) => at(s.seed, p.x, p.y) === N.zone).map((p) => ({ x: N.crypt ? p.heart[0] : p.door[0], y: N.crypt ? p.heart[1] : p.door[1], kind: p.kind, name: p.name }));
     if (N.crypt) for (const l of Z.lairs) if (l.kind === LAIR.GRAVE || l.kind === LAIR.CAVE || l.kind === LAIR.HAUNT) L.push({ x: l.x, y: l.y, kind: l.kind === LAIR.GRAVE ? RUIN.CHAPEL : -1, name: l.name });

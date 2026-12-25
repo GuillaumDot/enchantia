@@ -27,8 +27,9 @@
   "shot": "/mnt/project-files/rendu/egouts/2_citerne.png"
  },
  {
-  "eval": "(() => { s.minute = 840; delete s.ext[s.playerIdx].lit; return window.__tp(54, 43); })()",
-  "wait": 14
+  "eval": "(() => { delete s.ext[s.playerIdx].lit; return window.__tp(54, 43); })()",
+  "wait": 14,
+  "hour": 13
  },
  {
   "eval": "(() => { s.combat = null; document.querySelector('.joy-act').click(); return new Promise((r) => { const t = setInterval(() => window.__me().then((m) => { if (m[0] < -5120) { clearInterval(t); r(m); } }), 500); setTimeout(() => { clearInterval(t); r('trop long'); }, 90000); }); })()",

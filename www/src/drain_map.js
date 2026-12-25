@@ -42,20 +42,32 @@ function build(s, D, q) { // le réseau d'un bourg, à la première question pos
   q.u = { id: q.id, T, name: sewerWords.title(T), mouths: M, plan: drainPlan(s.seed, { id: q.id, x: T.x, y: T.y, r: T.r, kind: T.kind }, M.map((m) => [m.x, m.y])) }; add(D, q.u.plan.at); q.u.stuff = stuffOf(q.u.plan, q.id, s.seed); firm(D, q.u.stuff); return q.u;
 }
 function road(s, D) { // la vieille galerie : un tronc, une branche par bouche ; un col par bouche, que des pierres peuvent fermer
-  D.road = { L: [], line: [], necks: [], stuff: [] }; const A = arteries(s); if (A.length < 4) return; const at = (p, q, f) => [Math.round(p.x + (q.x - p.x) * f), Math.round(p.y + (q.y - p.y) * f)], a0 = at(A[0], A[1], 0.4), b0 = at(A[2], A[3], 0.5), off = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; let [x, y] = p; for (let k = 0; k < l && D.L.some((o) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1); k += 3) { x = Math.round(p[0] + (q[0] - p[0]) * k / l); y = Math.round(p[1] + (q[1] - p[1]) * k / l); } return [x, y]; }, a = off(a0, b0), b = off(b0, a0); // les carrefours se tiennent hors des bourgs : la galerie n'entre dans leurs égouts que par ses bouches
+  D.road = { L: [], line: [], necks: [], stuff: [] }; const A = arteries(s); if (A.length < 4) return; const at = (p, q, f) => [Math.round(p.x + (q.x - p.x) * f), Math.round(p.y + (q.y - p.y) * f)], a0 = at(A[0], A[1], 0.4), b0 = at(A[2], A[3], 0.5), a = aside(D, A, a0, b0, A.slice(0, 2)), b = aside(D, A, b0, a, A.slice(2));
   for (const q of D.L) if (q.u === undefined && A.some((m) => cheb(m.x, m.y, q.T.x, q.T.y) <= q.T.r + 2)) build(s, D, q); // d'abord leurs égouts : on sait où la galerie en sort
   const T = roadPlan(s.seed, a, b), P = A.map((m, i) => roadPlan(s.seed, [m.x, m.y], i < 2 ? a : b)); D.road.L = A; D.road.line = [T.line, ...P.map((p) => p.line)];
-  for (const p of [T, ...P]) add(D, p.at); for (const m of A) D.at.set(K(m.x, m.y), DK.foot); P.forEach((p, i) => pinch(D, A, i, p));
+  for (const p of [T, ...P]) add(D, p.at); for (const m of A) D.at.set(K(m.x, m.y), DK.foot); A.forEach((m, i) => pinch(D, A, i));
   D.road.stuff = stuffRoad([T, ...P], s.seed, (x, y) => D.at.get(K(x, y)) === DK.room); firm(D, D.road.stuff);
 }
-function flood(D, m, shut) { // les cases qu'on gagne depuis l'échelle m, le col shut fermé
-  const q = [[m.x, m.y]], S = new Set([K(m.x, m.y)]); while (q.length) { const [x, y] = q.pop(); for (let d = 0; d < 4; d++) { const u = x + D8[d][0], v = y + D8[d][1], k = K(u, v), o = D.at.get(k); if (!o || o === DK.pool || S.has(k) || D.neck.get(k) === shut) continue; S.add(k); q.push([u, v]); } } return S;
+function flood(D, m, shut, L) { // les cases qu'on gagne depuis l'échelle m, au plus court, le col shut fermé (case -> d'où l'on vient) ; L : on s'arrête à la première de ces échelles, .hit
+  const Q = [[m.x, m.y]], S = new Map([[K(m.x, m.y), -1]]), G = L && new Set(L.map((o) => K(o.x, o.y))); for (let h = 0; h < Q.length; h++) { const [x, y] = Q[h], me = K(x, y); for (let d = 0; d < 4; d++) { const u = x + D8[d][0], v = y + D8[d][1], k = K(u, v), o = D.at.get(k); if (!o || o === DK.pool || S.has(k) || D.neck.get(k) === shut) continue; S.set(k, me); if (G && G.has(k)) { S.hit = k; return S; } Q.push([u, v]); } } return S;
 }
-// Le col de la bouche i : passé le dernier contact de sa branche avec l'égout du bourg, là où des pierres ferment vraiment la galerie (ni salle ni lacet à contourner).
-function pinch(D, A, i, p) {
-  const e = p.line.length - 6; let n = Math.min(5, e), c = null; for (let j = n; j < e; j++) if (!clear(D, p.line[j])) n = j + 1;
-  for (; n <= e; n++) { const [x, y] = p.line[n], mine = []; for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) { const k = K(x + u, y + v); if (D.at.get(k) >= DK.old && !D.neck.has(k)) { D.neck.set(k, i); mine.push(k); } } const S = flood(D, A[i], i); c = c || { m: i, x, y, mine }; if (!A.some((o, j) => j !== i && S.has(K(o.x, o.y)))) { c = { m: i, x, y, mine }; break; } for (const k of mine) D.neck.delete(k); }
-  for (const k of c.mine) D.neck.set(k, i); D.road.necks.push({ m: i, x: c.x, y: c.y });
+// Le carrefour des deux bouches from : près de (x, y), hors des bourgs, à l'écart des quatre bouches (chaque branche a la place d'un col) ; ni son tronc vers `to` ni ses branches ne passent, autant que possible, sous un bourg ou une autre bouche.
+function aside(D, A, [x, y], to, from) {
+  const inn = (u, v) => D.L.some((o) => u > o.x0 && u < o.x1 && v > o.y0 && v < o.y1), run = (u, v, c, own) => { const l = Math.hypot(c[0] - u, c[1] - v), n = Math.ceil(l / 5); let k = 0; for (let i = 1; i < n; i++) { const a = u + (c[0] - u) * i / n, b = v + (c[1] - v) * i / n; if (inn(a, b)) k += 15; if (A.some((m) => m !== own && cheb(m.x, m.y, a, b) < 9)) k += 40; } return k; }; let best = [x, y], bc = 1e9;
+  for (let r = 0; r <= 96; r += 8) for (let k = 0; k < (r ? 16 : 1); k++) { const u = Math.round(x + Math.cos(k * Math.PI / 8) * r), v = Math.round(y + Math.sin(k * Math.PI / 8) * r); if (inn(u, v) || A.some((m) => cheb(m.x, m.y, u, v) < 18)) continue; const c = r + run(u, v, to) + from.reduce((q, m) => q + run(u, v, [m.x, m.y], m), 0); if (c < bc) { bc = c; best = [u, v]; } }
+  return best;
+}
+// Le col de la bouche i : là où des pierres la coupent des trois autres, au plus près d'elle et sans couper celles-ci entre elles. Si la galerie touche l'égout du bourg en plusieurs endroits, un éboulis à chacun.
+function pinch(D, A, i) {
+  const m = A[i], far = A.filter((o) => o !== m), linked = () => { const S = flood(D, far[0], i); return far.every((o) => S.has(K(o.x, o.y))); };
+  for (let t = 0; t < 6; t++) {
+    const S = flood(D, m, i, far), W = []; if (S.hit === undefined) return; for (let k = S.hit; k !== -1; k = S.get(k)) W.push([(k | 0) >> 16, (k << 16) >> 16]); W.reverse(); let c = null, tries = 0;
+    for (const easy of [1, 0]) for (let n = 4; n < W.length - 4 && tries < 16 && !(c && c.ok); n += 2) {
+      const [x, y] = W[n], mine = []; let bad = !clear(D, W[n]) || A.some((o) => cheb(o.x, o.y, x, y) < 4); for (let u = -2; u <= 2 && !bad; u++) for (let v = -2; v <= 2; v++) { const k = K(x + u, y + v), o = D.at.get(k); if (!(o >= DK.old)) continue; if (D.neck.has(k) || (easy && o === DK.room)) { bad = !!easy || o !== DK.room; if (bad) break; } if (!D.neck.has(k)) mine.push(k); }
+      if (bad || !mine.length) continue; tries++; for (const k of mine) D.neck.set(k, i); const q = { x, y, mine, ok: linked() }; for (const k of mine) D.neck.delete(k); if (!c || q.ok) c = q;
+    }
+    if (!c) return; for (const k of c.mine) D.neck.set(k, i); D.road.necks.push({ m: i, x: c.x, y: c.y });
+  }
 }
 const clear = (D, [x, y]) => { for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) { const k = D.at.get(K(x + u, y + v)); if (k && k < DK.old) return false; } return true; };
 function look(s, x, y) { // tout ce qui peut passer sous (x, y) est tracé

@@ -121,7 +121,7 @@ export function runStep(s, i, m, st, now) {
       const q = m.q; if (!q || !giverOk(s, q)) { if (q) npcDrop(s, q, 1); return -1; }
       if ((q.kind === 'visit' || q.kind === 'deliver') && !q.have) return -1;
       if (q.kind === 'deliver') return npcTurnIn(s, i, q).ok ? 1 : -1; // payé à l'arrivée, comme pour le héros
-      const [gx, gy] = spot(s, q.idx), g = reach(s, i, m, gx, gy, 1); if (g <= 0) return g;
+      const [gx, gy] = spot(s, q.idx); if (gx < -1024 && n.gridX >= -1024) return (m.wait = (m.wait | 0) + 1) > 240 ? -1 : 0; const g = reach(s, i, m, gx, gy, 1); if (g <= 0) return g;
       if (busy(m, now, DUR.turn)) return 0;
       return npcTurnIn(s, i, q).ok ? 1 : -1;
     }

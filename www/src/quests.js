@@ -6,7 +6,7 @@
 // role, key, n, reward, day, done, kind, ch, have, who, at, x, y, r, place, it, tr, w, pay, town, say, ti } ; les anciennes
 // sauvegardes (sans kind) restent des « fetch ».
 import { MATH_CAPS } from './data_world.js';
-import { getNpc, setNpc } from './state.js'; import { realX } from './fold.js'; import { surfX, UNDER } from './under.js';
+import { getNpc, setNpc } from './state.js'; import { realX } from './fold.js'; import { surfX, depthOf } from './under.js';
 import { npcRole } from './npc_look.js';
 import { beastKind } from './herd.js';
 import { setWaypoint } from './map_data.js';
@@ -117,8 +117,8 @@ const bandOf = (q) => (q.w && q.w.startsWith('prime:') ? +q.w.split(':')[2] : -1
 function headsOf(s, b) { let k = 0; for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].grp === b && flags(s, i) & FL.ALIVE) k++; return k; }
 
 function aim(s, q, scan) { // pose l'objectif de la boussole sur la cible de la quête suivie (seulement quand elle change)
-  const k = kindOf(q); let x, y, name;
-  if (questReady(s, q)) { const g = getNpc(s, q.idx, N); x = surfX(realX(g.gridX)); y = g.gridY; name = (q.who || 'Commanditaire') + (g.gridX < UNDER.EDGE ? ' (sous la rue)' : ''); }
+  const k = kindOf(q); let x, y, name, dk = 0;
+  if (questReady(s, q)) { const g = getNpc(s, q.idx, N); x = surfX(realX(g.gridX)); y = g.gridY; name = (q.who || 'Commanditaire') + ['', ' (dans la mine)', ' (dans la mine)', ' (sous la rue)'][dk = depthOf(g.gridX)]; }
   else if (k === 'visit' || k === 'deliver' || k === 'spectre' || k === 'cart') { x = q.x; y = q.y; name = k === 'spectre' ? 'Spectre : ' + q.foe : q.place; }
   else if (k === 'stalk') { const z = stalkAim(s, q); if (z) ({ x, y, name } = z); } // le centre de la zone, jamais la bête
   else if (k === 'hunt' && scan) { // piste : la proie vivante la plus proche
@@ -130,7 +130,7 @@ function aim(s, q, scan) { // pose l'objectif de la boussole sur la cible de la 
     name = 'Piste : ' + targetName(q.key);
   }
   if (x === undefined || (q.wn === name && q.wx != null && Math.hypot(x - q.wx, y - q.wy) < 5)) return;
-  q.wx = x; q.wy = y; q.wn = name; setWaypoint(s, x, y, name).q = 1;
+  q.wx = x; q.wy = y; q.wn = name; const w = setWaypoint(s, x, y, name); w.q = 1; if (dk) w.dk = dk; // dk : l'étage du sous-sol où il est
 }
 
 export function trackQuest(s, q) { // une seule quête suivie ; null = ne plus suivre

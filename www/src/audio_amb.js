@@ -85,7 +85,7 @@ const PLAY = {
 export function stepAmbience(A, x, z, zone, hour, weather, fire, dt) { // fire = [x, y, z] du feu le plus proche ou null // appelé à 4 Hz par audio.js (playerPulse)
   if (!A.ctx || A.ctx.state !== 'running') return;
   const night = hour < 5.5 || hour >= 20.5, wet = weather === 2 || weather === 3, bit = 1 << zone;
-  stepLoops(A, bit, hour, night, wet); if (A.indoor) { if (x < DEEP && (S.dropT -= dt) <= 0) { S.dropT = 0.9 + rnd() * 4; const a = rnd() * 6.283, d = 3 + rnd() * 9; PLAY.drip(A, out(A, x + Math.cos(a) * d, z + Math.sin(a) * d, -1, 1.6), A.ctx.currentTime + 0.05); } return; }
+  stepLoops(A, bit, hour, night, wet); if (A.indoor) { if (x < DEEP && (S.dropT -= dt) <= 0) { S.dropT = 0.9 + rnd() * 4; const a = rnd() * 6.283, d = 3 + rnd() * 9; PLAY.drip(A, out(A, x + Math.cos(a) * d, z + Math.sin(a) * d, -1, 1.6), A.ctx.currentTime + 0.05); } if (x < DEEP) crackle(A, x, z, fire, dt); return; }
   S.t += dt;
   for (let i = 0; i < EVENTS.length; i++) {
     const key = EVENTS[i][0], rate = EVENTS[i][3], lf = loopFile(key);
@@ -102,6 +102,9 @@ export function stepAmbience(A, x, z, zone, hour, weather, fire, dt) { // fire =
     if (SHOTS[key] && A.shot && shotReady(A, SHOTS[key])) { const a = rnd() * 6.283, d = key === 'wolf' ? 13 + rnd() * 4 : 6 + rnd() * 6; A.shot(SHOTS[key], x + Math.cos(a) * d, z + Math.sin(a) * d, 1); continue; }
     PLAY[key](A, out(A, x, z, key === 'bell' ? 30 : key === 'wolf' ? 26 : 0, key === 'gust' ? 0.5 : 1), A.ctx.currentTime + 0.05);
   }
+  crackle(A, x, z, fire, dt);
+}
+function crackle(A, x, z, fire, dt) { // le feu ou la lanterne à côté, dehors comme à l'égout
   const fd = fire ? Math.sqrt((fire[0] - x) ** 2 + (fire[2] - z) ** 2) : 99; roar(A, fire, fd);
   if (fd < 12 && (S.fireT -= dt) <= 0) { // feu à < 12 m : crépitements (petits claquements + éclat de bûche de temps en temps)
     S.fireT = 0.08 + rnd() * 0.3; const g = out(A, fire[0], fire[2], -1, 0.9 * (1 - fd / 14)), t = A.ctx.currentTime;

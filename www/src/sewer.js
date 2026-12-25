@@ -5,7 +5,7 @@
 //   drainSpot(s, T, x, y, ok)     la place de la bouche dans T, au plus près de (x, y) : { x, y case, px, py place du modèle (cases), rot, gx, gy case d'à côté, où se tient
 //                                 qui la garde } ; null si rien ne va
 //   sewerWords(q)                 les mots de la bouche q de mouthsOf : { map, icon, label, go, shut, dig, … } selon qu'elle est un égout ou une galerie
-import { getCell, createChunkCache } from './grid.js';
+import { getCell, createChunkCache } from './grid.js'; import { solidAt } from './collide.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { thingAt } from './thing_at.js';
@@ -37,9 +37,11 @@ function against(h, x, y) {
 }
 
 // Le pays tel que la graine l'a fait, sans une caisse poussée ni un chemin construit : une bouche, et tout l'égout tracé dessous, reste au même endroit d'une partie rechargée à l'autre.
-let BARE = null; const land = (s) => (BARE && BARE.seed === s.grid.seed ? BARE : (BARE = createChunkCache(s.grid.seed, 24)));
+let BARE = null; const land = (s) => { // un monde sans rien dessus : ce qu'on lui demande ne dépend que de la graine
+  if (!BARE || BARE.seed !== s.grid.seed) { const o = BARE = { seed: s.grid.seed, grid: createChunkCache(s.grid.seed, 24), structures: [], ext: [], npcCount: 0, cellAt: (x, y) => getCell(o.grid, x, y), blocked: (x, y) => solidAt(o, x, y) }; } return BARE;
+};
 export function drainSpot(s, T, x0, y0, ok) {
-  const S = SEWER, g = land(s), at = (x, y) => getCell(g, x, y), free = (v) => ((v & 15) < 3 || (v & 15) > 6) && !(v >>> 24) && !(v & (1 << 20)) && ((v >> 10) & 3) === 0, gates = T.gates || [], props = T.props || []; let best = null, bc = 1e9;
+  s = land(s); const S = SEWER, at = s.cellAt, free = (v) => ((v & 15) < 3 || (v & 15) > 6) && !(v >>> 24) && !(v & (1 << 20)) && ((v >> 10) & 3) === 0, gates = T.gates || [], props = T.props || []; let best = null, bc = 1e9;
   const far = Math.hypot(x0 - T.x, y0 - T.y), k = far > T.r * 0.5 ? T.r * 0.5 / far : 1; x0 = T.x + (x0 - T.x) * k; y0 = T.y + (y0 - T.y) * k; const X = Math.round(x0), Y = Math.round(y0); // une mine est dehors : la bouche, elle, est dans le bourg
   for (let y = Y - S.reach; y <= Y + S.reach; y++) for (let x = X - S.reach; x <= X + S.reach; x++) {
     const d = Math.hypot(x - x0, y - y0); if (d >= bc || Math.hypot(x - T.x, y - T.y) > T.r) continue; const v = at(x, y); if (!free(v) || roomAt(x, y)) continue;
