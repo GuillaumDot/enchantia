@@ -7,6 +7,7 @@ import { postsNear, postOf, standAt, inPlace, holder, takePost, leavePost, findP
 import { sendOn, goOf } from './mate_go.js';
 import { armOf } from './combat_body.js';
 import { DISC } from './disciplines.js';
+import { aimAt } from './act_rank.js';
 
 const N = {}, P = {}, ORDER = Object.freeze({ far: 12, life: 60, leash: 20 }); // cases autour du héros ; minutes pour y aller ; laisse
 const LABEL = { dummy: 'S\'exercer', target: 'Tirer à la cible' };
@@ -15,10 +16,10 @@ export const trainingOf = (s) => (s.wt && s.wt.trn && s.wt.trn.me) || null;
 
 // Ce que le bouton Action propose près d'un poste : { kind: 'train', id, x, y, label }, ou null. À la cible : à côté, ou déjà en place pour tirer.
 export function findTrain(s, p) {
-  if (s.combat || trainingOf(s)) return null;
+  if (s.combat) return null; const T = trainingOf(s), on = T && T.on ? postOf(s, T.id) : null; if (on) return { kind: 'train', id: T.id, stop: true, post: T.kind, x: on.x, y: on.y, name: '', label: 'Arrêter l\'exercice', dist: 0, aim: 0 }; if (T) return null;
   for (const q of postsNear(s, p.gridX, p.gridY, TRAIN.far + 1)) {
     const d = Math.max(Math.abs(q.x - p.gridX), Math.abs(q.y - p.gridY)); if (d > 1 && (q.kind === 'dummy' || kindFor(s, s.playerIdx) !== 'target' || !inPlace(s, s.playerIdx, q))) continue;
-    return { kind: 'train', id: q.id, post: q.kind, x: q.x, y: q.y, name: POST_FR[q.kind].replace(/^l[ea] /, ''), label: LABEL[q.kind] + (spentToday(s, s.playerIdx) >= TRAIN.cap ? ' (assez pour aujourd\'hui)' : ''), dist: d };
+    return { kind: 'train', id: q.id, post: q.kind, x: q.x, y: q.y, name: POST_FR[q.kind].replace(/^l[ea] /, ''), label: LABEL[q.kind] + (spentToday(s, s.playerIdx) >= TRAIN.cap ? ' (assez pour aujourd\'hui)' : ''), dist: d, aim: aimAt(p, q.x, q.y) };
   }
   return null;
 }
@@ -26,6 +27,7 @@ export function findTrain(s, p) {
 const no = (text) => ({ ok: false, text });
 // Le héros se met à l'exercice au poste id. Rend { ok, text, at } ; at : la case où il doit se tenir.
 export function startTrain(s, id) {
+  if (trainingOf(s)) { stopTrain(s, 'left'); return no(''); } // le même bouton arrête
   const i = s.playerIdx, p = postOf(s, id); if (!p || i < 0) return no('Il n\'en reste rien.'); if (s.combat) return no('Pas en plein combat.');
   const k = kindFor(s, i); if (k !== p.kind) return no(k === 'target' ? 'Avec une arme de tir, c\'est une cible qu\'il te faut.' : 'Il te faut un arc, une arbalète ou une fronde en main.');
   const w = armOf(s, i), e = s.ext[i]; if (p.kind === 'target' && w.ammo && !((e.inv || {})[w.ammo] > 0)) return no('Tu n\'as rien à tirer.');

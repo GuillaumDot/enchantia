@@ -3,8 +3,7 @@
 // à portée de son arme, frappe haut, au corps, bas ; à l'instant du contact le mannequin balance sur son poteau et perd de la paille. À la
 // cible, la flèche part quand la main lâche la corde : l'habile la met au cœur, le novice se disperse et en envoie dans l'herbe.
 import * as THREE from '../vendor/three.module.min.js';
-import { getNpc } from './state.js';
-import { hash2D } from './prng.js';
+import { getNpc, hash2D } from './state.js';
 import { heightAt } from './relief.js';
 import { D, discLevel } from './disciplines.js';
 import { famOf, strikeOf, guardOf } from './fight_style.js';
@@ -70,11 +69,16 @@ TOUCH.train = (name, mesh) => {
   if (i === s.playerIdx && r < 0.09) hapticTap('light');
 };
 
+// Il fait le pas qui le sépare du mannequin : à portée de son arme, tant qu'il garde sa case.
+function close(s, i, u, X, Z, fam) {
+  if (u.spot && !u.spot.talk) return; const n = getNpc(s, i, N), cx = n.gridX * 2 - X, cz = n.gridY * 2 - Z, L = Math.hypot(cx, cz), d = NEAR[fam] || 0.9;
+  if (L > 0.5 && L < 3.2) u.spot = { x: X + (cx / L) * d, z: Z + (cz / L) * d };
+}
 // Le corps joue le coup compté : à portée, tourné vers le poste, l'arme de son bras.
 function strike(app, e) {
   const s = app.state, m = bodyOf(app, e.idx), pm = bodyOf(app, s.playerIdx); if (!m || m.parent === null || !pm || Math.hypot(m.position.x - pm.position.x, m.position.z - pm.position.z) > FAR) return 0;
   const u = m.userData, R = u.rig; if (!R || !R.flow || s.combat) return 0; const base = weaponBase(s, e.idx), fam = famOf(base), z = LOW[(e.n + e.idx) % LOW.length], X = e.x * 2, Z = e.y * 2;
-  if (e.kind === 'dummy') { const n = getNpc(s, e.idx, N), cx = n.gridX * 2 - X, cz = n.gridY * 2 - Z, L = Math.hypot(cx, cz), d = NEAR[fam] || 0.9; if (L > 0.5 && L < 3.2 && !(u.spot && !u.spot.talk)) u.spot = { x: X + (cx / L) * d, z: Z + (cz / L) * d }; }
+  if (e.kind === 'dummy') close(s, e.idx, u, X, Z, fam);
   faceToward(m, X, Z); const c = strikeOf(base, z, e.n); if (!R.has(c) || !R.play(m, c)) return 0;
   u.trnA = { id: e.id, kind: e.kind, x: e.x, y: e.y, n: e.n, z, fam }; return 1;
 }
@@ -88,10 +92,10 @@ export function trainRun(app, it) {
 // À chaque image, après le pas du héros (main.js).
 export function stepTrainFx(app, dt) {
   G.app = app; if (SW.size) stepRock(dt); const s = app.state, T = trainingOf(s); if (!app.ctx || s.playerIdx < 0) return;
-  for (const m of app.ctx.entityMeshes.values()) { const a = AIM.get(m); if (a && (a.t -= dt) <= 0) { AIM.delete(m); rock(app, a.id, 'target', a.x, a.z, 0.5, 0); } }
+  for (const m of app.ctx.entityMeshes.values()) { const a = AIM.get(m); if (a && (a.t -= dt) <= 0) { AIM.delete(m); rock(app, a.id, 'target', a.x, a.z, 0.9, 0); } }
   if (!T) return; const J = app.joy || null, stick = app.move ? app.move !== G.mv : J && J.walking; if (stick) { stopTrain(s, 'left'); return; } // le pouce reprend la main
   const pm = bodyOf(app, s.playerIdx), R = pm && pm.userData.rig; if (!T.on || !R || !R.flow || pm.userData.spd > 0.3) return;
-  const p = postOf(s, T.id); if (!p) return; faceToward(pm, p.px * 2, p.py * 2); const g = guardOf(weaponBase(s, s.playerIdx)); if (g && R.busy === 0 && R.has(g)) R.play(pm, g, undefined, { for: 0.5 });
+  const p = postOf(s, T.id); if (!p) return; faceToward(pm, p.px * 2, p.py * 2); const base = weaponBase(s, s.playerIdx), g = guardOf(base); if (T.kind === 'dummy') close(s, s.playerIdx, pm.userData, p.px * 2, p.py * 2, famOf(base)); if (g && !R.flow.act && R.has(g)) R.play(pm, g, undefined, { for: 0.5 }); // en garde entre deux coups
 }
 // Événements du cœur (main.onEvents).
 export function feedTrainFx(app, ev) {

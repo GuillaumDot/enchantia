@@ -1,7 +1,7 @@
 // www/src/train.js — S'exercer au mannequin et à la cible (pur, 0 DOM/Three/aléa), pour le héros comme pour tous les habitants. Un poste sert
 // à une personne à la fois : le mannequin se frappe d'une case voisine (mêlée), la cible se tire de trois à sept cases, la ligne dégagée (tir).
 // La main se fait très lentement : une heure utile par jour, et chaque niveau rend la leçon plus maigre (une dizaine de points par jour au
-// début, deux ou trois vers le niveau 35, plus rien au niveau 50). Un novice met deux semaines pour cinq niveaux, deux mois pour dix.
+// début, deux ou trois vers le niveau 35, plus rien au niveau 50). À raison d'une heure chaque jour, un novice met trois semaines pour cinq niveaux, deux mois pour dix.
 // L'exercice n'ouvre aucun palier (maître, exploit : disciplines.js) et ne fait jamais un doué : le reste s'apprend face à quelqu'un.
 // Postes : ceux du tracé (places d'armes, repaires ; entretenus par les leurs) et ceux qu'on bâtit (building.js), que les coups usent.
 // Mémoire : ext.trn = [points de mêlée, de tir, jour, minutes du jour] ; qui tient quel poste : s.wt.trn (transitoire).
@@ -115,9 +115,9 @@ function wear(s, i, p, m) {
   st.hp = 0; st.broken = st.taken = true; const v = getCell(s.grid, st.x, st.y); setCell(s.grid, st.x, st.y, (v & ~OCC & ~INT & ~(3 << 10) & 0x00ffffff) >>> 0); // l'entrée reste (son rang est dans la grille des autres), la case se rouvre
   leavePost(s, i, p.id); s.events.push({ t: 'train_break', idx: i, kind: st.kind, x: st.x, y: st.y, tick: s.tick }); return true;
 }
-// Le coup ou la flèche de cette minute, si on le voit : à l'épée deux coups par cinq secondes, à l'arc un trait. Le rendu le joue (train_fx.js).
+// Le coup ou la flèche de cette minute, si on le voit : à l'épée trois coups par cinq secondes, à l'arc un trait. Le rendu le joue (train_fx.js).
 export function trainHit(s, i, p) {
   const w = wieldWhy(s, i); if (!w || w === 'train') setWield(s, i, 1, 'train', 30); // l'arme sort pour l'exercice et retourne au fourreau après ; elle n'inquiète personne
-  const k = (now(s) + i) % 5; if (p.kind === 'target' ? k !== 0 : k !== 0 && k !== 2) return false;
-  s.events.push({ t: 'train_hit', idx: i, id: p.id, kind: p.kind, x: p.px, y: p.py, n: ((now(s) + i * 3) / (p.kind === 'target' ? 5 : 2)) | 0, tick: s.tick }); return true;
+  const k = (now(s) + i) % 5; if (p.kind === 'target' ? k !== 0 : k === 2 || k === 4) return false;
+  s.events.push({ t: 'train_hit', idx: i, id: p.id, kind: p.kind, x: p.px, y: p.py, n: (now(s) + i * 3) | 0, tick: s.tick }); return true;
 }
