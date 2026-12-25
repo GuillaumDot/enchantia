@@ -7,7 +7,7 @@
 export const TALK_FAM = Object.freeze([['know', 'Parler de lui', 'Parler d\'elle'], ['news', 'Nouvelles et pays'], ['us', 'Entre nous'], ['team', 'Ordres'],
   ['deal', 'Affaires'], ['work', 'Travail et leçons'], ['ward', 'Le guet et la loi'], ['hot', 'Durcir le ton']].map((f) => Object.freeze(f)));
 export const FAM = Object.freeze({ flat: 7, rows: 9 }); // jusqu'à 7 réponses (sans l'adieu) : une seule colonne, sans tiroirs ; rows : lignes à la racine (touches 1 à 9)
-const LAST = ['hot', 'ward', 'us', 'work', 'deal', 'team']; // quand la conversation prend la place : les tiroirs qui se rangent d'abord dans « Autre chose » ; les ordres d'une recrue en dernier
+const LAST = ['hot', 'ward', 'us', 'work', 'deal', 'news', 'team']; // quand la conversation prend la place : les tiroirs qui se rangent d'abord dans « Autre chose » ; les ordres d'une recrue en dernier
 
 // Clé exacte d'abord (jb:work), puis sa racine avant « : » (lore:ask -> lore). Inconnue : en tête (un fil qui ajoute un sujet le voit).
 const KEYS = { know: 'who why doing r_life r_rank home vw w_trip w_docs mate:past cart:load bd:who bd:why rd:where fy:lord',
