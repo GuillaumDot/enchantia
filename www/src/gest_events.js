@@ -10,6 +10,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { hitForce } from './gesture.js';
+import { mootGestures } from './gest_moot.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const G = (i, c, o, f, more) => Object.assign({ i, c, o: o || null, f: f === undefined ? -1 : f }, more || null);
@@ -29,6 +30,7 @@ function pair(a, ca, b, cb, oa, ob) { const r = []; if (ok(a)) r.push(G(a, ca, o
 export function simGestures(e, s, P = s.playerIdx) {
   const t = e.t, i = e.idx;
   switch (t) {
+    case 'moot': return mootGestures(e, s); // la place publique : qui parle, comment la foule répond
     // --- le corps encaisse : main au mur ou à l'épaule du voisin (env_touch.braceFor) ---
     case 'hit': { if (!e.dmg || !ok(e.d)) return []; const k = hitForce(e.dmg, getNpc(s, e.d, N).maxHp, e.crit);
       return k >= 1.1 ? [{ i: e.d, brace: Math.min(2, k), by: e.a }] : []; }
@@ -118,7 +120,7 @@ export function simGestures(e, s, P = s.playerIdx) {
 }
 
 // Les événements qu'on lit (pour les tests et pour merge.mjs : un nom repris par un autre fil avec un autre sens se voit ici).
-simGestures.reads = ['hit', 'shove', 'nudge', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'cart_pull', 'cart_flee', 'cart_flag', 'cart_dash', 'cart_off', 'ally_heal',
+simGestures.reads = ['moot', 'hit', 'shove', 'nudge', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'cart_pull', 'cart_flee', 'cart_flag', 'cart_dash', 'cart_off', 'ally_heal',
   'fracture', 'gash', 'trap', 'splint', 'prosthetic', 'mended', 'ghost_chill', 'mourn', 'ritual', 'weapon_named', 'feat', 'disc_up', 'talent',
   'tamed', 'force_up', 'knack_up', 'betrothal', 'lesson_letters', 'coin',
   'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'ice_creak', 'ice_break', 'ghost_rise',

@@ -8,7 +8,7 @@ import { spawnParticles } from './vfx3d.js';
 import { spawnFloatingText } from './vfx_text.js';
 import { interact } from './gameplay.js';
 import { seedStarterLoot, useWorldObject } from './interact.js';
-import { openDialog, closeDialog, stepDialog } from './ui_dialog.js'; import { greetTalk } from './ui_greet.js';
+import { openDialog, closeDialog, stepDialog } from './ui_dialog.js'; import { mootSheet } from './moot_fx.js'; import { greetTalk } from './ui_greet.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { faceToward } from './loco.js'; import { playGesture } from './anim_live.js';
 import { fireMenu, useEnv } from './interact_env.js'; import { findWellAction } from './well_use.js';
@@ -20,8 +20,8 @@ import { openLootWindow, stepLootWindow } from './ui_loot.js'; import { beastNam
 import { stepTalkBody } from './body_fx.js'; import { pickTry } from './pick_fx.js'; import { workTry } from './hero_work_fx.js'; import { wayRun } from './way_fx.js'; import { trainRun } from './train_fx.js'; import { arteryRun, stepArteryFx } from './artery_fx.js'; import { doAttack } from './ui_attack.js'; import { stairFx } from './stairs_fx.js'; import { mineFx } from './mine_fx.js'; import { findStair } from './stairs.js';
 
 const N = {}, P = {}, PROP = targetPos.PROP, FAR = 22;
-const COL = { use: 0xf0c060, board: 0xe8c890, attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, nap: 0x8ea8d8, grave: 0xb8b0a0, search: 0xf0c060, room: 0xf0c060, env: 0x9be07a, well: 0x8ec8ff, beast: 0xc8a0ff, sign: 0xe8d8a8, halt: 0xff8a3a, store: 0xd8a860, site: 0xf0c060, way: 0xf0c060, train: 0xf0c060 };
-const ICON = { sit: '🪑', seat: '🪑', sleep: '☾', look: '🔍', take: '✋', warm: '🔥', up: '🪑', board: '📜', attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', well: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁', sign: '🪧', spoor: '🐾', tracks: '🐾', bed: '🛏', nap: '☾', grave: '✝', hearth: '🔥', bar: '🍺', altar: '🕯', forge: '⚒', alch: '⚗', halt: '❗', pick: '🗝', store: '🪵', site: '🔨', way: '⛏', train: '🎯', stup: '⬆', stdn: '⬇', under: '🕳', bridge: '🔨', boat: '🛶', fray: '✋' };
+const COL = { use: 0xf0c060, board: 0xe8c890, moot: 0xe8c890, attack: 0xff5a3a, butcher: 0xd08a5a, talk: 0x8ec8ff, pickup: 0x9be07a, chest: 0xf0c060, door: 0xf0c060, rest: 0xffa040, nap: 0x8ea8d8, grave: 0xb8b0a0, search: 0xf0c060, room: 0xf0c060, env: 0x9be07a, well: 0x8ec8ff, beast: 0xc8a0ff, sign: 0xe8d8a8, halt: 0xff8a3a, store: 0xd8a860, site: 0xf0c060, way: 0xf0c060, train: 0xf0c060 };
+const ICON = { sit: '🪑', seat: '🪑', sleep: '☾', look: '🔍', take: '✋', warm: '🔥', up: '🪑', board: '📜', moot: '🗣', attack: '⚔', butcher: '🔪', talk: '💬', pickup: '✋', chest: '🗝', door: '🚪', rest: '🔥', search: '🔍', env: '🌿', beast: '🐾', water: '💧', well: '💧', tree: '🪓', ore: '⛏', rock: '⛏', feed: '🍖', observe: '👁', sign: '🪧', spoor: '🐾', tracks: '🐾', bed: '🛏', nap: '☾', grave: '✝', hearth: '🔥', bar: '🍺', altar: '🕯', forge: '⚒', alch: '⚗', halt: '❗', pick: '🗝', store: '🪵', site: '🔨', way: '⛏', train: '🎯', stup: '⬆', stdn: '⬇', under: '🕳', bridge: '🔨', boat: '🛶', fray: '✋' };
 const MINE = { in: '⛏', out: '☀', down: '⬇', up: '⬆' }, icoOf = (it) => (it.kind === 'mine' ? MINE[it.sub] : ICON[it.sub] || ICON[it.kind]) || '';
 const CLIP = { knock: 'post_notice', chop: 'forge_hammer', mine: 'forge_hammer', shore: 'forge_hammer', dig_in: 'forge_hammer', drink: 'drink_potion', rest: 'sit_ground', sleep: 'wake', shoo: 'war_cry', site: 'forge_hammer', store: 'loot_chest', take: 'loot_chest', attack: '', ko: 'punch_r', kill: 'stab' }; // coup silencieux (takedown.js)
 const CSS = `.ia-tag{position:fixed;left:0;top:0;z-index:20;pointer-events:auto;display:none;white-space:nowrap;padding:4px 10px 4px 6px;border-radius:14px;
@@ -143,6 +143,7 @@ function run(app, it, pm, x, z) {
     if (pm) playGesture(app, pm, it, 'rummage', 'loot_chest', x, ty, z, { keep: () => app.lootUi.box === box }); // il va jusqu'au sac, met un genou à terre et y reste tant qu'il fouille (anim_live.js)
     return '';
   }
+  if (dom && it.kind === 'moot' && !it.opt && mootSheet(app, it)) return ''; // prendre la parole sur la place (moot_fx.js)
   if (dom && it.kind === 'board' && !it.opt) { openBoard(app, it.place); return ''; } // panneau d'affichage : les feuilles clouées (ui_board.js)
   if (pickTry(app, it, o)) return ''; // serrure fermée : le mini-jeu de crochetage, ou le refus dit (pick_fx.js)
   if (it.kind === 'use') return showUse(app, useAct(s, s.playerIdx, it, it.opt), t0); // s'asseoir, dormir, regarder dedans, prendre (obj_use.js, use_fx.js)

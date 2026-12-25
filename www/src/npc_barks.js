@@ -104,6 +104,7 @@ export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1, low 
   if (!b || !mesh || !text) return;
   if (wait > 0) { (b.later || (b.later = [])).push({ mesh, text, hostile, wait, to, low, by }); return; }
   const idx = idxOfMesh(mesh), me = b.s ? b.s.playerIdx : -1;
+  if (b.hush && to !== showBark.HEARD && !hostile && Math.hypot(mesh.position.x - b.hush[0], mesh.position.z - b.hush[1]) < b.hush[2]) return; // autour d'une assemblée, on se tait (moot_fx.js) : b.hush = [x, z, rayon] en mètres
   if (b.s && to !== showBark.HEARD) { const t = caught(b.s, idx, text, hostile, to); if (!t) return; low = t !== text; text = t; }
   const q = { mesh, idx, text, hot: !!hostile && hostile !== 'cry', cry: hostile === 'cry', by: idx !== me && (by || to === showBark.HEARD || (to >= 0 && to !== me)), low: !!low, at: b.t, fi: !!(b.s && b.s.combat) };
   const s = b.slots.find((x) => x.mesh === mesh && x.life > 0), turn = s ? turnOf(s, q) : 'now', z = s && s.q[s.q.length - 1];

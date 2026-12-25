@@ -52,7 +52,7 @@ export function feedHomeFx(app, ev) {
       if (e.idx === s.playerIdx) toast(app, step >= 4 ? '☠ Voleur repris : c\'est la peine de mort.' : `⚖ Vol pris sur le fait ${placeName.at(e.town)} : ${what}.` + (step < 4 ? ` La prochaine fois : ${LADDER_FR[step]}.` : ''));
       else { const n = getNpc(s, e.idx, N); if (near(s, n.gridX, n.gridY, 40)) toast(app, `${nameOf(s, e.idx)}, voleur pris par le guet ${placeName.of(e.town)} : ${what}.`); }
     } else if (e.t === 'hanged' && e.idx !== s.playerIdx) {
-      const n = getNpc(s, e.idx, N); if (near(s, n.gridX, n.gridY, 60)) toast(app, `On a pendu ${nameOf(s, e.idx)} ${placeName.at(e.town)}, à l'aube.`);
+      const n = getNpc(s, e.idx, N); if (near(s, n.gridX, n.gridY, 60)) toast(app, `On a pendu ${nameOf(s, e.idx)} ${placeName.at(e.town)}.`);
     } else if (e.t === 'knock') { // on toque (knock.js) : le visiteur frappe trois coups, celui de dedans répond s'il est en vue
       const v = e.idx !== s.playerIdx && meshOf(app, s, e.idx); if (v && v.visible) knockFx(v, roomById(e.rid), app.ctx); // il vient devant la porte, lui fait face et frappe
       if (e.who >= 0 && e.line) say(app, s, e.who, [e.line], e.ans === 'no' || e.ans === 'rude');

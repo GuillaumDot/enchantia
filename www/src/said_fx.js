@@ -30,7 +30,8 @@ export function saidFx(ctx, L, s, dt) {
 }
 
 function say(ctx, L, s, q, m, o, me) {
-  const u = m.userData, hero = q.i === s.playerIdx || q.to === s.playerIdx, h = q.i * 31 + q.text.length;
+  const u = m.userData, hero = q.i === s.playerIdx || q.to === s.playerIdx, h = q.i * 31 + q.text.length, H = L.b && L.b.hush;
+  if (H && H[3] && !hero && Math.hypot(m.position.x - H[0], m.position.z - H[1]) < H[2]) return; // devant qui parle, une causerie entre habitants se tait aussi (moot_fx.js) ; autour du seul pilori, on cause
   const two = q.show !== undefined, t = two ? q.show : q.text; // entre habitants : tout, des bribes, ou rien (un murmure et des gestes)
   if (!q.mute && t) showBark(L.b, m, t, false, 0, two ? showBark.HEARD : q.to ?? -1, two && t !== q.text); if (two && t && me) holdLook(me, { m, sec: SAID.talk, pri: 0, h: 1.6 }); // le héros tourne la tête vers qui il écoute
   u.talkT = SAID.talk; if (!(u.fgT > 4)) u.fgT = 4; // pas de petit geste d'attente par-dessus la phrase

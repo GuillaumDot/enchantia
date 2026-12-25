@@ -102,7 +102,9 @@ function tyrant(s, R, held, hang) { // la peur : la colère se tait, mais elle c
   if (!hang) return '';
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e || e.town !== CROWN.seat || tradeOf(s, i) !== 'beggar') continue;
-    const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || inView(s, n.gridX, n.gridY) || !slay(s, i, 'law', -1, false)) continue;
+    const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.PRISON || inView(s, n.gridX, n.gridY)) continue;
+    if (kingAimDay.trial && kingAimDay.trial(s, i, CROWN.seat)) { chronicle(s, R, 'aim_tyrant', CROWN.seat); return 'tyrant'; } // jugé devant tous, pour l'exemple (trial_src.js)
+    if (!slay(s, i, 'law', -1, false)) continue;
     const ev = s.events[s.events.length - 1]; if (ev && ev.t === 'death' && ev.idx === i) Object.assign(ev, { why: 'gallows', town: CROWN.seat }); // comme theft_law : la potence
     chronicle(s, R, 'tyrant', CROWN.seat); return 'tyrant';
   }

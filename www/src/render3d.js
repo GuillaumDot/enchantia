@@ -152,12 +152,13 @@ export function renderFrame(ctx, snap, dt, s = null) {
       mesh.visible = u.keepVisible === true || (stepLocomotion.stays(u, (snap.meta[i * 2 + 1] >>> 24) & 1) && !u.hide && d2 < cull2); // tué ce tour-ci : le corps attend l'événement de sa mort, une image plus tard
       const post = Math.max((snap.meta[i * 2 + 1] >> 8) & 3, u.mood === 'stalk' && !u.beast ? 1 : 0), near = mesh.visible && d2 < BUBBLE2; // posture : couché -> prone, accroupi -> crouch (clips du prompt) ; le brigand qui guette marche accroupi (brigand_ambush)
       if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die' && !(u.rig && u.rig.flow)) playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; } // humain riggé : anim_flow lit u.post (marche accroupie, reptation)
-      u.lodNear = mesh.visible && d2 < 225; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 image/2, au-delà 1/3 en marche, 1/6 au repos : personne ne glisse, jambes figées ; caché (chez soi, hors vue) : ni IK ni raycast
+      u.lodNear = mesh.visible && d2 < 225 && !u.thin; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 image/2, au-delà 1/3 en marche, 1/6 au repos : personne ne glisse, jambes figées ; caché (chez soi, hors vue) : ni IK ni raycast
       if (near && !u.seat && !u.off && sepN < 64) { _sepM[sepN] = mesh; _sepI[sepN++] = snap.meta[i * 2] - 1; }
-      if (u.tick && mesh.visible) { u.tkA = Math.min(0.2, (u.tkA || 0) + dt); if ((ctx.frame + i) % (u.lodNear ? 1 : d2 < 484 ? 2 : (u.spd || 0) > 0.1 ? 3 : 6) === 0) { u.tick(u.tkA, mesh); u.tkA = 0; } } // un corps caché ne s'anime pas : sa pose reprend où elle était
+      let tk = false; if (u.tick && mesh.visible) { u.tkA = Math.min(0.2, (u.tkA || 0) + dt); if ((ctx.frame + i) % (u.lodNear ? 1 : u.thin ? 3 : d2 < 484 ? 2 : (u.spd || 0) > 0.1 ? 3 : 6) === 0) { tk = true; u.tick(u.tkA, mesh); u.tkA = 0; } } // un corps caché ne s'anime pas : sa pose reprend où elle était
       const mask = near && xr < XRAY_MAX ? 1 | u.xrayBit : 1;
       if (mask !== 1) { xr++; xb |= u.xrayBit; }
-      if (u.mask !== mask) { u.mask = mask; for (let j = 0; j < parts.length; j++) parts[j].layers.mask = mask; }
+      if (u.mask !== mask) { u.mask = mask; if (u.thk !== undefined) u.thk = null; for (let j = 0; j < parts.length; j++) parts[j].layers.mask = mask; }
+      sleepWhenHidden.crowd(mesh, u, tk, ctx.frame + i); // au fond d'une foule (npc_life.budget) : ni ombre portée, ni os recalculés entre deux poses
       if (mesh.visible && cs < SHADOWS && ex * ex + ez * ez < 900 && !u.ghost) { // un mort apparu ne fait pas d'ombre (gfx_ghost.js)
         ctx.contact.setMatrixAt(cs++, groundMatrix(ctx, _m, mesh.position.x, mesh.position.z, 0.03, 0, mesh.scale.x)); // ombre de contact couchée sur la pente
       }

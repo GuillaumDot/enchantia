@@ -63,7 +63,7 @@ function racket(s, g, r, h) { // la nuit, la bande descend sur un hameau : vivre
   for (const k of FOOD) { const q = Math.min(t.g[k] * OUTLAW.racket, want - took); if (q > 0.5) { t.g[k] = r1(t.g[k] - q); took += q; } }
   const coins = Math.floor(Math.max(0, t.c) * 0.1); t.c -= coins; r.c = (r.c | 0) + coins; r.f = r1(r.f + took);
   note(s, 'racket', g.id, { town: T.id, food: Math.round(took), coins }, 1);
-  if (T.walls.length && g.n > 1 && !((hash2D(g.id, h, s.seed ^ 0x9a7d) >>> 0) % 5)) { const d = g.ids.find((i) => i !== g.lead); if (d !== undefined && slay(s, d, 'guard', -1, false)) note(s, 'loss', g.id, { town: T.id }); }
+  if (T.walls.length && g.n > 1 && !((hash2D(g.id, h, s.seed ^ 0x9a7d) >>> 0) % 5)) { const d = g.ids.find((i) => i !== g.lead); if (d !== undefined && ((stepOutlawsHour.take && stepOutlawsHour.take(s, d, T.id)) || slay(s, d, 'guard', -1, false))) note(s, 'loss', g.id, { town: T.id }); } // pris vivant, il sera jugé sur la place (trial_src.js)
 }
 
 // Une heure de jeu : repas, rapines de nuit (rançon d'un hameau, vols de la pègre).

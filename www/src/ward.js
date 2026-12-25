@@ -101,9 +101,10 @@ export function veilleur(s, id) {
   return (W.vl.m[id] = c.length ? c[(night * 7 + id) % c.length] : -1);
 }
 
-// Genre d'emploi du temps du PNJ i (npc_routine) : quart du guet, sentinelle, veilleur de la nuit, sinon celui de son rôle.
+// Genre d'emploi du temps du PNJ i (npc_routine) : quart du guet, sentinelle, veilleur de la nuit, sinon celui de son rôle ; wardKind.off (moot_go.js) :
+// on l'attend ailleurs, il est relevé.
 export function wardKind(s, i, n, kind) {
-  const e = s.ext && s.ext[i]; if (!e || e.follow || e.tamed) return kind;
+  const e = s.ext && s.ext[i]; if (!e || e.follow || e.tamed) return kind; if (wardKind.off && wardKind.off(s, i)) return 'civil';
   if (e.qt !== undefined) return (n.bitFlags & FL.HOSTILE ? 's' : 'w') + e.qt;
   if (kind === 'civil' && e.town !== undefined && e.town < 100 && placeKind(e.town) === 'hamlet' && veilleur(s, e.town) === i) return 'v';
   return kind;
