@@ -3464,9 +3464,10 @@ await test('Fluidité : résolution adaptative, écran à 30 images, êtres hors
   const st = P.stepPerf.stats(a); assert(st && st.fps >= 45 && st.fps <= 60 && st.low <= st.fps + 1 && st.frames > 2000, 'diagnostic : ' + JSON.stringify(st));
   P.createPerfMonitor.hz = 30; const b = { tier: 2 }; P.createPerfMonitor(b); P.createPerfMonitor.hz = 60; let down = 0;
   run(b, 30, 20, () => { down++; }); assert(b.perf.scale === 1 && !down, 'écran bridé à 30 images : rien ne baisse');
+  const m = { tier: 2, mootK: 50 }; let md = 0, at = 0; P.createPerfMonitor(m); run(m, 40, 90, () => { md++; at ||= m.throngMax; }); assert(m.throngMax === 16 && md >= 1 && at === 16, 'tout un bourg devant le roi : moins de corps d\'abord, la qualité ensuite ' + m.throngMax + ' ' + md);
   const c = { tier: 2 }; P.createPerfMonitor(c); c.perf.lock = true; run(c, 20, 6, () => {}); assert(c.perf.scale === 1, 'verrou des captures');
   const r3 = await src('render3d'), gp = await src('gfx_passes'), life = await src('npc_life');
-  assert(/sleepWhenHidden\(mesh\)\.visible = false/.test(r3) && /if \(this\.visible\) UPDATE\.call/.test(gp) && /matrixWorldAutoUpdate = false/.test(gp), 'êtres cachés : aucune matrice recalculée');
+  assert(/sleepWhenHidden\(mesh\)\.visible = false/.test(r3) && /if \(this\.visible && !this\.userData\.rest\) UPDATE\.call/.test(gp) && /matrixWorldAutoUpdate = false/.test(gp), 'êtres cachés : aucune matrice recalculée');
   assert(/layers\.mask = -1/.test(gp), 'lumières sur toutes les couches : programmes stables entre les passes');
   assert(/d2 > FAR2 && !mesh\.visible/.test(life) && /ctx\.basePR \* k/.test(r3), 'vie des PNJ lointains au repos, échelle appliquée au rendu');
   const C = await import(SRC + 'sim_core.js'), s = createWorldState(77); M.collide.installCollide(s, M.grid.getCell);
@@ -18088,7 +18089,7 @@ await test('Gestes récrits : les gestes de base passent avant le modèle, le ma
 });
 // <<< gestes récrits
 // >>> tests justice et place publique
-const mtMods = async () => Object.fromEntries(await Promise.all(['sim_core', 'moot_spot', 'moot', 'moot_go', 'moot_way', 'moot_say', 'moot_news', 'moot_band', 'moot_tick', 'trial', 'trial_end', 'trial_rope', 'trial_src', 'trial_voice', 'trial_me', 'laws', 'justice', 'repute', 'gest_moot', 'band_rank', 'boards', 'law_npc', 'npc_names'].map(async (m) => [m, M[m] || await import(SRC + m + '.js')])));
+const mtMods = async () => Object.fromEntries(await Promise.all(['sim_core', 'moot_spot', 'moot', 'moot_go', 'moot_way', 'moot_say', 'moot_news', 'moot_band', 'moot_tick', 'trial', 'trial_end', 'trial_rope', 'trial_src', 'trial_voice', 'trial_me', 'laws', 'justice', 'repute', 'gest_moot', 'band_rank', 'boards', 'law_npc', 'npc_names', 'mind'].map(async (m) => [m, M[m] || await import(SRC + m + '.js')])));
 // Un monde, le héros sur la place du bourg tn à l'aube du premier jour ; accused(k) : le k-ième habitant adulte sans charge.
 const mtWorld = async (tn = 0, at = [2, 3]) => {
   const X = await mtMods(), s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); X.sim_core.populateWorld(s, { name: 'Aldric' }); X.sim_core.installSim(s);
@@ -18120,6 +18121,29 @@ await test('Place publique : le seigneur parle de ce qui est arrivé, la foule v
   assert(said[0].k === 'call' && seen && seen.lord <= 1 && seen.n >= 10 && seen.on >= seen.n * 0.6, 'la cloche, puis la foule en place : ' + JSON.stringify(seen));
   assert(menu && menu[0] === 'Prendre la parole' && menu[1] === 'cheer,boo,ask', 'le bouton du héros ' + menu); const T = said.filter((e) => e.k === 'say' && e.idx === lord).map((e) => e.line);
   assert(T.some((l) => /La loi change/.test(l)) && T.some((l) => /jours|moisson|rien/.test(l)) && T.length >= 4, 'il crie la loi changée et répond sur le grain : ' + T.join(' / ')); assert(home > 0, 'après la séance, il retrouve son château ' + [getNpc(s, lord).gridX, getNpc(s, lord).gridY] + ' / ' + far);
+});
+await test('Place publique : quand le roi parle, tout son bourg vient (gardes, aubergiste, enfants), chacun à sa case, la famille royale derrière lui ; puis chacun retourne à sa vie', async () => {
+  const CW = M.crown || await import(SRC + 'crown.js'), { X, s, m, p, lord, folk } = await mtWorld(CW.CROWN.seat, [3, 8]), LV = M.livelihood || await import(SRC + 'livelihood.js'), CL = await import(SRC + 'cart_lift.js'), WD = await import(SRC + 'ward.js'), RY = await import(SRC + 'royals.js'), tn = CW.CROWN.seat, G = () => X.moot.bookMoot.tr(s).G;
+  const W = X.moot_spot.mootAt.wide(m), D = [[-1, 0], [0, 0], [1, 0], [-1, -1], [0, -1], [1, -1]].map(([u, v]) => m.at(u, v).join()); assert(W.length >= 70 && new Set(W.map(String)).size === W.length && !W.some((c) => D.includes(c.join()) || (m.post && c.join() === m.post.join())), 'assez de places pour tout un bourg, aucune sur l\'estrade : ' + W.length);
+  assert(!s.blocked || W.slice(0, 60).every((c) => !s.blocked(c[0], c[1])), 'des cases où l\'on tient debout'); s.minute = 780; s.sub = 0; const it = X.moot.bookMoot(s, { t: tn, k: 'say', d: s.day, m: 1050 }); assert(X.mind.stepMind.due(s, lord) && !X.mind.stepMind.due(s, folk[0]), 'le roi, attendu tantôt, ne part pas en charrette ; les autres vont où ils veulent');
+  s.minute = 985; let open = 0, chat = 0; const step = (n) => { for (let t = 0; t < n; t++) { if (!(t % 200)) { const h = getNpc(s, p, {}); setNpc(s, p, { hunger: 20, thirst: 20, fatigue: 10, cold: 0, hp: h.maxHp }); } X.sim_core.simTick(s); for (const e of M.state.drainSimEvents(s)) if (e.t === 'moot' && e.k === 'open') open = s.minute; else if (open && G().has(e.idx) && (G().has(e.by) || G().has(e.from))) chat += e.t === 'lore' || e.t === 'npc_trade'; } };
+  step(60); assert(G().size > 30, 'la cloche : tous sont appelés, ' + G().size); const g = [...G()].find(([i, q]) => q.role === 'guard'); step(700); assert(open >= 1050 && open <= 1062, 'le roi parle à l\'heure : ' + open);
+  const miss = [], late = [], has = {}; let n = 0;
+  for (let i = 0; i < s.npcCount; i++) {
+    const e = s.ext[i], q = getNpc(s, i, {}); if (!e || i === p || e.town !== tn || !(q.bitFlags & FL.ALIVE) || q.bitFlags & (FL.BEAST | FL.PRISON | FL.HOSTILE | FL.COMBAT | FL.FLEE) || e.follow || e.cart !== undefined || e.go || e.lg || e.ko > s.tick) continue;
+    const c = G().get(i), d = Math.max(Math.abs(q.gridX - m.x), Math.abs(q.gridY - m.y)); if (!c) { if (d <= X.moot_go.CROWD.all) miss.push([i, d]); continue; } n++; if (d > 14) late.push([i, d]); has[LV.tradeOf(s, i, q, e)] = 1; if ((q.ageLife & 7) < 3) has.kid = 1;
+  }
+  assert(!miss.length && n > 35, 'personne ne manque à l\'appel : ' + JSON.stringify(miss) + ' / ' + n); assert(late.length <= 2, 'tous devant l\'estrade : ' + JSON.stringify(late)); assert(has.kid && has.watch && has.soldier, 'enfants, guet et soldats aussi : ' + Object.keys(has));
+  const at = [...G().values()].map((q) => q.x + ',' + q.y); assert(new Set(at).size === at.length, 'une case chacun'); for (const i of RY.familyOf(s, lord).keys()) if (G().get(i)) assert(G().get(i).role === 'kin' && D.includes(G().get(i).x + ',' + G().get(i).y), 'la famille royale, sur l\'estrade');
+  assert(g && WD.wardKind(s, g[0], getNpc(s, g[0], {}), 'guard') === 'civil', 'le garde appelé est relevé de son quart'); assert(X.moot_go.mootSeat.all(s, m.x, m.y) === G().size && X.moot_go.mootSeat.all(s, m.x + 200, m.y) === 0, 'la foule que voit le rendu');
+  step(900); assert(!chat, 'pendant qu\'il parle, ni causerie ni troc dans la foule : ' + chat); assert(!s.w.mt.L.includes(it) && !G().size && WD.wardKind(s, g[0], getNpc(s, g[0], {}), 'guard') !== 'civil', 'la séance levée, le guet reprend');
+  const o = X.laws.TOWNS_LAW.find((T) => T.id !== tn && X.laws.lordOf(s, T.id).idx >= 0); assert(!X.moot.bookMoot.kind.say.all(s, { t: o.id }) && X.moot.bookMoot.kind.say.all(s, { t: tn }), 'un maire ne fait venir que ceux qui sont libres');
+});
+await test('Foule du roi au rendu : passé les premiers, un corps n\'a plus d\'ombre portée et garde ses os entre deux poses ; tout lui est rendu après', async () => {
+  const T = await import('./vendor/three.module.min.js'), { sleepWhenHidden } = await import(SRC + 'gfx_passes.js'), g = new T.Group(), a = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()), b = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()), u = g.userData; a.castShadow = true; g.add(a, b); sleepWhenHidden(g);
+  const f = (thin, tk, spd = 0) => { u.thin = thin; u.spd = spd; sleepWhenHidden.crowd(g, u, tk, 1); return u.rest; }; assert(!f(false, false) && a.castShadow, 'hors de la foule : rien ne change');
+  f(true, true); assert(!a.castShadow && !b.castShadow && !u.rest, 'dans la foule : plus d\'ombre portée'); f(true, true); assert(f(true, false) && !f(true, true) && !f(true, false, 1), 'au repos entre deux poses, jamais en marche');
+  f(true, false); a.position.x = 5; g.updateMatrixWorld(true); assert(a.matrixWorld.elements[12] === 0, 'au repos, rien n\'est recalculé'); f(false, false); g.updateMatrixWorld(true); assert(a.matrixWorld.elements[12] === 5 && a.castShadow && !b.castShadow, 'rendu à lui-même, son ombre revient');
 });
 await test('Justice : on pèse la loi, l\'âge, la faim, les siens, le juge et la parole du héros ; libre, amende, pilori, geôle, exil, corde ; chaque sentence s\'applique et se raconte', async () => {
   const { X, s, m, p, folk, trial, ev } = await mtWorld(), TR = X.trial, PEN = X.trial_end.PENS; s.minute = 600; assert(TR.accuse(s, folk[0], 'curfew', 0, 1) === null && TR.accuse(s, p, 'theft', 0, 2) === null, 'un couvre-feu bravé ne rassemble personne ; le héros a son propre chemin');

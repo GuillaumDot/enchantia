@@ -17,7 +17,7 @@ import { utter, stepListen, takeHeard } from './listen.js';
 export const MEET = Object.freeze({ see: 8, look: 10, gap: 450, wait: 600, ear: 5, reply: 26, call: [3, 6], front: 40, stay: 35 }); // cases, pas de 100 ms entre deux visites, attente max, oreille, délai de réponse ; call : cases d'où il hèle le héros ; front : pas laissés pour passer devant lui ; stay : pas où il reste après avoir parlé
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, Q = {};
 const GO = new Set(['curious', 'jovial', 'hot', 'proud', 'bold', 'gentle']); // les caractères qui vont au-devant d'un inconnu
-const STILL = /^(sleep|eat|shelter|mourn|busy|rest)$/;
+const STILL = /^(sleep|eat|shelter|mourn|busy|rest|moot)$/;
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 // Ce qu'il lance de loin en venant trouver le héros, selon ce qui l'amène.
 const CALL = { news: ['Hé ! Attends, j\'ai du neuf !', 'Attends-moi ! Il faut que tu saches.'], help: ['Attends, je peux t\'aider !', 'Hé ! Ne bouge pas, j\'arrive.'], ask: ['Hé ! J\'ai une question pour toi.', 'Attends, un mot !'], curious: ['Hé, là-bas !', 'Hé, attends un peu !'] };

@@ -23,7 +23,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, M = {}, P = {};
 export const SPAT = Object.freeze({ every: 10, near: 2, rounds: Object.freeze({ hot: 2, cold: 3, soft: 4 }), cd: 360, feud: 3, max: 8, ear: MEET.ear, vol: 1.5 });
 const PATIENT = { gentle: 2, jovial: 2, pious: 1, dreamy: 1, loyal: 1 };
 const BRAVE = { bold: 2, hot: 2, proud: 2, greedy: 1, sly: 1, grim: 1, wary: -1, gentle: -1, dreamy: -1, pious: -1 };
-const TOGETHER = /^(social|eat|drink|play|shelter|mourn)$/, STILL = /^(sleep|busy|hide)$/, SAME = /^(work|watch|patrol|drill|guard|haul|rest|wake|pray)$/;
+const TOGETHER = /^(social|eat|drink|play|shelter|mourn)$/, STILL = /^(sleep|busy|hide|moot)$/, SAME = /^(work|watch|patrol|drill|guard|haul|rest|wake|pray)$/;
 const sp = (s) => s._sp || (s._sp = { pr: new Map(), cd: new Map(), fd: new Map(), h: null });
 const pk = (a, b) => Math.min(a, b) * 4096 + Math.max(a, b);
 const temperOf = (s, i) => traitsOf(s, i).temper.k;

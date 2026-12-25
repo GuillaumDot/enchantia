@@ -8,7 +8,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { createXRaySilhouetteMaterial } from './gfx_materials.js';
 
 const XRAY_DEF = { xray_ally: [0x6fb3ff, 0.75], xray_enemy: [0xff4a3a, 0.78], xray_interactive: [0xf0c060, 0.7] }, XRAY_MIN = 0.7; // silhouettes presque pleines : jamais « fantômes »
-const XRAY_BITS = [2, 4, 16], UPDATE = THREE.Object3D.prototype.updateMatrixWorld;
+const XRAY_BITS = [2, 4, 16], UPDATE = THREE.Object3D.prototype.updateMatrixWorld, BONES = THREE.Skeleton.prototype.update;
 
 function xrayMat(hex, op) { // silhouette tirée de 1 m vers la caméra : ni auto-occlusion ni herbes aux pieds (effet fantôme)
   const m = createXRaySilhouetteMaterial(hex, op); // jamais par-dessus un corps : le pochoir écrit par les êtres (drawPasses.solid) l'arrête
@@ -31,8 +31,21 @@ export function createXray(ctx) { // combat_text_styles.json (Grok) : xray_ally 
   return ctx.xray;
 }
 
-function lazyWorld(force) { if (this.visible) UPDATE.call(this, force); } // masqué : ni lui ni ses os ne sont recalculés
+function lazyWorld(force) { if (this.visible && !this.userData.rest) UPDATE.call(this, force); } // masqué, ou au repos au fond d'une foule : ni lui ni ses os ne sont recalculés
 export function sleepWhenHidden(mesh) { mesh.updateMatrixWorld = lazyWorld; return mesh; }
+// Tout un bourg devant le roi : passé les premiers rangs (u.thin, npc_life.js), un corps n'a plus d'ombre portée et garde ses os d'une pose à l'autre
+// tant qu'il ne marche pas. tk : posé à cette image ; tout lui est rendu dès qu'il n'est plus de la foule.
+function lazyBones() { if (!this.own.rest) BONES.call(this); }
+sleepWhenHidden.crowd = (mesh, u, tk, k) => {
+  if (!u.thin && (u.thk === undefined || u.thk === false)) { u.rest = false; return; }
+  if (!mesh.visible || !u.thin) u.seen = 0; else if (tk) u.seen = (u.seen | 0) + 1;
+  u.rest = u.seen > 1 && !tk && !((u.spd || 0) > 0.02);
+  if (u.thk === u.thin && k % 90) return; u.thk = u.thin;
+  mesh.traverse((o) => {
+    if (o.skeleton && !o.skeleton.own) { o.skeleton.own = u; o.skeleton.update = lazyBones; }
+    if (u.thin && o.castShadow) { o.castShadow = false; o.userData.noSh = 1; } else if (!u.thin && o.userData.noSh) { o.castShadow = true; o.userData.noSh = 0; }
+  });
+};
 // Corps et habits d'un même être : mêmes os, même pose de repos → un seul squelette, donc une seule texture d'os calculée et envoyée par image
 // (avant : une par pièce, 80 envois par image dans un bourg). Une pièce à autre pose (homme sur corps de femme) ou à os Cape garde le sien.
 const near = (a, b) => { for (let i = 0; i < 16; i++) if (Math.abs(a.elements[i] - b.elements[i]) > 1e-5) return false; return true; };

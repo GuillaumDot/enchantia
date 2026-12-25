@@ -22,7 +22,7 @@ import { tending } from './stall_keep.js'; import { standAt } from './work_fit.j
 
 const FL = MATH_CAPS.FLAGS, N = {}, CM = MATH_CAPS.CELL_M, FIT = { job: false, th: null, near: false, beast: false, dt: 0 }; // FIT : sa place et qui est à portée (gesture.richClip) ; dt : la durée de l'image
 const WORK = { smith: 'forge_hammer', farmer: 'work_homemaker', guard: 'guard', merchant: 'talk', beggar: 'sit_ground', priest: 'talk', hunter: 'crouch' };
-const GAZE_M = 7, FACE_M = 3.2, BARK_M = 4.5, FAR2 = 60 * 60, byD2 = (a, b) => a.d2 - b.d2, HUMANS = [6, 10, 14]; // humains riggés dessinés au plus par Tier (bas / moyen / haut)
+const GAZE_M = 7, FACE_M = 3.2, BARK_M = 4.5, FAR2 = 60 * 60, byD2 = (a, b) => a.d2 - b.d2, HUMANS = [6, 10, 14], THRONG = [24, 64, 64]; // humains riggés dessinés au plus par Tier (bas / moyen / haut) ; quand tout un bourg écoute le roi (moot_fx.js : ctx.mootK)
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // À l'ouvrage dehors (enclume, puits, étal, tronc) : il va à la place que prévoit le modèle, ou au bord de la chose, une fois par case (work_fit.js, abord.js) ;
@@ -144,9 +144,9 @@ function chatter(L, s) { // deux PNJ assis/debout au même feu échangent deux r
 // K humains au plus, les plus proches d'abord ; qui est déjà montré le reste 2 s au moins, puis tant qu'un autre n'est pas 30 % plus près :
 // personne ne clignote quand deux se croisent à la même distance. u.bgH : caché par ce seul budget (il est bien là : sa place assise reste à lui).
 const SHOWN = { edge: 0.7 * 0.7, sec: 2 };
-function budget(hum, K, dt) {
-  if (hum.length > K) { for (const u of hum) if (u.shT !== undefined) u.d2 *= u.shT < SHOWN.sec ? 0 : SHOWN.edge; hum.sort(byD2); }
-  for (let j = 0; j < hum.length; j++) { const u = hum[j]; if ((u.bgH = j >= K)) { u.hide = true; u.shT = undefined; } else u.shT = (u.shT || 0) + dt; }
+function budget(hum, K, dt, T = 0) {
+  if (hum.length > K) { for (const u of hum) if (u.shT !== undefined) u.d2 *= u.shT < SHOWN.sec ? 0 : SHOWN.edge; hum.sort(byD2); } else if (T) { for (const u of hum) if (u.thin === false) u.d2 *= SHOWN.edge; hum.sort(byD2); }
+  for (let j = 0; j < hum.length; j++) { const u = hum[j]; u.thin = T > 0 && j >= T; if ((u.bgH = j >= K)) { u.hide = true; u.shT = undefined; } else u.shT = (u.shT || 0) + dt; }
 }
 
 updateNpcLife.budget = budget; updateNpcLife.heroCap = heroCap;
@@ -201,8 +201,8 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (near && !u.near && L.gap <= 0 && !(a && a.with >= 0) && !(s._mt && s._mt.who === i) && !(u.talkT > 0) && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
     u.near = near;
   }
-  const K = (HUMANS[ctx.tier | 0] ?? 14) + (ctx.barks && ctx.barks.hush ? 2 + 2 * (ctx.tier | 0) : 0); // une assemblée sur la place : un peu plus de monde ; iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
-  budget(L.hum, K, dt);
+  const K0 = (HUMANS[ctx.tier | 0] ?? 14) + (ctx.barks && ctx.barks.hush ? 2 + 2 * (ctx.tier | 0) : 0), all = ctx.mootK > K0, K = all ? Math.max(K0, Math.min(THRONG[ctx.tier | 0] ?? 64, ctx.throngMax ?? 64, ctx.mootK + 6)) : K0; // une assemblée sur la place : un peu plus de monde ; iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
+  budget(L.hum, K, dt, all ? K0 : 0); // au roi, tout le monde se voit : passé les premiers, corps de loin, sans ombre portée (render3d.js : u.thin)
   circleLook(L); if (!s.combat) chatter(L, s);
   saidFx(ctx, L, s, dt); // les phrases dites à quelqu'un, une par une (said_fx.js)
   stepAnimLive(ctx, s, p, dt); // saluts, gestes d'attente, garde de combat, gestes du héros en attente

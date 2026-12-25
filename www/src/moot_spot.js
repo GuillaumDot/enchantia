@@ -10,7 +10,7 @@ import { PATHS } from './cart_road.js';
 import { ROOMS } from './interiors.js';
 import { townWet } from './settle_feat.js';
 
-export const MOOT_SPOT = Object.freeze({ far: 10, rows: 5, half: 3, seats: 12 }); // distance au puits, rangs et demi-largeur de la foule, places qu'il faut pour une vraie estrade
+export const MOOT_SPOT = Object.freeze({ far: 10, rows: 5, half: 3, seats: 12, wide: 12 }); // distance au puits, rangs et demi-largeur de la foule, places qu'il faut pour une vraie estrade, rayon où se serre un bourg entier
 const OK = new Set([TC.CLEAR, TC.TOWN, TC.YARD, TC.STREET, TC.PLAZA]);
 let LIST = null, KEEP = null;
 const K = (x, y) => x * 65536 + y;
@@ -39,7 +39,7 @@ function town(t) {
         if (!C.every(([u, v]) => base(...at(u, v)))) continue;
         const S = seats(at, free, RD); if (S.length < (big ? MOOT_SPOT.seats : 5)) continue;
         const n = S.reduce((a, c) => a + (c[2] ? 0.4 : 1), 0), face = -(dx * Math.round(Math.sin(rot)) + dy * Math.round(Math.cos(rot))) / d, pl = C.filter(([u, v]) => townCell(...at(u, v)) === TC.PLAZA).length / C.length, v = n + face * 6 + pl * 4 - d * 0.9 - (B && Math.hypot(B.x - x, B.y - y) < 3 ? 3 : 0);
-        if (v > bs) { bs = v; best = { place: t.id, x, y, rot, big, at, seats: S.map((c) => [c[0], c[1]]) }; }
+        if (v > bs) { bs = v; best = { place: t.id, x, y, rot, big, at, free, seats: S.map((c) => [c[0], c[1]]) }; }
       }
     }
     if (best) break;
@@ -54,6 +54,17 @@ function seats(at, free, RD) { // les places de la foule : au centre et devant d
   for (let v = 2; v < 2 + n.rows; v++) for (let u = -n.half; u <= n.half; u++) { const [x, y] = at(u, v); if (free(x, y)) L.push([x, y, RD.has(K(x, y)) ? 1 : 0, (RD.has(K(x, y)) ? 40 : 0) + ((u + v) & 1 ? 8 : 0) + Math.abs(u) + v * 1.2]); }
   return L.sort((a, b) => a[3] - b[3]);
 }
+// Les places quand tout le bourg vient (le roi parle) : tout le tour de l'estrade, de proche en proche depuis le devant, sans marcher sur un seuil ;
+// d'abord là où l'on voit l'orateur de face, puis les côtés, la rue ensuite, dans son dos en dernier. Calculé au premier besoin.
+function wide(m) {
+  if (m.wide || !m.free) return m.wide || m.seats; const RD = keep(), W = MOOT_SPOT.wide, D = new Set(ROOMS.filter((r) => r.out).map((r) => K(r.out[0], r.out[1]))), seen = new Set(), L = [], Q = [[0, 2]]; seen.add('0,2');
+  for (let h = 0; h < Q.length; h++) {
+    const [u, v] = Q[h], [x, y] = m.at(u, v); if (h && !m.free(x, y)) continue; const stage = m.big ? Math.abs(u) <= 1 && v <= 1 && v >= -1 : !u && v >= 0 && v <= 1, post = m.post && Math.hypot(x - m.post[0], y - m.post[1]) <= 1;
+    if (!stage && !post && m.free(x, y) && !D.has(K(x, y)) && !(m.big && Math.abs(u) === 2 && v >= 0 && v <= 1)) L.push([x, y, (v < 1 ? 14 : 0) + (RD.has(K(x, y)) ? 5 : 0) + ((u + v) & 1 ? 2.5 : 0) + Math.hypot(u, v * 0.9)]);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = u + a, d = v + b, k = c + ',' + d; if (!seen.has(k) && Math.hypot(c, d) <= W) { seen.add(k); Q.push([c, d]); } }
+  }
+  return m.wide = L.sort((a, b) => a[2] - b[2]).map((c) => [c[0], c[1]]);
+}
 // Toutes les places des bourgs : { place, x, y, rot, big, at(u, v), seats [[x, y]…], post } ; big 0 : la pierre d'un hameau.
 export function moots() {
   if (!LIST) { LIST = []; for (const t of SETTLEMENTS) if (t.r > 0 && t.kind !== 'cross') { const m = town(t); if (m) LIST.push(m); } }
@@ -67,6 +78,7 @@ export function mootAt(id, p) {
   const k = id + ':' + c[0] + ',' + c[1]; if (CAMPS.has(k)) return CAMPS.get(k);
   const m = ring(id, c[0], c[1]); CAMPS.set(k, m); return m;
 }
+mootAt.wide = wide;
 function ring(id, x, y) { // un cercle : le chef sur la première case libre près du feu, les siens en demi-cercle devant lui
   const free = (a, b) => !townSolid(a, b); let at0 = [x, y + 1];
   for (const [a, b] of [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1], [0, 2], [2, 0], [0, -2], [-2, 0]]) if (free(x + a, y + b)) { at0 = [x + a, y + b]; break; }

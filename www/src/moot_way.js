@@ -3,7 +3,7 @@
 // contre le rempart). Même carte pour ceux que l'on mène à la geôle ou aux portes. Transitoire : bookMoot.tr(s).F.
 import { bookMoot } from './moot.js';
 
-export const WAY = Object.freeze({ r: 44, ahead: 6, per: 1.25, wait: 90, keep: 6 }); // rayon du parcours (cases), étape visible, minutes par case, pas de simulation avant de revoir l'étape, cartes gardées
+export const WAY = Object.freeze({ r: 44, ahead: 6, per: 1.25, wait: 90, keep: 6, in: 11, see: 16 }); // rayon du parcours (cases), étape visible, minutes par case, pas de simulation avant de revoir l'étape, cartes gardées ; tout un bourg : dès cette distance de l'estrade (in), on vise sa case si elle est à moins de see
 const W = 2 * WAY.r + 1, DX = [1, -1, 0, 0, 1, -1, 1, -1], DY = [0, 0, 1, -1, 1, 1, -1, -1];
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
@@ -35,7 +35,7 @@ function down(f, x, y, q) { // la case d'après : on descend la pente ; à égal
 export const mootFar = (s, x, y, gx, gy) => at(fieldTo(s, gx, gy), x, y);
 // La prochaine étape visible de i, en (x, y), vers la place q { x, y, cx, cy : centre du parcours } ; q garde l'étape en cours.
 export function mootNext(s, n, q) {
-  if (cheb(n.gridX, n.gridY, q.x, q.y) <= WAY.ahead) return [q.x, q.y];
+  if (cheb(n.gridX, n.gridY, q.x, q.y) <= (q.all && cheb(n.gridX, n.gridY, q.cx, q.cy) <= WAY.in ? WAY.see : WAY.ahead)) return [q.x, q.y]; // déjà sur la place : droit à sa case, sans passer par l'estrade
   if (q.w && s.tick < q.wt && cheb(n.gridX, n.gridY, q.w[0], q.w[1]) > 1) return q.w;
   const f = fieldTo(s, q.cx ?? q.x, q.cy ?? q.y); let x = n.gridX, y = n.gridY; if (at(f, x, y) < 0) return [q.x, q.y];
   for (let k = 0, c; k < WAY.ahead && (c = down(f, x, y, q)); k++) [x, y] = c;

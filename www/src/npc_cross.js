@@ -22,7 +22,7 @@ import { LISTEN, utter } from './listen.js';
 const FL = MATH_CAPS.FLAGS, N = {}, M = {};
 export const CROSS = Object.freeze({ every: 10, near: 2, again: 360, max: 60, step: 2, odds: 3, rumor: 30, glide: 3, cap: 20 }); // minutes, cases, minutes avant de recauser, paires par tournée, paires qui causent à chaque pas, 1 chance sur 3, avis fort, pas, plafond du ouï-dire
 const CHATTY = { jovial: 2, curious: 2, gentle: 1, dreamy: 1, greedy: 1, hot: 1, wary: -1, grim: -1, stoic: -1 };
-const STILL = /^(sleep|mourn|busy|rest|shelter|hide)$/;
+const STILL = /^(sleep|mourn|busy|rest|shelter|hide|moot)$/;
 const g = (f, m, w) => (f ? w : m);
 const cx = (s) => s._cx || (s._cx = new Map());
 const ok = (s, i, n) => n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.ASLEEP | FL.HOSTILE | FL.COMBAT | FL.PLAYER | FL.PRISON | FL.GHOST)) && (n.ageLife & 7) >= 3

@@ -106,6 +106,7 @@ export function stepMind(s, clk) {
 }
 
 stepMind.hold = null; // (s, i) -> son but est suspendu (cart_flag.js)
+stepMind.due = null; // (s, i) -> on l'attend tantôt sur la place : il ne part pas au loin (moot_go.js)
 stepMind.next = (m, si = m.si + 1) => { m.si = si; m.t = 0; m.hot = 0; m.c = null; m.a = null; m.tg = undefined; m.wait = 0; m.tx = undefined; m.wp = null; m.bd = undefined; }; // à l'étape si, table rase
 
 // Branché sur la routine (bulle du héros) : où marcher pour son but, ou null (l'emploi du temps reprend la main).

@@ -17,6 +17,7 @@ import { townHere } from './ui_laws.js';
 import { bookMoot, mootOn, mootSpot, personIs, MOOT } from './moot.js';
 import { mootAt } from './moot_spot.js';
 import { mootLine, mootCall } from './moot_news.js';
+import { mootSeat } from './moot_go.js';
 import { voiceMenu, voiceChoose, voiceOn } from './trial_voice.js';
 import { pleaMenu, pleaChoose } from './trial_me.js';
 
@@ -67,7 +68,7 @@ export function feedMootFx(app, ev) {
     else if (e.k === 'drop') { bell(m, 1, 0.6); if (d <= 24 && !(it && personIs(s, it.a) === s.playerIdx)) fadeTransition(null, '#000', 700); } // rien à voir : le noir, la cloche
   }
   holdSheet(app, s); gallows(ctx, s, h);
-  if (app.mootT !== (s.tick / 10 | 0)) { app.mootT = s.tick / 10 | 0; const tn = townHere(s), on = s.w.mt.L.find((q) => q.n > 0 && mootOn.hero(s, q, MFX.hear)), O = on && mootSpot(on); if (ctx.barks) ctx.barks.hush = O ? [O.x * C, O.y * C, MFX.hush] : null; // pendant la séance, on se tait autour, et le héros reste debout (wait_anim.js)
+  if (app.mootT !== (s.tick / 10 | 0)) { app.mootT = s.tick / 10 | 0; ctx.mootK = mootSeat.all(s, h.gridX, h.gridY); const tn = townHere(s), on = s.w.mt.L.find((q) => q.n > 0 && mootOn.hero(s, q, MFX.hear)), O = on && mootSpot(on); if (ctx.barks) ctx.barks.hush = O ? [O.x * C, O.y * C, MFX.hush] : null; // pendant la séance, on se tait autour, et le héros reste debout (wait_anim.js)
     if (tn !== app.mootTn) { app.mootTn = tn; const q = tn >= 0 && !cell && mootOn.next(s, tn); if (q && personIs(s, q.a) !== s.playerIdx) toast(app, mootLine(s, q)); } } // en entrant : ce qui se prépare sur la place
   return n;
 }

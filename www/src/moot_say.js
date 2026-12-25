@@ -10,6 +10,8 @@ import { addRepute, reputeOf } from './repute.js';
 import { townWage } from './economy.js';
 import { bookMoot, mtOf, mootOn, MOOT } from './moot.js';
 import { subjectsOf, framing } from './moot_subj.js';
+import { CROWN } from './crown.js';
+import { familyOf } from './royals.js';
 
 const N = {};
 export const SPEECH = Object.freeze({ every: 4, rush: 2, urgent: 6, worth: 3, topics: 3, calm: 5, purse: 6, esteem: 6 }); // jours entre deux assemblées, quand ça presse ; poids qui presse, poids qui vaut le dérangement ; sujets ; colère qui retombe ; bourse et estime du héros loué
@@ -45,4 +47,5 @@ function end(s, it) { // on lui a parlé : le bourg gronde un peu moins ; un cru
   u[0] = Math.max(0, u[0] - (cruel ? 2 : soft ? SPEECH.calm + 2 : SPEECH.calm));
   for (const [j, q] of bookMoot.tr(s).G) if (q.id === it.i && q.role === 'crowd') setNpc(s, j, { moral: Math.min(255, (getNpc(s, j, N).moral | 0) + (cruel ? 0 : 3)) });
 }
-bookMoot.kind.say = { open, end, cast: (s, it) => ({ speaker: it.t < MOOT.camp ? lordOf(s, it.t).idx : -1 }) };
+const king = (s, it) => it.t === CROWN.seat && lordOf(s, it.t).k === 'king';
+bookMoot.kind.say = { open, end, all: king, cast: (s, it) => { const i = it.t < MOOT.camp ? lordOf(s, it.t).idx : -1; return { speaker: i, kin: king(s, it) ? [...familyOf(s, i).keys()] : [] }; } }; // all : le roi parle, tout son bourg vient (moot_go.js)
