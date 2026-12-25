@@ -21,7 +21,7 @@ import { personOf } from './npc_names.js';
 import { PRIO, aimAt } from './act_rank.js';
 
 export const BOARD = Object.freeze({ near: 1.8, bounties: 4, wanted: 2, decrees: 2, tales: 4 });
-const TALE = /^(crisis|death|missing|rob|body|ghost|fray|pact|ban|lgd|zone|zfact)$/, SECRET = /^(plot|spy)$/;
+const TALE = /^(crisis|death|missing|rob|body|ghost|fray|pact|ban|lgd|zone|zfact|merc)$/, SECRET = /^(plot|spy)$/;
 
 // Ce qui est cloué au panneau du lieu `place` : { place, name, bounties, wanted, decrees, tales, gazette } (texte en clair).
 // Le maire y cloue les avis à son passage (mayor.js, boardOf.posted : clés déjà clouées) ; all = tout ce qui pourrait l'être.

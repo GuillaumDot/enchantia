@@ -80,6 +80,7 @@ import { ugOf } from './mine_map.js'; import { propsOf } from './mine_props.js';
 import { smells } from './reserve.js'; import { reactTo } from './hail.js';
 import { installViews } from './views_talk.js'; import { stepViewsDay } from './views_feed.js'; // avis que chacun se forge, et qu'on se dit (views.js)
 import { installBlood } from './blood_talk.js'; import { stepBlood } from './blood_seen.js'; // sang versé : qui l'a fait, ce qu'on en sait, ce qu'on en fait (blood_*.js)
+import { installMercs, stepMercs } from './merc_tick.js'; // compagnies de mercenaires : au plus offrant, selon les besoins du pays (merc.js)
 import { installLaws, stepLaws } from './law_tick.js'; import { installAmity, stepAmity } from './amity_tick.js'; // entente des bourgs : commerce, pactes, rixes (amity.js) ; lois de chaque bourg selon son seigneur, bien et mal de chacun (laws.js, soul.js)
 
 const FL = MATH_CAPS.FLAGS, N = {};
@@ -139,7 +140,7 @@ export function installSim(s) {
   installCarto(s); // ateliers de cartographe, curieux qui partent dans les blancs de la carte (après installMind, installMemory et installBarter)
   installFealty(s); // fidélité : écoutes, crochets du combat et du dialogue (fealty_tick.js)
   installSurvival(s); // gourde de route des habitants, eau au puits pour le héros, tendons du dépeçage (après installChores et installHomes)
-  installLaws(s); installAmity(s); // l'entente entre bourgs, après la mémoire et le royaume (amity_tick.js) ; les lois des bourgs (maires, roi en place) et l'âme de chacun : après installRealm (law_tick.js)
+  installLaws(s); installAmity(s); installMercs(s); // l'entente entre bourgs, après la mémoire et le royaume (amity_tick.js) ; les lois des bourgs (maires, roi en place) et l'âme de chacun : après installRealm (law_tick.js)
   reactTo.smells = smells; // le brigand qui hèle flaire le « je n'ai rien » comme le héros flaire un mensonge (reserve.js -> hail.js)
   startScene.late(s); // monde neuf seulement : la charrette du convoi pillé rejoint celles des rouliers (start_scene.js)
   installWays(s); installWayMind(s); // sentiers, routes, parvis construits : la couche du sol se refait, chacun peut battre son sentier (ways.js, way_mind.js)
@@ -189,6 +190,7 @@ export function simTick(s) {
   stepBoss(s, clk); // la journée chez le patron, les commis, la route à deux (boss_tick.js)
   stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, at(6)); stepCross(s, at(7)); stepSpats(s, clk, 1); stepAmity(s, clk); stepHalt(s, e0); stepListen(s); // ceux qui se parlent s'arrêtent (npc_halt.js cale leurs phrases, avant que listen.js les dise) ; l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js) ; le héros suit la conversation qu'il écoute (listen.js)
   stepFealty(s, clk); // à bout, on part ou on trahit (fealty_acts.js)
+  stepMercs(s, clk); // l'aube des compagnies : solde, marché, contrats ; l'heure : route et repas (merc_tick.js)
   stepLaws(s, clk); // couvre-feu, édits de l'aube, condamnés, aveux (law_tick.js), après le jour du royaume
   stepHearths(s, clk); stepElemTime(s, clk); // feux de camp vivants (hearth.js), éléments (elem_decay.js)
   stepSenseReact(s, clk); // qui vient d'entendre un bruit s'en étonne (sense_react.js)

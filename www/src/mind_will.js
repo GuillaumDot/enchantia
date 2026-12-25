@@ -23,7 +23,7 @@ const TEMPER = {
   pious: [0.4, 0.2, 0.3, 0.8, 1, 0.3], curious: [0.45, 0.35, 0.3, 0.45, 0.2, 1], greedy: [0.45, 0.6, 0.5, 0.35, 0.2, 0.3], loyal: [0.6, 0.3, 0.25, 0.7, 0.3, 0.25]
 };
 // Métier -> retouches (courage, gain, paresse, bonté, piété, curiosité).
-const ROLE = { hunter: [0.25, 0, -0.1, 0, 0, 0.1], scout: [0.2, 0, -0.1, 0, 0, 0.2], guard: [0.25, 0, 0, 0.05, 0, 0], priest: [0, -0.2, 0, 0.25, 0.5, 0.1],
+const ROLE = { hunter: [0.25, 0, -0.1, 0, 0, 0.1], scout: [0.2, 0, -0.1, 0, 0, 0.2], guard: [0.25, 0, 0, 0.05, 0, 0], merc: [0.25, 0.2, 0, -0.1, 0, 0], priest: [0, -0.2, 0, 0.25, 0.5, 0.1],
   merchant: [-0.1, 0.25, 0, 0, 0, 0.1], scholar: [-0.1, 0, 0, 0, 0, 0.4], farmer: [0, 0, -0.05, 0.05, 0.1, -0.1], smith: [0.05, 0.1, -0.1, 0, 0, 0] };
 const SPECIES = { wolf: 1, boar: 1.2, bear: 2.2, stag: 0.5, bandit: 1 }; // ce que pèse une proie face à un homme de même niveau
 const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);

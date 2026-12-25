@@ -24,6 +24,7 @@ export const TRADES = Object.freeze({ peasant: ['paysan', 4, 2], farmer: ['fermi
   innkeeper: ['aubergiste', 5, 5], priest: ['prêtre', 4, 4], herbalist: ['herboriste', 4, 3], mage: ['mage', 4, 4], watch: ['milicien', 4, 4], scout: ['éclaireur', 4, 3],
   home: ['au foyer', 0, 0], beggar: ['mendiant', 0, 0], soldier: ['soldat', 0, 0], child: ['enfant', 0, 0], site: ['', 3, 2], ...MJ,
   mapper: ['cartographe', 4, 4], // il vit surtout de ses cartes (mapper.js)
+  merc: ['mercenaire', 0, 0], // sa solde vient de la bourse de sa compagnie (merc_life.js)
   mayor: ['maire', 6, 6], court: ['de la cour', 0, 0], ...TX_JOBS }); // maire : gage de la caisse du bourg (mayor.js) ; la cour vit de sa bourse royale (royals.js) ; // MJ : piqueur, boiseur, herscheur, trieuse, porion, galibot (mine_jobs.js) // site : hors des bourgs, on vit comme avant de ce que le lieu rapporte
 export const POOR = Object.freeze({ beg: 3, evict: 12, comfort: 26, alms: 2, study: 20 });
 const LOT = new Map(), FARM = new Set(); // maison -> { T, l } ; maisons de ferme
@@ -44,7 +45,7 @@ export function tradeOf(s, i, n = getNpc(s, i, N), e = s.ext[i] || E0) {
   const role = npcRole(n, e); if (role === 'beggar') return 'beggar';
   if (e.mp) return 'mapper';
   if (e.jt && TRADES[e.jt]) return e.jt; // commis chez un patron (boss.js) : le métier de son patron
-  if (role === 'mayor') return 'mayor';
+  if (role === 'mayor' || role === 'merc') return role;
   if (COURT.test(role)) return 'court';
   if (e.tx && TRADES[e.tx]) return e.tx; // tisserand, teinturier, tailleur (textile_day.js)
   const tn = townIdx(e); if (tn < 0) return 'site';

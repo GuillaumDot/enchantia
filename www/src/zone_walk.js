@@ -30,14 +30,14 @@ export function walkOf(s, i) {
   for (const c of Q.c) if (c.i === i) return c.w;
   for (const m of Q.m) if (m.w && m.id.includes(i)) return Object.assign({ hunt: m.ph === 1 ? m.g : -1 }, m.w);
   for (const k in Q.e) if (Q.e[k][0] === i) { const c = (s.w.carts || []).find((q) => q.id === +k); if (c) return { b: [c.cx ?? c.x, c.cy ?? c.y] }; }
-  return null;
+  return walkOf.more ? walkOf.more(s, i) : null; // une compagnie qui lève le camp (merc_work.mercWalk)
 }
 // « Que fais-tu ? » (mind.mindLine, enchaîné par zone_loop.js)
 export function walkLine(s, i, m) {
   const Q = m.k === 'zone_trip' && loopAt(s); if (!Q) return walkLine.prev ? walkLine.prev(s, i, m) : '';
   const c = Q.c.find((q) => q.i === i); if (c) return c.b ? 'C\'est vendu. Je rentre, le dos léger.' : `Cette charge, ${GOOD_FR[c.k]}, va au marché ${placeTo(SETTLEMENTS[c.t].name)}.`;
   const p = Q.m.find((q) => q.id.includes(i)); if (p) return p.ph === 1 ? `On va déloger ceux qui saignent notre bourg. ${foyerAt(s, p.i)}, on y sera bientôt.` : p.won ? 'C\'est fait. On rapporte ce qu\'ils avaient pris.' : 'On rentre. Ils étaient trop forts pour nous.';
-  return 'On m\'a payé pour garder cette charrette. Passe au large.';
+  return (walkLine.more && walkLine.more(s, i)) || 'On m\'a payé pour garder cette charrette. Passe au large.'; // une compagnie en marche (merc_lines.travelLine)
 }
 const foyerAt = (s, i) => whereIs(s.w.zn.f[i][9], s.w.zn.f[i][10]).text.replace(/^./, (q) => q.toUpperCase());
 export function walkGoal(s, i) {
