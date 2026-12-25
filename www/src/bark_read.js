@@ -10,7 +10,7 @@
 export const READ = Object.freeze({
   cps: 15, see: 1.1, min: 2.3, max: 9, after: 4, // lecture : car/s, s pour la voir, bornes ; s de plus au mieux quand une autre est à lire
   keep: 0.75, cut: 0.9, stale: 7, queue: 2, late: 0.5, // part lue avant qu'il ne dise la suite ; s au moins sous un cri ; s au-delà : elle n'a plus lieu d'être ; en attente au plus ; s sans place avant de céder la sienne
-  hold: 2.5, many: 4, in: 0.16, out: 0.26, glide: 13 // s où une parole sans place n'use pas son temps ; à la fois ; fondus ; vitesse du glissement (1/s)
+  hold: 2.5, many: 4, in: 0.22, out: 0.34, glide: 13 // s où une parole sans place n'use pas son temps ; à la fois ; fondus ; vitesse du glissement (1/s)
 });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -40,4 +40,4 @@ export function showable(L) { // L est raccourcie sur place
 export const dressOf = (o) => 'bark' + (o.hot ? ' hot' : '') + (o.by ? ' by' : '') + (o.low ? ' low' : '');
 
 export const glue = (t) => String(t).replace(/ ([?!;:»])/g, '\u202f$1').replace(/« /g, '«\u202f');
-glue.widthOf = (t) => (t.length <= 28 ? 230 : t.length <= 64 ? 214 : t.length <= 110 ? 252 : 292);
+glue.widthOf = (t) => (t.length <= 32 ? 230 : t.length <= 64 ? 194 : t.length <= 110 ? 226 : 262);
