@@ -31,10 +31,11 @@ export function nearKind(s, x, y, k, r = ERRAND.far, want = '') {
 
 // Envoie i faire k en (x, y). o.d : la course suit un être (soin) ; o.act(s, i, g) : ce qu'il fait en arrivant (sinon useEnv).
 // o.line : la réplique au départ ; o.then(s, i, r) : appelé au retour avec ce qu'a rendu le geste ; o.lost(s, i, pourquoi) : elle tombe en route
+// o.stay(s, i, g) : il va sur la case même et y reste tant que cela rend vrai (s'exercer : train_hero.js).
 // ('far' : le héros s'en va, 'stuck', 'late', 'off') ; o.leash : cases du héros (ERRAND.leash). Rend vrai si la course part.
 export function sendOn(s, i, k, x, y, o = {}) {
   const M = mateState(s); if (M.go[i] || s.combat) return false;
-  M.go[i] = { k, x, y, d: o.d, act: o.act || null, then: o.then || null, lost: o.lost || null, leash: o.leash || ERRAND.leash, t: s.tick + (o.life || ERRAND.life) * 10, line: o.line || '' };
+  M.go[i] = { k, x, y, d: o.d, act: o.act || null, then: o.then || null, lost: o.lost || null, stay: o.stay || null, leash: o.leash || ERRAND.leash, t: s.tick + (o.life || ERRAND.life) * 10, line: o.line || '' };
   s.events.push({ t: 'mate_go', idx: i, k, x, y, d: o.d === undefined ? -1 : o.d, text: o.line || '', tick: s.tick });
   return true;
 }
@@ -63,7 +64,7 @@ export function stepErrands(s) {
     const p = getNpc(s, s.playerIdx, P);
     let tx = g.x, ty = g.y; if (g.d !== undefined) { const d = getNpc(s, g.d, D); tx = d.gridX; ty = d.gridY; } // un soin suit le patient
     if (cheb(p, tx, ty) > g.leash) { lose(s, i, g, 'far'); continue; } // le héros s'en va : on laisse tomber
-    if (cheb(n, tx, ty) <= 1) { delete M.go[key]; done(s, i, g); k++; continue; }
+    if (cheb(n, tx, ty) <= (g.stay ? 0 : 1)) { if (g.stay && g.stay(s, i, g)) { g.t = Math.max(g.t, s.tick + 60); continue; } delete M.go[key]; done(s, i, g); k++; continue; }
     if ((s.tick + i) % ERRAND.pace === 0 && stepSquad.walk && !stepSquad.walk(s, i, tx, ty) && cheb(n, tx, ty) > 2 && s.tick > g.t - 300) lose(s, i, g, 'stuck'); // coincé 10 min : il renonce
   }
   return k;

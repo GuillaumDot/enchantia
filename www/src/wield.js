@@ -10,7 +10,7 @@ import { armInfo, shieldInfo } from './carry.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 export const WIELD = Object.freeze({ answer: 300, mateR: 12 }); // une lame tirée en réponse reste en main 30 min de jeu ; la recrue suit son chef à 12 cases
-export const WHY_FR = Object.freeze({ own: 'lame au clair', fight: 'au combat', mate: 'suit son chef', duty: 'de faction', threat: 'va frapper', answer: 'répond à une lame' });
+export const WHY_FR = Object.freeze({ own: 'lame au clair', fight: 'au combat', mate: 'suit son chef', duty: 'de faction', threat: 'va frapper', answer: 'répond à une lame', train: 's\'exerce' });
 const W = (s) => s.wld || (s.wld = { d: {} });
 const DUTY = /^(watch|patrol|drill)$/; // à l'exercice aussi, l'arme est en main (drill.js)
 

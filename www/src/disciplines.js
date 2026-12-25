@@ -50,8 +50,10 @@ function derived(n, d) {
 
 export function discLevel(s, i, d) {
   const e = s.ext[i];
-  return e && e.dx ? levelFor(e.dx[d]) : derived(getNpc(s, i, N), d);
+  return e && e.dx ? levelFor(e.dx[d]) : e && e.trn && e.trn[d] > 0 && d <= D.TIR ? levelFor(xpOf(s, i, d)) : derived(getNpc(s, i, N), d);
 }
+// Expérience de i dans d : la sienne, ou celle de son métier plus ce que l'exercice lui a donné (ext.trn, train.js).
+function xpOf(s, i, d) { const e = s.ext[i]; return e && e.dx ? e.dx[d] : xpFor(Math.max(1, derived(getNpc(s, i, N), d))) + ((e && e.trn && d <= D.TIR && e.trn[d]) | 0); }
 export function discLevels(s, i) { const out = []; for (let d = 0; d < DISC.length; d++) out.push(discLevel(s, i, d)); return out; }
 export function topLevel(s, i) { let m = 0; for (let d = 0; d < DISC.length; d++) { const l = discLevel(s, i, d); if (l > m) m = l; } return m; } // le « niveau » affiché : la meilleure discipline (sans allocation : lu par le HUD à chaque image)
 
@@ -59,7 +61,7 @@ export function topLevel(s, i) { let m = 0; for (let d = 0; d < DISC.length; d++
 export function learn(s, i) {
   const e = ext(s, i); if (e.dx) return e.dx;
   const n = getNpc(s, i, N), lv = []; for (let d = 0; d < DISC.length; d++) lv.push(derived(n, d));
-  e.dx = lv.map((L) => xpFor(Math.max(1, L)));
+  e.dx = lv.map((L, d) => xpFor(Math.max(1, L)) + ((e.trn && d <= D.TIR && e.trn[d]) | 0)); if (e.trn) e.trn[0] = e.trn[1] = 0; // ce qu'il devait à l'exercice lui reste
   const w = lv.map((L, d) => [L, d]).filter((x) => x[0] >= WAY_LVL).sort((a, b) => b[0] - a[0]).slice(0, WAYS).map((x) => x[1]);
   if (w.length) e.dw = w;
   let g = 0; lv.forEach((L, d) => GATES.forEach((G, k) => { if (L >= G.lvl) g |= 1 << (d * 4 + k); })); // un vétéran a déjà passé ses paliers
@@ -121,6 +123,22 @@ export function gainXp(s, i, d, amt) {
   return got;
 }
 
+// L'exercice au mannequin et à la cible (train.js) : le héros et les siens apprennent comme d'habitude ; un habitant sans mémoire propre garde
+// ces points à part (ext.trn), au-dessus de ce que donne son métier. Les paliers valent pour lui aussi : l'exercice seul n'en passe aucun.
+// Quand les armes sont son métier, son rang suit : il monte dès qu'il vaut l'homme du rang au-dessus, et les points déjà comptés s'effacent.
+gainXp.slow = (s, i, d, amt) => {
+  const e = s.ext[i]; if (!e || !(amt > 0) || d > D.TIR) return 0; if (grows(s, i)) return gainXp(s, i, d, amt);
+  const n = getNpc(s, i, N), b = derived(n, d); if (!(n.bitFlags & FL.ALIVE) || !b) return 0;
+  const t = e.trn || (e.trn = [0, 0, 0, 0]), x0 = xpFor(b), g = GATES.find((q) => q.lvl > b), lv = levelFor(x0 + t[d]), got = Math.max(0, Math.min(Math.round(amt), xpFor(g ? g.lvl : 100) - 1 - x0 - t[d])); if (!got) return 0;
+  t[d] += got; const nl = levelFor(x0 + t[d]); if (nl === lv) return got;
+  if (d === classDisc(n.primaryDisc) && n.level < RANK_MAX) {
+    const up = derived({ ...n, level: Math.max(1, n.level | 0) + 1 }, d);
+    if (nl >= up) { t[d] = Math.max(0, x0 + t[d] - xpFor(up)); const hp = Math.min(MATH_CAPS.HP_HUMAN[1], n.maxHp + 6); setNpc(s, i, { level: Math.max(1, n.level | 0) + 1, maxHp: hp, hp: Math.min(hp, n.hp + hp - n.maxHp) }); }
+  }
+  s.events.push({ t: 'trained', idx: i, d, lvl: nl, tick: s.tick });
+  return got;
+};
+
 // État d'un talent pour le personnage i : { ok, d, lvl, have, cost, own } (ok = niveau requis atteint et points suffisants).
 export function perkState(s, i, k) {
   const p = PERKS[k], e = s.ext[i] || {}, r = PERK_REQ[k] || [0, 1];
@@ -134,7 +152,7 @@ export function learnPerk(s, i, k) { const st = perkState(s, i, k); return !!st 
 export function discSummary(s, i) {
   const e = s.ext[i] || {}, w = waysOf(s, i);
   return DISC.map((x, d) => {
-    const lvl = discLevel(s, i, d), xp = e.dx ? e.dx[d] : xpFor(lvl), a = xpFor(lvl), b = xpFor(lvl + 1);
+    const lvl = discLevel(s, i, d), xp = xpOf(s, i, d), a = xpFor(lvl), b = xpFor(lvl + 1);
     return { d, fr: x.fr, ico: x.ico, by: x.by, lvl, tier: tierOf(lvl), ratio: lvl >= 100 ? 1 : (xp - a) / (b - a), cap: ceilOf(s, i, d), way: w.includes(d), shut: w.length >= WAYS && !w.includes(d), gate: nextGate(s, i, d) };
   });
 }

@@ -21,7 +21,7 @@ import { wildShut } from './wild_solid.js';
 import { ugOf } from './mine_map.js';
 import { treePose, treeHash as hc } from './tree_pose.js';
 
-export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', castle_wall: 'castle_wall_z5', castle_gate: 'castle_gate_z5', well: 'prop_well', wood_pile: 'woodpile', signpost: 'signpost', door: 'prop_door_wood', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
+export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', castle_wall: 'castle_wall_z5', castle_gate: 'castle_gate_z5', well: 'prop_well', wood_pile: 'woodpile', signpost: 'signpost', dummy: 'prop_dummy', target: 'prop_target', door: 'prop_door_wood', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
   chair: 'int_chair_wood', rug: 'int_rug', candelabra: 'int_candelabra', bookshelf: 'int_bookshelf', cupboard: 'int_cupboard', alchemy_table: 'int_alchemy_table' }); // structure -> modèle (plus de cube)
 const WOODY = { stilt: 'wood', wood: 'wood', stone: 'stone' }; // architecture par région : bois des marais et des forêts, pierre des marches (room_fit.js)
 const RAMP = { castle_wall_z5: 'wall', castle_wall_walk: 'wall', watchtower_wood: 'tower', castle_gate_z5: 'wall', watchtower_z2: 'tower', wall_wood: 'pal', palisade_burnt: 'pal', ruin_wall_01: 'ruin' };
@@ -97,4 +97,4 @@ function walls(W) { // chaque case touchée garde la pièce dont le pied est le 
 }
 thingAt.block = block; thingAt.WOODY = WOODY;
 const isWall = (s, x, y) => { const c = getCell.sidx(getCell(s.grid, x, y)), st = c ? s.structures[c - 1] : null; return !!st && !st.broken && /^wall|^door/.test(st.kind); };
-thingAt.rot = (s, st, k) => (k.startsWith('wall') ? (isWall(s, st.x, st.y - 1) || isWall(s, st.x, st.y + 1) ? Math.PI / 2 : 0) : k === 'roof' ? 0 : ((st.uid * 1.7) % 4 | 0) * Math.PI / 2); // cap d'une construction : un mur suit ses voisins
+thingAt.rot = (s, st, k) => (st.face !== undefined ? st.face * Math.PI / 2 : k.startsWith('wall') ? (isWall(s, st.x, st.y - 1) || isWall(s, st.x, st.y + 1) ? Math.PI / 2 : 0) : k === 'roof' ? 0 : ((st.uid * 1.7) % 4 | 0) * Math.PI / 2); // cap d'une construction : un mur suit ses voisins

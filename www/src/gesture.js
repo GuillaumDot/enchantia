@@ -20,6 +20,7 @@ const CALM = /^(idle|idle_breath)?$/, SEATED = ['sit_warm', 'sit_ground', 'sit_d
 function drillClip(dr, minute) {
   const m = minute | 0; if (dr !== 1 && m % 30 === 0) return 'salute';
   if (dr === 1) return m % 6 === 0 ? 'call_out' : m % 6 === 3 ? 'point' : 'hands_behind';
+  if (dr === 5) return 'guard_blade'; if (dr === 6) return 'idle'; // au mannequin, à la cible : en garde entre deux coups (train_fx.js joue les coups)
   if (dr !== 2 && dr !== 3) return 'drill';
   const k = m & 3, atk = (((m >> 3) & 1) === 0) === (dr === 2); if (k & 1) return 'guard_blade';
   return atk ? (k ? 'slash_rise' : 'lunge_thrust') : (k ? 'block_high' : 'parry_high');

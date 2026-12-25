@@ -44,13 +44,13 @@ export function urbanDress(t) {
     for (const v of [-1, 1]) soft('int_bench', cx + bx * 0.5 - by * v * (wd - 1.5), cy + by * 0.5 + bx * v * (wd - 1.5), face(by * v, -bx * v));
     for (let i = 0; i < 5; i++) soft('tombstone_01', cx + bx * (d - 0.4 - (i & 1) * 1.3) - by * (wd - 2.2 - (i >> 1) * 1.2), cy + by * (d - 0.4 - (i & 1) * 1.3) + bx * (wd - 2.2 - (i >> 1) * 1.2), face(-bx, -by) + (hf(i, t.id, 5) - 0.5) * 0.5);
   }
-  // Place d'armes : cour pavée derrière la caserne, bannières, mannequins, brasero
+  // Place d'armes : cour pavée derrière la caserne, bannières, mannequin, cible, brasero
   const ar = t.sq.arms, al = t.lots.filter((l) => l.q === 'arms');
   if (ar && al.length) {
     const cx = (ar.x0 + ar.x1) / 2, cy = (ar.y0 + ar.y1) / 2, bx = -Math.sin(al[0].rot), by = -Math.cos(al[0].rot);
     const yx = cx + bx * 2, yy = cy + by * 2; // centre de la cour (côté dos des bâtiments)
     for (let y = ar.y0; y <= ar.y1; y++) for (let x = ar.x0; x <= ar.x1; x++) if ((x - cx) * bx + (y - cy) * by > -0.6 && at(x, y) <= TC.TOWN && inside(x, y)) put(x, y, TC.PLAZA);
-    for (const v of [-1, 1]) { A('banner_z5', yx - by * v * 2.6 - bx * 1.2, yy + bx * v * 2.6 - by * 1.2, face(bx, by)); A('prop_barricade', yx - by * v * 1.6 + bx * 1.4, yy + bx * v * 1.6 + by * 1.4, face(-bx, -by) + v * 0.3); }
+    for (const v of [-1, 1]) { A('banner_z5', yx - by * v * 2.6 - bx * 1.2, yy + bx * v * 2.6 - by * 1.2, face(bx, by)); A(v < 0 ? 'prop_dummy' : 'prop_target', yx - by * v * 1.6 + bx * 1.4, yy + bx * v * 1.6 + by * 1.4, face(-bx, -by)); } // un mannequin pour les lames, une cible pour les arcs (train.js) ; mêmes rangs qu'avant dans t.props
     A('brazier_ruin', yx, yy); A('prop_crate', yx - by * 3 + bx * 1.2, yy + bx * 3 + by * 1.2, 0.5);
   }
   // Avenues et portes

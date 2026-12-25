@@ -1668,6 +1668,14 @@ Object.assign(EXPORTS, {
   talk_thread: 'threadOf threadOpen followParts followOn followChoices noteNews askBack whoLabel dangerSay echo',
   talk_reply: 'fareOf hail replyChoices replyChoose' });
 // <<< fil de la conversation
+// >>> entraînement : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('train', 'train_life', 'train_hero'); ALL.push('train', 'train_life', 'train_hero', 'train_fx');
+Object.assign(EXPORTS, {
+  train: 'TRAIN POST_FR postsNear postOf kindFor discFor standAt inPlace holder takePost leavePost findPost lesson spentToday trainMinute trainHit',
+  train_life: 'TLIFE tag keenOf stepTrain trainDay installTrain',
+  train_hero: 'trainingOf findTrain startTrain stopTrain stepHeroTrain mateTrain',
+  train_fx: 'trainRun stepTrainFx feedTrainFx' });
+// <<< entraînement
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));

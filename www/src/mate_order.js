@@ -19,12 +19,13 @@ import { useItem } from './inventory.js';
 import { townCell } from './settlement.js';
 import { askOf, bagOf, bump } from './mate_ask.js';
 import { orderSay } from './mate_order_lines.js';
+import { mateTrain } from './train_hero.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const CAMP_ORDERS = Object.freeze([
   { k: 'sleep', label: 'Dormir', hint: 'Se couche, près du feu', g: '☾' }, { k: 'up', label: 'Debout', hint: 'Réveille les dormeurs', g: '☀' },
   { k: 'fire', label: 'Faire un feu', hint: 'Va au bois s\'il le faut', g: '🔥' }, { k: 'camp', label: 'Camper', hint: 'On s\'installe ici', g: '⛺' },
-  { k: 'heal', label: 'Se soigner', hint: 'Panse ses plaies', g: '✚' }, { k: 'healme', label: 'Me soigner', hint: 'Panse les tiennes', g: '❤' }, { k: 'eat', label: 'Manger', hint: 'Son sac, sinon le tien', g: '🍖' }].map(Object.freeze));
+  { k: 'heal', label: 'Se soigner', hint: 'Panse ses plaies', g: '✚' }, { k: 'healme', label: 'Me soigner', hint: 'Panse les tiennes', g: '❤' }, { k: 'eat', label: 'Manger', hint: 'Son sac, sinon le tien', g: '🍖' }, { k: 'train', label: 'S\'exercer', hint: 'Mannequin ou cible', g: '🎯' }].map(Object.freeze));
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const beast = (s, i) => (getNpc(s, i, N).bitFlags & FL.BEAST) !== 0;
 const sleeps = (s, i) => (getNpc(s, i, N).bitFlags & FL.ASLEEP) !== 0 || !!bedOf(s, i);
@@ -41,6 +42,7 @@ export function campWhy(s, k, who) {
   if (k === 'camp') return s.wt && s.wt.wait && s.wt.wait.ask ? 'Le camp est monté' : '';
   if (k === 'heal') return men.some((i) => unwell(s, i)) ? '' : 'Personne n\'est blessé';
   if (k === 'healme') return unwell(s, me) ? '' : 'Tu n\'as rien';
+  if (k === 'train') return mateTrain.why(s, men);
   return men.some((i) => foodFor(s, i)) ? '' : 'Plus rien à manger';
 }
 
@@ -76,14 +78,15 @@ export function orderCamp(s, k, who = selected(s)) {
   else if (k === 'camp') { n = pitch(s, men[0]); const p = getNpc(s, me, P); for (const i of men.slice(0, 2)) say.push([i, orderSay(s, i, townCell(p.gridX, p.gridY) ? 'camp_town' : 'camp', j++)]); }
   else if (k === 'heal') { for (const i of men) if (unwell(s, i)) tell(i, askHeal(s, i, i, j)); }
   else if (k === 'healme') { const i = healer(s, men); tell(i, askHeal(s, i, me)); }
+  else if (k === 'train') { for (const i of men) { const [ok, l] = mateTrain(s, i, (st, a, w) => orderSay(st, a, w)); tell(i, { ok, text: orderSay(s, i, l, j) }); } }
   else for (const i of men) { const [ok, l] = feed(s, i, j); tell(i, { ok, text: orderSay(s, i, l, j) }); }
   s.events.push({ t: 'squad_order', k, who: who.slice(), tick: s.tick });
   return { ok: n > 0, text: n > 0 ? `${n > 1 ? n + ' compagnons' : 'Un compagnon'} : ${o.label.toLowerCase()}` : say.length ? say[0][1] : 'Rien à faire.', say };
 }
 
 // Le dialogue d'une recrue : [{ k: 'mo:sleep', label, off }] ; sa propre demande du même sujet (mate_ask) les remplace.
-const TALK = { sleep: 'Va dormir.', fire: 'Fais-nous un feu.', camp: 'On campe ici.', heal: 'Soigne-toi.', care: 'Laisse-moi te panser.', healme: 'Soigne-moi.', eat: 'Mange un morceau.' };
-const CLOSE = /^(sleep|camp|fire|heal|healme)$/;
+const TALK = { sleep: 'Va dormir.', fire: 'Fais-nous un feu.', camp: 'On campe ici.', heal: 'Soigne-toi.', care: 'Laisse-moi te panser.', healme: 'Soigne-moi.', eat: 'Mange un morceau.', train: 'Exerce-toi un peu.' };
+const CLOSE = /^(sleep|camp|fire|heal|healme|train)$/;
 export function orderChoices(s, i) {
   const e = s.ext[i]; if (!e || !e.follow || beast(s, i) || s.combat) return [];
   const q = askOf(s, i), me = s.playerIdx, L = [i], out = [], add = (k, off = false) => out.push({ k: 'mo:' + k, label: TALK[k], off, low: true, fam: 'team', top: 1 });
@@ -93,6 +96,7 @@ export function orderChoices(s, i) {
   if (!(q && q.k === 'heal') && unwell(s, i)) { add('heal'); if (kitFor(s, me, i)) add('care'); }
   if (unwell(s, me)) add('healme');
   if (!(q && (q.k === 'food' || q.k === 'meal')) && getNpc(s, i, N).hunger >= 60 && foodFor(s, i)) add('eat');
+  if (!campWhy(s, 'train', L)) add('train');
   return out;
 }
 export function orderChoose(s, i, k) {

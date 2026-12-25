@@ -156,6 +156,7 @@ const BUILD = {
     P(t, 'banner_z5', t.x - Math.cos(a) * 2.5, t.y - Math.sin(a) * 2.5, Math.atan2(Math.cos(a), Math.sin(a)));
     P(t, 'prop_barricade', t.x + Math.cos(a) * (R + 1.6) + Math.sin(a) * 1.5, t.y + Math.sin(a) * (R + 1.6) - Math.cos(a) * 1.5, a);
     ring(t, 5, 3.6, a + 1.6, (x, y, b, i) => P(t, ['prop_crate', 'prop_barrel_02', 'rubble_pile', 'prop_crate_02', 'prop_cart_02'][i], x, y, b));
+    P(t, 'prop_dummy', t.x + Math.cos(a - 0.9) * 3.4, t.y + Math.sin(a - 0.9) * 3.4, Math.atan2(-Math.cos(a - 0.9), -Math.sin(a - 0.9))); // ils s'y font la main entre deux coups (train.js)
     A(t, t.x + 1.5, t.y + 1, 7, 1); A(t, t.x - 1.5, t.y + 1, 0, 1); A(t, t.x, t.y - 2, 6, 1);
     A(t, t.x + Math.cos(a) * (R - 2), t.y + Math.sin(a) * (R - 2), 0, 1); A(t, t.x - Math.cos(a) * 3.5, t.y - Math.sin(a) * 3.5, 0, 1, 10); // chef
   }
