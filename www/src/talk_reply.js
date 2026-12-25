@@ -120,10 +120,11 @@ const ACT = {
   fame: ['On s\'en souviendra peut-être. Fais-en bon usage.', 'Un nom, ça s\'oublie vite.', 'Voilà qui est parlé !', 0], home: ['C\'est tout ce que je te souhaite.', 'Un toit, ça se mérite.', 'Alors au travail !', 1], day: ['C\'est peut-être toi qui as raison.', 'Jusqu\'au jour où il n\'y a plus de pain.', 'Moi aussi, tiens !', 0], hush: ['Mmh…', 'Mmh.', 'Alors tais-toi…', 0] };
 
 // L'accueil t (npc_talk.talkGreet) : la question qu'il pose attend sa réponse. open : on l'aborde ; next : chaque choix du héros.
-export function hail(s, i, t) { threadOf(s, i).q = s.playerIdx >= 0 ? kind(t) : ''; return t; }
+const OURS = /^(blood|fight|scar|sick|load|ate|well|fresh|sleep|back|wish)$/, own = (s, i) => !!(s.ext[i] && s.ext[i].follow); // l'un des siens : on ne lui répond pas « Je ne fais que passer »
+export function hail(s, i, t) { const q = s.playerIdx >= 0 ? kind(t) : ''; threadOf(s, i).q = own(s, i) && !OURS.test(q) ? '' : q; return t; }
 hail.open = (s, i) => { threadOpen(s, i); }; hail.kind = kind; hail.run = null; // les autres réponses du dialogue (interact_npc.js le pose : pas d'import croisé)
 hail.next = (s, i, k) => { const t = s._th; if (t && t.i === i) { t.q = ''; t.last = ''; } }; // on parle d'autre chose : la question tombe
-const told = (s, i, x) => { const L = REPLY[x] || [], f = personOf(s, i).sex, m = personOf(s, s.playerIdx).sex; return L.filter((c) => !c[2] || c[2](s, i)).slice(0, 3).map((c) => ({ k: 're:' + c[0], label: (typeof c[1] === 'function' ? c[1](s, i) : c[1]).replace('attaqué{e}', g(m, 'attaqué', 'attaquée')).replace('{e}', g(f, '', 'e')), fam: 'now' })); };
+const told = (s, i, x) => { const L = REPLY[x] || [], f = personOf(s, i).sex, m = personOf(s, s.playerIdx).sex; return L.filter((c) => (!c[2] || c[2](s, i)) && !(own(s, i) && (c === WORK || c === PASS || c === NAME))).slice(0, 3).map((c) => ({ k: 're:' + c[0], label: (typeof c[1] === 'function' ? c[1](s, i) : c[1]).replace('attaqué{e}', g(m, 'attaqué', 'attaquée')).replace('{e}', g(f, '', 'e')), fam: 'now' })); };
 export function replyChoices(s, i) { const t = s._th; return s.playerIdx >= 0 && t && t.i === i && t.q ? told(s, i, t.q) : []; }
 export function replyChoose(s, i, k) {
   if (k === 'm_chat') { const op = opinionOf(s, i), pol = op >= 0 && (mood(s, i) === 0 || op >= 10), t = fareOf(s, i, pol), ask = pol && !/\?$/.test(t) && t === smallTalk(s, i, true); // un souci ou un deuil : il n'enchaîne pas

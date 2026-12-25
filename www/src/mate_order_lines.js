@@ -6,12 +6,12 @@ import { moodOf, sexed } from './mate_ask_lines.js';
 
 export const ORDER_SAY = Object.freeze({
   sleep: [['Merci… Réveille-moi si tu as besoin de moi.', 'Bonne nuit. Je m\'allonge là.', 'Je ferme les yeux, alors.'], ['Pas trop tôt.', 'Bon. Je dors. Qu\'on me laisse tranquille.', 'Réveille-moi s\'il y a du grabuge.'],
-    ['Je ne dirai pas non. Garde un œil sur mon sac.', 'Un somme, et je serai bon%e à quelque chose.', 'Dormir quand on peut : première règle de la route.']],
+    ['Je ne dirai pas non. Garde un œil sur mon sac.', 'Un somme, et ça ira mieux.', 'Dormir quand on peut : première règle de la route.']],
   sleep_fire: [['Je m\'allonge près du feu.', 'Au chaud… merci.'], ['Je prends la place près du feu.', 'Près du feu. Je ne bouge plus.'], ['La meilleure place est près du feu : je la prends.', 'Près du feu, tant qu\'il brûle.']],
   sleep_day: [['Je n\'ai pas bien sommeil… je m\'allonge quand même.'], ['En plein jour ? Bon. Une heure.'], ['Je ne suis pas fatigué%e, mais un somme, ça ne se refuse pas.']],
   sleep_foe: [['Dormir, avec ce qui rôde par là ?', 'Pas maintenant… il y a quelqu\'un, tout près.'], ['Pas avec un ennemi sous le nez.'], ['On n\'est pas seuls. Je dormirai quand ils seront loin.']],
   sleep_bleed: [['Je saigne… Si je m\'endors comme ça, je ne me réveillerai pas.'], ['Je saigne. Un bandage d\'abord.'], ['Avec cette plaie ouverte ? Il me faut un bandage avant.']],
-  up_rest: [['J\'ai bien dormi. Je suis prêt%e.', 'Ça va mieux, merci.'], ['Debout. On y va ?', 'Bon. J\'ai dormi.'], ['Frais%e comme une rose. Enfin, presque.', 'Reposé%e. Qu\'est-ce que j\'ai manqué ?']],
+  up_rest: [['J\'ai bien dormi. Je suis prêt%e.', 'Ça va mieux, merci.'], ['Debout. On y va ?', 'Bon. J\'ai dormi.'], ['Comme une fleur. Enfin, presque.', 'Reposé%e. Qu\'est-ce que j\'ai manqué ?']],
   up_order: [['Hein ? Oui… me voilà.', 'Je suis debout, je suis debout.'], ['Quoi, déjà ?', 'C\'est bon, je suis levé%e.'], ['J\'arrive, j\'arrive…', 'Et moi qui rêvais d\'un vrai lit.']],
   up_far: [['Attends-moi !', 'Tu partais sans moi ?'], ['On ne me laisse pas derrière.'], ['Je dors d\'un œil : tu ne partiras pas sans moi.']],
   up_foe: [['Quelqu\'un approche !'], ['Qui va là ?'], ['Du bruit. Debout !']],

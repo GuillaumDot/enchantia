@@ -123,9 +123,10 @@ export function followChoices(s, i) {
 }
 // Il vient de dire ces nouvelles : la dernière est celle dont on parle.
 export function noteNews(s, i, told) {
-  for (const x of told) { const u = /^n:\d+$/.test(x.id || '') ? tidById(s, +x.id.slice(2)) : null; if (u && !/^(deed|feat)$/.test(u.k)) toldTo.mark(s, i, u.i); } // il vient de la dire : on ne la lui apprend plus (ses hauts faits, si : « C'était donc toi ! »)
+  for (const x of told) { const u = /^n:\d+$/.test(x.id || '') ? tidById(s, +x.id.slice(2)) : null; if (u && !/^(deed|feat)$/.test(u.k)) for (const j of [i, ...(noteNews.near ? noteNews.near(s, i) : [])]) toldTo.mark(s, j, u.i); } // il vient de la dire : on ne la lui apprend plus (ses hauts faits, si : « C'était donc toi ! »)
   const f = told.filter((x) => /^n:\d+$/.test(x.id || '')).slice(-1)[0], t = threadOf(s, i); t.fact = f ? +f.id.slice(2) : null; if (f) followOn(s, i, 'news');
 }
+noteNews.near = null; // les compagnons qui écoutent (mate_voice.js le pose)
 // « Et toi, tu viens d'où ? » : qui aime causer, ou t'aime bien, retourne la question (une fois par jour). La réponse est à talk_reply.js.
 export function askBack(s, i, k) {
   const tm = traitsOf(s, i).temper.k, T = today(s, i); if (T.said.has('ask') || !(/^(curious|jovial|gentle|dreamy)$/.test(tm) || opinionOf(s, i) >= 20)) return '';

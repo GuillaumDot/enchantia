@@ -31,6 +31,7 @@ background:radial-gradient(circle at 50% 34%,color-mix(in srgb,var(--rar,#5a4a36
 .trd-mid{display:flex;flex-direction:column;justify-content:flex-end;min-height:0;min-width:0;gap:6px}
 .trd-who{margin-bottom:auto;padding:2px 4px;text-align:center;text-shadow:0 1px 2px #000,0 0 9px #000,0 0 3px #000}.trd-who h4{margin:0 0 3px;font:600 16px/1.1 var(--fell,Georgia),serif;color:#f3c86c}.trd-who h4 small{margin-left:5px;font:italic 12px Georgia,serif;color:#d2bd98}
 .trd-who p{margin:0;font:italic 14px/1.34 Georgia,serif;color:#fbf2e2;text-wrap:balance;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.trd-who p.new{animation:trdin .35s}@keyframes trdin{from{opacity:0;transform:translateY(4px)}}
+.trd-ally{margin-top:3px;font:italic 12.5px/1.25 Georgia,serif;color:#d2bd98;animation:trdin .35s 1.2s backwards}.trd-ally:empty{display:none}
 .trd-it{padding:6px 8px;border-radius:10px;border:1px solid rgba(201,164,92,.3);background:rgba(16,11,7,.86)}.trd-it:empty{display:none}
 .ti-h{display:flex;align-items:center;gap:7px}.ti-h .inv-ico{font-size:30px}.ti-h div{min-width:0;flex:1}.ti-h b{display:block;font:600 14px/1.15 Georgia,serif;color:var(--rar,#f1e3c6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ti-h small{display:block;font:11.5px/1.25 Georgia,serif;color:#cdb991}.ti-s{display:flex;flex-wrap:wrap;gap:0 9px;margin-top:3px;font:11.5px/1.35 Georgia,serif;color:#d9c8a6}.ti-s span{white-space:nowrap}.ti-s .up{color:#9fd08a}.ti-s .dn{color:#e98a6a}

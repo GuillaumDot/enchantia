@@ -52,7 +52,7 @@ export const DONE = Object.freeze({
   food: ['Encore bon ! Merci, l\'ami.', 'Ça me sauve la journée.'], drink: ['Ahh… Ça fait du bien.', 'À ta santé !'], beg: ['Merci. Je n\'oublierai pas.', 'Les dieux te gardent.'],
   buy: ['Parfait. Je range ça à la maison.', 'Affaire conclue !']
 });
-export const OFF = Object.freeze({ here: ['C\'est ici que je descends. Merci !', 'Arrête-moi là ! Merci pour la route.', 'J\'y suis. Bonne route à toi !'], far: ['Tu tournes ? Je finis à pied, merci.', 'Je descends là, ce n\'est plus mon chemin.'], bad: ['Tout le monde descend…', 'Bon. À pied, alors.'] });
+export const OFF = Object.freeze({ inn: ['Je prends un lit ici, moi aussi. Merci pour la route !', 'La nuit tombe, je m\'arrête à l\'auberge. Merci !'], here: ['C\'est ici que je descends. Merci !', 'Arrête-moi là ! Merci pour la route.', 'J\'y suis. Bonne route à toi !'], far: ['Tu tournes ? Je finis à pied, merci.', 'Je descends là, ce n\'est plus mon chemin.'], bad: ['Tout le monde descend…', 'Bon. À pied, alors.'] });
 
 // Une phrase de la liste, tirée par h, ses {blancs} remplis par o.
 export function flagLine(L, h, o = {}) {

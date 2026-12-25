@@ -10,7 +10,7 @@ import { iconSvg } from './ui_icons.js';
 import { portraitOf } from './gfx_portrait.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { openDialog, closeDialog } from './ui_dialog.js';
-import { shelves, tally, strike } from './trade_deal.js'; import { talkClock } from './talk_clock.js';
+import { shelves, tally, strike } from './trade_deal.js'; import { talkClock } from './talk_clock.js'; import { sackless, pocketOf, POCKET } from './pocket.js';
 import { wantsOf } from './barter_need.js';
 import { some } from './barter_lines.js';
 import { TRADE_CSS } from './trade_css.js';
@@ -33,7 +33,7 @@ function ui(app) {
   for (const t of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'click', 'wheel']) el.addEventListener(t, (e) => e.stopPropagation(), { passive: true }); // rien ne passe au monde derrière
   const side = (cls) => { const b = h('section', 'trd-side ' + cls, el), hd = h('header', 'trd-hd', b); if (cls === 'his') R.face = h('i', 'trd-face', hd); const t = h('h3', '', hd), c = h('span', 'trd-cu', hd); const g = h('div', 'trd-grid', b); g.onscroll = () => fade(g); return { hd, t, c, g }; };
   R.his = side('his'); const m = h('main', 'trd-mid', el); R.mine = side('mine');
-  const w = h('div', 'trd-who', m); R.name = h('h4', '', w); R.say = h('p', '', w); R.it = h('div', 'trd-it', m);
+  const w = h('div', 'trd-who', m); R.name = h('h4', '', w); R.say = h('p', '', w); R.ally = h('div', 'trd-ally', w); R.it = h('div', 'trd-it', m);
   const b = R.bal = h('div', 'trd-bal', m); b.innerHTML = BEAM; R.pan = {}; for (const [d, c] of [['take', 'l'], ['give', 'r']]) { const p = h('div', 'trd-pan ' + c, b); p.innerHTML = CHAINS; R.pan[d] = { p, on: h('div', 'on', p) }; h('div', 'dish', p); R.pan[d].sum = h('p', '', p); }
   R.go = h('button', 'trd-go', m); R.go.onclick = () => conclude(app);
   const x = h('button', 'trd-x', R.mine.hd, '✕'); x.setAttribute('aria-label', 'Fermer'); x.onclick = () => { tap(); renderTrade.back(app); };
@@ -58,7 +58,8 @@ function draw(app, U) {
   }
   const face = portraitOf(app, i, true); R.face.hidden = !face; if (face) R.face.style.backgroundImage = `url(${face})`;
   R.his.t.textContent = V.stall ? 'Son étal' : V.shop ? 'Sa marchandise' : 'À céder'; purse(R.his.c, getNpc(s, i, N).copper | 0); purse(R.mine.c, getNpc(s, me, N).copper | 0);
-  U.grams = gearStats(s, me).grams; U.max = getPhysique(getNpc(s, me, {})).carryKg; if (U.sel && !U.cells.has(U.sel.d + U.sel.k)) U.sel = null; tallyUp(app, U);
+  U.bare = sackless(s.ext[me]); U.grams = U.bare ? pocketOf(s, me).grams : gearStats(s, me).grams; U.max = U.bare ? POCKET.grams / 1000 : getPhysique(getNpc(s, me, {})).carryKg; // sans sac : les mains et la ceinture (pocket.js)
+  if (U.sel && !U.cells.has(U.sel.d + U.sel.k)) U.sel = null; tallyUp(app, U);
 }
 const weigh = (B) => { let v = 0; for (const k in B) v += (itemInfo(k).grams || 0) * B[k]; return v; };
 
@@ -73,7 +74,7 @@ function tallyUp(app, U) {
   }
   for (const [k, c] of U.cells) { const d = k.startsWith('take') ? 'take' : 'give', q = U.B[d][k.slice(4)] | 0; c.classList.toggle('in', q > 0); c.classList.toggle('sel', !!U.sel && U.sel.d + U.sel.k === k); c.querySelector('.q').textContent = q || ''; }
   const [t, sub, cls] = label(s, U, T); R.go.textContent = ''; R.go.append(t); if (sub) h('small', '', R.go, sub); R.go.className = 'trd-go' + (cls ? ' ' + cls : ''); R.go.disabled = !T.ok;
-  const w = U.grams + weigh(U.B.take) - weigh(U.B.give), over = w > U.max * 1000; R.mine.t.textContent = 'Ton sac'; h('small', over ? 'over' : '', R.mine.t, `${kg(w)} / ${U.max} kg`); card(app, U);
+  const w = U.grams + weigh(U.B.take) - weigh(U.B.give), over = w > U.max * 1000; R.mine.t.textContent = U.bare ? 'Tes mains' : 'Ton sac'; h('small', over ? 'over' : '', R.mine.t, `${kg(w)} / ${U.max} kg`); card(app, U);
 }
 function label(s, U, T) { // [ce que fait le bouton, sa précision, son style]
   const him = getNpc(s, U.idx, N).copper | 0;
@@ -116,11 +117,11 @@ function hide(U) { U.on = false; U.idx = -1; U.el.classList.remove('on'); docume
 
 export function renderTrade(app, D) {
   const on = !!(D && D.src && D.idx >= 0 && MODES.test(D.mode)) && typeof document !== 'undefined', U = on ? ui(app) : app.trade; if (!on) { if (U && U.on) hide(U); return false; }
-  const s = app.state; if (!U.on || U.idx !== D.idx) { U.on = true; U.idx = D.idx; U.B = { take: {}, give: {} }; U.sel = null; U.sig = ''; talkClock.deal(s, D.idx); U.el.hidden = false; document.body.classList.add('trading'); requestAnimationFrame(() => U.on && U.el.classList.add('on')); }
+  const s = app.state; if (!U.on || U.idx !== D.idx) { U.on = true; U.idx = D.idx; U.B = { take: {}, give: {} }; U.sel = null; U.sig = ''; U.line = null; talkClock.deal(s, D.idx); U.el.hidden = false; document.body.classList.add('trading'); requestAnimationFrame(() => U.on && U.el.classList.add('on')); }
   D.x0 = 0; U.ref.name.textContent = D.src.title; h('small', '', U.ref.name, D.src.sub || ''); if (sigOf(s, U.idx) !== U.sig) draw(app, U); else tallyUp(app, U); renderTrade.step(app, D); return true;
 }
 renderTrade.step = (app, D) => { // par image : sa phrase, et les sacs s'ils ont bougé sans nous (un autre client, le bourg qui livre)
-  const U = app.trade; if (!U || !U.on) return; if (D.full !== U.line) { U.line = D.full; const p = U.ref.say; p.textContent = cap(D.full || ' '); p.classList.remove('new'); void p.offsetWidth; p.classList.add('new'); }
+  const U = app.trade; if (!U || !U.on) return; if (D.full !== U.line) { U.line = D.full; const p = U.ref.say; p.textContent = cap(D.full || ' '); p.classList.remove('new'); void p.offsetWidth; p.classList.add('new'); const a = D.side && D.side.of === D.full ? D.side : null; U.ref.ally.textContent = a ? `${a.name} : ${a.text}` : ''; } // le mot d'un compagnon (mate_voice.js) : la fenêtre cache le dialogue où il s'écrit
   if (++U.t % 30 === 0 && sigOf(app.state, U.idx) !== U.sig) draw(app, U);
 };
 renderTrade.back = (app) => { const D = app.dlg, U = app.trade; if (!U || !U.on || !D) return false; if (D.direct) closeDialog(app); else openDialog.pick(app, D.mode === 'trade' ? 'back' : 'bt:end'); return true; }; // venu de l'étal : on s'en va ; venu de la causerie : on y revient

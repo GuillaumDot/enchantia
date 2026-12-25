@@ -11,13 +11,13 @@ import { quench, cook } from './water_home.js';
 import { installWaterGoals, herd } from './water_goals.js';
 import { installMarket, table, fedToday } from './market_trip.js';
 import { installDine } from './tavern_meal.js'; import { installHalls, stepHalls } from './hall_life.js';
-import { innStay, stepInns } from './inn_stay.js'; import { installInns } from './inn_night.js';
+import { innStay, stepInns, bookBeds } from './inn_stay.js'; import { stepLift } from './cart_lift.js'; import { installInns } from './inn_night.js';
 
 // À appeler une fois (sim_core.installSim), après installMind et installUse : sans effet la deuxième fois.
 export function installChores(s) {
   stepBody.quench = quench; stepNeeds.cook = cook; stepNeeds.herd = herd; stepNeeds.table = table; stepEconomyDay.fed = fedToday;
   installWaterGoals(s); installMarket(s); installDine(s); installHalls(s);
-  stepCarter.inn = innStay; installInns(s);
+  stepCarter.inn = innStay; stepLift.lodge = bookBeds.join; installInns(s);
   if (s.taps && !s.taps.includes(feedWells)) s.taps.push(feedWells); // un puits empoisonné (crise du jour) est condamné
   return s;
 }

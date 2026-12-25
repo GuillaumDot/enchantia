@@ -13,7 +13,7 @@ import { lend } from './carter.js';
 import { rigCells, sideOf } from './cart_clear.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, ID = 0, TX = 1, TY = 2, HX = 3, HY = 4, R = 5, D = 6, K = 7;
-export const LIFT = Object.freeze({ seats: 2, near: 3, keep: 6, far: 8, town: 20 }); // places ; arrivé ; cases gagnées sans quoi il descend ; un bourg plus loin vaut la peine ; il va dans ce bourg
+export const LIFT = Object.freeze({ seats: 2, near: 3, keep: 6, far: 8, town: 20, home: 40 }); // places ; arrivé ; cases gagnées sans quoi il descend ; un bourg plus loin vaut la peine ; il va dans ce bourg ; il rentre dormir chez lui
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 export const aboard = (s, i) => { const e = s.ext[i]; return !!(e && e.lift); };
 
@@ -32,7 +32,7 @@ export function board(s, c, i, x, y) {
   if (s.rt) delete s.rt[i]; setNpc(s, i, { gridX: c.cx, gridY: c.cy }); return true;
 }
 function free(s, i, e, x, y) { const L = e.lift; delete e.lift; if (e.walk) { e.home = [x, y]; return; } if (e.cart === 0) delete e.cart; e.home = [L[HX], L[HY]]; if (s.rt) delete s.rt[i]; }
-// i descend de c. how : 'here' (arrivé) | 'far' (ce n'est plus son chemin) | 'bad' (la charrette ne roule plus).
+// i descend de c. how : 'here' (arrivé) | 'far' (ce n'est plus son chemin) | 'inn' (nuit à l'auberge) | 'bad' (la charrette ne roule plus).
 export function alight(s, c, i, how) {
   const e = s.ext[i], at = c.ps ? c.ps.indexOf(i) : -1; if (at >= 0) { c.ps.splice(at, 1); if (!c.ps.length) delete c.ps; } if (!e || !e.lift) return false;
   const q = s.blocked ? sideOf(s, rigCells(s), c, i, c.cx, c.cy) : null, x = q ? q[0] : c.cx, y = q ? q[1] : c.cy;
@@ -41,10 +41,13 @@ export function alight(s, c, i, how) {
   s.events.push({ t: 'cart_off', idx: i, id: c.id, how, x, y, tick: s.tick }); return true;
 }
 
+function night(s, c, i, e, L) { // le roulier dort à l'auberge (inn_stay.js) : son voyageur rentre s'il habite à côté, y prend un lit s'il peut le payer, sinon dort sous la bâche
+  const G = (s.ext[c.drv] || L).lg, h = e.house || [L[HX], L[HY]]; if (!G || e.walk) return ''; if (cheb(c.cx, c.cy, h[0], h[1]) <= LIFT.home) return 'here'; return s.minute % 10 < 2 && stepLift.lodge && stepLift.lodge(s, i, G[0]) ? 'inn' : '';
+}
 function ride(s, c, i) { // une minute à bord : '' s'il reste, sinon pourquoi il descend
   const e = s.ext[i], n = getNpc(s, i, N), f = n.bitFlags, L = e.lift;
   if (c.st >= 2 || c.drv < 0 || c.tip > 0 || c.bk > 0 || c.rob !== undefined || c.fl !== undefined || f & (FL.COMBAT | FL.FLEE | FL.PRISON)) return 'bad';
-  const d = cheb(c.cx, c.cy, L[TX], L[TY]); if (d <= LIFT.near) return 'here';
+  const d = cheb(c.cx, c.cy, L[TX], L[TY]); if (d <= LIFT.near) return 'here'; if (c.st === 1) { const w = night(s, c, i, e, L); if (w) return w; }
   if (c.st === 1 && (c.k === 0 || c.k === roadLen(c.r) - 1)) return d <= LIFT.town ? 'here' : 'far'; // la charrette fait halte au bourg
   if (L[R] !== c.r || L[D] !== c.d) { const g = rideGain(s, c, L[TX], L[TY]); if (g.gain < LIFT.keep) return 'far'; L[R] = c.r; L[D] = c.d; L[K] = g.k; } // carrefour, demi-tour
   if (!c.by && (c.k - L[K]) * c.d >= 0) return 'here';

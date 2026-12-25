@@ -33,14 +33,14 @@ const N = {}, E0 = Object.freeze({});
 // learn : objets qui comptent, au plus, pour le métier de marchandeur ; feat : vente d'un seul objet qui vaut épreuve ; warm : estime
 // gagnée au plus quand le héros cède à perte ; work : façon du forgeron, sur le prix du métal ; metal : lingots sans prix de référence
 export const DEAL = Object.freeze({ rare: 1.25, plenty: 0.8, least: 2, learn: 5, feat: 100, warm: 6, work: 1.25, metal: Object.freeze({ ingot_bronze: 7, ingot_silver: 60, ingot_starsteel: 150, leather: 5 }) });
-const HIDE = /^(copper|key|deed|letter|quest)/, SHUT = /^(copper|key|deed|letter|book|note|map|quest|wr_)/; // ce que le héros ne vend pas ; ce qu'un habitant n'étale pas
+const BAG = /^(hidebag|satchel)$/, HIDE = /^(copper|key|deed|letter|quest)/, SHUT = /^(copper|key|deed|letter|book|note|map|quest|wr_)/; // ce que le héros ne vend pas ; ce qu'un habitant n'étale pas
 const inv = (s, i) => (s.ext[i] || E0).inv || E0, purse = (s, i) => getNpc(s, i, N).copper | 0,
   value = (k) => { // une arme, une armure valent leur métal et la façon (la référence générale leur donne deux cuivres à toutes)
     const c = (WEAPON_MATRIX[k] || ARMOR_MATRIX[k]) && craftGear.cost(k); if (!c) return k.startsWith('helm_') ? (itemInfo(k).mat === 'iron' ? 15 : 4) : barterTrade.valueOf(k);
     let v = 0; for (const m in c) v += (DEAL.metal[m] ?? barterTrade.valueOf(m)) * c[m]; return Math.max(3, Math.round(v * DEAL.work));
   };
 const lent = (e, k) => (e.lz && e.lz[k] !== undefined ? 1 : 0) + (e.ln || []).reduce((a, r) => a + (r[2] === k ? r[3] : 0), 0); // loué, emprunté : à rendre
-const worn = (e, k) => (e.gear && Object.values(e.gear).includes(k)) || (isCloth(k) && wearing(e, k)) ? 1 : 0;
+const worn = (e, k) => (e.gear && Object.values(e.gear).includes(k)) || (isCloth(k) && wearing(e, k)) || (e.nosac && BAG.test(k) && !(e.inv[k === 'hidebag' ? 'satchel' : 'hidebag'] > 0)) ? 1 : 0; // le dernier sac de qui n'en avait pas : on le porte, il ne se vend pas (pocket.js)
 const tag = (s, i, k) => { const v = value(k), r = marketValue(s, i, k, v) / v; return r >= DEAL.rare ? 1 : r <= DEAL.plenty ? -1 : 0; };
 const how = (shop) => (shop ? 'buy' : 'offer');
 

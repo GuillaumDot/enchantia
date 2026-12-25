@@ -12,7 +12,7 @@ import { mates } from './squad.js';
 import { goOf } from './mate_go.js';
 import { pairOf, pairAdd, pairWord, cohAdd, cohesion } from './squad_bonds.js';
 import { bump } from './mate_ask.js';
-import { npcChoose } from './interact_npc.js';
+import { npcChoose } from './interact_npc.js'; import { noteNews } from './talk_thread.js';
 import { talkState, speak } from './mate_talk.js';
 import { ASIDE, JUDGE, TIES, fitLine } from './mate_talk_lines.js';
 
@@ -30,6 +30,7 @@ export function asideOf(s, i, k, r) {
   if (D.n >= VOICE_IN.most || s.tick - D.t < VOICE_IN.gap || (!/^(hire|hot)$/.test(kind) && (hash2D(i, s.day * 24 + k.length, (s.seed | 0) + D.n) >>> 0) % 2)) return null;
   const n = getNpc(s, i, A), p = getNpc(s, s.playerIdx, P), who = mates(s).filter((m) => { if (m === i) return false; const q = getNpc(s, m, B); return !(q.bitFlags & (FL.ASLEEP | FL.BEAST)) && !goOf(s, m) && Math.min(cheb(q, n), cheb(q, p)) <= VOICE_IN.near; });
   if (!who.length) return null; const pal = who.find((m) => kinWord(s, m, i) || (s.ext[m].town !== undefined && s.ext[m].town === e.town)), m = kind === 'who' && pal !== undefined ? pal : who[(s.day + D.n + i) % who.length];
+  if (k === 'news' && /Rien de bien neuf/.test(r.text || '')) return null; // rien à commenter (npc_news.js)
   if (kind === 'who') { if (pal !== undefined) kind = 'known'; else if (D.n) return null; }
   const text = fitLine(s, one(s, ASIDE[kind], m, i), m, i); D.n++; D.t = s.tick;
   s.events.push({ t: 'mate_say', idx: m, to: kind === 'hire' || kind === 'who' ? i : s.playerIdx, k: 'aside', text, late: 1.8, quiet: r.close ? 0 : 1, tick: s.tick });
@@ -53,4 +54,6 @@ export function voiceChoose(s, i, k) {
 }
 
 // Branché une fois (mate_answer.installMateAsk). Rien si c'est déjà fait.
-export function installMateVoice() { npcChoose.after = (s, i, k, r) => { const x = asideOf(s, i, k, r); if (x) r.aside = x; }; }
+export function installMateVoice() {
+  noteNews.near = (s, i) => { const p = getNpc(s, s.playerIdx, P); return mates(s).filter((m) => m !== i && !(getNpc(s, m, B).bitFlags & (FL.ASLEEP | FL.BEAST)) && cheb(getNpc(s, m, B), p) <= VOICE_IN.near); }; // les siens ont entendu la nouvelle avec lui
+  npcChoose.after = (s, i, k, r) => { const x = asideOf(s, i, k, r); if (x) r.aside = x; }; }

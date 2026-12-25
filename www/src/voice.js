@@ -78,7 +78,7 @@ export function hello(s, i, to = s.playerIdx) {
 const opens = (t) => /^(Hm|Bon|Soit|Ha|Hé|Eh|Oh|Ah|Bah|Pfff|Allez|Allons|Tiens|Ma foi|Pardi|Pour sûr|Vrai|Morbleu|Sacrebleu|Parbleu|Par |Flamme|Que les dieux|Dis donc|Miséricorde|Bonne mère|Écoute|Sache|Retiens|Voyons|Entre nous|Tu veux mon avis|Je vais te dire|Mer et|Coup de|Nom d|Tonnerre|…)/.test(t);
 const first = (t) => { const m = /^.*?[.!?…](?=\s|$)/.exec(t); return m ? m[0] : t; };
 
-const GRAVE = /[Pp]arlons d'autre chose|terre lui soit légère|encore mal|pris des miens|perdu des miens|m'a tout pris|tout perdu|repose au cimetière|On en a enterré|porte le deuil|n'ai plus personne|l'écorce des arbres|veillé les malades|jeté ma lance|n'en parle pas|sous (?:mon|son) aile|^Il y a eu |Récompense :/; // un deuil, un refus, un prix : ni « Ha ! » ni « parole »
+const GRAVE = /[Pp]arlons d'autre chose|terre lui soit légère|encore mal|pris des miens|perdu des miens|m'a tout pris|tout perdu|repose au cimetière|On en a enterré|porte le deuil|n'ai plus personne|l'écorce des arbres|veillé les malades|jeté ma lance|n'en parle pas|sous (?:mon|son) aile|[Jj]e t'écoute|^Il y a eu |Récompense :/; // un deuil, un refus, un prix : ni « Ha ! » ni « parole »
 // Habille la réplique t de la voix de i (h : un hachage de l'instant ; même h, même habit). o.bark : une bulle (le taciturne coupe à la
 // première phrase) ; o.plain : ni interjection ni tic. Le sens ne change jamais : on ajoute devant, on termine autrement, rien d'autre.
 export function voiced(s, i, t, h = 0, o = {}) {

@@ -160,7 +160,7 @@ export function knewDeed(s, i, t) {
 const said = (s) => { const T = transientOf(s); if (T.nvk && T.nvk.size > 6000) T.nvk = null; return T.nvk || (T.nvk = new Set()); }; // « être|nouvelle » : ce qu'il a déjà dit ou commenté
 // a apprend à b ce que b savait : une causerie sur trois de ceux qui n'ont rien de neuf à se dire (cross.more).
 export function crossKnown(s, a, b, h) {
-  if (!s.w || !s.w.nv || (h >>> 3) % 3 || (a < b) !== !!((h >>> 12) & 1)) return null; const has = new Set(carried(s, b));
+  if (!s.w || !s.w.nv || (s.ext[b] && s.ext[b].follow) || (h >>> 3) % 3 || (a < b) !== !!((h >>> 12) & 1)) return null; const has = new Set(carried(s, b));
   const L = carried(s, a).filter((id) => has.has(id)).map((id) => tidById(s, id)).filter((t) => t && t.lv >= 1 && !said(s).has(b + '|' + t.i) && !/^(realm|named|seen)$/.test(t.k) && s.day - t.d <= 3 && !/^(him|kin)$/.test(stanceOf(s, b, t).k)); if (!L.length) return null;
   const t = L[(h >>> 6) % L.length], S = stanceOf(s, b, t), line = factLine(s, t, placeOf(s, b)); if (!line || S.k === 'new') return null;
   const say = pick(KNEW[toneOf(s, b)] || KNEW.stoic, h >>> 4).replace('{c}', callOf(s, b, a)), src = S.k === 'hero' ? `${g(personOf(s, s.playerIdx).sex, 'L\'étranger', 'L\'étrangère')} l'a raconté ${ago(s, S.d)}.` : S.k === 'seen' ? 'Tout le bourg est au courant.' : S.k === 'road' || S.k === 'late' ? '' : whence(s, t, S, h);

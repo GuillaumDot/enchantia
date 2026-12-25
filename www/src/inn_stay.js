@@ -83,6 +83,7 @@ function supper(s, i, n, e, rm) { // la soupe et une chope au coin du feu
   G[6] |= 4; townTake(s, t, 'ale', INN.ale); setNpc(s, i, { hunger: Math.max(0, n.hunger - NEEDS.meal), thirst: Math.max(0, (n.thirst | 0) - 30) }); say(s, i, 'meal', rm, INN.meal);
 }
 
+function sign(s, i, e, n, rm, q) { const from = roomAt(n.gridX, n.gridY) ? rm.out : [realX(n.gridX), n.gridY]; e.lg = [rm.id, s.day, from[0], from[1], 0, 0, 0]; lay(e.lg, q); guestsOf(s).add(i); } // son lit est retenu
 // Le soir : qui cherche un lit, l'auberge la plus proche, les gens de la route d'abord. Retourne le nombre de nouveaux clients.
 export function bookBeds(s) {
   const L = guestsOf(s), h = s.minute / 60, C = []; let k = 0;
@@ -93,10 +94,15 @@ export function bookBeds(s) {
   }
   for (const [, i, rm] of C.sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
     const e = s.ext[i], q = walkOf(s, i) ? null : vacancy(s, rm, i); if (!q) continue; const n = getNpc(s, i, N), c = e.cart > 0 && cartOf(s, e.cart); if (!paidUp(s, e) && n.copper < INN.bed && !(c && c.c >= INN.bed)) continue; // sans le sou : dehors
-    const from = roomAt(n.gridX, n.gridY) ? rm.out : [realX(n.gridX), n.gridY]; e.lg = [rm.id, s.day, from[0], from[1], 0, 0, 0]; lay(e.lg, q); L.add(i); k++;
+    sign(s, i, e, n, rm, q); k++;
   }
   return k;
 }
+// Le passager d'une charrette dont le roulier dort à l'auberge id : il y prend un lit aussi, s'il peut le payer et s'il en reste (crochet cart_lift.stepLift.lodge).
+bookBeds.join = (s, i, id) => {
+  const e = s.ext[i], n = getNpc(s, i, N), L = guestsOf(s), h = s.minute / 60, rm = roomById(id); if (!e || !rm || !rm.in || e.lg || h < INN.from || h >= INN.till || n.copper < INN.bed || (L.no && L.no[i] === s.day) || n.bitFlags & (OFF | FL.COMBAT | FL.FLEE)) return false;
+  const q = vacancy(s, rm, i); if (!q) return false; sign(s, i, e, n, rm, q); return true;
+};
 // D'où il vient : le roulier, sa charrette où qu'elle soit ; les autres, leur case.
 export function backTo(s, i) { const e = s.ext[i], c = e.cart > 0 && cartOf(s, e.cart); return c ? [c.cx, c.cy] : [e.lg[2], e.lg[3]]; }
 function put(s, i, rm, act) { // hors de vue : à sa place en salle, ou couché
