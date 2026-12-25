@@ -20,7 +20,7 @@ color:var(--enc-text,#f3e2c0);font:13px Georgia,serif;transition:opacity .18s,tr
 .loot.on{opacity:1;transform:translate(0,-50%)}.loot:not(.on){pointer-events:none}
 .loot-hd{display:flex;align-items:center;gap:8px}.loot-hd b{flex:1;color:var(--gold-hi,#f0d28a);font-size:16px;font-variant:small-caps;letter-spacing:.06em}
 .loot-x{width:36px;height:36px;border-radius:18px;border:1px solid #5a4630;background:#1a130c;color:var(--gold-hi,#f0d28a);font-size:16px}
-.loot-sub{font-size:11px;color:var(--enc-dim,#a8926e);margin-top:-4px}.loot .inv-grid{grid-template-columns:repeat(4,minmax(0,1fr));overflow-y:auto;overflow-x:hidden;max-height:46vh}
+.loot-sub{font-size:11px;color:var(--enc-dim,#a8926e);margin-top:-4px}.loot .inv-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:max-content;overflow-y:auto;overflow-x:hidden;max-height:46vh}
 .loot .inv-cell .inv-ico{font-size:32px}.loot .inv-sl{font-size:9px;line-height:1.05;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--enc-dim,#a8926e)}.loot .inv-cell.sel{border-color:var(--gold-hi,#f0d28a)}
 .loot-nm{min-height:18px;font-size:12px;color:var(--gold-hi,#f0d28a);text-align:center}.loot-ft{display:flex;gap:6px}
 .loot-ft button{flex:1;min-height:42px;border-radius:8px;border:1px solid #6a5236;background:#1e160f;color:#e8d4b0;font:14px Georgia,serif}
