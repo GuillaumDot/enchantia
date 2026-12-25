@@ -47,7 +47,7 @@ export function talkBark(app, e, mesh) {
   const s = app.state, b = app.ctx && app.ctx.barks; if (!b) return false;
   const i = e.t === 'talk' ? e.a : e.idx, m = i >= 0 ? mesh(i) : null; if (!m || getNpc(s, i, N).bitFlags & BEAST) return false;
   const l = e.t === 'talk' ? e.line : e.t === 'yield' ? sayOf('yield', i + e.tick) : e.t === 'enrage' || e.t === 'spurn' ? sayOf(e.t, i + e.tick) : e.t === 'nomercy' ? e.line : e.t === 'hunt' ? mercyLine('chase', i + e.tick) : '';
-  if (!l) return false; showBark(b, m, l, e.t === 'enrage' || e.t === 'nomercy' || e.t === 'hunt' || (e.t === 'talk' && (e.k === 'mock' || e.k === 'bluff')));
+  if (!l) return false; showBark(b, m, l, e.t === 'enrage' || e.t === 'nomercy' || e.t === 'hunt' || (e.t === 'talk' && (e.k === 'mock' || e.k === 'bluff')), 0, -1, false, e.t === 'talk' && e.d >= 0 && e.d !== s.playerIdx);
   const r = retortOf(s, e), md = r && mesh(e.d); if (md) showBark(b, md, r, true, beatOf.late(s, e));
   return true;
 }

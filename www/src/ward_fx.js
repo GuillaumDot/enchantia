@@ -21,9 +21,9 @@ const SAY = {
 const WHAT = { bandit: 'des brigands', beast: 'une bête', hero: 'un rôdeur' };
 
 const meshOf = (app, s, i) => (i >= 0 && i < s.npcCount ? app.ctx.entityMeshes.get(getNpc(s, i, N).entityId) : null);
-function say(app, s, i, pool, hostile = false) {
+function say(app, s, i, pool, hostile = false, by = false) {
   const m = meshOf(app, s, i); if (!m || !m.visible || !app.ctx.barks) return;
-  showBark(app.ctx.barks, m, pool[(i + s.tick) % pool.length], hostile); m.userData.talkT = 2;
+  showBark(app.ctx.barks, m, pool[(i + s.tick) % pool.length], hostile, 0, -1, false, by); m.userData.talkT = 2;
 }
 function toast(app, msg) {
   const t = app.hud && app.hud.toast; if (!t) return;
@@ -37,7 +37,7 @@ export function feedWardFx(app, ev) {
   for (const e of ev) {
     if (e.t !== 'ward') continue;
     switch (e.k) {
-      case 'challenge': say(app, s, e.idx, SAY.challenge); break;
+      case 'challenge': say(app, s, e.idx, SAY.challenge, 'cry'); break;
       case 'doubt': say(app, s, e.idx, SAY.doubt); break;
       case 'woken': say(app, s, e.idx, SAY.woken); break;
       case 'open': {
@@ -53,7 +53,7 @@ export function feedWardFx(app, ev) {
         else if (e.tg === s.playerIdx) toast(app, '⚠ La sentinelle donne l\'alarme : toute la bande se lève !');
         break;
       }
-      case 'chat': say(app, s, e.idx, [e.line]); break; // deux rondes se croisent
+      case 'chat': say(app, s, e.idx, [e.line], false, true); break; // deux rondes se croisent
       case 'see': if (heroNear(s, e.x, e.y, HEAR)) say(app, s, e.idx, [e.line]); break;
       case 'spot': { // du haut du mur : ce qu'il voit, et de quel côté (lookout.js)
         say(app, s, e.idx, [e.line], true); const t = placeById(e.p); if (!t || !heroNear(s, t.x, t.y, (t.r | 0) + 20)) break;

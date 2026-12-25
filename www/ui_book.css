@@ -120,12 +120,18 @@ body.diorama .hud-hint { left: calc(var(--pad-l) + 150px); right: auto; transfor
 body .ia-tag.np { border: 0; background: none; box-shadow: none; padding: 0 6px 2px; opacity: 1; font: 16px/1.1 var(--fell); letter-spacing: .02em; color: #f1dfb6; text-shadow: 0 1px 2px #000, 0 0 8px #000, 0 0 14px rgba(0,0,0,.6); }
 body .ia-tag.np i { margin: 0; color: inherit; font-size: 18px; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.8); }
 body .ia-tag.np.foe, .bark .bk-n.foe, .bd-card.foe .bd-name { color: #f2876a; } body .ia-tag.np.ally, .bark .bk-n.ally, .bd-card.ally .bd-name { color: #bfe39a; }
-.bark { position: absolute; left: 0; top: 0; max-width: 250px; text-align: center; display: none; will-change: transform, opacity; }
-.bark .bk-t { display: inline-block; padding: 8px 22px 9px; font: italic 13.5px/1.3 Georgia, serif; color: #f3e8d2; text-shadow: 0 1px 2px #000;
-  background: radial-gradient(closest-side, rgba(14,10,7,.68), rgba(14,10,7,.44) 58%, rgba(14,10,7,0)); }
-.bark.hot .bk-t { color: #ffd9c8; background: radial-gradient(closest-side, rgba(64,14,8,.66), rgba(44,10,6,.42) 58%, rgba(44,10,6,0)); }
-.bark .bk-n { display: block; margin-top: -3px; font: 15px/1.1 var(--fell); color: #f1dfb6; text-shadow: 0 1px 2px #000, 0 0 8px #000; } .bark .bk-n:empty { display: none; }
-.bark .bk-l { position: absolute; left: 0; top: 0; height: 2px; margin-top: -1px; border-radius: 2px; transform-origin: 0 50%; background: linear-gradient(90deg, rgba(243,232,210,.15), rgba(243,232,210,.9)); box-shadow: 0 0 3px #000; } /* de la parole à la bouche, quand elle n'est pas juste au-dessus */
+/* La bulle, discrète : pas de cadre, un voile léger aux bords fondus (il porte le texte sur la neige, il ne se voit pas de nuit), un trait fin vers la
+   bouche. Claire quand on te parle, plus terne entre eux (.by), rougeâtre pour une menace (.hot) ; des bribes en italique (.low). Place, taille et
+   pointe : npc_barks.js. L'éclosion est sur .bk-w : .bark est déjà placée par transform. */
+.bark { --bk: rgba(16,12,9,.28); --bl: rgba(240,228,205,.5); position: absolute; left: 0; top: 0; display: none; width: max-content; will-change: transform, opacity; }
+.bark.by { --bl: rgba(217,207,189,.34); } .bark.hot { --bk: rgba(48,12,8,.34); --bl: rgba(255,165,140,.6); }
+.bk-w { position: relative; }
+.bk-c { margin: 3px; padding: 1px 6px 2px; border-radius: 8px; background: var(--bk); box-shadow: 0 0 7px 3px var(--bk); text-align: center; text-shadow: 0 0 2px rgba(0,0,0,.9), 0 1px 2px rgba(0,0,0,.9); }
+.bark .bk-t { display: block; margin: 0 auto; font: 13px/1.3 Georgia, serif; color: #f3ead8; text-wrap: balance; overflow-wrap: break-word; }
+.bark.by .bk-t { color: #d9cfbd; } .bark.hot .bk-t { color: #ffb8a2; } .bark.low .bk-t { font-style: italic; color: #c9bea9; }
+.bark .bk-n { display: block; font: 12px/1.15 var(--fell); letter-spacing: .03em; color: #d9bb7a; } .bark .bk-n:empty, .bark .bk-n[hidden] { display: none; }
+.bk-l { position: absolute; left: 0; top: -1.5px; width: 10px; height: 3px; transform-origin: 0 50%; background: var(--bl); clip-path: polygon(0 0, 100% 50%, 0 100%); } /* le trait vers celui qui parle */
+@media (prefers-reduced-motion: no-preference) { .bk-w.in { animation: bkIn .25s ease-out; } @keyframes bkIn { from { transform: translateY(3px); } } }
 .dlg-face { display: inline-block; width: 30px; height: 30px; flex: none; border-radius: 50%; background: #2a1f15 center / cover; border: 1.5px solid var(--gold, #c9a45c); box-shadow: 0 1px 6px #000; }
 /* Pendant un dialogue : l'interface s'efface, la scène et la parole restent. Rien n'est caché : un toucher la rend nette. */
 body.talking #hud > :not(.hud-toast) { opacity: .15; transition: opacity .35s; } body.talking #hud > :active { opacity: 1; }

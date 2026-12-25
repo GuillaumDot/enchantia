@@ -16,7 +16,7 @@ import { loopIt } from './audio_files.js';
 import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 const N = {}, R2 = 18 * 18, rnd = playSynth.rnd, CHAT = ['chat', 'yes', 'chat', 'laugh', 'ask', 'chat', 'chuckle', 'think', 'chat', 'no'];
-const barkOf = (ctx, m) => { const b = ctx.barks && ctx.barks.slots && ctx.barks.slots.find((x) => x.mesh === m && x.life > 0); return b && b.d ? b.d.textContent : ''; };
+const barkOf = (ctx, m) => (ctx.barks && ctx.barks.slots && ctx.barks.slots.find((x) => x.mesh === m && x.life > 0)) || null; // sa bulle : said = sa voix est partie (une suite qui attend n'en a pas encore)
 const L = { t: 0, from: 0, next: new Map(), talk: new Map(), eco: new Map(), ans: [], gap: 0, river: null, rt: 0, rd: 99 };
 // [volume du pas, hauteur, 1 = sabot / 2 = reptation] par espèce ; humains : héros 0,8, autres 0,5, enfants plus légers
 const STEP = { cow: [0.6, 0.7, 1], horse: [0.7, 0.75, 1], stag: [0.4, 0.9, 1], boar: [0.45, 0.85, 1], pig: [0.4, 0.95, 1], goat: [0.3, 1.15, 1], sheep: [0.3, 1.1, 1],
@@ -114,8 +114,8 @@ export function stepLifeAudio(app, A, play, dt) {
       if (!cries || L.gap <= 0) L.eco.set(i, eco);
       if (cries && L.gap <= 0) { cryAt(s, i, 'alert', m, eco === 'stalk' ? 0.35 : 0.8, play); L.gap = 0.5; made++; if (eco === 'flee') answer(s, i, 'alert', m, meshes); if (u.kind === 'chicken' || u.kind === 'crow') play.playAt('syn_flap', m.position.x, 1, m.position.z, 0.6); }
     }
-    const talking = !u.beast && u.talkT > 0, heard = !!L.talk.get(i);
-    if (talking && !heard && L.gap <= 0) { L.talk.set(i, true); if (play.say) { const b = barkOf(ctx, m); play.say(i, b || 'chat', b ? 'auto' : 'murmur'); } L.gap = 0.35; made++; } // toute bulle se fait entendre, à la voix de celui qui parle ; ce que le héros n'écoute pas (listen.js) n'est qu'un murmure
+    const talking = !u.beast && u.talkT > 0, bk = talking ? barkOf(ctx, m) : null, heard = bk ? !!bk.said : !!L.talk.get(i);
+    if (talking && !heard && L.gap <= 0) { L.talk.set(i, true); if (bk) bk.said = 1; if (play.say) play.say(i, bk ? bk.text : 'chat', bk ? 'auto' : 'murmur'); L.gap = 0.35; made++; } // toute bulle se fait entendre, à la voix de celui qui parle ; ce que le héros n'écoute pas (listen.js) n'est qu'un murmure
     if (!talking) L.talk.set(i, false);
     if (made || talking) continue;
     const snd = lifeSound(s, i, n, u, u.beast ? null : npcActivity(s, i)); if (!snd) { L.next.delete(i); continue; }
