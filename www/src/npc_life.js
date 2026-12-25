@@ -166,7 +166,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s ; 1,4 s quand on voit la porte ouverte) puis disparaît (render3d)
     u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = (ins && (!u.out || u.inT > (ctx.doorFx && ctx.doorFx.size ? 1.4 : 0.7)) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u, i))) || !heroSees(s, i); // sauf dans la maison ouverte (gfx_interior) ; caché et pas repéré : le héros ne le voit pas (stealth.js)
     if (!ins) { u.out = true; if (u.offU) ctx.roomShow.free(u); } // ressorti : il quitte le siège, le lit ou l'âtre
-    if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { u.d2 = d2 < 900 && !s.combat && tending.busy(s, i) ? d2 * 0.25 : d2; L.hum.push(u); } else { u.bgH = false; u.shT = undefined; } // budget d'humains dessinés ; un étal garni montre d'abord son vendeur et son client
+    if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { const mq = s._moot && s._moot.G.get(i); u.d2 = mq && mq.role !== 'crowd' ? 0 : d2 < 900 && !s.combat && tending.busy(s, i) ? d2 * 0.25 : d2; L.hum.push(u); } else { u.bgH = false; u.shT = undefined; } // budget d'humains dessinés ; un étal garni montre d'abord son vendeur et son client, une assemblée celui qui parle et celui qu'on juge
     if (!u.faction) { if (u.talkT > 0) u.talkT -= dt; if (u.lsT > 0) u.lsT -= dt; } // les siens aussi finissent leur phrase (sinon, ni assis ni couchés après la première)
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
@@ -201,7 +201,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (near && !u.near && L.gap <= 0 && !(a && a.with >= 0) && !(s._mt && s._mt.who === i) && !(u.talkT > 0) && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
     u.near = near;
   }
-  const K = HUMANS[ctx.tier | 0] ?? 14; // iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
+  const K = (HUMANS[ctx.tier | 0] ?? 14) + (ctx.barks && ctx.barks.hush ? 2 + 2 * (ctx.tier | 0) : 0); // une assemblée sur la place : un peu plus de monde ; iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
   budget(L.hum, K, dt);
   circleLook(L); if (!s.combat) chatter(L, s);
   saidFx(ctx, L, s, dt); // les phrases dites à quelqu'un, une par une (said_fx.js)

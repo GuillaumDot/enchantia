@@ -53,13 +53,13 @@ export function stepMoots(s) {
 }
 stepMoots.crowd = null; stepMoots.wait = null; stepMoots.back = null; // moot_go.js : fait venir ceux qui viennent ; attend-on encore quelqu'un ? l'orateur rentre chez lui
 function hold(s, it, dt) {
-  const T = tr(s), K = bookMoot.kind[it.k]; let B = T.B.get(it.i);
+  const T = tr(s), K = bookMoot.kind[it.k]; let B = T.B.get(it.i); if (it.off && !B) { bookMoot.drop(s, it); return 1; }
   if (!B && !it.o && dt < 2 && (it.z | 0) < MOOT.late && stepMoots.wait && stepMoots.wait(s, it)) { it.z = (it.z | 0) + 1; it.m++; if (stepMoots.crowd) stepMoots.crowd(s, it, dt); return 0; } // il arrive : on l'attend
   if (!B) { B = K && K.open(s, it); if (!B) { if (K && K.miss) K.miss(s, it); bookMoot.drop(s, it); return 1; } T.B.set(it.i, B); }
   const over = dt >= B.length * MOOT.gap, live = !over && mootOn.hero(s, it, 40);
   if (!it.o) { it.o = 1; if (live) tell(s, it, 'open', { idx: B[0].i }); }
-  if (stepMoots.crowd && !over) stepMoots.crowd(s, it, dt);
-  for (const to = Math.min(B.length - 1, Math.floor(dt / MOOT.gap)); it.n <= to;) {
+  if (stepMoots.crowd && !over && !it.off) stepMoots.crowd(s, it, dt);
+  for (const to = Math.min(B.length - 1, Math.floor(dt / MOOT.gap)); !it.off && it.n <= to;) { // délivré entre deux paroles : la suivante ne tombe pas
     const b = B[it.n++], r = b.run && b.run(s, it), q = r ? { ...b, ...r } : b; if (it.off) break; // la scène a tourné court (condamné délivré, orateur abattu)
     if (live && q.say) { T.said.set(it.t, { idx: q.i, say: q.say, day: s.day }); tell(s, it, q.k || 'say', { idx: q.i, to: q.to ?? -1, line: q.say, tone: q.tone || '' }); }
   }

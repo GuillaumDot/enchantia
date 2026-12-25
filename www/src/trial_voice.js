@@ -37,7 +37,7 @@ export function voiceOn(s) {
 // Bouton du contexte : { kind: 'moot', label, name, x, y, dist, id }.
 export function findMoot(s, p) {
   const it = voiceOn(s); if (!it) return null; const m = mootSpot(it), a = personIs(s, it.a), nm = a >= 0 ? personOf(s, a).first : '';
-  return { kind: 'moot', label: 'Prendre la parole', name: it.k === 'try' ? `Procès de ${nm}` : it.k === 'rope' ? `Exécution de ${nm}` : it.k === 'band' ? 'Conseil de la bande' : 'Assemblée', id: it.i, x: m.x, y: m.y, dist: Math.round(Math.hypot(m.x - p.gridX, m.y - p.gridY)), tier: PRIO.halt + 0.5 };
+  return { kind: 'moot', label: 'Prendre la parole', name: it.k === 'try' ? `Procès de ${nm}` : it.k === 'rope' ? `Exécution de ${nm}` : it.k === 'band' ? 'Conseil de la bande' : 'Assemblée', id: it.i, x: m.x, y: m.y, top: m.big ? 3.8 : 2.6, dist: Math.round(Math.hypot(m.x - p.gridX, m.y - p.gridY)), tier: PRIO.halt + 0.5 };
 }
 // Tant que le héros cherche ses mots (menu ouvert), la scène attend, une minute de jeu au plus.
 voiceOn.hold = (s, id) => { const it = itemOf(s, id); if (!it || it.sp || (it.hz | 0) >= 60) return false; if ((it.ho | 0) < 2) { it.ho = 2; it.hz = (it.hz | 0) + 1; } return true; };
