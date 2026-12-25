@@ -11,11 +11,13 @@ import { realX } from './fold.js';
 import { roomEnter, roomStay, roomLeave, pickSpot } from './room_walk.js';
 import { stepNpcRoutines } from './npc_routine.js';
 import { waypoint } from './mind_go.js';
+import { UNDER, surfX } from './under.js';
 import { recOf } from './causes.js';
 import { membersOf } from './guild.js';
 import { feedGuild } from './guild_job.js';
 import { feedHeist } from './guild_hero.js';
 import { stepFind } from './guild_find.js';
+import './guild_drain.js';
 import { DEN, denRoom, denPlaces } from './guild_den.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, Z = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, AWAKE = /^(social|eat|wander|wake|shelter|drink|sleep|work)$/;
@@ -38,8 +40,8 @@ export function denCrew(s, gid, r = recOf(s, gid)) {
 function duties(s) {
   const key = s.day * 1440 + Math.floor(s.minute); if (s._gn && s._gn.key === key) return s._gn.M;
   const M = new Map(); s._gn = { key, M }; const h = hourOf(s); if (h < NIGHT.boss[0] || h > NIGHT.mate[1] || s.playerIdx < 0) return M;
-  const p = getNpc(s, s.playerIdx, Z), R = s.w && s.w.cz && s.w.cz.g; for (const g in R || {}) {
-    const r = R[g]; if (r.k !== 'gang') continue; const T = SETTLEMENTS[r.t[1]], rm = denRoom(r); if (!T || !rm || Math.max(Math.abs(T.x - p.gridX), Math.abs(T.y - p.gridY)) > NEAR + (T.r | 0) + 8) continue;
+  const p = getNpc(s, s.playerIdx, Z), hx = surfX(p.gridX), R = s.w && s.w.cz && s.w.cz.g; for (const g in R || {}) {
+    const r = R[g]; if (r.k !== 'gang') continue; const T = SETTLEMENTS[r.t[1]], rm = denRoom(r); if (!T || !rm || Math.max(Math.abs(T.x - hx), Math.abs(T.y - p.gridY)) > NEAR + (T.r | 0) + 8) continue;
     const P = denPlaces(rm), all = [...P.seats, ...P.stand]; for (const [i, k] of denCrew(s, +g, r)) M.set(i, { rm, k, L: k === 'boss' && P.trunk ? [P.trunk, ...all] : all });
   }
   return M;
@@ -82,15 +84,15 @@ denStep.plan = (s, i, r) => {
 const home = (s, i) => { const e = s.ext[i], h = e.home || (e.town !== undefined ? [SETTLEMENTS[e.town].x, SETTLEMENTS[e.town].y] : null); if (!h) return false; setNpc(s, i, { gridX: h[0], gridY: h[1] }); if (s.rt) s.rt[i] = undefined; return true; }; // rentré chez lui, sans témoin
 // Chaque minute, autour du héros : qui a son soir au repaire et que personne ne voit y est déjà ; qui y serait resté rentre chez lui.
 export function stepDen(s) {
-  const p = s.playerIdx; if (p < 0 || !s.w || !s.w.cz) return 0; stepFind(s); const M = duties(s), me = getNpc(s, p, Z), hx = me.gridX, hy = me.gridY, cheb = (x, y) => Math.max(Math.abs(x - hx), Math.abs(y - hy)), inside = roomAt(hx, hy); let k = 0;
+  const p = s.playerIdx; if (p < 0 || !s.w || !s.w.cz) return 0; stepFind(s); const M = duties(s), me = getNpc(s, p, Z), low = me.gridX < UNDER.EDGE, hx = surfX(me.gridX), hy = me.gridY, cheb = (x, y) => Math.max(Math.abs(x - hx), Math.abs(y - hy)), inside = roomAt(me.gridX, hy); let k = 0; // low : le héros est sous terre, à l'aplomb du bourg ; il ne voit personne
   if (s.minute % 10 === 0) for (const g in s.w.cz.g) { // la nuit est finie, ou le héros est loin : plus personne en bas
     const r = s.w.cz.g[g], rm = r.k === 'gang' ? denRoom(r) : null; if (!rm || inside === rm) continue; const away = cheb(rm.x, rm.y) > NEAR;
     for (const i of membersOf(s, +g)) { const n = getNpc(s, i, N); if (denRoom.holds(rm, n) && !M.has(i) && away && !(n.bitFlags & (FL.PRISON | FL.COMBAT)) && home(s, i)) k++; }
   }
   if (s.combat || !s.rt) return k;
   for (const [i, v] of M) {
-    const n = getNpc(s, i, N), at = roomAt(n.gridX, n.gridY); if (at === v.rm || cheb(v.rm.x, v.rm.y) >= NEAR || inside === v.rm || cheb(v.rm.out[0], v.rm.out[1]) <= 5) continue;
-    const seen = cheb(realX(n.gridX), n.gridY) <= NEAR && !(at && at !== inside); if (seen) continue; // on le voit : il y va à pied
+    const n = getNpc(s, i, N), at = roomAt(n.gridX, n.gridY); if (at === v.rm || cheb(v.rm.x, v.rm.y) >= NEAR || inside === v.rm || (!low && cheb(v.rm.out[0], v.rm.out[1]) <= 5)) continue;
+    const seen = !low && cheb(realX(n.gridX), n.gridY) <= NEAR && !(at && at !== inside); if (seen) continue; // on le voit : il y va à pied
     const q = v.L.find((c) => !pickSpot.taken(s, v.rm, c[0], c[1], i, DEN.k)); if (!q) continue;
     setNpc(s, i, { gridX: roomAt.x(v.rm, q[0], DEN.k), gridY: q[1], bitFlags: n.bitFlags & ~FL.ASLEEP }); k++;
     const r = s.rt[i]; if (r) Object.assign(r, { in: 2, dnr: 1, sv: null, tvo: v.rm.out, act: 'serve', path: null, rw: { rid: v.rm.id, to: [q[0], q[1]], k: DEN.k, use: q[4], ix: q[2], iy: q[3], go: 0, t: s.tick, act: 'serve' } });

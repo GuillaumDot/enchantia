@@ -2,11 +2,12 @@
 // sous le plancher, la nuit, dans la grange où ils se retrouvent ; de jour, avoir l'œil d'un traqueur ; ou payer la langue d'un aubergiste ou d'un
 // mendiant. Trouvée, la trappe se voit et l'escalier y mène (stairs.js, r.kn = la pièce connue du héros ; oubliée quand la bande déménage).
 // En bas, la bourse commune : y toucher sous leurs yeux, c'est la bagarre ; en leur absence, ils déménagent le lendemain. Le héros peut aussi parler
-// au guet (guild_talk.js) : le repaire tombe dans la nuit. denGate(s, town) dit à qui arrive par les égouts où l'on débouche (réseau des égouts).
+// au guet (guild_talk.js) : le repaire tombe dans la nuit. Par les égouts : guild_drain.js.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { roomAt, roomById } from './interiors.js';
+import { UNDER } from './under.js';
 import { findStair } from './stairs.js';
 import { addMapPin } from './explore.js';
 import { discLevel, D, gainXp } from './disciplines.js';
@@ -36,12 +37,13 @@ export function findDen(s, G, how) {
 // Chaque minute (guild_night.stepDen) : la trappe suit ce que sait le héros ; dans la grange même, il entend ou voit ; en bas, on lui demande ce qu'il veut.
 export function stepFind(s) {
   const mg = mineG(s), mr = mg >= 0 ? recOf(s, mg) : null; if (mr && mr.k === 'gang' && mr.dn && mr.kn !== mr.dn) findDen(s, { gid: mg, r: mr }, 'moved'); // les siens ont déménagé : on le lui dit
-  const p = hero(s), rm = roomAt(p.gridX, p.gridY); if (!rm || rm.town === undefined) return false; const G = denUnder(s, rm), kn = denKnown(s, G); roomAt.hatch(rm, kn);
+  const p = hero(s), rm = roomAt(p.gridX, p.gridY); if (!rm && stepFind.deep && p.gridX < UNDER.EDGE) return stepFind.deep(s, p); if (!rm || rm.town === undefined) return false; const G = denUnder(s, rm), kn = denKnown(s, G); roomAt.hatch(rm, kn);
   if (!G || p.bitFlags & FL.ASLEEP) return false; const L = denFolk(s, G.gid), lv = roomAt.lv(rm, p.gridX);
   if (lv === DEN.k) { const w = L.find((i) => !(getNpc(s, i, N).bitFlags & FL.ASLEEP)); if (w !== undefined && s._ghi !== s.day) { s._ghi = s.day; s.events.push({ t: 'guild', k: 'greet', p: rm.town, g: G.gid, idx: w, mine: mg === G.gid ? 1 : 0, tick: s.tick }); } return false; }
   if (kn || lv) return false; if (L.length) return findDen(s, G, 'voices');
   return discLevel(s, s.playerIdx, D.TRAQUE) >= FIND.eye && (hash2D(s.day * 1440 + Math.floor(s.minute), rm.id, s.seed ^ 0x3e1) >>> 0) % FIND.look === 0 && findDen(s, G, 'eye');
 }
+stepFind.deep = null; // au fond de l'égout (guild_drain.js)
 
 // Le coffre commun (room_use.useRoom, usage 'gang') : { ok, text }. Des yeux sur lui : un avertissement, puis la bagarre.
 export function takePurse(s, idx, rm) {
@@ -55,6 +57,4 @@ export function takePurse(s, idx, rm) {
 }
 // Ce que le héros fait savoir au guet du bourg id : la descente est pour cette nuit. Rend la prime versée (à la caisse du bourg de payer).
 export function denounce(s, by, G, pay) { G.r.sp = 100; delete G.r.br; delete G.r.rd; note(s, 'told', G.gid, { town: G.r.t[1], by }); s.events.push({ t: 'guild', k: 'told', p: G.r.t[1], g: G.gid, by, coins: pay, tick: s.tick }); return pay; }
-// Pour qui vient par les égouts (LINK égouts : findDrain.more) : la case du repaire, écrite, et celle de sa trappe ; null si le héros ne le connaît pas.
-export function denGate(s, town) { const G = guildOf(s, town), rm = G && denRoom(G.r); return rm && denKnown(s, G) ? { rid: rm.id, town, x: rm.stair.x, y: rm.stair.y, X: roomAt.x(rm, rm.stair.x, DEN.k) } : null; }
 export const denName = (r) => { const rm = roomById(r.dn); return (rm && { barn: 'la grange', granary: 'le grenier', workshop: 'l\'atelier', mill: 'le moulin', farm: 'la ferme', house: 'une maison', cottage: 'une chaumière', smithy: 'la forge', herbalist: 'l\'herboristerie' }[rm.type]) || 'une maison'; }; // « sous la grange »

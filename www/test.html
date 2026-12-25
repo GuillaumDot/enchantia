@@ -1669,16 +1669,17 @@ Object.assign(EXPORTS, {
   talk_reply: 'fareOf hail replyChoices replyChoose' });
 // <<< fil de la conversation
 // >>> faction de voleurs : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('guild_den', 'guild', 'guild_job', 'guild_night', 'guild_find', 'guild_hero', 'guild_talk'); ALL.push('guild_den', 'guild', 'guild_job', 'guild_night', 'guild_find', 'guild_hero', 'guild_talk', 'guild_fx');
+CORE.push('guild_den', 'guild', 'guild_job', 'guild_night', 'guild_find', 'guild_hero', 'guild_talk', 'guild_drain'); ALL.push('guild_den', 'guild', 'guild_job', 'guild_night', 'guild_find', 'guild_hero', 'guild_talk', 'guild_fx', 'guild_drain');
 Object.assign(EXPORTS, {
   guild_den: 'DEN densOf denRoom pickDen denPlaces moveDen',
   guild: 'GUILD wealthOf guildSize thiefRec guildOf membersOf poolOf leaveGuild foundGuild seedGuilds stepGuildDay',
   guild_job: 'JOB suspect catchChance crewOf workNight nightJobs guildHour feedGuild raidDue callOut raid tattle',
   guild_night: 'NIGHT denCrew denDuty stepDen installDen',
-  guild_find: 'FIND denUnder denKnown denFolk findDen stepFind takePurse denounce denGate denName',
+  guild_find: 'FIND denUnder denKnown denFolk findDen stepFind takePurse denounce denName',
   guild_hero: 'HEIST heroGuild heroRank joinGuild softGuard jobTalk hush feedHeist takeShare hotGoods fenceGoods quitGuild betrayGuild',
   guild_talk: 'PRICE guildChoices guildChoose',
-  guild_fx: 'guildFx' });
+  guild_fx: 'guildFx',
+  guild_drain: 'LINK plankOf findPlank pushPlank linkSewer' });
 // <<< faction de voleurs
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }

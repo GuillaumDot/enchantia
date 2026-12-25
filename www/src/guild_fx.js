@@ -2,7 +2,7 @@
 // une descente du guet dans le bourg où il se trouve. Appelé par home_fx.feedHomeFx ; do_ : { toast, say, near }. Aucun état de jeu.
 import { placeName } from './repute.js';
 
-const FOUND = Object.freeze({ voices: 'Des voix, sous le plancher… Il y a une trappe sous l\'échelle : le repaire des voleurs.', eye: 'La poussière est foulée au pied de l\'échelle. Dessous, une trappe : le repaire des voleurs.', moved: 'Les tiens ont changé de repaire. Il est marqué sur ta carte.' });
+const FOUND = Object.freeze({ voices: 'Des voix, sous le plancher… Il y a une trappe sous l\'échelle : le repaire des voleurs.', eye: 'La poussière est foulée au pied de l\'échelle. Dessous, une trappe : le repaire des voleurs.', drain: 'On parle, derrière ces planches… Le repaire des voleurs donne sur l\'égout.', moved: 'Les tiens ont changé de repaire. Il est marqué sur ta carte.' });
 const ASK = ['Qui t\'a montré ce chemin ?', 'Tu t\'es perdu, l\'ami ?', 'Garde tes mains où je les vois.'], HAIL = ['Ah, te voilà.', 'Ferme la trappe derrière toi.', 'Personne ne t\'a suivi ?'];
 const IN = 70, many = (n, a, b) => (n > 1 ? `${n} ${b}` : `${n} ${a}`); // IN : cases du centre du bourg où la nouvelle s'entend
 
