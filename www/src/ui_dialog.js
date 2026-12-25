@@ -80,7 +80,7 @@ function edge(D, q) { // fondus : du texte au-dessus, du texte dévoilé dessous
 // La réplique entière est posée d'avance, mots invisibles : la mise en page ne bouge plus pendant la frappe (plus de mot qui saute à la ligne).
 function say(D, text, add) {
   const from = add ? D.full.length + (D.full ? 1 : 0) : 0; D.full = add && D.full ? D.full + ' ' + text : text || '';
-  const z = D.el && D.el.querySelector('.dlg-side'); if (z) z.remove();
+  D.side = null; const z = D.el && D.el.querySelector('.dlg-side'); if (z) z.remove();
   if (!add) { D.shown = 0; D.pace = []; D.wi = 0; D.tw = 0; D.ws = []; D.ln = -1; D.pin = true; D.hand = false; D.to = 0; }
   const P0 = paceOf(D.full, from); D.pace.push(...P0); const q = D.el && D.el.querySelector('.dlg-say>p'); if (!q) return;
   if (!add) { q.textContent = ''; q.scrollTop = 0; q.className = ''; } else if (from) q.append(' ');
