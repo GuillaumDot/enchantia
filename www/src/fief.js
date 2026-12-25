@@ -69,6 +69,7 @@ export function employBlock(s, d, i) {
   const n = getNpc(s, i, N), e = s.ext[i] || {};
   if (!d || d.owner !== s.playerIdx) return 'Tu n\'as pas de domaine ici.';
   if (!(n.bitFlags & FL.ALIVE) || (n.ageLife & 7) < 3 || !(n.bitFlags & FL.CIVIL) || n.bitFlags & FL.EMPLOYEE || e.follow) return 'Non merci.';
+  if (e.job === 'merc') return 'J\'ai déjà un engagement.'; // il est à sa compagnie (merc.js)
   if (d.employees.length >= MATH_CAPS.DOMAIN_EMPLOYEES) return 'Tu as déjà douze personnes à ton service.';
   const st = e.town !== undefined ? standing(s, e.town) : '';
   if (st === 'hated') return 'Travailler pour toi ? Plutôt mendier.';

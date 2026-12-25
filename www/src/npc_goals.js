@@ -20,7 +20,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, M = {}, P = {};
 const G = Object.fromEntries(GOODS.map((k, i) => [k, i]));
 const TOWNS = SETTLEMENTS.filter((t) => t.r > 0);
 const OUT = new Set(['bandit', 'raider_bow', 'cultist', 'warlord']);
-const BAND_WAS = { ruin: 'des paysans ruinés', desert: 'des soldats de la garde', banned: 'des bannis', hunger: 'des affamés' };
+const BAND_WAS = { ruin: 'des paysans ruinés', desert: 'des soldats de la garde', banned: 'des bannis', hunger: 'des affamés', merc: 'des mercenaires sans solde, près' };
 const WEAPON = { hunter: 'un arc de frêne', scout: 'une dague courte', guard: 'une lance neuve', bandit: 'une hache', merchant: 'une épée pour la route' };
 const SITE_JOB = { inn: 'Je tiens le relais : les rouliers ont soif et faim, été comme hiver.', lumber: 'On abat le bois que réclament les bourgs.', shrine: 'Je suis venu prier à l\'autel.',
   fisher: 'Je pêche au lac ; le poisson sec se vend bien l\'hiver.', mine: 'On tire le minerai de la montagne.', nomad: 'On roule d\'un bourg à l\'autre avec nos charrettes.',

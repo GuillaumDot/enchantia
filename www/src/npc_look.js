@@ -19,7 +19,7 @@ const DYE = [0x6a2a24, 0x2e3e5a, 0x3a5a3a, 0x6a5a2a, 0x4a2e4a, 0x7a4a24, 0x35555
 const TRIM = [0xb0a890, 0x9a7a3a, 0x5a1c1c, 0x24304a, 0x2a2420, 0x8a8468]; // galons
 const LIVERY = [[0x6a1c1c, 0xb0a890], [0x24365a, 0x9a7a3a], [0x2e4a30, 0xb0a890], [0x5a4a1e, 0x1e1e22], [0x3a2a4a, 0x9a7a3a], [0x1e1e22, 0x6a1c1c]]; // livrée des gardes d'un même bourg : [champ, galon]
 const HEM = { tunic: 0.65, robe: 0.03, tabard: 0.49, rags: 0.67, vest: 0.92, apron: 0.55 }; // bas de la surcouche (m, pose de repos) : place du galon d'ourlet
-const DIRT = { beggar: 0.9, bandit: 0.7, raider_bow: 0.7, smith: 0.5, farmer: 0.45, hunter: 0.45, wanderer: 0.35, child: 0.35, warlord: 0.3, scout: 0.3, guard: 0.2 }; // crasse des habits (défaut 0,12)
+const DIRT = { beggar: 0.9, bandit: 0.7, raider_bow: 0.7, smith: 0.5, farmer: 0.45, hunter: 0.45, wanderer: 0.35, child: 0.35, warlord: 0.3, scout: 0.3, guard: 0.2, merc: 0.4 }; // crasse des habits (défaut 0,12)
 const GEAR_TINT = { bronze: 0x9a6a38, iron: 0x7a7e84, steel: 0x9aa0a8, silver: 0xb8bcc4, starsteel: 0x8aa4c8 }; // métal de l'armure portée
 const LEATHER = [0x4a3020, 0x3a2618, 0x5a3e26, 0x2e2018];
 const IRON = 0x7a7e84, STEEL = 0x9aa0a8, RUST = 0x6a5040, GOLD = 0x9a7a3a;
@@ -57,6 +57,7 @@ const ROLES = {
   raider_bow: { head: ['hood', 'bandana'], over: 'rags', armor: 1, cloak: 0.5, back: 'quiver', weapon: 'wpn_bow', idle: 'idle_breath', paint: 0.5, dirt: 1 },
   cultist: { head: ['cowl'], over: 'robe', armor: 0, cloak: 0, back: 'none', tool: 'dagger', idle: 'idle_breath', paint: 1 },
   king: { head: ['circlet'], over: 'tabard', armor: 3, cloak: 1, fur: 1, back: 'none', weapon: 'wpn_sword', idle: 'guard' }, // le roi (crown.js) : cercle d'or, manteau fourré, plates d'acier
+  merc: { head: ['kettle', 'nasal', 'skullcap', 'hood', 'none'], over: 'tabard', armor: 2, cloak: 0.6, back: 'bedroll', weapon: 'wpn_sword', off: 'wpn_shield', idle: 'guard' }, // mercenaire (merc.js) : la cotte de sa compagnie sur des pièces dépareillées, sa couche sur le dos
   mayor: { head: ['cap', 'none'], over: 'robe', armor: 0, cloak: 0.8, fur: 1, back: 'satchel', idle: 'idle_breath' }, // le maire (mayor.js) : robe et col fourré
   consort: { head: ['circlet'], over: 'robe', armor: 0, cloak: 1, fur: 1, back: 'none', idle: 'idle_breath' }, // la famille royale (royals.js)
   prince: { head: ['circlet', 'none'], over: 'tabard', armor: 2, cloak: 0.7, fur: 1, back: 'none', weapon: 'wpn_sword', idle: 'guard' },

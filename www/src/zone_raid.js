@@ -57,7 +57,7 @@ export function stepRaids(s, Z, t) {
   return Q.m.length;
 }
 function march(s, Z, m, t) { // false : la troupe se défait
-  m.id = m.id.filter((i) => living(s, i)); if (!m.id.length) { drop(s, m); return false; }
+  m.id = m.id.filter((i) => living(s, i) && (m.mc === undefined || (s.ext[i].grp === m.mc && !s.ext[i].follow))); if (!m.id.length) { drop(s, m); return false; } // m.mc : qui a quitté la compagnie quitte la troupe
   const T = SETTLEMENTS[m.t], g = groupsOf(s, true).G.get(m.g);
   if (m.ph === 0) { if (t.h >= m.h) { if (!g) return false; m.id = m.id.filter((i) => !expWith(s, i)); if (m.id.length < RAID.min) return false; m.ph = 1; // l'un d'eux est peut-être parti ailleurs dans la nuit (expedition.js)
       m.w = trip([T.x, T.y], [g.x, g.y], t.h); } return true; }
@@ -93,10 +93,11 @@ function drop(s, m) { // tous morts en chemin : ce qu'ils portaient reste où il
 }
 // Au bourg : ce qui avait été volé retourne aux réserves et à la caisse, la moitié des pièces et les armes à la troupe, puis la prime.
 function home(s, Z, m) {
-  const T = townOf(s, m.t), o = m.o || { c: 0, f: 0, l: {}, it: {} }, n = m.id.length, purse = Math.floor(o.c * (1 - RAID.town)); let pay = 0;
+  const T = townOf(s, m.t), o = m.o || { c: 0, f: 0, l: {}, it: {} }, n = m.id.length, purse = Math.floor(o.c * (1 - RAID.town)); let pay = 0, sum = 0;
   T.c += o.c - purse; T.g[1] = r1(T.g[1] + o.f); for (const k in o.l) T.g[k] = r1(T.g[k] + o.l[k]);
-  if (m.won) { const rw = closeBounty(s, m.t, m.g); pay = townWage(s, m.t, rw); }
-  m.id.forEach((i, j) => { setNpc(s, i, { copper: getNpc(s, i, N).copper + Math.floor((purse + pay) / n) + (j < (purse + pay) % n ? 1 : 0) }); });
+  if (m.won) { const rw = closeBounty(s, m.t, m.g); pay = townWage(s, m.t, m.mc !== undefined ? Math.min(rw, m.rw) : rw); }
+  sum = purse + pay; if (m.mc !== undefined && stepRaids.purse) sum = stepRaids.purse(s, m, sum, pay); // une compagnie : le gros va à sa bourse (merc_work.purseOf)
+  m.id.forEach((i, j) => { setNpc(s, i, { copper: getNpc(s, i, N).copper + Math.floor(sum / n) + (j < sum % n ? 1 : 0) }); });
   const e = s.ext[m.id[0]]; for (const k in o.it) (e.inv || (e.inv = {}))[k] = (e.inv[k] | 0) + o.it[k];
   znOf.tell(s, 'raiders', Z.f[m.i][FI.Z], { on: 'home', town: m.t, grp: m.g, idx: m.id[0], n, pay, loot: Math.round(o.c + o.f * 2), won: m.won ? 1 : 0 });
 }
@@ -110,7 +111,7 @@ function escort(s, Q, t) {
   for (const c of L) {
     const R = ROADS[c.r]; if (c.esc || c.st !== 0 || !R || c.c < RAID.guard * 3 || inView(s, c.x, c.y)) continue; const from = KEY[c.d > 0 ? R.a : R.b], T = SETTLEMENTS[from];
     if (!T || lossOf(s, from) < BOUNTY.loss / 2 || Math.hypot(T.x - c.x, T.y - c.y) > T.r + 14) continue; let load = 0; for (const g in c.g) load += c.g[g]; if (load < RAID.load) continue;
-    const i = volunteers(s, from, 1)[0]; if (i === undefined) continue;
+    const i = (stepRaids.swords ? stepRaids.swords(s, T) : undefined) ?? volunteers(s, from, 1)[0]; if (i === undefined) continue; // un mercenaire sans contrat, sinon quelqu'un du bourg
     c.c -= RAID.guard; setNpc(s, i, { copper: getNpc(s, i, N).copper + RAID.guard }); c.esc = 1; Q.e[c.id] = [i, t.h + 30, from]; k++;
     s.events.push({ t: 'escort', id: c.id, idx: i, town: from, tick: s.tick });
   }

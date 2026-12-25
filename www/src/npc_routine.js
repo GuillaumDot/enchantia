@@ -23,6 +23,7 @@ const SCHED = {
   guard: [[0, 'watch'], [2, 'sleep'], [8, 'wake'], [8.5, 'drill'], [10, 'patrol'], [12, 'eat'], [13, 'patrol'], [19, 'social'], [21, 'watch']], // drill : l'exercice dans la cour (drill.js)
   roamer: [[0, 'sleep'], [6, 'wake'], [6.5, 'wander'], [12, 'eat'], [13, 'wander'], [19, 'social'], [22.5, 'sleep']],
   hostile: [[0, 'sleep'], [7, 'wake'], [7.5, 'wander'], [12, 'social'], [14, 'patrol'], [19, 'social'], [23, 'sleep']],
+  merc: [[0, 'sleep'], [6, 'wake'], [7, 'eat'], [7.5, 'patrol'], [9.5, 'work'], [12, 'eat'], [13, 'work'], [19, 'social'], [22.5, 'sleep']], // une compagnie : la ronde du camp, son poste, la veillée au feu (merc.js)
   child: [[0, 'sleep'], [7, 'wake'], [7.5, 'play'], [12, 'eat'], [13, 'play'], [19, 'social'], [21, 'sleep']],
   beast: [[0, 'sleep'], [5, 'graze'], [21, 'sleep']],
   wolf: [[0, 'hunt'], [5, 'sleep'], [17.5, 'wake'], [18.5, 'hunt']], // nocturne : dort le jour à la tanière, chasse la nuit
@@ -32,7 +33,7 @@ const SCHED = {
   dusk: [[0, 'sleep'], [4.5, 'hunt'], [9.5, 'rest'], [16.5, 'hunt'], [22.5, 'sleep']], sun: [[0, 'sleep'], [7.5, 'hunt'], [11.5, 'rest'], [15, 'hunt'], [19.5, 'sleep']], ward: [[0, 'rest']], // faune (champ day de fauna.js) : renard et lynx à l'aube et au crépuscule, basilic au soleil ; ward : le golem à son poste, jour et nuit
   ...WATCH_SCHED // quarts du guet, sentinelles, veilleur (ward.js)
 };
-const KIND = { guard: 'guard', scout: 'roamer', hunter: 'roamer', child: 'child', beast: 'beast', bandit: 'hostile', raider_bow: 'hostile', cultist: 'hostile', warlord: 'hostile' };
+const KIND = { guard: 'guard', merc: 'merc', scout: 'roamer', hunter: 'roamer', child: 'child', beast: 'beast', bandit: 'hostile', raider_bow: 'hostile', cultist: 'hostile', warlord: 'hostile' };
 const SPECIES = ['wolf', 'boar', 'bear', 'stag'], WILD = /^(wolf|boar|bear|stag|dusk|sun|ward)$/, wildOf = (n, e) => (faunaOf(e) && faunaOf(e).day) || SPECIES[n.beastVar & 3];
 const SPEED = { play: 7, patrol: 11, graze: 18, wander: 13, hunt: 8, mourn: 9, haul: 9, rally: 6 }; // ticks par case (100 ms) : 12 ≈ 1,7 m/s
 const RADIUS = { wander: 6, play: 4, graze: 6, hunt: 11 };
@@ -47,8 +48,8 @@ export function scheduleAct(kind, minute, idx = 0, seed = 0, weather = 0) {
   const sh = SCHED[kind] || SCHED.civil, m = (minute + (h(idx, 91, seed) % 41) - 20 + 1440) % 1440, hr = m / 60;
   let act = sh[0][1];
   for (const [t, a] of sh) if (hr >= t) act = a;
-  if ((weather === 2 || weather === 3) && OUTDOOR.test(act) && kind !== 'guard' && !WATCH_SCHED[kind] && kind !== 'beast' && !WILD.test(kind)) act = 'shelter'; // pluie : on rentre
-  if (act === 'sleep' && kind === 'hostile' && idx % 3 === 0) act = 'watch'; // un bandit sur trois veille près du feu
+  if ((weather === 2 || weather === 3) && OUTDOOR.test(act) && kind !== 'guard' && kind !== 'merc' && !WATCH_SCHED[kind] && kind !== 'beast' && !WILD.test(kind)) act = 'shelter'; // pluie : on rentre
+  if (act === 'sleep' && (kind === 'hostile' || kind === 'merc') && idx % 3 === 0) act = 'watch'; // un bandit, un mercenaire sur trois veille près du feu
   return act;
 }
 
@@ -107,7 +108,7 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
   if (act === 'patrol') { // ronde : garde entre sa porte et la place, brigand entre le camp et son guet sur la route ; demi-tour toutes les 40 min
     const far = Math.floor(s.minute / 40) & 1, w = e.work, c = e.hearth;
     if (w && c && isGuardKind(r.kind)) { r.tx = far ? Math.round((w[0] + c[0]) / 2) : w[0]; r.ty = far ? Math.round((w[1] + c[1]) / 2) : w[1]; return; }
-    if (w && (r.kind === 'hostile' || isSentryKind(r.kind))) { r.tx = far ? w[0] + (slot % 3) - 1 : r.hx; r.ty = far ? w[1] + ((slot >> 2) % 3) - 1 : r.hy; return; }
+    if (w && (r.kind === 'hostile' || r.kind === 'merc' || isSentryKind(r.kind))) { r.tx = far ? w[0] + (slot % 3) - 1 : r.hx; r.ty = far ? w[1] + ((slot >> 2) % 3) - 1 : r.hy; return; }
     const dx = (slot % 2 ? 5 : -5), dy = ((slot >> 1) % 2 ? 4 : -4);
     r.tx = r.hx + (far ? dx : 0); r.ty = r.hy + (far ? dy : 0); return;
   }

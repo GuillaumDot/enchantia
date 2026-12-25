@@ -10,6 +10,7 @@ import { MJ } from './mine_jobs.js';
 import { SETTLEMENTS } from './settlement.js';
 import { dressLook } from './wardrobe.js';
 import { TX } from './textile_jobs.js';
+import { BANDS as COMPANY } from './merc.js';
 
 const hs = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
 const strHash = (k) => { let h = 7; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0; return h; };
@@ -71,7 +72,9 @@ export function signLook(L, npc, ext, s) {
   else if (role === 'cultist') { sg.sh = 12; sg.f = L.overCol; sg.c = 0x7a1010; }
   if (role === 'bandit' || role === 'raider_bow' || role === 'warlord') { const k = ext && ext.site; sg.bd = k === 'ecorcheurs' ? 0x7a1010 : BANDS[hs(k ? strHash(k) : id, 5) % BANDS.length]; sg.fl |= 1; } // brassard : même bande, même couleur
   // Grade : écharpe d'or du capitaine, rouge du chef de bande, d'argent du sergent ; le roi et l'héritier la portent aussi.
-  if ((ext && ext.rank) || role === 'king' || role === 'prince') { sg.fl |= 2; sg.sc = GOLD; } else if (role === 'warlord') { sg.fl |= 2; sg.sc = 0x5a0e0e; } else if (ext && ext.sgt) { sg.fl |= 2; sg.sc = SILVER; } else if (role === 'mayor') { sg.fl |= 2; sg.sc = ROYAL; } // sergent : écharpe d'argent (barracks.js) ; maire : écharpe aux couleurs du roi (mayor.js)
+  const co = role === 'merc' && s && s.w && s.w.mc && s.w.mc.g[ext.grp]; // la cotte de sa compagnie ; l'écharpe, au capitaine (merc.js)
+  if (co) { const b = COMPANY[co.nm]; L.over = 'tabard'; L.overCol = b[1]; L.trim = b[2]; L.pat = 4.245; sg.f = b[1]; sg.c = b[2]; }
+  if ((ext && ext.rank) || (co && co.cap >= 0 && s.ext[co.cap] === ext) || role === 'king' || role === 'prince') { sg.fl |= 2; sg.sc = GOLD; } else if (role === 'warlord') { sg.fl |= 2; sg.sc = 0x5a0e0e; } else if (ext && ext.sgt) { sg.fl |= 2; sg.sc = SILVER; } else if (role === 'mayor') { sg.fl |= 2; sg.sc = ROYAL; } // sergent : écharpe d'argent (barracks.js) ; maire : écharpe aux couleurs du roi (mayor.js)
   // Métier : taches du travail, tablier qui le dit.
   const sk = STAINS[trade] ? trade : dr >= 80 ? 'blood' : '', T = STAINS[sk];
   if (T) { sg.st = T.c; sg.z = T.z.map((v) => +Math.min(1, v * (0.45 + T.k)).toFixed(2)); sg.pw = T.pw; }

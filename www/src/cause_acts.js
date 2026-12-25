@@ -104,7 +104,7 @@ export function toOutlaw(s, i, gid, den, work) {
 export function toCivil(s, i, x, y) {
   const n = getNpc(s, i, N), e = s.ext[i]; if (!e || !(n.bitFlags & FL.ALIVE)) return -1;
   const w = e.was, T = (w && TOWNS.find((t) => t.id === w[0])) || (townNear(x, y, null) || {}).T;
-  for (const k of ['grp', 'den', 'lead', 'was', 'hearth', 'site']) delete e[k];
+  for (const k of ['grp', 'den', 'lead', 'was', 'hearth', 'site']) delete e[k]; if (e.job === 'merc') delete e.job;
   setNpc(s, i, { faction: 1, bitFlags: (n.bitFlags & ~FL.HOSTILE) | FL.CIVIL });
   forget(s, i);
   if (!T) return -1;

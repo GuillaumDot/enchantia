@@ -18,7 +18,7 @@ const SOFT_ST = { drop: 1, trap: 1, marker: 1, roof: 1, road: 1, signpost: 1 }, 
 const trunk = (g, x, y, v) => ((v >> 10) & 3) === 2 && !(v >>> 24) && !treeShut(g.seed, x, y);
 // Décor seul (sans les êtres) : arbre, mur, maison, eau, meuble / coffre / feu posé. who : l'être qui passerait là à pied dans l'eau (fords), sinon l'eau barre.
 export function solidAt(s, x, y, who = -1) {
-  const g = s.grid; if (!g) return false;
+  const g = s.grid; if (!g) return false; if (solidAt.fire && solidAt.fire(s, x, y)) return true; // solidAt.fire : les feux des camps de mercenaires (merc_tick.js)
   const v = s.cellAt ? s.cellAt(x, y) : 0;
   if (((v >> 20) & 1 && !trunk(g, x, y, v)) || ((v & 15) === 4 && !iceAt(s, x, y, v) && !fords(s, who, x, y))) return true;
   const sidx = getCell.sidx(v), st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null;

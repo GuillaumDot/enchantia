@@ -44,13 +44,13 @@ export function socialChoices(s, i, mode = 'root') {
   else if (e.fiance === s.playerIdx) out.push({ k: 's_wed', label: 'Notre noce' });
   else if (single && n.faction === 1 && !e.follow) {
     if (aff >= 10) out.push({ k: 's_court', label: `Rester un moment avec ${e.sex ? 'elle' : 'lui'}`, off: e.cd === s.day });
-    if (aff >= HOME.love) out.push({ k: 'marry', label: 'Veux-tu m\'épouser ?' });
+    if (aff >= HOME.love && e.job !== 'merc') out.push({ k: 'marry', label: 'Veux-tu m\'épouser ?' });
   }
   if (Math.max(aff, e.op | 0) >= KEYS.trust && e.house && !(H && H.sp === i)) out.push({ k: 's_key', label: 'Me confierais-tu une clé de chez toi ?' }); // habilité à entrer (keys.js)
   const b = bizOf(s, i);
   if (b) out.push({ k: 's_buy', label: b.price ? `Racheter ${ART[b.kind]} (${b.price} c)` : `Racheter ${ART[b.kind]}`, off: b.price > 0 && p.copper < b.price });
   if (mine(s, n)) out.push({ k: 's_report', label: 'Où en est l\'ouvrage ?' }, { k: 's_fire', label: 'Je n\'ai plus besoin de toi.' });
-  else if (n.bitFlags & FL.CIVIL && cls(n, e) !== 0 && !e.follow && !e.sold) { const d = jobFor(s, i); if (d) out.push({ k: 's_job', label: `Viens travailler à ${d.name} (${wageOf(n)} c par jour)` }); }
+  else if (n.bitFlags & FL.CIVIL && cls(n, e) !== 0 && !e.follow && !e.sold && e.job !== 'merc') { const d = jobFor(s, i); if (d) out.push({ k: 's_job', label: `Viens travailler à ${d.name} (${wageOf(n)} c par jour)` }); }
   if (n.faction === 1 && !e.follow && !(H && H.sp === i)) out.push({ k: 's_fight', label: 'Dégainer' }); // morale sans filtre : on peut s'en prendre à n'importe quel adulte, et en répondre
   return { only: false, list: out };
 }

@@ -12,6 +12,7 @@ import { remember, MKEY, MEMO, holds } from './memo.js';
 import { coinText } from './money.js';
 import { desert } from './army.js';
 import { toCivil } from './cause_acts.js';
+import { discharge } from './merc.js';
 import { note } from './causes.js';
 import { note as nemesisNote } from './nemesis.js';
 import { FEAL, liegeOf, fealtyOf, whyOf, fyOf, alive } from './fealty.js';
@@ -85,6 +86,7 @@ function untame(s, i, e, bite) {
 
 // Le brigand : il renverse un chef plus faible, vend le camp au guet, ou quitte la bande pour rentrer chez lui.
 function bandAct(s, i, n, e, chief, bent, why) {
+  if (e.job === 'merc') { remember(s, 'quit', i, chief, { noWit: 1 }); say(s, i, actLine(s, i, 'left', { j: chief })); discharge(s, i); return 'left'; } // une compagnie n'a rien à vendre au guet : il raccroche
   const gid = e.grp, c = getNpc(s, chief, P);
   if (bent >= ACT.traitor && n.level > c.level && /^(proud|hot|bold|greedy|sly)$/.test(traitsOf(s, i).temper.k)) {
     for (let j = 0; j < s.npcCount; j++) { const x = s.ext[j]; if (x && x.grp === gid && alive(s, j)) x.lead = j === i ? -1 : i; }
