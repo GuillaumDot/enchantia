@@ -1,17 +1,18 @@
 // www/src/drill.js — L'exercice dans la cour de la caserne (pur, 0 DOM/Three/aléa). À l'heure de l'exercice de son quart (ward.js
 // WATCH_SCHED, activité 'drill'), chaque homme sort devant la porte de sa caserne : le plus gradé présent (sergent, sinon le plus
 // aguerri) mène l'exercice face à la troupe, les autres s'affrontent deux par deux sur des cases voisines (assaut, parade, garde),
-// celui qui reste seul fend l'air face au sergent. Toutes les demi-heures, la troupe salue. Lu par npc_routine (plan : stepNpcRoutines.drill)
-// et par le rendu (npcActivity.dr -> gesture.richClip, DRILL_ROLE : 1 meneur, 2 assaut, 3 parade, 4 seul). Les places se calculent une fois par heure : tous les hommes d'une
+// un archer tire à la cible et l'homme sans vis-à-vis frappe le mannequin s'il y en a (train.js), sinon il fend l'air face au sergent. Toutes les demi-heures, la troupe salue. Lu par npc_routine (plan : stepNpcRoutines.drill)
+// et par le rendu (npcActivity.dr -> gesture.richClip, DRILL_ROLE : 1 meneur, 2 assaut, 3 parade, 4 seul, 5 mannequin, 6 cible). Les places se calculent une fois par heure : tous les hommes d'une
 // même cour voient le même plan, qu'ils arrivent ensemble ou non. Transitoire : s.bkr (plans de l'heure), cour en cache (bourgs déterministes).
 import { getNpc } from './state.js';
 import { roomAt, gateAt } from './interiors.js';
 import { wardKind } from './ward.js';
 import { gradeOf, lodgersOf } from './barracks.js';
+import { postsNear, standAt, kindFor, holder } from './train.js';
 
 const N = {}, YARD = new Map(), D4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-export const DRILL = Object.freeze({ depth: 6, cells: 14 });
-export const DRILL_ROLE = Object.freeze({ lead: 1, atk: 2, def: 3, solo: 4 });
+export const DRILL = Object.freeze({ depth: 6, cells: 14, post: 14 }); // post : cases de la porte au mannequin ou à la cible
+export const DRILL_ROLE = Object.freeze({ lead: 1, atk: 2, def: 3, solo: 4, post: 5, shoot: 6 });
 
 // Cour de la caserne dont la porte est door : cases praticables en dehors des pièces et des portails, par distance de marche.
 export function yardOf(s, door) {
@@ -35,7 +36,11 @@ function build(s, door, kind, h) {
   if (!Y.length || !L.length) return { h, m };
   const used = new Set(), K = (c) => c[0] * 4096 + c[1], free = (c) => c && !used.has(K(c));
   const take = (c) => { used.add(K(c)); return c; }, next = () => Y.find(free) || null;
-  const lead = L.length > 1 ? L[0] : -1, men = lead >= 0 ? L.slice(1) : L, at = lead >= 0 ? take(Y[0]) : null, spots = [];
+  const lead = L.length > 1 ? L[0] : -1, men = lead >= 0 ? L.slice(1) : L.slice(), at = lead >= 0 ? take(Y[0]) : null, spots = [];
+  for (const p of postsNear(s, door[0], door[1], DRILL.post)) { // de quoi s'exercer dans la cour : l'archer à la cible, l'homme en trop au mannequin
+    const q = p.kind === 'target' ? men.findIndex((j) => kindFor(s, j) === 'target') : men.length & 1 ? men.length - 1 : -1; const o = holder(s, p.id); if (q < 0 || (o >= 0 && o !== men[q]) || (p.town >= 0 && p.town !== (s.ext[men[q]] || {}).town)) continue;
+    const c = standAt(s, men[q], p); if (!c || used.has(K(c))) continue; take(c); m.set(men[q], { x: c[0], y: c[1], fx: p.x, fy: p.y, role: p.kind === 'target' ? DRILL_ROLE.shoot : DRILL_ROLE.post, post: p }); men.splice(q, 1);
+  }
   for (let k = 0; k < men.length; k += 2) {
     const a = next(); if (!a) break; take(a);
     const b = k + 1 < men.length ? D4.map(([dx, dy]) => Y.find((c) => c[0] === a[0] + dx && c[1] === a[1] + dy)).find(free) || null : null;

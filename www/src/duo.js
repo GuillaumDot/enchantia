@@ -93,7 +93,8 @@ const WAITS = { stall: [['point', 'nod'], ['chin_stroke', 'point'], ['nod', 'chi
   heal: [['hold_wound', 'nod_slow'], ['nod', 'point']], nurse: [['nod_slow', 'nod'], ['calm_hands', 'nod']], alms: [['check_purse', null]], beg: [['bow_curt', 'chin_stroke'], ['nod_slow', 'shrug_small']], turn: [['nod', 'nod_slow'], ['bow_curt', 'nod']], take: [['nod_slow', 'point']], ask: [['calm_hands', 'nod'], ['nod', 'chin_stroke']] };
 export function waitBeat(verb, i, k) { const L = WAITS[verb]; return L ? L[(i + k) % L.length] : null; }
 // Le clip tenu à l'ouvrage d'un but à lui (il coupe du bois, prie, pêche) : le geste de la chose, pas celui de son métier. '' : debout, il attend.
-const HOLDS = { chop: 'chop', mine: 'mine', gather: 'gather', deadwood: 'gather', fish: 'fish_wait', butcher: 'butcher', pray: 'pray' };
+const HOLDS = { chop: 'chop', mine: 'mine', gather: 'gather', deadwood: 'gather', fish: 'fish_wait', butcher: 'butcher', pray: 'pray', rig: 'build',
+  tr_fists: 'guard_box', tr_dagger: 'guard_blade', tr_blade: 'guard_blade', tr_heavy: 'guard_heavy', tr_pole: 'guard_pole', tr_staff: 'guard_pole', tr_ranged: 'idle' }; // tr_* : en garde devant le mannequin entre deux coups (train_life.js)
 waitBeat.hold = (verb) => HOLDS[verb] || (WAITS[verb] ? 'idle' : '');
 
 // L'adieu selon ce que l'habitant pense du héros : [lui, le héros] ; left : c'est lui qui coupe et s'en va.

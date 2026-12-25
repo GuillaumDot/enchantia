@@ -17,6 +17,7 @@ const MOD = {
   castle_wall: { hp: 500, dt: 16, burn: false, block: true, cover: 2 }, castle_gate: { hp: 420, dt: 12, burn: false, block: true, cover: 2, door: true, gate: true },
   well: { hp: 260, dt: 10, burn: false, block: true, cover: 1, water: true },
   wood_pile: { hp: 140, dt: 3, burn: true, block: true, cover: 1 }, signpost: { hp: 60, dt: 1, burn: true, block: false, sign: true },
+  dummy: { hp: 90, dt: 0, burn: true, block: true, cover: 1, face: true }, target: { hp: 70, dt: 0, burn: true, block: true, cover: 1, face: true }, // pour s'exercer (train.js) ; face : posé tourné vers qui le dresse
   road: { hp: 200, dt: 12, burn: false, block: false, road: true }, door: { hp: 90, dt: 3, burn: true, block: true, cover: 2, door: true }
 };
 const FLAG_OCC = 1 << 20, FLAG_INT = 1 << 21, FLAG_INTERIOR = 1 << 23;
@@ -38,6 +39,12 @@ export function craftAtBench(s, idx, bench, recipeKey) {
   return { ok: true, out: r.out };
 }
 
+// Quart de tour (0 : +y, 1 : +x, 2 : -y, 3 : -x) qui regarde celui qui pose, vu de (x, y).
+function faceTo(s, i, x, y) {
+  if (!(i >= 0 && i < s.npcCount)) return 0;
+  const n = getNpc(s, i, {}), dx = n.gridX - x, dy = n.gridY - y; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy >= 0 ? 0 : 2;
+}
+
 export function placeModule(s, idx, kind, x, y, opts = {}) {
   const def = MOD[kind];
   if (!def) return { ok: false, reason: 'kind' };
@@ -51,6 +58,7 @@ export function placeModule(s, idx, kind, x, y, opts = {}) {
   const rule = !free && s.buildRule ? s.buildRule(x, y, def) : ''; if (rule) return { ok: false, reason: rule }; // ni sur la route, ni en ville hors de son bien (entropy.js)
   if (!free) e.inv[kind]--;
   const st = { uid: nextItemUid(s), kind, x, y, hp: def.hp, max: def.hp, dt: def.dt, fire: 0, open: false, locked: !!opts.locked, broken: false, owner: idx };
+  if (def.face) st.face = opts.face ?? faceTo(s, idx, x, y);
   if (j >= 0) s.structures[j] = st; else s.structures.push(st);
   const sidx = j >= 0 ? j + 1 : s.structures.length;
   let nv = v;

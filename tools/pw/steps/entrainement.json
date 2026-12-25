@@ -1,0 +1,47 @@
+[
+ {
+  "at": [
+   3,
+   60
+  ],
+  "wait": 14,
+  "zoom": -2,
+  "eval": "Promise.all(['state','train','data_gear','data_world','building'].map((m) => import('./src/' + m + '.js'))).then(([S, T, DG, D, B]) => { const FL = D.MATH_CAPS.FLAGS, h = s.playerIdx, W = DG.WEAPON_MATRIX, arm = (b) => Object.keys(W).find((k) => W[k].base === b), X = 3, Y = 60; s.minute = 600; const put = (k, x, y) => 's' + s.structures[B.placeModule(s, h, k, x, y, { free: true, face: 0 }).sidx - 1].uid; const L = []; for (let i = 0; i < s.npcCount; i++) { const n = S.getNpc(s, i, {}), e = s.ext[i]; if (i === h || !e) continue; if (Math.abs(n.gridX - X) < 9 && Math.abs(n.gridY - Y) < 9) S.setNpc(s, i, { gridX: n.gridX + 14 }); if (n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.HOSTILE)) && n.faction !== 2 && (n.ageLife & 7) === 3 && e.town >= 0 && !e.job && e.unit === undefined) L.push(i); } const ids = [put('dummy', X, Y - 2), put('dummy', X - 3, Y - 1), put('target', X + 3, Y - 4)], M = L.slice(0, 2); M.forEach((i, k) => { const n = S.getNpc(s, i, {}); S.setNpc(s, i, { faction: 0, loyalty: 150, gridX: k ? X + 5 : X - 5, gridY: Y + 3, fatigue: 0, hunger: 0, thirst: 0, hp: n.maxHp, bitFlags: n.bitFlags & ~(FL.CIVIL | FL.ASLEEP) }); Object.assign(s.ext[i], { follow: 1, order: 'hold', hired: s.day }); s.ext[i].gear = Object.assign({}, s.ext[i].gear, { weapon: arm(k ? 'bow' : 'spear') || arm('sword') }); }); S.setNpc(s, h, { gridX: X, gridY: Y - 1, fatigue: 0, hunger: 0, thirst: 0 }); s.ext[h].gear.weapon = arm('sword'); app.ctx.cam.yawT = 1.15; app.ctx.needsResync = true; app.hint = ''; window.__t = { M, ids, T, S, h }; return { M, ids }; })"
+ },
+ {
+  "wait": 4,
+  "eval": "(() => { const { h, ids, T } = window.__t, d = T.postOf(s, ids[0]), m = app.ctx.entityMeshes.get(h + 1); m.userData.mv.yaw = Math.atan2(d.px * 2 - m.position.x, d.py * 2 - m.position.z); return 1; })()"
+ },
+ {
+  "wait": 1.2,
+  "eval": "(() => { const b = document.querySelector('.joy-act'), t = b.textContent; b.click(); return t; })()"
+ },
+ {
+  "eval": "import('./src/ui_squad.js').then((m) => { m.openSquad(app, true); return [...document.querySelectorAll('.sq-camp .sq-ord')].map((b) => [b.dataset.k, b.className]); })"
+ },
+ {
+  "wait": 1,
+  "shot": "/mnt/project-files/rendu/entrainement/ordre.png",
+  "eval": "(() => { document.querySelector('.sq-camp [data-k=train]').click(); return app.hud.toast.textContent; })()"
+ },
+ {
+  "wait": 9,
+  "eval": "(() => { const { M, T, S, h } = window.__t, q = (i) => { const n = S.getNpc(s, i, {}), m = app.ctx.entityMeshes.get(i + 1), a = m && m.userData.rig && m.userData.rig.flow; return [n.gridX, n.gridY, (s.ext[i].trn || []).join(), a && a.act && a.act.D.name, a && a.stance && a.stance.D.name]; }; return { M: M.map(q), h: q(h), on: Object.entries(s.wt.trn.on).map(([k, v]) => [k, v.i]), me: s.wt.trn.me, toast: app.hud.toast.textContent }; })()"
+ },
+ {
+  "shot": "/mnt/project-files/rendu/entrainement/heros_et_compagnons.png"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const { M, T, S, h } = window.__t, q = (i) => { const n = S.getNpc(s, i, {}), m = app.ctx.entityMeshes.get(i + 1), a = m && m.userData.rig && m.userData.rig.flow; return [n.gridX, n.gridY, (s.ext[i].trn || []).join(), a && a.act && a.act.D.name, a && a.stance && a.stance.D.name]; }; return { M: M.map(q), h: q(h), on: Object.entries(s.wt.trn.on).map(([k, v]) => [k, v.i]), me: s.wt.trn.me, toast: app.hud.toast.textContent }; })()",
+  "shot": "/mnt/project-files/rendu/entrainement/heros_et_compagnons_2.png"
+ },
+ {
+  "wait": 0.5,
+  "eval": "(() => { const b = document.querySelector('.joy-act'), t = b.textContent; b.click(); return t; })()"
+ },
+ {
+  "wait": 1.5,
+  "eval": "(() => { const { M, T, S, h } = window.__t, q = (i) => { const n = S.getNpc(s, i, {}), m = app.ctx.entityMeshes.get(i + 1), a = m && m.userData.rig && m.userData.rig.flow; return [n.gridX, n.gridY, (s.ext[i].trn || []).join(), a && a.act && a.act.D.name, a && a.stance && a.stance.D.name]; }; return { M: M.map(q), h: q(h), on: Object.entries(s.wt.trn.on).map(([k, v]) => [k, v.i]), me: s.wt.trn.me, toast: app.hud.toast.textContent }; })()"
+ }
+]

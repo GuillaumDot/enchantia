@@ -47,6 +47,7 @@ import { stepMeet } from './npc_meet.js'; // rencontres : qui vient parler au h�
 import { installWild, stepWildDay } from './wild.js'; import { stepFodderDay } from './fodder.js'; // la nature reprend ce que les hommes n'entretiennent plus
 import { installPasture, stepPastureDay } from './pasture.js'; import { stepForestDay } from './forest_life.js'; import { stepFishDay } from './fish_stock.js'; import { stepSmallDay } from './small_life.js'; // faune et flore liées
 import { stepDeadwoodDay } from './deadwood.js'; import { stepNeedUseDay } from './need_use.js'; // bois mort, promesses tenues
+import { installTrain, stepTrain, trainDay } from './train_life.js'; import { stepHeroTrain } from './train_hero.js';
 import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PNJ choisit ses actes parmi les verbes du héros
 import { installBoss, stepBoss } from './boss_tick.js'; // travailler pour un patron, faire route ensemble (boss_*.js, travel_with.js)
 import { installTextile } from './textile_life.js'; import { stepTextileDay } from './textile_day.js'; import { installBarter, stepBarter } from './barter_life.js'; import { stepSlates } from './shop_slate.js'; import { installShops } from './shop_words.js'; // échanges, prêts, tuyaux et jours de marché entre habitants (barter_*.js)
@@ -142,7 +143,7 @@ export function installSim(s) {
   installLaws(s); installAmity(s); // l'entente entre bourgs, après la mémoire et le royaume (amity_tick.js) ; les lois des bourgs (maires, roi en place) et l'âme de chacun : après installRealm (law_tick.js)
   reactTo.smells = smells; // le brigand qui hèle flaire le « je n'ai rien » comme le héros flaire un mensonge (reserve.js -> hail.js)
   startScene.late(s); // monde neuf seulement : la charrette du convoi pillé rejoint celles des rouliers (start_scene.js)
-  installWays(s); installWayMind(s); // sentiers, routes, parvis construits : la couche du sol se refait, chacun peut battre son sentier (ways.js, way_mind.js)
+  installTrain(s); installWays(s); installWayMind(s); // s'exercer au mannequin et à la cible (train_life.js) ; sentiers, routes, parvis construits : la couche du sol se refait, chacun peut battre son sentier (ways.js, way_mind.js)
   mendOldSave(s); // une partie v22.3 à v22.5 : parcelles, pans de mur, postes déplacés, héros resté allongé (save_mend.js)
   s.simOn = true;
   return s;
@@ -159,7 +160,7 @@ export function simDay(s) {
   stepPastureDay(s); stepForestDay(s); stepFishDay(s); stepSmallDay(s); // prés broutés et fumés, chablis et semis, poissons et petit gibier qui se refont
   stepShadowsDay(s); // contrats, cibles étudiées de loin, méfiance qui retombe (assassins.js, stealth.js)
   stepDeadwoodDay(s); stepNeedUseDay(s); // le bois mort retombe au pied des arbres ; ce qu'on a rapporté sert vraiment (deadwood.js, need_use.js)
-  stepTownWays(s); // un bourg par jour regarde quel chemin lui manque (way_town.js)
+  trainDay(s); stepTownWays(s); // l'exercice des brigands qu'on n'a pas vus (train_life.js) ; un bourg par jour regarde quel chemin lui manque (way_town.js)
   stepViewsDay(s); // ce qu'il a vu, vécu, entendu hier change son avis (views_feed.js)
   stepMemoryDay(s); // oubli, gloire qui s'use, dons révélés, regret des recrues (memo_tick.js)
   stepFealtyDay(s); // solde, faim, temps, colère du bourg : la fidélité de chacun bouge (fealty_feed.js)
@@ -194,7 +195,7 @@ export function simTick(s) {
   stepSenseReact(s, clk); // qui vient d'entendre un bruit s'en étonne (sense_react.js)
   stepKen(s, at(8)); // ce que le héros voit et apprend des pays qu'il traverse (zone_ken.js)
   stepMineCrew(s, clk); stepHeroWork(s); stepWork(s, s.playerIdx, SIM.TICK_S); // relèves des mineurs (mine_crew.js) ; couper, miner : l'ouvrage du héros, coup par coup (work_hero.js)
-  stepJobWorld(s, clk); stepBuildSites(s, clk); stepWays(s, clk); // métiers sous les yeux du héros (job_world.js), chantiers des bourgs (build_world.js), chemins qu'on construit (way_life.js)
+  stepJobWorld(s, clk); stepBuildSites(s, clk); stepWays(s, clk); stepTrain(s, clk); stepHeroTrain(s, clk); // métiers sous les yeux du héros (job_world.js), chantiers des bourgs (build_world.js), chemins qu'on construit (way_life.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }

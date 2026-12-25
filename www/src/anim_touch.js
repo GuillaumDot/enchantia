@@ -115,5 +115,6 @@ ANIM_HOOKS.clipEvent = (name, e, mesh) => { // l'instant où la main touche, où
   const u = mesh.userData, f = u.onTouch;
   if (f && /^(grab|give|feed|touch|release|use)$/.test(name)) { u.onTouch = null; f(name, mesh); }
   if (TOUCH.sound) TOUCH.sound(name, mesh, e.D.name);
+  if (TOUCH.train && u.trnA) TOUCH.train(name, mesh); // un coup au mannequin, une flèche à la cible (train_fx.js)
   if (TOUCH.strike) TOUCH.strike(name, mesh); // l'ouvrage du héros avance au coup porté (hero_work_fx.js)
 };

@@ -33,6 +33,7 @@ export const ASSET_MANIFEST = Object.freeze({
   int_table_wood: E('kaykit', 'interactive'), int_bench: E('kaykit', 'interactive'), int_bed: E('kaykit', 'interactive'), int_straw_bed: E('custom', 'interactive'), int_chest: E('kaykit', 'interactive', 0, { pivot: 'Pivot_Lid' }),
   int_hearth: E('avramania', 'interactive', 0, { light: true }), prop_door_wood: E('avramania', 'interactive', 0, { pivot: 'Pivot_Hinge' }),
   prop_portcullis: E('kaykit', 'interactive', 0, { pivot: 'Pivot_Lift' }), prop_barricade: E('kaykit', 'interactive', 0, { destructible: true }),
+  prop_dummy: E('custom', 'set', 1, { pivot: 'Pivot_Body' }), prop_target: E('custom', 'set', 1, { pivot: 'Pivot_Butt' }), // de quoi s'exercer (scripts/decor/training.mjs)
   wpn_sword: E('avramania', 'gear', 0, { socket: 'Socket_HandR' }), wpn_axe: E('avramania', 'gear', 0, { socket: 'Socket_HandR' }), wpn_spear: E('avramania', 'gear', 0, { socket: 'Socket_HandR' }),
   wpn_bow: E('avramania', 'gear', 0, { socket: 'Socket_HandL' }), wpn_shield: E('avramania', 'gear', 0, { socket: 'Socket_HandL' }),
   armor_tunic: E('custom', 'armor', 0, { tier: 0 }), armor_gambeson: E('custom', 'armor', 0, { tier: 1 }), armor_mail: E('cc0', 'armor', 0, { tier: 2, metal: true }),
