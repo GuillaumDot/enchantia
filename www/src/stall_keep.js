@@ -37,6 +37,7 @@ export function keeperAt(s, id) {
 }
 const back = (K, id) => { K.by.delete(id); for (const [i, o] of K.of) if (o === id) { K.by.set(id, [i, 1]); return; } }; // l'étal prêté revient au marchand du jour, s'il en avait un
 keeperAt.shop = (s, id) => { const q = book(s).by.get(id); return !!(q && q[1]); };
+keeperAt.of = (s, id) => { for (const [i, o] of book(s).of) if (o === id) return i; return -1; }; // le marchand du jour, même parti ou empêché (shop_hours.js)
 // Prendre un étal libre pour quelques heures (m : son plan en cours, qui le tient tant qu'il dure). Vrai s'il est à lui.
 keeperAt.take = (s, id, i, m) => { const k = keeperAt(s, id); if (k >= 0 && k !== i) return false; if (book(s).of.has(i) || !stallAt(s, id)) return false; m.sid = id; book(s).by.set(id, [i, 0]); return true; };
 keeperAt.mine = (s, i) => book(s).of.get(i) ?? -1; // l'étal du marchand i (-1 : il n'en a pas)

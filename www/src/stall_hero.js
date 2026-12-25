@@ -9,6 +9,7 @@ import { npcRole } from './npc_look.js'; import { dispositionOf } from './dispos
 import { keeperAt, stallOf, tending } from './stall_keep.js';
 import { stallAt } from './stall_site.js';
 import { waresOf } from './stall_goods.js';
+import { shopWords } from './shop_words.js';
 
 const N = {};
 export const BOOTH = Object.freeze({ open: 7.5, close: 18, list: 8 }); // heures où un marchand laisse sa marchandise en vue ; objets proposés au plus
@@ -23,9 +24,9 @@ export function stallLook(s, i, o) {
   const id = o.id, who = keeperAt(s, id), S = who >= 0 ? stallAt(s, id) : null, t = S ? tending(s, who, S) : 0;
   if (who >= 0 && who !== i && t === 2 && i === s.playerIdx) { const d = dispositionOf(s, who); if (!d.talk && d.k !== 'ignore') { s.events.push({ t: 'dispo', idx: who, k: d.k, by: i }); return { ok: false, text: d.line.replace('{n}', personOf(s, who).first) }; } } // peur, rancune : il ne sert pas celui à qui il ne parle pas
   if (who >= 0 && who !== i && t === 2) return { ok: true, text: '', talk: who, pick: npcChoose.market.STOCK[npcRole(getNpc(s, who, N), s.ext[who])] ? 'trade' : 'bt:ask' };
-  if (t === 1) return { ok: false, text: 'Quelqu\'un vient tenir l\'étal.' };
-  const L = laidOut(s, id); if (!L.length) return { ok: false, text: who >= 0 ? 'L\'étal est vide. Il sera garni aux heures du marchand.' : 'L\'étal est vide : personne n\'y vend aujourd\'hui.' };
-  return { ok: true, text: '', box: { inv: Object.fromEntries(L), x: o.x, y: o.y, id, k: o.k, tid: S.t, own: who === i, who } };
+  const w = who === i ? null : shopWords.stall(s, id); if (t === 1) return { ok: false, text: w ? w.line : 'Quelqu\'un vient tenir l\'étal.' };
+  const L = laidOut(s, id); if (!L.length) return { ok: false, text: w ? `L'étal est vide. ${w.line}` : who >= 0 ? 'L\'étal est vide. Il sera garni aux heures du marchand.' : 'L\'étal est vide : personne n\'y vend aujourd\'hui.' };
+  return { ok: true, text: '', box: { inv: Object.fromEntries(L), x: o.x, y: o.y, id, k: o.k, tid: S.t, own: who === i, who, title: w ? `Étal · ${w.tag}` : 'Étal' } };
 }
 stallLook.label = (s, o) => { const who = keeperAt(s, o.id); return who >= 0 && who !== s.playerIdx && tending(s, who) === 2 ? 'Acheter, vendre' : 'Regarder l\'étal'; };
 stallLook.taken = (s, b, got) => { const v = (s.ext[b.who] || N).inv; if (v) for (const k in got) { v[k] = Math.max(0, (v[k] | 0) - got[k]); if (!v[k]) delete v[k]; } }; // pris sur le comptoir : au marchand

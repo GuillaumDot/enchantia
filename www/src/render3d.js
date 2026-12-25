@@ -22,7 +22,7 @@ import { stepBodySep } from './body_sep.js';
 import { stepBuild } from './gfx_build.js'; import { stepWeatherFx } from './vfx_weather.js';
 
 import { stepWorldGfx } from './gfx_world.js'; import { createTerrain, fillRelief, buildTerrain, groundMatrix } from './gfx_terrain.js';
-import { stepHeftGfx } from './gfx_heft.js'; import { capsFrame } from './gfx_caps.js'; import './arm_clear.js'; import { stepStallGfx } from './gfx_stall.js'; // la marchandise sur les étals
+import { stepHeftGfx } from './gfx_heft.js'; import { capsFrame } from './gfx_caps.js'; import './arm_clear.js'; import { stepStallGfx } from './gfx_stall.js'; import { stepSlateGfx } from './gfx_slate.js'; // la marchandise sur les étals, l'ardoise des commerces fermés
 import { carryLook, stepCarryGfx } from './gfx_carry.js'; import { redressMesh } from './dress_fx.js';
 redressMesh.carry = carryLook; // un habitant rhabillé (dress_fx) rend mains et dos à gfx_carry : fourreaux, arc, bouclier, sacs
 const SHADOWS = 64, XRAY_MAX = 16, BUBBLE2 = 15 * 15, SHY = { stag: 1, roe: 1, chamois: 1, tarpan: 1, elk: 1 }, _sepM = [], _sepI = []; // gibier qui fuit : caché par les arbres, jamais en silhouette « ennemi »
@@ -189,6 +189,6 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepHeardVfx(ctx.heardVfx, dt, s); stepElemFx(ctx.elemFx, dt, s); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
   updateNpcLife(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks
   stepCarryGfx(ctx, s, p, dt); // ce que chacun porte se voit : fourreau, dos, bandoulière, sac, outils ; lame tirée ou rangée (gfx_carry.js)
-  stepWeatherFx(ctx, s, dt); stepBuild(ctx, s, p, dt); stepWorldGfx(ctx, s, p, dt); stepHeftGfx(ctx, s, p, dt); stepStallGfx(ctx, s, p, dt); stepDecor(ctx, dt); // modèles Bloc 5 : construction, cultures, filons, cadavres, port (gfx_build.js)
+  stepWeatherFx(ctx, s, dt); stepBuild(ctx, s, p, dt); stepWorldGfx(ctx, s, p, dt); stepHeftGfx(ctx, s, p, dt); stepStallGfx(ctx, s, p, dt); stepSlateGfx(ctx, s, p, dt); stepDecor(ctx, dt); // modèles Bloc 5 : construction, cultures, filons, cadavres, port (gfx_build.js)
   upgradeFlora(ctx); // .glb Grok arrivés : remplacent les replis procéduraux de la végétation
 };

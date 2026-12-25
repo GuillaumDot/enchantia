@@ -67,8 +67,9 @@ function locked(s, it) {
 // Geste possible pour le héros en p : porte depuis le seuil (dehors ou dedans), sinon meuble utile voisin dans la pièce.
 export function findRoomAction(s, p) {
   const x = p.gridX, y = p.gridY, r = roomAt(x, y), o = r ? null : roomByOut(x, y);
+  const tag = (rid) => (findRoomAction.tag ? findRoomAction.tag(s, rid) : ''); // commerce fermé : l'heure de l'ardoise (shop_words.js)
   if (o) { // porte vue du seuil (cible prioritaire : door, act_rank.js) ; chez autrui, porte close : on toque d'abord, « Ouvrir » au menu (knock.js)
-    const kw = knockWanted(s, s.playerIdx, o), it = locked(s, { kind: 'room', sub: 'door', door: 1, label: isOpen(s, o.id) ? 'Fermer' : 'Ouvrir', name: o.name, rid: o.id, x: o.in[0], y: o.in[1], dist: 1 });
+    const kw = knockWanted(s, s.playerIdx, o), it = locked(s, { kind: 'room', sub: 'door', door: 1, label: isOpen(s, o.id) ? 'Fermer' : 'Ouvrir', name: o.name + tag(o.id), rid: o.id, x: o.in[0], y: o.in[1], dist: 1 });
     if (kw) { const lb = it.label; it.knock = !knockAnswer(s, s.playerIdx, o); if (it.knock) it.label = 'Toquer'; it.menu = [{ k: 'knock', label: 'Toquer' }, { k: it.sub === 'pick' ? 'pick' : 'open', label: lb }]; }
     return it;
   }
@@ -79,7 +80,7 @@ export function findRoomAction(s, p) {
     const sc = (i && j ? 4 : i || j ? 1 : 0) + PRI[f.use] - (late && f.use === 'bed' ? 6 : 0);
     if (sc < bs) { bs = sc; best = { kind: 'room', sub: f.use, label: VERB[f.use], name: NAME[f.use], rid: r.id, x: x + i, y: y + j, dist: 1 }; }
   }
-  if (best && best.sub === 'bar') best.menu = barMenu(s); else if (best && best.sub === 'altar') best.menu = altarMenu(s); else if (best && best.sub === 'bed') best.menu = bedMenu(s, r);
+  if (best && best.sub === 'bar') { best.menu = barMenu(s); best.name += tag(r.id); } else if (best && best.sub === 'altar') best.menu = altarMenu(s); else if (best && best.sub === 'bed') best.menu = bedMenu(s, r);
   if (!best && !r.lv && x === r.in[0] && y === r.in[1] && !isOpen(s, r.id)) best = { kind: 'room', sub: 'door', door: 1, label: 'Ouvrir', name: 'Porte', rid: r.id, x: r.out[0], y: r.out[1], dist: 1, inside: true };
   return locked(s, best);
 }
@@ -91,7 +92,7 @@ export function useRoom(s, idx, it, opt) {
   roomChest.sync(s); if (findStair.is(it)) return useStair(s, idx, it, opt); // stairs.js
   if ((it.sub === 'door' || it.what === 'door') && !it.inside && (opt === 'knock' || (!opt && it.knock))) return knockAt(s, idx, r); // sans choix (menu fermé) : toquer // on toque (knock.js)
   if (it.sub === 'pick') return pickLock(s, idx, it.what, r.id); // serrure (locks.js) : la même règle pour tous
-  if (it.sub === 'door' && !isOpen(s, r.id) && doorLock(s, r, roomAt(n.gridX, n.gridY) === r)) return { ok: false, text: doorLock.why(s, r) === 'away' ? 'Fermé à clé : il n\'y a personne.' : 'Fermé à clé pour la nuit.' };
+  if (it.sub === 'door' && !isOpen(s, r.id) && doorLock(s, r, roomAt(n.gridX, n.gridY) === r)) return { ok: false, text: doorLock.text(s, r) };
   if (it.sub === 'door') { const open = !isOpen(s, r.id), rude = open && !it.inside ? rudeOpen(s, idx, r) : ''; setDoor(s, r.id, open, r.in[0], r.in[1], it.inside ? -1 : 1); return { ok: true, text: rude ? `« ${rude} »` : open ? `${r.name} : la porte s'ouvre.` : 'Porte refermée.' }; }
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
   if (it.sub === 'chest') {

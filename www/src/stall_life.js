@@ -17,7 +17,7 @@ import { dealOf } from './barter.js';
 import { wantsOf, spareOf, meets, shareOf, trader, worth, isFood, isTool, likeOf, FUEL } from './barter_need.js';
 import { transientOf } from './climate.js';
 import { settle, fairDay, FAIR } from './barter_goals.js';
-import { stallsOf, stallAt } from './stall_site.js';
+import { stallsOf, stallAt } from './stall_site.js'; import { readSlate } from './shop_words.js';
 import { keeperAt, stallOf, tending, stallPost, counter, across, servingIn } from './stall_keep.js';
 import { waresOf, foodSold } from './stall_goods.js';
 
@@ -76,13 +76,17 @@ function whim(s, i) {
 }
 function stallGoal(s, i, act, W) {
   const e = s.ext[i]; if (!FREE.test(act) || act === 'eat' || s.weather === 3 || !e || e.town === undefined || !stallsOf(e.town).length) return null;
-  const M = chooseGoal.mem(s, i); if (M.stl === s.day || !trader(s, i) || stallOf(s, i)) return null;
-  const at = 8 * 60 + pickH(s, i, 1) % (8 * 60), m = s.minute; if (m < at || m > at + STALL.slot || (m > 675 && m < 805) || m > 1050 || (getNpc(s, i, N).copper | 0) < 4) return null; // chacun son heure, pas quand les marchands vont manger ou remballent
+  const M = chooseGoal.mem(s, i), bk = M.slb > s.day * 1440 ? M.slb - s.day * 1440 : 0; if (M.stl === s.day || !trader(s, i) || stallOf(s, i)) return null;
+  const at = bk || 8 * 60 + pickH(s, i, 1) % (8 * 60), m = s.minute; if (m < at || m > at + STALL.slot || (m > 675 && m < 805) || m > 1050 || (getNpc(s, i, N).copper | 0) < 4) return null; // chacun son heure, pas quand les marchands vont manger ou remballent
   const b = findStall(s, i) || whim(s, i); if (!b) return null; const d = dealOf(s, i, b.j, b.k); if (!d || d.x !== b.j) return null;
   return { k: 'stall', sc: 46 + b.w * 0.35 + 6 * W.curious, S: [{ k: 'stall', to: b.j, id: b.S.id, key: b.k }], o: { mem: 'stl' } };
 }
+function shutAt(s, i, m, st) { // plus personne au comptoir : il va lire l'ardoise, et repassera à l'heure dite (shop_slate.readSlate)
+  const S = stallAt(s, st.id); if (!S || !S.front.length) return -1; const g = runStep.reach(s, i, m, S.front[0][0], S.front[0][1], 1); if (g <= 0) return g;
+  return shutAt.read && shutAt.read(s, i, st.id) ? 1 : -1;
+}
 function buyAt(s, i, m, st, now, n) { // au comptoir : regarder, demander, marchander, payer ; puis autre chose si le vendeur en a
-  const j = st.to; m.tg = j; if (!stallOf(s, j) || !tending(s, j)) return m.sfb ? 1 : -1; // il a remballé
+  const j = st.to; m.tg = j; if (!stallOf(s, j) || !tending(s, j)) return m.sfb ? 1 : shutAt(s, i, m, st); // il a remballé
   const g = runStep.meet(s, i, m, j); if (g <= 0) return g; if (runStep.busy(m, now, STALL.talk)) return 0;
   const k = m.sfk || st.key, d = dealOf(s, i, j, k), ok = d && d.x === j && settle(s, d, pickH(s, i, now)); if (ok) m.sfb = (m.sfb | 0) + 1;
   if (!ok || m.sfb >= 2) return m.sfb || d ? 1 : -1;
@@ -105,6 +109,7 @@ function line(s, i, m) {
 }
 // À poser une fois par monde (barter_life.installBarter). Idempotent.
 export function installStalls(mindLine) {
+  shutAt.read = readSlate;
   for (const f of [standGoal, stallGoal]) if (!chooseGoal.more.includes(f)) chooseGoal.more.push(f);
   Object.assign(runStep.more, { stand, stall: buyAt }); runStep.meet = meet; if (runStep.more.shop) runStep.more.shop.sold = sold; chooseGoal.stay = stays; stallFor.away = away; haltPair.over = across; wantsOf.wish = (z, i) => wish(z).get(i) || '';
   if (stepNpcRoutines.post !== post) { post.prev = stepNpcRoutines.post; stepNpcRoutines.post = post; }

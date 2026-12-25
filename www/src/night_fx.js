@@ -8,7 +8,7 @@ import { showBark } from './npc_barks.js';
 import { playAt } from './audio.js';
 import { litOf, ambient, moonName } from './light.js';
 import { placeName } from './repute.js';
-import { roomById } from './interiors.js';
+import { roomById } from './interiors.js'; import { doorLock } from './locks.js';
 import { SETTLEMENTS } from './settlement.js';
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
@@ -35,7 +35,7 @@ export function feedNightFx(app, ev) {
       else if (e.idx === s.playerIdx && e.k === 'out') toast(app, e.burnt ? 'Ta torche s\'est consumée.' : 'Ta torche s\'éteint.');
     } else if (e.t === 'lock') {
       const me = e.idx === s.playerIdx;
-      if (e.k === 'locked' && me) { const w = e.why === 'away' ? 'Fermé à clé : il n\'y a personne.' : 'Fermé à clé pour la nuit.'; toast(app, w + (e.pick ? ' Crocheter : bouton d\'action.' : ' Il faudrait la clé, ou un crochet.')); }
+      if (e.k === 'locked' && me) { const w = doorLock.text(s, roomById(e.id)); toast(app, w + (e.pick ? ' Crocheter : bouton d\'action.' : ' Il faudrait la clé, ou un crochet.')); }
       else if (e.k === 'picked' && near(s, e.x, e.y, 12)) playAt('door_creak', e.x * CELL, 1, e.y * CELL, 0.35, 1.3);
       else if (e.k === 'fail' && near(s, e.x, e.y, 12)) playAt(e.snap ? 'syn_sting' : 'syn_equip_metal', e.x * CELL, 1, e.y * CELL, 0.45, e.snap ? 1.6 : 1.9);
       else if (e.k === 'cry') { say(app, s, e.idx, SAY.cry, true); if (e.tg === s.playerIdx) toast(app, '⚠ « Au voleur ! » On t\'a vu.'); }
