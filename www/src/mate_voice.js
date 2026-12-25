@@ -20,12 +20,13 @@ const FL = MATH_CAPS.FLAGS, A = {}, B = {}, P = {};
 export const VOICE_IN = Object.freeze({ near: 4, gap: 45, most: 2, fresh: 900, hand: 40 }); // cases de l'habitant ; pas entre deux mots ; mots par conversation ; pas ; cohésion où la poignée de main se fait d'elle-même
 const KIND = [[/^(hire|come)$/, 'hire'], [/^(rob|heist|s_fight|h_fight|threat|menace|defy|cart:rob)/, 'hot'], [/^(market|trade|mp|change|tools|bt|tx)/, 'market'], [/^(news|said|lore|boast)/, 'news'], [/^(work|jb:work|m_work)/, 'work'], [/^way$/, 'way'],
   [/^(who|doing|home|past)$/, 'who'], [/^(s_court|marry|s_wed)$/, 'court'], [/^(r_alms|gift|heal)$/, 'kind']];
+const AS = { 're:give': 'r_alms', 're:work': 'work', 're:little': 'news', 're:buy': 'trade' }; // ses réponses à l'accueil (talk_reply.js) valent l'ancien choix ; « Dis oui » : seulement si l'on propose un travail
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const one = (s, L, a, b) => L[(hash2D(a * 7 + b, (s.day | 0) * 24 + ((s.minute / 60) | 0), s.seed | 0) >>> 0) % L.length];
 
 // Après chaque réponse d'un habitant (npcChoose) : { idx, name, text } si l'un des siens s'en mêle, sinon null.
 export function asideOf(s, i, k, r) {
-  if (!r || k === 'bt:end' || s.combat || r.combat || !(r.text || r.close)) return null; const g = KIND.find(([re]) => re.test(k)); if (!g) return null;
+  if (!r || k === 'bt:end' || s.combat || r.combat || !(r.text || r.close)) return null; k = AS[k] || k; if (k === 'work' && r.mode !== 'quest') return null; const g = KIND.find(([re]) => re.test(k)); if (!g) return null;
   let kind = g[1]; const e = s.ext[i] || {}, T = talkState(s), D = T.aside && T.aside.i === i && s.tick - T.aside.t < VOICE_IN.fresh ? T.aside : (T.aside = { i, n: 0, t: -1e9 }); if (e.follow && kind !== 'hire') return null;
   if (D.n >= VOICE_IN.most || s.tick - D.t < VOICE_IN.gap || (!/^(hire|hot)$/.test(kind) && (hash2D(i, s.day * 24 + k.length, (s.seed | 0) + D.n) >>> 0) % 2)) return null;
   const n = getNpc(s, i, A), p = getNpc(s, s.playerIdx, P), who = mates(s).filter((m) => { if (m === i) return false; const q = getNpc(s, m, B); return !(q.bitFlags & (FL.ASLEEP | FL.BEAST)) && !goOf(s, m) && Math.min(cheb(q, n), cheb(q, p)) <= VOICE_IN.near; });

@@ -40,7 +40,7 @@ const inv = (s, i) => (s.ext[i] || E0).inv || E0, purse = (s, i) => getNpc(s, i,
     let v = 0; for (const m in c) v += (DEAL.metal[m] ?? barterTrade.valueOf(m)) * c[m]; return Math.max(3, Math.round(v * DEAL.work));
   };
 const lent = (e, k) => (e.lz && e.lz[k] !== undefined ? 1 : 0) + (e.ln || []).reduce((a, r) => a + (r[2] === k ? r[3] : 0), 0); // loué, emprunté : à rendre
-const worn = (e, k) => (e.gear && Object.values(e.gear).includes(k)) || (isCloth(k) && wearing(e, k)) || (e.nosac && BAG.test(k) && !(e.inv[k === 'hidebag' ? 'satchel' : 'hidebag'] > 0)) ? 1 : 0; // le dernier sac de qui n'en avait pas : on le porte, il ne se vend pas (pocket.js)
+const worn = (e, k) => (e.gear && Object.values(e.gear).includes(k)) || (isCloth(k) && wearing(e, k)) || (e.nosac && BAG.test(k) && (k === 'satchel' || !(e.inv.satchel > 0))) ? 1 : 0; // le dernier sac de qui n'en avait pas : on le porte, il ne se vend pas (pocket.js)
 const tag = (s, i, k) => { const v = value(k), r = marketValue(s, i, k, v) / v; return r >= DEAL.rare ? 1 : r <= DEAL.plenty ? -1 : 0; };
 const how = (shop) => (shop ? 'buy' : 'offer');
 

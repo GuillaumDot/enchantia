@@ -84,7 +84,7 @@ export function npcChoices(s, i, mode = 'root') {
   if (mode === 'quest') return [{ k: 'accept', label: 'J\'accepte.' }, { k: 'back', label: 'Pas maintenant.' }];
   if (mode === 'rent') return TOOLS.map((t) => (leaseOf(s, s.playerIdx, t) === i ? { k: 'unrent:' + t, label: `Rendre : ${itemName(t)}` } // location d'outils (owner.js)
     : { k: 'rent:' + t, label: `Louer : ${itemName(t)} (${RENT.fee} c par jour)`, off: leaseOf(s, s.playerIdx, t) >= 0 })).concat({ k: 'back', label: 'Rien de plus.' });
-  out.push(...replyChoices(s, i), ...pf.list, ...mo.top, ...followChoices(s, i), ...bo.list, ...rsvChoices(s, i, mode), { k: 'news', label: 'Quelles nouvelles ?' }, ...nw.list, ...moreNpcChoices(s, i, mode), { k: 'who', label: whoLabel(s, i) }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...vw.list, ...tx.list, ...bt.list, ...lookChoices(s, i, mode), ...cj.list); // après un refus : insister, payer, menacer, « Tu mens »
+  out.push(...replyChoices(s, i), ...pf.list, ...mo.top, ...(mo.top.some((c) => /^mt:/.test(c.k)) ? [] : followChoices(s, i)), ...bo.list, ...rsvChoices(s, i, mode), { k: 'news', label: 'Quelles nouvelles ?' }, ...nw.list, ...moreNpcChoices(s, i, mode), { k: 'who', label: whoLabel(s, i) }, { k: 'why', label: 'Qu\'est-ce qui t\'occupe ?' }, ...vw.list, ...tx.list, ...bt.list, ...lookChoices(s, i, mode), ...cj.list); // après un refus : insister, payer, menacer, « Tu mens »
   if (npcChoose.doing && npcChoose.doing(s, i)) out.push({ k: 'doing', label: 'Que fais-tu en ce moment ?' }); // son geste du moment (mind.js)
   if (r === 'child') return out.concat({ k: 'bye', label: 'Au revoir.' });
   out.push({ k: 'past', label: 'Parle-moi du pays.' });
