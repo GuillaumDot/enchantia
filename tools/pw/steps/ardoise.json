@@ -1,0 +1,62 @@
+[
+ {
+  "at": [
+   28,
+   53
+  ],
+  "wait": 6,
+  "eval": "Promise.all(['state','sim_core','combat','stall_site','shop_hours','shop_words','gfx_slate','obj_use','room_use','stall_hero'].map((m) => import('./src/' + m + '.js'))).then(([ST, SC, CB, SI, SH, SW, GS, OU, RU, HE]) => { Object.assign(window, { __ST: ST, __SI: SI, __SH: SH, __SW: SW, __GS: GS, __OU: OU, __RU: RU, __HE: HE }); const me = s.playerIdx, keep = { hunger: 10, thirst: 0, fatigue: 0, cold: 0, gridX: 28, gridY: 53 }; window.__run = (day, min) => { let n = 0; while (!(s.day === day && s.minute >= min) && n++ < 40000) { SC.simTick(s); if (s.combat) { let g = 0; while (s.combat && g++ < 5000) CB.runAiTurn(s, s.combat.slots[s.combat.turn]); s.combat = null; } s.events.length = 0; if (n % 200 === 0) ST.setNpc(s, me, { ...keep, hp: 50, bitFlags: ST.getNpc(s, me, {}).bitFlags | 1 }); } ST.setNpc(s, me, keep); app.ctx.needsResync = true; return s.day + ' ' + s.minute; }; const C = app.ctx.camera, R = app.renderer || app.ctx.renderer; if (!R.__o) { const old = R.__o = R.render.bind(R); R.render = (sc, c) => { if (c === C && window.__cam) { if (sc.overrideMaterial && sc.overrideMaterial.depthFunc === 6) return; C.position.set(...window.__cam[0]); C.lookAt(...window.__cam[1]); C.updateMatrixWorld(true); C.updateProjectionMatrix(); } return old(sc, c); }; } window.__put = (x, y) => { ST.setNpc(s, me, { gridX: x, gridY: y }); app.ctx.needsResync = true; }; window.__list = () => [...SH.shopsOf(s).values()].filter((P) => Math.max(Math.abs(P.x - 28), Math.abs(P.y - 53)) < 24).map((P) => { const w = SW.shopWords(s, P); return P.id + ' ' + P.fr + ' : ' + (w ? w.line : 'ouvert'); }); return window.__run(1, 735); })"
+ },
+ {
+  "wait": 5,
+  "eval": "(() => { const P = [...__SH.shopsOf(s).values()].filter((P) => P.sid !== undefined && __SW.shopWords(s, P) && Math.max(Math.abs(P.x - 28), Math.abs(P.y - 53)) < 14)[0]; if (!P) return ['aucun étal fermé', __list()]; const A = __SI.stallAt(s, P.sid); window.__P = P; __put(A.front[0][0], A.front[0][1]); const y = app.ctx.entityMeshes.get(s.playerIdx + 1).position.y, a = __SI.stallAt.point(A, -0.9, 4.2), b = __SI.stallAt.point(A, 0.35, 0.6); window.__cam = [[a[0], y + 1.9, a[1]], [b[0], y + 1.35, b[1]]]; return [A.front, __SW.shopWords(s, P), __HE.stallLook(s, s.playerIdx, { id: P.sid, x: A.cx, y: A.cy, k: 'market_stall' }), __list()]; })()"
+ },
+ {
+  "wait": 4,
+  "eval": "(() => { const A = __SI.stallAt(s, __P.sid), y = __GS && app.ctx.slate && app.ctx.slate.geo.boundingSphere ? app.ctx.slate.geo.boundingSphere : null, h = app.ctx.entityMeshes.get(s.playerIdx + 1).position.y, a = __SI.stallAt.point(A, -0.9, 4.2), b = __SI.stallAt.point(A, 0.35, 0.6); window.__cam = [[a[0], h + 1.9, a[1]], [b[0], h + 1.35, b[1]]]; return [__GS.stepSlateGfx.stats(app.ctx), y && [y.center.x, y.center.y, y.center.z, y.radius].map((v) => +v.toFixed(2)), h]; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "1",
+  "shot": "/mnt/project-files/rendu/ardoise_etal.png"
+ },
+ {
+  "eval": "(() => { window.__cam = null; const t = document.querySelector('.ia-tag'); return [t && t.textContent, app.ctx.slate && app.ctx.slate.n]; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { window.__cam = null; const t = document.querySelector('.ia-tag'); return [t && t.textContent, app.ctx.slate && app.ctx.slate.n]; })()",
+  "shot": "/mnt/project-files/rendu/ardoise_etal_jeu.png"
+ },
+ {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Regarder l'étal/i.test(x.textContent)); if (!b) return 'pas de bouton'; for (const t of ['pointerdown', 'pointerup']) b.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 7 })); b.click(); return b.textContent; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { const e = document.querySelector('.loot'); return e && !e.hidden ? [e.querySelector('.loot-hd b').textContent, (e.querySelector('.loot-sub') || {}).textContent] : 'fenêtre fermée'; })()",
+  "shot": "/mnt/project-files/rendu/ardoise_etal_fenetre.png"
+ },
+ {
+  "eval": "import('./src/ui_loot.js').then((m) => { m.closeLootWindow(app); return 1; })"
+ },
+ {
+  "eval": "(() => { const L = [...__SH.shopsOf(s).values()].filter((P) => P.rm && __SW.shopWords(s, P) && Math.max(Math.abs(P.x - 28), Math.abs(P.y - 53)) < 30), P = L.find((q) => q.k === 'smith') || L[0]; if (!P) return ['aucune maison fermée', __list()]; window.__P = P; window.__cam = null; __put(P.rm.out[0], P.rm.out[1]); return [P.fr, P.rm.out, P.rm.in, __SW.shopWords(s, P)]; })()"
+ },
+ {
+  "wait": 6,
+  "eval": "(() => { window.__cam = null; const t = document.querySelector('.ia-tag'); return [t && t.textContent, app.ctx.slate && app.ctx.slate.n]; })()",
+  "shot": "/mnt/project-files/rendu/ardoise_porte_jeu.png"
+ },
+ {
+  "eval": "(() => { const P = __P, h = app.ctx.entityMeshes.get(s.playerIdx + 1).position.y, dx = P.rm.out[0] - P.rm.in[0], dy = P.rm.out[1] - P.rm.in[1], x = P.rm.in[0] * 2, z = P.rm.in[1] * 2; __put(P.rm.out[0] + dy * 2, P.rm.out[1] + dx * 2); window.__cam = [[x + dx * 3.6 + dy * -0.9, h + 1.9, z + dy * 3.6 + dx * -0.9], [x + dx, h + 1.35, z + dy]]; return __GS.stepSlateGfx.stats(app.ctx); })()"
+ },
+ {
+  "wait": 4,
+  "eval": "(() => { const P = __P, h = app.ctx.entityMeshes.get(s.playerIdx + 1).position.y, dx = P.rm.out[0] - P.rm.in[0], dy = P.rm.out[1] - P.rm.in[1], x = P.rm.in[0] * 2, z = P.rm.in[1] * 2; __put(P.rm.out[0] + dy * 2, P.rm.out[1] + dx * 2); window.__cam = [[x + dx * 3.6 + dy * -0.9, h + 1.9, z + dy * 3.6 + dx * -0.9], [x + dx, h + 1.35, z + dy]]; return __GS.stepSlateGfx.stats(app.ctx); })()"
+ },
+ {
+  "wait": 2,
+  "eval": "1",
+  "shot": "/mnt/project-files/rendu/ardoise_porte.png"
+ }
+]

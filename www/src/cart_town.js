@@ -35,8 +35,8 @@ function bfs(t, sx, sy, gx, gy, avoid) {
 
 // Baies du relais : cases libres les plus proches du centre de la place, écartées d'au moins 3 cases, une par route qui arrive.
 function bays(t, n) {
-  const [cx, cy] = hub(t), L = [];
-  for (let y = cy - 7; y <= cy + 7; y++) for (let x = cx - 7; x <= cx + 7; x++) if (laneFree(x, y) && townCell(x, y) !== TC.ROAD) L.push([x, y, Math.hypot(x - cx, y - cy)]);
+  const [cx, cy] = hub(t), L = [], held = t.props.filter((p) => p.k === 'market_stall').map((p) => [p.x - 0.85 * Math.sin(p.rot || 0), p.y - 0.85 * Math.cos(p.rot || 0)]); // la place du marchand, derrière chaque étal : on ne s'y gare qu'à défaut
+  for (let y = cy - 7; y <= cy + 7; y++) for (let x = cx - 7; x <= cx + 7; x++) if (laneFree(x, y) && townCell(x, y) !== TC.ROAD) L.push([x, y, Math.hypot(x - cx, y - cy) + (held.some((q) => Math.hypot(q[0] - x, q[1] - y) < 1.3) ? 100 : 0)]);
   L.sort((a, b) => a[2] - b[2]); const out = [];
   for (const c of L) { if (out.length >= n) break; if (out.every((b) => Math.max(Math.abs(b[0] - c[0]), Math.abs(b[1] - c[1])) >= 3)) out.push(c); }
   return out;

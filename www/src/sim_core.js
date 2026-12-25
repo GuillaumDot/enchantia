@@ -49,7 +49,7 @@ import { installPasture, stepPastureDay } from './pasture.js'; import { stepFore
 import { stepDeadwoodDay } from './deadwood.js'; import { stepNeedUseDay } from './need_use.js'; // bois mort, promesses tenues
 import { installMind, stepMind } from './mind.js'; // cerveau commun : chaque PNJ choisit ses actes parmi les verbes du héros
 import { installBoss, stepBoss } from './boss_tick.js'; // travailler pour un patron, faire route ensemble (boss_*.js, travel_with.js)
-import { installTextile } from './textile_life.js'; import { stepTextileDay } from './textile_day.js'; import { installBarter, stepBarter } from './barter_life.js'; // échanges, prêts, tuyaux et jours de marché entre habitants (barter_*.js)
+import { installTextile } from './textile_life.js'; import { stepTextileDay } from './textile_day.js'; import { installBarter, stepBarter } from './barter_life.js'; import { stepSlates } from './shop_slate.js'; import { installShops } from './shop_words.js'; // échanges, prêts, tuyaux et jours de marché entre habitants (barter_*.js)
 import { installCarto, stepCarto } from './cartographers.js'; // cartographes, lieux inexplorés, cartes vendues et achetées (cartographers.js)
 import { stepElemTime } from './elem_decay.js'; // éléments : feux qui meurent, corps trempés qui sèchent (elem_*.js)
 import { stepWork } from './work_act.js'; // l'ouvrage du héros, coup par coup
@@ -135,7 +135,7 @@ export function installSim(s) {
   installReserve(s); installKnown(); // ce que chacun consent à dire, et à qui (reserve_talk.js) ; « je le savais déjà » entre passants (tid_known.js)
   installViews(s); // avis de chacun dans les causeries, voix, logis des commanditaires sur la carte (views_talk.js)
   installBoss(s); // places, commis, route à deux : crochets du cerveau et de la routine (après installMind et installShadows)
-  installBarter(s); installTextile(s); // tisserands, teinturiers, tailleurs et leurs clients (textile_life.js) ; troc, vente, dons, prêts et tuyaux entre voisins (après installViews et installBoss)
+  installBarter(s); installShops(); installTextile(s); // tisserands, teinturiers, tailleurs et leurs clients (textile_life.js) ; troc, vente, dons, prêts et tuyaux entre voisins (après installViews et installBoss)
   installCarto(s); // ateliers de cartographe, curieux qui partent dans les blancs de la carte (après installMind, installMemory et installBarter)
   installFealty(s); // fidélité : écoutes, crochets du combat et du dialogue (fealty_tick.js)
   installSurvival(s); // gourde de route des habitants, eau au puits pour le héros, tendons du dépeçage (après installChores et installHomes)
@@ -185,7 +185,7 @@ export function simTick(s) {
   stepCarrySim(s, clk); stepRegards(s, at(5)); stepBeastFear(s, at(5)); // regards.js : on s'incline, on toise, on recule devant qui passe ; lames tirées ou rangées, cercles tracés d'avance, ce que les témoins en pensent (carry_sim.js)
   stepGhosts(s, clk); stepProwl(s, clk); // les morts sans sépulture apparaissent la nuit près du héros ; les meurtriers tuent loin de lui (ghosts.js, ghost_hunt.js)
   stepErrands(s); stepMateCare(s, clk); stepMateEye(s, clk); stepMateAsk(s, clk); stepPetLife(s, clk); // les compagnons vivent leur vie : petites courses, soins, repas, ce qu'ils voient (mate_*.js)
-  stepBarter(s, clk); // part de chaque métier à l'aube, denrées rangées le soir, prêts en retard (barter_life.js)
+  stepBarter(s, clk); stepSlates(s, clk); // part de chaque métier à l'aube, denrées rangées le soir, prêts en retard (barter_life.js) ; qui quitte son commerce écrit son heure de retour (shop_slate.js)
   stepBoss(s, clk); // la journée chez le patron, les commis, la route à deux (boss_tick.js)
   stepNemesis(s, clk); stepSquadSense(s); stepMemory(s, at(6)); stepCross(s, at(7)); stepSpats(s, clk, 1); stepAmity(s, clk); stepHalt(s, e0); stepListen(s); // ceux qui se parlent s'arrêtent (npc_halt.js cale leurs phrases, avant que listen.js les dise) ; l'ennemi juré revient te chercher, l'allié juré te salue (nemesis_hunt.js) ; l'escouade imite le chef qui se baisse (squad_sense.js) ; les passants se passent nouvelles, souvenirs, avis et savoir (npc_cross.js) ; le héros suit la conversation qu'il écoute (listen.js)
   stepFealty(s, clk); // à bout, on part ou on trahit (fealty_acts.js)

@@ -1673,6 +1673,15 @@ CORE.push('bark_read'); ALL.push('bark_read');
 Object.assign(EXPORTS, {
   bark_read: 'READ readTime takeSlot turnOf showable dressOf glue' });
 // <<< bulles
+// >>> heures des commerces : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('shop_hours', 'shop_slate', 'shop_words'); ALL.push('shop_hours', 'shop_slate', 'shop_words', 'gfx_slate', 'ui_slate');
+Object.assign(EXPORTS, {
+  shop_hours: 'SHOP shopsOf onDuty atShop keeping backAt',
+  shop_slate: 'SLATE stepSlates slateOf installSlates',
+  shop_words: 'shopWords readSlate installShops',
+  gfx_slate: 'BOARD stepSlateGfx',
+  ui_slate: 'CHIP stepSlateUi' });
+// <<< heures des commerces
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -13020,6 +13029,44 @@ await test('Étals : écarté de sa place, le marchand y revient ; l\'étal prê
   const B = K.find((x) => x.id !== id && Math.hypot(x.S.x - S.x, x.S.y - S.y) < 20); if (B) { s.mind[B.i] = null; at(B.i, [B.S.back[0] - B.S.ux * 3 | 0, B.S.back[1] - B.S.uy * 3 | 0]); RT(B.i, B.S); at(c, B.S.front[0]); assert(SK.tending(s, B.i, B.S) === 1, 'l\'autre arrive'); const now = s.day * 1440 + s.minute, w = { sfd: id, sfc: S.front[0], sfw: now - 46 }; assert(SK.counter(s, c, w, B.i, () => 1) === 0 && w.sfw === now, 'on l\'attend, le temps repart de zéro'); w.sfw = now - 46; assert(SK.counter(s, c, w, B.i, () => 1) === -1 && !w.sfw, 'au bout de l\'attente on renonce'); }
   assert(SI.stallAt.uses(s, S.t, ...S.back) && SI.stallAt.uses(s, S.t, ...S.front[0]) && !SI.stallAt.uses(s, S.t, S.cx + 30, S.cy + 30), 'derrière et devant un comptoir, on ne s\'installe pas');
 });
+// >>> heures des commerces (shop_hours, shop_slate, shop_words)
+const shpWorld = async (seed = 7) => {
+  const im = (m) => import(SRC + m + '.js'), [SC, SH, SL, SW, SI, SK, ST] = await Promise.all(['sim_core', 'shop_hours', 'shop_slate', 'shop_words', 'stall_site', 'stall_keep', 'settlement'].map(im));
+  const s = createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Chaland' }); SC.installSim(s); s.weather = 0; const T = ST.SETTLEMENTS[0], me = s.playerIdx;
+  const here = () => setNpc(s, me, { gridX: Math.round(T.x), gridY: Math.round(T.y) + 2, hunger: 40, thirst: 40, cold: 0, fatigue: 20, hp: 60, bitFlags: getNpc(s, me, {}).bitFlags | 1 }), run = (to, f) => { let last = -1; while (s.minute < to) { SC.simTick(s); s.events.length = 0; if (s.combat) s.combat = null; if (s.minute !== last) { last = s.minute; here(); if (f) f(); } } }; here();
+  return { s, SC, SH, SL, SW, SI, SK, T, me, run, near: () => [...SH.shopsOf(s).values()].filter((P) => Math.max(Math.abs(P.x - T.x), Math.abs(P.y - T.y)) < 22), now: () => s.day * 1440 + s.minute };
+};
+await test('Commerces : étals, forge, taverne, ateliers… chacun a ses heures ; parti manger, l\'ardoise dit quand il revient, l\'heure ne bouge plus et il la tient', async () => {
+  const { s, SH, SL, SW, run, near, now } = await shpWorld(), kinds = new Set([...SH.shopsOf(s).values()].map((P) => P.k)); for (const k of ['stall', 'inn', 'smith', 'groom', 'miller']) assert(kinds.has(k), 'pas de ' + k + ' : ' + [...kinds]);
+  s.minute = 690; const seen = new Map(), R = []; let all = 0, off = 0; run(900, () => { for (const P of near()) {
+    const w = SL.slateOf(s, P), o = seen.get(P.id), k = SH.keeping(s, P); all++; if ((k === 2) === !!w) off++;
+    if (w && w.why === 'meal' && !o) { seen.set(P.id, { at: w.at, t: now() }); assert(w.at % 15 === 0 && w.at >= now() && w.at < now() + 200, 'au quart d\'heure, après manger : ' + (w.at - now())); assert(/^\S+ est à table, de retour vers 1[34] h( \d\d)?\.$/.test(SW.shopWords(s, P).line), SW.shopWords(s, P).line); }
+    else if (w && o && !o.back && !w.c) assert(w.at === o.at, P.fr + ' : l\'heure a bougé de ' + (w.at - o.at)); if (o && !w && !o.back) { o.back = 1; R.push(now() - o.at); }
+  } });
+  assert(all > 1000 && off < all * 0.03, 'une ardoise quand personne ne sert, et seulement là : ' + [off, all]); assert(R.length >= 4 && R.every((d) => d < 45) && R.filter((d) => d <= 15).length >= R.length * 0.75, 'revenus à l\'heure dite (écarts en minutes) : ' + R);
+});
+await test('Commerces : la nuit, la pluie, le cachot ; l\'heure est dite en français partout pareil (étiquette, porte close, étal vide) et la lire ne change rien', async () => {
+  const { s, SH, SL, SW, SI, me, now, near } = await shpWorld(), P = near().find((q) => q.sid !== undefined), [i] = P.who, L = near().find((q) => q.k === 'smith'), FL = M.data_world.MATH_CAPS.FLAGS, B = (Q) => SH.backAt(s, Q);
+  s.minute = 1200; let b = B(P); assert(b.i === i && b.why === 'night' && b.at > (s.day + 1) * 1440 + 380 && b.at < (s.day + 1) * 1440 + 540 && SH.onDuty(s, P, i, b.at), 'demain matin : ' + JSON.stringify(b));
+  s.minute = 600; s.weather = 2; b = B(P); assert(b.why === 'rain' && b.at > (s.day + 1) * 1440, 'il pleut tout le jour : ' + JSON.stringify(b)); s.weather = 0;
+  const f0 = getNpc(s, i, {}).bitFlags; setNpc(s, i, { bitFlags: f0 | FL.PRISON }); b = B(P); assert(b.why === 'jail' && b.at === null, 'au cachot, nul ne sait'); s.wt.slt = new Map([[P.id, { ...b, t: now(), d: s.day, c: 0 }]]); assert(/ est au cachot, retour incertain\.$/.test(SW.shopWords(s, P).line)); setNpc(s, i, { bitFlags: f0 });
+  const put = (Q, at, why, k = '') => s.wt.slt.set(Q.id, { i: Q.who[0], at, why, k, t: now(), d: s.day, c: 0 }), D = s.day * 1440, n = M.npc_names.personOf(s, i).first, say = () => SW.shopWords(s, P).line; s.minute = 740;
+  put(P, D + 810, 'meal'); assert(say() === n + ' est à table, de retour vers 13 h 30.', say()); put(P, D + 1440 + 435, 'night'); assert(say() === n + ' a fermé pour la nuit, rouvre demain vers 7 h 15.', say()); put(P, D + 900, 'errand', 'market'); assert(say() === n + ' est au marché, de retour vers 15 h.', say()); put(P, D + 735, 'come'); assert(say() === n + ' arrive, attendu depuis 12 h 15.', say());
+  put(P, D + 810, 'meal'); const S = SI.stallAt(s, P.sid), OU = await import(SRC + 'obj_use.js'), RU = await import(SRC + 'room_use.js'), LK = await import(SRC + 'locks.js'), HE = await import(SRC + 'stall_hero.js'); setNpc(s, me, { gridX: S.front[0][0], gridY: S.front[0][1] }); setNpc(s, i, { gridX: S.back[0] + 9, gridY: S.back[1] + 9 });
+  const h0 = JSON.stringify([s.mind, s.ext.map((e) => e && e.inv)]), u = OU.findUseAction(s, getNpc(s, me, {})); assert(u && u.name === 'Étal · de retour vers 13 h 30', u && u.name); const v = HE.stallLook(s, me, { id: P.sid, x: S.cx, y: S.cy, k: 'market_stall' }); assert(v.box ? v.box.title === 'Étal · de retour vers 13 h 30' : v.text.endsWith('est à table, de retour vers 13 h 30.'), JSON.stringify(v));
+  put(L, D + 1440 + 435, 'night'); setNpc(s, me, { gridX: L.rm.out[0], gridY: L.rm.out[1] }); const d = RU.findRoomAction(s, getNpc(s, me, {})); assert(d && d.name.endsWith(' · rouvre demain vers 7 h 15'), d && d.name); assert(/^Fermé à clé : \S+ a fermé pour la nuit, rouvre demain vers 7 h 15\.$/.test(LK.doorLock.text(s, L.rm)), LK.doorLock.text(s, L.rm));
+  for (const Q of SH.shopsOf(s).values()) { SW.shopWords(s, Q); SH.backAt(s, Q); } assert(JSON.stringify([s.mind, s.ext.map((e) => e && e.inv)]) === h0, 'lire ne change rien');
+});
+await test('Commerces : il tient parole (ni course avant son heure, ni départ à peine rentré ; ce qui presse passe avant) ; le client devant l\'étal fermé lit l\'ardoise et repasse ; aucune charrette à la place d\'un marchand', async () => {
+  const { s, SL, SW, now, near } = await shpWorld(), CG = (await import(SRC + 'mind_goals.js')).chooseGoal, P = near().find((q) => q.k === 'smith'), i = P.who[0], light = { k: 'swap', sc: 50 }, no = (g) => !!CG.stay(s, i, 'eat', g); s.minute = 700; s.wt.slt = new Map();
+  assert(!no(light), 'rien de promis : il va où il veut'); const o = { i, at: now() + 100, why: 'meal', k: '', t: now(), d: s.day, c: 0 }; s.wt.slt.set(P.id, o); assert(no(light) && !no({ k: 'eat', sc: 95 }), 'il a promis : le troc attendra, pas la faim'); o.at = now() + 300; assert(!no(light), 'il a tout son temps');
+  o.at = now(); s.mind[i] = { k: 'swap', S: [{ k: 'swap' }], si: 0, born: now() - 20, life: 1080, tx: P.x + 12, ty: P.y }; setNpc(s, i, { gridX: P.x + 12, gridY: P.y }); s.minute = 860; o.at = now() + 5; o.d = s.day; SL.stepSlates(s, true); assert(now() - s.mind[i].born >= s.mind[i].life, 'son heure venue, il laisse sa course'); delete s.mind[i];
+  const w = P.rm; setNpc(s, i, { gridX: w.in[0], gridY: w.in[1] }); SL.stepSlates(s, true); assert(!SL.slateOf(s, P) && no(light), 'rentré : il efface l\'ardoise et reste servir'); s.minute += SL.SLATE.serve + 1; assert(!no(light), 'une heure plus tard, il est libre');
+  const Q = near().find((q) => q.sid !== undefined), c = near().find((q) => q.k !== 'stall' && q.who[0] !== i).who[0]; s.minute = 740; s.wt.slt.clear(); assert(!SW.readSlate(s, c, Q.sid), 'pas d\'ardoise'); s.wt.slt.set(Q.id, { i: Q.who[0], at: now() + 70, why: 'meal', k: '', t: now(), d: s.day, c: 0 }); s.events.length = 0;
+  assert(SW.readSlate(s, c, Q.sid) && CG.mem(s, c).slb === now() + 70 && CG.mem(s, c).stl !== s.day && s.events.some((e) => e.t === 'job_say' && /de retour vers 13 h 30\. Je repasserai/.test(e.text)), 'il repassera à 13 h 30'); s.wt.slt.get(Q.id).at = now() + 1440; assert(!SW.readSlate(s, c, Q.sid), 'demain : il n\'attend pas');
+  const CT = await import(SRC + 'cart_town.js'), ST = await import(SRC + 'settlement.js'); let bays = 0; for (const t of ST.SETTLEMENTS) for (const y of (CT.RELAY[t.key] || { bays: [] }).bays) { bays++; assert(!t.props.some((p) => p.k === 'market_stall' && Math.hypot(p.x - 0.85 * Math.sin(p.rot || 0) - y[0], p.y - 0.85 * Math.cos(p.rot || 0) - y[1]) < 1.3), t.key + ' : un attelage se gare derrière le comptoir en ' + y); } assert(bays > 10);
+});
+// <<< heures des commerces (tests)
 await test('Étals : les regarder ou les dessiner ne change pas le monde (deux mondes jumeaux, un seul est regardé)', async () => {
   const SC = await import(SRC + 'sim_core.js'), SI = await import(SRC + 'stall_site.js'), SH = await import(SRC + 'stall_hero.js'); let seen = 0;
   const run = (look) => { const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); s.minute = 400; for (let n = 0; n < 1300; n++) { SC.simTick(s); s.events.length = 0; if (look && n % 20 === 0) for (const o of SI.stallsOf.all()) seen += SH.laidOut(s, o.id).length; } return [SC.worldHash(s), JSON.stringify(s.ext.map((e) => e && e.inv))]; };

@@ -14,7 +14,7 @@ export function showUse(app, r, t0) {
   if (!r) return ''; const s = app.state; if (typeof document === 'undefined' || !s) return r.text || '';
   const p = getNpc(s, s.playerIdx, N), pm = app.ctx && app.ctx.entityMeshes && app.ctx.entityMeshes.get(p.entityId);
   if (pm && r.clip && r.clip !== 'wake') playAction(pm, r.clip);
-  if (r.box) { openLootWindow(app, { title: objInfo(r.box.k).fr, ref: r.box, x: r.box.x, y: r.box.y }); return ''; }
+  if (r.box) { openLootWindow(app, { title: r.box.title || objInfo(r.box.k).fr, ref: r.box, x: r.box.x, y: r.box.y }); return ''; }
   if (r.talk !== undefined) { openDialog(app, r.talk); if (r.pick && app.talkIdx === r.talk) { app.dlg.direct = true; openDialog.pick(app, r.pick); } return ''; } // le marchand derrière son étal (stall_hero.js)
   if (r.win) openWindow(app, r.win);
   if (r.sleep && t0 !== undefined && s.day * 1440 + s.minute !== t0) fadeTransition(() => { app.ctx.needsResync = true; }, '#000', 900); // nuit sur le banc : fondu au noir

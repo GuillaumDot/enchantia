@@ -1,5 +1,6 @@
 // www/src/interact_fx.js — Lisibilité des interactions : props animés (coffre qui s'ouvre, porte sur gonds ; objets au sol : gfx_ground.js),
 // anneau de surbrillance + étiquette flottante cliquable sur la cible, joueur et PNJ qui se font face, clips (talk, loot_chest, sit_ground).
+import { stepSlateUi } from './ui_slate.js';
 import { getNpc } from './state.js';
 import { getAssetSync } from './asset_manifest.js';
 import { playAction } from './anim3d.js';
@@ -35,7 +36,7 @@ function setup(app) {
   if (app.ia) return app.ia;
   const ctx = app.ctx, s = app.state;
   const I = app.ia = { props: new Map(), mk: createMark(ctx), t: 0, sync: 0, face: [], key: '', tag: null, it: null, at: null };
-  (ctx.after || (ctx.after = {})).tag = () => targetPos.tag(app); // l'étiquette se pose une fois l'image dessinée (render3d)
+  (ctx.after || (ctx.after = {})).tag = () => { targetPos.tag(app); stepSlateUi(app, app.ia && app.ia.it); }; // l'étiquette et l'heure des commerces fermés se posent une fois l'image dessinée (render3d)
   ctx.structSkip = (sidx) => { const st = app.state.structures[sidx - 1]; return !!(st && (PROP[st.kind] || BUILT[st.kind]) && !st.broken); }; // plus de cubes : vrais props
   if (seedStarterLoot(s)) ctx.needsResync = true;
   if (typeof document !== 'undefined') {
