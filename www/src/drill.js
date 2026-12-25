@@ -8,7 +8,7 @@ import { getNpc } from './state.js';
 import { roomAt, gateAt } from './interiors.js';
 import { wardKind } from './ward.js';
 import { gradeOf, lodgersOf } from './barracks.js';
-import { postsNear, standAt, kindFor } from './train.js';
+import { postsNear, standAt, kindFor, holder } from './train.js';
 
 const N = {}, YARD = new Map(), D4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 export const DRILL = Object.freeze({ depth: 6, cells: 14, post: 14 }); // post : cases de la porte au mannequin ou à la cible
@@ -38,7 +38,7 @@ function build(s, door, kind, h) {
   const take = (c) => { used.add(K(c)); return c; }, next = () => Y.find(free) || null;
   const lead = L.length > 1 ? L[0] : -1, men = lead >= 0 ? L.slice(1) : L.slice(), at = lead >= 0 ? take(Y[0]) : null, spots = [];
   for (const p of postsNear(s, door[0], door[1], DRILL.post)) { // de quoi s'exercer dans la cour : l'archer à la cible, l'homme en trop au mannequin
-    const q = p.kind === 'target' ? men.findIndex((j) => kindFor(s, j) === 'target') : men.length & 1 ? men.length - 1 : -1; if (q < 0 || (p.town >= 0 && p.town !== (s.ext[men[q]] || {}).town)) continue;
+    const q = p.kind === 'target' ? men.findIndex((j) => kindFor(s, j) === 'target') : men.length & 1 ? men.length - 1 : -1; const o = holder(s, p.id); if (q < 0 || (o >= 0 && o !== men[q]) || (p.town >= 0 && p.town !== (s.ext[men[q]] || {}).town)) continue;
     const c = standAt(s, men[q], p); if (!c || used.has(K(c))) continue; take(c); m.set(men[q], { x: c[0], y: c[1], fx: p.x, fy: p.y, role: p.kind === 'target' ? DRILL_ROLE.shoot : DRILL_ROLE.post, post: p }); men.splice(q, 1);
   }
   for (let k = 0; k < men.length; k += 2) {

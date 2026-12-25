@@ -16,7 +16,7 @@ import { canBuildAt } from './build_world.js';
 import { famOf } from './fight_style.js';
 import { weaponBase } from './combo.js';
 import { roomAt } from './interiors.js';
-import { solidAt } from './collide.js';
+import { solidAt, occupantAt } from './collide.js';
 import { TRAIN, POST_FR, kindFor, discFor, findPost, postOf, postsNear, standAt, takePost, leavePost, inPlace, trainMinute, trainHit, spentToday, lesson, holder } from './train.js';
 import { discLevel, gainXp } from './disciplines.js';
 
@@ -74,7 +74,7 @@ function rig(s, i, m, st, now, n, e, near) { // il va à l'endroit, plante le po
   const R = runStep; m.c = [st.x, st.y]; const g = R.reach(s, i, m, st.x, st.y, 1); if (g <= 0) return g;
   if (n.gridX === st.x && n.gridY === st.y) return -1;
   if (near && R.beat(m, now)) R.gesture(s, i, 'env', 'mend', 'house', st.x, st.y);
-  if (R.busy(m, now, TLIFE.rig)) return 0;
+  if (R.busy(m, now, TLIFE.rig) || occupantAt(s, st.x, st.y) >= 0) return 0; // quelqu'un se tient là : il attend qu'il se pousse
   if (!townTake(s, e.town, 'plank', TLIFE.planks)) return -1;
   if (raise(s, i, st.kind, st.x, st.y, st.face, e.town)) return 1; townTake(s, e.town, 'plank', -TLIFE.planks); return -1;
 }
@@ -115,7 +115,7 @@ export function stepTrain(s, clk) {
     const p = postOf(s, id); if (!p) { delete B.on[id]; delete B.by[o.i]; continue; } if (!inPlace(s, o.i, p)) continue;
     const r = trainMinute(s, o.i, p); k++; if (r.ok) trainHit(s, o.i, p); else { leavePost(s, o.i, id); delete B.by[o.i]; }
   }
-  const h = s.day * 24 + ((s.minute / 60) | 0); if (s.bkr && s.minute % 30) for (const key in s.bkr) { const P = s.bkr[key]; if (P.h === h && P.m) for (const [j, q] of P.m) if (q.post) { const n = getNpc(s, j, N); if (n.gridX === q.x && n.gridY === q.y && inBubble(s, n)) trainHit(s, j, q.post); } }
+  const h = s.day * 24 + ((s.minute / 60) | 0); if (s.bkr && s.minute % 30) for (const key in s.bkr) { const P = s.bkr[key]; if (P.h === h && P.m) for (const [j, q] of P.m) if (q.post) { const n = getNpc(s, j, N); if (n.gridX === q.x && n.gridY === q.y && takePost(s, j, q.post) && inBubble(s, n)) trainHit(s, j, q.post); } }
   return k;
 }
 
