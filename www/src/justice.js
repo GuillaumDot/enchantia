@@ -89,13 +89,14 @@ export function arrestMenu(s) {
   const a = s.arrest; if (!a) return [];
   const d = duesOf(s, a.tn) || { lvl: 0, fine: 0, goods: [] }, p = getNpc(s, s.playerIdx, P), out = [], days = jailDays(s, d.lvl, LAW.jail), r = reputeOf(s, a.tn);
   if (d.sus && d.lvl <= 1 && !d.fine) out.push({ k: 'search', label: 'Se laisser fouiller' });
-  else if (d.lvl >= 4) out.push({ k: 'hang', label: 'Se rendre (une nuit en geôle, la corde à l\'aube)' }); // condamné : plus rien ne s'achète
+  else if (d.lvl >= 4) out.push({ k: 'hang', label: arrestMenu.trial && arrestMenu.trial(s, a.tn) ? 'Se rendre (jugé demain, sur la place)' : 'Se rendre (une nuit en geôle, la corde à l\'aube)' }); // plus rien ne s'achète ; le procès : trial_me.js
   else if (d.lvl >= 3) out.push({ k: 'pay', label: `Payer le prix du sang (${d.fine * 2} c)`, off: p.copper < d.fine * 2 }, { k: 'jail', label: `Se rendre (${days} jours de geôle, bourse saisie)` });
   else {
     out.push({ k: 'pay', label: d.goods.length ? `Payer ${d.fine} c et rendre le butin` : `Payer l'amende (${d.fine} c)`, off: p.copper < d.fine });
     if (d.lvl === 1) out.push({ k: 'leave', label: 'Quitter le bourg jusqu\'à demain' });
     out.push({ k: 'jail', label: `Suivre le garde (${days} jour${days > 1 ? 's' : ''} de geôle)` });
   }
+  if (d.lvl >= 2 && d.lvl < 4 && arrestMenu.trial && arrestMenu.trial(s, a.tn)) out.push({ k: 'trial', label: 'Demander à être jugé sur la place' });
   const br = d.lvl < 4 && arrestMenu.bribe ? arrestMenu.bribe(s, a) : 0; if (br) out.push({ k: 'bribe', label: `Glisser ${br} c dans sa main`, off: p.copper < br }); // garde corrompu (witness.bribeFor) ; un condamné à la corde ne s'achète pas
   if (r.c >= 50 || reputeOf(s, 'g').c >= 40) out.push({ k: 'menace', label: 'Tu sais qui je suis.' });
   out.push({ k: 'resist', label: 'Résister' });
@@ -123,6 +124,7 @@ export function arrestChoose(s, k) {
   if (k === 'leave') { L[0] = 0; L[1] = 0; L[3] = s.day + 1; const t = placeById(a.tn), ang = Math.atan2(p.gridY - t.y, p.gridX - t.x), c = freeNear(s, Math.round(t.x + Math.cos(ang) * (t.r + 12)), Math.round(t.y + Math.sin(ang) * (t.r + 12)));
     setNpc(s, s.playerIdx, { gridX: c[0], gridY: c[1] }); s.events.push({ t: 'expelled', town: a.tn, tick: s.tick }); return { text: `On te jette hors ${placeName.of(a.tn)}. Ne reviens pas avant demain.`, close: true }; }
   if (k === 'jail') return jailPlayer(s, a.tn, jailDays(s, Math.max(1, d.lvl), LAW.jail));
+  if (k === 'hang' || k === 'trial') { const q = arrestChoose.trial && arrestChoose.trial(s, a.tn, Math.max(2, d.lvl)); if (q || k === 'trial') return q || { text: 'Personne pour te juger, ici.', close: true }; }
   if (k === 'hang') { const q = jailPlayer(s, a.tn, 1); if (S.jail) S.jail.hang = 1; return { ...q, text: 'La porte claque. Une nuit, puis la corde.' }; }
   const br = k === 'bribe' && d.lvl < 4 && arrestMenu.bribe ? arrestMenu.bribe(s, a) : 0;
   if (br && p.copper >= br) { setNpc(s, s.playerIdx, { copper: p.copper - br }); setNpc(s, a.by, { copper: g.copper + br }); ext(s, a.by).hu = s.day; S.halt = s.tick + 3000; s.events.push({ t: 'bribed', by: a.by, c: br, tick: s.tick }); return { text: 'Il empoche les pièces et regarde ailleurs. « Circule. Je ne t\'ai pas vu. »', close: true }; }
@@ -164,8 +166,9 @@ function jailer(s, r, R) { for (let i = 0; i < s.npcCount; i++) { const n = getN
 
 export function jailMenu(s) {
   const j = soc(s).jail; if (!j) return [];
-  const p = getNpc(s, s.playerIdx, P), left = Math.max(1, j.until - s.day);
-  return [{ k: 'serve', label: j.hang ? 'Attendre l\'aube, et la corde' : `Purger ta peine (${left} jour${left > 1 ? 's' : ''})` }, { k: 'wait', label: 'Attendre une heure' },
+  if (j.post) return [{ k: 'post', label: 'Tenir jusqu\'au soir' }];
+  const p = getNpc(s, s.playerIdx, P), left = Math.max(1, j.until - s.day), due = jailMenu.due ? jailMenu.due(s) : 0;
+  return [{ k: 'serve', label: due ? 'Attendre qu\'on vienne te chercher' : j.hang ? 'Attendre l\'aube, et la corde' : `Purger ta peine (${left} jour${left > 1 ? 's' : ''})` }, { k: 'wait', label: 'Attendre une heure' },
     { k: 'dig', label: `Creuser sous le mur (${j.dig}/${LAW.dig}) — ${jailer(s, roomById(j.rid), 6) >= 0 ? 'on marche dans le couloir' : 'tout dort'}` }, { k: 'break', label: 'Briser le mur', off: p.bodyFitness < LAW.strong && p.level < 6 }];
 }
 
@@ -189,6 +192,9 @@ function leave(s, how) { // sortie de geôle : libéré (affaires rendues, dossi
 export function jailChoose(s, k) {
   const j = soc(s).jail; if (!j) return { text: '', close: true };
   const r = roomById(j.rid), p = getNpc(s, s.playerIdx, P);
+  const due = jailMenu.due ? jailMenu.due(s) : 0;
+  if (k === 'post') { pass(s, Math.max(10, 1110 - s.minute)); return leave(s, 'free'); } // le pilori, jusqu'à 18 h 30
+  if (j.mt !== undefined && k !== 'dig' && k !== 'break') { if (k === 'out' || !due) return { text: '', close: true }; pass(s, k === 'wait' ? Math.min(60, due) : due); return { text: k === 'wait' ? 'Une heure passe.' : 'Des pas dans le couloir. On vient te chercher.', close: true }; } // jugé, ou pendu, à son heure (trial_me.js)
   if (k === 'serve') { pass(s, Math.max(60, (j.until - s.day) * 1440 - s.minute + 360)); return leave(s, 'free'); }
   if (k === 'wait' || k === 'out') { if (k === 'wait') pass(s, 60); return s.day >= j.until && s.minute >= 360 ? leave(s, 'free') : { text: k === 'out' ? '' : 'Une heure passe. Les murs suintent.', close: true }; } // 'out' : peine purgée (society.js)
   if (k === 'dig') {
@@ -208,4 +214,4 @@ export function stepJusticeDay(s) {
   return hot;
 }
 
-stepJustice.chase = chase; stepJustice.freeNear = freeNear; // pour la chasse à l'homme (manhunt.js)
+jailChoose.leave = leave; stepJustice.chase = chase; stepJustice.freeNear = freeNear; // pour la chasse à l'homme (manhunt.js)

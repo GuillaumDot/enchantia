@@ -64,7 +64,7 @@ export function feedSocietyFx(app, ev) {
   if (U.q.length && now >= U.t && lifeToast(app, U.q[0])) { U.q.shift(); U.t = now + 3400; } // l'aube apporte parfois plusieurs nouvelles : une à la fois
   if (app.dlg && app.dlg.src) U.next = now + (soc(s).jail ? 20000 : 1500); // « Rester là » : on le laisse tranquille vingt secondes (dormir sur la paillasse, faire les cent pas)
   else if (!s.combat && now > U.next && s.playerIdx >= 0) { // tant que rien n'est décidé, la question revient
-    if (s.arrest) { U.next = now + 1500; openDialog.hail(app, s.arrest.by); } else if (s.intr) { U.next = now + 1500; openDialog.hail(app, s.intr.by, 6); } else if (soc(s).jail) { U.next = now + 5000; jailSheet(app); }
+    if (s.arrest) { U.next = now + 1500; openDialog.hail(app, s.arrest.by); } else if (s.intr) { U.next = now + 1500; openDialog.hail(app, s.intr.by, 6); } else if (soc(s).jail && !(soc(s).jail.out && !soc(s).jail.post)) { U.next = now + 5000; jailSheet(app); }
   }
   return U.q.length;
 }

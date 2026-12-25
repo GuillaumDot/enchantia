@@ -17,6 +17,7 @@ import { feedSoul, heroDeed, stepSoulDay, bloodRight } from './soul_feed.js';
 import { justOf } from './blood_who.js';
 import { deathCrime, curfewRound, stepLawNpcDay } from './law_npc.js';
 import { curfewHero, poachTap, lawShows } from './law_watch.js';
+import { installMoots, stepMootLife } from './moot_tick.js';
 
 const GRIEF_W = Object.freeze({ blood: 0, theft: 4, brawl: 1, blade: 1, curfew: 3, poach: 2, magic: 1, faith: 1 }); // ce qui pèse aux gens dans une loi plus dure que la coutume
 
@@ -46,15 +47,16 @@ export function installLaws(s) {
   if (!s.taps.includes(poachTap)) s.taps.push(poachTap); // la chasse sur les terres du seigneur (law_watch.js)
   if (s.w && !s.w.lw) lawsDay(s); // les lois étaient déjà là : rien à proclamer
   justOf.hook = bloodRight; // le sang versé jugé aussi par la morale : cruauté, garde et enfant, scélérat (blood_who.js garde le reste)
-  return s;
+  return installMoots(s); // la place publique : discours, jugements, potence (moot_tick.js)
 }
 
 // À chaque pas (clk : 0 rien, 1 minute, 2 nouveau jour).
 export function stepLaws(s, clk) {
   if (!clk) return 0;
-  let k = 0;
-  if (clk === 2) { k += lawsDay(s).length; stepSoulDay(s); k += stepLawNpcDay(s); }
+  let k = 0, ed;
+  if (clk === 2) { ed = lawsDay(s); k += ed.length; stepSoulDay(s); k += stepLawNpcDay(s); }
   if (s.minute % 60 === 0) k += curfewRound(s);
   if (curfewHero(s)) k++;
+  k += stepMootLife(s, clk, ed);
   return k;
 }

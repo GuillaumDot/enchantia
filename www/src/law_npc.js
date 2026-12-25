@@ -39,7 +39,7 @@ export function watchNear(s, i, tn, r = LNPC.see) {
 
 // i est jugé pour la loi key dans le bourg tn (by : le garde qui l'arrête, -1 : la garde du bourg). less : peine allégée (aveu).
 // Rend la peine appliquée (0 : rien, permis, gracié ou acheté).
-export function npcSentence(s, i, key, tn, by = -1, less = 0) {
+export function npcSentence(s, i, key, tn, by = -1, less = 0, victim = -1) {
   const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || i === s.playerIdx) return 0;
   const lvl = Math.max(0, lawOf(s, tn, key) - less); if (!lvl) return 0;
   const e = s.ext[i] || (s.ext[i] = {});
@@ -53,14 +53,21 @@ export function npcSentence(s, i, key, tn, by = -1, less = 0) {
   }
   if (lvl === 1) { const f = Math.min(n.copper | 0, FINE[key] | 0); if (f) { setNpc(s, i, { copper: (n.copper | 0) - f }); townPay(s, tn, f); } }
   else { // geôle ; la corde : une nuit en cellule, puis l'aube
-    const r = cellNear(tn), at = r && roomSpots.jail(r, i);
-    if (at) { setNpc(s, i, { gridX: at[0], gridY: at[1], bitFlags: (getNpc(s, i, N).bitFlags | FL.PRISON) & ~(FL.ASLEEP | FL.COMBAT) }); e.jl = s.day + LNPC.jail[lvl]; e.go = 1; if (s.rt) delete s.rt[i]; }
-    else if (lvl >= 4) { hang(s, i, tn); }
+    if (npcSentence.trial && npcSentence.trial(s, i, key, tn, by, lvl, victim)) return lvl; // il passera devant le bourg (trial.js) : la peine se dira sur la place
+    const at = npcSentence.jail(s, i, tn, LNPC.jail[lvl]);
+    if (!at && lvl >= 4) { hang(s, i, tn); }
     if (lvl >= 4 && at) e.rope = 1;
   }
   s.events.push({ t: 'judged', idx: i, law: key, lvl, town: tn, by, tick: s.tick });
   return lvl;
 }
+
+npcSentence.trial = null; // trial.js
+// En cellule pour tant de jours ; false : pas de geôle.
+npcSentence.jail = (s, i, tn, days) => {
+  const r = cellNear(tn), at = r && roomSpots.jail(r, i); if (!at) return false;
+  const e = s.ext[i]; setNpc(s, i, { gridX: at[0], gridY: at[1], bitFlags: (getNpc(s, i, N).bitFlags | FL.PRISON) & ~(FL.ASLEEP | FL.COMBAT) }); e.jl = s.day + days; e.go = 1; if (s.rt) delete s.rt[i]; return true;
+};
 
 // Crochet soul_feed.feedSoul.law : une mort donnée par un habitant (act : murder, cruel, kill_guard ; jamais un brigand abattu).
 // Si un témoin la voit et parle, il est jugé pour le sang versé là où elle a eu lieu.
@@ -72,7 +79,7 @@ export function deathCrime(s, e, act) {
   const tell = W.find((j) => j !== k && j !== v && getNpc(s, j, G).bitFlags & FL.ALIVE && soulOf(s, j) > SOUL.cruel); if (tell === undefined) return 0; // personne pour parler
   const g = isWatch(s, tell) ? tell : watchNear(s, k, tn, 24);
   (s.ext[k] || (s.ext[k] = {})).cr = s.day; // il est connu pour ça
-  return npcSentence(s, k, 'blood', tn, g);
+  return npcSentence(s, k, 'blood', tn, g, 0, v);
 }
 
 // Une fois par heure, la nuit : dans les bourgs sous couvre-feu, le guet met à l'amende qui traîne dehors sans raison.

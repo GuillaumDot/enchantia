@@ -65,7 +65,7 @@ export function stepUprisingDay(s, R, ctx) {
 
 function giveUp(s, R, P) { const e = s.ext[P[0]]; if (e && e.plot === 'pr') delete e.plot; chronicle(s, R, 'pretender_end', e && e.town !== undefined ? e.town : CROWN.seat); R.pr = null; R.pz = s.day; return 'pretender_end'; }
 function crushed(s, R, P) {
-  const e = s.ext[P[0]], at = e.town ?? CROWN.seat; delete e.plot; e.jl = s.day + RISING.jail;
+  const e = s.ext[P[0]], at = e.town ?? CROWN.seat; delete e.plot; if (!(stepUprisingDay.trial && stepUprisingDay.trial(s, P[0], at))) e.jl = s.day + RISING.jail;
   const n = getNpc(s, P[0], N); setNpc(s, P[0], { moral: Math.max(0, n.moral - 60) }); if (R.ur[at]) { R.ur[at][0] = Math.min(100, R.ur[at][0] + 10); R.ur[at][5] = 12; }
   chronicle(s, R, 'rising_crushed', at); R.pr = null; R.pz = s.day; return 'rising_crushed';
 }
