@@ -193,7 +193,7 @@ export function jailChoose(s, k) {
   const j = soc(s).jail; if (!j) return { text: '', close: true };
   const r = roomById(j.rid), p = getNpc(s, s.playerIdx, P);
   const due = jailMenu.due ? jailMenu.due(s) : 0;
-  if (k === 'post') { pass(s, Math.max(10, 1110 - s.minute)); return leave(s, 'free'); } // le pilori, jusqu'à 18 h 30
+  if (k === 'post' || k === 'eve') { if (k === 'post') pass(s, Math.max(10, 1110 - s.minute)); return soc(s).jail ? leave(s, 'free') : { text: 'On te détache, on te rend tes affaires.', close: true }; } // le pilori, jusqu'à 18 h 30
   if (j.mt !== undefined && k !== 'dig' && k !== 'break') { if (k === 'out' || !due) return { text: '', close: true }; pass(s, k === 'wait' ? Math.min(60, due) : due); return { text: k === 'wait' ? 'Une heure passe.' : 'Des pas dans le couloir. On vient te chercher.', close: true }; } // jugé, ou pendu, à son heure (trial_me.js)
   if (k === 'serve') { pass(s, Math.max(60, (j.until - s.day) * 1440 - s.minute + 360)); return leave(s, 'free'); }
   if (k === 'wait' || k === 'out') { if (k === 'wait') pass(s, 60); return s.day >= j.until && s.minute >= 360 ? leave(s, 'free') : { text: k === 'out' ? '' : 'Une heure passe. Les murs suintent.', close: true }; } // 'out' : peine purgée (society.js)

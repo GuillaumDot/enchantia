@@ -28,6 +28,13 @@ export function mootLine(s, it) {
   if (it.k === 'try') return nm ? `Procès de ${nm.full || nm.first}, pour ${CRIME_FR[CRIMES[it.c]]}, ${when}. Qui veut parler vienne.` : '';
   return it.k === 'rope' && nm ? `${nm.full || nm.first} sera ${fem(s, i) ? 'pendue' : 'pendu'} ${when}, pour ${CRIME_FR[CRIMES[it.c]]}.` : '';
 }
+// Ce que dit le bandeau quand la cloche appelle le monde ('' : rien à dire au héros).
+export function mootCall(s, it) {
+  const i = personIs(s, it.a), nm = i >= 0 ? personOf(s, i).full || personOf(s, i).first : ''; if (i >= 0 && i === s.playerIdx) return '';
+  return it.k === 'say' ? `La cloche sonne : ${lordFr(s, it.t)} parle sur la place à ${clockFr(it.m)}.` : it.k === 'try' ? `La cloche sonne : on juge ${nm} sur la place à ${clockFr(it.m)}.` : it.k === 'rope' ? `La cloche sonne, lentement. ${nm} sera ${fem(s, i) ? 'pendue' : 'pendu'} à ${clockFr(it.m)}.` : it.k === 'band' ? 'Le chef rassemble la bande autour du feu.' : '';
+}
+const PEN_SAY = { free: ['libre', 'libre'], fine: ['condamné à payer', 'condamnée à payer'], post: ['au pilori jusqu\'au soir', 'au pilori jusqu\'au soir'], jail: ['en geôle', 'en geôle'], exile: ['banni', 'bannie'], rope: ['condamné à la corde', 'condamnée à la corde'], kill: ['condamné par les siens', 'condamnée par les siens'], beat: ['battu devant tous', 'battue devant tous'], out: ['chassé de la bande', 'chassée de la bande'], pardon: ['pardonné', 'pardonnée'] };
+mootCall.verdict = (s, i, pen) => (PEN_SAY[pen] && i >= 0 ? `${i === s.playerIdx ? 'Toi' : personOf(s, i).first} : ${PEN_SAY[pen][fem(s, i) ? 1 : 0]}.` : '');
 const coming = (s, t) => (s.w && s.w.mt ? s.w.mt.L.filter((it) => it.t === t && it.k !== 'post' && bookMoot.due(it) > bookMoot.clock(s)).sort((a, b) => bookMoot.due(a) - bookMoot.due(b)) : []);
 export const mootNotices = (s, t) => coming(s, t).slice(0, 2).reverse().map((it) => ({ id: `mt:${it.i}`, line: mootLine(s, it), d: s.day })).filter((x) => x.line);
 

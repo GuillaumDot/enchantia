@@ -1,0 +1,30 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 9.9,
+  "wait": 10,
+  "eval": "Promise.all(['state','moot_spot','trial','moot','npc_bonds','laws'].map((m) => import('./src/' + m + '.js'))).then(([ST, SP, TR, MO, BO, LA]) => { const tn = 0, m = SP.mootAt(tn), lord = LA.lordOf(s, tn).idx; let a = -1, best = -1; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = ST.getNpc(s, i, {}); if (!e || e.town !== tn || i === lord || i === s.playerIdx || (n.ageLife & 7) < 3 || !(n.bitFlags & 1) || (n.bitFlags & 256) || e.qt !== undefined) continue; let k = 0; for (let j = 0; j < s.npcCount; j++) if (j !== i && s.ext[j] && BO.bondOf(s, i, j) === 'kin') k++; if (k > best) { best = k; a = i; } } s.w.mt.L.length = 0; const it = TR.accuse(s, a, 'blood', tn, 4, {}); it.d = s.day; it.m = s.minute + 38; it.h = 60; window.__pl = { tn, a, lord, it, m }; const c = m.at(1, 5); ST.setNpc(s, s.playerIdx, { gridX: c[0], gridY: c[1] }); app.ctx.needsResync = true; return [tn, a, lord, it.d, it.m, best]; })"
+ },
+ {
+  "wait": 36,
+  "eval": "import('./src/state.js').then((ST) => { const it = __pl.it, T = s._moot, L = T.at.get(it.i) || []; return { min: s.minute, m: it.m, n: it.n, h: it.h, foule: L.length, place: L.filter((i) => { const q = T.G.get(i), n = ST.getNpc(s, i, {}); return q && Math.max(Math.abs(q.x - n.gridX), Math.abs(q.y - n.gridY)) <= 1; }).length, potence: app.ctx.mootG ? app.ctx.mootG.size : -1, btn: (document.querySelector('#ctx-btn, .ctx-btn, #act-btn') || {}).textContent || '', q: (app.socUi || {}).q, bul: app.ctx.barks.slots.filter((b) => b.life > 0).map((b) => b.t.textContent), L: s.w.mt.L.map((x) => [x.k, x.d, x.m]) }; })",
+  "shot": "/tmp/claude-0/-home-user/d685d03e-484e-5b5c-8b9e-09adc9c5b310/scratchpad/pl_1.png"
+ },
+ {
+  "wait": 14,
+  "eval": "import('./src/state.js').then((ST) => { const it = __pl.it, T = s._moot, L = T.at.get(it.i) || []; return { min: s.minute, m: it.m, n: it.n, h: it.h, foule: L.length, place: L.filter((i) => { const q = T.G.get(i), n = ST.getNpc(s, i, {}); return q && Math.max(Math.abs(q.x - n.gridX), Math.abs(q.y - n.gridY)) <= 1; }).length, potence: app.ctx.mootG ? app.ctx.mootG.size : -1, btn: (document.querySelector('#ctx-btn, .ctx-btn, #act-btn') || {}).textContent || '', q: (app.socUi || {}).q, bul: app.ctx.barks.slots.filter((b) => b.life > 0).map((b) => b.t.textContent), L: s.w.mt.L.map((x) => [x.k, x.d, x.m]) }; })",
+  "shot": "/tmp/claude-0/-home-user/d685d03e-484e-5b5c-8b9e-09adc9c5b310/scratchpad/pl_2.png"
+ },
+ {
+  "wait": 10,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetParent && /parole/i.test(x.textContent)); if (b[0]) b[0].click(); return b.map((x) => x.textContent); })()"
+ },
+ {
+  "wait": 2,
+  "eval": "import('./src/state.js').then((ST) => { const it = __pl.it, T = s._moot, L = T.at.get(it.i) || []; return { min: s.minute, m: it.m, n: it.n, h: it.h, foule: L.length, place: L.filter((i) => { const q = T.G.get(i), n = ST.getNpc(s, i, {}); return q && Math.max(Math.abs(q.x - n.gridX), Math.abs(q.y - n.gridY)) <= 1; }).length, potence: app.ctx.mootG ? app.ctx.mootG.size : -1, btn: (document.querySelector('#ctx-btn, .ctx-btn, #act-btn') || {}).textContent || '', q: (app.socUi || {}).q, bul: app.ctx.barks.slots.filter((b) => b.life > 0).map((b) => b.t.textContent), L: s.w.mt.L.map((x) => [x.k, x.d, x.m]) }; })",
+  "shot": "/tmp/claude-0/-home-user/d685d03e-484e-5b5c-8b9e-09adc9c5b310/scratchpad/pl_3.png"
+ }
+]

@@ -26,7 +26,7 @@ export const LAW_LINE = {
   edict: (s, e) => (knows(s, e.town) ? `${placeName(e.town)} : ${LORD_FR[e.lord] || 'le seigneur'} proclame ${e.lvl > e.was ? 'une loi plus dure' : 'une loi plus douce'}, ${lawWords(e.law, e.lvl)}.` : ''),
   remorse: (s, e) => (e.idx === s.playerIdx ? 'Ce que tu as fait te pèse. Un prêtre saurait t\'entendre.' : ''),
   soul: (s, e) => (e.idx === s.playerIdx && SOUL_FR[e.k] ? `Quelque chose a changé en toi : ${low(SOUL_FR[e.k])}.` : ''),
-  judged: (s, e) => (near(s, e.idx) ? `La garde emmène ${who(s, e.idx)} : ${low(LAW_FR[e.law] || 'méfait')}, ${PEN_FR[e.lvl] || 'amende'}.` : ''),
+  judged: (s, e) => (!e.pub && near(s, e.idx) ? `La garde emmène ${who(s, e.idx)} : ${low(LAW_FR[e.law] || 'méfait')}, ${PEN_FR[e.lvl] || 'amende'}.` : ''),
   law_pardon: (s, e) => (near(s, e.idx) ? `Le garde laisse filer ${who(s, e.idx)}. « Que je ne t'y reprenne pas. »` : ''),
   law_bribe: (s, e) => (near(s, e.idx) ? `${who(s, e.idx)} glisse quelques pièces au garde, qui regarde ailleurs.` : ''),
   confess: (s, e) => (e.idx !== s.playerIdx && (near(s, e.idx) || (e.town >= 0 && townHere(s) === e.town)) ? `${who(s, e.idx)} s'est dénoncé au guet : le remords était trop lourd.` : '')

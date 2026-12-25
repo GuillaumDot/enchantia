@@ -34,7 +34,7 @@ function ask(s, tn, lvl) { // en cellule jusqu'à demain, onze heures
 }
 // Chaque minute, avant l'agenda : on vient le chercher ; une cellule vide, et l'affaire tombe.
 export function stepMe(s) {
-  const M = s.w && s.w.mt; if (!M || s.playerIdx < 0) return; const j = jailOf(s);
+  const M = s.w && s.w.mt; if (!M || s.playerIdx < 0) return; const j = jailOf(s); if (j && j.post && (s.minute >= SENTENCE.post || s.day >= j.until)) { jailChoose(s, 'eve'); bookMoot.tell(s, { i: 0, k: 'post', t: j.tn }, 'untied', { idx: s.playerIdx }); return; } // le soir venu, on le détache
   for (const it of M.L.slice()) {
     if (!it.a || (it.k !== 'try' && it.k !== 'rope') || !hero(s, it)) continue; if (!j) { bookMoot.drop(s, it); continue; } const dt = bookMoot.clock(s) - bookMoot.due(it); if (dt < 0 || j.out) continue;
     const m = mootSpot(it), c = m.big ? m.at(it.k === 'rope' ? -1 : 1, 0) : m.at(2, 0); j.out = 1; setNpc(s, s.playerIdx, { gridX: c[0], gridY: c[1], bitFlags: getNpc(s, s.playerIdx, P).bitFlags & ~FL.ASLEEP }); bookMoot.tell(s, it, 'brought', { idx: s.playerIdx });
@@ -46,13 +46,13 @@ const cell = (s, days, o = {}) => { // retour en cellule
 // La peine du héros : dite maintenant, appliquée quand l'assemblée se sépare (after).
 passSentence.hero = (s, it, v) => {
   it.hv = v.pen; const n = getNpc(s, s.playerIdx, P), c = Math.min(n.copper | 0, FINE[CRIMES[it.c]] || SENTENCE.fine), T = (t, tone) => { bookMoot.tell(s, it, 'judged', { idx: s.playerIdx, pen: v.pen, law: CRIMES[it.c] }); return { say: t, tone, to: s.playerIdx, k: 'verdict' }; };
-  if (v.pen === 'free') return T('Rien ne tient debout dans cette histoire. Rendez-lui ses affaires.', 'cheer'); if (v.pen === 'fine') { setNpc(s, s.playerIdx, { copper: (n.copper | 0) - c }); return T(c ? `Tu paieras. ${c} cuivres, et on n'en parle plus.` : 'Ta bourse a déjà payé. File.', ''); }
+  if (v.pen === 'free') return T(it.ad ? 'Va. Rendez-lui ses affaires. Et que je ne te revoie pas ici.' : 'Rien ne tient debout dans cette histoire. Rendez-lui ses affaires.', 'cheer'); if (v.pen === 'fine') { setNpc(s, s.playerIdx, { copper: (n.copper | 0) - c }); return T(c ? `Tu paieras. ${c} cuivres, et on n'en parle plus.` : 'Ta bourse a déjà payé. File.', ''); }
   if (v.pen === 'post') return T('Au pilori, jusqu\'au soir. Que chacun voie ta tête.', 'boo'); if (v.pen === 'jail') return T(`${SENTENCE.days[it.l] || 3} jours de geôle.`, 'nod');
   if (v.pen === 'exile') return T(`Quitte ${placeName(it.t)}. Si on te revoit avant longtemps, ce sera la corde.`, 'gasp'); return T(`Tu seras ${personOf(s, s.playerIdx).sex === 1 ? 'pendue' : 'pendu'} demain, à huit heures.`, 'gasp');
 };
 function after(s, it) {
   const j = jailOf(s); if (!j) return; delete j.out; delete j.mt; if (soc(s).wy) delete soc(s).wy[it.t]; const pen = it.hv || (it.l >= 4 ? 'rope' : 'jail'), m = mootSpot(it);
-  if (pen === 'post' && m.post) { setNpc(s, s.playerIdx, { gridX: m.post[0], gridY: m.post[1] }); j.out = 1; j.post = 1; j.until = s.day + 1; addRepute(s, it.t, -3, 1); return; }
+  if (pen === 'post' && m.post) { setNpc(s, s.playerIdx, { gridX: m.post[0], gridY: m.post[1] }); j.out = 1; j.post = 1; bookMoot.tell(s, it, 'brought', { idx: s.playerIdx, post: 1 }); j.until = s.day + 1; addRepute(s, it.t, -3, 1); return; }
   if (pen === 'jail' || pen === 'post') { cell(s, SENTENCE.days[it.l] || 3); return; }
   if (pen === 'rope') { cell(s, 3); const k = jailOf(s), r = bookMoot(s, { t: it.t, k: 'rope', d: s.day + 1, m: MOOT.rope, a: it.a, c: it.c, l: it.l }); if (k) { if (r) k.mt = r.i; else k.hang = 1; } return; }
   jailChoose.leave(s, 'free'); const c = stepJustice.freeNear(s, ...m.at(1, 3)); setNpc(s, s.playerIdx, { gridX: c[0], gridY: c[1] });
@@ -68,7 +68,7 @@ export function pleaMenu(s, it) {
 }
 pleaMenu.text = (s, it) => (it.k === 'rope' ? 'La corde est là. Tout le bourg te regarde. Il te reste tes mots, et tes bras.' : 'Tout le bourg te regarde. Le juge attend.');
 export function pleaChoose(s, id, k) {
-  const it = typeof id === 'object' ? id : itemOf(s, id), h = s.playerIdx; if (!it || it.sp || h < 0) return ''; it.sp = 1; delete it.ho; const J = lordOf(s, it.t).idx, tp = J >= 0 ? traitsOf(s, J).temper.k : '', n = getNpc(s, h, P), e = reputeOf(s, it.t).e, lean = (v) => { it.h = (it.h | 0) + v; }, r = (hash2D(it.i, h, s.seed ^ 0x3e) >>> 0) % 100;
+  const it = typeof id === 'object' ? id : itemOf(s, id), h = s.playerIdx; if (!it || it.sp || h < 0) return ''; it.sp = 1; delete it.ho; if (k === 'sorry' || k === 'why') it.ad = 1; const J = lordOf(s, it.t).idx, tp = J >= 0 ? traitsOf(s, J).temper.k : '', n = getNpc(s, h, P), e = reputeOf(s, it.t).e, lean = (v) => { it.h = (it.h | 0) + v; }, r = (hash2D(it.i, h, s.seed ^ 0x3e) >>> 0) % 100;
   const say = (t, tone = '') => bookMoot.tell(s, it, 'voice', { idx: h, line: t, tone });
   if (it.k === 'rope') {
     if (k === 'mercy') { lean(-Math.round(8 + Math.max(0, e) / 4)); say('Je vous demande la vie. C\'est tout ce qui me reste.', 'hush'); return 'Le juge ne répond pas tout de suite.'; }

@@ -100,6 +100,7 @@ export function createBarks(ctx) {
 export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1) { // wait (s) : la parole vient plus tard (riposte au combat, cine_beats)
   if (!b || !mesh || !text) return;
   if (wait > 0) { (b.later || (b.later = [])).push({ mesh, text, hostile, wait, to }); return; }
+  if (b.hush && to !== showBark.HEARD && !hostile && Math.hypot(mesh.position.x - b.hush[0], mesh.position.z - b.hush[1]) < b.hush[2]) return; // autour d'une assemblée, on se tait (moot_fx.js) : b.hush = [x, z, rayon] en mètres
   if (b.s && to !== showBark.HEARD) { text = caught(b.s, idxOfMesh(mesh), text, hostile, to); if (!text) return; }
   let s = b.slots.find((x) => x.mesh === mesh && x.life > 0);
   if (!s) s = b.slots[b.cur++ % SLOTS];

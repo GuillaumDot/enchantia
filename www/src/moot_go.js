@@ -27,7 +27,7 @@ function comes(s, i, place, band) {
 // Range la foule de l'affaire : { i -> { x, y, fx, fy, id, role, go } }, une fois, quand le héros est à portée.
 function muster(s, it, m) {
   const T = bookMoot.tr(s), K = bookMoot.kind[it.k], L = [], seat = m.seats.slice(), at = m.at, band = it.t >= MOOT.camp ? it.t - MOOT.camp : -1, me = [];
-  const put = (i, c, role, f) => { if (!(i >= 0) || i === s.playerIdx || T.G.has(i) || !c) return; const n = getNpc(s, i, N), far = mootFar(s, n.gridX, n.gridY, m.x, m.y); T.G.set(i, { x: c[0], y: c[1], cx: m.x, cy: m.y, fx: f[0], fy: f[1], id: it.i, role, go: -Math.min(role === 'crowd' ? CROWD.early : MOOT.gather, 4 + (far >= 0 ? far * WAY.per : CROWD.out + cheb(n.gridX, n.gridY, c[0], c[1]) * WAY.per)) }); me.push(i); };
+  const put = (i, c, role, f) => { if (!(i >= 0) || i === s.playerIdx || T.G.has(i) || !c) return; if (T.led && T.led.has(i) && T.led.get(i).back) T.led.delete(i); const n = getNpc(s, i, N), far = mootFar(s, n.gridX, n.gridY, m.x, m.y); T.G.set(i, { x: c[0], y: c[1], cx: m.x, cy: m.y, fx: f[0], fy: f[1], id: it.i, role, ox: n.gridX, oy: n.gridY, go: -Math.min(role === 'crowd' ? CROWD.early : MOOT.gather, 4 + (far >= 0 ? far * WAY.per : CROWD.out + cheb(n.gridX, n.gridY, c[0], c[1]) * WAY.per)) }); me.push(i); };
   const who = K.cast ? K.cast(s, it) : {}, front = at(0, 3), acc = personIs(s, it.a); if (who.only) { if (m.post) put(acc, m.post, 'post', [m.post[0] + front[0] - m.x, m.post[1] + front[1] - m.y]); T.at.set(it.i, me); return me; } // au pilori : personne n'est convoqué
   const hole = m.big ? at(it.k === 'rope' ? -1 : 1, 0) : at(2, 0);
   put(who.speaker, [m.x, m.y], 'speaker', front); put(acc, hole, 'accused', it.k === 'rope' ? front : [m.x, m.y]);
@@ -61,6 +61,7 @@ function crowd(s, it, dt) {
 }
 // Il arrive de trop loin pour qu'on l'ait vu marcher : il est déjà au bord de ce que voit le héros, sur le chemin de sa place.
 function edge(s, q, n, hx, hy) {
+  const w = mootNext.enter(s, n, q, (x, y) => cheb(x, y, hx, hy) <= NEAR - 2); if (w) return freeAt(s, w[0], w[1]); // par le chemin ; en ligne droite, il revenait sans cesse derrière la même maison
   const dx = n.gridX - q.x, dy = n.gridY - q.y, L = Math.max(1, Math.hypot(dx, dy));
   for (let k = L; k > 4; k--) { const x = Math.round(q.x + dx / L * k), y = Math.round(q.y + dy / L * k); if (cheb(x, y, hx, hy) <= NEAR - 2) return freeAt(s, x, y); }
   return null;
@@ -71,7 +72,7 @@ function free(s, i, n, it) { // l'accusé quitte sa cellule, encadré : ni verro
 }
 crowd.out = null; // trial.js : la porte de la geôle, si elle est à portée du bourg
 
-const goes = (s, i) => { const T = s._moot; if (!T) return null; const d = T.led && T.led.get(i); if (d) { d.fx = d.x; d.fy = d.y + 1; d.role = 'led'; return d; } const q = T.G.size && T.G.get(i); if (!q) return null; const it = s.w.mt.L.find((x) => x.i === q.id); return it && bookMoot.clock(s) - bookMoot.due(it) >= q.go ? q : null; };
+const goes = (s, i) => { const T = s._moot; if (!T) return null; const d = T.led && T.led.get(i); if (d) { d.fx = d.x; d.fy = d.y + 1; d.role = d.back ? 'back' : 'led'; return d; } const q = T.G.size && T.G.get(i); if (!q) return null; const it = s.w.mt.L.find((x) => x.i === q.id); return it && bookMoot.clock(s) - bookMoot.due(it) >= q.go ? q : null; };
 // Où en est i : sa place dans la réunion en cours, ou null (gestes, paroles : moot_fx.js).
 export const mootSeat = (s, i) => goes(s, i);
 
@@ -83,6 +84,11 @@ export function installMootGo(s) {
   return s;
 }
 installMootGo.crowd = crowd;
+// La séance levée, l'orateur venu de loin (le roi : son château est hors les murs) rentre par le chemin de la place ; sa routine butait contre le rempart.
+stepMoots.back = (s, it, i) => {
+  const T = s._moot, q = T && T.G.get(i); if (!q || q.role !== 'speaker' || it.t >= MOOT.camp) return; const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || cheb(n.gridX, n.gridY, q.ox, q.oy) < 16 || mootFar(s, n.gridX, n.gridY, q.ox, q.oy) < 0) return;
+  (T.led || (T.led = new Map())).set(i, { x: q.ox, y: q.oy, end: bookMoot.clock(s) + 100, back: 1 });
+};
 // Attend-on encore l'orateur ou l'accusé, que le héros voit venir ?
 stepMoots.wait = (s, it) => {
   const T = s._moot, L = T && T.at.get(it.i), p = s.playerIdx; if (!L || p < 0) return false; const h = getNpc(s, p, P), hx = h.gridX, hy = h.gridY;

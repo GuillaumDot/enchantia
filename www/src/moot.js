@@ -51,7 +51,7 @@ export function stepMoots(s) {
   }
   return done;
 }
-stepMoots.crowd = null; stepMoots.wait = null; // moot_go.js : fait venir ceux qui viennent ; attend-on encore quelqu'un ?
+stepMoots.crowd = null; stepMoots.wait = null; stepMoots.back = null; // moot_go.js : fait venir ceux qui viennent ; attend-on encore quelqu'un ? l'orateur rentre chez lui
 function hold(s, it, dt) {
   const T = tr(s), K = bookMoot.kind[it.k]; let B = T.B.get(it.i);
   if (!B && !it.o && dt < 2 && (it.z | 0) < MOOT.late && stepMoots.wait && stepMoots.wait(s, it)) { it.z = (it.z | 0) + 1; it.m++; if (stepMoots.crowd) stepMoots.crowd(s, it, dt); return 0; } // il arrive : on l'attend
@@ -64,5 +64,5 @@ function hold(s, it, dt) {
     if (live && q.say) { T.said.set(it.t, { idx: q.i, say: q.say, day: s.day }); tell(s, it, q.k || 'say', { idx: q.i, to: q.to ?? -1, line: q.say, tone: q.tone || '' }); }
   }
   if (!over && !it.off) return 0;
-  if (K.end) K.end(s, it); if (mootOn.hero(s, it, 40)) tell(s, it, 'end'); bookMoot.drop(s, it); return 1;
+  if (K.end) K.end(s, it); if (mootOn.hero(s, it, 40)) tell(s, it, 'end'); if (stepMoots.back) stepMoots.back(s, it, B[0].i); bookMoot.drop(s, it); return 1;
 }

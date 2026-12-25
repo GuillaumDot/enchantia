@@ -14,7 +14,7 @@ import { heightAt } from './relief.js';
 import { bridgeTick } from './gfx_bridge.js';
 import { dressGate } from './gfx_gate.js';
 import { footOf } from './gfx_found.js';
-import { boardAt } from './board_spot.js';
+import { boardAt } from './board_spot.js'; import { mootAt } from './moot_spot.js';
 import { footBumps } from './foot_bumps.js';
 import { bumpReg, bumpReset } from './bumps.js';
 import { fenceMesh } from './gfx_fence.js';
@@ -104,6 +104,7 @@ function buildTown(ctx, t) {
   if (fz.g) { ctx.scene.add(fz.g); rec.groups.push(fz.g); }
   for (const q of gardenPieces(t)) put(spawn, ctx, q.m, q.x, q.y, q.rot, q.s, q.s); // cours, potagers et haies (gfx_garden.js), en proportion : town_solid ferme à la même taille
   const bd = boardAt(t.id); if (bd) put(spawn, ctx, 'notice_board', bd.x, bd.y, bd.rot); // panneau d'affichage de la place (boards.js), hors t.props : les rangs des objets déplaçables ne bougent pas
+  const mo = mootAt(t.id); if (mo) { put(spawn, ctx, mo.big ? 'moot_stage' : 'moot_stone', mo.x, mo.y, mo.rot); if (mo.post) put(spawn, ctx, 'moot_pillory', mo.post[0], mo.post[1], mo.rot); } // l'estrade de la place et son pilori (moot_spot.js) ; la potence : moot_fx.js
   curT = cur = null;
   const pl = [], keys = new Set([...Object.keys(rec.batch), ...rec.solo.map((q) => q.key)]); // chaque construction épouse le relief (found.js)
   Promise.all([...keys].map((k) => ctx.townLoad(k).then((root) => {

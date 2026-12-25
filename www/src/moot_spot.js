@@ -1,6 +1,6 @@
 // www/src/moot_spot.js — Où l'on se réunit (pur, 0 DOM/Three/aléa) : l'estrade de la place de chaque bourg, le cercle autour du feu d'un repaire.
 // L'estrade tient 3 cases sur 2, au bord de la place, tournée vers le puits ; un hameau trop serré n'a qu'une pierre où l'on monte. Elle ne
-// gêne personne : ni rue de charrettes, ni étal, ni panneau, ni porte. Calculé une fois par graine, comme board_spot.js. Repère local : v vers
+// gêne personne : ni rue de charrettes, ni étal, ni panneau, ni porte, ni arbre de place. Calculé une fois par graine, comme board_spot.js. Repère local : v vers
 // la foule, u sur le côté (celui de l'axe x du modèle). Lu par moot.js (qui parle d'où, qui écoute où) et moot_fx.js (les modèles).
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
@@ -8,6 +8,7 @@ import { townSolid } from './town_solid.js';
 import { boardAt } from './board_spot.js';
 import { PATHS } from './cart_road.js';
 import { ROOMS } from './interiors.js';
+import { townWet } from './settle_feat.js';
 
 export const MOOT_SPOT = Object.freeze({ far: 10, rows: 5, half: 3, seats: 12 }); // distance au puits, rangs et demi-largeur de la foule, places qu'il faut pour une vraie estrade
 const OK = new Set([TC.CLEAR, TC.TOWN, TC.YARD, TC.STREET, TC.PLAZA]);
@@ -27,7 +28,7 @@ export function frame(x, y, rot) {
 }
 function town(t) {
   const RD = keep(), B = boardAt(t.id), X = Math.round(t.x), Y = Math.round(t.y), near = t.props.filter((p) => Math.hypot(p.x - X, p.y - Y) < 18), st = t.stalls || [];
-  const free = (x, y) => !townSolid(x, y) && OK.has(townCell(x, y)) && !(B && B.x === x && B.y === y) && !near.some((p) => Math.abs(p.x - x) < 0.8 && Math.abs(p.y - y) < 0.8) && !st.some((q) => Math.abs(q[0] - x) <= 1 && Math.abs(q[1] - y) <= 1);
+  const free = (x, y) => !townSolid(x, y) && !townWet(x, y) && OK.has(townCell(x, y)) && !(B && B.x === x && B.y === y) && !near.some((p) => Math.abs(p.x - x) < 0.8 && Math.abs(p.y - y) < 0.8) && !st.some((q) => Math.abs(q[0] - x) <= 1 && Math.abs(q[1] - y) <= 1);
   const base = (x, y) => free(x, y) && !RD.has(K(x, y));
   let best = null, bs = -1e9;
   for (const big of [1, 0]) {

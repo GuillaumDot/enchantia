@@ -43,7 +43,7 @@ export const ASSET_MANIFEST = Object.freeze({
   // Bloc 4 : décor (pied à Y = 0) ; flora = calques gfx_flora (cartes atlas veg_leaf_atlas) ; human/piece = humains riggés (SkeletonUtils, pas de repli ici)
   campfire_01: E('custom', 'set', 1, { light: true }), torch_wall: E('custom', 'set', 0, { light: true }), haystack: E('custom', 'set', 1), woodpile: E('custom', 'set', 1),
   prop_loom: E('custom', 'set', 1), prop_dye_vat: E('custom', 'set', 1), prop_tailor: E('custom', 'set', 1), // ateliers du textile
-  laundry_line: E('custom', 'set', 1), signpost: E('custom', 'set', 1), notice_board: E('custom', 'set', 0), shrine_z1: E('custom', 'set', 1), mushroom_cluster_01: E('custom', 'set', 2), log_fallen_01: E('custom', 'set', 2),
+  laundry_line: E('custom', 'set', 1), signpost: E('custom', 'set', 1), notice_board: E('custom', 'set', 0), moot_stage: E('custom', 'set', 0), moot_gallows: E('custom', 'set', 0), moot_pillory: E('custom', 'set', 0), moot_stone: E('custom', 'set', 0), shrine_z1: E('custom', 'set', 1), mushroom_cluster_01: E('custom', 'set', 2), log_fallen_01: E('custom', 'set', 2),
   stilt_hut: E('custom', 'building', 3, { roof: true }), dead_tree_swamp: E('custom', 'set', 3), statue_broken: E('custom', 'set', 4), brazier_ruin: E('custom', 'set', 4, { light: true }),
   // Bloc 5 : bâtiments dédiés (toit escamotable), construction joueur, kit intérieur, cultures, filons, bétail, créatures, cadavres
   ...Object.fromEntries(['temple', 'barracks', 'stable', 'baths', 'forge'].map((k) => ['bldg_' + k, E('custom', 'building', 0, { roof: true, light: k === 'forge' || k === 'baths' })])),

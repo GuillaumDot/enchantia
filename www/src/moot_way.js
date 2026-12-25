@@ -26,16 +26,23 @@ function fieldTo(s, x, y) {
 }
 const at = (f, x, y) => { const c = x - f.x + WAY.r, l = y - f.y + WAY.r; return c < 0 || c >= W || l < 0 || l >= W ? -1 : f.D[l * W + c]; };
 
+function down(f, x, y, q) { // la case d'après : on descend la pente ; à égalité, vers la place
+  const d = at(f, x, y); let bd = d, bh = 1e9, c = null; if (d <= 0) return null;
+  for (let e = 0; e < 8; e++) { const a = x + DX[e], b = y + DY[e], v = at(f, a, b); if (v < 0 || v >= d) continue; if (DX[e] && DY[e] && (at(f, x + DX[e], y) < 0 || at(f, x, y + DY[e]) < 0)) continue; const h = Math.hypot(a - q.x, b - q.y); if (v < bd || h < bh) { bd = v; bh = h; c = [a, b]; } }
+  return c;
+}
 // Combien de pas de (x, y) à (gx, gy), détours compris ; -1 : on ne sait pas (dans une maison, trop loin).
 export const mootFar = (s, x, y, gx, gy) => at(fieldTo(s, gx, gy), x, y);
 // La prochaine étape visible de i, en (x, y), vers la place q { x, y, cx, cy : centre du parcours } ; q garde l'étape en cours.
 export function mootNext(s, n, q) {
   if (cheb(n.gridX, n.gridY, q.x, q.y) <= WAY.ahead) return [q.x, q.y];
   if (q.w && s.tick < q.wt && cheb(n.gridX, n.gridY, q.w[0], q.w[1]) > 1) return q.w;
-  const f = fieldTo(s, q.cx ?? q.x, q.cy ?? q.y); let x = n.gridX, y = n.gridY, d = at(f, x, y); if (d < 0) return [q.x, q.y];
-  for (let k = 0; k < WAY.ahead && d > 0; k++) { // on descend la pente ; à égalité, vers la place
-    let bx = x, by = y, bd = d, bh = 1e9; for (let e = 0; e < 8; e++) { const a = x + DX[e], b = y + DY[e], v = at(f, a, b); if (v < 0 || v >= d) continue; if (DX[e] && DY[e] && (at(f, x + DX[e], y) < 0 || at(f, x, y + DY[e]) < 0)) continue; const h = Math.hypot(a - q.x, b - q.y); if (v < bd || h < bh) { bd = v; bh = h; bx = a; by = b; } }
-    if (bx === x && by === y) break; x = bx; y = by; d = bd;
-  }
+  const f = fieldTo(s, q.cx ?? q.x, q.cy ?? q.y); let x = n.gridX, y = n.gridY; if (at(f, x, y) < 0) return [q.x, q.y];
+  for (let k = 0, c; k < WAY.ahead && (c = down(f, x, y, q)); k++) [x, y] = c;
   q.w = [x, y]; q.wt = s.tick + WAY.wait; return q.w;
 }
+// La première case de son chemin où ok(x, y) est vrai (là où le héros peut le voir entrer) ; null : pas de chemin.
+mootNext.enter = (s, n, q, ok) => {
+  const f = fieldTo(s, q.cx ?? q.x, q.cy ?? q.y); if (at(f, n.gridX, n.gridY) < 0) return null;
+  for (let c = [n.gridX, n.gridY]; c; c = down(f, c[0], c[1], q)) if (ok(c[0], c[1])) return c; return null;
+};

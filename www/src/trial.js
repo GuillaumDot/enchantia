@@ -27,7 +27,7 @@ const DEADLY = { blood: 1, raid: 1, treason: 1, example: 1, faith: 1, arson: 1 }
 
 // Met i en jugement au bourg tn pour le crime key (peine prévue lvl). Rend l'affaire, ou null : à la loi de faire comme avant.
 export function accuse(s, i, key, tn, lvl, o = {}) {
-  if (!s.w || i === s.playerIdx || (MINOR[key] && lvl < 3) || !mootAt(tn)) return null; // un couvre-feu bravé ne rassemble pas un bourg
+  if (!s.w || !s.ext[i] || i === s.playerIdx || (MINOR[key] && lvl < 3) || !mootAt(tn)) return null; // un couvre-feu bravé ne rassemble pas un bourg
   const lord = lordOf(s, tn); if (lord.idx < 0 || lord.idx === i || lord.idx === s.playerIdx) return null;
   const L = mtOf(s).L, eid = getNpc(s, i, N).entityId; if (L.some((it) => it.a && it.a[0] === i && it.a[1] === eid)) return null; if (L.filter((it) => it.t === tn && it.k === 'try').length >= TRIAL.wait && lvl < 4) return null;
   if (!npcSentence.jail(s, i, tn, TRIAL.hold)) return null;
@@ -76,7 +76,7 @@ function open(s, it) {
     { i: alive && key === 'theft' ? b : J, to: i, say: alive && key === 'theft' ? (f ? 'C\'est elle ! Elle m\'a tout pris !' : 'C\'est lui ! Il m\'a tout pris !') : charge, tone: 'boo', k: 'charge' },
     { i, to: J, say: answer(s, i, it), k: 'plead', run: (s2, t2) => (bookMoot.kind.try.turn ? bookMoot.kind.try.turn(s2, t2) : null) },
     ...(q ? [{ i: q[0], to: J, say: pick(PLEA[q[1] + f], h >>> 4), k: 'plea', tone: q[1] === 'foe' ? 'boo' : 'hush' }] : []),
-    { i: J, say: 'Quelqu\'un veut parler, avant que je tranche ?', k: 'ask', run: (s2, t2) => (bookMoot.kind.try.ask ? bookMoot.kind.try.ask(s2, t2) : null) }, { i: J, say: it.h ? '' : hard ? 'Personne. C\'est bien ce que je pensais.' : 'Bien. Alors c\'est à moi.', run: () => (it.h ? { say: it.h > 0 ? 'J\'ai entendu. Ça n\'arrange pas ses affaires.' : 'J\'ai entendu. J\'en tiendrai compte.' } : null) },
+    { i: J, say: i === s.playerIdx ? '' : 'Quelqu\'un veut parler, avant que je tranche ?', k: 'ask', run: (s2, t2) => (bookMoot.kind.try.ask ? bookMoot.kind.try.ask(s2, t2) : null) }, { i: J, say: it.h ? '' : hard ? 'Personne. C\'est bien ce que je pensais.' : 'Bien. Alors c\'est à moi.', run: () => (it.h ? { say: it.h > 0 ? 'J\'ai entendu. Ça n\'arrange pas ses affaires.' : 'J\'ai entendu. J\'en tiendrai compte.' } : null) },
     { i: J, to: i, say: '…', k: 'verdict', run: (s2, t2) => passSentence(s2, t2, verdictOf(s2, t2), J) }, { i: J, say: pick(['C\'est jugé. Rentrez chez vous.', 'Voilà. Que ça serve de leçon.', 'Justice est rendue. Au travail.'], h >>> 7) }];
 }
 // Personne pour juger : la peine prévue par la loi, sans cérémonie.

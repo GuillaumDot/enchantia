@@ -1669,7 +1669,7 @@ Object.assign(EXPORTS, {
   talk_reply: 'fareOf hail replyChoices replyChoose' });
 // <<< fil de la conversation
 // >>> justice et place publique : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('moot_spot', 'moot', 'moot_go', 'moot_subj', 'moot_say', 'trial', 'trial_end', 'trial_rope', 'moot_tick', 'moot_way', 'moot_news', 'moot_band', 'trial_src', 'trial_voice', 'trial_me'); ALL.push('moot_spot', 'moot', 'moot_go', 'moot_subj', 'moot_say', 'trial', 'trial_end', 'trial_rope', 'moot_tick', 'moot_way', 'moot_news', 'moot_band', 'trial_src', 'trial_voice', 'trial_me');
+CORE.push('moot_spot', 'moot', 'moot_go', 'moot_subj', 'moot_say', 'trial', 'trial_end', 'trial_rope', 'moot_tick', 'moot_way', 'moot_news', 'moot_band', 'trial_src', 'trial_voice', 'trial_me', 'gest_moot'); ALL.push('moot_spot', 'moot', 'moot_go', 'moot_subj', 'moot_say', 'trial', 'trial_end', 'trial_rope', 'moot_tick', 'moot_way', 'moot_news', 'moot_band', 'trial_src', 'trial_voice', 'trial_me', 'gest_moot', 'moot_fx');
 Object.assign(EXPORTS, {
   moot_spot: 'MOOT_SPOT frame moots mootAt',
   moot: 'MOOT mtOf personIs personOfIdx mootSpot bookMoot mootOn stepMoots',
@@ -1681,11 +1681,13 @@ Object.assign(EXPORTS, {
   trial_rope: 'ROPE escape',
   moot_tick: 'installMoots stepMootLife',
   moot_way: 'WAY mootFar mootNext',
-  moot_news: 'clockFr mootLine mootNotices verdictLine installMootNews',
+  moot_news: 'clockFr mootLine mootNotices verdictLine installMootNews mootCall',
   moot_band: 'COUNCIL bandTap bandsDay',
   trial_src: 'takeAlive installTrialSrc',
   trial_voice: 'VOICE voiceWeight voiceOn findMoot voiceMenu voiceChoose useMoot',
-  trial_me: 'ME canTry stepMe pleaMenu pleaChoose installTrialMe' });
+  trial_me: 'ME canTry stepMe pleaMenu pleaChoose installTrialMe',
+  gest_moot: 'TONES mootGestures mootPose',
+  moot_fx: 'MFX mootSheet feedMootFx' });
 // <<< justice et place publique
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -18085,6 +18087,100 @@ await test('Gestes récrits : les gestes de base passent avant le modèle, le ma
   for (const n of ['shrug', 'clap', 'hands_hips', 'hands_behind', 'shiver', 'sit_warm', 'calm_hands', 'spread_hands', 'balance', 'adjust_collar']) assert(LIB[n] && !varyOf.mir(n), n + ' : des deux bras, rien à retourner'); assert(varyOf.mir('wave'), 'saluer : de sa bonne main');
 });
 // <<< gestes récrits
+// >>> tests justice et place publique
+const mtMods = async () => Object.fromEntries(await Promise.all(['sim_core', 'moot_spot', 'moot', 'moot_go', 'moot_way', 'moot_say', 'moot_news', 'moot_band', 'moot_tick', 'trial', 'trial_end', 'trial_rope', 'trial_src', 'trial_voice', 'trial_me', 'laws', 'justice', 'repute', 'gest_moot', 'band_rank', 'boards', 'law_npc', 'npc_names'].map(async (m) => [m, M[m] || await import(SRC + m + '.js')])));
+// Un monde, le héros sur la place du bourg tn à l'aube du premier jour ; accused(k) : le k-ième habitant adulte sans charge.
+const mtWorld = async (tn = 0, at = [2, 3]) => {
+  const X = await mtMods(), s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); X.sim_core.populateWorld(s, { name: 'Aldric' }); X.sim_core.installSim(s);
+  const m = X.moot_spot.mootAt(tn), c = m.at(...at), p = s.playerIdx, lord = X.laws.lordOf(s, tn).idx; setNpc(s, p, { gridX: c[0], gridY: c[1], copper: 400 }); s.w.mt.L.length = 0;
+  const folk = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = getNpc(s, i, {}); if (e && i !== p && i !== lord && e.town === tn && !e.job && e.cls !== 0 && (n.ageLife & 7) >= 3 && n.bitFlags & FL.CIVIL && n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.EMPLOYEE)) && !e.follow && e.cart === undefined) folk.push(i); }
+  return { X, s, m, p, lord, folk, tn, trial(i, law, lvl, o = {}) { const it = X.trial.accuse(s, i, law, tn, lvl, o); if (it) { it.d = s.day; it.m = s.minute + 1; } return it; }, ev: (k) => s.events.filter((e) => e.t === 'moot' && (!k || e.k === k)) };
+};
+await test('Place publique : chaque bourg a la sienne, libre de tout (ni arbre, ni maison, ni étal, ni voie de charrettes), la foule face à l\'estrade ; le pilori à côté', async () => {
+  const X = await mtMods(), S = M.settlement || await import(SRC + 'settlement.js'), TS = await import(SRC + 'town_solid.js'), SF = await import(SRC + 'settle_feat.js'), CR = await import(SRC + 'cart_road.js'), L = X.moot_spot.moots(), way = new Set();
+  for (const P of CR.PATHS) for (let k = 0; k < P.length; k += 2) way.add(Math.round(P[k]) + ',' + Math.round(P[k + 1]));
+  assert(X.laws.TOWNS_LAW.every((T) => L.some((m) => m.place === T.id)), 'pas un bourg sans place'); assert(L.filter((m) => m.big).length >= L.length * 0.7, 'une vraie estrade presque partout');
+  for (const m of L) {
+    const D = m.big ? [[-1, 0], [0, 0], [1, 0], [-1, -1], [0, -1], [1, -1]].map(([u, v]) => m.at(u, v)) : [[m.x, m.y]], T = S.SETTLEMENTS[m.place];
+    for (const [x, y] of [...D, ...(m.post ? [m.post] : [])]) assert(!TS.townSolid(x, y) && !SF.townWet(x, y) && !way.has(x + ',' + y), `case prise au bourg ${m.place} : ${x},${y}`);
+    for (const [x, y] of m.seats) assert(!TS.townSolid(x, y) && !SF.townWet(x, y) && !D.some((c) => c[0] === x && c[1] === y), 'place de la foule prise');
+    assert(m.seats.length >= (m.big ? X.moot_spot.MOOT_SPOT.seats : 5) && Math.hypot(m.x - T.x, m.y - T.y) <= X.moot_spot.MOOT_SPOT.far + 1 && new Set(m.seats.map(String)).size === m.seats.length, 'assez de places, distinctes, près du puits');
+  }
+  const camp = X.moot_spot.mootAt(1004, [30, 40]); assert(camp && camp.camp && camp.seats.length >= 6 && camp.seats.every((c) => Math.hypot(c[0] - 30, c[1] - 40) < 8), 'au repaire : un cercle autour du feu');
+});
+await test('Place publique : le seigneur parle de ce qui est arrivé, la foule vient à pied et l\'écoute, le héros peut acclamer, huer ou demander le grain ; le roi rentre chez lui', async () => {
+  const { X, s, m, p, lord, ev } = await mtWorld(); s.minute = 600; s.sub = 0; X.moot_say.noteEdicts(s, [{ town: 0, law: 'theft', lvl: 3, was: 1 }]);
+  const far = [getNpc(s, lord).gridX, getNpc(s, lord).gridY], it = X.moot.bookMoot(s, { t: 0, k: 'say', d: s.day, m: 655, now: 1 }), said = [], cheb = (i, c) => { const n = getNpc(s, i, {}); return Math.max(Math.abs(n.gridX - c[0]), Math.abs(n.gridY - c[1])); };
+  assert(it && !X.moot.bookMoot(s, { t: 99999, k: 'say', d: 1, m: 1 }), 'pas de réunion sans place'); let seen = null, menu = null, home = 0;
+  for (let t = 0; t < 1500; t++) {
+    if (!(t % 200)) { const n = getNpc(s, p, {}); setNpc(s, p, { hunger: 20, thirst: 20, fatigue: 10, cold: 0, hp: n.maxHp }); }
+    X.sim_core.simTick(s); for (const e of M.state.drainSimEvents(s)) { if (e.t !== 'moot') continue; said.push(e); if (e.k === 'open') { const T = X.moot.bookMoot.tr(s), L = T.at.get(it.i); seen = { n: L.length, on: L.filter((i) => cheb(i, [T.G.get(i).x, T.G.get(i).y]) <= 1).length, lord: cheb(lord, [m.x, m.y]) }; const b = X.trial_voice.findMoot(s, getNpc(s, p)); menu = b && [b.label, X.trial_voice.voiceMenu(s, it).map((c) => c.k).join()]; X.trial_voice.voiceChoose(s, it.i, 'ask'); } }
+    if (said.some((e) => e.k === 'end') && cheb(lord, far) <= 3) { home = t; break; }
+  }
+  assert(said[0].k === 'call' && seen && seen.lord <= 1 && seen.n >= 10 && seen.on >= seen.n * 0.6, 'la cloche, puis la foule en place : ' + JSON.stringify(seen));
+  assert(menu && menu[0] === 'Prendre la parole' && menu[1] === 'cheer,boo,ask', 'le bouton du héros ' + menu); const T = said.filter((e) => e.k === 'say' && e.idx === lord).map((e) => e.line);
+  assert(T.some((l) => /La loi change/.test(l)) && T.some((l) => /jours|moisson|rien/.test(l)) && T.length >= 4, 'il crie la loi changée et répond sur le grain : ' + T.join(' / ')); assert(home > 0, 'après la séance, il retrouve son château ' + [getNpc(s, lord).gridX, getNpc(s, lord).gridY] + ' / ' + far);
+});
+await test('Justice : on pèse la loi, l\'âge, la faim, les siens, le juge et la parole du héros ; libre, amende, pilori, geôle, exil, corde ; chaque sentence s\'applique et se raconte', async () => {
+  const { X, s, m, p, folk, trial, ev } = await mtWorld(), TR = X.trial, PEN = X.trial_end.PENS; s.minute = 600; assert(TR.accuse(s, folk[0], 'curfew', 0, 1) === null && TR.accuse(s, p, 'theft', 0, 2) === null, 'un couvre-feu bravé ne rassemble personne ; le héros a son propre chemin');
+  const got = {}; let q = 0;
+  for (const [want, v] of [['free', 5], ['fine', 25], ['post', 40], ['jail', 55], ['exile', 75], ['rope', 95]]) {
+    const i = folk[q++], it = want === 'rope' ? trial(i, 'blood', 4) : trial(i, 'theft', 3); assert(it && getNpc(s, i).bitFlags & FL.PRISON && s.ext[i].jl > s.day, 'en cellule en attendant'); assert(TR.accuse(s, i, 'theft', 0, 3) === null, 'une affaire par tête'); it.h = v - TR.weigh(s, it).v; assert(TR.verdictOf(s, it).pen === want, want + ' : ' + JSON.stringify(TR.verdictOf(s, it))); s.events.length = 0;
+    const c0 = getNpc(s, i).copper; await lwCourt(s, 75); const n = getNpc(s, i, {}), j = ev('judged').find((e) => e.idx === i); got[want] = j && j.pen; assert(j && j.pen === want, 'sentence dite : ' + want + ' ' + JSON.stringify(j));
+    if (want === 'free') assert(!(n.bitFlags & FL.PRISON) && s.ext[i].jl === undefined, 'libre'); if (want === 'fine') assert(n.copper <= c0 && !(n.bitFlags & FL.PRISON), 'il paie et s\'en va');
+    if (want === 'post') { const L = s.w.mt.L.find((x) => x.k === 'post'); assert(L && L.a[0] === i, 'au pilori'); L.m = s.minute - 1000; X.moot.bookMoot.drop(s, L); X.trial_end.release(s, i, L); }
+    if (want === 'jail') assert(s.ext[i].jl > s.day + 1, 'des jours de geôle'); if (want === 'exile') { for (let k = 0; k < 130 && s.ext[i].town === 0; k++) await lwCourt(s, 1); assert(s.ext[i].town !== 0, 'banni : il n\'est plus d\'ici'); }
+    if (want === 'rope') { const r = s.w.mt.L.find((x) => x.k === 'rope' && x.a[0] === i); assert(r && r.d === s.day + 1 && r.m === X.moot.MOOT.rope && n.bitFlags & FL.ALIVE, 'la corde, demain à huit heures'); assert(/^Procès|pendu/.test(X.moot_news.mootNotices(s, 0).map((x) => x.line).join()) && X.boards.boardOf(s, 0, true).decrees.some((l) => /pendu/.test(l.line)), 'cloué au panneau'); }
+    for (const L of s.w.mt.L.slice()) if (L.k !== 'rope') X.moot.bookMoot.drop(s, L); s.minute = 600;
+  }
+  assert(PEN.every((k) => got[k] === k), JSON.stringify(got));
+  const a = folk[7], w0 = (o) => { const it = X.moot.bookMoot(s, { t: 0, k: 'try', d: s.day + 3, m: 660, a: X.moot.personOfIdx(s, a), c: 0, l: 3, ...o }); const w = TR.weigh(s, it).v; X.moot.bookMoot.drop(s, it); return w; }, base = w0({});
+  assert(w0({ l: 4 }) > base && w0({ h: -12 }) === base - 12 && w0({ l: 1 }) < base, 'la loi et la parole pèsent'); const hg = getNpc(s, a).hunger; setNpc(s, a, { hunger: 240 }); const w1 = w0({ c: 1 }); setNpc(s, a, { hunger: hg }); assert(w1 <= w0({ c: 1 }), 'la faim excuse un vol');
+});
+await test('Justice : l\'exécution, la grâce arrachée par le héros, la corde coupée ; les siens n\'oublient pas', async () => {
+  const { X, s, m, p, folk, ev } = await mtWorld(0, [0, 2]), book = (i) => { s.minute = 470; const it = X.moot.bookMoot(s, { t: 0, k: 'rope', d: s.day, m: 480, now: 1, a: X.moot.personOfIdx(s, i), c: 0, l: 4 }); X.law_npc.npcSentence.jail(s, i, 0, 5); s.events.length = 0; return it; }, V = X.trial_voice;
+  const opened = async () => { for (let k = 0; k < 40 && !ev('open').length; k++) await lwCourt(s, 1); }; let i = folk[0], it = book(i); await lwCourt(s, 60); assert(!(getNpc(s, i).bitFlags & FL.ALIVE) && ev('drop').length === 1 && !s.w.mt.L.includes(it) && s.events.some((e) => e.t === 'death' && e.idx === i), 'pendu sur la place : ' + ev().map((e) => e.k));
+  i = folk[1]; it = book(i); await opened(); let b = V.findMoot(s, getNpc(s, p)); assert(b && b.id === it.i && V.voiceMenu(s, it).map((c) => c.k).join() === 'mercy,cut' && !V.voiceMenu(s, it)[1].off, 'demander grâce, ou couper la corde'); it.h = -X.trial_rope.ROPE.mercy; V.voiceChoose(s, it.i, 'mercy'); await lwCourt(s, 60);
+  assert(getNpc(s, i).bitFlags & FL.ALIVE && !(getNpc(s, i).bitFlags & FL.PRISON) && ev('pardon').length >= 1, 'gracié ' + JSON.stringify([getNpc(s, i).bitFlags, FL.PRISON, ev().map((e) => e.k + ':' + (e.line || ''))])); assert(V.voiceChoose(s, it.i, 'mercy') === '', 'on ne parle qu\'une fois');
+  i = folk[2]; it = book(i); const e0 = (s.soc.law || {})[0]; await opened(); const t = V.voiceChoose(s, it.i, 'cut'); await lwCourt(s, 40);
+  assert(/corde tombe/.test(t) && getNpc(s, i).bitFlags & FL.ALIVE && getNpc(s, i).bitFlags & FL.HOSTILE && s.ext[i].town === undefined && s.soc.law[0] && s.soc.law[0][0] >= 1 && ev('drop').length === 0, 'délivré : hors-la-loi, et le héros recherché ' + JSON.stringify([e0, s.soc.law[0]]));
+});
+await test('Justice : le héros arrêté demande à être jugé ; on le sort de sa cellule, il se défend ; sa vraie faute est nommée ; au pilori, il en sort au soir', async () => {
+  const run = async (lvl, kind, plea, tilt) => {
+    const { X, s, p, m, ev } = await mtWorld(), R = X.repute, J = X.justice; s.minute = 600; R.known(s, kind, 0, 5); M.state.drainSimEvents(s); const L = R.soc(s).law[0]; L[0] = lvl;
+    s.arrest = { by: X.laws.lordOf(s, 0).idx, tn: 0, lvl, fine: 20, t: s.tick }; const menu = J.arrestMenu(s).map((q) => q.k); J.arrestChoose(s, lvl >= 4 ? 'hang' : 'trial'); const it = s.w.mt.L.find((q) => q.i === (s.soc.jail || {}).mt); assert(it && it.d === s.day + 1 && it.m === X.moot.MOOT.try, 'jugé demain à onze heures ' + menu);
+    s.day = it.d; s.minute = it.m - 2; s.events.length = 0; let k = 0; for (; k < 40 && !ev('myturn').length; k++) await lwCourt(s, 1); assert(ev('brought').length === 1 && ev('myturn').length === 1 && it.ho > 0, 'sorti de sa cellule, on l\'écoute'); const n = getNpc(s, p, {}), c = m.at(1, 0); assert(n.gridX === c[0] && n.gridY === c[1], 'face au juge');
+    const charge = ev('charge')[0].line; X.trial_me.pleaChoose(s, it.i, plea); if (tilt !== undefined) it.h = tilt - X.trial.weigh(s, { ...it, h: 0 }).v; await lwCourt(s, 60); return { X, s, p, m, ev, charge, menu, pen: (ev('judged')[0] || {}).pen };
+  };
+  let r = await run(2, 'theft', 'sorry', 5); assert(r.menu.includes('trial') && /pris ce qui/.test(r.charge) && r.pen === 'free' && !r.s.soc.jail && /je ne te revoie pas/.test(r.ev('verdict')[0].line), 'libre : ' + r.charge + ' ' + r.pen); assert(!r.ev('ask').length, 'on ne demande pas à l\'accusé si quelqu\'un veut parler pour lui');
+  r = await run(2, 'brawl', 'defy', 40); const at = getNpc(r.s, r.p, {}); assert(r.pen === 'post' && !/pris ce qui|sang/.test(r.charge) && at.gridX === r.m.post[0] && at.gridY === r.m.post[1] && r.s.soc.jail.post === 1, 'au pilori pour rixe : ' + r.charge + ' ' + r.pen); r.s.minute = r.X.trial_end.SENTENCE.post - 1; await lwCourt(r.s, 6); assert(!r.s.soc.jail && r.ev('untied').length === 1, 'délié au soir ' + JSON.stringify(r.s.soc.jail));
+  r = await run(4, 'slay_civil', 'deny', 99); const rp = r.s.w.mt.L.find((q) => q.k === 'rope'); assert(/sang/.test(r.charge) && r.pen === 'rope' && rp && r.s.soc.jail.mt === rp.i, 'la corde, avec un procès : ' + r.charge);
+  r.s.day = rp.d; r.s.minute = rp.m - 1; await lwCourt(r.s, 60); assert(!(getNpc(r.s, r.p).bitFlags & FL.ALIVE), 'pendu');
+});
+await test('Repaire : le chef réunit sa bande autour du feu, juge le voleur du coffre ; un pris vivant par les hommes du bourg finit devant le juge', async () => {
+  const { X, s, p, lord } = await mtWorld(), G = s.w.cz.g; let gid = -1; for (const id in G) if (G[id].k === 'band' && X.band_rank.bandOf(s, +id).ids.length >= 4) { gid = +id; break; } assert(gid >= 0, 'une bande');
+  const r = G[gid], B = X.band_rank.bandOf(s, gid), th = B.ids.find((i) => i !== B.chief), t = X.moot.MOOT.camp + gid; r.c = 60; s.w.mt.b = { [gid]: [24, 3, 1, 1, th, getNpc(s, th).entityId, 9] }; delete s.w.mt.p[t];
+  assert(X.moot_band.bandsDay(s) >= 1, 'le chef appelle'); const it = s.w.mt.L.find((q) => q.t === t); assert(it && it.k === 'band' && it.a && it.a[0] === th && it.m === X.moot.MOOT.band, 'ce soir, au sujet du coffre ' + JSON.stringify(it));
+  setNpc(s, p, { gridX: Math.round(r.p[0]) + 6, gridY: Math.round(r.p[1]) + 4 }); s.day = it.d; s.minute = it.m - 1; s.events.length = 0; await lwCourt(s, 80); const E = s.events.filter((e) => e.t === 'moot' && e.place === t);
+  assert(E.some((e) => e.k === 'say' && e.idx === B.chief) && E.some((e) => e.k === 'judged' && e.idx === th) && E[E.length - 1].k === 'end', 'il parle, il tranche : ' + E.map((e) => e.k + (e.pen || '')));
+  const c = B.ids.find((i) => i !== B.chief && i !== th && getNpc(s, i).bitFlags & FL.ALIVE); if (c >= 0) { assert(X.trial_src.takeAlive(s, c, 0), 'pris vivant'); const q = s.w.mt.L.find((z) => z.k === 'try' && z.a[0] === c); assert(q && q.t === 0 && X.trial_end.CRIMES[q.c] === 'raid' && getNpc(s, c).bitFlags & FL.PRISON && lord >= 0, 'un brigand devant le juge ' + JSON.stringify(q)); }
+});
+await test('Place publique : la tenue et les gestes de chacun, ce que dit la cloche, la foule qui se tait ; rien de tout cela ne pèse dans la sauvegarde', async () => {
+  const { X, s, p, lord, folk, trial, ev } = await mtWorld(), GM = X.gest_moot; s.minute = 640; const it = trial(folk[0], 'blood', 3, { victim: folk[3] }); assert(/^La cloche sonne : on juge .+ sur la place à \d+ h/.test(X.moot_news.mootCall(s, it)) && /Toi|:/.test(X.moot_news.mootCall.verdict(s, folk[0], 'rope')), X.moot_news.mootCall(s, it));
+  await lwCourt(s, 8); const T = X.moot.bookMoot.tr(s), L = T.at.get(it.i), role = (k) => L.filter((i) => T.G.get(i).role === k); assert(role('speaker')[0] === lord && role('accused')[0] === folk[0] && role('guard').length <= 2 && role('crowd').length >= 8, 'chacun son rôle');
+  assert(GM.mootPose(s, folk[0], 0) === 'bound' && new Set(role('crowd').map((i) => GM.mootPose(s, i, 0))).size >= 3, 'l\'accusé lié, la foule variée'); const e = ev('charge')[0] || { ...ev('say')[0], tone: 'boo' }, O = GM.mootGestures({ ...e, tone: 'boo' }, s);
+  assert(O[0].i === e.idx && O.length > role('crowd').length * 0.2 && O.length < role('crowd').length + 1 && new Set(O.slice(1).map((o) => o.late.toFixed(2))).size > 3 && O.slice(1).every((o) => GM.TONES.boo.includes(o.c)), 'elle hue, jamais tous ensemble ' + O.length + '/' + role('crowd').length);
+  const J = JSON.stringify(s.w.mt); assert(J.length < 900 && !/"G"|"at"/.test(J), 'peu de chose à garder : ' + J.length); assert(X.moot.bookMoot(s, { t: 0, k: 'say', d: s.day, m: s.minute + 5 }).m !== s.minute + 5, 'pas deux affaires à la fois');
+});
+await test('Place publique : l\'accusé vient de sa cellule à pied jusqu\'à l\'estrade, par les rues, même quand la geôle est au bord de ce que voit le héros', async () => {
+  const { X, s, m, p, folk, tn } = await mtWorld(); s.minute = 540; s.sub = 0; const i = folk[2], it = X.trial.accuse(s, i, 'theft', tn, 3); it.d = s.day; it.m = 600; let at = null, back = 0, last = 1e9;
+  for (let t = 0; t < 900 && !at; t++) {
+    if (!(t % 200)) { const n = getNpc(s, p, {}); setNpc(s, p, { hunger: 20, thirst: 20, fatigue: 10, cold: 0, hp: n.maxHp }); } X.sim_core.simTick(s); const n = getNpc(s, i, {}), d = X.moot_way.mootFar(s, n.gridX, n.gridY, m.x, m.y); if (d >= 0) { if (d > last + 2) back++; last = Math.min(last, d); }
+    for (const e of M.state.drainSimEvents(s)) if (e.t === 'moot' && e.k === 'open') at = [n.gridX, n.gridY];
+  }
+  const c = m.at(1, 0); assert(at && Math.max(Math.abs(at[0] - c[0]), Math.abs(at[1] - c[1])) <= 1 && back <= 3, `à sa place quand on l'appelle : ${at} pour ${c}, ${back} retours en arrière`);
+});
+// <<< tests justice et place publique
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

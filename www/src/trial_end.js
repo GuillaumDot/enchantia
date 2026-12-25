@@ -72,6 +72,7 @@ export function stepLed(s) {
   const T = s._moot, M = T && T.led; if (!M || !M.size) return 0; const c = bookMoot.clock(s); let k = 0;
   for (const [i, q] of [...M]) {
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE)) { M.delete(i); continue; } const close = Math.max(Math.abs(n.gridX - q.x), Math.abs(n.gridY - q.y)) <= 1; if (!close && c < q.end && seen(s, n.gridX, n.gridY)) continue;
+    if (q.back) { M.delete(i); k++; if (!close && !seen(s, n.gridX, n.gridY)) setNpc(s, i, { gridX: q.x, gridY: q.y }); if (s.rt) s.rt[i] = undefined; continue; } // l'orateur est rentré (moot_go.js)
     if (q.home && close && seen(s, n.gridX, n.gridY) && c < q.end) continue; // au seuil de la porte : il s'éloigne dès qu'on ne le voit plus
     M.delete(i); k++; if (q.cell) npcSentence.jail(s, i, q.cell[0], q.cell[1]); else setNpc(s, i, { gridX: q.home[0], gridY: q.home[1] }); if (s.rt) s.rt[i] = undefined;
   }
