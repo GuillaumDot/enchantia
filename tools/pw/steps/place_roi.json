@@ -5,7 +5,7 @@
    52
   ],
   "wait": 14,
-  "eval": "(async () => { const I = (m) => import('./src/' + m + '.js'); const [ST, SPOT, MT, C, CR] = await Promise.all(['state','moot_spot','moot','sim_core','crown'].map(I)); const T = CR.CROWN.seat, m = SPOT.mootAt(T), p = s.playerIdx, [x, y] = m.at(2, 3); s.w.mt.L.length = 0; s.day++; s.minute = 984; s.weather = 0; const it = MT.bookMoot(s, { t: T, k: 'say', d: s.day, m: 1050 }); for (let k = 0; k < 720; k++) { if (k % 60 === 0) ST.setNpc(s, p, { gridX: x, gridY: y, hunger: 20, thirst: 20, cold: 0, fatigue: 10 }); C.simTick(s); if (k % 200 === 0) { ST.drainSimEvents(s); await new Promise((r) => setTimeout(r, 0)); } } ctx.needsResync = true; ctx.zoom = 0.8; return [s.minute, it.o, s._moot.G.size]; })()"
+  "eval": "(async () => { const I = (m) => import('./src/' + m + '.js'); const [ST, SPOT, MT, C, CR] = await Promise.all(['state','moot_spot','moot','sim_core','crown'].map(I)); const T = CR.CROWN.seat, m = SPOT.mootAt(T), p = s.playerIdx, [x, y] = m.at(-1, 2); s.w.mt.L.length = 0; s.day++; s.minute = 984; s.weather = 0; const it = MT.bookMoot(s, { t: T, k: 'say', d: s.day, m: 1050 }); for (let k = 0; k < 720; k++) { if (k % 60 === 0) ST.setNpc(s, p, { gridX: x, gridY: y, hunger: 20, thirst: 20, cold: 0, fatigue: 10 }); C.simTick(s); if (k % 200 === 0) { ST.drainSimEvents(s); await new Promise((r) => setTimeout(r, 0)); } } ctx.needsResync = true; ctx.zoom = 0.8; const q = ctx.perf; if (q && q.apply) { q.apply(1); q.apply = null; } return [s.minute, it.o, s._moot.G.size]; })()"
  },
  {
   "wait": 14,
