@@ -35,7 +35,7 @@ function comes(s, i, place, band, all) {
 function leave(s, n, q) { const far = mootFar(s, n.gridX, n.gridY, q.cx, q.cy); return -Math.min(q.role === 'crowd' && !q.all ? CROWD.early : MOOT.gather, (q.all ? 9 : 4) + (far >= 0 ? far * WAY.per : CROWD.out + cheb(n.gridX, n.gridY, q.x, q.y) * WAY.per)); }
 // Range la foule de l'affaire : { i -> { x, y, fx, fy, id, role, go } }, une fois, quand le héros est à portée.
 function muster(s, it, m) {
-  const T = bookMoot.tr(s), K = bookMoot.kind[it.k], L = [], all = !!(K.all && K.all(s, it)), seat = (all ? mootAt.wide(m) : m.seats).slice(), at = m.at, band = it.t >= MOOT.camp ? it.t - MOOT.camp : -1, me = [];
+  const T = bookMoot.tr(s), K = bookMoot.kind[it.k], L = [], all = !!(K.all && K.all(s, it)), seat = (all ? mootAt.wide(m) : m.seats).filter((c) => !(s.blocked && s.blocked(c[0], c[1]))), at = m.at, band = it.t >= MOOT.camp ? it.t - MOOT.camp : -1, me = [];
   const put = (i, c, role, f, rk = 0) => { if (!(i >= 0) || i === s.playerIdx || T.G.has(i) || !c) return; if (T.led && T.led.has(i) && T.led.get(i).back) T.led.delete(i); const n = getNpc(s, i, N), q = { x: c[0], y: c[1], cx: m.x, cy: m.y, fx: f[0], fy: f[1], id: it.i, role, rk, ox: n.gridX, oy: n.gridY, all }; q.go = leave(s, n, q); T.G.set(i, q); me.push(i); };
   const who = K.cast ? K.cast(s, it) : {}, front = at(0, 3), acc = personIs(s, it.a); if (who.only) { if (m.post) put(acc, m.post, 'post', [m.post[0] + front[0] - m.x, m.post[1] + front[1] - m.y]); T.at.set(it.i, me); return me; } // au pilori : personne n'est convoqué
   const hole = m.big ? at(it.k === 'rope' ? -1 : 1, 0) : at(2, 0);

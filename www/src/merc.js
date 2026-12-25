@@ -48,7 +48,8 @@ export function captainOf(s, gid) {
   const C = mercAt(s) && mercAt(s).g[gid]; if (!C) return -1; const e = s.ext[C.cap]; if (C.cap !== s.playerIdx && living(s, C.cap) && e && e.grp === +gid && !e.follow && e.jl === undefined) return C.cap;
   C.cap = best(s, crewOf(s, gid)); lead(s, gid, C.cap); return C.cap;
 }
-function lead(s, gid, cap) { for (const i of crewOf(s, gid)) s.ext[i].lead = i === cap ? -1 : cap; }
+const mates = (s, gid) => { const g = groupsOf(s).G.get(+gid); return g ? g.ids.filter((i) => s.ext[i] && s.ext[i].grp === +gid) : []; }; // ceux qui dorment en geôle aussi
+function lead(s, gid, cap) { for (const i of mates(s, gid)) s.ext[i].lead = i === cap ? -1 : cap; }
 
 // Une place de camp près du bourg T, du côté de (x, y) : à l'écart des maisons et de la chaussée, sol dégagé ; null s'il n'y en a pas.
 export function campSpot(s, T, x, y, seed = 0) {
@@ -69,7 +70,7 @@ const bedAt = (s, C, m) => { const b = campSpot.bed(C, m); return m > 7 ? freeAt
 // Sa couche au camp : à bord d'une charrette, ext.home suit la charrette et la couche attend dans ext.lift (cart_lift.js).
 campSpot.of = (e) => (e.lift ? [e.lift[3], e.lift[4]] : e.home);
 // La première couche que personne n'occupe : une recrue, un homme loué qui rentre.
-campSpot.free = (s, gid, i) => { const C = mercAt(s).g[gid], T = new Set(crewOf(s, gid).filter((j) => j !== i).map((j) => String(campSpot.of(s.ext[j])))); for (let m = 0; m < MERC.men; m++) { const b = bedAt(s, C, m); if (!T.has(String(b))) return b; } return campSpot.bed(C, 0); };
+campSpot.free = (s, gid, i) => { const C = mercAt(s).g[gid], T = new Set(mates(s, gid).filter((j) => j !== i).map((j) => String(campSpot.of(s.ext[j])))); for (let m = 0; m < MERC.men; m++) { const b = bedAt(s, C, m); if (!T.has(String(b))) return b; } return campSpot.bed(C, 0); };
 // Les feux des camps plantés, [x, y, x, y…] : on ne marche pas dedans (merc_tick.installMercs). Refait quand un camp se plante ou se lève.
 const FIRES = new WeakMap(); // monde -> { F } : lu à chaque pas de chacun, d'où la boîte plutôt qu'un champ de l'état
 campSpot.fires = (s) => { let q = FIRES.get(s); if (!q) FIRES.set(s, q = { F: null }); if (!q.F) { const M = mercAt(s); q.F = []; if (M) for (const g in M.g) if (!M.g[g].w) q.F.push(M.g[g].x, M.g[g].y); } return q; };

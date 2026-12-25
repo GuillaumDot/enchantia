@@ -43,7 +43,7 @@ export function cellNear(tn) {
 export function hang(s, i, tn) {
   const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE)) return false;
   setNpc(s, i, { hp: 0, bitFlags: (n.bitFlags & ~(FL.ALIVE | FL.ASLEEP | FL.PRISON | FL.COMBAT)) | FL.DEAD, stateTimer: 0 });
-  if (s.wd) (s.wd.bd || (s.wd.bd = {}))[i] = 1;
+  if (s.ext[i]) s.ext[i].gib = 1; // pendu devant tous : le guet n'a pas à découvrir son corps (ward_watch.js), même la partie rechargée
   s.events.push({ t: 'death', idx: i, cause: 'law', why: 'gallows', town: tn, tick: s.tick });
   s.events.push({ t: 'hanged', idx: i, town: tn, tick: s.tick });
   return true;

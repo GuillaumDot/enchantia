@@ -91,7 +91,7 @@ export function stepExplorers(s, clk) {
   const L = avOf(s), hour = (s.minute / 60) | 0; let moved = 0;
   for (let a = L.length - 1; a >= 0; a--) {
     const A = L[a]; if (!alive(s, A)) { lost(s, A); L.splice(a, 1); continue; }
-    const e = s.ext[A.i]; if (e.follow) { e.go = 0; continue; } // engagé par le héros : il voyage avec lui
+    const e = s.ext[A.i]; if (e.jl !== undefined) continue; if (e.follow) { e.go = 0; continue; } // engagé par le héros : il voyage avec lui
     if (A.st === 0) { e.go = 0; if (s.day >= A.nx && hour >= 7 && hour < 12) plan(s, A); continue; }
     e.go = 1; if (e.lg) continue; // il dort à l'auberge (inn_stay.js)
     if (hour < AV.from || hour >= AV.to || s.combat) continue;

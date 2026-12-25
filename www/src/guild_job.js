@@ -89,7 +89,7 @@ export function guildHour(s, g, r, hour) {
 }
 // Chaque sentence du guet contre l'un d'eux le rapproche du repaire (s.taps, posé par guild_night.installDen).
 export function feedGuild(s, evs) {
-  for (const e of evs) if (e.t === 'hanged' || (e.t === 'moot' && (e.pen === 'exile' || e.k === 'fled'))) { const G = guildOf(s, e.town ?? e.place), L = G ? membersOf(s, G.gid) : []; if (L.length && !L.some((j) => s.ext[j].lead === -1)) leaveGuild.heir(s, L, G.r.lt); } // pendu, banni, enfui : un autre commande dès ce soir
+  for (const e of evs) if (e.t === 'hanged' || (e.t === 'moot' && (e.pen === 'exile' || e.k === 'fled'))) { const G = guildOf(s, e.town ?? e.place), L = G ? membersOf(s, G.gid) : []; if (L.length && !L.some((j) => s.ext[j].lead === -1)) { leaveGuild.heir(s, L, G.r.lt); G.r.lt = -1; } } // pendu, banni, enfui : un autre commande dès ce soir
   for (const e of evs) if (e.t === 'sentence' && e.idx >= 0) { const r = thiefRec(s, e.idx); if (r) suspect(s, r, JOB.sus[1]); } }
 
 // Le guet descend-il au repaire cette nuit ? Il lui faut des soupçons, des hommes, et que le héros n'y soit pas (il verrait la descente : elle attend).

@@ -95,6 +95,7 @@ export function lifeDay(s) {
   const M = mercAt(s), out = { paid: 0, left: 0, join: 0, gone: 0 };
   for (const gid of Object.keys(M.g)) {
     const C = M.g[gid], r = recOf(s, gid), out0 = !!(C.k && C.k.st === 2); let L = crewOf(s, gid); if (!r || L.length < (out0 ? 1 : 2)) { // out0 : la troupe est au combat, on ne la défait pas en route
+      const J = (groupsOf(s).G.get(+gid) || { ids: [] }).ids.filter((i) => s.ext[i] && s.ext[i].grp === +gid && s.ext[i].jl !== undefined).length; if (r && J && L.length + J > 1) continue; // les autres sont en geôle : on les attend
       if (r) disband(s, gid); else { delete M.g[gid]; campSpot.moved(s); } out.gone++; continue; }
     const cap = captainOf(s, gid); wages(s, C, r, L); supply(s, C, r, L.length); if (!C.un) out.paid++; if (!C.k) C.id++; if (!(s.day % 4)) C.rp += Math.sign(MERC.renown - C.rp); // on oublie, le bien comme le mal
     if (out0) { setState(s, gid, C.k.t); continue; }

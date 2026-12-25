@@ -41,7 +41,7 @@ export function canBuildAt(s, x, y) { // case libre, sèche, à plat, ni chemin,
 export function planWork(s, T) {
   if (!T || !(T.r > 0) || siteOf(s, T.id) || s.structures.length >= BUILD_CFG.structCap) return null;
   const kind = Object.keys(BUILD_CATALOG).find((k) => !owns(s, T, k)); if (!kind) return null;
-  const g = T.gates && T.gates[0], at = kind === 'signpost' && g ? [g.x ?? g[0], g.y ?? g[1]] : [T.x, T.y], R = Math.max(5, Math.round(T.r));
+  const g = T.gates && T.gates[0], at = kind === 'signpost' && g ? [g.x ?? g[0], g.y ?? g[1]] : [T.x, T.y], R = Math.max(5, Math.round(T.r)) + 3; // un peu au-delà : la place du bourg reste libre (mootAt.kept)
   for (let r = 1; r <= R; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
     const x = Math.round(at[0]) + dx, y = Math.round(at[1]) + dy; if (canBuildAt(s, x, y)) return { kind, x, y };

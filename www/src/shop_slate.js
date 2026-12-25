@@ -9,6 +9,7 @@ import { chooseGoal } from './mind_goals.js';
 // late : minutes de retard avant qu'on corrige l'heure ; look : entre deux regards quand nul ne sait ; soon : à moins de tant de son heure, il ne
 // part plus ailleurs ; serve : de retour, il sert au moins autant ; firm : ce qui presse (faim, blessure) passe avant sa parole ; drop : courses qui attendront
 export const SLATE = Object.freeze({ late: 30, look: 30, soon: 120, serve: 60, firm: 70, drop: /^(swap|garb|fair|peddle|stall|stand|learn|market)$/ });
+const HELD = /^(moot|judged|rope|post|deep|jail)$/; // ce que rend backAt.held : la chose finie, le mot ne vaut plus
 const book = (s) => { const T = transientOf(s); return T.slt || (T.slt = new Map()); }, clock = (s) => s.day * 1440 + (s.minute | 0);
 const word = (s) => { const T = transientOf(s); return T.slw || (T.slw = new Map()); }; // être -> jusqu'à quand il reste servir
 
@@ -17,7 +18,7 @@ export function stepSlates(s, clk) {
   if (!clk) return 0; const B = book(s), now = clock(s), L = shopsOf(s); let c = 0;
   for (const P of L.values()) {
     const o = B.get(P.id); if (keeping(s, P) === 2) { if (o) { word(s).set(o.i, now + SLATE.serve); B.delete(P.id); } continue; }
-    c++; const late = o && o.at !== null && now > o.at + SLATE.late, h = o ? backAt.held(s, P, o.i) : '', sum = h && o.why !== h, m = o && s.mind && s.mind[o.i];
+    c++; const late = o && o.at !== null && now > o.at + SLATE.late, h = o ? backAt.held(s, P, o.i) : '', sum = o && (h ? o.why !== h : HELD.test(o.why)), m = o && s.mind && s.mind[o.i];
     if (m && o.at !== null && now >= o.at - SLATE.late && SLATE.drop.test(m.k) && m.life > now - m.born) m.life = now - m.born; // l'heure dite approche : il rentre
     if (o && !late && !sum && o.d === s.day && (o.at !== null || now - o.t < SLATE.look) && P.who.includes(o.i)) continue;
     const b = backAt(s, P); if (!b) { B.delete(P.id); continue; }

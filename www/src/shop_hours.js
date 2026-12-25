@@ -40,7 +40,8 @@ export function shopsOf(s) {
   for (const o of stallsOf.all()) if (keeperAt.of(s, o.id) >= 0) L.set('s' + o.id, { id: 's' + o.id, k: 'stall', fr: 'Étal', who: [keeperAt.of(s, o.id)], tn: o.t ?? s.ext[keeperAt.of(s, o.id)].town, sid: o.id, x: Math.round(o.x), y: Math.round(o.y) });
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e || !e.work || e.town === undefined || e.cart !== undefined || i === s.playerIdx || (getNpc(s, i, N).ageLife & 7) < 3) continue;
-    const q = placeOf(s, i, e); if (!q) continue; const id = 'r' + q[2].id + q[0], P = L.get(id);
+    const q = placeOf(s, i, e); if (!q || (q[2].town ?? e.town) !== e.town) continue; // chassé : son ancien atelier n'est plus à lui
+    const id = 'r' + q[2].id + q[0], P = L.get(id);
     if (P) P.who.push(i); else L.set(id, { id, k: q[0], fr: q[1], who: [i], tn: e.town, rm: q[2], x: q[2].out[0], y: q[2].out[1] });
   }
   return L;
@@ -49,15 +50,15 @@ export function shopsOf(s) {
 shopsOf.room = (s, rid) => { const L = []; for (const P of shopsOf(s).values()) if (P.rm && P.rm.id === rid) L.push(P); return L; };
 shopsOf.stall = (s, sid) => shopsOf(s).get('s' + sid) || null;
 
-const postOf = (s, P, i) => { if (P.sid !== undefined) { const S = stallAt(s, P.sid); return S ? S.back : [P.x, P.y]; } return P.k === 'inn' ? P.rm.out : s.ext[i].work; };
+const postOf = (s, P, i) => { if (P.sid !== undefined) { const S = stallAt(s, P.sid); return S ? S.back : [P.x, P.y]; } return P.k === 'inn' ? P.rm.out : s.ext[i].work || P.rm.out; };
 const kindOf = (s, i) => (npcRole(getNpc(s, i, M), s.ext[i]) === 'hunter' ? 'roamer' : 'civil');
 const walk = (a, b) => Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) * SHOP.pace);
 // La place publique le tient (moot_go.js) : { from, to (minutes absolues), k : moot il écoute, judged on le juge, post il est au pilori }, ou null.
 function called(s, i) {
   const T = s._moot, q = T && T.G.get(i), it = q && s.w.mt.L.find((x) => x.i === q.id); if (!it) return null; const B = T.B.get(it.i), d = it.d * DAY + it.m;
-  return { from: d + q.go, to: Math.max(d + (B ? B.length : 8) * 5, s.day * DAY + (s.minute | 0) + 1), k: q.role === 'accused' ? 'judged' : q.role === 'post' ? 'post' : 'moot' };
+  return { from: d + q.go, to: Math.max(d + (B ? B.length : 8) * 5, s.day * DAY + (s.minute | 0) + 1), k: q.role === 'accused' ? (it.k === 'rope' ? 'rope' : 'judged') : q.role === 'post' ? 'post' : 'moot' };
 }
-const gone = (s, P, i) => { const f = getNpc(s, i, N).bitFlags, e = s.ext[i] || {}; return !(f & FL.ALIVE) || f & FL.GHOST ? 'dead' : e.follow ? 'mate' : e.town !== P.tn ? 'left' : f & FL.PRISON || (s._moot && s._moot.led && (s._moot.led.get(i) || N).cell) ? 'jail' : e.go ? 'road' : ''; };
+const gone = (s, P, i) => { const f = getNpc(s, i, N).bitFlags, e = s.ext[i] || {}; return !(f & FL.ALIVE) || f & FL.GHOST ? 'dead' : e.follow ? 'mate' : e.town !== P.tn ? 'left' : f & FL.PRISON || (s._moot && s._moot.led && (s._moot.led.get(i) || N).cell) ? 'jail' : e.go ? 'road' : e.ugp ? 'out' : ''; }; // out : au guet d'une bouche d'égout, on n'en dit rien
 
 // Est-ce une heure où i sert dans P ? t : minute absolue. Demain, on ne sait ni le temps qu'il fera ni qui ira à l'office.
 export function onDuty(s, P, i, t) {
@@ -88,7 +89,7 @@ function whyOf(s, P, i, now) {
 function due(s, P, i) {
   const g = gone(s, P, i); if (g) return { i, at: null, why: g };
   const now = s.day * DAY + (s.minute | 0), n = getNpc(s, i, N), G = s.ext[i].dn, here = G && G.length > 3 ? [G[5], G[6]] : [n.gridX, n.gridY], bed = n.bitFlags & FL.ASLEEP, W = postOf(s, P, i), e = s.ext[i], m = s.mind && s.mind[i], why = bed ? 'night' : whyOf(s, P, i, now); let t = now, w = walk(here, W);
-  if (why === 'judged') return { i, at: null, why }; // nul ne sait ce que dira le seigneur
+  if (why === 'judged' || why === 'rope') return { i, at: null, why }; // nul ne sait ce que dira le seigneur
   if (G && G[2] > t) t = G[2]; // aux égouts (drain_crew.js) : on sait quand il remonte
   if (bed) t = Math.max(now, (s.minute > 720 ? s.day + 1 : s.day) * DAY + 300); // il dort : pas avant l'aube
   else if (why === 'errand') { // finir sa course, puis revenir ; au moins ce qu'elle dure d'ordinaire
@@ -99,7 +100,7 @@ function due(s, P, i) {
     while (t < now + SHOP.span && onDuty(s, P, i, t)) t += SHOP.step; while (t < now + SHOP.span && !onDuty(s, P, i, t)) t += SHOP.step;
     if (t >= now + SHOP.span) return { i, at: null, why }; w = P.k === 'inn' && e.house && roomAt(e.house[0], e.house[1]) === P.rm ? 0 : walk(e.home || here, W);
   }
-  return { i, at: Math.ceil((t + w) / SHOP.round) * SHOP.round, why, k: why === 'errand' ? m.k : '' };
+  const at = Math.ceil((t + w) / SHOP.round) * SHOP.round; return { i, at, why: why === 'come' && at >= (s.day + 1) * DAY ? 'night' : why, k: why === 'errand' ? m.k : '' };
 }
 // Le premier de retour dans P (à appeler quand personne n'y sert).
 export function backAt(s, P) {
