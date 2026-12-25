@@ -1,7 +1,7 @@
 // www/src/guild_drain.js — Le repaire des voleurs donne aussi sur l'égout du bourg (pur : 0 DOM/Three/aléa). Au fond, là où le réseau passe au plus près de
 // la cave, des planches mal jointes : qui connaît le repaire les pousse et y entre par-dessous ; du repaire, l'échelle propose de descendre à l'égout.
-// Qui traîne là la nuit entend parler derrière les planches, et a trouvé. Points LINK (réseau des égouts, drain_map.js et drain_walk.js, fil « sous-sols »),
-// branchés d'une ligne à la fusion (chores.installChores, après installDrains) : linkSewer(drain_map, drain_walk). Sans eux, rien ne change.
+// Qui traîne là la nuit entend parler derrière les planches, et a trouvé. Le réseau des égouts (drain_map.js, drain_walk.js) est branché par
+// chores.installChores, après installDrains : linkSewer(drain_map, drain_walk). Sans lui, rien ne change.
 import { setNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { roomById } from './interiors.js';
