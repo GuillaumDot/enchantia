@@ -1,0 +1,45 @@
+[
+ {
+  "at": [
+   40,
+   60
+  ],
+  "wait": 4,
+  "eval": "Promise.all(['state','sim_core','guild','guild_den','guild_find','interiors','combat','levels'].map((m) => import('./src/' + m + '.js'))).then(([ST, SC, G, GD, GF, IR, CB, LV]) => { const me = s.playerIdx, g = G.guildOf(s, 0), rm = GD.denRoom(g.r), P = (x, y, o) => ST.setNpc(s, me, { gridX: x, gridY: y, hunger: 10, thirst: 5, fatigue: 0, cold: 0, hp: 200, ...o }); window.__v = { ST, G, GD, GF, IR, LV, g, rm, P, me }; const x = rm.out[0] - 12, y = rm.out[1]; let n = 0; while (s.minute < 23 * 60 && n++ < 12000) { P(x, y); SC.simTick(s); s.events.length = 0; if (s.combat) { let q = 0; while (s.combat && q++ < 3000) CB.runAiTurn(s, s.combat.slots[s.combat.turn]); s.combat = null; } } P(rm.in[0], rm.in[1], { copper: 90 }); app.ctx.needsResync = true; window.__click = (re) => { const L = [...document.querySelectorAll('.joy-act, .dlg button, .ia-menu button, button')].filter((b) => b.offsetParent && re.test(b.textContent)); if (L[0]) { L[0].click(); return L[0].textContent; } return 'rien : ' + [...document.querySelectorAll('button')].filter((b) => b.offsetParent).map((b) => b.textContent.trim()).filter(Boolean).slice(0, 14).join(' / '); }; window.__st = () => { const t = document.querySelector('#toast'), N = {}; ST.getNpc(s, me, N); return { h: (s.minute / 60).toFixed(2), heros: [N.gridX, N.gridY, 'niv ' + rm.lv], connu: GF.denKnown(s, g), bas: GF.denFolk(s, g.gid).map((i) => { ST.getNpc(s, i, N); const m = app.ctx.entityMeshes.get(i + 1), r = s.rt[i]; return [i, N.gridX + ',' + N.gridY, r && r.rw && r.rw.use, m && m.visible ? 'vu ' + (m.userData.act || '') : '-'].join(' '); }), toast: t && t.textContent, act: (document.querySelector('.joy-act') || {}).textContent }; }; return { type: rm.type, seuil: rm.out, escalier: [rm.stair.x, rm.stair.y], h: s.minute / 60 }; })"
+ },
+ {
+  "wait": 1,
+  "eval": "Promise.all(['guild_drain','state','drain_walk','drain_map'].map((m) => import('./src/' + m + '.js'))).then(([D, S, W, DM]) => { const v = window.__v, c = D.plankOf(s, 0, v.rm); window.__w = { D, S, W, c }; const f = [[1,0],[-1,0],[0,1],[0,-1],[0,0]].find(([a,b]) => DM.drainKind(s, c[0]+a, c[1]+b) && !s.blocked(c[0]+a, c[1]+b)); v.P(c[0]+f[0], c[1]+f[1]); s.ext[s.playerIdx].inv = { ...s.ext[s.playerIdx].inv, torch: 3 }; s.ext[s.playerIdx].lit = s.tick + 1e6; app.move = null; app.ctx.cam.tx = undefined; app.ctx.needsResync = true; return [c, f]; })"
+ },
+ {
+  "wait": 14,
+  "eval": "(() => { const n = window.__w.S.getNpc(s, s.playerIdx, {}); return [n.gridX, n.gridY, app.hud.toast.textContent, app.joy && app.joy.it && app.joy.it.label, app.ctx.indoor, window.__v.rm.lv, window.__v.GF.denKnown(s, window.__v.g)]; })()",
+  "shot": "/mnt/project-files/rendu/voleurs/5-les-planches-dans-l-egout.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { s.combat = null; return window.__click(/Entrer/); })()"
+ },
+ {
+  "wait": 10,
+  "eval": "(() => { const n = window.__w.S.getNpc(s, s.playerIdx, {}); return [n.gridX, n.gridY, app.hud.toast.textContent, app.joy && app.joy.it && app.joy.it.label, app.ctx.indoor, window.__v.rm.lv, window.__v.GF.denKnown(s, window.__v.g)]; })()",
+  "shot": "/mnt/project-files/rendu/voleurs/6-entre-par-dessous.png"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { window.__v.P(window.__v.IR.roomAt.x ? window.__v.IR.roomAt.x(window.__v.rm, window.__v.rm.stair.x, -1) : window.__v.rm.stair.x, window.__v.rm.stair.y); return 1; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "window.__click(/Échelle|Escalier/)"
+ },
+ {
+  "wait": 3,
+  "eval": "window.__click(/égout/)"
+ },
+ {
+  "wait": 10,
+  "eval": "(() => { const n = window.__w.S.getNpc(s, s.playerIdx, {}); return [n.gridX, n.gridY, app.hud.toast.textContent, app.joy && app.joy.it && app.joy.it.label, app.ctx.indoor, window.__v.rm.lv, window.__v.GF.denKnown(s, window.__v.g)]; })()",
+  "shot": "/mnt/project-files/rendu/voleurs/7-retour-a-l-egout.png"
+ }
+]

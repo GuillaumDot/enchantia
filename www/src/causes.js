@@ -98,13 +98,13 @@ const townName = (id) => (SETTLEMENTS[id] || SITES[id - 100] || { name: 'le bour
 const WHO = { // [un seul, plusieurs (n)]
   stag: ['Un cerf isolé', (n) => `Une harde de ${n} cerfs`], boar: ['Un sanglier solitaire', (n) => `Une compagnie de ${n} sangliers`], wolf: ['Un loup solitaire', (n) => `Une meute de ${n} loups`],
   bear: ['Un ours', (n) => `${n} ours`], wyrm: ['Le wyrm', () => 'Le wyrm'], eel: ['Le serpent géant', () => 'Le serpent géant'], bandit: ['Un brigand isolé', (n) => `Une bande de ${n} brigands`],
-  folk: ['Un chasseur', (n) => `${n} chasseurs`], mage: ['Un mage ermite', (n) => `${n} ermites`], thief: ['Un voleur', (n) => `Une pègre de ${n} voleurs`],
+  folk: ['Un chasseur', (n) => `${n} chasseurs`], mage: ['Un mage ermite', (n) => `${n} ermites`], thief: ['Un voleur', (n) => `Une faction de ${n} voleurs`],
   nomad: ['Un nomade', (n) => `Un clan de ${n} nomades`], adept: ['Un adepte du Cercle', (n) => `Un cénacle de ${n} adeptes du Cercle`],
   outlaw: ['Un banni retranché', (n) => `${n} hors-la-loi retranchés`],
   fox: ['Un renard', (n) => (n === 2 ? 'Un couple de renards' : `Une famille de ${n} renards`)], lynx: ['Un lynx', (n) => `Une mère lynx et ${n === 2 ? 'son petit' : `ses ${n - 1} petits`}`], chamois: ['Un chamois isolé', (n) => `Une harde de ${n} chamois`], roe: ['Un chevreuil seul', (n) => `Une harde de ${n} chevreuils`], ghoul: ['Une goule', (n) => `Un nid de ${n} goules`] };
 const PREY = { stag: 'les cerfs', boar: 'les sangliers', wolf: 'les loups', ...Object.fromEntries(Object.keys(FAUNA).map((k) => [k, 'les ' + FAUNA[k].frs])) };
 const whoOf = (sp) => WHO[sp] || (FAUNA[sp] && FAUNA[sp].who && [FAUNA[sp].who[0], (n) => FAUNA[sp].who[1].replace('%', n)]) || WHO.folk; // la faune récente : sa fiche
-const ORIGIN = { ruin: (t) => `des paysans ${placeOf(t)} ruinés par la disette`, desert: (t) => `des déserteurs de la garde ${placeOf(t)}`, banned: (t) => `des bannis ${placeOf(t)}`, hunger: (t) => `des affamés ${placeOf(t)}` };
+const ORIGIN = { ruin: (t) => `des paysans ${placeOf(t)} ruinés par la disette`, desert: (t) => `des déserteurs de la garde ${placeOf(t)}`, banned: (t) => `des bannis ${placeOf(t)}`, hunger: (t) => `des affamés ${placeOf(t)}`, purse: (t) => `des gens ${placeOf(t)} que l'argent du bourg a tentés` };
 const many = (n, one, more) => `${n} ${n > 1 ? more : one}`, v = (c, one, more) => (c.n > 1 ? more : one);
 const DOING = {
   herd: { graze: (c) => (c.sp === 'roe' ? 'broute ronces, pousses et glands sous le couvert des bois' : 'pâture là où l\'herbe et l\'eau la retiennent'), roam: () => 'a fui ses prédateurs et cherche une autre pâture', starve: () => 'maigrit sous la neige',
@@ -116,7 +116,7 @@ const DOING = {
   band: { ambush: (c) => `rançonne ${roadName(c.road)}${c.toll ? ` : ${many(c.toll, 'attelage dépouillé', 'attelages dépouillés')} en ${CAUSE.window} jours` : ''}`, racket: (c) => `vit sur le dos ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'rapine', 'rapines')} en ${CAUSE.window} jours` : ''}`,
     hide: () => 'se terre, le ventre vide : plus rien à prendre à sa portée', roam: () => 'a levé le camp pour une route plus passante' },
   hold: { plot: (c) => `${v(c, 'tient son', 'tiennent leur')} repaire au fond des bois et ${v(c, 'complote', 'complotent')} contre le roi${c.purse ? ` : un trésor de ${c.purse} pièces` : ''}` },
-  gang: { theft: (c) => `vole la nuit le grenier et les bourses ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'vol', 'vols')} en ${CAUSE.window} jours` : ''}`, idle: () => 'se tient tranquille : la ville mange à sa faim' },
+  gang: { theft: (c) => `vole la nuit le grenier et les bourses ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'vol', 'vols')} en ${CAUSE.window} jours` : ''}`, idle: () => 'attend son heure, cachée parmi les honnêtes gens', lay: () => 'se terre : le guet cherche son repaire' },
   camp: { hunt: (c) => `${v(c, 'campe', 'campent')} là où passe le gibier`, starve: (c) => `${v(c, "n'a plus de gibier : il lèvera", "n'ont plus de gibier : ils lèveront")} le camp`, roam: (c) => `${v(c, 'a', 'ont')} suivi le gibier` },
   fox: { hunt: () => 'chasse les lièvres et les mulots de la lisière', raid: (c) => `affamé, vient la nuit prendre les poules ${placeOf(townName(c.town))}${c.toll ? ` : ${many(c.toll, 'poule prise', 'poules prises')} en ${CAUSE.window} jours` : ''}`,
     starve: () => 'maigrit : plus un lièvre à prendre', roam: () => 'a changé de lisière', water: () => 'a gagné une lisière près de l\'eau' },

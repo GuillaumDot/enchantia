@@ -9,6 +9,8 @@ import { LADDER_FR } from './theft_law.js';
 import { personOf } from './npc_names.js';
 import { knockFx } from './knock_fx.js';
 import { roomById } from './interiors.js';
+import { guildFx } from './guild_fx.js';
+import { SETTLEMENTS } from './settlement.js';
 
 const N = {}, CELL = 2;
 const SAY = {
@@ -59,6 +61,7 @@ export function feedHomeFx(app, ev) {
       const n = getNpc(s, e.idx, N); if (e.say && HALL[e.k]) say(app, s, e.idx, HALL[e.k], false);
       else if (e.k === 'peace') toast(app, 'L\'office t\'apaise.');
       else if ((e.k === 'alms' || e.k === 'heard') && near(s, n.gridX, n.gridY, 8)) toast(app, e.k === 'alms' ? `Le roi fait l'aumône à ${nameOf(s, e.idx, 'un sujet')}.` : `Le roi a entendu ${nameOf(s, e.idx, 'un sujet')}.`);
+    } else if (e.t === 'guild') { guildFx(e, { toast: (m) => toast(app, m), say: (i, pool, cross) => say(app, s, i, pool, cross), near: (r) => { const T = SETTLEMENTS[e.p]; return !!T && near(s, T.x, T.y, r); } }); // la faction des voleurs
     } else if (e.t === 'key' && e.to === s.playerIdx) {
       toast(app, '🔑 On te confie une clé : tu entres chez eux comme chez toi.');
     }
