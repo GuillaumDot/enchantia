@@ -26,18 +26,19 @@ import { underAct } from './under_road.js';
 import { underX, surfX } from './under.js';
 import { DK } from './drain_plan.js';
 import { stuffOf } from './drain_props.js';
+import { heroKin } from './zone_ledger.js';
 import { LOW, LAYER, drainUnit, drainOf, drainRoute, drainKind, mouthsNear, mouthShut } from './drain_map.js';
 import { under, outOf, passDrain, drainLeg, wayIn, wayOut } from './drain_walk.js';
 
 // from, till, up : heures du dormeur ; late : passé cette heure, l'auberge n'a plus de place pour qui a de quoi ; reach : cases jusqu'à la bouche ; clean : heures du cureur, pay ce que le bourg lui donne ; round : heures de la ronde ;
 // stop : minutes à chaque arrêt [cureur, ronde] ; dive : cases jusqu'à la bouche où plonge un voleur ; hide : minutes qu'il y reste
 export const DCREW = Object.freeze({ from: 21.4, till: 23.8, late: 22.8, up: 5.3, reach: 45, clean: [8, 11], pay: 3, round: [20, 21.2], stop: [14, 5], dive: 16, hide: [70, 120] });
-const FL = MATH_CAPS.FLAGS, N = {}, P = {}, now = (s) => s.day * 1440 + s.minute, cheb = (x, y, a, b) => Math.max(Math.abs(x - a), Math.abs(y - b)), BAD = FL.BEAST | FL.HOSTILE | FL.PRISON | FL.DEAD | FL.GHOST | FL.CARCASS | FL.PLAYER | FL.COMBAT | FL.FLEE;
+const FL = MATH_CAPS.FLAGS, N = {}, P = {}, now = (s) => s.day * 1440 + s.minute, cheb = (x, y, a, b) => Math.max(Math.abs(x - a), Math.abs(y - b)), BAD = FL.BEAST | FL.HOSTILE | FL.PRISON | FL.DEAD | FL.GHOST | FL.CARCASS | FL.PLAYER | FL.COMBAT | FL.FLEE | FL.EMPLOYEE;
 
 export function crewOf(s) { const T = transientOf(s); if (!T.dns) { T.dns = new Set(); s.ext.forEach((e, i) => { if (e && e.dn) T.dns.add(i); }); } return T.dns; } // relu de la sauvegarde au premier appel
 const memo = (s) => { const T = transientOf(s); return T.dnm || (T.dnm = new Map()); }; // la marche au loin (mind_go.farStep)
 export function leaveDrain(s, i) { const e = s.ext[i], n = getNpc(s, i, N), r = s.rt && s.rt[i], z = e.dn && !e.dn[0]; delete e.dn; crewOf(s).delete(i); if (z && n.bitFlags & FL.ASLEEP) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); if (r) Object.assign(r, { act: '', path: null, tx: n.gridX, ty: n.gridY, stuck: 0, hw: null }); }
-const free = (s, i, n, e) => n.bitFlags & FL.ALIVE && n.bitFlags & FL.CIVIL && !(n.bitFlags & BAD) && (n.ageLife & 7) >= 3 && !e.follow && !e.tamed && e.cart === undefined && !e.lift && !e.er && !e.ride && !e.go && !e.lg && !e.dn && !e.jl && !e.ugq && !(e.ko > s.tick) && levelOf(n.gridX) === null && !(s.rt && s.rt[i] && s.rt[i].in) && !roomAt(n.gridX, n.gridY);
+const free = (s, i, n, e) => n.bitFlags & FL.ALIVE && n.bitFlags & FL.CIVIL && !(n.bitFlags & BAD) && (n.ageLife & 7) >= 3 && !e.follow && !e.tamed && e.cart === undefined && !e.lift && !e.er && !e.ride && !e.go && !e.lg && !e.dn && !e.jl && !e.ugq && !(e.ko > s.tick) && levelOf(n.gridX) === null && !(s.rt && s.rt[i] && s.rt[i].in) && !roomAt(n.gridX, n.gridY) && !heroKin(s, i);
 const near = (s, U, n) => { let d = 1e9; for (const q of U.mouths) if (!mouthShut(s, q)) d = Math.min(d, cheb(q.x, q.y, n.gridX, n.gridY)); return d; };
 function send(s, i, n, kind, id, end, c) { s.ext[i].dn = [kind, id, end, c[0], c[1], n.gridX, n.gridY]; crewOf(s).add(i); const r = s.rt && s.rt[i]; if (r) { r.lk = 0; r.lt = 0; r.hw = null; } }
 function bed(s, U) { const T = new Set(); for (const j of crewOf(s)) { const G = s.ext[j].dn; if (G && G.length > 3) T.add(G[3] * 65536 + G[4]); } const c = U.plan.nooks.find((q) => !T.has(underX(q[0], LAYER) * 65536 + q[1])); return c ? [underX(c[0], LAYER), c[1]] : null; } // un couchage que personne n'a pris
@@ -56,7 +57,7 @@ function hire(s, kind, end) { // un homme par cité et par bourg : le plus pauvr
     if (T.kind !== 'city' && T.kind !== 'town') continue; const id = SETTLEMENTS.indexOf(T); if ([...crewOf(s)].some((j) => { const G = s.ext[j] && s.ext[j].dn; return G && G[0] === kind && G[1] === id; })) continue; let b = -1, bc = 1e9;
     for (let i = 0; i < s.npcCount; i++) {
       const e = s.ext[i]; if (!e || e.town !== id || i === s.playerIdx || (kind === 1 && e.guet) || e.unit !== undefined || e.mj !== undefined) continue; const n = getNpc(s, i, N), o = npcRole(n, e), c = kind === 2 ? (hash2D(i, s.day, 0x2d) >>> 0) % 997 : n.copper + (e.house ? 40 : 0);
-      if (c >= bc || !free(s, i, n, e) || n.bitFlags & FL.ASLEEP || cheb(T.x, T.y, n.gridX, n.gridY) > T.r + 6 || (kind === 2 ? o !== 'guard' || scheduleAct(wardKind(s, i, n, 'guard'), s.minute, i, s.seed | 0) !== 'social' || (s.wd && s.wd.up && s.wd.up[i] !== undefined) : !/^(beggar|farmer)$/.test(o))) continue; b = i; bc = c;
+      if (c >= bc || !free(s, i, n, e) || n.bitFlags & FL.ASLEEP || cheb(T.x, T.y, n.gridX, n.gridY) > T.r + 6 || (kind === 2 ? o !== 'guard' || scheduleAct(wardKind(s, i, n, 'guard'), s.minute, i, s.seed | 0) !== 'social' || scheduleAct(wardKind(s, i, n, 'guard'), s.minute + 90, i, s.seed | 0) === 'watch' || (s.wd && s.wd.up && s.wd.up[i] !== undefined) : !/^(beggar|farmer)$/.test(o))) continue; b = i; bc = c;
     }
     if (b < 0) continue; const U = drainUnit(s, id); if (!U) continue; const n = getNpc(s, b, N), L = kind === 2 ? rounds(U) : beat(s, U); if (!L.length || near(s, U, n) > DCREW.reach) continue;
     if (kind === 1) { const w = townWage(s, id, DCREW.pay); if (w <= 0) continue; send(s, b, n, 1, id, end, L[0]); setNpc(s, b, { copper: n.copper + w }); } else send(s, b, n, 2, id, end, L[0]);
@@ -108,7 +109,7 @@ export function stepDrains(s) {
   if (h >= DCREW.from && h <= DCREW.till && s.minute % 10 === 5) evening(s); if (s.minute === DCREW.clean[0] * 60) hire(s, 1, s.day * 1440 + DCREW.clean[1] * 60); if (s.minute === DCREW.round[0] * 60) hire(s, 2, s.day * 1440 + DCREW.round[1] * 60);
   if (s.w && s.w.zn) for (const c of s.w.zn.a.uq || []) { const e = s.ext[c[1]]; if (e && e.ugq && !e.dn) { e.dn = [4]; C.add(c[1]); } }
   if (p && under(p.gridX) && s.blocked(p.gridX, p.gridY)) { const q = wayOut(s, p.gridX, p.gridY); if (q) { passDrain(s, s.playerIdx, q, 'out'); p.gridX = 0; } } // une partie sauvée au fond d'un réseau retracé depuis : il se retrouve dehors, pas dans la roche
-  if (s.minute % 10 === 0) lost(s); const used = new Set(); for (const i of [...C]) { const e = s.ext[i], G = e && e.dn, n = getNpc(s, i, N); if (!G) { C.delete(i); continue; } if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.PRISON || e.follow || e.tamed) { delete e.dn; C.delete(i); continue; } if (!G[0] && e.house) G[2] = Math.min(G[2], now(s)); if (n.bitFlags & (FL.COMBAT | FL.FLEE) || inBubble(s, n)) continue; far(s, i, G, used); }
+  if (s.minute % 10 === 0) lost(s); const used = new Set(); for (const i of [...C]) { const e = s.ext[i], G = e && e.dn, n = getNpc(s, i, N); if (!G) { C.delete(i); continue; } if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.PRISON || e.follow || e.tamed) { delete e.dn; C.delete(i); continue; } if (G[0] < 3 && (n.bitFlags & FL.HOSTILE || e.town !== G[1])) { leaveDrain(s, i); continue; } if (!G[0] && e.house) G[2] = Math.min(G[2], now(s)); if (n.bitFlags & (FL.COMBAT | FL.FLEE) || inBubble(s, n)) continue; far(s, i, G, used); }
   return C.size;
 }
 stepDrains.keep = null; // (s, i, e) -> true : il vit en bas, on l'y laisse (le repaire d'un autre module)
@@ -117,5 +118,5 @@ function lost(s) { for (let i = 0; i < s.npcCount; i++) { if (s.dv.getInt16(i * 
 // À poser une fois (chores.installChores), après l'auberge (installInns).
 export function installDrains(s) {
   const inn = stepNpcRoutines.lodge; if (inn && !inn.dn) { const f = (st, i, n, r, p) => (st.ext[i].dn ? drainStep(st, i, n, r, p) : inn(st, i, n, r, p)); f.dn = 1; stepNpcRoutines.lodge = f; }
-  chaseThief.hole = hole; chaseThief.dive = dive; stepLight.mine = (st, x, y, sky, L) => (x < LOW ? stuffOf.lamps(st, x, y, sky, L, drainUnit.reg(st), mouthsNear) : propsOf.lamps(st, x, y, sky, L)); return s;
+  chaseThief.hole = hole; chaseThief.dive = dive; stepLight.mine = (st, x, y, sky, L) => (x < LOW ? stuffOf.lamps(st, x, y, sky, L, drainUnit.reg(st), (a, u, v, r) => mouthsNear(a, u, v, r).filter((m) => !mouthShut(a, m))) : propsOf.lamps(st, x, y, sky, L)); return s;
 }

@@ -50,7 +50,7 @@ function shell(ctx, D, L, cx, cy) { // le carré (cx, cy) : { o, cells } ou null
   if (wat.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wat, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(wuv, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, waterMat()); m.userData.own = true; m.renderOrder = 1; o.add(m); }
   return { o, ox, oz, cells };
 }
-const signOf = (s, D, cx, cy) => { let h = 0; for (let y = cy * C; y < cy * C + C; y++) for (let x = cx * C; x < cx * C + C; x++) { const k = D.at.get(K(x, y)); if (k) h = (Math.imul(h, 31) + k * 7 + ((x * 13 + y) & 63)) | 0; const m = D.neck.get(K(x, y)); if (m !== undefined && mouthShut(s, { m })) h ^= 0x5a5 << m; } return h; };
+const signOf = (s, D, cx, cy) => { let h = 0; for (let y = cy * C; y < cy * C + C; y++) for (let x = cx * C; x < cx * C + C; x++) { const k = D.at.get(K(x, y)); if (k) h = (Math.imul(h, 31) + k * 7 + ((x * 13 + y) & 63)) | 0; const m = D.neck.get(K(x, y)); if (m !== undefined && mouthShut(s, { m })) h ^= 0x5a5 << m; } for (const m of D.road.L) if (mouthShut(s, m) && m.x > cx * C - 7 && m.x < cx * C + C + 6 && m.y > cy * C - 7 && m.y < cy * C + C + 6) h ^= 0x3c3 << m.m; return h; }; // une bouche fermée, à portée de son jour
 function drop(ctx, G) { if (!G) return; G.dead = true; if (!G.o) return; ctx.scene.remove(G.o); G.o.traverse((c) => { if (c.isMesh && c.userData.own) c.geometry.dispose(); if (c.isInstancedMesh) c.dispose(); }); if (ctx.fireFx) ctx.fireFx.sp = ctx.fireFx.sp.filter((q) => !G.fires.has(q)); }
 
 // À chaque image (gfx_mine.stepMineGfx, quand le héros est sous LOW ou vient d'en sortir). Rend true tant qu'il est dessous.

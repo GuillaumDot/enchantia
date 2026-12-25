@@ -8,6 +8,7 @@ import { playAt } from './audio.js';
 import { useDrain, mouthOfAct, under } from './drain_walk.js';
 import { drainOf } from './drain_map.js';
 import { sewerRun } from './sewer_fx.js';
+import { playGesture } from './anim_live.js';
 import { stepMineGfx } from './gfx_mine.js';
 import { stepDrainGfx } from './gfx_drain.js';
 
@@ -17,7 +18,7 @@ stepMineGfx.deep = stepDrainGfx; // sous les mines, c'est l'égout qui se dessin
 export function drainFx(app, it, pm) {
   if (it.sub === 'in') return sewerRun(app, it, pm, 'ug_in'); const s = app.state; if (app.drainOn) return ''; const no = useDrain.no(s, s.playerIdx, it); if (no) { sewerRun.say(app, no); return ''; }
   const q = it.sub === 'out' ? mouthOfAct(s, it) : null, go = () => { app.drainOn = 0; const r = useDrain(s, s.playerIdx, it); if (r.ok && it.sub !== 'dig' && app.ctx) { app.ctx.cam.tx = undefined; app.move = null; app.ctx.needsResync = true; if (q) sewerRun.swing(app, q, 0, -1.6, 0.9); } sewerRun.say(app, r.text); return r; }; // cam.tx : la caméra se pose d'un coup de l'autre côté
-  if (typeof document === 'undefined') return go().text; if (it.sub === 'dig') { go(); return ''; } // des pierres ôtées une à une : pas de fondu
+  if (typeof document === 'undefined') return go().text; if (it.sub === 'dig') { if (app.onInteract) app.onInteract('ug_dig', it); if (pm) playGesture(app, pm, it, 'ug_dig', 'loot_chest', it.x * 2, pm.position.y, it.y * 2, null); go(); return ''; } // des pierres ôtées une à une : pas de fondu
   app.drainOn = 1; app.move = null; sewerRun.steps(); fadeTransition(go, '#000', MS); return '';
 }
 

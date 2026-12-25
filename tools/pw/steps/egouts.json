@@ -9,7 +9,7 @@
   "eval": "(() => { s.combat = null; window.__I = (m) => import('./src/' + m + '.js'); window.__tp = (x, y) => __I('state').then((S) => { S.setNpc(s, s.playerIdx, { gridX: x, gridY: y }); app.move = null; app.ctx.cam.tx = undefined; app.ctx.needsResync = true; return 1; }); window.__me = () => __I('state').then((S) => { const n = S.getNpc(s, s.playerIdx, {}); return [n.gridX, n.gridY, app.hud.toast.textContent, app.joy && app.joy.it && app.joy.it.label, app.ctx.indoor, app.ctx.renderer.info.render.calls, app.ctx.renderer.info.render.triangles]; }); s.ext[s.playerIdx].inv = { ...s.ext[s.playerIdx].inv, torch: 3 }; s.ext[s.playerIdx].lit = s.tick + 1e6; return 'prêt'; })()"
  },
  {
-  "eval": "Promise.all([__I('drain_crew'), __I('state'), __I('drain_map')]).then(([C, S, D]) => { for (let k = 0; k < 100; k++) { s.minute++; C.stepDrains(s); } const L = [...C.crewOf(s)].map((i) => [i, ...s.ext[i].dn.slice(0, 2), S.getNpc(s, i, {}).gridX, S.getNpc(s, i, {}).gridY]), c = L.find((q) => q[1] === 0 && q[2] === 0 && q[3] < -5120); const f = c && [[0, 2], [0, -2], [2, 0], [-2, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 1], [1, 0], [-1, 0], [0, -1]].find(([a, b]) => D.drainKind(s, c[3] + a, c[4] + b) && !s.blocked(c[3] + a, c[4] + b)); return f ? window.__tp(c[3] + f[0], c[4] + f[1]).then(() => L) : L; })",
+  "eval": "Promise.all([__I('drain_crew'), __I('state'), __I('drain_map')]).then(([C, S, D]) => { for (let k = 0; k < 100; k++) { s.minute++; C.stepDrains(s); } const L = [...C.crewOf(s)].map((i) => [i, ...s.ext[i].dn.slice(0, 2), S.getNpc(s, i, {}).gridX, S.getNpc(s, i, {}).gridY]), c = L.find((q) => q[1] === 0 && q[2] === 0 && q[3] < -5120); const f = c && [[1, 1], [-1, 1], [1, 2], [-1, 2], [0, 1], [1, -1], [-1, -1], [0, 2], [0, -2], [1, 0], [-1, 0], [0, -1]].find(([a, b]) => !L.some((q) => q[3] === c[3] + a && q[4] === c[4] + b) && D.drainKind(s, c[3] + a, c[4] + b) && !s.blocked(c[3] + a, c[4] + b)); return f ? window.__tp(c[3] + f[0], c[4] + f[1]).then(() => L) : L; })",
   "wait": 1
  },
  {
@@ -31,8 +31,8 @@
   "wait": 14
  },
  {
-  "eval": "(() => { s.combat = null; const b = document.querySelector('.joy-act'); b.click(); return b.textContent; })()",
-  "wait": 10
+  "eval": "(() => { s.combat = null; document.querySelector('.joy-act').click(); return new Promise((r) => { const t = setInterval(() => window.__me().then((m) => { if (m[0] < -5120) { clearInterval(t); r(m); } }), 500); setTimeout(() => { clearInterval(t); r('trop long'); }, 90000); }); })()",
+  "wait": 3
  },
  {
   "wait": 4,
@@ -40,11 +40,7 @@
   "shot": "/mnt/project-files/rendu/egouts/3_echelle.png"
  },
  {
-  "eval": "document.querySelector('.joy-act').click()",
-  "wait": 10
- },
- {
-  "eval": "window.__me()",
+  "eval": "(() => { document.querySelector('.joy-act').click(); return new Promise((r) => { const t = setInterval(() => window.__me().then((m) => { if (m[0] > -1024) { clearInterval(t); r(m); } }), 500); setTimeout(() => { clearInterval(t); r('trop long'); }, 90000); }); })()",
   "wait": 1
  }
 ]

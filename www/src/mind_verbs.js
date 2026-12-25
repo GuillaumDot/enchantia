@@ -41,7 +41,8 @@ function findKind(s, x, y, k, r = 14, want = '') {
 
 // Aller à (x, y) à r cases : près du héros la routine marche (m.tx, m.ty lus par drive), au loin une minute de marche résumée.
 function reach(s, i, m, x, y, r) {
-  const n = getNpc(s, i, N); if (cheb(n, x, y) <= r) { m.wait = 0; return 1; }
+  const n = getNpc(s, i, N); if (x < -1024 && n.gridX >= -1024) return -1; // descendu sous terre : on y renonce, on reviendra
+  if (cheb(n, x, y) <= r) { m.wait = 0; return 1; }
   if (inBubble(s, n)) { m.tx = x; m.ty = y; m.tr = r; return (m.wait = (m.wait | 0) + 1) > 240 ? -1 : 0; } // plus de 4 h sans y arriver : on renonce
   m.tx = x; m.ty = y; m.tr = r; return farStep(s, i, m, x, y, r);
 }

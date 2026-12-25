@@ -18,7 +18,7 @@ import { slowOf } from './stance.js';
 import { underAct } from './under_road.js';
 import { zoneGraph } from './zone_graph.js';
 import { PRIO } from './act_rank.js';
-import { LOW, drainUnit, drainOf, drainRoute, mouthNear, footAt, mouthShut } from './drain_map.js';
+import { LOW, drainKind, drainUnit, drainOf, drainRoute, mouthNear, footAt, mouthShut } from './drain_map.js';
 
 const FL = MATH_CAPS.FLAGS, P = {}, N = {}, PACE = 12, TRIES = 16, cheb = (x, y, a, b) => Math.max(Math.abs(x - a), Math.abs(y - b));
 const LABEL = { in: 'Descendre', out: 'Remonter', dig: 'Dégager l\'éboulis' };
@@ -65,7 +65,7 @@ useDrain.no = (s, idx, it) => { if (it.sub === 'dig' || !LABEL[it.sub]) return u
 
 // --- Les autres ---
 const nearest = (s, L, x, y) => { let b = null, bd = 1e9; for (const q of L) { if (mouthShut(s, q)) continue; const d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; b = q; } } return b; };
-export function wayOut(s, x, y) { const U = under(x) ? drainUnit.at(s, x, y) : null; return U ? nearest(s, U.mouths, surfX(x), y) : nearest(s, drainUnit.reg(s).road.L.map((m) => ({ ...m, id: 'm' + m.m })), surfX(x), y); } // la sortie de qui se tient au fond
+export function wayOut(s, x, y) { const U = under(x) ? drainUnit.at(s, x, y) : null; if (U) return nearest(s, U.mouths, surfX(x), y); const D = drainUnit.reg(s), L = D.road.L.map((m) => ({ ...m, id: 'm' + m.m })); if (under(x) && !drainKind(s, x, y)) for (const q of D.L) if (q.u) L.push(...q.u.mouths); return nearest(s, L, surfX(x), y); } // la sortie de qui se tient au fond
 export const wayIn = (s, c, x, y) => { const U = drainUnit.at(s, c[0], c[1]); return U ? nearest(s, U.mouths, x, y) : nearest(s, drainUnit.reg(s).road.L.map((m) => ({ ...m, id: 'm' + m.m })), x, y); }; // la bouche par où aller à la case c du fond
 
 function street(s, i, n, r, c) { // par les rues, d'étape en étape

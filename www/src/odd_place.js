@@ -41,6 +41,7 @@ export function placeOf(s, x, y, out = {}) {
 
 // Une torche allumée en (x, y) maintenant : { lvl, why } ou null. Le jour, c'est passé 8 h et avant 18 h (pleine lumière).
 export function oddTorch(s, x, y, P = placeOf(s, x, y, {})) {
+  if (x < -1024) return null; // sous terre, il fait toujours nuit
   const day = daylight(s) >= 1 && s.weather !== 3;
   for (const r of ODD) if (r[0] === P.k && (!r[1] || day)) return { lvl: r[2], why: r[3] };
   return null;

@@ -5,7 +5,7 @@
 //   drainSpot(s, T, x, y, ok)     la place de la bouche dans T, au plus près de (x, y) : { x, y case, px, py place du modèle (cases), rot, gx, gy case d'à côté, où se tient
 //                                 qui la garde } ; null si rien ne va
 //   sewerWords(q)                 les mots de la bouche q de mouthsOf : { map, icon, label, go, shut, dig, … } selon qu'elle est un égout ou une galerie
-import { getCell } from './grid.js';
+import { getCell, createChunkCache } from './grid.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { thingAt } from './thing_at.js';
@@ -36,9 +36,10 @@ function against(h, x, y) {
   return { px: h.x + (P[0] * c + P[1] * n) / 2, py: h.y + (P[1] * c - P[0] * n) / 2, rot: h.rot + Math.atan2(P[2], P[3]) };
 }
 
+// Le pays tel que la graine l'a fait, sans une caisse poussée ni un chemin construit : une bouche, et tout l'égout tracé dessous, reste au même endroit d'une partie rechargée à l'autre.
+let BARE = null; const land = (s) => (BARE && BARE.seed === s.grid.seed ? BARE : (BARE = createChunkCache(s.grid.seed, 24)));
 export function drainSpot(s, T, x0, y0, ok) {
-  const S = SEWER, was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true); // des centaines de cases lues une fois : pas un tronçon entier pour chacune
-  const at = (x, y) => getCell(s.grid, x, y), free = (v) => ((v & 15) < 3 || (v & 15) > 6) && !(v >>> 24) && !(v & (1 << 20)) && ((v >> 10) & 3) === 0, gates = T.gates || [], props = T.props || []; let best = null, bc = 1e9;
+  const S = SEWER, g = land(s), at = (x, y) => getCell(g, x, y), free = (v) => ((v & 15) < 3 || (v & 15) > 6) && !(v >>> 24) && !(v & (1 << 20)) && ((v >> 10) & 3) === 0, gates = T.gates || [], props = T.props || []; let best = null, bc = 1e9;
   const far = Math.hypot(x0 - T.x, y0 - T.y), k = far > T.r * 0.5 ? T.r * 0.5 / far : 1; x0 = T.x + (x0 - T.x) * k; y0 = T.y + (y0 - T.y) * k; const X = Math.round(x0), Y = Math.round(y0); // une mine est dehors : la bouche, elle, est dans le bourg
   for (let y = Y - S.reach; y <= Y + S.reach; y++) for (let x = X - S.reach; x <= X + S.reach; x++) {
     const d = Math.hypot(x - x0, y - y0); if (d >= bc || Math.hypot(x - T.x, y - T.y) > T.r) continue; const v = at(x, y); if (!free(v) || roomAt(x, y)) continue;
@@ -50,8 +51,9 @@ export function drainSpot(s, T, x0, y0, ok) {
       const h = thingAt(s, x - dx, y - dy); if (!h || h.sort !== 'roof') continue; const q = against(h, x, y); if (!q || Math.hypot(q.px - x, q.py - y) * 2 > S.off) continue; const l = free(at(x + dy, y + dx)); best = { x, y, gx: l ? x + dy : x - dy, gy: l ? y + dx : y - dx, ...q }; bc = cost;
     }
   }
-  if (!was) getCell.sparse(s.grid, false); return best;
+  return best;
 }
+drainSpot.land = land;
 
 const CAVE = { map: 'Passage souterrain', icon: '∩', label: 'Passage', in: 'Entrer dans la galerie', go: 'Traverser d\'une traite', shut: 'Boucher le passage', dig: 'Déblayer le passage', done: 'La bouche est comblée. Plus personne ne passera par là avant un moment.', open: 'Un souffle froid\u00a0: le passage est rouvert.', low: 'Descends de cheval d\'abord\u00a0: la galerie est basse.', way: 'dans le noir', cleared: 'On déblaie l\'entrée d\'un passage\u00a0: des galeries s\'ouvrent dessous.', filled: 'On a comblé l\'entrée du passage.' };
 const DRAIN = { map: 'Bouche d\'égout', icon: '▦', label: 'Égout', in: 'Descendre dans l\'égout', go: 'Traverser d\'une traite', shut: 'Condamner l\'égout', dig: 'Dégager l\'égout', done: 'Des pierres plein la grille\u00a0: plus personne ne passera par là avant un moment.', open: 'La grille joue de nouveau. L\'air qui monte sent la vase.', low: 'Descends de cheval d\'abord\u00a0: on n\'entre là qu\'à pied.', way: 'dans l\'eau noire et les vieilles galeries', cleared: 'On dégage une bouche d\'égout\u00a0: on descend de nouveau dessous.', filled: 'On a condamné une bouche d\'égout.' };

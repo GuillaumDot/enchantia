@@ -1,6 +1,6 @@
 // www/src/ui_quests.js — Affichage des quêtes : journal du Livre (objectif, avancement, commanditaire, récompense, Suivre /
 // Abandonner) et suivi à l'écran (quête suivie + distance, sous l'équipe). Toute la logique vit dans quests.js.
-import { getNpc } from './state.js';
+import { getNpc } from './state.js'; import { surfX } from './under.js';
 import { uiUrl } from './ui_status.js';
 import { questLog, questCard, trackQuest, abandonQuest, MAX_QUESTS } from './quests.js';
 import { getWaypoint, setWaypoint, fmtDist } from './map_data.js';
@@ -74,7 +74,7 @@ export function updateQuestTracker(app, hide) {
   }
   const open = hide ? [] : questLog(s), q = open.find((x) => x.tr) || open[0];
   if (!q) { if (T.vis) { T.vis = false; T.el.style.display = 'none'; } return T; }
-  const c = questCard(s, q), wp = q.tr && getWaypoint(s), p = wp && getNpc(s, s.playerIdx, N);
+  const c = questCard(s, q), wp = q.tr && getWaypoint(s), p = wp && surfX.of(getNpc(s, s.playerIdx, N));
   const line = c.goal + (c.count && !c.ready ? ` ${c.count}` : ''), dist = wp ? fmtDist(Math.hypot(wp.x - p.gridX, wp.y - p.gridY)) : '', key = c.title + line + c.ready;
   if (key !== T.key) { // texte changé : léger éclat pour attirer l'œil
     if (T.key) { T.el.classList.remove('pulse'); void T.el.offsetWidth; T.el.classList.add('pulse'); }

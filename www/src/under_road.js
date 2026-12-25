@@ -45,7 +45,7 @@ const Zof = (s) => (s.w && s.w.zn) || null, ugState = (Z, m) => (Z.a.ug[2 + m] =
 
 // Une case libre au sec tout près d'un lieu : la bouche ; jamais dans le cercle d'un golem (il garde souvent la même ruine), qui frapperait qui en sort.
 const calm = (s) => { const G = zoneNests(s, 'golem', FAUNA.golem.nest), ring = FAUNA.golem.ring[0]; return (u, v) => G.every((q) => cheb(q.x, q.y, u, v) > ring); };
-function spot(s, x, y, r0, far) { const was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true); let q = null; for (let r = r0; r < r0 + 24 && !q; r++) for (let k = 0; k < 16 && !q; k++) { const a = k * Math.PI / 8, u = Math.round(x + Math.cos(a) * r), v = Math.round(y + Math.sin(a) * r), c = getCell(s.grid, u, v); if ((c & 15) !== 4 && !(c >>> 24) && !(c & (1 << 20)) && checkClearance(s.grid, u, v, 1) && far(u, v)) q = [u, v]; } if (!was) getCell.sparse(s.grid, false); return q || [Math.round(x), Math.round(y)]; }
+function spot(s, x, y, r0, far) { const g = drainSpot.land(s); let q = null; for (let r = r0; r < r0 + 24 && !q; r++) for (let k = 0; k < 16 && !q; k++) { const a = k * Math.PI / 8, u = Math.round(x + Math.cos(a) * r), v = Math.round(y + Math.sin(a) * r), c = getCell(g, u, v); if ((c & 15) !== 4 && !(c >>> 24) && !(c & (1 << 20)) && checkClearance(g, u, v, 1) && far(u, v)) q = [u, v]; } return q || [Math.round(x), Math.round(y)]; }
 export function mouthsOf(s) {
   const T = transientOf(s); if (T.ugm) return T.ugm; const G = zoneGraph.of(s), L = [], quiet = calm(s), add = (z, t, r) => { // dans un lieu habité, contre un mur de sa rue ; ailleurs, au plus près du lieu
     const H = livedIn(t), D = H && drainSpot(s, H, t.x, t.y, quiet), q = D ? [D.x, D.y] : spot(s, t.x, t.y, r, quiet), m = L.length;

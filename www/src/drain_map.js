@@ -42,12 +42,20 @@ function build(s, D, q) { // le réseau d'un bourg, à la première question pos
   q.u = { id: q.id, T, name: sewerWords.title(T), mouths: M, plan: drainPlan(s.seed, { id: q.id, x: T.x, y: T.y, r: T.r, kind: T.kind }, M.map((m) => [m.x, m.y])) }; add(D, q.u.plan.at); q.u.stuff = stuffOf(q.u.plan, q.id, s.seed); firm(D, q.u.stuff); return q.u;
 }
 function road(s, D) { // la vieille galerie : un tronc, une branche par bouche ; un col par bouche, que des pierres peuvent fermer
-  D.road = { L: [], line: [], necks: [], stuff: [] }; const A = arteries(s); if (A.length < 4) return; const at = (p, q, f) => [Math.round(p.x + (q.x - p.x) * f), Math.round(p.y + (q.y - p.y) * f)], a = at(A[0], A[1], 0.4), b = at(A[2], A[3], 0.5);
+  D.road = { L: [], line: [], necks: [], stuff: [] }; const A = arteries(s); if (A.length < 4) return; const at = (p, q, f) => [Math.round(p.x + (q.x - p.x) * f), Math.round(p.y + (q.y - p.y) * f)], a0 = at(A[0], A[1], 0.4), b0 = at(A[2], A[3], 0.5), off = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; let [x, y] = p; for (let k = 0; k < l && D.L.some((o) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1); k += 3) { x = Math.round(p[0] + (q[0] - p[0]) * k / l); y = Math.round(p[1] + (q[1] - p[1]) * k / l); } return [x, y]; }, a = off(a0, b0), b = off(b0, a0); // les carrefours se tiennent hors des bourgs : la galerie n'entre dans leurs égouts que par ses bouches
   for (const q of D.L) if (q.u === undefined && A.some((m) => cheb(m.x, m.y, q.T.x, q.T.y) <= q.T.r + 2)) build(s, D, q); // d'abord leurs égouts : on sait où la galerie en sort
   const T = roadPlan(s.seed, a, b), P = A.map((m, i) => roadPlan(s.seed, [m.x, m.y], i < 2 ? a : b)); D.road.L = A; D.road.line = [T.line, ...P.map((p) => p.line)];
-  P.forEach((p, i) => { let n = 5; while (n < p.line.length - 6 && !clear(D, p.line[n])) n++; const [x, y] = p.line[n]; D.road.necks.push({ m: i, x, y }); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { p.at.set(K(x + u, y + v), DK.old); D.neck.set(K(x + u, y + v), i); } });
-  for (const p of [T, ...P]) add(D, p.at); for (const m of A) D.at.set(K(m.x, m.y), DK.foot);
+  for (const p of [T, ...P]) add(D, p.at); for (const m of A) D.at.set(K(m.x, m.y), DK.foot); P.forEach((p, i) => pinch(D, A, i, p));
   D.road.stuff = stuffRoad([T, ...P], s.seed, (x, y) => D.at.get(K(x, y)) === DK.room); firm(D, D.road.stuff);
+}
+function flood(D, m, shut) { // les cases qu'on gagne depuis l'échelle m, le col shut fermé
+  const q = [[m.x, m.y]], S = new Set([K(m.x, m.y)]); while (q.length) { const [x, y] = q.pop(); for (let d = 0; d < 4; d++) { const u = x + D8[d][0], v = y + D8[d][1], k = K(u, v), o = D.at.get(k); if (!o || o === DK.pool || S.has(k) || D.neck.get(k) === shut) continue; S.add(k); q.push([u, v]); } } return S;
+}
+// Le col de la bouche i : passé le dernier contact de sa branche avec l'égout du bourg, là où des pierres ferment vraiment la galerie (ni salle ni lacet à contourner).
+function pinch(D, A, i, p) {
+  const e = p.line.length - 6; let n = Math.min(5, e), c = null; for (let j = n; j < e; j++) if (!clear(D, p.line[j])) n = j + 1;
+  for (; n <= e; n++) { const [x, y] = p.line[n], mine = []; for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) { const k = K(x + u, y + v); if (D.at.get(k) >= DK.old && !D.neck.has(k)) { D.neck.set(k, i); mine.push(k); } } const S = flood(D, A[i], i); c = c || { m: i, x, y, mine }; if (!A.some((o, j) => j !== i && S.has(K(o.x, o.y)))) { c = { m: i, x, y, mine }; break; } for (const k of mine) D.neck.delete(k); }
+  for (const k of c.mine) D.neck.set(k, i); D.road.necks.push({ m: i, x: c.x, y: c.y });
 }
 const clear = (D, [x, y]) => { for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) { const k = D.at.get(K(x + u, y + v)); if (k && k < DK.old) return false; } return true; };
 function look(s, x, y) { // tout ce qui peut passer sous (x, y) est tracé
@@ -65,7 +73,7 @@ export function drainUnit(s, id) { const D = reg(s), q = D.L.find((o) => o.id ==
 drainUnit.at = (s, X, y) => { const x = surfX(X); if (depthOf(X) !== LAYER) return null; for (const q of look(s, x, y).L) if (q.u && q.u.plan.at.has(K(x, y))) return q.u; return null; }; // l'égout de bourg où l'on se tient (null dans la vieille galerie)
 drainUnit.reg = (s) => { const D = reg(s); if (!D.road) road(s, D); return D; };
 drainUnit.shut = (s, X, y) => shutNeck(s, reg(s), K(surfX(X), y));
-drainUnit.neck = (s, X, y, r = 1) => { const D = drainUnit.reg(s), x = surfX(X); return D.road.necks.find((q) => mouthShut(s, q) && cheb(q.x, q.y, x, y) <= r + 1) || null; }; // l'éboulis à portée de main
+drainUnit.neck = (s, X, y, r = 1) => { const D = drainUnit.reg(s), x = surfX(X); return D.road.necks.find((q) => mouthShut(s, q) && cheb(q.x, q.y, x, y) <= r + 2) || null; }; // l'éboulis à portée de main
 const foot = (q) => [underX(q.x, LAYER), q.y];
 export function drainOf(s, id) { const U = drainUnit(s, id); return U && { mouths: U.mouths.map((q) => { const f = foot(q); return { x: q.x, y: q.y, bx: f[0], by: f[1] }; }), hall: [underX(U.plan.hall[0], LAYER), U.plan.hall[1]] }; }
 drainOf.foot = foot;

@@ -206,7 +206,7 @@ export function updateSetPieces(ctx, px, pz, dt, onIndoor) { // dedans / dehors 
     const t = 1; // le toit reste plein (tout est opaque) : le héros dessous se voit en silhouette (gfx_passes.js)
     if (u.roofK !== t) setRoof(u, t > u.roofK ? Math.min(1, u.roofK + dt * 3) : Math.max(0, u.roofK - dt * 3));
   }
-  inside = inside || !!ctx.roomIn;
+  inside = inside || !!ctx.roomIn || px < -2048; // sous terre (mines, égouts) : ni oiseaux ni pluie
   if (inside !== !!ctx.indoor) { ctx.indoor = inside; if (onIndoor) onIndoor(inside); }
   return inside;
 }
