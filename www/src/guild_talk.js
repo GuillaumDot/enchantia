@@ -3,9 +3,7 @@
 // mendiant savent où l'on descend, pour quelques pièces ; et qui connaît le repaire peut le dire au guet, contre une prime de la caisse du bourg.
 import { getNpc, setNpc } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
-import { roomAt } from './interiors.js';
-import { levelOf } from './fold.js';
-import { npcRole } from './npc_look.js';
+import { tradeOf } from './livelihood.js';
 import { personOf } from './npc_names.js';
 import { traitsOf } from './hero_traits.js';
 import { townOf } from './economy.js';
@@ -21,9 +19,9 @@ import { HEIST, heroGuild, heroRank, joinGuild, jobTalk, hush, takeShare, hotGoo
 const N = {}, P = {}, NO = Object.freeze({ only: false, list: [] });
 export const PRICE = Object.freeze({ base: 10, head: 4, most: 40 }); // prime d'une dénonciation : le fond, par voleur, au plus (et ce que la caisse peut payer)
 const first = (s, i) => personOf(s, i).first, G0 = (s, i) => { const e = s.ext[i], r = thiefRec(s, i); return r ? { gid: e.grp, r } : null; };
-const below = (s, i, r) => { const n = getNpc(s, i, N), rm = denRoom(r); return !!rm && levelOf(n.gridX) !== null && roomAt(n.gridX, n.gridY) === rm; }; // est-il au repaire en ce moment ?
-const law = (s, i) => { const e = s.ext[i] || {}, n = getNpc(s, i, N); return e.town !== undefined && (e.qt !== undefined || npcRole(n, e) === 'mayor'); }; // le guet, ou le maire
-const tongue = (s, i) => /^(innkeeper|beggar)$/.test(npcRole(getNpc(s, i, N), s.ext[i] || {}));
+const below = (s, i, r) => denRoom.holds(denRoom(r), getNpc(s, i, N)); // est-il au repaire en ce moment ?
+const law = (s, i) => { const e = s.ext[i] || {}; return e.town !== undefined && (e.qt !== undefined || tradeOf(s, i) === 'mayor'); }; // le guet, ou le maire
+const tongue = (s, i) => /^(innkeeper|beggar)$/.test(tradeOf(s, i));
 
 // Ce qu'on peut dire à i des voleurs ou à un voleur : { only, list } comme les autres sujets d'interact_npc.
 export function guildChoices(s, i, mode = 'root') {

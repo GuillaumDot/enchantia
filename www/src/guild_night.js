@@ -7,7 +7,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { roomAt } from './interiors.js';
-import { realX, levelOf } from './fold.js';
+import { realX } from './fold.js';
 import { roomEnter, roomStay, roomLeave, pickSpot } from './room_walk.js';
 import { stepNpcRoutines } from './npc_routine.js';
 import { waypoint } from './mind_go.js';
@@ -85,7 +85,7 @@ export function stepDen(s) {
   const p = s.playerIdx; if (p < 0 || !s.w || !s.w.cz) return 0; stepFind(s); const M = duties(s), me = getNpc(s, p, Z), hx = me.gridX, hy = me.gridY, cheb = (x, y) => Math.max(Math.abs(x - hx), Math.abs(y - hy)), inside = roomAt(hx, hy); let k = 0;
   if (s.minute % 10 === 0) for (const g in s.w.cz.g) { // la nuit est finie, ou le héros est loin : plus personne en bas
     const r = s.w.cz.g[g], rm = r.k === 'gang' ? denRoom(r) : null; if (!rm || inside === rm) continue; const away = cheb(rm.x, rm.y) > NEAR;
-    for (const i of membersOf(s, +g)) { const n = getNpc(s, i, N); if (levelOf(n.gridX) !== null && !M.has(i) && away && !(n.bitFlags & (FL.PRISON | FL.COMBAT)) && home(s, i)) k++; }
+    for (const i of membersOf(s, +g)) { const n = getNpc(s, i, N); if (denRoom.holds(rm, n) && !M.has(i) && away && !(n.bitFlags & (FL.PRISON | FL.COMBAT)) && home(s, i)) k++; }
   }
   if (s.combat || !s.rt) return k;
   for (const [i, v] of M) {

@@ -17,7 +17,7 @@ import { findStair, useStair } from './stairs.js'; import { takePurse } from './
 const FL = MATH_CAPS.FLAGS, N = {};
 const VERB = { bed: 'Dormir', chest: 'Fouiller', hearth: 'Se réchauffer', bar: 'Commander', altar: 'Prier', forge: 'Forger', alch: 'Préparer', seat: 'S\'asseoir', gang: 'Prendre la bourse' };
 const NAME = { bed: 'Lit', chest: 'Coffre', hearth: 'Âtre', bar: 'Comptoir', altar: 'Autel', forge: 'Forge', alch: 'Table d\'alchimie', seat: 'Siège', gang: 'Coffre des voleurs' };
-const PRI = { chest: 0, bed: 1, bar: 1, altar: 1, forge: 1, alch: 1, gang: 1, hearth: 2, seat: 3 };
+const PRI = { chest: 0, bed: 1, bar: 1, altar: 1, forge: 1, alch: 1, gang: -2, hearth: 2, seat: 3 };
 
 const sat = (s, i, x, y) => { for (let j = 0; j < s.npcCount; j++) { const n = getNpc(s, j, N); if (j !== i && n.gridX === x && n.gridY === y && n.bitFlags & FL.ALIVE) return true; } return false; }; // quelqu'un y est déjà
 function witness(s, r, idx) { // habitant éveillé dans la pièce

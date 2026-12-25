@@ -23,7 +23,7 @@ import { findDen } from './guild_find.js';
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, RANK = Object.freeze([[0, 'guetteur', 'guetteuse'], [3, 'tire-laine', 'tire-laine'], [8, 'monte-en-l\'air', 'monte-en-l\'air'], [15, 'bras droit du chef', 'bras droit du chef']]);
 // eye : Traque qui ouvre la porte, fee : ou la mise ; due : jours pour un ouvrage ; dues : l'écot ; pts : ce que vaut chaque ouvrage [richard, garde, écot] ; pay : sa part d'un ouvrage (% de la bourse, au plus) ; least : bourse qui vaut un partage ; cut : prix du butin (%)
 export const HEIST = Object.freeze({ eye: 12, fee: 25, due: 4, dues: 20, pts: Object.freeze([2, 2, 1]), pay: Object.freeze([20, 25]), least: 10, cut: 45 });
-const me = (s) => getNpc(s, s.playerIdx, P), coins = (s, i, d) => setNpc(s, i, { copper: Math.max(0, Math.min(65535, (getNpc(s, i, N).copper | 0) + d)) }), first = (s, i) => personOf(s, i).first;
+const me = (s) => getNpc(s, s.playerIdx, P), coins = (s, i, d) => setNpc(s, i, { copper: Math.max(0, Math.min(65535, (getNpc(s, i, N).copper | 0) + d)) }), first = (s, i) => personOf(s, i).first, de = (n) => (/^[AEIOUYHÉÈÊÎÔ]/i.test(n) ? `d'${n}` : `de ${n}`);
 export const heroGuild = (s) => { const h = s.w && s.w.hb, r = h ? recOf(s, h[0]) : null; return r && r.k === 'gang' ? { gid: h[0], r } : null; }; // la faction du héros, ou null
 export const heroRank = (s) => { const h = s.w && s.w.hb, n = h ? h[3] | 0 : 0; let k = 0; RANK.forEach((q, j) => { if (n >= q[0]) k = j; }); return { k, name: RANK[k][s.playerIdx >= 0 && personOf(s, s.playerIdx).sex === 1 ? 2 : 1] }; };
 
@@ -38,7 +38,7 @@ export function joinGuild(s, i, G) {
 const mark = (s, id, gid) => { const L = []; for (let j = 0; j < s.npcCount; j++) { const e = s.ext[j]; if (!e || e.town !== id || e.grp !== undefined || e.follow || j === s.playerIdx || e.go || e.cart !== undefined || e.unit !== undefined) continue; const n = getNpc(s, j, N); if ((n.bitFlags & (FL.ALIVE | FL.CIVIL | FL.HOSTILE)) === (FL.ALIVE | FL.CIVIL) && (n.ageLife & 7) >= 3 && n.copper >= JOB.purse && !/^(guard|king)$/.test(npcRole(n, e))) L.push([n.copper, j]); } L.sort((a, b) => b[0] - a[0]); return L.length ? L[(hash2D(s.day, gid, s.seed) >>> 0) % Math.min(4, L.length)][1] : -1; }; // un richard du bourg
 export const softGuard = (s, id) => { for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.town === id && e.qt !== undefined && getNpc(s, i, N).bitFlags & FL.ALIVE && !/^(loyal|pious|proud)$/.test(traitsOf(s, i).temper.k)) return i; } return -1; };
 const TASK = { // [ce que dit le chef, ce qu'il en reste à faire]
-  0: (s, j) => [`${personOf(s, j).full} dort sur une bourse trop lourde. Soulage-l${personOf(s, j).sex === 1 ? 'a' : 'e'}, sans te faire voir.`, `la bourse de ${first(s, j)}`],
+  0: (s, j) => [`${personOf(s, j).full} dort sur une bourse trop lourde. Soulage-l${personOf(s, j).sex === 1 ? 'a' : 'e'}, sans te faire voir.`, `la bourse ${de(first(s, j))}`],
   1: (s, j) => [`Le guet pose trop de questions. Voilà ${JOB.bribe} cuivres : porte-les à ${first(s, j)}, du guet. Il comprendra.`, `la bourse à porter à ${first(s, j)}, du guet`],
   2: () => [`Chacun met au pot. Rapporte ${HEIST.dues} cuivres, d'où qu'ils viennent.`, `ton écot, ${HEIST.dues} cuivres`] };
 
@@ -59,7 +59,7 @@ export function hush(s, i) { const G = heroGuild(s), J = G && s.w.hb[4]; if (!J 
 export function feedHeist(s, evs) { const J = s.w && s.w.hb && s.w.hb[4]; if (!J || J[0] !== 0 || J[3]) return; for (const e of evs) if (e.t === 'pilfer' && e.idx === s.playerIdx && e.of === J[1] && e.n > 0) { J[3] = 1; const G = heroGuild(s); if (G && e.seen) suspect(s, G.r, JOB.sus[0]); s.events.push({ t: 'guild', k: 'done', p: G ? G.r.t[1] : -1, tick: s.tick }); } }
 
 export function takeShare(s, i, G) {
-  const h = s.w.hb, r = G.r, n = membersOf(s, G.gid).length; if (h[2] === s.day) return 'Tu as eu ta part aujourd\'hui.'; if ((r.c | 0) < HEIST.least) return 'La bourse est plate. Travaille, et on en reparle.';
+  const h = s.w.hb, r = G.r, n = membersOf(s, G.gid).length; if (h[1] === s.day) return 'Tu viens d\'arriver. Travaille d\'abord.'; if (h[2] === s.day) return 'Tu as eu ta part aujourd\'hui.'; if ((r.c | 0) < HEIST.least) return 'La bourse est plate. Travaille, et on en reparle.';
   const c = Math.max(1, Math.floor(((r.c | 0) / (n + 2)) * (1 + heroRank(s).k * 0.25))); r.c -= c; h[2] = s.day; coins(s, s.playerIdx, c); return `Ta part : ${c} cuivre${c > 1 ? 's' : ''}. Compte-les, ici personne ne s'en vexe.`;
 }
 // Le butin que le bourg reconnaîtrait (repute.soc.hot) : objets encore dans le sac du héros.

@@ -7,7 +7,6 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { SETTLEMENTS } from './settlement.js';
 import { roomAt, roomById } from './interiors.js';
-import { levelOf } from './fold.js';
 import { findStair } from './stairs.js';
 import { addMapPin } from './explore.js';
 import { discLevel, D, gainXp } from './disciplines.js';
@@ -25,7 +24,7 @@ const hero = (s) => getNpc(s, s.playerIdx, N), mineG = (s) => (s.w && s.w.hb ? s
 
 export const denUnder = (s, rm) => { if (!rm || !DEN.towns.test((SETTLEMENTS[rm.town] || {}).kind || '')) return null; const G = guildOf(s, rm.town); return G && G.r.dn === rm.id ? G : null; }; // la bande dont le repaire est sous la pièce rm
 export const denKnown = (s, G) => !!G && (G.r.kn === G.r.dn || mineG(s) === G.gid); // le héros connaît-il le repaire (il en est, ou il l'a trouvé) ?
-export const denFolk = (s, gid) => { const rm = denRoom(recOf(s, gid)); return rm ? membersOf(s, gid).filter((i) => { const n = getNpc(s, i, N); return levelOf(n.gridX) !== null && roomAt(n.gridX, n.gridY) === rm && roomAt.lv(rm, n.gridX) === DEN.k; }) : []; }; // ceux qui y sont en ce moment
+export const denFolk = (s, gid) => { const rm = denRoom(recOf(s, gid)); return rm ? membersOf(s, gid).filter((i) => denRoom.holds(rm, getNpc(s, i, N))) : []; }; // ceux qui y sont en ce moment
 findStair.den = (s, rm) => denKnown(s, denUnder(s, rm));
 
 // Le héros apprend où est le repaire (how : 'voices', 'eye', 'tip', 'join') : un repère sur sa carte, la trappe se voit.

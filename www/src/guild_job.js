@@ -18,7 +18,6 @@ import { npcCaught } from './theft_law.js';
 import { stain } from './pilfer.js';
 import { traitsOf } from './hero_traits.js';
 import { membersOf, leaveGuild, thiefRec } from './guild.js';
-import { levelOf } from './fold.js';
 import { denRoom, moveDen } from './guild_den.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, r1 = (v) => Math.round(v * 10) / 10, h32 = (s, a, b, k) => hash2D(a | 0, b | 0, (s.seed | 0) ^ k) >>> 0;
@@ -86,7 +85,7 @@ export function tattle(s, gid, r) {
 // L'heure d'une faction (outlaws.stepOutlawsHour) : à trois heures ses coups, et le guet prend position s'il en sait assez ; à quatre, il descend.
 export function guildHour(s, g, r, hour) {
   if (hour === 3) { if (r.mv <= s.day) { delete r.mv; moveDen(s, r, membersOf(s, g.id)); } tattle(s, g.id, r); nightJobs(s, g, r); if (raidDue(s, r)) callOut(s, r); return 0; }
-  if (!raidDue(s, r)) return 0; const L = membersOf(s, g.id).filter((i) => free(s, i)), here = L.filter((i, k) => !k || levelOf(getNpc(s, i, N).gridX) !== null || h32(s, i, s.day, 0x2e5) % 2 === 0); return raid(s, g.id, r, here);
+  if (!raidDue(s, r)) return 0; const rm = denRoom(r), L = membersOf(s, g.id).filter((i) => free(s, i)), here = L.filter((i, k) => !k || denRoom.holds(rm, getNpc(s, i, N)) || h32(s, i, s.day, 0x2e5) % 2 === 0); return raid(s, g.id, r, here);
 }
 // Chaque sentence du guet contre l'un d'eux le rapproche du repaire (s.taps, posé par guild_night.installDen).
 export function feedGuild(s, evs) { for (const e of evs) if (e.t === 'sentence' && e.idx >= 0) { const r = thiefRec(s, e.idx); if (r) suspect(s, r, JOB.sus[1]); } }
