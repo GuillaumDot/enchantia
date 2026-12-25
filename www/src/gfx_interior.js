@@ -8,7 +8,8 @@ import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
 import { roomAt, furnAt, roomByOut } from './interiors.js';
 import { isOpen } from './doors.js';
-import { stepGates } from './gfx_gate.js'; import { stepDoorFx } from './gfx_doors.js'; import { LEAF } from './door_leaf.js';
+import { stepGates } from './gfx_gate.js'; import { stepPlank } from './gfx_plank.js';
+import { stepDoorFx } from './gfx_doors.js'; import { LEAF } from './door_leaf.js';
 import { loadAsset } from './asset_manifest.js';
 import { MATH_CAPS } from './data_world.js';
 import { cutLot } from './gfx_town.js';
@@ -130,7 +131,7 @@ function sitOn(u, it, lie, P, a, i, act) { // la demande, faite une fois par meu
 export function stepInteriorFx(app, dt) {
   const ctx = app.ctx, s = app.state; if (!ctx || !s || s.playerIdx < 0 || typeof document === 'undefined') return null;
   const I = app.rooms || (app.rooms = { A: null, acc: 0 }), p = getNpc(s, s.playerIdx, P);
-  stepDoorFx(ctx, s, dt, p.gridX, p.gridY); // battants des maisons, vus de la rue (gfx_doors.js)
+  stepPlank(app, p); stepDoorFx(ctx, s, dt, p.gridX, p.gridY); // battants des maisons, vus de la rue (gfx_doors.js) ; planches du repaire, vues de l'égout (gfx_plank.js)
   const at = roomAt(p.gridX, p.gridY), o = at || aloft(s, s.playerIdx) ? null : roomByOut(p.gridX, p.gridY), q = at && at.in ? at : o && isOpen(s, o.id) ? o : null, r = q && ((I.A && I.A.r === q) || stepDoorFx.wide(ctx, q.id)) ? q : null; // la porte tourne d'abord, la maison s'ouvre en coupe ensuite
   let A = I.A;
   if (A && (A.r !== r || A.k !== (r.lv | 0) || A.nit !== r.items.length)) { A.dead = true; close(ctx, A); A = I.A = null; }

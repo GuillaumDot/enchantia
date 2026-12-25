@@ -89,13 +89,13 @@ export function stepDen(s) {
     const r = s.w.cz.g[g], rm = r.k === 'gang' ? denRoom(r) : null; if (!rm || inside === rm) continue; const away = cheb(rm.x, rm.y) > NEAR;
     for (const i of membersOf(s, +g)) { const n = getNpc(s, i, N); if (denRoom.holds(rm, n) && !M.has(i) && away && !(n.bitFlags & (FL.PRISON | FL.COMBAT)) && home(s, i)) k++; }
   }
-  if (s.combat || !s.rt) return k;
+  if (s.combat) return k;
   for (const [i, v] of M) {
     const n = getNpc(s, i, N), at = roomAt(n.gridX, n.gridY); if (at === v.rm || cheb(v.rm.x, v.rm.y) >= NEAR || inside === v.rm || (!low && cheb(v.rm.out[0], v.rm.out[1]) <= 5)) continue;
     const seen = !low && cheb(realX(n.gridX), n.gridY) <= NEAR && !(at && at !== inside); if (seen) continue; // on le voit : il y va à pied
     const q = v.L.find((c) => !pickSpot.taken(s, v.rm, c[0], c[1], i, DEN.k)); if (!q) continue;
     setNpc(s, i, { gridX: roomAt.x(v.rm, q[0], DEN.k), gridY: q[1], bitFlags: n.bitFlags & ~FL.ASLEEP }); k++;
-    const r = s.rt[i]; if (r) Object.assign(r, { in: 2, dnr: 1, sv: null, tvo: v.rm.out, act: 'serve', path: null, rw: { rid: v.rm.id, to: [q[0], q[1]], k: DEN.k, use: q[4], ix: q[2], iy: q[3], go: 0, t: s.tick, act: 'serve' } });
+    const r = s.rt && s.rt[i]; if (r) Object.assign(r, { in: 2, dnr: 1, sv: null, tvo: v.rm.out, act: 'serve', path: null, rw: { rid: v.rm.id, to: [q[0], q[1]], k: DEN.k, use: q[4], ix: q[2], iy: q[3], go: 0, t: s.tick, act: 'serve' } });
   }
   return k;
 }
