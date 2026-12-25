@@ -5,7 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { plateOf, sideClass, idxOfMesh } from './ui_plate.js';
 import { caught } from './listen.js';
 import { SPOT, barkSpots } from './bark_spot.js';
-import { READ, readTime, takeSlot, turnOf, showable, dressOf, glue } from './bark_read.js';
+import { READ, readTime, takeSlot, turnOf, showable, dressOf, glue } from './bark_read.js'; import { MATH_CAPS } from './data_world.js'; import { getNpc } from './state.js';
 
 const GREET = {
   smith: ['Pas le temps, j\'ai trois lames à finir pour la milice.', 'Si tu casses ton arme, tu sais où me trouver.', 'Le fer de la mine est plein de scories, ces temps-ci.'],
@@ -86,54 +86,58 @@ export function createBarks(ctx) {
   if (typeof document === 'undefined') return null;
   const layer = document.createElement('div');
   layer.className = 'enc-barks';
-  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3';
+  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3;padding:0 var(--sar) 0 var(--sal)'; // les marges de l'encoche, relues par stepBarks.hud
   document.body.appendChild(layer);
   const slots = [];
   for (let i = 0; i < SLOTS; i++) { // la bulle et sa pointe ; le prénom, puis la parole (ui_book.css .bark)
     const d = document.createElement('div'); d.className = 'bark'; d.innerHTML = '<div class="bk-w"><div class="bk-c"><b class="bk-n"></b><span class="bk-t"></span></div><i class="bk-l"></i></div>';
     const w = d.firstChild, c = w.firstChild; layer.appendChild(d); slots.push({ d, w, n: c.firstChild, t: c.lastChild, l: w.lastChild, mesh: null, idx: -1, tg: false, life: 0, text: '', q: [] });
   }
-  const b = { ctx, layer, slots, t: 0, s: null, tg: -1, tk: -1, step: (dt) => stepBarks(b, dt) }; return (ctx.barks = b);
+  const b = { ctx, layer, slots, t: 0, s: null, tg: -1, tk: -1, pad: [SPOT.edge, SPOT.edge], step: (dt) => stepBarks(b, dt) }; return (ctx.barks = b);
 }
 
-// Bulle au-dessus de la tête du mesh. S'il parle déjà, la suite attend que sa phrase soit lue (bark_read.turnOf). hostile : liseré rouge. Le héros
-// n'en lit que ce qu'il entend (listen.caught : mur, distance, sommeil) ; to : l'habitant à qui il parle, il faut alors l'écouter ; showBark.HEARD :
-// entre habitants, déjà jugé (low : il n'en saisit que des bribes).
-export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1, low = false) { // wait (s) : la parole vient plus tard (riposte au combat, cine_beats)
+// Bulle au-dessus de la tête du mesh. S'il parle déjà, la suite attend que sa phrase soit lue (bark_read.turnOf). hostile : liseré rouge ; 'cry' : un
+// cri d'alarme, qui passe devant comme une menace, sans le rouge. Le héros n'en lit que ce qu'il entend (listen.caught : mur, distance, sommeil) ;
+// to : l'habitant à qui il parle, il faut alors l'écouter ; showBark.HEARD : entre habitants, déjà jugé (low : il n'en saisit que des bribes) ;
+// by : dit à un autre que le héros, mais assez fort pour lui parvenir (l'habit seul change).
+export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1, low = false, by = false) { // wait (s) : la parole vient plus tard (riposte au combat, cine_beats)
   if (!b || !mesh || !text) return;
-  if (wait > 0) { (b.later || (b.later = [])).push({ mesh, text, hostile, wait, to, low }); return; }
+  if (wait > 0) { (b.later || (b.later = [])).push({ mesh, text, hostile, wait, to, low, by }); return; }
   const idx = idxOfMesh(mesh), me = b.s ? b.s.playerIdx : -1;
   if (b.s && to !== showBark.HEARD) { const t = caught(b.s, idx, text, hostile, to); if (!t) return; low = t !== text; text = t; }
-  const q = { mesh, idx, text, hot: !!hostile, by: to === showBark.HEARD || (to >= 0 && to !== me), low: !!low, at: b.t };
-  const s = b.slots.find((x) => x.mesh === mesh && x.life > 0), turn = s ? turnOf(s, text, q.hot) : 'now';
-  if (turn === 'same') s.life = Math.max(s.life, readTime(text) * READ.keep);
-  else if (turn === 'wait') { s.q.push(q); if (s.q.length > READ.queue) s.q.shift(); } else open(b, s || b.slots[takeSlot(b.slots)], q);
+  const q = { mesh, idx, text, hot: !!hostile && hostile !== 'cry', cry: hostile === 'cry', by: idx !== me && (by || to === showBark.HEARD || (to >= 0 && to !== me)), low: !!low, at: b.t, fi: !!(b.s && b.s.combat) };
+  const s = b.slots.find((x) => x.mesh === mesh && x.life > 0), turn = s ? turnOf(s, q) : 'now', z = s && s.q[s.q.length - 1];
+  if (turn === 'same') { s.life = Math.max(s.life, readTime(text) * READ.keep); if (!(mesh.userData.talkT > 0)) s.said = 0; } // il se répète : sa voix aussi
+  else if (turn === 'wait') { if (z && z.at === q.at) s.q.pop(); s.q.push(q); if (s.q.length > READ.queue) s.q.shift(); } else open(b, s || b.slots[takeSlot(b.slots)], q);
 }
 showBark.HEARD = -2;
 
 function open(b, s, q, rest = []) {
   const pl = plateOf(b.s, q.idx), same = s.mesh === q.mesh && s.life > 0; // le prénom ne s'affiche que si le héros le connaît (kin_know.js)
-  s.life = readTime.among(q.text, b.slots.filter((x) => x !== s && x.life > 0 && x.on).map((x) => x.life)); Object.assign(s, q, { q: rest, age: 0, held: 0, tg: false, bw: 0, fit: 0, vis: 0 });
+  s.life = readTime.among(q.text, b.slots.filter((x) => x !== s && x.life > 0 && x.on).map((x) => x.life)); Object.assign(s, q, { q: rest, age: 0, held: 0, tg: false, bw: 0, fit: 0, vis: 0, said: 0 }); if (q.tk) { const u = q.mesh.userData; u.talkT = Math.max(u.talkT || 0, 2.2); } // la voix et la bouche avec la bulle (audio_life.js)
   if (!same) { s.off = null; s.side = ''; s.on = 0; s.put = 0; } // la suite d'une phrase s'ouvre là où était la phrase
   s.t.textContent = glue(q.text); s.n.textContent = pl && pl.known ? pl.name : ''; s.n.className = 'bk-n ' + (pl ? sideClass(pl.side) : ''); s.n.hidden = false; s.d.className = dressOf(s);
   s.d.style.display = 'block'; s.d.style.opacity = '0'; // invisible tant qu'elle n'est pas posée sur sa tête ; taille mesurée à la première image
 }
 const shut = (s) => { s.life = 0; s.q = []; s.on = 0; s.mesh = null; s.d.style.display = 'none'; };
+const able = (S, i, q) => { if (!S || !(i >= 0)) return true; const f = getNpc(S, i, N).bitFlags; return !!(f & FL.ALIVE) && (!S.combat || q.fi || q.hot || q.cry); }; // un mort ne finit pas sa phrase ; un combat qui éclate coupe la causerie
 
 // Par image, APRÈS le dessin (render3d.renderFrame, ctx.after) : la tête et la caméra sont celles que l'on voit, la bulle n'a pas une image de retard.
 export function stepBarks(b, dt) {
   if (!b) return; dt = Math.max(0, dt); b.t += dt; // la première image d'une partie peut porter un temps négatif
-  if (b.later && b.later.length) for (let i = b.later.length - 1; i >= 0; i--) { const L = b.later[i]; if ((L.wait -= dt) <= 0) { b.later.splice(i, 1); showBark(b, L.mesh, L.text, L.hostile, 0, L.to, L.low); } }
+  if (b.later && b.later.length) for (let i = b.later.length - 1; i >= 0; i--) { const L = b.later[i]; if ((L.wait -= dt) <= 0) { b.later.splice(i, 1); showBark(b, L.mesh, L.text, L.hostile, 0, L.to, L.low, L.by); } }
   const hud = document.getElementById('hud'), photo = hud && hud.classList.contains('photo');
-  b.layer.style.display = photo ? 'none' : 'block'; if (photo) return;
+  b.layer.style.display = photo ? 'none' : 'block'; if (photo) { for (const s of b.slots) if (s.life > 0) shut(s); return; } // rien ne ressort d'un bloc à la sortie du mode photo
   const cam = b.ctx.camera, w = b.ctx.canvas.clientWidth, h = b.ctx.canvas.clientHeight, on = PLACED, tk = b.ctx.talkBody ? b.ctx.talkBody.idx : -1; on.length = 0;
-  if (tk !== b.tk) { b.tk = tk; for (const s of b.slots) if (tk >= 0 && s.life > 0 && s.idx === tk) { s.q = []; s.life = Math.min(s.life, READ.out); s.held = READ.hold; } } // le dialogue s'ouvre : ce qu'il disait en passant s'efface devant sa réplique
+  if (tk !== b.tk) { b.tk = tk; b.hbT = 0.05; for (const s of b.slots) if (tk >= 0 && s.life > 0 && s.idx === tk) { s.q = []; s.life = Math.min(s.life, READ.out); s.held = READ.hold; } } // le dialogue s'ouvre : ce qu'il disait en passant s'efface devant sa réplique
   for (const s of b.slots) {
     if (s.life <= 0) continue;
     const M = s.idx >= 0 && b.ctx.entityMeshes && b.ctx.entityMeshes.get(s.idx + 1); if (M && M !== s.mesh) { s.mesh = M; s.off = null; } // son corps a été refait : elle suit le nouveau
-    while (s.q.length && (b.t - s.q[0].at > READ.stale || s.q[0].text === s.text)) s.q.shift();
-    if (s.q.length && turnOf(s, s.q[0].text, s.q[0].hot) === 'now') open(b, s, s.q[0], s.q.slice(1));
+    while (s.q.length && (b.t - s.q[0].at > READ.stale || s.q[0].text === s.text || !able(b.s, s.idx, s.q[0]))) s.q.shift();
+    for (const q of s.q) if (q.tk === undefined) q.tk = s.mesh.userData.talkT > 0; // elle a une voix : elle partira avec sa bulle
+    if (s.q.length && turnOf(s, s.q[0]) === 'now') open(b, s, s.q[0], s.q.slice(1));
     if (s.on) s.age += dt; if (s.on || s.held >= READ.hold) s.life -= dt; else s.held += dt; // sans place à l'écran, elle n'use pas son temps tout de suite
+    if (s.life <= 0 && s.q.length && s.mesh.visible) open(b, s, s.q[0], s.q.slice(1)); // sa phrase s'est usée sans être vue : la suite, elle, se dit encore
     if (s.life <= 0 || !s.mesh.visible) { shut(s); continue; }
     const p = s.mesh.position, H = plateOf.head(s.mesh, _h), O = s.off || (s.off = { x: H.x - p.x, y: H.y - p.y, z: H.z - p.z }), a = Math.min(1, dt * 7); // elle suit le corps au pixel, et la tête sans trembler à chaque coup de marteau
     O.x += (H.x - p.x - O.x) * a; O.y += (H.y - p.y - O.y) * a; O.z += (H.z - p.z - O.z) * a;
@@ -141,11 +145,11 @@ export function stepBarks(b, dt) {
     _v.set(p.x + O.x, p.y + O.y - 0.34, p.z + O.z).project(cam);
     const tg = s.idx >= 0 && s.idx === b.tg; if (s.tg !== tg) { s.tg = tg; s.n.hidden = tg; s.bw = 0; } // la cible porte déjà son prénom (interact_fx) : la parole monte au-dessus
     if (!s.bw) size(s);
-    s.hx = x; s.hy = y; s.hr = Math.max(3, ((-_v.y * 0.5 + 0.5) * h - y) / 2); s.up = tg ? 20 : 0; on.push(s);
+    s.hx = x; s.hy = y; s.hr = Math.max(3, ((-_v.y * 0.5 + 0.5) * h - y) / 2); s.up = tg && (s.n.textContent || !document.body.classList.contains('diorama')) ? 20 : 0; if (s.hx < -SPOT.off || s.hx > w + SPOT.off || s.hy < -SPOT.off || s.hy > h + SPOT.off) { s.on = 0; paint(b, s, dt, w, h); } else on.push(s); // hors de l'écran : elle ne prend la place de personne. Un inconnu n'a rien au-dessus de la tête (ui.css) : elle reste contre lui
   }
-  if (!on.length) return;
-  for (const s of showable(on)) { s.on = 0; paint(s, dt, w, h); }
-  for (const s of barkSpots(on, w, h, [b.ctx.tagBox, stepBarks.toast(b, hud, dt), ...(b.ctx.hudBoxes || [b.ctx.hudSquad]), ...stepBarks.hud(b, dt)].filter(Boolean))) paint(s, dt, w, h);
+  if (!on.length) { b.hb = null; b.tbT = 0; return; } // les places de l'interface seront relues pour la prochaine parole
+  for (const s of showable(on)) { s.on = 0; paint(b, s, dt, w, h); }
+  for (const s of barkSpots(on, w, h, [b.ctx.tagBox, stepBarks.toast(b, hud, dt), ...(b.ctx.hudBoxes || [b.ctx.hudSquad]), ...stepBarks.hud(b, dt)].filter(Boolean), b.pad)) paint(b, s, dt, w, h);
 }
 // La bulle serrée sur ses lignes : un texte coupé garderait sinon toute la largeur permise. Mesurée une fois par parole, puis elle éclot.
 function size(s) {
@@ -153,19 +157,19 @@ function size(s) {
   s.bw = s.d.offsetWidth || 1; s.bh = s.d.offsetHeight; if (!s.fit) { s.fit = 1; s.w.classList.add('in'); }
 }
 // Posée à sa place : collée à la tête ; quand la place change (au-dessus, à côté), elle y glisse. Elle entre et sort en fondu.
-function paint(s, dt, w, h) {
+function paint(b, s, dt, w, h) {
   const st = s.d.style; s.vis = Math.max(0, Math.min(1, s.vis + (s.on && s.life > READ.out ? dt / READ.in : -dt / READ.out)));
   if (s.on) { const k = s.put ? 1 - Math.exp(-dt * READ.glide) : 1; if (!s.put) s.gx = s.gy = 0; s.gx += (s.x - s.hx - s.gx) * k; s.gy += (s.y - s.hy - s.gy) * k; s.put = 1; }
   if (!s.on && (s.hx < -30 || s.hx > w + 30 || s.hy < -30 || s.hy > h + 30)) s.vis = 0; // il est sorti de l'écran : rien ne reste au bord
   st.opacity = s.vis.toFixed(2); if (!s.vis || !s.put) { if (!s.on) s.put = 0; return; }
-  const e = SPOT.edge + s.bw / 2; s.x = Math.max(e, Math.min(w - e, s.hx + s.gx)); s.y = s.hy + s.gy; st.transform = `translate3d(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-100%)`;
+  const e = s.bw / 2; s.x = Math.max(e + b.pad[0], Math.min(w - e - b.pad[1], s.hx + s.gx)); s.y = s.hy + s.gy; st.transform = `translate3d(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-100%)`;
   const [tx, ty, l, an] = barkSpots.tail(s), T = `translate(${(tx - s.x + s.bw / 2).toFixed(1)}px,${(ty - s.y + s.bh).toFixed(1)}px) rotate(${an.toFixed(2)}rad) scaleX(${(l / 10).toFixed(2)})`; if (s.lt !== T) s.l.style.transform = s.lt = T; // la pointe vers sa bouche
 }
 // Ce que l'interface occupe déjà (portrait, Sceau, boutons du pouce, réplique et réponses d'un dialogue ouvert) : une parole ne passe pas dessous. Relu deux fois par seconde.
 stepBarks.hud = (b, dt) => {
-  if (b.hb && (b.hbT -= dt) > 0) return b.hb; b.hbT = 0.5; b.hb = [];
+  if (b.hb && (b.hbT -= dt) > 0) return b.hb; b.hbT = 0.5; b.hb = []; const p = getComputedStyle(b.layer); b.pad = [p.paddingLeft, p.paddingRight].map((v) => Math.max(SPOT.edge, parseFloat(v) || 0));
   for (const e of document.querySelectorAll('#hud .hud-hero .pp-face, #hud .hud-seal, #hud .hud-minimap, #hud .hud-cluster > *, #hud .hud-left > *, .dlg.on > *')) {
-    const r = e.getBoundingClientRect(); if (r.width < 9 || r.height < 9) continue; const c = getComputedStyle(e); if (c.visibility !== 'hidden' && +c.opacity > 0.1) b.hb.push({ x: r.left + r.width / 2, y: r.bottom, bw: r.width, bh: r.height });
+    const r = e.getBoundingClientRect(); if (r.width < 9 || r.height < 9) continue; const c = getComputedStyle(e); if (c.visibility !== 'hidden' && +c.opacity > 0.1) b.hb.push({ x: r.left + r.width / 2, y: r.bottom, bw: r.width, bh: r.height, soft: !e.closest('.dlg') });
   }
   return b.hb;
 };
@@ -175,4 +179,4 @@ stepBarks.toast = (b, hud, dt) => {
   if ((b.tbT = (b.tbT || 0) - dt) <= 0) { const r = T.getBoundingClientRect(); b.tbT = 0.25; b.tb = r.width ? { x: r.left + r.width / 2, y: r.bottom, bw: r.width, bh: r.height } : null; }
   return b.tb;
 };
-const PLACED = [], _h = {};
+const PLACED = [], _h = {}, N = {}, FL = MATH_CAPS.FLAGS;

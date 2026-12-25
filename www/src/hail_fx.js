@@ -13,9 +13,9 @@ import { hailChoices, hailChoose } from './hail_hero.js';
 
 const N = {}, HOT = { attack: 1, chase: 1, beat: 1, search: 1, insist: 1, strip: 1 };
 const meshOf = (app, s, i) => (i >= 0 && i < s.npcCount ? app.ctx.entityMeshes.get(getNpc(s, i, N).entityId) : null);
-function say(app, s, i, text, hostile = false) {
+function say(app, s, i, text, hostile = false, d = -1) { // d : à qui il parle
   const m = meshOf(app, s, i); if (!m || !m.visible || !app.ctx.barks || !text) return;
-  showBark(app.ctx.barks, m, text, hostile); m.userData.talkT = 2.4;
+  showBark(app.ctx.barks, m, text, hostile, 0, -1, false, d >= 0 && d !== s.playerIdx); m.userData.talkT = 2.4;
 }
 function toast(app, msg) {
   const t = app.hud && app.hud.toast; if (!t || !msg) return;
@@ -44,10 +44,10 @@ export function feedHailFx(app, ev) {
     if (e.k === 'call') {
       say(app, s, e.a, e.line, true); if (app.onThreatVoice) app.onThreatVoice(e.a, meshOf(app, s, e.a)); // le cri de la sommation (audio_fx.js)
       if (e.d === me) { focusOn(app, e.a, 3, 2.4, { up: 0.4 }); ask(app, e.line); }
-    } else if (e.k === 'answer' && e.a !== me) say(app, s, e.a, e.line);
+    } else if (e.k === 'answer' && e.a !== me) say(app, s, e.a, e.line, false, e.d);
     else if (e.k === 'react') {
       if (e.d === me && app.hailAsk && e.r !== 'insist') { app.hailAsk = 0; closeDialog(app); if (e.c > 0) toast(app, `Il vous a pris ${e.c} cuivre${e.c > 1 ? 's' : ''}.`); } // il n'a pas attendu la réponse : fuite ou silence
-      if (e.d !== me || !app.dlg || !app.dlg.src) say(app, s, e.a, e.line, !!HOT[e.r]);
+      if (e.d !== me || !app.dlg || !app.dlg.src) say(app, s, e.a, e.line, !!HOT[e.r], e.d);
     }
   }
 }
