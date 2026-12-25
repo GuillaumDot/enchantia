@@ -95,8 +95,8 @@ function drop(s, m) { // tous morts en chemin : ce qu'ils portaient reste où il
 function home(s, Z, m) {
   const T = townOf(s, m.t), o = m.o || { c: 0, f: 0, l: {}, it: {} }, n = m.id.length, purse = Math.floor(o.c * (1 - RAID.town)); let pay = 0, sum = 0;
   T.c += o.c - purse; T.g[1] = r1(T.g[1] + o.f); for (const k in o.l) T.g[k] = r1(T.g[k] + o.l[k]);
-  if (m.won) { const rw = closeBounty(s, m.t, m.g); pay = townWage(s, m.t, rw); }
-  sum = purse + pay; if (m.mc !== undefined && stepRaids.purse) sum = stepRaids.purse(s, m, sum); // une compagnie : le gros va à sa bourse (merc_work.purseOf)
+  if (m.won) { const rw = closeBounty(s, m.t, m.g); pay = townWage(s, m.t, m.mc !== undefined ? Math.min(rw, m.rw) : rw); }
+  sum = purse + pay; if (m.mc !== undefined && stepRaids.purse) sum = stepRaids.purse(s, m, sum, pay); // une compagnie : le gros va à sa bourse (merc_work.purseOf)
   m.id.forEach((i, j) => { setNpc(s, i, { copper: getNpc(s, i, N).copper + Math.floor(sum / n) + (j < sum % n ? 1 : 0) }); });
   const e = s.ext[m.id[0]]; for (const k in o.it) (e.inv || (e.inv = {}))[k] = (e.inv[k] | 0) + o.it[k];
   znOf.tell(s, 'raiders', Z.f[m.i][FI.Z], { on: 'home', town: m.t, grp: m.g, idx: m.id[0], n, pay, loot: Math.round(o.c + o.f * 2), won: m.won ? 1 : 0 });

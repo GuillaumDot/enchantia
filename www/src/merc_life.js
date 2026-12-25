@@ -66,15 +66,17 @@ function recruit(s, gid, C, r, L) {
   const T = (townNear(C.x, C.y, null) || {}).T; r.c -= LIFE_M.kit; if (T) townPay(s, T.id, LIFE_M.kit); enlist(s, i, gid); sign.tell(s, 'join', gid, { idx: i }); return i;
 }
 const sever = (s, gid) => { for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.follow && e.grp === +gid) delete e.grp; } }; // ceux que le héros a loués ne sont plus d'aucune compagnie (merc_talk.back les rend à la vie civile)
+// Le héros enrôlé n'a plus de compagnie : own, il emporte sa solde due ; sinon elle reste à la bourse.
+const unroll = (s, M, gid, r, own) => { const he = M.he; if (!he || he[0] !== +gid) return; delete M.he; if (own && s.playerIdx >= 0) setNpc(s, s.playerIdx, { copper: getNpc(s, s.playerIdx, N).copper + he[2] }); else if (r) r.c += he[2]; };
 // Affamée et sans honneur, la compagnie se fait bande : elle rançonne la route la plus proche. On saura d'où elle vient (causes.ORIGIN.merc).
 export function turnBand(s, gid) {
   const M = mercAt(s), C = M.g[gid], r = recOf(s, gid), L = crewOf(s, gid), w = roadNear(C.x, C.y), den = [C.x, C.y], T = (townNear(C.x, C.y, null) || {}).T; if (w.r < 0) return false; if (C.k) finish(s, gid, 'gone');
-  sign.tell(s, 'band', gid, { n: L.length, at: T ? T.id : -1 }); sever(s, gid); delete M.g[gid]; Object.assign(r, { k: 'band', st: 'ambush', d: s.day, o: ['merc', T ? T.id : -1], t: ['r', w.r], w: [w.x, w.y], p: den }); delete r.lay;
-  for (const i of L) { toOutlaw(s, i, +gid, den, r.w); } relead(s, L); groupsOf(s, true); note(s, 'aim', +gid, { road: w.r }); if (M.he && M.he[0] === +gid) delete M.he; return true;
+  sign.tell(s, 'band', gid, { n: L.length, at: T ? T.id : -1 }); sever(s, gid); unroll(s, M, gid, r, false); campSpot.moved(s); delete M.g[gid]; Object.assign(r, { k: 'band', st: 'ambush', d: s.day, o: ['merc', T ? T.id : -1], t: ['r', w.r], w: [w.x, w.y], p: den }); delete r.lay;
+  for (const i of L) { toOutlaw(s, i, +gid, den, r.w); } relead(s, L); groupsOf(s, true); note(s, 'aim', +gid, { road: w.r }); return true;
 }
 export function disband(s, gid) { // chacun rentre chez soi
-  const M = mercAt(s), C = M.g[gid], r = recOf(s, gid), L = crewOf(s, gid); if (C.k) finish(s, gid, 'gone'); if (r && L.length) { const each = Math.floor(r.c / L.length); for (const i of L) setNpc(s, i, { copper: getNpc(s, i, N).copper + each }); r.c = 0; }
-  sign.tell(s, 'gone', gid, { at: (townNear(C.x, C.y, null) || { T: { id: -1 } }).T.id }); for (const i of L) discharge(s, i); sever(s, gid); delete M.g[gid]; delete registry(s).g[gid]; groupsOf(s, true); if (M.he && M.he[0] === +gid) delete M.he;
+  const M = mercAt(s), C = M.g[gid], r = recOf(s, gid), L = crewOf(s, gid); if (C.k) finish(s, gid, 'gone'); unroll(s, M, gid, r, true); campSpot.moved(s); if (r && L.length) { const each = Math.floor(r.c / L.length); for (const i of L) setNpc(s, i, { copper: getNpc(s, i, N).copper + each }); r.c = 0; }
+  sign.tell(s, 'gone', gid, { at: (townNear(C.x, C.y, null) || { T: { id: -1 } }).T.id }); for (const i of L) discharge(s, i); sever(s, gid); delete M.g[gid]; delete registry(s).g[gid]; groupsOf(s, true);
 }
 
 function roam(s, gid, C) { // sans ouvrage : vers le bourg qui a le plus de mal, sur la même île ; jamais sous les yeux du héros

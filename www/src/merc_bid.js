@@ -48,11 +48,14 @@ export function auction(s) {
   for (const gid in M.g) {
     const C = M.g[gid], n = crewOf(s, gid).length, cap = captainOf(s, gid); if (cap < 0 || C.w || (C.k && C.k.t === 'hunt')) continue; const W = willOf(s, cap), held = C.k ? Math.max(10, restOf(s, C, n)) * BID.over + BID.gain : 0; // ce qu'il faut leur laisser pour qu'ils lâchent leur parole
     if (C.k && C.k.by[0] === 'h') continue; // le héros a payé d'avance : parole tenue
-    const L = offersOf(s, gid).filter((q) => q.ok);
-    L.forEach((q) => { if (C.k && (W.greed < BID.sly || q.D.id === C.k.id || q.net < held)) return; const alt = L.find((x) => x !== q); all.push({ gid: +gid, q, p: Math.max(q.ask, Math.min(q.bid, q.cost + Math.max(held, alt ? alt.net : 0) + 1)), over: !!C.k, second: alt ? alt.D : null }); });
+    const L = offersOf(s, gid).filter((q) => q.ok && (!C.k || (W.greed >= BID.sly && q.D.by.join() !== C.k.by.join() && q.net >= held))); // on ne trahit pas un employeur pour son propre argent
+    for (const q of L) all.push({ gid: +gid, q, L, held, over: !!C.k });
   }
   all.sort((a, b) => b.q.net - a.q.net || a.gid - b.gid);
-  for (const m of all) { if (busy[m.gid] || taken[m.q.D.id]) continue; busy[m.gid] = 1; taken[m.q.D.id] = 1; out.push({ gid: m.gid, D: m.q.D, p: m.p, over: m.over, second: m.second }); }
+  for (const m of all) { // le prix se fixe ici : une offre déjà prise par d'autres ne fait plus monter l'enchère
+    const q = m.q; if (busy[m.gid] || taken[q.D.id]) continue; const alt = m.L.find((x) => x !== q && !taken[x.D.id]); busy[m.gid] = 1; taken[q.D.id] = 1;
+    out.push({ gid: m.gid, D: q.D, p: Math.max(q.ask, Math.min(q.bid, q.cost + Math.max(m.held, alt ? alt.net : 0) + 1)), over: m.over, second: alt ? alt.D : null });
+  }
   // qui n'a trouvé personne attendra demain et montera son offre ; un pays qui appelle en vain finit par faire lever une compagnie (merc_life.js)
   const wa = {}, z = {}; for (const D of demandsOf(s)) if (!taken[D.id]) { wa[D.id] = M.wa && M.wa[D.id] !== undefined ? M.wa[D.id] : s.day; const k = SETTLEMENTS[D.at].zone; if (D.mx >= 30 && D.t !== 'truce') z[k] = 1; }
   M.wa = wa; for (let k = 1; k <= 5; k++) { if (z[k]) M.u[k] = (M.u[k] | 0) + 1; else delete M.u[k]; }

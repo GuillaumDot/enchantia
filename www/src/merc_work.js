@@ -48,7 +48,7 @@ function go(s, gid) { // vers l'ouvrage
   const P = campSpot(s, T, k.t === 'guard' ? k.x : T.x, k.t === 'guard' ? k.y : T.y, +gid); if (!P) { k.st = 1; post(s, gid); return false; }
   k.u += Math.round(Math.hypot(P[0] - C.x, P[1] - C.y) / 1150); march(s, gid, P); return true;
 }
-export function march(s, gid, P, from = null) { const C = mercAt(s).g[gid]; C.w = trip(from || [C.x, C.y], P, hourOf(s)); if (s.rt) for (const i of crewOf(s, gid)) s.rt[i] = null; tell(s, 'move', gid, { to: P }); }
+export function march(s, gid, P, from = null) { const C = mercAt(s).g[gid]; C.w = trip(from || [C.x, C.y], P, hourOf(s)); campSpot.moved(s); if (s.rt) for (const i of crewOf(s, gid)) s.rt[i] = null; tell(s, 'move', gid, { to: P }); }
 
 // Les hommes du contrat, à leur poste : au bord du bourg, face à la menace, deux par deux ; les autres tiennent le camp.
 export function post(s, gid) {
@@ -65,11 +65,11 @@ export function post(s, gid) {
 function hunt(s, gid) {
   const C = mercAt(s).g[gid], k = C.k, Q = loopOf(s), g = groupsOf(s).G.get(k.g), b = Q.b.find((q) => q[0] === k.at && q[1] === k.g), i = homeOf(s, k.g);
   if (!g || (i < 0 && !b) || Q.m.length >= WORK.troops) { finish(s, gid, 'gone'); return false; } const L = crewOf(s, gid), cap = captainOf(s, gid), id = [cap, ...L.filter((j) => j !== cap)].slice(0, L.length > 4 ? L.length - 1 : L.length), h = hourOf(s);
-  if (b) b[5] = 1; k.st = 2; k.n = id.length; Q.m.push({ g: k.g, i: i < 0 ? b[2] : i, t: k.at, rw: k.p, ph: 1, h, w: trip([C.x, C.y], [g.x, g.y], h), id, o: null, mc: +gid }); if (s.rt) for (const j of id) s.rt[j] = null;
+  if (b) b[5] = 1; k.st = 2; k.n = id.length; Q.m.push({ g: k.g, i: i < 0 ? b[2] : i, t: k.at, rw: k.by[0] === 'h' ? 0 : k.p, ph: 1, h, w: trip([C.x, C.y], [g.x, g.y], h), id, o: null, mc: +gid }); if (s.rt) for (const j of id) s.rt[j] = null;
   tell(s, 'hunt', gid, { at: k.at, on: k.g, n: id.length }); return true;
 }
 // Au retour, la troupe partage (zone_raid.home) : un tiers aux hommes, le reste à la bourse commune. Rend ce qui va aux hommes.
-export function purseOf(s, m, sum) { const C = mercAt(s) && mercAt(s).g[m.mc], r = C && recOf(s, m.mc); if (!r) return sum; if (C.k) C.k.won = m.won ? 1 : 0; const men = Math.floor(sum * WORK.share); r.c += sum - men; return men - (purseOf.hero ? purseOf.hero(s, m.mc, men, m.id.length) : 0); }
+export function purseOf(s, m, sum, pay = 0) { const C = mercAt(s) && mercAt(s).g[m.mc], r = C && recOf(s, m.mc); if (!r) return sum; if (C.k) { C.k.won = m.won ? 1 : 0; C.k.pd += pay; } const men = Math.floor(sum * WORK.share); r.c += sum - men; return men - (purseOf.hero ? purseOf.hero(s, m.mc, men, m.id.length) : 0); }
 
 // Le contrat prend fin : 'done' (tenu), 'unpaid' (on ne les a pas payés), 'betray' (un autre offrait plus), 'lost', 'gone' (plus rien à faire).
 export function finish(s, gid, why, D = null) {
@@ -82,7 +82,7 @@ export function workHour(s, h) {
   const M = mercAt(s), Q = loopAt(s); let n = 0;
   for (const gid in M.g) {
     const C = M.g[gid], k = C.k, L = crewOf(s, gid); if (!L.length) continue;
-    if (k && k.st === 2 && !(Q && Q.m.some((m) => m.mc === +gid))) { const T = SETTLEMENTS[k.at], won = k.won; finish(s, gid, won ? 'done' : 'lost'); if (won !== undefined) march(s, gid, [C.x, C.y], [T.x, T.y]); n++; continue; } // la troupe est rentrée au bourg : elle regagne le camp
+    if (k && k.st === 2 && !(Q && Q.m.some((m) => m.mc === +gid))) { const T = SETTLEMENTS[k.at], won = k.won; finish(s, gid, !won ? 'lost' : k.pd < k.p / 2 ? 'unpaid' : 'done'); if (won !== undefined) march(s, gid, [C.x, C.y], [T.x, T.y]); n++; continue; } // la troupe est rentrée au bourg : elle regagne le camp
     if (!C.w || !tripAt(s, L, C.w, h)) continue; const b = C.w.b; pitch(s, gid, b[0], b[1]); if (C.k) { C.k.st = 1; post(s, gid); } tell(s, 'camp', gid); n++;
   }
   return n;

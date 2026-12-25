@@ -20,6 +20,7 @@ import { MERC, mercAt, crewOf, captainOf, companyOf, bandName, landOf, discharge
 import { demandsOf } from './merc_need.js';
 import { BID, askOf, offersOf, restOf } from './merc_bid.js';
 import { WORK, sign } from './merc_work.js';
+import { walkOf } from './zone_walk.js';
 import { jobLine, BY_FR } from './merc_lines.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, s1 = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`, vb = (C, one, many) => (bandName.pl(C) ? many : one);
@@ -44,7 +45,7 @@ export function dealsOf(s, gid) {
   }
   return out;
 }
-const manOf = (s, gid) => { const C = mercAt(s).g[gid], L = crewOf(s, gid), near = (i) => { const n = getNpc(s, i, N), h = me(s); return Math.hypot(n.gridX - h.gridX, n.gridY - h.gridY); }; if (C.w || L.length <= (C.k ? MERC.low : 2)) return -1; return L.filter((i) => i !== C.cap && near(i) < HERO_M.near).sort((a, b) => getNpc(s, b, N).level - getNpc(s, a, N).level)[0] ?? -1; };
+const manOf = (s, gid) => { const C = mercAt(s).g[gid], L = crewOf(s, gid), near = (i) => { const n = getNpc(s, i, N), h = me(s); return Math.hypot(n.gridX - h.gridX, n.gridY - h.gridY); }; if (C.w || L.length <= (C.k ? MERC.low : 2)) return -1; return L.filter((i) => i !== C.cap && !walkOf(s, i) && near(i) < HERO_M.near).sort((a, b) => getNpc(s, b, N).level - getNpc(s, a, N).level)[0] ?? -1; };
 const manFee = (s, i) => Math.round(HERO_M.man * HERO_M.rate * (1 + (getNpc(s, i, N).level | 0) / 20));
 
 export function mercChoices(s, i, king) {
@@ -64,7 +65,7 @@ export function mercChoose(s, i, k) {
   if (!k.startsWith('r_mc_')) return null; const M = mercAt(s), e = s.ext[i] || {}, act = k.slice(5); if (!M) return { text: 'Je ne sais pas.' }; if (act === 'find') return { text: find(s, i, M) };
   const C = companyOf(s, i), gid = +e.grp, r = C && recOf(s, gid); if (!C || !r) return { text: 'La compagnie n\'est plus.' }; const L = crewOf(s, gid), he = M.he && M.he[0] === gid ? M.he : null;
   if (act === 'who') return { text: `Tu parles ${bandName(C, 2)} : ${s1(L.length, 'épée')}${he ? ' et toi' : ''}, à qui paie. ${C.rp >= 60 ? 'On tient parole, et cela se sait.' : C.rp < 30 ? 'On dit du mal de nous. On dit aussi qu\'on gagne.' : 'Pas de seigneur, pas de bourg.'} ${C.un ? `Voilà ${s1(C.un, 'jour')} qu'on n'a pas touché de solde.` : r.c > L.length * 40 ? 'La bourse est pleine.' : 'La bourse pourrait être plus lourde.'}` };
-  if (act === 'job') { const o = offersOf(s, gid).filter((q) => !C.k || q.D.id !== C.k.id)[0]; let t = jobLine(s, C); if (o && captainOf(s, gid) === i) t += ` ${o.D.by[0] === 'g' ? 'Une bande' : o.D.by[0] === 't' ? placeName(o.D.at) : BY_FR[o.D.by[0]].replace(/^l/, 'L')} m'offre ${o.bid} cuivres.${o.ok ? '' : ` J'en veux ${o.ask}.`}`; else if (!C.k) { const D = demandsOf(s).map((q) => askOf(s, gid, q).no).find((q) => NO[q]); if (D) t += ' ' + NO[D]; } return { text: t }; }
+  if (act === 'job') { const o = offersOf(s, gid).filter((q) => !C.k || q.D.id !== C.k.id)[0]; let t = jobLine(s, C); if (o && captainOf(s, gid) === i) t += ` ${o.D.by[0] === 'g' ? `Une bande m'offre ${o.bid} cuivres` : o.D.by[0] === 't' ? `On m'offre ${o.bid} cuivres ${placeName.at(o.D.at)}` : `${BY_FR[o.D.by[0]].replace(/^l/, 'L')} m'offre ${o.bid} cuivres`}.${o.ok ? '' : ` J'en veux ${o.ask}.`}`; else if (!C.k) { const D = demandsOf(s).map((q) => askOf(s, gid, q).no).find((q) => NO[q]); if (D) t += ' ' + NO[D]; } return { text: t }; }
   if (captainOf(s, gid) !== i) return { text: 'Vois ça avec le capitaine.' }; const c = me(s).copper | 0;
   if (act === 'man') {
     const m = manOf(s, gid), f = m >= 0 ? manFee(s, m) : 0; if (m < 0) return { text: 'Je n\'ai plus personne à te prêter.' }; if (mates.full(s)) return { text: 'Tu as déjà trop de monde avec toi.' }; if (c < f) return { text: 'Paie d\'abord.' };
@@ -90,8 +91,8 @@ function join(s, i, M, C, gid, L, r) {
 
 function find(s, i, M) { // la plus proche sur cette île, marquée sur la carte
   const n = getNpc(s, i, N), x = n.gridX, y = n.gridY, ld = landOf(x, y), e = s.ext[i], L = Object.values(M.g).filter((C) => landOf(C.x, C.y) === ld).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)), C = L[0], D = e.job === 'mayor' ? demandsOf(s).find((q) => q.t === 'guard' && q.at === e.town) : null;
-  if (!C) return 'Il n\'y a plus une compagnie de ce côté de l\'eau.'; const q = (s.pins || []).find((p) => p.label === bandName(C, 3).slice(0, 24)); if (q) { q.x = C.x; q.y = C.y; } const ok = q || addMapPin(s, C.x, C.y, 4, bandName(C, 3)).ok;
-  return `${bandName(C, 3)} ${vb(C, 'campe', 'campent')} ${whereIs(C.x, C.y).text}${ok ? ' (marqué sur ta carte)' : ''}. ${C.k ? `C'est ${BY_FR[C.k.by[0]]} qui ${vb(C, 'la', 'les')} paie.` : `${vb(C, 'Elle cherche', 'Ils cherchent')} de l'ouvrage.`}${D ? ` On en cherche justement : ${s1(D.n, 'homme')}, ${s1(D.mx, 'cuivre')} au plus.` : ''}`;
+  if (!C) return 'Il n\'y a plus une compagnie de ce côté de l\'eau.'; const [px, py] = C.w ? C.w.b : [C.x, C.y], q = (s.pins || []).find((p) => p.label === bandName(C, 3).slice(0, 24)); if (q) { q.x = px; q.y = py; } const ok = q || addMapPin(s, px, py, 4, bandName(C, 3)).ok; // en route : là où elle va
+  return `${bandName(C, 3)} ${C.w ? `${vb(C, 'est', 'sont')} en route : tu ${vb(C, 'la', 'les')} trouveras` : vb(C, 'campe', 'campent')} ${whereIs(px, py).text}${ok ? ' (marqué sur ta carte)' : ''}. ${C.k ? `C'est ${BY_FR[C.k.by[0]]} qui ${vb(C, 'la', 'les')} paie.` : `${vb(C, 'Elle cherche', 'Ils cherchent')} de l'ouvrage.`}${D ? ` On en cherche justement : ${s1(D.n, 'homme')}, ${s1(D.mx, 'cuivre')} au plus.` : ''}`;
 }
 
 const beside = (s, gid) => { const h = me(s), x = h.gridX, y = h.gridY; return crewOf(s, gid).some((j) => { const n = getNpc(s, j, N); return Math.hypot(n.gridX - x, n.gridY - y) <= HERO_M.near; }); };
@@ -99,13 +100,13 @@ heroDay.part = (s, gid, men, n) => { const M = mercAt(s); if (!M.he || M.he[0] !
 // L'homme loué rentre à sa compagnie, là où elle campe maintenant ; si elle n'est plus, il raccroche.
 function back(s, i, M) {
   const e = s.ext[i], C = M.g[e.grp]; delete e.mcTo; if (e.follow) { e.follow = 0; e.hired = 0; e.order = null; const n = getNpc(s, i, N); setNpc(s, i, { faction: 1, bitFlags: (n.bitFlags | FL.CIVIL) & ~FL.HOSTILE }); if (C) sign.tell(s, 'back', e.grp, { idx: i, n: 1 }); }
-  if (!C) { discharge(s, i); return; } const b = campSpot.bed(C, 5 + (i % 3)); Object.assign(e, { den: [C.x, C.y], hearth: [C.x, C.y], home: b, work: [C.x + 4, C.y] }); if (s.rt) s.rt[i] = null;
+  if (!C) { discharge(s, i); return; } const b = campSpot.free(s, e.grp, i); Object.assign(e, { den: [C.x, C.y], hearth: [C.x, C.y], home: b, work: [C.x + 4, C.y] }); if (s.rt) s.rt[i] = null;
 }
 export function heroDay(s) {
   const M = mercAt(s); let k = 0; if (!M || s.playerIdx < 0) return 0;
-  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.mcTo === undefined) continue; if (!living(s, i)) delete e.mcTo; else if ((!e.follow || s.day >= e.mcTo) && !s.combat) { back(s, i, M); k++; } }
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.mcTo === undefined) continue; if (!living(s, i) || i === s.playerIdx) delete e.mcTo; else if ((!e.follow || s.day >= e.mcTo) && !s.combat) { back(s, i, M); k++; } }
   if (k) groupsOf(s, true);
   const he = M.he, C = he && M.g[he[0]], r = C && recOf(s, he[0]); if (!he) return k; if (!C || !r) { delete M.he; return k; }
-  if (beside(s, he[0])) { const w = C.k ? MERC.wage + HERO_M.more : MERC.idle; he[3] = s.day; if (r.c >= w) { r.c -= w; he[2] += w; } if (he[2] >= 8 && !((s.day - he[1]) % 3)) sign.tell(s, 'pay', he[0], { c: he[2] }); } else if (s.day - he[3] > HERO_M.gone) { sign.tell(s, 'struck', he[0]); delete M.he; }
+  if (beside(s, he[0])) { const w = C.k ? MERC.wage + HERO_M.more : MERC.idle; he[3] = s.day; if (r.c >= w) { r.c -= w; he[2] += w; } if (he[2] >= 8 && !((s.day - he[1]) % 3)) sign.tell(s, 'pay', he[0], { c: he[2] }); } else if (s.day - he[3] > HERO_M.gone) { sign.tell(s, 'struck', he[0]); r.c += he[2]; delete M.he; }
   return k + 1;
 }

@@ -30,7 +30,7 @@ export function newsLine(s, t, place = -1) {
   if (k === 'rebel') return `${N} ${vb(C, 's\'est vendue', 'se sont vendus')} au prétendant.`;
   if (k === 'unpaid') return `On n'a pas payé ${n} ${w}. ${vb(C, 'Elle est repartie', 'Ils sont repartis')}, et cela se saura.`;
   if (k === 'betray') return `${N} ${vb(C, 'a', 'ont')} lâché ${T} : quelqu'un payait mieux${t.a[3] >= 0 && t.a[3] !== t.at ? ` ${inPl(t.a[3])}` : ''}.`;
-  if (k === 'lost') return `${N} ${vb(C, 'est revenue', 'sont revenus')} sans la prime ${of(t.at)}. La bande était trop forte.`;
+  if (k === 'lost') return `${N} ${vb(C, 'est revenue', 'sont revenus')} ${by === 'h' ? 'sans avoir délogé la bande' : `sans la prime ${of(t.at)}`}. ${by === 'h' ? 'Ils étaient trop nombreux en face.' : 'La bande était trop forte.'}`;
   if (k === 'band') return `${N} n'${vb(C, 'avait', 'avaient')} plus de pain. ${vb(C, 'La voilà qui rançonne', 'Les voilà qui rançonnent')} la route ${w === 'ici même' ? 'près d\'ici' : `près ${of(t.at)}`}.`;
   if (k === 'gone') return `${N} ${vb(C, 's\'est dispersée', 'se sont dispersés')}. Plus de solde, plus de compagnie.`;
   if (k === 'found') return `Des gens sans ouvrage ont pris l'épée ${w === 'ici même' ? 'ici même' : `près ${of(t.at)}`}. Ils se font appeler ${n}.`;
@@ -72,7 +72,7 @@ export const MERC_TOAST = Object.freeze({
     const N = bandName(e.nm, 3), C = e.nm, mine = e.by && e.by[0] === 'h';
     if (e.k === 'end' && mine) return e.why === 'done' ? `${N} ${vb(C, 'a', 'ont')} tenu parole : ton contrat est fini.` : e.why === 'lost' ? `${N} ${vb(C, 'est rentrée', 'sont rentrés')} sans avoir délogé la bande.` : `${N} ${vb(C, 'rompt', 'rompent')} ton contrat.`;
     if (e.k === 'back') return e.n === 1 ? 'Ton mercenaire a fait son temps : il rentre à sa compagnie.' : ''; if (e.k === 'pay') return `Ta solde t'attend chez ${bandName(C)} : ${s1(e.c, 'cuivre')}.`; if (e.k === 'struck') return `${N} t'${vb(C, 'a rayé', 'ont rayé')} : tu n'étais plus à ton poste.`;
-    if (!near(s, e) || mine) return ''; if (e.k === 'sign') return e.on === 'guard' ? `${nm(e.at)} engage ${bandName(C)}.` : e.on === 'hunt' ? `${N} ${vb(C, 'part', 'partent')} pour la prime ${of(e.at)}.` : '';
+    if (!near(s, e) || mine) return ''; if (e.k === 'sign') return e.on === 'guard' ? `On engage ${bandName(C)} ${inPl(e.at)}.` : e.on === 'hunt' ? `${N} ${vb(C, 'part', 'partent')} pour la prime ${of(e.at)}.` : '';
     if (e.k === 'camp') return `${N} ${vb(C, 'plante', 'plantent')} le camp.`; if (e.k === 'end') return e.why === 'unpaid' ? `${N} ${vb(C, 's\'en va', 's\'en vont')} : la solde n'est pas venue.` : e.why === 'betray' ? `${N} ${vb(C, 'plie', 'plient')} bagage : un autre paie mieux.` : ''; return '';
   }
 });

@@ -11,7 +11,7 @@ import { boardOf } from './boards.js';
 import { heardBrief } from './realm_news.js';
 import { realmChoices, realmChoose } from './interact_realm.js';
 import { recOf } from './causes.js';
-import { mercAt, mercOf, crewOf, bandName, MERC } from './merc.js';
+import { mercAt, crewOf, bandName, campSpot, MERC } from './merc.js';
 import { auction } from './merc_bid.js';
 import { sign, workHour, workDay, guardsAt, swordsOf, escortMan, purseOf, mercWalk } from './merc_work.js';
 import { seedMercs, mealsHour, lifeDay } from './merc_life.js';
@@ -30,6 +30,7 @@ export function installMercs(s) {
   chain(realmChoices, 'more', (prev) => (s2, i, king) => (prev ? prev(s2, i, king) || [] : []).concat(mercChoices(s2, i, king)));
   chain(realmChoose, 'more', (prev) => (s2, i, k) => mercChoose(s2, i, k) || (prev ? prev(s2, i, k) : null));
   walkLine.more = travelLine; if (!(s.taps || (s.taps = [])).includes(mercNews)) s.taps.push(mercNews);
+  if (s.blocked && !s.blocked.merc) { const b = s.blocked, q = campSpot.fires(s), f = (x, y, self) => { const F = q.F || campSpot.fires(s).F; for (let k = 0; k < F.length; k += 2) if (F[k] === x && F[k + 1] === y) return true; return b(x, y, self); }; s.blocked = Object.assign(f, b, { merc: 1 }); } // on ne marche pas dans leur feu
   if (s.w && s.w.cz && s.w.eco && !mercAt(s)) seedMercs(s); // monde neuf, ou partie d'avant les compagnies
   return s;
 }

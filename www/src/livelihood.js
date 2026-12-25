@@ -24,8 +24,9 @@ export const TRADES = Object.freeze({ peasant: ['paysan', 4, 2], farmer: ['fermi
   innkeeper: ['aubergiste', 5, 5], priest: ['prêtre', 4, 4], herbalist: ['herboriste', 4, 3], mage: ['mage', 4, 4], watch: ['milicien', 4, 4], scout: ['éclaireur', 4, 3],
   home: ['au foyer', 0, 0], beggar: ['mendiant', 0, 0], soldier: ['soldat', 0, 0], child: ['enfant', 0, 0], site: ['', 3, 2], ...MJ,
   mapper: ['cartographe', 4, 4], // il vit surtout de ses cartes (mapper.js)
-  merc: ['mercenaire', 0, 0], // sa solde vient de la bourse de sa compagnie (merc_life.js)
-  mayor: ['maire', 6, 6], court: ['de la cour', 0, 0], ...TX_JOBS }); // maire : gage de la caisse du bourg (mayor.js) ; la cour vit de sa bourse royale (royals.js) ; // MJ : piqueur, boiseur, herscheur, trieuse, porion, galibot (mine_jobs.js) // site : hors des bourgs, on vit comme avant de ce que le lieu rapporte
+  mayor: ['maire', 6, 6], court: ['de la cour', 0, 0], ...TX_JOBS,
+  merc: ['mercenaire', 0, 0] }); // en dernier : le rang d'un métier est dans les sauvegardes ; sa solde vient de sa compagnie (merc_life.js)
+// maire : gage de la caisse du bourg (mayor.js) ; la cour vit de sa bourse royale (royals.js) ; // MJ : piqueur, boiseur, herscheur, trieuse, porion, galibot (mine_jobs.js) // site : hors des bourgs, on vit comme avant de ce que le lieu rapporte
 export const POOR = Object.freeze({ beg: 3, evict: 12, comfort: 26, alms: 2, study: 20 });
 const LOT = new Map(), FARM = new Set(); // maison -> { T, l } ; maisons de ferme
 for (const T of SETTLEMENTS) { for (const l of T.lots || []) LOT.set(lotKey(l), { T, l }); for (const f of T.farms || []) if (f.house) FARM.add(f.house.x * 4096 + f.house.y); }
