@@ -59,7 +59,7 @@ export function stepAmbientLife(s, minutes = 10) {
     if (n.injuryFlags & 32) { hp -= ticks; why = why || 'bleed'; } // hémorragie
     if (hp !== n.hp) patch.hp = Math.max(0, hp);
     if (!mine) { // IA ambiante : se nourrir (le héros et les siens doivent y penser : body.js)
-      if (n.hunger > 150 && n.copper >= 3 && !(e && e.grp !== undefined && s.w && s.w.cz && s.w.cz.g[e.grp])) { patch.hunger = n.hunger - 60; patch.copper = n.copper - 3; if (e && e.town !== undefined) townPay(s, e.town, 3); } // une bande mange ce qu'elle a (outlaws.js) ; le repas payé va à la caisse du bourg
+      if (n.hunger > 150 && n.copper >= 3 && !(e && e.grp !== undefined && s.w && s.w.cz && s.w.cz.g[e.grp] && s.w.cz.g[e.grp].k !== 'gang')) { patch.hunger = n.hunger - 60; patch.copper = n.copper - 3; if (e && e.town !== undefined) townPay(s, e.town, 3); } // une bande mange ce qu'elle a (outlaws.js) ; le repas payé va à la caisse du bourg
       if (n.thirst > 150 && !(n.bitFlags & FL.BEAST)) patch.thirst = n.thirst - 80; // une bête sauvage boit à l'eau qu'elle trouve, ou meurt de soif (wild_water.js)
     }
     if (!(n.bitFlags & FL.PLAYER)) {

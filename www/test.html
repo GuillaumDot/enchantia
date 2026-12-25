@@ -1668,6 +1668,18 @@ Object.assign(EXPORTS, {
   talk_thread: 'threadOf threadOpen followParts followOn followChoices noteNews askBack whoLabel dangerSay echo',
   talk_reply: 'fareOf hail replyChoices replyChoose' });
 // <<< fil de la conversation
+// >>> faction de voleurs : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('guild_den', 'guild', 'guild_job', 'guild_night', 'guild_find', 'guild_hero', 'guild_talk'); ALL.push('guild_den', 'guild', 'guild_job', 'guild_night', 'guild_find', 'guild_hero', 'guild_talk', 'guild_fx');
+Object.assign(EXPORTS, {
+  guild_den: 'DEN densOf denRoom pickDen denPlaces moveDen',
+  guild: 'GUILD wealthOf guildSize thiefRec guildOf membersOf poolOf leaveGuild foundGuild seedGuilds stepGuildDay',
+  guild_job: 'JOB suspect catchChance crewOf workNight nightJobs guildHour feedGuild raidDue callOut raid tattle',
+  guild_night: 'NIGHT denCrew denDuty stepDen installDen',
+  guild_find: 'FIND denUnder denKnown denFolk findDen stepFind takePurse denounce denGate denName',
+  guild_hero: 'HEIST heroGuild heroRank joinGuild softGuard jobTalk hush feedHeist takeShare hotGoods fenceGoods quitGuild betrayGuild',
+  guild_talk: 'PRICE guildChoices guildChoose',
+  guild_fx: 'guildFx' });
+// <<< faction de voleurs
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -17617,6 +17629,7 @@ await test('Zones : menaces, chacune chez elle sur six graines avec un gîte et 
     for (const g of all) {
       const r = X.recOf(s, g.id), z = at(g), e = s.ext[g.ids[0]]; if (ONLY[g.sp]) assert(z === ONLY[g.sp], `graine ${seed} : ${g.sp} en Z${z}`); if (r.k === 'band' || r.k === 'ghoul' && g.sp !== 'rat' || ['basilisk', 'troll'].includes(g.sp)) assert(z >= 2, `graine ${seed} : ${r.k} ${g.sp} en Z${z}`);
       if (r.k === 'bear') assert(z >= 3, `graine ${seed} : un ours en Z${z}`); // le foyer d'une tanière du Pays bas n'en fait pas naître (foyer.js)
+      if (r.k === 'gang') { assert(M.guild_den.denRoom(r), `graine ${seed} : des voleurs sans repaire`); continue; } // ils vivent chez eux ; leur gîte est une cave du bourg (guild_den.js)
       if (!['golem', 'vampire', 'nomad', 'circle', 'apex'].includes(r.k) && z !== 5) continue; const w = X.causeOf(s, g.ids[0]); assert(w && w.line.length > 20 && !/undefined|NaN|\[object|\{/.test(w.line) && e.den && !(M.settlement.townCell(e.den[0], e.den[1])), `graine ${seed}, ${r.k} : ${w && w.line}`);
     }
     const D = M.zone_lairs.dragonLair(s); assert(s.lair && D && s.lair[0] === D[0] && s.lair[1] === D[1] && +Z(seed, D[0], D[1]) === 5 && !s.blocked(D[0], D[1]), 'l\'antre du dragon ' + s.lair);

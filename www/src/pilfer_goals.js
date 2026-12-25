@@ -19,10 +19,11 @@ import { eyesAround } from './cover.js';
 import { send, creepOf, drop, backOf } from './infiltrate.js';
 import { PILFER, temptOf, markFor, roomFor, handSeen, lift, stain } from './pilfer.js';
 import { aftermath } from './pilfer_run.js';
+import { thiefRec } from './guild.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, J = {}, V = {}, RASH = /^(hot|bold|dreamy)$/;
 // wait : minutes à guetter le moment ; near : d'où part l'approche ; aware : cases où il remarque qu'on le regarde ; dare : minutes d'attente après quoi il risque un seul regard ; lone : à si peu d'yeux, il se glisse au lieu de marcher ; far : % de prise au loin
-export const STEAL = Object.freeze({ wait: 25, near: 6, aware: 5, dare: 10, lone: 2, far: 10, nightMin: 55, gap: 5, pick: 6 });
+export const STEAL = Object.freeze({ wait: 25, near: 6, aware: 5, dare: 10, lone: 2, far: 10, nightMin: 55, gap: 5, pick: 6, gang: 3, trade: 25 }); // gang : jours entre deux maisons forcées quand le bourg a sa faction ; trade : ce que le métier ajoute à la tentation d'un des siens
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 
 export function stealGoal(s, i, act) {
@@ -64,9 +65,9 @@ function farSteal(s, i, j, st, town) {
 export function nightThieves(s, key, last, chance) {
   const best = {}, out = [];
   for (let i = 0; i < s.npcCount; i++) {
-    const e = s.ext[i]; if (!e || !(e.town >= 0 && e.town < 100) || e.follow || e.go || e.cart !== undefined || s.day - (last['t' + e.town] ?? -99) < STEAL.gap) continue;
+    const e = s.ext[i]; if (!e || !(e.town >= 0 && e.town < 100) || e.follow || e.go || e.cart !== undefined) continue; const own = e.grp !== undefined && thiefRec(s, i); if (s.day - (last['t' + e.town] ?? -99) < (own ? STEAL.gang : STEAL.gap) || (own && own.lay > s.day)) continue; // la faction du bourg sort plus souvent qu'un voisin (guild.js)
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.CIVIL) || ((e.inv || {}).lockpick | 0) < 1 && (n.copper | 0) < STEAL.pick) continue;
-    const t = temptOf(s, i); if (t >= STEAL.nightMin && (!best[e.town] || t > best[e.town][1])) best[e.town] = [i, t];
+    const t = temptOf(s, i) + (own ? STEAL.trade : 0); if (t >= STEAL.nightMin && (!best[e.town] || t > best[e.town][1])) best[e.town] = [i, t];
   }
   for (const k in best) {
     if ((hash2D(+k, key, s.seed ^ 0x2b7) >>> 0) % 100 >= chance) continue; const i = best[k][0], e = s.ext[i], inv = e.inv || (e.inv = {});

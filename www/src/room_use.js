@@ -12,12 +12,12 @@ import { weddingAt, homeOf } from './household.js';
 import { homeChest } from './outfit.js'; import { townFor, townTake, townPay } from './economy.js';
 import { doorLock, chestLock, pickLock, bumpLocked } from './locks.js';
 import { knockAt, knockAnswer, knockWanted, rudeOpen } from './knock.js';
-import { findStair, useStair } from './stairs.js';
+import { findStair, useStair } from './stairs.js'; import { takePurse } from './guild_find.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
-const VERB = { bed: 'Dormir', chest: 'Fouiller', hearth: 'Se réchauffer', bar: 'Commander', altar: 'Prier', forge: 'Forger', alch: 'Préparer', seat: 'S\'asseoir' };
-const NAME = { bed: 'Lit', chest: 'Coffre', hearth: 'Âtre', bar: 'Comptoir', altar: 'Autel', forge: 'Forge', alch: 'Table d\'alchimie', seat: 'Siège' };
-const PRI = { chest: 0, bed: 1, bar: 1, altar: 1, forge: 1, alch: 1, hearth: 2, seat: 3 };
+const VERB = { bed: 'Dormir', chest: 'Fouiller', hearth: 'Se réchauffer', bar: 'Commander', altar: 'Prier', forge: 'Forger', alch: 'Préparer', seat: 'S\'asseoir', gang: 'Prendre la bourse' };
+const NAME = { bed: 'Lit', chest: 'Coffre', hearth: 'Âtre', bar: 'Comptoir', altar: 'Autel', forge: 'Forge', alch: 'Table d\'alchimie', seat: 'Siège', gang: 'Coffre des voleurs' };
+const PRI = { chest: 0, bed: 1, bar: 1, altar: 1, forge: 1, alch: 1, gang: 1, hearth: 2, seat: 3 };
 
 const sat = (s, i, x, y) => { for (let j = 0; j < s.npcCount; j++) { const n = getNpc(s, j, N); if (j !== i && n.gridX === x && n.gridY === y && n.bitFlags & FL.ALIVE) return true; } return false; }; // quelqu'un y est déjà
 function witness(s, r, idx) { // habitant éveillé dans la pièce
@@ -94,6 +94,7 @@ export function useRoom(s, idx, it, opt) {
   if (it.sub === 'door' && !isOpen(s, r.id) && doorLock(s, r, roomAt(n.gridX, n.gridY) === r)) return { ok: false, text: doorLock.why(s, r) === 'away' ? 'Fermé à clé : il n\'y a personne.' : 'Fermé à clé pour la nuit.' };
   if (it.sub === 'door') { const open = !isOpen(s, r.id), rude = open && !it.inside ? rudeOpen(s, idx, r) : ''; setDoor(s, r.id, open, r.in[0], r.in[1], it.inside ? -1 : 1); return { ok: true, text: rude ? `« ${rude} »` : open ? `${r.name} : la porte s'ouvre.` : 'Porte refermée.' }; }
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
+  if (it.sub === 'gang') return takePurse(s, idx, r); // la bourse commune des voleurs (guild_find.js)
   if (it.sub === 'chest') {
     if (n.bitFlags & FL.PRISON) return { ok: false, text: 'Le coffre du geôlier est cadenassé.' }; // un prisonnier ne fouille pas la geôle
     if (chestLock(s, r)) return { ok: false, text: 'Le coffre est fermé à clé.' };

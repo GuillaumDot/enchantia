@@ -18,7 +18,7 @@ import { offerText } from './quest_data.js';
 import { lessonOffer, takeLesson, masterLine } from './masters.js'; import { knackSay, knackUse, KN } from './knack.js'; import { jobFx, haggle } from './knack_jobs.js'; import { showOffer, showMe, knackFeat } from './knack_trial.js';
 import { stockShop, marketValue, marketReport, townPay } from './economy.js';
 import { purseOf, changeCoins, coinText, COIN } from './money.js';
-import { provide } from './outfit.js'; import { bandChoices, bandChoose } from './band_talk.js'; import { RENT, leaseOf, rentOut, giveBack } from './owner.js';
+import { provide } from './outfit.js'; import { bandChoices, bandChoose } from './band_talk.js'; import { guildChoices, guildChoose } from './guild_talk.js'; import { RENT, leaseOf, rentOut, giveBack } from './owner.js';
 import { priceMood } from './wound_seen.js'; import { bandageWound } from './wounds.js'; import { lookChoices, lookChoose, lookPrice } from './interact_look.js'; // le premier regard (impress.js)
 import { FIRST, shortName } from './npc_names.js';
 import { talkWho, talkWhy, talkPast, talkGreet } from './npc_talk.js';
@@ -59,7 +59,7 @@ function shop(s, i) { // stock du métier : l'étal se garnit chaque matin dans 
 
 // Sujets proposés selon le mode : root | trade | quest
 export function npcChoices(s, i, mode = 'root') {
-  const bd = bandChoices(s, i, mode); if (bd.only) return bd.list; // un brigand calmé : qui commande, pourquoi cette vie, en être (band_talk.js)
+  const bd = bandChoices(s, i, mode), gd = guildChoices(s, i, mode); if (bd.only) return bd.list; if (gd.only) return gd.list; // un brigand calmé : qui commande, pourquoi cette vie, en être (band_talk.js) ; un voleur en son repaire (guild_talk.js)
   const so = socialChoices(s, i, mode); if (so.only) return so.list; // interpellation, foyer (interact_social.js)
   const wr = writeChoices(s, i, mode); if (wr.only) return wr.list; // écrits, lettres, cartes (interact_write.js)
   const cj = cartChoices(s, i, mode); if (cj.only) return cj.list; // roulier : pousser, chargement, braquer ; nouvelle d'un attelage en peine (cart_jobs.js)
@@ -102,7 +102,7 @@ export function npcChoices(s, i, mode = 'root') {
   else if (HIRE[r]) out.push({ k: 'hire', label: `Rejoins-moi (${HIRE[r]} c)`, off: p.copper < HIRE[r] });
   out.push({ k: 'way', label: 'Où trouver un lieu habité ?' });
   if (GIFTS.some((g) => me.inv[g] > 0)) out.push({ k: 'gift', label: 'Offrir un présent' });
-  out.push(...wr.list, ...so.list); // écrits ; dette envers le bourg, cour et demande en mariage, foyer, rachat d'une affaire, embauche
+  out.push(...wr.list, ...so.list, ...gd.list); // écrits ; dette envers le bourg, cour et demande en mariage, foyer, rachat d'une affaire, embauche
   out.push(...mo.list, ...realmChoices(s, i), ...lawChoices(s, i)); // souvenirs, savoir, héros ; gagne-pain, le roi, aumône, dénonciation, solde avancée, audience (interact_realm.js)
   out.push(...wardChoices(s, i)); // garde du guet : la veille, un renfort, la permission de monter (interact_ward.js)
   if (!e.follow) out.push({ k: 'rob', label: 'Ta bourse ou ta vie !' });
@@ -141,7 +141,7 @@ export function npcChoose(s, i, k) {
 }
 function answer(s, i, k) {
   const n = getNpc(s, i, N), r = roleOf(s, i), p = getNpc(s, s.playerIdx, P), e = ext(s, i);
-  const bd = bandChoose(s, i, k); if (bd) return bd;
+  const bd = bandChoose(s, i, k) || guildChoose(s, i, k); if (bd) return bd;
   const rv = rsvChoose(s, i, k) || replyChoose(s, i, k); if (rv) return rv; // il tait, élude ou ment selon ce qu'il t'accorde (reserve_talk.js)
   const vc = viewChoose(s, i, k); if (vc) return vc; // ses avis, d'où il les tient ; où il habite (views_talk.js)
   const so = socialChoose(s, i, k) || cartChoose(s, i, k); if (so) return so;

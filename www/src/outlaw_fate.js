@@ -12,7 +12,7 @@ import { placeModule } from './building.js';
 import { toOutlaw, toCivil, relocate, inView, bring } from './cause_acts.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
-export const RANKS = Object.freeze({ band: 7, hold: 14, gang: 6, ruin: 3, found: 5, far: 160, gap: 10 }); // tailles maximales ; disette qui jette sur les routes, qui fonde une bande ; portée ; jours entre deux fondations
+export const RANKS = Object.freeze({ band: 7, hold: 14, ruin: 3, found: 5, far: 160, gap: 10 }); // tailles maximales ; disette qui jette sur les routes, qui fonde une bande ; portée ; jours entre deux fondations
 
 // Adultes sans le sou ni attache du bourg id, hors de la vue du héros : ceux que la disette met sur les routes.
 export function destitute(s, id, max = 3, rich = 2) {
@@ -32,12 +32,6 @@ export function recruit(s, I, R, g, r) {
     const i = [...g.ids].reverse().find((j) => j !== g.lead || g.n === 1); if (i === undefined) return;
     if (HR && HR.f >= hold.n * 3 && hold.n < RANKS.hold && relocate(s, [i], hold.x, hold.y, true)) { Object.assign(s.ext[i], { grp: hold.id, lead: hold.lead, work: [hold.x, hold.y] }); note(s, 'join', g.id, { to: hold.id }); }
     else { const T = toCivil(s, i, g.x, g.y); note(s, 'quit', g.id, { town: T }); }
-    return;
-  }
-  if (r.k === 'gang') {
-    const t = townOf(s, r.t[1]); if (!t) return;
-    if (r.st === 'idle' && s.day - r.d >= 10) { for (const i of g.ids) delete s.ext[i].grp; return; } // la ville mange à sa faim : la pègre se défait
-    if (t.want >= 2 && g.n < RANKS.gang) { const i = destitute(s, r.t[1], 1)[0]; if (i !== undefined) { Object.assign(s.ext[i], { grp: g.id, lead: g.lead }); note(s, 'join', g.id, { town: r.t[1] }); } }
     return;
   }
   if (g.n >= RANKS[r.k] || (r.f < g.n * 6 && (r.c | 0) < 30)) return; // pas de quoi nourrir une bouche de plus

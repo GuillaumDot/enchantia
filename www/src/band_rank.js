@@ -44,7 +44,8 @@ function coup(s, g, r, B) { // le lieutenant défie le chef : le plus fort comma
   const a = B.lt, c = B.chief, va = might(s, a) + roll(s, g.id, 7, 30), vc = might(s, c) + roll(s, g.id, 8, 30) + 10; // le chef a l'avantage d'être chef
   const [win, lose] = va > vc ? [a, c] : [c, a];
   crown(s, B.ids, win); r.ch = win; r.lt = -1;
-  if (BAND.cruel.includes(temper(s, win))) slay(s, lose, 'coup', g.id, false); else { const T = toCivil(s, lose, g.x, g.y); if (s.ext[lose]) s.ext[lose].ob = g.id; note(s, 'quit', g.id, { town: T, why: 'coup' }); }
+  if (BAND.cruel.includes(temper(s, win))) slay(s, lose, 'coup', g.id, false); else if (r.k === 'gang') { delete s.ext[lose].grp; delete s.ext[lose].lead; s.ext[lose].ob = g.id; note(s, 'quit', g.id, { town: r.t[1], why: 'coup' }); } // un voleur du bourg garde son toit et son métier (guild.js)
+  else { const T = toCivil(s, lose, g.x, g.y); if (s.ext[lose]) s.ext[lose].ob = g.id; note(s, 'quit', g.id, { town: T, why: 'coup' }); }
   note(s, 'coup', g.id, { by: a, on: c, won: win === a ? 1 : 0 });
 }
 

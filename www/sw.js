@@ -163,6 +163,7 @@ MODULES.push('inn_night'); // nuit à l'auberge
 MODULES.push('mate_bed', 'mate_fire', 'mate_heal', 'mate_order', 'mate_order_lines', 'mate_talk', 'mate_talk_lines', 'mate_town', 'mate_voice'); // vie du groupe
 MODULES.push('tid_known'); // nouvelles déjà sues
 MODULES.push('talk_thread', 'talk_reply'); // fil de la conversation
+MODULES.push('guild_den', 'guild', 'guild_job', 'guild_night', 'guild_find', 'guild_hero', 'guild_talk', 'guild_fx'); // faction de voleurs
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

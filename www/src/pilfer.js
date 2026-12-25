@@ -53,7 +53,7 @@ export function markFor(s, i) {
     if (j === i || Math.abs(d.getInt16(b + 6, true) - y) > PILFER.reach || Math.abs(d.getInt16(b + 4, true) - x) > PILFER.reach) continue;
     const n = getNpc(s, j, V), q = s.ext[j] || {}; if (!human(n) || (s.rt && s.rt[j] && s.rt[j].in) || roomAt.apart(me.gridX, y, n.gridX, n.gridY)) continue;
     const r = npcRole(n, q); if (r === 'guard') guards.push([n.gridX, n.gridY]);
-    if (j === s.playerIdx ? !heroMark(s) : n.bitFlags & (FL.HOSTILE | FL.ASLEEP) || (n.ageLife & 7) < 3 || q.follow || r === 'guard' || r === 'king') continue;
+    if (j === s.playerIdx ? !heroMark(s) || (e.grp !== undefined && s.w && s.w.hb && s.w.hb[0] === e.grp) : n.bitFlags & (FL.HOSTILE | FL.ASLEEP) || (n.ageLife & 7) < 3 || q.follow || r === 'guard' || r === 'king') continue;
     L.push(j);
   }
   for (const j of L) {
