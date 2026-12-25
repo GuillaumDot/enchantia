@@ -32,7 +32,7 @@ export function saidFx(ctx, L, s, dt) {
 function say(ctx, L, s, q, m, o, me) {
   const u = m.userData, hero = q.i === s.playerIdx || q.to === s.playerIdx, h = q.i * 31 + q.text.length;
   const two = q.show !== undefined, t = two ? q.show : q.text; // entre habitants : tout, des bribes, ou rien (un murmure et des gestes)
-  if (!q.mute && t) showBark(L.b, m, t, false, 0, two ? showBark.HEARD : q.to ?? -1); if (two && t && me) holdLook(me, { m, sec: SAID.talk, pri: 0, h: 1.6 }); // le héros tourne la tête vers qui il écoute
+  if (!q.mute && t) showBark(L.b, m, t, false, 0, two ? showBark.HEARD : q.to ?? -1, two && t !== q.text); if (two && t && me) holdLook(me, { m, sec: SAID.talk, pri: 0, h: 1.6 }); // le héros tourne la tête vers qui il écoute
   u.talkT = SAID.talk; if (!(u.fgT > 4)) u.fgT = 4; // pas de petit geste d'attente par-dessus la phrase
   if (!o || s.combat || dist(m, o) > (q.call ? 99 : SAID.far)) { if (!s.combat) chatLook.say(m, q.text, '', h); return; }
   if (hero && !q.meet) { // la main de celui qui parle, les yeux sur l'autre ; le héros reste où il est, tourné où il veut

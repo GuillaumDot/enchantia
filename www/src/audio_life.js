@@ -16,7 +16,7 @@ import { loopIt } from './audio_files.js';
 import { FAUNA, FAUNA_KINDS } from './fauna.js';
 
 const N = {}, R2 = 18 * 18, rnd = playSynth.rnd, CHAT = ['chat', 'yes', 'chat', 'laugh', 'ask', 'chat', 'chuckle', 'think', 'chat', 'no'];
-const barkOf = (ctx, m) => { const b = ctx.barks && ctx.barks.slots && ctx.barks.slots.find((x) => x.mesh === m && x.life > 0); return b && b.d ? b.d.textContent : ''; };
+const barkOf = (ctx, m) => { const b = ctx.barks && ctx.barks.slots && ctx.barks.slots.find((x) => x.mesh === m && x.life > 0); return b ? b.text : ''; };
 const L = { t: 0, from: 0, next: new Map(), talk: new Map(), eco: new Map(), ans: [], gap: 0, river: null, rt: 0, rd: 99 };
 // [volume du pas, hauteur, 1 = sabot / 2 = reptation] par espèce ; humains : héros 0,8, autres 0,5, enfants plus légers
 const STEP = { cow: [0.6, 0.7, 1], horse: [0.7, 0.75, 1], stag: [0.4, 0.9, 1], boar: [0.45, 0.85, 1], pig: [0.4, 0.95, 1], goat: [0.3, 1.15, 1], sheep: [0.3, 1.1, 1],
