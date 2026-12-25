@@ -5,11 +5,11 @@ import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
 import { roomAt } from './interiors.js';
 
-export const CHIP = Object.freeze({ far: 7, max: 4 }); // cases ; ardoises à l'écran
+export const CHIP = Object.freeze({ far: 7, max: 4, top: 92 }); // cases ; ardoises à l'écran ; px : pas sous la boussole
 const N = {}, _v = new THREE.Vector3();
 const CSS = `.slt-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2;transition:opacity .3s}.cine-on .slt-layer,body.seal-open .slt-layer,body.pk-on .slt-layer,body.rd-on .slt-layer,body.bd-on .slt-layer{opacity:0}
-.slt{position:absolute;left:0;top:0;display:none;padding:2px 9px 3px;border:2px solid #7a5836;border-radius:4px;background:#262b2ee8;color:#ece8dc;text-align:center;white-space:nowrap;font:11px/1.15 'IM Fell English SC',Georgia,serif;box-shadow:0 2px 6px #000a;will-change:transform}
-.slt b{display:block;font-size:19px;line-height:1;font-weight:400}`;
+.slt{position:absolute;left:0;top:0;display:none;padding:2px 9px 3px;border:2px solid #7a5836;border-radius:4px;background:#262b2ee8;color:#ece8dc;text-align:center;white-space:nowrap;font:12px/1.15 'IM Fell English SC',Georgia,serif;box-shadow:0 2px 6px #000a;will-change:transform}
+.slt b{display:block;font-size:20px;line-height:1;font-weight:400}`;
 
 function ui(app) {
   if (app.slt !== undefined) return app.slt; if (typeof document === 'undefined' || !app.ctx) return (app.slt = null);
@@ -24,9 +24,9 @@ export function stepSlateUi(app, it) {
     const cam = app.ctx.camera, W = app.ctx.canvas.clientWidth, H = app.ctx.canvas.clientHeight;
     for (const q of G.at) {
       if (k >= CHIP.max) break; const P = q.P; if (Math.max(Math.abs(P.x - p.gridX), Math.abs(P.y - p.gridY)) > CHIP.far || (it && (P.rm ? it.kind === 'room' && it.rid === P.rm.id : it.kind === 'use' && it.id === P.sid))) continue;
-      _v.set(q.x, q.y, q.z).project(cam); if (_v.z > 1 || Math.abs(_v.x) > 0.96 || Math.abs(_v.y) > 0.92) continue; const c = U.L[k++], say = q.w.lead + q.w.h + (P.rm ? P.fr : '');
+      _v.set(q.x, q.y, q.z).project(cam); const y = (-_v.y * 0.5 + 0.5) * H; if (_v.z > 1 || Math.abs(_v.x) > 0.94 || y < CHIP.top || _v.y < -0.92) continue; const c = U.L[k++], say = q.w.lead + q.w.h + (P.rm ? P.fr : '');
       if (c.say !== say) { c.say = say; c.t.textContent = P.rm ? `${P.fr} · ${q.w.lead}` : q.w.lead; c.h.textContent = q.w.h; } if (!c.on) { c.on = true; c.d.style.display = 'block'; }
-      c.d.style.transform = `translate3d(${((_v.x * 0.5 + 0.5) * W).toFixed(1)}px,${((-_v.y * 0.5 + 0.5) * H).toFixed(1)}px,0) translate(-50%,-100%)`;
+      c.d.style.transform = `translate3d(${((_v.x * 0.5 + 0.5) * W).toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-100%)`;
     }
   }
   for (let j = k; j < CHIP.max; j++) if (U.L[j].on) { U.L[j].on = false; U.L[j].d.style.display = 'none'; }

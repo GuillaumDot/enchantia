@@ -87,7 +87,7 @@ function due(s, P, i) {
     const to = m.tx === undefined ? here : [m.tx, m.ty], u = SHOP.long[m.k], left = m.t > now ? Math.min(SHOP.least, m.t - now) : SHOP.stop; w = walk(to, W);
     t = now + walk(here, to) + (u && m.k !== 'quest' ? 0 : left + Math.max(0, m.S.length - 1 - m.si) * SHOP.stop); t = Math.max(t, m.born + (u || SHOP.usual) - w);
   }
-  if (!onDuty(s, P, i, t) || !onDuty(s, P, i, t + w + (why === 'errand' ? SHOP.least : 0))) { // entre-temps, l'heure de fermer
+  if (!onDuty(s, P, i, t) || !onDuty(s, P, i, t + w + SHOP.least)) { // entre-temps, l'heure de fermer
     while (t < now + SHOP.span && onDuty(s, P, i, t)) t += SHOP.step; while (t < now + SHOP.span && !onDuty(s, P, i, t)) t += SHOP.step;
     if (t >= now + SHOP.span) return { i, at: null, why }; w = P.k === 'inn' && e.house && roomAt(e.house[0], e.house[1]) === P.rm ? 0 : walk(e.home || here, W);
   }

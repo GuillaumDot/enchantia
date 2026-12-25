@@ -29,6 +29,17 @@
   "shot": "/mnt/project-files/rendu/ardoise_etal_jeu.png"
  },
  {
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].find((x) => /Regarder l'étal/i.test(x.textContent)); if (!b) return 'pas de bouton'; for (const t of ['pointerdown', 'pointerup']) b.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 7 })); b.click(); return b.textContent; })()"
+ },
+ {
+  "wait": 3,
+  "eval": "(() => { const e = document.querySelector('.loot'); return e && !e.hidden ? [e.querySelector('.loot-hd b').textContent, (e.querySelector('.loot-sub') || {}).textContent] : 'fenêtre fermée'; })()",
+  "shot": "/mnt/project-files/rendu/ardoise_etal_fenetre.png"
+ },
+ {
+  "eval": "import('./src/ui_loot.js').then((m) => { m.closeLootWindow(app); return 1; })"
+ },
+ {
   "eval": "(() => { const L = [...__SH.shopsOf(s).values()].filter((P) => P.rm && __SW.shopWords(s, P) && Math.max(Math.abs(P.x - 28), Math.abs(P.y - 53)) < 30), P = L.find((q) => q.k === 'smith') || L[0]; if (!P) return ['aucune maison fermée', __list()]; window.__P = P; window.__cam = null; __put(P.rm.out[0], P.rm.out[1]); return [P.fr, P.rm.out, P.rm.in, __SW.shopWords(s, P)]; })()"
  },
  {
