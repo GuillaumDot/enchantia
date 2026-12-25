@@ -39,7 +39,7 @@ function lazyBones() { if (!this.own.rest) BONES.call(this); }
 sleepWhenHidden.crowd = (mesh, u, tk, k) => {
   if (!u.thin && (u.thk === undefined || u.thk === false)) { u.rest = false; return; }
   if (!mesh.visible || !u.thin) u.seen = 0; else if (tk) u.seen = (u.seen | 0) + 1;
-  u.rest = u.seen > 1 && !tk && !((u.spd || 0) > 0.02);
+  u.rest = u.seen > 1 && !tk && !u.seat && !((u.spd || 0) > 0.02);
   if (u.thk === u.thin && k % 90) return; u.thk = u.thin;
   mesh.traverse((o) => {
     if (o.skeleton && !o.skeleton.own) { o.skeleton.own = u; o.skeleton.update = lazyBones; }

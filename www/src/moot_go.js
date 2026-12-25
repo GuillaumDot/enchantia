@@ -11,7 +11,7 @@ import { stepMind } from './mind.js';
 import { isWatch } from './law_npc.js';
 import { bondOf } from './npc_bonds.js';
 import { tradeOf } from './livelihood.js';
-import { freeAt } from './crown.js';
+import { freeAt } from './crown.js'; import { realX } from './fold.js';
 import { wardKind } from './ward.js';
 import { upOf, goDown } from './ward_wall.js';
 import { aboard, alight } from './cart_lift.js';
@@ -48,7 +48,7 @@ function muster(s, it, m) {
   }
   for (let i = 0; i < s.npcCount; i++) {
     if (T.G.has(i) || !comes(s, i, it.t, band, all)) continue; const n = getNpc(s, i, N), kid = (n.ageLife & 7) < 3; if (it.k === 'rope' && kid) continue;
-    const d = cheb(n.gridX, n.gridY, m.x, m.y); if (d > (all ? CROWD.all : CROWD.home) && band < 0) continue; const b = acc >= 0 ? bondOf(s, acc, i) : '', v = personIs(s, it.b) === i;
+    const d = cheb(all ? realX(n.gridX) : n.gridX, n.gridY, m.x, m.y); if (d > (all ? CROWD.all : CROWD.home) && band < 0) continue; const b = acc >= 0 ? bondOf(s, acc, i) : '', v = personIs(s, it.b) === i;
     L.push([v || b === 'kin' ? -100 : b === 'friend' ? -40 : all && kid ? -20 : all && isWatch(s, i, n) ? 40 : 0, d + (hash2D(n.entityId, it.i, s.seed) >>> 0) % 24, i]);
   }
   L.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -75,7 +75,7 @@ function crowd(s, it, dt) {
     const q = T.G.get(i); if (!q) continue; const n = getNpc(s, i, N); if (all && dt < q.go) q.go = leave(s, n, q); if (dt < q.go) continue; if (!(n.bitFlags & FL.ALIVE)) { T.G.delete(i); continue; } // il a bougé depuis l'appel : on compte d'où il est
     if (q.role === 'accused' || q.role === 'post') free(s, i, n, it);
     if (aboard(s, i)) { const c = cartsOf(s).find((o) => o.id === s.ext[i].lift[0]); if (c) alight(s, c, i, 'here'); } // il a oublié l'heure : il saute de la charrette
-    if (cheb(n.gridX, n.gridY, q.x, q.y) <= 2) continue; const unseen = blind || cheb(n.gridX, n.gridY, hx, hy) > NEAR; if (!unseen) continue; // il marche de lui-même
+    if (cheb(n.gridX, n.gridY, q.x, q.y) <= 2) continue; const unseen = blind || cheb(realX(n.gridX), n.gridY, hx, hy) > NEAR; if (!unseen) continue; // il marche de lui-même
     if (upOf(s, i)) { goDown(s, i); continue; } // du haut du rempart, par l'escalier
     const c = blind || cheb(q.x, q.y, hx, hy) > NEAR ? (dt > -8 ? [q.x, q.y] : null) : edge(s, q, n, hx, hy); if (!c) continue;
     setNpc(s, i, { gridX: c[0], gridY: c[1], bitFlags: getNpc(s, i, N).bitFlags & ~FL.ASLEEP }); if (s.rt) s.rt[i] = undefined;
@@ -103,16 +103,20 @@ mootSeat.all = (s, x, y, r = CROWD.far) => { let k = 0; if (s._moot) for (const 
 
 // Pose les crochets, une fois par monde (idempotent).
 export function installMootGo(s) {
-  stepMoots.crowd = crowd; wardKind.off = (s2, i) => !!goes(s2, i); // appelé sur la place, le guetteur laisse son quart et descend du rempart
+  stepMoots.crowd = crowd; wardKind.off = (s2, i) => { const A = s2.wd && s2.wd.al, e = s2.ext[i]; return !!goes(s2, i) && !(A && e && A[e.town] > s2.tick); }; // appelé sur la place, le guetteur laisse son quart et descend du rempart ; l'alerte donnée, il y retourne
   const D = stepNpcRoutines.drive; if (!D || !D.moot) { const f = Object.assign((s2, i, n, r, act) => { const q = goes(s2, i), w = q && mootNext(s2, n, q); return q ? { act: 'moot', tx: w[0], ty: w[1], fx: q.fx, fy: q.fy, with: -1, verb: '' } : D ? D(s2, i, n, r, act) : null; }, D || {}, { moot: 1 }); stepNpcRoutines.drive = f; }
   stepMind.due = (s2, i) => !!goes(s2, i) || speaks(s2, i); const H = stepMind.hold; if (!H || !H.moot) { const f = Object.assign((s2, i) => !!goes(s2, i) || (H ? H(s2, i) : false), H || {}, { moot: 1 }); stepMind.hold = f; }
   return s;
 }
 installMootGo.crowd = crowd;
-// La séance levée, l'orateur venu de loin (le roi : son château est hors les murs) rentre par le chemin de la place ; sa routine butait contre le rempart.
-stepMoots.back = (s, it, i) => {
-  const T = s._moot, q = T && T.G.get(i); if (!q || q.role !== 'speaker' || it.t >= MOOT.camp) return; const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || cheb(n.gridX, n.gridY, q.ox, q.oy) < 16 || mootFar(s, n.gridX, n.gridY, q.ox, q.oy) < 0) return;
-  (T.led || (T.led = new Map())).set(i, { x: q.ox, y: q.oy, end: bookMoot.clock(s) + 100, back: 1 });
+// La séance levée, l'orateur et les siens, venus de loin (le roi : son château est hors les murs), rentrent par le chemin de la place ; leur routine
+// butait contre le rempart.
+stepMoots.back = (s, it) => {
+  const T = s._moot; if (!T || it.t >= MOOT.camp) return;
+  for (const [i, q] of T.G) {
+    if (q.id !== it.i || (q.role !== 'speaker' && q.role !== 'kin')) continue; const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || cheb(n.gridX, n.gridY, q.ox, q.oy) < 16 || mootFar(s, n.gridX, n.gridY, q.ox, q.oy) < 0) continue;
+    (T.led || (T.led = new Map())).set(i, { x: q.ox, y: q.oy, end: bookMoot.clock(s) + 100, back: 1 });
+  }
 };
 // Attend-on encore l'orateur ou l'accusé, que le héros voit venir ?
 stepMoots.wait = (s, it) => {

@@ -6,7 +6,7 @@
 // brigands) : on passe alors sans être vu, ou on le réveille en le frôlant. Le héros approché la nuit s'entend demander « Qui va là ? ».
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js'; import { realX } from './fold.js';
-import { wd, wardOf, placeById, WARD, onWatch, dozing, night, raiseWard, assignWatch } from './ward.js';
+import { wd, wardOf, placeById, WARD, onWatch, dozing, night, raiseWard, assignWatch, wardKind } from './ward.js';
 import { postOf, postsOf } from './ward_posts.js';
 import { upOf, goUp, installWalls, stepWalls } from './ward_wall.js';
 import { gateShut, gateOpenNow } from './ward_gate.js';
@@ -152,7 +152,7 @@ export function stepWatch(s) {
       if (n.bitFlags & FL.ASLEEP) { if (upOf(s, i) === undefined) continue; setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); }
       if (cheb(n, p) > POP && upOf(s, i) === undefined && !(n.bitFlags & FL.COMBAT)) toPost(s, i, n, e);
       eyes.push(i);
-    }
+    } else if (wardKind.off && !(n.bitFlags & FL.ASLEEP) && wardKind.off(s, i)) eyes.push(i); // appelé sur la place (moot_go.js), il n'est plus à son poste mais il a des yeux
   }
   s.lamps = lampsOf(s, eyes);
   if (!eyes.length) return 0;

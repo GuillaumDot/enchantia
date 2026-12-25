@@ -64,5 +64,5 @@ function hold(s, it, dt) {
     if (live && q.say) { T.said.set(it.t, { idx: q.i, say: q.say, day: s.day }); tell(s, it, q.k || 'say', { idx: q.i, to: q.to ?? -1, line: q.say, tone: q.tone || '' }); }
   }
   if (!over && !it.off) return 0;
-  if (K.end) K.end(s, it); if (mootOn.hero(s, it, 40)) tell(s, it, 'end'); if (stepMoots.back) stepMoots.back(s, it, B[0].i); bookMoot.drop(s, it); return 1;
+  if (K.end) K.end(s, it); if (mootOn.hero(s, it, 40)) tell(s, it, 'end'); if (stepMoots.back) stepMoots.back(s, it); bookMoot.drop(s, it); return 1;
 }

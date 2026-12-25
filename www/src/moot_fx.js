@@ -49,6 +49,13 @@ function speak(app, s, e) {
   const m = app.ctx.entityMeshes.get(getNpc(s, e.idx, N).entityId); if (!m || !m.visible || !app.ctx.barks) return 0;
   const t = e.idx === s.playerIdx ? e.line : voiced(s, e.idx, e.line, hash2D(e.id, e.tick, 0x51) >>> 0); showBark(app.ctx.barks, m, t, e.tone === 'boo' || e.k === 'verdict', 0, showBark.HEARD); m.userData.talkT = Math.min(5, 1.2 + t.length * 0.06); return 1;
 }
+// Combien de gens du roi sont devant le héros (k, à chaque minute) : la foule paraît en quelques secondes et s'éclaircit un par un quand elle se
+// disperse, par le fond, au lieu de disparaître d'un coup (npc_life.budget). Finie, l'appareil qui avait peiné a droit à un nouvel essai (gfx_perf.js).
+function throng(ctx, k) {
+  const o = ctx.mootK || 0; ctx.mootK = k > o ? Math.min(k, o + 8) : Math.max(k, o - 1);
+  if (o && !ctx.mootK && ctx.throngMax < 64) ctx.throngMax += 16;
+}
+
 // Chaque image, avec les événements du cœur. Rend le nombre de paroles montrées.
 export function feedMootFx(app, ev) {
   const s = app.state, ctx = app.ctx; if (!s || !ctx || !ctx.entityMeshes || !s.w || !s.w.mt || !(s.playerIdx >= 0) || typeof document === 'undefined') return 0;
@@ -68,7 +75,7 @@ export function feedMootFx(app, ev) {
     else if (e.k === 'drop') { bell(m, 1, 0.6); if (d <= 24 && !(it && personIs(s, it.a) === s.playerIdx)) fadeTransition(null, '#000', 700); } // rien à voir : le noir, la cloche
   }
   holdSheet(app, s); gallows(ctx, s, h);
-  if (app.mootT !== (s.tick / 10 | 0)) { app.mootT = s.tick / 10 | 0; ctx.mootK = mootSeat.all(s, h.gridX, h.gridY); const tn = townHere(s), on = s.w.mt.L.find((q) => q.n > 0 && mootOn.hero(s, q, MFX.hear)), O = on && mootSpot(on); if (ctx.barks) ctx.barks.hush = O ? [O.x * C, O.y * C, MFX.hush] : null; // pendant la séance, on se tait autour, et le héros reste debout (wait_anim.js)
+  if (app.mootT !== (s.tick / 10 | 0)) { app.mootT = s.tick / 10 | 0; throng(ctx, mootSeat.all(s, h.gridX, h.gridY)); const tn = townHere(s), run = s.w.mt.L.filter((q) => q.n > 0 && mootOn.hero(s, q, MFX.hear)), on = run.find((q) => q.k !== 'post') || run[0], O = on && mootSpot(on); if (ctx.barks) ctx.barks.hush = O ? [O.x * C, O.y * C, MFX.hush, on.k !== 'post'] : null; // pendant la séance, on se tait autour, et le héros reste debout (wait_anim.js)
     if (tn !== app.mootTn) { app.mootTn = tn; const q = tn >= 0 && !cell && mootOn.next(s, tn); if (q && personIs(s, q.a) !== s.playerIdx) toast(app, mootLine(s, q)); } } // en entrant : ce qui se prépare sur la place
   return n;
 }
@@ -85,3 +92,4 @@ function gallows(ctx, s, h) { // dressée la veille au soir, sur la case de la c
     if (g.a && g.t0 > 0) { const k = Math.min(1, (T - g.t0) / MFX.rise); g.a.position.y = g.y - 3.6 * (1 - k) ** 2; if ((k * 6 | 0) !== g.n) { g.n = k * 6 | 0; playAt('syn_build', g.a.position.x, 1.5, g.a.position.z, 0.5, 0.9 + (g.n & 1) * 0.12); } if (k >= 1) g.t0 = -99; } // on la dresse sous ses yeux
   }
 }
+feedMootFx.throng = throng;

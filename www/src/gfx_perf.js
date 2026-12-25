@@ -53,7 +53,7 @@ export function stepPerf(ctx, dt, onDowngrade) { // 0 allocation par frame (hors
     if (p.et >= EVAL_S) { adapt(p, p.en / p.et); p.et = 0; p.en = 0; }
   }
   if (p.n === WIN && p.fps < LOW_FPS * p.k && ctx.tier > 0 && p.cool === 0 && p.scale <= SCALE_MIN + 0.01) {
-    if ((p.low += dt) > LOW_HOLD_S && ctx.mootK > 0 && (ctx.throngMax ?? 64) > 16) { p.low = 0; p.cool = 2; ctx.throngMax = (ctx.throngMax ?? 64) - 16; } // la foule du roi pèse trop pour cet appareil : moins de corps d'abord (npc_life.js), la qualité ensuite
+    if ((p.low += dt) > LOW_HOLD_S && ctx.throngOn && (ctx.throngMax ?? 64) > 16) { p.low = 0; p.cool = 2; ctx.throngMax = (ctx.throngMax ?? 64) - 16; } // la foule du roi pèse trop pour cet appareil : moins de corps d'abord (npc_life.js), la qualité ensuite
     else if (p.low > LOW_HOLD_S) { p.low = 0; p.cool = COOLDOWN_S; p.downgrades++; p.n = 0; p.sum = 0; p.dts.fill(0); p.scale = 1; p.bad = 0; p.good = 0; if (onDowngrade) onDowngrade(ctx.tier - 1); }
   } else p.low = Math.max(0, p.low - dt * 0.5);
   if (p.el && p.t > 0.5) {
