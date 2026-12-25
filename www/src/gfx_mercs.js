@@ -9,7 +9,7 @@ import { groundSmooth } from './loco.js';
 import { SETTLEMENTS } from './settlement.js';
 import { recOf } from './causes.js';
 import { nearTown } from './zone_ledger.js';
-import { BANDS, mercAt, crewOf } from './merc.js';
+import { BANDS, mercAt, crewOf, campSpot } from './merc.js';
 
 const FAR = 46, WOOD = [0.2, 0.14, 0.09], CANVAS = new THREE.Color(0x8c8064), col = new THREE.Color(); let MAT = null;
 const rgb = (hex, k = 1) => { col.setHex(hex); return [col.r * k, col.g * k, col.b * k]; };
@@ -50,7 +50,7 @@ export function syncMercs(ctx, B, s, p, H) {
   if (!ctx.hmap.win) return 0; // le relief n'est pas encore lu (partie reprise) : une demi-seconde plus tard
   const M = mercAt(s), K = ctx.mercs || (ctx.mercs = new Map()); let n = 0; const live = new Set();
   if (M && p.gridX >= -1024) for (const gid in M.g) {
-    const C = M.g[gid]; if (C.w || Math.abs(C.x - p.gridX) > FAR || Math.abs(C.y - p.gridY) > FAR) continue; const L = crewOf(s, gid), men = L.length, beds = [...new Map(L.map((i) => s.ext[i].home).filter(Boolean).map((b) => [String(b), b])).values()], sig = [C.nm, C.x, C.y, beds].join(); live.add(gid); n++;
+    const C = M.g[gid]; if (C.w || Math.abs(C.x - p.gridX) > FAR || Math.abs(C.y - p.gridY) > FAR) continue; const L = crewOf(s, gid), men = L.length, beds = [...new Map(L.map((i) => campSpot.of(s.ext[i])).filter(Boolean).map((b) => [String(b), b])).values()], sig = [C.nm, C.x, C.y, beds].join(); live.add(gid); n++;
     let o = K.get(gid); if (o && o.userData.sig !== sig) { ctx.scene.remove(o); o.geometry.dispose(); o = null; } if (!o) { o = build(ctx, C, beds); o.userData.sig = sig; ctx.scene.add(o); K.set(gid, o); }
     const id = 'mc' + gid, r = recOf(s, gid) || {}, put = (k, key, a, d, rot, sc) => { const x = C.x + Math.cos(a) * d, y = C.y + Math.sin(a) * d; return H.want(ctx, B, id + k, key, x * 2, groundSmooth(ctx.hmap, x * 2, y * 2), y * 2, rot, sc); };
     const f = put('f', 'campfire_01', 0, 0, 0.6); if (f && ctx.fireFx && !ctx.fireFx.sp.some((q) => q.a === f)) ctx.fireFx.sp.push({ a: f, an: [0, 0.3, 0, 1] });

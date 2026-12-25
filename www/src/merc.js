@@ -16,7 +16,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { getCell, checkClearance } from './grid.js';
 import { registry, recOf, groupsOf } from './causes.js';
 import { settled, roadNear } from './habitat.js';
-import { spawnSubject } from './crown.js';
+import { spawnSubject, freeAt } from './crown.js';
 import { inView, toCivil } from './cause_acts.js';
 import { outfitNpc } from './outfit.js';
 import { living, nearTown } from './zone_ledger.js';
@@ -55,7 +55,7 @@ export function campSpot(s, T, x, y, seed = 0) {
   const was = s.grid.sparse, a0 = Math.hypot(x - T.x, y - T.y) > 4 ? Math.atan2(y - T.y, x - T.x) : (hash2D(T.id, seed, s.seed ^ 0x3e2c) >>> 0) % 628 / 100; let out = null, bd = 1e9; if (!was) getCell.sparse(s.grid, true);
   for (let r = T.r + 13; r <= T.r + 40 && bd > MERC.flat; r += 5) for (let k = 0; k < 17 && bd > MERC.flat; k++) {
     const a = a0 + ((k + 1) >> 1) * (k & 1 ? 0.35 : -0.35), cx = Math.round(T.x + Math.cos(a) * r), cy = Math.round(T.y + Math.sin(a) * r);
-    if (settled(cx, cy, 5) || !checkClearance(s.grid, cx, cy, 4) || Object.values((mercAt(s) || { g: {} }).g).some((C) => Math.hypot(C.x - cx, C.y - cy) < 18) || roadNear(cx, cy).d < 6) continue;
+    if (settled(cx, cy, 5) || !checkClearance(s.grid, cx, cy, 4) || Object.values((mercAt(s) || { g: {} }).g).some((C) => Math.hypot(C.x - cx, C.y - cy) < 18 || (C.w && Math.hypot(C.w.b[0] - cx, C.w.b[1] - cy) < 18)) || roadNear(cx, cy).d < 6) continue;
     let lo = 1e9, hi = -1e9; for (let m = 0; m < 9; m++) { const [px, py] = m ? campSpot.bed({ x: cx, y: cy }, m - 1) : [cx, cy], h = heightAt(s.grid, px, py); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (hi - lo < bd) { bd = hi - lo; out = [cx, cy]; } // le premier sol plat venu, sinon le moins pentu
   }
@@ -65,19 +65,24 @@ export function campSpot(s, T, x, y, seed = 0) {
 const RING = [6, 0, 4, 7, 5, 3, 1, 2]; // le nord d'abord, le sud en dernier : le cercle s'ouvre au sud, on voit le feu en arrivant
 campSpot.bed = (C, m) => { const a = RING[m & 7] * Math.PI / 4 + (m > 7 ? 0.4 : 0), r = m > 7 ? MERC.ring + 2 : MERC.ring; return [C.x + Math.round(Math.cos(a) * r), C.y + Math.round(Math.sin(a) * r)]; };
 
+const bedAt = (s, C, m) => { const b = campSpot.bed(C, m); return m > 7 ? freeAt(s, b[0], b[1]) : b; }; // la neuvième sort du terrain que campSpot a sondé : au sec
+// Sa couche au camp : à bord d'une charrette, ext.home suit la charrette et la couche attend dans ext.lift (cart_lift.js).
+campSpot.of = (e) => (e.lift ? [e.lift[3], e.lift[4]] : e.home);
 // La première couche que personne n'occupe : une recrue, un homme loué qui rentre.
-campSpot.free = (s, gid, i) => { const C = mercAt(s).g[gid], T = new Set(crewOf(s, gid).filter((j) => j !== i).map((j) => String(s.ext[j].home))); for (let m = 0; m < MERC.men; m++) { const b = campSpot.bed(C, m); if (!T.has(String(b))) return b; } return campSpot.bed(C, 0); };
+campSpot.free = (s, gid, i) => { const C = mercAt(s).g[gid], T = new Set(crewOf(s, gid).filter((j) => j !== i).map((j) => String(campSpot.of(s.ext[j])))); for (let m = 0; m < MERC.men; m++) { const b = bedAt(s, C, m); if (!T.has(String(b))) return b; } return campSpot.bed(C, 0); };
 // Les feux des camps plantés, [x, y, x, y…] : on ne marche pas dedans (merc_tick.installMercs). Refait quand un camp se plante ou se lève.
 const FIRES = new WeakMap(); // monde -> { F } : lu à chaque pas de chacun, d'où la boîte plutôt qu'un champ de l'état
 campSpot.fires = (s) => { let q = FIRES.get(s); if (!q) FIRES.set(s, q = { F: null }); if (!q.F) { const M = mercAt(s); q.F = []; if (M) for (const g in M.g) if (!M.g[g].w) q.F.push(M.g[g].x, M.g[g].y); } return q; };
+let W0 = null, Q0 = null; // le dernier monde lu, pour ne pas le rechercher à chaque pas
+campSpot.burns = (s, x, y) => { if (s !== W0) { W0 = s; Q0 = campSpot.fires(s); } const F = Q0.F || campSpot.fires(s).F; for (let k = 0; k < F.length; k += 2) if (F[k] === x && F[k + 1] === y) return true; return false; };
 campSpot.moved = (s) => { const q = FIRES.get(s); if (q) q.F = null; };
 
 // La compagnie plante son camp en (x, y) : feu au milieu, chacun sa couche. Qui est loin et hors de la vue y est déjà.
 export function pitch(s, gid, x, y) {
   const C = mercOf(s).g[gid], r = recOf(s, gid); C.x = x; C.y = y; C.w = null; if (r) r.p = [x, y]; campSpot.moved(s);
   crewOf(s, gid).forEach((i, m) => {
-    const e = s.ext[i], b = campSpot.bed(C, m), n = getNpc(s, i, N); Object.assign(e, { den: [x, y], hearth: [x, y], home: b, work: [x + Math.sign(b[0] - x) * 5, y + Math.sign(b[1] - y) * 5], wf: [x + (b[0] - x) * 4, y + (b[1] - y) * 4] });
-    if (s.rt) s.rt[i] = null; if (!inView(s, n.gridX, n.gridY) && !inView(s, b[0], b[1]) && Math.hypot(n.gridX - x, n.gridY - y) > 6) { setNpc(s, i, { gridX: b[0], gridY: b[1] }); zoneGraph.stamp(s, i); }
+    const e = s.ext[i], b = bedAt(s, C, m), n = getNpc(s, i, N), L = e.lift; if (L) { L[3] = b[0]; L[4] = b[1]; } Object.assign(e, { den: [x, y], hearth: [x, y], home: L ? e.home : b, work: [x + Math.sign(b[0] - x) * 5, y + Math.sign(b[1] - y) * 5], wf: [x + (b[0] - x) * 4, y + (b[1] - y) * 4] });
+    if (L) return; if (s.rt) s.rt[i] = null; if (!inView(s, n.gridX, n.gridY) && !inView(s, b[0], b[1]) && Math.hypot(n.gridX - x, n.gridY - y) > 6) { setNpc(s, i, { gridX: b[0], gridY: b[1] }); zoneGraph.stamp(s, i); }
   });
   const g = groupsOf(s).G.get(+gid); if (g) { g.x = x; g.y = y; } return C;
 }
@@ -104,7 +109,7 @@ export function enlist(s, i, gid) {
 }
 // i raccroche : il retrouve sa maison et son métier, ou mendie au bourg le plus proche (le roi y recrute : la boucle se ferme).
 export function discharge(s, i) {
-  const e = s.ext[i], gid = e.grp, n = getNpc(s, i, K), g = groupsOf(s).G.get(gid); delete e.job; delete e.wf; delete e.mcTo; const T = toCivil(s, i, n.gridX, n.gridY); outfitNpc(s, i);
+  const e = s.ext[i], gid = e.grp, n = getNpc(s, i, K), g = groupsOf(s).G.get(gid); delete e.job; delete e.wf; delete e.mcTo; const T = toCivil(s, i, n.gridX, n.gridY); if (e.lift && e.home) { e.lift[3] = e.home[0]; e.lift[4] = e.home[1]; } outfitNpc(s, i);
   if (g) { g.ids = g.ids.filter((j) => j !== i); g.n = g.ids.length; } if (s.rt) s.rt[i] = null; return T;
 }
 export const landOf = (x, y) => (SETTLEMENTS[nearTown(x, y)].zone >= 4 ? 1 : 0); // les deux îles : on ne va pas chercher un contrat de l'autre côté du détroit

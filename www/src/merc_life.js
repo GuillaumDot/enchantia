@@ -12,6 +12,7 @@ import { townNear, roadNear } from './habitat.js';
 import { townOf, goodPrice, townPay } from './economy.js';
 import { inView, toOutlaw, relead } from './cause_acts.js';
 import { willOf } from './mind_will.js';
+import { isRoyal } from './royals.js';
 import { volunteers } from './zone_raid.js';
 import { living } from './zone_ledger.js';
 import { MERC, mercOf, mercAt, crewOf, captainOf, campSpot, found, enlist, discharge, landOf } from './merc.js';
@@ -54,7 +55,7 @@ function wages(s, C, r, L) { // la solde ; ce qui dépasse leurs besoins, ils le
 }
 
 // Qui s'enrôlerait près de (x, y) : des volontaires sans attaches du bourg voisin, des déserteurs qui vivent dans les bois.
-const busy = (s, i, e) => e.cart !== undefined || !!(e.walk || e.lift || e.jt || e.mj || e.mp || e.guet) || !!missionOf(s, i); // un attelage, un patron, une mine, un guet, une ambassade : il a déjà donné sa parole
+const busy = (s, i, e) => e.cart !== undefined || !!(e.walk || e.lift || e.jt || e.mj || e.mp || e.guet || e.plot) || isRoyal(s, i) || !!missionOf(s, i); // un prince, un comploteur, un attelage, un patron, une mine, un guet, une ambassade : il a déjà donné sa parole
 export function hopefuls(s, x, y, max = 3) {
   const T = (townNear(x, y, null) || {}).T, out = [];
   for (let i = 0; i < s.npcCount && out.length < max; i++) { const e = s.ext[i]; if (!e || e.was !== 'soldier' || e.grp !== undefined || e.follow || !living(s, i)) continue; const n = getNpc(s, i, N); if (Math.hypot(n.gridX - x, n.gridY - y) <= LIFE_M.lure && !inView(s, n.gridX, n.gridY)) out.push(i); }
@@ -71,12 +72,12 @@ const unroll = (s, M, gid, r, own) => { const he = M.he; if (!he || he[0] !== +g
 // Affamée et sans honneur, la compagnie se fait bande : elle rançonne la route la plus proche. On saura d'où elle vient (causes.ORIGIN.merc).
 export function turnBand(s, gid) {
   const M = mercAt(s), C = M.g[gid], r = recOf(s, gid), L = crewOf(s, gid), w = roadNear(C.x, C.y), den = [C.x, C.y], T = (townNear(C.x, C.y, null) || {}).T; if (w.r < 0) return false; if (C.k) finish(s, gid, 'gone');
-  sign.tell(s, 'band', gid, { n: L.length, at: T ? T.id : -1 }); sever(s, gid); unroll(s, M, gid, r, false); campSpot.moved(s); delete M.g[gid]; Object.assign(r, { k: 'band', st: 'ambush', d: s.day, o: ['merc', T ? T.id : -1], t: ['r', w.r], w: [w.x, w.y], p: den }); delete r.lay;
+  sign.tell(s, 'band', gid, { n: L.length, at: T ? T.id : -1 }); sever(s, gid); unroll(s, M, gid, r, false); delete M.g[gid]; campSpot.moved(s); Object.assign(r, { k: 'band', st: 'ambush', d: s.day, o: ['merc', T ? T.id : -1], t: ['r', w.r], w: [w.x, w.y], p: den }); delete r.lay;
   for (const i of L) { toOutlaw(s, i, +gid, den, r.w); } relead(s, L); groupsOf(s, true); note(s, 'aim', +gid, { road: w.r }); return true;
 }
 export function disband(s, gid) { // chacun rentre chez soi
-  const M = mercAt(s), C = M.g[gid], r = recOf(s, gid), L = crewOf(s, gid); if (C.k) finish(s, gid, 'gone'); unroll(s, M, gid, r, true); campSpot.moved(s); if (r && L.length) { const each = Math.floor(r.c / L.length); for (const i of L) setNpc(s, i, { copper: getNpc(s, i, N).copper + each }); r.c = 0; }
-  sign.tell(s, 'gone', gid, { at: (townNear(C.x, C.y, null) || { T: { id: -1 } }).T.id }); for (const i of L) discharge(s, i); sever(s, gid); delete M.g[gid]; delete registry(s).g[gid]; groupsOf(s, true);
+  const M = mercAt(s), C = M.g[gid], r = recOf(s, gid), L = crewOf(s, gid); if (C.k) finish(s, gid, 'gone'); unroll(s, M, gid, r, true); if (r && L.length) { const each = Math.floor(r.c / L.length); for (const i of L) setNpc(s, i, { copper: getNpc(s, i, N).copper + each }); r.c = 0; }
+  sign.tell(s, 'gone', gid, { at: (townNear(C.x, C.y, null) || { T: { id: -1 } }).T.id }); for (const i of L) discharge(s, i); sever(s, gid); delete M.g[gid]; campSpot.moved(s); delete registry(s).g[gid]; groupsOf(s, true); // le feu s'éteint quand la compagnie n'est plus (les départs relisent s.blocked)
 }
 
 function roam(s, gid, C) { // sans ouvrage : vers le bourg qui a le plus de mal, sur la même île ; jamais sous les yeux du héros
@@ -94,7 +95,7 @@ export function lifeDay(s) {
   const M = mercAt(s), out = { paid: 0, left: 0, join: 0, gone: 0 };
   for (const gid of Object.keys(M.g)) {
     const C = M.g[gid], r = recOf(s, gid), out0 = !!(C.k && C.k.st === 2); let L = crewOf(s, gid); if (!r || L.length < (out0 ? 1 : 2)) { // out0 : la troupe est au combat, on ne la défait pas en route
-      if (r) disband(s, gid); else delete M.g[gid]; out.gone++; continue; }
+      if (r) disband(s, gid); else { delete M.g[gid]; campSpot.moved(s); } out.gone++; continue; }
     const cap = captainOf(s, gid); wages(s, C, r, L); supply(s, C, r, L.length); if (!C.un) out.paid++; if (!C.k) C.id++; if (!(s.day % 4)) C.rp += Math.sign(MERC.renown - C.rp); // on oublie, le bien comme le mal
     if (out0) { setState(s, gid, C.k.t); continue; }
     if (C.un >= LIFE_M.wreck || (C.un >= LIFE_M.quit && L.length <= MERC.low)) { const W = willOf(s, cap), near = inView(s, C.x, C.y); if (near) continue; if (W.greed >= LIFE_M.sly && W.kind < 0.55 && L.length >= MERC.low) turnBand(s, gid); else disband(s, gid); out.gone++; continue; }

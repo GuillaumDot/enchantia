@@ -57,7 +57,7 @@ export function stepRaids(s, Z, t) {
   return Q.m.length;
 }
 function march(s, Z, m, t) { // false : la troupe se défait
-  m.id = m.id.filter((i) => living(s, i)); if (!m.id.length) { drop(s, m); return false; }
+  m.id = m.id.filter((i) => living(s, i) && (m.mc === undefined || (s.ext[i].grp === m.mc && !s.ext[i].follow))); if (!m.id.length) { drop(s, m); return false; } // m.mc : qui a quitté la compagnie quitte la troupe
   const T = SETTLEMENTS[m.t], g = groupsOf(s, true).G.get(m.g);
   if (m.ph === 0) { if (t.h >= m.h) { if (!g) return false; m.id = m.id.filter((i) => !expWith(s, i)); if (m.id.length < RAID.min) return false; m.ph = 1; // l'un d'eux est peut-être parti ailleurs dans la nuit (expedition.js)
       m.w = trip([T.x, T.y], [g.x, g.y], t.h); } return true; }
