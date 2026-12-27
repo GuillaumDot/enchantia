@@ -34,6 +34,7 @@ export function sideOf(s, i, n) {
 
 // a et b sont-ils ennemis ? Hors-la-loi et bêtes sauvages contre tous les autres camps ; bourg contre héros seulement s'il y a rancune.
 export function foes(s, a, b) {
+  if (s.net) { const D = s.net.duel; return !!D && a !== b && (a === D.a || a === D.b) && (b === D.a || b === D.b); } // en ligne : les deux du duel, personne d'autre
   const sa = sideOf(s, a), sb = sideOf(s, b);
   if (sa === sb) return sa === SIDE.WILD && !!foes.wild && foes.wild(s, a, b); // sur l'île PvP, les camps se battent entre eux (pvp_near.js)
   if (sa <= 1 && sb <= 1) return isFeud(s, sa === 1 ? a : b);

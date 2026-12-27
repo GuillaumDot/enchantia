@@ -14,7 +14,7 @@ const N = {}, NA = {}, BO = {}, clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? h
 
 // { shield: { key, dt, dr, block } | null, helm: { key, dt, dr } | null }
 export function guardOf(s, idx) {
-  const e = s.ext[idx], g = (e && e.gear) || {}, n = getNpc(s, idx, N), player = idx === s.playerIdx || (n.bitFlags & 2) !== 0;
+  const e = s.ext[idx], g = (e && e.gear) || {}, n = getNpc(s, idx, N), player = idx === s.playerIdx || (n.bitFlags & 2) !== 0 || !!(e && e.peer);
   if (n.bitFlags & 256) return { shield: null, helm: null }; // bêtes : cuir/fourrure déjà dans BEAST_TRAITS
   let sk = typeof g.off === 'string' && ARMOR_MATRIX[g.off] && ARMOR_MATRIX[g.off].base === 'shield' ? g.off : null;
   let hk = typeof g.head === 'string' && g.head.startsWith('helm_') ? g.head.slice(5) : null;

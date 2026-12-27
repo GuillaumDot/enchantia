@@ -81,6 +81,7 @@ import { ugOf } from './mine_map.js'; import { propsOf } from './mine_props.js';
 import { smells } from './reserve.js'; import { reactTo } from './hail.js';
 import { installViews } from './views_talk.js'; import { stepViewsDay } from './views_feed.js'; // avis que chacun se forge, et qu'on se dit (views.js)
 import { installBlood } from './blood_talk.js'; import { stepBlood } from './blood_seen.js'; // sang versé : qui l'a fait, ce qu'on en sait, ce qu'on en fait (blood_*.js)
+import { isleRules, isleTick } from './online_isle.js'; // l'île en ligne : ses propres règles, son propre pas
 import { installMercs, stepMercs } from './merc_tick.js'; // compagnies de mercenaires : au plus offrant, selon les besoins du pays (merc.js)
 import { installLaws, stepLaws } from './law_tick.js'; import { installAmity, stepAmity } from './amity_tick.js'; // entente des bourgs : commerce, pactes, rixes (amity.js) ; lois de chaque bourg selon son seigneur, bien et mal de chacun (laws.js, soul.js)
 
@@ -105,6 +106,7 @@ export function populateWorld(s, hero) {
 // Après installCollide et le peuplement ; sans effet la deuxième fois. simTick l'appelle de lui-même si on l'a oublié.
 export function installSim(s) {
   if (s.simOn) return s;
+  if (s.net) { s.simOn = true; return isleRules(s); } // l'île en ligne : ses joueurs, aucun habitant (online_isle.js)
   stepLevels.load(s); findStair.busy = (st) => !!(toteOf(st, st.playerIdx) || grabbed(st, st.playerIdx)); // étages et caves : le niveau sauvegardé (levels.js), les bras pris (stairs.js)
   passTime.more = (st, m) => { stepHearths.pass(st, m); stepElemTime.pass(st, m); }; // sommeil, attente : le feu brûle, qui veille le nourrit (hearth.js)
   installSociety(s);
@@ -174,6 +176,7 @@ export function simDay(s) {
 // dans la minute. Au nouveau jour, tout se fait d'un coup : la partie est sauvée juste après.
 export function simTick(s) {
   if (!s.simOn) installSim(s);
+  if (s.net) return isleTick(s);
   s.tick++; const e0 = s.events.length;
   const clk = stepClockAndWeather.tick(s); // 1 min de jeu = 1 s réelle
   stepLevels(s, !!clk); if (clk === 2) simDay(s); // étages et caves : la pièce qu'on ne visite plus revient au rez-de-chaussée (levels.js)

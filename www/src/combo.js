@@ -63,7 +63,7 @@ export function withLimb(s, i, act, fn, no) {
 export function comboNext(s, a, t, out = {}) {
   const cb = s.combat, tk = cb ? cb.round * 64 + cb.turn : 0, rec = cb && cb.cmb && cb.cmb[a], fam = famOf(weaponBase(s, a));
   const r = a >= 0 && a < s.npcCount ? rankOf(s, a) : 2, cap = COMBO.cap[r] || 2, n = rec && rec.t === t && rec.k === tk ? rec.n : 0;
-  const L0 = STEPS[fam] || STEPS.fists, ch = L0[(hash2D(a * 31 + t, (cb ? cb.round : s.tick >>> 6) ^ 0x5bd1) >>> 0) % L0.length], i = n % cap;
+  const L0 = STEPS[fam] || STEPS.fists, ch = L0[(hash2D(s.net ? 0 : a * 31 + t, (cb ? cb.round : s.tick >>> 6) ^ 0x5bd1) >>> 0) % L0.length], i = n % cap;
   let [clip, zone, limb] = ch[Math.min(i, ch.length - 1)];
   if (ELITE.test(clip) && r < COMBO.elite) { clip = SUB[clip]; if (limb === 'kick') zone = 't'; }
   if (limb && !limbOk(s, a, limb)) { clip = null; limb = null; } // pas de bouclier, jambe cassée : un coup de l'arme à la place

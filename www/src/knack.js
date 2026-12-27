@@ -70,7 +70,7 @@ function base(s, i, f) {
   const n = getNpc(s, i, N), e = s.ext[i] || {};
   if (((n.ageLife ?? 3) & 7) < 3) return f === 'fists' ? 1 : 0; // un enfant se bat comme un enfant
   const L = levelIn(s, i, f, n), T = KN.trade, r = L >= T[2] ? 4 : L >= T[1] ? 3 : L >= T[0] ? 2 : 1;
-  const mine = (i !== s.playerIdx && (famOf(weaponOf(s, i)) === f || (f === 'shield' && /^shield/.test(offOf(s, i))))) || // l'arme d'un habitant vient de son métier ; celle du héros, de sa main
+  const mine = ((s.net || i !== s.playerIdx) && (famOf(weaponOf(s, i)) === f || (f === 'shield' && /^shield/.test(offOf(s, i))))) || // l'arme d'un habitant vient de son métier ; celle du héros, de sa main (en ligne, tous se jugent pareil)
     CLASS_FAM[((e.cls ?? n.primaryDisc) | 0) % 8].split(' ').includes(f);
   const k = e.kin, heir = !mine && k >= 0 && k < s.npcCount && k !== i && CLASS_FAM[(((s.ext[k] || {}).cls ?? getNpc(s, k, K).primaryDisc) | 0) % 8].split(' ').includes(f);
   return mine ? r : Math.max(f === 'fists' ? 1 : 0, r - (heir ? 1 : 2)); // hors de son métier : deux rangs plus bas ; un seul si c'est celui d'un parent
@@ -81,7 +81,7 @@ function capOf(s, i, f) { if (FAM[f][1] < 0) return 4; const L = discLevel(s, i,
 // Niveau qui fait le rang d'un habitant : sa discipline ; pour le marchandage, son rang de vie (7 par rang, comme les disciplines).
 function levelIn(s, i, f, n) { return FAM[f][1] < 0 ? Math.min(100, 7 * (n.level | 0)) : discLevel(s, i, FAM[f][1]); }
 
-const grows = (s, i) => { const e = s.ext[i], f = flags(s, i); return !!(f & FL.ALIVE) && !(f & FL.BEAST) && (i === s.playerIdx || !!(e && (e.follow || e.dx || e.kn))); };
+const grows = (s, i) => { const e = s.ext[i], f = flags(s, i); return !s.net && !!(f & FL.ALIVE) && !(f & FL.BEAST) && (i === s.playerIdx || !!(e && (e.follow || e.dx || e.kn))); };
 
 // Épreuve du génie passée pour f (exploit ou leçon d'un génie : knack_trial.js) ; sans elle, les points s'arrêtent à doué.
 export const trialDone = (e, f) => !!(e && (e.knf >>> FKEYS.indexOf(f)) & 1);

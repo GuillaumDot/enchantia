@@ -1750,6 +1750,15 @@ Object.assign(EXPORTS, {
   merc_tick: 'installMercs stepMercs mercCheck mercLine',
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
+// >>> en ligne : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('online_sock', 'online_pass', 'online_room', 'online_isle', 'online_duel'); ALL.push('online_sock', 'online_pass', 'online_room', 'online_isle', 'online_duel');
+Object.assign(EXPORTS, {
+  online_sock: 'SOCK openSock',
+  online_pass: 'PASS packPass readPass',
+  online_room: 'ROOM roomCode openRoom',
+  online_isle: 'ISLE isleClock landing makeIsle isleRules isleTick peerOf peerIn peerOut peerGo',
+  online_duel: 'DUEL duelAsk duelReply duelMsg duelQuit duelLeft duelNext duelTick' });
+// <<< en ligne
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));

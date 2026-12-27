@@ -80,7 +80,8 @@ function juice(s, crit) {
   if (s.settings.shake) s.events.push({ t: 'shake', k: crit ? 0.4 : 0.2, tick: s.tick });
 }
 
-export function execAction(s, actorIdx, act) { return withLimb(s, actorIdx, act, () => exec0(s, actorIdx, act), { ok: false, reason: 'limb' }); }
+export function execAction(s, actorIdx, act) { return s.net && execAction.net ? execAction.net(s, actorIdx, act, () => execAll(s, actorIdx, act)) : execAll(s, actorIdx, act); } // en ligne : même tirage des deux côtés (online_duel.js)
+function execAll(s, actorIdx, act) { return withLimb(s, actorIdx, act, () => exec0(s, actorIdx, act), { ok: false, reason: 'limb' }); }
 function exec0(s, actorIdx, act) {
   const cb = s.combat, slot = cb ? slotOf(cb, actorIdx) : -1, pv = previewAction(s, actorIdx, act);
   if (!pv.ok || !(flags(s, actorIdx) & FL.ALIVE)) return { ok: false, reason: pv.ok ? 'dead' : pv.reason || 'ap' };
@@ -110,11 +111,11 @@ function exec0(s, actorIdx, act) {
   if (!hit) { s.events.push({ t: 'miss', a: actorIdx, d: t, part: act.part | 0, react: act.react, tick: s.tick }); comboAfter(s, actorIdx, t, act, false, 0); coverHit(s, actorIdx, t); return { ok: true, hit: false }; }
   const m = getMasteryModifiers(s, actorIdx, act.limb ? 'fists' : ext(s, actorIdx).gear.weapon), crit = s.rng() < 0.05 + m.crit;
   const dmg = ghostHit(s, actorIdx, t, parry(s, actorIdx, t, guardHit(s, actorIdx, t, Math.max(1, Math.floor((pv.min + s.rng() * (pv.max - pv.min + 1)) * (crit ? 1.5 : 1))), act.part | 0, crit))); // bouclier / casque, parade en réaction, puis fantôme : seuls l'argent et le feu mordent (ghosts.js)
-  const d = getNpc(s, t, B), hp = Math.max(0, d.hp - dmg);
+  const d = getNpc(s, t, B), hp = Math.max(s.net ? 1 : 0, d.hp - dmg); // en ligne : on cède, on ne meurt pas
   setNpc(s, t, { hp, actionAnim: 3 }); juice(s, crit);
   s.events.push({ t: 'hit', a: actorIdx, d: t, dmg, crit, part: act.part | 0, react: act.react, tick: s.tick }); comboAfter(s, actorIdx, t, act, true, dmg); // geste de la série, déséquilibre du coup de pied
   const lethal = hp === 0;
-  if (!(flags(s, t) & FL.GHOST)) wound(s, actorIdx, t, act.part | 0, dmg, crit, lethal); afterBlow(s, actorIdx, t, act.part | 0, dmg, crit, lethal); if (lethal) kill(s, t, actorIdx, dmg); // os brisé, membre tranché, entaille, tête ; puis à terre ou mort (combat_body.js)
+  if (!s.net && !(flags(s, t) & FL.GHOST)) wound(s, actorIdx, t, act.part | 0, dmg, crit, lethal); afterBlow(s, actorIdx, t, act.part | 0, dmg, crit, lethal); if (lethal) kill(s, t, actorIdx, dmg); // os brisé, membre tranché, entaille, tête ; puis à terre ou mort (combat_body.js)
   return { ok: true, hit: true, dmg, crit, lethal };
 }
 
@@ -175,7 +176,8 @@ export function undoMove(s) {
 
 const sideAlive = (s, cb) => stillFighting(s, cb, cells(C.BUBBLE_OUT_M)); // un vivant de chaque bord dans la bulle (relations.js)
 
-export function endTurn(s) {
+export function endTurn(s) { return s.net && endTurn.net ? endTurn.net(s, () => passTurn(s)) : passTurn(s); }
+function passTurn(s) {
   const cb = s.combat; if (!cb) return null;
   const sl = cb.turn, bank = getMasteryModifiers(s, cb.slots[sl], 'fists').bank;
   cb.bank[sl] = Math.min(bank, cb.ap[sl]); cb.undo = null;
