@@ -37,8 +37,9 @@ export function landing(s, i, x, y, max = 60) {
   return [x, y];
 }
 
-const why = (s, p, U, k) => (s.combat ? 'Pas en plein combat !' : p.bitFlags & FL.PRISON || s.arrest ? 'On te tient. Réponds d\'abord.' : findStair.busy && findStair.busy(s) ? 'Pose d\'abord ce que tu portes.'
-  : riding(s) ? 'Descends de cheval d\'abord : la galerie est basse.' : k === 'in' && shutOf(s, U) ? `Fermée : la galerie s'est éboulée, on déblaie. Reviens dans ${shutOf(s, U) > 1 ? shutOf(s, U) + ' jours' : 'un jour'}.` : '');
+const his = (s, p) => s.playerIdx >= 0 && s.dv.getUint32(s.playerIdx * 64, true) === p.entityId; // ses bras, sa selle, son garde : pas ceux d'un invité (online_host.js)
+const why = (s, p, U, k, me = his(s, p)) => (s.combat ? 'Pas en plein combat !' : p.bitFlags & FL.PRISON || (me && s.arrest) ? 'On te tient. Réponds d\'abord.' : me && findStair.busy && findStair.busy(s) ? 'Pose d\'abord ce que tu portes.'
+  : me && riding(s) ? 'Descends de cheval d\'abord : la galerie est basse.' : k === 'in' && shutOf(s, U) ? `Fermée : la galerie s'est éboulée, on déblaie. Reviens dans ${shutOf(s, U) > 1 ? shutOf(s, U) + ' jours' : 'un jour'}.` : '');
 const riding = (s) => { for (const e of s.ext) { if (e && e.follow && e.order === 'ride') return true; } return false; };
 
 // Le passage à portée du héros : { kind: 'mine', sub, key, label, name, x, y, dist, tier } ou null.
@@ -65,11 +66,11 @@ export function pass(s, i, U, k) {
 export function useMine(s, idx, it) {
   if (it.sub === 'dig') return useMine.open(s, idx, it); // ouvrir une mine (mine_found.heroOpen)
   const U = ugOf(s).by.get(it.key), p = getNpc(s, idx, P); if (!U) return { ok: false, text: 'La mine n\'est plus là.' };
-  const no = why(s, p, U, it.sub), old = !no && it.sub === 'in' && idx === s.playerIdx && useMine.before ? useMine.before(s, U) : null; if (no) return { ok: false, text: no };
+  const no = why(s, p, U, it.sub), old = !no && it.sub === 'in' && !s.net && (idx === s.playerIdx || (s.ext[idx] || {}).peer) && useMine.before ? useMine.before(s, U) : null; if (no) return { ok: false, text: no };
   const near = useMine.train(s, idx, it.sub === 'in'), q = pass(s, idx, U, it.sub); if (idx === s.playerIdx && s.squad) { s.squad.tr = null; s.squad.fk = ''; } for (const i of near) pass(s, i, U, it.sub);
-  if (it.sub === 'out') useMine.train.back(s);
+  if (it.sub === 'out' && idx === s.playerIdx) useMine.train.back(s);
   s.events.push({ t: 'mine_go', idx, key: U.key, k: it.sub, x: q[0], y: q[1], tick: s.tick });
-  if (useMine.after) useMine.after(s, idx, U, it.sub); // l'équipe à son poste, qui habite là (mine_crew.js, mine_life.js)
+  if (useMine.after && !s.net) useMine.after(s, idx, U, it.sub); // l'équipe à son poste, qui habite là (mine_crew.js, mine_life.js)
   return { ok: true, key: U.key, sub: it.sub, text: it.sub === 'in' ? U.name + (old ? '. ' + useMine.before.say(s, U) : '') : it.sub === 'out' ? 'Le jour' : it.sub === 'down' ? 'Étage du fond' : 'Galerie haute' };
 }
 // Qui passe avec le héros : ses compagnons présents, qui lui court après ; into : le cheval et la vache attendent dehors (train.back : ils le rejoignent). Aussi l'égout (drain_walk.js).
@@ -83,12 +84,13 @@ useMine.train = (s, idx, into) => {
   return near;
 };
 useMine.train.back = (s) => { for (const e of s.ext) { if (!e || !e.wq) continue; delete e.wq; if (e.order === 'hold' && e.follow) e.order = 'follow'; } };
-useMine.train.held = (s, p) => (s.combat ? 'Pas en plein combat !' : p.bitFlags & FL.PRISON || s.arrest ? 'On te tient. Réponds d\'abord.' : findStair.busy && findStair.busy(s) ? 'Pose d\'abord ce que tu portes.' : riding(s) ? 'Descends de cheval d\'abord : on n\'entre là qu\'à pied.' : '');
+useMine.train.held = (s, p, me = his(s, p)) => (s.combat ? 'Pas en plein combat !' : p.bitFlags & FL.PRISON || (me && s.arrest) ? 'On te tient. Réponds d\'abord.' : me && findStair.busy && findStair.busy(s) ? 'Pose d\'abord ce que tu portes.' : me && riding(s) ? 'Descends de cheval d\'abord : on n\'entre là qu\'à pied.' : '');
 useMine.no = (s, idx, it) => { const U = ugOf(s).by.get(it.key); return U ? why(s, getNpc(s, idx, P), U, it.sub) : 'La mine n\'est plus là.'; }; // ce qui empêche de passer, ou '' (mine_fx.js : pas de fondu pour rien)
 useMine.after = useMine.open = useMine.before = null; // before : qui habite là, posé avant que le héros voie la galerie (mine_life.js)
 
 // Le héros pousse droit dans la bouche, ou vers le jour au bout de la galerie : le passage à prendre, ou null (input_move.js).
 export function bumpMine(s, idx, dx, dy) {
+  if (s.net) return null; // invité : par le bouton, que l'hôte refait
   const p = getNpc(s, idx, P), it = findMine(s, p); if (!it || (it.sub !== 'in' && it.sub !== 'out')) return null;
   const U = ugOf(s).by.get(it.key), f = dx * U.m.in[0] + dy * U.m.in[1]; if (it.sub === 'in' ? f <= 0 : f >= 0 || it.dist) return null;
   if (it.sub === 'in' && cheb(p.gridX, p.gridY, it.x, it.y) && cheb(p.gridX + dx, p.gridY + dy, it.x, it.y)) return null; return it; // il faut vraiment viser la bouche

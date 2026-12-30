@@ -1,0 +1,87 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 11,
+  "wait": 12,
+  "eval": "(async () => { const I = (m) => import('./src/' + m + '.js'), [S, D, SP, LN, C, Su, F, R, RP, TE, J] = await Promise.all(['state','data_world','moot_spot','law_npc','combat','surrender','combat_flow','relations','repute','trial_end','justice'].map(I)); window.__R = { S, D, SP, LN, C, Su, F, R, RP, TE, J, FL: D.MATH_CAPS.FLAGS };\n window.__ev = []; const T = /^(halt|settled|yield|aftermath|captured|law_wanted|judged|hanged|blood_price|jailed|worked|combat_start|crime_known|deed|fled|moot)$/; for (const A of [s.events, s.eventsSpare]) { const f = Array.prototype.push; A.push = function (...x) { for (const e of x) if (e && (T.test(e.t) || (e.t === 'job_say' && e.to >= 0))) __ev.push([s.tick, e.t, e.idx ?? e.a ?? e.town, e.text || e.kind || e.k || e.lvl || e.sev || e.c || '']); return f.apply(this, x); }; }\n window.__flow = (until, ms) => new Promise((r) => { const t0 = Date.now(), h = setInterval(() => { for (let q = 0; q < 8 && !until(); q++) F.stepCombatFlow(app, 0.3); if (until() || Date.now() - t0 > ms) { clearInterval(h); r(Date.now() - t0); } }, 30); });\n window.__wait = (f, ms) => new Promise((r) => { const t0 = Date.now(), h = setInterval(() => { if (f() || Date.now() - t0 > ms) { clearInterval(h); r(Date.now() - t0); } }, 60); });\n const m = SP.mootAt(0), p = s.playerIdx, P = S.getNpc(s, p, {}), G = [], V = []; window.__put = (i, dx, dy, o) => { S.setNpc(s, i, { gridX: P.gridX + dx, gridY: P.gridY + dy, bitFlags: S.getNpc(s, i, {}).bitFlags & ~D.MATH_CAPS.FLAGS.ASLEEP, ...o }); if (s.rt) delete s.rt[i]; };\n for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = S.getNpc(s, i, {}); if (!e || e.town !== 0 || i === p || !(n.bitFlags & 1) || n.faction !== 1 || n.bitFlags & 256 || (n.ageLife & 7) < 3) continue; if (((e.cls ?? n.primaryDisc) & 7) === 0) G.push(i); else if (!e.job) V.push(i); }\n S.setNpc(s, p, { copper: 500, hp: 200, maxHp: 200 }); G.slice(0, 3).forEach((g, k) => __put(g, 3 + (k >> 1), k - 1)); V.slice(0, 4).forEach((v, k) => __put(v, -2, k - 1)); window.__G = G; window.__V = V; return [G.length, V.length, P.gridX, P.gridY]; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const v = __V[1], n = __R.S.getNpc(s, v, {}), d = Math.round(n.maxHp * 0.7); s.events.push({ t: 'hit', a: s.playerIdx, d: v, dmg: d }); __R.S.setNpc(s, v, { hp: n.maxHp - d }); __R.R.noteAttack(s, s.playerIdx, v); return [v, n.maxHp, d]; })()"
+ },
+ {
+  "eval": "__wait(() => s.combat || s.arrest, 40000).then((t) => [t, !!s.combat, !!s.arrest])"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetParent), q = b.find((x) => /résister/i.test(x.textContent)); if (q) q.click(); return [!!q, b.map((x) => x.textContent.trim().slice(0, 60)).filter((t) => /^\\d/.test(t))]; })()"
+ },
+ {
+  "eval": "__wait(() => s.combat, 8000).then((t) => [t, !!s.combat])"
+ },
+ {
+  "wait": 2,
+  "eval": "__flow(() => !s.combat || (__R.F.myTurn(app) && app.cflow.phase === 'play'), 40000).then((t) => [!!s.combat, t])"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = document.querySelector('.th-all'); if (b) b.click(); return [...document.querySelectorAll('.vx-r')].map((b) => b.querySelector('b').textContent).filter((x) => /Céder/.test(x)); })()"
+ },
+ {
+  "wait": 1,
+  "eval": "(() => { const b = [...document.querySelectorAll('.vx-r')].find((x) => x.querySelector('b').textContent === 'Céder'); if (b) b.click(); return !!b; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const x = document.querySelector('.fend-b') || document.querySelector('.vx-x'); if (x) x.click(); return [!!s.combat, !!s.arrest, __ev.slice(-14)]; })()"
+ },
+ {
+  "wait": 5,
+  "shot": "/mnt/project-files/rendu/justice_reddition.png",
+  "eval": "[__ev.filter((e) => /job_say|aftermath|halt/.test(e[1]))]"
+ },
+ {
+  "eval": "__wait(() => s.arrest, 30000).then((t) => [t, s.arrest])"
+ },
+ {
+  "wait": 0,
+  "eval": "(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetParent), q = b.find((x) => /payer l/i.test(x.textContent)); if (q) q.click(); return [!!q, b.map((x) => x.textContent.trim().slice(0, 60)).filter((t) => /^\\d/.test(t))]; })()"
+ },
+ {
+  "wait": 2,
+  "eval": "(() => { const c = __ev.length; window.__n0 = c; return [__R.S.getNpc(s, s.playerIdx, {}).copper, !!s.arrest, __ev.slice(-8), JSON.stringify(__R.RP.soc(s).law), __G.slice(0, 3).map((g) => [s.ext[g].feud, s.react && s.react[g] && s.react[g].act])]; })()"
+ },
+ {
+  "eval": "(() => { __G.slice(0, 6).forEach((g, k) => __put(g, 2 + (k % 3), (k >> 1) - 1)); return 1; })()"
+ },
+ {
+  "wait": 45,
+  "eval": "[s.tick, 'rappels après paiement', __ev.slice(__n0).filter((e) => /halt|combat_start/.test(e[1])).length, __ev.slice(__n0).map((e) => e.slice(1)).slice(0, 12)]"
+ },
+ {
+  "wait": 0,
+  "eval": "(() => { const g = __G[0], b = __V[5]; __put(g, 2, 0); __put(b, 3, 1); s.ext[b].wtd = [0, 0, 5, s.day - 1]; s.ext[b].home && 0; s._wt = undefined; window.__c = b; window.__n1 = __ev.length; return [b, g]; })()"
+ },
+ {
+  "eval": "__wait(() => __ev.slice(__n1).some((e) => e[1] === 'captured') || s.combat, 60000).then((t) => [t, !!s.combat, __ev.slice(__n1)])"
+ },
+ {
+  "wait": 2,
+  "eval": "[__R.TE.stepLed.to(s, __c), s.w.mt.L.map((q) => [q.k, q.d, q.m, q.a && q.a[0]])]"
+ },
+ {
+  "wait": 1,
+  "eval": "(async () => { const C = await import('./src/sim_core.js'), r = s.w.mt.L.find((q) => q.k === 'rope' && q.a[0] === __c); if (!r) return 'pas de corde'; const ff = (k) => { for (let i = 0; i < k; i++) { if (!(i % 200)) __R.S.setNpc(s, s.playerIdx, { hunger: 20, thirst: 20, fatigue: 10, cold: 0, hp: 200 }); C.simTick(s); } }; ff(300); { const c = __R.SP.mootAt(0).at(-1, 3); __R.S.setNpc(s, s.playerIdx, { gridX: c[0], gridY: c[1] }); } s.day = r.d; s.minute = r.m - 75; ff(600); let k = 0; while (k < 500 && r.n < 2) { ff(10); k += 10; } return [s.day, s.minute, r.n]; })()"
+ },
+ {
+  "wait": 8,
+  "shot": "/mnt/project-files/rendu/justice_place.png",
+  "eval": "[s.minute, !!(__R.S.getNpc(s, __c, {}).bitFlags & 1)]"
+ },
+ {
+  "eval": "__wait(() => !(__R.S.getNpc(s, __c, {}).bitFlags & 1), 90000).then((t) => [t, !!s.combat, __ev.filter((e) => /hanged|judged|deed|crime_known|halt|combat_start|fled/.test(e[1])).slice(-8)])"
+ }
+]

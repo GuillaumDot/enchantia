@@ -69,7 +69,7 @@ function talents(box, app, idx, d, redraw) {
     const st = perkState(s, idx, k), p = PERK_FR[k] || [k, '']; n++;
     const c = h(st.ok ? 'button' : 'div', 'sh-perk' + (st.own ? ' on' : st.ok ? ' buy' : ' lock'), list);
     h('b', '', c, p[0]); h('small', '', c, st.own ? p[1] : `${p[1]} · niveau ${st.lvl}` + (st.have >= st.lvl ? ` · ${st.cost} pt` : ''));
-    if (st.ok) c.onclick = () => { if (learnPerk(s, idx, k)) redraw(); };
+    if (st.ok) c.onclick = () => { if (!learnPerk(s, idx, k)) return; if (s.net) s.net.tell({ k: 'perk', key: k }); redraw(); };
   }
   if (!n) h('p', 'muted', box, 'Pas de talent propre à cette discipline.');
   return e;

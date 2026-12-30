@@ -32,6 +32,7 @@ export function setLevel(s, r, k) {
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N); if (i === p && levelOf(n.gridX) === null) continue; if (roomAt(n.gridX, n.gridY) !== r) continue;
     const lv = levelOf(n.gridX), e = s.ext[i] || {}; if (lv === k) { setNpc(s, i, { gridX: realX(n.gridX) }); continue; } if (lv !== null) continue;
+    if (e.peer && e.aw === undefined && n.bitFlags & FL.ALIVE) { if (e.on) standUp(s, i); near.push(i); continue; } // l'invité d'une île ouverte est toujours au niveau montré : il monte et descend avec son hôte
     const t = s.th && s.th[i], hot = t && t.st >= 3 && t.m !== 'stalk' && !(n.bitFlags & FL.BEAST) && Math.max(Math.abs(n.gridX - P.gridX), Math.abs(n.gridY - P.gridY)) <= 3; // lancé à tes trousses : l'escalier ne le sème pas
     if (n.bitFlags & FL.ALIVE && (e.follow || e.tamed || hot) && p >= 0 && roomAt(getNpc(s, p, P).gridX, P.gridY) === r && e.order !== 'hold') { near.push(i); continue; } // il monte avec toi
     if (e.on) standUp(s, i); setNpc(s, i, { gridX: foldX(n.gridX, from) });
@@ -51,10 +52,13 @@ setLevel.climb = (s, r, k) => {
   s.events.push({ t: 'level', idx: p, rid: r.id, k, tick: s.tick }); return true;
 };
 
+// Chez l'invité d'une île (online_mirror.js) : le niveau que montre l'hôte, L = [pièce, niveau] ou null ; les êtres, eux, arrivent déjà rangés.
+setLevel.show = (s, L) => { const S = set(s), o = S.lvl && roomById(S.lvl[0]); if (o && o.levels) roomAt.show(o, 0); const r = L && roomById(L[0]); if (r && r.levels && roomAt.show(r, L[1])) S.lvl = L; else delete S.lvl; };
+
 // À chaque pas : le héros n'est plus dans la pièce dont on montre l'étage, elle revient au rez-de-chaussée ; héritier trouvé au lit à l'étage, on y va.
 // Une fois par minute de jeu : personne ne reste coincé hors de vue avec une affaire dehors (recruté, en route, appelé au guet) ; e.lg : roulier ou éclaireur couché à l'auberge.
 export function stepLevels(s, minute = false) {
-  const p = s.playerIdx, S = s.settings || {}; if (p < 0) return;
+  const p = s.playerIdx, S = s.settings || {}; if (p < 0 || s.net) return; // invité d'une île : le niveau montré est celui de l'hôte (setLevel.show)
   const h = getNpc(s, p, P), up = levelOf(h.gridX); if (up !== null) { const r = roomAt(h.gridX, h.gridY); if (!r || !setLevel(s, r, up)) setNpc(s, p, { gridX: realX(h.gridX) }); getNpc(s, p, P); }
   if (S.lvl) { const r = roomById(S.lvl[0]); if (!r || !r.levels) delete S.lvl; else if (P.bitFlags & FL.PRISON || roomAt(P.gridX, P.gridY) !== r) setLevel(s, r, 0); }
   if (!minute) return; const d = s.dv;

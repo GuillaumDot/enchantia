@@ -67,13 +67,14 @@ function lookOut(s, p, id, up) {
   return lines.length ? `Tu repères ${lines.slice(0, 4).join(', ')}.` : night(s) ? `Rien ne bouge dans la nuit${moonOf(s) > 0.6 ? ', sous la lune' : ' noire'}, à portée de lanterne.` : 'Rien d\'inquiétant à l\'horizon.';
 }
 
+const HALT = '« Halte ! Le chemin de ronde est au guet. Demande la permission au sergent. »';
 // Exécute le geste -> { ok, text }.
 export function useWard(s, idx, it, opt) {
   const p = getNpc(s, idx, P);
   if (it.sub === 'gate') { const G = GATES[it.g - 1]; return G ? gateChoose(s, G, opt || 'g_leave') : { ok: false, text: '' }; }
   if (it.sub === 'up') {
     const w = watcher(s, it.p, p);
-    if (w >= 0) return { ok: false, text: '« Halte ! Le chemin de ronde est au guet. Demande la permission au sergent. »', by: w };
+    if (w >= 0) return { ok: false, text: HALT, by: w };
     if (!goUp(s, idx, it.p, it.post)) return { ok: false, text: 'Un guetteur occupe le haut de l\'escalier.' };
     return { ok: true, text: it.post.k === 'tower' ? 'Tu grimpes l\'échelle jusqu\'à la plate-forme.' : 'Tu montes l\'escalier jusqu\'au chemin de ronde.' };
   }
@@ -88,6 +89,7 @@ export function useWard(s, idx, it, opt) {
   }
   return { ok: false, text: '' };
 }
+useWard.halt = (s, idx, it) => (watcher(s, it.p, getNpc(s, idx, P)) >= 0 ? HALT : ''); // avant la première marche (stair_ward.js)
 const onWatchOk = (s, id) => !!(s.wd && s.wd.perm && s.wd.perm[id] === s.day);
 
 // Sujets d'un garde du guet dans le dialogue (interact_npc) : comment se tient le guet, renfort, permission de monter.

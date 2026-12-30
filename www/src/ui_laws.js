@@ -27,6 +27,10 @@ export const LAW_LINE = {
   remorse: (s, e) => (e.idx === s.playerIdx ? 'Ce que tu as fait te pèse. Un prêtre saurait t\'entendre.' : ''),
   soul: (s, e) => (e.idx === s.playerIdx && SOUL_FR[e.k] ? `Quelque chose a changé en toi : ${low(SOUL_FR[e.k])}.` : ''),
   judged: (s, e) => (!e.pub && near(s, e.idx) ? `La garde emmène ${who(s, e.idx)} : ${low(LAW_FR[e.law] || 'méfait')}, ${PEN_FR[e.lvl] || 'amende'}.` : ''),
+  settled: (s, e) => (e.n > 0 ? `${placeName(e.town)} : c'est réglé, et toute la garde le sait.` : ''),
+  blood_price: (s, e) => (near(s, e.idx) ? `${who(s, e.idx)} reçoit ${e.c} c, le prix du sang.` : ''),
+  law_wanted: (s, e) => (near(s, e.idx) || townHere(s) === e.town ? `${who(s, e.idx)}${e.of >= 0 ? ` a tué ${who(s, e.of)}` : ' a versé le sang'}. La garde le cherche.` : ''),
+  captured: (s, e) => (near(s, e.idx) || townHere(s) === e.town ? `La garde a pris ${who(s, e.idx)}. ${e.rope ? 'La corde l\'attend' : `${placeName(e.town)} va juger`}.` : ''),
   law_pardon: (s, e) => (near(s, e.idx) ? `Le garde laisse filer ${who(s, e.idx)}. « Que je ne t'y reprenne pas. »` : ''),
   law_bribe: (s, e) => (near(s, e.idx) ? `${who(s, e.idx)} glisse quelques pièces au garde, qui regarde ailleurs.` : ''),
   confess: (s, e) => (e.idx !== s.playerIdx && (near(s, e.idx) || (e.town >= 0 && townHere(s) === e.town)) ? `${who(s, e.idx)} s'est dénoncé au guet : le remords était trop lourd.` : '')

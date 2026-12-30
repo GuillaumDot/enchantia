@@ -110,7 +110,7 @@ function pose(app, d, k, n) { // pose ou reprend n objets
 }
 function conclude(app) {
   const U = app.trade, s = app.state, T = tally(s, U.idx, U.B); if (T.pay !== U.T.pay || T.ok !== U.T.ok) { draw(app, U); openDialog.tell(app, 'Attends, les prix viennent de bouger. Regarde.'); return; }
-  const r = strike(s, U.idx, U.B); hapticTap(r.ok ? 'medium' : 'light'); if (r.ok) { talkClock.deal(s, U.idx); U.B = { take: {}, give: {} }; U.sel = null; U.el.classList.remove('done'); void U.el.offsetWidth; U.el.classList.add('done'); }
+  if (s.net) s.net.tell({ k: 'deal', idx: U.idx, B: U.B }); const r = strike(s, U.idx, U.B); hapticTap(r.ok ? 'medium' : 'light'); if (r.ok) { talkClock.deal(s, U.idx); U.B = { take: {}, give: {} }; U.sel = null; U.el.classList.remove('done'); void U.el.offsetWidth; U.el.classList.add('done'); }
   U.sig = ''; openDialog.tell(app, r.text, r.hot ? 'root' : '');
 }
 function hide(U) { U.on = false; U.idx = -1; U.el.classList.remove('on'); document.body.classList.remove('trading'); setTimeout(() => { if (!U.on) U.el.hidden = true; }, 220); }

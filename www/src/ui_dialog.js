@@ -177,8 +177,8 @@ export function openDialog(app, idx, greet, lead = '') { // lead : sa première 
   D.idx = idx; app.talkIdx = idx;
   const qs = npcChoose.questState(s, idx), ico = [factionIcon(n, roleOf(s, idx, n))[0]]; if (qs) ico.push(['', 'ui_quest_available', 'ui_quest_active', 'ui_quest_ready'][qs]);
   const met = meet(s, idx), cold = talkOpen(s, idx); if (cold) s._th = null; // (fâché, il n'attend plus de réponse : talk_thread.js) il se présente s'il t'apprécie ou s'il est bavard (kin_know.js) ; cold : il t'a déjà coupé court (npc_patience.js)
-  const list = (m) => { const l = npcChoices(s, idx, m); return cold && m === 'root' ? l.filter((c) => !talkTurn.chat(c.k)) : l; }; // fâché : affaires seulement, plus de causette
-  const doPick = (k) => (D.mode === 'root' && !D.src.far ? talkTurn(s, idx, k, () => npcChoose(s, idx, k)) : npcChoose(s, idx, k)); // sa patience selon ses priorités (mind.js)
+  const list = (m) => { const l = npcChoices(s, idx, m).filter((c) => !s.net || m !== 'root' || /^(trade|market|bye)$/.test(c.k) || talkTurn.chat(c.k)); return cold && m === 'root' ? l.filter((c) => !talkTurn.chat(c.k)) : l; }; // fâché : affaires seulement, plus de causette
+  const doPick = (k) => (s.net && s.net.tell({ k: 'chat', idx, c: k }), D.mode === 'root' && !D.src.far ? talkTurn(s, idx, k, () => npcChoose(s, idx, k)) : npcChoose(s, idx, k)); // sa patience selon ses priorités (mind.js)
   return show(app, D, { title: titleFor(s, idx), sub: roleFr(s, idx, n), at: null, ico, face: idx, list, pick: doPick, fem: !!personOf(s, idx).sex },
     cold ? cold.text : (met === 'intro' ? "Moi, c'est " + nameOf(n, s.ext[idx]) + '. ' : '') + (lead ? lead + ' ' : '') + (npcChoose.greet(s, idx) || greet || LINES[0])); // sa première réaction, puis l'accueil : renommée locale, foyer, justice, sinon ce qu'il voit sur le héros ou ce qu'il fait (npc_talk.js)
 }

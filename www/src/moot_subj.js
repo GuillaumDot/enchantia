@@ -16,7 +16,7 @@ import { seasonPhase } from './climate.js';
 import { mtOf, bookMoot, personIs } from './moot.js';
 
 const KEYS = Object.keys(DEEDS), HARD = /^(hot|grim|proud|bold)$/, SOFT = /^(gentle|jovial|dreamy|pious|loyal)$/;
-const LAW_SAY = { blood: 'qui verse le sang', theft: 'qui vole', brawl: 'qui se bat dans nos rues', blade: 'qui tire sa lame dans l\'enceinte', curfew: 'qui traîne dehors après dix heures du soir', poach: 'qui chasse sur mes terres', magic: 'qui touche à la sorcellerie', faith: 'qui blasphème' };
+const LAW_SAY = { blood: 'qui verse le sang', theft: 'qui vole', brawl: 'qui se bat dans nos rues', blade: 'qui tire sa lame dans l\'enceinte', curfew: 'qui traîne dehors après dix heures du soir', stock: 'qui touche aux bêtes des autres', magic: 'qui touche à la sorcellerie', faith: 'qui blasphème' };
 const PEN_SAY = ['ne sera plus inquiété', 'paiera l\'amende', 'ira en geôle', 'aura sa tête mise à prix', 'finira au bout d\'une corde'];
 // Le roi, à la première personne, de ce qu'il a décidé (R.log : codes de crown.chronicle).
 const KING_SAY = {

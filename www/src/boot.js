@@ -10,7 +10,7 @@
 // (sauvegarde, jeu, titre). Un chargement du jeu raté (réseau coupé, fichiers de deux versions mêlés juste après une mise en ligne,
 // service worker remplacé en plein chargement) se relance UNE fois seul, puis dit pourquoi et propose « Réessayer » et « Réparer »
 // (bootSeed.repair : service worker et caches oubliés, les parties gardées restent). Un titre muet aux boutons morts ne dit rien à personne.
-const FLAG = 'enchantia.newworld', MAGIC = 0x31434e45, VERSION = 23, META = 1; // save.js : 'ENC1', sa version, bloc META (graine en tête)
+const ISLE = 'enchantia.isle', FLAG = 'enchantia.newworld', MAGIC = 0x31434e45, VERSION = 23, META = 1; // save.js : 'ENC1', sa version, bloc META (graine en tête)
 const FAILS = 'enchantia.bootfail', SLOW = 15000, FIX = new WeakMap(); // pannes de suite (session), délai avant les secours, boutons posés par titre
 const SAY = { save: 'Lecture de la sauvegarde…', game: 'Chargement du jeu…', title: 'Préparation du titre…', retry: 'Nouvel essai…', fix: 'Réparation…', fail: 'Le jeu n\'a pas pu démarrer : ' };
 let ENV = null, ARMED = false; // environnement du démarrage en cours (injectable : tests), titre armé
@@ -40,15 +40,18 @@ function slots() { // octets des emplacements A et B (base « enchantia », maga
 }
 
 export async function bootSeed() { // fixe globalThis.ENCHANTIA_SEED et la rend
+  let net = null; try { net = JSON.parse(sessionStorage.getItem(ISLE)); sessionStorage.removeItem(ISLE); } catch (e) { /* stockage de session refusé */ }
+  if (net && net.code) { globalThis.ENCHANTIA_NET = net; return (globalThis.ENCHANTIA_SEED = net.seed >>> 0); } // l'île d'un ami : ses bourgs naissent de sa graine (online_play.js), lu une seule fois
   if (globalThis.ENCHANTIA_SEED != null) return globalThis.ENCHANTIA_SEED >>> 0;
-  let seed = (Date.now() ^ 0x5eed) >>> 0, again = false;
-  try { again = sessionStorage.getItem(FLAG) === '1'; sessionStorage.removeItem(FLAG); } catch (e) { /* stockage de session refusé */ }
-  if (again) globalThis.ENCHANTIA_NEW = true;
+  let seed = (Date.now() ^ 0x5eed) >>> 0, again = '';
+  try { again = sessionStorage.getItem(FLAG); sessionStorage.removeItem(FLAG); } catch (e) { /* stockage de session refusé */ }
+  if (again) globalThis.ENCHANTIA_NEW = again;
   else { const best = (await slots()).map(seedOf).filter(Boolean).sort((a, b) => b.seq - a.seq)[0]; if (best) seed = best.seed; }
   return (globalThis.ENCHANTIA_SEED = seed);
 }
 bootSeed.of = seedOf;
-bootSeed.again = () => { try { sessionStorage.setItem(FLAG, '1'); } catch (e) { return false; } location.reload(); return true; }; // monde neuf : recharger avec une autre graine
+bootSeed.online = (net) => { try { sessionStorage.setItem(ISLE, JSON.stringify(net)); } catch (e) { return false; } return true; }; // { code, seed } pour la page suivante, qui se recharge
+bootSeed.again = (how = '1') => { try { sessionStorage.setItem(FLAG, how); } catch (e) { return false; } location.reload(); return true; }; // monde neuf : recharger avec une autre graine ; 'friend' : la création s'ouvre sur « Chez un ami »
 
 
 function world() { // le vrai navigateur : page, stockage de session (peut être refusé), service worker, caches

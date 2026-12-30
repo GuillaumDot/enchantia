@@ -51,7 +51,7 @@ export function mineKit(ctx, G, pr, cx, cz) {
     for (const e of [-0.42, 0.42]) P(irons, mx - dy * e, my + 0.11, mz + dx * e, pitch, yaw, 0, 0.055, 0.07, 2.03);
     for (const e of [-0.6, 0, 0.6]) P(beams, mx + dx * e, y(mx + dx * e, mz + dy * e) + 0.035, mz + dy * e, 0, yaw + (rnd(i, e * 10, 4) - 0.5) * 0.12, 0, 1.25, 0.09, 0.2);
   }
-  if (k === 1) { const T = 1.9, c = planCell(U.m, 0, 0.5), ix = U.m.in[0], iy = U.m.in[1], X = underX(c[0], 1) * 2 - ix * 1.02, Z = c[1] * 2 - iy * 1.02, d = new THREE.Mesh(new THREE.PlaneGeometry(T * 2, 2.6), (G.day = new THREE.MeshBasicMaterial({ color: 0xcfdcf0, map: dayTex(), transparent: true, depthWrite: false, fog: false }))); d.geometry.translate(0, 1.25, 0); d.userData.own = true; d.position.set(X - cx, y(X, Z) - 0.05, Z - cz); d.rotation.y = Math.atan2(ix, iy); G.o.add(d); }
+  if (k === 1) { const T = 1.9, c = planCell(U.m, 0, 0.5), ix = U.m.in[0], iy = U.m.in[1], X = underX(c[0], 1) * 2 - ix * 1.02, Z = c[1] * 2 - iy * 1.02, d = new THREE.Mesh(new THREE.PlaneGeometry(T * 2, 2.6), (G.day = new THREE.MeshBasicMaterial({ color: 0xcfdcf0, map: dayTex(), transparent: true, depthWrite: false, fog: false }))); d.geometry.translate(0, 1.25, 0); d.userData.own = true; d.position.set(X - cx, y(X, Z) - 0.05, Z - cz); d.rotation.y = Math.atan2(ix, iy); G.o.add(d); G.dayM = d; }
   veins(G, U, k, y, cx, cz); shaft(G, U, k, y, cx, cz, P, beams); props(ctx, G, pr, k, y, cx, cz, P, beams, irons);
   inst(G, box, wood(), beams, true); inst(G, box, iron(), irons); inst(G, box, std('glow', { color: 0xffc06a, emissive: 0xffa040, emissiveIntensity: 2.4 }), glow);
 }

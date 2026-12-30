@@ -14,23 +14,23 @@ import { personOf } from './npc_names.js';
 import { isWatch, FINE } from './law_npc.js';
 import { SETTLEMENTS } from './settlement.js';
 import { bookMoot, mootSpot, mtOf, personIs, personOfIdx, MOOT } from './moot.js';
-import { mootAt } from './moot_spot.js';
+import { seatOf } from './law_rope.js';
 import { passSentence, CRIMES, SENTENCE } from './trial_end.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, HARD = /^(hot|grim|proud|bold)$/;
 export const ME = Object.freeze({ wait: 25, ban: 12, crowd: 45, fight: 150, seen: 14 }); // minutes laissées pour répondre ; jours de bannissement ; estime ou colère qui soulève la foule ; force qu'il faut pour se dégager ; gardes alertés
 const jailOf = (s) => (s.soc && s.soc.jail) || null, itemOf = (s, id) => mtOf(s).L.find((q) => q.i === id), hero = (s, it) => s.playerIdx >= 0 && personIs(s, it.a) === s.playerIdx;
-const DEED_CRIME = [[/^slay_(civil|guard)|assault/, 'blood'], [/^theft|break_in|slay_stock/, 'theft'], [/brawl|disorder|scale|prowl/, 'brawl'], [/curfew/, 'curfew'], [/poach/, 'poach'], [/sorcery/, 'magic'], [/sacrilege/, 'faith'], [/arson/, 'arson'], [/jailbreak/, 'escape'], [/extort/, 'extort']];
+const DEED_CRIME = [[/^slay_(civil|guard)|assault/, 'blood'], [/^theft|break_in/, 'theft'], [/brawl|disorder|scale|prowl/, 'brawl'], [/curfew/, 'curfew'], [/slay_stock/, 'stock'], [/sorcery/, 'magic'], [/sacrilege/, 'faith'], [/arson/, 'arson'], [/jailbreak/, 'escape'], [/extort/, 'extort']];
 const crimeOf = (s, tn, lvl) => { const w = soc(s).wy, k = w && w[tn], q = k && DEED_CRIME.find((d) => d[0].test(k)); return CRIMES.indexOf(q ? q[1] : lvl >= 3 ? 'blood' : 'theft'); };
 // Ce que chaque bourg lui reproche : le pire de son dossier (s.soc.wy[bourg] = l'acte), lu dans les nouvelles de la loi.
 function crimeTap(s, evs) { for (const e of evs) { if (e.t !== 'crime_known' || e.anon || !(e.lvl > 0)) continue; const S = soc(s), w = S.wy || (S.wy = {}), L = S.law[e.town]; if (!w[e.town] || !L || L[0] <= e.lvl) w[e.town] = e.kind; } }
 
 // Peut-on être jugé au bourg tn ? Une place, et quelqu'un pour juger.
-export const canTry = (s, tn) => { if (!(s.w && mootAt(tn))) return false; const l = lordOf(s, tn); return l.idx >= 0 && l.idx !== s.playerIdx; };
+export const canTry = (s, tn) => seatOf(s, tn, true) >= 0; // là où il a fauté, sinon au bourg voisin (law_rope.seatOf)
 function ask(s, tn, lvl) { // en cellule jusqu'à demain, onze heures
-  if (!canTry(s, tn)) return null; const q = jailPlayer(s, tn, 2), j = jailOf(s); if (!j) return q;
-  const it = bookMoot(s, { t: tn, k: 'try', d: s.day + 1, m: MOOT.try, a: personOfIdx(s, s.playerIdx), c: crimeOf(s, tn, lvl), l: Math.max(1, Math.min(4, lvl)) }); if (!it) { if (lvl >= 4) j.hang = 1; return q; }
-  j.mt = it.i; j.until = it.d + 1; return { ...q, text: 'La porte claque. Demain, à onze heures, on te jugera sur la place.' };
+  const t = seatOf(s, tn, true), why = crimeOf(s, tn, lvl); if (t < 0) return null; const q = jailPlayer(s, t, 2), j = jailOf(s); if (!j) return q; if (t !== tn) j.fr = tn;
+  const it = bookMoot(s, { t, k: 'try', d: s.day + 1, m: MOOT.try, a: personOfIdx(s, s.playerIdx), c: why, l: Math.max(1, Math.min(4, lvl)) }); if (!it) { if (lvl >= 4) j.hang = 1; return q; }
+  j.mt = it.i; j.until = it.d + 1; return { ...q, text: `La porte claque. Demain, à onze heures, on te jugera sur la place${t === tn ? '' : ' ' + placeName.of(t)}.` };
 }
 // Chaque minute, avant l'agenda : on vient le chercher ; une cellule vide, et l'affaire tombe.
 export function stepMe(s) {
