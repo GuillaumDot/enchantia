@@ -3776,7 +3776,9 @@ await test('Fluidité iPhone : ce qui ne bouge pas n\'est plus recalculé, ce qu
 });
 await test('Fluidité iPhone : la voix se prépare à part, un visage raté attend, la menace se cherche de près', async () => {
   const V = await import(SRC + 'voice_job.js'), T = await import(SRC + 'threat.js'), st = await src('threat'), po = await src('gfx_portrait'), im = await src('input_move'), au = await src('audio');
-  let back = 0; assert(V.voiceJob({ pcm: new Float32Array(8) }, [], () => back++) === false && !back && !V.voiceJob.on(), 'sans fil à part (Node, vieux moteur) : calculé sur place');
+  const sr = 16000, x = new Float32Array(4800).map((_, i) => 0.3 * Math.sin(i * 0.0628) + 0.12 * Math.sin(i * 0.1885)), { tractOf } = await import(SRC + 'voice_tract.js'), here = tractOf(x.slice(), sr), o = { rate: 1.1, formant: 1.05, pitch: 0.9, seed: 7 }, own = V.sayJob(here, o, false);
+  const far = await new Promise((ok) => { if (!V.voiceJob({ k: 'say', T: { x: here.x, sr: here.sr, m: here.m, p: here.p, f0: here.f0 }, o, soft: false }, null, (y) => ok(y && 'à part'))) ok('sur place'); }); assert(far === (typeof Worker === 'undefined' || typeof window === 'undefined' ? 'sur place' : 'à part'), 'le navigateur a son fil à part, Node calcule sur place : ' + far);
+  if (V.voiceJob.on()) { const y = await new Promise((ok) => V.voiceJob({ k: 'say', T: { x: here.x, sr: here.sr, m: here.m, p: here.p, f0: here.f0 }, o, soft: false }, null, ok)); assert(y.length === own.length && y.every((v, i) => Math.abs(v - own[i]) < 1e-6), 'le même son des deux côtés'); } assert(own.length > 4000 && V.sayJob.len(here, o) <= own.length, 'la longueur est connue d\'avance');
   assert(/app\.ticked \|\| J\.scan/.test(im), 'la perception évite l\'image qui porte un pas du monde'); assert(/A\.part = k < 4 \? k \+ 1 : 0/.test(au), 'le battement du son est réparti sur quatre images');
   assert(/> THREAT\.far\)\) continue/.test(st), 'la distance d\'abord'); assert(/url: url \|\| \(c && c\.url\) \|\| null/.test(po), 'un portrait vide est retenu : pas de nouvel essai à chaque image'); assert(T.THREAT.far > 0, 'portée');
 });
