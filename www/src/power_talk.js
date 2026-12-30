@@ -34,7 +34,7 @@ const upWord = (id, up) => (up > 0 ? ` Désormais, je te tiens pour ${RANK_FR[up
 
 export function powerChoices(s, i, king) {
   if (!s.w || !s.w.pw || king) return []; const e = s.ext[i] || {}, out = [], add = (k, fam, label, off) => out.push(off ? { k: 'r_pw_' + k, fam, label, off } : { k: 'r_pw_' + k, fam, label }), id = e.town, purse = purseOf(s);
-  if (e.sp && !seen(s).includes(i)) { add('who', NEWS, 'Tu n\'as pas l\'accent d\'ici, toi.'); } else if (e.sp) add('hush', DEAL, `Paie, et je ne t'ai jamais vu (${HUSH} c).`);
+  if (e.spy && !seen(s).includes(i)) { add('who', NEWS, 'Tu n\'as pas l\'accent d\'ici, toi.'); } else if (e.spy) add('hush', DEAL, `Paie, et je ne t'ai jamais vu (${HUSH} c).`);
   const c = campOf.man(s, i); if (c && !(patronOf(s, c.id) >= 0)) return out; if (c) { add('camp', NEWS, 'Le patron vous traite bien ?'); if (onStrike(s, c.id)) { const n = crewOf(s, c.id).length * CAMP.bonus; add('fund', DEAL, `Tenez, reprenez le travail (${n} c)`, purse < n); } if ((onStrike(s, c.id) || ((s.w.pw.cm || {})[c.id] || [])[1] >= 30) && i === chiefOf(s, c.id) && betterFor(s, c) >= 0) add('turn', DEAL, `${nm(betterFor(s, c))} vous paierait mieux.`); return out; }
   if (!(id >= 0 && id < 100)) return out; const mayor = e.job === 'mayor' && mayorOf(s, id) === i;
   if (!mayor) { if (lackOf(s, id).length) add('lack', NEWS, 'De quoi manque-t-on, ici ?'); const c = clanOf(s, i); if (c >= 0 && (sour(s, id, c) || clansIn(s, id)[c].lead === i || decreesOf(s, id).length)) add('clan', NEWS, 'Que pense-t-on du maire, chez les tiens ?'); return out; }
@@ -53,7 +53,7 @@ function lackSay(s, id) { const L = lackOf(s, id).slice(0, 2), p = L.length ? go
 function planSay(s, id) {
   const q = quarrelOf(s, id), m = aimLine(s, id), foe = q ? (q[0] === id ? q[1] : q[0]) : -1, w = wants(s, id)[0], al = alliesOf(s, id), out = [`Ce que je veux ? ${cap(m)}.`];
   if (q) out.push(q[W.st] >= 3 ? `Avec ${nm(foe)}, c'est la guerre, et ${(q[W.sc] * (q[0] === id ? 1 : -1)) > 20 ? 'nous la gagnons' : (q[W.sc] * (q[0] === id ? 1 : -1)) < -20 ? 'elle tourne mal' : 'personne ne plie'}.` : `Avec ${nm(foe)}, c'est une question de jours.`); else { const f = foeOf(s, id), g = f >= 0 ? griefOf(s, id, f) : [0]; if (g[0] > 12) out.push(`Je n'oublie pas ${nm(f)} : ${CAUSE_FR[g[1]]}.`); }
-  if (al.length) out.push(`${nm(al[0])} ${vb(al[0], 'est', 'sont')} avec nous.`); if (w && w[1] > 4) out.push(`Je songe à ${DEC_FR[w[0]].replace(/^le /, 'proclamer le ').replace(/^la /, 'proclamer la ').replace(/^les /, 'tenir les ').replace(/^une /, 'donner une ')}.`); return out.join(' ');
+  if (al.length) out.push(`${nm(al[0])} ${vb(al[0], 'est', 'sont')} avec nous.`); if (w && w[1] > 4) out.push(`Je songe à ${DEC_FR[w[0]].replace(/^le /, 'proclamer le ').replace(/^la /, 'proclamer la ').replace(/^une /, 'donner une ')}.`); return out.join(' ');
 }
 
 export function powerChoose(s, i, key) {
@@ -82,7 +82,7 @@ function campSay(s, cid, k) {
 function advise(s, id, k) {
   const m = chiefMind(s, id), foe = foeOf(s, id), q = quarrelOf(s, id);
   if (k.startsWith('dec')) { const d = +k.slice(3); if (!DEC_FR[d]) return null; decree(s, id, d, 9); esteem(s, id, 3); return { text: d === DEC.feast ? 'Une fête ! Oui. Qu\'on roule les tonneaux sur la place.' : `Tu as raison. ${cap(DEC_FR[d])} : qu'on le cloue au panneau dès ce soir.` }; }
-  if (k === 'war') { if (foe < 0 || q) return null; const [g, why] = griefOf(s, id, foe); if (m.war < 1 && g < 25) return { text: 'Du sang pour ça ? Non. Trouve-moi autre chose.' }; return claim(s, id, foe, why || 1) ? { text: `Tu dis tout haut ce que je pense. Un messager part ${at(foe)} ce soir : qu'ils réparent, ou qu'ils se préparent.` } : { text: 'Je n\'ai personne à envoyer aujourd\'hui.' }; }
+  if (k === 'war') { if (foe < 0 || q) return null; const [g, why] = griefOf(s, id, foe); if (m.war < 1 && g < 25) return { text: 'Du sang pour ça ? Non. Trouve-moi autre chose.' }; return claim(s, id, foe, why || 1) ? { text: `Tu dis tout haut ce que je pense. Un messager part ce soir ${at(foe)} : qu'ils réparent, ou qu'ils se préparent.` } : { text: 'Je n\'ai personne à envoyer aujourd\'hui.' }; }
   if (k === 'cut') return foe >= 0 && embargo(s, id, foe) ? { text: `Plus un sac, plus une planche pour ${nm(foe)}. On verra combien de temps ils tiennent.` } : { text: 'On en a déjà assez fait de ce côté.' };
   if (k === 'ally') { const f = friendOf(s, id); if (f < 0 || treatyOf(s, id, f) || tie(s, id, f) < 10) return null; swearTreaty(s, id, f, TR.ally, { at: id }); return { text: `${nm(f)} ? Leur maire a toujours été droit avec moi. Va pour l'alliance.` }; }
   if (k === 'peace') { const w = warsOf(s).find((x) => x === q); if (!w) return null; const lead = (w[0] === id ? 1 : -1) * w[W.sc]; if (lead > END.win && m.war > 1) return { text: 'La paix, quand nous gagnons ? Reviens quand ils seront à genoux.' }; makePeace(s, w); openUp(s, id, foe, false); nudge(s, id, 4, 6); return { text: `Assez de morts pour rien. J'écris à ${nm(foe)} ce soir.`.replace(/à (Les|Le) /, 'aux ').replace('aux Les', 'aux') }; }

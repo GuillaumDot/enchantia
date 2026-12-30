@@ -15,9 +15,9 @@ import { nm, of, at, cap } from './power_lines.js';
 
 export function voiceOf(s, i) { // ce que i vit de la politique, '' si rien
   const e = s.ext[i]; if (!e) return ''; const P = (s.w && s.w.pw) || {};
-  if (e.ho) { const h = hostageMe(s, i); return h ? `Je suis ${at(h[2])} en otage. Tant que mon maire tient parole, on me nourrit.` : ''; }
-  if (e.bk) { const b = (P.b || []).find((x) => x[6].includes(i)); return b ? `On barre la route. La moitié de ce qui va ${at(b[1])} reste ici, ordre du maire.` : ''; }
-  if (e.lv) return `On m'a mis une pique dans les mains. ${e.lv[0] === 5 ? 'Mes champs, eux, n\'attendent pas.' : 'Je ne suis pas soldat, moi.'}`;
+  if (e.hos) { const h = hostageMe(s, i); return h ? `Je suis ${at(h[2])} en otage. Tant que mon maire tient parole, on me nourrit.` : ''; }
+  if (e.pik) { const b = (P.b || []).find((x) => x[6].includes(i)); return b ? `On barre la route. La moitié de ce qui va ${at(b[1])} reste ici, ordre du maire.` : ''; }
+  if (e.levy) return `On m'a mis une pique dans les mains. ${e.levy[0] === 5 ? 'Mes champs, eux, n\'attendent pas.' : 'Je ne suis pas soldat, moi.'}`;
   const c = campOf.man(s, i); if (c && onStrike(s, c.id)) return `On s'est croisé les bras : ${gripeOf(s, c)[1] || 'on n\'en peut plus'}. ${nm(patronOf(s, c.id))} n'aura rien tant qu'on ne nous paie pas.`; return '';
 }
 function line(s, i, m) { return voiceOf(s, i) || (line.prev ? line.prev(s, i, m) : ''); }

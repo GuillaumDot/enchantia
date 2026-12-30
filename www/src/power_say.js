@@ -16,10 +16,10 @@ import { RANK_FR } from './power_hero.js';
 
 const good = (k) => { const g = k < 2 ? 'grain' : GOOD_FR[k]; return k < 0 ? 'quoi que ce soit' : (/^[aeiouéèêhy]/i.test(g) && !/^hareng/.test(g) ? 'd\'' : 'de ') + g; }, s1 = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`, those = (id) => `ceux ${of(id)}`;
 const first = (s, i) => (i >= 0 && s.ext[i] ? personOf(s, i).first : 'quelqu\'un');
-const ask = (a, b, k, n) => `${nm(a)} ${k === ASK.camp ? vb(a, 'réclame', 'réclament') + ' ' + at(b) : vb(a, 'exige', 'exigent') + ' ' + of(b)} ${k === ASK.coins ? s1(n, 'cuivre') : k === ASK.open ? 'que portes et routes lui soient rouvertes' : k === ASK.camp ? folk(n) : vb(b, 'qu\'on lui obéisse', 'qu\'ils lui obéissent')}`;
+const ask = (a, b, k, n) => `${nm(a)} ${k === ASK.camp ? vb(a, 'réclame', 'réclament') + ' ' + at(b) : vb(a, 'exige', 'exigent') + ' ' + of(b)} ${k === ASK.coins ? s1(n, 'cuivre') : k === ASK.open ? `que portes et routes ${vb(a, 'lui', 'leur')} soient rouvertes` : k === ASK.camp ? folk(n) : vb(b, 'qu\'on lui obéisse', 'qu\'ils lui obéissent')}`;
 Object.assign(SAY, {
   [PN.decree]: (s, a) => `Le maire ${of(a[1])} proclame ${DEC_FR[a[2]]}${a[3] >= 0 && a[3] < 5 ? `, pour contenter ${CLAN_FR[a[3]]}` : ''}.`,
-  [PN.embargo]: (s, a) => `${nm(a[1])} ne ${vb(a[1], 'vend', 'vendent')} plus ${good(a[3])} ${at(a[2])}.`,
+  [PN.embargo]: (s, a) => `${nm(a[1])} ne ${vb(a[1], 'vend', 'vendent')} plus ${a[3] < 0 ? 'rien' : good(a[3])} ${at(a[2])}.`,
   [PN.open]: (s, a) => `${nm(a[1])} ${vb(a[1], 'vend', 'vendent')} de nouveau ${at(a[2])}.`,
   [PN.block]: (s, a) => `Des hommes ${of(a[1])} barrent ${roadName(a[3])} : la moitié de ce qui va ${at(a[2])} y reste.`,
   [PN.forged]: (s, a) => `La caisse ${of(a[1])} est pleine de fausse monnaie : ${s1(a[3], 'cuivre')} qui ne valent rien. On regarde du côté ${of(a[2])}.`,

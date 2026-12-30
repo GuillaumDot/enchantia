@@ -17,8 +17,10 @@ export const folk = (id) => 'les ' + (CAMP_FR[(SITES[id - 100] || {}).kind] || '
 // Une nouvelle naît au lieu `place` : code PN, arguments (numéros de puissances, bien…), gravité lv 0 | 1 | 2.
 export function herald(s, code, args, place, lv = 1) { return s.w && place >= 0 ? birth(s, 'pw', { at: place, lv, a: [code, ...args], u: `pw:${code}:${args.join('.')}:${s.day}` }) : null; }
 
+herald.about = (a, id) => a[1] === id || (a[2] === id && a[0] !== PN.decree && a[0] !== PN.lord); // la nouvelle parle-t-elle de ce lieu ?
+
 export const SAY = {
-  [PN.strike]: (s, a) => `${cap(folk(a[1]))} se sont croisé les bras : ${nm(a[2])} ne les paie plus assez.`,
+  [PN.strike]: (s, a) => `${cap(folk(a[1]))} se sont croisé les bras : ${nm(a[2])} ne les ${vb(a[2], 'paie', 'paient')} plus assez.`,
   [PN.settle]: (s, a) => `${cap(folk(a[1]))} ont repris le travail. ${nm(a[2])} ${vb(a[2], 'a', 'ont')} cédé.`,
   [PN.patron]: (s, a) => `${cap(folk(a[1]))} travaillent maintenant pour ${nm(a[2])}${a[3] >= 0 ? `, plus pour ${nm(a[3])}` : ''}.`
 };

@@ -46,7 +46,7 @@ export function stepMinesDay(s) {
     const tools = m.town >= 0 ? (townOf(s, m.town) || { g: [] }).g[G.tool] >= 1 : S[MN.tools] >= 1;
     const cut = c.hewer * MINE.cut * (tools ? 1 : 0.6) * (0.4 + 0.6 * S[MN.vein] / 100) * (S[MN.shore] < MINE.weak ? 0.6 : 1) * (c.foreman ? 1.1 : 1);
     const haul = c.putter * MINE.haul + c.galibot * 3 + c.hewer * 2; // ce qu'on peut rouler jusqu'au jour
-    let got = Math.min(cut, haul) * (1 + MINE.sort * Math.min(2, c.sorter));
+    let got = (stepMinesDay.halt && stepMinesDay.halt(s, m.site) ? 0 : 1) * Math.min(cut, haul) * (1 + MINE.sort * Math.min(2, c.sorter));
     got = Math.min(got, m.town < 0 ? MINE.cap - S[MN.heap] : MINE.cap * 1.5 - ((townOf(s, m.town) || { g: [] }).g[goodOf(m)] || 0)); // le carreau (ou le bourg) déborde : on n'abat plus
     got = r1(Math.max(0, got)); out[m.key] = got;
     if (m.town >= 0) { const t = townOf(s, m.town); if (t) t.g[goodOf(m)] = r1(t.g[goodOf(m)] + got); } else S[MN.heap] = r1(S[MN.heap] + got);
@@ -71,7 +71,7 @@ function coron(s, m, S, c, winter) { // les jardinets ; le mulet quand le garde-
   S[MN.food] = r1(S[MN.food] + (winter ? 0 : ((SITES[m.coron - 100] || { lots: [] }).lots.length) * 0.6)); // poireaux, choux, œufs des jardinets
   const T = m.tutor, t = tutor(s, m); if (!t || (S[MN.lone] < MINE.mule && S[MN.heap] < MINE.cap * 0.75) || (S[MN.food] >= c.eat * 2 && S[MN.heap] < 100 && S[MN.timber] >= 6 && S[MN.tools] >= 1)) return;
   let sold = 0, bought = 0;
-  const ore = Math.min(S[MN.heap], S[MN.heap] >= 100 ? 32 : 20), op = goodPrice(s, T, goodOf(m)) * 0.8, paid = townWage(s, T, Math.floor(ore * op)); // le mulet descend le minerai…
+  const ore = stepMinesDay.halt && stepMinesDay.halt(s, m.site) ? 0 : Math.min(S[MN.heap], S[MN.heap] >= 100 ? 32 : 20), op = goodPrice(s, T, goodOf(m)) * 0.8, paid = townWage(s, T, Math.floor(ore * op)); // le mulet descend le minerai…
   if (paid > 0) { const u = r1(paid / Math.max(0.1, op)); S[MN.heap] = r1(S[MN.heap] - u); t.g[goodOf(m)] = r1(t.g[goodOf(m)] + u); S[MN.purse] = r1(S[MN.purse] + paid); sold = u; if (stepMinesDay.flow) stepMinesDay.flow(s, m.site, T, goodOf(m), u); }
   for (const [k, i, want] of [[G.bread, MN.food, c.eat * 3], [G.grain, MN.food, c.eat * 3], [G.wood, MN.timber, 16], [G.tool, MN.tools, 3]]) { // … et remonte de quoi vivre et travailler
     const p = goodPrice(s, T, k), u = Math.floor(Math.min(want - S[i], t.g[k] - 2, S[MN.purse] / Math.max(0.1, p), 24)); if (u <= 0) continue;

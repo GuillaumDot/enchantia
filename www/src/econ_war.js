@@ -51,6 +51,7 @@ export function corner(s, a, b, k, coins, fake = 0) {
   s.events.push({ t: 'corner', k: fake ? 'fake' : 'set', from: a, town: b, good: k, c: n, tick: s.tick }); return put(s, 'h', [a, b, k, n, s.day + ECON.days, fake ? 1 : 0]);
 }
 export function first(s, c, T, U) {
+  if (c.lot && !(c.g[c.lot[1]] > 0)) delete c.lot; // pillé, versé : le lot est perdu, pas la suite
   if (c.lot && T.id === c.lot[0]) { const t = townOf(s, T.id), n = Math.min(c.g[c.lot[1]] | 0, c.lot[2]); if (n > 0) { t.g[c.lot[1]] += n; c.g[c.lot[1]] -= n; carted(s, c, T.id, c.lot[1], -n); if (!(c.g[c.lot[1]] > 0)) delete c.g[c.lot[1]]; } delete c.lot; } // rentré au bourg : le lot était payé
   const h = c.lot ? null : L(s, 'h').find((x) => x[1] === T.id && x[0] === c.own); if (!h || banned(s, h[0], T.id)) return; const k = h[2], t = townOf(s, T.id), p = Math.max(0.3, goodPrice(s, T.id, k) * ECON.over); let load = 0; for (const q in c.g) load += c.g[q]; if (c.g[k]) return;
   const n = Math.floor(Math.min(t.g[k] * (1 - ECON.leave), 34 - load, h[3] / p)); if (n < 3) return; const pay = Math.round(n * p); t.g[k] -= n; t.c += pay; h[3] -= pay; c.g[k] = n; c.lot = [h[0], k, n]; carted(s, c, T.id, k, n);
@@ -59,16 +60,16 @@ export function first(s, c, T, U) {
 
 // -- Blocus : deux hommes et une perche en travers de la route --------------------------------------------------------------------------------------
 export const blockadeOf = (s, a, b) => L(s, 'b').find((x) => x[0] === a && x[1] === b) || null;
-const men = (s, a) => { const out = []; for (let i = 0; i < s.npcCount && out.length < 12; i++) { const e = s.ext[i]; if (!e || e.town !== a || e.site !== undefined || e.follow || e.unit !== undefined || e.bk) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON)) === FL.ALIVE && tradeOf(s, i) === 'watch' && n.hp > n.maxHp / 2) out.push(i); } return out; };
+const men = (s, a) => { const out = []; for (let i = 0; i < s.npcCount && out.length < 12; i++) { const e = s.ext[i]; if (!e || e.town !== a || e.site !== undefined || e.follow || e.unit !== undefined || e.pik || e.levy || e.hos) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON)) === FL.ALIVE && tradeOf(s, i) === 'watch' && n.hp > n.maxHp / 2) out.push(i); } return out; };
 export function blockade(s, a, b, days = ECON.days) {
   const W = waysTo(a, b), M = men(s, a); if (!W.length || M.length < ECON.men + 1 || blockadeOf(s, a, b) || L(s, 'b').length >= 3) return null;
   const r = W[0], P = PATHS[r], T = SETTLEMENTS[a], n = P.length / 2, head = Math.hypot(P[0] - T.x, P[1] - T.y) < Math.hypot(P[(n - 1) * 2] - T.x, P[(n - 1) * 2 + 1] - T.y); let q = head ? 0 : n - 1; const d = head ? 1 : -1;
   while (q + d > 2 && q + d < n - 3 && Math.hypot(P[q * 2] - T.x, P[q * 2 + 1] - T.y) < (T.r | 0) + ECON.out) q += d; const x = P[q * 2], y = P[q * 2 + 1], who = M.slice(0, ECON.men); // hors les murs, sur la route de b
-  who.forEach((i, j) => { const e = s.ext[i], w = side(s, x, y, j ? -1 : 1); e.bk = e.work || [T.x, T.y]; e.work = w; if (s.rt) s.rt[i] = null; });
+  who.forEach((i, j) => { const e = s.ext[i], w = side(s, x, y, j ? -1 : 1); e.pik = e.work || [T.x, T.y]; e.work = w; if (s.rt) s.rt[i] = null; });
   warm(s, a, b, -10, WHY.embargo); herald(s, PN.block, [a, b, r], a, 2); s.events.push({ t: 'block', k: 'set', from: a, town: b, r, x, y, tick: s.tick }); return put(s, 'b', [a, b, r, s.day + days, x, y, who]);
 }
 const side = (s, x, y, j) => { for (let q = 1; q < 5; q++) for (const [u, v] of [[q * j, 0], [0, q * j], [q * j, q * j]]) if (!s.blocked(x + u, y + v)) return [x + u, y + v]; return [x, y]; };
-export function unblock(s, a, b) { const x = blockadeOf(s, a, b); if (!x) return false; for (const i of x[6]) { const e = s.ext[i]; if (e && e.bk) { e.work = e.bk; delete e.bk; if (s.rt) s.rt[i] = null; } } drop(s, 'b', (q) => q === x); s.events.push({ t: 'block', k: 'end', from: a, town: b, r: x[2], tick: s.tick }); return true; }
+export function unblock(s, a, b) { const x = blockadeOf(s, a, b); if (!x) return false; for (const i of x[6]) { const e = s.ext[i]; if (e && e.pik) { e.work = e.pik; delete e.pik; if (s.rt) s.rt[i] = null; } } drop(s, 'b', (q) => q === x); s.events.push({ t: 'block', k: 'end', from: a, town: b, r: x[2], tick: s.tick }); return true; }
 // Chaque minute de jour, s'il y a un blocus : l'attelage qui passe la perche y laisse la moitié de sa charge, versée au bourg qui barre.
 export function stepBlockades(s) {
   const B = L(s, 'b'), h = s.minute / 60; if (!B.length || h < 6 || h >= 20) return 0; let k = 0;
@@ -91,7 +92,7 @@ export function econMove(s, a) { // -> [arme, contre qui, bien] | null
   }
   return null;
 }
-const known = (s, a, b) => lackOf(s, b).length > 0 || hears(s, a, 'pw', (x) => x.includes(b)).length > 0; // il a su où ça ferait mal
+const known = (s, a, b) => lackOf(s, b).length > 0 || hears(s, a, 'pw', (x) => herald.about(x, b)).length > 0; // il a su où ça ferait mal
 export function econDay(s) {
   const out = [], P = pwOf(s);
   for (const x of [...L(s, 'e')]) { const m = chiefMind(s, x[0]), own = moodsOf(s, x[0])[0], war = econMove.atWar && econMove.atWar(s, x[0], x[1]); if (!war && (x[3] < s.day || tie(s, x[0], x[1]) > -12 || (own < 22 && m.war < 3) || (townOf(s, x[0]) || { c: 0 }).c < 0)) { openUp(s, x[0], x[1]); out.push([x[0], 'open', x[1]]); } }

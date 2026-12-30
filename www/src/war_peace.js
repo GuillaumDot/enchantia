@@ -43,9 +43,9 @@ export function peaceDay(s) {
   const out = [];
   for (const w of [...warsOf(s)]) {
     const [a, b] = w, days = s.day - w[W.d], sc = w[W.sc], tired = (id, u, lead) => u >= END.broken || (u >= END.tired && (lead <= -END.win || chiefMind(s, id).war < 2 || townOf(s, id).want >= 4));
-    if (w[W.st] === 4) { if (days > END.talk || !missionFrom(s, w[W.n])) { makePeace(s, w); out.push([a, b]); } continue; }
+    if (w[W.st] === 4) { if (days > END.talk || ![a, b].some((x) => (missionFrom(s, x) || [])[4] === 4)) { makePeace(s, w); out.push([a, b]); } continue; }
     const who = tired(b, w[W.wb], -sc) ? b : tired(a, w[W.wa], sc) ? a : days > DAY.long ? (sc < 0 ? a : b) : -1; if (who < 0) continue;
-    if (send(s, who, who === a ? b : a, 4)) { w[W.st] = 4; w[W.d] = s.day; w[W.ask] = 0; w[W.n] = who; herald(s, PN.march, [who, who === a ? b : a], who, 0); } else if (Math.max(w[W.wa], w[W.wb]) >= END.broken) { makePeace(s, w); out.push([a, b]); }
+    if (send(s, who, who === a ? b : a, 4)) { w[W.st] = 4; w[W.d] = s.day; herald(s, PN.march, [who, who === a ? b : a], who, 0); } else if (Math.max(w[W.wa], w[W.wb]) >= END.broken) { makePeace(s, w); out.push([a, b]); }
   }
   return out;
 }
@@ -72,7 +72,7 @@ const talks = (s, x, y) => warsOf(s).find((w) => (w[0] === x && w[1] === y) || (
 const claimed = (s, x, y) => { const q = quarrelOf(s, x); return q && q[0] === x && q[1] === y && q[W.st] <= 2 ? q : null; };
 export function installPeace() {
   answerOf.more = (s, from, to, kind) => { const m = chiefMind(s, to); if (kind === WAR.claimKind) { const w = claimed(s, from, to); return !!w && yields(s, w); } if (kind === WAR.allyKind) return m.i >= 0 && trustOf(s, from) >= 0.5 && treatiesOf(s, to).length < 3 && !bound(s, from, to) && wishes(s, to, from) >= 16; if (kind === 4 && talks(s, from, to)) { const w = talks(s, from, to), lead = to === w[0] ? w[W.sc] : -w[W.sc]; return !(m.war >= 3 && lead > END.crush && (to === w[0] ? w[W.wa] : w[W.wb]) < 40); } return undefined; };
-  settle.more = (s, from, to, kind, ok) => { if (kind === WAR.claimKind) { const w = claimed(s, from, to); if (w && w[W.st] === 1) answered(s, w, ok); return null; } if (kind === WAR.allyKind) { if (ok) return swearTreaty(s, from, to, TR.ally, { at: to }); warm(s, from, to, -2, WHY.snub); return null; } if (kind === 4 && talks(s, from, to)) { const w = talks(s, from, to); if (ok) makePeace(s, w); else { w[W.st] = 3; w[W.ask] = 0; } return null; } return undefined; };
+  settle.more = (s, from, to, kind, ok) => { if (kind === WAR.claimKind) { const w = claimed(s, from, to); if (w && w[W.st] === 1) answered(s, w, ok); return null; } if (kind === WAR.allyKind) { if (ok) return swearTreaty(s, from, to, TR.ally, { at: to }); warm(s, from, to, -2, WHY.snub); return null; } if (kind === 4 && talks(s, from, to)) { const w = talks(s, from, to); if (ok) makePeace(s, w); else w[W.st] = 3; return null; } return undefined; };
   envoysStep.lost = (s, v) => { if (v[6]) return; if (v[4] === WAR.claimKind || v[4] === WAR.allyKind) wrong(s, v[2], v[3], 18, CAS.envoy); const w = v[4] === WAR.claimKind ? claimed(s, v[2], v[3]) : null; if (w) { w[W.why] = CAS.envoy; answered(s, w, false); } }; // il n'est jamais revenu : on croit savoir pourquoi
   envoyLines.more = say;
 }

@@ -1,0 +1,52 @@
+[
+{
+"at": [
+40,
+52
+],
+"hour": 10,
+"wait": 12,
+"eval": "Promise.all(['state','mayor','amity','ui_dialog','power','power_flow','war','treaty','decree','clans','econ_war','power_hero','tidings','power_lines'].map((m) => import('./src/' + m + '.js'))).then(([ST, MY, A, UD, PW, PF, WR, TT, DC, CL, EC, PH, TD, PL]) => { const L = A.townIds().filter((x) => x && PW.waysTo(0, x).length).sort((x, y) => PW.waysTo(0, x).length - PW.waysTo(0, y).length), b = L[0], c = L[1]; s.day = Math.max(s.day, 12); CL.clansDay(s); A.tiesOf(s).r[A.pairOf(0, b)] = -58; WR.wrong(s, 0, b, 40, WR.CAS.camp); PF.flowed(s, b, 0, 8, 30); s.w.eco.t[0].g[8] = 0; s.w.eco.t[0].g[7] = 0; s.w.eco.t[0].g[9] = 0; EC.embargo(s, b, 0, 8); TT.swearTreaty(s, 0, c, TT.TR.ally); DC.decree(s, 0, DC.DEC.bread, 4); PH.esteem(s, 0, 80); for (const t of TD.tidOf(s).L) if (t.k === 'pw') TD.heroHears(s, t.i, 'walker', 0); const m = MY.mayorOf(s, 0), n = ST.getNpc(s, m, {}), p = s.playerIdx, P = ST.getNpc(s, p, {}); let q = null; for (let r = 1; r < 4 && !q; r++) for (let y = -r; y <= r && !q; y++) for (let x = -r; x <= r && !q; x++) if (!s.blocked(P.gridX + x, P.gridY + y, p)) q = [P.gridX + x, P.gridY + y]; ST.setNpc(s, m, { gridX: q[0], gridY: q[1], bitFlags: n.bitFlags & ~256 }); window.__m = m; UD.openDialog(app, m); return [b, c, m, !!app.dlg]; })"
+},
+{
+"wait": 4,
+"eval": "(() => [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).map((x) => x.textContent))()"
+},
+{
+"wait": 1,
+"eval": "(() => { const b = [...document.querySelectorAll('.dlg button')].find((x) => /Affaires/i.test(x.textContent)); if (b) b.click(); return [b ? b.textContent : null, [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).map((x) => x.textContent)]; })()"
+},
+{
+"wait": 2,
+"eval": "(() => [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).map((x) => x.textContent))()",
+"shot": "OUT/politique_1_conseils.png"
+},
+{
+"wait": 1,
+"eval": "(() => { const b = [...document.querySelectorAll('.dlg button')].find((x) => /faire plier/i.test(x.textContent)); if (b) b.click(); return [b ? b.textContent : null, [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).map((x) => x.textContent)]; })()"
+},
+{
+"wait": 8,
+"eval": "(() => app.dlg && app.dlg.full)()",
+"shot": "OUT/politique_2_guerre.png"
+},
+{
+"wait": 1,
+"eval": "Promise.all(['ui_dialog','ui_board'].map((m) => import('./src/' + m + '.js'))).then(([UD, UB]) => { UD.closeDialog(app); s.ext[s.playerIdx].lt = 999; UB.openBoard(app, 0); return 1; })"
+},
+{
+"wait": 2,
+"eval": "(() => [...document.querySelectorAll('.bd-t')].map((x) => x.parentElement.textContent))()",
+"shot": "OUT/politique_3_panneau.png"
+},
+{
+"wait": 1,
+"eval": "import('./src/ui_board.js').then((UB) => { UB.closeBoard(app); return 1; })",
+"win": "realm"
+},
+{
+"wait": 2,
+"eval": "(() => { const h = [...document.querySelectorAll('*')].find((x) => !x.children.length && /Entre les bourgs/.test(x.textContent)); if (h) h.scrollIntoView({ block: 'start' }); return h ? h.parentElement.textContent.slice(0, 700) : 'pas de rubrique'; })()",
+"shot": "OUT/politique_4_royaume.png"
+}
+]

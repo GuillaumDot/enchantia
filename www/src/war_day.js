@@ -2,7 +2,7 @@
 // des sièges) : on use l'autre par la faim, l'argent, les barrages, les épées louées et les alliés. L'avance (w[5]) dit qui gagne, l'usure (w[6], w[7])
 // dit qui n'en peut plus. La levée arme de vrais bras : un paysan qui monte la garde ne laboure plus, et la caisse lui doit un gage de milicien.
 //   forceOf(s, id) -> hommes qui comptent      leviesOf(s, id) -> [index]      warsDay(s) -> [[a, b, avance, usure de a, usure de b]]
-// Un levé garde de quoi le rendre à sa vie : ext.lv = [métier (cls), poste, job]. Il rentre quand la querelle finit.
+// Un levé garde de quoi le rendre à sa vie : ext.levy = [métier (cls), poste, job]. Il rentre quand la querelle finit.
 import { MATH_CAPS } from './data_world.js';
 import { SETTLEMENTS } from './settlement.js';
 import { getNpc, setNpc } from './state.js';
@@ -24,20 +24,20 @@ export const DAY = Object.freeze({ soldier: 1.5, merc: 1.6, levy: 0.7, part: 0.1
 // Combien d'hommes défendent (ou servent) le bourg id ce jour : garde, garnison du roi, levés, épées louées, compté une fois par jour.
 export function forceOf(s, id) {
   const T = transientOf(s); if (!T.pwm || T.pwm.d !== s.day) {
-    const M = {}; for (const t of townIds()) M[t] = 0.5; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || M[e.town] === undefined || e.site !== undefined || i === s.playerIdx || e.follow) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON)) !== FL.ALIVE) continue; if (e.lv) M[e.town] += DAY.levy; else if (e.unit !== undefined) M[e.town] += DAY.soldier; else if (tradeOf(s, i) === 'watch') M[e.town] += 1; }
+    const M = {}; for (const t of townIds()) M[t] = 0.5; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || M[e.town] === undefined || e.site !== undefined || i === s.playerIdx || e.follow) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON)) !== FL.ALIVE) continue; if (e.levy) M[e.town] += DAY.levy; else if (e.unit !== undefined) M[e.town] += DAY.soldier; else if (tradeOf(s, i) === 'watch') M[e.town] += 1; }
     const C = mercAt(s); if (C) for (const g in C.g) { const k = C.g[g].k; if (k && k.t === 'guard' && M[k.at] !== undefined) M[k.at] += k.n * DAY.merc; } T.pwm = { d: s.day, M };
   }
   return r1(T.pwm.M[id] || 0);
 }
-export const leviesOf = (s, id) => { const out = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.lv && e.town === id && s.dv.getUint8(i * 64 + 32) & 1) out.push(i); } return out; };
+export const leviesOf = (s, id) => { const out = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.levy && e.town === id && s.dv.getUint8(i * 64 + 32) & 1) out.push(i); } return out; };
 function enroll(s, id) { // les plus solides des paysans, un sur huit au plus
-  const T = SETTLEMENTS[id], L = []; let adults = 0; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.town !== id || e.site !== undefined || i === s.playerIdx || e.follow) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON | FL.EMPLOYEE)) !== FL.ALIVE || (n.ageLife & 7) < 3) continue; adults++; if ((n.ageLife & 7) > 4 || e.lv || e.cart !== undefined || e.guet || e.unit !== undefined || e.mj || e.grp !== undefined || e.ho || e.sp || (e.job && e.job !== 'beggar') || !/^(peasant|farmer|logger|beggar|mason)$/.test(tradeOf(s, i))) continue; L.push([n.level * 10 + n.bodyFitness, i]); }
+  const T = SETTLEMENTS[id], L = []; let adults = 0; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.town !== id || e.site !== undefined || i === s.playerIdx || e.follow) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON | FL.EMPLOYEE)) !== FL.ALIVE || (n.ageLife & 7) < 3) continue; adults++; if ((n.ageLife & 7) > 4 || e.levy || e.cart !== undefined || e.guet || e.unit !== undefined || e.mj || e.grp !== undefined || e.hos || e.spy || (e.job && e.job !== 'beggar') || !/^(peasant|farmer|logger|beggar|mason)$/.test(tradeOf(s, i))) continue; L.push([n.level * 10 + n.bodyFitness, i]); }
   const want = Math.min(DAY.top, Math.floor(adults * DAY.part)) - leviesOf(s, id).length; let k = 0;
-  for (const [, i] of L.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, Math.max(0, want))) { const e = s.ext[i]; e.lv = [e.cls | 0, e.work || null, e.job || '']; delete e.job; Object.assign(e, { guet: 1, cls: 0, work: [Math.round(T.x), Math.round(T.y) + 1] }); if (s.rt) s.rt[i] = null; k++; }
+  for (const [, i] of L.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, Math.max(0, want))) { const e = s.ext[i]; e.levy = [e.cls | 0, e.work || null, e.job || '']; delete e.job; Object.assign(e, { guet: 1, cls: 0, work: [Math.round(T.x), Math.round(T.y) + 1] }); if (s.rt) s.rt[i] = null; k++; }
   if (k) s.events.push({ t: 'war', k: 'levy', town: id, n: k, tick: s.tick }); return k;
 }
-export function release(s, i) { const e = s.ext[i]; if (!e || !e.lv) return false; e.cls = e.lv[0]; if (e.lv[1]) e.work = e.lv[1]; else delete e.work; if (e.lv[2]) e.job = e.lv[2]; delete e.guet; delete e.lv; if (s.rt) s.rt[i] = null; return true; }
-export function leviesDay(s) { let n = 0; const busy = new Set(); for (const id of townIds()) if (ruled(s, id, DEC.levy)) { busy.add(id); n += enroll(s, id); } for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.lv && !busy.has(e.town)) release(s, i); } return n; }
+export function release(s, i) { const e = s.ext[i]; if (!e || !e.levy) return false; e.cls = e.levy[0]; if (e.levy[1]) e.work = e.levy[1]; else delete e.work; if (e.levy[2]) e.job = e.levy[2]; delete e.guet; delete e.levy; if (s.rt) s.rt[i] = null; return true; }
+export function leviesDay(s) { let n = 0; const busy = new Set(); for (const id of townIds()) if (ruled(s, id, DEC.levy)) { busy.add(id); n += enroll(s, id); } for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.levy && !busy.has(e.town)) release(s, i); } return n; }
 
 // Ce que la journée a changé pour chacun : l'avance va à qui mange, paie, barre et compte le plus d'hommes ; l'usure, à tous les deux.
 const side = (w, k) => (k > 0 ? [w[W.a], ...w[W.A]] : [w[W.b], ...w[W.B]]);

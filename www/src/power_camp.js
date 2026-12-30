@@ -10,7 +10,7 @@ import { nearOf, warm, WHY } from './amity.js';
 import { haltsOf } from './cart_halt.js';
 import { farmPlaces, haulLeft, workRate } from './farm_haul.js';
 import { mineOffer } from './mine_trade.js';
-import { goodOf } from './mine.js';
+import { goodOf, stepMinesDay } from './mine.js';
 import { ROADS } from './settlement.js';
 import { pwOf, pwCheck, campsOf, campOf, crewOf, mineAt } from './power.js';
 import { chainOf, daysOf } from './power_need.js';
@@ -72,7 +72,7 @@ export const thrives = (s, id) => { const c = campOf(id), m = s.w && s.w.pw && s
 
 // Crochets : une grève arrête le travail et ferme la réserve ; elle se lit dans la chaîne des pénuries.
 export function installCamps(s) {
-  haulLeft.shut = onStrike; mineOffer.shut = onStrike; workRate.halt = (s2, key) => { const c = key[0] === 's' ? campOf(100 + +key.slice(1)) : null; return !!c && onStrike(s2, c.id); };
+  haulLeft.shut = onStrike; mineOffer.shut = onStrike; stepMinesDay.halt = onStrike; workRate.halt = (s2, key) => { const c = key[0] === 's' ? campOf(100 + +key.slice(1)) : null; return !!c && onStrike(s2, c.id); };
   if (!chainOf.local.includes(strikeLink)) chainOf.local.push(strikeLink); applyPatrons(s);
 }
 function strikeLink(s, id) { return onStrike(s, id) ? ['strike', id] : null; }

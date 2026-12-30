@@ -19,7 +19,7 @@ import { herald, PN } from './power_lines.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const DEC = Object.freeze({ bread: 1, tax: 2, granary: 3, corvee: 4, feast: 5, cap: 6, free: 7, levy: 8 });
-export const DEC_FR = Object.freeze({ 1: 'le pain gratuit', 2: 'une taxe sur les bourses', 3: 'les greniers fermés', 4: 'la corvée aux champs', 5: 'une fête', 6: 'le prix du pain plafonné', 7: 'la franchise d\'octroi', 8: 'la levée des bras' });
+export const DEC_FR = Object.freeze({ 1: 'le pain gratuit', 2: 'une taxe sur les bourses', 3: 'la fermeture des greniers', 4: 'la corvée aux champs', 5: 'une fête', 6: 'le pain à prix fixe', 7: 'la franchise d\'octroi', 8: 'la levée des bras' });
 export const RULE = Object.freeze({ pace: 4, days: 8, max: 2, floor: 7, dole: 12, rate: 0.05, top: 6, cap: 0.7, corvee: 1.2 });
 // Ce que chaque décret vaut aux clans [marchands, paysans, temple, garde, peuple], et ce qu'ils en disent.
 const FEEL = { 1: [[0, 0, 12, 0, 16], 'le pain gratuit'], 2: [[-10, -6, 0, 6, -14], 'la taxe'], 3: [[-14, 4, 0, 0, 8], 'les greniers fermés'], 4: [[2, -20, -3, 0, -8], 'la corvée'], 5: [[6, 8, 10, 6, 14], 'la fête'], 6: [[-16, -6, 4, 0, 12], 'le pain à prix fixe'], 7: [[18, 0, 0, -3, 2], 'la franchise'], 8: [[-4, -14, -5, 10, -8], 'la levée'] };
