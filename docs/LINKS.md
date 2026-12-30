@@ -1,6 +1,6 @@
 # Points LINK entre modules
 
-Généré par `node tools/links.mjs --open --write` le 2026-12-30 sur : main, PR 242, PR 243, PR 244, PR 245, PR 246, PR 247, PR 248, PR 249, PR 250, PR 251.
+Généré par `node tools/links.mjs --open --write` le 2026-12-30 sur : main, PR 249, PR 250, PR 251, PR 253.
 Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans dépendre de sa présence (il marche seul sur main).
 
 ## Convention
@@ -88,11 +88,11 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 | wr_links | registre | ruin_past.js | ruinsNear | ✓ sur main | main |
 | wr_links | registre | ruin_past.js | pastLine | ✓ sur main | main |
 | wr_links | registre | interact_npc.js | nameOf | ✓ sur main | main |
-| sf_crowd | LINK (à brancher) | fright.js | fearOf | ✓ PR 245 | PR 251 |
-| sf_crowd | LINK (à brancher) | fright.js | scare | ✓ PR 245 | PR 251 |
-| sf_crowd | LINK (à brancher) | throng.js | gather | ✓ PR 245 | PR 251 |
-| sf_swap | LINK (à brancher) | gear_sets.js | setsOf | ✓ PR 250 | PR 251 |
-| sf_swap | LINK (à brancher) | gear_sets.js | drawSet | ✓ PR 250 | PR 251 |
+| sf_crowd | LINK (à brancher) | fright.js | fearOf | ✓ sur main | PR 251 |
+| sf_crowd | LINK (à brancher) | fright.js | scare | ✓ sur main | PR 251 |
+| sf_crowd | LINK (à brancher) | throng.js | gather | ✓ sur main | PR 251 |
+| sf_swap | LINK (à brancher) | gear_sets.js | setsOf | ✓ PR 250, PR 253 | PR 251 |
+| sf_swap | LINK (à brancher) | gear_sets.js | drawSet | ✓ PR 250, PR 253 | PR 251 |
 
 ## Notes « à brancher » dans le code (12)
 

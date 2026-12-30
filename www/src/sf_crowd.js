@@ -66,7 +66,7 @@ const guardFor = (s, i) => { const g = watchNear(s, i, -1, CROWD.guard); return 
 
 function open(s, cb) {
   const B = brawl(s, cb), wc = cb.wc = { r: -1, L: [], b: [], hp: 0, kind: B.kind, foe: B.foe, n0: B.them, mv: 0 }, me = s.playerIdx, inIt = new Set(); for (let k = 0; k < cb.n; k++) inIt.add(cb.slots[k]); if (B.foe < 0) return wc;
-  const W = witnesses(s, B.x, B.y, -1, CROWD.see).filter((i) => !inIt.has(i) && !(s.ext[i] || {}).bd).sort((a, b) => cheb(getNpc(s, a, N), B.x, B.y) - cheb(getNpc(s, b, Q), B.x, B.y)).slice(0, CROWD.most);
+  const W = witnesses(s, B.x, B.y, -1, CROWD.see).filter((i) => !inIt.has(i) && !(s.ext[i] || {}).bd && !(s.ext[i] || {}).peer).sort((a, b) => cheb(getNpc(s, a, N), B.x, B.y) - cheb(getNpc(s, b, Q), B.x, B.y)).slice(0, CROWD.most);
   for (const w of W) { const r = roleOf(s, w, B, wc), g = r === 'flee' ? away(s, w, B) : r === 'ring' || r === 'pick' || r === 'part' ? seat(s, w, B, wc.L) : [getNpc(s, w, N).gridX, N.gridY]; wc.L.push([w, r, g[0], g[1], favour(s, w, B), 0]); }
   const G = wc.L.filter((q) => q[1] === 'ring' && GAME.test(temper(s, q[0])) && (getNpc(s, q[0], N).copper | 0) >= CROWD.bet[0] * 2); for (let k = 0; k + 1 < G.length && wc.b.length < 2; k += 2) { // deux parieurs : l'un mise sur vous, l'autre contre
     const [a, b] = G[k][4] >= G[k + 1][4] ? [G[k][0], G[k + 1][0]] : [G[k + 1][0], G[k][0]], c = Math.max(CROWD.bet[0], Math.min(CROWD.bet[1], getNpc(s, a, N).copper >> 1, getNpc(s, b, Q).copper >> 1)); wc.b.push([a, b, c]);
@@ -140,7 +140,7 @@ export function closeCrowd(s, cb) {
 // Une rixe entre habitants (amity_fray.start) : les mêmes badauds, hors de tout combat du héros ; la routine les reprend quand c'est fini.
 export function crowdFray(s, f) {
   const B = { x: f.x, y: f.y, at: [[f.x, f.y]], kind: 'town', foe: f.b }, L = [], R = s.react || (s.react = {}); let k = 0; for (const w of witnesses(s, f.x, f.y, f.a, 12)) {
-    if (w === f.b || R[w] || L.length >= 8 || (getNpc(s, w, N).ageLife & 7) < 3 || isWatch(s, w, N)) continue; if (SOFT.test(temper(s, w))) { R[w] = { act: 'shelter', t: s.tick + 200 }; continue; } const c = seat(s, w, B, L); L.push([w, 'ring', c[0], c[1]]); R[w] = { act: 'gawk', x: c[0], y: c[1], cx: f.x, cy: f.y, t: s.tick + 260 }; if (k++ < 2) say(s, w, k % 2 ? f.a : f.b, k % 2 ? 'cheer' : 'gasp', LINE.pick(k % 2 ? 'go' : 'look', h(s, w, 12), 'town'));
+    if (w === f.b || R[w] || (s.ext[w] || {}).peer || L.length >= 8 || (getNpc(s, w, N).ageLife & 7) < 3 || isWatch(s, w, N)) continue; if (SOFT.test(temper(s, w))) { R[w] = { act: 'shelter', t: s.tick + 200 }; continue; } const c = seat(s, w, B, L); L.push([w, 'ring', c[0], c[1]]); R[w] = { act: 'gawk', x: c[0], y: c[1], cx: f.x, cy: f.y, t: s.tick + 260 }; if (k++ < 2) say(s, w, k % 2 ? f.a : f.b, k % 2 ? 'cheer' : 'gasp', LINE.pick(k % 2 ? 'go' : 'look', h(s, w, 12), 'town'));
   } return L.length;
 }
 const fate0 = endTurn.fate; endTurn.fate = (s, cb) => { const r = fate0 ? fate0(s, cb) : ''; closeCrowd(s, cb); return r; };

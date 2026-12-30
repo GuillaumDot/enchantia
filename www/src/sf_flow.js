@@ -45,14 +45,14 @@ sfPress.left = (app) => { const W = app.sfw, at = W ? sfPress.beat(app.state) : 
 // Tout passer d'un toucher : la fin de ce souffle va plus vite.
 export function sfSkip(app) { const W = state(app), br = app.state.combat && app.state.combat.br; if (!br || br.ph !== 'play' || W.skip || app.fast) return false; W.skip = 1; app.fast = true; return true; }
 
-// Le monde ralentit pendant la lecture, repart d'un trait.
+// Le monde ralentit pendant la lecture, repart d'un trait. Un ami sur l'île (online_host.js) : il garde son heure.
 function pace(app, slow, rdt) { const k = app.bk ?? 1, to = slow ? SFF.slow : 1; app.bk = Math.abs(to - k) < 0.01 ? to : k + (to - k) * (1 - Math.exp(-(slow ? SFF.down : SFF.up) * rdt)); }
 stepBreath.off = (app) => { app.bk = 1; const W = app.sfw; if (W && W.cb) { if (W.skip) app.fast = false; W.cb = null; W.skip = 0; } };
 
 export function stepBreath(app, dt, F, settled = () => true, dropAim = () => 0) {
   const s = app.state, cb = s.combat, W = state(app), rdt = dt / ((app.tk || 1) * (app.bk || 1)), me = s.playerIdx;
   if (W.cb !== cb) { W.cb = cb; W.t = SFF.start; W.skip = 0; F.phase = 'sf'; F.cur = me; F.todo = F.queue = null; if (!cb.br || cb.br.ph === 'play') cb.br = { n: 0, ph: '', A: {}, rd: {} }; }
-  const br = cb.br, ph = br.ph; pace(app, ph === 'read' && W.t <= 0 && stepBreath.open(s), rdt); W.t -= rdt;
+  const br = cb.br, ph = br.ph; pace(app, ph === 'read' && W.t <= 0 && stepBreath.open(s) && !(s.host && s.host.ids.size), rdt); W.t -= rdt;
   if (ph === 'read') {
     if (!heroIn(s)) { F.phase = 'sf'; F.todo = F.queue = null; if (W.t > -SFF.auto) return F; W.pt = 0; commit(s, null); return F; }
     F.phase = 'play'; F.cur = me; F.round = cb.round;

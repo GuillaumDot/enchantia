@@ -103,7 +103,7 @@ const spoken = (V) => V.find((x) => x[1].line) || V[0];
 
 // Le héros baisse les armes. Tous acceptent (ou le laissent filer) : il sort du combat avec les siens. Un seul refuse : ceux qui voulaient
 // bien se retirent, il garde ses PA et se bat. Retourne { ok, hit, kind, c (pièces prises), no (combien refusent), hunt }.
-export function plead(s, who) {
+export function plead(s, who, at = -1) { // at : celui qui le tenait, quand il parle à quelqu'un (combat_talk.js)
   const cb = s.combat, V = court(s, cb, who), no = V.filter((x) => x[1].r === 'refuse'), yes = V.filter((x) => x[1].r !== 'refuse'), hot = yes.filter((x) => x[1].r === 'hunt');
   if (no.length) {
     for (const [j, v] of no) if (v !== spoken(no)[1]) { (cb.nq || (cb.nq = {}))[j + '>' + who] = 1; if (cb.rs && cb.rs[j]) cb.rs[j].k = 'serious'; }
@@ -112,7 +112,7 @@ export function plead(s, who) {
     return { ok: true, hit: false, kind: 'yield', c: 0, no: no.length };
   }
   const to = yes.length ? spoken(yes) : null, rob = yes.find((x) => x[1].r === 'take');
-  yieldTo(s, who, to ? to[0] : -1);
+  yieldTo(s, who, to ? to[0] : at);
   let left = PURSUE.pack; for (const [j, v] of yes) standDown(s, j, who, v.r === 'hunt' && left-- > 0 && hunt(s, j, who, PURSUE.lead) ? PURSUE.lead : 0);
   for (let k = 0; k < cb.n; k++) { const j = cb.slots[k]; if (cb.ko && cb.ko[j] > cb.round && !inParty(s, j) && foes(s, who, j)) standDown(s, j, who); } // l'assommé se réveille dans la trêve des siens
   (s.prw || (s.prw = {}))[who] = s.tick; // il a donné sa parole

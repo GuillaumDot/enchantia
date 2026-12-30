@@ -34,7 +34,7 @@ export const MAGE = Object.freeze({ npc: [8, 30, 60], hid: 40, third: 50, lvl: 0
 const extOf = (s, i) => (s.ext && s.ext[i]) || null;
 // Un sorcier caché : rien ne le dit, sauf ce qu'il fait quand il est acculé.
 export function hiddenMage(s, i) {
-  const n = getNpc(s, i, N); if (i === s.playerIdx || n.bitFlags & (FL.BEAST | FL.HOSTILE) || n.faction !== 1 || (n.ageLife & 7) < 3) return false;
+  const n = getNpc(s, i, N); if (i === s.playerIdx || n.bitFlags & (FL.BEAST | FL.HOSTILE | FL.PLAYER) || n.faction !== 1 || (n.ageLife & 7) < 3) return false;
   return (hash2D(i, 0x5ec, s.seed) >>> 0) % MAGE.hid === 0;
 }
 export function orderOf(s, i) {

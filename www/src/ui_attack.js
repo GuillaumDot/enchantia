@@ -98,7 +98,7 @@ export function doUse(app) {
   const cb = s.combat;
   if (cb && !myTurn(app)) { toast(app, 'Attendez votre tour'); return false; }
   if (cb && cb.ap[cb.turn] < C.AP_FLOOR_ACTION) { toast(app, `${C.AP_FLOOR_ACTION} PA requis`); return false; }
-  if (s.net) s.net.tell({ k: 'use', key: q.key }); const r = useItem(s, s.playerIdx, q.key); if (!r.ok) { if (r.text) toast(app, r.text); return false; } app.acted = 1;
+  if (s.net && q.use !== 'Lancer') s.net.tell({ k: 'use', key: q.key }); const r = useItem(s, s.playerIdx, q.key); if (!r.ok) { if (r.text) toast(app, r.text); return false; } app.acted = 1;
   if (cb) cb.ap[cb.turn] -= C.AP_FLOOR_ACTION;
   toast(app, r.what && r.text ? r.text : `${q.use} : ${q.label}`); return true; // un sort dit ce qu'il a fait
 }

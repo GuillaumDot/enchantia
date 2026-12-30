@@ -76,10 +76,10 @@ export function captureTap(s, ev) {
 // À chaque pas : ceux qui viennent de se rendre ; toutes les 5 : les poursuites près du héros ; chaque minute : qui la garde croise.
 export function stepHunt(s, clk) {
   if (s.combat || (s.tick % 5 && !clk)) return 0; let k = 0;
-  if (s._cap && s._cap.length) { const L = s._cap; s._cap = null; for (const [i, g, tn, key, v] of L) { const q = getNpc(s, g, G); if (isWatch(s, g, q) && arrest(s, i, g, tn, key, v)) { k++; if (near(s, getNpc(s, i, N))) say(s, g, i, pickOf(TAKE, i, s)); } } }
+  if (s._cap && s._cap.length) { const L = s._cap; s._cap = null; for (const [i, g, tn, key, v] of L) { const q = getNpc(s, g, G); if (!(s.ext[i] || {}).bd && isWatch(s, g, q) && arrest(s, i, g, tn, key, v)) { k++; if (near(s, getNpc(s, i, N))) say(s, g, i, pickOf(TAKE, i, s)); } } }
   const W = list(s); if (!W.size) return k; const hour = s.minute % 60 === 0 && clk;
   for (const i of [...W]) {
-    const e = s.ext[i], w = e && e.wtd, n = getNpc(s, i, N); if (!w || !(n.bitFlags & FL.ALIVE) || s.day - w[3] > HUNT.forget) { W.delete(i); if (e) delete e.wtd; continue; } if (n.bitFlags & FL.PRISON || inParty(s, i)) continue;
+    const e = s.ext[i], w = e && e.wtd, n = getNpc(s, i, N); if (!w || !(n.bitFlags & FL.ALIVE) || s.day - w[3] > HUNT.forget) { W.delete(i); if (e) delete e.wtd; continue; } if (n.bitFlags & FL.PRISON || e.bd || inParty(s, i)) continue; // ligoté : à qui le tient de le livrer (captives.deliver)
     if (!clk) { const R = s.react; for (const key in R) if (R[key] && R[key].tg === i && R[key].act === 'engage' && isWatch(s, +key)) { k += close(s, i, +key); break; } continue; }
     const g = watchNear(s, i, -1, HUNT.see); if (g >= 0 && !outlaw(n)) { k += close(s, i, g); continue; } // le brigand, lui, se bat déjà avec la garde (npc_react.js)
     if (!hour || outlaw(n)) continue;

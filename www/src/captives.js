@@ -26,6 +26,8 @@ import { placeNear } from './tidings.js';
 import { cellNear } from './theft_law.js';
 import { takedown } from './takedown.js';
 import { bookMoot } from './moot.js';
+import { arrest } from './law_hunt.js';
+import { surfX } from './under.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, TIES = [['rope', 3], ['leather', 2], ['cloth', 2], ['bandage', 2]];
 export const CAP = Object.freeze({ far: 16, walk: 4, slip: 0.025, night: 0.1, calm: 28800, run: 500, base: 8, lvl: 4, watch: 10, ask: 2, lead: 180 }); // cases où on le perd ; pas entre deux enjambées ; chance de filer par heure et par nœud qui manque ; la nuit ; trêve après la grâce ; course ; prime ; garde à portée de voix ; questions
@@ -38,7 +40,7 @@ export const captivesOf = (s, by) => [...list(s)].filter((i) => boundTo(s, i) ==
 
 // Peut-on lier t ? '' oui. Il faut qu'il ne se défende plus : assommé, à terre, rendu, endormi, ou sonné et presque mort.
 export function canBind(s, by, t) {
-  const n = getNpc(s, t, B), cb = s.combat, e = s.ext[t] || {}; if (t === by || t === s.playerIdx || n.bitFlags & FL.BEAST || (n.ageLife & 7) < 3 || e.boss || e.bd || inParty(s, t)) return 'who'; if (e.peer) return 'peer'; const dn = isDown(s, t); if (!dn && !(n.bitFlags & FL.ALIVE)) return 'who';
+  const n = getNpc(s, t, B), cb = s.combat, e = s.ext[t] || {}; if (t === by || t === s.playerIdx || n.bitFlags & FL.BEAST || (n.ageLife & 7) < 3 || e.boss || e.bd || e.peer || inParty(s, t)) return 'who'; const dn = isDown(s, t); if (!dn && !(n.bitFlags & FL.ALIVE)) return 'who';
   if (!(dn || koNow(s, t) || n.bitFlags & FL.ASLEEP || (cb && cb.out && cb.out.has(t)) || (n.hp <= n.maxHp * 0.3 && cb && staggered(s, t)))) return 'fights'; return cheb(getNpc(s, by, A), getNpc(s, t, B)) > 1 ? 'far' : '';
 }
 // Le nœud : la meilleure attache du sac, sinon sa propre ceinture ; on lui prend l'arme de la main.
@@ -80,7 +82,7 @@ export function capChoose(s, i, k) {
   if (o === 'free') { note(s, i, 'spared'); addOpinion(s, i, 14); unbind(s, i, 'free'); return { text: tk === 'proud' || tk === 'hot' ? 'Je ne t\'ai rien demandé. … Merci quand même.' : 'Je n\'oublierai pas.', close: true }; }
   if (o === 'ask') {
     const p = (TALKS[tk] ?? 0.35) + (n.hp < n.maxHp * 0.3 ? 0.1 : 0) + e.bd[4] * 0.1; e.bd[4]++; if (s.rng() >= p) return { text: tk === 'loyal' ? 'Plutôt mourir.' : 'Tu perds ton temps.' }; const g = groupsOf(s, true).G.get(e.grp); if (!g) return { text: 'Les miens ? Il n\'en reste plus.' };
-    return { text: tellDen(s, { x: g.x, y: g.y, kind: 'band' }) ? 'Bon, bon ! Je te le montre sur ta carte. Mais je n\'ai rien dit.' : 'Tu sais déjà où. Laisse-moi, maintenant.' };
+    return { text: tellDen(s, { x: surfX(g.x), y: g.y, kind: 'band' }) ? 'Bon, bon ! Je te le montre sur ta carte. Mais je n\'ai rien dit.' : 'Tu sais déjà où. Laisse-moi, maintenant.' };
   }
   if (o === 'pay') {
     const r = recOf(s, e.grp), own = n.copper | 0, box = Math.min(Math.floor(((r && r.c) | 0) * 0.3), CAP.base + n.level * 6), c = own + box; if (c < 3) return { text: 'Regarde-moi. Tu crois que j\'ai de quoi ?' };
@@ -94,8 +96,8 @@ export function capChoose(s, i, k) {
   return null;
 }
 function deliver(s, i, n) { // le garde le prend, la caisse du bourg paie
-  const [g, tn] = guardOf(s, i), me = s.playerIdx; if (g < 0) return { text: 'Aucun garde en vue.' }; const b = s.ext[i].bd; if (!b[3] && sideOf(s, i, n) !== SIDE.OUTLAW) { unbind(s, i, 'free'); commit(s, 'assault', n.gridX, n.gridY, { victim: i, wit: [g] }); return { text: 'Garde ! Cet homme m\'a enlevé !', close: true }; }
-  const c = townWage(s, tn, CAP.base + n.level * CAP.lvl); if (c) setNpc(s, me, { copper: Math.min(65535, (getNpc(s, me, A).copper | 0) + c) }); unbind(s, i, 'law', c); addOpinion(s, g, 10); commit(s, 'help', n.gridX, n.gridY, {}); lead(s, i, tn, g); return { text: c ? `Le garde vous compte ${c} cuivres et l'emmène.` : 'Le garde l\'emmène. La caisse du bourg est vide : il vous doit une chope.', close: true };
+  const [g, tn] = guardOf(s, i), me = s.playerIdx; if (g < 0) return { text: 'Aucun garde en vue.' }; const b = s.ext[i].bd, w = s.ext[i].wtd; if (!b[3] && !w && sideOf(s, i, n) !== SIDE.OUTLAW) { unbind(s, i, 'free'); commit(s, 'assault', n.gridX, n.gridY, { victim: i, wit: [g] }); return { text: 'Garde ! Cet homme m\'a enlevé !', close: true }; }
+  const c = townWage(s, tn, CAP.base + n.level * CAP.lvl); if (c) setNpc(s, me, { copper: Math.min(65535, (getNpc(s, me, A).copper | 0) + c) }); unbind(s, i, 'law', c); addOpinion(s, g, 10); commit(s, 'help', n.gridX, n.gridY, {}); if (!w || !arrest(s, i, g, tn)) lead(s, i, tn, g); return { text: c ? `Le garde vous compte ${c} cuivres et l'emmène.` : 'Le garde l\'emmène. La caisse du bourg est vide : il vous doit une chope.', close: true };
 }
 // Mené à la geôle à pied, sous les yeux du bourg (trial_end.stepLed), ou jugé tout de suite s'il n'y a pas de cellule.
 function lead(s, i, tn, g) {
@@ -103,9 +105,10 @@ function lead(s, i, tn, g) {
   const T = bookMoot.tr(s); (T.led || (T.led = new Map())).set(i, { x: r.out[0], y: r.out[1], end: bookMoot.clock(s) + CAP.lead, cell: [tn, 6] }); ev(s, 'judged', { idx: i, law: 'theft', lvl: 2, town: tn, by: g }); return 2;
 }
 // Fin d'un combat : un garde encore debout lie les brigands couchés ou rendus près de lui (jamais ceux que le héros tient).
+const given = (s, t) => (s._cap || []).some((c) => c[0] === t) || s.events.some((v) => v.t === 'yield' && v.idx === t && !v.no && v.to >= 0); // il s'est rendu : la loi le prend déjà (law_hunt.captureTap)
 export function guardsBind(s, cb) {
   let k = 0; for (let a = 0; a < cb.n; a++) {
-    const t = cb.slots[a], n = getNpc(s, t, B), e = s.ext[t] || {}; if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.BEAST || e.bd || e.boss || e.peer || inParty(s, t) || sideOf(s, t, n) !== SIDE.OUTLAW || !(koNow(s, t) || (cb.ko && cb.ko[t] > cb.round) || (cb.out && cb.out.has(t)))) continue; const x = n.gridX, y = n.gridY, tn = placeNear(x, y, 30); if (tn < 0) continue;
+    const t = cb.slots[a], n = getNpc(s, t, B), e = s.ext[t] || {}; if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.BEAST || e.bd || e.boss || e.peer || inParty(s, t) || sideOf(s, t, n) !== SIDE.OUTLAW || !(koNow(s, t) || (cb.ko && cb.ko[t] > cb.round) || (cb.out && cb.out.has(t))) || given(s, t)) continue; const x = n.gridX, y = n.gridY, tn = placeNear(x, y, 30); if (tn < 0) continue;
     for (let b = 0; b < cb.n; b++) { const g = cb.slots[b], q = getNpc(s, g, A); if (g === s.playerIdx || !isWatch(s, g, q) || Math.max(Math.abs(q.gridX - x), Math.abs(q.gridY - y)) > 8) continue; delete e.ko; if (e.gear) e.gear.weapon = 'fists'; lead(s, t, tn, g); ev(s, 'bound', { idx: t, by: g, q: 3, w: '' }); k++; break; }
   } return k;
 }
@@ -113,7 +116,7 @@ export function guardsBind(s, cb) {
 // Un vaincu assommé, à portée de main : le lier, le fouiller, l'achever (gameplay.findInteraction).
 export function findBeaten(s, p) {
   for (let i = 0; i < s.npcCount; i++) {
-    const e = s.ext[i]; if (!e || !(e.ko > s.tick) || i === s.playerIdx) continue; const n = getNpc(s, i, B); const why = canBind(s, s.playerIdx, i); if (cheb(n, p) > 1 || (why && why !== 'peer')) continue;
+    const e = s.ext[i]; if (!e || !(e.ko > s.tick) || i === s.playerIdx) continue; const n = getNpc(s, i, B); const why = canBind(s, s.playerIdx, i); if (cheb(n, p) > 1 || (why && !(e.peer && n.bitFlags & FL.ALIVE))) continue;
     const menu = why ? [] : [{ k: 'bind', label: 'Ligoter' }]; // un invité (ext.peer) ne se mène pas en laisse : la loi, elle, le tient (law_hunt.js)
     if ((n.copper | 0) > 0) menu.push({ k: 'rob', label: 'Prendre sa bourse' }); menu.push({ k: 'wake', label: 'Relever' }, { k: 'kill', label: 'Achever' }); return { kind: 'beaten', tier: 5, idx: i, label: 'À terre …', menu, dist: cheb(n, p), x: n.gridX, y: n.gridY, text: 'Il ne se défend plus. À vous de voir.' };
   } return null;

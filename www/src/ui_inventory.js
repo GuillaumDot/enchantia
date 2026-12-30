@@ -14,7 +14,7 @@ import { stepPocket, sackless } from './pocket.js'; import { hasBag } from './su
 // Invité d'une île : chaque geste du sac est dit à l'hôte, qui le refait (online_host.DO) ; sans cela il l'effacerait une demi-seconde plus tard.
 const told = (f, q) => (s, i, ...a) => { const o = s.net && q(...a); if (o) s.net.tell(o); return f(s, i, ...a); };
 const equipItem = told(equip0, (key) => ({ k: 'equip', key })), unequipSlot = told(strip0, (slot) => ({ k: 'strip', slot })), dropItem = told(drop0, (key, n) => ({ k: 'drop', key, n })), setBelt = told(belt0, (j, key) => ({ k: 'belt', j, key }));
-const useItem = told(use0, (key) => !/^(Lire|Écrire)$/.test(itemInfo(key).use) && { k: 'use', key }), makeIt = told(craftRecipe, (id, vi) => ({ k: 'make', id, vi, n: 1 })), slide = told(openBag.move, (key, j, x, y) => ({ k: 'tile', key, j, x, y }));
+const useItem = told(use0, (key) => !/^(Lire|Écrire|Lancer)$/.test(itemInfo(key).use) && { k: 'use', key }), makeIt = told(craftRecipe, (id, vi) => ({ k: 'make', id, vi, n: 1 })), slide = told(openBag.move, (key, j, x, y) => ({ k: 'tile', key, j, x, y }));
 const takeSet = told(drawSet.at, (j) => ({ k: 'set', j })), putSet = told(drawSet.put, (j, slot, key) => ({ k: 'set', j, slot, key })), keepSets = told(setsOf.keep, () => ({ k: 'set' }));
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
