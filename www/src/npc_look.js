@@ -91,7 +91,7 @@ export function deriveNpcLook(npc, ext, day = 0, s = null) { // day : jour du mo
   const g = ext && ext.gear, me = npc.bitFlags & FL.PLAYER && g; // joueur : l'équipement (inventory.js) décide seul de la silhouette
   if (me) { L.weapon = L.tool = null; L.off = String(g.off || '').startsWith('shield') ? 'wpn_shield' : null; L.head = g.head ? String(g.head).slice(5) : 'none'; L.armor = 0; L.gloves = 0; }
   const k = ext && ext.look; // héros créé par le joueur (hero_start.js) : teint et pilosité choisis ; sans armure il porte ses hardes et son baluchon
-  if (k) { L.skin = k.skin; L.hair = { style: k.hair, color: k.hc }; L.beard = k.beard; L.old = 0; if (me && !g.armor) { L.over = 'rags'; L.overCol = 0x5a4c3a; L.back = 'bedroll'; L.cloak = 0; L.poor = 1; } }
+  if (k) { L.skin = k.skin; L.hair = { style: k.hair, color: k.hc }; L.beard = k.beard; L.old = 0; if (k.tall >= 0) L.height = 0.96 + k.tall * 0.04 - (sex ? 0.04 : 0); if (me && !g.armor) { L.over = 'rags'; L.overCol = 0x5a4c3a; L.back = 'bedroll'; L.cloak = 0; L.poor = 1; } }
   if (L.head === 'bandana' || L.head === 'cowl' || L.head === 'hood') L.headCol = L.head === 'cowl' ? L.overCol : L.cloak || pick(DYE, h(19));
   if (g && g.weapon && role !== 'child' && !R.tool) { const a = armOf(g.weapon); if (a && a.look) { L.weapon = a.look; if (a.fam === 'bow' || a.fam === 'xbow') L.back = 'quiver'; } } // modèle de repli : arms.js
   if (L.weapon && !L.weapon.startsWith('wpn_')) { L.tool = L.weapon; L.weapon = null; } // dague, masse, marteau, bâton, fouet : pièce hm_tool_*

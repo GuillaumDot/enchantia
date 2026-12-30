@@ -3,7 +3,7 @@
 //   startScene(s)         après le peuplement, avant les tenues (sim_core.populateWorld) : miséreux, loup, abri de l'ermite ;
 //   startScene.late(s)    règles branchées (sim_core.installSim) : la charrette versée rejoint les autres (caravan.js), cheval mort, témoin ;
 //   startScene.tracks(s)  les pas des pillards, frais, qui s'éloignent de l'épave (transitoires : reposés après le Worker) ;
-//   startScene.winter(s)  WinterSpawnSafety : un successeur débarqué l'hiver a des haillons doublés et un feu à portée de marche.
+//   startScene.winter(s)  WinterSpawnSafety : qui s'éveille ou débarque l'hiver a des haillons doublés et un feu à portée de marche.
 import { MATH_CAPS } from './data_world.js';
 import { dispatchIntent, getNpc, setNpc, hash2D } from './state.js';
 import { generateUniqueNpcProfile } from './progression.js';
@@ -19,10 +19,10 @@ import { leaveTrack } from './tracks.js';
 import { zoneGraph } from './zone_graph.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
-export const SCENE = Object.freeze({ poor: 3, wolfHp: 0.55, wolfBond: 36, fire: 6, lining: 6, steps: 9 }); // miséreux ; loup : part de vie, lien (dressé : il piste) ; feu de l'hiver (cases) ; chaleur des haillons doublés ; pas des pillards
+export const SCENE = Object.freeze({ poor: 3, wolfHp: 0.55, fire: 6, lining: 6, steps: 9 }); // miséreux ; loup : part de vie ; feu de l'hiver (cases) ; chaleur des haillons doublés ; pas des pillards
 const H = (s, x, y, k) => hash2D(x * 31 + k, y, s.seed ^ 0x5ce9e) >>> 0;
 const free = (s, x, y) => !(s.blocked && s.blocked(x, y, s.playerIdx)) && (getCell(s.grid, x, y) & 15) !== 4 && !((getCell(s.grid, x, y) >>> 20) & 1);
-const onWay = (sc, x, y) => { // sur le chemin d'entrée du héros : on ne s'y installe pas
+const onWay = (sc, x, y) => { // entre lui et la caméra : rien ne s'y installe
   if (!sc.from) return x === sc.x && y === sc.y;
   const dx = sc.from[0] - sc.x, dy = sc.from[1] - sc.y, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - sc.x) * dx + (y - sc.y) * dy) / L));
   return Math.hypot(x - sc.x - dx * t, y - sc.y - dy * t) < 1.3;
@@ -48,11 +48,11 @@ const SET = {
     for (let k = 0; k < SCENE.poor; k++) { const at = cell(s, sc, sc.x, sc.y, 2, 4, 11 + k, taken); if (at && folk(s, at, { cls: 7, job: 'beggar', copper: 1 + (H(s, at[0], at[1], 3) % 4), hearth: [sc.x, sc.y], wf: [sc.x, sc.y], town: sc.town }) >= 0) n++; }
     return n;
   },
-  wolf(s, sc) { // blessé à la patte, dressé : il piste, il défend, et il fait peur en ville (beast_fear.js)
+  wolf(s, sc) { // un jeune loup blessé à la patte, seul lui aussi : il n'est à personne et ne mord pas ; le nourrir (taming.js), ou le laisser
     const at = cell(s, { ...sc, from: null }, sc.x, sc.y, 1, 2, 21); if (!at) return 0;
-    const i = dispatchIntent(s, { type: 'spawn', npc: { gridX: at[0], gridY: at[1], zone: 1, faction: 0, bitFlags: FL.BEAST, beastVar: 0, stage: 1, copper: 0, loyalty: 230, hunger: 90 } }); if (!(i >= 0)) return 0;
+    const i = dispatchIntent(s, { type: 'spawn', npc: { gridX: at[0], gridY: at[1], zone: 1, faction: 3, bitFlags: FL.BEAST, beastVar: 0, stage: 0, copper: 0, hunger: 90 } }); if (!(i >= 0)) return 0;
     const n = getNpc(s, i, N); setNpc(s, i, { hp: Math.max(1, Math.round(n.maxHp * SCENE.wolfHp)) });
-    s.ext[i] = Object.assign(s.ext[i] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, { tamed: 2, follow: 1, bond: SCENE.wolfBond, home: at });
+    s.ext[i] = Object.assign(s.ext[i] || { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }, { calm: 1e12, home: at, den: at });
     markZone(s, i, 4, { cut: 2, blood: 1, cover: false }); sc.wolf = i;
     return 1;
   },
@@ -90,7 +90,7 @@ startScene.tracks = (s) => { // vers le repaire le plus proche : qui sait lire l
   const [cx, cy] = sc.cart; let who = -1, bd = 1e9, bx = 0, by = 0, k = 0;
   for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, N); if (n.faction !== 2 || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.BEAST) continue; const d = Math.hypot(n.gridX - cx, n.gridY - cy); if (d < bd) { bd = d; who = i; bx = n.gridX; by = n.gridY; } }
   if (who < 0) return 0;
-  if (T) for (let j = 0; j < T.t.length; j++) if (T.who[j] === who) T.t[j] = -1e9; // reposées à l'entrée du héros : la création a pu durer, elles sont fraîches
+  if (T) for (let j = 0; j < T.t.length; j++) if (T.who[j] === who) T.t[j] = -1e9; // reposées quand il ouvre les yeux : elles sont fraîches
   const a = Math.atan2(by - cy, bx - cx), dir = (Math.round(Math.atan2(bx - cx, cy - by) / (Math.PI / 4)) + 8) & 7; // a : place des pas ; dir : 0 = nord, sens horaire (tracks.js)
   for (const side of [-1, 1]) for (let j = 1; j <= SCENE.steps; j++) { const x = Math.round(cx + Math.cos(a) * j * 1.4 - Math.sin(a) * side), y = Math.round(cy + Math.sin(a) * j * 1.4 + Math.cos(a) * side); if (free(s, x, y)) { leaveTrack(s, who, x, y, dir, 'human', 1); k++; } }
   return k;

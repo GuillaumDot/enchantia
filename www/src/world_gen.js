@@ -11,14 +11,19 @@ import { populateWorld, installSim } from './sim_core.js';
 import { exportSaveFile, importSaveFile } from './save.js';
 import { startScene } from './start_scene.js';
 import { zoneGraph } from './zone_graph.js';
+import { worldOf } from './climate.js';
+import { cleanFate, wakeOf } from './dream_core.js';
 
 export const DAWN = 7 * 60 + 40; // la partie commence quand les gens sortent : portes ouvertes, premiers feux, charrettes en route
+const WINTRY = { ice: 45, snow: 34 }; // un réveil d'hiver : le manteau est déjà là (climate.js)
 const WAIT = 12000, W = { w: null, seed: -1, off: 0 };
 const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
 
 export function bakeWorld(seed, hero) { // le monde entier, d'un trait
-  const s = createWorldState(seed >>> 0); s.minute = DAWN; installCollide(s, getCell); // s.blocked avant le peuplement : personne ne naît dans un mur
-  populateWorld(s, hero); return installSim(s);
+  const s = createWorldState(seed >>> 0), f = hero && cleanFate(hero.fate), w = f && wakeOf(f); s.minute = DAWN; installCollide(s, getCell); // s.blocked avant le peuplement : personne ne naît dans un mur
+  if (w) { s.minute = w.minute; s.day = w.day; s.season = w.season; s.weather = w.wx; } // l'heure, la saison et le temps du réveil rêvé (dream_core.js)
+  populateWorld(s, hero); installSim(s); if (w && w.season) { Object.assign(worldOf(s).cl, WINTRY); startScene.winter(s); } // neige au sol, haillons doublés, un feu tout près
+  return s;
 }
 export function packWorld(s) { return { bytes: exportSaveFile(s), start: s.start || null, zones: zoneGraph.pack() }; } // hors de la sauvegarde : s.start (le départ) ne vit que le temps de l'arrivée ; le graphe des zones, déjà bâti là-bas
 packWorld.zones = () => zoneGraph.pack();

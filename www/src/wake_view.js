@@ -7,7 +7,7 @@ import { playAction, playWakeUp } from './anim3d.js';
 import { ZOOM_TIERS } from './gfx_camera.js';
 import { shadowMerge } from './gfx_shadow.js';
 
-export const WAKEV = { near: 60, ready: 5, d: 3.6, wait: 2.6, okMs: 38, okN: 5, blur: 9, pitch0: 0.44, zoom0: 2.1 }; // préchauffage : corps simples à moins de near m ; durée (s), attente max des images régulières, seuil (ms), nombre, flou (px), caméra de départ
+export const WAKEV = { near: 60, ready: 5, d: 3.6, wait: 2.6, body: 6, okMs: 38, okN: 5, blur: 9, pitch0: 0.44, zoom0: 2.1 }; // préchauffage : corps simples à moins de near m ; durée (s), attente max des images régulières, du corps détaillé, seuil (ms), nombre, flou (px), caméra de départ
 const W = { el: null, top: null, bot: null, veil: null, t: -1, wait: 0, ok: 0, app: null, pm: null, woke: false, then: null, soft: false };
 const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const lid = (top) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:-10%;width:120%;height:52%;background:#000;${top ? 'top:0;border-radius:0 0 50% 50%/0 0 26% 26%' : 'bottom:0;border-radius:50% 50% 0 0/26% 26% 0 0'};will-change:transform`; return d; };
@@ -67,11 +67,11 @@ export function stepWake(app, dt) {
   const cam = app.ctx && app.ctx.cam;
   if (W.t < 0) {
     W.wait += dt; W.ok = dt * 1000 < WAKEV.okMs ? W.ok + 1 : 0;
-    if (W.ok < WAKEV.okN && W.wait < WAKEV.wait) return;
+    if ((W.ok < WAKEV.okN && W.wait < WAKEV.wait) || (W.pm && !W.soft && !W.pm.userData.rig && W.wait < WAKEV.body)) return; // son vrai corps d'abord : on se réveille couché, pas debout
     W.t = 0; if (cam && !W.soft) { cam.zoomT = cam.zoomV = WAKEV.zoom0; cam.pitchT = cam.pitch = WAKEV.pitch0; }
   }
   W.t += dt; const k = Math.min(1, W.t / (W.soft ? 1.1 : WAKEV.d)), o = W.soft ? sm(k) : lidsAt(k);
-  if (!W.woke && k > 0.3 && !W.soft) { W.woke = true; if (W.pm) playWakeUp(W.pm); } // il se relève quand les yeux s'ouvrent pour de bon
+  if (!W.woke && k > 0.3 && !W.soft) { W.woke = true; if (W.pm) { W.pm.userData.nap = null; playWakeUp(W.pm); } } // il se relève quand les yeux s'ouvrent pour de bon
   W.top.style.transform = `translateY(${-o * 104}%)`; W.bot.style.transform = `translateY(${o * 104}%)`;
   const b = (1 - sm(k / 0.85)) * WAKEV.blur; W.el.style.backdropFilter = W.el.style.webkitBackdropFilter = b > 0.2 ? `blur(${b.toFixed(1)}px)` : 'none';
   W.veil.style.opacity = String(1 - sm((k - 0.5) / 0.5));

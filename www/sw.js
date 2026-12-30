@@ -127,7 +127,7 @@ MODULES.push('work_fit', 'clips_breath', 'tool_hold', 'work_live', 'hand_item');
 MODULES.push('duo', 'hand_give', 'duo_near', 'duo_fx'); // gestes à deux
 MODULES.push('clips_talk', 'hands_free', 'greet_peer', 'greet_fx'); // gestes de parole
 MODULES.push('zone_canon', 'isles', 'fleuve', 'strait', 'settle_strait', 'settle_royal', 'zone_poles', 'zone_net', 'zone_graph', 'zone_state', 'zone_tick', 'zone_loop', 'zone_arteries', 'pvp_isle', 'bridge_state', 'bridge_works', 'artery_river', 'river_barge', 'under_road', 'air_lanes', 'air_life', 'gfx_river', 'zone_goods', 'zone_res', 'zone_craft', 'zone_lairs', 'zone_night', 'zone_master', 'zone_folk', 'zone_threats', 'settle_master', 'landform', 'settle_quarry', 'zone_dress', 'settle_style'); // zones
-MODULES.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_newhero', 'ui_rest', 'rest_open', 'beast_fear', 'gfx_carcass', 'prefs', 'gfx_rest'); // début de partie
+MODULES.push('start_sites', 'start_scene', 'pocket', 'fight_keep', 'world_gen', 'world_worker', 'ui_rest', 'rest_open', 'beast_fear', 'gfx_carcass', 'prefs', 'gfx_rest'); // début de partie
 MODULES.push('fauna_niche'); // bestiaire
 MODULES.push('lgd_data', 'lgd_life', 'lgd_fight', 'lgd_trail', 'lgd_talk', 'lgd_hunt', 'gfx_lgd'); // légendes
 MODULES.push('pack_flate'); // sauvegarde
@@ -170,6 +170,7 @@ MODULES.push('train', 'train_life', 'train_hero', 'train_fx'); // entraînement
 MODULES.push('moot_spot', 'moot', 'moot_go', 'moot_subj', 'moot_say', 'trial', 'trial_end', 'trial_rope', 'moot_tick', 'moot_way', 'moot_news', 'moot_band', 'trial_src', 'trial_voice', 'trial_me', 'gest_moot', 'moot_fx'); // justice et place publique
 MODULES.push('drain_plan', 'drain_map', 'drain_walk', 'drain_props', 'drain_crew', 'drain_fx', 'gfx_drain', 'gfx_drain_kit'); // égouts à pied
 MODULES.push('merc', 'merc_need', 'merc_bid', 'merc_work', 'merc_life', 'merc_lines', 'merc_talk', 'merc_tick', 'gfx_mercs'); // mercenaires
+MODULES.push('dream_core', 'gfx_dream', 'gfx_dream_omen', 'ui_dream', 'ui_dream_css'); // rêve
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

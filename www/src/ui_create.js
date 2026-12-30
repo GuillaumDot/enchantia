@@ -1,9 +1,8 @@
 // www/src/ui_create.js — L'écran titre. Noir pur, « Bienvenue sur Enchantia », une invite à toucher l'écran : rien d'autre. Le premier
-// toucher, n'importe où, réveille le son (native_bridge.unlockAudio.arm) et lance l'écran de chargement : le monde est généré, ou la
-// partie gardée relue. Puis le noir se lève sur la scène vivante : création dans le monde (ui_newhero.js), ou reprise (ui_rest.js).
+// toucher, n'importe où, réveille le son (native_bridge.unlockAudio.arm). Partie neuve : on s'endort, le héros se façonne en rêve
+// (ui_dream.js), puis s'éveille dans son monde. Partie gardée : elle est relue, et le noir se lève sur les dormeurs (ui_rest.js).
 // #create et #resume restent dans la page, invisibles : les outils et le rechargement d'une partie neuve (main.js) passent par eux.
-import { cleanHero } from './hero_start.js';
-import { newHero } from './ui_newhero.js';
+import { dreamHero } from './ui_dream.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -21,25 +20,27 @@ function fail(root, box, e, again) { // jamais d'écran noir muet : la raison, u
 function loading(root, text) { root.classList.add('sub'); const ld = h('div', 'ld', root); h('span', '', ld, text); h('i', '', ld); return ld; }
 const settle = async (n, ms) => { const t0 = performance.now(); for (let i = 0; i < n && performance.now() - t0 < ms; i++) await frame(); }; // quelques images : le terrain et les gens arrivent
 
-async function creation(root, o, hero) { // première partie : le monde naît (héros provisoire), le noir se lève, l'encart se pose dessus
-  const ld = loading(root, 'Le monde s\'éveille…'); await frame(); await frame();
+async function creation(root, o, hero) { // première partie : la brume, puis le monde ; l'écran reste noir de la chute au réveil
+  const ld = loading(root, 'Tu fermes les yeux…'); await frame(); await frame();
   try {
-    await o.start('new', cleanHero(hero, o.salt)); await settle(10, 4000);
-    ld.remove(); root.classList.add('live');
-    const begin = o.begin; o.begin = (c) => { root.remove(); if (begin) begin(c); }; o.back = () => location.reload(); newHero(root, o, hero);
+    const dream = await o.dream(); await settle(3, 900); ld.remove(); root.classList.add('live');
+    dreamHero(root, { ...o, dream, back: () => location.reload(), begin: async (c, sail, born) => { // les paupières (wake_view.js) prennent le relais du noir
+      const w = born ? null : loading(root, 'Le monde s\'éveille…'); if (w) await frame();
+      try { await o.begin(c, sail, born); root.remove(); } catch (e) { fail(root, w || loading(root, ''), e); } } }, hero);
   } catch (e) { fail(root, ld, e); }
 }
 
 async function launch(root, o) { // partie gardée : relue, puis le noir se lève sur les dormeurs
   const ld = loading(root, 'Retour sur tes pas…'); await frame(); await frame();
-  try { await o.start('resume', null); await settle(24, 6000); root.classList.add('out'); setTimeout(() => root.remove(), 1150); if (o.rest) o.rest(); } catch (e) { fail(root, ld, e, o.again); }
+  try { await o.start(); await settle(24, 6000); root.classList.add('out'); setTimeout(() => root.remove(), 1150); if (o.rest) o.rest(); } catch (e) { fail(root, ld, e, o.again); }
 }
 
-// opts : { resume (partie gardée), stale (partie d'une autre version), start(mode, fiche) -> Promise, restyle(fiche), face() -> URL, begin(fiche), rest() }
+// opts : { resume (partie gardée), stale (partie d'une autre version), dream() -> brume prête, bear(fiche) -> monde en route, begin(fiche, enLigne, monde)
+// -> partie, start() -> partie gardée, rest() }
 export function openTitle(root, opts) {
   const o = { ...opts, resume: !!opts.resume, close: null, salt: (Date.now() >>> 0) % 9973 }, $ = (id) => root.querySelector('#' + id); let gone = false;
   if (!document.getElementById('nc-css')) h('style', '', document.head, CSS).id = 'nc-css';
-  const hero = { name: '', sex: 0, skin: 1, hair: 'short', hairCol: 1, beard: 'short', origin: o.salt % 16, temper: (o.salt >> 4) % 16 };
+  const hero = { name: '', sex: 0, skin: 1, hair: 'short', hairCol: 1, beard: 'short', origin: o.salt % 16, temper: (o.salt >> 4) % 16 }; // celui des outils (#begin) ; le joueur, lui, rêve
   const go = (mode) => { if (gone) return; gone = true; removeEventListener('keydown', key); if (mode === 'resume') launch(root, o); else creation(root, o, hero); };
   const key = (e) => { if (e.key === 'Enter' || e.key === ' ') go(o.resume ? 'resume' : 'new'); }; addEventListener('keydown', key);
   if ($('touch')) $('touch').hidden = false;
