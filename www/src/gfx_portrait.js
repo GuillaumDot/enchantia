@@ -70,8 +70,8 @@ export function portraitOf(app, idx, now0 = false) {
   const now = typeof performance !== 'undefined' ? performance.now() : 0;
   if (m && m.visible && (!c || (c.key !== keyOf(m) && now - c.t > 1500) || (idx === s.playerIdx && now - c.t > 30000)) && now - lastShot > (now0 ? 0 : GAP)) {
     lastShot = now; const url = headShot(ctx, m);
-    if (url) { F.set(eid, { url, key: keyOf(m), t: now }); return url; }
+    F.set(eid, { url: url || (c && c.url) || null, key: url ? keyOf(m) : '', t: now }); if (url) return url; // rendu vide : pas de nouvel essai avant 1,5 s (chaque lecture fait attendre la puce graphique)
   }
   return c ? c.url : null;
 }
-portraitOf.has = (app, idx) => !!(app && app.ctx && app.ctx.faces && app.state && app.ctx.faces.get(getNpc(app.state, idx, N).entityId));
+portraitOf.has = (app, idx) => { const c = app && app.ctx && app.ctx.faces && app.state && app.ctx.faces.get(getNpc(app.state, idx, N).entityId); return !!(c && c.url); };

@@ -49,7 +49,7 @@ export function stepQuestFx(app, dt, it) { // par frame ; `it` = interaction con
   }
   let k = 0;
   if (!hide) {
-    const cam = app.ctx.camera, w = app.ctx.canvas.clientWidth, h = app.ctx.canvas.clientHeight;
+    const cam = app.ctx.camera, w = (app.ctx.vw || app.ctx.canvas.clientWidth), h = (app.ctx.vh || app.ctx.canvas.clientHeight);
     for (let j = 0; j < F.list.length && k < MAX; j += 2) {
       const mesh = app.ctx.entityMeshes.get(getNpc(s, F.list[j], N).entityId); if (!mesh || !mesh.visible) continue;
       const u = mesh.userData, p = mesh.position;

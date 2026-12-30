@@ -53,14 +53,14 @@ export function initRenderer(canvas, opts = {}) {
   ctx.onResize = () => resize(ctx);
   ctx.perf.apply = (k) => { renderer.setPixelRatio(ctx.basePR * k); resize(ctx); GLOBAL_UNIFORMS.uDetail.value = ctx.tier > 0 && k > 0.76 ? 1 : 0; }; // résolution adaptative ; sous 80 % le relief du sol (2 lectures d'atlas) ne se voit plus : coupé
   window.addEventListener('resize', ctx.onResize);
-  setQualityTier(ctx, opts.tier ?? 1);
+  ctx.want = opts.want ?? opts.tier ?? 1; setQualityTier(ctx, opts.tier ?? 1); // want : la qualité choisie par le joueur, plafond de la qualité automatique (gfx_pace.js)
   resize(ctx);
   return ctx;
 }
 
 function resize(ctx) {
   const w = ctx.canvas.clientWidth || innerWidth, h = ctx.canvas.clientHeight || innerHeight;
-  ctx.renderer.setSize(w, h, false);
+  ctx.renderer.setSize(w, h, false); ctx.vw = w; ctx.vh = h; // taille gardée : la relire à chaque image forçait une mise en page (ui_slate, npc_barks…)
   ctx.camera.aspect = w / Math.max(1, h); ctx.camera.updateProjectionMatrix(); // zoom = distance (gfx_camera)
 }
 
@@ -72,10 +72,11 @@ export function setZoomStep(ctx, step) { // compat : 5 crans -> 3 paliers ciném
 
 export function rotate90(ctx, dir = 1) { ctx.rot = (ctx.rot + (dir < 0 ? 3 : 1)) & 3; return ctx.rot; }
 
-export function setQualityTier(ctx, tier) {
+export function setQualityTier(ctx, tier, keep = false) {
   const q = QUALITY_TIERS[Math.max(0, Math.min(2, tier | 0))];
   ctx.tier = q.id; ctx.view = q.viewCells;
-  ctx.basePR = Math.min(q.pixelRatio, window.devicePixelRatio || 1); ctx.renderer.setPixelRatio(ctx.basePR * (ctx.perf ? ctx.perf.scale : 1)); // × échelle adaptative (gfx_perf.js)
+  ctx.basePR = Math.min(keep ? Math.max(q.pixelRatio, ctx.basePR || 0) : q.pixelRatio, window.devicePixelRatio || 1); // keep : baisse automatique alors que le processeur est seul en cause, la netteté reste (gfx_pace.js)
+  ctx.renderer.setPixelRatio(ctx.basePR * (ctx.perf ? ctx.perf.scale : 1)); // × échelle adaptative (gfx_perf.js)
   setLightingTier(ctx, q.id);
   createPostFx(ctx, q.id);
   ctx.needsResync = true;
@@ -140,7 +141,7 @@ export function renderFrame(ctx, snap, dt, s = null) {
   const fx = ctx.cam ? ctx.cam.focusX : ctx.focus.x, fz = ctx.cam ? ctx.cam.focusZ : ctx.focus.z;
   const cull = (26 + 24 / ((ctx.cam && ctx.cam.zoomV) || 1.1)) * (ctx.tier === 0 ? 0.8 : 1), cull2 = cull * cull, far2 = cull2 * 1.45; ctx.cull2 = cull2; const fo = ctx.twin && ctx.twin.on ? fx + ctx.twin.dx : fx; // fo : vu de la bouche d'une mine, ceux du dehors se comptent depuis leur côté (gfx_twin.js) ; ~48 m en vue standard ; au-delà de ~58 m : au repos
   if (snap) {
-    let sepN = 0;
+    let sepN = 0; const SEEN = ctx.seen || (ctx.seen = []); SEEN.length = 0; // les êtres montrés à cette image : qui n'a affaire qu'à eux ne parcourt plus les 900 du monde (gfx_carry, gfx_grip, gfx_decor…)
     for (let i = 0; i < snap.count; i++) {
       const mesh = ctx.entityMeshes.get(snap.meta[i * 2]);
       if (!mesh) continue;
@@ -150,11 +151,12 @@ export function renderFrame(ctx, snap, dt, s = null) {
       stepLocomotion(mesh, tx, tz, dt, ctx.hmap); // vitesse réelle, inertie, rotation lissée, pieds au sol
       const ex = mesh.position.x - ox, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez; // au-delà de la vue (zoom) ou rentré chez soi (npc_life u.hide) : pas dessiné
       mesh.visible = u.keepVisible === true || (stepLocomotion.stays(u, (snap.meta[i * 2 + 1] >>> 24) & 1) && !u.hide && d2 < cull2); // tué ce tour-ci : le corps attend l'événement de sa mort, une image plus tard
+      if (mesh.visible) SEEN.push(mesh.pair || (mesh.pair = [snap.meta[i * 2], mesh]));
       const post = Math.max((snap.meta[i * 2 + 1] >> 8) & 3, u.mood === 'stalk' && !u.beast ? 1 : 0), near = mesh.visible && d2 < BUBBLE2; // posture : couché -> prone, accroupi -> crouch (clips du prompt) ; le brigand qui guette marche accroupi (brigand_ambush)
       if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die' && !(u.rig && u.rig.flow)) playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; } // humain riggé : anim_flow lit u.post (marche accroupie, reptation)
       u.lodNear = mesh.visible && d2 < 225 && !u.thin; // LOD anim : < 15 m 60 Hz + pas, 15-22 m 1 image/2, au-delà 1/3 en marche, 1/6 au repos : personne ne glisse, jambes figées ; caché (chez soi, hors vue) : ni IK ni raycast
       if (near && !u.seat && !u.off && sepN < 64) { _sepM[sepN] = mesh; _sepI[sepN++] = snap.meta[i * 2] - 1; }
-      let tk = false; if (u.tick && mesh.visible) { u.tkA = Math.min(0.2, (u.tkA || 0) + dt); if ((ctx.frame + i) % (u.lodNear ? 1 : u.thin ? 3 : d2 < 484 ? 2 : (u.spd || 0) > 0.1 ? 3 : 6) === 0) { tk = true; u.tick(u.tkA, mesh); u.tkA = 0; } } // un corps caché ne s'anime pas : sa pose reprend où elle était
+      let tk = false; if (u.tick && mesh.visible) { u.tkA = Math.min(0.2, (u.tkA || 0) + dt); if ((ctx.frame + i) % (u.lodNear ? (ctx.lean && d2 > 64 && !ctx.combatOn ? 2 : 1) : u.thin ? 3 : d2 < 484 ? 2 : (u.spd || 0) > 0.1 ? 3 : 6) === 0) { tk = true; u.tick(u.tkA, mesh); u.tkA = 0; } } // un corps caché ne s'anime pas : sa pose reprend où elle était
       const mask = near && xr < XRAY_MAX ? 1 | u.xrayBit : 1;
       if (mask !== 1) { xr++; xb |= u.xrayBit; }
       if (u.mask !== mask) { u.mask = mask; if (u.thk !== undefined) u.thk = null; for (let j = 0; j < parts.length; j++) parts[j].layers.mask = mask; }
@@ -178,7 +180,7 @@ export function renderFrame(ctx, snap, dt, s = null) {
 // Environnement par frame (appelé par main) : uniforms globaux, caméra cinématique, lumière Z1-Z5, fondus. Hors liste d'exports figée.
 renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   ctx.grid = s.grid; ctx.state = s; ctx.combatOn = !!s.combat; // ctx.state : l'humidité du sol nourrit la flore (flora_hydro.js, lu par gfx_flora au prochain syncChunks)
-  const rdt = dt / (ctx.bk || 1); stepPerf(ctx, rdt, (t) => { setQualityTier(ctx, t); s.settings.low = t; }); // garde 60 FPS : baisse auto du Tier, pour cette partie seulement (le choix du joueur, settings.tier, ne bouge pas)
+  const rdt = dt / (ctx.bk || 1); stepPerf(ctx, rdt, (t) => { setQualityTier(ctx, t, ctx.perf.cpu); delete s.settings.low; if (t < ctx.want) s.settings.auto = t; else delete s.settings.auto; }); // garde 60 FPS : qualité automatique, relevée dès que l'appareil a de la marge (le choix du joueur, settings.tier, ne bouge pas) ; settings.low, d'avant la v24.1, ne remontait jamais : il n'est plus lu
   updateWorldUniforms(s, dt);
   updateCamera.frame(ctx, s, p); if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, rdt, shake)) resize(ctx); // temps réel même quand le monde ralentit (Le Souffle)
   updateLighting(ctx, s, p.zone || 1, dt);

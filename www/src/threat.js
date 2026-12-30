@@ -117,7 +117,7 @@ export function stepThreats(s, st, dt, sprint = false) {
   const H = sightOf(s, s.playerIdx), thm = s.thm; // les yeux du héros ; chacun l'entend et le voit avec ses propres sens (perceive.noticeR)
   let alert = 0, engage = -1, sur = false;
   for (let i = 0; i < s.npcCount; i++) {
-    if (i === s.playerIdx) continue;
+    if (i === s.playerIdx || (!th[i] && Math.max(Math.abs(s.dv.getInt16(i * 64 + 4, true) - p.gridX), Math.abs(s.dv.getInt16(i * 64 + 6, true) - p.gridY)) > THREAT.far)) continue; // la distance d'abord : le tempérament de chaque bête du monde coûtait 11 ms d'un coup, 4 fois par seconde
     const n = getNpc(s, i, N);
     if (!isThreat(n, s, i)) { const t0 = th[i]; if (t0 && t0.m === 'hail' && t0.h.r) hailStep(s, i, n, t0, cheb(n, p), p, dt, out); if (t0) delete th[i]; continue; } // payé, il se calme : l'issue du hèlement se dit encore
     let d = cheb(n, p), t = th[i], go = 0;

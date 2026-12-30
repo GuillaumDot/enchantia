@@ -123,7 +123,8 @@ export function updateLighting(ctx, s, zone, dt) {
   const env = t < 0.5 ? A.env : B.env;
   ctx.scene.environment = envFor(L, env); ctx.scene.environmentIntensity = (0.25 + 0.35 * (1 - U.uNightFactor.value)) * (env === 'dusk' || env === 'dawn' ? 0.4 : 1) * (1 - 0.8 * dk); // ciel orangé : sinon l'ambiance vire au rouge uniforme
   if (ctx.below) { if (ctx.twin) ctx.twin.light(ctx, underground, L, U); else underground(ctx, L, U); } // à la bouche d'une mine, le jour entre encore (gfx_twin.js)
-  ctx.renderer.shadowMap.needsUpdate = L.tier > 0 || (L.frame & 1) === 0; // Tier 0 : ombres 1 frame/2
+  const every = (L.tier > 0 ? 1 : 2) + (ctx.lean ? 1 : 0); L.sh = (L.sh | 0) + 1; // Tier 0 : une image sur deux ; appareil à la peine (gfx_perf.js) : une de moins encore
+  const due = L.sh >= every && (L.sh > every || !ctx.ticked); if (due) L.sh = 0; ctx.renderer.shadowMap.needsUpdate = due; // jamais dans l'image qui porte déjà un pas du monde (main.js) : l'ombre y a une image de retard, le mouvement n'a pas d'à-coup
   stepPointLights(ctx, L, dt);
   stepAtmos(ctx, s, zone, dt); // particules, brume au sol, puits de lumière
 }

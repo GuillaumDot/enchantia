@@ -26,7 +26,7 @@ import { wallKey } from './rampart.js';
 import { wallsOf } from './gate_frame.js';
 import { heart } from './settle_halls.js';
 import { thingAt } from './thing_at.js';
-import { shadowMerge } from './gfx_shadow.js';
+import { shadowMerge } from './gfx_shadow.js'; import { lotGeo } from './gfx_send.js'; import { sleepWhenHidden } from './gfx_passes.js';
 
 const C = 2;
 const SMALL = /int_|prop_|fence|tomb|wood|laundry|hay|anvil|mushroom|boat|banner|sign/;
@@ -111,14 +111,14 @@ function buildTown(ctx, t) {
     if (!root || rec.dead) return; const fp = footOf(k, root);
     if (rec.batch[k]) { footOf.fit(ctx.grid, k, fp, rec.batch[k], pl); batch(ctx, rec, k, root); }
     for (const q of rec.solo) if (q.key === k) { dye(q.a, rec.t, k); footOf.fit(ctx.grid, k, fp, [q], pl); if (!q.k) { q.a.position.y = q.h; if (q.tx || q.tz) q.a.rotation.set(q.tx, q.a.rotation.y, q.tz, 'YXZ'); } }
-  }, () => null))).then(() => { rec.solo = null; const im = !rec.dead && footOf.plinths(pl); if (!im) return; const g = new THREE.Group(); g.add(im); g.userData = { town: rec.t.id, t: rec.t, key: 'found' }; ctx.scene.add(g); rec.groups.push(g); });
+  }, () => null))).then(() => { rec.solo = null; const im = !rec.dead && footOf.plinths(pl); if (!im) return; const g = new THREE.Group(); g.add(im); g.userData = { town: rec.t.id, t: rec.t, key: 'found' }; ctx.scene.add(g); rec.groups.push(sleepWhenHidden.still(g)); });
 }
 
 function dropTown(ctx, rec) { // bourg trop loin : objets retirés de la scène, des décors suivis et des feux (géométries partagées conservées)
   rec.dead = true; ctx.townObjs.delete(rec.t.id); bumpReset.town(ctx.bumps, rec.t.id); // ses boîtes dures partent avec lui
   const gone = new Set(rec.pieces);
   for (const a of rec.pieces) { ctx.scene.remove(a); for (const r of a.userData.roofs || []) r.material.dispose(); }
-  for (const g of rec.groups) { ctx.scene.remove(g); for (const im of g.children) im.dispose(); }
+  for (const g of rec.groups) { ctx.scene.remove(g); for (const im of g.children) { im.dispose(); lotGeo.free(im.geometry); } }
   ctx.setPieces = (ctx.setPieces || []).filter((a) => !gone.has(a));
   if (ctx.fireFx) ctx.fireFx.sp = ctx.fireFx.sp.filter((q) => !gone.has(q.a));
   if (ctx.gateProps) ctx.gateProps = ctx.gateProps.filter((q) => !gone.has(q.a));
@@ -146,7 +146,7 @@ function batch(ctx, rec, key, root) { // un groupe par voisinage, une ombre par 
   for (const list of bunches(rec.batch[key], tris)) {
     const g = new THREE.Group();
     for (const o of ms.concat(sh.fused)) {
-      const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = im.receiveShadow = true;
+      const im = new THREE.InstancedMesh(lotGeo(o.geometry), o.material, list.length); im.castShadow = im.receiveShadow = true;
       if (!sh.own.has(o)) { im.layers.mask = o.layers.mask; if (o.name === 'ombre') { im.name = 'ombre'; im.receiveShadow = false; im.userData.noGrip = 1; } else im.castShadow = false; }
       list.forEach((p, i) => {
         im.setMatrixAt(i, footOf.mat(_m, p, p.sx, key.startsWith('pillar') ? p.sx : p.sy || 1, p.sz, o.matrixWorld)); // cisaillé : le rempart suit la pente
@@ -156,7 +156,7 @@ function batch(ctx, rec, key, root) { // un groupe par voisinage, une ombre par 
       if (im.name !== 'ombre' && hue(rec.t, key)) for (let i = 0; i < list.length; i++) im.setColorAt(i, _tc);
       im.computeBoundingSphere(); g.add(im);
     }
-    g.userData = { town: rec.t.id, t: rec.t, key: 'batch_' + key }; ctx.scene.add(g); rec.groups.push(g);
+    g.userData = { town: rec.t.id, t: rec.t, key: 'batch_' + key }; ctx.scene.add(g); rec.groups.push(sleepWhenHidden.still(g));
   }
 }
 

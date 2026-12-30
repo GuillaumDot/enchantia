@@ -21,7 +21,7 @@ export function fellAngle(t) {
 // Chaque image : les 6 êtres visibles les plus proches du point regardé foulent la végétation (force lissée, plus forte en courant).
 export function stepTread(ctx, dt) {
   const U = GLOBAL_UNIFORMS.uTread.value, fx = ctx.focus.x, fz = ctx.focus.z, N = U.length; let n = 0;
-  for (const m of ctx.entityMeshes.values()) {
+  for (const [, m] of ctx.seen || ctx.entityMeshes) {
     if (!m.visible || m.userData.infant) continue;
     const d = (m.position.x - fx) ** 2 + (m.position.z - fz) ** 2; if (d > 400) continue;
     let k = n < N ? n++ : -1;

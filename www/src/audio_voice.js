@@ -56,8 +56,11 @@ const free = (now) => { for (let k = LIVE.length - 1; k >= 0; k--) if (LIVE[k].e
 function lay(A, out, L, t) { // pose les phrases l'une après l'autre, avec leurs respirations ; rend la fin
   const c = A.ctx;
   for (const r of L.parts) {
-    const b = c.createBufferSource(), g = c.createGain(); b.buffer = r.buf; if (r.rate !== 1) b.playbackRate.value = r.rate; g.gain.value = r.gain;
-    b.connect(g); g.connect(out); b.start(t += r.gap); L.src.push(b); t += r.dur;
+    const at = t += r.gap, go = (buf) => { // redite à part (voice_job.js) : elle part dès qu'elle revient, à l'heure dite ou à peine après ; plus d'une seconde de retard : on la passe
+      if (L.cut || c.currentTime > at + 1) return; const b = c.createBufferSource(), g = c.createGain(); b.buffer = buf; if (r.rate !== 1) b.playbackRate.value = r.rate; g.gain.value = r.gain;
+      b.connect(g); g.connect(out); b.start(Math.max(at, c.currentTime)); L.src.push(b);
+    };
+    if (r.ready) r.ready(go); else go(r.buf); t += r.dur;
   }
   return t;
 }
@@ -86,7 +89,7 @@ say.key = (what, emo) => (MIMICS[what] ? what : mimicFor(what, emo) || 'chat');
 
 // Il se tait : sa voix s'éteint en 80 ms (réplique passée, dialogue fermé, mort).
 export function hush(A, idx) {
-  for (let k = LIVE.length - 1; k >= 0; k--) { const l = LIVE[k]; if (l.idx !== idx) continue; const t = A.ctx.currentTime, g = l.ch && l.ch.in.gain; LIVE.splice(k, 1); if (!g) continue;
+  for (let k = LIVE.length - 1; k >= 0; k--) { const l = LIVE[k]; if (l.idx !== idx) continue; l.cut = true; const t = A.ctx.currentTime, g = l.ch && l.ch.in.gain; LIVE.splice(k, 1); if (!g) continue;
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 0.08); for (const b of l.src) { try { b.stop(t + 0.1); } catch (e) { /* déjà fini */ } } }
 }
 

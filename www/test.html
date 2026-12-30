@@ -1177,10 +1177,13 @@ Object.assign(EXPORTS, {
   gfx_doors: 'stepDoorFx' });
 // <<< portes des maisons
 // >>> fluidité : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-ALL.push('gfx_shadow', 'rig_fuse');
+CORE.push('gfx_pace'); ALL.push('gfx_shadow', 'rig_fuse', 'gfx_send', 'voice_job', 'gfx_pace');
 Object.assign(EXPORTS, {
   gfx_shadow: 'thinPiece shadowKind installShadowKinds SHADOW_ONLY shadowMerge',
-  rig_fuse: 'fuseBody' });
+  rig_fuse: 'fuseBody',
+  gfx_send: 'lotGeo sendBones',
+  voice_job: 'sayJob voiceJob',
+  gfx_pace: 'PACE paceState countPace judgePace' });
 // <<< fluidité
 // >>> combat et groupe : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('mate_fight', 'formation', 'mate_gear', 'fight_tale'); ALL.push('mate_fight', 'formation', 'mate_gear', 'ui_mate_gear', 'fight_tale', 'ui_fight_end');
@@ -3740,6 +3743,37 @@ await test('Fluidité : une ombre par sorte d\'objet et par modèle, corps d\'un
   const f = RF.fuseBody(body), vis = () => names.map((n) => +body.getObjectByName(n).visible).join(''); assert(f && f.visible && vis() === '000000' && f.geometry.index.count === 216 && f.skeleton === k0, 'un dessin pour six');
   assert(RF.fuseBody(body) === f, 'rhabillé : le même maillage'); RF.fuseBody.split(body, 2); assert(!f.visible && vis() === '111011', 'bras droit perdu : ' + vis()); RF.fuseBody(body); assert(!f.visible && vis() === '111011', 'toujours perdu après un rhabillage'); RF.fuseBody.split(body, 0); assert(f.visible && vis() === '000000', 'entier de nouveau');
 });
+await test('Fluidité iPhone : ce qui freine est nommé, et la netteté ne baisse que si elle y peut quelque chose', async () => {
+  const P = await import(SRC + 'gfx_perf.js'), W = P.stepPerf.work, mk = (tier = 1) => { const c = { tier, basePR: 1.5 }; P.createPerfMonitor(c); return c; };
+  // cost(ctx) : [calcul (ms), carte graphique (ms)] ; l'écran rend la main au prochain battement libre (une image d'avance, comme un iPhone)
+  const run = (ctx, sec, cost, hz = 60) => { const L = [], vs = 1000 / hz; let late = 0, T = 0; while (T < sec * 1000) { const [cpu, gpu] = cost(ctx), need = Math.max(cpu, gpu) + late; const k = Math.max(1, Math.floor(need / vs + 1e-6)); late = Math.max(0, need - k * vs); const dt = Math.max(k * vs, vs) / 1000, two = ctx.pace && dt < 0.025 ? 2 : 1; P.stepPerf(ctx, dt * two, (t) => { ctx.tier = t; ctx.to = (ctx.to || []).concat(t); }); W(ctx, cpu); T += dt * two * 1000; L.push(dt * two); } return L; };
+  const cap = mk(); run(cap, 4, () => [9, 6]); run(cap, 30, () => [9, 6], 30); assert(cap.perf.scale === 1 && cap.tier === 1 && cap.perf.k === 0.5 && P.stepPerf.stats(cap).why === 'cap', 'économie d\'énergie en cours de partie : rien n\'est perdu ' + JSON.stringify(P.stepPerf.stats(cap)));
+  run(cap, 6, () => [9, 6], 60); assert(cap.perf.k === 1 && P.stepPerf.stats(cap).why === '', 'le chargeur branché : la cible remonte à 60');
+  const cpu = mk(); run(cpu, 12, (c) => [c.lean ? 14 : 21, 5]); assert(cpu.lean === 1 && cpu.perf.scale === 1 && cpu.tier === 1 && P.stepPerf.stats(cpu).ms > 13, 'le processeur freine : on l\'allège, l\'image reste nette');
+  const gpu = mk(); run(gpu, 20, (c) => [6, 24 * c.perf.scale ** 2]); assert(gpu.perf.scale < 0.95 && gpu.perf.scale >= P.stepPerf.SCALE_MIN && !gpu.lean && gpu.tier === 1, 'la carte graphique freine : la netteté baisse, rien d\'autre ' + gpu.perf.scale);
+  const draw = mk(); run(draw, 26, (c) => [7, c.tier ? 23 : 12]); assert(draw.perf.scale === 1 && draw.tier === 0 && draw.lean === 1, 'baisser la netteté ne sert à rien : elle est rendue, la qualité baisse ' + JSON.stringify([draw.perf.scale, draw.tier]));
+  const old = mk(); run(old, 60, () => [27, 9]); assert(old.tier === 0 && old.pace === 1 && P.stepPerf.stats(old).why === 'pace', 'tout allégé et toujours trop lent : 30 images régulières'); const L = run(old, 5, () => [27, 9]); assert(L.every((d) => Math.abs(d - 1 / 30) < 2e-3), 'le pas est régulier');
+  run(old, 40, () => [8, 6]); assert(!old.pace && old.perf.k === 1, 'le travail tient de nouveau : 60');
+  const up = mk(0); up.want = 1; run(up, 60, (c) => [c.tier ? 11 : 7, 6]); assert(up.tier === 1 && up.perf.scale === 1, 'baissée hier, à l\'aise aujourd\'hui : la qualité remonte'); const no = mk(0); no.want = 1; run(no, 600, (c) => [c.tier ? 30 : 7, 6]); assert(no.tier === 0 && no.to.filter((t) => t === 1).length <= 3, 'sans y revenir sans cesse ' + no.to);
+  assert(/set\.auto \?\? set\.tier/.test(await src('main')) && !/settings\.low \?\?|set\.low/.test(await src('main')), 'une baisse d\'une ancienne version ne colle plus à la partie');
+  const ok = mk(); run(ok, 60, () => [10, 8]); assert(ok.perf.scale === 1 && ok.tier === 1 && !ok.lean && !ok.pace, 'un appareil à l\'aise ne perd rien');
+});
+await test('Fluidité iPhone : lots, os et lots vides envoyés au juste prix', async () => {
+  const G = await import(SRC + 'gfx_send.js'), THREE = await import(SRC.replace('src/', 'vendor/') + 'three.module.min.js'), base = new THREE.BoxGeometry(1, 2, 3), a = G.lotGeo(base), b = G.lotGeo(base);
+  assert(a !== b && a.id !== b.id && a.base === base && a.attributes.position === base.attributes.position && a.index === base.index && a.boundingSphere, 'chaque lot a son branchement, sur les tampons du modèle');
+  let gone = 0; a.addEventListener('dispose', () => gone++); base.addEventListener('dispose', () => gone += 100); assert(G.lotGeo.free(a) && gone === 1 && !a.index && b.attributes.position && !G.lotGeo.free(base), 'rendre un lot ne rend pas le modèle');
+  const bone = new THREE.Bone(), k = new THREE.Skeleton([bone]), q = new THREE.Skeleton([new THREE.Bone()]), sent = [], R = { initTexture: (t) => sent.push(t) }, S = G.sendBones;
+  bone.position.x = 3; bone.updateMatrixWorld(); S.begin(); k.update(); const x0 = k.boneMatrices[12]; bone.position.x = 5; bone.updateMatrixWorld(); k.update(); assert(k.boneMatrices[12] === x0, 'une pose par image : l\'ombre et la scène montrent la même'); assert(S.flush(R) === 1 && sent[0] === k.boneTexture, 'ses os partent avant la première passe'); q.update(); S.end();
+  S.begin(); q.computeBoneTexture(); k.update(); assert(k.boneMatrices[12] !== x0, 'l\'image d\'après : la pose suit'); S.flush(R); assert(sent.includes(k.boneTexture), 'renvoyés'); S.end(); bone.position.x = 9; bone.updateMatrixWorld(); k.update(); const y = k.boneMatrices[12]; bone.position.x = 1; bone.updateMatrixWorld(); k.update(); assert(k.boneMatrices[12] !== y, 'hors d\'une image : comme three');
+  const drawn = [], r = { renderBufferDirect: (c, s, g, m, o) => drawn.push(o) }, im = new THREE.InstancedMesh(base, new THREE.MeshBasicMaterial(), 4), one = new THREE.Mesh(base); S.install(r); S.install(r); im.count = 0;
+  for (let i = 0; i < 3; i++) r.renderBufferDirect(null, null, base, im.material, im); assert(drawn.length === 1, 'un lot vide ne passe qu\'une fois (son programme se prépare)'); im.count = 2; r.renderBufferDirect(null, null, base, im.material, im); r.renderBufferDirect(null, null, base, one.material, one); assert(drawn.length === 3, 'dès qu\'il porte quelque chose, il se dessine');
+});
+await test('Fluidité iPhone : la voix se prépare à part, un visage raté attend, la menace se cherche de près', async () => {
+  const V = await import(SRC + 'voice_job.js'), T = await import(SRC + 'threat.js'), st = await src('threat'), po = await src('gfx_portrait'), im = await src('input_move'), au = await src('audio');
+  let back = 0; assert(V.voiceJob({ pcm: new Float32Array(8) }, [], () => back++) === false && !back && !V.voiceJob.on(), 'sans fil à part (Node, vieux moteur) : calculé sur place');
+  assert(/app\.ticked \|\| J\.scan/.test(im), 'la perception évite l\'image qui porte un pas du monde'); assert(/A\.part = k < 4 \? k \+ 1 : 0/.test(au), 'le battement du son est réparti sur quatre images');
+  assert(/> THREAT\.far\)\) continue/.test(st), 'la distance d\'abord'); assert(/url: url \|\| \(c && c\.url\) \|\| null/.test(po), 'un portrait vide est retenu : pas de nouvel essai à chaque image'); assert(T.THREAT.far > 0, 'portée');
+});
 await test('Fluidité : résolution adaptative, écran à 30 images, êtres hors champ au repos, île peuplée sans chunk entier', async () => {
   const P = await import(SRC + 'gfx_perf.js'), run = (ctx, fps, sec, cb) => { for (let i = 0; i < fps * sec; i++) P.stepPerf(ctx, 1 / fps, cb); };
   const a = { tier: 2 }; P.createPerfMonitor(a); const seen = []; a.perf.apply = (k) => seen.push(k); let tiers = 0;
@@ -3944,7 +3978,7 @@ await test('Réglages de l\'appareil : ils suivent le joueur d\'une partie à l\
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => '{"gore":1}', setItem() {} } }); const q = P.readPrefs({ sound: false, gore: 2 }); assert(q.sound === false && q.gore === 1, 'un son coupé venu d\'une partie importée reste coupé tant que l\'appareil n\'a rien dit du son');
   } finally { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; }
   const main = await src('main'), menus = await src('ui_menus'); assert(/Object\.assign\(s\.settings, app\.prefs\)/.test(main) && main.indexOf('app.prefs)') < main.indexOf('initRenderer(') && /sleepSave = \(\) => \{ savePrefs\(s\.settings\)/.test(main) && /el\.onchange = \(\) => savePrefs/.test(await src('ui_system')), 'posés avant la première image, gardés à chaque changement et quand on quitte');
-  assert(/s\.settings\.low = t;/.test(await src('render3d')) && /tier: set\.low \?\? set\.tier/.test(main) && /st\.low \?\? st\.tier, \(v\) => \{ st\.tier = v; delete st\.low;/.test(await src('ui_system')) && !P.PREFS.includes('low'), 'la qualité baissée par la garde de cadence reste à cette partie, jamais à l\'appareil');
+  assert(/s\.settings\.auto = t;/.test(await src('render3d')) && /tier: set\.auto \?\? set\.tier, want: set\.tier/.test(main) && /st\.auto \?\? st\.tier, \(v\) => \{ st\.tier = v; delete st\.auto;/.test(await src('ui_system')) && !P.PREFS.includes('auto'), 'la qualité baissée par la garde de cadence reste à cette partie, jamais à l\'appareil');
   assert(/st\.saveSeq = Math\.max\(st\.saveSeq \| 0, s\.saveSeq \| 0\); await leave\(/.test(main) && /reset: \(\) => leave\(resetCampaign\)/.test(main), 'partie importée ou effacée : celle en cours ne s\'écrit plus par-dessus');
   assert(/if \(app\.creating && name !== 'sys'\) return null/.test(menus) && /app\.creating \? \['sys'\]/.test(menus), 'pendant la reprise : Réglages seuls'); assert(/\.dr-strip\{[^}]*overflow-x:auto/.test(await src('ui_dream_css')), 'les réponses défilent au doigt sur un petit écran');
 });
