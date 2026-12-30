@@ -116,7 +116,7 @@ export function pickScene(s, salt = 0, only = -1) {
   for (let j = 0; j < (only >= 0 ? 1 : COMMON); j++) {
     const k = only >= 0 ? only : (k0 + j) % COMMON;
     for (const lax of START_KINDS[k] === 'hermit' ? [0, 1] : [0]) { let left = 90; for (const c of FIND[START_KINDS[k]](s, rng, lax, KIT)) { // lax : ni borne ni puits près des champs, l'ermite se repère au toit de la ferme
-      if (--left < 0) break;
+      if (--left < 0) break; if (k >= COMMON && landZ(s, c.x, c.y) > 2) continue; // jamais au milieu des monstres : deux premières zones, quel que soit le bourg
       const mark = c.cart ? { k: 'prop_cart', x: c.cart[0], y: c.cart[1], d: Math.hypot(c.cart[0] - c.x, c.cart[1] - c.y), fr: 'd\'une charrette' } : markNear(c.x, c.y) || (lax || c.hay ? roof(c) : null) || (c.any ? { k: 'place', x: c.look[0], y: c.look[1], d: 2, fr: 'de là' } : null); if (!mark) continue;
       const e = c.yaw !== undefined ? { yaw: c.yaw, from: null, d: ENTRY.far } : entryOf(s, c.x, c.y, c.look || [mark.x, mark.y]); if (!e || (e.d < ENTRY.far && left > 45)) continue; // d'abord les places où l'on entre vraiment de loin
       return { ...c, k, kind: START_KINDS[k], mark, yaw: e.yaw, from: e.from };
