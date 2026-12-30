@@ -144,12 +144,12 @@ function nearestFire(c, x, z) { // feu de camp le plus proche (tableau ctx.fires
   return FIRE;
 }
 function playerPulse(s, dt) { // 4 Hz : zone courante (ambiance) + battement de cœur sous 25 % PV
-  A.hb -= dt; A.tick -= dt; if (A.tick > 0) return; A.tick = 0.25; A.buf.step(0.25); // sons muets rendus (audio_mem.js)
-  if (!s.dv || s.playerIdx === undefined) return;
-  const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); setZoneAmbience(z); stepElemAudio(A, s, p, 0.25); pulseV22(s, p, z, 0.25); // lits EAV-5 d'abord : A.bed dit aux boucles de main de se taire
-  stepAmbience(A, A.lx, A.lz, z, s.minute / 60, s.weather, A.elemFire ? null : nearestFire(A.app, A.lx, A.lz), 0.25); // vie sonore synthétisée (audio_amb.js)
-  stepEar(A, s); stepSpace(A, s.grid, A.lx, A.lz, windOf(s), 0.25); stepNature(A, s, p.gridX, p.gridY, 0.25); stepLocAmbience(A, p.gridX, p.gridY, 0.25); stepWeatherAudio(A, s.weather, z, 0.25); // ambiances de lieux + vent (Bloc 5)
-  if (A.game) { stepLifeAudio(A.game, A, API, 0.25); stepSoundPoll(A.game, API, p); } // bruits de la vie proche, ruisseau, quêtes, posture
+  A.hb -= dt; A.tick -= dt; if (A.tick <= 0) { A.tick = 0.25; A.part = 1; A.buf.step(0.25); } else if (!A.part) return; // sons muets rendus (audio_mem.js)
+  const k = A.part; A.part = k < 4 ? k + 1 : 0; if (!s.dv || s.playerIdx === undefined) return; // le travail d'un battement est réparti sur quatre images : d'un bloc, il faisait un à-coup quatre fois par seconde
+  const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); if (k === 1) { setZoneAmbience(z); stepElemAudio(A, s, p, 0.25); pulseV22(s, p, z, 0.25); } // lits EAV-5 d'abord : A.bed dit aux boucles de main de se taire
+  if (k === 2) stepAmbience(A, A.lx, A.lz, z, s.minute / 60, s.weather, A.elemFire ? null : nearestFire(A.app, A.lx, A.lz), 0.25); // vie sonore synthétisée (audio_amb.js)
+  if (k === 3) { stepEar(A, s); stepSpace(A, s.grid, A.lx, A.lz, windOf(s), 0.25); stepNature(A, s, p.gridX, p.gridY, 0.25); stepLocAmbience(A, p.gridX, p.gridY, 0.25); stepWeatherAudio(A, s.weather, z, 0.25); } // ambiances de lieux + vent (Bloc 5)
+  if (k !== 4) return; if (A.game) { stepLifeAudio(A.game, A, API, 0.25); stepSoundPoll(A.game, API, p); } // bruits de la vie proche, ruisseau, quêtes, posture
   if (p.hp > 0 && p.hp < p.maxHp * 0.25 && A.hb <= 0) { playUi('ui_heartbeat_low'); A.hb = 0.9; }
 }
 

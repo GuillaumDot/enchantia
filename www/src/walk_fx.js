@@ -28,7 +28,7 @@ export function stepWalkFx(app, dt) {
   if ((W.t -= dt) <= 0) {
     W.t = WALK.every; W.near.length = 0;
     const pm = ctx.entityMeshes.get(s.playerIdx + 1); if (!pm) return 0;
-    for (const [id, m] of ctx.entityMeshes) {
+    for (const [id, m] of ctx.seen || ctx.entityMeshes) {
       if (!m.visible || Math.hypot(m.position.x - pm.position.x, m.position.z - pm.position.z) > WALK.near) continue;
       const i = id - 1; if (i < 0 || i >= s.npcCount) continue;
       m.userData.agile = agileOf(s, i); W.near.push(m);

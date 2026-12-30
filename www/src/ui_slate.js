@@ -21,7 +21,7 @@ function ui(app) {
 export function stepSlateUi(app, it) {
   const U = ui(app), s = app.state, G = app.ctx && app.ctx.slate; if (!U || !s || !G) return 0; const p = getNpc(s, s.playerIdx, N), B = app.ctx.slateBox || (app.ctx.slateBox = []); let k = 0; B.length = 0;
   if (G.at.length && !s.combat && !(app.talkIdx >= 0) && !(U.hud && U.hud.classList.contains('photo')) && !roomAt(p.gridX, p.gridY)) {
-    const cam = app.ctx.camera, W = app.ctx.canvas.clientWidth, H = app.ctx.canvas.clientHeight;
+    const cam = app.ctx.camera, W = (app.ctx.vw || app.ctx.canvas.clientWidth), H = (app.ctx.vh || app.ctx.canvas.clientHeight);
     for (const q of G.at) {
       if (k >= CHIP.max) break; const P = q.P; if (Math.max(Math.abs(P.x - p.gridX), Math.abs(P.y - p.gridY)) > CHIP.far || (it && (P.rm ? it.kind === 'room' && it.rid === P.rm.id : it.kind === 'use' && it.id === P.sid))) continue;
       _v.set(q.x, q.y, q.z).project(cam); const y = (-_v.y * 0.5 + 0.5) * H; if (_v.z > 1 || Math.abs(_v.x) > 0.94 || y < CHIP.top || _v.y < -0.92) continue; const c = U.L[k++], say = q.w.lead + q.w.h + (P.rm ? P.fr : '');

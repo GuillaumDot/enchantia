@@ -155,21 +155,27 @@ function budget(hum, K, dt, T = 0) {
 updateNpcLife.budget = budget; updateNpcLife.heroCap = heroCap;
 
 // Appel par frame (render3d renderFrame.world) : activité -> mesh, regard, barks.
-export function updateNpcLife(ctx, s, p, dt) {
+// Fluidité : la routine d'un habitant est relue une image sur deux (les uns aux images paires, les autres aux impaires), celle d'un être loin et caché
+// une sur huit ; le temps passé lui est compté. En combat ou devant le roi, à chaque image.
+export function updateNpcLife(ctx, s, p, dt0) {
+  let dt = dt0; const fr = !s.combat && !ctx.mootK && ctx.frame ? ctx.frame : -1;
   const L = ctx.npcLife || (ctx.npcLife = { b: createBarks(ctx), gap: 0, chat: 4, pend: null, near: [], dt: 0 }); if (L.b) (ctx.after || (ctx.after = {})).barks = L.b.step; // les bulles se posent une fois l'image dessinée (render3d)
   L.dt = FIT.dt = dt; L.gap -= dt; L.near.length = 0; (L.hum || (L.hum = [])).length = 0;
   const px = p.gridX * CM, pz = p.gridY * CM, hr = s.minute / 60, night = hr >= 20.5 || hr < 6;
+  const FAR = L.far && L.far.length > s.npcCount ? L.far : (L.far = new Uint8Array(s.npcCount + 64));
   for (let i = 0; i < s.npcCount; i++) {
-    if (i === s.playerIdx) continue;
+    if (i === s.playerIdx || (FAR[i] && fr > 0 && (fr + i) & 7)) continue;
     const mesh = ctx.entityMeshes.get(s.dv.getUint32(i * 64, true));
     if (!mesh) continue;
     const u = mesh.userData, dx = px - mesh.position.x, dz = pz - mesh.position.z, d2 = dx * dx + dz * dz;
-    if (d2 > FAR2 && !mesh.visible) { const far = !!(s.rt && s.rt[i] && s.rt[i].in && !(s.dv.getUint32(i * 64 + 32, true) & FL.COMBAT)); u.hide = far; u.inT = far ? 1 : 0; if (!far) u.out = true; u.near = false; continue; } // loin et hors champ : rien à animer
+    if (d2 > FAR2 && !mesh.visible) { const far = !!(s.rt && s.rt[i] && s.rt[i].in && !(s.dv.getUint32(i * 64 + 32, true) & FL.COMBAT)); u.hide = far; u.inT = far ? 1 : 0; if (!far) u.out = true; u.near = false; u.nrE = null; u.nrH = false; FAR[i] = 1; continue; } // loin et hors champ : rien à animer
+    FAR[i] = 0; if (fr > 0 && u.nrE && (fr + i) & 1) { u.owT = (u.owT || 0) + dt0; if (u.nrH) { u.d2 = u.nrD; L.hum.push(u); } if (mesh.visible) L.near.push(u.nrE); continue; } // pas son tour : ce qu'il faisait tient encore
+    dt = FIT.dt = dt0 + (u.owT || 0); u.owT = 0; u.nrE = null; u.nrH = false;
     const n = getNpc(s, i, N);
     const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s ; 1,4 s quand on voit la porte ouverte) puis disparaît (render3d)
     u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = u.vlt && u.vlt.W && u.vlt.W.folk ? false : (ins && (!u.out || u.inT > (ctx.doorFx && ctx.doorFx.size ? 1.4 : 0.7)) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u, i))) || !heroSees(s, i); // sauf dans la maison ouverte (gfx_interior) ; caché et pas repéré : le héros ne le voit pas (stealth.js) ; dans l'escalier : stair_folk.js
     if (!ins) { u.out = true; if (u.offU) ctx.roomShow.free(u); } // ressorti : il quitte le siège, le lit ou l'âtre
-    if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { const mq = s._moot && s._moot.G.get(i); u.dr = mq && (mq.role === 'speaker' || mq.role === 'accused') ? 0 : d2; u.d2 = (mq && mq.role !== 'crowd') || (ctx.ostK && s.ext[i] && s.ext[i].ost !== undefined) ? 0 : d2 < 900 && !s.combat && tending.busy(s, i) ? d2 * 0.25 : d2; L.hum.push(u); } else { u.bgH = u.thin = false; u.shT = undefined; } // budget d'humains dessinés ; un étal garni montre d'abord son vendeur et son client, une assemblée celui qui parle et celui qu'on juge
+    if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { const mq = s._moot && s._moot.G.get(i); u.dr = mq && (mq.role === 'speaker' || mq.role === 'accused') ? 0 : d2; u.d2 = (mq && mq.role !== 'crowd') || (ctx.ostK && s.ext[i] && s.ext[i].ost !== undefined) ? 0 : d2 < 900 && !s.combat && tending.busy(s, i) ? d2 * 0.25 : d2; u.nrD = u.d2; u.nrH = true; L.hum.push(u); } else { u.bgH = u.thin = false; u.shT = undefined; } // budget d'humains dessinés ; un étal garni montre d'abord son vendeur et son client, une assemblée celui qui parle et celui qu'on juge
     if (!u.faction) { if (u.talkT > 0) u.talkT -= dt; if (u.lsT > 0) u.lsT -= dt; } // les siens aussi finissent leur phrase (sinon, ni assis ni couchés après la première)
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
@@ -180,7 +186,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     const clip = u.rig && u.rig.flow ? richClip(base, a, i, s.minute, u.mood, u.bear ? u.bear.trade : undefined, wp ? FIT : undefined) : base; // squelette : le geste précis du métier, du repas, de la veillée (gesture.js)
     if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.wat && u.mood !== 'alert' ? ((u.drT = (u.drT ?? ((u.entityId | 0) % 5) * 0.8) + dt) % 4 < 2.8 ? 'drink' : null) : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
     else u.act = !alive || fight ? null : talkHold(u, clip); // il parle, il écoute ; à l'ouvrage, à table, il garde sa tenue (hands_free.js)
-    L.near.push({ i, mesh, a, d2 });
+    L.near.push(u.nrE = { i, mesh, a, d2 });
     const aware = alive && !asleep && !fight && !u.beast;
     sceneLook(u, a, aware, d2, px, pz, dt); // le héros à portée, l'ouvrage (body_focus.js)
     u.enR = !a ? undefined : a.arrived || s.combat || s.rt[i].stuck > 0 || a.act === 'busy' || (n.bitFlags & FL.CIVIL && a.act !== 'haul' && Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= 1 && !(stepNpcRoutines.pass && stepNpcRoutines.pass(s, i))) ? 0 : 1; // en route : une autre case va suivre, il ne freine pas (loco.js) ; 0 : c'est là qu'il s'arrête
@@ -204,6 +210,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (near && !u.near && L.gap <= 0 && !(a && a.with >= 0) && !(s._mt && s._mt.who === i) && !(u.talkT > 0) && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
     u.near = near;
   }
+  dt = FIT.dt = dt0;
   const K0 = (HUMANS[ctx.tier | 0] ?? 14) + (ctx.barks && ctx.barks.hush ? 2 + 2 * (ctx.tier | 0) : 0) + (s.wt && s.wt.thg ? Math.min(6, s.wt.thg.on.size) : 0), mk = Math.max(ctx.mootK || 0, ctx.ostK || 0), all = mk > Math.max(0, K0 - 6), K = all ? Math.max(K0, Math.min(THRONG[ctx.tier | 0] ?? 64, ctx.throngMax ?? 64, mk + 6)) : K0; // une assemblée sur la place, un attroupement (throng.js) : un peu plus de monde ; iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
   ctx.throngOn = all && L.hum.length > K0; budget(L.hum, K, dt, all ? K0 : 0); // au roi, tout le monde se voit : passé les premiers, corps de loin, sans ombre portée (render3d.js : u.thin)
   circleLook(L); if (!s.combat) chatter(L, s);

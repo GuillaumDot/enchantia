@@ -41,7 +41,7 @@ export function aliases(html = read(path.join(www(), 'test.html'))) {
 
 // Modules dont parle un texte de test : M.x, 'x.js', __readSrc('x'), et les noms posés hors des tests.
 export function mentions(t, A = null) {
-  const s = new Set([...t.matchAll(/\bM\.(\w+)|['"`/](\w+)\.js\b|__readSrc\(\s*['"`](\w+)['"`]/g)].map((x) => x[1] || x[2] || x[3]));
+  const s = new Set([...t.matchAll(/\bM\.(\w+)|['"`/](\w+)\.js\b|\b(?:__readSrc|src)\(\s*['"`](\w+)['"`]/g)].map((x) => x[1] || x[2] || x[3]));
   if (A) for (const [n, m] of A) if (!s.has(m) && new RegExp('\\b' + n.replace(/\$/g, '\\$') + '\\b').test(t)) s.add(m);
   return s;
 }

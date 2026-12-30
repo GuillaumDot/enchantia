@@ -55,7 +55,7 @@ export function renderSystem(el, app) { // onglet Réglages
   check('Musique de combat', st.music !== false, (v) => { st.music = v; applySettings(app); }); // hors combat, jamais de musique
   check('Conseils du début', st.hints !== false, (v) => { st.hints = v; }); // les gestes appris un à un (lessons.js), ou l'indice unique des parties d'avant (hints.js)
   pick('Violence à l\'écran', ['Modérée', 'Complète'], Math.max(1, st.gore | 0) - 1, (v) => { st.gore = v + 1; }); // deux niveaux (bible 5.2) : les blessures comptent toujours, seul ce qui se voit change
-  pick('Qualité graphique', QUALITY_TIERS.map((t) => ['Économie', 'Équilibré', 'Haute'][t.id]), st.low ?? st.tier, (v) => { st.tier = v; delete st.low; if (app.setQuality) app.setQuality(v); });
+  pick('Qualité graphique', QUALITY_TIERS.map((t) => ['Économie', 'Équilibré', 'Haute'][t.id]), st.auto ?? st.tier, (v) => { st.tier = v; delete st.auto; if (app.setQuality) app.setQuality(v); });
   check('Micro-secousses', st.shake !== false, (v) => { st.shake = v; });
   check('Ondes sonores', st.waves !== false, (v) => { st.waves = v; }); // à l'affût (accroupi, couché, traqué), ce que le héros entend se voit au sol (vfx_heard.js)
   pick('Plans de caméra', ['Aucun : vue de jeu seule', 'Sobre : dialogues et coups décisifs', 'Complet : chaque attaque, chaque réplique'], st.cine === undefined ? 2 : st.cine | 0, (v) => { st.cine = v; }).dataset.k = 'cine'; // gfx_shots.js
@@ -83,11 +83,12 @@ export function renderSaveTab(el, app) { // onglet Sauvegarde : export / import 
   return el;
 }
 
+const WHY = { cap: 'écran bridé à 30 images (économie d\'énergie)', cpu: 'le processeur freine', draw: 'les ordres de dessin freinent', gpu: 'la carte graphique freine', pace: '30 images régulières' };
 export function renderDiag(el, app) { // onglet Diagnostic : ce que le téléphone tient vraiment
   el.replaceChildren();
   const d = stepPerf.stats(app.ctx), r = app.ctx && app.ctx.renderer && app.ctx.renderer.info, s = app.state, mem = typeof performance !== 'undefined' && performance.memory;
   const line = (k, v) => { const p = h('div', 'set-row', el); h('label', '', p, k); h('span', '', p, v); };
-  if (d) { line('Images par seconde', `${d.fps} en moyenne, ${d.low} dans le pire 1 %`); line('Résolution de rendu', Math.round(d.scale * 100) + ' % · qualité ' + ['Économie', 'Équilibré', 'Haute'][d.tier] + (d.downgrades ? ` (baissée ${d.downgrades} fois)` : '')); line('Mesuré sur', `${d.frames} images, ${d.minutes.toFixed(1)} min`); }
+  if (d) { line('Images par seconde', `${d.fps} en moyenne, ${d.low} dans le pire 1 %`); line('Résolution de rendu', Math.round(d.scale * 100) + ' % · qualité ' + ['Économie', 'Équilibré', 'Haute'][d.tier] + (d.downgrades ? ` (baissée ${d.downgrades} fois)` : '')); if (d.ms) line('Calcul par image', `${d.ms} ms · ${WHY[d.why] || 'rien ne freine'}`); line('Mesuré sur', `${d.frames} images, ${d.minutes.toFixed(1)} min`); }
   if (r) line('Scène', `${r.render.calls} appels de dessin · ${Math.round(r.render.triangles / 1000)} k triangles · ${r.memory.textures} textures`);
   line('Monde', `${s.npcCount} êtres · jour ${s.day}`);
   if (mem) line('Mémoire JS', Math.round(mem.usedJSHeapSize / 1048576) + ' Mo');

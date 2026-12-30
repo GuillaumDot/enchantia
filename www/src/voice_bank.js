@@ -2,13 +2,14 @@
 // une fois au décodage (voice_tract.tractOf, ~2,5 ms par seconde de voix), puis redites au gosier de chacun (revoice, ~1 ms/s) et gardées un
 // moment. Seules les voix des gens proches sont chargées : ceux des KEEP plus proches, rendus 45 s après qu'on n'en a plus besoin ; le tampon
 // décodé en 44 kHz est lâché dès l'analyse. Une voix pas encore là emprunte un comédien déjà prêt du même sexe : le gosier, lui, reste le sien.
-import { tractOf, revoice, whisper } from './voice_tract.js';
+import { tractOf } from './voice_tract.js';
+import { voiceJob, sayJob } from './voice_job.js'; // les deux calculs, hors du fil du jeu quand c'est possible
 import { BANKS, CRIES } from './voice_banks.js';
 import { voiceIdOf, tractFor } from './voice_id.js';
 import { WORDLESS, pickTake } from './voice_lines.js';
 import { getNpc } from './state.js';
 
-export const VB = { tr: new Map(), out: new Map(), sec: 0, banks: new Map(), use: new Map(), q: [], t: 0, cries: false, loan: new Map(), turn: new Map() };
+export const VB = { tr: new Map(), out: new Map(), sec: 0, banks: new Map(), use: new Map(), q: [], t: 0, cries: false, loan: new Map(), turn: new Map(), wait: new Set() };
 const KEEP = 7, IDLE = 45, OUT_S = 70, NEAR = 26, N = {}, ORDER = ['greet', 'chat', 'ask', 'yes', 'no', 'long', 'call', 'alarm'], SHOUT = ['call', 'alarm'], url = (k) => `./audio/${k}.mp3`;
 const CRY_MAX = 48; // rires, toux, sanglots… gardés prêts en plus de FIRST ; les plus anciens sont rendus
 const FIRST = ['pain', 'effort', 'attack', 'death', 'laugh', 'cough', 'fear', 'sigh']; // d'avance : ce qui ne peut pas attendre un décodage
@@ -17,29 +18,31 @@ const FIRST = ['pain', 'effort', 'attack', 'death', 'laugh', 'cough', 'fear', 's
 export function tractAt(A, key) {
   const got = VB.tr.get(key); if (got) { if (!part(key)) { VB.tr.delete(key); VB.tr.set(key, got); } return got; } // le dernier entendu en dernier (trimCries)
   const u = url(key), b = A.buf && A.buf.get(u); if (!b) { if (A.load && A.buf && !A.buf.has(u)) A.load(u); return null; }
-  if (!b.duration) return null;
-  const T = b.getChannelData ? tractOf(b.getChannelData(0), b.sampleRate) : { raw: b, f0: 0, dur: b.duration };
-  VB.tr.set(key, T); if (!T.raw) A.buf.delete(u);
-  return T;
+  if (!b.duration || VB.wait.has(key)) return null; const put = (T) => { VB.tr.set(key, T); if (!T.raw) A.buf.delete(u); return T; };
+  if (!b.getChannelData) return put({ raw: b, f0: 0, dur: b.duration });
+  if (voiceJob.on()) { // analysée à part : prête quelques images plus tard
+    const x = b.getChannelData(0).slice(); VB.wait.add(key);
+    if (voiceJob({ k: 'tract', x, sr: b.sampleRate }, [x.buffer], (T) => { VB.wait.delete(key); if (T && (!part(key) || held(key))) put(T); })) return null; // rendue entre-temps : on n'en veut plus
+    VB.wait.delete(key);
+  }
+  return put(tractOf(b.getChannelData(0), b.sampleRate));
 }
 
-const rms = (x) => { let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; return Math.sqrt(s / (x.length || 1)); };
-// La prise key redite avec le réglage o (tractFor) : { buf, dur, rate }. Même niveau que l'original, quel que soit le gosier.
+// La prise key redite avec le réglage o (tractFor) : { buf, dur, rate, ready }. Même niveau que l'original, quel que soit le gosier. Sa durée est connue
+// tout de suite ; buf reste null tant que le Worker la redit : ready(fn) rappelle fn(buf) dès qu'elle est là.
 export function redite(A, key, o, soft) {
   const T = tractAt(A, key); if (!T) return null;
   if (T.raw) return { buf: T.raw, dur: T.dur / o.rate, rate: o.rate };
   const tag = `${key}|${o.pitch.toFixed(2)}|${o.formant.toFixed(2)}|${o.rate.toFixed(2)}|${o.range.toFixed(1)}|${o.rasp.toFixed(1)}|${o.breath.toFixed(1)}|${o.tilt.toFixed(1)}|${o.trem.toFixed(2)}|${o.bend}|${soft ? 1 : 0}`, had = VB.out.get(tag);
   if (had) { VB.out.delete(tag); VB.out.set(tag, had); return had; }
-  let y = revoice(T, o); if (soft) y = whisper(y, T.sr, o.seed);
-  const g = Math.min(3, rms(T.x) * (soft ? 0.5 : 1) / (rms(y) + 1e-6)); let pk = 0; for (let i = 0; i < y.length; i++) { y[i] *= g; if (Math.abs(y[i]) > pk) pk = Math.abs(y[i]); }
-  if (pk > 0.97) for (let i = 0; i < y.length; i++) y[i] *= 0.97 / pk;
-  const buf = A.ctx.createBuffer(1, y.length, T.sr); buf.getChannelData(0).set(y);
-  const r = { buf, dur: y.length / T.sr, rate: 1 }; VB.out.set(tag, r); VB.sec += r.dur;
+  const L = [], r = { buf: null, dur: sayJob.len(T, o) / T.sr, rate: 1, ready: (fn) => { if (r.buf) fn(r.buf); else L.push(fn); } }; VB.out.set(tag, r); VB.sec += r.dur;
+  const put = (y) => { r.buf = A.ctx.createBuffer(1, y.length, T.sr); r.buf.getChannelData(0).set(y); for (const fn of L.splice(0)) fn(r.buf); };
+  if (!voiceJob({ k: 'say', T: { x: T.x, sr: T.sr, m: T.m, p: T.p, f0: T.f0 }, o, soft }, null, (y) => put(y || sayJob(T, o, soft)))) put(sayJob(T, o, soft));
   for (const [k, w] of VB.out) { if (VB.sec <= OUT_S) break; VB.out.delete(k); VB.sec -= w.dur; }
   return r;
 }
 
-const ready = (A, id, kind) => { const D = BANKS[id][kind]; if (!D) return false; for (let k = 1; k <= D.length; k++) if (VB.tr.has(`vp_${id}_${kind}_${k}`) || A.buf?.get(url(`vp_${id}_${kind}_${k}`))?.duration) return true; return false; };
+const ready = (A, id, kind) => { const D = BANKS[id][kind]; if (!D) return false; for (let k = 1; k <= D.length; k++) if (VB.tr.has(`vp_${id}_${kind}_${k}`) || (!voiceJob.on() && A.buf?.get(url(`vp_${id}_${kind}_${k}`))?.duration)) return true; return false; };
 // Qui dit cette phrase : son comédien ; à défaut (genre qu'il n'a pas, ou pas encore décodé), le plus proche en hauteur parmi ceux qui sont prêts.
 export function castFor(A, v, kind) {
   const B = BANKS[v.bank]; if (B && B[kind] && ready(A, v.bank, kind)) return v.bank;

@@ -160,7 +160,7 @@ export function stepCarryGfx(ctx, s, p, dt) {
   stepCarryFx(ctx, s, dt); stepRegardsFx(ctx, s, dt); stepGrip(ctx, s, dt); // répliques et regards des témoins, cercles qui attendent, bouton Dégainer (carry_fx.js) ; prises en main (gfx_grip.js)
   const fx = ctx.cam ? ctx.cam.focusX : p.gridX * 2, fz = ctx.cam ? ctx.cam.focusZ : p.gridY * 2; let n = 0;
   C.t = (C.t || 0) + dt;
-  for (const [id, mesh] of ctx.entityMeshes) {
+  for (const [id, mesh] of ctx.seen || ctx.entityMeshes) {
     const u = mesh.userData; if (!u.rig || !u.carryOn || !mesh.visible) continue;
     const S = u.carryS || (u.carryS = { objs: [], next: (id % 7) * 0.05, want: -1, shown: 0, t: 0, sig: '', lod: -1 });
     if (!u.look.carried || (S.objs.length && S.objs.some((o) => !o.parent))) { carryLook(u); S.sig = '-'; S.next = 0; } // rhabillé ou mains vidées par un autre module

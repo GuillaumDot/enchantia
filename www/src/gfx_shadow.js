@@ -7,6 +7,7 @@
 // 3) Une maison a une pièce par matière (enduit, bois, pierre, tuile) ; son ombre n'en a pas besoin : shadowMerge les fond en une seule
 //    forme, dessinée une fois, sur un calque que seule la passe d'ombre regarde.
 import * as THREE from '../vendor/three.module.min.js';
+import { sendBones } from './gfx_send.js';
 
 export const SHADOW_ONLY = 1 << 7; // calque des formes fondues
 const KINDS = new Map(), NONE = { get: () => null, set() {}, configurable: true };
@@ -27,8 +28,8 @@ function depthOf(k) {
 }
 
 export function installShadowKinds(renderer) { // tout Mesh sans matériau de profondeur à lui reçoit celui de sa sorte ; la passe d'ombre voit aussi son calque
-  const R = renderer.shadowMap, draw = R.render, P = THREE.Mesh.prototype;
-  R.render = (lights, scene, cam) => { const m = cam.layers.mask; cam.layers.mask = m | SHADOW_ONLY; draw.call(R, lights, scene, cam); cam.layers.mask = m; };
+  const R = renderer.shadowMap, draw = R.render, P = THREE.Mesh.prototype; sendBones.install(renderer);
+  R.render = (lights, scene, cam) => { sendBones.flush(renderer); const m = cam.layers.mask; cam.layers.mask = m | SHADOW_ONLY; draw.call(R, lights, scene, cam); cam.layers.mask = m; };
   if (Object.getOwnPropertyDescriptor(P, 'customDepthMaterial')) return;
   Object.defineProperty(P, 'customDepthMaterial', { configurable: true,
     get() { const k = shadowKind(this); return k < 0 ? undefined : depthOf(k); },

@@ -195,7 +195,7 @@ function scan(s, i, mesh, u, G) {
 export function stepGrip(ctx, s, dt) {
   if (!ctx || !ctx.entityMeshes || !s) return 0;
   C.t += dt; C.s = s; let n = 0;
-  for (const [id, mesh] of ctx.entityMeshes) {
+  for (const [id, mesh] of ctx.seen || ctx.entityMeshes) {
     const u = mesh.userData; if (!u.rig || u.beast || !mesh.visible || u.lodNear === false) continue;
     const G = u.gripS || (u.gripS = { id, t: 0, sw: 0, next: (id % 9) * 0.045, R: null, L: null, rank: 2, wk: '', hand: '' });
     if (C.t < G.next) continue; G.next = C.t + SCAN; scan(s, id - 1, mesh, u, G); n++;

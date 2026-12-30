@@ -123,7 +123,7 @@ export function stepMoveInput(app, dt) {
   const v = readVector(J), p = getNpc(s, s.playerIdx, N); if (v.m > 0 || J.touch >= 0 || J.padAct) app.touchT = performance.now(); // pouce tenu, manette : il joue (s.idleIn ne court qu'une fois tout lâché)
   if (J.padAct) { J.padAct = false; doAct(app); }
   if (J.zone) J.zone.classList.toggle('off', !!s.combat);
-  if ((J.scan -= dt) <= 0) { // perception 4 Hz : œil + bouton contextuel
+  if ((J.scan -= dt) <= 0 && (!app.ticked || J.scan < -0.08)) { // perception 4 Hz : œil + bouton contextuel ; jamais dans l'image qui vient de jouer un pas du monde, sauf si toutes en jouent un
     J.scan = 0.25;
     const a = stepAwareness(s, J.aw, 0.25, J.sprint && J.walking);
     J.it = findInteraction(s, lookOf(app, s, p, J.it)); // visée : le corps tel qu'on le voit et son regard ; la cible montrée tient (act_rank.js)

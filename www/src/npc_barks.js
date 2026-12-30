@@ -129,7 +129,7 @@ export function stepBarks(b, dt) {
   if (b.later && b.later.length) for (let i = b.later.length - 1; i >= 0; i--) { const L = b.later[i]; if ((L.wait -= dt) <= 0) { b.later.splice(i, 1); showBark(b, L.mesh, L.text, L.hostile, 0, L.to, L.low, L.by); } }
   const hud = document.getElementById('hud'), photo = hud && hud.classList.contains('photo');
   b.layer.style.display = photo ? 'none' : 'block'; if (photo) { for (const s of b.slots) if (s.life > 0) shut(s); return; } // rien ne ressort d'un bloc à la sortie du mode photo
-  const cam = b.ctx.camera, w = b.ctx.canvas.clientWidth, h = b.ctx.canvas.clientHeight, on = PLACED, tk = b.ctx.talkBody ? b.ctx.talkBody.idx : -1; on.length = 0;
+  const cam = b.ctx.camera, w = (b.ctx.vw || b.ctx.canvas.clientWidth), h = (b.ctx.vh || b.ctx.canvas.clientHeight), on = PLACED, tk = b.ctx.talkBody ? b.ctx.talkBody.idx : -1; on.length = 0;
   if (tk !== b.tk) { b.tk = tk; b.hbT = 0.05; for (const s of b.slots) if (tk >= 0 && s.life > 0 && s.idx === tk) { s.q = []; s.life = Math.min(s.life, READ.out); s.held = READ.hold; } } // le dialogue s'ouvre : ce qu'il disait en passant s'efface devant sa réplique
   for (const s of b.slots) {
     if (s.life <= 0) continue;

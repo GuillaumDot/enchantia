@@ -112,7 +112,7 @@ MODULES.push('gear_data', 'gear_pack', 'gfx_gear_show'); // équipement modelé
 MODULES.push('barter_need', 'barter', 'barter_tips', 'barter_lines', 'barter_day', 'barter_goals', 'barter_life', 'barter_talk'); // échanges entre habitants
 MODULES.push('gate_slant'); // portail en biais
 MODULES.push('door_leaf', 'gfx_doors'); // portes des maisons
-MODULES.push('gfx_shadow', 'rig_fuse'); // fluidité
+MODULES.push('gfx_shadow', 'rig_fuse', 'gfx_send', 'voice_job', 'gfx_pace'); // fluidité
 MODULES.push('mate_fight', 'formation', 'mate_gear', 'ui_mate_gear', 'fight_tale', 'ui_fight_end'); // combat et groupe
 MODULES.push('settle_halls', 'settle_castle', 'hall_plan', 'hall_deco', 'gfx_hall', 'hall_life'); // grandes salles
 MODULES.push('fold', 'level_plan', 'level_kind', 'stair_spot', 'levels', 'stairs', 'stairs_fx', 'level_deco', 'gfx_level'); // étages

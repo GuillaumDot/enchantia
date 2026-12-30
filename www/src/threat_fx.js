@@ -83,7 +83,7 @@ export function stepThreatFx(app, dt) {
   F.layer.style.display = hide ? 'none' : 'block';
   let k = 0;
   if (!hide && s.th) {
-    const cam = app.ctx.camera, w = app.ctx.canvas.clientWidth, h = app.ctx.canvas.clientHeight;
+    const cam = app.ctx.camera, w = (app.ctx.vw || app.ctx.canvas.clientWidth), h = (app.ctx.vh || app.ctx.canvas.clientHeight);
     for (const key in s.th) {
       if (k >= MAX) break;
       const t = s.th[key]; if (!seen(t)) continue; // ce qui l'observe en cachette ou le guette ne se trahit pas
