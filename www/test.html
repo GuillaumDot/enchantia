@@ -18450,6 +18450,8 @@ await test('Se rendre n\'efface pas le sang : garde, blessé, proche et passants
   const npc = await run(28, 'npc'); assert(npc.sev === 2 && npc.by(npc.G[0]) && npc.by(npc.v), 'même règle quand c\'est un habitant qui se rend');
   // le dossier compte les blessés : l'amende monte, un blessé grave vaut la geôle ; et une fois payé, ils ne se paient plus
   const w = await run(28), S = w.S; w.X.repute.known(w.s, 'brawl', 0); w.drain(); assert(S.law[0][0] >= 2 && S.wv[0].some((x) => x[0] === w.v && x[1] === 2), 'blessé grave : la geôle ' + JSON.stringify(S.law[0])); const f = S.law[0][1]; w.blood_toll.charge(w.s, 0); assert(S.law[0][1] === f, 'compté une fois');
+  // le garde nomme la vraie faute : pas « voleur » à qui a blessé quelqu'un
+  const AM = w.X.justice.arrestMenu, call = (k, lvl) => { S.wy = k ? { 0: k } : {}; w.s.arrest = { by: w.G[0], tn: 0, lvl, fine: 9, t: 0 }; return AM.text(w.s); }; assert(/versé le sang/.test(call('assault', 2)) && /voleur/.test(call('theft', 2)) && /bête/.test(call('slay_stock', 2)) && /assassin/.test(call('slay_civil', 3)) && /criminel/.test(call('arson', 3)), 'la vraie faute est dite'); w.s.arrest = null;
   // avant d'accorder sa grâce, le vainqueur pèse ce qu'on a fait aux siens
   assert(w.blood_toll.tollMercy(w.s, w.G[0], w.a) > 0 && w.blood_toll.tollMercy(none.s, none.G[0], none.a) === 0 && (await src('surrender')).includes('mercyOf.toll'), 'la grâce se mérite');
   // un recherché qui se rend sans avoir blessé personne : la garde l'emmène, elle ne lui dit pas de rentrer chez lui ; et la fin du combat dit qui nous tient

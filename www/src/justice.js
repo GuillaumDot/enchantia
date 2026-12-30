@@ -104,8 +104,8 @@ export function arrestMenu(s) {
   out.push({ k: 'resist', label: 'Résister' });
   return out;
 }
-arrestMenu.text = (s) => { const a = s.arrest; if (!a) return ''; const d = duesOf(s, a.tn) || {};
-  return d.sus && d.lvl <= 1 && !d.fine ? 'Halte. On a trouvé des choses louches par ici. Vide ton sac.' : a.lvl >= 4 ? 'Halte ! Tu es condamné à la corde. Au nom du roi, suis-moi.' : a.lvl >= 3 ? 'Halte, assassin ! Ta tête est mise à prix. Rends-toi.' : a.lvl === 2 ? 'Halte, voleur ! Tu vas rendre ce que tu as pris.' : 'Halte. On ne veut pas de tapage ici.'; };
+arrestMenu.text = (s) => { const a = s.arrest; if (!a) return ''; const d = duesOf(s, a.tn) || {}, S = soc(s), k = (S.wy || {})[a.tn] || ''; // k : l'acte qu'on lui reproche (trial_me.js)
+  return d.sus && d.lvl <= 1 && !d.fine ? 'Halte. On a trouvé des choses louches par ici. Vide ton sac.' : a.lvl >= 4 ? 'Halte ! Tu es condamné à la corde. Au nom du roi, suis-moi.' : a.lvl >= 3 ? `Halte, ${k && !/^slay/.test(k) ? 'criminel' : 'assassin'} ! Ta tête est mise à prix. Rends-toi.` : a.lvl === 2 ? ((d.goods || []).length || /^(theft|extort)/.test(k) ? 'Halte, voleur ! Tu vas rendre ce que tu as pris.' : k === 'slay_stock' ? 'Halte ! Cette bête n\'était pas à toi. Tu vas la payer.' : /^(assault|brawl)$/.test(k) || (S.wv || {})[a.tn] ? 'Halte ! Tu as versé le sang ici. Tu vas en répondre.' : 'Halte ! Le bourg a des comptes à te demander.') : 'Halte. On ne veut pas de tapage ici.'; };
 
 // Exécute le choix : { text, close, combat? }.
 export function arrestChoose(s, k) {
