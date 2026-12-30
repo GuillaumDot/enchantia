@@ -1,5 +1,5 @@
 // tools/pw/isle.mjs — L'île en ligne à deux joueurs, dans deux vraies pages : création « En ligne », rencontre, pas vus de l'autre, phrase,
-// duel par les vrais boutons, départ, partie solo retrouvée. Un faux serveur Realtime (routeWebSocket) relie les deux pages.
+// duel (invitation au bouton, coups par ui_attack.doAttack), départ, partie solo retrouvée. Un faux serveur Realtime (routeWebSocket) relie les deux pages.
 //   node tools/pw/isle.mjs [out.png] [--dpr 2] [--noduel]     code de sortie 1 au premier écart
 import { launch, serve, sleep, shot } from './lib.mjs';
 const arg = process.argv.slice(2), out = arg.find((a) => /\.png$/.test(a)), has = (k) => arg.includes(k), dpr = has('--dpr') ? +arg[arg.indexOf('--dpr') + 1] : 1, T0 = Date.now();
