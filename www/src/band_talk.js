@@ -28,7 +28,7 @@ export function heroBand(s) {
 }
 // Le brigand i est-il de la bande du héros ? (il ne le menace pas, isCalm.band)
 export const bandMate = (s, i) => { const g = heroBand(s); return g >= 0 && !!s.ext[i] && s.ext[i].grp === g; };
-isCalm.band = bandMate;
+isCalm.band = bandMate; bandChoices.mate = bandMate;
 
 // Ce qu'on peut dire à un brigand calme. { only, list } comme les autres sujets d'interact_npc.
 export function bandChoices(s, i, mode = 'root') {
@@ -37,6 +37,7 @@ export function bandChoices(s, i, mode = 'root') {
   if (!mine && heroBand(s) < 0) list.push({ k: 'bd:join', label: 'Je veux être des vôtres.' });
   if (mine) list.push({ k: 'bd:share', label: 'Ma part du butin.' }, { k: 'bd:leave', label: 'Je quitte la bande.' });
   if (!lead && !e.follow) list.push({ k: 'bd:come', label: 'Laisse tomber cette vie. Viens avec moi.' });
+  if (lead && bandChoices.more) list.push(...bandChoices.more(s, i, mine)); // qui les paie, un passage à acheter (power_band.js)
   list.push({ k: 'bye', label: 'Au revoir.' });
   return { only: true, list };
 }
@@ -106,6 +107,7 @@ export function bandChoose(s, i, k) {
   if (k === 'bd:join') return { text: heroBand(s) >= 0 ? 'Tu es déjà d\'une bande.' : s.w.mc && s.w.mc.he ? 'Une épée louée ? Finis d\'abord ton contrat.' : join(s, i, r) };
   if (k === 'bd:share') return { text: bandMate(s, i) ? share(s, i, r) : 'Ta part ? Tu n\'es pas des nôtres.' };
   if (k === 'bd:leave') return { text: bandMate(s, i) ? leave(s, i) : 'Tu n\'es pas des nôtres.', close: true };
+  if (bandChoices.say) { const t = bandChoices.say(s, i, k); if (t) return t; }
   if (k === 'bd:come') return { text: come(s, i, r), close: !!s.ext[i].follow };
   return null;
 }

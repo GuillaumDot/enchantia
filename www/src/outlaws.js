@@ -42,9 +42,9 @@ export function stepOutlawsMinute(s) {
   const hour = s.minute / 60; if (hour < 6 || hour >= 19) return 0;
   const R = s.w.cz.g, I = groupsOf(s); let k = 0;
   for (const g of I.G.values()) {
-    const r = R[g.id]; if (!r || r.k !== 'band' || r.st === 'racket' || !r.w || r.lay > s.day || g.ad < 2 || g.near || inView(s, r.w[0], r.w[1])) continue;
-    if ((r.a && r.a[0] === s.day) || (r.f >= g.n * OUTLAW.larder * 0.6 * lawOf(s, g.lead).raid && (r.c | 0) >= 20)) continue; // un coup par jour au plus, et seulement quand le garde-manger se vide (plus tôt dans un pays occupé, bien plus tard dans un pays pacifié)
-    for (const c of cartsOf(s)) if (c.st === 0 && c.rb !== s.day && !c.esc && Math.max(Math.abs(c.x - r.w[0]), Math.abs(c.y - r.w[1])) <= OUTLAW.near) { if (dares(s, c, (hash2D(c.id, g.id, s.day) >>> 0) % 100)) { c.rb = s.day; startRush(s, c); s.events.push({ t: 'cart_dash', id: c.id, idx: c.drv, x: c.x, y: c.y, tick: s.tick }); break; } rob(s, c, g, r); k++; break; } // un roulier hardi force le passage (cart_rush.js) // c.esc : escorte (fil royaume)
+    const r = R[g.id]; if (!r || r.k !== 'band' || r.st === 'racket' || !r.w || r.lay > s.day || g.ad < 2 || g.near || inView(s, r.w[0], r.w[1])) continue; const D = stepOutlawsMinute.deal ? stepOutlawsMinute.deal(s, g.id) : null; // un maire les paie (power_band.js)
+    if ((r.a && r.a[0] === s.day) || (!(D && D[1] === 1) && r.f >= g.n * OUTLAW.larder * 0.6 * lawOf(s, g.lead).raid && (r.c | 0) >= 20)) continue; // un coup par jour au plus, et seulement quand le garde-manger se vide (plus tôt dans un pays occupé, bien plus tard dans un pays pacifié)
+    for (const c of cartsOf(s)) if (c.st === 0 && c.rb !== s.day && !c.esc && !(D && c.own === D[0]) && Math.max(Math.abs(c.x - r.w[0]), Math.abs(c.y - r.w[1])) <= OUTLAW.near) { if (dares(s, c, (hash2D(c.id, g.id, s.day) >>> 0) % 100)) { c.rb = s.day; startRush(s, c); s.events.push({ t: 'cart_dash', id: c.id, idx: c.drv, x: c.x, y: c.y, tick: s.tick }); break; } rob(s, c, g, r); k++; break; } // un roulier hardi force le passage (cart_rush.js) // c.esc : escorte (fil royaume)
   }
   return k;
 }
@@ -57,7 +57,7 @@ function eat(s, g, r) { // repas pris au garde-manger de la bande
 }
 
 function racket(s, g, r, h) { // la nuit, la bande descend sur un hameau : vivres et pièces ; une muraille et des gardes la font payer
-  const T = SETTLEMENTS[r.t[1]], t = T && townOf(s, T.id); if (!t || inView(s, T.x, T.y, 10)) return;
+  const T = SETTLEMENTS[r.t[1]], t = T && townOf(s, T.id), D = stepOutlawsMinute.deal ? stepOutlawsMinute.deal(s, g.id) : null; if (!t || inView(s, T.x, T.y, 10) || (D && D[0] === T.id)) return;
   if (guarded(s, T)) { retarget(s, g, r); return; } // des soldats sont venus se poster : la bande cherche ailleurs
   let took = 0, want = Math.max(0, g.n * OUTLAW.larder - r.f);
   for (const k of FOOD) { const q = Math.min(t.g[k] * OUTLAW.racket, want - took); if (q > 0.5) { t.g[k] = r1(t.g[k] - q); took += q; } }
@@ -95,12 +95,13 @@ function spend(s, g, r) { // comme tout le monde (livelihood.js) : au-delà de 2
   const T = (townNear(g.x, g.y, (q) => !(r.t && r.t[0] === 't' && r.t[1] === q.id)) || {}).T; if (!T) return;
   const sp = (r.c - ease) >> 2; r.c -= sp; townPay(s, T.id, sp);
 }
+const dealt = (s, gid) => (stepOutlawsMinute.deal && stepOutlawsMinute.deal(s, gid)) || []; // marché en cours : [payeur, 1 tenir la route | 2 laisser passer] (power_band.js)
 function retarget(s, g, r) { // la route la plus passante à portée du camp, sinon le hameau sans muraille le plus proche
   const traffic = {}; for (const c of cartsOf(s)) if (c.st < 2) traffic[c.r] = (traffic[c.r] | 0) + 1;
   let best = null, bv = 0;
   for (const k in traffic) { const w = roadNear(g.x, g.y, [+k]); if (w.d <= 90 && mayCross(s, g.id, g.x, g.y, w.x, w.y) && traffic[k] / (1 + w.d / 30) > bv) { bv = traffic[k] / (1 + w.d / 30); best = w; } }
   if (best && !(r.t && r.t[0] === 'r' && r.t[1] === best.r && r.st !== 'hide')) { setState(s, g.id, 'roam', ['r', best.r]); r.w = [best.x, best.y]; for (const i of g.ids) s.ext[i].work = r.w; note(s, 'aim', g.id, { road: best.r }); return; }
-  const H = townNear(g.x, g.y, (q) => !q.walls.length && townOf(s, q.id).g.slice(0, 4).reduce((a, b) => a + b, 0) > 20 && !guarded(s, q), 80);
+  const H = townNear(g.x, g.y, (q) => !q.walls.length && q.id !== dealt(s, g.id)[0] && townOf(s, q.id).g.slice(0, 4).reduce((a, b) => a + b, 0) > 20 && !guarded(s, q), 80);
   if (H) { setState(s, g.id, 'racket', ['t', H.T.id]); delete r.w; note(s, 'aim', g.id, { town: H.T.id }); return; }
   setState(s, g.id, 'hide');
 }
@@ -114,7 +115,7 @@ export function stepOutlawsDay(s, I, R) {
     if (r.k === 'band') {
       const idle = !r.a || s.day - r.a[0] > 4;
       if (r.st === 'roam' && s.day - r.d >= 1) setState(s, g.id, r.t && r.t[0] === 't' ? 'racket' : 'ambush');
-      else if ((idle && s.day - r.d > 4) || r.h >= 2) retarget(s, g, r);
+      else if (((idle && s.day - r.d > 4) || r.h >= 2) && dealt(s, g.id)[1] !== 1) retarget(s, g, r);
       const H = [...I.G.values()].find((q) => R[q.id] && R[q.id].k === 'hold');
       if (H && r.c >= 10) { const p = Math.floor(r.c * OUTLAW.tithe); r.c -= p; R[H.id].c = (R[H.id].c | 0) + p; } // la dîme au repaire
     }

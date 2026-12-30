@@ -36,7 +36,7 @@ export const missionFrom = (s, id) => (s.w && s.w.dpl ? s.w.dpl.m.find((v) => v[
 function pick(s, from) {
   const n0 = s.npcCount, off = n0 ? (hash2D(from, s.day, s.seed | 0) >>> 0) % n0 : 0;
   for (let z = 0; z < n0; z++) {
-    const i = (z + off) % n0, e = s.ext[i]; if (!e || e.town !== from || i === s.playerIdx || e.follow || e.cart !== undefined || e.unit !== undefined || e.guet || e.mj || e.site !== undefined) continue;
+    const i = (z + off) % n0, e = s.ext[i]; if (!e || e.town !== from || i === s.playerIdx || e.follow || e.cart !== undefined || e.unit !== undefined || e.guet || e.hos || e.spy || e.pik || e.mj || e.site !== undefined) continue;
     if (/^(mayor|king|consort|prince|guard|beggar)$/.test(e.job || '')) continue;
     const n = getNpc(s, i, N), a = n.ageLife & 7; if (!(n.bitFlags & FL.CIVIL) || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.PRISON | FL.HOSTILE | FL.BEAST | FL.EMPLOYEE) || a < 3 || a > 5 || n.hp < n.maxHp * 0.7) continue;
     return i;
@@ -54,6 +54,13 @@ export function send(s, from, to, kind, by = -1) {
   return v;
 }
 
+// Le héros prend le message des mains de l'émissaire, tant qu'il n'est pas loin (12 cases du bourg) : la mission, et le présent, passent à lui.
+send.take = (s, from) => {
+  const D = tiesOf(s), v = missionFrom(s, from), me = s.playerIdx, T = SETTLEMENTS[from]; if (!v || v[6] || v[0] === me || missionOf(s, me)) return null; const n = getNpc(s, v[0], N); if (cheb(realX(n.gridX), n.gridY, T.x, T.y) > (T.r | 0) + 12) return null;
+  const g = Math.min(v[7] | 0, n.copper | 0); setNpc(s, v[0], { copper: (n.copper | 0) - g }); const h = getNpc(s, me, N), w = [me, h.entityId, v[2], v[3], v[4], s.day, 0, g, 1]; setNpc(s, me, { copper: (h.copper | 0) + g }); D.m = D.m.map((q) => (q === v ? w : q)); return w;
+};
+send.free = (s, from) => { const v = missionFrom(s, from), T = SETTLEMENTS[from]; if (!v || v[6] || v[0] === s.playerIdx || missionOf(s, s.playerIdx)) return null; const n = getNpc(s, v[0], N); return cheb(realX(n.gridX), n.gridY, T.x, T.y) <= (T.r | 0) + 12 ? v : null; }; // ce message-là peut encore lui être confié
+
 // But du cerveau commun (mind_goals.chooseGoal.more) : tant que la mission court, l'émissaire y retourne dès qu'il est libre.
 export function envoyGoal(s, i) {
   const v = missionOf(s, i); if (!v || i === s.playerIdx) return null;
@@ -63,6 +70,7 @@ export function envoyGoal(s, i) {
 // Verbe : suivre la route jusqu'à (st.x, st.y). Loin du héros, une case de route par minute ; près de lui, il vise plus loin sur la
 // route et la routine le fait marcher. Le chemin est calculé une fois par trajet, gardé dans le plan.
 export function route(s, i, m, st, now, n, e, near) {
+  if (m.k === 'envoy' && !missionOf(s, i)) return -1; // le héros lui a pris le message, ou la mission est close : il rentre à sa journée
   const R = route.R; if (n.gridX < -1024 && !near && farStep.rise) { farStep.rise(s, i, n); return 0; } if (levelOf(n.gridX) !== null && !near) { const q = roomAt(n.gridX, n.gridY), c = (q && q.out) || [realX(n.gridX), n.gridY], rt = s.rt && s.rt[i]; setNpc(s, i, { gridX: c[0], gridY: c[1] }); if (rt) { rt.in = 0; rt.rw = null; } return 0; } // il sort de chez lui, personne ne le voit
   const x = realX(n.gridX), y = n.gridY, r = st.r ?? 1; if (cheb(x, y, st.x, st.y) <= r) return 1;
   const key = st.x * 4096 + st.y; let P = m.rq === key ? m.rp : null;
@@ -120,7 +128,7 @@ export function envoysStep(s) {
   const D = s.w && s.w.dpl; if (!D || !D.m.length) return 0; let n = 0;
   for (const v of [...D.m]) {
     const hero = v[0] === s.playerIdx, late = s.day - v[5] > ENVOY.days;
-    if (!okEnvoy(s, v)) { drop(s, v); n++; if (!v[6]) warm(s, v[2], v[3], ENVOY.lost, WHY.lost); s.events.push({ t: 'envoy', k: 'lost', idx: v[0], from: v[2], to: v[3], kind: v[4], ph: v[6], town: v[2], tick: s.tick }); continue; }
+    if (!okEnvoy(s, v)) { drop(s, v); n++; if (!v[6]) warm(s, v[2], v[3], ENVOY.lost, WHY.lost); if (envoysStep.lost) envoysStep.lost(s, v); s.events.push({ t: 'envoy', k: 'lost', idx: v[0], from: v[2], to: v[3], kind: v[4], ph: v[6], town: v[2], tick: s.tick }); continue; }
     const e = s.ext[v[0]] || {}, held = !hero && (e.follow || (e.cart !== undefined && !e.lift) || getNpc(s, v[0], J).bitFlags & (FL.PRISON | FL.EMPLOYEE)); // pris à bord d'une charrette (cart_lift.js) : il descendra et reprendra sa route
     if (hero && !v[8]) { close(s, v, v[0]); n++; continue; } // le joueur a repris la vie d'un émissaire : il n'a rien promis, le présent rentre à la caisse
     if (!late && !held) continue;

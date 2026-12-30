@@ -107,6 +107,7 @@ export function strike(s, i, B) {
   if (a && b) s.events.push({ t: 'barter', a: i, b: me, give: a, gn: B.take[a], take: b, tn: B.give[b], tick: s.tick });
   else s.events.push({ t: 'hand', idx: i, from: a ? i : me, to: a ? me : i, k: a ? 'buy' : 'sell', key: a || b, pay: T.pay ? 1 : 0, tick: s.tick }); // un seul geste, l'objet qui compte le plus
   knackUse(s, me, 'haggle', KN.pts.trade * Math.min(DEAL.learn, one(B.take, tk) + one(B.give, gk))); if (!T.lost && gk.some((k) => mine(k).p >= DEAL.feat)) knackFeat(s, me, 'haggle');
+  if (strike.on) strike.on(s, i); // commerce avec l'ennemi d'un ami (power_hero.dealt)
   if (T.lost) e.op = Math.max(-100, Math.min(100, (e.op | 0) + Math.min(DEAL.warm, T.lost)));
   return { ok: true, text: voiced(s, i, words(s, i, B, T, V, h), h), T };
 }

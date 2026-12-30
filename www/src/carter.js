@@ -133,7 +133,7 @@ export function dig(s, c, mud, fit) {
 function recruit(s, town) { // le bourg engage : un roulier sans attelage d'abord, sinon le bras des champs le plus solide
   let best = -1, bs = -1;
   for (let i = 0; i < s.npcCount; i++) {
-    const e = s.ext[i]; if (!e || e.town !== town || e.cart !== undefined || e.follow || e.site !== undefined) continue;
+    const e = s.ext[i]; if (!e || e.town !== town || e.cart !== undefined || e.follow || e.hos || e.spy || e.site !== undefined) continue;
     const n = getNpc(s, i, K), f = n.bitFlags, st = n.ageLife & 7;
     if (!(f & FL.ALIVE) || !(f & FL.CIVIL) || f & (FL.PLAYER | FL.BEAST | FL.HOSTILE | FL.PRISON | FL.PREGNANT | FL.EMPLOYEE) || st < 3 || st > 4) continue;
     const sc = e.job === 'carter' ? 1000 : e.job || e.mp || e.cls !== 5 ? -1 : 100 + n.bodyFitness - (n.hunger >> 2);

@@ -42,8 +42,8 @@ export function grudgeDay(s, since = s.day - 1) {
     const v = rob ? townOfIdx(s, t.a[0]) : t.a[3] ?? -1; if (!(v >= 0) || t.kn[v] === undefined || t.kn[v] >> 3 < since || t.kn[v] >> 3 >= s.day) continue;
     t.gd = 1; // compté une fois : un bourg qui oublie puis réapprend le même crime ne se fâche pas deux fois
     const at = whereOf(t), by = rob ? townOfIdx(s, t.a[1]) : -1, d = rob ? CAUSE.rob : CAUSE.kill;
-    if (by >= 0 && by !== v) { warm(s, v, by, d, WHY.crime); n++; } // le détroussé a vu qui c'était ; d'un meurtre, on dit « on ne sait par qui » : seul le lieu est mis en cause
-    if (at >= 0 && at !== v && at !== by) { warm(s, v, at, Math.round(d * CAUSE.host), WHY.crime); n++; } // c'est chez eux, et leur garde n'a rien fait
+    if (by >= 0 && by !== v) { warm(s, v, by, d, WHY.crime); if (grudgeDay.on) grudgeDay.on(s, v, by, d); n++; } // le détroussé a vu qui c'était ; d'un meurtre, on dit « on ne sait par qui » : seul le lieu est mis en cause
+    if (at >= 0 && at !== v && at !== by) { warm(s, v, at, Math.round(d * CAUSE.host), WHY.crime); if (grudgeDay.on) grudgeDay.on(s, v, at, Math.round(d * CAUSE.host)); n++; } // c'est chez eux, et leur garde n'a rien fait
   }
   return n;
 }

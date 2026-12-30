@@ -13,6 +13,7 @@ import { installMayors, mayorsDay, mayorOf, postStep } from './mayor.js';
 import { kingAimDay } from './ambition_king.js';
 import { mayorAimsDay } from './ambition_mayor.js';
 import { amityDay } from './amity_tick.js';
+import { powersDay } from './power_tick.js';
 
 // Après le roi et l'armée (realm.installRealm) ; sans danger une seconde fois (vieille sauvegarde : la famille et les maires arrivent).
 export function installKingdom(s, R) {
@@ -30,7 +31,8 @@ export function kingdomDay(s, R, ctx) {
   const aid = aidDay(s, R, ctx.cost, ctx.held), heard = hearPetitions(s, R, ctx.cost, ctx.ro), feast = feastDay(s, R, ctx.cost), my = mayorsDay(s, R, ctx);
   const aim = kingAimDay(s, R, ctx), maim = mayorAimsDay(s, R, ctx); // le dessein du roi et celui de chaque maire (ambition_king.js, ambition_mayor.js)
   const am = amityDay(s, R, ctx); // commerce, pactes et querelles entre bourgs, arrêts du roi (amity_tick.js)
-  return { bar, sync, fam, aid, heard, feast, my, aim, maim, am };
+  const pw = powersDay(s, R, ctx); // d'où vient quoi, camps, clans, guerres d'argent et de politique (power_tick.js)
+  return { bar, sync, fam, aid, heard, feast, my, aim, maim, am, pw };
 }
 
 // Chaque minute de jeu (realm.stepRealm) : à l'heure ronde, les maires présents au panneau y clouent les avis arrivés.
