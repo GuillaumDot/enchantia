@@ -66,8 +66,8 @@ export function npcSentence(s, i, key, tn, by = -1, less = 0, victim = -1) {
 npcSentence.trial = null; // trial.js
 // En cellule pour tant de jours ; false : pas de geôle.
 npcSentence.jail = (s, i, tn, days) => {
-  const r = cellNear(tn), at = r && roomSpots.jail(r, i); if (!at) return false;
-  const e = s.ext[i]; setNpc(s, i, { gridX: at[0], gridY: at[1], bitFlags: (getNpc(s, i, N).bitFlags | FL.PRISON) & ~(FL.ASLEEP | FL.COMBAT) }); e.jl = s.day + days; e.go = 1; if (s.rt) delete s.rt[i]; return true;
+  const r = cellNear(tn), e = s.ext[i], at = r && roomSpots.jail(r, i, !!e.peer); if (!at) return false;
+  setNpc(s, i, { gridX: at[0], gridY: at[1], bitFlags: (getNpc(s, i, N).bitFlags | FL.PRISON) & ~(FL.ASLEEP | FL.COMBAT) }); e.jl = s.day + days; e.go = 1; if (s.rt) delete s.rt[i]; return true;
 };
 
 // Crochet soul_feed.feedSoul.law : une mort donnée par un habitant (act : murder, cruel, kill_guard ; jamais un brigand abattu).

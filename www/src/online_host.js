@@ -18,7 +18,7 @@ import { bumpDoor } from './doors.js';
 import { dragAfterStep } from './movables.js';
 import { standUp } from './obj_use.js';
 import { freeNear } from './flight.js';
-import { roomAt } from './interiors.js';
+import { roomAt, roomSpots } from './interiors.js'; import { levelOf } from './fold.js';
 import { ownerOf, placeAt } from './owner.js';
 import { learnPerk } from './disciplines.js';
 import { stitchWound } from './sewing.js';
@@ -46,8 +46,8 @@ function place(s, i) { // à quelques pas de l'hôte, jamais sur lui
 export function guestIn(s, id, hero) {
   const H = openHost(s); if (H.ids.has(id)) return H.ids.get(id).i; let i = s.ext.findIndex((e) => e && e.peer === id && e.aw !== undefined);
   if (i >= 0) { // il était déjà venu : sa vie reprend, avec ce qu'il a gagné ou perdu
-    const e = s.ext[i], p = getNpc(s, s.playerIdx, P); setNpc(s, i, { bitFlags: e.aw }); delete e.aw; const n = getNpc(s, i, N);
-    if (cheb(n, p) > HOST.back || !freeNear(s, n.gridX, n.gridY, i, 0, 0, 0)) place(s, i);
+    const e = s.ext[i], p = getNpc(s, s.playerIdx, P), cell = e.aw & FL.PRISON && e.jl !== undefined; setNpc(s, i, { bitFlags: cell ? e.aw : e.aw & ~FL.PRISON }); delete e.aw; const n = getNpc(s, i, N), r = cell && roomAt(n.gridX, n.gridY); // sa peine a pu finir sans lui
+    if (r) { const c = roomSpots.jail(r, i, true); setNpc(s, i, { gridX: c[0], gridY: c[1] }); } else if (cheb(n, p) > HOST.back || levelOf(n.gridX) !== null || !freeNear(s, n.gridX, n.gridY, i, 0, 0, 0)) place(s, i);
   } else {
     const was = s.start; i = as(s, -1, () => startLife(s, hero, 1 + ((hash2D(id.length, s.npcCount, s.seed) >>> 0) % 997))); s.start = was; if (i < 0) return -1; // la même naissance que tout le monde
     setNpc(s, i, { faction: 1, bitFlags: FL.PLAYER | FL.CIVIL | FL.ALIVE }); Object.assign(s.ext[i], { peer: id, nosac: 1 }); place(s, i);

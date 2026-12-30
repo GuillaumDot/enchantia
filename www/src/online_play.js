@@ -85,7 +85,7 @@ export const netPlay = {
   }
 };
 actInteract.peer = netPlay.talk;
-const held = (s) => { const d = ((s.ext[s.playerIdx] || {}).jl | 0) - s.day; return 'La garde t\'a pris. ' + (d >= GALLOWS.hold - 1 ? 'La corde t\'attend, sur la place.' : d > 0 ? `Te voilà en cellule, pour ${d > 1 ? d + ' jours' : 'un jour'}.` : 'Te voilà en cellule.'); }; // la même loi que pour les habitants (law_npc.js)
+const held = (s) => { const d = ((s.ext[s.playerIdx] || {}).jl | 0) - s.day; return 'La garde t\'a pris. ' + (d >= GALLOWS.hold - 1 ? 'La corde t\'attend, sur la place.' : d > 0 ? `Te voilà en cellule, pour ${d > 1 ? d + ' jours' : 'un jour'}.` : 'Elle ne te lâche plus.'); }; // la même loi que pour les habitants (law_npc.js)
 
 const where = (s) => { const n = getNpc(s, s.playerIdx, P); return n.gridX + ',' + n.gridY + ',' + n.posture; }, redraw = (app) => { if (netPlay.onChange) netPlay.onChange(app); };
 function speak(app, i, k) { const q = NET.SAY[k], m = q && mesh(app, i); if (!m) return; const me = app.state.playerIdx; showBark(app.ctx.barks, m, q[0], false, 0, i === me ? -1 : me); if (!app.state.combat) playAction(m, q[1]); }
