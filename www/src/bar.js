@@ -69,6 +69,7 @@ function stillOnes(s, i, x0, y0, price) {
   const T = new Map(), dv = s.dv, C = s.wt && s.wt.cartAt, cost = (b) => (price ? price(b) : BAR.dear);
   for (let j = 0, b = 0; j < s.npcCount; j++, b += 64) {
     const x = dv.getInt16(b + 4, true), y = dv.getInt16(b + 6, true); if (j === i || Math.abs(x - x0) > R || Math.abs(y - y0) > R || !isBodySolid(s, j) || walks(s, j, x, y, b)) continue;
+    if (Math.max(Math.abs(x - x0), Math.abs(y - y0)) > 8 && !(dv.getUint32(b + 32, true) & ASLEEP)) continue; // éveillé, à plus de huit cases : il aura bougé, ou il s'écartera (un garde sous la porte de la cour)
     T.set(x * 4096 + y, cost({ k: 'being', x, y, who: j }));
   }
   if (C) for (const [q, c] of C) if (c.h !== i && c.drv !== i) T.set(q, cost({ k: 'cart', c, x: c.x, y: c.y }));

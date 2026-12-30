@@ -1,7 +1,7 @@
 // www/src/npc_life.js — PNJ vivants côté rendu : activité de routine -> clip (forge, champs, assis au feu, sommeil, lanterne de garde),
 // regard (tête + cou) et corps qui se tournent vers le joueur, rotation lissée, barks au passage, bavardages au coin du feu.
 // Regard et corps suivent body_lang.js : temps de réaction, regard vif qui se pose puis tient, buste qui suit, hochements, sursaut d'un témoin.
-import { heroSees } from './stealth.js';
+import { heroSees } from './stealth.js'; import { downOf } from './balance.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
@@ -172,7 +172,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (!u.faction) { if (u.talkT > 0) u.talkT -= dt; if (u.lsT > 0) u.lsT -= dt; } // les siens aussi finissent leur phrase (sinon, ni assis ni couchés après la première)
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
-    const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;
+    const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP || downOf.lies(s, i), fight = n.bitFlags & FL.COMBAT || s.combat;
     if (u.talkT > 0) u.talkT -= dt; if (u.lsT > 0) u.lsT -= dt;
     const base = applyLifeAnim(s, i, n, u, a, u.beast ? null : a && a.act === 'moot' && a.arrived ? mootPose(s, i, ((s.minute | 0) + i * 5) / 24 | 0) : activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
     const wp = a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) && !(a.with >= 0) ? workSpot(s, u, mesh, n, a) : null; if (wp) { FIT.job = wp.job; FIT.th = wp.th; FIT.near = !!u.wkN; FIT.beast = !!u.wkB; }

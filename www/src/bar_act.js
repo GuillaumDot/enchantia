@@ -57,17 +57,18 @@ function besideOf(s, o, j, a) { // une case libre contre l'objet, pas celle de a
 
 // Le petit chemin de i n'arrive pas à son but : que fait-il ? 0 rien de neuf (il va au bout de ce qu'il a) ; 1 un nouveau chemin ; 2 il s'occupe autrement.
 export function faceBar(s, i, n, r, run) {
-  const H = st(s), g = r.tx * 4096 + r.ty; if (r.bg === g && s.tick < r.bt) return r.bh === 2 ? halt(n, r) : 0;
+  const H = st(s), g = r.tx * 4096 + r.ty; if (r.bg === g && s.tick < r.bt) { if (r.bh !== 2) return 0; if (cheb(n.gridX, n.gridY, r.tx, r.ty) > 12 || s.tick < (r.bl || 0)) return halt(n, r); r.bl = s.tick + 30; } // tout près du but, il regarde de nouveau toutes les trois secondes : la voie s'est peut-être libérée
   if (s.tick < H.next) return 0; H.next = s.tick + BAR_ACT.gap;
   const x0 = n.gridX, y0 = n.gridY, m = meansOf(s, i), rush = rushOf(s, i, r, m), free = wayThrough(s, i, x0, y0, r.tx, r.ty, null, { busy: 1 }), goal = r.bw && r.bw.g === g ? r.bw : (r.bw = { g, n: 0 });
   const judged = (h, t = BAR_ACT.keep) => { r.bg = g; r.bt = s.tick + t; r.bh = h; return h; };
-  if (!free.ok && (free.h <= 1 || s.blocked(r.tx, r.ty))) { if (!free.path.length) { judged(2); return halt(n, r); } r.tx = free.x; r.ty = free.y; r.path = free.path; r.pk = r.tx * 4096 + r.ty; r.pi = 0; r.stuck = 0; return 1; } // le but même est pris ou fermé : au plus près, c'est y être
+  if (!free.ok && (free.h <= 1 || s.blocked(r.tx, r.ty))) { if (!free.path.length) { judged(2, BAR_ACT.wait); return halt(n, r); } r.tx = free.x; r.ty = free.y; r.path = free.path; r.pk = r.tx * 4096 + r.ty; r.pi = 0; r.stuck = 0; return 1; } // le but même est pris ou fermé : au plus près, c'est y être
   if (free.h >= BAR.R / 2 && free.h < cheb(x0, y0, r.tx, r.ty) - 5 && free.n > 5) { r.path = free.path; r.pk = g; r.pi = 0; r.stuck = 0; return 1; } // un but au-delà de ce qu'il voit : il s'en approche, puis regarde de là
   const thru = free.ok && free.n < cheb(x0, y0, r.tx, r.ty) + 8 ? null : wayThrough(s, i, x0, y0, r.tx, r.ty, priceOf(s, i, m), { busy: 1 }), c = decide(s, i, free, thru, m, rush + goal.n * -0.15), b = c.bar;
   if (b && /^(log|cart|obj)$/.test(b.k)) H.know.set(i, { x: b.x, y: b.y, k: b.o ? b.o.k : b.k, t: s.tick + BAR_ACT.know });
   const go = (path) => { r.path = path; r.pk = g; r.pi = 0; r.stuck = 0; return 1; };
   if (c.how === 'round') { if (b && free.n > thru.n + 6) tell(s, 'round', i, b); return go(free.path); }
-  if (c.how === 'quit') { tell(s, 'quit', i, b || { k: 'wall', x: free.x, y: free.y }, { why: b ? b.k : 'wall' }); if (free.h < cheb(x0, y0, r.tx, r.ty) && free.path.length) { judged(2); r.tx = free.x; r.ty = free.y; r.path = free.path; r.pk = r.tx * 4096 + r.ty; r.pi = 0; return 1; } judged(2); return halt(n, r); } // au plus près, puis il s'arrête là
+  const keep = b && /^(being|cart)$/.test(b.k) ? BAR_ACT.wait : BAR_ACT.keep; // quelqu'un barre le passage : il rejuge bientôt ; un mur : pas de sitôt
+  if (c.how === 'quit') { tell(s, 'quit', i, b || { k: 'wall', x: free.x, y: free.y }, { why: b ? b.k : 'wall' }); if (free.h < cheb(x0, y0, r.tx, r.ty) && free.path.length) { judged(2, keep); r.tx = free.x; r.ty = free.y; r.path = free.path; r.pk = r.tx * 4096 + r.ty; r.pi = 0; return 1; } judged(2, keep); return halt(n, r); } // au plus près, puis il s'arrête là
   if (!b) { if (++goal.n > 2) { tell(s, 'quit', i, { k: 'wall', x: free.x, y: free.y }, { why: 'wall' }); judged(2); return halt(n, r); } waitJob(s, i, null, BAR_ACT.wait); return 2; }
   const near = cheb(x0, y0, b.x, b.y) <= 1, stop = () => { let k = 0; while (k < c.path.length && !(cheb(c.path[k], c.path[k + 1], b.x, b.y) <= 1)) k += 2; return c.path.slice(0, k + 2); }; // jusqu'au pied de l'obstacle
   if (c.how === 'over') { if (!near) return go(stop()); const e = c.path.length >> 1, q = Math.min(e - 1, 3) * 2; if (vaultOn(s, i, n, c.path[q] - x0, c.path[q + 1] - y0, run, 99)) { tell(s, 'over', i, b); r.path = null; return 2; } goal.n++; if (b.g && m.axe && cutJob(s, i, b.g)) { tell(s, 'cut', i, b); return 2; } }

@@ -58,7 +58,7 @@ export function stepUnstick(s) {
     const n = getNpc(s, i, N), x = n.gridX, y = n.gridY; if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & NO) { H.at.delete(i); continue; }
     if (inWall(s, i, n)) { r.path = null; k++; continue; }
     const e = s.ext[i] || {}, still = (x === r.tx && y === r.ty) || (r.halt && r.halt.t > s.tick) || r.gvT > s.tick || e.on || e.cart !== undefined || e.follow || (s.up && s.up.on[i]) || (s.wd && s.wd.up && s.wd.up[i] !== undefined); let u = H.at.get(i);
-    if (still || !u || u.x !== x || u.y !== y || (u.g !== r.tx * 4096 + r.ty && u.lv < 1)) { if (still) H.at.delete(i); else H.at.set(i, { x, y, g: r.tx * 4096 + r.ty, t: s.tick, lv: 0 }); continue; }
+    if (still || !u || u.x !== x || u.y !== y) { if (!still) H.at.set(i, { x, y, t: s.tick, lv: 0, own: 0 }); else if (!u || u.x !== x || u.y !== y || ++u.own > 2) H.at.delete(i); continue; } u.own = 0; // trois secondes de suite chez lui : il est arrivé ; un but remis et ôté sans cesse n'est pas un repos
     const d = s.tick - u.t; if (d < UNSTICK.way) continue;
     const P = r.path, nx = P && r.pi < P.length ? P[r.pi] : x + Math.sign(r.tx - x), ny = P && r.pi < P.length ? P[r.pi + 1] : y + Math.sign(r.ty - y);
     if (u.lv < 1) { u.lv = 1; u.why = nameOf(barAt(s, nx, ny, i)); r.path = null; r.bg = undefined; r.no = nx * 4096 + ny; continue; }

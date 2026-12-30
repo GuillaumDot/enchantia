@@ -1751,7 +1751,7 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> obstacles : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('bar', 'bar_mind', 'bar_act', 'road_log', 'unstick', 'pass_keep', 'bar_say', 'bar_hero'); ALL.push('bar', 'bar_mind', 'bar_act', 'road_log', 'unstick', 'pass_keep', 'bar_say', 'bar_hero', 'bar_fx');
+CORE.push('bar', 'bar_mind', 'bar_act', 'road_log', 'unstick', 'pass_keep', 'bar_say', 'bar_hero', 'balance', 'clips_crowd'); ALL.push('bar', 'bar_mind', 'bar_act', 'road_log', 'unstick', 'pass_keep', 'bar_say', 'bar_hero', 'bar_fx', 'balance', 'clips_crowd');
 Object.assign(EXPORTS, {
   bar: 'BAR barAt wayThrough',
   bar_mind: 'WILL_BAR meansOf priceOf decide helpFor askAid aidSpot',
@@ -1761,7 +1761,9 @@ Object.assign(EXPORTS, {
   pass_keep: 'PASS closesPass',
   bar_say: 'barLine barGest barToast',
   bar_hero: 'findLog heroAsk helping',
-  bar_fx: 'feedBarFx syncLogs' });
+  bar_fx: 'feedBarFx syncLogs',
+  balance: 'BALANCE footing steadyOf jolt downOf feedBalance stepBalance',
+  clips_crowd: 'CROWD_CLIPS' });
 // <<< obstacles
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -7934,7 +7936,7 @@ await test('Gestes de la simulation : clips nouveaux, posture d\'abord, relevé 
   setNpc(s, b, { hp: 20, maxHp: 20 });
   for (const t of GV.simGestures.reads) {
     const e = { t, idx: b, a, d: b, by: a, of: a, b, from: a, k: t === 'lock' ? 'woken' : t === 'ward' ? 'alarm' : t === 'light' ? 'on' : 'follow', x: 5, y: 5, ok: true, open: true, dmg: 19, who: [b], tier: 'maître', major: true, h: 1, r: 4, slot: 'weapon', key: 'sword_iron' };
-    for (const q of GV.simGestures(e, s)) { if (q.c) assert(q.c.split('|').some(has), t + ' : ' + q.c + ' inconnu'); assert(q.c || q.brace || q.door, t + ' : ordre vide'); } }
+    for (const q of GV.simGestures(e, s)) { if (q.c) assert(q.c.split('|').some(has), t + ' : ' + q.c + ' inconnu'); assert(q.c || q.brace || q.door || q.stg !== undefined || q.pa, t + ' : ordre vide'); } }
   assert(GV.simGestures({ t: 'hit', d: b, a, dmg: 19 }, s)[0].brace > 1 && !GV.simGestures({ t: 'hit', d: b, a, dmg: 1 }, s).length, 'un coup fort fait chercher un appui');
   const bt = GV.simGestures({ t: 'betrothal', a, b }, s); assert(bt[0].c === 'propose' && bt[0].f === b && bt[1].c === 'gasp' && bt[1].f === a, 'fiançailles : face à face');
   assert(GV.simGestures({ t: 'squad_order', k: 'hold', who: [b] }, s)[1].late > 0 && !GV.simGestures({ t: 'nope' }, s).length, 'la recrue hoche la tête après l\'ordre');
@@ -18818,6 +18820,36 @@ await test('Obstacles : ce qu\'ils disent et font ; le tronc à l\'écran ; l\'o
   const { s, St, p, SC } = await obWorld(7); s.weather = 3; let g = null; for (let d = 0; d < 12 && !g; d++) { s.day++; g = RL.stepLogsDay(s); } assert(g && Math.max(Math.abs(g[0] - St.getNpc(s, p).gridX), Math.abs(g[1] - St.getNpc(s, p).gridY)) >= RL.LOGS.near, 'un soir d\'orage, un arbre tombe, pas sur la tête du héros');
   const C = RL.logCells(g).filter(([x, y]) => RL.logAt(s, x, y)); St.setNpc(s, p, { gridX: g[0] + 300, gridY: g[1] }); s.day += RL.LOGS.days; for (let h = 7; h < 19 && s.w.lg; h++) { s.minute = h * 60; RL.stepLogs(s, 1); } for (let h = 7; h < 19 && s.w && s.w.lg; h++) { s.day++; s.minute = h * 60; RL.stepLogs(s, 1); }
   assert(!(s.w && s.w.lg) && C.every(([x, y]) => !RL.logAt(s, x, y)) && SC, 'loin des yeux, le bourg a dégagé la route');
+});
+await test('Obstacles : l\'équilibre selon le corps, l\'âge, le verre, la charge ; se rattraper, tomber, lâcher, se relever ; le héros ne tombe pas', async () => {
+  const { s, St, p, run } = await obWorld(), BL = M.balance, N = {}, FL = M.data_world.MATH_CAPS.FLAGS; s.mindOn = false; run(2); const h = St.getNpc(s, p, {});
+  let c = null; for (let r = 6; r < 22 && !c; r++) for (let k = 0; k < 24 && !c; k++) { const x = Math.round(h.gridX + Math.cos(k * 0.262) * r), y = Math.round(h.gridY + Math.sin(k * 0.262) * r); let free = true; for (let b = -2; b <= 2 && free; b++) for (let a = -2; a <= 2 && free; a++) free = !s.blocked(x + a, y + b) && M.collide.occupantAt(s, x + a, y + b, -1) < 0 && !BL.footing(s, x + a, y + b).k; if (free) c = [x, y]; } assert(c, 'un coin de terre sèche et dégagé');
+  let i = -1; for (let q = 0; q < s.npcCount && i < 0; q++) { const n = St.getNpc(s, q, N), e = s.ext[q] || {}; if (q !== p && n.bitFlags & 1 && !(n.bitFlags & (FL.BEAST | FL.ASLEEP | FL.PRISON | FL.COMBAT | FL.GHOST)) && (n.ageLife & 7) === 2 && e.cart === undefined && !e.on && !e.ride && !e.tote) i = q; } assert(i >= 0, 'un adulte');
+  const fit = { gridX: c[0], gridY: c[1], fatigue: 0, intox: 0, injuryFlags: 0, disease: 0, bodyFitness: 128, carryGrams: 0 }, st = (o) => { St.setNpc(s, i, { ...fit, ...o }); return BL.steadyOf(s, i); }, sober = st({});
+  assert(sober > st({ intox: 200 }) && sober > st({ fatigue: 250 }) && sober > st({ ageLife: (St.getNpc(s, i, N).ageLife & ~7) | 4 }) && sober > st({ injuryFlags: 4 }), 'ivre, épuisé, vieux ou blessé à la jambe : moins d\'aplomb'); St.setNpc(s, i, { ...fit, ageLife: (St.getNpc(s, i, N).ageLife & ~7) | 2 });
+  const RANK = { '': 0, sway: 1, step: 2, grab: 3, fall: 4 }, mean = (o, f) => { let k = 0; for (let q = 0; q < 24; q++) { s.tick += 90; St.setNpc(s, i, { ...fit, ...o }); k += RANK[BL.jolt(s, i, f, { dx: 1 })]; if (s.wt && s.wt.bal) s.wt.bal.dn.clear(); } St.drainSimEvents(s); return k / 24; };
+  const a = mean({}, 0.5), b = mean({}, 1.6), d = mean({ intox: 200 }, 1.6); assert(a < 1 && b > a && d > b && d >= 3, `un frôlement ne fait rien (${a}), une bourrade se sent (${b}), un ivrogne tombe (${d})`);
+  St.setNpc(s, i, fit); s.tick += 90; assert(BL.jolt(s, i, 9, { dx: 1 }) === 'fall' && BL.downOf(s, i) > 10 && BL.downOf.lies(s, i) && BL.jolt(s, i, 9, { dx: 1 }) === '', 'à terre, on ne retombe pas');
+  s.rt[i] = Object.assign(s.rt[i] || {}, { seen: s.tick }); const E = [], t = run(80, (e) => E.push(e), () => E.some((e) => e.t === 'tumble' && e.idx === i && e.how === 'up')); assert(t < 60 && !BL.downOf(s, i), 'debout en ' + t / 10 + ' s');
+  St.setNpc(s, i, fit); s.tick += 90; BL.jolt(s, i, 9, { dx: 1 }); const was = BL.downOf(s, i); BL.downOf.up(s, i, p); assert(BL.downOf(s, i) < was && BL.downOf(s, i) <= 4, 'une main tendue : debout plus vite'); s.wt.bal.dn.clear();
+  St.drainSimEvents(s); const w = [...Array(s.npcCount).keys()].find((q) => { const n = St.getNpc(s, q, N); return q !== i && q !== p && n.bitFlags & 1 && !(n.bitFlags & (FL.BEAST | FL.ASLEEP | FL.PRISON | FL.GHOST)); }), side = (x, y) => { St.setNpc(s, w, { gridX: x, gridY: y }); let g = 0, f = 0; for (let q = 0; q < 24; q++) { s.tick += 90; St.setNpc(s, i, fit); const k = BL.jolt(s, i, 2.2, { dx: 1 }); s.wt.bal.dn.clear(); g += k === 'grab'; f += k === 'fall'; } return [g, f, St.drainSimEvents(s).filter((e) => e.t === 'tumble' && e.how === 'grab')]; };
+  const alone = side(c[0] + 40, c[1]), held = side(c[0] + 1, c[1]); assert(held[0] > alone[0] && held[1] < alone[1] && held[2].every((e) => e.on === w), `quelqu'un à portée : il s'y rattrape (${held[0]} fois, tombé ${held[1]}) ; seul, tombé ${alone[1]}`);
+  let worst = 0; for (let q = 0; q < 24; q++) { s.tick += 90; worst = Math.max(worst, RANK[BL.jolt(s, p, 9, { dx: 1 })]); } assert(worst > 0 && worst < 4 && !BL.downOf(s, p), 'le héros vacille ou se rattrape, il garde la main');
+});
+await test('Obstacles : ils se voient venir (deux marcheurs se croisent sans s\'attendre), se posent à côté d\'une place prise ; de profil, à terre, relevé : les gestes', async () => {
+  const { s, St, p, run } = await obWorld(), R = await obRoad(s), RT = await import(SRC + 'npc_routine.js'), NP = await import(SRC + 'npc_path.js'), BM = M.bar_mind, N = {}; s.mindOn = false; if (s.w) s.w.lg = null; const W = [];
+  for (let q = 0; q < s.npcCount && W.length < 4; q++) { const m = BM.meansOf(s, q), e = s.ext[q] || {}; if (q !== p && !m.beast && !m.foe && !m.frail && !m.lord && e.cart === undefined && St.getNpc(s, q, N).bitFlags & 1 && !(s.wd && s.wd.up && s.wd.up[q] !== undefined)) W.push(q); }
+  const goal = new Map([[W[0], R.at(7)], [W[1], R.at(-7)], [W[2], R.at(6)], [W[3], R.at(-6)]]), D = RT.stepNpcRoutines.drive;
+  RT.stepNpcRoutines.drive = Object.assign((s2, j, n, r, act) => { const g = goal.get(j); return g ? { act: 'walk', tx: g[0], ty: g[1], fx: g[0], fy: g[1] } : D(s2, j, n, r, act); }, D);
+  St.setNpc(s, p, { gridX: R.at(0)[0] + 9, gridY: R.at(0)[1] + 9 }); [-7, 7, -6, 6].forEach((k, j) => St.setNpc(s, W[j], { gridX: R.at(k)[0], gridY: R.at(k)[1], fatigue: 0, intox: 0, injuryFlags: 0 }));
+  const there = (j) => { const n = St.getNpc(s, W[j], N), g = goal.get(W[j]); return Math.max(Math.abs(n.gridX - g[0]), Math.abs(n.gridY - g[1])) <= 1; }, wait = [0, 0, 0, 0], t = run(700, null, () => { for (let j = 0; j < 4; j++) { const r = s.rt[W[j]]; if (r && r.stuck > 0 && !there(j)) wait[j]++; } return there(0) && there(1) && there(2) && there(3); }); RT.stepNpcRoutines.drive = D;
+  assert(t < 500 && Math.max(...wait) < 60, `quatre marcheurs face à face passent en ${t / 10} s, le plus long arrêt ${Math.max(...wait) / 10} s`); assert(NP.stepPath.look === true, 'le regard en avant est branché');
+  const SG = M.gest_events.simGestures, m = W[0], o = W[1], out = (e) => SG(e, s) || []; for (const j of [m, o]) St.setNpc(s, j, { bitFlags: St.getNpc(s, j, N).bitFlags & ~M.data_world.MATH_CAPS.FLAGS.ASLEEP });
+  assert(out({ t: 'nudge', idx: m, by: o, how: 'past' }).some((q) => q.i === o && q.c === 'edge_by') && out({ t: 'tumble', idx: m, how: 'fall', by: -1, dx: 1, dy: 0, on: -1 }).some((q) => q.pa === 'down') && out({ t: 'tumble', idx: m, how: 'up', by: -1, dx: 0, dy: 0, on: -1 }).some((q) => q.pa === 'wake'), 'il se met de profil ; il tombe et se relève à l\'écran');
+  const { LIB } = await import(SRC + 'anim_lib.js'); for (const k of Object.keys(M.clips_crowd.CROWD_CLIPS)) assert(LIB[k], k + ' dans la bibliothèque des gestes');
+});
+await test('Obstacles : aucun champ clos sans entrée, sur cinq graines', async () => {
+  const FL = await src('fence_line'); assert(/fitFences\.unlock/.test(FL) && /fitFences\.unlock/.test(await src('town_solid')), 'un champ entièrement clos s\'ouvre à la pose des clôtures');
 });
 // <<< tests obstacles
 const ok = results.filter((r) => r[0]).length;

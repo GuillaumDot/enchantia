@@ -44,7 +44,7 @@ import { stepProwl } from './ghost_hunt.js';
 import { populateWritings, installWritings, stepWritings } from './writings.js';
 import { namesOf } from './npc_names.js';
 import { stepMeet } from './npc_meet.js'; // rencontres : qui vient parler au héros, inconnus qui s'abordent
-import { installBars, stepBars } from './bar_act.js'; import { stepUnstick } from './unstick.js'; import { stepLogs, stepLogsDay } from './road_log.js'; // ce qui barre la route, et ce que chacun en fait
+import { installBars, stepBars } from './bar_act.js'; import { stepUnstick } from './unstick.js'; import { feedBalance, stepBalance } from './balance.js'; import { stepLogs, stepLogsDay } from './road_log.js'; // ce qui barre la route, et ce que chacun en fait
 import { installWild, stepWildDay } from './wild.js'; import { stepFodderDay } from './fodder.js'; // la nature reprend ce que les hommes n'entretiennent plus
 import { installPasture, stepPastureDay } from './pasture.js'; import { stepForestDay } from './forest_life.js'; import { stepFishDay } from './fish_stock.js'; import { stepSmallDay } from './small_life.js'; // faune et flore liées
 import { stepDeadwoodDay } from './deadwood.js'; import { stepNeedUseDay } from './need_use.js'; // bois mort, promesses tenues
@@ -145,6 +145,7 @@ export function installSim(s) {
   installLaws(s); installAmity(s); installMercs(s); // l'entente entre bourgs, après la mémoire et le royaume (amity_tick.js) ; les lois des bourgs (maires, roi en place) et l'âme de chacun : après installRealm (law_tick.js)
   reactTo.smells = smells; // le brigand qui hèle flaire le « je n'ai rien » comme le héros flaire un mensonge (reserve.js -> hail.js)
   startScene.late(s); // monde neuf seulement : la charrette du convoi pillé rejoint celles des rouliers (start_scene.js)
+  if (!s.taps.includes(feedBalance)) s.taps.push(feedBalance); // bousculé, poussé : il vacille, se rattrape ou tombe (balance.js)
   installBars(s); // devant un obstacle : contourner, dégager, demander de l'aide (après tous ceux qui mènent la routine : bar_act.js)
   installTrain(s); installWays(s); installWayMind(s); // s'exercer au mannequin et à la cible (train_life.js) ; sentiers, routes, parvis construits : la couche du sol se refait, chacun peut battre son sentier (ways.js, way_mind.js)
   mendOldSave(s); // une partie v22.3 à v22.5 : parcelles, pans de mur, postes déplacés, héros resté allongé (save_mend.js)
@@ -182,7 +183,7 @@ export function simTick(s) {
   if (clk) simTick.due.set(s, clk === 2 ? -1 : s.minute); const at = (p) => (clk === 2 ? 2 : s.sub === p && simTick.due.get(s) === s.minute ? 1 : 0);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, at(1)); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepSociety(s, at(2)); stepWorld(s, clk); stepZones(s, at(9)); stepRealm(s, at(2)); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, at(3)); stepCarto(s, at(3)); stepWritings(s, at(3)); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, at(4)); stepBars(s, clk); stepNpcRoutines(s); stepUnstick(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, at(2)); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
+  stepSociety(s, at(2)); stepWorld(s, clk); stepZones(s, at(9)); stepRealm(s, at(2)); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, at(3)); stepCarto(s, at(3)); stepWritings(s, at(3)); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, at(4)); stepBars(s, clk); stepNpcRoutines(s); stepUnstick(s); stepBalance(s, clk); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, at(2)); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); stepBlood(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js) ; qui saigne, qui l'a blessé, ce qu'on en fait (blood_seen.js)
   stepShadows(s, clk); stepChores(s, clk); stepSurvival(s, clk); // ce que le héros ne voit pas, le carnet, l'assassin en chasse (sneak_tick.js)

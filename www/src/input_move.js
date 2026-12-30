@@ -174,7 +174,7 @@ export function stepMoveInput(app, dt) {
   if (!ok && bumpDoor(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS * 0.6; return; } // porte poussée : elle s'ouvre, on entre au pas suivant
   const mi = ok ? null : bumpMine(s, s.playerIdx, d.dx, d.dy); if (mi) { J.acc = 0; J.path = null; mineFx(app, mi); return; } // droit dans la bouche de la mine, ou dehors (mine_walk.js)
   if (!ok && !tap && bumpPush(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS; return; } // contre un objet : il s'arc-boute, l'objet cède ou non (movables.js) ; les bras chargés, c'est la charge qui le pousse
-  const [ex, ey] = ok ? [d.dx, d.dy] : makeWay.on(s, s.playerIdx, d.dx, d.dy), way = !ok && r && r.reason === 'blocked' && makeWay(s, s.playerIdx, p.gridX + ex, p.gridY + ey); // « Pardon ! » (crowd.js)
+  makeWay.run = !!J.sprint; const [ex, ey] = ok ? [d.dx, d.dy] : makeWay.on(s, s.playerIdx, d.dx, d.dy), way = !ok && r && r.reason === 'blocked' && makeWay(s, s.playerIdx, p.gridX + ex, p.gridY + ey); // « Pardon ! » (crowd.js)
   if (way === 'aside') { J.acc = stepS; return; } // l'autre s'écarte : on passe au pas suivant
   if (way === 'swap') { ok = true; r = { x: p.gridX + ex, y: p.gridY + ey }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); } // coincé : on échange
   if (!ok && !way && r && r.reason === 'blocked') { // un dormeur, un cavalier, quelqu'un qui ne bouge pas : au deuxième essai, on passe à côté si l'on tient de front

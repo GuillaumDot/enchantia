@@ -12,7 +12,7 @@ import { roomEnter, roomStay, roomLeave, roomWalkUse } from './room_walk.js';
 import { WATCH_SCHED, wardKind, isGuardKind, isSentryKind, dozing } from './ward.js';
 import { postOf } from './ward_posts.js';
 import { goUp } from './ward_wall.js';
-import { guardStep } from './patrol.js'; import { slowOf } from './stance.js'; import { faunaOf } from './fauna.js';
+import { guardStep } from './patrol.js'; import { downOf } from './balance.js'; import { slowOf } from './stance.js'; import { faunaOf } from './fauna.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, FAR = 5;
 const BUSY = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS | FL.GHOST; // un fantôme n'a plus d'emploi du temps
@@ -150,6 +150,7 @@ export function stepNpcRoutines(s) {
     const ov = reactOf(s, i) || haulOf(s, i); // réaction en cours (npc_react.js) : à l'abri / veillée remplacent l'emploi du temps, le combat le suspend
     if (ov && (ov.act === 'engage' || ov.act === 'hail' || ov.act === 'fray')) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; } // hélé par un brigand, ou qui hèle : on reste sur place (hail_npc.js)
     if (e && e.ko > s.tick) { if (!(n.bitFlags & FL.ASLEEP)) setNpc(s, i, { bitFlags: n.bitFlags | FL.ASLEEP }); if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; } // assommé (afflict.js) : il reste à terre jusqu'à son réveil
+    if (downOf(s, i)) { if (s.rt && s.rt[i]) s.rt[i].seen = s.tick; continue; } // il a trébuché, il est tombé : le temps de se reprendre (balance.js)
     const r = rtOf(s, i, n); r.kind = wardKind(s, i, n, r.base); // quart du guet, sentinelle, veilleur de la nuit (ward.js)
     const ral = s.wd && s.wd.rally[i] && s.wd.rally[i].t > s.tick, a0 = ov ? ov.act : ral ? 'rally' : scheduleAct(r.kind, s.minute, i, s.seed | 0, s.weather | 0);
     const a1 = !ov && s.minute >= 1020 && (a0 === 'social' || a0 === 'play' || a0 === 'work') && (r.kind === 'civil' || r.kind === 'child') && stepNpcRoutines.dread && e && stepNpcRoutines.dread(s, e.town) ? 'shelter' : a0; // une bête a tué l'un des leurs : on rentre dès 17 h (news.dreadOf)

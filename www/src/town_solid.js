@@ -12,7 +12,7 @@ import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { SITES } from './settle_sites.js';
 import { OUTER } from './settle_strait.js';
 import { FOOTR, footOf, footDiscs, cellShut } from './foot.js';
-import { fenceAt } from './fence_line.js';
+import { fenceAt, fitFences } from './fence_line.js';
 import { lotCells } from './room_fit.js';
 import { heart } from './settle_halls.js';
 import { gateShut, wallsOf } from './gate_frame.js';
@@ -61,6 +61,7 @@ for (const t of SITES) { // auberge, cabane des bûcherons, feu, piles de bois, 
   for (const a of t.anchors) KEEP.add(K(a.x, a.y));
 }
 for (const t of OUTER.places) t.props.forEach((p) => prop(p.k, p.x, p.y, p.rot, p.sx || 1)); // chaussée et parvis du Grand Pont, citadelle
+for (const t of SETTLEMENTS) for (const fm of t.farms) fitFences.unlock(t, fm, (x, y) => SOLID.has(K(x, y))); // un champ fermé de tous côtés : une barrière s'ouvre
 for (const [x, y] of fenceAt.cells()) { const k = K(x, y); solid(k); walk(k); } // clôtures et murets : toute case sous une lisse ferme le pas (fence_line.js)
 // Les rues, routes et portes restent praticables (un tonneau ne coupe jamais une ruelle d'une case).
 const lane = (k) => { const x = (k >>> 16) << 16 >> 16, y = (k & 0xffff) << 16 >> 16, c = townCell(x, y); return KEEP.has(k) || c === TC.STREET || c === TC.ROAD || c === TC.GATE; };

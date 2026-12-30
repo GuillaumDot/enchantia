@@ -10,7 +10,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { faceToward } from './loco.js';
-import { flowPlay } from './anim_flow.js';
+import { flowPlay } from './anim_flow.js'; import { playAction } from './anim3d.js'; import { stagger } from './stagger_fx.js';
 import { simGestures } from './gest_events.js';
 import { rankKey, rankStyle } from './gest_more.js';
 import { askAnim, loadAnimLinks } from './anim_links.js';
@@ -74,6 +74,8 @@ function busyFighting(s, i) { return !!s.combat && !!(getNpc(s, i, N).bitFlags &
 function run(app, s, q, i, m, go) {
   if (!human(m) || !simGestures.able(s, i)) return false;
   if (q.brace) return brace(app, s, q, m);
+  if (q.stg !== undefined) return !!(q.d[0] || q.d[1] ? stagger(m, q.d[0], q.d[1], q.stg) : stagger.from(m, null, q.stg));
+  if (q.pa) { m.userData.koV = 0; playAction(m, q.pa); return true; }
   if (busyFighting(s, i) && !/^(stumble|land_\w+|fall_air|vault)$/.test(q.c)) return false; // en plein combat : seuls les gestes du corps qui tombe
   return !!gest(app, s, q, m, go);
 }
