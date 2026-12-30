@@ -8,6 +8,7 @@ import { getNpc } from './state.js';
 import { consumeDrag } from './gfx_camera.js';
 import { initHud } from './ui_hud.js';
 import { enterCombat, previewAction } from './combat.js';
+import { sfKey } from './sf_keys.js';
 import { myTurn, combatMoveTo, combatAim, combatApproach, combatDo } from './combat_flow.js';
 import { actInteract } from './interact_fx.js';
 import { groundHits } from './gfx_ground.js';
@@ -134,6 +135,7 @@ function queue(app, it, x, y) { app.tapAct = { it, x, y, t: 12 }; app.move = { x
 export function handleTap(app, ev) {
   if (consumeDrag(app.ctx) || performance.now() - (app.pressAt || 0) < 700 || (app.anat && app.anat.root)) return; // glissement caméra, ou appui long qui vient d'ouvrir la silhouette (ui_anatomy.js)
   const s = app.state, hud = app.hud, L = app.tapLast;
+  if (s.combat && s.combat.sfm && s.combat.br && s.combat.br.ph === 'play' && sfKey(app, 'sf:tap')) return; // Le Souffle : pendant l'action, toucher la scène appuie au contact, ou fait passer plus vite
   let pk = pickAt(app, ev.clientX, ev.clientY); if (!pk) return;
   if (app.squadPick && squadTap(app, pk)) { mark(app, pk, pk.kind === 'npc' ? 'attack' : 'move'); return; } // ordre d'escouade en attente de cible
   if (L && hud.pending && performance.now() - L.t < 4000 && Math.hypot(ev.clientX - L.x, ev.clientY - L.y) < TAP_TOL) pk = L.pk; // 2e tap un peu à côté = confirmer

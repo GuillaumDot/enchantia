@@ -161,7 +161,7 @@ export function stillFighting(s, cb, out) {
   const p = [], h = [], me = Math.max(0, s.playerIdx);
   for (let k = 0; k < cb.n; k++) {
     const i = cb.slots[k], n = getNpc(s, i, B);
-    if (!(n.bitFlags & FL.ALIVE) || Math.abs(n.gridX - cb.cx) > out || Math.abs(n.gridY - cb.cy) > out || stillFighting.quit(cb, i)) continue;
+    if (!(n.bitFlags & FL.ALIVE || (i === s.playerIdx && stillFighting.lain && stillFighting.lain(s, cb))) || Math.abs(n.gridX - cb.cx) > out || Math.abs(n.gridY - cb.cy) > out || stillFighting.quit(cb, i)) continue;
     if (i !== me && foes(s, me, i)) { if (!(n.bitFlags & FL.FLEE)) h.push(i); } else p.push(i); // un fuyard ne compte plus (combat_ai.routed)
   }
   return p.some((a) => h.some((b) => foes(s, a, b))); // des ennemis entre eux : le héros rendu, le garde rancunier et le garde neutre ne se battent pas (combat sans fin)

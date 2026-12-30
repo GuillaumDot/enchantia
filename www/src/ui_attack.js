@@ -59,6 +59,7 @@ export function doAttack(app, wheel = false, at = -1) {
     if (s.net) { faceFoe(app, t); s.net.tell({ k: 'hit', idx: t }); return true; } // invité : il se bat comme les habitants, coup pour coup ; un pas, et il rompt (online_host.js)
     app.acted = 1; aggress(s, t); enterCombat(s, s.playerIdx); const first = firstStrike(s); s.th = {}; if (app.joy) app.joy.aw.wasCombat = true;
     if (app.cflow) app.cflow.aim = t;
+    if (s.combat && s.combat.sfm) return true; // Le Souffle : on s'est mis en garde, la lecture s'ouvre
     if (!first && s.combat) { toast(app, `${combatName(s, s.combat.slots[s.combat.turn])} vous a vu venir : il agit le premier`); return false; } // plus vif que le héros (initiative.js)
   }
   if (!myTurn(app)) { toast(app, 'Attendez votre tour'); return false; }
@@ -80,7 +81,7 @@ export function doAttack(app, wheel = false, at = -1) {
 export function quickItem(s, idx = s.playerIdx) {
   const e = s.ext[idx] || {}, list = listInventory(s, idx).filter((r) => r.use);
   const b = e.belt || [];
-  return list.find((r) => r.key === e.quick) || list.find((r) => r.key === b[0]) || list.find((r) => r.key === b[1]) || list.find((r) => r.key !== 'torch') || list[0] || null; // la torche n'est l'objet rapide que si on l'a choisie
+  return list.find((r) => r.key === e.quick) || list.find((r) => r.key === b[0]) || list.find((r) => r.key === b[1]) || list.find((r) => !/^(torch$|rn_|sc_)/.test(r.key)) || list[0] || null; // la torche, un sort : seulement si on les a choisis
 }
 
 export function cycleQuick(app) {
@@ -97,9 +98,9 @@ export function doUse(app) {
   const cb = s.combat;
   if (cb && !myTurn(app)) { toast(app, 'Attendez votre tour'); return false; }
   if (cb && cb.ap[cb.turn] < C.AP_FLOOR_ACTION) { toast(app, `${C.AP_FLOOR_ACTION} PA requis`); return false; }
-  if (s.net) s.net.tell({ k: 'use', key: q.key }); const r = useItem(s, s.playerIdx, q.key); if (!r.ok) return false; app.acted = 1;
+  if (s.net) s.net.tell({ k: 'use', key: q.key }); const r = useItem(s, s.playerIdx, q.key); if (!r.ok) { if (r.text) toast(app, r.text); return false; } app.acted = 1;
   if (cb) cb.ap[cb.turn] -= C.AP_FLOOR_ACTION;
-  toast(app, `${q.use} : ${q.label}`); return true;
+  toast(app, r.what && r.text ? r.text : `${q.use} : ${q.label}`); return true; // un sort dit ce qu'il a fait
 }
 
 function press(b, tap, hold) { // toucher court / appui long (sans menu contextuel iOS)

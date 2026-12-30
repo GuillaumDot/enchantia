@@ -12,7 +12,7 @@ import { cohWord } from './squad_bonds.js';
 import { nameOf } from './interact_npc.js'; import { updateFieldGuide } from './explore.js';
 import { refreshPlayerMesh } from './ui_inventory.js';
 import { ensureProgCss } from './ui_disc.js';
-import { knackBanner } from './ui_knack.js'; import { CIRCLES } from './circle.js'; import { routeSpell } from './fx_router.js'; import { spawnDecal } from './vfx3d.js';
+import { knackBanner } from './ui_knack.js'; import { mageBanner } from './spell_say.js'; import { CIRCLES } from './circle.js'; import { routeSpell } from './fx_router.js'; import { spawnDecal } from './vfx3d.js';
 
 const N = {}, SHOW_MS = 2800;
 const who = (s, i) => (i === s.playerIdx ? '' : nameOf(getNpc(s, i, N), s.ext[i]));
@@ -26,6 +26,7 @@ export function progressText(s, e) {
     return { key: 'up' + e.d, title: `${fr} · niveau ${e.lvl}`, text: e.tier ? `Tu es désormais ${e.tier}.` : '' };
   }
   if (e.t === 'knack_up' || e.t === 'fumble' || e.t === 'knack_trial') return knackBanner(s, e, me ? '' : who(s, e.idx)); // rangs de maîtrise (knack.js)
+  if (/^(mage_|rune_cut)/.test(e.t)) return mageBanner(s, e, who(s, e.idx));
   if (e.t === 'talent' && me) return { key: 'talent', title: 'Point de talent', text: 'À dépenser dans Personnage, page Compétences.' };
   if (e.t === 'disc_gate' && me) {
     const fr = DISC[e.d].fr, g = GATES[e.g];

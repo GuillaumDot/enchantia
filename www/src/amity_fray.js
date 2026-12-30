@@ -63,7 +63,8 @@ export function start(s, a, b, h = 0, force = false, first = false) {
   const seen = inView(s, x, y, 4); if (seen && (led(s, a) || led(s, b))) return null; S.n++; S.last[key] = s.day;
   const f = { a: p, b: q, ta: tp, tb: tq, town: at >= 0 && at < 100 ? at : -1, x, y, t0: s.tick, at: s.tick + FRAY.beat, n: 0, g: -2, ha: 0, hb: 0, h };
   if (!seen) { far(s, f); return f; }
-  S.L.push(f); f.seen = 1; const end = s.tick + FRAY.long + 40, R = s.react || (s.react = {}); R[p] = { act: 'fray', tg: q, t: end }; R[q] = { act: 'fray', tg: p, t: end };
+  S.L.push(f); f.seen = 1; if (start.seen) start.seen(s, f); // les badauds (sf_crowd.js)
+  const end = s.tick + FRAY.long + 40, R = s.react || (s.react = {}); R[p] = { act: 'fray', tg: q, t: end }; R[q] = { act: 'fray', tg: p, t: end };
   s.events.push({ t: 'fray', k: 'start', a: p, b: q, ta: tp, tb: tq, town: f.town, x, y, tick: s.tick });
   utter(s, p, q, jeer(s, 'open', tp, tq, h), { vol: 2, tone: 'cold', once: 1 }); utter(s, q, p, jeer(s, 'back', tp, tq, h >>> 3), { vol: 2, tone: 'cold', once: 1, wait: 14 });
   return f;

@@ -1,6 +1,6 @@
 # Points LINK entre modules
 
-Généré par `node tools/links.mjs --open --write` le 2026-12-30 sur : main, PR 242, PR 243, PR 244, PR 245, PR 246, PR 247, PR 248, PR 249.
+Généré par `node tools/links.mjs --open --write` le 2026-12-30 sur : main, PR 242, PR 243, PR 244, PR 245, PR 246, PR 247, PR 248, PR 249, PR 250, PR 251.
 Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans dépendre de sa présence (il marche seul sur main).
 
 ## Convention
@@ -10,7 +10,7 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 - Les noms dans WANT font foi : le fil fournisseur exporte ces noms-là, ou la fusion d'harmonisation accorde l'un à l'autre. À l'harmonisation, les imports dynamiques peuvent devenir statiques.
 - Une ligne « ✗ fonction absente » = les deux fils n'ont pas le même nom : à accorder avant ou pendant la fusion (sinon `ask` rend `null` en silence).
 
-## Demandes (74)
+## Demandes (79)
 
 | demandeur | forme | module voisin | fonction | état | vu dans |
 |---|---|---|---|---|---|
@@ -88,8 +88,13 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 | wr_links | registre | ruin_past.js | ruinsNear | ✓ sur main | main |
 | wr_links | registre | ruin_past.js | pastLine | ✓ sur main | main |
 | wr_links | registre | interact_npc.js | nameOf | ✓ sur main | main |
+| sf_crowd | LINK (à brancher) | fright.js | fearOf | ✓ PR 245 | PR 251 |
+| sf_crowd | LINK (à brancher) | fright.js | scare | ✓ PR 245 | PR 251 |
+| sf_crowd | LINK (à brancher) | throng.js | gather | ✓ PR 245 | PR 251 |
+| sf_swap | LINK (à brancher) | gear_sets.js | setsOf | ✓ PR 250 | PR 251 |
+| sf_swap | LINK (à brancher) | gear_sets.js | drawSet | ✓ PR 250 | PR 251 |
 
-## Notes « à brancher » dans le code (11)
+## Notes « à brancher » dans le code (12)
 
 - assassins.js:75 (main) : crochet à brancher à la fusion du fil « mémoire du monde » : (s) => [[client, cible, raison], …]
 - body.js:220 (main) : à brancher sur l'horloge, comme stepNeeds.clock
@@ -102,3 +107,4 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 - npc_spat.js:52 (main) : LINK fil « patrons et route » (PR 153, à la fusion) : qui fait route ensemble (s.wt.road, s.wt.rp), le commis et son patron (s.w.jb)
 - world_gen.js:2 (main) : le fil principal n'a plus qu'à la lire et à brancher les règles (20 à 40 ms). Sans Worker (vieux téléphone, panne, plus de 12 s) : même
 - power_say.js:2 (PR 249) : ce que le maire cloue au panneau (powerBoard), ce qu'une annonce montre au héros quand il est là (POWER_TOAST, ui_society.js).
+- sf_crowd.js:39 (PR 251) : à brancher à la fusion (fil corps-monde) : la peur de chacun, l'attroupement après

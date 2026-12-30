@@ -107,7 +107,7 @@ export function feedAnimFx(app, ev, hooks) {
       if (flowOf(m)) over(m, 'dodge', null, rel(m, a.position.x, a.position.z));
       else if (m.userData.beast && m.userData.rig && m.userData.rig.has('startle')) playAction(m, 'startle');
     } else if (t === 'shove') {
-      const m = get(e.d), a = get(e.a); if (a) { face(a, m); over(a, 'push'); } if (!m) continue;
+      const m = get(e.d), a = get(e.a); if (a && !e.sp) { face(a, m); over(a, 'push'); } if (!m) continue;
       if (e.ok) { m.userData.hitK = 1; joltBody(m, a ? rel(m, a.position.x, a.position.z) : 0, 1); playAction(m, 'hit', a); stagger.from(m, a, 1); }
       else if (a) over(m, 'dodge', null, rel(m, a.position.x, a.position.z));
     } else if (t === 'throw' || t === 'lob') { const a = get(e.a); if (e.x !== undefined && a) faceToward(a, e.x * CM, e.y * CM); else face(a, get(e.d)); over(a, 'throw'); }

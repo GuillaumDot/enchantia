@@ -12,7 +12,7 @@ import { stepMoveInput } from './input_move.js'; import { handleTap, stepTapAct,
 import { unlock, wireGameAudio } from './audio.js';
 import { initHud, updateHud, setTouchOffset } from './ui_hud.js';
 import { openWindow } from './ui_menus.js'; import { applySettings } from './ui_system.js';
-import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn, dropAim, combatMoveTo } from './combat_flow.js'; import { doAttack, doUse } from './ui_attack.js'; import { combatActions, doTactic } from './ui_tactics.js';
+import { execAction, endTurn, undoMove } from './combat.js'; import { stepCombatFlow, feedCombatEvents, myTurn, dropAim, combatMoveTo } from './combat_flow.js'; import { sfKey } from './sf_keys.js'; import { doAttack, doUse } from './ui_attack.js'; import { combatActions, doTactic } from './ui_tactics.js';
 import { useEnv } from './interact_env.js';
 import { revealFog } from './explore.js'; import { stepNpcRoutines } from './npc_routine.js';
 import { beastKind } from './herd.js';
@@ -85,9 +85,11 @@ function frame(t) {
   let dt = Math.min(0.05, (t - app.last) / 1000 || 0); app.last = t;
   app.tk = 1; if (app.fast) { if (!app.state.combat) app.fast = false; else if (!myTurn(app)) dt = Math.min(0.05, dt * 2.5); } // « Accélérer » : le tour des autres passe plus vite, jusqu'à la fin du combat
   if (app.slow > 0) { app.slow -= dt; dt *= app.tk = 0.3; } // ralenti du coup décisif (hit_mark.js)
+  const hs = app.still ? 1 : dt; // l'arrêt sur le coup garde son temps : souffle retenu, il gèlerait l'écran des secondes
+  if (app.still) dt = 0; else if (app.bk < 1 && !app.dead) dt *= app.bk; if (app.ctx) app.ctx.bk = app.dead ? 1 : app.bk || 1; // le monde retient son souffle pendant qu'on lit les corps (sf_flow.js) ; la caméra garde son temps ; app.still : image figée (captures)
   if (app.gpuPaused && !app.isle) return; // île ouverte : le monde continue sous la fenêtre (online_play.js)
   stepWake(app, dt); // paupières (wake_view.js)
-  if (app.hitstop > 0) { app.hitstop -= dt; return; } // TactileJuice hitstop 40 ms
+  if (app.hitstop > 0) { app.hitstop -= hs; return; } // TactileJuice hitstop 40 ms
   const s = app.state;
   s.idleIn = (t - app.touchT) / 1000; // secondes sans toucher l'écran : au-delà de 45, les compagnons montent le camp (camp_set.js)
   if (!app.dead && !(app.creating && app.creating.hold)) { app.acc += dt; while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); } } // héros mort : le monde retient son souffle le temps de choisir qui continue
@@ -134,11 +136,11 @@ export async function startGame(mode = 'new', hero = null, born = null) { // bor
   if (!s) throw new Error('Sauvegarde illisible'); // jamais de monde neuf à la place d'une reprise (l'autosauvegarde écraserait la partie)
   if (!fresh && !net) { installCollide(s, getCell); installSim(s); netPlay.sweep(s); } // décor solide + êtres vivants + coins (collide.js), puis les règles (sim_core.js) ; un monde neuf arrive avec les siennes (world_gen.js)
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
-  app.state = s; Object.assign(s.settings, app.prefs); // les réglages de l'appareil suivent le joueur d'une partie à l'autre (prefs.js)
+  app.state = s; Object.assign(s.settings, app.prefs); s.settings.souffle ??= true; sfKey.app = app; // les réglages de l'appareil suivent le joueur d'une partie à l'autre (prefs.js)
   openStage(s.settings); app.ctx.onLost = () => keep(app.state); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
-    onMenu: () => openWindow(app, 'sheet'), onUndo: () => dropAim(app) || undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),
-    onAction: (k) => { const g = k !== 'fast' && dropAim(app); return k === 'go' ? g && combatMoveTo(app, g.x, g.y) : /^(inv|map|craft|book|quests|sheet|kin|sys)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'aim' ? doAttack(app, true) : k === 'use' ? doUse(app) : k === 'fast' ? (app.fast = !app.fast) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : doTactic(app, k); },
+    onMenu: () => openWindow(app, 'sheet'), onUndo: () => dropAim(app) || undoMove(s), onEndTurn: () => s.combat && myTurn(app) && (sfKey(app, 'wait') || endTurn(s)),
+    onAction: (k) => { if (sfKey(app, k)) return true; const g = k !== 'fast' && dropAim(app); return k === 'go' ? g && combatMoveTo(app, g.x, g.y) : /^(inv|map|craft|book|quests|sheet|kin|sys)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'aim' ? doAttack(app, true) : k === 'use' ? doUse(app) : k === 'fast' ? (app.fast = !app.fast) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : doTactic(app, k); },
     onPosture: (p) => setNpc(s, s.playerIdx, { posture: p }), onOrders: () => net || openSquad(app), onDrawer: () => net || openSquad(app, false),
     onSelectMember: (i) => (i && !net ? squadSelect(app, i) : openWindow(app, 'sheet'))
   });

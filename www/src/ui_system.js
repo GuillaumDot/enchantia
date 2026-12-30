@@ -60,6 +60,8 @@ export function renderSystem(el, app) { // onglet Réglages
   check('Ondes sonores', st.waves !== false, (v) => { st.waves = v; }); // à l'affût (accroupi, couché, traqué), ce que le héros entend se voit au sol (vfx_heard.js)
   pick('Plans de caméra', ['Aucun : vue de jeu seule', 'Sobre : dialogues et coups décisifs', 'Complet : chaque attaque, chaque réplique'], st.cine === undefined ? 2 : st.cine | 0, (v) => { st.cine = v; }).dataset.k = 'cine'; // gfx_shots.js
   pick('Corps des personnages', ['Clips : gestes dessinés seuls', 'Physique : pas posés, buste à ressorts'], st.body === 0 ? 0 : 1, (v) => { st.body = v; applySettings(app); }).dataset.k = 'body'; // phys_rig.js
+  pick('Combat', ['Tour par tour : chacun son tour', 'Au souffle : lire, répondre, tout part ensemble'], st.souffle === false ? 0 : 1, (v) => { st.souffle = !!v; }).dataset.k = 'souffle'; // sf_flow.js ; vaut pour le prochain combat
+  check('Appui au contact', st.sfRing !== false, (v) => { st.sfRing = v; }); // facultatif, jamais puni (sf_flow.sfPress)
   pick('Crochetage', ['Coup de dé : l\'adresse décide seule', 'Mini-jeu : à la main'], st.pickGame === 0 ? 0 : 1, (v) => { st.pickGame = v; }).dataset.k = 'pickGame'; // pick_job.pickStart.plan
   const off = h('input', '', row('Décalage du réticule (pt)')); off.type = 'range'; off.min = 0; off.max = 72; off.value = st.touchOffset ?? 36;
   off.onchange = () => { st.touchOffset = +off.value; if (app.setTouchOffset) app.setTouchOffset(+off.value); };

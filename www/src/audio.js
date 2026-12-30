@@ -16,7 +16,7 @@ import { stepLifeAudio, footstepOf } from './audio_life.js';
 import { wireClipSounds } from './audio_clips.js';
 import { feedSoundEvents, wireSoundEvents, stepSoundPoll } from './audio_events.js';
 import { SP, spatialIn, installReverb, stepSpace } from './audio_space.js'; import { heardKind } from './heard.js';
-import { startCombatMusic, stopCombatMusic, stepCombatMusic, MUS } from './music_combat.js';
+import { sfHook } from './sf_body.js'; import { startCombatMusic, stopCombatMusic, stepCombatMusic, MUS } from './music_combat.js';
 import { windOf } from './climate.js';
 import { say as sayVoice, hush } from './audio_voice.js';
 import { stepNature } from './audio_nature.js';
@@ -116,6 +116,8 @@ export function setCombatMusic(on) { // entrée / sortie de combat (fx_router) :
   return MUS.on;
 }
 
+setCombatMusic.hush = (sec) => { if (!A.ctx || A.hushT > A.ctx.currentTime) return; const g = A.music.gain, t = A.ctx.currentTime, v = g.value; A.hushT = t + sec + 1; g.setValueAtTime(v, t); g.linearRampToValueAtTime(v * 0.12, t + 0.25); g.setValueAtTime(v * 0.12, t + sec); g.linearRampToValueAtTime(v, t + sec + 0.9); }; // le silence juste avant un coup décisif (sf_stage.js)
+
 function startAmbience() { // vent/pluie : bruit filtré en boucle sur le bus Ambiance (fichier amb_rain.mp3 si déposé)
   const c = A.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
   s.buffer = A.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0.05;
@@ -178,7 +180,7 @@ wireGameAudio.voice = (ext) => { // aperçu d'une voix pendant la création : le
 export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (muffle), projectiles
   const ctx = app.ctx; A.grid = app.state.grid; A.app = ctx;
   A.game = app;
-  setFxHooks({ music: setCombatMusic, events: (a, ev) => { feedAudioFx(a, ev); feedV22(a, ev); feedSoundEvents(a, ev, API); feedActSounds(a, ev, API, A.winter > 0.5); feedElemAudio(a, ev); },
+  sfHook.hush = setCombatMusic.hush; setFxHooks({ music: setCombatMusic, events: (a, ev) => { feedAudioFx(a, ev); feedV22(a, ev); feedSoundEvents(a, ev, API); feedActSounds(a, ev, API, A.winter > 0.5); feedElemAudio(a, ev); },
     sound: (k, m, e) => { if (soundV22(k, m, e)) return; if (!m) return playUi(k); playAt(k, m.position.x, 1, m.position.z); if (k === 'hit' || k === 'crit') playAt('clash', m.position.x, 1.2, m.position.z, 0.6); },
     impact: (m, a) => { if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) playAt('bow_release', a.position.x, 1.4, a.position.z); } });
   ANIM_HOOKS.footstep = (m) => { const f = footstepOf(m.userData), fam = f[0] > 0 ? playSurfaceFootstep(m, app.state.grid, f[0], f[1]) : ''; stepRattle(app, m, API); if (f[2]) playAt(f[2] === 2 ? 'syn_slither' : 'syn_hoof', m.position.x, 0.2, m.position.z, f[0] * 1.2, f[1]); // pas par espèce (audio_life.js)

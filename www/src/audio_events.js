@@ -57,6 +57,7 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
       case 'mine_open': for (let i = 0; i < 3; i++) setTimeout(() => cell(i < 2 ? 'act_mine' : 'act_rock_crumble', e), i * 260); break;
       case 'mine_go': if (e.idx === s.playerIdx) for (let i = 0; i < 3; i++) setTimeout(() => cell(e.k === 'up' || e.k === 'down' ? 'step_wood' : 'step_stone', e), i * 190); break; // quelques pas sur la roche, ou sur l'échelle
       case 'mine_fall':
+      case 'sf_crash': cell('wood_shatter', e); break;
       case 'collapse': cell('wood_shatter', e); cell('syn_rumble', e); break;
       case 'work_piece': cell(/^(base|wall)$/.test(e.k) ? 'act_rock_crumble' : 'act_build_hammer', e, 0.6); break; // une pièce du chantier prend sa place
       case 'work_hit': cell(e.m === 'stone' ? 'act_mine' : 'syn_surf_wood', e, 0.9); break;
