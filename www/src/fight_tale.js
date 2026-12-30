@@ -43,7 +43,7 @@ function sum(T, s, rounds) {
   rows.sort((a, b) => (b.i === s.playerIdx) - (a.i === s.playerIdx) || b.fell - a.fell || b.dealt - a.dealt || a.i - b.i);
   const me = rows.find((r) => r.i === s.playerIdx);
   const ceded = !!(T.cb.out && T.cb.out.has(s.playerIdx)), after = hunt.on(s, s.playerIdx); // il a cédé ; combien le laissent filer pour mieux le chasser (surrender.js)
-  return { k: me && me.dead ? 'lost' : ceded ? 'ceded' : up ? 'broke' : fell || cold ? 'won' : gave ? 'gave' : 'fled', rounds, fate: ((s.ext[s.playerIdx] || {}).fate || [])[0] || '', fell, fled, gave, cold, up, after, blood: T.blood, rows };
+  return { k: me && me.dead ? 'lost' : ceded ? 'ceded' : up ? 'broke' : fell || cold ? 'won' : gave ? 'gave' : 'fled', rounds, sf: T.cb.sfm | 0, fate: ((s.ext[s.playerIdx] || {}).fate || [])[0] || '', fell, fled, gave, cold, up, after, blood: T.blood, rows };
 }
 
 const FATES = { left: 'On vous laisse là', robbed: 'Des mains fouillent vos poches', tended: 'Des pas approchent', taken: 'On vous traîne par les pieds', sold: 'On vous lie les mains', jailed: 'La garde vous relève', mauled: 'Un souffle chaud, puis plus rien' }; // defeat.js
@@ -53,7 +53,7 @@ export function taleWords(r) {
   if (r.k === 'lost' && FATES[r.fate]) return { title: 'À terre', sub: FATES[r.fate] };
   if (r.k === 'ceded') return { title: TITLE.ceded, sub: r.after ? 'On vous laisse filer pour mieux vous chasser : courez !' : 'On vous laisse partir' };
   if (r.k === 'broke' && r.after) return { title: TITLE.broke, sub: `${r.after > 1 ? 'Ils se lancent' : 'On se lance'} à votre poursuite : courez !` };
-  return { title: TITLE[r.k], sub: `${L.join(' · ')}${L.length ? ' · ' : ''}${r.rounds} tour${r.rounds > 1 ? 's' : ''}` };
+  return { title: TITLE[r.k], sub: `${L.join(' · ')}${L.length ? ' · ' : ''}${r.rounds} ${r.sf ? 'souffle' : 'tour'}${r.rounds > 1 ? 's' : ''}` };
 }
 
 // Le nom d'un combattant : base(i) donne son nom commun ; deux du même nom reçoivent un numéro, dans l'ordre où ils sont entrés.

@@ -1776,7 +1776,7 @@ Object.assign(EXPORTS, {
   captives: 'CAP boundTo captivesOf canBind bind unbind stepCaptives capChoices capChoose guardsBind findBeaten useBeaten',
   sf_crowd: 'CROWD roleOf cease callHelp stepFightCrowd closeCrowd crowdFray crowdAwe LINK',
   sf_crowd_say: 'LINE say fightLine linkFightLine',
-  sf_decor: 'DECOR crash dueChoices dueChoose',
+  sf_decor: 'DECOR crash dueChoices dueChoose slickAt',
   spells: 'SPELLS SPELL_KEYS ORDERS CIRCLE_FR MAGE hiddenMage orderOf circleOf charlatan runeKey spellOfKey runeWhy spellsOf markOf spellPower spellCost spellInfo',
   spell_cast: 'CAST pay yields strikeWith nearDead castSpell breakSpell dropCharges wantCast',
   spell_pick: 'SPICO spellPick castKey',
@@ -18931,6 +18931,11 @@ await test('Souffle : le décor prend les coups ; un étal bascule, un brasero v
     if (r.el === 'fire') fire++; if (r.el === 'water') wet++; if (r.w >= 0) { owed++; assert(r.due > 0 && s.ext[r.w].csb === r.due, 'dû'); setNpc(s, 0, { copper: 50 }); assert(dueChoices(s, r.w)[0].k === 'csb:pay'); const c = getNpc(s, r.w, {}).copper | 0; dueChoose(s, r.w, 'csb:pay'); assert(getNpc(s, 0, {}).copper === 50 - r.due && getNpc(s, r.w, {}).copper === c + r.due && !dueChoices(s, r.w), 'payé'); }
     const o2 = objAt(s, x + 1, y); M.movables.shift(s, o2, o2.hx, o2.hy, -1); assert(!displaced(s).length, 'remis en place, il se redresse'); }
   assert(felled >= 4 && owed > 0, JSON.stringify({ kinds, felled, fire, wet, owed })); const s = await breathWorld(3101, {}); M.sf_core.openBreath(s); s.settings.souffle = false; assert(crash(s, 0, 1, 40, 40) === null, 'ancien combat intact');
+});
+await test('Souffle : la boue et la neige trahissent un grand coup perdu ou une esquive ; au sec, ou sur quatre pattes, non', async () => {
+  const { slickAt } = M.sf_decor, { commit, openBreath } = M.sf_core, { getCell, setCell } = M.grid, { elanOf } = M.sf_mods, s = await breathWorld(3105, {}), n = getNpc(s, 1, {}), put = (g) => setCell(s.grid, n.gridX, n.gridY, (getCell(s.grid, n.gridX, n.gridY) & ~15) | g); openBreath(s); s.rng = () => 0;
+  put(1); s.weather = 0; assert(!slickAt(s, n.gridX, n.gridY) && !commit.slip(s, 1, 'slip'), 'au sec'); s.weather = 2; const e0 = elanOf(s, 1); assert(slickAt(s, n.gridX, n.gridY) === 'mud' && commit.slip(s, 1, 'slip') && elanOf(s, 1) === e0 - 1, 'la boue');
+  const ev = s.events[s.events.length - 1]; assert(ev.t === 'slip' && ev.on === 'mud' && ev.idx === 1, 'dit'); put(2); assert(!slickAt(s, n.gridX, n.gridY), 'le pavé tient'); s.weather = 0; put(7); assert(slickAt(s, n.gridX, n.gridY) === 'snow'); setNpc(s, 1, { bitFlags: n.bitFlags | M.data_world.MATH_CAPS.FLAGS.BEAST }); assert(!commit.slip(s, 1, 'slip'), 'quatre pattes'); s.rng = () => 0.99; setNpc(s, 1, { bitFlags: n.bitFlags }); assert(!commit.slip(s, 1, 'side'), 'une fois sur cinq');
 });
 const mageWorld = async (seed, o = {}) => { // le héros initié (ordre, runes, Cercle) face à un homme d'armes
   const s = await breathWorld(seed, Object.assign({ gap: 3, plain: true }, o)), e = s.ext[0], DS = M.disciplines; e.ord = o.ord === undefined ? 'f' : o.ord; e.dx = Array(7).fill(0); e.dx[6] = DS.xpFor(o.lvl || 30); e.dg = (o.gates ?? 1) << 24; e.inv = Object.assign({}, o.inv || { rn_spark: 1, rn_gust: 1, rn_glow: 1 }); return s;

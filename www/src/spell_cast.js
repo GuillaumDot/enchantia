@@ -42,7 +42,7 @@ export function yields(s, i, t, held = 0) {
   return Math.max(0.05, Math.min(0.95, CAST.will + discLevel(s, i, D.CERCLE) * 0.004 + held * CAST.held - d.level * CAST.lvl - (d.moral - 128) / 500 + (d.fatigue > 130 ? 0.12 : 0) - (/^(stoic|grim|proud|hardy)$/.test(T) ? 0.15 : /^(dreamy|gentle)$/.test(T) ? -0.12 : 0) - (s.combat ? elanOf(s, t) * 0.04 : 0)));
 }
 function push(s, i, t, steps) { // il est emporté, et ce qu'il rencontre le reçoit
-  const cb = s.combat; for (let k = 0; k < steps && alive(s, t); k++) { const to = shoveInto(s, getNpc(s, i, A), getNpc(s, t, B), t), m = { fire: [10, 17], drop: [3, 12], wall: [6, 11], body: [3, 5] }[to.into] || [0, 0]; const r = envExec(s, cb, 0, i, { kind: 'shove', targetIdx: t }, { hit: 101, min: m[0], max: m[1] }); if (r.lethal || to.into) return to.into || 'dead'; } return '';
+  const cb = s.combat; for (let k = 0; k < steps && alive(s, t); k++) { const to = shoveInto(s, getNpc(s, i, A), getNpc(s, t, B), t), m = { fire: [10, 17], drop: [3, 12], wall: [6, 11], body: [3, 5] }[to.into] || [0, 0]; const n0 = s.events.length, r = envExec(s, cb, 0, i, { kind: 'shove', targetIdx: t }, { hit: 101, min: m[0], max: m[1] }); for (let q = n0; q < s.events.length; q++) if (s.events[q].t === 'shove') s.events[q].sp = 'gust'; if (r.lethal || to.into) return to.into || 'dead'; } return '';
 }
 // L'effet du sort k de i sur t, à la force pow (spells.spellPower). Rend { hit, dmg?, into?, sl? }.
 export function strikeWith(s, i, k, t, pow, held = 0) {

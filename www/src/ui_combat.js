@@ -139,7 +139,7 @@ function line(s, e) {
   if (e.t === 'hit') return [me(e.a) ? 'me' : side(s, e.a), `${vs(e.a, e.d, 'touchez', 'touche')}${PART[e.part] || ''} : ${e.dmg}${e.crit ? ' — CRITIQUE' : ''}`];
   if (e.t === 'miss') { if (e.far) return ['dim', `${A(e.a)} ${me(e.a) ? 'frappez' : 'frappe'} dans le vide`]; if (!guarding(s, e.d)) return ['dim', vs(e.a, e.d, 'ratez', 'rate')]; const g = guardUp(s, e.d); return [me(e.d) ? 'me' : 'dim', `${A(e.d)} ${me(e.d) ? g.you : g.he} le coup${me(e.a) ? '' : ' de ' + A(e.a)}`]; } // la Parade a tenu : bloqué, paré, esquivé (guard_up.js)
   if (e.t === 'block') return [me(e.d) ? 'me' : 'dim', `${e.by === 'shield' ? (me(e.d) ? 'Votre bouclier pare' : `Le bouclier (${A(e.d)}) pare`) : me(e.d) ? 'Votre casque amortit' : `Le casque (${A(e.d)}) amortit`} : −${e.saved}`];
-  if (e.t === 'shove') return [me(e.a) ? 'me' : side(s, e.a), e.ok ? `${vs(e.a, e.d, 'poussez', 'pousse')}${INTO[e.into] || ''}` : `${A(e.d)} ${me(e.d) ? 'tenez' : 'tient'} bon face à la poussée`];
+  if (e.t === 'shove') return e.sp && !e.into ? null : [me(e.a) ? 'me' : side(s, e.a), e.ok ? `${vs(e.a, e.d, 'poussez', 'pousse')}${INTO[e.into] || ''}` : `${A(e.d)} ${me(e.d) ? 'tenez' : 'tient'} bon face à la poussée`];
   if (e.t === 'guard') return [me(e.idx) ? 'me' : 'dim', `${A(e.idx)} ${me(e.idx) ? 'levez' : 'lève'} ${me(e.idx) ? 'votre' : 'sa'} garde`];
   if (e.t === 'throw') return [me(e.a) ? 'me' : side(s, e.a), `${A(e.a)} ${me(e.a) ? 'lancez' : 'lance'} une pierre sur ${me(e.d) ? 'vous' : A(e.d)}`];
   if (e.t === 'stagger') return ['dim', `${A(e.idx)} ${me(e.idx) ? 'êtes déséquilibré' : 'est déséquilibré'} : −${e.ap} PA`];

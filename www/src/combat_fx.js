@@ -41,12 +41,12 @@ export function bodyLine(s, e, A, me) {
     case 'pain': return [cls(e.idx), `${v(e.idx, ...(HURT[e.why] || ['souffrez', 'souffre']))} : −${e.dmg}`];
     case 'behead': return ['dead', (s.settings.gore | 0) >= 2 ? `La tête de ${A(e.idx)} roule au sol` : `${A(e.idx)} est tué net`];
     case 'terror': return e.n ? ['me', `L'effroi saisit ${e.n > 1 ? 'ses compagnons' : 'son compagnon'}`] : null;
-    case 'down': return ['dead', me(e.idx) ? 'Vous êtes à terre : vos alliés ont 3 tours pour vous relever' : `${A(e.idx)} est à terre`];
-    case 'revive': return ['me', e.by >= 0 ? `${who(e.by)} ${me(e.by) ? 'relevez' : 'relève'} ${me(e.idx) ? 'vous' : A(e.idx)}` : v(e.idx, 'vous relevez', 'se relève') + ', en sang'];
+    case 'down': return ['dead', me(e.idx) ? s.combat && s.combat.sfm ? 'Vous êtes à terre : feignez, rampez, implorez, ou tenez jusqu\'aux vôtres' : 'Vous êtes à terre : vos alliés ont 3 tours pour vous relever' : `${A(e.idx)} est à terre`];
+    case 'revive': return ['me', e.by >= 0 ? me(e.idx) && !me(e.by) ? `${who(e.by)} vous relève` : `${who(e.by)} ${me(e.by) ? 'relevez' : 'relève'} ${me(e.idx) ? 'vous' : A(e.idx)}` : v(e.idx, 'vous relevez', 'se relève') + ', en sang'];
     case 'react': return e.k === 'parry' ? [cls(e.a), `${v(e.a, 'parez', 'pare')} : −${e.saved}`] : [me(e.a) ? 'me' : 'foe', e.k === 'opp' ? `Attaque d'opportunité : ${v(e.a, 'frappez', 'frappe')} ${me(e.d) ? 'vous' : A(e.d)} qui s'éloigne` : `${v(e.a, 'guettiez', 'guettait')} : le coup part sur ${me(e.d) ? 'vous' : A(e.d)}`];
     case 'watch': return ['dim', v(e.idx, 'guettez', 'se tient aux aguets')];
     case 'lob': return [cls(e.a), `${v(e.a, 'lancez', 'lance')} ${LOB_FR[e.item] || ''}`];
-    case 'slip': return ['dim', v(e.idx, 'glissez', 'glisse') + ' dans l\'huile : −2 PA'];
+    case 'slip': return ['dim', v(e.idx, 'glissez', 'glisse') + (e.on ? e.on === 'snow' ? ' sur la neige' : ' dans la boue' : ' dans l\'huile') + ' : −2 PA'];
     case 'explosion': return ['dead', 'Coup de grisou !'];
     case 'cover_break': return ['dim', 'Le couvert vole en éclats'];
     case 'bash': return [cls(e.a), v(e.a, 'frappez', 'frappe') + (e.broken ? ' l\'obstacle, qui cède' : ' l\'obstacle')];
@@ -81,7 +81,7 @@ export function feedBodyFx(app, ev) {
       case 'pain': { const m = say(e.idx, e.why === 'bleed' ? 'bleed' : 'damage', `−${e.dmg}`); if (m && e.why !== 'bleed') spawnParticles(ctx.vfx, PAIN_EL[e.why] || 'fire', m.position.x, m.position.y + 0.8, m.position.z, 6, 0.4, 1.4); break; }
       case 'behead': if (gore >= 2) say(e.idx, 'sever', 'Décapité'); sync(app, e.idx); break;
       case 'terror': if (e.n) say(e.by, 'signal', 'Effroi !'); break;
-      case 'down': say(e.idx, 'signal', 'À terre'); if (e.idx === s.playerIdx) toast(app, 'À terre ! Vos alliés ont 3 tours pour vous relever.'); break;
+      case 'down': say(e.idx, 'signal', 'À terre'); if (e.idx === s.playerIdx) toast(app, s.combat && s.combat.sfm ? 'À terre ! Tout n\'est pas perdu.' : 'À terre ! Vos alliés ont 3 tours pour vous relever.'); break;
       case 'revive': { const m = say(e.idx, 'heal', 'Relevé'); if (m) { m.userData.keepVisible = false; playAction(m, 'idle'); } sync(app, e.idx); break; }
       case 'react': say(e.a, e.k === 'parry' ? 'block' : 'crit', e.k === 'parry' ? 'Parade' : e.k === 'opp' ? 'Opportunité !' : 'Aux aguets !'); break;
       case 'watch': say(e.idx, 'signal', 'Aux aguets'); break;
