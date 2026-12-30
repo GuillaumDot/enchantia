@@ -1750,6 +1750,11 @@ Object.assign(EXPORTS, {
   merc_tick: 'installMercs stepMercs mercCheck mercLine',
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
+// >>> gens du fond : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('mine_folk'); ALL.push('mine_folk');
+Object.assign(EXPORTS, {
+  mine_folk: 'DWELL dwell stepDwell' });
+// <<< gens du fond
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -16450,6 +16455,22 @@ await test('Mines, en ouvrir une : le héros au flanc d\'un versant (cadre de bo
   assert(T && V.made && V.m.by === T.id, 'un bourg ouvre sa mine'); const hands = M.mine_crew.crewBelow(s, V); assert(hands.length >= 2 && hands.every((i) => s.ext[i].mj === 'hewer' && s.ext[i].town === T.id), 'ses propres gens y descendent : ' + hands.length);
   const g = E.townOf(s, T.id).g, k = V.ore === 'coal' ? 12 : 7, a = g[k]; F.stepFoundDay(s); assert(g[k] > a, 'le bourg en vit'); assert(s.w.mf.length <= F.FOUND.towns + F.FOUND.mine, 'pas plus de mines que prévu'); assert((await import(SRC + 'map_data.js')).knownPlaces(s).some((x) => x.kind === 'mine' && x.name === U.name), 'la sienne est sur la carte');
   const b = await M.save.saveLocalTlv(s); assert(b.bytes.length < SC.SIM.SAVE_MAX, 'sauvegarde : ' + b.bytes.length); const sc = await src('sim_core'), im = await src('input_move'), mn = await src('main'); assert(/stepMineCrew\(s/.test(sc) && /stepMineGfx\(app/.test(im) && /feedMineFx\(app/.test(mn), 'branché');
+});
+await test('Mines peuplées : dans chaque mine, dès l\'étage où l\'on arrive, quelqu\'un ou une bête, avec sa raison d\'être ; une vieille partie déjà passée par là aussi ; la nuit, trois jours après, et reprise par d\'autres une fois vidée', async () => {
+  const { SC, s, p, W, go } = await undergroundWorld(), MM = M.mine_map, UN = M.under, MF = M.mine_folk, ML = M.mine_life, ND = await import(SRC + 'needs.js'), FI = await import(SRC + 'fauna_life.js'), at = (U, k = 0) => { const L = []; for (let i = 0; i < s.npcCount; i++) { if (i === p) continue; const n = getNpc(s, i, {}); if (n.bitFlags & FL.ALIVE && UN.depthOf(n.gridX) && (!k || UN.depthOf(n.gridX) === k) && MM.mineAt(s, n.gridX, n.gridY) === U) L.push(i); } return L; };
+  const R = MM.ugOf(s).list.filter((U) => !U.made), tend = () => setNpc(s, p, { hp: 100, hunger: 0, thirst: 0, cold: 0, fatigue: 0 }); assert(R.length >= 5, 'des mines : ' + R.length); const wild = R.filter((U) => U.wild);
+  M.mine_map.ugState(s, wild[1])[MM.UGS.seen] |= ML.MLIFE.seen; // celle-ci a été visitée avant cette version, et elle était vide
+  let people = 0, beasts = 0; for (const U of R) {
+    s.minute = 1400; s.combat = null; tend(); assert(go(U).ok, U.name); const L = at(U, 1), g = W.gateOf(U), near = Math.min(...L.map((i) => { const n = getNpc(s, i, {}); return Math.hypot(n.gridX - g[0], n.gridY - g[1]); })); // 23 h 20 : même la nuit
+    assert(L.length >= 1 && near <= 20, `${U.name} (${U.wild ? ML.fateOf(s, U) : 'active'}) vide à l'arrivée : ${L.length}, au plus près ${near}`);
+    for (const i of at(U)) { const e = s.ext[i], b = getNpc(s, i, {}).bitFlags & FL.BEAST; if (b) beasts++; else people++; if (U.wild) { const c = M.causes.causeOf(s, i); assert(c && c.line.includes('sous terre'), 'une raison d\'être : ' + (c && c.line)); } else assert(e.mj || e.kind, 'métier ou bête'); }
+    if (U.wild && ML.fateOf(s, U) !== 'dead') assert(at(U, 1).some((i) => s.ext[i].pit === U.key && s.ext[i].mj === 'hewer') && M.mine_props.propsOf(U).frames.some((f) => f[5] === 2), 'des mineurs sans maître et leur lampe : ' + U.name);
+    const n = at(U).length; go(U); assert(at(U).length === n, 'une seule fois');
+  }
+  assert(people >= 2 && beasts >= R.length, 'gens et bêtes : ' + [people, beasts]); const U0 = wild.find((U) => ML.fateOf(s, U) !== 'dead') || wild[0], o = W.mouthOf(s, U0); setNpc(s, p, { gridX: o[0] + 200 * (o[0] > 0 ? -1 : 1), gridY: o[1] }); tend(); s.combat = null; const was = new Map(R.map((U) => [U, at(U).length]));
+  for (let d = 0; d < 3; d++) { for (let h = 0; h < 24; h++) { s.minute = h * 60; if (!h) s.day++; MF.stepDwell(s, ML.fateOf); ND.stepNeeds(s); FI.stepFaunaHour(s, M.causes.groupsOf(s, true), s.w.cz.g, h); M.mine_crew.stepMineCrew(s, 1); } }
+  for (const U of wild) assert(at(U).length >= was.get(U) - 1 && at(U).every((i) => getNpc(s, i, {}).hunger < 200), `trois jours après, ${U.name} vit encore : ${was.get(U)} -> ${at(U).length}`);
+  for (const i of at(U0)) setNpc(s, i, { hp: 0, bitFlags: (getNpc(s, i, {}).bitFlags & ~FL.ALIVE) | FL.DEAD }); let d = 0; for (; d < 40 && !at(U0).length; d++) { s.day++; MF.stepDwell(s, ML.fateOf); } assert(at(U0).length > 0 && d > 0, 'une mine vidée est reprise : ' + d + ' jours');
 });
 // <<< tests mines du sous-sol
 // >>> tests textile
