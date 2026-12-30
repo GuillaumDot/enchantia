@@ -44,7 +44,7 @@ export function fateOf(s, cb) {
   const me = s.playerIdx, p = Object.assign({}, getNpc(s, me, A)), H = cb.hf || {}, V = victors(s, cb), last = cb.downBy && cb.downBy[me], by = V.some((v) => v[0] === last) ? last : V.length ? V[0][0] : -1, r = s.rng(), aid = () => helperOf(s, p.gridX, p.gridY, by) >= 0;
   const alone = (k) => ({ k: k === 'left' && r < 0.45 && aid() ? 'tended' : k, by }); if (by < 0) return alone(aid() ? (r < 0.7 ? 'tended' : 'left') : 'left'); if (H.crawl && V[0][1] >= 5) return alone('left'); // il s'est traîné hors de leur vue
   const n = getNpc(s, by, B), e = s.ext[by] || {}, kind = kindOfFoe(s, by); if (kind !== 'man') { if (H.feign > 0) return alone('left'); const eats = kind === 'ghoul' || (kind === 'wolf' && (n.hunger | 0) > FATE.hungry); return eats && r < (kind === 'ghoul' ? 0.6 : 0.3) ? { k: 'dead', by } : { k: 'mauled', by }; }
-  const side = sideOf(s, by, n), T = placeNear(p.gridX, p.gridY, 60), tn = e.town ?? (T ? T.id : undefined); if (side === SIDE.TOWN) { const d = tn !== undefined ? duesOf(s, tn) : null; return isGuard(s, by, n) && d && d.lvl > 0 ? { k: 'jailed', by, tn, days: Math.max(1, d.lvl) } : alone('left'); }
+  const side = sideOf(s, by, n), T = placeNear(p.gridX, p.gridY, 60), tn = e.town ?? (T >= 0 ? T : undefined); if (side === SIDE.TOWN) { const d = tn !== undefined ? duesOf(s, tn) : null; return isGuard(s, by, n) && d && d.lvl > 0 ? { k: 'jailed', by, tn, days: Math.max(1, d.lvl) } : alone('left'); }
   const M = mercyOf(s, by, me), oath = /^(sworn|blood|contract)$/.test(M.why); if (H.feign > 0) return alone(oath ? 'left' : 'robbed'); if (M.r === 'refuse' && oath && !(H.beg && M.why !== 'contract' && r < FATE.beg / 100)) return { k: 'dead', by };
   if (M.r === 'spare' || (M.r === 'hunt' && r < 0.5) || (H.beg && r < FATE.beg / 100)) return alone('left'); const C = campOf(s, by), tk = traitsOf(s, by).temper.k;
   if (M.r === 'refuse' && C && C.n > 1 && cheb(p, C.x, C.y) <= FATE.camp) return SELL[tk] && r < 0.6 ? { k: 'sold', by } : { k: 'taken', by }; if (SELL[tk] && r < 0.18) return { k: 'sold', by }; return { k: 'robbed', by };
@@ -80,16 +80,16 @@ function wakeAs(s, f) {
   s.events.push({ t: 'body', idx: me, k: 'woke', why: k, robbed: took.c, w: took.w, by: who, place, mins: r.mins, tick: s.tick }); return k;
 }
 function sell(s, n) { // vendu loin d'ici : on le lâche aux portes d'un autre bourg
-  const here = placeNear(n.gridX, n.gridY, 60), L = SETTLEMENTS.filter((t) => t.kind !== 'cross' && !(here && here.x === t.x && here.y === t.y)).sort((a, b) => Math.hypot(a.x - n.gridX, a.y - n.gridY) - Math.hypot(b.x - n.gridX, b.y - n.gridY)), t = L[Math.min(L.length - 1, (hash2D(s.day, n.gridX) >>> 0) % 2)]; if (!t) return -1;
+  const here = placeNear(n.gridX, n.gridY, 60), L = SETTLEMENTS.filter((t) => t.kind !== 'cross' && t.id !== here).sort((a, b) => Math.hypot(a.x - n.gridX, a.y - n.gridY) - Math.hypot(b.x - n.gridX, b.y - n.gridY)), t = L[Math.min(L.length - 1, (hash2D(s.day, n.gridX) >>> 0) % 2)]; if (!t) return -1;
   put(s, t.x + (t.r | 0) + 2, t.y); const me = s.playerIdx; setNpc(s, me, { copper: 2 }); return SETTLEMENTS.indexOf(t);
 }
 
 // Prisonnier : il peut marcher un peu ; qui s'éloigne sous l'œil d'un geôlier est ramené, puis combattu. Assez loin, ou les jours passés, il est libre.
 function captive(s, e) {
-  const [g, x, y, end, seen] = e.cap, me = s.playerIdx, p = Object.assign({}, getNpc(s, me, A)), d = cheb(p, x, y); let eye = -1, any = 0;
-  for (let i = 0; i < s.npcCount; i++) { if (!s.ext[i] || s.ext[i].grp !== g || i === me) continue; const n = getNpc(s, i, B); if (!(n.bitFlags & FL.ALIVE)) continue; if (cheb(n, x, y) < 24) any++; if (!(n.bitFlags & FL.ASLEEP)) { if (d <= FATE.leash) s.ext[i].calm = Math.max(s.ext[i].calm | 0, s.tick + 40); if (cheb(n, p.gridX, p.gridY) <= FATE.eye - (p.posture % 3) * 2) eye = i; } }
+  const [g, x, y, end, seen] = e.cap, me = s.playerIdx, p = Object.assign({}, getNpc(s, me, A)), d = cheb(p, x, y); let eye = -1, any = 0, one = -1; // qui veille ; combien ; l'un d'eux
+  for (let i = 0; i < s.npcCount; i++) { if (!s.ext[i] || s.ext[i].grp !== g || i === me) continue; const n = getNpc(s, i, B); if (!(n.bitFlags & FL.ALIVE)) continue; if (cheb(n, x, y) < 24) { any++; one = i; } if (!(n.bitFlags & FL.ASLEEP)) { if (d <= FATE.leash) s.ext[i].calm = Math.max(s.ext[i].calm | 0, s.tick + 40); if (cheb(n, p.gridX, p.gridY) <= FATE.eye - (p.posture % 3) * 2) eye = i; } }
   if (!any || d >= FATE.far) { delete e.cap; s.events.push({ t: 'captive', k: 'free', idx: me, by: g, tick: s.tick }); return; }
-  if (s.day >= end && d <= FATE.leash) { delete e.cap; e.fate = ['sold', eye, s.tick, -1, 0]; s.events.push({ t: 'captive', k: 'sold', idx: me, by: eye, tick: s.tick }); return; }
+  if (s.day >= end && d <= FATE.leash) { delete e.cap; const by = eye >= 0 ? eye : one; e.fate = ['sold', by, s.tick, -1, 0]; s.events.push({ t: 'captive', k: 'sold', idx: me, by, tick: s.tick }); return; }
   if (d <= FATE.leash || eye < 0 || s.combat) return; e.cap[4] = seen + 1; s.events.push({ t: 'captive', k: 'caught', idx: me, by: eye, n: seen + 1, tick: s.tick });
   if (seen < 1) { setNpc(s, me, { hp: Math.max(1, p.hp - 6) }); put(s, x, y); } else { delete e.cap; for (const i of groupsOf(s, true).G.get(g).ids) { const q = ext(s, i); q.calm = 0; } provoke(s, eye, true); enterCombat(s, eye); } // la seconde fois, ils n'ont plus de patience
 }
