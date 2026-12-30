@@ -5,7 +5,7 @@
 // montée, les mains sur les genoux, le buste plié (gardé en marchant).
 const K = (s) => s.replace(/\n\s*/g, '');
 const CUP = 'ua:-1.3,-1,.1 fa:-1.95 ha:.1 ch:.08 hd:.12'; // mains jointes devant la bouche
-const BED = 'hp:-1.57,0,0,0,-.82,0 sp:-.05 ch:0 hd:.1,.3 uaL:.05,-1.4,.15 faL:-1.4 uaR:0,-.5,.3 faR:-.12 thL:-.15,0,.1 shL:.3 thR:0,0,.12 shR:.05';
+const BED = 'hp:-1.57,0,0,0,-.82,0 sp:-.05 ch:0 hd:.1,.3 uaL:.05,-1.4,.15 faL:-1.4 uaR:.32,-.14,.29 faR:-.22 thL:-.15,0,.1 shL:.3 thR:0,0,.12 shR:.05';
 const SIDE = 'hp:-1.57,.55,0,0,-.78,0 sp:-.1 ch:.08 hd:.18,.1 uaL:-.3,-1.1,.3 faL:-1.2 uaR:-.4,-.6,.2 faR:-.5 thL:-.55,0,.05 shL:.8 thR:-.35,0,.12 shR:.6';
 const FRZ = 'ua:-.18,0,-.22 fa:-.95 ha:.15 ch:-.05 nk:-.04 hd:-.06';
 const KNEE = 'ua:-.62,0,.12 fa:-.18 ha:.1 ch:.62 nk:-.18 hd:-.22';
@@ -21,10 +21,7 @@ export const P2_CLIPS = {
     .44|nk:-.06 hd:-.08,.03 haL:.12 haR:.22;.62|ch:-.09 uaL:-.17,0,-.2 uaR:-.2,0,-.24 faL:-.93 faR:-.99 haL:.22 haR:.1;
     .88|ch:-.06 nk:-.03 hd:-.04,-.03 haL:.08 haR:.18;1.08|ch:-.04 ua:-.19,0,-.22 fa:-.96 haL:.16 haR:.14`) },
   // Le dormeur se tourne à demi (1,4 s) : tête puis buste puis bassin, et retour en chaîne sur le dos
-  sleep_turn: { d: 1.4, in: 0.4, out: 0.4, k: K(`0|${BED} haL:0 haR:0;.22|hd:.16,.14 ch:.04 uaL:-.18,-1.25,.24 faL:-1.3 haL:.18;
-    .38|${SIDE} haL:.24 haR:-.18;.72|${SIDE} hd:.21,.04 ch:.09 haL:.12 haR:-.22;
-    1.02|hp:-1.57,.2,0,0,-.8,0 sp:-.08 thL:-.3,0,.08 shL:.5 thR:-.15,0,.12 shR:.28;
-    1.16|ch:.03 uaL:-.08,-1.32,.2 faL:-1.36 haL:-.1 uaR:-.16,-.55,.26 faR:-.28 haR:.14;1.28|hd:.12,.25;1.4|${BED} haL:0 haR:0`) },
+  sleep_turn: { d: 1.4, in: 0.4, out: 0.4, k: K(`0|${BED} haL:0 haR:0;.22|hd:.16,.14 ch:.04 uaL:-.18,-1.25,.24 faL:-1.3 haL:.18;.38|${SIDE} haL:.24 haR:-.18;.72|${SIDE} hd:.21,.04 ch:.09 haL:.12 haR:-.22;1.02|hp:-1.57,.2,0,0,-.8,0 sp:-.08 thL:-.3,0,.08 shL:.5 thR:-.15,0,.12 shR:.28;1.16|ch:.03 uaL:-.08,-1.32,.2 faL:-1.36 haL:-.1 uaR:.06,-.35,.26 faR:-.28 haR:.14;1.28|hd:.12,.25;1.4|${BED} haL:0 haR:0`) },
   // Main sur l'épaule (3,6 s) : tête qui s'incline, buste puis bras qui se pose avec douceur, respiration, retrait
   hand_shoulder: { d: 3.6, in: 0.25, out: 0.35, k: K(`0|uaR:0,0,.05 faR:-.12 haR:0 ch:0 hd:0;.26|hd:.09,-.08,.06 ch:.06 uaR:-.55,.1,.08 faR:-.28 haR:-.1;
     .54|ch:.12 uaR:-1.32,.22,.06 faR:-.32 haR:.06;.68|uaR:-1.3,.2,.05 faR:-.36 haR:.22 hd:.13,-.12,.09;
