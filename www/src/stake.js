@@ -60,6 +60,7 @@ const RULES = Object.freeze({
   // la loi et le guet : lui, ou les siens, d'un côté ou de l'autre
   ...all('judged blood_price law_wanted captured law_pardon law_bribe confess sentence hanged takedown pilfer', (s, e) => his(s, e) || npc(s, e.a) || npc(s, e.d)), hall: his, lock: (s, e) => (e.k === 'spot' ? at(s, e.x, e.y, 3) : true),
   guild: (s, e) => (e.k === 'heist' ? here(s, { town: e.p }) : e.k !== 'bust' || !!e.kn || here(s, { town: e.p })),
+  ost: (s, e) => /^(free|pay|share|far|desert|traitor)$/.test(e.k) || (s.ext[s.playerIdx] || {}).ost !== undefined || here(s, e) || town(s, e.to) || npc(s, e.idx), // LINK : batailles (ost_lines.js) : soldat de l'ost, son bourg, un des siens ; sinon, une armée se voit
   ward: (s, e) => (e.k === 'alarm' ? e.what === 'hero' || e.tg === s.playerIdx || npc(s, e.tg) || town(s, e.p) : e.k === 'burgled' ? town(s, e.p) : e.k === 'thief' ? npc(s, e.idx) : false),
   moot: (s, e) => !MOOT[e.k] || MOOT[e.k](s, e), ghost_rise: (s, e) => !e.seen, ghost_rest: (s, e) => e.how === 'avenge' || quests(s).some((q) => q.kind === 'spectre' && near(e.x, e.y, q.x, q.y, 40)), // le mort qu'il voit n'a pas besoin d'être annoncé ; celui qu'il sent, si
   jostle: no, uphand: no, crisis: no
