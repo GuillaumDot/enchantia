@@ -12,10 +12,11 @@ import { PIECE, nextPieces } from './frame.js';
 import { worksOf, openWork, dropWork, liveOf, WORKS, DIR4 } from './works.js';
 import { CREW, isOpenWork, advance } from './work_crew.js';
 import { plotFor } from './plots.js';
+import { wornWork } from './work_wear.js';
 
-// sites : chantiers ouverts à la fois sur l'île ; every : jours entre deux maisons d'un même bourg ; full : habitants d'une maison qui déborde ;
+// sites : chantiers ouverts à la fois sur l'île ; every : jours entre deux maisons d'un même bourg ; full : habitants d'une maison qui déborde ; worn : usure d'une maison habitée qui fait venir une équipe ;
 // coin : cuivres par heure de bras ; keep : cuivres par habitant que la caisse garde ; first : chantiers déjà commencés au premier jour, et leur avance (part des pièces déjà posées)
-export const WBUILD = Object.freeze({ sites: 5, every: 9, full: 5, coin: 0.6, keep: 3, first: Object.freeze([0.45, 0.15, 0.75]) });
+export const WBUILD = Object.freeze({ sites: 5, worn: 45, every: 9, full: 5, coin: 0.6, keep: 3, first: Object.freeze([0.45, 0.15, 0.75]) });
 const FL = MATH_CAPS.FLAGS, N = {}, NOT = /^(soldier|captain|watch|scout|carter|child|site|king|beggar|court|mayor|merc)$/;
 
 // Le foyer du bourg tid qui a le plus besoin d'un toit : { i (son chef), why: 'none' | 'full', n } ou null.
@@ -41,6 +42,14 @@ export function townHouse(s, tid, force = false) {
   const c = quoteWork(s, q).pay; if (!force && t.c - c < WBUILD.keep * t.pop) { dropWork(s, q); return null; } t.c -= c; q.pay = c; return q; // q.pay : la paie de l'équipe, mise de côté
 }
 
+// Une maison du bourg à relever : celle, habitée, qui est la plus abîmée ; une équipe y passe, payée sur la caisse. Retourne l'ouvrage, ou null.
+townHouse.mend = (s, tid) => {
+  const T = SETTLEMENTS[tid], t = T && T.r > 0 ? townOf(s, tid) : null, L = s.w && s.w.lots; if (!t || !L || !(t.pop > 0) || worksOf(s).some((q) => q.t === tid && q.cw && isOpenWork(s, q) && !q.b)) return null;
+  const H = new Set(); for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.town === tid && e.house && i !== s.playerIdx) H.add(e.house[0] * 4096 + e.house[1]); }
+  let key = -1, bw = WBUILD.worn; for (const k in L) if (L[k] >= bw && H.has(+k)) { bw = L[k]; key = +k; } if (key < 0) return null;
+  const q = wornWork(s, key); if (!q || q.cw) return null; const c = quoteWork(s, q).pay; if (t.c - c < WBUILD.keep * t.pop) return null; t.c -= c; q.pay = c; q.cw = bw >= 100 ? 4 : 2; s.events.push({ t: 'work_mend', id: q.i, x: q.x, y: q.y, town: tid, tick: s.tick }); return q;
+};
+
 // Le foyer pour qui l'on a bâti prend possession des lieux (tap work_done).
 export function moveIn(s, q) {
   const e = q.f >= 0 ? s.ext[q.f] : null, d = DIR4[q.r]; if (!e || q.f === s.playerIdx || !(getNpc(s, q.f, N).bitFlags & FL.ALIVE)) return 0;
@@ -55,12 +64,12 @@ export function feedWorks(s, ev) { // écoute du cœur (s.taps)
 // Chaque jour (sim_core.simDay) : un bourg à la fois regarde s'il manque un toit.
 export function stepTownBuild(s) {
   if (worksOf(s).filter((q) => q.cw && isOpenWork(s, q)).length >= WBUILD.sites) return null;
-  const TT = SETTLEMENTS.filter((t) => t.r > 0); for (let k = 0; k < 2; k++) { const q = townHouse(s, TT[(s.day * 2 + k) % TT.length].id); if (q) return q; } return null;
+  const TT = SETTLEMENTS.filter((t) => t.r > 0); for (let k = 0; k < 2; k++) { const id = TT[(s.day * 2 + k) % TT.length].id, q = townHouse.mend(s, id) || townHouse(s, id); if (q) return q; } return null;
 }
 // Premier jour d'une partie : des maisons sont déjà en chantier dans les bourgs les plus proches du héros, à des stades différents.
 export function firstWorks(s) {
   if ((s.w && s.w.wk) || s.playerIdx < 0) return 0; const p = getNpc(s, s.playerIdx, N), px = p.gridX, py = p.gridY; let k = 0;
   const TT = SETTLEMENTS.filter((t) => t.r > 0 && (townOf(s, t.id) || {}).pop > 12).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py));
   for (const T of TT.slice(0, WBUILD.first.length)) { const q = townHouse(s, T.id, true); if (!q) continue; for (let h = 0; h < 300 && nextPieces.done(liveOf(s, q).F, liveOf(s, q).a) < WBUILD.first[k]; h++) advance(s, q, 30); k++; }
-  return k;
+  s.events = s.events.filter((e) => !/^work_/.test(e.t)); return k; // bâti avant l'arrivée du héros : il n'en a rien vu ni entendu
 }

@@ -55,13 +55,13 @@ function muster(s, it, m) {
   for (const [rk, , i] of L.slice(0, band >= 0 ? CROWD.band : all ? L.length : CROWD.max)) { const c = seat.shift(); if (!c) break; put(i, c, 'crowd', [m.x, m.y], rk); }
   T.at.set(it.i, me); return me;
 }
-// Un bourg entier se serre sans se croiser : deux qui n'y sont pas encore échangent leurs places si l'on marche moins ; la séance ouverte, qui a
-// trouvé une case libre devant l'estrade y reste.
+// Un bourg entier se serre sans se croiser : deux qui n'y sont pas encore échangent leurs places si l'on marche moins ; la séance prête à
+// s'ouvrir, qui a trouvé une case libre devant l'estrade y reste.
 function settle(s, T, L, m, dt) {
   const A = []; for (const i of L) { const q = T.G.get(i), n = q && q.role === 'crowd' && getNpc(s, i, N); if (n) A.push([q, n.gridX, n.gridY]); }
   const far = (a, q) => cheb(a[1], a[2], q.x, q.y);
   for (let j = 0; j < A.length; j++) for (let k = j + 1; k < A.length; k++) { const a = A[j], b = A[k], p = a[0], q = b[0]; if (p.rk !== q.rk || far(a, p) + far(b, q) <= far(a, q) + far(b, p)) continue; const x = p.x, y = p.y; p.x = q.x; p.y = q.y; q.x = x; q.y = y; p.w = q.w = null; }
-  if (dt < 0) return; const free = new Map(mootAt.wide(m).map((c, k) => [c[0] * 65536 + c[1], k])); for (const [q] of A) free.delete(q.x * 65536 + q.y);
+  if (dt < -2) return; const free = new Map(mootAt.wide(m).map((c, k) => [c[0] * 65536 + c[1], k])); for (const [q] of A) free.delete(q.x * 65536 + q.y);
   for (const a of A) { const q = a[0], k = a[1] * 65536 + a[2]; if (far(a, q) && free.has(k)) { free.delete(k); q.x = a[1]; q.y = a[2]; q.w = null; } }
 }
 // Crochet stepMoots.crowd, chaque minute de l'affaire : la foule se forme dès que le héros approche, et chacun est où il doit être.

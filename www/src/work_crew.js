@@ -10,8 +10,11 @@ import { airTemp, transientOf } from './climate.js';
 import { townOf, townTake, GOODS } from './economy.js';
 import { tradeOf } from './livelihood.js';
 import { stepNpcRoutines } from './npc_routine.js';
+import { stepMind } from './mind.js';
 import { PIECE, frameOf, nextPieces } from './frame.js';
-import { worksOf, liveOf, setPieces, finishWork, DIR4 } from './works.js';
+import { clearRubble, BREAK } from './collapse.js';
+import { worksOf, workAt, liveOf, setPieces, finishWork, wallStep, DIR4 } from './works.js';
+import { furnAt } from './interiors.js';
 
 // hands : bras d'une équipe ; dig : minutes d'un tronçon de tranchée ; trade : part d'ouvrage de qui n'est pas du métier ; far : part utile d'une heure au loin ;
 // near : cases autour du héros où seuls comptent les bras qu'on voit ; load : ce qu'une charrette à bras apporte [poutres, planches, pierres, couverture] ;
@@ -34,7 +37,7 @@ export const HALT_FR = Object.freeze({ storm: 'L\'orage arrête le chantier.', f
 export const isOpenWork = (s, q) => (q.b ? q.d === undefined : nextPieces.done(liveOf(s, q).F, liveOf(s, q).a) < 1);
 
 const prog = (L) => L.prog || (L.prog = new Map()), mat = (L) => L.mat || (L.mat = new Set());
-const pays = (q, c) => c.every((n, j) => q.m[j] >= n), take = (q, c, k = 1) => c.forEach((n, j) => { q.m[j] = Math.max(0, Math.round((q.m[j] - n * k) * 100) / 100); });
+const ONE = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]], pays = (q, c) => c.every((n, j) => q.m[j] >= n), take = (q, c, k = 1) => c.forEach((n, j) => { q.m[j] = Math.max(0, Math.round((q.m[j] - n * k) * 100) / 100); });
 export function lacks(s, q) { // matière qui manque pour la phase en cours et la suivante : indices de MATS, la plus pressante d'abord
   const L = liveOf(s, q), D = PIECE[L.F.mat], need = [0, 0, 0, 0], Q = nextPieces(L.F, L.a); for (const i of Q.slice(0, 10)) if (!mat(L).has(i)) D[L.F.part[i]].cost.forEach((c, j) => { need[j] += c; });
   const all = nextPieces.bill(L.F, L.a); for (const i of mat(L)) if (L.a[i] < 2) D[L.F.part[i]].cost.forEach((c, j) => { all[j] -= c; });
@@ -48,7 +51,7 @@ export function draw(s, q, j) {
   const w = k === 'plank' ? Math.min(want / 2, Math.floor(have('wood'))) : 0; return w > 0 && townTake(s, q.t, 'wood', w) ? w * 2 : 0; // plus une planche au bourg : on refend des bûches
 }
 draw.stone = null; // work_stock.js : la carrière et son carreau
-const bring = (s, q, j) => { const n = draw(s, q, j); if (n) { q.m[j] += n; if (q.h) delete q.h; } else if (lacks.now(s, q)) q.h = j === 1 ? 'plank' : j === 2 ? 'stone' : 'wood'; return n; };
+const bring = (s, q, j) => { const n = draw(s, q, j); if (n) { take(q, ONE[j], -n); if (q.h) delete q.h; } else if (lacks.now(s, q)) q.h = j === 1 ? 'plank' : j === 2 ? 'stone' : 'wood'; return n; };
 
 function put(s, q, i, by = -1) { // la pièce i est en place
   const L = liveOf(s, q), was = L.a[i], fix = !q.b || q.d !== undefined || was === 1; prog(L).delete(i); mat(L).delete(i); setPieces(s, q, [i], fix ? 2 : 3);
@@ -64,6 +67,7 @@ export function dig(s, q, m) { const L = liveOf(s, q); L.dug = (L.dug || 0) + m;
 export function advance(s, q, m) {
   const L = liveOf(s, q), D = PIECE[L.F.mat]; let n = 0; q.u = s.day; if (haltOf(s, q) && !q.h) return 0;
   if (q.b && (q.g | 0) < L.F.n) { const w = Math.min(m, (L.F.n - (q.g | 0)) * CREW.dig); dig(s, q, w); m -= w; }
+  if (q.z) { m -= clearRubble.left(q) / BREAK.dig; clearRubble(q, 1e4); L.rev++; }
   for (let g = 0; g < 60 && m > 0; g++) {
     const l = lacks(s, q); if (l.length && (lacks.now(s, q) || m > 30)) { for (const j of l.slice(0, 2)) if (bring(s, q, j)) m -= 12; if (lacks.now(s, q)) break; } // un aller-retour au dépôt
     const Q = nextPieces(L.F, L.a), i = Q.find((k) => mat(L).has(k) || pays(q, D[L.F.part[k]].cost)); if (i === undefined) break;
@@ -87,8 +91,10 @@ export function standFor(s, q, i, who = 0, busy = null) { // la case d'où l'on 
   if (p === 'truss') { const c = frameOf.corner(F, F.foot(i - F.off.truss, who & 1)), sd = who & 1 ? -1 : 1; mx = c[0]; mz = c[1]; nx = F.axis ? sd : 0; nz = F.axis ? 0 : sd; if (F.axis) mz -= Math.sign(mz) || 1; else mx -= Math.sign(mx) || 1; }
   else if (p === 'roof') { const b = (i - F.off.roof) % F.A, sd = (2 * b < F.A - 1) === !F.axis ? 1 : -1; if (F.axis) { mx = sd * F.w; nx = sd; nz = 0; } else { mz = sd * F.dp; nx = 0; nz = sd; } }
   else if (p === 'post' && !F.stone) { mx -= (Math.sign(mx) || 1) * (nx ? 0 : 1); mz -= (Math.sign(mz) || 1) * (nz ? 0 : 1); }
-  for (const o of [1, 3, -1]) { const c = cell(F, at, mx + nx * o, mz + nz * o); if (!s.blocked(c[0], c[1]) && !(busy && busy.has(c[0] * 65536 + c[1]))) { const f = frameOf.world(F, at, mx - nx * 0.5, mz - nz * 0.5); return [c[0], c[1], f[0], f[1], o === 1 ? Math.max(0, h) : 0]; } }
-  return null;
+  const gut = wallStep.open(s, q), ok = (c) => (!s.blocked(c[0], c[1]) || (gut && workAt(s, c[0], c[1]) === q && !furnAt.solid(c[0], c[1]))) && !(busy && busy.has(c[0] * 65536 + c[1])), f0 = frameOf.world(F, at, mx - nx * 0.5, mz - nz * 0.5);
+  for (const o of [1, 3, -1]) { const c = cell(F, at, mx + nx * o, mz + nz * o); if (ok(c)) { return [c[0], c[1], f0[0], f0[1], o === 1 ? Math.max(0, h) : 0]; } }
+  let b = null, bd = 9; for (let k = 0; k < F.n; k++) { const e = frameOf.at(F, F.off.base + k), c = cell(F, at, e[0] + e[3], e[2] + e[4]), d = Math.hypot(e[0] - mx, e[2] - mz); if (d < bd && ok(c)) { bd = d; b = c; } } // mur mitoyen : du plus près qu'on peut
+  return b && [b[0], b[1], f0[0], f0[1], 0];
 }
 const crewAt = (s, q) => { const o = []; for (const r of ((s.wt && s.wt.workAct) || new Map()).values()) if (r.wk === q.i) o.push(r); const h = s.wt && s.wt.help; if (h && h.r && h.id === q.i) o.push(h.r); return o; };
 // L'équipe du jour : des gens du bourg, choisis pour leur métier (un maçon, un bûcheron qui sait équarrir, puis des bras), les plus proches d'abord. idx -> chantier.
@@ -96,7 +102,7 @@ export function crewOf(s) {
   const T = transientOf(s), C = T.wkCrew; if (C && C.d === s.day && C.n === worksOf(s).length) return C.m; const m = new Map(); T.wkCrew = { d: s.day, n: worksOf(s).length, m };
   for (const q of worksOf(s)) {
     if (!q.cw || !isOpenWork(s, q)) continue; const L = [];
-    for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.town !== q.t || m.has(i) || i === s.playerIdx || e.follow || e.jb !== undefined || e.bs !== undefined || !e.work) continue; const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || !(n.bitFlags & FL.CIVIL)) continue; const t = tradeOf(s, i, n, e), k = RANK[t]; if (k) L.push([k * 1000 - Math.hypot(n.gridX - q.x, n.gridY - q.y), i, t]); }
+    for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.town !== q.t || m.has(i) || i === s.playerIdx || e.follow || e.go || e.cart !== undefined || e.jb !== undefined || e.bs !== undefined || !e.work) continue; const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || !(n.bitFlags & FL.CIVIL)) continue; const t = tradeOf(s, i, n, e), k = RANK[t]; if (k) L.push([k * 1000 - Math.hypot(n.gridX - q.x, n.gridY - q.y), i, t]); }
     L.sort((a, b) => b[0] - a[0] || a[1] - b[1]); const got = [], seen = new Set(); for (const o of L) if (got.length < q.cw && (o[2] === 'mason' || o[2] === 'logger') && !seen.has(o[2])) { seen.add(o[2]); got.push(o); } // d'abord un homme de chaque métier
     for (const o of L.sort((a, b) => (b[0] % 1000 + 1000) % 1000 - (a[0] % 1000 + 1000) % 1000)) if (got.length < q.cw && !got.includes(o)) got.push(o); for (const o of got) m.set(o[1], q);
   }
@@ -112,6 +118,7 @@ export function siteJob(s, i, trade, own = null) { // own : le chantier où le h
     if (!isOpenWork(s, q) || cheb(X, Y, q.x, q.y) > CREW.near * 1.6) continue;
     const W = crewAt(s, q), B = new Set(W.map((r) => (r.to || r).sx * 65536 + (r.to || r).sy)), L = liveOf(s, q), F = L.F, D = PIECE[F.mat]; if (W.length >= q.cw && !own) continue; const stop = haltOf(s, q); if (stop && stop !== q.h) continue;
     const [pile, depot] = spotsOf(s, q), at = (c, k) => ({ wk: q.i, x: c[0], y: c[1], sx: c[0], sy: c[1], kind: k });
+    if (q.z && !(q.b && q.d === undefined)) { let o = null; for (let k = 0; k < F.n && !o && W.length < 4; k++) o = standFor(s, q, F.off.base + (k + i * 7) % F.n, 0, B); if (o) return { wk: q.i, pc: -1, live: () => !!q.z, kind: 'wclear', x: o[2], y: o[3], sx: o[0], sy: o[1], sk: 1 }; } // d'abord, déblayer
     if (q.b && (q.g | 0) < F.n) { const k = (q.g | 0) + W.filter((r) => r.kind === 'wdig').length, o = k < F.n && standFor(s, q, k, 0, B); if (o && W.length < 4) return { wk: q.i, pc: k, live: () => (q.g | 0) <= k, kind: 'wdig', x: o[2], y: o[3], sx: o[0], sy: o[1], sk: skillOf(trade, 'digger') }; }
     const l = lacks(s, q), H = W.filter((r) => r.kind === 'whaul'); if (l.length && H.length < (lacks.now(s, q) ? 3 : 1)) { const j = l.find((k) => !H.some((r) => r.j === k)); if (j !== undefined) return { ...at(depot, 'whaul'), j, pile, x: q.x, y: q.y }; }
     if (q.b && (q.g | 0) < F.n) continue;
@@ -134,19 +141,21 @@ siteJob.go = (s, r) => {
 // Il s'arrête (fini, appelé ailleurs, la nuit) : ce qu'il portait encore retourne au tas.
 siteJob.end = (s, r) => {
   const q = worksOf(s).find((w) => w.i === r.wk); if (!q || !r.load) return; const L = liveOf(s, q);
-  if (r.kind === 'whaul') { q.m[r.j] += r.ln; delete q.h; L.rev++; } else if (!r.active && !r.set && mat(L).has(r.pc) && L.a[r.pc] < 2) { mat(L).delete(r.pc); take(q, PIECE[L.F.mat][r.part].cost, -1); } r.load = '';
+  if (r.kind === 'whaul') { take(q, ONE[r.j], -r.ln); delete q.h; L.rev++; } else if (!r.active && !r.set && mat(L).has(r.pc) && L.a[r.pc] < 2) { mat(L).delete(r.pc); take(q, PIECE[L.F.mat][r.part].cost, -1); } r.load = '';
 };
 
-stepNpcRoutines.site = crewOf.post; stepWorks.hero = null; // stepHelp (work_use.js)
+stepNpcRoutines.site = crewOf.post; stepMind.site = siteJob.held = (s, i) => { const q = s.w && s.w.wk && crewOpen(s) && crewOf(s).get(i); return !!q && isOpenWork(s, q) && !haltOf(s, q); }; // le chantier d'abord : ni courses, ni son métier
+stepWorks.hero = null; // stepHelp (work_use.js)
 
 // Chaque pas du cœur (sim_core.simTick), au changement de minute. Retourne les chantiers à l'œuvre.
 export function stepWorks(s, clk) {
   if (!clk || !worksOf(s).length) return 0; if (stepWorks.hero) stepWorks.hero(s); const W = (transientOf(s).workAct || new Map()), p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null; let k = 0;
   for (const r of W.values()) { // les bras qu'on voit
     if (r.wk === undefined || !r.active || r.hero) continue; const q = worksOf(s).find((w) => w.i === r.wk); if (!q) continue;
-    if (r.kind === 'wdig') dig(s, q, r.sk || 1); else if (r.kind === 'wset' && r.k === 1) { r.set = 1; workPiece(s, q, r.pc, r.sk || 1, r.idx); }
+    if (r.kind === 'wdig') dig(s, q, r.sk || 1); else if (r.kind === 'wclear') { clearRubble(q, 1); liveOf(s, q).rev++; } else if (r.kind === 'wset' && r.k === 1) { r.set = 1; workPiece(s, q, r.pc, r.sk || 1, r.idx); }
   }
-  if (!crewOpen(s)) return 0;
+  const wt = transientOf(s), C = wt.wkNear || (wt.wkNear = new Set()); C.clear(); if (!crewOpen(s)) return 0;
+  if (p) for (const [i, q] of crewOf(s)) if (cheb(p.gridX, p.gridY, q.x, q.y) <= CREW.near && siteJob.held(s, i)) C.add(i); // ils viennent de leur champ, même de loin (npc_routine.js)
   for (const q of [...worksOf(s)]) {
     if (!q.cw || !isOpenWork(s, q)) continue; k++; if (p && cheb(p.gridX, p.gridY, q.x, q.y) <= CREW.near) { if (q.h && s.minute % 60 === 0) delete q.h; continue; } // à vue : personne n'y est, rien ne bouge
     if (s.minute % 60 === 0) advance(s, q, 60 * CREW.far * q.cw);

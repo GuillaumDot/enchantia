@@ -87,6 +87,7 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'equip': // l'arme équipée va au fourreau : dégainer, c'est l'événement « wield » (fil Équipement)
       return ok(i) && !(s.combat && e.slot !== 'weapon') ? [G(i, e.slot !== 'weapon' ? 'don_armor' : 'adjust_belt', null, -1, { cd: 1 })] : [];
     // --- le décor bouge : glace, toit, fantôme ---
+    case 'work_creak': case 'work_fall':
     case 'roof_fall': return [{ at: [e.x, e.y, 9], c: 'cover_head', o: { for: 1.5 }, f: -1, cd: 6 }];
     case 'ice_creak': return [{ at: [e.x, e.y, 4], c: 'balance', o: { for: 1.5 }, f: -1, cd: 5 }];
     case 'ice_break': return ok(i) ? [G(i, 'fall_air', { for: 0.8 }, -1, { cd: 3 })] : [];
@@ -123,7 +124,7 @@ export function simGestures(e, s, P = s.playerIdx) {
 simGestures.reads = ['moot', 'hit', 'shove', 'nudge', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'cart_pull', 'cart_flee', 'cart_flag', 'cart_dash', 'cart_off', 'ally_heal',
   'fracture', 'gash', 'trap', 'splint', 'prosthetic', 'mended', 'ghost_chill', 'mourn', 'ritual', 'weapon_named', 'feat', 'disc_up', 'talent',
   'tamed', 'force_up', 'knack_up', 'betrothal', 'lesson_letters', 'coin',
-  'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'ice_creak', 'ice_break', 'ghost_rise',
+  'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'work_creak', 'work_fall', 'ice_creak', 'ice_break', 'ghost_rise',
   'ghost_banish', 'climb_over', 'climb_fall', 'fly_end', 'climb_giveup', 'obj_stuck', 'cart_heave', 'cart_drv', 'cart_bog', 'carter_eat',
   'lock', 'light', 'fumble', 'hail', 'pilfer', 'pilfer_cry', 'pilfer_miss', 'pilfer_end', 'lurker', 'seek', 'fray'];
 

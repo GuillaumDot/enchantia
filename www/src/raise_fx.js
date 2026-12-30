@@ -9,9 +9,10 @@ import { playGesture } from './anim_live.js';
 import { SETTLEMENTS } from './settlement.js';
 import { hapticTap } from './native_bridge.js';
 import { Clay, bar } from './frame_geo.js';
-import { workById } from './works.js';
+import { workById, worksOf } from './works.js';
 import { helpOf, stopHelp, useSite } from './work_use.js';
 import { syncWorks } from './gfx_works.js';
+import { stepFallFx, feedFallFx } from './fall_fx.js';
 
 const G = { hold: new Map(), up: new Set(), geo: {}, key: '', mv: null, tt: 0 }, N = {}, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
 const WOOD = [0.16, 0.125, 0.078], STONE = [0.2, 0.18, 0.15], STRAW = [0.14, 0.09, 0.04];
@@ -37,7 +38,7 @@ function take(ctx, m, k, W) { // la charge et les mains dessus (anim_touch : u.h
 function letGo(ctx, E) { const u = E.m.userData; ctx.scene.remove(E.im); E.im.geometry.dispose(); E.im.dispose(); E.h.w = 0; E.h.put = null; if (u.tote === 'carry_shoulder' || u.tote === 'carry_front') u.tote = null; }
 
 export function stepWorksFx(app, dt) {
-  const s = app.state, ctx = app.ctx; if (!ctx || !ctx.entityMeshes || s.playerIdx < 0) return 0; const W = s.wt && s.wt.workAct, H = helpOf(s); if ((!s.w || !s.w.wk) && !G.hold.size) return 0;
+  const s = app.state, ctx = app.ctx; if (!ctx || !ctx.entityMeshes || s.playerIdx < 0) return 0; const W = s.wt && s.wt.workAct, H = helpOf(s); if (!worksOf.all(s).length && !G.hold.size && !stepFallFx.busy()) return 0;
   const seen = new Set(), rise = new Set(), one = (r) => {
     if (r.wk === undefined) return; const m = ctx.entityMeshes.get(r.idx + 1), V = syncWorks.at(ctx, r.wk); if (!m || !m.visible || !V || !m.userData.rig) return; const u = m.userData, busy = r.kind === 'wset' && r.active && r.k === 1, k = r.load && !busy ? kindOf(r, V.q) : '';
     if (k) { seen.add(r.idx); let E = G.hold.get(r.idx); if (E && (E.k !== k || E.m !== m)) { letGo(ctx, E); E = null; G.hold.delete(r.idx); } if (!E && (!u.hold || !u.hold.put)) G.hold.set(r.idx, take(ctx, m, k, V)); }
@@ -46,7 +47,7 @@ export function stepWorksFx(app, dt) {
   if (W) for (const r of W.values()) one(r); if (H && H.r) one(H.r);
   for (const [i, E] of G.hold) if (!seen.has(i)) { letGo(ctx, E); G.hold.delete(i); }
   for (const m of G.up) if (!rise.has(m)) { const u = m.userData; u.lift = Math.max(0, (u.lift || 0) - dt * 3); if (!u.lift) G.up.delete(m); }
-  follow(app, s, H); return G.hold.size;
+  stepFallFx(app, dt); follow(app, s, H); return G.hold.size;
 }
 
 // --- le héros : il va où son ouvrage l'appelle, et son geste tient tant qu'il y est
@@ -56,19 +57,20 @@ function follow(app, s, H) {
   if (app.move ? app.move !== G.mv : J && J.walking) { stopHelp(s, 'left'); return; } // le pouce ou un toucher ailleurs reprend la main
   const key = [r.kind, r.pc, r.k, r.sx, r.sy, here].join(); if (key === G.key) return; const again = G.key; G.key = key;
   if (!here) { if (again && G.mv && !app.move && Math.max(Math.abs(n.gridX - r.sx), Math.abs(n.gridY - r.sy)) <= 1) { r.near = 1; } app.move = G.mv = { x: r.sx, y: r.sy }; return; }
-  if (!pm) return; const X = r.x * 2, Z = r.y * 2, clip = r.kind === 'wdig' ? 'dig' : r.k ? (/base|wall/.test(r.part || '') ? 'lay_stone' : 'build') : 'rummage'; faceToward(pm, X, Z);
+  if (!pm) return; const X = r.x * 2, Z = r.y * 2, clip = r.kind === 'wdig' || r.kind === 'wclear' ? 'dig' : r.k ? (/base|wall/.test(r.part || '') ? 'lay_stone' : 'build') : 'rummage'; faceToward(pm, X, Z);
   playGesture(app, pm, { kind: 'job', sub: clip, x: r.x, y: r.y }, 'job', 'forge_hammer', X, pm.position.y, Z, { keep: () => { const h = helpOf(s); return !!h && h.r === r && G.key === key; } });
 }
 
 function toast(app, text) { const t = app.hud && app.hud.toast; if (!t || !text) return; t.textContent = text; t.classList.add('on'); clearTimeout(G.tt); G.tt = setTimeout(() => t.classList.remove('on'), 3200); }
 const WHY = { done: 'L\'ouvrage est fini.', wait: 'Plus rien à faire ici pour l\'instant.', tired: 'Tu ne tiens plus debout.', far: 'Tu t\'éloignes du chantier.', left: '', fight: '' };
 export function feedWorksFx(app, ev) {
-  const s = app.state, ctx = app.ctx; let k = 0; if (s.playerIdx < 0) return 0;
+  const s = app.state, ctx = app.ctx; let k = 0; if (s.playerIdx < 0) return 0; k += feedFallFx(app, ev);
   for (const e of ev) {
     if (e.t === 'help_end') { if (app.move === G.mv) app.move = null; if (e.why !== 'left') toast(app, WHY[e.why] + (e.pay ? ` + ${e.pay} cuivre${e.pay > 1 ? 's' : ''}` : '')); if (e.why === 'done') hapticTap('success'); k++; continue; }
-    if (!/^work_(piece|open|done|give|home)$/.test(e.t)) continue; const n = getNpc(s, s.playerIdx, N), d = Math.max(Math.abs(n.gridX - e.x), Math.abs(n.gridY - e.y)); if (d > 44) continue; k++; const T = SETTLEMENTS[e.town], V = syncWorks.at(ctx, e.id);
+    if (e.t === 'work_creak') { const n = getNpc(s, s.playerIdx, N); if (Math.max(Math.abs(n.gridX - e.x), Math.abs(n.gridY - e.y)) < 6) toast(app, 'La charpente craque !'); continue; }
+    if (!/^work_(piece|open|done|give|home|mend)$/.test(e.t)) continue; const n = getNpc(s, s.playerIdx, N), d = Math.max(Math.abs(n.gridX - e.x), Math.abs(n.gridY - e.y)); if (d > 44) continue; k++; const T = SETTLEMENTS[e.town], V = syncWorks.at(ctx, e.id);
     if (e.t === 'work_piece' && V && ctx.elemFx) { const p = syncWorks.point(V, e.i); spawnPuff(ctx.elemFx, 'dust', p.x, p.y, p.z, e.k === 'truss' || e.k === 'wall' ? 7 : 4, 0.7); if (e.by === s.playerIdx) hapticTap('light'); }
-    if (e.t === 'work_open' && e.fresh) toast(app, `${T ? T.name + ' : on' : 'On'} trace une maison au cordeau.`); else if (e.t === 'work_done') toast(app, e.fresh ? `${T ? T.name + ' : une' : 'Une'} maison neuve est debout.` : 'Les murs sont relevés.');
+    if (e.t === 'work_open' && e.fresh) toast(app, `${T ? T.name + ' : on' : 'On'} trace une maison au cordeau.`); else if (e.t === 'work_mend') toast(app, `${T ? T.name + ' : une' : 'Une'} équipe vient relever une maison.`); else if (e.t === 'work_done') toast(app, e.fresh ? `${T ? T.name + ' : une' : 'Une'} maison neuve est debout.` : 'Les murs sont relevés.');
     else if (e.t === 'work_home') { const w = workById(s, e.id), x = w && s.ext[e.idx]; if (x && x.name) toast(app, `${x.name} s'installe dans la maison neuve.`); }
   }
   return k;

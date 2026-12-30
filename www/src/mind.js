@@ -72,7 +72,7 @@ function advance(s, i, m, now) {
 function think(s, i, now) {
   const n = getNpc(s, i, N), e = s.ext[i]; if (!able(s, i, n, e) || n.bitFlags & FL.ASLEEP || e.lg || e.dn) return;
   const act = actOf(s, i, n, e); if (act === 'sleep' || act === 'wake') return;
-  const g = chooseGoal(s, i, act); if (!g || (chooseGoal.stay && chooseGoal.stay(s, i, act, g))) return; // un marchand qui sert reste à son étal (stall_life.js)
+  const g = chooseGoal(s, i, act); if (!g || (chooseGoal.stay && chooseGoal.stay(s, i, act, g)) || (!URGENT[g.k] && stepMind.site && stepMind.site(s, i))) return; // un marchand qui sert reste à son étal (stall_life.js)
   if (g.mem) chooseGoal.mem(s, i)[g.mem] = s.day;
   s.mind[i] = { k: g.k, S: g.S, si: 0, born: now, life: Math.max(MIND.life, Math.round((g.min | 0) * 1.5)), j: g.j, tg: undefined }; // une longue route a droit à plus de temps
   s.mindSet.add(i); if (g.k === 'quest') claim(s, getNpc(s, g.j, G).entityId, i);
@@ -106,6 +106,7 @@ export function stepMind(s, clk) {
 }
 
 stepMind.hold = null; // (s, i) -> son but est suspendu (cart_flag.js)
+stepMind.site = null; // (s, i) -> il est d'une équipe, à l'heure du chantier : ses courses attendent le soir (work_crew.js)
 stepMind.due = null; // (s, i) -> on l'attend tantôt sur la place : il ne part pas au loin (moot_go.js)
 stepMind.next = (m, si = m.si + 1) => { m.si = si; m.t = 0; m.hot = 0; m.c = null; m.a = null; m.tg = undefined; m.wait = 0; m.tx = undefined; m.wp = null; m.bd = undefined; }; // à l'étape si, table rase
 

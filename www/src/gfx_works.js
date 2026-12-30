@@ -48,7 +48,7 @@ function release(ctx, W) { // rend la maison au bourg (ou l'enlève, si elle est
   W.e.wk = 0; for (const t of W.e.parts) { t.off = null; if (!W.e.cut) { t.im.setMatrixAt(t.i, t.m); t.im.instanceMatrix.needsUpdate = true; } }
 }
 function hold(ctx, W) { // la maison du bourg laisse sa place à notre groupe
-  const e = ctx.lotInst && ctx.lotInst.get(W.L.room); if (W.own || e === W.e) return; W.e = e || null; if (!e) return; stepDoorFx.free(ctx, W.L.room); e.wk = 1; W.grp.visible = !e.cut;
+  const e = ctx.lotInst && ctx.lotInst.get(W.L.room); if (W.own || e === W.e) return; W.e = e || null; if (!e) return; stepDoorFx.free(ctx, W.L.room); e.wk = W; W.grp.visible = !e.cut;
   for (const t of e.parts) { t.off = W.grp; t.im.setMatrixAt(t.i, ZERO); t.im.instanceMatrix.needsUpdate = true; }
 }
 function native(ctx, W, D, T) { // maison neuve, entière : deux instances ordinaires, inscrites comme un lot du bourg
@@ -58,30 +58,31 @@ function native(ctx, W, D, T) { // maison neuve, entière : deux instances ordin
 }
 function draw(ctx, s, W, D, fine) {
   const { q, L } = W, F = L.F, T = SETTLEMENTS[q.t], open = isOpenWork(s, q), whole = !L.a.some((v) => v !== 3); W.rev = L.rev; W.fine = fine;
-  if (q.b && q.d !== undefined && whole) { if (!W.nat) native(ctx, W, D, T); return; } if (W.nat) { for (const im of W.nat) { W.grp.remove(im); im.dispose(); } W.nat = null; W.e.parts = [{ im: { setMatrixAt() {}, instanceMatrix: {} }, i: 0, m: ID, k: '', off: W.grp }]; W.e.wk = 1; }
-  const S = skins(F, D), like = D.list[0].geometry.attributes, soot = q.sc ? (i) => (L.a[i] === 2 ? 0 : q.sc / 9) : null, sig = L.a.join('') + (q.sc | 0); // q.sc : noirci par le feu (0 à 9), sauf les pièces remises à neuf
+  if (q.b && q.d !== undefined && whole) { if (!W.nat) native(ctx, W, D, T); return; } if (W.nat) { for (const im of W.nat) { W.grp.remove(im); im.dispose(); } W.nat = null; W.e.parts = W.e.parts.map((t) => ({ ...t, im: { geometry: t.im.geometry, material: t.im.material, setMatrixAt() {}, instanceMatrix: {} }, off: W.grp })); W.e.wk = W; } // elle se découpe et s'ouvre toujours comme une autre
+  const S = skins(F, D), like = D.list[0].geometry.attributes, soot = q.sc ? (i) => (L.a[i] === 2 ? 0 : q.sc / 9) : null, sig = L.a.join('') + (q.sc | 0) + (W.leaf ? 'o' : ''), A = W.leaf ? L.a.slice() : L.a; if (W.leaf) A[F.off.door] = 0; // W.leaf : le battant tourne (gfx_doors.js)
+ // q.sc : noirci par le feu (0 à 9), sauf les pièces remises à neuf
   if (sig !== W.sig) { // la peau ne change qu'avec les pièces
-    W.sig = sig; for (const k of ['wall', 'roof']) { if (W[k]) { W.grp.remove(W[k]); W[k].geometry.dispose(); W[k].dispose(); W[k] = null; } const o = wearSkin(F, S[k], L.a, soot); if (o.n) W.grp.add(W[k] = inst(geo(o, F, like), D[k], W.M, T)); }
+    W.sig = sig; for (const k of ['wall', 'roof']) { if (W[k]) { W.grp.remove(W[k]); W[k].geometry.dispose(); W[k].dispose(); W[k] = null; } const o = wearSkin(F, S[k], A, soot); if (o.n) W.grp.add(W[k] = inst(geo(o, F, like), D[k], W.M, T)); }
   }
   if (W.body) { W.grp.remove(W.body); W.body.geometry.dispose(); W.body.dispose(); W.body = null; }
   const prog = L.prog && L.prog.size ? (i) => (L.prog.has(i) ? carcass.share(F, i, L.prog.get(i)) : 0) : null, G = carcass(F, L.a, { fresh: q.b && q.d === undefined, g: q.g, prog, open: open && fine && (q.cw || L.hands), phase: nextPieces.phase(F, L.a), soot });
   if (fine && q.m.some((v) => v > 0)) { const [c] = spotsOf(s, q), at = frameOf.local(F, L.at, c[0], c[1]); heaps(G, F, q.m, at[0], at[1], heightAt(ctx.grid, c[0], c[1]) - W.P.h); }
-  if (syncWorks.more) syncWorks.more(s, W, G, fine); // gravats (gfx_works_fx.js)
+  const z = W.falling ? W.z0 : q.z; if (z) heaps.debris(G, F, z, (q.x * 31 + q.y * 17) & 1023, (q.sc | 0) >= 6, (s) => !L.a[F.off.wall + s]); if (!W.falling) W.zs = q.z ? q.z.slice() : null; // ce qui est tombé reste là (fall_fx.js : une fois au sol)
   if (G.p.length) { W.body = inst(geo(pack(G), F, like), D.wall, W.M, null); W.body.userData.noGrip = true; W.grp.add(W.body); }
   if (!W.plinth && q.b && L.a[0] && W.pl.length) { W.plinth = footOf.plinths(W.pl); if (W.plinth) W.grp.add(W.plinth); }
 }
 
 export function syncWorks(ctx, s, p) {
-  const G = ctx.worksFx || (ctx.worksFx = { m: new Map(), s: null }), l = worksOf(s); if (G.s !== s) { for (const W of G.m.values()) release(ctx, W); G.m.clear(); G.s = s; } if (!ctx.townLoad || !ctx.grid) return 0;
+  const G = ctx.worksFx || (ctx.worksFx = { m: new Map(), s: null }), l = worksOf.all(s); if (G.s !== s) { for (const W of G.m.values()) release(ctx, W); G.m.clear(); G.s = s; } if (!ctx.townLoad || !ctx.grid) return 0;
   for (const [id, W] of G.m) if (!l.includes(W.q) || Math.max(Math.abs(W.q.x - p.gridX), Math.abs(W.q.y - p.gridY)) > FAR + 8 || W.L !== liveOf(s, W.q)) { release(ctx, W); G.m.delete(id); }
   let built = 0; for (const q of l) {
     const d = Math.max(Math.abs(q.x - p.gridX), Math.abs(q.y - p.gridY)); if (d > FAR) continue; const D = model(ctx, q.k); if (!D) continue; let W = G.m.get(q.i);
-    if (!W) { const L = liveOf(s, q), at = place(ctx, q, D); W = { q, L, ...at, grp: new THREE.Group(), rev: -1, sig: '', e: null, own: false, room: 0, nat: null }; W.grp.userData.key = 'work'; ctx.scene.add(W.grp); G.m.set(q.i, W); if (q.b && !q.g && !L.a[0]) ctx.needsResync = true; } // un chantier s'ouvre : l'herbe de la parcelle s'en va
+    if (!W) { const L = liveOf(s, q), at = place(ctx, q, D); W = { leaf: false, swing(on) { W.leaf = on; draw(ctx, s, W, D, W.fine); }, shut: () => !L.a[L.F.off.door], q, L, ...at, grp: new THREE.Group(), rev: -1, sig: '', e: null, own: false, room: 0, nat: null }; W.grp.userData.key = 'work'; ctx.scene.add(W.grp); G.m.set(q.i, W); if (q.b && !q.g && !L.a[0]) ctx.needsResync = true; } // un chantier s'ouvre : l'herbe de la parcelle s'en va
     if (!q.b) hold(ctx, W); const fine = d < FINE, L = W.L; if ((W.rev !== L.rev || W.fine !== fine) && built < 3) { draw(ctx, s, W, D, fine); built++; }
   }
   return G.m.size;
 }
 syncWorks.at = (ctx, id) => (ctx.worksFx && ctx.worksFx.m.get(id)) || null;
-syncWorks.more = null;
+syncWorks.skin = (W) => skins(W.L.F, ROOT.get(W.q.k));
 syncWorks.piece = (W, o) => { const D = ROOT.get(W.q.k), im = inst(geo({ pos: o.pos, nrm: o.nrm, col: o.col, surf: o.surf }, W.L.F, D.list[0].geometry.attributes), D.wall, ID, null); im.userData.noGrip = true; return im; }; // une charge, un éclat : même matière que l'ouvrage
 syncWorks.point = (W, i) => { const p = frameOf.at(W.L.F, i); return new THREE.Vector3(p[0], p[1], p[2]).applyMatrix4(W.M); }; // milieu d'une pièce, dans le monde

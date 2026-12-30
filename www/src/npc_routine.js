@@ -136,18 +136,18 @@ function goInside(s, i, n, r, e, inside) { // entrer chez soi par la porte, marc
 export function stepNpcRoutines(s) {
   if (s.combat || s.playerIdx < 0) return 0;
   const p = getNpc(s, s.playerIdx, P);
-  let moved = 0; const d = s.dv, up = s.wd ? s.wd.up : null;
+  let moved = 0; const d = s.dv, up = s.wd ? s.wd.up : null, C = s.wt && s.wt.wkNear && s.wt.wkNear.size ? s.wt.wkNear : null; // C : l'équipe d'un chantier que le héros a sous les yeux vient de plus loin que les autres (work_crew.js)
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
     const b = i * 64; // loin du héros : trois champs lus bruts suffisent (seul l'état « busy » de la routine y change), deux fois par seconde
-    if ((Math.abs(d.getInt16(b + 6, true) - p.gridY) > NEAR || Math.abs(realX(d.getInt16(b + 4, true)) - p.gridX) > NEAR) && !(up && up[i] !== undefined)) { if ((s.tick + i) % FAR) continue; const f = d.getUint32(b + 32, true); if (s.rt && s.rt[i] && (!(f & FL.ALIVE) || f & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i]))) s.rt[i].act = 'busy'; else if (s.rt && s.rt[i] && s.rt[i].act === 'moot' && !(s._moot && s._moot.G.has(i))) s.rt[i].act = ''; continue; } // la séance levée pendant que le héros est loin : il n'écoute plus
+    if ((Math.abs(d.getInt16(b + 6, true) - p.gridY) > NEAR || Math.abs(realX(d.getInt16(b + 4, true)) - p.gridX) > NEAR) && !(up && up[i] !== undefined) && !(C && C.has(i))) { if ((s.tick + i) % FAR) continue; const f = d.getUint32(b + 32, true); if (s.rt && s.rt[i] && (!(f & FL.ALIVE) || f & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i]))) s.rt[i].act = 'busy'; else if (s.rt && s.rt[i] && s.rt[i].act === 'moot' && !(s._moot && s._moot.G.has(i))) s.rt[i].act = ''; continue; } // la séance levée pendant que le héros est loin : il n'écoute plus
     const n = getNpc(s, i, N), e = s.ext[i];
     // traqueur annoncé (s.th, threat.js) : c'est lui qui le déplace
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i])) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
     if (up && up[i] !== undefined) { const r = rtOf(s, i, n); r.act = 'watch'; r.tx = n.gridX; r.ty = n.gridY; r.seen = s.tick; continue; } // sur le chemin de ronde : ward_wall.js le mène
     if (e && (e.lg || e.dn) && !e.follow && stepNpcRoutines.lodge && stepNpcRoutines.lodge(s, i, n, rtOf(s, i, n), p)) { moved++; continue; } // sa nuit à l'auberge (inn_night.js) : roulier et éclaireur compris ; ou ce qu'il fait dans les égouts (drain_crew.js)
     if (e && (e.follow || e.tamed || e.cart !== undefined || e.go)) continue; // compagnon : interact_beast.stepCompanions ; cheval attelé : caravan.js ; éclaireur en route : explorers.js
-    if (Math.abs(realX(n.gridX) - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
+    if ((Math.abs(realX(n.gridX) - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) && !(C && C.has(i))) continue;
     const ov = reactOf(s, i) || haulOf(s, i); // réaction en cours (npc_react.js) : à l'abri / veillée remplacent l'emploi du temps, le combat le suspend
     if (ov && (ov.act === 'engage' || ov.act === 'hail' || ov.act === 'fray')) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; } // hélé par un brigand, ou qui hèle : on reste sur place (hail_npc.js)
     if (e && e.ko > s.tick) { if (!(n.bitFlags & FL.ASLEEP)) setNpc(s, i, { bitFlags: n.bitFlags | FL.ASLEEP }); if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; } // assommé (afflict.js) : il reste à terre jusqu'à son réveil

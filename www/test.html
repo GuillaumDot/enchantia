@@ -1751,7 +1751,7 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> bâtir et détruire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'work_use'); ALL.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'gfx_works', 'work_use', 'raise_fx');
+CORE.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'work_use', 'work_wear', 'collapse'); ALL.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'gfx_works', 'work_use', 'raise_fx', 'work_wear', 'collapse', 'fall_fx');
 Object.assign(EXPORTS, {
   frame_data: 'FRAME_DATA',
   frame: 'PARTS PIECE PHASES frameOf packState unpackState holds loose settle nextPieces',
@@ -1763,7 +1763,10 @@ Object.assign(EXPORTS, {
   frame_geo: 'Clay bar carcass scaffold heaps',
   gfx_works: 'syncWorks',
   work_use: 'HELP PART_FR helpOf siteNear siteLine giveOf startHelp stopHelp stepHelp siteAction useSite',
-  raise_fx: 'stepWorksFx workRun feedWorksFx' });
+  raise_fx: 'stepWorksFx workRun feedWorksFx',
+  work_wear: 'WEAR wearPieces syncViews wornWork',
+  collapse: 'BREAK TOUGH breakPieces strikePiece clearRubble stepCollapse',
+  fall_fx: 'stepFallFx feedFallFx' });
 // <<< bâtir et détruire
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -18773,6 +18776,56 @@ await test('Bâtir : la charpente d\'une maison (pièces, ce qui porte quoi, ord
   }
   const F = frameOf('house_z1_01', 3, 4), a = new Uint8Array(F.N).fill(3); a[F.off.post + 1] = 0; assert(!settle(F, a).length, 'un seul poteau en moins : la sablière voisine le porte, la maison tient');
   assert(PIECE.wood.truss.hands === 3 && nextPieces.bill(F, new Uint8Array(F.N)).every((q) => q > 0), 'une ferme se lève à trois ; il faut des poutres, des planches, de la pierre et de quoi couvrir');
+});
+// Un monde peuplé, le héros d'aplomb, et de quoi le faire tourner n pas sans qu'il meure de faim ; at : où il se tient.
+async function btWorld() {
+  const C = M.sim_core || await import(SRC + 'sim_core.js'), SM = M.settlement, EC = M.economy, s = M.state.createWorldState(7); M.collide.installCollide(s, M.grid.getCell); C.populateWorld(s, { name: 'Bâtisseur' }); C.installSim(s); M.state.drainSimEvents(s); const p = s.playerIdx, W = M.works.worksOf(s);
+  const hold = (x, y) => setNpc(s, p, { gridX: x, gridY: y, hunger: 20, thirst: 20, cold: 0, fatigue: 10, hp: getNpc(s, p, {}).maxHp }), ev = [];
+  const run = (n, x, y) => { for (let i = 0; i < n; i++) { if (!(i % 20)) { hold(x, y); s.combat = null; } C.simTick(s); for (const e of M.state.drainSimEvents(s)) if (/^work_/.test(e.t)) ev.push(e); } }; return { s, p, W, ev, hold, run, C, SM, EC, bits: (q) => M.works.liveOf(s, q) };
+}
+await test('Bâtir : au premier jour, des chantiers dans le monde ; une équipe de vrais métiers y vient, porte, creuse et pose ; ce qui est posé tient, se paie en matière et se retrouve à la partie rechargée', async () => {
+  const { s, W, ev, run, EC, bits } = await btWorld(), CR = M.work_crew, F = M.frame; assert(W.length >= 1 && W.length <= M.work_town.WBUILD.sites && W.every((q) => q.b && M.settlement.SETTLEMENTS[q.t]), 'des chantiers ouverts dans les bourgs : ' + W.length);
+  const q = W.find((w) => F.nextPieces.done(bits(w).F, bits(w).a) < 0.5) || W[0], t = EC.townOf(s, q.t); t.g[EC.GOODS.indexOf('wood')] = 200; const d0 = F.nextPieces.done(bits(q).F, bits(q).a), g0 = q.g | 0, w0 = t.g[EC.GOODS.indexOf('wood')], n0 = bits(q).a.filter((v) => v === 0).length;
+  s.minute = 480; run(10, q.x + 9, q.y + 6); const crew = [...CR.crewOf(s)].filter((e) => e[1] === q).map((e) => e[0]); assert(crew.length >= 2 && crew.every((i) => s.ext[i].town === q.t && i !== s.playerIdx), 'une équipe du bourg : ' + crew.length);
+  run(2400, q.x + 9, q.y + 6); const act = [...s.wt.workAct.values()].filter((r) => r.wk === q.i), L = bits(q); assert(act.length >= 1, 'ils y travaillent à vue'); assert(F.nextPieces.done(L.F, L.a) > d0 || (q.g | 0) > g0, 'l\'ouvrage avance sous leurs mains');
+  assert(!F.loose(L.F, L.a).length, 'rien ne flotte'); const set = ev.filter((e) => e.t === 'work_piece' && e.id === q.i); assert(set.every((e) => crew.includes(e.by)) && set.length === n0 - L.a.filter((v) => v === 0).length, 'chaque pièce a été posée par quelqu\'un de l\'équipe '); assert(!act.some((r) => r.load) || t.g[EC.GOODS.indexOf('wood')] < w0, 'ce qu\'ils portent sort des stocks du bourg');
+  const sv = await M.save.saveLocalTlv(s), T = await M.save.loadLocalTlv(sv.bytes), q2 = M.works.worksOf(T).find((w) => w.i === q.i); assert(q2 && q2.a === q.a && q2.x === q.x && (q2.g | 0) === (q.g | 0), 'rechargé, le chantier en est au même point');
+});
+await test('Bâtir : loin des yeux l\'équipe avance d\'autant ; la maison finie est un vrai logis (pièce, porte, lot du bourg) et rouvre à la partie rechargée ; sans bois, le chantier s\'arrête et le dit', async () => {
+  const { s, W, EC, bits } = await btWorld(), CR = M.work_crew, WK = M.works, q = W[0], t = EC.townOf(s, q.t), T = M.settlement.SETTLEMENTS[q.t], wood = EC.GOODS.indexOf('wood'), lots = T.lots.length; for (const g of ['wood', 'plank']) t.g[EC.GOODS.indexOf(g)] = 0; q.m = [0, 0, 0, 0]; if (q.g < bits(q).F.n) q.g = bits(q).F.n;
+  bits(q).mat = new Set(); CR.advance(s, q, 600); CR.advance(s, q, 600); assert(q.h && CR.HALT_FR[q.h] && CR.haltOf(s, q), 'arrêté faute de matière : ' + q.h); t.g[wood] = 400; delete q.h; let g = 0; while (CR.isOpenWork(s, q) && g++ < 90) { t.g[wood] = 400; delete q.h; CR.advance(s, q, 240); assert(!M.frame.loose(bits(q).F, bits(q).a).length, 'jamais de pièce en l\'air'); }
+  assert(!CR.isOpenWork(s, q) && q.d === s.day, 'achevée'); const r = M.interiors.roomAt(q.x, q.y); assert(r && r.x === q.x && T.lots.length === lots + 1 && T.lots[lots].neo === q.i, 'une pièce où l\'on entre, un lot du bourg');
+  WK.installWorks(s); assert(T.lots.length === lots + 1 && M.interiors.roomAt(q.x, q.y), 'elle revient telle quelle quand le monde se réinstalle'); WK.installWorks.clear(); assert(T.lots.length === lots && !(M.interiors.roomAt(q.x, q.y) || {}).neo, 'un autre monde ne la connaît pas');
+});
+await test('Bâtir : le héros prête ses bras (donner du bois, poser avec l\'équipe), comme n\'importe qui', async () => {
+  const { s, p, W, run, hold, bits, C } = await btWorld(), U = M.work_use, q = W[0], F = bits(q).F, inv = s.ext[p].inv; q.g = F.n; q.cw = 0; q.m = [40, 40, 40, 40]; s.minute = 600; const o = M.work_crew.standFor(s, q, M.frame.nextPieces(F, bits(q).a)[0]); hold(o[0], o[1]);
+  assert((U.siteNear(s, o[0], o[1]) || {}).q === q, 'il est au chantier'); inv.log = 6; const m0 = q.m[0], G = U.giveOf(s, q); if (G) { const R = U.useSite(s, { ...U.siteAction(s, { x: o[0], y: o[1] }), opt: 'give' }); assert(R && (q.m[0] >= m0), 'son bois rejoint le tas'); }
+  const d0 = M.frame.nextPieces.done(F, bits(q).a), R = U.startHelp(s, q.i); assert(R && R.ok !== false && U.helpOf(s), 'il se met à l\'ouvrage : ' + JSON.stringify(R)); for (let i = 0; i < 1500; i++) { C.simTick(s); M.state.drainSimEvents(s); if (i % 100 === 0) setNpc(s, p, { hunger: 20, thirst: 20, fatigue: 20, hp: getNpc(s, p, {}).maxHp }); }
+  assert(M.frame.nextPieces.done(F, bits(q).a) > d0, 'des pièces posées de sa main'); U.stopHelp(s); assert(!U.helpOf(s), 'il s\'arrête quand il veut');
+});
+await test('Détruire : l\'usure d\'une maison se lit pièce par pièce, dans les deux sens ; elle ne fait que baisser, et rien ne reste en l\'air', async () => {
+  const { frameOf, loose } = M.frame, { wearPieces } = M.work_wear;
+  for (const k of ['house_z1_01', 'house_z1_03', 'bldg_chapel']) { const F = frameOf(k, 3, 4), sum = []; let was = null;
+    for (const w of [0, 10, 30, 50, 70, 90, 105, 120, 130]) { const a = wearPieces(F, 12345, w); assert(!loose(F, a).length && String(wearPieces(F, 12345, w)) === String(a), 'elle tient à ' + w + ', toujours la même'); if (was) assert(a.every((v, i) => v <= was[i]), 'aucune pièce ne revient en vieillissant ' + w); was = a; sum.push(wearPieces.sum(F, a)); }
+    assert(sum[0] === 0 && sum.every((v, i) => !i || v >= sum[i - 1]) && sum[8] >= 96, 'des pièces, on relit l\'usure : ' + sum.join()); }
+});
+await test('Détruire : on frappe un mur, il se fend puis cède ; le toit sans appui craque, puis tombe par vagues, blesse qui est dessous et laisse des gravats ; la brèche se franchit ; l\'équipe du bourg déblaie et relève', async () => {
+  const { s, p, W, ev, hold, run, C, EC } = await btWorld(), WK = M.works, CO = M.collapse, F0 = M.frame, E = M.entropy; W.length = 0; WK.installWorks(s);
+  const H = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.house && e.town === 0 && i !== p) { const r = M.interiors.roomAt(e.house[0], e.house[1]); if (r && r.in && !r.part && WK.planOfRoom(r) && !H.includes(r)) H.push(r); } } assert(H.length > 3, 'des maisons habitées');
+  const r = H.find((h) => { const P = WK.planOfRoom(h), F = P && F0.frameOf(P.k, P.w, P.p, P.c); return F && !F.stone && E.lotNear.of(E.lotKey(P)); }) || H[0], P = WK.planOfRoom(r), key = E.lotKey(P), F = F0.frameOf(P.k, P.w, P.p, P.c); assert(E.lotNear.of(key), 'son lot');
+  hold(r.x + 9, r.y + 9); const q = WK.workOn(s, r.x, r.y), L = WK.liveOf(s, q), t0 = F.under(0); assert(q && q.v === undefined && L.a.every((v) => v === 3), 'on l\'entame : elle est entière');
+  const h1 = CO.strikePiece.at(s, p, q, t0, 30, 'cut'), s1 = h1.state; let g = 0, c = null; while (L.a[F.off.wall + t0] && g++ < 30) c = CO.strikePiece.at(s, p, q, t0, 30, 'cut'); assert(h1.left > 0 && s1 === 1 && c.state === 0 && g < 30, 'fendu puis abattu en ' + g); assert(E.wearOf(s, key) > 0, 'l\'usure du lot le sait');
+  for (let j = 0; j < F.L; j++) for (const v of [F.under(j), (F.under(j) + 1) % F.n]) if (L.a[F.off.post + v]) CO.breakPieces(s, q, [F.off.post + v], { by: p, why: 'blow', state: 0 }); hold(q.x, q.y); const hp = getNpc(s, p, {}).hp; for (let i = 0; i < 80; i++) { C.simTick(s); for (const e of M.state.drainSimEvents(s)) if (/^work_/.test(e.t)) ev.push(e); }
+  const iC = ev.findIndex((e) => e.t === 'work_creak'), falls = ev.slice(iC + 1).filter((e) => e.t === 'work_fall' && e.id === q.i); assert(iC >= 0 && falls.length >= 2, 'elle craque, puis tombe en vagues : ' + falls.length); assert(getNpc(s, p, {}).hp < hp, 'qui est dessous est blessé'); assert(!F0.loose(F, L.a).length && WK.wallStep.gut(s, q.x, q.y) && q.z && q.z.some((v) => v > 0.5), 'plus de toit, des gravats');
+  const f = F0.frameOf.at(F, F.off.wall + t0), out = F0.frameOf.world(F, L.at, f[0] + f[3], f[2] + f[4]).map(Math.round), inn = F0.frameOf.world(F, L.at, f[0] - f[3], f[2] - f[4]).map(Math.round); assert(WK.wallStep(s, out[0], out[1], inn[0], inn[1]) !== 1, 'la brèche ne barre plus');
+  const t = EC.townOf(s, 0); t.c = 1e4; t.g[EC.GOODS.indexOf('wood')] = 400; const w1 = E.wearOf(s, key), c0 = t.c, m = M.work_town.townHouse.mend(s, 0); assert(m === q && q.cw >= 2 && t.c < c0 && E.wearOf(s, key) === w1, 'le bourg paie une équipe pour la maison des siens'); let k = 0; while (M.work_crew.isOpenWork(s, q) && k++ < 90) { t.g[EC.GOODS.indexOf('wood')] = 400; delete q.h; M.work_crew.advance(s, q, 240); }
+  assert(!M.work_crew.isOpenWork(s, q) && !q.z && E.wearOf(s, key) === 0, 'déblayée, relevée ; le lot est neuf ' + E.wearOf(s, key)); assert(L.a.some((v) => v === 2) && L.a.some((v) => v === 3), 'on voit les pièces neuves');
+});
+await test('Détruire : près du héros, le feu mange la maison par le haut et la noircit ; la ruine garde le pied de ses murs, et une maison usée au loin ne pèse rien dans la sauvegarde', async () => {
+  const { s, p, W, hold, run } = await btWorld(), WK = M.works, E = M.entropy, T = M.settlement.SETTLEMENTS[0]; W.length = 0; WK.installWorks(s); const l = T.lots.find((o) => { const r = M.interiors.roomAt(Math.round(o.x), Math.round(o.y)); return r && r.in && WK.planOfRoom(r) && o.kind === 'house'; }), x = Math.round(l.x), y = Math.round(l.y), key = E.lotKey(l);
+  E.addWear(s, key, 60, true); s.minute = 600; run(20, x + 8, y + 8); const v = WK.workAt(s, x, y); assert(v && v.i < 0 && !WK.worksOf(s).length, 'usée, on la voit dans son état, sans rien retenir'); const F = WK.liveOf(s, v).F, b = M.fire.igniteLot(s, T, l, 'test'); assert(b, 'le feu prend');
+  for (let i = 0; i < 40 && E.wearOf(s, key) < 96; i++) { b.heat = Math.min(100, b.heat + 8); b.peak = Math.max(b.peak || 0, b.heat); run(10, x + 8, y + 8); } run(40, x + 8, y + 8); const q = WK.workAt(s, x, y), a = WK.liveOf(s, q).a, up = (k) => { let n = 0; for (let j = 0; j < F.len[k]; j++) n += a[F.off[k] + j] > 0; return n / F.len[k]; };
+  assert(up('roof') < 0.35 && up('base') === 1 && up('post') >= up('roof') && (q.sc | 0) >= 5, 'le toit d\'abord, le pied reste, tout est noir : ' + [up('roof'), up('post'), q.sc]); assert(E.wearOf(s, key) >= 90, 'le lot est une ruine ' + E.wearOf(s, key));
 });
 // <<< tests bâtir et détruire
 const ok = results.filter((r) => r[0]).length;

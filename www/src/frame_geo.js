@@ -81,4 +81,15 @@ export function heaps(G, F, m, x, z, y = 0) {
   for (let i = 0, n = N(3, 24); i < n; i++) { const r = (i / 6) | 0, c = i % 6; block(G, x - 1.9 + (c % 2) * 0.46, y + 0.11 + r * 0.2, z - 0.4 + ((c / 2) | 0) * 0.42, 0.42, 0.19, 0.38, COVER[F.mat], AT.none, h01(i, 7)); }
   return G;
 }
+// Les gravats, dans l'emprise et contre ses murs : poutres rompues, planches, pierres, couverture (z : ce qu'il en reste à trier, même ordre que m). gone(s) : le mur du tronçon s est tombé.
+heaps.debris = (G, F, z, seed, burnt, gone) => {
+  const at = (i, k) => { let s = Math.floor(h01(i + seed, k) * F.n); for (let g = 0; g < 4 && !gone(s); g++) s = Math.floor(h01(i + seed + g * 97, k + 1) * F.n); const r = h01(i + seed, k + 2), p = onWall(F, s, h01(i, k + 3) * 2, (r < 0.3 ? -0.9 : 0.4) + r * Math.min(F.w, F.dp) * 0.9); return [p[0], p[1]]; };
+  const W = burnt ? [0.012, 0.011, 0.011] : WOOD, S = burnt ? [0.07, 0.065, 0.06] : STONE, n = (j, k, c) => Math.min(c, Math.ceil(z[j] * k)), all = z[0] + z[1] + z[2] + z[3];
+  for (let i = 0, m = Math.min(14, Math.ceil(all * 0.8)); i < m; i++) { const [x, y] = at(i, 40), w = 0.7 + h01(i, 41) * 0.9; bar(G, [x - w / 2, 0.02, y], [x + w / 2, 0.05, y + 0.3], w * 0.8, 0.12 + 0.16 * h01(i, 42), burnt ? DARK : DAUB, AT.none, h01(i, 43)); }
+  for (let i = 0, m = n(0, 1.3, 16); i < m; i++) { const [x, y] = at(i, 50), a = h01(i, 51) * 6.28, l = 0.7 + h01(i, 52) * 1.1, t = h01(i, 53) * 0.7; bar(G, [x - Math.cos(a) * l, 0.12, y - Math.sin(a) * l], [x + Math.cos(a) * l, 0.14 + t, y + Math.sin(a) * l], 0.17, 0.17, W, AT.wood, h01(i, 54)); }
+  for (let i = 0, m = n(1, 1.4, 24); i < m; i++) { const [x, y] = at(i, 60), a = h01(i, 61) * 6.28, l = 0.3 + h01(i, 62) * 0.6; bar(G, [x - Math.cos(a) * l, 0.1, y - Math.sin(a) * l], [x + Math.cos(a) * l, 0.12 + h01(i, 63) * 0.35, y + Math.sin(a) * l], 0.2, 0.04, W, AT.plank, h01(i, 64)); }
+  for (let i = 0, m = n(2, 1.6, 40); i < m; i++) { const [x, y] = at(i, 70), k = 0.2 + h01(i, 71) * 0.18; block(G, x, k * 0.4 + 0.14 * (i % 3 === 0), y, k * 1.3, k, k, S, AT.stone, h01(i, 72)); }
+  for (let i = 0, m = n(3, 2.2, 26); i < m; i++) { const [x, y] = at(i, 80), a = h01(i, 81) * 6.28; bar(G, [x, 0.1, y], [x + Math.cos(a) * 0.5, 0.16 + 0.2 * h01(i, 82), y + Math.sin(a) * 0.5], 0.42, 0.09, burnt ? DARK : COVER[F.mat], AT.none, h01(i, 83)); }
+  return G;
+};
 carcass.share = (F, i, min) => Math.min(0.98, min / (PIECE[F.mat][F.part[i]].min * PIECE[F.mat][F.part[i]].hands)); // minutes d'ouvrage -> part faite

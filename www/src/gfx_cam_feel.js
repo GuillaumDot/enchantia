@@ -4,7 +4,7 @@
 import { feelState, kickFeel, stepFeel } from './cam_feel.js';
 
 const I = { shake: 0, dx: 0, dz: 0, vx: 0, vz: 0, rx: 1, rz: 0, hurt: 0, drunk: 0, fight: false, on: true };
-const BOOM = { lightning: [0.5, 26], roof_fall: [0.45, 16], cave_in: [0.5, 20], collapse: [0.3, 12] }; // force, portée (m) : plus c'est loin, moins ça secoue
+const BOOM = { lightning: [0.5, 26], roof_fall: [0.45, 16], cave_in: [0.5, 20], collapse: [0.3, 12], work_fall: [0.28, 14] }; // force, portée (m) : plus c'est loin, moins ça secoue
 
 // Par image (updateCamera), après stepFollow : vitesse filtrée du héros, sens du choc, état du corps.
 export function feelIn(ctx, dt, shake) {

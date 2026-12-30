@@ -3,16 +3,11 @@
 // maisons, des ouvrages et de l'herbe qui brûlent (ancres confiées à gfx_fire : lumière, braises, fumée), ruines à la place des
 // maisons effondrées ou brûlées. Tout est créé à l'approche du héros et retiré au loin ; rien n'est alloué dans la boucle.
 import * as THREE from '../vendor/three.module.min.js';
-import { getAssetSync } from './asset_manifest.js';
-import { SETTLEMENTS } from './settlement.js';
-import { roomAt } from './interiors.js';
-import { cutLot } from './gfx_town.js';
 import { carcassTick } from './gfx_carcass.js'; // bêtes mortes hors de notre vue
 import { cartsOf } from './caravan.js'; import { swapCart, stepCart } from './cart_rig.js'; import { seatDriver, seatRiders, releaseDrivers } from './cart_fx.js'; import { seatLift } from './cart_flag_fx.js'; import { cargoTick, docksTick } from './gfx_cargo.js'; import { seatUsers } from './gfx_use.js'; import { harnessTick } from './gfx_harness.js';
 import { eachTrack } from './tracks.js';
 import { campDrivers } from './gfx_bivouac.js';
 import { eachBlaze, burningAt } from './fire.js';
-import { wearOf, lotKey, ENTROPY } from './entropy.js';
 import { groundMatrix } from './gfx_terrain.js';
 import { stepGhostGfx } from './gfx_ghost.js';
 import { stepSmallGfx } from './gfx_small.js';
@@ -30,7 +25,7 @@ function state(ctx) {
   const prints = new THREE.InstancedMesh(new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), PRINTS);
   prints.count = 0; prints.frustumCulled = false; prints.renderOrder = 1; prints.setColorAt(0, _c.setHex(0x333333)); ctx.scene.add(prints);
   const flames = []; for (let i = 0; i < FLAMES; i++) { const a = new THREE.Object3D(); ctx.scene.add(a); flames.push({ a, an: [0, 0, 0, 1], on: false }); }
-  return (ctx.world = { carts: new Map(), ruins: new Map(), prints, flames, t: 9, seen: new Set(), drv: new Set(), held: new Set() });
+  return (ctx.world = { carts: new Map(), prints, flames, t: 9, seen: new Set(), drv: new Set(), held: new Set() });
 }
 
 function carts(ctx, G, s, p, dt) { // chaque image : la charrette suit son cheval (ou rejoint sa case), timon tourné vers lui
@@ -81,26 +76,11 @@ function flames(ctx, G, s, p) { // jusqu'à dix foyers proches : maisons (deux f
   return n;
 }
 
-function ruins(ctx, G, s, p) { // maison à l'état de ruine : le modèle instancié s'efface, il reste un pan de mur et des gravats
-  const L = ctx.lotInst; if (!L || !s.w || !s.w.lots) return;
-  for (const T of SETTLEMENTS) {
-    if (!(T.r > 0) || Math.abs(T.x - p.gridX) > T.r + 60 || Math.abs(T.y - p.gridY) > T.r + 60) continue;
-    for (const l of T.lots || []) {
-      if (l.part) continue; const key = lotKey(l), w = wearOf(s, key), gone = w >= ENTROPY.ruin, had = G.ruins.get(key); if (!gone && !had) continue;
-      const room = roomAt(Math.round(l.x), Math.round(l.y)), e = room && L.get(room.id | 0);
-      if (gone) {
-        if (e && !e.cut) cutLot(e, true);
-        if (!had) { const a = getAssetSync('ruin_wall_01'), b = getAssetSync('rubble_pile'); if (!a || !b) continue; const y = groundY(ctx, Math.round(l.x), Math.round(l.y)); a.position.set(l.x * 2, y, l.y * 2); a.rotation.y = l.rot || 0; b.position.set(l.x * 2 + 1.4, y, l.y * 2 + 0.8); b.scale.setScalar(1.5); if (w >= ENTROPY.burnt) for (const o of [a, b]) o.traverse((q) => { if (q.isMesh && q.material && q.material.color) { q.material = q.material.clone(); q.material.color.multiplyScalar(0.35); } }); ctx.scene.add(a, b); G.ruins.set(key, [a, b]); }
-      } else { for (const o of had) ctx.scene.remove(o); G.ruins.delete(key); if (e) cutLot(e, false); } // rebâtie : la maison revient
-    }
-  }
-}
-
 // Chaque image, après les décors (render3d) : p = héros. Retourne le nombre de charrettes affichées.
 export function stepWorldGfx(ctx, s, p, dt) {
   const G = state(ctx);
   carts(ctx, G, s, p, dt); carcassTick(ctx, s, p); stepGhostGfx(ctx, s, p, dt); if (p.gridX >= -1024) { stepSmallGfx(ctx, s, p, dt); stepWoodGfx(ctx, s, p, dt); stepWaterGfx(ctx, s, p, dt); stepOpenGfx(ctx, s, p, dt); } // morts apparus (gfx_ghost.js) ; lièvres, oiseaux, abeilles, corbeaux (gfx_small.js) ; écureuils, passereaux, papillons, lucioles (gfx_small_wood.js) ; hérons, canards, mouettes, grenouilles, feux follets (gfx_small_water.js) ; perdrix, rapace, marmottes, chocards, corneilles (gfx_small_open.js)
   if ((G.t += dt) < 0.35) return G.carts.size;
-  G.t = 0; prints(ctx, G, s, p); stepLgdGfx(ctx, s, p); flames(ctx, G, s, p); ruins(ctx, G, s, p);
+  G.t = 0; prints(ctx, G, s, p); stepLgdGfx(ctx, s, p); flames(ctx, G, s, p);
   return G.carts.size;
 }
