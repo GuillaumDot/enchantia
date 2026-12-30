@@ -13,7 +13,7 @@ import { cartLook, cartUse } from './cart_jobs.js'; import { careMenu } from './
 import { pullText } from './cart_load.js';
 import { signNear, readSign } from './lgd_trail.js';
 import { PRIO } from './act_rank.js';
-import { useSite } from './work_use.js';
+import { useSite } from './work_use.js'; import { yardAt, useYard } from './yard_use.js';
 
 const N = {}, NAME = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t.name]));
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -37,6 +37,7 @@ export function findWorldAction(s, p) {
     if (!L.owned && !L.people) menu.push({ k: 'deed', label: `Acheter l'acte (${L.price} c)` });
     return { kind: 'world', sub: 'lot', label: L.owned ? 'Ta maison …' : L.stage === 3 ? 'Ruine …' : 'Maison vide …', x: L.x, y: L.y, key: L.key, menu, text: lotText(L) };
   }
+  const yd = yardAt(s, p); if (yd) return yd; // la réserve du bourg
   const sg = signNear(s, p.gridX, p.gridY); if (sg) return { kind: 'world', sub: 'spoor', label: 'Examiner', x: sg.r[0], y: sg.r[1], tier: PRIO.use }; // le signe d'une bête légendaire (lgd_trail.js), avant le bois mort et l'arbre d'à côté
   if (readTracks(s, p.gridX, p.gridY, 3).length) return { kind: 'world', sub: 'tracks', label: 'Lire les traces', x: p.gridX, y: p.gridY, tier: PRIO.world + 1 }; // après cueillir, boire, ramasser : ce bouton est leur seul accès
   return null;
@@ -52,6 +53,7 @@ export function useWorld(s, idx, it, opt) {
     const r = douse(s, idx, b);
     return r.ok ? { ok: true, text: r.heat <= 0 ? 'Le dernier foyer s\'éteint dans un sifflement.' : `Tu jettes ton seau. ${b.chain ? 'La chaîne tient bon.' : 'Personne ne t\'aide.'}` } : { ok: false, text: r.reason === 'water' ? 'Pas de puits ni de mare ici : rien pour remplir un seau.' : 'Tes bras ne suivent plus.' };
   }
+  if (it.sub === 'yard') return useYard(s, idx, it, opt);
   if (it.sub === 'spoor') return readSign(s, idx, it.x, it.y);
   if (it.sub === 'tracks') return { ok: true, text: trackText(readTracks(s, p.gridX, p.gridY, 4)) };
   if (it.sub === 'cart' || it.sub === 'wreck') {

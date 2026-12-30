@@ -83,9 +83,11 @@ export function spotsOf(s, q) { // [tas, dépôt] : cases ; le tas à un angle d
   const L = liveOf(s, q); if (L.spot) return L.spot; const F = L.F, T = SETTLEMENTS[q.t], ok = (c) => !s.blocked(c[0], c[1]);
   const pile = [[F.w + 1, F.dp + 1], [-F.w - 1, F.dp + 1], [F.w + 1, F.dp - 1], [-F.w - 1, F.dp - 1], [F.w + 1, -F.dp - 1], [-F.w - 1, -F.dp - 1], [1, F.dp + 3]].map((c) => cell(F, L.at, ...c)).find(ok) || cell(F, L.at, 1, F.dp + 1);
   let b = null, bd = CREW.depot; for (const l of (T && T.lots) || []) { if (!l.door || !/^(store|workshop|granary|barn)$/.test(l.use || l.shop || '')) continue; const d = cheb(l.door[0], l.door[1], q.x, q.y); if (d < bd && d > 3 && ok(l.door)) { bd = d; b = l.door; } }
+  const y = spotsOf.yard && spotsOf.yard(s, q); if (y) b = y;
   if (!b) { const d = DIR4[q.r]; for (let k = 11; k > 3 && !b; k--) for (const m of [0, 2, -2]) { const c = [q.x + d[0] * k + d[1] * m, q.y + d[1] * k + d[0] * m]; if (ok(c)) { b = c; break; } } }
   return (L.spot = [pile, b || pile]);
 }
+spotsOf.yard = null; // town_yard.js : la réserve du bourg, si elle n'est pas trop loin
 export function standFor(s, q, i, who = 0, busy = null) { // la case d'où l'on pose la pièce i, et ce qu'on regarde : [x, y, fx, fy, hauteur du plancher (m)]
   const { F, at } = liveOf(s, q), p = F.part[i], A = frameOf.at(F, i); let mx = A[0], mz = A[2], nx = A[3], nz = A[4]; const h = frameOf.deck(F, p);
   if (p === 'truss') { const c = frameOf.corner(F, F.foot(i - F.off.truss, who & 1)), sd = who & 1 ? -1 : 1; mx = c[0]; mz = c[1]; nx = F.axis ? sd : 0; nz = F.axis ? 0 : sd; if (F.axis) mz -= Math.sign(mz) || 1; else mx -= Math.sign(mx) || 1; }

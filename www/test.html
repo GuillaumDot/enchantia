@@ -1751,7 +1751,7 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> bâtir et détruire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'work_use', 'work_wear', 'collapse'); ALL.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'gfx_works', 'work_use', 'raise_fx', 'work_wear', 'collapse', 'fall_fx');
+CORE.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'work_use', 'work_wear', 'collapse', 'town_yard', 'yard_geo', 'yard_use'); ALL.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'gfx_works', 'work_use', 'raise_fx', 'work_wear', 'collapse', 'fall_fx', 'town_yard', 'yard_geo', 'gfx_yard', 'yard_use');
 Object.assign(EXPORTS, {
   frame_data: 'FRAME_DATA',
   frame: 'PARTS PIECE PHASES frameOf packState unpackState holds loose settle nextPieces',
@@ -1766,7 +1766,11 @@ Object.assign(EXPORTS, {
   raise_fx: 'stepWorksFx workRun feedWorksFx',
   work_wear: 'WEAR wearPieces syncViews wornWork',
   collapse: 'BREAK TOUGH breakPieces strikePiece clearRubble stepCollapse',
-  fall_fx: 'stepFallFx feedFallFx' });
+  fall_fx: 'stepFallFx feedFallFx',
+  town_yard: 'YARD PILE yardState yardOf pilesOf yardStone deckOf stepYards',
+  yard_geo: 'pileGeo',
+  gfx_yard: 'syncYards',
+  yard_use: 'YUSE yardAt useYard' });
 // <<< bâtir et détruire
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -18826,6 +18830,22 @@ await test('Détruire : près du héros, le feu mange la maison par le haut et l
   E.addWear(s, key, 60, true); s.minute = 600; run(20, x + 8, y + 8); const v = WK.workAt(s, x, y); assert(v && v.i < 0 && !WK.worksOf(s).length, 'usée, on la voit dans son état, sans rien retenir'); const F = WK.liveOf(s, v).F, b = M.fire.igniteLot(s, T, l, 'test'); assert(b, 'le feu prend');
   for (let i = 0; i < 40 && E.wearOf(s, key) < 96; i++) { b.heat = Math.min(100, b.heat + 8); b.peak = Math.max(b.peak || 0, b.heat); run(10, x + 8, y + 8); } run(40, x + 8, y + 8); const q = WK.workAt(s, x, y), a = WK.liveOf(s, q).a, up = (k) => { let n = 0; for (let j = 0; j < F.len[k]; j++) n += a[F.off[k] + j] > 0; return n / F.len[k]; };
   assert(up('roof') < 0.35 && up('base') === 1 && up('post') >= up('roof') && (q.sc | 0) >= 5, 'le toit d\'abord, le pied reste, tout est noir : ' + [up('roof'), up('post'), q.sc]); assert(E.wearOf(s, key) >= 90, 'le lot est une ruine ' + E.wearOf(s, key));
+});
+await test('Réserve du bourg : une cour par bourg, des tas à la hauteur du vrai stock, carrière et coupe qui s\'épuisent puis reviennent ; le héros vend au tas, ou se sert et c\'est un vol', async () => {
+  const { s, p, hold, run, SM, EC } = await btWorld(), Y = M.town_yard, U = M.yard_use, H = SM.SETTLEMENTS.filter((t) => t.r > 0), G = (k) => EC.GOODS.indexOf(k);
+  const L = H.map((t) => Y.yardOf(s, t.id)); assert(L.filter(Boolean).length >= H.length - 1, 'presque tous les bourgs ont leur cour : ' + L.filter(Boolean).length + '/' + H.length);
+  for (const o of L) if (o) assert(o.cells.length === o.w * o.p && o.cells.every((c) => M.plots.plotFits.no(s, c[0], c[1])) && !M.plots.plotFits(s, o.x, o.y, o.r, o.w, o.p).ok, 'on ne bâtit plus sur la réserve');
+  const T = H.find((t) => Y.yardOf(s, t.id) && t.spots.lumber), o = Y.yardOf(s, T.id), t = EC.townOf(s, T.id), of = (k) => Y.pilesOf(s, T.id).find((q) => q.k === k); t.g[G('wood')] = 40; const n0 = of('wood').n; t.g[G('wood')] = 8; assert(of('wood').n < n0 && of('wood').n >= 1, 'le tas de bûches baisse avec le stock');
+  t.g[G('wood')] = 40; s.minute = 600; run(12, o.x + 6, o.y + 6); const w = of('wood'); assert(s.blocked(w.x, w.y), 'un tas barre le pas'); t.g[G('wood')] = 0; run(12, o.x + 6, o.y + 6); assert(!of('wood'), 'plus de bois, plus de tas');
+  // la carrière : le tas monte, le front s'use, il faut des jours pour en ouvrir un autre ; la coupe se tarit si l'on prend trop
+  const S = Y.yardState(s, T.id); S[0] = 0; S[1] = 5; EC.stepEconomyDay.quarry(s, T.id, t); assert(S[0] > 0, 'des pierres tirées'); let d = 0; while (S[1] > 0 && d++ < 9) { S[0] = 0; EC.stepEconomyDay.quarry(s, T.id, t); } assert(S[1] < 0, 'front épuisé'); const at = S[0]; EC.stepEconomyDay.quarry(s, T.id, t); assert(S[0] === at, 'rien à tirer en attendant'); for (let i = 0; i < 9 && S[1] < 0; i++) EC.stepEconomyDay.quarry(s, T.id, t); assert(S[1] === Y.YARD.face, 'un nouveau front');
+  S[2] = Y.YARD.wood; let got = 0; for (let i = 0; i < 60; i++) got += EC.stepEconomyDay.lumber(s, T.id, 60); assert(S[2] < 60 && got < 60 * 60, 'coupe à blanc : elle ne donne plus'); for (let i = 0; i < 90; i++) EC.stepEconomyDay.lumber(s, T.id, 0); assert(S[2] > 300, 'laissée en paix, elle repousse ' + S[2]);
+  // le héros : vendre, puis se servir
+  const e = s.ext[p]; t.c = 100; t.g[G('wood')] = 30; e.inv = { log: 5 }; const q = of('wood'), c = [[1, 0], [-1, 0], [0, 1], [0, -1]].map((v) => [q.x + v[0], q.y + v[1]]).find((v) => !Y.yardOf.at(s, v[0], v[1])) || [q.x, q.y + 1]; hold(c[0], c[1]); const it = U.yardAt(s, getNpc(s, p, {}));
+  assert(it && it.sub === 'yard' && it.menu.some((m) => m.k === 'sell:log') && it.menu.some((m) => m.k === 'take:wood') && it.text.includes(T.name), 'le menu de la réserve ' + JSON.stringify(it && it.menu)); const c0 = getNpc(s, p, {}).copper, g0 = t.g[G('wood')];
+  assert(U.useYard(s, p, it, 'sell:log').ok && t.g[G('wood')] === g0 + 5 && !e.inv.log && getNpc(s, p, {}).copper > c0 && t.c < 100, 'cinq bûches vendues : le tas monte, la caisse paie');
+  assert(U.useYard(s, p, it, 'take:wood').ok && e.inv.log === 2 && t.g[G('wood')] === g0 + 3, 'deux bûches prises au tas'); t.c = 0; assert(U.useYard(s, p, it, 'sell:log').ok && getNpc(s, p, {}).copper >= c0, 'caisse vide : il donne'); hold(o.x + 20, o.y); assert(!U.useYard(s, p, it, 'take:wood').ok, 'trop loin');
+  const b = await M.save.loadLocalTlv((await M.save.saveLocalTlv(s)).bytes); assert(JSON.stringify(b.w.yd) === JSON.stringify(s.w.yd), 'réserve retrouvée à la partie rechargée');
 });
 // <<< tests bâtir et détruire
 const ok = results.filter((r) => r[0]).length;

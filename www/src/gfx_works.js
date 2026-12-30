@@ -85,4 +85,6 @@ export function syncWorks(ctx, s, p) {
 syncWorks.at = (ctx, id) => (ctx.worksFx && ctx.worksFx.m.get(id)) || null;
 syncWorks.skin = (W) => skins(W.L.F, ROOT.get(W.q.k));
 syncWorks.piece = (W, o) => { const D = ROOT.get(W.q.k), im = inst(geo({ pos: o.pos, nrm: o.nrm, col: o.col, surf: o.surf }, W.L.F, D.list[0].geometry.attributes), D.wall, ID, null); im.userData.noGrip = true; return im; }; // une charge, un éclat : même matière que l'ouvrage
+const BOX = { ridge: 2, w: 6, dp: 4 }; // assez pour une cour de cinq tas
+syncWorks.solid = (ctx, G, M) => { const D = model(ctx, 'house_z1_01'); if (!D) return null; const im = inst(geo(pack(G), BOX, D.list[0].geometry.attributes), D.wall, M, null); im.userData.noGrip = true; return im; }; // des pièces de frame_geo hors d'un ouvrage (gfx_yard.js) ; null tant que la matière n'est pas là
 syncWorks.point = (W, i) => { const p = frameOf.at(W.L.F, i); return new THREE.Vector3(p[0], p[1], p[2]).applyMatrix4(W.M); }; // milieu d'une pièce, dans le monde

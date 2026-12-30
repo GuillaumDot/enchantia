@@ -55,7 +55,7 @@ import { installCarto, stepCarto } from './cartographers.js'; // cartographes, l
 import { stepElemTime } from './elem_decay.js'; // éléments : feux qui meurent, corps trempés qui sèchent (elem_*.js)
 import { stepWork } from './work_act.js'; // l'ouvrage du héros, coup par coup
 import { stepJobWorld } from './job_world.js'; import { stepBuildSites } from './build_world.js'; import { mendOldSave } from './save_mend.js'; import { installWays, stepWays } from './way_life.js'; import { resetNet } from './way_net.js'; import { stepTownWays } from './way_town.js'; import { installWayMind } from './way_mind.js'; // métiers sur leur objet, chantiers des bourgs, blé des fermes
-import { installWorks } from './works.js'; import { stepWorks } from './work_crew.js'; import { stepCollapse } from './collapse.js'; import './work_wear.js'; import { stepTownBuild, feedWorks, firstWorks } from './work_town.js'; // maisons bâties, abîmées, relevées, pièce par pièce
+import { installWorks } from './works.js'; import { stepWorks } from './work_crew.js'; import { stepCollapse } from './collapse.js'; import { stepYards } from './town_yard.js'; import './work_wear.js'; import { stepTownBuild, feedWorks, firstWorks } from './work_town.js'; // maisons bâties, abîmées, relevées, pièce par pièce
 import './bed_life.js'; // le lit de chacun (pickSpot.own)
 import { LINK as CART_LINK } from './cart_road.js'; import * as relief from './relief.js'; import * as heft from './heft.js'; import * as owner from './owner.js';
 Object.assign(CART_LINK, { relief, heft, owner }); // rouliers : pente réelle, poids et force, propriétaire de la cargaison (une ligne, après tous les imports : pas de cycle)
@@ -199,7 +199,7 @@ export function simTick(s) {
   stepSenseReact(s, clk); // qui vient d'entendre un bruit s'en étonne (sense_react.js)
   stepKen(s, at(8)); // ce que le héros voit et apprend des pays qu'il traverse (zone_ken.js)
   stepMineCrew(s, clk); stepHeroWork(s); stepWork(s, s.playerIdx, SIM.TICK_S); // relèves des mineurs (mine_crew.js) ; couper, miner : l'ouvrage du héros, coup par coup (work_hero.js)
-  stepJobWorld(s, clk); stepBuildSites(s, clk); stepWorks(s, clk); stepCollapse(s, clk); stepWays(s, clk); stepTrain(s, clk); stepHeroTrain(s, clk); // métiers sous les yeux du héros (job_world.js), chantiers des bourgs (build_world.js), chemins qu'on construit (way_life.js)
+  stepJobWorld(s, clk); stepBuildSites(s, clk); stepWorks(s, clk); stepCollapse(s, clk); stepYards(s, clk); stepWays(s, clk); stepTrain(s, clk); stepHeroTrain(s, clk); // métiers sous les yeux du héros (job_world.js), chantiers des bourgs (build_world.js), chemins qu'on construit (way_life.js)
   if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }
