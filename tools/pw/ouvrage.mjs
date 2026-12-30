@@ -2,7 +2,7 @@
 // tools/pw/ouvrage.mjs — Un bâtiment qui monte ou qui tombe, vu en vraie partie : le premier chantier du monde prend tour à tour chaque état (cordeau,
 // tranchée, pied, poteaux, charpente, couverture, murs, achevée ; ou brèche, toit crevé, brûlée, ruine, réparée) et une caméra à part le photographie.
 //   node tools/pw/ouvrage.mjs planche.png [--set bati|mal] [--k house_z1_02] [--size 3x3] [--only 'poteaux|murs'] [--view 480x360] [--dpr 1] [--hour 10] [--back] [--live 20]
-// --age 30,70,105,130 : une maison du bourg à ces usures (entropy.js), telle qu'on la croise ; --chute : on abat ses murs, l'image toutes les 0,35 s.
+// --age 30,70,105,130 : une maison du bourg à ces usures (entropy.js), telle qu'on la croise ; --chute : on abat ses murs, une image toutes les 0,9 s.
 // --live n [--from poteaux] : ensuite, l'équipe à l'ouvrage, quatre vues à n minutes de jeu d'écart.
 import fs from 'fs';
 import { openGame, tp, hour, sleep, openEyes } from './lib.mjs';
