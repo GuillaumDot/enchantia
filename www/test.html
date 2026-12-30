@@ -5050,6 +5050,22 @@ await test('Habits et matières : régions des pièces, motifs et livrées par P
   const am = await src('asset_manifest'), gm = await src('gfx_materials'), hr = await src('human_rig');
   assert(/surfUniform\(/.test(am) && /SURFACE\.albedo/.test(gm) && /SURFACE\.eye/.test(gm) && /clothRegions\(key/.test(hr) && /createClothMaterial\(/.test(hr), 'branchements : manifeste, matériaux, humains riggés');
 });
+// >>> tests postures (clips_move.js, clips_fall.js, clips_hurt.js, clips_flow.js, clips_base.js)
+await test('Corps couchés : ni main ni coude en l\'air (héros, dormeurs, blessés, morts), ni sous le sol', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), AL = await import(SRC + 'anim_lib.js'), v = new THREE.Vector3();
+  // les 17 os du corps du jeu au repos (human_base_m.glb) : nom, parent, place, rotation
+  const OS = 'Hips||0,.95,0|0,0,0,1;Spine|Hips|0,.1,0|0,0,0,1;Chest|Spine|0,.19,0|0,0,0,1;Neck|Chest|0,.21,0|0,0,0,1;Head|Neck|0,.12,0|0,0,0,1;UpperArm_L|Chest|.18,.215,0|.992,.087,.087,-.008;LowerArm_L|UpperArm_L|0,.3,0|0,0,0,1;Hand_L|LowerArm_L|0,.27,0|0,0,0,1;UpperArm_R|Chest|-.18,.215,0|.992,-.087,-.087,-.008;LowerArm_R|UpperArm_R|0,.3,0|0,0,0,1;Hand_R|LowerArm_R|0,.27,0|0,0,0,1;UpperLeg_L|Hips|.095,-.02,0|1,.006,.006,.006;LowerLeg_L|UpperLeg_L|0,.43,0|.012,-.006,.006,1;Foot_L|LowerLeg_L|0,.41,0|-.531,0,0,.847;UpperLeg_R|Hips|-.095,-.02,0|1,-.006,-.006,.006;LowerLeg_R|UpperLeg_R|0,.43,0|.012,.006,-.006,1;Foot_R|LowerLeg_R|0,.41,0|-.531,0,0,.847';
+  const root = new THREE.Group(), B = {}; for (const l of OS.split(';')) { const [n, p, a, q] = l.split('|'), o = B[n] = new THREE.Bone(); o.name = n; o.position.set(...a.split(',').map(Number)); o.quaternion.set(...q.split(',').map(Number)).normalize(); (p ? B[p] : root).add(o); }
+  const rest = AL.restOf(root), Q0 = Object.values(B).map((o) => [o, o.quaternion.clone(), o.position.clone()]), ARMS = ['LowerArm_L', 'Hand_L', 'LowerArm_R', 'Hand_R'];
+  const pose = (n) => { const I = AL.libInfo(n), T = AL.PARTS.map((p) => AL.libPart(n, p, rest)).filter(Boolean).flatMap((c) => c.tracks).map((t) => { const [o, k] = t.name.split('.'); return [B[o], k, t.createInterpolant()]; });
+    return (t) => { for (const [o, q, p] of Q0) { o.quaternion.copy(q); o.position.copy(p); } for (const [o, k, f] of T) { const e = f.evaluate(t); if (k === 'quaternion') o.quaternion.fromArray(e).normalize(); else o.position.fromArray(e); } root.updateMatrixWorld(true); return ARMS.map((b) => [b, v.setFromMatrixPosition(B[b].matrixWorld).y]); }; };
+  // couché pour de bon : la boucle entière ; un geste qui finit couché : sa dernière image.
+  for (const n of ['prone', 'sleep_curled', 'lie_ko', 'lie_hurt', 'go_prone', 'lie_down', 'knock_down', 'knock_out', 'topple_kneel', 'topple_sit', 'die_sit', 'die_kneel', 'death_fall_1', 'death_fall_2', 'death_fall_3', 'crawl']) {
+    const I = AL.libInfo(n); assert(I, n + ' : clip du jeu'); const at = pose(n), N = I.loop ? 12 : 0;
+    for (let i = 0; i <= N; i++) for (const [b, y] of at(N ? (I.d * i) / N : I.d)) assert(y > 0.01 && y < (b[0] === 'H' ? 0.2 : 0.36), `${n} : ${b} à ${(y * 100).toFixed(0)} cm du sol`); // couché de côté, le coude du dessus repose sur le flanc
+  }
+});
+// <<< tests postures
 await test('Gestes et transitions : clips de la bibliothèque, passages de posture, coups selon force et zone, métiers, saluts, main sur la cible, bêtes, charrette', async () => {
   const THREE = await import('./vendor/three.module.min.js'), AL = await import(SRC + 'anim_lib.js'), AG = M.anim_graph, GE = M.gesture, AF = await import(SRC + 'anim_flow.js');
   // squelette factice de 17 os, sans WebGL : tous les clips se cuisent, sans NaN, les boucles se referment, les événements tombent dans le clip
@@ -12187,6 +12203,8 @@ await test('Franchir : le geste suit la hauteur, l\'épaisseur, l\'élan, la chu
     assert(top || d < 0.2, mv + ' : il passe bien au-dessus');
     if (run && mv !== 'over') { const w = P.vaultAt(Q, 0.001, {}).v; assert(w > v * 0.55, `${mv} : il quitte le sol dans son élan (${w.toFixed(1)} m/s)`); }
   }
+  assert(P.holdW(0, 0.05, 0.4) === 0 && P.holdW(0.01, 0.05, 0.4) < 0.1, 'une main prise dès le départ y va, elle n\'y saute pas');
+  for (const H of [1.5, 2]) { const Q = P.vaultPath('over', 0.6, H, 0, 1.3, 1.3, { hip: 0.95 }); let up = 0; for (let k = 0; k <= 100; k++) { const q = P.vaultAt(Q, k / 100, {}); if (q.s > 0.15 && q.s < 0.45) up = Math.max(up, q.y - H); } assert(up > 0.4 && up < 0.8, `par-dessus un mur de ${H} m : accroupi dessus, un pied posé (${up.toFixed(2)})`); }
   assert(P.holdW(0.3, 0.2, 0.6) === 1 && P.holdW(0, 0.2, 0.6) === 0 && P.holdW(1, 0.2, 0.6) === 0 && P.runUp(0, 0, 4) === 0 && Math.abs(P.runUp(2, 4, 4) - 0.5) < 1e-9, 'mains prises et lâchées en douceur, élan');
   for (const m of Object.keys(V.VAULTS)) assert(C['vt_' + m] && C['vt_' + m].k && /thL|th:/.test(C['vt_' + m].k), 'un clip par geste : ' + m);
 });
