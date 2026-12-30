@@ -40,11 +40,14 @@ export function gatePoint(g, r) { const T = SETTLEMENTS[g.town], dx = g.x - T.x,
 export function siegeSpot(s, T, fx, fy) {
   const M = transientOf(s), C = M.sgz || (M.sgz = {}), key = T.id + ':' + Math.round(fx / 64) + ':' + Math.round(fy / 64); if (C[key]) return C[key]; const was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true); let out = null, bd = 1e9; const dry = (g, x, y) => !wetOn(s, walkPath(Math.round(g.x), Math.round(g.y), x, y));
   const G = GATES.filter((g) => g.town === T.id && g.cells.length > 2), L = (G.length ? G : GATES.filter((g) => g.town === T.id)).sort((a, b) => Math.hypot(a.x - fx, a.y - fy) - Math.hypot(b.x - fx, b.y - fy));
-  L.forEach((g, q) => { const a0 = Math.atan2(g.y - T.y, g.x - T.x); for (let r = 14; r <= 34; r += 4) for (let k = -3; k <= 3; k++) {
+  for (let r0 = 14; r0 < 52 && !out; r0 += 20) L.forEach((g, q) => { const a0 = Math.atan2(g.y - T.y, g.x - T.x); for (let r = r0; r <= r0 + 20; r += 4) for (let k = -3; k <= 3; k++) {
     const x = Math.round(g.x + Math.cos(a0 + k * 0.2) * r), y = Math.round(g.y + Math.sin(a0 + k * 0.2) * r); if (townCell(x, y) !== TC.NONE || !checkClearance(s.grid, x, y, 4) || !checkClearance(s.grid, x + 6, y - 1, 1) || roadNear(x, y).d < 3 || T.walls.some((w) => Math.hypot(w.x - x, w.y - y) < 13)) continue;
     let lo = 1e9, hi = -1e9; for (let m = 0; m < 9; m++) { const [px, py] = m ? campSpot.bed({ x, y }, m - 1) : [x, y], h = heightAt(s.grid, px, py); lo = Math.min(lo, h); hi = Math.max(hi, h); } const v = (hi - lo) * 8 + r + q * 12; if (v < bd && dry(g, x, y)) { bd = v; out = [x, y, g.id]; }
   } });
-  if (!was) getCell.sparse(s.grid, false); if (!out) for (const g of L) { let c = campSpot(s, T, g.x, g.y, 3); if (!c || !dry(g, c[0], c[1]) || !checkClearance(s.grid, c[0] + 6, c[1] - 1, 1)) { if (g !== L[L.length - 1]) continue; const e = L[0], p = walkPath(Math.round(e.x), Math.round(e.y), Math.round(fx), Math.round(fy)); let j = 0; while (j < p.length - 2 && Math.hypot(p[j] - e.x, p[j + 1] - e.y) < 18) j += 2; out = [p[j], p[j + 1], e.id]; break; } out = [c[0], c[1], g.id]; break; } return (C[key] = out);
+  if (!was) getCell.sparse(s.grid, false);
+  if (!out) for (const g of L) { const c = campSpot(s, T, g.x, g.y, 3); if (c && dry(g, c[0], c[1]) && checkClearance(s.grid, c[0] + 6, c[1] - 1, 1)) { out = [c[0], c[1], g.id]; break; } }
+  if (!out && L.length) { const e = L[0], p = walkPath(Math.round(e.x), Math.round(e.y), Math.round(fx), Math.round(fy)); let j = 0; while (j < p.length - 2 && Math.hypot(p[j] - e.x, p[j + 1] - e.y) < 18) j += 2; out = [p[j], p[j + 1], e.id]; } // en dernier recours, sur la route même
+  return (C[key] = out);
 }
 
 // Crochet de ward_gate.gateOpenNow : une porte brisée ne ferme plus ; un bourg assiégé n'ouvre à personne.
