@@ -29,7 +29,7 @@ export function packWorld(s) { return { bytes: exportSaveFile(s), start: s.start
 packWorld.zones = () => zoneGraph.pack();
 export async function openWorld(p) { // la sauvegarde du Worker redevient un monde qui tourne ; les traces fraîches ne se sauvent pas : on les repose
   zoneGraph.take(p.zones); const s = await importSaveFile(p.bytes); if (!s) throw new Error('monde illisible');
-  installCollide(s, getCell); installSim(s); s.start = p.start; startScene.tracks(s);
+  installCollide(s, getCell); installSim(s); s.start = p.start; startScene.fresh(s);
   return s;
 }
 

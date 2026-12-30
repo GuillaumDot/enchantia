@@ -16,7 +16,16 @@ export const LIVES = Object.freeze([
   L('comer', 1, [0, 1, 2], ['beast_rooster', 0.7], 'Un coq. Un village, donc.', 'Au bord d\'un village'),
   L('wolf', 4, [0, 2, 3], ['amb_wolf_howl', 0.8], 'Un loup. Il n\'est pas loin.', 'La lisière'),
   L('hermit', 7, [0, 1, 2], ['amb_wind_high', 0.7], 'Le vent passe entre deux planches.', 'Un abri abandonné'),
-  L('convoy', 5, [0, 2, 1], ['fol_whinny', 0.6], 'Un cheval se plaint, puis se tait.', 'Une charrette pillée')
+  L('convoy', 5, [0, 2, 1], ['fol_whinny', 0.6], 'Un cheval se plaint, puis se tait.', 'Une charrette pillée'),
+  L('ambush', 0, [3, 0], ['amb_fire_bright', 0.6], 'Des voix basses. Un feu. Ce ne sont pas des amis.', 'Le bivouac des pillards'),
+  L('inn', 2, [0, 3], ['fol_knock', 0.8], 'On frappe à une porte. Personne ne répond.', 'Une auberge, à côté d\'un mort'),
+  L('jail', 2, [0], ['syn_lock', 0.6], 'Une clé tourne. Ce n\'est pas pour te laisser sortir.', 'La geôle, le jour du jugement'),
+  L('pit', 6, [0, 2, 1], ['fol_dig', 0.8], 'Une pelle. Quelqu\'un creuse, juste là.', 'Parmi les tombes'),
+  L('master', 1, [0, 1], ['beast_rooster', 0.7], 'Un pied dans les côtes. On te crie dessus.', 'Le foin d\'une ferme'),
+  L('wreck', 5, [0, 1, 2], ['fol_water', 0.8], 'De l\'eau dans la bouche. Du sable sous les doigts.', 'Une rive, parmi les planches'),
+  L('blaze', 3, [3, 2], ['amb_fire_bright', 0.8], 'Ça sent la fumée. Quelqu\'un hurle.', 'Une maison en feu'),
+  L('sewer', 6, [1, 3, 0], ['fol_water', 0.5], 'Des gouttes. L\'odeur te réveille avant le bruit.', 'Sous la ville'),
+  L('mine', 4, [1, 0, 2], ['fol_dig', 0.6], 'La roche craque. Puis plus rien.', 'Une mine éboulée')
 ]);
 export const lifeOf = (k) => LIVES.find((l) => l.k === k) || null;
 
@@ -69,7 +78,7 @@ export function dreamOf(hero, salt, seen = null) {
 // L'instant du réveil d'un rêve achevé : { minute, day (jour de l'an), season (0 | 1 : life.js), wx (life.js) }.
 export function wakeOf(f) {
   const H = HOURS[f.hour] || HOURS[1], q = SEASONS[f.season] ? f.season : 0;
-  return { minute: (H[1] + Math.floor(u(f.salt, 5) * H[2])) % 1440, day: SEASONS[q][1], season: q === 2 ? 1 : 0, wx: SKY[q][Math.floor(u(f.salt, 6) * 5)] };
+  return { minute: (H[1] + Math.floor(u(f.salt, 5) * H[2])) % 1440, day: SEASONS[q][1], season: q === 2 ? 1 : 0, wx: f.life === 'blaze' ? 0 : SKY[q][Math.floor(u(f.salt, 6) * 5)] }; // une maison ne brûle pas sous la pluie
 }
 
 // Un visage tiré par le rêve (chemin « se laisser rêver », dés) : toute la fiche, sans rien qui avantage.

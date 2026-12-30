@@ -7,7 +7,7 @@ import { getNpc, setNpc } from './state.js'; import { getCell } from './grid.js'
 import { REST, party } from './rest.js';
 import { startScene } from './start_scene.js';
 import { setZoomTier } from './gfx_camera.js';
-import { stepFollow } from './gfx_cam_follow.js'; import { restView, SWAY } from './gfx_rest.js';
+import { showBark } from './npc_barks.js'; import { lessons } from './lessons.js'; import { stepFollow } from './gfx_cam_follow.js'; import { restView, SWAY } from './gfx_rest.js';
 
 export const INTRO = Object.freeze({ pitch: 0.72, restZoom: 2.1, restPitch: 0.5, restRoom: -2.2, sway: 0.4, settle: 9 }); // vue des dormeurs (de près, à droite des trois mots), balancement (rad/s), s pendant lesquelles le décor finit d'arriver
 const N = {}, CELL = 2, body = (on) => { if (typeof document !== 'undefined') document.body.classList.toggle('creating', on); };
@@ -60,6 +60,8 @@ export function introEnd(app) { // les yeux sont ouverts : il est debout, la mai
   s.ext[s.playerIdx].nosac = 1; // zéro sac : les mains et la ceinture (pocket.js)
   app.creating = null; body(false); nap(app, null); s.graceT = s.tick + REST.grace; app.hint = ''; startScene.tracks(s); // convoi : les pas des pillards sont encore frais
   if (c && !s.combat) { setZoomTier(app.ctx, 1); c.pitchT = INTRO.pitch; c.idle = 99; }
+  if (s.start && s.start.fate) lessons.start(s); // une vie rêvée : ses souvenirs, puis un geste à la fois
+  const M = app.ctx && app.ctx.entityMeshes; if (M && s.start) startScene.words(s).forEach(([i, t], k) => showBark(app.ctx.barks, M.get(getNpc(s, i, N).entityId), t, false, 0.9 + k * 2.5, s.playerIdx)); // celui qui était là quand il a ouvert les yeux
   return true;
 }
 introEnd.rest = (app) => { // « Reprendre » : rest_open.riseUp fait le reste

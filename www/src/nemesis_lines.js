@@ -20,7 +20,10 @@ export const KINDS = Object.freeze([
   { k: 'gift', w: 6 }, // un présent
   { k: 'beside', w: 10, t: 11 }, // vous vous êtes battus côte à côte
   { k: 'spared', w: 20, t: 12 }, // il a fui, tu l'as laissé partir, et il t'en sait gré (doux, loyal, pieux)
-  { k: 'tended', w: 6 } // c'est lui qui t'a soigné : on tient à qui l'on a sauvé
+  { k: 'tended', w: 6 }, // c'est lui qui t'a soigné : on tient à qui l'on a sauvé
+  // D'avant le réveil (dream_mem.js) : les siens l'attendaient sans y croire ; les autres n'ont rien oublié. Rang sauvegardé : ajouter en fin.
+  { k: 'mother', w: 10, past: 1 }, { k: 'father', w: 10, past: 1 }, { k: 'sister', w: 10, past: 1 }, { k: 'brother', w: 10, past: 1 }, { k: 'mate', w: 10, past: 1 },
+  { k: 'owed', w: -40, past: 1 }, { k: 'rivalry', w: -40, past: 1 }, { k: 'served', w: -40, past: 1 }
 ]);
 export const KIND_ID = Object.freeze(Object.fromEntries(KINDS.map((o, i) => [o.k, i]).filter((x) => x[0])));
 
@@ -47,6 +50,7 @@ const TAUNT = {
   wounded: (w) => `Tu saignes encore de ${w.replace(/^à /, '')} ?`,
   kin: (w) => `Tu as tué les miens ${w}. Depuis, je ne dors plus.`,
   robbed: () => 'Ce que tu m\'as pris, je viens le reprendre.',
+  owed: () => 'Tu me dois de l\'argent. Dormir ne l\'a pas effacé.', rivalry: () => 'Encore debout ? Je te préfère à terre.', served: () => 'Un bon à rien qui fuit la nuit. Voilà ce que tu es.',
   turned: () => 'Je t\'appelais ami. C\'est fini.'
 };
 const HEIR = {
@@ -61,7 +65,8 @@ const HAIL = {
   gift: () => 'Ton présent, je le garde encore sur moi.',
   beside: (w) => `On s'est battus côte à côte ${w}. Compte sur moi.`,
   spared: (w) => `Tu pouvais m'achever ${w}. Tu ne l'as pas fait. Je m'en souviens.`,
-  tended: () => 'Tu tiens debout ? Je n\'ai pas pansé tes plaies pour rien.',
+  tended: () => 'Tu tiens debout ? Je n\'ai pas pansé tes plaies pour rien.', mother: () => 'Te voilà. Tu manges, au moins ?', father: () => 'Tiens-toi droit. Voilà.', sister: () => 'Encore en vie ! Bien.',
+  brother: () => 'Eh, la carcasse ! Viens là.', mate: () => 'Comme au bon vieux temps, hein ?',
   turned: () => 'J\'ai eu tort sur toi. Je le sais maintenant.'
 };
 const JOIN = ['Je suis là !', 'À tes côtés !', 'Tiens bon, j\'arrive !'], BACK = ['Tu ne m\'échapperas pas !', 'Enfin, toi !', 'Cette fois, c\'est la fin !'];
@@ -78,8 +83,10 @@ export function lineOf(rec, side, mode, heir) {
 const MEMO = { struck: 'tu l\'as frappé et il s\'en est tiré', humbled: 'il a fui devant toi, humilié', fled: 'il t\'a échappé', survived: 'il a survécu à un combat contre toi',
   slew: 'il t\'a abattu', wounded: 'il t\'a fait saigner', kin: 'tu as tué l\'un des siens', robbed: 'tu l\'as détroussé', helped: 'tu lui as rendu service',
   healed: 'tu l\'as soigné', saved: 'tu lui as sauvé la vie', gift: 'tu lui as fait un présent', beside: 'vous vous êtes battus côte à côte',
-  spared: 'tu l\'as laissé partir', tended: 'il a pansé tes plaies' };
+  spared: 'tu l\'as laissé partir', tended: 'il a pansé tes plaies',
+  mother: 'ta mère. Elle ne t\'attendait plus', father: 'ton père. Il t\'attendait', sister: 'ta sœur. Elle ne t\'attendait plus', brother: 'ton frère. Il ne t\'attendait plus', mate: 'l\'enfance, le même arbre, les mêmes bêtises',
+  owed: 'tu lui dois de l\'argent', rivalry: 'un serment, te voir à terre', served: 'tu as fui son service' };
 export function memoOf(rec) {
-  const k = (KINDS[rec[3] | 0] || KINDS[0]).k, w = at(rec[4] ?? -1);
+  const K = KINDS[rec[3] | 0] || KINDS[0], k = K.k, w = at(rec[4] ?? -1); if (K.past) return `D'avant : ${MEMO[k]}.`;
   return k ? `Jour ${rec[5] | 0}, ${w} : ${MEMO[k]}.` : '';
 }

@@ -4,7 +4,7 @@ import { MATH_CAPS, I18N, MILESTONES } from './data_world.js';
 import { getNpc, setNpc, getRenderSnapshot, drainSimEvents } from './state.js';
 import { getCell } from './grid.js'; import { townCell } from './settlement.js'; import { bootSeed } from './boot.js';
 import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
-import { openTitle } from './ui_create.js'; import { introStart, stepIntro, introEnd } from './intro.js'; import { openDream } from './gfx_dream.js'; import { firstHint } from './hints.js'; import { installSim, simDay, simTick } from './sim_core.js'; import { makeWorld } from './world_gen.js'; import { createPerfMonitor } from './gfx_perf.js';
+import { openTitle } from './ui_create.js'; import { introStart, stepIntro, introEnd } from './intro.js'; import { openDream } from './gfx_dream.js'; import { firstHint } from './hints.js'; import { stepLessons } from './ui_lessons.js'; import { feedDream } from './ui_dream_back.js'; import { installSim, simDay, simTick } from './sim_core.js'; import { makeWorld } from './world_gen.js'; import { createPerfMonitor } from './gfx_perf.js';
 import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js'; import { freeBody, stepReap } from './body_reap.js'; import { stepAutosave } from './autosave.js';
 import { closeEyes, stepWake } from './wake_view.js';
 import { routeFxEvents } from './fx_router.js';
@@ -58,7 +58,7 @@ function buildMeshes(app) {
 function onEvents(app) {
   const s = app.state, ev = drainSimEvents(s);
   feedSocietyFx(app, ev); // bandeaux, interpellation, geôle (ui_society.js) ; les actes eux-mêmes sont jugés dans le cœur (sim_core.installSim)
-  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedNemesisFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedWoundFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); feedHeftFx(app, ev); feedWardFx(app, ev); feedNightFx(app, ev); feedStealthFx(app, ev); feedHomeFx(app, ev); feedPickFx(app, ev); feedHailFx(app, ev); feedSpatFx(app, ev); feedDress(app, ev); // VFX, physique, textes flottants, anim, audio
+  routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedNemesisFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedDream(app, ev); feedWoundFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); feedHeftFx(app, ev); feedWardFx(app, ev); feedNightFx(app, ev); feedStealthFx(app, ev); feedHomeFx(app, ev); feedPickFx(app, ev); feedHailFx(app, ev); feedSpatFx(app, ev); feedDress(app, ev); // VFX, physique, textes flottants, anim, audio
   feedFealtyFx(app, ev); // paliers et actes de fidélité (fealty_fx.js)
   feedElemFx(app, ev); feedWorkFx(app, ev); feedWayFx(app, ev); feedTrainFx(app, ev); feedCareFx(app, ev); feedMineFx(app, ev); feedDrainFx(app, ev); // feu éteint, cendres, impact du travail (vfx_elem.js, assets v22.2)
   for (const e of ev) {
@@ -99,7 +99,7 @@ function frame(t) {
   syncChunks(ctx, s.grid, p.gridX, p.gridY);
   renderFrame(ctx, getRenderSnapshot(s), dt, s); stepReap(app, dt); stepAutosave(app, dt, p, keep); // corps lointains rendus (body_reap.js) ; partie écrite toutes les deux minutes (autosave.js)
   if ((app.lod += dt) > 2 && app.worker && !app.lodBusy) { app.lod = 0; app.lodBusy = true; const buf = s.npcBuf.slice(0), an = stepNpcRoutines.anchors(s).buffer; app.worker.postMessage({ cmd: 'stepOffscreenLod1', npcBuf: buf, count: s.npcCount, seed: s.seed, tick: s.tick, px: p.gridX, py: p.gridY, anchors: an }, [buf, an]); }
-  hudView(app, p);
+  hudView(app, p); stepLessons(app, dt); // les gestes appris un à un (lessons.js)
 }
 
 function hudView(app, p) { // par image, sans allocation : VIEW et PARTY sont réutilisés, l'escouade est relue 5 fois par seconde

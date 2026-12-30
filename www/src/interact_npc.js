@@ -25,7 +25,7 @@ import { talkWho, talkWhy, talkPast, talkGreet } from './npc_talk.js';
 import { talkNews } from './npc_news.js';
 import { hear } from './npc_meet.js';
 import { cartChoices, cartChoose } from './cart_jobs.js';
-import { newsChoices, newsChoose } from './interact_news.js'; import { faceGreet } from './witness_talk.js';
+import { newsChoices, newsChoose } from './interact_news.js'; import { faceGreet } from './witness_talk.js'; import { dreamMem } from './dream_mem.js';
 import { rsvChoices, rsvChoose } from './reserve_talk.js'; import { followChoices, followParts, noteNews, whoLabel, echo } from './talk_thread.js'; import { hail, replyChoices, replyChoose } from './talk_reply.js'; // ce qu'il tait, élude ou travestit ; délier sa langue (reserve.js)
 import { memoChoices, memoChoose } from './interact_memo.js'; import { askGreet, memoPrice } from './asks_do.js'; import { bossChoices, bossChoose } from './boss_talk.js'; // souvenirs, questions, savoir, héros, recrue (interact_memo.js)
 import { moreNpcChoices, moreNpcChoose } from './interact_more.js';
@@ -214,7 +214,7 @@ function answer(s, i, k) {
   }
   return { text: '' };
 }
-npcChoose.roleOf = roleOf; npcChoose.greet = (s, i) => { hail.open(s, i); const e = s.ext[i] || (s.ext[i] = {}); const t = faceGreet(s, i) || askGreet(s, i) || socialChoose.greet(s, i) || voiced(s, i, hail(s, i, talkGreet(s, i)), hash2D(i, s.day, 5)); if (e.op === undefined) e.op = 0; return t; }; // le témoin ou le lecteur de l'avis qui le reconnaît (witness_talk.js), puis renommée, foyer, justice ; sinon ce qu'il voit ou fait. On se parle : on se connaît désormais
+npcChoose.roleOf = roleOf; npcChoose.greet = (s, i) => { hail.open(s, i); const e = s.ext[i] || (s.ext[i] = {}); const t = dreamMem.greet(s, i) || faceGreet(s, i) || askGreet(s, i) || socialChoose.greet(s, i) || voiced(s, i, hail(s, i, talkGreet(s, i)), hash2D(i, s.day, 5)); if (e.op === undefined) e.op = 0; return t; }; // celui d'avant le rêve (dream_mem.js), le témoin ou le lecteur de l'avis qui le reconnaît (witness_talk.js), puis renommée, foyer, justice ; sinon ce qu'il voit ou fait. On se parle : on se connaît désormais
 npcChoose.questLog = questLog; rsvChoose.run = npcChoose; hail.run = answer; followParts.art = (s, i, look) => knackSay(s, i) + masterLine(s, i) + (npcChoose.whoMore ? npcChoose.whoMore(s, i, look) : ''); // la question reposée quand sa langue se délie ; son art, son don (look : sans rien révéler)
 npcChoose.questState = questState; // 0 rien, 1 à prendre, 2 en cours, 3 à rendre (marqueurs, dialogue)
 npcChoose.market = { shop, STOCK, sellPrice, buyPrice }; // les mêmes étals et les mêmes prix pour les habitants entre eux (mind_trade.js)

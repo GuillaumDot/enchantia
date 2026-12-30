@@ -1750,13 +1750,20 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> rêve : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('dream_core'); ALL.push('dream_core', 'gfx_dream', 'gfx_dream_omen', 'ui_dream', 'ui_dream_css');
+CORE.push('dream_core', 'start_sites2', 'start_scene2', 'dream_mem', 'lessons', 'dream_back'); ALL.push('dream_core', 'gfx_dream', 'gfx_dream_omen', 'ui_dream', 'ui_dream_css', 'start_sites2', 'start_scene2', 'dream_mem', 'lessons', 'ui_lessons', 'dream_back', 'ui_dream_back');
 Object.assign(EXPORTS, {
   dream_core: 'LIVES lifeOf HOURS SEASONS FATE OMENS omenPair cleanFate dreamOf wakeOf dreamFace',
   gfx_dream: 'DREAM openDream',
   gfx_dream_omen: 'omenMesh',
   ui_dream: 'dreamHero',
-  ui_dream_css: 'DREAM_CSS' });
+  ui_dream_css: 'DREAM_CSS',
+  start_sites2: 'FIND2',
+  start_scene2: 'LATE2',
+  dream_mem: 'dreamMem',
+  lessons: 'LESSON LESSONS lessons',
+  ui_lessons: 'stepLessons',
+  dream_back: 'RETURN dreamBack',
+  ui_dream_back: 'showDream feedDream' });
 // <<< rêve
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -3579,6 +3586,47 @@ await test('Rêve : trois chemins, une seule loi ; les visions choisissent la vi
   const play = (way) => new Promise((ok) => { D.off = 0; const el = U.dreamHero(root, { dream: D, salt: 9, back() {}, bear: (c) => ['monde', c.fate.life], begin: (c, sail, born) => ok([c, sail, born, el]) }, { name: '', sex: 0, skin: 1 }); el.querySelector(`[data-way="${way}"]`).click(); if (way === 'mix') { el.querySelector('.dr-s[data-s="skin"]').click(); el.querySelector('.dr-sw[data-k="skin"][data-v="4"]').click(); el.querySelector('.dr-w[data-w="hour"]').click(); [...el.querySelectorAll('.dr-a')].find((b) => b.textContent === 'Nuit').click(); el.querySelector('.dr-go').click(); } if (way === 'all') { el.querySelector('.dr-w[data-w="life"]').click(); el.querySelector('.dr-a[data-v="wolf"]').click(); el.querySelector('.dr-go').click(); } const id = setInterval(() => { if (!el.isConnected || D.off) return clearInterval(id); const o = el.querySelector('.dr-omen'); if (o) o.click(); }, 20); });
   for (const way of ['drift', 'mix', 'all']) { const [c, sail, born, el] = await play(way); assert(c.fate && c.fate.life && born[1] === c.fate.life && sail === false && D.off, way + ' : une fiche complète, le monde déjà en route'); if (way === 'mix') assert(c.skin === 4 && c.fate.hour === 3, 'ce qui est fixé reste'); if (way === 'all') assert(c.fate.life === 'wolf', 'le lieu choisi'); el.remove(); }
   root.remove();
+});
+await test('Rêve, neuf réveils de plus et des souvenirs vrais : chaque vie se trouve et se tient, le héros reste sans rien ; ses proches et ses ennemis existent', async () => {
+  const R = await import(SRC + 'dream_core.js'), G = await import(SRC + 'world_gen.js'), Z = await import(SRC + 'start_scene.js'), D = await import(SRC + 'dream_mem.js'), Q = await import(SRC + 'start_sites.js'), C = M.sim_core || await import(SRC + 'sim_core.js'), S = M.state, FL = M.data_world.MATH_CAPS.FLAGS;
+  assert(Q.START_KINDS.slice(0, 5).join() === 'slum,comer,wolf,hermit,convoy', 'le rang des premiers départs est sauvegardé');
+  const T = { ambush: 'cart', inn: 'body', pit: 'body', jail: 'jail', master: 'boss', wreck: 'body', blaze: 'fire', sewer: 'under', mine: 'under' }, face = { name: 'Edda', sex: 1 }, kinds = ['mother', 'father', 'sister', 'brother', 'mate'], salts = {}; let n = 0;
+  for (const k in T) {
+    const s0 = G.bakeWorld(7, R.dreamOf({ ...face, fate: { life: k, kin: 1 + n % 5, foe: 1 + n % 3, fault: 1 + n % 3, scar: 1 + n % 4 } }, 40 + n)), pk = G.packWorld(s0), s = await G.openWorld(pk), me = s.playerIdx, p = S.getNpc(s, me, {}), e = s.ext[me], near = (r, f) => { for (let i = 0; i < s.npcCount; i++) { if (i === me) continue; const q = S.getNpc(s, i, {}); if (Math.max(Math.abs(q.gridX - p.gridX), Math.abs(q.gridY - p.gridY)) <= r && f(q, s.ext[i] || {}, i)) return i; } return -1; };
+    assert(s.start.kind === k && s.start.fate.life === k && p.bitFlags & FL.ALIVE && p.hp > p.maxHp * 0.25 && pk.bytes.length < C.SIM.SAVE_MAX, k + ' : trouvé, vivant, ' + pk.bytes.length);
+    assert(p.copper === 0 && !Object.keys(e.inv).length && e.gear.weapon === 'fists' && !Object.keys(e.spells || {}).length && p.level === 1, k + ' : ni sou, ni sac, ni arme');
+    const kind = T[k]; if (kind === 'under') assert(p.gridX < -1024, k + ' : sous terre'); else assert(p.gridX > -1024, k + ' : au jour'); if (kind === 'body') assert(near(4, (q) => !(q.bitFlags & FL.ALIVE)) >= 0, k + ' : un mort tout près'); if (kind === 'fire') assert(s.wt && s.wt.blaze && s.wt.blaze.size === 1, 'la maison brûle, même après le colis');
+    if (kind === 'jail') { const j = s.soc.jail; assert(j && s.soc.law[s.start.town][0] === 2 && j.rid !== undefined, 'un vrai dossier, une vraie cellule'); } if (kind === 'cart') assert(s.w.carts.some((c) => c.st === 2 && Math.hypot(c.cx - p.gridX, c.cy - p.gridY) < 8), 'une vraie charrette versée');
+    const w = Z.startScene.words(s); if (s.start.says >= 0) assert(w.length === 1 && w[0][1].length > 10 && S.getNpc(s, w[0][0], {}).bitFlags & FL.ALIVE, k + ' : quelqu\'un parle à son réveil');
+    const [kin, foe, tn, fault] = e.past, L = D.dreamMem.lines(s); assert(kin >= 0 && foe >= 0 && kin !== foe && S.getNpc(s, kin, {}).bitFlags & FL.ALIVE && s.ext[kin].town >= 0 && s.ext[kin].nm && L.length === (tn >= 0 ? 3 : 2) && L.every((t) => t.length < 130 && !/undefined|NaN/.test(t)), k + ' : ' + L.join(' | '));
+    if (n % 5 === 0) assert(s.ext[me].parents[0] === kin, 'sa mère est sa mère'); if (tn >= 0) assert(s.soc.law[tn][0] >= 1 && fault > 0, 'la faute est au dossier'); const hi = D.dreamMem.greet(s, kin); assert(hi && !D.dreamMem.greet(s, kin), 'il le reconnaît, une fois : ' + hi);
+    s.graceT = s.tick + 40; for (let i = 0; i < 300; i++) C.simTick(s); const q = S.getNpc(s, me, {}); assert(q.bitFlags & FL.ALIVE && !s.combat, k + ' : une demi-heure plus tard il vit, et personne ne l\'a attaqué sans parler'); assert(C.worldCheck(s) === '', C.worldCheck(s)); n++;
+  }
+  const o = G.bakeWorld(7, { name: 'Edda' }); assert(!o.ext[o.playerIdx].past && !D.dreamMem.lines(o).length && !Z.startScene.words(o).length, 'sans rêve : aucun souvenir');
+});
+await test('Gestes appris un à un : au moment où ils servent, passables, jamais deux à la fois ; une partie d\'avant garde son seul indice', async () => {
+  const L = await import(SRC + 'lessons.js'), R = await import(SRC + 'dream_core.js'), G = await import(SRC + 'world_gen.js'), D = await import(SRC + 'dream_mem.js'), S = M.state, old = S.createWorldState(9), V = () => ({ t: 0, steps: 0, turn: 0, ctx: '', acted: 0, talk: false, free: true });
+  M.collide.installCollide(old, M.grid.getCell); (M.hero_start || await import(SRC + 'hero_start.js')).startLife(old, { name: 'A' }); assert(L.lessons(old, V()) === '' && old.settings.les === undefined && !old.wt?.les, 'partie d\'avant : rien, rien d\'écrit');
+  const s = await G.openWorld(G.packWorld(G.bakeWorld(7, R.dreamOf({ name: 'Edda', fate: { life: 'comer', hour: 1, season: 0, kin: 1, foe: 1, fault: 1 } }, 3)))), me = s.playerIdx, v = V(), go = (dt, o = {}) => { v.t += dt; Object.assign(v, o); return L.lessons(s, v); }, until = (n, o) => { for (let i = 0; i < n; i++) { const r = go(0.5, o); if (r) return r; } return ''; }, bit = (k) => s.settings.les >> L.LESSONS.findIndex((l) => l.k === k) & 1;
+  L.lessons.start(s); assert(s.settings.les === 0 && s.settings.seen === 1 && go(0.5) === '', 'd\'abord le calme'); const a = until(10); assert(/pouce/.test(a) && L.lessons.teaching(s), 'marcher : ' + a); assert(go(1, { steps: 3 }) === '' && bit('walk'), 'fait : la ligne s\'en va');
+  const seen = [], want = D.dreamMem.lines(s); for (let i = 0; i < 160 && seen.length < want.length; i++) { const r = go(0.5); if (r && r !== seen[seen.length - 1]) { assert(want.includes(r) && !L.lessons.teaching(s), 'un souvenir : ' + r); seen.push(r); } } assert(want.length === 3 && seen.join() === want.join() && s.settings.les >> 28 & 1, 'tous, une fois, dans l\'ordre');
+  until(14); assert(go(0.5) === '' || !/Glisse à droite/.test(L.lessons(s, v)), 'regarder : pas avant cinq pas'); L.lessons.pass(s); v.steps = 6; const b = until(120); assert(b.length > 20, 'la suite vient : ' + b);
+  L.lessons.start(s); s.settings.les = 7; s.combat = { round: 1, slots: [], ap: [] }; const f = go(0.1); assert(/tour/.test(f), 'le combat passe devant : ' + f); s.combat.round = 2; assert(go(0.1) === '' && bit('fight'), 'un tour joué, c\'est su'); s.combat = null;
+  S.setNpc(s, me, { thirst: 160 }); s.settings.les = ~(1 << L.LESSONS.findIndex((l) => l.k === 'drink')) & 0x7ff | 1 << 28; s.wt.les = undefined; const w = until(60); assert(/soif/.test(w), 'la soif : ' + w); for (let i = 0; i < 60 && go(0.5); i++); assert(!bit('drink') && until(20) === '' && /soif/.test(until(100)), 'pas fait : redit plus tard, sans harceler'); L.lessons.pass(s); assert(bit('drink') && until(200) === '', 'passé : plus jamais');
+  s.settings.les = 0; s.wt.les = undefined; assert(until(10)); L.lessons.stop(s); assert(until(100) === '' && s.settings.hints === false, 'tout passer = coupé dans les Réglages');
+  assert(L.LESSONS.length <= 28 && new Set(L.LESSONS.map((l) => l.k)).size === L.LESSONS.length && L.LESSONS.every((l) => (typeof l.say === 'function' ? l.say(s, { ctx: 'Boire' }) : l.say).length < 110), 'des lignes courtes');
+  if (!HAS_DOM) return;
+  const U = await import(SRC + 'ui_lessons.js'), root = document.createElement('div'); root.id = 'hud'; document.body.appendChild(root); s.settings.les = 0; s.settings.hints = true; s.wt.les = undefined; const app = { state: s, hud: { root }, ctx: {}, talkIdx: -1 }; for (let i = 0; i < 400; i++) U.stepLessons(app, 0.05);
+  const d = root.querySelector('.les'), bs = [...d.querySelectorAll('button')]; assert(!d.hidden && /pouce/.test(d.textContent) && bs.map((q) => q.textContent).join() === 'Passer,Tout passer' && !d.querySelector('i').hidden, 'la ligne et ses deux mots'); bs[0].click(); U.stepLessons(app, 0.05); assert(d.hidden && s.settings.les & 1, 'passé d\'un toucher'); bs[1].click(); assert(s.settings.hints === false, 'tout passé'); root.remove();
+});
+await test('Le rêve revient : une nuit sur trois, à chaque évanouissement ; ce qu\'on y voit est vrai ; rien d\'écrit, rien pour une partie d\'avant', async () => {
+  const B = await import(SRC + 'dream_back.js'), R = await import(SRC + 'dream_core.js'), G = await import(SRC + 'world_gen.js'), P = await import(SRC + 'npc_names.js'), S = M.state, FL = M.data_world.MATH_CAPS.FLAGS, s = G.bakeWorld(7, R.dreamOf({ name: 'Edda', fate: { life: 'comer', kin: 1, foe: 1, fault: 1 } }, 3)), e = s.ext[s.playerIdx], [kin, foe, tn] = e.past;
+  const nights = (n = 90) => { const d0 = s.day, L = []; for (let i = 0; i < n; i++) { s.day = d0 + i; const t = B.dreamBack(s, 'sleep', 480); if (t) L.push(t); } s.day = d0; return L; }, was = JSON.stringify(e), a = nights(), kn = P.personOf(s, kin).first, fn = P.personOf(s, foe).first, T = (await import(SRC + 'settlement.js')).SETTLEMENTS.find((t) => t.id === tn).name;
+  assert(a.length > 15 && a.length < 45 && [kn, fn, T].every((w) => a.some((t) => t.includes(w))) && a.every((t) => t.length < 130 && !/[{}]|undefined/.test(t)) && a.join() === nights().join(), 'son proche, son ennemi, sa faute : ' + a.length + ' nuits sur 90'); assert(JSON.stringify(e) === was, 'rien d\'écrit');
+  assert(!B.dreamBack(s, 'sleep', 60) && B.dreamBack(s, 'faint').length > 20, 'une sieste ne rêve pas, un évanouissement toujours'); const alive = a.filter((t) => t.includes(kn)); S.setNpc(s, kin, { hp: 0, bitFlags: (S.getNpc(s, kin, {}).bitFlags & ~FL.ALIVE) | FL.DEAD }); const gone = nights().filter((t) => t.includes(kn)); assert(gone.length && gone.every((t) => !alive.includes(t)), 'mort au loin : le rêve le sait avant lui : ' + gone[0]);
+  const h = S.getNpc(s, s.playerIdx, {}), far = nights().filter((t) => t.includes(fn)); S.setNpc(s, foe, { gridX: h.gridX + 9, gridY: h.gridY }); assert(nights().filter((t) => t.includes(fn)).every((t) => !far.includes(t)), 'son ennemi est tout près : le rêve change'); delete e.past; assert(!nights().length && !B.dreamBack(s, 'faint'), 'partie d\'avant : elle dort comme avant');
+  if (!HAS_DOM) return;
+  const U = await import(SRC + 'ui_dream_back.js'), app = { gpuPaused: false }; let done = 0; assert(U.showDream(app, 'La brume.', () => done++) && app.gpuPaused && document.querySelector('#dream-back p').textContent === 'La brume.' && !U.showDream(app, 'x'), 'le jeu attend'); document.getElementById('dream-back').click(); assert(!done, 'pas d\'un toucher resté là'); await new Promise((k) => setTimeout(k, 1000)); document.getElementById('dream-back').click(); assert(done === 1 && !app.gpuPaused, 'un toucher l\'abrège');
 });
 await test('Écran titre : noir pur, « Bienvenue sur Enchantia », une invite ; le premier toucher suffit, aucun bouton', async () => {
   const html = new TextDecoder().decode(await bin('index.html')), w = html.slice(html.indexOf('<div id="welcome"'), html.indexOf('<script type="module" src="./src/boot.js"'));

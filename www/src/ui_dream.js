@@ -3,6 +3,8 @@
 // choisir » (corps, passé, lieu, saison, heure). Puis trois visions, la chute, et le son du réel dans le noir.
 //   dreamHero(root, o, hero) ; o = { dream (openDream), salt, resume, stale, online, back(), bear(fiche) -> monde en route,
 //   begin(fiche, enLigne, monde) } ; #begin (invisible, outils) : s'éveiller tout de suite, sans rêve : le départ tiré par la graine, comme avant.
+// En ligne : la même création, la même loi (dream_core, hero_start.cleanHero). À la fusion avec le fil « Connecter le jeu à Supabase en ligne »
+// (PR 242) : online: true et begin(fiche, enLigne) -> netPlay.sail une fois la partie écrite ; online_pass : la taille (look.tall) dans le corps.
 import { HERO_OPTS, cleanHero, heroExt, randomName } from './hero_start.js';
 import { ORIGINS, TEMPERS } from './hero_traits.js';
 import { FATE, LIVES, dreamOf, dreamFace, omenPair, lifeOf } from './dream_core.js';
