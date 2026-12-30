@@ -19,7 +19,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, H = {}, E0 = {}, DIRS = ['au nord', 'au nord
 // Genre du lien (KINDS de nemesis_lines.js), sexe voulu (-1 : les deux), sans arme de préférence (un ennemi juré armé traque : trop tôt), et comment il le nomme.
 const KIN = [null, ['mother', 1, 0, 'ta mère'], ['father', 0, 0, 'ton père'], ['sister', 1, 0, 'ta sœur'], ['brother', 0, 0, 'ton frère'], ['mate', -1, 0, 'que tu connais depuis l\'enfance']];
 const FOE = [null, ['owed', -1, 1, 'à qui tu dois de l\'argent'], ['rivalry', -1, 1, 'qui a juré de te voir à terre'], ['served', -1, 1, 'chez qui tu servais, avant de t\'enfuir']];
-const FAULT = [null, ['theft', 2, 12, 'un vol'], ['brawl', 2, 8, 'une rixe'], ['poach', 1, 10, 'du bois pris au seigneur']]; // acte au dossier (trial_me.js), gravité, amende (cuivres), en mots
+const FAULT = [null, ['theft', 2, 12, 'un vol'], ['brawl', 2, 8, 'une rixe'], ['theft', 1, 10, 'du bois pris au seigneur']]; // jamais 'poach' : la chasse est libre, laws.js efface ces dossiers ; acte au dossier (trial_me.js), gravité, amende (cuivres), en mots
 const SCAR = [-1, 1, 2, 4, 0]; // zone de la marque (wounds.ZONE_FR) : visage, bras, jambe, flanc
 const PLACES = SETTLEMENTS.filter((t) => t.r > 0 && t.locs.length); // la capitale et ses trois bourgs
 const COURT = /^(king|consort|prince|dowager|mayor)$/, ELDER = 38; // un vagabond n'est ni fils de roi ni valet du maire ; un parent a l'âge de l'être

@@ -24,7 +24,7 @@ import { passDrain } from './drain_walk.js';
 import { mouthNear } from './drain_map.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, AWAY = FL.BEAST | FL.PRISON | FL.DEAD | FL.GHOST;
-const ACT = Object.freeze(['theft', 'theft', 'brawl', 'poach']); // la faute rêvée (dream_core.FATE.fault) : l'acte au dossier ; aucune : on le prend pour un autre
+const ACT = Object.freeze(['theft', 'theft', 'brawl', 'theft']); // la faute rêvée (dream_core.FATE.fault) : l'acte au dossier ; aucune : on le prend pour un autre
 const isGuard = (s, i, n) => ((((s.ext[i] || {}).cls) ?? n.primaryDisc) & 7) === 0;
 function nearest(s, x, y, ok, R = 60) { // les vivants qui conviennent, du plus proche au plus lointain
   const L = []; for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & AWAY || (n.ageLife & 7) < 3) continue; const d = Math.hypot(n.gridX - x, n.gridY - y); if (d <= R && ok(n, s.ext[i] || {}, i)) L.push([d, i]); }
