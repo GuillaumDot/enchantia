@@ -1941,6 +1941,11 @@ Object.assign(EXPORTS, {
   rivieres: 'RIVER riverOf riverAt',
   soil: 'soilAt' });
 // <<< terrain
+// >>> replats du relief : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('relief_flats'); ALL.push('relief_flats');
+Object.assign(EXPORTS, {
+  relief_flats: 'GROUND DISCS natural levelOf flatsAt' });
+// <<< replats du relief
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -4887,12 +4892,16 @@ await test('Terrain : bourgs et lieux fondus dans le pays (talus de coteau, bord
   }
   assert(steep / m < 0.015, `talus trop raides : ${(steep / m * 100).toFixed(1)} %`); assert(cut / n < 0.65 && fill / n < 1.2, `bourgs en cuvette ou en table : déblai ${(cut / n).toFixed(2)} m, remblai ${(fill / n).toFixed(2)} m en moyenne`);
 });
-await test('Terrain : une maison, une ferme, un atelier de coteau est posé à plat, son seuil à son niveau ; terrain neuf : un bourg se fonde hors des ruisseaux, chaque région garde son village', async () => {
+await test('Terrain : une maison, une ferme, un atelier de coteau est posé à plat, son seuil à son niveau, sans marche dans la rue ; les filons restent où ils étaient ; terrain neuf : un bourg se fonde hors des ruisseaux, chaque région garde son village', async () => {
   const ST = M.settlement, R = M.relief, g = M.grid.createChunkCache(ST.townCell.seed, 256), TC = ST.TC, o = {}, bad = []; let n = 0;
   for (const t of ST.SETTLEMENTS) for (const l of [...t.lots, ...(t.works || []), ...(t.farms || []).map((f) => f.house).filter(Boolean)]) {
-    const X = Math.round(l.x), Y = Math.round(l.y); if (M.settle_land.wetAt(X, Y)) continue; let a = 1e9, b = -1e9; n++;
+    const X = Math.round(l.x), Y = Math.round(l.y); if (M.settle_land.wetAt(X, Y)) { if (M.land.landAt.gen() > 1) bad.push(`${t.key} ${X},${Y} dans l'eau`, 'noyé'); continue; } let a = 1e9, b = -1e9; n++;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (ST.townCell(X + i, Y + j) !== TC.LOT) continue; R.reliefCell(g, X + i, Y + j, o); a = Math.min(a, o.walk); b = Math.max(b, o.walk); } if (b - a > 0.45) bad.push(`${t.key} ${X},${Y} ${(b - a).toFixed(2)} m`);
   }
+  const C = ST.townCell, step = []; // une rue ne fait pas de marche : ni entre deux bourgs voisins, ni le long d'une maison en contrebas, ni au bord d'un bourg abaissé vers son lac
+  for (const t of ST.SETTLEMENTS) if (t.r) for (let y = t.y - t.r - 26; y <= t.y + t.r + 26; y++) for (let x = t.x - t.r - 26; x <= t.x + t.r + 26; x++) if (C(x, y) >= TC.ROAD) for (const [i, j] of [[1, 0], [0, 1]]) { if (C(x + i, y + j) < TC.ROAD) continue; R.reliefCell(g, x, y, o); const h = o.water === o.water ? NaN : o.walk; R.reliefCell(g, x + i, y + j, o); if (o.water !== o.water && Math.abs(h - o.walk) > 2.5) step.push(`${t.key} ${x},${y} ${Math.abs(h - o.walk).toFixed(1)} m`); }
+  assert(!step.length, 'marches dans une rue : ' + step.length + ' (' + step.slice(0, 4).join(' ; ') + ')');
+  { const at = M.soil.soilAt, b = { e: 0.9, s: 0.02, r: 0.5, m: 0.5, w: 0, c: 0, cs: 1, b: M.land.LAND.HIGHLAND }; assert(at(b, 0.03) === 6 && at(b, 0.5) !== 6 && at({ ...b, b: M.land.LAND.ALPINE, r: 0.3 }, 0.05) === 6, 'un filon affleure même au milieu d\'une pelouse de sommet : une partie en cours garde ses veines'); }
   assert(n > 150 && bad.length <= 1, `bâtiments posés de travers : ${bad.length} sur ${n} (${bad.slice(0, 4).join(' ; ')})`);
   await neuf(async () => { const L = M.land, z = {}, wet = []; for (const seed of [5, 11, 26]) { const T = ST.townCell.sites(seed); for (const t of T) { if (!t.r || t.kind === 'hamlet' || t.key === 'basalte' || t.key === 'etancons') continue; let c = 0, m = 0; for (let j = -t.r; j <= t.r; j++) for (let i = -t.r; i <= t.r; i++) if (i * i + j * j <= t.r * t.r) { m++; const e = L.elev.at(seed, t.x + i, t.y + j); if (e.e < 0.2 || e.rv) c++; } if (c / m > (t.need?.fleuve ? 0.1 : 0.03)) wet.push(`${seed} ${t.key} ${c}/${m}`); }
     for (const q of [1, 2, 3, 4]) assert(T.some((t) => t.zone === q && t.r && t.kind !== 'hamlet'), `graine ${seed} : la région ${q} n'a pas de village`); }

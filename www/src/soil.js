@@ -13,14 +13,18 @@ const GRASS = 0, DIRT = 1, ROCK = 3, ORE = 6, SNOW = 7;
 // Ce qui dénude : pente (b.s : 0 plat, 0,35 raide, 0,62 falaise), sécheresse, bord déchiré.
 const worn = (b, dry, rag) => b.s + (0.42 - b.m) * dry + (b.r - 0.5) * rag;
 
+// Un filon affleure là où il a toujours affleuré, quelle que soit l'allure du sol autour : une partie en cours garde ses veines, l'économie ses métaux.
+const vein = (b, u) => (b.s > 0.62 && b.c < 0.4 ? b.e > 0.6 && u < 0.04 : b.b === LAND.ALPINE ? u < 0.08 && (b.r <= 0.42 || b.cs < 0) : b.b === LAND.HIGHLAND && b.e > 0.82 && u < 0.06);
+
 export function soilAt(b, u) {
   const e = b.e, s = b.s, r = b.r, bi = b.b;
   if (bi === LAND.SHORE) return r + s * 0.7 > 0.72 ? ROCK : DIRT; // galets où la grève est en pente, sable ailleurs
   if (e < 0.24 || (b.w > 0.82 && r > 0.4)) return DIRT; // berge boueuse, par plaques
-  if (s + (r - 0.5) * 0.24 > 0.6 && b.c < 0.4) return u < 0.04 && e > 0.6 ? ORE : ROCK; // falaise, éboulis
+  if (vein(b, u)) return ORE;
+  if (s + (r - 0.5) * 0.24 > 0.6 && b.c < 0.4) return ROCK; // falaise, éboulis
   if (bi === LAND.MARSH || bi === LAND.BOG) return r < (bi === LAND.BOG ? 0.7 : 0.5) ? DIRT : GRASS;
-  if (bi === LAND.ALPINE) return !(b.cs < 0) && worn(b, 0, 0.8) < 0.24 ? SNOW : u < 0.08 ? ORE : ROCK; // la neige tient sur le plat, les parois sont nues
-  if (bi === LAND.HIGHLAND) { const k = worn(b, 0.4, 0.5) + Math.max(0, e - 0.74) * 1.6; return k > 0.36 ? (u < 0.06 && e > 0.82 ? ORE : ROCK) : k > 0.14 ? DIRT : GRASS; } // dalles des sommets, terre des versants, pelouse des creux
+  if (bi === LAND.ALPINE) return !(b.cs < 0) && worn(b, 0, 0.8) < 0.24 ? SNOW : ROCK; // la neige tient sur le plat, les parois sont nues
+  if (bi === LAND.HIGHLAND) { const k = worn(b, 0.4, 0.5) + Math.max(0, e - 0.74) * 1.6; return k > 0.36 ? ROCK : k > 0.14 ? DIRT : GRASS; } // dalles des sommets, terre des versants, pelouse des creux
   if (bi === LAND.HEATH) return worn(b, 0.9, 0.7) > 0.5 ? DIRT : GRASS;
   return worn(b, 0.25, 0.4) > 0.4 ? DIRT : GRASS; // un talus trop raide perd son herbe
 }

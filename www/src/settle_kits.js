@@ -22,6 +22,7 @@ const P = (t, k, x, y, rot = 0, sx = 1) => { if (at(x, y) <= TC.YARD && H.dry(x,
 function work(t, k, x, y, rot, kit) { // bâtiment de travail : 3x3 cases pleines sur un sol libre et sec, dégagé autour ; le modèle les remplit (room_fit.modelFor.block)
   x = Math.round(x); y = Math.round(y);
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (at(x + dx, y + dy) > TC.TOWN || !H.dry(x + dx, y + dy)) return null;
+  if (kit !== 'castle' && put.brook && put.brook(x, y, 2)) return null; // ni dans un ruisseau ni les pieds dans un lac (terrain 2) ; le motif a son repli
   fillRect(x, y, 2, TC.TOWN); fillRect(x, y, 1, TC.LOT);
   if (kit !== 'castle') pathFrom.ask(t, x + Math.sin(rot) * 2, y + Math.cos(rot) * 2, { k: kit }); // un sentier jusqu'à sa porte (settle_path.js)
   const w = { k, x, y, rot, kit }; t.works.push(w); return w;
