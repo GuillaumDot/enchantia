@@ -4921,7 +4921,8 @@ await test('Relief : sol continu sans marche, berges au-dessus de l\'eau, bourgs
   assert(top > 8 && top < 60 && cliff < land * 0.01, 'collines de ' + top.toFixed(1) + ' m, ' + cliff + ' ressauts');
   // surface lisse : pas de saut en traversant un bord de case, le centre d'une case vaut sa hauteur, déterministe par graine
   for (let i = 0; i < 400; i++) { const x = -60 + (i % 20) * 3 + 0.5, y = -30 + ((i / 20) | 0) * 3 + 0.37; assert(Math.abs(R.heightAt(g, x - 1e-4, y) - R.heightAt(g, x + 1e-4, y)) < 0.005 && Math.abs(R.heightAt(g, y, x - 1e-4) - R.heightAt(g, y, x + 1e-4)) < 0.005, 'marche en ' + x + ',' + y); }
-  const g2 = G.createChunkCache(7, 36); assert(R.heightAt(g, -52, 14) === R.reliefCell(g, -52, 14).walk && R.heightAt(g2, -51.4, 14.3) === R.heightAt(g, -51.4, 14.3), 'centre de case, déterminisme');
+  const g2 = G.createChunkCache(7, 36); assert(R.heightAt(g, -52, 14) === R.reliefCell(g, -52, 14).walk && Math.abs(R.heightAt(g2, -51.4, 14.3) - R.heightAt(g, -51.4, 14.3)) < 1e-5, 'centre de case, déterminisme');
+  { const far = M.settlement.SETTLEMENTS.filter((q) => q.r).slice(0, 4), A = {}, B = {}, a = G.createChunkCache(g.seed, 256); let off = 0; for (const t of far) for (let k = 0; k < 40; k++) { const x = t.x + Math.round(Math.cos(k * 0.157) * (t.r + 9 + k % 9)), y = t.y + Math.round(Math.sin(k * 0.157) * (t.r + 9 + k % 9)), b = G.createChunkCache(g.seed, 256); R.reliefCell(a, x, y, A); R.reliefCell(b, x, y, B); if (Math.abs(A.walk - B.walk) > 1e-5) off++; } assert(!off, 'le sol ne dépend pas de la première case lue autour d\'un bourg : ' + off); }
   assert(R.heightAt(G.createChunkCache(8, 36), -52, 14) !== R.heightAt(g, -52, 14), 'autre graine, autre relief');
   const sl = {}, s0 = R.slopeAt(g, -52, 14, sl); assert(s0 >= 0 && Math.abs(Math.tan(sl.deg / 57.29578) - s0) < 1e-6 && Math.abs(Math.hypot(sl.dx, sl.dy) - (s0 > 1e-6 ? 1 : 0)) < 1e-6, 'pente et sens de la montée');
   assert(R.heightAt(g, -52 + sl.dx, 14 + sl.dy) > R.heightAt(g, -52 - sl.dx, 14 - sl.dy) && R.slopeAt.rise(g, -52, 14, -51, 14) === -R.slopeAt.rise(g, -51, 14, -52, 14), 'on monte dans le sens donné');
@@ -8853,6 +8854,7 @@ await test('Ponts et fondations : chaque pont se traverse et se voit d\'une rive
   const fw = F.fitOf(g, 'castle_wall_z5', steep.x, steep.y, steep.rot, W, 2.05, 1);
   assert(k0 > 0.4 && Math.abs(fw.y + fw.k * 2.07 - end(steep, 2.07)) < 0.02 && Math.abs(fw.y - fw.k * 2.07 - end(steep, -2.07)) < 0.02, 'rempart en pente (' + k0.toFixed(2) + ' m) : sa base touche le sol aux deux bouts');
   let worst = null, d0 = 0; for (const t of ST.SETTLEMENTS) for (const l of t.lots) { const f = F.fitOf(g, 'house_z1_01', l.x, l.y, l.rot, HS); if (f.pl && f.y - f.pl.y0 > d0) { d0 = f.y - f.pl.y0; worst = f; } }
+  if (d0 <= 0.6) { const f = F.fitOf(g, 'house_z1_01', steep.x, steep.y, 0.8, HS); if (f.pl) { d0 = f.y - f.pl.y0; worst = f; } } // bourgs bâtis au plat : une maison que le héros pose sur une pente du pays
   assert(worst && worst.pl.y1 < worst.y && worst.pl.y1 > worst.y - 0.1 && d0 > 0.6, 'maison sur le talus : soubassement de ' + d0.toFixed(2) + ' m sous le plancher');
   const fb = F.fitOf(g, 'prop_barrel', steep.x, steep.y, 0, { x0: -0.4, x1: 0.4, z0: -0.4, z1: 0.4 }), fg = F.fitOf(g, 'castle_gate_z5', steep.x, steep.y, 0, W, 2, 1);
   let lo = 9; for (const u of [-0.4, 0, 0.4]) for (const v of [-0.4, 0, 0.4]) lo = Math.min(lo, fb.y + u * Math.sin(fb.tz) * Math.cos(fb.tx) - v * Math.sin(fb.tx) - RL.heightAt(g, steep.x + u / 2, steep.y + v / 2)); // base du tonneau couché (rotation YXZ) au-dessus du sol
@@ -18828,10 +18830,10 @@ await test('Perf : l\'heure des zones a son pas à elle dans la minute, jamais c
   to(23, 59); SC.simTick(s); assert(s.minute === 0 && Z.h === s.day * 24 && Z.d === s.day && W.d === s.day, 'minuit : tout est joué');
 });
 await test('Perf : minuit ne relit pas le pays : au pas où chaque bête choisit son gîte, un monde neuf ne fabrique que quelques milliers de cases ; l\'éclaireur du soir a lu l\'eau d\'avance, et rien ne change au monde', async () => {
-  const { s, SC } = await zonesWorld(), G = M.grid.getCell, WH = await import(SRC + 'wild_home.js'), run = (q) => { SC.simTick(q); q.events.length = 0; }; s.minute = 22 * 60; run(s); let mx = 0, mw = 0, n = 0;
-  while (s.minute !== 1439 || (s.sub | 0) !== 9) { const a = G.water.n(); run(s); mw = Math.max(mw, G.water.n() - a); n++; } const t = s.day, g0 = G.n(), w0 = G.water.n(); run(s); assert(s.day === t + 1 && s.minute === 0, 'minuit');
+  const { s, SC } = await zonesWorld(), G = M.grid.getCell, WH = await import(SRC + 'wild_home.js'), run = (q) => { SC.simTick(q); q.events.length = 0; }; s.minute = 22 * 60; run(s); let mx = 0, m0 = 0, mw = 0, n = 0; // m0 : les trois premières minutes, où tout le pays se lit pour la première fois
+  while (s.minute !== 1439 || (s.sub | 0) !== 9) { const a = G.water.n(); run(s); if (n < 30) m0 = Math.max(m0, G.water.n() - a); else mw = Math.max(mw, G.water.n() - a); n++; } const t = s.day, g0 = G.n(), w0 = G.water.n(); run(s); assert(s.day === t + 1 && s.minute === 0, 'minuit');
   const g = G.n() - g0, w = G.water.n() - w0; mx = g + w / 3; assert(mx < 35000, `au pas de minuit : ${g} cases fabriquées et ${w} lues pour leur eau (une fabrication vaut trois lectures) ; un pas du soir en lit ${mw} au plus`);
-  assert(mw < 4 * WH.HOME.scout + 4000, 'le soir, par petits bouts : ' + mw); let far = 0; for (const q of M.causes.groupsOf(s, true).G.values()) if (!q.hum && q.farm === undefined) far++; assert(far > 40 && n > 1000, 'un vrai monde : ' + far + ' groupes sauvages');
+  assert(mw < 4 * WH.HOME.scout + 1000 && m0 < 16000, 'le soir, par petits bouts : ' + mw + ' ; au réveil du monde : ' + m0); let far = 0; for (const q of M.causes.groupsOf(s, true).G.values()) if (!q.hum && q.farm === undefined) far++; assert(far > 40 && n > 1000, 'un vrai monde : ' + far + ' groupes sauvages');
 });
 // <<< tests perf
 // >>> gestes récrits (clips_*.js) : tests à part

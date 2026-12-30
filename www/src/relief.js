@@ -90,19 +90,19 @@ function drop(seed, x, y, e) { // ce que la rive retire au replat en (x, y), à 
 }
 
 const S = { h: 0, l: 0, wet: 0, keep: 1, flat: false }, Y = { h: 0, l: 0, wet: 0, keep: 1, calm: 1, rim: 9 };
-function bare(c, x, y) { // sol nu d'une case : relief naturel et replats, sans chemin ni grain ; objet réutilisé
-  const n = natural(c.seed, x, y), list = IDX.get(DK(x >> 5, y >> 5)), wet = n.w; let h = n.h, l = n.l, keep = 1, flat = false, rim = 9;
+function bare(c, x, y) { // sol nu d'une case : relief naturel et replats, sans chemin ni grain ; objet réutilisé (celui de natural aussi : levelOf l'écrase)
+  const n = natural(c.seed, x, y), list = IDX.get(DK(x >> 5, y >> 5)), wet = n.w, nh = n.h, ne = n.e; let h = nh, l = n.l, keep = 1, flat = false, rim = 9;
   if (list) {
     let T = 0, hard = 0, sw = 0, sl = 0; const wave = (vnoise(x, y, 12, c.seed ^ 0x7a1) * 0.75 + vnoise(x, y, 5, c.seed ^ 0x7a2) * 0.25 - 0.45) * 2 * P.WAVE; // un bord de replat n'est jamais un cercle parfait
     for (const i of list) { // chaque replat tire vers son niveau ; son emprise l'emporte, entre deux replats voisins le sol fait une rampe
       const dist = Math.hypot(x - DISCS[i], y - DISCS[i + 1]), r0 = DISCS[i + 3], R = Math.max(r0 + 1, DISCS[i + 2] + wave); if (dist >= R + P.WIDE) continue;
-      const lv = levelOf(c, i), g = Math.min(P.WIDE, Math.max(P.EDGE, Math.abs(lv - n.h) * P.PER)); if (dist >= R + g) continue;
+      const lv = levelOf(c, i), g = Math.min(P.WIDE, Math.max(P.EDGE, Math.abs(lv - nh) * P.PER)); if (dist >= R + g) continue;
       const t = dist <= R ? 1 : 1 - sm(0, g, dist - R), q = Math.min(1, (R + g - dist) / (R + g - r0)), w = q * q * q / (1.0001 - q);
       sw += w; sl += w * lv; if (t > T) T = t; if (dist <= r0) hard = 1; if (dist - r0 < rim) rim = dist - r0;
     }
     if (sw > 0) {
-      const lv = sl / sw, tg = T * (hard ? 1 : sm(0.2, 0.3, n.e)) * (1 - drop(c.seed, x, y, rim)); // hors des murs, le sol redescend vers la rive d'un lac, de la mer ou du fleuve
-      h += (lv - h) * tg * 0.97; l += (lv - P.QUAY - l) * (n.e < 0.2 ? hard : tg); keep = 1 - tg; flat = hard === 1 && tg > 0.97; // lac et mer restent à leur niveau ; bassin, bief et rivière suivent le replat
+      const lv = sl / sw, tg = T * (hard ? 1 : sm(0.2, 0.3, ne)) * (1 - drop(c.seed, x, y, rim)); // hors des murs, le sol redescend vers la rive d'un lac, de la mer ou du fleuve
+      h += (lv - h) * tg * 0.97; l += (lv - P.QUAY - l) * (ne < 0.2 ? hard : tg); keep = 1 - tg; flat = hard === 1 && tg > 0.97; // lac et mer restent à leur niveau ; bassin, bief et rivière suivent le replat
     }
   }
   S.h = h; S.l = l; S.wet = wet; S.keep = keep; S.flat = flat; S.rim = rim; return S;
