@@ -80,7 +80,7 @@ export function doAttack(app, wheel = false, at = -1) {
 export function quickItem(s, idx = s.playerIdx) {
   const e = s.ext[idx] || {}, list = listInventory(s, idx).filter((r) => r.use);
   const b = e.belt || [];
-  return list.find((r) => r.key === e.quick) || list.find((r) => r.key === b[0]) || list.find((r) => r.key === b[1]) || list.find((r) => r.key !== 'torch') || list[0] || null; // la torche n'est l'objet rapide que si on l'a choisie
+  return list.find((r) => r.key === e.quick) || list.find((r) => r.key === b[0]) || list.find((r) => r.key === b[1]) || list.find((r) => !/^(torch$|rn_|sc_)/.test(r.key)) || list[0] || null; // la torche, un sort : seulement si on les a choisis
 }
 
 export function cycleQuick(app) {
@@ -97,9 +97,9 @@ export function doUse(app) {
   const cb = s.combat;
   if (cb && !myTurn(app)) { toast(app, 'Attendez votre tour'); return false; }
   if (cb && cb.ap[cb.turn] < C.AP_FLOOR_ACTION) { toast(app, `${C.AP_FLOOR_ACTION} PA requis`); return false; }
-  const r = useItem(s, s.playerIdx, q.key); if (!r.ok) return false; app.acted = 1;
+  const r = useItem(s, s.playerIdx, q.key); if (!r.ok) { if (r.text) toast(app, r.text); return false; } app.acted = 1;
   if (cb) cb.ap[cb.turn] -= C.AP_FLOOR_ACTION;
-  toast(app, `${q.use} : ${q.label}`); return true;
+  toast(app, r.what && r.text ? r.text : `${q.use} : ${q.label}`); return true; // un sort dit ce qu'il a fait
 }
 
 function press(b, tap, hold) { // toucher court / appui long (sans menu contextuel iOS)

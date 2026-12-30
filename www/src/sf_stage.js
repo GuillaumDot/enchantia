@@ -34,9 +34,9 @@ function readShot(app, s) { // on lit : derrière l'épaule, le cercle des adver
 }
 function playShot(app, s) { // tout part : un seul plan, sur l'échange du héros
   const br = s.combat.br, me = s.playerIdx, A = br.A; if (!full(s) || !A) return; const h = A[me]; let a = -1, b = -1;
-  if (h && ATT[h.k] && h.t >= 0) { a = me; b = h.t; } else for (const id in A) if (A[id].t === me && ATT[A[id].k]) { a = +id; b = me; break; }
+  const out = (x) => x && x.t >= 0 && (ATT[x.k] || x.k === 'cast'); if (out(h)) { a = me; b = h.t; } else for (const id in A) if (A[id].t === me && out(A[id])) { a = +id; b = me; break; }
   const c = app.ctx.cine; if (a < 0 || gapOf(app, a, b) > STAGE.gap) { if (c && c.beat === 'ronde') c.life = 0; return; }
-  const t = beatOf(s, a, A[a].k), T = A[b] && ATT[A[b].k] && A[b].t === a ? beatOf(s, b, A[b].k) : 0, k = A[a].k, L = s.combat.n > 4 ? ['large', 'profil', 'epaule'] : [['profil', 'epaule', 'contre'], ['epaule', 'profil', 'contre'], ['contre', 'profil', 'epaule']][(k === 'final' ? 2 : S.k++) % 3];
+  const t = beatOf(s, a, A[a].k), T = A[b] && ATT[A[b].k] && A[b].t === a ? beatOf(s, b, A[b].k) : 0, k = A[a].k, L = k === 'cast' ? (A[a].hold ? ['contre', 'epaule', 'profil'] : ['epaule', 'contre', 'profil']) : s.combat.n > 4 ? ['large', 'profil', 'epaule'] : [['profil', 'epaule', 'contre'], ['epaule', 'profil', 'contre'], ['contre', 'profil', 'epaule']][(k === 'final' ? 2 : S.k++) % 3];
   plan(app, L[0], L.slice(1), a, b, Math.max(t, T) + (k === 'final' ? 1.3 : 0.75), k === 'final' ? 2.6 : k === 'heavy' ? 1.9 : 1.4, t);
 }
 

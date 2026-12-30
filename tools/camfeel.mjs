@@ -12,6 +12,7 @@
 // coups (annonce, coup, riposte sous un autre angle, coup décisif, mort, fin), parole (intimider puis la riposte), dialogue (répliques,
 // fermeture), focus (nouvelle importante, regard sur un objet), zoom (paliers de zoom, entrée dans une maison puis sortie) ; scènes :
 // arrivee (dans un lieu, puis il se met à marcher), panorama, victoire (dernier ennemi, vainqueur), mort, calme (téléphone posé, puis touché),
+// souffle (lire, tout part, quatre souffles, la fin : sf_stage.js) ;
 // contrechamp (longue tirade, question, attente). Un arbre d'avant ces scènes (--base) les saute.
 import { pathToFileURL } from 'url';
 import { srcDir, ROOT } from './lib/repo.mjs';
@@ -22,8 +23,8 @@ globalThis.ENCHANTIA_SEED = 7;
 
 async function load(root) {
   const src = srcDir(root), imp = (m) => import(pathToFileURL(src + '/' + m + '.js').href);
-  const [THREE, S, D, CAM, GS] = await Promise.all([import(pathToFileURL(src + '/../vendor/three.module.min.js').href), imp('state'), imp('data_world'), imp('gfx_camera'), imp('gfx_shots')]), SC = await imp('cine_scenes').catch(() => null);
-  return { THREE, S, FL: D.MATH_CAPS.FLAGS, CAM, GS, SC };
+  const [THREE, S, D, CAM, GS] = await Promise.all([import(pathToFileURL(src + '/../vendor/three.module.min.js').href), imp('state'), imp('data_world'), imp('gfx_camera'), imp('gfx_shots')]), SC = await imp('cine_scenes').catch(() => null), SG = await imp('sf_stage').catch(() => null);
+  return { THREE, S, FL: D.MATH_CAPS.FLAGS, CAM, GS, SC, SG };
 }
 
 // Un monde minimal : héros au centre, trois adversaires à 6-10 m, un allié ; caméra au repos depuis 2 s avant la mesure.
@@ -38,7 +39,7 @@ function world(L, cine) {
   const p = S.getNpc(s, me, {}), at = (i) => ctx.entityMeshes.get(S.getNpc(s, i, {}).entityId).position;
   const fight = (turn = 0) => { s.combat = { n: 5, slots: Int32Array.from([me, foes[0], foes[1], foes[2], pal]), turn }; };
   let interior = 0;
-  const frame = () => { ctx.time += DT; if (app.dlg && app.dlg.src && app.dlg.shown < app.dlg.full.length) app.dlg.shown += 28 * DT; CAM.updateCamera.frame(ctx, s, p); CAM.updateCamera(ctx, p.gridX * 2, p.gridY * 2, DT, 0); CAM.trackTransitions(ctx, 1, interior); CAM.updateCamera.place(ctx, ctx.rotA); };
+  const frame = () => { ctx.time += DT; if (app.dlg && app.dlg.src && app.dlg.shown < app.dlg.full.length) app.dlg.shown += 28 * DT; if (L.SG) L.SG.stepStage(app, DT); CAM.updateCamera.frame(ctx, s, p); CAM.updateCamera(ctx, p.gridX * 2, p.gridY * 2, DT, 0); CAM.trackTransitions(ctx, 1, interior); CAM.updateCamera.place(ctx, ctx.rotA); };
   return { ...L, s, ctx, app, me, foes, pal, at, fight, frame, feed: (ev) => GS.feedShots(app, ev), clear: () => { for (const f of foes) S.setNpc(s, f, { hp: 0, bitFlags: 0 }); }, inside: (v) => { interior = v; } };
 }
 
@@ -63,6 +64,13 @@ const SCN = {
   contrechamp: [2, 26, { 1: (W) => { W.app.talkIdx = W.pal; W.app.dlg = { src: {}, full: 'Bien le bonjour, voyageur.', shown: 0 }; }, 4: (W) => { W.app.dlg.full = 'La route du nord est coupée depuis trois jours. '.repeat(5); W.app.dlg.shown = 0; },
     16: (W) => { W.app.dlg.full = 'Tu pars seul ?'; W.app.dlg.shown = 0; }, 24: (W) => { W.app.talkIdx = -1; W.app.dlg.src = null; } }, 1]
 };
+
+// Le Souffle : on lit (la caméra tourne derrière l'épaule), tout part (un plan sur l'échange), quatre souffles de suite, puis la fin.
+if (!argv.includes('--base')) {
+  const read = (W) => { const cb = W.s.combat; cb.sfm = 1; cb.round = (cb.round | 0) + 1; cb.br = { n: cb.round, ph: 'read', t: 0, A: {}, rd: Object.fromEntries(W.foes.map((f) => [f, { on: W.me, lvl: 1, k: 'strike', fam: 'att' }])) }; W.SG.feedStage(W.app, [{ t: 'sf_open' }]); };
+  const go = (k, j = 0) => (W) => { const br = W.s.combat.br; br.ph = 'play'; br.A = { [W.me]: { k, t: W.foes[j], sp: 'spark' } }; W.SG.feedStage(W.app, [{ t: 'sf_go' }]); }, hit = (j = 0) => (W) => W.feed([{ t: 'hit', a: W.me, d: W.foes[j], dmg: 20 }]);
+  SCN.souffle = [2, 24, { 1: (W) => { W.fight(0); W.feed([{ t: 'combat_start', n: 5 }]); read(W); }, 4: go('strike'), 5.2: hit(), 6: read, 9: go('heavy', 1), 10.4: hit(1), 11.2: read, 13: go('cast', 2), 14.6: hit(2), 15.4: read, 17.5: go('final'), 19: hit(), 20: (W) => { W.feed([{ t: 'combat_end' }]); W.SG.feedStage(W.app, [{ t: 'combat_end', rounds: 4 }]); W.s.combat = null; } }, 1];
+}
 
 // Joue un scénario ; mesure : position (m), regard (rad), focale (°) ; accélération = 2e différence, à-coup = 3e (×60², ×60³).
 function play(L, name) {

@@ -8,18 +8,18 @@ import { getNpc } from './state.js';
 import { itemInfo, equipItem, unequipSlot, listInventory } from './inventory.js';
 import { armOf } from './combat_body.js';
 
-export const LINK = { setsOf: null, drawSet: null };
+export const LINK = { gear_sets: null };
 export const SWAP = Object.freeze({ far: 4, bow: 0.5, close: 0.7, wait: 3, max: 3, skill: 2 }); // cases où l'arc vaut mieux ; chances de changer ; rondes entre deux changements ; armes montrées au héros ; rang qui dégaine et frappe d'un geste
 const FL = MATH_CAPS.FLAGS, N = {}, SHIELD = /^shield/;
 const hand = (key) => (WEAPON_MATRIX[key] ? key : '');
 export function armsOf(s, i) {
-  if (LINK.setsOf) return LINK.setsOf(s, i); const e = s.ext[i]; if (!e || !e.gear || (getNpc(s, i, N).bitFlags & FL.BEAST)) return []; const g = e.gear, K = new Set(), L = []; if (g.weapon && g.weapon !== 'fists') K.add(g.weapon);
+  if (LINK.gear_sets) return LINK.gear_sets.setsOf(s, i); const e = s.ext[i]; if (!e || !e.gear || (getNpc(s, i, N).bitFlags & FL.BEAST)) return []; const g = e.gear, K = new Set(), L = []; if (g.weapon && g.weapon !== 'fists') K.add(g.weapon);
   for (const k in e.inv || {}) if (e.inv[k] > 0 && k !== 'fists' && hand(k)) K.add(k); if (s.items) for (const it of s.items) if (it.owner === i && hand(it.key)) K.add(it.key);
   let off = g.off || ''; if (!off) for (const k in e.inv || {}) if (e.inv[k] > 0 && SHIELD.test(k)) off = k;
   for (const k of K) { const o = itemInfo(k), two = !!o.two || !!(WEAPON_MATRIX[k] || {}).ammo; L.push({ k, fr: o.label, w: k, off: two ? '' : off, on: g.weapon === k }); } return L;
 }
 export function drawArms(s, i, k) {
-  if (LINK.drawSet) return LINK.drawSet(s, i, k); const a = armsOf(s, i).find((x) => x.k === k); if (!a) return { ok: false, why: 'missing' }; const e = s.ext[i], was = e.gear.weapon;
+  if (LINK.gear_sets) return LINK.gear_sets.drawSet(s, i, k); const a = armsOf(s, i).find((x) => x.k === k); if (!a) return { ok: false, why: 'missing' }; const e = s.ext[i], was = e.gear.weapon;
   if (!listInventory.owned(s, i, k)) { if (was !== k) return { ok: false, why: 'missing' }; return { ok: true, why: '' }; } if (was && was !== 'fists' && !listInventory.owned(s, i, was)) (e.inv || (e.inv = {}))[was] = 1; // l'arme d'origine d'un habitant n'est pas dans son sac : elle y va, elle ne s'efface pas
   const r = equipItem(s, i, k); if (r.ok && !a.off && e.gear.off) unequipSlot(s, i, 'off'); else if (r.ok && a.off && a.off !== e.gear.off) equipItem(s, i, a.off); return { ok: !!r.ok, why: r.reason || '' };
 }

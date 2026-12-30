@@ -36,6 +36,8 @@ const SOFT = /^(gentle|wary|dreamy|pious)$/, BOLD = /^(bold|hot|loyal|hardy|prou
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y)), h = (s, i, k) => (hash2D(i * 17 + k, s.combat ? s.combat.cx * 31 + s.combat.cy : s.tick, (s.seed ^ 0x5fc) >>> 0) >>> 0) % 1000 / 1000;
 const temper = (s, i) => traitsOf(s, i).temper.k, live = (s, i) => (getNpc(s, i, P).bitFlags & (FL.ALIVE | FL.ASLEEP)) === FL.ALIVE;
 
+export const LINK = { fright: null, throng: null }; // à brancher à la fusion (fil corps-monde) : la peur de chacun, l'attroupement après
+
 // Ceux qui se battent encore, leur milieu, le plus fort de l'autre camp.
 function brawl(s, cb) {
   const o = { x: 0, y: 0, n: 0, foe: -1, kind: 'town', them: 0, at: [] }; let top = -1; for (let k = 0; k < cb.n; k++) {
@@ -46,7 +48,7 @@ function brawl(s, cb) {
 // Ce que fait le témoin w. B : la mêlée.
 export function roleOf(s, w, B, wc) {
   const n = Object.assign({}, getNpc(s, w, N)), e = s.ext[w] || {}, T = temper(s, w), role = npcRole(n, e), op = opinionOf(s, w), wild = B.kind !== 'town'; if ((n.ageLife & 7) < 3) return h(s, w, 1) < 0.3 ? 'numb' : 'flee';
-  if (isWatch(s, w, n)) return 'come'; if (thiefRec(s, w) && !wc.pk) { wc.pk = 1; return 'pick'; } const J = B.foe >= 0 ? judge(s, w, B.foe) : null, grit = J ? J.grit : 1, armed = !!bladeOf(s, w);
+  if (isWatch(s, w, n)) return 'come'; if (LINK.fright && LINK.fright.fearOf(s, w) > 60) return 'flee'; if (thiefRec(s, w) && !wc.pk) { wc.pk = 1; return 'pick'; } const J = B.foe >= 0 ? judge(s, w, B.foe) : null, grit = J ? J.grit : 1, armed = !!bladeOf(s, w);
   if (wild && armed && BOLD.test(T) && grit >= 0.95 && op > CROWD.foe && (wc.sd | 0) < (B.them > 1 ? 2 : 1)) { wc.sd = (wc.sd | 0) + 1; return 'side'; }
   if (role === 'priest' && !wild) return 'part'; if (wild && !wc.cl && !SOFT.test(T) && h(s, w, 2) < 0.6) { wc.cl = 1; return 'call'; }
   const scare = B.kind === 'beast' ? 0.3 : wild ? 0.2 : 0.08; if (grit < scare || (SOFT.test(T) && h(s, w, 4) < (wild ? 0.85 : 0.4))) return h(s, w, 3) < 0.18 ? 'numb' : 'flee'; if (!wild && /^(gentle|pious|loyal)$/.test(T) && !wc.pt) { wc.pt = 1; return 'part'; } if (!wild && !wc.cl && /^(loyal|hardy|wary|stoic)$/.test(T)) { wc.cl = 1; return 'call'; } return 'ring';
@@ -108,7 +110,7 @@ export function callHelp(s, i) {
 // Un sort, dans une bagarre de rue : le cercle se défait. Restent le curieux, le hardi et l'érudit ; la Nuit vide la place, et la garde accourt.
 export function crowdAwe(s, i, dark) {
   const cb = s.combat, wc = cb && cb.wc; if (!wc) return 0; const B = brawl(s, cb); let c = 0; for (const q of wc.L) { if (!/^(ring|part|pick)$/.test(q[1])) continue; const T = temper(s, q[0]), keep = npcRole(getNpc(s, q[0], N), s.ext[q[0]] || {}) === 'scholar' || /^(curious|bold|stoic)$/.test(T); if (keep && !(dark && T === 'stoic')) { say(s, q[0], i, 'gasp', LINE.pick('magic', h(s, q[0], 11), 'town')); continue; } if (!dark && h(s, q[0], 12) < 0.35) { q[4] = -1; continue; } q[1] = h(s, q[0], 13) < 0.15 ? 'numb' : 'flee'; [q[2], q[3]] = away(s, q[0], B); c++; if (c < 3) say(s, q[0], i, 'cower', LINE.pick('witch', h(s, q[0], 14), 'town')); }
-  if (dark || c > 3) { const g = guardFor(s, i); if (g >= 0 && !wc.L.some((q) => q[0] === g)) wc.L.push([g, 'come', cb.cx, cb.cy, 0, 0]); } return c;
+  if (dark && LINK.fright) LINK.fright.scare(s, cb.cx, cb.cy, { r: CROWD.see, v: 45, by: i, why: 'magic' }); if (dark || c > 3) { const g = guardFor(s, i); if (g >= 0 && !wc.L.some((q) => q[0] === g)) wc.L.push([g, 'come', cb.cx, cb.cy, 0, 0]); } return c;
 }
 
 // Un pas de chacun vers sa place ; ce qu'il fait en arrivant.
@@ -133,7 +135,7 @@ export function closeCrowd(s, cb) {
     seen++; R[i] = { act: 'gawk', x: n.gridX, y: n.gridY, cx: cb.cx, cy: cb.cy, t: s.tick + CROWD.stay + Math.floor(h(s, i, 8) * 100) }; if (said < 2 && q[1] === 'ring') { said++; const k = dead && wc.kind === 'town' ? 'awe' : won ? (q[4] < 0 ? 'sour' : 'won') : 'lost'; say(s, i, me, k === 'won' ? 'praise' : k === 'awe' ? 'gasp' : 'pity', LINE.pick(k, h(s, i, 11), wc.kind)); }
   }
   for (const [a, b, c] of wc.b) { if (!live(s, a) || !live(s, b)) continue; const [w, l] = won ? [a, b] : [b, a], m = Math.min(c, getNpc(s, l, Q).copper | 0); if (!m) continue; setNpc(s, l, { copper: Q.copper - m }); setNpc(s, w, { copper: (getNpc(s, w, N).copper | 0) + m }); s.events.push({ t: 'sf_bet', k: 'pay', a: w, b: l, c: m, tick: s.tick }); say(s, w, l, 'bet', LINE.bet(m, 2)); }
-  if (seen >= 2 && wc.n0) bornAt(s, 'sfight', cb.cx, cb.cy, { lv: 1, a: [wc.kind === 'beast' ? 0 : wc.kind === 'out' ? 1 : 2, Math.max(1, wc.n0), won ? 1 : cb.aw && cb.aw[me] ? 2 : 0, dead] }); return seen;
+  if (seen >= 2 && wc.n0) bornAt(s, 'sfight', cb.cx, cb.cy, { lv: 1, a: [wc.kind === 'beast' ? 0 : wc.kind === 'out' ? 1 : 2, Math.max(1, wc.n0), won ? 1 : cb.aw && cb.aw[me] ? 2 : 0, dead] }); if (LINK.throng && dead && seen >= 2) LINK.throng.gather(s, cb.cx, cb.cy, { why: 'body', by: me, n: seen }); return seen;
 }
 // Une rixe entre habitants (amity_fray.start) : les mêmes badauds, hors de tout combat du héros ; la routine les reprend quand c'est fini.
 export function crowdFray(s, f) {
