@@ -187,7 +187,7 @@ export function useBelt(s, idx, i) { // utilise l'objet de la ceinture ; la case
   if (!key || (isSkin(key) ? !skinsIn(ext(s, idx).inv).water : owned(s, idx, key) < 1)) return { ok: false, reason: 'empty' };
   return useItem(s, idx, key);
 }
-export const beltState = (s, idx) => (ext(s, idx).belt || [null, null]).map((key) => key && { ...itemInfo(key), n: isSkin(key) ? skinsIn(ext(s, idx).inv).water : owned(s, idx, key) }); // gourde : les gorgées qui restent
+export const beltState = (s, idx) => (ext(s, idx).belt || [null, null]).map((key) => key && { ...itemInfo((isSkin(key) && skinsIn.on(ext(s, idx).inv)) || key), n: isSkin(key) ? skinsIn(ext(s, idx).inv).water : owned(s, idx, key) }); // gourde : les gorgées qui restent
 
 export function grantStarterKit(s, idx) { // une fois par personnage (anciennes sauvegardes comprises)
   const e = ext(s, idx); if (e.kit) { if (e.kit < 2) { e.kit = 2; for (const k of ['hatchet', 'pickaxe']) e.inv[k] = (e.inv[k] | 0) || 1; } return false; } // outils de récolte (anciennes sauvegardes)

@@ -12,7 +12,7 @@ put('sword shortsword falchion sabre rapier axe mace club warpick morningstar fl
 put('spear staff pike halberd bill pitchfork scythe trident longsword greatsword', 1, 4); put('greataxe maul bow longbow crossbow pickaxe', 2, 3);
 put('pavise', 2, 3); put('torch', 1, 2, 4); put('arrow bolt', 1, 2, 30); put('log plank', 2, 1, 6); put('branch', 2, 1, 5); put('hide pelt', 2, 1, 2); put('leather', 2, 1, 4);
 put('satchel hidebag', 2, 2); put('basket pack', 2, 3); put('bigpack', 3, 3);
-const FLAT = /^(key_|wr_|deed|letter|note|map$|book)|^(paper|quest)/, MEMO = new Map(), STACK = 2500;
+const FLAT = /^(key_|wr_|deed|letter|note|map$|book(?!shelf))|^(paper|quest)/, MEMO = new Map(), STACK = 2500;
 export const isFlat = (k) => FLAT.test(k); // clés et papiers : la poche plate
 
 // Taille d'un objet : { w, h, st (combien par case) }.

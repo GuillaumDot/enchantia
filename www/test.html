@@ -3410,6 +3410,9 @@ await test('Sac à cases : le sac se porte comme une armure, chaque objet a sa t
   e.nosac = 1; e.inv = { log: 24 }; e.gear = { weapon: 'fists', armor: null }; assert(!B.fitsWith(s, p, { log: 1 }) && B.fitsWith(s, p, { satchel: 1 }), 'le premier sac se prend toujours'); const sb = { items: { satchel: 1 }, took: {}, x: 0, y: 0 }; assert(M.loot.takeLoot(s, p, sb).got.satchel === 1 && B.bagOf(s, p) === 'satchel', 'au dos');
   e.inv.log = 2; I.unequipSlot(s, p, 'bag'); assert(B.bagOf(s, p) === '' && e.gear.bag === null, 'ôté'); I.dropItem(s, p, 'satchel', 1); e.inv.hidebag = 1; assert(B.bagOf(s, p) === 'hidebag', 'le suivant va au dos');
   q.inv = { mail_iron: 9, log: 40 }; delete q.bg; delete q.bt; delete q.gear.bag; B.settleBag(g, h); assert(q.bt === 1 && B.fitsWith(g, h, { key_4: 1 }) && B.fitsWith(g, h, { log: -12, bread: 1 }) && !B.fitsWith(g, h, { mail_iron: 1 }), 'une clé, un troc qui allège : oui ; une cotte de plus : non');
+  // la gourde de la ceinture ne prend pas de case, quel que soit son niveau ; un sac plus grand se prend sac plein et va au dos ; une bibliothèque n'est pas un papier
+  e.nosac = 1; delete e.gp; e.inv = { satchel: 1, waterskin_4: 1, log: 36 }; e.gear = { weapon: 'fists', armor: null, bag: 'satchel' }; I.setBelt(s, p, 0, 'waterskin_4'); while (!B.fitsWith(s, p)) e.inv.log--; const n0 = e.inv.log; I.useBelt(s, p, 0); assert(!e.inv.waterskin_4 && e.inv.waterskin_3 === 1 && M.pocket.stepPocket(s) === null && e.inv.log === n0 && I.beltState(s, p)[0].key === 'waterskin_3', 'boire ne fait rien tomber');
+  const pb = { items: { pack: 1 }, took: {}, x: 0, y: 0 }; assert(M.loot.takeLoot(s, p, pb).got.pack === 1 && B.bagOf(s, p) === 'pack' && M.pocket.stepPocket(s) === null, 'sac plein, le plus grand va au dos'); assert(!G.isFlat('bookshelf') && G.isFlat('key_4'), 'un meuble prend des cases');
 });
 
 await test('Jeux d\'armes : on change parmi ce qu\'on porte, héros et PNJ, rien ne se duplique ni ne se perd', async () => {
@@ -3422,6 +3425,8 @@ await test('Jeux d\'armes : on change parmi ce qu\'on porte, héros et PNJ, rien
   assert(!M.bag_fit.looseOf(s, p).some((x) => x.k === 'axe_steel' || x.k === 'sword_iron'), 'ce qui pend à la ceinture ne prend pas de case');
   const b = spawn(s, { gridX: 5, gridY: 5, faction: 1 }); s.ext[b] = { inv: { sword_iron: 1, bow_wood: 1, arrow: 12 }, gear: { weapon: 'bow_wood', armor: null } }; const N = Q.setsOf(s, b), sw = N.find((x) => x.w === 'sword_iron'); assert(sw && !sw.on && Q.drawSet(s, b, sw.k).ok && s.ext[b].gear.weapon === 'sword_iron' && s.ext[b].inv.bow_wood === 1 && !s.ext[b].sets, 'le PNJ range l\'arc et tire l\'épée, rien de plus en sauvegarde');
   const again = Q.setsOf(s, b).find((x) => x.w === 'bow_wood'); assert(again && Q.drawSet(s, b, again.k).ok && s.ext[b].gear.weapon === 'bow_wood', 'et reprend l\'arc');
+  // figer les rangs avant d'ôter l'arme : l'épée va au sac, l'arc et le couteau ne bougent pas
+  delete e.sets; delete e.seta; e.inv = { sword_iron: 1, bow_wood: 1, dagger_bronze: 1, pack: 1 }; e.gear = { weapon: 'sword_iron', armor: null, bag: 'pack' }; const R = Q.setsOf.all(s, p).L.map((x) => x[0]).slice(1).join(); Q.setsOf.keep(s, p); M.inventory.unequipSlot(s, p, 'weapon'); assert(Q.setsOf.all(s, p).L.map((x) => x[0]).slice(1).join() === R && M.bag_fit.looseOf(s, p).some((x) => x.k === 'sword_iron') && M.bag_fit.looseOf(s, p).length === 1, 'l\'épée au sac, le reste en place : ' + R);
 });
 await test('Sac en peau de bête : une chasse suffit, lacé à la main, porté au dos, lève la limite ; l\'habitant sans sac s\'en fait un', async () => {
   for (const m of ['hero_start', 'inventory', 'collide', 'ground', 'carry', 'locations', 'craft_book', 'origin']) M[m] = M[m] || await import(SRC + m + '.js');

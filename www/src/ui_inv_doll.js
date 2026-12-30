@@ -77,7 +77,7 @@ function cell(parent, cls, at, what, key, view, n) {
 
 export function renderDoll(box, app, view) {
   const s = app.state, i = s.playerIdx, e = s.ext[i], g = e.gear, W = wornOf(e, true), d = h('div', 'dv-doll', box), L = h('div', 'dv-col', d); heroView(d, app); const R = h('div', 'dv-col', d);
-  cell(L, '', 'slot:head', 'head', g.head, view); cell(L, '', 'slot:armor', 'armor', g.armor, view); cell(L, '', 'cloth:over', 'over', W.over && W.over.g.key, view); cell(L, '', 'cloth:cape', 'cape', W.cape && W.cape.g.key, view);
+  cell(L, '', 'slot:head', 'head', g.head, view); cell(L, '', 'slot:armor', 'armor', g.armor, view); cell(L, '', 'cloth:over', 'over', W.over && W.over.g.key, view); cell(L, '', 'cloth:cape', 'cape', W.cape && W.cape.g.key, view); if (W.head) cell(L, '', 'cloth:head', 'head', W.head.g.key, view); // un bonnet se porte sous le casque
   cell(R, 'bag', 'slot:bag', 'bag', bagOf(s, i), view); h('span', 'dv-bl', R, 'Ceinture'); beltState(s, i).forEach((it, j) => cell(R, 'belt', 'belt:' + j, '', it && it.key, view, it ? it.n : undefined));
   sets(h('div', 'dv-sets', box), s, i, view); stats(box, gearStats(s, i), getNpc(s, i));
   return d;

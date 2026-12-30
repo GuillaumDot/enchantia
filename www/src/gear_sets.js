@@ -39,6 +39,7 @@ export function setsOf(s, i) {
   return L.map((q, j) => ({ k: keyOf(q), fr: setsOf.fr(q), w: q[0], off: q[1], on: j === a, j })).filter((r) => (r.w || r.off) && !seen.has(r.k) && seen.add(r.k));
 }
 setsOf.fr = ([w, off]) => { const A = armOf(w), B = armOf(off); return [A && A.fr, B && (A ? B.fr.toLowerCase() : B.fr)].filter(Boolean).join(' et ') || 'Mains nues'; };
+setsOf.keep = (s, i) => { const e = s.ext[i]; if (e && !e.sets) { const { L, a } = slots(s, i); store(e, L, a); } }; // fige les rangs devinés avant d'ôter une arme, sinon ils changent de place
 setsOf.all = slots; // les trois rangs, vides compris (écran d'inventaire)
 // Ce qui pend à la ceinture ou au dos : { clé: 1 }, hors du jeu en main.
 setsOf.spare = (s, i) => { const { L, a } = slots(s, i), o = {}; L.forEach((q, j) => { if (j !== a) for (const k of q) if (k && !L[a].includes(k)) o[k] = 1; }); return o; };

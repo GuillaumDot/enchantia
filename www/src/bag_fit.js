@@ -5,7 +5,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { itemInfo, listInventory, ITEM_SLOTS } from './inventory.js';
-import { bestBag, wornBag, BAGS, POCKETS } from './bags.js';
+import { bestBag, wornBag, BAGS, POCKETS } from './bags.js'; import { isSkin, skinsIn } from './surv_items.js';
 import { cellsOf, packIn, isFlat } from './bag_grid.js';
 import { setsOf, ownGear } from './gear_sets.js';
 import { wearing } from './textile.js';
@@ -20,7 +20,7 @@ export const strictBag = (s, i) => { const e = s.ext[i]; return !!e && (i === s.
 // Le sac porté (clé, '' sans sac), d'après ce qui est noté, ce qu'il possède, puis, pour qui n'a rien de noté, son métier et sa charge.
 export function bagOf(s, i, kg = null) {
   const e = s.ext[i]; if (!e || e.bare) return ''; const own = i === s.playerIdx || !!e.nosac, b = wornBag(e, own);
-  if (b || own && (e.nosac || e.bg) || (e.gear && e.gear.bag === null)) return b;
+  if (b || e.nosac || e.bg || (e.gear && e.gear.bag === null)) return b; // réglé : ce qu'il a, rien de deviné
   const n = getNpc(s, i, N); if (n.bitFlags & FL.BEAST || ((n.ageLife & 7) < 2 && !(n.bitFlags & FL.PLAYER))) return '';
   return wornBag.guess(n.bitFlags & FL.PLAYER ? '' : npcRole(n, e), kg === null ? invKg(e.inv) - wornKg(e) : kg);
 }
@@ -33,7 +33,7 @@ export function looseOf(s, i, plus = null) {
   for (const it of s.items) if (it.owner === i) have[it.key] = (have[it.key] | 0) + 1;
   for (const k in plus || {}) have[k] = (have[k] | 0) + plus[k];
   for (const q of ITEM_SLOTS) if (q !== 'bag' && g[q]) off[g[q]] = 1; const b = bagOf(s, i); if (b) off[b] = 1;
-  for (const k of e.belt || []) if (k && have[k]) off[k] = cellsOf(k).st;
+  for (const q of e.belt || []) { const k = q && isSkin(q) ? skinsIn.on(have) : q; if (k && have[k]) off[k] = cellsOf(k).st; } // la gourde change de clé à chaque gorgée
   for (const k in have) { if (SHUT.test(k)) continue; const n = have[k] - (off[k] | 0) - (!off[k] && wearing(e, k) ? 1 : 0); if (n > 0) (isFlat(k) ? out.flat : out).push({ k, n }); }
   return out;
 }
@@ -56,7 +56,7 @@ openBag.tidy = (s, i) => { delete s.ext[i].gp; return openBag(s, i, true); }; //
 
 // Tient-il avec plus = { clé: nombre } en plus (ou en moins) ? bag : avec cet autre sac.
 export function fitsWith(s, i, plus = null, bag = bagOf(s, i)) {
-  if (!strictBag(s, i)) return true; const e = s.ext[i]; if (e.bt && !plus) return true; if (!bag && plus && !(e.gear && e.gear.bag === null)) bag = bestBag(plus); // le premier sac qu'on prend va droit au dos
+  if (!strictBag(s, i)) return true; const e = s.ext[i]; if (e.bt && !plus) return true; if (plus && !(e.gear && e.gear.bag === null)) { const q = bestBag(plus); if (bestBag.room(q) > bestBag.room(bag)) bag = q; } // un sac plus grand va droit au dos (wornBag.gain)
   const z = size(bag), L = looseOf(s, i, plus), heap = (O) => O.reduce((a, r) => { const c = cellsOf(r.k); return a + c.w * c.h; }, 0);
   if (bag !== bagOf(s, i)) { const b = bagOf(s, i), q = L.find((r) => r.k === bag); if (q && --q.n < 1) L.splice(L.indexOf(q), 1); if (b) L.push({ k: b, n: 1 }); }
   const o = packIn(L, z.w, z.h).over; return !o.length || (!!e.bt && heap(o) <= heap(packIn(looseOf(s, i), z.w, z.h).over)); // trop plein d'avant : rien de plus, mais on troque et on prend une clé

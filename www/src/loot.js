@@ -7,7 +7,7 @@
 //   takeLoot(s, idx, box, key?, n?) -> { ok, got } ; key absent = tout prendre
 //   closeLoot(s, box) -> restes posés au sol (tas de ground.js) si la boîte n'a pas de ref
 import { getNpc, setNpc } from './state.js';
-import { dropAt, pileAt, liftForged, prunePile } from './ground.js';
+import { dropAt, pileAt, liftForged, prunePile } from './ground.js'; import { wornBag } from './bags.js';
 
 const N = {};
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -40,7 +40,7 @@ export function takeLoot(s, idx, box, key, n) {
     const own = pile ? liftForged(s, idx, pile, k, q) : 0; // objets forgés posés au sol : ils reviennent avec leur nom et leur facture
     if (k === 'copper') setNpc(s, idx, { copper: (getNpc(s, idx, N).copper | 0) + q });
     else if (q > own) e.inv[k] = (e.inv[k] | 0) + q - own;
-    box.items[k] = have - q; got[k] = q; box.took[k] = (box.took[k] | 0) + q;
+    box.items[k] = have - q; got[k] = q; wornBag.gain(e, k); box.took[k] = (box.took[k] | 0) + q;
   }
   clean(box.items);
   if (pile) prunePile(s, pile); // tas vidé : il disparaît du sol

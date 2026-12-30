@@ -58,7 +58,7 @@ export function drawSkill(col, app, idx, row, gives, frOf, view, redraw) {
   const t = h('div', '', hd); h('b', '', t, row.fr); h('small', '', t, gives); const lv = h('span', 'cp-lv', hd, String(row.lvl)); h('small', '', lv, row.tier);
   const st = nextStep(s, idx, row), n = h('div', 'cp-next ' + st.cls, box); h('span', 'inv-ico', n).innerHTML = iconSvg(st.ico);
   const x = h('div', '', n); h('b', '', x, st.title); h('span', '', x, st.text); if (st.ratio != null) { const b = h('i', 'cp-bar', x); h('u', '', b).style.width = Math.round(st.ratio * 100) + '%'; }
-  const g = nextGain(row.d, row.lvl); if (g) h('p', 'cp-gain', box, `Au niveau ${g[0]} : ${g[1][0].toLowerCase() + g[1].slice(1)}.`);
+  const g = nextGain(row.d, row.lvl); if (row.shut && row.lvl < 49) h('p', 'cp-gain', box, 'S\'arrêtera au niveau 49 : tes deux voies sont choisies.'); if (g && !(row.shut && g[0] > 49)) h('p', 'cp-gain', box, `Au niveau ${g[0]} : ${g[1][0].toLowerCase() + g[1].slice(1)}.`);
   road(box, s, idx, row); talents(box, app, idx, row, frOf, redraw);
   if (row.d !== 6) { const b = h('button', 'cp-more', box, view.knack ? 'Masquer ta main, objet par objet' : 'Ta main, objet par objet'); b.onclick = () => { view.knack = !view.knack; redraw(); }; if (view.knack) knackBox(box, s, idx, row.d); }
 }

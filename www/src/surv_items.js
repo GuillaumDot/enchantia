@@ -4,7 +4,7 @@
 // le troc les gardent telles quelles. Le fil se file à la main (lin, laine ou tendons battus : deux brins par botte), la corde se
 // tresse de quatre brins, l'aiguille se taille dans un os. Une gourde se coud à l'aiguille : il en faut une au sac (elle y reste).
 // Le sac en peau de bête (hidebag) se fait avec une seule chasse : deux peaux percées au couteau, lacées des tendons de la bête.
-import { BAGS, bestBag } from './bags.js';
+import { BAGS, bestBag, wornBag } from './bags.js';
 export const SKIN = Object.freeze({ cap: 4, gulp: 50, g0: 300, gw: 250, sip: 60 }); // gorgées ; soif ôtée par gorgée ; grammes à vide, par gorgée ; soif qui fait boire en route
 export const isSkin = (k) => k === 'waterskin' || /^waterskin_[1-4]$/.test(k);
 export const skinLevel = (k) => (k === 'waterskin' ? 0 : +String(k).slice(10) | 0);
@@ -17,6 +17,7 @@ export function skinsIn(inv) {
   for (let l = 0; l <= SKIN.cap; l++) { const c = inv[skinKey(l)] | 0; n += c; w += c * l; }
   return { n, water: w, room: n * SKIN.cap - w };
 }
+skinsIn.on = (inv) => [1, 2, 3, 4, 0].map(skinKey).find((k) => inv && inv[k] > 0) || ''; // celle qu'on a vraiment à la ceinture : l'entamée d'abord, comme on boit
 // Une gorgée, prise à la gourde la moins pleine (on finit celle qu'on a entamée). true si l'on a bu.
 export function sipFrom(inv) {
   if (!inv) return false;
@@ -53,7 +54,7 @@ export function makeSew(s, i, out, inp, n = 1, keep = '') {
   const e = s.ext[i], inv = e && e.inv; if (!inv) return { ok: false, reason: 'materials' };
   for (const k in inp) if ((inv[k] | 0) < inp[k]) return { ok: false, reason: 'materials' };
   for (const k in inp) if (k !== keep) { inv[k] -= inp[k]; if (!inv[k]) delete inv[k]; }
-  inv[out] = (inv[out] | 0) + n;
+  inv[out] = (inv[out] | 0) + n; wornBag.gain(e, out);
   return { ok: true, out, n };
 }
 const V = (out, inp, n, tag, keep) => ({ out, inp, n, ...(tag ? { tag } : {}), make: (s, i) => makeSew(s, i, out, inp, n, keep) });

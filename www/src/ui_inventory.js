@@ -8,7 +8,7 @@ import { drawGrid } from './ui_inv_grid.js'; import { drawCard } from './ui_inv_
 import { bindDrag } from './ui_inv_drag.js';
 import { openReader, openWriter } from './ui_read.js';
 import { itemInfo, listInventory, equipItem, unequipSlot, useItem, dropItem, grantStarterKit, setBelt, beltState } from './inventory.js';
-import { isCloth } from './textile.js'; import { isBag } from './bags.js'; import { openBag, fitsWith, settleBag } from './bag_fit.js'; import { drawSet, setsOf } from './gear_sets.js';
+import { isCloth, garb } from './textile.js'; import { isBag } from './bags.js'; import { openBag, fitsWith, settleBag } from './bag_fit.js'; import { drawSet, setsOf } from './gear_sets.js';
 import { stepPocket, sackless } from './pocket.js'; import { hasBag } from './surv_items.js'; import { craftRecipe } from './craft_book.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
@@ -43,18 +43,19 @@ function wear(s, i, key) { // porter : arme et bouclier en main, armure, casque,
 function use(s, i, key, app, el) {
   const r = itemInfo(key), x = useItem(s, i, key);
   if (x.read || x.write) { if (app) { (x.read ? openReader(app, key) : openWriter(app)); if (app.readUi && el) app.readUi.onClose = () => { app.readUi.onClose = null; renderInventory(el, app); }; } return { ok: true, msg: '' }; } // écrits : ui_read.js (copie faite : le sac se redessine)
-  return { ok: x.ok, gear: x.gear, msg: x.text || (x.ok ? `${r.label} : ${r.use.toLowerCase()} ✓` : 'Plus aucun exemplaire'), ...(isCloth(key) && x.ok ? { sel: { k: key, from: 'bag' } } : {}) };
+  return { ok: x.ok, gear: x.gear, msg: x.text || (x.ok ? `${r.label} : ${r.use.toLowerCase()} ✓` : 'Plus aucun exemplaire'), ...(isCloth(key) && x.ok ? { sel: { k: key, from: x.off ? 'bag' : 'cloth:' + garb(key.slice(3)).at } } : {}) };
 }
 function swap(s, i, j) { const x = drawSet.at(s, i, j), q = setsOf(s, i).find((r) => r.on); return x.ok ? done(q ? `${q.fr} : en main` : 'Mains nues', q ? { k: q.w || q.off, from: q.w ? 'slot:weapon' : 'slot:off' } : null) : nope(x.why); }
-function hang(s, i, key, j) { // à la ceinture ou dans le dos : au rang j, sinon au premier libre
-  const { L, a } = setsOf.all(s, i), n = itemInfo(key).slot === 'off' ? 1 : 0, to = j ?? [0, 1, 2].find((q) => q !== a && !L[q][n] && (n === 0 || L[q][0])) ?? [2, 1, 0].find((q) => q !== a), g = s.ext[i].gear;
-  if (g.weapon === key || g.off === key) unequipSlot(s, i, n ? 'off' : 'weapon');
+function hang(s, i, key, from, j) { // à la ceinture ou dans le dos : au rang j, sinon au premier qui convient (un bouclier ne va pas avec une arme à deux mains)
+  setsOf.keep(s, i); const { L, a } = setsOf.all(s, i), n = itemInfo(key).slot === 'off' ? 1 : 0, two = (q) => !!L[q][0] && !!itemInfo(L[q][0]).two, R = [0, 1, 2].filter((q) => q !== a), held = from.startsWith('slot:');
+  const to = j ?? (n ? R.find((q) => L[q][1] === key) ?? R.find((q) => L[q][0] && !two(q) && !L[q][1]) ?? R.find((q) => !L[q][0]) ?? R.find((q) => !two(q)) : R.find((q) => !L[q][0]) ?? R[1]);
+  if (to === undefined) return nope('Tes autres armes se tiennent à deux mains : pas de bras pour un bouclier.'); if (!held && !n && s.ext[i].gear.weapon === key) return nope('Tu en as déjà une en main.'); if (held) unequipSlot(s, i, n ? 'off' : 'weapon');
   const x = drawSet.put(s, i, to, n ? 'off' : 'weapon', key); return x.ok ? done(`${label(key)} : à portée de main`, { k: key, from: `set:${to}:${n ? 'off' : 'weapon'}` }) : nope(x.why);
 }
 function away(s, i, key, from) { // retour au sac
   const [k, a, b] = from.split(':'); if (k === 'belt') { setBelt(s, i, +a, null); return done(`${label(key)} : au sac`, { k: key, from: 'bag' }, false); }
   if (k === 'cloth') return use(s, i, key); if (k === 'set') { const x = drawSet.put(s, i, +a, b, ''); return x.ok ? done(`${label(key)} : au sac`, { k: key, from: 'bag' }) : nope(x.why); }
-  if (a === 'bag') return changeBag(s, i, ''); const x = unequipSlot(s, i, a); return x.ok ? done(`${label(x.key)} : au sac`, { k: x.key, from: 'bag' }) : nope('Rien à ranger.');
+  if (a === 'bag') return changeBag(s, i, ''); if (a === 'weapon' || a === 'off') setsOf.keep(s, i); const x = unequipSlot(s, i, a); return x.ok ? done(`${label(x.key)} : au sac`, { k: x.key, from: 'bag' }) : nope('Rien à ranger.');
 }
 
 function accept(key, from, to) {
@@ -67,7 +68,7 @@ function drop(el, app, key, from, to, p) {
   act(el, app, () => {
     if (k === 'bag') { const c = p && drawGrid.at(p.hot, p.x, p.y, +p.src.dataset.w || 1, +p.src.dataset.h || 1), r = from === 'bag' ? null : away(s, i, key, from); if (c && (!r || r.ok)) openBag.move(s, i, key, from === 'bag' ? p.src.dataset.j | 0 : 0, c[0], c[1]); return r || { sel: { k: key, from: 'bag', j: p.src.dataset.j | 0 } }; }
     if (k === 'belt') { if (from.startsWith('belt:')) setBelt(s, i, +from.slice(5), null); const x = setBelt(s, i, +a, key); return x.ok ? done(`${label(key)} : à la ceinture`, { k: key, from: to }, false) : nope('Ça ne tient pas à la ceinture.'); }
-    if (k === 'set') return hang(s, i, key, +a); if (from.startsWith('set:') && itemInfo(key).slot === 'weapon') return swap(s, i, +from.split(':')[1]); return k === 'cloth' ? use(s, i, key) : wear(s, i, key);
+    if (k === 'set') return hang(s, i, key, from, +a); if (from.startsWith('set:') && itemInfo(key).slot === 'weapon') return swap(s, i, +from.split(':')[1]); return k === 'cloth' ? use(s, i, key) : wear(s, i, key);
   });
 }
 function quick(el, app, key, from) { // double-toucher : l'action évidente
@@ -79,8 +80,8 @@ function quick(el, app, key, from) { // double-toucher : l'action évidente
 function acts(el, app, s, i, r, from) {
   const out = [], go = (lb, fn, main) => out.push([lb, () => act(el, app, fn), main]), arm = r.slot === 'weapon' || r.slot === 'off', k = r.key, at = from.split(':');
   if (at[0] === 'set') go('Prendre en main', () => swap(s, i, +at[1]), 1); else if (at[0] === 'cloth') go('Ôter', () => use(s, i, k), 1);
-  else if (at[0] === 'slot') { if (arm) go('À la ceinture', () => hang(s, i, k)); go(at[1] === 'bag' ? 'Ôter' : 'Au sac', () => away(s, i, k, from), !arm); }
-  else if (isCloth(k)) go('Enfiler', () => use(s, i, k), 1); else if (r.slot) { go(arm ? 'En main' : 'Porter', () => wear(s, i, k), 1); if (arm) go('À la ceinture', () => hang(s, i, k)); }
+  else if (at[0] === 'slot') { if (arm) go('À la ceinture', () => hang(s, i, k, from)); go(at[1] === 'bag' ? 'Ôter' : 'Au sac', () => away(s, i, k, from), !arm); }
+  else if (isCloth(k)) go('Enfiler', () => use(s, i, k), 1); else if (r.slot) { go(arm ? 'En main' : 'Porter', () => wear(s, i, k), 1); if (arm) go('À la ceinture', () => hang(s, i, k, from)); }
   if (r.use && !isCloth(k)) { go(r.use, () => use(s, i, k, app, el), 1); if (at[0] !== 'belt' && from !== 'flat') go('À la ceinture', () => { const b = beltState(s, i), j = b[0] ? (b[1] ? 0 : 1) : 0; return setBelt(s, i, j, k).ok ? done(`${label(k)} : à la ceinture`, { k, from: 'belt:' + j }, false) : nope('Ça ne tient pas à la ceinture.'); }); }
   if (at[0] === 'set' || at[0] === 'belt') go('Au sac', () => away(s, i, k, from));
   if (/^(hide|pelt|sinew)$/.test(k) && sackless(s.ext[i]) && hasBag.need(s.ext[i].inv).vi >= 0) go('Faire un sac', () => { const x = craftRecipe(s, i, 'hidebag', hasBag.need(s.ext[i].inv).vi); return x.ok ? done('Un sac en peau de bête, sur ton dos', { k: 'hidebag', from: 'slot:bag' }) : nope('Il manque quelque chose.'); }, 1); // la recette de l'Atelier, sans quitter le sac
