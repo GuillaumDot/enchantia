@@ -116,7 +116,7 @@ function produce(s, T, t, c, winter, dy) { // ce que les habitants vivants tiren
   if (sp.orchard && !winter) g[G.herb] += 2;
   g[G.meat] += j[6] * (winter ? 1 : 2); g[G.cloth] += j[6] * 0.5; // chasse : viande et peaux
   if (sp.harbor && !frozen(s)) g[G.fish] += takeFish.bulk(s, (sp.harbor.x ?? sp.harbor[0]) | 0, (sp.harbor.y ?? sp.harbor[1]) | 0, Math.round(3 + c.pop * 0.12)); // le port nourrit, sauf pris par la glace ; de vrais poissons, qui s'épuisent (fish_stock.js)
-  const hh = Math.max(1, c.homes.size); g[G.wood] += (sp.lumber && g[G.wood] < hh * 70 ? 9 : 0) * tools + (g[G.wood] < hh * 32 ? c.pop * (winter ? 0.2 : 0.9) : 0); if (sp.lumber) g[G.plank] += 3 * tools; // coupe + fagots ramassés autour du bourg
+  const hh = Math.max(1, c.homes.size); const cutN = sp.lumber ? (g[G.wood] < hh * 70 ? 12 : 3) * tools : 0, cutG = cutN && stepEconomyDay.lumber ? stepEconomyDay.lumber(s, T.id, cutN) : cutN; if (sp.lumber) { const pl = Math.min(3 * tools, cutG); g[G.plank] += pl; g[G.wood] += cutG - pl; } if (g[G.wood] < hh * 32) g[G.wood] += c.pop * (winter ? 0.2 : 0.9); // la coupe, bois et planches (lumber : ce qu'il y reste sur pied, town_yard.js), et les fagots ramassés autour du bourg
   for (let n = j[4] * 3; n > 0; n--) { // forge : minerai + charbon (de terre, de la houillère ; sinon de bois) -> fer ; fer -> outils quand ils manquent. Le minerai vient des mines (mine.js)
     const f = g[G.coal] >= 1 ? G.coal : g[G.wood] >= 1 ? G.wood : -1; if (f < 0) break;
     if (g[G.tool] < 2 + c.pop / 8 && g[G.iron] >= 1) { g[G.iron]--; g[f]--; g[G.tool]++; } else if (g[G.ore] >= 2) { g[G.ore] -= 2; g[f]--; g[G.iron]++; } else break;
@@ -149,7 +149,7 @@ export function stepEconomyDay(s) {
     const c = C[id] || { pop: 0, j: [0, 0, 0, 0, 0, 0, 0, 0], homes: new Set() }, t = townOf(s, id);
     t.pop = c.pop; t.h = c.homes.size;
     if (!c.pop) { for (let k = 0; k < t.g.length; k++) t.g[k] = r1(t.g[k] * KEEP[k]); continue; } // bourg vide : les réserves pourrissent seules
-    produce(s, T, t, c, winter, dy); if (stepEconomyDay.share) stepEconomyDay.share(s, id, t); consume(s, T, t, c, winter); // share : la part de chaque métier, mise de côté avant le repas (barter_day.js)
+    produce(s, T, t, c, winter, dy); if (stepEconomyDay.quarry) stepEconomyDay.quarry(s, id, t); if (stepEconomyDay.share) stepEconomyDay.share(s, id, t); consume(s, T, t, c, winter); // share : la part de chaque métier, mise de côté avant le repas (barter_day.js)
   }
   return C;
 }

@@ -1,6 +1,6 @@
 # Points LINK entre modules
 
-Généré par `node tools/links.mjs --open --write` le 2026-12-24 sur : main, PR 142, PR 222.
+Généré par `node tools/links.mjs --open --write` le 2026-12-30 sur : main, PR 242, PR 243, PR 244, PR 245, PR 246, PR 247, PR 248, PR 249.
 Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans dépendre de sa présence (il marche seul sur main).
 
 ## Convention
@@ -10,7 +10,7 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 - Les noms dans WANT font foi : le fil fournisseur exporte ces noms-là, ou la fusion d'harmonisation accorde l'un à l'autre. À l'harmonisation, les imports dynamiques peuvent devenir statiques.
 - Une ligne « ✗ fonction absente » = les deux fils n'ont pas le même nom : à accorder avant ou pendant la fusion (sinon `ask` rend `null` en silence).
 
-## Demandes (71)
+## Demandes (74)
 
 | demandeur | forme | module voisin | fonction | état | vu dans |
 |---|---|---|---|---|---|
@@ -36,6 +36,9 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 | fealty_links | registre | band_rank.js | bandOf | ✓ sur main | main |
 | fealty_links | registre | boss.js | handOf | ✓ sur main | main |
 | fealty_links | registre | mettle.js | mettleOf | ✓ sur main | main |
+| guild_drain | LINK (branché) | drain_map.js | drainKind | ✓ sur main | main |
+| guild_drain | LINK (branché) | drain_walk.js | findDrain | ✓ sur main | main |
+| guild_drain | LINK (branché) | drain_walk.js | useDrain | ✓ sur main | main |
 | home_links | registre | npc_patience.js | patienceOf | ✓ sur main | main |
 | home_links | registre | npc_patience.js | patienceLeft | ✓ sur main | main |
 | judge_links | registre | wound_seen.js | seenOn | ✓ sur main | main |
@@ -64,6 +67,7 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 | talk_links | registre | ruin_past.js | ruinLine | ✓ sur main | main |
 | talk_links | registre | writings.js | writingsBy | ✓ sur main | main |
 | talk_links | registre | writings.js | literacy | ✓ sur main | main |
+| talk_links | registre | zone_say.js | zoneLine | ✓ sur main | main |
 | talk_links | registre | tid_say.js | heardHere | ✓ sur main | main |
 | talk_links | registre | tid_say.js | hearTiding | ✓ sur main | main |
 | wr_links | registre | npc_names.js | personOf | ✓ sur main | main |
@@ -84,19 +88,17 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 | wr_links | registre | ruin_past.js | ruinsNear | ✓ sur main | main |
 | wr_links | registre | ruin_past.js | pastLine | ✓ sur main | main |
 | wr_links | registre | interact_npc.js | nameOf | ✓ sur main | main |
-| talk_links | registre | zone_say.js | zoneLine | ✓ PR 222 | PR 222 |
 
-## Notes « à brancher » dans le code (12)
+## Notes « à brancher » dans le code (11)
 
 - assassins.js:75 (main) : crochet à brancher à la fusion du fil « mémoire du monde » : (s) => [[client, cible, raison], …]
 - body.js:220 (main) : à brancher sur l'horloge, comme stepNeeds.clock
 - cart_jobs.js:9 (main) : endormi : on peut jauger, pousser, fouiller (vol, si quelqu'un le voit). À qui est la cargaison : owner.js quand il est là (LINK.owner).
-- cart_jobs.js:113 (main) : la cargaison est-elle à quelqu'un, et qui s'en soucie ici ? (owner.js quand il est là)
+- cart_jobs.js:114 (main) : la cargaison est-elle à quelqu'un, et qui s'en soucie ici ? (owner.js quand il est là)
 - cart_road.js:8 (main) : LINK : les modules des fils voisins, posés d'une ligne à la fusion (relief.js : pente réelle ; heft.js : poids et force ;
 - carter.js:9 (main) : charrette enlisée (heave) : seules lectures du poids et de la force, relayées par heft.js quand il est là (cart_road.LINK.heft).
 - dress_fx.js:42 (main) : crochet posé par gfx_carry à la fusion (carryLook), appelé avant le rhabillage du modèle riggé
 - memo.js:126 (main) : Torts graves entre habitants, pour qui voudrait commander un assassin (LINK fil « discrétion et assassins », PR 133 : à la fusion,
 - npc_spat.js:52 (main) : LINK fil « patrons et route » (PR 153, à la fusion) : qui fait route ensemble (s.wt.road, s.wt.rp), le commis et son patron (s.w.jb)
 - world_gen.js:2 (main) : le fil principal n'a plus qu'à la lire et à brancher les règles (20 à 40 ms). Sans Worker (vieux téléphone, panne, plus de 12 s) : même
-- cart_jobs.js:110 (PR 142) : la cargaison est-elle à quelqu'un, et qui s'en soucie ici ? (owner.js quand il est là)
-- memo.js:125 (PR 142) : Torts graves entre habitants, pour qui voudrait commander un assassin (LINK fil « discrétion et assassins », PR 133 : à la fusion,
+- power_say.js:2 (PR 249) : ce que le maire cloue au panneau (powerBoard), ce qu'une annonce montre au héros quand il est là (POWER_TOAST, ui_society.js).

@@ -74,6 +74,28 @@ export function fitFences(places, townWet) {
     run.q = q; if (run.leaf) for (const [x, y] of gateWay(run.leaf, (x, y) => CELLS.has(KEY(x, y)))) if (CELLS.get(KEY(x, y)) === run) CELLS.delete(KEY(x, y));
   }
   for (const t of places) if (t.fences) t.fences = t.fences.filter((r) => { for (let i = 2; i < r.q.length; i += 3) if (r.q[i] & 1) return true; return false; }); // un tracé dont il ne reste aucune travée n'est pas une clôture
+  WET = wet;
+}
+let WET = () => false;
+
+// Un champ que sa clôture, une maison et le rempart ferment de tous côtés : personne n'y entrerait jamais. On ouvre deux travées, au plus près
+// du bourg, là où le pas mène dehors ; deux poteaux de barrière en gardent l'entrée.
+// full(x, y) : ce que les maisons et les objets ferment déjà (town_solid.js, qui l'appelle avant de poser les clôtures).
+fitFences.unlock = (t, fm, full) => {
+  const far = Math.max(fm.w || 6, fm.dp || 6) + 7, x0 = Math.round(fm.x), y0 = Math.round(fm.y), shut = (x, y) => { const c = cellAt(x, y); return CELLS.has(KEY(x, y)) || c === TC.WALL || full(x, y) || WET(x, y); };
+  const flood = () => { const seen = new Set([KEY(x0, y0)]), q = [[x0, y0]]; for (let h = 0; h < q.length; h++) { const [x, y] = q[h]; if (Math.max(Math.abs(x - x0), Math.abs(y - y0)) >= far) return null; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = KEY(x + a, y + b); if (!seen.has(k) && !shut(x + a, y + b)) { seen.add(k); q.push([x + a, y + b]); } } } return seen; };
+  let inside = shut(x0, y0) ? null : flood(); if (!inside) return;
+  const L = []; for (const run of t.fences) for (let i = 0; i < run.q.length; i += 3) if (run.q[i + 2] & 1) L.push({ run, i, d: Math.hypot(run.q[i] - t.x, run.q[i + 1] - t.y) + (Math.hypot(run.q[i] - x0, run.q[i + 1] - y0) > far ? 999 : 0) });
+  for (const { run, i, d } of L.sort((a, b) => a.d - b.d)) {
+    if (d >= 999) return; const q = run.q, was = q.slice(), n = q.length, j = (i + 3) % n, k = (i + 6) % n, two = q[j + 2] & 1; if (!run.loop && i + 3 >= n) continue;
+    q[i + 2] = 2; q[j + 2] = two ? 0 : q[j + 2] | 2; if (two) q[k + 2] |= 2; redo(t, run); inside = flood(); if (!inside) { if (two) q.splice(j, 3); return; } // le poteau du milieu s'en va
+    for (let a = 0; a < n; a++) q[a] = was[a]; redo(t, run);
+  }
+};
+function redo(t, run) { // les cases sous les lisses de ce tracé, refaites (celles d'un voisin qui le croise restent)
+  for (const [k, r] of CELLS) if (r === run) CELLS.delete(k);
+  for (const r of t.fences) if (r === run) for (let i = 0; i < r.q.length; i += 3) if (r.q[i + 2] & 1) { const j = i + 3 < r.q.length ? i + 3 : 0; mark(r.q[i], r.q[i + 1], r.q[j], r.q[j + 1], r); }
+  if (run.leaf) for (const [x, y] of gateWay(run.leaf, (x, y) => CELLS.has(KEY(x, y)))) if (CELLS.get(KEY(x, y)) === run) CELLS.delete(KEY(x, y));
 }
 
 function mark(ax, ay, bx, by, run) {

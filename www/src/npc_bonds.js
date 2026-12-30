@@ -45,7 +45,7 @@ export function witness(s, kind, x, y, r = 10) {
 // Lien entre deux PNJ : 'kin' (même foyer), 'friend', 'rival', 'neighbour' (même bourg), 'stranger'.
 export function bondOf(s, a, b) {
   const A = s.ext[a] || {}, B = s.ext[b] || {};
-  if (A.spouse === b || B.spouse === a || A.kin === b || B.kin === a || (A.fam !== undefined && A.fam === B.fam && A.town === B.town)) return 'kin';
+  if (A.spouse === b || B.spouse === a || A.kin === b || B.kin === a || A.sib === b || B.sib === a || (A.fam !== undefined && A.fam === B.fam && A.town === B.town)) return 'kin';
   if (A.town === undefined || A.town !== B.town) return A.grp !== undefined && A.grp === B.grp ? 'friend' : 'stranger';
   const h = (hash2D(Math.min(a, b), Math.max(a, b), s.seed ^ 0x0b0d) >>> 0) % 7;
   return h === 0 ? 'rival' : h <= 2 ? 'friend' : 'neighbour';

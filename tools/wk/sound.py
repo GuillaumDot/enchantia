@@ -3,7 +3,7 @@
 # un AudioContext ne joue que s'il est créé ou relancé pendant un geste de l'utilisateur (activation passagère de la page). Les touchers
 # sont de vrais clics de souris (xdotool sur une vraie fenêtre de l'écran virtuel), donc de vrais gestes pour WebKit.
 # Usage : /usr/bin/python3.12 tools/wk/sound.py [--root .] [--tap create|resume] [--taps 1] [--away 4] [--secs 20] [--desktop] [--seed 7]
-#   --tap create : toucher le titre, puis « Commencer » dans l'encart ; resume : toucher le titre, puis « Reprendre » (partie écrite d'abord, comme upgrade.py seed)
+#   --tap create : toucher le titre, puis « Se laisser rêver » et « S'éveiller » ; resume : toucher le titre, puis « Reprendre » (partie écrite d'abord, comme upgrade.py seed)
 #   --taps N     : N touchers de plus sur le jeu après le départ, comme un joueur qui joue
 #   --away S     : avant ces touchers, la fenêtre se cache S secondes (le joueur passe dans une autre appli) puis revient
 #   --fake       : les touchers du titre et du volet sont des clics de script hors de tout geste (« nouvelle vie » qui recharge la page)
@@ -119,7 +119,7 @@ def played(o):
 def go(o):
     say('titre', o)
     if A.tap == 'resume': return tap(TITLE, lambda: until(lambda o: o.get('repos'), lambda o: (say('partie retrouvée', o), later(2, lambda: tap("document.getElementById('rest-go')", lambda: until(lambda o: o.get('partie'), played), A.fake)))), A.fake)
-    tap(TITLE, lambda: until(lambda o: o.get('volet'), lambda o: (say('volet de création', o), later(2, lambda: tap("document.getElementById('begin')", lambda: until(lambda o: o.get('partie'), played), A.fake)))), A.fake)
+    tap(TITLE, lambda: until(lambda o: o.get('volet'), lambda o: (say('rêve', o), later(2, lambda: tap("document.querySelector('.dr-way')", lambda: later(4, lambda: tap("document.querySelector('.dr-skip')", lambda: until(lambda o: o.get('partie'), played), A.fake)), A.fake)))), A.fake)
 def loaded(v, ev):
     if ev != WebKit2.LoadEvent.FINISHED or getattr(loaded, 'n', 0) >= (2 if A.tap == 'resume' else 1): return
     loaded.n = getattr(loaded, 'n', 0) + 1

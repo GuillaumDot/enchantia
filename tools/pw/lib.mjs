@@ -41,7 +41,7 @@ export async function launch({ w = 844, h = 390, dpr = 1, touch = true, secure =
   return { browser, context, page, errors, close: () => browser.close() };
 }
 
-// Ouvre le jeu et lance une partie : #create, attente du volet de création (#begin), Commencer. seed = graine du monde (bourgs,
+// Ouvre le jeu et lance une partie : #create, attente du rêve (#begin, invisible), réveil tout de suite au départ de la graine. seed = graine du monde (bourgs,
 // lieux et terrain : les mêmes que sous Node avec cette graine) ; elle fige aussi Date.now jusque-là
 // (même monde pour deux versions comparées) ; perf : mesure du temps JS de chaque image (rAF) dès le chargement.
 export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {}) {
@@ -61,7 +61,7 @@ export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {
   await page.waitForFunction(() => window.__app && window.__app.intro, null, { timeout: wait }); // boot.js tire la graine puis charge le jeu : attendre que le titre soit branché avant de cliquer
   await page.evaluate(() => document.getElementById('create').click());
   await page.waitForFunction(() => document.getElementById('begin'), null, { timeout: wait });
-  if (o.create) { await page.evaluate(() => window.__unfreeze()); return g; } // rester sur l'écran de création (teint, mem, leak --create)
+  if (o.create) { await page.evaluate(() => { document.querySelector('.dr-way[data-way="mix"]').click(); window.__unfreeze(); }); await page.waitForFunction(() => document.querySelector('.dr-sw'), null, { timeout: wait }); return g; } // rester dans le rêve, à façonner le héros (teint, mem, leak --create)
   if (!o.wake) await page.evaluate(() => import('./src/wake_view.js').then((m) => { m.WAKEV.d = 0.05; m.WAKEV.wait = 0; })); // paupières (PR 106) : 1 à 3 images/s en swiftshader -> plus d'une minute d'écran noir ; wake: true pour les garder
   await page.evaluate(() => { document.getElementById('begin').click(); window.__unfreeze(); });
   await page.waitForFunction(() => window.__app && window.__app.running && !window.__app.creating && window.__app.ctx, null, { timeout: wait });

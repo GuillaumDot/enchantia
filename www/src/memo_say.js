@@ -30,6 +30,7 @@ export const atFr = (p) => (p >= 0 ? aP(p) : 'sur la route');
 export function kinWord(s, i, j) {
   const e = s.ext[i] || {}, f = fem(s, j);
   if (e.spouse === j || (s.ext[j] || {}).spouse === i) return f ? 'ma femme' : 'mon mari';
+  if (e.sib === j || (s.ext[j] || {}).sib === i) return f ? 'ma sœur' : 'mon frère'; // retrouvés d'un rêve (dream_mem.js)
   if ((e.children || []).includes(j) || (s.ext[j] || {}).kin === i) return f ? 'ma fille' : 'mon fils';
   if ((e.parents || []).includes(j) || e.kin === j) return f ? 'ma mère' : 'mon père';
   return '';

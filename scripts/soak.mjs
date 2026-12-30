@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // scripts/soak.mjs — Validation du cœur headless : le monde complet (bourgs, meutes, bétail, héros) simulé N jours sous Node,
 // avec le même code que le jeu (www/src/sim_core.js), sans Three.js, sans DOM, sans audio.
-//   node scripts/soak.mjs [graine=7] [jours=100]
+//   node scripts/soak.mjs [graine=7] [jours=100] [--dream vie,saison]   (monde né d'un rêve : --dream jail,2 ; saison 2 = la neige)
 // Vérifie : déterminisme (deux mondes de même graine restent identiques), invariants (population, PV, horloge, file d'événements, royaume),
 // sauvegarde sous 90 Ko et relue à l'identique, aucun combat bloqué, temps de calcul par jour. Sortie 1 au premier défaut.
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -14,7 +14,9 @@ globalThis.ENCHANTIA_SEED = seed; // la graine fixe les bourgs : posée avant de
 const [core, state, grid, collide, combat, save, town, mv, realm] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'combat', 'save', 'settlement', 'movables', 'realm'].map(imp));
 const fail = (msg) => { console.error('ÉCHEC : ' + msg); process.exit(1); };
 
+const DR = process.argv.indexOf('--dream') > 0 ? process.argv[process.argv.indexOf('--dream') + 1].split(',') : null, born = DR && [await imp('dream_core'), await imp('world_gen')];
 function makeWorld() {
+  if (born) { const s = born[1].bakeWorld(seed, born[0].dreamOf({ name: 'Veilleur', fate: { life: DR[0], season: +(DR[1] || 0), kin: 1, foe: 2, fault: 1, scar: 1 } }, seed)); if (s.start.kind !== DR[0]) fail('réveil introuvable : ' + DR[0]); return s; }
   const s = state.createWorldState(seed); collide.installCollide(s, grid.getCell);
   core.populateWorld(s, { name: 'Veilleur' });
   core.installSim(s); // société, pratique, monde vivant : comme main.startGame

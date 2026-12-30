@@ -20,15 +20,15 @@ const lab = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04
 const t0 = Date.now(), lap = () => ((Date.now() - t0) / 1000).toFixed(0) + ' s', CHIP = () => { const f = WebGL2RenderingContext.prototype.shaderSource; WebGL2RenderingContext.prototype.shaderSource = function (o, t) { return f.call(this, o, t.replace(/clamp\(vReg \+ \.5, 0\., 13\.\)/, '(isnan(vReg) ? 13. : clamp(vReg + .5, 0., 13.))')); }; };
 const g = await openGame({ ...(create ? { w: 812, h: 375, create: true } : { w: 420, h: 300 }), dpr, root, seed, init: chip ? CHIP : null }), P = g.page; let bad = 0;
 const measure = () => P.evaluate(async ([who, own, dist, W, H, shade]) => {
-  const T = await import('./vendor/three.module.min.js'), S = await import('./src/state.js'), HS = await import('./src/hero_start.js'), a = window.__app, x = a.ctx, s = a.state, R = x.renderer, me = S.getNpc(s, s.playerIdx, {}), A = {}, res = []; let seen = 0;
+  const T = await import('./vendor/three.module.min.js'), S = await import('./src/state.js'), HS = await import('./src/hero_start.js'), a = window.__app, x = a.ctx, dr = x.dream, s = a.state || { npcCount: 0, playerIdx: 0, ext: [{}], tick: 0 }, R = x.renderer, me = dr ? {} : S.getNpc(s, s.playerIdx, {}), A = {}, res = [], scene = dr ? dr.scene : x.scene; let seen = 0; if (dr) scene.traverse((o) => { if (o.material && o.material.isShaderMaterial) o.visible = false; }); // le rêve : son héros, sa lumière, sans les voiles de brume
   const tintOf = (m) => { let t = null; m && m.traverse((o) => { const q = o.isMesh && (Array.isArray(o.material) ? o.material[0] : o.material); if (q && q.userData.tint && !t) t = q.userData.tint; }); return t; };
   const near = Array.from({ length: s.npcCount }, (_, i) => i).filter((i) => i !== s.playerIdx && S.getNpc(s, i, A).hp > 0 && tintOf(x.entityMeshes.get(i + 1)) && x.entityMeshes.get(i + 1).visible)
     .map((i) => [i, S.getNpc(s, i, A) && Math.hypot(A.gridX - me.gridX, A.gridY - me.gridY)]).sort((p, q) => p[1] - q[1]).slice(0, who * 3).map((e) => e[0]);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g2 = cv.getContext('2d', { willReadFrequently: true }), el = R.domElement;
-  const snap = (cam) => { R.setRenderTarget(null); R.clear(); R.render(x.scene, cam); const k = Math.min(el.width / W, el.height / H), sw = W * k, sh = H * k; g2.drawImage(el, (el.width - sw) / 2, (el.height - sh) / 2, sw, sh, 0, 0, W, H); return g2.getImageData(0, 0, W, H).data; };
+  const snap = (cam) => { R.setRenderTarget(null); R.clear(); R.render(scene, cam); const k = Math.min(el.width / W, el.height / H), sw = W * k, sh = H * k; g2.drawImage(el, (el.width - sw) / 2, (el.height - sh) / 2, sw, sh, 0, 0, W, H); return g2.getImageData(0, 0, W, H).data; };
   for (const i of who ? near : [s.playerIdx]) {
-    const m = x.entityMeshes.get(i + 1), t = tintOf(m); if (!t) continue;
-    const sd = x.lighting.sun.position.clone().sub(x.lighting.sun.target.position), keep = t[0].clone(), ang = shade ? m.rotation.y + 0.5 : Math.atan2(sd.x, sd.z) + 0.45, cam = new T.PerspectiveCamera(30, el.width / el.height, 0.1, 200), y = m.position.y + 1.15;
+    const m = dr ? dr.mesh : x.entityMeshes.get(i + 1), t = tintOf(m); if (!t) continue;
+    const sd = dr ? new T.Vector3(-1.4, 2.2, 3.4) : x.lighting.sun.position.clone().sub(x.lighting.sun.target.position), keep = t[0].clone(), ang = shade ? m.rotation.y + 0.5 : Math.atan2(sd.x, sd.z) + 0.45, cam = new T.PerspectiveCamera(30, el.width / el.height, 0.1, 200), y = m.position.y + 1.15;
     cam.position.set(m.position.x + Math.sin(ang) * 3.6 * dist, y + 0.7, m.position.z + Math.cos(ang) * 3.6 * dist); cam.lookAt(m.position.x, y, m.position.z); cam.updateMatrixWorld();
     t[0].setRGB(0, 0, 0); const b0 = Uint8ClampedArray.from(snap(cam)); t[0].setRGB(1, 1, 1); const b1 = Uint8ClampedArray.from(snap(cam)), mask = [];
     for (let p = 0; p < b0.length; p += 4) if (b1[p] + b1[p + 1] + b1[p + 2] - b0[p] - b0[p + 1] - b0[p + 2] > 150) mask.push(p);
@@ -53,8 +53,8 @@ try {
   };
   if (create) { const r = [];
     for (let k = 1; k <= 6; k++) {
-      await P.evaluate((k) => document.querySelector(`[aria-label="Peau ${k}"], [aria-label="Teint ${k}"]`).click(), k);
-      await P.waitForFunction(() => { const x = window.__app.ctx, m = x.entityMeshes.get(window.__app.state.playerIdx + 1); return m && m.getObjectByName('Rig0'); }, null, { timeout: 60000 }); await sleep(1500); r.push(...await measure());
+      await P.evaluate((k) => { document.querySelector('.dr-s[data-s="skin"]').click(); document.querySelector(`[aria-label="Peau ${k}"]`).click(); }, k);
+      await P.waitForFunction(() => { const m = window.__app.ctx.dream.mesh; return m && m.getObjectByName('Rig0'); }, null, { timeout: 60000 }); await sleep(1500); r.push(...await measure());
     }
     say('création', r);
   } else for (const h of hours) {

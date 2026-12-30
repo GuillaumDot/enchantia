@@ -1,5 +1,6 @@
 // www/src/squad.js — Ordres aux recrues (Kenshi / Baldur's Gate), pur (aucun DOM) : sélection, ordres, attitudes, formation,
 // déplacement hors combat (petit A* borné) et plan de tour en combat. Données : s.ext[i].order/stance/ax/ay/tgt, s.squad.sel.
+import { downOf } from './balance.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js'; import { levelOf } from './fold.js';
 import { enterCombat, execAction } from './combat.js'; import { comboAct } from './combo_ai.js';
@@ -126,6 +127,7 @@ export function stepSquad(s, L = null) { // L : les compagnons vivants, quand l'
   list.forEach((i, r0) => {
     const e = s.ext[i], n = getNpc(s, i, B), o = e.order || 'follow', d = cheb(n, p), rank = rk[i] ?? r0, rc = s.react && s.react[i]; if (levelOf(n.gridX) !== null || (n.bitFlags & FL.ASLEEP && o !== 'ride')) return; // resté à un autre étage : levels.js le ramène ; endormi : il dort
     if (o === 'ride') { if (n.gridX !== p.gridX || n.gridY !== p.gridY) { setNpc(s, i, { gridX: p.gridX, gridY: p.gridY }); moved++; } return; } // le cheval que monte le héros reste sous lui (steed.js)
+    if (downOf(s, i)) return; // tombé : il se relève, puis rattrape le groupe
     if (rc && rc.act === 'engage' && rc.t > s.tick) return; // au contact d'une menace (npc_react.js) : pas de tiraillement avec la formation
     if (i === talk || (go && go[i]) || (stay && stay[i] > s.tick && d <= 9)) return; // en course (mate_go.js) : il revient de lui-même ; ou il finit sa phrase avec quelqu'un du bourg (mate_town.js)
     if (o === 'hold' || o === 'goto') {

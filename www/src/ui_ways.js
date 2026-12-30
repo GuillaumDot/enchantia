@@ -5,6 +5,7 @@ import { hireHands, hireQuote } from './way_life.js';
 import { traceStart, heroWays, dropWay } from './way_hero.js';
 import { setWaypoint } from './map_data.js';
 import { getNpc } from './state.js';
+import { renderPlots } from './ui_plots.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const SAY = {
@@ -22,6 +23,7 @@ export function renderWays(el, app, close) {
     const K = WAY[k], c = h('div', 'cr-row way-card', mid), t = h('div', 'cr-it', c); h('b', '', t, K.label); for (const x of SAY[k]) h('small', '', t, x);
     const b = h('button', 'inv-go', c, 'Tracer'); b.dataset.way = k; b.onclick = () => { const T = traceStart(s, k); if (T) close(); else { V.ok = false; V.msg = s.combat ? 'Pas en plein combat.' : 'Il faut être dehors.'; again(); } };
   }
+  renderPlots(mid, app, h, V, again, close); // sa maison (ui_plots.js)
   h('p', 'muted', mid, `Pierres en sac : ${openWay.stones(s, idx)} (un bloc taillé en vaut deux). On les tire des rochers, à la pioche.`);
   const L = heroWays(s); if (!L.length) return el;
   h('div', 'cr-h', mid, 'Mes chemins');

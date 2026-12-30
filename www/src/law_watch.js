@@ -18,6 +18,7 @@ const cheb = (t, p) => Math.max(Math.abs(t.x - p.gridX), Math.abs(t.y - p.gridY)
 const night = (s) => (s.minute >= LAWC.night[0] ? s.day : s.day - 1);
 const say = (s, g, text) => s.events.push({ t: 'job_say', idx: g, to: s.playerIdx, text, tick: s.tick }); // bulle au-dessus du garde (mate_fx)
 
+curfewHero.spare = (s, tn) => { W(s).cw = { k: night(s), tn, by: -1, t: s.tick, done: 1 }; }; // cette nuit-ci, le guet de tn l'a vu et le laisse (réveil d'un rêve, start_scene.js)
 // Une fois par minute de jeu : le héros dehors la nuit dans un bourg sous couvre-feu. Rend '', 'warn' (sommé) ou 'fined' (rapporté).
 export function curfewHero(s) {
   if (s.playerIdx < 0 || s.combat || !nightNow(s)) return '';

@@ -96,8 +96,9 @@ export function stealthOf(s, i, n = getNpc(s, i, V), stalk = false) {
   let v = (inCover(s, n.gridX, n.gridY) ? 1 : 0) + [0, 2, 3][(n.posture | 0) % 3];
   if (n.bitFlags & FL.BEAST) v += (n.beastVar & 3) === 2 ? -0.5 : (n.beastVar & 3) === 0 ? 0.5 : 0; // l'ours se voit de loin, le loup se fond dans le sous-bois
   else { const a = ORI[traitsOf(s, i).origin.k]; v += discLevel(s, i, D.TRAQUE) / 40 + (a ? a[3] : 0) + (((s.ext[i] || {}).asn | 0) * EYES.asn); } // l'assassin : métier de l'ombre
-  return v + (stalk || sneaking(s, i) ? 1 : 0);
+  const sly = stalk || sneaking(s, i); return v + (sly ? 1 : 0) + (stealthOf.press && (sly || i === s.playerIdx || (s.ext[i] || {}).asn) ? stealthOf.press(s, i) : 0); // qui se cache parmi les gens n'est qu'un de plus (blend.js) ; les autres ne se cachent pas
 }
+stealthOf.press = null;
 
 // À quelle distance l'observateur o remarque-t-il i ? Ce qu'il voit, ce qu'il entend, ce qu'il sent (Cercle, sang pour une bête).
 // La vue porte selon la lumière où se tient i (light.visOf : lune, torches, lanternes ; l'œil du loup voit dans le noir) ; dans le dos de o

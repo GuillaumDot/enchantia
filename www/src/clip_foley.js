@@ -30,6 +30,7 @@ export const FOLEY = Object.freeze({
   fist_shake: '.3:v_angry', calm_hands: '.4:v_shh', beg_mercy: '.5:v_fear', hug: '.4:body 1.6:body', cradle: '.8:v_hum', weep: '.3:v_sad',
   fist_pump: '.3:v_cheer', cover_head: '.1:v_gasp', startle: '.05:v_gasp', size_up: '.8:v_think', back_off: '.3:scuff .8:scuff',
   whisper: '.2:v_whisper', propose: '.5:knee', gasp: '.1:v_gasp', stumble: '.1:scuff .2:v_gasp .4:scuff', balance: '.4:scuff',
+  edge_by: '.2:body', part_way: '.35:body', hot_hand: '.2:v_ouch', help_up: '.6:body 1.2:v_grunt', brush_off: '.42:wipe .78:wipe 1.3:wipe',
   lean_back: '.2:body', lean_side: '.2:body', lean_rail: '.2:seat',
   // tâches (PR 106, clips_task)
   push_heavy: '.3:v_grunt .6:drag', pull_drag: '.2:v_grunt .5:drag', lift_heavy: '.65:v_grunt', carry_heavy: '.9:v_grunt', strain: '.3:v_grunt',

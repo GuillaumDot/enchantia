@@ -50,7 +50,7 @@ export function findHeftAction(s, p, held = false) {
   const f = objInfo(o.k), kg = kgOf(s, o), who = crew(s, s.playerIdx, o), e = canHaul(s, who, o), k = keeperOf(s, o);
   const whose = k.kind === 'self' ? ' À toi.' : k.kind === 'person' ? ' Quelqu\'un y tient.' : k.kind === 'town' ? ' Au bourg.' : '';
   const text = `${f.fr} : ${Math.round(kg)} kg.${whose} Il faut ${e.need} de force${f.roll < 1 ? ' (ça roule)' : ''} ; ${who.length > 1 ? 'à vous ' + who.length + ', ' : 'tu en as '}${e.have}${who.length > 1 ? '' : ' (' + forceWord(forceOf(s, s.playerIdx)).toLowerCase() + ')'}.`;
-  const menu = [{ k: 'push', label: 'Pousser' }, { k: 'pull', label: 'Tirer derrière moi' }, { k: 'leave', label: 'Laisser' }]; if (canLift(s, s.playerIdx, o).ok) menu.unshift({ k: 'lift', label: 'Soulever' });
+  const menu = [{ k: 'push', label: 'Pousser' }, { k: 'pull', label: 'Tirer derrière moi' }, { k: 'leave', label: 'Laisser' }]; if (!e.ok && useHeft.aid) menu.unshift({ k: 'aid', label: 'Demander un coup de main' }); if (canLift(s, s.playerIdx, o).ok) menu.unshift({ k: 'lift', label: 'Soulever' });
   return { kind: 'heft', sub: 'obj', label: f.fr + ' …', x: o.x, y: o.y, id: o.id, text, menu };
 }
 
@@ -62,6 +62,7 @@ export function useHeft(s, idx, it, opt, face) {
   const o = objById(s, it.id), p = getNpc(s, idx, N);
   if (!o || Math.max(Math.abs(o.x - p.gridX), Math.abs(o.y - p.gridY)) > 1) return { ok: false, text: 'Trop loin.' };
   const who = crew(s, idx, o), fr = le(o.k);
+  if (opt === 'aid') return useHeft.aid(s, idx, o, kgOf(s, o)); // les voisins répondent (bar_hero.js)
   if (opt === 'lift') { const c = liftObj(s, idx, o); return { ok: c.ok, text: liftText(c, fr) }; }
   if (opt === 'pull') {
     const e = canHaul(s, who, o); if (!e.ok) return { ok: false, text: stuckText({ why: 'heavy', kg: kgOf(s, o), need: e.need, have: e.have }, who.length) };

@@ -4,11 +4,12 @@
 // Ordre : { i: indice de l'être | at: [x, y, r] (les gens à r m de la case x, y), c: 'clip' ou 'clip|repli', o: options du clip,
 //          f: indice vers qui se tourner, fc: [x, y] case vers où se tourner, act: 1 (le geste occupe le corps), cd: secondes avant
 //          de rejouer ce geste sur le même être, brace: force du rattrapage (main au mur, à l'épaule du voisin), by: d'où vient la poussée,
-//          door: [x, y] (la main pousse la porte), late: secondes d'attente avant le geste }.
+//          door: [x, y] (la main pousse la porte), stg: 0|1 vers d: [dx, dy] (il titube à vrais pas), pa: 'down'|'wake' (il tombe, il se relève), late: secondes d'attente avant le geste }.
 // Les événements des fils voisins (grimpe, charrettes, serrures, guet, écrits, fantômes…) sont lus avec leurs champs de main v21.22 ;
 // ceux du fil Rangs (knack_up, fumble) attendent sa fusion : sans eux rien ne part.
+import { barGest } from './bar_say.js';
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js';
+import { getNpc, hash2D } from './state.js'; import { crowdGest } from './crowd_say.js';
 import { hitForce } from './gesture.js';
 import { mootGestures } from './gest_moot.js';
 
@@ -37,7 +38,14 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'shove': return e.ok && ok(e.d) ? [{ i: e.d, brace: 1.3, by: e.a }] : [];
     case 'fray': return e.k === 'start' ? pair(e.a, 'fist_shake', e.b, 'guard_box') : e.k === 'hit' ? [G(e.a, FIST[e.n % FIST.length] + '|attack', null, e.d), G(e.d, 'stagger_back|hit', null, e.a, { late: 0.18 }), { i: e.d, brace: 1.2, by: e.a }] // rixe entre bourgs (amity_fray.js)
       : e.k === 'part' ? [G(e.by, 'halt', null, e.a, { cd: 4 })] : e.k === 'end' && !e.far && ok(e.lose) && !e.down ? [G(e.lose, 'back_off|step_back', null, e.win)] : [];
-    case 'nudge': return ok(i) ? [{ i, brace: e.how === 'swap' ? 0.5 : 0.7, by: e.by }] : [];
+    case 'bar': { const g = barGest(e); return g && ok(i) && i !== P ? [G(i, g[0], null, g[1], { cd: 6, late: e.how === 'aid' || e.how === 'no' ? 0.8 : 0 })] : []; } // devant un obstacle (bar_act.js)
+    case 'nudge': return !ok(i) ? [] : [{ i, brace: e.how === 'swap' ? 0.5 : 0.7, by: e.by }].concat(/^(past|swap)$/.test(e.how) && ok(e.by) ? [G(e.by, 'edge_by', null, -1, { cd: 2.5 })] : e.how === 'aside' && !e.run && ok(e.by) ? [G(e.by, 'part_way', null, -1, { cd: 3 })] : []); // il écarte du plat de la main ; il passe de profil, épaule contre épaule
+    case 'tumble': { const d = [e.dx, e.dy], k = e.how; if (!ok(i)) return []; // l'équilibre (balance.js) : il vacille, se reprend d'un pas, s'agrippe, tombe, se relève
+      return k === 'fall' ? [{ i, pa: 'down' }] : k === 'up' ? [{ i, pa: 'wake' }, G(i, 'brush_off', null, -1, { cd: 5, late: 2.4 })] : k === 'grab' ? [G(i, 'stumble', null, -1, { cd: 2 }), { i, stg: 1, d }, { i, brace: 1.3, by: e.by }]
+        : k === 'step' ? [G(i, 'stumble', null, -1, { cd: 2 }), { i, stg: 1, d }] : [{ i, stg: 0, d }, { i, brace: 0.5, by: e.by }]; }
+    case 'jostle': case 'giveway': case 'fright': case 'throng': case 'uphand': return ok(i) ? crowdGest(e, hash2D(i, e.tick | 0, 0x3c7) >>> 0, G).filter((q) => q.f === undefined || q.f < 0 || ok(q.f)) : []; // la foule (crowd_say.js)
+    case 'trace': return ok(i) && /^(mug|bone)$/.test(e.k) ? [G(i, 'set_one', null, -1, { cd: 3, fc: [e.x, e.y] })] : []; // il pose sa chope vide là où il est (traces.js)
+    case 'tidy': return ok(i) && e.how === 'take' ? [G(i, e.k === 'mug' && e.in ? 'take' : 'pickup_low', null, -1, { cd: 2, fc: [e.x, e.y] })] : [];
     case 'slip': return ok(i) ? [G(i, 'stumble', null, -1, { cd: 3 }), { i, brace: 0.9, by: -1 }] : [];
     case 'door': return e.open && e.x !== undefined ? [{ door: [e.x, e.y] }] : [];
     // --- alerte, ordres, guet ---
@@ -87,6 +95,7 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'equip': // l'arme équipée va au fourreau : dégainer, c'est l'événement « wield » (fil Équipement)
       return ok(i) && !(s.combat && e.slot !== 'weapon') ? [G(i, e.slot !== 'weapon' ? 'don_armor' : 'adjust_belt', null, -1, { cd: 1 })] : [];
     // --- le décor bouge : glace, toit, fantôme ---
+    case 'work_creak': case 'work_fall':
     case 'roof_fall': return [{ at: [e.x, e.y, 9], c: 'cover_head', o: { for: 1.5 }, f: -1, cd: 6 }];
     case 'ice_creak': return [{ at: [e.x, e.y, 4], c: 'balance', o: { for: 1.5 }, f: -1, cd: 5 }];
     case 'ice_break': return ok(i) ? [G(i, 'fall_air', { for: 0.8 }, -1, { cd: 3 })] : [];
@@ -120,10 +129,10 @@ export function simGestures(e, s, P = s.playerIdx) {
 }
 
 // Les événements qu'on lit (pour les tests et pour merge.mjs : un nom repris par un autre fil avec un autre sens se voit ici).
-simGestures.reads = ['moot', 'hit', 'shove', 'nudge', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'cart_pull', 'cart_flee', 'cart_flag', 'cart_dash', 'cart_off', 'ally_heal',
+simGestures.reads = ['moot', 'hit', 'shove', 'bar', 'nudge', 'tumble', 'jostle', 'giveway', 'fright', 'throng', 'uphand', 'trace', 'tidy', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'cart_pull', 'cart_flee', 'cart_flag', 'cart_dash', 'cart_off', 'ally_heal',
   'fracture', 'gash', 'trap', 'splint', 'prosthetic', 'mended', 'ghost_chill', 'mourn', 'ritual', 'weapon_named', 'feat', 'disc_up', 'talent',
   'tamed', 'force_up', 'knack_up', 'betrothal', 'lesson_letters', 'coin',
-  'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'ice_creak', 'ice_break', 'ghost_rise',
+  'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'work_creak', 'work_fall', 'ice_creak', 'ice_break', 'ghost_rise',
   'ghost_banish', 'climb_over', 'climb_fall', 'fly_end', 'climb_giveup', 'obj_stuck', 'cart_heave', 'cart_drv', 'cart_bog', 'carter_eat',
   'lock', 'light', 'fumble', 'hail', 'pilfer', 'pilfer_cry', 'pilfer_miss', 'pilfer_end', 'lurker', 'seek', 'fray'];
 

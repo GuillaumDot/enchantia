@@ -38,11 +38,11 @@ export function strength(s, m) { const K = MK[m[1]]; return !K ? 0 : m[5] * Math
 // Les proches de i : conjoint, enfants, parents, parent nourricier (champs de family.js).
 export function kinOf(s, i) {
   const e = s.ext[i]; if (!e) return [];
-  const out = [e.spouse, e.kin, ...(e.children || []), ...(e.parents || [])].filter((j) => j != null && j >= 0 && j !== i);
-  for (let j = 0; j < s.npcCount && out.length < 8; j++) { const q = s.ext[j]; if (q && j !== i && !out.includes(j) && (q.spouse === i || q.kin === i)) out.push(j); }
+  const out = [e.spouse, e.kin, e.sib, ...(e.children || []), ...(e.parents || [])].filter((j) => j != null && j >= 0 && j !== i);
+  for (let j = 0; j < s.npcCount && out.length < 8; j++) { const q = s.ext[j]; if (q && j !== i && !out.includes(j) && (q.spouse === i || q.kin === i || q.sib === i)) out.push(j); }
   return out;
 }
-const kinTo = (s, i, b) => { const e = s.ext[i]; return !!e && b >= 0 && (e.spouse === b || e.kin === b || (e.children || []).includes(b) || (e.parents || []).includes(b) || (s.ext[b] && (s.ext[b].spouse === i || s.ext[b].kin === i))); };
+const kinTo = (s, i, b) => { const e = s.ext[i]; return !!e && b >= 0 && (e.spouse === b || e.kin === b || e.sib === b || (e.children || []).includes(b) || (e.parents || []).includes(b) || (s.ext[b] && (s.ext[b].spouse === i || s.ext[b].kin === i || s.ext[b].sib === i))); };
 
 // Ceux qui ont vu : humains vivants et éveillés à MEMO.see cases de (x, y), hors a et b (3 au plus, les plus proches).
 export function witnessesAt(s, x, y, a = -1, b = -1) {

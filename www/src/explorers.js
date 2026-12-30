@@ -22,9 +22,11 @@ import { report } from './mapper.js';
 import { sellAlong } from './map_trade.js';
 import { traitsOf } from './hero_traits.js';
 import { outfitNpc } from './outfit.js';
+import { farStep } from './mind_go.js'; import { realX } from './fold.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const AV = Object.freeze({ homes: Object.freeze(['brumeval', 'saules', 'rochefer', 'havre', 'relais']), rest: 2, from: 6, to: 20, look: 14, notes: 8, stay: 45, far: 40, budget: 900, wild: 2, desk: 900, near: 8, heir: 4 }); // wild : blancs par voyage ; near : il touche au but même si la dernière case est prise ; heir : jours avant qu'un autre prenne la route
+const DEEP = -1024, cheb = (x, y, u, v) => Math.max(Math.abs(x - u), Math.abs(y - v));
 const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]];
 export const avOf = (s) => worldOf(s).av || (worldOf(s).av = []);
 const entry = (s, i) => avOf(s).find((A) => A.i === i) || null;
@@ -63,7 +65,7 @@ function goalAt(s, id) {
 // plus lointain, sans dépasser une longue journée de marche ; les repaires de brigands se regardent de loin. S'il a tout vu, il refait le tour
 // d'un lieu pour relever les tanières. Il passe à l'atelier avant de rentrer.
 function plan(s, A) {
-  const me = getNpc(s, A.i, N), out = [], H = placeById(A.h), c = H && atelierNear(s, H.x, H.y); let x = me.gridX, y = me.gridY, spent = 0, wild = 0;
+  if (!start(s, A, getNpc(s, s.playerIdx, P))) return; const out = [], H = placeById(A.h), c = H && atelierNear(s, H.x, H.y); let x = A.sx, y = A.sy, spent = 0, wild = 0;
   const taken = new Set(avOf(s).flatMap((B) => (B !== A && B.st ? B.tg : []))), mine = new Set((A.g || []).map((k) => (atlasOf(s).d[k] || [])[0]));
   const todo = MAP_IDS.filter((id) => !((A.m >>> MAP_IDS.indexOf(id)) & 1) && placeById(id)).concat(c ? blanksOf(s, c, x, y, AV.budget / 4).filter((p) => !taken.has(p.id) && !mine.has(p.id)).slice(0, 12).map((p) => p.id) : []);
   const far = (id) => { const p = goalAt(s, id); return p ? Math.hypot(p[0] - x, p[1] - y) : 1e9; };
@@ -74,7 +76,7 @@ function plan(s, A) {
     if (id >= 1000) wild++; const p = goalAt(s, id); out.push(id); spent += d; x = p[0]; y = p[1];
   }
   if (!out.length) out.push(MAP_IDS[(hash2D(A.i, s.day, s.seed) >>> 0) % MAP_IDS.length]);
-  A.tg = c ? [...out, AV.desk + atlasOf(s).c.indexOf(c), A.h] : [...out, A.h]; A.ti = 0; A.k = 0; A.st = 1; A.n++; A.sx = me.gridX; A.sy = me.gridY;
+  A.tg = c ? [...out, AV.desk + atlasOf(s).c.indexOf(c), A.h] : [...out, A.h]; A.ti = 0; A.st = 1; A.n++;
   const p = goalAt(s, out[0]); note(s, A, 7, out[0] < AV.desk ? out[0] : -1, p ? p[0] : 0, p ? p[1] : 0, 0);
 }
 function leg(s, A) { // cases de l'étape en cours (mémoire de passage, recalculée au chargement)
@@ -82,6 +84,16 @@ function leg(s, A) { // cases de l'étape en cours (mémoire de passage, recalcu
   if (hit && hit.key === key) return hit.p;
   const g = goalAt(s, A.tg[A.ti]), path = g ? walkPath(A.sx | 0, A.sy | 0, g[0], g[1], g[2]) : [];
   c.set(A.i, { key, p: path }); return path;
+}
+// Il part, ou repart, d'où il est : une vraie case du jour (d'un étage, celle d'en dessous ; du fond d'un égout ou d'une mine, il remonte d'abord,
+// et attend si le héros le verrait disparaître). Sans cela sa route filait sous terre, tout droit dans la roche.
+function start(s, A, hero) {
+  let me = getNpc(s, A.i, N); if (me.gridX < DEEP) { if (!farStep.rise || cheb(me.gridX, me.gridY, hero.gridX, hero.gridY) < AV.far) return false; farStep.rise(s, A.i, me); me = getNpc(s, A.i, N); }
+  A.sx = realX(me.gridX); A.sy = me.gridY; A.k = 0; A.b = 0; const T = transientOf(s); if (T.avp) T.avp.delete(A.i); return true;
+}
+function astray(s, A, path, me) { // plus sur sa route : congédié par le héros, revenu des égouts, ou parti d'en bas dans une partie d'avant
+  if (me.gridX < DEEP || A.sx < DEEP || realX(A.sx) !== A.sx) return true; const j = Math.min(A.k, path.length / 2) * 2 - 2, on = j >= 0;
+  return cheb(realX(me.gridX), me.gridY, on ? path[j] : A.sx, on ? path[j + 1] : A.sy) > AV.near;
 }
 function note(s, A, code, p, x, y, n) { A.j.push(s.day, code, p, x, y, n); while (A.j.length > AV.notes * 6) A.j.splice(0, 6); }
 
@@ -92,13 +104,15 @@ export function stepExplorers(s, clk) {
   for (let a = L.length - 1; a >= 0; a--) {
     const A = L[a]; if (!alive(s, A)) { lost(s, A); L.splice(a, 1); continue; }
     const e = s.ext[A.i]; if (e.jl !== undefined) continue; if (e.follow) { e.go = 0; continue; } // engagé par le héros : il voyage avec lui
+    if (e.dn || e.ugq) { e.go = 0; continue; } // en bas, caché ou chargé de contrebande (drain_crew.js) : il reprendra sa route au jour
     if (A.st === 0) { e.go = 0; if (s.day >= A.nx && hour >= 7 && hour < 12) plan(s, A); continue; }
     e.go = 1; if (e.lg) continue; // il dort à l'auberge (inn_stay.js)
     if (hour < AV.from || hour >= AV.to || s.combat) continue;
     if (A.w && s.day * 1440 + s.minute < A.w) continue;
-    const path = leg(s, A), me = getNpc(s, A.i, N);
+    const hero = getNpc(s, s.playerIdx, P); let path = leg(s, A), me = getNpc(s, A.i, N);
+    if (astray(s, A, path, me)) { if (!start(s, A, hero)) continue; path = leg(s, A); me = getNpc(s, A.i, N); }
     if (A.k * 2 >= path.length) { arrive(s, A); continue; }
-    const x = path[A.k * 2], y = path[A.k * 2 + 1], hero = getNpc(s, s.playerIdx, P), near = Math.max(Math.abs(hero.gridX - x), Math.abs(hero.gridY - y)) < AV.far;
+    const x = path[A.k * 2], y = path[A.k * 2 + 1], near = Math.max(Math.abs(hero.gridX - x), Math.abs(hero.gridY - y)) < AV.far;
     const C = s.wt && s.wt.cartAt; // une charrette sur le chemin se voit même loin du héros
     if ((near && s.blocked && s.blocked(x, y, A.i)) || (C && C.has(x * 4096 + y))) { // quelqu'un ou quelque chose sur la route : il attend, puis contourne (plus loin sur sa route)
       if ((A.b = (A.b | 0) + 1) < 6) continue;

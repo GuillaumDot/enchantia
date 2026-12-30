@@ -7,17 +7,13 @@
 // déplacer le bien du bourg fait gronder un témoin, 3 objets dérangés le même jour (un étal compte double) = tapage puni (repute : disorder).
 // Événement obj_react { kind: mine | public | mess | haul | help | heavy | blocked | move | done | thanks, idx, id, k, x, y, to }.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js';
-import { getCell } from './grid.js';
+import { getNpc } from './state.js'; import { getCell } from './grid.js';
 import { SETTLEMENTS, TC, townCell } from './settlement.js';
 import { transientOf } from './climate.js';
-import { addOpinion } from './npc_bonds.js';
-import { commit, placeAt, witnesses } from './repute.js';
-import { inParty } from './relations.js';
-import { reactOf } from './npc_react.js';
+import { addOpinion } from './npc_bonds.js'; import { inParty } from './relations.js';
+import { commit, placeAt, witnesses } from './repute.js'; import { reactOf } from './npc_react.js';
 import { MOVE, objById, displaced, canRest, shift, kgOf, crew } from './movables.js';
-import { HEFT, objInfo, effort, gripOf, strain, forceOf } from './heft.js'; import { armsJob, armsWork, armsDrop } from './haul_tote.js';
-import { ownerOf } from './owner.js';
+import { HEFT, objInfo, effort, gripOf, strain, forceOf } from './heft.js'; import { armsJob, armsWork, armsDrop } from './haul_tote.js'; import { ownerOf } from './owner.js'; import { closesPass } from './pass_keep.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const BUSY = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.FLEE | FL.DEAD | FL.CARCASS | FL.ASLEEP | FL.BEAST;
@@ -58,9 +54,10 @@ keeperOf.hook = (s, o) => { const w = ownerOf(s, { x: o.hx, y: o.hy }); return w
 
 // Faut-il le bouger ? 0 non (à sa place, à toi, à personne, ou rangé là faute de mieux) ; 1 il n'est pas à sa place et quelqu'un y
 // tient ; 2 il gêne le passage (rue, route, porte de ville, seuil d'une maison) : le premier habitant valide s'en charge.
+const shuts = (s, o) => { const r = o.rec, k = o.x * 4096 + o.y; if (r.cp !== k) { r.cp = k; r.cv = closesPass(s, o.x, o.y); } return r.cv; }; // il ferme le seul passage (pass_keep.js) ; jugé une fois par place
 export function mustMove(s, o) {
   if (!o.away || !o.rec || o.rec[4] & MOVE.GONE) return 0;
-  if (lane(o.x, o.y)) return 2;
+  if (lane(o.x, o.y) || shuts(s, o)) return 2;
   const k = keeperOf(s, o); return k.kind === 'self' || k.kind === 'none' || o.rec[4] & MOVE.KEPT ? 0 : 1;
 }
 // who (un être ou une équipe) le peut-il, sur un sol ordinaire ? Bilan de heft.effort { ok, need, have, short… }.
@@ -81,7 +78,7 @@ function route(s, o, side) { // chemin de l'objet, case par case, vers sa place 
       const nx = x + dx, ny = y + dy, nk = key(nx, ny); if (Math.abs(nx - x0) > R || Math.abs(ny - y0) > R || from[nk] !== -2) continue;
       const why = canRest(s, o, nx, ny); if (why && why !== 'being') continue;
       from[nk] = k; q.push(nk);
-      if (side ? !lane(nx, ny) : nx === o.hx && ny === o.hy) { end = nk; break; }
+      if (side ? !lane(nx, ny) && !closesPass(s, nx, ny, (a, b) => a === x0 && b === y0) : nx === o.hx && ny === o.hy) { end = nk; break; }
     }
   }
   const out = []; for (let k = end; k >= 0 && from[k] >= 0; k = from[k]) out.unshift((k % W) - R + x0, ((k / W) | 0) - R + y0);
@@ -109,15 +106,15 @@ function worker(s, H, o, k, need) { // celui qui y tient s'il l'a remarqué ; po
   }
   return best;
 }
-function helper(s, H, j, o, ef) { // le voisin libre le plus fort, s'il suffit à faire l'appoint
-  let best = -1, bf = 0;
+function helper(s, H, j, o, ef) { // les voisins libres et assez forts pour faire l'appoint, du plus fort au moins fort : le premier qui veut bien (haulOf.asks : bar_act.js)
+  const L = [];
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx || i === j.who || i === j.no || !s.ext[i]) continue;
     const n = getNpc(s, i, P); if (cheb(n.gridX, n.gridY, o.x, o.y) > HAUL.see + 5 || !free(s, H, i)) continue;
-    const f = forceOf(s, i); if (f > bf) { bf = f; best = i; }
+    const f = forceOf(s, i); if (f * HEFT.team >= ef.short) L.push([f, i]);
   }
-  if (best < 0 || bf * HEFT.team < ef.short) return -1;
-  j.ov2 = { act: 'haul', x: o.x, y: o.y, cx: o.x, cy: o.y, pace: HAUL.pace }; H.who.set(best, j); poke(s, best); return best;
+  const b = L.sort((a, c) => c[0] - a[0]).slice(0, 3).find((x) => !haulOf.asks || haulOf.asks(s, j.who, x[1], o)); if (!b) return -1;
+  j.ov2 = { act: 'haul', x: o.x, y: o.y, cx: o.x, cy: o.y, pace: HAUL.pace }; H.who.set(b[1], j); poke(s, b[1]); return b[1];
 }
 
 function assign(s, H, p) { // une fois par minute de jeu : qui, près du héros, va ranger quoi
@@ -125,13 +122,16 @@ function assign(s, H, p) { // une fois par minute de jeu : qui, près du héros,
     if (H.jobs.size >= HAUL.jobs) return;
     if (H.jobs.has(r[0]) || r[4] & (MOVE.HELD | MOVE.GONE) || s.tick - (r.tk | 0) < 30 || r.no === s.day || cheb(r[1], r[2], p.gridX, p.gridY) > NEAR) continue;
     const o = objById(s, r[0]), need = mustMove(s, o); if (!need) continue;
-    const w = worker(s, H, o, keeperOf(s, o), need); if (w < 0) continue; const arms = armsJob(s, w, o); // ce qu'il soulève, il le porte (haul_tote.js)
-    let path = arms ? [] : route(s, o, 0), side = 0; if (!arms && !path.length && need === 2) { path = route(s, o, 1); side = 1; }
-    if (!path.length && !arms) { r.no = s.day; say(s, 'blocked', w, o); continue; }
-    const j = { id: o.id, who: w, help: -1, path, pi: 0, side, arms, x: o.x, y: o.y, t: s.tick, wait: 0, ask: 0, ov: { act: 'haul', pace: HAUL.pace, x: o.x, y: o.y, cx: o.x, cy: o.y }, ov2: null };
-    if (!arms) stand(s, j, o); H.jobs.set(o.id, j); H.who.set(w, j); r[4] |= MOVE.SEEN; say(s, 'haul', w, o);
+    const w = worker(s, H, o, keeperOf(s, o), need); if (w >= 0) hire(s, H, o, w, need);
   }
 }
+function hire(s, H, o, w, need) { // w s'y met : dans ses bras s'il le soulève (haul_tote.js), sinon case par case
+  const r = o.rec, arms = armsJob(s, w, o); let path = arms ? [] : route(s, o, 0), side = 0; if (!arms && !path.length && need === 2) { path = route(s, o, 1); side = 1; }
+  if (!path.length && !arms) { r.no = s.day; say(s, 'blocked', w, o); return null; }
+  const j = { id: o.id, who: w, help: -1, path, pi: 0, side, arms, x: o.x, y: o.y, t: s.tick, wait: 0, ask: 0, ov: { act: 'haul', pace: HAUL.pace, x: o.x, y: o.y, cx: o.x, cy: o.y }, ov2: null };
+  if (!arms) stand(s, j, o); H.jobs.set(o.id, j); H.who.set(w, j); r[4] |= MOVE.SEEN; say(s, 'haul', w, o); return j;
+}
+haulOf.take = (s, i, o) => { const H = st(s); return !o.rec || o.rec[4] & (MOVE.HELD | MOVE.GONE) || o.rec.no === s.day || H.jobs.has(o.id) || H.who.has(i) ? null : hire(s, H, o, i, 2); }; // i trouve l'objet en travers de son chemin et s'en occupe (bar_act.js)
 
 function work(s, H, j) { // un pas du rangement : venir au contact, s'arc-bouter, avancer l'objet d'une case, le suivre
   const o = objById(s, j.id); if (!o || !fit(s, j.who)) return drop(s, H, j);

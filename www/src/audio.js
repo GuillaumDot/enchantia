@@ -5,7 +5,7 @@ import { unlockAudio } from './native_bridge.js';
 import { getCell } from './grid.js';
 import { setFxHooks } from './fx_router.js';
 import { ANIM_HOOKS } from './anim_blend.js';
-import { getNpc } from './state.js';
+import { getNpc, createWorldState, dispatchIntent } from './state.js';
 import { spawnDecal } from './vfx3d.js';
 import { stepAmbience } from './audio_amb.js';
 import { stepLocAmbience } from './audio_loc.js';
@@ -171,6 +171,10 @@ export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque
   A.ambGain.gain.value += (target - A.ambGain.gain.value) * Math.min(1, dt);
 }
 
+wireGameAudio.voice = (ext) => { // aperçu d'une voix pendant la création : le héros à venir (hero_start.heroExt) dit un mot, tout près (ui_dream.js)
+  const V = wireGameAudio.voice, s = V.s || (V.s = createWorldState(7, 4)), at = { position: { x: A.lx || 0, y: 0, z: A.lz || 0 } }, i = s.npcCount ? 0 : dispatchIntent(s, { type: 'spawn', npc: { gridX: 0, gridY: 0, bitFlags: 3 } }); s.ext[i] = { ...ext, age: 22 }; s._vid = null; // un autre corps, une autre voix : rien de retenu (voice_id.js)
+  return sayVoice(A, { state: s, ctx: { entityMeshes: new Map([[getNpc(s, i, {}).entityId, at]]) } }, i, 'greet', 'talk', { cut: 1, emo: 0 });
+};
 export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (muffle), projectiles
   const ctx = app.ctx; A.grid = app.state.grid; A.app = ctx;
   A.game = app;
