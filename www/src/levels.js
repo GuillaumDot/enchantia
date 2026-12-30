@@ -15,9 +15,9 @@ import { roomBlock } from './doors.js';
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, key = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0, D4 = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 const set = (s) => s.settings || (s.settings = {});
 
-// La case libre la plus proche de l'escalier (lui-même compris si stair) sur le niveau montré, en suivant le sol et les cloisons.
+// La case libre la plus proche du devant de l'escalier (elle comprise si stair) sur le niveau montré, en suivant le sol et les cloisons.
 function nearStair(s, r, i, stair = false) {
-  const seen = new Set([key(r.stair.x, r.stair.y)]), q = [[r.stair.x, r.stair.y]];
+  const seen = new Set([key(r.stair.x, r.stair.y), key(...r.stair.f)]), q = [r.stair.f];
   for (let h = 0; h < q.length; h++) {
     const [x, y] = q[h]; if ((h || stair) && !furnAt.solid(x, y) && !occupied(s, x, y, i)) return q[h];
     for (const [a, b] of D4) { const u = x + a, v = y + b, k = key(u, v); if (!seen.has(k) && roomAt(u, v) === r && !furnAt(u, v) && !furnAt.cut(x, y, u, v)) { seen.add(k); q.push([u, v]); } }
@@ -41,13 +41,13 @@ export function setLevel(s, r, k) {
   const G = groundOf(s); for (const [q, o] of [...G]) { if (roomAt(o.x, o.y) !== r) continue; const lv = levelOf(o.x); if (lv !== null && lv !== k) continue; G.delete(q); o.x = lv === null ? foldX(o.x, from) : realX(o.x); piles.push(o); } // les tas du niveau quitté se rangent, ceux du nouveau reviennent
   for (const o of piles) G.set(key(o.x, o.y), o); if (piles.length) G.rev = (G.rev | 0) + 1;
   roomAt.show(r, k); const S = set(s); if (k) S.lvl = [r.id, k]; else delete S.lvl;
-  for (const i of near) { const c = nearStair(s, r, i, true); setNpc(s, i, { gridX: c ? c[0] : r.stair.x, gridY: c ? c[1] : r.stair.y }); if (s.rt) s.rt[i] = null; }
+  for (const i of near) { const c = nearStair(s, r, i, true); setNpc(s, i, { gridX: c ? c[0] : r.stair.f[0], gridY: c ? c[1] : r.stair.f[1] }); if (s.rt) s.rt[i] = null; }
   return true;
 }
 
-// Le héros prend l'escalier de sa pièce vers le niveau k : il arrive sur la marche ; qui s'y tenait s'écarte.
+// Le héros prend l'escalier de sa pièce vers le niveau k : il arrive sur la case de devant ; qui s'y tenait s'écarte.
 setLevel.climb = (s, r, k) => {
-  if (!setLevel(s, r, k)) return false; const p = s.playerIdx, { x, y } = r.stair;
+  if (!setLevel(s, r, k)) return false; const p = s.playerIdx, [x, y] = r.stair.f;
   setNpc(s, p, { gridX: x, gridY: y });
   for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, N); if (i === p || n.gridX !== x || n.gridY !== y) continue; const c = nearStair(s, r, i); if (c) setNpc(s, i, { gridX: c[0], gridY: c[1] }); }
   s.events.push({ t: 'level', idx: p, rid: r.id, k, tick: s.tick }); return true;
@@ -74,9 +74,11 @@ export function stepLevels(s, minute = false) {
   }
 }
 
-// Partie neuve ou rechargée : toutes les pièces au rez-de-chaussée, puis le niveau où le héros avait sauvegardé, sans rien déplacer.
+// Partie neuve ou rechargée : toutes les pièces au rez-de-chaussée, puis le niveau où le héros avait sauvegardé, sans rien déplacer ; qui se tenait dans la cage
+// (on y marchait avant que l'escalier la remplisse) se retrouve devant.
 stepLevels.load = (s) => {
   for (const r of ROOMS) if (r.lv) roomAt.show(r, 0);
   const S = s.settings || {}, r = S.lvl && roomById(S.lvl[0]); if (S.lvl && !(r && r.levels && roomAt.show(r, S.lvl[1]))) delete S.lvl;
+  for (let i = 0; i < s.npcCount; i++) { const n = getNpc(s, i, N), r = roomAt(n.gridX, n.gridY), c = r && r.stair; if (c && realX(n.gridX) === c.x && n.gridY === c.y) setNpc(s, i, { gridX: n.gridX + c.n[0], gridY: n.gridY + c.n[1] }); }
   stepLevels(s, true); return s;
 };

@@ -32,7 +32,7 @@ export function bodyParams(bear, gait, out = {}) {
 
 // Ressort amorti (Euler semi-implicite, pas borné) : S[i] valeur, S[i + 1] vitesse ; f : force en plus (inertie). Rend la valeur.
 export function spring(S, i, target, w, z, dt, f = 0) {
-  const h = Math.min(dt, 1 / 30); let n = dt > h ? Math.ceil(dt / h) : 1; const k = dt / n;
+  let n = Math.max(1, Math.ceil(dt * Math.max(30, w / 0.55) - 1e-6)); const k = dt / n; // un ressort raide se calcule en plusieurs pas : au-delà de w x k = 0,8 il s'emballe (le bassin, w = 32, à 30 images par seconde : corps projeté à l'infini)
   while (n--) { S[i + 1] += (w * w * (target - S[i]) - 2 * z * w * S[i + 1] + f) * k; S[i] += S[i + 1] * k; }
   return S[i];
 }

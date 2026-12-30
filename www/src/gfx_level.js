@@ -64,13 +64,13 @@ export function levelParts(ctx, A, r, k, mat, kinds, X, Z0, R) {
 
 // À chaque image : les cloisons entre le héros et la caméra s'abaissent, les autres se relèvent ; une volée d'escalier aussi, si elle le cache.
 export function stepLevel(ctx, A, s, dt) {
-  const e = Math.min(1, dt * 9);
+  const e = Math.min(1, dt * 9), me = ctx.entityMeshes && s.playerIdx >= 0 ? ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId) : null, on = !!(me && me.userData.vlt); // il est dans l'escalier : la volée reste entière sous ses pieds
   if (!((A.scanL -= dt) > 0)) {
     A.scanL = 0.12; const p = getNpc(s, s.playerIdx, N), hx = p.gridX * 2, hz = p.gridY * 2, cx = ctx.camera.position.x - hx, cz = ctx.camera.position.z - hz, l = Math.hypot(cx, cz) || 1;
     for (const o of A.stairs) { const x = o[0].position.x - hx, z = o[0].position.z - hz, d = (x * cx + z * cz) / l, f = o[0].rotation.y; o[2] = Math.hypot(x, z) < 4.5 && (d > 0.6 || (d > -0.6 && Math.sin(f) * cx + Math.cos(f) * cz < 0)) ? 0.3 : 1; } // devant lui, ou dos à la caméra quand il est dessus
     for (const g of A.part || []) g.L.forEach((q, i) => { const d = ((q[1] - hx) * cx + (q[2] - hz) * cz) / l, t = d > (g.t[i] ? -0.25 : -0.55) ? 0 : 1; if (t !== g.t[i]) { g.t[i] = t; g.live = 1; } });
   }
-  for (const o of A.stairs) o[0].scale.y += (o[1] * o[2] - o[0].scale.y) * e;
+  for (const o of A.stairs) o[0].scale.y = on ? o[1] : o[0].scale.y + (o[1] * o[2] - o[0].scale.y) * e;
   for (const g of A.part || []) {
     if (!g.live) continue; let on = 0;
     g.L.forEach((q, i) => { const c = (g.c[i] += (g.t[i] - g.c[i]) * e); if (Math.abs(g.t[i] - c) > 0.004) on = 1; else g.c[i] = g.t[i]; const h = Math.max(0.001, q[8] + (q[7] - q[8]) * g.c[i]); g.im.setMatrixAt(i, M.compose(V.set(q[1] - A.r.x * 2, A.y0 + 0.04 + q[6] * (q[8] ? 1 : g.c[i]), q[2] - A.r.y * 2), Q.setFromAxisAngle(UP, q[3]), S.set(q[4], h, q[5]))); });

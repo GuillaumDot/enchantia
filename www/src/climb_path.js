@@ -5,7 +5,7 @@
 // s.vault quand le détour calculé est trop long ; installClimb (climb_ai.js) l'y pose.
 import { getNpc } from './state.js';
 import { MATH_CAPS } from './data_world.js';
-import { CLIMB, siteAt } from './climb_site.js';
+import { CLIMB, siteAt } from './climb_site.js'; import { thingAt } from './thing_at.js';
 import { aloft, climbPlan, startClimb } from './climb.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
@@ -23,7 +23,7 @@ export function vaultOver(s, i, n, dx, dy) {
   if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.COMBAT | FL.PRISON | FL.ASLEEP)) return false;
   const x = n.gridX + dx, y = n.gridY + dy, o = s.blocked && s.blocked(x, y) ? siteAt(s, x, y, n.gridX, n.gridY) : null;
   if (!o || !VAULT.kinds.test(o.k) || o.top > VAULT.top || o.sheer) return false;
-  const bx = x + dx, by = y + dy; if (!s.blocked || s.blocked(bx, by) || s.blocked(bx, by, i)) return false; // il faut où retomber
+  const bx = x + dx, by = y + dy; if (!s.blocked || s.blocked(bx, by) || s.blocked(bx, by, i) || thingAt.apart(n.gridX, n.gridY, bx, by, s)) return false; // il faut où retomber
   const pl = climbPlan(s, i, x, y, n); if (!pl || !pl.cross) return false;
   return !!startClimb(s, i, x, y, [dx, dy]);
 }

@@ -28,13 +28,15 @@ export function stairFx(app, it, opt, push) {
   const up = o === findStair.UP, k = r.lv + (up ? 1 : -1), m = app.ctx && app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId), W = m && (up || o === findStair.DOWN) && roomAt.level(r, k) ? findStair.way(r, Math.min(k, r.lv), up) : null;
   if (!W) { app.stairOn = 1; app.move = null; for (let i = 0, f = tread(r); i < 4; i++) setTimeout(f, 260 + i * 230); fadeTransition(() => { if (go().ok && app.ctx && app.ctx.cam) app.ctx.cam.tx = undefined; }, '#000', MS); return ''; }
   for (const q of new Set(r.levels.get(k).items.map((i) => i.k))) loadAsset(q); // les meubles de l'autre niveau se chargent pendant la montée : ils sont là quand il arrive
-  const lo = Math.min(k, r.lv); W.up = up; W.flat = lo < 0; W.H = storey(r, lo); W.snd = tread(r); W.push = push; W.back = () => go(up ? findStair.DOWN : findStair.UP); stairWalk(app, m, W, () => go()); return '';
+  const lo = Math.min(k, r.lv); W.up = up; W.flat = lo < 0; W.H = storey(r, lo); W.snd = tread(r); W.push = push; W.back = () => go(up ? findStair.DOWN : findStair.UP); const c = findStair.round(r, m.position.x, m.position.z); if (c) W.pts.unshift([c[0], c[1], up ? 0 : 1]); stairWalk(app, m, W, () => go()); return '';
 }
+const aim = (app, J, dx, dy) => { const c = app.ctx, v = J.raw; if (!v || !c || c.rotA === undefined) return [dx, dy]; const k = Math.cos(c.rotA), q = Math.sin(c.rotA); return [v.x * k + v.y * q, v.y * k - v.x * q]; }; // la vraie direction du pouce, pas la huitième de tour la plus proche : un peu à gauche, il descend
 // input_move.js : le stick pousse vers (dx, dy), ok : le pas s'est fait. Contre la volée, on la prend ; arrivé en haut, on ne repart qu'après avoir relâché ou bougé.
 stairFx.push = (app, J, ok, dx, dy) => {
   if (ok) { J.st = 0; return false; } if (J.st) return false;
-  const s = app.state, b = bumpStair(s, s.playerIdx, dx, dy), w = b ? null : bumpWard(s, s.playerIdx, dx, dy); if (!b && !w) return false; J.st = 1; J.acc = 0; J.path = null;
+  const s = app.state, b = bumpStair(s, s.playerIdx, ...aim(app, J, dx, dy)), w = b ? null : bumpWard(s, s.playerIdx, dx, dy); if (!b && !w) return false; J.st = 1; J.acc = 0; J.path = null;
   if (b) stairFx(app, b.it, b.opt, [dx, dy]); else say(app, wardStair(app, w.it, w.opt, say, [dx, dy])); return true;
 };
 stairFx.ward = (app, it) => (it.sub === 'up' || it.opt === 'w_down' ? wardStair(app, it, it.opt, say) : null); // le bouton, au pied d'un rempart ou d'une tour, et « Descendre » d'en haut
+stairFx.aim = (J, s, x, y) => (J.st ? null : bumpStair.aim(s, s.playerIdx, x, y)); // de biais devant l'escalier (input_move.js) ; J.st : il en sort
 stairWalk.folk.take.storey = storey;

@@ -30,8 +30,6 @@ const W = (r, lx, lz) => [r.x + lx * r.d[1] + lz * r.d[0], r.y - lx * r.d[0] + l
 const edge = (x0, y0, x1, y1) => K(Math.min(x0, x1), Math.min(y0, y1)) * 2 + (x0 === x1 ? 1 : 0); // la cloison entre deux cases voisines
 const walled = (C, x0, y0, x1, y1) => !!C && (x0 !== x1 || y0 !== y1) && (x0 !== x1 && y0 !== y1 ? C.has(edge(x0, y0, x1, y0)) || C.has(edge(x0, y0, x0, y1)) || C.has(edge(x1, y0, x1, y1)) || C.has(edge(x0, y1, x1, y1)) : C.has(edge(x0, y0, x1, y1)));
 
-const FACE = (r, k) => { const s = r.stair, L = r.levels.get(k), ok = ([a, b]) => { const c = K(s.x + a, s.y + b); return CELL.get(c) === r && !L.furn.has(c) && !walled(L.cuts, s.x, s.y, s.x + a, s.y + b); }; return ok(s.n) ? s.n : [[0, 1], [1, 0], [-1, 0], [0, -1]].find(ok) || s.n; }; // de quel côté on prend l'escalier à ce niveau
-
 // Un niveau meublé : ses meubles en coordonnées monde (cases), l'emprise de chacun, le sol libre, ses cloisons (arêtes entre deux cases).
 function lay(r, list, mir) {
   const [dx, dy] = r.d, th = Math.atan2(dx, dy), L = { items: [], furn: new Map(), solid: new Set(), free: [], cuts: null };
@@ -52,21 +50,22 @@ function lay(r, list, mir) {
   L.free = r.cells.filter((c) => !L.furn.has(K(c[0], c[1])));
   return L;
 }
-function shaft(r, k, L) { // la cage d'escalier au niveau k, au fond de sa case : la volée qui monte et, dessous, la trémie qui descend (une trappe sur une cave de terre) ; on passe devant
-  const s = r.stair, at = (q) => r.floors.some((f) => f.k === q) || q === 0, up = at(k + 1), dn = at(k - 1), [nx, ny] = FACE(r, k), look = (q) => r.floors.find((f) => f.k === q).look, m = k < 0 ? L.look : up && look(k + 1);
-  L.free = L.free.filter((c) => c[0] !== s.x || c[1] !== s.y); L.face = [nx, ny];
-  const put = (key, sy) => L.items.push({ k: key, x: s.x, y: s.y, rot: Math.atan2(nx, ny), use: '', sc: 1, sy, cx: s.x, cy: s.y, room: r.id, stair: 1 });
+const trap = (s) => ({ x: s.x - 0.24 * s.n[1] - 0.14 * s.n[0], y: s.y + 0.24 * s.n[0] - 0.14 * s.n[1] }); // la trappe : à gauche, au-dessus de l'échelle, sous la fin de la volée
+function shaft(r, k, L) { // la cage d'escalier au niveau k : elle prend toute sa case (nul n'y marche), on la prend et on en sort par la case de devant (r.stair.f), la même à tous les niveaux ; la volée qui monte et, dessous, la trémie qui descend (une trappe sur une cave de terre)
+  const s = r.stair, at = (q) => r.floors.some((f) => f.k === q) || q === 0, up = at(k + 1), dn = at(k - 1), [nx, ny] = s.n, look = (q) => r.floors.find((f) => f.k === q).look, m = k < 0 ? L.look : up && look(k + 1);
+  L.free = L.free.filter((c) => c[0] !== s.x || c[1] !== s.y); L.solid.add(K(s.x, s.y)); L.face = [nx, ny];
+  const put = (key, sy) => L.items.push({ k: key, ...(key === 'int_hatch' ? trap(s) : { x: s.x, y: s.y }), rot: Math.atan2(nx, ny), use: '', sc: 1, sy, cx: s.x, cy: s.y, room: r.id, stair: 1 });
   if (up) put(m === 'stone' ? 'int_stair_stone' : m === 'wood' ? 'int_stair_wood' : 'int_ladder', (k ? L.h : r.h || 2.7) / 2.7); if (dn) put(!k && look(-1) === 'rock' ? 'int_hatch' : 'int_stairwell', 1);
 }
 const swap = (r, L) => { for (const [x, y] of r.cells) { const k = K(x, y), it = L.furn.get(k); if (it) FURN.set(k, it); else FURN.delete(k); if (L.solid.has(k)) SOLID.add(k); else SOLID.delete(k); } r.items = L.items; r.free = L.free; r.cuts = L.cuts; };
 function plan(r) { // le rez-de-chaussée ; miroir gauche-droite une maison sur deux. Les autres niveaux se meublent à la première visite (roomAt.level)
   const mir = !r.hall && hv(r.x, r.y, 9) < 0.5 ? -1 : 1, L = lay(r, planRoom(r, mir), mir), F = floorsOf(r); r.levels = new Map([[0, L]]); r.lv = 0;
-  r.stair = F.length ? stairSpot(r, L, (c) => L.solid.has(K(c[0], c[1]))) : null; r.floors = r.stair ? F : []; if (r.stair) shaft(r, 0, L);
+  r.stair = F.length ? stairSpot(r, L, (c) => L.solid.has(K(c[0], c[1]))) : null; r.floors = r.stair ? F : []; if (r.stair) { const c = r.stair; c.f = [c.x + c.n[0], c.y + c.n[1]]; shaft(r, 0, L); }
   swap(r, L);
 }
 function level(r, k) { // le niveau k de la pièce (null : il n'existe pas)
   if (r.levels.has(k)) return r.levels.get(k); const f = r.floors.find((q) => q.k === k) || (k === -1 && r.stair && roomAt.den && roomAt.den(r)), s = r.stair; if (!f) return null; // roomAt.den : le repaire des voleurs, une cave que l'escalier ne montre pas (guild_den.js)
-  const [dx, dy] = r.d, a = s.x - r.x, b = s.y - r.y, P = levelPlan({ w: r.w, dp: r.dp, st: [a * dy - b * dx, a * dx + b * dy], spec: f.spec, seed: Math.floor(hv(r.x, r.y, 40 + k) * 1e9) }), L = lay(r, P.items, 1);
+  const [dx, dy] = r.d, at = (x, y) => { const a = x - r.x, b = y - r.y; return [a * dy - b * dx, a * dx + b * dy]; }, P = levelPlan({ w: r.w, dp: r.dp, st: at(s.x, s.y), fr: at(...s.f), spec: f.spec, seed: Math.floor(hv(r.x, r.y, 40 + k) * 1e9) }), L = lay(r, P.items, 1);
   const seg = ([lx, lz, ax]) => { const [x0, y0] = W(r, lx, lz), [x1, y1] = W(r, lx + (ax ? 0 : 1), lz + ax); return [x0, y0, x1, y1]; };
   L.walls = P.walls.map(seg); L.doors = P.doors.map(seg); L.cuts = L.walls.length ? new Set(L.walls.map((e) => edge(...e))) : null; L.h = f.h; L.look = f.look; L.bars = f.bars; L.rooms = P.rooms.map((q) => ({ name: q.name, at: [W(r, q.x0, q.z0), W(r, q.x1, q.z1)] }));
   r.levels.set(k, L); shaft(r, k, L); return L;
@@ -129,7 +128,7 @@ roomAt.grow = grow; roomAt.prune = prune; // maisons neuves (works.js)
 roomAt.level = level; // le niveau k d'une pièce : { items, furn, solid, free, cuts, walls, doors, rooms, h, look, face }
 roomAt.hatch = (r, on) => { // la trappe d'un repaire (guild_find.js) : au pied de l'échelle du rez-de-chaussée, quand le héros la connaît ; vrai si elle vient de changer
   const L = r.levels && r.stair && r.levels.get(0), i = L ? L.items.findIndex((q) => q.den) : -1; if (!L || (i >= 0) === !!on) return false; const s = r.stair, [nx, ny] = L.face;
-  if (on) L.items.push({ k: 'int_hatch', x: s.x, y: s.y, rot: Math.atan2(nx, ny), use: '', sc: 1, sy: 1, cx: s.x, cy: s.y, room: r.id, stair: 1, den: 1 }); else L.items.splice(i, 1); return true;
+  if (on) L.items.push({ k: 'int_hatch', ...trap(s), rot: Math.atan2(nx, ny), use: '', sc: 1, sy: 1, cx: s.x, cy: s.y, room: r.id, stair: 1, den: 1 }); else L.items.splice(i, 1); return true;
 };
 roomAt.show = (r, k) => { const L = level(r, k); if (!L || !L.items) return false; shown += (k ? 1 : 0) - (r.lv ? 1 : 0); r.lv = k; swap(r, L); return true; }; // les registres seulement : gens et affaires suivent dans levels.js
 roomAt.x = (r, x, k) => (!r.levels || k === r.lv ? x : foldX(x, k)); // la case x du niveau k telle qu'on l'écrit sur quelqu'un

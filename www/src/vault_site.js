@@ -32,7 +32,7 @@ export function chordOf(t, px, pz, ux, uz) {
 
 // La route de (x0, y0) à (x0 + ex, y0 + ey) passe-t-elle par-dessus quelque chose de franchissable ? La fiche, ou null.
 function along(s, i, x0, y0, ex, ey, len) {
-  const tx = x0 + ex, ty = y0 + ey; if (s.blocked(tx, ty) || occupantAt(s, tx, ty, i) >= 0) return null;
+  const tx = x0 + ex, ty = y0 + ey; if (s.blocked(tx, ty) || occupantAt(s, tx, ty, i) >= 0 || thingAt.apart(x0, y0, tx, ty, s)) return null;
   const C = s.wt && s.wt.cartAt, cart = (x, y) => !!(C && C.size && C.has(x * 4096 + y)); if (cart(tx, ty)) return null;
   const ux = ex / len, uy = ey / len, g0 = groundAt(s, x0, y0), g1 = groundAt(s, tx, ty), seen = new Set([x0 * 4096 + y0, tx * 4096 + ty]);
   if (g1 - g0 > CROSS.rise || g0 - g1 > CROSS.drop) return null;
