@@ -34,8 +34,8 @@ const foeNear = (s, p) => near(s, p, LESSON.foe, (n, e) => !e.tamed && !(e.calm 
 
 const T = (s) => { const w = transientOf(s); return w.les || (w.les = { q: [], cur: -1, mem: '', line: '', at: 0, next: LESSON.calm, o: null, wait: {} }); };
 export function lessons(s, v) {
-  if (s.settings.les === undefined || s.settings.hints === false || s.playerIdx < 0) return '';
-  const L = T(s), p = getNpc(s, s.playerIdx, P), age = v.t - L.at; v.o = L.o;
+  if (s.settings.les === undefined || s.playerIdx < 0) return '';
+  const off = s.settings.hints === false, L = T(s), p = getNpc(s, s.playerIdx, P), age = v.t - L.at; v.o = L.o; if (off) L.cur = -1; // conseils coupés : plus de geste, mais ses souvenirs lui reviennent
   if (L.cur >= 0) { // une ligne est là : faite, elle s'en va ; restée trop longtemps ou plus de saison, elle reviendra
     const l = LESSONS[L.cur], ok = l.done(s, v, p); if (ok) s.settings.les |= 1 << L.cur;
     if (!ok && age < LESSON.show && !(s.combat && !l.hot) && (age < LESSON.seen || l.need(s, v, p))) return L.line;
@@ -43,7 +43,7 @@ export function lessons(s, v) {
   }
   if (L.mem) { if (age < LESSON.mem && !s.combat) return L.mem; L.mem = ''; L.next = v.t + 1.5; return ''; }
   if (!s.combat && (v.t < L.next || !v.free)) return '';
-  const open = (hot) => LESSONS.findIndex((l, i) => !(s.settings.les >> i & 1) && (!hot || l.hot) && !(L.wait[i] > v.t) && l.need(s, v, p));
+  const open = (hot) => off ? -1 : LESSONS.findIndex((l, i) => !(s.settings.les >> i & 1) && (!hot || l.hot) && !(L.wait[i] > v.t) && l.need(s, v, p));
   let i = open(true); if (i < 0 && s.combat) return '';
   if (i < 0 && L.q.length && v.steps >= 3) { L.mem = L.q.shift(); L.at = v.t; if (!L.q.length) s.settings.les |= MEM; return L.mem; } // trois pas faits : ce qui lui revient
   if (i < 0) i = open(false); if (i < 0) { L.next = v.t + 1; return ''; }

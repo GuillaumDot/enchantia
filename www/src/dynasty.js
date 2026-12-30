@@ -7,7 +7,7 @@ import { MATH_CAPS, LOCATIONS } from './data_world.js';
 import { getNpc, setNpc, nextItemUid } from './state.js';
 import { nameOf } from './interact_npc.js';
 import { dropAt } from './ground.js'; import { roomAt } from './interiors.js';
-import { startLife } from './hero_start.js'; import { wakeUp } from './rest.js'; import { startScene } from './start_scene.js'; import { release } from './zone_ledger.js';
+import { startLife } from './hero_start.js'; import { wakeUp } from './rest.js'; import { startScene } from './start_scene.js'; import { release } from './zone_ledger.js'; import { KINDS } from './nemesis_lines.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, O = {};
 export const TIES = Object.freeze({ spouse: ['Conjoint', 'veuf'], child: ['Enfant', 'héritier'], apprentice: ['Apprenti', 'successeur'], companion: ['Compagnon', 'compagnon'], stranger: ['Inconnu', 'vagabond'] });
@@ -63,7 +63,7 @@ function settle(s, dead, heir, tie) { // le flambeau passe : drapeaux, générat
   const d = getNpc(s, dead, N), h = getNpc(s, heir, O), eh = ext(s, heir), gen = (ext(s, dead).generation | 0) + 1;
   setNpc(s, dead, { bitFlags: d.bitFlags & ~FL.PLAYER });
   setNpc(s, heir, { bitFlags: (h.bitFlags | FL.PLAYER) & ~(FL.CIVIL | FL.ASLEEP | FL.FLEE | FL.EMPLOYEE), faction: 0, lanOwner: d.lanOwner, posture: 0 });
-  s.playerIdx = heir; if (s.wt) s.wt.nvt = s.wt.nvq = null; s._th = s._thd = null; // ce que le mort avait dit à chacun ne vaut pas pour lui (tid_known.js, talk_thread.js)
+  s.playerIdx = heir; if (s.wt) s.wt.nvt = s.wt.nvq = s.wt.les = null; s._th = s._thd = null; // ce que le mort avait dit à chacun ne vaut pas pour lui (tid_known.js, talk_thread.js), ni ses souvenirs (lessons.js)
   Object.assign(eh, { generation: gen, kit: 2, name: eh.name || heroName(s, heir), status: eh.status || TIES[tie][1], belt: eh.belt || [null, null] });
   release(s, heir); delete eh.follow; delete eh.order; delete eh.stance; delete eh.hired; delete eh.work; delete eh.wf; if (eh.job === 'merc') for (const k of ['mcTo', 'grp', 'lead', 'den', 'hearth', 'job', 'was']) delete eh[k];
   const M = s.w && s.w.mc; if (M && M.he) { const r = s.w.cz && s.w.cz.g[M.he[0]]; if (r) r.c += M.he[2]; delete M.he; } // sa solde due reste à la bourse ; l'engagement du mort chez les mercenaires ne lie pas son héritier (merc_talk.js)
@@ -104,7 +104,7 @@ export function newSurvivor(s, hero, dead = s.playerIdx) {
   const gen = (ext(s, dead).generation | 0) + 1;
   for (let i = 0; i < s.npcCount; i++) {
     const q = s.ext[i]; if (!q) continue;
-    delete q.op; delete q.feud; delete q.gift;
+    delete q.op; delete q.feud; delete q.gift; if (q.nm && (KINDS[q.nm[3]] || KINDS[0]).past) { delete q.nm; s._nmi = null; } // la mère du mort n'est pas la sienne (dream_mem.js)
     if (q.tamed) { delete q.tamed; delete q.follow; }
     if (q.follow) { delete q.follow; delete q.order; q.hired = 0; if (alive(s, i)) setNpc(s, i, { faction: 1, bitFlags: O.bitFlags | FL.CIVIL }); }
   }

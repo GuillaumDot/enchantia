@@ -193,7 +193,7 @@ async function boot() {
   appState.intro = openTitle(w, { resume: !!has, stale: !has && await loadLocalTlv.stale().catch(() => false), rest: () => openRestMenu(appState), again: () => bootSeed.again(), // titre -> rêve (ui_dream.js) -> réveil dans le monde ; ou titre -> reprise
     dream: async () => { if (has && has.seed === townCell.seed && bootSeed.again()) return new Promise(() => {}); await sound(); return openDream(openStage(appState.prefs)); }, // les bourgs chargés sont ceux de la partie gardée : un autre monde demande une autre graine
     bear: (hero) => makeWorld(townCell.seed, hero), // le monde naît dans le Worker pendant qu'il tombe
-    begin: async (hero, sail, born) => { const s = await startGame('new', hero, born); if (has) s.saveSeq = has.saveSeq; return s; }, // la suite des sauvegardes continue : sinon l'ancienne partie, au numéro plus haut, reviendrait au prochain lancement. LINK(online_play) : sail = partir pour l'île une fois la partie écrite
+    begin: async (hero, born) => { const s = await startGame('new', hero, born); if (has) s.saveSeq = has.saveSeq; return s; }, // la suite des sauvegardes continue : sinon l'ancienne partie, au numéro plus haut, reviendrait au prochain lancement. LINK(online_play) : join: netPlay.knock, friend, code (PR 242)
     start: async () => { await sound(); return startGame('resume'); } });
   if (bootSeed.ready) bootSeed.ready(); // titre armé : boot.js retire sa ligne d'état et ses secours (un boot.js d'avant ne l'a pas)
   if (again) $('create').click(); // pas de geste : le son attend le premier toucher (unlockAudio.arm)

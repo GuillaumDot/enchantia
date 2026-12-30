@@ -14,6 +14,7 @@ const CSS = `#welcome.sub>h1,#welcome.sub>#touch,#welcome.sub>#boot,#welcome.sub
 body.creating #hud,body.creating #toast{opacity:0;pointer-events:none}body.creating #hud *{pointer-events:none!important}#hud{transition:opacity 1.2s}`;
 
 function fail(root, box, e, again) { // jamais d'écran noir muet : la raison, un retour, et une partie neuve si celle qu'on garde ne s'ouvre plus
+  root.classList.remove('live'); const d = root.querySelector('.dr'); if (d) d.remove(); // sous « live », rien ne répond au doigt ; le rêve, lui, prendrait les touchers
   box.replaceChildren(); h('span', '', box, 'Le monde n\'a pas pu être chargé.'); h('em', '', box, String((e && e.message) || e).slice(0, 120));
   h('button', '', box, 'Retour').onclick = () => location.reload(); if (again) h('button', '', box, 'Recommencer une partie').onclick = () => again(); console.error(e);
 }
@@ -24,9 +25,9 @@ async function creation(root, o, hero) { // première partie : la brume, puis le
   const ld = loading(root, 'Tu fermes les yeux…'); await frame(); await frame();
   try {
     const dream = await o.dream(); await settle(3, 900); ld.remove(); root.classList.add('live');
-    dreamHero(root, { ...o, dream, back: () => location.reload(), begin: async (c, sail, born) => { // les paupières (wake_view.js) prennent le relais du noir
+    dreamHero(root, { ...o, dream, back: () => location.reload(), begin: async (c, born) => { // les paupières (wake_view.js) prennent le relais du noir
       const w = born ? null : loading(root, 'Le monde s\'éveille…'); if (w) await frame();
-      try { await o.begin(c, sail, born); root.remove(); } catch (e) { fail(root, w || loading(root, ''), e); } } }, hero);
+      try { await o.begin(c, born); root.remove(); } catch (e) { fail(root, w || loading(root, ''), e); } } }, hero);
   } catch (e) { fail(root, ld, e); }
 }
 
@@ -35,7 +36,7 @@ async function launch(root, o) { // partie gardée : relue, puis le noir se lèv
   try { await o.start(); await settle(24, 6000); root.classList.add('out'); setTimeout(() => root.remove(), 1150); if (o.rest) o.rest(); } catch (e) { fail(root, ld, e, o.again); }
 }
 
-// opts : { resume (partie gardée), stale (partie d'une autre version), dream() -> brume prête, bear(fiche) -> monde en route, begin(fiche, enLigne, monde)
+// opts : { resume (partie gardée), stale (partie d'une autre version), dream() -> brume prête, bear(fiche) -> monde en route, begin(fiche, monde)
 // -> partie, start() -> partie gardée, rest() }
 export function openTitle(root, opts) {
   const o = { ...opts, resume: !!opts.resume, close: null, salt: (Date.now() >>> 0) % 9973 }, $ = (id) => root.querySelector('#' + id); let gone = false;

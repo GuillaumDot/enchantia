@@ -3,6 +3,7 @@
 //   feedDream(app, ev)   à chaque lot d'événements : 'sleep' (une vraie nuit), 'woke' (il sort d'un évanouissement).
 import { dreamBack } from './dream_back.js';
 import { closeEyes } from './wake_view.js';
+import { bodyToast } from './ui_body.js';
 import { getNpc } from './state.js';
 
 const N = {}, MS = 6500, CSS = `#dream-back{position:fixed;inset:0;z-index:61;background:#07090c;overflow:hidden;display:flex;align-items:center;justify-content:center;animation:db-in .5s ease-out}
@@ -22,6 +23,9 @@ export function feedDream(app, ev) {
   const s = app.state; if (!s || s.combat || app.creating || !app.ctx) return; const me = s.playerIdx;
   for (const e of ev) {
     const why = e.t === 'sleep' && e.idx === me ? 'sleep' : e.t === 'body' && e.k === 'woke' && e.idx === me ? 'faint' : ''; if (!why) continue;
-    const t = dreamBack(s, why, e.mins); if (t) { const m = app.ctx.entityMeshes && app.ctx.entityMeshes.get(getNpc(s, me, N).entityId); showDream(app, t, () => { app.ctx.needsResync = true; closeEyes(app, { pm: m }); }); return; }
+    const t = dreamBack(s, why, e.mins); if (!t) continue;
+    const m = app.ctx.entityMeshes && app.ctx.entityMeshes.get(getNpc(s, me, N).entityId), T = app.hud && app.hud.toast, kept = T && T.classList.contains('on') ? T.textContent : '';
+    if (showDream(app, t, () => { app.bodyT = 0; if (kept) bodyToast(app, kept, true); else bodyToast.go(app); app.ctx.needsResync = true; closeEyes(app, { pm: m }); })) { clearTimeout(app.bodyT); app.bodyT = -1; } // ce que le corps avait à dire attend qu'il ouvre les yeux
+    return;
   }
 }

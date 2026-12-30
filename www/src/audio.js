@@ -172,7 +172,7 @@ export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque
 }
 
 wireGameAudio.voice = (ext) => { // aperçu d'une voix pendant la création : le héros à venir (hero_start.heroExt) dit un mot, tout près (ui_dream.js)
-  const V = wireGameAudio.voice, s = V.s || (V.s = createWorldState(7, 4)), at = { position: { x: A.lx || 0, y: 0, z: A.lz || 0 } }, i = s.npcCount ? 0 : dispatchIntent(s, { type: 'spawn', npc: { gridX: 0, gridY: 0, bitFlags: 3 } }); Object.assign(s.ext[i], ext, { age: 22 });
+  const V = wireGameAudio.voice, s = V.s || (V.s = createWorldState(7, 4)), at = { position: { x: A.lx || 0, y: 0, z: A.lz || 0 } }, i = s.npcCount ? 0 : dispatchIntent(s, { type: 'spawn', npc: { gridX: 0, gridY: 0, bitFlags: 3 } }); s.ext[i] = { ...ext, age: 22 }; s._vid = null; // un autre corps, une autre voix : rien de retenu (voice_id.js)
   return sayVoice(A, { state: s, ctx: { entityMeshes: new Map([[getNpc(s, i, {}).entityId, at]]) } }, i, 'greet', 'talk', { cut: 1, emo: 0 });
 };
 export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (muffle), projectiles
