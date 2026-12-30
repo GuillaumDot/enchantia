@@ -8,13 +8,14 @@ import { stepEconomyDay } from './economy.js';
 import { gateOpenNow, gateMenu, gateChoose } from './ward_gate.js';
 import { inView } from './cause_acts.js';
 import { raiseAlarm } from './ward_watch.js';
+import { solidAt } from './collide.js';
 import { living } from './zone_ledger.js';
 import { chiefMind, AIM } from './chief.js';
 import { PH, ostAt, ostsOf, ostById, menOf, powerOf, versus, leave, disband, installOsts, scored, score, loose } from './ost.js';
-import { gather, column, trail, mess, stepRuns, away, centre, aim } from './ost_march.js';
+import { gather, column, trail, mess, stepRuns, away, centre, aim, campAt, wtO } from './ost_march.js';
 import { battle, engage, homeward, foesAt, inFight, BT } from './battle.js';
 import { installDuels, heroBlows, spot } from './battle_near.js';
-import { closed, stepSiege, siegeDay, siegeSpot, gateHeld, besieger } from './siege.js';
+import { closed, stepSiege, siegeDay, siegeSpot, gateHeld, besieger, ramAt } from './siege.js';
 import { installCuts } from './siege_cut.js';
 import { seize, arrive, captivesDay, captivesHour, bounds } from './war_captives.js';
 import { take, share, garrison, occDay, occOf, holderOf, installOccupy } from './occupy.js';
@@ -31,6 +32,7 @@ export function installOst(s) {
   installOsts(s); installDuels(); installCuts(); installOccupy(); battle.after = after; stepSiege.fall = take; gateOpenNow.siege = gateHeld; warsDay.fight = scored;
   if (!(stepNeeds.table || {}).ost) { const t0 = stepNeeds.table, f = (s2, i, n, e, h) => (e.ost !== undefined && away(s2, i) ? -1 : t0 ? t0(s2, i, n, e, h) : 0); Object.assign(f, t0, { ost: 1 }); stepNeeds.table = f; }
   if (!(stepEconomyDay.fed || {}).ost) { const f0 = stepEconomyDay.fed, f = (s2, id) => (f0 ? f0(s2, id) : 0) + ostsOf(s2).reduce((a, o) => a + (o.t === id && o.q !== 2 && o.ph ? o.m.length : 0), 0); Object.assign(f, f0, { ost: 1 }); stepEconomyDay.fed = f; }
+  if (!(solidAt.fire || {}).ost) { const f0 = solidAt.fire, f = (s2, x, y) => (f0 ? f0(s2, x, y) : false) || (!!s2.wt && !!s2.wt.ost && s2.wt.ost.sol !== undefined && s2.wt.ost.sol.has(x * 8192 + y)); Object.assign(f, f0, { ost: 1 }); solidAt.fire = f; }
   installOstLines(); installOstTalk(); ostChoose.news = barLifted.news = tell; gateMenu.siege = gateTalk; gateChoose.lifted = barLifted; return s;
 }
 // Chaque fait d'armes de ce pas devient une nouvelle, une seule fois.
@@ -72,10 +74,13 @@ function one(s, o, top, h) {
   if (o.ph === PH.march) { arriveAt(s, o); return; } arrive(s, o); const n = share(s, o); heroShare(s, o, n); ev(s, 'back', o, { n: menOf(s, o).length, coins: n }); disband(s, o);
 }
 
+// Ce qu'on ne traverse pas : le feu du camp, le tronc sur ses tréteaux (collide.solidAt.fire).
+function solids(s) { const W = wtO(s), K = []; for (const o of ostsOf(s)) { const c = campAt(s, o), r = o.ph === PH.camp && !o.as ? ramAt(o) : null; if (c) K.push(c[0] * 8192 + c[1]); if (r) for (let k = -1; k < 2; k++) K.push(r[0] * 8192 + r[1] + k); } if (K.length) W.sol = new Set(K); else delete W.sol; }
+
 // Chaque pas ; clk : 0 rien, 1 minute, 2 jour.
 export function stepOst(s, clk) {
   const O = ostAt(s); if (O && O.L.length) stepRuns(s); if (!clk) return 0; if (clk === 2) ostDay(s); if (!O || s.combat) { tell(s); return 0; } const top = s.minute % 60 === 0, h = (s.minute / 60) | 0;
-  for (const o of [...O.L]) if (O.L.includes(o)) one(s, o, top, h); if (top) captivesHour(s); heroMinute(s); tell(s); return O.L.length;
+  for (const o of [...O.L]) if (O.L.includes(o)) one(s, o, top, h); if (top) captivesHour(s); heroMinute(s); solids(s); tell(s); return O.L.length;
 }
 export function ostDay(s) {
   const O = ostAt(s); if (!O && !warsOf(s).length) return null; if (O && O.dd === s.day) return null; const out = O ? { gates: siegeDay(s), occ: occDay(s), freed: captivesDay(s) } : {}; out.plans = planDay(s); if (s.w.ost) s.w.ost.dd = s.day; return out;

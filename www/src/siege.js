@@ -26,8 +26,8 @@ import { engage, battle, hurt, homeward, inFight } from './battle.js';
 const N = {}, roll = (s, a, b) => ((hash2D(a, b, s.seed ^ 0x51e6) >>> 0) % 1000) / 1000, hourOf = (s) => (s.minute / 60) | 0;
 // wood, stone : solidité d'une porte de pieux, de pierre ; ram : heures d'ouvrage du bélier ; blow : ce qu'un homme au bélier en ôte par minute ; crew : bras
 // qu'il faut ; bare : part du coup sans bélier, à la hache ; hold : force que donnent des pieux, des murs ; late : minutes d'assaut avant de renoncer ;
-// open : combien les portes ouvertes de nuit étourdissent les assiégés ; mend : solidité rendue par jour
-export const SIEGE = Object.freeze({ wood: 220, stone: 360, ram: 10, blow: 2.2, crew: 3, bare: 0.25, hold: [1.3, 1.55], gap: 1.12, late: 200, open: 0.75, mend: 90, shot: 0.45, hurt: 8, yield: 4, crush: 2.6 });
+// ranks : hommes au bélier pendant l'assaut ; open : combien les portes ouvertes de nuit étourdissent les assiégés ; mend : solidité rendue par jour
+export const SIEGE = Object.freeze({ wood: 220, stone: 360, ram: 10, blow: 1.2, crew: 3, bare: 0.25, hold: [1.3, 1.55], gap: 1.12, late: 200, open: 0.75, mend: 90, ranks: 6, shot: 0.45, hurt: 8, yield: 4, crush: 2.6 });
 
 export const closed = (T) => !!T && T.walls.length > 0;
 const gateById = (id) => GATES.find((g) => g.id === id) || null, gKey = (g) => g.cells[0][0] * 4096 + g.cells[0][1];
@@ -41,7 +41,7 @@ export function siegeSpot(s, T, fx, fy) {
   const M = transientOf(s), C = M.sgz || (M.sgz = {}), key = T.id + ':' + Math.round(fx / 64) + ':' + Math.round(fy / 64); if (C[key]) return C[key]; const was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true); let out = null, bd = 1e9;
   const G = GATES.filter((g) => g.town === T.id && g.cells.length > 2), L = (G.length ? G : GATES.filter((g) => g.town === T.id)).sort((a, b) => Math.hypot(a.x - fx, a.y - fy) - Math.hypot(b.x - fx, b.y - fy));
   L.forEach((g, q) => { const a0 = Math.atan2(g.y - T.y, g.x - T.x); for (let r = 14; r <= 34; r += 4) for (let k = -3; k <= 3; k++) {
-    const x = Math.round(g.x + Math.cos(a0 + k * 0.2) * r), y = Math.round(g.y + Math.sin(a0 + k * 0.2) * r); if (townCell(x, y) !== TC.NONE || !checkClearance(s.grid, x, y, 4) || roadNear(x, y).d < 3 || T.walls.some((w) => Math.hypot(w.x - x, w.y - y) < 13)) continue;
+    const x = Math.round(g.x + Math.cos(a0 + k * 0.2) * r), y = Math.round(g.y + Math.sin(a0 + k * 0.2) * r); if (townCell(x, y) !== TC.NONE || !checkClearance(s.grid, x, y, 4) || !checkClearance(s.grid, x + 6, y - 1, 1) || roadNear(x, y).d < 3 || T.walls.some((w) => Math.hypot(w.x - x, w.y - y) < 13)) continue;
     let lo = 1e9, hi = -1e9; for (let m = 0; m < 9; m++) { const [px, py] = m ? campSpot.bed({ x, y }, m - 1) : [x, y], h = heightAt(s.grid, px, py); lo = Math.min(lo, h); hi = Math.max(hi, h); } const v = (hi - lo) * 8 + r + q * 12; if (v < bd) { bd = v; out = [x, y, g.id]; }
   } });
   if (!was) getCell.sparse(s.grid, false); if (!out && L.length) { const c = campSpot(s, T, L[0].x, L[0].y, 3) || gatePoint(L[0], 18); out = [c[0], c[1], L[0].id]; } return (C[key] = out);
@@ -56,7 +56,7 @@ export function siegeDay(s) { // les portes se réparent, si le bourg n'est plus
 // Le bélier : un vrai arbre des environs, abattu puis taillé au camp.
 function treeNear(s, x, y) { let b = null, bd = 1e9; for (let r = 5; r <= 22 && !b; r++) for (let k = -r; k <= r; k++) for (const [cx, cy] of [[x + k, y - r], [x + k, y + r], [x - r, y + k], [x + r, y + k]]) { const v = getCell(s.grid, cx, cy); if (((v >> 10) & 3) !== 2 || v >>> 24) continue; const d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; b = [cx, cy]; } } return b; }
 function carve(s, o, L) { if (o.e >= 1 || L.length < SIEGE.crew) return; if (!o.e) { const t = treeNear(s, o.z[0], o.z[1]); if (t) useEnv.fell(s, t[0], t[1], 'tree', 0, L[1] ?? L[0]); o.e = 0.01; s.events.push({ t: 'ost', k: 'fell', town: o.t, to: o.to, x: t ? t[0] : o.z[0], y: t ? t[1] : o.z[1], tick: s.tick }); return; } o.e = Math.min(1, Math.round((o.e + 1 / SIEGE.ram) * 100) / 100); if (o.e === 1) s.events.push({ t: 'ost', k: 'ram', town: o.t, to: o.to, x: o.z[0], y: o.z[1], tick: s.tick }); }
-export const ramAt = (o) => (o.z && o.e > 0 ? [o.z[0] + 5, o.z[1] + 2] : null);
+export const ramAt = (o) => (o.z && o.e > 0 ? [o.z[0] + 6, o.z[1] - 1] : null);
 
 // Le conseil du matin -> 'assault' | 'yield' | 'lift' | 'wait'. ask : ce que l'ost a en face (défenseurs b).
 export function council(s, o, b) {
@@ -94,7 +94,7 @@ function turncoat(s, o, b) { // la faim et la rancune finissent par ouvrir une p
 // L'assaut : le bélier roule jusqu'à la porte sous les traits, la porte cède, on se bat dans la brèche.
 function attack(s, o, b, L) {
   const g = gateById(o.z[2]); if (!g) return homeward(s, o); const near = inView(s, g.x, g.y), open = gatePv(s, g) <= 0 || o.tr !== undefined, [ox, oy] = gatePoint(g, 2), [ix, iy] = gatePoint(g, -4); let at = 0;
-  L.forEach((i, m) => { grip(s, i); const down = s.ext[i].ko > s.tick; rest(s, i, down); if (down) return; const p = gatePoint(g, 2 + (m >> 2)), w = [0, 1, -1, 2][m & 3], T = SETTLEMENTS[g.town], a = Math.atan2(g.y - T.y, g.x - T.x) + Math.PI / 2, x = Math.round(p[0] + Math.cos(a) * w), y = Math.round(p[1] + Math.sin(a) * w), q = solidAt(s, x, y) ? p : [x, y]; stride(s, i, q[0], q[1]); const n = getNpc(s, i, N); if (Math.max(Math.abs(n.gridX - ox), Math.abs(n.gridY - oy)) <= 4) at++; });
+  L.forEach((i, m) => { grip(s, i); const down = s.ext[i].ko > s.tick; rest(s, i, down); if (down) return; const crew = m < SIEGE.ranks, p = gatePoint(g, crew ? 2 + (m >> 1) : 5 + ((m - SIEGE.ranks) >> 2)), w = crew ? (m & 1 ? 1 : -1) : [0, 2, -2, 1][m & 3], T = SETTLEMENTS[g.town], a = Math.atan2(g.y - T.y, g.x - T.x) + Math.PI / 2, x = Math.round(p[0] + Math.cos(a) * w), y = Math.round(p[1] + Math.sin(a) * w), q = solidAt(s, x, y) ? p : [x, y]; stride(s, i, q[0], q[1]); const n = getNpc(s, i, N); if (Math.max(Math.abs(n.gridX - ox), Math.abs(n.gridY - oy)) <= 4) at++; });
   b.m.forEach((i, m) => { if (upOf(s, i) !== undefined && near && !open) return; grip(s, i); rest(s, i, s.ext[i].ko > s.tick); stride(s, i, ix + (m % 3) - 1, iy + ((m / 3) | 0) % 3 - 1); });
   if (open) { if (at >= Math.min(2, menOf(s, o).length)) { if (o.tr !== undefined) b.mo = Math.max(24, r1(b.mo * SIEGE.open)); engage(s, o, b, ...gatePoint(g, -1)); } return null; }
   if (at >= Math.min(SIEGE.crew, menOf(s, o).length)) { const O = ostW(s), k = gKey(g), v = gatePv(s, g) - SIEGE.blow * Math.min(6, at) * (o.e >= 1 ? 1 : SIEGE.bare); O.gt[k] = Math.max(0, Math.round(v)); s.events.push({ t: 'ost', k: v <= 0 ? 'breach' : 'ram_hit', town: o.t, to: o.to, x: g.x, y: g.y, tick: s.tick }); if (v <= 0) { o.mo = Math.min(95, o.mo + 8); b.mo = Math.max(5, b.mo - 8); } }

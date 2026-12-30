@@ -31,7 +31,7 @@ export function ostChoices(s, i, king) {
   if (o) {
     const boss = chiefIn(s, o) === i, mine = heroOst(s), foe = versus(s, bannerOf(s, s.playerIdx), o.t) > 0; if (foe) return out; add('plan', NEWS, o.ph === PH.hold ? 'Vous tenez bon, ici ?' : 'Où en est-on ?'); if (!boss) return out;
     if (canJoin(s, o)) add('join', NOW, o.q === 2 ? 'Je monte au mur avec vous.' : 'Prenez-moi dans vos rangs.'); if (o.q !== 2 && food(s)) add('food', DEAL, `Prenez mes vivres (${Math.min(TALK.give, food(s))})`);
-    if (o.ph === PH.camp && !o.as) { if (trusted(s, o)) { add('storm', DEAL, 'Donnez l\'assaut.'); add('lift', DEAL, 'Levez le camp, il est temps.'); } if (!(heroWar(s) || {}).v && !(mine && mine.t === o.to)) add('betray', DEAL, 'Et si leur porte s\'ouvrait, cette nuit ?'); }
+    if (o.ph === PH.camp && !o.as) { if (trusted(s, o)) { add('storm', DEAL, 'Donnez l\'assaut.'); add('lift', DEAL, 'Levez le camp, il est temps.'); } if ((heroWar(s) || {}).v === undefined && !(mine && mine.t === o.to)) add('betray', DEAL, 'Et si leur porte s\'ouvrait, cette nuit ?'); }
     if (mine && mine.id === o.id) add('quit', NOW, 'Je rentre chez moi.'); return out;
   }
   const id = e.town; if (!(id >= 0 && id < 100)) return out; const occ = occOf(s, id), g = besieger(s, id), mayor = e.job === 'mayor' && mayorOf(s, id) === i; if (occ && !e.guet) add('rise', NOW, '(Tout bas) Ils ne sont que quelques-uns.'); if (!mayor) return out;

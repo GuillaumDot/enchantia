@@ -32,6 +32,7 @@ export function dressGate(ctx, a, b, g, sx, sy) {
   return { grp, L, bar, f: 0 };
 }
 
+stepGates.broke = null; // f(s, porte) : 1 si elle a cédé au bélier (gfx_ost.js)
 function hideBaked(a) { // le modèle peut être remplacé à l'arrivée du .glb : on recommence quand ses enfants changent
   const n = a.children.length + (a.children[0] ? a.children[0].id : 0); if (a.userData.gk === n) return;
   a.userData.gk = n;
@@ -53,6 +54,8 @@ export function stepGates(ctx, s, dt, px, py) {
     const D = q.dr; if (!D) continue;
     D.f += ((on ? 1 : 0) - D.f) * Math.min(1, dt * (on ? 1.6 : 2.4));
     D.L[0].rotation.y = -OPEN_A * D.f; D.L[1].rotation.y = OPEN_A * D.f; // les deux battants s'ouvrent vers le bourg
-    D.bar.visible = D.f < 0.04;
+    const br = stepGates.broke ? stepGates.broke(s, q.g) : 0; if (D.sh > 0) { D.sh = Math.max(0, D.sh - dt * 3); const k = Math.sin(D.sh * 25) * 0.05 * D.sh; D.L[0].rotation.y -= k; D.L[1].rotation.y += k; } // le bélier la secoue (ost_fx.js)
+    D.br = (D.br || 0) + (br - (D.br || 0)) * Math.min(1, dt * 5); D.L[0].rotation.z = D.br * 0.1; D.L[1].rotation.x = D.br * 1.42; if (D.br > 0.01) D.L[1].rotation.y = OPEN_A * D.f * (1 - D.br); // enfoncée : un battant à terre, l'autre pend
+    D.bar.visible = D.f < 0.04 && !br;
   }
 }

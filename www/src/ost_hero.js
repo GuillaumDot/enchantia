@@ -6,9 +6,9 @@ import { getNpc } from './state.js';
 import { townWage } from './economy.js';
 import { living } from './zone_ledger.js';
 import { esteem, gain } from './power_hero.js';
-import { PH, ostAt, ostsOf, ostById, heroIn, versus } from './ost.js';
+import { PH, ostAt, ostsOf, ostById, heroIn, versus, leave } from './ost.js';
 import { centre } from './ost_march.js';
-import { besieger, storm } from './siege.js';
+import { besieger, storm } from './siege.js'; import { release } from './war_day.js';
 
 const P = {}, EVE = 1200;
 export const OH = Object.freeze({ near: 40, pay: 8, slack: 2, desert: -15, traitor: -60, win: 6, gate: 60, bar: 9 }); // solde du soir ; soirs loin des siens avant de passer pour déserteur ; confiance perdue ou gagnée ; prix d'une porte
@@ -17,13 +17,17 @@ export const heroOst = (s) => { const r = heroWar(s); return r && r.o !== undefi
 const say = (s, k, x) => s.events.push({ t: 'ost', k, ...x, tick: s.tick }), dist = (s, o) => { const c = centre(s, o); getNpc(s, s.playerIdx, P); return Math.hypot(P.gridX - c[0], P.gridY - c[1]); };
 
 // S'engager : l'ost o prend le héros. Rend faux s'il sert déjà ailleurs.
-export function enlist(s, o) { const O = ostAt(s), h = s.playerIdx; if (!O || h < 0 || heroOst(s)) return false; O.hr = { ...(O.hr || {}), t: o.t, o: o.id, d: s.day, p: s.day, a: 0 }; s.ext[h].ost = o.id; return true; }
+export function enlist(s, o) { const O = ostAt(s), h = s.playerIdx; if (!O || h < 0 || heroOst(s)) return false; O.hr = { ...(O.hr || {}), t: o.t, o: o.id, d: s.day, p: -1, a: 0, i: h }; s.ext[h].ost = o.id; return true; }
 // Rendre les armes : avec l'accord du chef (l'ost rentre, ou n'est pas parti), ou en désertant.
 export function quit(s, bad = 0) { const O = ostAt(s), r = heroWar(s), h = s.playerIdx; if (!r) return false; if (h >= 0 && s.ext[h]) delete s.ext[h].ost; const t = r.t; delete r.o; delete r.t; if (r.v === undefined) delete O.hr; if (bad && t !== undefined) { esteem(s, t, OH.desert); say(s, 'desert', { town: t }); } return true; }
 
 // Une minute : la bannière suit la distance ; le soir, la solde.
+function heir(s) { // un autre reprend la partie : l'engagement du mort s'éteint ; un soldat qui prend le flambeau reste sous sa bannière
+  const O = ostAt(s), h = s.playerIdx; if (!O || h < 0) return; if (O.hr && O.hr.i !== h) { const d = s.ext[O.hr.i]; if (d && O.hr.o !== undefined) delete d.ost; delete O.hr; }
+  const o = O.L.find((q) => q.m.includes(h)); if (o) { leave(s, o, h); release(s, h); delete s.ext[h].cart; delete s.ext[h].go; enlist(s, o); }
+}
 export function heroMinute(s) {
-  const r = heroWar(s), h = s.playerIdx; if (!r || h < 0 || !s.ext[h]) return; const e = s.ext[h], o = heroOst(s); if (r.o === undefined) { gateMinute(s, r); return; }
+  heir(s); const r = heroWar(s), h = s.playerIdx; if (!r || h < 0 || !s.ext[h]) return; const e = s.ext[h], o = heroOst(s); if (r.o === undefined) { gateMinute(s, r); return; }
   if (!o || !living(s, h)) { delete e.ost; delete r.o; delete r.t; if (r.v === undefined) delete ostAt(s).hr; return; }
   const near = dist(s, o) <= OH.near; if (near && e.ost !== o.id) e.ost = o.id; else if (!near && e.ost !== undefined) { delete e.ost; say(s, 'far', { town: o.t }); }
   if (s.minute === EVE && r.p !== s.day && o.ph !== PH.muster) { r.p = s.day; if (!near) { r.a = (r.a | 0) + 1; if (r.a > OH.slack && o.ph !== PH.home) quit(s, 1); } else { r.a = 0; const n = gain(s, townWage(s, o.t, OH.pay)); if (n) say(s, 'pay', { n, town: o.t }); } }
@@ -35,7 +39,7 @@ export function heroWon(s, win, lose) { const o = heroOst(s); if (!o || !heroIn(
 export function heroShare(s, o, n) { const r = heroWar(s); if (!r || r.o !== o.id) return 0; const near = dist(s, o) <= OH.near, k = near && n > 0 ? gain(s, townWage(s, o.t, Math.max(3, Math.min(30, Math.floor(n / (o.m.length + 1)))))) : 0; if (k) say(s, 'share', { n: k, town: o.t }); esteem(s, o.t, near ? 5 : 0); quit(s); return k; }
 
 // La porte promise : lever la barre pendant le siège (événement ward lift), la nuit, et l'ost entre.
-export function promise(s, o) { const O = ostAt(s); O.hr = O.hr || {}; O.hr.v = o.t; O.hr.w = o.to; return true; }
+export function promise(s, o) { const O = ostAt(s); O.hr = O.hr || {}; O.hr.v = o.t; O.hr.w = o.to; O.hr.i = s.playerIdx; return true; }
 function gateMinute(s, r) { if (r.v === undefined) return; const o = besieger(s, r.w); if (o && o.t === r.v) return; if (o || !ostsOf(s).some((q) => q.t === r.v && q.to === r.w && q.ph !== PH.home)) { delete r.v; delete r.w; if (r.o === undefined) delete ostAt(s).hr; } }
 export function barLifted(s, id) { // une barre levée au bourg id : par le héros, en plein siège
   const r = heroWar(s), o = besieger(s, id); if (!o || o.as) return false; const sworn = r && r.v === o.t && r.w === id; if (!storm(s, o, s.playerIdx)) return false; esteem(s, id, OH.traitor);

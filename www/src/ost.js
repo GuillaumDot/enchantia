@@ -12,6 +12,7 @@ import { worldOf } from './climate.js';
 import { levelOf, realX } from './fold.js';
 import { roomAt } from './interiors.js';
 import { farStep } from './mind_go.js';
+import { inView } from './cause_acts.js';
 import { foes } from './relations.js';
 import { mightOf, living, heroKin } from './zone_ledger.js';
 import { upOf, goDown } from './ward_wall.js';
@@ -61,8 +62,9 @@ export function grip(s, i) {
   if (n.bitFlags & FL.ASLEEP) setNpc(s, i, { bitFlags: getNpc(s, i, N).bitFlags & ~FL.ASLEEP }); delete e.on; e.cart = 0; e.go = 1; if (s.rt) s.rt[i] = null; return true;
 }
 export function loose(s, i) { const e = s.ext[i]; if (!e) return; if (e.cart === 0) delete e.cart; delete e.go; if (e.osh !== undefined) { if (e.osh) e.home = e.osh; else delete e.home; delete e.osh; } if (s.rt) s.rt[i] = null; }
-export function join(s, o, i) { s.ext[i].ost = o.id; if (!o.m.includes(i)) o.m.push(i); return i; }
-export function leave(s, o, i) { o.m = o.m.filter((j) => j !== i); const e = s.ext[i]; if (e && e.ost === o.id) { delete e.ost; if (!living(s, i)) e.wr = o.t; if (i !== s.playerIdx) loose(s, i); } }
+const dress = (s, i) => { const n = getNpc(s, i, N); if (living(s, i) && inView(s, n.gridX, n.gridY)) s.events.push({ t: 'equip', idx: i, slot: 'body', tick: s.tick }); }; // il passe la cotte aux couleurs du bourg, ou l'ôte
+export function join(s, o, i) { s.ext[i].ost = o.id; if (!o.m.includes(i)) o.m.push(i); dress(s, i); return i; }
+export function leave(s, o, i) { o.m = o.m.filter((j) => j !== i); const e = s.ext[i]; if (e && e.ost === o.id) { delete e.ost; if (!living(s, i)) e.wr = o.t; if (i !== s.playerIdx) { loose(s, i); dress(s, i); } } }
 
 // Un ost se lève au bourg t. o : { to, q, m, f }. Rend l'ost.
 export function raiseOst(s, t, p) {

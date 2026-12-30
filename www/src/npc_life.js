@@ -10,7 +10,7 @@ import { npcActivity, stepNpcRoutines } from './npc_routine.js';
 import { pickBark, createBarks, showBark } from './npc_barks.js';
 import { moodOf } from './needs.js';
 import { opinionOf, toneOf, bondOf, greetGift } from './npc_bonds.js'; import { toneFor } from './repute.js';
-import { applyLifeAnim, openFacing } from './life_anim.js'; import { mootPose } from './gest_moot.js'; import { boundTo } from './captives.js'; // sur la place : la tenue de qui parle, écoute, attend sa peine
+import { applyLifeAnim, openFacing } from './life_anim.js'; import { mootPose } from './gest_moot.js'; import { ostPose } from './ost_pose.js'; import { boundTo } from './captives.js'; // sur la place : la tenue de qui parle, écoute, attend sa peine
 import { richClip } from './gesture.js'; import { stepAnimLive } from './anim_live.js'; import { faceToward } from './loco.js';
 import { voiced, voicePair, hello } from './voice.js'; import { barkOf, chatOf } from './npc_news.js'; // ce qui se dit vient de l'état : blessures vues, deuils, menaces, disette
 import { hear } from './npc_meet.js'; import { LISTEN, clarity, utter, chatting } from './listen.js'; // qui vient parler au héros, et ce que le héros écoute
@@ -169,13 +169,13 @@ export function updateNpcLife(ctx, s, p, dt) {
     const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s ; 1,4 s quand on voit la porte ouverte) puis disparaît (render3d)
     u.inT = ins ? (u.inT || 0) + dt : 0; u.hide = u.vlt && u.vlt.W && u.vlt.W.folk ? false : (ins && (!u.out || u.inT > (ctx.doorFx && ctx.doorFx.size ? 1.4 : 0.7)) && !(ctx.roomShow && ctx.roomShow(n.gridX, n.gridY, u, i))) || !heroSees(s, i); // sauf dans la maison ouverte (gfx_interior) ; caché et pas repéré : le héros ne le voit pas (stealth.js) ; dans l'escalier : stair_folk.js
     if (!ins) { u.out = true; if (u.offU) ctx.roomShow.free(u); } // ressorti : il quitte le siège, le lit ou l'âtre
-    if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { const mq = s._moot && s._moot.G.get(i); u.dr = mq && (mq.role === 'speaker' || mq.role === 'accused') ? 0 : d2; u.d2 = mq && mq.role !== 'crowd' ? 0 : d2 < 900 && !s.combat && tending.busy(s, i) ? d2 * 0.25 : d2; L.hum.push(u); } else { u.bgH = u.thin = false; u.shT = undefined; } // budget d'humains dessinés ; un étal garni montre d'abord son vendeur et son client, une assemblée celui qui parle et celui qu'on juge
+    if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { const mq = s._moot && s._moot.G.get(i); u.dr = mq && (mq.role === 'speaker' || mq.role === 'accused') ? 0 : d2; u.d2 = (mq && mq.role !== 'crowd') || (ctx.ostK && s.ext[i] && s.ext[i].ost !== undefined) ? 0 : d2 < 900 && !s.combat && tending.busy(s, i) ? d2 * 0.25 : d2; L.hum.push(u); } else { u.bgH = u.thin = false; u.shT = undefined; } // budget d'humains dessinés ; un étal garni montre d'abord son vendeur et son client, une assemblée celui qui parle et celui qu'on juge
     if (!u.faction) { if (u.talkT > 0) u.talkT -= dt; if (u.lsT > 0) u.lsT -= dt; } // les siens aussi finissent leur phrase (sinon, ni assis ni couchés après la première)
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP || downOf.lies(s, i), fight = n.bitFlags & FL.COMBAT || s.combat;
     if (u.talkT > 0) u.talkT -= dt; if (u.lsT > 0) u.lsT -= dt;
-    const base = applyLifeAnim(s, i, n, u, a, u.beast ? null : boundTo(s, i) >= 0 ? 'bound' : a && a.act === 'moot' && a.arrived ? mootPose(s, i, ((s.minute | 0) + i * 5) / 24 | 0) : activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
+    const base = applyLifeAnim(s, i, n, u, a, u.beast ? null : boundTo(s, i) >= 0 ? 'bound' : a && a.act === 'moot' && a.arrived ? mootPose(s, i, ((s.minute | 0) + i * 5) / 24 | 0) : (s.w && s.w.ost && !u.beast && ostPose(s, i)) || activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
     const wp = a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) && !(a.with >= 0) ? workSpot(s, u, mesh, n, a) : null; if (wp) { FIT.job = wp.job; FIT.th = wp.th; FIT.near = !!u.wkN; FIT.beast = !!u.wkB; }
     const clip = u.rig && u.rig.flow ? richClip(base, a, i, s.minute, u.mood, u.bear ? u.bear.trade : undefined, wp ? FIT : undefined) : base; // squelette : le geste précis du métier, du repas, de la veillée (gesture.js)
     if (u.beast) u.act = !alive || fight || u.mood === 'eat' ? null : asleep || (a && a.arrived && a.act === 'sleep') ? 'sleep_curled' : a && a.arrived && a.wat && u.mood !== 'alert' ? ((u.drT = (u.drT ?? ((u.entityId | 0) % 5) * 0.8) + dt) % 4 < 2.8 ? 'drink' : null) : a && a.arrived && a.act === 'rest' ? 'rest' : a && a.act === 'graze' && u.mood !== 'alert' ? 'graze' : null; // beast_gait.js
@@ -204,7 +204,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (near && !u.near && L.gap <= 0 && !(a && a.with >= 0) && !(s._mt && s._mt.who === i) && !(u.talkT > 0) && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
     u.near = near;
   }
-  const K0 = (HUMANS[ctx.tier | 0] ?? 14) + (ctx.barks && ctx.barks.hush ? 2 + 2 * (ctx.tier | 0) : 0) + (s.wt && s.wt.thg ? Math.min(6, s.wt.thg.on.size) : 0), all = ctx.mootK > Math.max(0, K0 - 6), K = all ? Math.max(K0, Math.min(THRONG[ctx.tier | 0] ?? 64, ctx.throngMax ?? 64, ctx.mootK + 6)) : K0; // une assemblée sur la place, un attroupement (throng.js) : un peu plus de monde ; iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
+  const K0 = (HUMANS[ctx.tier | 0] ?? 14) + (ctx.barks && ctx.barks.hush ? 2 + 2 * (ctx.tier | 0) : 0) + (s.wt && s.wt.thg ? Math.min(6, s.wt.thg.on.size) : 0), mk = Math.max(ctx.mootK || 0, ctx.ostK || 0), all = mk > Math.max(0, K0 - 6), K = all ? Math.max(K0, Math.min(THRONG[ctx.tier | 0] ?? 64, ctx.throngMax ?? 64, mk + 6)) : K0; // une assemblée sur la place, un attroupement (throng.js) : un peu plus de monde ; iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
   ctx.throngOn = all && L.hum.length > K0; budget(L.hum, K, dt, all ? K0 : 0); // au roi, tout le monde se voit : passé les premiers, corps de loin, sans ombre portée (render3d.js : u.thin)
   circleLook(L); if (!s.combat) chatter(L, s);
   saidFx(ctx, L, s, dt); // les phrases dites à quelqu'un, une par une (said_fx.js)
