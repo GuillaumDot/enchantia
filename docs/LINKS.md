@@ -1,6 +1,6 @@
 # Points LINK entre modules
 
-Généré par `node tools/links.mjs --open --write` le 2026-12-30 sur : main, PR 242, PR 243, PR 244, PR 245, PR 246, PR 247, PR 248.
+Généré par `node tools/links.mjs --open --write` le 2026-12-30 sur : main, PR 242, PR 243, PR 244, PR 245, PR 246, PR 247, PR 248, PR 249.
 Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans dépendre de sa présence (il marche seul sur main).
 
 ## Convention
@@ -89,7 +89,7 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 | wr_links | registre | ruin_past.js | pastLine | ✓ sur main | main |
 | wr_links | registre | interact_npc.js | nameOf | ✓ sur main | main |
 
-## Notes « à brancher » dans le code (10)
+## Notes « à brancher » dans le code (11)
 
 - assassins.js:75 (main) : crochet à brancher à la fusion du fil « mémoire du monde » : (s) => [[client, cible, raison], …]
 - body.js:220 (main) : à brancher sur l'horloge, comme stepNeeds.clock
@@ -101,3 +101,4 @@ Un point LINK = un module qui lit une fonction d'un module d'un autre fil, sans 
 - memo.js:126 (main) : Torts graves entre habitants, pour qui voudrait commander un assassin (LINK fil « discrétion et assassins », PR 133 : à la fusion,
 - npc_spat.js:52 (main) : LINK fil « patrons et route » (PR 153, à la fusion) : qui fait route ensemble (s.wt.road, s.wt.rp), le commis et son patron (s.w.jb)
 - world_gen.js:2 (main) : le fil principal n'a plus qu'à la lire et à brancher les règles (20 à 40 ms). Sans Worker (vieux téléphone, panne, plus de 12 s) : même
+- power_say.js:2 (PR 249) : ce que le maire cloue au panneau (powerBoard), ce qu'une annonce montre au héros quand il est là (POWER_TOAST, ui_society.js).

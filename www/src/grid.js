@@ -122,8 +122,9 @@ function touched(c, x, y) {
 }
 function baseCell(c, x, y) { // sous terre (under.js) : galerie ou roche, dit la mine (mine_map.js) ; en surface : le terrain, puis les chemins construits (ways.js)
   if (x < -1024) return c.ug ? c.ug.cell(x, y) : SOLID; if (c.fallen) { const q = c.fallen.get(ekey(x, y)); if (q !== undefined) return q; } // tablier tombé : l'eau qu'il cachait (bridge_state.js)
-  const w = c.ways ? c.ways.get(ekey(x, y)) : 0, v = genCell(c.seed, x, y, c.mg || undefined); return w ? over(v, w) : v;
+  const w = c.ways ? c.ways.get(ekey(x, y)) : 0, v = genCell(c.seed, x, y, c.mg || undefined), b = c.built ? c.built.get(ekey(x, y)) : 0; return b ? plot(v, b) : w ? over(v, w) : v;
 }
+const plot = (v, b) => ((v & ~(15 | (3 << 10) | (7 << 17) | (7 << 20))) | SURF.DIRT | (b === 2 ? (3 << 10) | (1 << 20) : b === 3 ? 1 << 20 : 0)) >>> 0; // chantier (1) : terre battue ; un tas (3) barre le pas ; maison bâtie en jeu (2) : close, comme une parcelle de bourg (works.js)
 export function getCell(c, x, y) {
   const k = ekey(x, y), e = c.edits.get(k);
   if (e !== undefined) return e; if (x < -1024) return baseCell(c, x, y);
@@ -149,6 +150,8 @@ getCell.lay = (c, x, y, w) => { // pose (w > 0) ou retire (0) un chemin construi
   const k = ekey(x, y), M = c.ways || (c.ways = new Map()); if (w) M.set(k, w); else M.delete(k); stale(c, x, y);
 };
 function stale(c, x, y) { touched(c, x, y); const cx = Math.floor(x / CS), cy = Math.floor(y / CS), e = c.map.get((cx + 4096) * 8192 + cy + 4096); if (e) e.a[(y - cy * CS) * CS + (x - cx * CS)] = NONE; }
+getCell.site = (c, x, y) => (c.built ? c.built.get(ekey(x, y)) | 0 : 0); // 1 chantier ou cour, 2 maison bâtie en jeu, 3 un tas (town_yard.js)
+getCell.raise = (c, x, y, w) => { const k = ekey(x, y), M = c.built || (c.built = new Map()); if (w) { M.set(k, w); c.edits.delete(k); } else M.delete(k); stale(c, x, y); }; // une maison qu'on bâtit (works.js) : rien dans les retouches sauvées
 getCell.fell = (c, x, y) => !!c && !!c.fallen && c.fallen.size > 0 && c.fallen.has(ekey(x, y)); // plus de tablier ici ?
 getCell.fall = (c, x, y, v) => { const k = ekey(x, y), M = c.fallen || (c.fallen = new Map()); if (v) { M.set(k, v >>> 0); c.edits.delete(k); c.active.delete(k); } else M.delete(k); M.rev = (M.rev | 0) + 1; stale(c, x, y); }; // un tablier tombe (v : l'eau dessous) ou se repose (0) : rien dans les retouches sauvées
 

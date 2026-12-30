@@ -88,7 +88,7 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
   r.face = 0; r.path = null;
   if ((act === 'drink' || act === 'serve') && stepNpcRoutines.tavern && stepNpcRoutines.tavern.plan(s, i, r)) return; // le seuil de la taverne (habits.js), de la salle où il sert (hall_life.js)
   if (n.bitFlags & FL.BEAST && stepNpcRoutines.water && stepNpcRoutines.water(s, i, n, r, act)) return; // assoiffée : la berge la plus proche de son gîte (wild_water.js)
-  if (act === 'mourn' || act === 'haul' || act === 'tend' || act === 'hide') { const o = reactOf(s, i) || haulOf(s, i) || { x: r.hx, y: r.hy, cx: r.hx, cy: r.hy }; r.tx = o.x; r.ty = o.y; r.fx = o.cx; r.fy = o.cy; r.face = 1; return; } // veillée d'un proche ; objet à remettre en place (haul.js) ; soigner un blessé (blood_seen.js)
+  if (act === 'mourn' || act === 'haul' || act === 'tend' || act === 'hide' || act === 'gawk') { const o = reactOf(s, i) || haulOf(s, i) || { x: r.hx, y: r.hy, cx: r.hx, cy: r.hy }; r.tx = o.x; r.ty = o.y; r.fx = o.cx; r.fy = o.cy; r.face = 1; return; } // veillée d'un proche ; objet à remettre en place (haul.js) ; soigner un blessé (blood_seen.js)
   if (act === 'shelter') { const o = reactOf(s, i); if (o && o.x !== undefined) { r.tx = o.x; r.ty = o.y; return; } } // couru par qui lui a refusé la grâce : loin de lui, pas forcément chez soi (pursuit.js)
   if (act === 'sleep' || act === 'wake' || act === 'shelter' || act === 'rest' || (act === 'eat' && e.house)) { r.tx = r.hx; r.ty = r.hy; return; }
   if (act === 'social' && e.house && r.soc) { r.tx = r.hx; r.ty = r.hy; return; } // veillée : un sur trois va sur la place, les autres restent au seuil ou chez eux
@@ -99,6 +99,7 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
     r.tx = cx + Math.round(Math.cos(a) * rad); r.ty = cy + Math.round(Math.sin(a) * rad); r.fx = cx; r.fy = cy; r.face = 1; return;
   }
   if (act === 'work') {
+    const g = stepNpcRoutines.site && stepNpcRoutines.site(s, i, slot); if (g) { r.tx = g[0]; r.ty = g[1]; r.fx = g[2]; r.fy = g[3]; r.face = 1; return; } // de l'équipe d'un chantier : il y passe sa journée (work_crew.js)
     if (e.work) { const [dx, dy] = RING[slot % 5]; r.tx = e.work[0] + dx; r.ty = e.work[1] + dy; const f = e.wf || [r.tx + 1, r.ty]; r.fx = f[0]; r.fy = f[1]; r.face = 1; if (stepNpcRoutines.post) stepNpcRoutines.post(s, i, n, r); return; } // post : rien de son métier ici, une case voisine d'une chose à lui (work_fit.js)
     if (r.role === 'merchant' || r.role === 'beggar' || r.role === 'priest') { plan(s, i, n, r, 'social'); return; } // la place du hameau
     r.tx = r.hx + (slot % 7) - 3; r.ty = r.hy + ((slot >> 3) % 7) - 3; r.fx = r.tx + ((slot >> 6) & 1 ? 1 : -1); r.fy = r.ty; r.face = 1; return;
@@ -135,18 +136,18 @@ function goInside(s, i, n, r, e, inside) { // entrer chez soi par la porte, marc
 export function stepNpcRoutines(s) {
   if (s.combat || s.playerIdx < 0) return 0;
   const p = getNpc(s, s.playerIdx, P);
-  let moved = 0; const d = s.dv, up = s.wd ? s.wd.up : null;
+  let moved = 0; const d = s.dv, up = s.wd ? s.wd.up : null, C = s.wt && s.wt.wkNear && s.wt.wkNear.size ? s.wt.wkNear : null; // C : l'équipe d'un chantier que le héros a sous les yeux vient de plus loin que les autres (work_crew.js)
   for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue;
     const b = i * 64; // loin du héros : trois champs lus bruts suffisent (seul l'état « busy » de la routine y change), deux fois par seconde
-    if ((Math.abs(d.getInt16(b + 6, true) - p.gridY) > NEAR || Math.abs(realX(d.getInt16(b + 4, true)) - p.gridX) > NEAR) && !(up && up[i] !== undefined)) { if ((s.tick + i) % FAR) continue; const f = d.getUint32(b + 32, true); if (s.rt && s.rt[i] && (!(f & FL.ALIVE) || f & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i]))) s.rt[i].act = 'busy'; else if (s.rt && s.rt[i] && s.rt[i].act === 'moot' && !(s._moot && s._moot.G.has(i))) s.rt[i].act = ''; continue; } // la séance levée pendant que le héros est loin : il n'écoute plus
+    if ((Math.abs(d.getInt16(b + 6, true) - p.gridY) > NEAR || Math.abs(realX(d.getInt16(b + 4, true)) - p.gridX) > NEAR) && !(up && up[i] !== undefined) && !(C && C.has(i))) { if ((s.tick + i) % FAR) continue; const f = d.getUint32(b + 32, true); if (s.rt && s.rt[i] && (!(f & FL.ALIVE) || f & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i]))) s.rt[i].act = 'busy'; else if (s.rt && s.rt[i] && s.rt[i].act === 'moot' && !(s._moot && s._moot.G.has(i))) s.rt[i].act = ''; continue; } // la séance levée pendant que le héros est loin : il n'écoute plus
     const n = getNpc(s, i, N), e = s.ext[i];
     // traqueur annoncé (s.th, threat.js) : c'est lui qui le déplace
     if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & BUSY || (s.th && s.th[i] && s.th[i].st >= 2) || (s.eco && s.eco[i])) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; }
     if (up && up[i] !== undefined) { const r = rtOf(s, i, n); r.act = 'watch'; r.tx = n.gridX; r.ty = n.gridY; r.seen = s.tick; continue; } // sur le chemin de ronde : ward_wall.js le mène
     if (e && (e.lg || e.dn) && !e.follow && stepNpcRoutines.lodge && stepNpcRoutines.lodge(s, i, n, rtOf(s, i, n), p)) { moved++; continue; } // sa nuit à l'auberge (inn_night.js) : roulier et éclaireur compris ; ou ce qu'il fait dans les égouts (drain_crew.js)
     if (e && (e.follow || e.tamed || e.cart !== undefined || e.go)) continue; // compagnon : interact_beast.stepCompanions ; cheval attelé : caravan.js ; éclaireur en route : explorers.js
-    if (Math.abs(realX(n.gridX) - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) continue;
+    if ((Math.abs(realX(n.gridX) - p.gridX) > NEAR || Math.abs(n.gridY - p.gridY) > NEAR) && !(C && C.has(i))) continue;
     const ov = reactOf(s, i) || haulOf(s, i); // réaction en cours (npc_react.js) : à l'abri / veillée remplacent l'emploi du temps, le combat le suspend
     if (ov && (ov.act === 'engage' || ov.act === 'hail' || ov.act === 'fray')) { if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; } // hélé par un brigand, ou qui hèle : on reste sur place (hail_npc.js)
     if (e && e.ko > s.tick) { if (!(n.bitFlags & FL.ASLEEP)) setNpc(s, i, { bitFlags: n.bitFlags | FL.ASLEEP }); if (s.rt && s.rt[i]) s.rt[i].act = 'busy'; continue; } // assommé (afflict.js) : il reste à terre jusqu'à son réveil

@@ -58,6 +58,10 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
       case 'mine_go': if (e.idx === s.playerIdx) for (let i = 0; i < 3; i++) setTimeout(() => cell(e.k === 'up' || e.k === 'down' ? 'step_wood' : 'step_stone', e), i * 190); break; // quelques pas sur la roche, ou sur l'échelle
       case 'mine_fall':
       case 'collapse': cell('wood_shatter', e); cell('syn_rumble', e); break;
+      case 'work_piece': cell(/^(base|wall)$/.test(e.k) ? 'act_rock_crumble' : 'act_build_hammer', e, 0.6); break; // une pièce du chantier prend sa place
+      case 'work_hit': cell(e.m === 'stone' ? 'act_mine' : 'syn_surf_wood', e, 0.9); break;
+      case 'work_creak': cell('door_creak', e, 1); cell('wood_break', e, 0.5); break;
+      case 'work_fall': cell('wood_shatter', e, Math.min(1, 0.5 + e.list.length * 0.1)); if (e.list.length > 2) cell('syn_rumble', e, 0.8); break;
       case 'lightning': cell('syn_rumble', e, 1); cell('wood_break', e, 0.7); break; // la foudre fend un grand arbre (forest_life.js)
       case 'explosion': cell('grisou_detonate', e); break;
       case 'squad_order': P.playUi('syn_whistle'); k++; break;

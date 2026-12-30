@@ -41,14 +41,14 @@ function mount(ctx, s, r, e) {
     const grp = new THREE.Group(), L = c.leaves.map((l) => ({ sd: l.sd, im: one(l.g, q.im.material, m) }));
     const h = new THREE.Mesh(hallGeo(homeNow(s, r) ? (isNight(s) ? 2 : 1) : 0, c.D), hallMat || (hallMat = new THREE.MeshBasicMaterial({ vertexColors: true }))); h.matrixAutoUpdate = false; h.matrix.copy(m); h.userData.noGrip = true;
     for (const l of L) { l.im.frustumCulled = false; l.im.userData.noGrip = true; grp.add(l.im); } // ni prise ni appui : le battant bouge
-    grp.add(one(c.wall, q.im.material, q.m), h); ctx.scene.add(grp);
+    grp.add(h); ctx.scene.add(grp); if (e.wk) { e.wk.swing(true); return { e, q, m, grp, L, D: c.D, a: 0, v: 0, wk: e.wk }; } grp.add(one(c.wall, q.im.material, q.m)); // maison abîmée : ses murs sont à gfx_works.js, seul le battant est à nous
     q.off = grp; grp.visible = !e.cut; if (!e.cut) { q.im.setMatrixAt(q.i, ZERO); q.im.instanceMatrix.needsUpdate = true; } // cutLot (gfx_town) : tant que q.off, la maison coupée ou en ruine cache ce groupe, et l'instance reste masquée
     return { e, q, m, grp, L, D: c.D, a: 0, v: 0 };
   }
   return null;
 }
 function drop(ctx, D) { ctx.scene.remove(D.grp); for (const m of D.grp.children) if (m.isInstancedMesh) m.dispose(); }
-function unmount(ctx, D) { drop(ctx, D); D.q.off = null; if (!D.e.cut) { D.q.im.setMatrixAt(D.q.i, D.q.m); D.q.im.instanceMatrix.needsUpdate = true; } }
+function unmount(ctx, D) { drop(ctx, D); if (D.wk) { if (D.e.wk === D.wk) D.wk.swing(false); return; } D.q.off = null; if (!D.e.cut) { D.q.im.setMatrixAt(D.q.i, D.q.m); D.q.im.instanceMatrix.needsUpdate = true; } }
 function pose(D) {
   for (const l of D.L) { const w = swing.at(D.a, D.way, D.D, l.sd); _t.makeRotationY(w.rot).setPosition(w.x, 0, w.z); _t.premultiply(D.m); l.im.setMatrixAt(0, _t); l.im.instanceMatrix.needsUpdate = true; }
 }
@@ -58,7 +58,7 @@ export function stepDoorFx(ctx, s, dt, px, py) {
   const M = ctx.doorFx || (ctx.doorFx = new Map()), o = s.doors ? s.doors.o : null, L = ctx.lotInst; if (!L) return M.size;
   for (const key in o) {
     if (key[0] === 'g' || M.has(+key)) continue;
-    const r = roomById(+key), e = r && r.out && Math.max(Math.abs(r.out[0] - px), Math.abs(r.out[1] - py)) < FAR && L.get(r.id), D = e && mount(ctx, s, r, e); if (!D) continue;
+    const r = roomById(+key), e = r && r.out && Math.max(Math.abs(r.out[0] - px), Math.abs(r.out[1] - py)) < FAR && L.get(r.id), D = e && !(e.wk && e.wk.shut()) && mount(ctx, s, r, e); if (!D) continue;
     D.r = r; D.way = isOpen.way(s, r.id); if (s.tick - o[key] > 8) D.a = LEAF.open; else if (Math.max(Math.abs(r.out[0] - px), Math.abs(r.out[1] - py)) < 3) resolveSoundAsset('door_creak')();
     pose(D); M.set(r.id, D);
   }
@@ -69,6 +69,7 @@ export function stepDoorFx(ctx, s, dt, px, py) {
   }
   return M.size;
 }
+stepDoorFx.free = (ctx, id) => { const M = ctx.doorFx, D = M && M.get(id); if (D) { unmount(ctx, D); M.delete(id); } }; // la maison s'abîme : gfx_works.js la dessine
 stepDoorFx.leaf = (e) => { for (const q of e.parts) { const at = splitLeaf.at(GREAT[q.k]), c = q.im.geometry && cutGeo(q.im.geometry, at); if (c) return { D: c.D, m: at ? new THREE.Matrix4().makeTranslation(at[0], 0, at[1]).premultiply(q.m) : q.m }; } return null; }; // la porte du bâtiment e et son repère (gfx_slate.js)
 // La porte de la pièce id est-elle assez ouverte pour qu'on voie dedans ? (la coupe attend que le battant ait tourné) ; sans battant à montrer : oui.
 stepDoorFx.wide = (ctx, id) => { const D = ctx.doorFx && ctx.doorFx.get(id); return !D || D.a > LEAF.wide; };

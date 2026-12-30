@@ -12,7 +12,7 @@ import { apart } from './way_net.js';
 // town : chemins d'un même bourg au plus ; all : de tous les bourgs ; every : jours entre deux envies d'un bourg ; tries : recherches par appel ;
 // keep : cuivres laissés par habitant ; min : pas à faire au moins ; far : cases jusqu'au lieu desservi ; link : cases entre deux bourgs à relier ; spare : cases gagnées au moins sur la route d'aujourd'hui
 export const WTOWN = Object.freeze({ town: 4, all: 26, every: 13, tries: 3, keep: 2, min: 5, far: 60, link: 150, spare: 20 });
-const FR = { lumber: 'la coupe', mine: 'la mine', pasture: 'le pré', orchard: 'le verger', harbor: 'le port', watch: 'la tour de guet', grave: 'le cimetière', pond: 'la mare', castle: 'le château', stilts: 'les pilotis', well: 'le puits' };
+const FR = { lumber: 'la coupe', mine: 'la mine', pasture: 'le pré', orchard: 'le verger', harbor: 'le port', watch: 'la tour de guet', grave: 'le cimetière', pond: 'la mare', castle: 'le château', stilts: 'les pilotis', well: 'le puits', homes: 'de futures maisons' };
 const HALL = /^(temple|tavern|tavern_port|barracks|prison|smithy|mill|granary|bathhouse|herbalist|black_market|store|stable)$/;
 const own = (s, id) => waysOf(s).filter((q) => q.t === id && !q.me);
 const near = (T, x, y) => { let b = [T.x, T.y], bd = Math.hypot(T.x - x, T.y - y); for (const g of T.gates || []) { const d = Math.hypot(g.x - x, g.y - y); if (d < bd) { bd = d; b = [g.x, g.y]; } } return [Math.round(b[0]), Math.round(b[1])]; };

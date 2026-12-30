@@ -13,6 +13,7 @@ import { stepDoorFx } from './gfx_doors.js'; import { LEAF } from './door_leaf.j
 import { loadAsset } from './asset_manifest.js';
 import { MATH_CAPS } from './data_world.js';
 import { cutLot } from './gfx_town.js';
+import { wallStep } from './works.js'; // une maison à ciel ouvert n'a plus de dedans
 import { seatSpot, useSpot } from './abord.js';
 import { aloft } from './climb.js'; // qui grimpe la façade ne voit pas la maison s'ouvrir sous lui
 import { resolveSoundAsset } from './native_bridge.js';
@@ -132,7 +133,7 @@ export function stepInteriorFx(app, dt) {
   const ctx = app.ctx, s = app.state; if (!ctx || !s || s.playerIdx < 0 || typeof document === 'undefined') return null;
   const I = app.rooms || (app.rooms = { A: null, acc: 0 }), p = getNpc(s, s.playerIdx, P);
   stepPlank(app, p); stepDoorFx(ctx, s, dt, p.gridX, p.gridY); // battants des maisons, vus de la rue (gfx_doors.js) ; planches du repaire, vues de l'égout (gfx_plank.js)
-  const at = roomAt(p.gridX, p.gridY), o = at || aloft(s, s.playerIdx) ? null : roomByOut(p.gridX, p.gridY), q = at && at.in ? at : o && isOpen(s, o.id) ? o : null, r = q && ((I.A && I.A.r === q) || stepDoorFx.wide(ctx, q.id)) ? q : null; // la porte tourne d'abord, la maison s'ouvre en coupe ensuite
+  const at0 = roomAt(p.gridX, p.gridY), at = at0 && wallStep.gut(s, p.gridX, p.gridY) ? null : at0, o = at || aloft(s, s.playerIdx) ? null : roomByOut(p.gridX, p.gridY), q = at && at.in ? at : o && isOpen(s, o.id) ? o : null, r = q && ((I.A && I.A.r === q) || stepDoorFx.wide(ctx, q.id)) ? q : null; // la porte tourne d'abord, la maison s'ouvre en coupe ensuite
   let A = I.A;
   if (A && (A.r !== r || A.k !== (r.lv | 0) || A.nit !== r.items.length)) { A.dead = true; close(ctx, A); A = I.A = null; }
   if (r && !A) { A = I.A = open(ctx, r, s); }

@@ -28,7 +28,7 @@ export const ownsLot = (s, key) => !!(s.w && s.w.deeds && s.w.deeds[key]);
 // Usure ajoutée (ou retirée) à un lot ; `set` = valeur imposée (incendie). Annonce le passage d'un état à l'autre. Retourne l'usure.
 export function addWear(s, key, dv, set = false) {
   const L = lots(s), w0 = L[key] || 0, w = Math.max(0, Math.min(ENTROPY.burnt, set ? dv : w0 + dv)), o = LOTS.get(key);
-  if (w > 0) L[key] = Math.round(w * 10) / 10; else delete L[key];
+  if (w > 0) L[key] = Math.round(w * 10) / 10; else delete L[key]; if (addWear.hook && w !== w0) addWear.hook(s, key, w0, w); // ses pièces suivent (work_wear.js)
   if (o && stageOf(w) !== stageOf(w0)) s.events.push({ t: 'decay', x: Math.round(o.l.x), y: Math.round(o.l.y), town: o.T.id, stage: stageOf(w), was: stageOf(w0), tick: s.tick });
   return w;
 }
@@ -53,6 +53,7 @@ export function lotNear(s, x, y, r = 2) {
   return { key: best, town: o.T.id, name: o.T.name, x: Math.round(o.l.x), y: Math.round(o.l.y), loc: o.l.loc || null, wear: w, stage: st, fr: WEAR_FR[st], owned: ownsLot(s, best), people, price: deedPrice(s, best) };
 }
 
+const NEO = []; lotNear.add = (T, l) => { LOTS.set(lotKey(l), { T, l }); NEO.push(lotKey(l)); }; lotNear.prune = () => { for (const k of NEO) LOTS.delete(k); NEO.length = 0; }; // maisons bâties en jeu (works.js)
 lotNear.of = (key) => LOTS.get(key) || null; // { T, l } du lot (porte : l.door), pour qui y va (need_use.js)
 
 // Prix de l'acte d'une maison vide : selon le rang du bourg et l'état des murs.

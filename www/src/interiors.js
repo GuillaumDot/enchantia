@@ -72,14 +72,15 @@ function level(r, k) { // le niveau k de la pièce (null : il n'existe pas)
   r.levels.set(k, L); shaft(r, k, L); return L;
 }
 
-function add(L, sh) {
+function add(L, sh, neo = false) { // neo : maison bâtie en jeu (works.js), hors de town_solid
   const hall = L.hall, x = hall ? hall.x : L.x, y = hall ? hall.y : L.y; // grande salle : son centre à elle (settle_halls.js)
-  if (!hall) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (!townSolid(x + i, y + j) || (!L.part && CELL.has(K(x + i, y + j)))) return null; // parcelle entamée par une rue : reste un bloc plein
+  if (!hall && !neo) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (!townSolid(x + i, y + j) || (!L.part && CELL.has(K(x + i, y + j)))) return null; // parcelle entamée par une rue : reste un bloc plein
   const big = sh.w > 3 || sh.dp > 3, cells = L.part ? [] : cellsOf(x, y, sh.d, sh.w, sh.dp).map((c) => [c[0], c[1]]);
   if ((big || hall) && cells.some((c) => CELL.has(K(c[0], c[1])) || (hall && !townSolid(c[0], c[1])))) return null;
   const r = { id: ROOMS.length + 1, x, y, rot: L.rot, type: L.type, town: L.town, tier: L.tier | 0, name: ROOM_FR[L.type] || 'Maison', d: sh.d, w: sh.w, dp: sh.dp, in: null, out: null, items: [], cells, free: [], key: L.key };
   if (hall) { r.col = hall.col; r.hall = 1; } if (L.royal) r.royal = 1; if (L.part) r.part = L.part; // part : aile d'une grande salle, sans pièce à elle (le numéro reste)
   const pf = profileOf(r); r.grade = pf.grade; r.h = pf.h; r.light = pf.light; // rang du bourg : plafond, clarté, meubles en plus
+  if (neo) { r.col = sh.col | 0; r.neo = 1; }
   ROOMS.push(r);
   for (const c of cells) CELL.set(K(c[0], c[1]), r);
   return r;
@@ -104,6 +105,13 @@ for (const r of ROOMS) { door(r); if (r.in) OUT.set(K(r.out[0], r.out[1]), r); }
 for (const r of ROOMS) if (r.in) plan(r);
 for (const r of ROOMS) if (!r.part) { const m = modelFor(r); r.hy = m.sy; } // hauteur du modèle dessiné (toits : climb_site.js)
 
+const BASE = ROOMS.length; // pièces du tracé ; au-delà, les maisons bâties en jeu, dans l'ordre où elles furent finies
+const grow = (L, sh) => { // une maison neuve devient une pièce : { x, y, rot, type, town, tier }, { d, w, dp, col }
+  const r = add(L, sh, true), d = sh.d; if (!r) return null;
+  r.in = [r.x + r.col * d[1] + d[0], r.y - r.col * d[0] + d[1]]; r.out = [r.in[0] + d[0], r.in[1] + d[1]]; OUT.set(K(r.out[0], r.out[1]), r); plan(r); r.hy = modelFor(r).sy; return r;
+};
+const prune = () => { while (ROOMS.length > BASE) { const r = ROOMS.pop(); for (const c of r.cells) { const k = K(c[0], c[1]); CELL.delete(k); FURN.delete(k); SOLID.delete(k); } if (r.lv) shown--; OUT.delete(K(r.out[0], r.out[1])); } };
+
 for (const q of GATE_GROUPS) { // portails : groupes de cases GATE de l'enceinte ; cadre posé dans l'axe du rempart, sur le passage (gate_frame.js)
   const f = q.f, g = { id: GATES.length + 1, town: q.town, x: f.x, y: f.y, a: f.a, cells: q.cells, w: f.sx / 0.85, f };
   GATES.push(g); for (const c of q.cells) GATE.set(K(c[0], c[1]), g);
@@ -117,6 +125,7 @@ export function furnAt(x, y) { if (levelOf(x) === null) return FURN.get(K(x, y))
 furnAt.solid = (x, y) => { if (levelOf(x) === null) return SOLID.has(K(x, y)); const L = lvAt(x, y); return !!L && L.solid.has(K(realX(x), y)); }; // case vraiment fermée par l'emprise d'un meuble (foot.js)
 furnAt.cut = (x0, y0, x, y) => { const L = lvAt(x0, y0), r = L ? null : CELL.get(K(x0, y0)), C = L ? L.cuts : r && r.cuts; return !!C && walled(C, realX(x0), y0, realX(x), y); }; // une cloison entre ces deux cases voisines
 furnAt.cut.line = (x0, y0, x, y) => { const n = Math.max(Math.abs(x - x0), Math.abs(y - y0)); for (let i = 0; i < n; i++) { const at = (k, a, b) => Math.round(a + ((b - a) * k) / n); if (furnAt.cut(at(i, x0, x), at(i, y0, y), at(i + 1, x0, x), at(i + 1, y0, y))) return true; } return false; }; // une cloison quelque part entre les deux
+roomAt.grow = grow; roomAt.prune = prune; // maisons neuves (works.js)
 roomAt.level = level; // le niveau k d'une pièce : { items, furn, solid, free, cuts, walls, doors, rooms, h, look, face }
 roomAt.hatch = (r, on) => { // la trappe d'un repaire (guild_find.js) : au pied de l'échelle du rez-de-chaussée, quand le héros la connaît ; vrai si elle vient de changer
   const L = r.levels && r.stair && r.levels.get(0), i = L ? L.items.findIndex((q) => q.den) : -1; if (!L || (i >= 0) === !!on) return false; const s = r.stair, [nx, ny] = L.face;

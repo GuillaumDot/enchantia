@@ -13,6 +13,7 @@ import { cartLook, cartUse } from './cart_jobs.js'; import { careMenu } from './
 import { pullText } from './cart_load.js';
 import { signNear, readSign } from './lgd_trail.js';
 import { PRIO } from './act_rank.js';
+import { useSite } from './work_use.js'; import { yardAt, useYard } from './yard_use.js'; import { courtNear, pickCourt } from './backyard.js';
 
 const N = {}, NAME = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t.name]));
 const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
@@ -32,9 +33,12 @@ export function findWorldAction(s, p) {
   if (L && !L.loc && (L.owned || !L.people || L.stage > 0)) {
     const menu = [{ k: 'look', label: 'Examiner' }], need = Math.ceil(L.wear / ENTROPY.plank);
     if (L.wear >= 1) menu.push({ k: 'mend', label: `Réparer (${need} planche${need > 1 ? 's' : ''})` });
+    menu.push(...useSite.menu(s, L)); // bâtir, fouiller les gravats, abattre (work_use.js)
     if (!L.owned && !L.people) menu.push({ k: 'deed', label: `Acheter l'acte (${L.price} c)` });
     return { kind: 'world', sub: 'lot', label: L.owned ? 'Ta maison …' : L.stage === 3 ? 'Ruine …' : 'Maison vide …', x: L.x, y: L.y, key: L.key, menu, text: lotText(L) };
   }
+  const yd = yardAt(s, p); if (yd) return yd; // la réserve du bourg
+  const ct = courtNear(s, p.gridX, p.gridY); if (ct && ct.q.o === s.playerIdx && ct.C.stage > 1) return { kind: 'world', sub: 'court', label: 'Cueillir', x: p.gridX, y: p.gridY, id: ct.q.i };
   const sg = signNear(s, p.gridX, p.gridY); if (sg) return { kind: 'world', sub: 'spoor', label: 'Examiner', x: sg.r[0], y: sg.r[1], tier: PRIO.use }; // le signe d'une bête légendaire (lgd_trail.js), avant le bois mort et l'arbre d'à côté
   if (readTracks(s, p.gridX, p.gridY, 3).length) return { kind: 'world', sub: 'tracks', label: 'Lire les traces', x: p.gridX, y: p.gridY, tier: PRIO.world + 1 }; // après cueillir, boire, ramasser : ce bouton est leur seul accès
   return null;
@@ -50,6 +54,8 @@ export function useWorld(s, idx, it, opt) {
     const r = douse(s, idx, b);
     return r.ok ? { ok: true, text: r.heat <= 0 ? 'Le dernier foyer s\'éteint dans un sifflement.' : `Tu jettes ton seau. ${b.chain ? 'La chaîne tient bon.' : 'Personne ne t\'aide.'}` } : { ok: false, text: r.reason === 'water' ? 'Pas de puits ni de mare ici : rien pour remplir un seau.' : 'Tes bras ne suivent plus.' };
   }
+  if (it.sub === 'yard') return useYard(s, idx, it, opt);
+  if (it.sub === 'court') { const c = courtNear(s, p.gridX, p.gridY); return c ? pickCourt(s, idx, c.q) : { ok: false, text: 'Trop loin.' }; }
   if (it.sub === 'spoor') return readSign(s, idx, it.x, it.y);
   if (it.sub === 'tracks') return { ok: true, text: trackText(readTracks(s, p.gridX, p.gridY, 4)) };
   if (it.sub === 'cart' || it.sub === 'wreck') {
@@ -64,6 +70,7 @@ export function useWorld(s, idx, it, opt) {
   if (it.sub === 'lot') {
     const L = lotNear(s, p.gridX, p.gridY, 2.5); if (!L || L.key !== it.key) return { ok: false, text: 'Trop loin.' };
     if (opt === 'mend') { const r = repairLot(s, idx, L.key); return r.ok ? { ok: true, text: r.wear < 1 ? 'Dernier clou planté : la maison est comme neuve.' : `Tu remplaces ${r.used} planche${r.used > 1 ? 's' : ''}. Il en faudrait encore ${Math.ceil(r.wear / ENTROPY.plank)}.` } : { ok: false, text: r.reason === 'materials' ? `Il te faut des planches (${r.need}).` : 'Rien à réparer.' }; }
+    if (/^(raise|sift|raze)$/.test(opt || '')) return useSite.lot(s, idx, L, opt);
     if (opt === 'deed') { const r = buyDeed(s, idx, L.key); return r.ok ? { ok: true, text: `Acte signé pour ${coinText(r.price)}. Cette maison est à toi : les gardes du bourg veillent sur ton bien, et tu peux bâtir autour.` } : { ok: false, text: r.reason === 'copper' ? `L'acte coûte ${coinText(r.price)}.` : r.reason === 'lived' ? 'Quelqu\'un vit ici.' : 'Elle n\'est pas à vendre.' }; }
     return { ok: true, text: lotText(L) + (L.owned ? '' : L.people ? '' : ` L'acte se négocie à ${coinText(L.price)}.`) };
   }
