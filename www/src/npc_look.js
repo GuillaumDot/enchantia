@@ -88,7 +88,7 @@ export function deriveNpcLook(npc, ext, day = 0, s = null) { // day : jour du mo
     paint: R.paint && (h(15) % 100) / 100 < R.paint ? pick([0x6a1010, 0x101010, 0x2a3a6a], h(16)) : 0,
     scar: (h(17) & 7) === 0 || role === 'warlord' ? 1 : 0, height: 0.96 + (h(18) % 9) / 100 - (sex ? 0.04 : 0)
   };
-  const g = ext && ext.gear, me = (npc.bitFlags & FL.PLAYER || (ext && ext.peer)) && g; // joueur : l'équipement (inventory.js) décide seul de la silhouette
+  const g = ext && ext.gear, me = npc.bitFlags & FL.PLAYER && g; // joueur : l'équipement (inventory.js) décide seul de la silhouette
   if (me) { L.weapon = L.tool = null; L.off = String(g.off || '').startsWith('shield') ? 'wpn_shield' : null; L.head = g.head ? String(g.head).slice(5) : 'none'; L.armor = 0; L.gloves = 0; }
   const k = ext && ext.look; // héros créé par le joueur (hero_start.js) : teint et pilosité choisis ; sans armure il porte ses hardes et son baluchon
   if (k) { L.skin = k.skin; L.hair = { style: k.hair, color: k.hc }; L.beard = k.beard; L.old = 0; if (me && !g.armor) { L.over = 'rags'; L.overCol = 0x5a4c3a; L.back = 'bedroll'; L.cloak = 0; L.poor = 1; } }

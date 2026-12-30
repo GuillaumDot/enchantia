@@ -89,6 +89,7 @@ useMine.after = useMine.open = useMine.before = null; // before : qui habite là
 
 // Le héros pousse droit dans la bouche, ou vers le jour au bout de la galerie : le passage à prendre, ou null (input_move.js).
 export function bumpMine(s, idx, dx, dy) {
+  if (s.net) return null; // invité : par le bouton, que l'hôte refait
   const p = getNpc(s, idx, P), it = findMine(s, p); if (!it || (it.sub !== 'in' && it.sub !== 'out')) return null;
   const U = ugOf(s).by.get(it.key), f = dx * U.m.in[0] + dy * U.m.in[1]; if (it.sub === 'in' ? f <= 0 : f >= 0 || it.dist) return null;
   if (it.sub === 'in' && cheb(p.gridX, p.gridY, it.x, it.y) && cheb(p.gridX + dx, p.gridY + dy, it.x, it.y)) return null; return it; // il faut vraiment viser la bouche

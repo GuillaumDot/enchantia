@@ -51,12 +51,16 @@ function save(s, st) { // retient le feu comme point de réveil, puis écrit l'e
 // Dort `mins` minutes (au feu, au lit, ou là où l'on est si st est nul) : l'horloge avance, la loi du corps s'applique à tous (rest.js).
 // On se réveille reposé mais affamé ; le froid, la soif ou la faim peuvent écourter la nuit. soft : le confort d'un vrai lit (rest.sleepFor).
 export function sleepAt(s, idx, st, mins = sleepMinutes(s.minute), soft = 0) {
+  if (sleepAt.slow.of(s, idx)) return sleepAt.slow(s, idx);
   const bad = danger(s, idx);
   if (bad) return { ok: false, text: bad };
   const r = sleepFor(s, mins, soft);
   if (r.state !== 'dead') save(s, st);
   return { ok: true, text: sleepFor.text(r, hhmm(s.minute)) + (r.state === 'dead' ? '' : ' Partie sauvegardée.'), clip: 'wake', sleep: r.mins, state: r.state };
 }
+// Île ouverte aux amis : un invité dort comme les habitants, le temps ne saute pas pour lui ; il s'allonge là et le sommeil répare d'heure en heure (body.js). Un pas : debout.
+sleepAt.slow = (s, idx) => { const n = getNpc(s, idx, N); setNpc(s, idx, { bitFlags: n.bitFlags | FL.ASLEEP, posture: 2 }); return { ok: true, text: 'Tu t\'endors. Un pas, et tu te lèves.' }; };
+sleepAt.slow.of = (s, idx) => !!(s.net || (s.ext[idx] && s.ext[idx].peer));
 
 function restAt(s, idx, st) {
   if (s.combat) return { ok: false, text: 'Pas le moment !' };

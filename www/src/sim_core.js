@@ -81,7 +81,6 @@ import { ugOf } from './mine_map.js'; import { propsOf } from './mine_props.js';
 import { smells } from './reserve.js'; import { reactTo } from './hail.js';
 import { installViews } from './views_talk.js'; import { stepViewsDay } from './views_feed.js'; // avis que chacun se forge, et qu'on se dit (views.js)
 import { installBlood } from './blood_talk.js'; import { stepBlood } from './blood_seen.js'; // sang versé : qui l'a fait, ce qu'on en sait, ce qu'on en fait (blood_*.js)
-import { isleRules, isleTick } from './online_isle.js'; // l'île en ligne : ses propres règles, son propre pas
 import { installMercs, stepMercs } from './merc_tick.js'; // compagnies de mercenaires : au plus offrant, selon les besoins du pays (merc.js)
 import { installLaws, stepLaws } from './law_tick.js'; import { installAmity, stepAmity } from './amity_tick.js'; // entente des bourgs : commerce, pactes, rixes (amity.js) ; lois de chaque bourg selon son seigneur, bien et mal de chacun (laws.js, soul.js)
 
@@ -106,7 +105,6 @@ export function populateWorld(s, hero) {
 // Après installCollide et le peuplement ; sans effet la deuxième fois. simTick l'appelle de lui-même si on l'a oublié.
 export function installSim(s) {
   if (s.simOn) return s;
-  if (s.net) { s.simOn = true; return isleRules(s); } // l'île en ligne : ses joueurs, aucun habitant (online_isle.js)
   stepLevels.load(s); findStair.busy = (st) => !!(toteOf(st, st.playerIdx) || grabbed(st, st.playerIdx)); // étages et caves : le niveau sauvegardé (levels.js), les bras pris (stairs.js)
   passTime.more = (st, m) => { stepHearths.pass(st, m); stepElemTime.pass(st, m); }; // sommeil, attente : le feu brûle, qui veille le nourrit (hearth.js)
   installSociety(s);
@@ -175,15 +173,15 @@ export function simDay(s) {
 // L'ouvrage d'une minute ne tombe pas dans un seul pas (à l'heure pleine, 30 ms : une image figée) : `at(p)` donne à chaque étape lourde son pas
 // dans la minute. Au nouveau jour, tout se fait d'un coup : la partie est sauvée juste après.
 export function simTick(s) {
+  if (s.net) return s.net.tick(s); // invité sur l'île d'un ami : c'est chez lui que le monde avance, ici on le reflète (online_mirror.js)
   if (!s.simOn) installSim(s);
-  if (s.net) return isleTick(s);
   s.tick++; const e0 = s.events.length;
   const clk = stepClockAndWeather.tick(s); // 1 min de jeu = 1 s réelle
   stepLevels(s, !!clk); if (clk === 2) simDay(s); // étages et caves : la pièce qu'on ne visite plus revient au rez-de-chaussée (levels.js)
   if (clk) simTick.due.set(s, clk === 2 ? -1 : s.minute); const at = (p) => (clk === 2 ? 2 : s.sub === p && simTick.due.get(s) === s.minute ? 1 : 0);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, at(1)); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepSociety(s, at(2)); stepWorld(s, clk); stepZones(s, at(9)); stepRealm(s, at(2)); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, at(3)); stepCarto(s, at(3)); stepWritings(s, at(3)); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, at(4)); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, at(2)); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
+  stepSociety(s, at(2)); stepWorld(s, clk); stepZones(s, at(9)); stepRealm(s, at(2)); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, at(3)); stepCarto(s, at(3)); stepWritings(s, at(3)); if (s.host) s.host.tick(s); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, at(4)); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, at(2)); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); stepBlood(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js) ; qui saigne, qui l'a blessé, ce qu'on en fait (blood_seen.js)
   stepShadows(s, clk); stepChores(s, clk); stepSurvival(s, clk); // ce que le héros ne voit pas, le carnet, l'assassin en chasse (sneak_tick.js)

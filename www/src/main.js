@@ -56,7 +56,7 @@ function buildMeshes(app) {
 }
 
 function onEvents(app) {
-  const s = app.state, ev = drainSimEvents(s); if (s.net) netPlay.feed(app, ev);
+  const s = app.state, ev = drainSimEvents(s); if (app.isle) netPlay.feed(app, ev);
   feedSocietyFx(app, ev); // bandeaux, interpellation, geôle (ui_society.js) ; les actes eux-mêmes sont jugés dans le cœur (sim_core.installSim)
   routeFxEvents(app, ev); feedCombatEvents(app, ev); feedLifeFx(app, ev); feedNemesisFx(app, ev); feedDecorFx(app, ev); feedBody(app, ev); feedBodyFx(app, ev); feedWoundFx(app, ev); feedProgressFx(app, ev); feedWorldFx(app, ev); feedHeftFx(app, ev); feedWardFx(app, ev); feedNightFx(app, ev); feedStealthFx(app, ev); feedHomeFx(app, ev); feedPickFx(app, ev); feedHailFx(app, ev); feedSpatFx(app, ev); feedDress(app, ev); // VFX, physique, textes flottants, anim, audio
   feedFealtyFx(app, ev); // paliers et actes de fidélité (fealty_fx.js)
@@ -85,13 +85,13 @@ function frame(t) {
   let dt = Math.min(0.05, (t - app.last) / 1000 || 0); app.last = t;
   app.tk = 1; if (app.fast) { if (!app.state.combat) app.fast = false; else if (!myTurn(app)) dt = Math.min(0.05, dt * 2.5); } // « Accélérer » : le tour des autres passe plus vite, jusqu'à la fin du combat
   if (app.slow > 0) { app.slow -= dt; dt *= app.tk = 0.3; } // ralenti du coup décisif (hit_mark.js)
-  if (app.gpuPaused) return;
+  if (app.gpuPaused && !app.isle) return; // île ouverte : le monde continue sous la fenêtre (online_play.js)
   stepWake(app, dt); // paupières (wake_view.js)
   if (app.hitstop > 0) { app.hitstop -= dt; return; } // TactileJuice hitstop 40 ms
   const s = app.state;
   s.idleIn = (t - app.touchT) / 1000; // secondes sans toucher l'écran : au-delà de 45, les compagnons montent le camp (camp_set.js)
   if (!app.dead && !(app.creating && app.creating.hold)) { app.acc += dt; while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); } } // héros mort : le monde retient son souffle le temps de choisir qui continue
-  onEvents(app);
+  onEvents(app); if (app.gpuPaused) return netPlay.step(app);
   if (app.dead) app.move = null; else if (app.creating) stepIntro(app, dt); else { stepIntro.walk(app, dt); stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); stepWayFx(app, dt); stepTrainFx(app, dt); stepCareFx(app, dt); } // joystick / manette / clavier + détection + action contextuelle
   stepBodyFx(app, dt); stepWoundFx(app, dt); // sol qui brûle, mots flottants du corps (combat_fx.js) ; sang, bandages, cicatrices à l'écran (gfx_wounds.js)
   const p = getNpc(s, s.playerIdx, N), ctx = app.ctx;
@@ -99,7 +99,7 @@ function frame(t) {
   syncChunks(ctx, s.grid, p.gridX, p.gridY);
   renderFrame(ctx, getRenderSnapshot(s), dt, s); stepReap(app, dt); stepAutosave(app, dt, p, keep); // corps lointains rendus (body_reap.js) ; partie écrite toutes les deux minutes (autosave.js)
   if ((app.lod += dt) > 2 && app.worker && !app.lodBusy) { app.lod = 0; app.lodBusy = true; const buf = s.npcBuf.slice(0), an = stepNpcRoutines.anchors(s).buffer; app.worker.postMessage({ cmd: 'stepOffscreenLod1', npcBuf: buf, count: s.npcCount, seed: s.seed, tick: s.tick, px: p.gridX, py: p.gridY, anchors: an }, [buf, an]); }
-  if (s.net) netPlay.step(app); hudView(app, p);
+  if (app.isle) netPlay.step(app); hudView(app, p);
 }
 
 function hudView(app, p) { // par image, sans allocation : VIEW et PARTY sont réutilisés, l'escouade est relue 5 fois par seconde
@@ -130,18 +130,18 @@ export async function resumeFromSleep() {
 }
 
 export async function startGame(mode = 'new', hero = null, born = null) { // born : le monde neuf, déjà demandé au premier toucher
-  const app = appState, net = mode === 'net', fresh = !net && mode !== 'resume', s = net ? netPlay.world() : fresh ? await (born || makeWorld(townCell.seed, hero)) : await loadLocalTlv(); // graine : celle dont les bourgs sont nés (boot.js l'a tirée avant le chargement) ; seule source d'aléa, puis Mulberry32
+  const app = appState, net = mode === 'net', fresh = !net && mode !== 'resume', s = net ? await netPlay.world() : fresh ? await (born || makeWorld(townCell.seed, hero)) : await loadLocalTlv(); // graine : celle dont les bourgs sont nés (boot.js l'a tirée avant le chargement) ; seule source d'aléa, puis Mulberry32
   if (!s) throw new Error('Sauvegarde illisible'); // jamais de monde neuf à la place d'une reprise (l'autosauvegarde écraserait la partie)
-  if (!fresh && !net) { installCollide(s, getCell); installSim(s); } // décor solide + êtres vivants + coins (collide.js), puis les règles (sim_core.js) ; un monde neuf arrive avec les siennes (world_gen.js)
+  if (!fresh && !net) { installCollide(s, getCell); installSim(s); netPlay.sweep(s); } // décor solide + êtres vivants + coins (collide.js), puis les règles (sim_core.js) ; un monde neuf arrive avec les siennes (world_gen.js)
   s.handlers.act = (st, it) => execAction(st, it.idx, it.act);
   app.state = s; Object.assign(s.settings, app.prefs); // les réglages de l'appareil suivent le joueur d'une partie à l'autre (prefs.js)
   app.ctx = initRenderer($('game'), { tier: s.settings.low ?? s.settings.tier });
   bindContextRecovery(app.ctx); app.ctx.onLost = () => keep(app.state); wireGameAudio(app); // Web Audio spatialisé + stems
   app.hud = initHud($('hud'), {
-    onMenu: () => (net ? netPlay.key(app, 'isle') : openWindow(app, 'sheet')), onUndo: () => dropAim(app) || undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),
-    onAction: (k) => { if (net && netPlay.key(app, k)) return true; const g = k !== 'fast' && dropAim(app); return k === 'go' ? g && combatMoveTo(app, g.x, g.y) : /^(inv|map|craft|book|quests|sheet|kin|sys)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'aim' ? doAttack(app, true) : k === 'use' ? doUse(app) : k === 'fast' ? (app.fast = !app.fast) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : doTactic(app, k); },
+    onMenu: () => openWindow(app, 'sheet'), onUndo: () => dropAim(app) || undoMove(s), onEndTurn: () => s.combat && myTurn(app) && endTurn(s),
+    onAction: (k) => { const g = k !== 'fast' && dropAim(app); return k === 'go' ? g && combatMoveTo(app, g.x, g.y) : /^(inv|map|craft|book|quests|sheet|kin|sys)$/.test(k) ? openWindow(app, k) : k === 'attack' ? doAttack(app) : k === 'aim' ? doAttack(app, true) : k === 'use' ? doUse(app) : k === 'fast' ? (app.fast = !app.fast) : k === 'wait' ? s.combat && myTurn(app) && endTurn(s) : doTactic(app, k); },
     onPosture: (p) => setNpc(s, s.playerIdx, { posture: p }), onOrders: () => net || openSquad(app), onDrawer: () => net || openSquad(app, false),
-    onSelectMember: (i) => (net ? netPlay.key(app, 'isle') : i ? squadSelect(app, i) : openWindow(app, 'sheet'))
+    onSelectMember: (i) => (i && !net ? squadSelect(app, i) : openWindow(app, 'sheet'))
   });
   setTouchOffset(app.hud, s.settings.touchOffset ?? 36); applySettings(app); // lecture du monde (Diorama / Guidé), son, vibrations (ui_system.js)
   Object.assign(app, { pauseGpuForMenu, legacySound: (k) => resolveSoundAsset(k)(), setQuality: (q) => setQualityTier(app.ctx, q), setTouchOffset: (v) => setTouchOffset(app.hud, v),
@@ -177,7 +177,7 @@ export async function startGame(mode = 'new', hero = null, born = null) { // bor
 const heroMesh = (app) => app.ctx.entityMeshes.get(getNpc(app.state, app.state.playerIdx, N).entityId);
 function openRestMenu(app) { // reprise : trois mots sur les dormeurs (ui_rest.js)
   if (!app.creating) return null;
-  return restMenu({ online: () => leave(() => netPlay.sail(app)), settings: () => openWindow(app, 'sys'), again: () => bootSeed.again(), resume: () => { introEnd.rest(app); if (riseUp(app.state)) { playWakeUp(heroMesh(app)); resolveSoundAsset('wake')(); } } }); // ils se relèvent sous nos yeux, 3 s de grâce ; en combat : on reprend au même tour
+  return restMenu({ friend: () => bootSeed.again('friend'), settings: () => openWindow(app, 'sys'), again: () => bootSeed.again(), resume: () => { introEnd.rest(app); if (riseUp(app.state)) { playWakeUp(heroMesh(app)); resolveSoundAsset('wake')(); } } }); // ils se relèvent sous nos yeux, 3 s de grâce ; en combat : on reprend au même tour
 }
 
 async function boot() {
@@ -189,7 +189,7 @@ async function boot() {
   const net = !!globalThis.ENCHANTIA_NET, has = net ? null : await loadLocalTlv().catch(() => null), again = !!globalThis.ENCHANTIA_NEW; // again : monde neuf redemandé, la page vient d'être rechargée (boot.js)
   if ((appState.prefs = readPrefs(has && has.settings)).sound === false) unlockAudio.off = true; // son du jeu coupé : aucun contexte audio, la musique du téléphone continue
   appState.ver = ($('ver') || {}).textContent; if (!again && !net) (has ? makeWorld.graph : makeWorld.warm)(townCell.seed); // pendant le titre, le Worker apprend les règles, ou bâtit le graphe des zones de la partie gardée (world_gen.js)
-  appState.intro = openTitle(w, { net, resume: !!has, stale: !has && !net && await loadLocalTlv.stale().catch(() => false), restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero, sail) => { introEnd(appState, hero, buildMeshes); const k = keep(appState.state); if (sail) k.then(() => leave(() => netPlay.sail(appState))); }, rest: () => openRestMenu(appState), again: () => bootSeed.again(), face: () => { const m = heroMesh(appState); return m && m.userData.rig ? headShot(appState.ctx, m) : null; }, // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
+  appState.intro = openTitle(w, { net, resume: !!has, stale: !has && !net && await loadLocalTlv.stale().catch(() => false), restyle: (hero) => introRestyle(appState, hero, buildMeshes), begin: (hero) => { introEnd(appState, hero, buildMeshes); keep(appState.state); }, join: netPlay.knock, friend: again && globalThis.ENCHANTIA_NEW === 'friend', code: netPlay.memo().code, rest: () => openRestMenu(appState), again: () => bootSeed.again(), face: () => { const m = heroMesh(appState); return m && m.userData.rig ? headShot(appState.ctx, m) : null; }, // titre -> monde vivant -> création dedans (ui_create.js, intro.js)
     start: async (mode, hero) => {
       if (mode === 'new' && has && has.seed === townCell.seed && bootSeed.again()) return new Promise(() => {}); // les bourgs chargés sont ceux de la partie gardée : un autre monde demande une autre graine
       const born = mode === 'new' ? makeWorld(townCell.seed, hero) : null; // tout de suite : le monde naît dans le Worker pendant que le son s'éveille

@@ -98,11 +98,11 @@ function itName(app, it) {
 
 // Exécute l'interaction avec mise en scène ; retourne le texte du toast ('' si dialogue ouvert / roue).
 export function actInteract(app, it) {
-  if (app.state && app.state.net) return actInteract.net ? actInteract.net(app, it) : ''; // l'île en ligne (online_play.js)
   const s = app.state; if (!it || !s) return ''; app.acted = 1; // première interaction : l'indice (hints.js)
   const I = setup(app), p = getNpc(s, s.playerIdx, P), pm = app.ctx.entityMeshes.get(p.entityId), [x, , z] = targetPos(app, it);
   faceToward(pm, x, z); // tient tant que le héros ne repart pas (loco.js)
   hapticTap('light'); resolveSoundAsset('ui_tap')();
+  if (it.kind === 'talk' && actInteract.peer && actInteract.peer(app, it)) return ''; // un autre joueur (online_play.js)
   if (it.kind === 'talk') { // il dort, refuse, ignore, sursaute, se méfie ou sourit avant de parler (ui_greet.js, disposition.js)
     if (app.onInteract) app.onInteract('talk', it);
     return greetTalk(app, it, pm, (nm) => { if (pm) I.face.push({ m: nm, x: pm.position.x, z: pm.position.z, t: 1.2 }); });
@@ -123,12 +123,13 @@ const LOOTY = { env: 1, butcher: 1, beast: 1 }; // récolte / dépeçage (+ feu 
 const subOf = actInteract.sub = (m) => (m || '').replace(/^Coffre : .*$|^Butin : .*?(\. |$)/, '').replace(/\+ [^(—]*/, '').replace(/[()—]|: *$/g, ' ').trim();
 
 function run(app, it, pm, x, z) {
-  const s = app.state, t0 = s.day * 1440 + s.minute, o = it.opt || (it.menu && it.menu[0] && it.menu[0].k) || it.kind, dom = typeof document !== 'undefined', ty = targetPos(app, it)[1];
+  const s = app.state, t0 = s.day * 1440 + s.minute, o = it.opt || (it.menu && it.menu[0] && it.menu[0].k) || it.kind, dom = typeof document !== 'undefined' && !s.net, ty = targetPos(app, it)[1]; // invité : tout va droit au sac, chez l'hôte comme ici
   const clip = CLIP[o] ?? (it.kind === 'pickup' || it.kind === 'search' || it.kind === 'env' || it.kind === 'beast' || o.startsWith('cook') ? 'loot_chest' : '');
   if (o === 'attack' && it.kind === 'beast' && it.dist > 1) { doAttack(app, false, it.idx); return ''; } // bête à quelques pas : on court au contact, le coup part (ui_attack.js)
   const float = (got) => app.ctx.floatText && spawnFloatingText(app.ctx.floatText, 'xp', '+ ' + Object.keys(got).map((k) => got[k] + ' ' + useWorldObject.lootText({ [k]: 0 }).slice(2)).join(', '), x, 1.2, z);
   const lack = s.combat ? '' : useEnv.lack(s, s.playerIdx, it, o); if (lack) { hapticTap('medium'); return lack; } // pas de hache : ni geste, ni bruit, on dit ce qui manque
   if (!s.combat && workTry(app, it, o, pm, x, ty, z)) return ''; // couper, miner : le moteur mène l'ouvrage coup par coup (hero_work_fx.js)
+  if (s.net) s.net.tell({ k: 'act', it: { kind: it.kind, idx: it.idx, sidx: it.sidx, id: it.id, x: it.x, y: it.y, sub: it.sub }, o: it.opt || (it.menu && it.menu[0] ? it.menu[0].k : '') }); // l'hôte le refait pour de bon (online_host.js)
   const yard = arteryRun(app, it, o, pm, x, ty, z); if (yard !== null) return yard; // rebâtir un pont : les tours de main s'enchaînent, la paie va en bourse (artery_fx.js)
   if (it.kind === 'train') return trainRun(app, it); // s'exercer : le corps se place, les coups s'enchaînent (train_fx.js)
   if (it.kind === 'way') return wayRun(app, it); // sentier, route, parvis : le corps suit le front du chantier (way_fx.js)
@@ -146,7 +147,7 @@ function run(app, it, pm, x, z) {
   }
   if (dom && it.kind === 'moot' && !it.opt && mootSheet(app, it)) return ''; // prendre la parole sur la place (moot_fx.js)
   if (dom && it.kind === 'board' && !it.opt) { openBoard(app, it.place); return ''; } // panneau d'affichage : les feuilles clouées (ui_board.js)
-  if (pickTry(app, it, o)) return ''; // serrure fermée : le mini-jeu de crochetage, ou le refus dit (pick_fx.js)
+  if (!s.net && pickTry(app, it, o)) return ''; // serrure fermée : le mini-jeu de crochetage, ou le refus dit (pick_fx.js)
   if (it.kind === 'use') return showUse(app, useAct(s, s.playerIdx, it, it.opt), t0); // s'asseoir, dormir, regarder dedans, prendre (obj_use.js, use_fx.js)
   if (it.kind === 'drain') return drainFx(app, it, pm); // descendre à l'égout, en remonter (drain_fx.js)
   if (it.kind === 'mine') return mineFx(app, it); // entrer dans la mine, en sortir, l'échelle (mine_fx.js)

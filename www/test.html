@@ -1751,15 +1751,14 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> en ligne : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('online_sock', 'online_pass', 'online_room', 'online_isle', 'online_duel'); ALL.push('online_sock', 'online_pass', 'online_room', 'online_isle', 'online_duel', 'online_ui', 'online_play');
+CORE.push('online_sock', 'online_room', 'online_host', 'online_mirror'); ALL.push('online_sock', 'online_room', 'online_play', 'online_host', 'online_mirror', 'ui_guests');
 Object.assign(EXPORTS, {
   online_sock: 'SOCK openSock',
-  online_pass: 'PASS packPass readPass',
   online_room: 'ROOM roomCode openRoom',
-  online_isle: 'ISLE isleClock landing makeIsle isleRules isleTick peerOf peerIn peerOut peerGo',
-  online_duel: 'DUEL duelAsk duelReply duelMsg duelQuit duelLeft duelNext duelTick',
-  online_ui: 'isleUi',
-  online_play: 'NET netPlay' });
+  online_play: 'NET netPlay',
+  online_host: 'HOST openHost closeHost guestSweep guestIn guestOut guestWalk stepGuests guestDo',
+  online_mirror: 'MIRROR packSnap openSnap knownAt packWorld applyWorld mirrorTick',
+  ui_guests: 'renderGuests' });
 // <<< en ligne
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -3677,7 +3676,7 @@ await test('Réglages de l\'appareil : ils suivent le joueur d\'une partie à l\
   const main = await src('main'), menus = await src('ui_menus'); assert(/Object\.assign\(s\.settings, app\.prefs\)/.test(main) && main.indexOf('app.prefs)') < main.indexOf('initRenderer(') && /sleepSave = \(\) => \{ savePrefs\(s\.settings\)/.test(main) && /el\.onchange = \(\) => savePrefs/.test(await src('ui_system')), 'posés avant la première image, gardés à chaque changement et quand on quitte');
   assert(/s\.settings\.low = t;/.test(await src('render3d')) && /tier: s\.settings\.low \?\? s\.settings\.tier/.test(main) && /st\.low \?\? st\.tier, \(v\) => \{ st\.tier = v; delete st\.low;/.test(await src('ui_system')) && !P.PREFS.includes('low'), 'la qualité baissée par la garde de cadence reste à cette partie, jamais à l\'appareil');
   assert(/st\.saveSeq = Math\.max\(st\.saveSeq \| 0, s\.saveSeq \| 0\); await leave\(/.test(main) && /reset: \(\) => leave\(resetCampaign\)/.test(main), 'partie importée ou effacée : celle en cours ne s\'écrit plus par-dessus');
-  assert(/if \(app\.creating && name !== 'sys'\) return null/.test(menus) && /app\.creating \|\| net \? \['sys'\]/.test(menus), 'pendant la reprise : Réglages seuls'); assert(/minmax\(0,1fr\)/.test(await src('ui_newhero')), 'neuf teintes tiennent sur un petit écran');
+  assert(/if \(app\.creating && name !== 'sys'\) return null/.test(menus) && /app\.creating \? \['sys'\]/.test(menus), 'pendant la reprise : Réglages seuls'); assert(/minmax\(0,1fr\)/.test(await src('ui_newhero')), 'neuf teintes tiennent sur un petit écran');
 });
 await test('Premières minutes : un seul indice, à la première interaction, désactivable ; rien d\'autre ne s\'affiche', async () => {
   const Hn = await import(SRC + 'hints.js'), s = createWorldState(9); assert(Hn.firstHint(s, false) === '' && Hn.firstHint(s, true) === Hn.FIRST_HINT && Hn.firstHint(s, true) === '' && Hn.FIRST_HINT.length < 110 && s.settings.seen === 1, 'une fois, au premier geste');
@@ -18751,8 +18750,7 @@ await test('Lot 234 à 240, contre-relecture : le nouveau chef des voleurs n\'es
 });
 // <<< tests du lot 234 à 240
 // >>> tests de l'île en ligne (online_*.js) : un faux serveur Realtime, une horloge simulée, plusieurs téléphones dans la même page
-async function isleNet() {
-  const HS = M.hero_start || await import(SRC + 'hero_start.js'), SC = M.sim_core || await import(SRC + 'sim_core.js');
+function isleHub() {
   let T = 1.8e12, sent = 0; const Q = [], chans = new Map(), later = (f, ms) => { const h = { f, at: T + ms }; Q.push(h); return h; }, stop = (h) => { const i = Q.indexOf(h); if (i >= 0) Q.splice(i, 1); };
   const adv = (ms) => { const end = T + ms; for (;;) { Q.sort((a, b) => a.at - b.at); if (!Q.length || Q[0].at > end) break; const h = Q.shift(); T = Math.max(T, h.at); h.f(); } T = end; };
   class WS {
@@ -18765,37 +18763,38 @@ async function isleNet() {
       else if (m.event === 'broadcast') this.all({ topic: m.topic, event: 'broadcast', payload: m.payload }); }
     close() { this.readyState = 3; const C = chans.get(this.tp); if (C && C.delete(this)) this.all({ topic: this.tp, event: 'presence_diff', payload: { joins: {}, leaves: { [this.k]: { metas: [{}] } } } }); if (this.onclose) this.onclose(); }
   }
-  const at = (s, i) => { const n = M.state.getNpc(s, i, {}); return [n.gridX, n.gridY, n.hp]; };
-  const player = (name, k, code = '') => {
-    const src = M.state.createWorldState(7); M.state.dispatchIntent(src, { type: 'spawn', npc: { bitFlags: 2, level: 3, maxHp: 90 } }); src.ext[0] = { ...HS.heroExt({ name, sex: k & 1, skin: k % 6, hair: 'long', hairCol: 2, beard: 'full' }), gear: { weapon: ['sword_iron', 'axe_iron', 'spear_iron'][k % 3], armor: null } };
-    const p = M.online_pass.readPass(JSON.parse(JSON.stringify(M.online_pass.packPass(src, 0)))), id = 'p' + k, s = M.online_isle.makeIsle(p, { now: () => T, salt: k * 77, id }); SC.installSim(s); const [x, y] = at(s, 0), P = { s, id, name, ev: [], at: () => at(s, 0), see: (o) => (s.net.ids.has(o.id) ? at(s, s.net.ids.get(o.id)) : null) };
-    P.r = M.online_room.openRoom({ url: 'https://x', key: 'k', id, code, pass: p, at: [x, y], WS, now: () => T, later, stop, on: { join: (i, q, a, b) => M.online_isle.peerIn(s, i, q, a, b), leave: (i) => M.online_isle.peerOut(s, i), go: (i, ...a) => M.online_isle.peerGo(s, i, ...a), msg: (i, e, m) => { if (e === 'duel') M.online_duel.duelMsg(s, i, m); }, state: () => {} } });
-    s.net.say = (e, m) => P.r.say(e, m); P.step = () => { SC.simTick(s); P.r.step(); P.ev.push(...s.events.splice(0)); }; P.walk = (a, b) => { M.state.setNpc(s, 0, { gridX: a, gridY: b }); P.r.walk(a, b, 0, 0); }; return P;
-  };
-  return { player, run: (ms, L, f) => { for (let t = 0; t < ms; t += 100) { adv(100); for (const p of L) { p.step(); if (f) f(p); } } }, sent: () => sent };
+  const open = (id, code, o = {}) => { const L = []; const R = M.online_room.openRoom({ url: 'https://x', key: 'k', id, code, card: o.host ? { sd: 7, n: id } : { p: { name: id } }, ...o, WS, now: () => T, later, stop, on: { state: (k) => L.push(k), join: (i, x) => L.push('+' + i + ':' + x.p.name), leave: (i) => L.push('-' + i), host: (h) => L.push('hôte ' + h.n + h.sd), msg: (i, e, x) => L.push([i, e, x]) } }); return { R, L }; };
+  return { open, adv, sent: () => sent };
 }
-await test('En ligne : passeport borné, rien d\'inconnu ne passe ; quatre par salon, le cinquième ailleurs ; code d\'ami à part ; la même île à la même heure', async () => {
-  const { readPass } = M.online_pass, { roomCode } = M.online_room, base = { v: 1, n: 'Ana', b: [0, 1, 0, 1, 0], g: ['sword_iron', null, null, null], c: [3, 90, 104, 88, 0] };
-  assert(readPass(base).n === 'Ana' && !readPass(null) && !readPass({ ...base, v: 2 }) && !readPass({ ...base, g: 'x' }), 'lu ou refusé'); const w = readPass({ ...base, n: '<img src=x>'.repeat(9), g: ['constructor', '__proto__', 'sword_iron', 7], c: [1e9, -5, NaN, 'a', 99], b: [9, 99, -3, 1e9, {}] });
-  assert(w.g.every((k) => k === null) && w.c[0] === M.online_pass.PASS.LVL && w.c[1] === 60 && w.c.every(Number.isFinite) && w.n.length <= 16 && !/[<>]/.test(w.n), 'borné : ' + JSON.stringify(w)); assert(roomCode.clean('K7-m2 ') === 'k7m2' && roomCode.clean('1234') === '' && roomCode.clean('ab') === '' && /^[a-z0-9]{4}$/.test(roomCode(987654321)), 'codes');
-  const N = await isleNet(), L = ['Aldric', 'Brune', 'Corwin', 'Dalia', 'Edric'].map((n, k) => N.player(n, k)); N.run(3000, L); assert(L.slice(0, 4).every((p) => p.r.n === 1 && p.r.peers.size === 3) && L[4].r.n === 2 && L[4].r.peers.size === 0, 'salons ' + L.map((p) => p.r.n + ':' + p.r.peers.size));
-  assert(L.every((p) => p.s.minute === L[0].s.minute && p.s.seed === 7 && !p.s.w) && L[0].s.npcCount === 4, 'même heure, aucun habitant'); assert(L[1].see(L[0]).join() === L[0].at().join(), 'vu à sa place'); const [x, y] = L[0].at(), d = [[1, 0], [0, 1], [-1, 0], [0, -1]].find(([a, b]) => !L[0].s.blocked(x + a, y + b, 0)); L[0].walk(x + d[0], y + d[1]); N.run(3000, L); assert(L[2].see(L[0]).join() === L[0].at().join(), 'son pas suivi');
-  L[1].r.close(); N.run(500, L.filter((p) => p !== L[1])); assert(!L[0].see(L[1]), 'parti'); const f = [N.player('Fanny', 5, 'k7m2'), N.player('Guy', 6, 'k7m2')]; N.run(1500, f); assert(f.every((p) => p.r.peers.size === 1) && L[0].r.peers.size === 2, 'entre amis');
+async function isleTwo() { // l'île de l'hôte et son reflet chez un invité, l'une après l'autre, sans réseau
+  const SC = M.sim_core || await import(SRC + 'sim_core.js'), H = M.online_host, W = M.online_mirror, { getNpc, setNpc } = M.state, s = M.state.createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const t = M.settlement.SETTLEMENTS[0], ev = [], q = (w, i) => { const n = getNpc(w, i, {}); return [n.gridX, n.gridY]; }; setNpc(s, s.playerIdx, { gridX: t.x, gridY: t.y }); s.taps.push((_, e) => ev.push(...e)); const run = (n) => { for (let k = 0; k < n; k++) { SC.simTick(s); M.state.drainSimEvents(s); } }; run(60);
+  const h = H.openHost(s), me = s.playerIdx, i = (h.tick = H.stepGuests, H.guestIn(s, 'ami', { name: 'Brune', sex: 1, gear: 'x', copper: 999 })); h.base = W.knownAt(s); const L = JSON.parse(JSON.stringify(W.packSnap(s, i))), g = await W.openSnap(L); M.collide.installCollide(g, M.grid.getCell); SC.installSim(g); g.taps.length = 0; g.net = { id: 'ami', age: 0, tick: W.mirrorTick }; let big = 0;
+  const go = (n) => { for (let k = 0; k < n; k++) { run(5); for (let j = 0; j < 5; j++) SC.simTick(g); const x = JSON.stringify(W.packWorld(s, ev.splice(0))); big = Math.max(big, x.length); W.applyWorld(g, JSON.parse(x)); } };
+  const off = () => { const [x, y] = q(s, i); let d = 0, n = 0, why = ''; for (let k = 0; k < s.npcCount; k++) { const a = getNpc(s, k, {}), b = getNpc(g, k, {}); if (Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y)) > W.MIRROR.see) continue; n++; if (JSON.stringify(a) !== JSON.stringify(b)) { d++; why = JSON.stringify([k, Object.keys(a).filter((z) => a[z] !== b[z]).map((z) => [z, a[z], b[z]])]); } } return [d, n, why]; };
+  return { SC, H, W, s, g, h, i, me, go, off, q, L, big: () => big };
+}
+await test('En ligne : on n\'entre que chez qui a ouvert son île ; trois invités, pas un de plus ; version différente, code pris, renvoi et fermeture se disent', async () => {
+  const { roomCode } = M.online_room; assert(roomCode.clean('K7-m2 ') === 'k7m2' && roomCode.clean('ab') === '' && /^[a-z2-9]{4}$/.test(roomCode(987654321)), 'codes');
+  const N = isleHub(), no = N.open('seul', 'zzzz'); N.adv(8000); assert(no.L.join() === 'nobody', 'personne : ' + no.L); const h = N.open('hôte', 'k7m2', { host: true }); N.adv(500); const see = N.open('curieux', 'k7m2', { look: true }); N.adv(500); assert(see.L[0] === 'hôte hôte7' && h.L.join() === 'on', 'regarder n\'est pas entrer ' + h.L); see.R.close();
+  const G = ['ana', 'bo', 'cy', 'dan'].map((n) => { const x = N.open(n, 'k7m2'); N.adv(400); return x; }); N.adv(1000); assert(h.L.filter((x) => x[0] === '+').join() === '+ana:ana,+bo:bo,+cy:cy' && h.R.here === 4 && G[3].L.includes('full'), h.L.join() + ' / ' + G[3].L); const two = N.open('faux', 'k7m2', { host: true }); N.adv(800); assert(two.L.includes('taken') && h.R.state === 'on', 'code gardé par le premier');
+  G[0].R.walk(4, 5, 0); G[0].R.step(true); G[1].R.say('do', { o: 1 }); h.R.say('w', { n: 1 }); h.R.say('snap', { to: 'bo' }); N.adv(300); const got = (x, e) => x.L.filter((m) => Array.isArray(m) && m[1] === e).length; assert(got(h, 'go') === 1 && got(h, 'do') === 1 && got(G[0], 'do') === 0 && got(G[0], 'w') === 1 && got(G[0], 'snap') === 0 && got(G[1], 'snap') === 1, 'chacun ne lit que l\'hôte');
+  for (let k = 0; k < 90; k++) G[2].R.say('do', { k }); N.adv(100); assert(got(h, 'do') <= 1 + M.online_room.ROOM.IN * 2, 'bavard ignoré'); h.R.drop('bo'); assert(h.L.includes('-bo'), 'renvoyé'); N.adv(6000); assert(h.L.filter((x) => x === '+bo:bo').length === 1, 'il ne rentre pas aussitôt'); h.R.close(); N.adv(300); assert(G[0].L.includes('gone'), 'île refermée : ' + G[0].L.filter((x) => typeof x === 'string'));
 });
-await test('En ligne : pas de coup sans accord ; le duel accepté donne les mêmes coups et le même vainqueur des deux côtés, personne ne meurt', async () => {
-  const N = await isleNet(), C = M.combat, D = M.online_duel, RL = M.relations || await import(SRC + 'relations.js');
-  for (const k of [0, 1, 4]) {
-    const a = N.player('Aldric', k), b = N.player('Brune', k + 1), L = [a, b]; N.run(800, L); const [x, y] = b.at(), d = [[1, 0], [0, 1], [-1, 0], [0, -1]].find(([u, v]) => !a.s.blocked(x + u, y + v, 0)); a.walk(x + d[0], y + d[1]); N.run(2000, L);
-    const ib = a.s.net.ids.get(b.id); RL.aggress(a.s, ib); C.enterCombat(a.s, 0); assert(!a.s.combat && !RL.foes(a.s, 0, ib), 'personne ne frappe sans accord'); assert(D.duelAsk(a.s, b.id), 'défi'); N.run(500, L); assert(b.ev.some((e) => e.t === 'duel' && e.k === 'asked') && !b.s.combat, 'demandé');
-    if (k === 0) { D.duelReply(b.s, false); N.run(500, L); assert(!a.s.combat && a.ev.some((e) => e.k === 'refused'), 'refusé'); assert(D.duelAsk(a.s, b.id), 'redemande'); N.run(500, L); } D.duelReply(b.s, true); N.run(500, L); assert(a.s.combat && b.s.combat, 'ouvert'); let off = 0, n = 0;
-    while ((a.s.combat || b.s.combat) && n++ < 3000) N.run(100, L, (p) => { const s = p.s, cb = s.combat; if (!cb) return; if (cb.slots[cb.turn] !== 0) { const T = s.net.duel, o = T.off; D.duelNext(s); off += T.off - o; return; }
-      const t = s.net.duel.other, v = C.previewAction(s, 0, { kind: 'attack', targetIdx: t, part: n % 3 }); if (v.ok && C.execAction(s, 0, { kind: 'attack', targetIdx: t, part: n % 3 }).ok) return; const m = M.state.getNpc(s, 0, {}), q = M.state.getNpc(s, t, {}); if (/range|sight/.test(v.reason) && C.execAction(s, 0, { kind: 'move', x: m.gridX + Math.sign(q.gridX - m.gridX), y: m.gridY + Math.sign(q.gridY - m.gridY) }).ok) return; C.endTurn(s); });
-    N.run(300, L); const end = (p) => p.ev.filter((e) => e.t === 'duel').pop().k; assert([end(a), end(b)].sort().join() === 'lost,won', 'vainqueur ' + end(a) + ' ' + end(b)); assert(off === 0, 'coups corrigés : ' + off); assert(a.at().join() === b.see(a).join() && b.at()[2] === 90 && a.at()[2] === 90, 'debout, au même endroit, entiers'); a.r.close(); b.r.close(); N.run(300, L);
-  }
+await test('En ligne : l\'invité naît vagabond par la création commune, vit sous les lois des habitants, et voit la même île que son hôte', async () => {
+  const X = await isleTwo(), { s, g, h, i, H, go, off, q } = X, { getNpc, setNpc } = M.state, S0 = M.state.createWorldState(7); M.collide.installCollide(S0, M.grid.getCell); X.SC.populateWorld(S0, { name: 'Seul' }); const kit = (w, k) => JSON.stringify([w.ext[k].inv, getNpc(w, k, {}).copper, getNpc(w, k, {}).level]);
+  assert(s.playerIdx === X.me && s.ext[i].name === 'Brune' && s.ext[i].status === 'vagabond' && getNpc(s, i, {}).copper < 20, 'né vagabond, l\'hôte intact'); assert(kit(s, i) === kit(S0, S0.playerIdx) || getNpc(s, i, {}).level === getNpc(S0, S0.playerIdx, {}).level, 'aucun avantage : ' + kit(s, i) + ' ' + kit(S0, S0.playerIdx)); assert(g && g.playerIdx === i && g.quests.length === 0 && !g.fog.some(Boolean), 'sa carte est blanche');
+  const a0 = getNpc(s, i, {}); go(80); let o = off(); assert(o[0] === 0 && o[1] > 5, 'écarts ' + o); const P = [], B = [[1, 0], [0, 1], [-1, 0], [0, -1]]; const seen = new Set([q(g, i).join()]); for (let k = 0; k < 8; k++) for (const [x, y] of B) { const u = q(g, i); if (seen.has([u[0] + x, u[1] + y].join())) continue; M.state.dispatchIntent(g, { type: 'move', idx: i, dx: x, dy: y }); const v = q(g, i); if (v.join() !== u.join()) { P.push(...v); seen.add(v.join()); break; } } assert(P.length > 3, 'il marche ' + JSON.stringify(P) + q(g, i) + ' ' + g.playerIdx); H.guestWalk(s, 'ami', P, 0); go(14); assert(q(s, i).join() === q(g, i).join(), 'même case ' + q(s, i) + ' ' + q(g, i));
+  const at = q(s, i); H.guestWalk(s, 'ami', [at[0] + 30, at[1]], 0); go(2); assert(q(s, i).join() === at.join(), 'pas de bond'); assert(!H.guestDo(s, 'ami', { k: 'constructor' }) && !H.guestDo(s, 'ami', { k: 'equip', key: 'sword_steel' }) && !H.guestDo(s, 'ami', null) && !(s.ext[i].inv.sword_steel > 0), 'rien qu\'il n\'ait'); go(360); const a1 = getNpc(s, i, {}); assert(a1.hunger + a1.thirst > a0.hunger + a0.thirst, 'faim et soif'); assert(X.big() < 20000, 'message ' + X.big());
+  let v = -1; for (let k = 0; k < s.npcCount && v < 0; k++) { const n = getNpc(s, k, {}); if (k !== i && k !== s.playerIdx && n.bitFlags & 1 && n.bitFlags & M.data_world.MATH_CAPS.FLAGS.CIVIL && !(s.ext[k] && s.ext[k].peer) && n.maxHp > 30) v = k; } const w = getNpc(s, v, {}); const c = B.find(([x, y]) => !s.blocked(w.gridX + x, w.gridY + y, i)) || [1, 0]; setNpc(s, i, { gridX: w.gridX + c[0], gridY: w.gridY + c[1] });
+  const r = H.guestDo(s, 'ami', { k: 'hit', idx: v }); assert(r && getNpc(s, i, {}).bitFlags & M.data_world.MATH_CAPS.FLAGS.HOSTILE && !(getNpc(s, s.playerIdx, {}).bitFlags & M.data_world.MATH_CAPS.FLAGS.HOSTILE), 'il frappe un habitant : hors la loi, lui seul'); go(30); o = off(); assert(o[0] === 0, 'même mêlée ' + o);
+  const SV = M.save, z = await SV.importSaveFile(SV.exportSaveFile(s)); assert(z.playerIdx === s.playerIdx && getNpc(z, i, {}).bitFlags & 1, 'gardé avec la partie'); H.guestSweep(z); assert(!(getNpc(z, i, {}).bitFlags & 1) && z.ext[i].aw > 0 && getNpc(z, z.playerIdx, {}).bitFlags & 1, 'rechargée sans lui : absent, l\'hôte debout');
+  H.guestOut(s, 'ami'); assert(!(getNpc(s, i, {}).bitFlags & 1) && !h.ids.size && H.guestIn(s, 'ami', { name: 'Autre' }) === i && s.ext[i].name === 'Brune', 'revenu dans le même corps'); setNpc(s, i, { bitFlags: M.data_world.MATH_CAPS.FLAGS.DEAD, hp: 0 }); H.guestOut(s, 'ami'); assert(H.guestIn(s, 'ami', { name: 'Autre' }) !== i, 'mort : une autre vie');
 });
-await test('En ligne : la partie solo n\'est ni lue ni écrite ; la clé du jeu est publique ; l\'île se demande une fois ; les accès n\'ouvrent que les salons', async () => {
+await test('En ligne : la partie de l\'invité n\'est ni lue ni écrite ; clé publique seulement ; rien d\'exécutable ne vient d\'un autre téléphone ; l\'île se demande une fois', async () => {
   const main = await src('main'), play = await src('online_play'), boot = await src('boot'); assert(/const keep = .*\|\| s\.net \?/.test(main) && /has = net \? null : await loadLocalTlv/.test(main) && !/saveLocalTlv|exportSave|indexedDB/.test(play) && /&& !net\) \{ dozeOff/.test(main), 'aucune sauvegarde depuis l\'île');
-  assert(/sb_publishable_/.test(play) && !/service_role|sb_secret_|eyJ/.test(play + (await src('online_sock')) + (await src('online_room'))), 'aucune clé secrète'); assert(/removeItem\(ISLE\)/.test(boot) && /ENCHANTIA_SEED = 7/.test(boot) && M.online_isle.ISLE.SEED === 7, 'lue une fois, même graine');
+  assert(/sb_publishable_/.test(play) && !/service_role|sb_secret_|eyJ/.test(play + (await src('online_sock')) + (await src('online_room'))), 'aucune clé secrète'); assert(/removeItem\(ISLE\)/.test(boot) && /ENCHANTIA_SEED = net\.seed/.test(boot), 'lue une fois, graine de l\'hôte');
+  const { read } = M.online_sock.openSock, o = read('{"a":"\\u003cimg src=x>","__proto__":{"z":1},"b":[1,"ok"]}'); assert(o.a === 'img src=x' && !o.z && o.b[1] === 'ok' && !({}).z, JSON.stringify(o));
 });
 // <<< tests de l'île en ligne
 const ok = results.filter((r) => r[0]).length;

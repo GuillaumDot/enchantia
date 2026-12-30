@@ -34,7 +34,6 @@ export function sideOf(s, i, n) {
 
 // a et b sont-ils ennemis ? Hors-la-loi et bêtes sauvages contre tous les autres camps ; bourg contre héros seulement s'il y a rancune.
 export function foes(s, a, b) {
-  if (s.net) { const D = s.net.duel; return !!D && a !== b && (a === D.a || a === D.b) && (b === D.a || b === D.b); } // en ligne : les deux du duel, personne d'autre
   const sa = sideOf(s, a), sb = sideOf(s, b);
   if (sa === sb) return sa === SIDE.WILD && !!foes.wild && foes.wild(s, a, b); // sur l'île PvP, les camps se battent entre eux (pvp_near.js)
   if (sa <= 1 && sb <= 1) return isFeud(s, sa === 1 ? a : b);
@@ -98,7 +97,6 @@ export function draft(s, i) {
 
 // Le héros (ou by, des siens) désigne t comme cible avant d'engager : une bête visée se sait attaquée (elle sera du combat, pour fuir ou se défendre).
 export function aggress(s, t, by = s.playerIdx) {
-  if (s.net) return false; // en ligne : pas de coup sans accord (online_duel.js)
   if (t == null || t < 0 || t >= s.npcCount || inParty(s, t)) return false;
   if (!s.combat) opener(s, by, t); // il prend l'avance de l'agresseur ; t, s'il ne l'a pas vu venir, est pris sur le vif (initiative.js)
   const n = getNpc(s, t, O); if (!(n.bitFlags & FL.BEAST) || !(n.bitFlags & FL.ALIVE)) { if (n.bitFlags & FL.ALIVE) aggress.truce(s, by, t); return false; }

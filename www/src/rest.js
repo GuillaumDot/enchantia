@@ -39,6 +39,7 @@ export function wakeCause(s) {
 // Fait passer `mins` minutes d'un bloc. o.asleep : dormeurs (drapeau ASLEEP le temps du bloc) ; o.wake(s) -> cause qui interrompt.
 // Retourne { mins (réellement passées), woke (cause ou '') }. Chaque aube franchie émet 'day' (main.newDay).
 export function passTime(s, mins, o = {}) {
+  if (s.net) return { mins: 0, woke: '' }; // chez un ami, l'heure est la sienne
   const who = o.asleep || [], t0 = s.day * 1440 + s.minute;
   s.bunk = who; flag(s, who, true);
   let left = Math.max(0, mins | 0), woke = '';

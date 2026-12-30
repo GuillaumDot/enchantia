@@ -115,7 +115,7 @@ function refresh(app, T, mine) {
   const cl = pv('cling'); if (cl && (cl.ok || cl.let || cl.reason === 'ap' || cl.reason === 'range')) L.push({ key: 'cling', grp: 'cling', label: cl.let ? 'Lâcher' : 'S\'accrocher', ap: cl.ap || CLING.ap, css: ICO.cling, off: !mine || cl.reason === 'ap', tip: cl.let ? 'Se laisser glisser au sol' : tip(cl) || 'Au cou de la wyrm : +25 pour la frapper' }); // geste du moment sous le pouce, après Relever (act_pick, cling.js)
   L.push({ key: 'shove', grp: 'shove', label: 'Pousser', ap: ws && !ws.far ? ws.ap : ENV.shoveAp, hit: hitOf(sh), css: ICO.shove, off: !mine || !sh || (!sh.ok && sh.reason !== 'range') || !!(ws && ws.far), tip: ws && !ws.far ? ws.tip : 'Dans le feu, l\'eau ou contre un mur : il le paie' });
   L.push({ key: 'use', grp: 'use', label: 'Utiliser', ap: C.AP_FLOOR_ACTION, icon: 'icon_bag', off: !mine || ap < C.AP_FLOOR_ACTION, tip: 'L\'objet rapide (soin, potion, vivres)' });
-  return (T.list = s.net ? L.filter((a) => /^(attack|guard|watch|go|shove)$/.test(a.key)) : L); // duel en ligne : l'arme et la garde
+  return (T.list = L);
 }
 
 // Tous les gestes du tour (main.hudView -> ui_hud -> act_pick.pickCombat).

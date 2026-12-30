@@ -41,17 +41,17 @@ function slots() { // octets des emplacements A et B (base « enchantia », maga
 
 export async function bootSeed() { // fixe globalThis.ENCHANTIA_SEED et la rend
   let net = null; try { net = JSON.parse(sessionStorage.getItem(ISLE)); sessionStorage.removeItem(ISLE); } catch (e) { /* stockage de session refusé */ }
-  if (net && net.pass) { globalThis.ENCHANTIA_NET = net; return (globalThis.ENCHANTIA_SEED = 7); } // l'île en ligne : le même monde pour tous (online_isle.js ISLE.SEED), lu une seule fois
+  if (net && net.code) { globalThis.ENCHANTIA_NET = net; return (globalThis.ENCHANTIA_SEED = net.seed >>> 0); } // l'île d'un ami : ses bourgs naissent de sa graine (online_play.js), lu une seule fois
   if (globalThis.ENCHANTIA_SEED != null) return globalThis.ENCHANTIA_SEED >>> 0;
-  let seed = (Date.now() ^ 0x5eed) >>> 0, again = false;
-  try { again = sessionStorage.getItem(FLAG) === '1'; sessionStorage.removeItem(FLAG); } catch (e) { /* stockage de session refusé */ }
-  if (again) globalThis.ENCHANTIA_NEW = true;
+  let seed = (Date.now() ^ 0x5eed) >>> 0, again = '';
+  try { again = sessionStorage.getItem(FLAG); sessionStorage.removeItem(FLAG); } catch (e) { /* stockage de session refusé */ }
+  if (again) globalThis.ENCHANTIA_NEW = again;
   else { const best = (await slots()).map(seedOf).filter(Boolean).sort((a, b) => b.seq - a.seq)[0]; if (best) seed = best.seed; }
   return (globalThis.ENCHANTIA_SEED = seed);
 }
 bootSeed.of = seedOf;
-bootSeed.online = (net) => { try { sessionStorage.setItem(ISLE, JSON.stringify(net)); } catch (e) { return false; } return true; }; // { pass, code } pour la page suivante, que main.js recharge
-bootSeed.again = () => { try { sessionStorage.setItem(FLAG, '1'); } catch (e) { return false; } location.reload(); return true; }; // monde neuf : recharger avec une autre graine
+bootSeed.online = (net) => { try { sessionStorage.setItem(ISLE, JSON.stringify(net)); } catch (e) { return false; } return true; }; // { code, seed } pour la page suivante, qui se recharge
+bootSeed.again = (how = '1') => { try { sessionStorage.setItem(FLAG, how); } catch (e) { return false; } location.reload(); return true; }; // monde neuf : recharger avec une autre graine ; 'friend' : la création s'ouvre sur « Chez un ami »
 
 
 function world() { // le vrai navigateur : page, stockage de session (peut être refusé), service worker, caches

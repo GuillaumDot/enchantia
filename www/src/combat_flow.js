@@ -1,7 +1,6 @@
 // www/src/combat_flow.js — Rythme lisible du combat (BG3 / Gothic) : un acteur à la fois, intention annoncée, actions espacées,
 // déplacement case par case (1 PA / case, 2 en montée ou dans la neige), fin de tour auto à 0 PA, hit-stop gradué. Personne ne frappe
 // avant que son personnage soit réellement arrivé sur sa case (settled). Décisions des PNJ : combat_ai.js.
-import { duelNext } from './online_duel.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { previewAction, execAction, endTurn } from './combat.js';
@@ -124,11 +123,6 @@ function aiPhase(app, F, cur) {
   F.t = r === 'move' ? (pl && pl.run ? PACE.step : PACE.move) : Math.max(T(PACE.attack), famOf(armOf(s, cur).base) === 'ranged' ? PACE.loose : 0); return F;
 }
 
-function netPhase(app, F, cur) { // duel en ligne : ses gestes arrivent par le réseau, joués ici au même rythme (online_duel.js)
-  const s = app.state; F.target = s.playerIdx; if (!settled(app, cur) && (F.wait = (F.wait | 0) + 1) < 40) { F.t = 0.05; return F; }
-  F.wait = 0; F.phase = 'act'; const k = duelNext(s); F.t = !k ? 0.1 : k === 'move' ? PACE.move : k === 'end' ? 0 : PACE.attack; return F;
-}
-
 // Appelé à chaque frame (main.frame) : pilote les tours IA au rythme humain + dessine l'UI de combat.
 export function stepCombatFlow(app, dt) {
   const s = app.state, cb = s && s.combat, F = flow(app);
@@ -141,7 +135,7 @@ export function stepCombatFlow(app, dt) {
   drawCombatUi(app, dt, F); drawTactics(app, dt, F);
   if ((F.t -= dt) > 0) return F;
   if (!alive(s, cur)) { endTurn(s); return F; }
-  return cur === s.playerIdx ? playerPhase(app, F, cb) : s.net ? netPhase(app, F, cur) : aiPhase(app, F, cur);
+  return cur === s.playerIdx ? playerPhase(app, F, cb) : aiPhase(app, F, cur);
 }
 
 const HS = { hit: 0.07, crit: 0.13, kill: 0.17 }; // hit-stop gradué (s)

@@ -26,7 +26,7 @@ function toast(app, text) {
 // Dans interact_fx.run : it (option o) est-il un ouvrage que mène le moteur ? Vrai : l'ouvrage est lancé, le geste tenu.
 export function workTry(app, it, o, pm, x, y, z) {
   const s = app.state; if (it.kind !== 'env' || (o !== 'chop' && o !== 'mine')) return false;
-  const rig = pm && pm.userData.rig, w = heroWork(s, it, o, { loot: typeof document !== 'undefined', anim: !!(rig && rig.flow) });
+  const rig = pm && pm.userData.rig, w = heroWork(s, it, o, { loot: typeof document !== 'undefined' && !s.net, anim: !!(rig && rig.flow) });
   if (!w) return false;
   W.app = app; TOUCH.strike = strike; app.ia.sync = 0; app.ia.key = '';
   if (pm) playGesture(app, pm, it, o, 'forge_hammer', x, y, z, { keep: () => activeWork(s, s.playerIdx) === w });

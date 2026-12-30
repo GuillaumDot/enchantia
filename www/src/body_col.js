@@ -42,7 +42,6 @@ export function isBodySolid(s, idx) {
   if (!s || !s.dv || idx < 0 || idx >= s.npcCount) return false;
   const b = idx * ST, f = s.dv.getUint32(b + 32, true);
   if (!(f & FL.ALIVE) || (f & (FL.DEAD | FL.CARCASS | FL.GHOST))) return false;
-  if (s.net && s.ext[idx] && s.ext[idx].peer && !(f & FL.COMBAT)) return false; // en ligne, les joueurs se croisent : personne ne barre la route à personne
   if (f & FL.ASLEEP) {
     const gx = s.dv.getInt16(b + 4, true), gy = s.dv.getInt16(b + 6, true);
     const fu = furnAt(gx, gy);

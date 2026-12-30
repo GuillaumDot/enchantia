@@ -35,12 +35,15 @@ function act(el, app, fn) { // action -> message + rafraîchissement (mesh si l'
 }
 const label = (k) => itemInfo(k).label;
 
+const tell = (s, o) => { if (s.net) s.net.tell(o); }; // invité d'une île : l'hôte refait le geste (online_host.js)
 function doEquip(s, idx, key) {
+  tell(s, { k: 'equip', key });
   const x = equipItem(s, idx, key);
   return { gear: x.ok, ok: x.ok, msg: x.ok ? `${label(key)} équipé` + (x.removed.length ? ` · ${x.removed.map(label).join(', ')} rangé` : '') : 'Impossible : objet manquant' };
 }
-function doUnequip(s, idx, slot) { const x = unequipSlot(s, idx, slot); return { gear: x.ok, ok: x.ok, msg: x.ok ? `${label(x.key)} rangé dans le sac` : '' }; }
+function doUnequip(s, idx, slot) { tell(s, { k: 'strip', slot }); const x = unequipSlot(s, idx, slot); return { gear: x.ok, ok: x.ok, msg: x.ok ? `${label(x.key)} rangé dans le sac` : '' }; }
 function doUse(s, idx, key, app, el) {
+  if (!s.net || !/^(Lire|Écrire)$/.test(itemInfo(key).use)) tell(s, { k: 'use', key });
   const r = itemInfo(key), x = useItem(s, idx, key);
   if (x.read || x.write) { if (app) { (x.read ? openReader(app, key) : openWriter(app)); if (app.readUi && el) app.readUi.onClose = () => { app.readUi.onClose = null; renderInventory(el, app); }; } return { ok: true, msg: '' }; } // écrits : ui_read.js (copie faite : le sac se redessine)
   if (x.ok && !listInventory(s, idx).some((i) => i.key === key) && view.sel === key) view.sel = null;
@@ -118,8 +121,8 @@ function detail(box, el, app, s, idx, items) {
   if (r.slot && !r.equipped) h('button', 'inv-go', btns, 'Équiper').onclick = () => act(el, app, () => doEquip(s, idx, r.key));
   if (r.equipped && r.slot) h('button', '', btns, 'Ranger').onclick = () => act(el, app, () => doUnequip(s, idx, ITEM_SLOTS.find((k) => s.ext[idx].gear[k] === r.key)));
   if (r.use) h('button', 'inv-go', btns, r.use).onclick = () => act(el, app, () => doUse(s, idx, r.key, app, el));
-  if (/^(hide|pelt|sinew)$/.test(r.key) && sackless(s.ext[idx]) && hasBag.need(s.ext[idx].inv).vi >= 0) h('button', 'inv-go', btns, 'Faire un sac').onclick = () => act(el, app, () => { const x = craftRecipe(s, idx, 'hidebag', hasBag.need(s.ext[idx].inv).vi); if (x.ok) view.sel = 'hidebag'; return { gear: x.ok, ok: x.ok, msg: x.ok ? 'Un sac en peau de bête, au dos : tes mains sont libres' : 'Impossible : ingrédients manquants' }; }); // la recette de l'Atelier, sans quitter le Sac
-  const put = (n) => act(el, app, () => { const was = r.equipped && r.n <= n, x = dropItem(s, idx, r.key, n); if (x.ok && r.n <= n) view.sel = null; return { gear: was, ok: x.ok, msg: x.ok ? `${r.label}${x.n > 1 ? ' ×' + x.n : ''} : posé à vos pieds` : '' }; });
+  if (/^(hide|pelt|sinew)$/.test(r.key) && sackless(s.ext[idx]) && hasBag.need(s.ext[idx].inv).vi >= 0) h('button', 'inv-go', btns, 'Faire un sac').onclick = () => act(el, app, () => { const vi = hasBag.need(s.ext[idx].inv).vi; tell(s, { k: 'make', id: 'hidebag', vi, n: 1 }); const x = craftRecipe(s, idx, 'hidebag', vi); if (x.ok) view.sel = 'hidebag'; return { gear: x.ok, ok: x.ok, msg: x.ok ? 'Un sac en peau de bête, au dos : tes mains sont libres' : 'Impossible : ingrédients manquants' }; }); // la recette de l'Atelier, sans quitter le Sac
+  const put = (n) => act(el, app, () => { tell(s, { k: 'drop', key: r.key, n }); const was = r.equipped && r.n <= n, x = dropItem(s, idx, r.key, n); if (x.ok && r.n <= n) view.sel = null; return { gear: was, ok: x.ok, msg: x.ok ? `${r.label}${x.n > 1 ? ' ×' + x.n : ''} : posé à vos pieds` : '' }; });
   h('button', '', btns, 'Poser').onclick = () => put(1); // rien n'est détruit : l'objet reste au sol, visible, à reprendre (ground.js)
   if (r.n > 1) h('button', '', btns, 'Tout poser').onclick = () => put(r.n);
 }

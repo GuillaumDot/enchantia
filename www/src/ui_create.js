@@ -26,11 +26,11 @@ async function creation(root, o, hero) { // première partie : le monde naît (h
   try {
     await o.start('new', cleanHero(hero, o.salt)); await settle(10, 4000);
     ld.remove(); root.classList.add('live');
-    const begin = o.begin; o.begin = (c, net) => { root.remove(); if (begin) begin(c, net); }; o.back = () => location.reload(); newHero(root, o, hero);
+    const begin = o.begin; o.begin = (c) => { root.remove(); if (begin) begin(c); }; o.back = () => location.reload(); newHero(root, o, hero);
   } catch (e) { fail(root, ld, e); }
 }
 
-async function launch(root, o, mode = 'resume') { // partie gardée : relue, puis le noir se lève sur les dormeurs ; ou l'île en ligne
+async function launch(root, o, mode = 'resume') { // partie gardée : relue, puis le noir se lève sur les dormeurs ; ou l'île d'un ami
   const ld = loading(root, mode === 'net' ? 'Vers l\'île…' : 'Retour sur tes pas…'); await frame(); await frame();
   try { await o.start(mode, null); await settle(24, 6000); root.classList.add('out'); setTimeout(() => root.remove(), 1150); if (o.rest && mode !== 'net') o.rest(); } catch (e) { fail(root, ld, e, mode === 'net' ? null : o.again); }
 }

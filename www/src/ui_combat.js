@@ -19,7 +19,7 @@ const INTO = { fire: ' dans le feu', wall: ' contre l\'obstacle', water: ' vers 
 
 export function combatName(s, i) {
   return i === s.playerIdx ? 'Vous' : tagOf(s, i, (j) => { // les siens par leur nom ; trois bandits : Bandit 1, 2, 3 (fight_tale.js)
-    if (s.net && s.ext[j].peer) return s.ext[j].name; if (inParty(s, j)) return mateLabel(s, j); const n = getNpc(s, j, N);
+    if (inParty(s, j)) return mateLabel(s, j); const n = getNpc(s, j, N);
     return n.bitFlags & 256 ? beastName(n, s.ext[j]) : ROLE[npcRole(n, s.ext[j])] || 'Inconnu';
   });
 }

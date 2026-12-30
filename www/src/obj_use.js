@@ -118,6 +118,7 @@ export function useObj(s, i, o, k) {
   if (k === 'sit' || LIE.test(k)) {
     standUp(s, i); const on = [o.id, k === 'sit' ? 0 : 1, n.gridX, n.gridY], e = s.ext[i] || (s.ext[i] = {}); e.on = on; st(s).on.set(i, on);
     s.events.push({ t: 'obj_sit', idx: i, id: o.id, k: o.k, how: on[1], x: o.x, y: o.y, tick: s.tick });
+    if (LIE.test(k) && k !== 'lie' && sleepAt.slow.of(s, i)) return sleepAt.slow(s, i); // invité d'une île ouverte (camp.js)
     if (k === 'sit' || k === 'lie' || i !== s.playerIdx) return { ok: true, text: i === s.playerIdx ? `Tu ${k === 'lie' ? 't\'allonges' : 't\'assois'} sur ${le}. Un pas, ou Action : tu te lèves.` : '' };
     const r = sleepAt(s, i, null, k === 'nap' ? USE.nap : undefined, K === 'bed' ? USE.soft : 0); standUp(s, i); return r; // le héros : la nuit passe d'un coup (camp.js), allongé sur le banc ou dans la charrette
   }

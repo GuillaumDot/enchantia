@@ -6,7 +6,7 @@
 //     on.cast(event, x)    message d'un autre                                      on.down(why)              coupé : la reprise se fait seule
 //     on.fail(why)         refusé pour de bon (accès, salon plein du serveur)
 // Limites du plan gratuit : 200 connexions, 100 messages/s, 5 présences par client et par 30 s ; online_room.js espace ses envois.
-export const SOCK = Object.freeze({ BEAT: 20000, JOIN: 9000, WAIT: [1000, 2000, 5000, 10000], TRIES: 3, MAX: 16000 }); // ms : battement, délai d'entrée, reprises ; refus de suite avant d'abandonner ; signes au plus d'un message reçu
+export const SOCK = Object.freeze({ BEAT: 20000, JOIN: 9000, WAIT: [1000, 2000, 5000, 10000], TRIES: 3, MAX: 40000 }); // ms : battement, délai d'entrée, reprises ; refus de suite avant d'abandonner ; signes au plus d'un message reçu
 
 const DENIED = /unauthorized|not have permission|forbidden|invalid.*(key|jwt)|disabled/i;
 
@@ -29,7 +29,7 @@ export function openSock(o) {
     const tick = () => { if (pend) return drop('silent'); raw('phoenix', 'heartbeat', {}); pend = String(ref); beat = o.later(tick, SOCK.BEAT); }; pend = ''; beat = o.later(tick, SOCK.BEAT); // un battement resté sans réponse : la ligne est morte
   }
   function read(data) {
-    if (typeof data !== 'string' || data.length > SOCK.MAX) return; let m; try { m = JSON.parse(data); } catch (e) { return; }
+    if (typeof data !== 'string' || data.length > SOCK.MAX) return; let m; try { m = openSock.read(data); } catch (e) { return; }
     if (!m || typeof m !== 'object') return; const p = m.payload || {};
     if (m.topic === 'phoenix') { if (m.ref === pend) pend = ''; return; }
     if (m.topic !== topic) return;
@@ -50,3 +50,5 @@ export function openSock(o) {
 
   open(); return S;
 }
+// Ce qui vient d'un autre téléphone n'est que du texte : ni balise (des noms passent par innerHTML), ni prototype.
+openSock.read = (t) => JSON.parse(t, (k, v) => (k === '__proto__' ? undefined : typeof v === 'string' && /[<>]/.test(v) ? v.replace(/[<>]/g, '') : v));

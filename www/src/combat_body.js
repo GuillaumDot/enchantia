@@ -159,7 +159,7 @@ export function fall(s, by, t, dmg = 0, final = false) {
 // Dégâts hors coup d'arme (brûlure, saignement, explosion) : jamais un enfant. by < 0 : personne ne frappe ; blame : à qui la mort revient. true si t tombe.
 export function harm(s, by, t, dmg, why, blame = by) {
   const n = getNpc(s, t, D); if (!(n.bitFlags & FL.ALIVE) || isChild(s, t) || !(dmg > 0)) return false;
-  const hp = Math.max(s.net ? 1 : 0, n.hp - dmg);
+  const hp = Math.max(0, n.hp - dmg);
   s.events.push(by >= 0 ? { t: 'hit', a: by, d: t, dmg, crit: false, part: 0, env: why, tick: s.tick } : { t: 'pain', idx: t, dmg, why, tick: s.tick });
   if (hp) { setNpc(s, t, { hp, actionAnim: 3 }); return false; }
   fall(s, blame, t, dmg, why === 'bleed'); return true;
