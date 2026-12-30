@@ -17,7 +17,8 @@ import { lobItems, CHEM } from './combat_chem.js';
 import { groundMatrix } from './gfx_terrain.js';
 import { talkEntries, doTalk } from './ui_talk.js';
 import { guardUp } from './guard_up.js';
-import { CLING } from './cling.js';
+import { CLING } from './cling.js'; import { stepBreath } from './sf_flow.js';
+const mineOf = (s) => (s.combat.sfm ? stepBreath.open(s) : s.combat.slots[s.combat.turn] === s.playerIdx); // au Souffle, le héros répond pendant la lecture (sf_flow.js)
 
 const C = MATH_CAPS, FL = C.FLAGS, P = {}, N = {}, MAXT = 96, _m = new THREE.Matrix4(), _c = new THREE.Color(), _z = new THREE.Vector3(), DOT = 0.28;
 const svg = (d) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E${d}%3C/svg%3E")`;
@@ -119,14 +120,14 @@ function refresh(app, T, mine) {
 }
 
 // Tous les gestes du tour (main.hudView -> ui_hud -> act_pick.pickCombat).
-export function combatActions(app) { const T = tac(app); return T.list.length || !app.state.combat ? T.list : refresh(app, T, app.state.combat.slots[app.state.combat.turn] === app.state.playerIdx); }
+export function combatActions(app) { const T = tac(app); return T.list.length || !app.state.combat ? T.list : refresh(app, T, mineOf(app.state)); }
 
 combatActions.legend = LEGEND; combatActions.walk = ICO.walk; combatActions.plan = (app) => tac(app).plan; // { strike: coût d'un coup, kept: PA gardés si on finit là, goal: case visée, far: trop loin pour frapper ce tour, aimed: ennemi visé } (ui_ap.js)
 
 // Un geste de l'arc ou du volet : garde, voix (talk:<mot>), relever, soins, porte, lancer (lob:<objet>), pousser. true si le geste est lancé.
 export function doTactic(app, key) {
   const s = app.state, cb = s.combat, F = app.cflow, T = tac(app), me = s.playerIdx; if (!cb || !F) return false;
-  if (cb.slots[cb.turn] !== me) { toast(app, 'Attendez votre tour'); return false; }
+  if (!mineOf(s)) { toast(app, 'Attendez votre tour'); return false; }
   refresh(app, T, true);
   if (key === 'guard' || key === 'watch') { const pv = previewAction(s, me, { kind: key }); if (!pv.ok) { toast(app, WHY[pv.reason]); return false; } F.todo = { kind: key };
     const gu = guardUp(s, me); toast(app, key === 'guard' ? `${gu.word} jusqu'à votre prochain tour : −${gu.pen} pour vous toucher, le premier coup de face perd ${Math.round((1 - gu.keep) * 100)} %` : pv.ranged ? 'Vous guettez : votre flèche part sur le premier ennemi qui bouge à portée' : 'Vous guettez : le premier ennemi qui vient au contact prend un coup'); return true; }
@@ -178,7 +179,7 @@ function paint(app, T) { // cases atteignables avec les PA restants, et ce qu'il
 export function drawTactics(app, dt, F) {
   const s = app.state, cb = s && s.combat, T = tac(app);
   if (!cb) { if (T.on || T.list.length) { T.on = false; T.list = []; T.t = 0; if (T.mesh) T.mesh.visible = false; } return false; }
-  const mine = cb.slots[cb.turn] === s.playerIdx, show = mine && F.phase === 'play' && !F.queue && !F.todo && !!app.ctx && typeof document !== 'undefined';
+  const mine = mineOf(s), show = mine && F.phase === 'play' && !F.queue && !F.todo && !!app.ctx && typeof document !== 'undefined';
   if (T.mesh && !show) T.mesh.visible = false;
   if ((T.t -= dt) > 0 && T.on === show) return show;
   T.t = 0.25; T.on = show; refresh(app, T, mine);

@@ -14,7 +14,7 @@ import { fightPlan } from './fight_ai.js'; import { isMate, orderOf } from './sq
 import { foes, inParty, stillFighting } from './relations.js';
 import { armOf } from './combat_body.js'; import { famOf } from './fight_style.js';
 import { moveRisk } from './combat_react.js';
-import { planMove, planStrike } from './ap_plan.js';
+import { planMove, planStrike } from './ap_plan.js'; import { stepBreath } from './sf_flow.js'; // Le Souffle : tout le monde joue ensemble (réglage « Combat au souffle »)
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, D = {};
 export const PACE = { start: 0.6, telegraph: 0.9, attack: 0.75, move: 0.3, step: 0.26, empty: 0.7, guard: 14, mate: 0.55, next: 0.35, loose: 0.8 }; // loose : la flèche part avant qu'on bande l'arc pour la suivante ; mate : part du temps que prend le tour d'un compagnon ; next : il change de cible
@@ -49,7 +49,7 @@ function settled(app, idx) {
   const n = getNpc(app.state, idx, D); return Math.hypot(m.position.x - n.gridX * 2, m.position.z - n.gridY * 2) < 0.7;
 }
 
-export function myTurn(app) { const s = app.state, cb = s && s.combat; return !cb || cb.slots[cb.turn] === s.playerIdx; }
+export function myTurn(app) { const s = app.state, cb = s && s.combat; return !cb || (cb.sfm ? stepBreath.open(s) : cb.slots[cb.turn] === s.playerIdx); }
 
 // La case visée (F.goal, posée par combatAim) et son aperçu s'effacent : geste lancé, ou « Annuler ». Rend cette case (ap_plan.planMove), ou null.
 export function dropAim(app) {
@@ -126,7 +126,9 @@ function aiPhase(app, F, cur) {
 // Appelé à chaque frame (main.frame) : pilote les tours IA au rythme humain + dessine l'UI de combat.
 export function stepCombatFlow(app, dt) {
   const s = app.state, cb = s && s.combat, F = flow(app);
-  if (!cb) { if (F.cur !== -1) Object.assign(F, { cur: -1, queue: null, todo: null, phase: '', target: -1, aim: -1, goal: null }); drawCombatUi(app, dt, F); drawTactics(app, dt, F); return F; }
+  if (!cb) { if (F.cur !== -1) Object.assign(F, { cur: -1, queue: null, todo: null, phase: '', target: -1, aim: -1, goal: null }); if (app.sfw) stepBreath.off(app); drawCombatUi(app, dt, F); drawTactics(app, dt, F); return F; }
+  if (cb.sfm === undefined) cb.sfm = s.settings && s.settings.souffle ? 1 : 0; // choisi à l'entrée du combat, gardé jusqu'à sa fin
+  if (cb.sfm) { stepBreath(app, dt, F, settled, dropAim); drawCombatUi(app, dt, F); drawTactics(app, dt, F); return F; }
   const cur = cb.slots[cb.turn];
   if (cur !== F.cur || cb.round !== F.round) {
     Object.assign(F, { cur, round: cb.round, phase: 'start', t: PACE.start, target: -1, queue: null, todo: null, wait: 0 }); if (F.goal) dropAim(app);

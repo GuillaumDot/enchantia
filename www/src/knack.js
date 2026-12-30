@@ -144,9 +144,9 @@ const sty = (s, i, key, a, n) => { if (i >= 0 && i < s.npcCount && grows(s, i)) 
 
 // Maladresse : le novice (30 %) ou le débutant (10 %) qui rate son coup, à son tour, perd l'équilibre : 1 PA de moins.
 function fumble(s, a) {
-  const cb = s.combat; if (!cb || cb.over || cb.slots[cb.turn] !== a) return;
+  const cb = s.combat, k = cb && cb.br ? cb.slots.indexOf(a) : cb ? cb.turn : -1; if (!cb || cb.over || k < 0 || cb.slots[k] !== a) return; // Le Souffle (sf_core.js) : tous jouent ensemble
   const r = rankOf(s, a), ch = KN.fumble[r]; if (!ch || ((hash2D(a, s.tick, s.seed ^ 0xF0B1) >>> 0) % 100) >= ch) return;
-  if (cb.ap[cb.turn] > 0) cb.ap[cb.turn]--;
+  if (cb.ap[k] > 0) cb.ap[k]--;
   s.events.push({ t: 'fumble', idx: a, f: famOf(weaponOf(s, a)), r, tick: s.tick });
 }
 

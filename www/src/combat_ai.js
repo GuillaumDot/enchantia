@@ -146,7 +146,11 @@ export function aiAct(s, idx, best) {
     if (pv.ok) return act(s, idx, comboAct(s, idx, best)) || act(s, idx, { kind: 'attack', targetIdx: best, part: 0 }) ? 'attack' : 'done'; // son enchaînement (combo_ai.js)
     return !guarding(s, idx) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done'; // plus assez de PA pour frapper : il se couvre
   }
-  if (pv.reason !== 'range' && pv.reason !== 'sight') return 'done';
+  return pv.reason === 'range' || pv.reason === 'sight' ? aiAct.close(s, idx, best) : 'done';
+}
+// Venir au contact (ou à portée) de best : porte enfoncée, secteur de la meute, détour, pierre lancée ; seul, c'est l'approche du Souffle (sf_core.js).
+aiAct.close = function (s, idx, best) {
+  const cb = s.combat, me = getNpc(s, idx, A), t = getNpc(s, best, B), beast = !!(me.bitFlags & FL.BEAST);
   const nx = me.gridX + Math.sign(t.gridX - me.gridX), ny = me.gridY + Math.sign(t.gridY - me.gridY);
   if (!beast && ((getCell(s.grid, nx, ny) >> 20) & 1) && resolveDoorAction(s, idx, nx, ny, 'bash').ok) return 'door'; // porte fermée sur le chemin : il l'enfonce
   if (beast && packCell(s, idx, best, PC) && (PC.x !== me.gridX || PC.y !== me.gridY) && walkToward(s, idx, PC.x, PC.y)) return 'move'; // la meute se répartit : de face, de flanc, dans le dos (mob_pack.js)
@@ -156,7 +160,7 @@ export function aiAct(s, idx, best) {
   if (walkToward(s, idx, t.gridX, t.gridY) || approach(s, idx, best)) return 'move';
   if (!beast && act(s, idx, { kind: 'throw', targetIdx: best })) return 'throw'; // bloqué : une pierre
   return cheb(me, t) <= 4 && !guarding(s, idx) && act(s, idx, { kind: 'guard' }) ? 'guard' : 'done';
-}
+};
 
 // Fin de tour d'un PNJ : des PA de reste et personne à frapper -> il guette (tir ou coup de vigilance sur le premier qui s'avance).
 export function overwatch(s, idx, best) {

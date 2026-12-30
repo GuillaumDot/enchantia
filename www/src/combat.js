@@ -5,7 +5,7 @@ import { getNpc, setNpc } from './state.js'; import { ghostHit } from './ghosts.
 import { getCell, setCell } from './grid.js'; import { armOf, wound, fall, severLimb, splint, bodyTurn } from './combat_body.js'; import { leave, arrive, face, parry, turnStart } from './combat_react.js'; import { stain, coverHit } from './combat_chem.js'; import { evacuateChildrenToSafety } from './family.js'; import { guardHit } from './combat_guard.js'; import { foes, muster, noteAttack, stillFighting } from './relations.js'; import { afterFight } from './surrender.js'; import { isEnvAct, envPreview, envExec, envMods, reach, moveCost, turnEnv } from './combat_env.js'; import { preCombat, seize, turnSurprise } from './initiative.js';
 
 import { blowMods, afterBlow } from './combat_blow.js'; import { koSkip } from './afflict.js'; // genre du coup, poids, assommer, enduits
-import { withLimb, comboMods, comboAfter } from './combo.js'; // enchaînements ; pied, genou, coude, pommeau, bouclier
+import { sfMods } from './sf_mods.js'; import { withLimb, comboMods, comboAfter } from './combo.js'; // enchaînements ; pied, genou, coude, pommeau, bouclier
 import { occupantAt, swapAfterStep } from './collide.js'; import { faunaTraits } from './fauna.js'; // renard, lynx, chamois, goule : leur cuir et leur dépouille
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {};
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
@@ -46,7 +46,7 @@ function slotOf(cb, idx) { for (let i = 0; i < cb.n; i++) if (cb.slots[i] === id
 export function previewAction(s, actorIdx, act) { return withLimb(s, actorIdx, act, () => preview0(s, actorIdx, act), { ok: false, hit: 0, min: 0, max: 0, ap: 0, reason: 'limb', notes: [] }); }
 function preview0(s, actorIdx, act) {
   const cb = s.combat, a = getNpc(s, actorIdx, A), e = ext(s, actorIdx), slot = cb ? slotOf(cb, actorIdx) : -1;
-  const res = { ok: false, hit: 0, min: 0, max: 0, ap: 0, reason: '', notes: [] }; if (isEnvAct(act)) return envPreview(s, actorIdx, act, slot < 0 ? 99 : cb.ap[slot], res); // pousser, parade, pierre
+  const res = { ok: false, hit: 0, min: 0, max: 0, ap: 0, reason: '', notes: [] }; if (isEnvAct(act)) return sfMods.env(s, actorIdx, act, envPreview(s, actorIdx, act, slot < 0 ? 99 : cb.ap[slot], res)); // pousser, parade, pierre
   if (act.kind === 'move' || act.kind === 'tourniquet' || act.kind === 'heal') {
     res.ap = act.kind === 'move' ? moveCost(s, a.gridX, a.gridY, act.x ?? a.gridX, act.y ?? a.gridY, actorIdx) : C.AP_FLOOR_ACTION; res.ok = slot < 0 || cb.ap[slot] >= res.ap; return res;
   }
@@ -71,6 +71,7 @@ function preview0(s, actorIdx, act) {
   duelMods(s, actorIdx, t, res); blowMods(s, actorIdx, t, w, res, part); comboMods(s, actorIdx, t, res); // attaque combinée, parade de l'arme adverse (mastery.js) ; armure contre tranchant, pointe ou masse, poids porté (combat_blow.js)
   if (part === 1) { res.min = Math.round(res.min * C.HEAD_DMG); res.max = Math.round(res.max * C.HEAD_DMG); } // à la tête : moins sûr, mais il le sent passer
   res.ap = Math.max(C.AP_FLOOR_ACTION, w.ap - m.apRed + (res.apHeft | 0)); // arme trop lourde pour ce bras : un PA de plus ; bois vif : un de moins (arm_heft.js)
+  if (cb && cb.br) sfMods(s, actorIdx, t, act, res); // Le Souffle : le geste, celui d'en face, l'élan (sf_mods.js)
   res.ok = slot < 0 || cb.ap[slot] >= res.ap; if (!res.ok) res.reason = 'ap';
   return res;
 }

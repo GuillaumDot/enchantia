@@ -8,7 +8,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { inParty } from './relations.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, FAR = 24, OWN = new Set(['slots', 'ap', 'bank', 'n', 'undo', 'log', 'over']);
+const FL = MATH_CAPS.FLAGS, N = {}, FAR = 24, OWN = new Set(['slots', 'ap', 'bank', 'n', 'undo', 'log', 'over', 'br']); // br : un souffle à moitié joué ne se garde pas, on relit les corps à la reprise (sf_core.js)
 const plain = (v, d = 0) => v === null || /^(number|string|boolean)$/.test(typeof v) || (d < 4 && typeof v === 'object' && (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype) && Object.values(v).every((q) => plain(q, d + 1)));
 
 export function keepFight(s) {

@@ -113,3 +113,4 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Remparts dans une vraie partie : pieds des guetteurs, sauts, montée du héros, vues | `node tools/pw/rampart.mjs --at 40,52 --hour 10 --follow 40` · `--hero` · `--out dossier` |
 | Murs traversés et murs invisibles, dans une vraie partie (Chromium)… | `node tools/pw/walls.mjs` (options : en-tête du fichier) |
 | Le combat de tools/pw/fight.mjs rejoué dans WebKitGTK (moteur de l'iPhone)… | `/usr/bin/python3.12 tools/wk/fight.py` (options : en-tête du fichier) |
+| Combat au souffle (sf_*.js) sans navigateur : équilibre par affiche contre l'ancien tour par tour, table des gestes, un duel raconté | `node tools/souffle.mjs --n 60` · `--hero lit` · `--moves` · `--log 'épée'` |
