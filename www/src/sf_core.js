@@ -22,6 +22,8 @@ import { MOVES, ATT, CUTS, meet } from './sf_moves.js';
 import { addElan, elanOf, habit, canAct, ELAN } from './sf_mods.js';
 import { readOf } from './sf_read.js';
 import { intend, targetOf } from './sf_mind.js';
+import { bandPlan, pairUp, fallen } from './sf_band.js';
+import { worldBreath, worldOpen } from './sf_world.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, O = {}, OUT = Math.ceil(C.BUBBLE_OUT_M / C.CELL_M);
 export const SF = Object.freeze({ step: 0.26, lead: 0.45, beat: 0.14, late: 0.12, gap: 0.24, clash: 0.1, sur: 3, cut: 0.85, rip: 0.55, dodgeAp: 2, max: 60, steps: 14 });
@@ -33,14 +35,14 @@ const PLAY = { attack: 1, shove: 1 };
 // Le temps se suspend : chacun choisit, le héros lit.
 export function openBreath(s) {
   const cb = s.combat; if (!cb) return null; const br = cb.br || (cb.br = { n: 0 }), me = s.playerIdx, sn = cb.sn || (cb.sn = {});
-  br.n++; br.ph = 'read'; br.t = 0; br.A = {}; br.rd = {}; const late = br.late = cb.sur ? Object.keys(cb.sur).map(Number) : [], seen = br.seen || (br.seen = {});
+  fallen(s); br.n++; br.ph = 'read'; br.t = 0; br.A = {}; br.rd = {}; const late = br.late = cb.sur ? Object.keys(cb.sur).map(Number) : [], seen = br.seen || (br.seen = {});
   for (let k = 0; k < cb.n; k++) {
     const i = cb.slots[k]; if (!seen[i]) { seen[i] = 1; if (!cb.ap[k]) cb.ap[k] = C.AP_TURN; } // accouru en cours de combat (relations.draft)
     if (late.includes(i)) { cb.ap[k] = Math.ceil(C.AP_TURN * INIT.surAp); delete cb.sur[i]; } if (!canAct(s, i)) continue; if (i === me) { cb.turn = k; continue; }
     const a = br.A[i] = intend(s, i); if (late.includes(i)) a.late = 1; // pris au dépourvu : son geste part en retard
   }
-  for (const id in br.A) { const i = +id, a = br.A[i], mate = inParty(s, i); br.rd[i] = mate ? { lvl: 3, k: a.k, fam: MOVES[a.k].fam, fr: MOVES[a.k].fr, on: a.t, c: 100, mate: 1, tell: '' } : late.includes(me) ? { lvl: 0, k: a.k, fam: MOVES[a.k].fam, fr: '?', on: -1, c: 0, tell: '' } : readOf(s, me, i, a); if (!mate) sn[me + '>' + i] = (sn[me + '>' + i] | 0) + 1; }
-  ev(s, 'sf_open', { n: br.n, idx: me }); return br;
+  bandPlan(s); for (const id in br.A) { const i = +id, a = br.A[i], mate = inParty(s, i); br.rd[i] = mate ? { lvl: 3, k: a.k, fam: MOVES[a.k].fam, fr: MOVES[a.k].fr, on: a.t, c: 100, mate: 1, tell: '' } : late.includes(me) ? { lvl: 0, k: a.k, fam: MOVES[a.k].fam, fr: '?', on: -1, c: 0, tell: '' } : readOf(s, me, i, a); if (!mate) sn[me + '>' + i] = (sn[me + '>' + i] | 0) + 1; }
+  ev(s, 'sf_open', { n: br.n, idx: me }); if (br.n === 1) worldOpen(s); return br;
 }
 export const heroIn = (s) => { const cb = s.combat; return !!cb && slotOf(cb, s.playerIdx) >= 0 && canAct(s, s.playerIdx) && !(cb.out && cb.out.has(s.playerIdx)); };
 
@@ -53,7 +55,7 @@ export function answer(s, act, x = {}) {
 }
 export function commit(s, a) {
   const cb = s.combat, br = cb && cb.br; if (!br || br.ph !== 'read') return false; const me = s.playerIdx;
-  if (heroIn(s)) br.A[me] = a || answer(s, null); if (br.A[me] && br.late.includes(me)) br.A[me].late = 1;
+  if (heroIn(s)) br.A[me] = a || answer(s, null); if (br.A[me] && br.late.includes(me)) br.A[me].late = 1; pairUp(s);
   br.ph = 'play'; br.t = 0; ev(s, 'sf_go', { n: br.n, k: br.A[me] ? br.A[me].k : '', idx: me });
   for (const id in br.A) { const i = +id, f = br.A[i]; f.at = i === me ? 0 : 0.02 + (i % 5) * 0.03; f.st = 'go'; f.n = 0; habit(s, i, f.k); }
   return true;
@@ -62,7 +64,7 @@ export function commit(s, a) {
 // Quand part le geste de i : son tempo, son arme, son élan, sa vivacité, ses blessures.
 export function beatOf(s, i, k) {
   const n = getNpc(s, i, A), w = armOf(s, i, n), a = s.combat.br.A[i] || {};
-  const v = MOVES[k].tempo + (w.ap - 3) * 0.7 - elanOf(s, i) * 0.2 - Math.max(-1.5, Math.min(1.5, (initOf(s, i) - 11) / 5)) + (n.injuryFlags & 12 ? 1 : 0) + (n.fatigue > 160 ? 1 : 0) + (a.late ? SF.sur : 0) - (a.press ? 0.3 : 0);
+  const v = MOVES[k].tempo + (w.ap - 3) * 0.7 - elanOf(s, i) * 0.2 - Math.max(-1.5, Math.min(1.5, (initOf(s, i) - 11) / 5)) + (n.injuryFlags & 12 ? 1 : 0) + (n.fatigue > 160 ? 1 : 0) + (a.late ? SF.sur : 0) - (a.press ? 0.3 : 0) + (a.add || 0);
   return SF.lead + Math.max(0.5, v) * SF.beat;
 }
 const actOf = (s, i, a) => a.act || (a.k === 'shove' ? { kind: 'shove', targetIdx: a.t } : { kind: 'attack', targetIdx: a.t, part: 0, sf: a.k });
@@ -88,7 +90,8 @@ function go(s, i, a) {
     const r = me ? (walkToward(s, i, getNpc(s, a.t, B).gridX, B.gridY) ? 'move' : 'done') : aiAct.close(s, i, a.t);
     if (r === 'move' || r === 'door') { a.did = 1; a.at += SF.step; return a; } return end(a, r !== 'done');
   }
-  const b = beatOf(s, i, a.k); a.at = br.t < b ? b : br.t + SF.late + MOVES[a.k].tempo * SF.beat * 0.4; a.st = 'blow'; if (a.t >= 0 && a.t !== i) face(s, i, a.t); return a;
+  if (a.syn !== undefined && br.A[a.syn] && br.A[a.syn].st === 'go' && a.n < SF.steps) { a.at = br.t + 0.08; return a; } // il attend le coup de l'autre
+  const y = a.syn !== undefined ? pairUp.at(s, i, a) : 0, b = Math.max(y, beatOf(s, i, a.k)); a.at = br.t < b ? b : br.t + SF.late + MOVES[a.k].tempo * SF.beat * 0.4; a.st = 'blow'; if (a.t >= 0 && a.t !== i) face(s, i, a.t); return a;
 }
 
 // Le geste porte.
@@ -156,7 +159,7 @@ export function advance(s, to, ready = null) {
 export function closeBreath(s) {
   const cb = s.combat; if (!cb || !cb.br) return null; const br = cb.br, A0 = br.A;
   for (const id in A0) { const i = +id, a = A0[i]; if (i !== s.playerIdx && alive(s, i)) fightPlan.idle(s, i, !!a.did, a.t); }
-  br.ph = 'end'; ev(s, 'sf_close', { n: br.n });
+  br.ph = 'end'; ev(s, 'sf_close', { n: br.n }); worldBreath(s);
   if (!stillFighting(s, cb, OUT) || cb.round > 200) return endTurn(s);
   cb.round++; cb.undo = null; for (let k = 0; k < cb.n; k++) { const i = cb.slots[k]; if (!alive(s, i) || koSkip(s, cb, i)) continue; cb.turn = k; cb.ap[k] = Math.min(C.AP_TURN + C.AP_BANK_PERK, C.AP_TURN + Math.min(getMasteryModifiers(s, i, 'fists').bank, cb.ap[k])); turnEnv(s, cb); turnStart(s, cb); }
   const h = slotOf(cb, s.playerIdx); if (h >= 0) cb.turn = h; if (!stillFighting(s, cb, OUT)) return endTurn(s); return cb;

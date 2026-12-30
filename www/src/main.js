@@ -85,7 +85,7 @@ function frame(t) {
   let dt = Math.min(0.05, (t - app.last) / 1000 || 0); app.last = t;
   app.tk = 1; if (app.fast) { if (!app.state.combat) app.fast = false; else if (!myTurn(app)) dt = Math.min(0.05, dt * 2.5); } // « Accélérer » : le tour des autres passe plus vite, jusqu'à la fin du combat
   if (app.slow > 0) { app.slow -= dt; dt *= app.tk = 0.3; } // ralenti du coup décisif (hit_mark.js)
-  if (app.bk < 1 && !app.dead) dt *= app.bk; if (app.ctx) app.ctx.bk = app.dead ? 1 : app.bk || 1; // le monde retient son souffle pendant qu'on lit les corps (sf_flow.js) ; la caméra garde son temps
+  if (app.still) dt = 0; else if (app.bk < 1 && !app.dead) dt *= app.bk; if (app.ctx) app.ctx.bk = app.dead ? 1 : app.bk || 1; // le monde retient son souffle pendant qu'on lit les corps (sf_flow.js) ; la caméra garde son temps ; app.still : image figée (captures)
   if (app.gpuPaused) return;
   stepWake(app, dt); // paupières (wake_view.js)
   if (app.hitstop > 0) { app.hitstop -= dt; return; } // TactileJuice hitstop 40 ms

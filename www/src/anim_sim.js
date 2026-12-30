@@ -31,6 +31,8 @@ import { feedCling, stepClingFx } from './cling_fx.js'; // accroché au cou de l
 import { stepMobEnv, feedMob2 } from './mob_life_fx.js'; import { MOB2 } from './mob_life.js'; // retraite, curée gardée ; fantômes au ralenti (mobs P2)
 import { stepMore } from './fight_more.js'; import { stepRing } from './fight_ring.js'; import { feedEnd, stepEnd } from './fight_end.js'; // feinte, riposte, esquive, achever ; encerclé, à terre, corps à corps ; désarmé, reddition, fuite (combat P2)
 
+import { stepBodies } from './sf_body.js'; import { feedStage, stepStage } from './sf_stage.js'; // Le Souffle : le geste armé, retenu, lâché
+
 const CM = MATH_CAPS.CELL_M, FL = MATH_CAPS.FLAGS, N = {}, LATE = [];
 const S = { app: null, t: 0, ld: 0 }, SUDDEN = /^(gasp|startle|stumble|raise_blade|cover_head)/, PAIR = /^(handshake|give|take)/; // PAIR : ils se font face tous les deux
 export const SIMANIM = { on: 1, rank: 1, late: 8 }; // réglages (late : gestes retardés gardés au plus)
@@ -103,7 +105,7 @@ function flair(app, s, e) { // le génie qui vient de tuer fait tournoyer sa lam
 export function feedSimAnim(app, ev) {
   S.app = app; if (!SIMANIM.on) return;
   if (!S.ld) { S.ld = 1; loadAnimLinks(); }
-  const s = app.state; feedFight(app, ev); feedEnd(app, ev); feedBeast(app, ev); feedMob2(app, ev); feedP2(app, ev); feedBrag(app, ev); feedCling(app, ev); // coups selon le style et la zone, défense selon le coup, instant du contact (fight_fx.js) ; sidéré, puits, taverne, dispute (talk_more.js)
+  const s = app.state; feedFight(app, ev); feedStage(app, ev); feedEnd(app, ev); feedBeast(app, ev); feedMob2(app, ev); feedP2(app, ev); feedBrag(app, ev); feedCling(app, ev); // coups selon le style et la zone, défense selon le coup, instant du contact (fight_fx.js) ; sidéré, puits, taverne, dispute (talk_more.js)
   const duo = feedDuo(app, ev);
   for (const e of ev) {
     if (duo.has(e)) continue; // joué à deux (duo_fx.js)
@@ -119,7 +121,7 @@ export function feedSimAnim(app, ev) {
 export function stepSimAnim(ctx, s, dt) {
   S.t += dt; if (!SIMANIM.on) return;
   for (let k = LATE.length - 1; k >= 0; k--) { const d = LATE[k]; if ((d.t -= dt) > 0 || (d.w && d.m.parent && !faceToward.ready(d.m, d.w, dt, d.o))) continue; LATE.splice(k, 1); if (S.app) run(S.app, s, d.q, d.i, d.m, !!d.w); }
-  stepFight(ctx, s, dt); stepMore(ctx, s, dt); stepRing(ctx, s, dt); stepEnd(ctx, s, dt); stepBeastEnv(ctx, s, dt); stepMobEnv(ctx, s, dt); stepHeed(ctx, s, dt); stepBrag(ctx, s, dt); stepClingFx(ctx, s, dt); stepHitMarks(ctx, dt); stepEnvTouch(ctx, s, dt); if (ctx.animLive) stepGait(ctx, s, ctx.animLive, dt); // poids, armure, sac : la démarche de chacun (gait_feed.js)
+  if (S.app) { stepBodies(S.app, dt); stepStage(S.app, dt); } stepFight(ctx, s, dt); stepMore(ctx, s, dt); stepRing(ctx, s, dt); stepEnd(ctx, s, dt); stepBeastEnv(ctx, s, dt); stepMobEnv(ctx, s, dt); stepHeed(ctx, s, dt); stepBrag(ctx, s, dt); stepClingFx(ctx, s, dt); stepHitMarks(ctx, dt); stepEnvTouch(ctx, s, dt); if (ctx.animLive) stepGait(ctx, s, ctx.animLive, dt); // poids, armure, sac : la démarche de chacun (gait_feed.js)
   if (ctx.animLive) stepHeroWait(ctx, s, ctx.entityMeshes.get(s.playerIdx + 1), ctx.animLive); // le joueur a lâché les commandes
   stepDuo(ctx, s, dt); // en dernier : la place à deux passe devant celle de l'ouvrage, du mur, du banc
 }

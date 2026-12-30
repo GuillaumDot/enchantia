@@ -111,10 +111,11 @@ export function feedShots(app, ev) {
   if (!cue) {
     if (S.on && S.mode === 'fight' && ev.some((e) => e.t === 'combat_end')) { S.life = Math.min(S.life, S.t + 0.6); S.q.length = 0; }
     if (S.win) { const w = S.win; S.win = null; if (S.on && S.mode === 'fight') S.q = w; else play(S, w); return S.on ? S.kind : null; } // debout, seul : après le dernier coup
-    const q = !(S.on && S.mode === 'fight' && !S.beat) && beatOf(ev, s, cineMode(s)); // un plan d'action en cours n'est pas coupé par une parole
+    const q = !(S.on && S.mode === 'fight' && (!S.beat || S.hold > 1)) && beatOf(ev, s, cineMode(s)); // un plan d'action en cours n'est pas coupé par une parole
     if (q) { S.q = q; nextBeat(S); }
     return S.on ? S.kind : null;
   }
+  if (s.combat && s.combat.sfm && (S.on && S.hold > 1 ? cue.imp < 2.6 : cue.kind !== 'impact')) return S.on ? S.kind : null; // Le Souffle : un seul plan par échange (sf_stage.js), sauf le coup qui achève
   if (S.on && S.hold && cue.kind === 'intent') return S.kind; // l'ouverture du combat va au bout de son dézoom, sauf si un coup tombe
   S.q.length = 0; // l'action passe avant les temps forts parlés
   const same = S.on && S.mode === 'fight' && !S.beat && S.a === cue.a && S.b === cue.b, me = s.playerIdx;

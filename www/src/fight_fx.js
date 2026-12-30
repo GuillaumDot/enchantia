@@ -51,8 +51,11 @@ function defend(m, a, d, metal, dk) { // la défense part ; au contact : les deu
   const R = m.userData.rig; faceToward(m, a.position.x, a.position.z);
   if (fightLate.onDef) d = fightLate.onDef(m, a, d) || d; // parade retenue pour la riposte, esquive qui déplace le corps ou roulade (fight_more.js)
   if (!R.play(m, R.has(d) ? d : 'dodge', rel(m, a))) return;
-  if (metal || PARRY.test(d)) later(LEAD[d] || 0.14, () => { if (m.parent === null) return; if (PARRY.test(d)) deflect(m, a, dk); if (!metal) return; const x = m.position.x + (a.position.x - m.position.x) * 0.35, z = m.position.z + (a.position.z - m.position.z) * 0.35;
-    spawnSparks(S.app.ctx, x, m.position.y + 1.25, z); if (TOUCH.play) TOUCH.play('parry', m); });
+  if (metal || PARRY.test(d)) later(LEAD[d] || 0.14, () => iron(m, a, d, metal, dk));
+}
+function iron(m, a, d, metal, dk) { // lames qui reculent, étincelles
+  if (m.parent === null) return; if (PARRY.test(d)) deflect(m, a, dk || undefined); if (!metal) return; const x = m.position.x + (a.position.x - m.position.x) * 0.35, z = m.position.z + (a.position.z - m.position.z) * 0.35;
+  spawnSparks(S.app.ctx, x, m.position.y + 1.25, z); if (TOUCH.play) TOUCH.play('parry', m);
 }
 
 // Sans geste de série : un coup du style qui montre la zone ordinaire de l'arme (l'épée taille, la dague pique), celle que le cœur a comptée.
@@ -64,12 +67,12 @@ function pick(au, base, key, part) {
 // Une bête frappe : le contact tombe au milieu du temps actif de son geste (mob_pose), elle bondit jusqu'à portée de crocs ou de patte,
 // arrêt sur l'impact pour les deux corps (de près seulement) ; l'homme visé esquive juste avant ; le loup suivant de la meute s'apprête.
 function beastBlow(app, s, e, a, m, blow) {
-  const u = a.userData, R = u.rig, S = SPECIES[u.kind], st = S ? S.atk : /^(wyrm|eel)$/.test(u.kind) ? 'wyrm' : 'bite', t = contactOf(st); if (!m || !R) return;
+  const u = a.userData, R = u.rig, S = SPECIES[u.kind], st = S ? S.atk : /^(wyrm|eel)$/.test(u.kind) ? 'wyrm' : 'bite', H = fightLate.held ? fightLate.held(e, a) : null, t = H ? H.t : contactOf(st); if (!m || !R) return;
   DL.set(e, { t, k: blow ? (blow.f >= 1.2 ? 1 : 0) : 0, back: blow && blow.back, fin: e.fin, limb: e.limb, blow }); LAST.set(e.d, t);
   const hd = R.P && R.P.head && R.rest ? R.rest.get(R.P.head) : null, fz = hd ? (hd.z + (R.info.muz ? R.info.muz[1] : 0.2)) * (a.scale.x || 1) : 0.8; // le bout du museau
-  lunge(a, m, 'beast', '', t, fz + reachZ(st) - 0.6);
+  if (!H) lunge(a, m, 'beast', '', t, fz + reachZ(st) - 0.6);
   if (e.t === 'hit') later(t, () => { halt(m, 0); if (u.lodNear && a.parent !== null) R.hs = MOBP.stop; const v = m.userData; if (v.beast && v.lodNear && v.rig) v.rig.hs = MOBP.stop; });
-  else if (human(m) && !(getNpc(s, e.d, N).bitFlags & FL.ASLEEP)) { DEF.add(e); later(Math.max(0, t - 0.14), () => { if (m.parent !== null) defend(m, a, 'dodge', false, null); }); }
+  else if (human(m) && fightLate.pre && fightLate.pre(e.d)) DEF.add(e); else if (human(m) && !(getNpc(s, e.d, N).bitFlags & FL.ASLEEP)) { DEF.add(e); later(Math.max(0, t - 0.14), () => { if (m.parent !== null) defend(m, a, 'dodge', false, null); }); }
   packCue(app, s, e.a, e.d, t + BSTRIKE[st][1] * 0.5); // le suivant s'apprête quand le premier récupère
 }
 
@@ -78,10 +81,10 @@ function strike(app, s, e, blow) { // un coup (touché, paré ou manqué) d'un h
   if (a && a.userData.beast && a.parent !== null) { beastBlow(app, s, e, a, m, blow); return; }
   if (!human(a)) return;
   const au = a.userData, w = armOf(s, e.a), base = w.base, key = partsOf.key(w); let n = e.clip && au.rig.has(e.clip) ? e.clip : pick(au, base, key, e.part); // le geste de la série (combo.js)
-  const P = fightLate.pick ? fightLate.pick(s, e, a, m, base, n) : null; if (P) n = P; // achever un homme à terre, riposter après une parade (fight_more.js)
+  const H = fightLate.held ? fightLate.held(e, a) : null, P = H ? H.n : fightLate.pick ? fightLate.pick(s, e, a, m, base, n) : null; if (P) n = P; // H : le geste retenu pendant la lecture est déjà parti (sf_body.js) // achever un homme à terre, riposter après une parade (fight_more.js)
   if (au.rig.has(n)) au.strike = n; au.stkM = (e.fin ? 1 : 0) | (e.t === 'miss' ? 2 : 0) | (au.ripK ? 4 : 0); // coup final, coup dans le vide, riposte (strike_fx)
-  const c = au.strike || n, t = contact(au, c), k = blow ? (blow.f >= 2.2 ? 2 : blow.f >= 1.2 ? 1 : 0) : 0, hk = Math.max(k, e.fin || HEAVY.test(c) ? 1 : 0, FINISHER.test(c) ? 2 : 0);
-  DL.set(e, { t, k: Math.max(k, e.fin ? 1 : 0), back: blow && blow.back, fin: e.fin, limb: e.limb, blow }); LAST.set(e.d, t); if (m) lunge(a, m, famOf(base), n, t, zoneAt.reach(key, n));
+  const c = au.strike || n, t = H ? H.t : contact(au, c), k = blow ? (blow.f >= 2.2 ? 2 : blow.f >= 1.2 ? 1 : 0) : 0, hk = Math.max(k, e.fin || HEAVY.test(c) ? 1 : 0, FINISHER.test(c) ? 2 : 0);
+  DL.set(e, { t, k: Math.max(k, e.fin ? 1 : 0), back: blow && blow.back, fin: e.fin, limb: e.limb, blow }); LAST.set(e.d, H ? Math.max(t, LAST.get(e.d) || 0) : t); if (m && !H) lunge(a, m, famOf(base), n, t, zoneAt.reach(key, n));
   if (m && fightLate.onBlow) fightLate.onBlow(a, m, c, t, e); // corps à corps : la main saisit la nuque (fight_ring.js)
   if (e.t === 'hit' && m) { const go = () => { halt(a, hk); halt(m, hk); }; if (t > FIGHTFX.min) later(t, go); else go(); } // hit-stop des deux corps au contact (fight_read.stopOf)
   if (m && human(m)) { const g = gin(m); g.t = S.t; g.part = e.part | 0; g.cut = cutOf(c) | 16; g.rel = rel(m, a); }
@@ -90,6 +93,7 @@ function strike(app, s, e, blow) { // un coup (touché, paré ou manqué) d'un h
   const gk = guarding(s, e.d) ? guardUp(s, e.d).k : ''; // en Parade : le geste dit ce que dit le journal (guard_up.js) : la lame pare, le bouclier bloque
   const d = defendOf(n, e.part, armOf(s, e.d).base, shieldOf(s, e.d) || gk === 'shield', e.t === 'hit' || gk === 'blade', hash2D(e.d, s.tick >>> 4) >>> 0);
   const cc = cutOf(c), mu = m.userData, dk = { k, shield: /^block/.test(d), dl: (mu.hvRate || 1) > (au.hvRate || 1), s: (cc & 2 ? -1 : 1) * (cc & 8 ? -1 : 1), lefty: !!(au.bear && au.bear.hand === 'l') };
+  const pre = fightLate.pre ? fightLate.pre(e.d) : ''; if (pre) { DEF.add(e); if (pre !== 'busy') later(t, () => iron(m, a, pre, e.t === 'miss' && metalOf(n, pre), dk)); return; } // il avait déjà levé sa garde ou quitté sa place
   tireAdd(m, EVADE.test(d) ? 'dodge' : 'parry');
   DEF.add(e); later(Math.max(0, t - (LEAD[d] || 0.14)), () => { if (m.parent !== null) defend(m, a, d, e.t === 'miss' && metalOf(n, d), dk); });
 }
@@ -120,7 +124,7 @@ export function fightLate(app, e, fn) {
   later(d.t, () => { const m = meshOf(app, e.d); if (m && d.k) { m.userData.hitK = Math.max(m.userData.hitK | 0, d.k); if (d.back && !stagger.from(m, meshOf(app, e.a), d.k, BACK)) m.userData.push = 0.45; } fn(); }); // repoussé : il recule à pas comptés (stagger_fx)
   return true;
 }
-fightLate.def = (e) => DEF.has(e);
+fightLate.def = (e) => DEF.has(e); fightLate.time = contact; fightLate.iron = iron; fightLate.lunge = (...a) => lunge(...a); fightLate.defend = (m, a, d) => defend(m, a, d, false, null); fightLate.arm = (w, n) => zoneAt.reach(partsOf.key(w), n); // Le Souffle (sf_body.js)
 fightLate.blow = (e) => { const d = DL.get(e); return (d && d.blow) || null; }; // l'événement « blow » de ce coup : zone, matière, force (hit_mark)
 fightLate.at = (i, fn, plus = 0) => { const t = LAST.get(i); if (!(t > FIGHTFX.min)) return false; later(t + plus, fn); return true; }; // ce qui suit le dernier coup reçu par i (chute, mort)
 

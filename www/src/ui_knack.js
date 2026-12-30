@@ -20,7 +20,7 @@ export function knackBanner(s, e, who) {
     if (who && e.r < 3) return null; // d'un compagnon, on ne retient que doué et génie
     return { key: 'kn' + e.idx + e.f, cls: e.r >= 4 ? 'feat' : '', title: `${who ? who + ' · ' : ''}${F[0]} · ${up(RANK_FR[e.r])}`, text: who ? `${up(RANK_FR[e.r])} ${F[2]}.` : jobText(e.f, e.r) || RANK_SAY[e.r] };
   }
-  if (e.t === 'fumble' && !who) return { key: 'fumble', title: 'Maladresse · −1 PA', text: `${up(RANK_FR[e.r])} ${F[2]} : le coup manqué t'a déséquilibré.` };
+  if (e.t === 'fumble' && !who) return { key: 'fumble', title: s.combat && s.combat.sfm ? 'Maladresse' : 'Maladresse · −1 PA', text: `${up(RANK_FR[e.r])} ${F[2]} : le coup manqué vous a déséquilibré.` };
   return null;
 }
 

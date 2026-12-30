@@ -54,7 +54,7 @@ export function guess(s, i, t, wit, out = {}) {
   const H = habit(s, t), k0 = Object.keys(P0); let n = 0; for (const k of k0) { out[k] = P0[k] * MIND.prior; n += out[k]; }
   H.forEach((k, j) => { if (out[k] !== undefined) { const w = wit * (0.8 + j * 0.35); out[k] += w; n += w; } }); // le plus récent pèse plus
   if (H.length > 1 && H[H.length - 1] === H[H.length - 2]) { const k = H[H.length - 1]; if (out[k] !== undefined) { out[k] += wit * 3; n += wit * 3; } } // il se répète : on l'attend
-  if (elanOf(s, t) >= ELAN.fin) { out.strike += wit * 2; n += wit * 2; }
+  if (elanOf(s, t) >= ELAN.fin) { out.strike += wit * 2; n += wit * 2; } if (guess.more) n += guess.more(s, i, t, wit, out); // un ancien adversaire (sf_world.js)
   for (const k of k0) out[k] /= n; return out;
 }
 
@@ -83,7 +83,11 @@ const J = (k, t, x) => Object.assign({ k, t, via: '' }, x);
 export function intend(s, i) {
   const cb = s.combat, plan = fightPlan(s, i), me = getNpc(s, i, A), e = s.ext[i] || {}, inv = e.inv || {}, beast = !!(me.bitFlags & FL.BEAST);
   if (plan && (plan.run || plan.flee)) return J('flee', -1, { via: 'plan', plan });
-  if (plan && plan.stance) return J('talk', plan.target, { via: 'plan', plan });
+  if (plan && plan.stance) { // le plus fort raisonne, nargue ou se joue : une seule voix à la fois, un souffle sur deux ; sinon il attend, garde haute, ou pique pour rire
+    const R = (cb.rs && cb.rs[i]) || { turns: 0 }, said = Object.values((cb.br && cb.br.A) || {}).some((a) => a.k === 'talk' && a.t === plan.target);
+    if (beast || (!said && !(R.turns & 1))) return J('talk', plan.target, { via: 'plan', plan });
+    return J(plan.stance !== 'spare' && (R.turns + i) & 1 && cheb(me, getNpc(s, plan.target, B)) <= 2 ? 'quick' : 'guard', plan.target);
+  }
   if (plan && (plan.tie || plan.go || plan.heal !== undefined)) return J('care', plan.heal ?? s.playerIdx, { via: 'plan', plan });
   const t = plan ? plan.target : targetOf(s, i);
   if (!beast && !plan) { // une plaie d'abord : le sang, puis la blessure grave si on le laisse respirer

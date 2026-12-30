@@ -17,7 +17,7 @@ export const CINE = Object.freeze({
 });
 export const SHOT_FR = Object.freeze({ epaule: 'par-dessus l\'épaule', contre: 'contre-plongée', plongee: 'plongée', profil: 'travelling latéral', impact: 'plan serré d\'impact',
   champ: 'champ', etal: 'le marchand derrière sa marchandise', deux: 'plan à deux', proche: 'gros plan', read: 'lecture', pick: 'crochetage', large: 'dézoom sur la mêlée',
-  ecoute: 'contre-champ', menace: 'gros plan en contre-plongée', aparte: 'très gros plan', tir: 'dans l\'axe du tir', orbite: 'tour du coup décisif', vainqueur: 'le vainqueur debout', gisant: 'la grue s\'élève au-dessus du mort',
+  ecoute: 'contre-champ', menace: 'gros plan en contre-plongée', aparte: 'très gros plan', tir: 'dans l\'axe du tir', orbite: 'tour du coup décisif', ronde: 'ronde lente', vainqueur: 'le vainqueur debout', gisant: 'la grue s\'élève au-dessus du mort',
   arrivee: 'arrivée', pano: 'panorama', flane: 'à hauteur d\'homme', loin: 'plan d\'ensemble', aplomb: 'à l\'aplomb', voisin: 'un voisin' });
 export const FIGHT_SHOTS = Object.freeze(['epaule', 'contre', 'plongee', 'profil']);
 export const TALK_SHOTS = Object.freeze(['champ', 'deux', 'proche']);
@@ -49,6 +49,8 @@ export function shotPose(k, a, b, side, u, out = {}) {
       tx = mx; tz = mz; ty = my + (a.h + b.h) * 0.4; yaw = yAB + sd * (HALF - 0.2 + 0.38 * e); d = gap * 1.15 + 4.6; el = 0.13 + 0.03 * e; fov = 34; break;
     case 'large': // dézoom d'entrée en combat : grue qui recule et monte au-dessus de toute la mêlée (a, b = les deux combattants les plus éloignés)
       tx = mx; tz = mz; ty = my + 0.6; yaw = yAB + sd * HALF; d = gap * 1.2 + 6 + 3.5 * e; el = 0.6 + 0.16 * e; fov = 40; break;
+    case 'ronde': // Le Souffle : le monde retient son souffle, la caméra tourne lentement derrière l'épaule du héros (a), l'adversaire (b) en face
+      tx = a.x + ax * 0.55; tz = a.z + az * 0.55; ty = my + 0.95; yaw = yAB + PI + sd * (0.5 + 0.5 * u); d = gap * 1.1 + 5.4; el = 0.5; fov = 40; break;
     case 'impact': // plan serré sur celui qui tombe, poussée vers lui
       ty = b.y + b.h * 0.55; yaw = yAB + PI + sd * 0.95; d = 4.3 - 0.9 * e; el = 0.4 + 0.1 * e; fov = 40; roll = -sd * (0.03 + 0.03 * e); break;
     case 'tir': // tir ou jet : derrière le tireur, puis on file le long de la trajectoire jusqu'à la cible

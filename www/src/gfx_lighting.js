@@ -153,4 +153,5 @@ function stepPointLights(ctx, L, dt) { // lanterne joueur + feux les plus proche
     p.position.set(fires[best * 3], fires[best * 3 + 1] + 1, fires[best * 3 + 2]);
     p.intensity = (16 + night * 14) * (1 + 0.12 * (Math.sin(L.t * 8.3 + i * 1.7) * 0.6 + Math.sin(L.t * 21.7 + i * 3.1) * 0.4));
   }
+  const F = ctx.flash; if (F && F.t > 0) { F.t -= dt; const p = P[n - 1], k = Math.max(0, F.t / F.d); p.position.set(F.x, F.y, F.z); p.color.setHex(F.hex); p.intensity = F.k * k * k; if (F.t <= 0) p.color.setHex(0xffa850); } // éclat bref (coup décisif, sort) : la dernière lampe, prêtée (sf_stage.flashAt)
 }

@@ -45,7 +45,7 @@ function landHit(app, e) {
   if (a && Math.hypot(a.position.x - m.position.x, a.position.z - m.position.z) > 3.5) spawnProjectile(ctx.phys, 0, a.position.x, a.position.y + 1.4, a.position.z, m.position.x, m.position.y + 1.1, m.position.z);
   if (parried) { if (!fightLate.def(e)) playAction(m, 'parry', a); spawnSparks(ctx, m.position.x + (a ? (a.position.x - m.position.x) * 0.3 : 0), m.position.y + 1.2, m.position.z + (a ? (a.position.z - m.position.z) * 0.3 : 0));
     spawnFloatingText(ctx.floatText, 'block', shield ? 'Bloqué' : 'Paré', m.position.x, m.position.y + 1.8, m.position.z); if (a) shakeDir(app, a, m, 0.12); markHit(app, e, m, a, hx, hy, hz, 'block'); return; }
-  playAction(m, 'hit', a);
+  if (!(fightLate.busy && fightLate.busy(e.d))) playAction(m, 'hit', a); // son propre coup part déjà : la zone touchée réagit, le geste va au bout (sf_body.js)
   if (!child) spawnDecal(ctx.vfx, 0, m.position.x + (e.dmg % 3 - 1) * 0.3, m.position.z, 0.6 + gore * 0.35 + (e.crit ? 0.4 : 0), { gore, ageLife: t.ageLife & 7, y: m.position.y });
   spawnParticles(ctx.vfx, 'impact', hx, hy, hz, e.crit ? 10 : 5, 0.6, 1.2); // là où le coup a porté : tête, bras, buste, jambes
   if ((e.part | 0) === 1 && guardOf(s, e.d).helm) spawnSparks(ctx, hx, hy + 0.1, hz); // le casque encaisse : le fer sonne
@@ -68,11 +68,11 @@ export function routeFxEvents(app, ev) {
   for (const e of ev) {
     if (e.t === 'hit') {
       const a = meshes.get(e.a + 1), m0 = meshes.get(e.d + 1);
-      if (a) { playAction(a, 'attack', m0); if (e.a !== s.playerIdx) recenterOn(ctx, a.position.x, a.position.z); }
+      const own = fightLate.going && fightLate.going(e); if (a) { if (!own) playAction(a, 'attack', m0); if (e.a !== s.playerIdx && !(s.combat && s.combat.sfm)) recenterOn(ctx, a.position.x, a.position.z); }
       if (!fightLate(app, e, () => landHit(app, e))) landHit(app, e); // l'impact tombe quand la lame arrive (fight_fx.js)
     } else if (e.t === 'miss') {
       const a = meshes.get(e.a + 1), m = meshes.get(e.d + 1);
-      if (a) playAction(a, 'attack', m);
+      if (a && !(fightLate.going && fightLate.going(e))) playAction(a, 'attack', m);
       const go = () => { const d = meshes.get(e.d + 1); if (hooks.sound) hooks.sound('miss', d); else if (app.legacySound) app.legacySound('miss'); if (d) spawnFloatingText(ctx.floatText, sty(ctx, 'status_dodge', 'miss'), 'Raté', d.position.x, d.position.y + 1.8, d.position.z); };
       if (!fightLate(app, e, go)) go();
     } else if (e.t === 'sever') {

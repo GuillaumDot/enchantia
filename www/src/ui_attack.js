@@ -58,6 +58,7 @@ export function doAttack(app, wheel = false, at = -1) {
     if (t < 0) { toast(app, 'Aucun ennemi à portée'); return false; }
     app.acted = 1; aggress(s, t); enterCombat(s, s.playerIdx); const first = firstStrike(s); s.th = {}; if (app.joy) app.joy.aw.wasCombat = true;
     if (app.cflow) app.cflow.aim = t;
+    if (s.combat && s.combat.sfm) return true; // Le Souffle : on s'est mis en garde, la lecture s'ouvre
     if (!first && s.combat) { toast(app, `${combatName(s, s.combat.slots[s.combat.turn])} vous a vu venir : il agit le premier`); return false; } // plus vif que le héros (initiative.js)
   }
   if (!myTurn(app)) { toast(app, 'Attendez votre tour'); return false; }

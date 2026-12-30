@@ -1,7 +1,7 @@
 // www/src/sf_keys.js — Le Souffle, 9 : du bouton (ou du clavier) à la réponse. sfKey(app, k) : 'sf:<geste>' (sf_pick.js), 'sf:press' (l'appui au
-// contact), 'wait' (souffler), 'use' (l'objet rapide prend tout le souffle). true : c'était pour lui ; false : l'ancien chemin (main.js).
+// contact), 'sf:tap' (la scène touchée : l'appui, ou passer plus vite), 'wait' (souffler), 'use' (l'objet rapide prend tout le souffle). true : c'était pour lui ; false : l'ancien chemin (main.js).
 // Clavier : 1 Frapper, 2 Devancer, 3 Parer, 4 Esquiver, 5 Frapper fort, 6 Feinter, 7 Pousser, Espace : souffler, ou l'appui pendant l'action.
-import { sfAnswer, sfPress, stepBreath } from './sf_flow.js';
+import { sfAnswer, sfPress, sfSkip, stepBreath } from './sf_flow.js';
 import { ORDER } from './sf_pick.js';
 import { elanOf, ELAN } from './sf_mods.js';
 import { dropAim, combatMoveTo } from './combat_flow.js';
@@ -12,6 +12,7 @@ import { hapticTap } from './native_bridge.js';
 sfKey.app = null; // posé au lancement (main.startGame), pour le clavier
 export function sfKey(app, k) {
   const s = app.state, cb = s && s.combat; if (!cb || !cb.sfm || typeof k !== 'string') return false;
+  if (k === 'sf:tap') { if (s.settings.sfRing === false || sfPress.left(app) < 0 || sfPress.left(app) > 0.9) sfSkip(app); else if (sfPress(app)) hapticTap('medium'); return true; }
   if (k === 'sf:press') { if (s.settings.sfRing !== false && sfPress(app)) hapticTap('medium'); return true; }
   if (!/^(sf:|wait$|use$|go$)/.test(k)) return false; if (!stepBreath.open(s)) return true;
   const g = dropAim(app); if (k === 'go') return !!g && combatMoveTo(app, g.x, g.y); if (k === 'use') { if (doUse(app)) sfAnswer(app, 'care'); return true; }

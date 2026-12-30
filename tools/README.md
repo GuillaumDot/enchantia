@@ -114,3 +114,4 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Murs traversés et murs invisibles, dans une vraie partie (Chromium)… | `node tools/pw/walls.mjs` (options : en-tête du fichier) |
 | Le combat de tools/pw/fight.mjs rejoué dans WebKitGTK (moteur de l'iPhone)… | `/usr/bin/python3.12 tools/wk/fight.py` (options : en-tête du fichier) |
 | Combat au souffle (sf_*.js) sans navigateur : équilibre par affiche contre l'ancien tour par tour, table des gestes, un duel raconté | `node tools/souffle.mjs --n 60` · `--hero lit` · `--moves` · `--log 'épée'` |
+| Le Souffle en vraie partie : combat posé, vrais gestes, une image figée à chaque temps fort (lu, part, contact, fin) et ce que fait chaque corps | `node tools/pw/souffle.mjs dossier --at 14,40 --foes sword_iron,axe_iron --acts strike,guard,final --elan 3` · `--beast wolf --foes 2` · `--only contact` · `--end` |

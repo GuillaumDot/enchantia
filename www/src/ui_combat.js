@@ -158,7 +158,7 @@ export function combatLog(app, e) {
   if (e.t === 'intent_ai') { U.intent = e; U.tag.textContent = e.kind === 'attack' ? `⚔ ${e.hit}% → ${combatName(s, e.d)}` : e.kind === 'parley' ? `🗨 → ${combatName(s, e.d)}` : `➜ ${combatName(s, e.d)}`; }
   talkBark(app, e, (i) => app.ctx.entityMeshes.get(i + 1)); // le plus fort qui raisonne ou nargue : sa réplique au-dessus de sa tête (restraint_fx.js)
   if (!s.combat && e.t !== 'death') return false;
-  const l = line(s, e); if (!l) return false;
+  const l = line(s, e); if (!l) return false; if (s.combat && s.combat.sfm) l[1] = l[1].replace(/ : −\d+ PA$/, ''); // Le Souffle n'a pas de PA à perdre
   el('div', 'cbt-l ' + l[0], U.log, l[1]); U.logT.push(3.6);
   while (U.log.childNodes.length > 2) { U.log.firstChild.remove(); U.logT.shift(); } // deux lignes, qui s'effacent : le combat se lit sur la scène
   return true;

@@ -53,7 +53,7 @@
       if (r < 0.3) { F.combatMoveTo(app, p.gridX + (r < 0.15 ? -2 : 2), p.gridY + (r < 0.07 || r > 0.22 ? 1 : -1)); note('pas'); return 'pas'; }
       if (r < 0.8) { F.combatApproach(app, f, { kind: 'attack', targetIdx: f, part: ((r * 60) | 0) % 6 }); note('coup'); return 'coup'; }
       if (r < 0.9) { F.combatApproach(app, f, { kind: 'attack', targetIdx: f, part: 0, limb: 'kick' }); note('pied'); return 'pied'; }
-      C.endTurn(s); note('fin de tour'); return 'fin de tour';
+      if (s.combat.sfm) import('./src/sf_flow.js').then((Q) => Q.sfAnswer(app, 'wait')); else C.endTurn(s); note('fin de tour'); return 'fin de tour'; // Le Souffle : il laisse passer
     },
     pts() { // au doigt (tools/pw/fight.mjs --ui) : écran (px CSS) de la bête, des cases autour du héros, des boutons du combat visibles
       const app = window.__app, s = app.state, ctx = app.ctx, S = W.S, c = ctx.canvas.getBoundingClientRect(), out = { turn: 0, foe: null, cells: [], btns: [] };

@@ -36,7 +36,7 @@ export function sceneDom(S) {
 
 // Classes de la page selon le plan en cours (à chaque image, écrites seulement quand elles changent).
 export function sceneClasses(S, dt) {
-  const on = S.bare = S.on && S.mode !== 'focus'; // bare : les repères au sol (anneaux du ciblage et du combat) s'effacent (gfx_passes.js)
+  const on = S.bare = S.on && S.mode !== 'focus' && S.kind !== 'ronde'; // bare : les repères au sol (anneaux du ciblage et du combat) s'effacent (gfx_passes.js)
   if (S.tl > 0 && (S.tl -= dt) <= 0 && S.titleEl) S.titleEl.classList.remove('on'); // le nom du lieu dure le temps de la caméra
   if (!S.body) return;
   const sc = on && S.mode === 'scene', hide = sc && !(S.sc && S.sc.k === 'vainqueur'), calm = sc && !!(S.sc && S.sc.calm);

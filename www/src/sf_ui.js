@@ -10,6 +10,8 @@ import { MOVES } from './sf_moves.js';
 import { elanOf, elanWord, ELAN } from './sf_mods.js';
 import { isThreat } from './sf_read.js';
 import { sfPress } from './sf_flow.js';
+import { bandPlan } from './sf_band.js';
+import { loreFr } from './sf_world.js';
 import { isDown } from './combat_body.js';
 
 const N = {}, el = (tag, cls, p, txt) => { const e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; if (p) p.appendChild(e); return e; };
@@ -52,12 +54,13 @@ export function drawBreathUi(app, dt, F, U, H) {
   const br = on && cb.br, read = !!br && br.ph === 'read' && F.phase === 'play', me = s.playerIdx; B.hush.classList.toggle('on', read);
   if ((B.popT -= dt) <= 0) B.pop.classList.remove('on'); if (!on) { B.tell.classList.remove('on'); if (B.ring) B.ring.classList.remove('on'); B.key = ''; return; }
   const tg = app.tac ? app.tac.tg : -1, r = read && tg >= 0 ? br.rd[tg] : null, tk = r ? br.n + ':' + tg : ''; // la phrase de la cible
-  if (tk !== B.tk) { B.tk = tk; if (r) B.tell.innerHTML = r.tell ? `<b>${H.name(s, tg)}.</b> ${r.tell}` : `<b>${H.name(s, tg)}.</b> Vous n'avez rien vu venir.`; B.tell.classList.toggle('on', !!r); }
+  if (tk !== B.tk) { B.tk = tk; if (r) { const g = bandPlan.say(s); B.tell.innerHTML = (g ? `<b>${g}</b><br>` : '') + (r.tell ? `<b>${H.name(s, tg)}.</b> ${r.tell}` : `<b>${H.name(s, tg)}.</b> Vous n'avez rien vu venir.`); } B.tell.classList.toggle('on', !!r); }
   const e = elanOf(s, me), ek = String(e); if (ek !== B.ek) { B.ek = ek; B.gems.forEach((g, i) => { g.className = i < Math.abs(e) ? (e > 0 ? 'up' : 'dn') : ''; }); B.word.textContent = e >= ELAN.fin ? 'Coup décisif' : elanWord(e); B.gauge.classList.toggle('full', e >= ELAN.fin); }
   if (B.ring) { const l = s.settings.sfRing === false ? -1 : sfPress.left(app), show = l >= 0 && l < 0.75; B.ring.classList.toggle('on', show); if (show) { B.ring.style.scale = (1 + l * 1.7).toFixed(3); B.ring.classList.toggle('now', l <= 0.24); } }
 }
 const pop = (app, txt) => { const U = app.cui, B = U && U.sf; if (!B) return; B.pop.textContent = txt; B.pop.classList.add('on'); B.popT = 0.9; };
 
+const KNOWS = { quick: 'il attend votre coup vif', strike: 'il attend votre coup franc', heavy: 'il attend votre grand coup', guard: 'il sait que vous parez', dodge: 'il sait que vous esquivez', feint: 'il guette vos feintes', shove: 'il se méfie de votre épaule' };
 // Les mots du journal, et ce que l'écran répond aux événements du Souffle.
 export function breathLine(s, e, A, me) {
   const you = (i, a, b) => `${A(i)} ${me(i) ? a : b}`, of = (i) => (me(i) ? 'vous' : A(i));
@@ -66,7 +69,9 @@ export function breathLine(s, e, A, me) {
   if (e.t === 'sf_dodge') return [me(e.idx) ? 'me' : 'dim', `${you(e.idx, 'esquivez', 'esquive')} ${e.x >= 0 ? 'et prend le flanc'.replace('prend', me(e.idx) ? 'prenez' : 'prend') : ''}`.trim()];
   if (e.t === 'sf_break') return [me(e.a) ? 'me' : 'dim', `La garde ${me(e.d) ? 'que vous teniez' : 'de ' + A(e.d)} ne tient pas`];
   if (e.t === 'sf_rip') return [me(e.a) ? 'me' : 'foe', `${you(e.a, 'ripostez', 'riposte')}`];
-  if (e.t === 'sf_pair') return ['ally', `${A(e.a)} et ${of(e.b)}, à deux sur ${of(e.d)}`]; if (e.t === 'sf_sweep') return ['dim', `Le geste emporte aussi ${of(e.d)}`]; return null;
+  if (e.t === 'sf_pair') return ['ally', `${A(e.a)} et ${of(e.b)}, à deux sur ${of(e.d)}`]; if (e.t === 'sf_sweep') return ['dim', `Le geste emporte aussi ${of(e.d)}`];
+  if (e.t === 'sf_lead') return ['ally', `${A(e.d)} tombe : les siens vacillent`]; if (e.t === 'sf_know') return ['foe', `${A(e.idx)} vous connaît : ${KNOWS[e.k] || 'il a vu votre main'}`];
+  if (e.t === 'sf_learn') return ['ally', e.k > 2 ? `Vous lisez ce style à livre ouvert (${loreFr(e.style)})` : e.k > 1 ? `Ce style vous est familier (${loreFr(e.style)})` : `Vous commencez à lire ce style (${loreFr(e.style)})`]; return null;
 }
 export function feedBreathUi(app, ev) { for (const e of ev) if (e.t === 'sf_press' && e.p) pop(app, e.p > 1 ? 'Parfait' : 'Juste'); else if (e.t === 'sf_cut' && e.a === app.state.playerIdx) pop(app, 'Devancé !'); }
 export const breathOpening = (s, P, name) => { const me = s.playerIdx, sur = (P && P.sur) || []; if (sur.includes(me)) return ['Embuscade !', `${name(P.by >= 0 ? P.by : P.first)} vous a surpris : vous ne lirez rien de ce premier souffle.`]; return sur.length ? ['Pris sur le vif !', 'Son premier geste partira en retard.'] : ['Combat !', '']; };
