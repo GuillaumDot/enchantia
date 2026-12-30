@@ -1,8 +1,8 @@
 // www/src/gfx_pace.js — Ce qui freine l'image, et le bon levier (iPhone). Avant, toute lenteur faisait baisser la netteté puis la qualité, même quand
 // la carte graphique n'y était pour rien : l'image finissait floue (503 points de large sur iPhone 13 mini) sans une image de plus. Trois causes, trois réponses :
 // 1) écran bridé à 30 images (économie d'énergie d'iOS, activée en cours de partie) : la cible devient 30, la netteté et la qualité d'origine reviennent ;
-// 2) processeur (calculs du jeu, ordres de dessin) : la netteté ne bouge pas, elle n'y changerait rien ; ctx.lean allège (ombres et corps à mi-distance
-//    un peu moins souvent, gfx_lighting et render3d), puis la qualité baisse d'un cran en gardant la netteté (render3d.setQualityTier) ;
+// 2) processeur (calculs du jeu, ordres de dessin) : la netteté ne bouge pas, elle n'y changerait rien ; ctx.lean allège (ombres un peu moins souvent,
+//    gestes fins jusqu'à 10 m au lieu de 15 : gfx_lighting et render3d), puis la qualité baisse d'un cran en gardant la netteté (render3d.setQualityTier) ;
 // 3) carte graphique : la netteté baisse (gfx_perf.adapt) ; si elle touche le plancher sans rien gagner, elle est rendue et l'on passe au cas 2.
 // Si, tout allégé, l'appareil reste sous 42 images : 30 images régulières (ctx.pace, main.frame) plutôt qu'un pas qui boite entre 16 et 33 ms.
 export const PACE = Object.freeze({ load: 0.72, own: 14, share: 0.5, climb: 2, capS: 3, capMs: 22, freeN: 2, leanS: 1, gain: 1.06, flatS: 1.5, slow: 42, slowS: 6, backMs: 11, back: 20, probe: 20, most: 160, upLoad: 0.5, up: 45, upMost: 720 });
