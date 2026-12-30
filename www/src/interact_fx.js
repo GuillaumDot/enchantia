@@ -188,7 +188,7 @@ export function stepInteractFx(app, dt, it) {
   stepLootWindow(app); stepArteryFx(app, dt);
   const talking = stepDialog(app, dt);
   stepTalkBody(app, dt, talking); // il fait face au héros et parle avec le corps ; le héros l'écoute (body_fx.js)
-  I.it = talking || s.combat ? null : it;
+  I.it = talking || s.combat || app.stairV ? null : it; // rien à viser pendant qu'il est dans l'escalier (stair_walk.js)
   if (ctx.barks) { ctx.barks.s = s; ctx.barks.tg = I.it && I.it.idx !== undefined ? I.it.idx : -1; } // bulles : le prénom de la cible est déjà sur l'étiquette
   if (talking && app.joy && app.joy.act) app.joy.act.hidden = true; // le dialogue porte déjà les choix
   const on = !!I.it, hr = typeof document !== 'undefined' && document.getElementById('hud'), photo = !!(hr && hr.classList.contains('photo'));
