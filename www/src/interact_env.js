@@ -124,6 +124,7 @@ const gone = (s, it, o) => ((o === 'chop' || o === 'gather') && kindAt(s, it.x, 
 export function useEnv(s, idx, it, opt) {
   const e = ext(s, idx), n = getNpc(s, idx, N), o = opt || (it.menu && it.menu[0] && it.menu[0].k) || '';
   if (s.combat) return { ok: false, text: 'Pas le moment !' };
+  if (it.trace !== undefined && useEnv.trace) return useEnv.trace(s, idx, it); // une chope vide, des tessons (bar_hero.js)
   if (it.log && useEnv.log) return useEnv.log(s, idx, it, o); // un tronc couché en travers de la route (bar_hero.js)
   if (CAMP_OPTS.includes(o)) return campAct(s, idx, it, o);
   if (useEnv.more) { const r = useEnv.more(s, idx, it, o); if (r) return r; } // boire et remplir la gourde (water_hero.js)

@@ -114,3 +114,4 @@ Un nouvel outil s'inscrit ici, pas dans `CLAUDE.md`.
 | Murs traversés et murs invisibles, dans une vraie partie (Chromium)… | `node tools/pw/walls.mjs` (options : en-tête du fichier) |
 | Le combat de tools/pw/fight.mjs rejoué dans WebKitGTK (moteur de l'iPhone)… | `/usr/bin/python3.12 tools/wk/fight.py` (options : en-tête du fichier) |
 | Êtres coincés, blocages et solutions sur une journée accélérée, objets en désordre et foule (Node, code 1 au premier être coincé) | `node tools/stuck.mjs --seed 7` · `--crowd --mess 30` · `--hours 8` · `--root arbre` (comparer deux versions) |
+| La main au passage (frôle, s'appuie, tâtonne, se brûle) et les traces laissées, en vraie partie : combien, écart entre la main et la surface, capture | `node tools/pw/hands.mjs --drunk --secs 20` · `--traces --shot out.png` |

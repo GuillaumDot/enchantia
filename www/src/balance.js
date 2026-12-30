@@ -27,6 +27,7 @@ export function footing(s, x, y, o = {}) {
   if (f === 8) return o;
   const g = groundHolds(s, x, y, v);
   if (g === 1) { o.k = 0.35; o.why = 'mud'; } else if (g === 2) { o.k = 0.3; o.why = 'snow'; } else if (rain && (f === 3 || f === 9)) { o.k = 0.25; o.why = 'wet'; }
+  if (!o.k && footing.spill && (o.k = footing.spill(s, x, y))) o.why = 'spill'; // une flaque de bière (traces.js)
   if (o.k) o.k = Math.min(0.9, o.k + Math.min(0.4, slopeAt(s.grid, x, y) * 0.8)); // en pente, c'est pire
   return o;
 }

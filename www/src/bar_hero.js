@@ -13,6 +13,7 @@ import { toolOwned } from './tool_hand.js';
 import { logAt, clearLog } from './road_log.js';
 import { helpFor } from './bar_mind.js';
 import { askFor, barJob } from './bar_act.js';
+import { tracesOf, takeTrace } from './traces.js';
 
 const N = {}, ext = (s, i) => s.ext[i] || (s.ext[i] = { inv: {} }), cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 canWorkTarget.log = (s, x, y) => !!logAt(s, x, y); // le moteur de l'ouvrage accepte aussi un tronc couché
@@ -48,3 +49,15 @@ useHeft.aid = (s, idx, o, kg) => heroAsk(s, { k: 'obj', o, kg, x: o.x, y: o.y })
 const with0 = (s, o) => { const B = s.wt && s.wt.bar; if (!B) return null; for (const [j, q] of B.jobs) if (q.k === 'join' && q.o === o.id) { const n = getNpc(s, j, N); if (cheb(n.gridX, n.gridY, o.x, o.y) <= 1) return j; } return null; };
 crew.aid = (s, idx, o) => (idx === s.playerIdx ? with0(s, o) : null);
 export const helping = (s, i) => { const j = barJob(s, i); return !!j && j.with === s.playerIdx; };
+
+// Une chope vide, un os, une cruche brisée à ses pieds (traces.js) : le héros peut ramasser comme n'importe qui ; celui dont c'est la charge s'en souvient.
+const LEFT = { mug: ['Chope vide', 'Ramasser la chope', 'Tu ramasses la chope vide.'], bone: ['Os rongé', 'Ramasser l\'os', 'Tu ramasses l\'os.'], shard: ['Cruche brisée', 'Ramasser les tessons', 'Tu ramasses les tessons.'] };
+export function findTrace(s, p) {
+  let b = null, bd = 9; for (const q of tracesOf(s)) { if (!LEFT[q.k] || cheb(p.gridX, p.gridY, q.cx, q.cy) > 1) continue; const d = aimAt(p, q.x, q.y); if (d < bd) { bd = d; b = q; } }
+  return b && { kind: 'env', sub: 'trace', trace: b.id, name: LEFT[b.k][0], x: b.cx, y: b.cy, dist: 1, text: 'Laissé là par quelqu\'un.', label: LEFT[b.k][1], menu: [{ k: 'tidy', label: LEFT[b.k][1] }] };
+}
+useEnv.trace = (s, idx, it) => {
+  const q = takeTrace(s, idx, it.trace); if (!q) return { ok: false, text: 'Quelqu\'un l\'a déjà ramassé.' };
+  for (let j = 0; j < s.npcCount; j++) { const r = s.rt && s.rt[j]; if (!r || j === idx || s.tick - r.seen > 20) continue; const n = getNpc(s, j, N); if (cheb(n.gridX, n.gridY, it.x, it.y) <= 5 && /innkeeper|servant|homemaker/.test(r.role || '')) { addOpinion(s, j, 1); break; } }
+  return { ok: true, text: LEFT[q.k][2], clip: 'pickup_low' };
+};

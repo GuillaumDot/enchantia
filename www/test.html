@@ -1751,7 +1751,7 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> obstacles : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('bar', 'bar_mind', 'bar_act', 'road_log', 'unstick', 'pass_keep', 'bar_say', 'bar_hero', 'balance', 'clips_crowd'); ALL.push('bar', 'bar_mind', 'bar_act', 'road_log', 'unstick', 'pass_keep', 'bar_say', 'bar_hero', 'bar_fx', 'balance', 'clips_crowd');
+CORE.push('bar', 'bar_mind', 'bar_act', 'road_log', 'unstick', 'pass_keep', 'bar_say', 'bar_hero', 'balance', 'clips_crowd', 'affords', 'traces'); ALL.push('bar', 'bar_mind', 'bar_act', 'road_log', 'unstick', 'pass_keep', 'bar_say', 'bar_hero', 'bar_fx', 'balance', 'clips_crowd', 'affords', 'traces', 'trace_fx', 'hand_near');
 Object.assign(EXPORTS, {
   bar: 'BAR barAt wayThrough',
   bar_mind: 'WILL_BAR meansOf priceOf decide helpFor askAid aidSpot',
@@ -1760,10 +1760,14 @@ Object.assign(EXPORTS, {
   unstick: 'UNSTICK reachOf stepUnstick',
   pass_keep: 'PASS closesPass',
   bar_say: 'barLine barGest barToast',
-  bar_hero: 'findLog heroAsk helping',
+  bar_hero: 'findLog heroAsk helping findTrace',
   bar_fx: 'feedBarFx syncLogs',
   balance: 'BALANCE footing steadyOf jolt downOf feedBalance stepBalance',
-  clips_crowd: 'CROWD_CLIPS' });
+  clips_crowd: 'CROWD_CLIPS',
+  affords: 'affordOf touchAt walkerOf handPlan',
+  traces: 'TRACE tracesOf laxOf leaveTrace takeTrace feedTraces traceJob installTraces stepTraces',
+  trace_fx: 'syncTraces',
+  hand_near: 'HANDN stepHandNear' });
 // <<< obstacles
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -18850,6 +18854,25 @@ await test('Obstacles : ils se voient venir (deux marcheurs se croisent sans s\'
 });
 await test('Obstacles : aucun champ clos sans entrée, sur cinq graines', async () => {
   const FL = await src('fence_line'); assert(/fitFences\.unlock/.test(FL) && /fitFences\.unlock/.test(await src('town_solid')), 'un champ entièrement clos s\'ouvre à la pose des clôtures');
+});
+await test('Obstacles : la main juge ce qu\'elle touche (mur, foin, brasero, palissade) selon qui passe ; près du décor à l\'image, le héros ne dévie pas', async () => {
+  const A = M.affords, w = (o) => ({ child: 0, old: 0, tired: 0, drunk: 0, lame: 0, hurt: 0, cold: 0, dark: 0, easy: 0, stiff: 0, busy: 0, ...o }), wall = { k: 'wall', firm: 1, soft: 0, hot: 0, rough: 0, frail: 0, h: 1.12 }, f = A.affordOf;
+  assert(f('prop_brazier').hot && !f('prop_brazier').firm && f('prop_haystack').soft && f('palisade').rough && f('prop_lantern').frail && f('prop_crate').firm && f('prop_crate').h < f('prop_barrel').h, 'chaque chose a sa fiche');
+  assert(A.handPlan(w({ drunk: 1 }), wall, 0.3) === 'lean' && A.handPlan(w({ lame: 1 }), wall, 0.3) === 'lean' && A.handPlan(w({}), wall, 0.3) === '' && A.handPlan(w({ dark: 1 }), wall, 0.3) === 'feel' && A.handPlan(w({ child: 1 }), wall, 0.3) === 'trail' && A.handPlan(w({ stiff: 1 }), wall, 0.1) === '', 'l\'ivrogne s\'y tient, la nuit on tâtonne, l\'enfant y traîne la main');
+  assert(A.handPlan(w({ cold: 1 }), f('prop_brazier'), 0.3) === 'warm' && A.handPlan(w({ child: 1 }), f('prop_brazier'), 0.05) === 'burn' && A.handPlan(w({ old: 1 }), f('prop_brazier'), 0.3) === '' && A.handPlan(w({ dark: 1, child: 1 }), f('palisade'), 0.1) === '' && A.handPlan(w({ drunk: 1, busy: 1 }), wall, 0.1) === '', 'au chaud, on tend la main ou on se brûle ; rien sur ce qui écorche, rien quand on se bat');
+  const H = await src('hand_near'), B = await src('gfx_build'); assert(/if \(!hero && S\.how !== 'warm'/.test(H) && /stepHandNear\(ctx, s, dt\)/.test(await src('anim_sim')) && /syncTraces\(ctx, s, p\)/.test(B), 'branché à l\'image, sans déplacer le héros');
+});
+await test('Obstacles : les traces (chope, os, tessons, flaque) : le négligent les laisse, le soigneux les range, le chien prend l\'os, la flaque glisse puis sèche, le héros ramasse', async () => {
+  const { s, St, p, run } = await obWorld(), T = M.traces, BL = M.balance, N = {}, FL = M.data_world.MATH_CAPS.FLAGS, AW = FL.ASLEEP | FL.COMBAT | FL.HOSTILE | FL.FLEE; s.mindOn = false; s.minute = 600; s.weather = 0; run(2); const h = St.getNpc(s, p, {}), x = h.gridX, y = h.gridY;
+  assert(tr0(s) && T.leaveTrace(s, 'mug', x + 1, y, -1) && T.tracesOf(s).length === 1, 'une chope posée'); function tr0(q) { return T.tracesOf(q).length === 0; }
+  const men = [...Array(s.npcCount).keys()].filter((i) => { const n = St.getNpc(s, i, N); return i !== p && n.bitFlags & 1 && !(n.bitFlags & (FL.BEAST | FL.PRISON | FL.GHOST)); }), lax = men.map((i) => T.laxOf(s, i)); assert(Math.max(...lax) > 0.45 && Math.min(...lax) < 0.36 && lax.every((v) => v >= 0 && v <= 1), 'chacun son soin'); const m0 = men[0], l0 = T.laxOf(s, m0); St.setNpc(s, m0, { intox: 200 }); assert(T.laxOf(s, m0) > l0 - 1e-9, 'éméché, il laisse plus'); St.setNpc(s, m0, { intox: 0 });
+  const by = men.sort((a, b) => T.laxOf.neat(s, b) - T.laxOf.neat(s, a))[0], c = [...Array(80).keys()].map((k) => [x + 3 + (k % 9), y - 4 + ((k / 9) | 0)]).find(([a, b]) => !s.blocked(a, b) && !s.blocked(a + 2, b) && !s.blocked(a + 1, b)); for (const i of men) if (i !== by) St.setNpc(s, i, { gridX: x + 200 + (i % 20), gridY: y + 200 }); St.setNpc(s, by, { gridX: c[0] + 2, gridY: c[1], fatigue: 0, intox: 0, bitFlags: St.getNpc(s, by, N).bitFlags & ~AW });
+  T.takeTrace(s, -1, T.tracesOf(s)[0].id); St.drainSimEvents(s); const q = T.leaveTrace(s, 'mug', c[0], c[1], -1, { sp: 0 }), E = [], t = run(600, (e) => E.push(e), () => { if (!T.traceJob(s, by)) St.setNpc(s, by, { gridX: c[0] + 2, gridY: c[1] }); return !T.tracesOf(s).some((o) => o.id === q.id); });
+  const e = E.find((o) => o.t === 'tidy'); assert(e && e.k === 'mug' && e.how === 'take' && e.idx === by, `le plus soigneux la ramasse (${t / 10} s, ${e ? e.idx : 'personne'})`);
+  const SG = M.gest_events.simGestures; assert((SG(e, s) || []).length > 0 && SG.reads !== null, 'il se baisse pour la prendre');
+  const f = T.leaveTrace(s, 'spill', c[0], c[1], -1, { sp: 0 }); assert(BL.footing.spill(s, c[0], c[1]) > 0 && !BL.footing.spill(s, c[0] + 3, c[1]), 'la flaque glisse'); run((T.TRACE.dry + 3) * 10); assert(!T.tracesOf(s).some((o) => o.id === f.id), 'elle sèche');
+  for (let k = 0; k < 60; k++) T.leaveTrace(s, 'bone', x + (k % 12), y + ((k / 12) | 0), -1); assert(T.tracesOf(s).length <= T.TRACE.cap, 'jamais plus de ' + T.TRACE.cap); for (let k = 0; k < 9; k++) T.leaveTrace(s, 'bone', x + 30, y + 30, -1); assert(T.tracesOf(s).filter((o) => o.cx === x + 30 && o.cy === y + 30).length <= T.TRACE.keep, 'ni d\'amas sur une case');
+  const L = T.tracesOf(s); L.length = 0; const g = T.leaveTrace(s, 'mug', x, y, -1, { sp: 0 }), BH = await import(SRC + 'bar_hero.js'), it = BH.findTrace(s, St.getNpc(s, p, {})); assert(it && it.trace === g.id, 'le héros la voit'); const UE = (await import(SRC + 'interact_env.js')).useEnv, r = UE.trace(s, p, it); assert(r.ok && !T.tracesOf(s).length && !UE.trace(s, p, it).ok, 'il la ramasse, une fois');
 });
 // <<< tests obstacles
 const ok = results.filter((r) => r[0]).length;

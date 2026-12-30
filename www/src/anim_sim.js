@@ -14,7 +14,7 @@ import { flowPlay } from './anim_flow.js'; import { playAction } from './anim3d.
 import { simGestures } from './gest_events.js';
 import { rankKey, rankStyle } from './gest_more.js';
 import { askAnim, loadAnimLinks } from './anim_links.js';
-import { braceFor, doorTouch, stepEnvTouch } from './env_touch.js';
+import { braceFor, doorTouch, stepEnvTouch } from './env_touch.js'; import { stepHandNear } from './hand_near.js';
 import { feedWaitFx, stepHeroWait } from './wait_anim.js';
 import { feedMateFx } from './mate_fx.js'; // ce que disent et montrent les compagnons
 import { stepGait } from './gait_feed.js';
@@ -121,7 +121,7 @@ export function feedSimAnim(app, ev) {
 export function stepSimAnim(ctx, s, dt) {
   S.t += dt; if (!SIMANIM.on) return;
   for (let k = LATE.length - 1; k >= 0; k--) { const d = LATE[k]; if ((d.t -= dt) > 0 || (d.w && d.m.parent && !faceToward.ready(d.m, d.w, dt, d.o))) continue; LATE.splice(k, 1); if (S.app) run(S.app, s, d.q, d.i, d.m, !!d.w); }
-  stepFight(ctx, s, dt); stepMore(ctx, s, dt); stepRing(ctx, s, dt); stepEnd(ctx, s, dt); stepBeastEnv(ctx, s, dt); stepMobEnv(ctx, s, dt); stepHeed(ctx, s, dt); stepBrag(ctx, s, dt); stepClingFx(ctx, s, dt); stepHitMarks(ctx, dt); stepEnvTouch(ctx, s, dt); if (ctx.animLive) stepGait(ctx, s, ctx.animLive, dt); // poids, armure, sac : la démarche de chacun (gait_feed.js)
+  stepFight(ctx, s, dt); stepMore(ctx, s, dt); stepRing(ctx, s, dt); stepEnd(ctx, s, dt); stepBeastEnv(ctx, s, dt); stepMobEnv(ctx, s, dt); stepHeed(ctx, s, dt); stepBrag(ctx, s, dt); stepClingFx(ctx, s, dt); stepHitMarks(ctx, dt); stepEnvTouch(ctx, s, dt); stepHandNear(ctx, s, dt); if (ctx.animLive) stepGait(ctx, s, ctx.animLive, dt); // poids, armure, sac : la démarche de chacun (gait_feed.js)
   if (ctx.animLive) stepHeroWait(ctx, s, ctx.entityMeshes.get(s.playerIdx + 1), ctx.animLive); // le joueur a lâché les commandes
   stepDuo(ctx, s, dt); // en dernier : la place à deux passe devant celle de l'ouvrage, du mur, du banc
 }

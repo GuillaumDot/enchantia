@@ -43,6 +43,8 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'tumble': { const d = [e.dx, e.dy], k = e.how; if (!ok(i)) return []; // l'équilibre (balance.js) : il vacille, se reprend d'un pas, s'agrippe, tombe, se relève
       return k === 'fall' ? [{ i, pa: 'down' }] : k === 'up' ? [{ i, pa: 'wake' }, G(i, 'brush_off', null, -1, { cd: 5, late: 2.4 })] : k === 'grab' ? [G(i, 'stumble', null, -1, { cd: 2 }), { i, stg: 1, d }, { i, brace: 1.3, by: e.by }]
         : k === 'step' ? [G(i, 'stumble', null, -1, { cd: 2 }), { i, stg: 1, d }] : [{ i, stg: 0, d }, { i, brace: 0.5, by: e.by }]; }
+    case 'trace': return ok(i) && /^(mug|bone)$/.test(e.k) ? [G(i, 'set_one', null, -1, { cd: 3, fc: [e.x, e.y] })] : []; // il pose sa chope vide là où il est (traces.js)
+    case 'tidy': return ok(i) && e.how === 'take' ? [G(i, e.k === 'mug' && e.in ? 'take' : 'pickup_low', null, -1, { cd: 2, fc: [e.x, e.y] })] : [];
     case 'slip': return ok(i) ? [G(i, 'stumble', null, -1, { cd: 3 }), { i, brace: 0.9, by: -1 }] : [];
     case 'door': return e.open && e.x !== undefined ? [{ door: [e.x, e.y] }] : [];
     // --- alerte, ordres, guet ---
@@ -125,7 +127,7 @@ export function simGestures(e, s, P = s.playerIdx) {
 }
 
 // Les événements qu'on lit (pour les tests et pour merge.mjs : un nom repris par un autre fil avec un autre sens se voit ici).
-simGestures.reads = ['moot', 'hit', 'shove', 'bar', 'nudge', 'tumble', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'cart_pull', 'cart_flee', 'cart_flag', 'cart_dash', 'cart_off', 'ally_heal',
+simGestures.reads = ['moot', 'hit', 'shove', 'bar', 'nudge', 'tumble', 'trace', 'tidy', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'cart_pull', 'cart_flee', 'cart_flag', 'cart_dash', 'cart_off', 'ally_heal',
   'fracture', 'gash', 'trap', 'splint', 'prosthetic', 'mended', 'ghost_chill', 'mourn', 'ritual', 'weapon_named', 'feat', 'disc_up', 'talent',
   'tamed', 'force_up', 'knack_up', 'betrothal', 'lesson_letters', 'coin',
   'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'ice_creak', 'ice_break', 'ghost_rise',
