@@ -83,7 +83,8 @@ export function finishWork(s, q) {
 export function wallStep(s, x0, y0, x, y, self = -1) {
   const T = s.wt && s.wt.wk; if (!T || !T.cell.size) return 0;
   const a = T.cell.get(K(x0, y0)), b = T.cell.get(K(x, y)); if (a === b) return wallStep.open(s, a) ? 2 : 0; // à ciel ouvert : plus de meubles, on marche dans les gravats
-  const q = b || a, L = liveOf(s, q), F = L.F, own = q.b && q.d === undefined; if (own && self >= 0 && self !== s.playerIdx) return b ? 1 : getCell(s.grid, x, y) & OCC ? 1 : 2; if (x0 !== x && y0 !== y) return own ? (nextPieces.phase(F, L.a) === 'base' ? 0 : 1) : 0; // en biais : un angle de mur
+  const q = b || a, L = liveOf(s, q), F = L.F, rm = L.room && roomById(L.room); if (rm && rm.lv) return 1; // à l'étage ou à la cave, la brèche du rez-de-chaussée n'est pas là
+  const own = q.b && q.d === undefined; if (own && self >= 0 && self !== s.playerIdx) return b ? 1 : getCell(s.grid, x, y) & OCC ? 1 : 2; if (x0 !== x && y0 !== y) return own ? (nextPieces.phase(F, L.a) === 'base' ? 0 : 1) : 0; // en biais : un angle de mur
   const [px, pz] = frameOf.local(F, L.at, (x0 + x) / 2, (y0 + y) / 2), s0 = frameOf.slot(F, px, pz), up = L.a[F.off.wall + s0] > 0 || (F.stone && L.a[F.off.post + s0] > 0);
   if (up) return own && s0 !== F.door ? 1 : 0; // debout : maison close, la porte et les murs ordinaires (interiors.js) ; chantier : on n'entre que par la baie
   return b ? (furnAt.solid(x, y) ? 1 : 2) : getCell(s.grid, x, y) & OCC ? 1 : 2; // une brèche : on passe si rien ne barre derrière
@@ -99,5 +100,12 @@ export function installWorks(s) {
   for (const q of worksOf(s)) { index(s, q); if (!q.b) continue; ground(s, q, 1); if (q.d !== undefined) settleIn(s, q); }
   return worksOf(s).length;
 }
+// L'île d'un ami (online_mirror.js) : un ouvrage tel que l'hôte le dit ; ids : ceux qui restent.
+installWorks.put = (s, o) => {
+  if (!o || !(o.i > 0) || !DIR4[o.r] || !frameOf(o.k, o.w, o.p, o.c)) return; let q = worksOf(s).find((w) => w.i === o.i); const old = q && q.d;
+  if (!q) { q = o; store(s).l.push(q); index(s, q); ground(s, q, 1); } else { for (const k in q) if (!(k in o)) delete q[k]; Object.assign(q, o); const L = tr(s).live.get(q.i); if (L) { L.a = unpackState(q.a, L.F.N); L.rev++; } }
+  tr(s).rev++; if (q.b && q.d !== undefined && old === undefined) settleIn(s, q);
+};
+installWorks.only = (s, ids) => { const l = worksOf(s); for (let k = l.length - 1; k >= 0; k--) if (!ids.includes(l[k].i)) { index(s, l[k], false); tr(s).live.delete(l[k].i); l.splice(k, 1); tr(s).rev++; } };
 installWorks.clear = () => { roomAt.prune(); lotNear.prune(); for (const T of SETTLEMENTS) if (T.lots) for (let i = T.lots.length - 1; i >= 0 && T.lots[i].neo; i--) T.lots.pop(); }; // les maisons bâties d'une autre partie s'en vont (monde neuf, chargement)
 workById.room = (q) => { const r = roomAt(q.x, q.y); return r ? roomById(r.id) : null; };

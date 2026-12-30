@@ -10,6 +10,7 @@ import { foldX, levelOf, realX } from './fold.js';
 import { groundOf } from './ground.js';
 import { standUp } from './obj_use.js';
 import { occupied } from './npc_path.js';
+import { roomBlock } from './doors.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, key = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0, D4 = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 const set = (s) => s.settings || (s.settings = {});
@@ -57,18 +58,19 @@ setLevel.show = (s, L) => { const S = set(s), o = S.lvl && roomById(S.lvl[0]); i
 
 // À chaque pas : le héros n'est plus dans la pièce dont on montre l'étage, elle revient au rez-de-chaussée ; héritier trouvé au lit à l'étage, on y va.
 // Une fois par minute de jeu : personne ne reste coincé hors de vue avec une affaire dehors (recruté, en route, appelé au guet) ; e.lg : roulier ou éclaireur couché à l'auberge.
+const gutted = (s, r) => !!(roomBlock.works && roomBlock.works.gut(s, r.x, r.y)); // maison en pièces, à ciel ouvert (works.js)
 export function stepLevels(s, minute = false) {
   const p = s.playerIdx, S = s.settings || {}; if (p < 0 || s.net) return; // invité d'une île : le niveau montré est celui de l'hôte (setLevel.show)
   const h = getNpc(s, p, P), up = levelOf(h.gridX); if (up !== null) { const r = roomAt(h.gridX, h.gridY); if (!r || !setLevel(s, r, up)) setNpc(s, p, { gridX: realX(h.gridX) }); getNpc(s, p, P); }
-  if (S.lvl) { const r = roomById(S.lvl[0]); if (!r || !r.levels) delete S.lvl; else if (P.bitFlags & FL.PRISON || roomAt(P.gridX, P.gridY) !== r) setLevel(s, r, 0); }
+  if (S.lvl) { const r = roomById(S.lvl[0]); if (!r || !r.levels) delete S.lvl; else if (P.bitFlags & FL.PRISON || roomAt(P.gridX, P.gridY) !== r || (S.lvl[1] > 0 && gutted(s, r))) setLevel(s, r, 0); } // toit et plancher tombés : tout le monde se retrouve en bas
   if (!minute) return; const d = s.dv;
   for (let i = 0, b = 4; i < s.npcCount; i++, b += 64) {
     const x = d.getInt16(b, true); if (levelOf(x) === null || i === p) continue;
-    const n = getNpc(s, i, N), r = roomAt(x, n.gridY), e = s.ext[i] || {}, rt = s.rt && s.rt[i], lost = !r || !r.levels || !roomAt.level(r, levelOf(x));
+    const n = getNpc(s, i, N), r = roomAt(x, n.gridY), e = s.ext[i] || {}, rt = s.rt && s.rt[i], lost = !r || !r.levels || !roomAt.level(r, levelOf(x)) || (levelOf(x) > 0 && gutted(s, r));
     if (!lost && (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.PRISON)) continue;
     if (!lost && levelOf(x) === r.lv) { setNpc(s, i, { gridX: realX(x) }); continue; }
     const away = (e.follow && e.order !== 'hold') || (!e.lg && (e.go || e.cart !== undefined)) || (s.wd && s.wd.up[i] !== undefined) || (rt && !rt.in && s.tick - rt.seen < 20) || n.bitFlags & (FL.COMBAT | FL.FLEE); if (!lost && !away) continue;
-    const c = lost ? e.home || [realX(x), n.gridY] : r.out; setNpc(s, i, { gridX: Math.round(c[0]), gridY: Math.round(c[1]) }); if (rt) { rt.in = 0; rt.rw = null; rt.path = null; }
+    const c = lost && !(r && r.levels && r.out) ? e.home || [realX(x), n.gridY] : r.out; setNpc(s, i, { gridX: Math.round(c[0]), gridY: Math.round(c[1]) }); if (rt) { rt.in = 0; rt.rw = null; rt.path = null; }
   }
 }
 

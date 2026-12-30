@@ -26,6 +26,7 @@ import { mendMarks } from './wounds.js';
 import { witnesses } from './repute.js';
 import { cryThief } from './pilfer_run.js';
 import { REACT } from './npc_react.js';
+import { downOf } from './balance.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, Q = {}, cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 // near : cases entre l'hôte et le nouveau venu ; back : au-delà, l'ami revenu reparaît près de l'hôte ; every : pas du monde entre deux cases ;
@@ -74,7 +75,8 @@ export function stepGuests(s) {
   for (const G of H.ids.values()) {
     const n = getNpc(s, G.i, N), e = s.ext[G.i]; if (e.pout && now(s) >= e.pout) { delete e.pout; if (n.bitFlags & FL.HOSTILE) setNpc(s, G.i, { bitFlags: (n.bitFlags & ~FL.HOSTILE) | FL.CIVIL }); } // le bourg a oublié
     if (n.gridX !== G.x || n.gridY !== G.y) { G.fix = true; G.q.length = 0; } // le monde l'a déplacé : une mêlée, une poussée, la geôle
-    if (G.q.length && s.tick >= G.at) { G.at = s.tick + (G.q.length > HOST.late ? 1 : HOST.every); if (!step(s, G)) { G.q.length = 0; G.bump = 0; G.fix = true; } }
+    if (G.q.length && s.tick >= G.at && !downOf(s, G.i)) { // à terre, il attend d'être relevé (balance.js)
+      G.at = s.tick + (G.q.length > HOST.late ? 1 : HOST.every); if (!step(s, G)) { G.q.length = 0; G.bump = 0; G.fix = true; } }
     const p = getNpc(s, G.i, N); G.x = p.gridX; G.y = p.gridY; if (!G.q.length && p.posture !== G.m && on(p) && !e.on) setNpc(s, G.i, { posture: G.m });
   }
 }
