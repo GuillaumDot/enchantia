@@ -11,6 +11,7 @@ import { zoneCall } from './zone_call.js';
 import { playAt } from './audio.js';
 import { sayFx } from './audio_fx.js';
 import { getNpc } from './state.js';
+import { stake } from './stake.js';
 
 const WAIT = 900, TRIES = 8, FILE = Object.freeze({ max: 4, keep: 30000, calm: 45000 }), N = {}; // ms entre deux essais, essais avant d'y renoncer ; phrases en attente, ms au-delà desquelles une phrase ordinaire se perd, ms entre deux détails
 
@@ -21,6 +22,7 @@ export function feedZoneFx(app, ev) {
     const c = zoneCall(s, e); if (!c || Q.l.some((q) => q.l === c.l)) continue;
     if (c.p < 2) { if (Q.l.length || now - Q.calm < FILE.calm) continue; Q.calm = now; } // la vie alentour ne couvre pas une vraie nouvelle
     if (c.snd) playAt(c.snd[0], c.x * 2, 1, c.y * 2, c.snd[1]); if (c.cry) growl(app);
+    if (!stake(s, e)) continue; // le bruit suffit : il lève les yeux et voit
     Q.l.push({ l: c.l, p: c.p, t: now }); if (Q.l.length > FILE.max) Q.l.splice(Q.l.reduce((b, q, i) => (q.p < Q.l[b].p ? i : b), 0), 1);
   }
   if (!Q.l.length || s.combat) return k; Q.l = Q.l.filter((q) => q.p > 2 || now - q.t < FILE.keep);

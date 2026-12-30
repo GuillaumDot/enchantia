@@ -9,6 +9,7 @@ import { playAt } from './audio.js';
 import { stepRampartFx } from './rampart_fx.js';
 import { wardOf, placeById } from './ward.js';
 import { placeName } from './repute.js';
+import { stake } from './stake.js';
 
 const N = {}, CELL = 2, HEAR = 60;
 const SAY = {
@@ -49,7 +50,7 @@ export function feedWardFx(app, ev) {
         if (!heroNear(s, e.x, e.y, HEAR)) break;
         const m = meshOf(app, s, e.idx), x = m ? m.position.x : e.x * CELL, z = m ? m.position.z : e.y * CELL;
         if (!camp) playAt(e.horn ? 'syn_horn' : 'syn_toll', x, 4, z, 1);
-        if (!camp) toast(app, `${e.what === 'hero' ? '⚠ Le guet t\'a repéré' : '⚠ Alerte'} ${placeName.at(e.p)} : ${WHAT[e.what] || 'une menace'} !`);
+        if (!camp && stake(s, e)) toast(app, `${e.what === 'hero' ? '⚠ Le guet t\'a repéré' : '⚠ Alerte'} ${placeName.at(e.p)} : ${WHAT[e.what] || 'une menace'} !`);
         else if (e.tg === s.playerIdx) toast(app, '⚠ La sentinelle donne l\'alarme : toute la bande se lève !');
         break;
       }
@@ -58,7 +59,7 @@ export function feedWardFx(app, ev) {
       case 'spot': { // du haut du mur : ce qu'il voit, et de quel côté (lookout.js)
         say(app, s, e.idx, [e.line], true); const t = placeById(e.p); if (!t || !heroNear(s, t.x, t.y, (t.r | 0) + 20)) break;
         const m = meshOf(app, s, e.idx); if (e.what === 'fire') playAt('syn_toll', m ? m.position.x : e.x * CELL, 4, m ? m.position.z : e.y * CELL, 0.8);
-        toast(app, `Du rempart : « ${e.line} »`); break;
+        break; // sa voix et la cloche suffisent
       }
       case 'shot': {
         const a = meshOf(app, s, e.idx), b = meshOf(app, s, e.tg); if (!a || !b || !app.ctx.phys) break;
@@ -68,7 +69,7 @@ export function feedWardFx(app, ev) {
         break;
       }
       case 'fall': { const m = meshOf(app, s, e.idx); if (m) playAt('syn_thud', m.position.x, 0.5, m.position.z, 0.9); break; }
-      case 'fund': { const t = placeById(e.p); if (e.town && t && heroNear(s, t.x, t.y, (t.r | 0) + 30)) toast(app, `${placeName(e.p)} renforce son guet : des lanternes aux postes.`); break; }
+      case 'fund': if (!stake(s, e)) break; { const t = placeById(e.p); if (e.town && t && heroNear(s, t.x, t.y, (t.r | 0) + 30)) toast(app, `${placeName(e.p)} renforce son guet : des lanternes aux postes.`); break; }
     }
   }
 }

@@ -1934,6 +1934,11 @@ Object.assign(EXPORTS, {
   spell_say: 'HURT spellLine mageBanner',
   spell_fx: 'SFX feedSpells stepSpellFx' });
 // <<< souffle
+// >>> annonces : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('stake'); ALL.push('stake');
+Object.assign(EXPORTS, {
+  stake: 'STAKE stake' });
+// <<< annonces
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -18481,9 +18486,9 @@ await test('Zones : affichage — la Citadelle parle : wyrm abattu, trésor touc
 });
 await test('Zones : affichage — le bandeau des faits de zone attend la fin du combat et son tour, sans noyer le joueur', async () => {
   const { s } = await kenWorld(), X = await import(SRC + 'zone_fx.js'), cls = new Set(), said = [], t = { classList: { contains: (c) => cls.has(c), add: (c) => cls.add(c), remove: (c) => cls.delete(c) }, set textContent(v) { if (v) said.push(v); }, get textContent() { return said.at(-1); }, replaceChildren() {} }, app = { state: s, hud: { toast: t }, ctx: { time: 0, entityMeshes: new Map() } };
-  const F = M.zone_state.znOf(s).f[0], turn = (z, st) => ({ t: 'zone', k: 'turn', z, w: 0, st }); setNpc(s, s.playerIdx, { gridX: F[9] + 3, gridY: F[10] }); s.combat = {}; X.feedZoneFx(app, [turn(1, 1)]); X.feedZoneFx(app, []); assert(!said.length, 'rien en plein combat : ' + said); s.combat = null; X.feedZoneFx(app, []); assert(said.length === 1 && /\u00a0:/.test(said[0]), 'dit après, espace insécable : ' + said);
-  X.feedZoneFx(app, [turn(2, 1), { t: 'zone', k: 'foyer', z: F[0], i: 0, st: 1, was: 2, why: 'looted', grp: -1, x: F[9], y: F[10] }]); assert(said.length === 1, 'un autre message est là'); cls.delete('on'); X.feedZoneFx(app, []); assert(said.length === 2 && /pillé/.test(said[1]), 'l\'important d\'abord : ' + said[1]); cls.delete('on'); X.feedZoneFx(app, []); assert(said.length === 3, 'puis l\'autre');
-  for (let k = 0; k < 40; k++) X.feedZoneFx(app, [turn(1 + k % 5, k % 4)]); assert(app.zoneQ.l.length <= 4, app.zoneQ.l.length + ' phrases en attente au plus'); clearTimeout(t._life);
+  const F = M.zone_state.znOf(s).f[0], turn = (z, st) => ({ t: 'zone', k: 'turn', z, w: 0, st }), his = (st, why, z = F[0]) => ({ t: 'zone', k: 'foyer', z, i: 0, st, was: 2, why, grp: -1, x: F[9], y: F[10], by: s.playerIdx }), creak = { t: 'bridge_weak', x: F[9] + 3, y: F[10] }; setNpc(s, s.playerIdx, { gridX: F[9] + 3, gridY: F[10] }); X.feedZoneFx(app, [turn(1, 1), { ...his(1, 'looted'), by: -1 }]); assert(!said.length && !app.zoneQ.l.length, 'le pays change, un foyer est pillé par d\'autres : cela se voit, cela ne s\'écrit pas'); s.combat = {}; X.feedZoneFx(app, [creak]); X.feedZoneFx(app, []); assert(!said.length, 'rien en plein combat : ' + said); s.combat = null; X.feedZoneFx(app, []); assert(said.length === 1 && /\u00a0:/.test(said[0]), 'dit après, espace insécable : ' + said);
+  X.feedZoneFx(app, [creak, his(1, 'looted')]); assert(said.length === 1, 'un autre message est là'); cls.delete('on'); X.feedZoneFx(app, []); assert(said.length === 2 && /pillé/.test(said[1]), 'l\'important d\'abord : ' + said[1]); cls.delete('on'); X.feedZoneFx(app, []); assert(said.length === 3, 'puis l\'autre');
+  for (let k = 0; k < 40; k++) X.feedZoneFx(app, [his(k % 4, ['looted', 'losses', 'raid', 'laid', 'dead'][k % 5], 1 + k % 5)]); assert(app.zoneQ.l.length <= 4, app.zoneQ.l.length + ' phrases en attente au plus'); clearTimeout(t._life);
 });
 await test('Zones : affichage — le Grand Pont se nomme à l\'entrée, tait les pays sous son tablier, et le Rivage s\'annonce au débouché ; retour de même', async () => {
   const { s, seed, go, land, enters, K } = await kenWorld(), G = M.bridge_plan.bridgeAt.grand.of(), W = M.zone_words, d = Math.sign(G.y1 - G.y0), t = land(5, 0, 2); s.minute = 600; go(t.x, t.y, 3); go(G.x0, G.y0 - d * 6, 3);
@@ -19573,6 +19578,47 @@ await test('Obstacles : le voisin qui accepte pousse avec le héros jusqu\'au bo
   const c = St.getNpc(s, m, {}); St.setNpc(s, p, { gridX: g.gridX - 9, gridY: g.gridY }); for (let k = 0; k < 30; k++) { s.tick++; SQ.stepSquad(s); } const e = St.getNpc(s, m, {}); assert(BL.downOf.lies(s, m) && e.gridX === c.gridX && e.gridY === c.gridY, 'à terre, il ne suit pas'); BL.downOf.up(s, m); for (let k = 0; k < 40; k++) { s.tick++; SQ.stepSquad(s); } const f = St.getNpc(s, m, {}); assert(f.gridX !== e.gridX || f.gridY !== e.gridY, 'debout, il rejoint le héros');
 });
 // <<< tests obstacles
+// >>> tests annonces (stake.js) et du garde d'un carrefour
+await test('Dialogue : le garde et les marchands d\'un carrefour, qui n\'a ni maire ni clans, répondent sans planter ; plus rien à offrir se dit', async () => {
+  const s = await isleOf(7), K = M.clans, I = M.interact_npc || await import(SRC + 'interact_npc.js'), X = M.settlement.SETTLEMENTS.filter((t) => !(t.r > 0)), me = s.playerIdx, N = {}; assert(X.length, 'des carrefours'); let k = 0;
+  for (const t of X) {
+    const C = K.clansIn(s, t.id); assert(C.length === K.CLAN_FR.length && C.every((c) => c.lead === -1 && c.n === 0), 'cinq clans vides, jamais une liste vide : ' + t.name);
+    for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = getNpc(s, i, N); if (i === me || !e || e.town !== t.id || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.BEAST) continue;
+      setNpc(s, me, { gridX: n.gridX + 1, gridY: n.gridY }); I.npcChoose.greet(s, i); const L = I.npcChoices(s, i, 'root'); assert(L.length, 'il a de quoi répondre'); for (const c of L) if (/^(pw|r_pw)/.test(c.k)) I.npcChoose(s, i, c.k); k++; }
+  }
+  assert(k >= 4, 'gardes et marchands des carrefours : ' + k); let v = 0; while (v === me || !(getNpc(s, v, N).bitFlags & FL.CIVIL) || !(N.bitFlags & FL.ALIVE)) v++;
+  s.ext[me].inv = {}; assert(/plus rien à offrir/.test(I.npcChoose(s, v, 'gift').text), 'le choix resté à l\'écran après le dernier présent');
+});
+await test('Annonces : le monde se découvre par les yeux ; une phrase seulement pour les siens, son patron, sa quête, son foyer, son bourg', async () => {
+  const s = await isleOf(7), { stake, STAKE } = M.stake, me = s.playerIdx, T = M.settlement.SETTLEMENTS.filter((t) => t.r > 0), [A, B] = T, N = {}, men = []; s.quests = []; for (let i = 0; i < s.npcCount && men.length < 4; i++) { const n = getNpc(s, i, N); if (i !== me && s.ext[i] && s.ext[i].town === A.id && n.bitFlags & FL.CIVIL && n.bitFlags & FL.ALIVE && !s.ext[i].nm) men.push(i); }
+  const [a, b, c, d] = men, no = (e, w) => assert(!stake(s, e), w || JSON.stringify(e)), yes = (e, w) => assert(stake(s, e), w || JSON.stringify(e)); setNpc(s, me, { gridX: A.x, gridY: A.y }); assert(d >= 0, 'quatre habitants');
+  // les exemples de l'user : la barge qui accoste, la charrette en panne ; et tout ce qui se voit sans lui
+  const CT = { id: 900, drv: a, cx: A.x, cy: A.y, own: A.id }; (s.w.carts || (s.w.carts = [])).push(CT);
+  for (const t of ['barge_in', 'barge_iced', 'escort', 'porter', 'cart_bog', 'cart_break', 'cart_snap', 'cart_tip', 'cart_call', 'cart_fixed', 'cart_camp', 'cart_wreck', 'cart_new', 'harvest', 'snow', 'omen', 'ice', 'envoy', 'fray', 'clan', 'yard', 'work_open', 'way_open', 'crisis']) no({ t, id: 900, idx: b, drv: a, town: A.id, x: A.x, y: A.y });
+  for (const e of [{ t: 'shortage' }, { t: 'decree' }, { t: 'edict' }, { t: 'blaze', x: A.x, y: A.y }, { t: 'war', k: 'start', a: A.id, b: B.id }, { t: 'pact', a: A.id, b: B.id }, { t: 'zone', k: 'raid', x: A.x, y: A.y }, { t: 'ward', k: 'alarm', what: 'thief', p: A.id }, { t: 'captured', idx: b }, { t: 'hanged', idx: b }, { t: 'moot', k: 'call', kind: 'say', idx: -1 }, { t: 'moot', k: 'judged', idx: b }]) no({ town: A.id, ...e });
+  // ce qui lui arrive, ce qu'il fait : toujours dit
+  for (const e of [{ t: 'crime_known' }, { t: 'deed' }, { t: 'fled' }, { t: 'milestone', key: 'first_forge' }, { t: 'ice_break', idx: me }, { t: 'bridge_dunk', idx: me }, { t: 'ward', k: 'alarm', what: 'hero', p: A.id }, { t: 'zone', k: 'enter' }, { t: 'zone', k: 'foyer', by: me, x: 900, y: 900 }, { t: 'zone', k: 'pvp_throne', who: 2 }, { t: 'site', k: 'strike', mine: 1 }, { t: 'moot', k: 'floor' }, { t: 'blaze_out', helped: 1, town: B.id }, { t: 'cart_horse', how: 'auto' }, { t: 'merc', k: 'end', by: ['h', 0] }]) yes(e);
+  yes({ t: 'bridge_weak', x: A.x + STAKE.feet, y: A.y }, 'le pont craque sous ses pas'); no({ t: 'bridge_weak', x: A.x + STAKE.feet + 1, y: A.y }, 'plus loin, il l\'entend');
+  // une quête : la charrette à réparer, celui qui l'attend, l'endroit où aller
+  s.quests = [{ giver: 1, idx: c, use: 'cart', tg: 900, key: 'plank', n: 3 }]; yes({ t: 'cart_break', id: 900, drv: a }, 'la charrette de sa quête'); yes({ t: 'captured', idx: c }, 'celui qui l\'a envoyé'); s.quests[0].done = 1; no({ t: 'cart_break', id: 900, drv: a }, 'quête finie : une charrette comme une autre');
+  s.quests = [{ giver: 1, idx: c, kind: 'visit', x: B.x, y: B.y }]; yes({ t: 'zone', k: 'raid', town: B.id, x: B.x + 3, y: B.y }, 'on attaque là où il va'); s.quests = [];
+  // le travail : son patron roulier, sa charrette, son bourg
+  const jb = s.w.jb; s.w.jb = { ...(jb || {}), h: { b: a } }; yes({ t: 'cart_break', id: 900, drv: a }, 'la charrette du patron'); yes({ t: 'shortage', town: A.id }, 'le bourg du patron'); no({ t: 'shortage', town: B.id }, 'l\'autre bourg'); s.w.jb = jb;
+  // les siens : recrue, conjoint, allié ou ennemi juré
+  s.ext[b].follow = 1; yes({ t: 'captured', idx: b }, 'sa recrue'); delete s.ext[b].follow; s.ext[b].spouse = me; yes({ t: 'hanged', idx: b }, 'son conjoint'); delete s.ext[b].spouse; s.ext[b].nm = [-60, 2, 0, 0, -1, 0, 0, 0, 0, 0, 0]; yes({ t: 'law_wanted', idx: d, of: b }, 'on a tué son ennemi juré'); delete s.ext[b].nm; no({ t: 'captured', idx: b }, 'redevenu un passant');
+  // son toit, son domaine
+  s.soc.own = [B.x, B.y]; yes({ t: 'decree', town: B.id }, 'le bourg où il a sa maison'); yes({ t: 'lock', k: 'spot', x: B.x, y: B.y }, 'on force sa porte'); no({ t: 'lock', k: 'spot', x: A.x, y: A.y }, 'la porte d\'un autre'); delete s.soc.own; no({ t: 'decree', town: B.id });
+  s.w.carts.splice(s.w.carts.indexOf(CT), 1);
+});
+await test('Annonces : à l\'écran, la barge et la charrette en panne gardent leur bruit et perdent leur phrase ; la loi d\'un bourg se dit une fois ; tout module qui annonce le monde demande à stake', async () => {
+  for (const m of ['world_fx', 'zone_fx', 'cart_fx', 'cart_flag_fx', 'ui_society', 'raise_fx', 'way_fx', 'home_fx', 'night_fx', 'ward_fx', 'stealth_fx', 'sneak_fx', 'pick_fx', 'ghost_fx', 'moot_fx', 'crowd_fx']) assert(/stake\(s, /.test(await src(m)), m + ' écrit sans demander si cela regarde le héros');
+  assert(!/'crisis'/.test(await src('main')), 'une crise du royaume se dit par les gens, pas en mot de code'); const zf = await src('zone_fx'); assert(zf.indexOf('playAt(c.snd') < zf.indexOf('!stake(s, e)'), 'le bruit d\'abord');
+  const s = await isleOf(7), U = await import(SRC + 'ui_society.js'), A = M.settlement.SETTLEMENTS.find((t) => t.r > 0), cls = new Set(), said = [], t = { classList: { contains: (c) => cls.has(c), add: (c) => cls.add(c), remove: (c) => cls.delete(c) }, set textContent(v) { if (v) said.push(v); }, get textContent() { return said.at(-1); } }, app = { state: s, hud: { toast: t }, ctx: null, creating: true };
+  setNpc(s, s.playerIdx, { gridX: A.x, gridY: A.y }); app.socUi = { q: [], t: 0, next: 0, lt: A.id }; let v = 0; while (v === s.playerIdx || !s.ext[v] || s.ext[v].town !== A.id) v++;
+  const fact = [{ t: 'captured', idx: v, town: A.id }, { t: 'decree', town: A.id, k: 'grain' }, { t: 'exodus', idx: v, from: A.id, town: A.id + 1 }, { t: 'home' }]; U.feedSocietyFx(app, fact); assert(!said.length && !app.socUi.q.length, 'rien qui ne le regarde : ' + said + app.socUi.q);
+  s.ext[v].follow = 1; U.feedSocietyFx(app, [fact[0]]); assert(said.length === 1 && /garde a pris/.test(said[0]), 'sa recrue prise : ' + said); delete s.ext[v].follow; clearTimeout(t._life);
+});
+// <<< tests annonces
 // >>> tests bâtir et détruire
 await test('Bâtir : la charpente d\'une maison (pièces, ce qui porte quoi, ordre de l\'ouvrage, chute en vagues, état en quelques caractères)', async () => {
   const { frameOf, packState, unpackState, holds, loose, settle, nextPieces, PIECE, PHASES } = M.frame, { FRAME_DATA } = M.frame_data, { BLDG } = M.room_fit;

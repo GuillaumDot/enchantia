@@ -197,7 +197,7 @@ function answer(s, i, k) {
   if (k === 'dismiss') { e.follow = 0; e.hired = 0; e.order = null; setNpc(s, i, { faction: 1, bitFlags: n.bitFlags | FL.CIVIL }); return { text: (handOver.settle(s) ? 'Reprends ce que tu m\'avais prêté. ' : '') + 'Bonne route. Tu sais où me trouver.', close: true }; }
   if (k === 'way') return { text: nearestPlace(s, n) };
   if (k === 'gift') {
-    const me = ext(s, s.playerIdx), L = GIFTS.filter((x) => me.inv[x] > 0), pk = npcChoose.no && L.length ? npcChoose.no.gift(s, i, L) : { k: L[0] }; if (pk.no) return { text: pk.no }; const g = pk.k, r2 = courtNpc(s, s.playerIdx, i, g);
+    const me = ext(s, s.playerIdx), L = GIFTS.filter((x) => me.inv[x] > 0); if (!L.length) return { text: 'Tes mains sont vides : tu n\'as plus rien à offrir.' }; const pk = npcChoose.no ? npcChoose.no.gift(s, i, L) : { k: L[0] }; if (pk.no) return { text: pk.no }; const g = pk.k, r2 = courtNpc(s, s.playerIdx, i, g);
     if (!r2.ok) return { text: r2.reason === 'married' ? 'C\'est gentil, mais mon cœur est déjà pris.' : 'Merci… mais non.' };
     if (g) hand(s, i, 'gift', s.playerIdx, i, g);
     return { text: r2.affection >= 60 ? `Pour moi ? (${itemName(g)}) Tu sais parler à mon cœur.` : r2.affection >= 30 ? `Oh… merci. (${itemName(g)})` : `Hm. Merci. (${itemName(g)})` };

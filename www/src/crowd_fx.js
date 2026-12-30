@@ -7,13 +7,14 @@ import { crowdLine, crowdToast } from './crowd_say.js';
 import { showBark } from './npc_barks.js';
 import { plateOf } from './ui_plate.js';
 import { lifeToast } from './life_fx.js';
+import { stake } from './stake.js';
 
 const N = {}, MINE = /^(jostle|giveway|fright|throng|uphand|blend)$/;
 export function feedCrowdFx(app, ev) {
   const s = app.state, ctx = app.ctx; if (!s || !ctx || !ctx.entityMeshes) return 0; let k = 0, said = 0;
   for (const e of ev) {
     if (!MINE.test(e.t)) continue; k++;
-    const t = crowdToast(e, s.playerIdx, e.idx >= 0 && e.idx !== s.playerIdx ? (plateOf(s, e.idx) || {}).name || 'Quelqu\'un' : ''); if (t) lifeToast(app, t);
+    const t = crowdToast(e, s.playerIdx, e.idx >= 0 && e.idx !== s.playerIdx ? (plateOf(s, e.idx) || {}).name || 'Quelqu\'un' : ''); if (t && stake(s, e)) lifeToast(app, t);
     if (e.t === 'blend' || !(e.idx >= 0) || e.idx === s.playerIdx || !ctx.barks || said >= 3) continue;
     const m = ctx.entityMeshes.get(getNpc(s, e.idx, N).entityId); if (!m || !m.visible || (N.ageLife & 7) < 1) continue;
     const line = crowdLine(e, hash2D(e.idx, e.tick, s.seed | 0) >>> 0, traitsOf(s, e.idx).temper.k); if (!line) continue;
