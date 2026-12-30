@@ -27,7 +27,7 @@ import { yieldTo } from './restraint.js';
 import { start } from './amity_fray.js';
 import { addElan } from './sf_mods.js';
 import { commit } from './sf_core.js';
-import { say, LINE } from './sf_crowd_say.js';
+import { say, LINE } from './sf_crowd_say.js'; import { fearOf, scare } from './fright.js'; import { gather } from './throng.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, Q = {};
 // cases : d'où l'on accourt voir, cercle, course ; têtes au plus ; pas entre deux enjambées (cercle, course) ; bruit ; mises ; chance de séparer, d'un garde ; badauds qu'il faut pour peser ; après
@@ -36,7 +36,7 @@ const SOFT = /^(gentle|wary|dreamy|pious)$/, BOLD = /^(bold|hot|loyal|hardy|prou
 const cheb = (a, x, y) => Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y)), h = (s, i, k) => (hash2D(i * 17 + k, s.combat ? s.combat.cx * 31 + s.combat.cy : s.tick, (s.seed ^ 0x5fc) >>> 0) >>> 0) % 1000 / 1000;
 const temper = (s, i) => traitsOf(s, i).temper.k, live = (s, i) => (getNpc(s, i, P).bitFlags & (FL.ALIVE | FL.ASLEEP)) === FL.ALIVE;
 
-export const LINK = { fright: null, throng: null }; // à brancher à la fusion (fil corps-monde) : la peur de chacun, l'attroupement après
+export const LINK = { fright: { fearOf, scare }, throng: { gather } }; // la peur de chacun (fright.js), l'attroupement après (throng.js)
 
 // Ceux qui se battent encore, leur milieu, le plus fort de l'autre camp.
 function brawl(s, cb) {
