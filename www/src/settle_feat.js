@@ -21,10 +21,10 @@ function free(x, y, R) { // disque entièrement libre : ni parcelle, ni champ, n
   return true;
 }
 function spot(t, R, a0, d0, kind, tie = 0.03, near = Infinity) { // meilleure place libre autour du bourg pour ce motif : le pays décide (settle_land.fit), a0 départage
-  const c = [];
-  for (let i = 0; i < 32; i++) {
+  const c = [], hill = kind === 'high' && put.brook; let ok = !hill; // un château ne se bâtit ni sur un ruisseau ni sur un lac : au sec, un peu plus loin s'il le faut (terrain 2)
+  for (let deep = 7.5; deep <= 30 && (!ok || deep === 7.5); deep *= 2) for (let i = 0; i < 32; i++) {
     const a = a0 + (i & 1 ? -1 : 1) * ((i + 1) >> 1) * 0.2;
-    for (let d = d0; d <= d0 + 7.5; d += 2.5) { const x = Math.round(t.x + Math.cos(a) * d), y = Math.round(t.y + Math.sin(a) * d); if (bank(x, y) < near && free(x, y, R + 1)) c.push({ x, y, a, pen: i * tie + (d - d0) * 0.12 }); }
+    for (let d = deep > 7.5 ? d0 + deep / 2 + 2.5 : d0; d <= d0 + deep; d += 2.5) { const x = Math.round(t.x + Math.cos(a) * d), y = Math.round(t.y + Math.sin(a) * d); if (bank(x, y) < near && free(x, y, R + 1)) { const wet = hill && hill(x, y, R + 1); c.push({ x, y, a, pen: i * tie + (d - d0) * 0.12 + (wet ? 8 : 0) }); if (!wet) ok = true; } }
   }
   const b = bestSpot(kind, c, R, t.id); if (!b) return null;
   for (let dy = -R - 1; dy <= R + 1; dy++) for (let dx = -R - 1; dx <= R + 1; dx++) WET.set(K(b.x + dx, b.y + dy), 3); // 3 = emprise réservée

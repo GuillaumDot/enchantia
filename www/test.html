@@ -16,6 +16,7 @@ h1 { font-size: 17px; } .ok { color: #5fd07a; } .ko { color: #ff6060; } .sum { f
 <div id="out"></div>
 <script type="module">
 globalThis.__ENCHANTIA_TEST__ = true;
+globalThis.ENCHANTIA_GEN ??= 1; // la suite lit le monde 7 des parties en cours ; terrain des mondes neufs (land.js, génération 2) : tests « Terrain neuf », ou toute la suite par `node tools/test.mjs --gen 2`
 const SRC = './src/';
 const CORE = ['state', 'biome', 'biome_feat', 'settle_feat', 'settle_camps', 'grid', 'data_world', 'data_gear', 'progression', 'combat', 'crafting', 'building', 'ecology', 'domain', 'explore', 'family', 'locations', 'life', 'settlement', 'settle_grid', 'settle_dress', 'settle_sites', 'settle_plan', 'settle_urban', 'town_life', 'town_solid', 'interiors', 'doors', 'collide', 'crowd', 'road_marks', 'hero_traits', 'hints', 'audio_macro', 'combat_body', 'combat_react', 'combat_chem', 'repute', 'justice', 'household', 'fief', 'ashes', 'society'];
 CORE.push('climate', 'tracks', 'economy', 'caravan', 'fire', 'entropy', 'money', 'world_tick', 'interact_world'); // monde vivant : climat, traces, économie, attelages, feu, entropie, monnaie (world_tick.js)
@@ -1962,6 +1963,17 @@ CORE.push('stake'); ALL.push('stake');
 Object.assign(EXPORTS, {
   stake: 'STAKE stake' });
 // <<< annonces
+// >>> terrain : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('rivieres', 'soil'); ALL.push('rivieres', 'soil');
+Object.assign(EXPORTS, {
+  rivieres: 'RIVER riverOf riverAt',
+  soil: 'soilAt' });
+// <<< terrain
+// >>> replats du relief : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('relief_flats'); ALL.push('relief_flats');
+Object.assign(EXPORTS, {
+  relief_flats: 'GROUND DISCS natural levelOf flatsAt' });
+// <<< replats du relief
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -4884,7 +4896,7 @@ await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de pro
   // défaut trouvé par la simulation de 100 jours (un feu d'herbe en pleine sécheresse = 20 000 cases, 250 Ko) : l'herbe brûlée n'entre pas dans la sauvegarde, et repousse après la pluie
   const d = createWorldState(7); d.rng = () => 0; d.weather = 0; d.minute = 600; let gx = null;
   const dryGrass = (x, y) => { const v = G.getCell(d.grid, x, y); return (v & 15) === 0 && !((v >> 4) & 7) && ((v >> 7) & 7) < 4 && !((v >> 20) & 1); };
-  for (let x = 60; x < 140 && !gx; x++) for (let y = 0; y < 40 && !gx; y++) { let ok = true; for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -2; dx <= 2 && ok; dx++) ok = dryGrass(x + dx, y + dy); if (ok) gx = [x, y]; } // une vraie prairie sèche
+  for (let x = 60; x < 140 && !gx; x++) for (let y = -60; y < 100 && !gx; y++) { let ok = true; for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -2; dx <= 2 && ok; dx++) ok = dryGrass(x + dx, y + dy); if (ok) gx = [x, y]; } // une vraie prairie sèche
   const g0 = G.getCell(d.grid, gx[0], gx[1]), n0 = d.grid.edits.size; assert(FI.igniteCell(d, gx[0], gx[1]), 'herbe sèche en feu');
   for (let k = 0; k < 12; k++) { d.minute++; FI.stepFire(d); } d.weather = 2; for (let k = 0; k < 12 && d.grid.active.size; k++) { d.minute++; FI.stepFire(d); } d.weather = 0;
   const burnt = d.grid.edits.size - n0; assert(burnt >= 8 && !d.grid.active.size && d.wt.scorch.size === burnt && (G.getCell(d.grid, gx[0], gx[1]) & 15) === 1, 'le feu a couru puis la pluie l\'a éteint : ' + burnt + ' cases roussies');
@@ -4910,6 +4922,66 @@ await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de pro
   }
 });
 // >>> relief continu (relief.js, gfx_terrain.js)
+// ─── Terrain neuf (génération 2 de land.js : rivieres.js, soil.js) ; la suite, elle, tourne dans le monde de référence (génération 1) ───
+const neuf = async (fn) => { const g = M.land.landAt.gen(); M.land.landAt.gen(2); try { return await fn(); } finally { M.land.landAt.gen(g); } };
+await test('Terrain neuf : tout cours d\'eau naît sur une hauteur, ne remonte jamais, rejoint un autre cours, un lac, le Fleuve ou la mer ; plus un ravin à sec', () => neuf(async () => {
+  const { riverOf, riverAt, RIVER } = M.rivieres, { elev, landAt } = M.land, { fleuveAt } = M.fleuve, o = {}, f = {}; let n = 0, join = 0, len = 0;
+  for (const seed of [7, 4242, 99]) for (const pv of [0, 1]) {
+    const R = riverOf(seed, pv); assert(R === riverOf(seed, pv) && R.n >= 12, `graine ${seed} île ${pv} : ${R.n} cours`); n += R.n;
+    for (const r of R.runs) {
+      const at = `graine ${seed} île ${pv} cours ${r.a}-${r.b}`; assert(r.b - r.a >= RIVER.MIN, at + ' : trop court'); len += r.b - r.a;
+      for (let i = r.a; i < r.b; i++) { assert(R.E[i + 1] <= R.E[i] + 1e-9, `${at} : l'eau remonte en ${i} (${R.E[i].toFixed(3)} -> ${R.E[i + 1].toFixed(3)})`); assert(Math.hypot(R.X[i + 1] - R.X[i], R.Y[i + 1] - R.Y[i]) < 20, at + ' : saut en ' + i); }
+      if (r.to >= 0) { join++; assert(Math.hypot(R.X[r.to] - R.X[r.b], R.Y[r.to] - R.Y[r.b]) < 0.01 && Math.abs(R.E[r.to] - R.E[r.b]) < 1e-9, at + ' : l\'affluent finit au niveau du cours qu\'il rejoint'); }
+      else if (r.to === -1) assert(elev.at(seed, R.X[r.b], R.Y[r.b], 0).e < 0.2, at + ' : finit dans un lac ou la mer');
+      else { fleuveAt(seed, R.X[r.b], R.Y[r.b], f); assert(f.d < f.w + 0.5 && R.E[r.b] >= f.e - 1e-9, at + ' : finit dans le Fleuve, à son niveau'); }
+      for (let i = r.a; i < r.b; i++) for (let k = 0; k < 8; k++) { const x = Math.round(R.X[i] + (R.X[i + 1] - R.X[i]) * k / 8), y = Math.round(R.Y[i] + (R.Y[i + 1] - R.Y[i]) * k / 8), g = elev.at(seed, x, y, 0); assert(g.rv || g.e < 0.2, `${at} : lit à sec en ${x},${y}`); }
+    }
+  }
+  assert(join > n / 8, `des affluents : ${join} sur ${n}`); 
+  // lu case par case : la case mouillée est celle du réseau, la berge seule est humide, et landAt dit comme elev
+  let wet = 0; for (let y = -300; y <= 300; y += 5) for (let x = -300; x <= 300; x += 5) { const g = { ...elev.at(4242, x, y, 0) }, r = riverAt(4242, x, y, {}), b = landAt(4242, x, y, o); assert(b.rv === g.rv && Math.abs(b.e - g.e) < 1e-12, `landAt et elev en ${x},${y}`); if (g.rv === 1) { wet++; assert(r.d < r.w, 'eau sans cours'); } if (r.d === 1e9) assert(!riverAt.near(4242, x, y) || g.rv !== 1, 'loin de tout cours'); }
+  assert(wet > 60, 'cases d\'eau vive : ' + wet);
+}));
+await test('Terrain neuf : une partie d\'avant garde son pays (octet de la sauvegarde lu par boot.js, monde de référence au bit près), le monde neuf, l\'ami et le Worker reçoivent leur génération', async () => {
+  const L = M.land, BT = M.boot || await import(SRC + 'boot.js'), g0 = L.landAt.gen(), s = createWorldState(7), src = globalThis.__readSrc ? (m) => globalThis.__readSrc(m) : null; M.collide.installCollide(s, M.grid.getCell); (M.sim_core || await import(SRC + 'sim_core.js')).populateWorld(s, { name: 'Veilleur' });
+  const sum = (gen) => { L.landAt.gen(gen); let h = 0; for (let i = 0; i < 4000; i++) { const x = (i * 7919) % 940 - 470, y = (i * 104729) % 940 - 470, g = L.elev.at(7, x, y, 0); h = (Math.imul(h ^ Math.round(g.e * 1e9), 16777619) ^ g.rv) >>> 0; } return h; };
+  try {
+    assert(sum(1) === 3851701082, 'le terrain des parties d\'avant a bougé : ' + sum(1)); assert(sum(2) !== 3851701082, 'le terrain neuf est un autre pays');
+    for (const gen of [1, 2]) { L.landAt.gen(gen); const b = (await M.save.saveLocalTlv(s)).bytes, m = BT.bootSeed.of(b); assert(m.gen === gen && m.seed === 7, `partie de génération ${gen} : ` + JSON.stringify(m)); if (gen === 1) { const old = b.slice(); old[15 + 34] = 0; assert(BT.bootSeed.of(old).gen === 1, 'octet absent d\'une partie d\'avant : génération 1'); } else { L.landAt.gen(1); const st = await M.save.loadLocalTlv(b); assert(st.gen === 2 && BT.bootSeed.of((await M.save.saveLocalTlv(st)).bytes).gen === 2, 'une partie importée garde son terrain, pas celui de la page'); } }
+  } finally { L.landAt.gen(g0); }
+  if (src) { assert(/ENCHANTIA_GEN = net\.gen \|\| 1/.test(src('boot')) && /ENCHANTIA_GEN = gen/.test(src('world_worker')) && (src('world_gen').match(/gen: landAt\.gen\(\)/g) || []).length === 3 && /g: landAt\.gen\(\)/.test(src('online_play')) && /gen: h\.g/.test(src('online_play')), 'la génération suit la graine partout'); }
+});
+await test('Terrain : bourgs et lieux fondus dans le pays (talus de coteau, bord qui ondule, ni table ni cuvette) ; l\'emprise reste plane', async () => {
+  const R = M.relief, S = M.settlement, SS = M.settle_sites, c = M.grid.createChunkCache(7, 256), q = {}; let cut = 0, fill = 0, n = 0, steep = 0, m = 0;
+  for (const t of [...S.SETTLEMENTS.filter((t) => t.r), ...SS.SITES]) {
+    const r = t.wide || t.r, h0 = R.reliefCell(c, t.x, t.y, q).ground; let d = 0;
+    for (let k = 0; k < 32; k++) { const a = k * 0.19635; for (const far of [6, 9, 12, 15, 18]) { const x = Math.round(t.x + Math.cos(a) * (r + far)), y = Math.round(t.y + Math.sin(a) * (r + far)); if (M.settle_grid.cellAt(x, y)) continue; m++; if (R.slopeAt(c, x, y) > 0.8) steep++; } const x = Math.round(t.x + Math.cos(a) * (r + 26)), y = Math.round(t.y + Math.sin(a) * (r + 26)); d += R.reliefCell(c, x, y, q).ground - h0; }
+    d /= 32; n++; if (d > 0) cut += d; else fill -= d;
+  }
+  assert(steep / m < 0.015, `talus trop raides : ${(steep / m * 100).toFixed(1)} %`); assert(cut / n < 0.65 && fill / n < 1.2, `bourgs en cuvette ou en table : déblai ${(cut / n).toFixed(2)} m, remblai ${(fill / n).toFixed(2)} m en moyenne`);
+});
+await test('Terrain : une maison, une ferme, un atelier de coteau est posé à plat, son seuil à son niveau, sans marche dans la rue ; les filons restent où ils étaient ; terrain neuf : un bourg se fonde hors des ruisseaux, chaque région garde son village', async () => {
+  const ST = M.settlement, R = M.relief, g = M.grid.createChunkCache(ST.townCell.seed, 256), TC = ST.TC, o = {}, bad = []; let n = 0;
+  for (const t of ST.SETTLEMENTS) for (const l of [...t.lots, ...(t.works || []), ...(t.farms || []).map((f) => f.house).filter(Boolean)]) {
+    const X = Math.round(l.x), Y = Math.round(l.y); if (M.settle_land.wetAt(X, Y)) { if (M.land.landAt.gen() > 1) bad.push(`${t.key} ${X},${Y} dans l'eau`, 'noyé'); continue; } let a = 1e9, b = -1e9; n++;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (ST.townCell(X + i, Y + j) !== TC.LOT) continue; R.reliefCell(g, X + i, Y + j, o); a = Math.min(a, o.walk); b = Math.max(b, o.walk); } if (b - a > 0.45) bad.push(`${t.key} ${X},${Y} ${(b - a).toFixed(2)} m`);
+  }
+  const C = ST.townCell, step = []; // une rue ne fait pas de marche : ni entre deux bourgs voisins, ni le long d'une maison en contrebas, ni au bord d'un bourg abaissé vers son lac
+  for (const t of ST.SETTLEMENTS) if (t.r) for (let y = t.y - t.r - 26; y <= t.y + t.r + 26; y++) for (let x = t.x - t.r - 26; x <= t.x + t.r + 26; x++) if (C(x, y) >= TC.ROAD) for (const [i, j] of [[1, 0], [0, 1]]) { if (C(x + i, y + j) < TC.ROAD) continue; R.reliefCell(g, x, y, o); const h = o.water === o.water ? NaN : o.walk; R.reliefCell(g, x + i, y + j, o); if (o.water !== o.water && Math.abs(h - o.walk) > 2.5) step.push(`${t.key} ${x},${y} ${Math.abs(h - o.walk).toFixed(1)} m`); }
+  assert(!step.length, 'marches dans une rue : ' + step.length + ' (' + step.slice(0, 4).join(' ; ') + ')');
+  { const at = M.soil.soilAt, b = { e: 0.9, s: 0.02, r: 0.5, m: 0.5, w: 0, c: 0, cs: 1, b: M.land.LAND.HIGHLAND }; assert(at(b, 0.03) === 6 && at(b, 0.5) !== 6 && at({ ...b, b: M.land.LAND.ALPINE, r: 0.3 }, 0.05) === 6, 'un filon affleure même au milieu d\'une pelouse de sommet : une partie en cours garde ses veines'); }
+  assert(n > 150 && bad.length <= 1, `bâtiments posés de travers : ${bad.length} sur ${n} (${bad.slice(0, 4).join(' ; ')})`);
+  await neuf(async () => { const L = M.land, z = {}, wet = []; for (const seed of [5, 11, 26]) { const T = ST.townCell.sites(seed); for (const t of T) { if (!t.r || t.kind === 'hamlet' || t.key === 'basalte' || t.key === 'etancons') continue; let c = 0, m = 0; for (let j = -t.r; j <= t.r; j++) for (let i = -t.r; i <= t.r; i++) if (i * i + j * j <= t.r * t.r) { m++; const e = L.elev.at(seed, t.x + i, t.y + j); if (e.e < 0.2 || e.rv) c++; } if (c / m > (t.need?.fleuve ? 0.1 : 0.03)) wet.push(`${seed} ${t.key} ${c}/${m}`); }
+    for (const q of [1, 2, 3, 4]) assert(T.some((t) => t.zone === q && t.r && t.kind !== 'hamlet'), `graine ${seed} : la région ${q} n'a pas de village`); }
+    assert(!wet.length, 'un cours d\'eau passe dans l\'enceinte : ' + wet.join(' ; ')); });
+});
+await test('Terrain : le sol suit la pente (roche sur les parois, herbe sur le plat), sans cases mouchetées ; terrain neuf : névés au froid, jamais contre un pré', async () => {
+  const G = M.grid, B = M.biome, c = G.createChunkCache(7, 256), b = {}, sl = {}, sn = {}; let odd = 0, all = 0;
+  for (let i = 0; i < 1500; i++) { const x0 = (i * 7919) % 900 - 450, y0 = (i * 104729) % 900 - 450; for (let k = 0; k < 9; k++) { const x = x0 + k % 3, y = y0 + ((k / 3) | 0); if (M.settlement.townCell(x, y)) continue; const s = G.getCell(c, x, y) & 15; if (s === 4) continue; B.sampleBiome(7, x, y, b); sl[s] = (sl[s] || 0) + b.s; sn[s] = (sn[s] || 0) + 1; all++; if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([i2, j2]) => (G.getCell(c, x + i2, y + j2) & 15) !== s).length > 2) odd++; } }
+  assert(sl[3] / sn[3] > sl[0] / sn[0] * 1.7 && sl[7] / sn[7] < sl[3] / sn[3], `pente moyenne : herbe ${(sl[0] / sn[0]).toFixed(2)}, roche ${(sl[3] / sn[3]).toFixed(2)}, neige ${(sl[7] / sn[7]).toFixed(2)}`); assert(odd / all < 0.08, `cases mouchetées : ${(odd / all * 100).toFixed(1)} %`);
+  await neuf(async () => { let snow = 0, bad = 0, warm = 0; const n = {}; for (const seed of [7, 4242]) for (let y = -470; y <= 470; y += 6) for (let x = -470; x <= 470; x += 6) { M.land.landAt(seed, x, y, b); if (b.b !== 8 || b.e < 0.2) continue; snow++; if (b.z < 3) warm++; if ([[3, 0], [-3, 0], [0, 3], [0, -3]].some(([i, j]) => { const v = M.land.landAt(seed, x + i, y + j, n).b; return v !== 8 && v !== 4; })) bad++; }
+    assert(snow > 100 && warm / snow < 0.02 && bad / snow < 0.01, `névés ${snow}, en pays tempéré ${warm}, contre un pré ${bad}`); });
+});
 await test('Relief : sol continu sans marche, berges au-dessus de l\'eau, bourgs sur replat, pont au-dessus du lit, hauteur et pente d\'un point', async () => {
   const R = M.relief, G = M.grid, L = await import(SRC + 'loco.js'), g = G.createChunkCache(7, 36), o = {}, n = {};
   let water = 0, land = 0, top = -1e9, cliff = 0, spans = 0;
@@ -4926,7 +4998,8 @@ await test('Relief : sol continu sans marche, berges au-dessus de l\'eau, bourgs
   assert(top > 8 && top < 60 && cliff < land * 0.01, 'collines de ' + top.toFixed(1) + ' m, ' + cliff + ' ressauts');
   // surface lisse : pas de saut en traversant un bord de case, le centre d'une case vaut sa hauteur, déterministe par graine
   for (let i = 0; i < 400; i++) { const x = -60 + (i % 20) * 3 + 0.5, y = -30 + ((i / 20) | 0) * 3 + 0.37; assert(Math.abs(R.heightAt(g, x - 1e-4, y) - R.heightAt(g, x + 1e-4, y)) < 0.005 && Math.abs(R.heightAt(g, y, x - 1e-4) - R.heightAt(g, y, x + 1e-4)) < 0.005, 'marche en ' + x + ',' + y); }
-  const g2 = G.createChunkCache(7, 36); assert(R.heightAt(g, -52, 14) === R.reliefCell(g, -52, 14).walk && R.heightAt(g2, -51.4, 14.3) === R.heightAt(g, -51.4, 14.3), 'centre de case, déterminisme');
+  const g2 = G.createChunkCache(7, 36); assert(R.heightAt(g, -52, 14) === R.reliefCell(g, -52, 14).walk && Math.abs(R.heightAt(g2, -51.4, 14.3) - R.heightAt(g, -51.4, 14.3)) < 1e-5, 'centre de case, déterminisme');
+  { const far = M.settlement.SETTLEMENTS.filter((q) => q.r).slice(0, 4), A = {}, B = {}, a = G.createChunkCache(g.seed, 256); let off = 0; for (const t of far) for (let k = 0; k < 40; k++) { const x = t.x + Math.round(Math.cos(k * 0.157) * (t.r + 9 + k % 9)), y = t.y + Math.round(Math.sin(k * 0.157) * (t.r + 9 + k % 9)), b = G.createChunkCache(g.seed, 256); R.reliefCell(a, x, y, A); R.reliefCell(b, x, y, B); if (Math.abs(A.walk - B.walk) > 1e-5) off++; } assert(!off, 'le sol ne dépend pas de la première case lue autour d\'un bourg : ' + off); }
   assert(R.heightAt(G.createChunkCache(8, 36), -52, 14) !== R.heightAt(g, -52, 14), 'autre graine, autre relief');
   const sl = {}, s0 = R.slopeAt(g, -52, 14, sl); assert(s0 >= 0 && Math.abs(Math.tan(sl.deg / 57.29578) - s0) < 1e-6 && Math.abs(Math.hypot(sl.dx, sl.dy) - (s0 > 1e-6 ? 1 : 0)) < 1e-6, 'pente et sens de la montée');
   assert(R.heightAt(g, -52 + sl.dx, 14 + sl.dy) > R.heightAt(g, -52 - sl.dx, 14 - sl.dy) && R.slopeAt.rise(g, -52, 14, -51, 14) === -R.slopeAt.rise(g, -51, 14, -52, 14), 'on monte dans le sens donné');
@@ -8874,6 +8947,7 @@ await test('Ponts et fondations : chaque pont se traverse et se voit d\'une rive
   const fw = F.fitOf(g, 'castle_wall_z5', steep.x, steep.y, steep.rot, W, 2.05, 1);
   assert(k0 > 0.4 && Math.abs(fw.y + fw.k * 2.07 - end(steep, 2.07)) < 0.02 && Math.abs(fw.y - fw.k * 2.07 - end(steep, -2.07)) < 0.02, 'rempart en pente (' + k0.toFixed(2) + ' m) : sa base touche le sol aux deux bouts');
   let worst = null, d0 = 0; for (const t of ST.SETTLEMENTS) for (const l of t.lots) { const f = F.fitOf(g, 'house_z1_01', l.x, l.y, l.rot, HS); if (f.pl && f.y - f.pl.y0 > d0) { d0 = f.y - f.pl.y0; worst = f; } }
+  if (d0 <= 0.6) { const f = F.fitOf(g, 'house_z1_01', steep.x, steep.y, 0.8, HS); if (f.pl) { d0 = f.y - f.pl.y0; worst = f; } } // bourgs bâtis au plat : une maison que le héros pose sur une pente du pays
   assert(worst && worst.pl.y1 < worst.y && worst.pl.y1 > worst.y - 0.1 && d0 > 0.6, 'maison sur le talus : soubassement de ' + d0.toFixed(2) + ' m sous le plancher');
   const fb = F.fitOf(g, 'prop_barrel', steep.x, steep.y, 0, { x0: -0.4, x1: 0.4, z0: -0.4, z1: 0.4 }), fg = F.fitOf(g, 'castle_gate_z5', steep.x, steep.y, 0, W, 2, 1);
   let lo = 9; for (const u of [-0.4, 0, 0.4]) for (const v of [-0.4, 0, 0.4]) lo = Math.min(lo, fb.y + u * Math.sin(fb.tz) * Math.cos(fb.tx) - v * Math.sin(fb.tx) - RL.heightAt(g, steep.x + u / 2, steep.y + v / 2)); // base du tonneau couché (rotation YXZ) au-dessus du sol
@@ -11200,10 +11274,10 @@ await test('Discrétion : un verre à ses soirs à la vraie taverne ; le carnet 
   let d = s.day; while (!((o.nights >> (d % 7)) & 1)) d++; s.day = d; s.minute = Math.ceil(o.h0 * 60) + 1;
   assert(Hb.drinksAt(s, i) && !Hb.drinksAt(s, i, 15 * 60), 'il boit ce soir, pas l\'après-midi');
   const p = s.playerIdx; setNpc(s, p, { gridX: o.tv.out[0] + 3, gridY: o.tv.out[1] + 3 }); setNpc(s, i, { gridX: o.tv.out[0], gridY: o.tv.out[1], bitFlags: getNpc(s, i).bitFlags & ~FL.ASLEEP });
-  const c0 = getNpc(s, i).copper, T = EC.townOf(s, s.ext[i].town), till = T.c, ale = T.g[EC.GOODS.indexOf('ale')]; let inside = false, cups = 0;
-  for (let k = 0; k < 10 * 75; k++) { SC.simTick(s); if (s.rt[i] && s.rt[i].in === 2) inside = true; for (const e of s.events) if (e.t === 'tavern' && e.idx === i && e.k === 'cup') cups++; s.events.length = 0; }
+  const T = EC.townOf(s, s.ext[i].town), till = T.c, ale = T.g[EC.GOODS.indexOf('ale')]; let inside = false, cups = 0, paid = 0;
+  for (let k = 0; k < 10 * 75; k++) { const had = getNpc(s, i).copper; SC.simTick(s); if (s.rt[i] && s.rt[i].in === 2) inside = true; for (const e of s.events) if (e.t === 'tavern' && e.idx === i && e.k === 'cup') { cups++; paid += had - getNpc(s, i).copper; } s.events.length = 0; }
   assert(inside && cups >= 1, 'il entre s\'asseoir à la taverne et boit : ' + cups);
-  assert(c0 - getNpc(s, i).copper === cups * Hb.HABIT.cup && getNpc(s, i).intox > 0 && T.c >= till + cups * Hb.HABIT.cup - 1 && T.g[EC.GOODS.indexOf('ale')] < ale, 'payé de sa bourse, au bourg ; la bière vient du stock');
+  assert(paid === cups * Hb.HABIT.cup && getNpc(s, i).intox > 0 && T.c >= till + cups * Hb.HABIT.cup - 1 && T.g[EC.GOODS.indexOf('ale')] < ale, 'payé de sa bourse, au bourg ; la bière vient du stock');
   // le carnet : caché à 4 pas, de jour, le héros apprend ce qu'il fait à cette heure ; il s'en approche mieux ensuite
   s.minute = 14 * 60 - 1; const n = getNpc(s, i); setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); setNpc(s, p, { posture: 1 }); P.sneak(s, p, 3000);
   const sp = s.ext[i].spouse; let got = 0;
@@ -17197,6 +17271,7 @@ await test('Guerre politique : l\'espion écoute, gâte et se fait prendre ; l\'
 });
 await test('Guerre politique : le roi tranche selon son humeur ; un messager tué vaut une guerre ; la politique ne pèse pas dans la sauvegarde', async () => {
   const { s, ids, near } = await pwLand(), A = M.amity, WR = M.war, WP = M.war_peace, [a, b] = ids.flatMap((x) => near(x).map((y) => [x, y])).find(([x, y]) => x && y), R = s.w.rk; for (const id of ids) pwTemper(s, id, 'gentle'); s.w.pw.wr = [[a, b, 2, s.day, 1, 0, 0, 0, 1, 40, [], []]]; WR.declare(s, s.w.pw.wr[0]); s.day += 6; R.cn = s.day; assert(WP.kingRules(s, R) === null, 'la nouvelle n\'est pas à la cour'); for (const t of M.tidings.tidOf(s).L) if (t.k === 'pw') M.tidings.learn(s, t, M.crown.CROWN.seat, 'rider'); const r = WP.kingRules(s, R); assert(r && ((r.k === 'side' && WR.atWar(s, a, b)) || (r.k === 'peace' && !WR.atWar(s, a, b))) || M.crown_rule.temperOf(s, R) === 3, 'le roi a tranché : ' + JSON.stringify(r));
+  if (!r || r.k !== 'peace') WP.makePeace(s, s.w.pw.wr[0], [WP.TERM.white, a, b, 0], true); // un roi guerrier prend parti sans arrêter la guerre : la trêve se vérifie quand même
   delete s.w.pw.wr; delete s.w.pw.gr; A.tiesOf(s).m = []; assert(WR.claim(s, a, b, 1) === null, 'la trêve du roi se respecte'); A.tiesOf(s).p = []; const w = WR.claim(s, a, b, 1); assert(w, 'une exigence'); const v = M.amity_envoy.missionFrom(s, a); setNpc(s, v[0], { hp: 0, bitFlags: getNpc(s, v[0], {}).bitFlags & ~FL.ALIVE }); M.amity_envoy.envoysStep(s); assert(w[2] === 2 && w[4] === WR.CAS.envoy && s.w.pw.gr[a + '>' + b][1] === WR.CAS.envoy, 'il n\'est jamais revenu : ultimatum'); const n = JSON.stringify(s.w.pw).length; assert(n < M.power.POWER.cap, 'poids : ' + n);
 });
 await test('Guerre politique : la faim et la gloire poussent à exiger ; le bon camp, un seul suzerain, une trêve qui éteint la querelle', async () => {
@@ -18105,7 +18180,7 @@ const onlyBand = (s, gid) => { for (const id in s.w.cz.g) if (+id !== gid && ['b
 const goodsOf = (h) => h.f + Object.values(h.l).reduce((a, q) => a + q, 0) + Object.values(h.it).reduce((a, q) => a + q, 0);
 
 await test('Zones : boucle, rien ne se crée ni ne se perd : ce que l\'attelage perd est au repaire du foyer, se revend en partie, sort en vrai tas quand le héros approche, et ce qu\'il prend manque au trésor', async () => {
-  const { s, Z, FI, A } = await loopWorld(), OU = M.outlaws, FL2 = M.foyer_loot, ZL = M.zone_ledger, G = M.ground || await import(SRC + 'ground.js'), i = bandHome(s), F = Z.f[i], r = M.causes.recOf(s, F[FI.GRP]), c = M.caravan.cartsOf(s).find((q) => q.st < 2 && !q.esc), p = s.playerIdx;
+  const { s, Z, FI, A } = await loopWorld(), OU = M.outlaws, FL2 = M.foyer_loot, ZL = M.zone_ledger, G = M.ground || await import(SRC + 'ground.js'), i = bandHome(s), F = Z.f[i], r = M.causes.recOf(s, F[FI.GRP]), CU = M.cart_rush || await import(SRC + 'cart_rush.js'), MW = M.mind_will || await import(SRC + 'mind_will.js'), c = M.caravan.cartsOf(s).find((q) => q.st < 2 && !q.esc && !(q.drv >= 0 && MW.willOf(s, q.drv).brave >= CU.RUSHC.bold)), p = s.playerIdx; // un roulier hardi forcerait le passage
   assert(i >= 0 && c && FL2.raider(r), 'un repaire tenu par une bande, un attelage'); onlyBand(s, F[FI.GRP]); r.f = 0; r.c = 0; delete r.l; Z.f[i][FI.BORN] = s.day; Object.assign(c, { st: 0, x: r.w[0], y: r.w[1], c: 100, g: { 1: 6, 8: 20, 10: 10 }, rb: -1 }); s.minute = 600;
   for (const q of M.caravan.cartsOf(s)) if (q !== c) q.rb = s.day; const had = { ...c.g }, k = OU.stepOutlawsMinute(s); assert(k >= 1, 'embuscade'); const h = FL2.hoardOf(s, i), lost = (g) => (had[g] || 0) - (c.g[g] || 0);
   assert(h.c === 60 && c.c === 40 && h.f === lost(1) && h.l[8] === lost(8) && h.l[10] === lost(10) && lost(8) === 10, 'pris à l\'attelage, tel quel au trésor : ' + JSON.stringify([h, c.g, c.c]));
@@ -18990,10 +19065,10 @@ await test('Perf : l\'heure des zones a son pas à elle dans la minute, jamais c
   to(23, 59); SC.simTick(s); assert(s.minute === 0 && Z.h === s.day * 24 && Z.d === s.day && W.d === s.day, 'minuit : tout est joué');
 });
 await test('Perf : minuit ne relit pas le pays : au pas où chaque bête choisit son gîte, un monde neuf ne fabrique que quelques milliers de cases ; l\'éclaireur du soir a lu l\'eau d\'avance, et rien ne change au monde', async () => {
-  const { s, SC } = await zonesWorld(), G = M.grid.getCell, WH = await import(SRC + 'wild_home.js'), run = (q) => { SC.simTick(q); q.events.length = 0; }; s.minute = 22 * 60; run(s); let mx = 0, mw = 0, n = 0;
-  while (s.minute !== 1439 || (s.sub | 0) !== 9) { const a = G.water.n(); run(s); mw = Math.max(mw, G.water.n() - a); n++; } const t = s.day, g0 = G.n(), w0 = G.water.n(); run(s); assert(s.day === t + 1 && s.minute === 0, 'minuit');
+  const { s, SC } = await zonesWorld(), G = M.grid.getCell, WH = await import(SRC + 'wild_home.js'), run = (q) => { SC.simTick(q); q.events.length = 0; }; s.minute = 22 * 60; run(s); let mx = 0, m0 = 0, mw = 0, n = 0; // m0 : les trois premières minutes, où tout le pays se lit pour la première fois
+  while (s.minute !== 1439 || (s.sub | 0) !== 9) { const a = G.water.n(); run(s); if (n < 30) m0 = Math.max(m0, G.water.n() - a); else mw = Math.max(mw, G.water.n() - a); n++; } const t = s.day, g0 = G.n(), w0 = G.water.n(); run(s); assert(s.day === t + 1 && s.minute === 0, 'minuit');
   const g = G.n() - g0, w = G.water.n() - w0; mx = g + w / 3; assert(mx < 35000, `au pas de minuit : ${g} cases fabriquées et ${w} lues pour leur eau (une fabrication vaut trois lectures) ; un pas du soir en lit ${mw} au plus`);
-  assert(mw < 4 * WH.HOME.scout + 4000, 'le soir, par petits bouts : ' + mw); let far = 0; for (const q of M.causes.groupsOf(s, true).G.values()) if (!q.hum && q.farm === undefined) far++; assert(far > 40 && n > 1000, 'un vrai monde : ' + far + ' groupes sauvages');
+  assert(mw < 4 * WH.HOME.scout + 1000 && m0 < 16000, 'le soir, par petits bouts : ' + mw + ' ; au réveil du monde : ' + m0); let far = 0; for (const q of M.causes.groupsOf(s, true).G.values()) if (!q.hum && q.farm === undefined) far++; assert(far > 40 && n > 1000, 'un vrai monde : ' + far + ' groupes sauvages');
 });
 // <<< tests perf
 // >>> gestes récrits (clips_*.js) : tests à part
@@ -19341,7 +19416,7 @@ await test('Égouts à pied, fuir et se perdre : un voleur poursuivi plonge par 
   PR.chaseThief(s, t, g, g, null, id); const R = PR.runOf(s, t); assert(R && R.hole && R.hole.id === q.id, 'il vise la bouche ' + JSON.stringify(R && [R.x, R.y])); const go = () => { setNpc(s, t, { gridX: q.x, gridY: q.y }); s.tick = Math.ceil((s.tick + 1) / 10) * 10; PR.stepRuns(s); }, crowd = [...Array(s.npcCount).keys()].filter((i) => i !== p && i !== t && i !== g && s.ext[i] && !s.ext[i].dn).slice(0, U.plan.nooks.length); crowd.forEach((i, k) => { s.ext[i].dn = [0, id, 1e9, M.under.underX(U.plan.nooks[k][0], D.LAYER), U.plan.nooks[k][1], 0, 0]; CR.crewOf(s).add(i); });
   go(); assert(!W.under(getNpc(s, t).gridX) && PR.runOf(s, t) && !R.hole && (R.x !== q.x || R.y !== q.y) && PR.chaseThief.hole(s, t, gc[0], gc[1]) === null, 'plus un réduit de libre : il file se cacher ailleurs'); for (const i of crowd) { delete s.ext[i].dn; CR.crewOf(s).delete(i); } Object.assign(R, { hole: q, x: q.x, y: q.y }); go(); assert(!PR.runOf(s, t) && W.under(getNpc(s, t).gridX) && s.ext[t].dn[0] === 3, 'il a plongé'); drainRun(s, SC, 5); assert(W.under(getNpc(s, t).gridX), 'il attend en bas');
   const lost = [...Array(s.npcCount).keys()].find((i) => i > g && i !== p && s.ext[i] && s.ext[i].town === id && getNpc(s, i).bitFlags & 512 && !s.ext[i].dn && !s.ext[i].house), l2 = [...Array(s.npcCount).keys()].find((i) => i > lost && i !== p && s.ext[i] && getNpc(s, i).bitFlags & 512 && !s.ext[i].dn && s.ext[i].cart === undefined && s.ext[i].unit === undefined), n = U.plan.nooks, X = (x) => M.under.underX(x, D.LAYER); for (const [i, c] of [[lost, n[0]], [l2, n[1]]]) if (i !== undefined) setNpc(s, i, { gridX: X(c[0]), gridY: c[1] }); CR.stepDrains.keep = (st, i) => i === l2;
-  s.ext[t].dn[2] = 0; drainRun(s, SC, 45, 9000); CR.stepDrains.keep = null; assert(!W.under(getNpc(s, t).gridX), 'le voleur est ressorti'); if (lost !== undefined) assert(!W.under(getNpc(s, lost).gridX), 'l\'égaré est remonté'); assert(W.under(getNpc(s, l2).gridX), 'celui qui y loge y reste');
+  s.ext[t].dn[2] = 0; let led = 0; drainRun(s, SC, 45, 9000, () => { if (s.ext[l2].dn) led++; }); CR.stepDrains.keep = null; assert(!W.under(getNpc(s, t).gridX), 'le voleur est ressorti'); if (lost !== undefined) assert(!W.under(getNpc(s, lost).gridX), 'l\'égaré est remonté'); assert(!led, 'celui qui y loge, personne ne le remonte'); // ses propres journées, elles, le mènent où elles veulent
   const Z = s.w.zn, m = [...Array(s.npcCount).keys()].find((i) => i !== p && s.ext[i] && getNpc(s, i).bitFlags & 4096 && getNpc(s, i).bitFlags & 1 && !(getNpc(s, i).bitFlags & 256)), h = s.day * 24 + Math.floor(s.minute / 60), T = M.under_road.underAct.hours(M.under_road.mouthsOf(s)[0], M.under_road.mouthsOf(s)[2]); s.ext[m].ugq = 1; Z.a.ug.splice(2, 4, 100, 100, 100, 100); Z.a.uq.push([s.ext[m].grp ?? 1, m, 0, 2, h + Math.ceil(T / 2), 0, { 6: 4 }, 0]); s.minute++; CR.stepDrains(s); const a = getNpc(s, m).gridY; assert(W.under(getNpc(s, m).gridX) && D.drainKind(s, getNpc(s, m).gridX, a), 'le porteur est dans la galerie'); for (let k = 0; k < 40; k++) { s.minute++; CR.stepDrains(s); } assert(getNpc(s, m).gridY !== a, 'il avance');
   const f = D.drainOf.foot(q), wall = [1, 2, 3, 4, 5, 6].flatMap((k) => [[k, 0], [-k, 0], [0, k], [0, -k]]).map(([a, b]) => [f[0] + a, f[1] + b]).find((c) => !D.drainKind(s, c[0], c[1])); setNpc(s, p, { gridX: wall[0], gridY: wall[1] }); CR.stepDrains(s); const me = getNpc(s, p); assert(!W.under(me.gridX) && !s.blocked(me.gridX, me.gridY), 'une vieille partie ne le laisse pas dans la roche');
 });

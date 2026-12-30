@@ -78,6 +78,7 @@ export function fleuveOf(seed) {
   if (!f) { if (!fleuveOf.ground) throw new Error('fleuve.js : land.js n\'est pas chargé'); f = build(seed, fleuveOf.ground); if (FM.size > 63) FM.clear(); FM.set(seed, f); }
   LS = seed; LF = f; return f;
 }
+fleuveOf.forget = () => { FM.clear(); LS = -1; LF = null; }; // l'autre génération du terrain a son propre fleuve (essais)
 fleuveOf.ground = null; // { angle(seed) direction de l'île PvP, zone(seed, x, y) coordonnée de bord, sol(seed, x, y) élévation sans le fleuve, coast } : posé par land.js
 
 function build(seed, G) {

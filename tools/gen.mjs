@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // tools/gen.mjs — Bilan du générateur du monde sur plusieurs graines (bourgs, routes, ponts, clôtures, jardins, biomes, flore),
 // sous Node, un processus par graine (le tracé se fait une fois par processus, à l'import de settlement.js).
-//   node tools/gen.mjs [--seeds 7,4242,99,123] [--only 'ponts|jardins'] [--base /tmp/base] [--zero] [--json]
+//   node tools/gen.mjs [--seeds 7,4242,99,123] [--only 'ponts|jardins'] [--base /tmp/base] [--gen 1] [--zero] [--json]
 // Chaque fichier de tools/gen/*.mjs est une section : `export default async (W) => ({ compteur: nombre, … })`, où
 // W = { seed, imp(module) (null si le module manque : arbre de base plus ancien), grid, town, sites, land, c (cache de chunks), cell(x, y) }.
 // Un compteur dont le nom commence par « ! » est un défaut (clôture vide, porte enfermée, sentier sur l'eau…) ; par « = » une
 // empreinte qui ne doit pas bouger (ordre des lots et des objets : ids des sauvegardes).
 // --base R : la même mesure sur l'arbre R (git worktree de main), colonnes avant → après ; code de sortie 1 si un défaut « ! »
 // monte ou si une empreinte « = » change. Sans --base : code 0, les défauts sont seulement affichés.
+// --gen G : la génération de terrain (land.js) ; 2 par défaut, celle des parties neuves ; 1 = celle des parties d'avant : la seule à comparer empreinte par
+// empreinte à un arbre qui ne connaît pas encore la 2 (`--gen 1 --base …`).
 // --zero : code 1 si un défaut « ! » n'est pas à zéro, ou si une graine ne se trace pas ; n'écrit que les lignes en faute (tools/check.mjs le lance sur la section zones).
 import fs from 'fs';
 import path from 'path';
@@ -19,7 +21,7 @@ const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? (argv[i + 1] 
 
 if (opt('--one')) { // enfant : une graine, un arbre
   const seed = +opt('--seed', 7) >>> 0, root = opt('--root', path.resolve(HERE, '..')), only = opt('--only') ? new RegExp(opt('--only'), 'i') : null;
-  globalThis.ENCHANTIA_SEED = seed;
+  globalThis.ENCHANTIA_SEED = seed; globalThis.ENCHANTIA_GEN = +opt('--gen', 2);
   const imp = async (m) => { try { return await import(pathToFileURL(path.join(root, 'www', 'src', m + '.js')).href); } catch (e) { if (e.code === 'ERR_MODULE_NOT_FOUND') return null; throw e; } };
   const t0 = performance.now(), grid = await imp('grid'), town = await imp('settlement'), ms = performance.now() - t0; // grid AVANT settlement (cycle d'imports)
   const sites = await imp('settle_sites'), land = await imp('settle_land'), c = grid.createChunkCache(seed, 64);
@@ -36,7 +38,7 @@ if (opt('--one')) { // enfant : une graine, un arbre
 const seeds = String(opt('--seeds', '7,4242,99,123')).split(',').map(Number), base = opt('--base'), JSONOUT = opt('--json'), ZERO = argv.includes('--zero');
 let slots = 4; const wait = []; // 4 processus à la fois
 const run = async (seed, root) => {
-  const a = [fileURLToPath(import.meta.url), '--one', '--seed', String(seed)]; if (root) a.push('--root', root); if (opt('--only')) a.push('--only', opt('--only'));
+  const a = [fileURLToPath(import.meta.url), '--one', '--seed', String(seed)]; if (root) a.push('--root', root); if (opt('--only')) a.push('--only', opt('--only')); if (opt('--gen')) a.push('--gen', opt('--gen'));
   if (slots) slots--; else await new Promise((ok) => wait.push(ok));
   const r = await new Promise((ok) => { const o = { stdout: '', stderr: '' }, p = spawn(process.execPath, a); for (const k of ['stdout', 'stderr']) p[k].setEncoding('utf8').on('data', (d) => { o[k] += d; }); p.on('close', () => ok(o)); });
   if (wait.length) wait.shift()(); else slots++;

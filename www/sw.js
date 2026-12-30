@@ -185,6 +185,8 @@ MODULES.push('bags', 'bag_grid', 'bag_fit', 'gear_sets', 'ui_inv_grid', 'ui_inv_
 MODULES.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_ui', 'sf_keys', 'sf_body', 'sf_stage', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley', 'sf_quit', 'sf_catch', 'captives', 'sf_crowd', 'sf_crowd_say', 'sf_decor', 'spells', 'spell_cast', 'spell_pick', 'spell_out', 'mage_order', 'spell_say', 'spell_fx'); // souffle
 MODULES.push('ost', 'ost_march', 'battle', 'battle_near', 'siege', 'siege_cut', 'occupy', 'war_captives', 'ost_plan', 'ost_tick', 'ost_lines', 'ost_hero', 'ost_talk', 'ost_pose', 'gfx_ost', 'ost_fx'); // ost
 MODULES.push('stake'); // annonces
+MODULES.push('rivieres', 'soil'); // terrain
+MODULES.push('relief_flats'); // replats du relief
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

@@ -52,6 +52,7 @@ bank.off = (x, y, s, m) => { // le point de la rive s à m cases de l'eau, en fa
   return [x, y];
 };
 put.bed = (x, y) => { const f = fleuveAt(hf.seed, x, y, FV); return f.d < f.w; };
+if (landAt.gen() > 1) put.brook = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (wetAt(x + i, y + j)) return true; return false; };
 
 const A = { n: 0, wet: 0, river: 0, lake: 0, forest: 0, rock: 0, bog: 0, meadow: 0, flat: 0, e: 0, f: 0, lo: 1, hi: 0 };
 const STAR = new Map(); // directions des sondes d'une couronne (cos et sin des n sondes du cercle j), calculées une fois : on sonde des milliers de lieux

@@ -7,7 +7,7 @@
 //   netPlay.step(app) par image · feed(app, ev) · talk(app, it) · leave(app) · memo() (appareil : { id, hero, code, mine })
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
-import { getCell } from './grid.js';
+import { getCell } from './grid.js'; import { landAt } from './land.js';
 import { installCollide } from './collide.js';
 import { installSim } from './sim_core.js';
 import { actInteract } from './interact_fx.js';
@@ -39,7 +39,7 @@ export const netPlay = {
   open(app) {
     const s = app.state, m = netPlay.memo(); if (s.net || app.isle || s.playerIdx < 0) return null; const H = openHost(s), code = roomCode.clean(m.mine) || roomCode(word()[0]); netPlay.memo({ mine: code });
     H.tick = stepGuests; H.ev = []; H.tap = (q, ev) => { if (H.ids.size) H.ev.push(...ev); }; s.taps.push(H.tap); const I = app.isle = { host: true, H, code, sent: 0, why: '' }, I0 = () => app.isle === I;
-    I.room = openRoom(base({ id: m.id + 'h', code, host: true, card: { sd: s.seed >>> 0, n: nameOf(s, s.playerIdx), b: ver(app) }, on: {
+    I.room = openRoom(base({ id: m.id + 'h', code, host: true, card: { sd: s.seed >>> 0, g: landAt.gen(), n: nameOf(s, s.playerIdx), b: ver(app) }, on: {
       join: (id, x) => { if (!H.ids.size) H.base = null; const i = guestIn(s, id, x.p); if (i < 0) return I.room.say('no', { to: id }); if (!H.base) H.base = knownAt(s); for (const k of packSnap(s, i)) I.room.say('snap', { to: id, ...k }); toast(app, `${nameOf(s, i)} arrive sur ton île.`); redraw(app); },
       leave: (id) => { const i = guestOut(s, id); if (i >= 0 && I0()) toast(app, `${nameOf(s, i)} a quitté ton île.`); if (!H.ids.size) H.base = null; redraw(app); }, msg: (id, ev, x) => { const G = H.ids.get(id); if (!G) return;
         if (ev === 'go') guestWalk(s, id, x.c, x.m); else if (ev === 'do') { const r = guestDo(s, id, x.o); if (!r && x.o && x.o.k !== 'hold') I.room.say('no', { to: id, why: 'late' }); if (x.o && x.o.k !== 'hold') I.sent = Date.now() - NET.PACK + NET.SOON; } else if (ev === 'sync') { H.base = null; } else if (ev === 'say') speak(app, G.i, x.k); },
@@ -51,7 +51,7 @@ export const netPlay = {
   // ——— L'invité
   knock(hero, code, say) { // la fiche est faite : on regarde qui a ouvert cette île, puis la page se recharge sur sa graine (les bourgs en naissent)
     code = roomCode.clean(code); if (!code) return say(`Le code fait ${ROOM.CODE} signes : ton ami le lit dans Compagnons, Invités.`), null; say('On cherche l\'île…'); if (SEEN) SEEN.close(); const m = netPlay.memo({ hero, code });
-    return (SEEN = openRoom(base({ id: m.id + 'l', code, look: true, card: {}, on: { host: (h) => { if (h.b !== ver()) { say(WHY.old); return SEEN.close(); } SEEN.close(); say(`L'île de ${String(h.n || 'ton ami').slice(0, 16)}. On y va.`); if (bootSeed.online({ code, seed: h.sd >>> 0 })) location.reload(); }, state: (k) => { if (WHY[k] && k !== 'cut') say(WHY[k]); } } })));
+    return (SEEN = openRoom(base({ id: m.id + 'l', code, look: true, card: {}, on: { host: (h) => { if (h.b !== ver()) { say(WHY.old); return SEEN.close(); } SEEN.close(); say(`L'île de ${String(h.n || 'ton ami').slice(0, 16)}. On y va.`); if (bootSeed.online({ code, seed: h.sd >>> 0, gen: h.g })) location.reload(); }, state: (k) => { if (WHY[k] && k !== 'cut') say(WHY[k]); } } })));
   },
   world() { // la partie de l'hôte, rouverte avec mon corps en main
     const m = netPlay.memo(), code = (globalThis.ENCHANTIA_NET || {}).code, L = [], I = SEEN = { host: false, code, late: [], room: null, s: null };
@@ -64,7 +64,7 @@ export const netPlay = {
     });
   },
   start(app) { const I = SEEN, s = app.state; app.isle = I; I.app = app; I.at = where(s); for (const x of I.late.splice(0)) applyWorld(s, x); toast(app, `Tu es l'invité de cette île : tu y vis comme ses habitants.`); },
-  back(I) { bootSeed.online({ code: I.code, seed: globalThis.ENCHANTIA_SEED >>> 0 }); location.reload(); },
+  back(I) { bootSeed.online({ code: I.code, seed: globalThis.ENCHANTIA_SEED >>> 0, gen: landAt.gen() }); location.reload(); },
   leave(app) { const I = app.isle; app.leaving = true; if (I) { if (I.host) netPlay.shut(app); else I.room.close(); } setTimeout(() => location.reload(), 150); },
 
   step(app) { // par image

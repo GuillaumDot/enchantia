@@ -13,6 +13,7 @@ const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k)
 const tree = path.resolve(opt('tree', path.join(import.meta.dirname, '..'))), seed = +opt('seed', 7), days = +opt('days', 7), [op, file] = A;
 if (!/^(make|play)$/.test(op || '') || !file) { console.log('usage : oldsave.mjs make|play [--tree arbre] [--seed 7] [--days 7] partie.sav'); process.exit(2); }
 globalThis.ENCHANTIA_SEED = seed; // avant les modules : bourgs, routes et lieux en dépendent
+const { bootSeed } = await import('../www/src/boot.js'); globalThis.ENCHANTIA_GEN = op === 'play' ? bootSeed.of(new Uint8Array(fs.readFileSync(file)))?.gen || 1 : undefined; // le terrain de la partie (land.js), lu comme au démarrage du jeu
 const imp = (m) => import(pathToFileURL(path.join(tree, 'www/src', m + '.js')).href), stop = (t) => { console.log('✗ ' + t); process.exit(1); };
 const [core, state, grid, collide, save, town, combat] = await Promise.all(['sim_core', 'state', 'grid', 'collide', 'save', 'settlement', 'combat'].map(imp));
 const TOWNS = town.SETTLEMENTS.filter((t) => t.r > 0), ALIVE = 1;
@@ -25,7 +26,7 @@ if (op === 'make') { s = state.createWorldState(seed); collide.installCollide(s,
     if (was === now) stop('partie illisible'); console.log(`✓ partie de version ${was} écartée : cet arbre lit la version ${now} (parties à refaire)`); process.exit(0);
   }
   s = s.state || s;
-  collide.installCollide(s, grid.getCell); core.installSim(s); console.log(`relue : jour ${s.day}, ${s.npcCount} êtres, ${s.grid.edits.size} retouches du sol`);
+  collide.installCollide(s, grid.getCell); core.installSim(s); console.log(`relue : terrain ${globalThis.ENCHANTIA_GEN}, jour ${s.day}, ${s.npcCount} êtres, ${s.grid.edits.size} retouches du sol`);
 }
 
 function outside(t) { // une case libre autour du bourg t

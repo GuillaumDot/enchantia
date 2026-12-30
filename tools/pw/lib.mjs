@@ -44,14 +44,15 @@ export async function launch({ w = 844, h = 390, dpr = 1, touch = true, secure =
 // Ouvre le jeu et lance une partie : #create, attente du rêve (#begin, invisible), réveil tout de suite au départ de la graine. seed = graine du monde (bourgs,
 // lieux et terrain : les mêmes que sous Node avec cette graine) ; elle fige aussi Date.now jusque-là
 // (même monde pour deux versions comparées) ; perf : mesure du temps JS de chaque image (rAF) dès le chargement.
-export async function openGame({ root = ROOT, seed = 7, wait = 60000, ...o } = {}) {
+// gen : génération du terrain (land.js : 2 = parties neuves, par défaut ; 1 = parties d'avant), ou la variable d'environnement ENCHANTIA_GEN pour n'importe quel outil d'ici.
+export async function openGame({ root = ROOT, seed = 7, gen = +process.env.ENCHANTIA_GEN || 2, wait = 60000, ...o } = {}) {
   const g = await launch(o), { page } = g;
-  await page.addInitScript(({ seed }) => {
-    if (seed != null) globalThis.ENCHANTIA_SEED = seed >>> 0; // graine du monde (boot.js la respecte) : mêmes bourgs que `node tools/map.mjs --seed`
+  await page.addInitScript(({ seed, gen }) => {
+    globalThis.ENCHANTIA_GEN = gen; if (seed != null) globalThis.ENCHANTIA_SEED = seed >>> 0; // graine du monde (boot.js la respecte) : mêmes bourgs que `node tools/map.mjs --seed`
     const now = Date.now.bind(Date); let frozen = seed != null; Date.now = () => (frozen ? 1.7e12 + seed * 86400000 : now()); window.__unfreeze = () => { frozen = false; };
     const raf = window.requestAnimationFrame.bind(window); window.__pf = []; window.__calls = [];
     window.requestAnimationFrame = (cb) => raf((t) => { const a = performance.now(); cb(t); window.__pf.push(performance.now() - a); const r = window.__app && window.__app.ctx && window.__app.ctx.renderer; if (r) window.__calls.push(r.info.render.calls); });
-  }, { seed });
+  }, { seed, gen });
   if (o.thin) { page.thin = [o.thin, o.dpr || 1]; await page.addInitScript((k) => { let v = k; Object.defineProperty(window, 'devicePixelRatio', { get: () => v, set: (x) => { v = x; }, configurable: true }); }, o.thin); } // thin : 0.4 : le jeu dessine en petit (lancement et images bien plus rapides), shot() repasse en net le temps de la capture
   if (o.init) await page.addInitScript(o.init); // sonde posée avant le jeu (fluid.mjs : appels WebGL comptés)
   await serve(page, root);
