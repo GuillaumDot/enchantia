@@ -16,6 +16,7 @@ export const RIVER = Object.freeze({
   W: [0.8, 0.085, 2.7], // demi-largeur : à la source, par racine de point drainé, au plus
   LOW: 0.206, DIG: 0.022, // lit en plaine (juste au-dessus des lacs, comme le Fleuve) ; creusement minimal sous le pays
   V: [6, 34, 15], // largeur du versant : au moins, par unité de profondeur, au plus
+  ASH: 64, // le plateau de cendres au coeur de l'île PvP (cases) : ni source ni cours
   BANK: 9, HOME: 0.22 // berge humide (cases) ; détour autour des emplacements de principe des bourgs
 });
 const R = RIVER, CB = 4, TILE = 16, sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -52,11 +53,12 @@ function build(seed, pv, G) {
     const x0 = cx - HALF + (k % n) * R.CELL, y0 = cy - HALF + ((k / n) | 0) * R.CELL, x = PX[k] = x0 + (G.noise(x0, y0, 27, seed ^ 0x71f1) - 0.5) * 2 * R.BEND, y = PY[k] = y0 + (G.noise(x0, y0, 27, seed ^ 0x3b0d) - 0.5) * 2 * R.BEND;
     const g = G.sol(seed, x, y), f = pv ? null : fleuveAt(seed, x, y, F); let h = g.e * 0.4 + g.lo * 0.6;
     if (f && f.d < 7.5) { out[k] = 2; h = f.e; } else if (g.e < 0.2) { out[k] = 1; h = 0.2; }
+    else if (pv) h += R.HOME * Math.max(0, Math.min(1, (R.ASH + 12 - Math.hypot(x - cx, y - cy)) / 12));
     else for (let i = 0; i < homes.length; i += 3) { const d = Math.hypot(x - homes[i], y - homes[i + 1]) - homes[i + 2]; if (d < 12) h += R.HOME * Math.min(1, 1 - d / 12); }
     z[k] = h;
   }
   const { to, order } = flood(z, out, n), acc = new Float64Array(N), up = new Int32Array(N).fill(-1); // up : l'affluent principal
-  for (let o = order.length - 1; o >= 0; o--) { const k = order[o]; if (out[k]) continue; acc[k] += 1; const q = to[k]; acc[q] += acc[k]; if (!out[q] && acc[k] >= R.DRAIN && (up[q] < 0 || acc[k] > acc[up[q]])) up[q] = k; }
+  for (let o = order.length - 1; o >= 0; o--) { const k = order[o]; if (out[k]) continue; if (!pv || Math.hypot(PX[k] - cx, PY[k] - cy) > R.ASH) acc[k] += 1; const q = to[k]; acc[q] += acc[k]; if (!out[q] && acc[k] >= R.DRAIN && (up[q] < 0 || acc[k] > acc[up[q]])) up[q] = k; }
   // Cours, de l'aval vers l'amont : le principal d'abord, puis ses affluents, qui finissent sur un de ses points.
   const at0 = new Int32Array(N).fill(-1), runs = [], X = [], Y = [], A = [], flp = pv ? [] : fleuveOf(seed).pts;
   for (const k0 of order) {

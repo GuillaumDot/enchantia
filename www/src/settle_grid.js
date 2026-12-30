@@ -36,6 +36,7 @@ export function put(x, y, c) {
   if (x < B[0]) B[0] = x; if (y < B[1]) B[1] = y; if (x > B[2]) B[2] = x; if (y > B[3]) B[3] = y;
 }
 put.bed = null; // (x, y) => case du chenal ? posé par settle_land.js (ce module reste sans import)
+put.brook = null; // (x, y, r) => de l'eau à r cases ? posé par settle_land.js, terrain 2 seulement : une maison ne se pose ni dans un ruisseau ni sur sa berge
 put.set = (x, y, c) => { put(x, y, c); cells.set(K(x, y), c); }; // pose sans monter : la muraille reprend son vrai tracé (settle_wall.js)
 // Réservation : tant que put.hold est levé, une case posée tient seulement la place (tout ce qui se pose ensuite la voit prise) ;
 // put.free() rend à chaque case ce qu'elle porte vraiment et rend la liste de ces cases (settle_path.js y trace les vrais sentiers).
@@ -57,7 +58,7 @@ export const planted = (x, y) => cells.tree(K(x, y));
 plant.cut = (x, y) => { const k = K(x, y); cells.plant(k, false); TKIND.delete(k); }; // abattu : une salle s'étend là (settle_halls.js)
 planted.kind = (x, y) => TKIND.get(K(x, y)) | 0;
 export function disk(cx, cy, r, c) { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) put(x, y, c); }
-export function freeRect(x, y, hw, max = TC.TOWN) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) if (at(x + dx, y + dy) > max || (put.bed && put.bed(x + dx, y + dy))) return false; return true; }
+export function freeRect(x, y, hw, max = TC.TOWN) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) if (at(x + dx, y + dy) > max || (put.bed && put.bed(x + dx, y + dy))) return false; return !put.brook || !put.brook(x, y, hw + 1); }
 export function fillRect(x, y, hw, c) { for (let dy = -hw; dy <= hw; dy++) for (let dx = -hw; dx <= hw; dx++) put(x + dx, y + dy, c); }
 
 // Sentier : ligne brisée tremblée entre deux points, cases de rue (praticables) sans écraser bâtiments ni murs.

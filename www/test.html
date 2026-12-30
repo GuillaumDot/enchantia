@@ -4874,7 +4874,7 @@ await test('Terrain neuf : une partie d\'avant garde son pays (octet de la sauve
   const sum = (gen) => { L.landAt.gen(gen); let h = 0; for (let i = 0; i < 4000; i++) { const x = (i * 7919) % 940 - 470, y = (i * 104729) % 940 - 470, g = L.elev.at(7, x, y, 0); h = (Math.imul(h ^ Math.round(g.e * 1e9), 16777619) ^ g.rv) >>> 0; } return h; };
   try {
     assert(sum(1) === 3851701082, 'le terrain des parties d\'avant a bougé : ' + sum(1)); assert(sum(2) !== 3851701082, 'le terrain neuf est un autre pays');
-    for (const gen of [1, 2]) { L.landAt.gen(gen); const b = (await M.save.saveLocalTlv(s)).bytes, m = BT.bootSeed.of(b); assert(m.gen === gen && m.seed === 7, `partie de génération ${gen} : ` + JSON.stringify(m)); if (gen === 1) { const old = b.slice(); old[15 + 34] = 0; assert(BT.bootSeed.of(old).gen === 1, 'octet absent d\'une partie d\'avant : génération 1'); } }
+    for (const gen of [1, 2]) { L.landAt.gen(gen); const b = (await M.save.saveLocalTlv(s)).bytes, m = BT.bootSeed.of(b); assert(m.gen === gen && m.seed === 7, `partie de génération ${gen} : ` + JSON.stringify(m)); if (gen === 1) { const old = b.slice(); old[15 + 34] = 0; assert(BT.bootSeed.of(old).gen === 1, 'octet absent d\'une partie d\'avant : génération 1'); } else { L.landAt.gen(1); const st = await M.save.loadLocalTlv(b); assert(st.gen === 2 && BT.bootSeed.of((await M.save.saveLocalTlv(st)).bytes).gen === 2, 'une partie importée garde son terrain, pas celui de la page'); } }
   } finally { L.landAt.gen(g0); }
   if (src) { assert(/ENCHANTIA_GEN = net\.gen \|\| 1/.test(src('boot')) && /ENCHANTIA_GEN = gen/.test(src('world_worker')) && (src('world_gen').match(/gen: landAt\.gen\(\)/g) || []).length === 3 && /g: landAt\.gen\(\)/.test(src('online_play')) && /gen: h\.g/.test(src('online_play')), 'la génération suit la graine partout'); }
 });
@@ -4886,6 +4886,17 @@ await test('Terrain : bourgs et lieux fondus dans le pays (talus de coteau, bord
     d /= 32; n++; if (d > 0) cut += d; else fill -= d;
   }
   assert(steep / m < 0.015, `talus trop raides : ${(steep / m * 100).toFixed(1)} %`); assert(cut / n < 0.65 && fill / n < 1.2, `bourgs en cuvette ou en table : déblai ${(cut / n).toFixed(2)} m, remblai ${(fill / n).toFixed(2)} m en moyenne`);
+});
+await test('Terrain : une maison, une ferme, un atelier de coteau est posé à plat, son seuil à son niveau ; terrain neuf : un bourg se fonde hors des ruisseaux, chaque région garde son village', async () => {
+  const ST = M.settlement, R = M.relief, g = M.grid.createChunkCache(ST.townCell.seed, 256), TC = ST.TC, o = {}, bad = []; let n = 0;
+  for (const t of ST.SETTLEMENTS) for (const l of [...t.lots, ...(t.works || []), ...(t.farms || []).map((f) => f.house).filter(Boolean)]) {
+    const X = Math.round(l.x), Y = Math.round(l.y); if (M.settle_land.wetAt(X, Y)) continue; let a = 1e9, b = -1e9; n++;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (ST.townCell(X + i, Y + j) !== TC.LOT) continue; R.reliefCell(g, X + i, Y + j, o); a = Math.min(a, o.walk); b = Math.max(b, o.walk); } if (b - a > 0.45) bad.push(`${t.key} ${X},${Y} ${(b - a).toFixed(2)} m`);
+  }
+  assert(n > 150 && bad.length <= 1, `bâtiments posés de travers : ${bad.length} sur ${n} (${bad.slice(0, 4).join(' ; ')})`);
+  await neuf(async () => { const L = M.land, z = {}, wet = []; for (const seed of [5, 11, 26]) { const T = ST.townCell.sites(seed); for (const t of T) { if (!t.r || t.kind === 'hamlet' || t.key === 'basalte' || t.key === 'etancons') continue; let c = 0, m = 0; for (let j = -t.r; j <= t.r; j++) for (let i = -t.r; i <= t.r; i++) if (i * i + j * j <= t.r * t.r) { m++; const e = L.elev.at(seed, t.x + i, t.y + j); if (e.e < 0.2 || e.rv) c++; } if (c / m > (t.need?.fleuve ? 0.1 : 0.03)) wet.push(`${seed} ${t.key} ${c}/${m}`); }
+    for (const q of [1, 2, 3, 4]) assert(T.some((t) => t.zone === q && t.r && t.kind !== 'hamlet'), `graine ${seed} : la région ${q} n'a pas de village`); }
+    assert(!wet.length, 'un cours d\'eau passe dans l\'enceinte : ' + wet.join(' ; ')); });
 });
 await test('Terrain : le sol suit la pente (roche sur les parois, herbe sur le plat), sans cases mouchetées ; terrain neuf : névés au froid, jamais contre un pré', async () => {
   const G = M.grid, B = M.biome, c = G.createChunkCache(7, 256), b = {}, sl = {}, sn = {}; let odd = 0, all = 0;

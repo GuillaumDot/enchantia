@@ -3,7 +3,8 @@
 // partie : un coeur plat et sec, des terres à labourer à sa porte, et ce que son nom promet — Port-aux-Saules sur une eau,
 // Gué-du-Moulin au bord d'une rivière, Rochefer au pied de la roche, Tourbe-Noire dans la tourbière, Fort Gardebrume sur une
 // hauteur, Sylve-Haute et Bois-Joli sous les arbres. need : poids de chaque attente { river, lake, water, forest, rock, bog, hill, meadow, hidden, dry, fleuve }.
-import { probe, around, bank } from './settle_land.js';
+import { landAt } from './land.js';
+import { probe, around, bank, wetAt } from './settle_land.js';
 import { hf } from './settle_grid.js';
 import { fleuveOf } from './fleuve.js';
 import { variantOf } from './zone_canon.js';
@@ -37,10 +38,14 @@ function score(d, x, y, R, floor) { // note d'un site de bourg : coeur (3 cercle
   }
   const dd = Math.hypot(x - d.x, y - d.y) / R, core = -wet * (need.bog ? 2.5 : 5) - (hi - lo) * 30 - dd * dd * 1.8 + (hf(d.id * 977 + 13, x * 31 + y, 0x51fe) - 0.5) * 1.4;
   if (core + d.top < floor) return -98; // même avec des abords parfaits, ce site ne battrait pas le meilleur déjà vu
+  const b = brook(x, y, r), run = (need.fleuve && bank(x, y) < r + 20 ? Math.max(b * 4, (b - 0.62) * 130) : b * (need.bog ? 20 : 45)) + away(d, x, y); if (run && core - run + d.top < floor) return -98; // un ruisseau passe entre les mailles des trois cercles : ses cases se comptent ; un port du Fleuve garde sa rive malgré un affluent, pas malgré un lac
   const h = around(x, y, r + 4, r + 14, H, 4, 12);
-  return core + 1.5 * h.flat / h.n + wants(need, c, h, pool) + (need.fleuve ? need.fleuve * 4 * (1 - Math.min(1, Math.abs(bank(x, y) - r - 11) / 9)) : 0); // un port du Fleuve : la place d'un bassin entre ses murs et la rive
+  return core - run + 1.5 * h.flat / h.n + wants(need, c, h, pool) + (need.fleuve ? need.fleuve * 4 * (1 - Math.min(1, Math.abs(bank(x, y) - r - 11) / 9)) : 0); // un port du Fleuve : la place d'un bassin entre ses murs et la rive
 }
 
+const brook = (x, y, r) => { let n = 0; if (landAt.gen() > 1) for (let j = -r; j <= r; j += 2) for (let i = -r; i <= r; i += 2) if (i * i + j * j <= r * r && wetAt(x + i, y + j)) n++; return n / (n + 19); }; // l'eau dans l'enceinte, une case lue sur quatre : 0 au sec, 0,5 quand un ruisseau la traverse (terrain 2)
+
+const away = (d, x, y) => { const z = d.key === 'moulin' ? 2 : d.kind === 'hamlet' ? 0 : d.zone | 0; return landAt.gen() > 1 && z && Math.abs(probe.raw(x, y) - z) > 0.6 ? 8 : 0; }; // un village tient sa région : sans lui elle n'aurait plus de marché (terrain 2)
 // Site d'un bourg d : { x, y } le mieux noté à portée de son emplacement de principe, à bonne distance des lieux déjà fondés.
 // Ce que son nom promet (rivière, lac, tourbière) introuvable à portée : il va le chercher plus loin (wide).
 export function pickSite(d, placed = [], wide = 1) {
@@ -53,6 +58,7 @@ export function pickSite(d, placed = [], wide = 1) {
     const sc = score(d, x, y, R, bs);
     if (sc > bs) { bs = sc; best = { x, y, fit: sc }; }
   }
+  if (best && wide === 1 && brook(best.x, best.y, r) > 0.4) { const far = pickSite(d, placed, 1.8); if (far.fit > best.fit) best = far; } // les pieds dans un lac : au sec, un peu plus loin
   if (best && wide === 1 && (need.river >= 2 || need.lake >= 2 || need.bog >= 2)) {
     const h = around(best.x, best.y, r + 4, r + 14, H, 2, 16);
     if (need.river >= 2 ? h.river < 2 : need.lake >= 2 ? h.lake < 3 : h.bog < 6) { const far = pickSite(d, placed, 1.8); if (far.fit > best.fit) best = far; }

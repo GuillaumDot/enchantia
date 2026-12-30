@@ -76,7 +76,7 @@ if (WORKER) { // processus fils : réclame chaque test au parent, lui envoie cha
   else {
     const taken = new Set(), ends = [], self = fileURLToPath(import.meta.url);
     await Promise.all(Array.from({ length: jobs }, (_, k) => new Promise((res) => {
-      const a = ['--worker', '--root', root].concat(only ? ['--only', only] : [], seed !== null ? ['--seed', seed] : [], touch ? ['--changed'].concat(arg('--changed', null) || []) : []);
+      const a = ['--worker', '--root', root].concat(only ? ['--only', only] : [], seed !== null ? ['--seed', seed] : [], ['--gen', String(globalThis.ENCHANTIA_GEN)], touch ? ['--changed'].concat(arg('--changed', null) || []) : []);
       const p = fork(self, a, { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
       p.on('message', (m) => {
         if (m.c !== undefined) { const ok = !taken.has(m.c); taken.add(m.c); p.send({ g: m.c, ok }); }

@@ -206,7 +206,7 @@ export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sa
   out.st = cl((vnoise(x, y, 7, seed ^ 0x57a) - 0.5) * 1.6 + 0.5); // peuplement : les arbres d'un même bosquet se ressemblent (espèce, teinte)
   return out;
 }
-landAt.gen = (g) => { if (g) V2 = g > 1; return V2 ? 2 : 1; };
+landAt.gen = (g) => { if (g && g > 1 !== V2) { V2 = g > 1; fleuveOf.forget(); } return V2 ? 2 : 1; };
 // Mares du marais et trous d'eau de la tourbière : nappes de 6 à 25 cases avec îlots, plus vastes en roselière, rares sous la saulaie.
 landAt.pool = (seed, x, y, s) => {
   if (s.b !== BIOME.MARSH && s.b !== BIOME.BOG) return false;
