@@ -18804,7 +18804,7 @@ await test('Souffle : tout part ensemble, au rythme de l\'écran, sans blocage ;
       if (s.combat && F.myTurn(app) && app.cflow.phase === 'play' && open > 40) { open = 0; const p = M.sf_mind.intend(s, 0), h = s.combat.round % 4; if (h === 0) F.combatDo(app, { kind: 'attack', targetIdx: M.sf_mind.targetOf(s, 0), part: 1 }); else if (h === 1 && k & 1) F.combatMoveTo(app, 42, 42); else if (p.via) W.sfAnswer(app, 'wait'); else W.sfAnswer(app, p.k, p.t); }
       if (br && br.ph === 'play' && W.sfPress.left(app) >= 0 && W.sfPress.left(app) < 0.05) { press += W.sfPress(app) ? 1 : 0; both++; }
     }
-    assert(!s.combat, 'blocage ' + k); assert((app.bk ?? 1) === 1, 'le monde reprend sa vitesse ' + app.bk); for (let i = 0; i < s.npcCount; i++) for (const v of Object.values(getNpc(s, i))) assert(Number.isFinite(v), 'NaN');
+    assert(!s.combat, 'blocage ' + k); assert((app.bk ?? 1) === 1, 'le monde reprend sa vitesse ' + app.bk); assert(/hs = app\.still \? 1 : dt;/.test(await src('main')) && /app\.hitstop -= hs/.test(await src('main')), 'l\'arrêt sur le coup se compte en temps réel, pas en temps du monde ralenti'); for (let i = 0; i < s.npcCount; i++) for (const v of Object.values(getNpc(s, i))) assert(Number.isFinite(v), 'NaN');
   }
   assert(press > 5 && seen.sf_open > 40 && seen.sf_cut && seen.sf_elan && seen.sf_clash && seen.sf_dodge && seen.sf_rip, JSON.stringify([press, seen]));
   const s = await breathWorld(9, { off: 1 }), app = { state: s }; F.stepCombatFlow(app, 0.1); assert(!s.combat.br && s.combat.sfm === 0 && s.events.some((e) => e.t === 'turn'), 'réglage coupé : le tour par tour');
