@@ -23,6 +23,7 @@ const pending = (s, i) => (s._lk && s._lk.i === i ? s._lk.b : -1); // le savoir 
 export function memoChoices(s, i, mode = 'root') {
   const me = s.playerIdx, p = getNpc(s, me, P);
   if (mode === 'lore') { const b = pending(s, i); return { only: true, top: [], list: b < 0 ? [{ k: 'back', label: 'Autre chose.' }] : [{ k: 'lore:pay', label: `Payer ${fee(s, i, b)} c`, off: p.copper < fee(s, i, b) }, { k: 'back', label: 'Non, merci.' }] }; }
+  const held = memoChoices.held && memoChoices.held(s, i); if (held) return { only: true, top: [], list: held }; // prisonnier du héros (captives.js)
   if (mode !== 'root') return { top: [], list: [] };
   const a = askChoices(s, i), list = [];
   if (s.w && s.w.mo && toTell(s, i, me, s.w.mo.L)) list.push({ k: 'mem:tell', label: 'Raconte-moi ce qui s\'est passé par ici.' });
@@ -34,7 +35,7 @@ export function memoChoices(s, i, mode = 'root') {
   const top = a.list.slice(); for (const f of memoChoices.more) for (const c of f(s, i) || []) (c.low ? list : top).push(c); // expédition (en tête), apprentissage (avec « Autres »), life_tick
   return { top, list };
 }
-memoChoices.more = []; // f(s, i) -> [{ k, label }] mis en tête
+memoChoices.held = null; memoChoices.more = []; // f(s, i) -> [{ k, label }] mis en tête
 memoChoices.more.choose = []; // f(s, i, k) -> { text, … } ou null
 
 export function memoChoose(s, i, k) {

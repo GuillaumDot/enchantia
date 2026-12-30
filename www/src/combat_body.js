@@ -147,7 +147,7 @@ function mate(s, cb, t, firm) { // un allié encore debout ; firm (fin du combat
 
 // t tombe à 0 PV : « à terre » (humain adulte, coup non démesuré, tête en place, un allié encore debout) ou mort. Retourne 1 ou 2.
 export function fall(s, by, t, dmg = 0, final = false) {
-  const n = getNpc(s, t, D), f = n.bitFlags, cb = s.combat, beast = f & FL.BEAST;
+  const n = getNpc(s, t, D), f = n.bitFlags, cb = s.combat, beast = f & FL.BEAST; if (fall.spare && fall.spare(s, by, t, dmg, final)) return 1; // évanoui, pas mort (sf_catch.js)
   const down = cb && !beast && !(n.injuryFlags & 16) && slotOf(cb, t) >= 0 && ((t === s.playerIdx && fall.hero && fall.hero(s, by, t, dmg)) || (!final && dmg < n.maxHp * BODY.overkill && mate(s, cb, t))); // fall.hero : le héros tombe sans mourir (sf_ground.js)
   setNpc(s, t, { hp: 0, bitFlags: (f & ~(FL.ALIVE | FL.COMBAT | FL.FLEE)) | FL.DEAD | (beast ? FL.CARCASS : 0), actionAnim: 4, stateTimer: 0 });
   if (down) { (cb.down || (cb.down = {}))[t] = BODY.down; (cb.downBy || (cb.downBy = {}))[t] = by; s.events.push({ t: 'down', idx: t, by, tick: s.tick }); return 1; }

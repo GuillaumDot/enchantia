@@ -87,6 +87,7 @@ export function feedBody(app, ev) {
   for (const e of ev) {
     if (e.t === 'pocket' && e.idx === s.playerIdx && bodyToast(app, stepPocket.said(e.items))) k++; // sans sac, les mains pleines (pocket.js)
     if (e.t === 'defeat' && e.idx === s.playerIdx && e.fate !== 'dead') { faint(app, true); hapticTap('heavy'); } if (e.t === 'captive' && e.idx === s.playerIdx && bodyToast(app, CAPTIVE[e.k] || caught(e), true)) k++;
+    if (e.t === 'unbound' && e.k === 'slip' && e.by === s.playerIdx && bodyToast(app, `${(s.ext[e.idx] || {}).name || 'Votre prisonnier'} a défait son nœud et file.`)) k++; // captives.js
     if (e.t !== 'body' && e.t !== 'wake') continue;
     const mine = e.idx === s.playerIdx, x = s.ext[e.idx], n = getNpc(s, e.idx, N);
     const mate = !mine && (/^(mate|pet)_/.test(e.k || '') || (x && (x.follow || x.tamed)));

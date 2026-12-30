@@ -1751,7 +1751,7 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> souffle : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley'); ALL.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_ui', 'sf_keys', 'sf_body', 'sf_stage', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley');
+CORE.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley', 'sf_quit', 'sf_catch', 'captives'); ALL.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_ui', 'sf_keys', 'sf_body', 'sf_stage', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley', 'sf_quit', 'sf_catch', 'captives');
 Object.assign(EXPORTS, {
   sf_moves: 'MOVES ATT DEF CUTS MEET meet worthOf BEAST_FR PACT STYLES',
   sf_mods: 'ELAN breathOf elanOf elanWord addElan habit replyOf moveOf sfMods canAct',
@@ -1770,7 +1770,10 @@ Object.assign(EXPORTS, {
   defeat: 'FATE helperOf fateOf settleDefeat strip stepDefeat',
   sf_height: 'HIGH highOver tumble',
   sf_swap: 'LINK SWAP armsOf drawArms armPick',
-  sf_parley: 'BEG begs' });
+  sf_parley: 'BEG begs',
+  sf_quit: 'QUIT stride runWay runAway chase throwPurse quitClose inPeril',
+  sf_catch: 'CATCH gazeOdds soothe soothable bindable',
+  captives: 'CAP boundTo captivesOf canBind bind unbind stepCaptives capChoices capChoose guardsBind findBeaten useBeaten' });
 // <<< souffle
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -18762,8 +18765,9 @@ await test('Lot 234 à 240, contre-relecture : le nouveau chef des voleurs n\'es
 });
 // <<< tests du lot 234 à 240
 // >>> tests du souffle (sf_*.js)
+const plainAt = async () => { const { pathTo } = M.collide || await import(SRC + 'collide.js'), s = createWorldState(100); if (!plainAt.c) for (let r = 0; r < 900 && !plainAt.c; r += 3) for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if ([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].every(([dx, dy]) => pathTo(s, 40 + a, 40 + b, 40 + a + dx * 12, 40 + b + dy * 12, 24, 0).length === 12)) { plainAt.c = [a, b]; break; } return plainAt.c; }; // rase campagne : douze cases libres dans les huit sens
 const breathWorld = async (seed, o = {}) => { // le héros et les siens (faction 0) contre foes ennemis, à deux pas
-  const s = createWorldState(seed), put = (x, y, f, e = {}) => { const i = spawn(s, { gridX: x, gridY: y, faction: f, level: e.lvl || 5, hp: 60, maxHp: 60, bodyFitness: 128, bitFlags: e.fl || (s.npcCount ? 0 : FL.PLAYER), beastVar: e.v || 0, stage: e.fl ? 1 : 0 }); M.progression.generateUniqueNpcProfile(s, i, seed); setNpc(s, i, { hp: 60, maxHp: 60, level: e.lvl || 5 }); s.ext[i].gear = { weapon: e.w || 'sword_iron', armor: null }; return i; };
+  const [OX, OY] = o.plain ? await plainAt() : [0, 0], s = createWorldState(seed), put = (x, y, f, e = {}) => { const i = spawn(s, { gridX: OX + x, gridY: OY + y, faction: f, level: e.lvl || 5, hp: 60, maxHp: 60, bodyFitness: 128, bitFlags: e.fl || (s.npcCount ? 0 : FL.PLAYER), beastVar: e.v || 0, stage: e.fl ? 1 : 0 }); M.progression.generateUniqueNpcProfile(s, i, seed); setNpc(s, i, { hp: 60, maxHp: 60, level: e.lvl || 5 }); s.ext[i].gear = { weapon: e.w || 'sword_iron', armor: null }; return i; };
   s.rng = M.state.createPrng(seed * 13 + 5); s.settings.souffle = o.off ? undefined : true; s.minute = 700; s.weather = 0; for (let i = 0; i < (o.us || 1); i++) { const k = put(40, 40 + i * 2, 0); if (i) s.ext[k].follow = 1; } for (let i = 0; i < (o.foes || 1); i++) put(41 + (o.gap || 0), 40 + i * 2, 2, o.beast !== undefined ? { fl: FL.BEAST | FL.HOSTILE, v: o.beast } : { w: o.w });
   s.playerIdx = 0; M.combat.enterCombat(s, 0); return s;
 };
@@ -18862,6 +18866,38 @@ await test('Souffle : changer d\'arme prend un temps, rien ne se perd, chacun le
   assert(s.ext[0].gear.weapon === arrow && s.ext[0].inv.sword_iron === 1 && s.events.some((e) => e.t === 'sf_swap' && e.idx === 0), 'l\'arc en main, l\'épée au sac'); assert(drawArms(s, 0, 'sword_iron').ok && s.ext[0].gear.weapon === 'sword_iron' && !drawArms(s, 0, 'axe_iron').ok, 'et retour');
   s.ext[1].inv = { [arrow]: 1, [am]: 9 }; let bow = 0, back = 0; for (let k = 0; k < 40; k++) { s.combat.swp = {}; if (armPick(s, 1, 0, 6) === arrow) bow++; } s.ext[1].gear.weapon = arrow; s.ext[1].inv = { sword_iron: 1, [am]: 9 }; for (let k = 0; k < 40; k++) { s.combat.swp = {}; if (armPick(s, 1, 0, 1) === 'sword_iron') back++; } assert(bow > 8 && back > 15, 'loin l\'arc, près la lame ' + [bow, back]); s.ext[1].gear.weapon = 'fists'; assert(armPick(s, 1, 0, 1) === 'sword_iron', 'désarmé, il dégaine ce qu\'il a');
   let beg = 0, n = 0; for (let k = 0; k < 40; k++) { const w = await breathWorld(2100 + k); setNpc(w, 1, { hp: 9 }); setNpc(w, 0, { hp: 900, maxHp: 900 }); w.combat.br = null; openBreath(w); const a = w.combat.br.A[1]; if (a.k === 'talk' && a.act && a.act.kind === 'yield') { beg++; commit(w, answer(w, null)); advance(w, 1e6); if (w.events.some((e) => e.t === 'yield' && e.idx === 1)) n++; } } assert(beg > 8 && beg < 36 && n === beg, 'selon ce qu\'il est ' + [beg, n]);
+});
+await test('Souffle : fuir se tente ; un homme se sème une fois sur deux ou plus, un loup rarement ; les siens suivent, et le combat finit', async () => {
+  const { runBreath, openBreath, heroIn } = M.sf_core, run = async (seed, o) => {
+    const s = await breathWorld(seed, o), n0 = getNpc(s, 0, {}); openBreath(s); let k = 0, away = 0, fn = 0; while (s.combat && k++ < 12) { runBreath(s, { k: 'flee', t: -1, via: '' }); for (const e of s.events) if (e.t === 'sf_away') { away = 1; fn = e.fn; } s.events.length = 0; }
+    const p = getNpc(s, 0, {}); return { s, away, fn, k, over: !s.combat, moved: Math.max(Math.abs(p.gridX - n0.gridX), Math.abs(p.gridY - n0.gridY)) };
+  };
+  let men = 0, wolves = 0, over = 0; for (let k = 0; k < 40; k++) { const a = await run(2100 + k, { gap: 1, plain: 1 }), b = await run(2200 + k, { beast: 0, gap: 1, plain: 1 }); if (a.away && a.fn <= 3) men++; if (b.away && b.fn <= 3) wolves++; over += a.over + b.over; if (a.away) assert(a.moved >= 4, 'il a couru : ' + a.moved); }
+  assert(men >= 20 && men <= 39, 'hommes semés en trois souffles : ' + men + '/40'); assert(wolves < men - 5, 'loups semés : ' + wolves + '/40'); assert(over >= 70, 'fini : ' + over + '/80');
+  const s = await breathWorld(2301, { us: 2, gap: 1, plain: 1 }), q0 = getNpc(s, 1, {}); openBreath(s); runBreath(s, { k: 'flee', t: -1, via: '' }); const q = getNpc(s, 1, {}); assert(!s.combat || Math.max(Math.abs(q.gridX - q0.gridX), Math.abs(q.gridY - q0.gridY)) >= 3, 'le compagnon court avec lui');
+});
+await test('Souffle : la bourse jetée retient qui vit de la route, pas une bête ; rien ne se perd', async () => {
+  let bit = 0, n = 0; for (let k = 0; k < 24; k++) {
+    const s = await breathWorld(2400 + k, { foes: 2, gap: 1 }); setNpc(s, 0, { copper: 80 }); const sum = () => { let c = 0; for (let i = 0; i < s.npcCount; i++) c += getNpc(s, i, {}).copper | 0; return c; }, c0 = sum(); M.sf_core.openBreath(s); const r = M.sf_quit.throwPurse(s, 0); assert(r.ok && r.c === 40 && getNpc(s, 0, {}).copper === 40, 'la moitié'); n++;
+    if (r.by >= 0) { bit++; assert(sum() === c0, 'ramassée'); assert(s.combat.lure[r.by] >= s.combat.round, 'il se baisse'); assert(!M.sf_quit.chase(s, r.by, 0, {}), 'et ne court pas'); } else assert(sum() === c0 - 40, 'elle reste par terre');
+  } assert(bit > n * 0.4, 'souvent ramassée : ' + bit + '/' + n); const w = await breathWorld(2450, { beast: 0 }); setNpc(w, 0, { copper: 80 }); assert(M.sf_quit.throwPurse(w, 0).by === -1, 'un loup s\'en moque');
+});
+await test('Souffle : prendre vivant (assommer, ligoter, mener), le nœud se défait, on libère, on livre', async () => {
+  const { bind, boundTo, canBind, stepCaptives, unbind, capChoices, capChoose, captivesOf, findBeaten } = M.captives, { bindable } = M.sf_catch, live = { club: 0, sword_iron: 0 }; let fin = 0;
+  for (const w of ['club', 'sword_iron']) for (let k = 0; k < 40; k++) { const s = await breathWorld(2500 + k, { lvl: 5 }); s.ext[0].gear.weapon = w; M.sf_core.openBreath(s); s.combat.br.A[0] = { k: 'strike', t: 1 }; setNpc(s, 1, { hp: 3 }); M.combat_body.harm(s, 0, 1, 6, w === 'club' ? 'blunt' : 'cut'); const n = getNpc(s, 1, {}); if (n.hp > 0 && n.bitFlags & FL.ALIVE) { live[w]++; assert(M.afflict.koNow(s, 1), 'sans connaissance'); } if (w === 'sword_iron') { s.combat.br.A[0].k = 'final'; s.combat.ko = {}; delete s.ext[1].ko; setNpc(s, 1, { hp: 3, bitFlags: n.bitFlags | FL.ALIVE }); M.combat_body.harm(s, 0, 1, 6, 'cut'); if (getNpc(s, 1, {}).hp <= 0) fin++; } }
+  assert(live.club > 32 && live.sword_iron > 8 && live.sword_iron < 32 && fin === 40, 'la masse assomme, la lame une fois sur deux, le Coup décisif tue : ' + JSON.stringify([live, fin]));
+  const s = await breathWorld(2600, { foes: 2 }); M.sf_core.openBreath(s); assert(canBind(s, 0, 1) === 'fights' && bindable(s, 0) === -1, 'debout, il se défend'); M.afflict.knockOut(s, 1, 0); setNpc(s, 1, { hp: 5 }); (s.combat.ko || (s.combat.ko = {}))[1] = 1e6; assert(bindable(s, 0) === 1, 'assommé, on le lie'); s.ext[0].inv = { rope: 1 }; setNpc(s, 0, { hp: 900, maxHp: 900 });
+  s.combat.br.ph = 'end'; let n = 0; while (s.combat && boundTo(s, 1) < 0 && n++ < 12) M.sf_core.runBreath(s, { k: 'bind', t: 1, via: '' }); assert(boundTo(s, 1) === 0 && !s.ext[0].inv.rope && s.ext[1].gear.weapon === 'fists', 'lié, désarmé, corde usée');
+  s.combat = null; const { roomAt } = M.interiors, [X, Y] = (() => { for (let r = 200; ; r++) { let ok = 1; for (let x = -3; x < 14; x++) for (let y = -3; y < 4; y++) if (roomAt(r + x, r + y)) ok = 0; if (ok) return [r, r]; } })(); setNpc(s, 2, { gridX: X + 90, gridY: Y + 50 }); setNpc(s, 1, { gridX: X, gridY: Y }); setNpc(s, 0, { gridX: X + 10, gridY: Y }); for (let k = 0; k < 120; k++) { s.tick++; stepCaptives(s, 0); } const p = getNpc(s, 1, {}); assert(Math.max(Math.abs(p.gridX - X - 10), Math.abs(p.gridY - Y)) <= 2 && captivesOf(s, 0).length === 1, 'il suit : ' + p.gridX + ',' + p.gridY);
+  const L = capChoices(s, 1); assert(L.some((c) => c.k === 'cap:free') && L.some((c) => c.k === 'cap:join') && M.interact_memo.memoChoices(s, 1, 'root').only, 'on ne parle que de sa liberté'); assert(capChoose(s, 1, 'cap:free').close && boundTo(s, 1) < 0 && !s.ext[1].go, 'libre');
+  assert(bind(s, 0, 1).ok === false, 'debout et libre, on ne le reprend pas ainsi'); setNpc(s, 1, { bitFlags: getNpc(s, 1, {}).bitFlags | FL.ASLEEP, gridX: X + 11, gridY: Y }); assert(bind(s, 0, 1).ok, 'endormi, si'); setNpc(s, 0, { gridX: X + 60, gridY: Y }); s.events.length = 0; stepCaptives(s, 0); assert(s.events.some((e) => e.t === 'unbound' && e.k === 'slip'), 'loin des yeux, il file');
+  M.afflict.knockOut(s, 1, 0); s.ext[1].ko = s.tick + 600; const b = getNpc(s, 1, {}); setNpc(s, 0, { gridX: b.gridX + 1, gridY: b.gridY }); const it = findBeaten(s, getNpc(s, 0, {})); assert(it && it.idx === 1 && it.menu.some((m) => m.k === 'bind') && it.menu.some((m) => m.k === 'wake'), 'à terre : ligoter, relever'); assert(M.captives.useBeaten(s, it, 'bind').ok && boundTo(s, 1) === 0); let h = 0; s.ext[0].inv = {}; for (; h < 24 * 30 && boundTo(s, 1) === 0; h++) { s.minute = (h % 24) * 60 + 7; s.day = 1 + Math.floor(h / 24); stepCaptives(s, 1); } assert(h > 1 && h < 24 * 30, 'un lien de ceinture ne tient pas un mois : ' + h + ' h');
+});
+await test('Souffle : apaiser une bête en plein combat ; blessée elle doute, repue elle se détourne ; elle change de camp', async () => {
+  const { soothe, gazeOdds, soothable } = M.sf_catch, tally = {}; const s0 = await breathWorld(2700, { beast: 0, gap: 1 }); M.sf_core.openBreath(s0); const o1 = gazeOdds(s0, 0, 1); setNpc(s0, 1, { hp: 6 }); assert(gazeOdds(s0, 0, 1) > o1 + 0.2 && soothable(s0, 0, 1) === 1, 'blessée, elle doute');
+  for (let k = 0; k < 40; k++) { const s = await breathWorld(2710 + k, { beast: 0, gap: 1 }); M.sf_core.openBreath(s); setNpc(s, 1, { hp: 20 }); const r = soothe(s, 0, 1); tally[r.k] = (tally[r.k] | 0) + 1; if (r.k === 'calm') { s.combat.br.ph = 'end'; let n = 0; while (s.combat && n++ < 4) M.sf_core.runBreath(s, { k: 'wait', t: -1, via: '' }); assert(!s.combat, 'elle part, le combat finit'); } }
+  assert(tally.calm > 6 && tally.no > 6, 'ni sûr ni vain : ' + JSON.stringify(tally));
+  const s = await breathWorld(2790, { beast: 0, gap: 1 }); M.sf_core.openBreath(s); s.ext[0].inv = { meat_raw: 9, meat: 9, raw_meat: 9 }; const x = M.taming.tameInfo(s, 1, 0); assert(x, 'un loup s\'apprivoise'); if (x.food) { const D = M.disciplines.D; s.ext[0].d = s.ext[0].d || {}; const r = soothe(s, 0, 1); assert(r.k === 'fed' || r.k === 'tamed', r.k + ' ' + r.text); }
 });
 // <<< tests du souffle
 const ok = results.filter((r) => r[0]).length;

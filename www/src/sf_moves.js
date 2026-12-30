@@ -21,9 +21,12 @@ export const MOVES = Object.freeze({
   talk: M('Parler', 'voix', 6, 0, 1, 0, 'Use son cran.'),
   care: M('Se soigner', 'soin', 6, 0, 1, 0, 'Panse ou relève.'),
   move: M('Se déplacer', 'pas', 0, 0, 1, 0, 'Change de place.'),
-  flee: M('Rompre', 'pas', 0, 0, 1, 0, 'Quitte le combat.'),
+  flee: M('Fuir', 'pas', 0, 0, 1, 0, 'Tourner le dos et courir. Qui est au contact frappe au passage ; un homme se sème, un loup rarement.'),
   wait: M('Souffler', 'rien', 0, 0, 1, 0, 'Reprend haleine : un cran d\'élan, un œil plus sûr.'),
   swap: M('Changer d\'arme', 'pas', 1, 0, 1, 1, 'Un temps du souffle. Une main exercée dégaine et frappe d\'un seul geste.'),
+  purse: M('Jeter sa bourse', 'voix', 1, 0, 1, 0, 'La moitié de vos pièces par terre : qui vit de la route se baisse, et ne court plus.'),
+  bind: M('Ligoter', 'soin', 5, 0, 1, 0, 'Un vaincu se lie d\'une corde, sinon de ce que vous avez. Il vous suivra.'),
+  soothe: M('Apaiser', 'voix', 5, 0, 1, 0, 'Ce qu\'elle aime manger, ou votre voix quand elle doute. Une morsure coupe tout.'),
   gfeign: M('Faire le mort', 'sol', 3, 0, 1, 0, 'L\'ours s\'en va, l\'homme prend la bourse et part. Les loups et les goules, eux, sentent la vie.'),
   gcrawl: M('Ramper', 'sol', 3, 0, 1, 0, 'Une case plus loin. Hors de vue, on vous oublie.'),
   gbeg: M('Implorer', 'sol', 3, 0, 1, 0, 'Pèse sur sa pitié, s\'il en a.'),
@@ -32,7 +35,7 @@ export const MOVES = Object.freeze({
 export const ATT = Object.freeze({ quick: 1, strike: 1, heavy: 1, final: 1, feint: 1, shove: 1, shoot: 1 }); // porte un coup
 export const DEF = Object.freeze({ guard: 1, dodge: 1 });
 // Ce qu'un coup reçu en chemin interrompt (le geste est plus lent, ou demande les deux mains et toute l'attention).
-export const CUTS = Object.freeze({ heavy: 1, cast: 1, care: 1, feint: 1, talk: 1, shoot: 1 });
+export const CUTS = Object.freeze({ heavy: 1, cast: 1, care: 1, feint: 1, talk: 1, shoot: 1, bind: 1, soothe: 1 });
 
 const R = (hit, dmg, a, d, w = '') => Object.freeze({ hit, dmg, a, d, w }); // élan : a à l'attaquant, d au défenseur, si le coup tourne comme prévu
 // Contre une garde : ce que la garde retire déjà au coup (guard_up.pen, parade) est à part ; ici, ce que le geste d'attaque y change.
@@ -45,7 +48,7 @@ export const MEET = Object.freeze({
   shove: { guard: R(28, 1, 2, -1, 'Garde bousculée'), dodge: R(-40, 1, -1, 2, 'Dans le vide'), heavy: R(12, 1, 1, -1, 'En plein élan') },
   shoot: { guard: R(-4, 1, 0, 1, 'Il se couvre'), dodge: R(-26, 1, 0, 1, 'Il s\'écarte'), cast: R(12, 1, 2, -2, 'Avant le sort') }
 });
-const OPEN = R(12, 1, 1, -1, 'À découvert'), NONE = R(0, 1, 1, -1), OPENED = { care: 1, talk: 1, wait: 1, move: 1, flee: 1 };
+const OPEN = R(12, 1, 1, -1, 'À découvert'), NONE = R(0, 1, 1, -1), OPENED = { care: 1, talk: 1, wait: 1, move: 1, flee: 1, purse: 1, bind: 1, soothe: 1 };
 // Le coup a contre la réponse d ('' : on ne sait pas). Toujours un objet.
 export function meet(a, d) { const r = d && MEET[a] && MEET[a][d]; return r || (d && ATT[a] && OPENED[d] ? OPEN : NONE); }
 
