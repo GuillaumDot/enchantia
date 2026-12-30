@@ -1751,7 +1751,7 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> en ligne : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('online_sock', 'online_room', 'online_host', 'online_mirror'); ALL.push('online_sock', 'online_room', 'online_play', 'online_host', 'online_mirror', 'ui_guests');
+CORE.push('online_sock', 'online_room', 'online_mirror'); ALL.push('online_sock', 'online_room', 'online_play', 'online_host', 'online_mirror', 'ui_guests');
 Object.assign(EXPORTS, {
   online_sock: 'SOCK openSock',
   online_room: 'ROOM roomCode openRoom',
@@ -18767,7 +18767,7 @@ function isleHub() {
   return { open, adv, sent: () => sent };
 }
 async function isleTwo() { // l'île de l'hôte et son reflet chez un invité, l'une après l'autre, sans réseau
-  const SC = M.sim_core || await import(SRC + 'sim_core.js'), H = M.online_host, W = M.online_mirror, { getNpc, setNpc } = M.state, s = M.state.createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const SC = M.sim_core || await import(SRC + 'sim_core.js'), H = await import(SRC + 'online_host.js'), W = M.online_mirror, { getNpc, setNpc } = M.state, s = M.state.createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
   const t = M.settlement.SETTLEMENTS[0], ev = [], q = (w, i) => { const n = getNpc(w, i, {}); return [n.gridX, n.gridY]; }; setNpc(s, s.playerIdx, { gridX: t.x, gridY: t.y }); s.taps.push((_, e) => ev.push(...e)); const run = (n) => { for (let k = 0; k < n; k++) { SC.simTick(s); M.state.drainSimEvents(s); } }; run(60);
   const h = H.openHost(s), me = s.playerIdx, i = (h.tick = H.stepGuests, H.guestIn(s, 'ami', { name: 'Brune', sex: 1, gear: 'x', copper: 999 })); h.base = W.knownAt(s); const L = JSON.parse(JSON.stringify(W.packSnap(s, i))), g = await W.openSnap(L); M.collide.installCollide(g, M.grid.getCell); SC.installSim(g); g.taps.length = 0; g.net = { id: 'ami', age: 0, tick: W.mirrorTick }; let big = 0;
   const go = (n) => { for (let k = 0; k < n; k++) { run(5); for (let j = 0; j < 5; j++) SC.simTick(g); const x = JSON.stringify(W.packWorld(s, ev.splice(0))); big = Math.max(big, x.length); W.applyWorld(g, JSON.parse(x)); } };

@@ -1,4 +1,4 @@
-// www/src/online_host.js — Les invités d'une île ouverte (pur) : chacun est un être ordinaire du monde de l'hôte, tenu par un ami. Il y naît par
+// www/src/online_host.js — Les invités d'une île ouverte : chacun est un être ordinaire du monde de l'hôte, tenu par un ami. Il y naît par
 // la création commune (hero_start.startLife : un vagabond, sans rien de plus), il a faim, froid et sommeil (body.js), il ouvre, cueille, vole
 // et se bat par les fonctions des habitants, à sa place dans la grille, et le bourg le juge comme eux (témoins, guet, geôle : pilfer_run.js,
 // npc_react.js). L'hôte seul simule ; rien de ce qu'un ami envoie n'est cru sur parole : pas à pas, geste à portée ou refus.
