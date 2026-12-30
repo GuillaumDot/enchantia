@@ -79,10 +79,11 @@ export function finishWork(s, q) {
 }
 
 // Verdict d'un pas (x0, y0) -> (x, y) contre les murs d'un ouvrage, avant les règles des pièces (doors.roomBlock.works) : 0 rien à dire, 1 un mur, 2 on passe.
-export function wallStep(s, x0, y0, x, y) {
+// Les passants contournent un chantier ; qui s'y trouvait quand on a tendu le cordeau en sort où il veut.
+export function wallStep(s, x0, y0, x, y, self = -1) {
   const T = s.wt && s.wt.wk; if (!T || !T.cell.size) return 0;
   const a = T.cell.get(K(x0, y0)), b = T.cell.get(K(x, y)); if (a === b) return wallStep.open(s, a) ? 2 : 0; // à ciel ouvert : plus de meubles, on marche dans les gravats
-  const q = b || a, L = liveOf(s, q), F = L.F, own = q.b && q.d === undefined; if (x0 !== x && y0 !== y) return own ? (nextPieces.phase(F, L.a) === 'base' ? 0 : 1) : 0; // en biais : un angle de mur
+  const q = b || a, L = liveOf(s, q), F = L.F, own = q.b && q.d === undefined; if (own && self >= 0 && self !== s.playerIdx) return b ? 1 : getCell(s.grid, x, y) & OCC ? 1 : 2; if (x0 !== x && y0 !== y) return own ? (nextPieces.phase(F, L.a) === 'base' ? 0 : 1) : 0; // en biais : un angle de mur
   const [px, pz] = frameOf.local(F, L.at, (x0 + x) / 2, (y0 + y) / 2), s0 = frameOf.slot(F, px, pz), up = L.a[F.off.wall + s0] > 0 || (F.stone && L.a[F.off.post + s0] > 0);
   if (up) return own && s0 !== F.door ? 1 : 0; // debout : maison close, la porte et les murs ordinaires (interiors.js) ; chantier : on n'entre que par la baie
   return b ? (furnAt.solid(x, y) ? 1 : 2) : getCell(s.grid, x, y) & OCC ? 1 : 2; // une brèche : on passe si rien ne barre derrière
