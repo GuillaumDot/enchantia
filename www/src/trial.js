@@ -18,15 +18,17 @@ import { bookMoot, mootSpot, mtOf, personIs, personOfIdx, MOOT } from './moot.js
 import { installMootGo } from './moot_go.js';
 import { mootAt } from './moot_spot.js';
 import { passSentence, release, CRIMES, CRIME_FR } from './trial_end.js';
+import { seatOf } from './law_rope.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const TRIAL = Object.freeze({ wait: 2, hold: 30, rope: 84, exile: 66, jail: 46, post: 34, fine: 20, base: [0, 20, 48, 72, 98] }); // procès en attente par bourg ; jours de cellule en attendant ; ce qu'il faut de sévérité pour chaque peine ; poids de la loi
 const HARD = { hot: 9, grim: 10, proud: 7, bold: 3, wary: 2, greedy: 2, gentle: -12, jovial: -9, dreamy: -9, pious: -5 };
-const MINOR = { curfew: 1, blade: 1, poach: 1, magic: 1 };
+const MINOR = { curfew: 1, blade: 1, magic: 1 };
 const DEADLY = { blood: 1, raid: 1, treason: 1, example: 1, faith: 1, arson: 1 }; // ce pour quoi l'on pend ; pour le reste, seulement si la loi du bourg le dit
 
 // Met i en jugement au bourg tn pour le crime key (peine prévue lvl). Rend l'affaire, ou null : à la loi de faire comme avant.
 export function accuse(s, i, key, tn, lvl, o = {}) {
+  tn = seatOf(s, tn, true); // jugé là où il a fauté, sinon au bourg voisin qui a une place et un seigneur
   if (!s.w || !s.ext[i] || i === s.playerIdx || (MINOR[key] && lvl < 3) || !mootAt(tn)) return null; // un couvre-feu bravé ne rassemble pas un bourg
   const lord = lordOf(s, tn); if (lord.idx < 0 || lord.idx === i || lord.idx === s.playerIdx) return null;
   const L = mtOf(s).L, eid = getNpc(s, i, N).entityId; if (L.some((it) => it.a && it.a[0] === i && it.a[1] === eid)) return null; if (L.filter((it) => it.t === tn && it.k === 'try').length >= TRIAL.wait && lvl < 4) return null;
@@ -40,7 +42,7 @@ export function weigh(s, it) {
   const i = personIs(s, it.a), J = lordOf(s, it.t).idx, key = CRIMES[it.c], why = [], add = (k, v) => { if (v) why.push([k, v]); }; let v = TRIAL.base[it.l] + (key === 'blood' ? 16 : 0); if (i < 0) return { v, why };
   const n = getNpc(s, i, N), age = n.ageLife & 7, copper = n.copper | 0, hunger = n.hunger | 0, e = s.ext[i] || {};
   if (J >= 0) { const g = soulOf(s, J), t = HARD[traitsOf(s, J).temper.k] | 0; add(t > 0 ? 'hard' : 'soft', t); add('cruel', g <= SOUL.cruel ? 14 : 0); if (bondOf(s, i, J) === 'kin') add('blood_tie', g >= SOUL.just ? -4 : -30); if (g >= SOUL.just && (copper < 5 || hunger > 150)) add('fair', -8); }
-  if (/^(theft|poach|raid)$/.test(key)) add('poor', copper < 5 || hunger > 150 ? -14 : copper > 60 ? 8 : 0);
+  if (/^(theft|stock|raid)$/.test(key)) add('poor', copper < 5 || hunger > 150 ? -14 : copper > 60 ? 8 : 0);
   add('young', age === 3 ? -14 : age < 3 ? -40 : 0); add('again', (e.fl | 0) >= 3 || e.cv ? 14 : 0); add('sorry', remorseOf(s, i) > 0 || soulOf(s, i) >= SOUL.good ? -9 : 0); add('wicked', soulOf(s, i) <= SOUL.cruel ? 8 : 0);
   let kin = 0, foe = 0; const b = personIs(s, it.b); for (let j = 0; j < s.npcCount && kin + foe < 8; j++) { const x = s.ext[j]; if (j === i || !x || x.town !== it.t || !(getNpc(s, j, N).bitFlags & FL.ALIVE)) continue; const q = bondOf(s, i, j); if (q === 'kin') kin++; if (it.b && bondOf(s, it.b[0], j) === 'kin') foe++; }
   add('kin', kin ? -Math.min(12, 6 + kin * 2) : 0); add('foe', foe || (b >= 0 && b !== i) ? 6 : 0);
@@ -58,7 +60,7 @@ const fem = (s, i, a, b) => (personOf(s, i).sex === 1 ? b : a);
 const DEFY = { hot: 'Je recommencerais !', proud: 'Je n\'ai de comptes à rendre à personne ici.', bold: 'Vous n\'avez pas mieux à faire de votre matinée ?', grim: 'Finissons-en.', sly: 'Il y a erreur. Demandez donc à celui qui m\'accuse où il était, lui.', stoic: 'C\'est vrai. Je l\'ai fait.', gentle: 'Je n\'ai jamais voulu ça… Je le jure.', pious: 'Je me suis déjà confessé. À vous de voir, maintenant.', wary: 'Je dirai la même chose que ce que vous voulez entendre, pas vrai ?', jovial: 'Bon… Vu comme ça, évidemment…', greedy: 'Combien pour qu\'on oublie ?', dreamy: 'Je ne sais plus. Tout est allé si vite.', curious: 'Et si c\'était vous, à ma place ?', thrifty: 'Je n\'ai rien. Prenez-le, si ça vous chante.', hardy: 'J\'ai connu pire que vous.', loyal: 'J\'ai fait ce que je devais aux miens.' };
 function answer(s, i, it) { // ce que dit l'accusé : d'abord la vérité de sa vie, puis son caractère
   const n = getNpc(s, i, N), key = CRIMES[it.c]; if (key === 'example') return 'Je n\'ai fait que tendre la main…'; if (key === 'revolt') return 'J\'ai dit tout haut ce que vous dites tous tout bas !'; if (key === 'treason') return 'Vous mangez pendant qu\'on crève dehors. Voilà pourquoi.';
-  if (/^(theft|poach|raid)$/.test(key) && ((n.copper | 0) < 5 || (n.hunger | 0) > 150)) return pick(['J\'avais faim. Vous comprenez ça, au moins ?', 'Il n\'y avait plus rien à la maison. Rien.', 'Trois jours sans pain. Et vous, vous auriez fait quoi ?'], it.i);
+  if (/^(theft|stock|raid)$/.test(key) && ((n.copper | 0) < 5 || (n.hunger | 0) > 150)) return pick(['J\'avais faim. Vous comprenez ça, au moins ?', 'Il n\'y avait plus rien à la maison. Rien.', 'Trois jours sans pain. Et vous, vous auriez fait quoi ?'], it.i);
   if (remorseOf(s, i) > 0) return 'Je n\'en dors plus. Faites ce que vous avez à faire.'; return DEFY[traitsOf(s, i).temper.k] || 'Je n\'ai rien à dire.';
 }
 const CHARGE = { blood: (w, v, f, al) => (v ? `${w} ${al ? 'a failli tuer' : 'a tué'} ${v}. Des gens l'ont vu.` : `${w} a versé le sang. Des gens l'ont vu.`), theft: (w, v, f) => `${w} a pris ce qui n'était pas à ${f ? 'elle' : 'lui'}.`, raid: (w, v, f) => `${w} descendait la nuit avec sa bande. On l'a ${f ? 'prise vivante' : 'pris vivant'}.`,

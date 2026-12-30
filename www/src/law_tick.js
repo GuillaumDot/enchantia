@@ -16,10 +16,14 @@ import { opinionOf } from './npc_bonds.js';
 import { feedSoul, heroDeed, stepSoulDay, bloodRight } from './soul_feed.js';
 import { justOf } from './blood_who.js';
 import { deathCrime, curfewRound, stepLawNpcDay } from './law_npc.js';
-import { curfewHero, poachTap, lawShows } from './law_watch.js';
+import { curfewHero, lawShows } from './law_watch.js';
 import { installMoots, stepMootLife } from './moot_tick.js';
+import { installPay } from './law_pay.js';
+import { installRope } from './law_rope.js';
+import { installHunt, stepHunt, stepHuntDay } from './law_hunt.js';
+import { installToll, stepToll } from './blood_toll.js';
 
-const GRIEF_W = Object.freeze({ blood: 0, theft: 4, brawl: 1, blade: 1, curfew: 3, poach: 2, magic: 1, faith: 1 }); // ce qui pèse aux gens dans une loi plus dure que la coutume
+const GRIEF_W = Object.freeze({ blood: 0, theft: 4, brawl: 1, blade: 1, curfew: 3, stock: 1, magic: 1, faith: 1 }); // ce qui pèse aux gens dans une loi plus dure que la coutume
 
 // Crochet witness.stanceOf.soul : '' (laisser décider le reste) ou 'keep' / 'tell' / 'sell'. g = gravité de l'acte.
 export function soulStance(s, i, c, g) {
@@ -44,7 +48,8 @@ export function lawGrief(s, id) {
 export function installLaws(s) {
   known.law = gradeLaw; commit.soul = heroDeed; stanceOf.soul = soulStance; showsOf.law = lawShows; tasteOf.soul = soulTaste; grievances.laws = lawGrief; feedSoul.law = deathCrime;
   if (!s.taps.includes(feedSoul)) s.taps.push(feedSoul); // le bien et le mal de chacun (soul_feed.js)
-  if (!s.taps.includes(poachTap)) s.taps.push(poachTap); // la chasse sur les terres du seigneur (law_watch.js)
+  lawsDay.amnesty(s); installPay(); installRope(); // la chasse est libre ; amendes et corvées (law_pay.js) ; la corde, sur la place (law_rope.js)
+  installToll(s); installHunt(s); // qui a blessé qui quand on se rend (blood_toll.js) ; les habitants recherchés, les prisonniers (law_hunt.js)
   if (s.w && !s.w.lw) lawsDay(s); // les lois étaient déjà là : rien à proclamer
   justOf.hook = bloodRight; // le sang versé jugé aussi par la morale : cruauté, garde et enfant, scélérat (blood_who.js garde le reste)
   return installMoots(s); // la place publique : discours, jugements, potence (moot_tick.js)
@@ -52,9 +57,9 @@ export function installLaws(s) {
 
 // À chaque pas (clk : 0 rien, 1 minute, 2 nouveau jour).
 export function stepLaws(s, clk) {
-  if (!clk) return 0;
+  stepToll(s); stepHunt(s, clk); if (!clk) return 0;
   let k = 0, ed;
-  if (clk === 2) { ed = lawsDay(s); k += ed.length; stepSoulDay(s); k += stepLawNpcDay(s); }
+  if (clk === 2) { ed = lawsDay(s); k += ed.length; stepSoulDay(s); k += stepLawNpcDay(s) + stepHuntDay(s); }
   if (s.minute % 60 === 0) k += curfewRound(s);
   if (curfewHero(s)) k++;
   k += stepMootLife(s, clk, ed);
