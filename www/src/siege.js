@@ -74,7 +74,7 @@ export function stepSiege(s, o, b) {
     if (h >= 7 && h < 19) { if (menOf(s, o).length >= SIEGE.crew) carve(s, o, L); if (o.f < o.m.length * 3) forage(s, o); } if (h === 0) b.mo = Math.max(10, r1(b.mo - 3 - ((townOf(s, o.to) || {}).want | 0)));
     if (h === 6) { o.x = council(s, o, b); if (o.x === 'yield' && stepSiege.fall) return stepSiege.fall(s, o, b, 1); if (o.x === 'lift') { s.events.push({ t: 'ost', k: 'lift', town: o.t, to: o.to, tick: s.tick }); return homeward(s, o); } }
     if (h === 7 && o.x === 'assault' && !o.pause) { storm(s, o); return null; }
-    if (h === 2 && sortie(s, o, b)) return null; if (h === 3) { const i = turncoat(s, o, b); if (i >= 0) { storm(s, o, i); return null; } }
+    if (h === 2 && sortie(s, o, b)) return null; if (h === 3 && !o.pause) { const i = turncoat(s, o, b); if (i >= 0) { storm(s, o, i); return null; } }
   }
   if (nightAt(h) || h >= OST.dusk) lie(s, o, L, o.z[0], o.z[1]); else posts(s, o, L); return null;
 }

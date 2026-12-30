@@ -17242,6 +17242,12 @@ await test('Le héros à la guerre : lever la barre en plein assaut, libérer un
   M.siege.storm(s, o); H.promise(s, o); assert(H.barLifted(s, b) && o.tr === h && H.heroWar(s).g === 1 && !H.barLifted(s, b), 'en plein assaut, la barre levée ouvre'); O.disband(s, o); const p = ostUp(s, a, b, 9) || O.raiseOst(s, a, { to: b, q: 0, m: M.ost_plan.poolOf(s, a, true).slice(0, 6), f: 20 }); p.ph = O.PH.march; OC.take(s, p, null, 1); const oc = OC.occOf(s, b); assert(oc && oc.b === a, 'occupée');
   oc.r = 90; const i = idle(s, b), L0 = O.ostsOf(s).length; K.ostChoose(s, i, 'r_ost_rise'); const L1 = O.ostsOf(s).length; K.ostChoose(s, i, 'r_ost_rise'); K.ostChoose(s, idle(s, b), 'r_ost_rise'); assert(O.ostsOf(s).length === L1 && L1 <= L0 + 1, 'un seul soulèvement'); void N;
 });
+await test('Guerre armée : dans le rang on ne fuit pas un loup ; on ne frappe que celui qui vient sur soi, et la frayeur d\'avant ne retient personne', async () => {
+  const { s, a, b } = await ostLand(), O = M.ost, NR = M.npc_react || await import(SRC + 'npc_react.js'), o = ostUp(s, a, b, 5), i = o.m[0], T = M.settlement.SETTLEMENTS[a], h = s.playerIdx; o.ph = O.PH.march; for (const [k, j] of o.m.entries()) { O.grip(s, j); setNpc(s, j, { gridX: T.x + k, gridY: T.y }); } setNpc(s, h, { gridX: T.x + 2, gridY: T.y + 6 });
+  let w = -1; for (let k = 0; k < s.npcCount && w < 0; k++) { const n = getNpc(s, k, {}); if (k !== h && s.ext[k] && s.ext[k].town === undefined && s.ext[k].ost === undefined && (n.bitFlags & FL.ALIVE)) w = k; } assert(w >= 0, 'une bête');
+  s.ext[w] = {}; const wolf = (x) => { s.react = {}; setNpc(s, w, { gridX: T.x + x, gridY: T.y - 1, bitFlags: FL.ALIVE | FL.BEAST | FL.HOSTILE, beastVar: 0, ageLife: 4, hp: 40, maxHp: 40 }); for (let k = 0; k < 10; k++) { s.tick++; NR.stepReactions(s); } return s.react[i]; }; assert(!wolf(-5), 'à cinq cases, il garde le rang : ' + JSON.stringify(s.react[i])); const r = wolf(-1); assert(r && r.act === 'engage' && r.tg === w, 'au contact, il se défend : ' + JSON.stringify(r));
+  s.react = { [i]: { act: 'shelter', t: s.tick + 900 } }; O.grip(s, i); assert(!s.react[i], 'repris en main');
+});
 // <<< tests ost
 // >>> tests voix des êtres
 // Une voix de synthèse pour les essais : impulsions glottales à f0 Hz dans deux formants, d secondes à 22 050 Hz.

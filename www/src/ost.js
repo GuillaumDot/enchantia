@@ -55,9 +55,9 @@ export function fitFor(s, i) {
   return (n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON | FL.BEAST | FL.PLAYER | FL.EMPLOYEE | FL.COMBAT)) === FL.ALIVE && (n.ageLife & 7) >= 3 && (n.ageLife & 7) < 6 && n.hp > n.maxHp * 0.5;
 }
 
-// L'ost prend un homme en main (il laisse sa journée, descend du rempart, sort de chez lui), ou le lui rend.
+// L'ost prend un homme en main (il laisse sa journée, descend du rempart, sort de chez lui ; dans le rang, on ne se sauve pas devant un loup), ou le lui rend.
 export function grip(s, i) {
-  const e = s.ext[i]; if (e.cart === 0 && e.go) return true; if (upOf(s, i) !== undefined) goDown(s, i); const n = getNpc(s, i, N), r = s.rt && s.rt[i];
+  const e = s.ext[i], f = s.react && s.react[i]; if (f && /^(shelter|hide|mourn)$/.test(f.act)) delete s.react[i]; if (e.cart === 0 && e.go) return true; if (upOf(s, i) !== undefined) goDown(s, i); const n = getNpc(s, i, N), r = s.rt && s.rt[i];
   if (n.gridX < -1024) { if (farStep.rise) farStep.rise(s, i, n); } else if (levelOf(n.gridX) !== null || (r && r.in)) { const q = roomAt(n.gridX, n.gridY), c = (q && q.out) || [realX(n.gridX), n.gridY]; setNpc(s, i, { gridX: c[0], gridY: c[1] }); }
   if (n.bitFlags & FL.ASLEEP) setNpc(s, i, { bitFlags: getNpc(s, i, N).bitFlags & ~FL.ASLEEP }); delete e.on; e.cart = 0; e.go = 1; if (s.rt) s.rt[i] = null; return true;
 }
