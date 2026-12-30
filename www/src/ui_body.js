@@ -58,6 +58,7 @@ export function bodyToast(app, text, grave) {
   if (!app.bodyT) pump(app);
   return true;
 }
+bodyToast.go = pump; // la file reprend, retenue le temps d'un rêve (ui_dream_back.js)
 
 function chips(app, s) { // malade / ivre / chargé : mêmes paliers que la loi (body.js)
   const hud = app.hud; if (!hud || !hud.needs || typeof document === 'undefined') return;

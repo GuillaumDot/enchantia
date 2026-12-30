@@ -14,8 +14,7 @@ import { paceOf, stagger } from './body.js'; import { waterDrag } from './elem_w
 import { bumpPush, dragPace, dragAfterStep } from './movables.js';
 import { climbStick, climbBump, stepClimbUi } from './ui_climb.js';
 import { vaultStep } from './vault_ui.js';
-import { steedOf } from './steed.js';
-import { stepWalkFx } from './walk_fx.js';
+import { steedOf } from './steed.js'; import { stepWalkFx } from './walk_fx.js';
 import { stepClear } from './body_clear.js';
 import { markView } from './mark_view.js'; import { UNDER } from './under.js'; import { bumpMine } from './mine_walk.js'; import { mineFx } from './mine_fx.js'; import { stepMineGfx } from './gfx_mine.js'; import { stairFx } from './stairs_fx.js'; import { stairWalk } from './stair_walk.js';
 import { placeExplore } from './ui_thumb.js'; import { lookFrom, keyOf } from './act_rank.js'; import { sailPath } from './artery_use.js';

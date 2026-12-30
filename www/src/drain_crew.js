@@ -16,7 +16,7 @@ import { wardKind } from './ward.js';
 import { reactOf } from './npc_react.js';
 import { stoop } from './stance.js';
 import { transientOf } from './climate.js';
-import { farStep, inBubble } from './mind_go.js';
+import { farStep, freeNear, inBubble } from './mind_go.js'; import { mineAt } from './mine_map.js'; import { pass } from './mine_walk.js';
 import { inView } from './cause_acts.js';
 import { INN, guestsOf } from './inn_stay.js';
 import { stepLight } from './light.js';
@@ -116,8 +116,15 @@ export function stepDrains(s) {
 stepDrains.keep = null; // (s, i, e) -> true : il vit en bas, on l'y laisse (le repaire d'un autre module)
 function lost(s) { for (let i = 0; i < s.npcCount; i++) { if (s.dv.getInt16(i * 64 + 4, true) >= LOW || i === s.playerIdx) continue; const n = getNpc(s, i, N), e = s.ext[i] || (s.ext[i] = {}); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.PRISON | FL.COMBAT) || e.dn || e.follow || e.tamed || (stepDrains.keep && stepDrains.keep(s, i, e))) continue; const q = wayOut(s, n.gridX, n.gridY), h = e.home || e.den || (q ? outOf(q) : [surfX(n.gridX), n.gridY]); e.dn = [3, -1, 0, n.gridX, n.gridY, realX(h[0]), h[1]]; crewOf(s).add(i); } } // descendu à la suite du héros, congédié en bas : il remonte
 
+// Loin du héros, qui part d'en bas vers un lieu du jour (mind_go.farStep) sort d'abord : bouche d'égout, entrée de la mine, sinon le sol au-dessus.
+function rise(s, i, n) {
+  if (under(n.gridX)) { const q = wayOut(s, n.gridX, n.gridY); if (q) { passDrain(s, i, q, 'out'); return; } }
+  const U = mineAt(s, n.gridX, n.gridY); if (U) { pass(s, i, U, 'out'); return; }
+  const x = surfX(n.gridX), c = freeNear(s, x, n.gridY, 8) || [x, n.gridY]; setNpc(s, i, { gridX: c[0], gridY: c[1] });
+}
+
 // À poser une fois (chores.installChores), après l'auberge (installInns).
 export function installDrains(s) {
   const inn = stepNpcRoutines.lodge; if (inn && !inn.dn) { const f = (st, i, n, r, p) => (st.ext[i].dn ? drainStep(st, i, n, r, p) : inn(st, i, n, r, p)); f.dn = 1; stepNpcRoutines.lodge = f; }
-  chaseThief.hole = hole; chaseThief.dive = dive; stepLight.mine = (st, x, y, sky, L) => (x < LOW ? stuffOf.lamps(st, x, y, sky, L, drainUnit.reg(st), (a, u, v, r) => mouthsNear(a, u, v, r).filter((m) => !mouthShut(a, m))) : propsOf.lamps(st, x, y, sky, L)); return s;
+  farStep.rise = rise; chaseThief.hole = hole; chaseThief.dive = dive; stepLight.mine = (st, x, y, sky, L) => (x < LOW ? stuffOf.lamps(st, x, y, sky, L, drainUnit.reg(st), (a, u, v, r) => mouthsNear(a, u, v, r).filter((m) => !mouthShut(a, m))) : propsOf.lamps(st, x, y, sky, L)); return s;
 }

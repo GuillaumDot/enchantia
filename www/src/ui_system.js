@@ -53,7 +53,7 @@ export function renderSystem(el, app) { // onglet Réglages
   check('Vibrations', st.haptic !== false, (v) => { st.haptic = v; applySettings(app); if (v) hapticTap('light'); });
   check('Son 3D (casque)', st.surround !== false, (v) => { st.surround = v; applySettings(app); }); // HRTF ; sans casque, panoramique simple
   check('Musique de combat', st.music !== false, (v) => { st.music = v; applySettings(app); }); // hors combat, jamais de musique
-  check('Premier indice', st.hints !== false, (v) => { st.hints = v; }); // une seule ligne, à la première interaction (hints.js)
+  check('Conseils du début', st.hints !== false, (v) => { st.hints = v; }); // les gestes appris un à un (lessons.js), ou l'indice unique des parties d'avant (hints.js)
   pick('Violence à l\'écran', ['Modérée', 'Complète'], Math.max(1, st.gore | 0) - 1, (v) => { st.gore = v + 1; }); // deux niveaux (bible 5.2) : les blessures comptent toujours, seul ce qui se voit change
   pick('Qualité graphique', QUALITY_TIERS.map((t) => ['Économie', 'Équilibré', 'Haute'][t.id]), st.low ?? st.tier, (v) => { st.tier = v; delete st.low; if (app.setQuality) app.setQuality(v); });
   check('Micro-secousses', st.shake !== false, (v) => { st.shake = v; });

@@ -64,6 +64,7 @@ export function voiceIdOf(s, i) {
     const big = cl((fit - 110) / 110, -1, 1) * 0.6 + cl((fat - 110) / 110, -1, 1) * 0.4; f0 *= 1 - big * 0.07; fm *= 1 - big * 0.035; // grand coffre
     f0 *= 1 + old * (sex ? -0.13 : 0.09); // l'âge rapproche les voix
   }
+  if (e.vo >= 0) { const q = [1.12, 1, 0.87][e.vo] || 1; f0 *= q; fm *= 1 + (q - 1) * 0.3; } // la voix rêvée par le joueur (dream_core.js) : claire, posée, grave
   const tongue = tongueFor(s, i), inn = kid ? 285 * Math.pow(2, zp * 0.12) : bs ? 203 * Math.pow(2, zp * 0.19) : 113 * Math.pow(2, zp * 0.23); // le comédien se choisit sur la hauteur innée : ni la carrure ni les années n'en changent (une seule fois : quand l'enfant grandit)
   const bank = pickBank(bs, tongue, inn, id, sd), rough = (J[3] + T[4] + (st ? ROUGH[st.before] || 0 : 0)) * (sex ? 0.6 : 1);
   const v = { bank, tongue, sex: bs, kid, old, age, seed: id * 7 + 1, f0, fm: cl(fm, 0.84, 1.3), rate: cl(T[0] * J[0] * (1 + (u(id, 51, sd) - 0.5) * 0.16) * (1 - old * 0.14) * (kid ? 1.06 : 1), 0.76, 1.28),

@@ -2,11 +2,11 @@
 // d'un repère que l'œil trouve seul (puits, taverne, borne, lanterne, charrette, murs d'un bourg) :
 //   0 slum    les bas-fonds de la grande cité : ruelle, quai ou porche de l'auberge, parmi d'autres miséreux ;
 //   1 comer   le nouvel arrivant, à pied, devant l'entrée d'un village ou d'un lieu de halte ;
-//   2 wolf    une lisière boisée, un loup blessé et loyal pour seule famille ;
-//   3 hermit  un abri délabré près des champs, un vieux feu mort, quelques herbes ;
+//   2 wolf    une lisière boisée, un jeune loup blessé pour seul voisin ;
+//   3 hermit  un abri délabré près des champs, un vieux feu mort ;
 //   4 convoy  le bas-côté d'une route, une charrette immobilisée, un cheval mort.
-// Le héros naît hors du champ (from), au bas de l'image ; yaw = cap de la caméra : elle regarde vers le repère, lui entre par le bas et
-// marche jusqu'à (x, y). Ce que le départ pose dans le monde (miséreux, loup, abri, convoi) : start_scene.js.
+// Le héros s'y réveille, couché en (x, y). yaw = cap de la caméra : elle regarde vers le repère, d'un côté (from) d'où rien ne le cache.
+// Ce que le départ pose dans le monde (miséreux, loup, abri, convoi) : start_scene.js.
 import { MATH_CAPS } from './data_world.js';
 import { createPrng } from './state.js';
 import { getCell, checkClearance } from './grid.js';
@@ -14,9 +14,11 @@ import { sampleBiome, BIOME } from './biome.js';
 import { SETTLEMENTS, ROADS, townCell, TC } from './settlement.js';
 import { ROAD_MARKS } from './road_marks.js';
 import { landmark, startKind } from './hero_start.js';
+import { FIND2 } from './start_sites2.js';
 
-export const START_KINDS = Object.freeze(['slum', 'comer', 'wolf', 'hermit', 'convoy']);
-export const ENTRY = Object.freeze({ far: 7, min: 5, turns: 16 }); // cases entre le bord bas de l'image et l'arrivée ; caps essayés
+export const START_KINDS = Object.freeze(['slum', 'comer', 'wolf', 'hermit', 'convoy', 'ambush', 'inn', 'pit', 'jail', 'master', 'wreck', 'blaze', 'sewer', 'mine']); // après les cinq premiers : start_sites2.js, pour qui les rêve
+const COMMON = 5; // sans rêve (successeur, outils) : la graine tire parmi ces premiers, qui tiennent dans un monde déjà vieux
+export const ENTRY = Object.freeze({ far: 7, min: 5, turns: 16 }); // couloir dégagé entre lui et le bas de l'image (cases) ; caps essayés
 const HOME = SETTLEMENTS.filter((t) => t.locs.length || t.zone === 1), WOOD = new Set([BIOME.PINEWOOD, BIOME.DEEPWOOD, BIOME.BIRCH]);
 const landZ = (s, x, y) => startKind.zone(s, x, y); // zone du pays sous les pieds (hero_start.js : 9 sur l'île PvP) ; HOME : le pays de départ, la capitale et ses trois bourgs, dont la zone suit le terrain
 const free = (s, x, y) => !(s.blocked && s.blocked(x, y)) && (getCell(s.grid, x, y) & 15) !== 4;
@@ -47,8 +49,19 @@ export function markNear(x, y, r = 12) { // le repère le plus proche à r cases
 }
 const marks = () => { const L = []; for (const c of ROAD_MARKS) for (const k in c.batch) for (const m of c.batch[k]) L.push([m.x, m.y]); return L; };
 
+function* roadside(s, rng) { // une charrette a versé sur le bas-côté, loin de tout bourg ; lui, à côté
+  for (let t = 0; t < 400; t++) {
+    const r = Math.floor(rng() * ROADS.length), c = ROADS[r].cells, n = c.length >> 1, k = Math.floor((0.12 + rng() * 0.76) * n), cx = c[k * 2], cy = c[k * 2 + 1];
+    if (landZ(s, cx, cy) !== 1 || SETTLEMENTS.some((q) => q.r > 0 && Math.hypot(q.x - cx, q.y - cy) < q.r + 9)) continue;
+    const a = c[Math.min(n - 1, k + 2) * 2] - c[Math.max(0, k - 2) * 2], b = c[Math.min(n - 1, k + 2) * 2 + 1] - c[Math.max(0, k - 2) * 2 + 1], L = Math.hypot(a, b) || 1, sd = rng() < 0.5 ? 1 : -1;
+    const wx = Math.round(cx - b / L * 2 * sd), wy = Math.round(cy + a / L * 2 * sd); // la charrette a versé sur le bas-côté
+    if (!free(s, wx, wy) || townCell(wx, wy) >= TC.LOT) continue;
+    for (const [x, y] of ring(wx, wy, [4, 5], rng)) if (free(s, x, y) && startKind(s, x, y) === 2) yield { x, y, cart: [wx, wy], road: [r, k], rot: Math.atan2(a, b), look: [wx, wy] };
+  }
+}
+
 // Chaque départ rend ses cases possibles, dans un ordre tiré par la graine : la première qui convient est la bonne.
-const FIND = {
+const FIND = { // ceux de start_sites2.js se lisent à l'appel (FIND2) : les deux fichiers s'importent l'un l'autre
   * slum(s, rng) {
     for (const T of HOME.filter((t) => t.kind === 'city')) {
       const inn = T.lots.filter((l) => l.loc === 'tavern'), low = T.lots.filter((l) => l.q === 'low'), quay = [];
@@ -71,17 +84,10 @@ const FIND = {
     const L = mix(F, rng); for (const z of [1, 2]) for (const [f, T] of L) for (const [x, y] of ring(f.x, f.y, lax ? [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] : [9, 11, 13, 15, 17], rng)) if (wild(s, x, y, z) && (z < 2 || lax || ring(x, y, [4, 8], ZERO).some(([u, v]) => landZ(s, u, v) === 1)) && // z 2 : des champs du pays de départ débordent sur la lisière, à 8 cases au plus
       checkClearance(s.grid, x, y, MATH_CAPS.CLEARANCE)) yield { x, y, town: T.id, farm: [Math.round(f.x), Math.round(f.y)], barn: f.house ? [f.house.x, f.house.y] : f.hay };
   },
-  * convoy(s, rng) {
-    for (let t = 0; t < 400; t++) {
-      const r = Math.floor(rng() * ROADS.length), c = ROADS[r].cells, n = c.length >> 1, k = Math.floor((0.12 + rng() * 0.76) * n), cx = c[k * 2], cy = c[k * 2 + 1];
-      if (landZ(s, cx, cy) !== 1 || SETTLEMENTS.some((q) => q.r > 0 && Math.hypot(q.x - cx, q.y - cy) < q.r + 9)) continue;
-      const a = c[Math.min(n - 1, k + 2) * 2] - c[Math.max(0, k - 2) * 2], b = c[Math.min(n - 1, k + 2) * 2 + 1] - c[Math.max(0, k - 2) * 2 + 1], L = Math.hypot(a, b) || 1, sd = rng() < 0.5 ? 1 : -1;
-      const wx = Math.round(cx - b / L * 2 * sd), wy = Math.round(cy + a / L * 2 * sd); // la charrette a versé sur le bas-côté
-      if (!free(s, wx, wy) || townCell(wx, wy) >= TC.LOT) continue;
-      for (const [x, y] of ring(wx, wy, [4, 5], rng)) if (free(s, x, y) && startKind(s, x, y) === 2) yield { x, y, cart: [wx, wy], road: [r, k], rot: Math.atan2(a, b), look: [wx, wy] };
-    }
-  }
+  convoy: roadside
 };
+
+const KIT = { free, indoors, street, ring, mix, HOME, landZ, wild, road: roadside, far: (c) => Math.min(...HOME.map((t) => Math.hypot(t.x - c[0], t.y - c[1]))) }; // ce que start_sites2.js emprunte
 
 const straight = (s, x0, y0, x1, y1) => { // couloir libre entre deux cases (décor seul)
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); let px = x0, py = y0;
@@ -89,7 +95,7 @@ const straight = (s, x0, y0, x1, y1) => { // couloir libre entre deux cases (dé
   return true;
 };
 
-// Par où entrer : la caméra regarde vers `look` (repère, bourg, charrette), le héros vient d'en bas. { yaw, from } ou null.
+// D'où le regarder : la caméra vise `look` (repère, bourg, charrette) par-dessus lui, sans rien entre eux. { yaw, from } ou null.
 export function entryOf(s, x, y, look) {
   const y0 = Math.atan2(x - look[0], y - look[1]); let best = null, bs = 1e9; // cap de la caméra (sin, cos) : du point visé vers elle
   for (let k = 0; k < ENTRY.turns; k++) {
@@ -101,29 +107,18 @@ export function entryOf(s, x, y, look) {
   }
   return best;
 }
-// Au moment d'entrer (la création a duré, la rue a vécu) : la case de départ, ou sa plus proche voisine d'où personne ne barre les premiers pas.
-entryOf.clear = (s, at, from) => {
-  const me = s.playerIdx, L = []; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) L.push([from[0] + dx, from[1] + dy, Math.hypot(dx, dy)]);
-  const l0 = Math.hypot(from[0] - at[0], from[1] - at[1]) || 1, ux = (from[0] - at[0]) / l0, uy = (from[1] - at[1]) / l0;
-  for (const [x, y] of L.sort((a, b) => a[2] - b[2])) {
-    if ((x - at[0]) * ux + (y - at[1]) * uy < ENTRY.min || !straight(s, x, y, at[0], at[1]) || s.blocked(x, y, me)) continue; // toujours hors du champ, par le bas
-    const n = Math.max(Math.abs(x - at[0]), Math.abs(y - at[1])); let ok = true;
-    for (let k = 1; k <= 3 && ok; k++) ok = !s.blocked(Math.round(x + (at[0] - x) * k / n), Math.round(y + (at[1] - y) * k / n), me);
-    if (ok) return [x, y];
-  }
-  return from;
-};
-
 const roof = (c) => { const d = Math.hypot(c.barn[0] - c.x, c.barn[1] - c.y); return d <= 12 ? { k: 'farm', x: c.barn[0], y: c.barn[1], d, fr: 'd\'une ferme' } : null; };
 // Le départ de cette graine (salt : génération). { k, kind, x, y, from, yaw, mark, … } ; un départ introuvable laisse la place au suivant.
+// only : le réveil rêvé (clé de START_KINDS, ou son rang), lui ou rien (null).
 export function pickScene(s, salt = 0, only = -1) {
-  const rng = createPrng((s.seed ^ 0x57a27 ^ Math.imul(salt | 0, 0x9e3779b1)) >>> 0), k0 = only >= 0 ? only : Math.floor(rng() * START_KINDS.length);
-  for (let j = 0; j < (only >= 0 ? 1 : START_KINDS.length); j++) {
-    const k = (k0 + j) % START_KINDS.length, near = START_KINDS[k] === 'convoy';
-    for (const lax of START_KINDS[k] === 'hermit' ? [0, 1] : [0]) { let left = 90; for (const c of FIND[START_KINDS[k]](s, rng, lax)) { // lax : ni borne ni puits près des champs, l'ermite se repère au toit de la ferme
-      if (--left < 0) break;
-      const mark = near ? { k: 'prop_cart', x: c.cart[0], y: c.cart[1], d: Math.hypot(c.cart[0] - c.x, c.cart[1] - c.y), fr: 'd\'une charrette' } : markNear(c.x, c.y) || (lax ? roof(c) : null); if (!mark) continue;
-      const e = entryOf(s, c.x, c.y, c.look || [mark.x, mark.y]); if (!e || (e.d < ENTRY.far && left > 45)) continue; // d'abord les places où l'on entre vraiment de loin
+  if (typeof only === 'string') { only = START_KINDS.indexOf(only); if (only < 0) return null; }
+  const rng = createPrng((s.seed ^ 0x57a27 ^ Math.imul(salt | 0, 0x9e3779b1) ^ (only >= COMMON ? Math.imul(only, 0x1f123bb5) : 0)) >>> 0), k0 = only >= 0 ? only : Math.floor(rng() * COMMON);
+  for (let j = 0; j < (only >= 0 ? 1 : COMMON); j++) {
+    const k = only >= 0 ? only : (k0 + j) % COMMON;
+    for (const lax of START_KINDS[k] === 'hermit' ? [0, 1] : [0]) { let left = 90; for (const c of (FIND[START_KINDS[k]] || FIND2[START_KINDS[k]])(s, rng, lax, KIT)) { // lax : ni borne ni puits près des champs, l'ermite se repère au toit de la ferme
+      if (--left < 0) break; if (k >= COMMON && landZ(s, c.x, c.y) > 2) continue; // jamais au milieu des monstres : deux premières zones, quel que soit le bourg
+      const mark = c.cart ? { k: 'prop_cart', x: c.cart[0], y: c.cart[1], d: Math.hypot(c.cart[0] - c.x, c.cart[1] - c.y), fr: 'd\'une charrette' } : markNear(c.x, c.y) || (lax || c.hay ? roof(c) : null) || (c.any ? { k: 'place', x: c.look[0], y: c.look[1], d: 2, fr: 'de là' } : null); if (!mark) continue;
+      const e = c.yaw !== undefined ? { yaw: c.yaw, from: null, d: ENTRY.far } : entryOf(s, c.x, c.y, c.look || [mark.x, mark.y]); if (!e || (e.d < ENTRY.far && left > 45)) continue; // d'abord les places où l'on entre vraiment de loin
       return { ...c, k, kind: START_KINDS[k], mark, yaw: e.yaw, from: e.from };
     } }
   }

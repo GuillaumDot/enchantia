@@ -9,7 +9,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { realX, levelOf } from './fold.js';
 import { roomAt } from './interiors.js';
-import { solidAt } from './collide.js';
+import { solidAt } from './collide.js'; import { farStep } from './mind_go.js';
 import { walkPath } from './wr_roads.js';
 import { townWage, townPay } from './economy.js';
 import { transientOf } from './climate.js';
@@ -63,7 +63,7 @@ export function envoyGoal(s, i) {
 // Verbe : suivre la route jusqu'à (st.x, st.y). Loin du héros, une case de route par minute ; près de lui, il vise plus loin sur la
 // route et la routine le fait marcher. Le chemin est calculé une fois par trajet, gardé dans le plan.
 export function route(s, i, m, st, now, n, e, near) {
-  const R = route.R; if (levelOf(n.gridX) !== null && !near) { const q = roomAt(n.gridX, n.gridY), c = (q && q.out) || [realX(n.gridX), n.gridY], rt = s.rt && s.rt[i]; setNpc(s, i, { gridX: c[0], gridY: c[1] }); if (rt) { rt.in = 0; rt.rw = null; } return 0; } // il sort de chez lui, personne ne le voit
+  const R = route.R; if (n.gridX < -1024 && !near && farStep.rise) { farStep.rise(s, i, n); return 0; } if (levelOf(n.gridX) !== null && !near) { const q = roomAt(n.gridX, n.gridY), c = (q && q.out) || [realX(n.gridX), n.gridY], rt = s.rt && s.rt[i]; setNpc(s, i, { gridX: c[0], gridY: c[1] }); if (rt) { rt.in = 0; rt.rw = null; } return 0; } // il sort de chez lui, personne ne le voit
   const x = realX(n.gridX), y = n.gridY, r = st.r ?? 1; if (cheb(x, y, st.x, st.y) <= r) return 1;
   const key = st.x * 4096 + st.y; let P = m.rq === key ? m.rp : null;
   if (!P) { P = m.rp = walkPath(x, y, st.x, st.y, 0); m.rq = key; m.rk = 0; }
