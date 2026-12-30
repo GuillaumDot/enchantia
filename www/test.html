@@ -1211,7 +1211,7 @@ Object.assign(EXPORTS, {
   level_kind: 'floorsOf',
   stair_spot: 'stairSpot',
   levels: 'setLevel stepLevels',
-  stairs: 'findStair useStair',
+  stairs: 'findStair useStair bumpStair',
   stairs_fx: 'stairFx',
   level_deco: 'levelDecor',
   gfx_level: 'levelRise levelBox levelParts stepLevel' });
@@ -1755,6 +1755,12 @@ CORE.push('mine_folk'); ALL.push('mine_folk');
 Object.assign(EXPORTS, {
   mine_folk: 'DWELL dwell stepDwell' });
 // <<< gens du fond
+// >>> mine sans coupure : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('gfx_twin', 'stair_walk');
+Object.assign(EXPORTS, {
+  gfx_twin: 'stepTwin',
+  stair_walk: 'stairWalk' });
+// <<< mine sans coupure
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -16455,6 +16461,36 @@ await test('Mines, en ouvrir une : le héros au flanc d\'un versant (cadre de bo
   assert(T && V.made && V.m.by === T.id, 'un bourg ouvre sa mine'); const hands = M.mine_crew.crewBelow(s, V); assert(hands.length >= 2 && hands.every((i) => s.ext[i].mj === 'hewer' && s.ext[i].town === T.id), 'ses propres gens y descendent : ' + hands.length);
   const g = E.townOf(s, T.id).g, k = V.ore === 'coal' ? 12 : 7, a = g[k]; F.stepFoundDay(s); assert(g[k] > a, 'le bourg en vit'); assert(s.w.mf.length <= F.FOUND.towns + F.FOUND.mine, 'pas plus de mines que prévu'); assert((await import(SRC + 'map_data.js')).knownPlaces(s).some((x) => x.kind === 'mine' && x.name === U.name), 'la sienne est sur la carte');
   const b = await M.save.saveLocalTlv(s); assert(b.bytes.length < SC.SIM.SAVE_MAX, 'sauvegarde : ' + b.bytes.length); const sc = await src('sim_core'), im = await src('input_move'), mn = await src('main'); assert(/stepMineCrew\(s/.test(sc) && /stepMineGfx\(app/.test(im) && /feedMineFx\(app/.test(mn), 'branché');
+});
+await test('Escaliers à pied : dans chaque bâtiment à étage ou à cave, la volée tient dans sa case et relie les deux sols ; pousser contre elle monte ou descend, s\'en écarter non', async () => {
+  const I = M.interiors, ST = M.stairs, D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]]; let ways = 0, ladders = 0, both = 0; const rooms = I.ROOMS.filter((r) => r.stair && r.floors.length);
+  for (const r of rooms) for (const f of r.floors) {
+    const lo = Math.min(f.k, f.k < 0 ? f.k : f.k - 1); if (!I.roomAt.level(r, lo)) continue; const w = ST.findStair.way(r, lo, true), v = ST.findStair.way(r, lo, false); assert(w && v, `${r.name} : pas de volée du niveau ${lo}`);
+    ways++; if (w.yaw !== undefined) ladders++; for (const [x, z, h] of w.pts) assert(Math.abs(x - r.stair.x * 2) < 1.06 && Math.abs(z - r.stair.y * 2) < 1.06 && h >= 0 && h <= 1, `${r.name} : hors de la cage ${[x - r.stair.x * 2, z - r.stair.y * 2, h]}`);
+    assert(w.pts[0][2] === 0 && w.pts.at(-1)[2] === 1 && v.pts.map(String).reverse().join() === w.pts.map(String).join(), 'du pied à la sortie, et l\'inverse');
+  }
+  assert(ways > 20 && ladders > 0, 'volées et échelles : ' + [ways, ladders]);
+  for (const rm of [rooms.find((r) => r.floors.length === 2 && r.floors.some((f) => f.k < 0)), rooms.find((r) => r.floors.length === 1 && r.floors[0].k === 1)]) {
+    const { s, p } = await floorWorld(rm); setNpc(s, p, { gridX: rm.stair.x, gridY: rm.stair.y }); const it = ST.findStair(s, getNpc(s, p)), L = I.roomAt.level(rm, 0), [nx, ny] = L.face, b = (dx, dy) => ST.bumpStair(s, p, dx, dy);
+    assert(D4.some((d) => d + '' === [nx, ny] + ''), 'la cage regarde la pièce'); assert(b(-nx, -ny) && b(-nx, -ny).opt === ST.findStair.UP, 'contre la volée : il monte'); assert(!b(nx, ny), 'vers la pièce : il s\'en va');
+    if (it.menu) { both++; const o = [b(ny, -nx), b(-ny, nx)].map((q) => q && q.opt); assert(o.includes(ST.findStair.UP) && o.includes(ST.findStair.DOWN), 'un côté monte, l\'autre descend : ' + o); }
+    s.combat = { slots: [p] }; assert(!b(-nx, -ny), 'pas en plein combat'); s.combat = null; assert(ST.useStair(s, p, it, ST.findStair.UP).ok, 'monté'); assert(b(-nx, -ny) && b(-nx, -ny).opt === ST.findStair.DOWN, 'en haut, la même poussée redescend');
+  }
+  assert(both === 1, 'une cage à deux sens vue');
+});
+await test('Sans coupure : dans l\'escalier et à l\'échelle, le corps ne saute jamais, change de niveau une seule fois à mi-hauteur, rend la main ; en entrant dans une mine, même endroit et même hauteur à l\'œil', async () => {
+  const SW = await import(SRC + 'stair_walk.js'), L = await import(SRC + 'loco.js'), TW = await import(SRC + 'gfx_twin.js'), UN = M.under, body = (x, z) => ({ position: { x, y: 0, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ' }, userData: {} });
+  const run = (up, ladder, fps, refuse) => {
+    const H = 2.7, floor = { y: up ? 0 : H }, h = new Float32Array(4096), pts = up ? [[-0.95, 0.3, 0], [-0.95, -0.5, 0], [0.93, -0.5, 1], [0.95, 0.3, 1]] : [[0.95, 0.3, 1], [0.93, -0.5, 1], [-0.95, -0.5, 0], [-0.95, 0.3, 0]], lv = () => L.groundSmooth.level(h, { x0: -9, x1: 9, z0: -9, z1: 9, y: floor.y }), m = body(0, 0.8), app = { state: { combat: null }, ctx: null }; lv(); m.position.y = floor.y;
+    let swaps = 0, at = 0, worst = 0, n = 0, o = { ...m.position }; SW.stairWalk(app, m, { pts, H, up, yaw: ladder ? 0 : undefined }, () => { swaps++; at = m.position.y; if (refuse) return { ok: false }; floor.y = up ? H : 0; lv(); return { ok: true }; });
+    for (; n < 900 && SW.stairWalk.busy(app); n++) { SW.stairWalk.step(app, 1 / fps); L.stepLocomotion(m, 0, 0, 1 / fps, h); const q = m.position; worst = Math.max(worst, Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z)); o = { ...q }; }
+    return { swaps, at, worst, s: n / fps, y: m.position.y, x: m.position.x, want: up ? H : 0, free: !m.userData.vlt && !app.stairV, H };
+  };
+  for (const up of [true, false]) for (const lad of [false, true]) for (const fps of [60, 24]) { const R = run(up, lad, fps); assert(R.swaps === 1 && Math.abs(R.at - R.H / 2) < 0.25, 'un seul passage, à mi-hauteur : ' + JSON.stringify(R)); assert(R.worst < 2.6 / fps + 0.02 && R.free && R.s < 4.5 && Math.abs(R.y - R.want) < 0.12, 'sans saut, arrivé, main rendue : ' + JSON.stringify(R)); }
+  const no = run(true, false, 60, true); assert(no.swaps === 1 && no.free, 'refusé en chemin : la main est rendue');
+  const h = new Float32Array(4096).fill(3), m = body(200, 90), mv = L.stepLocomotion.mv(m); m.position.y = 3; Object.assign(mv, { tx: 200, sx: 200 }); const dx = L.stepLocomotion.band(m, mv, UN.underX(100, 1) * 2, h);
+  assert(dx === -4096 && m.position.x === 200 - 4096 && mv.tx === 200 - 4096 && m.position.z === 90 && Number.isFinite(m.position.y) && Math.abs(mv.lift || 0) < 6, 'même endroit, l\'autre repère'); assert(L.stepLocomotion.band(m, mv, m.position.x + 1, h) === 0, 'dans le même repère, rien ne bouge');
+  const { s, p, go } = await undergroundWorld(), U = M.mine_map.ugOf(s).list[0]; assert(go(U).ok, U.name); const q = getNpc(s, p); assert(UN.depthOf(q.gridX) === 1 && TW.stepTwin.x(s, q) === UN.surfX(q.gridX), 'au fond, le terrain chargé reste celui du dessus');
 });
 await test('Mines peuplées : dans chaque mine, dès l\'étage où l\'on arrive, quelqu\'un ou une bête, avec sa raison d\'être ; une vieille partie déjà passée par là aussi ; la nuit, trois jours après, et reprise par d\'autres une fois vidée', async () => {
   const { SC, s, p, W, go } = await undergroundWorld(), MM = M.mine_map, UN = M.under, MF = M.mine_folk, ML = M.mine_life, ND = await import(SRC + 'needs.js'), FI = await import(SRC + 'fauna_life.js'), at = (U, k = 0) => { const L = []; for (let i = 0; i < s.npcCount; i++) { if (i === p) continue; const n = getNpc(s, i, {}); if (n.bitFlags & FL.ALIVE && UN.depthOf(n.gridX) && (!k || UN.depthOf(n.gridX) === k) && MM.mineAt(s, n.gridX, n.gridY) === U) L.push(i); } return L; };

@@ -3,7 +3,7 @@ import { installCollide } from './collide.js'; import { feedProgressFx } from '.
 import { MATH_CAPS, I18N, MILESTONES } from './data_world.js';
 import { getNpc, setNpc, getRenderSnapshot, drainSimEvents } from './state.js';
 import { getCell } from './grid.js'; import { townCell } from './settlement.js'; import { bootSeed } from './boot.js';
-import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
+import { stepTwin } from './gfx_twin.js'; import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
 import { openTitle } from './ui_create.js'; import { introStart, stepIntro, introRestyle, introEnd } from './intro.js'; import { firstHint } from './hints.js'; import { installSim, simDay, simTick } from './sim_core.js'; import { makeWorld } from './world_gen.js'; import { createPerfMonitor } from './gfx_perf.js';
 import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js'; import { headShot } from './gfx_portrait.js'; import { freeBody, stepReap } from './body_reap.js'; import { stepAutosave } from './autosave.js';
 import { closeEyes, stepWake } from './wake_view.js';
@@ -96,7 +96,7 @@ function frame(t) {
   stepBodyFx(app, dt); stepWoundFx(app, dt); // sol qui brûle, mots flottants du corps (combat_fx.js) ; sang, bandages, cicatrices à l'écran (gfx_wounds.js)
   const p = getNpc(s, s.playerIdx, N), ctx = app.ctx;
   renderFrame.world(ctx, s, p, dt, s.settings.shake === false ? 0 : app.shake); app.shake *= 0.85; // caméra cinématique, lumière Z1-Z5, météo
-  syncChunks(ctx, s.grid, p.gridX, p.gridY);
+  syncChunks(ctx, s.grid, stepTwin.x(s, p), p.gridY); // au fond d'une mine, le pays du dessus reste chargé (gfx_twin.js)
   renderFrame(ctx, getRenderSnapshot(s), dt, s); stepReap(app, dt); stepAutosave(app, dt, p, keep); // corps lointains rendus (body_reap.js) ; partie écrite toutes les deux minutes (autosave.js)
   if ((app.lod += dt) > 2 && app.worker && !app.lodBusy) { app.lod = 0; app.lodBusy = true; const buf = s.npcBuf.slice(0), an = stepNpcRoutines.anchors(s).buffer; app.worker.postMessage({ cmd: 'stepOffscreenLod1', npcBuf: buf, count: s.npcCount, seed: s.seed, tick: s.tick, px: p.gridX, py: p.gridY, anchors: an }, [buf, an]); }
   hudView(app, p);
@@ -158,7 +158,7 @@ export async function startGame(mode = 'new', hero = null, born = null) { // bor
   } catch (e) { app.worker = null; }
   if (fresh) introStart(app); const how = fresh ? '' : openRest(s, awayOf(s)); // il attend hors du champ (intro.js) ; ou bien les siens et lui dorment où on les a laissés, ou le combat est figé à son tour (rest_open.js)
   buildMeshes(app); app.buildMeshes = () => buildMeshes(app);
-  { const p = getNpc(s, s.playerIdx, N); renderFrame.world(app.ctx, s, p, 1 / 60, 0); syncChunks(app.ctx, s.grid, p.gridX, p.gridY); await closeEyes.ready(app); } // lumière, ciel, terrain, puis les programmes compilés ensemble (wake_view.js)
+  { const p = getNpc(s, s.playerIdx, N); renderFrame.world(app.ctx, s, p, 1 / 60, 0); syncChunks(app.ctx, s.grid, stepTwin.x(s, p), p.gridY); await closeEyes.ready(app); } // lumière, ciel, terrain, puis les programmes compilés ensemble (wake_view.js)
   closeEyes(app, { soft: true }); // le noir se lève quand tout est prêt (wake_view.js)
   if (how === 'dead') openSuccession(app, null); // partie quittée devant l'écran de succession
   else if (how) introStart.rest(app, how);

@@ -1,6 +1,6 @@
 // www/src/stairs.js — Prendre l'escalier (pur) : le geste « Monter » ou « Descendre » quand le héros est à une case de la cage de son bâtiment, sans
 // cloison entre eux ; les deux au choix quand la même cage monte et descend. Refusé en plein combat, à un prisonnier, à qui l'on arrête, et les bras
-// pris par un corps ou une caisse. Le changement de niveau lui-même : levels.js ; le fondu et les pas : stairs_fx.js.
+// pris par un corps ou une caisse. Le changement de niveau lui-même : levels.js ; le corps qui monte et les pas : stairs_fx.js, stair_walk.js.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { roomAt, roomById, furnAt } from './interiors.js';
@@ -23,6 +23,21 @@ export function findStair(s, p) {
 }
 findStair.at = (s, p, x, y) => { const r = roomAt(x, y); return r && r.stair && r.stair.x === x && r.stair.y === y ? findStair(s, p) : null; }; // tapé du doigt
 findStair.is = (it) => !!it && it.kind === 'room' && (it.sub === UP || it.sub === DOWN);
+// Le chemin du corps dans la cage, du niveau lo au niveau du dessus (up) ou l'inverse : points [x, z, montée de 0 à 1], en m ; yaw : face à l'échelle. La volée va
+// de gauche à droite au fond de la case, l'échelle est contre le mur dans le coin gauche (modèles : scripts/decor/levels.mjs, repère de la cage).
+findStair.way = (r, lo, up) => {
+  const L = r.levels.get(lo), it = L && L.items.find((q) => q.stair && /^int_(stair_|ladder)/.test(q.k)); if (!it) return null;
+  const c = Math.cos(it.rot), n = Math.sin(it.rot), at = (x, z, h) => [it.x * 2 + x * c + z * n, it.y * 2 - x * n + z * c, h], lad = it.k === 'int_ladder';
+  const pts = lad ? [at(-0.62, 0.45, 0), at(-0.62, 0.05, 0), at(-0.62, -0.5, 1), at(-0.62, 0.45, 1)] : [at(-0.95, 0.3, 0), at(-0.95, -0.5, 0), at(0.93, -0.5, 1), at(0.95, 0.3, 1)];
+  return { pts: up ? pts : pts.reverse(), yaw: lad ? it.rot + Math.PI : undefined };
+};
+findStair.UP = UP; findStair.DOWN = DOWN;
+// Debout au pied de l'escalier, le héros pousse vers (dx, dy) sans pouvoir avancer : contre la volée il monte, vers la trémie (à gauche) il descend ; { it, opt } ou null.
+export function bumpStair(s, idx, dx, dy) {
+  const p = getNpc(s, idx, N), r = roomAt(p.gridX, p.gridY), c = r && r.stair; if (!c || c.x !== p.gridX || c.y !== p.gridY) return null;
+  const it = findStair(s, p), L = it && r.levels.get(r.lv); if (!L || !L.face) return null; const [nx, ny] = L.face, side = dx * ny - dy * nx; if (dx * nx + dy * ny > 0) return null; // il s'en va vers la pièce
+  if (!it.menu) return { it, opt: it.sub }; const opt = side < 0 ? DOWN : UP; return it.menu.some((q) => q.k === opt) ? { it, opt } : null;
+}
 findStair.den = null; findStair.hole = null; findStair.busy = null; // posé par sim_core : les bras pris (tote.js)
 
 // { ok, text } ; opt : stup | stdn, le choix au menu.

@@ -1,6 +1,6 @@
-// www/src/mine_fx.js — Entrer dans la mine, en sortir, monter et descendre à l'échelle : fondu au noir, bruit de pas sur la roche, nom du lieu au bandeau.
-// Le passage lui-même est fait par la simulation (mine_walk.useMine) au plus noir du fondu. Le coup de pic qui ouvre une case, la terre qui tombe et
-// l'éboulement s'entendent et se voient (événements mine_cut, mine_fall). Un seul passage à la fois : un second appui pendant le fondu ne compte pas.
+// www/src/mine_fx.js — Entrer dans la mine, en sortir, monter et descendre à l'échelle, sans coupure : on marche, la colline s'ouvre (gfx_twin.js), le nom
+// du lieu au bandeau. Le passage lui-même est fait par la simulation (mine_walk.useMine). Seule l'entrée qu'on perce prend un fondu. Le coup de pic qui ouvre une case, la terre qui tombe et
+// l'éboulement s'entendent et se voient (événements mine_cut, mine_fall). Un seul passage à la fois : un second appui dans la demi-seconde ne compte pas.
 import { getNpc } from './state.js';
 import { fadeTransition } from './gfx_camera.js';
 import { spawnParticles } from './vfx3d.js';
@@ -8,17 +8,26 @@ import { spawnDebris } from './vfx_physics.js';
 import { groundSmooth } from './loco.js';
 import { useMine } from './mine_walk.js';
 import { heroOpen } from './mine_found.js';
+import { ugOf } from './mine_map.js';
+import { stepTwin } from './gfx_twin.js';
+import { stepMineGfx } from './gfx_mine.js';
+import { stairWalk } from './stair_walk.js';
+import { shaftOf } from './mine_walk.js';
 
-const N = {}, MS = 300;
+const N = {}, HOLD = 500; // ms
 const say = (app, m) => { const t = app.hud && app.hud.toast; if (!t || !m) return; t.textContent = m; t.classList.add('on'); clearTimeout(app.mineTT); app.mineTT = setTimeout(() => t.classList.remove('on'), 2800); };
 
 // it : le geste de findMine ou de bumpMine (in, out, down, up).
 export function mineFx(app, it) {
   const s = app.state, go = () => { app.mineOn = 0; const q = useMine(s, s.playerIdx, it); if (q.ok && app.ctx) { app.ctx.cam.tx = undefined; app.move = null; app.ctx.needsResync = true; } say(app, q.text); return q; }; // cam.tx : la caméra se pose d'un coup de l'autre côté
-  if (app.mineOn) return ''; if (typeof document === 'undefined') return go().text;
+  if (app.mineOn || stairWalk.busy(app)) return ''; if (typeof document === 'undefined') return go().text;
   if (it.sub === 'dig') { const no = heroOpen.no(s, s.playerIdx, it); if (no) { say(app, no); return ''; } app.mineOn = 1; app.move = null; fadeTransition(go, '#000', 900); return ''; } // on perce l'entrée
   const no = useMine.no(s, s.playerIdx, it); if (no) { say(app, no); return ''; } // refusé : on le dit, l'écran ne noircit pas
-  app.mineOn = 1; app.move = null; fadeTransition(go, '#000', MS); return '';
+  const t = performance.now(), U = ugOf(s).by.get(it.key); if (t - (app.mineT || -1e9) < HOLD) return ''; app.mineT = t;
+  const pass = () => { const q = stepTwin.cross(app, U, () => useMine(s, s.playerIdx, it)); if (q.ok) { app.move = null; stepMineGfx(app, 0); } say(app, q.text); return q; }; // la galerie est là dans la même image
+  const up = it.sub === 'up', m = up || it.sub === 'down' ? app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId) : null; if (!m) { pass(); return ''; }
+  const c = shaftOf(U, up ? 2 : 1), [ix, iy] = U.m.in, at = (d, h) => [c[0] * 2 + ix * d, c[1] * 2 + iy * d, h], pts = [at(-0.9, 0), at(0.1, 0), at(0.1, 1), at(-0.9, 1)]; // l'échelle est au bord du trou, du côté du fond (gfx_mine_kit.js)
+  stairWalk(app, m, { pts: up ? pts : pts.reverse(), H: stepTwin.rung, up, yaw: Math.atan2(ix, iy) }, pass); return '';
 }
 
 // Événements du cœur (main.onEvents) : la roche cède, un éboulement tombe ; on n'entend que ce qui se passe à l'étage où l'on est.

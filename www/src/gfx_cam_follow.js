@@ -94,12 +94,13 @@ stepFollow.glide = glide; stepFollow.spring = spring; stepFollow.smax = smax; //
 
 // Anti-collision : si une colline coupe le segment héros -> caméra, on relève l'inclinaison (montée rapide, retour lent).
 export function clearTerrain(ctx, yaw, pitch, dist, colP, dt) {
-  const f = ctx.focus, sy = Math.sin(yaw), cy = Math.cos(yaw);
-  let need = 0;
+  const f = ctx.focus, sy = Math.sin(yaw), cy = Math.cos(yaw), fy = Math.max(f.y, hAt(ctx, f.x, f.z) + 0.5); // fy : dans l'escalier, le regard est un instant sous le plancher du dessus (stair_walk.js)
+  const T = ctx.twin && ctx.twin.on && ctx.twin.k > 0.02 ? ctx.twin : null; let need = 0; // T : à la bouche d'une mine, la colline du dehors compte encore, de moins en moins (gfx_twin.js)
   for (let i = 2; i <= 10; i++) {
     const t = i / 10, hz = Math.cos(pitch) * dist * t, x = f.x + sy * hz, z = f.z + cy * hz;
-    const h = hAt(ctx, x, z) + CLEAR_M - f.y, req = Math.atan2(h, Math.max(0.5, hz));
+    const h = hAt(ctx, x, z) + CLEAR_M - fy, req = Math.atan2(h, Math.max(0.5, hz));
     if (req - pitch > need) need = req - pitch;
+    if (T) { const w = (Math.atan2(hAt(ctx, x + T.dx, z) - T.dy + CLEAR_M - fy, Math.max(0.5, hz)) - pitch) * T.k; if (w > need) need = w; }
   }
   const cam = ctx.cam, to = Math.min(0.6, need);
   if (!cam) return colP + (to - colP) * ease(to > colP ? 10 : 1.5, dt);
