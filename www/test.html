@@ -1950,7 +1950,7 @@ Object.assign(EXPORTS, {
   ost_lines: 'ON ostNews OST_TOAST soldierLine warGossip ostBoard installOstLines',
   ost_hero: 'OH heroWar heroOst enlist quit heroMinute heroWon heroShare promise barLifted gatePaid canJoin gateTalk',
   ost_talk: 'TALK ostChoices ostChoose installOstTalk',
-  ost_pose: 'rankOf ostPose ostGest',
+  ost_pose: 'rankOf ostPose ostGest laid',
   gfx_ost: 'syncOsts',
   ost_fx: 'feedOstFx' });
 // <<< ost
@@ -17170,7 +17170,7 @@ await test('Guerre armée : le bourg lève un ost ; hommes, pain et solde sorten
   o.f = 0; const mo = o.mo; OM.mess(s, o); assert(o.mo < mo, 'ventre creux, moral bas'); M.battle.homeward(s, o); s.minute = 480; ostRun(s, 1400, () => !O.ostById(s, o.id)); assert(!O.ostById(s, o.id) && m.every((i) => s.ext[i].ost === undefined && s.ext[i].cart === undefined && s.ext[i].go === undefined), 'rentrés, chacun reprend sa vie'); assert(M.sim_check.worldCheck(s) === '', M.sim_check.worldCheck(s));
 });
 await test('Guerre armée : un bourg faible, affamé ou sans hommes ne part pas ; un ami assiégé est secouru ; la paix rappelle l\'ost', async () => {
-  const { s, a, b, w } = await ostLand(), P = M.ost_plan, O = M.ost; s.w.eco.t[a].want = 4; assert(!P.planOf(s, a, w), 'affamé : non'); s.w.eco.t[a].want = 0; const g = s.w.eco.t[a].g; s.w.eco.t[a].g = g.map(() => 0); assert(!P.planOf(s, a, w), 'sans pain : non'); s.w.eco.t[a].g = g; const o = ostUp(s, a, b); assert(!P.planOf(s, a, w), 'un ost à la fois');
+  const { s, a, b, w } = await ostLand(), P = M.ost_plan, O = M.ost; const gb = s.w.eco.t[b].g; s.w.eco.t[a].want = 4; s.w.eco.t[b].g = [0, 0, 0, 0]; assert(!P.planOf(s, a, w), 'affamé, devant un grenier vide : non'); s.w.eco.t[b].g = gb.map(() => s.w.eco.t[b].pop * 9); const raid = P.planOf(s, a, w); assert(raid && raid.dry && raid.f <= raid.men.length * P.PLAN.raid[1], 'pour un grenier plein, il part avec peu : ' + JSON.stringify(raid)); s.w.eco.t[b].g = gb; s.w.eco.t[a].want = 0; const g = s.w.eco.t[a].g; s.w.eco.t[a].g = g.map(() => 0); assert(!P.planOf(s, a, w), 'sans pain : non'); s.w.eco.t[a].g = g; const o = ostUp(s, a, b); assert(!P.planOf(s, a, w), 'un ost à la fois');
   o.ph = O.PH.camp; o.d = s.day; o.z = M.siege.siegeSpot(s, M.settlement.SETTLEMENTS[b], o.sx, o.sy); assert(M.siege.besieger(s, b) === o && !P.planOf(s, b, w), 'assiégé, on ne part pas'); const c = M.amity.townIds().find((x) => x !== a && x !== b && P.poolOf(s, x, true).length >= 2); w[11].push(c); M.war_day.levyNow(s, c); s.w.eco.t[c].g = s.w.eco.t[c].g.map(() => 200); for (const i of o.m.slice(2)) setNpc(s, i, { hp: 1 }); const p = P.planOf(s, c, w); if (P.poolOf(s, c).length >= O.OST.min) assert(p && p.q === 1 && p.to === b, 'l\'allié vient au secours : ' + JSON.stringify(p && [p.to, p.q]));
   for (const i of o.m) setNpc(s, i, { hp: getNpc(s, i, {}).maxHp }); s.w.pw.wr = []; s.minute = 599; ostRun(s, 2); assert(o.ph === O.PH.home, 'la paix faite, on lève le camp : ' + o.ph);
 });
@@ -17247,6 +17247,7 @@ await test('Guerre armée : dans le rang on ne fuit pas un loup ; on ne frappe q
   let w = -1; for (let k = 0; k < s.npcCount && w < 0; k++) { const n = getNpc(s, k, {}); if (k !== h && s.ext[k] && s.ext[k].town === undefined && s.ext[k].ost === undefined && (n.bitFlags & FL.ALIVE)) w = k; } assert(w >= 0, 'une bête');
   s.ext[w] = {}; const wolf = (x) => { s.react = {}; setNpc(s, w, { gridX: T.x + x, gridY: T.y - 1, bitFlags: FL.ALIVE | FL.BEAST | FL.HOSTILE, beastVar: 0, ageLife: 4, hp: 40, maxHp: 40 }); for (let k = 0; k < 10; k++) { s.tick++; NR.stepReactions(s); } return s.react[i]; }; assert(!wolf(-5), 'à cinq cases, il garde le rang : ' + JSON.stringify(s.react[i])); const r = wolf(-1); assert(r && r.act === 'engage' && r.tg === w, 'au contact, il se défend : ' + JSON.stringify(r));
   s.react = { [i]: { act: 'shelter', t: s.tick + 900 } }; O.grip(s, i); assert(!s.react[i], 'repris en main');
+  const CA = M.carry || await import(SRC + 'carry.js'), OL = M.ost_lines, j = o.m[1]; s.ext[i].gear = { ...(s.ext[i].gear || {}), bag: 'basket' }; const bag = () => CA.carryOf(s, i, {}).bag; assert(bag() > 0, 'en route, sa hotte au dos : ' + bag()); o.ph = O.PH.camp; assert(bag() === 0, 'au camp, il la pose'); const said = [0, 32].map((h) => OL.warGossip(s, i, j, h)); assert(said.every((q) => q && !/Des nouvelles de ceux/.test(q.line)) && said[0].line !== said[1].line, 'entre soldats, on parle du siège : ' + JSON.stringify(said));
 });
 // <<< tests ost
 // >>> tests voix des êtres

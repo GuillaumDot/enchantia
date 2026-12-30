@@ -16,6 +16,8 @@ export function ostPose(s, i) {
   if (o.ph === PH.camp && o.as) return m < SIEGE.ranks && o.e >= 1 ? 'push_heavy' : 'guard_shield_hi'; if (o.ph === PH.camp && !night) { if (ramAt(o) && o.e < 1 && m > 0 && m <= 3) return 'chop'; if (m === 4 || m === 5) return 'guard'; return IDLE[(m + ((s.minute / 40) | 0)) % IDLE.length]; }
   return campAt(s, o) ? (m % 4 === (h & 3) ? 'hold_lantern' : 'sit_ground') : null;
 }
+// Au camp, sur le mur, en garnison, on ne garde pas sa hotte au dos : on se bat les épaules libres. En route, chacun porte la sienne.
+export const laid = (s, i, e) => { if (e.ost === undefined || !s.w || !s.w.ost) return false; const o = ostOf(s, i); return !!o && (o.ph === PH.camp || o.ph === PH.wall || o.ph === PH.hold); };
 // Le geste d'un fait d'armes (gest_events.js) : le chef sonne du cor, lève la lame, les hommes crient, jurent ou exultent.
 export function ostGest(s, e, G) {
   const o = s.w && s.w.ost ? s.w.ost.L.find((q) => q.t === e.town && q.to === e.to) : null, c = o && o.c >= 0 ? o.c : -1, all = (clip, r = 9, late = 0) => ({ at: [e.x, e.y, r], c: clip, o: null, f: -1, fc: [e.x, e.y], cd: 6, late });

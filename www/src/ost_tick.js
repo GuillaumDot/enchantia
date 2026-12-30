@@ -22,6 +22,7 @@ import { take, share, garrison, occDay, occOf, holderOf, installOccupy } from '.
 import { planDay, defend } from './ost_plan.js';
 import { ostNews, installOstLines } from './ost_lines.js';
 import { installOstTalk, ostChoose } from './ost_talk.js';
+import { laid } from './ost_pose.js'; import { carryOf } from './carry.js';
 import { heroMinute, heroWon, heroShare, gatePaid, gateTalk, barLifted } from './ost_hero.js';
 
 export const TICK = Object.freeze({ crush: 2.8, wet: 720, home: 1.1, pass: 4320 }); // rapport de forces devant lequel un bourg ouvert se rend ; minutes à attendre devant une eau sans pont ; avantage de qui défend son bourg ; minutes rejouées au plus après un long sommeil
@@ -33,7 +34,7 @@ export function installOst(s) {
   if (!(stepNeeds.table || {}).ost) { const t0 = stepNeeds.table, f = (s2, i, n, e, h) => (e.ost !== undefined && away(s2, i) ? -1 : t0 ? t0(s2, i, n, e, h) : 0); Object.assign(f, t0, { ost: 1 }); stepNeeds.table = f; }
   if (!(stepEconomyDay.fed || {}).ost) { const f0 = stepEconomyDay.fed, f = (s2, id) => (f0 ? f0(s2, id) : 0) + ostsOf(s2).reduce((a, o) => a + (o.t === id && o.q !== 2 && o.ph ? o.m.length : 0), 0); Object.assign(f, f0, { ost: 1 }); stepEconomyDay.fed = f; }
   if (!(solidAt.fire || {}).ost) { const f0 = solidAt.fire, f = (s2, x, y) => (f0 ? f0(s2, x, y) : false) || (!!s2.wt && !!s2.wt.ost && s2.wt.ost.sol !== undefined && s2.wt.ost.sol.has(x * 8192 + y)); Object.assign(f, f0, { ost: 1 }); solidAt.fire = f; }
-  installOstLines(); installOstTalk(); ostChoose.news = barLifted.news = tell; gateMenu.siege = gateTalk; gateChoose.lifted = barLifted; return s;
+  installOstLines(); installOstTalk(); ostChoose.news = barLifted.news = tell; gateMenu.siege = gateTalk; gateChoose.lifted = barLifted; carryOf.laid = laid; return s;
 }
 // Chaque fait d'armes de ce pas devient une nouvelle, une seule fois.
 function tell(s) { let k = 0; for (const e of s.events) if (e.t === 'ost' && !e.hd) { e.hd = 1; k += ostNews(s, e); } return k; }
