@@ -9,7 +9,7 @@ import { getHeraldRumors } from './life.js';
 import { showAnatomyWheel } from './ui_hud.js';
 import { findWorldObject, useWorldObject } from './interact.js';
 import { findWorldAction, useWorld } from './interact_world.js';
-import { findHeftAction, useHeft } from './interact_heft.js'; import { findUseAction, useAct } from './obj_use.js'; import { PRIO, tierOf, aimAt, pickTop } from './act_rank.js';
+import { findHeftAction, useHeft } from './interact_heft.js'; import { findLog } from './bar_hero.js'; import { findUseAction, useAct } from './obj_use.js'; import { PRIO, tierOf, aimAt, pickTop } from './act_rank.js';
 import { findEnvAction, useEnv, fireMenu } from './interact_env.js';
 import { findBeastAction, useBeast, isCalm } from './interact_beast.js'; import { butcherYield } from './practice.js';
 import { findSignpost, useSignpost } from './signpost.js';
@@ -65,7 +65,7 @@ function pickAct(s, p, prev) {
   }
   const b = findBeastAction(s, p); // bête sauvage : Attaquer d'abord, Amadouer ensuite (interact_beast.js) ; menaçante, elle passe au rang de l'attaque
   if (b) { if (isThreat(getNpc(s, b.idx, N), s, b.idx)) { b.tier = PRIO.attack; for (let k = L.length - 1; k >= 2; k--) if (L[k].idx === b.idx) L.splice(k, 1); } L.push(b); }
-  L.push(findWorldAction(s, p), haltNpc.find(s, p), frayAct(s, p), findHeftAction(s, p), findWardAction(s, p), findRoomAction(s, p), findStair(s, p), findMine(s, p), findDrain(s, p), findGhostAction(s, p), findBoard(s, p), findMoot(s, p), findCorpse(s, p),
+  L.push(findWorldAction(s, p), haltNpc.find(s, p), frayAct(s, p), findHeftAction(s, p), findLog(s, p), findWardAction(s, p), findRoomAction(s, p), findStair(s, p), findMine(s, p), findDrain(s, p), findGhostAction(s, p), findBoard(s, p), findMoot(s, p), findCorpse(s, p),
     restSpot(s, p), findSignpost(s, p), findWellAction(s, p), findEnvAction(s, p), findGhostAction.ruin(s, p), jobAct(s, p), findTrain(s, p), ...findWorldObject.all(s, p)); // maison en feu, voleur, objet empoigné ou à bouger, rempart, porte et meubles, spectre, panneaux, dépouille, sommeil, ressource, ruine, coffre / porte / feu / tombe / tas au sol
   const hr = roomAt(p.gridX, p.gridY); if (hr && hr.lv) for (let k = 0; k < L.length; k++) { const t = L[k], q = !t || t.kind === 'room' ? null : t.idx !== undefined && t.idx >= 0 ? getNpc(s, t.idx, N) : t; if (q && Number.isFinite(q.gridX ?? q.x) && (!roomAt.on(hr, q.gridX ?? q.x, q.gridY ?? q.y) || furnAt.cut.line(p.gridX, p.gridY, q.gridX ?? q.x, q.gridY ?? q.y))) L[k] = null; } // d'un étage ou d'une cave, ni rien ni personne de la rue ou de derrière une cloison
   for (const it of L) if (it && !Number.isFinite(it.aim)) it.aim = Number.isFinite(it.x) ? aimAt(p, it.x, it.y) : it.dist;

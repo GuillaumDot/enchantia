@@ -17,6 +17,7 @@ import { getPhysique } from './ecology.js';
 import { BODY } from './body.js';
 import { gearStats } from './inventory.js';
 import { aloft } from './climb.js';
+import { closesPass } from './pass_keep.js';
 import { MOVE, objById, canRest, shift, kgOf, grabbed } from './movables.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, GONE = FL.DEAD | FL.CARCASS;
@@ -89,16 +90,16 @@ export function liftObj(s, idx, o) {
 // Où poser : devant (face [dx, dy]), puis de biais, sur les côtés, derrière ; sinon un pas plus loin. null s'il n'y a pas de place.
 export function putSpot(s, idx, face) {
   const n = getNpc(s, idx, P), o = toteOf(s, idx); if (!o) return null;
-  const list = [];
+  const list = []; let alt = null; // alt : faute de mieux, une place qui bouche le passage (pass_keep.js)
   if (face && (face[0] || face[1])) { const [a, b] = face; list.push([a, b], [a - b, b + a], [a + b, b - a], [-b, a], [b, -a], [-a - b, a - b], [b - a, -a - b], [-a, -b]); }
   list.push(...D8);
   for (const [dx0, dy0] of list) {
     const dx = Math.sign(dx0), dy = Math.sign(dy0), x = n.gridX + dx, y = n.gridY + dy; if (!dx && !dy) continue;
     if (dx && dy && s.blocked && (s.blocked(n.gridX + dx, n.gridY) || s.blocked(n.gridX, n.gridY + dy))) continue; // pas par-dessus un coin
-    if (!canRest(s, o, x, y, [idx])) return [x, y];
+    if (canRest(s, o, x, y, [idx])) continue; if (!closesPass(s, x, y)) return [x, y]; alt = alt || [x, y];
   }
-  for (let r = 2; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && !canRest(s, o, n.gridX + dx, n.gridY + dy, [idx])) return [n.gridX + dx, n.gridY + dy];
-  return null;
+  for (let r = 2; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && !canRest(s, o, n.gridX + dx, n.gridY + dy, [idx]) && !closesPass(s, n.gridX + dx, n.gridY + dy)) return [n.gridX + dx, n.gridY + dy];
+  return alt;
 }
 
 // Pose ce que idx porte : en at = [x, y] si on le donne, sinon putSpot(face). { ok, why, x, y, home }. Événement obj_put (et obj_move).

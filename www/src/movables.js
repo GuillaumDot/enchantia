@@ -146,6 +146,7 @@ export function crew(s, idx, o) {
     if (d <= 1) out.push(j);
   }
   const x = crew.extra ? crew.extra(s, idx, o) : null; if (x != null && !out.includes(x)) out.push(x); // l'habitant qui demandait de l'aide (haul.js)
+  const y = crew.aid ? crew.aid(s, idx, o) : null; if (y != null && !out.includes(y)) out.push(y); // celui à qui le héros en a demandé (bar_hero.js)
   return out;
 }
 

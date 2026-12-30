@@ -19,7 +19,7 @@ import { objAt, objById } from './movables.js';
 import { townSolid } from './town_solid.js';
 import { wildShut } from './wild_solid.js';
 import { ugOf } from './mine_map.js';
-import { treePose, treeHash as hc } from './tree_pose.js';
+import { logAt } from './road_log.js'; import { treePose, treeHash as hc } from './tree_pose.js';
 
 export const BUILT = Object.freeze({ wall_wood: 'wall_wood', wall_stone: 'wall_stone', castle_wall: 'castle_wall_z5', castle_gate: 'castle_gate_z5', well: 'prop_well', wood_pile: 'woodpile', signpost: 'signpost', dummy: 'prop_dummy', target: 'prop_target', door: 'prop_door_wood', forge_master: 'forge_master', mill: 'mill', bed: 'int_bed', table: 'int_table_wood',
   chair: 'int_chair_wood', rug: 'int_rug', candelabra: 'int_candelabra', bookshelf: 'int_bookshelf', cupboard: 'int_cupboard', alchemy_table: 'int_alchemy_table' }); // structure -> modèle (plus de cube)
@@ -37,6 +37,7 @@ export function thingAt(s, x, y, x0, y0) {
   const seed = s.grid ? s.grid.seed : s.seed, tc = townCell(x, y), I = index();
   if (tc === TC.WALL || gateShut(x, y)) { const w = I.wall.get(K(x, y)); if (w) return w; }
   const b = I.block.get(K(x, y)); if (b) return b;
+  const lg = logAt(s, x, y); if (lg) { const o = logAt.thing(lg); return thing(o.k, o.x, o.y, o.rot, o.sx, o.sy, o.sz, 'prop'); } // un arbre couché en travers de la route (road_log.js)
   const mv = objAt(s, x, y); if (mv && mv.away && mv.cat) { const c = mv.cat; return thing(c.k, x + c.fx - c.hx, y + c.fy - c.hy, c.rot, c.sx, c.sz ? c.sx : 1, footOf.sz(c.k, c.sx), 'prop', -1, 0, c.id); } // déplacé : là où il est
   if (x < -1024) return null; // au fond d'une mine : rien des curiosités du dehors, ni à saisir ni à sauter (under.js)
   const gone = (id) => { const o = id >= 0 ? objById(s, id) : null; return !!o && o.away; };

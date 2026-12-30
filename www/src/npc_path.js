@@ -68,6 +68,7 @@ export function stepPath(s, i, n, r, p, run = false) {
     }
     r.path = findPath(s, i, n.gridX, n.gridY, r.tx, r.ty, r.no); r.no = undefined; r.pk = goal; r.pi = 0;
     if (s.vault && s.vault(s, i, n, dx, dy, r.path, r.tx, r.ty, run)) { r.path = null; r.stuck = 0; return true; } // détour trop long : par-dessus (climb_path.js)
+    const L = r.path.length; if (stepPath.bar && !(L && r.path[L - 2] === r.tx && r.path[L - 1] === r.ty) && stepPath.bar(s, i, n, r, run) === 2) return false; // rien n'y mène d'ici : le tour, pousser, demander de l'aide, attendre ou renoncer (bar_act.js)
   }
   const P = r.path;
   if (r.pi >= P.length) { r.path = null; if (++r.stuck > 4) { r.tx = n.gridX; r.ty = n.gridY; r.stuck = 0; } return false; } // inaccessible : on s'arrête là
@@ -78,7 +79,7 @@ export function stepPath(s, i, n, r, p, run = false) {
     const how = politeStep(s, i, x, y, nx, ny, r.stuck | 0, (a, b) => a === p.gridX && b === p.gridY);
     if (how === 'past') { const o = getNpc(s, i, {}); if (o.gridX === nx && o.gridY === ny) r.pi += 4; else r.path = null; r.stuck = 0; return true; } // passé à côté de lui
     if (how) { r.pi += 2; r.stuck = 0; return true; }
-    if ((r.stuck = (r.stuck | 0) + 1) > 6) { r.path = null; r.stuck = 0; r.no = x * 4096 + y; } return false; // rien ne bouge : le prochain chemin fait le tour
+    if ((r.stuck = (r.stuck | 0) + 1) > 6) { r.path = null; r.stuck = 0; r.no = x * 4096 + y; if (stepPath.bar) stepPath.bar.jam(s, i, n, r, x, y, nx, ny, run); } return false; // rien ne bouge : le prochain chemin fait le tour, ou il se faufile (bar_act.js)
   }
   if (Math.max(Math.abs(x - n.gridX), Math.abs(y - n.gridY)) > 1 || wall(s, x, y, i)) { r.path = null; return false; } // déplacé entre-temps, ou un objet poussé en travers (movables.js)
   setNpc(s, i, { gridX: x, gridY: y }); r.pi += 2; r.stuck = 0;

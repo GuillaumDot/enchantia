@@ -23,7 +23,7 @@ export function canWorkTarget(s, idx, kind, tx, ty) {
   if (!s || idx < 0 || idx >= s.npcCount) return { ok: false, reason: 'actor' };
   const n = getNpc(s, idx, N), f = n.bitFlags; if (!(f & FL.ALIVE) || f & (FL.DEAD | FL.COMBAT)) return { ok: false, reason: 'state' };
   if (Math.hypot(tx - n.gridX, ty - n.gridY) > WORK_ACT.reach) return { ok: false, reason: 'range' };
-  const v = getCell(s.grid, tx, ty), ok = kind === 'chop' ? ((v >> 10) & 3) === 2 : kind === 'mine' && ((v & 15) === 6 || (v & 15) === 3);
+  const v = getCell(s.grid, tx, ty), ok = kind === 'chop' ? ((v >> 10) & 3) === 2 || !!(canWorkTarget.log && canWorkTarget.log(s, tx, ty)) : kind === 'mine' && ((v & 15) === 6 || (v & 15) === 3);
   return ok ? { ok: true, stage: WORK_ACT.stages[kind][0] } : { ok: false, reason: 'target' };
 }
 export function startWork(s, idx, kind, tx, ty, opt = {}) {

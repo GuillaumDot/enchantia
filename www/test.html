@@ -1750,6 +1750,19 @@ Object.assign(EXPORTS, {
   merc_tick: 'installMercs stepMercs mercCheck mercLine',
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
+// >>> obstacles : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('bar', 'bar_mind', 'bar_act', 'road_log', 'unstick', 'pass_keep', 'bar_say', 'bar_hero'); ALL.push('bar', 'bar_mind', 'bar_act', 'road_log', 'unstick', 'pass_keep', 'bar_say', 'bar_hero', 'bar_fx');
+Object.assign(EXPORTS, {
+  bar: 'BAR barAt wayThrough',
+  bar_mind: 'WILL_BAR meansOf priceOf decide helpFor askAid aidSpot',
+  bar_act: 'BAR_ACT askFor faceBar barJob installBars stepBars',
+  road_log: 'LOGS logCells logAt layLog clearLog stepLogsDay stepLogs',
+  unstick: 'UNSTICK reachOf stepUnstick',
+  pass_keep: 'PASS closesPass',
+  bar_say: 'barLine barGest barToast',
+  bar_hero: 'findLog heroAsk helping',
+  bar_fx: 'feedBarFx syncLogs' });
+// <<< obstacles
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -15573,7 +15586,7 @@ await test('Étages, sauvegarde : rechargé à l\'étage, on y est encore, le do
 await test('Étages, les habitants : le soir ils montent se coucher, le matin ils redescendent ; ni mur ni meuble traversé', async () => {
   const SC = await import(SRC + 'sim_core.js'), I = M.interiors, s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); const p = s.playerIdx, rm = I.ROOMS.find((r) => r.type === 'tavern' && r.stair), hold = () => setNpc(s, p, { gridX: rm.out[0] + rm.d[0] * 2, gridY: rm.out[1] + rm.d[1] * 2, hp: 200, hunger: 0, thirst: 0, cold: 0, fatigue: 0, bitFlags: FL.PLAYER | FL.ALIVE });
   const play = (h, n) => { s.minute = h * 60; for (let k = 0; k < n; k++) { if (k % 40 === 0) { hold(); s.arrest = null; s.combat = null; } SC.simTick(s); s.events.length = 0; } }, up = () => { let n = 0, z = []; for (let i = 0; i < s.npcCount; i++) { const q = getNpc(s, i); if (!(q.bitFlags & FL.ALIVE) || M.fold.levelOf(q.gridX) === null) continue; const r = I.roomAt(q.gridX, q.gridY), it = I.furnAt(q.gridX, q.gridY); assert(r && r.levels, 'personne hors d\'une pièce'); assert(!it || /bed|seat/.test(it.use), 'personne dans un meuble'); if (Math.abs(M.fold.realX(q.gridX) - rm.x) < 22 && Math.abs(q.gridY - rm.y) < 22) { n++; if (q.bitFlags & FL.ASLEEP) z.push(i); } } return [n, z]; };
-  play(21.5, 1700); const [n, z] = up(); assert(z.length > 3, `${n} à l'étage, ${z.length} endormis`); assert(!SC.worldCheck(s).length, 'monde sain la nuit : ' + SC.worldCheck(s)); play(7, 2000); const [, y] = up(), left = z.filter((i) => M.fold.levelOf(getNpc(s, i, {}).gridX) !== null); assert(!y.length && left.length <= z.length / 3, `à 10 h 20 : ${y.length} dorment encore, ${left.length} des ${z.length} dormeurs toujours en haut`); assert(!SC.worldCheck(s).length, 'monde sain au matin : ' + SC.worldCheck(s));
+  play(21.5, 1700); const [n, z] = up(); assert(z.length > 3, `${n} à l'étage, ${z.length} endormis`); assert(!SC.worldCheck(s).length, 'monde sain la nuit : ' + SC.worldCheck(s)); play(7, 2000); const y = up()[1].filter((i) => z.includes(i)), left = z.filter((i) => M.fold.levelOf(getNpc(s, i, {}).gridX) !== null); assert(!y.length && left.length <= z.length / 3, `à 10 h 20 : ${y.length} dorment encore, ${left.length} des ${z.length} dormeurs toujours en haut`); /* le garde de nuit, lui, se couche au matin */ assert(!SC.worldCheck(s).length, 'monde sain au matin : ' + SC.worldCheck(s));
 });
 await test('Étages, le héros planté au pied de l\'escalier n\'empêche pas l\'auberge d\'aller se coucher', async () => {
   const SC = await import(SRC + 'sim_core.js'), I = M.interiors, s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Pilier' }); SC.installSim(s); const p = s.playerIdx, rm = I.ROOMS.find((r) => r.type === 'tavern' && r.stair), D = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([a, b]) => [rm.stair.x + a, rm.stair.y + b]).filter((c) => I.roomAt(...c) === rm && !I.furnAt(...c));
@@ -18739,6 +18752,74 @@ await test('Lot 234 à 240, contre-relecture : le nouveau chef des voleurs n\'es
   const go = await src('moot_go'), seat = m.seats[0], B0 = s.blocked; s.blocked = (x, y, q) => (x === seat[0] && y === seat[1]) || B0(x, y, q); s.w.mt.L.length = 0; s.minute = 600; const it = X.moot.bookMoot(s, { t: tn, k: 'say', d: s.day, m: 640, now: 1 }); await lwCourt(s, 1); const T = X.moot.bookMoot.tr(s); assert(T.G.size > 9 && /s\.blocked\(c\[0\], c\[1\]\)/.test(go) && ![...T.G.values()].some((q) => q.id === it.i && q.x === seat[0] && q.y === seat[1]), 'la case du puits n\'est la place de personne'); s.blocked = B0;
 });
 // <<< tests du lot 234 à 240
+// >>> tests obstacles (bar, bar_mind, bar_act, bar_say, bar_hero, road_log, pass_keep, unstick)
+const obWorld = async (seed = 7) => { // un monde installé, et de quoi le faire tourner
+  const St = M.state, SC = await import(SRC + 'sim_core.js'), s = createWorldState(seed); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s); s.minute = 600;
+  return { s, St, SC, p: s.playerIdx, run: (n, f, stop) => { for (let i = 0; i < n; i++) { SC.simTick(s); if (s.combat) s.combat = null; for (const e of St.drainSimEvents(s)) if (f) f(e); if (stop && stop()) return i; } return n; } };
+};
+const obRoad = async (s) => { // un bout de route droit, hors des bourgs : [x, y] à d pas du milieu
+  const { PATHS } = await import(SRC + 'cart_road.js'), { SETTLEMENTS } = await import(SRC + 'settlement.js');
+  for (const P of PATHS) for (let j = 12; j < P.length / 2 - 12; j++) { const x = P[j * 2], y = P[j * 2 + 1]; if (SETTLEMENTS.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + 8)) continue; const a = Math.atan2(-(P[j * 2 + 8] - P[j * 2 - 8]), -(P[j * 2 + 9] - P[j * 2 - 7])), g = M.road_log.layLog(s, x, y, Math.round((a / (Math.PI * 2)) * 64)); if (g) return { g, at: (d) => [P[(j + d) * 2], P[(j + d) * 2 + 1]] }; }
+  return null;
+};
+await test('Obstacles : un arbre en travers de la route ; chacun trouve sa solution selon ses bras, son outil, son âge, son rang et son caractère', async () => {
+  const { s, St, p } = await obWorld(), R = await obRoad(s), RL = M.road_log, B = M.bar, BM = M.bar_mind, N = {}; assert(R, 'un tronc sur une route'); const C = RL.logCells(R.g), a = R.at(-4), b = R.at(4);
+  assert(C.length >= 3 && C.every(([x, y]) => s.blocked(x, y) && RL.logAt(s, x, y) === R.g) && B.barAt(s, C[1][0], C[1][1], p).k === 'log', 'il barre la voie, et on sait ce que c\'est');
+  let i = -1; for (let q = 0; q < s.npcCount; q++) { const m = BM.meansOf(s, q); if (q !== p && !m.beast && !m.foe && !m.frail && !m.lord && St.getNpc(s, q, N).bitFlags & 1) { i = q; break; } } St.setNpc(s, i, { gridX: a[0], gridY: a[1] });
+  const base = { ...BM.meansOf(s, i), axe: false, log: false, tired: false, lord: false, hands: true, k: 'stoic', force: 60 }, shut = { ok: false, h: 5, n: 1, path: [], x: a[0], y: a[1] }, bar = B.barAt(s, C[1][0], C[1][1], i), thru = { ok: true, n: 8, h: 0, path: [b[0], b[1]], bars: [bar], cost: 14 }, how = (m) => BM.decide(s, i, shut, thru, { ...base, ...m }).how;
+  assert(how({}) === 'over' && how({ axe: true, log: true, hands: true }) === 'cut' && how({ foe: true, frail: true }) === 'lurk' && !/over|cut|clear/.test(how({ frail: true })) && !/help|cut|over|clear/.test(how({ beast: true, hands: false, frail: true, k: '' })), 'valide : par-dessus ; bûcheron : à la hache ; brigand : il guette ; vieillard, bête : ni l\'un ni l\'autre');
+  assert(BM.decide(s, i, { ok: true, n: 9, h: 0, path: [b[0], b[1]] }, null, base).how === 'round', 'un détour court : il contourne');
+  const W = B.wayThrough(s, i, a[0], a[1], b[0], b[1]); assert(W.ok && W.path.length === W.n * 2 && W.path.every((v, k) => k & 1 || !s.blocked(v, W.path[k + 1])), 'le tour existe, case libre par case libre');
+  const v = St.packGrid ? 0 : 1; RL.clearLog.work(s, R.g, 6, i); assert(R.g[5] === 6 && RL.logAt(s, C[1][0], C[1][1]) && RL.clearLog.work(s, R.g, 20, i) && !s.w.lg && C.every(([x, y]) => !s.blocked(x, y)), 'à coups de hache, la route se rouvre et rien ne reste dans la sauvegarde ' + v);
+});
+await test('Obstacles : en vraie simulation, la route barrée se passe ; le héros débite le tronc ou demande de l\'aide ; l\'attelage s\'arrête', async () => {
+  const { s, St, p, run } = await obWorld(), N = {}, R = await obRoad(s), BA = M.bar_act, BH = M.bar_hero, BM = M.bar_mind, RT = await import(SRC + 'npc_routine.js'), b = R.at(6), a = R.at(-6); s.mindOn = false;
+  let i = -1, ax = -1; for (let q = 0; q < s.npcCount; q++) { const m = BM.meansOf(s, q), e = s.ext[q] || {}; if (q === p || m.beast || m.foe || m.frail || m.lord || e.cart !== undefined || !(St.getNpc(s, q, N).bitFlags & 1) || (s.wd && s.wd.up && s.wd.up[q] !== undefined)) continue; if (i < 0 && !m.axe) i = q; else if (ax < 0 && m.axe) ax = q; } assert(i >= 0 && ax >= 0, 'un passant, un homme à la hache');
+  const D = RT.stepNpcRoutines.drive; RT.stepNpcRoutines.drive = Object.assign((s2, j, n, r, act) => BA.barJob(s2, j) || (j === i ? { act: 'walk', tx: b[0], ty: b[1], fx: b[0], fy: b[1] } : D(s2, j, n, r, act)), D);
+  St.setNpc(s, p, { gridX: R.at(-9)[0], gridY: R.at(-9)[1] }); St.setNpc(s, i, { gridX: a[0], gridY: a[1], fatigue: 0 }); const t = run(900, null, () => { const n = St.getNpc(s, i, N); return Math.max(Math.abs(n.gridX - b[0]), Math.abs(n.gridY - b[1])) <= 1; }); RT.stepNpcRoutines.drive = D;
+  assert(t < 600, 'il passe en ' + t / 10 + ' s');
+  const g = s.w.lg && s.w.lg[0]; if (g) { // le héros devant le tronc
+    const C = M.road_log.logCells(g)[1]; let q = null; for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, -1]]) if (!s.blocked(C[0] + dx, C[1] + dy) && M.collide.occupantAt(s, C[0] + dx, C[1] + dy, p) < 0) { q = [C[0] + dx, C[1] + dy]; break; } St.setNpc(s, p, { gridX: q[0], gridY: q[1] }); delete s.ext[p].inv.axe; 
+    const it = BH.findLog(s, St.getNpc(s, p, {})); assert(it && it.kind === 'env' && it.log && it.menu.some((m) => m.k === 'aid') && it.menu.some((m) => m.k === 'chop'), 'devant lui : débiter, demander un coup de main');
+    const e = s.ext[ax]; St.setNpc(s, ax, { gridX: q[0] + 2, gridY: q[1], fatigue: 0, hp: 200, maxHp: 200 }); s.rt[ax] = Object.assign(s.rt[ax] || {}, { seen: s.tick, in: 0, dv: 0, act: '', tx: q[0] + 2, ty: q[1] }); (s.ext[ax] = e).op = 60; const E = []; let ok = false;
+    for (let d = 0; d < 6 && !ok; d++) { s.day += d ? 1 : 0; ok = BH.heroAsk(s, { k: 'log', g, x: C[0], y: C[1] }).ok; } for (const ev of St.drainSimEvents(s)) E.push(ev);
+    assert(E.some((ev) => ev.t === 'bar' && (ev.how === 'aid' || ev.how === 'no') && ev.to === p), 'le voisin répond, oui ou non, selon ce qu\'il pense');
+    if (ok) { const n = run(900, null, () => !s.w.lg); assert(n < 900, 'il vient et débite : la route est libre en ' + n / 10 + ' s'); }
+  }
+});
+await test('Obstacles : jamais fermer le seul passage ; personne ne reste pris (filet unstick), le héros non plus ; pousser un mur n\'est pas être coincé', async () => {
+  const PK = M.pass_keep, U = M.unstick, wall = new Set(), fake = { blocked: (x, y) => Math.abs(x) > 12 || Math.abs(y) > 12 || wall.has(x + ',' + y) };
+  for (let y = -12; y <= 12; y++) if (y) wall.add('0,' + y); assert(PK.closesPass(fake, 0, 0) && !PK.closesPass(fake, 3, 3), 'la seule brèche du mur est un passage, une cour non');
+  wall.delete('0,5'); assert(!PK.closesPass(fake, 0, 0), 'une autre brèche à cinq cases : on fait le tour'); wall.add('0,5'); wall.add('2,1'); wall.add('2,-1'); wall.add('2,0'); wall.add('1,1'); wall.add('1,-1'); assert(!PK.closesPass(fake, 0, 0), 'un recoin d\'une case n\'est pas un passage');
+  const { s, St, p, run } = await obWorld(11), N = {}, B0 = s.blocked, n = St.getNpc(s, p, {}), x = n.gridX, y = n.gridY; s.mindOn = false;
+  const ring = new Set(); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (a || b) ring.add((x + a) * 4096 + y + b); s.blocked = (a, b, i) => ring.has(a * 4096 + b) || B0(a, b, i); // muré sur sa case
+  let ok = false, t = 0; for (; t < 80 && !ok; t++) { s.tick++; ok = U.stepUnstick.hero(s, 1, 0); } const m = St.getNpc(s, p, N); assert(ok && t < 40 && (m.gridX !== x || m.gridY !== y) && !s.blocked(m.gridX, m.gridY) && U.stepUnstick.log(s).some((q) => q.i === p), 'enfermé, il en sort en ' + t / 10 + ' s');
+  s.blocked = B0; St.setNpc(s, p, { gridX: x, gridY: y }); let moved = false; for (let k = 0; k < 80; k++) { s.tick++; moved = moved || U.stepUnstick.hero(s, 1, 0); } assert(!moved, 'à l\'air libre, pousser contre un mur ne déplace personne');
+  run(3); const i = [...Array(s.npcCount).keys()].findIndex((q) => { const r = s.rt[q], n = St.getNpc(s, q, N); return r && q !== p && s.tick - r.seen < 5 && !r.in && n.bitFlags & 1 && !(n.bitFlags & (M.data_world.MATH_CAPS.FLAGS.ASLEEP | M.data_world.MATH_CAPS.FLAGS.BEAST)) && r.act !== 'busy' && (s.ext[q] || {}).cart === undefined && !(s.wd && s.wd.up && s.wd.up[q] !== undefined) && !(s.up && s.up.on && s.up.on[q]); });
+  const o = St.getNpc(s, i, {}), key = o.gridX * 4096 + o.gridY; s.blocked = (a, b, j) => a * 4096 + b === key || B0(a, b, j); s.rt[i].seen = s.tick; for (let k = 0; k < 12; k++) { s.tick++; s.rt[i].seen = s.tick; U.stepUnstick(s); } const q = St.getNpc(s, i, N); s.blocked = B0; assert(q.gridX * 4096 + q.gridY !== key, 'un être pris dans un objet en sort');
+});
+await test('Obstacles : trois heures de bourg encombré, personne coincé plus de vingt secondes', async () => {
+  const { s, St, SC, p } = await obWorld(42), MV = M.movables, { SETTLEMENTS, townCell, TC } = await import(SRC + 'settlement.js'), T = SETTLEMENTS.filter((t) => t.r > 0 && t.lots && t.lots.length > 6)[0], FL = M.data_world.MATH_CAPS.FLAGS, N = {}, rnd = M.prng ? M.prng.createPrng(5) : null; let h = 7; const u = () => { h = (h * 1103515245 + 12345) & 0x7fffffff; return h / 0x7fffffff; };
+  let at = null; for (let r = 2; r < 9 && !at; r++) for (let k = 0; k < 16 && !at; k++) { const x = Math.round(T.x + Math.cos(k * 0.39) * r), y = Math.round(T.y + Math.sin(k * 0.39) * r); if (!s.blocked(x, y, p)) at = [x, y]; } St.setNpc(s, p, { gridX: at[0], gridY: at[1] }); s.minute = 480;
+  const L = []; for (let y = T.y - 18; y <= T.y + 18; y++) for (let x = T.x - 18; x <= T.x + 18; x++) if (townCell(x, y) === TC.STREET || townCell(x, y) === TC.ROAD) L.push([x, y]); const O = T.props.map((q, k) => MV.objById(s, T.id * 1024 + k)).filter((o) => o && !o.away); let put = 0;
+  for (let k = 0; k < 200 && put < 12; k++) { const o = O[(u() * O.length) | 0], [x, y] = L[(u() * L.length) | 0]; if (o.away || MV.canRest(s, o, x, y)) continue; MV.shift(s, o, x, y, -1); o.away = true; put++; }
+  const W = new Map(), SKIP = FL.PLAYER | FL.COMBAT | FL.PRISON | FL.DEAD | FL.CARCASS | FL.ASLEEP; let worst = 0, who = '', seen = 0;
+  for (let t = 0; t < 1800; t++) {
+    if (t % 300 === 0) { const n = St.getNpc(s, p, N); St.setNpc(s, p, { hp: n.maxHp, hunger: 20, thirst: 20, cold: 0, fatigue: 0 }); } SC.simTick(s); if (s.combat) s.combat = null; St.drainSimEvents(s);
+    for (let i = 0; i < s.npcCount; i++) { const r = s.rt[i]; if (!r || i === p) continue; const n = St.getNpc(s, i, N), e = s.ext[i] || {}, go = !(n.bitFlags & SKIP) && n.bitFlags & 1 && s.tick - r.seen <= 20 && !r.in && r.act !== 'busy' && !(r.halt && r.halt.t > s.tick) && !e.on && e.cart === undefined && !(s.wd && s.wd.up && s.wd.up[i] !== undefined) && (n.gridX !== r.tx || n.gridY !== r.ty), w = W.get(i), k = n.gridX * 4096 + n.gridY; if (!go) { W.delete(i); continue; } if (!w || w[0] !== k) { W.set(i, [k, s.tick]); seen++; } else if (s.tick - w[1] > worst) { worst = s.tick - w[1]; who = `n° ${i} ${r.act} en ${n.gridX},${n.gridY} vers ${r.tx},${r.ty}`; } }
+  }
+  assert(put >= 8 && seen > 500 && worst <= 200, `${put} objets en travers, ${seen} pas ; le plus long arrêt : ${worst / 10} s (${who})`);
+});
+await test('Obstacles : ce qu\'ils disent et font ; le tronc à l\'écran ; l\'orage en couche, le bourg finit par l\'apprendre', async () => {
+  const BS = M.bar_say, RL = M.road_log; for (const how of ['round', 'over', 'clear', 'cut', 'ask', 'aid', 'no', 'wait', 'quit', 'lurk', 'warn', 'open', 'cart']) { const L = []; for (let h = 0; h < 12; h++) L.push(BS.barLine({ how, k: 'prop_crate', why: how === 'no' ? 'busy' : 'kind' }, h)); assert(L.some((x) => x) && L.every((x) => !/\$|undefined/.test(x)), how + ' : ' + L.find((x) => x)); }
+  assert(/caisse/.test(BS.barLine({ how: 'clear', k: 'prop_crate' }, 0)) && /cet arbre/.test(BS.barLine({ how: 'ask', k: 'log' }, 1)) && BS.barLine({ how: 'ask', k: 'log' }, 0, '', true) === 'Qu\'on m\'ôte cet arbre du chemin.' && /Bram vient t'aider \(2 cuivres\)/.test(BS.barToast({ how: 'aid', to: 3, coin: 2, k: 'log' }, 3, 'Bram')) && !BS.barToast({ how: 'aid', to: 4 }, 3, 'Bram'), 'les mots');
+  const G = (await src('clips_life')) + (await src('clips_sim')); for (const how of ['ask', 'aid', 'no', 'quit', 'warn', 'open', 'wait', 'cart', 'clear', 'round']) { const g = BS.barGest({ how, to: 2 }); assert(g && new RegExp('\\b' + g[0] + ': \\{').test(G), 'geste ' + how); }
+  assert(/syncLogs\(ctx, B, s, p, want\)/.test(await src('gfx_build')) && /feedBarFx\(app, ev\)/.test(await src('main')), 'branché à l\'image');
+  const { s, St, p, SC } = await obWorld(7); s.weather = 3; let g = null; for (let d = 0; d < 12 && !g; d++) { s.day++; g = RL.stepLogsDay(s); } assert(g && Math.max(Math.abs(g[0] - St.getNpc(s, p).gridX), Math.abs(g[1] - St.getNpc(s, p).gridY)) >= RL.LOGS.near, 'un soir d\'orage, un arbre tombe, pas sur la tête du héros');
+  const C = RL.logCells(g).filter(([x, y]) => RL.logAt(s, x, y)); St.setNpc(s, p, { gridX: g[0] + 300, gridY: g[1] }); s.day += RL.LOGS.days; for (let h = 7; h < 19 && s.w.lg; h++) { s.minute = h * 60; RL.stepLogs(s, 1); } for (let h = 7; h < 19 && s.w && s.w.lg; h++) { s.day++; s.minute = h * 60; RL.stepLogs(s, 1); }
+  assert(!(s.w && s.w.lg) && C.every(([x, y]) => !RL.logAt(s, x, y)) && SC, 'loin des yeux, le bourg a dégagé la route');
+});
+// <<< tests obstacles
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

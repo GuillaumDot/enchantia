@@ -7,6 +7,7 @@
 //          door: [x, y] (la main pousse la porte), late: secondes d'attente avant le geste }.
 // Les événements des fils voisins (grimpe, charrettes, serrures, guet, écrits, fantômes…) sont lus avec leurs champs de main v21.22 ;
 // ceux du fil Rangs (knack_up, fumble) attendent sa fusion : sans eux rien ne part.
+import { barGest } from './bar_say.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { hitForce } from './gesture.js';
@@ -37,6 +38,7 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'shove': return e.ok && ok(e.d) ? [{ i: e.d, brace: 1.3, by: e.a }] : [];
     case 'fray': return e.k === 'start' ? pair(e.a, 'fist_shake', e.b, 'guard_box') : e.k === 'hit' ? [G(e.a, FIST[e.n % FIST.length] + '|attack', null, e.d), G(e.d, 'stagger_back|hit', null, e.a, { late: 0.18 }), { i: e.d, brace: 1.2, by: e.a }] // rixe entre bourgs (amity_fray.js)
       : e.k === 'part' ? [G(e.by, 'halt', null, e.a, { cd: 4 })] : e.k === 'end' && !e.far && ok(e.lose) && !e.down ? [G(e.lose, 'back_off|step_back', null, e.win)] : [];
+    case 'bar': { const g = barGest(e); return g && ok(i) && i !== P ? [G(i, g[0], null, g[1], { cd: 6, late: e.how === 'aid' || e.how === 'no' ? 0.8 : 0 })] : []; } // devant un obstacle (bar_act.js)
     case 'nudge': return ok(i) ? [{ i, brace: e.how === 'swap' ? 0.5 : 0.7, by: e.by }] : [];
     case 'slip': return ok(i) ? [G(i, 'stumble', null, -1, { cd: 3 }), { i, brace: 0.9, by: -1 }] : [];
     case 'door': return e.open && e.x !== undefined ? [{ door: [e.x, e.y] }] : [];
@@ -120,7 +122,7 @@ export function simGestures(e, s, P = s.playerIdx) {
 }
 
 // Les événements qu'on lit (pour les tests et pour merge.mjs : un nom repris par un autre fil avec un autre sens se voit ici).
-simGestures.reads = ['moot', 'hit', 'shove', 'nudge', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'cart_pull', 'cart_flee', 'cart_flag', 'cart_dash', 'cart_off', 'ally_heal',
+simGestures.reads = ['moot', 'hit', 'shove', 'bar', 'nudge', 'slip', 'door', 'alarm', 'halt', 'squad_order', 'ward', 'watch', 'cart_rob', 'cart_pull', 'cart_flee', 'cart_flag', 'cart_dash', 'cart_off', 'ally_heal',
   'fracture', 'gash', 'trap', 'splint', 'prosthetic', 'mended', 'ghost_chill', 'mourn', 'ritual', 'weapon_named', 'feat', 'disc_up', 'talent',
   'tamed', 'force_up', 'knack_up', 'betrothal', 'lesson_letters', 'coin',
   'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'ice_creak', 'ice_break', 'ghost_rise',

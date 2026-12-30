@@ -44,6 +44,7 @@ import { stepProwl } from './ghost_hunt.js';
 import { populateWritings, installWritings, stepWritings } from './writings.js';
 import { namesOf } from './npc_names.js';
 import { stepMeet } from './npc_meet.js'; // rencontres : qui vient parler au héros, inconnus qui s'abordent
+import { installBars, stepBars } from './bar_act.js'; import { stepUnstick } from './unstick.js'; import { stepLogs, stepLogsDay } from './road_log.js'; // ce qui barre la route, et ce que chacun en fait
 import { installWild, stepWildDay } from './wild.js'; import { stepFodderDay } from './fodder.js'; // la nature reprend ce que les hommes n'entretiennent plus
 import { installPasture, stepPastureDay } from './pasture.js'; import { stepForestDay } from './forest_life.js'; import { stepFishDay } from './fish_stock.js'; import { stepSmallDay } from './small_life.js'; // faune et flore liées
 import { stepDeadwoodDay } from './deadwood.js'; import { stepNeedUseDay } from './need_use.js'; // bois mort, promesses tenues
@@ -144,6 +145,7 @@ export function installSim(s) {
   installLaws(s); installAmity(s); installMercs(s); // l'entente entre bourgs, après la mémoire et le royaume (amity_tick.js) ; les lois des bourgs (maires, roi en place) et l'âme de chacun : après installRealm (law_tick.js)
   reactTo.smells = smells; // le brigand qui hèle flaire le « je n'ai rien » comme le héros flaire un mensonge (reserve.js -> hail.js)
   startScene.late(s); // monde neuf seulement : la charrette du convoi pillé rejoint celles des rouliers (start_scene.js)
+  installBars(s); // devant un obstacle : contourner, dégager, demander de l'aide (après tous ceux qui mènent la routine : bar_act.js)
   installTrain(s); installWays(s); installWayMind(s); // s'exercer au mannequin et à la cible (train_life.js) ; sentiers, routes, parvis construits : la couche du sol se refait, chacun peut battre son sentier (ways.js, way_mind.js)
   mendOldSave(s); // une partie v22.3 à v22.5 : parcelles, pans de mur, postes déplacés, héros resté allongé (save_mend.js)
   s.simOn = true;
@@ -158,7 +160,7 @@ export function simDay(s) {
   stepOutfitDay(s); stepTextileDay(s); // l'ouvrage des ateliers de l'étoffe (textile_day.js) ; loyers des outils loués, outils et tenues rachetés au bourg (outfit.js, owner.js)
   stepWildDay(s); // lieux qui se vident : la nature reprend ses droits par stades (wild.js)
   stepFodderDay(s); // fenaison l'été, foin des granges l'hiver pour vaches, chevaux, chèvres, moutons (fodder.js)
-  stepPastureDay(s); stepForestDay(s); stepFishDay(s); stepSmallDay(s); // prés broutés et fumés, chablis et semis, poissons et petit gibier qui se refont
+  stepPastureDay(s); stepForestDay(s); stepFishDay(s); stepSmallDay(s); stepLogsDay(s); // prés broutés et fumés, chablis et semis, poissons et petit gibier qui se refont
   stepShadowsDay(s); // contrats, cibles étudiées de loin, méfiance qui retombe (assassins.js, stealth.js)
   stepDeadwoodDay(s); stepNeedUseDay(s); // le bois mort retombe au pied des arbres ; ce qu'on a rapporté sert vraiment (deadwood.js, need_use.js)
   trainDay(s); stepTownWays(s); // l'exercice des brigands qu'on n'a pas vus (train_life.js) ; un bourg par jour regarde quel chemin lui manque (way_town.js)
@@ -180,7 +182,7 @@ export function simTick(s) {
   if (clk) simTick.due.set(s, clk === 2 ? -1 : s.minute); const at = (p) => (clk === 2 ? 2 : s.sub === p && simTick.due.get(s) === s.minute ? 1 : 0);
   if (clk && s.minute % 10 === 0) stepAmbientLife(s, 10);
   stepNeeds.clock(s, clk); stepVitals(s, at(1)); // besoins des habitants (needs.js) ; loi du corps pour tous, héros compris (body.js, rest.js)
-  stepSociety(s, at(2)); stepWorld(s, clk); stepZones(s, at(9)); stepRealm(s, at(2)); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, at(3)); stepCarto(s, at(3)); stepWritings(s, at(3)); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, at(4)); stepNpcRoutines(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, at(2)); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
+  stepSociety(s, at(2)); stepWorld(s, clk); stepZones(s, at(9)); stepRealm(s, at(2)); stepHaul(s, clk); stepTote(s); stepUse(s, clk); stepCauses(s, at(3)); stepCarto(s, at(3)); stepWritings(s, at(3)); stepHails(s); stepReactions(s); stepEcoHunt(s); stepMind(s, at(4)); stepBars(s, clk); stepNpcRoutines(s); stepUnstick(s); stepMeet(s); stepCompanions(s); stepWaiting(s, clk); stepAfflict(s, clk); stepWard(s); stepLight(s); stepLocks(s); stepBurglary(s, raiseAlarm); stepHomes(s, raiseAlarm); stepNews(s, at(2)); // réactions au danger, chasse et fuite des bêtes, buts des habitants (mind.js), routines PNJ, rencontres (npc_meet.js), compagnons, guet (rondes, alertes), lumières de la nuit, serrures, cambriolages
   stepClimbWorld(s); // ceux qui grimpent, ceux qui volent, et les PNJ qui décident de le faire (climb_ai.js)
   stepWounds(s, clk); stepBlood(s, clk); // sang qui coule, regards sur le héros (wound_life.js, wound_seen.js) ; qui saigne, qui l'a blessé, ce qu'on en fait (blood_seen.js)
   stepShadows(s, clk); stepChores(s, clk); stepSurvival(s, clk); // ce que le héros ne voit pas, le carnet, l'assassin en chasse (sneak_tick.js)
@@ -193,7 +195,7 @@ export function simTick(s) {
   stepFealty(s, clk); // à bout, on part ou on trahit (fealty_acts.js)
   stepMercs(s, clk); // l'aube des compagnies : solde, marché, contrats ; l'heure : route et repas (merc_tick.js)
   stepLaws(s, clk); // couvre-feu, édits de l'aube, condamnés, aveux (law_tick.js), après le jour du royaume
-  stepHearths(s, clk); stepElemTime(s, clk); // feux de camp vivants (hearth.js), éléments (elem_decay.js)
+  stepHearths(s, clk); stepElemTime(s, clk); stepLogs(s, clk); // feux de camp vivants (hearth.js), éléments (elem_decay.js)
   stepSenseReact(s, clk); // qui vient d'entendre un bruit s'en étonne (sense_react.js)
   stepKen(s, at(8)); // ce que le héros voit et apprend des pays qu'il traverse (zone_ken.js)
   stepMineCrew(s, clk); stepHeroWork(s); stepWork(s, s.playerIdx, SIM.TICK_S); // relèves des mineurs (mine_crew.js) ; couper, miner : l'ouvrage du héros, coup par coup (work_hero.js)
