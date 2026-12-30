@@ -122,7 +122,7 @@ export function updateLighting(ctx, s, zone, dt) {
   ctx.renderer.toneMappingExposure = (1.3 + 0.75 * (1 - U.uNightFactor.value) * (0.5 + 0.5 * storm)) * (1 - 0.3 * dk); // albédos sombres (Dark Diorama) : le jour s'expose plus fort, la nuit garde ses noirs
   const env = t < 0.5 ? A.env : B.env;
   ctx.scene.environment = envFor(L, env); ctx.scene.environmentIntensity = (0.25 + 0.35 * (1 - U.uNightFactor.value)) * (env === 'dusk' || env === 'dawn' ? 0.4 : 1) * (1 - 0.8 * dk); // ciel orangé : sinon l'ambiance vire au rouge uniforme
-  if (ctx.below) underground(ctx, L, U);
+  if (ctx.below) { if (ctx.twin) ctx.twin.light(ctx, underground, L, U); else underground(ctx, L, U); } // à la bouche d'une mine, le jour entre encore (gfx_twin.js)
   ctx.renderer.shadowMap.needsUpdate = L.tier > 0 || (L.frame & 1) === 0; // Tier 0 : ombres 1 frame/2
   stepPointLights(ctx, L, dt);
   stepAtmos(ctx, s, zone, dt); // particules, brume au sol, puits de lumière

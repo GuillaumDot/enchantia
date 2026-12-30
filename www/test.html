@@ -1211,7 +1211,7 @@ Object.assign(EXPORTS, {
   level_kind: 'floorsOf',
   stair_spot: 'stairSpot',
   levels: 'setLevel stepLevels',
-  stairs: 'findStair useStair',
+  stairs: 'findStair useStair bumpStair',
   stairs_fx: 'stairFx',
   level_deco: 'levelDecor',
   gfx_level: 'levelRise levelBox levelParts stepLevel' });
@@ -1760,6 +1760,23 @@ Object.assign(EXPORTS, {
   online_mirror: 'MIRROR packSnap openSnap knownAt packWorld applyWorld mirrorTick',
   ui_guests: 'renderGuests' });
 // <<< en ligne
+// >>> gens du fond : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('mine_folk'); ALL.push('mine_folk');
+Object.assign(EXPORTS, {
+  mine_folk: 'DWELL dwell stepDwell' });
+// <<< gens du fond
+// >>> mine sans coupure : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('gfx_twin', 'stair_walk');
+Object.assign(EXPORTS, {
+  gfx_twin: 'stepTwin',
+  stair_walk: 'stairWalk' });
+// <<< mine sans coupure
+// >>> escaliers à pied : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('stair_ward', 'stair_folk');
+Object.assign(EXPORTS, {
+  stair_ward: 'wardStair bumpWard',
+  stair_folk: '' });
+// <<< escaliers à pied
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -9266,7 +9283,7 @@ await test('Rien ne traverse le décor : le corps fait un pas de côté, la lame
   box(1, 0.6, 1, 0, 0.3, -6); const hm = { bumps: M.bumps.bumpReg() }; M.bumps.bumpAdd(hm.bumps, 'f', 0, -6, 0, 0.6, 0.6, 0.6, 'dome');
   const r1 = rig(0.6, -6), r2 = rig(0.6, -6); r1.u.gh = hm; run([r1], 90); run([r2], 90); assert(r1.u.clr[0] === 0 && r2.u.clr[0] > 0.15, 'un rocher que la marche enjambe ne repousse pas le corps ; la même caisse, si');
   const s7 = rig(2.05, 1.5), s8 = rig(1.85, -1.5), s9 = rig(1.3, -1.5, -Math.PI / 2); s7.u.spot = { x: 2.05, z: 1.5 }; s8.u.seat = { x: 1.85 }; s9.R.fu = 'lean_back'; run([s7, s8, s9], 150);
-  assert(s7.mesh.position.x < 1.83 && s7.mesh.position.x > 1.74 && !s8.u.clr[0], `qui vient toucher le mur (sa place tombait dedans) s'arrête contre la vraie surface, plus près qu'un passant (x ${s7.mesh.position.x.toFixed(2)}) ; qui est assis n'est pas déplacé`);
+  assert(s7.mesh.position.x < 1.83 && s7.mesh.position.x > 1.74 && !s8.u.clr[0], `qui vient toucher le mur (sa place tombait dedans) s'arrête contre la vraie surface, plus près qu'un passant (x ${s7.mesh.position.x.toFixed(2)}) ; qui est assis n'est pas déplacé`); const sa = rig(1.85, -0.6); sa.u.vlt = { W: {} }; run([sa], 90); assert(!sa.u.clr[0], 'dans un escalier contre le mur : aucun écart ne s\'amasse, il en sort sans saut');
   assert(s9.mesh.position.x > 1.7 && s9.mesh.position.x < 1.83, `adossé à 70 cm de son mur : il recule jusqu'à lui (x ${s9.mesh.position.x.toFixed(2)})`);
   const m = new THREE.Object3D(); m.position.set(4, 0, 6); m.rotation.y = 0.7; m.userData.clr = [0.2, -0.1];
   for (let i = 0; i < 30; i++) LO.stepLocomotion(m, 4, 6, 1 / 60, null);
@@ -16460,6 +16477,97 @@ await test('Mines, en ouvrir une : le héros au flanc d\'un versant (cadre de bo
   assert(T && V.made && V.m.by === T.id, 'un bourg ouvre sa mine'); const hands = M.mine_crew.crewBelow(s, V); assert(hands.length >= 2 && hands.every((i) => s.ext[i].mj === 'hewer' && s.ext[i].town === T.id), 'ses propres gens y descendent : ' + hands.length);
   const g = E.townOf(s, T.id).g, k = V.ore === 'coal' ? 12 : 7, a = g[k]; F.stepFoundDay(s); assert(g[k] > a, 'le bourg en vit'); assert(s.w.mf.length <= F.FOUND.towns + F.FOUND.mine, 'pas plus de mines que prévu'); assert((await import(SRC + 'map_data.js')).knownPlaces(s).some((x) => x.kind === 'mine' && x.name === U.name), 'la sienne est sur la carte');
   const b = await M.save.saveLocalTlv(s); assert(b.bytes.length < SC.SIM.SAVE_MAX, 'sauvegarde : ' + b.bytes.length); const sc = await src('sim_core'), im = await src('input_move'), mn = await src('main'); assert(/stepMineCrew\(s/.test(sc) && /stepMineGfx\(app/.test(im) && /feedMineFx\(app/.test(mn), 'branché');
+});
+await test('Escaliers à pied : dans chaque bâtiment à étage ou à cave, la volée tient dans sa case et relie les deux sols ; pousser contre elle monte ou descend, s\'en écarter non', async () => {
+  const I = M.interiors, ST = M.stairs, D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]]; let ways = 0, ladders = 0, both = 0; const rooms = I.ROOMS.filter((r) => r.stair && r.floors.length);
+  for (const r of rooms) for (const f of r.floors) {
+    const lo = Math.min(f.k, f.k < 0 ? f.k : f.k - 1); if (!I.roomAt.level(r, lo)) continue; const w = ST.findStair.way(r, lo, true), v = ST.findStair.way(r, lo, false); assert(w && v, `${r.name} : pas de volée du niveau ${lo}`);
+    ways++; if (w.yaw !== undefined) ladders++; for (const [x, z, h] of w.pts) assert(Math.abs(x - r.stair.x * 2) < 1.06 && Math.abs(z - r.stair.y * 2) < 1.06 && h >= 0 && h <= 1, `${r.name} : hors de la cage ${[x - r.stair.x * 2, z - r.stair.y * 2, h]}`);
+    assert(w.pts[0][2] === 0 && w.pts.at(-1)[2] === 1 && v.pts.map(String).reverse().join() === w.pts.map(String).join(), 'du pied à la sortie, et l\'inverse');
+  }
+  assert(ways > 20 && ladders > 0, 'volées et échelles : ' + [ways, ladders]);
+  for (const rm of [rooms.find((r) => r.floors.length === 2 && r.floors.some((f) => f.k < 0)), rooms.find((r) => r.floors.length === 1 && r.floors[0].k === 1)]) {
+    const { s, p } = await floorWorld(rm); setNpc(s, p, { gridX: rm.stair.x, gridY: rm.stair.y }); const it = ST.findStair(s, getNpc(s, p)), L = I.roomAt.level(rm, 0), [nx, ny] = L.face, b = (dx, dy) => ST.bumpStair(s, p, dx, dy);
+    assert(D4.some((d) => d + '' === [nx, ny] + ''), 'la cage regarde la pièce'); assert(b(-nx, -ny) && b(-nx, -ny).opt === ST.findStair.UP, 'contre la volée : il monte'); assert(!b(nx, ny), 'vers la pièce : il s\'en va');
+    if (it.menu) { both++; const o = [b(ny, -nx), b(-ny, nx)].map((q) => q && q.opt); assert(o.includes(ST.findStair.UP) && o.includes(ST.findStair.DOWN), 'un côté monte, l\'autre descend : ' + o); }
+    s.combat = { slots: [p] }; assert(!b(-nx, -ny), 'pas en plein combat'); s.combat = null; assert(ST.useStair(s, p, it, ST.findStair.UP).ok, 'monté'); assert(b(-nx, -ny) && b(-nx, -ny).opt === ST.findStair.DOWN, 'en haut, la même poussée redescend');
+  }
+  assert(both === 1, 'une cage à deux sens vue');
+});
+await test('Sans coupure : dans l\'escalier et à l\'échelle, le corps ne saute jamais, change de niveau une seule fois à mi-hauteur, rend la main ; en entrant dans une mine, même endroit et même hauteur à l\'œil', async () => {
+  const SW = await import(SRC + 'stair_walk.js'), L = await import(SRC + 'loco.js'), TW = await import(SRC + 'gfx_twin.js'), UN = M.under, body = (x, z) => ({ position: { x, y: 0, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ' }, userData: {} });
+  const run = (up, ladder, fps, refuse) => {
+    const H = 2.7, floor = { y: up ? 0 : H }, h = new Float32Array(4096), pts = up ? [[-0.95, 0.3, 0], [-0.95, -0.5, 0], [0.93, -0.5, 1], [0.95, 0.3, 1]] : [[0.95, 0.3, 1], [0.93, -0.5, 1], [-0.95, -0.5, 0], [-0.95, 0.3, 0]], lv = () => L.groundSmooth.level(h, { x0: -9, x1: 9, z0: -9, z1: 9, y: floor.y }), m = body(0, 0.8), app = { state: { combat: null }, ctx: null }; lv(); m.position.y = floor.y;
+    let swaps = 0, at = 0, worst = 0, n = 0, o = { ...m.position }; SW.stairWalk(app, m, { pts, H, up, yaw: ladder ? 0 : undefined }, () => { swaps++; at = m.position.y; if (refuse) return { ok: false }; floor.y = up ? H : 0; lv(); return { ok: true }; });
+    for (; n < 900 && SW.stairWalk.busy(app); n++) { SW.stairWalk.step(app, 1 / fps); L.stepLocomotion(m, 0, 0, 1 / fps, h); const q = m.position; worst = Math.max(worst, Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z)); o = { ...q }; }
+    return { swaps, at, worst, s: n / fps, y: m.position.y, x: m.position.x, want: up ? H : 0, free: !m.userData.vlt && !app.stairV, H };
+  };
+  for (const up of [true, false]) for (const lad of [false, true]) for (const fps of [60, 24]) { const R = run(up, lad, fps); assert(R.swaps === 1 && Math.abs(R.at - R.H / 2) < 0.25, 'un seul passage, à mi-hauteur : ' + JSON.stringify(R)); assert(R.worst < 2.6 / fps + 0.02 && R.free && R.s < 4.5 && Math.abs(R.y - R.want) < 0.12, 'sans saut, arrivé, main rendue : ' + JSON.stringify(R)); }
+  const no = run(true, false, 60, true); assert(no.swaps === 1 && no.free, 'refusé en chemin : la main est rendue');
+  const h = new Float32Array(4096).fill(3), m = body(200, 90), mv = L.stepLocomotion.mv(m); m.position.y = 3; Object.assign(mv, { tx: 200, sx: 200 }); const dx = L.stepLocomotion.band(m, mv, UN.underX(100, 1) * 2, h);
+  assert(dx === -4096 && m.position.x === 200 - 4096 && mv.tx === 200 - 4096 && m.position.z === 90 && Number.isFinite(m.position.y) && Math.abs(mv.lift || 0) < 6, 'même endroit, l\'autre repère'); assert(L.stepLocomotion.band(m, mv, m.position.x + 1, h) === 0, 'dans le même repère, rien ne bouge');
+  const { s, p, go } = await undergroundWorld(), U = M.mine_map.ugOf(s).list[0]; assert(go(U).ok, U.name); const q = getNpc(s, p); assert(UN.depthOf(q.gridX) === 1 && TW.stepTwin.x(s, q) === UN.surfX(q.gridX), 'au fond, le terrain chargé reste celui du dessus');
+});
+await test('Escaliers au stick : on avance, on lâche et l\'on reste les deux pieds sur une marche, on rebrousse chemin et le niveau d\'avant revient ; le bouton va au bout ; un pas par marche', async () => {
+  const SW = await import(SRC + 'stair_walk.js'), L = await import(SRC + 'loco.js'), H = 2.7, n = 10, T = { a: [-0.95, -0.5], b: [0.95, -0.5], n, w: 0.42 }, fps = 40;
+  const make = (push, back = true) => { const floor = { y: 0 }, h = new Float32Array(4096), lv = () => L.groundSmooth.level(h, { x0: -9, x1: 9, z0: -9, z1: 9, y: floor.y }), m = { position: { x: 0, y: 0, z: 0.8, set(a, b, c) { this.x = a; this.y = b; this.z = c; } }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ' }, userData: {} }, app = { state: { combat: null }, ctx: null }, R = { m, app, floor, up: 0, down: 0, snd: 0, worst: 0 }; lv();
+    const go = (k) => () => { R[k]++; floor.y = k === 'up' ? H : 0; lv(); return { ok: true }; };
+    SW.stairWalk(app, m, { pts: [[-0.95, 0.3, 0], [-0.95, -0.5, 0.5 / n], [0.95 - 0.95 / n, -0.5, 1], [0.95, 0.3, 1]], H, up: true, steps: T, push, back: back ? go('down') : null, snd: () => R.snd++ }, go('up')); L.stepLocomotion(m, 0, 0, 1 / fps, h);
+    R.run = (sec, d, run) => { for (let k = 0; k < sec * fps && app.stairV; k++) { SW.stairWalk.step(app, 1 / fps); if (d) SW.stairWalk.busy(app, d, run); const o = { ...m.position }; L.stepLocomotion(m, 0, 0, 1 / fps, h); const q = m.position; if (app.stairV) R.worst = Math.max(R.worst, Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z)); } return R; }; return R; };
+  const W = { dx: 0, dy: -1 }, E = { dx: 0, dy: 1 }, X = { dx: 1, dy: 0 };
+  let R = make([0, -1]); R.run(1.9, W); const V = R.app.stairV; assert(V && R.up === 0 && R.m.position.y > 0.3, 'il monte : ' + R.m.position.y); R.run(1.5); const y = R.m.position.y; assert(R.app.stairV && Math.abs((y / H) * n - Math.round((y / H) * n)) < 0.06, 'lâché : à hauteur d\'une marche : ' + (y / H) * n); const tr = R.m.userData.tread; for (const s of [-0.03, 0.03]) assert(Math.abs(tr.at(R.m.position.x + s, R.m.position.z) - y) < 0.03, 'les deux pieds sur la même marche');
+  R.run(3); assert(Math.abs(R.m.position.y - y) < 1e-3 && R.m.userData.spd < 0.02, 'il attend, sans être posé d\'office'); R.run(6, X); assert(!R.app.stairV && R.up === 1 && R.down === 0 && Math.abs(R.m.position.y - H) < 0.05 && !R.m.userData.tread, 'le long de la volée : il finit de monter'); assert(R.snd >= 5 && R.snd <= n + 2, 'des pas sur les marches : ' + R.snd); assert(R.worst < 1.75 / fps + 0.03, 'sans saut : ' + R.worst);
+  R = make([0, -1]); for (let k = 0; k < 40 && !R.up; k++) R.run(0.1, W); R.run(0.3, W); assert(R.up === 1 && R.app.stairV, 'niveau changé à mi-hauteur'); R.run(8, E); assert(!R.app.stairV && R.down === 1 && R.up === 1 && Math.abs(R.m.position.y) < 0.15, 'demi-tour : le niveau d\'avant, au pied : ' + [R.up, R.down, R.m.position.y]); assert(R.m.position.z > 0.25, 'et il ressort de la cage à pied avant qu\'on le lâche : ' + R.m.position.z); assert(R.worst < 1.75 / fps + 0.03, 'demi-tour sans saut : ' + R.worst);
+  R = make(null); R.run(8); assert(!R.app.stairV && R.up === 1, 'le bouton va au bout tout seul'); R = make([0, -1]); R.run(1.6, W); R.run(0.6); SW.stairWalk.go(R.app); R.run(8); assert(!R.app.stairV && R.up === 1, 'arrêté sur une marche, le bouton l\'emmène au bout');
+  const slow = make([0, -1]), fast = make([0, -1]); slow.run(1.6, W); fast.run(1.6, W, true); assert(fast.m.position.y > slow.m.position.y + 0.3, 'en courant, plus vite'); slow.app.state.combat = {}; slow.run(0.1); assert(!slow.app.stairV, 'un combat rend la main');
+  assert(SW.stairWalk.rise(T, -2, -0.5) === 0 && SW.stairWalk.rise(T, 2, -0.5) === 1 && SW.stairWalk.rise(T, 0, 0.3) === null && Math.abs(SW.stairWalk.rise(T, -0.855, -0.5, true) - 1 / n) < 1e-9, 'marche, rampe, à côté');
+});
+await test('Remparts à pied : à chaque accès, pousser vers les marches monte, vers la ville redescend ; le corps suit la pierre, marche après marche, du pied au dallage ; le guet arrête toujours', async () => {
+  const SC = await import(SRC + 'sim_core.js'), SW = await import(SRC + 'stair_walk.js'), WS = await import(SRC + 'stair_ward.js'), L = await import(SRC + 'loco.js'), RF = await import(SRC + 'rampart_fx.js'), WP = M.ward_posts, WW = M.ward_wall, ST = M.settlement, IW = M.interact_ward || await import(SRC + 'interact_ward.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Grimpeur' }); SC.installSim(s); const p = s.playerIdx, id0 = getNpc(s, p, {}).entityId, flat = new Float32Array(4096), lay = (q) => { for (let y = q.y - 24; y < q.y + 24; y++) for (let x = q.x - 24; x < q.x + 24; x++) flat[((y & 63) << 6) | (x & 63)] = M.relief.heightAt(s.grid, x, y); }; let n = 0, towers = 0, pal = 0;
+  for (const [id, t] of ST.SETTLEMENTS.entries()) {
+    const P = WP.postsOf(s, id); (s.wd.perm || (s.wd.perm = {}))[id] = s.day;
+    for (const q of P.ups.slice(0, 6)) {
+      for (const k in s.wd.up) WW.goDown(s, +k); setNpc(s, p, { gridX: q.x, gridY: q.y, posture: 0 }); const T = q.k === 'tower', to = T ? q.top : q.acc.foot, d = [Math.sign(Math.round((to[0] - q.x) * 2)), Math.sign(Math.round((to[1] - q.y) * 2))], b = WS.bumpWard(s, p, ...d), name = `${t.name} ${q.k} ${q.x},${q.y}`;
+      const away = WS.bumpWard(s, p, -d[0], -d[1]); assert(!away, name + ' : s\'éloigner ne monte pas'); if (!T) { const e = [q.x + Math.sign(Math.round((q.acc.land[0] - q.acc.foot[0]) * 2)), q.y + Math.sign(Math.round((q.acc.land[1] - q.acc.foot[1]) * 2))], w = M.rampart.outward(q.acc); setNpc(s, p, { gridX: e[0], gridY: e[1] }); if (Math.max(Math.abs(w[0]), Math.abs(w[1])) > 0.9 || Math.min(Math.abs(w[0]), Math.abs(w[1])) > 0.6) assert(WS.bumpWard(s, p, Math.round(w[0]), Math.round(w[1])), name + ' : une case plus loin, droit contre le mur, il monte aussi'); setNpc(s, p, { gridX: q.x, gridY: q.y }); } if (!b) continue; assert(b.it.sub === 'up', name); n++; if (T) towers++; if (P.M && q.acc && q.acc.p.k === 'pal') pal++; lay(q); const g0 = () => L.groundSmooth(flat, m.position.x, m.position.z);
+      const m = { position: { x: q.x * 2, y: L.groundSmooth(flat, q.x * 2, q.y * 2), z: q.y * 2, set(a, c, e) { this.x = a; this.y = c; this.z = e; } }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ' }, userData: { entityId: id0 }, visible: true, parent: {} }, app = { state: s, ctx: { hmap: flat, grid: s.grid, entityMeshes: new Map([[id0, m]]) } };
+      const walk = (W, go) => { let w = 0, y1 = 0, f = 0; SW.stairWalk(app, m, W, go); for (; f < 600 && app.stairV; f++) { SW.stairWalk.step(app, 1 / 30); const cy = RF.stepRampartFx(app, 1 / 30), e = getNpc(s, p, {}), o = { ...m.position }; L.stepLocomotion(m, e.gridX * 2, e.gridY * 2, 1 / 30, flat); w = Math.max(w, Math.hypot(m.position.x - o.x, m.position.y - o.y, m.position.z - o.z)); y1 = Math.max(y1, m.position.y); assert(Number.isFinite(cy), name + ' : caméra'); } return { w, y1, f }; };
+      const it = b.it, W = WS.wardStair.way(app, P, id, q, true, -1); assert(W, name + ' : un chemin'); const a = walk(W, () => IW.useWard(s, p, it)); assert(WW.upOf(s, p) && a.w < 0.13 && a.f < 400, name + ' : monté sans saut ' + JSON.stringify(a));
+      const y = m.position.y - g0(); let w = 0; for (let k = 0; k < 60; k++) { RF.stepRampartFx(app, 1 / 30); const e = getNpc(s, p, {}), o = { ...m.position }; L.stepLocomotion(m, e.gridX * 2, e.gridY * 2, 1 / 30, flat); w = Math.max(w, Math.abs(m.position.y - o.y), Math.hypot(m.position.x - o.x, m.position.z - o.z) - 0.06); } assert(y > 0.9 && w < 0.09, name + ' : en haut, la marche reprend sans à-coup ' + [y, w]);
+      const u = WW.upOf(s, p), o = T ? null : P.M.pos[u.k], g = T ? [q.x - getNpc(s, p, {}).gridX, q.y - getNpc(s, p, {}).gridY] : [Math.sin(o.p.rot), Math.cos(o.p.rot)], c = WS.bumpWard(s, p, Math.sign(Math.round(g[0] * 2)), Math.sign(Math.round(g[1] * 2))); assert(c && c.opt === 'w_down', name + ' : vers la ville, il redescend');
+      RF.stepRampartFx.drop(app, m); const z = walk(WS.wardStair.way(app, P, id, T ? q : WW.goDown.exit(P, u.k), false, u.k), () => IW.useWard(s, p, c.it, c.opt)); assert(!WW.upOf(s, p) && z.w < 0.13 && Math.abs(m.position.y - g0()) < 0.1, name + ' : redescendu ' + JSON.stringify(z) + ' ' + (m.position.y - g0()));
+    }
+  }
+  assert(n >= 12 && towers >= 1 && pal >= 1, 'accès essayés : ' + [n, towers, pal]);
+});
+await test('Escaliers des habitants : qui change de niveau dans la pièce ouverte y marche, part ou arrive ; pas quand c\'est le héros qui change d\'étage, ni ailleurs que devant la volée', async () => {
+  const SF = await import(SRC + 'stair_folk.js'), SW = await import(SRC + 'stair_walk.js'), L = await import(SRC + 'loco.js'), FO = M.fold, I = M.interiors, rm = I.ROOMS.find((r) => /tavern/.test(r.type) && r.stair && r.floors.length === 2), { s, p } = await floorWorld(rm); assert(SF && !rm.lv, 'au rez-de-chaussée');
+  const near = rm.free.find((q) => Math.max(Math.abs(q[0] - rm.stair.x), Math.abs(q[1] - rm.stair.y)) === 1), far = rm.free.find((q) => Math.max(Math.abs(q[0] - rm.stair.x), Math.abs(q[1] - rm.stair.y)) > 2), g = spawn(s, { gridX: rm.stair.x, gridY: rm.stair.y, faction: 1, bitFlags: FL.CIVIL | FL.ALIVE }), eid = getNpc(s, g, {}).entityId, app = { state: s, rooms: { A: { r: rm } } }, h = new Float32Array(4096); assert(near && far, 'cases');
+  const m = { position: { x: rm.stair.x * 2, y: 0, z: rm.stair.y * 2, set(a, b, c) { this.x = a; this.y = b; this.z = c; } }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ' }, userData: { entityId: eid }, visible: true }, frame = (k = 1) => { let w = 0; for (; k > 0; k--) { SW.stairWalk.step(app, 1 / 30); const n = getNpc(s, g, {}), o = { ...m.position }; L.stepLocomotion(m, n.gridX * 2, n.gridY * 2, 1 / 30, h); w = Math.max(w, Math.abs(m.position.x - o.x) > 100 ? 0 : Math.hypot(m.position.x - o.x, m.position.y - o.y, m.position.z - o.z)); } return w; }; frame(30);
+  setNpc(s, g, { gridX: FO.foldX(rm.stair.x, 1) }); let w = frame(55); assert(m.userData.vlt && m.userData.vlt.W.folk && m.visible && m.position.y > 0.3 && w < 0.1, 'il monte sous nos yeux : ' + [m.position.y, w]); frame(150); assert(!m.userData.vlt && !m.visible && Math.abs(m.position.x - FO.foldX(rm.stair.x, 1) * 2) < 1, 'en haut, il n\'est plus dans la pièce : ' + m.position.x);
+  setNpc(s, g, { gridX: rm.stair.x }); m.visible = false; frame(3); assert(m.userData.vlt && m.position.y > 1.5, 'il redescend, du haut de la volée : ' + m.position.y); w = frame(170); assert(!m.userData.vlt && Math.abs(m.position.y) < 0.1 && w < 0.12, 'au pied : ' + [m.position.y, w]); m.visible = true;
+  setNpc(s, g, { gridX: FO.foldX(rm.stair.x, 1) }); frame(70); const y1 = m.position.y; setNpc(s, g, { gridX: rm.stair.x }); w = frame(150); assert(y1 > 0.6 && !m.userData.vlt && m.visible && Math.abs(m.position.y) < 0.1 && w < 0.12, 'rappelé en chemin : il redescend à pied, il ne flotte pas : ' + [y1, m.position.y, w]);
+  setNpc(s, g, { gridX: FO.foldX(rm.stair.x, -1) }); frame(50); assert(m.userData.vlt && m.position.y < -0.3, 'à la cave : il s\'enfonce : ' + m.position.y); frame(150); assert(!m.userData.vlt, 'parti');
+  m.visible = true; setNpc(s, g, { gridX: far[0], gridY: far[1] }); frame(2); assert(!m.userData.vlt, 'apparu loin de la volée : pas d\'escalier'); setNpc(s, g, { gridX: rm.stair.x, gridY: rm.stair.y }); frame(60); app.rooms.A = { r: { ...rm, lv: 1 } }; frame(1); setNpc(s, g, { gridX: FO.foldX(rm.stair.x, 0) }); frame(1); assert(!m.userData.vlt, 'le héros change d\'étage : tout le monde change de repère, personne ne marche');
+});
+await test('Mines peuplées : dans chaque mine, dès l\'étage où l\'on arrive, quelqu\'un ou une bête, avec sa raison d\'être ; une vieille partie déjà passée par là aussi ; la nuit, trois jours après, et reprise par d\'autres une fois vidée', async () => {
+  const { SC, s, p, W, go } = await undergroundWorld(), MM = M.mine_map, UN = M.under, MF = M.mine_folk, ML = M.mine_life, ND = await import(SRC + 'needs.js'), FI = await import(SRC + 'fauna_life.js'), at = (U, k = 0) => { const L = []; for (let i = 0; i < s.npcCount; i++) { if (i === p) continue; const n = getNpc(s, i, {}); if (n.bitFlags & FL.ALIVE && UN.depthOf(n.gridX) && (!k || UN.depthOf(n.gridX) === k) && MM.mineAt(s, n.gridX, n.gridY) === U) L.push(i); } return L; };
+  const R = MM.ugOf(s).list.filter((U) => !U.made), tend = () => setNpc(s, p, { hp: 100, hunger: 0, thirst: 0, cold: 0, fatigue: 0 }); assert(R.length >= 5, 'des mines : ' + R.length); const wild = R.filter((U) => U.wild);
+  M.mine_map.ugState(s, wild[1])[MM.UGS.seen] |= ML.MLIFE.seen; // celle-ci a été visitée avant cette version, et elle était vide
+  let people = 0, beasts = 0; for (const U of R) {
+    s.minute = 1400; s.combat = null; tend(); assert(go(U).ok, U.name); const L = at(U, 1), g = W.gateOf(U), near = Math.min(...L.map((i) => { const n = getNpc(s, i, {}); return Math.hypot(n.gridX - g[0], n.gridY - g[1]); })); // 23 h 20 : même la nuit
+    assert(L.length >= 1 && near <= 20, `${U.name} (${U.wild ? ML.fateOf(s, U) : 'active'}) vide à l'arrivée : ${L.length}, au plus près ${near}`);
+    for (const i of at(U)) { const e = s.ext[i], b = getNpc(s, i, {}).bitFlags & FL.BEAST; if (b) beasts++; else people++; if (U.wild) { const c = M.causes.causeOf(s, i); assert(c && c.line.includes('sous terre'), 'une raison d\'être : ' + (c && c.line)); } else assert(e.mj || e.kind, 'métier ou bête'); }
+    if (U.wild && ML.fateOf(s, U) !== 'dead') assert(at(U, 1).some((i) => s.ext[i].pit === U.key && s.ext[i].mj === 'hewer') && M.mine_props.propsOf(U).frames.some((f) => f[5] === 2), 'des mineurs sans maître et leur lampe : ' + U.name);
+    const n = at(U).length; go(U); assert(at(U).length === n, 'une seule fois');
+  }
+  assert(people >= 2 && beasts >= R.length, 'gens et bêtes : ' + [people, beasts]); const U0 = wild.find((U) => ML.fateOf(s, U) !== 'dead') || wild[0], o = W.mouthOf(s, U0); setNpc(s, p, { gridX: o[0] + 200 * (o[0] > 0 ? -1 : 1), gridY: o[1] }); tend(); s.combat = null; const was = new Map(R.map((U) => [U, at(U).length]));
+  for (let d = 0; d < 3; d++) { for (let h = 0; h < 24; h++) { s.minute = h * 60; if (!h) s.day++; MF.stepDwell(s, ML.fateOf); ND.stepNeeds(s); FI.stepFaunaHour(s, M.causes.groupsOf(s, true), s.w.cz.g, h); M.mine_crew.stepMineCrew(s, 1); } }
+  for (const U of wild) assert(at(U).length >= was.get(U) - 1 && at(U).every((i) => getNpc(s, i, {}).hunger < 200), `trois jours après, ${U.name} vit encore : ${was.get(U)} -> ${at(U).length}`);
+  for (const i of at(U0)) setNpc(s, i, { hp: 0, bitFlags: (getNpc(s, i, {}).bitFlags & ~FL.ALIVE) | FL.DEAD }); let d = 0; for (; d < 40 && !at(U0).length; d++) { s.day++; MF.stepDwell(s, ML.fateOf); } assert(at(U0).length > 0 && d > 0, 'une mine vidée est reprise : ' + d + ' jours');
+  const U1 = wild.find((U) => U !== U0 && ML.fateOf(s, U) !== 'dead') || wild.find((U) => U !== U0); tend(); s.combat = null; assert(go(U1).ok, U1.name); const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes); // quitté au fond, repris au fond
+  M.collide.installCollide(b, M.grid.getCell); SC.installSim(b); const low = (w) => { const L = []; for (let i = 0; i < w.npcCount; i++) { const n = getNpc(w, i, {}); if (i !== p && n.bitFlags & FL.ALIVE && UN.depthOf(n.gridX) && MM.mineAt(w, n.gridX, n.gridY) && MM.mineAt(w, n.gridX, n.gridY).key === U1.key) L.push(i); } return L; }, n0 = low(s);
+  assert(UN.depthOf(getNpc(b, p).gridX) === 1 && low(b) + '' === n0 + '' && n0.every((i) => b.ext[i].pit === s.ext[i].pit && b.ext[i].calm === s.ext[i].calm), 'rechargé : les mêmes, au même endroit'); for (let k = 0; k < 600; k++) { SC.simTick(b); if (k % 100 === 0) setNpc(b, p, { hp: 100, hunger: 0, thirst: 0 }); } assert(low(b).length >= n0.length - 1, 'une heure plus tard, ils y sont : ' + [n0.length, low(b).length]);
 });
 // <<< tests mines du sous-sol
 // >>> tests textile

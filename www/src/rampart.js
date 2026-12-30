@@ -11,8 +11,8 @@ import { shapeOf } from './shape.js';
 const C = 2, TAU = Math.PI * 2, R2 = Math.hypot;
 // Cotes des modèles (scripts/decor/walls.mjs, ramparts.mjs), en repère du jeu (+z : le bourg) : z du milieu du chemin par sorte de pièce ;
 // demi-longueur du passage d'une tour ; échelle du dedans (z où monte le corps), échelle du dehors ; escalier d'un pan (x du pied et du
-// palier avant étirement, z) ; pas entre deux places d'une ronde (cases).
-export const DECK = Object.freeze({ wall: -0.05, pal: -0.22, tower: 0, gate: 0.26, through: 1.15, hatch: 0.8, ladder: 1.86, stair: Object.freeze([0.95, -0.9, 0.64]), step: 0.8, every: 6 });
+// palier avant étirement, z) ; ses marches (x du premier nez, x du bout, combien), les gradins d'une palissade (z) ; pas entre deux places d'une ronde (cases).
+export const DECK = Object.freeze({ wall: -0.05, pal: -0.22, tower: 0, gate: 0.26, through: 1.15, hatch: 0.8, ladder: 1.86, stair: Object.freeze([0.95, -0.9, 0.64]), flight: Object.freeze([0.82, -0.8, 9]), bank: Object.freeze([0.62, -0.235, 3]), step: 0.8, every: 6 });
 const STAIR = 'castle_wall_z5', PLAIN = 'castle_wall_walk';
 const perch = (k, sy = 1) => ((shapeOf(k) || {}).perch || 0) * sy;
 const K = (x, y) => (x + 4096) * 8192 + (y + 4096);
@@ -171,3 +171,5 @@ export function routeTo(a, b, hiA = 0, hiB = 0) {
 // Durée d'un chemin, en pas de simulation : 1,25 m/s à pied, 0,9 m/s à l'échelle.
 export function routeTicks(from, R) { let n = 0, p = from; for (const q of R) { n += R2(q[0] - p[0], q[1] - p[1]) * C / 1.25 + Math.abs(q[2] - p[2]) / 0.9 * (q[3] ? 1 : 0.4); p = q; } return Math.max(6, Math.round(n * 10)); }
 rampartOf.key = K; rampartOf.top = () => perch('watchtower_z2'); rampartOf.TAU = TAU;
+// La volée d'un accès, lue sur le modèle : les marches d'un pan, les gradins de terre d'une palissade (stair_walk.js, rampart_fx.js).
+rampartOf.steps = (A) => { const p = A.p, pal = p.k === 'pal', [a, b, n] = pal ? DECK.bank : DECK.flight, at = (v) => (pal ? placeAt(p, 0, v) : placeAt(p, v * p.sx, DECK.stair[2])).map((c) => c * C); return A.st || (A.st = { a: at(a), b: at(b), n, w: pal ? 1.05 : 0.34 }); };

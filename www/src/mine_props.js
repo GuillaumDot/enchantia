@@ -3,7 +3,7 @@
 // salles, au coin, de quoi vivre et travailler : berline, caisses, tonneau, éboulis, vieux os. Seul le coin d'une salle est occupé, jamais un
 // passage : la case d'un objet est fermée (mine_map.cellAt), et l'objet s'en va quand une galerie s'ouvre à cet endroit. Refait quand la mine change.
 import { hash2D } from './state.js';
-import { ugOf, mineAt } from './mine_map.js';
+import { ugOf, mineAt, UGS } from './mine_map.js';
 import { planCell, CK } from './mine_plan.js';
 import { underX, depthOf } from './under.js';
 
@@ -31,7 +31,7 @@ export function propsOf(U) {
         const open = D4.filter(([dx, dy]) => dug(U, x + dx, y + dy)); if (open.length !== 2 || !dug(U, x + open[0][0] + open[1][0], y + open[0][1] + open[1][1]) || nearShaft(U, x, y)) return; // un vrai coin, et loin de la descenderie
         const L = U.wild ? WILD : WORK; R.things.push({ x, y, k: p.k, kind: L[((h >>> 9) + q) % L.length], rot: Math.atan2(open[0][0] + open[1][0], open[0][1] + open[1][1]) }); R.solid.add(ugOf.K(x, y));
       });
-      if (!U.wild) { const c = planCell(m, (a0 + a1) / 2, (b0 + b1) / 2); R.frames.push([underX(c[0], p.k), c[1], ...dir(1, 0), 0, 2]); } // une lampe pend au milieu de la salle
+      if (!U.wild || (p.k === 1 && !R.lit && U.st && U.st[UGS.seen] & 4)) { R.lit = 1; const c = planCell(m, (a0 + a1) / 2, (b0 + b1) / 2); R.frames.push([underX(c[0], p.k), c[1], ...dir(1, 0), 0, 2]); } // une lampe pend au milieu de la salle
     }
   });
   let n = 0; for (; n < 40; n++) { const a = planCell(m, n, 0), b = planCell(m, n, 1), t = [a, b].map((c) => U.at.get(ugOf.K(underX(c[0], 1), c[1]))); if (!t[0] || !t[1] || t[0] === CK.shaft || t[1] === CK.shaft) break; } // la voie, de la bouche au bout de la galerie de roulage
