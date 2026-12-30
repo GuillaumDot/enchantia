@@ -61,7 +61,7 @@ function* roadside(s, rng) { // une charrette a versé sur le bas-côté, loin d
 }
 
 // Chaque départ rend ses cases possibles, dans un ordre tiré par la graine : la première qui convient est la bonne.
-const FIND = { ...FIND2,
+const FIND = { // ceux de start_sites2.js se lisent à l'appel (FIND2) : les deux fichiers s'importent l'un l'autre
   * slum(s, rng) {
     for (const T of HOME.filter((t) => t.kind === 'city')) {
       const inn = T.lots.filter((l) => l.loc === 'tavern'), low = T.lots.filter((l) => l.q === 'low'), quay = [];
@@ -115,7 +115,7 @@ export function pickScene(s, salt = 0, only = -1) {
   const rng = createPrng((s.seed ^ 0x57a27 ^ Math.imul(salt | 0, 0x9e3779b1) ^ (only >= COMMON ? Math.imul(only, 0x1f123bb5) : 0)) >>> 0), k0 = only >= 0 ? only : Math.floor(rng() * COMMON);
   for (let j = 0; j < (only >= 0 ? 1 : COMMON); j++) {
     const k = only >= 0 ? only : (k0 + j) % COMMON;
-    for (const lax of START_KINDS[k] === 'hermit' ? [0, 1] : [0]) { let left = 90; for (const c of FIND[START_KINDS[k]](s, rng, lax, KIT)) { // lax : ni borne ni puits près des champs, l'ermite se repère au toit de la ferme
+    for (const lax of START_KINDS[k] === 'hermit' ? [0, 1] : [0]) { let left = 90; for (const c of (FIND[START_KINDS[k]] || FIND2[START_KINDS[k]])(s, rng, lax, KIT)) { // lax : ni borne ni puits près des champs, l'ermite se repère au toit de la ferme
       if (--left < 0) break; if (k >= COMMON && landZ(s, c.x, c.y) > 2) continue; // jamais au milieu des monstres : deux premières zones, quel que soit le bourg
       const mark = c.cart ? { k: 'prop_cart', x: c.cart[0], y: c.cart[1], d: Math.hypot(c.cart[0] - c.x, c.cart[1] - c.y), fr: 'd\'une charrette' } : markNear(c.x, c.y) || (lax || c.hay ? roof(c) : null) || (c.any ? { k: 'place', x: c.look[0], y: c.look[1], d: 2, fr: 'de là' } : null); if (!mark) continue;
       const e = c.yaw !== undefined ? { yaw: c.yaw, from: null, d: ENTRY.far } : entryOf(s, c.x, c.y, c.look || [mark.x, mark.y]); if (!e || (e.d < ENTRY.far && left > 45)) continue; // d'abord les places où l'on entre vraiment de loin

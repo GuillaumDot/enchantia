@@ -26,6 +26,7 @@ export const LESSONS = Object.freeze([
   { k: 'hurt', need: (s, v, p) => low(p) && !s.combat && v.t > 60, done: (s, v, p) => !low(p), say: 'Tu es mal en point. Dors, mange, panse-toi : ça ne passera pas tout seul.' },
   { k: 'sleep', need: (s, v, p) => p.fatigue >= LESSON.tired || (v.t > 90 && (s.minute >= 1230 || s.minute < 240)), done: (s, v, p) => !!(p.bitFlags & FL.ASLEEP) || p.fatigue < v.o.fatigue - 40, say: 'Il faudra dormir. Couche-toi à l\'abri avec le bouton de posture : l\'autre bouton dira « Dormir ».' }
 ]);
+const KNOWN = [['act', 'acted'], ['talk', 'talk']].map(([k, seen]) => [LESSONS.findIndex((l) => l.k === k), seen]); // faits d'eux-mêmes, sans qu'une ligne le demande : sus
 
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 function near(s, p, R, ok) { let b = -1, bd = R + 1; for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const n = getNpc(s, i, N), d = cheb(n, p); if (d < bd && (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.COMBAT)) === FL.ALIVE && ok(n, s.ext[i] || {})) { bd = d; b = i; } } return b; }
@@ -35,7 +36,7 @@ const foeNear = (s, p) => near(s, p, LESSON.foe, (n, e) => !e.tamed && !(e.calm 
 const T = (s) => { const w = transientOf(s); return w.les || (w.les = { q: [], cur: -1, mem: '', line: '', at: 0, next: LESSON.calm, o: null, wait: {} }); };
 export function lessons(s, v) {
   if (s.settings.les === undefined || s.playerIdx < 0) return '';
-  const off = s.settings.hints === false, L = T(s), p = getNpc(s, s.playerIdx, P), age = v.t - L.at; v.o = L.o; if (off) L.cur = -1; // conseils coupés : plus de geste, mais ses souvenirs lui reviennent
+  const off = s.settings.hints === false, L = T(s), p = getNpc(s, s.playerIdx, P), age = v.t - L.at; v.o = L.o; for (const k of KNOWN) if (v[k[1]]) s.settings.les |= 1 << k[0]; if (off) L.cur = -1; // conseils coupés : plus de geste, mais ses souvenirs lui reviennent
   if (L.cur >= 0) { // une ligne est là : faite, elle s'en va ; restée trop longtemps ou plus de saison, elle reviendra
     const l = LESSONS[L.cur], ok = l.done(s, v, p); if (ok) s.settings.les |= 1 << L.cur;
     if (!ok && age < LESSON.show && !(s.combat && !l.hot) && (age < LESSON.seen || l.need(s, v, p))) return L.line;

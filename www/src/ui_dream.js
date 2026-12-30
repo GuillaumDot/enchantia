@@ -80,9 +80,9 @@ export function dreamHero(root, o, hero) {
     }
     if (!over) fall(seen);
   }
-  async function fall(seen) { // le vrai monde perce : il tombe, tout noircit, un son, et l'on devine où l'on est
-    if (over) return; const c = cleanHero(dreamOf(hero, o.salt, seen), o.salt); if (net) return door(c); over = true; const L = lifeOf(c.fate.life), born = o.bear && o.bear(c); tidy(); say(''); el.dataset.step = 'fall';
-    if (o.fell) o.fell(); el.classList.add('dark'); await D.fall(); leave(); playUi(L.cue[0], L.cue[1]); say(L.line); await wait(1700); if (o.begin) o.begin(c, born);
+  async function fall(seen) { // le vrai monde perce : il tombe, tout noircit, un son, et l'on devine où l'on est (le lieu trouvé : toutes les graines n'ont pas une vieille mine)
+    if (over) return; const c = cleanHero(dreamOf(hero, o.salt, seen), o.salt); if (net) return door(c); over = true; const born = o.bear && o.bear(c); tidy(); say(''); el.dataset.step = 'fall'; const there = born && Promise.resolve(born).then((w) => lifeOf(w && w.start && w.start.kind), () => null);
+    if (o.fell) o.fell(); el.classList.add('dark'); await D.fall(); const L = (there && await Promise.race([there, wait(4000)])) || lifeOf(c.fate.life); leave(); playUi(L.cue[0], L.cue[1]); say(L.line); await wait(1700); if (o.begin) o.begin(c, born);
   }
   function door(c) { // LINK(online_play) : la fiche est faite, l'autre monde l'attend ; netPlay.knock cherche l'île, puis la page se recharge sur elle
     tidy(); el.dataset.step = 'door'; D.look('body'); say(SAY.door); const code = h('input', 'dr-name dr-code', foot), go = h('button', 'dr-go', foot, 'Frapper');

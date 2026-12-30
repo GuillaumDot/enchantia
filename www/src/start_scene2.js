@@ -72,8 +72,9 @@ export const LATE2 = {
   },
   blaze(s, sc, K) { // ceux qui vivaient là sont dehors, pieds nus dans la rue
     const l = SETTLEMENTS[sc.town].lots[sc.lot], taken = [], home = (n, e) => n.faction === 1 && !!(e.house || e.home) && Math.hypot((e.house || e.home)[0] - l.x, (e.house || e.home)[1] - l.y) <= 4;
-    for (const i of nearest(s, sc.x, sc.y, home).slice(0, 3)) { const at = K.cell(s, sc, sc.x, sc.y, 2, 4, 141, taken); if (at) { place(s, i, at); if (sc.says === undefined) sc.says = i; } }
-    markZone(s, s.playerIdx, 0, { tear: 1 }); LATE2.fresh(s);
+    let L = nearest(s, sc.x, sc.y, home).slice(0, 3); if (!L.length) { sc.near = 1; L = nearest(s, sc.x, sc.y, (n, e, i) => n.faction === 1 && e.town === sc.town && !isGuard(s, i, n)).slice(0, 2); } // maison vide : les voisins
+    for (const i of L) { const at = K.cell(s, sc, sc.x, sc.y, 2, 4, 141, taken); if (at) { place(s, i, at); if (sc.says === undefined) sc.says = i; } }
+    markZone(s, s.playerIdx, 0, { tear: 1 });
   },
   sewer(s, sc, K) { // au pied de l'échelle ; un sans-toit y dort aussi, sa torche plantée dans la vase
     const q = mouthNear(s, sc.x, sc.y, 6); if (!q) return; passDrain(s, s.playerIdx, q, 'in'); sync(s, sc);
@@ -95,7 +96,7 @@ LATE2.fresh = (s) => { const sc = s.start; if (!sc || sc.kind !== 'blaze') retur
 
 const SAY = { // ce qu'on entend en ouvrant les yeux
   jail: (sc) => (sc.today ? 'Debout. C\'est aujourd\'hui qu\'on te juge.' : 'Debout. Ton tour viendra.'), pit: () => 'Par la flamme… ça respire encore, là-dessous.',
-  master: () => 'Debout, là-dedans ! Mon foin n\'est pas une auberge !', wreck: () => 'Tu vis ? La barque, elle… il n\'y a plus de barque.', blaze: () => 'Ma maison ! De l\'eau ! Vite, de l\'eau !', sewer: () => 'Tu viens de là-haut ? Personne ne descend ici exprès.'
+  master: () => 'Debout, là-dedans ! Mon foin n\'est pas une auberge !', wreck: () => 'Tu vis ? La barque, elle… il n\'y a plus de barque.', blaze: (sc) => (sc.near ? 'Au feu ! ' : 'Ma maison ! ') + 'De l\'eau ! Vite, de l\'eau !', sewer: () => 'Tu viens de là-haut ? Personne ne descend ici exprès.'
 };
 LATE2.words = (s) => { const sc = s.start, f = sc && SAY[sc.kind]; if (!f || !(sc.says >= 0) || sc.says >= s.npcCount) return []; const n = getNpc(s, sc.says, N); return n.bitFlags & FL.ALIVE && !(n.bitFlags & FL.ASLEEP) ? [[sc.says, f(sc)]] : []; };
 LATE2.roofed = (x, y) => !!roomAt(x, y) || x < -1024; // sous un toit ou sous terre : ni neige, ni feu à y poser (start_scene.winter)

@@ -19,7 +19,7 @@ export function dreamBack(s, why, mins = 0) {
   const me = s.playerIdx, e = me >= 0 && s.ext[me], q = e && e.past; if (!q || !(getNpc(s, me, H).bitFlags & FL.ALIVE)) return '';
   const h = hash2D(s.day * 7 + (why === 'faint' ? 3 : 0), me + 11, s.seed ^ 0xd2ea) >>> 0, of = (L, k) => L[(h >>> 9) % L.length].replace('{n}', k);
   if (why === 'faint') return of(FAINT, ''); if (mins < RETURN.mins || h % RETURN.one) return '';
-  const L = [], who = (i) => i >= 0 && i < s.npcCount && s.ext[i] && s.ext[i].nm && getNpc(s, i, N); let n; // l'indice a pu servir à un autre : sans lien, ce n'est plus lui
+  const L = [], who = (i) => i >= 0 && i < s.npcCount && !(getNpc(s, i, N).bitFlags & FL.BEAST) && N; let n; // un humain garde sa place, même mort (memo.js) ; le Livre des Liens, lui, oublie les morts à minuit
   if ((n = who(q[0]))) L.push(of(n.bitFlags & FL.ALIVE ? KIN : GONE, personOf(s, q[0]).first));
   if ((n = who(q[1]))) L.push(of(!(n.bitFlags & FL.ALIVE) ? DEAD : Math.max(Math.abs(n.gridX - H.gridX), Math.abs(n.gridY - H.gridY)) <= RETURN.near ? NEAR : FAR, personOf(s, q[1]).first));
   const T = SETTLEMENTS.find((t) => t.id === q[2]), law = s.soc && s.soc.law && s.soc.law[q[2]]; if (T && law && law[0] > 0) L.push(of(LAW, '').replace('{a}', aP(T.id)).replace('{d}', deP(T.id)));

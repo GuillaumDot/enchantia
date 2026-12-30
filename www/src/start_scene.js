@@ -18,7 +18,7 @@ import { cartsOf } from './caravan.js';
 import { faunaNpc } from './fauna.js';
 import { leaveTrack } from './tracks.js';
 import { zoneGraph } from './zone_graph.js';
-import { LATE2 } from './start_scene2.js'; import { dreamMem } from './dream_mem.js';
+import { LATE2 } from './start_scene2.js'; import { dreamMem } from './dream_mem.js'; import { curfewHero } from './law_watch.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 export const SCENE = Object.freeze({ poor: 3, wolfHp: 0.55, fire: 6, lining: 6, steps: 9 }); // miséreux ; loup : part de vie ; feu de l'hiver (cases) ; chaleur des haillons doublés ; pas des pillards
@@ -80,7 +80,7 @@ function wreck(s, sc) {
   dropAt(s, cx, cy, { wheat: 2, plank: 1, wool: 1 }); return taken;
 }
 const townNear = (x, y) => SETTLEMENTS.filter((t) => t.r > 0).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
-const LATE = { ...LATE2,
+const LATE = {
   convoy(s, sc) {
     const [cx, cy] = sc.cart, T = townNear(cx, cy), taken = wreck(s, sc), w = cell(s, sc, cx, cy, 2, 3, 61, taken), plaza = [Math.round(T.x), Math.round(T.y) + 1];
     if (w) { const i = folk(s, w, { cls: 5, copper: 2, hearth: plaza, wf: [cx, cy], town: T.id }); if (i >= 0) { const n = getNpc(s, i, N); setNpc(s, i, { hp: Math.round(n.maxHp * 0.6), moral: 60 }); markZone(s, i, 2, { cut: 1, blood: 1, tear: 1 }); s.ext[i].inv = {}; s.ext[i].gear = { weapon: 'fists', armor: null }; sc.wit = i; } } // le témoin : un voyageur resté là, à pied, sans rien
@@ -89,12 +89,12 @@ const LATE = { ...LATE2,
   }
 };
 startScene.late = (s) => { // une seule fois, monde neuf ou successeur
-  const sc = s.start, n0 = s.npcCount; if (!sc || sc.done || !s.w) return 0; sc.done = 1; const f = LATE[sc.kind]; if (f) f(s, sc, { cell, folk, wreck }); dreamMem(s); // le lieu, puis ce dont il se souvient
+  const sc = s.start, n0 = s.npcCount; if (!sc || sc.done || !s.w) return 0; sc.done = 1; const f = LATE[sc.kind] || LATE2[sc.kind]; if (f) f(s, sc, { cell, folk, wreck }); dreamMem(s, n0); // le lieu, puis ce dont il se souvient
   for (let i = n0; i < s.npcCount; i++) zoneGraph.stamp(s, i); // nés après installZones : leur zone, leur sous-zone
-  startScene.tracks(s); return f ? 1 : 0;
+  startScene.fresh(s); return f ? 1 : 0;
 };
-startScene.fresh = (s) => { startScene.tracks(s); LATE2.fresh(s); }; // ce qui ne se sauve pas, reposé quand le monde du Worker s'ouvre ici
-startScene.words = LATE2.words;
+startScene.fresh = (s) => { startScene.tracks(s); LATE2.fresh(s); if (s.start && s.start.fate && s.start.town >= 0) curfewHero.spare(s, s.start.town); }; // ce qui ne se sauve pas, reposé quand le monde du Worker s'ouvre ici
+startScene.words = (s) => LATE2.words(s);
 
 startScene.tracks = (s) => { // vers le repaire le plus proche : qui sait lire les traces saura où est passé le reste
   const sc = s.start, T = s.wt && s.wt.tracks; if (!sc || sc.kind !== 'convoy' || !sc.cart) return 0;

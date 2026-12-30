@@ -25,9 +25,9 @@ const PLACES = SETTLEMENTS.filter((t) => t.r > 0 && t.locs.length); // la capita
 const COURT = /^(king|consort|prince|dowager|mayor)$/, ELDER = 38; // un vagabond n'est ni fils de roi ni valet du maire ; un parent a l'âge de l'être
 const isGuard = (s, i, n) => ((((s.ext[i] || E0).cls) ?? n.primaryDisc) & 7) === 0;
 
-function pick(s, salt, w, towns, not = -1) { // un habitant qui convient, dans le premier de ces bourgs qui en a un
+function pick(s, salt, w, towns, not, top) { // un habitant qui convient, dans le premier de ces bourgs qui en a un
   const elder = w[0] === 'mother' || w[0] === 'father'; for (const lax of [0, 1, 2]) for (const T of towns) {
-    const L = []; for (let i = 0; i < s.npcCount; i++) {
+    const L = []; for (let i = 0; i < top; i++) {
       const e = s.ext[i] || E0; if (e.town !== T.id || i === s.playerIdx || i === not) continue; const n = getNpc(s, i, N);
       if (!(n.bitFlags & FL.ALIVE) || !(n.bitFlags & FL.CIVIL) || n.bitFlags & (FL.BEAST | FL.PRISON | FL.HOSTILE) || isGuard(s, i, n) || e.job === 'beggar' || COURT.test(e.job || '') || (n.ageLife & 7) < 3) continue; if (lax < 2 && elder && !((e.age | 0) >= ELDER)) continue;
       if ((w[1] >= 0 && personOf(s, i).sex !== w[1]) || (!lax && w[2] && ((e.gear || E0).weapon || 'fists') !== 'fists')) continue; L.push(i);
@@ -37,10 +37,10 @@ function pick(s, salt, w, towns, not = -1) { // un habitant qui convient, dans l
   return -1;
 }
 
-export function dreamMem(s) {
+export function dreamMem(s, top = s.npcCount) { // top : au-delà, les gens que la scène vient de poser autour de lui
   const sc = s.start, f = sc && sc.fate, me = s.playerIdx, e = me >= 0 && s.ext[me]; if (!f || !e || !s.w || e.past) return null;
   const near = PLACES.slice().sort((a, b) => Math.hypot(a.x - sc.x, a.y - sc.y) - Math.hypot(b.x - sc.x, b.y - sc.y)), away = near.filter((t) => t.id !== sc.town), towns = away.length ? away : near;
-  const bind = (w, salt, L, not, lv) => { const i = w ? pick(s, salt, w, L, not) : -1; if (i >= 0) { const h = getNpc(s, i, N); note(s, i, w[0], h.gridX, h.gridY); learn(s, i, lv); } return i; };
+  const bind = (w, salt, L, not, lv) => { const i = w ? pick(s, salt, w, L, not, top) : -1; if (i >= 0) { const h = getNpc(s, i, N); note(s, i, w[0], h.gridX, h.gridY); learn(s, i, lv); } return i; };
   const kin = bind(KIN[f.kin], f.salt, towns, -1, KNOW.life), foe = bind(FOE[f.foe], f.salt ^ 0x51, towns.slice(1).concat(towns.slice(0, 1)), kin, KNOW.name);
   if (kin >= 0 && f.kin < 3) e.parents = [kin]; else if (kin >= 0 && f.kin < 5) s.ext[kin].sib = me; // memo.kinOf, bondOf : le sang se sait. Pas ext.kin : ce serait son parent, qui paie ses repas (needs.payer)
   let tn = -1; const F = FAULT[f.fault]; if (F && sc.kind !== 'jail') { tn = foe >= 0 ? s.ext[foe].town : towns[(hash2D(f.salt, 3, 0x77) >>> 0) % towns.length].id; const S = soc(s), L = S.law[tn] || (S.law[tn] = [0, 0, s.day, 0]); L[0] = Math.max(L[0], F[1]); L[1] += F[2]; L[2] = s.day; (S.wy || (S.wy = {}))[tn] = F[0]; }
