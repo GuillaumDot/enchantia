@@ -13,7 +13,7 @@ const cross = (a, b) => Math.abs(a.x - b.x) * 2 < a.bw + b.bw && a.y > b.y - b.b
 function at(b, k, w, h, B, m) { // la bulle à la place k ; faux si elle n'y tient pas
   const e = m[0] + b.bw / 2, f = w - m[1] - b.bw / 2;
   if (k === 'up') { b.x = Math.max(e, Math.min(f, b.hx)); b.y = b.hy - SPOT.gap - b.up; return b.y - b.bh >= SPOT.top && Math.abs(b.x - b.hx) <= b.bw / 2 + m[b.hx < w / 2 ? 0 : 1] - SPOT.edge; } // une tête sous l'encoche : la bulle, elle, reste à découvert
-  b.x = b.hx + (k === 'r' ? 1 : -1) * (b.hr + SPOT.side + b.bw / 2); b.y = Math.max(SPOT.top + b.bh, Math.min(h - SPOT.foot, b.hy + b.hr + b.bh / 2)); for (const o of B) if (cross(b, o) && o.y < b.hy + b.hr) b.y = Math.min(h - SPOT.foot, o.y + b.bh + 1); // sous l'étiquette, s'il y a de quoi
+  b.x = b.hx + (k === 'r' ? 1 : -1) * (b.hr + SPOT.side + b.bw / 2); b.y = Math.max(SPOT.top + b.bh, Math.min(h - SPOT.foot, b.hy + b.hr + b.bh / 2)); for (const o of B) if (cross(b, o) && (b.first || o.y < b.hy + b.hr)) b.y = Math.min(h - SPOT.foot, o.y + b.bh + 1); // sous l'étiquette, s'il y a de quoi
   return b.x >= e && b.x <= f && Math.abs(b.y - b.bh / 2 - b.hy - b.hr) <= b.bh / 2 + b.hr;
 }
 // La pointe de la bulle, telle qu'elle est posée (en plein glissement aussi) : du bord vers la bouche, ou vers la tête quand elle est au-dessus (sans barrer le prénom : up).
@@ -31,11 +31,15 @@ export function barkSpots(L, w, h, taken, inset) {
   const m = [0, 1].map((i) => Math.max(SPOT.edge, inset ? inset[i] : 0)), B = taken ? [].concat(taken) : [], D = [...L].sort((a, b) => b.hy - a.hy), P = B.slice(); // du plus bas à l'écran (le plus proche) au plus haut : le plus proche garde sa place
   for (const b of D) {
     b.on = 0; b.tl = null; if (b.hx < -SPOT.off || b.hx > w + SPOT.off || b.hy < -SPOT.off || b.hy > h + SPOT.off) continue; // hors de l'écran : rien au bord
-    const out = b.hx > w / 2 ? ['l', 'r'] : ['r', 'l'], T = ['up', ...out]; if (b.side && b.side !== 'up') T.unshift(...T.splice(T.indexOf(b.side), 1));
-    if (b.side && b.side !== 'up' && at(b, 'up', w, h, B, m) && b.y - b.bh >= SPOT.top + 14 && free(b, P)) { b.side = 'up'; b.on = 1; b.tl = tail(b); P.push(b); continue; } // la place est franchement revenue au-dessus
+    const out = b.hx > w / 2 ? ['l', 'r'] : ['r', 'l'], T = b.first ? [...out, 'up'] : ['up', ...out]; if (b.side && b.side !== 'up') T.unshift(...T.splice(T.indexOf(b.side), 1)); // first : à côté d'abord (réplique du dialogue)
+    if (!b.first && b.side && b.side !== 'up' && at(b, 'up', w, h, B, m) && b.y - b.bh >= SPOT.top + 14 && free(b, P)) { b.side = 'up'; b.on = 1; b.tl = tail(b); P.push(b); continue; } // la place est franchement revenue au-dessus
     const k = T.find((c) => at(b, c, w, h, B, m) && (free(b, P) || (c === 'up' && lift(b, P)))) || T.find((c) => at(b, c, w, h, B, m) && free(b, P, true)); // au pire, un coin sous un bouton
     if (k) { b.side = k; b.on = 1; b.tl = tail(b); P.push(b); }
   }
   return L;
 }
 barkSpots.tail = tail;
+// La réplique du dialogue (dlg_spot.js) : une seule bulle, à côté du visage d'abord (elle y reste d'une réplique à l'autre), au-dessus sinon ; on = 0 : aucune place.
+const SAY = barkSpots.SAY = Object.freeze({ min: 184, max: 300, step: 12, slack: 16 }); // largeur de la bulle (px), par crans : elle ne se remet pas en page à chaque image ; slack : de quoi suivre une tête qui bouge
+barkSpots.say = (b, w, h, taken, inset) => { b.first = 1; b.up = 0; return barkSpots([b], w, h, taken, inset)[0]; };
+barkSpots.room = (hx, hr, l, r) => Math.max(SAY.min, Math.min(SAY.max, Math.floor((Math.max(r - hx, hx - l) - hr - SPOT.side - SPOT.edge - SAY.slack) / SAY.step) * SAY.step)); // l, r : la bande libre (bord, colonne des réponses)

@@ -150,16 +150,17 @@ export function stepBarks(b, dt) {
   }
   if (!on.length) { b.hb = null; b.tbT = 0; return; } // les places de l'interface seront relues pour la prochaine parole
   for (const s of showable(on)) { s.on = 0; paint(b, s, dt, w, h); }
-  for (const s of barkSpots(on, w, h, [b.ctx.tagBox, stepBarks.toast(b, hud, dt), ...(b.ctx.hudBoxes || [b.ctx.hudSquad]), ...(b.ctx.slateBox || []), ...stepBarks.hud(b, dt)].filter(Boolean), b.pad)) paint(b, s, dt, w, h);
+  for (const s of barkSpots(on, w, h, [b.ctx.tagBox, stepBarks.toast(b, hud, dt), b.ctx.sayBox, ...(b.ctx.hudBoxes || [b.ctx.hudSquad]), ...(b.ctx.slateBox || []), ...stepBarks.hud(b, dt)].filter(Boolean), b.pad)) paint(b, s, dt, w, h);
 }
 // La bulle serrée sur ses lignes : un texte coupé garderait sinon toute la largeur permise. Mesurée une fois par parole, puis elle éclot.
 function size(s) {
   if (!s.fit) { s.w.classList.remove('in'); const st = s.t.style, r = document.createRange(); st.width = ''; st.maxWidth = glue.widthOf(s.text) + 'px'; r.selectNodeContents(s.t); const q = r.getBoundingClientRect().width; if (q > 0) st.width = Math.ceil(q) + 'px'; }
   s.bw = s.d.offsetWidth || 1; s.bh = s.d.offsetHeight; if (!s.fit) { s.fit = 1; s.w.classList.add('in'); }
 }
-// Posée à sa place : collée à la tête ; quand la place change (au-dessus, à côté), elle y glisse. Elle entre et sort en fondu.
+// Posée à sa place : collée à la tête ; quand la place change (au-dessus, à côté), elle y glisse. Elle entre et sort en fondu ; sans place (sous la
+// réplique d'un dialogue, ctx.sayBox, lue à chaque image : dlg_spot.js), elle s'efface trois fois plus vite.
 function paint(b, s, dt, w, h) {
-  const st = s.d.style; s.vis = Math.max(0, Math.min(1, s.vis + (s.on && s.life > READ.out ? dt / READ.in : -dt / READ.out)));
+  const st = s.d.style; s.vis = Math.max(0, Math.min(1, s.vis + (s.on && s.life > READ.out ? dt / READ.in : -dt / READ.out * (s.on ? 1 : 3))));
   if (s.on) { const k = s.put ? 1 - Math.exp(-dt * READ.glide) : 1; if (!s.put) s.gx = s.gy = 0; s.gx += (s.x - s.hx - s.gx) * k; s.gy += (s.y - s.hy - s.gy) * k; s.put = 1; }
   if (!s.on && (s.hx < -30 || s.hx > w + 30 || s.hy < -30 || s.hy > h + 30)) s.vis = 0; // il est sorti de l'écran : rien ne reste au bord
   st.opacity = s.vis.toFixed(2); if (!s.vis || !s.put) { if (!s.on) s.put = 0; return; }
@@ -169,7 +170,7 @@ function paint(b, s, dt, w, h) {
 // Ce que l'interface occupe déjà (portrait, Sceau, boutons du pouce, réplique et réponses d'un dialogue ouvert) : une parole ne passe pas dessous. Relu deux fois par seconde.
 stepBarks.hud = (b, dt) => {
   if (b.hb && (b.hbT -= dt) > 0) return b.hb; b.hbT = 0.5; b.hb = []; const p = getComputedStyle(b.layer); b.pad = [p.paddingLeft, p.paddingRight].map((v) => Math.max(SPOT.edge, parseFloat(v) || 0));
-  for (const e of document.querySelectorAll('#hud .hud-hero .pp-face, #hud .hud-seal, #hud .hud-minimap, #hud .hud-cluster > *, #hud .hud-left > *, .dlg.on > *')) {
+  for (const e of document.querySelectorAll('#hud .hud-hero .pp-face, #hud .hud-seal, #hud .hud-minimap, #hud .hud-cluster > *, #hud .hud-left > *, .dlg.on > :not(.pin)')) {
     const r = e.getBoundingClientRect(); if (r.width < 9 || r.height < 9) continue; const c = getComputedStyle(e); if (c.visibility !== 'hidden' && +c.opacity > 0.1) b.hb.push({ x: r.left + r.width / 2, y: r.bottom, bw: r.width, bh: r.height, soft: !e.closest('.dlg') });
   }
   return b.hb;

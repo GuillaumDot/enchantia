@@ -2,7 +2,7 @@
 // tools/pw/use.mjs — Se servir d'un objet comme au doigt, dans une vraie partie : le héros est posé devant une caisse, une enclume, une table
 // d'alchimie, un étal tenu…, le bouton est touché pour de vrai (écran tactile), le choix aussi, puis on regarde ce qui reste ouvert 1,5 s après.
 //   node tools/pw/use.mjs                              crate barrel stall anvil alch, par le bouton du contexte
-//   node tools/pw/use.mjs stall anvil --by ctx,tag,grip  chaque chemin : bouton du contexte, étiquette au-dessus de l'objet, bouton Action
+//   node tools/pw/use.mjs stall anvil --by ctx,grip      chaque chemin : bouton du contexte, bouton Action (plus d'étiquette au-dessus d'un objet : PR « écran allégé »)
 //   node tools/pw/use.mjs tree rock                      sans hache ni pioche : aucun geste, et le bandeau dit ce qui manque
 //   node tools/pw/use.mjs crate alch@40,176 anvil@77,-184  chaque sorte à son lieu, dans la même partie (le lancement prend 1 à 3 min)
 //   node tools/pw/use.mjs crate --shot /tmp/cap --dpr 2  une capture par objet, avant de toucher (marqueur) et après (fenêtre)

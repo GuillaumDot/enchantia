@@ -1974,6 +1974,12 @@ CORE.push('relief_flats'); ALL.push('relief_flats');
 Object.assign(EXPORTS, {
   relief_flats: 'GROUND DISCS natural levelOf flatsAt' });
 // <<< replats du relief
+// >>> dialogue ancré : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('dlg_spot', 'ui_solo');
+Object.assign(EXPORTS, {
+  dlg_spot: 'placeSay',
+  ui_solo: 'stepSolo' });
+// <<< dialogue ancré
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -20311,6 +20317,30 @@ await test('Souffle et en ligne : l\'invité garde son corps, son heure et sa vi
   H.closeHost(s); assert(!s.host || !s.host.ids.size, 'île fermée');
 });
 // <<< tests du souffle
+// >>> tests de l'écran allégé
+await test('Écran allégé : rien au-dessus d\'un objet visé ; la réplique du dialogue se pose à côté de la tête de celui qui parle, hors des réponses ; une seule fenêtre flottante à la fois', async () => {
+  const { SPOT, barkSpots } = M.bark_spot, W = 844, H = 390, col = { x: 698, y: 390, bw: 292, bh: 390 }, mk = (hx, hy, o = {}) => ({ hx, hy, hr: 20, bw: 300, bh: 84, side: '', ...o });
+  const hit = (b, o) => Math.abs(b.x - o.x) * 2 < b.bw + o.bw && b.y > o.y - o.bh && b.y - b.bh < o.y, face = (b) => b.y - b.bh <= b.hy + b.hr && b.y >= b.hy + b.hr;
+  const a = barkSpots.say(mk(190, 105), W, H, [col]); assert(a.on && a.side === 'r' && a.x - a.bw / 2 >= a.hx + a.hr && a.x - a.bw / 2 - a.hx - a.hr <= SPOT.side + 1 && !hit(a, col) && face(a) && a.tl, 'à droite du visage, contre lui, hors de la colonne (' + a.side + ')');
+  const a2 = barkSpots.say(mk(190, 105, { bh: 40 }), W, H, [col]); assert(a2.side === 'r', 'une réplique courte reste à côté : elle ne saute pas au-dessus d\'une réponse à l\'autre');
+  const b = barkSpots.say(mk(470, 150), W, H, [col]); assert(b.on && b.side === 'l' && b.x + b.bw / 2 <= b.hx - b.hr && !hit(b, col) && face(b), 'tête près des réponses : de l\'autre côté (' + b.side + ')');
+  const c = barkSpots.say(mk(195, 400, { bw: 300 }), 390, 844, [{ x: 195, y: 844, bw: 390, bh: 330 }]); assert(c.on && c.side === 'up' && c.y <= c.hy - SPOT.gap && c.x - c.bw / 2 >= SPOT.edge && c.x + c.bw / 2 <= 390 - SPOT.edge, 'écran en hauteur : au-dessus de la tête (' + c.side + ')');
+  const tz = { x: 276, y: 92, bw: 362, bh: 44 }, z = barkSpots.say(mk(297, 54, { hr: 31, bw: 216, bh: 85 }), W, H, [col, tz]); assert(z.on && z.side === 'l' && !hit(z, tz) && !hit(z, col) && z.y - z.bh > tz.y && z.y - z.bh <= z.hy + 3 * z.hr, 'gros plan, un cadre à hauteur du visage : la réplique se range dessous, toujours contre lui (' + z.side + ')');
+  const tq = { x: 340, y: 110, bw: 300, bh: 44 }, d = barkSpots.say(mk(190, 105), W, H, [col, tq]); assert(d.on && !hit(d, tq) && !hit(d, col), 'un cadre déjà pris près de lui : la réplique ne passe pas dessous');
+  assert(!barkSpots.say(mk(-60, 105), W, H, [col]).on && !barkSpots.say(mk(700, 105, { bw: 300 }), W, H, [col, { x: 280, y: 390, bw: 560, bh: 390 }]).on, 'tête hors de l\'écran, ou aucune place : pas de bulle (le sous-titre la remplace)');
+  const [u] = barkSpots([{ hx: 400, hy: 200, hr: 6, bw: 180, bh: 46, up: 0, side: '' }], W, H); assert(u.side === 'up', 'une parole hors dialogue reste au-dessus de la tête');
+  const R = barkSpots.room, Y = barkSpots.SAY; assert(R(170, 20, 16, 552) === Y.max && R(100, 20, 16, 200) === Y.min && R(300, 20, 16, 552) % Y.step === 0 && R(300, 20, 16, 552) > Y.min && R(300, 20, 16, 552) < Y.max, 'largeur : ce que laisse le côté le plus large, par crans, entre ' + Y.min + ' et ' + Y.max);
+  const ia = await src('interact_fx'), dg = await src('ui_dialog'), css = (await import(SRC + 'talk_css.js')).DLG_CSS, sp = await src('dlg_spot');
+  assert(/I\.tag\.style\.display = on && !photo && I\.it\.idx !== undefined && !\(app\.dlg && app\.dlg\.src\)/.test(ia), 'un objet visé n\'a plus de panneau : l\'anneau au sol et le bouton suffisent ; un être garde son prénom, sauf menu ouvert');
+  assert(/placeSay\(app, dt\); stepSolo\(app\)/.test(ia) && /barkSpots\.say\(b, w, h, S\.B, S\.pad\)/.test(sp) && /r < W \? 0\.34 : 0\.5/.test(dg), 'branchements : la bulle est posée après le dessin, le sujet du plan laisse sa place à la réplique');
+  assert(css.includes('.dlg-say.pin{position:absolute') && css.includes('.dlg-say:not(.wide) .ken,.dlg-say:not(.wide) .dlg-log{display:none}') && /\.dlg button\{[^}]*min-height:36px/.test(css) && /min\(280px,34vw\)/.test(css), 'dialogue réduit : bulle, fiche et fil repliés, réponses plus serrées');
+  const { stepSolo } = await import(SRC + 'ui_solo.js'), O = { a: 0, b: 0, c: 0 }, shut = [], P = ['a', 'b', 'c'].map((k) => [k, () => !!O[k], () => { O[k] = 0; shut.push(k); }]), ap = {};
+  assert(stepSolo(ap, P) === '' && !shut.length, 'rien d\'ouvert : rien à faire'); O.a = 1; assert(stepSolo(ap, P) === 'a' && !shut.length, 'une seule : elle reste');
+  O.b = 1; assert(stepSolo(ap, P) === 'b' && shut.join() === 'a' && !O.a && O.b, 'une deuxième s\'ouvre : la première se ferme'); O.a = 1; O.c = 1; stepSolo(ap, P); assert(O.a + O.b + O.c === 1 && !O.b, 'jamais deux à la fois (' + shut.join() + ')');
+  O.a = O.b = O.c = 0; stepSolo(ap, P); O.c = 1; stepSolo(ap, P); O.a = 1; assert(stepSolo(ap, P) === 'a' && !O.c, 'l\'ordre d\'ouverture compte, pas celui de la liste');
+  assert(stepSolo.PANES.map((p) => p[0]).join() === 'dlg,loot,squad', 'dialogue, butin, ordres à l\'escouade');
+});
+// <<< tests de l'écran allégé
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
