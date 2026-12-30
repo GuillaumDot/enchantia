@@ -15,7 +15,7 @@ import { loreFr } from './sf_world.js';
 import { isDown } from './combat_body.js';
 
 const N = {}, el = (tag, cls, p, txt) => { const e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; if (p) p.appendChild(e); return e; };
-const SHORT = { quick: 'Vif', strike: 'Franc', heavy: 'Fort', final: 'Décisif', feint: 'Feinte', shove: 'Bouscule', guard: 'Garde', dodge: 'Esquive', shoot: 'Tire', cast: 'Sort', talk: 'Parle', care: 'Se soigne', move: 'Approche', flee: 'S\'enfuit', wait: 'Attend', purse: 'Jette sa bourse', bind: 'Ligote', soothe: 'Apaise' };
+const SHORT = { quick: 'Vif', strike: 'Franc', heavy: 'Fort', final: 'Décisif', feint: 'Feinte', shove: 'Bouscule', guard: 'Garde', dodge: 'Esquive', shoot: 'Tire', cast: 'Sort', talk: 'Parle', care: 'Se soigne', move: 'Approche', flee: 'S\'enfuit', wait: 'Attend', purse: 'Jette sa bourse', bind: 'Ligote', soothe: 'Apaise', help: 'Appelle' };
 const FAM = { att: 'Attaque', def: 'Se garde', pas: 'Bouge', voix: 'Parle', soin: 'Se soigne', rien: 'Attend' };
 export const readWord = (r) => (!r || r.lvl < 1 ? '?' : r.lvl > 1 ? SHORT[r.k] || MOVES[r.k].fr : FAM[r.fam] || '?');
 const CSS = `.sf-hush{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(ellipse at 50% 52%,rgba(0,0,0,0) 42%,rgba(6,4,10,.34) 74%,rgba(4,2,8,.66) 100%)}.sf-hush.on{opacity:1}
@@ -75,6 +75,9 @@ export function breathLine(s, e, A, me) {
   if (e.t === 'sf_chase') return [me(e.d) ? 'foe' : 'dim', `${A(e.idx)} court après ${of(e.d)}`]; if (e.t === 'sf_away') return ['me', e.fn > 1 ? 'Vous les semez enfin' : 'Vous leur échappez'];
   if (e.t === 'sf_purse') return [me(e.idx) ? 'me' : 'dim', `${you(e.idx, 'jetez', 'jette')} ${e.c} cuivre${e.c > 1 ? 's' : ''} par terre${e.by >= 0 ? ` : ${me(e.by) ? 'vous les ramassez' : A(e.by) + ' se baisse'}` : ', personne n\'en veut'}`];
   if (e.t === 'bound') return [me(e.by) ? 'me' : 'dim', `${you(e.by, 'liez', 'lie')} ${me(e.idx) ? 'vos mains' : A(e.idx)}`]; if (e.t === 'sf_tame') return [e.k === 'no' ? 'dim' : 'me', { fed: `${A(e.d)} mange, et vous oublie`, calm: `${A(e.d)} baisse les yeux et s'écarte`, tamed: `${A(e.d)} se range à vos côtés`, no: `${A(e.d)} n'écoute rien` }[e.k] || ''];
+  if (e.t === 'sf_crowd') return e.first || e.k < 0 ? [e.k > 0 ? 'me' : 'foe', e.k > 0 ? 'La foule est avec vous' : 'La foule gronde contre vous'] : null; if (e.t === 'sf_part') return ['dim', `${A(e.d)} baisse les bras`];
+  if (e.t === 'sf_help' && me(e.idx)) return ['me', e.n ? 'Votre cri porte : on vient' : 'Votre cri se perd']; if (e.t === 'sf_bet') return ['dim', e.k === 'on' ? `On parie : ${e.c} cuivres` : `${A(e.a)} empoche ses ${e.c} cuivres de pari`];
+  if (e.t === 'sf_crash') return [me(e.by) ? 'me' : 'dim', `${e.d >= 0 ? A(e.d) + ' renverse' : A(e.by) + ' fait voler'} ${e.le || 'le décor'}${e.el === 'fire' ? ' : les braises se répandent' : e.el === 'water' ? ' : l\'eau se répand' : ''}`];
   if (e.t === 'sf_learn') return ['ally', e.k > 2 ? `Vous lisez ce style à livre ouvert (${loreFr(e.style)})` : e.k > 1 ? `Ce style vous est familier (${loreFr(e.style)})` : `Vous commencez à lire ce style (${loreFr(e.style)})`]; return null;
 }
 export function feedBreathUi(app, ev) { for (const e of ev) if (e.t === 'sf_press' && e.p) pop(app, e.p > 1 ? 'Parfait' : 'Juste'); else if (e.t === 'sf_cut' && e.a === app.state.playerIdx) pop(app, 'Devancé !'); }

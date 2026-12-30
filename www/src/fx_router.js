@@ -87,7 +87,7 @@ export function routeFxEvents(app, ev) {
       m.userData.keepVisible = true; const kind = e.t === 'down' && m.userData.rig ? 'down' : 'die', ag = t.ageLife & 7;
       const go = () => { playAction(m, kind, meshes.get(e.by + 1)); if (ag >= 2) spawnDecal(ctx.vfx, 0, m.position.x, m.position.z + 0.4, 1.6 + gore * 0.3, { gore, ageLife: ag, y: m.position.y }); }; // à terre : jeté sur le dos, il souffre ; mort : il tombe à l'opposé du coup
       if (!fightLate.at(e.idx, go)) go(); // il tombe quand le coup arrive
-    } else if (e.t === 'collapse' && e.x !== undefined) spawnDebris(ctx.phys, e.x * 2, 0.5, e.y * 2, 14, 5);
+    } else if ((e.t === 'collapse' || e.t === 'sf_crash') && e.x !== undefined) spawnDebris(ctx.phys, e.x * 2, 0.5, e.y * 2, 14, 5);
     else if (e.t === 'combat_start' || e.t === 'combat_end') { if (hooks.music) hooks.music(e.t === 'combat_start'); }
     else if (e.t === 'crafted' && (e.idx === s.playerIdx || e.out === 'hidebag')) { // l'habitant qui se lace un sac (pocket.js : stepPocket.sew) fait le geste du héros, et le dit
       const m = meshes.get(e.idx + 1); if (!m || (e.idx !== s.playerIdx && !m.visible)) continue;

@@ -168,7 +168,7 @@ export function envExec(s, cb, slot, idx, act, pv) {
   }
   const to = shoveInto(s, a, d, t); let lethal = false;
   if (ts >= 0) { E.guard[ts] = 0; E.stun[ts] = to.into ? ENV.stun : ENV.stun - 1; }
-  s.events.push({ t: 'shove', a: idx, d: t, ok: true, into: to.into, tick: s.tick });
+  s.events.push({ t: 'shove', a: idx, d: t, ok: true, into: to.into, tick: s.tick }); if (to.into === 'wall' && shoveInto.crash) shoveInto.crash(s, idx, t, to.x, to.y); // l'étal, la caisse, le banc (sf_decor.js)
   if (!to.into) { if (cb && !leave(s, cb, t, to.x, to.y, idx)) return { ok: true, hit: true, kind: 'shove', into: '', lethal: true }; setNpc(s, t, { gridX: to.x, gridY: to.y, actionAnim: 3 }); } // arraché au contact des autres : chacun a son coup gratuit
   if (to.into === 'drop') { if (cb && !leave(s, cb, t, to.x, to.y, idx)) return { ok: true, hit: true, kind: 'shove', into: 'drop', lethal: true }; shoveInto.tumble(s, t, to.x, to.y, idx); lethal = !(getNpc(s, t, O).bitFlags & FL.ALIVE); }
   else if (pv.max) lethal = hurt(s, idx, t, roll(pv.min, pv.max), to.into);

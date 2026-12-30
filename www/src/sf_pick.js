@@ -27,6 +27,7 @@ export const SFICO = Object.freeze({
   flee: svg(`%3Ccircle cx='27' cy='9' r='5.5' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M22 16l9 2 6 8-3 3-6-6-4 8 8 6-3 11-4-1 1-8-9-6-7 9-4-3 9-14 2-7-6 4-2-4z' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M3 14h9M2 22h7' stroke='%23e8d2a0' stroke-width='3' stroke-linecap='round'/%3E`),
   purse: svg(`%3Cpath d='M17 15h14l7 16c1 8-4 12-14 12S9 39 10 31z' fill='%23b07a3a' ${INK}/%3E%3Cpath d='M17 15l-4-9 11 4 11-4-4 9z' fill='%238a5a30' ${INK}/%3E%3Ccircle cx='24' cy='30' r='6' fill='%23f0c060' ${INK}/%3E`),
   bind: svg(`%3Cpath d='M9 7l8 11M39 7l-8 11' stroke='%23efe6d6' stroke-width='8' stroke-linecap='round'/%3E%3Cpath d='M13 20c8-5 14-5 22 0M12 27c8-5 16-5 24 0' fill='none' stroke='%23c49a5a' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M24 30c-7 3-7 12 0 12s7-9 0-12z' fill='none' stroke='%23c49a5a' stroke-width='4'/%3E`),
+  help: svg(`%3Cpath d='M8 20h8l14-10v28L16 28H8z' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M35 17c4 4 4 10 0 14M39 12c7 7 7 17 0 24' fill='none' stroke='%23e8d2a0' stroke-width='3.4' stroke-linecap='round'/%3E`),
   soothe: svg(`%3Cpath d='M5 41c1-12 6-18 14-19l3-9 5 7 9 4 7 7-4 5-10 1-4 7z' fill='%23efe6d6' ${INK}/%3E%3Ccircle cx='31' cy='27' r='1.8' fill='%232a2018'/%3E%3Cpath d='M8 17c4-7 9-9 15-10M4 10c3-4 6-5 10-6' fill='none' stroke='%23e8d2a0' stroke-width='3' stroke-linecap='round'/%3E`),
   shove: svg(`%3Cpath d='M5 19h21v-9l17 14-17 14v-9H5z' fill='%23e8d2a0' ${INK}/%3E`)
 });
@@ -65,7 +66,7 @@ export function sfList(s, me, tg, base, o) {
 function quits(s, me, tg, L) {
   const put = (k, x) => L.push(Object.assign({ key: 'sf:' + k, grp: 'quit', k, label: MOVES[k].fr, ap: 0, icon: 'icon_wait', css: SFICO[k], tip: MOVES[k].tip, off: false }, x)), n = getNpc(s, me, {});
   const b = bindable(s, me); if (b >= 0) put('bind', { key: 'sf:bind:' + b, best: true }); const t = soothable(s, me, tg); if (t >= 0) { const x = tameInfo(s, t, me), p = x.food ? null : Math.round(gazeOdds(s, me, t, x) * 100); put('soothe', { key: 'sf:soothe:' + t, hit: p, best: !!x.food || p >= 35 }); }
-  put('flee', { best: inPeril(s) }); if ((n.copper | 0) >= QUIT.coins * 2 && L.some((a) => a.key === 'talk:yield')) put('purse', {});
+  put('flee', { best: inPeril(s) }); if (!(s.combat.hc > s.combat.round)) put('help', {}); if ((n.copper | 0) >= QUIT.coins * 2 && L.some((a) => a.key === 'talk:yield')) put('purse', {});
 }
 
 const by = (L, k) => L.find((a) => a.k === k);

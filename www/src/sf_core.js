@@ -125,7 +125,7 @@ function after(s, i, t, k, mr, T, r) { // le coup a touché
 }
 function missed(s, i, t, k, mr, T, rep) { // il a paré, esquivé, ou le coup s'est perdu
   if (k !== 'final') addElan(s, i, mr.a < 0 ? mr.a : -1, mr.w || 'manqué'); addElan(s, t, rep === 'guard' || rep === 'dodge' ? Math.max(1, mr.d) : 0, rep === 'dodge' ? 'esquive' : 'parade');
-  if (rep !== 'dodge' || !T || T.dg) return; T.dg = 1; const c = aside(s, t, i); ev(s, 'sf_dodge', { idx: t, a: i, k, x: c ? c[0] : -1, y: c ? c[1] : -1 });
+  if ((k === 'heavy' || k === 'final') && commit.wild) commit.wild(s, i, t); if (rep !== 'dodge' || !T || T.dg) return; T.dg = 1; const c = aside(s, t, i); ev(s, 'sf_dodge', { idx: t, a: i, k, x: c ? c[0] : -1, y: c ? c[1] : -1 });
   if (c) { setNpc(s, t, { gridX: c[0], gridY: c[1], actionAnim: 1 }); face(s, t, i); } if (k === 'heavy' || k === 'shove' || k === 'final') stun(s, i, 3); // emporté par son élan
 }
 // Où l'esquive mène : la case libre qui reste au contact de l'assaillant, la plus proche de son dos.

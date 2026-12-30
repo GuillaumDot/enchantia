@@ -24,7 +24,7 @@ import { footOf, footDiscs, cellShut } from './foot.js';
 const N = {}, OCC = 1 << 20, INT = 1 << 21, COV = 3 << 10, SIDX = 0xff000000, PLACES = [...SETTLEMENTS, ...SITES];
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0;
 const ACC = { tavern: 'prop_barrel', smithy: 'forge_anvil', prison: 'prop_barricade', mill: 'prop_cart', black_market: 'prop_crate_02' }; // town_solid / gfx_town
-export const MOVE = Object.freeze({ leash: 24, cap: 48, say: 8, HERO: 1, KEPT: 2, SEEN: 4, HELD: 8, GONE: 16 }); // laisse : cases au-delà du rayon du lieu ; objets hors place au plus ; pas avant de dire que ça ne vient pas ; HELD : porté à bras (tote.js) ; GONE : dans un sac (obj_use.js)
+export const MOVE = Object.freeze({ leash: 24, cap: 48, say: 8, HERO: 1, KEPT: 2, SEEN: 4, HELD: 8, GONE: 16, FELL: 32 }); // laisse : cases au-delà du rayon du lieu ; objets hors place au plus ; pas avant de dire que ça ne vient pas ; HELD : porté à bras (tote.js) ; GONE : dans un sac (obj_use.js)
 const BY = new Map(), HOME = new Map(), CELLS = new Map(), PLACE = new Map(PLACES.map((t) => [t.id, t]));
 const sd = (s) => (s.grid ? s.grid.seed : s.seed) >>> 0, look = (s, id) => (id >= WILD.base ? wildById(sd(s), id) : BY.get(id)); // objets du dehors : wild_mv.js
 // Cases qu'il ferme chez lui (dehors : wild_solid.js) ; stays : la case reste-t-elle fermée sans ceux que gone(id) désigne ?
@@ -125,7 +125,7 @@ export function shift(s, o, x, y, by = -1, far = 0) {
       if (r) { I.by.delete(o.id); I.src.splice(I.src.indexOf(r), 1); }
       { const gone = (i) => I.by.has(i); for (const c of cellsOf(s, o)) if (stays(s, o, c, gone)) fill(s, kx(c), ky(c)); }
     } else {
-      if (r) { r[1] = x; r[2] = y; } else { r = [o.id, x, y, s.day, 0, look(s, o.id).kc]; I.src.push(r); I.by.set(o.id, r); }
+      if (r) { r[1] = x; r[2] = y; r[4] &= ~MOVE.FELL; } else { r = [o.id, x, y, s.day, 0, look(s, o.id).kc]; I.src.push(r); I.by.set(o.id, r); }
       r.pv = blk(s, o, x, y) ? fill(s, x, y) : -1; r.tk = s.tick; I.at.set(K(x, y), r);
     }
     o.rec = home ? null : r; o.away = !home;

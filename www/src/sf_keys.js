@@ -18,7 +18,7 @@ export function sfKey(app, k) {
   const g = dropAim(app); if (k === 'go') return !!g && combatMoveTo(app, g.x, g.y); if (k === 'use') { if (doUse(app)) sfAnswer(app, 'care'); return true; }
   if (k === 'wait') return sfAnswer(app, 'wait'); const m = k.slice(3), tg = app.tac ? app.tac.tg : -1;
   if (m.startsWith('swap:')) { hapticTap('light'); return sfAnswer(app, 'swap', tg, { set: m.slice(5) }) || true; }
-  const on = /^(bind|soothe):(\d+)$/.exec(m); if (on || m === 'flee' || m === 'purse') { hapticTap('light'); return sfAnswer(app, on ? on[1] : m, on ? +on[2] : -1) || true; }
+  const on = /^(bind|soothe):(\d+)$/.exec(m); if (on || m === 'flee' || m === 'purse' || m === 'help') { hapticTap('light'); return sfAnswer(app, on ? on[1] : m, on ? +on[2] : -1) || true; }
   if (m === 'shove') return doTactic(app, 'shove') || true; hapticTap('light'); return sfAnswer(app, m, tg) || true;
 }
 

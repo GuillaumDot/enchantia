@@ -1751,7 +1751,7 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> souffle : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley', 'sf_quit', 'sf_catch', 'captives'); ALL.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_ui', 'sf_keys', 'sf_body', 'sf_stage', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley', 'sf_quit', 'sf_catch', 'captives');
+CORE.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley', 'sf_quit', 'sf_catch', 'captives', 'sf_crowd', 'sf_crowd_say', 'sf_decor'); ALL.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_ui', 'sf_keys', 'sf_body', 'sf_stage', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley', 'sf_quit', 'sf_catch', 'captives', 'sf_crowd', 'sf_crowd_say', 'sf_decor');
 Object.assign(EXPORTS, {
   sf_moves: 'MOVES ATT DEF CUTS MEET meet worthOf BEAST_FR PACT STYLES',
   sf_mods: 'ELAN breathOf elanOf elanWord addElan habit replyOf moveOf sfMods canAct',
@@ -1773,7 +1773,10 @@ Object.assign(EXPORTS, {
   sf_parley: 'BEG begs',
   sf_quit: 'QUIT stride runWay runAway chase throwPurse quitClose inPeril',
   sf_catch: 'CATCH gazeOdds soothe soothable bindable',
-  captives: 'CAP boundTo captivesOf canBind bind unbind stepCaptives capChoices capChoose guardsBind findBeaten useBeaten' });
+  captives: 'CAP boundTo captivesOf canBind bind unbind stepCaptives capChoices capChoose guardsBind findBeaten useBeaten',
+  sf_crowd: 'CROWD roleOf cease callHelp stepFightCrowd closeCrowd crowdFray',
+  sf_crowd_say: 'LINE say fightLine linkFightLine',
+  sf_decor: 'DECOR crash dueChoices dueChoose' });
 // <<< souffle
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -18898,6 +18901,29 @@ await test('Souffle : apaiser une bête en plein combat ; blessée elle doute, r
   for (let k = 0; k < 40; k++) { const s = await breathWorld(2710 + k, { beast: 0, gap: 1 }); M.sf_core.openBreath(s); setNpc(s, 1, { hp: 20 }); const r = soothe(s, 0, 1); tally[r.k] = (tally[r.k] | 0) + 1; if (r.k === 'calm') { s.combat.br.ph = 'end'; let n = 0; while (s.combat && n++ < 4) M.sf_core.runBreath(s, { k: 'wait', t: -1, via: '' }); assert(!s.combat, 'elle part, le combat finit'); } }
   assert(tally.calm > 6 && tally.no > 6, 'ni sûr ni vain : ' + JSON.stringify(tally));
   const s = await breathWorld(2790, { beast: 0, gap: 1 }); M.sf_core.openBreath(s); s.ext[0].inv = { meat_raw: 9, meat: 9, raw_meat: 9 }; const x = M.taming.tameInfo(s, 1, 0); assert(x, 'un loup s\'apprivoise'); if (x.food) { const D = M.disciplines.D; s.ext[0].d = s.ext[0].d || {}; const r = soothe(s, 0, 1); assert(r.k === 'fed' || r.k === 'tamed', r.k + ' ' + r.text); }
+});
+await test('Souffle : la foule ; chacun selon son caractère fuit, fait cercle, parie, sépare, prend parti, court chercher la garde', async () => {
+  const { stepFightCrowd, closeCrowd, callHelp, CROWD } = M.sf_crowd, roles = {}; let bets = 0, paid = 0, parted = 0, came = 0, weigh = 0, told = 0;
+  const town = async (seed, o) => { // douze habitants autour, un garde plus loin
+    const s = await breathWorld(seed, Object.assign({ gap: 1, plain: 1 }, o)), p = getNpc(s, 0, {}), X = p.gridX, Y = p.gridY; for (let k = 0; k < 12; k++) { const a = k * 0.52, i = spawn(s, { gridX: X + Math.round(Math.cos(a) * 8), gridY: Y + Math.round(Math.sin(a) * 8), faction: 1, level: 3, hp: 40, maxHp: 40, bodyFitness: 100, bitFlags: FL.CIVIL | 0, ageLife: 4 }); M.progression.generateUniqueNpcProfile(s, i, seed); setNpc(s, i, { hp: 40, maxHp: 40, copper: 30, level: 3, ageLife: 4 }); s.ext[i].cls = 3; s.ext[i].tmp = (seed + k) % 16; delete s.ext[i].grp; }
+    const g = spawn(s, { gridX: X + 13, gridY: Y + 13, faction: 1, level: 8, hp: 80, maxHp: 80, bodyFitness: 128, ageLife: 4 }); M.progression.generateUniqueNpcProfile(s, g, seed); setNpc(s, g, { hp: 80, maxHp: 80, level: 8, ageLife: 4 }); s.ext[g] = Object.assign(s.ext[g] || {}, { cls: 0, gear: { weapon: 'sword_iron', armor: null }, inv: {} }); return Object.assign(s, { G: g, CX: X, CY: Y });
+  };
+  for (let k = 0; k < 14; k++) {
+    const s = await town(2900 + k, k % 3 ? {} : { beast: 0 }), cop = () => { let c = 0; for (let i = 0; i < s.npcCount; i++) c += getNpc(s, i, {}).copper | 0; return c; }, c0 = cop(); setNpc(s, 0, { hp: 400, maxHp: 400 }); if (k % 3 === 2) { setNpc(s, 1, { faction: 1 }); s.ext[1].feud = s.day + 9; } for (let i = 2; i < 14; i += 3) s.ext[i].gear = { weapon: 'axe_iron', armor: 'chain' }; M.sf_core.openBreath(s); let n = 0, ev = []; s.tick++; stepFightCrowd(s); for (const q of s.combat.wc.L) roles[q[1]] = (roles[q[1]] | 0) + 1;
+    while (s.combat && n++ < 9) { for (let t = 0; t < 25 && s.combat; t++) { s.tick++; stepFightCrowd(s); } if (s.combat && n === 3) { const F = s.combat.wc.L.filter((q) => q[1] === 'ring').map((q) => getNpc(s, q[0], {})); for (const q of F) assert(Math.max(Math.abs(q.gridX - s.CX), Math.abs(q.gridY - s.CY)) < 14, 'le cercle se tient là'); } if (s.combat) M.sf_core.runBreath(s, { k: k % 2 ? 'guard' : 'strike', t: k % 2 ? -1 : 1, via: '' }); ev.push(...s.events); s.events.length = 0; }
+    for (const e of ev) { if (e.t === 'sf_bet') { if (e.k === 'on') bets++; else paid++; } if (e.t === 'sf_part') parted++; if (e.t === 'squad_join' || (e.t === 'sf_part' && e.idx === s.G)) came++; if (e.t === 'sf_crowd') weigh++; } assert(cop() === c0, 'aucune pièce ne naît ni ne se perd'); if (!s.combat) { if (Object.values(s.react || {}).some((r) => r && r.act === 'gawk')) told++; }
+  }
+  assert(roles.ring > 8 && roles.flee > 8 && roles.call >= 2 && (roles.part | 0) + (roles.side | 0) > 1, JSON.stringify(roles)); assert(bets > 0 && weigh > 0, 'paris ' + bets + ', foule ' + weigh); assert(told > 0 && parted + came > 0, JSON.stringify({ told, parted, came, paid }));
+  const s = await town(2950, {}); M.sf_core.openBreath(s); s.tick++; stepFightCrowd(s); const r = callHelp(s, 0); assert(r.ok && r.n >= 1 && s.combat.wc.L.some((q) => q[0] === s.G && q[1] === 'come'), 'le garde vient'); const J = JSON.parse(JSON.stringify(s.combat.wc)); assert(J.L.length === s.combat.wc.L.length, 'gardé avec le combat');
+  const t = { k: 'sfight', at: 2, i: 3, a: [1, 2, 1, 1] }, { fightLine } = M.sf_crowd_say, a = fightLine(s, t, 2), b = fightLine(s, t, 5); assert(/deux brigands/.test(a) && /(trois|quatre) brigands/.test(b), a + ' / ' + b);
+});
+await test('Souffle : le décor prend les coups ; un étal bascule, un brasero verse ses braises, un tonneau son eau ; la casse se paie', async () => {
+  const { crash, dueChoices, dueChoose, DECOR } = M.sf_decor, { objAt, displaced, MOVE, canRest } = M.movables, { SETTLEMENTS } = M.settlement || await import(SRC + 'settlement.js'), kinds = {}; let felled = 0, fire = 0, wet = 0, owed = 0;
+  for (const T of SETTLEMENTS) for (const p of T.props || []) { const k = /stall|brazier|barrel|crate/.exec(p.k); if (!k || (kinds[k[0]] | 0) >= 3) continue; const s = await breathWorld(3100, {}), x = Math.round(p.x), y = Math.round(p.y); M.sf_core.openBreath(s); const o = objAt(s, x, y); if (!o) continue; setNpc(s, 1, { gridX: x - 1, gridY: y }); setNpc(s, 0, { gridX: x - 2, gridY: y }); if (canRest(s, o, x + 1, y)) continue;
+    kinds[k[0]] = (kinds[k[0]] | 0) + 1; const w = spawn(s, { gridX: x + 3, gridY: y + 2, faction: 1, level: 2, hp: 30, maxHp: 30, bodyFitness: 100, ageLife: 4 }); M.progression.generateUniqueNpcProfile(s, w, 7); Object.assign(s.ext[w], { home: [x, y], town: T.id }); const r = crash(s, 0, 1, x, y); assert(r, k[0] + ' emporté'); const q = displaced(s)[0]; assert(q && q[1] === x + 1 && q[4] & MOVE.FELL, 'renversé une case plus loin'); felled++;
+    if (r.el === 'fire') fire++; if (r.el === 'water') wet++; if (r.w >= 0) { owed++; assert(r.due > 0 && s.ext[r.w].csb === r.due, 'dû'); setNpc(s, 0, { copper: 50 }); assert(dueChoices(s, r.w)[0].k === 'csb:pay'); const c = getNpc(s, r.w, {}).copper | 0; dueChoose(s, r.w, 'csb:pay'); assert(getNpc(s, 0, {}).copper === 50 - r.due && getNpc(s, r.w, {}).copper === c + r.due && !dueChoices(s, r.w), 'payé'); }
+    const o2 = objAt(s, x + 1, y); M.movables.shift(s, o2, o2.hx, o2.hy, -1); assert(!displaced(s).length, 'remis en place, il se redresse'); }
+  assert(felled >= 4 && owed > 0, JSON.stringify({ kinds, felled, fire, wet, owed })); const s = await breathWorld(3101, {}); M.sf_core.openBreath(s); s.settings.souffle = false; assert(crash(s, 0, 1, 40, 40) === null, 'ancien combat intact');
 });
 // <<< tests du souffle
 const ok = results.filter((r) => r[0]).length;

@@ -25,6 +25,7 @@ export const MOVES = Object.freeze({
   wait: M('Souffler', 'rien', 0, 0, 1, 0, 'Reprend haleine : un cran d\'élan, un œil plus sûr.'),
   swap: M('Changer d\'arme', 'pas', 1, 0, 1, 1, 'Un temps du souffle. Une main exercée dégaine et frappe d\'un seul geste.'),
   purse: M('Jeter sa bourse', 'voix', 1, 0, 1, 0, 'La moitié de vos pièces par terre : qui vit de la route se baisse, et ne court plus.'),
+  help: M('Appeler à l\'aide', 'voix', 1, 0, 1, 0, 'Votre voix porte loin : les braves du cercle entrent, la garde accourt.'),
   bind: M('Ligoter', 'soin', 5, 0, 1, 0, 'Un vaincu se lie d\'une corde, sinon de ce que vous avez. Il vous suivra.'),
   soothe: M('Apaiser', 'voix', 5, 0, 1, 0, 'Ce qu\'elle aime manger, ou votre voix quand elle doute. Une morsure coupe tout.'),
   gfeign: M('Faire le mort', 'sol', 3, 0, 1, 0, 'L\'ours s\'en va, l\'homme prend la bourse et part. Les loups et les goules, eux, sentent la vie.'),
@@ -48,7 +49,7 @@ export const MEET = Object.freeze({
   shove: { guard: R(28, 1, 2, -1, 'Garde bousculée'), dodge: R(-40, 1, -1, 2, 'Dans le vide'), heavy: R(12, 1, 1, -1, 'En plein élan') },
   shoot: { guard: R(-4, 1, 0, 1, 'Il se couvre'), dodge: R(-26, 1, 0, 1, 'Il s\'écarte'), cast: R(12, 1, 2, -2, 'Avant le sort') }
 });
-const OPEN = R(12, 1, 1, -1, 'À découvert'), NONE = R(0, 1, 1, -1), OPENED = { care: 1, talk: 1, wait: 1, move: 1, flee: 1, purse: 1, bind: 1, soothe: 1 };
+const OPEN = R(12, 1, 1, -1, 'À découvert'), NONE = R(0, 1, 1, -1), OPENED = { care: 1, talk: 1, wait: 1, move: 1, flee: 1, purse: 1, help: 1, bind: 1, soothe: 1 };
 // Le coup a contre la réponse d ('' : on ne sait pas). Toujours un objet.
 export function meet(a, d) { const r = d && MEET[a] && MEET[a][d]; return r || (d && ATT[a] && OPENED[d] ? OPEN : NONE); }
 
