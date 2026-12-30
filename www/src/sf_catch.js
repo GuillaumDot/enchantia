@@ -58,5 +58,5 @@ export function soothable(s, i, tg = -1) {
 export function bindable(s, i) { const cb = s.combat; let b = -1, bd = 3; for (let k = 0; k < cb.n; k++) { const t = cb.slots[k]; if (t === i || !foes(s, i, t) || !/^(far)?$/.test(canBind(s, i, t))) continue; const d = nearOf(s, i, t); if (d < bd) { bd = d; b = t; } } return b; }
 
 // Les gestes de ces deux fichiers, tels que sf_core.js les joue : r (portée en cases, 0 : aucune), dead (sa cible peut être à terre), f (le geste).
-commit.plays = { bind: { r: 1, dead: 1, f: (s, i, a) => { const r = bind(s, i, a.t); if (!r.ok) s.events.push({ t: 'sf_void', idx: i, k: 'bind', why: r.why, tick: s.tick }); } }, soothe: { r: CATCH.voice, f: (s, i, a) => soothe(s, i, a.t) }, purse: { r: 0, f: (s, i) => throwPurse(s, i) } };
+Object.assign(commit.plays, { bind: { r: 1, dead: 1, f: (s, i, a) => { const r = bind(s, i, a.t); if (!r.ok) s.events.push({ t: 'sf_void', idx: i, k: 'bind', why: r.why, tick: s.tick }); } }, soothe: { r: CATCH.voice, f: (s, i, a) => soothe(s, i, a.t) }, purse: { r: 0, f: (s, i) => throwPurse(s, i) } });
 commit.run = runAway;

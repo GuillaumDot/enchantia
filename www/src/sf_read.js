@@ -10,6 +10,7 @@ import { discLevel, D } from './disciplines.js';
 import { rankOf } from './knack.js';
 import { elanOf } from './sf_mods.js';
 import { mistAt } from './strait.js';
+import { SPELLS } from './spells.js';
 
 const FL = MATH_CAPS.FLAGS, A0 = {}, B0 = {};
 export const SIGHT = Object.freeze({ base: 36, rank: 9, lvl: 0.45, traque: 0.25, seen: 7, seenMax: 28, night: 16, mist: 14, far: 3, tired: 10, elan: 3, sly: 0.35, wait: 14, spread: 26, at: [30, 52, 82] });
@@ -35,7 +36,7 @@ const FAM = { att: 'Il attaque', def: 'Il se garde', pas: 'Il bouge', voix: 'Il 
 export function readOf(s, me, t, act) {
   const beast = !!(getNpc(s, t, B0).bitFlags & FL.BEAST), c = clarity(s, me, t), h = (hash2D(t * 7 + me, (s.combat ? s.combat.round : 0) * 131, s.seed) >>> 0) % (SIGHT.spread + 1);
   const v = c + h - (SIGHT.spread >> 1), lvl = v >= SIGHT.at[2] ? 3 : v >= SIGHT.at[1] ? 2 : v >= SIGHT.at[0] ? 1 : 0, lie = act.k === 'feint' && lvl < 3, k = lie ? act.as || 'strike' : act.k, m = MOVES[k];
-  return { lvl, c, k, fam: m.fam === 'ruse' ? 'att' : m.fam, lie, on: lvl >= 3 || act.t === me ? act.t : -1, fr: lvl >= 2 ? (beast ? BEAST_FR[k] : m.fr) : lvl === 1 ? FAM[m.fam === 'ruse' ? 'att' : m.fam] : '?', tell: tellOf(s, t, act, lvl) };
+  return { lvl, c, k, fam: m.fam === 'ruse' ? 'att' : m.fam, lie, on: lvl >= 3 || act.t === me ? act.t : -1, sp: k === 'cast' && lvl >= 2 ? act.sp : '', fr: lvl >= 2 ? (beast ? BEAST_FR[k] : k === 'cast' && SPELLS[act.sp] ? SPELLS[act.sp].fr : m.fr) : lvl === 1 ? FAM[m.fam === 'ruse' ? 'att' : m.fam] : '?', tell: tellOf(s, t, act, lvl) };
 }
 
 // Le langage du corps : une phrase par geste, trois au plus par geste pour ne pas se répéter.
@@ -63,7 +64,7 @@ const WILD = Object.freeze({
   move: ['Il trotte vers vous, le museau bas.'], flee: ['Sa queue tombe, il regarde le large.'], wait: ['Il vous flaire.'], care: ['Il lèche une plaie.'], final: ['Il ne gronde plus.']
 });
 export function tellOf(s, i, act, lvl = 0) {
-  const h = hash2D(i, (s.combat ? s.combat.round : 0) * 17 + 5, s.seed) >>> 0, beast = getNpc(s, i, B0).bitFlags & FL.BEAST;
+  if (act.k === 'cast' && lvl >= 2 && SPELLS[act.sp]) return SPELLS[act.sp].tell + (act.hold ? ' Il retient.' : ''); const h = hash2D(i, (s.combat ? s.combat.round : 0) * 17 + 5, s.seed) >>> 0, beast = getNpc(s, i, B0).bitFlags & FL.BEAST;
   const k = act.k === 'feint' && lvl < 3 && h & 4 ? act.as || 'strike' : act.k, L = (beast && WILD[k]) || TELL[k] || TELL.wait; // une fois sur deux, le corps d'un feinteur se trahit : le héros s'y trompe, pas le joueur attentif
   return L[(h >>> 4) % L.length];
 }

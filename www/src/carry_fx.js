@@ -15,16 +15,16 @@ const GEST = { warn: ['point'], scold: ['shake_head'], plead: ['beg', 'shake_hea
 export const UN_LINES = Object.freeze({
   warn: { blade: ['Rengaine ça, l\'ami.', 'Range ta lame. Tout de suite.', 'Pas d\'arme au clair ici.'], rite: ['Efface ce cercle !', 'Pas de sorcellerie en ville.'],
     torch: ['Éteins ça.'], torch_hay: ['Pas de flamme près du foin !', 'Tu veux tout brûler ?'], blade_threat: ['Halte ! Lâche ton arme !'] },
-  scold: { blade: ['Pas d\'arme dans la maison des dieux !'], rite: ['Sacrilège ! Pas ici !'], torch: ['Les cierges suffisent, ici.'] },
+  scold: { blade: ['Pas d\'arme dans la maison des dieux !'], rite: ['Sacrilège ! Pas ici !'], mark: ['Ces veines… Sors d\'ici !'], torch: ['Les cierges suffisent, ici.'] },
   plead: { blade: ['Range-la, je t\'en prie.', 'Pas de sang aujourd\'hui...'] },
-  back: { blade: ['Doucement...', 'Je ne veux pas d\'ennuis.', 'Hé, calme.'], rite: ['N\'approche pas.'] },
+  back: { blade: ['Doucement...', 'Je ne veux pas d\'ennuis.', 'Hé, calme.'], rite: ['N\'approche pas.'], mark: ['Ses mains… Tu as vu ses mains ?', 'Ne me touche pas.'] },
   flee: { blade: ['À l\'aide !', 'Il a sorti une lame !'], rite: ['Un sorcier !', 'Fuyez !'], blade_threat: ['Des brigands !'] },
-  hide: { blade: ['Maman !'], rite: ['Maman, un sorcier !'] },
+  hide: { blade: ['Maman !'], rite: ['Maman, un sorcier !'], mark: ['Maman, il a les veines noires !'] },
   draw: { blade: ['Tu cherches la bagarre ?', 'Viens donc.', 'Moi aussi, j\'en ai une.'] },
   mock: { blade: ['Tu comptes trancher le vent ?', 'Range ça avant de te couper.'], torch: ['Il fait jour, tu sais.', 'Peur du noir, en plein midi ?'] },
   ask: { blade: ['Qu\'est-ce qui se passe ?', 'Un souci ?'], rite: ['Tu prépares quoi, là ?'] },
-  pray: { rite: ['Dieux, protégez-nous.'], blade: ['Que les dieux nous gardent.'] },
-  eye: { rite: ['Fascinant...'] }
+  pray: { rite: ['Dieux, protégez-nous.'], mark: ['La Nuit l\'a touché…'], blade: ['Que les dieux nous gardent.'] },
+  eye: { rite: ['Fascinant...'], mark: [''] }
 });
 const group = (why) => (UN_LINES.warn[why] ? why : /^blade/.test(why) ? 'blade' : /^rite/.test(why) ? 'rite' : /^torch/.test(why) ? 'torch' : why);
 

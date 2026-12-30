@@ -7,12 +7,13 @@ globalThis.ENCHANTIA_SEED = 7;
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1] === undefined || process.argv[i + 1].startsWith('--') ? true : process.argv[i + 1]; };
 const SRC = new URL('../www/src/', import.meta.url).href, imp = (n) => import(SRC + n + '.js');
 const ST = await imp('state'), CB = await imp('combat'), PR = await imp('progression'), CORE = await imp('sf_core'), MV = await imp('sf_moves'), MD = await imp('sf_mind'), MO = await imp('sf_mods'), { MATH_CAPS } = await imp('data_world'), FLOW = await imp('combat_ai');
-await imp('sf_catch'); const FL = MATH_CAPS.FLAGS, N = +arg('n', 160), only = arg('only', '') ? new RegExp(arg('only', ''), 'i') : null;
+await imp('sf_catch'); await imp('sf_world'); await imp('spell_cast'); const DS = await imp('disciplines'); const FL = MATH_CAPS.FLAGS, N = +arg('n', 160), only = arg('only', '') ? new RegExp(arg('only', ''), 'i') : null;
 
 // Un camp : { n, lvl, weapon, armor, hp, fac, beast (0 loup 1 sanglier 2 ours 3 cerf), stage, tmp (tempérament 0-15), off }
 const man = (o = {}) => Object.assign({ n: 1, lvl: 5, weapon: 'sword_iron', armor: null, hp: 60 }, o);
 const wild = (v, o = {}) => Object.assign({ n: 1, lvl: 4, beast: v, stage: 1, hp: [90, 120, 190, 70][v] }, o);
 const CARDS = [
+  ['mage de la Braise contre épée', man({ weapon: 'staff_wood', mage: 'f', c: 32, far: 0 }), man()], ['mage de la Source contre épée', man({ weapon: 'staff_wood', mage: 'e', c: 32 }), man()], ['mage de la Nuit contre épée', man({ weapon: 'dagger_iron', mage: 'n', c: 32 }), man()], ['grand mage contre 3 brigands', man({ lvl: 9, hp: 80, weapon: 'staff_wood', mage: 'f', c: 65 }), man({ n: 3, lvl: 3, hp: 45 })], ['mage de la Braise, six pas', man({ weapon: 'staff_wood', mage: 'f', c: 32 }), man({ far: 6 })], ['mage de la Source, six pas', man({ weapon: 'staff_wood', mage: 'e', c: 32 }), man({ far: 6 })], ['mage de la Nuit, six pas', man({ weapon: 'staff_wood', mage: 'n', c: 32 }), man({ far: 6 })], ['mage couvert par deux épées', man({ n: 3, one: { weapon: 'staff_wood', mage: 'f', c: 32 } }), man({ n: 3 })], ['parchemins contre épée', man({ inv: { sc_spark: 2, sc_sleep: 1 } }), man()], ['mage à couvert (deux gardes)', man({ n: 3, weapon: 'staff_wood', mage: 'f', c: 32 }), man({ n: 3 })],
   ['épée contre épée', man(), man()], ['novice contre garde', man({ lvl: 2, hp: 50 }), man({ lvl: 9, hp: 90, armor: 'chain' })],
   ['dague contre hache', man({ weapon: 'dagger_iron' }), man({ weapon: 'axe_iron' })], ['lance contre espadon', man({ weapon: 'spear_iron' }), man({ weapon: 'greatsword_iron' })],
   ['poings contre poings', man({ weapon: 'fists' }), man({ weapon: 'fists' })], ['épée contre arc', man(), man({ weapon: 'bow_yew', far: 6 })],
@@ -21,11 +22,11 @@ const CARDS = [
 ];
 // En rase campagne : douze cases libres dans les huit sens (rien ne fausse une course).
 const { pathTo } = await imp('collide'), [X0, Y0] = (() => { const s = ST.createWorldState(100); for (let r = 0; r < 900; r += 3) for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, r]]) if ([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].every(([dx, dy]) => { const p = pathTo(s, 40 + a, 40 + b, 40 + a + dx * 12, 40 + b + dy * 12, 24, 0); return p.length === 12; })) return [a, b]; return [0, 0]; })();
-function put(s, o, fac, x) {
-  const ids = []; for (let i = 0; i < o.n; i++) {
+function put(s, O0, fac, x) {
+  const ids = []; for (let i = 0; i < O0.n; i++) { const o = i || !O0.one ? O0 : Object.assign({}, O0, O0.one); // one : le premier n'est pas comme les autres
     const b = o.beast !== undefined, id = ST.dispatchIntent(s, { type: 'spawn', npc: { gridX: X0 + x + (x > 40 ? (o.far | 0) : 0), gridY: Y0 + 40 + i * 2, faction: fac, level: o.lvl, hp: o.hp, maxHp: o.hp, bodyFitness: 128, ageLife: 2, bitFlags: b ? FL.BEAST | FL.HOSTILE : fac ? FL.HOSTILE : ids.length || s.npcCount ? 0 : FL.PLAYER, beastVar: o.beast | 0, stage: o.stage | 0 } });
     if (!b) PR.generateUniqueNpcProfile(s, id, s.seed); ST.setNpc(s, id, { level: o.lvl, hp: o.hp, maxHp: o.hp }); const e = s.ext[id] || (s.ext[id] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
-    if (!b) { e.gear.weapon = o.weapon; e.gear.armor = o.armor; e.gear.off = o.off || null; if (o.weapon.startsWith('bow')) { e.inv.arrow = 40; } if (o.tmp !== undefined) e.tmp = o.tmp; } ids.push(id); if (fac === 0 && id !== s.playerIdx) e.follow = 1;
+    if (!b) { e.gear.weapon = o.weapon; e.gear.armor = o.armor; e.gear.off = o.off || null; if (o.weapon.startsWith('bow')) { e.inv.arrow = 40; } if (o.tmp !== undefined) e.tmp = o.tmp; if (o.mage) { e.ord = o.mage; e.dx = Array(7).fill(0); e.dx[6] = DS.xpFor(o.c || 30); e.dg = ((o.c >= 25 ? 1 : 0) | (o.c >= 50 ? 2 : 0)) << 24; for (const k of { f: ['spark', 'gust', 'bolt'], e: ['ice', 'sleep', 'gust'], n: ['dead', 'leech', 'glow'] }[o.mage]) e.inv['rn_' + k] = 1; } if (o.inv) Object.assign(e.inv, o.inv); } ids.push(id); if (fac === 0 && id !== s.playerIdx) e.follow = 1;
   }
   return ids;
 }

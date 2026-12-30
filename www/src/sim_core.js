@@ -78,7 +78,7 @@ import { installReserve } from './reserve_talk.js'; import { installKnown } from
 import { installFealty, stepFealty, stepFealtyDay } from './fealty_tick.js'; // fidélité de chacun envers qui il sert : rester, défendre, trahir, partir (fealty.js)
 import { stepLevels } from './levels.js'; import { findStair } from './stairs.js'; import { toteOf } from './tote.js'; import { grabbed } from './movables.js';
 import { ugOf } from './mine_map.js'; import { propsOf } from './mine_props.js'; import { peopleMine } from './mine_life.js'; import { useMine } from './mine_walk.js'; import { shift, manStations, stepMineCrew } from './mine_crew.js'; import { depthOf } from './under.js';
-import { smells } from './reserve.js'; import { reactTo } from './hail.js'; import { stepDefeat } from './defeat.js'; import { stepCaptives } from './captives.js'; import './sf_catch.js'; import { stepFightCrowd } from './sf_crowd.js'; import { linkFightLine } from './sf_crowd_say.js'; import './sf_decor.js'; // le héros resté à terre : dépouillé, pris, soigné (defeat.js)
+import { smells } from './reserve.js'; import { reactTo } from './hail.js'; import { stepDefeat } from './defeat.js'; import { stepCaptives } from './captives.js'; import './sf_catch.js'; import { stepFightCrowd } from './sf_crowd.js'; import { linkFightLine } from './sf_crowd_say.js'; import './sf_decor.js'; import './spell_cast.js'; import { stepSpells } from './spell_out.js'; import { markDay, mageFalls } from './mage_order.js'; // le héros resté à terre : dépouillé, pris, soigné (defeat.js)
 import { installViews } from './views_talk.js'; import { stepViewsDay } from './views_feed.js'; // avis que chacun se forge, et qu'on se dit (views.js)
 import { installBlood } from './blood_talk.js'; import { stepBlood } from './blood_seen.js'; // sang versé : qui l'a fait, ce qu'on en sait, ce qu'on en fait (blood_*.js)
 import { installMercs, stepMercs } from './merc_tick.js'; // compagnies de mercenaires : au plus offrant, selon les besoins du pays (merc.js)
@@ -111,6 +111,7 @@ export function installSim(s) {
   installProgress(s); // la pratique écoute les événements du cœur (s.taps, practice.js)
   if (!s.taps.includes(feedSociety)) s.taps.push(feedSociety); // les actes du héros, vus ou non : même écoute (society.js), donc aussi sous Node
   if (!s.taps.includes(feedNemesis)) s.taps.push(feedNemesis); // ceux que le héros a marqués s'en souviennent, en bien ou en mal (nemesis.js)
+  if (!s.taps.includes(mageFalls)) s.taps.unshift(mageFalls); // un mage qui tombe laisse une rune (mage_order.js)
   if (!s.taps.includes(ghostTap)) s.taps.push(ghostTap); // morts sans repos : qui reviendra hanter (ghosts.js)
   installWorld(s); // monde vivant : climat, stocks des bourgs, attelages (world_tick.js)
   installHaul(s); // les habitants rangent et réagissent quand on déplace leurs objets (haul.js)
@@ -154,7 +155,7 @@ export function installSim(s) {
 export function simDay(s) {
   stepDayEcology(s); stepSpoilage(s); stepAging(s); stepDomains(s); stepLocations(s); stepDemography(s);
   stepEvents(s); stepCoinValve(s); stepCorpseCleanup(s); stepChildrenGrowth(s); useEnv.regrow(s); stepBondsDay(s); stepSocietyDay(s); stepNewsDay(s); populateHerds.breed(s);
-  healBodies(s); stepWoundsDay(s); featDay(s); stepGroundDay(s); stepWardDay(s); stepHomesDay(s); stepNemesisDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js) ; ce qui traîne au sol se gâte ou s'efface (ground.js)
+  markDay(s); healBodies(s); stepWoundsDay(s); featDay(s); stepGroundDay(s); stepWardDay(s); stepHomesDay(s); stepNemesisDay(s); // os ressoudés (combat_body.js) ; exploits du jour (feats.js) ; ce qui traîne au sol se gâte ou s'efface (ground.js)
   stepOutfitDay(s); stepTextileDay(s); // l'ouvrage des ateliers de l'étoffe (textile_day.js) ; loyers des outils loués, outils et tenues rachetés au bourg (outfit.js, owner.js)
   stepWildDay(s); // lieux qui se vident : la nature reprend ses droits par stades (wild.js)
   stepFodderDay(s); // fenaison l'été, foin des granges l'hiver pour vaches, chevaux, chèvres, moutons (fodder.js)
@@ -198,7 +199,7 @@ export function simTick(s) {
   stepKen(s, at(8)); // ce que le héros voit et apprend des pays qu'il traverse (zone_ken.js)
   stepMineCrew(s, clk); stepHeroWork(s); stepWork(s, s.playerIdx, SIM.TICK_S); // relèves des mineurs (mine_crew.js) ; couper, miner : l'ouvrage du héros, coup par coup (work_hero.js)
   stepJobWorld(s, clk); stepBuildSites(s, clk); stepWays(s, clk); stepTrain(s, clk); stepHeroTrain(s, clk); // métiers sous les yeux du héros (job_world.js), chantiers des bourgs (build_world.js), chemins qu'on construit (way_life.js)
-  stepDefeat(s, clk); stepCaptives(s, clk); if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
+  stepDefeat(s, clk); stepCaptives(s, clk); stepSpells(s); if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }
 simTick.due = new WeakMap(); // minute dont l'ouvrage court encore : dormir ou charger la change, le reste est abandonné

@@ -60,12 +60,12 @@ export function commit(s, a) {
   const cb = s.combat, br = cb && cb.br; if (!br || br.ph !== 'read') return false; const me = s.playerIdx;
   if (heroIn(s)) br.A[me] = a || answer(s, null); if (br.A[me] && br.late.includes(me)) br.A[me].late = 1; pairUp(s);
   if (br.A[me] && br.A[me].k === 'flee') for (const id in br.A) if (+id !== me && inParty(s, +id)) br.A[id] = { k: 'flee', t: -1, via: '' }; // les siens le suivent
-  br.ph = 'play'; br.t = 0; ev(s, 'sf_go', { n: br.n, k: br.A[me] ? br.A[me].k : '', idx: me });
+  if (commit.drop) commit.drop(s); br.ph = 'play'; br.t = 0; ev(s, 'sf_go', { n: br.n, k: br.A[me] ? br.A[me].k : '', idx: me });
   for (const id in br.A) { const i = +id, f = br.A[i]; f.at = i === me ? 0 : 0.02 + (i % 5) * 0.03; f.st = 'go'; f.n = 0; habit(s, i, f.k); }
   return true;
 }
 
-commit.plays = {}; commit.run = () => 'done'; // gestes ajoutés (sf_catch.js) : { r portée, dead, f }
+commit.plays = {}; commit.run = () => 'done'; // gestes ajoutés (sf_catch.js, spell_cast.js) : { r portée ou far, dead, f } ; commit.broke : un sort coupé, commit.drop : un sort lâché
 
 // Quand part le geste de i : son tempo, son arme, son élan, sa vivacité, ses blessures.
 export function beatOf(s, i, k) {
@@ -74,7 +74,7 @@ export function beatOf(s, i, k) {
   return SF.lead + Math.max(0.5, v) * SF.beat;
 }
 const actOf = (s, i, a) => a.act || (a.k === 'shove' ? { kind: 'shove', targetIdx: a.t } : { kind: 'attack', targetIdx: a.t, part: 0, sf: a.k });
-const far = (s, i, a) => { const P = commit.plays[a.k]; if (P) return P.r > 0 && cheb(getNpc(s, i, A), getNpc(s, a.t, B)) > P.r; const r = previewAction(s, i, actOf(s, i, a)).reason; return r === 'range' || r === 'sight' || r === 'supplies_or_range'; };
+const far = (s, i, a) => { const P = commit.plays[a.k]; if (P) return P.far ? P.far(s, i, a) : P.r > 0 && cheb(getNpc(s, i, A), getNpc(s, a.t, B)) > P.r; const r = previewAction(s, i, actOf(s, i, a)).reason; return r === 'range' || r === 'sight' || r === 'supplies_or_range'; };
 const end = (a, did) => { a.st = 'done'; a.at = 1e9; if (did) a.did = 1; return a; };
 
 // Un pas, ou le départ du geste.
@@ -94,7 +94,7 @@ function go(s, i, a) {
     const c = a.path && a.path.length ? a.path.shift() : null; if (c ? execAction(s, i, { kind: 'move', x: c[0], y: c[1] }).ok : a.to >= 0 && cheb(getNpc(s, i, A), getNpc(s, a.to, B)) > 1 && walkToward(s, i, B.gridX, B.gridY)) { a.did = 1; a.at += SF.step; return a; }
     if (a.k === 'move') { if (a.act) execAction(s, i, a.act); return end(a, 1); } a.path = null;
   }
-  if (a.t >= 0 && a.t !== i && !alive(s, a.t) && !(a.act && a.act.kind === 'revive') && !(commit.plays[a.k] && commit.plays[a.k].dead)) { const t = ATT[a.k] ? targetOf(s, i) : -1; if (t < 0 || (me && !(cheb(getNpc(s, i, A), getNpc(s, t, B)) <= 1))) return end(a); a.t = t; if (a.act) a.act = Object.assign({}, a.act, { targetIdx: t, part: 0 }); } // sa cible est tombée : au suivant
+  if (a.t >= 0 && a.t !== i && !alive(s, a.t) && !(a.act && a.act.kind === 'revive') && !(commit.plays[a.k] && commit.plays[a.k].dead)) { const t = ATT[a.k] || a.k === 'cast' ? targetOf(s, i) : -1; if (t < 0 || (me && a.k !== 'cast' && !(cheb(getNpc(s, i, A), getNpc(s, t, B)) <= 1))) return end(a); a.t = t; if (a.act) a.act = Object.assign({}, a.act, { targetIdx: t, part: 0 }); } // sa cible est tombée : au suivant
   if (a.t >= 0 && a.t !== i && far(s, i, a)) {
     const T = br.A[a.t]; if (ATT[a.k] && T && T.k === 'flee' && !T.via && !a.ch && !me) return chase(s, i, a.t, a) ? a : end(a, 1); // il court après, ou le regarde filer
     const r = me ? (walkToward(s, i, getNpc(s, a.t, B).gridX, B.gridY) ? 'move' : 'done') : aiAct.close(s, i, a.t);
@@ -120,7 +120,7 @@ function blow(s, i, a) {
 }
 function after(s, i, t, k, mr, T, r) { // le coup a touché
   if (k !== 'final' || r.lethal) addElan(s, i, Math.max(k === 'final' ? 2 : mr.a, 0) + (r.crit ? 1 : 0) + (r.lethal ? 1 : 0), mr.w || 'touche'); if (!r.lethal) addElan(s, t, Math.min(mr.d, 0) - (r.crit ? 1 : 0), mr.w || 'touché');
-  if (T && T.st === 'blow' && CUTS[T.k] && !r.lethal && r.dmg !== 0) { const n = getNpc(s, t, B), big = n.bitFlags & FL.BEAST && (n.stage | 0) >= 2, p = SF.cut - (big ? 0.5 : 0) - Math.max(0, elanOf(s, t)) * 0.06 + (k === 'heavy' ? 0.15 : 0); if (s.rng() < p) { T.cut = 1; end(T, 1); ev(s, 'sf_cut', { a: i, d: t, k: T.k }); } }
+  if (T && T.st === 'blow' && CUTS[T.k] && !r.lethal && r.dmg !== 0) { const n = getNpc(s, t, B), big = n.bitFlags & FL.BEAST && (n.stage | 0) >= 2, p = SF.cut - (big ? 0.5 : 0) - Math.max(0, elanOf(s, t)) * 0.06 + (k === 'heavy' ? 0.15 : 0); if (s.rng() < p) { T.cut = 1; end(T, 1); ev(s, 'sf_cut', { a: i, d: t, k: T.k, sp: T.sp }); if (T.k === 'cast' && commit.broke) commit.broke(s, i, t, T); } }
   if (r.lethal || !alive(s, t)) for (const id in s.combat.br.A) { const j = +id; if (j !== i && j !== t && alive(s, j) && cheb(getNpc(s, j, A), getNpc(s, t, B)) <= 6) addElan(s, j, foes(s, j, t) ? 1 : foes(s, j, i) ? -1 : 0, 'tombé'); }
 }
 function missed(s, i, t, k, mr, T, rep) { // il a paré, esquivé, ou le coup s'est perdu

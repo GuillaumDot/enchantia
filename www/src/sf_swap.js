@@ -16,7 +16,7 @@ export function armsOf(s, i) {
   if (LINK.setsOf) return LINK.setsOf(s, i); const e = s.ext[i]; if (!e || !e.gear || (getNpc(s, i, N).bitFlags & FL.BEAST)) return []; const g = e.gear, K = new Set(), L = []; if (g.weapon && g.weapon !== 'fists') K.add(g.weapon);
   for (const k in e.inv || {}) if (e.inv[k] > 0 && k !== 'fists' && hand(k)) K.add(k); if (s.items) for (const it of s.items) if (it.owner === i && hand(it.key)) K.add(it.key);
   let off = g.off || ''; if (!off) for (const k in e.inv || {}) if (e.inv[k] > 0 && SHIELD.test(k)) off = k;
-  for (const k of K) { const o = itemInfo(k), two = !!o.two || !!WEAPON_MATRIX[k].ammo; L.push({ k, fr: o.label, w: k, off: two ? '' : off, on: g.weapon === k }); } return L;
+  for (const k of K) { const o = itemInfo(k), two = !!o.two || !!(WEAPON_MATRIX[k] || {}).ammo; L.push({ k, fr: o.label, w: k, off: two ? '' : off, on: g.weapon === k }); } return L;
 }
 export function drawArms(s, i, k) {
   if (LINK.drawSet) return LINK.drawSet(s, i, k); const a = armsOf(s, i).find((x) => x.k === k); if (!a) return { ok: false, why: 'missing' }; const e = s.ext[i], was = e.gear.weapon;

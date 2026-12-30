@@ -16,7 +16,7 @@ export const SOUL = Object.freeze({ good: 20, just: 40, bad: -20, cruel: -40, re
 export const ACTS = Object.freeze({
   murder: [-35, 3], cruel: [-25, 3], kill_guard: [-25, 3], order_murder: [-25, 3], betray: [-18, 2], rob: [-12, 2], extort: [-12, 2], arson: [-25, 3],
   theft: [-8, 2], break_in: [-4, 1], assault: [-8, 2], brawl: [-2, 1], sacrilege: [-10, 2], bribe_take: [-4, 1], bribe_give: [-2, 0],
-  slay_evil: [2, 0], spare: [8, 0], care: [5, 0], help: [6, 0], gift: [3, 0], alms: [4, 0], teach: [2, 0], feast: [2, 0], confess: [5, 0], penance: [4, 0]
+  slay_evil: [2, 0], spare: [8, 0], care: [5, 0], help: [6, 0], gift: [3, 0], alms: [4, 0], teach: [2, 0], feast: [2, 0], confess: [5, 0], penance: [4, 0], dark: [-2, 0] // un sort de la Nuit (mage_order.js)
 });
 const TEMPER = { pious: 25, gentle: 20, loyal: 15, jovial: 10, stoic: 5, dreamy: 5, curious: 0, hardy: 0, thrifty: 0, bold: 0, proud: -5, wary: -5, grim: -5, hot: -10, sly: -15, greedy: -15 };
 const ORIGIN = { novice: 15, pilgrim: 15, herbalist: 5, shepherd: 5, peddler: -5, orphan: -5, bastard: -5, poacher: -5, deserter: -10 };

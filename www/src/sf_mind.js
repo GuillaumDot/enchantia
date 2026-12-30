@@ -98,6 +98,7 @@ export function intend(s, i) {
   }
   if (cb.down && !beast) for (const d in cb.down) if (!foes(s, i, +d) && cheb(getNpc(s, i, A), getNpc(s, +d, O)) <= 3 && (inv.bandage | 0) > 0) return J('care', +d, { via: 'ai' }); // un des siens est à terre
   if (t < 0) return plan ? J('move', -1, { via: 'plan', plan }) : J('wait', -1);
+  const sort = !beast && intend.cast ? intend.cast(s, i, t, cheb(getNpc(s, i, A), getNpc(s, t, B))) : null; if (sort) return sort; // un mage incante (spell_cast.js)
   const arm = beast ? '' : armPick(s, i, t, cheb(getNpc(s, i, A), getNpc(s, t, B))); if (arm) return J('swap', t, { set: arm });
   const pv = previewAction(s, i, { kind: 'attack', targetIdx: t, part: 0 }), far = pv.reason === 'range' || pv.reason === 'sight', d = cheb(getNpc(s, i, A), getNpc(s, t, B));
   if (armOf(s, i).ammo) return !far && d <= 1 && s.rng() < 0.45 ? J('dodge', t) : J(far ? 'move' : 'shoot', t, { via: plan ? 'plan' : 'ai', plan });

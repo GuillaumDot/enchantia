@@ -17,7 +17,7 @@ import { feedKnack, knackUse, KN } from './knack.js'; import { jobFx } from './k
 const FL = MATH_CAPS.FLAGS, A = {}, B = {};
 // Ce que vaut un geste. hit/kill montent avec le rang de l'adversaire ; weak = adversaire très inférieur ; dummy = mannequin.
 export const XP = Object.freeze({ hit: 6, hitRank: 2, miss: 2, kill: 14, killRank: 6, weak: 0.25, gap: 3, dummy: 0.3, dummyCap: 15, guard: 3, block: 3, shove: 5, toss: 4,
-  heal: 14, tourniquet: 10, revive: 24, hunt: 8, huntRank: 3, butcher: 8, tame: 45, trap: 10, chop: 6, gather: 5, mine: 6, fish: 5, cook: 6, ritual: 18,
+  heal: 14, tourniquet: 10, revive: 24, hunt: 8, huntRank: 3, butcher: 8, tame: 45, trap: 10, chop: 6, gather: 5, mine: 6, fish: 5, cook: 6, ritual: 18, spell: 8,
   craft: { weapon: 30, armor: 30, material: 10, tool: 12, care: 8, potion: 16, food: 6, trap: 10, ammo: 5, build: 6 }, heir: 0.3, campMin: 240 });
 const CRAFT_D = { weapon: D.FORGE, armor: D.FORGE, material: D.FORGE, tool: D.FORGE, care: D.REMEDES, potion: D.REMEDES, food: D.TERRE, trap: D.TRAQUE, ammo: D.TIR, build: D.TERRE };
 const EFFORT = { weapon: 3, armor: 3, material: 2, tool: 2, build: 2 };
@@ -134,6 +134,7 @@ export function feedPractice(s, ev) {
       case 'tamed': if (p >= 0) { gainXp(s, p, D.TRAQUE, XP.tame); if (e.adult) feat(s, p, D.TRAQUE, 0); } break;
       case 'beast_stage': if (e.st >= 3 && p >= 0) feat(s, p, D.TRAQUE, 1); break;
       case 'trap': if (p >= 0 && e.idx !== p) gainXp(s, p, D.TRAQUE, XP.trap); break;
+      case 'spell': if (e.ok) gainXp(s, e.idx, D.CERCLE, XP.spell + (e.held | 0) * 4); break;
       case 'ritual': gainXp(s, e.idx, D.CERCLE, XP.ritual * (e.ok ? 1 : 0.5)); break;
       case 'succession': onHeir(s, e.from, e.to); break;
       case 'combat_end': M.by = {}; M.as = M.last = null; nameDue(s); if (p >= 0 && fl(s, p) & FL.ALIVE) bondWin(s); break;

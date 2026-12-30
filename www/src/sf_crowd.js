@@ -105,6 +105,12 @@ export function callHelp(s, i) {
   const g = guardFor(s, i); if (g >= 0 && !wc.L.some((q) => q[0] === g)) wc.L.push([g, 'come', n.gridX, n.gridY, 0, 0]); for (const q of wc.L) if (q[1] === 'come') k++; s.events.push({ t: 'sf_help', idx: i, n: k, tick: s.tick }); return { ok: true, n: k };
 }
 
+// Un sort, dans une bagarre de rue : le cercle se défait. Restent le curieux, le hardi et l'érudit ; la Nuit vide la place, et la garde accourt.
+export function crowdAwe(s, i, dark) {
+  const cb = s.combat, wc = cb && cb.wc; if (!wc) return 0; const B = brawl(s, cb); let c = 0; for (const q of wc.L) { if (!/^(ring|part|pick)$/.test(q[1])) continue; const T = temper(s, q[0]), keep = npcRole(getNpc(s, q[0], N), s.ext[q[0]] || {}) === 'scholar' || /^(curious|bold|stoic)$/.test(T); if (keep && !(dark && T === 'stoic')) { say(s, q[0], i, 'gasp', LINE.pick('magic', h(s, q[0], 11), 'town')); continue; } if (!dark && h(s, q[0], 12) < 0.35) { q[4] = -1; continue; } q[1] = h(s, q[0], 13) < 0.15 ? 'numb' : 'flee'; [q[2], q[3]] = away(s, q[0], B); c++; if (c < 3) say(s, q[0], i, 'cower', LINE.pick('witch', h(s, q[0], 14), 'town')); }
+  if (dark || c > 3) { const g = guardFor(s, i); if (g >= 0 && !wc.L.some((q) => q[0] === g)) wc.L.push([g, 'come', cb.cx, cb.cy, 0, 0]); } return c;
+}
+
 // Un pas de chacun vers sa place ; ce qu'il fait en arrivant.
 function move(s, cb, wc) {
   for (const q of wc.L) {

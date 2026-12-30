@@ -9,7 +9,7 @@ import { elanOf, breathOf, canAct, ELAN } from './sf_mods.js';
 import { canDo } from './act_pick.js';
 import { armsOf, SWAP } from './sf_swap.js'; import { WEAPON_MATRIX } from './data_gear.js';
 import { GROUND, heroDown } from './sf_ground.js';
-import { inPeril, QUIT } from './sf_quit.js'; import { bindable, soothable, gazeOdds } from './sf_catch.js'; import { tameInfo } from './taming.js'; import { getNpc } from './state.js';
+import { spellPick } from './spell_pick.js'; import { inPeril, QUIT } from './sf_quit.js'; import { bindable, soothable, gazeOdds } from './sf_catch.js'; import { tameInfo } from './taming.js'; import { getNpc } from './state.js';
 
 const svg = (d) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E${d}%3C/svg%3E")`, INK = "stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'";
 export const SFICO = Object.freeze({
@@ -29,11 +29,12 @@ export const SFICO = Object.freeze({
   bind: svg(`%3Cpath d='M9 7l8 11M39 7l-8 11' stroke='%23efe6d6' stroke-width='8' stroke-linecap='round'/%3E%3Cpath d='M13 20c8-5 14-5 22 0M12 27c8-5 16-5 24 0' fill='none' stroke='%23c49a5a' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M24 30c-7 3-7 12 0 12s7-9 0-12z' fill='none' stroke='%23c49a5a' stroke-width='4'/%3E`),
   help: svg(`%3Cpath d='M8 20h8l14-10v28L16 28H8z' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M35 17c4 4 4 10 0 14M39 12c7 7 7 17 0 24' fill='none' stroke='%23e8d2a0' stroke-width='3.4' stroke-linecap='round'/%3E`),
   soothe: svg(`%3Cpath d='M5 41c1-12 6-18 14-19l3-9 5 7 9 4 7 7-4 5-10 1-4 7z' fill='%23efe6d6' ${INK}/%3E%3Ccircle cx='31' cy='27' r='1.8' fill='%232a2018'/%3E%3Cpath d='M8 17c4-7 9-9 15-10M4 10c3-4 6-5 10-6' fill='none' stroke='%23e8d2a0' stroke-width='3' stroke-linecap='round'/%3E`),
+  cast: svg(`%3Cpath d='M9 40l8-11 7-3 7 3 8 11z' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M24 3l4 9 9 3-9 4-4 9-4-9-9-4 9-3z' fill='%23bfe0ff' ${INK}/%3E%3Cpath d='M8 8v6M5 11h6M39 22v5M36 24h6' stroke='%23e8d2a0' stroke-width='2.6' stroke-linecap='round'/%3E`),
   shove: svg(`%3Cpath d='M5 19h21v-9l17 14-17 14v-9H5z' fill='%23e8d2a0' ${INK}/%3E`)
 });
 const ICON = { strike: 'ui_order_attack', guard: 'ui_order_guard', shoot: 'ui_order_attack', care: 'icon_heal_v2', wait: 'icon_wait', move: 'icon_wait', flee: 'icon_wait' };
 export const ORDER = Object.freeze(['strike', 'quick', 'guard', 'dodge', 'heavy', 'feint', 'shove']); // touches 1 à 7
-const KEEP = { voice: 1, help: 1, cling: 1, door: 1, lob: 1, use: 1, go: 1 }, FILL = ['arm', 'help', 'cling', 'shove', 'voice', 'lob', 'use'];
+const KEEP = { voice: 1, help: 1, cling: 1, door: 1, lob: 1, use: 1, go: 1 }, FILL = ['cast', 'arm', 'help', 'cling', 'shove', 'voice', 'lob', 'use'];
 export const SF_LEGEND = () => '<b>Chacun choisit, tout part ensemble.</b> Lisez les corps, puis répondez.<br>Parer arrête un coup vif ou franc et riposte. Feinter ouvre une garde. Devancer coupe un coup fort, une feinte ou un sort. Frapper fort enfonce une garde. Esquiver laisse un coup fort dans le vide.';
 
 // La réponse que la lecture conseille : contre la cible, et contre tous ceux dont le héros sait qu'ils viennent sur lui. '' : il ne sait pas.
@@ -58,7 +59,7 @@ export function sfList(s, me, tg, base, o) {
   }
   if (o.mine) { const b = advice(s, me, tg, (k) => { const e = L.find((x) => x.k === k); return e && !e.off; }); for (const e of L) e.lit = e.k === b; if (el >= ELAN.fin && L[0]) L[0].lit = true; }
   if (o.mine) { const now = s.ext[me].gear, bare = !now.weapon || now.weapon === 'fists', W = armsOf(s, me).filter((a) => !a.on).slice(0, SWAP.max); for (const a of W) { const bow = !!(WEAPON_MATRIX[a.w] && WEAPON_MATRIX[a.w].ammo); L.push({ key: 'sf:swap:' + a.k, grp: 'arm', k: 'swap', label: a.fr, ap: MOVES.swap.ap, css: SFICO.swap, off: false, best: bare ? !bow || !near : bow ? !near && walk > 3 : !!ammo && near, tip: `Prendre en main${a.off ? ', bouclier au bras' : ''}. ${MOVES.swap.tip}` }); } }
-  for (const b of base) if (KEEP[b.grp] && !(b.key === 'go' && !o.mine)) L.push(b.key === 'talk:yield' ? Object.assign({}, b, { grp: 'quit', label: 'Se rendre' }) : b); if (o.mine) quits(s, me, tg, L);
+  for (const b of base) if (KEEP[b.grp] && !(b.key === 'go' && !o.mine)) L.push(b.key === 'talk:yield' ? Object.assign({}, b, { grp: 'quit', label: 'Se rendre' }) : b); if (o.mine) { quits(s, me, tg, L); L.push(...spellPick(s, me, tg)); }
   L.sf = 1; return L;
 }
 
@@ -75,9 +76,9 @@ export const SOUFFLER = Object.freeze({ key: 'wait', grp: 'end', label: 'Souffle
 export function pickBreath(L, ap, mine, doing = null) {
   if (!mine) return { main: Object.assign({ key: 'sf:press', grp: 'end', label: doing ? doing.fr : '', ap: 0, hit: null }, doing ? { css: doing.css, icon: doing.icon } : { icon: 'icon_wait' }), side: [], far: [], rest: [], more: false };
   if (L.gr) return { main: L.find((a) => !a.off) || SOUFFLER, side: L.filter((a) => a !== L.find((b) => !b.off)), far: [], rest: [], more: false }; // à terre : quatre gestes, rien d'autre (sf_ground.js)
-  const go = L.find((a) => a.grp === 'go'), fin = by(L, 'final'), st = by(L, 'strike'), main = canDo(go, ap) ? go : fin && !fin.off ? fin : canDo(st, ap) ? st : SOUFFLER, used = [main], out = [];
+  const go = L.find((a) => a.grp === 'go'), fin = by(L, 'final'), st = by(L, 'strike'), held = L.find((a) => a.held && !a.off), main = canDo(go, ap) ? go : held || (fin && !fin.off ? fin : null) || (canDo(st, ap) ? st : SOUFFLER), used = [main], out = [];
   for (const k of ['quick', 'guard', 'dodge', 'heavy', 'feint']) {
-    let a = k === 'feint' && ['bind', 'flee', 'soothe'].map((q) => by(L, q)).find((q) => q && q.best && !q.off) || by(L, k); if (!canDo(a, ap)) { a = null; for (const g of FILL) { const b = L.find((x) => (x.grp === g || x.k === g) && !used.includes(x) && canDo(x, ap) && (!/^(voice|arm)$/.test(g) || x.best)); if (b) { a = b; break; } } }
+    let a = k === 'feint' && (['bind', 'flee', 'soothe'].map((q) => by(L, q)).find((q) => q && q.best && !q.off) || L.find((q) => q.grp === 'cast' && q.best && !used.includes(q))) || by(L, k); if (!canDo(a, ap)) { a = null; for (const g of FILL) { const b = L.find((x) => (x.grp === g || x.k === g) && !used.includes(x) && canDo(x, ap) && (!/^(voice|arm|cast)$/.test(g) || x.best)); if (b) { a = b; break; } } }
     if (a) used.push(a); out.push(a);
   }
   const side = out.slice(0, 3).filter(Boolean), far = out.slice(3).filter(Boolean), rest = L.filter((a) => !used.includes(a)); return { main, side, far, rest, more: rest.some((a) => canDo(a, ap)) };

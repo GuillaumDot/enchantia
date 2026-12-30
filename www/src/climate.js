@@ -50,6 +50,7 @@ export const frozen = (s) => (s.w ? s.w.cl.ice >= CLIMATE.thin : s.season === 1)
 // Glace sur la case : 0 eau libre (ou lac / mer : eau profonde, jamais prise), 1 glace mince (peut céder), 2 glace franche.
 // La prise est inégale d'une case à l'autre : au début du gel et au redoux, la rivière se traverse par plaques.
 export function iceAt(s, x, y, v) {
+  if (iceAt.spell && s.frz && iceAt.spell(s, x, y)) return 2; // un pont de gel (spell_out.js)
   const W = s.w; if (!W || W.cl.ice <= 0) return 0;
   if (v === undefined) v = s.cellAt ? s.cellAt(x, y) : 0;
   if ((v & 15) !== 4 || !((v >> 17) & 7)) return 0;

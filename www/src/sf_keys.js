@@ -2,7 +2,7 @@
 // contact), 'sf:tap' (la scène touchée : l'appui, ou passer plus vite), 'wait' (souffler), 'use' (l'objet rapide prend tout le souffle). true : c'était pour lui ; false : l'ancien chemin (main.js).
 // Clavier : 1 Frapper, 2 Devancer, 3 Parer, 4 Esquiver, 5 Frapper fort, 6 Feinter, 7 Pousser, Espace : souffler, ou l'appui pendant l'action.
 import { sfAnswer, sfPress, sfSkip, stepBreath } from './sf_flow.js';
-import { ORDER } from './sf_pick.js';
+import { ORDER } from './sf_pick.js'; import { castKey } from './spell_pick.js';
 import { elanOf, ELAN } from './sf_mods.js';
 import { dropAim, combatMoveTo } from './combat_flow.js';
 import { doTactic } from './ui_tactics.js';
@@ -19,6 +19,7 @@ export function sfKey(app, k) {
   if (k === 'wait') return sfAnswer(app, 'wait'); const m = k.slice(3), tg = app.tac ? app.tac.tg : -1;
   if (m.startsWith('swap:')) { hapticTap('light'); return sfAnswer(app, 'swap', tg, { set: m.slice(5) }) || true; }
   const on = /^(bind|soothe):(\d+)$/.exec(m); if (on || m === 'flee' || m === 'purse' || m === 'help') { hapticTap('light'); return sfAnswer(app, on ? on[1] : m, on ? +on[2] : -1) || true; }
+  const sp = castKey(k); if (sp) { hapticTap(sp.hold ? 'light' : 'medium'); return sfAnswer(app, 'cast', sp.sp === 'glow' && !sp.hold ? -1 : tg, sp) || true; }
   if (m === 'shove') return doTactic(app, 'shove') || true; hapticTap('light'); return sfAnswer(app, m, tg) || true;
 }
 
