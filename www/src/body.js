@@ -105,7 +105,7 @@ function human(s, i, n, e, mine, expo, hour) {
   if (!mine) thirst = stepBody.quench ? stepBody.quench(s, i, n, e, thirst) : thirst >= 96 ? 0 : thirst; // sans foyer au puits : il boit à ses réserves
   p.thirst = clamp(thirst);
   if (mine) p.hunger = clamp(n.hunger + BODY.hunger + (ill.kind === 2 ? ill.sev : 0)); // les habitants : needs.js, au même pas
-  if (mine && i !== s.playerIdx) mess(s, i, n, e, p, hour);
+  if (mine && i !== s.playerIdx && !e.peer) mess(s, i, n, e, p, hour);
   // fatigue : la veille use (plus vite chargé, transi ou malade), le sommeil répare (mal, si l'on a froid ou faim)
   const L = mine ? loadOf(n).lvl : 0;
   if (asleep) p.fatigue = clamp(n.fatigue - Math.round(BODY.sleep * (sh ? 1 : 0.7) * (n.cold > BODY.warn ? 0.6 : 1) * (n.hunger > BODY.bad ? 0.8 : 1)));
@@ -210,7 +210,7 @@ export function stepBody(s) {
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, N), f = n.bitFlags;
     if (!(f & FL.ALIVE) || f & FL.COMBAT) continue;
-    const e = s.ext[i] || NONE, mine = i === s.playerIdx || !!(e.follow || e.tamed);
+    const e = s.ext[i] || NONE, mine = i === s.playerIdx || !!(e.follow || e.tamed || e.peer); // peer : l'invité d'une île ouverte (online_host.js)
     if (f & FL.BEAST) { if (e.tamed) { (stepBody.pet || pet)(s, i, n, e); k++; } continue; }
     if (mine) gearStats(s, i); // poids réel porté, en grammes (carryGrams), cuivre compris
     human(s, i, mine ? getNpc(s, i, N) : n, e, mine, expo, hour); k++;

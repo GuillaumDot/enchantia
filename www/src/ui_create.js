@@ -30,15 +30,16 @@ async function creation(root, o, hero) { // première partie : le monde naît (h
   } catch (e) { fail(root, ld, e); }
 }
 
-async function launch(root, o) { // partie gardée : relue, puis le noir se lève sur les dormeurs
-  const ld = loading(root, 'Retour sur tes pas…'); await frame(); await frame();
-  try { await o.start('resume', null); await settle(24, 6000); root.classList.add('out'); setTimeout(() => root.remove(), 1150); if (o.rest) o.rest(); } catch (e) { fail(root, ld, e, o.again); }
+async function launch(root, o, mode = 'resume') { // partie gardée : relue, puis le noir se lève sur les dormeurs ; ou l'île d'un ami
+  const ld = loading(root, mode === 'net' ? 'Vers l\'île…' : 'Retour sur tes pas…'); await frame(); await frame();
+  try { await o.start(mode, null); await settle(24, 6000); root.classList.add('out'); setTimeout(() => root.remove(), 1150); if (o.rest && mode !== 'net') o.rest(); } catch (e) { fail(root, ld, e, mode === 'net' ? null : o.again); }
 }
 
 // opts : { resume (partie gardée), stale (partie d'une autre version), start(mode, fiche) -> Promise, restyle(fiche), face() -> URL, begin(fiche), rest() }
 export function openTitle(root, opts) {
   const o = { ...opts, resume: !!opts.resume, close: null, salt: (Date.now() >>> 0) % 9973 }, $ = (id) => root.querySelector('#' + id); let gone = false;
   if (!document.getElementById('nc-css')) h('style', '', document.head, CSS).id = 'nc-css';
+  if (o.net) { launch(root, o, 'net'); return o; }
   const hero = { name: '', sex: 0, skin: 1, hair: 'short', hairCol: 1, beard: 'short', origin: o.salt % 16, temper: (o.salt >> 4) % 16 };
   const go = (mode) => { if (gone) return; gone = true; removeEventListener('keydown', key); if (mode === 'resume') launch(root, o); else creation(root, o, hero); };
   const key = (e) => { if (e.key === 'Enter' || e.key === ' ') go(o.resume ? 'resume' : 'new'); }; addEventListener('keydown', key);

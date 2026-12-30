@@ -40,7 +40,7 @@ function scan(s, R, p) { // 1 fois par seconde
     if (!(f & FL.ALIVE)) { if (f & FL.DEAD && !(f & FL.BEAST) && n.faction === 1) dead.push(i); continue; }
     if (inParty(s, i)) { if (awake(n) && (n.ageLife & 7) >= 2) mates.push(i); continue; }
     if (calm(s, e) && !(f & FL.CIVIL)) continue;
-    if (f & FL.CIVIL && !(f & FL.BEAST)) { folk.push(i); continue; }
+    if (f & FL.CIVIL && !(f & FL.BEAST)) { if (!e.peer) folk.push(i); continue; } // un invité décide pour lui
     if (!awake(n)) continue;
     if (f & FL.HOSTILE && adult(n)) {
       if (e.lead >= 0 && !e.rout && n.level < 9 && !(getNpc(s, e.lead, O).bitFlags & FL.ALIVE)) { // le chef est tombé : la bande décroche

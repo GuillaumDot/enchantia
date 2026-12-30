@@ -1750,6 +1750,16 @@ Object.assign(EXPORTS, {
   merc_tick: 'installMercs stepMercs mercCheck mercLine',
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
+// >>> en ligne : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('online_sock', 'online_room', 'online_mirror'); ALL.push('online_sock', 'online_room', 'online_play', 'online_host', 'online_mirror', 'ui_guests');
+Object.assign(EXPORTS, {
+  online_sock: 'SOCK openSock',
+  online_room: 'ROOM roomCode openRoom',
+  online_play: 'NET netPlay',
+  online_host: 'HOST openHost closeHost guestSweep guestIn guestOut guestWalk stepGuests guestDo',
+  online_mirror: 'MIRROR packSnap openSnap knownAt packWorld applyWorld mirrorTick',
+  ui_guests: 'renderGuests' });
+// <<< en ligne
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3566,7 +3576,7 @@ await test('Ouverture diégétique : la création dans le monde vivant, besoins 
   for (let i = 0; i < 80; i++) { cam.focusX += (at[0] * 2 - cam.focusX) * 0.05; cam.focusZ += (at[1] * 2 - cam.focusZ) * 0.05; assert(I.stepIntro.walk(app, 0.05), 'en marche'); }
   const d2 = look(); assert(Math.hypot(d2[0], d2[1]) < 0.4, 'la vue ne le suit pas : il y entre'); app.move = null; I.stepIntro.walk(app, 0.05); assert(app.move && app.move.x === at[0], 'barré un instant : il insiste'); S.setNpc(s, p, { gridX: at[0], gridY: at[1] }); app.move = null; assert(cam.hush, 'pas de voile tant qu\'il entre'); assert(!I.stepIntro.walk(app, 0.05) && !app.entry && !cam.hush && cam.idle === 99 && cam.zoomT === 1.1, 'arrivé, ou stick touché : la caméra de jeu reprend');
   const main = await src('main'), uc = await src('ui_create'), nh = await src('ui_newhero');
-  assert(/appState\.creating \|\| appState\.leaving \? Promise\.resolve\(\) : saveLocalTlv\(s\)/.test(main) && /if \(app\.creating\) stepIntro\(app, dt\); else \{ stepIntro\.walk\(app, dt\); stepMoveInput/.test(main) && /introStart\(app\)/.test(main), 'création ouverte : ni sauvegarde ni déplacement');
+  assert(/appState\.creating \|\| appState\.leaving \|\| s\.net \? Promise\.resolve\(\) : saveLocalTlv\(s\)/.test(main) && /if \(app\.creating\) stepIntro\(app, dt\); else \{ stepIntro\.walk\(app, dt\); stepMoveInput/.test(main) && /introStart\(app\)/.test(main), 'création ouverte : ni sauvegarde ni déplacement');
   assert(/if \(appState\.state\) keep\(appState\.state\)/.test(main) && /if \(!app\.creating\) handleTap/.test(main) && /if \(app\.creating \|\|/.test(await src('ui_anatomy')), 'une panne n\'écrit pas le monde provisoire, un toucher n\'agit pas');
   assert(!/three\.module|WebGLRenderer/.test(uc + nh) && /o\.restyle\(cleanHero/.test(nh) && /go\.id = 'begin'/.test(nh) && /'Origine', ORIGINS/.test(nh) && /'Tempérament', TEMPERS/.test(nh) && /'Peau', HERO_OPTS\.skin/.test(nh) && /'Cheveux', HERO_OPTS\.hair/.test(nh) && /'Barbe', HERO_OPTS\.beard/.test(nh), 'encart sans second rendu : peau, cheveux, barbe, origine, tempérament');
   if (!HAS_DOM) return;
@@ -3578,7 +3588,7 @@ await test('Écran titre : noir pur, « Bienvenue sur Enchantia », une invite ;
   const html = new TextDecoder().decode(await bin('index.html')), w = html.slice(html.indexOf('<div id="welcome"'), html.indexOf('<script type="module" src="./src/boot.js"'));
   assert(/<h1>Bienvenue sur Enchantia<\/h1>/.test(w) && /<p id="touch" hidden>Touche l'écran<\/p>/.test(w) && /<div id="choices" hidden>/.test(w) && /id="ver" hidden/.test(w) && /#welcome \{[^}]*background: #000;/.test(html) && !/#welcome::after|radial-gradient/.test(html), 'rien d\'autre que le titre et l\'invite');
   const main = await src('main'), uc = await src('ui_create'); assert(/root\.onclick = \(\) => go\(o\.resume \? 'resume' : 'new'\)/.test(uc) && /unlockAudio\.arm\(\)/.test(main) && /readPrefs\(has && has\.settings\)\)\.sound === false\) unlockAudio\.off = true/.test(main), 'le toucher réveille le son, sauf s\'il est coupé');
-  assert(/fail\(root, ld, e, o\.again\)/.test(uc) && /again: \(\) => bootSeed\.again\(\)/.test(main), 'partie gardée illisible : on peut recommencer');
+  assert(/fail\(root, ld, e, mode === 'net' \? null : o\.again\)/.test(uc) && /again: \(\) => bootSeed\.again\(\)/.test(main), 'partie gardée illisible : on peut recommencer');
   if (!HAS_DOM) return;
   const U = await import(SRC + 'ui_create.js'), mk = () => { const r = document.createElement('div'); r.innerHTML = '<h1>x</h1><p id="touch" hidden>t</p><div id="choices" hidden><button id="create"></button><button id="resume" disabled></button></div>'; document.body.appendChild(r); return r; };
   for (const resume of [false, true]) { const r = mk(), got = []; U.openTitle(r, { resume, start: (m) => { got.push(m); return new Promise(() => {}); } }); assert(!r.querySelector('#touch').hidden && r.querySelector('#resume').disabled === !resume, 'armé'); r.click(); r.click(); for (let i = 0; i < 40 && !got.length; i++) await new Promise((k) => setTimeout(k, 50)); assert(got.join() === (resume ? 'resume' : 'new') && r.querySelector('.ld'), 'un toucher : ' + got); r.remove(); }
@@ -18739,6 +18749,54 @@ await test('Lot 234 à 240, contre-relecture : le nouveau chef des voleurs n\'es
   const go = await src('moot_go'), seat = m.seats[0], B0 = s.blocked; s.blocked = (x, y, q) => (x === seat[0] && y === seat[1]) || B0(x, y, q); s.w.mt.L.length = 0; s.minute = 600; const it = X.moot.bookMoot(s, { t: tn, k: 'say', d: s.day, m: 640, now: 1 }); await lwCourt(s, 1); const T = X.moot.bookMoot.tr(s); assert(T.G.size > 9 && /s\.blocked\(c\[0\], c\[1\]\)/.test(go) && ![...T.G.values()].some((q) => q.id === it.i && q.x === seat[0] && q.y === seat[1]), 'la case du puits n\'est la place de personne'); s.blocked = B0;
 });
 // <<< tests du lot 234 à 240
+// >>> tests de l'île en ligne (online_*.js) : un faux serveur Realtime, une horloge simulée, plusieurs téléphones dans la même page
+function isleHub() {
+  let T = 1.8e12, sent = 0; const Q = [], chans = new Map(), later = (f, ms) => { const h = { f, at: T + ms }; Q.push(h); return h; }, stop = (h) => { const i = Q.indexOf(h); if (i >= 0) Q.splice(i, 1); };
+  const adv = (ms) => { const end = T + ms; for (;;) { Q.sort((a, b) => a.at - b.at); if (!Q.length || Q[0].at > end) break; const h = Q.shift(); T = Math.max(T, h.at); h.f(); } T = end; };
+  class WS {
+    constructor() { this.readyState = 0; later(() => { this.readyState = 1; if (this.onopen) this.onopen(); }, 5); }
+    got(m) { later(() => this.onmessage && this.onmessage({ data: JSON.stringify(m) }), 20); }
+    all(m, me) { for (const w of chans.get(this.tp).keys()) if (w !== this || me) w.got(m); }
+    send(t) { const m = JSON.parse(t), ok = () => this.got({ topic: m.topic, event: 'phx_reply', ref: m.ref, payload: { status: 'ok', response: {} } }); sent++; if (m.topic === 'phoenix') return ok();
+      if (m.event === 'phx_join') { this.k = m.payload.config.presence.key; this.tp = m.topic; const C = chans.get(m.topic) || chans.set(m.topic, new Map()).get(m.topic), S = {}; C.set(this, null); ok(); for (const [w, p] of C) if (p) S[w.k] = { metas: [p] }; this.got({ topic: m.topic, event: 'presence_state', payload: S }); }
+      else if (m.event === 'presence') { chans.get(this.tp).set(this, m.payload.payload); this.all({ topic: m.topic, event: 'presence_diff', payload: { joins: { [this.k]: { metas: [m.payload.payload] } }, leaves: {} } }, 1); }
+      else if (m.event === 'broadcast') this.all({ topic: m.topic, event: 'broadcast', payload: m.payload }); }
+    close() { this.readyState = 3; const C = chans.get(this.tp); if (C && C.delete(this)) this.all({ topic: this.tp, event: 'presence_diff', payload: { joins: {}, leaves: { [this.k]: { metas: [{}] } } } }); if (this.onclose) this.onclose(); }
+  }
+  const open = (id, code, o = {}) => { const L = []; const R = M.online_room.openRoom({ url: 'https://x', key: 'k', id, code, card: o.host ? { sd: 7, n: id } : { p: { name: id } }, ...o, WS, now: () => T, later, stop, on: { state: (k) => L.push(k), join: (i, x) => L.push('+' + i + ':' + x.p.name), leave: (i) => L.push('-' + i), host: (h) => L.push('hôte ' + h.n + h.sd), msg: (i, e, x) => L.push([i, e, x]) } }); return { R, L }; };
+  return { open, adv, sent: () => sent };
+}
+async function isleTwo() { // l'île de l'hôte et son reflet chez un invité, l'une après l'autre, sans réseau
+  const SC = M.sim_core || await import(SRC + 'sim_core.js'), H = await import(SRC + 'online_host.js'), W = M.online_mirror, { getNpc, setNpc } = M.state, s = M.state.createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const t = M.settlement.SETTLEMENTS[0], ev = [], q = (w, i) => { const n = getNpc(w, i, {}); return [n.gridX, n.gridY]; }; setNpc(s, s.playerIdx, { gridX: t.x, gridY: t.y }); s.taps.push((_, e) => ev.push(...e)); const run = (n) => { for (let k = 0; k < n; k++) { SC.simTick(s); M.state.drainSimEvents(s); } }; run(60);
+  const h = H.openHost(s), me = s.playerIdx, i = (h.tick = H.stepGuests, H.guestIn(s, 'ami', { name: 'Brune', sex: 1, gear: 'x', copper: 999 })); h.base = W.knownAt(s); const L = JSON.parse(JSON.stringify(W.packSnap(s, i))), g = await W.openSnap(L); M.collide.installCollide(g, M.grid.getCell); SC.installSim(g); g.taps.length = 0; g.net = { id: 'ami', age: 0, tick: W.mirrorTick }; let big = 0;
+  const go = (n) => { for (let k = 0; k < n; k++) { run(5); for (let j = 0; j < 5; j++) SC.simTick(g); const x = JSON.stringify(W.packWorld(s, ev.splice(0))); big = Math.max(big, x.length); W.applyWorld(g, JSON.parse(x)); } };
+  const off = () => { const [x, y] = q(s, i); let d = 0, n = 0, why = ''; for (let k = 0; k < s.npcCount; k++) { const a = getNpc(s, k, {}), b = getNpc(g, k, {}); if (Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y)) > W.MIRROR.see) continue; n++; if (JSON.stringify(a) !== JSON.stringify(b)) { d++; why = JSON.stringify([k, Object.keys(a).filter((z) => a[z] !== b[z]).map((z) => [z, a[z], b[z]])]); } } return [d, n, why]; };
+  return { SC, H, W, s, g, h, i, me, go, off, q, L, big: () => big };
+}
+await test('En ligne : on n\'entre que chez qui a ouvert son île ; trois invités, pas un de plus ; version différente, code pris, renvoi et fermeture se disent', async () => {
+  const { roomCode } = M.online_room; assert(roomCode.clean('K7-m2 ') === 'k7m2' && roomCode.clean('ab') === '' && /^[a-z2-9]{4}$/.test(roomCode(987654321)), 'codes');
+  const N = isleHub(), no = N.open('seul', 'zzzz'); N.adv(8000); assert(no.L.join() === 'nobody', 'personne : ' + no.L); const h = N.open('hôte', 'k7m2', { host: true }); N.adv(500); const see = N.open('curieux', 'k7m2', { look: true }); N.adv(500); assert(see.L[0] === 'hôte hôte7' && h.L.join() === 'on', 'regarder n\'est pas entrer ' + h.L); see.R.close();
+  const G = ['ana', 'bo', 'cy', 'dan'].map((n) => { const x = N.open(n, 'k7m2'); N.adv(400); return x; }); N.adv(1000); assert(h.L.filter((x) => x[0] === '+').join() === '+ana:ana,+bo:bo,+cy:cy' && h.R.here === 4 && G[3].L.includes('full'), h.L.join() + ' / ' + G[3].L); const two = N.open('faux', 'k7m2', { host: true }); N.adv(800); assert(two.L.includes('taken') && h.R.state === 'on', 'code gardé par le premier');
+  G[0].R.walk(4, 5, 0); G[0].R.step(true); G[1].R.say('do', { o: 1 }); h.R.say('w', { n: 1 }); h.R.say('snap', { to: 'bo' }); N.adv(300); const got = (x, e) => x.L.filter((m) => Array.isArray(m) && m[1] === e).length; assert(got(h, 'go') === 1 && got(h, 'do') === 1 && got(G[0], 'do') === 0 && got(G[0], 'w') === 1 && got(G[0], 'snap') === 0 && got(G[1], 'snap') === 1, 'chacun ne lit que l\'hôte');
+  for (let k = 0; k < 90; k++) G[2].R.say('do', { k }); N.adv(100); assert(got(h, 'do') <= 1 + M.online_room.ROOM.IN * 2, 'bavard ignoré'); h.R.drop('bo'); assert(h.L.includes('-bo'), 'renvoyé'); N.adv(6000); assert(h.L.filter((x) => x === '+bo:bo').length === 1, 'il ne rentre pas aussitôt'); h.R.close(); N.adv(300); assert(G[0].L.includes('gone'), 'île refermée : ' + G[0].L.filter((x) => typeof x === 'string'));
+});
+await test('En ligne : l\'invité naît vagabond par la création commune, vit sous les lois des habitants, et voit la même île que son hôte', async () => {
+  const X = await isleTwo(), { s, g, h, i, H, go, off, q } = X, { getNpc, setNpc } = M.state, S0 = M.state.createWorldState(7); M.collide.installCollide(S0, M.grid.getCell); X.SC.populateWorld(S0, { name: 'Seul' }); const kit = (w, k) => JSON.stringify([w.ext[k].inv, getNpc(w, k, {}).copper, getNpc(w, k, {}).level]);
+  assert(s.playerIdx === X.me && s.ext[i].name === 'Brune' && s.ext[i].status === 'vagabond' && getNpc(s, i, {}).copper < 20, 'né vagabond, l\'hôte intact'); assert(kit(s, i) === kit(S0, S0.playerIdx) || getNpc(s, i, {}).level === getNpc(S0, S0.playerIdx, {}).level, 'aucun avantage : ' + kit(s, i) + ' ' + kit(S0, S0.playerIdx)); assert(g && g.playerIdx === i && g.quests.length === 0 && !g.fog.some(Boolean), 'sa carte est blanche');
+  const a0 = getNpc(s, i, {}); go(80); let o = off(); assert(o[0] === 0 && o[1] > 5, 'écarts ' + o); const P = [], B = [[1, 0], [0, 1], [-1, 0], [0, -1]]; const seen = new Set([q(g, i).join()]); for (let k = 0; k < 8; k++) for (const [x, y] of B) { const u = q(g, i); if (seen.has([u[0] + x, u[1] + y].join())) continue; M.state.dispatchIntent(g, { type: 'move', idx: i, dx: x, dy: y }); const v = q(g, i); if (v.join() !== u.join()) { P.push(...v); seen.add(v.join()); break; } } assert(P.length > 3, 'il marche ' + JSON.stringify(P) + q(g, i) + ' ' + g.playerIdx); H.guestWalk(s, 'ami', P, 0); go(14); assert(q(s, i).join() === q(g, i).join(), 'même case ' + q(s, i) + ' ' + q(g, i));
+  const at = q(s, i); H.guestWalk(s, 'ami', [at[0] + 30, at[1]], 0); go(2); assert(q(s, i).join() === at.join(), 'pas de bond'); assert(!H.guestDo(s, 'ami', { k: 'constructor' }) && !H.guestDo(s, 'ami', { k: 'equip', key: 'sword_steel' }) && !H.guestDo(s, 'ami', null) && !(s.ext[i].inv.sword_steel > 0), 'rien qu\'il n\'ait'); go(360); const a1 = getNpc(s, i, {}); assert(a1.hunger + a1.thirst > a0.hunger + a0.thirst, 'faim et soif'); assert(X.big() < 20000, 'message ' + X.big());
+  let v = -1; for (let k = 0; k < s.npcCount && v < 0; k++) { const n = getNpc(s, k, {}); if (k !== i && k !== s.playerIdx && n.bitFlags & 1 && n.bitFlags & M.data_world.MATH_CAPS.FLAGS.CIVIL && !(s.ext[k] && s.ext[k].peer) && n.maxHp > 30) v = k; } const w = getNpc(s, v, {}); const c = B.find(([x, y]) => !s.blocked(w.gridX + x, w.gridY + y, i)) || [1, 0]; setNpc(s, i, { gridX: w.gridX + c[0], gridY: w.gridY + c[1] });
+  const r = H.guestDo(s, 'ami', { k: 'hit', idx: v }); assert(r && getNpc(s, i, {}).bitFlags & M.data_world.MATH_CAPS.FLAGS.HOSTILE && !(getNpc(s, s.playerIdx, {}).bitFlags & M.data_world.MATH_CAPS.FLAGS.HOSTILE), 'il frappe un habitant : hors la loi, lui seul'); go(30); o = off(); assert(o[0] === 0, 'même mêlée ' + o);
+  const SV = M.save, z = await SV.importSaveFile(SV.exportSaveFile(s)); assert(z.playerIdx === s.playerIdx && getNpc(z, i, {}).bitFlags & 1, 'gardé avec la partie'); H.guestSweep(z); assert(!(getNpc(z, i, {}).bitFlags & 1) && z.ext[i].aw > 0 && getNpc(z, z.playerIdx, {}).bitFlags & 1, 'rechargée sans lui : absent, l\'hôte debout');
+  H.guestOut(s, 'ami'); assert(!(getNpc(s, i, {}).bitFlags & 1) && !h.ids.size && H.guestIn(s, 'ami', { name: 'Autre' }) === i && s.ext[i].name === 'Brune', 'revenu dans le même corps'); setNpc(s, i, { bitFlags: M.data_world.MATH_CAPS.FLAGS.DEAD, hp: 0 }); H.guestOut(s, 'ami'); assert(H.guestIn(s, 'ami', { name: 'Autre' }) !== i, 'mort : une autre vie');
+});
+await test('En ligne : la partie de l\'invité n\'est ni lue ni écrite ; clé publique seulement ; rien d\'exécutable ne vient d\'un autre téléphone ; l\'île se demande une fois', async () => {
+  const main = await src('main'), play = await src('online_play'), boot = await src('boot'); assert(/const keep = .*\|\| s\.net \?/.test(main) && /has = net \? null : await loadLocalTlv/.test(main) && !/saveLocalTlv|exportSave|indexedDB/.test(play) && /&& !net\) \{ dozeOff/.test(main), 'aucune sauvegarde depuis l\'île');
+  assert(/sb_publishable_/.test(play) && !/service_role|sb_secret_|eyJ/.test(play + (await src('online_sock')) + (await src('online_room'))), 'aucune clé secrète'); assert(/removeItem\(ISLE\)/.test(boot) && /ENCHANTIA_SEED = net\.seed/.test(boot), 'lue une fois, graine de l\'hôte');
+  const { read } = M.online_sock.openSock, o = read('{"a":"\\u003cimg src=x>","__proto__":{"z":1},"b":[1,"ok"]}'); assert(o.a === 'img src=x' && !o.z && o.b[1] === 'ok' && !({}).z, JSON.stringify(o));
+});
+// <<< tests de l'île en ligne
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };
