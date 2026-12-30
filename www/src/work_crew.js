@@ -33,7 +33,7 @@ export function haltOf(s, q) {
   if ((p === 'base' || (L.F.stone && (p === 'post' || p === 'wall'))) && airTemp(s) < 0) return 'frost'; // le mortier gèle avant de prendre
   return q.h || '';
 }
-export const HALT_FR = Object.freeze({ storm: 'L\'orage arrête le chantier.', frost: 'Il gèle : le mortier ne prendrait pas.', wood: 'On attend du bois.', plank: 'On attend des planches.', stone: 'On attend de la pierre.', pay: 'L\'équipe n\'a pas été payée.' });
+export const HALT_FR = Object.freeze({ storm: 'L\'orage arrête le chantier.', frost: 'Il gèle : le mortier ne prendrait pas.', wood: 'On attend du bois.', plank: 'On attend des planches.', stone: 'On attend de la pierre.', coin: 'Plus un cuivre pour acheter la matière.', pay: 'L\'équipe n\'a pas été payée.' });
 export const isOpenWork = (s, q) => (q.b ? q.d === undefined : nextPieces.done(liveOf(s, q).F, liveOf(s, q).a) < 1);
 
 const prog = (L) => L.prog || (L.prog = new Map()), mat = (L) => L.mat || (L.mat = new Set());
@@ -45,13 +45,15 @@ export function lacks(s, q) { // matière qui manque pour la phase en cours et l
 }
 lacks.now = (s, q) => { const L = liveOf(s, q), D = PIECE[L.F.mat]; return nextPieces(L.F, L.a).every((i) => !mat(L).has(i) && !pays(q, D[L.F.part[i]].cost)); }; // rien à poser avec ce qu'on a
 // Le bourg charge une charrette à bras : ce que sa réserve permet, sorti de ses stocks. Retourne la quantité (0 : il n'en a pas).
-export function draw(s, q, j) {
+export function draw(s, q, j) { const n = load(s, q, j), v = q.o !== undefined && draw.buy ? draw.buy(s, q, j, n) : n; if (v > 0) delete q.h; else if (lacks.now(s, q)) q.h = v < 0 ? 'coin' : j === 1 ? 'plank' : j === 2 ? 'stone' : 'wood'; return Math.max(0, v); }
+draw.buy = null; // plot_hero.js : le héros paie la matière de sa maison
+function load(s, q, j) {
   const k = MATS[j], g = GOOD[k], want = CREW.load[j]; if (!g) return draw.stone ? draw.stone(s, q, want) : want; const t = townOf(s, q.t); if (!t) return q.t === undefined ? want : 0;
   const have = (b) => Math.max(0, t.g[GOODS.indexOf(b)] - CREW.keep), n = Math.min(want, Math.floor(have(g[0]) / g[1])); if (n > 0) return townTake(s, q.t, g[0], n * g[1]) ? n : 0;
   const w = k === 'plank' ? Math.min(want / 2, Math.floor(have('wood'))) : 0; return w > 0 && townTake(s, q.t, 'wood', w) ? w * 2 : 0; // plus une planche au bourg : on refend des bûches
 }
 draw.stone = null; // work_stock.js : la carrière et son carreau
-const bring = (s, q, j) => { const n = draw(s, q, j); if (n) { take(q, ONE[j], -n); if (q.h) delete q.h; } else if (lacks.now(s, q)) q.h = j === 1 ? 'plank' : j === 2 ? 'stone' : 'wood'; return n; };
+const bring = (s, q, j) => { const n = draw(s, q, j); if (n) take(q, ONE[j], -n); return n; };
 
 function put(s, q, i, by = -1) { // la pièce i est en place
   const L = liveOf(s, q), was = L.a[i], fix = !q.b || q.d !== undefined || was === 1; prog(L).delete(i); mat(L).delete(i); setPieces(s, q, [i], fix ? 2 : 3);
@@ -136,7 +138,7 @@ export function siteJob(s, i, trade, own = null) { // own : le chantier où le h
 // L'étape k d'un ouvrage de chantier commence pour l'habitant du relevé r (job_world.next) : il a pris sa charge, il va la porter. Faux : l'étape n'a plus lieu d'être.
 siteJob.go = (s, r) => {
   const q = worksOf(s).find((w) => w.i === r.wk); if (!q) return false; const L = liveOf(s, q);
-  if (r.kind === 'whaul') { if (r.k === 1) { const n = draw(s, q, r.j); if (!n) { if (lacks.now(s, q)) q.h = r.j === 1 ? 'plank' : r.j === 2 ? 'stone' : 'wood'; return false; } r.load = MATS[r.j]; r.ln = n; r.sx = r.pile[0]; r.sy = r.pile[1]; } return true; }
+  if (r.kind === 'whaul') { if (r.k === 1) { const n = draw(s, q, r.j); if (!n) return false; r.load = MATS[r.j]; r.ln = n; r.sx = r.pile[0]; r.sy = r.pile[1]; } return true; }
   if (r.kind === 'wset' && r.k === 1) { const c = PIECE[L.F.mat][r.part].cost; if (L.a[r.pc] >= 2 || !pays(q, c)) return false; take(q, c); mat(L).add(r.pc); r.load = r.part; Object.assign(r, r.to); L.rev++; }
   return true;
 };

@@ -276,7 +276,7 @@ Object.assign(EXPORTS, {
     ruin_plan: 'RUIN FALL VIOLENT ruinKind ruinFall toLocal toWorld planAt ruinCode ruinSpots ruinProps',
     ruin_past: 'GHOST_KIND NEED GHOST_FR dirWord nearTown pastOf ruinList ruinById ruinAt ruinsNear ruinDiscs atName pastLine pastTale rumorOf ruinLine',
     ghosts: 'GH G ST BIT ghostsOf liveGhosts isGhost ghostById seedOf ruinGhostOf ghostTap banish appease cacheTaken lootRuin moodOfRec reachOf stepGhosts ghostHit',
-    ghost_talk: 'ghostName bloodPrice ghostStory findGhostAction useGhost ghostCauses', gfx_ghost: 'stepGhostGfx', ghost_fx: 'feedGhostFx' }); CORE.push('ghost_talk'); ALL.push('ghost_talk', 'gfx_ghost', 'ghost_fx'); }
+    ghost_talk: 'ghostName bloodPrice ghostStory findGhostAction useGhost ghostCauses', gfx_ghost: 'syncGhost', ghost_fx: 'feedGhostFx' }); CORE.push('ghost_talk'); ALL.push('ghost_talk', 'gfx_ghost', 'ghost_fx'); }
 // <<< ruines et fantômes
 // >>> livres et écrits (lettres, gens de plume, éclaireurs, cartes) : listes ajoutées à part, pour ne pas heurter les lignes partagées
 { const P = ['wr_links', 'letters', 'wr_store', 'wr_tale', 'wr_text', 'wr_maps', 'wr_roads', 'scribes', 'explorers', 'writings', 'interact_write'];
@@ -1751,7 +1751,7 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> bâtir et détruire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'work_use', 'work_wear', 'collapse', 'town_yard', 'yard_geo', 'yard_use'); ALL.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'gfx_works', 'work_use', 'raise_fx', 'work_wear', 'collapse', 'fall_fx', 'town_yard', 'yard_geo', 'gfx_yard', 'yard_use');
+CORE.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'work_use', 'work_wear', 'collapse', 'town_yard', 'yard_geo', 'yard_use', 'plot_hero', 'lanes', 'backyard', 'court_geo'); ALL.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'gfx_works', 'work_use', 'raise_fx', 'work_wear', 'collapse', 'fall_fx', 'town_yard', 'yard_geo', 'gfx_yard', 'yard_use', 'plot_hero', 'lanes', 'ui_plots', 'backyard', 'court_geo');
 Object.assign(EXPORTS, {
   frame_data: 'FRAME_DATA',
   frame: 'PARTS PIECE PHASES frameOf packState unpackState holds loose settle nextPieces',
@@ -1770,7 +1770,12 @@ Object.assign(EXPORTS, {
   town_yard: 'YARD PILE yardState yardOf pilesOf yardStone deckOf stepYards',
   yard_geo: 'pileGeo',
   gfx_yard: 'syncYards',
-  yard_use: 'YUSE yardAt useYard' });
+  yard_use: 'YUSE yardAt useYard',
+  plot_hero: 'HPLOT homePlan quoteHome hireCrew leavePlot heroPlots',
+  lanes: 'LANE laneFor openLane',
+  ui_plots: 'renderPlots',
+  backyard: 'COURT COURT_FR courtOfWork courtNear pickCourt stepCourtsDay stepCourts',
+  court_geo: 'courtGeo' });
 // <<< bâtir et détruire
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -18846,6 +18851,24 @@ await test('Réserve du bourg : une cour par bourg, des tas à la hauteur du vra
   assert(U.useYard(s, p, it, 'sell:log').ok && t.g[G('wood')] === g0 + 5 && !e.inv.log && getNpc(s, p, {}).copper > c0 && t.c < 100, 'cinq bûches vendues : le tas monte, la caisse paie');
   assert(U.useYard(s, p, it, 'take:wood').ok && e.inv.log === 2 && t.g[G('wood')] === g0 + 3, 'deux bûches prises au tas'); t.c = 0; assert(U.useYard(s, p, it, 'sell:log').ok && getNpc(s, p, {}).copper >= c0, 'caisse vide : il donne'); hold(o.x + 20, o.y); assert(!U.useYard(s, p, it, 'take:wood').ok, 'trop loin');
   const b = await M.save.loadLocalTlv((await M.save.saveLocalTlv(s)).bytes); assert(JSON.stringify(b.w.yd) === JSON.stringify(s.w.yd), 'réserve retrouvée à la partie rechargée');
+});
+await test('Grandir : un bourg sans parcelle ouvre une rue neuve et y trouve de quoi bâtir ; une maison neuve a son arrière-cour, qui pousse de jour en jour et nourrit le bourg', async () => {
+  const { s, SM, EC, C } = await btWorld(), P = M.plots, L = M.lanes, WY = M.ways, W = M.works, B = M.backyard, H = SM.SETTLEMENTS.filter((t) => t.r > 0); let done = 0;
+  for (const t of H) { if (P.plotFor(s, t.id)) continue; const o = L.laneFor(s, t.id); if (!o) continue; const g = WY.openWay(s, -1, o.t, { t: t.id, p: 1 }); assert(g.ok && o.quote.pay < EC.townOf(s, t.id).c, 'une rue que le bourg peut payer'); let k = 0; while (g.q.d === undefined && k++ < 300) WY.layWay(s, -1, g.q.i, 0); assert(P.plotFor(s, t.id), t.name + ' : la rue faite, on y bâtit'); done++; }
+  const T = H.find((t) => P.plotFor(s, t.id)), t = EC.townOf(s, T.id); assert(T && (done || H.every((q) => P.plotFor(s, q.id))), 'rues neuves : ' + done);
+  const q = W.openWork(s, P.plotFor(s, T.id), { b: 1 }), F = W.liveOf(s, q).F; assert(!B.courtOfWork(s, q), 'pas de potager sur un chantier'); W.setPieces(s, q, [...Array(F.N).keys()], 3); W.finishWork(s, q); assert(q.d === s.day && !B.courtOfWork(s, q), 'le jour même, rien n\'a poussé'); const seen = [];
+  for (let i = 0; i < 12; i++) { s.day++; const c = B.courtOfWork(s, q); if (c && !seen.includes(c.stage)) seen.push(c.stage); } assert(seen.join() === '1,2,3,4', 'clos, bêché, appentis, récolte ' + seen); const c = B.courtOfWork(s, q); assert(c.cells.every((k) => !W.workAt(s, k[0], k[1]) && P.plotFits.no(s, k[0], k[1])), 'derrière la maison, et réservé');
+  const G = M.frame_geo.Clay(); M.court_geo.courtGeo(G, c, () => 0, 3); assert(G.p.length > 300 && G.p.every((v) => v === v) && G.p.length / 9 < 4000, 'triangles ' + G.p.length / 9); const g0 = t.g.reduce((a, b) => a + b, 0); assert(B.stepCourtsDay(s) >= 1 && t.g.reduce((a, b) => a + b, 0) > g0, 'elle nourrit le bourg');
+});
+await test('Bâtir : le héros trace sa maison en marchant (façade à la rue, taille au plus juste), achète terrain et matière, engage une équipe ; finie, elle est à lui, et il y cueille ; renoncer rend la matière', async () => {
+  const { s, p, SM, EC } = await btWorld(), P = M.plots, WH = M.way_hero, PH = M.plot_hero, W = M.works, CR = M.work_crew, me = () => getNpc(s, p, {}), T = SM.SETTLEMENTS.find((t) => t.r > 0 && P.plotFor(s, t.id)), pl = P.plotFor(s, T.id), at = (x, y) => setNpc(s, p, { gridX: x, gridY: y }); setNpc(s, p, { copper: 900 });
+  const trace = () => { at(pl.x - 1, pl.y - 1); assert(WH.traceStart(s, 'house'), 'on trace'); at(pl.x + 1, pl.y + 1); return WH.traceTick(s); }; let D = trace(); assert(D.quote.ok && D.plan && D.quote.say.includes('poutres') && P.plotFits(s, D.plan.x, D.plan.y, D.plan.r, D.plan.w, D.plan.p).ok && D.t.w * D.t.h === D.plan.w * D.plan.p, 'une maison qui tient là : ' + (D.quote.say || D.quote.text));
+  const c0 = me().copper; let r = WH.traceOpen(s); assert(r.ok && r.q.o === p && !WH.traceOf(s) && me().copper === c0 - D.quote.land, 'le terrain est payé'); assert(M.work_town.townHouse.length >= 2 && PH.heroPlots(s).length === 1, 'dans sa liste'); const n1 = me().copper; assert(PH.leavePlot(s, r.q.i).ok && !PH.heroPlots(s).length && me().copper >= n1, 'renoncer');
+  D = trace(); r = WH.traceOpen(s); const q = r.q, h = PH.hireCrew(s, q.i); assert(h.ok && q.cw === PH.HPLOT.hands && !PH.hireCrew(s, q.i).ok, 'une équipe, une seule fois'); at(pl.x + 80, pl.y + 80); const c1 = me().copper; let k = 0; while (q.d === undefined && k++ < 300) { if (!(k % 8)) { s.day++; EC.stepEconomyDay(s); } s.minute = 600; CR.advance(s, q, 144); }
+  assert(q.d !== undefined && q.spent > 10 && me().copper === c1 - q.spent, 'bâtie, la matière payée au bourg : ' + q.spent); M.work_town.feedWorks(s, M.state.drainSimEvents(s)); const L = M.entropy.lotNear(s, q.x, q.y, 3); assert(L && L.owned, 'elle est à lui');
+  s.day = q.d + 12; if (s.season === 1) s.season = 2; const c = M.backyard.courtOfWork(s, q); if (c) { const g = M.backyard.pickCourt(s, p, q); assert(g.ok && s.ext[p].inv.turnip > 0 && !M.backyard.pickCourt(s, p, q).ok, 'il cueille : ' + g.text); }
+  // sans le sou, la matière ne vient plus ; et on le lit
+  setNpc(s, p, { copper: 30 }); D = trace(); if (D.quote.ok) { const w = WH.traceOpen(s).q; setNpc(s, p, { copper: 0 }); w.g = 99; w.cw = 4; CR.advance(s, w, 144); assert(w.h === 'coin' && M.work_use.siteLine(s, w).includes('cuivre'), 'plus un cuivre : ' + w.h); }
 });
 // <<< tests bâtir et détruire
 const ok = results.filter((r) => r[0]).length;

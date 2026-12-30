@@ -35,9 +35,9 @@ export function quoteWork(s, q) { const { F, a } = liveOf(s, q); let min = q.b ?
 // Le bourg tid ouvre le chantier d'une maison s'il le faut et s'il le peut. force : sans regarder le besoin (premier jour). Retourne l'ouvrage, ou null.
 export function townHouse(s, tid, force = false) {
   const T = SETTLEMENTS[tid], t = T && T.r > 0 ? townOf(s, tid) : null, W = worksOf(s); if (!t || !(t.pop > 0) || W.filter((q) => q.b).length >= WORKS.fresh) return null;
-  const mine = W.filter((q) => q.b && q.t === tid); if (mine.some((q) => q.d === undefined || s.day - q.d < WBUILD.every)) return null;
+  const mine = W.filter((q) => q.b && q.t === tid && q.o === undefined); if (mine.some((q) => q.d === undefined || s.day - q.d < WBUILD.every)) return null;
   const f = needOf(s, tid); if (!f && !force) return null; if (!force && vacantOf(s, tid).length) return null;
-  const big = T.kind === 'city' || T.kind === 'town', P = plotFor(s, tid, 3, big ? 4 : 3); if (!P) return null;
+  const big = T.kind === 'city' || T.kind === 'town', P = plotFor(s, tid, 3, big ? 4 : 3); if (!P) { if (f && plotFor.lane) plotFor.lane(s, tid); return null; }
   const q = openWork(s, P, { b: 1, cw: Math.max(3, Math.min(CREW.hands, Math.round(t.pop / 6))) }); if (!q) return null; if (f) q.f = f.i;
   const c = quoteWork(s, q).pay; if (!force && t.c - c < WBUILD.keep * t.pop) { dropWork(s, q); return null; } t.c -= c; q.pay = c; return q; // q.pay : la paie de l'équipe, mise de côté
 }
@@ -59,8 +59,9 @@ export function moveIn(s, q) {
   s.events.push({ t: 'work_home', id: q.i, idx: q.f, x: q.x, y: q.y, town: q.t, n: who.length, tick: s.tick }); return who.length;
 }
 export function feedWorks(s, ev) { // écoute du cœur (s.taps)
-  let k = 0; for (const e of ev) if (e.t === 'work_done') { const q = worksOf(s).find((w) => w.i === e.id); if (q && e.fresh && q.f !== undefined) k += moveIn(s, q); } return k;
+  let k = 0; for (const e of ev) if (e.t === 'work_done') { const q = worksOf(s).find((w) => w.i === e.id); if (q && e.fresh && q.o !== undefined && feedWorks.mine) k += feedWorks.mine(s, q); else if (q && e.fresh && q.f !== undefined) k += moveIn(s, q); } return k;
 }
+feedWorks.mine = null; // plot_hero.js : la maison du héros est à lui
 // Chaque jour (sim_core.simDay) : un bourg à la fois regarde s'il manque un toit.
 export function stepTownBuild(s) {
   if (worksOf(s).filter((q) => q.cw && isOpenWork(s, q)).length >= WBUILD.sites) return null;

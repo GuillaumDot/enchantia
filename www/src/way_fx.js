@@ -6,7 +6,8 @@ import { getNpc } from './state.js';
 import { heightAt, slopeAt } from './relief.js';
 import { WAY, WAYS, waysOf, wayById, ptsOf, frontOf, openWay } from './ways.js';
 import { startLay, stopLay } from './way_life.js';
-import { traceOf, traceTick, traceOpen, traceStop, standOf, useWay } from './way_hero.js';
+import { traceStart, traceOf, traceTick, traceOpen, traceStop, standOf, useWay } from './way_hero.js';
+import { syncGhost } from './gfx_ghost.js';
 import { playGesture } from './anim_live.js';
 import { faceToward } from './loco.js';
 import { spawnPuff } from './vfx_elem.js';
@@ -40,8 +41,8 @@ function bar(app, mode, title, text, bad, B) {
 function drawBar(app, s) {
   const T = traceOf(s), L = startLay.of(s);
   if (T) {
-    const Q = T.quote, K = WAY[T.k], have = openWay.stones(s, s.playerIdx), few = T.k === 'court' ? Q.n < 4 : T.P.length < 2;
-    const say = few ? (T.k === 'court' ? 'Marche jusqu\'au coin opposé.' : 'Marche : le tracé te suit.') : !Q.ok ? Q.text : `${T.k === 'court' ? `${T.t.w} × ${T.t.h} cases` : Math.round(Q.m) + ' m'} · ${hm(Q.min)} d'ouvrage${Q.stone ? ` · ${Q.stone} pierres (tu en as ${have})` : ''}${Q.trees ? ` · ${Q.trees} arbre${Q.trees > 1 ? 's' : ''} à abattre` : ''}`;
+    const Q = T.quote, K = WAY[T.k] || traceStart[T.k], have = openWay.stones(s, s.playerIdx), few = traceStart[T.k] ? false : T.k === 'court' ? Q.n < 4 : T.P.length < 2;
+    const say = Q.say ? Q.say : few ? (T.k === 'court' ? 'Marche jusqu\'au coin opposé.' : 'Marche : le tracé te suit.') : !Q.ok ? Q.text : `${T.k === 'court' ? `${T.t.w} × ${T.t.h} cases` : Math.round(Q.m) + ' m'} · ${hm(Q.min)} d'ouvrage${Q.stone ? ` · ${Q.stone} pierres (tu en as ${have})` : ''}${Q.trees ? ` · ${Q.trees} arbre${Q.trees > 1 ? 's' : ''} à abattre` : ''}`;
     bar(app, 'trace', K.label, say, few || !Q.ok, [['Ouvrir', 'go', () => { const r = traceOpen(s); G.k = G.gk = G.hold = -1; app.move = app.tapAct = null; toast(app, r.text); hapticTap(r.ok ? 'medium' : 'light'); }], ['Annuler', '', () => traceStop(s)]]); return;
   }
   const q = L && wayById(s, L.id); if (!q || q.d !== undefined) { bar(app, ''); return; }
@@ -75,9 +76,10 @@ const edge = (t) => [t.x * 2 - 1.2, t.y * 2 - 1.2, (t.x + t.w - 1) * 2 + 1.2, (t
 function rebuild(app, s, n) {
   const S = G.set || (G.set = setup(app.ctx)), T = traceOf(s); S.nt = S.np = S.nr = 0;
   if (T && T.t) {
-    const hex = T.quote.ok || T.quote.why === 'short' ? 0x7ed06a : 0xff6a4a, B = WAY[T.k].w, seen = new Set();
+    const hex = T.quote.ok || T.quote.why === 'short' ? 0x7ed06a : 0xff6a4a, B = T.t.k === 'court' ? 1 : WAY[T.k].w, seen = new Set();
     for (const p of [...(T.t.pts || ptsOf(T.t))].reverse()) for (let j = T.k === 'road' ? -1 : 0; j < (T.k === 'road' ? 2 : B); j++) for (let i = T.k === 'road' ? -1 : 0; i < (T.k === 'road' ? 2 : B); i++) { const x = p[0] + i, y = p[1] + j, k = x * 8192 + y; if (!seen.has(k) && cheb(n, [x, y]) < SEE) { seen.add(k); tileAt(s, x, y, hex); } }
-    if (T.k === 'court') side(s, 'court', edge(T.t), 0, 0, n); else side(s, T.k, T.P, 0, T.P.length - 1, n);
+    if (T.door) tileAt(s, T.door[0], T.door[1], 0xffd27a); // le seuil
+    if (T.t.k === 'court') side(s, 'court', edge(T.t), 0, 0, n); else side(s, T.k, T.P, 0, T.P.length - 1, n);
   }
   for (const q of waysOf(s)) if (q.d === undefined && cheb(n, [q.x, q.y]) < SEE + (q.c ? q.c.length : 12)) { const P = ptsOf(q); if (q.k === 'court') side(s, 'court', edge(q), 0, 0, n); else side(s, q.k, P, q.a, P.length - 1 - q.b, n); }
   for (const [o, c] of [[S.tile, S.nt], [S.pole, S.np], [S.rope, S.nr]]) { o.count = c; o.visible = c > 0; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
@@ -99,7 +101,7 @@ function follow(app, s, n) {
 
 // À chaque image, après le pas du héros (main.js).
 export function stepWayFx(app, dt) {
-  const s = app.state; if (!app.ctx || s.playerIdx < 0) return; const T = traceTick(s), live = T || startLay.of(s); if (!live && !waysOf(s).length && !G.seen) return;
+  const s = app.state; if (!app.ctx || s.playerIdx < 0) return; const T = traceTick(s), live = T || startLay.of(s); syncGhost(app.ctx, s); if (!live && !waysOf(s).length && !G.seen) return;
   const n = getNpc(s, s.playerIdx, N); follow(app, s, n); drawBar(app, s);
   let sig = (T ? T.k + T.v : '') + '|' + (n.gridX >> 3) + ',' + (n.gridY >> 3); for (const q of waysOf(s)) if (q.d === undefined) sig += '|' + q.i + ':' + q.a + ':' + q.b;
   if (sig !== G.seen) { G.seen = sig; rebuild(app, s, n); }
