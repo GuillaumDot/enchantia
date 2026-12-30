@@ -1,24 +1,26 @@
 #!/usr/bin/env node
 // tools/pw/stairs.mjs — Monter et descendre à pied dans une vraie partie (Chromium), au clavier ou par le bouton, comme le joueur : le héros part d'une case
 // de la pièce, va devant l'escalier, pousse contre lui (à gauche pour descendre quand il va dans les deux sens), se promène à l'étage, redescend. À chaque image : où est le corps par rapport aux murs du
-// bâtiment et au plancher montré. Les images sont avancées à la main (--fps), donc vite et toujours pareil ; rien n'est dessiné.
-//   node tools/pw/stairs.mjs [--seed 7] [--type 'house|inn'] [--max 12] [--fps 30] [--id 9] [--how push,act,lache,piece,monkey] [--root /tmp/base] [--trace] [--part 0/3] [--starts 1] [--k 1]
+// bâtiment et au plancher montré. how folk : c'est un habitant qui monte, redescend, va à la cave et revient, le héros le regarde du rez-de-chaussée. Les images sont avancées à la main (--fps), donc vite et toujours pareil ; rien n'est dessiné.
+//   node tools/pw/stairs.mjs [--seed 7] [--type 'house|inn'] [--max 12] [--fps 30] [--id 9] [--how push,act,lache,piece,monkey,folk] [--root /tmp/base] [--trace] [--part 0/3] [--starts 1] [--k 1]
 // ✗ mur : le centre du corps à moins de 0,2 m d'un mur de la maison ou dehors · ✗ sol : ni sur le plancher montré ni sur la volée ·
-// ✗ dessous : dans l'escalier, plus de 0,35 m sous l'étage montré (on ne le voit plus) ·// ✗ saut : plus de 0,35 m de hauteur ou 0,6 m de côté en une image · ✗ pas monté / pas descendu : le niveau n'a pas changé.
+// ✗ dessous : dans l'escalier, plus de 0,35 m sous l'étage montré (on ne le voit plus)
+// ✗ saut : plus de 0,35 m de hauteur ou 0,6 m de côté en une image · ✗ pas monté / pas descendu : le niveau n'a pas changé.
 import { openGame, hour, sleep, openEyes } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; }, has = (k) => argv.includes(k);
 const fps = +opt('--fps', 30), type = opt('--type', ''), max = +opt('--max', 12), id = opt('--id'), hows = opt('--how', 'push').split(','), trace = has('--trace');
-const init = () => { const GP = WebGL2RenderingContext.prototype; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) GP[k] = () => {}; // rien n'est dessiné : la partie s'ouvre et tourne bien plus vite
+const init = () => { const GP = WebGL2RenderingContext.prototype; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = GP[k]; GP[k] = function (...a) { if (window.__draw) return f.apply(this, a); }; } // rien n'est dessiné : la partie s'ouvre et tourne bien plus vite
   const raf = window.requestAnimationFrame.bind(window); let Q = [], t = 0; window.__man = 0; window.requestAnimationFrame = (cb) => { if (!window.__man) return raf((x) => { t = x; cb(x); }); Q.push(cb); return 1; };
   window.__tick = (ms) => { t += ms; const q = Q; Q = []; for (const f of q) f(t); }; };
-const T0 = Date.now(), g = await openGame({ w: 420, h: 200, dpr: 1, seed: +opt('--seed', 7), root: opt('--root') || undefined, init });
+const pic = opt('--shot'); // --shot a.png [--at 0.5] : ce que voit le joueur à l'arrivée, ou à mi-volée ; premier bâtiment et premier niveau seulement
+const T0 = Date.now(), g = await openGame({ w: pic ? 844 : 420, h: pic ? 390 : 200, dpr: pic ? 2 : 1, seed: +opt('--seed', 7), root: opt('--root') || undefined, init });
 let ko = 0;
 try {
   if (has('--times')) console.log('ouverte en', Date.now() - T0, 'ms'); await hour(g.page, 11, 3600);
-  const list = await g.page.evaluate(async ([type, id, fps]) => {
+  const list = await g.page.evaluate(async ([type, id, fps, trace]) => {
     const CS = await import('./src/climb.js'), I = await import('./src/interiors.js'), St = await import('./src/state.js'), LV = await import('./src/levels.js'), IM = await import('./src/input_move.js'), GL = await import('./src/gfx_level.js'), { stairWalk: SW } = await import('./src/stair_walk.js');
-    const E = window.__app; E.ctx.renderer.render = (sc) => { if (sc && sc.updateMatrixWorld) sc.updateMatrixWorld(); }; window.__man = 1; const N = {}, ms = 1000 / fps;
+    const E = window.__app; const R0 = E.ctx.renderer, r0 = R0.render; R0.render = function (sc, ...a) { if (window.__draw) return r0.call(this, sc, ...a); if (sc && sc.updateMatrixWorld) sc.updateMatrixWorld(); }; window.__man = 1; const N = {}, ms = 1000 / fps;
     const KEYS = [['KeyW'], ['KeyW', 'KeyD'], ['KeyD'], ['KeyS', 'KeyD'], ['KeyS'], ['KeyS', 'KeyA'], ['KeyA'], ['KeyW', 'KeyA']], V = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
     let held = []; const press = (P) => { for (const c of held) if (!P.includes(c)) window.dispatchEvent(new KeyboardEvent('keyup', { code: c })); for (const c of P) if (!held.includes(c)) window.dispatchEvent(new KeyboardEvent('keydown', { code: c })); held = P; };
     const toward = (ax, ay) => { const c = E.ctx, rot = c.rotA !== undefined ? c.rotA : (c.rot | 0) * Math.PI / 2 + Math.PI / 4, l = Math.hypot(ax, ay) || 1; let b = -9, k = 0; V.forEach((w, i) => { const q = IM.stickToGrid(w[0], w[1], rot), d = (q.dx * ax + q.dy * ay) / l / Math.hypot(q.dx, q.dy); if (d > b + 1e-6) { b = d; k = i; } }); press(KEYS[k]); };
@@ -57,7 +59,7 @@ try {
           if (r.lv === lv0 && !mesh().userData.vlt) { if (M.length) M[0].click(); else if (!(E.dlg && E.dlg.src) && J.it && J.it.kind === 'room' && /^st/.test(J.it.sub) && J.act && !J.act.hidden) J.act.click(); else if (at) { const m = mesh().userData.mv; if (m) m.yaw = Math.atan2(-f[0], -f[1]); } else if (!at && !(E.dlg && E.dlg.src)) { const q = route(r, n, F); toward(q[0] - n.gridX, q[1] - n.gridY); } }
         }
         else if (r.lv === want && how === 'lache') press([]); else if (r.lv === want && how === 'piece') { if (t < got + 3) toward(f[0], f[1]); else press([]); } else if (!at && !mesh().userData.vlt) { const q = route(r, n, F); toward(q[0] - n.gridX, q[1] - n.gridY); } else { press([]); stick(goal); }
-        tick(st); t += st / fps;
+        tick(st); t += st / fps; const w = mesh().userData.vlt; if (window.__stop && w && w.h > window.__stop) return { ok: true, bad, log, at: [0, 0], t };
       }
       press([]); stick(null); tag += ', arrêté'; tick(Math.round(1.2 * fps)); const n = me(); return { ok: r.lv === want, t: +got.toFixed(1), bad, at: [n.gridX - c.x, n.gridY - c.y], log };
     };
@@ -73,26 +75,37 @@ try {
       }
       press([]); tick(Math.round(1.5 * fps)); return { ups, bad, log: keep, lv: r.lv, lost };
     };
+    // Un habitant change de niveau comme la simulation le fait (sa case se replie) : son corps doit faire le chemin, sans saut ni mur, puis disparaître ou être rendu.
+    window.__folk = async (id) => {
+      const FO = await import('./src/fold.js'), s = E.state, r = I.roomById(id), F = r.stair.f, P = me(), B = GL.levelBox(r, 0); R = null; bad = {}; let i = -1, best = 1e9; const q = {}, FL = (await import('./src/data_world.js')).MATH_CAPS.FLAGS;
+      for (let k = 0; k < s.npcCount; k++) { if (k === s.playerIdx) continue; St.getNpc(s, k, q); const d = Math.abs(q.gridX - P.gridX) + Math.abs(q.gridY - P.gridY); if (q.bitFlags & FL.ALIVE && q.bitFlags & FL.CIVIL && !(q.bitFlags & (FL.BEAST | FL.COMBAT)) && d < best) { best = d; i = k; } }
+      const out = []; let lv = 0; const y0 = E.rooms.A.y0, eid = St.getNpc(s, i, {}).entityId, hold = () => St.setNpc(s, i, { gridX: lv ? FO.foldX(F[0], lv) : F[0], gridY: F[1], bitFlags: St.getNpc(s, i, {}).bitFlags & ~FL.COMBAT }), run = (n) => { let vlt = 0, other = 0, far = 0, hi = -9, lo = 9, wall = 9, o = null; for (; n > 0; n--) { hold(); window.__tick(ms); const m = E.ctx.entityMeshes.get(eid); if (!m) continue; const p = m.position, v = m.userData.vlt; if (v && !v.W) other++; if (v && v.W) { if (!m.visible) other += 1000; vlt++; hi = Math.max(hi, p.y - y0); lo = Math.min(lo, p.y - y0); if (m.visible) wall = Math.min(wall, p.x - B.x0, B.x1 - p.x, p.z - B.z0, B.z1 - p.z); if (o) far = Math.max(far, Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z)); o = { x: p.x, y: p.y, z: p.z }; } else o = null; } const m = E.ctx.entityMeshes.get(eid); return { vlt, other, hi, lo, far, wall, seen: !!(m && m.visible && Math.abs(m.position.x - F[0] * 2) < 1.2) }; };
+      const st0 = SW.step; SW.step = (...a) => { hold(); return st0(...a); }; // la simulation l'emmènerait ailleurs : tenu en place juste avant le dessin
+      run(2 * fps); E.ctx.needsResync = true; run(fps); for (const k of r.floors.map((f) => f.k).filter((k) => Math.abs(k) === 1)) for (const to of [k, 0]) { const was = lv || run(3 * fps).seen; lv = to; if (!was) { out.push('pas vu au départ'); run(fps); continue; } const w = run(8 * fps); out.push([to ? 'part vers ' + to : 'revient de ' + k, w.other >= 1000 ? '✗ clignote' : '', w.vlt ? '' : '✗ pas de marche', w.other % 1000 ? '(un obstacle enjambé en plus)' : '', w.far > 0.25 ? '✗ saut ' + w.far.toFixed(2) : '', w.wall < 0.2 ? '✗ mur ' + w.wall.toFixed(2) : '', w.seen === !to ? '' : '✗ ' + (to ? 'encore là' : 'invisible'), `(${w.vlt} im., ${w.lo.toFixed(1)} à ${w.hi.toFixed(1)} m)`].filter(Boolean).join(' ')); }
+      SW.step = st0; return out;
+    };
     return I.ROOMS.filter((r) => r.stair && r.floors && r.floors.length && r.in && (!type || new RegExp(type).test(r.type)) && (id == null || r.id === +id)).map((r) => {
       const D = []; for (const [a, b] of [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const x = r.stair.x + a, y = r.stair.y + b; if (I.roomAt(x, y) === r && !I.furnAt(x, y)) D.push([x, y]); }
       return { id: r.id, type: r.type, w: r.w, dp: r.dp, ks: r.floors.map((f) => f.k), D, n: [r.stair.x - r.x, r.stair.y - r.y] };
     });
-  }, [type, id, fps]);
+  }, [type, id, fps, trace]);
   const [si, sn] = opt('--part', '0/1').split('/').map(Number), seen = {}; let n = 0, all = 0; const sum = {};
   const say = (o) => Object.entries(o.bad).map(([k, b]) => { sum[k] = (sum[k] | 0) + 1; return `✗ ${k} ${b.v} m (${b.n} im., ${b.at})`; });
+  if (+opt('--at', 0)) await g.page.evaluate((v) => { window.__stop = v; }, +opt('--at', 0));
   for (const r of list) for (const how of hows) {
     if (all >= max) break; if (id == null && !type && (seen[how + r.type] = (seen[how + r.type] | 0) + 1) > 2) continue; if (all++ % sn !== si) continue; n++;
     await g.page.evaluate((id) => window.__sit(id), r.id); await sleep(n === 1 ? 2500 : 300); await openEyes(g.page); const out = [];
+    if (how === 'folk') { await g.page.evaluate((a) => window.__put(...a), [r.id, ...r.D[r.D.length - 1]]); await sleep(60); const q = []; for (let k = +opt('--tries', 1); k > 0; k--) { await g.page.evaluate((a) => window.__put(...a), [r.id, ...r.D[r.D.length - 1]]); q.push(...await g.page.evaluate((id) => window.__folk(id), r.id)); } if (q.some((l) => /✗/.test(l))) ko++; console.log(`folk · ${r.type} ${r.id} : ${q.join(' | ')}`); continue; }
     if (how === 'monkey') { for (let k = 1; k <= +opt('--tries', 3); k++) { await g.page.evaluate((id) => window.__sit(id), r.id); await g.page.evaluate((a) => window.__put(...a), [r.id, ...r.D[k % r.D.length]]); await sleep(60); const q = await g.page.evaluate((a) => window.__monkey(...a), [r.id, +opt('--secs', 60), k]), e = say(q); if (e.length) { ko++; out.push(`    essai ${k} (${q.ups} changements de niveau) : ` + e.join(' ')); if (trace) for (const l of q.log) console.log(l.join('\t')); } else out.ups = (out.ups | 0) + q.ups; } } else for (const c of r.D.slice(0, +opt('--starts', 9))) {
       const bits = []; for (const k of r.ks) {
         await g.page.evaluate((id) => window.__sit(id), r.id); await g.page.evaluate((a) => window.__put(...a), [r.id, ...c]); await sleep(60);
-        if (Math.abs(k) > 1 || (opt('--k') && +opt('--k') !== k)) continue; for (const want of [k, 0]) { const t0 = Date.now(), q = await g.page.evaluate((a) => window.__climb(...a), [r.id, want, how, 7, want === k ? 0 : k]); if (has('--times')) console.log(k, want, q.log.length, 'images', Date.now() - t0, 'ms'); const e = say(q); if (!q.ok) { e.unshift(`✗ pas ${want > 0 || (k < 0 && !want) ? 'monté' : 'descendu'}`); sum.niveau = (sum.niveau | 0) + 1; } if (e.length) { ko++; bits.push(`${k} → ${want} ${e.join(' ')}`); } if (trace) for (const l of q.log) console.log(l.join('\t'));
+        if (Math.abs(k) > 1 || (opt('--k') && +opt('--k') !== k)) continue; for (const want of [k, 0]) { const t0 = Date.now(), q = await g.page.evaluate((a) => window.__climb(...a), [r.id, want, how, 7, want === k ? 0 : k]); if (pic) { await g.page.evaluate((z) => { window.__draw = 1; if (z) window.__app.ctx.zoom = z; }, +opt('--zoom', 0)); for (let i = 0; i < 6; i++) { await g.page.evaluate(() => window.__tick(33)); await sleep(700); } await g.page.screenshot({ path: pic, timeout: 150000 }); console.log('capture', pic, q.ok ? '' : 'pas arrivé'); await g.close(); process.exit(0); } if (has('--times')) console.log(k, want, q.log.length, 'images', Date.now() - t0, 'ms'); const e = say(q); if (!q.ok) { e.unshift(`✗ pas ${want > 0 || (k < 0 && !want) ? 'monté' : 'descendu'}`); sum.niveau = (sum.niveau | 0) + 1; } if (e.length) { ko++; bits.push(`${k} → ${want} ${e.join(' ')}`); } if (trace) for (const l of q.log) console.log(l.join('\t'));
           if (want === k && q.ok) { const w = await g.page.evaluate((id) => window.__roam(id), r.id), f = say(w); if (f.length) { ko++; bits.push(`niveau ${k} : ${f.join(' ')}`); } if (trace && f.length) for (const l of w.log) console.log(l.join('\t')); } await sleep(30); }
       }
       if (bits.length) out.push(`    départ ${c[0] - 0},${c[1]} : ` + bits.join(' | '));
     }
     console.log(`${how} · ${r.type} ${r.id} · ${r.w}x${r.dp} · niveaux ${r.ks} : ${out.length ? '\n' + out.join('\n') : 'ok'}`);
   }
-  console.log(`${n} bâtiments · défauts : ${JSON.stringify(sum)}`); if (g.errors.length) console.log('erreurs :', g.errors.slice(0, 4).map((e) => e.slice(0, 2400)));
+  console.log(`${n} bâtiments · défauts : ${JSON.stringify(sum)}`); if (g.errors.length) console.log('erreurs :', g.errors.slice(0, trace ? 400 : 4).map((e) => e.slice(0, 2400)));
 } finally { await g.close(); }
 process.exit(ko ? 1 : 0);
