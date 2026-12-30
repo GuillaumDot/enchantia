@@ -11,6 +11,7 @@ import { showBark } from './npc_barks.js';
 import { seatDriver } from './cart_fx.js';
 import { FLAG } from './cart_flag.js';
 import { OFF, flagLine } from './cart_flag_lines.js';
+import { stake } from './stake.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, RISE = 0.7;
 
@@ -46,5 +47,5 @@ export function feedFlagFx(app, e, near) {
   if (B && line && who >= 0 && !(getNpc(s, who, N).bitFlags & FL.ASLEEP)) showBark(B, seatDriver.meshOf(ctx, s, who), line, e.k === 'call' && e.w === 'check');
   if (dash) playAt('syn_hoof', e.x * 2, 1, e.y * 2, 0.8); else if (e.k === 'yes' || e.t === 'cart_off') playAt('fol_creak', e.x * 2, 1, e.y * 2, 0.35);
   const say = e.t === 'cart_dash' ? 'Un roulier fouette sa bête et sème les brigands.' : e.k === 'rush' ? 'Un roulier force le contrôle : le guet le cherchera.' : '';
-  return say && lifeToast(app, say) ? 1 : 0;
+  return say && stake(s, e) && lifeToast(app, say) ? 1 : 0;
 }

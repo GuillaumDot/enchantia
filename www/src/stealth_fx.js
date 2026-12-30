@@ -9,6 +9,7 @@ import { ACT_FR } from './stakeout.js';
 import { heroSees } from './stealth.js';
 import { playAt } from './audio.js';
 import { feedSneakFx } from './sneak_fx.js';
+import { stake } from './stake.js';
 
 const N = {}, CELL = 2;
 const SAY = { spied: ['Qu\'est-ce que tu me veux, toi ?', 'Tu me suis depuis tout à l\'heure…', 'Je t\'ai vu. Passe ton chemin.', 'Toi, là ! Montre-toi !'],
@@ -35,7 +36,7 @@ export function feedStealthFx(app, ev) {
     else if (e.t === 'chill') toast(app, 'Un frisson dans la nuque… quelqu\'un t\'observe.');
     else if (e.t === 'takedown') {
       const n = getNpc(s, e.d, N); playAt(e.how === 'kill' ? 'syn_chop' : 'syn_thud', n.gridX * CELL, 1, n.gridY * CELL, 0.3, 0.7);
-      if (e.a !== H && heroSees(s, e.a)) toast(app, `${who(s, e.a)} ${e.how === 'kill' ? 'tue' : 'assomme'} ${who(s, e.d)} sans un bruit.`);
+      if (e.a !== H && stake(s, e) && heroSees(s, e.a)) toast(app, `${who(s, e.a)} ${e.how === 'kill' ? 'tue' : 'assomme'} ${who(s, e.d)} sans un bruit.`);
     } else if (e.t === 'alarm' && e.kind === 'asn') { say(app, s, e.idx, SAY.watch, true); toast(app, 'Ta sentinelle a vu quelqu\'un ramper vers toi !'); }
     else if (e.t === 'alarm' && e.kind === 'murder') say(app, s, e.idx, SAY.cry, true);
     else if (e.t === 'asn_strike') toast(app, e.sur ? 'Une lame dans la nuit ! On en veut à ta vie.' : `${who(s, e.a)} sort de l'ombre, une lame à la main !`, 4500);

@@ -14,6 +14,7 @@ import { spawnPuff } from './vfx_elem.js';
 import { hapticTap } from './native_bridge.js';
 import { SETTLEMENTS } from './settlement.js';
 import { townWay } from './way_town.js';
+import { stake } from './stake.js';
 
 const N = {}, TILE = 400, POLE = 220, SEE = 34, SL = {}, UP = new THREE.Vector3(0, 1, 0);
 const CSS = `.way-bar{position:fixed;left:50%;top:calc(var(--pad-t,10px) + 46px);transform:translateX(-50%);z-index:22;display:flex;align-items:center;gap:10px;max-width:min(92vw,560px);padding:6px 8px 6px 14px;border-radius:14px;
@@ -113,7 +114,7 @@ export function feedWayFx(app, ev) {
     if (e.t === 'lay_end') { if (app.move === G.mv) app.move = null; toast(app, e.text + (e.pay ? ` + ${e.pay} cuivre${e.pay > 1 ? 's' : ''}` : '')); if (e.why === 'done') hapticTap('success'); k++; continue; }
     if (!/^way_/.test(e.t) || s.playerIdx < 0) continue; const n = getNpc(s, s.playerIdx, N), d = cheb(n, [e.x, e.y]); if (d > 44) continue; k++; app.ctx.needsResync = true;
     if (e.t === 'way_lay' && app.ctx.elemFx) spawnPuff(app.ctx.elemFx, 'dust', e.x * 2, heightAt(s.grid, e.x, e.y) + 0.12, e.y * 2, 5, 0.8);
-    if (e.t === 'way_open' && e.tid !== undefined && e.who < 0) { const T = SETTLEMENTS[e.tid], q = wayById(s, e.id), w = q && townWay.why(q); if (T) toast(app, `${T.name} ouvre ${e.kind === 'trail' ? 'un sentier' : e.kind === 'road' ? 'une route' : 'un parvis'}${w ? ' vers ' + w : ''}.`); }
+    if (e.t === 'way_open' && e.tid !== undefined && e.who < 0 && stake(s, e)) { const T = SETTLEMENTS[e.tid], q = wayById(s, e.id), w = q && townWay.why(q); if (T) toast(app, `${T.name} ouvre ${e.kind === 'trail' ? 'un sentier' : e.kind === 'road' ? 'une route' : 'un parvis'}${w ? ' vers ' + w : ''}.`); }
   }
   return k;
 }

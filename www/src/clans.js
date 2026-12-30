@@ -21,14 +21,16 @@ export const CLAN_FR = Object.freeze(['les marchands', 'les paysans', 'le temple
 const OF = { merchant: 0, innkeeper: 0, smith: 0, farmer: 1, peasant: 1, miller: 1, fisher: 1, hunter: 1, groom: 1, logger: 1, priest: 2, herbalist: 2, mage: 2, watch: 3, soldier: 3, scout: 3 };
 export function clanOf(s, i) { const e = s.ext[i] || {}, t = tradeOf(s, i); return !t || t === 'child' || t === 'mayor' || t === 'court' || e.site !== undefined ? -1 : OF[t] ?? (e.tx ? 0 : 4); }
 
-// Les clans du bourg id ce jour : [{ n (membres), lead (meneur : le plus écouté) } × 5], recensés une fois par jour.
+// Les clans du bourg id ce jour : [{ n (membres), lead (meneur : le plus écouté) } × 5], recensés une fois par jour. Un carrefour (r 0) a des gardes
+// et des marchands mais ni maire ni clans : cinq clans vides, jamais une liste vide (le garde du Carrefour des Pendus plantait le dialogue).
+const NONE = Object.freeze(CLAN_FR.map(() => Object.freeze({ n: 0, lead: -1, v: -1 })));
 export function clansIn(s, id) {
   const W = transientOf(s); if (!W.cln || W.cln.d !== s.day) {
     const M = {}; for (const t of townIds()) M[t] = CLAN_FR.map(() => ({ n: 0, lead: -1, v: -1 }));
     for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || !M[e.town] || i === s.playerIdx || e.follow) continue; const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.PRISON | FL.HOSTILE)) continue; const c = clanOf(s, i); if (c < 0) continue; const q = M[e.town][c], v = n.esteem * 2 + n.level * 5 + Math.min(40, n.copper / 4) + (n.ageLife & 7) * 6; q.n++; if (v > q.v) { q.v = v; q.lead = i; } }
     W.cln = { d: s.day, M };
   }
-  return W.cln.M[id] || [];
+  return W.cln.M[id] || NONE;
 }
 export const moodsOf = (s, id) => (s.w && s.w.pw && s.w.pw.cl && s.w.pw.cl[id]) || CLAN_FR.map(() => CLAN.base);
 

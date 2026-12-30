@@ -9,6 +9,7 @@ import { ghostById, G, BIT } from './ghosts.js';
 import { ghostName } from './ghost_talk.js';
 import { GHOST_KIND as K } from './ruin_past.js';
 import { sightOf, SIGHT, MOOD } from './ghost_mind.js';
+import { stake } from './stake.js';
 
 const N = {}, HEAR = 30, RISE = ['Une silhouette pâle se lève : {n}. Elle cherche sa tombe.', '{n} se dresse dans la nuit, la rage au ventre.',
   'Une femme pleure entre les pierres : {n}.', 'La garnison morte reprend la garde : {n} se dresse devant les murs.'];
@@ -24,14 +25,14 @@ export function feedGhostFx(app, ev) {
     if (e.t === 'ghost_rise') {
       const gv = (s.ext[e.idx] && s.ext[e.idx].gv) | 0; if (!near || (!gv && sightOf(s, s.playerIdx) < SIGHT.SENSE)) continue; // coi, et le héros n'a pas le don : rien
       playAt(e.first ? 'syn_wail' : 'syn_whisper', x * 2, 1.2, y * 2, gv ? (e.first ? 0.7 : 0.5) : 0.25);
-      if (e.first && rec && lifeToast(app, !gv ? 'Tu sens une présence, quelque part dans le noir.' : RISE[e.kind] ? RISE[e.kind].replace('{n}', ghostName(s, rec)) : 'Une silhouette pâle se lève.')) k++;
+      if (e.first && rec && stake(s, { t: e.t, seen: gv }) && lifeToast(app, !gv ? 'Tu sens une présence, quelque part dans le noir.' : RISE[e.kind] ? RISE[e.kind].replace('{n}', ghostName(s, rec)) : 'Une silhouette pâle se lève.')) k++;
     } else if (e.t === 'ghost_banish') {
       playAt('syn_wail', x * 2, 1.2, y * 2, 0.9);
       if (lifeToast(app, `${rec ? ghostName(s, rec) : 'Le mort'} se dissipe en hurlant. Il reviendra dans sept nuits, tant qu'il n'aura pas eu ce qu'il attend.`)) k++;
     } else if (e.t === 'ghost_rest') {
       if (near) playAt('syn_rest', x * 2, 1.2, y * 2, 0.6); else if (e.how === 'avenge' && e.bits & BIT.KNOWN) playUi('syn_rest', 0.4);
       if (e.how === 'avenge' && e.bits & BIT.KNOWN && lifeToast(app, 'Justice est faite : un mort que tu avais écouté repose enfin.')) k++;
-      if (e.how === 'slain' && near && lifeToast(app, 'Le spectre se brise en éclats de givre. Il ne tuera plus.')) k++;
+      if (e.how === 'slain' && near && stake(s, e) && lifeToast(app, 'Le spectre se brise en éclats de givre. Il ne tuera plus.')) k++;
     } else if (e.t === 'ghost_chill') {
       if (s.tick - F.chill < 600) continue; F.chill = s.tick; playUi('syn_whisper', 0.35);
       const m = e.mood ?? MOOD.COLD; if (lifeToast(app, rec && rec[G.KIND] === K.WAILING && m < MOOD.MEAN ? 'Un sanglot dans le noir, puis le silence.' : CHILL[m])) k++;

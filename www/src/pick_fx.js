@@ -15,6 +15,7 @@ import { GATES, roomById } from './interiors.js';
 import { pickStart, jobOf } from './pick_job.js';
 import { haltChoices, haltChoose } from './pick_halt.js';
 import { openPick, closePick } from './ui_pick.js';
+import { stake } from './stake.js';
 
 const N = {}, CELL = 2, BACK_MS = 700; // ms entre « il me croit » et le retour à la serrure : le temps de lire sa réponse
 const SAY = { hey: ['Hé, toi !', 'Halte !', 'Qu\'est-ce que tu fais là ?', 'Hé ! Toi, là !'], stop: ['Je… je m\'en vais !', 'C\'est rien, c\'est rien !', 'J\'ai rien fait !'],
@@ -76,7 +77,7 @@ export function feedPickFx(app, ev) {
     else if (e.k === 'halt') say(app, s, e.idx, SAY.hey, true);
     else if (e.k === 'reply') say(app, s, e.idx, SAY[e.how] || SAY.stop, e.how === 'fight');
     else if (e.k === 'told' && e.tg === me) say(app, s, e.idx, SAY.told);
-    else if (e.k === 'spot') { toast(app, 'Quelqu\'un force une serrure.'); if (cineMode(s) > 0) focusOn(app, { x: (e.x + (e.fx ?? e.x)) / 2, y: (e.y + (e.fy ?? e.y)) / 2 }, 3, 2.6, { pick: 1, by: e.idx, h: 1 }); }
+    else if (e.k === 'spot') { if (stake(s, e)) toast(app, 'Quelqu\'un force une serrure.'); if (cineMode(s) > 0) focusOn(app, { x: (e.x + (e.fx ?? e.x)) / 2, y: (e.y + (e.fy ?? e.y)) / 2 }, 3, 2.6, { pick: 1, by: e.idx, h: 1 }); }
     else if (e.k === 'slip' && e.idx === me) { if (e.loud) playAt('syn_thud', e.x * CELL, 1, e.y * CELL, 0.7, 0.8); if (e.burn) toast(app, 'Le sceau te brûle les doigts.'); else if (e.woke) toast(app, 'On remue, à côté…'); }
     else if (e.k === 'stop' && e.idx === me && e.why !== 'halt') { closePick(app); if (app.pickAsk) { app.pickAsk = 0; closeDialog(app); } }
   }

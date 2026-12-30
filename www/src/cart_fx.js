@@ -17,6 +17,7 @@ import { steedOf } from './steed.js';
 import { TACK } from './gfx_harness.js';
 import { BODY_DATA } from './body_data.js';
 import { workOf } from './gfx_cartwear.js';
+import { stake } from './stake.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, _i = new THREE.Matrix4(), _t = new THREE.Matrix4(), _b = new THREE.Box3(), TOWN = Object.fromEntries(SETTLEMENTS.map((t) => [t.id, t.name]));
 const meshOf = (ctx, s, i) => (i >= 0 && i < s.npcCount ? ctx.entityMeshes.get(s.dv.getUint32(i * 64, true)) : null);
@@ -115,5 +116,5 @@ export function feedCartFx(app, e, near) {
   const c = ((s.w && s.w.carts) || []).find((q) => q.id === e.id), i = /^(cart_drv|carter_eat|ride_out|cart_call)$/.test(e.t) ? e.idx : e.drv >= 0 ? e.drv : c ? c.drv : -1, L = camp ? CAMP[e.nap ? 'nap' : e.k] : e.t === 'cart_care' ? DONE[e.k] : e.t === 'cart_fix' && e.k ? DO[e.k] : e.t === 'cart_aid' && e.k === 'axle' ? AID : LINE[e.t];
   if (L && ctx.npcLife && i >= 0 && !(e.by === 'hero' && /free|right|fixed|care/.test(e.t))) showBark(ctx.npcLife.b, meshOf(ctx, s, i), L[(e.tick + (e.id | 0)) % L.length]);
   const p = getNpc(s, s.playerIdx, N), close = e.x === undefined || Math.max(Math.abs(e.x - p.gridX), Math.abs(e.y - p.gridY)) < 30, say = SAY[e.t];
-  return say && close && lifeToast(app, say(e)) ? 1 : 0;
+  return say && close && stake(s, e) && lifeToast(app, say(e)) ? 1 : 0;
 }

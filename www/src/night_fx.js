@@ -11,6 +11,7 @@ import { placeName } from './repute.js';
 import { roomById } from './interiors.js'; import { doorLock } from './locks.js';
 import { SETTLEMENTS } from './settlement.js';
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
+import { stake } from './stake.js';
 
 const N = {}, CELL = 2, MAXL = 12;
 const SAY = { cry: ['Au voleur !', 'Au voleur ! À la garde !', 'Qui est là ?! Au voleur !', 'Ma maison ! Au voleur !'],
@@ -41,7 +42,7 @@ export function feedNightFx(app, ev) {
       else if (e.k === 'cry') { say(app, s, e.idx, SAY.cry, true); if (e.tg === s.playerIdx) toast(app, '⚠ « Au voleur ! » On t\'a vu.'); }
       else if (e.k === 'woken') say(app, s, e.idx, SAY.woken);
     } else if (e.t === 'ward' && (e.k === 'burgled' || e.k === 'thief')) {
-      const t = SETTLEMENTS[e.p], r = roomById(e.rid); if (!t || !near(s, t.x, t.y, (t.r | 0) + 20)) continue;
+      const t = SETTLEMENTS[e.p], r = roomById(e.rid); if (!t || !stake(s, e) || !near(s, t.x, t.y, (t.r | 0) + 20)) continue;
       toast(app, e.k === 'thief' ? `Le guet ${placeName.of(e.p)} a surpris un voleur.` : `On a forcé ${r ? (r.name === 'Demeure' ? 'la Demeure' : 'une ' + r.name.toLowerCase()) : 'une maison'} ${placeName.at(e.p)} cette nuit.`);
     }
   }
@@ -62,6 +63,6 @@ export function stepNightFx(app) {
     else put(l[0] * CELL, (ctx.hmap ? groundSmooth.cell(ctx.hmap, l[0], l[1]) : 0.5) + 1.1, l[1] * CELL, 0.55); // brasero du poste
   }
   ctx.lampCount = n;
-  const dark = ambient(s) < 0.12, F = app.ntfx || (app.ntfx = { d: -1 }), nk = s.day - (s.minute < 720 ? 1 : 0); // conseil : une fois par nuit noire, torche au sac
-  if (dark && F.d !== nk && !litOf(s, s.playerIdx) && ((s.ext[s.playerIdx] || {}).inv || {}).torch > 0) { F.d = nk; toast(app, `Nuit noire (${moonName(s)}). Une torche ? Sac -> Allumer. On te verra de loin.`); }
+  const me = s.ext[s.playerIdx] || {}; // conseil : une seule fois dans sa vie, à sa première nuit noire, torche au sac (nite, gardé avec lui)
+  if (!me.nite && ambient(s) < 0.12 && !litOf(s, s.playerIdx) && (me.inv || {}).torch > 0) { me.nite = 1; toast(app, `Nuit noire (${moonName(s)}). Une torche ? Sac -> Allumer. On te verra de loin.`); }
 }
