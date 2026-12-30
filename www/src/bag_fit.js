@@ -56,19 +56,20 @@ openBag.tidy = (s, i) => { delete s.ext[i].gp; return openBag(s, i, true); }; //
 
 // Tient-il avec plus = { clé: nombre } en plus (ou en moins) ? bag : avec cet autre sac.
 export function fitsWith(s, i, plus = null, bag = bagOf(s, i)) {
-  if (!strictBag(s, i) || s.ext[i].bt) return true; const z = size(bag), L = looseOf(s, i, plus);
+  if (!strictBag(s, i)) return true; const e = s.ext[i]; if (e.bt && !plus) return true; if (!bag && plus && !(e.gear && e.gear.bag === null)) bag = bestBag(plus); // le premier sac qu'on prend va droit au dos
+  const z = size(bag), L = looseOf(s, i, plus), heap = (O) => O.reduce((a, r) => { const c = cellsOf(r.k); return a + c.w * c.h; }, 0);
   if (bag !== bagOf(s, i)) { const b = bagOf(s, i), q = L.find((r) => r.k === bag); if (q && --q.n < 1) L.splice(L.indexOf(q), 1); if (b) L.push({ k: b, n: 1 }); }
-  return !packIn(L, z.w, z.h).over.length;
+  const o = packIn(L, z.w, z.h).over; return !o.length || (!!e.bt && heap(o) <= heap(packIn(looseOf(s, i), z.w, z.h).over)); // trop plein d'avant : rien de plus, mais on troque et on prend une clé
 }
 // Combien de k, sur n, trouvent encore leur place.
 fitsWith.count = (s, i, k, n) => { if (fitsWith(s, i, { [k]: n })) return n; let a = 0, b = n; while (b - a > 1) { const m = (a + b) >> 1; if (fitsWith(s, i, { [k]: m })) a = m; else b = m; } return a; };
 
 // Une fois par personnage tenu par ses cases : une vieille partie portait tout sans sac. Elle reçoit le plus petit sac où tout tient, porté
-// pour de bon ; si même le plus grand ne suffit pas (ext.bt), rien ne tombe tant qu'il n'a pas fait le tri. Rend la clé du sac reçu, ''.
+// pour de bon ; si même le plus grand ne suffit pas (ext.bt), rien ne tombe tant qu'il n'a pas fait le tri, mais il ne ramasse rien de plus. Rend la clé du sac reçu, ''.
 export function settleBag(s, i) {
-  const e = s.ext[i]; if (!e || !strictBag(s, i)) return ''; if (e.bg) { if (e.bt && !over(s, i)) delete e.bt; return ''; }
+  const e = s.ext[i]; if (!e || !strictBag(s, i)) return ''; if (i === s.playerIdx || e.nosac) wornBag.clear(e); if (e.bg) { if (e.bt && !over(s, i)) delete e.bt; return ''; }
   const own = i === s.playerIdx; if (!own) ownGear(s, i); let b = bagOf(s, i), got = ''; e.inv = e.inv || {}; e.gear = e.gear || { weapon: 'fists', armor: null }; e.bg = 1;
-  if (e.nosac) { if (over(s, i)) e.bt = 1; return ''; }
+  if (e.nosac) { if ((own || e.follow) && over(s, i)) e.bt = 1; return ''; }
   if (packIn(looseOf(s, i), size(b).w, size(b).h).over.length) for (let r = bestBag.room(b) + 1; ; r = bestBag.room(b) + 1) { b = bestBag.from(r); if (b === 'bigpack' || !packIn(looseOf(s, i), size(b).w, size(b).h).over.length) break; }
   if (b && !(e.inv[b] > 0)) { e.inv[b] = 1; got = b; } if (b) e.gear.bag = b; if (over(s, i)) e.bt = 1;
   return got;

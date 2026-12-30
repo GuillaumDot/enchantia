@@ -152,7 +152,7 @@ export function dropItem(s, idx, key, n = 1) { // pose n exemplaires à ses pied
   if (!k) return { ok: false, reason: 'missing' };
   const g = ext(s, idx).gear;
   if (owned(s, idx, key) < 1) for (const q of ITEM_SLOTS) if (g[q] === key) unequipSlot(s, idx, q);
-  carried(s, idx);
+  if (idx === s.playerIdx || ext(s, idx).nosac) wornBag.clear(ext(s, idx)); carried(s, idx);
   dropAt(s, at.gridX, at.gridY, { [key]: k - forged.length }, { own: idx === s.playerIdx || !!ext(s, idx).follow, forged });
   s.events.push({ t: 'put_down', idx, key, n: k, x: at.gridX, y: at.gridY, tick: s.tick });
   return { ok: true, n: k };

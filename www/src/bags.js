@@ -22,6 +22,8 @@ export function wornBag(e, need = true) {
   if (g.bag === null) return ''; if (isBag(g.bag) && (!need || inv[g.bag] > 0)) return g.bag;
   return bestBag(inv);
 }
+// « Ôté » (null) ne vaut que tant qu'on a encore un sac à remettre : le prochain sac trouvé ira au dos.
+wornBag.clear = (e) => { if (e && e.gear && e.gear.bag === null && !bestBag(e.inv)) delete e.gear.bag; };
 bestBag.room = room;
 // Le plus petit sac qui offre au moins n cases ; le plus grand s'il n'y en a pas d'assez grand.
 bestBag.from = (n) => { let b = ''; for (const k of KEYS) if (room(k) >= n && (!b || room(k) < room(b))) b = k; return b || 'bigpack'; };

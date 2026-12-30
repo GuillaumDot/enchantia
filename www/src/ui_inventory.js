@@ -98,7 +98,7 @@ export function renderInventory(el, app) {
   wrap.addEventListener('click', (e) => { const b = e.target.closest('[data-set],[data-tidy]'); if (!b) return; if (b.dataset.tidy) act(el, app, () => { openBag.tidy(s, i); return { ok: true, msg: 'Tout est rangé, du plus grand au plus petit' }; }); else act(el, app, () => swap(s, i, +b.dataset.set)); });
   bindDrag(wrap, {
     accept, onDrop: (k, f, t, p) => drop(el, app, k, f, t, p),
-    onTap: (k, f, src) => { const j = src.dataset.j | 0; view.full = false; view.msg = ''; view.sure = ''; view.sel = { k, from: f, j }; again(); },
+    onTap: (k, f, src) => { const j = src.dataset.j | 0; view.full = false; if (view.sure !== 'bag' + k && !(view.sure === 'bag' && f === 'slot:bag')) { view.msg = ''; view.sure = ''; } view.sel = { k, from: f, j }; again(); },
     onDouble: (k, f) => quick(el, app, k, f),
     onHover: (hot, x, y, src) => { const w = +src.dataset.w || 1, ht = +src.dataset.h || 1; drawGrid.shade(grid, hot === grid ? drawGrid.at(grid, x, y, w, ht) : null, w, ht); }
   });

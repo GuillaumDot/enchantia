@@ -103,7 +103,7 @@ export function strike(s, i, B) {
   const e = s.ext[i], mi = s.ext[me].inv, one = (o, L) => L.reduce((a, k) => a + o[k], 0);
   for (const k of tk) doDeal.move(s, i, me, k, B.take[k]);
   for (const k of gk) if (V.shop) { put(mi, k, -B.give[k]); put(e.inv, k, B.give[k]); } else doDeal.move(s, me, i, k, B.give[k]); // sur l'étal, prêt à être revendu ; chez un voisin, pour s'en servir
-  if (T.pay) { const c = purse(s, me), d = purse(s, i); setNpc(s, me, { copper: c - T.pay }); setNpc(s, i, { copper: d + T.pay }); s.events.push({ t: 'coin', idx: i, tick: s.tick }); }
+  wornBag.clear(s.ext[me]); if (T.pay) { const c = purse(s, me), d = purse(s, i); setNpc(s, me, { copper: c - T.pay }); setNpc(s, i, { copper: d + T.pay }); s.events.push({ t: 'coin', idx: i, tick: s.tick }); }
   const a = top(V.his, B.take), b = top(V.mine, B.give);
   if (a && b) s.events.push({ t: 'barter', a: i, b: me, give: a, gn: B.take[a], take: b, tn: B.give[b], tick: s.tick });
   else s.events.push({ t: 'hand', idx: i, from: a ? i : me, to: a ? me : i, k: a ? 'buy' : 'sell', key: a || b, pay: T.pay ? 1 : 0, tick: s.tick }); // un seul geste, l'objet qui compte le plus

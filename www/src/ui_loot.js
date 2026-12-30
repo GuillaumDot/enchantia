@@ -73,7 +73,7 @@ function draw(app) {
 export function openLootWindow(app, src, onTake) {
   const s = app.state, U = ui(app);
   if (U.box) closeLootWindow(app);
-  U.box = src && src.took ? src : openLoot(s, src); U.sel = null; U.onTake = onTake || null;
+  U.box = src && src.took ? src : openLoot(s, src); U.sel = null; U.full = false; U.onTake = onTake || null;
   if (src && src.ref && !U.box.sub) { const o = ownerOf(s, { x: U.box.x, y: U.box.y }); if (!o.free) U.box.sub = ownerText(s, o); } // coffre ou tas d'autrui : dit à qui c'est (owner.js)
   if (!(src && src.took)) s.events.push({ t: 'loot_open', tick: s.tick }); // son de fouille (audio_fx.js)
   if (!U.el) return U.box;
