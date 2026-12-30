@@ -48,5 +48,26 @@
 "wait": 2,
 "eval": "(() => { const h = [...document.querySelectorAll('*')].find((x) => !x.children.length && /Entre les bourgs/.test(x.textContent)); if (h) h.scrollIntoView({ block: 'start' }); return h ? h.parentElement.textContent.slice(0, 700) : 'pas de rubrique'; })()",
 "shot": "OUT/politique_4_royaume.png"
+},
+{
+"wait": 3,
+"eval": "Promise.all(['state','ui_dialog','power','power_band','ui_menus','amity','causes','chief','climate'].map((m) => import('./src/' + m + '.js'))).then(([ST, UD, PW, B, UM, A, C, CH, CL]) => { UM.openWindow(app, null); for (const q of PW.bandsOf(s)) { CH.chiefMind(s, q); CL.transientOf(s).chm.m[q] = Object.freeze({ i: PW.chiefOf(s, q), k: 'greedy', aim: 2, war: 2, word: 1, guile: 2, purse: 3 }); } const ids = A.townIds(), b = ids.find((x) => B.bandFor(s, x)), a = ids.find((x) => x !== b); if (b === undefined) return 'aucune bande'; s.w.eco.t[a].c = 900; const q = B.bandFor(s, b), hired = B.hireBand(s, a, b), i = PW.chiefOf(s, 900 + q.g.id), p = s.playerIdx, P = ST.getNpc(s, p, {}); ST.setNpc(s, p, { copper: 60 }); let c = null; for (let r = 1; r < 4 && !c; r++) for (let y = -r; y <= r && !c; y++) for (let x = -r; x <= r && !c; x++) if (!s.blocked(P.gridX + x, P.gridY + y, p)) c = [P.gridX + x, P.gridY + y]; const n = ST.getNpc(s, i, {}); ST.setNpc(s, i, { gridX: c[0], gridY: c[1], bitFlags: n.bitFlags & ~256 }); UD.openDialog(app, i); return [a, b, hired, i, !!app.dlg]; })"
+},
+{
+"wait": 3,
+"eval": "(() => [app.dlg && app.dlg.full, [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).map((x) => x.textContent)])()"
+},
+{
+"wait": 1,
+"eval": "(() => { const b = [...document.querySelectorAll('.dlg button')].find((x) => /Affaires|bande/i.test(x.textContent)); if (b) b.click(); return [b ? b.textContent : null, [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).map((x) => x.textContent)]; })()"
+},
+{
+"wait": 2,
+"eval": "(() => { const b = [...document.querySelectorAll('.dlg button')].find((x) => /15 c/.test(x.textContent)); if (b) b.click(); return [b ? b.textContent : null, app.dlg && app.dlg.full]; })()"
+},
+{
+"wait": 5,
+"eval": "(() => app.dlg && app.dlg.full)()",
+"shot": "OUT/politique_5_brigand.png"
 }
 ]

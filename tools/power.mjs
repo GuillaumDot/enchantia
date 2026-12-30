@@ -22,14 +22,14 @@ function tend(hour) {
   if (hour % 2 || !TOWNS.length) return; const t = TOWNS[((s.day * 12 + (hour >> 1)) >>> 0) % TOWNS.length];
   for (let r = t.r + 3; r < t.r + 30; r++) for (let k = 0; k < 8; k++) { const x = Math.round(t.x + Math.cos(k * 0.785) * r), y = Math.round(t.y + Math.sin(k * 0.785) * r); if (!s.blocked(x, y, p)) { state.setNpc(s, p, { gridX: x, gridY: y }); return; } }
 }
-const seen = {}, told = new Set(), KIND = /^(camp|clan|decree|embargo|barrage|corner|war|treaty|hostage|spy|claim|perjury|lord)$/;
+const seen = {}, told = new Set(), KIND = /^(camp|clan|decree|embargo|barrage|brig|merc|corner|war|treaty|hostage|spy|claim|perjury|lord)$/;
 function drain() {
   for (const e of state.drainSimEvents(s) || []) if (KIND.test(e.t)) seen[e.t + (e.k ? ':' + e.k : '')] = (seen[e.t + (e.k ? ':' + e.k : '')] | 0) + 1;
   if (has('--log')) for (const t of TD.tidOf(s).L) if (t.k === 'pw' && !told.has(t.i)) { told.add(t.i); console.log(`    j${t.d} ${TS.factLine(s, t, -1)}`); }
 }
 function line() {
   const ts = TOWNS.map((t) => E.townOf(s, t.id)), pop = ts.reduce((a, t) => a + t.pop, 0), R = s.w.rk || {};
-  console.log(`j${f(s.day, 3)} hab ${f(pop, 4)} faim ${ts.filter((t) => t.want > 1).length} caisses ${f(Math.round(ts.reduce((a, t) => a + t.c, 0)), 5)} trésor ${f(R.t | 0, 5)} colères ${Object.values(R.ur || {}).filter((u) => u[1] > 0).length} | ${T.powerLine(s)} | pw ${JSON.stringify(P.pwOf(s)).length} o ${P.pwCheck(s)}`);
+  console.log(`j${f(s.day, 3)} hab ${f(pop, 4)} faim ${ts.filter((t) => t.want > 1).length} caisses ${f(Math.round(ts.reduce((a, t) => a + t.c, 0)), 5)} trésor ${f(R.c | 0, 5)} colères ${Object.values(R.ur || {}).filter((u) => u[1] > 0).length} | ${T.powerLine(s)} | pw ${JSON.stringify(P.pwOf(s)).length} o ${P.pwCheck(s)}`);
 }
 const d0 = s.day; line();
 while (s.day < d0 + days) {

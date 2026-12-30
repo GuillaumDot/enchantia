@@ -17,8 +17,8 @@ export const WHY_FR = Object.freeze({ [WHY.trade]: 'les charrettes vont et vienn
   [WHY.pact]: 'un pacte nous lie', [WHY.envoy]: 'l\'émissaire a été bien reçu', [WHY.snub]: 'un émissaire a été renvoyé', [WHY.lost]: 'un émissaire n\'est jamais revenu', [WHY.ruled]: 'le roi a tranché',
   [WHY.envy]: 'l\'un garde son grain quand l\'autre a faim', [WHY.fed]: 'le pain a été partagé quand il manquait', [WHY.feast]: 'le roi nous a mis à la même table', [WHY.hero]: 'quelqu\'un s\'est entremis', [WHY.peace]: 'la paix est faite',
   [WHY.crime]: 'il y a eu des vols et du sang entre nos gens', [WHY.mayors]: 'c\'est affaire de maires', [WHY.old]: 'c\'est une vieille histoire', [WHY.rival]: 'deux marchés pour les mêmes rouliers',
-  [WHY.embargo]: 'on nous refuse ce qu\'il nous faut', [WHY.war]: 'la guerre est passée par là', [WHY.oath]: 'une parole a été trahie', [WHY.plot]: 'on a pris leur homme à fouiner chez nous' });
-const GOOD = [WHY.trade, WHY.envoy, WHY.fed, WHY.feast, WHY.hero, WHY.peace], BAD = [WHY.toll, WHY.fray, WHY.snub, WHY.lost, WHY.envy, WHY.crime, WHY.rival, WHY.embargo, WHY.war, WHY.oath, WHY.plot];
+  [WHY.embargo]: 'on nous refuse ce qu\'il nous faut', [WHY.war]: 'la guerre est passée par là', [WHY.oath]: 'une parole a été trahie', [WHY.plot]: 'on a pris leur homme à fouiner chez nous', [WHY.thug]: 'des brigands ont été payés pour tenir la route' });
+const GOOD = [WHY.trade, WHY.envoy, WHY.fed, WHY.feast, WHY.hero, WHY.peace], BAD = [WHY.toll, WHY.fray, WHY.snub, WHY.lost, WHY.envy, WHY.crime, WHY.rival, WHY.embargo, WHY.war, WHY.oath, WHY.plot, WHY.thug];
 // Ce qui explique le lien x (amity.tiesWith) : '' quand la cause ne va pas avec ce que l'on vient de dire (fâchés « car la paix est faite »).
 const whyOf = (x) => { const w = x.why, bad = x.rank < 0 || !!x.ban; return !WHY_FR[w] || w === WHY.ban || w === WHY.pact || (bad && GOOD.includes(w)) || (!bad && x.rank > 0 && BAD.includes(w)) ? '' : ' : ' + WHY_FR[w]; };
 

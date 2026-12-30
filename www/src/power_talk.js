@@ -6,7 +6,7 @@
 import { getNpc, setNpc, hash2D } from './state.js';
 import { goodPrice, townOf, GOOD_FR } from './economy.js';
 import { mayorOf } from './mayor.js';
-import { missionOf, missionFrom, heard, send } from './amity_envoy.js';
+import { missionOf, missionFrom, heard, send, ENVOY } from './amity_envoy.js';
 import { warm, WHY, tiesWith, townIds, tie, pactOf } from './amity.js';
 import { campOf, crewOf, chiefOf, campsOf, waysTo, nameOf } from './power.js';
 import { lackOf, chainLine } from './power_need.js';
@@ -19,7 +19,7 @@ import { embargo, embargoOf, openUp } from './econ_war.js';
 import { quarrelOf, warsOf, foesOf, claim, griefOf, breakOath, W } from './war.js';
 import { CAUSE_FR, makePeace, askLine, END } from './war_peace.js';
 import { swearTreaty, treatyOf, alliesOf, lordOf, bound, TR } from './treaty.js';
-import { hireBand, bandFor, hiredBy, menace, takes, payPass } from './power_band.js';
+import { hireBand, menace, takes, payPass } from './power_band.js';
 import { hostageAt, freeHostage, HOST } from './hostage.js';
 import { spyMe, unmask } from './spy.js';
 import { esteem, rankIn, faithOf, scoops, tellMayor, mayAdvise, advised, gain, purseOf, RANK_FR } from './power_hero.js';
@@ -43,11 +43,11 @@ export function powerChoices(s, i, king) {
   const v = missionOf(s, s.playerIdx), r = rankIn(s, id), foe = foeOf(s, id), q = quarrelOf(s, id), H = hostageAt(s, id)[0], camp = campsOf().find((c) => patronOf(s, c.id) === id && onStrike(s, c.id)), sp = seen(s).find((j) => { const p = spyMe(s, j); return p && p[2] === id && !p[6]; });
   if (v && !v[6] && v[3] === id) add('lie', NOW, `(Mentir) Le maire ${of(v[2])} se moque de vous.`); if (sp !== undefined) add('spy', NOW, 'Vous avez un espion dans vos murs.'); if (scoops(s, id).length) add('news', DEAL, 'J\'ai des nouvelles pour vous.');
   if (lackOf(s, id).length) add('lack', NEWS, 'De quoi manque votre bourg ?'); if (camp) add('plead', DEAL, `${cap(nameOf(s, camp.id))} : payez-les, ils reprendront.`); if (H) add('ransom', DEAL, `Rendez l'otage ${of(H[1])} (${HOST.ransom} c)`, purse < HOST.ransom); if (r >= 1) add('plan', NEWS, 'Que préparez-vous ?');
-  const mail = r >= 1 && send.free(s, id); if (mail) add('carry', DEAL, `Confiez-moi votre message pour ${nm(mail[3])}.`); const thug = r < 3 ? null : menace(s, id)[0];
-  if (thug && takes(s, thug.id, 2)) add('pass', DEAL, 'Payez les brigands, que vos charrettes passent.');
+  const mail = r >= 1 && send.free(s, id); if (mail) add('carry', DEAL, `Confiez-moi votre message pour ${nm(mail[3])}.`);
   if (mayAdvise(s, id)) {
     for (const w of wants(s, id).filter((x, j, A) => A.findIndex((y) => y[2] === x[2]) === j).slice(0, 2)) add('dec' + w[0], DEAL, `Proclamez ${DEC_FR[w[0]]}.`);
-    if (r >= 3) { if (foe >= 0 && !q && !foesOf(s, id).includes(foe)) { if (!quarrelOf(s, foe) && !pactOf(s, id, foe) && !missionFrom(s, id)) add('war', DEAL, `Il faut faire plier ${nm(foe)}.`); if (!embargoOf(s, id, foe)) add('cut', DEAL, `Ne vendez plus rien ${at(foe)}.`); } if (foe >= 0 && !hiredBy(s, id).length && bandFor(s, foe)) add('brig', DEAL, `Payez des brigands contre ${nm(foe)}.`);
+    if (r >= 3) { if (foe >= 0 && !q && !foesOf(s, id).includes(foe)) { if (!quarrelOf(s, foe) && !pactOf(s, id, foe) && !missionFrom(s, id)) add('war', DEAL, `Il faut faire plier ${nm(foe)}.`); if (!embargoOf(s, id, foe)) add('cut', DEAL, `Ne vendez plus rien ${at(foe)}.`); } if (foe >= 0 && hireBand.may(s, id, foe)) add('brig', DEAL, `Payez des brigands contre ${nm(foe)}.`);
+      const thug = menace(s, id)[0]; if (thug && takes(s, thug.id, 2)) add('pass', DEAL, 'Payez les brigands, que vos charrettes passent.');
       const old = sworn(s, id); if (old >= 0 && !q) add('break', DEAL, `Rompez le serment fait ${at(old)}.`); if (q && q[W.st] >= 3) add('peace', DEAL, `Faites la paix avec ${nm(foe)}.`); const f = friendOf(s, id); if (f >= 0) add('ally', DEAL, `Jurez alliance avec ${nm(f)}.`); }
   }
   return out;
@@ -75,7 +75,7 @@ export function powerChoose(s, i, key) {
   if (k === 'plead') { const c = campsOf().find((q) => patronOf(s, q.id) === id && onStrike(s, q.id)); if (!c) return no; const n = crewOf(s, c.id).length * CAMP.bonus, t = townOf(s, id); if (t.c < n || (faithOf(s, id) < 8 && chiefMind(s, id).purse > 1)) return { text: t.c < n ? 'Avec quoi ? La caisse est vide.' : 'Et tu es qui, pour me dire comment payer mes gens ?' }; settle(s, c, id); return { text: `Soit. Qu'on leur porte ${s1(n, 'cuivre')}, et qu'ils s'y remettent.${upWord(id, esteem(s, id, 6))}` }; }
   if (k === 'ransom') { const h = hostageAt(s, id)[0]; if (!h || purseOf(s) < HOST.ransom) return { text: 'Reviens avec la somme.' }; gain(s, -HOST.ransom); townOf(s, id).c += HOST.ransom; freeHostage(s, h, 1); esteem(s, h[1], 16); return { text: `Le compte y est. Il est libre. ${nm(h[1])} ${vb(h[1], 'saura', 'sauront')} qui a payé.` }; }
   if (k === 'plan') return { text: planSay(s, id) };
-  if (k === 'carry') { const v = send.take(s, id), w = v && quarrelOf(s, id); return v ? { text: `Toi ? Soit, tu iras plus vite que lui. Va trouver le maire ${of(v[3])} : ${v[4] === 5 && w ? `nous exigeons ${askLine(s, w)}` : v[4] === 6 ? 'nous voulons une alliance' : v[4] === 4 ? 'nous voulons la paix' : 'nous voulons un pacte'}.${v[7] ? ` Voici ${s1(v[7], 'cuivre')} pour lui.` : ''} Pas un mot de plus, pas un de moins.` } : { text: 'Trop tard, il est déjà sur la route.' }; }
+  if (k === 'carry') { const v = send.take(s, id), w = v && quarrelOf(s, id); return v ? { text: `Toi ? Soit, tu iras plus vite que lui. Va trouver le maire ${of(v[3])} et dis-lui : ${v[4] === 5 && w ? `nous exigeons ${askLine(s, w).replace('son autorité', 'notre autorité')}` : v[4] === 6 ? 'nous voulons une alliance' : v[4] === 4 ? 'nous voulons la paix' : 'nous voulons un pacte'}.${v[7] ? ` Voici ${s1(v[7], 'cuivre')} pour lui.` : ''} Pas un mot de plus, pas un de moins. Reviens me dire sa réponse d'ici ${ENVOY.days} jours : ${ENVOY.pay} cuivres t'attendent.` } : { text: 'Trop tard, il est déjà sur la route.' }; }
   if (!mayAdvise(s, id)) return { text: 'Pas aujourd\'hui. Laisse-moi réfléchir à ta dernière idée.' }; const r = advise(s, id, k); if (r && !r.no) advised(s, id); return r ? { text: r.text } : no; // un conseil impossible à suivre ne coûte rien
 }
 const settle = (s, c, t) => { bonus(s, c.id, t, crewOf(s, c.id).length * CAMP.bonus); const m = s.w.pw.cm[c.id]; m[2] = 0; m[1] = 10; herald(s, PN.settle, [c.id, patronOf(s, c.id)], patronOf(s, c.id), 0); s.events.push({ t: 'camp', k: 'settle', camp: c.id, to: patronOf(s, c.id), by: 1, tick: s.tick }); };

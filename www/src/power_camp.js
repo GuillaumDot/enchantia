@@ -39,7 +39,7 @@ export function gripeOf(s, c, crew = crewOf(s, c.id)) {
   if (crew.length < 2) return [-CAMP.calm, '']; let hun = 0, owed = 0; for (const i of crew) { hun += getNpc(s, i, N).hunger; owed += (s.ext[i].owed | 0); }
   const T = townOf(s, patronOf(s, c.id)), k = goodsOf(c)[0]; hun /= crew.length;
   if (hun > 130) return [9, 'on a faim']; if (owed > crew.length * 4) return [7, 'on nous doit nos gages'];
-  if (bareOf(s, c.id).length) return [4, 'on nous laisse travailler avec des manches cassés'];
+  const bare = bareOf(s, c.id)[0]; if (bare !== undefined) return [4, bare === 6 ? 'on nous laisse sortir sur des barques percées' : 'on nous laisse travailler avec des manches cassés'];
   if (T && T.c < 12) return [6, 'la caisse du bourg est vide']; if (!c.mine && haulLeft(s, c.site, k) >= CAMP.full && haulLeft(s, c.site, k) < 1e6) return [4, 'personne ne vient chercher ce qu\'on fait'];
   if (T && goodPrice(s, patronOf(s, c.id), k) < goodPrice.base(k) * 0.6) return [3, 'on nous paie trois fois rien'];
   return [-CAMP.calm, ''];
@@ -61,7 +61,7 @@ export function campDay(s) {
   const out = []; if (!s.w || !s.w.eco) return out;
   for (const c of campsOf()) {
     const crew = crewOf(s, c.id), use = NEED[c.kind], P = use === undefined || c.mine ? null : townOf(s, patronOf(s, c.id)); if (P && crew.length) P.g[use] = Math.max(0, Math.round((P.g[use] - crew.length * CAMP.wear) * 100) / 100); const [d, why] = gripeOf(s, c, crew), old = pwOf(s).cm && pwOf(s).cm[c.id]; if (d <= 0 && !old) continue; if (!(patronOf(s, c.id) >= 0)) continue;
-    const m = recOf(s, c), q = chiefMind(s, c.id), boil = CAMP.boil + (q.word >= 3 ? 12 : 0) - q.war * 5; m[1] = clamp(m[1] + d); // le meneur loyal retient ses hommes, l'âpre les pousse m[3] = d > 0 ? 0 : Math.min(99, m[3] + 1);
+    const m = recOf(s, c), q = chiefMind(s, c.id), boil = CAMP.boil + (q.word >= 3 ? 12 : 0) - q.war * 5; m[1] = clamp(m[1] + d); m[3] = d > 0 ? 0 : Math.min(99, m[3] + 1); // le meneur loyal retient ses hommes, l'âpre les pousse
     if (m[2] >= s.day) { // en grève : le patron paie, ou l'on tient jusqu'au bout
       const T = townOf(s, m[0]), ask = crew.length * CAMP.bonus; if (T && T.c >= ask * 2.5 && (campDay.yield ? campDay.yield(s, m[0], c.id) : true)) { bonus(s, c.id, m[0], ask); m[2] = 0; m[1] = 10; herald(s, PN.settle, [c.id, m[0]], m[0], 0); s.events.push({ t: 'camp', k: 'settle', camp: c.id, to: m[0], c: ask, tick: s.tick }); out.push([c.id, 'settle']); } else if (m[2] === s.day) { m[2] = 0; m[1] = CAMP.after; }
     } else if (m[1] >= boil && crew.length >= 2) {

@@ -66,8 +66,8 @@ export function askOf(s, a, b, why) { // ce que a demande à b : [genre, montant
   const m = chiefMind(s, a), u = townOf(s, b), g = ((s.w.pw || {}).gr || {})[key(a, b)]; if (why === CAS.camp && g && g[3] !== undefined && patronOf(s, g[3]) === b) return [ASK.camp, g[3]]; if (embargoOf(s, b, a) || blockadeOf(s, b, a)) return [ASK.open, 0];
   if (m.aim === AIM.glory && oddsOf(s, a, b) > 1.5) return [ASK.kneel, 5]; return [ASK.coins, Math.max(20, Math.min(160, Math.round(Math.max(0, u.c) * 0.12)))];
 }
-export function claim(s, a, b, why, by = -1) {
-  if (quarrelOf(s, a) || quarrelOf(s, b) || pactOf(s, a, b) || list(s).length >= WAR.max + 1) return null; const [ask, n] = askOf(s, a, b, why); if (by !== a && !send(s, a, b, WAR.claimKind)) return null;
+export function claim(s, a, b, why, by = -1, betray = false) { // betray : il rompt son serment, mais seulement une fois le messager parti
+  if (quarrelOf(s, a) || quarrelOf(s, b) || (pactOf(s, a, b) && !betray) || list(s).length >= WAR.max + 1) return null; const [ask, n] = askOf(s, a, b, why); if (by !== a && !send(s, a, b, WAR.claimKind)) return null; if (betray) breakOath(s, a, b);
   const P = pwOf(s), w = [a, b, by === a ? 2 : 1, s.day, why, 0, 0, 0, ask, n, [], []]; (P.wr || (P.wr = [])).push(w); herald(s, PN.claim, [a, b, ask, n, why], a, 1); s.events.push({ t: 'claim', k: 'sent', from: a, town: b, ask, n, why, tick: s.tick }); return w;
 }
 export const closeWar = (s, w) => { const P = pwOf(s); P.wr = list(s).filter((x) => x !== w); if (!P.wr.length) delete P.wr; P.rs = Object.assign(P.rs || {}, { [w[0]]: s.day, [w[1]]: s.day }); for (const id of [w[0], w[1], ...w[10], ...w[11]]) standDown(s, id); }; // rs : on souffle avant de recommencer
@@ -108,8 +108,7 @@ export function claimsDay(s) {
   if (s.day >= WAR.start) for (const a of townIds()) { // les premiers jours, chacun prend la mesure de l'autre
     const m = chiefMind(s, a), lord = lordOf(s, a); if ((s.day + a) % WAR.pace || quarrelOf(s, a) || (P.rs && s.day - (P.rs[a] ?? -99) < WAR.rest / (m.word < 2 ? 2 : 1))) continue; let best = null; // un vassal ne se dresse que contre son suzerain
     for (const b of townIds()) { const R = waysTo(a, b); if (b === a || !R.length || R.length > 4 || quarrelOf(s, b) || (lord >= 0 && b !== lord) || (P.rs && s.day - (P.rs[b] ?? -99) < WAR.rest / 2)) continue; const tied = !!pactOf(s, a, b) || bound(s, a, b), [g, why] = griefOf(s, a, b, tied); if (g >= (tied && b !== lord ? WAR.sworn : WAR.claim) && (!tied || (m.word <= (b === lord ? 2 : 1) && oddsOf(s, a, b) >= WAR.sure)) && (!best || g > best[0])) best = [g, b, why, tied]; }
-    if (best && best[3]) breakOath(s, a, best[1]); // sans parole, et sûr de sa force : il trahit d'abord
-    if (best && oddsOf(s, a, best[1]) >= WAR.dare - m.war * 0.12 && claim(s, a, best[1], best[2])) out.push([a, 'claim', best[1]]);
+    if (best && oddsOf(s, a, best[1]) >= WAR.dare - m.war * 0.12 && claim(s, a, best[1], best[2], -1, best[3])) out.push([a, 'claim', best[1]]);
   }
   for (const k in P.rs || {}) if (s.day - P.rs[k] > WAR.rest) delete P.rs[k]; if (P.rs && !Object.keys(P.rs).length) delete P.rs; return out;
 }

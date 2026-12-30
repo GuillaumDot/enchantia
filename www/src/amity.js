@@ -11,7 +11,7 @@ import { worldOf } from './climate.js';
 
 export const AMITY = Object.freeze({ feud: -45, cold: -20, warm: 20, bond: 45, base: Object.freeze([-58, 42]), drift: 2, cap: 1600 }); // seuils, vieille histoire au pire et au mieux, un point tous les 2 jours, octets
 export const TIE_FR = Object.freeze({ '-2': 'brouillés', '-1': 'en froid', 0: 'sans histoire', 1: 'en bons termes', 2: 'liés d\'amitié' });
-export const WHY = Object.freeze({ trade: 1, toll: 2, ban: 3, fray: 4, pact: 5, envoy: 6, snub: 7, lost: 8, ruled: 9, envy: 10, fed: 11, feast: 12, hero: 13, peace: 14, crime: 15, mayors: 16, old: 17, rival: 18, embargo: 19, war: 20, oath: 21, plot: 22 });
+export const WHY = Object.freeze({ trade: 1, toll: 2, ban: 3, fray: 4, pact: 5, envoy: 6, snub: 7, lost: 8, ruled: 9, envy: 10, fed: 11, feast: 12, hero: 13, peace: 14, crime: 15, mayors: 16, old: 17, rival: 18, embargo: 19, war: 20, oath: 21, plot: 22, thug: 23 });
 const N = SETTLEMENTS.length, clamp = (v) => Math.max(-100, Math.min(100, Math.round(v)));
 const live = (id) => id >= 0 && id < N && SETTLEMENTS[id].r > 0;
 

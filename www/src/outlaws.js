@@ -95,12 +95,13 @@ function spend(s, g, r) { // comme tout le monde (livelihood.js) : au-delà de 2
   const T = (townNear(g.x, g.y, (q) => !(r.t && r.t[0] === 't' && r.t[1] === q.id)) || {}).T; if (!T) return;
   const sp = (r.c - ease) >> 2; r.c -= sp; townPay(s, T.id, sp);
 }
+const dealt = (s, gid) => (stepOutlawsMinute.deal && stepOutlawsMinute.deal(s, gid)) || []; // marché en cours : [payeur, 1 tenir la route | 2 laisser passer] (power_band.js)
 function retarget(s, g, r) { // la route la plus passante à portée du camp, sinon le hameau sans muraille le plus proche
   const traffic = {}; for (const c of cartsOf(s)) if (c.st < 2) traffic[c.r] = (traffic[c.r] | 0) + 1;
   let best = null, bv = 0;
   for (const k in traffic) { const w = roadNear(g.x, g.y, [+k]); if (w.d <= 90 && mayCross(s, g.id, g.x, g.y, w.x, w.y) && traffic[k] / (1 + w.d / 30) > bv) { bv = traffic[k] / (1 + w.d / 30); best = w; } }
   if (best && !(r.t && r.t[0] === 'r' && r.t[1] === best.r && r.st !== 'hide')) { setState(s, g.id, 'roam', ['r', best.r]); r.w = [best.x, best.y]; for (const i of g.ids) s.ext[i].work = r.w; note(s, 'aim', g.id, { road: best.r }); return; }
-  const H = townNear(g.x, g.y, (q) => !q.walls.length && townOf(s, q.id).g.slice(0, 4).reduce((a, b) => a + b, 0) > 20 && !guarded(s, q), 80);
+  const H = townNear(g.x, g.y, (q) => !q.walls.length && q.id !== dealt(s, g.id)[0] && townOf(s, q.id).g.slice(0, 4).reduce((a, b) => a + b, 0) > 20 && !guarded(s, q), 80);
   if (H) { setState(s, g.id, 'racket', ['t', H.T.id]); delete r.w; note(s, 'aim', g.id, { town: H.T.id }); return; }
   setState(s, g.id, 'hide');
 }
@@ -114,7 +115,7 @@ export function stepOutlawsDay(s, I, R) {
     if (r.k === 'band') {
       const idle = !r.a || s.day - r.a[0] > 4;
       if (r.st === 'roam' && s.day - r.d >= 1) setState(s, g.id, r.t && r.t[0] === 't' ? 'racket' : 'ambush');
-      else if (((idle && s.day - r.d > 4) || r.h >= 2) && !((stepOutlawsMinute.deal && stepOutlawsMinute.deal(s, g.id)) || [])[1]) retarget(s, g, r);
+      else if (((idle && s.day - r.d > 4) || r.h >= 2) && dealt(s, g.id)[1] !== 1) retarget(s, g, r);
       const H = [...I.G.values()].find((q) => R[q.id] && R[q.id].k === 'hold');
       if (H && r.c >= 10) { const p = Math.floor(r.c * OUTLAW.tithe); r.c -= p; R[H.id].c = (R[H.id].c | 0) + p; } // la dîme au repaire
     }
