@@ -74,14 +74,14 @@ function towns(key, from, out = [], hop = 0, s = null) { // bourgs atteignables 
 // Troc au bourg T avant de repartir vers U : la charrette cède ce qui manque ici, prend ce qui manque là-bas, valeur contre valeur
 // aux prix du lieu ; la caisse du bourg (ou une ardoise limitée) ne règle que la différence. Retourne la valeur échangée.
 function trade(s, c, T, U) {
-  const t = townOf(s, T.id), buy = [], max = roomOf(c, CARAVAN.load); let room = max, cost = 0, sold = 0;
-  for (const k of GOODS.map((_, k) => k).filter((k) => margin(s, T, U, k) > 0).sort((a, b) => margin(s, T, U, b) - margin(s, T, U, a)).slice(0, 3)) {
+  if (stepCarts.first) stepCarts.first(s, c, T, U); const may = stepCarts.may, t = townOf(s, T.id), buy = [], max = roomOf(c, CARAVAN.load); let room = max, cost = 0, sold = 0;
+  for (const k of GOODS.map((_, k) => k).filter((k) => margin(s, T, U, k) > 0 && (!may || may(s, c, T, U, k))).sort((a, b) => margin(s, T, U, b) - margin(s, T, U, a)).slice(0, 3)) {
     const p = goodPrice(s, T.id, k), n = Math.floor(Math.min(room, t.g[k] - keep(t, k), k === 0 ? 30 : 18)); if (n > 0) { buy.push([k, n, p]); room -= n; cost += n * p; } // le grain à pleine charge
   }
   let budget = cost + Math.max(0, t.c + (t.pop | 0) * 6); // ce que le bourg peut régler : ses propres marchandises, sa caisse, une ardoise
-  for (const k in c.g) { const p = goodPrice(s, T.id, +k), n = Math.min(c.g[k], Math.floor(budget / Math.max(0.1, p))); if (n <= 0) continue; c.g[k] -= n; t.g[+k] += n; budget -= n * p; sold += n * p; if (!(c.g[k] > 0)) delete c.g[k]; }
+  for (const k in c.g) { if (c.lot && c.lot[1] === +k) continue; const p = goodPrice(s, T.id, +k), n = Math.min(c.g[k], Math.floor(budget / Math.max(0.1, p))); if (n <= 0) continue; c.g[k] -= n; t.g[+k] += n; budget -= n * p; sold += n * p; if (!(c.g[k] > 0)) delete c.g[k]; if (stepCarts.flow) stepCarts.flow(s, c, T.id, +k, -n); }
   let purse = c.c + sold, free = max - load(c), paid = 0;
-  for (const [k, n0, p] of buy) { const n = Math.floor(Math.min(n0, free, purse / Math.max(0.1, p))); if (n <= 0) continue; t.g[k] -= n; c.g[k] = (c.g[k] | 0) + n; purse -= n * p; paid += n * p; free -= n; }
+  for (const [k, n0, p] of buy) { const n = Math.floor(Math.min(n0, free, purse / Math.max(0.1, p))); if (n <= 0) continue; t.g[k] -= n; c.g[k] = (c.g[k] | 0) + n; purse -= n * p; paid += n * p; free -= n; if (stepCarts.flow) stepCarts.flow(s, c, T.id, k, n); } // flow : d'où vient quoi (power_flow.js)
   t.c += paid - sold; c.c = purse;
   if (c.c > CARAVAN.float) { const spend = (c.c - CARAVAN.float) * 0.5; c.c -= spend; t.c += spend; } // auberge, charron, fourrage : les gains du roulier reviennent aux bourgs
   return stepCarts.dealt ? stepCarts.dealt(s, c, T, U, sold, paid) : sold + paid; // octroi et registre des échanges entre bourgs (amity_trade.js)

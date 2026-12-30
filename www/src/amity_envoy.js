@@ -120,7 +120,7 @@ export function envoysStep(s) {
   const D = s.w && s.w.dpl; if (!D || !D.m.length) return 0; let n = 0;
   for (const v of [...D.m]) {
     const hero = v[0] === s.playerIdx, late = s.day - v[5] > ENVOY.days;
-    if (!okEnvoy(s, v)) { drop(s, v); n++; if (!v[6]) warm(s, v[2], v[3], ENVOY.lost, WHY.lost); s.events.push({ t: 'envoy', k: 'lost', idx: v[0], from: v[2], to: v[3], kind: v[4], ph: v[6], town: v[2], tick: s.tick }); continue; }
+    if (!okEnvoy(s, v)) { drop(s, v); n++; if (!v[6]) warm(s, v[2], v[3], ENVOY.lost, WHY.lost); if (envoysStep.lost) envoysStep.lost(s, v); s.events.push({ t: 'envoy', k: 'lost', idx: v[0], from: v[2], to: v[3], kind: v[4], ph: v[6], town: v[2], tick: s.tick }); continue; }
     const e = s.ext[v[0]] || {}, held = !hero && (e.follow || (e.cart !== undefined && !e.lift) || getNpc(s, v[0], J).bitFlags & (FL.PRISON | FL.EMPLOYEE)); // pris à bord d'une charrette (cart_lift.js) : il descendra et reprendra sa route
     if (hero && !v[8]) { close(s, v, v[0]); n++; continue; } // le joueur a repris la vie d'un émissaire : il n'a rien promis, le présent rentre à la caisse
     if (!late && !held) continue;

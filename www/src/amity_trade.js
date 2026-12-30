@@ -21,7 +21,7 @@ export function tollOf(s, id) {
   const wt = transientOf(s), C = wt.amb && wt.amb.d === s.day ? wt.amb : (wt.amb = { d: s.day, t: {} }); if (C.t[id] !== undefined) return C.t[id];
   const T = SETTLEMENTS[id], t = townOf(s, id), m = T && T.r > 0 ? mayorOf(s, id) : -1, k = m >= 0 ? traitsOf(s, m).temper.k : '';
   const v = (T && (T.kind === 'city' || T.kind === 'town') ? 1 : 0) + (GREEDY.test(k) ? 1 : MILD.test(k) ? -1 : 0) + (t && t.c < -(t.pop | 0) * 2 ? 1 : 0);
-  return (C.t[id] = Math.max(0, Math.min(2, v)));
+  return (C.t[id] = tollOf.free && tollOf.free(s, id) ? 0 : Math.max(0, Math.min(2, v))); // free : franchise décrétée (decree.js)
 }
 // Palier que paie une charrette du bourg `own` au bourg `at` : rien chez soi, rien sous pacte ni sous charte du roi ; un cran de
 // plus pour ceux d'un bourg en froid, un de moins pour des amis.

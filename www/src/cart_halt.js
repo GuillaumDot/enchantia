@@ -107,7 +107,7 @@ export function haltStep(s, c, hour) {
   if (!c.hb) { // arrivé dans la cour : on charge, ou on dételle pour la nuit
     c.hb = 1; c.st = 1; const now = s.day * 24 + hour;
     if (st && SITES[st.i].kind === 'mine') mineDeal(s, c, SITES[st.i], offer(s, c, st)); // vendre ce qui manque au coron, charger le minerai
-    else if (st) for (const [k, n0, p] of offer(s, c, st)) { const n = haulTake(s, st.i, k, Math.min(n0, Math.floor(c.c / Math.max(0.1, p)))); if (n <= 0) continue; c.g[k] = (c.g[k] | 0) + n; c.c -= n * p; townPay(s, st.town, n * p); }
+    else if (st) for (const [k, n0, p] of offer(s, c, st)) { const n = haulTake(s, st.i, k, Math.min(n0, Math.floor(c.c / Math.max(0.1, p)))); if (n <= 0) continue; c.g[k] = (c.g[k] | 0) + n; c.c -= n * p; townPay(s, st.town, n * p); if (haltAt.flow) haltAt.flow(s, c, 100 + st.i, k, n); }
     c.w = c.hn ? (hour >= 12 ? (s.day + 1) * 24 : s.day * 24) + HALT.dawn : now + HALT.dwell;
     s.events.push({ t: 'cart_stop', id: c.id, site: st ? SITES[st.i].key : '', night: c.hn | 0, x: c.x, y: c.y, tick: s.tick });
     return true;

@@ -26,7 +26,7 @@ import { meetFoe, rise, stepFray } from './amity_fray.js';
 import { townLine, crossLine, boardLines } from './amity_lines.js';
 import { amityChoices, amityChoose, heardTowns } from './amity_talk.js';
 
-const WANT = { 1: 'un pacte de commerce', 2: 'un pacte d\'entraide', 4: 'une offre de paix' };
+const WANT = { 1: 'un pacte de commerce', 2: 'un pacte d\'entraide', 4: 'une offre de paix', 5: 'une exigence', 6: 'une offre d\'alliance' };
 // « Que fais-tu ? » : l'émissaire en route le dit (mind.mindLine.more, chaîné).
 function line(s, i, m) {
   const v = m.k === 'envoy' ? missionOf(s, i) : null;

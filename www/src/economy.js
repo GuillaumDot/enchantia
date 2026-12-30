@@ -61,8 +61,9 @@ const stockAt = (g, k) => (k === G.bread ? g[k] + g[G.grain] * 2 : g[k]), HOPE =
 export function goodPrice(s, id, k) {
   const t = townOf(s, id); if (!t) return BASE[k];
   const pop = t.pop || 12, target = Math.max(4, need(k, pop, t.h || 4, s.season === 1) * 10);
-  return BASE[k] * clamp(Math.sqrt(target / Math.max(0.5, stockAt(t.g, k))) * (k < 2 && t.y !== undefined ? 1 + HOPE * (1 - t.y) : 1), 0.5, 3) * (k < 4 && t.want > 1 ? 1 + Math.min(1, t.want * 0.12) : 1);
+  return BASE[k] * clamp(Math.sqrt(target / Math.max(0.5, stockAt(t.g, k))) * (k < 2 && t.y !== undefined ? 1 + HOPE * (1 - t.y) : 1), 0.5, 3) * (k < 4 && t.want > 1 ? 1 + Math.min(1, t.want * 0.12) : 1) * (goodPrice.law ? goodPrice.law(s, id, k) : 1); // law : prix plafonné par décret (decree.js)
 }
+goodPrice.base = (k) => BASE[k];
 // Valeur marchande d'un objet du sac chez le PNJ i (son bourg) ; base = prix de référence de l'objet (locations.valueOf).
 export function marketValue(s, i, key, base) {
   const e = s.ext[i], good = ITEM[key]; if (!e || !good || !TOWN.has(e.town)) return base;
