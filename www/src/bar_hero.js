@@ -15,6 +15,7 @@ import { helpFor } from './bar_mind.js';
 import { askFor, barJob } from './bar_act.js';
 import { tracesOf, takeTrace } from './traces.js';
 import { downOf } from './balance.js';
+import { PRIO } from './act_rank.js';
 import { raise } from './throng.js';
 
 const N = {}, ext = (s, i) => s.ext[i] || (s.ext[i] = { inv: {} }), cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -32,7 +33,7 @@ export function findLog(s, p) {
 // Demander autour de soi. b : { k: 'log', g, x, y } ou { k: 'obj', o, kg, x, y }. -> { ok, text, who }.
 export function heroAsk(s, b) {
   const i = s.playerIdx, L = helpFor(s, i, b); if (!L.length) return { ok: false, text: b.k === 'log' ? 'Personne avec une hache dans les parages.' : 'Personne d\'assez costaud dans les parages.' };
-  for (const j of L) if (askFor(s, i, j, b, 0.3)) { askFor.come(s, j, b, i); return { ok: true, text: '', who: j }; } // sa réponse se lit au-dessus de sa tête
+  for (const j of L) if (askFor(s, i, j, b, 0.3, () => askFor.come(s, j, b, i))) return { ok: true, text: '', who: j }; // sa réponse se lit au-dessus de sa tête
   return { ok: false, text: 'Personne ne veut t\'aider pour l\'instant.' };
 }
 
@@ -67,7 +68,7 @@ useEnv.trace = (s, idx, it) => {
 // Quelqu'un est tombé à deux pas : le héros peut lui tendre la main, comme le ferait n'importe qui (throng.js).
 export function findDown(s, p) {
   const D = s.wt && s.wt.bal && s.wt.bal.dn; if (!D || !D.size) return null;
-  for (const i of D.keys()) { if (!downOf.lies(s, i) || i === s.playerIdx) continue; const n = getNpc(s, i, N), x = n.gridX, y = n.gridY; if (cheb(p.gridX, p.gridY, x, y) <= 1) return { kind: 'env', sub: 'raise', raise: i, name: 'Quelqu\'un à terre', x, y, dist: 1, text: 'Il est tombé.', label: 'Aider à se relever', menu: [{ k: 'raise', label: 'Aider à se relever' }] }; }
+  for (const i of D.keys()) { if (!downOf.lies(s, i) || i === s.playerIdx) continue; const n = getNpc(s, i, N), x = n.gridX, y = n.gridY; if (cheb(p.gridX, p.gridY, x, y) <= 1) return { kind: 'env', sub: 'raise', tier: PRIO.halt, raise: i, name: 'Quelqu\'un à terre', x, y, dist: 1, text: 'Il est tombé.', label: 'Aider à se relever', menu: [{ k: 'raise', label: 'Aider à se relever' }] }; }
   return null;
 }
 useEnv.raise = (s, idx, it) => (raise(s, idx, it.raise) ? { ok: true, text: 'Tu l\'aides à se relever.', clip: '' } : { ok: false, text: 'Il est déjà debout.' });

@@ -10,6 +10,7 @@ import { stepPath } from './npc_path.js';
 import { stepNpcRoutines } from './npc_routine.js';
 import { reactOf } from './npc_react.js';
 import { haulOf } from './haul.js';
+import { objById, MOVE } from './movables.js';
 import { makeWay, canYield } from './crowd.js';
 import { occupantAt } from './collide.js';
 import { vaultOn } from './vault.js';
@@ -28,10 +29,10 @@ const tell = (s, how, i, b, more) => { s.events.push(Object.assign({ t: 'bar', h
 const poke = (s, i) => { const r = s.rt && s.rt[i]; if (r) { r.act = ''; r.path = null; r.bg = undefined; r.stuck = 0; } };
 const rushOf = (s, i, r, m) => { const ov = reactOf(s, i); return ov ? 1 : r.dv ? 0.6 : r.act === 'work' || r.act === 'patrol' ? 0.4 : m.k === 'loyal' ? 0.4 : 0.2; };
 
-// j veut-il bien aider a ? Demandé une fois par jour ; il répond à voix haute, la pièce promise change de main, le service se retient (mind_will.favor).
-export function askFor(s, a, j, b, rush = 0) {
+// j veut-il bien aider a ? start : il s'y met (faux : il ne peut pas, rien n'est dit ni payé). Demandé une fois par jour ; il répond à voix haute, la pièce promise change de main, le service se retient (mind_will.favor).
+export function askFor(s, a, j, b, rush = 0, start = null) {
   const H = st(s), q = a * 4096 + j; if (H.nay.get(q) === s.day) return false;
-  const v = askAid(s, a, j, rush); tell(s, v.ok ? 'aid' : 'no', j, b, { to: a, why: v.why, coin: v.coin | 0 });
+  const v = askAid(s, a, j, rush); if (v.ok && start && !start()) { H.nay.set(q, s.day); return false; } tell(s, v.ok ? 'aid' : 'no', j, b, { to: a, why: v.why, coin: v.coin | 0 });
   if (!v.ok) { H.nay.set(q, s.day); return false; }
   if (v.coin) { const x = getNpc(s, a, N).copper; setNpc(s, a, { copper: x - v.coin }); setNpc(s, j, { copper: getNpc(s, j, N).copper + v.coin }); } else favor(s, a, j, 4);
   return true;
@@ -77,7 +78,7 @@ export function faceBar(s, i, n, r, run) {
   if (c.how === 'lurk') { if (goal.n++ < 1) { tell(s, 'lurk', i, b); waitJob(s, i, b, BAR_ACT.lurk, 'lurk'); return 2; } }
   if (c.how === 'help') { // il demande autour de lui ; celui qui accepte vient, lui reste là et pousse aussi s'il peut
     tell(s, 'ask', i, b, { to: c.who[0] });
-    for (const j of c.who) { if (!askFor(s, i, j, b, rush)) continue; if (b.k === 'log' ? cutJob(s, j, b.g, i) : haulOf.take(s, j, b.o)) { waitJob(s, i, b, BAR_ACT.hand, 'wait', j); return 2; } }
+    for (const j of c.who) { if (askFor(s, i, j, b, rush, () => (b.k === 'log' ? cutJob(s, j, b.g, i) : haulOf.take(s, j, b.o)))) { waitJob(s, i, b, BAR_ACT.hand, 'wait', j); return 2; } }
     goal.n++;
   }
   if (goal.n > 2 || s.tick - (goal.t || (goal.t = s.tick)) > BAR_ACT.wait * 4) { tell(s, 'quit', i, b, { why: b.k }); judged(2); return halt(n, r); }
@@ -118,7 +119,7 @@ export function stepBars(s, clk) {
       if (!s.w || !s.w.lg || !s.w.lg.includes(j.g)) { done(s, H, i, j); continue; } // un autre l'a fait
       if (at && s.tick % 10 === i % 10 && clearLog.work(s, j.g, meansOf(s, i).log ? 1.8 : 1, i)) { tell(s, 'open', i, { k: 'log', x: j.fx, y: j.fy }, { to: j.to }); if (j.to >= 0) favor(s, j.to, i, 6); done(s, H, i, j); continue; }
       if (at) j.end = Math.max(j.end, s.tick + 60);
-    } else if (j.k === 'join') { const o = objById(s, j.o); if (!o || (o.rec && o.rec[4] & 3)) { done(s, H, i, j); continue; } if (o.x !== j.fx || o.y !== j.fy) { j.fx = o.x; j.fy = o.y; j.end = s.tick + BAR_ACT.hand; const c = besideOf(s, o, i, j.to); if (c && cheb(n.gridX, n.gridY, o.x, o.y) > 1) { j.x = c[0]; j.y = c[1]; } else { const q = getNpc(s, i, N); j.x = q.gridX; j.y = q.gridY; } poke(s, i); }
+    } else if (j.k === 'join') { const o = objById(s, j.o); if (!o || (o.rec && o.rec[4] & (MOVE.HELD | MOVE.GONE))) { done(s, H, i, j); continue; } if (o.x !== j.fx || o.y !== j.fy) { j.fx = o.x; j.fy = o.y; j.end = s.tick + BAR_ACT.hand; const c = besideOf(s, o, i, j.to); if (c && cheb(n.gridX, n.gridY, o.x, o.y) > 1) { j.x = c[0]; j.y = c[1]; } else { const q = getNpc(s, i, N); j.x = q.gridX; j.y = q.gridY; } poke(s, i); }
     } else if (j.g && !logAt(s, j.fx, j.fy)) { done(s, H, i, j); continue; } // la voie est libre
     if (s.tick > j.end) done(s, H, i, j);
   }

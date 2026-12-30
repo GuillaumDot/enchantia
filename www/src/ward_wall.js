@@ -11,7 +11,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { TC, townCell, SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
-import { solidAt } from './collide.js';
+import { solidAt } from './collide.js'; import { downOf } from './balance.js';
 import { wd, onWatch, dozing, wardKind, schedAt, WATCH_SCHED } from './ward.js';
 import { postsOf, postOf, wallSpot, cellKey, LIFT } from './ward_posts.js';
 import { routeTo, routeTicks, outward } from './rampart.js';
@@ -120,7 +120,7 @@ function scan(s, i, u, o, w) { const [nx, ny] = outward(o), a = [0, 0.9, 0, -0.9
 
 // Un pas de ronde vers la place k. false : elle est prise (qui : upAt).
 function walk(s, i, u, M, k, run) {
-  const a = M.pos[u.k], b = M.pos[k]; if (upAt(s, b.cx, b.cy, i) >= 0) return false;
+  const a = M.pos[u.k], b = M.pos[k]; if (downOf(s, i) || upAt(s, b.cx, b.cy, i) >= 0) return false;
   u.w = Math.max(5, Math.round(routeTicks([a.x, a.y, a.h], routeTo(a, b)) * (run ? 0.55 : 1))); u.k = k; u.n++; u.bk = 0; u.ps = 0;
   setNpc(s, i, { gridX: b.cx, gridY: b.cy }); face(s, i); return true;
 }

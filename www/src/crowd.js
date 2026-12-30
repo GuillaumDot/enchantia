@@ -18,7 +18,7 @@ const put = (s, j, x, y) => { s.dv.setInt16(j * ST + 4, x, true); s.dv.setInt16(
 
 // o peut-il céder le passage à by ? (vivant, éveillé, hors combat, pas le héros ; pas d'hostile poussé par le héros) ; force : rien d'autre ne passe
 export function canYield(s, o, by, force) {
-  if (o < 0 || o === by || o === s.playerIdx) return false;
+  if (o < 0 || o === by || o === s.playerIdx || (canYield.down && canYield.down(s, o))) return false; // par terre : on le contourne (jostle.js pose le crochet)
   const f = flagsOf(s, o); if (!(f & FL.ALIVE) || f & (FL.DEAD | FL.COMBAT | FL.ASLEEP | FL.PRISON)) return false;
   if (by === s.playerIdx && f & FL.HOSTILE) return false; // on ne bouscule pas un bandit
   const e = s.ext && s.ext[o]; if (e && (e.cart > 0 || e.rider >= 0 || e.ride)) return false; // cheval attelé ou monté, roulier sur son banc, cavalier : ils ne quittent pas leur attelage

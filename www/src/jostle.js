@@ -80,4 +80,5 @@ export function stepJostle(s, clk) {
   }
   return k;
 }
+canYield.down = downOf.lies; // qui est par terre ne cède pas sa place : on le contourne
 export function installJostle(s) { if (s.taps && !s.taps.includes(feedJostle)) s.taps.push(feedJostle); return s; }

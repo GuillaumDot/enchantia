@@ -204,7 +204,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (near && !u.near && L.gap <= 0 && !(a && a.with >= 0) && !(s._mt && s._mt.who === i) && !(u.talkT > 0) && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
     u.near = near;
   }
-  const K0 = (HUMANS[ctx.tier | 0] ?? 14) + (ctx.barks && ctx.barks.hush ? 2 + 2 * (ctx.tier | 0) : 0), all = ctx.mootK > Math.max(0, K0 - 6), K = all ? Math.max(K0, Math.min(THRONG[ctx.tier | 0] ?? 64, ctx.throngMax ?? 64, ctx.mootK + 6)) : K0; // une assemblée sur la place : un peu plus de monde ; iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
+  const K0 = (HUMANS[ctx.tier | 0] ?? 14) + (ctx.barks && ctx.barks.hush ? 2 + 2 * (ctx.tier | 0) : 0) + (s.wt && s.wt.thg ? Math.min(6, s.wt.thg.on.size) : 0), all = ctx.mootK > Math.max(0, K0 - 6), K = all ? Math.max(K0, Math.min(THRONG[ctx.tier | 0] ?? 64, ctx.throngMax ?? 64, ctx.mootK + 6)) : K0; // une assemblée sur la place, un attroupement (throng.js) : un peu plus de monde ; iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
   ctx.throngOn = all && L.hum.length > K0; budget(L.hum, K, dt, all ? K0 : 0); // au roi, tout le monde se voit : passé les premiers, corps de loin, sans ombre portée (render3d.js : u.thin)
   circleLook(L); if (!s.combat) chatter(L, s);
   saidFx(ctx, L, s, dt); // les phrases dites à quelqu'un, une par une (said_fx.js)

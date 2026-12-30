@@ -2,7 +2,7 @@
 // parcours en largeur borné sur les cases statiques (murs, maisons, eau) mis en cache dans l'état de routine r.path.
 // Les autres PNJ ne bloquent qu'au moment du pas (on attend ou on contourne), jamais le calcul du chemin.
 import { getNpc, setNpc } from './state.js';
-import { politeStep, canYield, makeWay } from './crowd.js'; import { occupantAt } from './collide.js';
+import { politeStep, canYield, makeWay } from './crowd.js'; import { occupantAt } from './collide.js'; import { downOf } from './balance.js';
 import { isBodySolid } from './body_col.js';
 import { waterDrag } from './elem_water.js';
 
@@ -91,6 +91,7 @@ function veer(s, i, n, r, x, y, busy) { // en terrain libre, droit au but : le p
 // Un pas vers la cible de routine r.tx/r.ty. Retourne true si le PNJ a bougé.
 export function stepPath(s, i, n, r, p, run = false) {
   if (n.gridX === r.tx && n.gridY === r.ty) { r.stuck = 0; r.path = null; return false; }
+  if (downOf(s, i)) return false; // tombé (égouts, commandes, routine) : le temps de se relever
   if (s.up && (s.up.on[i] || (s.up.vt && s.up.vt[i] > s.tick))) return false; // sur une paroi (climb.js), au-dessus d'une barrière (vault.js) : la grimpe le porte, pas la routine
   const drag = waterDrag(s, i); if (drag < 1) { if ((r.wd = (r.wd || 0) + drag) < 1) return false; r.wd -= 1; } // dans l'eau, il saute un pas sur deux ou trois
   const C = s.wt && s.wt.cartAt, cart = (x, y) => { const c = C && C.size ? C.get(x * 4096 + y) : null; return !!c && c.h !== i && c.drv !== i; }; // on ne passe pas à travers une charrette
