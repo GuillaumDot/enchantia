@@ -13222,12 +13222,13 @@ const shpWorld = async (seed = 7) => {
   return { s, SC, SH, SL, SW, SI, SK, T, me, run, near: () => [...SH.shopsOf(s).values()].filter((P) => Math.max(Math.abs(P.x - T.x), Math.abs(P.y - T.y)) < 22), now: () => s.day * 1440 + s.minute };
 };
 await test('Commerces : étals, forge, taverne, ateliers… chacun a ses heures ; parti manger, l\'ardoise dit quand il revient, l\'heure ne bouge plus et il la tient', async () => {
-  const { s, SH, SL, SW, run, near, now } = await shpWorld(), kinds = new Set([...SH.shopsOf(s).values()].map((P) => P.k)); for (const k of ['stall', 'inn', 'smith', 'groom', 'miller']) assert(kinds.has(k), 'pas de ' + k + ' : ' + [...kinds]);
-  s.minute = 690; const seen = new Map(), R = []; let all = 0, off = 0; run(900, () => { for (const P of near()) {
+  const R = []; let all = 0, off = 0; for (const sd of [7, 8]) { // deux peuples : un marchand qui a sa place à l'ombre mange derrière son étal, et ne compte pas
+  const { s, SH, SL, SW, run, near, now } = await shpWorld(sd), kinds = new Set([...SH.shopsOf(s).values()].map((P) => P.k)); for (const k of ['stall', 'inn', 'smith', 'groom', 'miller']) assert(kinds.has(k), 'pas de ' + k + ' : ' + [...kinds]);
+  s.minute = 690; const seen = new Map(); run(900, () => { for (const P of near()) {
     const w = SL.slateOf(s, P), o = seen.get(P.id), k = SH.keeping(s, P); all++; if ((k === 2) === !!w) off++;
     if (w && w.why === 'meal' && !o) { seen.set(P.id, { at: w.at, t: now() }); assert(w.at % 15 === 0 && w.at >= now() && w.at < now() + 200, 'au quart d\'heure, après manger : ' + (w.at - now())); assert(/^\S+ est à table, de retour vers 1[34] h( \d\d)?\.$/.test(SW.shopWords(s, P).line), SW.shopWords(s, P).line); }
     else if (w && o && !o.back && !w.c) assert(w.at === o.at, P.fr + ' : l\'heure a bougé de ' + (w.at - o.at)); if (o && !w && !o.back) { o.back = 1; R.push(now() - o.at); }
-  } });
+  } }); }
   assert(all > 1000 && off < all * 0.03, 'une ardoise quand personne ne sert, et seulement là : ' + [off, all]); assert(R.length >= 4 && R.every((d) => d < 45) && R.filter((d) => d <= 15).length >= R.length * 0.75, 'revenus à l\'heure dite (écarts en minutes) : ' + R);
 });
 await test('Commerces : la nuit, la pluie, le cachot ; l\'heure est dite en français partout pareil (étiquette, porte close, étal vide) et la lire ne change rien', async () => {
