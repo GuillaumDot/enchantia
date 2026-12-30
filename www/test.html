@@ -1934,6 +1934,23 @@ Object.assign(EXPORTS, {
   spell_say: 'HURT spellLine mageBanner',
   spell_fx: 'SFX feedSpells stepSpellFx' });
 // <<< souffle
+// >>> ost : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('ost', 'ost_march', 'battle', 'battle_near', 'siege', 'siege_cut', 'occupy', 'war_captives', 'ost_plan', 'ost_tick', 'ost_lines', 'ost_hero', 'ost_talk'); ALL.push('ost', 'ost_march', 'battle', 'battle_near', 'siege', 'siege_cut', 'occupy', 'war_captives', 'ost_plan', 'ost_tick', 'ost_lines', 'ost_hero', 'ost_talk');
+Object.assign(EXPORTS, {
+  ost: 'PH OST ostAt ostW ostsOf ostById ostOf nowMin bannerOf versus banners able menOf heroIn powerOf chiefIn chiefFr fitFor grip loose join leave raiseOst disband score scored installOsts ostCheck',
+  ost_march: 'MARCH wtO nightAt routeOf aim wetOn headOf stride stepRuns slotOf fileOf rest gather column trail fireOf lie campAt mess daysLeft away centre',
+  battle: 'BT fights inFight foesAt engage fell hurt line seen battle homeward',
+  battle_near: 'DUEL pairUp blow installDuels heroBlows spot',
+  siege: 'SIEGE closed gateMax gatePv besieger gatePoint siegeSpot gateHeld siegeDay ramAt council storm stepSiege',
+  siege_cut: 'serried installCuts curfewOf',
+  occupy: 'OCC occOf holderOf plunder share take garrison occDay rise occWhy installOccupy',
+  war_captives: 'CAPT heldBy heldFrom captMe seize hold arrive setFree captivesHour captivesDay bounds',
+  ost_plan: 'PLAN poolOf defend wallK strengthOf planOf campaign planDay',
+  ost_tick: 'TICK installOst stepOst ostDay ostLine',
+  ost_lines: 'ON ostNews OST_TOAST soldierLine warGossip ostBoard installOstLines',
+  ost_hero: 'OH heroWar heroOst enlist quit heroMinute heroWon heroShare promise barLifted gatePaid canJoin gateTalk',
+  ost_talk: 'TALK ostChoices ostChoose installOstTalk' });
+// <<< ost
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));

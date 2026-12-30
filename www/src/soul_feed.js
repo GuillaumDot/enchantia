@@ -6,7 +6,7 @@
 // (vol, effraction, coups, rançon, incendie, profanation) passent par heroDeed. Un même bienfait n'est compté qu'une fois par jour et par
 // personne. Transitoire : s._sf = { ag: { 'a>d': tick }, yd: { vaincu: [à qui, tick] }, cd: Set du jour }.
 import { MATH_CAPS } from './data_world.js';
-import { getNpc } from './state.js';
+import { getNpc } from './state.js'; import { foes } from './relations.js';
 import { sway, soulOf, SOUL } from './soul.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, V = {};
@@ -26,6 +26,7 @@ export function deathAct(s, v, k, cause) {
   if (!(k >= 0) || k === v || !human(s, k) || !human(s, v)) return '';
   const f = F(s), nv = getNpc(s, v, V), nk = getNpc(s, k, N), y = f.yd[v];
   if (y && y[0] === k && s.tick - y[1] < SFEED.yieldKeep) return 'cruel'; // il s'était rendu
+  if (foes.enemy(s, k, v)) return ''; // à la guerre
   if (cause === 'murder') return 'murder'; // coup de couteau dans l'ombre, contrat d'assassin
   if (outlaw(nv)) return soulOf(s, v) <= SOUL.bad ? 'slay_evil' : ''; // abattre un brigand
   if (outlaw(nk)) return 'murder'; // le brigand qui tue un honnête homme

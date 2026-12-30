@@ -4,7 +4,7 @@
 // habitants passent par la même écoute : l'île se souvient d'elle-même, que le héros soit là ou non.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js'; import { realX } from './fold.js';
-import { beastKind } from './herd.js';
+import { beastKind } from './herd.js'; import { foes } from './relations.js';
 import { commit } from './repute.js';
 import { remember, forgetDay, SPECIES } from './memo.js';
 import { LGD_KINDS, lgdSheet } from './lgd_data.js';
@@ -29,7 +29,7 @@ export function feedMemo(s, ev) {
         const v = e.idx, by = e.by ?? -1; if (!(v >= 0) || v >= s.npcCount) break;
         if (isHuman(s, v)) {
           if (by >= 0 && e.wit && isHuman(s, by)) { if (e.wit.length) remember(s, 'kill', by, v, { ...where(s, v), wit: e.wit, noWit: 1 }); else remember(s, 'kill', -1, v, { ...where(s, v), noWit: 1 }); k++; } // coup silencieux, assassin : seuls ceux qui l'ont vu savent qui ; sinon « quelqu'un l'a tué »
-          else if (by >= 0 && by !== v && isHuman(s, by)) { const k5 = sp(s, v) === 5; remember(s, k5 ? 'slay' : 'kill', by, v, { ...where(s, v), x0: k5 ? 5 : 0, w: k5 ? 4 : 9 }); k++; } // un brigand abattu est un exploit ; un habitant tué, un meurtre
+          else if (by >= 0 && by !== v && isHuman(s, by) && !foes.enemy(s, by, v)) { const k5 = sp(s, v) === 5; remember(s, k5 ? 'slay' : 'kill', by, v, { ...where(s, v), x0: k5 ? 5 : 0, w: k5 ? 4 : 9 }); k++; } // un brigand abattu est un exploit ; un habitant tué, un meurtre
           else if (by >= 0 && !isHuman(s, by)) { const q = sp(s, by); if (q >= 0) { remember(s, 'maul', -10 - q, v, { ...where(s, v), x0: q, w: 8 }); k++; } } // la bête a tué : les siens s'en souviennent
         } else if (by >= 0 && isHuman(s, by) && lgdMem(s, v) >= 0) { remember(s, 'slay', by, -1, { ...where(s, v), x0: lgdMem(s, v), w: 14 }); k++; } // une bête légendaire : on le racontera longtemps
           else if (by >= 0 && isHuman(s, by) && wild(s, v)) { const q = sp(s, v), F0 = FAUNA[SPECIES[q]]; if (q >= 0 && q !== 3 && !(F0 && F0.flee)) { remember(s, 'slay', by, -1, { ...where(s, v), x0: q, w: F0 ? Math.max(1, Math.round(F0.wit.worth / 4)) : [3, 3, 7, 1, 9][q] }); k++; } } // le gibier qui fuit (cerf, chamois, renard) ne compte pas pour un exploit

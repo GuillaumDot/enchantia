@@ -9,7 +9,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { roomAt } from './interiors.js';
 import { deedOfDeath } from './npc_bonds.js';
-import { inParty } from './relations.js';
+import { inParty, foes } from './relations.js';
 import { barterTrade } from './locations.js';
 import { evacuateChildrenToSafety } from './family.js';
 import { soc, commit, stepRepute, stepReputeDay, reputeOf } from './repute.js';
@@ -34,7 +34,7 @@ export function feedSociety(s, ev) {
   for (const e of ev) {
     if (e.t === 'hit' || e.t === 'miss') { // lever la main sur un habitant, que le coup porte ou non
       if (e.t === 'hit') by[e.d] = e.a;
-      if (!inParty(s, e.a) || inParty(s, e.d) || as[e.d] === s.day) continue;
+      if (!inParty(s, e.a) || inParty(s, e.d) || as[e.d] === s.day || foes.enemy(s, e.a, e.d)) continue;
       const v = getNpc(s, e.d, N), x = s.ext[e.d] || E0;
       if (v.bitFlags & (FL.BEAST | FL.HOSTILE) || v.faction !== 1 || (x.hunt | 0) >= s.day) continue; // un chasseur de primes sait ce qu'il risque
       as[e.d] = s.day; k++;
@@ -42,7 +42,7 @@ export function feedSociety(s, ev) {
       commit(s, ((s.ext[e.a] || E0).gear || E0).weapon === 'fists' ? 'brawl' : 'assault', at.gridX, at.gridY, { victim: e.d, wit: v.bitFlags & FL.ALIVE ? [e.d] : [] });
     } else if (e.t === 'death' && e.idx !== s.playerIdx) {
       const a = e.by !== undefined ? e.by : by[e.idx]; delete by[e.idx];
-      if (e.cause === 'needs' || (a !== undefined ? !inParty(s, a) : !!e.cause)) continue; // tué par un loup, un brigand, la faim : pas l'affaire du héros
+      if (e.cause === 'needs' || (a !== undefined ? !inParty(s, a) || foes.enemy(s, a, e.idx) : !!e.cause)) continue; // tué par un loup, un brigand, la faim : pas l'affaire du héros
       let kind = deedOfDeath(s, e.idx); if (!kind) continue;
       const v = getNpc(s, e.idx, N);
       if (kind === 'slay_civil') { S.k = (S.k | 0) + 1; if (cls(v, s.ext[e.idx] || E0) === 0) kind = 'slay_guard'; }

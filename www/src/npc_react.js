@@ -133,9 +133,9 @@ function fight(s, R, i, o, p) { // un combattant au contact de sa cible : échan
   if (d > 1) { if ((s.tick + i) % 5 === 0) strike.toward(s, i, n, q.gridX, q.gridY); return; }
   if (o.c === undefined) o.c = s.tick + (quicker(s, i, o.tg, 2) ? 0 : 6); // au premier contact, le plus vif porte le premier coup (initiative.js)
   const run = R[o.tg]; if (o.hunt && run && run.x === q.gridX && run.y === q.gridY) Object.assign(run, hunt.away(s, o.tg, i)); // rattrapé au bout de sa course : il repart
-  const ph = (s.tick - o.c + 120) % 12, h = (hash2D(i, s.tick, s.seed) >>> 0) % 5;
+  const ph = (s.tick - o.c + 120) % 12, h = (hash2D(i, s.tick, s.seed) >>> 0) % 5, hit = o.war && stepReactions.blow ? stepReactions.blow : strike; // en bataille : battle_near.blow
   if (ph === 0) {
-    if (strike(s, i, o.tg, 5 + (n.level >> 1) + h)) { delete R[i]; return; }
+    if (hit(s, i, o.tg, 5 + (n.level >> 1) + h)) { delete R[i]; return; }
     const t = getNpc(s, o.tg, T);
     if (t.hp < t.maxHp * 0.35 && !e.boss && !(s.ext[o.tg] || {}).lgd && !o.nq) { // la cible en a assez : elle demande grâce, le vainqueur tranche (surrender.js)
       if (t.bitFlags & FL.BEAST) { strike.rout(s, o.tg, n.gridX, n.gridY); (s.ext[o.tg] || {}).rest = s.tick + REACT.routT; }
@@ -143,7 +143,7 @@ function fight(s, R, i, o, p) { // un combattant au contact de sa cible : échan
       delete R[i];
     }
   } else if (ph === 6) {
-    if (strike(s, o.tg, i, (q.bitFlags & FL.BEAST ? 6 + (q.stage | 0) * 4 : 4) + (q.level >> 1) + h)) return;
+    if (hit(s, o.tg, i, (q.bitFlags & FL.BEAST ? 6 + (q.stage | 0) * 4 : 4) + (q.level >> 1) + h)) return;
     if (getNpc(s, i, N).hp < n.maxHp * REACT.quit) R[i] = { act: 'shelter', t: s.tick + REACT.mournT }; // trop amoché : il rompt le combat
   }
 }

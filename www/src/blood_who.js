@@ -9,7 +9,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { beastKind } from './herd.js';
 import { remember, holds, MKEY, SPECIES } from './memo.js';
-import { inParty, isFeud } from './relations.js';
+import { inParty, isFeud, foes } from './relations.js';
 import { soc, placeAt, witnesses } from './repute.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, A = {}, D = {}, E0 = Object.freeze({});
@@ -48,6 +48,7 @@ export function wantedHere(s, d, a) {
 
 // a frappe d : bien (1), ni bien ni mal (0 : une bête, un accident), mal (-1). Lu au moment du coup ; justOf.hook tranche s'il est posé.
 export function justOf(s, a, d) {
+  if (foes.enemy(s, a, d)) return 1; // soldats de deux bourgs en guerre
   if (justOf.hook) { const r = justOf.hook(s, a, d); if (r === 1 || r === 0 || r === -1) return r; }
   if (!(a >= 0) || a >= s.npcCount) return 0;
   const n = getNpc(s, a, A), v = getNpc(s, d, D), ea = s.ext[a] || E0;

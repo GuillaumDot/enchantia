@@ -19,11 +19,11 @@ const free = (s, x, y, i) => !(s.blocked && s.blocked(x, y, i)) && !occupied(s, 
 const awake = (n) => (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.COMBAT)) === FL.ALIVE;
 
 // Coup porté hors combat tactique (morsure, coup de garde) : événement 'scuffle' (life_fx.js), mort = cadavre / carcasse comme au combat.
-export function strike(s, a, d, dmg) {
+export function strike(s, a, d, dmg, cause = 'wild') {
   const t = getNpc(s, d, T), hp = Math.max(0, t.hp - dmg), dead = hp === 0, f = t.bitFlags;
   setNpc(s, d, dead ? { hp, bitFlags: (f & ~(FL.ALIVE | FL.COMBAT | FL.FLEE | FL.ASLEEP)) | FL.DEAD | (f & FL.BEAST ? FL.CARCASS : 0), actionAnim: 4, stateTimer: 0 } : { hp, bitFlags: f & ~FL.ASLEEP });
   s.events.push({ t: 'scuffle', a, d, dmg, dead, tick: s.tick });
-  if (dead) { s.events.push({ t: 'death', idx: d, by: a, cause: 'wild', tick: s.tick }); if (s.eco) delete s.eco[d]; if (s.react) delete s.react[d]; }
+  if (dead) { s.events.push({ t: 'death', idx: d, by: a, cause, tick: s.tick }); if (s.eco) delete s.eco[d]; if (s.react) delete s.react[d]; }
   return dead;
 }
 
