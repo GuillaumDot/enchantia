@@ -6,13 +6,14 @@
 import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX } from './data_gear.js';
 import { getNpc, setNpc } from './state.js';
-import { ROOMS, roomAt, roomById, roomSpots } from './interiors.js';
+import { roomAt, roomById, roomSpots } from './interiors.js';
 import { passTime } from './rest.js';
 import { enterCombat } from './combat.js';
 import { provoke } from './relations.js';
 import { soc, known, addRepute, reputeOf, placeAt, placeById, placeName } from './repute.js';
 import { recognize } from './wanted.js';
-import { jailDays, hang } from './theft_law.js';
+import { jailDays, hang, cellNear } from './theft_law.js';
+import { settle, exileDue } from './law_settle.js';
 export { stepManhunt } from './manhunt.js'; // la chasse à l'homme suit les signalements (manhunt.js)
 
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, G = {};
@@ -40,9 +41,9 @@ export function duesOf(s, tn) {
 // Gravité la plus haute que le héros traîne, tous lieux confondus (0 = rien).
 export function wantedLevel(s) { let m = 0; const L = soc(s).law; for (const k in L) m = Math.max(m, L[k][0]); return m; }
 
-function clear(s, tn, paid) { // dette réglée : le dossier se ferme, ici et partout où l'on recherchait le héros pour ce lieu ; plus rien de grave ailleurs = plus de prime
-  const S = soc(s), L = S.law[tn]; if (!L) return; if (L[5] !== undefined && S.law[L[5]]) { delete S.law[tn]; return clear(s, L[5], paid); }
-  const due = L[1]; S.law[tn] = [0, 0, s.day, L[3] | 0];
+function clear(s, tn, paid, by = -1) { // dette réglée : le dossier se ferme, ici et partout où l'on recherchait le héros pour ce lieu, pour toute la garde (law_settle.js) ; plus rien de grave ailleurs = plus de prime
+  const S = soc(s), L = S.law[tn]; if (!L) return; if (L[5] !== undefined && S.law[L[5]]) { delete S.law[tn]; return clear(s, L[5], paid, by); }
+  const due = L[1]; S.law[tn] = [0, 0, s.day, 0]; settle(s, tn, L[0], by);
   let other = 0; for (const k in S.law) { if (S.law[k][5] === tn) delete S.law[k]; else if (S.law[k][0] >= 2) other = 1; }
   const p = getNpc(s, s.playerIdx, P); setNpc(s, s.playerIdx, { bountyOrDebt: other ? Math.max(0, p.bountyOrDebt - (due >> 1)) : 0 });
   if (paid) { addRepute(s, tn, 3, -1); addRepute(s, 'g', 2, 0); }
@@ -71,7 +72,7 @@ export function stepJustice(s, guards) {
     return s.arrest;
   }
   const here = placeAt(p.gridX, p.gridY), B = here >= 0 && S.law[here];
-  if (B && B[3] >= s.day && !B[0]) { B[0] = 1; B[1] += 10; B[2] = s.day; } // chassé du bourg et revenu avant l'heure
+  if (B && B[3] >= s.day && !B[0]) { const x = exileDue(B[3] - s.day); B[0] = x.lvl; B[1] += x.fine; B[2] = s.day; } // chassé du bourg et revenu avant l'heure : un jour, une broutille ; banni, la geôle ou le rachat
   if ((S.halt | 0) > s.tick) return null;
   for (const i of guards) {
     const tn = (s.ext[i] || {}).town, d = tn !== undefined ? duesOf(s, tn) : null; if (!d || (!d.lvl && !d.sus) || (d.lvl && !recognize(s, i, tn))) continue; // il faut le reconnaître (wanted.js)
@@ -98,12 +99,13 @@ export function arrestMenu(s) {
   }
   if (d.lvl >= 2 && d.lvl < 4 && arrestMenu.trial && arrestMenu.trial(s, a.tn)) out.push({ k: 'trial', label: 'Demander à être jugé sur la place' });
   const br = d.lvl < 4 && arrestMenu.bribe ? arrestMenu.bribe(s, a) : 0; if (br) out.push({ k: 'bribe', label: `Glisser ${br} c dans sa main`, off: p.copper < br }); // garde corrompu (witness.bribeFor) ; un condamné à la corde ne s'achète pas
+  if (arrestMenu.more) out.push(...arrestMenu.more(s, a, d)); // la corvée (law_pay.js)
   if (r.c >= 50 || reputeOf(s, 'g').c >= 40) out.push({ k: 'menace', label: 'Tu sais qui je suis.' });
   out.push({ k: 'resist', label: 'Résister' });
   return out;
 }
-arrestMenu.text = (s) => { const a = s.arrest; if (!a) return ''; const d = duesOf(s, a.tn) || {};
-  return d.sus && d.lvl <= 1 && !d.fine ? 'Halte. On a trouvé des choses louches par ici. Vide ton sac.' : a.lvl >= 4 ? 'Halte ! Tu es condamné à la corde. Au nom du roi, suis-moi.' : a.lvl >= 3 ? 'Halte, assassin ! Ta tête est mise à prix. Rends-toi.' : a.lvl === 2 ? 'Halte, voleur ! Tu vas rendre ce que tu as pris.' : 'Halte. On ne veut pas de tapage ici.'; };
+arrestMenu.text = (s) => { const a = s.arrest; if (!a) return ''; const d = duesOf(s, a.tn) || {}, S = soc(s), k = (S.wy || {})[a.tn] || ''; // k : l'acte qu'on lui reproche (trial_me.js)
+  return d.sus && d.lvl <= 1 && !d.fine ? 'Halte. On a trouvé des choses louches par ici. Vide ton sac.' : a.lvl >= 4 ? 'Halte ! Tu es condamné à la corde. Au nom du roi, suis-moi.' : a.lvl >= 3 ? `Halte, ${k && !/^slay/.test(k) ? 'criminel' : 'assassin'} ! Ta tête est mise à prix. Rends-toi.` : a.lvl === 2 ? ((d.goods || []).length || /^(theft|extort)/.test(k) ? 'Halte, voleur ! Tu vas rendre ce que tu as pris.' : k === 'slay_stock' ? 'Halte ! Cette bête n\'était pas à toi. Tu vas la payer.' : /^(assault|brawl)$/.test(k) || (S.wv || {})[a.tn] ? 'Halte ! Tu as versé le sang ici. Tu vas en répondre.' : 'Halte ! Le bourg a des comptes à te demander.') : 'Halte. On ne veut pas de tapage ici.'; };
 
 // Exécute le choix : { text, close, combat? }.
 export function arrestChoose(s, k) {
@@ -118,7 +120,7 @@ export function arrestChoose(s, k) {
   }
   if (k === 'pay') {
     const cost = d.lvl >= 3 ? d.fine * 2 : d.fine; if (p.copper < cost) return { text: 'Tu n\'as pas de quoi payer.', close: true };
-    setNpc(s, s.playerIdx, { copper: p.copper - cost }); setNpc(s, a.by, { copper: g.copper + (cost >> 2) }); const n = giveBack(s, a.tn); clear(s, a.tn, true);
+    setNpc(s, s.playerIdx, { copper: p.copper - cost }); if (jailPlayer.seize) jailPlayer.seize(s, a.tn, cost, a.by); else setNpc(s, a.by, { copper: g.copper + (cost >> 2) }); const n = giveBack(s, a.tn); clear(s, a.tn, true, a.by);
     return { text: n ? 'Le butin est rendu, l\'amende payée. File droit.' : 'C\'est payé. File droit, maintenant.', close: true };
   }
   if (k === 'leave') { L[0] = 0; L[1] = 0; L[3] = s.day + 1; const t = placeById(a.tn), ang = Math.atan2(p.gridY - t.y, p.gridX - t.x), c = freeNear(s, Math.round(t.x + Math.cos(ang) * (t.r + 12)), Math.round(t.y + Math.sin(ang) * (t.r + 12)));
@@ -126,29 +128,25 @@ export function arrestChoose(s, k) {
   if (k === 'jail') return jailPlayer(s, a.tn, jailDays(s, Math.max(1, d.lvl), LAW.jail));
   if (k === 'hang' || k === 'trial') { const q = arrestChoose.trial && arrestChoose.trial(s, a.tn, Math.max(2, d.lvl)); if (q || k === 'trial') return q || { text: 'Personne pour te juger, ici.', close: true }; }
   if (k === 'hang') { const q = jailPlayer(s, a.tn, 1); if (S.jail) S.jail.hang = 1; return { ...q, text: 'La porte claque. Une nuit, puis la corde.' }; }
+  const mo = arrestChoose.more && arrestChoose.more(s, k, a, d); if (mo) return mo;
   const br = k === 'bribe' && d.lvl < 4 && arrestMenu.bribe ? arrestMenu.bribe(s, a) : 0;
-  if (br && p.copper >= br) { setNpc(s, s.playerIdx, { copper: p.copper - br }); setNpc(s, a.by, { copper: g.copper + br }); ext(s, a.by).hu = s.day; S.halt = s.tick + 3000; s.events.push({ t: 'bribed', by: a.by, c: br, tick: s.tick }); return { text: 'Il empoche les pièces et regarde ailleurs. « Circule. Je ne t\'ai pas vu. »', close: true }; }
+  if (br && p.copper >= br) { setNpc(s, s.playerIdx, { copper: p.copper - br }); setNpc(s, a.by, { copper: g.copper + br }); ext(s, a.by).hu = s.day; if (d.lvl < 3) clear(s, a.tn, false, a.by); else settle.calm(s, a.tn); S.halt = s.tick + (d.lvl < 3 ? LAW.cool : 14400); s.events.push({ t: 'bribed', by: a.by, c: br, tick: s.tick }); return { text: d.lvl < 3 ? 'Il empoche les pièces. « Quel dossier ? Je n\'ai rien vu, et les autres non plus. »' : 'Il empoche les pièces. « Tu as un jour. Après, je ne réponds plus des autres. »', close: true }; } // une petite affaire se perd ; le sang, on ne ferme les yeux qu'un jour
   if (k === 'bribe') { L[1] += 10; return { text: 'Il repousse ta main. « Tu crois m\'acheter ? Dix cuivres de plus à l\'amende. »', close: true }; }
   if (k === 'menace' && (reputeOf(s, a.tn).c >= 75 || p.level + 2 >= g.level)) { S.halt = s.tick + 3000; addRepute(s, a.tn, -1, 2); return { text: 'Il blêmit et recule. « Je… je n\'ai rien vu. »', close: true }; }
   L[0] = Math.max(L[0], 2); L[1] += 30; L[2] = s.day; provoke(s, a.by, true); enterCombat(s, s.playerIdx); // résister (ou menace ratée)
   return { text: k === 'menace' ? '« Tu ne me fais pas peur. Aux armes ! »' : '« Aux armes ! Il résiste ! »', close: true, combat: true };
 }
 
-function cellOf(tn) { // geôle du lieu, sinon la plus proche (prison, à défaut caserne)
-  const t = placeById(tn) || { x: 0, y: 0 }; let best = null, bd = 1e9;
-  for (const r of ROOMS) { if (!r.in || (r.type !== 'prison' && r.type !== 'barracks')) continue; const d = Math.hypot(r.x - t.x, r.y - t.y) + (r.type === 'prison' ? 0 : 60); if (d < bd) { bd = d; best = r; } }
-  return best;
-}
-
 // Le héros est conduit en geôle pour `days` jours : armes et outils confisqués (rendus à la sortie), butin restitué.
 export function jailPlayer(s, tn, days) {
-  const S = soc(s), r = cellOf(tn), e = ext(s, s.playerIdx), p = getNpc(s, s.playerIdx, P), L = S.law[tn] || [0, 0, s.day, 0];
+  const S = soc(s), r = cellNear(tn), e = ext(s, s.playerIdx), p = getNpc(s, s.playerIdx, P), L = S.law[tn] || [0, 0, s.day, 0];
+  const purse = !r || L[0] >= 3; if (purse && jailPlayer.seize) jailPlayer.seize(s, tn, p.copper); // la bourse saisie va aux blessés et à la caisse du bourg (law_pay.js)
   if (!r) { setNpc(s, s.playerIdx, { copper: 0 }); clear(s, tn, true); return { text: 'Pas de geôle ici : on te prend ta bourse et on te chasse.', close: true }; }
   const st = {}; giveBack(s, -1);
   if (e.gear && e.gear.weapon && e.gear.weapon !== 'fists') { st['@' + e.gear.weapon] = 1; e.gear.weapon = 'fists'; }
   for (const k in e.inv) if (e.inv[k] > 0 && (WEAPON_MATRIX[k] || TOOL.test(k))) { st[k] = e.inv[k]; delete e.inv[k]; }
   const spot = roomSpots(r, 'bed')[0] || r.in;
-  setNpc(s, s.playerIdx, { gridX: spot[0], gridY: spot[1], bitFlags: (p.bitFlags | FL.PRISON) & ~FL.COMBAT, copper: L[0] >= 3 ? 0 : p.copper });
+  setNpc(s, s.playerIdx, { gridX: spot[0], gridY: spot[1], bitFlags: (p.bitFlags | FL.PRISON) & ~FL.COMBAT, copper: purse ? 0 : p.copper, injuryFlags: p.injuryFlags & ~32, hp: Math.max(p.hp, p.maxHp >> 2) }); // on le panse avant de fermer
   S.jail = { tn, rid: r.id, until: s.day + days, dig: 0, st }; s.arrest = null;
   s.events.push({ t: 'jailed', town: tn, days, rid: r.id, tick: s.tick });
   return { text: `La porte claque. ${days} jour${days > 1 ? 's' : ''} à tirer.`, close: true, jail: true };
@@ -169,7 +167,7 @@ export function jailMenu(s) {
   if (j.post) return [{ k: 'post', label: 'Tenir jusqu\'au soir' }];
   const p = getNpc(s, s.playerIdx, P), left = Math.max(1, j.until - s.day), due = jailMenu.due ? jailMenu.due(s) : 0;
   return [{ k: 'serve', label: due ? 'Attendre qu\'on vienne te chercher' : j.hang ? 'Attendre l\'aube, et la corde' : `Purger ta peine (${left} jour${left > 1 ? 's' : ''})` }, { k: 'wait', label: 'Attendre une heure' },
-    { k: 'dig', label: `Creuser sous le mur (${j.dig}/${LAW.dig}) — ${jailer(s, roomById(j.rid), 6) >= 0 ? 'on marche dans le couloir' : 'tout dort'}` }, { k: 'break', label: 'Briser le mur', off: p.bodyFitness < LAW.strong && p.level < 6 }];
+    { k: 'dig', label: `Creuser sous le mur (${j.dig}/${LAW.dig}) — ${jailer(s, roomById(j.rid), 6) >= 0 ? 'on marche dans le couloir' : 'tout dort'}` }, { k: 'break', label: 'Briser le mur', off: p.bodyFitness < LAW.strong && p.level < 6 }, ...(jailMenu.more ? jailMenu.more(s, j) : [])]; // travailler, racheter (law_pay.js)
 }
 
 function leave(s, how) { // sortie de geôle : libéré (affaires rendues, dossier clos) ou évadé (affaires perdues, tête mise à prix)
@@ -179,6 +177,7 @@ function leave(s, how) { // sortie de geôle : libéré (affaires rendues, dossi
   S.jail = null;
   if (how === 'free' && j.hang) return hang.hero(s, j); // condamné : à l'aube, la corde (theft_law.js)
   if (how === 'free') {
+    if (j.fr !== undefined) clear(s, j.fr, true); // jugé au bourg voisin (trial_me.js) : quitte là où il a fauté
     for (const k in j.st) { if (k[0] === '@') e.gear.weapon = k.slice(1); else e.inv[k] = (e.inv[k] | 0) + j.st[k]; }
     clear(s, j.tn, true); s.events.push({ t: 'released', town: j.tn, tick: s.tick });
     return { text: 'On te rend tes affaires. Tu as payé ta dette.', close: true };
@@ -203,7 +202,7 @@ export function jailChoose(s, k) {
     return ++j.dig >= LAW.dig ? leave(s, 'dig') : { text: 'Tu grattes la terre sous la paillasse, une heure durant. Personne n\'a rien entendu.', close: true };
   }
   if (k === 'break') { if (p.bodyFitness < LAW.strong && p.level < 6) return { text: 'Tu n\'as pas la force.', close: true }; setNpc(s, s.playerIdx, { hp: Math.max(1, p.hp - 8) }); return leave(s, 'break'); }
-  return { text: '', close: true };
+  return (jailChoose.more && jailChoose.more(s, k, j)) || { text: '', close: true };
 }
 
 // Chaque aube : les petites fautes s'oublient (3 jours pour un tapage, 10 pour un vol), jamais le sang.
@@ -214,4 +213,4 @@ export function stepJusticeDay(s) {
   return hot;
 }
 
-jailChoose.leave = leave; stepJustice.chase = chase; stepJustice.freeNear = freeNear; // pour la chasse à l'homme (manhunt.js)
+jailChoose.leave = leave; jailChoose.pass = pass; jailChoose.clear = clear; stepJustice.chase = chase; stepJustice.freeNear = freeNear; // pour la chasse à l'homme (manhunt.js)

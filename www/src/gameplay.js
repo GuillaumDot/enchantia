@@ -29,7 +29,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 const LINES = ['Halte, étranger. On ne traîne pas ici après la brune.', 'Tu cherches du travail ? Le bailli paie mal, mais il paie.',
   'Garde ta lame au fourreau et on restera amis.', 'Les loups descendent quand la neige arrive. Méfie-toi.',
   'Encore un vagabond… Passe ton chemin.', 'Il paraît qu\'une crypte s\'est ouverte au nord. Moi, j\'irai pas.',
-  'Du pain contre du cuivre, c\'est tout ce que j\'ai.', 'La milice a pendu deux braconniers hier. Que ça te serve de leçon.'];
+  'Du pain contre du cuivre, c\'est tout ce que j\'ai.', 'La milice a pendu deux voleurs hier. Que ça te serve de leçon.'];
 
 export const SIGHT = TH_SIGHT; // rayon de détection (cases) : debout / accroupi / couché
 export function detectionRadius(s, posture = 0, sprint = false) { return thRadius(s, posture, sprint); } // posture, nuit -1, course +2

@@ -47,11 +47,12 @@ export function mercyOf(s, by, who) {
   let v = 50 + (TEMPER[tk] | 0) + soulOf(s, by) * MERCY.soul + (h % (2 * MERCY.roll + 1)) - MERCY.roll + (town ? MERCY.duty : 0);
   if (out && coins >= MERCY.coins) v += MERCY.purse * (KEEN[tk] ? 2 : 1);
   if (hero) v += Math.max(-20, Math.min(20, opinionOf(s, by) / 3));
-  v += Math.max(0, Math.min(1, 1 - J.grit)) * MERCY.fear - (1 - n.hp / Math.max(1, n.maxHp)) * MERCY.blood - (lied ? MERCY.liar : 0) - (ran ? MERCY.ran : 0);
+  v += Math.max(0, Math.min(1, 1 - J.grit)) * MERCY.fear - (1 - n.hp / Math.max(1, n.maxHp)) * MERCY.blood - (lied ? MERCY.liar : 0) - (ran ? MERCY.ran : 0) - (mercyOf.toll ? mercyOf.toll(s, by, who) : 0);
   if (age < 2) v = Math.max(v, 60); // on ne tue pas un enfant à genoux
   if (v >= MERCY.spare) return say(out && coins >= 2 ? 'take' : 'spare', town ? 'duty' : '', v);
   return say(CRUEL[tk] || v < MERCY.grim || ran ? 'refuse' : 'hunt', lied ? 'liar' : ran ? 'ran' : '', v);
 }
+mercyOf.toll = null; // f(s, by, who) -> ce que pèsent les blessés et les morts que who a faits dans ce combat, parmi les siens (blood_toll.js)
 mercyOf.blood = null; // f(s, by, who) -> vrai si who a tué l'un des siens (life_tick : scars.js)
 
 // En combat, le verdict tient tant que rien ne change : une blessure sérieuse le fait revenir dessus. Le chef de la bande donne le ton.

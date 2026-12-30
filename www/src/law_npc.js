@@ -1,7 +1,7 @@
 // www/src/law_npc.js — La loi vaut aussi pour les habitants (pur, 0 DOM/Three/aléa). Le meurtre d'un habitant vu par un témoin qui parle,
 // le couvre-feu bravé sous les yeux du guet : le coupable est jugé selon la loi du bourg (laws.js), comme le héros. Amende (sa bourse va
 // à la caisse du bourg), geôle (la vraie cellule de theft_law.cellNear, il en sort à l'heure : stepTheftLawDay), la corde à l'aube. Le
-// garde qui l'arrête a une âme (soul.js) : un juste laisse filer le pauvre bougre pour un interdit sans mal (couvre-feu, chasse,
+// garde qui l'arrête a une âme (soul.js) : un juste laisse filer le pauvre bougre pour un interdit sans mal (couvre-feu,
 // sorcellerie), un cruel se laisse acheter. Un bon cœur rongé de remords finit parfois par se dénoncer : sa peine est allégée d'un cran.
 // État : ext.jl / ext.go (geôle, comme les voleurs des repaires), ext.rope (condamné à la corde ; ext.hg est la coupe de groom.js), ext.lf (jour de sa dernière amende de nuit).
 import { MATH_CAPS } from './data_world.js';
@@ -17,8 +17,8 @@ import { inParty } from './relations.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, G = {};
 export const LNPC = Object.freeze({ see: 8, jail: [0, 0, 3, 8, 2], bribe: 20, confess: 2 });
-export const FINE = Object.freeze({ blood: 120, theft: 20, brawl: 8, blade: 10, curfew: 2, poach: 15, magic: 12, faith: 60 });
-const MILD = { curfew: 1, poach: 1, magic: 1 }, OWN = /^(pious|loyal|stoic)$/;
+export const FINE = Object.freeze({ blood: 120, theft: 20, brawl: 8, blade: 10, curfew: 2, stock: 25, magic: 12, faith: 60 });
+const MILD = { curfew: 1, magic: 1 }, OWN = /^(pious|loyal|stoic)$/;
 // Acte sur la conscience (soul.ACTS) -> loi sous laquelle il se dénonce ; trahir, commanditer : on s'en confesse, aucun juge n'en connaît.
 export const ACT_LAW = Object.freeze({ murder: 'blood', cruel: 'blood', kill_guard: 'blood', arson: 'blood', theft: 'theft', break_in: 'theft', rob: 'theft', extort: 'theft', assault: 'brawl', brawl: 'brawl', sacrilege: 'faith' });
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
@@ -54,6 +54,7 @@ export function npcSentence(s, i, key, tn, by = -1, less = 0, victim = -1) {
   if (lvl === 1) { const f = Math.min(n.copper | 0, FINE[key] | 0); if (f) { setNpc(s, i, { copper: (n.copper | 0) - f }); townPay(s, tn, f); } }
   else { // geôle ; la corde : une nuit en cellule, puis l'aube
     if (npcSentence.trial && npcSentence.trial(s, i, key, tn, by, lvl, victim)) return lvl; // il passera devant le bourg (trial.js) : la peine se dira sur la place
+    if (lvl >= 4 && hang.square && hang.square(s, i, tn, key, victim)) return lvl; // pas de juge : la corde quand même sur une place (law_rope.js)
     const at = npcSentence.jail(s, i, tn, LNPC.jail[lvl]);
     if (!at && lvl >= 4) { hang(s, i, tn); }
     if (lvl >= 4 && at) e.rope = 1;
@@ -79,8 +80,10 @@ export function deathCrime(s, e, act) {
   const tell = W.find((j) => j !== k && j !== v && getNpc(s, j, G).bitFlags & FL.ALIVE && soulOf(s, j) > SOUL.cruel); if (tell === undefined) return 0; // personne pour parler
   const g = isWatch(s, tell) ? tell : watchNear(s, k, tn, 24);
   (s.ext[k] || (s.ext[k] = {})).cr = s.day; // il est connu pour ça
+  if (g < 0 && deathCrime.want) return deathCrime.want(s, k, 'blood', tn, v); // aucun garde à portée : il court encore, on le recherche (law_hunt.js)
   return npcSentence(s, k, 'blood', tn, g, 0, v);
 }
+deathCrime.want = null;
 
 // Une fois par heure, la nuit : dans les bourgs sous couvre-feu, le guet met à l'amende qui traîne dehors sans raison.
 export function curfewRound(s) {
@@ -103,7 +106,7 @@ export function stepLawNpcDay(s) {
   let k = 0;
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e || i === s.playerIdx) continue;
-    if (e.rope && e.jl !== undefined && e.jl - 1 <= s.day) { delete e.rope; delete e.jl; delete e.go; if (hang(s, i, e.town ?? -1)) k++; continue; }
+    if (e.rope && e.jl !== undefined && e.jl - 1 <= s.day) { delete e.rope; if (hang.square && hang.square(s, i, e.town ?? -1, 'blood')) continue; delete e.jl; delete e.go; if (hang(s, i, e.town ?? -1)) k++; continue; }
     const g = e.rm ? remorseOf(s, i) : 0; if (g < LNPC.confess || inParty(s, i)) continue;
     if (!(OWN.test(traitsOf(s, i).temper.k) || soulOf(s, i) >= SOUL.just)) continue;
     const tn = e.rm[2] >= 0 ? e.rm[2] : e.town ?? -1, judged = getNpc(s, i, N).bitFlags & FL.PRISON || (e.cr | 0) >= e.rm[0], key = judged ? '' : ACT_LAW[e.rm[3]] || ''; unburden(s, i, 'confess'); // déjà jugé : il s'en confesse, c'est tout

@@ -2,7 +2,8 @@
 // de quelqu'un. Sans seigneur, la coutume du royaume (CUSTOM, ce que valait déjà repute.DEEDS). Le maire la tient selon son tempérament,
 // son âme (soul.js) et son dessein (ambition_mayor.js) : le sanguin punit les rixes, le pieux la sorcellerie et le blasphème, le doux
 // ferme les yeux, l'avare fait tout payer, le cruel pend les voleurs, le juste jamais. Le roi y ajoute ses édits, sauf chez le maire
-// qui lui tient tête : le tyran durcit tout, le roi aimé adoucit, la battue ouvre la chasse, la purge laisse les lames au clair. Les
+// qui lui tient tête : le tyran durcit tout, le roi aimé adoucit, la purge laisse les lames au clair. La bête sauvage n'est à personne :
+// la chasser n'est jamais un crime ; celle qui a un maître (étable, attelage, bête apprivoisée), si. Les
 // circonstances aussi : des brigands aux portes amènent le couvre-feu, le port tolère les rixes des quais. Chaque aube, le code de
 // chaque bourg est relu ; ce qui change est proclamé (événement 'edict', le maire le cloue au panneau). Une peine = une gravité de
 // justice.js : 0 permis, 1 amende, 2 geôle, 3 tête mise à prix, 4 la corde. La même loi vaut pour le héros (repute.known.law) et pour
@@ -16,19 +17,20 @@ import { KING_AIM } from './ambition_king.js';
 import { MAYOR_AIM } from './ambition_mayor.js';
 import { needsOf } from './world_quests.js';
 import { soulOf, SOUL } from './soul.js';
+import { DEEDS } from './repute.js';
 
 const N = {};
-export const LAWS = Object.freeze(['blood', 'theft', 'brawl', 'blade', 'curfew', 'poach', 'magic', 'faith']);
+export const LAWS = Object.freeze(['blood', 'theft', 'brawl', 'blade', 'curfew', 'stock', 'magic', 'faith']); // l'ordre est sauvegardé (3 bits par loi)
 export const LAW_FR = Object.freeze({ blood: 'Le sang versé', theft: 'Le vol', brawl: 'Les rixes', blade: 'Lame au clair dans l\'enceinte', curfew: 'Le couvre-feu',
-  poach: 'La chasse sur les terres du seigneur', magic: 'La sorcellerie', faith: 'Le blasphème' });
+  stock: 'La bête d\'autrui', magic: 'La sorcellerie', faith: 'Le blasphème' });
 export const PEN_FR = Object.freeze(['permis', 'amende', 'geôle', 'tête mise à prix', 'la corde']);
-export const CUSTOM = Object.freeze({ blood: 3, theft: 2, brawl: 1, blade: 1, curfew: 0, poach: 1, magic: 1, faith: 3 }); // coutume du royaume
+export const CUSTOM = Object.freeze({ blood: 3, theft: 2, brawl: 1, blade: 1, curfew: 0, stock: 2, magic: 1, faith: 3 }); // coutume du royaume
 export const DEED_LAW = Object.freeze({ slay_civil: 'blood', slay_guard: 'blood', theft: 'theft', theft_grave: 'theft', theft_crime: 'theft', theft_death: 'theft',
-  break_in: 'theft', brawl: 'brawl', disorder: 'blade', curfew: 'curfew', poach: 'poach', sorcery: 'magic', sacrilege: 'faith' }); // acte de repute.DEEDS -> loi
-export const LIGHT = Object.freeze({ curfew: 1, poach: 1, sorcery: 1 }); // interdits sans mal : un cœur droit ferme les yeux (witness.stanceOf)
-export const LAWC = Object.freeze({ night: [22 * 60, 5 * 60], poachR: 40, greedy: 1.5, kind: 0.75, harsh: 1.5, soft: 0.6 });
+  break_in: 'theft', brawl: 'brawl', disorder: 'blade', curfew: 'curfew', slay_stock: 'stock', sorcery: 'magic', sacrilege: 'faith' }); // acte de repute.DEEDS -> loi
+export const LIGHT = Object.freeze({ curfew: 1, sorcery: 1 }); // interdits sans mal : un cœur droit ferme les yeux (witness.stanceOf)
+export const LAWC = Object.freeze({ night: [22 * 60, 5 * 60], greedy: 1.5, kind: 0.75, harsh: 1.5, soft: 0.6 });
 export const WHY_FR = Object.freeze({ king_tyrant: 'le roi gouverne par la peur', king_beloved: 'le roi veut être aimé', king_closed: 'le roi ferme le royaume aux étrangers',
-  king_battue: 'le roi a ouvert la chasse aux bêtes', king_purge: 'le roi veut des bras armés contre les brigands', king_cruel: 'le roi est sans pitié', king_just: 'le roi est juste',
+  king_purge: 'le roi veut des bras armés contre les brigands', king_cruel: 'le roi est sans pitié', king_just: 'le roi est juste',
   hot: 'le maire est sanguin', grim: 'le maire est sévère', proud: 'le maire ne souffre pas l\'insolence', wary: 'le maire se méfie de tout', soft: 'le maire est indulgent',
   pious: 'le maire est pieux', greedy: 'le maire fait tout payer', curious: 'le maire est curieux de magie', cruel: 'le maire est cruel', just: 'le maire est juste',
   expel: 'le maire chasse les indésirables', yield: 'le maire achète la paix aux brigands', band: 'des brigands rôdent', port: 'on se bat sur les quais', none: 'nul ne tient ce lieu' });
@@ -53,7 +55,6 @@ export function codeOf(s, T) {
     if (ka === 'tyrant') { set('theft', L.theft + 1, 'king_tyrant'); set('curfew', Math.max(L.curfew, 1), 'king_tyrant'); set('blade', 2, 'king_tyrant'); }
     else if (ka === 'beloved') { set('theft', L.theft - 1, 'king_beloved'); set('brawl', 0, 'king_beloved'); }
     else if (ka === 'closed') set('curfew', Math.max(L.curfew, 1), 'king_closed');
-    else if (ka === 'battue') set('poach', 0, 'king_battue');
     else if (ka === 'purge') set('blade', 0, 'king_purge');
     const kv = soulOf(s, k); if (kv <= SOUL.cruel) set('blood', 4, 'king_cruel'); else if (kv >= SOUL.just && L.theft > 2) set('theft', 2, 'king_just');
   }
@@ -70,16 +71,16 @@ export function codeOf(s, T) {
   }
   if ((T.feat || []).includes('harbor')) set('brawl', L.brawl - 1, 'port');
   if (needsOf(s, T.id).some((d) => d.k === 'band')) set('curfew', Math.max(L.curfew, 1), 'band');
-  if (lord.idx < 0 && k < 0) { set('poach', 0, 'none'); set('curfew', 0, 'none'); } // personne pour faire la loi : la coutume, et rien de plus
+  if (lord.idx < 0 && k < 0) set('curfew', 0, 'none'); // personne pour faire la loi : la coutume, et rien de plus
   set('blood', Math.max(L.blood, 2), why.blood); set('theft', Math.max(L.theft, 1), why.theft);
   return { L, why, lord, greed };
 }
 export const pack = (L) => LAWS.reduce((c, key, j) => c + (L[key] << (3 * j)), 0);
 export const unpack = (c) => Object.fromEntries(LAWS.map((key, j) => [key, (c >>> (3 * j)) & 7]));
 
-// Peine de la loi key dans le lieu tn (bourg : son code d'aujourd'hui ; lieu-dit ou campagne : la coutume, sans couvre-feu ni chasse gardée).
+// Peine de la loi key dans le lieu tn (bourg : son code d'aujourd'hui ; lieu-dit ou campagne : la coutume, sans couvre-feu).
 export function lawOf(s, tn, key) {
-  if (!(tn >= 0) || tn >= 100) return key === 'curfew' || key === 'poach' ? 0 : CUSTOM[key] | 0;
+  if (!(tn >= 0) || tn >= 100) return key === 'curfew' ? 0 : CUSTOM[key] | 0;
   const W = s.w && s.w.lw, o = W && W[tn]; if (o) return (o[0] >>> (3 * LAWS.indexOf(key))) & 7;
   const T = SETTLEMENTS[tn]; return T && T.r > 0 ? codeOf(s, T).L[key] : CUSTOM[key] | 0;
 }
@@ -107,6 +108,13 @@ export function lawsDay(s) {
   }
   return out;
 }
+// Vieille partie : la loi sur la chasse (0 ou 1) tenait la place de « La bête d'autrui » ; ni édit, ni dossier pour un gibier abattu.
+lawsDay.amnesty = (s) => {
+  const W = s.w && s.w.lw, j = 3 * LAWS.indexOf('stock'), S = s.soc; for (const id in W || {}) if (((W[id][0] >>> j) & 7) < CUSTOM.stock) W[id][0] = (W[id][0] & ~(7 << j)) | (CUSTOM.stock << j);
+  if (!S) return s; const P = Object.keys(DEEDS).indexOf('poach'); for (const k of ['cr', 'sc']) if (S[k]) S[k] = S[k].filter((c) => c.k !== 'poach');
+  if (S.ev) S.ev = S.ev.filter((e) => e[2] !== P); if (S.an) S.an = S.an.filter((a) => a[1] !== P);
+  for (const t in S.wy || {}) if (S.wy[t] === 'poach') { delete S.wy[t]; if (S.law[t] && S.law[t][0] <= 1) S.law[t] = [0, 0, s.day, 0]; } return s;
+};
 export const nightNow = (s) => s.minute >= LAWC.night[0] || s.minute < LAWC.night[1];
 
 // Les lois du bourg tn qui méritent d'être dites (ce qui s'écarte de la coutume, et ce qui n'est pas permis partout) : [{ key, lvl, was, fr, pen, why }].
