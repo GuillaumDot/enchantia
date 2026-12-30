@@ -172,6 +172,7 @@ MODULES.push('drain_plan', 'drain_map', 'drain_walk', 'drain_props', 'drain_crew
 MODULES.push('merc', 'merc_need', 'merc_bid', 'merc_work', 'merc_life', 'merc_lines', 'merc_talk', 'merc_tick', 'gfx_mercs'); // mercenaires
 MODULES.push('mine_folk'); // gens du fond
 MODULES.push('gfx_twin', 'stair_walk'); // mine sans coupure
+MODULES.push('stair_ward', 'stair_folk'); // escaliers à pied
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

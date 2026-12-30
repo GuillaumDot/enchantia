@@ -149,7 +149,7 @@ function run(app, it, pm, x, z) {
   if (it.kind === 'use') return showUse(app, useAct(s, s.playerIdx, it, it.opt), t0); // s'asseoir, dormir, regarder dedans, prendre (obj_use.js, use_fx.js)
   if (it.kind === 'drain') return drainFx(app, it, pm); // descendre à l'égout, en remonter (drain_fx.js)
   if (it.kind === 'mine') return mineFx(app, it); // entrer dans la mine, en sortir, l'échelle (mine_fx.js)
-  if (it.kind === 'room' && !it.staged) return roomRun(app, it, pm, x, z, float);
+  if (it.kind === 'room' && !it.staged) return roomRun(app, it, pm, x, z, float); const climb = it.kind === 'ward' ? stairFx.ward(app, it) : null; if (climb !== null) return climb; // remparts et tours : à pied (stair_ward.js)
   let msg, items = null; const nm = itName(app, it) || it.label; // dit avant le geste : une bête dépecée n'a plus de fiche
   const held = pm && it.kind === 'pickup' ? holdGround(app, it.x, it.y) : null; // pris dans le sac tout de suite, mais visible au sol jusqu'à ce que la main y soit
   if (dom && !arteryRun.mute(o) && (LOOTY[it.kind] || o === 'take' || o.startsWith('cook'))) { const g = gainLoot(s, s.playerIdx, () => interact(s, app.hud, it)); msg = g.res; items = g.items; }

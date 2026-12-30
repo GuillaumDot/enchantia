@@ -28,8 +28,8 @@ findStair.is = (it) => !!it && it.kind === 'room' && (it.sub === UP || it.sub ==
 findStair.way = (r, lo, up) => {
   const L = r.levels.get(lo), it = L && L.items.find((q) => q.stair && /^int_(stair_|ladder)/.test(q.k)); if (!it) return null;
   const c = Math.cos(it.rot), n = Math.sin(it.rot), at = (x, z, h) => [it.x * 2 + x * c + z * n, it.y * 2 - x * n + z * c, h], lad = it.k === 'int_ladder';
-  const pts = lad ? [at(-0.62, 0.45, 0), at(-0.62, 0.05, 0), at(-0.62, -0.5, 1), at(-0.62, 0.45, 1)] : [at(-0.95, 0.3, 0), at(-0.95, -0.5, 0), at(0.93, -0.5, 1), at(0.95, 0.3, 1)];
-  return { pts: up ? pts : pts.reverse(), yaw: lad ? it.rot + Math.PI : undefined };
+  const m = it.k === 'int_stair_stone' ? 10 : 11, pts = lad ? [at(-0.62, 0.45, 0), at(-0.62, 0.05, 0), at(-0.62, -0.5, 1), at(-0.62, 0.45, 1)] : [at(-0.95, 0.3, 0), at(-0.95, -0.5, 0.5 / m), at(0.95 - 0.95 / m, -0.5, 1), at(0.95, 0.3, 1)];
+  return { pts: up ? pts : pts.reverse(), yaw: lad ? it.rot + Math.PI : undefined, steps: lad ? null : { a: at(-0.95, -0.5).slice(0, 2), b: at(0.95, -0.5).slice(0, 2), n: m, w: 0.42 } }; // steps : les marches du modèle (stair_walk.js)
 };
 findStair.UP = UP; findStair.DOWN = DOWN;
 // Debout au pied de l'escalier, le héros pousse vers (dx, dy) sans pouvoir avancer : contre la volée il monte, vers la trémie (à gauche) il descend ; { it, opt } ou null.

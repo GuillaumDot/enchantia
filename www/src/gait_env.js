@@ -31,7 +31,7 @@ function stOf(u) {
 
 function slope(T, S, u, K, walk, dt, mesh) { // la pente sous le corps, dans le sens de la marche
   const hm = u.gh, G = GENV.slope; let g = 0;
-  if (hm && walk > 0.05 && !u.seat) { const ax = Math.sin(mesh.rotation.y) * 0.3, az = Math.cos(mesh.rotation.y) * 0.3, x = mesh.position.x, z = mesh.position.z; g = (groundSmooth(hm, x + ax, z + az) - groundSmooth(hm, x - ax, z - az)) / 0.6; }
+  if (u.tread) g = u.tread.g; else if (hm && walk > 0.05 && !u.seat) { const ax = Math.sin(mesh.rotation.y) * 0.3, az = Math.cos(mesh.rotation.y) * 0.3, x = mesh.position.x, z = mesh.position.z; g = (groundSmooth(hm, x + ax, z + az) - groundSmooth(hm, x - ax, z - az)) / 0.6; }
   S.sl += ((Math.abs(g) > G.min ? clamp(g, -1, 1) * walk : 0) - S.sl) * Math.min(1, dt * G.rate);
   u.slMul = 1 - G.stride * Math.min(1, Math.abs(S.sl));
   if (Math.abs(S.sl) < 0.01) return 0;

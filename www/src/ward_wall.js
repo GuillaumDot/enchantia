@@ -61,7 +61,7 @@ export function goDown(s, i, fall = false) {
 }
 // Le poste de ronde (donc l'escalier) le plus proche de la place k, à vol d'oiseau ; goDown.near : pour le geste du héros (interact_ward.js).
 function accessNear(P, k) { const o = P.M.pos[k]; let b = null, bd = 1e9; for (const q of P.ups) { if (q.k !== 'ronde') continue; const c = P.M.pos[q.a], d = Math.hypot(c.x - o.x, c.y - o.y); if (d < bd) { bd = d; b = q; } } return b; }
-goDown.near = (s, u, r = 3) => { const P = postsOf(s, u.p); if (u.k < 0) return true; const q = accessNear(P, u.k); return !!q && Math.hypot(P.M.pos[q.a].x - P.M.pos[u.k].x, P.M.pos[q.a].y - P.M.pos[u.k].y) <= r; };
+goDown.exit = accessNear; goDown.near = (s, u, r = 3) => { const P = postsOf(s, u.p); if (u.k < 0) return true; const q = accessNear(P, u.k); return !!q && Math.hypot(P.M.pos[q.a].x - P.M.pos[u.k].x, P.M.pos[q.a].y - P.M.pos[u.k].y) <= r; };
 function freeCell(s, x, y, i) {
   for (let r = 0; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;

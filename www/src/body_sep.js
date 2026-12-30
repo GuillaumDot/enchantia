@@ -14,7 +14,7 @@ const pos = new Float32Array(BODY_SEP.n * 2), base = new Float32Array(BODY_SEP.n
 const STILL = /^(sit|sleep|lie|prone|die|down|ko|kneel|swim|ride|mount|climb|fly|carry_wounded|carried|rise|faint)/;
 for (let i = 0; i < BODY_SEP.n; i++) caps.push({ r: 0, hf: 0, hb: 0, sin: 0, cos: 1, m: 1, v: 0 });
 
-const held = (u) => !!((u.shaft && u.shaft[1] > 0) || u.lift > 0.05 || (u.lng && (u.lng[0] || u.lng[1])) || u.push > 0 || STILL.test(u.anim || ''));
+const held = (u) => !!((u.shaft && u.shaft[1] > 0) || u.vlt || u.lift > 0.05 || (u.lng && (u.lng[0] || u.lng[1])) || u.push > 0 || STILL.test(u.anim || ''));
 const fixed = (u) => !!(u.spot && !u.spot.talk) || held(u), posted = (u) => !!u.spot && !u.spot.talk && !u.lnP && !u.tote && !held(u); // posted : à l'ouvrage, sans rien toucher ni tenir de plus
 
 // Deux corps au même endroit d'une même chose (une seule enclume) : le premier installé le garde, l'autre se range à côté (o.yd, tenu tant que
