@@ -36,7 +36,7 @@ const foeNear = (s, p) => near(s, p, LESSON.foe, (n, e) => !e.tamed && !(e.calm 
 const T = (s) => { const w = transientOf(s); return w.les || (w.les = { q: [], cur: -1, mem: '', line: '', at: 0, next: LESSON.calm, o: null, wait: {} }); };
 export function lessons(s, v) {
   if (s.settings.les === undefined || s.playerIdx < 0) return '';
-  const off = s.settings.hints === false, L = T(s), p = getNpc(s, s.playerIdx, P), age = v.t - L.at; v.o = L.o; for (const k of KNOWN) if (v[k[1]]) s.settings.les |= 1 << k[0]; if (off) L.cur = -1; // conseils coupés : plus de geste, mais ses souvenirs lui reviennent
+  const off = s.settings.hints === false, L = T(s), p = getNpc(s, s.playerIdx, P), age = v.t - L.at; v.o = L.o; L.t = v.t; for (const k of KNOWN) if (v[k[1]]) s.settings.les |= 1 << k[0]; if (off) L.cur = -1; // conseils coupés : plus de geste, mais ses souvenirs lui reviennent
   if (L.cur >= 0) { // une ligne est là : faite, elle s'en va ; restée trop longtemps ou plus de saison, elle reviendra
     const l = LESSONS[L.cur], ok = l.done(s, v, p); if (ok) s.settings.les |= 1 << L.cur;
     if (!ok && age < LESSON.show && !(s.combat && !l.hot) && (age < LESSON.seen || l.need(s, v, p))) return L.line;
@@ -55,5 +55,5 @@ export function lessons(s, v) {
 lessons.start = (s) => { s.settings.les = 0; s.settings.seen = 1; delete transientOf(s).les; T(s).q = dreamMem.lines(s); }; // seen : l'indice unique des parties d'avant n'a plus lieu d'être
 lessons.resume = (s) => { if (s.settings.les !== undefined && !(s.settings.les & MEM)) T(s).q = dreamMem.lines(s); }; // partie quittée avant qu'il se souvienne
 lessons.teaching = (s) => !!s.wt && !!s.wt.les && s.wt.les.cur >= 0; // un geste, pas un souvenir : lui seul se passe
-lessons.pass = (s) => { const L = T(s); if (L.cur >= 0) s.settings.les |= 1 << L.cur; L.cur = -1; L.mem = ''; L.next = 0; };
+lessons.pass = (s) => { const L = T(s); if (L.cur >= 0) s.settings.les |= 1 << L.cur; L.cur = -1; L.mem = ''; L.next = (L.t || 0) + LESSON.gap; }; // et un peu de silence avant la suivante
 lessons.stop = (s) => { lessons.pass(s); s.settings.hints = false; };
