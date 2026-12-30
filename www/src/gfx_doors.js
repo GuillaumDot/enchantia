@@ -58,7 +58,7 @@ export function stepDoorFx(ctx, s, dt, px, py) {
   const M = ctx.doorFx || (ctx.doorFx = new Map()), o = s.doors ? s.doors.o : null, L = ctx.lotInst; if (!L) return M.size;
   for (const key in o) {
     if (key[0] === 'g' || M.has(+key)) continue;
-    const r = roomById(+key), e = r && r.out && Math.max(Math.abs(r.out[0] - px), Math.abs(r.out[1] - py)) < FAR && L.get(r.id), D = e && mount(ctx, s, r, e); if (!D) continue;
+    const r = roomById(+key), e = r && r.out && Math.max(Math.abs(r.out[0] - px), Math.abs(r.out[1] - py)) < FAR && L.get(r.id), D = e && !e.wk && mount(ctx, s, r, e); if (!D) continue;
     D.r = r; D.way = isOpen.way(s, r.id); if (s.tick - o[key] > 8) D.a = LEAF.open; else if (Math.max(Math.abs(r.out[0] - px), Math.abs(r.out[1] - py)) < 3) resolveSoundAsset('door_creak')();
     pose(D); M.set(r.id, D);
   }
@@ -69,6 +69,7 @@ export function stepDoorFx(ctx, s, dt, px, py) {
   }
   return M.size;
 }
+stepDoorFx.free = (ctx, id) => { const M = ctx.doorFx, D = M && M.get(id); if (D) { unmount(ctx, D); M.delete(id); } }; // la maison s'abîme : gfx_works.js la dessine
 stepDoorFx.leaf = (e) => { for (const q of e.parts) { const at = splitLeaf.at(GREAT[q.k]), c = q.im.geometry && cutGeo(q.im.geometry, at); if (c) return { D: c.D, m: at ? new THREE.Matrix4().makeTranslation(at[0], 0, at[1]).premultiply(q.m) : q.m }; } return null; }; // la porte du bâtiment e et son repère (gfx_slate.js)
 // La porte de la pièce id est-elle assez ouverte pour qu'on voie dedans ? (la coupe attend que le battant ait tourné) ; sans battant à montrer : oui.
 stepDoorFx.wide = (ctx, id) => { const D = ctx.doorFx && ctx.doorFx.get(id); return !D || D.a > LEAF.wide; };

@@ -1750,6 +1750,21 @@ Object.assign(EXPORTS, {
   merc_tick: 'installMercs stepMercs mercCheck mercLine',
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
+// >>> bâtir et détruire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'work_use'); ALL.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'gfx_works', 'work_use', 'raise_fx');
+Object.assign(EXPORTS, {
+  frame_data: 'FRAME_DATA',
+  frame: 'PARTS PIECE PHASES frameOf packState unpackState holds loose settle nextPieces',
+  works: 'WORKS DIR4 worksOf workById workAt cellsOfWork liveOf setPieces planOfRoom openWork workOn dropWork finishWork wallStep installWorks',
+  plots: 'PLOT plotFits housePlan plotFor',
+  work_crew: 'CREW MATS crewOpen haltOf HALT_FR isOpenWork lacks draw workPiece dig advance spotsOf standFor skillOf siteJob stepWorks crewOf',
+  work_town: 'WBUILD needOf quoteWork townHouse moveIn feedWorks stepTownBuild firstWorks',
+  frame_skin: 'V slice skinOf wearSkin',
+  frame_geo: 'Clay bar carcass scaffold heaps',
+  gfx_works: 'syncWorks',
+  work_use: 'HELP PART_FR helpOf siteNear siteLine giveOf startHelp stopHelp stepHelp siteAction useSite',
+  raise_fx: 'stepWorksFx workRun feedWorksFx' });
+// <<< bâtir et détruire
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -18739,6 +18754,27 @@ await test('Lot 234 à 240, contre-relecture : le nouveau chef des voleurs n\'es
   const go = await src('moot_go'), seat = m.seats[0], B0 = s.blocked; s.blocked = (x, y, q) => (x === seat[0] && y === seat[1]) || B0(x, y, q); s.w.mt.L.length = 0; s.minute = 600; const it = X.moot.bookMoot(s, { t: tn, k: 'say', d: s.day, m: 640, now: 1 }); await lwCourt(s, 1); const T = X.moot.bookMoot.tr(s); assert(T.G.size > 9 && /s\.blocked\(c\[0\], c\[1\]\)/.test(go) && ![...T.G.values()].some((q) => q.id === it.i && q.x === seat[0] && q.y === seat[1]), 'la case du puits n\'est la place de personne'); s.blocked = B0;
 });
 // <<< tests du lot 234 à 240
+// >>> tests bâtir et détruire
+await test('Bâtir : la charpente d\'une maison (pièces, ce qui porte quoi, ordre de l\'ouvrage, chute en vagues, état en quelques caractères)', async () => {
+  const { frameOf, packState, unpackState, holds, loose, settle, nextPieces, PIECE, PHASES } = M.frame, { FRAME_DATA } = M.frame_data, { BLDG } = M.room_fit;
+  assert(Object.keys(BLDG).every((k) => FRAME_DATA[k] && FRAME_DATA[k][1] > FRAME_DATA[k][0]), 'chaque bâtiment a sa charpente mesurée (tools/frame.mjs)');
+  for (const [k, w, dp, c] of [['house_z1_01', 3, 4, 0], ['house_z1_02', 5, 4, 0], ['house_z1_03', 3, 3, 0], ['bldg_chapel', 3, 4, 0], ['hall_tavern_l', 7, 4, -2]]) {
+    const F = frameOf(k, w, dp, c), a = new Uint8Array(F.N).fill(3), n = 2 * (w + dp); assert(F === frameOf(k, w, dp, c) && F.N === n * 3 + 2 * F.L + F.L + 1 + w * dp + 1, 'compte des pièces ' + k);
+    assert(!loose(F, a).length && packState(unpackState(packState(a), F.N)) === packState(a) && packState(a).length === Math.ceil(F.N / 3), 'entière, elle tient ; état rangé puis relu');
+    // chaque pièce a sa place dans l'emprise, et la carte et le repère local s'accordent
+    const at = { x: 10, y: -4, d: [1, 0] }; for (let i = 0; i < F.N; i++) { const q = frameOf.at(F, i); assert(Math.abs(q[0]) <= w && Math.abs(q[2]) <= dp && q[1] >= 0 && q[1] <= F.ridge, 'dans l\'emprise ' + F.part[i]); const [x, y] = frameOf.world(F, at, q[0], q[2]), l = frameOf.local(F, at, x, y); assert(Math.hypot(l[0] - q[0], l[1] - q[2]) < 1e-9, 'aller-retour'); }
+    // bâtie de rien, une pièce à la fois : jamais une pièce en l'air, toutes les phases dans l'ordre, et elle finit
+    const b = new Uint8Array(F.N), seen = []; let g = 0; while (nextPieces(F, b).length && g++ < 400) { const i = nextPieces(F, b)[0]; assert(holds(F, b, i), 'posée sur du solide'); b[i] = 3; if (seen[seen.length - 1] !== F.part[i]) seen.push(F.part[i]); assert(!loose(F, b).length, 'rien ne pend'); }
+    assert(g === F.N && seen.join() === PHASES[F.mat].join() && nextPieces.done(F, b) === 1, 'ordre des métiers : ' + seen.join());
+    // tout le pied d'un mur porteur arraché : la chute part du bas et finit au toit
+    const s0 = F.under(0), L = F.L, z = new Uint8Array(F.N).fill(3); for (let q = 0; q < L; q++) { z[F.off.post + F.under(q)] = 0; z[F.off.post + (F.under(q) + 1) % F.n] = 0; if (F.stone) z[F.off.wall + F.under(q)] = 0; }
+    const V = settle(F, z), kinds = V.map((q) => [...new Set(q.map((i) => F.part[i]))]); assert(V.length >= 2 && V.flat().some((i) => F.part[i] === 'roof') && kinds.findIndex((q) => q.includes('plate')) < kinds.findIndex((q) => q.includes('roof')) && !loose(F, z).length, k + ' : la sablière, la ferme, puis le toit ' + JSON.stringify(kinds));
+    assert(z[F.off.base + s0] === 3 && nextPieces(F, z).length && nextPieces.phase(F, z) === 'post' && nextPieces.bill(F, z)[3] > 0, 'le pied des murs reste ; on repart de là');
+  }
+  const F = frameOf('house_z1_01', 3, 4), a = new Uint8Array(F.N).fill(3); a[F.off.post + 1] = 0; assert(!settle(F, a).length, 'un seul poteau en moins : la sablière voisine le porte, la maison tient');
+  assert(PIECE.wood.truss.hands === 3 && nextPieces.bill(F, new Uint8Array(F.N)).every((q) => q > 0), 'une ferme se lève à trois ; il faut des poutres, des planches, de la pierre et de quoi couvrir');
+});
+// <<< tests bâtir et détruire
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

@@ -72,7 +72,7 @@ function index() { // case -> bâtiment, case -> pièce de rempart ; fait au pre
   };
   for (const t of SETTLEMENTS) {
     const st = WOODY[t.style] || '';
-    for (const l of t.lots) { const type = modelFor.type(l); if (type !== 'cemetery' && !l.part) lot(t, ...heart(l), type, l.rot, st); }
+    for (const l of t.lots) { if (l.neo) continue; const type = modelFor.type(l); if (type !== 'cemetery' && !l.part) lot(t, ...heart(l), type, l.rot, st); }
     for (const f of t.farms) if (f.house) lot(t, f.house.x, f.house.y, 'farm', f.house.rot, st);
     for (const w of t.works || []) lot(t, w.x, w.y, '', w.rot, st, w.k);
     const W = wallsOf(t).map((w) => { const [k, sx] = wallKey(t, w); return thing(k, w.x, w.y, w.rot, w.sx || sx, 1, 1, RAMP[k], t.id); }); // pan dallé ou à escalier, tour de pierre ou de bois (rampart.js)

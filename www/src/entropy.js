@@ -53,6 +53,7 @@ export function lotNear(s, x, y, r = 2) {
   return { key: best, town: o.T.id, name: o.T.name, x: Math.round(o.l.x), y: Math.round(o.l.y), loc: o.l.loc || null, wear: w, stage: st, fr: WEAR_FR[st], owned: ownsLot(s, best), people, price: deedPrice(s, best) };
 }
 
+const NEO = []; lotNear.add = (T, l) => { LOTS.set(lotKey(l), { T, l }); NEO.push(lotKey(l)); }; lotNear.prune = () => { for (const k of NEO) LOTS.delete(k); NEO.length = 0; }; // maisons bâties en jeu (works.js)
 lotNear.of = (key) => LOTS.get(key) || null; // { T, l } du lot (porte : l.door), pour qui y va (need_use.js)
 
 // Prix de l'acte d'une maison vide : selon le rang du bourg et l'état des murs.

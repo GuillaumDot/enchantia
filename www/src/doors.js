@@ -30,6 +30,7 @@ function mayEnter(s, self) { // le héros, et quiconque est en combat (il force 
 // Verdict d'un pas (x0, y0) -> (x, y) : 0 = hors pièce (règles habituelles), 1 = mur / meuble / porte fermée, 2 = sol de pièce libre.
 // plan = vrai : calcul de trajet, une porte fermée compte comme franchissable (elle s'ouvrira en la poussant).
 export function roomBlock(s, x0, y0, x, y, self, plan) {
+  const w = roomBlock.works ? roomBlock.works(s, x0, y0, x, y) : 0; if (w) return w; // brèche, mur en chantier (works.wallStep)
   const a = roomAt(x0, y0), b = roomAt(x, y);
   if (!a && !b) return 0;
   if (a === b) return furnAt.solid(x, y) || (a.floors && a.floors.length && furnAt.cut(x0, y0, x, y)) ? 1 : 2;

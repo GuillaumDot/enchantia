@@ -77,7 +77,7 @@ function buildTown(ctx, t) {
   if (t.farms) { // bourg (settlement.js)
     const st = WOODY[t.style] || '';
     for (const l of t.lots) {
-      const type = modelFor.type(l);
+      if (l.neo) continue; const type = modelFor.type(l); // maison bâtie en jeu : gfx_works.js
       const [hx, hy] = heart(l); lotId = (roomAt(hx, hy) || cur).id | 0;
       if (type !== 'cemetery' && !l.part) room(spawn, ctx, hx, hy, type, l.rot, st); // l.part : aile d'une grande salle (settle_halls.js)
       lotId = 0; for (const [k, x, y, rot, i] of townSolid.dress(t, l)) put(spawn, ctx, k, x, y, rot, 1, 1, i); // accessoire de façade, tombes

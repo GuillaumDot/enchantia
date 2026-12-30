@@ -12,7 +12,7 @@ import { townCell, TC } from './settlement.js';
 import { transientOf } from './climate.js';
 import { tradeOf } from './livelihood.js';
 import { farmCrops, cropStage } from './farm_crop.js';
-import { siteOf } from './build_world.js'; import { wayJob } from './way_town.js'; import { cartJob } from './cart_care.js';
+import { siteOf } from './build_world.js'; import { wayJob } from './way_town.js'; import { cartJob } from './cart_care.js'; import { siteJob, crewOf } from './work_crew.js';
 import { useEnv } from './interact_env.js';
 
 const FL = MATH_CAPS.FLAGS, OCC = 1 << 20, N = {}, P = {};
@@ -22,13 +22,14 @@ export const JOB_WORLD = Object.freeze({ near: 26, reach: 1.5, scan: 12, rest: 1
   stages: Object.freeze({ chop: [['notch', 5, 'chop'], ['fell', 5, 'chop'], ['split', 6, 'chop']], mine: [['chip', 7, 'mine'], ['extract', 7, 'mine']], forage: [['pick', 6, 'gather']],
     till: [['till', 5, 'hoe']], sow: [['sow', 4, 'sow']], tend: [['tend', 5, 'hoe']], harvest: [['harvest', 5, 'harvest']], build: [['dig', 8, 'hoe'], ['lay', 8, 'lay_stone'], ['raise', 8, 'build']],
     clear: [['clear', 4, 'hoe'], ['level', 3, 'dig']], pave: [['level', 3, 'dig'], ['pave', 7, 'lay_stone']],
-    cart: [['unhub', 6, 'rummage'], ['saw', 8, 'saw'], ['fit', 10, 'build']] }), hands: 2 }); // hands : bras à la fois sur un chantier ; clear, pave : sentier battu, route ou parvis empierrés (ways.js)
+    cart: [['unhub', 6, 'rummage'], ['saw', 8, 'saw'], ['fit', 10, 'build']],
+    wdig: [['trench', 999, 'dig']], whaul: [['load', 3, 'rummage'], ['unload', 2, 'rummage']], wset: [['fetch', 1, 'rummage'], ['set', 999, 'build']] }), hands: 2 }); // hands : bras à la fois sur un chantier ; clear, pave : sentier battu, route ou parvis empierrés (ways.js)
 const KIND = { logger: 'chop', woodcutter: 'chop', miner: 'mine', herbalist: 'forage', farmer: 'farm', peasant: 'farm', mason: '' }; // maçon : au chantier, sinon à son poste
 const ADJ = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const HIT = { // la case (v) convient-elle ? 2 : mieux
   chop: (v) => (v & OCC && ((v >> 10) & 3) === 2 ? 1 : 0), mine: (v) => ((v & 15) === 6 ? 2 : (v & 15) === 3 && !(v & OCC) ? 1 : 0), forage: (v) => (((v >> 10) & 3) === 1 && !(v & OCC) ? 1 : 0) };
 
-const ROADWORK = /^(build|clear|pave|cart)$/; // on y travaille à plusieurs
+const SETS = { base: 'lay_stone', wall: 'lay_stone' }, ROADWORK = /^(build|clear|pave|cart|wdig|whaul|wset)$/; // on y travaille à plusieurs
 const works = (s) => { const w = transientOf(s); return w.workAct || (w.workAct = new Map()); };
 
 function stand(s, x, y, i, n) { // où se tenir pour travailler (x, y) : la case libre d'à côté la plus proche
@@ -40,6 +41,7 @@ function stand(s, x, y, i, n) { // où se tenir pour travailler (x, y) : la case
 // L'ouvrage du métier pour l'habitant i, autour de son poste : { kind, x, y, sx, sy }, ou null.
 export function findJobTarget(s, i, trade) {
   const k = KIND[trade], e = s.ext[i], n = getNpc(s, i, N), at = (e && (e.work || e.home)) || [n.gridX, n.gridY]; if (k === undefined) return null;
+  const Z = trade === 'miner' || !e || e.town === undefined ? null : siteJob(s, i, trade); if (Z) return Z; // une maison à bâtir ou à relever (work_crew.js)
   const B = trade === 'miner' || !e || e.town === undefined ? null : siteOf(s, e.town);
   if (B) { let h = 0; for (const o of works(s).values()) if (o.x === B.x && o.y === B.y) h++; const q = h < JOB_WORLD.hands ? stand(s, B.x, B.y, i, n) : null; if (q) return { kind: 'build', x: B.x, y: B.y, sx: q[0], sy: q[1] }; }
   const Q = trade === 'miner' || !e || e.town === undefined ? null : cartJob(s, e.town); // la charrette que le charron a sur ses tréteaux (cart_care.js)
@@ -63,12 +65,15 @@ export function findJobTarget(s, i, trade) {
 }
 
 const spent = (s, town) => { const w = transientOf(s), D = w.jobDay && w.jobDay.d === s.day ? w.jobDay : (w.jobDay = { d: s.day, n: {} }); return (add) => (D.n[town] = (D.n[town] | 0) + add); };
-function stop(s, W, i, r, reason) { W.delete(i); s.events.push({ t: 'work_stop', idx: i, kind: r.kind, stage: r.stage, x: r.x, y: r.y, reason, tick: s.tick }); }
+function stop(s, W, i, r, reason) { W.delete(i); if (r.wk !== undefined) { siteJob.end(s, r); if (s.rt[i]) s.rt[i].jobAt = 0; } s.events.push({ t: 'work_stop', idx: i, kind: r.kind, stage: r.stage, x: r.x, y: r.y, reason, tick: s.tick }); }
+const clipOf = (r) => (r.kind === 'wset' && r.k ? SETS[r.part] || 'build' : JOB_WORLD.stages[r.kind][r.k][2]);
 function next(s, W, i, r) { // l'étape est finie : l'objet change, puis la suivante
   const S = JOB_WORLD.stages[r.kind], k = r.k + 1, own = spent(s, (s.ext[i] || {}).town ?? -1);
   if (r.stage === 'fell' || r.stage === 'pick') { const q = s.events.length; useEnv.fell(s, r.x, r.y, r.kind === 'chop' ? 'tree' : 'bush', 0, i); own(1); for (let j = q; j < s.events.length; j++) s.events[j].by = i; } // l'abattage est le sien, pas celui du héros
   if (k >= S.length) { stop(s, W, i, r, 'done'); return; }
-  Object.assign(r, { k, stage: S[k][0], clip: S[k][2], m: 0 }); s.events.push({ t: 'work_stage', idx: i, kind: r.kind, stage: r.stage, x: r.x, y: r.y, tick: s.tick });
+  Object.assign(r, { k, stage: S[k][0], clip: S[k][2], m: 0 });
+  if (r.wk !== undefined) { const q = s.rt[i]; if (!q || !siteJob.go(s, r)) { stop(s, W, i, r, 'done'); return; } r.clip = clipOf(r); Object.assign(r, { active: false, t0: s.day * 1440 + s.minute }); Object.assign(q, { tx: r.sx, ty: r.sy, fx: r.x, fy: r.y, face: 1, path: null, stuck: 0 }); }
+  s.events.push({ t: 'work_stage', idx: i, kind: r.kind, stage: r.stage, x: r.x, y: r.y, tick: s.tick }); // sa charge prise, il la porte là où elle va
 }
 
 // Une fois par minute : chacun, à son heure de travail, rejoint son ouvrage et le mène à bien. Retourne le nombre d'ouvrages en cours.
@@ -83,9 +88,9 @@ export function stepJobWorld(s, clk) {
     if (!r) {
       if (q.jobAt > now || !e || e.follow || e.jb !== undefined || e.bs !== undefined) continue; q.jobAt = now + JOB_WORLD.rest;
       const k = KIND[tradeOf(s, i, n, e)]; if (k === undefined || ((k === 'chop' || k === 'forage') && spent(s, e.town ?? -1)(0) >= JOB_WORLD.day)) continue;
-      const t = findJobTarget(s, i, tradeOf(s, i, getNpc(s, i, N), e)); if (!t) continue;
+      const t = findJobTarget(s, i, tradeOf(s, i, getNpc(s, i, N), e)); if (!t || t.wk !== undefined) { if (s.w && s.w.wk && crewOf(s).has(i)) q.jobAt = now + 2; if (!t) continue; }
       if (!ROADWORK.test(t.kind)) for (const o of W.values()) if (o.x === t.x && o.y === t.y) { t.kind = ''; break; } if (!t.kind) continue; // chacun son arbre
-      const S = JOB_WORLD.stages[t.kind][0]; W.set(i, { idx: i, ...t, k: 0, stage: S[0], clip: S[2], m: 0, t0: now, active: false });
+      const k0 = t.k0 | 0, S = JOB_WORLD.stages[t.kind][k0]; W.set(i, { idx: i, ...t, k: k0, stage: S[0], clip: clipOf({ ...t, k: k0 }), m: 0, t0: now, active: false });
       Object.assign(q, { tx: t.sx, ty: t.sy, fx: t.x, fy: t.y, face: 1, path: null, stuck: 0 }); continue;
     }
     if (r.live && !r.live()) { stop(s, W, i, r, 'done'); continue; } // elle a repris la route

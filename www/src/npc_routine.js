@@ -99,6 +99,7 @@ function plan(s, i, n, r, act) { // cible (tx, ty) + point regardé (fx, fy) sel
     r.tx = cx + Math.round(Math.cos(a) * rad); r.ty = cy + Math.round(Math.sin(a) * rad); r.fx = cx; r.fy = cy; r.face = 1; return;
   }
   if (act === 'work') {
+    const g = stepNpcRoutines.site && stepNpcRoutines.site(s, i, slot); if (g) { r.tx = g[0]; r.ty = g[1]; r.fx = g[2]; r.fy = g[3]; r.face = 1; return; } // de l'équipe d'un chantier : il y passe sa journée (work_crew.js)
     if (e.work) { const [dx, dy] = RING[slot % 5]; r.tx = e.work[0] + dx; r.ty = e.work[1] + dy; const f = e.wf || [r.tx + 1, r.ty]; r.fx = f[0]; r.fy = f[1]; r.face = 1; if (stepNpcRoutines.post) stepNpcRoutines.post(s, i, n, r); return; } // post : rien de son métier ici, une case voisine d'une chose à lui (work_fit.js)
     if (r.role === 'merchant' || r.role === 'beggar' || r.role === 'priest') { plan(s, i, n, r, 'social'); return; } // la place du hameau
     r.tx = r.hx + (slot % 7) - 3; r.ty = r.hy + ((slot >> 3) % 7) - 3; r.fx = r.tx + ((slot >> 6) & 1 ? 1 : -1); r.fy = r.ty; r.face = 1; return;
