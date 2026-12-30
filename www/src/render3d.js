@@ -17,7 +17,7 @@ import { upgradeHuman } from './human_anim.js';
 import { updateNpcLife } from './npc_life.js'; import { stepDecor } from './gfx_decor.js';
 import { createFlora, beginFlora, addFloraCell, commitFlora, upgradeFlora } from './gfx_flora.js';
 import { preloadZone, placeLocationSets, updateSetPieces, attachGear, upgradeBeast } from './asset_manifest.js';
-import { stepLocomotion } from './loco.js';
+import { stepLocomotion, groundSmooth } from './loco.js';
 import { stepBodySep } from './body_sep.js';
 import { stepBuild } from './gfx_build.js'; import { stepWeatherFx } from './vfx_weather.js';
 
@@ -146,7 +146,7 @@ export function renderFrame(ctx, snap, dt, s = null) {
       const mesh = ctx.entityMeshes.get(snap.meta[i * 2]);
       if (!mesh) continue;
       const u = mesh.userData, tx = snap.pos[i * 3], tz = snap.pos[i * 3 + 2], ox = tx > -2048 ? fo : fx, ax = tx - ox, az = tz - fz;
-      if ((!mesh.visible || !u.parts) && u.keepVisible !== true && ax * ax + az * az > far2) { if (mesh.visible) sleepWhenHidden(mesh).visible = false; mesh.position.x = tx; mesh.position.z = tz; continue; } // hors champ : ni modèle riggé, ni inertie, ni animation
+      if ((!mesh.visible || !u.parts) && u.keepVisible !== true && !(u.vlt && u.vlt.W && u.vlt.W.folk) && ax * ax + az * az > far2) { if (mesh.visible) sleepWhenHidden(mesh).visible = false; mesh.position.x = tx; mesh.position.z = tz; continue; } // hors champ : ni modèle riggé, ni inertie, ni animation ; dans un escalier (stair_folk.js), sa case est loin, pas lui
       const parts = u.parts || prepEntity(mesh);
       stepLocomotion(mesh, tx, tz, dt, ctx.hmap); // vitesse réelle, inertie, rotation lissée, pieds au sol
       const ex = mesh.position.x - ox, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez; // au-delà de la vue (zoom) ou rentré chez soi (npc_life u.hide) : pas dessiné
@@ -161,13 +161,13 @@ export function renderFrame(ctx, snap, dt, s = null) {
       if (mask !== 1) { xr++; xb |= u.xrayBit; }
       if (u.mask !== mask) { u.mask = mask; if (u.thk !== undefined) u.thk = null; for (let j = 0; j < parts.length; j++) parts[j].layers.mask = mask; }
       sleepWhenHidden.crowd(mesh, u, tk, ctx.frame + i); // au fond d'une foule (npc_life.budget) : ni ombre portée, ni os recalculés entre deux poses
-      if (mesh.visible && cs < SHADOWS && ex * ex + ez * ez < 900 && !u.ghost) { // un mort apparu ne fait pas d'ombre (gfx_ghost.js)
+      if (mesh.visible && cs < SHADOWS && ex * ex + ez * ez < 900 && !u.ghost && !(ctx.hmap.lv && mesh.position.y < groundSmooth(ctx.hmap, mesh.position.x, mesh.position.z) - 0.9)) { // un mort apparu ne fait pas d'ombre (gfx_ghost.js) ; qui est sous le plancher montré non plus
         ctx.contact.setMatrixAt(cs++, groundMatrix(ctx, _m, mesh.position.x, mesh.position.z, 0.03, 0, mesh.scale.x)); // ombre de contact couchée sur la pente
       }
     }
   if (sepN > 1) stepBodySep(s, _sepM, _sepI, sepN, dt, ctx.hmap.bumps); // les corps se croisent sans se traverser
   }
-  if (ctx.herds && !ctx.below) for (const M of ctx.herds) for (let i = 0, U = M.userData, a = U.sh; i < U.sn && cs < SHADOWS; i++) ctx.contact.setMatrixAt(cs++, groundMatrix(ctx, _m, a[i * 3], a[i * 3 + 1], 0.03, 0, a[i * 3 + 2])); // petite faune : posée, ou son ombre qui glisse au sol (gfx_small_kit.js)
+  const fl = ctx.hmap && ctx.hmap.lv; if (ctx.herds && !ctx.below) for (const M of ctx.herds) for (let i = 0, U = M.userData, a = U.sh; i < U.sn && cs < SHADOWS; i++) if (!fl || a[i * 3] < fl.x0 || a[i * 3] > fl.x1 || a[i * 3 + 1] < fl.z0 || a[i * 3 + 1] > fl.z1) ctx.contact.setMatrixAt(cs++, groundMatrix(ctx, _m, a[i * 3], a[i * 3 + 1], 0.03, 0, a[i * 3 + 2])); // petite faune : posée, ou son ombre qui glisse au sol (gfx_small_kit.js)
   ctx.contact.count = cs; ctx.contact.instanceMatrix.needsUpdate = true; ctx.xrayCount = xr; ctx.xrayBits = xb;
   const rotA = ctx.rot * Math.PI / 2 + Math.PI / 4;
   updateCamera.place(ctx, rotA);

@@ -30,14 +30,15 @@ function take(m, tx) {
   const app = F.app, r = app && shown(app), u = m.userData; if (!r || !r.stair || F.hold > 0 || u.vlt || u.beast || u.seat) return false;
   const s = app.state, i = (u.entityId | 0) - 1, n = i >= 0 && i < s.npcCount && i !== s.playerIdx ? getNpc(s, i, N) : null; if (!n || n.entityId !== u.entityId || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.COMBAT || roomAt(n.gridX, n.gridY) !== r) return false;
   const c = r.stair, p = m.position, to = levelOf(n.gridX), was = levelOf(Math.round(p.x / 2)), out = to !== null, k = out ? to : was, x = realX(n.gridX); if (k === null || (out && was !== null) || Math.abs(k - (r.lv | 0)) !== 1) return false;
-  if (Math.max(Math.abs(x - c.x), Math.abs(n.gridY - c.y)) > 1 || (out ? Math.hypot(p.x - c.x * 2, p.z - c.y * 2) > 4 || !m.visible : false)) return false;
+  if (Math.max(Math.abs(x - c.x), Math.abs(n.gridY - c.y)) > 2 || (out ? Math.hypot(p.x - c.x * 2, p.z - c.y * 2) > 4 || roomAt(Math.round(p.x / 2), Math.round(p.z / 2)) !== r || !m.visible : false)) return false; // il part d'où on le voit, dans la pièce
   const lo = Math.min(k, r.lv | 0), up = out ? k > r.lv : k < r.lv, W = roomAt.level(r, lo) && findStair.way(r, lo, up); if (!W) return false;
-  W.up = up; W.H = take.storey(r, lo); W.folk = 1; W.hi = up !== out; W.from = !out; W.after = (V) => { F.on.delete(V); if (Math.abs(V.mesh.position.x - V.mesh.userData.mv.tx) > 2048) { V.mesh.position.x = V.mesh.userData.mv.tx; V.mesh.visible = false; } }; // hi : le sol dessiné est celui du haut
+  u.hide = false; W.up = up; W.H = take.storey(r, lo); W.folk = 1; W.hi = up !== out; W.from = !out; W.after = (V) => { F.on.delete(V); if (Math.abs(V.mesh.position.x - V.mesh.userData.mv.tx) > 2048) { V.mesh.position.x = V.mesh.userData.mv.tx; V.mesh.visible = false; } }; // hi : le sol dessiné est celui du haut
   if (!out) { const o = W.pts[0]; p.x = o[0]; p.z = o[1]; m.rotation.y = Math.atan2(W.pts[1][0] - o[0], W.pts[1][1] - o[1]); u.off = null; u.lift = 0; }
   const V = stairWalk(app, m, W, null); V.auto = true; V.n = i; V.id = n.entityId; V.key = F.key; F.on.add(V); return true;
 }
 take.storey = () => 3; // posé par stairs_fx.js : la hauteur de l'étage
 
+// Un obstacle enjambé à l'étage, hors de vue, n'a pas été joué : ce geste perdu se clôt (vault_fx.js), sinon il ne reprend pas l'escalier.
 const twin = stepLocomotion.band;
-stepLocomotion.band = (m, mv, tx, h) => { const V = m.userData.vlt; if (V && V.W && V.W.folk) return 0; if (take(m, tx)) return 0; return twin ? twin(m, mv, tx, h) : 0; };
+stepLocomotion.band = (m, mv, tx, h) => { const V = m.userData.vlt; if (V && V.W && V.W.folk) return 0; if (V && !V.W && V.step) V.step(m, tx, m.position.z, 1 / 60, h); if (take(m, tx)) return 0; return twin ? twin(m, mv, tx, h) : 0; };
 stairWalk.folk.take = take;

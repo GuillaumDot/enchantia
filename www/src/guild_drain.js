@@ -31,7 +31,7 @@ findPlank.near = near; // le rendu (gfx_plank.js)
 const train = (s, idx) => { if (s.squad) { s.squad.tr = null; s.squad.fk = ''; } return useMine.train ? useMine.train(s, idx, true) : []; }, move = (s, i, x, y) => { setNpc(s, i, { gridX: x, gridY: y }); if (zoneGraph.stamp) zoneGraph.stamp(s, i); if (s.rt && i !== s.playerIdx) s.rt[i] = undefined; };
 // Entrer par-dessous (useDrain.more), avec les siens : on débouche au pied de l'échelle de la cave.
 export function pushPlank(s, idx, it) {
-  if (it.sub !== 'den') return null; if (idx !== s.playerIdx) return { ok: false, text: '' }; const rm = roomById(it.rid); if (!rm || !rm.stair) return { ok: false, text: 'Un mur, rien d\'autre.' }; const L = train(s, idx), { x, y } = rm.stair;
+  if (it.sub !== 'den') return null; if (idx !== s.playerIdx) return { ok: false, text: '' }; const rm = roomById(it.rid); if (!rm || !rm.stair) return { ok: false, text: 'Un mur, rien d\'autre.' }; const L = train(s, idx), [x, y] = rm.stair.f;
   move(s, idx, x, y); for (const i of L) move(s, i, rm.in[0], rm.in[1]); if (!setLevel.climb(s, rm, DEN.k)) { const z = landing(s, idx, it.x, it.y); move(s, idx, z[0], z[1]); for (const i of L) move(s, i, z[0], z[1]); return { ok: false, text: 'Les planches sont clouées.' }; }
   if (useMine.train && useMine.train.back) useMine.train.back(s); return { ok: true, text: DEN.pin }; // le cheval laissé à la bouche vient l'attendre devant la grange
 }

@@ -28,10 +28,18 @@ const RAMP = { castle_wall_z5: 'wall', castle_wall_walk: 'wall', watchtower_wood
 const K = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0, kx = (k) => (k >>> 16) << 16 >> 16, ky = (k) => (k & 0xffff) << 16 >> 16;
 const thing = (k, x, y, rot, sx, sy, sz, sort, town = -1, room = 0, id = -1) => ({ k, x, y, rot, sx, sy, sz, sort, town, room, id });
 
+// Un mur de maison ou une cloison passe-t-il entre ces deux cases (deux ou trois pas au plus) ? On ne retombe pas de l'autre côté en sautant ou en grimpant sur un
+// meuble : du premier étage, le héros se retrouvait dans la rue, l'étage toujours affiché.
+thingAt.apart = (x0, y0, x, y, s = null) => {
+  const gut = thingAt.apart.gut; if (s && gut && (gut(s, x0, y0) || gut(s, x, y))) return false; // une maison effondrée : on enjambe ses gravats (works.js)
+  const r = roomAt(x0, y0); if (r !== roomAt(x, y)) return true; if (!r) return false;
+  for (let a = x0, b = y0; a !== x || b !== y;) { const p = a + Math.sign(x - a), q = b + Math.sign(y - b); if (furnAt.cut(a, b, p, q)) return true; a = p; b = q; } return false;
+};
 export function thingAt(s, x, y, x0, y0) {
   const v = s.cellAt ? s.cellAt(x, y) : getCell(s.grid, x, y); if ((v & 15) === 4) return null;
   const sidx = getCell.sidx(v), st = sidx && (v >> 20) & 3 && s.structures ? s.structures[sidx - 1] : null; if (st) return built(s, st);
   const r = roomAt(x, y), r0 = x0 === undefined ? null : roomAt(x0, y0);
+  if (r && r0 === r && furnAt.cut(x0, y0, x, y)) return null; // de l'autre côté d'une cloison
   if (r && r0 === r) { const it = furnAt.solid(x, y) && furnAt(x, y); return it ? thing(it.k, it.x, it.y, it.rot, it.sc, it.sc, it.sc, 'prop', r.town, 0) : null; } // dedans : le meuble
   if (r0) return null; // du dedans vers le mur du dehors
   const seed = s.grid ? s.grid.seed : s.seed, tc = townCell(x, y), I = index();

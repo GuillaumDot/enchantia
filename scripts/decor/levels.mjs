@@ -1,8 +1,8 @@
 // scripts/decor/levels.mjs — Ce qui relie et meuble les étages et les caves : volée de bois, volée de pierre, échelle de meunier, trémie (l'escalier
-// qui descend, vu d'en haut), trappe ; étagère à provisions, casier à vin, sarcophage, sacs de grain. Les escaliers tiennent dans la moitié du fond
-// de leur case (-Z contre le mur) : la moitié de devant reste libre pour qui passe ; une volée et une trémie posées au même endroit se superposent
-// comme dans une vraie cage. Façade +Z ; hauteur nominale d'une volée 2,7 m, étirée à celle du plafond.
-import { cyl, ball, lathe, tris as tri } from './kit.mjs';
+// qui descend, vu d'en haut), trappe ; étagère à provisions, casier à vin, sarcophage, sacs de grain. Un escalier remplit sa case et tourne : on le prend
+// devant à droite, il monte vers le fond (-Z, contre le mur), fait demi-tour et débouche devant à gauche ; une volée et une trémie posées au même
+// endroit se superposent comme dans une vraie cage. Façade +Z ; hauteur nominale d'une volée 2,7 m, étirée à celle du plafond.
+import { cyl, ball, lathe, slab, tris as tri } from './kit.mjs';
 import { face, bx, bar, pole, tint, PI } from './house_kit.mjs';
 
 const WD = 0x725436, DK = 0x4b3927, IRON = 0x3f4045, ST = 0x77726a, LN = 0x938c7e, HALF = PI / 2, H = 2.7, geo = (g) => (Array.isArray(g) ? tri(g) : g);
@@ -13,23 +13,33 @@ const sackS = (q, x, z, w, h, yaw, c, S) => { q(lathe([[w * 0.36, 0], [w * 0.52,
 const keg5 = (q, x, y, z, r, l) => { q(cyl(r, r, l, 5), 'wood', tint(WD, 0.95), { at: [x, y, z], rot: [HALF, 0, 0], jit: 0.12 }); for (const t of [-0.3, 0.3]) q(cyl(r * 1.05, r * 1.05, 0.03, 5, true), 'metal_parts', IRON, { at: [x, y, z + t * l], rot: [HALF, 0, 0] }); };
 const sack = (q, x, y, z, w, h, yaw, c) => { q(lathe([[w * 0.32, 0], [w * 0.5, h * 0.18], [w * 0.52, h * 0.5], [w * 0.4, h * 0.78], [w * 0.13, h * 0.9], [w * 0.22, h]], 8), 'sack_cloth', c, { at: [x, y, z], rot: [0, yaw, 0], sc: [1, 1, 0.8], jit: 0.05 }); q(cyl(w * 0.15, w * 0.15, 0.03, 7, true), 'rope', 0x7a6238, { at: [x, y + h * 0.9, z], ao: 0 }); };
 
+// L'escalier tournant, à s mètres du nez de la première marche sur la ligne de foulée (mêmes valeurs que stairs.js : RISERS, SIDE, NOSE) : les bords du
+// noyau et du mur [x, z], la hauteur, et les marches, droites puis balancées autour du noyau.
+const N = 14, NOSE = 0.95, BEND = HALF, LEN = NOSE * 2 + BEND, OUTER = 0.95, TURNS = [NOSE, NOSE + BEND / 4, NOSE + (3 * BEND) / 4, NOSE + BEND], yAt = (s) => Math.min(1, s / LEN + 0.5 / N) * H;
+const edgeAt = (s, r) => { const a = (s - NOSE) / 0.5; if (a <= 0) return [r, NOSE - s]; if (a >= PI) return [-r, s - NOSE - BEND]; const c = Math.cos(a), n = Math.sin(a), k = r / Math.max(Math.abs(c), n); return [c * k, -n * k]; };
+const stepAt = (i, r0, r1, nose = 0) => { // le contour de la marche i
+  const a = Math.max(0, (i * LEN) / N - nose), b = ((i + 1) * LEN) / N, S = [a, ...TURNS.filter((t) => t > a + 0.01 && t < b - 0.01), b], P = [...S.map((t) => edgeAt(t, r1)), ...S.filter((t) => t !== TURNS[1] && t !== TURNS[2]).reverse().map((t) => edgeAt(t, r0))];
+  return P.reduce((v, p, k) => v + p[0] * P[(k + 1) % P.length][1] - P[(k + 1) % P.length][0] * p[1], 0) > 0 ? P : P.reverse();
+};
+const EDGE = [0, ...TURNS, LEN], along = (r, y, t, w, a = 0, b = 5) => EDGE.slice(a, b).map((s0, k) => { const s1 = EDGE[a + k + 1], p = edgeAt(s0, r), q = edgeAt(s1, r), z = Math.abs(q[1] - p[1]) > Math.abs(q[0] - p[0]); return bar([p[0], Math.max(t * 0.62, yAt(s0) + y), p[1]], [q[0], yAt(s1) + y, q[1]], z ? t : w, z ? w : t); }); // une pièce qui file le long du bord : limon, main courante
+
 export const MODELS = {
-  // Volée de bois droite, de gauche à droite le long du mur : onze marches, deux limons, main courante et balustres du côté de la pièce. Ouverte dessous.
-  int_stair_wood: { spec: { fit: [2, 2], h: [2.9, 3.7], tris: 620, socks: ['use'] }, build(m) {
-    const q = Q(m), n = 11, x = (i) => -0.95 + (i * 1.9) / n, y = (i) => ((i + 1) * H) / n;
-    for (let i = 0; i < n; i++) q(bx(x(i) - 0.02, x(i + 1) + 0.03, y(i) - 0.05, y(i), -0.9, -0.16), 'wood', tint(WD, m.r(1, 1.25)));
-    for (const z of [-0.88, -0.16]) q(bar([-0.95, 0.06, z], [0.95, H - 0.04, z], 0.2, 0.05), 'wood_dark', tint(DK, 1.15));
-    q(bx(-0.98, -0.88, 0, 1.12, -0.2, -0.1, 'D'), 'wood_dark', tint(DK, 1.3)); q(ball(0.07, 7, 5), 'wood_dark', tint(DK, 1.4), { at: [-0.93, 1.17, -0.15], ao: 0 });
-    for (let i = 2; i < n; i += 2) q(bx(x(i) + 0.06, x(i) + 0.1, y(i), y(i) + 0.84, -0.17, -0.13, 'UD'), 'wood_dark', DK); q(bar([-0.93, 1.06, -0.15], [0.95, H + 0.86, -0.15], 0.06), 'wood', tint(WD, 1.1));
-    m.sock('use', [0, 0, 0.4], 180);
+  // Volée de bois tournante : quatorze marches, limon et main courante côté mur, noyau rond, poteau de départ. Sans contremarches : on voit qui monte.
+  int_stair_wood: { spec: { fit: [2, 2], h: [2.9, 3.75], tris: 620, socks: ['use'] }, build(m) {
+    const q = Q(m), rim = (s) => edgeAt(s, 0.92), put = (L, c) => L.forEach((g) => q(g, 'wood_dark', c));
+    for (let i = 0; i < N; i++) q(slab(stepAt(i, 0.06, OUTER, 0.03), 0.055), 'wood', tint(WD, m.r(1, 1.25)), { at: [0, ((i + 1) * H) / N - 0.055, 0] });
+    put(along(0.925, -0.09, 0.2, 0.05), tint(DK, 1.15)); q(bar([0.07, 0.11, NOSE], [0.07, yAt(NOSE) - 0.05, 0], 0.18, 0.05), 'wood_dark', tint(DK, 1.1)); q(bar([-0.07, yAt(LEN - NOSE) - 0.05, 0], [-0.07, H - 0.12, NOSE], 0.18, 0.05), 'wood_dark', tint(DK, 1.1));
+    q(cyl(0.075, 0.085, H + 0.86, 8), 'wood_dark', tint(DK, 1.3), { at: [0, (H + 0.86) / 2, 0] }); for (const [x, y0, z] of [[0.07, 0, 0.9], [-0.07, H - 0.2, 0.9]]) q(bx(x - 0.045, x + 0.045, y0, y0 ? H + 0.92 : 1.08, z - 0.045, z + 0.045, y0 ? '' : 'D'), 'wood_dark', tint(DK, 1.35));
+    q(bar([0.07, 1, 0.9], [0.05, yAt(NOSE) + 0.86, 0], 0.06), 'wood', tint(WD, 1.1)); q(bar([-0.05, yAt(LEN - NOSE) + 0.72, 0], [-0.07, H + 0.84, 0.9], 0.06), 'wood', tint(WD, 1.1));
+    for (const g of along(0.92, 0.86, 0.06, 0.06)) q(g, 'wood', tint(WD, 1.1)); for (const s of [0.06, 0.6, 1.34, 1.75, 2.13, 2.7, 3.3]) { const [x, z] = rim(s), y = yAt(s); q(bx(x - 0.022, x + 0.022, y - 0.06, y + 0.84, z - 0.022, z + 0.022, 'UD'), 'wood_dark', DK); }
+    m.sock('use', [0.5, 0, 1.2], 180);
   } },
-  // Volée de pierre : marches massives sur une voûte rampante, noyau plein au départ, corde en main courante contre le mur.
-  int_stair_stone: { spec: { fit: [2, 2], h: [2.68, 3.4], tris: 520, socks: ['use'] }, build(m) {
-    const q = Q(m), n = 10, x = (i) => -0.95 + (i * 1.9) / n, y = (i) => ((i + 1) * H) / n;
-    for (let i = 0; i < n; i++) q(bx(x(i), x(i + 1) + 0.02, Math.max(0, y(i) - 0.52), y(i), -0.92, -0.12), 'stone_altar', tint(ST, m.r(0.86, 1.06)), { jit: 0.09 });
-    q(bx(0.72, 0.95, 0, H - 0.5, -0.92, -0.12, 'UD'), 'stone_altar', tint(ST, 0.8)); q(bx(-0.95, -0.57, 0, 0.42, -0.92, -0.12, 'D'), 'stone_altar', tint(ST, 0.82));
-    for (let i = 1; i < n; i += 3) { q(cyl(0.02, 0.02, 0.1, 5), 'metal_parts', IRON, { at: [x(i) + 0.1, y(i) + 0.82, -0.9], rot: [HALF, 0, 0], ao: 0 }); if (i + 3 < n) q(bar([x(i) + 0.1, y(i) + 0.8, -0.86], [x(i + 3) + 0.1, y(i + 3) + 0.8, -0.86], 0.035), 'rope', 0x7a6238, { ao: 0 }); }
-    m.sock('use', [0, 0, 0.4], 180);
+  // Volée de pierre tournante : marches massives portées par un noyau carré, corde en main courante contre le mur.
+  int_stair_stone: { spec: { fit: [2, 2], h: [2.68, 3.75], tris: 520, socks: ['use'] }, build(m) {
+    const q = Q(m); for (let i = 0; i < N; i++) { const y = ((i + 1) * H) / N, t = Math.min(y, 0.27); q(slab(stepAt(i, 0.09, OUTER, 0.015), t), 'stone_altar', tint(ST, m.r(0.86, 1.06)), { at: [0, y - t, 0], jit: 0.09 }); }
+    q(bx(-0.11, 0.11, 0, H + 0.2, -0.11, 0.11, 'D'), 'stone_altar', tint(ST, 0.8)); q(ball(0.15, 7, 5), 'stone_altar', tint(ST, 0.95), { at: [0, H + 0.28, 0], ao: 0 });
+    for (const s of EDGE) { const [x, z] = edgeAt(Math.min(LEN - 0.05, s + 0.05), 0.92); q(cyl(0.02, 0.024, 0.86, 5, true), 'metal_parts', IRON, { at: [x, yAt(s) + 0.4, z], ao: 0 }); } for (const g of along(0.92, 0.8, 0.035, 0.035)) q(g, 'rope', 0x7a6238, { ao: 0 });
+    m.sock('use', [0.5, 0, 1.2], 180);
   } },
   // Échelle de meunier : raide, larges barreaux plats, appuyée au mur dans le coin gauche.
   int_ladder: { spec: { fit: [2, 2], h: [2.75, 3.1], tris: 260, socks: ['use'] }, build(m) {
@@ -37,13 +47,14 @@ export const MODELS = {
     for (let i = 1; i <= n; i++) { const t = i / (n + 0.4), y = t * H; q(bx(X - 0.25, X + 0.25, y - 0.035, y, z(t) - 0.09, z(t) + 0.07), 'wood', tint(WD, m.r(1, 1.3))); }
     q(bx(X - 0.36, X + 0.36, H - 0.12, H, -0.95, -0.82), 'wood_dark', DK); m.sock('use', [-0.4, 0, 0.45], 180);
   } },
-  // Trémie : l'escalier qui descend, vu de l'étage : cadre, marches qui s'enfoncent dans le noir vers la gauche, garde-corps devant et au bout.
+  // Trémie : l'escalier qui descend, vu de l'étage : on le prend devant à gauche, ses marches tournent par le fond et s'enfoncent dans le noir. Garde-corps au
+  // milieu, plus bas au fond, sous les marches de la volée qui monte. Devant à droite, le plancher.
   int_stairwell: { spec: { fit: [2, 2], h: [0.9, 1.05], tris: 420, socks: ['use'] }, build(m) {
-    const q = Q(m), x0 = -0.5, x1 = 0.93, z0 = -0.9, z1 = -0.18, n = 7; q(bx(x0, x1, 0, 0.012, z0, z1, 'D'), 'wood_dark', 0x040302, { ao: 0, jit: 0 });
-    for (let i = 0; i < n; i++) { const a = x1 - (i * (x1 - x0)) / n, b = a - ((x1 - x0) / n) * 0.72, k = Math.pow(1 - i / n, 1.7); q(face([[b, 0.016, z0 + 0.03], [b, 0.016, z1 - 0.03], [a, 0.016, z1 - 0.03], [a, 0.016, z0 + 0.03]], [0, -1, -0.5]), 'wood', tint(WD, 0.95 * k + 0.02), { ao: 0, jit: 0.03 }); }
-    for (const [a, b, c, d] of [[x0 - 0.06, x1 + 0.04, z1, z1 + 0.07], [x0 - 0.06, x1 + 0.04, z0 - 0.05, z0], [x0 - 0.06, x0, z0, z1]]) q(bx(a, b, 0, 0.07, c, d, 'D'), 'wood_dark', tint(DK, 1.3));
-    for (const [x, z] of [[x0 - 0.03, z0 + 0.02], [x0 - 0.03, z1 + 0.03], [0.02, z1 + 0.03], [0.5, z1 + 0.03]]) q(bx(x - 0.035, x + 0.035, 0.05, 0.94, z - 0.035, z + 0.035, 'D'), 'wood_dark', tint(DK, 1.15));
-    q(bx(x0 - 0.07, 0.54, 0.9, 0.96, z1, z1 + 0.06), 'wood', tint(WD, 1.05)); q(bx(x0 - 0.06, x0, 0.9, 0.96, z0, z1), 'wood', tint(WD, 1.05)); q(bx(x0 - 0.05, 0.5, 0.48, 0.52, z1 + 0.01, z1 + 0.05), 'wood', WD); m.sock('use', [0.3, 0, 0.45], 180);
+    const q = Q(m), R = 0.92, INK = 0x040302, dk = (k) => tint(DK, k), post = (x, z, y) => q(bx(x - 0.035, x + 0.035, 0, y, z - 0.035, z + 0.035, 'D'), 'wood_dark', dk(1.15)); q(bx(-R, -0.03, 0, 0.012, -R, 0.71, 'D'), 'wood_dark', INK, { ao: 0, jit: 0 }); q(bx(-0.03, R, 0, 0.012, -R, -0.03, 'D'), 'wood_dark', INK, { ao: 0, jit: 0 });
+    for (let j = 0; j < 9; j++) { const k = Math.pow(1 - j / 9.5, 1.8); q(face(stepAt(N - 2 - j, 0.08, 0.9 - j * 0.012, -0.035).map(([x, z]) => [x, 0.016, z])), 'wood', tint(WD, 0.95 * k + 0.02), { ao: 0, jit: 0.03 }); }
+    for (const [a, b, c, d] of [[-0.97, -R, -0.97, 0.76], [-R, 0.97, -0.97, -R], [R, 0.97, -R, 0], [-0.03, R, -0.06, 0], [-0.05, 0.01, 0, 0.76], [-R, -0.05, 0.71, 0.76]]) q(bx(a, b, 0, 0.055, c, d, 'D'), 'wood_dark', dk(1.3));
+    for (const [x, z, y] of [[-0.02, 0.8, 0.96], [-0.02, -0.03, 0.96], [0.9, -0.03, 0.7], [-0.94, 0.8, 0.96], [-0.94, -0.94, 0.96], [0.9, -0.94, 0.7]]) post(x, z, y);
+    for (const [a, b, y, c, d] of [[-0.05, 0.01, 0.9, 0, 0.8], [-0.97, -0.91, 0.9, -0.94, 0.8], [-0.94, 0.9, 0.62, -0.97, -0.91], [0.02, 0.9, 0.62, -0.06, 0], [0.87, 0.93, 0.62, -0.94, -0.03]]) q(bx(a, b, y, y + 0.055, c, d), 'wood', tint(WD, 1.05)); q(bx(-0.04, 0, 0.45, 0.49, 0, 0.8), 'wood', WD); m.sock('use', [-0.5, 0, 1.2], 180);
   } },
   // Trappe de cave au ras du plancher : cadre, quatre planches, deux pentures, un anneau. On marche dessus.
   int_hatch: { spec: { fit: [1.02, 0.98], h: [0.03, 0.12], tris: 260, socks: ['use'] }, build(m) {

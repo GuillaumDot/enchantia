@@ -12,6 +12,7 @@ import { setDoor } from './doors.js';
 import { occupied } from './npc_path.js';
 import { makeWay } from './crowd.js';
 import { BODY_COL } from './body_col.js';
+import { realX } from './fold.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, Z = {}, NU = {};
 // pace : pas de simulation par case (1,2 s : l'allure de la rue) ; stay : pas à un meuble avant d'en changer (90 s) ; wait : pas devant la porte après avoir toqué ;
@@ -27,8 +28,8 @@ const NB = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]
 const K = (x, y) => (x & 0xffff) * 65536 + (y & 0xffff), PUB = /^(tavern|tavern_port|inn|temple|chapel|castle)$/;
 
 const gx = roomAt.x, lvOf = (rm, x) => (rm.levels ? roomAt.lv(rm, x) : 0); // la case x du niveau k telle qu'on l'écrit ; le niveau d'une case écrite
-const walk = (rm, x, y) => roomAt(x, y) === rm && !furnAt(x, y); // (case écrite) on y passe : sol libre, pas de la porte, escalier
-const floor = (rm, x, y, k) => walk(rm, gx(rm, x, k), y) && !(!k && x === rm.in[0] && y === rm.in[1]) && !(rm.stair && x === rm.stair.x && y === rm.stair.y); // on s'y tient : ni sur le pas de la porte, ni sur l'escalier
+const cage = (rm, x, y) => !!rm.stair && y === rm.stair.y && realX(x) === rm.stair.x, walk = (rm, x, y) => roomAt(x, y) === rm && !furnAt(x, y) && !cage(rm, x, y); // (case écrite) on y passe : sol libre, pas de la porte ; la cage d'escalier, elle, se prend de sa case de devant (rm.stair.f)
+const floor = (rm, x, y, k) => walk(rm, gx(rm, x, k), y) && !(!k && x === rm.in[0] && y === rm.in[1]); // on s'y tient : pas sur le pas de la porte
 
 function taken(s, rm, x, y, i, k = 0) { // quelqu'un s'y tient, ou y va
   if (occupied(s, gx(rm, x, k), y, i) || (k === (rm.lv | 0) && pickSpot.busy && pickSpot.busy(s, x, y))) return true;
@@ -95,15 +96,15 @@ export function nextStep(rm, x, y, tx, ty) {
 
 const rise = (s, i) => { const n = getNpc(s, i, NU), f = furnAt(n.gridX, n.gridY); return s.tick + ((f && WALK.up[f.use]) || 0); }; // il se relève d'abord
 function aim(s, i, r, rm, act, not) { const p = pickSpot(s, i, rm, act, not); r.rw = { rid: rm.id, to: p.to, k: p.k, use: p.use, ix: p.x, iy: p.y, go: 1, t: 0, act, up: rise(s, i) }; return r.rw; }
-// Où poser le pied maintenant pour aller à w : sa case si l'on est au bon niveau, sinon l'escalier (case écrite).
-const legOf = (rm, lv, w) => (lv === (w.k | 0) ? [gx(rm, w.to[0], lv), w.to[1]] : [gx(rm, rm.stair.x, lv), rm.stair.y]);
-// Au pied de l'escalier : passer au niveau k, sur la marche ou juste à côté si quelqu'un la prend. false : on attend son tour.
+// Où poser le pied maintenant pour aller à w : sa case si l'on est au bon niveau, sinon le devant de l'escalier (case écrite).
+const legOf = (rm, lv, w) => (lv === (w.k | 0) ? [gx(rm, w.to[0], lv), w.to[1]] : [gx(rm, rm.stair.f[0], lv), rm.stair.f[1]]);
+// Devant l'escalier : passer au niveau k, devant lui ou juste à côté si quelqu'un y est. false : on attend son tour.
 function takeStair(s, i, rm, k) {
-  const X = gx(rm, rm.stair.x, k), Y = rm.stair.y, at = !occupied(s, X, Y, i) ? [X, Y] : NB.slice(0, 4).map(([a, b]) => [X + a, Y + b]).find(([a, b]) => walk(rm, a, b) && !furnAt.cut(X, Y, a, b) && !occupied(s, a, b, i));
+  const X = gx(rm, rm.stair.f[0], k), Y = rm.stair.f[1], at = !occupied(s, X, Y, i) ? [X, Y] : NB.slice(0, 4).map(([a, b]) => [X + a, Y + b]).find(([a, b]) => walk(rm, a, b) && !furnAt.cut(X, Y, a, b) && !occupied(s, a, b, i));
   if (at) setNpc(s, i, { gridX: at[0], gridY: at[1] }); return !!at;
 }
 // Quelqu'un reste planté devant l'escalier (le héros, une charge) : à deux cases, après quelques essais, on se faufile.
-const squeeze = (s, i, rm, n, w, k) => (w.bk | 0) > 5 && Math.max(Math.abs(gx(rm, rm.stair.x, lvOf(rm, n.gridX)) - n.gridX), Math.abs(rm.stair.y - n.gridY)) <= 2 && takeStair(s, i, rm, k);
+const squeeze = (s, i, rm, n, w, k) => (w.bk | 0) > 5 && Math.max(Math.abs(gx(rm, rm.stair.f[0], lvOf(rm, n.gridX)) - n.gridX), Math.abs(rm.stair.f[1] - n.gridY)) <= 2 && takeStair(s, i, rm, k);
 
 // Crochet npc_routine.goInside (rentrer) : franchir la porte, puis viser un meuble. false : il attend dehors (on n'a pas encore ouvert).
 // guest : chez autrui ou sans clé (knock.js décide) ; le premier appel toque, les suivants attendent la réponse.
