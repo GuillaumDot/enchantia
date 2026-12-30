@@ -22,7 +22,7 @@ export const ashStage = (s) => (s.soc ? s.soc.ash | 0 : 0);
 export const embargo = (s) => ashStage(s) >= 2;
 
 const guard = (n, e) => (((e && e.cls) ?? n.primaryDisc) & 7) === 0;
-const bound = (s, i, e) => i === s.playerIdx || e.follow || e.tamed || e.spouse === s.playerIdx || e.fiance === s.playerIdx || e.kin === s.playerIdx || (e.parents && e.parents.includes(s.playerIdx));
+const bound = (s, i, e) => i === s.playerIdx || e.follow || e.tamed || e.spouse === s.playerIdx || e.fiance === s.playerIdx || e.kin === s.playerIdx || e.sib === s.playerIdx || (e.parents && e.parents.includes(s.playerIdx));
 
 // Une fois par seconde : dans un bourg qui le craint, les habitants éveillés proches du héros courent s'enfermer (volets clos).
 // folk = [idx…] civils éveillés dehors à moins de ASH.see cases. Retourne le nombre de ceux qui rentrent.

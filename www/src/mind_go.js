@@ -51,9 +51,10 @@ export function waypoint(s, n, tx, ty) {
 }
 
 // Une minute de marche hors de la bulle. m garde la fraction de pas (m.f), la case quittée (m.px, m.py) et l'enlisement (m.stk).
-// -> 1 arrivé à r cases, 0 en route, -1 coincé depuis trop longtemps.
+// -> 1 arrivé à r cases, 0 en route, -1 coincé depuis trop longtemps. farStep.rise(s, i, n) : remonter au jour (posé par drain_crew.js).
 export function farStep(s, i, m, tx, ty, r = 1) {
   let n = getNpc(s, i, N); if (levelOf(n.gridX) !== null) { const q = roomAt(n.gridX, n.gridY), c = (q && q.out) || [realX(n.gridX), n.gridY], rt = s.rt && s.rt[i]; setNpc(s, i, { gridX: c[0], gridY: c[1] }); if (rt) { rt.in = 0; rt.rw = null; } n = getNpc(s, i, N); } // il descend et sort, personne ne le voit
+  if (n.gridX < -1024 && tx >= -1024 && farStep.rise) { farStep.rise(s, i, n); n = getNpc(s, i, N); } // du fond d'une mine ou d'un égout : par la bouche, jamais tout droit dans la roche
   if (cheb(n.gridX, n.gridY, tx, ty) <= r) { m.stk = 0; return 1; }
   m.f = (m.f || 0) + GO.spd;
   return sparse(s, () => {

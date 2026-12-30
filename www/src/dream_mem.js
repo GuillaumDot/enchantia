@@ -18,7 +18,7 @@ import { surfX } from './under.js'; import { aP, deP } from './npc_story.js';
 const FL = MATH_CAPS.FLAGS, N = {}, H = {}, E0 = {}, DIRS = ['au nord', 'au nord-est', 'à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest'];
 // Genre du lien (KINDS de nemesis_lines.js), sexe voulu (-1 : les deux), sans arme de préférence (un ennemi juré armé traque : trop tôt), et comment il le nomme.
 const KIN = [null, ['mother', 1, 0, 'ta mère'], ['father', 0, 0, 'ton père'], ['sister', 1, 0, 'ta sœur'], ['brother', 0, 0, 'ton frère'], ['mate', -1, 0, 'que tu connais depuis l\'enfance']];
-const FOE = [null, ['owed', -1, 1, 'à qui tu dois de l\'argent'], ['rivalry', -1, 1, 'qui a juré de te voir à terre'], ['served', -1, 1, 'que tu servais, et que tu as fui']];
+const FOE = [null, ['owed', -1, 1, 'à qui tu dois de l\'argent'], ['rivalry', -1, 1, 'qui a juré de te voir à terre'], ['served', -1, 1, 'chez qui tu servais, avant de t\'enfuir']];
 const FAULT = [null, ['theft', 2, 12, 'un vol'], ['brawl', 2, 8, 'une rixe'], ['poach', 1, 10, 'du bois pris au seigneur']]; // acte au dossier (trial_me.js), gravité, amende (cuivres), en mots
 const SCAR = [-1, 1, 2, 4, 0]; // zone de la marque (wounds.ZONE_FR) : visage, bras, jambe, flanc
 const PLACES = SETTLEMENTS.filter((t) => t.r > 0 && t.locs.length); // la capitale et ses trois bourgs
@@ -42,7 +42,7 @@ export function dreamMem(s) {
   const near = PLACES.slice().sort((a, b) => Math.hypot(a.x - sc.x, a.y - sc.y) - Math.hypot(b.x - sc.x, b.y - sc.y)), away = near.filter((t) => t.id !== sc.town), towns = away.length ? away : near;
   const bind = (w, salt, L, not, lv) => { const i = w ? pick(s, salt, w, L, not) : -1; if (i >= 0) { const h = getNpc(s, i, N); note(s, i, w[0], h.gridX, h.gridY); learn(s, i, lv); } return i; };
   const kin = bind(KIN[f.kin], f.salt, towns, -1, KNOW.life), foe = bind(FOE[f.foe], f.salt ^ 0x51, towns.slice(1).concat(towns.slice(0, 1)), kin, KNOW.name);
-  if (kin >= 0 && f.kin < 3) e.parents = [kin]; else if (kin >= 0 && f.kin < 5) Object.assign(s.ext[kin], { kin: me, sib: 1 }); // memo.kinOf, bondOf : le sang se sait ; sib : frère ou sœur, pas enfant (memo_say.kinWord)
+  if (kin >= 0 && f.kin < 3) e.parents = [kin]; else if (kin >= 0 && f.kin < 5) s.ext[kin].sib = me; // memo.kinOf, bondOf : le sang se sait. Pas ext.kin : ce serait son parent, qui paie ses repas (needs.payer)
   let tn = -1; const F = FAULT[f.fault]; if (F && sc.kind !== 'jail') { tn = foe >= 0 ? s.ext[foe].town : towns[(hash2D(f.salt, 3, 0x77) >>> 0) % towns.length].id; const S = soc(s), L = S.law[tn] || (S.law[tn] = [0, 0, s.day, 0]); L[0] = Math.max(L[0], F[1]); L[1] += F[2]; L[2] = s.day; (S.wy || (S.wy = {}))[tn] = F[0]; }
   const z = SCAR[f.scar] ?? -1; if (z >= 0) { const m = marksOf(e, {}); m.scar[z === 2 || z === 4 ? z + (f.salt & 1) : z] = 1; putMarks(e, m); }
   e.past = [kin, foe, tn, F ? f.fault : 0]; return e.past;
@@ -53,13 +53,13 @@ const word = (s, i, T) => { const r = recOf(s, i), k = r && (KINDS[r[3]] || KIND
 dreamMem.lines = (s) => {
   const p = (s.ext[s.playerIdx] || E0).past, out = []; if (!p) return out; const who = (i) => personOf(s, i).first, alive = (i) => i >= 0 && !!(getNpc(s, i, N).bitFlags & FL.ALIVE);
   if (alive(p[0]) && word(s, p[0], KIN)) { const T = townOf(s.ext[p[0]].town); out.push(`Un visage te revient : ${who(p[0])}, ${word(s, p[0], KIN)}. ${T.name}, ${way(s, T)}.`); }
-  if (alive(p[1]) && word(s, p[1], FOE)) { const T = townOf(s.ext[p[1]].town); out.push(`Un autre aussi : ${who(p[1])}, ${word(s, p[1], FOE)}. ${aP(T.id).replace(/^./, (c) => c.toUpperCase())}, on ne t'aime pas.`); }
-  if (p[2] >= 0 && FAULT[p[3]]) out.push(`Et une faute : ${FAULT[p[3]][3]}. La garde ${deP(p[2])} n'a pas oublié.`);
+  if (alive(p[1]) && word(s, p[1], FOE)) { const T = townOf(s.ext[p[1]].town); out.push(`${out.length ? 'Un autre aussi' : 'Un visage te revient'} : ${who(p[1])}, ${word(s, p[1], FOE)}. ${aP(T.id).replace(/^./, (c) => c.toUpperCase())}, on ne t'aime pas.`); }
+  if (p[2] >= 0 && FAULT[p[3]]) out.push(`${out.length ? 'Et une faute' : 'Une faute te revient'} : ${FAULT[p[3]][3]}. La garde ${deP(p[2])} n'a pas oublié.`);
   return out;
 };
 const HELLO = { // la première parole de celui qui le croyait perdu
-  mother: ['C\'est toi ? On m\'avait dit… Approche, que je te voie.', 'Tu es si maigre. Je n\'ai rien à te donner. Mais tu es là.'], father: ['Tiens. Te voilà. En vie.', 'Ta mère t\'a pleuré. Moi, je t\'ai attendu.'],
-  sister: ['Toi ! On t\'a cru au fond d\'un fossé !', 'Tu pourrais prévenir, avant de mourir.'], brother: ['Par la flamme, c\'est bien toi ! Tu as une tête à faire peur.', 'J\'avais déjà dit adieu à ta part de soupe.'],
+  mother: ['C\'est toi ? On m\'avait dit… Approche, que je te voie.', 'Tu es si maigre. Je n\'ai rien à te donner. Mais tu es là.'], father: ['Tiens. Te voilà. En vie.', 'Ta mère a porté le deuil. Moi, j\'attendais.'],
+  sister: ['Toi ! On te croyait au fond d\'un fossé !', 'Tu pourrais prévenir, avant de mourir.'], brother: ['Par la flamme, c\'est bien toi ! Tu as une tête à faire peur.', 'J\'avais déjà dit adieu à ta part de soupe.'],
   mate: ['Je te reconnaîtrais entre mille. Où étais-tu ?', 'On grimpait au même arbre, tu te rappelles ?'],
   owed: ['Tiens, tiens. Ma bourse se souvient de toi.', 'Tu dors dehors et tu me dois encore de l\'argent.'], rivalry: ['Toujours debout ? Pour combien de temps ?', 'Regarde-toi. Je n\'ai même plus besoin de te pousser.'], served: ['Tu oses revenir ? Tu as quitté mon service sans un mot.', 'Je nourrissais mieux mes chiens que toi. J\'avais raison.']
 };

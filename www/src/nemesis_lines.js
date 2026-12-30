@@ -50,7 +50,7 @@ const TAUNT = {
   wounded: (w) => `Tu saignes encore de ${w.replace(/^à /, '')} ?`,
   kin: (w) => `Tu as tué les miens ${w}. Depuis, je ne dors plus.`,
   robbed: () => 'Ce que tu m\'as pris, je viens le reprendre.',
-  owed: () => 'Tu me dois de l\'argent. Dormir ne l\'a pas effacé.', rivalry: () => 'Encore debout ? Je te préfère à terre.', served: () => 'Un bon à rien qui fuit la nuit. Voilà ce que tu es.',
+  owed: () => 'Tu me dois de l\'argent. Dormir ne l\'a pas effacé.', rivalry: () => 'Encore debout ? Je te préfère à terre.', served: () => 'Fuir la nuit, sans un mot. Voilà comment tu remercies.',
   turned: () => 'Je t\'appelais ami. C\'est fini.'
 };
 const HEIR = {

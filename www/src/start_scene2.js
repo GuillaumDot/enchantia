@@ -94,8 +94,8 @@ function deep(s, far) { // au fond du boyau : la case la plus loin de l'échelle
 LATE2.fresh = (s) => { const sc = s.start; if (!sc || sc.kind !== 'blaze') return null; const T = SETTLEMENTS[sc.town]; return igniteLot(s, T, T.lots[sc.lot], 'fire'); };
 
 const SAY = { // ce qu'on entend en ouvrant les yeux
-  jail: (sc) => (sc.today ? 'Debout. C\'est aujourd\'hui qu\'on te juge.' : 'Debout. Ton tour viendra.'), pit: () => 'Par la flamme… celui-là respire encore.',
-  master: () => 'Debout, fainéant ! Mon foin n\'est pas une auberge !', wreck: () => 'Tu vis ? La barque, elle… il n\'y a plus de barque.', blaze: () => 'Ma maison ! De l\'eau ! Vite, de l\'eau !', sewer: () => 'Tu es tombé de là-haut. Personne ne descend ici exprès.'
+  jail: (sc) => (sc.today ? 'Debout. C\'est aujourd\'hui qu\'on te juge.' : 'Debout. Ton tour viendra.'), pit: () => 'Par la flamme… ça respire encore, là-dessous.',
+  master: () => 'Debout, là-dedans ! Mon foin n\'est pas une auberge !', wreck: () => 'Tu vis ? La barque, elle… il n\'y a plus de barque.', blaze: () => 'Ma maison ! De l\'eau ! Vite, de l\'eau !', sewer: () => 'Tu viens de là-haut ? Personne ne descend ici exprès.'
 };
 LATE2.words = (s) => { const sc = s.start, f = sc && SAY[sc.kind]; if (!f || !(sc.says >= 0) || sc.says >= s.npcCount) return []; const n = getNpc(s, sc.says, N); return n.bitFlags & FL.ALIVE && !(n.bitFlags & FL.ASLEEP) ? [[sc.says, f(sc)]] : []; };
 LATE2.roofed = (x, y) => !!roomAt(x, y) || x < -1024; // sous un toit ou sous terre : ni neige, ni feu à y poser (start_scene.winter)
