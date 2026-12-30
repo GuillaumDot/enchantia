@@ -11,7 +11,7 @@ import { hydroAt, hydroLook } from './flora_hydro.js';
 import { grassLife, seasonGrass, springGrass, FLOWER_K } from './gfx_flora_life.js';
 import { wildFlora, naturalFlora, GRASS_H, GRASS_N } from './gfx_flora_wild.js';
 import { meadowPatch } from './flora_patch.js';
-import { lowBiome } from './flora_kind.js';
+import { lowBiome } from './flora_kind.js'; import { soilAt } from './soil.js';
 import { VAR, variantOf } from './biome_var.js';
 
 const _c = new THREE.Color(), _w = new THREE.Color(1, 1, 1), _h = new THREE.Color(), _n = new THREE.Color(), HL = {}, P = {};
@@ -28,12 +28,12 @@ export function groundFlora(F, ctx, x, y, gy, b, v, st, ft, fc, cover) {
   const surf = v & 15, h1 = hc(x, y, 11), h2 = hc(x, y, 12), h3 = hc(x, y, 13), jx = (h2 - 0.5) * 1.1, jz = (h3 - 0.5) * 1.1, dark = lowBiome.shade(b);
   const forest = bi === BIOME.PINEWOOD || bi === BIOME.DEEPWOOD || bi === BIOME.BIRCH, wet = b.e < 0.24 || b.w > 0.55 || bi === BIOME.MARSH || bi === BIOME.BOG || fc === FC.SHORE;
   const shade = surf > 1 ? 0 : st < 5 ? (wildFlora(F, ctx, x, y, gy, b, st, cover), 0) : naturalFlora(F, ctx, x, y, gy, b, cover, wet); // reconquête, ou lisière et sous-bois
-  const hr = hc(x, y, 14);
-  if (hr < (bi === BIOME.HIGHLAND || bi === BIOME.ALPINE ? 0.05 : bi === BIOME.HEATH || bi === BIOME.SHORE ? 0.03 : 0.008) + b.s * 0.1 && b.c < 0.5) F.put(ctx, 'rock', x, y, gy - 0.15, 6, 0.3 + h1 * 0.35, 0.3 + h2 * 0.4, 0.3 + h3 * 0.3, jx, jz, _c.setScalar(0.9 + h1 * 0.2)); // + blocs sur les pentes
+  const hr = hc(x, y, 14), stones = surf < 2 || surf === 7 ? soilAt.stones(ctx.state ? ctx.state.seed : 0, x, y) : 0; // pierres par amas, au pied des pentes et près des dalles : jamais une ici, une là
+  if (hr < ((bi === BIOME.HIGHLAND || bi === BIOME.ALPINE ? 0.05 : bi === BIOME.HEATH || bi === BIOME.SHORE ? 0.03 : 0.008) * 2 + b.s * 0.26) * stones && b.c < 0.5) F.put(ctx, 'rock', x, y, gy - 0.15, 6, 0.3 + h1 * 0.35, 0.3 + h2 * 0.4, 0.3 + h3 * 0.3, jx, jz, _c.setScalar(0.9 + h1 * 0.2)); // + blocs sur les pentes
   else if (forest && st >= 3 && hr > 0.955) F.put(ctx, 'stump', x, y, gy, 6, 0.9 + h1 * 0.4, 0.9 + h2 * 0.3, 0.9 + h1 * 0.4, jx, jz, _w);
   if (wet && cover !== 1 && h3 < 0.3) F.put(ctx, h3 < 0.12 ? 'reedbank' : 'reeds', x, y, gy, 7, 0.7 + h1 * 0.4, 0.7 + h2 * 0.4, 0.7 + h1 * 0.4, (h1 - 0.5) * 1.4, (h2 - 0.5) * 1.4, _w);
   if (forest && cover !== 1 && st >= 2 && h2 < (bi === BIOME.DEEPWOOD ? 0.5 : 0.28)) F.put(ctx, 'fern', x, y, gy, 8, 0.45 + h3 * 0.4, 0.8 + h1 * 0.7, 0.45 + h3 * 0.4, jz, (h1 - 0.5) * 1.3, _c.setScalar(dark));
-  if (surf === 1 && h2 < 0.15) F.put(ctx, 'pebble', x, y, gy, 5, 0.8 + h1 * 0.6, 0.8, 0.8 + h3 * 0.6, jx, jz, _w);
+  if (surf === 1 && h2 < 0.03 + stones * 0.35) F.put(ctx, 'pebble', x, y, gy, 5, 0.8 + h1 * 0.6, 0.8, 0.8 + h3 * 0.6, jx, jz, _w);
   if (surf === 0 || (surf === 1 && wet)) groundFlora.carpet(F, ctx, x, y, gy, b, st, surf, shade, fc === FC.ASH ? -1 : ft && ft.k === FEAT.GLADE ? 1 : 0, ft);
   b.b = own; if (nb !== undefined) b.nb = nb;
 }

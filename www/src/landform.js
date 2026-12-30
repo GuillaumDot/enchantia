@@ -21,7 +21,7 @@ const BUILD = {
   butte(f, x, y, d, n) { const q = d + (n - 0.5) * 9, r = f.top; return f.up * (1 - 0.34 * sm(r, r + 7, q) - 0.33 * sm(r + 13, r + 20, q) - 0.33 * sm(r + 26, r + 35, q)); }, // sommet plat, deux terrasses, pied
   crest(f, x, y, d, n, S) { // deux épaules en travers de la route, puis la crête suit la ligne de frontière et s'éteint au bout
     const u = Math.abs((x - f.x) * f.dx + (y - f.y) * f.dy), v = Math.abs((y - f.y) * f.dx - (x - f.x) * f.dy), z = Math.abs((zoneRaw(hf.seed, x, y) - f.a - 0.5) * FORM.zone);
-    return (f.royal ? FORM.crest : FORM.side) * (0.8 + n * 0.45) * Math.max((1 - sm(3, 9, u)) * (1 - sm(11, 17, v)), (1 - sm(2, 9, z)) * (1 - sm(FORM.long - 8, FORM.long + 4, d))) * sm(1.4, 5, S.road);
+    return (f.royal ? FORM.crest : FORM.side) * (0.8 + n * 0.45) * Math.max((1 - sm(3, 12, u)) * (1 - sm(10, 22, v)), (1 - sm(2, 13, z)) * (1 - sm(FORM.long - 12, FORM.long + 4, d))) * sm(1.4, 5.5, S.road);
   },
   bowl(f, x, y, d, n, S) { const q = d + (n - 0.5) * 5; return FORM.bowl * (0.8 + n * 0.4) * sm(14, 21, q) * (1 - sm(23, 37, q)) * sm(2.4, 7, S.road); },
   pit(f, x, y, d, n, S) { const b = Math.abs(Math.atan2(Math.sin(Math.atan2(y - f.y, x - f.x) - f.face), Math.cos(Math.atan2(y - f.y, x - f.x) - f.face))); return FORM.pit * (0.85 + n * 0.3) * sm(3.2, 6.6, d) * (1 - sm(9, 17, d)) * sm(0.6, 1.2, b) * sm(1.2, 4, S.road); },

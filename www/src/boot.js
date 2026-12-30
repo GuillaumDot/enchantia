@@ -10,16 +10,16 @@
 // (sauvegarde, jeu, titre). Un chargement du jeu raté (réseau coupé, fichiers de deux versions mêlés juste après une mise en ligne,
 // service worker remplacé en plein chargement) se relance UNE fois seul, puis dit pourquoi et propose « Réessayer » et « Réparer »
 // (bootSeed.repair : service worker et caches oubliés, les parties gardées restent). Un titre muet aux boutons morts ne dit rien à personne.
-const ISLE = 'enchantia.isle', FLAG = 'enchantia.newworld', MAGIC = 0x31434e45, VERSION = 23, META = 1; // save.js : 'ENC1', sa version, bloc META (graine en tête)
+const ISLE = 'enchantia.isle', FLAG = 'enchantia.newworld', MAGIC = 0x31434e45, VERSION = 23, META = 1, GEN = 2; // save.js : 'ENC1', sa version, bloc META (graine en tête) ; GEN : génération du terrain des mondes neufs (land.js)
 const FAILS = 'enchantia.bootfail', SLOW = 15000, FIX = new WeakMap(); // pannes de suite (session), délai avant les secours, boutons posés par titre
 const SAY = { save: 'Lecture de la sauvegarde…', game: 'Chargement du jeu…', title: 'Préparation du titre…', retry: 'Nouvel essai…', fix: 'Réparation…', fail: 'Le jeu n\'a pas pu démarrer : ' };
 let ENV = null, ARMED = false; // environnement du démarrage en cours (injectable : tests), titre armé
 
-function seedOf(bytes) { // { seed, seq } d'une sauvegarde TLV (save.js encode), ou null
+function seedOf(bytes) { // { seed, gen, seq } d'une sauvegarde TLV (save.js encode), ou null ; gen : octet 34 de META, 0 dans une partie d'avant, qui garde son pays
   if (!bytes || bytes.length < 19) return null;
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (dv.getUint32(0, true) !== MAGIC || dv.getUint16(4, true) !== VERSION) return null; // une partie d'avant les bourgs selon la graine : pas la sienne
-  for (let p = 10; p + 9 <= bytes.length;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true); if (t === META) return { seed: dv.getUint32(p + 5, true), seq: dv.getUint32(6, true) }; p += 5 + l; }
+  for (let p = 10; p + 9 <= bytes.length;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true); if (t === META) return { seed: dv.getUint32(p + 5, true), gen: l > 34 ? dv.getUint8(p + 39) || 1 : 1, seq: dv.getUint32(6, true) }; p += 5 + l; }
   return null;
 }
 
@@ -41,16 +41,16 @@ function slots() { // octets des emplacements A et B (base « enchantia », maga
 
 export async function bootSeed() { // fixe globalThis.ENCHANTIA_SEED et la rend
   let net = null; try { net = JSON.parse(sessionStorage.getItem(ISLE)); sessionStorage.removeItem(ISLE); } catch (e) { /* stockage de session refusé */ }
-  if (net && net.code) { globalThis.ENCHANTIA_NET = net; return (globalThis.ENCHANTIA_SEED = net.seed >>> 0); } // l'île d'un ami : ses bourgs naissent de sa graine (online_play.js), lu une seule fois
+  if (net && net.code) { globalThis.ENCHANTIA_NET = net; globalThis.ENCHANTIA_GEN = net.gen || 1; return (globalThis.ENCHANTIA_SEED = net.seed >>> 0); } // l'île d'un ami : ses bourgs naissent de sa graine (online_play.js), lu une seule fois
   if (globalThis.ENCHANTIA_SEED != null) return globalThis.ENCHANTIA_SEED >>> 0;
-  let seed = (Date.now() ^ 0x5eed) >>> 0, again = '';
+  let seed = (Date.now() ^ 0x5eed) >>> 0, gen = GEN, again = '';
   try { again = sessionStorage.getItem(FLAG); sessionStorage.removeItem(FLAG); } catch (e) { /* stockage de session refusé */ }
   if (again) globalThis.ENCHANTIA_NEW = again;
-  else { const best = (await slots()).map(seedOf).filter(Boolean).sort((a, b) => b.seq - a.seq)[0]; if (best) seed = best.seed; }
-  return (globalThis.ENCHANTIA_SEED = seed);
+  else { const best = (await slots()).map(seedOf).filter(Boolean).sort((a, b) => b.seq - a.seq)[0]; if (best) { seed = best.seed; gen = best.gen; } }
+  globalThis.ENCHANTIA_GEN = gen; return (globalThis.ENCHANTIA_SEED = seed);
 }
 bootSeed.of = seedOf;
-bootSeed.online = (net) => { try { sessionStorage.setItem(ISLE, JSON.stringify(net)); } catch (e) { return false; } return true; }; // { code, seed } pour la page suivante, qui se recharge
+bootSeed.online = (net) => { try { sessionStorage.setItem(ISLE, JSON.stringify(net)); } catch (e) { return false; } return true; }; // { code, seed, gen } pour la page suivante, qui se recharge
 bootSeed.again = (how = '1') => { try { sessionStorage.setItem(FLAG, how); } catch (e) { return false; } location.reload(); return true; }; // monde neuf : recharger avec une autre graine ; 'friend' : la création s'ouvre sur « Chez un ami »
 
 

@@ -8,6 +8,8 @@ import { hash2D } from './state.js';
 import { sampleBiome } from './biome.js';
 import { getCell } from './grid.js';
 import { fleuveAt } from './fleuve.js';
+import { riverAt } from './rivieres.js';
+import { vnoise, landAt } from './land.js';
 import { LOCATIONS } from './data_world.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
@@ -18,8 +20,9 @@ import { cellAt, hf, TC } from './settle_grid.js';
 import { lift } from './landform.js';
 
 // MACRO, FINE, PEAK : mètres par unité d'élévation ; BANK : berge au-dessus de l'eau ; BED : lit sous l'eau ; DECK : tablier d'un pont
-// au-dessus de l'eau ; QUAY : sol d'un bourg au-dessus de son eau ; EDGE : largeur (cases) du talus autour d'un replat ; SLOPE : du talus vers le fleuve.
-export const RELIEF = Object.freeze({ MACRO: 11, FINE: 4, PEAK: 34, STEP: 1.1, MICRO: 0.2, BANK: 0.04, BED: 0.45, DECK: 0.45, QUAY: 0.45, EDGE: 7, SLOPE: 8, CELL_M: 2 });
+// au-dessus de l'eau ; QUAY : sol d'un bourg au-dessus de son eau ; EDGE, WIDE, PER : talus autour d'un replat, en cases : au moins,
+// au plus, et par mètre de dénivelé (la pente reste celle d'un coteau) ; WAVE : son bord ondule de part et d'autre du cercle ; SLOPE, BROOK : du talus vers le fleuve, vers un cours d'eau.
+export const RELIEF = Object.freeze({ MACRO: 11, FINE: 4, PEAK: 34, STEP: 1.1, MICRO: 0.2, BANK: 0.04, BED: 0.45, DECK: 0.45, QUAY: 0.45, EDGE: 6, WIDE: 16, PER: 1.9, WAVE: 4, SLOPE: 8, BROOK: 6, CELL_M: 2 });
 const P = RELIEF, CS = 32, CAP = 80; // CAP : 1,7 Mo ; les attelages du pays entier tiennent dedans (à 32, une à deux dizaines de dalles refaites par heure de jeu)
 const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 
@@ -30,7 +33,7 @@ const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a)));
 const DISCS = [], IDX = new Map(), DK = (x, y) => (x + 64) * 256 + (y + 64);
 function disc(x, y, r, r0, own = 0) { // own : motif hors les murs, qui garde son replat s'il déborde de l'emprise plane du bourg (talus)
   for (let j = 0; j < DISCS.length; j += 4) if (DISCS[j + 2] >= r && Math.hypot(x - DISCS[j], y - DISCS[j + 1]) < (own ? DISCS[j + 3] - r0 : DISCS[j + 2])) return; // déjà sur le replat d'un plus grand
-  const i = DISCS.length, m = r + P.EDGE + 1; DISCS.push(x, y, r, r0);
+  const i = DISCS.length, m = r + P.WAVE + P.WIDE + 1; DISCS.push(x, y, r, r0);
   for (let ty = (y - m) >> 5; ty <= (y + m) >> 5; ty++) for (let tx = (x - m) >> 5; tx <= (x + m) >> 5; tx++) { const k = DK(tx, ty); (IDX.get(k) || IDX.set(k, []).get(k)).push(i); }
 }
 for (const t of [...SETTLEMENTS].sort((a, b) => (b.r | 0) - (a.r | 0))) disc(t.x, t.y, t.r ? t.r + (t.flat ?? 7) : 6, t.r || 3);
@@ -51,11 +54,13 @@ function natural(seed, x, y) {
   return N;
 }
 
-function levelOf(c, i) { // altitude du replat i : celle du pays en son centre (grandes formes), jamais plus bas qu'un quai
+const high = (g) => { const m = Math.max(0, g.lo - 0.2), pk = Math.max(0, g.lo - 0.6); return ((P.MACRO + P.FINE) * m + P.PEAK * pk * pk) * sm(0.2, 0.3, g.e); }; // le pays sans ses petites ondulations
+function levelOf(c, i) { // altitude du replat i : la moyenne du pays qu'il remplace (autant de déblai que de remblai : ni table ni cuvette), jamais plus bas qu'un quai
   let v = c.rel.lv[i >> 2]; if (v === v) return v;
   const q = MOUTH.get(i); if (q) return (c.rel.lv[i >> 2] = natural(c.seed, q[0], q[1]).l + P.QUAY);
-  const g = sampleBiome.elev(c.seed, DISCS[i], DISCS[i + 1]), m = Math.max(0, g.lo - 0.2), pk = Math.max(0, g.lo - 0.6);
-  return (c.rel.lv[i >> 2] = Math.max(P.QUAY + 0.15, ((P.MACRO + P.FINE) * m + P.PEAK * pk * pk) * sm(0.2, 0.3, g.e) + lift(c.seed, DISCS[i], DISCS[i + 1])));
+  const x = DISCS[i], y = DISCS[i + 1], r = DISCS[i + 2]; let s = high(sampleBiome.elev(c.seed, x, y)) * 2, n = 2;
+  for (let k = 0; k < 16; k++) { const a = k * 0.3927, d = k & 1 ? r + 2 : r * 0.55; s += high(sampleBiome.elev(c.seed, Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d))); n++; }
+  return (c.rel.lv[i >> 2] = Math.max(P.QUAY + 0.15, s / n + lift(c.seed, x, y)));
 }
 
 function chunkOf(c, x, y) {
@@ -72,25 +77,27 @@ function chunkOf(c, x, y) {
 
 // Le Fleuve commun garde sa pente de la source à la mer : le replat d'un bourg s'arrête à sa rive au lieu de soulever l'eau. Part du replat
 // dans la hauteur d'une case à b cases de l'eau et à e cases des murs ou d'une maison : 0 dans le lit, 1 au pied du bâti et à SLOPE cases du lit.
-const FV = {}, bank = (b, e) => (b <= 0 ? 0 : e <= 0 ? 1 : sm(0, Math.min(P.SLOPE, b + e), b));
+const FV = {}, RV = {}, bank = (b, e) => (b <= 0 ? 0 : e <= 0 ? 1 : sm(0, Math.min(P.SLOPE, b + e), b));
 reliefCell.shore = bank;
 const LOTS = new Map(); // maisons par dalle de 32 cases : chacune garde son sol de niveau, même entre les murs et l'eau
 for (const t of SETTLEMENTS) for (const l of t.lots) for (let ty = (l.y - 11) >> 5; ty <= (l.y + 11) >> 5; ty++) for (let tx = (l.x - 11) >> 5; tx <= (l.x + 11) >> 5; tx++) { const k = DK(tx, ty); (LOTS.get(k) || LOTS.set(k, []).get(k)).push(l); }
+const home = (x, y, e) => { for (const l of LOTS.get(DK(x >> 5, y >> 5)) || []) e = Math.min(e, Math.hypot(x - l.x, y - l.y) - 3); return e; };
 function drop(seed, x, y, e) { // ce que la rive retire au replat en (x, y), à e cases des murs : 0 loin du fleuve, 1 dans son lit
-  const f = fleuveAt(seed, x, y, FV), b = f.d - f.w; if (b >= P.SLOPE) return 0;
-  if (b > 0 && e > 0) for (const l of LOTS.get(DK(x >> 5, y >> 5)) || []) e = Math.min(e, Math.hypot(x - l.x, y - l.y) - 3);
-  return 1 - bank(b, e);
+  const f = fleuveAt(seed, x, y, FV), b = f.d - f.w; let v = b >= P.SLOPE ? 0 : 1 - bank(b, b > 0 && e > 0 ? home(x, y, e) : e);
+  if (landAt.gen() > 1) { const r = riverAt(seed, x, y, RV), q = r.d - r.w; if (q < P.BROOK) { const h = q > 0 ? home(x, y, P.BROOK) : 1; v = Math.max(v, q <= 0 ? 1 : h <= 0 ? 0 : 1 - sm(0, Math.min(P.BROOK, q + h), q)); } } // un ruisseau garde sa pente jusque dans les murs : le bourg descend à sa rive, au lieu de soulever l'eau
+  return v;
 }
 
 const S = { h: 0, l: 0, wet: 0, keep: 1, flat: false };
 function bare(c, x, y) { // sol nu d'une case : relief naturel et replats, sans chemin ni grain ; objet réutilisé
   const n = natural(c.seed, x, y), list = IDX.get(DK(x >> 5, y >> 5)), wet = n.w; let h = n.h, l = n.l, keep = 1, flat = false, rim = 9;
   if (list) {
-    let T = 0, hard = 0, sw = 0, sl = 0;
+    let T = 0, hard = 0, sw = 0, sl = 0; const wave = (vnoise(x, y, 12, c.seed ^ 0x7a1) * 0.75 + vnoise(x, y, 5, c.seed ^ 0x7a2) * 0.25 - 0.45) * 2 * P.WAVE; // un bord de replat n'est jamais un cercle parfait
     for (const i of list) { // chaque replat tire vers son niveau ; son emprise l'emporte, entre deux replats voisins le sol fait une rampe
-      const dist = Math.hypot(x - DISCS[i], y - DISCS[i + 1]), R = DISCS[i + 2], r0 = DISCS[i + 3]; if (dist >= R + P.EDGE) continue;
-      const t = dist <= R ? 1 : 1 - sm(0, P.EDGE, dist - R), q = Math.min(1, (R + P.EDGE - dist) / (R + P.EDGE - r0)), w = q * q * q / (1.0001 - q);
-      sw += w; sl += w * levelOf(c, i); if (t > T) T = t; if (dist <= r0) hard = 1; if (dist - r0 < rim) rim = dist - r0;
+      const dist = Math.hypot(x - DISCS[i], y - DISCS[i + 1]), r0 = DISCS[i + 3], R = Math.max(r0 + 1, DISCS[i + 2] + wave); if (dist >= R + P.WIDE) continue;
+      const lv = levelOf(c, i), g = Math.min(P.WIDE, Math.max(P.EDGE, Math.abs(lv - n.h) * P.PER)); if (dist >= R + g) continue;
+      const t = dist <= R ? 1 : 1 - sm(0, g, dist - R), q = Math.min(1, (R + g - dist) / (R + g - r0)), w = q * q * q / (1.0001 - q);
+      sw += w; sl += w * lv; if (t > T) T = t; if (dist <= r0) hard = 1; if (dist - r0 < rim) rim = dist - r0;
     }
     if (sw > 0) {
       const lv = sl / sw, tg = T * (hard ? 1 : sm(0.2, 0.3, n.e)) * (1 - drop(c.seed, x, y, rim)); // hors des murs, le sol redescend vers la rive d'un lac, de la mer ou du fleuve

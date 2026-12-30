@@ -5,7 +5,7 @@
 //   makeWorld.graph(seed)      pendant le titre, quand une partie est gardée : le Worker bâtit le graphe des zones (une centaine de ms), puis s'en va ;
 //   await makeWorld(seed, hero) -> état prêt à jouer ; makeWorld.last = { via: 'worker' | 'main', ms (là-bas), here (ici), total }.
 import { createWorldState } from './state.js';
-import { getCell } from './grid.js';
+import { getCell } from './grid.js'; import { landAt } from './land.js';
 import { installCollide } from './collide.js';
 import { populateWorld, installSim } from './sim_core.js';
 import { exportSaveFile, importSaveFile } from './save.js';
@@ -48,7 +48,7 @@ function ask(w, seed, hero) { // réponse du Worker, ou null
   return new Promise((ok) => {
     const t = setTimeout(() => ok(null), WAIT), end = (v) => { clearTimeout(t); ok(v); }; W.fail = () => end(null);
     w.onmessage = (e) => { if (e.data.cmd === 'made') end(e.data); else if (e.data.cmd === 'fail') { console.warn('monde du Worker :', e.data.why); end(null); } };
-    w.postMessage({ cmd: 'make', seed, hero });
+    w.postMessage({ cmd: 'make', seed, hero, gen: landAt.gen() });
   });
 }
 
@@ -60,9 +60,9 @@ export async function makeWorld(seed, hero = null) {
   makeWorld.last = { via, ms, here: Math.round(now() - t1), total: Math.round(now() - t0) };
   return s;
 }
-makeWorld.warm = (seed) => { const w = worker(seed >>> 0); if (w) w.postMessage({ cmd: 'warm', seed: seed >>> 0 }); return !!w; };
+makeWorld.warm = (seed) => { const w = worker(seed >>> 0); if (w) w.postMessage({ cmd: 'warm', seed: seed >>> 0, gen: landAt.gen() }); return !!w; };
 makeWorld.graph = (seed) => { // reprise avant la réponse : le graphe se bâtit ici, comme sans Worker (take ne remplace jamais un graphe déjà là)
   const w = worker(seed >>> 0); if (!w) return false;
-  w.onmessage = (e) => { if (e.data.cmd === 'graph') zoneGraph.take(e.data.zones); if (W.w === w) drop(); }; w.postMessage({ cmd: 'graph', seed: seed >>> 0 }); return true;
+  w.onmessage = (e) => { if (e.data.cmd === 'graph') zoneGraph.take(e.data.zones); if (W.w === w) drop(); }; w.postMessage({ cmd: 'graph', seed: seed >>> 0, gen: landAt.gen() }); return true;
 };
 makeWorld.last = null;

@@ -38,7 +38,7 @@ export function findDen(s, G, how) {
 export function stepFind(s) {
   const mg = mineG(s), mr = mg >= 0 ? recOf(s, mg) : null; if (mr && mr.k === 'gang' && mr.dn && mr.kn !== mr.dn) findDen(s, { gid: mg, r: mr }, 'moved'); // les siens ont déménagé : on le lui dit
   const p = hero(s), rm = roomAt(p.gridX, p.gridY); if (!rm && stepFind.deep && p.gridX < UNDER.EDGE) return stepFind.deep(s, p); if (!rm || rm.town === undefined) return false; const G = denUnder(s, rm), kn = denKnown(s, G); roomAt.hatch(rm, kn);
-  if (!G || p.bitFlags & FL.ASLEEP) return false; const L = denFolk(s, G.gid), lv = roomAt.lv(rm, p.gridX);
+  if (!G || p.bitFlags & FL.ASLEEP) return false; const lv = roomAt.lv(rm, p.gridX), L = denFolk(s, G.gid);
   if (lv === DEN.k) { const w = L.find((i) => !(getNpc(s, i, N).bitFlags & FL.ASLEEP)); if (w !== undefined && s._ghi !== s.day) { s._ghi = s.day; s.events.push({ t: 'guild', k: 'greet', p: rm.town, g: G.gid, idx: w, mine: mg === G.gid ? 1 : 0, tick: s.tick }); } return false; }
   if (kn || lv) return false; if (L.length) return findDen(s, G, 'voices');
   return discLevel(s, s.playerIdx, D.TRAQUE) >= FIND.eye && (hash2D(s.day * 1440 + Math.floor(s.minute), rm.id, s.seed ^ 0x3e1) >>> 0) % FIND.look === 0 && findDen(s, G, 'eye');

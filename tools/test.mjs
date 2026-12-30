@@ -9,6 +9,7 @@
 //   node tools/test.mjs --times [12]       les N tests les plus lents (secondes), après la suite
 //   node tools/test.mjs --root /tmp/base   la suite d'un autre arbre (worktree de main, par exemple)
 //   node tools/test.mjs --seed 4242        la suite dans le monde d'une autre graine (bourgs et lieux ailleurs, monde de test 7 -> 4242)
+//   node tools/test.mjs --gen 2            la suite dans le terrain des parties neuves (land.js ; 1 par défaut : le monde de référence, celui des parties d'avant)
 //   node tools/test.mjs --list             noms des tests, sans les lancer
 // Sortie courte : les échecs et le total ; les noms verts s'affichent jusqu'à 8 tests joués, ou tous avec --verbose.
 // Parallèle : chaque processus déroule tout test.html, mais chaque test n'est joué que par le premier processus libre qui le
@@ -36,6 +37,7 @@ const HEAD = 'async function test(name, fn) {';
 if (!code.includes(HEAD)) { console.error('test.html : `' + HEAD + '` introuvable : porte des tests impossible'); process.exit(2); }
 // Porte : numéro d'appel, filtre --only, réclamation (en parallèle) ; puis le test d'origine, mesuré.
 code = code.replace(HEAD, 'async function test(name, fn) { const G = globalThis.__G__, i = G.n++; if (!(await G.gate(i, name, fn))) return; const t = performance.now(); await __test0(name, fn); G.done(i, results[results.length - 1], performance.now() - t); }\nasync function __test0(name, fn) {');
+globalThis.ENCHANTIA_GEN = +arg('--gen', 1); // génération du terrain (land.js) : 1 le monde de référence, 2 celui des parties neuves
 const seed = arg('--seed', null); // graine du monde, posée avant tout import du jeu ; le monde principal des tests (graine 7) la suit, comme en jeu
 if (seed !== null) { globalThis.ENCHANTIA_SEED = +seed >>> 0;
   // Tout appel qui bâtit un monde ou en lit les lieux avec la graine 7 suit ; les relevés de référence (landAt, zoneAt, fleuveAt, elev.at) gardent la 7.

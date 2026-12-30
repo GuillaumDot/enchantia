@@ -6,6 +6,7 @@
 import { profileAt } from './zone_canon.js';
 import { ISLES, pvpOf, onPvp, ringOf } from './isles.js';
 import { fleuveOf, fleuveAt } from './fleuve.js';
+import { RIVER, riverOf, riverAt } from './rivieres.js';
 export const LAND = Object.freeze({ MEADOW: 0, PINEWOOD: 1, DEEPWOOD: 2, MARSH: 3, HIGHLAND: 4, HEATH: 5, BIRCH: 6, BOG: 7, ALPINE: 8, SHORE: 9 });
 const BIOME = LAND;
 // Bruit de valeur sur une grille de pas sc, puis ses octaves. Lu des millions de fois (à l'ouverture et à chaque case fabriquée) : les quatre
@@ -74,8 +75,7 @@ function noiseAt(seed, x, y) { // indice dans NV : wx, wy (déformés), crête, 
   NV[o] = wx; NV[o + 1] = wy;
   NV[o + 2] = 1 - Math.abs(fbm(wx + 400, wy, 64, seed ^ 0x6d1, 3) * 2 - 1); // crêtes montagneuses
   NV[o + 3] = fbm(wx, wy, 56, seed ^ 0x51, 4);
-  NV[o + 4] = Math.abs(fbm(wx * 0.9 - 211, wy * 0.9 + 97, 96, seed ^ 0x7a7, 3) - 0.5); // rivières : lignes de niveau d'un bruit lent
-  NV[o + 5] = NaN; NX[i * 2] = x; NX[i * 2 + 1] = y; NS[i] = seed; NOK[i] = 1;
+  NV[o + 4] = NV[o + 5] = NaN; NX[i * 2] = x; NX[i * 2 + 1] = y; NS[i] = seed; NOK[i] = 1;
   return i;
 }
 noiseAt.reset = () => NOK.fill(0);
@@ -89,9 +89,17 @@ const E = { e: 0, rv: 0, bank: 0, rw: 0, rn: 0, lo: 0, hi: 0 }, P = { sd: -1, zf
 // Sommets arrondis (profil so) : au-dessus de 0,6 la montée ralentit, sans cassure de pente, et n'atteint le plafond 1 qu'à 1,4. Sans cela
 // de hautes crêtes sont coupées net à 1 : 4 cases sur 10 des Pics Glaciaires formaient un seul plateau, à la même hauteur au centimètre.
 const round = (v, so) => { if (v <= 0.6) return v; const t = Math.min(1, (v - 0.6) / 0.8); return v + (0.6 + 0.4 * t * (2 - t) - v) * so; };
+// Génération du terrain, posée comme la graine avant de charger le jeu (globalThis.ENCHANTIA_GEN : boot.js). 2 : les cours d'eau descendent des hauteurs
+// (rivieres.js). 1 : lignes de niveau d'un bruit, gardées telles quelles pour les parties commencées avant (octet 34 de l'en-tête de sauvegarde, 0 : une
+// partie d'avant) : leur pays ne bouge pas d'une case. landAt.gen() la rend ; landAt.gen(g) la change (essais : bourgs et routes déjà tracés ne bougent pas).
+let V2 = globalThis.ENCHANTIA_GEN !== 1; const RI = { d: 0, w: 0, e: 0, v: 0 };
 export function elev(seed, x, y, zf, lo, pv = 0) {
-  const f = fleuveAt(seed, x, y, F); // lu d'abord : le premier appel d'une graine trace le fleuve, et passe par raw
-  raw(seed, x, y, zf, lo, pv); if (f.d < f.w + f.v) carve(f, zf, lo); return E;
+  const r = V2 ? riverAt(seed, x, y, RI) : null, f = fleuveAt(seed, x, y, F); // lus d'abord : le premier appel d'une graine trace les cours et le fleuve, et passe par raw
+  raw(seed, x, y, zf, lo, pv); if (f.d < f.w + f.v) carve(f, zf, lo); if (r && r.d < 1e9) brook(r, lo); return E;
+}
+function brook(r, lo) { // un cours d'eau : son lit, sa berge humide ; rien dans un lac, la mer ou le chenal du Fleuve
+  if (E.e < 0.2 || E.rv === 2) return; const b = 1 - sm(r.w, r.w + RIVER.BANK, r.d);
+  E.e = riverAt.cut(E.e); if (lo) E.lo = riverAt.cut(E.lo); if (b > E.bank) E.bank = b; if (r.w > E.rw) E.rw = r.w; if (r.d < r.w) E.rv = 1;
 }
 // Le Fleuve commun (fleuve.js) creuse sa vallée jusqu'au niveau de son lit, qui ne remonte jamais vers l'aval : berges douces en plaine,
 // gorge dans les hauteurs ; aucune coupure d'altitude, contrairement aux ruisseaux. rv = 2 : son chenal. Dans la mer, plus de chenal.
@@ -108,9 +116,9 @@ function raw(seed, x, y, zf, lo, pv) { // le terrain sans le fleuve
   const hi = P.hi, low = P.low, rk = ridge * ridge * (0.1 + hi * 0.3) * P.kr; // hautes terres relevées, basses terres affaissées, crêtes
   let e = NV[o + 3] * 0.7 + rk + hi * 0.12 - low * 0.1 + 0.1 + P.ae; e += (0.5 + P.av - e) * P.ap; if (P.so > 0) e = round(e, P.so); // socle de la variante, plateau aplani, sommets
   // Rivières : lignes de niveau d'un bruit lent, larges en plaine, ruisseaux en montée, sources au pied des collines.
-  const rn = NV[o + 4], G = P.gg; let q = 0; // pays de gorges : la rivière coule au fond d'un canyon à parois raides, le reste est un plateau
+  const G = P.gg; let rn = 1, q = 0; if (!V2 || G > 0) { rn = NV[o + 4]; if (rn !== rn) rn = NV[o + 4] = Math.abs(fbm(wx * 0.9 - 211, wy * 0.9 + 97, 96, seed ^ 0x7a7, 3) - 0.5); } // pays de gorges : la rivière coule au fond d'un canyon à parois raides, le reste est un plateau
   if (G > 0) { q = sm(GORGE.floor, GORGE.floor + GORGE.wall * (0.6 + vnoise(x, y, 44, seed ^ 0x90e9) * 1.5), rn); e += (gorge(NV[o + 3], q) - e) * G; }
-  const w = (0.008 + sm(0.56, 0.3, e) * 0.016) * (1 - sm(0.5, 0.56, e)), bank = (1 - sm(w, w * 5 + 0.02, rn)) * (1 - q * G);
+  const w = V2 ? 0 : (0.008 + sm(0.56, 0.3, e) * 0.016) * (1 - sm(0.5, 0.56, e)), bank = V2 ? 0 : (1 - sm(w, w * 5 + 0.02, rn)) * (1 - q * G); // génération 1 seulement
   const cut = bank * 0.08 * (1 - hi * 0.5) * P.kc, sea = zf > COAST - 0.28; e -= cut; // la rivière creuse sa vallée (berges en pente douce ; gorges)
   if (sea) e = e * (1 - sm(COAST - 0.28, COAST, zf)) - sm(COAST, COAST + 0.1, zf) * 0.2; // grève puis mer profonde
   if (lo) { // relief.js : la même élévation sans ses petites ondulations (2 octaves sur 4) = grandes formes du pays
@@ -124,12 +132,13 @@ function raw(seed, x, y, zf, lo, pv) { // le terrain sans le fleuve
 }
 elev.at = (seed, x, y, lo) => { const zr = isle(seed, x, y); return elev(seed, x, y, zr, lo, PV); };
 fleuveOf.ground = { coast: COAST, zone: (seed, x, y) => pve(seed, x, y), angle: (seed) => Math.atan2(pvpOf(seed).uy, pvpOf(seed).ux), sol: (seed, x, y) => raw(seed, x, y, pve(seed, x, y), 1, 0).lo };
+riverOf.ground = { noise: vnoise, sol: (seed, x, y) => { const zr = isle(seed, x, y), pv = PV, f = fleuveAt(seed, x, y, F); raw(seed, x, y, zr, 1, pv); if (f.d < f.w + f.v) carve(f, zr, 1); return E; } };
 // Arbre de décision des biomes (Whittaker) à partir de e, m, t ; db : décalage du bruit boulaie / prairie (lecture de l'autre côté du seuil).
-const Q = { seed: 0, x: 0, y: 0, j: 0, s: 0, lake: 0, bank: 0, rv: 0, rw: 0, bs: 0, bl: 0, dry: 0, fo: 0, ma: 0, bn: 0, bg: 0, k: 1, nb: 0 }; // case en cours ; bn, bg : bruits lus au plus une fois
+const Q = { seed: 0, x: 0, y: 0, j: 0, s: 0, lake: 0, bank: 0, rv: 0, rw: 0, bs: 0, bl: 0, dry: 0, fo: 0, ma: 0, bn: 0, bg: 0, k: 1, nb: 0, ea: 0, eh: 0 }; // case en cours ; ea, eh : altitude des névés, des hautes terres ; bn, bg : bruits lus au plus une fois
 function pick(e, m, t, db) {
   const j = Q.j;
   if (!Q.dry && (e < Q.bs || (e < Q.bl && !Q.rv))) return BIOME.SHORE; // plage de mer, puis rive de lac hors du pays des marais (0 en mode lite : le tracé des bourgs ne bouge pas)
-  if (e > 0.76 + j || (Q.s > 0.75 && e > 0.6)) return e > 0.87 + j ? BIOME.ALPINE : BIOME.HIGHLAND; // névés au-dessus de la limite des arbres
+  if (e > Q.eh || (Q.s > 0.75 && e > 0.6)) return e > Q.ea ? BIOME.ALPINE : BIOME.HIGHLAND; // névés au-dessus de la limite des arbres
   if ((e < 0.38 && m > 0.62 + j) || (Q.lake > 0.3 && m > 0.52 + j && Q.s < 0.35)) { // tourbière au coeur
     if (!(m > 0.8 + j && Q.ma > 0.3)) return BIOME.MARSH;
     if (Q.bg !== Q.bg) Q.bg = fbm(Q.x + 71, Q.y - 33, 34, Q.seed ^ 0xb06, 2);
@@ -151,7 +160,7 @@ const WE = RIM * 0.015, WM = RIM * 0.0087, WT = RIM * 0.02, WB = RIM * 0.0134;
 function rim(b, e, m, t) {
   Q.k = 1; Q.nb = b;
   for (let i = 0; i < TM.length; i += 2) { const h = TM[i] + Q.j * TM[i + 1], k = Math.abs(m - h) / WM; if (k < Q.k) { const n = pick(e, m > h ? h - 1e-6 : h + 1e-6, t, 0); if (n !== b) { Q.k = k; Q.nb = n; } } }
-  for (let i = 0; i < TE.length; i += 2) { const h = TE[i] + Q.j * TE[i + 1], k = Math.abs(e - h) / WE; if (k < Q.k) { const n = pick(e > h ? h - 1e-6 : h + 1e-6, m, t, 0); if (n !== b) { Q.k = k; Q.nb = n; } } }
+  for (let i = 0; i < TE.length; i += 2) { const h = i ? i === 2 ? Q.eh : TE[i] + Q.j * TE[i + 1] : Q.ea, k = Math.abs(e - h) / WE; if (k < Q.k) { const n = pick(e > h ? h - 1e-6 : h + 1e-6, m, t, 0); if (n !== b) { Q.k = k; Q.nb = n; } } }
   for (let i = 0; i < TT.length; i += 2) { const h = TT[i] + Q.j * TT[i + 1], k = Math.abs(t - h) / WT; if (k < Q.k) { const n = pick(e, m, t > h ? h - 1e-6 : h + 1e-6, 0); if (n !== b) { Q.k = k; Q.nb = n; } } }
   if (Q.bn === Q.bn) { const h = 0.5 - Q.fo * 0.12 - Q.bn, k = Math.abs(h) / WB; if (k < Q.k) { const n = pick(e, m, t, h + (h > 0 ? 1e-6 : -1e-6)); if (n !== b) { Q.k = k; Q.nb = n; } } }
 }
@@ -169,7 +178,7 @@ const SX = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7];
 // v variante (bruit lent, biome_var.variantOf) ; g bosquets (0..1, taches d'une dizaine de cases) ; landAt.pool : mares du marais.
 export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sans la pente (3 fois moins cher) : sondes de settle_land.js
   seed >>>= 0;
-  const el = fleuveAt.near(seed, x, y) ? elev : raw; // loin du fleuve : une seule lecture pour les trois élévations
+  const el = fleuveAt.near(seed, x, y) || (V2 && riverAt.near(seed, x, y)) ? elev : raw; // loin de toute vallée : une seule lecture pour les trois élévations
   const zr = isle(seed, x, y), pv = PV, zf = Math.min(5.49, zr), ex = lite ? -1 : el(seed, x + 1, y, zr, 0, pv).e, ey0 = lite ? -1 : el(seed, x, y + 1, zr, 0, pv).e, g = el(seed, x, y, zr, 0, pv), e = g.e, ey = lite ? e : ey0, vale = el === elev && F.d < F.w + F.v;
   const s = lite ? 0 : cl((Math.abs(ex - e) + Math.abs(ey - e)) * 9);
   const lake = sm(0.3, 0.18, e), w = Math.max(g.bank, lake);
@@ -180,6 +189,7 @@ export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sa
   const t = cl(0.9 - e * 0.62 - shade + (fbm(x - 640, y + 210, 120, seed ^ 0x3e3, 2) - 0.5) * 0.3 - P.tz);
   Q.seed = seed; Q.x = x; Q.y = y; Q.j = (vnoise(x, y, 4, seed ^ 0x5a5) - 0.5) * 0.08; // lisières dentelées, pas de frontière droite
   Q.s = s; Q.lake = lake; Q.bank = g.bank; Q.rv = g.rv; Q.fo = forestZ; Q.ma = marshZ; Q.bn = Q.bg = NaN; Q.rw = lite ? 1 : g.rw; Q.bs = Q.bl = Q.dry = 0;
+  Q.ea = 0.87 + Q.j; Q.eh = 0.76 + Q.j; if (V2) { Q.ea += sm(0.2, 0.34, t) * 0.2; Q.eh -= s * 0.24; } // les névés veulent du froid (rien sur une colline tempérée) ; sous eux, un versant raide est de roche : jamais la neige contre un pré
   if (!lite) { // variante du biome (bruit lent à part) et bosquets ; elle élargit ou resserre aussi la plage
     out.v = fbm(x + 57, y - 311, 110, seed ^ 0x6b1d, 2); out.g = vnoise(x, y, 13, seed ^ 0x960e) * 0.8 + vnoise(x, y, 5, seed ^ 0x3c1) * 0.2;
     if (zf > COAST - 0.32) Q.bs = 0.265 + out.v * 0.075 + Q.j * 0.4; else if (marshZ < 0.3) Q.bl = 0.222 + out.v * 0.03 + Q.j * 0.3;
@@ -196,6 +206,7 @@ export function landAt(seed, x, y, out = {}, c = 0, lite = false) { // lite : sa
   out.st = cl((vnoise(x, y, 7, seed ^ 0x57a) - 0.5) * 1.6 + 0.5); // peuplement : les arbres d'un même bosquet se ressemblent (espèce, teinte)
   return out;
 }
+landAt.gen = (g) => { if (g) V2 = g > 1; return V2 ? 2 : 1; };
 // Mares du marais et trous d'eau de la tourbière : nappes de 6 à 25 cases avec îlots, plus vastes en roselière, rares sous la saulaie.
 landAt.pool = (seed, x, y, s) => {
   if (s.b !== BIOME.MARSH && s.b !== BIOME.BOG) return false;

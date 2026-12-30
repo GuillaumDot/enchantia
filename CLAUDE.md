@@ -22,7 +22,7 @@ français, courtes.
 | Carte, plan ASCII d'un bourg, lieux | `node tools/map.mjs png carte.png --at 0,0` · `town brumeval` · `find port` (tous : `--seed N`) |
 | Outils de domaine (fusion, perf, WebKit, sons, faune, fidélité, sang, dialogues, regards, corps, sol, touches, cinéma, caméra, planches…) | une ligne par outil dans `tools/README.md` : `grep -i 'mot' tools/README.md` |
 
-Lieux graine 7 : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; colline -52,14 ; Fleuve commun
+Lieux graine 7, terrain 1 (monde de référence des tests ; en terrain 2, ceux de `map.mjs find`) : Brumeval 40,52 ; Gué-du-Moulin -3,103 ; Port-aux-Saules 144,96 ; colline -52,14 ; Fleuve commun
 (source 414,37, au plus près de l'origine 18,-22, mer -478,-53), ses ponts 95,-30 et -67,-32 ; Les Étançons (mineurs, Z4) 78,309 ;
 Fort Basalte (Z5) 96,439 ; Grand Pont colonne x 100, y 455 à 591 ; île PvP : parvis 100,597, citadelle 230,866. Bourgs, fleuve, routes et lieux
 changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node tools/map.mjs find --seed N` avant de viser une case.
@@ -49,6 +49,9 @@ changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node 
 - Graine du monde fixée AVANT le chargement des modules (`globalThis.ENCHANTIA_SEED` ; `boot.js` dans le jeu, `--seed` dans les
   outils) : `SETTLEMENTS`, `ROADS`, `SITES` sont ceux de cette graine (`townCell.seed`). Jamais de case de bourg écrite en dur dans
   un test ou un module : la tirer du tracé (`t.x`, `t.gates`, `t.spots`, `t.works`, `t.kits`).
+- Terrain daté : `globalThis.ENCHANTIA_GEN`, posé avec la graine (`land.landAt.gen()`, octet 34 de META). 2 = parties neuves (jeu et outils), 1 = parties
+  d'avant, au bit près (tests : `test.mjs --gen 2` pour l'autre). Un changement d'eau, d'altitude ou de biome d'une génération déjà en ligne =
+  une génération de plus (`boot.js` GEN) : les maisons, routes et êtres d'une partie en cours en dépendent. Hauteurs du sol (`relief.js`) et décor semé : libres dans les deux.
 - Version (sw.js `CACHE` et index.html `#ver`, égales) : changée seulement à la fusion sur main.
 
 ## Pièges qui reviennent

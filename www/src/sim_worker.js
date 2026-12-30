@@ -48,7 +48,7 @@ if (isWorker) {
     const m = e.data || {};
     try {
       if (m.cmd === 'genMacroWorld') {
-        globalThis.ENCHANTIA_SEED ??= m.seed >>> 0; // le Worker a ses propres modules : leurs bourgs sont ceux de la graine demandée
+        globalThis.ENCHANTIA_SEED ??= m.seed >>> 0; if (m.gen) globalThis.ENCHANTIA_GEN ??= m.gen; // le Worker a ses propres modules : leurs bourgs sont ceux de la graine demandée
         const r = await genMacroWorld(m.seed >>> 0, m.size || 64);
         self.postMessage({ cmd: m.cmd, ...r, zones: r.zones.buffer, subs: r.subs.buffer }, [r.zones.buffer, r.subs.buffer]);
       } else if (m.cmd === 'stepOffscreenLod1') {

@@ -3,7 +3,7 @@ import { MATH_CAPS } from './data_world.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
 import { kitOf } from './outfit.js';
 import { createWorldState, getNpc, setNpc, createPrng, NPC_STRIDE_64 } from './state.js';
-import { getCell, checkClearance } from './grid.js'; import { packItems, unpackItems } from './weapon_life.js';
+import { getCell, checkClearance } from './grid.js'; import { landAt } from './land.js'; import { packItems, unpackItems } from './weapon_life.js';
 import { bury, heirs, succeed } from './dynasty.js'; import { keepFight } from './fight_keep.js';
 import { groundSave, groundLoad } from './ground.js';
 import { lzwUnpack } from './pack.js';
@@ -34,7 +34,7 @@ function encode(s, seq) {
   [[0, s.seed], [4, s.tick], [8, s.day], [12, s.itemUid], [16, s.cap]].forEach(([o, v]) => meta.setUint32(o, v >>> 0, true));
   meta.setUint16(20, s.minute, true); meta.setUint8(22, s.season); meta.setUint8(23, s.weather); meta.setUint16(24, s.year, true);
   meta.setUint16(26, s.milestones, true); meta.setInt16(28, s.playerIdx, true); meta.setUint16(30, s.npcCount, true);
-  meta.setUint8(32, s.guide.herb); meta.setUint8(33, s.guide.beast); meta.setUint32(36, s.guide.fauna >>> 0, true); // 36 : espèces à fiche (fauna.js), 0 dans une partie d'avant ; 34 et 35 libres
+  meta.setUint8(32, s.guide.herb); meta.setUint8(33, s.guide.beast); meta.setUint8(34, landAt.gen()); meta.setUint32(36, s.guide.fauna >>> 0, true); // 36 : espèces à fiche (fauna.js), 0 dans une partie d'avant ; 34 : génération du terrain (land.js), lue par boot.js ; 35 libre
   push(T.META, new Uint8Array(meta.buffer));
   push(T.NPCC, cols(new Uint8Array(s.npcBuf, 0, s.npcCount * NPC_STRIDE_64), NPC_STRIDE_64));
   const sc = s.wt && s.wt.scorch && s.wt.scorch.size ? s.wt.scorch : null, kept = sc ? [...s.grid.edits].filter((e) => !sc.has(e[0])) : [...s.grid.edits]; // l'herbe brûlée par un feu du monde repousse (fire.js) : elle ne pèse rien ici
