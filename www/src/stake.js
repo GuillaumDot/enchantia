@@ -40,6 +40,8 @@ const cart = (s, id) => {
 };
 const feet = (s, x, y) => { const p = getNpc(s, s.playerIdx, P); return near(x, y, p.gridX, p.gridY, STAKE.feet); };
 
+// Sous une bannière : l'ost où il sert (même s'il s'en est éloigné), la place qu'il a promis d'ouvrir ; deux minutes encore après la fin (ost_tick.js pose `was`), sinon l'issue de sa guerre se tait.
+const arms = (s, e) => { const R = ((s.w && s.w.ost) || {}).hr, q = ((s.wt && s.wt.ost) || {}).was, t = R ? R.t ?? R.v : q && e.tick - q[1] <= 20 ? q[0] : undefined; return (s.ext[s.playerIdx] || {}).ost !== undefined || (t !== undefined && [e.town, e.to, e.a, e.b].includes(t)); };
 const no = () => false, his = (s, e) => npc(s, e.idx) || npc(s, e.of), here = (s, e) => town(s, e.town), both = (s, e) => town(s, e.a) || town(s, e.b), road = (s, e) => e.by === 'hero' || e.by === s.playerIdx || cart(s, e.id) || npc(s, e.idx) || npc(s, e.drv);
 const all = (keys, f) => Object.fromEntries(keys.split(' ').map((k) => [k, f]));
 // Les pays (zone_call.js) : ce qu'il a fait lui-même, ce qui cède sous ses pas, ce qui menace sa quête ou les siens. L'île PvP (pvp_*) n'est que son affaire.
@@ -55,12 +57,12 @@ const RULES = Object.freeze({
   bridge_weak: (s, e) => feet(s, e.x, e.y), bridge_dunk: his, zone: (s, e) => !ZONE[e.k] || ZONE[e.k](s, e),
   // les bourgs entre eux : seulement ceux où il compte
   ...all('envoy fray clan corner hostage spy', no), pact: both, ban: both, charter: here, decree: here, edict: here, brig: here, embargo: (s, e) => here(s, e) || town(s, e.from), claim: (s, e) => here(s, e) || town(s, e.from),
-  barrage: (s, e) => (e.k === 'seize' ? cart(s, e.id) : here(s, e) || town(s, e.from)), war: (s, e) => (e.k === 'levy' ? here(s, e) : both(s, e)), camp: (s, e) => !!e.by, merc: (s, e) => (e.by && e.by[0] === 'h') || /^(back|pay|struck)$/.test(e.k),
+  barrage: (s, e) => (e.k === 'seize' ? cart(s, e.id) : here(s, e) || town(s, e.from)), war: (s, e) => arms(s, e) || (e.k === 'levy' ? here(s, e) : both(s, e)), camp: (s, e) => !!e.by, merc: (s, e) => (e.by && e.by[0] === 'h') || /^(back|pay|struck)$/.test(e.k),
   exodus: (s, e) => npc(s, e.idx) || (e.from === undefined && (!!e.ghost || here(s, e))), // un proche s'en va ; ou sa terreur a vidé le bourg (ashes.js)
   // la loi et le guet : lui, ou les siens, d'un côté ou de l'autre
   ...all('judged blood_price law_wanted captured law_pardon law_bribe confess sentence hanged takedown pilfer', (s, e) => his(s, e) || npc(s, e.a) || npc(s, e.d)), hall: his, lock: (s, e) => (e.k === 'spot' ? at(s, e.x, e.y, 3) : true),
   guild: (s, e) => (e.k === 'heist' ? here(s, { town: e.p }) : e.k !== 'bust' || !!e.kn || here(s, { town: e.p })),
-  ost: (s, e) => /^(free|pay|share|far|desert|traitor)$/.test(e.k) || (s.ext[s.playerIdx] || {}).ost !== undefined || here(s, e) || town(s, e.to) || npc(s, e.idx), // LINK : batailles (ost_lines.js) : soldat de l'ost, son bourg, un des siens ; sinon, une armée se voit
+  ost: (s, e) => /^(free|pay|share|far|desert|traitor)$/.test(e.k) || arms(s, e) || here(s, e) || town(s, e.to) || town(s, e.from) || npc(s, e.idx), // LINK : batailles (ost_lines.js) : soldat de l'ost, son bourg, un des siens ; sinon, une armée se voit
   ward: (s, e) => (e.k === 'alarm' ? e.what === 'hero' || e.tg === s.playerIdx || npc(s, e.tg) || town(s, e.p) : e.k === 'burgled' ? town(s, e.p) : e.k === 'thief' ? npc(s, e.idx) : false),
   moot: (s, e) => !MOOT[e.k] || MOOT[e.k](s, e), ghost_rise: (s, e) => !e.seen, ghost_rest: (s, e) => e.how === 'avenge' || quests(s).some((q) => q.kind === 'spectre' && near(e.x, e.y, q.x, q.y, 40)), // le mort qu'il voit n'a pas besoin d'être annoncé ; celui qu'il sent, si
   jostle: no, uphand: no, crisis: no

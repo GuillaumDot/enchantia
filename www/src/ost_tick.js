@@ -82,7 +82,7 @@ function solids(s) { const W = wtO(s), K = []; for (const o of ostsOf(s)) { cons
 
 // Chaque pas ; clk : 0 rien, 1 minute, 2 jour.
 export function stepOst(s, clk) {
-  const O = ostAt(s); if (O && O.L.length) stepRuns(s); if (!clk) return 0; if (clk === 2) ostDay(s); if (!O || s.combat) { if (O) for (const o of O.L) { if (o.as) o.as++; if (o.so) o.so++; if (o.bt) o.bt[1]++; } tell(s); return 0; } // le Souffle du héros suspend la mêlée : elle reprend où elle en était
+  const O = ostAt(s); if (O && O.L.length) stepRuns(s); if (!clk) return 0; if (O && O.hr) wtO(s).was = [O.hr.t ?? O.hr.v, s.tick]; if (clk === 2) ostDay(s); if (!O || s.combat) { if (O) for (const o of O.L) { if (o.as) o.as++; if (o.so) o.so++; if (o.bt) o.bt[1]++; } tell(s); return 0; } // le Souffle du héros suspend la mêlée : elle reprend où elle en était
   const top = s.minute % 60 === 0, h = (s.minute / 60) | 0;
   for (const o of [...O.L]) if (O.L.includes(o)) one(s, o, top, h); if (top) captivesHour(s); heroMinute(s); solids(s); tell(s); return O.L.length;
 }

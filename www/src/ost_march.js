@@ -4,7 +4,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { transientOf } from './climate.js';
-import { inView, bring } from './cause_acts.js';
+import { inView, bring } from './cause_acts.js'; import { roomAt } from './interiors.js'; import { realX } from './fold.js'; import { surfX } from './under.js';
 import { walkPath } from './wr_roads.js';
 import { findPath } from './npc_path.js';
 import { solidAt, occupantAt } from './collide.js';
@@ -33,6 +33,7 @@ export const headOf = (s, o) => { const p = routeOf(s, o), k = Math.max(0, Math.
 
 // Une minute de marche de l'homme i vers (x, y) -> 1 s'il y est (ou presque).
 export function stride(s, i, x, y) {
+  if (roomAt(x, y) && s.blocked(x, y)) { const q = bring.free(s, x, y); if (q) [x, y] = q; } // un mur, un meuble, la cage d'un escalier : la case libre à côté
   const R = wtO(s).run, n = getNpc(s, i, N), d = cheb(n.gridX, n.gridY, x, y); if (!d) { R.delete(i); return 1; }
   if (!inView(s, x, y) && !inView(s, n.gridX, n.gridY)) { R.delete(i); setNpc(s, i, { gridX: x, gridY: y }); if (d > 30) zoneGraph.stamp(s, i); return 1; }
   const r = R.get(i); if (r) { if (cheb(r.x, r.y, x, y) > 2) { r.d = d; r.t = 0; } r.x = x; r.y = y; } else R.set(i, { x, y, d, t: 0 });
@@ -96,4 +97,4 @@ export function mess(s, o) {
 }
 export const daysLeft = (o) => (o.m.length ? o.f / o.m.length : 0);
 export const away = (s, i) => { const e = s.ext[i]; if (!e || e.ost === undefined || i === s.playerIdx) return false; const o = ostsOf(s).find((q) => q.id === e.ost); return !!o && o.q !== 2 && o.ph !== PH.muster; }; // il mange au camp, pas au bourg
-export const centre = (s, o) => { let x = 0, y = 0, k = 0; for (const i of menOf(s, o)) { const n = getNpc(s, i, N); x += n.gridX; y += n.gridY; k++; } return k ? [Math.round(x / k), Math.round(y / k)] : [o.sx, o.sy]; };
+export const centre = (s, o) => { let x = 0, y = 0, k = 0; for (const i of menOf(s, o)) { const n = getNpc(s, i, N); x += realX(surfX(n.gridX)); y += n.gridY; k++; } return k ? [Math.round(x / k), Math.round(y / k)] : [o.sx, o.sy]; };

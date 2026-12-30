@@ -10,7 +10,7 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { occupied } from './npc_path.js';
 import { isPredator, packSize, fireNear } from './beast_mood.js';
 import { strike } from './eco_hunt.js';
-import { enterCombat } from './combat.js';
+import { enterCombat } from './combat.js'; import { roomAt } from './interiors.js';
 import { inParty, isFeud, aggress } from './relations.js';
 import { begOff } from './surrender.js'; import { hunt, packOff, PURSUE } from './pursuit.js'; import { judge } from './judge.js'; import { quicker, opener } from './initiative.js'; import { sneaking, noticed } from './perceive.js';
 
@@ -127,6 +127,7 @@ function fight(s, R, i, o, p) { // un combattant au contact de sa cible : échan
   if (!(n.bitFlags & FL.ALIVE) || !(q.bitFlags & FL.ALIVE) || q.bitFlags & FL.COMBAT || s.tick > o.t || (calm(s, e) && party !== o.tg && !o.hunt) || (party === o.tg && s.th && s.th[i])) { delete R[i]; return; }
   const d = cheb(n, q);
   if (d > (o.hunt ? PURSUE.npc : REACT.leash) || (o.mate && cheb(n, p) > REACT.tether && (s.ext[i].order || 'follow') !== 'hold')) { delete R[i]; return; } // une recrue ne poursuit pas au loin
+  if (o.tg === s.playerIdx && roomAt.apart(n.gridX, n.gridY, q.gridX, q.gridY)) { delete R[i]; return; } // un mur ou un plancher entre eux : pas de combat où le héros serait seul
   if (party >= 0 && d <= 1 && cheb(party === i ? n : q, p) <= REACT.bubble) { // les siens au contact, le héros tout près : combat tactique
     delete R[i]; aggress(s, party === i ? o.tg : i, party === i ? i : s.playerIdx); if (party !== i) opener(s, i, o.tg); enterCombat(s, s.playerIdx); s.events.push({ t: 'haptic', style: 'heavy' }); return;
   }

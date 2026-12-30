@@ -164,12 +164,12 @@ export function updateNpcLife(ctx, s, p, dt0) {
   const px = p.gridX * CM, pz = p.gridY * CM, hr = s.minute / 60, night = hr >= 20.5 || hr < 6;
   const FAR = L.far && L.far.length > s.npcCount ? L.far : (L.far = new Uint8Array(s.npcCount + 64));
   for (let i = 0; i < s.npcCount; i++) {
-    if (i === s.playerIdx || (FAR[i] && fr > 0 && (fr + i) & 7)) continue;
+    if (i === s.playerIdx || (FAR[i] && fr > 0 && (fr + i) & 7 && Math.max(Math.abs(s.dv.getInt16(i * 64 + 4, true) - p.gridX), Math.abs(s.dv.getInt16(i * 64 + 6, true) - p.gridY)) > 40)) continue; // l'étage où le héros débouche se montre d'un coup
     const mesh = ctx.entityMeshes.get(s.dv.getUint32(i * 64, true));
     if (!mesh) continue;
     const u = mesh.userData, dx = px - mesh.position.x, dz = pz - mesh.position.z, d2 = dx * dx + dz * dz;
     if (d2 > FAR2 && !mesh.visible) { const far = !!(s.rt && s.rt[i] && s.rt[i].in && !(s.dv.getUint32(i * 64 + 32, true) & FL.COMBAT)); u.hide = far; u.inT = far ? 1 : 0; if (!far) u.out = true; u.near = false; u.nrE = null; u.nrH = false; FAR[i] = 1; continue; } // loin et hors champ : rien à animer
-    FAR[i] = 0; if (fr > 0 && u.nrE && (fr + i) & 1) { u.owT = (u.owT || 0) + dt0; if (u.nrH) { u.d2 = u.nrD; L.hum.push(u); } if (mesh.visible) L.near.push(u.nrE); continue; } // pas son tour : ce qu'il faisait tient encore
+    FAR[i] = 0; if (fr > 0 && u.nrE && !u.offU && (fr + i) & 1) { u.owT = (u.owT || 0) + dt0; if (u.nrH) { u.d2 = u.nrD; L.hum.push(u); } if (mesh.visible) L.near.push(u.nrE); continue; } // pas son tour : ce qu'il faisait tient encore (sauf à son siège, à son lit : roomShow les redemande à chaque image)
     dt = FIT.dt = dt0 + (u.owT || 0); u.owT = 0; u.nrE = null; u.nrH = false;
     const n = getNpc(s, i, N);
     const ins = !!(s.rt && s.rt[i] && s.rt[i].in && !(n.bitFlags & FL.COMBAT)); // rentré chez lui : il franchit le seuil (0,7 s ; 1,4 s quand on voit la porte ouverte) puis disparaît (render3d)
