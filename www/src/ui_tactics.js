@@ -17,7 +17,7 @@ import { lobItems, CHEM } from './combat_chem.js';
 import { groundMatrix } from './gfx_terrain.js';
 import { talkEntries, doTalk } from './ui_talk.js';
 import { guardUp } from './guard_up.js';
-import { CLING } from './cling.js'; import { stepBreath } from './sf_flow.js';
+import { CLING } from './cling.js'; import { stepBreath } from './sf_flow.js'; import { sfList, SF_LEGEND, pickBreath } from './sf_pick.js';
 const mineOf = (s) => (s.combat.sfm ? stepBreath.open(s) : s.combat.slots[s.combat.turn] === s.playerIdx); // au Souffle, le héros répond pendant la lecture (sf_flow.js)
 
 const C = MATH_CAPS, FL = C.FLAGS, P = {}, N = {}, MAXT = 96, _m = new THREE.Matrix4(), _c = new THREE.Color(), _z = new THREE.Vector3(), DOT = 0.28;
@@ -116,7 +116,7 @@ function refresh(app, T, mine) {
   const cl = pv('cling'); if (cl && (cl.ok || cl.let || cl.reason === 'ap' || cl.reason === 'range')) L.push({ key: 'cling', grp: 'cling', label: cl.let ? 'Lâcher' : 'S\'accrocher', ap: cl.ap || CLING.ap, css: ICO.cling, off: !mine || cl.reason === 'ap', tip: cl.let ? 'Se laisser glisser au sol' : tip(cl) || 'Au cou de la wyrm : +25 pour la frapper' }); // geste du moment sous le pouce, après Relever (act_pick, cling.js)
   L.push({ key: 'shove', grp: 'shove', label: 'Pousser', ap: ws && !ws.far ? ws.ap : ENV.shoveAp, hit: hitOf(sh), css: ICO.shove, off: !mine || !sh || (!sh.ok && sh.reason !== 'range') || !!(ws && ws.far), tip: ws && !ws.far ? ws.tip : 'Dans le feu, l\'eau ou contre un mur : il le paie' });
   L.push({ key: 'use', grp: 'use', label: 'Utiliser', ap: C.AP_FLOOR_ACTION, icon: 'icon_bag', off: !mine || ap < C.AP_FLOOR_ACTION, tip: 'L\'objet rapide (soin, potion, vivres)' });
-  return (T.list = L);
+  if (!cb.sfm) return (T.list = L); T.plan.legend = SF_LEGEND; T.list = sfList(s, me, tg, L, { mine, ap, ps, ammo: !!w.ammo, shove: L.find((x) => x.key === 'shove') }); T.list.do = mine ? null : pickBreath.doing(s); return T.list; // les réponses du Souffle (sf_pick.js)
 }
 
 // Tous les gestes du tour (main.hudView -> ui_hud -> act_pick.pickCombat).

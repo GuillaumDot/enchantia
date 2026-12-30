@@ -8,6 +8,7 @@ import { isDown } from './combat_body.js';
 import { bodyLine } from './combat_fx.js';
 import { talkLine, talkBark } from './restraint_fx.js'; import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
 import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js'; import { heftLine } from './arm_heft.js'; import { plateOf } from './ui_plate.js';
+import { drawBreathUi, breathLine, breathOpening } from './sf_ui.js'; // Le Souffle : jetons lus, élan, anneau d'appui
 
 const N = {}, M = {}, _h = {}, _v = new THREE.Vector3(), MAX = 16, CHIPS = 7, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit',
@@ -23,6 +24,7 @@ export function combatName(s, i) {
     return n.bitFlags & 256 ? beastName(n, s.ext[j]) : ROLE[npcRole(n, s.ext[j])] || 'Inconnu';
   });
 }
+const H = { name: (s, i) => combatName(s, i), side: (s, i) => side(s, i) };
 const side = (s, i) => (i === s.playerIdx ? 'me' : foes(s, s.playerIdx, i) ? 'foe' : 'ally'); // camps : relations.js (garde alliée, rancune)
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 
@@ -77,7 +79,7 @@ function drawRings(app, U, s, cb, F, t) {
     const i = cb.slots[j], n = getNpc(s, i, N), m = meshes.get(n.entityId); if (!m || !(n.bitFlags & 1)) continue;
     const r = U.rings[k++], now = j === cb.turn, aimed = i === F.target || i === F.aim, pulse = now ? 1.12 + Math.sin(t * 6) * 0.1 : aimed ? 1.05 + Math.sin(t * 9) * 0.06 : 0.9;
     r.visible = true; r.position.set(m.position.x, m.position.y + 0.06, m.position.z); r.scale.setScalar(pulse);
-    r.material.color.setHex(aimed && i !== s.playerIdx ? 0xff7a30 : COL[side(s, i)]); r.material.opacity = now || aimed ? 0.95 : 0.5;
+    const tone = cb.sfm ? drawBreathUi.tone(s, i) : 0; r.material.color.setHex(tone || (aimed && i !== s.playerIdx ? 0xff7a30 : COL[side(s, i)])); r.material.opacity = now || aimed || tone ? 0.95 : 0.5;
     r.rotation.y = Math.atan2(FACE[faceOf(s, i)][0], FACE[faceOf(s, i)][1]); // l'anneau s'ouvre dans le dos : c'est là qu'il faut frapper
   }
   for (; k < MAX; k++) U.rings[k].visible = false;
@@ -96,7 +98,8 @@ export function drawCombatUi(app, dt, F) {
   const U = ui(app); if (!U) return false;
   const s = app.state, cb = s.combat, t = (U.time = (U.time || 0) + dt);
   U.root.classList.toggle('on', !!cb); if (!cb) { U.key = ''; F.aim = -1; }
-  else drawInit(U, s, cb);
+  else if (cb.sfm) drawBreathUi.chips(app, U, s, cb, H); else drawInit(U, s, cb);
+  drawBreathUi(app, dt, F, U, H);
   drawRings(app, U, s, cb, F, t);
   const im = cb && F.phase === 'act' && U.intent && U.intent.a === F.cur && app.ctx.entityMeshes.get(F.cur + 1);
   U.tag.classList.toggle('on', !!im); U.tagOn = im ? F.cur + 1 : 0; if (im) U.tag.dataset.side = side(s, F.cur);
@@ -118,7 +121,7 @@ function startLine(s, P) {
 export function combatBanner(app, e, end) {
   const U = ui(app); if (!U) return false; const s = app.state;
   let big = '', small = '', kept = false;
-  if (e.t === 'combat_start') { [big, small] = startLine(s, s.combat && s.combat.pre); U.open = [big, small]; }
+  if (e.t === 'combat_start') { [big, small] = s.settings.souffle ? breathOpening(s, s.combat && s.combat.pre, (i) => combatName(s, i)) : startLine(s, s.combat && s.combat.pre); U.open = [big, small]; }
   else if (e.t === 'turn' && U.open) { [big, small] = U.open; if (e.player) small += (small ? ' ' : '') + 'À vous.'; U.open = null; kept = true; } // le premier tour ne masque pas qui a pris l'avance
   else if (e.t === 'nomercy') { big = 'Pas de quartier !'; small = `${combatName(s, e.idx)} refuse votre reddition : battez-vous, ou fuyez.`; } // surrender.js
   else if (e.t === 'combat_end') { const p = getNpc(s, s.playerIdx, N); if (!e.rounds && !(end && end.k === 'ceded')) return false; const w = end && taleWords(end); big = w ? w.title : p.bitFlags & 1 ? 'Combat terminé' : 'Défaite'; small = w ? w.sub : ''; }
@@ -133,7 +136,7 @@ export function combatBanner(app, e, end) {
 function line(s, e) {
   const A = (i) => combatName(s, i), me = (i) => i === s.playerIdx, vs = (a, d, you, he) => (me(a) ? `${A(a)} ${you} ${A(d)}` : me(d) ? `${A(a)} vous ${he}` : `${A(a)} ${he} ${A(d)}`); // « le loup vous touche »
   if (e.t === 'hit') return [me(e.a) ? 'me' : side(s, e.a), `${vs(e.a, e.d, 'touchez', 'touche')}${PART[e.part] || ''} : ${e.dmg}${e.crit ? ' — CRITIQUE' : ''}`];
-  if (e.t === 'miss') { if (!guarding(s, e.d)) return ['dim', vs(e.a, e.d, 'ratez', 'rate')]; const g = guardUp(s, e.d); return [me(e.d) ? 'me' : 'dim', `${A(e.d)} ${me(e.d) ? g.you : g.he} le coup${me(e.a) ? '' : ' de ' + A(e.a)}`]; } // la Parade a tenu : bloqué, paré, esquivé (guard_up.js)
+  if (e.t === 'miss') { if (e.far) return ['dim', `${A(e.a)} ${me(e.a) ? 'frappez' : 'frappe'} dans le vide`]; if (!guarding(s, e.d)) return ['dim', vs(e.a, e.d, 'ratez', 'rate')]; const g = guardUp(s, e.d); return [me(e.d) ? 'me' : 'dim', `${A(e.d)} ${me(e.d) ? g.you : g.he} le coup${me(e.a) ? '' : ' de ' + A(e.a)}`]; } // la Parade a tenu : bloqué, paré, esquivé (guard_up.js)
   if (e.t === 'block') return [me(e.d) ? 'me' : 'dim', `${e.by === 'shield' ? (me(e.d) ? 'Votre bouclier pare' : `Le bouclier (${A(e.d)}) pare`) : me(e.d) ? 'Votre casque amortit' : `Le casque (${A(e.d)}) amortit`} : −${e.saved}`];
   if (e.t === 'shove') return [me(e.a) ? 'me' : side(s, e.a), e.ok ? `${vs(e.a, e.d, 'poussez', 'pousse')}${INTO[e.into] || ''}` : `${A(e.d)} ${me(e.d) ? 'tenez' : 'tient'} bon face à la poussée`];
   if (e.t === 'guard') return [me(e.idx) ? 'me' : 'dim', `${A(e.idx)} ${me(e.idx) ? 'levez' : 'lève'} ${me(e.idx) ? 'votre' : 'sa'} garde`];
@@ -147,7 +150,7 @@ function line(s, e) {
   if (e.t === 'death') return ['dead', e.late ? (me(e.idx) ? 'Personne ne vous a relevé.' : `${A(e.idx)} ne se relèvera pas.`) : me(e.idx) ? 'Vous tombez.' : `${A(e.idx)} est mort.`];
   if (e.t === 'sever') return ['dead', `${A(e.idx)} perd ${LIMB[e.limb] || 'un membre'} !`];
   if (e.t === 'intent_ai') return [side(s, e.a), `${A(e.a)} ${e.kind === 'attack' ? 'attaque' : e.kind === 'parley' ? 'retient ses coups contre' : 's\'approche de'} ${me(e.d) ? 'vous' : A(e.d)}${e.kind === 'attack' ? ` (${e.hit}%)` : ''}`];
-  return talkLine(s, e, A, me) || bodyLine(s, e, A, me); // blessures, réactions, sol : combat_fx.js
+  return talkLine(s, e, A, me) || breathLine(s, e, A, me) || bodyLine(s, e, A, me); // blessures, réactions, sol : combat_fx.js
 }
 
 export function combatLog(app, e) {
@@ -171,7 +174,7 @@ export function showAim(app, o) {
     const pv = o.pv, more = [o.blk ? `🛡 pare <b>${o.blk}%</b>` : '', heftLine(pv), ...(pv.notes || []), pv.read].filter(Boolean);
     h = `<b class="${side(s, o.idx)}">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span><br>`
       + (o.plan && o.plan.n ? (o.plan.k === 'join' ? `Y aller et frapper : <b>${o.plan.ap} PA</b>` : `<em>Trop loin pour frapper ce tour</em>`) : pv.reason && pv.reason !== 'ap' ? `<em>${pv.reason === 'range' && o.melee ? 'Trop loin : il faut être côte à côte' : REASON[pv.reason] || pv.reason}${pv.reason === 'range' ? ` (${o.dist} cases)` : ''}</em>`
-        : `<b>${pv.hit}%</b> · <b>${pv.min}–${pv.max}</b> dégâts · ${pv.reason === 'ap' ? `<em>${pv.ap} PA requis</em>` : `<b>${pv.ap} PA</b>`}${more.length ? `<br><i class="kn-read">${more.join(' · ')}</i>` : ''}`)
+        : `<b>${pv.hit}%</b> · <b>${pv.min}–${pv.max}</b> dégâts · ${pv.reason === 'ap' ? `<em>${pv.ap} PA requis</em>` : s.combat && s.combat.sfm ? '' : `<b>${pv.ap} PA</b>`}${more.length ? `<br><i class="kn-read">${more.join(' · ')}</i>` : ''}`)
       + (o.mine && !o.fight ? '<br><small>Retouchez pour engager le combat</small>' : wait);
   } else if (o.kind === 'mate') { // un des vôtres : son état, son ordre
     h = `<b class="ally">${combatName(s, o.idx)}</b> <span>PV ${o.hp}/${o.maxHp}</span>${o.bleed ? ' <em>saigne</em>' : ''}<br>${o.order ? `Ordre : <b>${(ORDERS.find((q) => q.k === o.order) || ORDERS[0]).label.replace('…', '')}</b><small>${o.inn ? '' : ' · loin de la mêlée'} · retouchez : ses ordres</small>` : `<small>${o.inn ? 'Il se bat à vos côtés' : 'Il ne prend pas part au combat'}</small>`}`;

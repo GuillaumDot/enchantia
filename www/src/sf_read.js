@@ -12,7 +12,7 @@ import { elanOf } from './sf_mods.js';
 import { mistAt } from './strait.js';
 
 const FL = MATH_CAPS.FLAGS, A0 = {}, B0 = {};
-export const SIGHT = Object.freeze({ base: 26, rank: 9, lvl: 0.45, traque: 0.25, seen: 7, seenMax: 28, night: 16, mist: 14, far: 3, tired: 10, elan: 3, sly: 0.35, wait: 14, spread: 26, at: [30, 52, 82] });
+export const SIGHT = Object.freeze({ base: 36, rank: 9, lvl: 0.45, traque: 0.25, seen: 7, seenMax: 28, night: 16, mist: 14, far: 3, tired: 10, elan: 3, sly: 0.35, wait: 14, spread: 26, at: [30, 52, 82] });
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
 
 // Clarté (0-100) avec laquelle me lit t.

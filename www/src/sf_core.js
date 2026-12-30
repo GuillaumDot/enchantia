@@ -94,7 +94,7 @@ function go(s, i, a) {
 // Le geste porte.
 function blow(s, i, a) {
   const cb = s.combat, br = cb.br, t = a.t, T = br.A[t], k = a.k; a.st = 'done'; a.at = 1e9; a.did = 1;
-  if (!ATT[k]) { const r = execAction(s, i, a.act); if (!r.ok) ev(s, 'sf_void', { idx: i, k, why: r.reason }); return; }
+  if (!ATT[k]) { if (!a.act) return; const r = execAction(s, i, a.act); if (!r.ok) ev(s, 'sf_void', { idx: i, k, why: r.reason }); return; }
   if (!alive(s, t)) return; if (far(s, i, a)) { ev(s, 'miss', { a: i, d: t, part: 0, sf: k, far: 1 }); if (!armOf(s, i).ammo) addElan(s, i, -1, 'vide'); return; } // il n'est plus là
   const rep = T && !T.cut ? T.k : T ? 'wait' : '', melee = !armOf(s, i).ammo && k !== 'shoot', mr = meet(k, rep);
   if (melee && T && T.t === i && T.st === 'blow' && PLAY[actOf(s, t, T).kind] && Math.abs(T.at - br.t) <= SF.clash && !armOf(s, t).ammo && k !== 'shove' && T.k !== 'shove' && crossed(s, i, t)) return;

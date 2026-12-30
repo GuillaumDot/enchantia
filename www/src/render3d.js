@@ -178,9 +178,9 @@ export function renderFrame(ctx, snap, dt, s = null) {
 // Environnement par frame (appelé par main) : uniforms globaux, caméra cinématique, lumière Z1-Z5, fondus. Hors liste d'exports figée.
 renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   ctx.grid = s.grid; ctx.state = s; ctx.combatOn = !!s.combat; // ctx.state : l'humidité du sol nourrit la flore (flora_hydro.js, lu par gfx_flora au prochain syncChunks)
-  stepPerf(ctx, dt, (t) => { setQualityTier(ctx, t); s.settings.low = t; }); // garde 60 FPS : baisse auto du Tier, pour cette partie seulement (le choix du joueur, settings.tier, ne bouge pas)
+  const rdt = dt / (ctx.bk || 1); stepPerf(ctx, rdt, (t) => { setQualityTier(ctx, t); s.settings.low = t; }); // garde 60 FPS : baisse auto du Tier, pour cette partie seulement (le choix du joueur, settings.tier, ne bouge pas)
   updateWorldUniforms(s, dt);
-  updateCamera.frame(ctx, s, p); if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, dt, shake)) resize(ctx);
+  updateCamera.frame(ctx, s, p); if (updateCamera(ctx, p.gridX * 2, p.gridY * 2, rdt, shake)) resize(ctx); // temps réel même quand le monde ralentit (Le Souffle)
   updateLighting(ctx, s, p.zone || 1, dt);
   if ((p.zone | 0) !== ctx.lastZone) { ctx.lastZone = p.zone | 0; preloadZone(ctx.lastZone || 1); } // décors .glb de la nouvelle région
   const g = ctx.terrain.material.userData.uGrid.value; g.w += ((s.combat ? (ctx.cine && ctx.cine.on ? 0.08 : s.combat.slots[s.combat.turn] === s.playerIdx ? 0.28 : 0.08) : 0) - g.w) * Math.min(1, dt * 6 / ((ctx.cine && ctx.cine.app.tk) || 1)); g.x = p.gridX * 2; g.y = p.gridY * 2; GLOBAL_UNIFORMS.uFocus.value.copy(ctx.focus); // grille orange en combat, légère à mon tour, presque rien pendant celui des autres, effacée le temps d'un plan, au rythme de la caméra même au ralenti

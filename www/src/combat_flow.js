@@ -14,7 +14,7 @@ import { fightPlan } from './fight_ai.js'; import { isMate, orderOf } from './sq
 import { foes, inParty, stillFighting } from './relations.js';
 import { armOf } from './combat_body.js'; import { famOf } from './fight_style.js';
 import { moveRisk } from './combat_react.js';
-import { planMove, planStrike } from './ap_plan.js'; import { stepBreath } from './sf_flow.js'; // Le Souffle : tout le monde joue ensemble (réglage « Combat au souffle »)
+import { planMove, planStrike } from './ap_plan.js'; import { stepBreath } from './sf_flow.js'; import { feedBreathUi } from './sf_ui.js'; // Le Souffle : tout le monde joue ensemble (réglage « Combat au souffle »)
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, D = {};
 export const PACE = { start: 0.6, telegraph: 0.9, attack: 0.75, move: 0.3, step: 0.26, empty: 0.7, guard: 14, mate: 0.55, next: 0.35, loose: 0.8 }; // loose : la flèche part avant qu'on bande l'arc pour la suivante ; mate : part du temps que prend le tour d'un compagnon ; next : il change de cible
@@ -144,7 +144,7 @@ const HS = { hit: 0.07, crit: 0.13, kill: 0.17 }; // hit-stop gradué (s)
 
 // Appelé avec chaque lot d'événements (main.onEvents) : journal, bannières, orientation des combattants, hit-stop.
 export function feedCombatEvents(app, ev) {
-  const s = app.state, meshes = app.ctx && app.ctx.entityMeshes, end = feedTale(app.tale || (app.tale = {}), s, ev); let stop = 0, late = 0; // le récit du combat : son bilan à la fin (ui_fight_end.js)
+  const s = app.state, meshes = app.ctx && app.ctx.entityMeshes, end = feedTale(app.tale || (app.tale = {}), s, ev); let stop = 0, late = 0; feedBreathUi(app, ev); // le récit du combat : son bilan à la fin (ui_fight_end.js)
   for (const e of ev) {
     if (e.t === 'hit' || e.t === 'miss') {
       const a = meshes && meshes.get(e.a + 1), m = meshes && meshes.get(e.d + 1);

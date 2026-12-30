@@ -1751,14 +1751,17 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> souffle : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow'); ALL.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow');
+CORE.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick'); ALL.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_ui', 'sf_keys');
 Object.assign(EXPORTS, {
   sf_moves: 'MOVES ATT DEF CUTS MEET meet worthOf BEAST_FR PACT STYLES',
   sf_mods: 'ELAN breathOf elanOf elanWord addElan habit replyOf moveOf sfMods canAct',
   sf_read: 'SIGHT clarity readOf tellOf isThreat isGuarded',
   sf_mind: 'MIND styleOf targetOf guess pickMove intend famWord armFam',
   sf_core: 'SF openBreath heroIn answer commit beatOf aside advance closeBreath runBreath',
-  sf_flow: 'SFF sfAnswer sfPress sfSkip stepBreath' });
+  sf_flow: 'SFF sfAnswer sfPress sfSkip stepBreath',
+  sf_pick: 'SFICO ORDER SF_LEGEND advice sfList SOUFFLER pickBreath',
+  sf_ui: 'readWord drawBreathUi breathLine feedBreathUi breathOpening',
+  sf_keys: 'sfKey' });
 // <<< souffle
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
