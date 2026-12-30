@@ -73,7 +73,7 @@ function crowd(s, it, dt) {
   const all = L.some((i) => (T.G.get(i) || {}).all); if (all) settle(s, T, L, m, dt);
   for (const i of L) {
     const q = T.G.get(i); if (!q) continue; const n = getNpc(s, i, N); if (all && dt < q.go) q.go = leave(s, n, q); if (dt < q.go) continue; if (!(n.bitFlags & FL.ALIVE)) { T.G.delete(i); continue; } // il a bougé depuis l'appel : on compte d'où il est
-    if (q.role === 'accused' || q.role === 'post') free(s, i, n, it);
+    if (q.role === 'accused' || q.role === 'post') { if ((s.ext[i] || {}).peer) { stand(s, i, n, q); continue; } free(s, i, n, it); }
     if (aboard(s, i)) { const c = cartsOf(s).find((o) => o.id === s.ext[i].lift[0]); if (c) alight(s, c, i, 'here'); } // il a oublié l'heure : il saute de la charrette
     if (cheb(n.gridX, n.gridY, q.x, q.y) <= 2) continue; const unseen = blind || cheb(realX(n.gridX), n.gridY, hx, hy) > NEAR; if (!unseen) continue; // il marche de lui-même
     if (upOf(s, i)) { goDown(s, i); continue; } // du haut du rempart, par l'escalier
@@ -88,6 +88,8 @@ function edge(s, q, n, hx, hy) {
   for (let k = L; k > 4; k--) { const x = Math.round(q.x + dx / L * k), y = Math.round(q.y + dy / L * k); if (cheb(x, y, hx, hy) <= NEAR - 2) return freeAt(s, x, y); }
   return null;
 }
+// L'invité d'une île ouverte (online_host.js) ne se laisse pas mener par l'emploi du temps : la garde l'amène à sa place, et il y reste tenu.
+function stand(s, i, n, q) { if (!(n.bitFlags & FL.PRISON) || cheb(n.gridX, n.gridY, q.x, q.y) > 1) setNpc(s, i, { gridX: q.x, gridY: q.y, bitFlags: (n.bitFlags | FL.PRISON) & ~FL.ASLEEP }); }
 function free(s, i, n, it) { // l'accusé quitte sa cellule, encadré : ni verrou ni fuite tant qu'on le juge
   if (!(n.bitFlags & FL.PRISON)) return; const e = s.ext[i], out = crowd.out && crowd.out(s, i, it);
   delete e.go; setNpc(s, i, { bitFlags: n.bitFlags & ~(FL.PRISON | FL.ASLEEP), ...(out ? { gridX: out[0], gridY: out[1] } : {}) }); if (s.rt) s.rt[i] = undefined;

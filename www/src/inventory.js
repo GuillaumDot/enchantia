@@ -123,7 +123,7 @@ Object.assign(listInventory, { take, owned, carried }); // pour qui passe un obj
 export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   const info = itemInfo(key); if (!info.use) return { ok: false, reason: 'not_usable' };
   if (info.use === 'Lire' || info.use === 'Écrire') return { ok: true, key, read: info.use === 'Lire', write: info.use === 'Écrire', text: '' }; // ouvre la fenêtre de lecture (ui_read.js)
-  if (info.use === 'Lancer') { const r = useItem.cast ? useItem.cast(s, idx, key) : { ok: false, text: '' }; carried(s, idx); return r; } // un sort (spell_out.js)
+  if (info.use === 'Lancer') { if (s.net || (s.ext[idx] || {}).peer) return { ok: false, key, text: 'Sur l\'île d\'un ami, la magie se tait.' }; const r = useItem.cast ? useItem.cast(s, idx, key) : { ok: false, text: '' }; carried(s, idx); return r; } // un sort (spell_out.js)
   if (info.use === 'Ajuster') { const r = fitProsthesis(s, idx, key); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // prothèse posée sur le membre perdu (combat_body.js)
   if (isCloth(key)) return wearItem(s, idx, key); // l'habit s'enfile ou s'ôte, il reste au sac (textile.js)
   if (info.use === 'Poser') { const r = placeCampfire.any(s, idx, key); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // pose devant soi (camp.js)

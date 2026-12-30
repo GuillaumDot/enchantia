@@ -129,7 +129,7 @@ function elemOne(f) { // feux du moteur hors des feux de camp (herbe, broussaill
 export function stepFire(ctx) { // après updateSetPieces (Y des décors résolu) ; 8 feux les plus proches de la caméra
   const F = ctx.fireFx; if (!F) return 0;
   const f = ctx.focus, fires = ctx.fires, base = ctx.fireBase | 0, C = F.cand, s = ctx.state;
-  const W = ctx.below, off = (x, z) => W && !(x > W.x0 && x < W.x1 && z > W.z0 && z < W.z1); let n = 0, fc = base; // à la cave : aucun feu du dehors
+  const W = ctx.twin && ctx.twin.on ? null : ctx.below, off = (x, z) => W && !(x > W.x0 && x < W.x1 && z > W.z0 && z < W.z1); let n = 0, fc = base; // à la cave : aucun feu du dehors
   for (let j = 0; j < base && n < 64; j++, n++) { C[n * 6] = fires[j * 3]; C[n * 6 + 1] = fires[j * 3 + 1] - 0.2; C[n * 6 + 2] = fires[j * 3 + 2]; C[n * 6 + 3] = 1; C[n * 6 + 4] = 1; C[n * 6 + 5] = lifeAt(s, fires[j * 3], fires[j * 3 + 2]); if (off(fires[j * 3], fires[j * 3 + 2])) C[n * 6 + 1] = -99; }
   const wf = s && s.wt && s.wt.fires; if (wf && wf.size) { ELEM.F = F; ELEM.f = f; ELEM.h = ctx.hmap; ELEM.n = n; ELEM.base = n; wf.forEach(elemOne); n = ELEM.n; }
   for (const q of F.sp) { // q.life : un feu qu'on a laissé mourir (foyer détruit : gfx_foyer.js) ; absent : plein feu

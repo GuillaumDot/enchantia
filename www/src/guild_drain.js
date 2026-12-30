@@ -26,12 +26,12 @@ export function plankOf(s, town, rm) {
 const near = (s, p, r, f) => { const x = surfX(p.gridX); for (const T of SETTLEMENTS) { if (!DEN.towns.test(T.kind) || cheb(T.x, T.y, x, p.gridY) > (T.r | 0) + 16) continue; const G = guildOf(s, T.id), rm = G && denRoom(G.r), c = rm && plankOf(s, T.id, rm); if (c && cheb(c[0], c[1], p.gridX, p.gridY) <= r) return f(G, rm, c); } return null; };
 
 // Au fond (findDrain.more) : le geste devant les planches, pour qui connaît le repaire.
-export const findPlank = (s, p) => near(s, p, 1, (G, rm, c) => (denKnown(s, G) ? { kind: 'drain', sub: 'den', id: 'drden', rid: rm.id, label: 'Entrer', name: DEN.pin, x: c[0], y: c[1], dist: cheb(c[0], c[1], p.gridX, p.gridY), tier: PRIO.door } : null));
+export const findPlank = (s, p) => (s.net ? null : near(s, p, 1, (G, rm, c) => (denKnown(s, G) ? { kind: 'drain', sub: 'den', id: 'drden', rid: rm.id, label: 'Entrer', name: DEN.pin, x: c[0], y: c[1], dist: cheb(c[0], c[1], p.gridX, p.gridY), tier: PRIO.door } : null))); // un invité entre au repaire avec son hôte
 findPlank.near = near; // le rendu (gfx_plank.js)
 const train = (s, idx) => { if (s.squad) { s.squad.tr = null; s.squad.fk = ''; } return useMine.train ? useMine.train(s, idx, true) : []; }, move = (s, i, x, y) => { setNpc(s, i, { gridX: x, gridY: y }); if (zoneGraph.stamp) zoneGraph.stamp(s, i); if (s.rt && i !== s.playerIdx) s.rt[i] = undefined; };
 // Entrer par-dessous (useDrain.more), avec les siens : on débouche au pied de l'échelle de la cave.
 export function pushPlank(s, idx, it) {
-  if (it.sub !== 'den') return null; const rm = roomById(it.rid); if (!rm || !rm.stair) return { ok: false, text: 'Un mur, rien d\'autre.' }; const L = train(s, idx), { x, y } = rm.stair;
+  if (it.sub !== 'den') return null; if (idx !== s.playerIdx) return { ok: false, text: '' }; const rm = roomById(it.rid); if (!rm || !rm.stair) return { ok: false, text: 'Un mur, rien d\'autre.' }; const L = train(s, idx), { x, y } = rm.stair;
   move(s, idx, x, y); for (const i of L) move(s, i, rm.in[0], rm.in[1]); if (!setLevel.climb(s, rm, DEN.k)) { const z = landing(s, idx, it.x, it.y); move(s, idx, z[0], z[1]); for (const i of L) move(s, i, z[0], z[1]); return { ok: false, text: 'Les planches sont clouées.' }; }
   if (useMine.train && useMine.train.back) useMine.train.back(s); return { ok: true, text: DEN.pin }; // le cheval laissé à la bouche vient l'attendre devant la grange
 }

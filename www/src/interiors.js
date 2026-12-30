@@ -149,7 +149,7 @@ export function doorLink(x0, y0, x, y) {
 const ground = (r) => (r.levels ? r.levels.get(0).items : r.items);
 export function roomSpots(r, use) { const out = []; for (const it of ground(r)) if (it.use === use) out.push([it.cx, it.cy]); return out; }
 roomSpots.all = (r, use) => { const out = roomSpots(r, use); for (const f of r.floors || []) for (const it of level(r, f.k).items) if (it.use === use) out.push([it.cx, it.cy, f.k]); return out; };
-roomSpots.jail = (r, i) => { const A = roomSpots.all(r, 'bed'), L = A.filter((c) => (c[2] | 0) < 0), B = L.length ? L : A.slice(0, 1), c = B[i % B.length]; return c ? [roomAt.x(r, c[0], c[2] | 0), c[1]] : [roomAt.x(r, r.in[0], 0), r.in[1]]; }; // la paille d'un condamné : au cachot s'il y en a un (case écrite)
+roomSpots.jail = (r, i, shown) => { const A = roomSpots.all(r, 'bed'), L = A.filter((c) => (shown ? (c[2] | 0) === (r.lv | 0) : (c[2] | 0) < 0)), B = L.length ? L : A.slice(0, 1), c = B[i % B.length]; return c ? [roomAt.x(r, c[0], c[2] | 0), c[1]] : [roomAt.x(r, r.in[0], 0), r.in[1]]; }; // la paille d'un condamné : au cachot s'il y en a un (case écrite) ; shown : au niveau montré (l'invité d'une île ouverte ne voit que lui)
 export function roomNook(r) { const I = ground(r), it = I.find((q) => q.use === 'hearth') || I.find((q) => q.use && q.use !== 'bed' && q.use !== 'seat') || I.find((q) => q.use); return it ? [it.cx, it.cy] : [r.x, r.y]; }
 // Repère de la pièce -> monde (cases), avec le même miroir que plan() : décor posé par decor.js. (nx, nz) = direction locale
 // (normale d'un mur vers la pièce) rendue en angle du rendu (rotation.y : +Z du modèle tourné vers elle).

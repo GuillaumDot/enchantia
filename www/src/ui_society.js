@@ -9,13 +9,14 @@ import { fadeTransition } from './gfx_camera.js';
 import { hapticTap } from './native_bridge.js';
 import { soc, PLACES, reputeOf, standing, STAND_FR, deedLine, placeName, placeAt, DEEDS } from './repute.js';
 import { jailMenu, jailChoose, wantedLevel } from './justice.js';
+import { exileDue } from './law_settle.js';
 import { terror, ashLine, ASH_FR, ashStage } from './ashes.js';
 import { LAW_LINE, lawEnter, renderLaws } from './ui_laws.js';
 import { AMITY_TOAST } from './amity_lines.js';
 import { MERC_TOAST } from './merc_lines.js';
 
 const N = {}, LVL = ['', 'tapage', 'vol', 'crime de sang'], KEYS = Object.keys(DEEDS), FACTIONS = [['g', 'La garde'], ['m', 'Les marchands'], ['o', 'Les hors-la-loi']];
-const MOVED = { jailed: 1, released: 1, jailbreak: 1, expelled: 1 }; // le héros a été déplacé : fondu au noir, décor recalé
+const MOVED = { jailed: 1, released: 1, jailbreak: 1, expelled: 1, worked: 1 }; // le héros a été déplacé : fondu au noir, décor recalé
 const mineKid = (s, i) => ((s.ext[s.playerIdx] || {}).children || []).includes(i);
 const LINE = {
   deed: (s, e) => deedLine(e.kind, e.n, e.lvl),
@@ -98,7 +99,7 @@ export function renderRepute(el, app) {
   h('p', 'muted', top, 'Ici, nul ne juge ce qu\'il n\'a pas vu. Un témoin vivant parle ; les nouvelles voyagent au pas des charrettes.');
   if (T >= 10 || S.king) h('p', 'so-ash', top, `Terreur de l'île : ${T}/100${ashStage(s) ? ' — ' + ASH_FR[ashStage(s)] : ''}. ${ashLine(s)}`);
   if (S.cr.length) h('p', 'so-warn', top, `${S.cr.length > 1 ? S.cr.length + ' témoins courent' : 'Un témoin court'} prévenir la garde. Il est encore temps de fuir… ou de le faire taire.`);
-  for (const k in S.law) { const L = S.law[k]; if (L[0] || L[4]) h('p', 'so-warn', top, `${placeName(+k)} : ${L[0] ? LVL[L[0]] : 'soupçon'}${L[1] ? ` — ${L[1]} c à payer` : ''}${L[4] && L[0] <= 1 ? ' (la garde voudra te fouiller)' : ''}`); else if (L[3] >= s.day) h('p', 'so-warn', top, `${placeName(+k)} : banni jusqu'à demain.`); }
+  for (const k in S.law) { const L = S.law[k]; if (L[0] || L[4]) h('p', 'so-warn', top, `${placeName(+k)} : ${L[0] ? LVL[L[0]] : 'soupçon'}${L[1] ? ` — ${L[1]} c à payer` : ''}${L[4] && L[0] <= 1 ? ' (la garde voudra te fouiller)' : ''}`); else if (L[3] >= s.day) h('p', 'so-warn', top, `${placeName(+k)} : ${L[3] - s.day > 1 ? `banni encore ${L[3] - s.day} jours (y revenir : ${exileDue(L[3] - s.day).fine} c, ou la geôle)` : 'banni jusqu\'à demain'}.`); }
   if (w >= 3 && p.bountyOrDebt > 0) h('p', 'so-warn', top, `Ta tête vaut ${p.bountyOrDebt} c. Les gardes te cherchent sur les routes.`);
   const by = {}; for (const r of S.ru) { const o = by[r[4]] || (by[r[4]] = { bad: 0, d: {} }), d = Math.max(1, r[3] - s.day); (o.d[d] = o.d[d] || []).push(placeName(r[0])); if (KEYS[r[5]] && DEEDS[KEYS[r[5]]][2]) o.bad = 1; }
   for (const k in by) h('p', 'muted', top, `${placeName(+k)}, ${by[k].bad ? 'un méfait' : 'un bienfait'} : la nouvelle fait route. ` + Object.keys(by[k].d).map((d) => `${+d === 1 ? 'Demain' : 'Dans ' + d + ' jours'} : ${by[k].d[d].join(', ')}`).join(' · ') + '. Tu peux encore la devancer.'); // une ligne par origine, pas une par destination

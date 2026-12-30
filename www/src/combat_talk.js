@@ -62,7 +62,7 @@ function lineOf(s, idx, t, k) {
 // Exécute ; les PA sont déjà débités par combat.execAction.
 export function talkExec(s, cb, slot, idx, act, pv) {
   const k = act.kind, t = act.targetIdx;
-  if (k === 'yield') { const r = plead(s, idx); if (!r.no && slot >= 0) cb.ap[slot] = 0; return r; } // accepté : son tour s'achève ; refusé : il lui reste ses PA (surrender.js)
+  if (k === 'yield') { const r = plead(s, idx, idx === s.playerIdx ? -1 : t); if (!r.no && slot >= 0) cb.ap[slot] = 0; return r; } // accepté : son tour s'achève ; refusé : il lui reste ses PA (surrender.js)
   const ok = s.rng() * 100 < pv.hit, line = lineOf(s, idx, t, k), ev = { t: 'talk', k, a: idx, d: t, ok, line, fx: '', tick: s.tick };
   setNpc(s, idx, { actionAnim: 2, targetId: t + 1 });
   if (k === 'trick' && s.rng() * 100 < TALK.backfire) { ev.fx = 'backfire'; ev.ok = false; stun(s, idx, TALK.frost); s.events.push(ev); return { ok: true, hit: false, kind: k }; } // le tracé se retourne

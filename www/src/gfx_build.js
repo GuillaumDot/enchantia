@@ -144,7 +144,7 @@ const pivot = (o, name) => (o.userData.piv && o.userData.piv.name === name ? o.u
 export function stepBuild(ctx, s, p, dt) { // par frame : pivots ; 2 fois par seconde : objets autour du joueur
   const B = state(ctx); B.time += dt;
   if ((B.t += dt) > 0.5 && ctx.hmap) {
-    B.t = 0; B.seen.clear();
+    B.t = 0; B.seen.clear(); const me = p; if (ctx.twin && ctx.twin.on) { p = ctx.twin.p; syncStructures(ctx, B, s, me); syncCorpses(ctx, B, s, me); syncWork(ctx, B, s, me); } // près de la bouche d'une mine : la galerie et le dehors (gfx_twin.js)
     if ((B.ore += 0.5) > 4 || Math.abs(B.cx - p.gridX) + Math.abs(B.cy - p.gridY) > 3) { B.ore = 0; B.cx = p.gridX; B.cy = p.gridY; syncOres(ctx, B, s, p); }
     syncStructures(ctx, B, s, p); syncCorpses(ctx, B, s, p); syncWork(ctx, B, s, p); syncSites(ctx, B, s, p); placeOres(ctx, B); syncPort(ctx, B, s, p); syncWater(ctx, B, s, p); syncRiver(ctx, B, s, p, { want, waterY, groundY }); syncFoyers(ctx, B, s, p, { want, groundY }); syncMercs(ctx, B, s, p, { want, groundY }); leafLitter(ctx, B, s, p);
     for (const [id, o] of B.objs) if (!B.seen.has(id)) drop(ctx, B, id, o);

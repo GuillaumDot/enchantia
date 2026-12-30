@@ -138,17 +138,17 @@ export function renderFrame(ctx, snap, dt, s = null) {
   ctx.time += dt; ctx.frame = (ctx.frame | 0) + 1;
   let cs = 0, xr = 0, xb = 0;
   const fx = ctx.cam ? ctx.cam.focusX : ctx.focus.x, fz = ctx.cam ? ctx.cam.focusZ : ctx.focus.z;
-  const cull = (26 + 24 / ((ctx.cam && ctx.cam.zoomV) || 1.1)) * (ctx.tier === 0 ? 0.8 : 1), cull2 = cull * cull, far2 = cull2 * 1.45; ctx.cull2 = cull2; // ~48 m en vue standard ; au-delà de ~58 m : au repos
+  const cull = (26 + 24 / ((ctx.cam && ctx.cam.zoomV) || 1.1)) * (ctx.tier === 0 ? 0.8 : 1), cull2 = cull * cull, far2 = cull2 * 1.45; ctx.cull2 = cull2; const fo = ctx.twin && ctx.twin.on ? fx + ctx.twin.dx : fx; // fo : vu de la bouche d'une mine, ceux du dehors se comptent depuis leur côté (gfx_twin.js) ; ~48 m en vue standard ; au-delà de ~58 m : au repos
   if (snap) {
     let sepN = 0;
     for (let i = 0; i < snap.count; i++) {
       const mesh = ctx.entityMeshes.get(snap.meta[i * 2]);
       if (!mesh) continue;
-      const u = mesh.userData, tx = snap.pos[i * 3], tz = snap.pos[i * 3 + 2], ax = tx - fx, az = tz - fz;
+      const u = mesh.userData, tx = snap.pos[i * 3], tz = snap.pos[i * 3 + 2], ox = tx > -2048 ? fo : fx, ax = tx - ox, az = tz - fz;
       if ((!mesh.visible || !u.parts) && u.keepVisible !== true && ax * ax + az * az > far2) { if (mesh.visible) sleepWhenHidden(mesh).visible = false; mesh.position.x = tx; mesh.position.z = tz; continue; } // hors champ : ni modèle riggé, ni inertie, ni animation
       const parts = u.parts || prepEntity(mesh);
       stepLocomotion(mesh, tx, tz, dt, ctx.hmap); // vitesse réelle, inertie, rotation lissée, pieds au sol
-      const ex = mesh.position.x - fx, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez; // au-delà de la vue (zoom) ou rentré chez soi (npc_life u.hide) : pas dessiné
+      const ex = mesh.position.x - ox, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez; // au-delà de la vue (zoom) ou rentré chez soi (npc_life u.hide) : pas dessiné
       mesh.visible = u.keepVisible === true || (stepLocomotion.stays(u, (snap.meta[i * 2 + 1] >>> 24) & 1) && !u.hide && d2 < cull2); // tué ce tour-ci : le corps attend l'événement de sa mort, une image plus tard
       const post = Math.max((snap.meta[i * 2 + 1] >> 8) & 3, u.mood === 'stalk' && !u.beast ? 1 : 0), near = mesh.visible && d2 < BUBBLE2; // posture : couché -> prone, accroupi -> crouch (clips du prompt) ; le brigand qui guette marche accroupi (brigand_ambush)
       if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die' && !(u.rig && u.rig.flow)) playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; } // humain riggé : anim_flow lit u.post (marche accroupie, reptation)
@@ -185,7 +185,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   if ((p.zone | 0) !== ctx.lastZone) { ctx.lastZone = p.zone | 0; preloadZone(ctx.lastZone || 1); } // décors .glb de la nouvelle région
   const g = ctx.terrain.material.userData.uGrid.value; g.w += ((s.combat ? (ctx.cine && ctx.cine.on ? 0.08 : s.combat.slots[s.combat.turn] === s.playerIdx ? 0.28 : 0.08) : 0) - g.w) * Math.min(1, dt * 6 / ((ctx.cine && ctx.cine.app.tk) || 1)); g.x = p.gridX * 2; g.y = p.gridY * 2; GLOBAL_UNIFORMS.uFocus.value.copy(ctx.focus); // grille orange en combat, légère à mon tour, presque rien pendant celui des autres, effacée le temps d'un plan, au rythme de la caméra même au ralenti
   trackTransitions(ctx, p.zone || 1, (getCell(s.grid, p.gridX, p.gridY) >> 23) & 1);
-  updateSetPieces(ctx, p.gridX * 2, p.gridY * 2, dt, ctx.onIndoor); stepFire(ctx); // feux vivants : flammes, braises, fumée
+  const q = ctx.twin && ctx.twin.on ? ctx.twin.p : p; updateSetPieces(ctx, q.gridX * 2, q.gridY * 2, dt, ctx.onIndoor); stepFire(ctx); // feux vivants : flammes, braises, fumée
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);
   stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepHeardVfx(ctx.heardVfx, dt, s); stepElemFx(ctx.elemFx, dt, s); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
   updateNpcLife(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks

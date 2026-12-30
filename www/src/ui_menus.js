@@ -8,7 +8,7 @@ import { renderSystem, renderSaveTab, renderDiag, renderMates } from './ui_syste
 import { renderCredits } from './ui_credits.js';
 import { lineage } from './dynasty.js';
 import { renderRepute } from './ui_society.js'; import { renderAlmanac } from './world_fx.js'; import { renderRealm } from './ui_realm.js';
-import { renderZones } from './ui_zones.js';
+import { renderZones } from './ui_zones.js'; import { renderGuests } from './ui_guests.js';
 import { renderCraftMatrix, renderCharcoalMap, renderDomainRegistry, renderFamilyPanel, renderFieldGuide } from './ui_views.js';
 import { attachSeal, petalInfo } from './ui_seal.js'; import { bindBook, leaf, engrave } from './ui_book.js'; import { turnPage } from './ui_flick.js'; import { renderBonds } from './ui_bonds.js'; import { renderLegends } from './ui_legends.js';
 
@@ -21,11 +21,13 @@ const TABS = {
     ['Livre Ancien', [['Chronique', (b, app) => renderRoadBook(b, app.state)], ['Almanach', (b, app) => renderAlmanac(b, app.state)], ['Légendes', (b, app) => renderLegends(b, app.state)], ['Pays', (b, app) => renderZones(b, app, (n, tab) => openWindow(app, n, tab))]]], ['Herbier & Bestiaire', (b, app) => renderFieldGuide(b, app.state)]],
   map: [['Carte au Fusain', (b, app) => renderCharcoalMap(b, app.state, app, (n, q) => { renderZones.show = q; openWindow(app, n); })], ['Quêtes', (b, app) => renderQuestJournal(b, app.state)], ['Royaume', (b, app) => renderRealm(b, app.state)], ['Registre du Fief', (b, app) => renderDomainRegistry(b, app.state)]],
   kin: [['Compagnons', (b, app) => renderMates(b, app)], ['Famille & Foyer', (b, app) => renderFamilyPanel(b, app.state, app.state.playerIdx)],
-    ['Liens', [['Ennemis jurés', (b, app) => renderBonds(b, app, -1)], ['Alliés jurés', (b, app) => renderBonds(b, app, 1)], ['Visages connus', (b, app) => renderBonds(b, app, 0)]]]], // Némésis dans les deux sens (ui_bonds.js)
+    ['Liens', [['Ennemis jurés', (b, app) => renderBonds(b, app, -1)], ['Alliés jurés', (b, app) => renderBonds(b, app, 1)], ['Visages connus', (b, app) => renderBonds(b, app, 0)]]], ['Invités', (b, app) => renderGuests(b, app)]], // Némésis dans les deux sens (ui_bonds.js) ; l'île ouverte aux amis (ui_guests.js)
   sys: [['Réglages', (b, app) => renderSystem(b, app)], ['Sauvegarde', (b, app) => renderSaveTab(b, app)], ['Diagnostic', (b, app) => renderDiag(b, app)], ['Crédits', (b) => renderCredits(b)]] // licences des sons, de la police (ui_credits.js)
 };
+const GUEST = { character: [['Fiche', TABS.character[0][1].slice(0, 2)], TABS.character[1], ['Recettes', TABS.character[2][1][0][1]]], map: TABS.map.slice(0, 1), kin: TABS.kin.slice(-1), sys: TABS.sys.slice(0, 1) }; // chez un ami : ce que l'hôte sait refaire pour son invité
+const tabsOf = (app, name) => (app.state && app.state.net ? GUEST : TABS)[name];
 const NAMES = { character: 'Personnage', map: 'Monde', kin: 'Compagnons', sys: 'Système' };
-const ALIAS = { sheet: ['character', 0, 0], inv: ['character', 1], craft: ['character', 2], book: ['character', 3], zones: ['character', 3, 3], quests: ['map', 1], family: ['kin', 1], bonds: ['kin', 2], settings: ['sys', 0],
+const ALIAS = { sheet: ['character', 0, 0], inv: ['character', 1], craft: ['character', 2], book: ['character', 3], zones: ['character', 3, 3], quests: ['map', 1], family: ['kin', 1], bonds: ['kin', 2], guests: ['kin', 3], settings: ['sys', 0],
   disc: ['character', 0, 1], repute: ['character', 0, 2], forge: ['character', 2, 1], alchemy: ['character', 2, 2], circle: ['character', 2, 3], almanac: ['character', 3, 1], legends: ['character', 3, 2], realm: ['map', 2] }; // [fenêtre, onglet, page]
 let win = null; const LAST = {}; // dernière page lue de chaque fenêtre : les signets rouvrent là où on l'avait laissée
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
@@ -41,7 +43,7 @@ function shell(app) {
   win = { root, nav, tabs, body, close, current: null, app, at: null };
   const go = (k) => (k === 'photo' ? (openWindow(win.app, null), win.app.hud && win.app.hud.seal && win.app.hud.seal.pick('photo')) : openWindow(win.app, k));
   win.seal = attachSeal(close, { onPick: go, onTap: () => !openWindow(win.app, null), info: (k) => petalInfo(win.app.state, k) }); // le même Sceau : toucher = refermer le livre, glisser = aller ailleurs
-  bindBook(win, (d) => { const a = win.at, nx = a && turnPage(TABS[a[0]].map((x) => (typeof x[1] === 'function' ? 1 : x[1].length)), a[1], a[2], d); return !!nx && !!openWindow(win.app, a[0], nx[0], nx[1]); }, () => openWindow(win.app, null));
+  bindBook(win, (d) => { const a = win.at, nx = a && turnPage(tabsOf(win.app, a[0]).map((x) => (typeof x[1] === 'function' ? 1 : x[1].length)), a[1], a[2], d); return !!nx && !!openWindow(win.app, a[0], nx[0], nx[1]); }, () => openWindow(win.app, null));
   return win;
 }
 
@@ -58,7 +60,7 @@ export function openWindow(app, name, tab, page) {
   if (name !== 'sys') app.acted = 1; // première interaction : l'indice (hints.js)
   if (tab == null) { const l = LAST[name] || [0, 0]; tab = l[0]; page = page ?? l[1]; } // fenêtre seule : la page où on l'avait laissée
   page = page | 0;
-  const tabs = TABS[name];
+  const tabs = tabsOf(app, name);
   if (!tabs) return null;
   if (app.pauseGpuForMenu) app.pauseGpuForMenu(true);
   tab = Math.min(tab | 0, tabs.length - 1); const prev = w.at, dir = prev && prev[0] === name ? Math.sign(tab - prev[1] || page - prev[2]) : 0, K = Object.keys(TABS), sig = prev && prev[0] !== name ? Math.sign(K.indexOf(name) - K.indexOf(prev[0])) : 0;

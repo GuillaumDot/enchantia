@@ -23,7 +23,7 @@ export const toneOf = (op) => (op <= TONE.fear ? 'fear' : op <= TONE.cold ? 'col
 export function deedOfDeath(s, idx) {
   const n = getNpc(s, idx, V), e = s.ext[idx] || {};
   if (e.follow || e.tamed || n.faction === 0) return null;
-  if (n.bitFlags & FL.BEAST) return e.farm !== undefined ? 'slay_stock' : isPredator(n, e) || e.boss || (n.beastVar & 3) === 1 ? 'slay_beast' : null;
+  if (n.bitFlags & FL.BEAST) return e.farm !== undefined || e.cart !== undefined || (e.mst >= 0 && e.mst !== s.playerIdx) ? 'slay_stock' : isPredator(n, e) || e.boss || (n.beastVar & 3) === 1 ? 'slay_beast' : null;
   return n.bitFlags & FL.HOSTILE || n.faction >= 2 ? 'slay_bandit' : 'slay_civil';
 }
 

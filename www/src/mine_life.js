@@ -6,7 +6,7 @@ import { hash2D } from './state.js';
 import { ugOf, ugState, oreAt, UGS } from './mine_map.js';
 import { dropAt } from './ground.js';
 import { settle } from './fauna_seed.js';
-import { causesOn } from './causes.js'; import { VEIN } from './zone_goods.js'; import { sideOre } from './zone_res.js';
+import { dwell } from './mine_folk.js'; import { causesOn } from './causes.js'; import { VEIN } from './zone_goods.js'; import { sideOre } from './zone_res.js';
 
 export const MLIFE = Object.freeze({ dead: 55, dry: 35, sacks: 3, seen: 1 }); // sur 100 mines des monts : la voûte tombée ; veine tarie ; sacs par mine
 const h32 = (U, k, seed) => hash2D(U.m.x * 3 + k, U.m.y * 5 - k, seed ^ 0x6d1e) >>> 0;
@@ -26,11 +26,13 @@ function spotIn(s, U, i, k) { const c = ugOf.hall(U, i, k); if (!c) return null;
 
 // Le héros va descendre dans U pour la première fois. Retourne { fate, n (bêtes), sacks } ou null si la mine est déjà connue ou en activité.
 export function peopleMine(s, U) {
-  if (!U || !U.wild || (U.st && U.st[UGS.seen] & MLIFE.seen)) return null; const S = ugState(s, U), fate = fateOf(s, U), at = []; S[UGS.seen] |= MLIFE.seen;
+  if (!U) return null; if (!U.wild || (U.st && U.st[UGS.seen] & MLIFE.seen)) { dwell(s, U, U.wild ? fateOf(s, U) : ''); return null; } // en activité, ou déjà vue : reste à y mettre ceux qui y vivent (mine_folk.js)
+  const S = ugState(s, U), fate = fateOf(s, U), at = []; S[UGS.seen] |= MLIFE.seen;
   for (let k = 0; k < MLIFE.sacks; k++) { const c = spotIn(s, U, k, k === 2 ? 2 : 1); if (c && !at.some((q) => q[0] === c[0] && q[1] === c[1])) { at.push(c); sack(s, U, fate, k, c[0], c[1]); } }
   let n = 0; if (fate === 'dead' && causesOn(s)) { // les goules dorment loin du jour : au fond s'il y en a un, sinon dans la dernière salle
     const c = spotIn(s, U, 1, 2) || spotIn(s, U, 0, 2) || spotIn(s, U, 2, 1) || spotIn(s, U, 1, 1), g = c && settle(s, 'ghoul', { x: c[0], y: c[1] }, U.m.side === 'mont' && U.m.zone > 2 ? 3 : 2); n = g ? g.ids.length : 0; }
+  dwell(s, U, fate);
   s.events.push({ t: 'mine_old', key: U.key, fate, n, tick: s.tick }); return { fate, n, sacks: at.length };
 }
 // Ce que dit la mine à qui y entre (bandeau) : on comprend ce qui s'est passé ici.
-peopleMine.say = (s, U) => (!U || !U.wild ? '' : { dead: 'La voûte est tombée sur l\'équipe. Ça sent la mort.', dry: 'Veine tarie : on est parti sans se retourner.', poor: 'Plus de paie, plus de bras : tout est resté en plan.' }[fateOf(s, U)]);
+peopleMine.say = (s, U) => (!U || !U.wild ? '' : { dead: 'La voûte est tombée sur l\'équipe. Ça sent la mort et le rat.', dry: 'Veine tarie. Des glaneurs grattent encore les piliers.', poor: 'Plus de paie, plus d\'équipe. On pioche ici sans permis.' }[fateOf(s, U)]);

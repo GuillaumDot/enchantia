@@ -18,8 +18,8 @@ import { freeAt } from './crown.js';
 import { bookMoot, mootSpot, personIs, personOfIdx, MOOT } from './moot.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
-export const CRIMES = Object.freeze(['blood', 'theft', 'brawl', 'blade', 'curfew', 'poach', 'magic', 'faith', 'raid', 'treason', 'revolt', 'example', 'arson', 'escape', 'extort']);
-export const CRIME_FR = Object.freeze({ blood: 'avoir versé le sang', theft: 'vol', brawl: 'rixe', blade: 'avoir tiré sa lame dans l\'enceinte', curfew: 'avoir bravé le couvre-feu', poach: 'braconnage', magic: 'sorcellerie', faith: 'blasphème',
+export const CRIMES = Object.freeze(['blood', 'theft', 'brawl', 'blade', 'curfew', 'stock', 'magic', 'faith', 'raid', 'treason', 'revolt', 'example', 'arson', 'escape', 'extort']);
+export const CRIME_FR = Object.freeze({ blood: 'avoir versé le sang', theft: 'vol', brawl: 'rixe', blade: 'avoir tiré sa lame dans l\'enceinte', curfew: 'avoir bravé le couvre-feu', stock: 'avoir tué la bête d\'un autre', magic: 'sorcellerie', faith: 'blasphème',
   raid: 'brigandage', treason: 'trahison', revolt: 'avoir soulevé le bourg', example: 'mendicité et insolence', arson: 'avoir mis le feu', escape: 'avoir fui la geôle', extort: 'avoir rançonné les gens' });
 export const PENS = Object.freeze(['free', 'fine', 'post', 'jail', 'exile', 'rope']);
 export const SENTENCE = Object.freeze({ days: [0, 1, 3, 6, 8], fine: 25, post: 1110, walk: 60 }); // jours de geôle selon la peine prévue, amende d'un crime sans tarif, fin du pilori (18 h 30), minutes pour aller à sa cellule
@@ -48,7 +48,7 @@ function mood(s, it, pen, v) { // le bourg juge le juge : trop dur, il gronde ; 
 }
 // Rendu à la vie de tous les jours : plus de cellule, plus de peine ; un brigand gracié prend un métier au bourg le plus proche.
 export function release(s, i, it) {
-  const e = s.ext[i], n = getNpc(s, i, N); if (!e || !(n.bitFlags & FL.ALIVE)) return; for (const k of ['jl', 'go', 'rope']) delete e[k]; setNpc(s, i, { bitFlags: getNpc(s, i, N).bitFlags & ~FL.PRISON });
+  const e = s.ext[i], n = getNpc(s, i, N); if (!e || !(n.bitFlags & FL.ALIVE)) return; for (const k of ['jl', 'go', 'rope']) delete e[k]; setNpc(s, i, { bitFlags: getNpc(s, i, N).bitFlags & ~FL.PRISON }); delete e.wtd;
   const m = it && mootSpot(it); if (it && CRIMES[it.c] === 'raid') { toCivil(s, i, m ? m.x : n.gridX, m ? m.y : n.gridY); if (s.ext[i]) s.ext[i].town ??= it.t; } if (s.rt) s.rt[i] = undefined;
   if (n.bitFlags & FL.PRISON && m) { const c = freeAt(s, ...m.at(1, 2)); setNpc(s, i, { gridX: c[0], gridY: c[1] }); } // jugé loin du héros : il n'a pas quitté sa cellule
 }
@@ -56,7 +56,8 @@ const led = (s) => { const T = bookMoot.tr(s); return T.led || (T.led = new Map(
 const seen = (s, x, y) => { if (s.playerIdx < 0) return false; const p = getNpc(s, s.playerIdx, {}); return Math.max(Math.abs(p.gridX - x), Math.abs(p.gridY - y)) <= NEAR; };
 function toCell(s, i, tn, days) {
   const n = getNpc(s, i, N), r = cellNear(tn), jailed = n.bitFlags & FL.PRISON; s.ext[i].jl = s.day + days;
-  if (jailed || !seen(s, n.gridX, n.gridY) || !r || !r.out) { npcSentence.jail(s, i, tn, days); return; }
+  if (jailed || s.ext[i].peer || !seen(s, n.gridX, n.gridY) || !r || !r.out) { // un invité ne se laisse pas mener : on l'y porte
+    npcSentence.jail(s, i, tn, days); return; }
   const at = Math.hypot(r.out[0] - n.gridX, r.out[1] - n.gridY) < 48 ? r.out : gate(tn, n); led(s).set(i, { x: at[0], y: at[1], end: bookMoot.clock(s) + SENTENCE.walk, cell: [tn, days] });
 }
 const gate = (tn, n) => { const T = SETTLEMENTS[tn], G = (T.gates || []).map((g) => [Math.round(g.x ?? g[0]), Math.round(g.y ?? g[1])]).filter((g) => Number.isFinite(g[0])); return G.length ? G.reduce((a, g) => (Math.hypot(g[0] - n.gridX, g[1] - n.gridY) < Math.hypot(a[0] - n.gridX, a[1] - n.gridY) ? g : a)) : [Math.round(T.x), Math.round(T.y + T.r)]; };
@@ -78,6 +79,11 @@ export function stepLed(s) {
   }
   return k;
 }
+// Pris sous les yeux du héros, il marche jusqu'à la geôle : on le remet où il était (at), et on l'y mène.
+stepLed.walk = (s, i, at, tn) => {
+  const n = getNpc(s, i, N), r = cellNear(tn), e = s.ext[i]; if (!(n.bitFlags & FL.PRISON) || e.peer || !r || !r.out || !seen(s, at[0], at[1])) return false;
+  setNpc(s, i, { gridX: at[0], gridY: at[1], bitFlags: n.bitFlags & ~FL.PRISON }); delete e.go; toCell(s, i, tn, Math.max(1, e.jl - s.day)); return true;
+};
 stepLed.to = (s, i) => { const M = s._moot && s._moot.led, q = M && M.get(i); return q ? { x: q.x, y: q.y, fx: q.x, fy: q.y + 1 } : null; };
 stepLed.free = (s, i) => { const M = s._moot && s._moot.led; return !!M && M.delete(i); };
 

@@ -982,7 +982,7 @@ Object.assign(EXPORTS, {
   soul_feed: 'SFEED deathAct feedSoul heroDeed stepSoulDay bloodRight',
   laws: 'LAWS LAW_FR PEN_FR CUSTOM DEED_LAW LIGHT LAWC WHY_FR TOWNS_LAW lordOf codeOf pack unpack lawOf gradeLaw lawsDay nightNow lawList lawLine',
   law_npc: 'LNPC FINE ACT_LAW isWatch watchNear npcSentence deathCrime curfewRound stepLawNpcDay',
-  law_watch: 'WATCH WARN_FR curfewHero poachTap lawShows',
+  law_watch: 'WATCH WARN_FR curfewHero lawShows',
   law_talk: 'LTALK lawChoices lawChoose',
   law_tick: 'soulStance soulTaste lawGrief installLaws stepLaws',
   ui_laws: 'townHere lawWords LAW_LINE lawEnter renderLaws' });
@@ -1211,7 +1211,7 @@ Object.assign(EXPORTS, {
   level_kind: 'floorsOf',
   stair_spot: 'stairSpot',
   levels: 'setLevel stepLevels',
-  stairs: 'findStair useStair',
+  stairs: 'findStair useStair bumpStair',
   stairs_fx: 'stairFx',
   level_deco: 'levelDecor',
   gfx_level: 'levelRise levelBox levelParts stepLevel' });
@@ -1785,6 +1785,43 @@ Object.assign(EXPORTS, {
   spell_say: 'HURT spellLine mageBanner',
   spell_fx: 'SFX feedSpells stepSpellFx' });
 // <<< souffle
+// >>> en ligne : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('online_sock', 'online_room', 'online_mirror'); ALL.push('online_sock', 'online_room', 'online_play', 'online_host', 'online_mirror', 'ui_guests');
+Object.assign(EXPORTS, {
+  online_sock: 'SOCK openSock',
+  online_room: 'ROOM roomCode openRoom',
+  online_play: 'NET netPlay',
+  online_host: 'HOST openHost closeHost guestSweep guestIn guestOut guestWalk stepGuests guestDo',
+  online_mirror: 'MIRROR packSnap openSnap knownAt packWorld applyWorld mirrorTick',
+  ui_guests: 'renderGuests' });
+// <<< en ligne
+// >>> gens du fond : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('mine_folk'); ALL.push('mine_folk');
+Object.assign(EXPORTS, {
+  mine_folk: 'DWELL dwell stepDwell' });
+// <<< gens du fond
+// >>> mine sans coupure : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('gfx_twin', 'stair_walk');
+Object.assign(EXPORTS, {
+  gfx_twin: 'stepTwin',
+  stair_walk: 'stairWalk' });
+// <<< mine sans coupure
+// >>> escaliers à pied : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('stair_ward', 'stair_folk');
+Object.assign(EXPORTS, {
+  stair_ward: 'wardStair bumpWard',
+  stair_folk: '' });
+// <<< escaliers à pied
+// >>> justice pour tous : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('law_settle', 'law_pay', 'law_rope', 'law_hunt', 'blood_toll', 'toll_lines'); ALL.push('law_settle', 'law_pay', 'law_rope', 'law_hunt', 'blood_toll', 'toll_lines');
+Object.assign(EXPORTS, {
+  law_settle: 'SETTLE settle exileDue',
+  law_pay: 'PAY chores share bailOf jailDay installPay',
+  law_rope: 'GALLOWS seatOf gallows installRope',
+  law_hunt: 'HUNT want arrest captureTap stepHunt stepHuntDay installHunt',
+  blood_toll: 'TOLL_B tollTap tollOf tollMercy charge aftermath stepToll installToll',
+  toll_lines: 'tollLine' });
+// <<< justice pour tous
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3601,7 +3638,7 @@ await test('Ouverture diégétique : la création dans le monde vivant, besoins 
   for (let i = 0; i < 80; i++) { cam.focusX += (at[0] * 2 - cam.focusX) * 0.05; cam.focusZ += (at[1] * 2 - cam.focusZ) * 0.05; assert(I.stepIntro.walk(app, 0.05), 'en marche'); }
   const d2 = look(); assert(Math.hypot(d2[0], d2[1]) < 0.4, 'la vue ne le suit pas : il y entre'); app.move = null; I.stepIntro.walk(app, 0.05); assert(app.move && app.move.x === at[0], 'barré un instant : il insiste'); S.setNpc(s, p, { gridX: at[0], gridY: at[1] }); app.move = null; assert(cam.hush, 'pas de voile tant qu\'il entre'); assert(!I.stepIntro.walk(app, 0.05) && !app.entry && !cam.hush && cam.idle === 99 && cam.zoomT === 1.1, 'arrivé, ou stick touché : la caméra de jeu reprend');
   const main = await src('main'), uc = await src('ui_create'), nh = await src('ui_newhero');
-  assert(/appState\.creating \|\| appState\.leaving \? Promise\.resolve\(\) : saveLocalTlv\(s\)/.test(main) && /if \(app\.creating\) stepIntro\(app, dt\); else \{ stepIntro\.walk\(app, dt\); stepMoveInput/.test(main) && /introStart\(app\)/.test(main), 'création ouverte : ni sauvegarde ni déplacement');
+  assert(/appState\.creating \|\| appState\.leaving \|\| s\.net \? Promise\.resolve\(\) : saveLocalTlv\(s\)/.test(main) && /if \(app\.creating\) stepIntro\(app, dt\); else \{ stepIntro\.walk\(app, dt\); stepMoveInput/.test(main) && /introStart\(app\)/.test(main), 'création ouverte : ni sauvegarde ni déplacement');
   assert(/if \(appState\.state\) keep\(appState\.state\)/.test(main) && /if \(!app\.creating\) handleTap/.test(main) && /if \(app\.creating \|\|/.test(await src('ui_anatomy')), 'une panne n\'écrit pas le monde provisoire, un toucher n\'agit pas');
   assert(!/three\.module|WebGLRenderer/.test(uc + nh) && /o\.restyle\(cleanHero/.test(nh) && /go\.id = 'begin'/.test(nh) && /'Origine', ORIGINS/.test(nh) && /'Tempérament', TEMPERS/.test(nh) && /'Peau', HERO_OPTS\.skin/.test(nh) && /'Cheveux', HERO_OPTS\.hair/.test(nh) && /'Barbe', HERO_OPTS\.beard/.test(nh), 'encart sans second rendu : peau, cheveux, barbe, origine, tempérament');
   if (!HAS_DOM) return;
@@ -3613,7 +3650,7 @@ await test('Écran titre : noir pur, « Bienvenue sur Enchantia », une invite ;
   const html = new TextDecoder().decode(await bin('index.html')), w = html.slice(html.indexOf('<div id="welcome"'), html.indexOf('<script type="module" src="./src/boot.js"'));
   assert(/<h1>Bienvenue sur Enchantia<\/h1>/.test(w) && /<p id="touch" hidden>Touche l'écran<\/p>/.test(w) && /<div id="choices" hidden>/.test(w) && /id="ver" hidden/.test(w) && /#welcome \{[^}]*background: #000;/.test(html) && !/#welcome::after|radial-gradient/.test(html), 'rien d\'autre que le titre et l\'invite');
   const main = await src('main'), uc = await src('ui_create'); assert(/root\.onclick = \(\) => go\(o\.resume \? 'resume' : 'new'\)/.test(uc) && /unlockAudio\.arm\(\)/.test(main) && /readPrefs\(has && has\.settings\)\)\.sound === false\) unlockAudio\.off = true/.test(main), 'le toucher réveille le son, sauf s\'il est coupé');
-  assert(/fail\(root, ld, e, o\.again\)/.test(uc) && /again: \(\) => bootSeed\.again\(\)/.test(main), 'partie gardée illisible : on peut recommencer');
+  assert(/fail\(root, ld, e, mode === 'net' \? null : o\.again\)/.test(uc) && /again: \(\) => bootSeed\.again\(\)/.test(main), 'partie gardée illisible : on peut recommencer');
   if (!HAS_DOM) return;
   const U = await import(SRC + 'ui_create.js'), mk = () => { const r = document.createElement('div'); r.innerHTML = '<h1>x</h1><p id="touch" hidden>t</p><div id="choices" hidden><button id="create"></button><button id="resume" disabled></button></div>'; document.body.appendChild(r); return r; };
   for (const resume of [false, true]) { const r = mk(), got = []; U.openTitle(r, { resume, start: (m) => { got.push(m); return new Promise(() => {}); } }); assert(!r.querySelector('#touch').hidden && r.querySelector('#resume').disabled === !resume, 'armé'); r.click(); r.click(); for (let i = 0; i < 40 && !got.length; i++) await new Promise((k) => setTimeout(k, 50)); assert(got.join() === (resume ? 'resume' : 'new') && r.querySelector('.ld'), 'un toucher : ' + got); r.remove(); }
@@ -9291,7 +9328,7 @@ await test('Rien ne traverse le décor : le corps fait un pas de côté, la lame
   box(1, 0.6, 1, 0, 0.3, -6); const hm = { bumps: M.bumps.bumpReg() }; M.bumps.bumpAdd(hm.bumps, 'f', 0, -6, 0, 0.6, 0.6, 0.6, 'dome');
   const r1 = rig(0.6, -6), r2 = rig(0.6, -6); r1.u.gh = hm; run([r1], 90); run([r2], 90); assert(r1.u.clr[0] === 0 && r2.u.clr[0] > 0.15, 'un rocher que la marche enjambe ne repousse pas le corps ; la même caisse, si');
   const s7 = rig(2.05, 1.5), s8 = rig(1.85, -1.5), s9 = rig(1.3, -1.5, -Math.PI / 2); s7.u.spot = { x: 2.05, z: 1.5 }; s8.u.seat = { x: 1.85 }; s9.R.fu = 'lean_back'; run([s7, s8, s9], 150);
-  assert(s7.mesh.position.x < 1.83 && s7.mesh.position.x > 1.74 && !s8.u.clr[0], `qui vient toucher le mur (sa place tombait dedans) s'arrête contre la vraie surface, plus près qu'un passant (x ${s7.mesh.position.x.toFixed(2)}) ; qui est assis n'est pas déplacé`);
+  assert(s7.mesh.position.x < 1.83 && s7.mesh.position.x > 1.74 && !s8.u.clr[0], `qui vient toucher le mur (sa place tombait dedans) s'arrête contre la vraie surface, plus près qu'un passant (x ${s7.mesh.position.x.toFixed(2)}) ; qui est assis n'est pas déplacé`); const sa = rig(1.85, -0.6); sa.u.vlt = { W: {} }; run([sa], 90); assert(!sa.u.clr[0], 'dans un escalier contre le mur : aucun écart ne s\'amasse, il en sort sans saut');
   assert(s9.mesh.position.x > 1.7 && s9.mesh.position.x < 1.83, `adossé à 70 cm de son mur : il recule jusqu'à lui (x ${s9.mesh.position.x.toFixed(2)})`);
   const m = new THREE.Object3D(); m.position.set(4, 0, 6); m.rotation.y = 0.7; m.userData.clr = [0.2, -0.1];
   for (let i = 0; i < 30; i++) LO.stepLocomotion(m, 4, 6, 1 / 60, null);
@@ -9990,12 +10027,12 @@ await test('Maisons vivantes : le vol repris monte l\'échelle (délit, délit g
   s.soc.fl = [2, s.day - TL.THEFT.fade]; TL.stepTheftLawDay(s); assert(s.soc.fl[0] === 1, 'un pas s\'oublie au bout d\'un mois');
   // un voleur des repaires pris par le guet : amende, amende lourde, geôle, la corde
   const th = spawn(s, { gridX: 10, gridY: 10, faction: 2, bitFlags: FL.HOSTILE, ageLife: 3, copper: 300 }); s.ext[th] = { town: tn };
-  const court = TL.npcCaught.trial; TL.npcCaught.trial = null; // un bourg sans personne pour juger : la loi, sans cérémonie
+  const court = TL.npcCaught.trial, square = TL.hang.square; TL.npcCaught.trial = TL.hang.square = null; // un monde sans juge ni place : la loi, sans cérémonie
   const c0 = getNpc(s, th).copper; assert(TL.npcCaught(s, th, tn) === 1 && getNpc(s, th).copper === c0 - TL.THEFT.fine[0], 'délit : amende');
   TL.npcCaught(s, th, tn); assert(TL.npcCaught(s, th, tn) === 3 && getNpc(s, th).bitFlags & FL.PRISON && s.ext[th].go, 'crime : la geôle');
   s.day += TL.THEFT.npcJail; TL.stepTheftLawDay(s); assert(!(getNpc(s, th).bitFlags & FL.PRISON) && s.ext[th].jl === undefined, 'peine purgée, il sort');
   assert(TL.npcCaught(s, th, tn) === 4 && !(getNpc(s, th).bitFlags & FL.ALIVE) && s.events.some((q) => q.t === 'hanged' && q.idx === th), 'repris encore : pendu');
-  TL.npcCaught.trial = court; assert(/npcCaught\(s, i, r\.town\)/.test(await src('burglary')), 'le guet qui prend un voleur le juge (burglary.far)');
+  TL.npcCaught.trial = court; TL.hang.square = square; assert(/npcCaught\(s, i, r\.town\)/.test(await src('burglary')), 'le guet qui prend un voleur le juge (burglary.far)');
   // décor : lu dans ce que le foyer a, fait, aime et peut s'offrir ; rien dans les bâtiments publics
   const adult = (i) => (getNpc(s, i).ageLife & 7) >= 3, homes = I.ROOMS.filter((r) => /^(house|cottage|farm)$/.test(r.type) && r.in && OW.residents(s, r.id).some(adult));
   const all = homes.map((r) => DC.decorOf(s, r)), ks = new Set(all.flat().map((d) => d.k));
@@ -14307,7 +14344,7 @@ const lwExt = (s, i, o = {}) => { s.ext[i] = Object.assign(s.ext[i] || { perks: 
 async function lwCourt(s, mins) { const { stepMootLife } = await import(SRC + 'moot_tick.js'); for (let k = 0; k < mins; k++) { s.tick += 10; if (++s.minute >= 1440) { s.minute = 0; s.day++; stepMootLife(s, 2); } else stepMootLife(s, 1); } } // la place, minute par minute
 const lwTk = async (k) => (await import(SRC + 'hero_traits.js')).TEMPERS.findIndex((t) => t.k === k);
 const lwStreet = (s, T, IN, skip = []) => { for (let r = 2; r < T.r; r++) for (let a = 0; a < 24; a++) { const x = Math.round(T.x + Math.cos(a * Math.PI / 12) * r), y = Math.round(T.y + Math.sin(a * Math.PI / 12) * r); if (!IN.roomAt(x, y) && !(s.blocked && s.blocked(x, y)) && !skip.some((c) => c[0] === x && c[1] === y)) return [x, y]; } return [T.x, T.y]; };
-await test('Lois : chaque bourg la sienne, selon son seigneur (maire, roi, âme, dessein) et les circonstances ; édits proclamés ; couvre-feu, braconnage, sang versé, pour le héros comme pour les habitants', async () => {
+await test('Lois : chaque bourg la sienne, selon son seigneur (maire, roi, âme, dessein) et les circonstances ; édits proclamés ; couvre-feu, chasse libre, sang versé, pour le héros comme pour les habitants', async () => {
   const SC = await import(SRC + 'sim_core.js'), L = M.laws, LN = M.law_npc, LW = M.law_watch, LT = M.law_talk, LK = M.law_tick, SO = M.soul, R0 = M.repute, IN = M.interiors || await import(SRC + 'interiors.js');
   const MY = await import(SRC + 'mayor.js'), AK = await import(SRC + 'ambition_king.js'), UR = await import(SRC + 'unrest.js'), WI = await import(SRC + 'witness.js');
   const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
@@ -14328,7 +14365,7 @@ await test('Lois : chaque bourg la sienne, selon son seigneur (maire, roi, âme,
   R.am = [AK.KING_AIM.indexOf('tyrant'), s.day, s.day]; c = code();
   assert(c.curfew >= 1 && c.blade === 2 && L.codeOf(s, V).why.blade === 'king_tyrant' && LK.lawGrief(s, V.id) > 0 && UR.grievances(s, R, V.id, { held: {}, threats: {}, beg: {}, merch: {}, unpaid: {} }).some((g) => g[0] === 'laws'), 'le tyran durcit tout, le bourg gronde');
   (R.ma || (R.ma = {}))[V.id] = [3, s.day]; c = code(); assert(c.blade !== 2 || L.codeOf(s, V).why.blade !== 'king_tyrant', 'le maire rebelle ignore les édits du roi'); delete R.ma[V.id];
-  R.am = [AK.KING_AIM.indexOf('battue'), s.day, s.day]; c = code(); assert(c.poach === 0, 'la battue ouvre la chasse');
+  assert(c.poach === undefined && c.stock === 2 && L.LAWS.indexOf('stock') === 5, 'aucun bourg n\'interdit la chasse ; la bête d\'autrui, si');
   R.am = null; lwExt(s, m, { tmp: await lwTk('grim') }); c = code(); assert(c.curfew >= 1, 'le sévère proclame le couvre-feu');
   // couvre-feu : le garde somme le héros, puis rapporte ; sa conscience décide
   const h = s.playerIdx, [hx, hy] = lwStreet(s, V, IN), [gx, gy] = lwStreet(s, V, IN, [[hx, hy]]);
@@ -14347,16 +14384,19 @@ await test('Lois : chaque bourg la sienne, selon son seigneur (maire, roi, âme,
   s.events.length = 0; LN.curfewRound(s); assert(getNpc(s, cz).copper === 50 - LN.FINE.curfew && s.events.some((e) => e.t === 'judged' && e.idx === cz && e.law === 'curfew' && e.lvl >= 1), 'l\'habitant paie l\'amende');
   delete s.ext[cz].lf; lwExt(s, g, { am: 200 }); s.events.length = 0; LN.curfewRound(s); assert(getNpc(s, cz).copper === 50 - LN.FINE.curfew && s.events.some((e) => e.t === 'law_pardon' && e.idx === cz), 'le garde juste le laisse filer');
   lwExt(s, g, { am: 0 }); setNpc(s, cz, { bitFlags: getNpc(s, cz).bitFlags | FL.ASLEEP });
-  // braconnage : un cerf abattu sur les terres du seigneur
-  const st = spawn(s, { gridX: hx + 1, gridY: hy, faction: 3, bitFlags: FL.BEAST, beastVar: 3 }); setNpc(s, st, { bitFlags: FL.BEAST | FL.DEAD });
-  s.events.length = 0; s.events.push({ t: 'death', idx: st, by: h, tick: s.tick }); M.state.drainSimEvents(s);
-  const PK = Object.keys(R0.DEEDS).indexOf('poach'); assert(S.cr.some((x) => x.k === 'poach') || S.ev.some((e) => e[2] === PK) || s.events.some((e) => e.t === 'deed' && e.kind === 'poach'), 'braconnage');
+  // la chasse est libre : un cerf abattu en pleine rue, sous les yeux de la garde, n'est pas un crime ; la vache du bourg, le cheval d'un roulier, la bête d'un autre, si
+  const kill = (e, o = {}) => { const st = spawn(s, { gridX: hx + 1, gridY: hy, faction: 3, bitFlags: FL.BEAST, beastVar: 3, ...o }); s.ext[st] = e; setNpc(s, st, { bitFlags: FL.BEAST | FL.DEAD }); S.cr = []; S.ev = []; s.events.length = 0; s.events.push({ t: 'death', idx: st, by: h, tick: s.tick }); M.state.drainSimEvents(s); return s.events.filter((e) => e.t === 'deed').map((e) => e.kind).join() + S.cr.map((x) => x.k) + S.ev.length; };
+  const wild = [1, 2, 3, 4, 5, 6].map((v) => kill({}, { beastVar: v })).join('|'); assert(!/poach|stock/.test(wild) && !S.cr.length && !S.ev.length, 'bête sauvage : jamais un crime ' + wild);
+  assert([{ farm: 1 }, { cart: 1 }, { mst: cz }].every((e) => /slay_stock/.test(kill(e))) && !/slay_stock/.test(kill({ mst: h })), 'la bête d\'autrui, si ; la sienne, non'); S.cr = []; S.ev = [];
   // le sang versé par un habitant, vu : jugé selon la loi du bourg ; sous un maire cruel, la corde à l'aube
   lwExt(s, m, { tmp: await lwTk('bold'), am: -200 }); code(); setNpc(s, g, { bitFlags: getNpc(s, g).bitFlags | FL.ASLEEP }); s.minute = 14 * 60;
   const [kx, ky] = lwStreet(s, V, IN, [[hx, hy], [gx, gy], [cx, cy]]), k = spawn(s, { gridX: kx, gridY: ky, faction: 1, bitFlags: FL.CIVIL, copper: 5, primaryDisc: 5 }), v = spawn(s, { gridX: kx + 1, gridY: ky, faction: 1, bitFlags: FL.CIVIL, primaryDisc: 5 }), w = spawn(s, { gridX: kx, gridY: ky + 1, faction: 1, bitFlags: FL.CIVIL, primaryDisc: 5 });
   lwExt(s, k, { town: V.id, cls: 5, tmp: await lwTk('grim') }); lwExt(s, v, { town: V.id, cls: 5 }); lwExt(s, w, { town: V.id, cls: 5, am: 0, tmp: await lwTk('hot') });
   setNpc(s, v, { hp: 0, bitFlags: FL.DEAD }); const s0 = SO.soulOf(s, k); s.events.length = 0; s.events.push({ t: 'death', idx: v, by: k, wit: [w], tick: s.tick }); M.state.drainSimEvents(s);
-  const cs = s.w.mt && s.w.mt.L.find((x) => x.k === 'try' && x.a[0] === k); assert(cs && cs.t === V.id && getNpc(s, k).bitFlags & FL.PRISON, 'meurtre vu : en cellule, jusqu\'au jugement sur la place');
+  assert(s.ext[k].wtd && s.ext[k].wtd[1] === V.id && !(getNpc(s, k).bitFlags & FL.PRISON) && s.events.some((e) => e.t === 'law_wanted' && e.idx === k && e.of === v), 'aucun garde sur place : pas en cellule par magie, on le cherche');
+  const HN = M.law_hunt || await import(SRC + 'law_hunt.js'); setNpc(s, g, { bitFlags: getNpc(s, g).bitFlags & ~FL.ASLEEP, gridX: kx, gridY: ky - 1 }); setNpc(s, h, { gridX: hx + 200 }); HN.stepHunt(s, 1); setNpc(s, h, { gridX: hx }); // un garde le croise, loin du héros
+  assert(s.events.some((e) => e.t === 'captured' && e.idx === k && e.by === g) && !s.ext[k].wtd, 'un garde le croise : pris');
+  const cs = s.w.mt && s.w.mt.L.find((x) => x.k === 'try' && x.a[0] === k); assert(cs && cs.t === V.id && getNpc(s, k).bitFlags & FL.PRISON, 'pris : en cellule, jusqu\'au jugement sur la place');
   s.day = cs.d; s.minute = cs.m - 1; await lwCourt(s, 60); const jd = s.events.find((e) => e.t === 'judged' && e.idx === k);
   assert(jd && jd.law === 'blood' && jd.lvl === 4 && SO.soulOf(s, k) < s0 - 20 && s.ext[k].cr === s.day - 1, 'meurtre vu : jugé pour le sang, son âme noircit ' + JSON.stringify(jd));
   const rp = s.w.mt.L.find((x) => x.k === 'rope' && x.a[0] === k); assert(rp && getNpc(s, k).bitFlags & FL.ALIVE, 'condamné à la corde, pour le lendemain'); s.day = rp.d; s.minute = rp.m - 1; await lwCourt(s, 60); assert(!(getNpc(s, k).bitFlags & FL.ALIVE), 'pendu sur la place');
@@ -16486,6 +16526,97 @@ await test('Mines, en ouvrir une : le héros au flanc d\'un versant (cadre de bo
   const g = E.townOf(s, T.id).g, k = V.ore === 'coal' ? 12 : 7, a = g[k]; F.stepFoundDay(s); assert(g[k] > a, 'le bourg en vit'); assert(s.w.mf.length <= F.FOUND.towns + F.FOUND.mine, 'pas plus de mines que prévu'); assert((await import(SRC + 'map_data.js')).knownPlaces(s).some((x) => x.kind === 'mine' && x.name === U.name), 'la sienne est sur la carte');
   const b = await M.save.saveLocalTlv(s); assert(b.bytes.length < SC.SIM.SAVE_MAX, 'sauvegarde : ' + b.bytes.length); const sc = await src('sim_core'), im = await src('input_move'), mn = await src('main'); assert(/stepMineCrew\(s/.test(sc) && /stepMineGfx\(app/.test(im) && /feedMineFx\(app/.test(mn), 'branché');
 });
+await test('Escaliers à pied : dans chaque bâtiment à étage ou à cave, la volée tient dans sa case et relie les deux sols ; pousser contre elle monte ou descend, s\'en écarter non', async () => {
+  const I = M.interiors, ST = M.stairs, D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]]; let ways = 0, ladders = 0, both = 0; const rooms = I.ROOMS.filter((r) => r.stair && r.floors.length);
+  for (const r of rooms) for (const f of r.floors) {
+    const lo = Math.min(f.k, f.k < 0 ? f.k : f.k - 1); if (!I.roomAt.level(r, lo)) continue; const w = ST.findStair.way(r, lo, true), v = ST.findStair.way(r, lo, false); assert(w && v, `${r.name} : pas de volée du niveau ${lo}`);
+    ways++; if (w.yaw !== undefined) ladders++; for (const [x, z, h] of w.pts) assert(Math.abs(x - r.stair.x * 2) < 1.06 && Math.abs(z - r.stair.y * 2) < 1.06 && h >= 0 && h <= 1, `${r.name} : hors de la cage ${[x - r.stair.x * 2, z - r.stair.y * 2, h]}`);
+    assert(w.pts[0][2] === 0 && w.pts.at(-1)[2] === 1 && v.pts.map(String).reverse().join() === w.pts.map(String).join(), 'du pied à la sortie, et l\'inverse');
+  }
+  assert(ways > 20 && ladders > 0, 'volées et échelles : ' + [ways, ladders]);
+  for (const rm of [rooms.find((r) => r.floors.length === 2 && r.floors.some((f) => f.k < 0)), rooms.find((r) => r.floors.length === 1 && r.floors[0].k === 1)]) {
+    const { s, p } = await floorWorld(rm); setNpc(s, p, { gridX: rm.stair.x, gridY: rm.stair.y }); const it = ST.findStair(s, getNpc(s, p)), L = I.roomAt.level(rm, 0), [nx, ny] = L.face, b = (dx, dy) => ST.bumpStair(s, p, dx, dy);
+    assert(D4.some((d) => d + '' === [nx, ny] + ''), 'la cage regarde la pièce'); assert(b(-nx, -ny) && b(-nx, -ny).opt === ST.findStair.UP, 'contre la volée : il monte'); assert(!b(nx, ny), 'vers la pièce : il s\'en va');
+    if (it.menu) { both++; const o = [b(ny, -nx), b(-ny, nx)].map((q) => q && q.opt); assert(o.includes(ST.findStair.UP) && o.includes(ST.findStair.DOWN), 'un côté monte, l\'autre descend : ' + o); }
+    s.combat = { slots: [p] }; assert(!b(-nx, -ny), 'pas en plein combat'); s.combat = null; assert(ST.useStair(s, p, it, ST.findStair.UP).ok, 'monté'); assert(b(-nx, -ny) && b(-nx, -ny).opt === ST.findStair.DOWN, 'en haut, la même poussée redescend');
+  }
+  assert(both === 1, 'une cage à deux sens vue');
+});
+await test('Sans coupure : dans l\'escalier et à l\'échelle, le corps ne saute jamais, change de niveau une seule fois à mi-hauteur, rend la main ; en entrant dans une mine, même endroit et même hauteur à l\'œil', async () => {
+  const SW = await import(SRC + 'stair_walk.js'), L = await import(SRC + 'loco.js'), TW = await import(SRC + 'gfx_twin.js'), UN = M.under, body = (x, z) => ({ position: { x, y: 0, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ' }, userData: {} });
+  const run = (up, ladder, fps, refuse) => {
+    const H = 2.7, floor = { y: up ? 0 : H }, h = new Float32Array(4096), pts = up ? [[-0.95, 0.3, 0], [-0.95, -0.5, 0], [0.93, -0.5, 1], [0.95, 0.3, 1]] : [[0.95, 0.3, 1], [0.93, -0.5, 1], [-0.95, -0.5, 0], [-0.95, 0.3, 0]], lv = () => L.groundSmooth.level(h, { x0: -9, x1: 9, z0: -9, z1: 9, y: floor.y }), m = body(0, 0.8), app = { state: { combat: null }, ctx: null }; lv(); m.position.y = floor.y;
+    let swaps = 0, at = 0, worst = 0, n = 0, o = { ...m.position }; SW.stairWalk(app, m, { pts, H, up, yaw: ladder ? 0 : undefined }, () => { swaps++; at = m.position.y; if (refuse) return { ok: false }; floor.y = up ? H : 0; lv(); return { ok: true }; });
+    for (; n < 900 && SW.stairWalk.busy(app); n++) { SW.stairWalk.step(app, 1 / fps); L.stepLocomotion(m, 0, 0, 1 / fps, h); const q = m.position; worst = Math.max(worst, Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z)); o = { ...q }; }
+    return { swaps, at, worst, s: n / fps, y: m.position.y, x: m.position.x, want: up ? H : 0, free: !m.userData.vlt && !app.stairV, H };
+  };
+  for (const up of [true, false]) for (const lad of [false, true]) for (const fps of [60, 24]) { const R = run(up, lad, fps); assert(R.swaps === 1 && Math.abs(R.at - R.H / 2) < 0.25, 'un seul passage, à mi-hauteur : ' + JSON.stringify(R)); assert(R.worst < 2.6 / fps + 0.02 && R.free && R.s < 4.5 && Math.abs(R.y - R.want) < 0.12, 'sans saut, arrivé, main rendue : ' + JSON.stringify(R)); }
+  const no = run(true, false, 60, true); assert(no.swaps === 1 && no.free, 'refusé en chemin : la main est rendue');
+  const h = new Float32Array(4096).fill(3), m = body(200, 90), mv = L.stepLocomotion.mv(m); m.position.y = 3; Object.assign(mv, { tx: 200, sx: 200 }); const dx = L.stepLocomotion.band(m, mv, UN.underX(100, 1) * 2, h);
+  assert(dx === -4096 && m.position.x === 200 - 4096 && mv.tx === 200 - 4096 && m.position.z === 90 && Number.isFinite(m.position.y) && Math.abs(mv.lift || 0) < 6, 'même endroit, l\'autre repère'); assert(L.stepLocomotion.band(m, mv, m.position.x + 1, h) === 0, 'dans le même repère, rien ne bouge');
+  const { s, p, go } = await undergroundWorld(), U = M.mine_map.ugOf(s).list[0]; assert(go(U).ok, U.name); const q = getNpc(s, p); assert(UN.depthOf(q.gridX) === 1 && TW.stepTwin.x(s, q) === UN.surfX(q.gridX), 'au fond, le terrain chargé reste celui du dessus');
+});
+await test('Escaliers au stick : on avance, on lâche et l\'on reste les deux pieds sur une marche, on rebrousse chemin et le niveau d\'avant revient ; le bouton va au bout ; un pas par marche', async () => {
+  const SW = await import(SRC + 'stair_walk.js'), L = await import(SRC + 'loco.js'), H = 2.7, n = 10, T = { a: [-0.95, -0.5], b: [0.95, -0.5], n, w: 0.42 }, fps = 40;
+  const make = (push, back = true) => { const floor = { y: 0 }, h = new Float32Array(4096), lv = () => L.groundSmooth.level(h, { x0: -9, x1: 9, z0: -9, z1: 9, y: floor.y }), m = { position: { x: 0, y: 0, z: 0.8, set(a, b, c) { this.x = a; this.y = b; this.z = c; } }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ' }, userData: {} }, app = { state: { combat: null }, ctx: null }, R = { m, app, floor, up: 0, down: 0, snd: 0, worst: 0 }; lv();
+    const go = (k) => () => { R[k]++; floor.y = k === 'up' ? H : 0; lv(); return { ok: true }; };
+    SW.stairWalk(app, m, { pts: [[-0.95, 0.3, 0], [-0.95, -0.5, 0.5 / n], [0.95 - 0.95 / n, -0.5, 1], [0.95, 0.3, 1]], H, up: true, steps: T, push, back: back ? go('down') : null, snd: () => R.snd++ }, go('up')); L.stepLocomotion(m, 0, 0, 1 / fps, h);
+    R.run = (sec, d, run) => { for (let k = 0; k < sec * fps && app.stairV; k++) { SW.stairWalk.step(app, 1 / fps); if (d) SW.stairWalk.busy(app, d, run); const o = { ...m.position }; L.stepLocomotion(m, 0, 0, 1 / fps, h); const q = m.position; if (app.stairV) R.worst = Math.max(R.worst, Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z)); } return R; }; return R; };
+  const W = { dx: 0, dy: -1 }, E = { dx: 0, dy: 1 }, X = { dx: 1, dy: 0 };
+  let R = make([0, -1]); R.run(1.9, W); const V = R.app.stairV; assert(V && R.up === 0 && R.m.position.y > 0.3, 'il monte : ' + R.m.position.y); R.run(1.5); const y = R.m.position.y; assert(R.app.stairV && Math.abs((y / H) * n - Math.round((y / H) * n)) < 0.06, 'lâché : à hauteur d\'une marche : ' + (y / H) * n); const tr = R.m.userData.tread; for (const s of [-0.03, 0.03]) assert(Math.abs(tr.at(R.m.position.x + s, R.m.position.z) - y) < 0.03, 'les deux pieds sur la même marche');
+  R.run(3); assert(Math.abs(R.m.position.y - y) < 1e-3 && R.m.userData.spd < 0.02, 'il attend, sans être posé d\'office'); R.run(6, X); assert(!R.app.stairV && R.up === 1 && R.down === 0 && Math.abs(R.m.position.y - H) < 0.05 && !R.m.userData.tread, 'le long de la volée : il finit de monter'); assert(R.snd >= 5 && R.snd <= n + 2, 'des pas sur les marches : ' + R.snd); assert(R.worst < 1.75 / fps + 0.03, 'sans saut : ' + R.worst);
+  R = make([0, -1]); for (let k = 0; k < 40 && !R.up; k++) R.run(0.1, W); R.run(0.3, W); assert(R.up === 1 && R.app.stairV, 'niveau changé à mi-hauteur'); R.run(8, E); assert(!R.app.stairV && R.down === 1 && R.up === 1 && Math.abs(R.m.position.y) < 0.15, 'demi-tour : le niveau d\'avant, au pied : ' + [R.up, R.down, R.m.position.y]); assert(R.m.position.z > 0.25, 'et il ressort de la cage à pied avant qu\'on le lâche : ' + R.m.position.z); assert(R.worst < 1.75 / fps + 0.03, 'demi-tour sans saut : ' + R.worst);
+  R = make(null); R.run(8); assert(!R.app.stairV && R.up === 1, 'le bouton va au bout tout seul'); R = make([0, -1]); R.run(1.6, W); R.run(0.6); SW.stairWalk.go(R.app); R.run(8); assert(!R.app.stairV && R.up === 1, 'arrêté sur une marche, le bouton l\'emmène au bout');
+  const slow = make([0, -1]), fast = make([0, -1]); slow.run(1.6, W); fast.run(1.6, W, true); assert(fast.m.position.y > slow.m.position.y + 0.3, 'en courant, plus vite'); slow.app.state.combat = {}; slow.run(0.1); assert(!slow.app.stairV, 'un combat rend la main');
+  assert(SW.stairWalk.rise(T, -2, -0.5) === 0 && SW.stairWalk.rise(T, 2, -0.5) === 1 && SW.stairWalk.rise(T, 0, 0.3) === null && Math.abs(SW.stairWalk.rise(T, -0.855, -0.5, true) - 1 / n) < 1e-9, 'marche, rampe, à côté');
+});
+await test('Remparts à pied : à chaque accès, pousser vers les marches monte, vers la ville redescend ; le corps suit la pierre, marche après marche, du pied au dallage ; le guet arrête toujours', async () => {
+  const SC = await import(SRC + 'sim_core.js'), SW = await import(SRC + 'stair_walk.js'), WS = await import(SRC + 'stair_ward.js'), L = await import(SRC + 'loco.js'), RF = await import(SRC + 'rampart_fx.js'), WP = M.ward_posts, WW = M.ward_wall, ST = M.settlement, IW = M.interact_ward || await import(SRC + 'interact_ward.js');
+  const s = createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Grimpeur' }); SC.installSim(s); const p = s.playerIdx, id0 = getNpc(s, p, {}).entityId, flat = new Float32Array(4096), lay = (q) => { for (let y = q.y - 24; y < q.y + 24; y++) for (let x = q.x - 24; x < q.x + 24; x++) flat[((y & 63) << 6) | (x & 63)] = M.relief.heightAt(s.grid, x, y); }; let n = 0, towers = 0, pal = 0;
+  for (const [id, t] of ST.SETTLEMENTS.entries()) {
+    const P = WP.postsOf(s, id); (s.wd.perm || (s.wd.perm = {}))[id] = s.day;
+    for (const q of P.ups.slice(0, 6)) {
+      for (const k in s.wd.up) WW.goDown(s, +k); setNpc(s, p, { gridX: q.x, gridY: q.y, posture: 0 }); const T = q.k === 'tower', to = T ? q.top : q.acc.foot, d = [Math.sign(Math.round((to[0] - q.x) * 2)), Math.sign(Math.round((to[1] - q.y) * 2))], b = WS.bumpWard(s, p, ...d), name = `${t.name} ${q.k} ${q.x},${q.y}`;
+      const away = WS.bumpWard(s, p, -d[0], -d[1]); assert(!away, name + ' : s\'éloigner ne monte pas'); if (!T) { const e = [q.x + Math.sign(Math.round((q.acc.land[0] - q.acc.foot[0]) * 2)), q.y + Math.sign(Math.round((q.acc.land[1] - q.acc.foot[1]) * 2))], w = M.rampart.outward(q.acc); setNpc(s, p, { gridX: e[0], gridY: e[1] }); if (Math.max(Math.abs(w[0]), Math.abs(w[1])) > 0.9 || Math.min(Math.abs(w[0]), Math.abs(w[1])) > 0.6) assert(WS.bumpWard(s, p, Math.round(w[0]), Math.round(w[1])), name + ' : une case plus loin, droit contre le mur, il monte aussi'); setNpc(s, p, { gridX: q.x, gridY: q.y }); } if (!b) continue; assert(b.it.sub === 'up', name); n++; if (T) towers++; if (P.M && q.acc && q.acc.p.k === 'pal') pal++; lay(q); const g0 = () => L.groundSmooth(flat, m.position.x, m.position.z);
+      const m = { position: { x: q.x * 2, y: L.groundSmooth(flat, q.x * 2, q.y * 2), z: q.y * 2, set(a, c, e) { this.x = a; this.y = c; this.z = e; } }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ' }, userData: { entityId: id0 }, visible: true, parent: {} }, app = { state: s, ctx: { hmap: flat, grid: s.grid, entityMeshes: new Map([[id0, m]]) } };
+      const walk = (W, go) => { let w = 0, y1 = 0, f = 0; SW.stairWalk(app, m, W, go); for (; f < 600 && app.stairV; f++) { SW.stairWalk.step(app, 1 / 30); const cy = RF.stepRampartFx(app, 1 / 30), e = getNpc(s, p, {}), o = { ...m.position }; L.stepLocomotion(m, e.gridX * 2, e.gridY * 2, 1 / 30, flat); w = Math.max(w, Math.hypot(m.position.x - o.x, m.position.y - o.y, m.position.z - o.z)); y1 = Math.max(y1, m.position.y); assert(Number.isFinite(cy), name + ' : caméra'); } return { w, y1, f }; };
+      const it = b.it, W = WS.wardStair.way(app, P, id, q, true, -1); assert(W, name + ' : un chemin'); const a = walk(W, () => IW.useWard(s, p, it)); assert(WW.upOf(s, p) && a.w < 0.13 && a.f < 400, name + ' : monté sans saut ' + JSON.stringify(a));
+      const y = m.position.y - g0(); let w = 0; for (let k = 0; k < 60; k++) { RF.stepRampartFx(app, 1 / 30); const e = getNpc(s, p, {}), o = { ...m.position }; L.stepLocomotion(m, e.gridX * 2, e.gridY * 2, 1 / 30, flat); w = Math.max(w, Math.abs(m.position.y - o.y), Math.hypot(m.position.x - o.x, m.position.z - o.z) - 0.06); } assert(y > 0.9 && w < 0.09, name + ' : en haut, la marche reprend sans à-coup ' + [y, w]);
+      const u = WW.upOf(s, p), o = T ? null : P.M.pos[u.k], g = T ? [q.x - getNpc(s, p, {}).gridX, q.y - getNpc(s, p, {}).gridY] : [Math.sin(o.p.rot), Math.cos(o.p.rot)], c = WS.bumpWard(s, p, Math.sign(Math.round(g[0] * 2)), Math.sign(Math.round(g[1] * 2))); assert(c && c.opt === 'w_down', name + ' : vers la ville, il redescend');
+      RF.stepRampartFx.drop(app, m); const z = walk(WS.wardStair.way(app, P, id, T ? q : WW.goDown.exit(P, u.k), false, u.k), () => IW.useWard(s, p, c.it, c.opt)); assert(!WW.upOf(s, p) && z.w < 0.13 && Math.abs(m.position.y - g0()) < 0.1, name + ' : redescendu ' + JSON.stringify(z) + ' ' + (m.position.y - g0()));
+    }
+  }
+  assert(n >= 12 && towers >= 1 && pal >= 1, 'accès essayés : ' + [n, towers, pal]);
+});
+await test('Escaliers des habitants : qui change de niveau dans la pièce ouverte y marche, part ou arrive ; pas quand c\'est le héros qui change d\'étage, ni ailleurs que devant la volée', async () => {
+  const SF = await import(SRC + 'stair_folk.js'), SW = await import(SRC + 'stair_walk.js'), L = await import(SRC + 'loco.js'), FO = M.fold, I = M.interiors, rm = I.ROOMS.find((r) => /tavern/.test(r.type) && r.stair && r.floors.length === 2), { s, p } = await floorWorld(rm); assert(SF && !rm.lv, 'au rez-de-chaussée');
+  const near = rm.free.find((q) => Math.max(Math.abs(q[0] - rm.stair.x), Math.abs(q[1] - rm.stair.y)) === 1), far = rm.free.find((q) => Math.max(Math.abs(q[0] - rm.stair.x), Math.abs(q[1] - rm.stair.y)) > 2), g = spawn(s, { gridX: rm.stair.x, gridY: rm.stair.y, faction: 1, bitFlags: FL.CIVIL | FL.ALIVE }), eid = getNpc(s, g, {}).entityId, app = { state: s, rooms: { A: { r: rm } } }, h = new Float32Array(4096); assert(near && far, 'cases');
+  const m = { position: { x: rm.stair.x * 2, y: 0, z: rm.stair.y * 2, set(a, b, c) { this.x = a; this.y = b; this.z = c; } }, rotation: { x: 0, y: 0, z: 0, order: 'YXZ' }, userData: { entityId: eid }, visible: true }, frame = (k = 1) => { let w = 0; for (; k > 0; k--) { SW.stairWalk.step(app, 1 / 30); const n = getNpc(s, g, {}), o = { ...m.position }; L.stepLocomotion(m, n.gridX * 2, n.gridY * 2, 1 / 30, h); w = Math.max(w, Math.abs(m.position.x - o.x) > 100 ? 0 : Math.hypot(m.position.x - o.x, m.position.y - o.y, m.position.z - o.z)); } return w; }; frame(30);
+  setNpc(s, g, { gridX: FO.foldX(rm.stair.x, 1) }); let w = frame(55); assert(m.userData.vlt && m.userData.vlt.W.folk && m.visible && m.position.y > 0.3 && w < 0.1, 'il monte sous nos yeux : ' + [m.position.y, w]); frame(150); assert(!m.userData.vlt && !m.visible && Math.abs(m.position.x - FO.foldX(rm.stair.x, 1) * 2) < 1, 'en haut, il n\'est plus dans la pièce : ' + m.position.x);
+  setNpc(s, g, { gridX: rm.stair.x }); m.visible = false; frame(3); assert(m.userData.vlt && m.position.y > 1.5, 'il redescend, du haut de la volée : ' + m.position.y); w = frame(170); assert(!m.userData.vlt && Math.abs(m.position.y) < 0.1 && w < 0.12, 'au pied : ' + [m.position.y, w]); m.visible = true;
+  setNpc(s, g, { gridX: FO.foldX(rm.stair.x, 1) }); frame(70); const y1 = m.position.y; setNpc(s, g, { gridX: rm.stair.x }); w = frame(150); assert(y1 > 0.6 && !m.userData.vlt && m.visible && Math.abs(m.position.y) < 0.1 && w < 0.12, 'rappelé en chemin : il redescend à pied, il ne flotte pas : ' + [y1, m.position.y, w]);
+  setNpc(s, g, { gridX: FO.foldX(rm.stair.x, -1) }); frame(50); assert(m.userData.vlt && m.position.y < -0.3, 'à la cave : il s\'enfonce : ' + m.position.y); frame(150); assert(!m.userData.vlt, 'parti');
+  m.visible = true; setNpc(s, g, { gridX: far[0], gridY: far[1] }); frame(2); assert(!m.userData.vlt, 'apparu loin de la volée : pas d\'escalier'); setNpc(s, g, { gridX: rm.stair.x, gridY: rm.stair.y }); frame(60); app.rooms.A = { r: { ...rm, lv: 1 } }; frame(1); setNpc(s, g, { gridX: FO.foldX(rm.stair.x, 0) }); frame(1); assert(!m.userData.vlt, 'le héros change d\'étage : tout le monde change de repère, personne ne marche');
+});
+await test('Mines peuplées : dans chaque mine, dès l\'étage où l\'on arrive, quelqu\'un ou une bête, avec sa raison d\'être ; une vieille partie déjà passée par là aussi ; la nuit, trois jours après, et reprise par d\'autres une fois vidée', async () => {
+  const { SC, s, p, W, go } = await undergroundWorld(), MM = M.mine_map, UN = M.under, MF = M.mine_folk, ML = M.mine_life, ND = await import(SRC + 'needs.js'), FI = await import(SRC + 'fauna_life.js'), at = (U, k = 0) => { const L = []; for (let i = 0; i < s.npcCount; i++) { if (i === p) continue; const n = getNpc(s, i, {}); if (n.bitFlags & FL.ALIVE && UN.depthOf(n.gridX) && (!k || UN.depthOf(n.gridX) === k) && MM.mineAt(s, n.gridX, n.gridY) === U) L.push(i); } return L; };
+  const R = MM.ugOf(s).list.filter((U) => !U.made), tend = () => setNpc(s, p, { hp: 100, hunger: 0, thirst: 0, cold: 0, fatigue: 0 }); assert(R.length >= 5, 'des mines : ' + R.length); const wild = R.filter((U) => U.wild);
+  M.mine_map.ugState(s, wild[1])[MM.UGS.seen] |= ML.MLIFE.seen; // celle-ci a été visitée avant cette version, et elle était vide
+  let people = 0, beasts = 0; for (const U of R) {
+    s.minute = 1400; s.combat = null; tend(); assert(go(U).ok, U.name); const L = at(U, 1), g = W.gateOf(U), near = Math.min(...L.map((i) => { const n = getNpc(s, i, {}); return Math.hypot(n.gridX - g[0], n.gridY - g[1]); })); // 23 h 20 : même la nuit
+    assert(L.length >= 1 && near <= 20, `${U.name} (${U.wild ? ML.fateOf(s, U) : 'active'}) vide à l'arrivée : ${L.length}, au plus près ${near}`);
+    for (const i of at(U)) { const e = s.ext[i], b = getNpc(s, i, {}).bitFlags & FL.BEAST; if (b) beasts++; else people++; if (U.wild) { const c = M.causes.causeOf(s, i); assert(c && c.line.includes('sous terre'), 'une raison d\'être : ' + (c && c.line)); } else assert(e.mj || e.kind, 'métier ou bête'); }
+    if (U.wild && ML.fateOf(s, U) !== 'dead') assert(at(U, 1).some((i) => s.ext[i].pit === U.key && s.ext[i].mj === 'hewer') && M.mine_props.propsOf(U).frames.some((f) => f[5] === 2), 'des mineurs sans maître et leur lampe : ' + U.name);
+    const n = at(U).length; go(U); assert(at(U).length === n, 'une seule fois');
+  }
+  assert(people >= 2 && beasts >= R.length, 'gens et bêtes : ' + [people, beasts]); const U0 = wild.find((U) => ML.fateOf(s, U) !== 'dead') || wild[0], o = W.mouthOf(s, U0); setNpc(s, p, { gridX: o[0] + 200 * (o[0] > 0 ? -1 : 1), gridY: o[1] }); tend(); s.combat = null; const was = new Map(R.map((U) => [U, at(U).length]));
+  for (let d = 0; d < 3; d++) { for (let h = 0; h < 24; h++) { s.minute = h * 60; if (!h) s.day++; MF.stepDwell(s, ML.fateOf); ND.stepNeeds(s); FI.stepFaunaHour(s, M.causes.groupsOf(s, true), s.w.cz.g, h); M.mine_crew.stepMineCrew(s, 1); } }
+  for (const U of wild) assert(at(U).length >= was.get(U) - 1 && at(U).every((i) => getNpc(s, i, {}).hunger < 200), `trois jours après, ${U.name} vit encore : ${was.get(U)} -> ${at(U).length}`);
+  for (const i of at(U0)) setNpc(s, i, { hp: 0, bitFlags: (getNpc(s, i, {}).bitFlags & ~FL.ALIVE) | FL.DEAD }); let d = 0; for (; d < 40 && !at(U0).length; d++) { s.day++; MF.stepDwell(s, ML.fateOf); } assert(at(U0).length > 0 && d > 0, 'une mine vidée est reprise : ' + d + ' jours');
+  const U1 = wild.find((U) => U !== U0 && ML.fateOf(s, U) !== 'dead') || wild.find((U) => U !== U0); tend(); s.combat = null; assert(go(U1).ok, U1.name); const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes); // quitté au fond, repris au fond
+  M.collide.installCollide(b, M.grid.getCell); SC.installSim(b); const low = (w) => { const L = []; for (let i = 0; i < w.npcCount; i++) { const n = getNpc(w, i, {}); if (i !== p && n.bitFlags & FL.ALIVE && UN.depthOf(n.gridX) && MM.mineAt(w, n.gridX, n.gridY) && MM.mineAt(w, n.gridX, n.gridY).key === U1.key) L.push(i); } return L; }, n0 = low(s);
+  assert(UN.depthOf(getNpc(b, p).gridX) === 1 && low(b) + '' === n0 + '' && n0.every((i) => b.ext[i].pit === s.ext[i].pit && b.ext[i].calm === s.ext[i].calm), 'rechargé : les mêmes, au même endroit'); for (let k = 0; k < 600; k++) { SC.simTick(b); if (k % 100 === 0) setNpc(b, p, { hp: 100, hunger: 0, thirst: 0 }); } assert(low(b).length >= n0.length - 1, 'une heure plus tard, ils y sont : ' + [n0.length, low(b).length]);
+});
 // <<< tests mines du sous-sol
 // >>> tests textile
 {
@@ -18402,6 +18533,86 @@ const mtWorld = async (tn = 0, at = [2, 3]) => {
   const folk = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i], n = getNpc(s, i, {}); if (e && i !== p && i !== lord && e.town === tn && !e.job && e.cls !== 0 && (n.ageLife & 7) >= 3 && n.bitFlags & FL.CIVIL && n.bitFlags & FL.ALIVE && !(n.bitFlags & (FL.BEAST | FL.EMPLOYEE)) && !e.follow && e.cart === undefined) folk.push(i); }
   return { X, s, m, p, lord, folk, tn, trial(i, law, lvl, o = {}) { const it = X.trial.accuse(s, i, law, tn, lvl, o); if (it) { it.d = s.day; it.m = s.minute + 1; } return it; }, ev: (k) => s.events.filter((e) => e.t === 'moot' && (!k || e.k === k)) };
 };
+// La justice pour tous (law_settle, law_pay, law_rope, law_hunt, blood_toll) : un monde complet, le héros sur la place, la garde G et les gens folk du bourg autour.
+const jpWorld = async (near = 3) => {
+  const w = await mtWorld(0), { s, p, folk, X } = w, Y = Object.fromEntries(await Promise.all(['law_settle', 'law_pay', 'law_rope', 'law_hunt', 'blood_toll', 'surrender', 'mettle', 'economy', 'trial_end'].map(async (m) => [m, M[m] || await import(SRC + m + '.js')]))), P = getNpc(s, p, {});
+  const G = []; for (let i = 0; i < s.npcCount; i++) if (X.law_npc.isWatch(s, i) && (s.ext[i] || {}).town === 0) G.push(i); s.minute = 660; s.events.length = 0; s._ty = null; s._tl = {}; s._tq = [];
+  const put = (i, dx, dy, o = {}) => { setNpc(s, i, { gridX: P.gridX + dx, gridY: P.gridY + dy, bitFlags: getNpc(s, i, {}).bitFlags & ~FL.ASLEEP, ...o }); if (s.rt) delete s.rt[i]; return i; };
+  G.forEach((g, k) => put(g, k < near ? 2 + k : 90 + k, k < near ? -1 : 0)); folk.forEach((f, k) => put(f, k < 4 ? -2 : 60 + (k % 9), k < 4 ? k - 1 : k >> 3));
+  return { ...w, ...Y, G, put, n: (i) => getNpc(s, i, {}), S: X.repute.soc(s), drain: () => M.state.drainSimEvents(s), hurt(a, d, dmg) { const q = getNpc(s, d, {}); s.events.push({ t: 'hit', a, d, dmg, tick: s.tick }); setNpc(s, d, { hp: Math.max(0, q.hp - dmg), ...(q.hp - dmg <= 0 ? { bitFlags: (q.bitFlags & ~FL.ALIVE) | FL.DEAD } : {}) }); } };
+};
+await test('Justice : une amende payée à un garde vaut pour tous (rancunes, témoins, preuves, bannissement) ; un crime plus grave reste dû ; l\'argent va au garde, aux blessés, au bourg ; corvée, rachat de geôle', async () => {
+  const w = await jpWorld(), { s, p, G, S, X, folk } = w, J = X.justice, R = X.repute, KEYS = Object.keys(R.DEEDS); assert(G.length >= 3, 'une garde au bourg');
+  const dirty = () => { for (const g of G.slice(0, 3)) Object.assign(s.ext[g], { feud: s.day + 2, hunt: 1 }); (s.react || (s.react = {}))[G[1]] = { act: 'engage', tg: p, t: s.tick + 900 };
+    S.cr = [{ k: 'brawl', tn: 0, w: [folk[0]], t: s.tick + 50, x: 0, y: 0, v: 0 }]; S.ev = [[1, 1, KEYS.indexOf('brawl'), 0, s.day, s.tick]]; S.halt = 0; R.known(s, 'brawl', 0); S.law[0][3] = s.day + 1; };
+  const halts = (n) => { let k = 0; for (let i = 0; i < n; i++) { s.tick += 40; if (J.stepJustice(s, G.slice(0, 3))) { k++; s.arrest = null; } R.stepRepute(s); w.drain(); } return k; };
+  dirty(); s.arrest = null; const a = J.stepJustice(s, G.slice(0, 3)); assert(a && a.by === G[0], 'interpellé'); S.wv = { 0: [[folk[0], 2]] };
+  const c0 = w.n(p).copper, g0 = w.n(a.by).copper, f0 = w.n(folk[0]).copper, fine = J.duesOf(s, 0).fine; J.arrestChoose(s, 'pay');
+  assert(w.n(p).copper === c0 - fine && w.n(a.by).copper > g0 && w.n(folk[0]).copper > f0, `payé ${fine} : une part au garde, le prix du sang au blessé`);
+  assert(G.slice(0, 3).every((g) => !s.ext[g].feud && !s.ext[g].hunt) && !s.react[G[1]] && !S.cr.length && !S.ev.length && !S.law[0][0] && !S.law[0][3], 'plus une rancune, plus un rapport, plus de bannissement');
+  assert(halts(60) === 0, 'aucun autre garde ne le rappelle à l\'ordre');
+  // la lame restée au clair après la bagarre : rengainée en payant, sinon un autre garde écrivait un désordre dix minutes plus tard
+  const WL = M.wield || await import(SRC + 'wield.js'), UN = M.unease || await import(SRC + 'unease.js'); s.ext[p].gear = { ...(s.ext[p].gear || {}), weapon: 'sword_iron' };
+  const loiter = () => { let k = 0; for (let i = 0; i < 40; i++) { s.tick += 10; UN.stepUnease(s, 1); k += w.drain().filter((e) => e.t === 'deed' && e.kind === 'disorder').length; } return k; };
+  WL.setWield(s, p, 1); assert(WL.wieldOf(s, p) && loiter() === 1, 'lame au clair en pleine rue : un désordre'); dirty(); J.stepJustice(s, G.slice(0, 3)); J.arrestChoose(s, 'pay'); assert(!WL.wieldOf(s, p) && loiter() === 0 && halts(40) === 0, 'payé : la lame au fourreau, plus rien à dire');
+  WL.setWield(s, p, 1); w.blood_toll.aftermath(s, p, G[0]); assert(!WL.wieldOf(s, p), 'se rendre, c\'est aussi rengainer');
+  // un meurtre encore en chemin n'est pas effacé par une amende de bagarre
+  dirty(); S.cr.push({ k: 'slay_civil', tn: 0, w: [folk[1]], t: s.tick + 9e5, x: 0, y: 0, v: 0 }); J.stepJustice(s, G.slice(0, 3)); J.arrestChoose(s, 'pay'); assert(S.cr.length === 1 && S.cr[0].k === 'slay_civil', 'le meurtre reste dû'); S.cr = [];
+  // banni pour longtemps et revenu : une seule fois, un prix qui dit ce que c'est
+  S.halt = 0; S.law[0] = [0, 0, s.day, s.day + 6]; const b = J.stepJustice(s, G.slice(0, 3)); assert(b && b.lvl === 2 && b.fine === w.law_settle.exileDue(6).fine, 'exilé revenu : la geôle ou le rachat ' + JSON.stringify(b)); J.arrestChoose(s, 'pay'); assert(halts(60) === 0 && !S.law[0][3], 'racheté pour de bon');
+  // sans le sou : la corvée ferme aussi l'affaire
+  dirty(); J.stepJustice(s, G.slice(0, 3)); setNpc(s, p, { copper: 1 }); const wk = J.arrestMenu(s).find((o) => o.k === 'work'), d0 = s.day * 1440 + s.minute; assert(wk && /corvée/.test(wk.label), 'corvée offerte'); const r = J.arrestChoose(s, 'work');
+  assert(r.close && !S.law[0][0] && s.day * 1440 + s.minute > d0 + 120 && w.n(p).copper === 0, 'la journée passe, la dette est payée ' + r.text); w.G.slice(0, 3).forEach((g, k) => w.put(g, 2 + k, -1)); assert(halts(40) === 0, 'et personne ne le reprend');
+  // en geôle : une journée de pierres en vaut deux, et l'on peut racheter le reste
+  setNpc(s, p, { copper: 300 }); s.minute = 480; S.law[0] = [2, 40, s.day, 0]; s.arrest = { by: G[0], tn: 0, lvl: 2, fine: 40, t: s.tick }; J.arrestChoose(s, 'jail'); assert(S.jail && w.n(p).bitFlags & FL.PRISON, 'en geôle');
+  const u0 = S.jail.until = s.day + 4; assert(J.jailChoose(s, 'work').close && S.jail.until === u0 - 1 && J.jailMenu(s).find((o) => o.k === 'work').off, 'un jour de moins, une fois par jour');
+  const bail = w.law_pay.bailOf(s), cb = w.n(p).copper; J.jailChoose(s, 'bail'); assert(!S.jail && !(w.n(p).bitFlags & FL.PRISON) && w.n(p).copper === cb - bail && !S.law[0][0], 'racheté : ' + bail);
+  // même règle pour un habitant : celui qui a de quoi paie sa sortie
+  assert(X.law_npc.npcSentence.jail(s, folk[2], 0, 4), 'habitant en cellule'); setNpc(s, folk[2], { copper: 500 }); w.law_pay.jailDay(s); assert(w.n(folk[2]).copper === 500 - 4 * w.law_pay.PAY.bail && s.ext[folk[2]].jl === s.day, 'il rachète sa peine');
+});
+await test('Mise à mort : l\'habitant ou le brigand capturé est jugé, et pendu sur la place, jamais en cachette ; l\'évadé condamné repris n\'a pas de second procès ; un bourg sans juge mène au voisin', async () => {
+  const w = await jpWorld(), { s, p, G, X, folk } = w, H = w.law_hunt, RP = w.law_rope, B = () => s.w.mt.L, k = folk[1], v = folk[2], g = G[0];
+  const caught = (i) => s.events.some((e) => e.t === 'captured' && e.idx === i), led = w.trial_end.stepLed, rope = (i) => B().find((x) => x.k === 'rope' && x.a[0] === i && !x.off);
+  // il a versé le sang et se rend au garde : pris vivant, en cellule, promis à un juge
+  w.hurt(k, v, 999); w.drain(); s.events.length = 0; s.events.push({ t: 'yield', idx: k, to: g, no: 0, tick: s.tick }); w.drain(); s.tick += 5; H.stepHunt(s, 1);
+  assert(caught(k) && led.to(s, k) && w.n(k).bitFlags & FL.ALIVE && B().some((x) => /^(try|rope)$/.test(x.k) && x.a[0] === k), 'il se rend : sous nos yeux, on le mène à sa cellule, un jour est fixé'); setNpc(s, p, { gridX: w.m.x + 300 }); led(s); assert(w.n(k).bitFlags & FL.PRISON && s.ext[k].jl > s.day, 'en cellule');
+  // le condamné qui a fui, repris par la garde : la corde, sur la place, sans second procès
+  const c = folk[3]; X.trial_rope.escape(s, c, { i: 0, k: 'rope', t: 0, c: X.trial_end.CRIMES.indexOf('blood'), l: 4 }); assert(s.ext[c].wtd[2] === RP.GALLOWS.doomed && w.n(c).bitFlags & FL.HOSTILE, 'évadé, déjà condamné');
+  w.put(c, 3, 0); s.events.length = 0; s.events.push({ t: 'yield', idx: c, to: g, no: 0, tick: s.tick }); w.drain(); s.tick += 5; H.stepHunt(s, 1);
+  const it = rope(c); assert(caught(c) && it && it.d === s.day + 1 && w.n(c).bitFlags & FL.PRISON && w.n(c).bitFlags & FL.ALIVE && !s.ext[c].wtd && !B().some((x) => x.k === 'try' && x.a[0] === c), 'la corde demain, sur la place');
+  s.events.length = 0; s.day = it.d; s.minute = it.m - 1; await lwCourt(s, 60); assert(!(w.n(c).bitFlags & FL.ALIVE), 'pendu devant le bourg');
+  // le voleur repris une fois de trop, agenda sans juge : promis à la place, pas étranglé dans un coin
+  const TL = M.theft_law || await import(SRC + 'theft_law.js'), q = folk[4], court = TL.npcCaught.trial; s.minute = 660; TL.npcCaught.trial = null; s.ext[q].th3 = 9; for (let n = 0; n < 5 && !rope(q); n++) { delete s.ext[q].jl; setNpc(s, q, { bitFlags: w.n(q).bitFlags & ~FL.PRISON, copper: 99 }); TL.npcCaught(s, q, 0); } TL.npcCaught.trial = court;
+  assert(rope(q) && w.n(q).bitFlags & FL.ALIVE && !s.events.some((e) => e.t === 'hanged' && e.idx === q), 'le voleur : sur la place, demain');
+  // une dispute sans blessé ne regarde pas la garde ; un lieu sans place juge au bourg voisin
+  s.events.length = 0; s.events.push({ t: 'yield', idx: folk[5], to: g, no: 0, tick: s.tick }); w.drain(); s.tick += 5; H.stepHunt(s, 1); assert(!caught(folk[5]), 'personne n\'a rien : on ne l\'emmène pas');
+  const U = X.laws.TOWNS_LAW, no = (M.repute.placeById ? [...Array(40).keys()] : []).find((id) => M.repute.placeById(id) && !X.moot_spot.mootAt(id)); assert(U.every((T) => RP.seatOf(s, T.id) === T.id) && (no === undefined || U.some((T) => T.id === RP.seatOf(s, no))), 'chacun a sa place, ou celle du voisin');
+});
+await test('Se rendre n\'efface pas le sang : garde, blessé, proche et passants réagissent selon la gravité (rien, bleus, blessé grave, mort), pour le héros comme pour un habitant ; qui n\'a rien vu se tait', async () => {
+  const run = async (dmg, who = 'hero') => {
+    const w = await jpWorld(1), { s, p, folk, G } = w, v = folk[0], a = who === 'hero' ? p : folk[1], T = w.blood_toll; setNpc(s, v, { hp: 40, maxHp: 40, injuryFlags: 0 }); setNpc(s, a, { hp: 60, maxHp: 60, injuryFlags: 0 });
+    if (dmg) w.hurt(a, v, dmg); s.events.push({ t: 'yield', idx: a, to: G[0], no: 0, tick: s.tick }); w.drain(); const said = []; let sev = -1;
+    for (let k = 0; k < 120; k++) { s.tick++; T.stepToll(s); for (const e of w.drain()) { if (e.t === 'job_say' && e.to === a) said.push([e.idx, e.text]); if (e.t === 'aftermath') sev = e.sev; } }
+    return { ...w, v, a, said, sev, by: (i) => (said.find((x) => x[0] === i) || [])[1] || '' };
+  };
+  const none = await run(0), light = await run(6), bad = await run(28), dead = await run(99);
+  assert([none, light, bad, dead].map((r) => r.sev).join() === '0,1,2,3', 'gravité lue sur les corps : ' + [none, light, bad, dead].map((r) => r.sev)); assert(new Set([none, light, bad, dead].map((r) => r.by(r.G[0]))).size === 4, 'le garde ne dit pas la même chose : ' + bad.by(bad.G[0]));
+  assert(!none.by(none.v) || !/saigne|frapp|cogn/.test(none.by(none.v)), 'personne n\'a rien : aucun reproche de blessé'); assert(light.by(light.v) && bad.by(bad.v) && light.by(light.v) !== bad.by(bad.v), 'le blessé répond à qui l\'a frappé'); assert(!dead.by(dead.v), 'un mort ne parle pas');
+  const NB = M.npc_bonds || await import(SRC + 'npc_bonds.js'), op = (r) => NB.opinionOf(r.s, r.v); assert(op(bad) <= op(light) && op(light) <= op(none), 'et lui en veut selon sa blessure');
+  assert(dead.said.length >= 2 && dead.said.every(([i]) => Math.abs(dead.n(i).gridX - dead.n(dead.a).gridX) <= dead.blood_toll.TOLL_B.see), 'seuls ceux qui ont vu parlent');
+  const npc = await run(28, 'npc'); assert(npc.sev === 2 && npc.by(npc.G[0]) && npc.by(npc.v), 'même règle quand c\'est un habitant qui se rend');
+  // le dossier compte les blessés : l'amende monte, un blessé grave vaut la geôle ; et une fois payé, ils ne se paient plus
+  const w = await run(28), S = w.S; w.X.repute.known(w.s, 'brawl', 0); w.drain(); assert(S.law[0][0] >= 2 && S.wv[0].some((x) => x[0] === w.v && x[1] === 2), 'blessé grave : la geôle ' + JSON.stringify(S.law[0])); const f = S.law[0][1]; w.blood_toll.charge(w.s, 0); assert(S.law[0][1] === f, 'compté une fois');
+  // le garde nomme la vraie faute : pas « voleur » à qui a blessé quelqu'un
+  const AM = w.X.justice.arrestMenu, call = (k, lvl) => { S.wy = k ? { 0: k } : {}; w.s.arrest = { by: w.G[0], tn: 0, lvl, fine: 9, t: 0 }; return AM.text(w.s); }; assert(/versé le sang/.test(call('assault', 2)) && /voleur/.test(call('theft', 2)) && /bête/.test(call('slay_stock', 2)) && /assassin/.test(call('slay_civil', 3)) && /criminel/.test(call('arson', 3)), 'la vraie faute est dite'); w.s.arrest = null;
+  // avant d'accorder sa grâce, le vainqueur pèse ce qu'on a fait aux siens
+  assert(w.blood_toll.tollMercy(w.s, w.G[0], w.a) > 0 && w.blood_toll.tollMercy(none.s, none.G[0], none.a) === 0 && (await src('surrender')).includes('mercyOf.toll'), 'la grâce se mérite');
+  // un recherché qui se rend sans avoir blessé personne : la garde l'emmène, elle ne lui dit pas de rentrer chez lui ; et la fin du combat dit qui nous tient
+  none.s.ext[none.folk[2]].wtd = [0, 0, 5, 1]; assert(!none.blood_toll.aftermath(none.s, none.folk[2], none.G[0]).length, 'rien à lui dire, sinon de marcher');
+  const FT = M.fight_tale || await import(SRC + 'fight_tale.js'); assert(/garde/.test(FT.taleWords({ k: 'ceded', law: 1 }).sub) && /laisse partir/.test(FT.taleWords({ k: 'ceded' }).sub), 'cédé à la garde : elle ne laisse pas partir');
+  // celui qui se rend en se vidant de son sang est pansé
+  const h = await jpWorld(1); setNpc(h.s, h.p, { maxHp: 60, hp: 6, injuryFlags: 32 }); h.blood_toll.aftermath(h.s, h.p, h.G[0]); assert(!(h.n(h.p).injuryFlags & 32) && h.n(h.p).hp >= 15 && h.s.events.some((e) => e.t === 'care'), 'on le panse');
+});
 await test('Place publique : chaque bourg a la sienne, libre de tout (ni arbre, ni maison, ni étal, ni voie de charrettes), la foule face à l\'estrade ; le pilori à côté', async () => {
   const X = await mtMods(), S = M.settlement || await import(SRC + 'settlement.js'), TS = await import(SRC + 'town_solid.js'), SF = await import(SRC + 'settle_feat.js'), CR = await import(SRC + 'cart_road.js'), L = X.moot_spot.moots(), way = new Set();
   for (const P of CR.PATHS) for (let k = 0; k < P.length; k += 2) way.add(Math.round(P[k]) + ',' + Math.round(P[k + 1]));
@@ -18986,6 +19197,99 @@ await test('Souffle : ce que la magie dit et laisse ; un mot par sort, le nom du
   const R = { lvl: 2, k: 'cast', sp: 'bolt', fam: 'att' }; if (M.sf_read.tellOf) assert(SPELLS.bolt.tell.length > 5 && R.sp, 'signe'); castNow(s, 1, 'spark'); const P = M.sf_pick.pickBreath; assert(P && P.doing(s) === null, 'rien en cours après le souffle');
 });
 // <<< tests du souffle
+// >>> tests de l'île en ligne (online_*.js) : un faux serveur Realtime, une horloge simulée, plusieurs téléphones dans la même page
+function isleHub() {
+  let T = 1.8e12, sent = 0; const Q = [], chans = new Map(), later = (f, ms) => { const h = { f, at: T + ms }; Q.push(h); return h; }, stop = (h) => { const i = Q.indexOf(h); if (i >= 0) Q.splice(i, 1); };
+  const adv = (ms) => { const end = T + ms; for (;;) { Q.sort((a, b) => a.at - b.at); if (!Q.length || Q[0].at > end) break; const h = Q.shift(); T = Math.max(T, h.at); h.f(); } T = end; };
+  class WS {
+    constructor() { this.readyState = 0; later(() => { this.readyState = 1; if (this.onopen) this.onopen(); }, 5); }
+    got(m) { later(() => this.onmessage && this.onmessage({ data: JSON.stringify(m) }), 20); }
+    all(m, me) { for (const w of chans.get(this.tp).keys()) if (w !== this || me) w.got(m); }
+    send(t) { const m = JSON.parse(t), ok = () => this.got({ topic: m.topic, event: 'phx_reply', ref: m.ref, payload: { status: 'ok', response: {} } }); sent++; if (m.topic === 'phoenix') return ok();
+      if (m.event === 'phx_join') { this.k = m.payload.config.presence.key; this.tp = m.topic; const C = chans.get(m.topic) || chans.set(m.topic, new Map()).get(m.topic), S = {}; C.set(this, null); ok(); for (const [w, p] of C) if (p) S[w.k] = { metas: [p] }; this.got({ topic: m.topic, event: 'presence_state', payload: S }); }
+      else if (m.event === 'presence') { chans.get(this.tp).set(this, m.payload.payload); this.all({ topic: m.topic, event: 'presence_diff', payload: { joins: { [this.k]: { metas: [m.payload.payload] } }, leaves: {} } }, 1); }
+      else if (m.event === 'broadcast') this.all({ topic: m.topic, event: 'broadcast', payload: m.payload }); }
+    close() { this.readyState = 3; const C = chans.get(this.tp); if (C && C.delete(this)) this.all({ topic: this.tp, event: 'presence_diff', payload: { joins: {}, leaves: { [this.k]: { metas: [{}] } } } }); if (this.onclose) this.onclose(); }
+  }
+  const open = (id, code, o = {}) => { const L = []; const R = M.online_room.openRoom({ url: 'https://x', key: 'k', id, code, card: o.host ? { sd: 7, n: id } : { p: { name: id } }, ...o, WS, now: () => T, later, stop, on: { state: (k) => L.push(k), join: (i, x) => L.push('+' + i + ':' + x.p.name), leave: (i) => L.push('-' + i), host: (h) => L.push('hôte ' + h.n + h.sd), msg: (i, e, x) => L.push([i, e, x]) } }); return { R, L }; };
+  return { open, adv, sent: () => sent };
+}
+async function isleTwo() { // l'île de l'hôte et son reflet chez un invité, l'une après l'autre, sans réseau
+  const SC = M.sim_core || await import(SRC + 'sim_core.js'), H = await import(SRC + 'online_host.js'), W = M.online_mirror, { getNpc, setNpc } = M.state, s = M.state.createWorldState(7); M.collide.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Aldric' }); SC.installSim(s);
+  const t = M.settlement.SETTLEMENTS[0], ev = [], q = (w, i) => { const n = getNpc(w, i, {}); return [n.gridX, n.gridY]; }; setNpc(s, s.playerIdx, { gridX: t.x, gridY: t.y }); s.taps.push((_, e) => ev.push(...e)); const run = (n) => { for (let k = 0; k < n; k++) { SC.simTick(s); M.state.drainSimEvents(s); } }; run(60);
+  const h = H.openHost(s), me = s.playerIdx, i = (h.tick = H.stepGuests, H.guestIn(s, 'ami', { name: 'Brune', sex: 1, gear: 'x', copper: 999 })); h.base = W.knownAt(s); const L = JSON.parse(JSON.stringify(W.packSnap(s, i))), g = await W.openSnap(L); M.collide.installCollide(g, M.grid.getCell); SC.installSim(g); g.taps.length = 0; g.net = { id: 'ami', age: 0, tick: W.mirrorTick }; let big = 0;
+  const go = (n) => { for (let k = 0; k < n; k++) { run(5); for (let j = 0; j < 5; j++) SC.simTick(g); const x = JSON.stringify(W.packWorld(s, ev.splice(0))); big = Math.max(big, x.length); W.applyWorld(g, JSON.parse(x)); } };
+  const off = () => { const [x, y] = q(s, i); let d = 0, n = 0, why = ''; for (let k = 0; k < s.npcCount; k++) { const a = getNpc(s, k, {}), b = getNpc(g, k, {}); if (Math.max(Math.abs(a.gridX - x), Math.abs(a.gridY - y)) > W.MIRROR.see) continue; n++; if (JSON.stringify(a) !== JSON.stringify(b)) { d++; why = JSON.stringify([k, Object.keys(a).filter((z) => a[z] !== b[z]).map((z) => [z, a[z], b[z]])]); } } return [d, n, why]; };
+  return { SC, H, W, s, g, h, i, me, go, off, q, L, big: () => big };
+}
+await test('En ligne : on n\'entre que chez qui a ouvert son île ; trois invités, pas un de plus ; version différente, code pris, renvoi et fermeture se disent', async () => {
+  const { roomCode } = M.online_room; assert(roomCode.clean('K7-m2 ') === 'k7m2' && roomCode.clean('ab') === '' && /^[a-z2-9]{4}$/.test(roomCode(987654321)), 'codes');
+  const N = isleHub(), no = N.open('seul', 'zzzz'); N.adv(8000); assert(no.L.join() === 'nobody', 'personne : ' + no.L); const h = N.open('hôte', 'k7m2', { host: true }); N.adv(500); const see = N.open('curieux', 'k7m2', { look: true }); N.adv(500); assert(see.L[0] === 'hôte hôte7' && h.L.join() === 'on', 'regarder n\'est pas entrer ' + h.L); see.R.close();
+  const G = ['ana', 'bo', 'cy', 'dan'].map((n) => { const x = N.open(n, 'k7m2'); N.adv(400); return x; }); N.adv(1000); assert(h.L.filter((x) => x[0] === '+').join() === '+ana:ana,+bo:bo,+cy:cy' && h.R.here === 4 && G[3].L.includes('full'), h.L.join() + ' / ' + G[3].L); const two = N.open('faux', 'k7m2', { host: true }); N.adv(800); assert(two.L.includes('taken') && h.R.state === 'on', 'code gardé par le premier');
+  G[0].R.walk(4, 5, 0); G[0].R.step(true); G[1].R.say('do', { o: 1 }); h.R.say('w', { n: 1 }); h.R.say('snap', { to: 'bo' }); N.adv(300); const got = (x, e) => x.L.filter((m) => Array.isArray(m) && m[1] === e).length; assert(got(h, 'go') === 1 && got(h, 'do') === 1 && got(G[0], 'do') === 0 && got(G[0], 'w') === 1 && got(G[0], 'snap') === 0 && got(G[1], 'snap') === 1, 'chacun ne lit que l\'hôte');
+  for (let k = 0; k < 90; k++) G[2].R.say('do', { k }); N.adv(100); assert(got(h, 'do') <= 1 + M.online_room.ROOM.IN * 2, 'bavard ignoré'); h.R.drop('bo'); assert(h.L.includes('-bo'), 'renvoyé'); N.adv(6000); assert(h.L.filter((x) => x === '+bo:bo').length === 1, 'il ne rentre pas aussitôt'); h.R.close(); N.adv(300); assert(G[0].L.includes('gone'), 'île refermée : ' + G[0].L.filter((x) => typeof x === 'string'));
+});
+await test('En ligne : l\'invité naît vagabond par la création commune, vit sous les lois des habitants, et voit la même île que son hôte', async () => {
+  const X = await isleTwo(), { s, g, h, i, H, go, off, q } = X, { getNpc, setNpc } = M.state, S0 = M.state.createWorldState(7); M.collide.installCollide(S0, M.grid.getCell); X.SC.populateWorld(S0, { name: 'Seul' }); const kit = (w, k) => JSON.stringify([w.ext[k].inv, getNpc(w, k, {}).copper, getNpc(w, k, {}).level]);
+  assert(s.playerIdx === X.me && s.ext[i].name === 'Brune' && s.ext[i].status === 'vagabond' && getNpc(s, i, {}).copper < 20, 'né vagabond, l\'hôte intact'); assert(kit(s, i) === kit(S0, S0.playerIdx) || getNpc(s, i, {}).level === getNpc(S0, S0.playerIdx, {}).level, 'aucun avantage : ' + kit(s, i) + ' ' + kit(S0, S0.playerIdx)); assert(g && g.playerIdx === i && g.quests.length === 0 && !g.fog.some(Boolean), 'sa carte est blanche');
+  const a0 = getNpc(s, i, {}); go(80); let o = off(); assert(o[0] === 0 && o[1] > 5, 'écarts ' + o); const P = [], B = [[1, 0], [0, 1], [-1, 0], [0, -1]]; const seen = new Set([q(g, i).join()]); for (let k = 0; k < 8; k++) for (const [x, y] of B) { const u = q(g, i); if (seen.has([u[0] + x, u[1] + y].join())) continue; M.state.dispatchIntent(g, { type: 'move', idx: i, dx: x, dy: y }); const v = q(g, i); if (v.join() !== u.join()) { P.push(...v); seen.add(v.join()); break; } } assert(P.length > 3, 'il marche ' + JSON.stringify(P) + q(g, i) + ' ' + g.playerIdx); H.guestWalk(s, 'ami', P, 0); go(14); assert(q(s, i).join() === q(g, i).join(), 'même case ' + q(s, i) + ' ' + q(g, i));
+  const at = q(s, i); H.guestWalk(s, 'ami', [at[0] + 30, at[1]], 0); go(2); assert(q(s, i).join() === at.join(), 'pas de bond'); assert(!H.guestDo(s, 'ami', { k: 'constructor' }) && !H.guestDo(s, 'ami', { k: 'equip', key: 'sword_steel' }) && !H.guestDo(s, 'ami', null) && !(s.ext[i].inv.sword_steel > 0), 'rien qu\'il n\'ait'); go(360); const a1 = getNpc(s, i, {}); assert(a1.hunger + a1.thirst > a0.hunger + a0.thirst, 'faim et soif'); assert(X.big() < 20000, 'message ' + X.big());
+  let v = -1; for (let k = 0; k < s.npcCount && v < 0; k++) { const n = getNpc(s, k, {}); if (k !== i && k !== s.playerIdx && n.bitFlags & 1 && n.bitFlags & M.data_world.MATH_CAPS.FLAGS.CIVIL && !(s.ext[k] && s.ext[k].peer) && n.maxHp > 30) v = k; } const w = getNpc(s, v, {}); const c = B.find(([x, y]) => !s.blocked(w.gridX + x, w.gridY + y, i)) || [1, 0]; setNpc(s, i, { gridX: w.gridX + c[0], gridY: w.gridY + c[1] });
+  const r = H.guestDo(s, 'ami', { k: 'hit', idx: v }); assert(r && getNpc(s, i, {}).bitFlags & M.data_world.MATH_CAPS.FLAGS.HOSTILE && !(getNpc(s, s.playerIdx, {}).bitFlags & M.data_world.MATH_CAPS.FLAGS.HOSTILE), 'il frappe un habitant : hors la loi, lui seul'); go(30); o = off(); assert(o[0] === 0, 'même mêlée ' + o);
+  const SV = M.save, z = await SV.importSaveFile(SV.exportSaveFile(s)); assert(z.playerIdx === s.playerIdx && getNpc(z, i, {}).bitFlags & 1, 'gardé avec la partie'); H.guestSweep(z); assert(!(getNpc(z, i, {}).bitFlags & 1) && z.ext[i].aw > 0 && getNpc(z, z.playerIdx, {}).bitFlags & 1, 'rechargée sans lui : absent, l\'hôte debout');
+  H.guestOut(s, 'ami'); assert(!(getNpc(s, i, {}).bitFlags & 1) && !h.ids.size && H.guestIn(s, 'ami', { name: 'Autre' }) === i && s.ext[i].name === 'Brune', 'revenu dans le même corps'); setNpc(s, i, { bitFlags: M.data_world.MATH_CAPS.FLAGS.DEAD, hp: 0 }); H.guestOut(s, 'ami'); assert(H.guestIn(s, 'ami', { name: 'Autre' }) !== i, 'mort : une autre vie');
+});
+await test('En ligne : invité et escaliers, mines, lois (lot 242 à 244) : il suit le niveau de son hôte, descend à la mine sans la peupler deux fois, ne porte pas le dossier d\'un autre', async () => {
+  const Z = {}; for (const m of ['gameplay', 'interiors', 'levels', 'stairs', 'mine_map', 'mine_walk', 'fold', 'under', 'law_npc', 'law_pay']) Z[m] = M[m] || await import(SRC + m + '.js'); const X = await isleTwo(), { s, g, i, H, go, q, me } = X, { getNpc, setNpc } = M.state, F = M.data_world.MATH_CAPS.FLAGS, R = Z.interiors.ROOMS.find((r) => r.stair && r.town === 0 && r.levels.has(1)), c = R.stair, put = (k, x, y) => setNpc(s, k, { gridX: x, gridY: y }); assert(g.net && !g.arrest && !(g.soc && Object.keys(g.soc.wv || {}).length), 'rien du dossier de l\'hôte');
+  const p0 = q(s, me); put(i, c.x, c.y); go(1); const up = { kind: 'room', sub: 'stup', id: 'st' + R.id, x: c.x, y: c.y }; assert(!Z.gameplay.findInteraction.all(g, i).some((z) => z && Z.stairs.findStair.is(z)), 'pas de geste d\'escalier chez l\'invité'); H.guestDo(s, 'ami', { k: 'act', it: up, o: 'stup' }); assert(R.lv === 0 && q(s, me).join() === p0.join(), 'l\'invité ne monte pas son hôte à sa place ' + q(s, me));
+  const f = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([a, b]) => [c.x + a, c.y + b]).find(([x, y]) => Z.interiors.roomAt(x, y) === R); put(me, f[0], f[1]); assert(Z.levels.setLevel.climb(s, R, 1) && Z.fold.levelOf(q(s, i)[0]) === null && Z.interiors.roomAt(...q(s, i)) === R, 'il monte avec son hôte ' + q(s, i)); go(2); assert(q(g, i).join() === q(s, i).join() && JSON.stringify(g.settings.lvl) === JSON.stringify([R.id, 1]), 'il voit l\'étage ' + JSON.stringify(g.settings.lvl)); Z.levels.setLevel.climb(s, R, 0); go(1); assert(!g.settings.lvl, 'redescendus');
+  let v = 0; while (v === i || v === me || !(getNpc(s, v, {}).bitFlags & F.CIVIL) || !(getNpc(s, v, {}).bitFlags & F.ALIVE)) v++; put(i, R.out[0], R.out[1]); put(v, c.x, c.y); go(1); put(v, Z.fold.foldX(c.x, 1), c.y); go(1); assert(q(g, v).join() === q(s, v).join(), 'l\'habitant monté chez lui ne reste pas figé en bas ' + q(g, v) + ' ' + q(s, v));
+  const U = Z.mine_map.ugOf(s).list.find((u) => !u.wild), o = Z.mine_walk.mouthOf(s, U); put(i, o[0], o[1]); go(1); const it = Z.gameplay.findInteraction.all(g, i).find((z) => z && z.kind === 'mine'), n0 = g.npcCount; assert(it && it.sub === 'in', 'la bouche'); Z.gameplay.interact(g, null, { ...it }, i); assert(g.npcCount === n0, 'personne n\'est créé chez l\'invité ' + n0 + ' ' + g.npcCount);
+  s.arrest = { idx: 0 }; const a = H.guestDo(s, 'ami', { k: 'act', it, o: '' }); s.arrest = null; assert(a && Z.under.depthOf(q(s, i)[0]) > 0, 'l\'arrestation de l\'hôte ne retient pas l\'invité ' + (a && a.text)); go(60); assert(Z.mine_map.mineAt(s, ...q(s, i)) === U && q(g, i).join() === q(s, i).join() && g.npcCount === s.npcCount, 'il y reste, mêmes êtres des deux côtés ' + q(s, i) + ' ' + g.npcCount + ' ' + s.npcCount);
+  const on = (k) => Z.fold.levelOf(q(k, i)[0]) === null, held = () => !!(getNpc(s, i, {}).bitFlags & F.PRISON); assert(Z.law_npc.npcSentence.jail(s, i, 0, 2) && held() && on(s) && Z.interiors.roomAt(...q(s, i)).type === 'prison', 'sa cellule est au niveau montré, pas au cachot replié ' + q(s, i)); go(1); assert(q(g, i).join() === q(s, i).join(), 'il la voit');
+  const cl = q(s, i).join(); H.guestOut(s, 'ami'); H.guestIn(s, 'ami', {}); assert(held() && q(s, i).join() === cl, 'parti et revenu : toujours en cellule'); H.guestOut(s, 'ami'); delete s.ext[i].jl; H.guestIn(s, 'ami', {}); assert(!held() && !Z.interiors.roomAt(...q(s, i)), 'peine finie sans lui : libre, dehors');
+  const e = s.ext[i], day = s.day; setNpc(s, i, { faction: 1, bitFlags: getNpc(s, i, {}).bitFlags & ~F.HOSTILE }); e.cls = 0; assert(!Z.law_npc.isWatch(s, i), 'un invité ne fait pas la police pour l\'hôte');
+  setNpc(s, i, { copper: 0, bitFlags: getNpc(s, i, {}).bitFlags | F.PRISON }); let run = 0; for (let k = 0; k < 60; k++) { s.day = day + k; e.jl = s.day + 9; run += Z.law_pay.jailDay(s).includes(i) ? 1 : 0; } s.day = day; assert(run === 0, 'il ne s\'évade pas tout seul'); delete e.jl;
+});
+await test('En ligne : la partie de l\'invité n\'est ni lue ni écrite ; clé publique seulement ; rien d\'exécutable ne vient d\'un autre téléphone ; l\'île se demande une fois', async () => {
+  const main = await src('main'), play = await src('online_play'), boot = await src('boot'); assert(/const keep = .*\|\| s\.net \?/.test(main) && /has = net \? null : await loadLocalTlv/.test(main) && !/saveLocalTlv|exportSave|indexedDB/.test(play) && /&& !net\) \{ dozeOff/.test(main), 'aucune sauvegarde depuis l\'île');
+  assert(/sb_publishable_/.test(play) && !/service_role|sb_secret_|eyJ/.test(play + (await src('online_sock')) + (await src('online_room'))), 'aucune clé secrète'); assert(/removeItem\(ISLE\)/.test(boot) && /ENCHANTIA_SEED = net\.seed/.test(boot), 'lue une fois, graine de l\'hôte');
+  const { read } = M.online_sock.openSock, o = read('{"a":"\\u003cimg src=x>","__proto__":{"z":1},"b":[1,"ok"]}'); assert(o.a === 'img src=x' && !o.z && o.b[1] === 'ok' && !({}).z, JSON.stringify(o));
+});
+await test('Souffle et justice : le prisonnier du héros n\'est à personne d\'autre ; livré, il répond de son vrai crime ; qui supplie se rend à quelqu\'un ; une seule arrestation', async () => {
+  const w = await jpWorld(), { s, p, G, folk } = w, C = M.captives, H = w.law_hunt, [, v, vic, inno, thug] = folk, g = G[0], seen = [], drain = () => { seen.push(...s.events); w.drain(); }, tie = (i) => { w.put(i, 1, 0); s.ext[p].inv = { rope: 1 }; M.afflict.knockOut(s, i, p); s.ext[i].ko = s.tick + 600; assert(C.bind(s, p, i).ok, 'lié'); drain(); };
+  H.want(s, v, 'blood', 0, vic, 3); tie(v); for (const q of G.slice(1)) w.put(q, 90, 9); w.put(g, 4, -1); const mine = (k) => assert(C.boundTo(s, v) === p && s.ext[v].wtd && !(w.n(v).bitFlags & (FL.PRISON | FL.HOSTILE)) && !seen.some((e) => e.t === 'captured'), k);
+  const hunt = (m) => { s.minute = m; s.tick += 5 - (s.tick % 5); H.stepHunt(s, 1); drain(); }; hunt(700); mine('le garde le voit au bout de ma corde : il est à moi'); s.day++; hunt(H.HUNT.dawn); mine('à l\'aube non plus'); hunt(H.HUNT.night); mine('ni la nuit');
+  s._cap = [[v, g, 0, 'raid', -1, s.tick]]; hunt(700); mine('rendu à la fin du combat, puis lié : à moi encore'); w.put(v, 1, 0); w.put(g, 2, -1); const r = C.capChoose(s, v, 'cap:law'); drain(); assert(r && !/enlevé/.test(r.text) && C.boundTo(s, v) < 0 && !s.ext[v].wtd && seen.some((e) => e.t === 'captured' && e.idx === v), 'livré : pris pour le sang versé, personne ne m\'accuse : ' + (r && r.text)); assert(s.w.mt.L.some((x) => /^(try|rope)$/.test(x.k) && x.a[0] === v), 'un juge l\'attend');
+  tie(inno); w.put(g, 2, -1); const q = C.capChoose(s, inno, 'cap:law'); assert(/enlevé/.test(q.text), 'un innocent, lui, crie : ' + q.text); drain();
+  // qui s'est rendu à la garde est déjà à la loi ; l'assommé sans parole, la garde le lie
+  w.put(thug, 3, 0, { faction: 2, bitFlags: (w.n(thug).bitFlags & ~(FL.CIVIL | FL.ASLEEP)) | FL.HOSTILE }); const cb = { n: 2, slots: [thug, g], out: new Set([thug]), ko: {}, round: 1 }; s._cap = [[thug, g, 0, 'raid', -1, s.tick]]; assert(C.guardsBind(s, cb) === 0, 'une seule arrestation'); s._cap = null; s.events.length = 0; s.events.push({ t: 'yield', idx: thug, to: g, no: 0, tick: s.tick }); assert(C.guardsBind(s, cb) === 0, 'rendu à ce souffle'); s.events.length = 0; assert(C.guardsBind(s, cb) === 1, 'sinon la garde le lie');
+  // acculé, il supplie : il se rend à celui qui le tenait
+  let on = 0; for (let k = 0; k < 6; k++) { const z = await breathWorld(2700 + k); setNpc(z, 1, { hp: 8 }); z.events.length = 0; M.combat_talk.talkExec(z, z.combat, -1, 1, { kind: 'yield', targetIdx: 0 }, { hit: 100 }); const y = z.events.find((e) => e.t === 'yield' && e.idx === 1 && !e.no); if (y) { on++; assert(y.to === 0, 'rendu à personne : ' + y.to); } } assert(on > 0, 'il cède');
+  // le mineur pris dit où sont les siens : un repère sur la carte, pas sous elle
+  const m = folk[5], o = folk[6], u = w.n(p), { surfX } = M.under || await import(SRC + 'under.js'), pins = s.pins = [], rg = s.rng, low = u.gridX - 4096; assert(surfX(low) === u.gridX, 'sous le bourg'); for (const [z, d] of [[m, 1], [o, 0]]) { delete s.ext[z].follow; delete s.ext[z].tamed; delete s.ext[z].den; delete s.ext[z].home; s.ext[z].grp = 7711; setNpc(s, z, { gridX: low + d, gridY: u.gridY }); } s.ext[m].bd = [p, s.day, 3, 1, 0]; s.rng = () => 0; const a = C.capChoose(s, m, 'cap:ask'); s.rng = rg; const pin = (s.pins || pins)[0]; assert(pin && Math.abs((pin.x ?? pin[0]) - u.gridX) < 8, 'le mineur pris montre un lieu de la carte, pas un point sous elle : ' + JSON.stringify([a, pin]));
+});
+await test('Souffle et en ligne : l\'invité garde son corps, son heure et sa vie pendant le combat de son hôte ; la magie se tait pour lui ; il voit le pont de glace', async () => {
+  const X = await isleTwo(), { s, g, i, me, go, H, h, q } = X, { useItem } = M.inventory || await import(SRC + 'inventory.js'), at = q(s, me), put = (k, x, y, o = {}) => setNpc(s, k, { gridX: x, gridY: y, ...o }); s.settings.souffle = true;
+  let k = 0; const F0 = (n) => getNpc(s, n, {}).bitFlags; while (k < s.npcCount && !(k !== me && k !== i && M.spells.hiddenMage(s, k))) k++; assert(k < s.npcCount, 'un sorcier caché'); const f0 = F0(k); setNpc(s, k, { bitFlags: f0 | FL.PLAYER }); assert(!M.spells.hiddenMage(s, k), 'jamais un invité'); setNpc(s, k, { bitFlags: f0 });
+  // la magie
+  s.ext[i].inv = { sc_spark: 2 }; const r = H.guestDo(s, 'ami', { k: 'use', key: 'sc_spark' }); go(1); g.ext[i].inv = { sc_spark: 2 }; const r2 = useItem(g, i, 'sc_spark'); assert((!r || !r.ok) && s.ext[i].inv.sc_spark === 2 && !r2.ok && r2.text && g.ext[i].inv.sc_spark === 2, 'la magie se tait des deux côtés, le parchemin reste : ' + JSON.stringify([r, r2]));
+  // le pont de glace de l'hôte
+  const [gx, gy] = q(s, i), Z = s.frz = new Map([[gx * 4096 + gy, s.tick + 300]]); g.tick = s.tick + 500; go(1); assert(g.frz && g.frz.size === 1 && Math.abs([...g.frz.values()][0] - g.tick - (([...Z.values()][0]) - s.tick)) <= 6, 'il voit la glace, et elle fond à la même heure'); s.frz.clear(); go(1); assert(!g.frz.size, 'fondue');
+  // il ne se lie pas
+  put(i, at[0] + 1, at[1]); s.ext[i].ko = s.tick + 600; assert(M.captives.canBind(s, me, i) === 'who', 'un ami ne se traîne pas au bout d\'une corde'); delete s.ext[i].ko;
+  // le combat de l'hôte : l'invité regarde ou s'en va, à sa guise ; le monde garde son heure
+  let v = 0; while (v === me || v === i || !(F0(v) & FL.CIVIL) || !(F0(v) & FL.ALIVE) || (getNpc(s, v, {}).ageLife & 7) !== 3) v++; const spot = (() => { for (let r = 2; r < 60; r++) for (let dx = -r; dx <= r; dx++) for (const dy of [-r, r]) { let ok = 1; for (let a = -2; a <= 10 && ok; a++) for (let b = -2; b <= 2; b++) if (s.blocked(at[0] + dx + a, at[1] + dy + b)) { ok = 0; break; } if (ok) return [at[0] + dx, at[1] + dy]; } })();
+  put(me, ...spot); put(i, spot[0] + 8, spot[1]); put(v, spot[0] + 1, spot[1], { faction: 2, bitFlags: (F0(v) & ~(FL.ASLEEP | FL.CIVIL)) | FL.HOSTILE }); s.minute = 700; assert(M.combat.enterCombat(s, me) !== null && s.combat, 'mêlée'); M.sf_core.openBreath(s); let crowd = 0; for (let n = 0; n < 12 && s.combat; n++) { s.tick++; M.sf_crowd.stepFightCrowd(s); crowd = Math.max(crowd, s.combat.wc ? s.combat.wc.L.length : 0); assert(!s.combat.wc || !s.combat.wc.L.some((c) => c[0] === i), 'la foule ne mène pas l\'invité'); } assert(q(s, i).join() === [spot[0] + 8, spot[1]].join(), 'il n\'a pas bougé');
+  const lent = () => { const app = { state: s, acc: 0, tk: 1 }, W = { phase: '', cur: -1, aim: -1 }; let min = 1; for (let n = 0; n < 240 && s.combat; n++) { M.sf_flow.stepBreath(app, (app.bk < 1 ? app.bk : 1) / 60, W); min = Math.min(min, app.bk ?? 1); } return min; }; assert(s.combat.br && lent() === 1, 'un ami est là : le monde ne ralentit pas');
+  // vaincu et vendu : quelques heures, pas deux jours d'un bloc
+  const e = s.ext[me], end = s.combat; s.combat = null; for (let n = 0; n < end.n; n++) setNpc(s, end.slots[n], { bitFlags: F0(end.slots[n]) & ~FL.COMBAT }); const t0 = s.day * 1440 + s.minute, hp = getNpc(s, i, {}).hp; setNpc(s, i, { thirst: 0, hunger: 60 }); e.fate = ['sold', v, s.tick]; assert(M.defeat.stepDefeat(s, 0, true) === 'sold', 'vendu'); const dt = s.day * 1440 + s.minute - t0; assert(dt > 0 && dt <= 260 && getNpc(s, i, {}).hp > hp * 0.7, 'l\'invité n\'en meurt pas : ' + [dt, hp, getNpc(s, i, {}).hp]);
+  // une rixe entre habitants ne le mène pas non plus ; recueilli par qui n'a pas de maison à lui, on se réveille à son foyer
+  put(i, spot[0] + 5, spot[1]); s.react = {}; let o = v + 1; while (o === i || o === me || !(F0(o) & FL.CIVIL) || !(F0(o) & FL.ALIVE) || (getNpc(s, o, {}).ageLife & 7) !== 3) o++; put(o, spot[0], spot[1]); M.sf_crowd.crowdFray(s, { x: spot[0], y: spot[1], a: v, b: o }); assert(!s.react[i], 'pas de rôle de badaud pour l\'invité ' + JSON.stringify(s.react[i]));
+  for (let n = 0; n < s.npcCount; n++) if (n !== o && n !== me && n !== i) setNpc(s, n, { bitFlags: F0(n) & ~FL.ALIVE }); delete s.ext[o].house; s.ext[o].home = [spot[0] + 30, spot[1]]; e.fate = ['tended', v, s.tick]; put(me, ...spot); assert(M.defeat.stepDefeat(s, 0, true) === 'tended' && Math.abs(q(s, me)[0] - spot[0] - 30) < 14, 'au foyer de qui l\'a soigné : ' + q(s, me) + ' ' + spot);
+  H.closeHost(s); assert(!s.host || !s.host.ids.size, 'île fermée');
+});
+// <<< tests de l'île en ligne
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

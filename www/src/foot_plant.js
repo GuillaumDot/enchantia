@@ -57,23 +57,23 @@ function lift(P, i, dx, r, dz, fwd, slope) {
 function feetPost(R, L, u, dt, mesh) {
   const hm = u.gh, mv = u.mv; if (!hm || !mv) return;
   const P = L.feet || init(L); if (!P.ok) return;
-  const walking = R.fu === 'walk' || (!R.fu && GROUND.test(R.lo || '')), on = walking && !u.lift && !u.off && !u.seat && !(mv.lift > 0.05) && !((mv.bl || 0) > 0.2) && !u.beast;
+  const walking = R.fu === 'walk' || (!R.fu && GROUND.test(R.lo || '')), tr = u.tread, on = walking && !u.seat && !u.beast && (!!tr || (!u.lift && !u.off && !(mv.lift > 0.05) && !((mv.bl || 0) > 0.2))); // tr : dans un escalier (stair_walk.js), chaque pied sur sa marche
   P.w += ((on ? 1 : 0) - P.w) * Math.min(1, dt * FOOT.fade);
   if (P.w < 0.02) return;
   L.root.updateWorldMatrix(true, true);
-  const base = mesh.position.y - (mv.lift || 0), fwd = vW.set(Math.sin(mesh.rotation.y), 0, Math.cos(mesh.rotation.y)), k = Math.min(1, dt * FOOT.rate), want = [0, 0], sl = [0, 0];
+  const base = mesh.position.y - (tr ? 0 : mv.lift || 0), fwd = vW.set(Math.sin(mesh.rotation.y), 0, Math.cos(mesh.rotation.y)), k = Math.min(1, dt * FOOT.rate), want = [0, 0], sl = [0, 0];
   const spd = u.spd || 0, yr = P.yw == null ? 0 : Math.abs(Math.atan2(Math.sin(mesh.rotation.y - P.yw), Math.cos(mesh.rotation.y - P.yw))) / Math.max(dt, 1e-3); P.yw = mesh.rotation.y;
   const can = spd > FOOT.slow && yr < FOOT.yaw && P.w > 0.5, gate = FOOT.still * Math.max(spd, 0.6), kl = Math.min(1, dt * FOOT.let), tv = Math.hypot(mv.vx || 0, mv.vz || 0), ux = tv > 0.1 ? mv.vx / tv : fwd.x, uz = tv > 0.1 ? mv.vz / tv : fwd.z; // ux, uz : sens de la marche (à reculons aussi)
   for (let i = 0; i < 2; i++) {
     P.b[LEGS[i][2]].getWorldPosition(vF);
-    const g = groundUnder(hm, vF.x, vF.z), K = P.lk[i], ix = (vF.x - K.px) / Math.max(dt, 1e-3), iz = (vF.z - K.pz) / Math.max(dt, 1e-3), h = vF.y - g; K.px = vF.x; K.pz = vF.z;
+    const g = tr ? tr.at(vF.x, vF.z) : groundUnder(hm, vF.x, vF.z), K = P.lk[i], ix = (vF.x - K.px) / Math.max(dt, 1e-3), iz = (vF.z - K.pz) / Math.max(dt, 1e-3), h = vF.y - g; K.px = vF.x; K.pz = vF.z;
     K.h0 = Math.min(h, K.h0 + dt * FOOT.rise); // hauteur de la cheville quand le pied est à plat, suivie
     if (!K.on && can && h < K.h0 + FOOT.lock && Math.hypot(ix, iz) < gate) { K.on = true; K.x = vF.x - K.ox; K.z = vF.z - K.oz; } // il se pose (là où il est vu, écart compris)
     else if (K.on && (!can || ix * ux + iz * uz > gate || h > K.h0 + FOOT.up)) K.on = false; // le pied repart vers l'avant (le talon a décollé, les orteils poussent) : lâché
     if (K.on) { K.ox = K.x - vF.x; K.oz = K.z - vF.z; if (K.ox * K.ox + K.oz * K.oz > FOOT.free * FOOT.free) K.on = false; }
     if (!K.on) { K.ox -= K.ox * kl; K.oz -= K.oz * kl; } // lâché : l'écart s'efface pendant le vol
     want[i] = clamp(g - base, -FOOT.drop, FOOT.raise);
-    sl[i] = (groundSmooth(hm, vF.x + fwd.x * 0.15, vF.z + fwd.z * 0.15) - groundSmooth(hm, vF.x - fwd.x * 0.15, vF.z - fwd.z * 0.15)) / 0.3;
+    sl[i] = tr ? 0 : (groundSmooth(hm, vF.x + fwd.x * 0.15, vF.z + fwd.z * 0.15) - groundSmooth(hm, vF.x - fwd.x * 0.15, vF.z - fwd.z * 0.15)) / 0.3;
     P.d[i] += (want[i] - P.d[i]) * k;
   }
   const D = Math.max(0, -Math.min(P.d[0], P.d[1])) * P.w, h = P.b.Hips; // le bassin descend jusqu'au pied le plus bas

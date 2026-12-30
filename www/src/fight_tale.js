@@ -34,16 +34,16 @@ export function feedTale(T, s, ev) {
 }
 
 function sum(T, s, rounds) {
-  let fell = 0, fled = 0, gave = 0, cold = 0, up = 0; const rows = [];
+  let fell = 0, fled = 0, gave = 0, cold = 0, up = 0, law = 0; const rows = [];
   for (const k in T.side) {
     const i = +k, n = getNpc(s, i, N), live = (n.bitFlags & FL.ALIVE) !== 0;
-    if (T.side[k] === 'foe') { if (!live || T.down.has(i)) fell++; else if (T.cb.ko && T.cb.ko[i] > T.cb.round) cold++; else if (T.rout.has(i) || n.bitFlags & FL.FLEE) fled++; else if (stillFighting.quit(T.cb, i)) gave++; else up++; }
+    if (T.side[k] === 'foe') { if (live && n.faction === 1 && !(n.bitFlags & FL.HOSTILE) && (((s.ext[i] || {}).cls ?? n.primaryDisc) & 7) === 0) law = 1; if (!live || T.down.has(i)) fell++; else if (T.cb.ko && T.cb.ko[i] > T.cb.round) cold++; else if (T.rout.has(i) || n.bitFlags & FL.FLEE) fled++; else if (stillFighting.quit(T.cb, i)) gave++; else up++; }
     else if (T.side[k] === 'us') rows.push({ ...row(T, i), dead: !live, hp: n.hp, maxHp: n.maxHp, bleed: (n.injuryFlags & 32) !== 0 });
   }
   rows.sort((a, b) => (b.i === s.playerIdx) - (a.i === s.playerIdx) || b.fell - a.fell || b.dealt - a.dealt || a.i - b.i);
   const me = rows.find((r) => r.i === s.playerIdx);
   const ceded = !!(T.cb.out && T.cb.out.has(s.playerIdx)), after = hunt.on(s, s.playerIdx); // il a cédé ; combien le laissent filer pour mieux le chasser (surrender.js)
-  return { k: me && me.dead ? 'lost' : ceded ? 'ceded' : up ? 'broke' : fell || cold ? 'won' : gave ? 'gave' : 'fled', rounds, sf: T.cb.sfm | 0, fate: ((s.ext[s.playerIdx] || {}).fate || [])[0] || '', fell, fled, gave, cold, up, after, blood: T.blood, rows };
+  return { k: me && me.dead ? 'lost' : ceded ? 'ceded' : up ? 'broke' : fell || cold ? 'won' : gave ? 'gave' : 'fled', rounds, sf: T.cb.sfm | 0, fate: ((s.ext[s.playerIdx] || {}).fate || [])[0] || '', fell, fled, gave, cold, up, after, law, blood: T.blood, rows };
 }
 
 const FATES = { left: 'On vous laisse là', robbed: 'Des mains fouillent vos poches', tended: 'Des pas approchent', taken: 'On vous traîne par les pieds', sold: 'On vous lie les mains', jailed: 'La garde vous relève', mauled: 'Un souffle chaud, puis plus rien' }; // defeat.js
@@ -51,7 +51,7 @@ const TITLE = { ceded: 'Vous avez cédé', won: 'Victoire', lost: 'Défaite', br
 export function taleWords(r) {
   const L = [r.fell && `${r.fell} à terre`, r.cold && `${r.cold} assommé${r.cold > 1 ? 's' : ''}`, r.fled && `${r.fled} en fuite`, r.gave && `${r.gave} rendu${r.gave > 1 ? 's' : ''}`, r.up && `${r.up} encore debout`].filter(Boolean);
   if (r.k === 'lost' && FATES[r.fate]) return { title: 'À terre', sub: FATES[r.fate] };
-  if (r.k === 'ceded') return { title: TITLE.ceded, sub: r.after ? 'On vous laisse filer pour mieux vous chasser : courez !' : 'On vous laisse partir' };
+  if (r.k === 'ceded') return { title: TITLE.ceded, sub: r.after ? 'On vous laisse filer pour mieux vous chasser : courez !' : r.law ? 'La garde n\'en a pas fini avec vous' : 'On vous laisse partir' };
   if (r.k === 'broke' && r.after) return { title: TITLE.broke, sub: `${r.after > 1 ? 'Ils se lancent' : 'On se lance'} à votre poursuite : courez !` };
   return { title: TITLE[r.k], sub: `${L.join(' · ')}${L.length ? ' · ' : ''}${r.rounds} ${r.sf ? 'souffle' : 'tour'}${r.rounds > 1 ? 's' : ''}` };
 }

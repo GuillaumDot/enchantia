@@ -44,8 +44,9 @@ bookMoot.kind.rope = { open, miss, cast: (s, it) => ({ speaker: officer(s, it.t)
 
 // Il s'échappe : plus de peine, plus de bourg ; il rejoint les hors-la-loi le plus proche repaire (comme unrest.expose), et court.
 export function escape(s, i, it) {
+  s.ext[i].wtd = [it.c | 0, it.t, it.k === 'rope' ? 5 : Math.max(2, it.l | 0), s.day]; // recherché (law_hunt.js) ; 5 : déjà condamné à la corde, repris il y va tout droit
   const e = s.ext[i], n = getNpc(s, i, N), T = SITES.filter((q) => q.kind === 'bandit').sort((a, b) => Math.hypot(a.x - n.gridX, a.y - n.gridY) - Math.hypot(b.x - n.gridX, b.y - n.gridY))[0], den = T ? [Math.round(T.x) + 2, Math.round(T.y)] : e.work;
   for (const k of ['jl', 'go', 'rope', 'house', 'job', 'lead', 'grp']) delete e[k]; Object.assign(e, { den, work: den, home: den, hearth: den, wf: den }); if (T) e.site = T.key; delete e.town;
   setNpc(s, i, { faction: 2, bitFlags: (n.bitFlags & ~(FL.PRISON | FL.CIVIL | FL.ASLEEP)) | FL.HOSTILE }); if (s.rt) s.rt[i] = undefined; bookMoot.tr(s).G.delete(i); it.off = 1;
-  bookMoot.tell(s, it, 'fled', { idx: i });
+  if (it.k !== 'flee') bookMoot.tell(s, it, 'fled', { idx: i }); // parti la nuit, sans témoin : personne ne crie
 }

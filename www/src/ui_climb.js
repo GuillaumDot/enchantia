@@ -38,6 +38,7 @@ export function climbStick(app, d) {
 
 // Le pas vers (p + d) a été refusé (input_move.js) : le héros pousse contre la paroi. Contre ce qui arrive à la taille, on enjambe.
 export function climbBump(app, p, d) {
+  if (app.state.net) return false;
   const s = app.state, t = pushAt(s, p.gridX + d.dx, p.gridY + d.dy, p.gridX, p.gridY), U = ui(app);
   if (t < AUTO_TICKS || U.auto === s.bump.t0) return false;
   U.auto = s.bump.t0;

@@ -8,6 +8,7 @@ import { getNpc } from './state.js';
 import { MATH_CAPS } from './data_world.js';
 import { shapeOf } from './shape.js';
 import { rampartOf, outward } from './rampart.js';
+import { heightAt } from './relief.js';
 import { wd, placeById, placeKind } from './ward.js';
 
 export const LIFT = Object.freeze({ wall: shapeOf('castle_wall_z5').perch, pal: shapeOf('wall_wood').perch, tower: shapeOf('watchtower_z2').perch }); // m, lus sur les modèles : chemin de ronde de pierre, pas de tir derrière les pieux, plate-forme de la tour
@@ -52,7 +53,7 @@ export function postsOf(s, id) {
   const front = (t.gates || []).find((g) => g.to && g.to[0] === -1); // fort du Grand Pont (settlement.js) : sa porte du pont est la seule sortie de ceux qui reviennent de l'île PvP, on la tient jour et nuit ; puis celle du pays
   if (front) { P.hold = 1; const far = (q) => Math.hypot(q.fx - front.x, q.fy - front.y); gates.sort((p, q) => far(p) - far(q)); }
   if (M) for (const j of spread(M.acc.length)) { // chaque accès du rempart est un départ de ronde ; ceux du château à part (keep)
-    const A = M.acc[j], o = M.pos[A.k], b = baseOf.free(s, A.x, A.y), n = outward(o); if (!b) continue;
+    const A = M.acc[j], o = M.pos[A.k], b = baseOf.free(s, A.x, A.y), n = outward(o); if (!b || (s.grid && Math.abs(heightAt(s.grid, b[0], b[1]) - heightAt(s.grid, Math.round(A.p.x), Math.round(A.p.y))) > 1.2)) continue; // pied perdu, ou au sommet d'un talus qui enterre le pan : pas un escalier
     (A.p.q ? keep : rondes).push({ k: 'ronde', x: b[0], y: b[1], top: P.ring[A.k], a: A.k, acc: A, fx: Math.round(o.x + n[0] * 4), fy: Math.round(o.y + n[1] * 4) });
   }
   for (const p of t.props || []) if (p.k === 'watchtower_z2' && !(M && M.L.some((q) => q.q && q.x === p.x && q.y === p.y))) { const top = r2(p.x, p.y), base = baseOf(s, t, top[0], top[1]), f = out(t, top[0], top[1], 5); if (base) towers.push({ k: 'tower', x: base[0], y: base[1], top, fx: f[0], fy: f[1] }); }
