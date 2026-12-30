@@ -7,6 +7,8 @@ import { previewAction } from './combat.js';
 import { MOVES, ATT, DEF, worthOf } from './sf_moves.js';
 import { elanOf, breathOf, canAct, ELAN } from './sf_mods.js';
 import { canDo } from './act_pick.js';
+import { armsOf, SWAP } from './sf_swap.js'; import { WEAPON_MATRIX } from './data_gear.js';
+import { GROUND, heroDown } from './sf_ground.js';
 
 const svg = (d) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E${d}%3C/svg%3E")`, INK = "stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'";
 export const SFICO = Object.freeze({
@@ -16,11 +18,16 @@ export const SFICO = Object.freeze({
   dodge: svg(`%3Ccircle cx='14' cy='10' r='5.5' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M9 18h10l3 13-4 12h-7l1-12z' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M27 13c10 1 13 9 10 18' fill='none' stroke='%23e8d2a0' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M29 30l7 11 9-10z' fill='%23e8d2a0' ${INK}/%3E`),
   final: svg(`%3Cpath d='M24 2l5 23-5 21-5-21z' fill='%23ffe9b0' ${INK}/%3E%3Cpath d='M4 25h9M35 25h9M9 9l7 7M39 9l-7 7M9 41l7-7M39 41l-7-7' stroke='%23f0c060' stroke-width='3.4' stroke-linecap='round'/%3E`),
   talk: svg(`%3Cpath d='M7 10h34v21H22l-9 8v-8H7z' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M14 18h20M14 24h13' stroke='%238a5a30' stroke-width='2.5' stroke-linecap='round'/%3E`),
+  swap: svg(`%3Cpath d='M10 6l15 17-5 5L6 11z' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M41 7c-12 6-16 18-13 33' fill='none' stroke='%238a5a30' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M41 7L28 40' stroke='%23efe6d6' stroke-width='1.8'/%3E%3Cpath d='M6 33c4 8 11 9 16 6M6 33l1 8M6 33l8 1' fill='none' stroke='%23e8d2a0' stroke-width='3' stroke-linecap='round'/%3E`),
+  gfeign: svg(`%3Cpath d='M4 34h40' stroke='%238a5a30' stroke-width='3'/%3E%3Ccircle cx='11' cy='27' r='5' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M17 23h20l6 9H17z' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M20 8h8l-8 8h8M33 5h6l-6 6h6' fill='none' stroke='%23b9ac98' stroke-width='2.6'/%3E`),
+  gcrawl: svg(`%3Cpath d='M44 39H4' stroke='%238a5a30' stroke-width='3'/%3E%3Ccircle cx='15' cy='23' r='5.5' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M20 25l19 5v6H20l-9 0 4-6z' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M12 9H3l5-5M3 9l5 5' fill='none' stroke='%23e8d2a0' stroke-width='3.4' stroke-linecap='round'/%3E`),
+  gbeg: svg(`%3Cpath d='M24 5l5 15v17l-5 6-5-6V20z' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M24 9v30' stroke='%238a5a30' stroke-width='2'/%3E%3Cpath d='M9 14l5 4M39 14l-5 4M7 27h6M41 27h-6' stroke='%23e8d2a0' stroke-width='3.2' stroke-linecap='round'/%3E`),
+  gkick: svg(`%3Cpath d='M8 40l12-8 6-13 9-4 4 6-6 4-5 12-14 9z' fill='%23efe6d6' ${INK}/%3E%3Cpath d='M37 4v7M44 12h-5M31 7l3 4' stroke='%23e06a3a' stroke-width='3.6' stroke-linecap='round'/%3E`),
   shove: svg(`%3Cpath d='M5 19h21v-9l17 14-17 14v-9H5z' fill='%23e8d2a0' ${INK}/%3E`)
 });
 const ICON = { strike: 'ui_order_attack', guard: 'ui_order_guard', shoot: 'ui_order_attack', care: 'icon_heal_v2', wait: 'icon_wait', move: 'icon_wait', flee: 'icon_wait' };
 export const ORDER = Object.freeze(['strike', 'quick', 'guard', 'dodge', 'heavy', 'feint', 'shove']); // touches 1 à 7
-const KEEP = { voice: 1, help: 1, cling: 1, door: 1, lob: 1, use: 1, go: 1 }, FILL = ['help', 'cling', 'shove', 'voice', 'lob', 'use'];
+const KEEP = { voice: 1, help: 1, cling: 1, door: 1, lob: 1, use: 1, go: 1 }, FILL = ['arm', 'help', 'cling', 'shove', 'voice', 'lob', 'use'];
 export const SF_LEGEND = () => '<b>Chacun choisit, tout part ensemble.</b> Lisez les corps, puis répondez.<br>Parer arrête un coup vif ou franc et riposte. Feinter ouvre une garde. Devancer coupe un coup fort, une feinte ou un sort. Frapper fort enfonce une garde. Esquiver laisse un coup fort dans le vide.';
 
 // La réponse que la lecture conseille : contre la cible, et contre tous ceux dont le héros sait qu'ils viennent sur lui. '' : il ne sait pas.
@@ -31,6 +38,7 @@ export function advice(s, me, tg, can = () => true) {
 
 // o : { mine, ap, ps: trajet et coup (ap_plan.planStrike), shove: entrée Pousser de base }
 export function sfList(s, me, tg, base, o) {
+  if (heroDown(s)) { const G = Object.keys(GROUND).map((k) => ({ key: 'sf:' + k, grp: 'sf', k, label: MOVES[k].fr, ap: 0, icon: ICON[k] || 'icon_wait', css: SFICO[k], tip: MOVES[k].tip, off: !o.mine || (k === 'gkick' && !!(s.combat.hf && s.combat.hf.kick)), why: 'Vous avez tout donné' })); G.sf = G.gr = 1; return G; }
   const L = [], el = elanOf(s, me), ammo = o.ammo, near = o.ps.k === 'strike', walk = near ? 0 : o.ps.walk ?? 0;
   const pv = (k) => (tg >= 0 ? previewAction(s, me, { kind: 'attack', targetIdx: tg, part: 0, sf: k }) : null);
   const add = (k, x) => L.push(Object.assign({ key: 'sf:' + k, grp: 'sf', k, label: MOVES[k].fr, ap: 0, icon: ICON[k], css: SFICO[k], tip: MOVES[k].tip, off: !o.mine }, x));
@@ -43,6 +51,7 @@ export function sfList(s, me, tg, base, o) {
     if (p && near && p.max > 0) x.tip = `${MOVES[k].tip} ${p.min} à ${p.max} dégâts.`; add(k, x);
   }
   if (o.mine) { const b = advice(s, me, tg, (k) => { const e = L.find((x) => x.k === k); return e && !e.off; }); for (const e of L) e.lit = e.k === b; if (el >= ELAN.fin && L[0]) L[0].lit = true; }
+  if (o.mine) { const now = s.ext[me].gear, bare = !now.weapon || now.weapon === 'fists', W = armsOf(s, me).filter((a) => !a.on).slice(0, SWAP.max); for (const a of W) { const bow = !!(WEAPON_MATRIX[a.w] && WEAPON_MATRIX[a.w].ammo); L.push({ key: 'sf:swap:' + a.k, grp: 'arm', k: 'swap', label: a.fr, ap: MOVES.swap.ap, css: SFICO.swap, off: false, best: bare ? !bow || !near : bow ? !near && walk > 3 : !!ammo && near, tip: `Prendre en main${a.off ? ', bouclier au bras' : ''}. ${MOVES.swap.tip}` }); } }
   for (const b of base) if (KEEP[b.grp] && !(b.key === 'go' && !o.mine)) L.push(b);
   L.sf = 1; return L;
 }
@@ -52,12 +61,13 @@ export const SOUFFLER = Object.freeze({ key: 'wait', grp: 'end', label: 'Souffle
 // -> { main, side (3 au plus près), far (2), rest, more }, même forme que act_pick.pickCombat.
 export function pickBreath(L, ap, mine, doing = null) {
   if (!mine) return { main: Object.assign({ key: 'sf:press', grp: 'end', label: doing ? doing.fr : '', ap: 0, hit: null }, doing ? { css: doing.css, icon: doing.icon } : { icon: 'icon_wait' }), side: [], far: [], rest: [], more: false };
+  if (L.gr) return { main: L.find((a) => !a.off) || SOUFFLER, side: L.filter((a) => a !== L.find((b) => !b.off)), far: [], rest: [], more: false }; // à terre : quatre gestes, rien d'autre (sf_ground.js)
   const go = L.find((a) => a.grp === 'go'), fin = by(L, 'final'), st = by(L, 'strike'), main = canDo(go, ap) ? go : fin && !fin.off ? fin : canDo(st, ap) ? st : SOUFFLER, used = [main], out = [];
   for (const k of ['quick', 'guard', 'dodge', 'heavy', 'feint']) {
-    let a = by(L, k); if (!canDo(a, ap)) { a = null; for (const g of FILL) { const b = L.find((x) => (x.grp === g || x.k === g) && !used.includes(x) && canDo(x, ap) && (g !== 'voice' || x.best)); if (b) { a = b; break; } } }
+    let a = by(L, k); if (!canDo(a, ap)) { a = null; for (const g of FILL) { const b = L.find((x) => (x.grp === g || x.k === g) && !used.includes(x) && canDo(x, ap) && (!/^(voice|arm)$/.test(g) || x.best)); if (b) { a = b; break; } } }
     if (a) used.push(a); out.push(a);
   }
   const side = out.slice(0, 3).filter(Boolean), far = out.slice(3).filter(Boolean), rest = L.filter((a) => !used.includes(a)); return { main, side, far, rest, more: rest.some((a) => canDo(a, ap)) };
 }
 // Le geste que le héros joue en ce moment, pour le gros bouton (null : il ne joue pas).
-pickBreath.doing = (s) => { const br = breathOf(s), a = br && br.ph === 'play' && canAct(s, s.playerIdx) && br.A[s.playerIdx]; return a ? { k: a.k, fr: MOVES[a.k].fr, css: SFICO[a.k], icon: ICON[a.k] || 'icon_wait' } : null; };
+pickBreath.doing = (s) => { const br = breathOf(s), a = br && br.ph === 'play' && (canAct(s, s.playerIdx) || heroDown(s)) && br.A[s.playerIdx]; return a ? { k: a.k, fr: MOVES[a.k].fr, css: SFICO[a.k], icon: ICON[a.k] || 'icon_wait' } : null; };

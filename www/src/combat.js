@@ -53,7 +53,7 @@ function preview0(s, actorIdx, act) {
   const t = act.targetIdx;
   if (t == null || t < 0 || t >= s.npcCount || isChild(s, t) || !(flags(s, t) & FL.ALIVE)) { res.reason = t >= 0 && t < s.npcCount && isChild(s, t) ? 'protected' : 'target'; return res; }
   const d = getNpc(s, t, B), wk = act.limb ? 'fists' : e.gear.weapon, w = armOf(s, actorIdx, a), m = getMasteryModifiers(s, actorIdx, wk); // crocs de la bête, arme tenue, poings du manchot (combat_body.js)
-  const why = reach(s, a, d, w); // corps à corps : cases voisines seulement ; tir : portée + ligne de vue
+  const why = reach(s, a, d, w) || (reach.apart && reach.apart(s, actorIdx, t, w) ? 'sight' : ''); // corps à corps : cases voisines seulement ; tir : portée + ligne de vue
   if (why) { res.reason = why; return res; }
   const de = ext(s, t), ar = ARMOR_MATRIX[de.gear.armor] || { dt: 0, dr: 0 };
   const beast = flags(s, t) & FL.BEAST ? faunaTraits(s.ext[t]) || Object.values(BEAST_TRAITS)[d.beastVar % 5] : null;
@@ -63,7 +63,7 @@ function preview0(s, actorIdx, act) {
   const ha = (getCell(s.grid, a.gridX, a.gridY) >> 12) & 3, hd = (getCell(s.grid, d.gridX, d.gridY) >> 12) & 3;
   const pen = (a.fatigue > 160 ? 10 : a.fatigue > 100 ? 5 : 0) + (a.intox >> 4), part = act.part | 0;
   res.hit = clamp(C.ACC_MIN, C.ACC_MAX, Math.round(cls.acc + a.level * C.DISC_ACC + w.acc + m.acc - cover
-    + (ha > hd ? C.HEIGHT : 0) - C.ANATOMY[part] - pen));
+    + (ha > hd || (envMods.high && envMods.high(s, actorIdx, t, !!w.ammo)) ? C.HEIGHT : 0) - C.ANATOMY[part] - pen));
   const effDT = Math.max(0, dt * (1 - clamp(0, C.ARMOR_PEN_MAX, m.pen)));
   const dr = clamp(0, C.DR_MAX, ar.dr + soak(de)), raw = w.dmg + m.dmg;
   res.min = Math.max(1, Math.floor((raw * 0.8 - effDT) * (1 - dr)));
@@ -182,7 +182,7 @@ export function endTurn(s) {
   cb.bank[sl] = Math.min(bank, cb.ap[sl]); cb.undo = null;
   if (!sideAlive(s, cb) || cb.round > 200) {
     for (let i = 0; i < cb.n; i++) { const idx = cb.slots[i]; setNpc(s, idx, { bitFlags: flags(s, idx) & ~FL.COMBAT }); }
-    cb.over = true; s.combat = null; s.events.push({ t: 'combat_end', rounds: cb.round, tick: s.tick }); bodyTurn(s, cb, true); afterFight(s, cb); // les tombés du camp vainqueur se relèvent ; qui n'épargne pas se lance à la poursuite
+    cb.over = true; s.combat = null; s.events.push({ t: 'combat_end', rounds: cb.round, tick: s.tick }); if (endTurn.fate) endTurn.fate(s, cb); bodyTurn(s, cb, true); afterFight(s, cb); // les tombés du camp vainqueur se relèvent ; qui n'épargne pas se lance à la poursuite
     return cb;
   }
   let guard = 0;

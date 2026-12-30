@@ -7,6 +7,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { previewAction } from './combat.js';
 import { fightPlan } from './fight_ai.js';
+import { armPick } from './sf_swap.js'; import { begs, BEG } from './sf_parley.js';
 import { shoveInto, staggered } from './combat_env.js';
 import { armOf } from './combat_body.js';
 import { foes, sideOf, stillFighting, SIDE } from './relations.js';
@@ -19,7 +20,7 @@ import { elanOf, habit, ELAN } from './sf_mods.js';
 import { clarity } from './sf_read.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, O = {};
-export const MIND = Object.freeze({ care: 0.4, near: 7, bold: 0.12, hot: 0.22, keen: 2.4, prior: 0.55, into: { fire: 9, void: 9, water: 4, wall: 2.6, body: 1.6 } });
+export const MIND = Object.freeze({ care: 0.4, near: 7, bold: 0.12, hot: 0.22, keen: 2.4, prior: 0.55, into: { fire: 9, drop: 8, water: 4, wall: 2.6, body: 1.6 } });
 const BY_TEMPER = { hot: 'brute', bold: 'wild', sly: 'sly', greedy: 'sly', curious: 'sly', wary: 'wary', thrifty: 'wary', dreamy: 'wary', gentle: 'wary', proud: 'duel', jovial: 'duel', loyal: 'drill', stoic: 'drill', pious: 'drill', hardy: 'brute', grim: 'duel' };
 const BY_KIND = { fox: 'lynx', lynx: 'lynx', basilisk: 'lynx', vampire: 'sly', ghoul: 'ghoul', rat: 'wolf', aurochs: 'boar', elk: 'boar', troll: 'bear', golem: 'bear', chamois: 'stag', roe: 'stag', tarpan: 'stag' };
 const WILDS = ['wolf', 'boar', 'bear', 'stag'];
@@ -82,6 +83,7 @@ export function pickMove(s, i, t) {
 const J = (k, t, x) => Object.assign({ k, t, via: '' }, x);
 export function intend(s, i) {
   const cb = s.combat, plan = fightPlan(s, i), me = getNpc(s, i, A), e = s.ext[i] || {}, inv = e.inv || {}, beast = !!(me.bitFlags & FL.BEAST);
+  if (!beast && me.hp <= me.maxHp * BEG.low) { const q = targetOf(s, i); if (q >= 0 && cheb(getNpc(s, i, A), getNpc(s, q, B)) <= 2 && begs(s, i, q)) return J('talk', q, { act: { kind: 'yield', targetIdx: q } }); } // trop près pour fuir : il demande grâce
   if (plan && (plan.run || plan.flee)) return J('flee', -1, { via: 'plan', plan });
   if (plan && plan.stance) { // le plus fort raisonne, nargue ou se joue : une seule voix à la fois, un souffle sur deux ; sinon il attend, garde haute, ou pique pour rire
     const R = (cb.rs && cb.rs[i]) || { turns: 0 }, said = Object.values((cb.br && cb.br.A) || {}).some((a) => a.k === 'talk' && a.t === plan.target);
@@ -96,6 +98,7 @@ export function intend(s, i) {
   }
   if (cb.down && !beast) for (const d in cb.down) if (!foes(s, i, +d) && cheb(getNpc(s, i, A), getNpc(s, +d, O)) <= 3 && (inv.bandage | 0) > 0) return J('care', +d, { via: 'ai' }); // un des siens est à terre
   if (t < 0) return plan ? J('move', -1, { via: 'plan', plan }) : J('wait', -1);
+  const arm = beast ? '' : armPick(s, i, t, cheb(getNpc(s, i, A), getNpc(s, t, B))); if (arm) return J('swap', t, { set: arm });
   const pv = previewAction(s, i, { kind: 'attack', targetIdx: t, part: 0 }), far = pv.reason === 'range' || pv.reason === 'sight', d = cheb(getNpc(s, i, A), getNpc(s, t, B));
   if (armOf(s, i).ammo) return !far && d <= 1 && s.rng() < 0.45 ? J('dodge', t) : J(far ? 'move' : 'shoot', t, { via: plan ? 'plan' : 'ai', plan });
   if (plan && (plan.hold || plan.leash) && far) return J('move', t, { via: 'plan', plan }); // il tient sa place (ordre du héros)

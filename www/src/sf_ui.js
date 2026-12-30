@@ -62,6 +62,7 @@ const pop = (app, txt) => { const U = app.cui, B = U && U.sf; if (!B) return; B.
 
 const KNOWS = { quick: 'il attend votre coup vif', strike: 'il attend votre coup franc', heavy: 'il attend votre grand coup', guard: 'il sait que vous parez', dodge: 'il sait que vous esquivez', feint: 'il guette vos feintes', shove: 'il se méfie de votre épaule' };
 // Les mots du journal, et ce que l'écran répond aux événements du Souffle.
+const GROUNDED = { gfeign: ['Vous ne respirez plus. Ils y croient', 'Un frisson vous trahit'], gcrawl: ['Vous rampez hors de leur portée', 'Rien où ramper'], gbeg: ['Vous implorez', 'Vous implorez'], gkick: ['Vous ruez, et vous voilà debout', 'Vous retombez : c\'est fini'] };
 export function breathLine(s, e, A, me) {
   const you = (i, a, b) => `${A(i)} ${me(i) ? a : b}`, of = (i) => (me(i) ? 'vous' : A(i));
   if (e.t === 'sf_cut') return [me(e.a) ? 'me' : me(e.d) ? 'foe' : 'dim', `${you(e.a, 'coupez', 'coupe')} ${me(e.d) ? 'votre geste' : 'le geste de ' + A(e.d)}`];
@@ -70,7 +71,7 @@ export function breathLine(s, e, A, me) {
   if (e.t === 'sf_break') return [me(e.a) ? 'me' : 'dim', `La garde ${me(e.d) ? 'que vous teniez' : 'de ' + A(e.d)} ne tient pas`];
   if (e.t === 'sf_rip') return [me(e.a) ? 'me' : 'foe', `${you(e.a, 'ripostez', 'riposte')}`];
   if (e.t === 'sf_pair') return ['ally', `${A(e.a)} et ${of(e.b)}, à deux sur ${of(e.d)}`]; if (e.t === 'sf_sweep') return ['dim', `Le geste emporte aussi ${of(e.d)}`];
-  if (e.t === 'sf_lead') return ['ally', `${A(e.d)} tombe : les siens vacillent`]; if (e.t === 'sf_know') return ['foe', `${A(e.idx)} vous connaît : ${KNOWS[e.k] || 'il a vu votre main'}`];
+  if (e.t === 'sf_swap') return [me(e.idx) ? 'me' : 'dim', `${you(e.idx, 'changez', 'change')} d'arme`]; if (e.t === 'sf_ground') return [me(e.idx) ? (e.ok ? 'me' : 'foe') : 'dim', GROUNDED[e.k][e.ok ? 0 : 1]]; if (e.t === 'sf_lead') return ['ally', `${A(e.d)} tombe : les siens vacillent`]; if (e.t === 'sf_know') return ['foe', `${A(e.idx)} vous connaît : ${KNOWS[e.k] || 'il a vu votre main'}`];
   if (e.t === 'sf_learn') return ['ally', e.k > 2 ? `Vous lisez ce style à livre ouvert (${loreFr(e.style)})` : e.k > 1 ? `Ce style vous est familier (${loreFr(e.style)})` : `Vous commencez à lire ce style (${loreFr(e.style)})`]; return null;
 }
 export function feedBreathUi(app, ev) { for (const e of ev) if (e.t === 'sf_press' && e.p) pop(app, e.p > 1 ? 'Parfait' : 'Juste'); else if (e.t === 'sf_cut' && e.a === app.state.playerIdx) pop(app, 'Devancé !'); }

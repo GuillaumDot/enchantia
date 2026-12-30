@@ -78,7 +78,7 @@ import { installReserve } from './reserve_talk.js'; import { installKnown } from
 import { installFealty, stepFealty, stepFealtyDay } from './fealty_tick.js'; // fidélité de chacun envers qui il sert : rester, défendre, trahir, partir (fealty.js)
 import { stepLevels } from './levels.js'; import { findStair } from './stairs.js'; import { toteOf } from './tote.js'; import { grabbed } from './movables.js';
 import { ugOf } from './mine_map.js'; import { propsOf } from './mine_props.js'; import { peopleMine } from './mine_life.js'; import { useMine } from './mine_walk.js'; import { shift, manStations, stepMineCrew } from './mine_crew.js'; import { depthOf } from './under.js';
-import { smells } from './reserve.js'; import { reactTo } from './hail.js';
+import { smells } from './reserve.js'; import { reactTo } from './hail.js'; import { stepDefeat } from './defeat.js'; // le héros resté à terre : dépouillé, pris, soigné (defeat.js)
 import { installViews } from './views_talk.js'; import { stepViewsDay } from './views_feed.js'; // avis que chacun se forge, et qu'on se dit (views.js)
 import { installBlood } from './blood_talk.js'; import { stepBlood } from './blood_seen.js'; // sang versé : qui l'a fait, ce qu'on en sait, ce qu'on en fait (blood_*.js)
 import { installMercs, stepMercs } from './merc_tick.js'; // compagnies de mercenaires : au plus offrant, selon les besoins du pays (merc.js)
@@ -198,7 +198,7 @@ export function simTick(s) {
   stepKen(s, at(8)); // ce que le héros voit et apprend des pays qu'il traverse (zone_ken.js)
   stepMineCrew(s, clk); stepHeroWork(s); stepWork(s, s.playerIdx, SIM.TICK_S); // relèves des mineurs (mine_crew.js) ; couper, miner : l'ouvrage du héros, coup par coup (work_hero.js)
   stepJobWorld(s, clk); stepBuildSites(s, clk); stepWays(s, clk); stepTrain(s, clk); stepHeroTrain(s, clk); // métiers sous les yeux du héros (job_world.js), chantiers des bourgs (build_world.js), chemins qu'on construit (way_life.js)
-  if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
+  stepDefeat(s, clk); if (clk && !s.combat) chemStep(s); // huile, feu, vapeur, sang : le sol vit et s'efface (combat_chem.js ; en combat, un pas par tour de table)
   return clk;
 }
 simTick.due = new WeakMap(); // minute dont l'ouvrage court encore : dormir ou charger la change, le reste est abandonné

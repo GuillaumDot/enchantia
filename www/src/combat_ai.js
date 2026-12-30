@@ -18,7 +18,7 @@ import { CHEM, EL, elAt, lobItems } from './combat_chem.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, O = {}, S = {}, T = {}, PC = {};
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-export const AI = { rout: 0.25, routMan: 0.18, care: 0.4, shove: { fire: 0.9, wall: 0.4, water: 0.35, body: 0.25 }, calmT: 1800, arson: 5, arsonLvl: 4, flank: 7, hurt: 0.5, keep: 6 };
+export const AI = { rout: 0.25, routMan: 0.18, care: 0.4, shove: { fire: 0.9, drop: 0.8, wall: 0.4, water: 0.35, body: 0.25 }, calmT: 1800, arson: 5, arsonLvl: 4, flank: 7, hurt: 0.5, keep: 6 };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const alive = (s, i) => i >= 0 && (getNpc(s, i, O).bitFlags & FL.ALIVE) !== 0;
 const act = (s, idx, a) => execAction(s, idx, a).ok, E0 = Object.freeze({}), bag = (s, i) => (s.ext[i] && s.ext[i].inv) || E0;

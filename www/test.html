@@ -1751,7 +1751,7 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> souffle : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_band', 'sf_world'); ALL.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_ui', 'sf_keys', 'sf_body', 'sf_stage', 'sf_band', 'sf_world');
+CORE.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley'); ALL.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_ui', 'sf_keys', 'sf_body', 'sf_stage', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley');
 Object.assign(EXPORTS, {
   sf_moves: 'MOVES ATT DEF CUTS MEET meet worthOf BEAST_FR PACT STYLES',
   sf_mods: 'ELAN breathOf elanOf elanWord addElan habit replyOf moveOf sfMods canAct',
@@ -1765,7 +1765,12 @@ Object.assign(EXPORTS, {
   sf_body: 'SFB sfHook stepBodies bodyMove',
   sf_stage: 'STAGE flashAt feedStage stepStage',
   sf_band: 'BAND bandPlan pairUp fallen',
-  sf_world: 'LORE knownOf favOf worldOpen worldBreath loreFr' });
+  sf_world: 'LORE knownOf favOf worldOpen worldBreath loreFr',
+  sf_ground: 'GROUND GR heroDown victors kindOfFoe groundPlay groundClose groundMind',
+  defeat: 'FATE helperOf fateOf settleDefeat strip stepDefeat',
+  sf_height: 'HIGH highOver tumble',
+  sf_swap: 'LINK SWAP armsOf drawArms armPick',
+  sf_parley: 'BEG begs' });
 // <<< souffle
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -18816,9 +18821,47 @@ await test('Souffle : ceux d\'un même bord s\'accordent (meute, tenaille, attaq
 await test('Souffle : on apprend à lire en se battant ou en regardant ; le survivant retient votre main et s\'y attend', async () => {
   const { runBreath, openBreath } = M.sf_core, { favOf, knownOf } = M.sf_world, { clarity } = M.sf_read, { guess, styleOf } = M.sf_mind; const s = await breathWorld(41, { foes: 1 }); setNpc(s, 0, { hp: 4000, maxHp: 4000 }); setNpc(s, 1, { hp: 4000, maxHp: 4000 });
   const st = styleOf(s, 1), c0 = clarity(s, 0, 1), g0 = guess(s, 1, 0, 0.5, {}).heavy; for (let k = 0; k < 8 && s.combat; k++) runBreath(s, { k: 'heavy', t: 1, via: '' });
-  assert(s.combat && s.ext[0].sk[st] >= 5 && knownOf(s, st) === 1 && s.events.some((e) => e.t === 'sf_learn' && e.style === st), 'il apprend'); s.combat.sn = {}; s.combat.hb = {}; s.combat.el = {}; s.combat.calm = {}; assert(clarity(s, 0, 1) >= c0 + 4, 'il lit mieux'); assert(favOf(s.ext[1])[0] === 'heavy', 'sa main retenue'); assert(guess(s, 1, 0, 0.5, {}).heavy > g0 + 0.1, 'il s\'y attend');
+  assert(s.combat && s.ext[0].sfk[st] >= 5 && knownOf(s, st) === 1 && s.events.some((e) => e.t === 'sf_learn' && e.style === st), 'il apprend'); s.combat.sn = {}; s.combat.hb = {}; s.combat.el = {}; s.combat.calm = {}; assert(clarity(s, 0, 1) >= c0 + 4, 'il lit mieux'); assert(favOf(s.ext[1])[0] === 'heavy', 'sa main retenue'); assert(guess(s, 1, 0, 0.5, {}).heavy > g0 + 0.1, 'il s\'y attend');
   delete s.combat.kn; s.combat.br.n = 0; s.combat.br.ph = 'end'; s.events.length = 0; openBreath(s); assert(s.events.some((e) => e.t === 'sf_know' && e.idx === 1 && e.k === 'heavy'), 'il le dit');
-  const w = await breathWorld(42, { foes: 2, us: 2 }), cb = w.combat; setNpc(w, 0, { gridX: 47, gridY: 40 }); setNpc(w, 1, { hp: 4000, maxHp: 4000 }); setNpc(w, 2, { hp: 4000, maxHp: 4000 }); cb.out = new Set([0]); const n0 = JSON.stringify(w.ext[0].sk || {}); for (let k = 0; k < 6 && w.combat; k++) { if (cb.br && cb.br.A) delete cb.br.A[0]; runBreath(w); } assert(JSON.stringify(w.ext[0].sk || {}) !== n0, 'regarder se battre apprend aussi');
+  const w = await breathWorld(42, { foes: 2, us: 2 }), cb = w.combat; setNpc(w, 0, { gridX: 47, gridY: 40 }); setNpc(w, 1, { hp: 4000, maxHp: 4000 }); setNpc(w, 2, { hp: 4000, maxHp: 4000 }); cb.out = new Set([0]); const n0 = JSON.stringify(w.ext[0].sfk || {}); for (let k = 0; k < 6 && w.combat; k++) { if (cb.br && cb.br.A) delete cb.br.A[0]; runBreath(w); } assert(JSON.stringify(w.ext[0].sfk || {}) !== n0, 'regarder se battre apprend aussi');
+});
+const downed = async (seed, o = {}) => { // le héros vient de tomber, au début d'un souffle
+  const s = await breathWorld(seed, o), me = 0; M.sf_core.openBreath(s); setNpc(s, me, { hp: 1 }); M.combat_body.harm(s, 1, me, 6, 'cut'); assert(M.sf_ground.heroDown(s) && !s.events.some((e) => e.t === 'death'), 'il tombe, il ne meurt pas'); return s;
+};
+await test('Souffle : tomber n\'est pas mourir ; à terre on feint, on rampe, on implore, on rue, et le combat finit toujours', async () => {
+  const { runBreath, openBreath, heroIn } = M.sf_core, { GROUND, groundMind } = M.sf_ground, P = M.sf_pick || await import(SRC + 'sf_pick.js'), fate = {}, seen = {}; let up = 0;
+  for (let k = 0; k < 60; k++) {
+    const s = await downed(1500 + k, { foes: 1 + (k % 2), beast: k % 5 === 4 ? k % 3 : undefined }), kind = Object.keys(GROUND)[k % 4]; let n = 0; assert(heroIn(s), 'il répond encore'); const L = P.sfList(s, 0, 1, [], { mine: true, ap: 6, ps: { k: 'none', strike: 3 }, ammo: 0 }); assert(L.gr && L.length === 4 && P.pickBreath(L, 6, true).side.length === 3, 'quatre gestes');
+    s.combat.br.ph = 'end'; const p0 = getNpc(s, 0, {}); while (s.combat && n++ < 40) { runBreath(s, M.sf_ground.heroDown(s) ? { k: kind, t: -1, via: '' } : null); for (const e of s.events) if (e.t === 'sf_ground') seen[e.k + e.ok] = (seen[e.k + e.ok] | 0) + 1; if (kind === 'gcrawl' && n === 1) { const q = getNpc(s, 0, {}); assert(Math.max(Math.abs(q.gridX - p0.gridX), Math.abs(q.gridY - p0.gridY)) <= 2, 'une case par souffle'); } if (s.combat && !M.sf_ground.heroDown(s) && getNpc(s, 0, {}).hp > 0) up++; }
+    assert(!s.combat, 'fini ' + k); const f = s.events.find((e) => e.t === 'defeat'); if (f) fate[f.fate] = (fate[f.fate] | 0) + 1; assert(f || getNpc(s, 0, {}).bitFlags & FL.ALIVE, 'un sort, ou debout ' + k); assert(groundMind || 1);
+  }
+  assert(up > 3 && seen.gkick1 && seen.gkick0 && seen.gfeign1 && seen.gcrawl1 && seen.gbeg1, JSON.stringify([up, seen])); assert(Object.keys(fate).length >= 3 && (fate.dead | 0) < 12, 'des suites, rarement la mort : ' + JSON.stringify(fate));
+});
+await test('Souffle : perdre a une suite (dépouillé, pris, vendu, soigné, geôle), rien ne se perd, et l\'on s\'évade', async () => {
+  const D = M.defeat, count = (s) => { let c = 0; for (let i = 0; i < s.npcCount; i++) c += getNpc(s, i, {}).copper | 0; return c; }; let n = 0;
+  for (const k of ['left', 'robbed', 'taken', 'sold', 'tended', 'mauled']) {
+    const s = await downed(1700 + n++, { foes: 2 }), me = 0; s.ext[1].grp = s.ext[2].grp = 7; setNpc(s, me, { copper: 200 }); s.ext[me].inv = { bread: 3 }; s.combat.down = {}; s.combat = null; const c0 = count(s); s.ext[me].fate = [k, 1, s.tick, -1, 0]; assert(D.stepDefeat(s, 0) === k, k); const p = getNpc(s, me, {}), w = s.events.find((e) => e.t === 'body' && e.k === 'woke');
+    assert(p.bitFlags & FL.ALIVE && p.hp > 0 && !(p.bitFlags & FL.ASLEEP) && !s.ext[me].fate && w && w.why === k && w.mins >= 60, k + ' : debout ' + JSON.stringify(w)); if (k === 'robbed') { assert(p.copper === 40 && count(s) === c0 && s.ext[1].inv.sword_iron > 0 && s.ext[me].gear.weapon === 'fists', 'la bourse et l\'arme changent de mains'); } if (k === 'sold') assert(p.copper === 2 && Math.hypot(p.gridX - 40, p.gridY - 40) > 5, 'ailleurs, sans rien'); if (k === 'taken') assert(s.ext[me].cap && s.ext[me].cap[0] === 7, 'prisonnier');
+    if (k !== 'taken') continue; const [, x, y] = s.ext[me].cap; for (const i of [1, 2]) setNpc(s, i, { gridX: x + 1 + i, gridY: y, hp: 60, bitFlags: (getNpc(s, i, {}).bitFlags | FL.ALIVE) & ~FL.ASLEEP }); setNpc(s, me, { gridX: x + 5, gridY: y }); s.events.length = 0; D.stepDefeat(s, 1); assert(s.events.some((e) => e.t === 'captive' && e.k === 'caught') && Math.abs(getNpc(s, me, {}).gridX - x) <= 1, 'ramené');
+    for (const i of [1, 2]) setNpc(s, i, { bitFlags: getNpc(s, i, {}).bitFlags | FL.ASLEEP }); setNpc(s, me, { gridX: x + 17, gridY: y }); D.stepDefeat(s, 1); assert(!s.ext[me].cap && s.events.some((e) => e.t === 'captive' && e.k === 'free'), 'évadé');
+  }
+  const s = await downed(1790), old = s.settings.souffle; delete s.settings.souffle; assert(!M.combat_body.fall.hero(s, 1, 0, 5), 'ancien combat : la mort d\'avant'); s.settings.souffle = old;
+  const kept = await import(SRC + 'fight_keep.js'); kept.keepFight(s); s.combat = null; assert(kept.resumeFight(s) && M.sf_ground.heroDown(Object.assign(s, { combat: Object.assign(s.combat, { br: { n: 0, ph: '', A: {}, rd: {} } }) })), 'une partie quittée à terre reprend à terre');
+});
+await test('Souffle : se battre plus haut aide ; poussé au bord d\'une pente on dévale, et qui pousse en répond ; du rempart on tombe', async () => {
+  const E = M.combat_env || await import(SRC + 'combat_env.js'), { highOver, HIGH } = M.sf_height, { slopeAt } = M.relief, s = await breathWorld(7), D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]]; let c = null, n = 0;
+  for (let y = -300; y < 300 && !c; y += 2) for (let x = -300; x < 300; x += 2) { const d = D4.find(([dx, dy]) => slopeAt.rise(s.grid, x, y, x + dx, y + dy) <= -HIGH.drop && E.shoveInto(s, { gridX: x - dx, gridY: y - dy }, { gridX: x, gridY: y }, 1).into === 'drop'); if (d) { c = [x, y, d[0], d[1]]; break; } }
+  assert(c, 'un bord de pente quelque part'); const [x, y, dx, dy] = c, at = () => { setNpc(s, 0, { gridX: x - dx, gridY: y - dy, hp: 900, maxHp: 900 }); setNpc(s, 1, { gridX: x, gridY: y, hp: 900, maxHp: 900, injuryFlags: 0 }); };
+  at(); const r = E.shoveInto(s, getNpc(s, 0, {}), getNpc(s, 1, {}), 1); assert(r.into === 'drop', 'le bord se voit : ' + r.into); assert(M.combat.previewAction(s, 0, { kind: 'shove', targetIdx: 1 }).notes.some((q) => /pente/.test(q)), 'et s\'annonce');
+  for (let k = 0; k < 20 && !n; k++) { at(); s.combat.ap[0] = 9; s.events.length = 0; M.combat.execAction(s, 0, { kind: 'shove', targetIdx: 1 }); if (s.events.some((e) => e.t === 'climb_fall' && e.idx === 1 && e.h >= HIGH.drop)) n++; } assert(n, 'il dévale'); const q = getNpc(s, 1, {}); assert((q.gridX - x) * dx + (q.gridY - y) * dy >= 1 && q.hp < 900, 'plus bas, et blessé');
+  setNpc(s, 1, { gridX: x + dx, gridY: y + dy }); setNpc(s, 0, { gridX: x, gridY: y }); assert(highOver(s, 0, 1) > HIGH.over, 'il domine'); const P = (i, t) => M.combat.previewAction(s, i, { kind: 'attack', targetIdx: t, part: 0 }).notes; assert(P(0, 1).some((w) => /Hauteur/.test(w)) && !P(1, 0).some((w) => /Hauteur/.test(w)), 'l\'avantage est en haut');
+});
+await test('Souffle : changer d\'arme prend un temps, rien ne se perd, chacun le fait quand il faut ; acculé, on demande grâce', async () => {
+  const { armsOf, drawArms, armPick } = M.sf_swap, { runBreath, openBreath, commit, answer, advance } = M.sf_core, s = await breathWorld(21, { gap: 5 }), arrow = M.data_gear.WEAPON_MATRIX.bow_iron ? 'bow_iron' : Object.keys(M.data_gear.WEAPON_MATRIX).find((k) => k.startsWith('bow')), am = M.data_gear.WEAPON_MATRIX[arrow].ammo;
+  s.ext[0].inv = { [arrow]: 1, [am]: 9 }; const L = armsOf(s, 0); assert(L.length === 2 && L.find((a) => a.on).k === 'sword_iron' && L.every((a) => a.fr && typeof a.off === 'string'), JSON.stringify(L)); openBreath(s); commit(s, Object.assign(answer(s, { kind: 'sf', sf: 'swap', targetIdx: 1 }, { set: arrow }))); advance(s, 1e6);
+  assert(s.ext[0].gear.weapon === arrow && s.ext[0].inv.sword_iron === 1 && s.events.some((e) => e.t === 'sf_swap' && e.idx === 0), 'l\'arc en main, l\'épée au sac'); assert(drawArms(s, 0, 'sword_iron').ok && s.ext[0].gear.weapon === 'sword_iron' && !drawArms(s, 0, 'axe_iron').ok, 'et retour');
+  s.ext[1].inv = { [arrow]: 1, [am]: 9 }; let bow = 0, back = 0; for (let k = 0; k < 40; k++) { s.combat.swp = {}; if (armPick(s, 1, 0, 6) === arrow) bow++; } s.ext[1].gear.weapon = arrow; s.ext[1].inv = { sword_iron: 1, [am]: 9 }; for (let k = 0; k < 40; k++) { s.combat.swp = {}; if (armPick(s, 1, 0, 1) === 'sword_iron') back++; } assert(bow > 8 && back > 15, 'loin l\'arc, près la lame ' + [bow, back]); s.ext[1].gear.weapon = 'fists'; assert(armPick(s, 1, 0, 1) === 'sword_iron', 'désarmé, il dégaine ce qu\'il a');
+  let beg = 0, n = 0; for (let k = 0; k < 40; k++) { const w = await breathWorld(2100 + k); setNpc(w, 1, { hp: 9 }); setNpc(w, 0, { hp: 900, maxHp: 900 }); w.combat.br = null; openBreath(w); const a = w.combat.br.A[1]; if (a.k === 'talk' && a.act && a.act.kind === 'yield') { beg++; commit(w, answer(w, null)); advance(w, 1e6); if (w.events.some((e) => e.t === 'yield' && e.idx === 1)) n++; } } assert(beg > 8 && beg < 36 && n === beg, 'selon ce qu\'il est ' + [beg, n]);
 });
 // <<< tests du souffle
 const ok = results.filter((r) => r[0]).length;

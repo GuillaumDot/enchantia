@@ -24,7 +24,7 @@ stepBreath.open = (s) => { const cb = s.combat; return !!(cb && cb.br && cb.br.p
 export function sfAnswer(app, k, t = -1, x = null) {
   const s = app.state; if (!stepBreath.open(s)) return false;
   const act = x && x.act ? x.act : !k || k === 'wait' ? null : ATT[k] ? (k === 'shove' ? { kind: 'shove', targetIdx: t } : { kind: 'attack', targetIdx: t, part: 0, sf: k }) : { kind: 'sf', sf: k, targetIdx: t };
-  const ok = commit(s, answer(s, act, x && x.path ? { path: x.path, to: x.to ?? -1 } : {})), W = state(app); if (ok) { W.pt = 0; W.press = 0; } return ok;
+  const ok = commit(s, answer(s, act, x && x.set ? { set: x.set } : x && x.path ? { path: x.path, to: x.to ?? -1 } : {})), W = state(app); if (ok) { W.pt = 0; W.press = 0; } return ok;
 }
 
 // L'appui facultatif : le bouton touché quand le coup va porter (ou quand celui d'en face arrive sur sa garde). Rend 2 parfait, 1 bon, 0 rien ; jamais puni.

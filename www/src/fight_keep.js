@@ -22,7 +22,7 @@ export function keepFight(s) {
 
 export function resumeFight(s) {
   const k = s.settings.fight; delete s.settings.fight; if (!k || s.combat || !Array.isArray(k.slots)) return null;
-  const up = (i) => i >= 0 && i < s.npcCount && !!(getNpc(s, i, N).bitFlags & FL.ALIVE); if (!up(s.playerIdx) || !k.slots.includes(s.playerIdx)) return null;
+  const up = (i) => i >= 0 && i < s.npcCount && !!(getNpc(s, i, N).bitFlags & FL.ALIVE); if (!(up(s.playerIdx) || (k.x && k.x.down && k.x.down[s.playerIdx] > 0)) || !k.slots.includes(s.playerIdx)) return null; // à terre, il se bat encore (sf_ground.js)
   const h = getNpc(s, s.playerIdx, {}); if (!k.slots.some((i) => up(i) && !inParty(s, i) && Math.max(Math.abs(getNpc(s, i, N).gridX - h.gridX), Math.abs(N.gridY - h.gridY)) <= FAR)) return null; // plus personne en face : on dort
   const S = MATH_CAPS.BUBBLE_SLOTS, cb = Object.assign({ slots: new Int32Array(S).fill(-1), ap: new Uint8Array(S), bank: new Uint8Array(S), n: Math.min(S, k.slots.length), turn: 0, round: 1, cx: 0, cy: 0 }, k.x, { undo: null, log: [], over: false });
   for (let i = 0; i < cb.n; i++) { cb.slots[i] = k.slots[i]; cb.ap[i] = k.ap[i]; cb.bank[i] = k.bank[i]; if (up(k.slots[i])) setNpc(s, k.slots[i], { bitFlags: (getNpc(s, k.slots[i], N).bitFlags | FL.COMBAT) & ~FL.ASLEEP }); }

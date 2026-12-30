@@ -20,7 +20,8 @@ export const KINDS = Object.freeze([
   { k: 'gift', w: 6 }, // un présent
   { k: 'beside', w: 10, t: 11 }, // vous vous êtes battus côte à côte
   { k: 'spared', w: 20, t: 12 }, // il a fui, tu l'as laissé partir, et il t'en sait gré (doux, loyal, pieux)
-  { k: 'tended', w: 6 } // c'est lui qui t'a soigné : on tient à qui l'on a sauvé
+  { k: 'tended', w: 6 }, // c'est lui qui t'a soigné : on tient à qui l'on a sauvé
+  { k: 'felled', w: -10, t: 5, up: 1 } // il t'a couché et t'a laissé la vie : il s'en vante, et vous vous retrouverez (defeat.js)
 ]);
 export const KIND_ID = Object.freeze(Object.fromEntries(KINDS.map((o, i) => [o.k, i]).filter((x) => x[0])));
 
@@ -44,12 +45,14 @@ const TAUNT = {
   fled: (w) => `Je t'ai filé entre les doigts ${w}. Cette fois, je reste.`,
   survived: () => 'Encore toi ? Tu ne sais donc pas finir ce que tu commences.',
   slew: (w) => `Je t'ai déjà couché une fois, ${w}. La terre se souvient de toi.`,
+  felled: (w) => `Debout, déjà ? Je t'ai laissé vivre ${w}. Je ne fais pas deux fois la même erreur.`,
   wounded: (w) => `Tu saignes encore de ${w.replace(/^à /, '')} ?`,
   kin: (w) => `Tu as tué les miens ${w}. Depuis, je ne dors plus.`,
   robbed: () => 'Ce que tu m\'as pris, je viens le reprendre.',
   turned: () => 'Je t\'appelais ami. C\'est fini.'
 };
 const HEIR = {
+  felled: (w) => `Celui qui t'a précédé, je l'ai couché ${w}. Il rampait bien.`,
   slew: (w) => `Celui qui t'a précédé est tombé sous ma main, ${w}. À ton tour.`,
   kin: () => 'Ton sang a tué les miens. Tu paieras pour lui.'
 };
@@ -76,7 +79,7 @@ export function lineOf(rec, side, mode, heir) {
 
 // Ligne de mémoire pour le Livre des Liens : « Jour 12, à Brumeval : tu l'as soigné. »
 const MEMO = { struck: 'tu l\'as frappé et il s\'en est tiré', humbled: 'il a fui devant toi, humilié', fled: 'il t\'a échappé', survived: 'il a survécu à un combat contre toi',
-  slew: 'il t\'a abattu', wounded: 'il t\'a fait saigner', kin: 'tu as tué l\'un des siens', robbed: 'tu l\'as détroussé', helped: 'tu lui as rendu service',
+  slew: 'il t\'a abattu', felled: 'il t\'a couché et laissé la vie', wounded: 'il t\'a fait saigner', kin: 'tu as tué l\'un des siens', robbed: 'tu l\'as détroussé', helped: 'tu lui as rendu service',
   healed: 'tu l\'as soigné', saved: 'tu lui as sauvé la vie', gift: 'tu lui as fait un présent', beside: 'vous vous êtes battus côte à côte',
   spared: 'tu l\'as laissé partir', tended: 'il a pansé tes plaies' };
 export function memoOf(rec) {

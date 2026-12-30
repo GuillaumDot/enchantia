@@ -23,6 +23,8 @@ import { addElan, elanOf, habit, canAct, ELAN } from './sf_mods.js';
 import { readOf } from './sf_read.js';
 import { intend, targetOf } from './sf_mind.js';
 import { bandPlan, pairUp, fallen } from './sf_band.js';
+import './sf_height.js'; import { drawArms, SWAP } from './sf_swap.js';
+import { GROUND, GR, heroDown, groundPlay, groundClose, groundMind } from './sf_ground.js';
 import { worldBreath, worldOpen } from './sf_world.js';
 
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {}, O = {}, OUT = Math.ceil(C.BUBBLE_OUT_M / C.CELL_M);
@@ -44,7 +46,7 @@ export function openBreath(s) {
   bandPlan(s); for (const id in br.A) { const i = +id, a = br.A[i], mate = inParty(s, i); br.rd[i] = mate ? { lvl: 3, k: a.k, fam: MOVES[a.k].fam, fr: MOVES[a.k].fr, on: a.t, c: 100, mate: 1, tell: '' } : late.includes(me) ? { lvl: 0, k: a.k, fam: MOVES[a.k].fam, fr: '?', on: -1, c: 0, tell: '' } : readOf(s, me, i, a); if (!mate) sn[me + '>' + i] = (sn[me + '>' + i] | 0) + 1; }
   ev(s, 'sf_open', { n: br.n, idx: me }); if (br.n === 1) worldOpen(s); return br;
 }
-export const heroIn = (s) => { const cb = s.combat; return !!cb && slotOf(cb, s.playerIdx) >= 0 && canAct(s, s.playerIdx) && !(cb.out && cb.out.has(s.playerIdx)); };
+export const heroIn = (s) => { const cb = s.combat; return !!cb && slotOf(cb, s.playerIdx) >= 0 && (canAct(s, s.playerIdx) || heroDown(s)) && !(cb.out && cb.out.has(s.playerIdx)); };
 
 // La réponse du héros : { k, t, act (acte du moteur), path, to }. Sans argument : il souffle.
 const KINDS = { guard: 'guard', shove: 'shove', throw: 'shoot', lob: 'shoot', watch: 'wait', revive: 'care', heal: 'care', tourniquet: 'care', bash: 'move', cling: 'strike', move: 'move', cast: 'cast' };
@@ -78,6 +80,7 @@ function go(s, i, a) {
     const r = a.via === 'plan' ? (!(a.plan.run || a.plan.flee) && rescue(s, i)) || fightPlan.step(s, i, a.plan) : aiAct(s, i, a.t); if (r === 'done') return end(a);
     a.did = 1; if (r === 'move') { a.at += SF.step; return a; } if (a.k === 'talk' && r === 'attack' && !a.said) { a.said = 1; a.at += SF.gap * 2; return a; } return end(a, 1);
   }
+  if (a.k === 'swap') { const r = drawArms(s, i, a.set); if (!r.ok) { ev(s, 'sf_void', { idx: i, k: 'swap', why: r.why }); return end(a, 1); } (s.combat.swp || (s.combat.swp = {}))[i] = s.combat.round; ev(s, 'sf_swap', { idx: i, w: a.set }); if (a.t >= 0 && alive(s, a.t) && rankOf(s, i) >= SWAP.skill && !armOf(s, i).ammo && !far(s, i, { k: 'quick', t: a.t })) free(s, i, a.t, 'draw'); return end(a, 1); } // dégainer, et frapper du même geste
   if (a.k === 'guard') { execAction(s, i, { kind: 'guard' }); return end(a, 1); }
   if (a.k === 'dodge') { const k = slotOf(s.combat, i); s.combat.ap[k] = Math.max(0, s.combat.ap[k] - SF.dodgeAp); return end(a, 1); }
   if (a.k === 'wait') { if (a.act) execAction(s, i, a.act); else { if (elanOf(s, i) < 3) addElan(s, i, 1, 'souffle'); (s.combat.calm || (s.combat.calm = {}))[i] = s.combat.round + 1; } return end(a, 1); }
@@ -149,7 +152,7 @@ export function advance(s, to, ready = null) {
   for (let g = 0; g < 400; g++) {
     let i = -1, at = 1e9; for (const id in br.A) { const a = br.A[id]; if (a.at < at - 1e-6) { at = a.at; i = +id; } }
     if (i < 0 || at >= 1e8) return true; if (at > to) { br.t = Math.max(br.t, to); return false; } const a = br.A[i]; br.t = Math.max(br.t, at);
-    if (!canAct(s, i)) { end(a); continue; } if (ready && a.st === 'blow' && !ready(i) && (a.w = (a.w | 0) + 1) < SF.max) { a.at = br.t + 0.05; continue; }
+    if (!canAct(s, i)) { if (GROUND[a.k] && !a.n && heroDown(s)) { a.n = 1; a.at = br.t + GR.beat; continue; } if (GROUND[a.k] && a.st === 'go') groundPlay(s, i, a); end(a); continue; } if (ready && a.st === 'blow' && !ready(i) && (a.w = (a.w | 0) + 1) < SF.max) { a.at = br.t + 0.05; continue; }
     if (a.st === 'go') go(s, i, a); else blow(s, i, a); if (s.combat !== cb) return true;
   }
   return true;
@@ -159,10 +162,10 @@ export function advance(s, to, ready = null) {
 export function closeBreath(s) {
   const cb = s.combat; if (!cb || !cb.br) return null; const br = cb.br, A0 = br.A;
   for (const id in A0) { const i = +id, a = A0[i]; if (i !== s.playerIdx && alive(s, i)) fightPlan.idle(s, i, !!a.did, a.t); }
-  br.ph = 'end'; ev(s, 'sf_close', { n: br.n }); worldBreath(s);
+  br.ph = 'end'; ev(s, 'sf_close', { n: br.n }); worldBreath(s); groundClose(s);
   if (!stillFighting(s, cb, OUT) || cb.round > 200) return endTurn(s);
   cb.round++; cb.undo = null; for (let k = 0; k < cb.n; k++) { const i = cb.slots[k]; if (!alive(s, i) || koSkip(s, cb, i)) continue; cb.turn = k; cb.ap[k] = Math.min(C.AP_TURN + C.AP_BANK_PERK, C.AP_TURN + Math.min(getMasteryModifiers(s, i, 'fists').bank, cb.ap[k])); turnEnv(s, cb); turnStart(s, cb); }
   const h = slotOf(cb, s.playerIdx); if (h >= 0) cb.turn = h; if (!stillFighting(s, cb, OUT)) return endTurn(s); return cb;
 }
 // Un souffle d'un trait (essais, combats lointains) : hero, sa réponse ; sans elle, il se bat comme les autres.
-export function runBreath(s, hero = null) { if (!openBreath(s)) return null; commit(s, hero || (heroIn(s) ? intend(s, s.playerIdx) : null)); while (s.combat && !advance(s, 1e6)); return s.combat ? closeBreath(s) : null; }
+export function runBreath(s, hero = null) { if (!openBreath(s)) return null; commit(s, hero || (heroDown(s) ? groundMind(s) : heroIn(s) ? intend(s, s.playerIdx) : null)); while (s.combat && !advance(s, 1e6)); return s.combat ? closeBreath(s) : null; }

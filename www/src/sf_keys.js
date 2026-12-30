@@ -17,6 +17,7 @@ export function sfKey(app, k) {
   if (!/^(sf:|wait$|use$|go$)/.test(k)) return false; if (!stepBreath.open(s)) return true;
   const g = dropAim(app); if (k === 'go') return !!g && combatMoveTo(app, g.x, g.y); if (k === 'use') { if (doUse(app)) sfAnswer(app, 'care'); return true; }
   if (k === 'wait') return sfAnswer(app, 'wait'); const m = k.slice(3), tg = app.tac ? app.tac.tg : -1;
+  if (m.startsWith('swap:')) { hapticTap('light'); return sfAnswer(app, 'swap', tg, { set: m.slice(5) }) || true; }
   if (m === 'shove') return doTactic(app, 'shove') || true; hapticTap('light'); return sfAnswer(app, m, tg) || true;
 }
 

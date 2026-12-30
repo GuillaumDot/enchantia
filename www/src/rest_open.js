@@ -30,8 +30,9 @@ export function safeSpot(s, i = s.playerIdx) {
 
 export function openRest(s, away = 0) {
   if (!s || s.playerIdx < 0) return '';
-  if (!(getNpc(s, s.playerIdx, N).bitFlags & MATH_CAPS.FLAGS.ALIVE)) { wakeUp(s); return 'dead'; } // quittée devant l'écran de succession
-  if (resumeFight(s)) return 'fight';
+  if (openRest.fallen) openRest.fallen(s, 0, true); // quittée à terre, son sort déjà joué : il rouvre les yeux là où on l'a mis (defeat.js)
+  if (!(getNpc(s, s.playerIdx, N).bitFlags & MATH_CAPS.FLAGS.ALIVE) && !(s.settings.fight && s.settings.fight.x && s.settings.fight.x.down && s.settings.fight.x.down[s.playerIdx] > 0)) { wakeUp(s); return 'dead'; } // quittée devant l'écran de succession
+  if (resumeFight(s)) return 'fight'; if (!(getNpc(s, s.playerIdx, N).bitFlags & MATH_CAPS.FLAGS.ALIVE)) { wakeUp(s); return 'dead'; }
   for (const i of party(s)) { const at = safeSpot(s, i); if (at) setNpc(s, i, { gridX: at[0], gridY: at[1] }); }
   delete s.settings.nap; wakeUp(s); campResume(s, away); dozeOff(s); // debout le temps de monter le camp (camp_set refuse un héros endormi), puis chacun se recouche
   return 'rest';

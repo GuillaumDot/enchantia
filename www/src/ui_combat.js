@@ -16,7 +16,7 @@ const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultist
 const BEAST = ['Loup', 'Sanglier', 'Ours', 'Cerf'], PART = ['', ' à la tête', ' au bras gauche', ' au bras droit', ' à la jambe gauche', ' à la jambe droite'];
 const LIMB = ['son bras gauche', 'son bras droit', 'sa jambe gauche', 'sa jambe droite'], COL = { me: 0xf0d28a, ally: 0x5aa0e0, foe: 0xd8432c };
 const REASON = { range: 'Hors de portée', sight: 'Pas de ligne de vue : un obstacle vous sépare', ap: 'PA insuffisants', protected: 'Cible protégée', target: 'Cible invalide' };
-const INTO = { fire: ' dans le feu', wall: ' contre l\'obstacle', water: ' vers l\'eau', body: ' sur un autre combattant' };
+const INTO = { fire: ' dans le feu', wall: ' contre l\'obstacle', water: ' vers l\'eau', body: ' sur un autre combattant', drop: ' dans la pente' };
 
 export function combatName(s, i) {
   return i === s.playerIdx ? 'Vous' : tagOf(s, i, (j) => { // les siens par leur nom ; trois bandits : Bandit 1, 2, 3 (fight_tale.js)

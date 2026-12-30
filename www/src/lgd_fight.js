@@ -32,6 +32,7 @@ export function lgdBlow(s, a, t, ev) {
   const e = s.ext[a]; if (!e || !e.lgd) return 0; const T = lgdSheet(getNpc(s, a, A), e); if (!T) return 0; let k = 0;
   for (; k < T.push && !ev.ko; k++) {
     const to = shoveInto(s, getNpc(s, a, A), getNpc(s, t, D), t);
+    if (to.into === 'drop') { shoveInto.tumble(s, t, to.x, to.y, a); ev.back = (ev.back | 0) + 1; break; } // il l'envoie dévaler la pente (sf_height.js)
     if (to.into) { stun(s, t, 1); if (to.into === 'wall') ev.wall = 1; break; } // il s'écrase contre l'obstacle
     setNpc(s, t, { gridX: to.x, gridY: to.y }); ev.back = (ev.back | 0) + 1;
   }

@@ -22,7 +22,12 @@ export const MOVES = Object.freeze({
   care: M('Se soigner', 'soin', 6, 0, 1, 0, 'Panse ou relève.'),
   move: M('Se déplacer', 'pas', 0, 0, 1, 0, 'Change de place.'),
   flee: M('Rompre', 'pas', 0, 0, 1, 0, 'Quitte le combat.'),
-  wait: M('Souffler', 'rien', 0, 0, 1, 0, 'Reprend haleine : un cran d\'élan, un œil plus sûr.')
+  wait: M('Souffler', 'rien', 0, 0, 1, 0, 'Reprend haleine : un cran d\'élan, un œil plus sûr.'),
+  swap: M('Changer d\'arme', 'pas', 1, 0, 1, 1, 'Un temps du souffle. Une main exercée dégaine et frappe d\'un seul geste.'),
+  gfeign: M('Faire le mort', 'sol', 3, 0, 1, 0, 'L\'ours s\'en va, l\'homme prend la bourse et part. Les loups et les goules, eux, sentent la vie.'),
+  gcrawl: M('Ramper', 'sol', 3, 0, 1, 0, 'Une case plus loin. Hors de vue, on vous oublie.'),
+  gbeg: M('Implorer', 'sol', 3, 0, 1, 0, 'Pèse sur sa pitié, s\'il en a.'),
+  gkick: M('Ruer', 'sol', 3, 0, 1, 0, 'Une seule fois : se relever d\'un coup, ou tout perdre.')
 });
 export const ATT = Object.freeze({ quick: 1, strike: 1, heavy: 1, final: 1, feint: 1, shove: 1, shoot: 1 }); // porte un coup
 export const DEF = Object.freeze({ guard: 1, dodge: 1 });

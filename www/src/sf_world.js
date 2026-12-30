@@ -1,6 +1,6 @@
 // www/src/sf_world.js — Le Souffle, 14 : ce que les combats laissent dans les têtes (pur, 0 DOM/Three/aléa).
 //   - Le héros apprend à lire à force de voir : chaque style affronté ou regardé (deux hommes qui se battent, des loups sur un cerf) reste dans
-//     ext[héros].sk = { style: souffles vus } et rend ses gestes plus clairs (clarity.more). Paliers : 'sf_learn'.
+//     ext[héros].sfk = { style: souffles vus } et rend ses gestes plus clairs (clarity.more). Paliers : 'sf_learn'.
 //   - Celui qui survit à un combat contre lui retient sa main : ext[i].sg (ses deux gestes favoris). Il s'y attendra la prochaine fois
 //     (guess.more), et le dira ('sf_know'). Changer ses habitudes redevient une arme ; une feinte aussi.
 //   worldBreath(s)   à la fin de chaque souffle (sf_core.closeBreath)   worldOpen(s)   au premier souffle d'un combat
@@ -16,7 +16,7 @@ import { styleOf, guess } from './sf_mind.js';
 const FL = MATH_CAPS.FLAGS, A = {}, B = {};
 export const LORE = Object.freeze({ see: 14, cap: 60, most: 18, root: 2.6, step: [5, 18, 45], perFight: 10, xp: 1, met: 5, metMax: 15, sure: 3, bias: 2.4 }); // cases d'où l'on voit ; souffles comptés, clarté au plus, pente ; paliers ; par combat regardé ; ce qu'un ancien adversaire laisse lire ; gestes avant d'être cerné ; poids dans sa tête
 const heroSees = (s) => { const n = getNpc(s, s.playerIdx, A); return (n.bitFlags & FL.ALIVE) !== 0 && !(n.bitFlags & FL.ASLEEP); };
-const loreOf = (s, make) => { const e = s.playerIdx >= 0 && s.ext[s.playerIdx]; return !e ? null : e.sk || (make ? (e.sk = {}) : null); };
+const loreOf = (s, make) => { const e = s.playerIdx >= 0 && s.ext[s.playerIdx]; return !e ? null : e.sfk || (make ? (e.sfk = {}) : null); };
 export const knownOf = (s, style) => { const n = (loreOf(s) || {})[style] | 0; let k = 0; while (k < 3 && n >= LORE.step[k]) k++; return k; };
 export const favOf = (e) => (e && e.sg ? [PACT[(e.sg - 1) >> 3], PACT[(e.sg - 1) & 7]] : null);
 
