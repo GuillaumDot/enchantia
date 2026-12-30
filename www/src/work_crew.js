@@ -3,6 +3,7 @@
 // et le tas ne se remplit que de ce que le bourg a en réserve. À vue du héros, seuls les bras qu'on voit avancent l'ouvrage (job_world.js les y mène) ;
 // au loin, l'équipe avance à l'heure. De 7 h à 18 h ; ni par l'orage, ni au mortier quand il gèle.
 // Transitoire (works.liveOf) : L.prog (pièce -> minutes d'ouvrage), L.mat (pièces dont la matière est à pied d'œuvre), L.spot (tas, dépôt).
+// LINK porter à deux (fil « Rendre les PNJ naturels face aux obstacles ») : PIECE[…].hands dit combien de bras lèvent une pièce ; ici chacun vient à pied d'œuvre avec sa part.
 import { MATH_CAPS } from './data_world.js';
 import { SETTLEMENTS } from './settlement.js';
 import { getNpc } from './state.js';

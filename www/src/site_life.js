@@ -22,9 +22,9 @@ import { remember } from './memo.js';
 
 // first : part payée d'avance ; eve : minute de la paie ; morn : minute où l'on voit si la grève cesse ; talk : minute où l'on dit pourquoi l'ouvrage attend ; quit : jours de grève avant que l'équipe s'en aille ;
 // tired, rain, green : ce que pèsent la fatigue, la pluie, l'inexpérience d'un homme en hauteur ; safe : ce qu'il encaisse sans risque ; fall : le cumul où le pied manque ; high : hauteur de chute au plus (m) ;
-// night : minute où l'on vole ; loot : pièces prises ; poor, hungry : cuivres et faim de qui s'y résout ; see : cases d'où l'on vient voir ; crowd : curieux au plus ; stay : pas qu'ils restent ;
+// night : minute où l'on vole ; loot : pièces prises ; poor, hungry : cuivres et faim de qui s'y résout ; see : cases d'où l'on vient voir ; crowd : curieux au plus ; stay : pas qu'ils restent, le chemin en plus ;
 // worn : usure par jour d'une maison toute posée par des bras sans métier ; near : cases autour du héros où l'on joue tout cela
-export const SLIFE = Object.freeze({ first: 1 / 3, eve: 1080, morn: 420, talk: 480, quit: 6, tired: 0.55, rain: 0.35, green: 0.2, safe: 0.42, fall: 1.1, high: 4.2, night: 75, loot: 4, poor: 6, hungry: 120, see: 16, crowd: 8, stay: 260, worn: 1.6, near: 60 });
+export const SLIFE = Object.freeze({ first: 1 / 3, eve: 1080, morn: 420, talk: 480, quit: 6, tired: 0.55, rain: 0.35, green: 0.2, safe: 0.42, fall: 1.1, high: 4.2, night: 75, loot: 4, poor: 6, hungry: 120, see: 28, crowd: 8, stay: 300, worn: 1.6, near: 60 });
 const FL = MATH_CAPS.FLAGS, N = {}, P = {}, R3 = (v) => Math.round(v * 1000) / 1000, cheb = (a, b, x, y) => Math.max(Math.abs(a - x), Math.abs(b - y));
 const crew = (s, q) => [...crewOf(s)].filter((e) => e[1] === q).map((e) => e[0]), up = (s, i) => (getNpc(s, i, N).bitFlags & (FL.ALIVE | FL.ASLEEP | FL.COMBAT)) === FL.ALIVE;
 const tell = (s, k, q, o) => s.events.push({ t: 'site', k, id: q.i, x: q.x, y: q.y, town: q.t, mine: q.o !== undefined && q.o === s.playerIdx, ...o, tick: s.tick });
@@ -55,9 +55,11 @@ export function closePay(s, q) { if (!q.wg) { const r = q.pay | 0; delete q.pay;
 
 // --- les gens d'alentour, libres et debout, viennent voir : ils s'arrêtent à quelques pas, tournés vers l'ouvrage (npc_routine : act 'gawk')
 function gather(s, q, max, skip) {
-  const R = s.react || (s.react = {}), r = Math.max(q.w, q.p) / 2 + 3, L = []; for (let i = 0; i < s.npcCount && L.length < max; i++) {
-    if (i === s.playerIdx || skip.includes(i) || (R[i] && R[i].t > s.tick)) continue; const n = getNpc(s, i, N), e = s.ext[i]; if (cheb(n.gridX, n.gridY, q.x, q.y) > SLIFE.see || !(n.bitFlags & FL.CIVIL) || !up(s, i) || n.bitFlags & (FL.PRISON | FL.FLEE | FL.HOSTILE | FL.BEAST) || !e || e.go || e.follow || e.cart !== undefined) continue;
-    const a = (L.length * 2.4 + q.i) % 6.283; let c = null; for (let k = 0; k < 6 && !c; k++) { const x = Math.round(q.x + Math.cos(a + k) * r), y = Math.round(q.y + Math.sin(a + k) * r); if (!s.blocked(x, y, i)) c = [x, y]; } if (!c) continue; R[i] = { act: 'gawk', x: c[0], y: c[1], cx: q.x, cy: q.y, t: s.tick + SLIFE.stay }; L.push(i);
+  const R = s.react || (s.react = {}), r = Math.max(q.w, q.p) / 2 + 3, A = [], L = []; for (let i = 0; i < s.npcCount; i++) {
+    if (i === s.playerIdx || (R[i] && R[i].t > s.tick)) continue; const n = getNpc(s, i, N), d = cheb(n.gridX, n.gridY, q.x, q.y), e = s.ext[i]; if (d > SLIFE.see || !(n.bitFlags & FL.CIVIL) || !up(s, i) || n.bitFlags & (FL.PRISON | FL.FLEE | FL.HOSTILE | FL.BEAST) || !e || e.go || e.follow || e.cart !== undefined || skip.includes(i)) continue; A.push([d, i]);
+  }
+  for (const [d, i] of A.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, max)) { // les plus proches, chacun sa place autour
+    const a = (L.length * 2.4 + q.i) % 6.283; let c = null; for (let k = 0; k < 6 && !c; k++) { const x = Math.round(q.x + Math.cos(a + k) * r), y = Math.round(q.y + Math.sin(a + k) * r); if (!s.blocked(x, y, i)) c = [x, y]; } if (!c) continue; R[i] = { act: 'gawk', x: c[0], y: c[1], cx: q.x, cy: q.y, t: s.tick + SLIFE.stay + d * 14 }; L.push(i);
   } return L;
 }
 const HO = ['Ho ! Hisse !', 'Tiens bon, elle monte !', 'Doucement, à toi !'], AH = ['Belle charpente.', 'Ça, c\'est du travail.', 'On sera au sec, là-dessous.', 'Mon grand-père bâtissait pareil.'], YES = ['Le faîtage est posé, à boire !', 'Elle est debout !', 'Que ceux qui y dorment soient heureux.'];

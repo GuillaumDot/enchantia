@@ -38,7 +38,7 @@ export function townHouse(s, tid, force = false) {
   const T = SETTLEMENTS[tid], t = T && T.r > 0 ? townOf(s, tid) : null, W = worksOf(s); if (!t || !(t.pop > 0) || W.filter((q) => q.b).length >= WORKS.fresh) return null;
   const mine = W.filter((q) => q.b && q.t === tid && q.o === undefined); if (mine.some((q) => q.d === undefined || s.day - q.d < WBUILD.every)) return null;
   const f = needOf(s, tid); if (!f && !force) return null; if (!force && vacantOf(s, tid).length) return null;
-  const big = T.kind === 'city' || T.kind === 'town', P = plotFor(s, tid, 3, big ? 4 : 3); if (!P) { if (f && plotFor.lane) plotFor.lane(s, tid); return null; }
+  const big = T.kind === 'city' || T.kind === 'town', P = plotFor(s, tid, 3, big ? 4 : 3); if (!P) { if (f && !force && plotFor.lane) plotFor.lane(s, tid); return null; }
   const q = openWork(s, P, { b: 1, cw: Math.max(3, Math.min(CREW.hands, Math.round(t.pop / 6))) }); if (!q) return null; if (f) q.f = f.i;
   const c = quoteWork(s, q).pay; if (!force && t.c - c < WBUILD.keep * t.pop) { dropWork(s, q); return null; } hireOn(s, q, c); return q; // un tiers d'avance, le reste chaque soir (site_life.js)
 }

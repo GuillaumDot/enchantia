@@ -15189,7 +15189,7 @@ await test('Blé des fermes : il pousse au rythme de la moisson de l\'économie,
 });
 await test('Métiers sur leur objet : le bûcheron abat un arbre hors du bourg, le fermier avance dans son blé, le mineur ouvre la roche ; rien n\'est créé', async () => {
   const JW = M.job_world, C = await import(SRC + 'sim_core.js'), G = M.grid, LV = M.livelihood, EC = M.economy, { townCell, TC } = M.settlement;
-  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s);
+  const s = createWorldState(7); M.collide.installCollide(s, G.getCell); C.populateWorld(s, { name: 'Veilleur' }); C.installSim(s); M.works.worksOf(s).length = 0; // pas de maison à bâtir ce jour-là : chacun à son métier
   const who = (tr) => { for (let i = 0; i < s.npcCount; i++) if (i !== s.playerIdx && LV.tradeOf(s, i) === tr && s.ext[i].work && JW.findJobTarget(s, i, tr)) return i; return -1; };
   s.rt = s.rt || []; const run = (tr) => { // le héros à deux pas de l'ouvrier, une matinée de travail, minute par minute
     const i = who(tr); assert(i >= 0, 'un ' + tr); const e = s.ext[i], [x, y] = e.work; setNpc(s, s.playerIdx, { gridX: x + 6, gridY: y + 6 }); setNpc(s, i, { gridX: x, gridY: y, bitFlags: FL.ALIVE | FL.CIVIL }); s.rt[i] = { act: 'work' };
