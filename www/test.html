@@ -16507,6 +16507,9 @@ await test('Mines peuplées : dans chaque mine, dès l\'étage où l\'on arrive,
   for (let d = 0; d < 3; d++) { for (let h = 0; h < 24; h++) { s.minute = h * 60; if (!h) s.day++; MF.stepDwell(s, ML.fateOf); ND.stepNeeds(s); FI.stepFaunaHour(s, M.causes.groupsOf(s, true), s.w.cz.g, h); M.mine_crew.stepMineCrew(s, 1); } }
   for (const U of wild) assert(at(U).length >= was.get(U) - 1 && at(U).every((i) => getNpc(s, i, {}).hunger < 200), `trois jours après, ${U.name} vit encore : ${was.get(U)} -> ${at(U).length}`);
   for (const i of at(U0)) setNpc(s, i, { hp: 0, bitFlags: (getNpc(s, i, {}).bitFlags & ~FL.ALIVE) | FL.DEAD }); let d = 0; for (; d < 40 && !at(U0).length; d++) { s.day++; MF.stepDwell(s, ML.fateOf); } assert(at(U0).length > 0 && d > 0, 'une mine vidée est reprise : ' + d + ' jours');
+  const U1 = wild.find((U) => U !== U0 && ML.fateOf(s, U) !== 'dead') || wild.find((U) => U !== U0); tend(); s.combat = null; assert(go(U1).ok, U1.name); const sv = await M.save.saveLocalTlv(s), b = await M.save.loadLocalTlv(sv.bytes); // quitté au fond, repris au fond
+  M.collide.installCollide(b, M.grid.getCell); SC.installSim(b); const low = (w) => { const L = []; for (let i = 0; i < w.npcCount; i++) { const n = getNpc(w, i, {}); if (i !== p && n.bitFlags & FL.ALIVE && UN.depthOf(n.gridX) && MM.mineAt(w, n.gridX, n.gridY) && MM.mineAt(w, n.gridX, n.gridY).key === U1.key) L.push(i); } return L; }, n0 = low(s);
+  assert(UN.depthOf(getNpc(b, p).gridX) === 1 && low(b) + '' === n0 + '' && n0.every((i) => b.ext[i].pit === s.ext[i].pit && b.ext[i].calm === s.ext[i].calm), 'rechargé : les mêmes, au même endroit'); for (let k = 0; k < 600; k++) { SC.simTick(b); if (k % 100 === 0) setNpc(b, p, { hp: 100, hunger: 0, thirst: 0 }); } assert(low(b).length >= n0.length - 1, 'une heure plus tard, ils y sont : ' + [n0.length, low(b).length]);
 });
 // <<< tests mines du sous-sol
 // >>> tests textile
