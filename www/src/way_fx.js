@@ -7,7 +7,7 @@ import { heightAt, slopeAt } from './relief.js';
 import { WAY, WAYS, waysOf, wayById, ptsOf, frontOf, openWay } from './ways.js';
 import { startLay, stopLay } from './way_life.js';
 import { traceStart, traceOf, traceTick, traceOpen, traceStop, standOf, useWay } from './way_hero.js';
-import { syncGhost } from './gfx_ghost.js';
+import { syncDraft } from './gfx_draft.js';
 import { playGesture } from './anim_live.js';
 import { faceToward } from './loco.js';
 import { spawnPuff } from './vfx_elem.js';
@@ -101,7 +101,7 @@ function follow(app, s, n) {
 
 // À chaque image, après le pas du héros (main.js).
 export function stepWayFx(app, dt) {
-  const s = app.state; if (!app.ctx || s.playerIdx < 0) return; const T = traceTick(s), live = T || startLay.of(s); syncGhost(app.ctx, s); if (!live && !waysOf(s).length && !G.seen) return;
+  const s = app.state; if (!app.ctx || s.playerIdx < 0) return; const T = traceTick(s), live = T || startLay.of(s); syncDraft(app.ctx, s); if (!live && !waysOf(s).length && !G.seen) return;
   const n = getNpc(s, s.playerIdx, N); follow(app, s, n); drawBar(app, s);
   let sig = (T ? T.k + T.v : '') + '|' + (n.gridX >> 3) + ',' + (n.gridY >> 3); for (const q of waysOf(s)) if (q.d === undefined) sig += '|' + q.i + ':' + q.a + ':' + q.b;
   if (sig !== G.seen) { G.seen = sig; rebuild(app, s, n); }

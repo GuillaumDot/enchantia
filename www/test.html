@@ -276,7 +276,7 @@ Object.assign(EXPORTS, {
     ruin_plan: 'RUIN FALL VIOLENT ruinKind ruinFall toLocal toWorld planAt ruinCode ruinSpots ruinProps',
     ruin_past: 'GHOST_KIND NEED GHOST_FR dirWord nearTown pastOf ruinList ruinById ruinAt ruinsNear ruinDiscs atName pastLine pastTale rumorOf ruinLine',
     ghosts: 'GH G ST BIT ghostsOf liveGhosts isGhost ghostById seedOf ruinGhostOf ghostTap banish appease cacheTaken lootRuin moodOfRec reachOf stepGhosts ghostHit',
-    ghost_talk: 'ghostName bloodPrice ghostStory findGhostAction useGhost ghostCauses', gfx_ghost: 'syncGhost', ghost_fx: 'feedGhostFx' }); CORE.push('ghost_talk'); ALL.push('ghost_talk', 'gfx_ghost', 'ghost_fx'); }
+    ghost_talk: 'ghostName bloodPrice ghostStory findGhostAction useGhost ghostCauses', gfx_ghost: 'stepGhostGfx', ghost_fx: 'feedGhostFx' }); CORE.push('ghost_talk'); ALL.push('ghost_talk', 'gfx_ghost', 'ghost_fx'); }
 // <<< ruines et fantômes
 // >>> livres et écrits (lettres, gens de plume, éclaireurs, cartes) : listes ajoutées à part, pour ne pas heurter les lignes partagées
 { const P = ['wr_links', 'letters', 'wr_store', 'wr_tale', 'wr_text', 'wr_maps', 'wr_roads', 'scribes', 'explorers', 'writings', 'interact_write'];
@@ -1751,7 +1751,7 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> bâtir et détruire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'work_use', 'work_wear', 'collapse', 'town_yard', 'yard_geo', 'yard_use', 'plot_hero', 'lanes', 'backyard', 'court_geo'); ALL.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'gfx_works', 'work_use', 'raise_fx', 'work_wear', 'collapse', 'fall_fx', 'town_yard', 'yard_geo', 'gfx_yard', 'yard_use', 'plot_hero', 'lanes', 'ui_plots', 'backyard', 'court_geo');
+CORE.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'work_use', 'work_wear', 'collapse', 'town_yard', 'yard_geo', 'yard_use', 'plot_hero', 'lanes', 'backyard', 'court_geo'); ALL.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'gfx_works', 'work_use', 'raise_fx', 'work_wear', 'collapse', 'fall_fx', 'town_yard', 'yard_geo', 'gfx_yard', 'yard_use', 'plot_hero', 'lanes', 'ui_plots', 'backyard', 'court_geo', 'gfx_draft');
 Object.assign(EXPORTS, {
   frame_data: 'FRAME_DATA',
   frame: 'PARTS PIECE PHASES frameOf packState unpackState holds loose settle nextPieces',
@@ -1775,7 +1775,8 @@ Object.assign(EXPORTS, {
   lanes: 'LANE laneFor openLane',
   ui_plots: 'renderPlots',
   backyard: 'COURT COURT_FR courtOfWork courtNear pickCourt stepCourtsDay stepCourts',
-  court_geo: 'courtGeo' });
+  court_geo: 'courtGeo',
+  gfx_draft: 'syncDraft' });
 // <<< bâtir et détruire
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
