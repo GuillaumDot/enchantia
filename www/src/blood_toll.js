@@ -16,6 +16,7 @@ import { mettleOf, METTLE } from './mettle.js';
 import { addOpinion } from './npc_bonds.js';
 import { isWatch, watchNear } from './law_npc.js';
 import { settle } from './law_settle.js';
+import { setWield } from './wield.js';
 import { tollLine } from './toll_lines.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, V = {}, P = {}, E0 = Object.freeze({});
@@ -75,7 +76,7 @@ function tend(s, i) { // celui qui se rend se vide de son sang : on le panse
 // who vient de baisser les armes devant to : chacun, autour, réagit à ce qu'il a fait. Rend les paroles prévues [[qui, rôle, gravité]…].
 export function aftermath(s, who, to) {
   const T = tollOf(s, who), n = getNpc(s, who, P), x = n.gridX, y = n.gridY, hero = who === s.playerIdx, Q = [], used = new Set([who, s.playerIdx]), put = (i, r, g) => { if (i >= 0 && !used.has(i) && Q.length < TOLL_B.max) { used.add(i); Q.push([i, r, g]); } };
-  if (!alive(s, who)) return Q; const bad = outlaw(getNpc(s, who, N)), at = placeAt(x, y), tn = at >= 0 ? at : ((s.ext[to] || E0).town ?? -1), W = witnesses(s, x, y, who, TOLL_B.see, who), foe = to >= 0 && outlaw(getNpc(s, to, N));
+  if (!alive(s, who)) return Q; setWield(s, who, 0); const bad = outlaw(getNpc(s, who, N)), at = placeAt(x, y), tn = at >= 0 ? at : ((s.ext[to] || E0).town ?? -1), W = witnesses(s, x, y, who, TOLL_B.see, who), foe = to >= 0 && outlaw(getNpc(s, to, N));
   const g = to >= 0 && isWatch(s, to) ? to : watchNear(s, who, -1, TOLL_B.see), hurt = tend(s, who);
   if (foe) { const m = T.L.find((v) => v[1] >= 2 && (s.ext[v[0]] || E0).grp !== undefined && s.ext[v[0]].grp === (s.ext[to] || E0).grp); if (m) put(to, 'band', m[1]); return Q; } // il s'est rendu à des brigands : eux aussi ont leurs blessés
   if (hero && tn >= 0) { // la garde n'a plus besoin des témoins : il est là, et il s'est rendu
@@ -83,6 +84,7 @@ export function aftermath(s, who, to) {
     if (g >= 0 && !T.sev && !(S.law[tn] && S.law[tn][0] >= 2)) S.cr = S.cr.filter((c) => c.tn !== tn || !/^(brawl|assault)$/.test(c.k)); // personne n'a rien : pas de quoi écrire
     if (T.sev < 3) settle.calm(s, tn); charge(s, tn); S.halt = s.tick + TOLL_B.gap; // les autres gardes baissent leurs armes, et l'on règle ça tout de suite
   }
+  const taken = !hero && (bad || (s.ext[who] || E0).wtd || (s.ext[who] || E0).jl !== undefined); if (taken && !T.sev && !hurt) return Q; // un brigand, un recherché : la garde l'emmène (law_hunt.js), elle ne lui dit pas de rentrer chez lui
   if (g >= 0) put(g, hurt && T.sev < 2 ? 'care' : 'guard', T.sev);
   for (const [v, gr, wrong] of T.L) {
     if (!wrong) continue; if (gr < 3 && alive(s, v) && !outlaw(getNpc(s, v, N))) { put(v, 'victim', gr); if (hero) addOpinion(s, v, TOLL_B.op[gr]); setNpc(s, v, { moral: Math.max(0, getNpc(s, v, N).moral - gr * 8) }); }
@@ -99,7 +101,7 @@ export function aftermath(s, who, to) {
 export function stepToll(s) {
   if (s.combat) return 0; const Y = s._ty, Q = s._tq || (s._tq = []); let k = 0;
   if (Y && Y.length) { s._ty = null; const seen = new Set(); for (const [who, to, t] of Y) { if (seen.has(who) || s.tick - t > TOLL_B.keep) continue; seen.add(who); let at = s.tick + 4; const sev = tollOf(s, who).sev, L = aftermath(s, who, to); for (const [i, r, g] of L) { Q.push([at, i, who, r, g]); at += TOLL_B.gap; } s.events.push({ t: 'aftermath', idx: who, to, sev, n: L.length, tick: s.tick }); k++; } }
-  while (Q.length && Q[0][0] <= s.tick) { const [, i, who, r, g] = Q.shift(); if (!alive(s, i)) continue; const line = tollLine(s, i, who, r, g); if (line) s.events.push({ t: 'job_say', idx: i, to: who, text: line, tick: s.tick }); }
+  while (Q.length && Q[0][0] <= s.tick) { const [, i, who, r, g] = Q.shift(); if (!alive(s, i)) continue; const S = s._tsaid || (s._tsaid = []); let line = ''; for (let q = 0; q < 3; q++) { line = tollLine(s, i, who, r, g, q); if (!S.includes(line)) break; } S.push(line); if (S.length > 4) S.shift(); if (line) s.events.push({ t: 'job_say', idx: i, to: who, text: line, tick: s.tick }); }
   if (s._tl && s.tick % 600 === 0) for (const a in s._tl) { for (const v in s._tl[a]) if (s.tick - s._tl[a][v][2] > TOLL_B.keep) delete s._tl[a][v]; if (!Object.keys(s._tl[a]).length) delete s._tl[a]; }
   return k;
 }

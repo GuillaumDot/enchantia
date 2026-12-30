@@ -18398,6 +18398,11 @@ await test('Justice : une amende payée à un garde vaut pour tous (rancunes, t�
   assert(w.n(p).copper === c0 - fine && w.n(a.by).copper > g0 && w.n(folk[0]).copper > f0, `payé ${fine} : une part au garde, le prix du sang au blessé`);
   assert(G.slice(0, 3).every((g) => !s.ext[g].feud && !s.ext[g].hunt) && !s.react[G[1]] && !S.cr.length && !S.ev.length && !S.law[0][0] && !S.law[0][3], 'plus une rancune, plus un rapport, plus de bannissement');
   assert(halts(60) === 0, 'aucun autre garde ne le rappelle à l\'ordre');
+  // la lame restée au clair après la bagarre : rengainée en payant, sinon un autre garde écrivait un désordre dix minutes plus tard
+  const WL = M.wield || await import(SRC + 'wield.js'), UN = M.unease || await import(SRC + 'unease.js'); s.ext[p].gear = { ...(s.ext[p].gear || {}), weapon: 'sword_iron' };
+  const loiter = () => { let k = 0; for (let i = 0; i < 40; i++) { s.tick += 10; UN.stepUnease(s, 1); k += w.drain().filter((e) => e.t === 'deed' && e.kind === 'disorder').length; } return k; };
+  WL.setWield(s, p, 1); assert(WL.wieldOf(s, p) && loiter() === 1, 'lame au clair en pleine rue : un désordre'); dirty(); J.stepJustice(s, G.slice(0, 3)); J.arrestChoose(s, 'pay'); assert(!WL.wieldOf(s, p) && loiter() === 0 && halts(40) === 0, 'payé : la lame au fourreau, plus rien à dire');
+  WL.setWield(s, p, 1); w.blood_toll.aftermath(s, p, G[0]); assert(!WL.wieldOf(s, p), 'se rendre, c\'est aussi rengainer');
   // un meurtre encore en chemin n'est pas effacé par une amende de bagarre
   dirty(); S.cr.push({ k: 'slay_civil', tn: 0, w: [folk[1]], t: s.tick + 9e5, x: 0, y: 0, v: 0 }); J.stepJustice(s, G.slice(0, 3)); J.arrestChoose(s, 'pay'); assert(S.cr.length === 1 && S.cr[0].k === 'slay_civil', 'le meurtre reste dû'); S.cr = [];
   // banni pour longtemps et revenu : une seule fois, un prix qui dit ce que c'est
@@ -18447,6 +18452,9 @@ await test('Se rendre n\'efface pas le sang : garde, blessé, proche et passants
   const w = await run(28), S = w.S; w.X.repute.known(w.s, 'brawl', 0); w.drain(); assert(S.law[0][0] >= 2 && S.wv[0].some((x) => x[0] === w.v && x[1] === 2), 'blessé grave : la geôle ' + JSON.stringify(S.law[0])); const f = S.law[0][1]; w.blood_toll.charge(w.s, 0); assert(S.law[0][1] === f, 'compté une fois');
   // avant d'accorder sa grâce, le vainqueur pèse ce qu'on a fait aux siens
   assert(w.blood_toll.tollMercy(w.s, w.G[0], w.a) > 0 && w.blood_toll.tollMercy(none.s, none.G[0], none.a) === 0 && (await src('surrender')).includes('mercyOf.toll'), 'la grâce se mérite');
+  // un recherché qui se rend sans avoir blessé personne : la garde l'emmène, elle ne lui dit pas de rentrer chez lui ; et la fin du combat dit qui nous tient
+  none.s.ext[none.folk[2]].wtd = [0, 0, 5, 1]; assert(!none.blood_toll.aftermath(none.s, none.folk[2], none.G[0]).length, 'rien à lui dire, sinon de marcher');
+  const FT = M.fight_tale || await import(SRC + 'fight_tale.js'); assert(/garde/.test(FT.taleWords({ k: 'ceded', law: 1 }).sub) && /laisse partir/.test(FT.taleWords({ k: 'ceded' }).sub), 'cédé à la garde : elle ne laisse pas partir');
   // celui qui se rend en se vidant de son sang est pansé
   const h = await jpWorld(1); setNpc(h.s, h.p, { maxHp: 60, hp: 6, injuryFlags: 32 }); h.blood_toll.aftermath(h.s, h.p, h.G[0]); assert(!(h.n(h.p).injuryFlags & 32) && h.n(h.p).hp >= 15 && h.s.events.some((e) => e.t === 'care'), 'on le panse');
 });

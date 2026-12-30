@@ -15,9 +15,9 @@ const L = Object.freeze({
 });
 const SOFT = { victim: ['C\'est… c\'est fini ? Tu ne frapperas plus ?', 'Aide-moi à me lever, au moins.'], folk: ['Il s\'est arrêté, c\'est déjà ça. Occupez-vous du blessé !', 'Du linge, vite, il saigne !'] };
 
-// La phrase de i à who (rôle r, gravité g), ou ''.
-export function tollLine(s, i, who, r, g) {
+// La phrase de i à who (rôle r, gravité g), ou ''. k : la k-ième au choix, quand un voisin vient de dire la première.
+export function tollLine(s, i, who, r, g, k = 0) {
   const A = L[r] && L[r][Math.min(g, L[r].length - 1)]; if (!A) return ''; const h = hash2D(i, who + s.day * 7, s.seed ^ 0x70) >>> 0, t = traitsOf(s, i).temper.k;
-  const B = g === 2 && SOFT[r] && /^(gentle|pious|loyal|wary)$/.test(t) ? SOFT[r] : A, x = B[h % B.length];
+  const B = g === 2 && SOFT[r] && /^(gentle|pious|loyal|wary)$/.test(t) ? SOFT[r] : A, x = B[(h + k) % B.length];
   return personOf(s, who).sex === 1 ? x.replace('Tu t\'es rendu,', 'Tu t\'es rendue,').replace(/^Il se rend/, 'Elle se rend').replace(/^Il se vide/, 'Elle se vide').replace(/^Il s'est arrêté/, 'Elle s\'est arrêtée') : x;
 }
