@@ -19,8 +19,9 @@ export function occupied(s, x, y, self) { // lecture brute des trois champs (sta
 
 // Chemin (liste plate [x0,y0,x1,y1…] sans la case de départ) vers (gx, gy) ou vers la case atteignable la plus proche.
 const DX = [1, -1, 0, 0, 1, -1, 1, -1], DY = [0, 0, 1, -1, 1, 1, -1, -1], FROM = new Int32Array(W * W), QUEUE = new Int32Array(W * W), SHUT = new Uint8Array(W * W); // un parcours à la fois : les mêmes tableaux resservent
+const parked = (s, x, y, i) => { const C = s.wt && s.wt.cartAt, c = C && C.size ? C.get(x * 4096 + y) : null; return !!c && c.st > 0 && c.h !== i && c.drv !== i; }; // une charrette garée ou une épave : on en fait le tour, on ne l'attend pas
 export function findPath(s, i, x0, y0, gx, gy, no) { // no : case à éviter (x * 4096 + y), une charrette garée ou quelqu'un qui ne bouge pas
-  const from = FROM.fill(-2), q = QUEUE, shut = SHUT.fill(0), bar = (k, x, y) => (shut[k] || (shut[k] = wall(s, x, y, i) ? 2 : 1)) === 2; // bar : le mur d'une case, lu une seule fois par parcours
+  const from = FROM.fill(-2), q = QUEUE, shut = SHUT.fill(0), bar = (k, x, y) => (shut[k] || (shut[k] = wall(s, x, y, i) || (!(x === gx && y === gy) && parked(s, x, y, i)) ? 2 : 1)) === 2; // bar : le mur d'une case, lu une seule fois par parcours
   let qh = 0, qt = 0, best = R * W + R, bh = Math.max(Math.abs(gx - x0), Math.abs(gy - y0));
   from[best] = -1; q[qt++] = best;
   while (qh < qt && qt < MAX_NODES) {
@@ -112,13 +113,14 @@ export function stepPath(s, i, n, r, p, run = false) {
   if (r.pi >= P.length) { r.path = null; if (++r.stuck > 4) { r.tx = n.gridX; r.ty = n.gridY; r.stuck = 0; } return false; } // inaccessible : on s'arrête là
   if (stepPath.look) ahead(s, i, n, r, busy);
   const x = P[r.pi], y = P[r.pi + 1];
+  if (parked(s, x, y, i) && !(x === r.tx && y === r.ty)) { r.path = null; return false; } // le chemin battu ne la connaît pas : un autre, tout de suite
   if (busy(x, y)) { // quelqu'un sur le chemin : on patiente un pas, puis on contourne ou il s'écarte (crowd.js)
     if (x === r.tx && y === r.ty && (r.dv || /^(work|eat|social)$/.test(r.act)) && canYield.atPost(s, occupantAt(s, x, y, i))) { settle(s, i, n, r, x, y, busy); return false; }
     const nx = r.pi + 2 < P.length ? P[r.pi + 2] : null, ny = nx === null ? null : P[r.pi + 3];
     makeWay.run = run; const how = politeStep(s, i, x, y, nx, ny, r.stuck | 0, (a, b) => a === p.gridX && b === p.gridY); makeWay.run = false;
     if (how === 'past') { const o = getNpc(s, i, {}); if (o.gridX === nx && o.gridY === ny) r.pi += 4; else r.path = null; r.stuck = 0; return true; } // passé à côté de lui
     if (how) { r.pi += 2; r.stuck = 0; return true; }
-    if ((r.stuck = (r.stuck | 0) + 1) > 6) { r.path = null; r.stuck = 0; r.no = x * 4096 + y; if (stepPath.bar) stepPath.bar.jam(s, i, n, r, x, y, nx, ny, run); } return false; // rien ne bouge : le prochain chemin fait le tour, ou il se faufile (bar_act.js)
+    if ((r.stuck = (r.stuck | 0) + 1) > (r.jam ? 2 : 6)) { r.path = null; r.stuck = 0; r.no = x * 4096 + y; if (stepPath.bar) stepPath.bar.jam(s, i, n, r, x, y, nx, ny, run); } return false; // rien ne bouge : le prochain chemin fait le tour, ou il se faufile (bar_act.js) ; déjà bloqué ici, il s'impatiente plus vite
   }
   if (Math.max(Math.abs(x - n.gridX), Math.abs(y - n.gridY)) > 1 || wall(s, x, y, i)) { r.path = null; return false; } // déplacé entre-temps, ou un objet poussé en travers (movables.js)
   setNpc(s, i, { gridX: x, gridY: y }); r.pi += 2; r.stuck = 0;

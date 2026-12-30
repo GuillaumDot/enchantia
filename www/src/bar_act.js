@@ -58,10 +58,10 @@ function besideOf(s, o, j, a) { // une case libre contre l'objet, pas celle de a
 
 // Le petit chemin de i n'arrive pas à son but : que fait-il ? 0 rien de neuf (il va au bout de ce qu'il a) ; 1 un nouveau chemin ; 2 il s'occupe autrement.
 export function faceBar(s, i, n, r, run) {
-  const H = st(s), g = r.tx * 4096 + r.ty; if (r.bg === g && s.tick < r.bt) { if (r.bh !== 2) return 0; if (cheb(n.gridX, n.gridY, r.tx, r.ty) > 12 || s.tick < (r.bl || 0)) return halt(n, r); r.bl = s.tick + 30; } // tout près du but, il regarde de nouveau toutes les trois secondes : la voie s'est peut-être libérée
+  const H = st(s), g = r.tx * 4096 + r.ty; if (r.bg === g && s.tick < r.bu) { if (r.bh !== 2) return 0; if (cheb(n.gridX, n.gridY, r.tx, r.ty) > 12 || s.tick < (r.bl || 0)) return halt(n, r); r.bl = s.tick + 30; } // tout près du but, il regarde de nouveau toutes les trois secondes : la voie s'est peut-être libérée
   if (s.tick < H.next) return 0; H.next = s.tick + BAR_ACT.gap;
   const x0 = n.gridX, y0 = n.gridY, m = meansOf(s, i), rush = rushOf(s, i, r, m), free = wayThrough(s, i, x0, y0, r.tx, r.ty, null, { busy: 1 }), goal = r.bw && r.bw.g === g ? r.bw : (r.bw = { g, n: 0 });
-  const judged = (h, t = BAR_ACT.keep) => { r.bg = g; r.bt = s.tick + t; r.bh = h; return h; };
+  const judged = (h, t = BAR_ACT.keep) => { r.bg = g; r.bu = s.tick + t; r.bh = h; return h; };
   if (!free.ok && (free.h <= 1 || s.blocked(r.tx, r.ty))) { if (!free.path.length) { judged(2, BAR_ACT.wait); return halt(n, r); } r.tx = free.x; r.ty = free.y; r.path = free.path; r.pk = r.tx * 4096 + r.ty; r.pi = 0; r.stuck = 0; return 1; } // le but même est pris ou fermé : au plus près, c'est y être
   if (free.h >= BAR.R / 2 && free.h < cheb(x0, y0, r.tx, r.ty) - 5 && free.n > 5) { r.path = free.path; r.pk = g; r.pi = 0; r.stuck = 0; return 1; } // un but au-delà de ce qu'il voit : il s'en approche, puis regarde de là
   const thru = free.ok && free.n < cheb(x0, y0, r.tx, r.ty) + 8 ? null : wayThrough(s, i, x0, y0, r.tx, r.ty, priceOf(s, i, m), { busy: 1 }), c = decide(s, i, free, thru, m, rush + goal.n * -0.15), b = c.bar;
@@ -90,10 +90,10 @@ const halt = (n, r) => { r.tx = n.gridX; r.ty = n.gridY; r.path = null; r.stuck 
 faceBar.jam = (s, i, n, r, x, y, nx, ny, run) => {
   const o = occupantAt(s, x, y, i), g = r.tx * 4096 + r.ty; r.jam = (r.jam | 0) + 1;
   const free = wayThrough(s, i, n.gridX, n.gridY, r.tx, r.ty, null, { busy: 1 });
-  if (free.ok) { r.path = free.path; r.pk = g; r.pi = 0; r.stuck = 0; return true; }
+  if (free.ok) { r.path = free.path; r.pk = g; r.pi = 0; r.stuck = 0; r.jam = 0; return true; }
   if (o >= 0 && o !== s.playerIdx && canYield(s, o, i, true) && makeWay(s, i, x, y, true)) { r.stuck = 0; r.path = null; return true; }
   const to = o >= 0 && !(s.combat) ? makeWay.beyond(s, i, n.gridX, n.gridY, x, y, 9, nx, ny) : null; if (to) { setNpc(s, i, { gridX: to[0], gridY: to[1] }); s.events.push({ t: 'nudge', idx: o, by: i, how: 'past', tick: s.tick }); r.path = null; r.stuck = 0; return true; } // un dormeur en travers, un poste : de profil, on passe
-  if (r.jam > 2) { r.jam = 0; r.bg = g; r.bt = s.tick + BAR_ACT.wait; r.bh = 2; tell(s, 'quit', i, { k: 'being', x, y }, { why: 'being', to: o }); halt(n, r); return true; }
+  if (r.jam > 2) { r.jam = 0; r.bg = g; r.bu = s.tick + BAR_ACT.wait; r.bh = 2; tell(s, 'quit', i, { k: 'being', x, y }, { why: 'being', to: o }); halt(n, r); return true; }
   tell(s, 'wait', i, { k: 'being', x, y }, { to: o }); waitJob(s, i, { x, y }, 50); return true;
 };
 

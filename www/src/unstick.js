@@ -63,7 +63,7 @@ export function stepUnstick(s) {
     const P = r.path, nx = P && r.pi < P.length ? P[r.pi] : x + Math.sign(r.tx - x), ny = P && r.pi < P.length ? P[r.pi + 1] : y + Math.sign(r.ty - y);
     if (u.lv < 1) { u.lv = 1; u.why = nameOf(barAt(s, nx, ny, i)); r.path = null; r.bg = undefined; r.no = nx * 4096 + ny; continue; }
     if (d >= UNSTICK.squeeze && u.lv < 2) { u.lv = 2; if (squeeze(s, i, x, y, nx, ny)) { note(s, i, 'squeeze', u.why, getNpc(s, i, N).gridX, N.gridY, x, y); r.path = null; k++; } continue; }
-    if (d >= UNSTICK.idea) { note(s, i, 'idea', u.why, x, y); r.bg = r.tx * 4096 + r.ty; r.bt = s.tick + 600; r.bh = 2; r.tx = x; r.ty = y; r.path = null; r.stuck = 0; H.at.delete(i); k++; } // il fait autre chose, là où il est
+    if (d >= UNSTICK.idea) { note(s, i, 'idea', u.why, x, y); r.bg = r.tx * 4096 + r.ty; r.bu = s.tick + 600; r.bh = 2; r.tx = x; r.ty = y; r.path = null; r.stuck = 0; H.at.delete(i); k++; } // il fait autre chose, là où il est
   }
   return k;
 }

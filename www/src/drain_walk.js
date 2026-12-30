@@ -80,5 +80,5 @@ export function drainLeg(s, i, n, r, c, p = getNpc(s, s.playerIdx, P), pace = PA
   const deep = under(n.gridX), to = under(c[0]); let goal = c, q = null;
   if (deep !== to) { q = to ? wayIn(s, c, n.gridX, n.gridY) : wayOut(s, n.gridX, n.gridY); if (!q) return -1; goal = to ? [q.x, q.y] : drainOf.foot(q); if (cheb(n.gridX, n.gridY, goal[0], goal[1]) <= (to ? 1 : 0)) { passDrain(s, i, q, to ? 'in' : 'out'); return 0; } }
   else if (n.gridX === c[0] && n.gridY === c[1]) return 1;
-  if ((s.tick + i * 5) % Math.max(1, Math.round(pace * slowOf(n)))) return 0; if (!(deep ? below(s, i, n, r, goal) : street(s, i, n, r, goal))) return -1; if (r.bh === 2 && s.tick < r.bt && r.bg === r.tx * 4096 + r.ty) return -1; stepPath(s, i, getNpc(s, i, N), r, p, pace < 9); return 0; // il a déjà jugé que ça ne passe pas (bar_act.js)
+  if ((s.tick + i * 5) % Math.max(1, Math.round(pace * slowOf(n)))) return 0; if (!(deep ? below(s, i, n, r, goal) : street(s, i, n, r, goal))) return -1; if (r.bh === 2 && s.tick < r.bu && r.bg === r.tx * 4096 + r.ty) return -1; stepPath(s, i, getNpc(s, i, N), r, p, pace < 9); return 0; // il a déjà jugé que ça ne passe pas (bar_act.js)
 }
