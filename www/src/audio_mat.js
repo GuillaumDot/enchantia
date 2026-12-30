@@ -15,7 +15,7 @@ const RX = [ // [matière, motif dans la clé] : le premier qui colle
   ['stone', /stone|rock|flint|gem|clay|brick|salt|coal|whet|quern|marble/],
   ['bone', /bone|tusk|antler|horn|skull|tooth|teeth|scale|claw|shell|heart/],
   ['leather', /leather|hide|pelt|fur|boot|belt|strap|saddle|harness|bridle|skin|quiver|sling/],
-  ['cloth', /cloth|wool|flax|linen|bandage|rope|tunic|robe|cape|hood|bag|sack|tourniquet|gambeson|dress|shirt|blanket|thread|net|outfit/],
+  ['cloth', /cloth|wool|flax|linen|bandage|rope|tunic|robe|cape|hood|bag|satchel|pack|basket|sack|tourniquet|gambeson|dress|shirt|blanket|thread|net|outfit/],
   ['wood', /wood|plank|log|bow|arrow|bolt|shaft|stick|branch|chest|table|chair|bed|barrel|door|wall|fence|torch|club|staff|crate|cart|wheel|bench|shelf|cradle|ladder|loom|roof|campfire/],
   ['food', /bread|meat|fish|cheese|berr|mushroom|egg|herb|honey|apple|wheat|seed|grain|stew|pie|roast|jerky|porridge|carrot|turnip|cabbage|onion|flour|rot$|fat$/]
 ];

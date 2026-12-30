@@ -8,7 +8,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc } from './state.js';
 import { inParty } from './relations.js';
 
-const FL = MATH_CAPS.FLAGS, N = {}, FAR = 24, OWN = new Set(['slots', 'ap', 'bank', 'n', 'undo', 'log', 'over']);
+const FL = MATH_CAPS.FLAGS, N = {}, FAR = 24, OWN = new Set(['slots', 'ap', 'bank', 'n', 'undo', 'log', 'over', 'br']); // br : un souffle à moitié joué ne se garde pas, on relit les corps à la reprise (sf_core.js)
 const plain = (v, d = 0) => v === null || /^(number|string|boolean)$/.test(typeof v) || (d < 4 && typeof v === 'object' && (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype) && Object.values(v).every((q) => plain(q, d + 1)));
 
 export function keepFight(s) {
@@ -22,7 +22,7 @@ export function keepFight(s) {
 
 export function resumeFight(s) {
   const k = s.settings.fight; delete s.settings.fight; if (!k || s.combat || !Array.isArray(k.slots)) return null;
-  const up = (i) => i >= 0 && i < s.npcCount && !!(getNpc(s, i, N).bitFlags & FL.ALIVE); if (!up(s.playerIdx) || !k.slots.includes(s.playerIdx)) return null;
+  const up = (i) => i >= 0 && i < s.npcCount && !!(getNpc(s, i, N).bitFlags & FL.ALIVE); if (!(up(s.playerIdx) || (k.x && k.x.down && k.x.down[s.playerIdx] > 0)) || !k.slots.includes(s.playerIdx)) return null; // à terre, il se bat encore (sf_ground.js)
   const h = getNpc(s, s.playerIdx, {}); if (!k.slots.some((i) => up(i) && !inParty(s, i) && Math.max(Math.abs(getNpc(s, i, N).gridX - h.gridX), Math.abs(N.gridY - h.gridY)) <= FAR)) return null; // plus personne en face : on dort
   const S = MATH_CAPS.BUBBLE_SLOTS, cb = Object.assign({ slots: new Int32Array(S).fill(-1), ap: new Uint8Array(S), bank: new Uint8Array(S), n: Math.min(S, k.slots.length), turn: 0, round: 1, cx: 0, cy: 0 }, k.x, { undo: null, log: [], over: false });
   for (let i = 0; i < cb.n; i++) { cb.slots[i] = k.slots[i]; cb.ap[i] = k.ap[i]; cb.bank[i] = k.bank[i]; if (up(k.slots[i])) setNpc(s, k.slots[i], { bitFlags: (getNpc(s, k.slots[i], N).bitFlags | FL.COMBAT) & ~FL.ASLEEP }); }

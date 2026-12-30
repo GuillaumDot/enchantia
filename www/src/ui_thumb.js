@@ -3,7 +3,7 @@
 // = le geste : les chances sont écrites sur le bouton, en couleur (sûr, jouable, risqué), son coût en PA dans un losange (rouge : pas assez). Appui long sur Frapper : viser un membre.
 // Combat : act_pick.pickCombat sur la liste de ui_tactics. Hors combat (placeExplore, 4 fois par seconde) : le bouton du contexte
 // (input_move) au coin, Attaquer, Action (ui_grip), Dégainer (carry_fx), Utiliser autour, rien de grisé (act_pick.pickExplore).
-import { pickCombat, pickExplore, oddsOf, canDo } from './act_pick.js';
+import { pickCombat, pickExplore, oddsOf, canDo } from './act_pick.js'; import { pickBreath } from './sf_pick.js'; // au Souffle : cinq réponses autour du gros bouton
 import { getNpc } from './state.js';
 
 const N = {}, ANG = [180, 135, 90], R_IN = 118, ico = (n) => `url(./ui/${n}.webp)`, HOLD = 450;
@@ -25,25 +25,26 @@ function face(b, a, ap) { // icône, nom, chances en couleur, coût
 // Crée les boutons de combat dans la grappe : T = { main, side[3], all, fin }.
 export function initThumb(hud, cluster, onAct) {
   const mk = (cls) => { const b = el('button', 'th-b ' + cls, cluster); el('span', 'th-l', b); el('span', 'th-p', b); el('span', 'th-c', b); return b; };
-  const T = { main: mk('th-go'), side: [0, 1, 2].map(() => mk('th-s')), all: el('button', 'th-all', cluster, '⋯'), fin: el('button', 'th-fin', cluster), list: [], P: null, key: '' };
+  const T = { main: mk('th-go'), side: [0, 1, 2].map(() => mk('th-s')), far: [0, 1].map(() => mk('th-s th-far')), all: el('button', 'th-all', cluster, '⋯'), fin: el('button', 'th-fin', cluster), list: [], P: null, key: '', sf: false };
   el('span', '', T.fin, 'Finir'); T.fin.setAttribute('aria-label', 'Finir le tour'); T.all.setAttribute('aria-label', 'Tous les gestes');
   let held = false, timer = 0; // Frapper : un toucher frappe, un appui long vise un membre
-  T.main.addEventListener('pointerdown', () => { held = false; clearTimeout(timer); timer = setTimeout(() => { if (T.P && T.P.main.key === 'attack') { held = true; onAct('aim'); } }, HOLD); });
+  T.main.addEventListener('pointerdown', () => { held = false; clearTimeout(timer); if (T.P && T.P.main.key === 'sf:press') { held = true; onAct('sf:press'); return; } timer = setTimeout(() => { if (T.P && /^(attack|sf:strike|sf:final)$/.test(T.P.main.key)) { held = true; onAct('aim'); } }, HOLD); });
   const up = () => clearTimeout(timer); T.main.addEventListener('pointerup', up); T.main.addEventListener('pointercancel', up); T.main.addEventListener('contextmenu', (e) => e.preventDefault());
   T.main.onclick = () => { if (held) { held = false; return; } if (T.P && !(performance.now() - T.swapT < 400)) onAct(T.P.main.key); }; // « Accélérer » vient de laisser la place à « Frapper » : le toucher en route ne frappe pas
   T.side.forEach((b, i) => { placeOn(b, i); b.onclick = () => { const a = T.P && T.P.side[i]; if (a) onAct(a.key); }; });
+  T.far.forEach((b, i) => { placeOn(b, 0); b.style.setProperty('--a', [157.5, 112.5][i] + 'deg'); b.hidden = true; b.onclick = () => { const a = T.P && T.P.far && T.P.far[i]; if (a) onAct(a.key); }; }); // second arc : Frapper fort, Feinter (sf_pick.js)
   T.all.onclick = () => openAll(hud, T, onAct); T.fin.onclick = () => onAct('wait');
   return T;
 }
 
 // Par image en combat : v.actions (ui_tactics), v.ap, v.undo. Rien n'est réécrit si rien n'a changé.
 export function drawThumb(hud, T, list, ap, undo, mine = true, fast = false) {
-  const key = list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1) + (a.hit | 0)).join() + ':' + ap + (undo ? 'u' : '') + (mine ? '' : fast ? 'f' : 'w');
+  const key = (list.sf ? 's' + (list.do ? list.do.k : '') : '') + list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1) + (list.sf && a.lit ? 'l' : '') + (a.hit | 0)).join() + ':' + ap + (undo ? 'u' : '') + (mine ? '' : fast ? 'f' : 'w');
   if (key === T.key) return T.P; T.key = key; T.list = list; T.ap = ap;
-  const was = T.P && T.P.main.key, P = (T.P = pickCombat(list, ap, mine, fast)); if ((was === 'fast') !== (P.main.key === 'fast')) T.swapT = performance.now(); // dans les deux sens
+  const was = T.P && T.P.main.key, P = (T.P = list.sf ? pickBreath(list, ap, mine, list.do) : pickCombat(list, ap, mine, fast)); if ((was === 'fast') !== (P.main.key === 'fast')) T.swapT = performance.now(); // dans les deux sens
   face(T.main, P.main, ap); T.main.classList.toggle('wait', P.main.key === 'wait'); T.main.classList.toggle('fast', P.main.key === 'fast');
-  T.side.forEach((b, i) => { const a = P.side[i]; b.hidden = !a; if (a) face(b, a, ap); });
-  T.all.hidden = !P.more; T.fin.hidden = P.main.grp === 'end'; if (hud.undoBtn) hud.undoBtn.hidden = !undo;
+  T.side.forEach((b, i) => { const a = P.side[i]; b.hidden = !a; if (a) face(b, a, ap); }); T.far.forEach((b, i) => { const a = P.far && P.far[i]; b.hidden = !a; if (a) face(b, a, ap); });
+  T.all.hidden = !P.more; T.fin.hidden = P.main.grp === 'end'; if (T.sf !== !!list.sf) { T.sf = !!list.sf; T.fin.children[0].textContent = T.sf ? 'Souffler' : 'Finir'; T.fin.setAttribute('aria-label', T.sf ? 'Reprendre haleine' : 'Finir le tour'); } if (hud.undoBtn) hud.undoBtn.hidden = !undo;
   if (hud.vx) openAll(hud, T, hud.vx.onAct); // volet ouvert : il suit le tour
   return P;
 }
@@ -54,7 +55,7 @@ export function openAll(hud, T, onAct) {
   const vx = (hud.vx = el('div', 'vx', hud.root)); vx.onAct = onAct; const box = el('div', 'vx-box', vx);
   vx.onpointerdown = (e) => { if (e.target === vx) closeAll(hud); };
   if (T.legend) el('p', 'vx-h', box).innerHTML = T.legend(ap);
-  const rows = [P.main].concat(P.side, P.rest).filter((a, i, L) => a.grp !== 'end' && a.grp !== 'go' && L.indexOf(a) === i);
+  const rows = [P.main].concat(P.side, P.far || [], P.rest).filter((a, i, L) => a.grp !== 'end' && a.grp !== 'go' && L.indexOf(a) === i);
   for (const a of rows) {
     const ok = canDo(a, ap), b = el('button', 'vx-r' + (ok ? '' : ' off'), box); b.style.setProperty('--ico', icoOf(a)); b.dataset.odds = oddsOf(a.hit);
     el('b', '', b, a.label); el('small', '', b, ok ? a.sub || a.tip || '' : a.why || (a.ap > ap ? `${a.ap} PA requis` : 'Pas maintenant')); el('em', '', b, a.hit != null ? a.hit + '\u202f%' : ''); el('i', '', b, a.ap ? a.ap + '\u202fPA' : '');

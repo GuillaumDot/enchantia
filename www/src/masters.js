@@ -25,7 +25,7 @@ export function lessonOffer(s, m) {
   const p = s.playerIdx; if (p < 0 || m === p || !seesMaster(s, m)) return null; // un maître caché n'enseigne qu'à qui le reconnaît (zone_master.js)
   let best = null;
   for (let d = 0; d < DISC.length; d++) {
-    if (!canTeach(s, m, d)) continue;
+    if (!canTeach(s, m, d) || (lessonOffer.bar && lessonOffer.bar(s, m, d))) continue; // un ordre rival n'enseigne rien (mage_order.js)
     const ml = discLevel(s, m, d), hl = discLevel(s, p, d), g = nextGate(s, p, d);
     const gate = g && g.kind === 'master' && hl >= g.lvl - LESSON.near && ml >= g.need ? g.g : -1;
     if (gate < 0 && ml < hl + LESSON.lead) continue; // il n'a plus rien à lui apprendre
@@ -51,6 +51,7 @@ export function takeLesson(s, m) {
   if (o.fee) { setNpc(s, p, { copper: me.copper - o.fee }); setNpc(s, m, { copper: n.copper + o.fee }); }
   learn(s, p); e.les = s.day;
   s.events.push({ t: 'lesson', idx: p, by: m, d: o.d, gate: o.gate, tick: s.tick });
+  const T = o.gate >= 0 && takeLesson.trial ? takeLesson.trial(s, m, o) : ''; if (T) return { ok: true, text: T }; // le Cercle se gravit par l'épreuve (mage_order.js)
   if (o.gate >= 0) {
     openGate(s, p, o.d, o.gate);
     return { ok: true, text: o.gate === 0 ? 'Regarde bien, je ne le montrerai qu\'une fois… Voilà. Le reste, c\'est des années de pratique.' : 'Peu de gens arrivent jusqu\'ici. Ce que je vais te montrer, mon propre maître me l\'a montré.' };

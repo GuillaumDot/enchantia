@@ -1,5 +1,5 @@
-// www/src/inventory.js — Sac et équipement (pur, headless) : catalogue d'objets, 4 emplacements visibles, consommables, poids porté.
-// Emplacements : weapon (main D), off (main G : bouclier), armor (corps), head (casque). L'objet équipé reste dans le sac (marqué).
+// www/src/inventory.js — Sac et équipement (pur, headless) : catalogue d'objets, 5 emplacements, consommables, poids porté.
+// Emplacements : weapon (main D), off (main G : bouclier), armor (corps), head (casque), bag (le sac : bags.js). L'objet équipé reste dans le sac (marqué).
 import { alchInfo, usePrep } from './alchemy.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX, COOKING_MATRIX, ALCHEMY_MATRIX } from './data_gear.js';
 import { getNpc, setNpc, hash2D } from './state.js';
@@ -12,11 +12,11 @@ import { dropAt } from './ground.js';
 import { lightTorch } from './light.js'; import { coatWith } from './afflict.js';
 import { armOf, HELMS as HM } from './arms.js';
 import { kindle, makeTorch } from './deadwood.js';
-import { survInfo, isSkin, skinsIn, sipFrom, skinKey, SKIN } from './surv_items.js'; import { clothInfo, isCloth, wearItem, wearing } from './textile.js'; import { lgdInfo } from './lgd_data.js'; import { goodInfo } from './zone_goods.js';
+import { survInfo, isSkin, skinsIn, sipFrom, skinKey, SKIN } from './surv_items.js'; import { clothInfo, isCloth, wearItem, wearing } from './textile.js'; import { lgdInfo } from './lgd_data.js'; import { goodInfo } from './zone_goods.js'; import { wornBag } from './bags.js';
 const BUILD_FR = { wall_wood: 'Mur en bois', wall_stone: 'Mur en pierre', castle_wall: 'Mur du château', castle_gate: 'Portail du château', well: 'Puits', wood_pile: 'Réserve de bois', signpost: 'Panneau', dummy: 'Mannequin d\'exercice', target: 'Cible de tir', road: 'Route pavée', door: 'Porte', door_wood: 'Porte', roof: 'Toit', bed: 'Lit', table: 'Table', chest: 'Coffre', forge_master: 'Grande forge', mill: 'Moulin à bras',
   chair: 'Chaise', bookshelf: 'Bibliothèque', cupboard: 'Armoire', rug: 'Tapis', candelabra: 'Candélabre', alchemy_table: 'Table d\'alchimie' };
 
-export const ITEM_SLOTS = ['weapon', 'off', 'head', 'armor'];
+export const ITEM_SLOTS = ['weapon', 'off', 'head', 'armor', 'bag'];
 const HELMS = Object.fromEntries(Object.entries(HM).map(([k, h]) => [k, [h.dt, h.dr, h.g]])); // coiffes : arms.js
 // Ce qu'on peut avaler tel quel quand on n'a rien d'autre : [faim, soif, risque de flux de ventre (1 chance sur n, 0 = aucun)]. Cuit, c'est plus sûr et plus nourrissant.
 export const RAW_FOOD = Object.freeze({ berries: [6, 4, 0], mushroom: [8, 0, 6], meat: [18, 0, 2], egg: [8, 2, 8], milk: [5, 20, 0], honey: [10, 0, 0], turnip: [8, 3, 0], cabbage: [8, 4, 0], rot: [10, 0, 1] });
@@ -35,6 +35,7 @@ const cap = (k) => k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ');
 
 export function itemInfo(key) { // { key, kind, slot, label, icon, grams, stats }
   if (itemInfo.wr && (key.startsWith('wr_') || key === 'paper')) return itemInfo.wr(key); // écrits et papier : wr_store.js
+  if (itemInfo.sp && /^(rn|sc)_/.test(key)) { const i = itemInfo.sp(key); if (i) return i; } // runes et parchemins : spells.js
   if (itemInfo.key && key.startsWith('key_')) return itemInfo.key(key); // clés de maison et de poterne : homes.js
   const sv = survInfo(key) || clothInfo(key) || lgdInfo(key) || goodInfo(key); if (sv) return sv; // gourde en peau, fil, tendons, aiguille, corde (surv_items.js)
   const w = WEAPON_MATRIX[key], a = ARMOR_MATRIX[key];
@@ -71,7 +72,7 @@ export function listInventory(s, idx) { // [{ ...itemInfo, n, equipped, q }] tri
   const add = (key, n, q) => { if (!(n > 0) || key === 'fists') return; const r = out.get(key) || { ...itemInfo(key), n: 0, q: 0 }; r.n += n; r.q = Math.max(r.q, q | 0); out.set(key, r); };
   for (const k in e.inv) add(k, e.inv[k] | 0, 0);
   for (const it of s.items) if (it.owner === idx) add(it.key, 1, it.q);
-  const eq = new Set(ITEM_SLOTS.map((k) => e.gear[k]).filter(Boolean));
+  const eq = new Set(ITEM_SLOTS.map((k) => (k === 'bag' ? wornBag(e) : e.gear[k])).filter(Boolean));
   return [...out.values()].map((r) => ((r.equipped = eq.has(r.key) || wearing(e, r.key)), r))
     .sort((a, b) => (b.equipped - a.equipped) || (ORDER[a.kind] - ORDER[b.kind]) || a.label.localeCompare(b.label));
 }
@@ -104,8 +105,8 @@ export function equipItem(s, idx, key) { // { ok, slot, removed[] } : arme à de
 }
 
 export function unequipSlot(s, idx, slot) {
-  const g = ext(s, idx).gear; if (!ITEM_SLOTS.includes(slot) || !g[slot] || g[slot] === 'fists') return { ok: false, reason: 'empty' };
-  const key = g[slot]; g[slot] = slot === 'weapon' ? 'fists' : null;
+  const e = ext(s, idx), g = e.gear, key = slot === 'bag' ? g.bag || wornBag(e) : g[slot]; if (!ITEM_SLOTS.includes(slot) || !key || key === 'fists') return { ok: false, reason: 'empty' };
+  g[slot] = slot === 'weapon' ? 'fists' : null; if (slot === 'bag' && owned(s, idx, key) < 1) delete g.bag; // sac perdu : le prochain se mettra tout seul
   s.events.push({ t: 'equip', idx, slot, key: null, tick: s.tick });
   return { ok: true, key };
 }
@@ -122,6 +123,7 @@ Object.assign(listInventory, { take, owned, carried }); // pour qui passe un obj
 export function useItem(s, idx, key) { // vivres, boissons, soins, potions
   const info = itemInfo(key); if (!info.use) return { ok: false, reason: 'not_usable' };
   if (info.use === 'Lire' || info.use === 'Écrire') return { ok: true, key, read: info.use === 'Lire', write: info.use === 'Écrire', text: '' }; // ouvre la fenêtre de lecture (ui_read.js)
+  if (info.use === 'Lancer') { if (s.net || (s.ext[idx] || {}).peer) return { ok: false, key, text: 'Sur l\'île d\'un ami, la magie se tait.' }; const r = useItem.cast ? useItem.cast(s, idx, key) : { ok: false, text: '' }; carried(s, idx); return r; } // un sort (spell_out.js)
   if (info.use === 'Ajuster') { const r = fitProsthesis(s, idx, key); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // prothèse posée sur le membre perdu (combat_body.js)
   if (isCloth(key)) return wearItem(s, idx, key); // l'habit s'enfile ou s'ôte, il reste au sac (textile.js)
   if (info.use === 'Poser') { const r = placeCampfire.any(s, idx, key); if (r.ok) carried(s, idx); return Object.assign(r, { key }); } // pose devant soi (camp.js)
@@ -152,7 +154,7 @@ export function dropItem(s, idx, key, n = 1) { // pose n exemplaires à ses pied
   if (!k) return { ok: false, reason: 'missing' };
   const g = ext(s, idx).gear;
   if (owned(s, idx, key) < 1) for (const q of ITEM_SLOTS) if (g[q] === key) unequipSlot(s, idx, q);
-  carried(s, idx);
+  if (idx === s.playerIdx || ext(s, idx).nosac) wornBag.clear(ext(s, idx)); carried(s, idx);
   dropAt(s, at.gridX, at.gridY, { [key]: k - forged.length }, { own: idx === s.playerIdx || !!ext(s, idx).follow, forged });
   s.events.push({ t: 'put_down', idx, key, n: k, x: at.gridX, y: at.gridY, tick: s.tick });
   return { ok: true, n: k };
@@ -168,7 +170,7 @@ export function itemRarity(r) { // { tier 0-4, label, color } : matériau + qual
 const LOWER = /^(PA|Fatigue)$/; // stats où « moins » est mieux
 export function compareItem(s, idx, key) { // { cur, rows: [{ k, a, b, d, up }] } : chaque stat vs l'objet porté au même emplacement (null si déjà porté)
   const info = itemInfo(key); if (!info.slot) return null;
-  const g = ext(s, idx).gear; if (g[info.slot] === key) return null;
+  const g = { ...ext(s, idx).gear, bag: wornBag(ext(s, idx)) }; if (g[info.slot] === key) return null;
   const cur = g[info.slot] && g[info.slot] !== 'fists' ? itemInfo(g[info.slot]) : info.slot === 'weapon' ? itemInfo('fists') : null;
   const ks = new Set([...Object.keys(info.stats), ...Object.keys(cur ? cur.stats : {})]);
   return { cur: cur ? cur.label : null, rows: [...ks].map((k) => { const a = parseFloat(info.stats[k]) || 0, b = cur ? parseFloat(cur.stats[k]) || 0 : 0, d = Math.round((a - b) * 10) / 10;
@@ -187,12 +189,12 @@ export function useBelt(s, idx, i) { // utilise l'objet de la ceinture ; la case
   if (!key || (isSkin(key) ? !skinsIn(ext(s, idx).inv).water : owned(s, idx, key) < 1)) return { ok: false, reason: 'empty' };
   return useItem(s, idx, key);
 }
-export const beltState = (s, idx) => (ext(s, idx).belt || [null, null]).map((key) => key && { ...itemInfo(key), n: isSkin(key) ? skinsIn(ext(s, idx).inv).water : owned(s, idx, key) }); // gourde : les gorgées qui restent
+export const beltState = (s, idx) => (ext(s, idx).belt || [null, null]).map((key) => key && { ...itemInfo((isSkin(key) && skinsIn.on(ext(s, idx).inv)) || key), n: isSkin(key) ? skinsIn(ext(s, idx).inv).water : owned(s, idx, key) }); // gourde : les gorgées qui restent
 
 export function grantStarterKit(s, idx) { // une fois par personnage (anciennes sauvegardes comprises)
   const e = ext(s, idx); if (e.kit) { if (e.kit < 2) { e.kit = 2; for (const k of ['hatchet', 'pickaxe']) e.inv[k] = (e.inv[k] | 0) || 1; } return false; } // outils de récolte (anciennes sauvegardes)
   e.kit = 2;
-  for (const [k, n] of [['sword_iron', 1], ['dagger_bronze', 1], ['bow_wood', 1], ['arrow', 20], ['gambeson_wood', 1], ['leather_bronze', 1], ['shield_wood', 1], ['helm_hood', 1], ['helm_nasal', 1], ['hatchet', 1], ['pickaxe', 1], ['bandage', 3], ['bread', 2], ['ale', 1]]) e.inv[k] = (e.inv[k] | 0) + n;
+  for (const [k, n] of [['sword_iron', 1], ['dagger_bronze', 1], ['bow_wood', 1], ['arrow', 20], ['gambeson_wood', 1], ['leather_bronze', 1], ['shield_wood', 1], ['helm_hood', 1], ['helm_nasal', 1], ['hatchet', 1], ['pickaxe', 1], ['bandage', 3], ['bread', 2], ['ale', 1], ['pack', 1]]) e.inv[k] = (e.inv[k] | 0) + n;
   const g = e.gear || {}; // équipement du profil (progression.js) : rangé dans le sac pour pouvoir le retirer / remettre
   for (const k of ITEM_SLOTS) if (g[k] && g[k] !== 'fists') { if (itemInfo(g[k]).slot !== k) g[k] = k === 'weapon' ? 'fists' : null; else if (owned(s, idx, g[k]) < 1) e.inv[g[k]] = 1; }
   if (!e.belt) e.belt = ['bandage', 'bread'];

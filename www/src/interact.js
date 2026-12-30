@@ -116,8 +116,8 @@ export function useWorldObject(s, idx, it) {
   handlers(s);
   if (it.kind === 'pickup') { // tout le tas d'un geste (sans écran) ; à l'unité : fenêtre de fouille (loot.js)
     const pile = pileAt(s, it.x, it.y); if (!pile) return { ok: false, text: 'Plus rien ici.' };
-    const got = takeLoot(s, idx, openLoot(s, { ref: pile, x: pile.x, y: pile.y })).got;
-    return { ok: true, text: '+ ' + lootText(got), loot: got, clip: 'loot_chest' };
+    const r = takeLoot(s, idx, openLoot(s, { ref: pile, x: pile.x, y: pile.y })); if (!r.ok) return { ok: false, text: 'Plus de place sur toi.' };
+    return { ok: true, text: '+ ' + lootText(r.got) + (r.full ? ' (plus de place pour le reste)' : ''), loot: r.got, clip: 'loot_chest' };
   }
   if (it.kind === 'way') return s.combat ? { ok: false, text: 'Pas le moment !' } : useWay(s, it); // un pas de chemin après l'autre (way_life.js)
   if (it.kind === 'raise') return s.combat ? { ok: false, text: 'Pas le moment !' } : useSite(s, it);

@@ -1,9 +1,10 @@
-// www/src/surv_items.js — Les objets de la survie (pur, 0 DOM/Three/aléa, sans import : lu par le Sac, l'Atelier et l'origine des
+// www/src/surv_items.js — Les objets de la survie (pur, 0 DOM/Three/aléa, sans autre import que les sacs : lu par le Sac, l'Atelier et l'origine des
 // objets avant même que le monde soit branché). La gourde en peau garde son eau dans sa clé : waterskin (vide), waterskin_1 …
 // waterskin_4 (pleine : quatre gorgées d'un quart de litre) ; deux gourdes entamées font deux piles, et le sac, la sauvegarde, le sol,
 // le troc les gardent telles quelles. Le fil se file à la main (lin, laine ou tendons battus : deux brins par botte), la corde se
 // tresse de quatre brins, l'aiguille se taille dans un os. Une gourde se coud à l'aiguille : il en faut une au sac (elle y reste).
 // Le sac en peau de bête (hidebag) se fait avec une seule chasse : deux peaux percées au couteau, lacées des tendons de la bête.
+import { BAGS, bestBag, wornBag } from './bags.js';
 export const SKIN = Object.freeze({ cap: 4, gulp: 50, g0: 300, gw: 250, sip: 60 }); // gorgées ; soif ôtée par gorgée ; grammes à vide, par gorgée ; soif qui fait boire en route
 export const isSkin = (k) => k === 'waterskin' || /^waterskin_[1-4]$/.test(k);
 export const skinLevel = (k) => (k === 'waterskin' ? 0 : +String(k).slice(10) | 0);
@@ -16,6 +17,7 @@ export function skinsIn(inv) {
   for (let l = 0; l <= SKIN.cap; l++) { const c = inv[skinKey(l)] | 0; n += c; w += c * l; }
   return { n, water: w, room: n * SKIN.cap - w };
 }
+skinsIn.on = (inv) => [1, 2, 3, 4, 0].map(skinKey).find((k) => inv && inv[k] > 0) || ''; // celle qu'on a vraiment à la ceinture : l'entamée d'abord, comme on boit
 // Une gorgée, prise à la gourde la moins pleine (on finit celle qu'on a entamée). true si l'on a bu.
 export function sipFrom(inv) {
   if (!inv) return false;
@@ -32,9 +34,9 @@ export function fillIn(inv, max = 1e9) {
   return g;
 }
 
-const FR = { thread: 'Fil', sinew: 'Tendons', needle: 'Aiguille en os', rope: 'Corde', satchel: 'Besace', hidebag: 'Sac en peau de bête' };
-const USE = { thread: 'coudre une gourde, recoudre habits et plaies, tresser une corde', sinew: 'se battent et se filent : un fil solide', needle: 'coudre une gourde, recoudre une plaie (reste au sac)', rope: 'lier, hisser, attacher', satchel: 'porter plus que ce que tiennent les mains et la ceinture', hidebag: 'au dos : porter plus que ce que tiennent les mains et la ceinture' };
-const KIND = { thread: 'material', sinew: 'material', needle: 'tool', rope: 'material', satchel: 'tool', hidebag: 'tool' }, GR = { thread: 20, sinew: 80, needle: 10, rope: 600, satchel: 900, hidebag: 1400 };
+const FR = { thread: 'Fil', sinew: 'Tendons', needle: 'Aiguille en os', rope: 'Corde', ...Object.fromEntries(Object.keys(BAGS).map((k) => [k, BAGS[k].fr])) };
+const USE = { thread: 'coudre une gourde, recoudre habits et plaies, tresser une corde', sinew: 'se battent et se filent : un fil solide', needle: 'coudre une gourde, recoudre une plaie (reste au sac)', rope: 'lier, hisser, attacher', ...Object.fromEntries(Object.keys(BAGS).map((k) => [k, BAGS[k].use])) };
+const KIND = { thread: 'material', sinew: 'material', needle: 'tool', rope: 'material' }, GR = { thread: 20, sinew: 80, needle: 10, rope: 600, satchel: 900, hidebag: 1400, basket: 1800, pack: 1900, bigpack: 3200 };
 // Fiche d'un objet de la survie au format d'inventory.itemInfo, ou null.
 export function survInfo(key) {
   if (isSkin(key)) {
@@ -43,6 +45,7 @@ export function survInfo(key) {
       stats: { Eau: `${l}/${SKIN.cap} gorgées`, Gorgée: 'Soif −' + SKIN.gulp, Remplir: 'à une rivière ou à un puits' } };
   }
   if (!FR[key]) return null;
+  const b = BAGS[key]; if (b) return { key, kind: 'armor', slot: 'bag', label: b.fr, icon: key, grams: GR[key], stats: { Cases: b.w * b.h, Port: b.use } }; // un sac se porte, comme une armure
   return { key, kind: KIND[key], label: FR[key], icon: key, grams: GR[key], stats: { Usage: USE[key] } };
 }
 
@@ -51,7 +54,7 @@ export function makeSew(s, i, out, inp, n = 1, keep = '') {
   const e = s.ext[i], inv = e && e.inv; if (!inv) return { ok: false, reason: 'materials' };
   for (const k in inp) if ((inv[k] | 0) < inp[k]) return { ok: false, reason: 'materials' };
   for (const k in inp) if (k !== keep) { inv[k] -= inp[k]; if (!inv[k]) delete inv[k]; }
-  inv[out] = (inv[out] | 0) + n;
+  inv[out] = (inv[out] | 0) + n; wornBag.gain(e, out);
   return { ok: true, out, n };
 }
 const V = (out, inp, n, tag, keep) => ({ out, inp, n, ...(tag ? { tag } : {}), make: (s, i) => makeSew(s, i, out, inp, n, keep) });
@@ -65,11 +68,14 @@ export const SEW_BOOK = Object.freeze([
     vars: [V('waterskin', { hide: 1, thread: 2, needle: 1 }, 1, 'Peau', 'needle'), V('waterskin', { pelt: 1, thread: 2, needle: 1 }, 1, 'Fourrure', 'needle')] },
   { id: 'hidebag', cat: 'tool', label: 'Sac en peau de bête', bench: 'hand', icon: 'hidebag', note: 'Percé au couteau, lacé de tendons : ni fil ni aiguille',
     vars: [V('hidebag', { hide: 2, sinew: 1 }, 1, 'Peaux'), V('hidebag', { pelt: 2, sinew: 1 }, 1, 'Fourrures'), V('hidebag', { hide: 1, pelt: 1, sinew: 1 }, 1, 'Peau et fourrure')] },
-  { id: 'satchel', cat: 'tool', label: 'Besace', bench: 'hand', icon: 'satchel', note: 'Pour porter plus que ses mains et sa ceinture',
-    vars: [V('satchel', { hide: 2, thread: 3, needle: 1 }, 1, 'Peau', 'needle'), V('satchel', { pelt: 2, thread: 3, needle: 1 }, 1, 'Fourrure', 'needle')] }
+  { id: 'satchel', cat: 'tool', label: 'Besace', bench: 'hand', icon: 'satchel', note: 'Dix-huit cases, en bandoulière',
+    vars: [V('satchel', { hide: 2, thread: 3, needle: 1 }, 1, 'Peau', 'needle'), V('satchel', { pelt: 2, thread: 3, needle: 1 }, 1, 'Fourrure', 'needle')] },
+  { id: 'basket', cat: 'tool', label: 'Hotte d\'osier', bench: 'hand', icon: 'basket', note: 'Tressée : trente cases, au dos', vars: [V('basket', { reed: 6, branch: 2 }, 1, 'Roseaux')] },
+  { id: 'pack', cat: 'tool', label: 'Sac à dos', bench: 'hand', icon: 'pack', note: 'Quarante cases, au dos', vars: [V('pack', { leather: 3, thread: 4, needle: 1 }, 1, 'Cuir', 'needle'), V('pack', { hide: 4, thread: 4, needle: 1 }, 1, 'Peau', 'needle')] },
+  { id: 'bigpack', cat: 'tool', label: 'Grand ballot', bench: 'hand', icon: 'bigpack', note: 'Cuir sur une armature de bois : cinquante cases', vars: [V('bigpack', { leather: 4, branch: 4, rope: 2 }, 1, 'Cuir')] }
 ]);
-// Un sac sur soi, quel qu'il soit : besace ou sac en peau (pocket.js, carry.js).
-export const hasBag = (inv) => !!(inv && (inv.satchel > 0 || inv.hidebag > 0));
+// Un sac sur soi, quel qu'il soit (bags.js).
+export const hasBag = (inv) => !!bestBag(inv);
 // Ce qui manque à ce sac pour en lacer un : { skin peaux, sinew tendons, vi variante faisable de la recette hidebag, -1 sinon }.
 hasBag.need = (inv = {}) => {
   const h = inv.hide | 0, p = inv.pelt | 0, t = inv.sinew | 0;

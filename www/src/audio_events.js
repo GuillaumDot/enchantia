@@ -22,7 +22,7 @@ export function equipSound(key) { return !key ? 'syn_equip_cloth' : /bow/.test(k
 export function craftSound(out) { // fabrication hors forge ('' : la forge garde ses fichiers, audio_fx.js)
   const k = out || '', c = COOKING_MATRIX[k];
   if (c) return c.drink ? 'syn_drink' : 'syn_sizzle';
-  return /^potion_|tonic|brew/.test(k) ? 'syn_drink' : /bandage|cloth|rope|leather|wool|thread|waterskin|satchel|hidebag/.test(k) ? 'syn_equip_cloth' : /plank|bow|arrow|shaft|chest|table|bed|chair|door|wall|fence|palis|campfire|torch|wood|int_/.test(k) ? 'syn_build' : '';
+  return /^potion_|tonic|brew/.test(k) ? 'syn_drink' : /bandage|cloth|rope|leather|wool|thread|waterskin|satchel|hidebag|pack|basket/.test(k) ? 'syn_equip_cloth' : /plank|bow|arrow|shaft|chest|table|bed|chair|door|wall|fence|palis|campfire|torch|wood|int_/.test(k) ? 'syn_build' : '';
 }
 
 function repeat(P, key, x, z, n, gap, vol = 1) { for (let i = 0; i < n; i++) setTimeout(() => P.playAt(key, x, 1, z, vol), i * gap); } // geste répété (3 coups de hache)
@@ -57,6 +57,7 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
       case 'mine_open': for (let i = 0; i < 3; i++) setTimeout(() => cell(i < 2 ? 'act_mine' : 'act_rock_crumble', e), i * 260); break;
       case 'mine_go': if (e.idx === s.playerIdx) for (let i = 0; i < 3; i++) setTimeout(() => cell(e.k === 'up' || e.k === 'down' ? 'step_wood' : 'step_stone', e), i * 190); break; // quelques pas sur la roche, ou sur l'échelle
       case 'mine_fall':
+      case 'sf_crash': cell('wood_shatter', e); break;
       case 'collapse': cell('wood_shatter', e); cell('syn_rumble', e); break;
       case 'work_piece': cell(/^(base|wall)$/.test(e.k) ? 'act_rock_crumble' : 'act_build_hammer', e, 0.6); break; // une pièce du chantier prend sa place
       case 'work_hit': cell(e.m === 'stone' ? 'act_mine' : 'syn_surf_wood', e, 0.9); break;

@@ -66,9 +66,10 @@ function settle(s, dead, heir, tie) { // le flambeau passe : drapeaux, générat
   s.playerIdx = heir; if (s.wt) s.wt.nvt = s.wt.nvq = s.wt.les = null; s._th = s._thd = null; // ce que le mort avait dit à chacun ne vaut pas pour lui (tid_known.js, talk_thread.js), ni ses souvenirs (lessons.js)
   Object.assign(eh, { generation: gen, kit: 2, name: eh.name || heroName(s, heir), status: eh.status || TIES[tie][1], belt: eh.belt || [null, null] });
   release(s, heir); delete eh.follow; delete eh.order; delete eh.stance; delete eh.hired; delete eh.work; delete eh.wf; if (eh.job === 'merc') for (const k of ['mcTo', 'grp', 'lead', 'den', 'hearth', 'job', 'was']) delete eh[k];
+  const P = s.w && s.w.pw; if (P) { delete P.hs; if (tie === 'stranger') delete P.hr; else for (const id in P.hr || {}) { const r = P.hr[id]; r[0] >>= 1; r[3] = Math.min(r[3], 1); } } // la confiance des maires s'hérite de moitié ; un inconnu repart de rien
   const M = s.w && s.w.mc; if (M && M.he) { const r = s.w.cz && s.w.cz.g[M.he[0]]; if (r) r.c += M.he[2]; delete M.he; } // sa solde due reste à la bourse ; l'engagement du mort chez les mercenaires ne lie pas son héritier (merc_talk.js)
   const g = eh.gear || (eh.gear = { weapon: 'fists', armor: null }); eh.inv = eh.inv || {}; // ce qu'il porte entre dans son sac (inventory.js : l'objet équipé y reste, marqué)
-  for (const k of ['weapon', 'armor', 'off', 'head']) { if (g[k] === undefined) g[k] = null; if (g[k] && g[k] !== 'fists' && !(eh.inv[g[k]] > 0)) eh.inv[g[k]] = 1; }
+  for (const k of ['weapon', 'armor', 'off', 'head', 'bag']) { if (g[k] === undefined && k !== 'bag') g[k] = null; if (g[k] && g[k] !== 'fists' && !(eh.inv[g[k]] > 0)) eh.inv[g[k]] = 1; }
   if (s.combat && !s.combat.slots.includes(heir)) { s.combat.over = true; s.combat = null; s.events.push({ t: 'combat_end', rounds: 0, tick: s.tick }); }
   if (gen >= 2 && tie !== 'stranger') s.milestones |= 128; // troisième du même sang ou de la même maison
   delete s.settings.dead; s.settings.wp = null; wakeUp(s); // quittée devant l'écran de succession, la partie avait pu rendormir les siens : l'héritier et eux sont debout

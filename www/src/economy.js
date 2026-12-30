@@ -17,9 +17,9 @@ const KEEP = [0.995, 0.8, 0.55, 0.5, 0.98, 1, 1, 1, 1, 1, 1, 0.85, 1]; // part q
 // Objet du sac -> bien du bourg (et combien d'unités il en coûte) : ce que vend un étal sort du stock, ce qu'on lui vend y retourne.
 const ITEM = { wheat: 'grain', barley: 'grain', bread: 'bread', meat: 'meat', fish: 'fish', ale: 'ale', log: 'wood', torch: 'wood', twig: 'wood', branch: 'wood', plank: 'plank', arrow: 'plank', ore_iron: 'ore', ore_coal: 'coal', charcoal: 'coal',
   ingot_iron: 'iron', dagger_iron: 'iron', helm_cap: 'iron', hatchet: 'tool', pickaxe: 'tool', sickle: 'tool', lockpick: 'tool', bandage: 'cloth', rope: 'cloth', tourniquet: 'cloth', hide: 'cloth',
-  pelt: 'cloth', wool: 'cloth', thread: 'cloth', sinew: 'cloth', waterskin: 'cloth', satchel: 'cloth', hidebag: 'cloth', needle: 'tool', herb: 'herb', milk: 'herb', honey: 'herb', berries: 'herb', mushroom: 'herb', cheese: 'herb' };
+  pelt: 'cloth', wool: 'cloth', thread: 'cloth', sinew: 'cloth', waterskin: 'cloth', satchel: 'cloth', hidebag: 'cloth', pack: 'cloth', bigpack: 'cloth', basket: 'plank', needle: 'tool', herb: 'herb', milk: 'herb', honey: 'herb', berries: 'herb', mushroom: 'herb', cheese: 'herb' };
 for (const k in GOOD) if (GOOD[k].eco) ITEM[k] = GOOD[k].eco[0]; // coke, silex, soufre, cristal, orichalque : zone_goods.js
-const UNITS = { arrow: 0.1, dagger_iron: 2, helm_cap: 2, pelt: 2, torch: 0.5, twig: 0.2, branch: 0.5, thread: 0.25, sinew: 0.5, waterskin: 1.5, satchel: 2.5, hidebag: 2.5, needle: 0.1 }; for (const k in GOOD) if (GOOD[k].eco) UNITS[k] = GOOD[k].eco[1]; // fil, gourde : surv_items.js
+const UNITS = { arrow: 0.1, dagger_iron: 2, helm_cap: 2, pelt: 2, torch: 0.5, twig: 0.2, branch: 0.5, thread: 0.25, sinew: 0.5, waterskin: 1.5, satchel: 2.5, hidebag: 2.5, pack: 4, bigpack: 6, basket: 1.5, needle: 0.1 }; for (const k in GOOD) if (GOOD[k].eco) UNITS[k] = GOOD[k].eco[1]; // fil, gourde : surv_items.js
 const TOWN = new Map(SETTLEMENTS.filter((t) => t.r > 0).map((t) => [t.id, t]));
 const YIELD = 70; // grain d'une moisson (un champ, huit jours)
 const r1 = (v) => Math.round(v * 10) / 10, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -61,8 +61,9 @@ const stockAt = (g, k) => (k === G.bread ? g[k] + g[G.grain] * 2 : g[k]), HOPE =
 export function goodPrice(s, id, k) {
   const t = townOf(s, id); if (!t) return BASE[k];
   const pop = t.pop || 12, target = Math.max(4, need(k, pop, t.h || 4, s.season === 1) * 10);
-  return BASE[k] * clamp(Math.sqrt(target / Math.max(0.5, stockAt(t.g, k))) * (k < 2 && t.y !== undefined ? 1 + HOPE * (1 - t.y) : 1), 0.5, 3) * (k < 4 && t.want > 1 ? 1 + Math.min(1, t.want * 0.12) : 1);
+  return BASE[k] * clamp(Math.sqrt(target / Math.max(0.5, stockAt(t.g, k))) * (k < 2 && t.y !== undefined ? 1 + HOPE * (1 - t.y) : 1), 0.5, 3) * (k < 4 && t.want > 1 ? 1 + Math.min(1, t.want * 0.12) : 1) * (goodPrice.law ? goodPrice.law(s, id, k) : 1); // law : prix plafonné par décret (decree.js)
 }
+goodPrice.base = (k) => BASE[k];
 // Valeur marchande d'un objet du sac chez le PNJ i (son bourg) ; base = prix de référence de l'objet (locations.valueOf).
 export function marketValue(s, i, key, base) {
   const e = s.ext[i], good = ITEM[key]; if (!e || !good || !TOWN.has(e.town)) return base;

@@ -20,7 +20,7 @@ export function knackBanner(s, e, who) {
     if (who && e.r < 3) return null; // d'un compagnon, on ne retient que doué et génie
     return { key: 'kn' + e.idx + e.f, cls: e.r >= 4 ? 'feat' : '', title: `${who ? who + ' · ' : ''}${F[0]} · ${up(RANK_FR[e.r])}`, text: who ? `${up(RANK_FR[e.r])} ${F[2]}.` : jobText(e.f, e.r) || RANK_SAY[e.r] };
   }
-  if (e.t === 'fumble' && !who) return { key: 'fumble', title: 'Maladresse · −1 PA', text: `${up(RANK_FR[e.r])} ${F[2]} : le coup manqué t'a déséquilibré.` };
+  if (e.t === 'fumble' && !who) return { key: 'fumble', title: s.combat && s.combat.sfm ? 'Maladresse' : 'Maladresse · −1 PA', text: `${up(RANK_FR[e.r])} ${F[2]} : le coup manqué vous a déséquilibré.` };
   return null;
 }
 
@@ -36,7 +36,7 @@ export function knackBox(parent, s, idx, d, title = 'Aisance des gestes') {
     const left = w.r >= 4 ? 'sommet' : (w.pts < w.need ? `${w.pts} / ${w.need} → ${w.next}` : w.trial ? `${w.next} : l'épreuve manque` : `${w.next} : prêt`) + (w.capL ? ` · ${w.disc} ${w.capL} exigée` : '');
     h('small', 'muted', row, left); h('i', 'kn-fx', row, jobText(w.f, w.r)); more(row, s, idx, w);
   }
-  h('p', 'muted pg-hint', box, d < 0 ? 'Aucune discipline ne le borne : seules les affaires conclues comptent.' : `Chaque objet, chaque métier a son rang, gagné en s'en servant. Doué demande la discipline au niveau ${KN.cap[3]}, génie au niveau ${KN.cap[4]}. Toucher une ligne : ce que vaut chaque rang.`);
+  h('p', 'muted pg-hint', box, d < 0 ? 'Aucune discipline ne le borne : seules les affaires conclues comptent.' : `Chaque objet, chaque métier a son rang, gagné en s'en servant. Doué demande la compétence au niveau ${KN.cap[3]}, génie au niveau ${KN.cap[4]}. Toucher une ligne : ce que vaut chaque rang.`);
   return box;
 }
 

@@ -39,7 +39,7 @@ function hide(h) { h.gone = 1; if (h.a) { h.a.position.y = -80; return; } for (c
 function spot(ctx, o, h, x, y) { // posé sur le relief comme gfx_town (found.js) : couché comme la pente, rien dans le sol (w.tx, w.tz : inclinaison)
   const gx = x + h.p.x - o.hx, gy = y + h.p.y - o.hy, key = h.key || (h.a && h.a.userData.key), fp = key && ctx.grid ? footOf.known(key) : null;
   if (!fp) { const w = [gx * C, ctx.grid ? heightAt(ctx.grid, gx, gy) : Y0, gy * C]; w.tx = w.tz = 0; return w; }
-  const f = fitOf(ctx.grid, key, gx, gy, h.p.rot ?? (h.a ? h.a.rotation.y : 0), fp, h.p.sx || 1, h.p.sz || h.p.sx || 1, FT), w = [gx * C, f.y, gy * C]; w.tx = f.tx; w.tz = f.tz; return w;
+  const f = fitOf(ctx.grid, key, gx, gy, h.p.rot ?? (h.a ? h.a.rotation.y : 0), fp, h.p.sx || 1, h.p.sz || h.p.sx || 1, FT), w = [gx * C, f.y, gy * C]; w.tx = f.tx; w.tz = f.tz; if (o.rec && o.rec[4] & MOVE.FELL && o.rec[1] === x && o.rec[2] === y) { w[1] += 0.32; w.tx += 1.5; } return w; // renversé dans un combat (sf_decor.js)
 }
 
 function slide(ctx, s, e) {

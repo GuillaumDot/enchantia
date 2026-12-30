@@ -16,8 +16,9 @@ const un = (k) => (k === 3 ? 'une ' : 'un ') + (PACT_FR[k] || 'pacte'), le = (k)
 export const WHY_FR = Object.freeze({ [WHY.trade]: 'les charrettes vont et viennent', [WHY.toll]: 'l\'octroi étrangle les rouliers', [WHY.ban]: 'les portes sont fermées', [WHY.fray]: 'on s\'est battu',
   [WHY.pact]: 'un pacte nous lie', [WHY.envoy]: 'l\'émissaire a été bien reçu', [WHY.snub]: 'un émissaire a été renvoyé', [WHY.lost]: 'un émissaire n\'est jamais revenu', [WHY.ruled]: 'le roi a tranché',
   [WHY.envy]: 'l\'un garde son grain quand l\'autre a faim', [WHY.fed]: 'le pain a été partagé quand il manquait', [WHY.feast]: 'le roi nous a mis à la même table', [WHY.hero]: 'quelqu\'un s\'est entremis', [WHY.peace]: 'la paix est faite',
-  [WHY.crime]: 'il y a eu des vols et du sang entre nos gens', [WHY.mayors]: 'c\'est affaire de maires', [WHY.old]: 'c\'est une vieille histoire', [WHY.rival]: 'deux marchés pour les mêmes rouliers' });
-const GOOD = [WHY.trade, WHY.envoy, WHY.fed, WHY.feast, WHY.hero, WHY.peace], BAD = [WHY.toll, WHY.fray, WHY.snub, WHY.lost, WHY.envy, WHY.crime, WHY.rival];
+  [WHY.crime]: 'il y a eu des vols et du sang entre nos gens', [WHY.mayors]: 'c\'est affaire de maires', [WHY.old]: 'c\'est une vieille histoire', [WHY.rival]: 'deux marchés pour les mêmes rouliers',
+  [WHY.embargo]: 'on nous refuse ce qu\'il nous faut', [WHY.war]: 'la guerre est passée par là', [WHY.oath]: 'une parole a été trahie', [WHY.plot]: 'on a pris leur homme à fouiner chez nous', [WHY.thug]: 'des brigands ont été payés pour tenir la route' });
+const GOOD = [WHY.trade, WHY.envoy, WHY.fed, WHY.feast, WHY.hero, WHY.peace], BAD = [WHY.toll, WHY.fray, WHY.snub, WHY.lost, WHY.envy, WHY.crime, WHY.rival, WHY.embargo, WHY.war, WHY.oath, WHY.plot, WHY.thug];
 // Ce qui explique le lien x (amity.tiesWith) : '' quand la cause ne va pas avec ce que l'on vient de dire (fâchés « car la paix est faite »).
 const whyOf = (x) => { const w = x.why, bad = x.rank < 0 || !!x.ban; return !WHY_FR[w] || w === WHY.ban || w === WHY.pact || (bad && GOOD.includes(w)) || (!bad && x.rank > 0 && BAD.includes(w)) ? '' : ' : ' + WHY_FR[w]; };
 
@@ -34,6 +35,7 @@ export function townLine(s, t, place = -1) {
 export function envoyLines(s, v, ok, back = 0) {
   const from = v[2], to = v[3], kind = v[4];
   if (back && v[6] === 3) return ['Je n\'ai pas pu voir leur maire.', 'Tant pis. Nous réessaierons.'];
+  const q = envoyLines.more ? envoyLines.more(s, v, ok, back) : null; if (q) return q; // exigence, alliance (war_peace.js)
   if (back) return ok ? [kind === 4 ? `C'est fait : la paix est jurée avec ${nm(to)}.` : `${nm(to)} ${vb(to, 'a', 'ont')} signé. Voici le pacte.`, 'Bien. Tu as bien servi le bourg.'] : [`${nm(to)} ${vb(to, 'n\'a', 'n\'ont')} rien voulu entendre.`, 'Ils le regretteront. Rentre chez toi.'];
   const ask = kind === 4 ? `Je viens ${of(from)}. Mon maire veut la paix entre nos bourgs.` : kind === 2 ? `Je viens ${of(from)}. Mon maire propose que nos bourgs s'entraident, grain et bois, quand l'un manquera.` : `Je viens ${of(from)}. Mon maire propose un pacte : plus d'octroi entre nos rouliers.`;
   const yes = kind === 4 ? 'Assez de querelles. Dis-lui que la trêve est jurée.' : kind === 2 ? 'Entre amis, cela va de soi. Topons là.' : 'Nos rouliers y gagneront autant que les vôtres. Signons.';

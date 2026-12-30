@@ -147,8 +147,8 @@ function mate(s, cb, t, firm) { // un allié encore debout ; firm (fin du combat
 
 // t tombe à 0 PV : « à terre » (humain adulte, coup non démesuré, tête en place, un allié encore debout) ou mort. Retourne 1 ou 2.
 export function fall(s, by, t, dmg = 0, final = false) {
-  const n = getNpc(s, t, D), f = n.bitFlags, cb = s.combat, beast = f & FL.BEAST;
-  const down = !final && cb && !beast && !(n.injuryFlags & 16) && dmg < n.maxHp * BODY.overkill && slotOf(cb, t) >= 0 && mate(s, cb, t);
+  const n = getNpc(s, t, D), f = n.bitFlags, cb = s.combat, beast = f & FL.BEAST; if (fall.spare && fall.spare(s, by, t, dmg, final)) return 1; // évanoui, pas mort (sf_catch.js)
+  const down = cb && !beast && !(n.injuryFlags & 16) && slotOf(cb, t) >= 0 && ((t === s.playerIdx && fall.hero && fall.hero(s, by, t, dmg)) || (!final && dmg < n.maxHp * BODY.overkill && mate(s, cb, t))); // fall.hero : le héros tombe sans mourir (sf_ground.js)
   setNpc(s, t, { hp: 0, bitFlags: (f & ~(FL.ALIVE | FL.COMBAT | FL.FLEE)) | FL.DEAD | (beast ? FL.CARCASS : 0), actionAnim: 4, stateTimer: 0 });
   if (down) { (cb.down || (cb.down = {}))[t] = BODY.down; (cb.downBy || (cb.downBy = {}))[t] = by; s.events.push({ t: 'down', idx: t, by, tick: s.tick }); return 1; }
   if (cb && cb.down) delete cb.down[t];
@@ -163,7 +163,7 @@ export function harm(s, by, t, dmg, why, blame = by) {
   s.events.push(by >= 0 ? { t: 'hit', a: by, d: t, dmg, crit: false, part: 0, env: why, tick: s.tick } : { t: 'pain', idx: t, dmg, why, tick: s.tick });
   if (hp) { setNpc(s, t, { hp, actionAnim: 3 }); return false; }
   fall(s, blame, t, dmg, why === 'bleed'); return true;
-} harm.bone = fracture; // os brisé hors d'un coup d'arme (chute : climb.js)
+} harm.bone = fracture; fall.mate = mate; fall.rise = (s, t, k, by) => rise(s, t, k, by); // os brisé hors d'un coup d'arme (chute : climb.js)
 
 function rise(s, t, k, by) { const n = getNpc(s, t, D), cb = s.combat, inFight = cb && slotOf(cb, t) >= 0;
   setNpc(s, t, { hp: Math.max(1, Math.round(n.maxHp * k)), bitFlags: ((n.bitFlags & ~(FL.DEAD | FL.FLEE)) | FL.ALIVE | (inFight ? FL.COMBAT : 0)) >>> 0, actionAnim: 0, injuryFlags: by >= 0 ? n.injuryFlags & ~32 : n.injuryFlags | 32 });

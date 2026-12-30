@@ -19,7 +19,7 @@ export const LESSONS = Object.freeze([
   { k: 'act', need: (s, v) => !!v.ctx && v.steps >= 3, done: (s, v) => v.acted > v.o.acted, say: (s, v) => `Le bouton de droite dit ce que tu peux faire ici : « ${v.ctx} ».` },
   { k: 'talk', need: (s, v, p) => v.steps >= 3 && folkNear(s, p) >= 0, done: (s, v) => v.talk, say: 'Touche quelqu\'un pour aller lui parler. Certains savent où dormir, d\'autres où ne pas aller.' },
   { k: 'hide', hot: 1, need: (s, v, p) => !(p.posture % 3) && foeNear(s, p) >= 0, done: (s, v, p) => p.posture % 3 > 0, say: 'Danger tout près. Le bouton de posture te baisse : on t\'entend moins, on te voit moins.' },
-  { k: 'fight', hot: 1, need: (s) => !!s.combat, done: (s, v) => !!s.combat && s.combat.round > v.o.round, say: 'Chacun son tour. Touche un geste, puis Finir. Fuir et céder valent mieux que mourir.' },
+  { k: 'fight', hot: 1, need: (s) => !!s.combat, done: (s, v) => !!s.combat && s.combat.round > v.o.round, say: (s) => (s.settings.souffle ? 'Le temps se retient : lis leurs corps, touche ta réponse, tout part ensemble.' : 'Chacun son tour. Touche un geste, puis Finir.') + ' Fuir et céder valent mieux que mourir.' },
   { k: 'drink', need: (s, v, p) => p.thirst >= LESSON.dry, done: (s, v, p) => p.thirst < v.o.thirst - 20, say: 'Tu as soif. Approche-toi d\'un puits ou d\'une rivière.' },
   { k: 'eat', need: (s, v, p) => p.hunger >= LESSON.hungry, done: (s, v, p) => p.hunger < v.o.hunger - 20, say: 'Tu as faim et rien à toi. Cueille, demande, travaille ou vole.' },
   { k: 'cold', need: (s, v, p) => p.cold >= LESSON.cold, done: (s, v, p) => p.cold < v.o.cold - 20, say: 'Le froid te prend. Un feu, un toit, des vêtements secs.' },

@@ -54,17 +54,19 @@ export function armsKit(s, i, n, e, role, lvl) {
     wear(pick(T[tier], h), royal ? 'steel' : tier === 2 ? good : m);
     if (/^crossbow/.test(k.weapon)) k.inv.bolt = 10;
     if (/bow/.test(k.weapon) && !/cross/.test(k.weapon)) k.inv.arrow = 10;
+    if (/bow/.test(k.weapon)) k.inv[K(tier ? 'sword' : 'axe')] = 1; else if (k.off && h2 % 4 === 0) { k.inv.bow_wood = 1; k.inv.arrow = 6; } // au corps à corps, l'archer tire une lame ; un piquier sur quatre a un arc au dos
   } else if (role === 'merc') { // rien d'assorti : chacun l'arme qu'il a gagnée, l'armure qu'il a pu payer (merc.js)
     k.weapon = pick(lvl >= 9 ? ['longsword_steel', 'greataxe_iron', 'halberd_iron', 'sword_steel', 'warhammer_iron'] : lvl >= 6 ? ['sword_iron', 'falchion_iron', 'axe_iron', 'spear_iron', 'mace_iron', 'bill_iron'] : ['spear_iron', 'axe_iron', 'seax_iron', 'falchion_iron'], h);
     k.armor = pick(lvl >= 9 ? ['mail_iron', 'brigandine_iron', 'scale_iron'] : lvl >= 6 ? ['mail_iron', 'gambeson_wood', 'brigandine_iron', 'leather_wood'] : ['gambeson_wood', 'leather_wood'], h2);
     if (!/^(longsword|greataxe|halberd|spear|bill|warhammer)/.test(k.weapon)) k.off = h2 & 4 ? 'buckler_wood' : 'shield_wood'; if (h2 % 3) k.head = pick(['helm_kettle', 'helm_nasal', 'helm_skullcap'], h2 >>> 4); k.inv.bandage = 1;
+    if (h2 % 3 === 1) { k.inv.bow_wood = 1; k.inv.arrow = 8; } else if (h2 % 3 === 2 && !k.off) k.inv.seax_iron = 1; // de quoi changer d'arme (gear_sets.js)
   } else if (role === 'king') { k.weapon = 'longsword_steel'; k.armor = 'plate_steel'; } // le roi (crown.js)
   else if (role === 'prince') { k.weapon = K('sword', 'steel'); k.armor = K('mail', 'steel'); } // l'héritier s'exerce avec la Garde (royals.js)
   else if (role === 'consort' || role === 'dowager' || role === 'mayor') k.weapon = K('dagger', role === 'mayor' ? m : 'steel'); // la dague de qui a rang (royals.js, mayor.js)
   else if (role === 'scout' || role === 'hunter') { // l'arc du pays ; au froid, des peaux ; le couteau à dépecer du chasseur
     const b = pick(C.hunt, h2); k.weapon = K(b, b === 'longbow' || b === 'bow' ? 'wood' : m); k.armor = C.cold && role === 'hunter' ? 'hide_wood' : 'leather_wood';
     if (b === 'crossbow') k.inv.bolt = 8; else if (b !== 'javelin') k.inv.arrow = 8;
-    if (role === 'hunter') k.inv[K('knife')] = 1; else if (C.cold > 1) k.head = 'helm_fur';
+    k.inv[K(role === 'hunter' ? 'knife' : 'seax')] = 1; if (role !== 'hunter' && C.cold > 1) k.head = 'helm_fur';
   } else if (role === 'priest') { k.weapon = 'staff_wood'; k.inv.bandage = 2; } // bâton de marche, linge propre
   else if (role === 'scholar') { k.inv.paper = 2; k.inv.relic = 1; if (h2 % 3 === 0) k.weapon = 'staff_wood'; } // ses notes, la pierre qu'il étudie
   else if (role === 'smith') { k.weapon = F ? K('warhammer') : 'mace_bronze'; k.armor = 'leather_wood'; } // marteau et tablier de cuir
@@ -83,8 +85,8 @@ export function armsKit(s, i, n, e, role, lvl) {
     k.weapon = pick(lvl >= 6 ? hi : lvl >= 4 ? mid : lo, h);
     k.armor = lvl >= 6 ? pick(['leather_wood', 'hide_wood', 'gambeson_wood', 'brigandine_iron', 'leather_wood'], h2) : h & 8 ? 'gambeson_wood' : null;
     if (lvl >= 4 && !/^(greataxe|spear|bill|staff|pitchfork)/.test(k.weapon) && h2 % 3 === 0) k.off = h2 & 8 ? 'buckler_wood' : 'shield_wood';
-    if (lvl >= 6 && h2 % 3 === 1) k.head = 'helm_skullcap';
-  } else if (role === 'raider_bow') { const sl = lvl < 4 && h & 1; k.weapon = sl ? 'sling_wood' : 'bow_wood'; k.armor = lvl >= 6 ? 'leather_wood' : null; if (sl) k.inv.stone = 10; else k.inv.arrow = 6; }
+    if (lvl >= 6 && h2 % 3 === 1) k.head = 'helm_skullcap'; if (lvl >= 4 && h2 % 5 === 0) { k.inv.bow_wood = 1; k.inv.arrow = 5; }
+  } else if (role === 'raider_bow') { const sl = lvl < 4 && h & 1; k.weapon = sl ? 'sling_wood' : 'bow_wood'; k.armor = lvl >= 6 ? 'leather_wood' : null; if (sl) k.inv.stone = 10; else k.inv.arrow = 6; k.inv[lvl >= 4 ? 'seax_iron' : 'knife_bronze'] = 1; }
   else if (role === 'cultist') k.weapon = h2 & 1 ? 'dagger_iron' : 'knife_bronze';
   else if (role === 'warlord') {
     const two = h2 & 1; k.weapon = lvl >= 11 ? (two ? 'greataxe_steel' : 'axe_steel') : two ? 'greataxe_iron' : 'axe_iron';

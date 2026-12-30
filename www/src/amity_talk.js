@@ -18,8 +18,8 @@ import { wishOf, answerOf } from './amity_rule.js';
 import { ENVOY, send, missionOf, missionFrom, heard, close } from './amity_envoy.js';
 import { tiesLine, envoyLines } from './amity_lines.js';
 
-const N = {}, KIND = /^(pact|ban|fray)$/, nm = placeName, of = (id) => placeName.of(id);
-const WANT = { 1: 'un pacte de commerce', 2: 'un pacte d\'entraide', 4: 'la paix' };
+const N = {}, KIND = /^(pact|ban|fray|pw)$/, nm = placeName, of = (id) => placeName.of(id);
+const WANT = { 1: 'un pacte de commerce', 2: 'un pacte d\'entraide', 4: 'la paix', 5: 'réparation', 6: 'une alliance' };
 // Ce que le lieu sait de ce domaine entre dans ce que sait le héros (au plus n nouvelles, les plus fraîches d'abord).
 function tell(s, place, n = 3) { let k = 0; for (const x of newsAt(s, place, 0)) if (KIND.test(x.t.k) && k < n && s.day - x.t.d <= 12) { heroHears(s, x.t.i, 'walker', place); k++; } return k; }
 
@@ -74,5 +74,5 @@ export function amityChoose(s, i, k) {
 // Ce que le héros sait de l'entente des bourgs, pour l'onglet Royaume (realm_news.heardBrief.more) : [{ id, kind: 'p', lvl, line, at, day, heard }].
 export function heardTowns(s) {
   if (!s.w || !s.w.nv) return [];
-  return heroNews(s).filter((h) => KIND.test(h.t.k)).map((h) => ({ id: 'n:' + h.t.i, kind: 'p', lvl: h.t.lv, line: factLine(s, h.t, -1), at: h.t.at, day: h.t.d, heard: h.d })).filter((x) => x.line).slice(0, 8);
+  return heroNews(s).filter((h) => KIND.test(h.t.k)).map((h) => ({ id: 'n:' + h.t.i, kind: 'p', lvl: h.t.lv, line: factLine(s, h.t, -1), at: h.t.at, day: h.t.d, heard: h.d })).filter((x) => x.line).slice(0, 10);
 }

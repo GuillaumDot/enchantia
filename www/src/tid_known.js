@@ -73,7 +73,7 @@ const zoneSort = ([k, , to, q, who, u]) => (k === 0 ? LAND[to] : k === 1 ? (q ==
 const sortOf = (t) => { switch (t.k) {
   case 'crisis': return Object.keys(CRISIS).find((k) => CRISIS[k].split(' ').includes(t.a[0])) || (ROAD.test(t.a[0]) ? 'crime' : '');
   case 'death': return ['beast', 'crime', 'ghost', 'crime'][t.a[1]] || ''; case 'rob': return 'crime'; case 'missing': return 'gone'; case 'realm': return Object.keys(REALM).find((k) => REALM[k].test(t.a[1])) || '';
-  case 'renown': if (t.a[1] >= 20) return 'dark'; case 'feat': case 'prodigy': return 'hero'; case 'lgd': return t.a[1] === 3 || t.a[1] === 5 ? 'relief' : 'beastly'; case 'ban': case 'fray': return 'town'; case 'pact': return 'peace'; case 'zone': return zoneSort(t.a); case 'zfact': return 'land'; default: return TAKE[t.k] ? t.k : ''; } };
+  case 'renown': if (t.a[1] >= 20) return 'dark'; case 'feat': case 'sfight': case 'prodigy': return 'hero'; case 'lgd': return t.a[1] === 3 || t.a[1] === 5 ? 'relief' : 'beastly'; case 'ban': case 'fray': return 'town'; case 'pact': return 'peace'; case 'zone': return zoneSort(t.a); case 'zfact': return 'land'; default: return TAKE[t.k] ? t.k : ''; } };
 
 // Ce que i pense de la nouvelle t, en une phrase ('' s'il n'en pense rien de particulier).
 export function takeOn(s, i, t, h = hOf(s, i, t)) {

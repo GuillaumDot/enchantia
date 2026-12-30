@@ -18,7 +18,7 @@ import { roomAt } from './interiors.js';
 const FL = MATH_CAPS.FLAGS, N = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M, B = 8;
 // dark : nuit sans lune ; moon : ce qu'ajoute la pleine lune ; burn : durée d'une torche (pas de simulation, 3 h de jeu) ; rain : usure
 // de plus sous la pluie (par seconde) ; room : pièce éclairée par l'âtre avant 23 h ; see : part de la vue gardée dans le noir complet.
-export const LIGHT = Object.freeze({ moonDays: 28, dark: 0.04, moon: 0.3, burn: 1800, oil: 7200, rain: 15, room: 0.5, ember: 0.15, see: 0.22, torch: [4, 1], lamp: [3, 0.8], post: [4.5, 1] });
+export const LIGHT = Object.freeze({ moonDays: 28, dark: 0.04, moon: 0.3, burn: 1800, oil: 7200, rain: 15, room: 0.5, ember: 0.15, see: 0.22, torch: [4, 1], glow: [6, 1], lamp: [3, 0.8], post: [4.5, 1] });
 const SKY = [1, 0.55, 0.35, 0.12, 0.8]; // clair, brume, pluie, orage, neige : ce que les nuages laissent passer de la lune
 const STATIC = { torch_wall: [3, 0.8], brazier_ruin: [4.5, 1], prop_brazier: [4, 0.9], prop_lantern: [3, 0.7], campfire_01: [5, 1] };
 export const MOON_FR = Object.freeze(['nouvelle lune', 'premier croissant', 'premier quartier', 'lune gibbeuse', 'pleine lune', 'lune gibbeuse', 'dernier quartier', 'dernier croissant']);
@@ -64,8 +64,8 @@ export function stepLight(s) {
   if (s.tick % 10 || s.playerIdx < 0) return 0;
   const p = getNpc(s, s.playerIdx, N), px = p.gridX, py = p.gridY, L = [], rain = s.weather === 2 || s.weather === 3;
   for (let i = 0; i < s.npcCount; i++) {
-    const e = s.ext[i]; if (!e || !e.lit) continue;
-    const n = getNpc(s, i, N);
+    const e = s.ext[i]; if (!e || !(e.lit || e.glw)) continue;
+    const n = getNpc(s, i, N); if (e.glw) { if (e.glw <= s.tick || !(n.bitFlags & FL.ALIVE)) { delete e.glw; s.events.push({ t: 'glow_out', idx: i, x: n.gridX, y: n.gridY, tick: s.tick }); } else if (Math.max(Math.abs(n.gridX - px), Math.abs(n.gridY - py)) <= NEAR) L.push([n.gridX, n.gridY, LIGHT.glow[0], LIGHT.glow[1], -1]); if (!e.lit) continue; } // la Lueur d'un mage (spell_out.js)
     if (rain && !e.lk && n.gridX > -1024) e.lit -= LIGHT.rain; // la lanterne a sa vitre
     const inv = e.inv || {}, gone = (inv[e.lk ? 'lantern' : 'torch'] | 0) < 1; // la torche allumée est l'une de celles du sac : lâchée, lancée, vendue, elle n'éclaire plus
     if (e.lit <= s.tick || gone || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.DEAD) {

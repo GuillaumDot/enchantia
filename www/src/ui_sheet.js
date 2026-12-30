@@ -7,7 +7,7 @@ import { getPhysique } from './ecology.js';
 import { getActiveSynergies } from './progression.js';
 import { topLevel, tierOf } from './disciplines.js'; import { PERK_FR } from './ui_disc.js';
 import { iconSvg } from './ui_icons.js';
-import { ITEM_SLOTS, itemInfo, itemRarity, gearStats } from './inventory.js';
+import { itemInfo, itemRarity, gearStats } from './inventory.js'; import { wornBag } from './bags.js';
 import { renderStatusRow, uiUrl } from './ui_status.js';
 import { BODY, illOf, loadOf } from './body.js';
 import { prosOf } from './combat_body.js'; import { renderWounds } from './ui_wounds.js';
@@ -17,7 +17,7 @@ const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if
 const img = (parent, key, cls = '') => { const i = h('img', cls, parent); i.src = uiUrl(key); i.alt = ''; return i; };
 export const CLASS_FR = { warrior: 'Guerrier', ranger: 'Rôdeur', mage: 'Mage', priest: 'Prêtre', smith: 'Forgeron', farmer: 'Paysan', hunter: 'Chasseur', rogue: 'Roublard' };
 const DISC_FR = { blade: 'voie des lames', bow: 'voie de l\'arc', arcane: 'voie des arcanes', medicine: 'voie des soins', forge: 'voie de la forge', soil: 'voie de la terre', trap: 'voie des pièges', dagger: 'voie des coups bas' };
-const SLOT_FR = { weapon: 'Main droite', off: 'Main gauche', head: 'Tête', armor: 'Corps' }, SLOT_ICO = { weapon: 'fists', off: 'shield', head: 'helm', armor: 'gambeson' };
+const SLOT_FR = { weapon: 'Main droite', off: 'Main gauche', head: 'Tête', armor: 'Corps', bag: 'Sac' }, SLOT_ICO = { weapon: 'fists', off: 'shield', head: 'helm', armor: 'gambeson', bag: 'satchel' };
 const NEEDS = [['hunger', 'Faim', ['Rassasié', 'Faim', 'Affamé']], ['thirst', 'Soif', ['Désaltéré', 'Soif', 'Assoiffé']], ['cold', 'Froid', ['Au chaud', 'Transi', 'Gelé']], ['fatigue', 'Fatigue', ['Reposé', 'Las', 'Épuisé']]];
 const SYN_FR = { executioner: 'Bourreau', field_surgeon: 'Chirurgien de campagne', tireless: 'Infatigable', homesteader: 'Colon', deep_delver: 'Fouisseur' };
 const PROS_FR = ['', 'Jambe de bois', 'Crochet', 'Prothèse articulée'];
@@ -70,8 +70,8 @@ function attributes(col, s, idx, n) {
 
 function gear(col, e, open, pick) {
   const box = section(col, 'Équipement porté', 'sh-gear'), g = e.gear || {};
-  for (const slot of ['head', 'armor', 'weapon', 'off']) {
-    const key = g[slot] && g[slot] !== 'fists' ? g[slot] : null, info = key && itemInfo(key), r = info && itemRarity(info), b = h('button', 'sh-slot' + (info ? ' full' : ''), box);
+  for (const slot of ['head', 'armor', 'weapon', 'off', 'bag']) {
+    const key = slot === 'bag' ? wornBag(e) || null : g[slot] && g[slot] !== 'fists' ? g[slot] : null, info = key && itemInfo(key), r = info && itemRarity(info), b = h('button', 'sh-slot' + (info ? ' full' : ''), box);
     if (r) b.style.setProperty('--rar', r.color);
     h('span', 'inv-ico' + (info ? '' : ' ghost'), b).innerHTML = iconSvg(info ? info.icon : SLOT_ICO[slot], info && info.mat);
     const t = h('span', 'sh-st', b); h('small', '', t, SLOT_FR[slot]); h('b', '', t, info ? info.label : slot === 'weapon' ? 'Poings nus' : '—');
@@ -99,7 +99,7 @@ function talents(col, el, app, idx, e, open) {
   const list = h('div', 'sh-plist', box);
   for (const k of own) { const p = PERK_FR[k] || [pretty(k), '']; const c = h('div', 'sh-perk on', list); h('b', '', c, p[0]); h('small', '', c, p[1]); }
   for (const syn of getActiveSynergies(own)) { const c = h('div', 'sh-perk syn', list); h('b', '', c, '✦ ' + (SYN_FR[syn.key] || pretty(syn.key))); h('small', '', c, 'Synergie active'); }
-  if (pts > 0 && open) { const go = h('button', 'sh-perk buy', list); h('b', '', go, 'Apprendre un talent'); h('small', '', go, 'Onglet Disciplines'); go.onclick = () => open('disc'); }
+  if (pts > 0 && open) { const go = h('button', 'sh-perk buy', list); h('b', '', go, 'Apprendre un talent'); h('small', '', go, 'Page Compétences'); go.onclick = () => open('disc'); }
   const tr = e.traits || [];
   if (tr.length) { h('h4', '', box, 'Traits vécus'); const row = h('div', 'sh-traits', box); for (const t of tr) h('span', 'chip', row, pretty(t)); }
   if (!own.length && !pts && !tr.length) box.remove(); // rien encore : pas de cadre vide

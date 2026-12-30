@@ -1,51 +1,39 @@
-// www/src/pocket.js — Sans sac (pur, headless). Qui n'a pas de besace ne porte que ce que tiennent ses mains et sa ceinture : SIX objets
-// différents d'au moins cent grammes, dix kilos en tout. Ce qu'il a sur lui (arme au fourreau, habit, casque) ne compte pas, ni les menues
-// choses (clé, fil, herbes, linge). Le surplus tombe à ses pieds, le dernier ramassé d'abord, la gourde et la ceinture en tout dernier : un
-// vrai tas (ground.js), à reprendre plus tard.
-// e.nosac = 1 : né sans sac (création, inconnu débarqué) ; une besace ou un sac en peau de bête dans l'inventaire (acheté, fait à l'Atelier,
-// trouvé : surv_items.hasBag) lève la limite, le perdre la rend. Les parties d'avant n'ont pas nosac : rien ne change pour elles.
+// www/src/pocket.js — Quand ça ne tient plus (pur, headless). Le sac porté donne les cases (bags.js, bag_fit.js) ; sans sac, il ne reste que
+// les poches et la ceinture : huit cases. Le trop-plein tombe à ses pieds, le dernier ramassé d'abord, la gourde et la ceinture en tout
+// dernier : un vrai tas (ground.js), à reprendre plus tard. Tenus par leurs cases : le héros, ses compagnons, et qui est né sans sac
+// (e.nosac = 1 : création, inconnu débarqué). Une vieille partie reçoit d'abord un sac à sa taille (bag_fit.settleBag).
 // Un habitant sans sac qui a deux peaux et des tendons s'en lace un lui-même (stepPocket.sew, chaque heure) : la recette du héros.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
-import { itemInfo, dropItem, ITEM_SLOTS } from './inventory.js';
+import { itemInfo, dropItem } from './inventory.js';
 import { isSkin, hasBag, SEW_BOOK } from './surv_items.js';
+import { POCKETS } from './bags.js'; import { cellsOf } from './bag_grid.js';
+import { strictBag, openBag, looseOf, fitsWith, settleBag, bagOf } from './bag_fit.js';
 
 const N = {}, FL = MATH_CAPS.FLAGS, BAG = SEW_BOOK.find((r) => r.id === 'hidebag');
-export const POCKET = Object.freeze({ kinds: 6, grams: 10000, small: 100 });
+export const POCKET = Object.freeze({ cells: POCKETS.w * POCKETS.h });
 export const sackless = (e) => !!(e && e.nosac && !hasBag(e.inv));
 
 // « Sac en peau : il manque une peau et des tendons. », ou qu'il y a de quoi le faire.
 const lack = (inv) => { const q = hasBag.need(inv), L = [...(q.skin ? [q.skin > 1 ? 'deux peaux' : 'une peau'] : []), ...(q.sinew ? ['des tendons'] : [])]; return L.length ? `Sac en peau : il manque ${L.join(' et ')}.` : 'Tu as de quoi te faire un sac en peau, à l\'Atelier.'; };
 
-// Ce que tiennent les mains et la ceinture : { list: [[clé, nombre, grammes l'un]…] dans l'ordre où c'est venu, kinds, grams, over }.
-export function pocketOf(s, i) {
-  const e = s.ext[i] || {}, inv = e.inv || {}, g = e.gear || {}, worn = {}, list = []; let grams = 0, kinds = 0;
-  for (const k of ITEM_SLOTS) if (g[k]) worn[g[k]] = 1;
-  for (const k in inv) {
-    const n = (inv[k] | 0) - (worn[k] | 0); if (n <= 0) continue;
-    const gr = itemInfo(k).grams | 0; grams += gr * n; if (gr >= POCKET.small) kinds++;
-    list.push([k, n, gr]);
-  }
-  return { list, kinds, grams, over: kinds > POCKET.kinds || grams > POCKET.grams };
-}
+// Ce que tiennent les poches ou le sac : { used, cells, over } (cases prises, cases en tout, ce qui ne tient pas).
+export function pocketOf(s, i) { const v = openBag(s, i); return { used: v.used, cells: v.cells, over: v.over.length > 0, bag: v.bag }; }
 
-// Chaque minute, pour chaque être sans sac (stepPocket.all) : le trop-plein tombe. Retourne [[clé, nombre]…] tombés (événement « pocket » : hud, son du tas).
+// Chaque minute, pour chaque être tenu par ses cases (stepPocket.all) : le trop-plein tombe. Retourne [[clé, nombre]…] tombés (événement « pocket » : hud, son du tas).
 export function stepPocket(s, i = s.playerIdx) {
-  if (i < 0 || s.combat || !sackless(s.ext[i])) return null; // en plein combat, on serre tout contre soi
-  const P = pocketOf(s, i); if (!P.over) return null;
-  const out = [], belt = s.ext[i].belt || [], tied = (q) => isSkin(q[0]) || belt.includes(q[0]), L = [...P.list.filter(tied), ...P.list.filter((q) => !tied(q))]; let { kinds, grams } = P; // une gorgée change la clé de la gourde, qui repasse en fin de liste : l'ordre seul ne suffit pas
-  for (let j = L.length - 1; j >= 0 && (kinds > POCKET.kinds || grams > POCKET.grams); j--) {
-    const [k, n, gr] = L[j]; if (gr < POCKET.small) continue;
-    const m = kinds > POCKET.kinds ? n : Math.min(n, Math.ceil((grams - POCKET.grams) / gr)), r = dropItem(s, i, k, m); if (!r.ok) continue;
-    grams -= gr * r.n; if (r.n >= n) kinds--; out.push([k, r.n]);
-  }
-  if (out.length) s.events.push({ t: 'pocket', idx: i, items: out, tick: s.tick });
+  if (i < 0 || s.combat || !strictBag(s, i)) return null; // en plein combat, on serre tout contre soi
+  settleBag(s, i); if (fitsWith(s, i)) return null;
+  const out = [], belt = s.ext[i].belt || [], L = looseOf(s, i), tied = (q) => isSkin(q.k) || belt.includes(q.k), O = [...L.filter(tied), ...L.filter((q) => !tied(q))], less = {}; let ok = false; // une gorgée change la clé de la gourde, qui repasse en fin de liste : l'ordre seul ne suffit pas
+  for (let j = O.length - 1; j >= 0 && !ok; j--) for (let { k, n } = O[j], st = cellsOf(k).st; n > 0 && !ok;) { const m = n % st || st; n -= m; less[k] = (less[k] | 0) - m; ok = fitsWith(s, i, less); }
+  const bag = bagOf(s, i); for (const k in less) { const r = dropItem(s, i, k, -less[k]); if (r.ok) out.push([k, r.n]); }
+  if (out.length) s.events.push({ t: 'pocket', idx: i, items: out, bag, tick: s.tick });
   return out;
 }
-stepPocket.all = (s) => { for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].nosac) stepPocket(s, i); }; // héros ou miséreux : la même règle
+stepPocket.all = (s) => { for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && (e.nosac || e.follow || i === s.playerIdx)) stepPocket(s, i); } }; // héros, compagnon ou miséreux : la même règle
 // Ce que dit l'inventaire de celui qui n'a pas de sac.
-stepPocket.line = (s, i) => { if (!sackless(s.ext[i])) return ''; const P = pocketOf(s, i); return `Sans sac : mains et ceinture, ${P.kinds}/${POCKET.kinds} objets, ${(P.grams / 1000).toFixed(1).replace('.', ',')}/${POCKET.grams / 1000} kg. ${lack(s.ext[i].inv)}`; };
-stepPocket.said = (items) => { const L = items.map(([k, n]) => (n > 1 ? n + ' × ' : '') + itemInfo(k).label.toLowerCase()); return `Tes mains sont pleines : ${L.join(', ')} à tes pieds. Une besace ou un sac en peau de bête aiderait.`; };
+stepPocket.line = (s, i) => (sackless(s.ext[i]) ? `Sans sac, rien que tes poches. ${lack(s.ext[i].inv)}` : '');
+stepPocket.said = (items, bag = '') => { const L = items.map(([k, n]) => (n > 1 ? n + ' × ' : '') + itemInfo(k).label.toLowerCase()); return `${bag ? 'Ton sac est plein' : 'Tes poches sont pleines'} : ${L.join(', ')} à tes pieds.${bag ? '' : ' Une besace ou un sac en peau de bête aiderait.'}`; };
 // Après avoir dépecé (gameplay.js) : ce qui manque encore au sac en peau, tant qu'on n'a pas de sac et qu'on tient au moins une peau.
 stepPocket.tip = (s, i) => { const e = s.ext[i]; return sackless(e) && hasBag.need(e.inv).skin < 2 ? '. ' + lack(e.inv) : ''; };
 // Chaque heure, hors combat : l'habitant sans sac qui a de quoi s'en lace un. Retourne le nombre de sacs faits.

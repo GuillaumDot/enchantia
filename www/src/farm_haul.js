@@ -53,11 +53,11 @@ export function handsAt(s, p) {
 }
 export const heldBy = (s, key) => { const Q = loopAt(s); return (Q && Q.o[key]) || null; };
 // Ce que rend le travail au lieu key : 1, moins quand on a peur d'y aller, rien quand il est occupé.
-export function workRate(s, key) { const Q = loopAt(s); if (!Q) return 1; return Q.o[key] ? 0 : Q.w[key] > (transientOf(s).zh || 0) ? HAUL.fear : 1; }
+export function workRate(s, key) { const Q = loopAt(s); if (!Q) return 1; return Q.o[key] || (workRate.halt && workRate.halt(s, key)) ? 0 : Q.w[key] > (transientOf(s).zh || 0) ? HAUL.fear : 1; }
 
 export function haulLeft(s, j, k) { // sans registre (monde d'essai nu) : comme avant, le lieu fournit
   const Q = loopAt(s), t = SITES[j]; if (!Q || (!MAKE[t.kind] && !RESELL[t.kind])) return Infinity;
-  return Q.o['s' + j] ? 0 : Math.floor((Q.h['s' + j] || {})[k] || 0);
+  return Q.o['s' + j] || (haulLeft.shut && haulLeft.shut(s, 100 + j)) ? 0 : Math.floor((Q.h['s' + j] || {})[k] || 0);
 }
 export function haulTake(s, j, k, n) {
   const left = haulLeft(s, j, k), q = Math.max(0, Math.min(n, left)); if (left === Infinity || !q) return q;
@@ -111,7 +111,7 @@ function walk(s, Q, c, t) { // false : le voyage est fini
   if (c.b === 0) { c.q = Math.min(c.q, Math.max(0, Math.floor(T.g[c.k] - T.pop / 4))); T.g[c.k] = r1(T.g[c.k] - c.q); load(s, c.i, key, c.q); c.b = 2; c.w = trip(c.w.b, c.w.a, t.h); return true; } // en consigne : le roulier qui en achètera paie le bourg (cart_halt.js)
   if (c.p[0] === 'f') { const q = Math.min(c.q, (e.inv || {})[key] | 0); off(q); T.g[c.k] = r1(T.g[c.k] + q); s.events.push({ t: 'porter', k: 'sold', idx: c.i, town: c.t, good: c.k, n: q, pay: 0, tick: s.tick }); c.b = 1; c.w = trip(c.w.b, c.w.a, t.h); return true; } // au grenier commun : ses gages sont sa part
   const have = Math.min(c.q, (e.inv || {})[key] | 0), p = Math.max(0.5, goodPrice(s, c.t, c.k) * HAUL.cheap), q = Math.min(have, Math.floor(Math.max(0, T.c) / p)), pay = townWage(s, c.t, Math.floor(q * p)); // la caisse du bourg achète ce qu'elle peut
-  if (q > 0) { off(q); T.g[c.k] = r1(T.g[c.k] + q); setNpc(s, c.i, { copper: getNpc(s, c.i, N).copper + pay }); }
+  if (q > 0) { off(q); T.g[c.k] = r1(T.g[c.k] + q); setNpc(s, c.i, { copper: getNpc(s, c.i, N).copper + pay }); if (stepHaul.flow && c.p[0] === 's') stepHaul.flow(s, 100 + +c.p.slice(1), c.t, c.k, q); }
   s.events.push({ t: 'porter', k: 'sold', idx: c.i, town: c.t, good: c.k, n: q, pay, tick: s.tick });
   c.b = 1; c.w = trip(c.w.b, c.w.a, t.h); return true;
 }
@@ -120,7 +120,7 @@ function walk(s, Q, c, t) { // false : le voyage est fini
 stepHaul.day = (s, t) => {
   const Q = loopOf(s), out = {};
   for (const p of farmPlaces()) {
-    if (p.kind !== 'site') continue; const t = SITES[p.site], hands = handsAt(s, p).length, w = workRate(s, p.key), H = Q.h[p.key] || (Q.h[p.key] = {});
+    if (p.kind !== 'site') continue; const t = SITES[p.site], hands = handsAt(s, p).length, w = workRate(s, p.key) * (workRate.tools ? workRate.tools(s, p.site) : 1), H = Q.h[p.key] || (Q.h[p.key] = {});
     for (const [k, y] of MAKE[t.kind]) {
       let q = hands * y * w; if (k === G.fish) q = frozen(s) ? 0 : takeFish.bulk(s, t.x, t.y, Math.round(q)); // de vrais poissons
       q = Math.min(q, HAUL.cap - (H[k] || 0)); if (q > 0) H[k] = r1((H[k] || 0) + q);

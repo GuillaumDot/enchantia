@@ -9,11 +9,12 @@ import { inBubble } from './mind_go.js';
 import { heardAt } from './npc_sense.js';
 import { activeWork } from './work_act.js';
 
-export const SREACT = Object.freeze({ turn: 80, line: 600, voice: 100, say: { work: 3, shout: 2, distract: 1, noise: 2 } });
+export const SREACT = Object.freeze({ turn: 80, line: 600, voice: 100, say: { work: 3, shout: 2, distract: 1, noise: 2, fight: 3 } });
 const LINES = {
   work: ['Ça cogne dur, par là.', 'Quelqu\'un est à l\'ouvrage.', 'Tiens, on travaille, là-bas.'],
   shout: ['Qui crie comme ça ?', 'Tu as entendu ?'],
   distract: ['C\'était quoi, ce bruit ?', 'Hm ? Il y a quelqu\'un ?'],
+  fight: ['On se bat, par là !', 'Tu entends ? Des lames.', 'Ça cogne. Restons ici.'],
   noise: ['C\'était quoi, ce bruit ?', 'Tu as entendu ?'],
 };
 const FL = MATH_CAPS.FLAGS, N = {};

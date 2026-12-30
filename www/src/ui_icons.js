@@ -47,3 +47,8 @@ export function iconSvg(id, mat) { // chaîne SVG 48x48 ; `mat` teinte les parti
   out = `<svg viewBox="0 0 48 48" width="1em" height="1em" fill-rule="evenodd" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
   CACHE.set(key, out); return out;
 }
+// Le même dessin, dressé dans une place de w × h cases (grille du sac) : une arme peinte en biais s'y tient droite, ou couchée. '' : dessin sans biais.
+iconSvg.up = (id, mat, w, h) => {
+  const a = iconArt(id); if (!a || a.r !== 45) return ''; const long = Math.max(w, h), L = 66, S = Math.max(30, (L * Math.min(w, h)) / long), box = h >= w ? `${24 - S / 2} -10 ${S} ${L}` : `-10 ${24 - S / 2} ${L} ${S}`;
+  return iconSvg(id, mat).replace('viewBox="0 0 48 48" width="1em" height="1em"', `viewBox="${box}" width="100%" height="100%"`).replace('rotate(45 24 24)', h >= w ? 'rotate(0)' : 'matrix(0 1 -1 0 48 0)');
+};

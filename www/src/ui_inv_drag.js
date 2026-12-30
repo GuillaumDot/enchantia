@@ -4,7 +4,7 @@
 const LONG = 220, DOUBLE = 320;
 let last = { key: null, t: 0 };
 
-export function bindDrag(root, { accept, onDrop, onTap, onDouble }) {
+export function bindDrag(root, { accept, onDrop, onTap, onDouble, onHover }) {
   let cur = null; // { key, from, src, x0, y0, timer, ghost, drag, hot, id }
   const targets = () => [...root.querySelectorAll('[data-drop]')];
   const start = () => {
@@ -22,19 +22,20 @@ export function bindDrag(root, { accept, onDrop, onTap, onDouble }) {
     cur.ghost.style.transform = `translate(${x - 30}px, ${y - 46}px) scale(1.15)`;
     const el = document.elementFromPoint(x, y), t = el && el.closest('[data-drop].can');
     if (t !== cur.hot) { if (cur.hot) cur.hot.classList.remove('hot'); cur.hot = t; if (t) t.classList.add('hot'); }
+    if (onHover) onHover(t, x, y, cur.src); // l'ombre de l'objet sur les cases visées
   };
   const end = (ok) => {
     if (!cur) return; const c = cur; cur = null; clearTimeout(c.timer);
     if (c.drag) {
       c.ghost.remove(); c.src.classList.remove('lift'); root.classList.remove('dragging');
       for (const t of targets()) t.classList.remove('can', 'hot');
-      if (ok && c.hot) onDrop(c.key, c.from, c.hot.dataset.drop);
+      if (ok && c.hot) onDrop(c.key, c.from, c.hot.dataset.drop, { x: c.x, y: c.y, hot: c.hot, src: c.src });
       return;
     }
     if (!ok) return;
     const now = performance.now();
-    if (last.key === c.key && now - last.t < DOUBLE) { last = { key: null, t: 0 }; onDouble(c.key, c.from); }
-    else { last = { key: c.key, t: now }; onTap(c.key, c.from); }
+    if (last.key === c.key && now - last.t < DOUBLE) { last = { key: null, t: 0 }; onDouble(c.key, c.from, c.src); }
+    else { last = { key: c.key, t: now }; onTap(c.key, c.from, c.src); }
   };
   root.addEventListener('pointerdown', (e) => {
     const src = e.target.closest('[data-drag]'); if (!src || !root.contains(src) || e.button > 0) return;

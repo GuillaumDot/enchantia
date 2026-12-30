@@ -18,7 +18,7 @@ import { stepPocket } from './pocket.js'; import { clayMenu, clayDig } from './z
 import { lgdYield, installLgdFight } from './lgd_fight.js';
 
 // Ce que les étals tiennent en plus (pris au stock d'étoffes et d'outils du bourg, economy.stockShop).
-export const SHOP = Object.freeze({ merchant: Object.freeze({ thread: 6, needle: 2, waterskin: 2, satchel: 1 }), hunter: Object.freeze({ sinew: 3, waterskin: 1, hidebag: 1 }) });
+export const SHOP = Object.freeze({ merchant: Object.freeze({ thread: 6, needle: 2, waterskin: 2, satchel: 1, pack: 1 }), hunter: Object.freeze({ sinew: 3, waterskin: 1, hidebag: 1 }) });
 function line(s, i, m) { return trekLine(m) || (line.prev ? line.prev(s, i, m) : ''); }
 function keys(s, i) { return Object.assign(keys.prev ? keys.prev(s, i) : {}, corpseSkin(s, i)); }
 

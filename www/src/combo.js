@@ -59,11 +59,12 @@ export function withLimb(s, i, act, fn, no) {
   const U = armOf.use; armOf.use = { i, w }; try { return fn(); } finally { armOf.use = U; }
 }
 
+const tick = (cb) => (!cb ? 0 : cb.br ? -1 : cb.round * 64 + cb.turn); // au Souffle (sf_core.js) l'enchaînement court d'un souffle à l'autre, tant qu'il touche
 // Prochain coup de a sur t : { clip, zone, limb, n (coups déjà portés à la suite), fin, cap, rank, fam }.
 export function comboNext(s, a, t, out = {}) {
-  const cb = s.combat, tk = cb ? cb.round * 64 + cb.turn : 0, rec = cb && cb.cmb && cb.cmb[a], fam = famOf(weaponBase(s, a));
+  const cb = s.combat, tk = tick(cb), rec = cb && cb.cmb && cb.cmb[a], fam = famOf(weaponBase(s, a));
   const r = a >= 0 && a < s.npcCount ? rankOf(s, a) : 2, cap = COMBO.cap[r] || 2, n = rec && rec.t === t && rec.k === tk ? rec.n : 0;
-  const L0 = STEPS[fam] || STEPS.fists, ch = L0[(hash2D(a * 31 + t, (cb ? cb.round : s.tick >>> 6) ^ 0x5bd1) >>> 0) % L0.length], i = n % cap;
+  const L0 = STEPS[fam] || STEPS.fists, ch = L0[(hash2D(a * 31 + t, (cb ? (cb.br ? 0 : cb.round) : s.tick >>> 6) ^ 0x5bd1) >>> 0) % L0.length], i = n % cap;
   let [clip, zone, limb] = ch[Math.min(i, ch.length - 1)];
   if (ELITE.test(clip) && r < COMBO.elite) { clip = SUB[clip]; if (limb === 'kick') zone = 't'; }
   if (limb && !limbOk(s, a, limb)) { clip = null; limb = null; } // pas de bouclier, jambe cassée : un coup de l'arme à la place
@@ -92,7 +93,7 @@ export function comboAfter(s, a, t, act, hit, dmg) {
   const cb = s.combat; if (!cb) return c;
   if (armOf(s, a).range > 1) { if (cb.cmb) cb.cmb[a] = null; return c; }
   const R = cb.cmb || (cb.cmb = {});
-  R[a] = hit ? { t, n: c.fin ? 0 : c.n + 1, k: cb.round * 64 + cb.turn } : null;
+  R[a] = hit ? { t, n: c.fin ? 0 : c.n + 1, k: tick(cb) } : null;
   if (hit && dmg > 0 && lk && LIMB[lk].stagger) stun(s, t, 1);
   if (hit && c.n >= 1) s.events.push({ t: 'combo', a, d: t, n: c.n + 1, fin: c.fin ? 1 : 0, limb: lk, tick: s.tick });
   return c;

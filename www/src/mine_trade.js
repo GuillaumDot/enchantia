@@ -15,7 +15,7 @@ const loadOf = (c) => { let n = 0; for (const k in c.g) n += c.g[k]; return n; }
 
 // Ce que la mine du lieu t vend à l'attelage c qui va au bourg U : [[bien, unités, prix]] (vide : rien qui se revende bien là-bas).
 export function mineOffer(s, c, t, U, gain = 1.2) {
-  const m = mineAt(t); if (!m || !U) return [];
+  const m = mineAt(t); if (!m || !U || (mineOffer.shut && mineOffer.shut(s, t.id))) return []; // une mine en grève ne vend plus (power_camp.js)
   const S = mineState(s, m), k = goodOf(m), p = goodPrice(s, m.tutor, k) * MT.cheap, room = 36 - loadOf(c);
   if (S[MN.heap] < MT.room || room < MT.room || goodPrice(s, U.id, k) <= p * gain || c.c < p * 2) return [];
   return [[k, Math.min(MT.take, room, Math.floor(S[MN.heap])), p]];
@@ -34,8 +34,8 @@ export function mineWants(s, c, t) {
 export function mineDeal(s, c, t, buy) {
   const m = mineAt(t); if (!m) return { sold: 0, took: 0 };
   const S = mineState(s, m); let sold = 0, took = 0;
-  for (const [k, n, p, i] of mineWants(s, c, t)) { c.g[k] -= n; if (!(c.g[k] > 0)) delete c.g[k]; S[i] = r1(S[i] + n); S[MN.purse] = r1(S[MN.purse] - n * p); c.c += n * p; sold += n; }
-  for (const [k, n0, p] of buy) { const n = Math.min(n0, Math.floor(S[MN.heap]), Math.floor(c.c / Math.max(0.1, p))); if (n <= 0) continue; c.g[k] = (c.g[k] | 0) + n; c.c -= n * p; S[MN.heap] = r1(S[MN.heap] - n); S[MN.purse] = r1(S[MN.purse] + n * p); took += n; }
+  for (const [k, n, p, i] of mineWants(s, c, t)) { c.g[k] -= n; if (!(c.g[k] > 0)) delete c.g[k]; S[i] = r1(S[i] + n); S[MN.purse] = r1(S[MN.purse] - n * p); c.c += n * p; sold += n; if (mineDeal.flow) mineDeal.flow(s, c, t.id, k, -n); }
+  for (const [k, n0, p] of buy) { const n = Math.min(n0, Math.floor(S[MN.heap]), Math.floor(c.c / Math.max(0.1, p))); if (n <= 0) continue; c.g[k] = (c.g[k] | 0) + n; c.c -= n * p; S[MN.heap] = r1(S[MN.heap] - n); S[MN.purse] = r1(S[MN.purse] + n * p); took += n; if (mineDeal.flow) mineDeal.flow(s, c, t.id, k, n); }
   if (sold || took) { S[MN.lone] = 0; s.events.push({ t: 'mine_cart', id: c.id, mine: m.key, sold, took, x: c.x, y: c.y, tick: s.tick }); }
   return { sold, took };
 }

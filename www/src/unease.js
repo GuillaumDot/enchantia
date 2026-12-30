@@ -37,7 +37,8 @@ export function showsOf(s, i, P0 = null) {
   const Pl = P0 || placeOf(s, n.gridX, n.gridY, P), w = wieldWhy(s, i);
   const lw = showsOf.law || ((a, b, c, l) => l); // la loi du bourg rend une lame ou un cercle plus ou moins grave (law_watch.lawShows)
   if (w === 'own' || w === 'threat') { const l = w === 'threat' ? Math.max(2, BLADE[Pl.k] | 0) : lw(s, 'blade', Pl, BLADE[Pl.k] | 0); if (l) out.push({ why: 'blade', lvl: l, line: w === 'threat' ? 'blade_threat' : 'blade_' + Pl.k }); }
-  if (riteReady(s, i)) { const l = lw(s, 'rite', Pl, RITE_LVL[Pl.k] | 0); if (l) out.push({ why: 'rite', lvl: l, line: isSacred(Pl.k) ? 'rite_holy' : 'rite' }); }
+  if (riteReady(s, i) || (s.wt && s.wt.spl && s.wt.spl[i] > s.tick)) { const l = lw(s, 'rite', Pl, RITE_LVL[Pl.k] | 0); if (l) out.push({ why: 'rite', lvl: l, line: isSacred(Pl.k) ? 'rite_holy' : 'rite' }); }
+  if (((s.ext[i] || {}).mrq || 0) >= 3 && Pl.k !== 'wild' && Pl.k !== 'lair' && Pl.k !== 'road') out.push({ why: 'rite', lvl: 1, line: 'mark' }); // les veines noires de la Nuit (mage_order.js)
   if (litOf(s, i)) { const t = oddTorch(s, n.gridX, n.gridY, Pl); if (t) out.push({ why: 'torch', lvl: t.lvl, line: t.why }); }
   return out;
 }
@@ -91,7 +92,7 @@ export function stepUnease(s, clk) {
   for (const k in S.cd) if (S.cd[k] <= s.tick) delete S.cd[k];
   if (S.log.length > 24) S.log.splice(0, S.log.length - 24);
   for (const k in (s.wld && s.wld.d) || {}) who.push(+k);
-  for (const k in s.rite || {}) who.push(+k);
+  for (const k in s.rite || {}) who.push(+k); for (const k in (s.wt && s.wt.spl) || {}) if (s.wt.spl[k] > s.tick) who.push(+k); else delete s.wt.spl[k]; // un sort vient d'être lancé (spell_out.js)
   for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.lit > s.tick) who.push(i); }
   let total = 0; const done = new Set();
   for (const i of who) {

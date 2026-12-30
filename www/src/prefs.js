@@ -4,7 +4,7 @@
 // combat…) est l'état d'une partie : jamais ici.
 //   readPrefs(old)    au lancement : ceux de l'appareil, à défaut ceux de la partie gardée (old = ses settings), sinon {} ;
 //   savePrefs(st)     à chaque réglage touché (ui_system.js) et quand on quitte le jeu (main.js).
-export const PREFS = Object.freeze(['sound', 'music', 'surround', 'haptic', 'hints', 'aids', 'gore', 'tier', 'shake', 'waves', 'cine', 'body', 'pickGame', 'touchOffset']);
+export const PREFS = Object.freeze(['sound', 'music', 'surround', 'haptic', 'hints', 'aids', 'gore', 'tier', 'shake', 'waves', 'cine', 'body', 'pickGame', 'touchOffset', 'souffle', 'sfRing']);
 const KEY = 'enchantia.prefs', box = () => { try { return globalThis.localStorage || null; } catch (e) { return null; } }; // stockage refusé (navigation privée) : on s'en passe
 const pick = (o) => { const r = {}; if (o && typeof o === 'object') for (const k of PREFS) if (/^(boolean|number)$/.test(typeof o[k])) r[k] = o[k]; return r; };
 

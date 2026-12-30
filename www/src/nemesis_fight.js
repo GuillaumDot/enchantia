@@ -26,7 +26,7 @@ export function fightOf(s, e) {
     if (e.t === 'hit' && d === s.playerIdx && !pa) F.hurt.add(a);
     if (!pa && !F.foe.has(a) && F.foe.has(d)) F.beside.add(a);
     if (F.foe.has(a) && !pd && !F.foe.has(d)) (F.vic[d] || (F.vic[d] = new Set())).add(a);
-  } else if (e.t === 'rout') F.routed.add(e.idx);
+  } else if (e.t === 'rout' || (e.t === 'yield' && !inParty(s, e.idx) && inParty(s, e.to))) F.routed.add(e.idx); // en fuite, ou à genoux et épargné
   else if (e.t === 'death') { F.dead.add(e.idx); if (e.by >= 0 && inParty(s, e.by)) F.slain.add(e.idx); }
   else if (e.t === 'combat_end') { s._nmf = null; return F; }
   return F;

@@ -13,8 +13,8 @@ export const RG_GEST = Object.freeze({ bow: ['bow_curt', 'bow', 'nod'], nod: ['n
   pity: ['nod_slow', 'shake_head'], beg: ['beg'], back: ['back_off'], envy: ['arms_crossed'], sniff: ['shake_head'], mock: ['laugh', 'taunt'],
   spit: ['spit', 'shake_head'], scorn: ['arms_crossed', 'shake_head'], retort: ['taunt', 'arms_crossed'], cower: ['back_off'], warn: ['arms_crossed', 'shake_head'], // warn : le guet devant une bête à crocs (beast_fear.js)
  
-  cheer: ['cheer', 'clap', 'nod'], thank: ['bow_deep', 'bow', 'nod'], praise: ['clap', 'nod', 'wave_low'] }); // les trois derniers : exploits, bonté, progrès (acclaim.js)
-const LOUD = { warn: 0, retort: 0, cower: 0, thank: 0, cheer: 1, praise: 1, spit: 1, mock: 1, beg: 1, bow: 2, admire: 2, wave: 2, pity: 2 };
+  cheer: ['cheer', 'clap', 'nod'], bet: ['count_coins', 'handshake', 'nod'], calm: ['calm_hands', 'back_off'], call: ['call_out', 'point'], gasp: ['gasp', 'cover_head', 'startle'], thank: ['bow_deep', 'bow', 'nod'], praise: ['clap', 'nod', 'wave_low'] }); // les trois derniers : exploits, bonté, progrès (acclaim.js)
+const LOUD = { calm: 0, call: 0, bet: 1, warn: 0, retort: 0, cower: 0, thank: 0, cheer: 1, praise: 1, spit: 1, mock: 1, beg: 1, bow: 2, admire: 2, wave: 2, pity: 2 };
 
 function react(ctx, s, r) {
   const [, w, i, k] = r, m = ctx.entityMeshes.get(w + 1), o = i >= 0 ? ctx.entityMeshes.get(i + 1) : null; if (!m || !m.visible) return null;
@@ -33,7 +33,7 @@ function barks(ctx, s, wave) {
   let n = 0;
   for (const [r, m] of wave) {
     const t = r[5]; if (!t || d2(m) > 900) continue;
-    showBark(ctx.barks, m, t, r[3] === 'retort' || r[3] === 'cower' || r[3] === 'warn', 0, r[2]); m.userData.talkT = 2.2; if (++n >= 2) break;
+    showBark(ctx.barks, m, t, r[3] === 'retort' || r[3] === 'cower' || r[3] === 'warn' || r[3] === 'call', 0, r[2]); m.userData.talkT = 2.2; if (++n >= 2) break;
   }
   if (n) F.barkT = 2 + ((hash2D(n, s.minute | 0, 7) >>> 0) % 3) * 0.4;
   return n;

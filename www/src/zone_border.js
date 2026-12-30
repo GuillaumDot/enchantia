@@ -86,7 +86,7 @@ function picket(s, R, ro, uid, p) { // la moitié de la garnison au plus, jamais
 
 export function stepBorders(s) {
   const R = s.w && s.w.rk; if (!R || !R.u) return 0; const kept = new Set(); let k = 0;
-  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || !e.bp) continue; if (e.unit === undefined) delete e.bp; else if (!e.m0 || !R.u[e.unit] || !R.u[e.unit].m) relieve(s, i, e); else kept.add(e.unit); }
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || !e.bp || e.pik) continue; if (e.unit === undefined) delete e.bp; else if (!e.m0 || !R.u[e.unit] || !R.u[e.unit].m) relieve(s, i, e); else kept.add(e.unit); }
   for (const uid of kept) { const t = townOf(s, R.u[uid].t); if (t && t.g[WOOD] >= BORDER.wood) t.g[WOOD] = Math.round((t.g[WOOD] - BORDER.wood) * 10) / 10; else R.u[uid].m[2] = s.day; } // le feu du poste brûle le bois du bourg : plus de bûches, on rentre
   if (kept.size >= BORDER.units) return 0;
   const ro = rosters(s, R), bad = (z) => { const v = zoneState(s, z); return v === ZSTATE.HELD || v === ZSTATE.CORRUPT ? 2 : v === ZSTATE.WILD ? 1 : 0; };

@@ -80,7 +80,7 @@ export function afterBlow(s, a, t, part, dmg, crit, lethal) {
   if (part === 1 && s.rng() < koChance(s, a, t, k, w, kind, hard)) ev.ko = knockOut(s, t, a, 0);
   if (!ev.ko && f >= BLOW.push && !beast) {
     const to = shoveInto(s, getNpc(s, a, A), getNpc(s, t, D), t);
-    if (!to.into) { setNpc(s, t, { gridX: to.x, gridY: to.y }); ev.back = 1; } else stun(s, t, 1); // contre un mur : il s'y cogne
+    if (to.into === 'drop') { shoveInto.tumble(s, t, to.x, to.y, a); ev.back = 1; } else if (!to.into) { setNpc(s, t, { gridX: to.x, gridY: to.y }); ev.back = 1; } else { stun(s, t, 1); if (to.into === 'wall' && shoveInto.crash) shoveInto.crash(s, a, t, to.x, to.y); } // contre un mur : il s'y cogne
   }
   if (!ev.ko && f >= BLOW.fall && (part === 0 || part >= 4) && s.rng() < f - BLOW.fall + 0.3) { stun(s, t, BODY.fallAp); s.events.push({ t: 'fall', idx: t, tick: s.tick }); ev.fell = 1; }
   if (afterBlow.more) afterBlow.more(s, a, t, ev); // le coup d'une bête légendaire (lgd_fight.js)

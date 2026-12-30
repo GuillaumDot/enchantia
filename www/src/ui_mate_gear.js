@@ -8,14 +8,14 @@ import { nameOf } from './interact_npc.js';
 import { petName } from './interact_beast.js';
 import { handWhy, handOver, dressMate, choicesFor, sparesOf } from './mate_gear.js';
 
-const N = {}, BEAST = MATH_CAPS.FLAGS.BEAST, SLOT = { weapon: ['Arme', 'sword'], off: ['Bouclier', 'shield'], head: ['Casque', 'helm_cap'], armor: ['Armure', 'leather'] };
+const N = {}, BEAST = MATH_CAPS.FLAGS.BEAST, SLOT = { weapon: ['Arme', 'sword'], off: ['Bouclier', 'shield'], head: ['Casque', 'helm_cap'], armor: ['Armure', 'leather'], bag: ['Sac', 'satchel'] };
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const icon = (parent, r) => { h('span', 'inv-ico', parent).innerHTML = iconSvg(r.icon, r.mat); };
 export const mateLabel = (s, i) => { const n = getNpc(s, i, N); return n.bitFlags & BEAST ? petName(n) : nameOf(n, s.ext[i]); };
 
 // La liste d'un emplacement, à la place de la fiche. back(message) : revenir à la fiche.
 export function gearPick(el, app, m, slot, back) {
-  const s = app.state, me = s.playerIdx, cur = s.ext[m].gear && s.ext[m].gear[slot], has = cur && cur !== 'fists', list = choicesFor(s, m, slot), main = slot === 'weapon' ? 'Dégâts' : 'Seuil';
+  const s = app.state, me = s.playerIdx, cur = s.ext[m].gear && s.ext[m].gear[slot], has = cur && cur !== 'fists', list = choicesFor(s, m, slot), main = slot === 'weapon' ? 'Dégâts' : slot === 'bag' ? 'Cases' : 'Seuil';
   el.replaceChildren(); const box = h('section', 'sh-box mg-pick', el);
   h('h4', '', box, `${SLOT[slot][0]} · ${mateLabel(s, m)}`); h('p', 'muted sh-tip', box, has ? `Porte : ${itemInfo(cur).label}` : slot === 'weapon' ? 'Se bat à mains nues' : 'Ne porte rien ici');
   const why = handWhy(s, me, m), rows = h('div', 'mg-rows', box);

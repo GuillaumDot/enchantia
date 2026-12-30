@@ -81,7 +81,7 @@ function birds(ctx, S, s, px, pz, dt) {
     if (st === 1 && d > FAR * 2) { b[o + 4] = 0; S.B.setMatrixAt(i, Z); continue; }
     let flap = 0.2, fold = 0.4, y;
     if (st === 1) { // posé : il picore
-      if (d < SMALL_GFX.fly) for (let j = 0; j < NB; j++) if (S.b[j * 8 + 4] === 1 && Math.hypot(S.b[j * 8] - b[o], S.b[j * 8 + 2] - b[o + 2]) < 4) { S.b[j * 8 + 4] = 2; S.b[j * 8 + 6] = 0; } // toute la volée part
+      if (d < SMALL_GFX.fly * (s.combat ? 3 : 1)) for (let j = 0; j < NB; j++) if (S.b[j * 8 + 4] === 1 && Math.hypot(S.b[j * 8] - b[o], S.b[j * 8 + 2] - b[o + 2]) < 4) { S.b[j * 8 + 4] = 2; S.b[j * 8 + 6] = 0; } // toute la volée part
       y = ground(ctx, b[o], b[o + 2]) + 0.04; flap = 0.8; fold = 0.45;
     } else if (st === 2) { // envol : loin du héros, en montant
       b[o + 6] += dt; const yaw = Math.atan2(dx, dz) + Math.sin(i) * 0.4; b[o + 3] = yaw; b[o] += Math.sin(yaw) * 7 * dt; b[o + 2] += Math.cos(yaw) * 7 * dt;

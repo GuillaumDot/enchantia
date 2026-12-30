@@ -91,7 +91,7 @@ export function envMods(s, ai, a, ti, d, w, res) {
   pen -= flankMods(s, a, d, ti, notes) + clingBack(s, ai, ti, notes); if (ranged) pen += weatherMods(s, a, d, w, notes); // de flanc, dans le dos ; vent de travers, brouillard
   const hurtArm = bodyOf(s, ai, a, BO).acc; if (hurtArm) { pen += hurtArm; notes.push(`Bras blessé −${hurtArm}`); }
   const ha = (cell(s, a.gridX, a.gridY) >> 12) & 3, hd = (cell(s, d.gridX, d.gridY) >> 12) & 3;
-  if (ha > hd) notes.push(`Hauteur +${C.HEIGHT}`);
+  if (ha > hd || (envMods.high && envMods.high(s, ai, ti, ranged))) notes.push(`Hauteur +${C.HEIGHT}`);
   return pen;
 }
 
@@ -116,6 +116,7 @@ export function shoveInto(s, a, d, ti, out = {}) {
   else {
     out.into = s.blocked && s.blocked(x, y, ti) ? 'wall' : '';
     for (let j = 0; j < s.npcCount; j++) { if (j === ti) continue; const n = getNpc(s, j, O); if (n.gridX === x && n.gridY === y && n.bitFlags & FL.ALIVE) { out.into = 'body'; out.other = j; break; } }
+    if (!out.into && shoveInto.drop && shoveInto.drop(s, d, x, y, ti)) out.into = 'drop'; // le bord d'une pente, le haut d'un rempart (sf_height.js)
   }
   return out;
 }
@@ -133,8 +134,8 @@ export function envPreview(s, idx, act, apLeft, res) {
   if (act.kind === 'shove') {
     res.ap = ENV.shoveAp; res.reason = reach(s, a, d, { ammo: null }); if (res.reason) return res;
     res.hit = clamp(10, 90, Math.round(55 + (a.bodyFitness - d.bodyFitness) / 5 + (a.level - d.level) * 2 - (guarding(s, t) ? 15 : 0) + (staggered(s, t) ? 15 : 0) - (big ? 30 : 0) + knackFx(s, idx, 'fists', 'acc'))); // bousculer : la main nue d'un novice ou d'un génie (knack.js)
-    const to = shoveInto(s, a, d, t); res.into = to.into; res.min = to.into === 'fire' ? 10 : to.into === 'wall' ? 6 : to.into === 'body' ? 3 : 0; res.max = to.into === 'fire' ? 17 : to.into === 'wall' ? 11 : to.into === 'body' ? 5 : 0;
-    res.notes.push({ fire: 'Dans le feu : brûlure', water: 'Vers l\'eau : déséquilibré', wall: 'Contre l\'obstacle : choc', body: 'Sur un autre combattant' }[to.into] || 'Recule d\'une case');
+    const to = shoveInto(s, a, d, t); res.into = to.into; res.min = to.into === 'fire' ? 10 : to.into === 'drop' ? 3 : to.into === 'wall' ? 6 : to.into === 'body' ? 3 : 0; res.max = to.into === 'fire' ? 17 : to.into === 'drop' ? 12 : to.into === 'wall' ? 11 : to.into === 'body' ? 5 : 0;
+    res.notes.push({ fire: 'Dans le feu : brûlure', water: 'Vers l\'eau : déséquilibré', wall: 'Contre l\'obstacle : choc', body: 'Sur un autre combattant', drop: 'Au bord de la pente : la chute' }[to.into] || 'Recule d\'une case');
   } else {
     res.ap = ENV.throwAp;
     if (dist > ENV.throwR) { res.reason = 'range'; return res; }
@@ -167,9 +168,10 @@ export function envExec(s, cb, slot, idx, act, pv) {
   }
   const to = shoveInto(s, a, d, t); let lethal = false;
   if (ts >= 0) { E.guard[ts] = 0; E.stun[ts] = to.into ? ENV.stun : ENV.stun - 1; }
-  s.events.push({ t: 'shove', a: idx, d: t, ok: true, into: to.into, tick: s.tick });
+  s.events.push({ t: 'shove', a: idx, d: t, ok: true, into: to.into, tick: s.tick }); if (to.into === 'wall' && shoveInto.crash) shoveInto.crash(s, idx, t, to.x, to.y); // l'étal, la caisse, le banc (sf_decor.js)
   if (!to.into) { if (cb && !leave(s, cb, t, to.x, to.y, idx)) return { ok: true, hit: true, kind: 'shove', into: '', lethal: true }; setNpc(s, t, { gridX: to.x, gridY: to.y, actionAnim: 3 }); } // arraché au contact des autres : chacun a son coup gratuit
-  if (pv.max) lethal = hurt(s, idx, t, roll(pv.min, pv.max), to.into);
+  if (to.into === 'drop') { if (cb && !leave(s, cb, t, to.x, to.y, idx)) return { ok: true, hit: true, kind: 'shove', into: 'drop', lethal: true }; shoveInto.tumble(s, t, to.x, to.y, idx); lethal = !(getNpc(s, t, O).bitFlags & FL.ALIVE); }
+  else if (pv.max) lethal = hurt(s, idx, t, roll(pv.min, pv.max), to.into);
   if (to.into === 'body' && to.other >= 0) hurt(s, idx, to.other, roll(2, 4), 'body');
   return { ok: true, hit: true, kind: 'shove', into: to.into, lethal };
 }

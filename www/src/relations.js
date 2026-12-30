@@ -66,7 +66,7 @@ export function muster(s, cx, cy, R, cap) {
   const flee = [], guards = [], abed = [];
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, B), f = n.bitFlags;
-    if (!(f & FL.ALIVE) || Math.abs(n.gridX - cx) > R || Math.abs(n.gridY - cy) > R || roomAt.apart(n.gridX, n.gridY, cx, cy)) continue;
+    if (!(f & FL.ALIVE) || Math.abs(n.gridX - cx) > R || Math.abs(n.gridY - cy) > R || roomAt.apart(n.gridX, n.gridY, cx, cy) || ((s.ext[i] || E0).peer && !(f & FL.HOSTILE))) continue; // un invité n'entre que s'il frappe (online_host.js)
     const j = joins(s, i);
     if (j === 1) { inn.push(i); if (sideOf(s, i, n) >= 2) foe++; }
     else if (f & FL.BEAST && f & FL.ASLEEP && Math.max(Math.abs(n.gridX - cx), Math.abs(n.gridY - cy)) <= REL.wake && packOf(s, i, n) >= 0) abed.push(i);
@@ -161,7 +161,7 @@ export function stillFighting(s, cb, out) {
   const p = [], h = [], me = Math.max(0, s.playerIdx);
   for (let k = 0; k < cb.n; k++) {
     const i = cb.slots[k], n = getNpc(s, i, B);
-    if (!(n.bitFlags & FL.ALIVE) || Math.abs(n.gridX - cb.cx) > out || Math.abs(n.gridY - cb.cy) > out || stillFighting.quit(cb, i)) continue;
+    if (!(n.bitFlags & FL.ALIVE || (i === s.playerIdx && stillFighting.lain && stillFighting.lain(s, cb))) || Math.abs(n.gridX - cb.cx) > out || Math.abs(n.gridY - cb.cy) > out || stillFighting.quit(cb, i)) continue;
     if (i !== me && foes(s, me, i)) { if (!(n.bitFlags & FL.FLEE)) h.push(i); } else p.push(i); // un fuyard ne compte plus (combat_ai.routed)
   }
   return p.some((a) => h.some((b) => foes(s, a, b))); // des ennemis entre eux : le héros rendu, le garde rancunier et le garde neutre ne se battent pas (combat sans fin)

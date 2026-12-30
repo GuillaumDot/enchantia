@@ -9,7 +9,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, dispatchIntent, hash2D } from './state.js';
 import { startLife } from './hero_start.js';
 import { interact, findInteraction } from './gameplay.js';
-import { equipItem, unequipSlot, useItem, dropItem } from './inventory.js';
+import { equipItem, unequipSlot, useItem, dropItem, setBelt, listInventory } from './inventory.js'; import { drawSet, setsOf } from './gear_sets.js'; import { openBag } from './bag_fit.js';
 import { craftRecipe } from './craft_book.js';
 import { strike } from './trade_deal.js';
 import { npcChoose } from './interact_npc.js';
@@ -24,7 +24,7 @@ import { learnPerk } from './disciplines.js';
 import { stitchWound } from './sewing.js';
 import { mendMarks } from './wounds.js';
 import { witnesses } from './repute.js';
-import { cryThief } from './pilfer_run.js';
+import { cryThief } from './pilfer_run.js'; import { draft } from './relations.js';
 import { REACT } from './npc_react.js';
 import { downOf } from './balance.js';
 
@@ -89,12 +89,15 @@ const DO = {
     return { text: interact(s, null, { ...it, opt: o.o || undefined }, G.i) || '', idx: it.idx, x: it.x, y: it.y };
   },
   hit(s, G, o) { // il charge : coups, garde et reddition sont ceux des habitants entre eux (npc_react.fight)
-    const t = o.idx, n = getNpc(s, G.i, N); if (!(t >= 0 && t < s.npcCount) || t === G.i || s.combat) return null; const q = getNpc(s, t, Q); if (!(q.bitFlags & FL.ALIVE) || cheb(n, q) > HOST.hit) return null;
+    const t = o.idx, n = getNpc(s, G.i, N); if (!(t >= 0 && t < s.npcCount) || t === G.i) return null; const q = getNpc(s, t, Q), cb = s.combat; if (!(q.bitFlags & FL.ALIVE) || cheb(n, q) > HOST.hit) return null;
+    if (cb) return q.bitFlags & FL.HOSTILE && [...cb.slots].slice(0, cb.n).includes(t) && draft(s, G.i) >= 0 ? { text: 'Tu te jettes dans la mêlée.', idx: t } : null; // son hôte se bat : il entre à ses côtés, ou reste à l'écart
     (s.react || (s.react = {}))[G.i] = { act: 'engage', tg: t, t: s.tick + REACT.engageT }; up(s, G.i);
     if (q.bitFlags & FL.CIVIL && !(q.bitFlags & (FL.HOSTILE | FL.BEAST))) { setNpc(s, G.i, { bitFlags: (getNpc(s, G.i, N).bitFlags & ~FL.CIVIL) | FL.HOSTILE }); s.ext[G.i].pout = now(s) + HOST.out; return { text: 'Tu frappes un habitant : te voilà hors la loi.', idx: t }; }
     return { text: '', idx: t };
   },
   equip: (s, G, o) => equipItem(s, G.i, o.key), strip: (s, G, o) => unequipSlot(s, G.i, o.slot), use: (s, G, o) => useItem(s, G.i, o.key), drop: (s, G, o) => dropItem(s, G.i, o.key, Math.max(1, o.n | 0)),
+  belt: (s, G, o) => (o.j === 0 || o.j === 1) && (!o.key || listInventory.owned(s, G.i, o.key) > 0) ? setBelt(s, G.i, o.j, o.key || null) : null, tile: (s, G, o) => ({ ok: openBag.move(s, G.i, o.key, o.j | 0, o.x | 0, o.y | 0) }), // ceinture ; place dans le sac
+  set: (s, G, o) => (o.j === undefined ? (setsOf.keep(s, G.i), { ok: true }) : o.slot ? drawSet.put(s, G.i, o.j | 0, o.slot, o.key || '') : drawSet.at(s, G.i, o.j | 0)), // les trois jeux d'armes (gear_sets.js)
   perk: (s, G, o) => (learnPerk(s, G.i, o.key) ? { ok: true } : null), stitch: (s, G) => stitchWound(s, G.i), mend: (s, G) => ({ ok: mendMarks(s, G.i, s.ext[G.i].inv).n > 0 }),
   make: (s, G, o) => as(s, G.i, () => craftRecipe(s, G.i, o.id, o.vi | 0, Math.max(1, Math.min(20, o.n | 0)))),
   deal(s, G, o) { return near(s, G, o.idx) && o.B && o.B.take && o.B.give ? { ...as(s, G.i, () => strike(s, o.idx, { take: count(o.B.take), give: count(o.B.give) })), idx: o.idx } : null; },

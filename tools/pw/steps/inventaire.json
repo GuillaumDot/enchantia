@@ -1,0 +1,15 @@
+[
+  {"at": [40, 52], "hour": 11, "wait": 14, "eval": "(() => { const me = s.playerIdx, E = s.ext[me]; for (const k of ['sets', 'seta', 'gp', 'bg', 'bt', 'nosac']) delete E[k]; E.gear = { weapon: 'sword_iron', off: 'shield_wood', armor: null, bag: 'pack' }; E.inv = { sword_iron: 1, shield_wood: 1, pack: 1, bow_wood: 1, arrow: 20, bread: 3, mail_iron: 1, helm_nasal: 1, bandage: 2, bigpack: 1, log: 2 }; s.items = s.items.filter((x) => x.owner !== me); window.T = (q) => { const b = document.querySelector(q); if (!b) return 'pas de ' + q; const r = b.getBoundingClientRect(), o = { bubbles: true, pointerId: 1, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; b.dispatchEvent(new PointerEvent('pointerdown', o)); b.dispatchEvent(new PointerEvent('pointerup', o)); b.click(); return 'ok'; }; window.B = (t) => { const b = [...document.querySelectorAll('.dv-btns button')].find((x) => x.textContent === t); if (!b) return 'pas de bouton ' + t + ' : ' + [...document.querySelectorAll('.dv-btns button')].map((x) => x.textContent); b.click(); return JSON.stringify(E.gear); }; return E.gear.bag; })()"},
+  {"win": "inv"},
+  {"wait": 2, "shot": "OUT/inv_1.png", "eval": "document.querySelector('.dv-top').innerText.replace(/\\n/g, ' ')"},
+  {"eval": "[T('[data-drag=\"helm_nasal\"]'), B('Porter')]"},
+  {"wait": 0.5, "eval": "[T('[data-drag=\"mail_iron\"]'), B('Porter')]"},
+  {"wait": 0.5, "eval": "[T('[data-drag=\"bigpack\"]'), B('Porter')]"},
+  {"wait": 0.5, "eval": "[T('[data-set=\"1\"]'), JSON.stringify(s.ext[s.playerIdx].gear), document.querySelector('.dv-top').innerText.replace(/\\n/g, ' ')]"},
+  {"wait": 1, "shot": "OUT/inv_2.png", "eval": "JSON.stringify(s.ext[s.playerIdx].inv)"},
+  {"eval": "import('./src/ui_menus.js').then((U) => { U.openWindow(app, null); app.ctx.zoomT = 2.2; return 'fermé'; })"},
+  {"wait": 5, "shot": "OUT/inv_3.png", "eval": "import('./src/bag_fit.js').then((B) => { const o = {}; for (let i = 0; i < s.npcCount; i++) { const k = B.bagOf(s, i) || 'sans'; o[k] = (o[k] | 0) + 1; } return JSON.stringify(o); })"},
+  {"eval": "import('./src/gear_sets.js').then((G) => { let n = 0, two = 0, ex = ''; for (let i = 0; i < s.npcCount; i++) { if (i === s.playerIdx) continue; const L = G.setsOf(s, i); if (L.length) n++; if (L.length > 1) { two++; ex = ex || L.map((x) => x.fr).join(' | '); } } return `${n} PNJ armés, ${two} avec une arme de rechange, ex. ${ex}`; })"},
+  {"win": "disc"},
+  {"wait": 2, "shot": "OUT/inv_4.png", "eval": "document.querySelector('.cp-next').innerText"}
+]

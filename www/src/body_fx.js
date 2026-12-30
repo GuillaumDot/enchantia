@@ -10,7 +10,7 @@ import { getNpc, hash2D } from './state.js';
 import { opinionOf, toneOf } from './npc_bonds.js'; import { toneFor } from './repute.js';
 import { beatAt, listenBeat, noticeOf } from './body_lang.js';
 import { chatLook, feedFocusFx } from './body_focus.js';
-import { startle } from './react_fx.js'; import { faceToward } from './loco.js';
+import { startle } from './react_fx.js'; import { playAction } from './anim3d.js'; import { faceToward } from './loco.js';
 import { stepNear } from './duo_near.js';
 import { stepHeroWait } from './wait_anim.js';
 
@@ -54,9 +54,10 @@ export function feedBodyFx(app, ev) {
   feedFocusFx(app, ev); // approche et rencontre entre gens : ils se regardent (body_focus.js)
   let n = 0;
   for (const e of ev) {
-    const kind = e.t === 'hit' ? (e.crit ? 'crit' : e.dmg > 0 ? 'hit' : '') : e.t === 'miss' ? 'miss' : e.t === 'death' && !e.late ? 'death' : /^(behead|sever|down)$/.test(e.t) ? e.t : e.t === 'climb_fall' || e.t === 'fall' ? 'fall' : '';
+    if (e.t === 'sf_rear') { const m = meshOf(app, e.idx); if (m) playAction(m, 'threat'); continue; } // un combat tout près : le cheval se cabre (sf_crowd.js)
+    const kind = e.t === 'hit' ? (e.crit ? 'crit' : e.dmg > 0 ? 'hit' : '') : e.t === 'miss' ? 'miss' : e.t === 'death' && !e.late ? 'death' : /^(behead|sever|down)$/.test(e.t) ? e.t : e.t === 'climb_fall' || e.t === 'fall' ? 'fall' : e.t === 'scuffle' || (e.t === 'fray' && e.k === 'hit') ? 'hit' : '';
     if (!kind) continue;
-    const who = e.t === 'hit' || e.t === 'miss' ? e.d : e.idx, by = e.t === 'hit' || e.t === 'miss' ? e.a : e.by, m = meshOf(app, who); if (!m) continue;
+    const duo = /^(hit|miss|scuffle|fray)$/.test(e.t), who = duo ? e.d : e.idx, by = duo ? e.a : e.by, m = meshOf(app, who); if (!m) continue;
     const x = m.position.x, z = m.position.z, near = L ? L.near : [];
     for (let j = -1; j < near.length; j++) {
       const i = j < 0 ? s.playerIdx : near[j].i, w = j < 0 ? meshOf(app, i) : near[j].mesh; if (!w || i === who || i === by) continue;

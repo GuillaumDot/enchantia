@@ -35,8 +35,9 @@ export function townNeed(s, id) {
     if (o.g < 0 && Q.t[id] && Q.t[id][1] >= 0) { const g = I.G.get(Q.t[id][1]), i = homeOf(s, Q.t[id][1]); if (g) { o.g = g.id; o.x = g.x; o.y = g.y; } else if (i >= 0) { o.x = s.w.zn.f[i][FI.X]; o.y = s.w.zn.f[i][FI.Y]; } }
   }
   if (s.w && s.w.dpl) { const f = tiesWith(s, id).filter((x) => x.rank <= -2); o.sc += f.length * NEED_M.feud; if (f.length && !o.why) { o.why = 'feud'; o.x = SETTLEMENTS[f[0].id].x; o.y = SETTLEMENTS[f[0].id].y; } }
-  if (o.sc > 0) o.sc -= armyAt(s, T.x, T.y, T.r + 8) * NEED_M.soldier; o.sc = Math.max(0, Math.round(o.sc)); return o;
+  for (const f of townNeed.more) f(s, id, o); if (o.sc > 0) o.sc -= armyAt(s, T.x, T.y, T.r + 8) * NEED_M.soldier; o.sc = Math.max(0, Math.round(o.sc)); return o;
 }
+townNeed.more = []; // la guerre (war_day.js) : f(s, id, o) ajoute à o.sc et dit pourquoi (o.why, o.x, o.y)
 // Ce que la caisse du bourg peut y mettre : jamais ce dont ses gens ont besoin.
 export const canPay = (s, id) => { const t = townOf(s, id); return t ? Math.max(0, Math.floor((t.c - (t.pop || 0) * NEED_M.keep) * NEED_M.part)) : 0; };
 
