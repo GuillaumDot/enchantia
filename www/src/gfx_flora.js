@@ -14,7 +14,7 @@ import { wildCell } from './wild.js'; import { natureCut, seasonLeaf } from './g
 import { roadWeeds, waterFlora, saplingOf } from './gfx_flora_wild.js'; import { groundFlora } from './gfx_flora_meadow.js';
 import { edgeFlora } from './gfx_flora_edge.js'; import { lowBiome } from './flora_kind.js'; import { floraCap } from './flora_cap.js';
 import { featAt, featCode, FEAT, FC } from './biome_feat.js'; import { getCell } from './grid.js';
-import { groundSmooth } from './loco.js';
+import { groundSmooth } from './loco.js'; import { soilAt } from './soil.js';
 import { bumpReg, bumpReset, bumpAdd } from './bumps.js';
 
 // [nom, clé glb | null, max instances, vent, ombre portée, tramage feuillage, repli si calque à cartes (Bloc 4)]
@@ -129,8 +129,9 @@ export function addFloraCell(ctx, seed, x, y, v, top) {
     else put(ctx, BUSH[(hc(x, y, 16) * 3) | 0], x, y, gy, 3, 0.8 + h1 * 0.7, 0.7 + h2 * 0.6, 0.8 + h3 * 0.6, jx, jz, seasonLeaf(_c.setRGB(dark * (0.85 + h3 * 0.3), dark * (0.9 + h1 * 0.2), dark * 0.9), ctx.grid.fs | 0, h2, false));
   }
   if (surf === 3 || surf === 6) { // affleurements rocheux
-    if (h1 < 0.4) put(ctx, 'rock', x, y, gy - 0.1, 4, 0.45 + h2 * 0.5, 0.4 + h3 * 0.6, 0.45 + h3 * 0.4, jx, jz, _c.setScalar(0.85 + h2 * 0.3));
-    else if (h1 < 0.75) put(ctx, 'pebble', x, y, gy, 5, 1 + h2, 1, 1 + h3, jx, jz, _w);
+    const q = soilAt.stones(seed, x, y) * 0.8 + b.s * 0.35, big = 0.55 + q * 0.75 + (h2 > 0.86 ? 0.55 : 0); // éboulis : des amas, un gros bloc entouré de petits, et de la dalle nue entre eux ; plus dru sur les pentes
+    if (h1 < q * 0.8) put(ctx, 'rock', x, y, gy - 0.1 * big, 4, (0.35 + h2 * 0.45) * big, (0.3 + h3 * 0.55) * big, (0.35 + h3 * 0.4) * big, jx * 1.7, jz * 1.7, _c.setScalar(0.85 + h2 * 0.3));
+    else if (h1 < 0.12 + q * 1.1) put(ctx, 'pebble', x, y, gy, 5, 0.8 + h2 * 1.2, 1, 0.8 + h3 * 1.2, jx * 1.7, jz * 1.7, _w);
     return rel;
   }
   if (surf === 9 || surf === 2) { // dalles de ville nettes, route et son gravier ; lieu délaissé : les herbes reprennent

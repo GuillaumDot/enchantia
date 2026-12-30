@@ -20,7 +20,7 @@ import { r1 } from './zone_ledger.js';
 import { chiefMind, AIM } from './chief.js';
 import { sour } from './clans.js';
 import { PH, OST, ostW, ostAt, ostsOf, menOf, powerOf, nowMin, grip, loose } from './ost.js';
-import { fileOf, lie, stride, nightAt, daysLeft, rest } from './ost_march.js';
+import { fileOf, lie, stride, nightAt, daysLeft, rest } from './ost_march.js'; import { walkPath } from './wr_roads.js';
 import { engage, battle, hurt, homeward, inFight } from './battle.js';
 
 const N = {}, roll = (s, a, b) => ((hash2D(a, b, s.seed ^ 0x51e6) >>> 0) % 1000) / 1000, hourOf = (s) => (s.minute / 60) | 0;
@@ -36,16 +36,23 @@ export function gatePv(s, g) { const O = ostAt(s), v = O && O.gt[gKey(g)]; retur
 export const besieger = (s, id) => ostsOf(s).find((o) => o.ph === PH.camp && o.to === id) || null;
 export function gatePoint(g, r) { const T = SETTLEMENTS[g.town], dx = g.x - T.x, dy = g.y - T.y, d = Math.hypot(dx, dy) || 1; return [Math.round(g.x + dx / d * r), Math.round(g.y + dy / d * r)]; } // r > 0 dehors, r < 0 dedans
 
-// Où camper devant le bourg T en venant de (fx, fy) : [x, y, porte], sol plat et dégagé, loin des murs et de la chaussée.
+// Où camper devant le bourg T en venant de (fx, fy) : [x, y, porte], sol plat et dégagé, loin des murs et de la chaussée, à pied sec depuis la porte (sinon la campagne échoue sans fin).
+// L'eau compte même gelée : le camp doit tenir après le dégel. Un camp gardé est relu avant d'être rendu (un pont tombé depuis).
 export function siegeSpot(s, T, fx, fy) {
-  const M = transientOf(s), C = M.sgz || (M.sgz = {}), key = T.id + ':' + Math.round(fx / 64) + ':' + Math.round(fy / 64); if (C[key]) return C[key]; const was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true); let out = null, bd = 1e9;
+  const M = transientOf(s), C = M.sgz || (M.sgz = {}), key = T.id + ':' + Math.round(fx / 64) + ':' + Math.round(fy / 64), water = (x, y) => (s.cellAt(x, y) & 15) === 4, away = (x, y) => !T.walls.some((w) => Math.hypot(w.x - x, w.y - y) < 13);
+  const dry = (g, x, y) => { if (water(x, y)) return false; const p = walkPath(Math.round(g.x), Math.round(g.y), x, y); for (let j = 0; j < p.length; j += 2) if (water(p[j], p[j + 1])) return false; return true; };
+  const hit = C[key], hg = hit && gateById(hit[2]); if (hg && dry(hg, hit[0], hit[1])) return hit; const was = s.grid.sparse; if (!was) getCell.sparse(s.grid, true); let out = null, bd = 1e9;
   const G = GATES.filter((g) => g.town === T.id && g.cells.length > 2), L = (G.length ? G : GATES.filter((g) => g.town === T.id)).sort((a, b) => Math.hypot(a.x - fx, a.y - fy) - Math.hypot(b.x - fx, b.y - fy));
-  L.forEach((g, q) => { const a0 = Math.atan2(g.y - T.y, g.x - T.x); for (let r = 14; r <= 34; r += 4) for (let k = -3; k <= 3; k++) {
-    const x = Math.round(g.x + Math.cos(a0 + k * 0.2) * r), y = Math.round(g.y + Math.sin(a0 + k * 0.2) * r); if (townCell(x, y) !== TC.NONE || !checkClearance(s.grid, x, y, 4) || !checkClearance(s.grid, x + 6, y - 1, 1) || roadNear(x, y).d < 3 || T.walls.some((w) => Math.hypot(w.x - x, w.y - y) < 13)) continue;
-    let lo = 1e9, hi = -1e9; for (let m = 0; m < 9; m++) { const [px, py] = m ? campSpot.bed({ x, y }, m - 1) : [x, y], h = heightAt(s.grid, px, py); lo = Math.min(lo, h); hi = Math.max(hi, h); } const v = (hi - lo) * 8 + r + q * 12; if (v < bd) { bd = v; out = [x, y, g.id]; }
+  const ring = (r0) => L.forEach((g, q) => { const a0 = Math.atan2(g.y - T.y, g.x - T.x); for (let r = r0; r <= r0 + 20; r += 4) for (let k = -3; k <= 3; k++) {
+    const x = Math.round(g.x + Math.cos(a0 + k * 0.2) * r), y = Math.round(g.y + Math.sin(a0 + k * 0.2) * r); if (townCell(x, y) !== TC.NONE || !checkClearance(s.grid, x, y, 4) || !checkClearance(s.grid, x + 6, y - 1, 1) || roadNear(x, y).d < 3 || !away(x, y)) continue;
+    let lo = 1e9, hi = -1e9; for (let m = 0; m < 9; m++) { const [px, py] = m ? campSpot.bed({ x, y }, m - 1) : [x, y], h = heightAt(s.grid, px, py); lo = Math.min(lo, h); hi = Math.max(hi, h); } const v = (hi - lo) * 8 + r + q * 12; if (v < bd && dry(g, x, y)) { bd = v; out = [x, y, g.id]; }
   } });
-  if (!was) getCell.sparse(s.grid, false); if (!out && L.length) { const c = campSpot(s, T, L[0].x, L[0].y, 3) || gatePoint(L[0], 18); out = [c[0], c[1], L[0].id]; } return (C[key] = out);
+  const spot = (g, ram) => { const c = campSpot(s, T, g.x, g.y, 3); return c && dry(g, c[0], c[1]) && (!ram || checkClearance(s.grid, c[0] + 6, c[1] - 1, 1)) ? [c[0], c[1], g.id] : null; }, front = (g) => { const c = gatePoint(g, 18); return !s.blocked(c[0], c[1]) && dry(g, c[0], c[1]) ? [c[0], c[1], g.id] : null; };
+  ring(14); if (!out && L.length) out = spot(L[0], 1); if (!out) ring(34); for (const g of L) if (!out) out = spot(g, 0) || front(g); // près de la porte ; le pré des compagnies ; plus loin (54 cases au plus) ; puis droit devant la porte, même sur un sol encombré
+  if (!out && L.length) { const e = L[0], p = walkPath(Math.round(e.x), Math.round(e.y), Math.round(fx), Math.round(fy)), far = (x, y) => Math.hypot(x - e.x, y - e.y) >= 18 && Math.hypot(x - T.x, y - T.y) >= T.r + 13 && away(x, y); let j = 0; while (j < p.length - 2 && !far(p[j], p[j + 1])) j += 2; out = [p[j], p[j + 1], e.id]; } // en dernier recours sur la route, hors des murs
+  if (!was) getCell.sparse(s.grid, false); return (C[key] = out);
 }
+
 
 // Crochet de ward_gate.gateOpenNow : une porte brisée ne ferme plus ; un bourg assiégé n'ouvre à personne.
 export function gateHeld(s, g) { const O = ostAt(s); if (!O) return null; if (O.gt[gKey(g)] <= 0) return true; const o = besieger(s, g.town); return o ? !!(o.so || (o.as && o.tr !== undefined && o.z[2] === g.id)) : null; }

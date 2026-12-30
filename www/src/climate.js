@@ -51,7 +51,7 @@ export const frozen = (s) => (s.w ? s.w.cl.ice >= CLIMATE.thin : s.season === 1)
 // La prise est inégale d'une case à l'autre : au début du gel et au redoux, la rivière se traverse par plaques.
 export function iceAt(s, x, y, v) {
   if (iceAt.spell && s.frz && iceAt.spell(s, x, y)) return 2; // un pont de gel (spell_out.js)
-  const W = s.w; if (!W || W.cl.ice <= 0) return 0;
+  const W = s.w; if (!W || !W.cl || W.cl.ice <= 0) return 0;
   if (v === undefined) v = s.cellAt ? s.cellAt(x, y) : 0;
   if ((v & 15) !== 4 || !((v >> 17) & 7)) return 0;
   const hole = s.wt && s.wt.holes.get(x * 4096 + y); if (hole > s.tick) return 0; // trou ouvert par un être passé au travers
