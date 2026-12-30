@@ -12,6 +12,7 @@ import { tradeOf } from './livelihood.js';
 import { transientOf } from './climate.js';
 import { townIds } from './amity.js';
 import { mercAt } from './merc.js';
+import { townNeed } from './merc_need.js';
 import { holdOf } from './power_flow.js';
 import { chiefMind } from './chief.js';
 import { moodsOf, sour, clanWhy } from './clans.js';
@@ -60,8 +61,9 @@ export function warsDay(s) {
 warsDay.more = []; warsDay.fight = null;
 
 export function installWarDay() {
-  if (!wants.more.includes(call)) wants.more.push(call); if (!clanWhy.more.includes(feel)) clanWhy.more.push(feel);
+  if (!wants.more.includes(call)) wants.more.push(call); if (!townNeed.more.includes(swords)) townNeed.more.push(swords); if (!clanWhy.more.includes(feel)) clanWhy.more.push(feel);
 }
+function swords(s, id, o) { const q = quarrelOf(s, id), foe = foesOf(s, id)[0] ?? (q && q[W.st] === 2 ? (q[0] === id ? q[1] : q[0]) : -1), T = SETTLEMENTS[foe]; if (!T) return; o.sc += foesOf(s, id).length ? 22 : 14; o.why = 'war'; o.x = T.x; o.y = T.y; o.g = -1; } // en guerre, on loue des épées, et les deux camps enchérissent
 function call(s, id, m, add) { const q = quarrelOf(s, id); if (q && q[W.st] >= 2 || foesOf(s, id).length) add(DEC.levy, 9 + m.war * 2 - (sour(s, id, 1) ? 3 : 0)); } // un bourg menacé arme des bras avant tout le reste
 function feel(s, id, c, add) { // au premier jour on acclame, au trentième on compte les absents
   const F = foesOf(s, id); if (!F.length) return; const w = warsOf(s).find((x) => x[0] === id || x[1] === id || x[W.A].includes(id) || x[W.B].includes(id)), d = s.day - w[W.d], hot = d < 5;

@@ -54,6 +54,13 @@ export function send(s, from, to, kind, by = -1) {
   return v;
 }
 
+// Le héros prend le message des mains de l'émissaire, tant qu'il n'est pas loin (12 cases du bourg) : la mission, et le présent, passent à lui.
+send.take = (s, from) => {
+  const D = tiesOf(s), v = missionFrom(s, from), me = s.playerIdx, T = SETTLEMENTS[from]; if (!v || v[6] || v[0] === me || missionOf(s, me)) return null; const n = getNpc(s, v[0], N); if (cheb(realX(n.gridX), n.gridY, T.x, T.y) > (T.r | 0) + 12) return null;
+  const g = Math.min(v[7] | 0, n.copper | 0); setNpc(s, v[0], { copper: (n.copper | 0) - g }); const h = getNpc(s, me, N), w = [me, h.entityId, v[2], v[3], v[4], s.day, 0, g, 1]; setNpc(s, me, { copper: (h.copper | 0) + g }); D.m = D.m.map((q) => (q === v ? w : q)); return w;
+};
+send.free = (s, from) => { const v = missionFrom(s, from), T = SETTLEMENTS[from]; if (!v || v[6] || v[0] === s.playerIdx || missionOf(s, s.playerIdx)) return null; const n = getNpc(s, v[0], N); return cheb(realX(n.gridX), n.gridY, T.x, T.y) <= (T.r | 0) + 12 ? v : null; }; // ce message-là peut encore lui être confié
+
 // But du cerveau commun (mind_goals.chooseGoal.more) : tant que la mission court, l'émissaire y retourne dès qu'il est libre.
 export function envoyGoal(s, i) {
   const v = missionOf(s, i); if (!v || i === s.playerIdx) return null;

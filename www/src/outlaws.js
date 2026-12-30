@@ -42,9 +42,9 @@ export function stepOutlawsMinute(s) {
   const hour = s.minute / 60; if (hour < 6 || hour >= 19) return 0;
   const R = s.w.cz.g, I = groupsOf(s); let k = 0;
   for (const g of I.G.values()) {
-    const r = R[g.id]; if (!r || r.k !== 'band' || r.st === 'racket' || !r.w || r.lay > s.day || g.ad < 2 || g.near || inView(s, r.w[0], r.w[1])) continue;
-    if ((r.a && r.a[0] === s.day) || (r.f >= g.n * OUTLAW.larder * 0.6 * lawOf(s, g.lead).raid && (r.c | 0) >= 20)) continue; // un coup par jour au plus, et seulement quand le garde-manger se vide (plus tôt dans un pays occupé, bien plus tard dans un pays pacifié)
-    for (const c of cartsOf(s)) if (c.st === 0 && c.rb !== s.day && !c.esc && Math.max(Math.abs(c.x - r.w[0]), Math.abs(c.y - r.w[1])) <= OUTLAW.near) { if (dares(s, c, (hash2D(c.id, g.id, s.day) >>> 0) % 100)) { c.rb = s.day; startRush(s, c); s.events.push({ t: 'cart_dash', id: c.id, idx: c.drv, x: c.x, y: c.y, tick: s.tick }); break; } rob(s, c, g, r); k++; break; } // un roulier hardi force le passage (cart_rush.js) // c.esc : escorte (fil royaume)
+    const r = R[g.id]; if (!r || r.k !== 'band' || r.st === 'racket' || !r.w || r.lay > s.day || g.ad < 2 || g.near || inView(s, r.w[0], r.w[1])) continue; const D = stepOutlawsMinute.deal ? stepOutlawsMinute.deal(s, g.id) : null; // un maire les paie (power_band.js)
+    if ((r.a && r.a[0] === s.day) || (!(D && D[1] === 1) && r.f >= g.n * OUTLAW.larder * 0.6 * lawOf(s, g.lead).raid && (r.c | 0) >= 20)) continue; // un coup par jour au plus, et seulement quand le garde-manger se vide (plus tôt dans un pays occupé, bien plus tard dans un pays pacifié)
+    for (const c of cartsOf(s)) if (c.st === 0 && c.rb !== s.day && !c.esc && !(D && c.own === D[0]) && Math.max(Math.abs(c.x - r.w[0]), Math.abs(c.y - r.w[1])) <= OUTLAW.near) { if (dares(s, c, (hash2D(c.id, g.id, s.day) >>> 0) % 100)) { c.rb = s.day; startRush(s, c); s.events.push({ t: 'cart_dash', id: c.id, idx: c.drv, x: c.x, y: c.y, tick: s.tick }); break; } rob(s, c, g, r); k++; break; } // un roulier hardi force le passage (cart_rush.js) // c.esc : escorte (fil royaume)
   }
   return k;
 }
@@ -57,7 +57,7 @@ function eat(s, g, r) { // repas pris au garde-manger de la bande
 }
 
 function racket(s, g, r, h) { // la nuit, la bande descend sur un hameau : vivres et pièces ; une muraille et des gardes la font payer
-  const T = SETTLEMENTS[r.t[1]], t = T && townOf(s, T.id); if (!t || inView(s, T.x, T.y, 10)) return;
+  const T = SETTLEMENTS[r.t[1]], t = T && townOf(s, T.id), D = stepOutlawsMinute.deal ? stepOutlawsMinute.deal(s, g.id) : null; if (!t || inView(s, T.x, T.y, 10) || (D && D[0] === T.id)) return;
   if (guarded(s, T)) { retarget(s, g, r); return; } // des soldats sont venus se poster : la bande cherche ailleurs
   let took = 0, want = Math.max(0, g.n * OUTLAW.larder - r.f);
   for (const k of FOOD) { const q = Math.min(t.g[k] * OUTLAW.racket, want - took); if (q > 0.5) { t.g[k] = r1(t.g[k] - q); took += q; } }
@@ -114,7 +114,7 @@ export function stepOutlawsDay(s, I, R) {
     if (r.k === 'band') {
       const idle = !r.a || s.day - r.a[0] > 4;
       if (r.st === 'roam' && s.day - r.d >= 1) setState(s, g.id, r.t && r.t[0] === 't' ? 'racket' : 'ambush');
-      else if ((idle && s.day - r.d > 4) || r.h >= 2) retarget(s, g, r);
+      else if (((idle && s.day - r.d > 4) || r.h >= 2) && !((stepOutlawsMinute.deal && stepOutlawsMinute.deal(s, g.id)) || [])[1]) retarget(s, g, r);
       const H = [...I.G.values()].find((q) => R[q.id] && R[q.id].k === 'hold');
       if (H && r.c >= 10) { const p = Math.floor(r.c * OUTLAW.tithe); r.c -= p; R[H.id].c = (R[H.id].c | 0) + p; } // la dîme au repaire
     }

@@ -32,7 +32,7 @@ export function lackOf(s, id) {
   const out = [], add = (k, sev, days) => out.push({ k, sev, days });
   const m = kindOf(id) === 'camp' ? mineAt(id) : null;
   if (m) { const S = mineState(s, m); if (S[MN.food] < 8) add(G.bread, S[MN.food] < 2 ? 2 : 1, r1(S[MN.food] / 4)); if (S[MN.timber] < 3) add(G.wood, 1, 0); if (S[MN.tools] < 1) add(G.tool, 1, 0); return out; }
-  const t = kindOf(id) === 'town' ? townOf(s, id) : null; if (!t || !t.pop) return out;
+  if (id >= 100 && lackOf.camp) { for (const k of lackOf.camp(s, id)) add(k, 1, 0); return out; } const t = kindOf(id) === 'town' ? townOf(s, id) : null; if (!t || !t.pop) return out;
   const f = daysOf(s, id), w = daysOf(s, id, G.wood);
   if (t.want >= 1 || f < LACK.food[1]) add(G.bread, t.want >= 1 || f < LACK.food[0] ? 2 : 1, f);
   if (t.cold >= 1 || w < LACK.wood[1]) add(G.wood, t.cold >= 1 || w < LACK.wood[0] ? 2 : 1, w);
@@ -56,7 +56,7 @@ blockOf.more = []; // embargos, blocus, guerres : f(s, a, b) -> [cause, par qui]
 function local(s, id, k) {
   const c = kindOf(id) === 'camp' ? campOf(id) : null;
   if (c) { for (const f of local.more) { const r = f(s, id, k); if (r) return r; } if (heldBy(s, c.key)) return ['held', id]; const m = mineAt(id); if (m) { const S = mineState(s, m); return S[MN.shut] > s.day ? ['shut', id] : S[MN.food] < 1 ? ['hunger', id, G.bread] : S[MN.tools] < 1 ? ['tools', id, G.tool] : null; } return null; }
-  const t = townOf(s, id), T = SETTLEMENTS[id]; if (!t || !t.pop) return ['empty', id];
+  const t = townOf(s, id), T = SETTLEMENTS[id]; if (!t || !t.pop) return ['empty', id]; for (const f of local.more) { const r = f(s, id, k); if (r) return r; }
   if (k === G.tool) return hasForge(s, id) && t.g[8] < 1 ? ['iron', id, G.iron] : null;
   if (k === G.iron) return !hasForge(s, id) ? null : t.g[7] < 2 ? ['ore', id, G.ore] : t.g[12] < 1 && t.g[5] < 1 ? ['coal', id, G.coal] : null;
   if (k === G.ore || k === G.coal) { const m = MINES.find((q) => q.town === id && goodOf(q) === k); if (m) return mineState(s, m)[MN.shut] > s.day ? ['shut', id] : t.g[9] < 1 ? ['tools', id, G.tool] : null; }
@@ -64,7 +64,7 @@ function local(s, id, k) {
   if (k < 4 && T.spots && T.spots.harbor && frozen(s)) return ['ice', id];
   return null;
 }
-local.more = []; // grève d'un camp (power_camp.js)
+local.more = []; // grève d'un camp, outils que le patron n'envoie plus (power_camp.js), rafle (econ_war.js) : [cause, par qui, bien suivant, chez qui]
 chainOf.local = local.more;
 
 // Du manque à sa cause : on demande d'abord à qui livrait (le courant se souvient), puis à ce qui se passe sur place, et on remonte.
@@ -73,7 +73,7 @@ export function chainOf(s, id, k, seen = new Set()) {
   while (out.length < LACK.depth && !seen.has(at * 100 + g)) {
     seen.add(at * 100 + g); const F = flowsOf(s, at).filter((f) => (g < 4 ? f.k < 4 : f.k === g)); let step = null, next = null;
     for (const f of F.slice(0, 3)) { const b = blockOf(s, f.id, at); if (b) { step = { id: at, k: g, why: b[0], from: f.id, by: b[1] }; break; } } // un fournisseur ne peut plus passer
-    if (!step) { const L = local(s, at, g); if (L) { step = { id: at, k: g, why: L[0], from: -1, by: L[1] }; if (L[2] !== undefined) next = [at, L[2]]; } }
+    if (!step) { const L = local(s, at, g); if (L) { step = { id: at, k: g, why: L[0], from: -1, by: L[1] }; if (L[2] !== undefined) next = [L[3] ?? at, L[2]]; } }
     if (!step || (next === null && ['winter', 'dry'].includes(step.why))) for (const f of F.slice(0, 2)) { // la voie est libre : c'est donc que lui-même n'a plus rien à vendre
       const poor = kindOf(f.id) === 'camp' ? local(s, f.id, g) : lackOf(s, f.id).some((x) => (g < 4 ? x.k < 4 : x.k === g)); if (!poor) continue;
       step = { id: at, k: g, why: 'dearth', from: f.id, by: f.id }; next = [f.id, g]; break; }
@@ -89,8 +89,8 @@ const de = (k) => (/^[aeiouéèê]/i.test(good(k)) ? 'd\'' : 'de ') + good(k);
 const us = (c, me) => (c.id === me ? 'nous' : 'leur'); // le maillon parle d'un autre lieu que celui qui se plaint
 export const WHY_SAY = {
   feud: (s, c) => `${nm(c.from)} ${vb(c.from, 'n\'ouvre plus ses', 'n\'ouvrent plus leurs')} portes`, road: (s, c) => `${roadName(c.by)} est coupée`, bridge: (s, c) => `le pont est rompu sur ${roadName(c.by)}`,
-  band: (s, c) => `des brigands tiennent la route ${of(c.from)}`, held: (s, c) => `le lieu est occupé`, shut: (s, c) => `la mine ${of(c.id)} est fermée`, hunger: () => 'les mineurs ont le ventre vide',
-  tools: (s, c) => (c.k === 7 || c.k === 12 ? 'on n\'a plus un pic' : 'les champs manquent d\'outils'), iron: () => 'la forge n\'a plus de fer', ore: () => 'il n\'y a plus de minerai à fondre', coal: () => 'il n\'y a plus rien à brûler sous la forge',
+  band: (s, c, me) => { const p = blockOf.payer ? blockOf.payer(s, me, c.by) : -1; return `des brigands ${p === me ? 'que nous payons ' : p >= 0 ? `payés par ${nm(p)} ` : ''}tiennent la route ${of(c.from)}`; }, corner: (s, c) => `les rouliers ${of(c.by)} ont tout raflé`, held: (s, c) => `le lieu est occupé`, shut: (s, c) => `la mine ${of(c.id)} est fermée`, hunger: () => 'les mineurs ont le ventre vide',
+  tools: (s, c) => (c.id >= 100 && c.k !== 7 && c.k !== 12 ? `${at(c.id)}, on n'a plus un outil qui tienne` : c.k === 7 || c.k === 12 ? 'on n\'a plus un pic' : 'les champs manquent d\'outils'), iron: () => 'la forge n\'a plus de fer', ore: () => 'il n\'y a plus de minerai à fondre', coal: () => 'il n\'y a plus rien à brûler sous la forge',
   winter: () => 'l\'hiver tient les champs', dry: () => 'la sécheresse brûle les champs', ice: () => 'le port est pris par la glace', fields: () => 'plus personne ne tient les champs', empty: (s, c) => `il n'y a plus âme qui vive ${at(c.id)}`,
   dearth: (s, c, me) => `${nm(c.from)}, qui ${us(c, me)} en ${vb(c.from, 'vendait', 'vendaient')}, n'en ${vb(c.from, 'a', 'ont')} plus`, poor: (s, c) => `la caisse ${of(c.id)} est vide`, late: (s, c) => `les charrettes ${of(c.from)} tardent`, alone: (s, c, me) => `personne ne ${us(c, me)} en apporte`,
   strike: (s, c) => `on s'est croisé les bras ${at(c.id)}`, embargo: (s, c, me) => `${nm(c.by)} ${vb(c.by, 'refuse', 'refusent')} de ${us(c, me)} en vendre`, block: (s, c) => `des hommes ${of(c.by)} barrent la route`, war: (s, c, me) => `${c.id === me ? 'nous sommes' : `${nm(c.id)} ${vb(c.id, 'est', 'sont')}`} en guerre avec ${nm(c.by)}` };

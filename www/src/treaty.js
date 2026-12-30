@@ -8,7 +8,7 @@ import { warm, WHY, tie, pactOf, tiesOf, AMITY } from './amity.js';
 import { SETTLEMENTS } from './settlement.js';
 import { learn } from './tidings.js';
 import { pwOf, pwCheck } from './power.js';
-import { chiefMind } from './chief.js';
+import { chiefMind, hears } from './chief.js';
 import { clanWhy } from './clans.js';
 import { herald, PN } from './power_lines.js';
 
@@ -37,8 +37,8 @@ export function perjure(s, who, to, why = 0) {
   warm(s, who, to, OATH.sting, WHY.oath); herald(s, PN.perjury, [who, to, why], to, 2); if (perjure.on) perjure.on(s, who, to); s.events.push({ t: 'perjury', from: who, town: to, why, tick: s.tick }); return J[who][0];
 }
 export const oathsBroken = (s, id) => { const j = s.w && s.w.pw && s.w.pw.pj && s.w.pw.pj[id]; return j ? j[0] : 0; };
-// Ce que vaut la parole de id, de 0 à 1, aux yeux d'un chef : les parjures connus, et le caractère de qui commande.
-export const trustOf = (s, id) => Math.max(0, 1 - oathsBroken(s, id) * OATH.doubt - (chiefMind(s, id).word === 0 ? 0.2 : 0));
+// Ce que vaut la parole de id, de 0 à 1, aux yeux du bourg by : les parjures dont il a entendu parler, et le caractère de qui commande.
+export const trustOf = (s, id, by = -1) => Math.max(0, 1 - (by < 0 || hears(s, by, 'pw', (a) => a[0] === PN.perjury && a[1] === id, OATH.fade).length ? oathsBroken(s, id) * OATH.doubt : 0) - (chiefMind(s, id).word === 0 ? 0.2 : 0));
 // Liés par serment : on ne se frappe pas (econ_war.econMove.bound, war.js).
 export const bound = (s, a, b) => !!treatyOf(s, a, b);
 

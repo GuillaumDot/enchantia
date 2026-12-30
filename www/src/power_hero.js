@@ -9,11 +9,12 @@ import { townWage } from './economy.js';
 import { mayorOf } from './mayor.js';
 import { heroNews, knownAt, learn, TID } from './tidings.js';
 import { SETTLEMENTS } from './settlement.js';
+import { transientOf } from './climate.js';
 import { pwOf, pwCheck } from './power.js';
 import { herald, PN } from './power_lines.js';
 
 const N = {};
-export const HERO = Object.freeze({ rank: Object.freeze([0, 15, 40, 70]), talk: 5, wage: 6, news: 4, fade: 9, max: 6 });
+export const HERO = Object.freeze({ rank: Object.freeze([0, 15, 40, 70]), talk: 5, wage: 6, news: 4, fade: 9, max: 6, foe: -6 });
 export const RANK_FR = Object.freeze(['un vagabond', 'un homme de confiance', 'un conseiller', 'le bras droit du maire']);
 const recs = (s) => (s.w && s.w.pw && s.w.pw.hr) || {};
 const rec = (s, id) => { const P = pwOf(s), H = P.hr || (P.hr = {}); if (!H[id]) { const K = Object.keys(H); if (K.length >= HERO.max) delete H[K.sort((a, b) => H[a][0] - H[b][0])[0]]; H[id] = [0, mayorOf(s, id), -99, 0]; } return H[id]; };
@@ -37,6 +38,14 @@ export const scoops = (s, id) => heroNews(s).filter((h) => /^(pw|ban|pact)$/.tes
 export function tellMayor(s, id) { const L = scoops(s, id).slice(0, 3); let v = 0; for (const t of L) { v += (2 + t.lv * 3) * ((t.k === 'pw' ? herald.about(t.a, id) : t.a[0] === id || t.a[1] === id) ? 2 : 1); learn(s, t, id, 'hero'); } const pay = L.length ? townWage(s, id, Math.min(24, v)) : 0; gain(s, pay); return { n: L.length, pay, L, up: L.length ? esteem(s, id, HERO.news * L.length) : 0 }; }
 export const gain = (s, c) => { const h = s.playerIdx; if (h >= 0 && c) setNpc(s, h, { copper: Math.max(0, (getNpc(s, h, N).copper | 0) + c) }); return c; };
 export const purseOf = (s) => (s.playerIdx >= 0 ? getNpc(s, s.playerIdx, N).copper | 0 : 0);
+
+// Le héros a vendu ou acheté à un homme du bourg b : ceux qui lui font confiance et sont en guerre avec b finissent par le savoir (une fois par jour).
+export function dealt(s, i) {
+  const b = (s.ext[i] || {}).town, H = recs(s), T = transientOf(s); if (!(b >= 0 && b < 100)) return 0; let n = 0;
+  for (const id in H) if (+id !== b && H[id][0] >= HERO.rank[1] && dealt.foes(s, +id).includes(b) && (T.pwh || (T.pwh = {}))[id] !== s.day) { T.pwh[id] = s.day; n++; esteem(s, +id, HERO.foe); s.events.push({ t: 'lord', k: 'trade', town: +id, foe: b, tick: s.tick }); }
+  return n;
+}
+dealt.foes = () => []; // war.foesOf (power_tick.js)
 
 // Le matin : le bras droit touche son gage ; une confiance qu'on ne nourrit pas s'use.
 export function heroDay(s) { const H = recs(s), P = s.w && s.w.pw; if (!P || !P.hr) return 0; let pay = 0; for (const id in H) { if (s.day % HERO.fade === 0) esteem(s, +id, -1); if (H[id] && H[id][3] === 3) pay = gain(s, townWage(s, +id, HERO.wage)); if (H[id] && !H[id][0]) delete H[id]; } if (!Object.keys(P.hr).length) delete P.hr; return pay; }

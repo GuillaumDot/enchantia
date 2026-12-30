@@ -20,10 +20,10 @@ import { mercAt } from './merc.js';
 import { groupsOf } from './causes.js';
 import { pwOf, pwCheck, waysTo } from './power.js';
 import { flowsOf, holdOf, carted } from './power_flow.js';
-import { blockOf, lackOf } from './power_need.js';
+import { blockOf, chainOf } from './power_need.js';
 import { chiefMind, hears, AIM } from './chief.js';
 import { moodsOf, sour, clanWhy } from './clans.js';
-import { ruled, DEC } from './decree.js';
+import { ruled, wants, DEC } from './decree.js';
 import { herald, PN } from './power_lines.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, FOOD = [0, 1, 2, 3], roll = (s, a, b, n) => (hash2D(a, s.day * 17 + b, s.seed ^ 0x3c0) >>> 0) % n;
@@ -55,6 +55,7 @@ export function first(s, c, T, U) {
   if (c.lot && T.id === c.lot[0]) { const t = townOf(s, T.id), n = Math.min(c.g[c.lot[1]] | 0, c.lot[2]); if (n > 0) { t.g[c.lot[1]] += n; c.g[c.lot[1]] -= n; carted(s, c, T.id, c.lot[1], -n); if (!(c.g[c.lot[1]] > 0)) delete c.g[c.lot[1]]; } delete c.lot; } // rentré au bourg : le lot était payé
   const h = c.lot ? null : L(s, 'h').find((x) => x[1] === T.id && x[0] === c.own); if (!h || banned(s, h[0], T.id)) return; const k = h[2], t = townOf(s, T.id), p = Math.max(0.3, goodPrice(s, T.id, k) * ECON.over); let load = 0; for (const q in c.g) load += c.g[q]; if (c.g[k]) return;
   const n = Math.floor(Math.min(t.g[k] * (1 - ECON.leave), 34 - load, h[3] / p)); if (n < 3) return; const pay = Math.round(n * p); t.g[k] -= n; t.c += pay; h[3] -= pay; c.g[k] = n; c.lot = [h[0], k, n]; carted(s, c, T.id, k, n);
+  if (!h[6]) { h[6] = 1; warm(s, h[0], T.id, -5, WHY.rival); herald(s, PN.raid, [h[0], T.id, k], T.id, 1); if (corner.on) corner.on(s, h[0], T.id); } // on a vu les charrettes repartir pleines
   if (h[5]) { const F = pwOf(s).fk || (pwOf(s).fk = {}), o = F[T.id]; F[T.id] = [(o ? o[0] : 0) + pay, o ? o[1] : s.day + ECON.fake, h[0]]; } s.events.push({ t: 'corner', k: 'buy', id: c.id, from: h[0], town: T.id, good: k, n, x: c.x, y: c.y, tick: s.tick });
 }
 
@@ -92,12 +93,12 @@ export function econMove(s, a) { // -> [arme, contre qui, bien] | null
   }
   return null;
 }
-const known = (s, a, b) => lackOf(s, b).length > 0 || hears(s, a, 'pw', (x) => herald.about(x, b)).length > 0; // il a su où ça ferait mal
+const known = (s, a, b) => holdOf(s, a, b) > 0.05 || L(s, 'sp').some((p) => p[1] === a && p[2] === b) || hears(s, a, 'pw', (x) => herald.about(x, b)).length > 0; // il a su où ça ferait mal
 export function econDay(s) {
   const out = [], P = pwOf(s);
   for (const x of [...L(s, 'e')]) { const m = chiefMind(s, x[0]), own = moodsOf(s, x[0])[0], war = econMove.atWar && econMove.atWar(s, x[0], x[1]); if (!war && (x[3] < s.day || tie(s, x[0], x[1]) > -12 || (own < 22 && m.war < 3) || (townOf(s, x[0]) || { c: 0 }).c < 0)) { openUp(s, x[0], x[1]); out.push([x[0], 'open', x[1]]); } }
   for (const x of [...L(s, 'b')]) { const war = econMove.atWar && econMove.atWar(s, x[0], x[1]); if ((x[3] < s.day && !war) || !x[6].some((i) => up(s, i)) || (!war && tie(s, x[0], x[1]) > -20)) { unblock(s, x[0], x[1]); out.push([x[0], 'unblock', x[1]]); } else if (war && x[3] < s.day) x[3] = s.day + 4; }
-  for (const x of [...L(s, 'h')]) if (x[4] < s.day || x[3] < 6) { if (!x[5]) townPay(s, x[0], x[3]); drop(s, 'h', (q) => q === x); }
+  for (const x of [...L(s, 'h')]) if (x[4] < s.day || (x[3] < 6 && !x[6])) { if (!x[5]) townPay(s, x[0], x[3]); drop(s, 'h', (q) => q === x); }
   for (const b in P.fk || {}) { const f = P.fk[b]; if (s.day < f[1]) continue; const t = townOf(s, +b); t.c -= f[0]; warm(s, +b, f[2], -14, WHY.plot); herald(s, PN.forged, [+b, f[2], f[0]], +b, 1); if (econDay.forged) econDay.forged(s, +b, f[2]); s.events.push({ t: 'corner', k: 'forged', town: +b, from: f[2], c: f[0], tick: s.tick }); delete P.fk[b]; if (!Object.keys(P.fk).length) delete P.fk; }
   if (s.day >= ECON.start) for (const a of townIds()) { if ((s.day + a) % ECON.pace !== 2) continue; const w = econMove(s, a); if (!w) continue; const ok = w[0] === 'embargo' ? embargo(s, a, w[1], w[2]) : w[0] === 'block' ? blockade(s, a, w[1]) : corner(s, a, w[1], w[2], Math.min(ECON.coins, Math.floor(townOf(s, a).c * 0.15)), w[3]); if (ok) out.push([a, w[0], w[1], w[2]]); }
   return out;
@@ -113,8 +114,11 @@ function outbid(s) {
 export function installEcon() {
   stepCarts.may = may; stepCarts.first = first; if (!demandsOf.src.includes(outbid)) demandsOf.src.push(outbid);
   if (!(stepCarts.bias || {}).econ) { const f0 = stepCarts.bias, f = (s, c, T, U) => { const B = s.w && s.w.pw && s.w.pw.b; return (f0 ? f0(s, c, T, U) : 1) * (c.lot && U.id === c.lot[0] ? 6 : 1) * (B && B.some((x) => x[1] === U.id && x[0] !== c.own && waysTo(T.id, U.id).includes(x[2])) ? ECON.risk : 1); }; f.econ = 1; f.clan = 1; f.base = f0; stepCarts.bias = f; } // un lot payé rentre ; un barrage se contourne
-  if (!blockOf.more.includes(shutBy)) blockOf.more.push(shutBy); if (!clanWhy.more.includes(feel)) clanWhy.more.push(feel);
+  if (!blockOf.more.includes(shutBy)) blockOf.more.push(shutBy); if (!chainOf.local.includes(raided)) chainOf.local.push(raided); if (!wants.more.includes(guard)) wants.more.push(guard); if (!clanWhy.more.includes(feel)) clanWhy.more.push(feel);
 }
+export const raidOn = (s, b) => L(s, 'h').find((x) => x[1] === b && x[6]) || null; // la rafle que b a vue passer
+function raided(s, id, k) { const h = id < 100 ? raidOn(s, id) : null; return h && (h[2] === k || (h[2] < 2 && k < 4)) ? ['corner', h[0]] : null; }
+function guard(s, id, m, add) { const h = raidOn(s, id); if (h && h[2] < 2) add(DEC.granary, 9, 4); } // on ferme les greniers avant qu'ils soient vides
 function shutBy(s, a, b) { const e = a < 100 && b < 100 ? embargoOf(s, a, b) : null; if (e) return ['embargo', a]; const x = L(s, 'b').find((q) => q[1] === b && waysTo(a, b).includes(q[2])); return x ? ['block', x[0]] : null; }
 function feel(s, id, c, add) { const E = L(s, 'e'), B = L(s, 'b'); if (c === 0) { add(-7 * E.filter((x) => x[0] === id).length, 'on nous interdit de vendre'); add(-7 * E.filter((x) => x[1] === id).length, 'on refuse de nous vendre'); add(-10 * B.filter((x) => x[1] === id).length, 'la route est barrée'); } if (c === 3) add(-3 * B.filter((x) => x[0] === id).length, 'on dort sur la route à tenir une perche'); if (c === 4) add(-5 * (E.filter((x) => x[1] === id).length + B.filter((x) => x[1] === id).length), 'on nous coupe les vivres'); }
 (pwCheck.more || (pwCheck.more = [])).push((s, P) => { const ok = (i) => SETTLEMENTS[i] && SETTLEMENTS[i].r > 0; for (const x of [...(P.e || []), ...(P.b || []), ...(P.h || [])]) if (!ok(x[0]) || !ok(x[1]) || x[0] === x[1]) return 'arme d\'argent mal formée : ' + JSON.stringify(x); return (P.e || []).length > ECON.max || (P.b || []).length > 3 ? 'trop d\'embargos' : ''; });

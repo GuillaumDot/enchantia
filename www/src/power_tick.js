@@ -18,7 +18,8 @@ import { close } from './amity_envoy.js';
 import { addOpinion } from './npc_bonds.js';
 import { installClans, clansDay } from './clans.js';
 import { installDecrees, decreeDay } from './decree.js';
-import { installEcon, econDay, econMove, embargo, blockade, stepBlockades } from './econ_war.js';
+import { installEcon, econDay, econMove, embargo, blockade, corner, stepBlockades } from './econ_war.js';
+import { installBands, bandDay } from './power_band.js';
 import { blockOf } from './power_need.js';
 import { installTreaties, treatyDay, swearTreaty, bound, perjure } from './treaty.js';
 import { wrong, atWar, foesOf, claimsDay, warsOf, quarrelOf, joinWars, declare, CAS } from './war.js';
@@ -28,19 +29,20 @@ import { hostageDay, reckon, hostagesOf } from './hostage.js';
 import { spyDay, unmask, spiesOf } from './spy.js';
 import { powerBoard } from './power_say.js';
 import { powerChoices, powerChoose } from './power_talk.js';
-import { heroDay, esteem } from './power_hero.js';
+import { heroDay, esteem, dealt } from './power_hero.js';
+import { strike } from './trade_deal.js';
 import { installVoice } from './power_voice.js';
 import { realmChoices, realmChoose } from './interact_realm.js';
 
 // Pose les crochets, une fois par monde (sans effet la deuxième fois).
 export function installPowers(s) {
   stepCarts.flow = carted; haltAt.flow = carted; mineDeal.flow = carted; stepMinesDay.flow = flowed; stepHaul.flow = flowed;
-  installCamps(s); installClans(); installDecrees(); installEcon(); installTreaties(); installWarDay(); installPeace(); installVoice();
+  installCamps(s); installClans(); installDecrees(); installEcon(); installTreaties(); installWarDay(); installPeace(); installVoice(); installBands();
   econMove.bound = bound; econMove.atWar = atWar; econMove.foes = foesOf; wishOf.war = (s2, a, b) => atWar(s2, a, b) || (quarrelOf(s2, a) || []).slice(0, 2).includes(b); if (!blockOf.more.includes(atArms)) blockOf.more.push(atArms);
   swear.on = (s2, id, a, b) => wrong(s2, a, b, 22, CAS.camp, id); perjure.on = (s2, who, to) => wrong(s2, to, who, 30, CAS.oath); econDay.forged = (s2, b, a) => wrong(s2, b, a, 22, CAS.forged);
-  embargo.on = (s2, a, b) => wrong(s2, b, a, 8, CAS.embargo); blockade.on = (s2, a, b) => wrong(s2, b, a, 14, CAS.block); grudgeDay.on = (s2, v, who, d) => wrong(s2, v, who, Math.max(2, -d), CAS.crime);
+  corner.on = (s2, a, b) => wrong(s2, b, a, 12, CAS.corner); embargo.on = (s2, a, b) => wrong(s2, b, a, 8, CAS.embargo); blockade.on = (s2, a, b) => wrong(s2, b, a, 14, CAS.block); grudgeDay.on = (s2, v, who, d) => wrong(s2, v, who, Math.max(2, -d), CAS.crime);
   swearTreaty.on = joinWars; swearTreaty.taken = (s2, old, now) => wrong(s2, old, now, 26, CAS.vassal); treatyDay.unpaid = (s2, a, b) => wrong(s2, a, b, 20, CAS.unpaid);
-  unmask.wrong = (s2, p) => wrong(s2, p[2], p[1], 20, CAS.spy); declare.on = (s2, a, b) => { reckon(s2, a, b); reckon(s2, b, a); };
+  dealt.foes = foesOf; strike.on = dealt; unmask.wrong = (s2, p) => wrong(s2, p[2], p[1], 20, CAS.spy); declare.on = (s2, a, b) => { reckon(s2, a, b); reckon(s2, b, a); };
   if (!(reckon.slain || {}).war) { const f0 = reckon.slain, f = (s2, h) => { f0(s2, h); wrong(s2, h[1], h[2], 45, CAS.hostage); }; f.war = 1; reckon.slain = f; }
   if (!(boardOf.extra || {}).power) { const b0 = boardOf.extra, f = (s2, id) => (b0 ? b0(s2, id) : []).concat(powerBoard(s2, id)); f.power = 1; boardOf.extra = f; }
   const prev = factLine.more; if (!prev || !prev.power) { const f = (s2, t, p) => (prev && prev(s2, t, p)) || powerFact(s2, t, p); f.power = 1; if (prev && prev.amity) f.amity = 1; factLine.more = f; }
@@ -57,7 +59,7 @@ export function powersDay(s, R, ctx) {
   if (!s.w || !s.w.eco) return null; const P = pwOf(s); if (P.d === s.day) return null; P.d = s.day;
   const out = { flows: flowDay(s), camps: campDay(s), clans: clansDay(s), decrees: decreeDay(s) }; leviesDay(s);
   treatyDay(s); out.king = kingRules(s, R); out.peace = peaceDay(s); out.claims = claimsDay(s); out.wars = warsDay(s); // la paix passe avant les coups
-  out.econ = econDay(s); out.spies = spyDay(s, foesOf); hostageDay(s, atWar); heroDay(s); out.allies = allianceDay(s); return out;
+  out.econ = econDay(s); out.bands = bandDay(s); out.spies = spyDay(s, foesOf); hostageDay(s, atWar); heroDay(s); out.allies = allianceDay(s); return out;
 }
 // Chaque minute (sim_core, après stepAmity) : les barrages.
 export const stepPowers = (s, clk) => (clk && s.w && s.w.pw && s.w.pw.b ? stepBlockades(s) : 0);

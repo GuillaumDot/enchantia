@@ -120,7 +120,7 @@ function walk(s, Q, c, t) { // false : le voyage est fini
 stepHaul.day = (s, t) => {
   const Q = loopOf(s), out = {};
   for (const p of farmPlaces()) {
-    if (p.kind !== 'site') continue; const t = SITES[p.site], hands = handsAt(s, p).length, w = workRate(s, p.key), H = Q.h[p.key] || (Q.h[p.key] = {});
+    if (p.kind !== 'site') continue; const t = SITES[p.site], hands = handsAt(s, p).length, w = workRate(s, p.key) * (workRate.tools ? workRate.tools(s, p.site) : 1), H = Q.h[p.key] || (Q.h[p.key] = {});
     for (const [k, y] of MAKE[t.kind]) {
       let q = hands * y * w; if (k === G.fish) q = frozen(s) ? 0 : takeFish.bulk(s, t.x, t.y, Math.round(q)); // de vrais poissons
       q = Math.min(q, HAUL.cap - (H[k] || 0)); if (q > 0) H[k] = r1((H[k] || 0) + q);

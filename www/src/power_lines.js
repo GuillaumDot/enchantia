@@ -8,7 +8,7 @@ import { placeOf, placeTo } from './causes.js';
 import { CAMP_FR } from './power.js';
 
 export const PN = Object.freeze({ strike: 1, settle: 2, patron: 3, decree: 4, clan: 5, embargo: 6, open: 7, block: 8, corner: 9, hire: 10, claim: 11, ultimatum: 12, war: 13, peace: 14, ally: 15, perjury: 16,
-  hostage: 17, freed: 18, slain: 19, spy: 20, vassal: 21, yield: 22, forged: 23, tribute: 24, king: 25, lord: 26, side: 27, march: 28, unpaid: 29 });
+  hostage: 17, freed: 18, slain: 19, spy: 20, vassal: 21, yield: 22, forged: 23, tribute: 24, king: 25, lord: 26, side: 27, march: 28, unpaid: 29, brig: 30, turn: 31, raid: 32, bought: 33 });
 export const nm = placeName, of = (id) => placeOf(placeName(id)), at = (id) => placeTo(placeName(id)), // « de la Mine du Corbeau », « au Camp des Haches » (causes.js)
   cap = (x) => (x ? x[0].toUpperCase() + x.slice(1) : '');
 export const vb = (id, one, many) => (/^Les /.test(nm(id)) ? many : one); // « Les Cendres » s'accorde au pluriel

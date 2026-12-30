@@ -15,7 +15,7 @@ import { MERC, mercAt, crewOf, captainOf, landOf } from './merc.js';
 // dead : ce que coûte un homme perdu ; over, gain : ce qu'il faut offrir de plus à qui a déjà signé ; grudge : jours de rancune envers un mauvais payeur ;
 // loot : part du magot d'une bande sur laquelle on compte ; trust : ce qu'on offre
 // encore à une compagnie sans parole (tout son prix dès le renom ordinaire) ; idle : ce qu'on rabat par jour sans ouvrage (cinq au plus, jamais sous le coût)
-export const BID = Object.freeze({ food: 2, road: 500, reach: 420, dead: 24, margin: 1.05, greed: 0.45, kind: 0.2, over: 1.5, gain: 16, trust: 0.55, grudge: 20, sly: 0.6, just: 0.55, odds: 0.45, loot: 0.4, idle: 0.05 });
+export const BID = Object.freeze({ food: 2, road: 500, reach: 420, dead: 24, margin: 1.05, greed: 0.45, kind: 0.2, over: 1.5, gain: 16, trust: 0.55, grudge: 20, sly: 0.6, war: 0.35, just: 0.55, odds: 0.45, loot: 0.4, idle: 0.05 });
 
 export function askOf(s, gid, D) {
   const M = mercAt(s), C = M.g[gid], L = crewOf(s, gid), n = L.length, cap = captainOf(s, gid), T = SETTLEMENTS[D.at], o = { ask: 0, cost: 0, no: '' }; if (cap < 0 || n < MERC.low) return { ...o, no: 'few' };
@@ -48,7 +48,7 @@ export function auction(s) {
   for (const gid in M.g) {
     const C = M.g[gid], n = crewOf(s, gid).length, cap = captainOf(s, gid); if (cap < 0 || C.w || (C.k && C.k.t === 'hunt')) continue; const W = willOf(s, cap), held = C.k ? Math.max(10, restOf(s, C, n)) * BID.over + BID.gain : 0; // ce qu'il faut leur laisser pour qu'ils lâchent leur parole
     if (C.k && C.k.by[0] === 'h') continue; // le héros a payé d'avance : parole tenue
-    const L = offersOf(s, gid).filter((q) => q.ok && (!C.k || (W.greed >= BID.sly && q.D.by.join() !== C.k.by.join() && q.net >= held))); // on ne trahit pas un employeur pour son propre argent
+    const L = offersOf(s, gid).filter((q) => q.ok && (!C.k || (W.greed >= (q.D.why === 'war' ? BID.war : BID.sly) && q.D.by.join() !== C.k.by.join() && q.net >= held))); // on ne trahit pas un employeur pour son propre argent
     for (const q of L) all.push({ gid: +gid, q, L, held, over: !!C.k });
   }
   all.sort((a, b) => b.q.net - a.q.net || a.gid - b.gid);

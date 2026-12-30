@@ -15,8 +15,8 @@ import { demandsOf } from './merc_need.js';
 const H = {}, nm = placeName, of = (id) => placeName.of(id), s1 = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`, vb = (C, one, many) => (bandName.pl(C) ? many : one);
 export const BY_FR = Object.freeze({ t: 'la caisse du bourg', c: 'le roi', p: 'le prétendant', g: 'une bande', h: 'un voyageur' });
 
-// Ce qui vaut d'être raconté, et à quel point (0 le courant, 1 on en parle, 2 grosse nouvelle). Une trêve achetée par une bande ne se sait pas.
-const LV = { sign: (e) => (e.on === 'truce' ? -1 : e.on === 'rebel' || (e.on === 'crown' && e.by[0] === 'c') ? 2 : 0), end: (e) => (e.why === 'betray' ? 2 : e.why === 'unpaid' || e.why === 'lost' ? 1 : -1), band: () => 2, gone: () => 0, found: () => 1 };
+// Ce qui vaut d'être raconté, et à quel point (0 le courant, 1 on en parle, 2 grosse nouvelle). Une trêve achetée par une bande ne se sait pas ; par un bourg en guerre, si.
+const LV = { sign: (e) => (e.on === 'truce' ? (e.by[0] === 't' ? 1 : -1) : e.on === 'rebel' || (e.on === 'crown' && e.by[0] === 'c') ? 2 : 0), end: (e) => (e.why === 'betray' ? 2 : e.why === 'unpaid' || e.why === 'lost' ? 1 : -1), band: () => 2, gone: () => 0, found: () => 1 };
 export function mercNews(s, e) {
   if (e.t !== 'merc' || !LV[e.k] || !s.w || !s.w.nv) return; const lv = LV[e.k](e), at = e.at >= 0 ? e.at : e.x !== undefined ? nearTown(e.x, e.y) : -1; if (lv < 0 || !(at >= 0)) return;
   const k = e.k === 'end' ? e.why : e.k === 'sign' ? e.on : e.k, a = [k, e.nm, e.by ? e.by[0] : '']; if (e.k === 'end' && e.at2 >= 0) a.push(e.at2); birth(s, 'merc', { at, lv, a, u: `mc:${e.g}:${k}:${s.day}` });
@@ -25,6 +25,7 @@ export function mercNews(s, e) {
 export function newsLine(s, t, place = -1) {
   if (t.k !== 'merc') return ''; const [k, C, by] = t.a, N = bandName(C, 3), n = bandName(C), w = t.at === place ? 'ici même' : inPl(t.at), T = t.at === place ? 'le bourg' : nm(t.at);
   if (k === 'guard' || (k === 'crown' && by === 'h')) return `${N} ${vb(C, 'garde', 'gardent')} ${T}. ${by === 't' ? 'Le bourg paie leurs épées.' : by === 'c' ? 'C\'est le roi qui paie.' : 'C\'est un voyageur qui paie.'}`;
+  if (k === 'truce') return `${nm(t.at)} ${/^Les /.test(nm(t.at)) ? 'ont' : 'a'} payé ${n} pour qu'${vb(C, 'elle reste', 'ils restent')} au camp.`;
   if (k === 'hunt') return `${N} ${vb(C, 'est partie', 'sont partis')} déloger une bande ${by === 'h' ? 'pour le compte d\'un voyageur' : `pour la prime ${of(t.at)}`}.`;
   if (k === 'crown') return `Le roi s'est payé les épées ${bandName(C, 1)}.`;
   if (k === 'rebel') return `${N} ${vb(C, 's\'est vendue', 'se sont vendus')} au prétendant.`;

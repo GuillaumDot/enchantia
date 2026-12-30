@@ -1,9 +1,9 @@
 // www/src/power.js — Les puissances de l'île (pur, 0 DOM/Three/aléa) : un bourg, un camp (bûcherons, pêcheurs, chasseurs, rouliers, mine
 // isolée) et une bande de brigands sont trois tailles d'un même acteur. Chacun a un siège, un chef vivant, de quoi vivre et de quoi nuire.
-// Un seul numéro pour tous : 0 à 99 un bourg (SETTLEMENTS), 100 à 899 un lieu (100 + indice dans SITES), 900 et plus une bande (causes.js).
+// Un seul numéro pour tous : 0 à 99 un bourg (SETTLEMENTS), 100 à 899 un lieu (100 + indice dans SITES), 900 et plus une bande (900 + son numéro de groupe, causes.js).
 // Ici : le registre, qui commande, par quelles routes on va de l'un à l'autre, et l'état sauvé s.w.pw, partagé par tout le domaine :
 // { d: jour traité, f: courants de marchandises (power_flow), cm: camps (power_camp), cl: clans (clans), dc: décrets (decree),
-//   e: embargos, b: blocus, h: rafles (econ_war), wr: guerres (war), tr: traités et pj: parjures (treaty), ho: otages, sp: espions }.
+//   e: embargos, b: blocus, h: rafles (econ_war), bd: marchés de brigands (power_band), wr: guerres (war), tr: traités et pj: parjures (treaty), ho: otages, sp: espions }.
 // Une clé n'existe que si elle sert : une île en paix ne pèse presque rien.
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
@@ -39,17 +39,17 @@ export function campsOf() {
 export const campOf = (id) => campsOf().find((c) => c.id === id) || null;
 campOf.man = (s, i) => { const e = s.ext[i]; return (e && campsOf().find((c) => (c.mine ? e.mine === c.mine : e.site !== undefined && SITES[c.site].key === e.site))) || null; }; // le camp où travaille i
 // Les bandes de grand chemin en vie (ni pègre de bourg, ni repaire vide).
-export function bandsOf(s) { const out = []; if (!s.w || !s.w.cz) return out; for (const g of groupsOf(s).G.values()) { const r = recOf(s, g.id); if (r && r.k === 'band' && g.n) out.push(g.id); } return out; }
+export function bandsOf(s) { const out = []; if (!s.w || !s.w.cz) return out; for (const g of groupsOf(s).G.values()) { const r = recOf(s, g.id); if (r && r.k === 'band' && g.n) out.push(POWER.band + g.id); } return out; }
 export const powersOf = (s) => [...townIds(), ...campsOf().map((c) => c.id), ...bandsOf(s)];
 
 // Où est la puissance id : { x, y } ; son nom ; l'être qui la commande (-1 : personne).
 export function seatOf(s, id) {
   if (id < POWER.site) return SETTLEMENTS[id] || null; if (id < POWER.band) return siteOf(id);
-  const g = s.w && s.w.cz ? groupsOf(s).G.get(id) : null; return g ? { x: Math.round(g.x), y: Math.round(g.y) } : null;
+  const g = s.w && s.w.cz ? groupsOf(s).G.get(id - POWER.band) : null; return g ? { x: Math.round(g.x), y: Math.round(g.y) } : null;
 }
 export function nameOf(s, id) { if (id < POWER.band) return placeName(id); const p = seatOf(s, id); return p ? 'la bande qui campe ' + whereIs(p.x, p.y).text : 'une bande dispersée'; }
 export function chiefOf(s, id) {
-  if (id < POWER.site) return mayorOf(s, id); if (id >= POWER.band) return bandOf(s, id).chief;
+  if (id < POWER.site) return mayorOf(s, id); if (id >= POWER.band) return bandOf(s, id - POWER.band).chief;
   const c = campOf(id); if (!c) return -1; let best = -1, bv = -1;
   for (const i of crewOf(s, id)) { const n = getNpc(s, i, N), e = s.ext[i], v = (e.mj === 'foreman' ? 1000 : 0) + n.level * 10 + (n.ageLife & 7) * 4 + n.esteem / 10; if (v > bv) { bv = v; best = i; } }
   return best; // le porion d'une mine, sinon l'homme le plus écouté du camp
