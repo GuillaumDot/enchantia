@@ -101,7 +101,7 @@ export const cover = (page, sel = '#hud, #toast') => page.evaluate((sel) => {
   return { all: +(100 * all / M.length).toFixed(1), mid: +(100 * mid / nm).toFixed(1) };
 }, sel);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const crisp = (page, k) => page.evaluate(async (k) => { const c = window.__app.ctx, n = c.renderer.info.render.frame; window.devicePixelRatio = k; c.basePR = k; c.perf.apply(1); for (let i = 0; i < 100 && c.renderer.info.render.frame < n + 2; i++) await new Promise((r) => setTimeout(r, 100)); }, k);
+const crisp = (page, k) => page.evaluate(async (k) => { const c = window.__app.ctx, n = c.renderer.info.render.frame; window.devicePixelRatio = k; c.basePR = k; c.perf.apply(1); for (let i = 0; i < 400 && c.renderer.info.render.frame < n + 2; i++) await new Promise((r) => setTimeout(r, 100)); }, k);
 export async function shot(page, file, clip = null) { fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true }); if (page.thin) await crisp(page, page.thin[1]); await page.screenshot({ path: file, timeout: 150000, ...(clip ? { clip } : {}) }); if (page.thin) await crisp(page, page.thin[0]); return file; }
 
 // Temps JS par image et appels de dessin sur `secs` secondes (après remise à zéro).

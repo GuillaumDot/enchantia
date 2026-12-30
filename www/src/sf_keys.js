@@ -20,7 +20,7 @@ export function sfKey(app, k) {
   if (m.startsWith('swap:')) { hapticTap('light'); return sfAnswer(app, 'swap', tg, { set: m.slice(5) }) || true; }
   const on = /^(bind|soothe):(\d+)$/.exec(m); if (on || m === 'flee' || m === 'purse' || m === 'help') { hapticTap('light'); return sfAnswer(app, on ? on[1] : m, on ? +on[2] : -1) || true; }
   const sp = castKey(k); if (sp) { hapticTap(sp.hold ? 'light' : 'medium'); return sfAnswer(app, 'cast', sp.sp === 'glow' && !sp.hold ? -1 : tg, sp) || true; }
-  if (!MOVES[m]) return false; if (m === 'shove') return doTactic(app, 'shove') || true; hapticTap('light'); return sfAnswer(app, m, tg) || true;
+  if (!MOVES[m]) return false; if (m === 'final' && elanOf(s, s.playerIdx) < ELAN.fin) return true; if (m === 'shove') return doTactic(app, 'shove') || true; hapticTap('light'); return sfAnswer(app, m, tg) || true;
 }
 
 if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => {

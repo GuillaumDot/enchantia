@@ -9,7 +9,7 @@ import { sfMods } from './sf_mods.js'; import { withLimb, comboMods, comboAfter 
 import { occupantAt, swapAfterStep } from './collide.js'; import { faunaTraits } from './fauna.js'; // renard, lynx, chamois, goule : leur cuir et leur dépouille
 const C = MATH_CAPS, FL = C.FLAGS, A = {}, B = {};
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
-const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
+const bare = () => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 }), ext = (s, i) => { const e = s.ext[i]; return e ? (e.gear ? e : Object.assign(e, bare(), { ...e })) : (s.ext[i] = bare()); }; // une fiche faite pour un seul champ ({ calm }) n'a pas d'équipement
 const isChild = (s, i) => (s.dv.getUint8(i * 64 + 63) & 7) < 2; // Protection Absolue O(1)
 // Talents qui encaissent (Endurci) : ce que le corps retire en plus de l'armure.
 const soak = (e) => { let r = 0; for (const k of (e && e.perks) || []) r += (PERKS[k] && PERKS[k].dr) || 0; return r; };

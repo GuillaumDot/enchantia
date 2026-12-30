@@ -44,7 +44,7 @@ export function canBind(s, by, t) {
 // Le nœud : la meilleure attache du sac, sinon sa propre ceinture ; on lui prend l'arme de la main.
 export function bind(s, by, t) {
   const why = canBind(s, by, t); if (why) return { ok: false, why }; const cb = s.combat, E = ext(s, by), e = ext(s, t), inv = E.inv || (E.inv = {}); let q = 1; for (const [k, v] of TIES) if (inv[k] > 0) { q = v; if (--inv[k] <= 0) delete inv[k]; break; }
-  if (isDown(s, t)) { delete cb.down[t]; fall.rise(s, t, 0.12, by); } if (cb) { (cb.out || (cb.out = new Set())).add(t); if (cb.ko) delete cb.ko[t]; } delete e.ko; delete e.kk; delete e.prov; delete e.mount;
+  if (isDown(s, t)) { delete cb.down[t]; fall.rise(s, t, 0.12, by); } if (cb) { (cb.out || (cb.out = new Set())).add(t); if (cb.ko) delete cb.ko[t]; } if (e.ko > s.tick) ev(s, 'ko_wake', { idx: t, how: 'hand' }); delete e.ko; delete e.kk; delete e.prov; delete e.mount;
   const n = getNpc(s, t, B), w = e.gear && e.gear.weapon, arm = w && w !== 'fists' ? w : ''; if (arm) { const it = s.items && s.items.find((x) => x.owner === t && x.key === w); if (it) it.owner = by; else inv[w] = (inv[w] | 0) + 1; e.gear.weapon = 'fists'; }
   e.bd = [by, s.day, q, n.bitFlags & FL.HOSTILE ? 1 : 0, 0]; e.go = 1; e.calm = s.tick + CAP.calm; setNpc(s, t, { hp: Math.max(n.hp, Math.ceil(n.maxHp * 0.08)), bitFlags: n.bitFlags & ~(FL.HOSTILE | FL.ASLEEP | FL.FLEE), actionAnim: 0 });
   list(s).add(t); if (s.react) delete s.react[t]; if (s.rt) delete s.rt[t]; if (s.th) delete s.th[t]; hunt.off(s, t); if (by === s.playerIdx) note(s, t, 'humbled'); ev(s, 'bound', { idx: t, by, q, w: arm }); return { ok: true, q, w: arm };
@@ -120,7 +120,7 @@ export function findBeaten(s, p) {
 export function useBeaten(s, it, opt = 'bind') {
   const i = it.idx, me = s.playerIdx, n = Object.assign({}, getNpc(s, i, B)); if (opt === 'kill') { const r = takedown(s, me, i, 'kill'); return { ok: r.ok, text: r.ok ? 'C\'est fini pour lui.' : 'Pas maintenant.' }; }
   if (opt === 'rob') { const c = n.copper | 0; setNpc(s, i, { copper: 0 }); setNpc(s, me, { copper: Math.min(65535, (getNpc(s, me, A).copper | 0) + c) }); note(s, i, 'robbed'); ev(s, 'robbed', { idx: i, by: me, c, f: '', g: 0, how: 'beaten' }); return { ok: true, text: `+ ${c} cuivre${c > 1 ? 's' : ''}.` }; }
-  if (opt === 'wake') { const e = ext(s, i); delete e.ko; e.calm = s.tick + CAP.calm; setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP, hp: Math.max(n.hp, Math.ceil(n.maxHp * 0.25)) }); note(s, i, 'helped'); addOpinion(s, i, 18); return { ok: true, text: 'Il se relève, vous regarde longuement, et s\'en va.' }; }
+  if (opt === 'wake') { const e = ext(s, i); if (e.ko > s.tick) ev(s, 'ko_wake', { idx: i, how: 'hand' }); delete e.ko; e.calm = s.tick + CAP.calm; setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP, hp: Math.max(n.hp, Math.ceil(n.maxHp * 0.25)) }); note(s, i, 'helped'); addOpinion(s, i, 18); return { ok: true, text: 'Il se relève, vous regarde longuement, et s\'en va.' }; }
   const r = bind(s, me, i); return { ok: r.ok, text: !r.ok ? 'Impossible de le lier.' : (r.q > 2 ? 'La corde tient bon. Il vous suit.' : r.q > 1 ? 'Le lien est de fortune : gardez l\'œil sur lui.' : 'Sa ceinture pour tout lien : il filera à la première occasion.') };
 }
 memoChoices.held = capChoices; memoChoices.more.choose.unshift(capChoose);

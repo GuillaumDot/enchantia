@@ -11,7 +11,7 @@ import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.
 
 const C = MATH_CAPS, FL = C.FLAGS, N = {};
 // élan : bornes, précision et dégâts par cran (à l'attaquant ; ce que perd le défenseur ébranlé), geste habituel retenu, riposte
-export const ELAN = Object.freeze({ max: 5, fin: 4, all: 0.88, hit: 2, dmg: 0.05, foe: 1.5, keep: 6, react: Object.freeze({ rip: 1.1, two: 0.7, swp: 1.1, opp: 0.9, watch: 1.1 }), words: ['Ébranlé', 'Bousculé', 'Sur les talons', 'À l\'équilibre', 'En jambes', 'L\'élan pour lui', 'Plein élan'] });
+export const ELAN = Object.freeze({ max: 5, fin: 4, all: 0.88, hit: 2, dmg: 0.05, foe: 1.5, keep: 6, react: Object.freeze({ rip: 1.1, two: 0.7, swp: 1.1, opp: 0.9, watch: 1.1 }), words: ['Ébranlé', 'Bousculé', 'Sur les talons', 'À l\'équilibre', 'En jambes', 'L\'élan pour vous', 'Plein élan'] });
 const heft = (ap) => (3.2 / Math.max(2, ap || 3)) ** 0.5; // un seul geste par souffle : l'arme vive et la lourde s'y retrouvent
 const clamp = (lo, hi, v) => (v < lo ? lo : v > hi ? hi : v);
 
