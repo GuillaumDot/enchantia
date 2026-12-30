@@ -18,7 +18,7 @@ const put = (s, j, x, y) => { s.dv.setInt16(j * ST + 4, x, true); s.dv.setInt16(
 
 // o peut-il céder le passage à by ? (vivant, éveillé, hors combat, pas le héros ; pas d'hostile poussé par le héros) ; force : rien d'autre ne passe
 export function canYield(s, o, by, force) {
-  if (o < 0 || o === by || o === s.playerIdx) return false;
+  if (o < 0 || o === by || o === s.playerIdx || (canYield.down && canYield.down(s, o))) return false; // par terre : on le contourne (jostle.js pose le crochet)
   const f = flagsOf(s, o); if (!(f & FL.ALIVE) || f & (FL.DEAD | FL.COMBAT | FL.ASLEEP | FL.PRISON)) return false;
   if (by === s.playerIdx && f & FL.HOSTILE) return false; // on ne bouscule pas un bandit
   const e = s.ext && s.ext[o]; if (e && (e.cart > 0 || e.rider >= 0 || e.ride)) return false; // cheval attelé ou monté, roulier sur son banc, cavalier : ils ne quittent pas leur attelage
@@ -64,7 +64,7 @@ export function makeWay(s, by, x, y, force) {
   if (!how && swapPlaces(s, by, o)) how = 'swap';
   if (!how) return null;
   (s.cw || (s.cw = {}))[o] = { to: by, t: s.tick | 0, w: force ? 90 : 0 }; // forcé : le temps qu'il passe aussi le suivant, sinon il est repoussé d'où il vient
-  if (s.events) s.events.push({ t: 'nudge', idx: o, by, how, tick: s.tick });
+  if (s.events) s.events.push({ t: 'nudge', idx: o, by, how, run: makeWay.run ? 1 : 0, tick: s.tick }); // run : by courait, il le bouscule (balance.js)
   return how;
 }
 
@@ -103,7 +103,7 @@ makeWay.past = (s, by, x, y, wx = null, wy = null) => {
   if (by === s.playerIdx && s.th && s.th[o] && s.th[o].st >= 2) return null; // un ennemi alerté barre la route : c'est un acte, pas un volume
   if (roomBlock(s, x0, y0, x, y, by, 0) === 1 || (x !== x0 && y !== y0 && (solidAt(s, x, y0) || solidAt(s, x0, y)))) return null;
   const to = makeWay.beyond(s, by, x0, y0, x, y, roomAt(x0, y0) === roomAt(x, y) ? 2 : BODY_COL.doorWidth, wx, wy); if (!to) return null;
-  put(s, by, to[0], to[1]); if (s.events) s.events.push({ t: 'nudge', idx: o, by, how: 'past', tick: s.tick });
+  put(s, by, to[0], to[1]); if (s.events) s.events.push({ t: 'nudge', idx: o, by, how: 'past', run: makeWay.run ? 1 : 0, tick: s.tick });
   return to;
 };
 

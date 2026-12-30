@@ -1,6 +1,6 @@
 // www/src/input_move.js — Déplacement libre : joystick tactile flottant (pouce gauche), manette (Gamepad API) et clavier ZQSD/WASD/flèches.
 // Zone z-index 0 : les boutons du #hud (placé après) restent prioritaires. Course (stick poussé à fond / Maj / L3) qui fatigue, marche furtive accroupie, glissement le long des obstacles, bouton d'action contextuelle.
-import { getNpc, setNpc, dispatchIntent } from './state.js';
+import { stepUnstick } from './unstick.js'; import { getNpc, setNpc, dispatchIntent } from './state.js';
 import { revealFog, navigateWater } from './explore.js';
 import { hapticTap } from './native_bridge.js';
 import { stepAwareness, findInteraction } from './gameplay.js';
@@ -176,7 +176,7 @@ export function stepMoveInput(app, dt) {
   if (stairFx.push(app, J, ok, d.dx, d.dy)) return; // contre la volée : il monte ou descend à pied (stairs_fx.js)
   const mi = ok ? null : bumpMine(s, s.playerIdx, d.dx, d.dy); if (mi) { J.acc = 0; J.path = null; mineFx(app, mi); return; } // droit dans la bouche de la mine, ou dehors (mine_walk.js)
   if (!ok && !tap && bumpPush(s, s.playerIdx, d.dx, d.dy)) { J.acc = stepS; return; } // contre un objet : il s'arc-boute, l'objet cède ou non (movables.js) ; les bras chargés, c'est la charge qui le pousse
-  const [ex, ey] = ok ? [d.dx, d.dy] : makeWay.on(s, s.playerIdx, d.dx, d.dy), way = !ok && r && r.reason === 'blocked' && makeWay(s, s.playerIdx, p.gridX + ex, p.gridY + ey); // « Pardon ! » (crowd.js)
+  makeWay.run = !!J.sprint; const [ex, ey] = ok ? [d.dx, d.dy] : makeWay.on(s, s.playerIdx, d.dx, d.dy), way = !ok && r && r.reason === 'blocked' && makeWay(s, s.playerIdx, p.gridX + ex, p.gridY + ey); // « Pardon ! » (crowd.js)
   if (way === 'aside') { J.acc = stepS; return; } // l'autre s'écarte : on passe au pas suivant
   if (way === 'swap') { ok = true; r = { x: p.gridX + ex, y: p.gridY + ey }; s.events.push({ t: 'move', idx: s.playerIdx, x: r.x, y: r.y, tick: s.tick }); } // coincé : on échange
   if (!ok && !way && r && r.reason === 'blocked') { // un dormeur, un cavalier, quelqu'un qui ne bouge pas : au deuxième essai, on passe à côté si l'on tient de front
@@ -186,10 +186,11 @@ export function stepMoveInput(app, dt) {
   }
   if (!ok && r && r.why && navigateWater.why[r.why]) { say(app, J, navigateWater.why[r.why], 2600); if (tap) J.path = null; return; } // à flot : la houle, le courant, une rive à pic
   if (!ok && !tap && r && r.reason === 'blocked' && climbBump(app, p, d)) return; // poussée contre la paroi : bouton « Grimper », on enjambe ce qui arrive à la taille
+  if (!ok && stepUnstick.hero(s, d.dx, d.dy)) { J.path = null; J.acc = 0; return; } // enfermé : le filet le dégage (unstick.js)
   if (!ok) { if (tap) J.path = null; if (tap && (J.fail = (J.fail | 0) + 1) > 3) app.move = null; return; }
   if (mesh && (s.ext[s.playerIdx] || {}).afloat && Math.max(Math.abs(r.x - p.gridX), Math.abs(r.y - p.gridY)) > 1) { mesh.position.x = r.x * CELL; mesh.position.z = r.y * CELL; } // passé sous un pont : il ressort de l'autre côté, sans grimper sur le tablier (explore.navigateWater.under)
   J.fail = 0; dragAfterStep(s, s.playerIdx, p.gridX, p.gridY); swapAfterStep(s, s.playerIdx, p.gridX, p.gridY); // une recrue sous les pas du héros prend sa place
-  J.dir = d;
+  J.dir = d; stepUnstick.pass(s, r.x, r.y);
   const up = r.x >= UNDER.EDGE; if (up) revealFog(s, r.x, r.y, post ? 6 : 8); // sous terre, la carte du jour ne se dévoile pas ; bruits de pas : calés sur le cycle de marche (ANIM_HOOKS.footstep)
   const mk = up && markView(s, r.x, r.y); if (mk) say(app, J, mk.text, 4200); // point remarquable : la carte se dévoile (Zelda : les tours)
   if (J.sprint && (++J.steps & 3) === 0) setNpc(s, s.playerIdx, { fatigue: Math.min(255, p.fatigue + 1) }); // la course use (Kenshi)

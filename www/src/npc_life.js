@@ -1,7 +1,7 @@
 // www/src/npc_life.js — PNJ vivants côté rendu : activité de routine -> clip (forge, champs, assis au feu, sommeil, lanterne de garde),
 // regard (tête + cou) et corps qui se tournent vers le joueur, rotation lissée, barks au passage, bavardages au coin du feu.
 // Regard et corps suivent body_lang.js : temps de réaction, regard vif qui se pose puis tient, buste qui suit, hochements, sursaut d'un témoin.
-import { heroSees } from './stealth.js';
+import { heroSees } from './stealth.js'; import { downOf } from './balance.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
@@ -43,6 +43,7 @@ export function activityClip(a, i, night) {
     case 'wake': case 'shelter': return 'idle_breath';
     case 'work': return a.arrived ? WORK[a.role] || 'idle_breath' : 'idle';
     case 'eat': return a.arrived ? 'sit_ground' : 'idle';
+    case 'gawk': return !a.arrived ? 'idle' : ['arms_crossed', 'idle', 'hands_hips', 'idle'][i % 4]; // attroupé, il regarde (throng.js)
     case 'social': return !a.arrived ? 'idle' : i % 3 === 0 ? (night ? 'hold_lantern' : 'talk') : 'sit_ground';
     case 'watch': return night ? 'hold_lantern' : 'guard';
     case 'patrol': return 'guard';
@@ -172,7 +173,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (!u.faction) { if (u.talkT > 0) u.talkT -= dt; if (u.lsT > 0) u.lsT -= dt; } // les siens aussi finissent leur phrase (sinon, ni assis ni couchés après la première)
     if (!mesh.visible || u.hide || !u.faction) continue;
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
-    const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP, fight = n.bitFlags & FL.COMBAT || s.combat;
+    const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP || downOf.lies(s, i), fight = n.bitFlags & FL.COMBAT || s.combat;
     if (u.talkT > 0) u.talkT -= dt; if (u.lsT > 0) u.lsT -= dt;
     const base = applyLifeAnim(s, i, n, u, a, u.beast ? null : a && a.act === 'moot' && a.arrived ? mootPose(s, i, ((s.minute | 0) + i * 5) / 24 | 0) : activityClip(a, i, night)); // humeur u.mood + clip de réaction (life_anim.js)
     const wp = a && a.arrived && !ins && !u.beast && u.role !== 'guard' && /^(work|drink)$/.test(a.act) && !(a.with >= 0) ? workSpot(s, u, mesh, n, a) : null; if (wp) { FIT.job = wp.job; FIT.th = wp.th; FIT.near = !!u.wkN; FIT.beast = !!u.wkB; }
@@ -203,7 +204,7 @@ export function updateNpcLife(ctx, s, p, dt) {
     if (near && !u.near && L.gap <= 0 && !(a && a.with >= 0) && !(s._mt && s._mt.who === i) && !(u.talkT > 0) && !(u.barkAt > ctx.time - 25)) { u.barkAt = ctx.time; bark(ctx, L, s, i, n, u, mesh, a, !!(n.bitFlags & FL.HOSTILE)); }
     u.near = near;
   }
-  const K0 = (HUMANS[ctx.tier | 0] ?? 14) + (ctx.barks && ctx.barks.hush ? 2 + 2 * (ctx.tier | 0) : 0), all = ctx.mootK > Math.max(0, K0 - 6), K = all ? Math.max(K0, Math.min(THRONG[ctx.tier | 0] ?? 64, ctx.throngMax ?? 64, ctx.mootK + 6)) : K0; // une assemblée sur la place : un peu plus de monde ; iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
+  const K0 = (HUMANS[ctx.tier | 0] ?? 14) + (ctx.barks && ctx.barks.hush ? 2 + 2 * (ctx.tier | 0) : 0) + (s.wt && s.wt.thg ? Math.min(6, s.wt.thg.on.size) : 0), all = ctx.mootK > Math.max(0, K0 - 6), K = all ? Math.max(K0, Math.min(THRONG[ctx.tier | 0] ?? 64, ctx.throngMax ?? 64, ctx.mootK + 6)) : K0; // une assemblée sur la place, un attroupement (throng.js) : un peu plus de monde ; iPhone : au-delà des K plus proches (place du bourg à la veillée), les humains ne sont pas dessinés
   ctx.throngOn = all && L.hum.length > K0; budget(L.hum, K, dt, all ? K0 : 0); // au roi, tout le monde se voit : passé les premiers, corps de loin, sans ombre portée (render3d.js : u.thin)
   circleLook(L); if (!s.combat) chatter(L, s);
   saidFx(ctx, L, s, dt); // les phrases dites à quelqu'un, une par une (said_fx.js)

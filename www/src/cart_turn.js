@@ -194,6 +194,7 @@ export function stepAside(s, c, j) {
 // puis on le contourne, ou le roulier le tire sur le bas-côté ; en dernier recours, après une demi-heure, l'attelage se faufile.
 // Le héros, lui, on l'attend : jamais à travers. w : l'attelage qui tient la case (détour barré).
 export function giveWay(s, c, nx, ny, stall, w) {
+  if (giveWay.log && giveWay.log(s, c, nx, ny)) { if ((c.stuck = (c.stuck | 0) + 1) === 1 && !c.hs) around(s, c); return false; } // un arbre en travers (road_log.js) : par le bas-côté s'il passe, sinon le roulier dégage
   if (w) { // un attelage sur notre détour : on cherche un autre passage, on attend qu'il reparte
     fresh(s, c, w.id); const P = voie(s, c), n = (c.stuck = (c.stuck | 0) + 1);
     if (c.by && !c.by.length) for (let j = 1; j <= 3; j++) { const k = c.kb - j * c.d; if (k >= 0 && k < len(c.r) && P[k * 2] === c.x && P[k * 2 + 1] === c.y) { c.k = k; delete c.by; delete c.kb; return false; } } // détour fini sur la chaussée : on y est, la rencontre se règle comme sur la route (meet : croiser, reculer)

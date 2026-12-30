@@ -81,6 +81,11 @@ function front(s, i, n, p, M) {
   }
   return best;
 }
+// Une case libre contre l'autre, la plus proche de qui vient ; null : il est entouré de murs ou de gens.
+function beside(s, i, n, to) {
+  let best = null, bd = 99; for (let k = 0; k < 9; k++) { const x = to.gridX + (k % 3) - 1, y = to.gridY + ((k / 3) | 0) - 1, d = Math.hypot(x - n.gridX, y - n.gridY); if (k !== 4 && d < bd && (!d || !s.blocked || (!s.blocked(x, y) && !s.blocked(x, y, i)))) { bd = d; best = [x, y]; } }
+  return best;
+}
 function walk(s, M, p) {
   const i = M.who, n = getNpc(s, i, N), to = M.to === s.playerIdx ? p : getNpc(s, M.to, Q), r = s.rt && s.rt[i];
   if (!r || s.tick > M.until || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.ASLEEP | FL.HOSTILE | FL.COMBAT) || cheb(n, to) > MEET.look + 4) return done(s, M, r, null);
@@ -88,7 +93,7 @@ function walk(s, M, p) {
   const hero = M.to === s.playerIdx, d = cheb(n, to), f = hero ? front(s, i, n, to, M) : null; M.nr = d > 1 ? 0 : M.nr || s.tick;
   if (hero && !M.called && d >= MEET.call[0] && d <= MEET.call[1]) { const C = CALL[M.k] || CALL.curious; M.called = 1; M.q.push({ i, to: M.to, text: C[(i + s.day) % C.length], t: s.tick, g: M.k === 'curious' ? 'wave' : 'beckon', call: 1 }); } // il le hèle de loin
   if (d > 1 || (f && (f[0] !== n.gridX || f[1] !== n.gridY) && s.tick - M.nr < MEET.front)) { // il marche vers une case voisine de l'autre, qui l'attend s'il est habitant ; vers le héros, une case devant lui
-    r.tx = f ? f[0] : to.gridX + Math.sign(n.gridX - to.gridX); r.ty = f ? f[1] : to.gridY + Math.sign(n.gridY - to.gridY); r.fx = to.gridX; r.fy = to.gridY; r.face = 1;
+    const c = f || beside(s, i, n, to); if (!c) return done(s, M, r, null); r.tx = c[0]; r.ty = c[1]; r.fx = to.gridX; r.fy = to.gridY; r.face = 1;
     const ro = M.to !== s.playerIdx && s.rt && s.rt[M.to]; if (ro) { ro.tx = to.gridX; ro.ty = to.gridY; ro.path = null; }
     return null;
   }
