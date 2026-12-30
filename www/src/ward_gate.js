@@ -45,6 +45,7 @@ export function barredAt(s, x, y, self) {
 // Le portail g doit-il être ouvert maintenant pour ceux qui l'approchent (near) ? Accroché à doors.stepDoors par installWard.
 export function gateOpenNow(s, g, near) {
   if ((s.wd && s.wd.open[g.id] > s.tick) || (s.lk && s.lk.g[g.id] > s.tick)) return true; // levé pour le héros, poterne crochetée
+  const sg = gateOpenNow.siege ? gateOpenNow.siege(s, g) : null; if (sg !== null) return sg; // porte brisée, bourg assiégé (siege.js)
   return gateWant(s, g, near, nightClosed(s, g.town) ? gateShut : null);
 }
 
@@ -72,11 +73,12 @@ export function keeperOf(s, g) {
 }
 
 const inside = (g, x, y) => insideOf(g, x, y);
-function open(s, g, by, k = 'open') { wd(s).open[g.id] = s.tick + OPEN; s.events.push({ t: 'ward', k, p: g.town, g: g.id, idx: by, x: g.x, y: g.y, tick: s.tick }); }
+function open(s, g, by, k = 'open') { wd(s).open[g.id] = s.tick + OPEN; s.events.push({ t: 'ward', k, p: g.town, g: g.id, idx: by, x: g.x, y: g.y, tick: s.tick }); if (k === 'lift' && gateChoose.lifted) gateChoose.lifted(s, g.town); }
 
 // Menu « Appeler le guet » : { text, menu, toll } selon le côté (la barre se lève de l'intérieur), qui répond, l'heure, la peur.
 export function gateMenu(s, g) {
   const k = keeperOf(s, g), p = getNpc(s, s.playerIdx, H), t = placeById(g.town), name = t ? t.name : 'La ville', nt = nightClosed(s, g.town), sleepy = k >= 0 && (dozing(s, k) || getNpc(s, k, G).bitFlags & FL.ASLEEP);
+  const sg = gateMenu.siege ? gateMenu.siege(s, g, inside(g, p.gridX, p.gridY), k >= 0 && !sleepy) : null; if (sg) return sg; // bourg assiégé (ost_hero.js)
   if (inside(g, p.gridX, p.gridY)) {
     if (k >= 0 && !sleepy) return { text: nt ? '« Tu sors à cette heure ? Fais vite, je ne relève pas la herse deux fois. »' : '« Tu sors ? Bonne route. »', menu: [{ k: 'g_out', label: 'Sortir' }, { k: 'g_leave', label: 'Rester' }] };
     return { text: 'La barre du portail est mise, de ce côté-ci. Personne ne garde la porte.', menu: [{ k: 'g_lift', label: 'Lever la barre et ouvrir' }, { k: 'g_leave', label: 'Laisser' }] };
@@ -120,5 +122,6 @@ export function gateChoose(s, g, k) {
   open(s, g, kp); if (!nt) clearHero(s, g.town); // le jour, une fois admis, on passe jusqu'au soir
   return { ok: true, text: k === 'g_bribe' ? '« J\'ai rien vu. » Le portail s\'entrouvre juste assez.' : cost ? `Le guetteur empoche ${cost} cuivres et ôte la barre.` : '« Ah, c\'est toi. Entre. »' };
 }
+gateChoose.lifted = gateMenu.siege = null; // barre levée par le héros ; ce que répond un bourg assiégé (ost_tick.js)
 gateChoose.ajar = (s, g) => { if (g) wd(s).open[g.id] = s.tick + OPEN * 2; }; // poterne crochetée (coup de dé ou mini-jeu, pick_job.js)
 gateChoose.lift = (s, g) => { if (!g) return; open(s, g, s.playerIdx, 'lift'); if (nightClosed(s, g.town)) noteMethod(s, g.town, 'night'); }; // treuil gagné au mini-jeu : la barre est levée, guetteur revenu ou pas

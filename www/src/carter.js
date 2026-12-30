@@ -180,7 +180,7 @@ export function stepWalkers(s) {
       if (!hop) { if (e.nag >= 0) stepWalkers.home(s, e); settle(s, i, n); L.splice(j, 1); continue; } // arrivé (ou nulle route n'y mène : il s'installe où il est)
       r = hop[0]; d = hop[1]; k = d > 0 ? 0 : roadLen(r) - 1;
     }
-    if (r === e.walk[0] && roadShut.gap(s, r, k, 1)) { e.goal = 0; delete e.fx; delete e.fm; e.walk[1] = -d; continue; } // le pont est rompu : demi-tour
+    if (r === e.walk[0] && roadShut.gap(s, r, k, 1, e.walk[2])) { e.goal = 0; delete e.fx; delete e.fm; e.walk[1] = -d; continue; } // le pont est rompu : demi-tour
     if (e.nag >= 0) stepWalkers.lead(s, e, n); e.walk[0] = r; e.walk[1] = d; e.walk[2] = k; const P = lanePath(s, r, d, 1), x = P[k * 2], y = P[k * 2 + 1]; // sur le bord : la chaussée est aux attelages
     setNpc(s, i, { gridX: x, gridY: y }); e.home[0] = x; e.home[1] = y;
   }

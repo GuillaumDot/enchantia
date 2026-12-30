@@ -34,12 +34,14 @@ export function sideOf(s, i, n) {
 
 // a et b sont-ils ennemis ? Hors-la-loi et bêtes sauvages contre tous les autres camps ; bourg contre héros seulement s'il y a rancune.
 export function foes(s, a, b) {
+  const w = foes.war ? foes.war(s, a, b) : 0; if (w > 0) return true; if (w < 0) { const pa = inParty(s, a), pb = inParty(s, b); return pa !== pb && isFeud(s, pa ? b : a); } // deux bannières en guerre (ost.js) ; du même camp, un camarade frappé se défend
   const sa = sideOf(s, a), sb = sideOf(s, b);
   if (sa === sb) return sa === SIDE.WILD && !!foes.wild && foes.wild(s, a, b); // sur l'île PvP, les camps se battent entre eux (pvp_near.js)
   if (sa <= 1 && sb <= 1) return isFeud(s, sa === 1 ? a : b);
   return true;
 }
-foes.wild = null;
+foes.wild = foes.war = null; // war(s, a, b) : 1 ennemis de guerre, -1 du même camp, 0 rien (ost.js)
+foes.enemy = (s, a, b) => !!foes.war && a >= 0 && b >= 0 && foes.war(s, a, b) > 0; // un acte de guerre n'est ni un crime ni un meurtre
 
 // i prend-il part à un combat qui éclate près de lui ? 0 = non, 1 = oui, 2 = garde : seulement s'il a un ennemi à combattre.
 export function joins(s, i) {
@@ -47,6 +49,7 @@ export function joins(s, i) {
   if (!(f & FL.ALIVE) || (n.ageLife & 7) < 2) return 0;
   const fh = joins.hook ? joins.hook(s, i, n, e) : -1; if (fh >= 0) return fh; // la fidélité : la recrue qui doute se dérobe, l'époux dévoué se bat (fealty_acts.joinsHook)
   if (inParty(s, i)) return 1;
+  if (e.ost !== undefined && foes.war && foes.war(s, s.playerIdx, i)) return f & FL.ASLEEP ? 0 : 1; // le héros porte les armes d'un camp : les siens et ceux d'en face se battent
   if (f & FL.BEAST) {
     if (e.boss || (e.lgd && lgdSheet(n, e).war) || (e.prov | 0) > s.tick) return 1; // le wyrm, une bête légendaire, ou la bête qu'on vient d'attaquer
     if (tameKind(e) || (n.beastVar & 3) === 3 || f & (FL.ASLEEP | FL.FLEE) || e.calm > s.tick) return 0; // bétail, cerfs, dormeurs, fuyards, repus
@@ -151,6 +154,7 @@ export function noteAttack(s, a, d) {
   const n = getNpc(s, d, O), cb = s.combat;
   if (!(n.bitFlags & FL.BEAST)) aggress.truce(s, a, d); // lui et les siens reprennent les armes
   if (cb && cb.out && cb.out.delete(d) && s.ext[d]) s.ext[d].calm = 0; // frapper qui s'est rendu : il se défend de nouveau (restraint.js)
+  if (foes.enemy(s, a, d)) { if (cb) draft(s, d); return 0; } // soldat contre soldat : ni rancune, ni prime
   if (n.bitFlags & FL.BEAST) { aggress(s, d); return 0; }
   const sd = sideOf(s, d, n); if (cb && sd === SIDE.OUTLAW) draft(s, d); // abattu de loin, il restait hors du combat et mourait sans jouer
   return sd === SIDE.TOWN && !isFeud(s, d) ? provoke(s, d) : 0;

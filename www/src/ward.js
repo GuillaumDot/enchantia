@@ -63,7 +63,7 @@ export function wardOf(s, id) {
 }
 
 const adult = (n) => (n.ageLife & 7) >= 3, QW = [2, 2, 1];
-const guardLike = (n, e) => !!e && ((e.cls | 0) & 7) === 0 && n.faction === 1 && !(n.bitFlags & (FL.HOSTILE | FL.BEAST | FL.PLAYER)) && adult(n) && !e.follow && e.job !== 'king';
+const guardLike = (n, e) => !!e && ((e.cls | 0) & 7) === 0 && n.faction === 1 && !(n.bitFlags & (FL.HOSTILE | FL.BEAST | FL.PLAYER)) && adult(n) && !e.follow && !e.hos && e.job !== 'king';
 
 // Répartit le guet : chaque garde d'un lieu reçoit son quart (ext.qt) et son rang de poste (ext.wp) ; dans un repaire, deux brigands
 // (jamais le chef) deviennent sentinelles. Sans effet sur qui a déjà un quart (une recrue arrivée plus tard reçoit le sien).
@@ -104,7 +104,7 @@ export function veilleur(s, id) {
 // Genre d'emploi du temps du PNJ i (npc_routine) : quart du guet, sentinelle, veilleur de la nuit, sinon celui de son rôle ; wardKind.off (moot_go.js) :
 // on l'attend ailleurs, il est relevé.
 export function wardKind(s, i, n, kind) {
-  const e = s.ext && s.ext[i]; if (!e || e.follow || e.tamed) return kind; if (wardKind.off && wardKind.off(s, i)) return 'civil';
+  const e = s.ext && s.ext[i]; if (!e || e.follow || e.tamed) return kind; if ((wardKind.off && wardKind.off(s, i)) || (e.ost !== undefined && e.go)) return 'civil'; // parti avec l'ost
   if (e.pik) return 'w2'; if (e.qt !== undefined) return (n.bitFlags & FL.HOSTILE ? 's' : 'w') + e.qt;
   if (kind === 'civil' && e.town !== undefined && e.town < 100 && placeKind(e.town) === 'hamlet' && veilleur(s, e.town) === i) return 'v';
   return kind;

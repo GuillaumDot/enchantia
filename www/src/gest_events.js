@@ -11,7 +11,7 @@ import { barGest } from './bar_say.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js'; import { crowdGest } from './crowd_say.js';
 import { hitForce } from './gesture.js';
-import { mootGestures } from './gest_moot.js';
+import { mootGestures } from './gest_moot.js'; import { ostGest } from './ost_pose.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const G = (i, c, o, f, more) => Object.assign({ i, c, o: o || null, f: f === undefined ? -1 : f }, more || null);
@@ -99,6 +99,7 @@ export function simGestures(e, s, P = s.playerIdx) {
     case 'roof_fall': return [{ at: [e.x, e.y, 9], c: 'cover_head', o: { for: 1.5 }, f: -1, cd: 6 }];
     case 'ice_creak': return [{ at: [e.x, e.y, 4], c: 'balance', o: { for: 1.5 }, f: -1, cd: 5 }];
     case 'ice_break': return ok(i) ? [G(i, 'fall_air', { for: 0.8 }, -1, { cd: 3 })] : [];
+    case 'ost': return ostGest(s, e, G);
     case 'ghost_rise': return [{ at: [e.x, e.y, 12], c: 'startle', o: null, f: -1, fc: [e.x, e.y], cd: 10 }];
     case 'ghost_banish': return ok(e.by) ? [G(e.by, 'ward_off', null, i)] : [];
     // --- grimpe, vol (fil Grimpe) ---
@@ -134,7 +135,7 @@ simGestures.reads = ['moot', 'hit', 'shove', 'bar', 'nudge', 'tumble', 'jostle',
   'tamed', 'force_up', 'knack_up', 'betrothal', 'lesson_letters', 'coin',
   'title_deed', 'doc_written', 'study', 'plot', 'recruit', 'robbed', 'equip', 'roof_fall', 'work_creak', 'work_fall', 'ice_creak', 'ice_break', 'ghost_rise',
   'ghost_banish', 'climb_over', 'climb_fall', 'fly_end', 'climb_giveup', 'obj_stuck', 'cart_heave', 'cart_drv', 'cart_bog', 'carter_eat',
-  'lock', 'light', 'fumble', 'hail', 'pilfer', 'pilfer_cry', 'pilfer_miss', 'pilfer_end', 'lurker', 'seek', 'fray'];
+  'lock', 'light', 'fumble', 'hail', 'pilfer', 'pilfer_cry', 'pilfer_miss', 'pilfer_end', 'lurker', 'seek', 'ost', 'fray'];
 
 // Vivant et réveillé : un mort ou un dormeur ne fait pas de geste (sauf se rattraper, qui ne vient que d'un coup reçu éveillé).
 simGestures.able = (s, i) => { if (!ok(i)) return false; const f = getNpc(s, i, N).bitFlags; return !!(f & FL.ALIVE) && !(f & FL.ASLEEP); };

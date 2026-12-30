@@ -103,8 +103,8 @@ export function townTake(s, id, good, u = 1) {
 }
 
 function produce(s, T, t, c, winter, dy) { // ce que les habitants vivants tirent de leurs champs, bois, mine, port et ateliers
-  const g = t.g, sp = T.spots || {}, j = c.j, tools = g[G.tool] >= 1 ? 1 : 0.75, wx = s.weather | 0, dry = worldOf(s).cl.dry | 0;
-  const hands = j[5] + j[1] + j[2]; let sure = 0; // fermiers et sans-métier aux champs ; sure : ce que promettent les champs
+  const g = t.g, cut = !!(stepEconomyDay.shut && stepEconomyDay.shut(s, T.id)), sp = cut ? {} : T.spots || {}, j = c.j, tools = g[G.tool] >= 1 ? 1 : 0.75, wx = s.weather | 0, dry = worldOf(s).cl.dry | 0;
+  const hands = cut ? 0 : j[5] + j[1] + j[2]; let sure = 0; // fermiers et sans-métier aux champs ; sure : ce que promettent les champs
   for (let i = 0; i < t.f.length; i++) {
     if (winter) { if (t.f[i] > 0) { t.f[i] = 0; s.events.push({ t: 'crop_lost', town: T.id, tick: s.tick }); } continue; } // le gel tue ce qui est en terre
     if (dy >= WINTER - 8 && t.f[i] === 0) continue; // trop tard pour semer : la moisson n'arriverait pas avant le gel
@@ -115,7 +115,7 @@ function produce(s, T, t, c, winter, dy) { // ce que les habitants vivants tiren
   if (t.f.length && !winter && dy < WINTER - 8) { const y = t.y ?? 1, n = y + (sure / t.f.length - y) * SIGHT; t.y = n > 0.985 ? 1 : Math.round(n * 100) / 100; }
   if (sp.pasture) { g[G.meat] += 2; g[G.cloth] += 1; g[G.herb] += 1; }
   if (sp.orchard && !winter) g[G.herb] += 2;
-  g[G.meat] += j[6] * (winter ? 1 : 2); g[G.cloth] += j[6] * 0.5; // chasse : viande et peaux
+  if (!cut) { g[G.meat] += j[6] * (winter ? 1 : 2); g[G.cloth] += j[6] * 0.5; } // chasse : viande et peaux ; cut : assiégé, personne ne sort (siege_cut.js)
   if (sp.harbor && !frozen(s)) g[G.fish] += takeFish.bulk(s, (sp.harbor.x ?? sp.harbor[0]) | 0, (sp.harbor.y ?? sp.harbor[1]) | 0, Math.round(3 + c.pop * 0.12)); // le port nourrit, sauf pris par la glace ; de vrais poissons, qui s'épuisent (fish_stock.js)
   const hh = Math.max(1, c.homes.size); const cutN = sp.lumber ? (g[G.wood] < hh * 70 ? 12 : 3) * tools : 0, cutG = cutN && stepEconomyDay.lumber ? stepEconomyDay.lumber(s, T.id, cutN) : cutN; if (sp.lumber) { const pl = Math.min(3 * tools, cutG); g[G.plank] += pl; g[G.wood] += cutG - pl; } if (g[G.wood] < hh * 32) g[G.wood] += c.pop * (winter ? 0.2 : 0.9); // la coupe, bois et planches (lumber : ce qu'il y reste sur pied, town_yard.js), et les fagots ramassés autour du bourg
   for (let n = j[4] * 3; n > 0; n--) { // forge : minerai + charbon (de terre, de la houillère ; sinon de bois) -> fer ; fer -> outils quand ils manquent. Le minerai vient des mines (mine.js)

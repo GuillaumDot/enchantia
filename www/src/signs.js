@@ -21,7 +21,7 @@ export const CHARGE_FR = Object.freeze(['', 'au pal', 'à la fasce', 'à la band
 // Armes des bourgs (indice = id du bourg, comme GARB) : [champ, pièce, forme]. Le guet du bourg porte sa cotte à ses armes.
 export const ARMS_OF = Object.freeze([
   [RED, GOLD, 1], [0x8a6a2a, RED, 8], [0x35555a, WHITE, 2], [0x4a4846, BLACK, 7], [0x7a3a24, GOLD, 6], [0x2e4a30, GOLD, 1], [0x3a4a2e, BLACK, 10],
-  [BLACK, RED, 4], [0x44485c, WHITE, 3], [0x24365a, GOLD, 2], [GOLD, BLACK, 4], [RED, WHITE, 5], [0x2e4034, WHITE, 8]
+  [BLACK, RED, 4], [0x44485c, WHITE, 3], [0x24365a, GOLD, 2], [GOLD, BLACK, 4], [RED, WHITE, 5], [0x2e4034, WHITE, 8], [0x3c3a40, GOLD, 3], [0x5a1c14, BLACK, 5]
 ]);
 // Taches du métier : [couleur, poids par zone (poitrine, bras et mains, genoux et bas, partout), poudre (1) ou taches (0), force].
 const S = (c, z, pw, k) => ({ c, z, pw, k });
@@ -67,7 +67,7 @@ export function signLook(L, npc, ext, s) {
   // Bannière : soldats du roi (azur et couronne d'or), guet du bourg (cotte à ses armes), temple, culte, bandes.
   const unit = ext && ext.unit !== undefined, R = s && s.w && s.w.rk, royalGuard = unit && R && R.u && R.u[ext.unit] && R.u[ext.unit].r;
   if ((role === 'king' || role === 'prince' || unit) && (!me || L.over === 'tabard')) { L.overCol = ROYAL; L.trim = GOLD; L.pat = 4.245; sg.sh = 11; sg.f = ROYAL; sg.c = GOLD; if (role === 'king' || role === 'prince' || royalGuard) sg.fl |= 32; } // 32 : bordure d'or
-  else if (role === 'guard' && !me && ext && ext.town != null && ARMS_OF[ext.town | 0]) { const a = ARMS_OF[ext.town | 0]; L.overCol = a[0]; L.trim = a[1]; L.pat = 4.245; sg.sh = a[2]; sg.f = a[0]; sg.c = a[1]; }
+  else if ((role === 'guard' || (ext && ext.ost !== undefined && ext.job !== 'merc')) && !me && ext && ext.town != null && ARMS_OF[ext.town | 0]) { const a = ARMS_OF[ext.town | 0]; L.overCol = a[0]; L.trim = a[1]; L.pat = 4.245; sg.sh = a[2]; sg.f = a[0]; sg.c = a[1]; }
   else if (role === 'priest' && (L.over === 'robe' || L.over === 'habit')) { sg.sh = 13; sg.f = L.overCol; sg.c = GOLD; }
   else if (role === 'cultist') { sg.sh = 12; sg.f = L.overCol; sg.c = 0x7a1010; }
   if (role === 'bandit' || role === 'raider_bow' || role === 'warlord') { const k = ext && ext.site; sg.bd = k === 'ecorcheurs' ? 0x7a1010 : BANDS[hs(k ? strHash(k) : id, 5) % BANDS.length]; sg.fl |= 1; } // brassard : même bande, même couleur

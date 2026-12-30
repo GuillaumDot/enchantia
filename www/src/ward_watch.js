@@ -72,7 +72,7 @@ function rouse(s, id, tg, what) {
       const r = s.rt && s.rt[i]; if (r && r.in && e.home) { setNpc(s, i, { gridX: e.home[0], gridY: e.home[1] }); r.in = 0; r.rw = null; }
       if (bandit) W.rally[i] = { x: q.gridX, y: q.gridY, t: s.tick + (WARD.alarmT >> 1) };
       else if (what === 'body') investigate(s, i, q.gridX + (i % 3) - 1, q.gridY + ((i >> 2) % 3) - 1); // un corps : on accourt, on fouille autour
-      else if (what !== 'hero' && upOf(s, i) === undefined) R[i] = { act: 'engage', tg, t: s.tick + REACT.engageT };
+      else if (what !== 'hero' && what !== 'siege' && upOf(s, i) === undefined) R[i] = { act: 'engage', tg, t: s.tick + REACT.engageT };
     } else if (!camp && n.bitFlags & FL.CIVIL && awake(n) && !(s.rt && s.rt[i] && s.rt[i].in)) R[i] = { act: 'shelter', t: s.tick + REACT.shelterT };
   }
 }

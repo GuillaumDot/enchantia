@@ -18,7 +18,7 @@ const SAY = {
   doubt: ['Hein ? Y a quelqu\'un ?', 'J\'ai cru voir bouger…', 'C\'est toi, là-bas ?'],
   woken: ['Hein ?! Je dormais pas !', 'Qu… qui va là ?', 'Je fermais les yeux, c\'est tout.'],
   open: ['On ouvre ! Passe vite.', 'Levez la herse !', 'Allez, entre.'] };
-const WHAT = { bandit: 'des brigands', beast: 'une bête', hero: 'un rôdeur' };
+const WHAT = { bandit: 'des brigands', beast: 'une bête', hero: 'un rôdeur', siege: 'un ost ennemi' };
 
 const meshOf = (app, s, i) => (i >= 0 && i < s.npcCount ? app.ctx.entityMeshes.get(getNpc(s, i, N).entityId) : null);
 function say(app, s, i, pool, hostile = false, by = false) {

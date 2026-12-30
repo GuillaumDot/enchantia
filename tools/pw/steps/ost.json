@@ -1,0 +1,83 @@
+[
+{
+"wait": 6,
+"eval": "Promise.all(['state','power','war','war_day','ost','ost_plan','siege','ui_dialog','settlement'].map((m) => import('./src/' + m + '.js'))).then(([ST, PW, WR, WD, O, OP, SG, UD, SE]) => { s.day = Math.max(s.day, 12); const T = SE.SETTLEMENTS, a = 0, b = 2; PW.pwOf(s).wr = [[a, b, 2, s.day, 1, 0, 0, 0, 1, 40, [], []]]; WR.declare(s, s.w.pw.wr[0]); WD.levyNow(s, a); WD.levyNow(s, b); s.w.eco.t[a].g = s.w.eco.t[a].g.map((v) => Math.max(v, 200)); const L = OP.poolOf(s, a, true); for (let i = 0; i < s.npcCount && L.length < 10; i++) if (s.ext[i] && s.ext[i].town === a && !L.includes(i) && O.fitFor(s, i)) L.push(i); const o = OP.campaign(s, a, { to: b, q: 0, men: L.slice(0, 10), f: 80 }); o.ph = O.PH.camp; o.d = s.day - 1; o.k = 0; o.z = SG.siegeSpot(s, T[b], o.sx, o.sy); o.e = 0.6; o.m.forEach((i, k) => { O.grip(s, i); ST.setNpc(s, i, { gridX: o.z[0] + (k % 4) - 1, gridY: o.z[1] + 1 + (k >> 2) }); }); ST.setNpc(s, s.playerIdx, { gridX: o.z[0] - 3, gridY: o.z[1] + 5 }); ctx.needsResync = true; s.minute = 13 * 60; window.__o = o; return [o.m.length, o.z, O.ostCheck(s)]; })"
+},
+{
+"wait": 16,
+"eval": "(() => { const o = window.__o; return [s.minute, o.ph, o.e, o.m.map((i) => { const v = ctx.entityMeshes.get(i + 1); return [v && v.visible, v && v.userData && v.userData.act]; }).slice(0, 4), ctx.osts && ctx.osts.n, ctx.ostK]; })()",
+"shot": "OUT/ost_1_camp.png"
+},
+{
+"wait": 1,
+"eval": "Promise.all(['state','power','war','war_day','ost','ost_plan','siege','ui_dialog','settlement'].map((m) => import('./src/' + m + '.js'))).then(([ST, PW, WR, WD, O, OP, SG, UD, SE]) => { const o = window.__o, c = O.chiefIn(s, o), n = ST.getNpc(s, c, {}); let q = null; for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1]]) if (!q && !s.blocked(n.gridX + x, n.gridY + y, s.playerIdx)) q = [n.gridX + x, n.gridY + y]; ST.setNpc(s, s.playerIdx, { gridX: q[0], gridY: q[1] }); window.__c = c; UD.openDialog(app, c); return [c, !!app.dlg]; })"
+},
+{
+"wait": 3,
+"eval": "(() => [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).map((x) => x.textContent))()"
+},
+{
+"wait": 2,
+"eval": "(() => { const b = [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).find((x) => /nouvelles|Des nouvelles/i.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+},
+{
+"wait": 3,
+"eval": "(() => [app.dlg && app.dlg.full, s.ext[s.playerIdx].ost, s.w.ost.hr, [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).map((x) => x.textContent)])()"
+},
+{
+"wait": 2,
+"eval": "(() => { const b = [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).find((x) => /rangs|Prenez-moi/i.test(x.textContent)); if (b) b.click(); return b ? b.textContent : null; })()"
+},
+{
+"wait": 3,
+"eval": "(() => [app.dlg && app.dlg.full, s.ext[s.playerIdx].ost, s.w.ost.hr, [...document.querySelectorAll('.dlg button')].filter((x) => !x.closest('[hidden]')).map((x) => x.textContent)])()"
+},
+{
+"wait": 2,
+"eval": "Promise.all(['state','ost','ost_plan','siege','ui_dialog','interiors','occupy','settlement'].map((m) => import('./src/' + m + '.js'))).then(([ST, O, OP, SG, UD, IN, OC, SE]) => { UD.closeDialog(app); const o = window.__o, g = IN.GATES.find((q) => q.id === o.z[2]), D = OP.defend(s, o.to); window.__g = g; window.__pv = () => SG.gatePv(s, g); window.__gn = (i) => ST.getNpc(s, i, {}); window.__ev = []; s.taps.push((_, E) => { for (const e of E) if (e.t === 'ost') window.__ev.push(e.k); }); o.e = 1; s.minute = 7 * 60 + 1; const H = SG.gatePoint(g, 7), D2 = SG.gatePoint(g, 8); window.__see = (z) => { const c = ctx.cam, h = ST.getNpc(s, s.playerIdx, {}); c.yaw = c.yawT = Math.atan2(h.gridX - g.x, h.gridY - g.y); c.yawV = 0; if (z) c.zoomT = z; }; ST.setNpc(s, s.playerIdx, { gridX: H[0] + (H[0] === D2[0] ? 3 : 0), gridY: H[1] + (H[0] === D2[0] ? 0 : 3) }); __see(1.5); return import('./src/sim_core.js').then((C) => { window.__go = (m) => { for (let q = 0; q < m * 10; q++) C.simTick(s); return 1; }; return SG.storm(s, o) && [D && D.m.length, g.x, g.y, H]; });  ctx.needsResync = true; return [D && D.m.length, SG.storm(s, o), g.x, g.y, SG.gatePv(s, g)]; })"
+},
+{
+"wait": 2,
+"eval": "(window.__go(18), (() => { const o = window.__o; return { min: s.minute, as: o.as, pv: window.__pv(), bt: !!o.bt, ph: o.ph, mo: o.mo, combat: !!s.combat, toast: (document.querySelector('#toast') || {}).textContent, men: o.m.length, oc: s.w.ost.oc, ev: window.__ev.splice(0) }; })())"
+},
+{
+"wait": 6,
+"eval": "(() => { const o = window.__o; return { min: s.minute, as: o.as, pv: window.__pv(), bt: !!o.bt, ph: o.ph, mo: o.mo, combat: !!s.combat, toast: (document.querySelector('#toast') || {}).textContent, men: o.m.length, oc: s.w.ost.oc, ev: window.__ev.splice(0) }; })()",
+"shot": "OUT/ost_2_belier.png"
+},
+{
+"wait": 2,
+"eval": "(window.__go(14), (() => { const o = window.__o; return { min: s.minute, as: o.as, pv: window.__pv(), bt: !!o.bt, ph: o.ph, mo: o.mo, combat: !!s.combat, toast: (document.querySelector('#toast') || {}).textContent, men: o.m.length, oc: s.w.ost.oc, ev: window.__ev.splice(0) }; })())"
+},
+{
+"wait": 4,
+"eval": "(() => { const o = window.__o; return { min: s.minute, as: o.as, pv: window.__pv(), bt: !!o.bt, ph: o.ph, mo: o.mo, combat: !!s.combat, toast: (document.querySelector('#toast') || {}).textContent, men: o.m.length, oc: s.w.ost.oc, ev: window.__ev.splice(0) }; })()",
+"shot": "OUT/ost_3_breche.png"
+},
+{
+"wait": 6,
+"eval": "(window.__go(4), (() => { const o = window.__o; return { min: s.minute, as: o.as, pv: window.__pv(), bt: !!o.bt, ph: o.ph, mo: o.mo, combat: !!s.combat, toast: (document.querySelector('#toast') || {}).textContent, men: o.m.length, oc: s.w.ost.oc, ev: window.__ev.splice(0) }; })())"
+},
+{
+"wait": 4,
+"eval": "(() => { const o = window.__o; return { min: s.minute, as: o.as, pv: window.__pv(), bt: !!o.bt, ph: o.ph, mo: o.mo, combat: !!s.combat, toast: (document.querySelector('#toast') || {}).textContent, men: o.m.length, oc: s.w.ost.oc, ev: window.__ev.splice(0) }; })()",
+"shot": "OUT/ost_4_melee.png"
+},
+{
+"wait": 2,
+"eval": "(window.__go(60), (() => { const o = window.__o; return { min: s.minute, as: o.as, pv: window.__pv(), bt: !!o.bt, ph: o.ph, mo: o.mo, combat: !!s.combat, toast: (document.querySelector('#toast') || {}).textContent, men: o.m.length, oc: s.w.ost.oc, ev: window.__ev.splice(0) }; })())"
+},
+{
+"wait": 2,
+"eval": "(window.__go(60), (() => { const o = window.__o; return { min: s.minute, as: o.as, pv: window.__pv(), bt: !!o.bt, ph: o.ph, mo: o.mo, combat: !!s.combat, toast: (document.querySelector('#toast') || {}).textContent, men: o.m.length, oc: s.w.ost.oc, ev: window.__ev.splice(0) }; })())"
+},
+{
+"wait": 2,
+"eval": "Promise.all(['state','ost','ost_plan','siege','ui_dialog','interiors','occupy','settlement'].map((m) => import('./src/' + m + '.js'))).then(([ST, O, OP, SG, UD, IN, OC, SE]) => { const o = window.__o, T = SE.SETTLEMENTS[o.to]; ST.setNpc(s, s.playerIdx, { gridX: Math.round(T.x) + 3, gridY: Math.round(T.y) + 3 }); ctx.needsResync = true; return [OC.occOf(s, o.to), O.ostCheck(s), O.ostsOf(s).map((q) => [q.t, q.ph, q.m.length])]; })"
+},
+{
+"wait": 10,
+"eval": "(() => { const o = window.__o; return { min: s.minute, as: o.as, pv: window.__pv(), bt: !!o.bt, ph: o.ph, mo: o.mo, combat: !!s.combat, toast: (document.querySelector('#toast') || {}).textContent, men: o.m.length, oc: s.w.ost.oc, ev: window.__ev.splice(0) }; })()",
+"shot": "OUT/ost_4_place.png"
+}
+]
