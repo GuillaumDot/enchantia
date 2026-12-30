@@ -1974,6 +1974,11 @@ CORE.push('relief_flats'); ALL.push('relief_flats');
 Object.assign(EXPORTS, {
   relief_flats: 'GROUND DISCS natural levelOf flatsAt' });
 // <<< replats du relief
+// >>> lumières : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('flame_light'); ALL.push('flame_light');
+Object.assign(EXPORTS, {
+  flame_light: 'FLAME SLOT flicker pickFlames' });
+// <<< lumières
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -20311,6 +20316,24 @@ await test('Souffle et en ligne : l\'invité garde son corps, son heure et sa vi
   H.closeHost(s); assert(!s.host || !s.host.ids.size, 'île fermée');
 });
 // <<< tests du souffle
+// >>> tests lumières (flame_light.js)
+await test('Lumières : une flamme vacille sans rythme, sa lampe ne saute pas d\'un feu à l\'autre et s\'éteint en fondu', async () => {
+  const FL = M.flame_light, F = FL.FLAME, n = 3, S = new Float32Array(n * FL.SLOT), at = (i) => [S[i * 6], S[i * 6 + 2]].join(), k = (i) => S[i * 6 + 3];
+  let lo = 9, hi = 0, sum = 0, same = 0, rep = 0; for (let i = 0; i < 6000; i++) { const t = i / 60, v = FL.flicker(t, 1.7); lo = Math.min(lo, v); hi = Math.max(hi, v); sum += v; if (Math.abs(v - FL.flicker(t, 4.9)) < 0.004) same++; if (Math.abs(v - FL.flicker(t + 7, 1.7)) < 0.004) rep++; }
+  assert(lo > 0.7 && lo < 0.92 && hi < 1.16 && hi > 1.08 && Math.abs(sum / 6000 - 1) < 0.03, 'vacillement borné autour de 1 : ' + [lo, hi, sum / 6000]); assert(same < 600 && rep < 600, 'deux flammes ne battent pas ensemble, une flamme ne se répète pas : ' + [same, rep]);
+  assert(Math.abs(FL.flicker(3, 1, 0.06) - 1) < 0.1 && F.decay === 2 && F.reach > F.far && F.fade < F.far, 'loi du carré, portée sans bord');
+  const fires = new Float32Array([4, 1, 0, 9, 1, 0, 14, 1, 0, 60, 1, 0, 6, 1, 3]); let lit = FL.pickFlames(S, n, fires, 4, 0, 0, 0.1); // quatre feux, le dernier trop loin
+  assert(lit === 3 && k(0) > 0 && k(0) < 0.5, 'allumage en fondu : ' + k(0)); for (let i = 0; i < 10; i++) FL.pickFlames(S, n, fires, 4, 0, 0, 0.1);
+  const own = [at(0), at(1), at(2)]; assert(k(0) === 1 && k(1) === 1 && own.slice().sort().join(';') === '14,0;4,0;9,0', 'chaque feu proche a sa lampe : ' + own);
+  FL.pickFlames(S, n, fires, 4, 10, 0, 0.016); assert([at(0), at(1), at(2)].join(';') === own.join(';') && k(0) === 1, 'le héros marche, l\'ordre des distances change : aucune lampe ne change de feu');
+  fires[0] = 4.6; FL.pickFlames(S, n, fires, 4, 10, 0, 0.016); assert(own.indexOf('4,0') === [at(0), at(1), at(2)].indexOf('4.599999904632568,0'), 'une torche portée garde sa lampe'); fires[0] = 4;
+  FL.pickFlames(S, n, fires, 5, 0, 0, 0.016); const far = own.indexOf('14,0'); // un feu plus proche arrive : la lampe du plus lointain baisse, sans sauter
+  assert(at(far) === '14,0' && k(far) < 1 && k(far) > 0.8, 'la lampe quittée baisse sur place : ' + [at(far), k(far)]); let dark = 0; for (let i = 0; i < 40 && at(far) === '14,0'; i++) { const b = k(far); FL.pickFlames(S, n, fires, 5, 0, 0, 0.016); if (at(far) === '14,0') assert(k(far) < b, 'elle ne remonte pas'); dark = b; }
+  assert(at(far) === '6,3' && dark < 0.08 && k(far) < 0.1, 'puis elle se rallume, de zéro, sur le feu qui attendait : ' + [at(far), dark, k(far)]);
+  const T = new Float32Array(FL.SLOT), one = new Float32Array([26, 1, 0]); for (let i = 0; i < 20; i++) FL.pickFlames(T, 1, one, 1, 0, 0, 0.1); assert(T[3] === 1 && T[5] > 0.2 && T[5] < 0.8, 'un feu lointain baisse avant de perdre sa lampe : ' + T[5]);
+  const li = await src('gfx_lighting'); assert(/pickFlames\(/.test(li) && /FLAME\.decay/.test(li) && !/PointLight\([^)]*, 14, 1\.7\)/.test(li), 'gfx_lighting éclaire par flame_light');
+});
+// <<< tests lumières
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

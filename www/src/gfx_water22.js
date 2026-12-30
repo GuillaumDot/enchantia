@@ -56,5 +56,5 @@ vec3 _wm = texture2D(uWetMask, _w * .22).rgb; float _bw = smoothstep(-.95, -.02,
 float _wa = clamp(max(uMoisture * _wm.g, _bw * (.65 + .35 * _wm.r)), 0., 1.) * uV22;
 float _pud = smoothstep(.45, .82, _wm.r * _wa) * smoothstep(.88, .98, vWN.y) * (1. - uWinterFactor);
 _al *= mix(1., .84, _wa); _al = mix(_al, _al * .55 + vec3(.03, .04, .045), _pud * .55);`,
-  terrainRough: 'roughnessFactor = mix(roughnessFactor, mix(.28, .09, _pud), _wa * (1. - _snow * .85));'
+  terrainRough: 'roughnessFactor = mix(roughnessFactor, mix(mix(.52, .38, _wm.r), .2, _pud), _wa * (1. - _snow * .85));' // sol mouillé : un luisant large et inégal ; à .28 et .09 chaque flamme y posait une tache ovale et nette
 };

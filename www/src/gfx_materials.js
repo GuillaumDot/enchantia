@@ -92,7 +92,7 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     shader.vertexShader = vs;
     let fs = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (decor ? DECOR.albedo : '') + (surf ? (decor ? SURFACE.albedo.replace('if (uDetail > .5) {', 'if (uDetail > .5 && !d_tx) {') : SURFACE.albedo) : grain ? DETAIL.grain : '') + (rimLight || sway ? '' : DETAIL.foot) + (build ? (decor ? '\nif (!d_on)' : '') + DETAIL.build : '') + F_WEATHER); // après vColor : neige visible sur les glb à couleurs de sommets
     if (fs.includes('#include <roughnessmap_fragment>')) {
-      fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${surf ? SURFACE.rough : ''}roughnessFactor = mix(roughnessFactor, ${rimLight ? '.62' : '.22'}, _wet) * (1. - _snow * .3);`); // personnages : mouillés mais jamais vitreux
+      fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${surf ? SURFACE.rough : ''}roughnessFactor = mix(roughnessFactor, ${rimLight ? '.62' : '.36'}, _wet) * (1. - _snow * .3);`); // personnages : mouillés mais jamais vitreux
     }
     // Opacité : tout reste plein, toits, murs, feuillage, mobilier (choix de Guigui, 2026-12-16) : plus de lucarne tramée autour du
     // héros. Celui qui passe derrière se voit en silhouette (gfx_passes.js, X-ray). L'option dither est gardée pour les appelants, sans effet.
@@ -100,7 +100,8 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     if (rimLight) tail += 'outgoingLight += (diffuseColor.rgb * .7 + vec3(.03, .045, .06)) * pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 4.) * (.14 + uNightFactor * .3) + uFight * (diffuseColor.rgb * .16 + (diffuseColor.rgb * .5 + vec3(.07, .09, .12)) * pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.2));\n'; // rim teinté par l\'albédo : contour lisible sans halo bleu « fantôme »
     if (windows) tail += `{ vec2 _f = abs(vWN.x) > .5 ? vWP.zy : vWP.xy; vec2 _g = fract(_f * vec2(.5, .6));
       float _win = step(.38, _g.x) * step(_g.x, .62) * step(.35, _g.y) * step(_g.y, .7) * step(.3, abs(vWN.x) + abs(vWN.z));
-      outgoingLight += vec3(1., .61, .23) * _win * uWindowGlow * step(.55, h21(floor(_f * .5) + floor(vWP.xz)));
+      float _wh = h21(floor(_f * .5) + floor(vWP.xz)); vec2 _q = (_g - vec2(.5, .525)) / vec2(.12, .175);
+      outgoingLight += mix(vec3(1., .5, .15), vec3(1., .68, .32), fract(_wh * 7.31)) * _win * (1. - .3 * dot(_q, _q)) * step(.1, abs(_q.x)) * step(.08, abs(_q.y)) * (.8 + .06 * sin(uTime * 4.7 + _wh * 50.)) * uWindowGlow * step(.55, _wh);
     }\n`;
     if (decor) { tail += DECOR.glow(build); fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DECOR.normal); }
     if (surf) tail += (rimLight ? SURFACE.actor : '') + SURFACE.eye;

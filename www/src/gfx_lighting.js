@@ -1,4 +1,5 @@
 // www/src/gfx_lighting.js — Air de chaque pays interpolé (zone_air.js : une ligne par variante), cycle 24 h à 4 clés, ACES + PMREM ciel, budget lumières fixe (1 Dir + 1 Hemi + pool 4/6 Point).
+import { FLAME, SLOT, flicker, pickFlames } from './flame_light.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { stepWater22 } from './gfx_water22.js';
@@ -52,7 +53,7 @@ export function createLighting(ctx) {
   const sc = sun.shadow.camera; sc.left = sc.bottom = -15; sc.right = sc.top = 15; sc.near = 1; sc.far = 120;
   scene.add(hemi, sun, sun.target);
   const points = [];
-  for (let i = 0; i < 6; i++) { const p = new THREE.PointLight(i ? 0xff9c3b : 0xffa850, 0, 14, 1.7); p.visible = false; scene.add(p); points.push(p); }
+  for (let i = 0; i < 6; i++) { const p = new THREE.PointLight(i ? FLAME.fire : FLAME.hand, 0, FLAME.reach, FLAME.decay); p.visible = false; scene.add(p); points.push(p); }
   scene.fog = new THREE.Fog(0x26303d, 60, 140);
   const L = { hemi, sun, points, pmrem: new THREE.PMREMGenerator(renderer), env: {}, zone: 1, zt: null, zw: 0.35, zl: 1, zs: new THREE.Color(0xffe6c2), zd: 0.014, moist: 0, mist: 0, t: 0, frame: 0, tier: 1 };
   ctx.lighting = L; ctx.sun = sun; ctx.lantern = points[0];
@@ -134,25 +135,18 @@ function underground(ctx, L, U) { // cave, crypte, cachots : ni soleil ni ciel, 
   ctx.scene.environmentIntensity = 0.12; ctx.scene.fog.color.setRGB(0, 0, 0); ctx.renderer.setClearColor(0x000000, 1); ctx.renderer.toneMappingExposure = 1.45;
 }
 
-function stepPointLights(ctx, L, dt) { // lanterne joueur + feux les plus proches, flicker déterministe ±12 %
-  const P = L.points, f = ctx.focus, n = POINTS[L.tier], fires = ctx.fires, fc = ctx.fireCount | 0, night = GLOBAL_UNIFORMS.uNightFactor.value;
+function stepPointLights(ctx, L, dt) { // la flamme du héros + les feux les plus proches : teinte, portée, vacillement et fondus de flame_light.js
+  const P = L.points, f = ctx.focus, n = POINTS[L.tier], night = GLOBAL_UNIFORMS.uNightFactor.value, S = L.slots || (L.slots = new Float32Array(5 * SLOT)), t = L.t;
   const lp = ctx.lamps, hand = L.torch && ctx.lampHero && lp; // torche au poing (night_fx.js) : la lumière part de la main et vacille ; sinon une lueur faible (l'œil qui s'habitue)
-  if (hand) P[0].position.set(lp[0], lp[1] + 0.2, lp[2]); else P[0].position.set(f.x, f.y + 2.3, f.z); // 3,2 m au-dessus du sol sous la caméra, quelle que soit l'altitude
-  P[0].color.setHex(0xffa850); if (!hand) P[0].color.lerp(_z.setHex(0x8ea6d8), night); // sans torche : la lueur froide de la nuit, pas une lanterne
-  P[0].intensity = (hand ? 6 + night * 24 : (4 + night * 9) * (1 - 0.6 * (L.dk || 0))) * (1 + Math.sin(L.t * 9) * (hand ? 0.12 : 0.06) + Math.sin(L.t * 23) * (hand ? 0.08 : 0.04));
-  let used = 0;
+  if (hand) P[0].position.set(lp[0] + Math.sin(t * 5.1) * 0.04, lp[1] + 0.25, lp[2] + Math.cos(t * 4.3) * 0.04); else P[0].position.set(f.x, f.y + 3.6, f.z); // sans torche : 4,5 m au-dessus du sol, large et douce, jamais une tache sous les pieds
+  P[0].color.setHex(FLAME.hand); if (!hand) P[0].color.lerp(_z.setHex(0x8ea6d8), night); // la lueur froide de la nuit, pas une lanterne
+  P[0].intensity = hand ? (FLAME.held[0] + night * FLAME.held[1]) * flicker(t, 0.4) : (FLAME.dim[0] + night * FLAME.dim[1]) * (1 - 0.6 * (L.dk || 0));
+  pickFlames(S, n - 1, ctx.fires, ctx.fireCount | 0, f.x, f.z, dt);
   for (let i = 1; i < n; i++) {
-    let best = -1, bd = 1e9;
-    for (let j = 0; j < fc; j++) {
-      if (used & (1 << j)) continue;
-      const dx = fires[j * 3] - f.x, dz = fires[j * 3 + 2] - f.z, d = dx * dx + dz * dz;
-      if (d < bd) { bd = d; best = j; }
-    }
-    const p = P[i];
-    if (best < 0 || bd > 900) { p.intensity = 0; continue; }
-    used |= 1 << best;
-    p.position.set(fires[best * 3], fires[best * 3 + 1] + 1, fires[best * 3 + 2]);
-    p.intensity = (16 + night * 14) * (1 + 0.12 * (Math.sin(L.t * 8.3 + i * 1.7) * 0.6 + Math.sin(L.t * 21.7 + i * 3.1) * 0.4));
+    const p = P[i], o = (i - 1) * SLOT, k = S[o + 3] * S[o + 5], sd = i * 1.7; p.color.setHex(FLAME.fire);
+    if (k <= 0.002) { p.intensity = 0; continue; }
+    p.position.set(S[o] + Math.sin(t * 5.1 + sd) * 0.05, S[o + 1] + FLAME.rise + Math.sin(t * 6.7 + sd * 2.1) * 0.04, S[o + 2] + Math.cos(t * 4.3 + sd) * 0.05); // la flamme danse : les ombres propres bougent avec elle
+    p.intensity = (FLAME.lit[0] + night * FLAME.lit[1]) * k * k * flicker(t, sd);
   }
-  const F = ctx.flash; if (F && F.t > 0) { F.t -= dt; const p = P[n - 1], k = Math.max(0, F.t / F.d); p.position.set(F.x, F.y, F.z); p.color.setHex(F.hex); p.intensity = F.k * k * k; if (F.t <= 0) p.color.setHex(0xffa850); } // éclat bref (coup décisif, sort) : la dernière lampe, prêtée (sf_stage.flashAt)
+  const F = ctx.flash; if (F && F.t > 0) { F.t -= dt; const p = P[n - 1], k = Math.max(0, F.t / F.d); p.position.set(F.x, F.y, F.z); p.color.setHex(F.hex); p.intensity = F.k * k * k; } // éclat bref (coup décisif, sort) : la dernière lampe, prêtée (sf_stage.flashAt)
 }

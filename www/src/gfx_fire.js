@@ -8,7 +8,7 @@ import { fireState } from './elem_phys.js';
 import { fireLife } from './elem_look.js';
 import { groundSmooth } from './loco.js';
 
-const EM = 8, PER = [5, 16, 7]; // émetteurs max ; flammes, braises, fumée par émetteur
+const EM = 8, PER = [5, 16, 7, 1]; // émetteurs max ; flammes, braises, fumée, halo par émetteur
 export const FIRE_ANCHORS = Object.freeze({ // point d'émission glTF (RAPPORT_ENV §9) + échelle de flamme
   campfire_01: [0, 0.3, 0, 1], torch_wall: [0, 0.64, 0.4, 0.42], brazier_ruin: [0.02, 1.35, 0, 0.8]
 });
@@ -28,18 +28,20 @@ void main() {
     t = fract(uTime * (.22 + sd * .3) + h(sd * 7.)); float a = sd * 40. + t * 5.;
     c += vec3(sin(a) * .3 * t + uWindVec.x * t * 1.8 + (h(sd * 5.) - .5) * .35, .15 + t * 2.8, cos(a * 1.3) * .3 * t + uWindVec.y * t * 1.8 + (h(sd * 9.) - .5) * .35) * sc;
     sz = vec2(.06 * (1. - t * .5)) * max(sc, .6);
+  } else if (k > 2.5) { // halo : l'air éclairé autour de la flamme (pluie, brume, fumée), tiré vers l'œil pour ne pas se couper au sol
+    c.y += .35 * sc; sz = vec2(4.2 * sc * (.6 + .4 * lf) * (1. + .05 * sin(uTime * 6.1 + sd * 9.)));
   } else { // fumée : grossit, ralentit, part avec le vent
     t = fract(uTime * (.06 + sd * .05) + h(sd * 11.));
     c += vec3(uWindVec.x * t * 5. + sin(t * 3. + sd * 9.) * .3, .7 + t * 3.6, uWindVec.y * t * 5. + cos(t * 2. + sd * 5.) * .3) * sc;
     sz = vec2(.45 + t * 1.7) * sc;
   }
-  vT = t; vec4 v = viewMatrix * vec4(c, 1.); v.xy += aC * sz * .5; gl_Position = projectionMatrix * v;
+  vT = t; vec4 v = viewMatrix * vec4(c, 1.); v.xy += aC * sz * .5; if (k > 2.5) v.z += min(sz.x * .3, -v.z * .5); gl_Position = projectionMatrix * v;
 }`;
 const NOISE = `float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(hh(i), hh(i + vec2(1., 0.)), f.x), mix(hh(i + vec2(0., 1.)), hh(i + 1.), f.x), f.y); }
 float fbm(vec2 p) { return vn(p) * .55 + vn(p * 2.1 + 3.7) * .3 + vn(p * 4.3 + 7.1) * .15; }`;
-const FS_ADD = `uniform float uTime, uFireOn; uniform sampler2D uFireAtlas; varying vec2 vUv; varying float vK, vT, vS, vL; ${NOISE}
+const FS_ADD = `uniform float uTime, uFireOn, uNightFactor; uniform sampler2D uFireAtlas; varying vec2 vUv; varying float vK, vT, vS, vL; ${NOISE}
 void main() {
   if (vK < .5) {
     vec2 p = vec2(vUv.x * 2. - 1., vUv.y);
@@ -53,6 +55,9 @@ void main() {
     if (uFireOn > .5) { float idx = mod(floor(mod(uTime * mix(2.5, 9., vL) + vS * 6., 4.)) + floor((1. - vL) * 2.), 6.); vec2 cl = vec2(mod(idx, 4.), 3. - floor(idx / 4.));
       vec4 tx = texture2D(uFireAtlas, (cl + .03125 + vUv * .9375) * .25); fc = mix(fc, tx.rgb * tx.a * 1.35 * (.86 + .14 * sin(uTime * 11. + vS * 29.)), .5); }
     gl_FragColor = vec4(fc, 1.);
+  } else if (vK > 2.5) {
+    float d = length(vUv - .5) * 2., g = exp(-d * d * 5.5) * smoothstep(1., .55, d);
+    gl_FragColor = vec4(vec3(1., .5, .17) * g * (.05 + .13 * uNightFactor) * vL * (.92 + .08 * sin(uTime * 9.3 + vS * 31.)), 1.);
   } else {
     float d = length(vUv - .5) * 2., a = smoothstep(1., 0., d) * (1. - vT) * (.55 + .45 * sin(uTime * 19. + vS * 50.));
     gl_FragColor = vec4(mix(vec3(1., .75, .35), vec3(.9, .2, .04), vT) * a * 1.6, 1.);
@@ -107,7 +112,7 @@ export function createFire(ctx) {
   const em = Array.from({ length: EM }, () => new THREE.Vector4(0, -99, 0, 0)), G = GLOBAL_UNIFORMS, on = { value: 0 };
   const U = { uTime: G.uTime, uWindVec: G.uWindVec, uNightFactor: G.uNightFactor, uEm: { value: em }, uLife: { value: new Float32Array(EM).fill(1) }, uFireOn: on,
     uFireAtlas: { value: texOf('./textures/vfx_fire_lifecycle_4x4.webp', () => { on.value = 1; }) } };
-  const flames = layer(quads([[0, PER[0]], [1, PER[1]]]), FS_ADD, U, true, 3), smoke = layer(quads([[2, PER[2]]]), FS_SMOKE, U, false, 2);
+  const flames = layer(quads([[3, PER[3]], [0, PER[0]], [1, PER[1]]]), FS_ADD, U, true, 3), smoke = layer(quads([[2, PER[2]]]), FS_SMOKE, U, false, 2);
   ctx.scene.add(smoke, flames); smoke.userData.below = flames.userData.below = 1;
   const sp = []; for (const a of ctx.setPieces || []) { const k = a.userData.key, an = FIRE_ANCHORS[k]; if (an) sp.push({ a, an }); }
   const F = { em, life: U.uLife.value, flames, smoke, sp, pool: [], cand: new Float32Array(64 * 6), used: new Uint8Array(64), nc: 0, ember: texOf('./textures/tex_ember_ash_albedo.webp') };
