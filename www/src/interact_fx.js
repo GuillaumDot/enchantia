@@ -98,6 +98,7 @@ function itName(app, it) {
 
 // Exécute l'interaction avec mise en scène ; retourne le texte du toast ('' si dialogue ouvert / roue).
 export function actInteract(app, it) {
+  if (app.state && app.state.net) return actInteract.net ? actInteract.net(app, it) : ''; // l'île en ligne (online_play.js)
   const s = app.state; if (!it || !s) return ''; app.acted = 1; // première interaction : l'indice (hints.js)
   const I = setup(app), p = getNpc(s, s.playerIdx, P), pm = app.ctx.entityMeshes.get(p.entityId), [x, , z] = targetPos(app, it);
   faceToward(pm, x, z); // tient tant que le héros ne repart pas (loco.js)

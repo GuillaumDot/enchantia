@@ -101,7 +101,7 @@ export function createBarks(ctx) {
 // to : l'habitant à qui il parle, il faut alors l'écouter ; showBark.HEARD : entre habitants, déjà jugé (low : il n'en saisit que des bribes) ;
 // by : dit à un autre que le héros, mais assez fort pour lui parvenir (l'habit seul change).
 export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1, low = false, by) { // wait (s) : la parole vient plus tard (riposte au combat, cine_beats)
-  if (!b || !mesh || !text) return;
+  if (!b || !mesh || !text || (b.s && b.s.net && !showBark.free)) return; // en ligne : un joueur ne dit que ce qu'il a choisi (online_play.js)
   if (wait > 0) { (b.later || (b.later = [])).push({ mesh, text, hostile, wait, to, low, by }); return; }
   const idx = idxOfMesh(mesh), me = b.s ? b.s.playerIdx : -1;
   if (b.hush && b.hush[3] && to !== showBark.HEARD && !(me >= 0 && (to === me || idx === me)) && !hostile && Math.hypot(mesh.position.x - b.hush[0], mesh.position.z - b.hush[1]) < b.hush[2]) return; // autour d'une assemblée, on se tait (moot_fx.js) : b.hush = [x, z, rayon] en mètres
@@ -111,7 +111,7 @@ export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1, low 
   if (turn === 'same') { s.life = Math.max(s.life, readTime(text) * READ.keep); if (!(mesh.userData.talkT > 0)) s.said = 0; } // il se répète : sa voix aussi
   else if (turn === 'wait') { if (z && z.at === q.at) s.q.pop(); s.q.push(q); if (s.q.length > READ.queue) s.q.shift(); } else open(b, s || b.slots[takeSlot(b.slots)], q);
 }
-showBark.HEARD = -2;
+showBark.HEARD = -2; showBark.free = false;
 
 function open(b, s, q, rest = []) {
   const pl = plateOf(b.s, q.idx), same = s.mesh === q.mesh && s.life > 0; // le prénom ne s'affiche que si le héros le connaît (kin_know.js)

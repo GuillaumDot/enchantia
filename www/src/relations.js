@@ -98,6 +98,7 @@ export function draft(s, i) {
 
 // Le héros (ou by, des siens) désigne t comme cible avant d'engager : une bête visée se sait attaquée (elle sera du combat, pour fuir ou se défendre).
 export function aggress(s, t, by = s.playerIdx) {
+  if (s.net) return false; // en ligne : pas de coup sans accord (online_duel.js)
   if (t == null || t < 0 || t >= s.npcCount || inParty(s, t)) return false;
   if (!s.combat) opener(s, by, t); // il prend l'avance de l'agresseur ; t, s'il ne l'a pas vu venir, est pris sur le vif (initiative.js)
   const n = getNpc(s, t, O); if (!(n.bitFlags & FL.BEAST) || !(n.bitFlags & FL.ALIVE)) { if (n.bitFlags & FL.ALIVE) aggress.truce(s, by, t); return false; }

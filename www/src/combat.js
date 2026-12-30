@@ -30,6 +30,7 @@ export function getMasteryModifiers(s, idx, weaponKey) {
 }
 
 export function enterCombat(s, centerIdx) {
+  if (s.net) return null; // en ligne : seul un duel accepté ouvre un combat (online_duel.js)
   const c = getNpc(s, centerIdx, A), R = cells(C.BUBBLE_IN_M);
   const cb = { slots: new Int32Array(C.BUBBLE_SLOTS).fill(-1), ap: new Uint8Array(C.BUBBLE_SLOTS), bank: new Uint8Array(C.BUBBLE_SLOTS),
     n: 0, turn: 0, round: 1, cx: c.gridX, cy: c.gridY, undo: null, log: [], over: false };

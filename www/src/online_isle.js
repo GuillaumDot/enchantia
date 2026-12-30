@@ -56,7 +56,7 @@ export const peerOf = (s, i) => (s.net && s.ext[i] && s.ext[i].peer) || null;
 export function peerIn(s, id, pass, x, y) { // un joueur arrive : une place d'être, reprise si quelqu'un est parti
   const T = s.net; if (T.ids.has(id)) return T.ids.get(id); const again = T.free.length > 0;
   const i = again ? T.free.pop() : dispatchIntent(s, { type: 'spawn', npc: { faction: 0, bitFlags: FL.CIVIL, gridX: ISLE.FAR, gridY: ISLE.FAR } }); if (i < 0) return -1;
-  readPass.wear(s, i, pass); s.ext[i].peer = id; if (!onPvp(s.seed, x, y)) [x, y] = landing(s, i);
+  readPass.wear(s, i, pass); s.ext[i].peer = id; s.ext[i].kw = 1; if (!onPvp(s.seed, x, y)) [x, y] = landing(s, i);
   setNpc(s, i, { gridX: x, gridY: y, bitFlags: FL.CIVIL | FL.ALIVE }); T.ids.set(id, i); T.q[i] = { c: [], t: 0, run: 0 };
   if (again) s.events.push({ t: 'spawn', idx: i, again: 1, tick: s.tick }); return i;
 }

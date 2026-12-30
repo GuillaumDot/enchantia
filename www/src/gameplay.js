@@ -46,6 +46,7 @@ export function stepAwareness(s, st, dt, sprint = false) {
 // on le voit), son regard, la cible déjà montrée (input_move) ; sans lui, la plus proche de sa case.
 export function findInteraction(s, look) {
   if (s.combat || s.playerIdx < 0) return null;
+  if (s.net) return findInteraction.net ? findInteraction.net(s, getNpc(s, s.playerIdx, P)) : null; // en ligne : les autres joueurs, rien d'autre (online_play.js)
   const p = getNpc(s, s.playerIdx, P); aimAt.look = look || null;
   try { return pickAct(s, p, look && look.prev); } finally { aimAt.look = null; }
 }

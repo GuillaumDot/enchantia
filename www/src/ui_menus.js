@@ -58,14 +58,14 @@ export function openWindow(app, name, tab, page) {
   if (name !== 'sys') app.acted = 1; // première interaction : l'indice (hints.js)
   if (tab == null) { const l = LAST[name] || [0, 0]; tab = l[0]; page = page ?? l[1]; } // fenêtre seule : la page où on l'avait laissée
   page = page | 0;
-  const tabs = TABS[name];
+  const net = !!(app.state && app.state.net), tabs = net ? (name === 'sys' ? TABS.sys.slice(0, 1) : null) : TABS[name]; // en ligne : les Réglages seuls, la partie solo attend
   if (!tabs) return null;
   if (app.pauseGpuForMenu) app.pauseGpuForMenu(true);
   tab = Math.min(tab | 0, tabs.length - 1); const prev = w.at, dir = prev && prev[0] === name ? Math.sign(tab - prev[1] || page - prev[2]) : 0, K = Object.keys(TABS), sig = prev && prev[0] !== name ? Math.sign(K.indexOf(name) - K.indexOf(prev[0])) : 0;
   leaf.unseal(w);
   w.current = name; w.at = [name, tab, page]; LAST[name] = [tab, page]; engrave(true);
   w.nav.replaceChildren();
-  for (const k of app.creating ? ['sys'] : Object.keys(TABS)) {
+  for (const k of app.creating || net ? ['sys'] : Object.keys(TABS)) {
     const b = h('button', k === name ? 'on' : '', w.nav, NAMES[k]); b.dataset.k = k;
     b.onclick = () => openWindow(app, k);
   }

@@ -1,6 +1,6 @@
 // www/src/ui_newhero.js — L'encart de création : une petite plaque sombre à droite, posée sur le monde qui vit déjà. Sommaire et tout d'un
 // regard : le visage (le vrai modèle, photographié à chaque choix : o.face), le nom, le sexe, la peau, les cheveux, la barbe, l'origine
-// (16), le tempérament (16), le nombre de joueurs. Une seule ligne d'explication, celle du dernier choix touché. « Commencer » l'ôte
+// (16), le tempérament (16), seul ou en ligne. Une seule ligne d'explication, celle du dernier choix touché. « Commencer » l'ôte
 // d'un coup, sans transition : le personnage entre par le bas de l'image (intro.js).
 //   newHero(root, o, hero) ; o = { resume, stale, salt, restyle(fiche), face() -> URL, begin(fiche), back() } ; o.close = valider (danger).
 import { HERO_OPTS, cleanHero, randomName } from './hero_start.js';
@@ -8,7 +8,7 @@ import { ORIGINS, TEMPERS } from './hero_traits.js';
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
-const SAY = { new: 'Sans toit, sans sac, quelques pièces de cuivre.', resume: 'Commencer remplacera la partie gardée.', stale: 'Ta partie d\'avant vient d\'une autre version du jeu : elle ne peut pas être reprise.', lan: 'À plusieurs en réseau local : pas encore jouable.' };
+const SAY = { new: 'Sans toit, sans sac, quelques pièces de cuivre.', resume: 'Commencer remplacera la partie gardée.', stale: 'Ta partie d\'avant vient d\'une autre version du jeu : elle ne peut pas être reprise.', net: 'Une île à quatre joueurs. Ta partie solo reste à part.' };
 const CSS = `.nh{position:absolute;top:0;bottom:0;right:0;width:min(46%,364px);margin:calc(6px + var(--sat)) calc(8px + var(--sar)) calc(6px + var(--sab)) 0;padding:8px 10px;display:flex;flex-direction:column;gap:5px;pointer-events:auto;text-shadow:none!important;
 color:#b9ab8c;background:linear-gradient(180deg,rgba(13,10,9,.9),rgba(6,5,5,.93));border:1px solid #3a2c1e;box-shadow:inset 0 0 0 1px #000,inset 0 0 26px #000,0 0 30px rgba(0,0,0,.6)}
 .nh button{border-image:none;border:1px solid #3a2c1e;border-radius:2px;background:rgba(0,0,0,.35);box-shadow:none;color:#b9ab8c;padding:0;min-height:30px;font-size:13px;letter-spacing:.02em}
@@ -45,7 +45,7 @@ export function newHero(root, o, hero) {
   const looks = h('div', 'nh-two', rows); wheel(looks, 'Cheveux', HERO_OPTS.hair, 'hair'); wheel(looks, 'Barbe', HERO_OPTS.beard, 'beard');
   swatches('Teinte', HERO_OPTS.hairCol, 'hairCol');
   const past = h('div', 'nh-two', rows); wheel(past, 'Origine', ORIGINS, 'origin'); wheel(past, 'Tempérament', TEMPERS, 'temper');
-  const lan = row('Joueurs'); for (let n = 1; n <= 4; n++) { const b = h('button', 'nh-n ' + (n > 1 ? 'no' : 'on'), lan, String(n)); if (n > 1) { b.setAttribute('aria-disabled', 'true'); b.onclick = () => say(SAY.lan); } }
+  const mode = row('Jouer'); let net = false; [['Seul', false], ['En ligne', true]].forEach(([t, v]) => { const b = h('button', 'nh-n', mode, t); b.id = v ? 'nh-net' : 'nh-solo'; b.onclick = () => { net = v; say(v ? SAY.net : base); paint(false); }; sets.push(() => b.classList.toggle('on', net === v)); });
   const foot = h('div', 'nh-foot', el), back = h('button', 'nh-back', foot, 'Retour'), base = o.stale ? SAY.stale : o.resume ? SAY.resume : SAY.new, line = h('small', '', foot, base), go = h('button', 'nh-go', foot, 'Commencer');
   go.id = 'begin'; back.hidden = !o.resume; back.onclick = () => o.back(); // la partie gardée est intacte : rien n'a été écrit
   function paint(model) {
@@ -55,7 +55,7 @@ export function newHero(root, o, hero) {
   }
   name.oninput = () => { hero.name = name.value; }; name.onkeydown = (e) => { if (e.key === 'Enter') name.blur(); };
   dice.onclick = () => { o.salt = (o.salt + 1) >>> 0; hero.name = name.value = randomName(hero.sex, o.salt); };
-  const done = () => { if (!el.isConnected) return; el.remove(); if (o.begin) o.begin(cleanHero(hero, o.salt)); };
+  const done = () => { if (!el.isConnected) return; el.remove(); if (o.begin) o.begin(cleanHero(hero, o.salt), net); };
   go.onclick = done; o.close = done;
   paint(false); live = setInterval(snap, 1200); snap();
   return el;

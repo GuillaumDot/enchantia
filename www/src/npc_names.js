@@ -82,6 +82,7 @@ export function personOf(s, i) {
 
 // Prénom affiché (titre du dialogue, journal, fiches) sans l'état sous la main : celui de l'index du monde courant, sinon le tiré.
 export function shortName(n, e) {
+  if (e && e.peer && e.name) return e.name; // un joueur en ligne porte le nom qu'il s'est donné
   if (REG.s && REG.cnt !== REG.s.npcCount) namesOf(REG.s); // une naissance depuis : l'index suit
   const r = REG.s && REG.by.get(n.entityId);
   return r ? (r.title ? r.title + ' ' : '') + r.first : firstOf(n, e, REG.seed);
