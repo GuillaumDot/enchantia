@@ -17,7 +17,7 @@ import { roomAt, roomById } from './interiors.js';
 import { SETTLEMENTS } from './settlement.js';
 import { SITES } from './settle_sites.js';
 
-const FL = MATH_CAPS.FLAGS, ST = 64, N = {}, E0 = Object.freeze({}), SLOTS = ['weapon', 'armor', 'off', 'head'];
+const FL = MATH_CAPS.FLAGS, ST = 64, N = {}, E0 = Object.freeze({}), SLOTS = ['weapon', 'armor', 'off', 'head', 'bag'];
 export const RENT = Object.freeze({ fee: 1, grace: 2, far: 12 }); // loyer par jour (cuivres), jours d'impayé tolérés au héros
 const gk = (x, y) => (((x & 0xffff) << 16) | (y & 0xffff)) >>> 0; // clé des tas (ground.js)
 const flags = (s, i) => (i >= 0 && i < s.npcCount ? s.dv.getUint32(i * ST + 32, true) : 0);

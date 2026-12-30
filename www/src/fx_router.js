@@ -19,7 +19,7 @@ const N = {}, NT = {};
 // intents du cœur -> clips du prompt (anim_clips.json) ; clip absent = sans effet
 let BENCH = null; // ce qui se fabrique -> son établi (craft_book.js), lu au premier ouvrage
 const benchOf = (out) => { if (!BENCH) { BENCH = new Map(); for (const r of recipeBook()) for (const v of r.vars) BENCH.set(v.out, r.bench); } return BENCH.get(out); };
-const CLOTH = /^(cl_|leather_)|bandage|rope|thread|waterskin|satchel|hidebag|rug|tourniquet/;
+const CLOTH = /^(cl_|leather_)|bandage|rope|thread|waterskin|satchel|hidebag|pack|basket|rug|tourniquet/;
 const craftClip = routeFxEvents.craft = (e) => { // le geste suit l'ouvrage, toujours debout : on remue au feu, on plie l'étoffe, on cloue le bois ; le marteau du forgeron ne bat que le métal
   const o = e.out || '', b = benchOf(o); if (e.cat === 'potion' || e.cat === 'food' || b === 'fire' || b === 'alembic') return 'stir';
   return CLOTH.test(o) ? 'fold_cloth' : (b && b !== 'forge') || craftSound(o) ? 'build' : 'forge_hammer';

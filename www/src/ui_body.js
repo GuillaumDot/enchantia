@@ -72,7 +72,7 @@ export function feedBody(app, ev) {
   const s = app.state; let k = 0;
   if (s.tick !== app.bodyTick) { app.bodyTick = s.tick; chips(app, s); }
   for (const e of ev) {
-    if (e.t === 'pocket' && e.idx === s.playerIdx && bodyToast(app, stepPocket.said(e.items))) k++; // sans sac, les mains pleines (pocket.js)
+    if (e.t === 'pocket' && e.idx === s.playerIdx && bodyToast(app, stepPocket.said(e.items, e.bag))) k++; // sans sac, les mains pleines (pocket.js)
     if (e.t !== 'body' && e.t !== 'wake') continue;
     const mine = e.idx === s.playerIdx, x = s.ext[e.idx], n = getNpc(s, e.idx, N);
     const mate = !mine && (/^(mate|pet)_/.test(e.k || '') || (x && (x.follow || x.tamed)));

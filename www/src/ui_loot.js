@@ -5,7 +5,7 @@ import { getNpc } from './state.js';
 import { itemInfo, itemRarity } from './inventory.js';
 import { iconSvg } from './ui_icons.js';
 import { openLoot, takeLoot, closeLoot } from './loot.js';
-import { ownerOf } from './owner.js'; import { ownerText } from './origin.js';
+import { ownerOf } from './owner.js'; import { wornBag } from './bags.js'; import { ownerText } from './origin.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 
 const P = {};
@@ -41,7 +41,7 @@ function take(app, key, n) {
   const U = ui(app), s = app.state, r = takeLoot(s, s.playerIdx, U.box, key, n);
   if (r.ok) { hapticTap('light'); resolveSoundAsset('ui_tap')(); if (U.onTake) U.onTake(r.got); }
   if (r.empty) { draw(app); setTimeout(() => { if (U.box && !Object.keys(U.box.items).length) closeLootWindow(app); }, 260); return r; }
-  if (!U.box.items[U.sel]) U.sel = null;
+  if (!U.box.items[U.sel]) U.sel = null; U.full = !!r.full;
   draw(app); return r;
 }
 
@@ -50,7 +50,7 @@ function draw(app) {
   U.el.textContent = '';
   const hd = h('div', 'loot-hd', U.el); h('b', null, hd, B.title);
   const x = h('button', 'loot-x', hd, '✕'); x.title = 'Fermer'; x.onclick = () => closeLootWindow(app);
-  if (B.sub) h('div', 'loot-sub', U.el, B.sub);
+  if (B.sub) h('div', 'loot-sub', U.el, B.sub); if (U.full) h('div', 'loot-sub loot-full', U.el, `Plus de place ${wornBag(app.state.ext[app.state.playerIdx]) ? 'dans ton sac' : 'dans tes poches : il te faut un sac'}.`);
   const keys = Object.keys(B.items);
   if (!keys.length) { h('div', 'loot-empty', U.el, 'Plus rien.'); return; }
   const grid = h('div', 'inv-grid', U.el);

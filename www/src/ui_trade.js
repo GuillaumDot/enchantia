@@ -10,7 +10,7 @@ import { iconSvg } from './ui_icons.js';
 import { portraitOf } from './gfx_portrait.js';
 import { hapticTap, resolveSoundAsset } from './native_bridge.js';
 import { openDialog, closeDialog } from './ui_dialog.js';
-import { shelves, tally, strike } from './trade_deal.js'; import { talkClock } from './talk_clock.js'; import { sackless, pocketOf, POCKET } from './pocket.js';
+import { shelves, tally, strike } from './trade_deal.js'; import { talkClock } from './talk_clock.js'; import { sackless } from './pocket.js'; import { openBag, fitsWith } from './bag_fit.js';
 import { wantsOf } from './barter_need.js';
 import { some } from './barter_lines.js';
 import { TRADE_CSS } from './trade_css.js';
@@ -58,7 +58,7 @@ function draw(app, U) {
   }
   const face = portraitOf(app, i, true); R.face.hidden = !face; if (face) R.face.style.backgroundImage = `url(${face})`;
   R.his.t.textContent = V.stall ? 'Son étal' : V.shop ? 'Sa marchandise' : 'À céder'; purse(R.his.c, getNpc(s, i, N).copper | 0); purse(R.mine.c, getNpc(s, me, N).copper | 0);
-  U.bare = sackless(s.ext[me]); U.grams = U.bare ? pocketOf(s, me).grams : gearStats(s, me).grams; U.max = U.bare ? POCKET.grams / 1000 : getPhysique(getNpc(s, me, {})).carryKg; // sans sac : les mains et la ceinture (pocket.js)
+  U.bare = sackless(s.ext[me]); U.grams = gearStats(s, me).grams; U.max = getPhysique(getNpc(s, me, {})).carryKg; { const v = openBag(s, me, true); U.room = `${v.used} / ${v.cells} cases`; } // sans sac : les poches et la ceinture (pocket.js)
   if (U.sel && !U.cells.has(U.sel.d + U.sel.k)) U.sel = null; tallyUp(app, U);
 }
 const weigh = (B) => { let v = 0; for (const k in B) v += (itemInfo(k).grams || 0) * B[k]; return v; };
@@ -74,7 +74,7 @@ function tallyUp(app, U) {
   }
   for (const [k, c] of U.cells) { const d = k.startsWith('take') ? 'take' : 'give', q = U.B[d][k.slice(4)] | 0; c.classList.toggle('in', q > 0); c.classList.toggle('sel', !!U.sel && U.sel.d + U.sel.k === k); c.querySelector('.q').textContent = q || ''; }
   const [t, sub, cls] = label(s, U, T); R.go.textContent = ''; R.go.append(t); if (sub) h('small', '', R.go, sub); R.go.className = 'trd-go' + (cls ? ' ' + cls : ''); R.go.disabled = !T.ok;
-  const w = U.grams + weigh(U.B.take) - weigh(U.B.give), over = w > U.max * 1000; R.mine.t.textContent = U.bare ? 'Tes mains' : 'Ton sac'; h('small', over ? 'over' : '', R.mine.t, `${kg(w)} / ${U.max} kg`); card(app, U);
+  const w = U.grams + weigh(U.B.take) - weigh(U.B.give), swap = { ...U.B.take }; for (const k in U.B.give) swap[k] = (swap[k] | 0) - U.B.give[k]; const tight = !fitsWith(s, s.playerIdx, swap), over = tight || w > U.max * 1000; R.mine.t.textContent = U.bare ? 'Tes poches' : 'Ton sac'; h('small', over ? 'over' : '', R.mine.t, `${tight ? 'Trop plein' : U.room} · ${kg(w)} / ${U.max} kg`); card(app, U);
 }
 function label(s, U, T) { // [ce que fait le bouton, sa précision, son style]
   const him = getNpc(s, U.idx, N).copper | 0;

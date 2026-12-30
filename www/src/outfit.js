@@ -12,7 +12,7 @@ import { SETTLEMENTS } from './settlement.js';
 import { roomById } from './interiors.js';
 import { GOODS, townOf, townFor, townTake, townPay, townWage, goodPrice, marketReport } from './economy.js';
 import { ownerOf, residents, rentOut, leaseOf, stepLeasesDay } from './owner.js';
-import { armsKit } from './arsenal.js';
+import { armsKit } from './arsenal.js'; import { ROLE_BAG } from './bags.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64, N = {}, E0 = Object.freeze({});
 const TOWNS = new Map(SETTLEMENTS.map((t) => [t.id, t]));
@@ -36,6 +36,7 @@ function sector(key) {
 export function kitOf(s, i) {
   const n = getNpc(s, i, N), e = s.ext[i]; if (!e || n.bitFlags & (FL.BEAST | FL.PLAYER) || n.faction === 0) return null;
   const role = npcRole(n, e), lvl = n.level | 0, k = armsKit(s, i, n, e, role, lvl), h = hash2D(n.entityId, 0x0F17, s.seed) >>> 0; // métier, rang, bourg, pays : arsenal.js
+  if (ROLE_BAG[role] && !e.nosac && (n.ageLife & 7) >= 2) k.bag = ROLE_BAG[role]; // le sac du métier : la balle du marchand, la hotte du paysan, la besace du lettré
   if (!k.weapon) k.weapon = 'fists'; // arme de base sans modèle dans aucune matière (gearKey nul) : les poings, pas un objet nul
   if (role === 'cultist') k.inv.potion_nightshade_water = 1; // la dague et son venin (afflict.js)
   if (n.faction >= 2 && lvl >= OUTFIT.arsonLvl && hash2D(i, 77, s.seed) % OUTFIT.arson === 0) { k.inv.oil = 1; k.inv.torch = 1; } // l'incendiaire de la bande (combat_ai.js)
@@ -43,9 +44,14 @@ export function kitOf(s, i) {
   if (role === 'bandit' && (h >>> 11) % 4 === 0) k.inv.bandage = 1; // un homme sur quatre a de quoi panser les siens (mate_fight, combat_ai)
   return k;
 }
-const gearOf = (k) => { const g = { weapon: k.weapon, armor: k.armor }; if (k.off) g.off = k.off; if (k.head) g.head = k.head; return g; };
+const gearOf = (k) => { const g = { weapon: k.weapon, armor: k.armor }; if (k.off) g.off = k.off; if (k.head) g.head = k.head; if (k.bag) g.bag = k.bag; return g; };
 kitOf.gear = (s, i) => { const k = kitOf(s, i); return k ? gearOf(k) : null; };
-kitOf.same = (g, q) => !!g && !!q && g.weapon === q.weapon && (g.armor || null) === (q.armor || null) && (g.off || null) === (q.off || null) && (g.head || null) === (q.head || null);
+kitOf.same = (g, q) => !!g && !!q && g.weapon === q.weapon && (g.armor || null) === (q.armor || null) && (g.off || null) === (q.off || null) && (g.head || null) === (q.head || null) && (g.bag || null) === (q.bag || null);
+
+// Une tenue en une ligne pour la sauvegarde : « arme|armure|bouclier|coiffe|sac », les vides de la fin omis, « - » : sac ôté exprès. '' : ne s'écrit pas ainsi.
+const LINE = ['weapon', 'armor', 'off', 'head', 'bag'];
+kitOf.pack = (g) => (!('armor' in g) || Object.keys(g).some((k) => !LINE.includes(k)) || /[|]/.test(Object.values(g).join('')) ? '' : [g.weapon, g.armor || '', g.off || '', g.head || '', g.bag === null ? '-' : g.bag || ''].join('|').replace(/[|]{1,3}$/, ''));
+kitOf.unpack = (t) => { const [weapon, armor, off, head, bag] = t.split('|'), g = { weapon, armor: armor || null }; if (off) g.off = off; if (head) g.head = head; if (bag) g.bag = bag === '-' ? null : bag; return g; };
 
 // Habille le PNJ i de sa tenue de métier (peuplement d'un monde neuf). Retourne la tenue.
 export function outfitNpc(s, i) {
@@ -150,7 +156,7 @@ export function stepOutfitDay(s) {
       else if (by !== undefined && by !== i && leaseOf(s, i, k.tool) < 0 && getNpc(s, i, N).copper >= 3 && ((s.ext[by].inv[k.tool] | 0) > 0 || provide(s, by, k.tool, 1, { keep: OUTFIT.keep })) && rentOut(s, by, i, k.tool)) got++;
       continue;
     }
-    const slot = g.weapon === 'fists' && k.weapon !== 'fists' ? 'weapon' : !g.armor && k.armor ? 'armor' : !g.off && k.off ? 'off' : !g.head && k.head ? 'head' : '';
+    const slot = g.weapon === 'fists' && k.weapon !== 'fists' ? 'weapon' : !g.armor && k.armor ? 'armor' : !g.off && k.off ? 'off' : !g.head && k.head ? 'head' : !g.bag && k.bag ? 'bag' : '';
     if (slot && provide(s, i, k[slot], 1, (e.cls | 0) === 0 ? { free: 1, wear: 1 } : { keep: OUTFIT.keep, wear: 1 })) { g[slot] = k[slot]; got++; s.events.push({ t: 'outfit', idx: i, key: k[slot], tick: s.tick }); }
   }
   return got;

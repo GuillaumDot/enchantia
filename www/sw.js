@@ -12,7 +12,7 @@ MODULES.push('initiative', 'judge', 'judge_links', 'perceive', 'disposition', 'u
 MODULES.push('mind_links', 'mind_will', 'npc_quests', 'mind_trade', 'mind_go', 'mind_verbs', 'mind_goals', 'mind'); // cerveau commun des habitants
 MODULES.push('anim_lib', 'anim_graph', 'anim_flow', 'anim_touch', 'anim_live', 'gesture', 'cart_rig', 'clips_move', 'clips_life', 'clips_work', 'clips_act', 'clips_fight', 'clips_hurt'); // gestes et transitions
 MODULES.push('knack', 'ui_knack', 'knack_jobs', 'knack_body', 'knack_style', 'knack_trial'); // rangs de maîtrise
-MODULES.push('ui_flick', 'ui_seal', 'ui_book', 'bag_map', 'ui_grain'); // interface
+MODULES.push('ui_flick', 'ui_seal', 'ui_book', 'ui_grain'); // interface
 MODULES.push('kin_know', 'nemesis_lines', 'nemesis_fight', 'nemesis', 'nemesis_hunt', 'ui_plate', 'nemesis_fx', 'gfx_portrait', 'ui_bonds', 'ui_ken', 'npc_humor'); // liens
 MODULES.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice', 'audio_nature', 'audio_mat', 'audio_mat_fx', 'audio_acts', 'audio_files', 'clip_foley', 'audio_clips'); // sons et musique
 MODULES.push('climb_site', 'climb', 'flight', 'climb_ai', 'climb_use', 'clips_climb', 'climb_fx', 'ui_climb'); // grimpe, souffle, chute, vol
@@ -170,6 +170,7 @@ MODULES.push('train', 'train_life', 'train_hero', 'train_fx'); // entraînement
 MODULES.push('moot_spot', 'moot', 'moot_go', 'moot_subj', 'moot_say', 'trial', 'trial_end', 'trial_rope', 'moot_tick', 'moot_way', 'moot_news', 'moot_band', 'trial_src', 'trial_voice', 'trial_me', 'gest_moot', 'moot_fx'); // justice et place publique
 MODULES.push('drain_plan', 'drain_map', 'drain_walk', 'drain_props', 'drain_crew', 'drain_fx', 'gfx_drain', 'gfx_drain_kit'); // égouts à pied
 MODULES.push('merc', 'merc_need', 'merc_bid', 'merc_work', 'merc_life', 'merc_lines', 'merc_talk', 'merc_tick', 'gfx_mercs'); // mercenaires
+MODULES.push('bags', 'bag_grid', 'bag_fit', 'gear_sets', 'ui_inv_grid', 'ui_inv_card', 'ui_disc_one'); // inventaire
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

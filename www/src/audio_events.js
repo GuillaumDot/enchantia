@@ -22,7 +22,7 @@ export function equipSound(key) { return !key ? 'syn_equip_cloth' : /bow/.test(k
 export function craftSound(out) { // fabrication hors forge ('' : la forge garde ses fichiers, audio_fx.js)
   const k = out || '', c = COOKING_MATRIX[k];
   if (c) return c.drink ? 'syn_drink' : 'syn_sizzle';
-  return /^potion_|tonic|brew/.test(k) ? 'syn_drink' : /bandage|cloth|rope|leather|wool|thread|waterskin|satchel|hidebag/.test(k) ? 'syn_equip_cloth' : /plank|bow|arrow|shaft|chest|table|bed|chair|door|wall|fence|palis|campfire|torch|wood|int_/.test(k) ? 'syn_build' : '';
+  return /^potion_|tonic|brew/.test(k) ? 'syn_drink' : /bandage|cloth|rope|leather|wool|thread|waterskin|satchel|hidebag|pack|basket/.test(k) ? 'syn_equip_cloth' : /plank|bow|arrow|shaft|chest|table|bed|chair|door|wall|fence|palis|campfire|torch|wood|int_/.test(k) ? 'syn_build' : '';
 }
 
 function repeat(P, key, x, z, n, gap, vol = 1) { for (let i = 0; i < n; i++) setTimeout(() => P.playAt(key, x, 1, z, vol), i * gap); } // geste répété (3 coups de hache)

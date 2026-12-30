@@ -23,7 +23,7 @@ import { kitOf } from './outfit.js';
 import { isCloth, wearing } from './textile.js';
 import { WEAPON_MATRIX, ARMOR_MATRIX } from './data_gear.js';
 import { craftGear } from './crafting.js';
-import { itemInfo } from './inventory.js';
+import { itemInfo } from './inventory.js'; import { isBag, wornBag } from './bags.js'; import { fitsWith } from './bag_fit.js';
 import { knackUse, KN } from './knack.js';
 import { knackFeat } from './knack_trial.js';
 import { voiced } from './voice.js';
@@ -33,14 +33,14 @@ const N = {}, E0 = Object.freeze({});
 // learn : objets qui comptent, au plus, pour le métier de marchandeur ; feat : vente d'un seul objet qui vaut épreuve ; warm : estime
 // gagnée au plus quand le héros cède à perte ; work : façon du forgeron, sur le prix du métal ; metal : lingots sans prix de référence
 export const DEAL = Object.freeze({ rare: 1.25, plenty: 0.8, least: 2, learn: 5, feat: 100, warm: 6, work: 1.25, metal: Object.freeze({ ingot_bronze: 7, ingot_silver: 60, ingot_starsteel: 150, leather: 5 }) });
-const BAG = /^(hidebag|satchel)$/, HIDE = /^(copper|key|deed|letter|quest)/, SHUT = /^(copper|key|deed|letter|book|note|map|quest|wr_)/; // ce que le héros ne vend pas ; ce qu'un habitant n'étale pas
+const HIDE = /^(copper|key|deed|letter|quest)/, SHUT = /^(copper|key|deed|letter|book|note|map|quest|wr_)/; // ce que le héros ne vend pas ; ce qu'un habitant n'étale pas
 const inv = (s, i) => (s.ext[i] || E0).inv || E0, purse = (s, i) => getNpc(s, i, N).copper | 0,
   value = (k) => { // une arme, une armure valent leur métal et la façon (la référence générale leur donne deux cuivres à toutes)
     const c = (WEAPON_MATRIX[k] || ARMOR_MATRIX[k]) && craftGear.cost(k); if (!c) return k.startsWith('helm_') ? (itemInfo(k).mat === 'iron' ? 15 : 4) : barterTrade.valueOf(k);
     let v = 0; for (const m in c) v += (DEAL.metal[m] ?? barterTrade.valueOf(m)) * c[m]; return Math.max(3, Math.round(v * DEAL.work));
   };
 const lent = (e, k) => (e.lz && e.lz[k] !== undefined ? 1 : 0) + (e.ln || []).reduce((a, r) => a + (r[2] === k ? r[3] : 0), 0); // loué, emprunté : à rendre
-const worn = (e, k) => (e.gear && Object.values(e.gear).includes(k)) || (isCloth(k) && wearing(e, k)) || (e.nosac && BAG.test(k) && (k === 'satchel' || !(e.inv.satchel > 0))) ? 1 : 0; // le dernier sac de qui n'en avait pas : on le porte, il ne se vend pas (pocket.js)
+const worn = (e, k) => (e.gear && Object.values(e.gear).includes(k)) || (isCloth(k) && wearing(e, k)) || (isBag(k) && wornBag(e) === k) ? 1 : 0; // le sac qu'on porte ne se vend pas (bags.js)
 const tag = (s, i, k) => { const v = value(k), r = marketValue(s, i, k, v) / v; return r >= DEAL.rare ? 1 : r <= DEAL.plenty ? -1 : 0; };
 const how = (shop) => (shop ? 'buy' : 'offer');
 
@@ -99,6 +99,7 @@ export function strike(s, i, B) {
   if (tk.some((k) => !his(k) || his(k).n < B.take[k]) || gk.some((k) => !mine(k) || mine(k).no || mine(k).cap < B.give[k])) return no('Plus maintenant, non. Regarde ce qu\'il me reste.', { stale: true });
   if (!T.ok) return no(T.short ? `Il te manque ${coins(T.short)}.` : T.ng ? 'Je n\'ai plus un sou. Prends-moi quelque chose en échange.' : 'Alors, qu\'est-ce qui te ferait plaisir ?');
   for (const k of gk) { const hot = socialChoose.hot(s, i, k); if (hot) return { ok: false, text: hot, T, hot: k }; } // butin volé ici : reconnu
+  const swap = {}; for (const k of gk) swap[k] = -B.give[k]; for (const k of tk) swap[k] = (swap[k] | 0) + B.take[k]; if (tk.length && !fitsWith(s, me, swap)) return no('Tu n\'as plus la place, ton sac déborde.', { full: true });
   const e = s.ext[i], mi = s.ext[me].inv, one = (o, L) => L.reduce((a, k) => a + o[k], 0);
   for (const k of tk) doDeal.move(s, i, me, k, B.take[k]);
   for (const k of gk) if (V.shop) { put(mi, k, -B.give[k]); put(e.inv, k, B.give[k]); } else doDeal.move(s, me, i, k, B.give[k]); // sur l'étal, prêt à être revendu ; chez un voisin, pour s'en servir

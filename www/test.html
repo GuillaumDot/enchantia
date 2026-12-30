@@ -186,12 +186,11 @@ Object.assign(EXPORTS, {
   knack_trial: 'TRIAL SHOW trialText knackFeat feedTrial showOffer showMe' });
 // <<< rangs de maîtrise
 // >>> interface : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('ui_flick', 'bag_map'); ALL.push('ui_flick', 'ui_seal', 'ui_book', 'bag_map', 'ui_grain');
+CORE.push('ui_flick'); ALL.push('ui_flick', 'ui_seal', 'ui_book', 'ui_grain');
 Object.assign(EXPORTS, {
   ui_flick: 'FAN fanAngles fanLayout flickPick swipeOf turnPage',
   ui_seal: 'PETALS petalInfo attachSeal',
   ui_book: 'bindBook leaf engrave',
-  bag_map: 'KG_CELL tileOf bagMap',
   ui_grain: 'GRAINS grainPixel weaveGrain' });
 // <<< interface
 // >>> liens : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
@@ -1750,6 +1749,17 @@ Object.assign(EXPORTS, {
   merc_tick: 'installMercs stepMercs mercCheck mercLine',
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
+// >>> inventaire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('bags', 'bag_grid', 'bag_fit', 'gear_sets'); ALL.push('bags', 'bag_grid', 'bag_fit', 'gear_sets', 'ui_inv_grid', 'ui_inv_card', 'ui_disc_one');
+Object.assign(EXPORTS, {
+  bags: 'BAGS POCKETS ROLE_BAG isBag bestBag wornBag',
+  bag_grid: 'isFlat cellsOf packIn gridOf',
+  bag_fit: 'strictBag bagOf looseOf openBag fitsWith settleBag',
+  gear_sets: 'SETS ownGear setsOf drawSet',
+  ui_inv_grid: 'drawGrid',
+  ui_inv_card: 'drawCard',
+  ui_disc_one: 'nextGain nextStep drawSkill' });
+// <<< inventaire
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));

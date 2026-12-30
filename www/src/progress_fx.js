@@ -26,7 +26,7 @@ export function progressText(s, e) {
     return { key: 'up' + e.d, title: `${fr} · niveau ${e.lvl}`, text: e.tier ? `Tu es désormais ${e.tier}.` : '' };
   }
   if (e.t === 'knack_up' || e.t === 'fumble' || e.t === 'knack_trial') return knackBanner(s, e, me ? '' : who(s, e.idx)); // rangs de maîtrise (knack.js)
-  if (e.t === 'talent' && me) return { key: 'talent', title: 'Point de talent', text: 'À dépenser dans Personnage, onglet Disciplines.' };
+  if (e.t === 'talent' && me) return { key: 'talent', title: 'Point de talent', text: 'À dépenser dans Personnage, page Compétences.' };
   if (e.t === 'disc_gate' && me) {
     const fr = DISC[e.d].fr, g = GATES[e.g];
     if (e.open) return { key: 'gate' + e.d, title: `Palier ${g.lvl} ouvert · ${fr}`, text: 'La route reprend.' };
