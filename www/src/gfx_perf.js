@@ -50,8 +50,8 @@ export function stepPerf(ctx, dt, onDowngrade) { // 0 allocation par frame (hors
   p.sum += dt - p.dts[p.i]; p.dts[p.i] = dt; p.i = (p.i + 1) % WIN; if (p.n < WIN) p.n++;
   p.fps = p.n / Math.max(1e-3, p.sum);
   p.cool = Math.max(0, p.cool - dt); p.t += dt; p.age += dt;
-  p.hist[Math.min(63, (dt * 1000) | 0)]++; p.frames++; p.total += dt; countPace(p.pc, dt);
-  if (!p.lock && p.age > GRACE_S) { // les premières secondes chargent des modèles : pas de décision
+  p.hist[Math.min(63, (dt * 1000) | 0)]++; p.frames++; p.total += dt; countPace(p.pc, dt, p.k);
+  if (!p.lock && p.age > (p.pc.last ? GRACE_S + 3 : GRACE_S)) { // les premières secondes chargent des modèles : pas de décision
     p.et += dt; p.en++;
     if (p.et >= EVAL_S) { const f = p.en / p.et; if (!judgePace(ctx, p, f, EVAL_S, DOWN_FPS, UP_FPS, SCALE_MIN, (k) => setScale(p, k), (t) => { p.downgrades = 0; p.cool = COOLDOWN_S; p.n = p.sum = p.i = 0; p.dts.fill(0); if (onDowngrade) onDowngrade(t); })) adapt(p, f); else p.bad = p.good = 0; p.et = 0; p.en = 0; }
   }
@@ -66,7 +66,7 @@ export function stepPerf(ctx, dt, onDowngrade) { // 0 allocation par frame (hors
   return p.fps;
 }
 
-stepPerf.work = (ctx, ms) => { const p = ctx && ctx.perf; if (p) { p.pc.wk += ms; p.pc.wn++; } }; // main.frame : temps de calcul de cette image
+stepPerf.work = (ctx, ms) => { const p = ctx && ctx.perf; if (p) { p.pc.wk += ms; p.pc.wn++; p.pc.last = ms; } }; // main.frame : temps de calcul de cette image
 // Diagnostic lisible (Réglages) : { fps, low (1 % des images les plus lentes, en FPS), scale, tier, downgrades, frames, minutes, ms (calcul par image), why (frein), lean }.
 stepPerf.stats = (ctx) => {
   const p = ctx && ctx.perf; if (!p || !p.frames) return null;

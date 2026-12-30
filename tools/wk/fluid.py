@@ -3,7 +3,8 @@
 # des secondes par image) ; ce qui est chronométré est le travail du processeur, comme tools/pw/fluid.mjs mais avec JavaScriptCore, le moteur de l'iPhone.
 # Donne : travail par image (moyenne, médiane, p95, p99), images longues, part du dessin (scène + ombres), appels WebGL par image, ceux qui bloquent
 # (réponse demandée à la carte graphique) et les envois de textures qui coupent une passe. L'horloge de WebKit est arrondie à 1 ms : lire les moyennes.
-# Usage : /usr/bin/python3.12 tools/wk/fluid.py [--at 40,52] [--secs 16] [--hour 9] [--tier 0|1|2] [--root .] [--seed 7] [--port 8769] [--gl] [--who ['^step|…'] --top 45]
+# Usage : /usr/bin/python3.12 tools/wk/fluid.py [--at 40,52] [--secs 16] [--hour 9] [--tier 0|1|2] [--root .] [--seed 7] [--port 8769] [--gl] [--auto] [--who ['^step|…'] --top 45]
+# --auto : la qualité automatique reste libre (gfx_perf.js, gfx_pace.js) ; chaque changement est écrit : seconde, FPS, qualité, netteté, allégé, 30 images, frein.
 # Installer une fois : la ligne apt-get en tête de tools/wk/fight.py. Comparer deux arbres : --root (l'un APRÈS l'autre, jamais en même temps).
 import sys, os
 if os.environ.get('WK_INNER') != '1':
@@ -15,7 +16,7 @@ import gi
 gi.require_version('Gtk', '3.0'); gi.require_version('WebKit2', '4.1')
 from gi.repository import Gtk, WebKit2, GLib
 ap = argparse.ArgumentParser(); ap.add_argument('--at', default='40,52'); ap.add_argument('--secs', type=float, default=16); ap.add_argument('--hour', type=float, default=9); ap.add_argument('--tier', type=int, default=-1); ap.add_argument('--warm', type=float, default=8)
-ap.add_argument('--root', default='.'); ap.add_argument('--seed', type=int, default=7); ap.add_argument('--port', type=int, default=8769); ap.add_argument('--gl', action='store_true'); ap.add_argument('--top', type=int, default=45); ap.add_argument('--who', nargs='?', const=r'^(step|update|feed|sync|render|draw|upgrade|simTick|hud|place|postPose|tick|find)', default=''); A = ap.parse_args(); ROOT = os.path.abspath(A.root); PX, PY = A.at.split(',')
+ap.add_argument('--root', default='.'); ap.add_argument('--seed', type=int, default=7); ap.add_argument('--port', type=int, default=8769); ap.add_argument('--gl', action='store_true'); ap.add_argument('--auto', action='store_true'); ap.add_argument('--top', type=int, default=45); ap.add_argument('--who', nargs='?', const=r'^(step|update|feed|sync|render|draw|upgrade|simTick|hud|place|postPose|tick|find)', default=''); A = ap.parse_args(); ROOT = os.path.abspath(A.root); PX, PY = A.at.split(',')
 MIME = {'.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.mp3': 'audio/mpeg'}
 def timed(src): # --who : chaque fonction exportée choisie est chronométrée (une enveloppe posée en servant le fichier ; elle garde nom et propriétés)
     return re.sub(r'^(?:export )?function (\w+)\(', lambda m: m.group(0) if not re.search(A.who, m.group(1)) else m.group(0).replace('function ' + m.group(1) + '(', '') + 'function %s(...a) { const F = globalThis.__f, t = performance.now(); try { return %s$i.apply(this, a); } finally { if (F && F.on) { const v = F.t[%r] || (F.t[%r] = [0, 0, 0]), d = performance.now() - t; v[0] += d; v[1]++; if (d > v[2]) v[2] = d; } } }\nfunction %s$i(' % ((m.group(1),) * 5), src, flags=re.M)
@@ -39,13 +40,13 @@ START = r'''(function () { var W = function (f) { return new Promise(function (o
   window.__step = 'titre'; W(function () { return D.getElementById('create'); }).then(function () { return import('/src/main.js'); }).then(function (m) { window.__app = m.appState; return W(function () { return __app.intro; }); })
   .then(function () { D.getElementById('create').click(); return W(function () { return D.getElementById('begin'); }); }).then(function () { D.getElementById('begin').click(); return W(function () { return __app.running && !__app.creating && __app.ctx; }); })
   .then(function () { __app.sceneOff = true; return Promise.all([import('/src/state.js'), import('/src/wake_view.js')]); }).then(function (M) {
-    var s = __app.state, c = __app.ctx, tier = %d; if (tier >= 0) { __app.setQuality(tier); } c.perf.cool = 1e9; c.perf.lock = true; // même qualité d'un bout à l'autre
+    var s = __app.state, c = __app.ctx, tier = %d; if (tier >= 0) { __app.setQuality(tier); } if (%s) { var t0 = performance.now(), was = ''; setInterval(function () { var p = c.perf, k = ['Tier ' + c.tier, Math.round(p.scale * 100) + ' %%', c.lean ? 'allégé' : '', c.pace ? '30 images tenues' : '', p.pc ? p.pc.why : ''].filter(Boolean).join(' · '); if (k !== was) { was = k; (__f.a = __f.a || []).push(Math.round((performance.now() - t0) / 1000) + ' s · ' + Math.round(p.fps) + ' FPS · ' + (p.pc ? p.pc.ms.toFixed(1) + ' ms · ' : '') + k); } }, 500); } else { c.perf.cool = 1e9; c.perf.lock = true; } // sinon : même qualité d'un bout à l'autre
     M[0].setNpc(s, s.playerIdx, { gridX: %s, gridY: %s }); s.minute = %d; c.needsResync = true; var o = c.renderer.render; c.renderer.render = function (a, b) { var t = performance.now(); o.call(c.renderer, a, b); __f.d += performance.now() - t; };
     var sc = c.scene, um = sc.updateMatrixWorld, rb = c.renderer.renderBufferDirect; if (%s) { sc.updateMatrixWorld = function (f) { var t = performance.now(); um.call(sc, f); __f.mw = (__f.mw || 0) + (__f.on ? performance.now() - t : 0); }; c.renderer.renderBufferDirect = function (a, b, d, e, f, g) { var t = performance.now(); rb.call(c.renderer, a, b, d, e, f, g); __f.rb = (__f.rb || 0) + (__f.on ? performance.now() - t : 0); }; }
     var sh = c.renderer.shadowMap, so = sh.render; sh.render = function (a, b, d) { var t = performance.now(); so.call(sh, a, b, d); __f.sh = (__f.sh || 0) + (__f.on ? performance.now() - t : 0); };
     return zz(%d).then(function () { for (var j = 0; j < 3; j++) M[1].stepWake(__app, 60); return zz(300); }); })
   .then(function () { __f.on = 1; var L = ['KeyW', 'KeyD', 'KeyS', 'KeyA']; return L.concat(L).reduce(function (p, c) { return p.then(function () { window.dispatchEvent(new KeyboardEvent('keydown', { code: c })); return zz(%d); }).then(function () { window.dispatchEvent(new KeyboardEvent('keyup', { code: c })); }); }, Promise.resolve()); })
-  .then(function () { __f.on = 0; window.__step = 'fini'; }).catch(function (e) { window.__step = 'ÉCHEC ' + e.message; }); })(); 1''' % (A.tier, PX, PY, int(A.hour * 60), 'true' if A.who else 'false', int(A.warm * 1000), int(A.secs * 125))
+  .then(function () { __f.on = 0; window.__step = 'fini'; }).catch(function (e) { window.__step = 'ÉCHEC ' + e.message; }); })(); 1''' % (A.tier, 'true' if A.auto else 'false', PX, PY, int(A.hour * 60), 'true' if A.who else 'false', int(A.warm * 1000), int(A.secs * 125))
 ucm = WebKit2.UserContentManager(); ucm.add_script(WebKit2.UserScript.new(HOOK, WebKit2.UserContentInjectedFrames.ALL_FRAMES, WebKit2.UserScriptInjectionTime.START, None, None))
 wdm = WebKit2.WebsiteDataManager.new_ephemeral(); wdm.set_network_proxy_settings(WebKit2.NetworkProxyMode.NO_PROXY, None)
 view = WebKit2.WebView(web_context=WebKit2.WebContext.new_with_website_data_manager(wdm), user_content_manager=ucm); st = view.get_settings(); st.set_enable_webgl(True); st.set_enable_webaudio(True); st.set_media_playback_requires_user_gesture(False)
@@ -66,6 +67,7 @@ def report(v):
     if A.who:
         print('   dans le dessin : matrices %.2f ms · appels de dessin (scène et ombres) %.2f ms · tri, visibilité, lumières : le reste' % (F.get('mw', 0) / n, F.get('rb', 0) / n))
         for k, v in sorted(F['t'].items(), key=lambda x: -x[1][0])[:A.top]: print('%8.2f ms par image · %6.1f appels · pire %4.0f ms  %s' % (v[0] / n, v[1] / n, v[2], k))
+    for a in F.get('a', []): print('  ', a)
     if F['errs']: print('erreurs', F['errs'])
     Gtk.main_quit()
 def ready():
