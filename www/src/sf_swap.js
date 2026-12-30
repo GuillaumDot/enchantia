@@ -6,14 +6,14 @@
 import { MATH_CAPS } from './data_world.js'; import { WEAPON_MATRIX } from './data_gear.js';
 import { getNpc } from './state.js';
 import { itemInfo, equipItem, unequipSlot, listInventory } from './inventory.js';
-import { armOf } from './combat_body.js';
+import { armOf } from './combat_body.js'; import { setsOf, drawSet } from './gear_sets.js';
 
-export const LINK = { gear_sets: null };
+export const LINK = { gear_sets: { setsOf, drawSet } }; // les trois jeux d'armes que le héros compose à l'inventaire ; un PNJ, ceux qu'il porte
 export const SWAP = Object.freeze({ far: 4, bow: 0.5, close: 0.7, wait: 3, max: 3, skill: 2 }); // cases où l'arc vaut mieux ; chances de changer ; rondes entre deux changements ; armes montrées au héros ; rang qui dégaine et frappe d'un geste
 const FL = MATH_CAPS.FLAGS, N = {}, SHIELD = /^shield/;
 const hand = (key) => (WEAPON_MATRIX[key] ? key : '');
 export function armsOf(s, i) {
-  if (LINK.gear_sets) return LINK.gear_sets.setsOf(s, i); const e = s.ext[i]; if (!e || !e.gear || (getNpc(s, i, N).bitFlags & FL.BEAST)) return []; const g = e.gear, K = new Set(), L = []; if (g.weapon && g.weapon !== 'fists') K.add(g.weapon);
+  const e = s.ext[i]; if (!e || !e.gear || (getNpc(s, i, N).bitFlags & FL.BEAST)) return []; if (LINK.gear_sets) return LINK.gear_sets.setsOf(s, i); const g = e.gear, K = new Set(), L = []; if (g.weapon && g.weapon !== 'fists') K.add(g.weapon);
   for (const k in e.inv || {}) if (e.inv[k] > 0 && k !== 'fists' && hand(k)) K.add(k); if (s.items) for (const it of s.items) if (it.owner === i && hand(it.key)) K.add(it.key);
   let off = g.off || ''; if (!off) for (const k in e.inv || {}) if (e.inv[k] > 0 && SHIELD.test(k)) off = k;
   for (const k of K) { const o = itemInfo(k), two = !!o.two || !!(WEAPON_MATRIX[k] || {}).ammo; L.push({ k, fr: o.label, w: k, off: two ? '' : off, on: g.weapon === k }); } return L;
