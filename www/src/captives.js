@@ -32,7 +32,7 @@ import { surfX } from './under.js';
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, TIES = [['rope', 3], ['leather', 2], ['cloth', 2], ['bandage', 2]];
 export const CAP = Object.freeze({ far: 16, walk: 4, slip: 0.025, night: 0.1, calm: 28800, run: 500, base: 8, lvl: 4, watch: 10, ask: 2, lead: 180 }); // cases où on le perd ; pas entre deux enjambées ; chance de filer par heure et par nœud qui manque ; la nuit ; trêve après la grâce ; course ; prime ; garde à portée de voix ; questions
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
-const ext = (s, i) => s.ext[i] || (s.ext[i] = { inv: {}, gear: { weapon: 'fists', armor: null } });
+const ext = (s, i) => s.ext[i] || (s.ext[i] = { perks: [], traits: [], inv: {}, gear: { weapon: 'fists', armor: null }, spells: {}, points: 0 });
 const ev = (s, t, x) => s.events.push(Object.assign({ t, tick: s.tick }, x));
 export const boundTo = (s, i) => { const e = s.ext[i]; return e && e.bd ? e.bd[0] : -1; };
 const list = (s) => { if (!s.bdl) { s.bdl = new Set(); for (let i = 0; i < s.npcCount; i++) if (s.ext[i] && s.ext[i].bd) s.bdl.add(i); } return s.bdl; }; // refaite au chargement, jamais sauvegardée

@@ -66,7 +66,7 @@ export function muster(s, cx, cy, R, cap) {
   const flee = [], guards = [], abed = [];
   for (let i = 0; i < s.npcCount; i++) {
     const n = getNpc(s, i, B), f = n.bitFlags;
-    if (!(f & FL.ALIVE) || Math.abs(n.gridX - cx) > R || Math.abs(n.gridY - cy) > R || roomAt.apart(n.gridX, n.gridY, cx, cy)) continue;
+    if (!(f & FL.ALIVE) || Math.abs(n.gridX - cx) > R || Math.abs(n.gridY - cy) > R || roomAt.apart(n.gridX, n.gridY, cx, cy) || ((s.ext[i] || E0).peer && !(f & FL.HOSTILE))) continue; // un invité n'entre que s'il frappe (online_host.js)
     const j = joins(s, i);
     if (j === 1) { inn.push(i); if (sideOf(s, i, n) >= 2) foe++; }
     else if (f & FL.BEAST && f & FL.ASLEEP && Math.max(Math.abs(n.gridX - cx), Math.abs(n.gridY - cy)) <= REL.wake && packOf(s, i, n) >= 0) abed.push(i);

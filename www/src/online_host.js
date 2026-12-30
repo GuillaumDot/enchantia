@@ -24,7 +24,7 @@ import { learnPerk } from './disciplines.js';
 import { stitchWound } from './sewing.js';
 import { mendMarks } from './wounds.js';
 import { witnesses } from './repute.js';
-import { cryThief } from './pilfer_run.js';
+import { cryThief } from './pilfer_run.js'; import { draft } from './relations.js';
 import { REACT } from './npc_react.js';
 import { downOf } from './balance.js';
 
@@ -89,7 +89,8 @@ const DO = {
     return { text: interact(s, null, { ...it, opt: o.o || undefined }, G.i) || '', idx: it.idx, x: it.x, y: it.y };
   },
   hit(s, G, o) { // il charge : coups, garde et reddition sont ceux des habitants entre eux (npc_react.fight)
-    const t = o.idx, n = getNpc(s, G.i, N); if (!(t >= 0 && t < s.npcCount) || t === G.i || s.combat) return null; const q = getNpc(s, t, Q); if (!(q.bitFlags & FL.ALIVE) || cheb(n, q) > HOST.hit) return null;
+    const t = o.idx, n = getNpc(s, G.i, N); if (!(t >= 0 && t < s.npcCount) || t === G.i) return null; const q = getNpc(s, t, Q), cb = s.combat; if (!(q.bitFlags & FL.ALIVE) || cheb(n, q) > HOST.hit) return null;
+    if (cb) return q.bitFlags & FL.HOSTILE && [...cb.slots].slice(0, cb.n).includes(t) && draft(s, G.i) >= 0 ? { text: 'Tu te jettes dans la mêlée.', idx: t } : null; // son hôte se bat : il entre à ses côtés, ou reste à l'écart
     (s.react || (s.react = {}))[G.i] = { act: 'engage', tg: t, t: s.tick + REACT.engageT }; up(s, G.i);
     if (q.bitFlags & FL.CIVIL && !(q.bitFlags & (FL.HOSTILE | FL.BEAST))) { setNpc(s, G.i, { bitFlags: (getNpc(s, G.i, N).bitFlags & ~FL.CIVIL) | FL.HOSTILE }); s.ext[G.i].pout = now(s) + HOST.out; return { text: 'Tu frappes un habitant : te voilà hors la loi.', idx: t }; }
     return { text: '', idx: t };
