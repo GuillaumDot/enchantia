@@ -42,7 +42,7 @@ export function stride(s, i, x, y) {
 export function stepRuns(s) {
   const R = s.wt && s.wt.ost && s.wt.ost.run; if (!R || !R.size || s.combat) return 0; let k = 0;
   for (const [i, r] of R) {
-    if (!living(s, i) || !s.ext[i] || s.ext[i].go !== 1) { R.delete(i); continue; } const n = getNpc(s, i, N), d = cheb(n.gridX, n.gridY, r.x, r.y); if (!d) { R.delete(i); continue; }
+    if (!living(s, i) || !s.ext[i] || s.ext[i].go !== 1 || s.ext[i].bd) { R.delete(i); continue; } const n = getNpc(s, i, N), d = cheb(n.gridX, n.gridY, r.x, r.y); if (!d) { R.delete(i); continue; }
     if ((s.tick + i) % (d > 4 || r.fast ? 5 : 8) || n.bitFlags & (FL.COMBAT | FL.ASLEEP) || downOf(s, i) || (s.react && s.react[i])) continue; k++;
     if (d < r.d) { r.d = d; r.t = 0; } else r.t++; if (d === 1 && occupantAt(s, r.x, r.y, i) >= 0) { R.delete(i); continue; }
     if (r.t < 3) { strike.toward(s, i, n, r.x, r.y); continue; }
@@ -87,7 +87,7 @@ export function lie(s, o, L, x, y) {
   const h = (s.minute / 60) | 0, C = { x, y };
   L.forEach((i, m) => { grip(s, i); const b = campSpot.bed(C, m), on = stride(s, i, b[0], b[1]), out = s.ext[i].ko > s.tick; rest(s, i, out || (!!on && nightAt(h) && m % 4 !== (h & 3))); });
 }
-export const campAt = (s, o) => (o.ph === PH.camp || (o.ph === PH.march || o.ph === PH.home) && !o.rt && (s.minute >= OST.dusk * 60 || s.minute < OST.dawn * 60) ? fireOf(s, o) : null); // pour le rendu
+export const campAt = (s, o) => (o.ph === PH.camp || (o.ph === PH.march || o.ph === PH.home) && !o.rt && (o.pause || s.minute >= OST.dusk * 60 || s.minute < OST.dawn * 60) ? fireOf(s, o) : null); // pour le rendu
 
 // La soupe : aux heures des repas, un tiers de ration par homme ; le sac vide, le moral descend.
 export function mess(s, o) {

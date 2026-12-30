@@ -87,7 +87,7 @@ function berth(s, i, e, h) { // au bout de la route, il attend à côté de la b
 function step(s, i, e, h) { // une case ; true s'il est arrivé (au bourg visé, ou rentré) ; null : barré, il retient sa bête
   const R = e.ride; let [r, d, k] = R;
   if (k !== (d > 0 ? roadLen(r) - 1 : 0)) { // un attelage, un passant devant : il double par le bas-côté, jamais à travers
-    if (roadShut.gap(s, r, k + d, 1)) { R[1] = -d; R.length = 5; delete e.rs; return false; } // le pont est rompu : demi-tour, il cherchera un autre chemin
+    if (roadShut.gap(s, r, k + d, 1, k)) { R[1] = -d; R.length = 5; delete e.rs; return false; } // le pont est rompu : demi-tour, il cherchera un autre chemin
     const P = lanePath(s, r, d), q = (k + d) * 2, tx = P[q], ty = P[q + 1], cx = e.rs ? e.rs[0] : P[k * 2], cy = e.rs ? e.rs[1] : P[k * 2 + 1];
     const go = () => cheb(cx, cy, tx, ty) <= 1 && clear(s, tx, ty, i, h);
     if (go() || (cheb(cx, cy, tx, ty) <= 1 && !(s.wt && s.wt.cartAt && s.wt.cartAt.get(tx * 4096 + ty)) && (place(s, i, e), nudge(s, tx, ty, i)) && go())) { R[2] = k + d; R.length = 5; delete e.rs; return false; } // un passant devant : il se range
@@ -95,7 +95,7 @@ function step(s, i, e, h) { // une case ; true s'il est arrivé (au bourg visé,
     for (const [dx, dy] of SIDE) { const x = tx + dx, y = ty + dy; if (cheb(cx, cy, x, y) <= 1 && (x !== cx || y !== cy) && clear(s, x, y, i, h, 1)) { R[2] = k + d; R.length = 5; e.rs = [x, y]; return false; } }
     if ((R[5] = (R[5] | 0) + 1) <= RIDE.wait) return null;
     const end = d > 0 ? roadLen(r) - 1 : 0; // rien ne s'ouvre : il coupe par le pré et reprend la route plus loin, jamais à travers ; au bout, il met pied à terre où il est
-    for (let j = 2; j <= 4 && (k + j * d - end) * d <= 0 && !roadShut.gap(s, r, k + j * d, 1); j++) { const q2 = (k + j * d) * 2; if (clear(s, P[q2], P[q2 + 1], i, h)) { R[2] = k + j * d; R.length = 5; delete e.rs; return false; } }
+    for (let j = 2; j <= 4 && (k + j * d - end) * d <= 0 && !roadShut.gap(s, r, k + j * d, 1, k); j++) { const q2 = (k + j * d) * 2; if (clear(s, P[q2], P[q2 + 1], i, h)) { R[2] = k + j * d; R.length = 5; delete e.rs; return false; } }
     if ((k + 4 * d - end) * d >= 0) { R[2] = end; R.length = 5; e.rs = [cx, cy]; return false; }
     return null;
   }

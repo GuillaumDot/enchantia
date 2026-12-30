@@ -12,7 +12,7 @@ import { nudge, clanWhy } from './clans.js';
 import { wrong, warsOf, sideOf, CAS } from './war.js';
 import { treatyOf } from './treaty.js';
 import { inView } from './cause_acts.js';
-import { PH, ostW, ostAt, ostById, menOf, versus, score, raiseOst, disband, leave, join, chiefIn, grip, ostCheck } from './ost.js';
+import { PH, ostW, ostAt, ostsOf, ostById, menOf, versus, score, raiseOst, disband, leave, join, chiefIn, grip, ostCheck } from './ost.js';
 import { fileOf, lie, stride, nightAt, rest, aim } from './ost_march.js';
 import { fell, homeward, engage } from './battle.js';
 
@@ -63,7 +63,8 @@ export function occDay(s) {
   }
   return out;
 }
-export const rise = (s, id, c, g) => { const L = rise.men ? rise.men(s, id, 8) : []; if (L.length < 3) { c.r = 80; return null; } const T = SETTLEMENTS[id], b = raiseOst(s, id, { to: id, q: 0, m: L, f: L.length * 2, mo: 80 }); b.ph = PH.march; aim(s, b, T.x, T.y + 1, T.x, T.y + 1); s.events.push({ t: 'ost', k: 'rise', town: c.b, to: id, n: L.length, tick: s.tick }); engage(s, b, g, ...square(T)); return b; }; // les gens du bourg prennent les armes contre la garnison
+export const risen = (s, id) => ostsOf(s).some((q) => q.t === id && q.to === id && q.q === 0 && q.ph !== PH.home); // déjà soulevé
+export const rise = (s, id, c, g) => { if (risen(s, id)) return null; const L = rise.men ? rise.men(s, id, 8) : []; if (L.length < 3) { c.r = 80; return null; } const T = SETTLEMENTS[id], b = raiseOst(s, id, { to: id, q: 0, m: L, f: L.length * 2, mo: 80 }); b.ph = PH.march; aim(s, b, T.x, T.y + 1, T.x, T.y + 1); s.events.push({ t: 'ost', k: 'rise', town: c.b, to: id, n: L.length, tick: s.tick }); engage(s, b, g, ...square(T)); return b; }; // les gens du bourg prennent les armes contre la garnison
 rise.men = null; // f(s, bourg, combien) -> volontaires (ost_plan.js)
 
 export function occWhy(s, id, c, add) { const q = occOf(s, id); if (q) add([-8, -9, -6, -14, -10][c] - q.k * 3, 'l\'occupant est dans nos murs'); for (const k in (ostAt(s) || {}).oc || {}) if (s.w.ost.oc[k].b === id && c === 3) add(5, 'nos couleurs flottent ailleurs'); }

@@ -14,7 +14,7 @@ import { PH, ostAt, ostOf, ostsOf, ostById, menOf, versus, chiefIn, powerOf, ban
 import { daysLeft } from './ost_march.js';
 import { besieger, closed, council, storm, gatePv, gateMax } from './siege.js';
 import { homeward } from './battle.js';
-import { take, occOf, rise } from './occupy.js';
+import { risen, take, occOf, rise } from './occupy.js';
 import { CAPT, captMe, setFree } from './war_captives.js';
 import { planOf, campaign, defend } from './ost_plan.js';
 import { OH, heroWar, heroOst, enlist, quit, promise, canJoin } from './ost_hero.js';
@@ -44,7 +44,7 @@ function plan(s, o) {
   if (o.ph === PH.hold) return soldierLine(s, chiefIn(s, o)); const d = Math.floor(daysLeft(o)), b = ostsOf(s).find((q) => q.q === 2 && q.t === o.to), n = menOf(s, o).length, out = [soldierLine(s, chiefIn(s, o))]; if (o.q === 2) { const g = besieger(s, o.t); if (g) out.push(`On est ${n} au mur, ils sont ${menOf(s, g).length} dehors.`); return out.join(' '); }
   out.push(`On est ${n}, avec ${d > 0 ? s1(d, 'jour') + ' de pain' : 'plus rien à manger'}.`); if (o.ph === PH.camp && b) { const G = o.z && o.z[2] ? GATES.find((q) => q.id === o.z[2]) : null, v = G ? gatePv(s, G) / gateMax(G) : 1; out.push(`En face, ${s1(menOf(s, b).length, 'homme')} au mur${v < 1 ? `, et une porte ${v <= 0 ? 'en morceaux' : 'qui fatigue'}` : ''}.`); } return out.join(' ');
 }
-const feed = (s, o) => { const h = s.playerIdx, v = { ...s.ext[h].inv }; let n = 0; for (const k of Object.keys(v)) { if (!isFood(k)) continue; const u = Math.min(v[k] | 0, TALK.give - n); if (u > 0) { v[k] -= u; if (!v[k]) delete v[k]; n += u; } } s.ext[h].inv = v; o.f = Math.round((o.f + n) * 10) / 10; if (n) o.mo = Math.min(90, o.mo + 3); return n; };
+const feed = (s, o) => { const h = s.playerIdx, v = { ...s.ext[h].inv }; let n = 0; for (const k of Object.keys(v)) { if (!isFood(k)) continue; const u = Math.min(v[k] | 0, TALK.give - n); if (u > 0) { v[k] -= u; if (!v[k]) delete v[k]; n += u; } } s.ext[h].inv = v; o.f = Math.round((o.f + n) * 10) / 10; return n; };
 
 export function ostChoose(s, i, key) {
   if (!key.startsWith('r_ost_')) return null; const k = key.slice(6), e = s.ext[i] || {}, id = e.town, no = { text: 'Ce n\'est plus la question.' }, o = ostOf(s, i), news = () => { if (ostChoose.news) ostChoose.news(s); };
@@ -52,7 +52,7 @@ export function ostChoose(s, i, key) {
   if (k === 'plan') return o ? { text: plan(s, o) } : no;
   if (k === 'join' || k === 'wall') { const q = k === 'wall' ? defend(s, id) : o; if (!q || !canJoin(s, q) || !enlist(s, q)) return no; return { text: q.q === 2 ? 'Prends une pique et monte. Tu mangeras ce qu\'on mange, c\'est-à-dire peu.' : `${s1(OH.pay, 'cuivre')} le soir, la soupe, et ta part si on gagne. Reste avec nous : qui s'éloigne deux soirs de suite a déserté.` }; }
   if (k === 'quit') { const free = !o || o.ph === PH.muster || o.ph === PH.home || o.pause || !menOf(s, o).length; quit(s, free ? 0 : 1); news(); return { text: free ? 'Va. Tu as fait ta part.' : 'En pleine campagne ? Déserteur. File, avant que je change d\'avis.' }; }
-  if (k === 'food') { if (!o) return no; const n = feed(s, o); if (!n) return no; const up = esteem(s, o.t, 2); return { text: `${s1(n, 'ration')} de plus. Les hommes te regardent autrement, ce soir.${up > 0 ? ' Et moi aussi.' : ''}` }; }
+  if (k === 'food') { if (!o) return no; const n = feed(s, o); if (!n) return no; if (o.gd === s.day) return { text: `${s1(n, 'ration')} de plus. Rien ne se perd, ici.` }; o.gd = s.day; o.mo = Math.min(90, o.mo + 3); const up = esteem(s, o.t, 2); return { text: `${s1(n, 'ration')} de plus. Les hommes te regardent autrement, ce soir.${up > 0 ? ' Et moi aussi.' : ''}` }; }
   if (k === 'storm' || k === 'lift') {
     if (!o || o.ph !== PH.camp || o.as || !trusted(s, o)) return no; const b = defend(s, o.to), r = b ? powerOf(s, o) / Math.max(1, powerOf(s, b)) : 9; if (o.pause) return { text: 'On parle de paix, en ce moment. On ne bouge pas.' };
     if (k === 'lift') { if (daysLeft(o) > 3 && o.mo > 45) return { text: 'Lever le camp, avec du pain plein les sacs ? Non.' }; s.events.push({ t: 'ost', k: 'lift', town: o.t, to: o.to, tick: s.tick }); homeward(s, o); news(); return { text: 'Tu as raison. On n\'aura pas cette place. Pliez tout !' }; }
@@ -68,7 +68,7 @@ export function ostChoose(s, i, key) {
 }
 // À voix basse, dans un bourg occupé : une fois par jour, la colère monte ; mûre, elle éclate.
 function stir(s, i, id) {
-  const c = occOf(s, id), g = c && ostById(s, c.o); if (!c || !g) return { text: 'Il n\'y a plus personne à chasser.' }; if (c.r >= TALK.ripe) { const b = rise(s, id, c, g); if (b) { enlist(s, b); esteem(s, id, 10); if (ostChoose.news) ostChoose.news(s); return { text: 'Cette nuit, alors. Non. Maintenant. Aux armes !' }; } return { text: 'Avec qui ? Les bras solides sont partis, ou enterrés.' }; }
+  const c = occOf(s, id), g = c && ostById(s, c.o); if (!c || !g) return { text: 'Il n\'y a plus personne à chasser.' }; if (risen(s, id)) return { text: 'C\'est commencé. Prends une arme, ou rentre chez toi.' }; if (c.r >= TALK.ripe) { const b = rise(s, id, c, g); if (b) { enlist(s, b); esteem(s, id, 10); if (ostChoose.news) ostChoose.news(s); return { text: 'Cette nuit, alors. Non. Maintenant. Aux armes !' }; } return { text: 'Avec qui ? Les bras solides sont partis, ou enterrés.' }; }
   if (c.h === s.day) return { text: 'Pas deux fois le même jour. Ils ont des oreilles.' }; c.h = s.day; c.r = Math.min(100, c.r + TALK.plot); return { text: c.r > 40 ? 'On est de plus en plus à y penser. Reviens.' : 'Parle moins fort. Mais je t\'ai entendu.' };
 }
 ostChoose.news = null; // ost_tick : les nouvelles partent aussitôt

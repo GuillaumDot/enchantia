@@ -46,7 +46,7 @@ export const menOf = (s, o) => o.m.filter((i) => able(s, i));
 export const heroIn = (s, o) => { const h = s.playerIdx; return h >= 0 && !!s.ext[h] && s.ext[h].ost === o.id && living(s, h); };
 export const powerOf = (s, o) => menOf(s, o).reduce((a, i) => a + Math.max(4, mightOf(s, i)), 0) * (0.6 + o.mo / 250);
 const best = (s, L) => L.reduce((b, i) => { const v = mightOf(s, i); return v > b[0] ? [v, i] : b; }, [-1, -1])[1];
-export function chiefIn(s, o) { if (!living(s, o.c) || !s.ext[o.c] || s.ext[o.c].ost !== o.id) o.c = best(s, menOf(s, o)); return o.c; }
+export function chiefIn(s, o) { if (!living(s, o.c) || !s.ext[o.c] || s.ext[o.c].ost !== o.id) { o.c = best(s, menOf(s, o)); delete o.lt; } return o.c; }
 export const chiefFr = (s, o) => (o.c >= 0 && s.ext[o.c] ? personOf(s, o.c).first : 'le chef');
 
 // Un homme peut-il quitter son bourg pour l'ost ? Ni maire, ni prince, ni otage, ni sous les ordres d'un autre.
@@ -61,7 +61,7 @@ export function grip(s, i) {
   if (n.gridX < -1024) { if (farStep.rise) farStep.rise(s, i, n); } else if (levelOf(n.gridX) !== null || (r && r.in)) { const q = roomAt(n.gridX, n.gridY), c = (q && q.out) || [realX(n.gridX), n.gridY]; setNpc(s, i, { gridX: c[0], gridY: c[1] }); }
   if (n.bitFlags & FL.ASLEEP) setNpc(s, i, { bitFlags: getNpc(s, i, N).bitFlags & ~FL.ASLEEP }); delete e.on; e.cart = 0; e.go = 1; if (s.rt) s.rt[i] = null; return true;
 }
-export function loose(s, i) { const e = s.ext[i]; if (!e) return; if (e.cart === 0) delete e.cart; delete e.go; if (e.osh !== undefined) { if (e.osh) e.home = e.osh; else delete e.home; delete e.osh; } if (s.rt) s.rt[i] = null; }
+export function loose(s, i) { const e = s.ext[i]; if (!e) return; if (e.cart === 0) delete e.cart; if (!e.bd) delete e.go; if (e.osh !== undefined) { if (e.osh) e.home = e.osh; else delete e.home; delete e.osh; } if (s.rt) s.rt[i] = null; }
 const dress = (s, i) => { const n = getNpc(s, i, N); if (living(s, i) && inView(s, n.gridX, n.gridY)) s.events.push({ t: 'equip', idx: i, slot: 'body', tick: s.tick }); }; // il passe la cotte aux couleurs du bourg, ou l'ôte
 export function join(s, o, i) { s.ext[i].ost = o.id; if (!o.m.includes(i)) o.m.push(i); dress(s, i); return i; }
 export function leave(s, o, i) { o.m = o.m.filter((j) => j !== i); const e = s.ext[i]; if (e && e.ost === o.id) { delete e.ost; if (!living(s, i)) e.wr = o.t; if (i !== s.playerIdx) { loose(s, i); dress(s, i); } } }
@@ -72,10 +72,12 @@ export function raiseOst(s, t, p) {
   O.L.push(o); for (const i of p.m) join(s, o, i); chiefIn(s, o); return o;
 }
 // L'ost se défait : chacun rentre dans sa vie. L'argent du butin est resté dans la bourse du chef (occupy.js le partage avant).
-export function disband(s, o) { for (const i of [...o.m]) leave(s, o, i); const h = s.playerIdx; if (h >= 0 && s.ext[h] && s.ext[h].ost === o.id) { delete s.ext[h].ost; s.events.push({ t: 'ost', k: 'free', town: o.t, tick: s.tick }); } const O = ostW(s); O.L = O.L.filter((x) => x !== o); if (o.q !== 2) O.rs[o.t] = s.day; }
+export function disband(s, o) { for (const i of [...o.m]) leave(s, o, i); const O = ostW(s), h = s.playerIdx; if (h >= 0 && s.ext[h] && (s.ext[h].ost === o.id || (O.hr && O.hr.o === o.id))) { delete s.ext[h].ost; s.events.push({ t: 'ost', k: 'free', town: o.t, tick: s.tick }); } O.L = O.L.filter((x) => x !== o); if (o.q !== 2) O.rs[o.t] = s.day; }
 // Le compte des guerres : ce que cette journée d'armes a fait gagner à `win` contre `lose` (war_day.warsDay.fight le lit au matin).
 export function score(s, win, lose, pts) { const w = warsOf(s).find((x) => sideOf(x, win) * sideOf(x, lose) < 0); if (!w) return 0; const P = ostW(s).pt, k = w[0] + '>' + w[1]; P[k] = Math.max(-100, Math.min(100, (P[k] || 0) + pts * sideOf(w, win))); return pts; }
 export const scored = (s, w) => { const O = ostAt(s), k = w[0] + '>' + w[1], v = (O && O.pt[k]) || 0; if (O) delete O.pt[k]; return v; };
+
+export const settled = (s) => { const O = ostAt(s); if (O) for (const k in O.pt) if (!warsOf(s).some((w) => w[0] + '>' + w[1] === k)) delete O.pt[k]; }; // la paix efface le compte des armes
 
 // Au chargement : aucun homme ne reste figé pour un ost qui n'existe plus.
 export function installOsts(s) {

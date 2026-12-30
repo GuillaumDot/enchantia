@@ -8,10 +8,10 @@ import { living } from './zone_ledger.js';
 import { esteem, gain } from './power_hero.js';
 import { PH, ostAt, ostsOf, ostById, heroIn, versus, leave } from './ost.js';
 import { centre } from './ost_march.js';
-import { besieger, storm } from './siege.js'; import { release } from './war_day.js';
+import { besieger, storm } from './siege.js'; import { holderOf } from './occupy.js'; import { release } from './war_day.js';
 
 const P = {}, EVE = 1200;
-export const OH = Object.freeze({ near: 40, pay: 8, slack: 2, desert: -15, traitor: -60, win: 6, gate: 60, bar: 9 }); // solde du soir ; soirs loin des siens avant de passer pour déserteur ; confiance perdue ou gagnée ; prix d'une porte
+export const OH = Object.freeze({ near: 40, pay: 8, slack: 2, desert: -15, traitor: -60, win: 6, gate: 60, save: 15 }); // solde du soir ; soirs loin des siens avant de passer pour déserteur ; confiance perdue ou gagnée ; prix d'une porte
 export const heroWar = (s) => { const O = ostAt(s); return (O && O.hr) || null; };
 export const heroOst = (s) => { const r = heroWar(s); return r && r.o !== undefined ? ostById(s, r.o) : null; };
 const say = (s, k, x) => s.events.push({ t: 'ost', k, ...x, tick: s.tick }), dist = (s, o) => { const c = centre(s, o); getNpc(s, s.playerIdx, P); return Math.hypot(P.gridX - c[0], P.gridY - c[1]); };
@@ -42,8 +42,9 @@ export function heroShare(s, o, n) { const r = heroWar(s); if (!r || r.o !== o.i
 export function promise(s, o) { const O = ostAt(s); O.hr = O.hr || {}; O.hr.v = o.t; O.hr.w = o.to; O.hr.i = s.playerIdx; return true; }
 function gateMinute(s, r) { if (r.v === undefined) return; const o = besieger(s, r.w); if (o && o.t === r.v) return; if (o || !ostsOf(s).some((q) => q.t === r.v && q.to === r.w && q.ph !== PH.home)) { delete r.v; delete r.w; if (r.o === undefined) delete ostAt(s).hr; } }
 export function barLifted(s, id) { // une barre levée au bourg id : par le héros, en plein siège
-  const r = heroWar(s), o = besieger(s, id); if (!o || o.as) return false; const sworn = r && r.v === o.t && r.w === id; if (!storm(s, o, s.playerIdx)) return false; esteem(s, id, OH.traitor);
-  say(s, 'traitor', { town: o.t, to: id }); if (sworn) r.g = 1; if (barLifted.news) barLifted.news(s); return true;
+  const r = heroWar(s), o = besieger(s, id), v = holderOf(s, id); if (!o || o.tr !== undefined) return false; const sworn = r && r.v === o.t && r.w === id;
+  if (o.as) { o.tr = s.playerIdx; s.events.push({ t: 'ost', k: 'betrayed', town: o.t, to: id, idx: o.tr, x: o.z[0], y: o.z[1], tick: s.tick }); } else if (!storm(s, o, s.playerIdx)) return false; esteem(s, v, OH.traitor); if (v !== id && versus(s, o.t, id) < 0) esteem(s, id, OH.save);
+  say(s, 'traitor', { town: o.t, to: v }); if (sworn) r.g = 1; if (barLifted.news) barLifted.news(s); return true;
 }
 export function gatePaid(s, win, id) { const r = heroWar(s); if (!r || r.v !== win.t || r.w !== id || !r.g) return 0; delete r.v; delete r.w; delete r.g; const n = gain(s, townWage(s, win.t, OH.gate)); esteem(s, win.t, 12); if (n) say(s, 'share', { n, town: win.t }); if (r.o === undefined) delete ostAt(s).hr; return n; }
 

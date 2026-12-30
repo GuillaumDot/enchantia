@@ -42,7 +42,7 @@ export function feedSociety(s, ev) {
       commit(s, ((s.ext[e.a] || E0).gear || E0).weapon === 'fists' ? 'brawl' : 'assault', at.gridX, at.gridY, { victim: e.d, wit: v.bitFlags & FL.ALIVE ? [e.d] : [] });
     } else if (e.t === 'death' && e.idx !== s.playerIdx) {
       const a = e.by !== undefined ? e.by : by[e.idx]; delete by[e.idx];
-      if (e.cause === 'needs' || (a !== undefined ? !inParty(s, a) || foes.enemy(s, a, e.idx) : !!e.cause)) continue; // tué par un loup, un brigand, la faim : pas l'affaire du héros
+      if (e.cause === 'needs' || e.cause === 'war' || (a !== undefined ? !inParty(s, a) || foes.enemy(s, a, e.idx) : !!e.cause)) continue; // tué par un loup, un brigand, la faim : pas l'affaire du héros
       let kind = deedOfDeath(s, e.idx); if (!kind) continue;
       const v = getNpc(s, e.idx, N);
       if (kind === 'slay_civil') { S.k = (S.k | 0) + 1; if (cls(v, s.ext[e.idx] || E0) === 0) kind = 'slay_guard'; }

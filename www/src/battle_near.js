@@ -10,15 +10,18 @@ import { stride, wtO } from './ost_march.js';
 import { battle, hurt } from './battle.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, P = {};
-export const DUEL = Object.freeze({ max: 8, two: 2, hero: 9, wait: 60, t: 300 }); // duels à la fois ; assaillants par homme ; cases où un ennemi remarque le héros ; pas de répit entre deux
+export const DUEL = Object.freeze({ max: 8, two: 2, hero: 9, wait: 60, t: 300, round: 60 }); // duels à la fois ; assaillants par homme ; cases où un ennemi remarque le héros ; pas de répit entre deux ; pas pour contourner un mur
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 
+// D'une minute à l'autre, l'homme i ne s'est pas rapproché de celui qu'il veut : un mur, une haie les sépare.
+function walled(s, i, o) { const d = cheb(getNpc(s, i, A), getNpc(s, o.tg, B)), was = o.wd; o.wd = d; return d > 1 && was !== undefined && d >= was; }
 export function pairUp(s, a, b) {
-  const R = s.react || (s.react = {}), LA = menOf(s, a), LB = menOf(s, b), on = new Map(); let k = 0; if (s.combat) return 0;
-  for (const i of [...LA, ...LB]) { const o = R[i]; if (o && o.act === 'engage' && o.war) { k++; on.set(o.tg, (on.get(o.tg) | 0) + 1); on.set(i, (on.get(i) | 0) + 1); } else if (o && o.act !== 'engage') delete R[i]; }
+  const R = s.react || (s.react = {}), LA = menOf(s, a), LB = menOf(s, b), on = new Map(), W = wtO(s), way = W.way || (W.way = new Map()); let k = 0; if (s.combat) return 0;
+  for (const i of [...LA, ...LB]) { const o = R[i]; if (o && o.act === 'engage' && o.war && walled(s, i, o)) { delete R[i]; way.set(i, s.tick + DUEL.round); } if (R[i] && o.act === 'engage' && o.war) { k++; on.set(o.tg, (on.get(o.tg) | 0) + 1); on.set(i, (on.get(i) | 0) + 1); } else if (R[i] && o.act !== 'engage') delete R[i]; }
   const h = s.playerIdx, side = heroIn(s, a) ? LB : heroIn(s, b) ? LA : null;
   if (side && getNpc(s, h, P).bitFlags & 1 && !(s.wt.ost.hq > s.tick)) { let best = -1, bd = DUEL.hero + 1; for (const j of side) { const d = cheb(getNpc(s, j, A), P); if (d < bd && !on.get(j)) { bd = d; best = j; } } if (best >= 0) { R[best] = { act: 'engage', tg: h, war: 1, hunt: 1, nq: 1, t: s.tick + DUEL.t }; on.set(best, 1); s.wt.ost.hq = s.tick + DUEL.wait; k++; } }
   const go = (L, F) => { for (const i of L) { if (on.get(i)) continue; const n = getNpc(s, i, A); let best = -1, bd = 1e9; for (const j of F) { const c = on.get(j) | 0; if (c >= DUEL.two) continue; const d = cheb(getNpc(s, j, B), n) + c * 4; if (d < bd) { bd = d; best = j; } }
+    if (best >= 0 && way.get(i) > s.tick) { const q = getNpc(s, best, B); stride(s, i, q.gridX, q.gridY); continue; } // un mur entre eux : il fait le tour par la brèche
     if (best >= 0 && k < DUEL.max && bd < 24) { R[i] = { act: 'engage', tg: best, war: 1, hunt: 1, nq: 1, t: s.tick + DUEL.t }; on.set(i, 1); on.set(best, (on.get(best) | 0) + 1); k++; }
     else if (best >= 0 && bd > 4) { const q = getNpc(s, best, B), x = Math.round((n.gridX + q.gridX) / 2), y = Math.round((n.gridY + q.gridY) / 2); if (!solidAt(s, x, y)) stride(s, i, x, y); } } };
   if (s.minute & 1) { go(LA, LB); go(LB, LA); } else { go(LB, LA); go(LA, LB); } return k;

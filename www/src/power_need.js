@@ -46,7 +46,7 @@ export function blockOf(s, a, b) {
   for (const f of blockOf.more) { const r = f(s, a, b); if (r) return r; }
   if (a < 100 && b < 100 && banned(s, a, b)) return ['feud', a];
   const W = waysTo(a, b), R = (s.w && s.w.cz && s.w.cz.g) || {};
-  for (const r of W) { if (roadShut(s, r)) return ['road', r]; if (roadShut.cut(s, r)) return ['bridge', r]; }
+  for (const r of W) { if (roadShut(s, r)) return ['road', r]; if (roadShut.cut(s, r)) { const g = roadShut.cut.siege ? roadShut.cut.siege(s, r) : -1; return g >= 0 ? ['siege', g] : ['bridge', r]; } }
   for (const g in R) { const q = R[g]; if (q.k === 'band' && q.st === 'ambush' && q.t && q.t[0] === 'r' && W.includes(q.t[1])) return ['band', +g]; }
   return null;
 }
@@ -88,7 +88,7 @@ const nm = placeName, of = (id) => placeOf(placeName(id)), at = (id) => placeTo(
 const de = (k) => (/^[aeiouéèê]/i.test(good(k)) ? 'd\'' : 'de ') + good(k);
 const us = (c, me) => (c.id === me ? 'nous' : 'leur'); // le maillon parle d'un autre lieu que celui qui se plaint
 export const WHY_SAY = {
-  feud: (s, c) => `${nm(c.from)} ${vb(c.from, 'n\'ouvre plus ses', 'n\'ouvrent plus leurs')} portes`, road: (s, c) => `${roadName(c.by)} est coupée`, bridge: (s, c) => `le pont est rompu sur ${roadName(c.by)}`,
+  feud: (s, c) => `${nm(c.from)} ${vb(c.from, 'n\'ouvre plus ses', 'n\'ouvrent plus leurs')} portes`, road: (s, c) => `${roadName(c.by)} est coupée`, bridge: (s, c) => `le pont est rompu sur ${roadName(c.by)}`, siege: (s, c) => `un ost barre la route devant ${nm(c.by)}`,
   band: (s, c, me) => { const p = blockOf.payer ? blockOf.payer(s, me, c.by) : -1; return `des brigands ${p === me ? 'que nous payons ' : p >= 0 ? `payés par ${nm(p)} ` : ''}tiennent la route ${of(c.from)}`; }, corner: (s, c) => `les rouliers ${of(c.by)} ont tout raflé`, held: (s, c) => `le lieu est occupé`, shut: (s, c) => `la mine ${of(c.id)} est fermée`, hunger: () => 'les mineurs ont le ventre vide',
   tools: (s, c) => (c.id >= 100 && (campOf(c.id) || {}).kind === 'fisher' ? `${at(c.id)}, on n'a plus une planche pour réparer les barques` : c.id >= 100 && c.k !== 7 && c.k !== 12 ? `${at(c.id)}, on n'a plus un outil qui tienne` : c.k === 7 || c.k === 12 ? 'on n\'a plus un pic' : 'les champs manquent d\'outils'), iron: () => 'la forge n\'a plus de fer', ore: () => 'il n\'y a plus de minerai à fondre', coal: () => 'il n\'y a plus rien à brûler sous la forge',
   winter: () => 'l\'hiver tient les champs', dry: () => 'la sécheresse brûle les champs', ice: () => 'le port est pris par la glace', fields: () => 'plus personne ne tient les champs', empty: (s, c) => `il n'y a plus âme qui vive ${at(c.id)}`,

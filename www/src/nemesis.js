@@ -101,7 +101,7 @@ export function feedNemesis(s, ev) {
       const r = recOf(s, e.idx); if (r) s.events.push({ t: 'nemesis_end', idx: e.idx, side: sideOfRec(r), title: r[2], tick: s.tick });
       if (e.by >= 0 && inParty(s, e.by)) {
         const n = getNpc(s, e.idx, N); if (n.bitFlags & FL.BEAST) continue;
-        if (!foes.enemy(s, e.by, e.idx)) for (const j of kinOf(s, e.idx)) { note(s, j, 'kin', n.gridX, n.gridY); k++; } // la famille du mort jure vengeance
+        if (e.cause !== 'war' && !foes.enemy(s, e.by, e.idx)) for (const j of kinOf(s, e.idx)) { note(s, j, 'kin', n.gridX, n.gridY); k++; } // la famille du mort jure vengeance
       }
     } else if (e.t === 'defeat' && e.idx === me && e.by >= 0 && e.fate !== 'dead' && !inParty(s, e.by)) { note(s, e.by, 'felled'); k++; // il t'a couché sans t'achever (defeat.js)
     } else if (e.t === 'care' && e.k === 'heal') {

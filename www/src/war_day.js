@@ -26,7 +26,7 @@ export const DAY = Object.freeze({ soldier: 1.5, merc: 1.6, levy: 0.7, part: 0.1
 // Combien d'hommes défendent (ou servent) le bourg id ce jour : garde, garnison du roi, levés, épées louées, compté une fois par jour.
 export function forceOf(s, id) {
   const T = transientOf(s); if (!T.pwm || T.pwm.d !== s.day) {
-    const M = {}; for (const t of townIds()) M[t] = 0.5; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || M[e.town] === undefined || e.site !== undefined || i === s.playerIdx || e.follow) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON)) !== FL.ALIVE) continue; if (e.levy) M[e.town] += DAY.levy; else if (e.unit !== undefined) M[e.town] += DAY.soldier; else if (tradeOf(s, i) === 'watch') M[e.town] += 1; }
+    const M = {}; for (const t of townIds()) M[t] = 0.5; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || M[e.town] === undefined || e.site !== undefined || i === s.playerIdx || e.follow || e.hos) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON)) !== FL.ALIVE) continue; if (e.levy) M[e.town] += DAY.levy; else if (e.unit !== undefined) M[e.town] += DAY.soldier; else if (tradeOf(s, i) === 'watch') M[e.town] += 1; }
     const C = mercAt(s); if (C) for (const g in C.g) { const k = C.g[g].k; if (k && k.t === 'guard' && M[k.at] !== undefined) M[k.at] += k.n * DAY.merc; } T.pwm = { d: s.day, M };
   }
   return r1(T.pwm.M[id] || 0);

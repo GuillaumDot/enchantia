@@ -30,7 +30,7 @@ export function engage(s, a, b, x, y) {
 export function fell(s, i, by = -1) {
   const o = ostOf(s, i), n = getNpc(s, i, N), e = s.ext[i], dead = roll(s, i, s.tick) < OST.die, chief = !!o && o.c === i, n0 = o ? Math.max(3, o.n) : 9;
   if (o && wtO(s).up.has(o.id)) wtO(s).up.get(o.id).delete(i); if (s.react) delete s.react[i]; if (dead) { if (by >= 0) strike(s, by, i, 9999, 'war'); else slay(s, i, 'war', -1, false); if (o) { o.ld = (o.ld | 0) + 1; leave(s, o, i); } }
-  else { setNpc(s, i, { hp: Math.max(1, Math.min(n.hp, Math.floor(n.maxHp * (OST.fall - 0.05)))), bitFlags: (n.bitFlags | FL.ASLEEP) & ~FL.FLEE, actionAnim: 3 }); e.ko = Math.max(e.ko | 0, s.tick + BT.down * 10); s.events.push({ t: 'ko', idx: i, by, k: 'blow', tick: s.tick }); }
+  else { setNpc(s, i, { hp: Math.max(1, Math.min(n.hp, Math.floor(n.maxHp * (OST.fall - 0.05)))), bitFlags: (n.bitFlags | FL.ASLEEP) & ~FL.FLEE, actionAnim: 3 }); e.ko = Math.max(e.ko | 0, s.tick + BT.down * 10); s.events.push({ t: 'ko', idx: i, by, k: 'blow', war: 1, tick: s.tick }); }
   if (!o) return dead; o.mo = Math.max(0, r1(o.mo - 45 / n0 - (chief ? BT.chief : 0))); if (chief) { s.events.push({ t: 'ost', k: 'chief', idx: i, town: o.t, tick: s.tick }); chiefIn(s, o); } return dead;
 }
 export function hurt(s, i, dmg, by = -1) { const n = getNpc(s, i, N); if (n.hp - dmg <= n.maxHp * OST.fall) { fell(s, i, by); return true; } if (by >= 0) return strike(s, by, i, dmg, 'war'); setNpc(s, i, { hp: n.hp - dmg }); return false; }
@@ -65,4 +65,4 @@ function finish(s, a, b, win, tired = 0) {
 battle.duel = battle.after = null;
 
 // La déroute, ou le retour : l'ost repart d'où il est vers son bourg.
-export function homeward(s, o, rout = 0) { const T = SETTLEMENTS[o.t], [x, y] = centre(s, o); o.ph = PH.home; if (rout) o.rt = 1; else delete o.rt; delete o.z; delete o.bt; delete o.as; delete o.e; aim(s, o, x, y, T.x, T.y + 1); return o; }
+export function homeward(s, o, rout = 0) { const T = SETTLEMENTS[o.t], [x, y] = centre(s, o); o.ph = PH.home; if (rout) o.rt = 1; else delete o.rt; delete o.pause; delete o.z; delete o.bt; delete o.as; delete o.e; aim(s, o, x, y, T.x, T.y + 1); return o; }

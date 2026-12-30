@@ -34,7 +34,7 @@ export function sideOf(s, i, n) {
 
 // a et b sont-ils ennemis ? Hors-la-loi et bêtes sauvages contre tous les autres camps ; bourg contre héros seulement s'il y a rancune.
 export function foes(s, a, b) {
-  const w = foes.war ? foes.war(s, a, b) : 0; if (w) return w > 0; // deux bannières en guerre (ost.js)
+  const w = foes.war ? foes.war(s, a, b) : 0; if (w > 0) return true; if (w < 0) { const pa = inParty(s, a), pb = inParty(s, b); return pa !== pb && isFeud(s, pa ? b : a); } // deux bannières en guerre (ost.js) ; du même camp, un camarade frappé se défend
   const sa = sideOf(s, a), sb = sideOf(s, b);
   if (sa === sb) return sa === SIDE.WILD && !!foes.wild && foes.wild(s, a, b); // sur l'île PvP, les camps se battent entre eux (pvp_near.js)
   if (sa <= 1 && sb <= 1) return isFeud(s, sa === 1 ? a : b);
