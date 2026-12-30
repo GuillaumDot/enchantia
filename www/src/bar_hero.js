@@ -14,6 +14,8 @@ import { logAt, clearLog } from './road_log.js';
 import { helpFor } from './bar_mind.js';
 import { askFor, barJob } from './bar_act.js';
 import { tracesOf, takeTrace } from './traces.js';
+import { downOf } from './balance.js';
+import { raise } from './throng.js';
 
 const N = {}, ext = (s, i) => s.ext[i] || (s.ext[i] = { inv: {} }), cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 canWorkTarget.log = (s, x, y) => !!logAt(s, x, y); // le moteur de l'ouvrage accepte aussi un tronc couché
@@ -61,3 +63,11 @@ useEnv.trace = (s, idx, it) => {
   for (let j = 0; j < s.npcCount; j++) { const r = s.rt && s.rt[j]; if (!r || j === idx || s.tick - r.seen > 20) continue; const n = getNpc(s, j, N); if (cheb(n.gridX, n.gridY, it.x, it.y) <= 5 && /innkeeper|servant|homemaker/.test(r.role || '')) { addOpinion(s, j, 1); break; } }
   return { ok: true, text: LEFT[q.k][2], clip: 'pickup_low' };
 };
+
+// Quelqu'un est tombé à deux pas : le héros peut lui tendre la main, comme le ferait n'importe qui (throng.js).
+export function findDown(s, p) {
+  const D = s.wt && s.wt.bal && s.wt.bal.dn; if (!D || !D.size) return null;
+  for (const i of D.keys()) { if (!downOf.lies(s, i) || i === s.playerIdx) continue; const n = getNpc(s, i, N), x = n.gridX, y = n.gridY; if (cheb(p.gridX, p.gridY, x, y) <= 1) return { kind: 'env', sub: 'raise', raise: i, name: 'Quelqu\'un à terre', x, y, dist: 1, text: 'Il est tombé.', label: 'Aider à se relever', menu: [{ k: 'raise', label: 'Aider à se relever' }] }; }
+  return null;
+}
+useEnv.raise = (s, idx, it) => (raise(s, idx, it.raise) ? { ok: true, text: 'Tu l\'aides à se relever.', clip: '' } : { ok: false, text: 'Il est déjà debout.' });

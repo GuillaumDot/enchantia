@@ -4,6 +4,7 @@
 // brisé, couchés comme la pente ; appelé avec les ouvrages du bourg (gfx_build.js, deux fois par seconde).
 import { getNpc, hash2D } from './state.js';
 import { barLine, barToast } from './bar_say.js';
+import { feedCrowdFx } from './crowd_fx.js';
 import { traitsOf } from './hero_traits.js';
 import { meansOf } from './bar_mind.js';
 import { logAt, logCells, LOGS } from './road_log.js';
@@ -18,7 +19,7 @@ const N = {}, FAR = 34, gy = (ctx, x, y) => { const h = ctx.hmap ? groundSmooth(
 
 // Événements du cœur (main.onEvents). Retourne le nombre d'événements traités.
 export function feedBarFx(app, ev) {
-  const s = app.state, ctx = app.ctx; let k = 0; if (!s || !ctx || !ctx.entityMeshes) return 0;
+  const s = app.state, ctx = app.ctx; if (!s || !ctx || !ctx.entityMeshes) return 0; let k = feedCrowdFx(app, ev); // la foule (crowd_fx.js)
   for (const e of ev) {
     if (e.t === 'road_log') {
       k++; const g = e.how === 'fall' ? logAt(s, e.x, e.y) : null, C = g ? logCells(g) : [[e.x, e.y]]; if (ctx.build) ctx.build.t = 9; // l'ouvrage est resynchronisé tout de suite

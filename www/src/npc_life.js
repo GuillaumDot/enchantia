@@ -43,6 +43,7 @@ export function activityClip(a, i, night) {
     case 'wake': case 'shelter': return 'idle_breath';
     case 'work': return a.arrived ? WORK[a.role] || 'idle_breath' : 'idle';
     case 'eat': return a.arrived ? 'sit_ground' : 'idle';
+    case 'gawk': return !a.arrived ? 'idle' : ['arms_crossed', 'idle', 'hands_hips', 'idle'][i % 4]; // attroupé, il regarde (throng.js)
     case 'social': return !a.arrived ? 'idle' : i % 3 === 0 ? (night ? 'hold_lantern' : 'talk') : 'sit_ground';
     case 'watch': return night ? 'hold_lantern' : 'guard';
     case 'patrol': return 'guard';

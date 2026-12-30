@@ -73,6 +73,7 @@ export function jolt(s, i, force, o = {}) {
 // À terre, ou qui se reprend : pas de simulation restants (0 : libre de ses pas). downOf.lies : couché au sol.
 export function downOf(s, i) { const d = s.wt && s.wt.bal && s.wt.bal.dn.get(i); return d && d.t > s.tick ? d.t - s.tick : 0; }
 downOf.lies = (s, i) => { const d = s.wt && s.wt.bal && s.wt.bal.dn.get(i); return !!d && d.how === 'fall' && d.t > s.tick; };
+downOf.wait = (s, i, k) => { const d = s.wt && s.wt.bal && s.wt.bal.dn.get(i); if (d && d.how === 'fall') d.t = Math.max(d.t, s.tick + k); }; // on vient l'aider : il attend la main tendue
 downOf.up = (s, i, by = -1) => { const d = s.wt && s.wt.bal && s.wt.bal.dn.get(i); if (d && d.how === 'fall') { d.t = Math.min(d.t, s.tick + 4); d.by = by; } }; // une main tendue : debout plus vite
 
 // Écoute du cœur (s.taps) : bousculé par qui court, poussé d'une bourrade.

@@ -1760,7 +1760,7 @@ Object.assign(EXPORTS, {
   unstick: 'UNSTICK reachOf stepUnstick',
   pass_keep: 'PASS closesPass',
   bar_say: 'barLine barGest barToast',
-  bar_hero: 'findLog heroAsk helping findTrace',
+  bar_hero: 'findLog heroAsk helping findTrace findDown',
   bar_fx: 'feedBarFx syncLogs',
   balance: 'BALANCE footing steadyOf jolt downOf feedBalance stepBalance',
   clips_crowd: 'CROWD_CLIPS',
@@ -1769,6 +1769,16 @@ Object.assign(EXPORTS, {
   trace_fx: 'syncTraces',
   hand_near: 'HANDN stepHandNear' });
 // <<< obstacles
+// >>> foule : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('jostle', 'fright', 'throng', 'blend', 'crowd_say'); ALL.push('jostle', 'fright', 'throng', 'blend', 'crowd_say', 'crowd_fx');
+Object.assign(EXPORTS, {
+  jostle: 'JOSTLE respectOf annoyedAt press feedJostle stepJostle installJostle',
+  fright: 'FRIGHT DREAD nerveOf fearOf scare feedFright stepFright installFright',
+  throng: 'THRONG throngAt gather lendHand raise throngJob feedThrong stepThrong installThrong',
+  blend: 'BLEND blendOf stepBlend',
+  crowd_say: 'crowdLine crowdGest crowdToast',
+  crowd_fx: 'feedCrowdFx' });
+// <<< foule
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -18873,6 +18883,50 @@ await test('Obstacles : les traces (chope, os, tessons, flaque) : le négligent 
   const f = T.leaveTrace(s, 'spill', c[0], c[1], -1, { sp: 0 }); assert(BL.footing.spill(s, c[0], c[1]) > 0 && !BL.footing.spill(s, c[0] + 3, c[1]), 'la flaque glisse'); run((T.TRACE.dry + 3) * 10); assert(!T.tracesOf(s).some((o) => o.id === f.id), 'elle sèche');
   for (let k = 0; k < 60; k++) T.leaveTrace(s, 'bone', x + (k % 12), y + ((k / 12) | 0), -1); assert(T.tracesOf(s).length <= T.TRACE.cap, 'jamais plus de ' + T.TRACE.cap); for (let k = 0; k < 9; k++) T.leaveTrace(s, 'bone', x + 30, y + 30, -1); assert(T.tracesOf(s).filter((o) => o.cx === x + 30 && o.cy === y + 30).length <= T.TRACE.keep, 'ni d\'amas sur une case');
   const L = T.tracesOf(s); L.length = 0; const g = T.leaveTrace(s, 'mug', x, y, -1, { sp: 0 }), BH = await import(SRC + 'bar_hero.js'), it = BH.findTrace(s, St.getNpc(s, p, {})); assert(it && it.trace === g.id, 'le héros la voit'); const UE = (await import(SRC + 'interact_env.js')).useEnv, r = UE.trace(s, p, it); assert(r.ok && !T.tracesOf(s).length && !UE.trace(s, p, it).ok, 'il la ramasse, une fois');
+});
+await test('Foule : bousculé, chacun s\'agace selon son caractère (regard, mot, bourrade, recul) ; on s\'ouvre devant qui court, porte ou impose', async () => {
+  const { s, St, p, run } = await obWorld(), J = M.jostle, N = {}, FL = M.data_world.MATH_CAPS.FLAGS, temper = (i) => M.hero_traits.traitsOf(s, i).temper.k; s.mindOn = false; s.minute = 600; run(2);
+  const men = [...Array(s.npcCount).keys()].filter((i) => { const n = St.getNpc(s, i, N), e = s.ext[i] || {}; return i !== p && n.bitFlags & 1 && !(n.bitFlags & (FL.BEAST | FL.PRISON | FL.GHOST | FL.HOSTILE)) && (n.ageLife & 7) === 3 && !e.follow && e.cart === undefined && !J.respectOf(s, i); });
+  const push = (i, by) => { St.drainSimEvents(s); St.setNpc(s, i, { bitFlags: St.getNpc(s, i, N).bitFlags & ~(FL.ASLEEP | FL.COMBAT), gridX: 300 + (i % 40) * 6, gridY: 300, intox: 0 }); const L = []; for (let k = 0; k < 14; k++) { s.tick += J.JOSTLE.cool + 1; const h = J.press(s, i, by, J.JOSTLE.run / 2); if (h) L.push(h); if (h === 'shove') break; } return L; };
+  const hot = men.find((i) => temper(i) === 'hot' || temper(i) === 'proud'), mild = men.find((i) => /^(gentle|dreamy|pious|jovial)$/.test(temper(i))); assert(hot >= 0 && mild >= 0, 'un sanguin et un doux');
+  const a = push(hot, p), b = push(mild, p); assert(a[0] === 'look' && a.includes('huff') && a.includes('shove'), 'le sanguin : ' + a.join(', ')); assert(!b.includes('shove') && b.includes('cower'), 'le doux : ' + b.join(', '));
+  assert(J.annoyedAt(s, mild).v > 0); for (let k = 0; k < 20; k++) { s.tick = Math.ceil(s.tick / 10) * 10 + 10; J.stepJostle(s, true); } assert(!J.annoyedAt(s, mild), 'la gêne retombe');
+  assert(J.respectOf(s, p) === ''); M.wield.setWield(s, p, 1, 'own'); if (M.wield.wieldWhy(s, p)) assert(J.respectOf(s, p) === 'steel' && !push(hot, p).includes('shove'), 'on ne pousse pas qui tient une lame'); M.wield.setWield(s, p, 0);
+  const R = await obRoad(s), o = men.find((i) => i !== hot && i !== mild), at = (k) => R.at(k); let gave = 0; const J2 = 24;
+  for (let q = 0; q < J2; q++) { St.drainSimEvents(s); s.wt.jos.gave.clear(); s.tick = (s.tick + 3) - (s.tick % 3); const c = at(3); St.setNpc(s, o, { gridX: c[0], gridY: c[1], bitFlags: St.getNpc(s, o, N).bitFlags & ~(FL.ASLEEP | FL.COMBAT) }); if (s.rt[o]) s.rt[o].act = 'walk';
+    St.setNpc(s, p, { gridX: at(-1)[0], gridY: at(-1)[1] }); J.stepJostle(s, false); s.tick += 3; St.setNpc(s, p, { gridX: at(0)[0], gridY: at(0)[1] }); J.stepJostle(s, false); if (St.drainSimEvents(s).some((e) => e.t === 'giveway' && e.idx === o && e.why === 'run')) gave++; }
+  assert(gave > J2 * 0.4 && gave <= J2, `le héros court, on s'écarte ${gave} fois sur ${J2}`);
+});
+await test('Foule : la peur court de l\'un à l\'autre et retombe ; les gens d\'armes tiennent ; un meurtre que nul n\'a vu n\'effraie personne', async () => {
+  const { s, St, p, run } = await obWorld(), F = M.fright, N = {}, FL = M.data_world.MATH_CAPS.FLAGS, R = await import(SRC + 'npc_react.js'); s.mindOn = false; s.minute = 600; run(2); const h = St.getNpc(s, p, {}), x = h.gridX, y = h.gridY; St.drainSimEvents(s);
+  const men = [...Array(s.npcCount).keys()].filter((i) => { const n = St.getNpc(s, i, N), e = s.ext[i] || {}; return i !== p && n.bitFlags & 1 && !(n.bitFlags & (FL.BEAST | FL.PRISON | FL.GHOST | FL.HOSTILE)) && !e.follow; }), civ = men.filter((i) => !R.isFighter(St.getNpc(s, i, N), s.ext[i])).slice(0, 12), arm = men.filter((i) => R.isFighter(St.getNpc(s, i, N), s.ext[i])).slice(0, 3);
+  men.forEach((i, k) => St.setNpc(s, i, { gridX: x + 400 + k * 3, gridY: y + 400 })); const set = (i, a, b) => St.setNpc(s, i, { gridX: a, gridY: b, intox: 0, bitFlags: St.getNpc(s, i, N).bitFlags & ~(FL.ASLEEP | FL.COMBAT) }); s.react = {};
+  civ.forEach((i, k) => set(i, x + 2 + k * 2, y)); arm.forEach((i, k) => set(i, x + 1, y + 1 + k)); F.scare(s, x + 1, y, { r: 3, v: 95, why: 'cry' });
+  const first = civ.filter((i) => F.fearOf(s, i) > 0).length; assert(first > 0 && first <= 3, 'les plus proches d\'abord (' + first + ')'); assert(arm.every((i) => !(s.react[i] && s.react[i].act === 'shelter')), 'les gens d\'armes tiennent');
+  for (let k = 0; k < 4; k++) { s.tick += 10; F.stepFright(s, true); } const far = civ.filter((i) => F.fearOf(s, i) > 0 || (s.react[i] && s.react[i].act === 'shelter')).length; assert(far > first, `de proche en proche : ${first} puis ${far}`); assert(St.drainSimEvents(s).some((e) => e.t === 'fright' && e.how === 'panic'));
+  for (let k = 0; k < 40; k++) { s.tick += 10; F.stepFright(s, true); } assert(civ.every((i) => F.fearOf(s, i) === 0), 'elle retombe');
+  F.feedFright(s, [{ t: 'death', idx: civ[0], by: p, cause: 'murder', wit: [] }]); assert(civ.every((i) => F.fearOf(s, i) === 0)); F.feedFright(s, [{ t: 'death', idx: civ[0], by: p, cause: 'murder', wit: [civ[1]] }]); assert(civ.some((i) => F.fearOf(s, i) > 0), 'un meurtre vu, si');
+});
+await test('Foule : on s\'attroupe en cercle sans boucher la rue, puis chacun repart ; une main tendue relève celui qui est tombé, le héros aussi peut', async () => {
+  const { s, St, p, run } = await obWorld(), T = M.throng, BL = M.balance, N = {}, FL = M.data_world.MATH_CAPS.FLAGS, BH = await import(SRC + 'bar_hero.js'), UE = (await import(SRC + 'interact_env.js')).useEnv; s.mindOn = false; s.minute = 660; s.weather = 0; run(3); const h = St.getNpc(s, p, {}), x0 = h.gridX, y0 = h.gridY;
+  let c = null; for (let r = 4; r < 20 && !c; r++) for (let k = 0; k < 24 && !c; k++) { const x = Math.round(x0 + Math.cos(k * 0.262) * r), y = Math.round(y0 + Math.sin(k * 0.262) * r); let ok = true; for (let b = -3; b <= 3 && ok; b++) for (let a = -3; a <= 3 && ok; a++) ok = !s.blocked(x + a, y + b); if (ok) c = [x, y]; } assert(c, 'une place libre');
+  const ok = (i) => { const n = St.getNpc(s, i, N), e = s.ext[i] || {}, r = s.rt[i]; return i !== p && n.bitFlags & 1 && !(n.bitFlags & (FL.BEAST | FL.PRISON | FL.GHOST | FL.HOSTILE)) && (n.ageLife & 7) >= 2 && !e.follow && e.cart === undefined && !e.ride && !e.tote && !(s.wd && s.wd.up && s.wd.up[i] !== undefined); }, men = [...Array(s.npcCount).keys()].filter(ok).slice(0, 14);
+  const Q = []; for (let r = 3; r < 11; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (Math.max(Math.abs(a), Math.abs(b)) === r && (a + b) % 2 === 0 && !s.blocked(c[0] + a, c[1] + b)) Q.push([c[0] + a, c[1] + b]);
+  const near = () => men.forEach((i, k) => { St.setNpc(s, i, { gridX: Q[k][0], gridY: Q[k][1], intox: 0, fatigue: 0, bitFlags: St.getNpc(s, i, N).bitFlags & ~(FL.ASLEEP | FL.COMBAT | FL.FLEE) }); s.rt[i] = Object.assign(s.rt[i] || { id: 0, role: 'farmer', base: 'civil', kind: 'civil' }, { seen: s.tick, act: 'social', in: 0, dv: 0, halt: null, tx: 0, ty: 0, fx: 0, fy: 0, face: 0, stuck: 0, path: null }); }); near(); if (s.react) s.react = {};
+  const g = T.gather(s, c[0], c[1], { why: 'cart', t: 8, k: 0.4 }); assert(g && g.who.length >= 3, 'des curieux'); const cells = g.who.map((i) => T.throngJob(s, i)); assert(cells.every((j) => Math.max(Math.abs(j.tx - c[0]), Math.abs(j.ty - c[1])) >= 2 && !s.blocked(j.tx, j.ty)) && new Set(cells.map((j) => j.tx + ',' + j.ty)).size === cells.length, 'en cercle, chacun sa place');
+  const E = []; run(420, (e) => { if (e.t === 'throng') E.push(e); }); assert(E.some((e) => e.how === 'in') && E.some((e) => e.how === 'out') && !T.throngAt(s, c[0], c[1]) && !s.wt.thg.on.size, 'venus, puis repartis : ' + E.map((e) => e.how + e.why).join(' ') + ' reste ' + s.wt.thg.on.size + ' ' + JSON.stringify(s.wt.thg.L.map((q) => [q.why, q.end - s.tick])));
+  const o = men[0]; near(); men.slice(1).forEach((i, k) => St.setNpc(s, i, { gridX: c[0] + 1 + (k % 4), gridY: c[1] + 1 + ((k / 4) | 0) })); St.setNpc(s, o, { gridX: c[0], gridY: c[1] }); let by = -1; for (let q = 0; q < 12 && by < 0; q++) { s.tick += 90; s.wt.bal && s.wt.bal.dn.clear(); men.slice(1).forEach((i) => { s.rt[i].seen = s.tick; }); assert(BL.jolt(s, o, 9, { dx: 1 }) === 'fall' || q < 11); by = T.lendHand(s, o); } assert(by >= 0, 'un bon cœur s\'avance');
+  St.drainSimEvents(s); const U = []; run(60, (e) => { if (e.t === 'uphand' || e.t === 'tumble') U.push(e); }, () => U.some((e) => e.t === 'uphand' && e.how === 'up')); assert(U.some((e) => e.t === 'uphand' && e.how === 'up' && e.to === o), 'il le relève');
+  run(20); s.tick += 90; St.setNpc(s, p, { gridX: c[0] - 1, gridY: c[1] }); men.slice(1).forEach((i, k) => St.setNpc(s, i, { gridX: c[0] + 60 + k, gridY: c[1] + 60 })); St.setNpc(s, o, { gridX: c[0], gridY: c[1] }); s.wt.bal.dn.clear(); assert(BL.jolt(s, o, 9, { dy: 1 }) === 'fall'); const n = St.getNpc(s, o, {}); St.setNpc(s, p, { gridX: n.gridX - 1, gridY: n.gridY }); const it = BH.findDown(s, St.getNpc(s, p, {})); assert(it && it.raise === o && UE.raise(s, p, it).ok && BL.downOf(s, o) <= 4, 'le héros tend la main');
+});
+await test('Foule : se fondre parmi les gens vaut un couvert, sauf lame au clair, en courant ou accroupi ; paroles et gestes pour chaque cas', async () => {
+  const { s, St, p, run } = await obWorld(), B = M.blend, PC = M.perceive, N = {}, FL = M.data_world.MATH_CAPS.FLAGS; s.mindOn = false; s.minute = 660; run(2); const h = St.getNpc(s, p, {}), x = h.gridX, y = h.gridY, men = [...Array(s.npcCount).keys()].filter((i) => { const n = St.getNpc(s, i, N); return i !== p && n.bitFlags & 1 && !(n.bitFlags & (FL.BEAST | FL.PRISON | FL.GHOST | FL.HOSTILE)) && !(s.ext[i] || {}).follow; });
+  const put = (k) => { men.forEach((i, j) => St.setNpc(s, i, { gridX: j < k ? x + 1 + (j % 2) : x + 300 + j, gridY: j < k ? y - 2 + ((j / 2) | 0) : y, bitFlags: St.getNpc(s, i, N).bitFlags & ~(FL.COMBAT | FL.FLEE) })); men.forEach((i) => { if (s.rt[i]) s.rt[i].in = 0; }); s.tick += 20; }; s.wt.bln && (s.wt.bln.gap = 99); put(0); const v0 = PC.stealthOf(s, p), r0 = B.blendOf(s, p); put(6); const v1 = PC.stealthOf(s, p); assert(r0 === 0 && v1 - v0 >= 1, `seul ${v0.toFixed(1)}, dans la foule ${v1.toFixed(1)}`);
+  s.tick += 20; St.setNpc(s, p, { posture: 1 }); assert(B.blendOf(s, p) === 0, 'accroupi : la foule ne l\'aide pas'); St.setNpc(s, p, { posture: 0 }); s.tick += 20; M.wield.setWield(s, p, 1, 'own'); if (M.wield.wieldWhy(s, p)) assert(B.blendOf(s, p) === 0, 'lame au clair'); M.wield.setWield(s, p, 0);
+  const CS = M.crowd_say, { LIB } = await import(SRC + 'anim_lib.js'), G = (i, c, o, f, m) => ({ i, c, o, f, ...m }), evs = []; for (const how of ['look', 'huff', 'shove', 'cower', 'warn', 'sorry']) evs.push({ t: 'jostle', idx: 1, by: 2, how }); for (const why of ['lord', 'law', 'run', 'load', 'old', 'steel']) evs.push({ t: 'giveway', idx: 1, by: 2, why }); for (const how of ['wary', 'panic', 'calm']) evs.push({ t: 'fright', idx: 1, by: 2, why: 'steel', how, x: 0, y: 0 });
+  for (const why of ['fall', 'fight', 'row', 'cart', 'dead']) for (const how of ['in', 'out']) evs.push({ t: 'throng', idx: 1, how, why, x: 0, y: 0 }); for (const how of ['go', 'up', 'mock']) evs.push({ t: 'uphand', idx: 1, to: 2, how });
+  let lines = 0; for (const e of evs) for (let q = 0; q < 60; q++) { const g = q * 7919 * 131; for (const o of CS.crowdGest(e, g >>> 0, G)) assert(LIB[o.c], o.c + ' n\'est pas un geste'); const l = CS.crowdLine(e, g >>> 0, ['', 'grim', 'pious', 'gentle', 'proud'][q % 5]); assert(typeof l === 'string' && !/undefined/.test(l)); if (l) lines++; } assert(lines > 200, lines + ' répliques');
+  assert(M.gest_events.simGestures({ t: 'jostle', idx: men[0], by: p, how: 'huff', tick: 1 }, s).length === 1 && /feedCrowdFx\(app, ev\)/.test(await src('bar_fx')) && CS.crowdToast({ t: 'blend', on: 1 }, p) !== '', 'branché à l\'image');
 });
 // <<< tests obstacles
 const ok = results.filter((r) => r[0]).length;
