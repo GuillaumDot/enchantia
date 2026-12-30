@@ -33,7 +33,7 @@ export const headOf = (s, o) => { const p = routeOf(s, o), k = Math.max(0, Math.
 
 // Une minute de marche de l'homme i vers (x, y) -> 1 s'il y est (ou presque).
 export function stride(s, i, x, y) {
-  if (roomAt(x, y) && s.blocked(x, y)) { const q = bring.free(s, x, y); if (q) [x, y] = q; } // un mur, un meuble, la cage d'un escalier : la case libre à côté
+  if ((roomAt(x, y) || (s.cellAt(x, y) & 15) === 4) && s.blocked(x, y)) { const q = bring.free(s, x, y); if (q) [x, y] = q; } // l'eau, un mur, un meuble, la cage d'un escalier : la case libre à côté
   const R = wtO(s).run, n = getNpc(s, i, N), d = cheb(n.gridX, n.gridY, x, y); if (!d) { R.delete(i); return 1; }
   if (!inView(s, x, y) && !inView(s, n.gridX, n.gridY)) { R.delete(i); setNpc(s, i, { gridX: x, gridY: y }); if (d > 30) zoneGraph.stamp(s, i); return 1; }
   const r = R.get(i); if (r) { if (cheb(r.x, r.y, x, y) > 2) { r.d = d; r.t = 0; } r.x = x; r.y = y; } else R.set(i, { x, y, d, t: 0 });

@@ -17438,6 +17438,12 @@ await test('Fluidité iPhone : à son siège ou dans son lit, l\'habitant est re
   run(4); asked = new Map(); run(60); assert(F.every((i) => asked.get(i) === 60), 'assis : redemandé à chaque image, ' + F.map((i) => asked.get(i)));
   for (const m of B) { m.position.x = 12000; m.visible = false; } run(10); assert(B.every((m) => m.userData.hide), 'à l\'étage qu\'on ne montre pas'); for (const [k, m] of B.entries()) m.position.x = (T.x + 1 + (k % 4)) * 2; run(1); assert(B.every((m) => !m.userData.hide), 'le héros débouche : tous là dès la première image, ' + B.filter((m) => m.userData.hide).length + ' absents');
 });
+await test('Siège : le camp se tient à pied sec depuis la porte (un ruisseau en travers le déplace, la campagne part quand même) ; nul ne se couche dans l\'eau', async () => {
+  const { s, a, b } = await ostLand(), SG = M.siege, T = M.settlement.SETTLEMENTS, W = await import(SRC + 'wr_roads.js'), OM = M.ost_march, G = (z) => M.interiors.GATES.find((g) => g.id === z[2]), way = (z) => W.walkPath(Math.round(G(z).x), Math.round(G(z).y), z[0], z[1]), N = {}; let z = SG.siegeSpot(s, T[b], T[a].x, T[a].y); assert(!OM.wetOn(s, way(z)), 'au sec');
+  const p = way(z), cut = []; for (let j = 0; j < p.length; j += 2) if (Math.hypot(p[j] - z[0], p[j + 1] - z[1]) <= 6) cut.push([p[j], p[j + 1]]); assert(cut.length > 2, 'le bout du chemin'); for (const [x, y] of cut) M.grid.setCell(s.grid, x, y, 4); assert(OM.wetOn(s, p), 'le ruisseau coupe le chemin');
+  delete M.climate.transientOf(s).sgz; const q = SG.siegeSpot(s, T[b], T[a].x, T[a].y); assert(q && !OM.wetOn(s, way(q)) && (q[0] !== z[0] || q[1] !== z[1]), 'camp déplacé, à pied sec : ' + z + ' / ' + q); assert(ostUp(s, a, b, 6), 'la campagne part');
+  const i = M.ost_plan.poolOf(s, b, true)[0]; setNpc(s, s.playerIdx, { gridX: 900, gridY: 900 }); OM.stride(s, i, cut[0][0], cut[0][1]); getNpc(s, i, N); assert((s.cellAt(N.gridX, N.gridY) & 15) !== 4, 'couché au sec');
+});
 // <<< tests ost
 // >>> tests voix des êtres
 // Une voix de synthèse pour les essais : impulsions glottales à f0 Hz dans deux formants, d secondes à 22 050 Hz.
