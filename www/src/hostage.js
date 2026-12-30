@@ -23,7 +23,7 @@ export const HOST = Object.freeze({ days: 25, max: 5, ransom: 60, calm: 12 });
 export const hostagesOf = (s) => (s.w && s.w.pw && s.w.pw.ho) || [];
 export const hostageAt = (s, at, from = -1) => hostagesOf(s).filter((h) => h[2] === at && (from < 0 || h[1] === from));
 export const hostageMe = (s, i) => hostagesOf(s).find((h) => h[0] === i) || null;
-const fit = (s, i) => { const e = s.ext[i], n = getNpc(s, i, N); return !!e && !heroKin(s, i) && !e.hos && !e.spy && !e.levy && !e.pik && !e.guet && !e.bw && e.grp === undefined && e.unit === undefined && e.cart === undefined && e.site === undefined && e.job !== 'mayor' && !isRoyal(s, i) && (n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON | FL.BEAST | FL.PLAYER)) === FL.ALIVE; };
+const fit = (s, i) => { const e = s.ext[i], n = getNpc(s, i, N); return !!e && !heroKin(s, i) && !e.hos && !e.spy && !e.levy && !e.pik && !e.guet && !e.bw && e.grp === undefined && e.unit === undefined && e.ost === undefined && e.cart === undefined && e.site === undefined && e.job !== 'mayor' && !isRoyal(s, i) && (n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON | FL.BEAST | FL.PLAYER)) === FL.ALIVE; };
 
 // Quelqu'un change de toit : on garde de quoi le rendre à sa vie. Rend l'ancienne vie, ou null (sous les yeux du héros, on attend).
 export function lodge(s, i, to) {

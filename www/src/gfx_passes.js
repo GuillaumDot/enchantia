@@ -6,6 +6,7 @@
 // 4) Un être hors champ (masqué) ne recalcule plus ses matrices ni celles de ses os : ~19 000 nœuds sur 20 000 étaient dans ce cas.
 import * as THREE from '../vendor/three.module.min.js';
 import { createXRaySilhouetteMaterial } from './gfx_materials.js';
+import { sendBones } from './gfx_send.js'; // avant BONES : le calcul des os passe par lui
 
 const XRAY_DEF = { xray_ally: [0x6fb3ff, 0.75], xray_enemy: [0xff4a3a, 0.78], xray_interactive: [0xf0c060, 0.7] }, XRAY_MIN = 0.7; // silhouettes presque pleines : jamais « fantômes »
 const XRAY_BITS = [2, 4, 16], UPDATE = THREE.Object3D.prototype.updateMatrixWorld, BONES = THREE.Skeleton.prototype.update;
@@ -33,6 +34,8 @@ export function createXray(ctx) { // combat_text_styles.json (Grok) : xray_ally 
 
 function lazyWorld(force) { if (this.visible && !this.userData.rest) UPDATE.call(this, force); } // masqué, ou au repos au fond d'une foule : ni lui ni ses os ne sont recalculés
 export function sleepWhenHidden(mesh) { mesh.updateMatrixWorld = lazyWorld; return mesh; }
+// Un groupe bâti sur place et jamais déplacé (maisons, remparts, clôtures d'un bourg : 340 nœuds sur 760 vus) : ses matrices sont faites une fois, à la pose.
+const STILL = () => {}; sleepWhenHidden.still = (g) => { g.updateMatrixWorld(true); g.updateMatrixWorld = STILL; return g; };
 // Tout un bourg devant le roi : passé les premiers rangs (u.thin, npc_life.js), un corps n'a plus d'ombre portée et garde ses os d'une pose à l'autre
 // tant qu'il ne marche pas. tk : posé à cette image ; tout lui est rendu dès qu'il n'est plus de la foule.
 function lazyBones() { if (!this.own.rest) BONES.call(this); }
@@ -71,12 +74,12 @@ export function drawPasses(ctx) { // ctx.xrayBits : calques X-Ray présents cett
   const r = ctx.renderer, sc = ctx.scene, cam = ctx.camera, kids = sc.children;
   if (ctx.kidCount !== kids.length) { ctx.kidCount = kids.length; for (let i = 0; i < kids.length; i++) if (kids[i].isLight) kids[i].layers.mask = -1; } // nouvelle lumière : tous calques
   r.info.reset(); if (!(ctx.below && ctx.twin && ctx.twin.draw(ctx, kids, ctx.below))) r.clear(); const out = ctx.below ? indoorsOnly(kids, ctx.below) : null; // à la cave : seulement ce qui s'y trouve ; près de la bouche d'une mine, le dehors est déjà dessiné derrière (gfx_twin.js)
-  cam.layers.mask = ctx.cine && ctx.cine.bare ? 1 : 33; r.render(sc, cam); // calque 5 (32) : repères de jeu posés au sol (anneaux, trait de visée), effacés pendant un plan de cinéma (gfx_scene.js)
+  cam.layers.mask = ctx.cine && ctx.cine.bare ? 1 : 33; sendBones.begin(); r.render(sc, cam); // calque 5 (32) : repères de jeu posés au sol (anneaux, trait de visée), effacés pendant un plan de cinéma (gfx_scene.js)
   const bits = ctx.xrayCount ? ctx.xrayBits | 0 : 0;
-  if (!bits) { back(out); return; }
+  if (!bits) { sendBones.end(); back(out); return; }
   sc.matrixWorldAutoUpdate = false; // déjà à jour : la passe de scène vient de les calculer
   for (let i = 0; i < 3; i++) if (bits & XRAY_BITS[i]) { cam.layers.mask = XRAY_BITS[i]; sc.overrideMaterial = ctx.xray[i]; r.render(sc, cam); }
-  sc.overrideMaterial = null; sc.matrixWorldAutoUpdate = true; cam.layers.mask = 1; back(out);
+  sc.overrideMaterial = null; sc.matrixWorldAutoUpdate = true; cam.layers.mask = 1; sendBones.end(); back(out);
 }
 // Un être (corps, habits, ce qu'il tient) écrit 1 au pochoir là où il se dessine : la silhouette d'un autre ne passe plus par-dessus
 // lui (combattants serrés, passants : plus de fantôme coloré sur les corps), seulement par-dessus le décor. Réglage d'état GL, sans

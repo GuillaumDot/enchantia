@@ -34,6 +34,8 @@ const base = groundSmooth.base = (h, x, y) => {
 };
 groundSmooth.cell = (h, x, y) => { const L = h.lv; return L && x * 2 > L.x0 && x * 2 < L.x1 && y * 2 > L.z0 && y * 2 < L.z1 ? L.y : base(h, x, y); };
 groundSmooth.level = (h, box) => { h.lv = box; }; // { x0, x1, z0, z1, y } en m : tout ce qui se pose dans cette boîte (corps, meubles, feux, caméra) se pose à y ; null : le relief (gfx_interior.js)
+groundSmooth.walls = (h, box) => { h.room = box; }; // même boîte : les murs de la pièce ouverte. Qui est dedans et y a sa case n'en sort pas, même écarté par un meuble ou par quelqu'un
+const WALL = 0.25, within = (b, x, z) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1, inner = (v, lo, hi, was) => Math.max(Math.min(lo + WALL, was), Math.min(Math.max(hi - WALL, was), v)); // m entre le milieu d'un corps et un mur ; plus près (il passe la porte) : il ne s'en rapproche pas
 
 function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
@@ -91,7 +93,8 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const rad = Math.min(BUMP.reg, bodyRadius.fromMesh(mesh)); // jamais plus que la marge où les obstacles sont inscrits (sinon il entre dedans, puis saute)
   if (mv.jm > 0.6 && Math.hypot(tx - p.x, tz - p.z) < (u.enR === 0 ? 0.3 : 2.2)) { if (B && u.enR !== 0) clearSpot.hard(B, p.x, p.z, p.x, p.z, rad, SL); if (!B || u.enR === 0 || Math.hypot(SL[0] - p.x, SL[1] - p.z) < 0.02) mv.jm = 0; } // il a rattrapé sa case et n'est plus dans la pièce : il contourne de nouveau
   const hlim = mv.jm > 0.6 || (u.spot && !u.spot.talk) ? BUMP.hard : blim; // qui vient au contact d'un objet exprès (u.spot : pousser, s'adosser) s'en approche ; les autres contournent ses boîtes dures
-  if (blim < 99) { const c = mv.cs || (mv.cs = [0, 0, NaN, NaN, -1]); if (c[2] !== tx || c[3] !== tz || c[4] !== B.n || c[5] !== hlim || (mv.be && mv.lt > 1.5)) { clearSpot(B, tx, tz, p.x, p.z, hlim, rad, c); c[2] = tx; c[3] = tz; c[4] = B.n; c[5] = hlim; } tx = c[0]; tz = c[1]; } // pas debout dans un rocher ni dans une caisse
+  const rb = hmap && hmap.room, hold = !!rb && blim < 99 && within(rb, tx, tz) && within(rb, p.x, p.z), hx = p.x, hz = p.z, ax0 = tx, az0 = tz;
+  if (blim < 99) { const c = mv.cs || (mv.cs = [0, 0, NaN, NaN, -1]); if (c[2] !== tx || c[3] !== tz || c[4] !== B.n || c[5] !== hlim || (mv.be && mv.lt > 1.5)) { clearSpot(B, tx, tz, p.x, p.z, hlim, rad, c); c[2] = tx; c[3] = tz; c[4] = B.n; c[5] = hlim; } tx = c[0]; tz = c[1]; if (hold) { tx = inner(tx, rb.x0, rb.x1, ax0); tz = inner(tz, rb.z0, rb.z1, az0); } } // pas debout dans un rocher ni dans une caisse, ni de l'autre côté du mur
   if (mv.lx || mv.lz) { p.x -= mv.lx; p.z -= mv.lz; mv.lx = mv.lz = 0; } // fente du coup (fight_fx.js) : ôtée avant le pas, remise après
   let dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
   if (!(dist <= SNAP)) { p.x = tx; p.z = tz; mv.vx = mv.vz = 0; dist = 0; dx = dz = 0; } // apparition / téléportation (ou position NaN)
@@ -120,6 +123,7 @@ export function stepLocomotion(mesh, tx, tz, dt, hmap) {
   const cl = u.clr; if (cl && (cl[0] || cl[1])) { mv.cx = cl[0]; mv.cz = cl[1]; } // écarté du décor qu'il frôle (body_clear.js) : un pas de côté posé par-dessus la route, sans virage ni retard
   const sq = u.sepS; if (sq) { if (sq.on-- <= 0) { const k = Math.exp(-dt * 4); sq.x *= k; sq.z *= k; sq.qx *= k; sq.qz *= k; sq.vx = sq.vz = 0; } mv.qx = sq.qx; mv.qz = sq.qz; } // il se range devant un autre corps
   p.x = nx + (mv.cx || 0) + (mv.qx || 0); p.z = nz + (mv.cz || 0) + (mv.qz || 0); const lg = u.lng; if (lg && (lg[0] || lg[1])) { p.x += (mv.lx = lg[0]); p.z += (mv.lz = lg[1]); } // il se fend jusqu'à la cible puis revient sur sa case
+  if (hold) { const wx = inner(p.x, rb.x0, rb.x1, hx), wz = inner(p.z, rb.z0, rb.z1, hz); mv.cx = (mv.cx || 0) + wx - p.x; mv.cz = (mv.cz || 0) + wz - p.z; p.x = wx; p.z = wz; } // les murs de la pièce
   mv.lift = (mv.lift || 0) + ((u.lift || 0) - (mv.lift || 0)) * Math.min(1, dt * 4); // lift : couché sur un lit (gfx_interior), assis sur un siège : on y monte, on n'y saute pas
   const top = blim < 99 ? bumpTop(B, p.x, p.z) : 0, bt = top > blim ? 0 : top < BUMP.step ? top * 0.7 : top, bl = mv.bl || 0; // sur la bosse : un pas posé dessus, ou il se hisse
   mv.bu = bt - bl > 0.3; if (mv.bu && !mv.bm && bt > BUMP.step) mv.bm = bt; // mv.bm : il se hisse (walk_fx.js joue le geste)

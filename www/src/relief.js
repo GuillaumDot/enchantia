@@ -20,7 +20,7 @@ import { lift } from './landform.js';
 // MACRO, FINE, PEAK : mètres par unité d'élévation ; BANK : berge au-dessus de l'eau ; BED : lit sous l'eau ; DECK : tablier d'un pont
 // au-dessus de l'eau ; QUAY : sol d'un bourg au-dessus de son eau ; EDGE : largeur (cases) du talus autour d'un replat ; SLOPE : du talus vers le fleuve.
 export const RELIEF = Object.freeze({ MACRO: 11, FINE: 4, PEAK: 34, STEP: 1.1, MICRO: 0.2, BANK: 0.04, BED: 0.45, DECK: 0.45, QUAY: 0.45, EDGE: 7, SLOPE: 8, CELL_M: 2 });
-const P = RELIEF, CS = 32, CAP = 80; // CAP : 1,7 Mo ; les attelages du pays entier tiennent dedans (à 32, une à deux dizaines de dalles refaites par heure de jeu)
+const P = RELIEF, CS = 32, FAR = 1e6, CAP = 80; // CAP : 1,7 Mo ; les attelages du pays entier tiennent dedans (à 32, une à deux dizaines de dalles refaites par heure de jeu)
 const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 // Replats : disques [x, y, rayon, emprise] des bourgs entiers, des lieux de regroupement et des lieux isolés (mêmes disques que les
@@ -150,6 +150,7 @@ reliefCell.deck = (grid, b, s, water) => { if (!grid.rel) reliefCell(grid, b.x0,
 // Une case entière : out.walk = là où l'on marche (sol, glace ou tablier), out.ground = sol nu (lit sous l'eau et sous un pont),
 // out.water = niveau de l'eau ou NaN. Règles de voisinage : une berge domine toujours l'eau voisine, une route rejoint son pont.
 export function reliefCell(grid, x, y, out = {}) {
+  if (!(Math.abs(x) < FAR && Math.abs(y) < FAR)) { out.walk = out.ground = 0; out.water = NaN; return out; } // hors du monde, ou nombre invalide : les dalles sont repliées à 65 536 près, un point perdu (un os parti à l'infini) vidait celle d'une vraie place, et tout ce qui s'y posait disparaissait
   if (x < -1024) { out.walk = out.ground = grid.ug ? grid.ug.floor(x, y) : 4; out.water = NaN; return out; } // au fond d'une mine (mine_map.js)
   const a = raw(grid, x, y), k = (y - a.oy) * CS + (x - a.ox), v = getCell(grid, x, y);
   if (a.W[k] !== a.W[k] || a.V[k] !== v) { // V : la case telle qu'on l'a lue ; une case éditée (pont posé, mare comblée) se relit

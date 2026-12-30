@@ -61,7 +61,7 @@ export function first(s, c, T, U) {
 
 // -- Blocus : deux hommes et une perche en travers de la route --------------------------------------------------------------------------------------
 export const blockadeOf = (s, a, b) => L(s, 'b').find((x) => x[0] === a && x[1] === b) || null;
-const men = (s, a) => { const out = []; for (let i = 0; i < s.npcCount && out.length < 12; i++) { const e = s.ext[i]; if (!e || e.town !== a || e.site !== undefined || e.follow || e.unit !== undefined || e.pik || e.levy || e.hos) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON)) === FL.ALIVE && tradeOf(s, i) === 'watch' && n.hp > n.maxHp / 2) out.push(i); } return out; };
+const men = (s, a) => { const out = []; for (let i = 0; i < s.npcCount && out.length < 12; i++) { const e = s.ext[i]; if (!e || e.town !== a || e.site !== undefined || e.follow || e.unit !== undefined || e.ost !== undefined || e.pik || e.levy || e.hos) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON)) === FL.ALIVE && tradeOf(s, i) === 'watch' && n.hp > n.maxHp / 2) out.push(i); } return out; };
 export function blockade(s, a, b, days = ECON.days) {
   const W = waysTo(a, b), M = men(s, a); if (!W.length || M.length < 2 || blockadeOf(s, a, b) || L(s, 'b').length >= 3) return null;
   const r = W[0], P = PATHS[r], T = SETTLEMENTS[a], n = P.length / 2, head = Math.hypot(P[0] - T.x, P[1] - T.y) < Math.hypot(P[(n - 1) * 2] - T.x, P[(n - 1) * 2 + 1] - T.y); let q = head ? 0 : n - 1; const d = head ? 1 : -1;

@@ -30,7 +30,7 @@ targetPos.tag = (app) => { // après le dessin : à la place exacte de la cible 
   const I = app.ia, A = I && I.at, ctx = app.ctx; if (!A || !I.tag || !I.it) { if (ctx) ctx.tagBox = null; return; }
   const m = I.it.idx !== undefined && ctx.entityMeshes.get(getNpc(app.state, I.it.idx, N).entityId), H = m && m.visible ? plateOf.head(m, _h) : null;
   _v.set(H ? H.x : A[0], H ? H.y + (I.it.top || 0) : A[1] + A[3], H ? H.z : A[2]).project(ctx.camera);
-  const x = (_v.x * 0.5 + 0.5) * ctx.canvas.clientWidth, y = (-_v.y * 0.5 + 0.5) * ctx.canvas.clientHeight; I.tag.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-100%)`;
+  const x = (_v.x * 0.5 + 0.5) * (ctx.vw || ctx.canvas.clientWidth), y = (-_v.y * 0.5 + 0.5) * (ctx.vh || ctx.canvas.clientHeight); I.tag.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-100%)`;
   if (I.boxKey !== I.key || !I.box.bw) { I.boxKey = I.key; I.box = { x: 0, y: 0, bw: I.tag.offsetWidth, bh: I.tag.offsetHeight }; }
   I.box.x = x; I.box.y = y; ctx.tagBox = I.it.idx === undefined && I.box.bw ? I.box : null; // une parole ne passe pas dessous (npc_barks.js) ; sur un être, elle monte au-dessus de son prénom
 };

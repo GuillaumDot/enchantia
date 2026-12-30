@@ -4,6 +4,7 @@
 // Il se lève la première nuit après que son corps a disparu, apparaît entre 21 h et 5 h près du héros (s.ght : case -> fiche),
 // et s'apaise pour de bon : sépulture, prière, vengeance accomplie ou prix du sang. Le chasser par la force ne vaut que 7 nuits.
 // Les morts des ruines (ruin_past.js) sont chargés à l'approche. État sauvegardé : s.w.gh = { n, g: [fiches], a: [clés apaisées], p: [cases] }.
+import { foes } from './relations.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D, dispatchIntent } from './state.js'; import { realX } from './fold.js';
 import { WEAPON_MATRIX } from './data_gear.js';
@@ -51,7 +52,7 @@ function onDeath(s, e) {
   const line = i === s.playerIdx || (s.settings && s.settings.dead && s.settings.dead.i === i), hero = by >= 0 && by === s.playerIdx && !line;
   let kind = K.LOST, need = NEED.BURY, bits = (beast ? BIT.BEAST : 0) | (e.why === 'cold' ? BIT.COLD : 0);
   if (line) { if (!killer || by === i) return null; kind = K.REVENANT; need = NEED.AVENGE; bits |= BIT.LINE; } // l'ancêtre : vengé, ou rien
-  else if (killer && !(f & FL.HOSTILE)) { kind = K.REVENANT; need = hero ? NEED.ATONE : NEED.AVENGE; if (hero) bits |= BIT.BYHERO; } // un innocent tué
+  else if (killer && !(f & FL.HOSTILE) && e.cause !== 'war' && !foes.enemy(s, by, i)) { kind = K.REVENANT; need = hero ? NEED.ATONE : NEED.AVENGE; if (hero) bits |= BIT.BYHERO; } // un innocent tué
   else if (inTown(realX(n.gridX), n.gridY)) return null; // enterré par les fossoyeurs du bourg
   return add(s, [0, kind, realX(n.gridX), n.gridY, -1, i, s.day, by, need, ST.CORPSE, hero ? 20 : 0, 0, bits, '', npcMood(s, i)]); // fidèle au caractère du vivant
 }

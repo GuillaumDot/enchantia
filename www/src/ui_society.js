@@ -13,7 +13,8 @@ import { exileDue } from './law_settle.js';
 import { terror, ashLine, ASH_FR, ashStage } from './ashes.js';
 import { LAW_LINE, lawEnter, renderLaws } from './ui_laws.js';
 import { AMITY_TOAST } from './amity_lines.js'; import { POWER_TOAST } from './power_say.js';
-import { MERC_TOAST } from './merc_lines.js';
+import { MERC_TOAST } from './merc_lines.js'; import { OST_TOAST } from './ost_lines.js';
+import { stake } from './stake.js';
 
 const N = {}, LVL = ['', 'tapage', 'vol', 'crime de sang'], KEYS = Object.keys(DEEDS), FACTIONS = [['g', 'La garde'], ['m', 'Les marchands'], ['o', 'Les hors-la-loi']];
 const MOVED = { jailed: 1, released: 1, jailbreak: 1, expelled: 1, worked: 1 }; // le héros a été déplacé : fondu au noir, décor recalé
@@ -31,7 +32,7 @@ const LINE = {
   manhunt: (s, e) => `Des gardes ${placeName.of(e.town)} ont retrouvé ta piste.`,
   birth: (s, e) => (mineKid(s, e.idx) ? 'Un enfant est né sous ton toit.' : ''),
   grown: (s, e) => (mineKid(s, e.idx) ? `Ton enfant grandit : le voilà ${['nourrisson', 'enfant', 'adolescent', 'adulte, prêt à reprendre ton nom'][e.stage]}.` : ''),
-  home: (s, e) => (e.meal ? 'Chez toi. Une odeur de soupe t\'accueille.' : e.fire ? 'Chez toi. Le feu est allumé.' : 'Chez toi.'),
+  home: (s, e) => (e.meal ? 'Chez toi. Une odeur de soupe t\'accueille.' : ''), // le feu, il le voit
   separation: (s, e) => (e.kind === 'heart' ? 'La maison est vide. Sur la table, une alliance.' : ''),
   exodus: (s, e) => { // trois émetteurs : ashes.js { town (quitté), n, fam, ghost } ; livelihood.js et zone_move.js, tête par tête { idx, from (quitté), town (qui l'accueille) }
     const n = e.n || 1, from = e.from ?? e.town; return `${n > 1 ? n + ' âmes ont' : 'Une âme a'} quitté ${placeName(from)}${e.ghost ? '\u00a0: il n\'y reste plus personne.' : e.from !== undefined && e.from !== e.town ? `, baluchon sur l'épaule, pour s'établir ${placeName.at(e.town)}.` : ', baluchon sur l\'épaule.'}`; },
@@ -56,8 +57,8 @@ feedSocietyFx.leaving = leaving; feedSocietyFx.line = (s, e) => (LINE[e.t] ? LIN
 // Événements du cœur (main.onEvents, à chaque image) : bandeaux un par un, interpellation, geôle. Retourne le nombre de bandeaux en attente.
 export function feedSocietyFx(app, ev) {
   const s = app.state, U = app.socUi || (app.socUi = { q: [], t: 0, next: 0 }), now = typeof performance !== 'undefined' ? performance.now() : 0;
-  for (const e of leaving(s, ev)) {
-    const f = LINE[e.t] || LAW_LINE[e.t] || AMITY_TOAST[e.t] || POWER_TOAST[e.t] || MERC_TOAST[e.t], line = f ? f(s, e) : ''; // pactes, portes fermées, rixes, octroi : seulement là où se tient le héros (amity_lines.js)
+  for (const e of leaving(s, ev.filter((e) => e.t !== 'exodus' || stake(s, e)))) {
+    const f = LINE[e.t] || LAW_LINE[e.t] || AMITY_TOAST[e.t] || POWER_TOAST[e.t] || MERC_TOAST[e.t] || OST_TOAST[e.t], line = f && stake(s, e) ? f(s, e) : ''; // pactes, décrets, arrestations : seulement si le bourg ou les gens comptent pour lui (stake.js)
     if (line && U.q[U.q.length - 1] !== line) U.q.push(line);
     if (e.t === 'halt' || (e.t === 'intrude' && e.k === 'gullible' && e.tg === s.playerIdx)) { hapticTap('heavy'); openDialog.hail(app, e.idx, e.t === 'halt' ? 14 : 6); U.next = now + 1500; } // interpellé, ou trouvé chez quelqu'un (intrude.js)
     else if (MOVED[e.t] && app.ctx) fadeTransition(() => { app.ctx.needsResync = true; }, '#000', 600);

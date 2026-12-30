@@ -46,7 +46,7 @@ export function stepFloatingTexts(ft, dt) {
   if (!ft) return;
   const photo = ft.hud && ft.hud.classList.contains('photo'); // Mode Photo : rien d'affiché
   ft.layer.style.display = photo ? 'none' : 'block';
-  const cam = ft.ctx.camera, w = ft.ctx.canvas.clientWidth, h = ft.ctx.canvas.clientHeight;
+  const cam = ft.ctx.camera, w = (ft.ctx.vw || ft.ctx.canvas.clientWidth), h = (ft.ctx.vh || ft.ctx.canvas.clientHeight);
   for (let i = 0; i < SLOTS; i++) {
     const s = ft.slots[i]; if (s.life <= 0) continue;
     s.life -= dt;

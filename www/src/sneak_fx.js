@@ -8,6 +8,7 @@ import { heroSees } from './stealth.js';
 import { itemInfo } from './inventory.js';
 import { playAt } from './audio.js';
 import { sneakSays, sneakLine } from './sneak_lines.js';
+import { stake } from './stake.js';
 
 const N = {}, CELL = 2, NEAR = 18;
 const who = (s, i) => { const p = plateOf(s, i); return p && p.known ? p.name : p && p.fem ? 'cette inconnue' : 'cet inconnu'; };
@@ -25,7 +26,7 @@ export function feedSneakFx(app, ev) {
     if (e.t === 'pilfer' && !e.far) {
       const n = getNpc(s, e.idx, N), what = e.item ? itemInfo(e.item).name.toLowerCase() : coins(e.n); playAt('coin', n.gridX * CELL, 1, n.gridY * CELL, 0.12, 1.2);
       if (e.of === H && e.felt) toast(app, e.n ? `Une main dans ta bourse ! ${cap(who(s, e.idx))} file avec ${what}.` : `Une main dans ta bourse ! ${cap(who(s, e.idx))} n'a rien pris.`, 4500);
-      else if (e.of !== H && e.hero && heroSees(s, e.idx)) toast(app, `Tu as vu ${who(s, e.idx)} faire les poches de ${who(s, e.of)}.`);
+      else if (e.of !== H && e.hero && stake(s, e) && heroSees(s, e.idx)) toast(app, `Tu as vu ${who(s, e.idx)} faire les poches de ${who(s, e.of)}.`);
     } else if (e.t === 'pilfer_miss' && e.idx === H) toast(app, `Ta bourse est plus légère de ${coins(e.n)}. On t'a volé.`, 4500);
     else if (e.t === 'pilfer_end' && e.how === 'caught' && e.of === H) toast(app, `${cap(who(s, e.by))} a rattrapé ton voleur. Tu retrouves ton argent.`, 4500);
   }

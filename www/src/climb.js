@@ -16,7 +16,7 @@ import { gearStats } from './inventory.js';
 import { prosOf, harm } from './combat_body.js';
 import { frozen } from './climate.js';
 import { occupantAt } from './collide.js';
-import { CLIMB, cellKey, faceAt, siteAt, massOf, landing } from './climb_site.js';
+import { thingAt } from './thing_at.js'; import { CLIMB, cellKey, faceAt, siteAt, massOf, landing } from './climb_site.js';
 import { stepSide, SIDE_FALL, SIDE_DROP } from './climb_side.js';
 import { lookStep, LOOK } from './climb_look.js';
 
@@ -195,7 +195,7 @@ export function climbOver(s, i, dx, dy) {
   for (let k = 0; k < 5; k++) {
     const qx = x + dx, qy = y + dy; o = s.blocked(qx, qy) ? siteAt(s, qx, qy, x, y) : null; // une case où l'on tient debout (à côté d'un tronc) : on y descend
     if (!o) {
-      if ((qx === c.x0 && qy === c.y0) || s.blocked(qx, qy) || occupantAt(s, qx, qy, i) >= 0) return false;
+      if ((qx === c.x0 && qy === c.y0) || s.blocked(qx, qy) || occupantAt(s, qx, qy, i) >= 0 || thingAt.apart(c.x0, c.y0, qx, qy, s)) return false;
       const from = [c.x0, c.y0]; setNpc(s, i, { gridX: qx, gridY: qy });
       w = siteAt(s, x, y, qx, qy); if (w && w.top > top) top = w.top; // de l'autre côté : par-dessus le parapet
       c.x0 = qx; c.y0 = qy; c.x = x; c.y = y; c.top = c.h = top; aim(c, w, top); c.ph = 'down'; c.wait = 4 + k * 8; // le temps de passer le faîte

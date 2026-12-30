@@ -156,6 +156,7 @@ export function fightCue(ev, mode, me) {
   if (!(mode > 0) || !ev || !ev.length) return null;
   let cue = null;
   for (const e of ev) {
+    if (e.cause === 'war' && e.idx !== me && e.by !== me) continue; // une mêlée n'est pas une suite de plans
     if ((e.t === 'death' && !e.late) || e.t === 'down' || e.t === 'behead' || e.t === 'sever') { const b = e.idx, a = e.by !== undefined && e.by >= 0 ? e.by : cue ? cue.a : -1; if (a >= 0 && a !== b) return { a, b, kind: 'impact', imp: e.t === 'down' ? 2.6 : 3 }; }
     else if ((e.t === 'hit' || e.t === 'miss') && e.a >= 0 && e.d >= 0 && e.a !== e.d) { if (e.crit) cue = { a: e.a, b: e.d, kind: 'impact', imp: 2.4 }; else if (!cue && mode > 1) cue = { a: e.a, b: e.d, kind: 'hit', me: e.a === me, imp: e.d === me ? 1.4 : 1 }; }
     else if (e.t === 'intent_ai' && e.kind === 'attack' && mode > 1 && !cue && e.a >= 0 && e.d >= 0) cue = { a: e.a, b: e.d, kind: 'intent', imp: e.d === me ? 1.5 : 1.2 };

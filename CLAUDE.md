@@ -43,6 +43,8 @@ changent avec la graine (les outils prennent `--seed N`, 7 par défaut) : `node 
 - Ne jamais retirer une entrée de `s.structures` (l'indice est dans la grille) : la marquer. `worldOf(s)` crée `s.w` à la demande :
   `if (s.w)` ne dit pas qu'un monde est installé.
 - `s.blocked(x, y)` = décor seul ; `s.blocked(x, y, self)` = décor + êtres + coins diagonaux.
+- **Annonce à l'écran** : jamais pour ce que le monde fait sans le héros (barge, charrette en panne, décret…), qui se découvre par la vue, le son, les paroles.
+  Tout module qui écrit le bandeau pour un événement du monde demande d'abord `stake(s, e)` (stake.js) ; un type nouveau y prend sa règle.
 - Un catalogue qui importe beaucoup se construit au premier usage, pas à l'import (cycle d'imports = TDZ).
 - Héros : tourner par `mv.yaw` (loco.js annule `rotation.y`). CSS : `[hidden]` doit gagner sur `display` (règle globale de ui.css) ;
   pas d'animation `scale` sur un élément placé par `transform`.

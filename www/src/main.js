@@ -4,7 +4,7 @@ import { MATH_CAPS, I18N, MILESTONES } from './data_world.js';
 import { getNpc, setNpc, getRenderSnapshot, drainSimEvents } from './state.js';
 import { getCell } from './grid.js'; import { townCell } from './settlement.js'; import { bootSeed } from './boot.js';
 import { stepTwin } from './gfx_twin.js'; import { initRenderer, renderFrame, syncChunks, setQualityTier, bindContextRecovery } from './render3d.js';
-import { openTitle } from './ui_create.js'; import { introStart, stepIntro, introEnd } from './intro.js'; import { openDream } from './gfx_dream.js'; import { firstHint } from './hints.js'; import { stepLessons } from './ui_lessons.js'; import { feedDream } from './ui_dream_back.js'; import { installSim, simDay, simTick } from './sim_core.js'; import { makeWorld } from './world_gen.js'; import { createPerfMonitor } from './gfx_perf.js';
+import { openTitle } from './ui_create.js'; import { introStart, stepIntro, introEnd } from './intro.js'; import { openDream } from './gfx_dream.js'; import { firstHint } from './hints.js'; import { stepLessons } from './ui_lessons.js'; import { feedDream } from './ui_dream_back.js'; import { installSim, simDay, simTick } from './sim_core.js'; import { makeWorld } from './world_gen.js'; import { createPerfMonitor, stepPerf } from './gfx_perf.js';
 import { buildEntityMesh, playAction, playWakeUp } from './anim3d.js'; import { freeBody, stepReap } from './body_reap.js'; import { stepAutosave } from './autosave.js';
 import { closeEyes, stepWake } from './wake_view.js'; import { netPlay } from './online_play.js'; // l'île en ligne
 import { routeFxEvents } from './fx_router.js';
@@ -69,7 +69,7 @@ function onEvents(app) {
     else if (e.t === 'spawn') { const id = s.dv.getUint32(e.idx * 64, true), m = e.again && app.ctx.entityMeshes.get(id); if (m) { freeBody(m); app.ctx.entityMeshes.delete(id); } buildMeshes(app); } // place de bête reprise (cause_acts.bring) : peut-être une autre espèce, modèle refait
     else if (e.t === 'placed' || e.t === 'collapse' || e.t === 'camp_take' || e.t === 'bash' || e.t === 'hearth' || (e.t === 'fire_out' && e.camp) || e.t === 'ice') app.ctx.needsResync = true; // feu mort ou rallumé : cendres ou flammes (hearth.js) ; la glace prend ou rompt : on marche dessus ou dans le lit (gfx_terrain.js)
     else if (e.t === 'day') newDay(s); // nuit dormie au feu (camp.js)
-    else if (e.t === 'milestone' || e.t === 'crisis') { app.hud.toast.textContent = e.key ? MILESTONES.fr[e.key] || e.key : e.crisis.replace(/_/g, ' '); app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2500); }
+    else if (e.t === 'milestone') { app.hud.toast.textContent = MILESTONES.fr[e.key] || e.key; app.hud.toast.classList.add('on'); setTimeout(() => app.hud.toast.classList.remove('on'), 2500); }
   }
 }
 
@@ -81,8 +81,8 @@ const simStep = (app) => { if (simTick(app.state) === 2) keep(app.state); stepIn
 function frame(t) {
   const app = appState;
   if (!app.running) return;
-  requestAnimationFrame(frame);
-  let dt = Math.min(0.05, (t - app.last) / 1000 || 0); app.last = t;
+  requestAnimationFrame(frame); if (app.ctx && app.ctx.pace && t - app.last < 25) return; // 30 images régulières (gfx_pace.js)
+  const w0 = performance.now(); let dt = Math.min(0.05, (t - app.last) / 1000 || 0); app.last = t;
   app.tk = 1; if (app.fast) { if (!app.state.combat) app.fast = false; else if (!myTurn(app)) dt = Math.min(0.05, dt * 2.5); } // « Accélérer » : le tour des autres passe plus vite, jusqu'à la fin du combat
   if (app.slow > 0) { app.slow -= dt; dt *= app.tk = 0.3; } // ralenti du coup décisif (hit_mark.js)
   const hs = app.still ? 1 : dt; // l'arrêt sur le coup garde son temps : souffle retenu, il gèlerait l'écran des secondes
@@ -92,7 +92,7 @@ function frame(t) {
   if (app.hitstop > 0) { app.hitstop -= hs; return; } // TactileJuice hitstop 40 ms
   const s = app.state;
   s.idleIn = (t - app.touchT) / 1000; // secondes sans toucher l'écran : au-delà de 45, les compagnons montent le camp (camp_set.js)
-  if (!app.dead && !(app.creating && app.creating.hold)) { app.acc += dt; while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); } } // héros mort : le monde retient son souffle le temps de choisir qui continue
+  if (!app.dead && !(app.creating && app.creating.hold)) { app.acc += dt; app.ticked = app.acc >= 0.1; if (app.ctx) app.ctx.ticked = app.ticked; while (app.acc >= 0.1) { app.acc -= 0.1; simStep(app); } } // héros mort : le monde retient son souffle le temps de choisir qui continue
   onEvents(app); if (app.gpuPaused) return netPlay.step(app);
   if (app.dead) app.move = null; else if (app.creating) stepIntro(app, dt); else { stepMoveInput(app, dt); stepCombatFlow(app, dt); stepTapAct(app, dt); stepWayFx(app, dt); stepWorksFx(app, dt); stepTrainFx(app, dt); stepCareFx(app, dt); } // joystick / manette / clavier + détection + action contextuelle
   stepBodyFx(app, dt); stepWoundFx(app, dt); // sol qui brûle, mots flottants du corps (combat_fx.js) ; sang, bandages, cicatrices à l'écran (gfx_wounds.js)
@@ -102,15 +102,16 @@ function frame(t) {
   renderFrame(ctx, getRenderSnapshot(s), dt, s); stepReap(app, dt); stepAutosave(app, dt, p, keep); // corps lointains rendus (body_reap.js) ; partie écrite toutes les deux minutes (autosave.js)
   if ((app.lod += dt) > 2 && app.worker && !app.lodBusy) { app.lod = 0; app.lodBusy = true; const buf = s.npcBuf.slice(0), an = stepNpcRoutines.anchors(s).buffer; app.worker.postMessage({ cmd: 'stepOffscreenLod1', npcBuf: buf, count: s.npcCount, seed: s.seed, tick: s.tick, px: p.gridX, py: p.gridY, anchors: an }, [buf, an]); }
   if (app.isle) netPlay.step(app); hudView(app, p); stepLessons(app, dt); // les gestes appris un à un (lessons.js)
+  stepPerf.work(ctx, performance.now() - w0);
 }
 
 function hudView(app, p) { // par image, sans allocation : VIEW et PARTY sont réutilisés, l'escouade est relue 5 fois par seconde
-  const s = app.state, cb = s.combat, V = VIEW, me = PARTY[0];
+  const s = app.state, cb = s.combat, V = VIEW, me = PARTY[0], turn = app.hudN = (app.hudN + 1) % 12; if (!cb && !(turn & 1)) return; // hors combat, une image sur deux suffit à l'œil
   me.name = openWindow.heroName(p, s); me.hp = p.hp; me.maxHp = p.maxHp; me.selected = true;
   V.s = s; V.day = s.day; V.minute = s.minute; V.weather = WEATHER[s.weather]; V.bearing = -((app.ctx && app.ctx.rotA) || 0); V.noise = (p.fatigue >> 6) + (cb ? 2 : 0); V.inCombat = !!cb;
   V.ap = cb ? cb.ap[cb.slots.indexOf(s.playerIdx)] : 10; V.hint = s.tick < app.hintT ? app.hint : '';
   V.actions = cb ? combatActions(app) : IDLE; V.plan = cb ? combatActions.plan(app) : null; V.undo = !!(cb && ((V.plan && V.plan.goal) || (cb.undo && cb.undo.idx === s.playerIdx))); V.mine = !cb || myTurn(app); V.fast = !!app.fast; // tous les gestes du tour (ui_tactics.js) ; ui_thumb n'en montre que quatre
-  if ((app.hudN = (app.hudN + 1) % 12) === 1) { // 5 fois par seconde : recrues dans l'équipe + badge d'ordre, le seul indice du jeu à la première interaction (hints.js)
+  if (turn === 1) { // 5 fois par seconde : recrues dans l'équipe + badge d'ordre, le seul indice du jeu à la première interaction (hints.js)
     updateSquadHud(app, PARTY);
     if (app.talkIdx >= 0) app.acted = 1;
     const k = !app.tapAct && !s.combat && !(app.dlg && app.dlg.src) && !(app.ctx.cine && app.ctx.cine.on) && firstHint(s, app.acted); if (k) { app.hint = k; app.hintT = s.tick + 90; }
@@ -145,7 +146,7 @@ export async function startGame(mode = 'new', hero = null, born = null) { // bor
     onSelectMember: (i) => (i && !net ? squadSelect(app, i) : openWindow(app, 'sheet'))
   });
   setTouchOffset(app.hud, s.settings.touchOffset ?? 36); applySettings(app); // lecture du monde (Diorama / Guidé), son, vibrations (ui_system.js)
-  Object.assign(app, { pauseGpuForMenu, legacySound: (k) => resolveSoundAsset(k)(), setQuality: (q) => setQualityTier(app.ctx, q), setTouchOffset: (v) => setTouchOffset(app.hud, v),
+  Object.assign(app, { pauseGpuForMenu, legacySound: (k) => resolveSoundAsset(k)(), setQuality: (q) => { app.ctx.want = q; setQualityTier(app.ctx, q); }, setTouchOffset: (v) => setTouchOffset(app.hud, v),
     exportSave: () => exportSaveFile(s), importSave: async (f) => { const st = await importSaveFile(f); if (st) { st.saveSeq = Math.max(st.saveSeq | 0, s.saveSeq | 0); await leave(() => saveLocalTlv(st)); } }, // au numéro suivant, et la partie en cours ne s'écrit plus par-dessus
     reset: () => leave(resetCampaign), deleteAccount: () => deleteCloudAccount(s.settings.bridgeUrl) });
   if (!net) try {
@@ -175,7 +176,7 @@ export async function startGame(mode = 'new', hero = null, born = null) { // bor
   return s;
 }
 
-const openStage = (set) => { const app = appState; if (!app.ctx) { app.ctx = initRenderer($('game'), { tier: set.low ?? set.tier }); bindContextRecovery(app.ctx); } return app.ctx; }; // un seul moteur : le rêve l'ouvre, le monde le garde
+const openStage = (set) => { const app = appState; if (!app.ctx) { app.ctx = initRenderer($('game'), { tier: set.auto ?? set.tier, want: set.tier }); bindContextRecovery(app.ctx); } return app.ctx; }; // un seul moteur : le rêve l'ouvre, le monde le garde
 const heroMesh = (app) => app.ctx.entityMeshes.get(getNpc(app.state, app.state.playerIdx, N).entityId);
 function openRestMenu(app) { // reprise : trois mots sur les dormeurs (ui_rest.js)
   if (!app.creating) return null;

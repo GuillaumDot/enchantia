@@ -10,12 +10,12 @@ import { getNpc, setNpc, hash2D } from './state.js';
 import { occupied } from './npc_path.js';
 import { isPredator, packSize, fireNear } from './beast_mood.js';
 import { strike } from './eco_hunt.js';
-import { enterCombat } from './combat.js';
+import { enterCombat } from './combat.js'; import { roomAt } from './interiors.js';
 import { inParty, isFeud, aggress } from './relations.js';
 import { begOff } from './surrender.js'; import { hunt, packOff, PURSUE } from './pursuit.js'; import { judge } from './judge.js'; import { quicker, opener } from './initiative.js'; import { sneaking, noticed } from './perceive.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, T = {}, O = {}, P = {}, NEAR = MATH_CAPS.NEAR_M / MATH_CAPS.CELL_M;
-export const REACT = Object.freeze({ see: 7, leash: 16, shelterT: 300, engageT: 450, mournT: 600, alarmGap: 60, routT: 3000, quit: 0.3, meet: 8, reach: 3, tether: 10, bubble: 7, maraud: 125 });
+export const REACT = Object.freeze({ see: 7, leash: 16, shelterT: 300, engageT: 450, mournT: 600, alarmGap: 60, routT: 3000, quit: 0.3, meet: 8, reach: 3, rank: 2, tether: 10, bubble: 7, maraud: 125 });
 const ARMED = [1, 1, 0, 0, 0, 0, 1, 0]; // classes qui se battent : garde, éclaireur, chasseur
 const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
@@ -59,6 +59,7 @@ function scan(s, R, p) { // 1 fois par seconde
       if (!fighter) R[i] = { act: 'shelter', t: s.tick + REACT.shelterT };
       continue;
     }
+    if (e.ost !== undefined && e.go) { if (awake(n) && !R[i]) { const j = dang.find((q) => cheb(getNpc(s, q, O), n) <= REACT.rank); if (j !== undefined) R[i] = { act: 'engage', tg: j, t: s.tick + REACT.mournT }; } continue; } // un homme d'ost garde le rang : il ne frappe que ce qui vient sur lui
     if (!awake(n) || (r && r.in) || (R[i] && R[i].act === 'hail')) continue; // endormi, déjà enfermé chez lui, ou hélé par un brigand : il répond (hail_npc.js)
     let by = -1, bd = REACT.see + 1, hd = null;
     for (const j of dang) { const q = getNpc(s, j, O), d0 = cheb(q, n), d = d0 - (stepReactions.shy ? stepReactions.shy(s, i, j) : 0); if (d < bd && (!sneaking(s, j) || noticed(s, i, j))) { bd = d; by = j; } } // celui qui se glisse sans bruit (assassin, guetteur) passe sous ses yeux s'il ne le voit pas (perceive.noticed) ; stepReactions.shy : ce qu'il craint, il le fuit de plus loin (scars.js)
@@ -126,6 +127,7 @@ function fight(s, R, i, o, p) { // un combattant au contact de sa cible : échan
   if (!(n.bitFlags & FL.ALIVE) || !(q.bitFlags & FL.ALIVE) || q.bitFlags & FL.COMBAT || s.tick > o.t || (calm(s, e) && party !== o.tg && !o.hunt) || (party === o.tg && s.th && s.th[i])) { delete R[i]; return; }
   const d = cheb(n, q);
   if (d > (o.hunt ? PURSUE.npc : REACT.leash) || (o.mate && cheb(n, p) > REACT.tether && (s.ext[i].order || 'follow') !== 'hold')) { delete R[i]; return; } // une recrue ne poursuit pas au loin
+  if (o.tg === s.playerIdx && roomAt.apart(n.gridX, n.gridY, q.gridX, q.gridY)) { delete R[i]; return; } // un mur ou un plancher entre eux : pas de combat où le héros serait seul
   if (party >= 0 && d <= 1 && cheb(party === i ? n : q, p) <= REACT.bubble) { // les siens au contact, le héros tout près : combat tactique
     delete R[i]; aggress(s, party === i ? o.tg : i, party === i ? i : s.playerIdx); if (party !== i) opener(s, i, o.tg); enterCombat(s, s.playerIdx); s.events.push({ t: 'haptic', style: 'heavy' }); return;
   }
@@ -133,9 +135,9 @@ function fight(s, R, i, o, p) { // un combattant au contact de sa cible : échan
   if (d > 1) { if ((s.tick + i) % 5 === 0) strike.toward(s, i, n, q.gridX, q.gridY); return; }
   if (o.c === undefined) o.c = s.tick + (quicker(s, i, o.tg, 2) ? 0 : 6); // au premier contact, le plus vif porte le premier coup (initiative.js)
   const run = R[o.tg]; if (o.hunt && run && run.x === q.gridX && run.y === q.gridY) Object.assign(run, hunt.away(s, o.tg, i)); // rattrapé au bout de sa course : il repart
-  const ph = (s.tick - o.c + 120) % 12, h = (hash2D(i, s.tick, s.seed) >>> 0) % 5;
+  const ph = (s.tick - o.c + 120) % 12, h = (hash2D(i, s.tick, s.seed) >>> 0) % 5, hit = o.war && stepReactions.blow ? stepReactions.blow : strike; // en bataille : battle_near.blow
   if (ph === 0) {
-    if (strike(s, i, o.tg, 5 + (n.level >> 1) + h)) { delete R[i]; return; }
+    if (hit(s, i, o.tg, 5 + (n.level >> 1) + h)) { delete R[i]; return; }
     const t = getNpc(s, o.tg, T);
     if (t.hp < t.maxHp * 0.35 && !e.boss && !(s.ext[o.tg] || {}).lgd && !o.nq) { // la cible en a assez : elle demande grâce, le vainqueur tranche (surrender.js)
       if (t.bitFlags & FL.BEAST) { strike.rout(s, o.tg, n.gridX, n.gridY); (s.ext[o.tg] || {}).rest = s.tick + REACT.routT; }
@@ -143,7 +145,7 @@ function fight(s, R, i, o, p) { // un combattant au contact de sa cible : échan
       delete R[i];
     }
   } else if (ph === 6) {
-    if (strike(s, o.tg, i, (q.bitFlags & FL.BEAST ? 6 + (q.stage | 0) * 4 : 4) + (q.level >> 1) + h)) return;
+    if (hit(s, o.tg, i, (q.bitFlags & FL.BEAST ? 6 + (q.stage | 0) * 4 : 4) + (q.level >> 1) + h)) return;
     if (getNpc(s, i, N).hp < n.maxHp * REACT.quit) R[i] = { act: 'shelter', t: s.tick + REACT.mournT }; // trop amoché : il rompt le combat
   }
 }

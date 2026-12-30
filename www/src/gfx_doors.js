@@ -22,7 +22,7 @@ function leafGeo(L, A) { // battant : mêmes attributs que le mur, autant de com
   if (A._surf) { const S = g.attributes._surf.array; for (let i = 0; i < m; i++) { S[i * 4] = 1; S[i * 4 + 1] = 32768 + L.pos[i * 3] * 512; S[i * 4 + 2] = 32768 + L.pos[i * 3 + 1] * 512; } } // atlas du décor : planches, fil debout
   return g;
 }
-function cutGeo(g, at) { // { D, wall, leaves } : le mur percé (mêmes points, autre index) et ses battants ; null : ce maillage n'a pas de porte. Une fois par modèle
+function cutGeo(g0, at) { const g = g0.base || g0; // { D, wall, leaves } : le mur percé (mêmes points, autre index) et ses battants ; null : ce maillage n'a pas de porte. Une fois par modèle
   if (CUT.has(g)) return CUT.get(g);
   const A = g.attributes, S = A.position && A.normal && g.index ? splitLeaf(flat(A.position, 3), flat(A.normal, 3), A.color ? flat(A.color, 3) : null, g.index.array, at) : null; let out = null;
   if (S) { const wall = new THREE.BufferGeometry(); for (const k in A) wall.setAttribute(k, A[k]); wall.setIndex(new THREE.BufferAttribute(g.index.array.constructor.from(S.wall), 1)); out = { D: S.D, wall, leaves: S.leaves.map((L) => ({ sd: L.sd, g: leafGeo(L, A) })) }; }

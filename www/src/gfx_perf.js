@@ -3,8 +3,11 @@
 //    fenêtres d'une demi-seconde passent sous 54 FPS (en proportion du retard), et remonte par petits pas quand le débit tient,
 //    avec un délai doublé après chaque essai raté (pas de pompage).
 // 2) Si l'échelle est au plancher et que le débit reste sous 50 FPS pendant 3 s : baisse du Tier (ombres, lumières, distance de vue).
+// La cause de la lenteur (écran bridé, processeur, carte graphique) est jugée d'abord par gfx_pace.js : la netteté ne baisse que si elle y peut quelque chose.
 // Écran bridé à 30 images (économie d'énergie d'iOS) : tous les seuils sont divisés par deux (createPerfMonitor.hz).
 // Statistiques pour le diagnostic des Réglages : moyenne, 1 % des images les plus lentes, échelle, Tier. Overlay avec ?fps dans l'URL.
+import { paceState, countPace, judgePace } from './gfx_pace.js';
+
 const WIN = 90, LOW_FPS = 50, LOW_HOLD_S = 3, COOLDOWN_S = 8;
 const SCALE_MIN = 0.62, DOWN_FPS = 54, UP_FPS = 58.5, EVAL_S = 0.5, GRACE_S = 4, PROBE_S = 5, PROBE_MAX_S = 80;
 
@@ -18,7 +21,7 @@ export function createPerfMonitor(ctx) {
   }
   const p = ctx.perf = { el, dts: new Float32Array(WIN), i: 0, n: 0, sum: 0, low: 0, cool: 0, t: 0, fps: 60, downgrades: 0,
     scale: 1, apply: null, lock: false, age: 0, et: 0, en: 0, bad: 0, good: 0, probe: PROBE_S, tried: 0, k: createPerfMonitor.hz < 45 ? 0.5 : 1,
-    hist: new Uint32Array(64), frames: 0, total: 0 }; // hist : images par durée (ms) pour le 1 % bas
+    hist: new Uint32Array(64), frames: 0, total: 0, cpu: false, pc: paceState() }; // hist : images par durée (ms) pour le 1 % bas
   return p;
 }
 
@@ -47,14 +50,14 @@ export function stepPerf(ctx, dt, onDowngrade) { // 0 allocation par frame (hors
   p.sum += dt - p.dts[p.i]; p.dts[p.i] = dt; p.i = (p.i + 1) % WIN; if (p.n < WIN) p.n++;
   p.fps = p.n / Math.max(1e-3, p.sum);
   p.cool = Math.max(0, p.cool - dt); p.t += dt; p.age += dt;
-  p.hist[Math.min(63, (dt * 1000) | 0)]++; p.frames++; p.total += dt;
-  if (!p.lock && p.age > GRACE_S) { // les premières secondes chargent des modèles : pas de décision
+  p.hist[Math.min(63, (dt * 1000) | 0)]++; p.frames++; p.total += dt; countPace(p.pc, dt, p.k);
+  if (!p.lock && p.age > (p.pc.last ? GRACE_S + 3 : GRACE_S)) { // les premières secondes chargent des modèles : pas de décision
     p.et += dt; p.en++;
-    if (p.et >= EVAL_S) { adapt(p, p.en / p.et); p.et = 0; p.en = 0; }
+    if (p.et >= EVAL_S) { const f = p.en / p.et; if (!judgePace(ctx, p, f, EVAL_S, DOWN_FPS, UP_FPS, SCALE_MIN, (k) => setScale(p, k), (t) => { p.downgrades = 0; p.cool = COOLDOWN_S; p.n = p.sum = p.i = 0; p.dts.fill(0); if (onDowngrade) onDowngrade(t); })) adapt(p, f); else p.bad = p.good = 0; p.et = 0; p.en = 0; }
   }
-  if (p.n === WIN && p.fps < LOW_FPS * p.k && ctx.tier > 0 && p.cool === 0 && p.scale <= SCALE_MIN + 0.01) {
+  if (p.n === WIN && p.fps < LOW_FPS * p.k && ctx.tier > 0 && p.cool === 0 && (p.scale <= SCALE_MIN + 0.01 || (p.cpu && ctx.lean))) {
     if ((p.low += dt) > LOW_HOLD_S && ctx.throngOn && (ctx.throngMax ?? 64) > 16) { p.low = 0; p.cool = 2; ctx.throngMax = (ctx.throngMax ?? 64) - 16; } // la foule du roi pèse trop pour cet appareil : moins de corps d'abord (npc_life.js), la qualité ensuite
-    else if (p.low > LOW_HOLD_S) { p.low = 0; p.cool = COOLDOWN_S; p.downgrades++; p.n = 0; p.sum = 0; p.dts.fill(0); p.scale = 1; p.bad = 0; p.good = 0; if (onDowngrade) onDowngrade(ctx.tier - 1); }
+    else if (p.low > LOW_HOLD_S) { p.low = 0; p.cool = COOLDOWN_S; if (!p.downgrades++) p.pc.tier0 = ctx.tier; p.n = 0; p.sum = 0; p.dts.fill(0); p.scale = 1; p.bad = 0; p.good = 0; if (onDowngrade) onDowngrade(ctx.tier - 1); }
   } else p.low = Math.max(0, p.low - dt * 0.5);
   if (p.el && p.t > 0.5) {
     p.t = 0; const r = ctx.renderer.info;
@@ -63,12 +66,13 @@ export function stepPerf(ctx, dt, onDowngrade) { // 0 allocation par frame (hors
   return p.fps;
 }
 
-// Diagnostic lisible (Réglages) : { fps, low (1 % des images les plus lentes, en FPS), scale, tier, downgrades, frames, minutes }.
+stepPerf.work = (ctx, ms) => { const p = ctx && ctx.perf; if (p) { p.pc.wk += ms; p.pc.wn++; p.pc.last = ms; } }; // main.frame : temps de calcul de cette image
+// Diagnostic lisible (Réglages) : { fps, low (1 % des images les plus lentes, en FPS), scale, tier, downgrades, frames, minutes, ms (calcul par image), why (frein), lean }.
 stepPerf.stats = (ctx) => {
   const p = ctx && ctx.perf; if (!p || !p.frames) return null;
   let acc = 0, ms = 63; const cut = Math.max(1, Math.ceil(p.frames * 0.01));
   for (let b = 63; b >= 0; b--) { acc += p.hist[b]; if (acc >= cut) { ms = b; break; } }
-  return { fps: Math.round(p.frames / Math.max(1e-3, p.total)), low: Math.round(1000 / (ms + 0.5)), scale: p.scale, tier: ctx.tier | 0, downgrades: p.downgrades, frames: p.frames, minutes: p.total / 60 };
+  return { fps: Math.round(p.frames / Math.max(1e-3, p.total)), low: Math.round(1000 / (ms + 0.5)), scale: p.scale, tier: ctx.tier | 0, downgrades: p.downgrades, frames: p.frames, minutes: p.total / 60, ms: Math.round(p.pc.ms * 10) / 10, why: ctx.pace ? 'pace' : p.pc.why, lean: !!ctx.lean };
 };
 stepPerf.reset = (ctx) => { const p = ctx && ctx.perf; if (p) { p.hist.fill(0); p.frames = 0; p.total = 0; } };
 stepPerf.SCALE_MIN = SCALE_MIN;

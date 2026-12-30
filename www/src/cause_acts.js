@@ -16,9 +16,10 @@ export const blank = () => ({ perks: [], traits: [], inv: {}, gear: { weapon: 'f
 
 // (x, y) est-il sous les yeux du héros (bulle de simulation fine + marge) ?
 export function inView(s, x, y, pad = 0) {
-  if (s.playerIdx < 0) return false; const b = s.playerIdx * 64;
+  if (s.playerIdx < 0 || inView.shut) return false; const b = s.playerIdx * 64;
   return Math.abs(s.dv.getInt16(b + 4, true) - x) <= NEAR + pad && Math.abs(s.dv.getInt16(b + 6, true) - y) <= NEAR + pad;
 }
+inView.shut = 0; // 1 : le héros dort, on rejoue ces heures sans lui (ost_tick.pass)
 const forget = (s, i) => { for (const k of ['eco', 'react', 'th', 'hug']) if (s[k]) delete s[k][i]; if (s.rt && s.rt[i]) s.rt[i] = undefined; };
 
 // Le groupe gid (membres vivants ids) se donne un chef : le premier adulte ; les autres le suivent (npc_routine : ext.lead).

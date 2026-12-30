@@ -9,7 +9,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
 import { loadOf } from './body.js';
 import { occupantAt } from './collide.js';
-import { siteAt, groundAt } from './climb_site.js';
+import { siteAt, groundAt } from './climb_site.js'; import { thingAt } from './thing_at.js';
 import { holdOf } from './climb_holds.js';
 import { stepBoost } from './climb_boost.js'; // la courte échelle : poussé jusqu'à 1,5 m sans souffle
 
@@ -35,7 +35,7 @@ export const sideOf = (c) => { const wx = c.x - c.x0, wy = c.y - c.y0; return wx
 export function sideTo(s, i, c, dir) {
   const r = sideOf(c); if (!r || c.dn || c.cliff || !wall(c)) return null;
   const fx = c.x0 + r[0] * dir, fy = c.y0 + r[1] * dir, x = c.x + r[0] * dir, y = c.y + r[1] * dir;
-  if (s.blocked(fx, fy) || occupantAt(s, fx, fy, i) >= 0 || Math.abs(groundAt(s, fx, fy) - groundAt(s, c.x0, c.y0)) > 0.5) return null;
+  if (s.blocked(fx, fy) || thingAt.apart(c.x0, c.y0, fx, fy, s) || occupantAt(s, fx, fy, i) >= 0 || Math.abs(groundAt(s, fx, fy) - groundAt(s, c.x0, c.y0)) > 0.5) return null;
   const o = siteAt(s, x, y, fx, fy); if (!o || o.sheer || siteAt.solo(o) || o.lv > (c.lvl | 0) || holdOf(o.k)[3] !== holdOf(c.k)[3] || o.top < c.h + 0.3) return null;
   return { fx, fy, x, y, o };
 }

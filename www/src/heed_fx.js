@@ -26,7 +26,7 @@ export function stepHeed(ctx, s, dt) {
 
 function scan(ctx, L) {
   const c = ctx.cam, fx = c ? c.focusX : 0, fz = c ? c.focusZ : 0; let n = 0; MM.length = 0;
-  for (const m of ctx.entityMeshes.values()) {
+  for (const [, m] of ctx.seen || ctx.entityMeshes) {
     const u = m.userData; if (n >= 32 || !m.visible || u.hide || !((u.spd || 0) > HEED.scan.spd)) continue;
     if (Math.abs(m.position.x - fx) > 30 || Math.abs(m.position.z - fz) > 30) continue;
     MV[n * 2] = m.position.x; MV[n * 2 + 1] = m.position.z; MM.push(m); n++;
@@ -48,7 +48,7 @@ function odd(s, m) { // une chose inhabituelle et sans menace : bête apprivois�
 
 function peekFind(ctx, s, L) {
   TH.length = 0; const c = ctx.cam, fx = c ? c.focusX : 0, fz = c ? c.focusZ : 0; // bête apprivoisée = camp du héros : hors de L.near
-  for (const m of ctx.entityMeshes.values()) if (TH.length < 8 && Math.abs(m.position.x - fx) < 30 && Math.abs(m.position.z - fz) < 30 && odd(s, m)) TH.push(m);
+  for (const [, m] of ctx.seen || ctx.entityMeshes) if (TH.length < 8 && Math.abs(m.position.x - fx) < 30 && Math.abs(m.position.z - fz) < 30 && odd(s, m)) TH.push(m);
   if (!TH.length) return; let started = 0; const P = HEED.peek;
   for (const it of L.near) {
     const m = it.mesh, u = m.userData, R = u.rig, F = R && R.flow;

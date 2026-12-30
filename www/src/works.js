@@ -87,11 +87,11 @@ export function wallStep(s, x0, y0, x, y, self = -1) {
   const own = q.b && q.d === undefined; if (own && self >= 0 && self !== s.playerIdx) return b ? 1 : getCell(s.grid, x, y) & OCC ? 1 : 2; if (x0 !== x && y0 !== y) return own ? (nextPieces.phase(F, L.a) === 'base' ? 0 : 1) : 0; // en biais : un angle de mur
   const [px, pz] = frameOf.local(F, L.at, (x0 + x) / 2, (y0 + y) / 2), s0 = frameOf.slot(F, px, pz), up = L.a[F.off.wall + s0] > 0 || (F.stone && L.a[F.off.post + s0] > 0);
   if (up) return own && s0 !== F.door ? 1 : 0; // debout : maison close, la porte et les murs ordinaires (interiors.js) ; chantier : on n'entre que par la baie
-  return b ? (furnAt.solid(x, y) ? 1 : 2) : getCell(s.grid, x, y) & OCC ? 1 : 2; // une brèche : on passe si rien ne barre derrière
+  return b ? (furnAt.solid(x, y) && !wallStep.open(s, b) ? 1 : 2) : getCell(s.grid, x, y) & OCC ? 1 : 2; // une brèche : on passe si rien ne barre derrière
 }
 
 wallStep.open = (s, q) => { if (!q || (q.b && q.d === undefined)) return false; const L = liveOf(s, q); if (L.or !== L.rev) { L.or = L.rev; let k = 0; const { F, a } = L; for (let i = 0; i < F.len.roof; i++) if (a[F.off.roof + i]) k++; L.open = k <= F.len.roof * 0.35; } return L.open; }; // le toit est tombé
-wallStep.gut = (s, x, y) => wallStep.open(s, workAt(s, x, y));
+wallStep.gut = (s, x, y) => wallStep.open(s, workAt(s, x, y)); thingAt.apart.gut = wallStep.gut;
 
 // Monde neuf ou rechargé (sim_core.installSim) : les maisons neuves reviennent dans l'ordre où elles furent finies (finishWork les range en fin de liste), donc avec les mêmes numéros de pièce.
 export function installWorks(s) {

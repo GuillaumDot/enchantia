@@ -94,7 +94,7 @@ function breath(s, cb, wc) {
 // « Assez ! » Qui a l'autorité, ou le cœur, les fait baisser les bras ; plus volontiers si vous avez vous-même retenu votre lame.
 export function cease(s, cb, w, p) {
   const a = cb.br && cb.br.A[s.playerIdx], still = !a || !/^(quick|strike|heavy|final|shoot|cast|shove)$/.test(a.k); say(s, w, s.playerIdx, 'calm', LINE.pick(p > 0.5 ? 'law' : 'part', h(s, w, cb.round), 'town')); let k = 0;
-  for (let j = 0; j < cb.n; j++) { const f = cb.slots[j], n = getNpc(s, f, Q); if (!foes(s, s.playerIdx, f) || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.BEAST || sideOf(s, f, n) === SIDE.OUTLAW || stillFighting.quit(cb, f)) continue; if (s.rng() < p * (still ? 1.3 : 0.5) * (/^(hot|grim|proud)$/.test(temper(s, f)) ? 0.5 : 1)) { yieldTo.leave(s, f); k++; s.events.push({ t: 'sf_part', idx: w, d: f, tick: s.tick }); } } return k;
+  for (let j = 0; j < cb.n; j++) { const f = cb.slots[j], n = getNpc(s, f, Q); if (!foes(s, s.playerIdx, f) || foes.enemy(s, s.playerIdx, f) || !(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.BEAST || sideOf(s, f, n) === SIDE.OUTLAW || stillFighting.quit(cb, f)) continue; if (s.rng() < p * (still ? 1.3 : 0.5) * (/^(hot|grim|proud)$/.test(temper(s, f)) ? 0.5 : 1)) { yieldTo.leave(s, f); k++; s.events.push({ t: 'sf_part', idx: w, d: f, tick: s.tick }); } } return k;
 }
 function filch(s, cb, wc, q) { // tous regardent ailleurs
   const n = Object.assign({}, getNpc(s, q[0], N)); let v = -1, bc = 3; for (const o of wc.L) { if (o === q || o[1] !== 'ring') continue; const m = getNpc(s, o[0], Q); if (cheb(m, n.gridX, n.gridY) <= CROWD.near && (m.copper | 0) > bc) { bc = m.copper | 0; v = o[0]; } } if (v < 0) return;

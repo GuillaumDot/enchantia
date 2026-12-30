@@ -123,7 +123,7 @@ export function stepMoveInput(app, dt) {
   const v = readVector(J), p = getNpc(s, s.playerIdx, N); if (v.m > 0 || J.touch >= 0 || J.padAct) app.touchT = performance.now(); // pouce tenu, manette : il joue (s.idleIn ne court qu'une fois tout lâché)
   if (J.padAct) { J.padAct = false; doAct(app); }
   if (J.zone) J.zone.classList.toggle('off', !!s.combat);
-  if ((J.scan -= dt) <= 0) { // perception 4 Hz : œil + bouton contextuel
+  if ((J.scan -= dt) <= 0 && (!app.ticked || J.scan < -0.08)) { // perception 4 Hz : œil + bouton contextuel ; jamais dans l'image qui vient de jouer un pas du monde, sauf si toutes en jouent un
     J.scan = 0.25;
     const a = stepAwareness(s, J.aw, 0.25, J.sprint && J.walking);
     J.it = findInteraction(s, lookOf(app, s, p, J.it)); // visée : le corps tel qu'on le voit et son regard ; la cible montrée tient (act_rank.js)
@@ -151,13 +151,13 @@ export function stepMoveInput(app, dt) {
   const stepS = (J.sprint ? RUN_S : STEP_S[post] * (tired ? 1.25 : 1) * (steedOf.up(s) >= 0 ? 1 : pace.k) * drag) / amp * steedOf.pace(s); // en selle : au trot, au galop si l'on pousse (steed.js)
   u.vmax = CELL / stepS; // loco.js : vitesse de croisière du mesh = vitesse de la simulation
   const c3 = app.ctx || {}, rotA = c3.rotA !== undefined ? c3.rotA : (c3.rot | 0) * Math.PI / 2 + Math.PI / 4; // caméra libre (ctx.rotA) ou quarts de tour
-  let d = tap ? tapDir(J, s, p, tap) : stickToGrid(v.x, v.y, rotA);
+  let d = tap ? tapDir(J, s, p, tap) : stickToGrid(v.x, v.y, rotA); J.raw = tap ? null : v; // raw : la vraie direction du pouce (stairs_fx.js)
   if (!d) { app.move = null; J.walking = false; return; } // but atteint au plus près (maison, PNJ…)
   if (climbStick(app, d)) { J.walking = false; return; } // sur une paroi : le stick monte, redescend, franchit (ui_climb.js)
   if (vaultStep.busy(app)) { J.walking = true; J.acc = stepS; J.dir = d; return; } // au-dessus d'une barrière (vault.js) : le pas suivant attend qu'il retombe
   if (stairWalk.busy(app, d, J.sprint)) { J.walking = true; J.acc = 0; J.dir = d; return; } // dans l'escalier ou à l'échelle : le stick le mène de marche en marche (stair_walk.js)
   if (!tap && J.dir && (J.dir.dx !== d.dx || J.dir.dy !== d.dy) && holdDir(v, rotA, J.dir)) d = J.dir; // hystérésis : pas de zigzag 8 directions
-  if (!tap && d.dx && d.dy) { const c = Math.cos(rotA), q = Math.sin(rotA); d = bumpDoor.aim(s, s.playerIdx, v.x * c + v.y * q, v.y * c - v.x * q) || d; } // de biais devant une porte : on la prend, on ne glisse pas devant
+  if (!tap && d.dx && d.dy) { const c = Math.cos(rotA), q = Math.sin(rotA), wx = v.x * c + v.y * q, wy = v.y * c - v.x * q; d = bumpDoor.aim(s, s.playerIdx, wx, wy) || stairFx.aim(J, s, wx, wy) || d; } // de biais devant une porte ou un escalier : on le prend, on ne glisse pas devant
   const turned = !J.dir || J.dir.dx !== d.dx || J.dir.dy !== d.dy;
   if (!J.walking) { J.walking = true; J.acc = stepS; J.st = 0; }
   J.acc += dt;

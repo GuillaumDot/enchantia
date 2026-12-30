@@ -20,6 +20,7 @@ import { mootLine, mootCall } from './moot_news.js';
 import { mootSeat } from './moot_go.js';
 import { voiceMenu, voiceChoose, voiceOn } from './trial_voice.js';
 import { pleaMenu, pleaChoose } from './trial_me.js';
+import { stake } from './stake.js';
 
 export const MFX = Object.freeze({ hear: 17, town: 60, far: 75, eve: 840, hush: 24, gone: 150, rise: 5 }); // cases : on entend parler, on entend la cloche, la potence quitte la scène ; minutes : dressée 14 h avant, démontée 2 h 30 après ; secondes pour la dresser ; hush : mètres où l'on ne bavarde plus
 const N = {}, C = 2, cheb = (m, p) => Math.max(Math.abs(m.x - p.gridX), Math.abs(m.y - p.gridY));
@@ -67,16 +68,16 @@ export function feedMootFx(app, ev) {
     else if (e.k === 'myturn') { if (it) myTurn(app, s, it); }
     if (cell || d > MFX.town) continue;
     if (e.line && e.idx >= 0 && d <= MFX.hear) n += speak(app, s, e);
-    if (e.k === 'call') { if (it && (it.k !== 'band' || d <= 24)) { toast(app, mootCall(s, it)); if (it.k !== 'band') bell(m, it.k === 'rope' ? 5 : 3, it.k === 'rope' ? 0.72 : 1); } }
-    else if (e.k === 'floor') { hapticTap('light'); toast(app, 'On cherche quelqu\'un pour parler. C\'est le moment.'); }
-    else if (e.k === 'judged') toast(app, mootCall.verdict(s, e.idx, e.pen));
-    else if (e.k === 'fled') toast(app, mine ? 'Libre ! Toute la garde est après toi.' : `${personOf(s, e.idx).first} s'enfuit !`);
-    else if (e.k === 'pardon' && !e.line) toast(app, mine ? 'On te laisse la vie.' : `${personOf(s, e.idx).first} aura la vie sauve.`);
+    if (e.k === 'call') { if (it && (it.k !== 'band' || d <= 24)) { if (stake(s, { ...e, kind: it.k, idx: personIs(s, it.a) })) toast(app, mootCall(s, it)); if (it.k !== 'band') bell(m, it.k === 'rope' ? 5 : 3, it.k === 'rope' ? 0.72 : 1); } }
+    else if (e.k === 'floor' && d <= MFX.hear) { hapticTap('light'); toast(app, 'On cherche quelqu\'un pour parler. C\'est le moment.'); }
+    else if (e.k === 'judged' && stake(s, e)) toast(app, mootCall.verdict(s, e.idx, e.pen));
+    else if (e.k === 'fled' && stake(s, e)) toast(app, mine ? 'Libre ! Toute la garde est après toi.' : `${personOf(s, e.idx).first} s'enfuit !`);
+    else if (e.k === 'pardon' && !e.line && stake(s, e)) toast(app, mine ? 'On te laisse la vie.' : `${personOf(s, e.idx).first} aura la vie sauve.`);
     else if (e.k === 'drop') { bell(m, 1, 0.6); if (d <= 24 && !(it && personIs(s, it.a) === s.playerIdx)) fadeTransition(null, '#000', 700); } // rien à voir : le noir, la cloche
   }
   holdSheet(app, s); gallows(ctx, s, h);
   if (app.mootT !== (s.tick / 10 | 0)) { app.mootT = s.tick / 10 | 0; throng(ctx, mootSeat.all(s, h.gridX, h.gridY)); const tn = townHere(s), run = s.w.mt.L.filter((q) => q.n > 0 && mootOn.hero(s, q, MFX.hear)), on = run.find((q) => q.k !== 'post') || run[0], O = on && mootSpot(on); if (ctx.barks) ctx.barks.hush = O ? [O.x * C, O.y * C, MFX.hush, on.k !== 'post'] : null; // pendant la séance, on se tait autour, et le héros reste debout (wait_anim.js)
-    if (tn !== app.mootTn) { app.mootTn = tn; const q = tn >= 0 && !cell && mootOn.next(s, tn); if (q && personIs(s, q.a) !== s.playerIdx) toast(app, mootLine(s, q)); } } // en entrant : ce qui se prépare sur la place
+    if (tn !== app.mootTn) { app.mootTn = tn; const q = tn >= 0 && !cell && mootOn.next(s, tn); if (q && personIs(s, q.a) !== s.playerIdx && stake(s, { t: 'moot', k: 'next', idx: personIs(s, q.a) })) toast(app, mootLine(s, q)); } } // en entrant : ce qui se prépare sur la place
   return n;
 }
 

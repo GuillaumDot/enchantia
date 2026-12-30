@@ -57,7 +57,7 @@ export function stepClimbUi(app, dt) {
   const n = getNpc(s, hero, P), m = ctx.entityMeshes.get(n.entityId), cam = ctx.camera; if (!m || !cam) return;
   _v.set(m.position.x, m.position.y + 2.25, m.position.z).project(cam);
   if (_v.z > 1) { U.g.style.display = 'none'; U.st = -1; return; }
-  const w = ctx.canvas.clientWidth, h = ctx.canvas.clientHeight, k = b.max ? Math.max(0, Math.min(1, b.st / b.max)) : 0, cls = 'clb-g' + (k < 0.25 ? ' low' : !c ? ' rest' : '');
+  const w = (ctx.vw || ctx.canvas.clientWidth), h = (ctx.vh || ctx.canvas.clientHeight), k = b.max ? Math.max(0, Math.min(1, b.st / b.max)) : 0, cls = 'clb-g' + (k < 0.25 ? ' low' : !c ? ' rest' : '');
   if (U.st === -1) U.g.style.display = 'block';
   if (U.cls !== cls) { U.cls = cls; U.g.className = cls; }
   const q = Math.round(k * 50) / 50; if (U.st !== q) { U.st = q; U.bar.style.transform = `scaleX(${q})`; }

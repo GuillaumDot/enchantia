@@ -16,7 +16,7 @@ import { openSock } from './online_sock.js';
 import { realX } from './fold.js';
 import { surfX } from './under.js';
 import { setLevel } from './levels.js';
-import { worksOf, installWorks } from './works.js';
+import { worksOf, installWorks } from './works.js'; import { ostW } from './ost.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64, N = {}, P = {}, read = openSock.read, plain = (o) => { if (o && typeof o === 'object') for (const k in o) { const v = o[k]; if (typeof v === 'string') { if (/[<>]/.test(v)) o[k] = v.replace(/[<>]/g, ''); } else if (typeof v === 'object') plain(v); } return o; };
 // see : cases autour d'un invité où tout lui est dit ; room : signes d'un message ; piece : signes d'un morceau de la partie ; ev : faits par
@@ -24,7 +24,7 @@ const FL = MATH_CAPS.FLAGS, ST = 64, N = {}, P = {}, read = openSock.read, plain
 export const MIRROR = Object.freeze({ see: 34, room: 14000, piece: 30000, ev: 40, mute: 40, jump: 6 });
 const RT = ['act', 'role', 'kind', 'base', 'in', 'tx', 'ty', 'hx', 'hy', 'face', 'fx', 'fy', 'drl', 'wat', 'sa', 'soc', 'stuck'];
 const SAYS = new Set(('scuffle death down hit miss sever yield alarm rout growl howl mourn fray feud spawn door gate placed collapse camp_take bash hearth fire_out ice coin hand barter loot pickup obj_sit obj_up obj_look ' +
-  'pilfer pilfer_cry pilfer_end pilfer_miss blood_seen stoop seek hail use equip gear move_obj heft tote drop crafted work_hit work_end felled mind_end patience cart_stop cart_break tumble uphand jostle nudge giveway fright shrug bar haul road_log work_open work_piece work_hit work_creak work_fall work_done').split(' ')); // ce qui se voit ou s'entend de n'importe qui ; le reste n'appartient qu'au héros de l'hôte
+  'pilfer pilfer_cry pilfer_end pilfer_miss blood_seen stoop seek hail use equip gear move_obj heft tote drop crafted work_hit work_end felled mind_end patience cart_stop cart_break tumble uphand jostle nudge giveway fright shrug bar haul road_log work_open work_piece work_hit work_creak work_fall work_done ost').split(' ')); // ce qui se voit ou s'entend de n'importe qui ; le reste n'appartient qu'au héros de l'hôte
 const OWN = /^(follow|tamed|order|hired|quest|mate)$/; // à la suite de l'hôte, pas de l'invité
 
 const flat = (x) => realX(surfX(x)), lvOf = (s) => (s.settings && s.settings.lvl) || 0; // la case du jour : qui monte à l'étage ou descend à la mine, tout près, est toujours dit ; le niveau montré par l'hôte (levels.js)
@@ -44,7 +44,8 @@ export async function openSnap(L) {
 function mine(e) { if (e) for (const k in e) if (OWN.test(k)) delete e[k]; return e; }
 
 // Ce que chaque invité sait déjà (une seule mémoire pour tous : un message va à tout le salon).
-export function knownAt(s) { const B = { rec: new Map(), ext: new Map(), rt: new Map(), st: s.structures.map(json), ed: new Map(s.grid.edits), gnd: new Map([...groundOf(s)].map(([k, p]) => [k, pileJson(p)])), cart: cartsOf(s).map(json), door: '', c: '', lv: json(lvOf(s)), wk: new Map(worksOf(s).map((q) => [q.i, json(q)])), wi: idsOf(s), lg: json((s.w && s.w.lg) || 0) }; for (let i = 0; i < s.npcCount; i++) { B.rec.set(i, rec(s, i).slice()); B.ext.set(i, extJson(s, i)); } return B; }
+const ostJson = (s) => { const O = s.w && s.w.ost; return json(O ? { L: O.L, gt: O.gt, oc: O.oc } : 0); }; // ce que la guerre montre ; l'engagement du héros de l'hôte reste chez lui
+export function knownAt(s) { const B = { rec: new Map(), ext: new Map(), rt: new Map(), st: s.structures.map(json), ed: new Map(s.grid.edits), gnd: new Map([...groundOf(s)].map(([k, p]) => [k, pileJson(p)])), cart: cartsOf(s).map(json), door: '', c: '', lv: json(lvOf(s)), wk: new Map(worksOf(s).map((q) => [q.i, json(q)])), wi: idsOf(s), lg: json((s.w && s.w.lg) || 0), ot: ostJson(s) }; for (let i = 0; i < s.npcCount; i++) { B.rec.set(i, rec(s, i).slice()); B.ext.set(i, extJson(s, i)); } return B; }
 const rec = (s, i) => new Uint8Array(s.npcBuf, i * ST, ST), extJson = (s, i) => (s.ext[i] ? json(s.ext[i]) : '');
 const blank = () => ({ rec: new Map(), ext: new Map(), rt: new Map(), st: [], ed: new Map(), gnd: new Map(), cart: [], door: '', c: '', wk: new Map(), wi: '' });
 const idsOf = (s) => worksOf(s).map((q) => q.i).join();
@@ -70,6 +71,7 @@ export function packWorld(s, ev = []) {
   const door = json((s.doors && s.doors.o) || {}); if (door !== B.door && put('door', door, door.length * 1.2)) B.door = door;
   for (const q of worksOf(s)) { const t = json(q); if (B.wk.get(q.i) !== t && put('wk', t, t.length * 1.2)) B.wk.set(q.i, t); } const wi = idsOf(s); if (B.wi !== wi && left > wi.length) { B.wi = wi; m.wi = wi; left -= wi.length; } // maisons en pièces et chantiers (works.js)
   const lg = json((s.w && s.w.lg) || 0); if (lg !== B.lg && left > lg.length) { B.lg = lg; m.lg = lg; left -= lg.length; } // troncs en travers des routes (road_log.js)
+  const ot = ostJson(s); if (ot !== B.ot && left > ot.length) { B.ot = ot; m.ot = ot; left -= ot.length; } // camps, béliers, portes brisées, garnisons (gfx_ost.js)
   const Z = [...(s.frz || [])].filter(([k]) => { const y = ((k % 4096) + 6144) % 4096 - 2048; return far(Math.round((k - y) / 4096), y) <= MIRROR.see; }), fz = json(Z); if ((B.frz || '[]') !== fz && put('frz', Z.map(([k, t]) => [k, t - s.tick]), fz.length + 8)) B.frz = fz; // le pont de glace (spell_out.js) et ce qu'il lui reste à tenir
   for (const e of ev) { if (!SAYS.has(e.t) || (m.ev || []).length >= MIRROR.ev) continue; const w = e.idx >= 0 ? e.idx : e.a >= 0 ? e.a : -1, at = w >= 0 && w < s.npcCount ? getNpc(s, w, N) : null, x = at ? at.gridX : e.x, y = at ? at.gridY : e.y; if (!(far(x, y) <= MIRROR.see)) continue; const t = json(e); if (t && t.length < 500) put('ev', t, t.length * 1.2); }
   m.c = [s.minute, s.day, s.weather | 0, s.season | 0, s.year | 0, s.npcCount, s.sub | 0, cn, s.structures.length]; return m;
@@ -94,7 +96,7 @@ export function applyWorld(s, m) { // rien ne casse la partie : un message abîm
   const G = groundOf(s); if (m.wipe) for (const [x, y] of m.wipe) if (G.delete(ekey(x, y))) G.rev = (G.rev | 0) + 1; for (const [k, t] of m.gnd || []) { if (!t) G.delete(k); else { const o = G.get(k); G.set(k, o ? inPlace(o, t) : read(t)); } G.rev = (G.rev | 0) + 1; }
   const C = cartsOf(s); for (const [k, t] of m.cart || []) C[k] = C[k] ? inPlace(C[k], t) : read(t); if (C.length > carts) C.length = carts; if (m.frz) s.frz = new Map(m.frz[0].map(([k, r]) => [k, s.tick + r])); if (m.door) (s.doors || (s.doors = { o: {}, n: 0 })).o = read(m.door[0]);
   for (const [i, x, y, po] of m.fix || []) if (i === me) { const n = getNpc(s, me, N); if (n.gridX !== x || n.gridY !== y) { if (far(me, x, y)) ev.push({ t: 'peer_jump', idx: me }); R.fixed = [x, y]; } setNpc(s, me, { gridX: x, gridY: y, posture: po }); }
-  for (const t of m.wk || []) installWorks.put(s, read(t)); if (typeof m.wi === 'string') installWorks.only(s, m.wi.split(',').map(Number)); if (typeof m.lg === 'string' && s.w) { const l = read(m.lg); if (Array.isArray(l)) s.w.lg = l; else delete s.w.lg; }
+  for (const t of m.wk || []) installWorks.put(s, read(t)); if (typeof m.wi === 'string') installWorks.only(s, m.wi.split(',').map(Number)); if (typeof m.lg === 'string' && s.w) { const l = read(m.lg); if (Array.isArray(l)) s.w.lg = l; else delete s.w.lg; } if (typeof m.ot === 'string' && s.w) { const o = read(m.ot); if (o && Array.isArray(o.L)) Object.assign(ostW(s), { L: o.L, gt: o.gt, oc: o.oc }); }
   for (const t of m.ev || []) { const e = read(t); if (e.pv === R.id) continue; delete e.pv; e.far = 1; ev.push(e); } if (redo) ev.push({ t: 'placed' }); return true;
 }
 

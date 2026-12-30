@@ -68,7 +68,7 @@ export function stepWoundFx(app, dt) {
   const F = wfx(app), s = app.state, ctx = app.ctx; if (!s || !ctx || !ctx.entityMeshes) return 0;
   if ((F.t -= dt) > 0) return 0; F.t = 0.25;
   let k = 0;
-  for (const [id, mesh] of ctx.entityMeshes) {
+  for (const [id, mesh] of ctx.seen || ctx.entityMeshes) {
     const i = id - 1; if (i < 0 || i >= s.npcCount || !mesh.visible) continue;
     const u = mesh.userData, n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE)) continue;
     if (u.look && u.look.mk) { markView(s, i, u.look.mk); k++; }

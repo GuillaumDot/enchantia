@@ -80,6 +80,7 @@ export function carryOf(s, i, out = {}) {
   if (e.nosac || g.bag === null) { out.roll = 0; if (!out.bag) out.top = ''; } // sans sac : rien au dos tant qu'il n'en a pas un
   else if (role === 'beggar' || (n.bitFlags & FL.PLAYER && !out.bag && !g.armor)) out.roll = 1; // le baluchon du vagabond
   if (out.top && !out.bag) out.bag = 2; // un fagot se sangle sur un sac
+  if (carryOf.laid && carryOf.laid(s, i, e)) { out.bag = out.roll = 0; out.top = ''; } // le sac est resté au camp ou au logis (ost_pose.js)
   return out;
 }
 

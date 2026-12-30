@@ -41,9 +41,12 @@ function build(ctx, C, beds) {
   const G = pen(), b = BANDS[C.nm] || BANDS[0], T = SETTLEMENTS[nearTown(C.x, C.y)], r0 = Math.atan2(T.y - C.y, T.x - C.x), k = Math.round((r0 - Math.PI / 8) / (Math.PI / 4)), a = Math.PI / 8 + k * Math.PI / 4, ex = C.x + Math.cos(a) * 3.4, ey = C.y + Math.sin(a) * 3.4; // entre deux bâches, du côté du bourg
   for (const [x, y] of beds) { const d = Math.hypot(C.x - x, C.y - y) || 1; tarp(G, ctx.hmap, x * 2, y * 2, (C.x - x) / d, (C.y - y) / d, b); }
   ensign(G, ex * 2, groundSmooth(ctx.hmap, ex * 2, ey * 2), ey * 2, a + Math.PI / 2, b);
+  return meshOf(G, 'merc_camp');
+}
+function meshOf(G, name) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(G.c, 3)); g.computeVertexNormals();
   MAT = MAT || patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0, side: THREE.DoubleSide }));
-  const o = new THREE.Mesh(g, MAT); o.castShadow = o.receiveShadow = true; o.name = 'merc_camp'; return o;
+  const o = new THREE.Mesh(g, MAT); o.castShadow = o.receiveShadow = true; o.name = name; return o;
 }
 
 export function syncMercs(ctx, B, s, p, H) {
@@ -59,3 +62,4 @@ export function syncMercs(ctx, B, s, p, H) {
   }
   for (const [gid, o] of K) if (!live.has(gid)) { ctx.scene.remove(o); o.geometry.dispose(); K.delete(gid); } return n;
 }
+syncMercs.kit = { pen, sheet, pole, tarp, ensign, mesh: meshOf }; // pour les camps des osts (gfx_ost.js)

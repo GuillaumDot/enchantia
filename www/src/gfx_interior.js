@@ -60,7 +60,7 @@ function shell(r, k = 0) { // sol + murs intérieurs (normales vers le centre) +
 const outer = (r) => (STONE.test(r.type) ? 'rock' : /cabin|shack|stable/.test(r.type) ? 'logs' : 'plaster');
 
 function close(ctx, A) {
-  if (ctx.hmap) groundSmooth.level(ctx.hmap, null); if (A.k) spawnDecal.sweep(ctx.vfx, levelBox(A.r, 0)); if (A.under) A.under.children.forEach((m) => m.geometry.dispose());
+  if (ctx.hmap) { groundSmooth.level(ctx.hmap, null); groundSmooth.walls(ctx.hmap, null); } if (A.k) spawnDecal.sweep(ctx.vfx, levelBox(A.r, 0)); if (A.under) A.under.children.forEach((m) => m.geometry.dispose());
   for (const o of A.objs) ctx.scene.remove(o);
   A.shell.children.forEach((m) => m.geometry.dispose()); if (A.rays) A.rays.geometry.dispose();
   if (A.hall) for (const o of A.objs) o.traverse((m) => m.isInstancedMesh && m.dispose());
@@ -73,6 +73,7 @@ function close(ctx, A) {
 function open(ctx, r, s) {
   const k = r.lv | 0, base = (ctx.hmap ? groundSmooth.base(ctx.hmap, r.x, r.y) : 0.1) || 0.1, y0 = base + levelRise(r, k), A = { r, k, nit: r.items.length, base, stairs: [], objs: [], cut: [], mats: [], hung: [], y0, t: 0, door: null, scan: 0, dead: false };
   if (k < 0) spawnDecal.sweep(ctx.vfx, levelBox(r, 0)); if (k && ctx.hmap) groundSmooth.level(ctx.hmap, levelBox(r, y0)); // tout ce qui se pose dans la pièce se pose sur ce plancher
+  if (ctx.hmap) groundSmooth.walls(ctx.hmap, levelBox(r, y0)); // et n'en traverse pas les murs (loco.js)
   A.shell = shell(r, k); A.shell.position.set(r.x * 2, y0, r.y * 2); A.shell.scale.y = 0.2; ctx.scene.add(A.shell); A.objs.push(A.shell);
   const B = ctx.bumps || (ctx.hmap && (ctx.bumps = ctx.hmap.bumps = bumpReg()));
   const add = (k, fn, own = 0) => (own ? own.then((o) => o || loadAsset(k)) : loadAsset(k)).then((o) => { if (!o || A.dead) return; fn(o); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); ctx.scene.add(o); A.objs.push(o); });

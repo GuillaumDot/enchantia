@@ -36,13 +36,12 @@ export const LAW_LINE = {
   confess: (s, e) => (e.idx !== s.playerIdx && (near(s, e.idx) || (e.town >= 0 && townHere(s) === e.town)) ? `${who(s, e.idx)} s'est dénoncé au guet : le remords était trop lourd.` : '')
 };
 
-// Une fois par bourg et par jour, en y entrant : ce que sa loi a de particulier (ce qui s'écarte de la coutume). Rend la ligne ou ''.
+// La première fois qu'il entre dans un bourg, puis seulement si sa loi a changé : ce que sa loi punit de particulier (ce qu'il risque ; le reste est au Livre). Rend la ligne ou ''.
 export function lawEnter(s, U) {
   const tn = townHere(s); if (tn === U.lt) return ''; U.lt = tn;
   if (tn < 0) return ''; U.lp = tn;
-  const seen = U.la || (U.la = {}); if (seen[tn] === s.day) return ''; seen[tn] = s.day;
-  const L = lawList(s, tn); if (!L.length) return '';
-  return `Loi ${placeName.of(tn)} : ${L.slice(0, 3).map((x) => lawWords(x.key, x.lvl)).join(' ; ')}.`;
+  const seen = U.la || (U.la = {}), L = lawList(s, tn).filter((x) => x.lvl > 0), line = L.length ? `Loi ${placeName.of(tn)} : ${L.slice(0, 3).map((x) => lawWords(x.key, x.lvl)).join(' ; ')}.` : '';
+  if (seen[tn] === line) return ''; seen[tn] = line; return line;
 }
 
 const h = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };

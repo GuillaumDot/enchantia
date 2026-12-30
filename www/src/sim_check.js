@@ -1,4 +1,5 @@
 // www/src/sim_check.js — Empreinte et invariants du monde (tests, soak), rendus par sim_core.js comme avant. Pur, ne modifie rien.
+import { ostCheck } from './ost.js';
 import { MATH_CAPS } from './data_world.js';
 import { getNpc } from './state.js';
 import { roomAt } from './interiors.js';
@@ -35,6 +36,6 @@ export function worldCheck(s) {
   if (alive < 40) return 'île dépeuplée : ' + alive + ' vivants';
   if (s.events.length > 4096) return 'file d\'événements non vidée : ' + s.events.length;
   const rk = s.w && s.w.rk ? realmCheck(s) : ''; if (rk) return 'royaume : ' + rk;
-  const zn = stepZones.check(s); if (zn) return 'zones : ' + zn;
+  const zn = stepZones.check(s); if (zn) return 'zones : ' + zn; const os = ostCheck(s); if (os) return 'osts : ' + os;
   return '';
 }

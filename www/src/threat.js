@@ -11,7 +11,7 @@ import { isCalm } from './interact_beast.js';
 import { beastTemper } from './beast_mood.js';
 import { tameKind } from './fauna.js';
 import { bloodScent } from './wounds.js'; import { mistAt } from './strait.js';
-import { isFeud, inParty } from './relations.js';
+import { isFeud, inParty, foes } from './relations.js';
 import { judge, JUDGE } from './judge.js'; import { initOf, opener, awareOf, INIT } from './initiative.js';
 import { sightOf, spot, moved, canHide, noticeR, speedOf } from './perceive.js'; import { strike } from './eco_hunt.js';
 import { roomAt } from './interiors.js'; import { hailOn, hailBegin, hailStep } from './hail_hero.js'; import { circleStep } from './mob_pack.js'; import { pursuers } from './pursuit.js'; // le brigand qui veut ta bourse te hèle avant d'attaquer
@@ -24,7 +24,7 @@ export const ST = { IDLE: 0, DOUBT: 1, ALERT: 2, CHASE: 3 };
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const isAdult = (n) => (n.ageLife & 7) >= 2;
 export const isThreat = (n, s, i) => !(s && isCalm(s, i)) && !!(n.bitFlags & FL.ALIVE) && !(n.bitFlags & (FL.ASLEEP | FL.FLEE)) && isAdult(n) &&
-  !!((n.bitFlags & FL.HOSTILE) || (s && isFeud(s, i)) || ((n.bitFlags & FL.BEAST) && (n.beastVar & 3) !== 3 && (!s || beastTemper(s, i, n) === 2))); // le cerf fuit ; loup, sanglier, ours selon leur tempérament (beast_mood.js)
+  !!((n.bitFlags & FL.HOSTILE) || (s && (isFeud(s, i) || foes.enemy(s, s.playerIdx, i))) || ((n.bitFlags & FL.BEAST) && (n.beastVar & 3) !== 3 && (!s || beastTemper(s, i, n) === 2))); // le cerf fuit ; loup, sanglier, ours selon leur tempérament (beast_mood.js)
 
 // Rayon de détection effectif : posture, nuit (-1), course (+2), neige sous les pieds (-1), bourse qui tinte (+1).
 export function detectionRadius(s, posture = 0, sprint = false) {
@@ -117,7 +117,7 @@ export function stepThreats(s, st, dt, sprint = false) {
   const H = sightOf(s, s.playerIdx), thm = s.thm; // les yeux du héros ; chacun l'entend et le voit avec ses propres sens (perceive.noticeR)
   let alert = 0, engage = -1, sur = false;
   for (let i = 0; i < s.npcCount; i++) {
-    if (i === s.playerIdx) continue;
+    if (i === s.playerIdx || (!th[i] && Math.max(Math.abs(s.dv.getInt16(i * 64 + 4, true) - p.gridX), Math.abs(s.dv.getInt16(i * 64 + 6, true) - p.gridY)) > THREAT.far)) continue; // la distance d'abord : le tempérament de chaque bête du monde coûtait 11 ms d'un coup, 4 fois par seconde
     const n = getNpc(s, i, N);
     if (!isThreat(n, s, i)) { const t0 = th[i]; if (t0 && t0.m === 'hail' && t0.h.r) hailStep(s, i, n, t0, cheb(n, p), p, dt, out); if (t0) delete th[i]; continue; } // payé, il se calme : l'issue du hèlement se dit encore
     let d = cheb(n, p), t = th[i], go = 0;
