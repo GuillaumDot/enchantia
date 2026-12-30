@@ -10,6 +10,7 @@ import { toolInHand } from './tool_hand.js';
 import { worksOf, workById, workAt, workOn, liveOf } from './works.js';
 import { siteJob, isOpenWork, haltOf, HALT_FR, lacks, dig, workPiece, spotsOf, stepWorks, MATS } from './work_crew.js';
 import { WBUILD } from './work_town.js';
+import { payCrew } from './site_life.js';
 
 export const HELP = Object.freeze({ hand: 5, reach: 2, tired: 220, wear: 3, sound: 8 }); // hand : minutes d'ouvrage par minute du héros ; reach : cases ; wear : fatigue par dizaine de minutes
 export const PART_FR = Object.freeze({ base: 'le pied des murs', post: 'les poteaux', plate: 'les sablières', truss: 'la charpente', wall: 'les murs', roof: 'la couverture', door: 'la porte' });
@@ -37,8 +38,8 @@ export function startHelp(s, id) {
   s.wt.help = null; return { ok: false, text: HALT_FR[h] || (lacks(s, q).length ? HALT_FR[['wood', 'plank', 'stone', 'wood'][lacks(s, q)[0]]] : 'Il n\'y a rien à faire ici pour l\'instant.') };
 }
 export function stopHelp(s, why = 'left') {
-  const H = helpOf(s); if (!H) return 0; if (H.r) siteJob.end(s, H.r); s.wt.help = null; const q = workById(s, H.id), pay = q && q.pay > 0 ? Math.min(q.pay, Math.floor((H.min / 60) * WBUILD.coin + 0.35)) : 0;
-  if (pay) { q.pay -= pay; setNpc(s, s.playerIdx, { copper: getNpc(s, s.playerIdx, N).copper + pay }); } s.events.push({ t: 'help_end', id: H.id, min: Math.round(H.min), pay, why, idx: s.playerIdx, tick: s.tick }); return pay;
+  const H = helpOf(s); if (!H) return 0; if (H.r) siteJob.end(s, H.r); s.wt.help = null; const q = workById(s, H.id), pay = payCrew.hand(s, q, Math.floor((H.min / 60) * WBUILD.coin + 0.35));
+  if (pay) { setNpc(s, s.playerIdx, { copper: getNpc(s, s.playerIdx, N).copper + pay }); } s.events.push({ t: 'help_end', id: H.id, min: Math.round(H.min), pay, why, idx: s.playerIdx, tick: s.tick }); return pay;
 }
 function pick(s, q, H) { const t = siteJob(s, s.playerIdx, 'mason', q); if (!t) { H.r = null; return null; } const k = t.kind === 'wset' ? t.k0 | 0 : 0; H.r = { idx: s.playerIdx, ...t, k, m: 0, active: false, help: 1 }; if (k) H.r.load = ''; return H.r; }
 

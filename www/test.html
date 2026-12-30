@@ -1751,7 +1751,7 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> bâtir et détruire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'work_use', 'work_wear', 'collapse', 'town_yard', 'yard_geo', 'yard_use', 'plot_hero', 'lanes', 'backyard', 'court_geo'); ALL.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'gfx_works', 'work_use', 'raise_fx', 'work_wear', 'collapse', 'fall_fx', 'town_yard', 'yard_geo', 'gfx_yard', 'yard_use', 'plot_hero', 'lanes', 'ui_plots', 'backyard', 'court_geo', 'gfx_draft');
+CORE.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'work_use', 'work_wear', 'collapse', 'town_yard', 'yard_geo', 'yard_use', 'plot_hero', 'lanes', 'backyard', 'court_geo', 'site_life'); ALL.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'gfx_works', 'work_use', 'raise_fx', 'work_wear', 'collapse', 'fall_fx', 'town_yard', 'yard_geo', 'gfx_yard', 'yard_use', 'plot_hero', 'lanes', 'ui_plots', 'backyard', 'court_geo', 'gfx_draft', 'site_life');
 Object.assign(EXPORTS, {
   frame_data: 'FRAME_DATA',
   frame: 'PARTS PIECE PHASES frameOf packState unpackState holds loose settle nextPieces',
@@ -1776,7 +1776,8 @@ Object.assign(EXPORTS, {
   ui_plots: 'renderPlots',
   backyard: 'COURT COURT_FR courtOfWork courtNear pickCourt stepCourtsDay stepCourts',
   court_geo: 'courtGeo',
-  gfx_draft: 'syncDraft' });
+  gfx_draft: 'syncDraft',
+  site_life: 'SLIFE hireOn payCrew closePay feedSites stepSites stepSitesDay' });
 // <<< bâtir et détruire
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -18870,6 +18871,30 @@ await test('Bâtir : le héros trace sa maison en marchant (façade à la rue, t
   s.day = q.d + 12; if (s.season === 1) s.season = 2; const c = M.backyard.courtOfWork(s, q); if (c) { const g = M.backyard.pickCourt(s, p, q); assert(g.ok && s.ext[p].inv.turnip > 0 && !M.backyard.pickCourt(s, p, q).ok, 'il cueille : ' + g.text); }
   // sans le sou, la matière ne vient plus ; et on le lit
   setNpc(s, p, { copper: 30 }); D = trace(); if (D.quote.ok) { const w = WH.traceOpen(s).q; setNpc(s, p, { copper: 0 }); w.g = 99; w.cw = 4; CR.advance(s, w, 144); assert(w.h === 'coin' && M.work_use.siteLine(s, w).includes('cuivre'), 'plus un cuivre : ' + w.h); }
+});
+await test('Vie du chantier : un tiers d\'avance puis la paie chaque soir, à la tâche, dans la poche des ouvriers ; caisse vide, c\'est la grève ; payés, ils reprennent ; le héros qui ne paie pas perd son équipe et sa parole', async () => {
+  const { s, p, hold, SM, EC } = await btWorld(), W = M.works, CR = M.work_crew, L = M.site_life, WT = M.work_town, PH = M.plot_hero, get = (i) => getNpc(s, i, {}).copper; W.worksOf(s).length = 0; delete s.wt.wkCrew;
+  const T = SM.SETTLEMENTS.find((t) => t.r > 0 && (EC.townOf(s, t.id) || {}).pop > 12 && M.plots.plotFor(s, t.id)), t = EC.townOf(s, T.id), fill = () => { t.g[EC.GOODS.indexOf('wood')] = 300; t.g[EC.GOODS.indexOf('plank')] = 300; M.town_yard.yardState(s, T.id)[0] = 300; }; t.c = 900; fill(); const q = WT.townHouse(s, T.id, true); assert(q && q.wg && q.pay === 900 - t.c && Math.abs(q.pay - q.wg[0] / 3) <= 1, 'un tiers d\'avance : ' + (q && q.pay));
+  const C = [...CR.crewOf(s)].filter((e) => e[1] === q).map((e) => e[0]); assert(C.length >= 3, 'une équipe'); const sum = () => C.reduce((a, i) => a + get(i), 0), eve = () => { s.minute = 1080; L.stepSites(s, 1); }, c0 = sum(), all = q.wg[0];
+  s.minute = 600; for (let i = 0; i < 3; i++) CR.advance(s, q, 200); eve(); const g1 = sum() - c0; assert(g1 > 0 && q.st === undefined, 'payés le soir même : ' + g1); eve(); assert(sum() - c0 === g1, 'pas deux fois');
+  t.c = 0; q.pay = 0; s.minute = 600; for (let i = 0; i < 3; i++) CR.advance(s, q, 200); M.state.drainSimEvents(s); eve(); assert(q.st === s.day && CR.haltOf(s, q) === 'pay' && M.state.drainSimEvents(s).some((e) => e.t === 'site' && e.k === 'strike'), 'caisse vide : la grève'); const n0 = M.frame.nextPieces.done(W.liveOf(s, q).F, W.liveOf(s, q).a); s.minute = 600; CR.advance(s, q, 400); assert(M.frame.nextPieces.done(W.liveOf(s, q).F, W.liveOf(s, q).a) === n0, 'plus une pièce');
+  t.c = 900; s.minute = 420; L.stepSites(s, 1); assert(q.st === undefined && !CR.haltOf(s, q), 'payés, ils reprennent'); for (let d = 0; d < 60 && q.d === undefined; d++) { fill(); delete q.h; s.minute = 600; CR.advance(s, q, 400); eve(); } L.feedSites(s, M.state.drainSimEvents(s)); assert(q.d !== undefined && !q.wg && !q.pay && Math.abs(sum() - c0 - all) <= 2, 'au bout du compte, tout le prix est dans leurs poches : ' + (sum() - c0) + ' / ' + all);
+  // le héros, mauvais payeur
+  W.worksOf(s).length = 0; delete s.wt.wkCrew; const T2 = SM.SETTLEMENTS.find((u) => u.r > 0 && M.plots.plotFor(s, u.id)), pl = M.plots.plotFor(s, T2.id), h = W.openWork(s, pl, { b: 1, o: p }); setNpc(s, p, { copper: 400 }); const r = PH.hireCrew(s, h.i); assert(r.ok && get(p) === 400 - PH.hireCrew.first(h.wg[0]) && r.text.includes('avance'), 'l\'avance : ' + r.text);
+  h.wg[3] = 30; h.pay = 0; setNpc(s, p, { copper: 0 }); eve(); assert(h.st === s.day && PH.heroPlots(s)[0].owe === 30, 'il leur doit 30'); setNpc(s, p, { copper: 12 }); assert(!PH.hireCrew.pay(s, h.i).ok && get(p) === 0 && h.st !== undefined, 'pas assez'); setNpc(s, p, { copper: 50 }); assert(PH.hireCrew.pay(s, h.i).ok && get(p) === 32 && h.st === undefined, 'réglé, ils reprennent');
+  h.wg[3] = 30; h.pay = 0; setNpc(s, p, { copper: 0 }); eve(); const m0 = M.memo.memOf(s).L.length; s.day += L.SLIFE.quit; s.minute = 420; L.stepSites(s, 1); assert(!h.cw && !h.wg && M.memo.memOf(s).L.length > m0 && M.memo.memOf(s).L.some((m) => m[1] === M.memo.MKEY.broke && m[2] === p), 'ils s\'en vont et s\'en souviennent');
+});
+await test('Vie du chantier : l\'homme épuisé sous la pluie finit par tomber, pas le charpentier reposé ; l\'orage couche une ferme nue ; la nuit, le plus pauvre vient au tas ; le voisinage s\'arrête devant la charpente', async () => {
+  const { s, p, hold, SM, EC } = await btWorld(), W = M.works, CR = M.work_crew, L = M.site_life, F0 = M.frame; W.worksOf(s).length = 0; delete s.wt.wkCrew;
+  const T = SM.SETTLEMENTS.find((t) => t.r > 0 && (EC.townOf(s, t.id) || {}).pop > 12 && M.plots.plotFor(s, t.id)), q = W.openWork(s, M.plots.plotFor(s, T.id), { b: 1, cw: 5 }), { F, a } = W.liveOf(s, q); hold(q.x + 12, q.y); q.g = F.n; const C = [...CR.crewOf(s)].filter((e) => e[1] === q).map((e) => e[0]), i = C.find((k) => CR.skillOf(M.livelihood.tradeOf(s, k, getNpc(s, k, {}), s.ext[k]), 'carpenter') === 1) ?? C[0];
+  const set = (k, n) => W.setPieces(s, q, [...Array(n).keys()].map((j) => F.off[k] + j), 3); set('base', F.len.base); set('post', F.len.post); if (F.stone) set('wall', F.len.wall); set('plate', F.len.plate); set('truss', F.len.truss);
+  const go = (n) => { let f = 0; for (let k = 0; k < n; k++) L.feedSites(s, [{ t: 'work_piece', id: q.i, k: 'truss', i: F.off.truss, by: i }]); for (const e of M.state.drainSimEvents(s)) if (e.t === 'site' && e.k === 'fall') f++; return f; }; s.weather = 0; setNpc(s, i, { fatigue: 40, hp: getNpc(s, i, {}).maxHp }); assert(go(12) === 0 && !q.rk, 'reposé, au sec : aucun risque');
+  const mates = s.react ? Object.values(s.react).filter((r) => r && r.act === 'gawk').length : 0; s.weather = 2; setNpc(s, i, { fatigue: 220 }); const hp = getNpc(s, i, {}).hp; assert(go(8) >= 1 && getNpc(s, i, {}).hp < hp && !CR.crewOf(s).has(i), 'épuisé sous la pluie : il tombe, sa journée est finie');
+  s.weather = 3; s.minute = 600; L.stepSites(s, 1); const lost = [...Array(F.len.truss).keys()].filter((k) => a[F.off.truss + k] < 2).length; assert(lost === 1 && F0.nextPieces(F, a).some((k) => F.part[k] === 'truss'), 'une ferme couchée, à relever : ' + lost); s.minute = 660; L.stepSites(s, 1); assert([...Array(F.len.truss).keys()].filter((k) => a[F.off.truss + k] < 2).length === 1, 'une par orage');
+  // la nuit : le plus proche des affamés sans le sou
+  s.weather = 0; for (let k = 0; k < s.npcCount; k++) if (k !== p && s.ext[k] && s.ext[k].town === q.t) setNpc(s, k, { copper: 40 }); q.m = [12, 0, 0, 0]; const N = [...Array(s.npcCount).keys()].filter((k) => k !== p && s.ext[k] && s.ext[k].town === q.t && !CR.crewOf(s).has(k) && !s.ext[k].go && !s.ext[k].follow && s.ext[k].cart === undefined && (getNpc(s, k, {}).ageLife & 7) >= 3 && getNpc(s, k, {}).bitFlags & FL.ALIVE && getNpc(s, k, {}).bitFlags & FL.CIVIL && !(getNpc(s, k, {}).bitFlags & (FL.PRISON | FL.HOSTILE)));
+  s.minute = L.SLIFE.night; L.stepSites(s, 1); assert(!N.some((k) => M.infiltrate.creepOf(s, k)), 'personne n\'a faim : personne ne vole'); setNpc(s, N[0], { copper: 0, hunger: 200, gridX: q.x + 8, gridY: q.y }); L.stepSites(s, 1); const j = M.infiltrate.creepOf(s, N[0]); assert(j, 'le plus pauvre se glisse vers le tas'); const l0 = ((s.ext[N[0]].inv || {}).log | 0); j.st = 'there'; s.minute++; L.stepSites(s, 1);
+  assert(q.m[0] === 12 - L.SLIFE.loot && s.ext[N[0]].inv.log === l0 + L.SLIFE.loot && !M.infiltrate.creepOf(s, N[0]), 'quatre bûches de moins au tas, dans ses bras'); assert(mates >= 1, 'des voisins regardent lever la charpente : ' + mates); q.d = s.day; q.bad = F.N; const k0 = M.entropy.lotKey(q), w0 = M.entropy.wearOf(s, k0); L.stepSitesDay(s); assert(M.entropy.wearOf(s, k0) > w0, 'posée par des bras sans métier, elle vieillit plus vite');
 });
 // <<< tests bâtir et détruire
 const ok = results.filter((r) => r[0]).length;

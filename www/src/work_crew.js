@@ -31,7 +31,7 @@ export const crewOpen = (s) => hourOf(s) >= CREW.from && hourOf(s) < CREW.to && 
 export function haltOf(s, q) {
   const L = liveOf(s, q), p = q.b && (q.g | 0) < L.F.n ? 'base' : nextPieces.phase(L.F, L.a); if (!p) return ''; if (s.weather === 3) return 'storm';
   if ((p === 'base' || (L.F.stone && (p === 'post' || p === 'wall'))) && airTemp(s) < 0) return 'frost'; // le mortier gèle avant de prendre
-  return q.h || '';
+  return q.st !== undefined ? 'pay' : q.h || ''; // q.st : la paie n'est pas venue (site_life.js)
 }
 export const HALT_FR = Object.freeze({ storm: 'L\'orage arrête le chantier.', frost: 'Il gèle : le mortier ne prendrait pas.', wood: 'On attend du bois.', plank: 'On attend des planches.', stone: 'On attend de la pierre.', coin: 'Plus un cuivre pour acheter la matière.', pay: 'L\'équipe n\'a pas été payée.' });
 export const isOpenWork = (s, q) => (q.b ? q.d === undefined : nextPieces.done(liveOf(s, q).F, liveOf(s, q).a) < 1);
@@ -67,7 +67,7 @@ export function dig(s, q, m) { const L = liveOf(s, q); L.dug = (L.dug || 0) + m;
 
 // Une heure d'équipe loin des yeux : tranchée, apports, pièces dans l'ordre. m : minutes de bras. Retourne les pièces posées.
 export function advance(s, q, m) {
-  const L = liveOf(s, q), D = PIECE[L.F.mat]; let n = 0; q.u = s.day; if (haltOf(s, q) && !q.h) return 0;
+  const L = liveOf(s, q), D = PIECE[L.F.mat]; let n = 0; q.u = s.day; if (haltOf(s, q) && (!q.h || q.st !== undefined)) return 0;
   if (q.b && (q.g | 0) < L.F.n) { const w = Math.min(m, (L.F.n - (q.g | 0)) * CREW.dig); dig(s, q, w); m -= w; }
   if (q.z) { m -= clearRubble.left(q) / BREAK.dig; clearRubble(q, 1e4); L.rev++; }
   for (let g = 0; g < 60 && m > 0; g++) {
@@ -106,7 +106,7 @@ export function crewOf(s) {
   const T = transientOf(s), C = T.wkCrew; if (C && C.d === s.day && C.n === worksOf(s).length) return C.m; const m = new Map(); T.wkCrew = { d: s.day, n: worksOf(s).length, m };
   for (const q of worksOf(s)) {
     if (!q.cw || !isOpenWork(s, q)) continue; const L = [];
-    for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.town !== q.t || m.has(i) || i === s.playerIdx || e.follow || e.go || e.cart !== undefined || e.jb !== undefined || e.bs !== undefined || !e.work) continue; const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || !(n.bitFlags & FL.CIVIL)) continue; const t = tradeOf(s, i, n, e), k = RANK[t]; if (k) L.push([k * 1000 - Math.hypot(n.gridX - q.x, n.gridY - q.y), i, t]); }
+    for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.town !== q.t || m.has(i) || i === s.playerIdx || e.follow || e.go || e.cart !== undefined || e.jb !== undefined || e.bs !== undefined || !e.work) continue; const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || !(n.bitFlags & FL.CIVIL) || n.hp < n.maxHp * 0.5) continue; const t = tradeOf(s, i, n, e), k = RANK[t]; if (k) L.push([k * 1000 - Math.hypot(n.gridX - q.x, n.gridY - q.y), i, t]); }
     L.sort((a, b) => b[0] - a[0] || a[1] - b[1]); const got = [], seen = new Set(); for (const o of L) if (got.length < q.cw && (o[2] === 'mason' || o[2] === 'logger') && !seen.has(o[2])) { seen.add(o[2]); got.push(o); } // d'abord un homme de chaque métier
     for (const o of L.sort((a, b) => (b[0] % 1000 + 1000) % 1000 - (a[0] % 1000 + 1000) % 1000)) if (got.length < q.cw && !got.includes(o)) got.push(o); for (const o of got) m.set(o[1], q);
   }
@@ -120,7 +120,7 @@ export function siteJob(s, i, trade, own = null) { // own : le chantier où le h
   if ((!own && !crewOpen(s)) || !s.w || !s.w.wk) return null; const n = getNpc(s, i, N), X = n.gridX, Y = n.gridY, mine = own || crewOf(s).get(i);
   for (const q of mine ? [mine] : []) {
     if (!isOpenWork(s, q) || cheb(X, Y, q.x, q.y) > CREW.near * 1.6) continue;
-    const W = crewAt(s, q), B = new Set(W.map((r) => (r.to || r).sx * 65536 + (r.to || r).sy)), L = liveOf(s, q), F = L.F, D = PIECE[F.mat]; if (W.length >= q.cw && !own) continue; const stop = haltOf(s, q); if (stop && stop !== q.h) continue;
+    const W = crewAt(s, q), B = new Set(W.map((r) => (r.to || r).sx * 65536 + (r.to || r).sy)), L = liveOf(s, q), F = L.F, D = PIECE[F.mat]; if (W.length >= q.cw && !own) continue; const stop = haltOf(s, q); if (stop && stop !== q.h && !(own && stop === 'pay')) continue;
     const [pile, depot] = spotsOf(s, q), at = (c, k) => ({ wk: q.i, x: c[0], y: c[1], sx: c[0], sy: c[1], kind: k });
     if (q.z && !(q.b && q.d === undefined)) { let o = null; for (let k = 0; k < F.n && !o && W.length < 4; k++) o = standFor(s, q, F.off.base + (k + i * 7) % F.n, 0, B); if (o) return { wk: q.i, pc: -1, live: () => !!q.z, kind: 'wclear', x: o[2], y: o[3], sx: o[0], sy: o[1], sk: 1 }; } // d'abord, déblayer
     if (q.b && (q.g | 0) < F.n) { const k = (q.g | 0) + W.filter((r) => r.kind === 'wdig').length, o = k < F.n && standFor(s, q, k, 0, B); if (o && W.length < 4) return { wk: q.i, pc: k, live: () => (q.g | 0) <= k, kind: 'wdig', x: o[2], y: o[3], sx: o[0], sy: o[1], sk: skillOf(trade, 'digger') }; }

@@ -13,6 +13,7 @@ import { worksOf, openWork, dropWork, liveOf, WORKS, DIR4 } from './works.js';
 import { CREW, isOpenWork, advance } from './work_crew.js';
 import { plotFor } from './plots.js';
 import { wornWork } from './work_wear.js';
+import { hireOn } from './site_life.js';
 
 // sites : chantiers ouverts à la fois sur l'île ; every : jours entre deux maisons d'un même bourg ; full : habitants d'une maison qui déborde ; worn : usure d'une maison habitée qui fait venir une équipe ;
 // coin : cuivres par heure de bras ; keep : cuivres par habitant que la caisse garde ; first : chantiers déjà commencés au premier jour, et leur avance (part des pièces déjà posées)
@@ -39,7 +40,7 @@ export function townHouse(s, tid, force = false) {
   const f = needOf(s, tid); if (!f && !force) return null; if (!force && vacantOf(s, tid).length) return null;
   const big = T.kind === 'city' || T.kind === 'town', P = plotFor(s, tid, 3, big ? 4 : 3); if (!P) { if (f && plotFor.lane) plotFor.lane(s, tid); return null; }
   const q = openWork(s, P, { b: 1, cw: Math.max(3, Math.min(CREW.hands, Math.round(t.pop / 6))) }); if (!q) return null; if (f) q.f = f.i;
-  const c = quoteWork(s, q).pay; if (!force && t.c - c < WBUILD.keep * t.pop) { dropWork(s, q); return null; } t.c -= c; q.pay = c; return q; // q.pay : la paie de l'équipe, mise de côté
+  const c = quoteWork(s, q).pay; if (!force && t.c - c < WBUILD.keep * t.pop) { dropWork(s, q); return null; } hireOn(s, q, c); return q; // un tiers d'avance, le reste chaque soir (site_life.js)
 }
 
 // Une maison du bourg à relever : celle, habitée, qui est la plus abîmée ; une équipe y passe, payée sur la caisse. Retourne l'ouvrage, ou null.
@@ -47,7 +48,7 @@ townHouse.mend = (s, tid) => {
   const T = SETTLEMENTS[tid], t = T && T.r > 0 ? townOf(s, tid) : null, L = s.w && s.w.lots; if (!t || !L || !(t.pop > 0) || worksOf(s).some((q) => q.t === tid && q.cw && isOpenWork(s, q) && !q.b)) return null;
   const H = new Set(); for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.town === tid && e.house && i !== s.playerIdx) H.add(e.house[0] * 4096 + e.house[1]); }
   let key = -1, bw = WBUILD.worn; for (const k in L) if (L[k] >= bw && H.has(+k)) { bw = L[k]; key = +k; } if (key < 0) return null;
-  const q = wornWork(s, key); if (!q || q.cw) return null; const c = quoteWork(s, q).pay; if (t.c - c < WBUILD.keep * t.pop) return null; t.c -= c; q.pay = c; q.cw = bw >= 100 ? 4 : 2; s.events.push({ t: 'work_mend', id: q.i, x: q.x, y: q.y, town: tid, tick: s.tick }); return q;
+  const q = wornWork(s, key); if (!q || q.cw) return null; const c = quoteWork(s, q).pay; if (t.c - c < WBUILD.keep * t.pop) return null; hireOn(s, q, c); q.cw = bw >= 100 ? 4 : 2; s.events.push({ t: 'work_mend', id: q.i, x: q.x, y: q.y, town: tid, tick: s.tick }); return q;
 };
 
 // Le foyer pour qui l'on a bâti prend possession des lieux (tap work_done).
@@ -71,6 +72,6 @@ export function stepTownBuild(s) {
 export function firstWorks(s) {
   if ((s.w && s.w.wk) || s.playerIdx < 0) return 0; const p = getNpc(s, s.playerIdx, N), px = p.gridX, py = p.gridY; let k = 0;
   const TT = SETTLEMENTS.filter((t) => t.r > 0 && (townOf(s, t.id) || {}).pop > 12).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py));
-  for (const T of TT.slice(0, WBUILD.first.length)) { const q = townHouse(s, T.id, true); if (!q) continue; for (let h = 0; h < 300 && nextPieces.done(liveOf(s, q).F, liveOf(s, q).a) < WBUILD.first[k]; h++) advance(s, q, 30); k++; }
+  for (const T of TT.slice(0, WBUILD.first.length)) { const q = townHouse(s, T.id, true); if (!q) continue; for (let h = 0; h < 300 && nextPieces.done(liveOf(s, q).F, liveOf(s, q).a) < WBUILD.first[k]; h++) advance(s, q, 30); hireOn.from(s, q); k++; }
   s.events = s.events.filter((e) => !/^work_/.test(e.t)); return k; // bâti avant l'arrivée du héros : il n'en a rien vu ni entendu
 }

@@ -34,7 +34,7 @@ function alarm(s, q) { // la charpente craque : qui est dessous ou contre le mur
   const R = s.react || (s.react = []), r = Math.max(q.w, q.p) / 2 + 2; for (let i = 0; i < s.npcCount; i++) {
     if (i === s.playerIdx) continue; const n = getNpc(s, i, N); if (cheb(n.gridX, n.gridY, q.x, q.y) > r || !(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.COMBAT | FL.PRISON | FL.FLEE)) continue;
     const dx = Math.sign(n.gridX - q.x) || 1, dy = Math.sign(n.gridY - q.y), far = Math.ceil(r) + 2; let c = null; for (const [a, b] of [[dx, dy], [dx, 0], [0, dy || 1], [-dx, dy], [dx, -dy]]) { const x = q.x + a * far, y = q.y + b * far; if ((a || b) && !s.blocked(x, y)) { c = [x, y]; break; } } if (!c) continue;
-    if (n.bitFlags & FL.ASLEEP) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); R[i] = { act: 'mourn', x: c[0], y: c[1], cx: q.x, cy: q.y, t: s.tick + BREAK.flee };
+    if (n.bitFlags & FL.ASLEEP) setNpc(s, i, { bitFlags: n.bitFlags & ~FL.ASLEEP }); R[i] = { act: 'gawk', x: c[0], y: c[1], cx: q.x, cy: q.y, t: s.tick + BREAK.flee };
   }
 }
 function drop(s, q, L, list, o) { // des pièces tombent pour de bon : gravats, blessés, bruit

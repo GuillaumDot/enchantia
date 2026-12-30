@@ -16,6 +16,7 @@ import { startHelp, siteLine, stopHelp, helpOf } from './work_use.js';
 import { yardStone } from './town_yard.js';
 import { YUSE } from './yard_use.js';
 import { traceStart } from './way_hero.js';
+import { SLIFE, hireOn, payCrew, closePay } from './site_life.js';
 import { lotKey } from './entropy.js';
 
 // w, p : largeurs et profondeurs possibles (cases) ; street : cases jusqu'à la rue ; land : cuivres la case de terrain, dans un bourg ; reach : d'où une équipe accepte de venir ; hands : ses bras ; mine : chantiers du héros à la fois
@@ -62,15 +63,18 @@ draw.buy = (s, q, j, n) => {
 };
 export function hireCrew(s, id) {
   const q = workById(s, id), p = s.playerIdx; if (!q || q.o !== p || !isOpenWork(s, q)) return { ok: false, text: '' }; if (q.cw) return { ok: false, text: 'Une équipe y est déjà.' }; if (townNear(q.x, q.y)[1] > HPLOT.reach) return { ok: false, text: 'Trop loin de tout bourg : personne ne viendra.' };
-  const pay = quoteWork(s, q).pay, n = getNpc(s, p, N); if (n.copper < pay) return { ok: false, text: `L'équipe demande ${pay} cuivres d'avance.` }; setNpc(s, p, { copper: n.copper - pay }); q.pay = (q.pay | 0) + pay; q.cw = HPLOT.hands; return { ok: true, text: `${HPLOT.hands} ouvriers y seront demain dès 7 h.` };
+  const all = quoteWork(s, q).pay, pay = hireCrew.first(all), n = getNpc(s, p, N); if (n.copper < pay) return { ok: false, text: `L'équipe demande ${pay} cuivres d'avance.` }; hireOn(s, q, all); q.cw = HPLOT.hands; return { ok: true, text: `${HPLOT.hands} ouvriers y seront dès 7 h. ${pay} cuivres d'avance, le reste chaque soir : garde ta bourse garnie.` };
 }
+hireCrew.first = (all) => Math.max(1, Math.round(all * SLIFE.first));
+// Régler ce qu'on doit à l'équipe : elle reprend ses outils.
+hireCrew.pay = (s, id) => { const q = workById(s, id), k = q && q.o === s.playerIdx ? payCrew(s, q) : 0; return k ? { ok: q.st === undefined, text: q.st === undefined ? `${k} cuivres : l'équipe reprend ses outils.` : `${k} cuivres, il en manque ${q.wg[3]}.` } : { ok: false, text: 'Plus un cuivre en poche.' }; };
 // Renoncer : le bourg reprend la matière posée ou au tas, à moitié prix ; le terrain retourne à l'herbe.
 export function leavePlot(s, id) {
   const q = workById(s, id), p = s.playerIdx; if (!q || q.o !== p || !q.b || q.d !== undefined) return { ok: false, text: '' }; const H = helpOf(s); if (H && H.id === id) stopHelp(s, 'left'); const { F, a } = liveOf(s, q), m = q.m.slice();
-  for (let i = 0; i < F.N; i++) if (a[i] >= 2) PIECE[F.mat][F.part[i]].cost.forEach((c, j) => { m[j] += c * 0.7; }); let due = q.pay | 0; const t = townOf(s, q.t);
+  for (let i = 0; i < F.N; i++) if (a[i] >= 2) PIECE[F.mat][F.part[i]].cost.forEach((c, j) => { m[j] += c * 0.7; }); const left = closePay(s, q); let due = left; const t = townOf(s, q.t);
   m.forEach((n, j) => { n = Math.floor(n); if (!n) return; due += Math.round(n * unit(s, q.t, j) * HPLOT.back); if (j === 2) yardStone(s, q.t, -n); else townTake(s, q.t, j === 1 ? 'plank' : 'wood', -n * (j === 3 ? 0.25 : 1)); });
-  const pay = Math.min(due, Math.floor((q.pay | 0) + (t ? t.c : 0))); if (t) t.c -= Math.max(0, pay - (q.pay | 0)); if (!dropWork(s, q)) return { ok: false, text: '' }; if (pay) setNpc(s, p, { copper: getNpc(s, p, N).copper + pay }); return { ok: true, text: `On démonte tout.${pay ? ` Le bourg rachète la matière : + ${pay} cuivres.` : ''}` };
+  const pay = Math.min(due, Math.floor(left + (t ? t.c : 0))); if (t) t.c -= Math.max(0, pay - left); if (!dropWork(s, q)) return { ok: false, text: '' }; if (pay) setNpc(s, p, { copper: getNpc(s, p, N).copper + pay }); return { ok: true, text: `On démonte tout.${pay ? ` Le bourg rachète la matière : + ${pay} cuivres.` : ''}` };
 }
-export const heroPlots = (s) => worksOf(s).filter((q) => q.o === s.playerIdx && q.b).map((q) => ({ q, open: q.d === undefined, line: q.d === undefined ? siteLine(s, q) : 'Achevée', pay: q.d === undefined && !q.cw ? quoteWork(s, q).pay : 0, spent: q.spent | 0 }));
+export const heroPlots = (s) => worksOf(s).filter((q) => q.o === s.playerIdx && q.b).map((q) => ({ q, open: q.d === undefined, line: q.d === undefined ? siteLine(s, q) : 'Achevée', pay: q.d === undefined && !q.cw ? quoteWork(s, q).pay : 0, owe: q.d === undefined && q.wg ? Math.max(0, q.wg[3]) : 0, strike: q.st !== undefined, spent: q.spent | 0 }));
 // La maison finie est à lui : l'acte, sans rien racheter.
 feedWorks.mine = (s, q) => { const D = s.w.deeds || (s.w.deeds = {}); D[lotKey({ x: q.x, y: q.y })] = s.day; if (q.o === s.playerIdx) s.events.push({ t: 'work_mine', id: q.i, x: q.x, y: q.y, town: q.t, idx: q.o, tick: s.tick }); return 1; };

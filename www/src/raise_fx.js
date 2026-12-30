@@ -63,12 +63,21 @@ function follow(app, s, H) {
 
 function toast(app, text) { const t = app.hud && app.hud.toast; if (!t || !text) return; t.textContent = text; t.classList.add('on'); clearTimeout(G.tt); G.tt = setTimeout(() => t.classList.remove('on'), 3200); }
 const WHY = { done: 'L\'ouvrage est fini.', wait: 'Plus rien à faire ici pour l\'instant.', tired: 'Tu ne tiens plus debout.', far: 'Tu t\'éloignes du chantier.', left: '', fight: '' };
+// Ce qui se passe sur un chantier (site_life.js), en une phrase : le tien où que tu sois, les autres si tu les vois.
+const near = (s, e) => { const n = getNpc(s, s.playerIdx, N); return Math.max(Math.abs(n.gridX - e.x), Math.abs(n.gridY - e.y)) < 24; }, who = (s, e) => (s.ext[e.idx] && s.ext[e.idx].name) || 'Un homme';
+const SITE = {
+  paid: (e) => (e.mine ? `Paie du soir : ${e.n} cuivre${e.n > 1 ? 's' : ''} à tes ouvriers.` : ''), strike: (e) => (e.mine ? `Tes ouvriers posent leurs outils : tu leur dois ${e.due} cuivres.` : 'la paie n\'est pas venue, l\'équipe pose ses outils.'),
+  back: (e) => (e.mine ? 'Tes ouvriers sont payés, ils reprennent.' : 'la paie est tombée, l\'équipe reprend.'), quit: (e) => (e.mine ? 'Tes ouvriers sont partis, et ils le diront.' : 'l\'équipe s\'en va.'), owed: (e) => `La maison est debout, mais il manque ${e.due} cuivres à tes ouvriers.`,
+  fall: (e, s) => `${who(s, e)} tombe du toit${e.wet ? ', le bois est trempé' : e.tired ? ', épuisé' : ''}.`, storm: () => 'le vent couche une ferme sans couverture.', theft: (e, s) => (e.seen ? `${who(s, e)} est surpris près du tas.` : ''),
+};
 export function feedWorksFx(app, ev) {
   const s = app.state, ctx = app.ctx; let k = 0; if (s.playerIdx < 0) return 0; k += feedFallFx(app, ev);
   for (const e of ev) {
     if (e.t === 'help_end') { if (app.move === G.mv) app.move = null; if (e.why !== 'left') toast(app, WHY[e.why] + (e.pay ? ` + ${e.pay} cuivre${e.pay > 1 ? 's' : ''}` : '')); if (e.why === 'done') hapticTap('success'); k++; continue; }
     if (e.t === 'work_creak') { const n = getNpc(s, s.playerIdx, N); if (Math.max(Math.abs(n.gridX - e.x), Math.abs(n.gridY - e.y)) < 6) toast(app, 'La charpente craque !'); continue; }
     if (e.t === 'yard' && e.k !== 'give' && e.k !== 'take') { const n = getNpc(s, s.playerIdx, N), T = SETTLEMENTS[e.town]; if (T && Math.hypot(n.gridX - T.x, n.gridY - T.y) < T.r + 30) toast(app, e.k === 'dry' ? `${T.name} : le front de la carrière est épuisé.` : `${T.name} : la carrière rouvre sur un nouveau front.`); k++; continue; }
+    if (e.t === 'site') { const w = SITE[e.k] && SITE[e.k](e, s); if (w && (e.mine || near(s, e))) { toast(app, (SETTLEMENTS[e.town] && !e.mine ? SETTLEMENTS[e.town].name + ' : ' : '') + w); if (/^(strike|quit|owed|fall|storm)$/.test(e.k)) hapticTap('warning'); } k++; continue; }
+    if (e.t === 'work_mine') { toast(app, 'Le faîtage est posé : la maison est à toi.'); hapticTap('success'); k++; continue; }
     if (!/^work_(piece|open|done|give|home|mend)$/.test(e.t)) continue; const n = getNpc(s, s.playerIdx, N), d = Math.max(Math.abs(n.gridX - e.x), Math.abs(n.gridY - e.y)); if (d > 44) continue; k++; const T = SETTLEMENTS[e.town], V = syncWorks.at(ctx, e.id);
     if (e.t === 'work_piece' && V && ctx.elemFx) { const p = syncWorks.point(V, e.i); spawnPuff(ctx.elemFx, 'dust', p.x, p.y, p.z, e.k === 'truss' || e.k === 'wall' ? 7 : 4, 0.7); if (e.by === s.playerIdx) hapticTap('light'); }
     if (e.t === 'work_open' && e.fresh) toast(app, `${T ? T.name + ' : on' : 'On'} trace une maison au cordeau.`); else if (e.t === 'work_mend') toast(app, `${T ? T.name + ' : une' : 'Une'} équipe vient relever une maison.`); else if (e.t === 'work_done') toast(app, e.fresh ? `${T ? T.name + ' : une' : 'Une'} maison neuve est debout.` : 'Les murs sont relevés.');
