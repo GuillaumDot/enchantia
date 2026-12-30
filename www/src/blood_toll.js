@@ -75,7 +75,7 @@ function tend(s, i) { // celui qui se rend se vide de son sang : on le panse
 
 // who vient de baisser les armes devant to : chacun, autour, réagit à ce qu'il a fait. Rend les paroles prévues [[qui, rôle, gravité]…].
 export function aftermath(s, who, to) {
-  const T = tollOf(s, who), n = getNpc(s, who, P), x = n.gridX, y = n.gridY, hero = who === s.playerIdx, Q = [], used = new Set([who, s.playerIdx]), put = (i, r, g) => { if (i >= 0 && !used.has(i) && Q.length < TOLL_B.max) { used.add(i); Q.push([i, r, g]); } };
+  const T = tollOf(s, who), n = getNpc(s, who, P), x = n.gridX, y = n.gridY, hero = who === s.playerIdx, Q = [], used = new Set([who, s.playerIdx]), put = (i, r, g) => { if (i >= 0 && !used.has(i) && !(s.ext[i] || E0).peer && Q.length < TOLL_B.max) { used.add(i); Q.push([i, r, g]); } };
   if (!alive(s, who)) return Q; setWield(s, who, 0); const bad = outlaw(getNpc(s, who, N)), at = placeAt(x, y), tn = at >= 0 ? at : ((s.ext[to] || E0).town ?? -1), W = witnesses(s, x, y, who, TOLL_B.see, who), foe = to >= 0 && outlaw(getNpc(s, to, N));
   const g = to >= 0 && isWatch(s, to) ? to : watchNear(s, who, -1, TOLL_B.see), hurt = tend(s, who);
   if (foe) { const m = T.L.find((v) => v[1] >= 2 && (s.ext[v[0]] || E0).grp !== undefined && s.ext[v[0]].grp === (s.ext[to] || E0).grp); if (m) put(to, 'band', m[1]); return Q; } // il s'est rendu à des brigands : eux aussi ont leurs blessés
@@ -91,7 +91,8 @@ export function aftermath(s, who, to) {
     if (gr >= 2) for (const j of kinOf(s, v)) if (W.includes(j) && !used.has(j)) { put(j, 'kin', gr); if (hero) addOpinion(s, j, TOLL_B.op[gr]); break; }
   }
   for (const j of W.filter((i) => !isWatch(s, i)).sort((a, b) => cheb(getNpc(s, a, N), n) - cheb(getNpc(s, b, V), n)).slice(0, TOLL_B.max)) {
-    if (used.has(j)) continue; if (bad && !T.sev) break; put(j, 'folk', T.sev); if (T.sev >= 2 && mettleOf(s, j).grit < METTLE.fear) { (s.react || (s.react = {}))[j] = { act: 'shelter', t: s.tick + 300 }; if (hero) addOpinion(s, j, -3); } // il se rend, mais on a vu ce qu'il sait faire
+    if (used.has(j) || (s.ext[j] || E0).peer) continue; if (bad && !T.sev) break; // un invité parle et bouge de lui-même
+    put(j, 'folk', T.sev); if (T.sev >= 2 && mettleOf(s, j).grit < METTLE.fear) { (s.react || (s.react = {}))[j] = { act: 'shelter', t: s.tick + 300 }; if (hero) addOpinion(s, j, -3); } // il se rend, mais on a vu ce qu'il sait faire
     if (Q.filter((q) => q[1] === 'folk').length >= 2) break;
   }
   return Q;

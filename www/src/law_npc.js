@@ -23,7 +23,7 @@ const MILD = { curfew: 1, magic: 1 }, OWN = /^(pious|loyal|stoic)$/;
 export const ACT_LAW = Object.freeze({ murder: 'blood', cruel: 'blood', kill_guard: 'blood', arson: 'blood', theft: 'theft', break_in: 'theft', rob: 'theft', extort: 'theft', assault: 'brawl', brawl: 'brawl', sacrilege: 'faith' });
 const cheb = (a, b) => Math.max(Math.abs(a.gridX - b.gridX), Math.abs(a.gridY - b.gridY));
 const inside = (s, i, n) => { const rt = s.rt && s.rt[i], rm = roomAt(n.gridX, n.gridY); return !!((rt && rt.in) || (rm && rm.in)); };
-export const isWatch = (s, i, n = getNpc(s, i, G)) => (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.HOSTILE)) === FL.ALIVE && n.faction === 1 && (((s.ext[i] || {}).cls ?? n.primaryDisc) & 7) === 0 && (n.ageLife & 7) >= 3;
+export const isWatch = (s, i, n = getNpc(s, i, G)) => !(s.ext[i] || {}).peer && (n.bitFlags & (FL.ALIVE | FL.ASLEEP | FL.HOSTILE)) === FL.ALIVE && n.faction === 1 && (((s.ext[i] || {}).cls ?? n.primaryDisc) & 7) === 0 && (n.ageLife & 7) >= 3;
 
 // Le garde du bourg tn le plus proche de i (éveillé, dehors, à LNPC.see) ; -1 si aucun ne le voit.
 export function watchNear(s, i, tn, r = LNPC.see) {

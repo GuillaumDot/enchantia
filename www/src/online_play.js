@@ -17,6 +17,7 @@ import { playAction } from './anim3d.js';
 import { showBark } from './npc_barks.js';
 import { faceToward } from './loco.js';
 import { bootSeed } from './boot.js';
+import { GALLOWS } from './law_rope.js';
 import { openRoom, roomCode, ROOM } from './online_room.js';
 import { openHost, closeHost, guestIn, guestOut, guestSweep, guestWalk, guestDo, stepGuests } from './online_host.js';
 import { packSnap, openSnap, packWorld, applyWorld, knownAt, mirrorTick } from './online_mirror.js';
@@ -72,6 +73,7 @@ export const netPlay = {
     const n = getNpc(s, s.playerIdx, P), at = where(s); if (s.net.fixed) { s.net.fixed = null; I.room.drop(); I.at = at; app.move = null; }
     if (at !== I.at && n.bitFlags & FL.ALIVE) { const a = I.at.split(',').map(Number); I.at = at; if (a[0] !== n.gridX || a[1] !== n.gridY) { if (n.bitFlags & FL.ASLEEP) setNpc(s, s.playerIdx, { bitFlags: n.bitFlags & ~FL.ASLEEP, posture: n.posture === 2 ? 0 : n.posture }); standUp(s, s.playerIdx); } I.room.walk(n.gridX, n.gridY, n.posture); }
     I.room.step(); if (app.talkIdx >= 0 && t - (I.held | 0) > NET.HOLD) { I.held = t; s.net.tell({ k: 'hold', idx: app.talkIdx }); }
+    const jail = !!(n.bitFlags & FL.PRISON); if (jail !== !!I.jail) { I.jail = jail; toast(app, jail ? held(s) : 'Te voilà libre.'); }
     if (!(n.bitFlags & FL.ALIVE) && !I.dead) { I.dead = true; app.dead = true; ended(app); }
   },
   feed(app, ev) { // l'ouvrage fini est dit à l'hôte ; un corps porté loin d'un coup ne traverse pas le pays
@@ -83,6 +85,7 @@ export const netPlay = {
   }
 };
 actInteract.peer = netPlay.talk;
+const held = (s) => { const d = ((s.ext[s.playerIdx] || {}).jl | 0) - s.day; return 'La garde t\'a pris. ' + (d >= GALLOWS.hold - 1 ? 'La corde t\'attend, sur la place.' : d > 0 ? `Te voilà en cellule, pour ${d > 1 ? d + ' jours' : 'un jour'}.` : 'Te voilà en cellule.'); }; // la même loi que pour les habitants (law_npc.js)
 
 const where = (s) => { const n = getNpc(s, s.playerIdx, P); return n.gridX + ',' + n.gridY + ',' + n.posture; }, redraw = (app) => { if (netPlay.onChange) netPlay.onChange(app); };
 function speak(app, i, k) { const q = NET.SAY[k], m = q && mesh(app, i); if (!m) return; const me = app.state.playerIdx; showBark(app.ctx.barks, m, q[0], false, 0, i === me ? -1 : me); if (!app.state.combat) playAction(m, q[1]); }

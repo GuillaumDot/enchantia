@@ -56,7 +56,8 @@ const led = (s) => { const T = bookMoot.tr(s); return T.led || (T.led = new Map(
 const seen = (s, x, y) => { if (s.playerIdx < 0) return false; const p = getNpc(s, s.playerIdx, {}); return Math.max(Math.abs(p.gridX - x), Math.abs(p.gridY - y)) <= NEAR; };
 function toCell(s, i, tn, days) {
   const n = getNpc(s, i, N), r = cellNear(tn), jailed = n.bitFlags & FL.PRISON; s.ext[i].jl = s.day + days;
-  if (jailed || !seen(s, n.gridX, n.gridY) || !r || !r.out) { npcSentence.jail(s, i, tn, days); return; }
+  if (jailed || s.ext[i].peer || !seen(s, n.gridX, n.gridY) || !r || !r.out) { // un invité ne se laisse pas mener : on l'y porte
+    npcSentence.jail(s, i, tn, days); return; }
   const at = Math.hypot(r.out[0] - n.gridX, r.out[1] - n.gridY) < 48 ? r.out : gate(tn, n); led(s).set(i, { x: at[0], y: at[1], end: bookMoot.clock(s) + SENTENCE.walk, cell: [tn, days] });
 }
 const gate = (tn, n) => { const T = SETTLEMENTS[tn], G = (T.gates || []).map((g) => [Math.round(g.x ?? g[0]), Math.round(g.y ?? g[1])]).filter((g) => Number.isFinite(g[0])); return G.length ? G.reduce((a, g) => (Math.hypot(g[0] - n.gridX, g[1] - n.gridY) < Math.hypot(a[0] - n.gridX, a[1] - n.gridY) ? g : a)) : [Math.round(T.x), Math.round(T.y + T.r)]; };
@@ -80,7 +81,7 @@ export function stepLed(s) {
 }
 // Pris sous les yeux du héros, il marche jusqu'à la geôle : on le remet où il était (at), et on l'y mène.
 stepLed.walk = (s, i, at, tn) => {
-  const n = getNpc(s, i, N), r = cellNear(tn), e = s.ext[i]; if (!(n.bitFlags & FL.PRISON) || !r || !r.out || !seen(s, at[0], at[1])) return false;
+  const n = getNpc(s, i, N), r = cellNear(tn), e = s.ext[i]; if (!(n.bitFlags & FL.PRISON) || e.peer || !r || !r.out || !seen(s, at[0], at[1])) return false;
   setNpc(s, i, { gridX: at[0], gridY: at[1], bitFlags: n.bitFlags & ~FL.PRISON }); delete e.go; toCell(s, i, tn, Math.max(1, e.jl - s.day)); return true;
 };
 stepLed.to = (s, i) => { const M = s._moot && s._moot.led, q = M && M.get(i); return q ? { x: q.x, y: q.y, fx: q.x, fy: q.y + 1 } : null; };

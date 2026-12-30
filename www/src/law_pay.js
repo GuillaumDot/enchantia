@@ -67,7 +67,7 @@ export function jailDay(s, busy = () => false) {
     const e = s.ext[i]; if (!e || e.jl === undefined || e.jl <= s.day || e.rope || i === s.playerIdx || busy(i)) continue;
     const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.PRISON)) !== (FL.ALIVE | FL.PRISON)) continue; const c = (e.jl - s.day) * PAY.bail, h = hash2D(i, s.day, s.seed ^ 0x9a1) >>> 0;
     if ((n.copper | 0) >= c * 2) { setNpc(s, i, { copper: n.copper - c }); townPay(s, e.town ?? -1, c); e.jl = s.day; s.events.push({ t: 'bailed', idx: i, c, tick: s.tick }); continue; } // il lui en reste : il préfère payer
-    if (e.jl - s.day > 1 && wary.test(traitsOf(s, i).temper.k) && h % PAY.dig === 0) { run.push(i); continue; }
+    if (e.jl - s.day > 1 && !e.peer && wary.test(traitsOf(s, i).temper.k) && h % PAY.dig === 0) { run.push(i); continue; }
     if (s.day & 1) e.jl--; // une journée de pierres sur deux
   }
   return run;

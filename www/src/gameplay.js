@@ -73,7 +73,7 @@ function pickAct(s, p, prev) {
     restSpot(s, p), findSignpost(s, p), findWellAction(s, p), findEnvAction(s, p), findGhostAction.ruin(s, p), jobAct(s, p), findTrain(s, p), ...findWorldObject.all(s, p)); // maison en feu, voleur, objet empoigné ou à bouger, rempart, porte et meubles, spectre, panneaux, dépouille, sommeil, ressource, ruine, coffre / porte / feu / tombe / tas au sol
   const hr = roomAt(p.gridX, p.gridY); if (hr && hr.lv) for (let k = 0; k < L.length; k++) { const t = L[k], q = !t || t.kind === 'room' ? null : t.idx !== undefined && t.idx >= 0 ? getNpc(s, t.idx, N) : t; if (q && Number.isFinite(q.gridX ?? q.x) && (!roomAt.on(hr, q.gridX ?? q.x, q.gridY ?? q.y) || furnAt.cut.line(p.gridX, p.gridY, q.gridX ?? q.x, q.gridY ?? q.y))) L[k] = null; } // d'un étage ou d'une cave, ni rien ni personne de la rue ou de derrière une cloison
   for (const it of L) if (it && !Number.isFinite(it.aim)) it.aim = Number.isFinite(it.x) ? aimAt(p, it.x, it.y) : it.dist;
-  if (net) for (let k = 0; k < L.length; k++) if (L[k] && (L[k].sub === 'steed' || !findInteraction.guest.test(L[k].kind))) L[k] = null;
+  if (net) for (let k = 0; k < L.length; k++) if (L[k] && (L[k].sub === 'steed' || findStair.is(L[k]) || !findInteraction.guest.test(L[k].kind))) L[k] = null;
   if (pickAct.all) return L.filter(Boolean); let top = pickTop(L, prev); if (!top) return null;
   if (!net && (top.kind === 'attack' || top.kind === 'talk')) { const sh = findShadow(s, top.idx); if (sh) return sh; } // tout contre quelqu'un qui ne t'a pas vu, caché : assommer, égorger (takedown.js)
   if (top.kind === 'attack' && npcPick.of(s, top.idx)) top = haltNpc.find(s, p) || top; // le voleur à sa serrure : l'interpeller (pick_halt.js)

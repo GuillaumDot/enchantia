@@ -1,6 +1,6 @@
 // www/src/law_hunt.js — L'habitant recherché, et l'homme qui se rend à la garde (pur, 0 DOM/Three/aléa). Qui tue loin des gardes n'est plus en cellule
 // par magie : le bourg sait, la garde cherche. Le garde qui le croise l'arrête ; le lendemain matin on vient le prendre chez lui ; le mauvais
-// cœur n'attend pas, il file la nuit chez les hors-la-loi. Arrêté, il se rend ou se bat, selon son cran. Une reddition n'efface rien : le brigand, le
+// cœur n'attend pas, il file la nuit chez les hors-la-loi (l'invité d'une île ouverte, ext.peer, décide pour lui). Arrêté, il se rend ou se bat, selon son cran. Une reddition n'efface rien : le brigand, le
 // fuyard, celui qui a versé le sang sans raison et qui baisse les armes devant un garde (ou devant le héros, un garde tout près) est pris vivant,
 // jugé devant le bourg, et s'il doit mourir, c'est sur la place. Le condamné repris n'a pas de second procès : la corde (law_rope.js).
 // État : ext.wtd = [crime (rang de trial_end.CRIMES), bourg, gravité (5 : déjà condamné à la corde), jour, victime] ; s._wt, s._cap transitoires.
@@ -83,7 +83,7 @@ export function stepHunt(s, clk) {
     if (!clk) { const R = s.react; for (const key in R) if (R[key] && R[key].tg === i && R[key].act === 'engage' && isWatch(s, +key)) { k += close(s, i, +key); break; } continue; }
     const g = watchNear(s, i, -1, HUNT.see); if (g >= 0 && !outlaw(n)) { k += close(s, i, g); continue; } // le brigand, lui, se bat déjà avec la garde (npc_react.js)
     if (!hour || outlaw(n)) continue;
-    if (s.minute === HUNT.night && soulOf(s, i) <= SOUL.bad && w[2] < GALLOWS.doomed) { const was = w.slice(); escape(s, i, { i: 0, k: 'flee', t: w[1], c: w[0], l: w[2] }); s.ext[i].wtd = was; continue; }
+    if (s.minute === HUNT.night && !e.peer && soulOf(s, i) <= SOUL.bad && w[2] < GALLOWS.doomed) { const was = w.slice(); escape(s, i, { i: 0, k: 'flee', t: w[1], c: w[0], l: w[2] }); s.ext[i].wtd = was; continue; }
     if (s.minute === HUNT.dawn && s.day > w[3]) { let b = -1; for (let j = 0; j < s.npcCount && b < 0; j++) if ((s.ext[j] || {}).town === w[1] && isWatch(s, j)) b = j; if (b >= 0 || seatOf(s, w[1]) >= 0) k += arrest(s, i, b, w[1]) ? 1 : 0; } // on vient le prendre chez lui
   }
   return k;

@@ -13,6 +13,9 @@ import { cartsOf } from './caravan.js';
 import { stepHeroWork } from './work_hero.js';
 import { stepWork } from './work_act.js';
 import { openSock } from './online_sock.js';
+import { realX } from './fold.js';
+import { surfX } from './under.js';
+import { setLevel } from './levels.js';
 
 const FL = MATH_CAPS.FLAGS, ST = 64, N = {}, P = {}, read = openSock.read, plain = (o) => { if (o && typeof o === 'object') for (const k in o) { const v = o[k]; if (typeof v === 'string') { if (/[<>]/.test(v)) o[k] = v.replace(/[<>]/g, ''); } else if (typeof v === 'object') plain(v); } return o; };
 // see : cases autour d'un invité où tout lui est dit ; room : signes d'un message ; piece : signes d'un morceau de la partie ; ev : faits par
@@ -23,33 +26,35 @@ const SAYS = new Set(('scuffle death down hit miss sever yield alarm rout growl 
   'pilfer pilfer_cry pilfer_end pilfer_miss blood_seen stoop seek hail use equip gear move_obj heft tote drop crafted work_hit work_end felled mind_end patience cart_stop cart_break').split(' ')); // ce qui se voit ou s'entend de n'importe qui ; le reste n'appartient qu'au héros de l'hôte
 const OWN = /^(follow|tamed|order|hired|quest|mate)$/; // à la suite de l'hôte, pas de l'invité
 
+const flat = (x) => realX(surfX(x)), lvOf = (s) => (s.settings && s.settings.lvl) || 0; // la case du jour : qui monte à l'étage ou descend à la mine, tout près, est toujours dit ; le niveau montré par l'hôte (levels.js)
 const b64 = (u) => { let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(t); };
 const unb = (t) => { const b = atob(t), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 const json = (o) => { try { return JSON.stringify(o, (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v)); } catch (e) { return ''; } };
 const rtJson = (r) => (r ? json(RT.map((k) => (r[k] === undefined || typeof r[k] === 'object' ? 0 : r[k]))) : ''), pileJson = (p) => json({ ...p, taken: undefined });
 
 export function packSnap(s, i) { const t = b64(exportSaveFile(s)), n = Math.ceil(t.length / MIRROR.piece); return Array.from({ length: n }, (_, k) => ({ k, n, d: t.slice(k * MIRROR.piece, (k + 1) * MIRROR.piece), ...(k === n - 1 ? { me: i, rt: (s.rt || []).map((r, j) => (r ? [j, rtJson(r)] : 0)).filter((q) => q && s.dv.getUint32(q[0] * ST + 32, true) & FL.ALIVE && close(s, q[0], i)) } : null) })); }
-const close = (s, a, b) => { const n = getNpc(s, a, N), p = getNpc(s, b, P); return Math.max(Math.abs(n.gridX - p.gridX), Math.abs(n.gridY - p.gridY)) <= MIRROR.see; };
+const close = (s, a, b) => { const n = getNpc(s, a, N), p = getNpc(s, b, P); return Math.max(Math.abs(flat(n.gridX) - flat(p.gridX)), Math.abs(n.gridY - p.gridY)) <= MIRROR.see; };
 export async function openSnap(L) {
   if (!L.length || L.length !== L[0].n) return null; let s = null; try { s = await importSaveFile(unb(L.map((m) => m.d).join(''))); } catch (e) { return null; }
   const last = L[L.length - 1]; if (!s || !(last.me >= 0 && last.me < s.npcCount)) return null;
   for (const o of [s.ext, s.structures, s.w, s.squad]) plain(o); s.playerIdx = last.me; s.rt = []; for (const [i, t] of last.rt || []) setRt(s, i, t); for (let i = 0; i < s.npcCount; i++) if (i !== last.me) mine(s.ext[i]); delete s.ext[last.me].aw;
-  s.fog.fill(0); if (s.fogx) s.fogx.clear(); if (s.pins) s.pins.length = 0; s.quests = []; s.guide = { herb: 0, beast: 0, fauna: 0 }; s.combat = null; delete s.keep; return s; // sa carte est blanche, son carnet vide
+  s.fog.fill(0); if (s.fogx) s.fogx.clear(); if (s.pins) s.pins.length = 0; s.quests = []; s.soc = undefined; s.arrest = null; s.net = { age: 0 }; s.guide = { herb: 0, beast: 0, fauna: 0 }; s.combat = null; delete s.keep; return s; // sa carte est blanche, son carnet vide, et les dettes de son hôte devant la loi ne sont pas les siennes
 }
 function mine(e) { if (e) for (const k in e) if (OWN.test(k)) delete e[k]; return e; }
 
 // Ce que chaque invité sait déjà (une seule mémoire pour tous : un message va à tout le salon).
-export function knownAt(s) { const B = { rec: new Map(), ext: new Map(), rt: new Map(), st: s.structures.map(json), ed: new Map(s.grid.edits), gnd: new Map([...groundOf(s)].map(([k, p]) => [k, pileJson(p)])), cart: cartsOf(s).map(json), door: '', c: '' }; for (let i = 0; i < s.npcCount; i++) { B.rec.set(i, rec(s, i).slice()); B.ext.set(i, extJson(s, i)); } return B; }
+export function knownAt(s) { const B = { rec: new Map(), ext: new Map(), rt: new Map(), st: s.structures.map(json), ed: new Map(s.grid.edits), gnd: new Map([...groundOf(s)].map(([k, p]) => [k, pileJson(p)])), cart: cartsOf(s).map(json), door: '', c: '', lv: json(lvOf(s)) }; for (let i = 0; i < s.npcCount; i++) { B.rec.set(i, rec(s, i).slice()); B.ext.set(i, extJson(s, i)); } return B; }
 const rec = (s, i) => new Uint8Array(s.npcBuf, i * ST, ST), extJson = (s, i) => (s.ext[i] ? json(s.ext[i]) : '');
 const blank = () => ({ rec: new Map(), ext: new Map(), rt: new Map(), st: [], ed: new Map(), gnd: new Map(), cart: [], door: '', c: '' });
 
 export function packWorld(s, ev = []) {
-  const H = s.host; if (!H || !H.ids.size) return null; const B = H.base || (H.base = blank()), eye = [...H.ids.values()].map((G) => { const n = getNpc(s, G.i, N); return [n.gridX, n.gridY]; });
-  const m = {}; let left = MIRROR.room; const far = (x, y) => { let d = 1e9; for (const q of eye) d = Math.min(d, Math.max(Math.abs(q[0] - x), Math.abs(q[1] - y))); return d; };
+  const H = s.host; if (!H || !H.ids.size) return null; const B = H.base || (H.base = blank()), eye = [...H.ids.values()].map((G) => { const n = getNpc(s, G.i, N); return [flat(n.gridX), n.gridY]; });
+  const m = {}; let left = MIRROR.room; const far = (x, y) => { let d = 1e9; x = flat(x); for (const q of eye) d = Math.min(d, Math.max(Math.abs(q[0] - x), Math.abs(q[1] - y))); return d; };
   const put = (k, v, n) => { if (left < n) return false; left -= n; (m[k] || (m[k] = [])).push(...(Array.isArray(v) && k === 'mv' ? v : [v])); return true; };
   for (const G of H.ids.values()) if (G.fix) { G.fix = false; const n = getNpc(s, G.i, N); put('fix', [G.i, n.gridX, n.gridY, n.posture], 24); H.dirty.add(G.i); }
   for (const i of H.dirty) { B.ext.delete(i); B.rec.delete(i); } H.dirty.clear();
   if (H.wipe) { const [x, y] = H.wipe; H.wipe = null; m.wipe = []; for (let j = -3; j <= 3; j++) for (let k = -3; k <= 3; k++) { const q = ekey(x + k, y + j); m.wipe.push([x + k, y + j, s.grid.edits.has(q) ? s.grid.edits.get(q) : -1]); B.gnd.delete(q); } B.st = []; left -= 900; } // un geste refusé : les alentours sont redits
+  const lv = json(lvOf(s)); if (lv !== B.lv) { B.lv = lv; m.lv = lvOf(s); }
   const L = []; for (let i = 0; i < s.npcCount; i++) { const d = far(s.dv.getInt16(i * ST + 4, true), s.dv.getInt16(i * ST + 6, true)); if (d <= MIRROR.see || i === s.playerIdx || (s.ext[i] && s.ext[i].peer)) L.push([d, i]); } L.sort((a, b) => a[0] - b[0]);
   for (const [, i] of L) {
     const u = rec(s, i), o = B.rec.get(i); let dif = !o, pos = false; if (o) for (let k = 0; k < ST && !dif; k++) if (u[k] !== o[k]) { if (k > 3 && k < 8) pos = true; else dif = true; }
@@ -70,7 +75,7 @@ function setRt(s, i, t) { const a = t ? read(t) : null, n = getNpc(s, i, N); if 
 const inPlace = (o, t) => { const q = read(t); for (const k in o) if (!(k in q)) delete o[k]; return Object.assign(o, q); }; // l'écran tient déjà cet objet : on le met à jour sur place
 export function applyWorld(s, m) { // rien ne casse la partie : un message abîmé est laissé là
   const R = s.net, me = s.playerIdx, ev = s.events, far = (i, x, y) => { const n = getNpc(s, i, N); return Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) > MIRROR.jump; }; if (!m || !Array.isArray(m.c)) return false; R.age = 0;
-  const [minute, day, weather, season, year, count, sub, carts, built] = m.c, dt = day * 1440 + minute - (s.day * 1440 + s.minute); if (Math.abs(dt) > 1) { s.minute = minute; s.day = day; s.sub = sub; } s.weather = weather; s.season = season; s.year = year;
+  if (m.lv !== undefined) setLevel.show(s, m.lv || null); const [minute, day, weather, season, year, count, sub, carts, built] = m.c, dt = day * 1440 + minute - (s.day * 1440 + s.minute); if (Math.abs(dt) > 1) { s.minute = minute; s.day = day; s.sub = sub; } s.weather = weather; s.season = season; s.year = year;
   for (; s.npcCount < Math.min(count, s.cap); s.npcCount++) { rec(s, s.npcCount).fill(0); setNpc(s, s.npcCount, { entityId: s.npcCount + 1 }); }
   const pos = (i, x, y) => { if (i === me) return; if (far(i, x, y)) ev.push({ t: 'peer_jump', idx: i }); setNpc(s, i, { gridX: x, gridY: y }); };
   for (const [i, t] of m.rec || []) { if (!(i < s.npcCount)) continue; const n = getNpc(s, i, P), was = n.bitFlags, x = n.gridX, y = n.gridY, po = n.posture, u = unb(t); if (u.length !== ST) continue; const jump = far(i, new DataView(u.buffer).getInt16(4, true), new DataView(u.buffer).getInt16(6, true));

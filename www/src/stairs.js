@@ -14,6 +14,7 @@ const why = (s, p) => (s.combat ? 'Pas en plein combat !' : p.bitFlags & FL.PRIS
 
 // Sur la marche même, l'escalier passe avant les gens d'à côté (rien d'autre à y faire) ; à une case, il vaut une porte.
 export function findStair(s, p) {
+  if (s.net) return null; // invité d'une île ouverte : une maison ne montre qu'un niveau, celui de son hôte ; il le suit (levels.js)
   const r = roomAt(p.gridX, p.gridY), c = r && r.stair; if (!c || !roomAt.on(r, p.gridX, p.gridY)) return null;
   const d = Math.max(Math.abs(c.x - p.gridX), Math.abs(c.y - p.gridY)); if (d > 1 || (d && furnAt.cut(p.gridX, p.gridY, c.x, c.y)) || why(s, p)) return null;
   const up = has(s, r, r.lv + 1), dn = has(s, r, r.lv - 1), k = r.lv < 0 || (up && r.lv === 0) || !dn ? r.lv + 1 : r.lv - 1, it = { kind: 'room', sub: k > r.lv ? UP : DOWN, label: k > r.lv ? 'Monter' : 'Descendre', name: nameOf(r, k), rid: r.id, id: 'st' + r.id, x: c.x, y: c.y, dist: d, tier: d ? PRIO.door : PRIO.held }; // debout sur la marche, l'escalier passe devant les meubles
@@ -42,7 +43,7 @@ findStair.den = null; findStair.hole = null; findStair.busy = null; // posé par
 
 // { ok, text } ; opt : stup | stdn, le choix au menu.
 export function useStair(s, idx, it, opt) {
-  const r = roomById(it.rid), p = getNpc(s, idx, N), c = r && r.stair; if (!c || !roomAt.on(r, p.gridX, p.gridY) || Math.max(Math.abs(c.x - p.gridX), Math.abs(c.y - p.gridY)) > 1) return { ok: false, text: 'Trop loin de l\'escalier.' };
+  const r = roomById(it.rid), p = getNpc(s, idx, N), c = r && r.stair; if (idx !== s.playerIdx || !c || !roomAt.on(r, p.gridX, p.gridY) || Math.max(Math.abs(c.x - p.gridX), Math.abs(c.y - p.gridY)) > 1) return { ok: false, text: 'Trop loin de l\'escalier.' };
   const no = why(s, p); if (no) return { ok: false, text: no };
   if (opt === HOLE) return findStair.hole && findStair.hole(s, r) ? findStair.hole.use(s, idx, r) : { ok: false, text: '' };
   const k = r.lv + ((opt || it.sub) === UP ? 1 : -1); return has(s, r, k) && setLevel.climb(s, r, k) ? { ok: true, text: nameOf(r, k), lv: k } : { ok: false, text: 'L\'escalier ne va pas plus loin.' };

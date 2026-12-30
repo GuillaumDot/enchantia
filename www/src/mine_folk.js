@@ -75,7 +75,7 @@ export function stepDwell(s, fateOf) {
   for (let i = 0; i < s.npcCount; i++) {
     if (s.dv.getInt16(i * 64 + 4, true) >= UNDER.EDGE || i === s.playerIdx) continue; const n = getNpc(s, i, N), e = s.ext[i] || {}; if (!(n.bitFlags & FL.ALIVE) || e.follow || e.tamed) continue;
     if (n.bitFlags & FL.BEAST) { const h = Math.min(n.hunger, DWELL.full), t = Math.min(n.thirst, DWELL.wet); if (h !== n.hunger || t !== n.thirst) setNpc(s, i, { hunger: h, thirst: t }); }
-    if (e.grp !== undefined || e.pit !== undefined) { const U = mineAt(s, n.gridX, n.gridY); if (U) live.add(U.key); }
+    if (e.grp !== undefined || e.pit !== undefined || e.peer) { const U = mineAt(s, n.gridX, n.gridY); if (U) live.add(U.key); }
   }
   if (first) return 0; s.czi = null;
   for (const U of ugOf(s).list) {

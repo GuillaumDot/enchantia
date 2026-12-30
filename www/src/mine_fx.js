@@ -25,7 +25,7 @@ export function mineFx(app, it) {
   const no = useMine.no(s, s.playerIdx, it); if (no) { say(app, no); return ''; } // refusé : on le dit, l'écran ne noircit pas
   const t = performance.now(), U = ugOf(s).by.get(it.key); if (t - (app.mineT || -1e9) < HOLD) return ''; app.mineT = t;
   const pass = () => { const q = stepTwin.cross(app, U, () => useMine(s, s.playerIdx, it)); if (q.ok) { app.move = null; stepMineGfx(app, 0); } say(app, q.text); return q; }; // la galerie est là dans la même image
-  const up = it.sub === 'up', m = up || it.sub === 'down' ? app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId) : null; if (!m) { pass(); return ''; }
+  const up = it.sub === 'up', m = up || it.sub === 'down' ? app.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId) : null; if (!m || s.net) { pass(); return ''; } // invité : l'hôte l'a déjà fait passer, le corps ne traîne pas sur l'échelle
   const c = shaftOf(U, up ? 2 : 1), [ix, iy] = U.m.in, at = (d, h) => [c[0] * 2 + ix * d, c[1] * 2 + iy * d, h], pts = [at(-0.9, 0), at(0.1, 0), at(0.1, 1), at(-0.9, 1)]; // l'échelle est au bord du trou, du côté du fond (gfx_mine_kit.js)
   stairWalk(app, m, { pts: up ? pts : pts.reverse(), H: stepTwin.rung, up, yaw: Math.atan2(ix, iy) }, pass); return '';
 }

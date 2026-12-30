@@ -71,7 +71,7 @@ function strays(s, px, py, pk) {
   const here = pk ? mineAt(s, px, py) : null, C = s.ugc; let k = 0;
   for (let i = 0; i < s.npcCount; i++) {
     if (s.dv.getInt16(i * 64 + 4, true) >= UNDER.EDGE || i === s.playerIdx) continue; const n = getNpc(s, i, N), e = s.ext[i] || {}; // d'abord la case : presque tout le monde est au jour
-    if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.BEAST | FL.DEAD) || e.follow || e.tamed || e.pit !== undefined || (C && C.of.has(i))) continue; const U = mineAt(s, n.gridX, n.gridY); if (!U || U === here) continue;
+    if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & (FL.BEAST | FL.DEAD) || e.follow || e.tamed || e.peer || e.pit !== undefined || (C && C.of.has(i))) continue; const U = mineAt(s, n.gridX, n.gridY); if (!U || U === here) continue;
     const o = mouthOf(s, U), c = landing(s, i, o[0], o[1]); setNpc(s, i, { gridX: c[0], gridY: c[1] }); if (s.rt && s.rt[i]) s.rt[i] = null; k++;
   }
   return k;

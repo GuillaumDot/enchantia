@@ -34,7 +34,7 @@ function wayBy(app, P, id, q, up, k) {
 // it : le geste de findWardAction ('up', ou 'top' avec opt 'w_down'). Rend ce qu'il y a à dire tout de suite ; '' : il est en route. push : pris en poussant.
 export function wardStair(app, it, opt, say, push) {
   const s = app.state, i = s.playerIdx, up = it.sub === 'up', go = () => useWard(s, i, it, opt), m = app.ctx && app.ctx.entityMeshes.get(getNpc(s, i, N).entityId);
-  if (stairWalk.busy(app)) { stairWalk.go(app); return ''; } if (!m || typeof document === 'undefined') return go().text;
+  if (stairWalk.busy(app)) { stairWalk.go(app); return ''; } if (!m || s.net || typeof document === 'undefined') return go().text; // invité : l'hôte le met en haut tout de suite, le corps suit
   const no = up ? useWard.halt(s, i, it) : ''; if (no) return no;
   const u = upOf(s, i), id = it.p, P = postsOf(s, id), q = up ? it.post : exitOf(s, P, u), W = q && wayBy(app, P, id, q, up, u ? u.k : -1); if (!W) return go().text;
   W.push = push; W.back = () => ({ ok: up ? goDown(s, i) : goUp(s, i, id, q) }); if (!up) stepRampartFx.drop(app, m);
@@ -47,7 +47,7 @@ function exitOf(s, P, u) {
 }
 // Le stick pousse vers (dx, dy) sans pouvoir avancer : vers les marches depuis leur pied, vers la ville depuis le haut. { it, opt } ou null.
 export function bumpWard(s, i, dx, dy) {
-  if (!s.wd || s.combat) return null; const p = getNpc(s, i, N), x = p.gridX, y = p.gridY, u = upOf(s, i), l = Math.hypot(dx, dy) || 1, aim = (a, b) => (dx * a + dy * b) / l / (Math.hypot(a, b) || 1) > AIM;
+  if (!s.wd || s.combat || s.net) return null; const p = getNpc(s, i, N), x = p.gridX, y = p.gridY, u = upOf(s, i), l = Math.hypot(dx, dy) || 1, aim = (a, b) => (dx * a + dy * b) / l / (Math.hypot(a, b) || 1) > AIM;
   if (!u) { const it = findWardAction(s, p); if (!it || it.sub !== 'up') return null; const q = it.post, t = q.k === 'tower' ? q.top : q.acc.foot, w = q.acc ? outward(q.acc) : null; return aim(t[0] - x, t[1] - y) || (w && aim(w[0], w[1])) ? { it, opt: '' } : null; } // vers le pied des marches, ou droit contre le mur qui les porte
   const P = postsOf(s, u.p), q = exitOf(s, P, u), it = { kind: 'ward', sub: 'top', p: u.p, x, y }; if (!q) return null;
   if (q.k === 'tower') return aim(q.x - x, q.y - y) ? { it, opt: 'w_down' } : null;

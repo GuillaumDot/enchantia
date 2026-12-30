@@ -44,7 +44,7 @@ export function passDrain(s, i, q, k) {
   if (i !== s.playerIdx) s.events.push({ t: 'drain_hop', idx: i, k, q: q.id, x: q.x, y: q.y, tick: s.tick }); return z;
 }
 function through(s, idx, q, k) { // le héros, et qui le suit
-  const near = useMine.train(s, idx, k === 'in'), z = passDrain(s, idx, q, k); if (s.squad && idx === s.playerIdx) { s.squad.tr = null; s.squad.fk = ''; } for (const i of near) passDrain(s, i, q, k); if (k === 'out') useMine.train.back(s);
+  const near = useMine.train(s, idx, k === 'in'), z = passDrain(s, idx, q, k); if (s.squad && idx === s.playerIdx) { s.squad.tr = null; s.squad.fk = ''; } for (const i of near) passDrain(s, i, q, k); if (k === 'out' && idx === s.playerIdx) useMine.train.back(s);
   s.events.push({ t: 'drain_go', idx, k, q: q.id, x: z[0], y: z[1], tick: s.tick }); return z;
 }
 export function walkIn(s, idx, q) {
