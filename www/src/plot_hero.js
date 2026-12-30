@@ -43,7 +43,7 @@ const unit = (s, tid, j) => (j === 2 ? YUSE.stone : goodPrice(s, tid, GOODS.inde
 export function quoteHome(s, H) {
   if (!H.plan) return { ok: false, text: WHY.taken }; const q = H.plan, F = frameOf(q.k, q.w, q.p, q.c), a = new Uint8Array(F.N), [T, far] = townNear(q.x, q.y), bill = nextPieces.bill(F, a).map(Math.ceil); let min = F.n * 10;
   for (let i = 0; i < F.N; i++) { const D = PIECE[F.mat][F.part[i]]; min += D.min * D.hands; } const land = far < PLOT.out ? Math.round(q.w * q.p * HPLOT.land) : 0, mat = Math.round(bill.reduce((n, c, j) => n + c * unit(s, T.id, j), 0));
-  const o = { ok: H.ok, text: WHY[H.why] || '', min, bill, mat, land, town: T.id, far }; if (!o.ok) return o; if (worksOf(s).filter((w) => w.o === s.playerIdx && isOpenWork(s, w)).length >= HPLOT.mine) return { ...o, ok: false, text: 'Finis d\'abord ce que tu as commencé.' };
+  const o = { ok: H.ok, text: WHY[H.why] || '', min, bill, mat, land, town: T.id, far }; if (!o.ok) return o; if (worksOf(s).filter((w) => w.o === s.playerIdx && isOpenWork.raw(w)).length >= HPLOT.mine) return { ...o, ok: false, text: 'Finis d\'abord ce que tu as commencé.' };
   if (land > getNpc(s, s.playerIdx, N).copper) return { ...o, ok: false, text: `Le terrain coûte ${land} cuivres.` };
   return { ...o, say: `${q.w} × ${q.p} cases · ${bill[0]} poutres, ${bill[1]} planches, ${bill[2]} pierres (${mat} c au bourg) · ${Math.round(min / 60)} h d'ouvrage${land ? ` · terrain ${land} c` : ''}` };
 }
@@ -58,7 +58,7 @@ traceStart.house = { // le tracé en marchant (way_hero.js) : même corde, même
 
 // La matière d'une maison du héros : le bourg la lui vend au tas. -1 : plus de quoi payer.
 draw.buy = (s, q, j, n) => {
-  if (q.o !== s.playerIdx || !(n > 0)) return n; const m = getNpc(s, q.o, N), due = Math.max(1, Math.round(n * unit(s, q.t, j))), t = townOf(s, q.t); if (m.copper < due) { if (j === 2) yardStone(s, q.t, -n); else townTake(s, q.t, j === 1 ? 'plank' : 'wood', -n * (j === 3 ? 0.25 : 1)); return -1; }
+  if (q.o === undefined || !(n > 0)) return n; const m = getNpc(s, q.o, N), due = Math.max(1, Math.round(n * unit(s, q.t, j))), t = townOf(s, q.t); if (m.copper < due) { if (j === 2) yardStone(s, q.t, -n); else townTake(s, q.t, j === 1 ? 'plank' : 'wood', -n * (j === 3 ? 0.25 : 1)); return -1; }
   setNpc(s, q.o, { copper: m.copper - due }); if (t) t.c += due; q.spent = (q.spent | 0) + due; return n;
 };
 export function hireCrew(s, id) {
@@ -75,6 +75,8 @@ export function leavePlot(s, id) {
   m.forEach((n, j) => { n = Math.floor(n); if (!n) return; due += Math.round(n * unit(s, q.t, j) * HPLOT.back); if (j === 2) yardStone(s, q.t, -n); else townTake(s, q.t, j === 1 ? 'plank' : 'wood', -n * (j === 3 ? 0.25 : 1)); });
   const pay = Math.min(due, Math.floor(left + (t ? t.c : 0))); if (t) t.c -= Math.max(0, pay - left); if (!dropWork(s, q)) return { ok: false, text: '' }; if (pay) setNpc(s, p, { copper: getNpc(s, p, N).copper + pay }); return { ok: true, text: `On démonte tout.${pay ? ` Le bourg rachète la matière : + ${pay} cuivres.` : ''}` };
 }
-export const heroPlots = (s) => worksOf(s).filter((q) => q.o === s.playerIdx && q.b).map((q) => ({ q, open: q.d === undefined, line: q.d === undefined ? siteLine(s, q) : 'Achevée', pay: q.d === undefined && !q.cw ? quoteWork(s, q).pay : 0, owe: q.d === undefined && q.wg ? Math.max(0, q.wg[3]) : 0, strike: q.st !== undefined, spent: q.spent | 0 }));
+export const heroPlots = (s) => worksOf(s).filter((q) => q.o === s.playerIdx && q.b).map((q) => ({ q, open: isOpenWork(s, q), raw: isOpenWork.raw(q), line: isOpenWork(s, q) ? siteLine(s, q) : 'Achevée', pay: isOpenWork(s, q) && !q.cw ? quoteWork(s, q).pay : 0, owe: q.wg ? Math.max(0, q.wg[3]) : 0, strike: q.st !== undefined, spent: q.spent | 0 }));
 // La maison finie est à lui : l'acte, sans rien racheter.
 feedWorks.mine = (s, q) => { const D = s.w.deeds || (s.w.deeds = {}); D[lotKey({ x: q.x, y: q.y })] = s.day; if (q.o === s.playerIdx) s.events.push({ t: 'work_mine', id: q.i, x: q.x, y: q.y, town: q.t, idx: q.o, tick: s.tick }); return 1; };
+// Le héros meurt : l'héritier reprend ses chantiers et ses maisons ; sans héritier, le bourg finit ce qui est commencé et y loge qui n'a pas de toit.
+feedWorks.heir = (s, e) => { let k = 0; for (const q of [...worksOf(s)]) { if (q.o !== e.from) continue; k++; if (e.tie !== 'stranger') { q.o = e.to; continue; } closePay(s, q); delete q.o; if (s.w.deeds) delete s.w.deeds[lotKey(q)]; if (isOpenWork(s, q)) { q.cw = HPLOT.hands; hireOn(s, q, quoteWork(s, q).pay); } } return k; };

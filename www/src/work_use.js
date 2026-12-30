@@ -26,7 +26,7 @@ export function siteNear(s, x, y, r = HELP.reach) {
   return b;
 }
 // Où en est l'ouvrage, en mots : « 45 %, la charpente » ; ce qui l'arrête s'il y a lieu.
-export function siteLine(s, q) { const L = liveOf(s, q), p = q.b && (q.g | 0) < L.F.n ? 'la tranchée' : q.z ? 'les gravats' : PART_FR[nextPieces.phase(L.F, L.a)] || '', h = haltOf(s, q); return `${Math.floor(nextPieces.done(L.F, L.a) * 100)} %, ${p}.${h ? ' ' + HALT_FR[h] : ''}`; }
+export function siteLine(s, q) { const L = liveOf(s, q), p = isOpenWork.raw(q) && (q.g | 0) < L.F.n ? 'la tranchée' : q.z ? 'les gravats' : PART_FR[nextPieces.phase(L.F, L.a)] || '', h = haltOf(s, q); return `${Math.floor(nextPieces.done(L.F, L.a) * 100)} %, ${p}.${h ? ' ' + HALT_FR[h] : ''}`; }
 // Ce que le héros a dans son sac et qui manque au chantier : { j (rang de MATS), k (objet), n (pièces), per } ou null.
 export function giveOf(s, q) {
   const e = s.ext[s.playerIdx], inv = (e && e.inv) || {}; for (const j of lacks(s, q)) { const [k, per] = BRING[j], have = inv[k] | 0; if (have > 0) return { j, k, per, n: Math.min(have, Math.ceil(8 / per)) }; } return null;
@@ -59,7 +59,7 @@ export function stepHelp(s) {
 export function siteAction(s, p) {
   if (!worksOf.all(s).length || Math.abs(p.gridX) > 1024) return null; const H = helpOf(s); if (H) return { kind: 'raise', stop: 1, id: H.id, label: 'Arrêter', name: 'Chantier', x: p.gridX, y: p.gridY, dist: 0, sidx: 0 };
   const b = siteNear(s, p.gridX, p.gridY); if (!b) return null; const g = giveOf(s, b.q), at = { id: b.q.i, x: b.q.x, y: b.q.y, dist: Math.min(1, b.d), sidx: 0, sub: siteLine(s, b.q) };
-  return g ? { kind: 'raise', give: 1, label: 'Livrer', name: `Chantier : ${BRING[g.j][2]}`, ...at } : { kind: 'raise', label: b.q.b ? 'Bâtir' : 'Réparer', name: b.q.b ? 'Maison en chantier' : 'Maison abîmée', ...at };
+  return g ? { kind: 'raise', give: 1, label: 'Livrer', name: `Chantier : ${BRING[g.j][2]}`, ...at } : { kind: 'raise', label: isOpenWork.raw(b.q) ? 'Bâtir' : 'Réparer', name: isOpenWork.raw(b.q) ? 'Maison en chantier' : 'Maison abîmée', ...at };
 }
 export function useSite(s, it) {
   if (it.stop) { const c = stopHelp(s, 'left'); return { ok: true, text: c ? `Tu poses l'outil. + ${c} cuivre${c > 1 ? 's' : ''}` : 'Tu poses l\'outil.' }; }

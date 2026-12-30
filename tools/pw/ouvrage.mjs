@@ -38,7 +38,7 @@ try {
     for (const w of (age || '').split(',').filter(Boolean)) { await P.evaluate(async (w) => { const E = await import('./src/entropy.js'); E.addWear(window.__app.state, window.__key, w, true); }, +w); let d = null; for (let i = 0; i < 12 && !d; i++) { await sleep(600); d = await eye(0.6, 0.45, 1); } if (d) shots.push(['usure ' + w, d]); }
     if (chute) { await P.evaluate(async () => { const E = await import('./src/entropy.js'), s = window.__app.state; E.addWear(s, window.__key, 0, true); }); await sleep(1500);
       await P.evaluate(async () => { const [C, W, F] = await Promise.all(['collapse', 'works', 'frame'].map((m) => import('./src/' + m + '.js'))), s = window.__app.state, l = window.__lot, q = W.workOn(s, Math.round(l.x), Math.round(l.y)), L = W.liveOf(s, q), O = L.F.off; window.__q = q; const list = []; for (let k = 0; k < L.F.L; k++) { const u = L.F.under(k); list.push(O.wall + u, O.post + u, O.post + ((u + 1) % L.F.n)); } C.breakPieces(s, q, list, { by: -1 }); });
-      for (let i = 0; i < 8; i++) { await sleep(120); const d = await eye(0.6, 0.45, 1); if (d) shots.push(['chute ' + i, d]); } }
+      for (let i = 0; i < 8; i++) { await sleep(900); const d = await eye(0.6, 0.45, 1); if (d) shots.push(['chute ' + i, d]); } }
   }
   if (live) { // le temps passe d'un coup (cœur seul), puis l'image suit quelques secondes : l'équipe à l'ouvrage, caméra sur qui travaille
     await P.evaluate((n) => { window.__stage(n); window.__q.m = [3, 8, 6, 4]; const s = window.__app.state; s.w.wk.l[0].cw = 5; }, from);

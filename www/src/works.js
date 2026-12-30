@@ -73,7 +73,7 @@ function settleIn(s, q) {
 }
 export function finishWork(s, q) {
   const L = liveOf(s, q); if (nextPieces.done(L.F, L.a) < 1) return false;
-  if (q.b && q.d === undefined) { q.d = s.day; delete q.g; q.m = [0, 0, 0, 0]; settleIn(s, q); s.events.push({ t: 'work_done', id: q.i, x: q.x, y: q.y, town: q.t, fresh: true, tick: s.tick }); tr(s).rev++; return true; }
+  if (q.b && q.d === undefined) { q.d = s.day; delete q.g; q.m = [0, 0, 0, 0]; const S = store(s).l; S.push(S.splice(S.indexOf(q), 1)[0]); settleIn(s, q); s.events.push({ t: 'work_done', id: q.i, x: q.x, y: q.y, town: q.t, fresh: true, tick: s.tick }); tr(s).rev++; return true; }
   if (q.hurt) { delete q.hurt; s.events.push({ t: 'work_done', id: q.i, x: q.x, y: q.y, town: q.t, fresh: false, tick: s.tick }); tr(s).rev++; return true; } // réparé : les pièces neuves se voient encore un temps
   return false;
 }
@@ -92,7 +92,7 @@ export function wallStep(s, x0, y0, x, y, self = -1) {
 wallStep.open = (s, q) => { if (!q || (q.b && q.d === undefined)) return false; const L = liveOf(s, q); if (L.or !== L.rev) { L.or = L.rev; let k = 0; const { F, a } = L; for (let i = 0; i < F.len.roof; i++) if (a[F.off.roof + i]) k++; L.open = k <= F.len.roof * 0.35; } return L.open; }; // le toit est tombé
 wallStep.gut = (s, x, y) => wallStep.open(s, workAt(s, x, y));
 
-// Monde neuf ou rechargé (sim_core.installSim) : les maisons neuves reviennent dans le même ordre, donc avec les mêmes numéros de pièce.
+// Monde neuf ou rechargé (sim_core.installSim) : les maisons neuves reviennent dans l'ordre où elles furent finies (finishWork les range en fin de liste), donc avec les mêmes numéros de pièce.
 export function installWorks(s) {
   installWorks.clear();
   const w = transientOf(s); w.wk = null; w.wkv = null; w.fall = null; if (s.grid) s.grid.built = null; roomBlock.works = wallStep;

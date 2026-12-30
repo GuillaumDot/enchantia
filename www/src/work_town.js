@@ -8,8 +8,8 @@ import { townOf } from './economy.js';
 import { tradeOf } from './livelihood.js';
 import { vacantOf } from './need_self.js';
 import { roomByOut } from './interiors.js';
-import { PIECE, nextPieces } from './frame.js';
-import { worksOf, openWork, dropWork, liveOf, WORKS, DIR4 } from './works.js';
+import { PIECE, nextPieces, frameOf } from './frame.js';
+import { worksOf, openWork, liveOf, WORKS, DIR4 } from './works.js';
 import { CREW, isOpenWork, advance } from './work_crew.js';
 import { plotFor } from './plots.js';
 import { wornWork } from './work_wear.js';
@@ -31,7 +31,8 @@ export function needOf(s, tid) {
   if (none >= 0) return { i: none, why: 'none', n }; let b = null; for (const h of H.values()) if (h.n >= WBUILD.full && h.i >= 0 && (!b || h.n > b.n)) b = h; return b && { i: b.i, why: 'full', n: b.n };
 }
 // Ce que l'ouvrage coûtera en bras : { min (minutes), pay (cuivres) }.
-export function quoteWork(s, q) { const { F, a } = liveOf(s, q); let min = q.b ? (F.n - (q.g | 0)) * CREW.dig : 0; for (let i = 0; i < F.N; i++) if (a[i] < 2) { const D = PIECE[F.mat][F.part[i]]; min += D.min * D.hands; } return { min, pay: Math.max(2, Math.round((min / 60) * WBUILD.coin)) }; }
+export function quoteWork(s, q) { const { F, a } = liveOf(s, q); return quoteWork.of(F, a, isOpenWork.raw(q) ? F.n - (q.g | 0) : 0); }
+quoteWork.of = (F, a, dig) => { let min = dig * CREW.dig; for (let i = 0; i < F.N; i++) if (a[i] < 2) { const D = PIECE[F.mat][F.part[i]]; min += D.min * D.hands; } return { min, pay: Math.max(2, Math.round((min / 60) * WBUILD.coin)) }; };
 
 // Le bourg tid ouvre le chantier d'une maison s'il le faut et s'il le peut. force : sans regarder le besoin (premier jour). Retourne l'ouvrage, ou null.
 export function townHouse(s, tid, force = false) {
@@ -39,16 +40,17 @@ export function townHouse(s, tid, force = false) {
   const mine = W.filter((q) => q.b && q.t === tid && q.o === undefined); if (mine.some((q) => q.d === undefined || s.day - q.d < WBUILD.every)) return null;
   const f = needOf(s, tid); if (!f && !force) return null; if (!force && vacantOf(s, tid).length) return null;
   const big = T.kind === 'city' || T.kind === 'town', P = plotFor(s, tid, 3, big ? 4 : 3); if (!P) { if (f && !force && plotFor.lane) plotFor.lane(s, tid); return null; }
+  const F = frameOf(P.k, P.w, P.p, P.c), c = quoteWork.of(F, new Uint8Array(F.N), F.n).pay; if (!force && t.c - c < WBUILD.keep * t.pop) return null; // le devis d'abord : on ne tend pas un cordeau qu'on ne peut payer
   const q = openWork(s, P, { b: 1, cw: Math.max(3, Math.min(CREW.hands, Math.round(t.pop / 6))) }); if (!q) return null; if (f) q.f = f.i;
-  const c = quoteWork(s, q).pay; if (!force && t.c - c < WBUILD.keep * t.pop) { dropWork(s, q); return null; } hireOn(s, q, c); return q; // un tiers d'avance, le reste chaque soir (site_life.js)
+  hireOn(s, q, c); return q; // un tiers d'avance, le reste chaque soir (site_life.js)
 }
 
 // Une maison du bourg à relever : celle, habitée, qui est la plus abîmée ; une équipe y passe, payée sur la caisse. Retourne l'ouvrage, ou null.
 townHouse.mend = (s, tid) => {
-  const T = SETTLEMENTS[tid], t = T && T.r > 0 ? townOf(s, tid) : null, L = s.w && s.w.lots; if (!t || !L || !(t.pop > 0) || worksOf(s).some((q) => q.t === tid && q.cw && isOpenWork(s, q) && !q.b)) return null;
+  const T = SETTLEMENTS[tid], t = T && T.r > 0 ? townOf(s, tid) : null, L = s.w && s.w.lots; if (!t || !L || !(t.pop > 0) || worksOf(s).some((q) => q.t === tid && q.cw && isOpenWork(s, q) && !isOpenWork.raw(q))) return null;
   const H = new Set(); for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.town === tid && e.house && i !== s.playerIdx) H.add(e.house[0] * 4096 + e.house[1]); }
   let key = -1, bw = WBUILD.worn; for (const k in L) if (L[k] >= bw && H.has(+k)) { bw = L[k]; key = +k; } if (key < 0) return null;
-  const q = wornWork(s, key); if (!q || q.cw) return null; const c = quoteWork(s, q).pay; if (t.c - c < WBUILD.keep * t.pop) return null; hireOn(s, q, c); q.cw = bw >= 100 ? 4 : 2; s.events.push({ t: 'work_mend', id: q.i, x: q.x, y: q.y, town: tid, tick: s.tick }); return q;
+  const q = wornWork(s, key); if (!q || q.cw || q.o !== undefined) return null; const c = quoteWork(s, q).pay; if (t.c - c < WBUILD.keep * t.pop) return null; hireOn(s, q, c); q.cw = bw >= 100 ? 4 : 2; s.events.push({ t: 'work_mend', id: q.i, x: q.x, y: q.y, town: tid, tick: s.tick }); return q;
 };
 
 // Le foyer pour qui l'on a bâti prend possession des lieux (tap work_done).
@@ -60,7 +62,7 @@ export function moveIn(s, q) {
   s.events.push({ t: 'work_home', id: q.i, idx: q.f, x: q.x, y: q.y, town: q.t, n: who.length, tick: s.tick }); return who.length;
 }
 export function feedWorks(s, ev) { // écoute du cœur (s.taps)
-  let k = 0; for (const e of ev) if (e.t === 'work_done') { const q = worksOf(s).find((w) => w.i === e.id); if (q && e.fresh && q.o !== undefined && feedWorks.mine) k += feedWorks.mine(s, q); else if (q && e.fresh && q.f !== undefined) k += moveIn(s, q); } return k;
+  let k = 0; for (const e of ev) if (e.t === 'succession') { if (feedWorks.heir) k += feedWorks.heir(s, e); } else if (e.t === 'work_done') { const q = worksOf(s).find((w) => w.i === e.id); if (q && e.fresh && q.o !== undefined && feedWorks.mine) k += feedWorks.mine(s, q); else if (q && e.fresh && q.f !== undefined) k += moveIn(s, q); } return k;
 }
 feedWorks.mine = null; // plot_hero.js : la maison du héros est à lui
 // Chaque jour (sim_core.simDay) : un bourg à la fois regarde s'il manque un toit.

@@ -51,7 +51,7 @@ function morning(s, q) {
 export function payCrew(s, q) { if (!q || !q.wg || !(q.wg[3] >= 1)) return 0; const n = q.wg[3]; settle(s, q); const k = n - q.wg[3]; if (q.wg[3] < 1 && q.st !== undefined) { delete q.st; tell(s, 'back', q); } return k; }
 // Le passant ou le héros qui a prêté ses bras : payé sur l'avance, puis sur la caisse du bourg ; c'est autant de moins à compter à l'équipe.
 payCrew.hand = (s, q, n) => { if (!q || q.o !== undefined || !(n > 0)) return 0; const a = Math.min(n, q.pay | 0), b = Math.min(n - a, purse(s, q)); q.pay = (q.pay | 0) - a; if (b) spend(s, q, b); if (q.wg) q.wg[3] -= a + b; return a + b; };
-export function closePay(s, q) { if (!q.wg) { const r = q.pay | 0; delete q.pay; return r; } count(s, q); const ok = settle(s, q), L = crew(s, q), r = q.pay | 0; if (!ok && L.length && q.o !== undefined) { remember(s, 'broke', q.o, L[0], { wit: L.slice(1), noWit: 1 }); tell(s, 'owed', q, { due: q.wg[3] }); } for (const k of ['pay', 'wg', 'st', 'rk', 'sd']) delete q[k]; return ok ? r : 0; }
+export function closePay(s, q) { if (!q.wg) { const r = q.pay | 0; delete q.pay; delete q.cw; return r; } count(s, q); const ok = settle(s, q), L = crew(s, q), r = q.pay | 0; if (!ok && L.length && q.o !== undefined) { remember(s, 'broke', q.o, L[0], { wit: L.slice(1), noWit: 1 }); tell(s, 'owed', q, { due: q.wg[3] }); } for (const k of ['pay', 'wg', 'st', 'rk', 'sd', 'cw']) delete q[k]; return ok ? r : 0; }
 
 // --- les gens d'alentour, libres et debout, viennent voir : ils s'arrêtent à quelques pas, tournés vers l'ouvrage (npc_routine : act 'gawk')
 function gather(s, q, max, skip) {
@@ -68,7 +68,7 @@ export function feedSites(s, evs) {
   let k = 0; for (const e of evs) {
     if (e.t !== 'work_piece' && e.t !== 'work_done') continue; const q = workById(s, e.id); if (!q || q.v !== undefined) continue; k++;
     if (e.t === 'work_done') { finish(s, q, e.fresh); continue; } if (!(e.by >= 0) || e.by === s.playerIdx || !PIECE[liveOf(s, q).F.mat][e.k]) continue;
-    const { F } = liveOf(s, q), n = getNpc(s, e.by, N), wet = s.weather === 2, sk = skillOf(tradeOf(s, e.by, n, s.ext[e.by]), PIECE[F.mat][e.k].who) === 1; if (q.b && !sk) q.bad = (q.bad | 0) + 1;
+    const { F } = liveOf(s, q), n = getNpc(s, e.by, N), wet = s.weather === 2, sk = skillOf(tradeOf(s, e.by, n, s.ext[e.by]), PIECE[F.mat][e.k].who) === 1; if (isOpenWork.raw(q) && !sk) q.bad = (q.bad | 0) + 1;
     if (e.k === 'truss') { jobSay(s, e.by, -1, HO[e.i % HO.length]); const T = transientOf(s), g = T.siteSaw || (T.siteSaw = new Map()); if (g.get(q.i) !== s.day) { g.set(q.i, s.day); const L = gather(s, q, 5, crew(s, q)); if (L.length) jobSay(s, L[0], -1, AH[(q.i + s.day) % AH.length]); } }
     if (!/^(truss|plate|roof)$/.test(e.k)) continue; const v = (n.fatigue / 255) * SLIFE.tired + (wet ? SLIFE.rain : 0) + (sk ? 0 : SLIFE.green) - SLIFE.safe; if (v <= 0) continue;
     q.rk = Math.round(((q.rk || 0) + v) * 100) / 100; if (q.rk < SLIFE.fall) continue; q.rk = 0; const h = Math.min(SLIFE.high, Math.max(2, frameOf.at(F, e.i)[1])), O = crew(s, q).filter((i) => i !== e.by && up(s, i));
@@ -99,7 +99,7 @@ export function stepSites(s, clk) {
     if (!isOpenWork(s, q)) continue; k++; if (q.wg && q.cw) { if (m === SLIFE.eve) payday(s, q); else if (m === SLIFE.morn) morning(s, q); }
     if (m === SLIFE.talk && q.cw && WAIT[haltOf(s, q)] && near(s, q)) { const i = crew(s, q).find((c) => up(s, c)); if (i !== undefined) jobSay(s, i, -1, WAIT[haltOf(s, q)]); }
     if (m === SLIFE.night && !thieves(s).size) { const i = tempt(s, q), c = i >= 0 && spotsOf(s, q)[0]; if (c && send(s, i, c[0], c[1], { r: 1, why: 'thief', time: 2400 })) thieves(s).set(i, q.i); }
-    if (gale && q.b && q.sd !== s.day) { const { F, a } = liveOf(s, q); let t = -1, r = 0; for (let i = 0; i < F.len.truss; i++) if (a[F.off.truss + i] >= 2) t = F.off.truss + i; for (let i = 0; i < F.len.roof; i++) if (a[F.off.roof + i]) r++; if (t >= 0 && r < F.len.roof * 0.3) { q.sd = s.day; setPieces(s, q, [t], 1); tell(s, 'storm', q); } } // ni couverture ni contrevent : la dernière ferme se couche
+    if (gale && isOpenWork.raw(q) && q.sd !== s.day) { const { F, a } = liveOf(s, q); let t = -1, r = 0; for (let i = 0; i < F.len.truss; i++) if (a[F.off.truss + i] >= 2) t = F.off.truss + i; for (let i = 0; i < F.len.roof; i++) if (a[F.off.roof + i]) r++; if (t >= 0 && r < F.len.roof * 0.3) { q.sd = s.day; setPieces(s, q, [t], 1); tell(s, 'storm', q); } } // ni couverture ni contrevent : la dernière ferme se couche
   } return k;
 }
 // Une maison où trop de pièces furent posées par des gens d'un autre métier vieillit plus vite.
