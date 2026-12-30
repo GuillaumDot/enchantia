@@ -11,7 +11,6 @@ import { haltsOf } from './cart_halt.js';
 import { farmPlaces, haulLeft, workRate } from './farm_haul.js';
 import { mineOffer } from './mine_trade.js';
 import { goodOf, stepMinesDay } from './mine.js';
-import { ROADS } from './settlement.js';
 import { pwOf, pwCheck, campsOf, campOf, crewOf, mineAt } from './power.js';
 import { chainOf, daysOf } from './power_need.js';
 import { herald, PN } from './power_lines.js';
@@ -26,9 +25,10 @@ const first = (c) => (FIRST[c.id] ??= c.mine ? mineAt(c.id).tutor : (farmPlaces(
 export function patronOf(s, id) { const c = campOf(id), m = s.w && s.w.pw && s.w.pw.cm && s.w.pw.cm[id]; return m ? m[0] : c ? first(c) : -1; }
 const recOf = (s, c) => { const P = pwOf(s), M = P.cm || (P.cm = {}); return M[c.id] || (M[c.id] = [first(c), 0, 0, 0]); };
 export const onStrike = (s, id) => { const m = s.w && s.w.pw && s.w.pw.cm && s.w.pw.cm[id]; return !!m && m[2] >= s.day; };
-// Les arrêts des attelages et les porteurs suivent le patron du monde s (listes par graine, partagées par tous les mondes : à refaire à l'installation).
+// Les porteurs suivent le patron du monde s (listes par graine, partagées par tous les mondes : à refaire à l'installation) ; les arrêts des attelages le
+// demandent (haltsOf.town) : leur liste se refait dès qu'une route change.
 export function applyPatrons(s) {
-  for (const c of campsOf()) { const f = first(c), t = patronOf(s, c.id); for (let r = 0; r < ROADS.length; r++) for (const h of haltsOf(r)) if (h.i === c.site) h.town = t; const p = farmPlaces().find((q) => q.key === c.key); if (p) p.town = t; if (c.mine && f >= 0) mineAt(c.id).tutor = t; }
+  for (const c of campsOf()) { const f = first(c), t = patronOf(s, c.id); const p = farmPlaces().find((q) => q.key === c.key); if (p) p.town = t; if (c.mine && f >= 0) mineAt(c.id).tutor = t; }
 }
 
 // Ce que l'équipe a sur le cœur : [points, raison]. La raison se dit telle quelle.
@@ -72,8 +72,8 @@ export const thrives = (s, id) => { const c = campOf(id), m = s.w && s.w.pw && s
 
 // Crochets : une grève arrête le travail et ferme la réserve ; elle se lit dans la chaîne des pénuries.
 export function installCamps(s) {
-  haulLeft.shut = onStrike; mineOffer.shut = onStrike; stepMinesDay.halt = onStrike; workRate.halt = (s2, key) => { const c = key[0] === 's' ? campOf(100 + +key.slice(1)) : null; return !!c && onStrike(s2, c.id); };
+  haltsOf.town = (s2, st) => { const t = patronOf(s2, 100 + st.i); return t >= 0 ? t : st.town; }; haulLeft.shut = onStrike; mineOffer.shut = onStrike; stepMinesDay.halt = onStrike; workRate.halt = (s2, key) => { const c = key[0] === 's' ? campOf(100 + +key.slice(1)) : null; return !!c && onStrike(s2, c.id); };
   if (!chainOf.local.includes(strikeLink)) chainOf.local.push(strikeLink); applyPatrons(s);
 }
 function strikeLink(s, id) { return onStrike(s, id) ? ['strike', id] : null; }
-pwCheck.more.push((s, P) => { for (const k in P.cm || {}) { const m = P.cm[k]; if (!campOf(+k) || m.length !== 4 || !(m[1] >= 0 && m[1] <= 100) || !(m[0] >= 0 && m[0] < 100)) return 'camp mal formé : ' + k + ' ' + JSON.stringify(m); } return ''; });
+(pwCheck.more || (pwCheck.more = [])).push((s, P) => { for (const k in P.cm || {}) { const m = P.cm[k]; if (!campOf(+k) || m.length !== 4 || !(m[1] >= 0 && m[1] <= 100) || !(m[0] >= 0 && m[0] < 100)) return 'camp mal formé : ' + k + ' ' + JSON.stringify(m); } return ''; });

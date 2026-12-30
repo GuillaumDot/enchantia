@@ -86,15 +86,16 @@ export const rootOf = (s, id, k) => { const L = chainOf(s, id, k); return L[L.le
 
 const nm = placeName, of = (id) => placeOf(placeName(id)), at = (id) => placeTo(placeName(id)), vb = (id, one, many) => (/^Les /.test(nm(id)) ? many : one), good = (k) => (k < 4 ? 'vivres' : GOOD_FR[k]);
 const de = (k) => (/^[aeiouéèê]/i.test(good(k)) ? 'd\'' : 'de ') + good(k);
+const us = (c, me) => (c.id === me ? 'nous' : 'leur'); // le maillon parle d'un autre lieu que celui qui se plaint
 export const WHY_SAY = {
-  feud: (s, c) => `${nm(c.from)} ${vb(c.from, 'n\'ouvre', 'n\'ouvrent')} plus ses portes`, road: (s, c) => `${roadName(c.by)} est coupée`, bridge: (s, c) => `le pont est rompu sur ${roadName(c.by)}`,
+  feud: (s, c) => `${nm(c.from)} ${vb(c.from, 'n\'ouvre plus ses', 'n\'ouvrent plus leurs')} portes`, road: (s, c) => `${roadName(c.by)} est coupée`, bridge: (s, c) => `le pont est rompu sur ${roadName(c.by)}`,
   band: (s, c) => `des brigands tiennent la route ${of(c.from)}`, held: (s, c) => `le lieu est occupé`, shut: (s, c) => `la mine ${of(c.id)} est fermée`, hunger: () => 'les mineurs ont le ventre vide',
-  tools: (s, c) => (c.k === 7 || c.k === 12 ? 'on n\'a plus un pic' : 'les champs manquent d\'outils'), iron: () => 'la forge n\'a plus de fer', ore: () => 'plus de minerai à fondre', coal: () => 'plus rien à brûler sous la forge',
+  tools: (s, c) => (c.k === 7 || c.k === 12 ? 'on n\'a plus un pic' : 'les champs manquent d\'outils'), iron: () => 'la forge n\'a plus de fer', ore: () => 'il n\'y a plus de minerai à fondre', coal: () => 'il n\'y a plus rien à brûler sous la forge',
   winter: () => 'l\'hiver tient les champs', dry: () => 'la sécheresse brûle les champs', ice: () => 'le port est pris par la glace', fields: () => 'plus personne ne tient les champs', empty: (s, c) => `il n'y a plus âme qui vive ${at(c.id)}`,
-  dearth: (s, c) => `${nm(c.from)}, qui nous en vendait, n'en ${vb(c.from, 'a', 'ont')} plus`, poor: (s, c) => `la caisse ${of(c.id)} est vide`, late: (s, c) => `les charrettes ${of(c.from)} tardent`, alone: () => 'personne ne nous en apporte',
-  strike: (s, c) => `on s'est croisé les bras ${at(c.id)}`, embargo: (s, c) => `${nm(c.by)} ${vb(c.by, 'refuse', 'refusent')} de nous en vendre`, block: (s, c) => `des hommes ${of(c.by)} barrent la route`, war: (s, c) => `nous sommes en guerre avec ${nm(c.by)}` };
+  dearth: (s, c, me) => `${nm(c.from)}, qui ${us(c, me)} en ${vb(c.from, 'vendait', 'vendaient')}, n'en ${vb(c.from, 'a', 'ont')} plus`, poor: (s, c) => `la caisse ${of(c.id)} est vide`, late: (s, c) => `les charrettes ${of(c.from)} tardent`, alone: (s, c, me) => `personne ne ${us(c, me)} en apporte`,
+  strike: (s, c) => `on s'est croisé les bras ${at(c.id)}`, embargo: (s, c, me) => `${nm(c.by)} ${vb(c.by, 'refuse', 'refusent')} de ${us(c, me)} en vendre`, block: (s, c) => `des hommes ${of(c.by)} barrent la route`, war: (s, c, me) => `${c.id === me ? 'nous sommes' : `${nm(c.id)} ${vb(c.id, 'est', 'sont')}`} en guerre avec ${nm(c.by)}` };
 // « On manque de vivres : la route de Gué-du-Moulin est tenue par des brigands. » La phrase d'un habitant : trois maillons au plus.
 export function chainLine(s, id, k, L = chainOf(s, id, k)) {
-  if (!L.length) return ''; const one = (c) => (WHY_SAY[c.why] ? WHY_SAY[c.why](s, c) : ''), parts = [...L.slice(0, 2), ...(L.length > 2 ? [L[L.length - 1]] : [])].map(one).filter((x, i, A) => x && A.indexOf(x) === i);
-  return `On manque ${de(k)}${id < 100 ? '' : ' ' + at(id)} : ${parts.join(', parce que ').replace(/que ([aeiouéèêhî]|il)/gi, 'qu\'$1')}.`;
+  if (!L.length) return ''; const one = (c) => (WHY_SAY[c.why] ? WHY_SAY[c.why](s, c, id) : ''), parts = [...L.slice(0, 2), ...(L.length > 2 ? [L[L.length - 1]] : [])].map(one).filter((x, i, A) => x && A.indexOf(x) === i);
+  return `On manque ${de(k)}${id < 100 ? '' : ' ' + at(id)} : ${parts.join(', parce que ').replace(/que ([aeiouéèêî])/gi, 'qu\'$1')}.`;
 }

@@ -13,6 +13,7 @@ import { tradeOf } from './livelihood.js';
 import { pwOf, pwCheck, waysTo } from './power.js';
 import { chiefMind } from './chief.js';
 import { moodsOf, clansIn } from './clans.js';
+import { heroKin } from './zone_ledger.js';
 import { lodge, unlodge, takeHostage } from './hostage.js';
 import { herald, PN } from './power_lines.js';
 
@@ -25,7 +26,7 @@ const drop = (s, p) => { const P = pwOf(s); P.sp = spiesOf(s).filter((x) => x !=
 
 export function plant(s, from, to) { // un adulte sans charge ni famille, qu'on ne regrettera pas trop
   if (spiesOf(s).length >= SPY.max || spiesOf(s).some((p) => p[1] === from)) return null; let who = -1, best = -1;
-  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.town !== from || i === s.playerIdx || e.follow || e.site !== undefined || e.unit !== undefined || e.cart !== undefined || e.guet || e.levy || e.hos || e.spy || e.mj || e.grp !== undefined || (e.job && e.job !== 'beggar')) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON | FL.MARRIED | FL.EMPLOYEE)) !== FL.ALIVE || (n.ageLife & 7) < 3 || (n.ageLife & 7) > 5 || tradeOf(s, i) === 'watch') continue; const v = 1 + roll(s, i, from, 40); if (v > best) { best = v; who = i; } }
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.town !== from || heroKin(s, i) || e.bw || e.site !== undefined || e.unit !== undefined || e.cart !== undefined || e.guet || e.levy || e.hos || e.spy || e.mj || e.grp !== undefined || (e.job && e.job !== 'beggar')) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON | FL.MARRIED | FL.EMPLOYEE)) !== FL.ALIVE || (n.ageLife & 7) < 3 || (n.ageLife & 7) > 5 || tradeOf(s, i) === 'watch') continue; const v = 1 + roll(s, i, from, 40); if (v > best) { best = v; who = i; } }
   if (who < 0) return null; const was = lodge(s, who, to); if (!was) return null; const n = getNpc(s, who, N), pay = townWage(s, from, SPY.purse); setNpc(s, who, { copper: n.copper + pay }); s.ext[who].spy = 1; const p = [who, from, to, s.day, was, 0], P = pwOf(s); (P.sp || (P.sp = [])).push(p); s.events.push({ t: 'spy', k: 'out', idx: who, from, to, town: from, tick: s.tick }); return p; // personne ne l'annonce : la nouvelle n'éclate que s'il est pris
 }
 export function recall(s, p) { drop(s, p); const e = s.ext[p[0]]; if (e) delete e.spy; unlodge(s, p[0], p[4]); }
@@ -43,11 +44,11 @@ function act(s, p) {
 export function spyDay(s, foes = null) {
   const out = [];
   for (const p of [...spiesOf(s)]) {
-    const e = s.ext[p[0]], n = getNpc(s, p[0], N), war = foes && foes(s, p[1]).includes(p[2]); if (!e || !e.spy || !(n.bitFlags & FL.ALIVE)) { drop(s, p); if (e) delete e.spy; continue; } if ((!war && (s.day - p[3] > SPY.days || tie(s, p[1], p[2]) > 0)) || n.bitFlags & FL.PRISON) { if (n.bitFlags & FL.PRISON) unmask(s, p); else recall(s, p); continue; }
+    const e = s.ext[p[0]], n = getNpc(s, p[0], N), war = foes && foes(s, p[1]).includes(p[2]); if (!e || !e.spy || !(n.bitFlags & FL.ALIVE) || heroKin(s, p[0]) || e.grp !== undefined) { drop(s, p); if (e) delete e.spy; continue; } if ((!war && (s.day - p[3] > SPY.days || tie(s, p[1], p[2]) > 0)) || n.bitFlags & FL.PRISON) { if (n.bitFlags & FL.PRISON) unmask(s, p); else recall(s, p); continue; }
     for (const x of newsAt(s, p[2], 0).slice(0, 6)) learn(s, x.t, p[1], 'letter'); if ((s.day - p[3]) % SPY.act || s.day === p[3]) continue;
     const guard = clansIn(s, p[2])[3].n, mood = moodsOf(s, p[2])[3], sees = Math.max(4, SPY.risk + (mood < 30 ? 14 : mood > 65 ? -3 : 0) - Math.min(4, guard >> 1) + chiefMind(s, p[1]).guile); if (roll(s, p[0], 1, sees) === 0) { unmask(s, p); out.push([p[1], p[2], 'caught']); continue; } const k = act(s, p); if (k) { p[5]++; out.push([p[1], p[2], k]); }
   }
   if (s.day >= SPY.start) for (const a of townIds()) { if ((s.day + a) % SPY.pace !== 1 || spiesOf(s).length >= SPY.max) continue; const m = chiefMind(s, a), F = foes ? foes(s, a) : []; if (m.i < 0 || (m.guile < 2 && !(F.length && m.guile >= 1)) || townOf(s, a).c < 60) continue; const b = F[0] ?? tiesWith(s, a).filter((x) => x.v <= SPY.cold && !pactOf(s, a, x.id) && waysTo(a, x.id).length).sort((x, y) => x.v - y.v).map((x) => x.id)[0]; if (b !== undefined && plant(s, a, b)) out.push([a, b, 'out']); }
   return out;
 }
-pwCheck.more.push((s, P) => { for (const p of P.sp || []) if (!SETTLEMENTS[p[1]] || !SETTLEMENTS[p[2]] || !p[4]) return 'espion mal formé : ' + JSON.stringify(p); return (P.sp || []).length > SPY.max ? 'trop d\'espions' : ''; });
+(pwCheck.more || (pwCheck.more = [])).push((s, P) => { for (const p of P.sp || []) if (!SETTLEMENTS[p[1]] || !SETTLEMENTS[p[2]] || !p[4]) return 'espion mal formé : ' + JSON.stringify(p); return (P.sp || []).length > SPY.max ? 'trop d\'espions' : ''; });

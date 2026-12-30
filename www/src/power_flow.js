@@ -38,4 +38,4 @@ export function holdOf(s, a, b) { let own = 0, all = 0; for (const f of flowsOf(
 // Combien de jours de besoins du bien k le bourg b reçoit-il de a en dix jours (0 à 10) ?
 export function daysFrom(s, a, b, k) { const t = townOf(s, b), F = pwOf(s).f[key(a, b, k)] || 0; return t && t.pop ? Math.min(FLOW.days, F / Math.max(1, t.pop * (FOOD.has(k) ? 1 : 0.1))) : 0; }
 
-pwCheck.more.push((s, P) => { for (const q in P.f) { const [a, b, k] = read(q); if (!(a >= 0 && b >= 0 && a < POWER.band && b < POWER.band && k >= 0 && k < GOODS.length) || !(P.f[q] > 0)) return 'courant mal formé : ' + q; } return Object.keys(P.f).length > FLOW.max * 2 ? 'trop de courants' : ''; });
+(pwCheck.more || (pwCheck.more = [])).push((s, P) => { for (const q in P.f) { const [a, b, k] = read(q); if (!(a >= 0 && b >= 0 && a < POWER.band && b < POWER.band && k >= 0 && k < GOODS.length) || !(P.f[q] > 0)) return 'courant mal formé : ' + q; } return Object.keys(P.f).length > FLOW.max * 2 ? 'trop de courants' : ''; });

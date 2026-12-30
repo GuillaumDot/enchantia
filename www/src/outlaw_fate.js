@@ -18,7 +18,7 @@ export const RANKS = Object.freeze({ band: 7, hold: 14, ruin: 3, found: 5, far: 
 export function destitute(s, id, max = 3, rich = 2) {
   const out = [];
   for (let i = 0; i < s.npcCount && out.length < max; i++) {
-    const e = s.ext[i]; if (!e || e.town !== id || e.site !== undefined || e.grp !== undefined || e.follow || e.job === 'merchant' || (e.cls | 0) === 0) continue;
+    const e = s.ext[i]; if (!e || e.town !== id || e.site !== undefined || e.grp !== undefined || e.follow || e.hos || e.spy || e.job === 'merchant' || (e.cls | 0) === 0) continue;
     const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.CIVIL | FL.MARRIED | FL.PLAYER | FL.EMPLOYEE)) !== (FL.ALIVE | FL.CIVIL) || (n.ageLife & 7) < 3 || n.copper > rich || inView(s, n.gridX, n.gridY)) continue;
     out.push(i);
   }

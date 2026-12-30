@@ -16,7 +16,7 @@ import { chiefMind, hears, AIM } from './chief.js';
 import { nudge } from './clans.js';
 import { openUp, unblock } from './econ_war.js';
 import { swearTreaty, treatiesOf, alliesOf, bound, trustOf, TR } from './treaty.js';
-import { warsOf, quarrelOf, closeWar, answered, yields, wrong, griefOf, WAR, W, ASK, CAS } from './war.js';
+import { warsOf, atWar, quarrelOf, closeWar, answered, yields, wrong, griefOf, WAR, W, ASK, CAS } from './war.js';
 import { forceOf, DAY } from './war_day.js';
 import { takeHostage } from './hostage.js';
 import { herald, PN, nm, of, vb } from './power_lines.js';
@@ -27,7 +27,7 @@ export const TERM = Object.freeze({ white: 0, tribute: 1, camp: 2, vassal: 3 });
 // Ce que vaudra la paix si l'on signe maintenant : [genre, vainqueur, vaincu, montant ou camp].
 export function termsOf(s, w) {
   const sc = w[W.sc], win = sc >= 0 ? w[0] : w[1], lose = sc >= 0 ? w[1] : w[0], k = Math.abs(sc), m = chiefMind(s, win); if (k < END.win) return [TERM.white, win, lose, 0];
-  if (k >= END.crush && (m.aim === AIM.glory || w[W.ask] === ASK.kneel)) return [TERM.vassal, win, lose, pay(s, lose)]; const camp = campsOf().find((c) => patronOf(s, c.id) === lose && waysTo(win, c.id).length); if (camp && (m.aim === AIM.wealth || w[W.ask] === ASK.camp)) return [TERM.camp, win, lose, camp.id]; return [TERM.tribute, win, lose, pay(s, lose)];
+  if (k >= END.crush && (m.aim === AIM.glory || w[W.ask] === ASK.kneel)) return [TERM.vassal, win, lose, pay(s, lose)]; const L = campsOf().filter((c) => patronOf(s, c.id) === lose && waysTo(win, c.id).length), camp = (w[W.ask] === ASK.camp && L.find((c) => c.id === w[W.n])) || L[0]; if (camp && (m.aim === AIM.wealth || w[W.ask] === ASK.camp)) return [TERM.camp, win, lose, camp.id]; return [TERM.tribute, win, lose, pay(s, lose)];
 }
 const pay = (s, id) => { const t = townOf(s, id); return Math.max(2, Math.min(10, Math.round((t.pop | 0) / 6))); }; // un tribut qui se paie : au-delà, il affame et ne rentre pas
 // La paix est faite aux termes t (termsOf par défaut) ; by : le roi (CROWN) ou -1.
@@ -68,11 +68,11 @@ export function allianceDay(s) {
 const wishes = (s, a, b) => tie(s, a, b) + 14 * townIds().filter((c) => c !== a && c !== b && rankOf(tie(s, a, c)) < 0 && rankOf(tie(s, b, c)) < 0).length + Math.min(8, forceOf(s, b)); // les ennemis de mes ennemis
 
 // Crochets des messagers : exigence (5), alliance (6), et la paix (4) quand il y a une guerre.
-const talks = (s, x, y) => warsOf(s).find((w) => (w[0] === x && w[1] === y) || (w[0] === y && w[1] === x)) || null;
+const talks = (s, x, y) => warsOf(s, 4).find((w) => (w[0] === x && w[1] === y) || (w[0] === y && w[1] === x)) || null;
 const claimed = (s, x, y) => { const q = quarrelOf(s, x); return q && q[0] === x && q[1] === y && q[W.st] <= 2 ? q : null; };
 export function installPeace() {
-  answerOf.more = (s, from, to, kind) => { const m = chiefMind(s, to); if (kind === WAR.claimKind) { const w = claimed(s, from, to); return !!w && yields(s, w); } if (kind === WAR.allyKind) return m.i >= 0 && trustOf(s, from) >= 0.5 && treatiesOf(s, to).length < 3 && !bound(s, from, to) && wishes(s, to, from) >= 16; if (kind === 4 && talks(s, from, to)) { const w = talks(s, from, to), lead = to === w[0] ? w[W.sc] : -w[W.sc]; return !(m.war >= 3 && lead > END.crush && (to === w[0] ? w[W.wa] : w[W.wb]) < 40); } return undefined; };
-  settle.more = (s, from, to, kind, ok) => { if (kind === WAR.claimKind) { const w = claimed(s, from, to); if (w && w[W.st] === 1) answered(s, w, ok); return null; } if (kind === WAR.allyKind) { if (ok) return swearTreaty(s, from, to, TR.ally, { at: to }); warm(s, from, to, -2, WHY.snub); return null; } if (kind === 4 && talks(s, from, to)) { const w = talks(s, from, to); if (ok) makePeace(s, w); else w[W.st] = 3; return null; } return undefined; };
+  answerOf.more = (s, from, to, kind) => { const m = chiefMind(s, to); if (kind === WAR.claimKind) { const w = claimed(s, from, to); return !!w && yields(s, w); } if (kind === WAR.allyKind) return m.i >= 0 && trustOf(s, from) >= 0.5 && treatiesOf(s, to).length < 3 && !bound(s, from, to) && wishes(s, to, from) >= 16; if (kind === 4 && talks(s, from, to)) { const w = talks(s, from, to), lead = to === w[0] ? w[W.sc] : -w[W.sc]; return !(m.war >= 3 && lead > END.crush && (to === w[0] ? w[W.wa] : w[W.wb]) < 40); } return kind === 4 && atWar(s, from, to) ? false : undefined; }; // parti avant la guerre, arrivé après : trop tard
+  settle.more = (s, from, to, kind, ok) => { if (kind === WAR.claimKind) { const w = claimed(s, from, to); if (w && w[W.st] === 1) answered(s, w, ok); return null; } if (kind === WAR.allyKind) { if (ok) return swearTreaty(s, from, to, TR.ally, { at: to }); warm(s, from, to, -2, WHY.snub); return null; } if (kind === 4 && talks(s, from, to)) { const w = talks(s, from, to); if (ok) makePeace(s, w); else w[W.st] = 3; return null; } return kind === 4 && atWar(s, from, to) ? null : undefined; };
   envoysStep.lost = (s, v) => { if (v[6]) return; if (v[4] === WAR.claimKind || v[4] === WAR.allyKind) wrong(s, v[2], v[3], 18, CAS.envoy); const w = v[4] === WAR.claimKind ? claimed(s, v[2], v[3]) : null; if (w) { w[W.why] = CAS.envoy; answered(s, w, false); } }; // il n'est jamais revenu : on croit savoir pourquoi
   envoyLines.more = say;
 }
@@ -82,6 +82,6 @@ function say(s, v, ok, back) {
   if (kind === WAR.allyKind) { if (back) return ok ? [`${nm(to)} ${vb(to, 'est', 'sont')} avec nous.`, 'Alors nous dormirons mieux.'] : [`${nm(to)} ${vb(to, 'préfère', 'préfèrent')} rester à l'écart.`, 'Nous nous en souviendrons.']; return [`Je viens ${of(from)}. Mon maire propose une alliance : qui touche à l'un aura affaire aux deux.`, ok ? 'Voilà des paroles que j\'attendais. Jurons.' : 'Une alliance, c\'est la guerre des autres à sa porte. Non.']; } return null;
 }
 export const askLine = (s, w) => (w[W.ask] === ASK.coins ? `${w[W.n]} cuivres, en réparation` : w[W.ask] === ASK.open ? 'que vos portes et vos routes nous soient rouvertes' : w[W.ask] === ASK.camp ? `que ${nm(w[W.n])} revienne à qui l'a nourri` : 'que vous reconnaissiez son autorité');
-answered.pay = (s, w) => { const [a, b] = w; if (w[W.ask] === ASK.open) { openUp(s, b, a); unblock(s, b, a); lift(s, a, b, 'pact'); } if (w[W.ask] === ASK.camp) swear(s, w[W.n], a, 1); if (w[W.ask] === ASK.kneel) swearTreaty(s, a, b, TR.vassal, { pay: Math.max(1, pay(s, b) >> 1) }); };
+answered.pay = (s, w) => { const [a, b] = w; for (const [x, y] of [[a, b], [b, a]]) { openUp(s, x, y); unblock(s, x, y); } lift(s, a, b, 'pact'); if (w[W.ask] === ASK.camp) swear(s, w[W.n], a, 1); if (w[W.ask] === ASK.kneel) swearTreaty(s, a, b, TR.vassal, { pay: Math.max(1, pay(s, b) >> 1) }); };
 export const griefWord = (s, a, b) => { const [g, c] = griefOf(s, a, b); return g > 8 ? CAUSE_FR[c] || WHY_FR[WHY.old] : ''; };
-export const CAUSE_FR = Object.freeze({ 1: 'des années de rancune', 2: 'l\'embargo', 3: 'la route barrée', 4: 'leurs greniers pleins quand nous crevions de faim', 5: 'un camp débauché', 6: 'un serment trahi', 7: 'un messager qui n\'est jamais revenu', 8: 'un espion pris la main dans le sac', 9: 'de la fausse monnaie', 10: 'l\'envie de commander', 11: 'un otage mort' });
+export const CAUSE_FR = Object.freeze({ 1: 'des années de rancune', 2: 'l\'embargo', 3: 'la route barrée', 4: 'leurs greniers pleins quand nous crevions de faim', 5: 'un camp débauché', 6: 'un serment trahi', 7: 'un messager qui n\'est jamais revenu', 8: 'un espion pris la main dans le sac', 9: 'de la fausse monnaie', 10: 'l\'envie de commander', 11: 'un otage mort', 12: 'les portes fermées', 13: 'les nôtres volés ou tués chez eux', 14: 'un vassal qu\'on nous a pris', 15: 'un tribut jamais payé' });

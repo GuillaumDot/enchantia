@@ -22,7 +22,7 @@ function tend(hour) {
   if (hour % 2 || !TOWNS.length) return; const t = TOWNS[((s.day * 12 + (hour >> 1)) >>> 0) % TOWNS.length];
   for (let r = t.r + 3; r < t.r + 30; r++) for (let k = 0; k < 8; k++) { const x = Math.round(t.x + Math.cos(k * 0.785) * r), y = Math.round(t.y + Math.sin(k * 0.785) * r); if (!s.blocked(x, y, p)) { state.setNpc(s, p, { gridX: x, gridY: y }); return; } }
 }
-const seen = {}, told = new Set(), KIND = /^(camp|clan|decree|embargo|block|corner|war|treaty|hostage|spy|claim|perjury|lord)$/;
+const seen = {}, told = new Set(), KIND = /^(camp|clan|decree|embargo|barrage|corner|war|treaty|hostage|spy|claim|perjury|lord)$/;
 function drain() {
   for (const e of state.drainSimEvents(s) || []) if (KIND.test(e.t)) seen[e.t + (e.k ? ':' + e.k : '')] = (seen[e.t + (e.k ? ':' + e.k : '')] | 0) + 1;
   if (has('--log')) for (const t of TD.tidOf(s).L) if (t.k === 'pw' && !told.has(t.i)) { told.add(t.i); console.log(`    j${t.d} ${TS.factLine(s, t, -1)}`); }

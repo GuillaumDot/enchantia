@@ -6,6 +6,7 @@
 import { MATH_CAPS } from './data_world.js';
 import { SETTLEMENTS } from './settlement.js';
 import { getNpc, setNpc } from './state.js';
+import { heroKin } from './zone_ledger.js';
 import { townOf } from './economy.js';
 import { tradeOf } from './livelihood.js';
 import { transientOf } from './climate.js';
@@ -31,13 +32,17 @@ export function forceOf(s, id) {
 }
 export const leviesOf = (s, id) => { const out = []; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.levy && e.town === id && s.dv.getUint8(i * 64 + 32) & 1) out.push(i); } return out; };
 function enroll(s, id) { // les plus solides des paysans, un sur huit au plus
-  const T = SETTLEMENTS[id], L = []; let adults = 0; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.town !== id || e.site !== undefined || i === s.playerIdx || e.follow) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON | FL.EMPLOYEE)) !== FL.ALIVE || (n.ageLife & 7) < 3) continue; adults++; if ((n.ageLife & 7) > 4 || e.levy || e.cart !== undefined || e.guet || e.unit !== undefined || e.mj || e.grp !== undefined || e.hos || e.spy || (e.job && e.job !== 'beggar') || !/^(peasant|farmer|logger|beggar|mason)$/.test(tradeOf(s, i))) continue; L.push([n.level * 10 + n.bodyFitness, i]); }
+  const T = SETTLEMENTS[id], L = []; let adults = 0; for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (!e || e.town !== id || e.site !== undefined || heroKin(s, i)) continue; const n = getNpc(s, i, N); if ((n.bitFlags & (FL.ALIVE | FL.HOSTILE | FL.PRISON | FL.EMPLOYEE)) !== FL.ALIVE || (n.ageLife & 7) < 3) continue; adults++; if ((n.ageLife & 7) > 4 || e.levy || e.bw || e.cart !== undefined || e.guet || e.unit !== undefined || e.mj || e.grp !== undefined || e.hos || e.spy || (e.job && e.job !== 'beggar') || !/^(peasant|farmer|logger|beggar|mason)$/.test(tradeOf(s, i))) continue; L.push([n.level * 10 + n.bodyFitness, i]); }
   const want = Math.min(DAY.top, Math.floor(adults * DAY.part)) - leviesOf(s, id).length; let k = 0;
   for (const [, i] of L.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, Math.max(0, want))) { const e = s.ext[i]; e.levy = [e.cls | 0, e.work || null, e.job || '']; delete e.job; Object.assign(e, { guet: 1, cls: 0, work: [Math.round(T.x), Math.round(T.y) + 1] }); if (s.rt) s.rt[i] = null; k++; }
   if (k) s.events.push({ t: 'war', k: 'levy', town: id, n: k, tick: s.tick }); return k;
 }
-export function release(s, i) { const e = s.ext[i]; if (!e || !e.levy) return false; e.cls = e.levy[0]; if (e.levy[1]) e.work = e.levy[1]; else delete e.work; if (e.levy[2]) e.job = e.levy[2]; delete e.guet; delete e.levy; if (s.rt) s.rt[i] = null; return true; }
-export function leviesDay(s) { let n = 0; const busy = new Set(); for (const id of townIds()) if (ruled(s, id, DEC.levy)) { busy.add(id); n += enroll(s, id); } for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.levy && !busy.has(e.town)) release(s, i); } return n; }
+export function release(s, i) { const e = s.ext[i]; if (!e || !e.levy) return false; e.cls = e.levy[0]; if (e.levy[1]) e.work = e.levy[1]; else delete e.work; if (e.levy[2]) e.job = e.levy[2]; delete e.guet; delete e.levy; delete e.qt; delete e.wp; if (s.rt) s.rt[i] = null; return true; }
+const armed = (s, id) => foesOf(s, id).length > 0 || ((quarrelOf(s, id) || [])[W.st] | 0) >= 2;
+// Plus de querelle ni d'ennemi : l'ordre de levée tombe, chacun rentre chez soi (war.closeWar).
+export function standDown(s, id) { if (armed(s, id)) return 0; const D = s.w.pw && s.w.pw.dc; if (D && D[id]) { D[id] = D[id].filter((d) => d[0] !== DEC.levy); if (!D[id].length) delete D[id]; } let n = 0; for (const i of leviesOf(s, id)) if (release(s, i)) n++; return n; }
+export function leviesDay(s) { let n = 0; const busy = new Set(); for (const id of townIds()) if (ruled(s, id, DEC.levy)) { busy.add(id); n += enroll(s, id); } else if (armed(s, id)) busy.add(id); // l'ordre a expiré, pas la guerre
+  for (let i = 0; i < s.npcCount; i++) { const e = s.ext[i]; if (e && e.levy && !busy.has(e.town)) release(s, i); } return n; }
 
 // Ce que la journée a changé pour chacun : l'avance va à qui mange, paie, barre et compte le plus d'hommes ; l'usure, à tous les deux.
 const side = (w, k) => (k > 0 ? [w[W.a], ...w[W.A]] : [w[W.b], ...w[W.B]]);

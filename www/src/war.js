@@ -7,7 +7,7 @@
 // LINK (fil batailles et sièges) : warsOf, sideOf, warsDay.fight(s, w) -> avance de a ce jour ; rien d'autre à lire pour jouer les armes.
 import { SETTLEMENTS } from './settlement.js';
 import { townOf } from './economy.js';
-import { tie, warm, WHY, townIds, pactOf } from './amity.js';
+import { tie, warm, WHY, townIds, pactOf, banned } from './amity.js';
 import { shut } from './amity_pact.js';
 import { send, missionFrom } from './amity_envoy.js';
 import { pwOf, pwCheck, waysTo, campsOf } from './power.js';
@@ -18,12 +18,12 @@ import { embargoOf, blockadeOf, embargo } from './econ_war.js';
 import { alliesOf, bound, perjure, lordOf, trustOf, dropTreaty, treatyOf, TR } from './treaty.js';
 import { patronOf } from './power_camp.js';
 import { herald, PN } from './power_lines.js';
-import { forceOf } from './war_day.js';
+import { forceOf, standDown } from './war_day.js';
 
 export const W = Object.freeze({ a: 0, b: 1, st: 2, d: 3, why: 4, sc: 5, wa: 6, wb: 7, ask: 8, n: 9, A: 10, B: 11 });
-export const CAS = Object.freeze({ feud: 1, embargo: 2, block: 3, hunger: 4, camp: 5, oath: 6, envoy: 7, spy: 8, forged: 9, glory: 10, hostage: 11 });
+export const CAS = Object.freeze({ feud: 1, embargo: 2, block: 3, hunger: 4, camp: 5, oath: 6, envoy: 7, spy: 8, forged: 9, glory: 10, hostage: 11, shut: 12, crime: 13, vassal: 14, unpaid: 15 });
 export const ASK = Object.freeze({ coins: 1, open: 2, camp: 3, kneel: 4 });
-export const WAR = Object.freeze({ claim: 40, pace: 3, wait: 6, ultimatum: 5, max: 2, rest: 24, start: 10, dare: 0.75, claimKind: 5, allyKind: 6 });
+export const WAR = Object.freeze({ claim: 30, pace: 3, wait: 6, ultimatum: 5, max: 2, rest: 24, start: 10, dare: 0.75, claimKind: 5, allyKind: 6, envy: 3, want: 1.5, dream: 2, brood: 45, keep: 24 });
 const list = (s) => (s.w && s.w.pw && s.w.pw.wr) || [], key = (a, b) => a + '>' + b;
 
 export const warsOf = (s, st = 3) => list(s).filter((w) => w[2] >= st);
@@ -33,31 +33,41 @@ export const atWar = (s, a, b) => warsOf(s).some((w) => sideOf(w, a) * sideOf(w,
 export const foesOf = (s, id) => { const out = []; for (const w of warsOf(s)) { const k = sideOf(w, id); if (k) out.push(...(k > 0 ? [w[1], ...w[11]] : [w[0], ...w[10]])); } return out; };
 
 // -- Le compte des torts -------------------------------------------------------------------------------------------------------------------------
-export function wrong(s, victim, by, pts, why) { if (victim === by || !(victim < 100) || !(by < 100)) return 0; const P = pwOf(s), G = P.gr || (P.gr = {}), k = key(victim, by), o = G[k]; G[k] = [Math.min(90, (o ? o[0] : 0) + pts), o && o[0] > pts ? o[1] : why, s.day]; return G[k][0]; }
-function griefDay(s) { const G = pwOf(s).gr; if (!G) return; for (const k in G) if (--G[k][0] < 1) delete G[k]; const K = Object.keys(G); if (K.length > 16) for (const k of K.sort((x, y) => G[x][0] - G[y][0]).slice(0, K.length - 16)) delete G[k]; if (!K.length) delete pwOf(s).gr; }
+export function wrong(s, victim, by, pts, why, x) { if (victim === by || !(victim >= 0 && victim < 100) || !(by >= 0 && by < 100)) return 0; const P = pwOf(s), G = P.gr || (P.gr = {}), k = key(victim, by), o = G[k]; const n = [Math.min(90, (o ? o[0] : 0) + pts), o && o[0] > pts ? o[1] : why, s.day], c = x ?? (o ? o[3] : undefined); if (c !== undefined) n[3] = c; G[k] = n; return n[0]; } // x : le camp débauché
+const board = (s, id) => { const t = townOf(s, id); return t && t.pop ? (t.g[0] + t.g[1] + t.g[2] + t.g[3]) / t.pop : 0; }; // vivres par tête
+// Ce qui ronge un maire sans qu'on lui ait rien fait : le ventre creux regarde le grenier du voisin ; le glorieux, le voisin le plus faible.
+function brood(s) {
+  for (const a of townIds()) {
+    const m = chiefMind(s, a), t = townOf(s, a); if (m.i < 0 || !t || (t.want < 2 && m.aim !== AIM.glory)) continue; const G = pwOf(s).gr || {}, old = (b) => (G[key(a, b)] || [0])[0], N = townIds().filter((b) => b !== a && townOf(s, b).pop && !bound(s, a, b) && !pactOf(s, a, b) && waysTo(a, b).length && waysTo(a, b).length < 4);
+    const pickBy = (f) => { let q = -1, v = 0; for (const b of N) { const x = f(b); if (x > v) { v = x; q = b; } } return q; }, full = board(s, a);
+    if (t.want >= 2) { const b = pickBy((q) => { const n = board(s, q); return n >= full + WAR.want && townOf(s, q).want < t.want ? n + (old(q) ? 2 : 0) : 0; }); if (b >= 0 && old(b) < WAR.brood) wrong(s, a, b, WAR.envy, CAS.hunger); }
+    if (m.aim === AIM.glory) { const b = pickBy((q) => { const o = oddsOf(s, a, q); return o >= 1.2 && lordOf(s, q) !== a && tie(s, a, q) < 10 ? 10 + (old(q) ? 5 : 0) - Math.min(9, forceOf(s, q)) : 0; }); if (b >= 0 && old(b) < WAR.brood) wrong(s, a, b, WAR.dream, CAS.glory); }
+  }
+}
+function griefDay(s) { brood(s); const G = pwOf(s).gr; if (!G) return; for (const k in G) if (--G[k][0] < 1) delete G[k]; const K = Object.keys(G); if (K.length > WAR.keep) for (const k of K.sort((x, y) => G[x][0] - G[y][0]).slice(0, K.length - WAR.keep)) delete G[k]; if (!K.length) delete pwOf(s).gr; }
 // Ce que a a sur le cœur contre b, tel que son maire le pèse : [points, cause].
 export function griefOf(s, a, b) {
   const m = chiefMind(s, a), v = tie(s, a, b), o = ((s.w.pw || {}).gr || {})[key(a, b)], t = townOf(s, a), u = townOf(s, b), L = []; if (m.i < 0 || !u) return [0, 0];
   const add = (p, why) => { if (p) L.push([p, why]); }; if (v < -30) add(Math.round((-v - 30) * 0.5), CAS.feud); if (o) add(o[0], o[1]);
-  if (embargoOf(s, b, a)) add(10, CAS.embargo); if (blockadeOf(s, b, a)) add(16, CAS.block); if (t.want >= 3 && u.g[0] > u.pop * 5) add(10, CAS.hunger); if (m.aim === AIM.glory && v < 10) add(9, CAS.glory);
-  let sum = L.reduce((x, y) => x + y[0], 0); if (!sum) return [0, 0]; sum += (m.war - 1) * 6 - (m.aim === AIM.faith || m.aim === AIM.people ? 8 : 0) - (t.want >= 4 ? 8 : 0) + (moodsOf(s, a)[3] >= 70 ? 4 : 0) - (moodsOf(s, a)[4] < 25 ? 6 : 0);
-  if (pactOf(s, a, b)) sum -= pactOf(s, a, b)[2] === 3 ? 14 : 30; if (bound(s, a, b)) sum -= 40; sum -= Math.round(holdOf(s, b, a) * 20); return [Math.max(0, Math.round(sum)), L.sort((x, y) => y[0] - x[0])[0][1]]; // on ne mord pas la main qui vous nourrit
+  if (embargoOf(s, b, a)) add(10, CAS.embargo); if (blockadeOf(s, b, a)) add(16, CAS.block); if (banned(s, a, b)) add(6, CAS.shut);
+  let sum = L.reduce((x, y) => x + y[0], 0); if (!sum) return [0, 0]; const why = L.sort((x, y) => y[0] - x[0])[0][1]; sum += (m.war - 1) * 6 - (m.aim === AIM.faith || m.aim === AIM.people ? 8 : 0) - (t.want >= 4 && why !== CAS.hunger ? 8 : 0) + (moodsOf(s, a)[3] >= 70 ? 4 : 0) - (moodsOf(s, a)[4] < 25 ? 6 : 0);
+  if (pactOf(s, a, b)) sum -= pactOf(s, a, b)[2] === 3 ? 14 : 30; if (bound(s, a, b)) sum -= 40; sum -= Math.round(holdOf(s, b, a) * 20); return [Math.max(0, Math.round(sum)), why]; // on ne mord pas la main qui vous nourrit
 }
 // Le rapport des forces tel qu'on le voit de chez a : ses hommes et ses alliés contre ceux de b.
 export const oddsOf = (s, a, b) => { const sum = (id, foe) => forceOf(s, id) + alliesOf(s, id).filter((q) => q !== foe).reduce((x, q) => x + forceOf(s, q) * 0.5 * trustOf(s, q), 0); return sum(a, b) / Math.max(1, sum(b, a)); };
 
 // -- L'exigence -----------------------------------------------------------------------------------------------------------------------------------
 export function askOf(s, a, b, why) { // ce que a demande à b : [genre, montant ou camp]
-  const m = chiefMind(s, a), u = townOf(s, b), camp = campsOf().find((c) => patronOf(s, c.id) === b && why === CAS.camp); if (camp) return [ASK.camp, camp.id]; if (embargoOf(s, b, a) || blockadeOf(s, b, a)) return [ASK.open, 0];
+  const m = chiefMind(s, a), u = townOf(s, b), g = ((s.w.pw || {}).gr || {})[key(a, b)]; if (why === CAS.camp && g && g[3] !== undefined && patronOf(s, g[3]) === b) return [ASK.camp, g[3]]; if (embargoOf(s, b, a) || blockadeOf(s, b, a)) return [ASK.open, 0];
   if (m.aim === AIM.glory && oddsOf(s, a, b) > 1.5) return [ASK.kneel, 5]; return [ASK.coins, Math.max(20, Math.min(160, Math.round(Math.max(0, u.c) * 0.12)))];
 }
 export function claim(s, a, b, why, by = -1) {
-  if (quarrelOf(s, a) || quarrelOf(s, b) || list(s).length >= WAR.max + 1) return null; const [ask, n] = askOf(s, a, b, why); if (by !== a && !send(s, a, b, WAR.claimKind)) return null;
+  if (quarrelOf(s, a) || quarrelOf(s, b) || pactOf(s, a, b) || list(s).length >= WAR.max + 1) return null; const [ask, n] = askOf(s, a, b, why); if (by !== a && !send(s, a, b, WAR.claimKind)) return null;
   const P = pwOf(s), w = [a, b, by === a ? 2 : 1, s.day, why, 0, 0, 0, ask, n, [], []]; (P.wr || (P.wr = [])).push(w); herald(s, PN.claim, [a, b, ask, n, why], a, 1); s.events.push({ t: 'claim', k: 'sent', from: a, town: b, ask, n, why, tick: s.tick }); return w;
 }
-export const closeWar = (s, w) => { const P = pwOf(s); P.wr = list(s).filter((x) => x !== w); if (!P.wr.length) delete P.wr; P.rs = Object.assign(P.rs || {}, { [w[0]]: s.day, [w[1]]: s.day }); }; // rs : on souffle avant de recommencer
+export const closeWar = (s, w) => { const P = pwOf(s); P.wr = list(s).filter((x) => x !== w); if (!P.wr.length) delete P.wr; P.rs = Object.assign(P.rs || {}, { [w[0]]: s.day, [w[1]]: s.day }); for (const id of [w[0], w[1], ...w[10], ...w[11]]) standDown(s, id); }; // rs : on souffle avant de recommencer
 // b cède-t-il ? Il compte les hommes, regarde son grenier et son caractère.
-export function yields(s, w) { const [a, b] = w, m = chiefMind(s, b), odds = oddsOf(s, a, b), t = townOf(s, b); if (w[8] === ASK.coins && t.c < w[9]) return false; const nerve = 1 + m.war * 0.35 + (m.aim === AIM.glory ? 0.5 : 0) + (w[8] === ASK.kneel ? 1.2 : 0) - (t.want >= 3 ? 0.3 : 0) - (m.aim === AIM.people || m.aim === AIM.faith ? 0.4 : 0); return odds > nerve; }
+export function yields(s, w) { const [a, b] = w, m = chiefMind(s, b), odds = oddsOf(s, a, b), t = townOf(s, b); if (w[8] === ASK.coins && t.c < w[9]) return false; const nerve = 1.3 + m.war * 0.35 + (m.aim === AIM.glory ? 0.5 : 0) + (w[8] === ASK.kneel ? 1.2 : 0) - (t.want >= 3 ? 0.3 : 0) - (m.aim === AIM.people || m.aim === AIM.faith ? 0.4 : 0); return odds > nerve; }
 // La réponse est venue (le messager a parlé, ou le maire a changé d'avis avant le terme).
 export function answered(s, w, ok) {
   const [a, b] = w; if (!ok) { w[2] = 2; w[3] = s.day; herald(s, PN.ultimatum, [a, b, s.day + WAR.ultimatum, w[8], w[9]], b, 1); s.events.push({ t: 'claim', k: 'refused', from: a, town: b, tick: s.tick }); return; }
@@ -65,12 +75,16 @@ export function answered(s, w, ok) {
   if (w[8] !== ASK.kneel) herald(s, PN.yield, [b, a, w[8], w[9]], b, 1); s.events.push({ t: 'claim', k: 'paid', from: a, town: b, ask: w[8], n: w[9], tick: s.tick });
 }
 
+// q prend les armes aux côtés de id dans la guerre w, sauf lié à l'ennemi, déjà pris ailleurs, ou sans maire.
+export function enlist(s, w, q, id) { const k = id === w[0] ? 10 : 11, foe = w[k === 10 ? 1 : 0]; if (q === foe || quarrelOf(s, q) || w[10].includes(q) || w[11].includes(q) || chiefMind(s, q).i < 0 || bound(s, q, foe)) return false; w[k].push(q); warm(s, q, foe, -12, WHY.war); herald(s, PN.side, [q, id, foe], q, 1); return true; }
+// Une alliance jurée en pleine guerre y fait entrer celui qui la jure (treaty.swearTreaty.on).
+export function joinWars(s, a, b) { for (const w of warsOf(s)) for (const [q, id] of [[a, b], [b, a]]) if (w[0] === id || w[1] === id) enlist(s, w, q, id); }
+
 // -- La déclaration -----------------------------------------------------------------------------------------------------------------------------
 export function declare(s, w) {
   const [a, b] = w; w[2] = 3; w[3] = s.day; const t = treatyOf(s, a, b); if (t && t[2] !== TR.tribute) perjure(s, a, b, CAS.feud); else if (t) dropTreaty(s, t); const p = pactOf(s, a, b); if (p) perjure(s, a, b, p[2]);
   if (declare.on) declare.on(s, a, b); const D = s.w.dpl; if (p && D.p.includes(p)) D.p.splice(D.p.indexOf(p), 1); shut(s, a, b); embargo(s, a, b, -1, 99); embargo(s, b, a, -1, 99); warm(s, a, b, -20, WHY.war);
-  for (const [id, foe, side] of [[a, b, 10], [b, a, 11]]) for (const q of alliesOf(s, id)) { if (q === foe || quarrelOf(s, q) || w[10].includes(q) || w[11].includes(q)) continue; const m = chiefMind(s, q); if (m.i < 0) continue; // l'appel aux alliés : qui a une parole vient, qui n'en a pas trahit
-    if (bound(s, q, foe) || (m.word <= 1 && tie(s, q, id) < 45 && forceOf(s, foe) > forceOf(s, q) * 1.2)) { if (bound(s, q, foe)) continue; perjure(s, q, id, CAS.oath); continue; } w[side].push(q); warm(s, q, foe, -12, WHY.war); herald(s, PN.side, [q, id, foe], q, 1); }
+  for (const id of [a, b]) for (const q of alliesOf(s, id)) { const m = chiefMind(s, q), foe = id === a ? b : a; if (m.word <= 1 && m.i >= 0 && !bound(s, q, foe) && !quarrelOf(s, q) && tie(s, q, id) < 45 && forceOf(s, foe) > forceOf(s, q) * 1.2) perjure(s, q, id, CAS.oath); else enlist(s, w, q, id); } // l'appel aux alliés : qui a une parole vient, qui n'en a pas trahit
   herald(s, PN.war, [a, b, w[4]], a, 2); herald(s, PN.war, [a, b, w[4]], b, 2); s.events.push({ t: 'war', k: 'start', a, b, why: w[4], tick: s.tick }); return w;
 }
 
@@ -78,15 +92,16 @@ export function declare(s, w) {
 export function claimsDay(s) {
   griefDay(s); const out = [], P = pwOf(s);
   for (const w of [...list(s)]) {
+    if (w[2] < 3 && pactOf(s, w[0], w[1])) { closeWar(s, w); s.events.push({ t: 'claim', k: 'truce', from: w[0], town: w[1], tick: s.tick }); out.push([w[0], 'truce', w[1]]); continue; } // un émissaire ou le roi les a mis d'accord avant le terme
     if (chiefMind(s, w[0]).i < 0 || !townOf(s, w[1]).pop) { if (w[2] < 3) closeWar(s, w); continue; }
     if (w[2] === 1 && s.day - w[3] > WAR.wait && !missionFrom(s, w[0])) answered(s, w, yields(s, w)); // le messager n'a pas trouvé le maire : la réponse vient par lettre
-    if (w[2] === 2 && s.day - w[3] >= WAR.ultimatum) { const [g] = griefOf(s, w[0], w[1]), o = oddsOf(s, w[0], w[1]), m = chiefMind(s, w[0]); if (yields(s, w)) answered(s, w, true); else if (warsOf(s).length < WAR.max && o >= WAR.dare - m.war * 0.12 && g >= WAR.claim * 0.6) { declare(s, w); out.push([w[0], 'war', w[1]]); } else { closeWar(s, w); nudge(s, w[0], 3, -10); nudge(s, w[0], 4, 4); s.events.push({ t: 'claim', k: 'bluff', from: w[0], town: w[1], tick: s.tick }); out.push([w[0], 'bluff', w[1]]); } }
+    if (w[2] === 2 && s.day - w[3] >= WAR.ultimatum) { const [g] = griefOf(s, w[0], w[1]), o = oddsOf(s, w[0], w[1]), m = chiefMind(s, w[0]); if (yields(s, w)) answered(s, w, true); else if (warsOf(s).length < WAR.max && o >= WAR.dare - m.war * 0.12 && g >= WAR.claim * 0.5) { declare(s, w); out.push([w[0], 'war', w[1]]); } else { closeWar(s, w); nudge(s, w[0], 3, -10); nudge(s, w[0], 4, 4); s.events.push({ t: 'claim', k: 'bluff', from: w[0], town: w[1], tick: s.tick }); out.push([w[0], 'bluff', w[1]]); } }
   }
   if (s.day >= WAR.start) for (const a of townIds()) { // les premiers jours, chacun prend la mesure de l'autre
     if ((s.day + a) % WAR.pace || quarrelOf(s, a) || (P.rs && s.day - (P.rs[a] ?? -99) < WAR.rest) || lordOf(s, a) >= 0) continue; let best = null;
-    for (const b of townIds()) { const R = waysTo(a, b); if (b === a || !R.length || R.length > 4 || quarrelOf(s, b) || (P.rs && s.day - (P.rs[b] ?? -99) < WAR.rest / 2)) continue; const [g, why] = griefOf(s, a, b); if (g >= WAR.claim && (!best || g > best[0])) best = [g, b, why]; }
+    for (const b of townIds()) { const R = waysTo(a, b); if (b === a || !R.length || R.length > 4 || quarrelOf(s, b) || pactOf(s, a, b) || (P.rs && s.day - (P.rs[b] ?? -99) < WAR.rest / 2)) continue; const [g, why] = griefOf(s, a, b); if (g >= WAR.claim && (!best || g > best[0])) best = [g, b, why]; }
     if (best && oddsOf(s, a, best[1]) >= WAR.dare - chiefMind(s, a).war * 0.12 && claim(s, a, best[1], best[2])) out.push([a, 'claim', best[1]]);
   }
   for (const k in P.rs || {}) if (s.day - P.rs[k] > WAR.rest) delete P.rs[k]; if (P.rs && !Object.keys(P.rs).length) delete P.rs; return out;
 }
-pwCheck.more.push((s, P) => { const ok = (i) => SETTLEMENTS[i] && SETTLEMENTS[i].r > 0; for (const w of P.wr || []) if (w.length !== 12 || !ok(w[0]) || !ok(w[1]) || w[0] === w[1] || !(w[2] >= 1 && w[2] <= 4) || !(Math.abs(w[5]) <= 100) || !(w[6] >= 0 && w[7] >= 0)) return 'guerre mal formée : ' + JSON.stringify(w); return (P.wr || []).length > WAR.max + 1 ? 'trop de guerres' : ''; });
+(pwCheck.more || (pwCheck.more = [])).push((s, P) => { const ok = (i) => SETTLEMENTS[i] && SETTLEMENTS[i].r > 0; for (const w of P.wr || []) if (w.length !== 12 || !ok(w[0]) || !ok(w[1]) || w[0] === w[1] || !(w[2] >= 1 && w[2] <= 4) || !(Math.abs(w[5]) <= 100) || !(w[6] >= 0 && w[7] >= 0)) return 'guerre mal formée : ' + JSON.stringify(w); return (P.wr || []).length > WAR.max + 1 ? 'trop de guerres' : ''; });

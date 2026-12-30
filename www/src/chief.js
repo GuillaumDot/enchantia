@@ -9,7 +9,7 @@ import { transientOf } from './climate.js';
 import { chiefOf } from './power.js';
 
 export const AIM = Object.freeze({ glory: 1, wealth: 2, people: 3, order: 4, faith: 5, crown: 6 });
-export const AIM_FR = Object.freeze({ 1: 'voir d\'autres bourgs lui obéir', 2: 'tenir les marchés de l\'île', 3: 'que personne n\'ait faim chez lui', 4: 'dormir derrière de bons murs et de bons alliés', 5: 'la paix, et le temple plein', 6: 'plaire au roi' });
+export const AIM_FR = Object.freeze({ 1: 'voir d\'autres bourgs m\'obéir', 2: 'tenir les marchés de l\'île', 3: 'que personne n\'ait faim chez moi', 4: 'dormir derrière de bons murs et de bons alliés', 5: 'la paix, et le temple plein', 6: 'plaire au roi' });
 // tempérament -> ambition, puis penchants : guerre (âpreté), parole (ce que vaut la sienne), ruse, bourse (ce qu'il aime garder), de 0 à 3
 const T = { stoic: [4, 1, 3, 0, 1], hot: [1, 3, 2, 0, 1], wary: [4, 1, 2, 2, 2], bold: [1, 3, 2, 1, 0], gentle: [3, 0, 3, 0, 0], proud: [1, 2, 3, 0, 1], sly: [2, 1, 0, 3, 2], dreamy: [5, 0, 2, 0, 0],
   thrifty: [2, 1, 2, 1, 3], hardy: [4, 2, 2, 0, 1], jovial: [3, 0, 2, 0, 0], grim: [4, 2, 1, 2, 2], pious: [5, 0, 3, 0, 1], curious: [2, 1, 2, 2, 0], greedy: [2, 2, 1, 2, 3], loyal: [6, 1, 3, 0, 1] };

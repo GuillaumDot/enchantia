@@ -71,4 +71,4 @@ export function installDecrees() {
   if (!clanWhy.more.includes(feel)) clanWhy.more.push(feel);
 }
 function feel(s, id, c, add) { for (const d of decreesOf(s, id)) add(FEEL[d[0]][0][c], FEEL[d[0]][1]); }
-pwCheck.more.push((s, P) => { for (const id in P.dc || {}) for (const d of P.dc[id]) if (!DEC_FR[d[0]] || !(d[1] >= 0) || P.dc[id].length > RULE.max) return 'décret mal formé : ' + id + ' ' + JSON.stringify(P.dc[id]); return ''; });
+(pwCheck.more || (pwCheck.more = [])).push((s, P) => { for (const id in P.dc || {}) for (const d of P.dc[id]) if (!DEC_FR[d[0]] || !(d[1] >= 0) || P.dc[id].length > RULE.max) return 'décret mal formé : ' + id + ' ' + JSON.stringify(P.dc[id]); return ''; });

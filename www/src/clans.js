@@ -64,4 +64,4 @@ export function installClans() {
   if (!(stepEconomyDay.yield || {}).clan) { const y0 = stepEconomyDay.yield, y = (s, t, i) => (y0 ? y0(s, t, i) : 1) * (sour(s, t, 1) ? CLAN.slack : 1) * (stepEconomyDay.yield.law ? stepEconomyDay.yield.law(s, t) : 1); y.clan = 1; stepEconomyDay.yield = y; }
   if (!(grievances.feud || {}).clan) { const g0 = grievances.feud, g = (s, id) => (g0 ? g0(s, id) : 0) + (sour(s, id, 2) ? CLAN.preach : 0) + (sour(s, id, 4) ? CLAN.growl : 0); g.clan = 1; grievances.feud = g; }
 }
-pwCheck.more.push((s, P) => { for (const id in P.cl || {}) { const m = P.cl[id]; if (m.length !== 5 || m.some((v) => !(v >= 0 && v <= 100))) return 'clans mal formés : ' + id + ' ' + JSON.stringify(m); } return ''; });
+(pwCheck.more || (pwCheck.more = [])).push((s, P) => { for (const id in P.cl || {}) { const m = P.cl[id]; if (m.length !== 5 || m.some((v) => !(v >= 0 && v <= 100))) return 'clans mal formés : ' + id + ' ' + JSON.stringify(m); } return ''; });

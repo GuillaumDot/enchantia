@@ -23,10 +23,12 @@ export const vassalsOf = (s, id) => L(s).filter((x) => x[2] === TR.vassal && x[0
 
 // a et b se jurent k (vassal, tribut : a commande ou reçoit). at : le lieu où l'on signe. Rend le traité.
 export function swearTreaty(s, a, b, k, o = {}) {
-  if (a === b) return null; const P = pwOf(s), T = P.tr || (P.tr = []); if (k === TR.ally && a > b) [a, b] = [b, a]; const old = treatyOf(s, a, b); if (old) T.splice(T.indexOf(old), 1); while (T.length >= OATH.max) T.shift();
+  if (a === b) return null; const P = pwOf(s), T = P.tr || (P.tr = []); if (k === TR.ally && a > b) [a, b] = [b, a]; const old = treatyOf(s, a, b); if (old) T.splice(T.indexOf(old), 1);
+  if (k === TR.vassal) for (const x of T.filter((q) => q[2] === TR.vassal && q[1] === b)) { T.splice(T.indexOf(x), 1); if (swearTreaty.taken) swearTreaty.taken(s, x[0], a, b); } // on n'obéit qu'à un seul
+  if (T.length >= OATH.max) { const q = T.filter((x) => x[2] === TR.ally).sort((x, y) => x[3] - y[3])[0] || (k === TR.ally ? null : T.find((x) => x[2] === TR.tribute) || T[0]); if (!q) return null; T.splice(T.indexOf(q), 1); s.events.push({ t: 'treaty', k: 'end', a: q[0], b: q[1], tick: s.tick }); } // une alliance s'oublie avant une victoire
   const t = [a, b, k, s.day + (o.days || (k === TR.ally ? OATH.ally : k === TR.vassal ? OATH.vassal : OATH.tribute)), o.pay | 0, 0]; T.push(t);
   if (k === TR.ally) warm(s, a, b, 14, WHY.pact); herald(s, k === TR.ally ? PN.ally : k === TR.vassal ? PN.vassal : PN.tribute, [a, b, o.pay | 0], o.at ?? b, k === TR.ally ? 1 : 2);
-  s.events.push({ t: 'treaty', k: ['', 'ally', 'vassal', 'tribute'][k], a, b, pay: t[4], tick: s.tick }); return t;
+  s.events.push({ t: 'treaty', k: ['', 'ally', 'vassal', 'tribute'][k], a, b, pay: t[4], tick: s.tick }); if (k === TR.ally && swearTreaty.on) swearTreaty.on(s, a, b); return t;
 }
 export function dropTreaty(s, t) { const P = pwOf(s); P.tr = L(s).filter((x) => x !== t); if (!P.tr.length) delete P.tr; }
 // who trahit ce qu'il avait juré à to : le traité tombe, la nouvelle part de chez la victime.
@@ -45,7 +47,7 @@ export function treatyDay(s) {
   const P = pwOf(s), out = [];
   for (const t of [...L(s)]) {
     if (t[3] < s.day) { dropTreaty(s, t); s.events.push({ t: 'treaty', k: 'end', a: t[0], b: t[1], tick: s.tick }); continue; } if (!t[4]) continue;
-    const A = townOf(s, t[0]), B = townOf(s, t[1]), n = Math.min(t[4], Math.max(0, Math.floor(B.c))); B.c -= n; A.c += n; t[5] = n < t[4] ? t[5] + 1 : 0; if (t[5] > OATH.late) { out.push([t[1], t[0]]); dropTreaty(s, t); warm(s, t[0], t[1], -10, WHY.oath); } // il ne paie plus : l'affaire est rouverte
+    const A = townOf(s, t[0]), B = townOf(s, t[1]), n = Math.min(t[4], Math.max(0, Math.floor(B.c))); B.c -= n; A.c += n; t[5] = n < t[4] ? t[5] + 1 : 0; if (t[5] > OATH.late) { out.push([t[1], t[0]]); dropTreaty(s, t); warm(s, t[0], t[1], -10, WHY.oath); herald(s, PN.unpaid, [t[1], t[0]], t[0], 1); s.events.push({ t: 'treaty', k: 'unpaid', a: t[0], b: t[1], tick: s.tick }); if (treatyDay.unpaid) treatyDay.unpaid(s, t[0], t[1]); } // il ne paie plus : l'affaire est rouverte
   }
   for (const id in P.pj || {}) if (s.day - P.pj[id][1] >= OATH.fade) { P.pj[id] = [P.pj[id][0] - 1, s.day]; if (P.pj[id][0] < 1) delete P.pj[id]; } if (P.pj && !Object.keys(P.pj).length) delete P.pj; return out;
 }
@@ -56,4 +58,4 @@ export function installTreaties() {
 function rumour(s, t, place) { if (t.k !== 'pw' || t.a[0] !== PN.perjury || !(place >= 0 && place < 100) || place === t.a[1] || place === t.a[2] || !(SETTLEMENTS[place].r > 0)) return; warm(s, place, t.a[1], OATH.word, WHY.oath, { min: AMITY.feud + 5 }); } // on l'apprend, on s'en méfie
 function feel(s, id, c, add) { const n = oathsBroken(s, id); if (n && c === 2) add(-9 * n, 'le maire a trahi sa parole'); const l = lordOf(s, id); if (l >= 0) { if (c === 0 || c === 4) add(-7, 'on paie tribut à un autre bourg'); if (c === 3) add(-6, 'on obéit à un autre bourg'); } if (vassalsOf(s, id).length && c === 0) add(8, 'le tribut remplit la caisse'); if (alliesOf(s, id).length && c === 3) add(4, 'on a des alliés'); }
 export const amical = (s, a, b) => tie(s, a, b) >= AMITY.warm || !!(pactOf(s, a, b) && tiesOf(s) && pactOf(s, a, b)[2] < 3);
-pwCheck.more.push((s, P) => { const ok = (i) => SETTLEMENTS[i] && SETTLEMENTS[i].r > 0; for (const t of P.tr || []) if (!ok(t[0]) || !ok(t[1]) || t[0] === t[1] || !(t[2] >= 1 && t[2] <= 3) || !(t[4] >= 0)) return 'traité mal formé : ' + JSON.stringify(t); return (P.tr || []).length > OATH.max ? 'trop de traités' : ''; });
+(pwCheck.more || (pwCheck.more = [])).push((s, P) => { const ok = (i) => SETTLEMENTS[i] && SETTLEMENTS[i].r > 0; for (const t of P.tr || []) if (!ok(t[0]) || !ok(t[1]) || t[0] === t[1] || !(t[2] >= 1 && t[2] <= 3) || !(t[4] >= 0)) return 'traité mal formé : ' + JSON.stringify(t); return (P.tr || []).length > OATH.max ? 'trop de traités' : ''; });

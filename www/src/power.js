@@ -79,4 +79,4 @@ export function pwCheck(s) {
   for (const f of pwCheck.more) { const m = f(s, P); if (m) return m; }
   const size = JSON.stringify(P).length; return size > POWER.cap ? 'puissances trop lourdes : ' + size + ' octets' : '';
 }
-pwCheck.more = [];
+pwCheck.more = pwCheck.more || [];

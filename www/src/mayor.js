@@ -29,7 +29,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, K = {};
 export const MAYOR = Object.freeze({ hire: 15, extra: 2, alms: 1, almsMax: 4, near: 2, keep: 8, rounds: [9, 15] });
 const OK = /^(peasant|farmer|merchant|mage|mason|fisher|logger|miner|home)$/; // métiers qu'on peut quitter pour la mairie
 const BUSY = FL.DEAD | FL.PRISON | FL.HOSTILE | FL.CARCASS | FL.GHOST | FL.EMPLOYEE | FL.PLAYER;
-const free = (s, i) => alive(s, i) && !(getNpc(s, i, K).bitFlags & BUSY) && !(s.ext[i] && s.ext[i].follow);
+const free = (s, i) => alive(s, i) && !(getNpc(s, i, K).bitFlags & BUSY) && !(s.ext[i] && (s.ext[i].follow || s.ext[i].hos || s.ext[i].spy)); // un otage, un espion ne gouvernent pas qui les loge
 const myOf = (s) => { const W = worldOf(s); return W.my || (W.my = {}); };
 const towns = () => SETTLEMENTS.filter((T) => T.r > 0 && T.kind !== 'cross' && boardAt(T.id));
 

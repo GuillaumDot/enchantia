@@ -32,7 +32,7 @@ const taken = (s, i) => { const Q = loopAt(s); return Q.c.some((c) => c.i === i)
 export function volunteers(s, id, max = RAID.max) {
   const L = [];
   for (let i = 0; i < s.npcCount; i++) {
-    const e = s.ext[i]; if (!e || e.town !== id || e.site !== undefined || e.unit !== undefined || e.grp !== undefined || heroKin(s, i) || e.job === 'mayor' || e.job === 'king') continue;
+    const e = s.ext[i]; if (!e || e.town !== id || e.site !== undefined || e.unit !== undefined || e.grp !== undefined || e.hos || e.spy || heroKin(s, i) || e.job === 'mayor' || e.job === 'king') continue;
     const n = getNpc(s, i, N); if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & NO || (n.ageLife & 7) < 3 || (n.ageLife & 7) > 5 || n.hp < n.maxHp * 0.6 || inView(s, n.gridX, n.gridY) || npcRole(n, e) === 'guard' || taken(s, i)) continue;
     const m = mightOf(s, i), c = n.copper; if (willOf(s, i).brave >= RAID.brave) L.push([m - Math.min(20, c / 10), i]);
   }
