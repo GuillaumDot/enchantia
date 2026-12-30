@@ -18,7 +18,7 @@ import { placeOf } from './odd_place.js';
 import { blazeNear } from './fire.js';
 import { isDark, litOf, lightTorch } from './light.js';
 import { objAt, pushObj } from './movables.js';
-import { memOf, tell, MKEY } from './memo.js';
+import { memOf, tell, MKEY } from './memo.js'; import { memLine } from './memo_say.js';
 import { emitSound } from './npc_sense.js';
 import { addOpinion } from './npc_bonds.js';
 import { itemInfo, useItem } from './inventory.js';
@@ -66,7 +66,7 @@ const DO = {
   bolt(s, i, n, F, pow) { let x = n.gridX + Math.round(F[0] * 6), y = n.gridY + Math.round(F[1] * 6); for (let k = 2; k <= 6; k++) { const a = n.gridX + Math.round(F[0] * k), b = n.gridY + Math.round(F[1] * k); if ((getCell(s.grid, a, b) >> 20) & 1) { x = a; y = b; break; } } ignite(s, i, x, y); emitSound(s, x, y, 40, 'noise', i); return { what: 'bolt', x, y, text: 'Le ciel se déchire. On l\'a entendu à une lieue.' }; },
   dead(s, i, n) {
     const j = nearDead(s, n, SPELLS.dead.r) - 1; if (j < 0) return null; const q = Object.assign({}, getNpc(s, j, B)), m = memOf(s).L.filter((x) => x[1] === MKEY.kill && x[3] === j).pop(); if (!m) return { what: 'mute', x: q.gridX, y: q.gridY, d: j, text: 'Le mort ouvre les lèvres. Il ne sait pas ce qui l\'a pris.' };
-    tell(s, j, i, m); return { what: 'told', x: q.gridX, y: q.gridY, d: j, by: m[2], text: '' };
+    tell(s, j, i, m); return { what: 'told', x: q.gridX, y: q.gridY, d: j, by: m[2], text: `Le mort souffle : « ${memLine(s, j, m, i)}. »` };
   }
 };
 

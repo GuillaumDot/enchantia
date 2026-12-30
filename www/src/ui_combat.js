@@ -8,7 +8,7 @@ import { isDown } from './combat_body.js';
 import { bodyLine } from './combat_fx.js';
 import { talkLine, talkBark } from './restraint_fx.js'; import { npcRole } from './npc_look.js'; import { beastName } from './herd.js';
 import { guarding } from './combat_env.js'; import { guardUp } from './guard_up.js'; import { heftLine } from './arm_heft.js'; import { plateOf } from './ui_plate.js';
-import { drawBreathUi, breathLine, breathOpening } from './sf_ui.js'; // Le Souffle : jetons lus, élan, anneau d'appui
+import { HURT } from './spell_say.js'; import { drawBreathUi, breathLine, breathOpening } from './sf_ui.js'; // Le Souffle : jetons lus, élan, anneau d'appui
 
 const N = {}, M = {}, _h = {}, _v = new THREE.Vector3(), MAX = 16, CHIPS = 7, FACE = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultiste', warlord: 'Chef de guerre', guard: 'Garde', scout: 'Éclaireur', scholar: 'Érudit',
@@ -16,7 +16,7 @@ const ROLE = { bandit: 'Bandit', raider_bow: 'Archer pillard', cultist: 'Cultist
 const BEAST = ['Loup', 'Sanglier', 'Ours', 'Cerf'], PART = ['', ' à la tête', ' au bras gauche', ' au bras droit', ' à la jambe gauche', ' à la jambe droite'];
 const LIMB = ['son bras gauche', 'son bras droit', 'sa jambe gauche', 'sa jambe droite'], COL = { me: 0xf0d28a, ally: 0x5aa0e0, foe: 0xd8432c };
 const REASON = { range: 'Hors de portée', sight: 'Pas de ligne de vue : un obstacle vous sépare', ap: 'PA insuffisants', protected: 'Cible protégée', target: 'Cible invalide' };
-const INTO = { fire: ' dans le feu', wall: ' contre l\'obstacle', water: ' vers l\'eau', body: ' sur un autre combattant', drop: ' dans la pente' };
+const INTO = { fire: ' dans le feu', wall: ' contre l\'obstacle', water: ' vers l\'eau', body: ' sur un autre combattant', drop: ' dans la pente', frost: ' dans le gel', storm: ' par la foudre' };
 
 export function combatName(s, i) {
   return i === s.playerIdx ? 'Vous' : tagOf(s, i, (j) => { // les siens par leur nom ; trois bandits : Bandit 1, 2, 3 (fight_tale.js)
@@ -135,6 +135,7 @@ export function combatBanner(app, e, end) {
 
 function line(s, e) {
   const A = (i) => combatName(s, i), me = (i) => i === s.playerIdx, vs = (a, d, you, he) => (me(a) ? `${A(a)} ${you} ${A(d)}` : me(d) ? `${A(a)} vous ${he}` : `${A(a)} ${he} ${A(d)}`); // « le loup vous touche »
+  if (e.t === 'hit' && /^(fire|frost|storm|leech)$/.test(e.env || '')) return [me(e.d) ? 'foe' : me(e.a) ? 'me' : 'dim', `${A(e.d)} ${HURT[e.env][me(e.d) ? 0 : 1]} : ${e.dmg}`]; // sort ou brasier
   if (e.t === 'hit') return [me(e.a) ? 'me' : side(s, e.a), `${vs(e.a, e.d, 'touchez', 'touche')}${PART[e.part] || ''} : ${e.dmg}${e.crit ? ' — CRITIQUE' : ''}`];
   if (e.t === 'miss') { if (e.far) return ['dim', `${A(e.a)} ${me(e.a) ? 'frappez' : 'frappe'} dans le vide`]; if (!guarding(s, e.d)) return ['dim', vs(e.a, e.d, 'ratez', 'rate')]; const g = guardUp(s, e.d); return [me(e.d) ? 'me' : 'dim', `${A(e.d)} ${me(e.d) ? g.you : g.he} le coup${me(e.a) ? '' : ' de ' + A(e.a)}`]; } // la Parade a tenu : bloqué, paré, esquivé (guard_up.js)
   if (e.t === 'block') return [me(e.d) ? 'me' : 'dim', `${e.by === 'shield' ? (me(e.d) ? 'Votre bouclier pare' : `Le bouclier (${A(e.d)}) pare`) : me(e.d) ? 'Votre casque amortit' : `Le casque (${A(e.d)}) amortit`} : −${e.saved}`];

@@ -21,7 +21,7 @@ export const SPELLS = Object.freeze({
   glow: S('Lueur', '', 1, 4, 0, 8, 'light', 'Un point blanc naît entre ses doigts.', 'Éblouit tout un camp ; vous lisez les corps comme en plein jour.', 'une heure de clarté, sans torche'),
   gust: S('Bourrasque', '', 1, 4, 3, 12, 'storm', 'Ses manches claquent, sans un souffle de vent.', 'Repousse de deux pas : le vide, le feu, un mur font le reste.', 'souffle les torches, pousse ce qui roule'),
   sleep: S('Sommeil', 'e', 2, 6, 0, 18, 'frost', 'Sa voix descend, on dirait une berceuse.', 'Endort qui n\'a pas la tête solide. Un coup le réveille.', 'endort un garde, un chien'),
-  bolt: S('Foudre', 'f', 3, 8, 42, 26, 'storm', 'Ses cheveux se dressent.', 'Le ciel répond. Cherche le fer et l\'eau.', 'fend un arbre, met le feu, s\'entend de loin'),
+  bolt: S('Foudre', 'f', 3, 8, 42, 26, 'storm', 'Ses cheveux se dressent.', 'Le ciel répond. Cherche le fer et l\'eau.', 'met le feu où elle tombe, s\'entend à une lieue'),
   dead: S('Voix des morts', 'n', 1, 6, 0, 16, 'shadow', 'Ses yeux se vident, une autre voix monte.', 'Glace le sang. Un mort tout près, et la peur double.', 'un mort dit qui l\'a tué'),
   leech: S('Saignée', 'n', 2, 5, 20, 16, 'blood', 'Les veines de son cou noircissent.', 'Prend la vie d\'en face pour nourrir la vôtre.', 'boit la vie d\'une bête ou d\'un dormeur')
 });

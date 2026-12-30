@@ -9,7 +9,7 @@ import { elanOf, breathOf, canAct, ELAN } from './sf_mods.js';
 import { canDo } from './act_pick.js';
 import { armsOf, SWAP } from './sf_swap.js'; import { WEAPON_MATRIX } from './data_gear.js';
 import { GROUND, heroDown } from './sf_ground.js';
-import { spellPick } from './spell_pick.js'; import { inPeril, QUIT } from './sf_quit.js'; import { bindable, soothable, gazeOdds } from './sf_catch.js'; import { tameInfo } from './taming.js'; import { getNpc } from './state.js';
+import { spellPick, SPICO } from './spell_pick.js'; import { SPELLS } from './spells.js'; import { inPeril, QUIT } from './sf_quit.js'; import { bindable, soothable, gazeOdds } from './sf_catch.js'; import { tameInfo } from './taming.js'; import { getNpc } from './state.js';
 
 const svg = (d) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E${d}%3C/svg%3E")`, INK = "stroke='%232a2018' stroke-width='2.5' stroke-linejoin='round'";
 export const SFICO = Object.freeze({
@@ -84,4 +84,4 @@ export function pickBreath(L, ap, mine, doing = null) {
   const side = out.slice(0, 3).filter(Boolean), far = out.slice(3).filter(Boolean), rest = L.filter((a) => !used.includes(a)); return { main, side, far, rest, more: rest.some((a) => canDo(a, ap)) };
 }
 // Le geste que le héros joue en ce moment, pour le gros bouton (null : il ne joue pas).
-pickBreath.doing = (s) => { const br = breathOf(s), a = br && br.ph === 'play' && (canAct(s, s.playerIdx) || heroDown(s)) && br.A[s.playerIdx]; return a ? { k: a.k, fr: MOVES[a.k].fr, css: SFICO[a.k], icon: ICON[a.k] || 'icon_wait' } : null; };
+pickBreath.doing = (s) => { const br = breathOf(s), a = br && br.ph === 'play' && (canAct(s, s.playerIdx) || heroDown(s)) && br.A[s.playerIdx]; return !a ? null : a.k === 'cast' && SPELLS[a.sp] ? { k: 'cast', fr: SPELLS[a.sp].fr, css: SPICO[a.sp], icon: 'icon_wait' } : { k: a.k, fr: MOVES[a.k].fr, css: SFICO[a.k], icon: ICON[a.k] || 'icon_wait' }; };

@@ -12,13 +12,14 @@ import { spawnParticles } from './vfx3d.js';
 import { spawnProjectile } from './vfx_physics.js';
 import { prosOf, limp, LIMB_FR } from './combat_body.js';
 import { windOf } from './combat_chem.js';
+import { HURT } from './spell_say.js';
 import { groundMatrix } from './gfx_terrain.js';
 import { groundSmooth } from './loco.js'; // hauteur d'une case, exacte même hors de la fenêtre du relief
 
 const N = {}, W = {}, MAXC = 72, _m = new THREE.Matrix4(), _c = new THREE.Color(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const COL = [0, 0x2a5a8a, 0xe2540f, 0x120d08, 0x5a8a2a, 0x4e0a07, 0xe4e4dc, 0xa8b44a];
 const LOB_FR = { oil: 'une fiole d\'huile', torch: 'un brandon', water: 'une outre d\'eau' }, WIND_FR = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
-const WHY_FR = { bleed: 'perd du sang', fire: 'brûle', gas: 'suffoque', blast: 'est soufflé par l\'explosion', fall: 'se fracasse au sol' };
+const PAIN_EL = { frost: 'frost', storm: 'lightning', leech: 'shadow', spent: 'shadow' };
 
 // Drapeaux de blessure pour l'affichage : membres perdus, tête (violence complète seulement), bit 12 + prothèse par membre (bits 8-11).
 export function bodyLook(s, idx, n = getNpc(s, idx, N)) {
@@ -37,7 +38,7 @@ export function bodyLine(s, e, A, me) {
     case 'fall': return ['dim', v(e.idx, 'tombez', 'tombe') + ' au sol : −3 PA'];
     case 'daze': return ['dim', v(e.idx, 'êtes sonné', 'est sonné') + ' : −3 PA'];
     case 'gash': return ['dead', v(e.idx, 'saignez', 'saigne') + ' : un garrot, vite'];
-    case 'pain': return [cls(e.idx), `${who(e.idx)} ${WHY_FR[e.why] || 'souffre'} : −${e.dmg}`];
+    case 'pain': return [cls(e.idx), `${v(e.idx, ...(HURT[e.why] || ['souffrez', 'souffre']))} : −${e.dmg}`];
     case 'behead': return ['dead', (s.settings.gore | 0) >= 2 ? `La tête de ${A(e.idx)} roule au sol` : `${A(e.idx)} est tué net`];
     case 'terror': return e.n ? ['me', `L'effroi saisit ${e.n > 1 ? 'ses compagnons' : 'son compagnon'}`] : null;
     case 'down': return ['dead', me(e.idx) ? 'Vous êtes à terre : vos alliés ont 3 tours pour vous relever' : `${A(e.idx)} est à terre`];
@@ -77,7 +78,7 @@ export function feedBodyFx(app, ev) {
       case 'daze': say(e.idx, 'signal', 'Sonné'); break;
       case 'fall': case 'slip': say(e.idx, 'signal', e.t === 'slip' ? 'Glisse' : 'À terre'); { const m = M.get(e.idx + 1); if (m && !m.userData.lateFall && !ev.some((x) => x.t === 'climb_fall' && x.idx === e.idx)) playAction(m, m.userData.rig && m.userData.rig.flow ? e.t : 'hit'); } break; // humain riggé : il tombe pour de bon, puis se relève ; tombé d'une paroi, au contact du sol (climb_drop.js)
       case 'gash': say(e.idx, 'bleed', 'Saigne'); break;
-      case 'pain': { const m = say(e.idx, e.why === 'bleed' ? 'bleed' : 'damage', `−${e.dmg}`); if (m && e.why !== 'bleed') spawnParticles(ctx.vfx, 'fire', m.position.x, m.position.y + 0.8, m.position.z, 6, 0.4, 1.4); break; }
+      case 'pain': { const m = say(e.idx, e.why === 'bleed' ? 'bleed' : 'damage', `−${e.dmg}`); if (m && e.why !== 'bleed') spawnParticles(ctx.vfx, PAIN_EL[e.why] || 'fire', m.position.x, m.position.y + 0.8, m.position.z, 6, 0.4, 1.4); break; }
       case 'behead': if (gore >= 2) say(e.idx, 'sever', 'Décapité'); sync(app, e.idx); break;
       case 'terror': if (e.n) say(e.by, 'signal', 'Effroi !'); break;
       case 'down': say(e.idx, 'signal', 'À terre'); if (e.idx === s.playerIdx) toast(app, 'À terre ! Vos alliés ont 3 tours pour vous relever.'); break;

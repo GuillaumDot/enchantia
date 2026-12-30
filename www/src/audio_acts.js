@@ -95,7 +95,7 @@ export function feedActSounds(app, ev, P, winter = false) {
 }
 
 function hitLayer(s, e, m, at) { // la matière de ce qui est frappé (armure) ou de ce qui frappe (bois, poing)
-  if (!m || !(e.dmg >= 0)) return;
+  if (!m || !(e.dmg >= 0) || /^(fire|frost|storm|leech)$/.test(e.env || '')) return; // un sort : ni fer ni poing (spell_fx.js)
   const dg = s.ext[e.d] && s.ext[e.d].gear, ag = s.ext[e.a] && s.ext[e.a].gear, rat = dg ? gearRattle(dg, false) : '';
   if (rat === 'syn_mat_metal' || rat === 'syn_mat_chain') return at(rat, m, 0.6, rat === 'syn_mat_metal' ? 0.75 : 1, 1.2);
   const wk = ag && ag.weapon, wm = wk ? matOf(wk).mat : 'flesh';

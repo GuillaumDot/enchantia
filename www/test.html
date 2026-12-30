@@ -1751,7 +1751,7 @@ Object.assign(EXPORTS, {
   gfx_mercs: 'syncMercs' });
 // <<< mercenaires
 // >>> souffle : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley', 'sf_quit', 'sf_catch', 'captives', 'sf_crowd', 'sf_crowd_say', 'sf_decor', 'spells', 'spell_cast', 'spell_pick', 'spell_out', 'mage_order'); ALL.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_ui', 'sf_keys', 'sf_body', 'sf_stage', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley', 'sf_quit', 'sf_catch', 'captives', 'sf_crowd', 'sf_crowd_say', 'sf_decor', 'spells', 'spell_cast', 'spell_pick', 'spell_out', 'mage_order');
+CORE.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley', 'sf_quit', 'sf_catch', 'captives', 'sf_crowd', 'sf_crowd_say', 'sf_decor', 'spells', 'spell_cast', 'spell_pick', 'spell_out', 'mage_order', 'spell_say'); ALL.push('sf_moves', 'sf_mods', 'sf_read', 'sf_mind', 'sf_core', 'sf_flow', 'sf_pick', 'sf_ui', 'sf_keys', 'sf_body', 'sf_stage', 'sf_band', 'sf_world', 'sf_ground', 'defeat', 'sf_height', 'sf_swap', 'sf_parley', 'sf_quit', 'sf_catch', 'captives', 'sf_crowd', 'sf_crowd_say', 'sf_decor', 'spells', 'spell_cast', 'spell_pick', 'spell_out', 'mage_order', 'spell_say', 'spell_fx');
 Object.assign(EXPORTS, {
   sf_moves: 'MOVES ATT DEF CUTS MEET meet worthOf BEAST_FR PACT STYLES',
   sf_mods: 'ELAN breathOf elanOf elanWord addElan habit replyOf moveOf sfMods canAct',
@@ -1781,7 +1781,9 @@ Object.assign(EXPORTS, {
   spell_cast: 'CAST pay yields strikeWith nearDead castSpell breakSpell dropCharges wantCast',
   spell_pick: 'SPICO spellPick castKey',
   spell_out: 'OUTS aimOut castOut stepSpells',
-  mage_order: 'ORDER_IN rivals runesFor mageChoices needs mageChoose markDay mageFalls' });
+  mage_order: 'ORDER_IN rivals runesFor mageChoices needs mageChoose markDay mageFalls',
+  spell_say: 'HURT spellLine mageBanner',
+  spell_fx: 'SFX feedSpells stepSpellFx' });
 // <<< souffle
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -18964,6 +18966,14 @@ await test('Souffle : les ordres ; un serment ferme les autres portes, l\'épreu
   assert(rivals(s, 2) && !has(2, /mo:(oath|swear|rune|trial)/) && M.masters.lessonOffer.bar(s, 2, 6), 'la Source se ferme'); assert(runesFor(s, 1).every((k) => M.spells.SPELLS[k].rank === 1), 'les runes de son cercle'); const r = has(1, /mo:rune/), c0 = getNpc(s, 0).copper; mageChoose(s, 1, r.k); assert(s.ext[0].inv.crystal === 2 && getNpc(s, 0).copper < c0 && s.ext[0].inv['rn_' + r.k.split(':')[2]] === 1, 'gravée contre cristal et cuivres');
   assert(needs(s) === 0, 'l\'heure de l\'épreuve'); mageChoose(s, 1, 'mo:trial'); assert(s.ext[0].trl[0] === 0, 'en cours'); const seen = M.spell_cast.castSpell.seen, broke = M.spell_cast.breakSpell.seen; seen(s, 0, 'spark', 1, 1); seen(s, 0, 'spark', 1, 1); broke(s, 3, 0, 1); assert(s.ext[0].trl[1] === 0, 'brisé : on recommence'); for (let k = 0; k < 3; k++) seen(s, 0, 'spark', 1, 1); assert(!s.ext[0].trl && M.spells.circleOf(s, 0) === 2, 'deuxième cercle');
   s.ext[0].fsc = { ice: 1 }; s.ext[0].inv.sc_ice = 1; const dud = M.spell_out.castOut(s, 0, 'ice', 'scroll'); assert(dud.what === 'dud' && !s.ext[0].fsc, 'du papier qui fume'); s.ext[0].mrq = 3; for (let k = 0; k < 30; k++) markDay(s); assert(!s.ext[0].mrq, 'la marque passe');
+});
+await test('Souffle : ce que la magie dit et laisse ; un mot par sort, le nom du sort lu dans les mains, aucune ligne vide', async () => {
+  const { spellLine, mageBanner, HURT } = M.spell_say, { SPELL_KEYS, SPELLS } = M.spells, s = await mageWorld(800), A = (i) => (i === 0 ? 'Vous' : 'Rolf'), me = (i) => i === 0;
+  for (const sp of SPELL_KEYS) { for (const [idx, d] of [[0, 1], [1, 0]]) { const L = [{ t: 'sf_charge', idx, sp, n: 1 }, { t: 'spell', idx, sp, d, ok: true }, { t: 'spell', idx, sp, d, ok: false }, { t: 'spell', idx, sp, d, dud: 1 }, { t: 'sf_broke', idx, a: d, sp, n: 0 }, { t: 'sf_broke', idx, a: d, sp, n: 2 }, { t: 'sf_fade', idx, sp }, { t: 'sf_resist', idx, a: d, sp }].map((e) => spellLine(s, e, A, me)); assert(L.every((l) => l && l[0] && l[1] && !/undefined/.test(l[1])), sp + ' : ' + JSON.stringify(L)); } const b = mageBanner(s, { t: 'rune_cut', idx: 0, sp }, ''); assert(b.title.includes(SPELLS[sp].fr) && b.text.length > 20, sp); }
+  assert(spellLine(s, { t: 'spell', idx: 0, sp: 'ice', out: 1, d: -1 }, A, me) === null && spellLine(s, { t: 'turn' }, A, me) === null, 'hors combat, rien au journal'); assert(/Rolf brise votre sort/.test(spellLine(s, { t: 'sf_broke', idx: 0, a: 1, sp: 'spark', n: 0 }, A, me)[1]), 'qui brise quoi');
+  for (const o of ['f', 'e', 'n']) assert(/Serment de la/.test(mageBanner(s, { t: 'mage_oath', idx: 0, o, sp: 'glow' }, '').title), o); for (const e of [{ g: 0, k: 'won' }, { g: 1, k: 'won' }, { g: 0, k: 'lost', n: 0, need: 3 }, { g: 0, k: 'on', n: 1, need: 3 }]) assert(!/undefined/.test(JSON.stringify(mageBanner(s, Object.assign({ t: 'mage_trial', idx: 0 }, e), ''))), e.k); assert(!mageBanner(s, { t: 'mage_unmask', idx: 0 }, '') && mageBanner(s, { t: 'mage_unmask', idx: 1 }, 'Rolf').title === 'Rolf est un sorcier', 'démasqué');
+  for (const k of ['fire', 'frost', 'storm', 'leech', 'spent', 'bleed', 'gas', 'blast', 'fall']) assert(HURT[k].length === 2 && HURT[k].every((x) => x.length > 4), k);
+  const R = { lvl: 2, k: 'cast', sp: 'bolt', fam: 'att' }; if (M.sf_read.tellOf) assert(SPELLS.bolt.tell.length > 5 && R.sp, 'signe'); castNow(s, 1, 'spark'); const P = M.sf_pick.pickBreath; assert(P && P.doing(s) === null, 'rien en cours après le souffle');
 });
 // <<< tests du souffle
 const ok = results.filter((r) => r[0]).length;

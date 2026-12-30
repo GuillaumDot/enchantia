@@ -36,7 +36,10 @@ function shakeDir(app, a, m, k) { const c = app.ctx.cam; if (!c || !a || !m) ret
 
 // Le coup arrive (tout de suite, ou à l'instant du contact : fight_fx.fightLate) : son, sang, étincelles, sursaut, chiffres.
 const ZY = [1.15, 1.6, 1.25, 1.25, 0.5, 0.5]; // hauteur de l'impact selon la partie touchée (combat.js : act.part)
+const ZAP = /^(fire|frost|storm|leech)$/; // un sort, une brûlure : ni fer, ni sang, ni croix (spell_fx.js montre le reste)
+function landZap(app, e) { const s = app.state, ctx = app.ctx, m = ctx.entityMeshes.get(e.d + 1), a = ctx.entityMeshes.get(e.a + 1); if (!m) return; if (!(fightLate.busy && fightLate.busy(e.d))) playAction(m, 'hit', a); spawnFloatingText(ctx.floatText, sty(ctx, 'damage_normal', 'damage'), `${e.dmg}`, m.position.x, m.position.y + 1.8, m.position.z, 1.3 + Math.min(0.5, e.dmg / 50)); applyDismembermentVisual(m, bodyLook(s, e.d, getNpc(s, e.d, N)), null); }
 function landHit(app, e) {
+  if (ZAP.test(e.env || '')) return landZap(app, e);
   const s = app.state, ctx = app.ctx, meshes = ctx.entityMeshes, gore = s.settings.gore | 0, m = meshes.get(e.d + 1), a = meshes.get(e.a + 1);
   const t = getNpc(s, e.d, N), child = (t.ageLife & 7) < 2, parried = !e.dmg, shield = /^shield/.test(((s.ext[e.d] || {}).gear || {}).off || ''); // dégâts nuls : parade ou blocage, ni sang ni son de coup
   if (hooks.sound) hooks.sound(parried ? (shield ? 'block_shield' : 'parry') : e.crit ? 'crit' : 'hit', m, e); else if (app.legacySound) app.legacySound(e.crit ? 'crit' : 'hit');
@@ -68,7 +71,7 @@ export function routeFxEvents(app, ev) {
   for (const e of ev) {
     if (e.t === 'hit') {
       const a = meshes.get(e.a + 1), m0 = meshes.get(e.d + 1);
-      const own = fightLate.going && fightLate.going(e); if (a) { if (!own) playAction(a, 'attack', m0); if (e.a !== s.playerIdx && !(s.combat && s.combat.sfm)) recenterOn(ctx, a.position.x, a.position.z); }
+      const own = fightLate.going && fightLate.going(e); if (a) { if (!own && !ZAP.test(e.env || '')) playAction(a, 'attack', m0); if (e.a !== s.playerIdx && !(s.combat && s.combat.sfm)) recenterOn(ctx, a.position.x, a.position.z); }
       if (!fightLate(app, e, () => landHit(app, e))) landHit(app, e); // l'impact tombe quand la lame arrive (fight_fx.js)
     } else if (e.t === 'miss') {
       const a = meshes.get(e.a + 1), m = meshes.get(e.d + 1);

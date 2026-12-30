@@ -13,11 +13,14 @@ import { sfPress } from './sf_flow.js';
 import { bandPlan } from './sf_band.js';
 import { loreFr } from './sf_world.js';
 import { isDown } from './combat_body.js';
+import { spellLine } from './spell_say.js';
+import { SPELLS } from './spells.js';
 
 const N = {}, el = (tag, cls, p, txt) => { const e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; if (p) p.appendChild(e); return e; };
 const SHORT = { quick: 'Vif', strike: 'Franc', heavy: 'Fort', final: 'Décisif', feint: 'Feinte', shove: 'Bouscule', guard: 'Garde', dodge: 'Esquive', shoot: 'Tire', cast: 'Sort', talk: 'Parle', care: 'Se soigne', move: 'Approche', flee: 'S\'enfuit', wait: 'Attend', purse: 'Jette sa bourse', bind: 'Ligote', soothe: 'Apaise', help: 'Appelle' };
 const FAM = { att: 'Attaque', def: 'Se garde', pas: 'Bouge', voix: 'Parle', soin: 'Se soigne', rien: 'Attend' };
-export const readWord = (r) => (!r || r.lvl < 1 ? '?' : r.lvl > 1 ? SHORT[r.k] || MOVES[r.k].fr : FAM[r.fam] || '?');
+const moveFr = (a) => (a.k === 'cast' && SPELLS[a.sp] ? SPELLS[a.sp].fr : MOVES[a.k].fr);
+export const readWord = (r) => (!r || r.lvl < 1 ? '?' : r.lvl > 1 ? (r.k === 'cast' && r.sp ? SPELLS[r.sp].fr : SHORT[r.k] || MOVES[r.k].fr) : FAM[r.fam] || '?');
 const CSS = `.sf-hush{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(ellipse at 50% 52%,rgba(0,0,0,0) 42%,rgba(6,4,10,.34) 74%,rgba(4,2,8,.66) 100%)}.sf-hush.on{opacity:1}
 #hud.sf .apb,#hud.sf .th-c,#hud.sf .vx-r i{display:none!important}#hud.sf.in-combat .th-far{--r:var(--r2)!important}#hud.sf.in-combat .th-all{--a:90deg}
 #hud.sf .cbt-chip{padding-bottom:2px}.sf-r{display:block;font:italic 10px/1.25 Georgia,serif;color:#b8ab92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sf-r.hot{color:#ff8a70}.sf-r.sure{font-style:normal;font-weight:bold}.sf-r.sure.cold{color:#8cc0f0}
@@ -43,7 +46,7 @@ drawBreathUi.chips = (app, U, s, cb, H) => {
   for (let k = 0; k < cb.n; k++) { const i = cb.slots[k], n = getNpc(s, i, N), up = n.bitFlags & 1; if (!up && !isDown(s, i)) continue; const r = br && br.rd && br.rd[i]; key += ',' + i + ':' + n.hp + (up ? '' : 'd') + elanOf(s, i); L.push([i === me ? 0 : H.side(s, i) === 'foe' ? (r && r.on === me ? 1 : 2) : 3, i]); }
   if (key === B.key) return; B.key = key; L.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const more = L.length - 7; if (more > 0) L.length = 7;
   U.init.innerHTML = L.map(([o, i]) => { const n = getNpc(s, i, N), dn = isDown(s, i), r = br && br.rd && br.rd[i], a = br && br.A && br.A[i], play = br && br.ph !== 'read', e = elanOf(s, i);
-    const w = dn ? '' : i === me ? (play && a ? MOVES[a.k].fr : elanWord(e)) : play && a && br.ph === 'play' ? SHORT[a.k] : readWord(r), hot = r && r.on === me && isThreat(r);
+    const w = dn ? '' : i === me ? (play && a ? moveFr(a) : elanWord(e)) : play && a && br.ph === 'play' ? (a.k === 'cast' ? moveFr(a) : SHORT[a.k]) : readWord(r), hot = r && r.on === me && isThreat(r);
     return `<div class="cbt-chip ${H.side(s, i)}${dn ? ' down' : ''}${i === sel ? ' sel' : ''}" data-i="${i}"><b>${dn ? `À terre · ${cb.down[i]}` : H.name(s, i)}</b><i style="width:${dn ? 0 : Math.round(100 * n.hp / Math.max(1, n.maxHp))}%"></i><span class="sf-r${hot ? ' hot' : ' cold'}${r && r.lvl > 1 ? ' sure' : ''}">${w}</span></div>`; }).join('') + (more > 0 ? `<span class="cbt-round">+${more}</span>` : '');
 };
 // Couleur du cercle au sol : rouge vif, il vient sur le héros ; bleu, il se garde ; 0, rien de compris (ui_combat.drawRings).
@@ -78,7 +81,7 @@ export function breathLine(s, e, A, me) {
   if (e.t === 'sf_crowd') return e.first || e.k < 0 ? [e.k > 0 ? 'me' : 'foe', e.k > 0 ? 'La foule est avec vous' : 'La foule gronde contre vous'] : null; if (e.t === 'sf_part') return ['dim', `${A(e.d)} baisse les bras`];
   if (e.t === 'sf_help' && me(e.idx)) return ['me', e.n ? 'Votre cri porte : on vient' : 'Votre cri se perd']; if (e.t === 'sf_bet') return ['dim', e.k === 'on' ? `On parie : ${e.c} cuivres` : `${A(e.a)} empoche ses ${e.c} cuivres de pari`];
   if (e.t === 'sf_crash') return [me(e.by) ? 'me' : 'dim', `${e.d >= 0 ? A(e.d) + ' renverse' : A(e.by) + ' fait voler'} ${e.le || 'le décor'}${e.el === 'fire' ? ' : les braises se répandent' : e.el === 'water' ? ' : l\'eau se répand' : ''}`];
-  if (e.t === 'sf_learn') return ['ally', e.k > 2 ? `Vous lisez ce style à livre ouvert (${loreFr(e.style)})` : e.k > 1 ? `Ce style vous est familier (${loreFr(e.style)})` : `Vous commencez à lire ce style (${loreFr(e.style)})`]; return null;
+  if (e.t === 'sf_learn') return ['ally', e.k > 2 ? `Vous lisez ce style à livre ouvert (${loreFr(e.style)})` : e.k > 1 ? `Ce style vous est familier (${loreFr(e.style)})` : `Vous commencez à lire ce style (${loreFr(e.style)})`]; return spellLine(s, e, A, me);
 }
 export function feedBreathUi(app, ev) { for (const e of ev) if (e.t === 'sf_press' && e.p) pop(app, e.p > 1 ? 'Parfait' : 'Juste'); else if (e.t === 'sf_cut' && e.a === app.state.playerIdx) pop(app, 'Devancé !'); }
 export const breathOpening = (s, P, name) => { const me = s.playerIdx, sur = (P && P.sur) || []; if (sur.includes(me)) return ['Embuscade !', `${name(P.by >= 0 ? P.by : P.first)} vous a surpris : vous ne lirez rien de ce premier souffle.`]; return sur.length ? ['Pris sur le vif !', 'Son premier geste partira en retard.'] : ['Combat !', '']; };

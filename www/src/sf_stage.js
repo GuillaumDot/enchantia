@@ -14,6 +14,7 @@ import { spawnParticles } from './vfx3d.js';
 import { holdLook } from './body_focus.js';
 import { stagger } from './stagger_fx.js';
 import { rankOf } from './knack.js';
+import { faceToward } from './loco.js';
 
 const FL = MATH_CAPS.FLAGS, N = {}, Q = [], S = { n: -1, k: 0, cam: 0, was: null };
 export const STAGE = Object.freeze({ slow: 0.34, cut: 0.16, early: 0.1, hush: 1.1, pose: 0.9, near: 14, gap: 9 }); // s de ralenti (coup décisif, geste coupé), avance du ralenti, silence de la musique, attente avant la pose de fin ; m
@@ -54,6 +55,7 @@ function endPose(app, s, cb) { // debout, et vivant : chacun à sa manière
     const c = n.fatigue > 150 || n.hp < n.maxHp * 0.35 ? CALM[h % 3] : rankOf(s, i) >= 3 && h & 1 ? 'flourish' : (n.moral | 0) > 150 || h % 3 === 0 ? PROUD[(h >>> 3) & 1] : CALM[(h >>> 5) % 3]; if (u.rig.has(c)) u.rig.play(m, c); }
 }
 
+const BODY = { sf_ground: (e) => [{ gcrawl: 'crawl_back', gkick: 'kick_up', gbeg: 'ground_guard', gfeign: 'lie_hurt' }[e.k], e.by], sf_purse: (e) => ['throw', e.by], bound: (e) => ['tie_load', e.idx], sf_tame: (e) => [e.k === 'fed' || e.k === 'tamed' ? 'feed_hand' : 'calm_hands', e.d] }; // ce que le corps fait à terre, ou les mains tendues
 export function feedStage(app, ev) {
   const s = app.state, cb = s.combat; if (cb && cb.sfm) S.was = cb;
   for (const e of ev) { const t = e.t;
@@ -61,6 +63,7 @@ export function feedStage(app, ev) {
     if (!cb || !cb.sfm || !cb.br) continue;
     if (t === 'sf_open') later(0.25, () => { if (s.combat === cb && cb.br.ph === 'read') readShot(app, s); }); else if (t === 'sf_go') playShot(app, s);
     else if (t === 'sf_dodge') dust(app, meshOf(app, e.idx), 7);
+    else if (BODY[t]) { const [c, o] = BODY[t](e), m = meshOf(app, t === 'bound' ? e.by : e.idx), q = meshOf(app, o); if (live(m) && m.userData.rig && m.userData.rig.has && m.userData.rig.has(c)) { if (live(q) && t !== 'sf_ground') faceToward(m, q.position.x, q.position.z); m.userData.rig.play(m, c); if (e.k === 'gcrawl' || e.k === 'gkick') dust(app, m, 6); } }
     else if (t === 'sf_cut') { if (e.a === s.playerIdx) slow(app, STAGE.cut); }
     else if (t === 'sf_break') { const m = meshOf(app, e.d), a = meshOf(app, e.a); if (live(m) && live(a)) { stagger.from(m, a, 1); if (app.ctx.vfx) spawnParticles(app.ctx.vfx, 'guard_break', m.position.x, m.position.y + 1.2, m.position.z, 5, 0.5, 1); } }
     else if (t === 'sf_clash') { const m = meshOf(app, e.a), o = meshOf(app, e.d); if (!live(m) || !live(o)) continue; fightLate.iron(o, m, 'parry_high', true, { k: 1, s: 1 }); stagger.from(o, m, 1); if (e.a === s.playerIdx || e.d === s.playerIdx) slow(app, STAGE.cut); flashAt(app.ctx, (m.position.x + o.position.x) / 2, m.position.y + 1.4, (m.position.z + o.position.z) / 2, 0xffd9a0, 34, 0.18); if (fightLate.again) fightLate.again(e.a); }
