@@ -186,12 +186,11 @@ Object.assign(EXPORTS, {
   knack_trial: 'TRIAL SHOW trialText knackFeat feedTrial showOffer showMe' });
 // <<< rangs de maîtrise
 // >>> interface : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('ui_flick', 'bag_map'); ALL.push('ui_flick', 'ui_seal', 'ui_book', 'bag_map', 'ui_grain');
+CORE.push('ui_flick'); ALL.push('ui_flick', 'ui_seal', 'ui_book', 'ui_grain');
 Object.assign(EXPORTS, {
   ui_flick: 'FAN fanAngles fanLayout flickPick swipeOf turnPage',
   ui_seal: 'PETALS petalInfo attachSeal',
   ui_book: 'bindBook leaf engrave',
-  bag_map: 'KG_CELL tileOf bagMap',
   ui_grain: 'GRAINS grainPixel weaveGrain' });
 // <<< interface
 // >>> liens : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
@@ -1889,6 +1888,17 @@ CORE.push('power_band'); ALL.push('power_band');
 Object.assign(EXPORTS, {
   power_band: 'BAND dealOf hiredBy priceOf takes bandFor hireBand menace payPass bandDay knows installBands' });
 // <<< guerre politique
+// >>> inventaire : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('bags', 'bag_grid', 'bag_fit', 'gear_sets'); ALL.push('bags', 'bag_grid', 'bag_fit', 'gear_sets', 'ui_inv_grid', 'ui_inv_card', 'ui_disc_one');
+Object.assign(EXPORTS, {
+  bags: 'BAGS POCKETS ROLE_BAG isBag bestBag wornBag',
+  bag_grid: 'isFlat cellsOf packIn gridOf',
+  bag_fit: 'strictBag bagOf looseOf openBag fitsWith settleBag',
+  gear_sets: 'SETS ownGear setsOf drawSet',
+  ui_inv_grid: 'drawGrid',
+  ui_inv_card: 'drawCard',
+  ui_disc_one: 'nextGain nextStep drawSkill' });
+// <<< inventaire
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3502,20 +3512,60 @@ await test('Départs : miséreux, loup blessé, abri froid, convoi pillé ; tout
   for (let i = 0; i < 600; i++) M.sim_core.simTick(c); assert(c.w.carts.includes(cart) && c.w.carts.length <= k0 + 2 && c.npcCount >= n0 && S.getNpc(c, c.start.wit, {}).bitFlags & FL.ALIVE, 'deux heures plus tard l\'épave est là et le témoin vit'); Z.startScene.late(c); assert(c.w.carts.filter((q) => q.st === 2 && q.cx === cart.cx && q.cy === cart.cy).length === 1, 'jamais posée deux fois');
   const wi = world(1, 99); wi.season = 1; assert(Z.startScene.winter(wi) && wi.ext[wi.playerIdx].lined >= 5 && M.hearth.hearthLit.at(wi, wi.start.x, wi.start.y, 6), 'successeur en hiver : haillons doublés, un feu tout près'); const cold = M.body.warmthOf(S.getNpc(wi, wi.playerIdx, {}), wi.ext[wi.playerIdx]); wi.ext[wi.playerIdx].lined = 0; assert(cold - M.body.warmthOf(S.getNpc(wi, wi.playerIdx, {}), wi.ext[wi.playerIdx]) >= 5, 'la doublure tient chaud');
 });
-await test('Sans sac : mains et ceinture seulement, le surplus tombe aux pieds, une besace libère, les anciennes parties intactes', async () => {
-  for (const m of ['hero_start', 'inventory', 'collide', 'ground', 'carry', 'locations', 'craft_book', 'origin']) M[m] = M[m] || await import(SRC + m + '.js');
-  const S = M.state, K = M.pocket, I = M.inventory, s = S.createWorldState(31); M.collide.installCollide(s, M.grid.getCell); const p = M.hero_start.startLife(s, { name: 'Nu' }), e = s.ext[p], n = S.getNpc(s, p, {}), pile = () => (M.ground.pileAt(s, n.gridX, n.gridY) || { inv: {} }).inv;
-  Object.assign(e.inv, { dagger_bronze: 1, bread: 2, bandage: 1, waterskin_2: 1, log: 40 }); e.gear.weapon = 'dagger_bronze'; assert(K.stepPocket(s) === null && e.inv.log === 40, 'partie d\'avant (pas de nosac) : rien ne change'); delete e.inv.log;
-  e.nosac = 1; const P0 = K.pocketOf(s, p); assert(K.stepPocket(s) === null && P0.kinds <= 4 && !M.carry.carryOf(s, p, {}).bag && !M.carry.carryOf(s, p, {}).roll, 'le strict minimum tient dans les mains : ' + P0.kinds + ', rien au dos');
-  e.inv.log = 30; const w = I.itemInfo('log').grams; const out = K.stepPocket(s); assert(out && out[0][0] === 'log' && pile().log === 30 - e.inv.log && K.pocketOf(s, p).grams <= K.POCKET.grams && e.inv.log >= 1 && e.inv.bread === 2, 'dix kilos dans les bras, le reste au sol : ' + e.inv.log + ' × ' + w);
+await test('Sans sac : huit cases de poches, le surplus tombe aux pieds, une besace libère, l\'habitant suit la même règle', async () => {
+  for (const m of ['hero_start', 'inventory', 'collide', 'ground', 'carry', 'locations', 'craft_book', 'origin', 'bag_fit']) M[m] = M[m] || await import(SRC + m + '.js');
+  const S = M.state, K = M.pocket, I = M.inventory, B = M.bag_fit, s = S.createWorldState(31); M.collide.installCollide(s, M.grid.getCell); const p = M.hero_start.startLife(s, { name: 'Nu' }), e = s.ext[p], n = S.getNpc(s, p, {}), pile = () => (M.ground.pileAt(s, n.gridX, n.gridY) || { inv: {} }).inv;
+  Object.assign(e.inv, { dagger_bronze: 1, bread: 2, bandage: 1, waterskin_2: 1 }); e.gear.weapon = 'dagger_bronze';
+  e.nosac = 1; const P0 = K.pocketOf(s, p); assert(K.stepPocket(s) === null && !P0.over && P0.cells === K.POCKET.cells && !P0.bag && !M.carry.carryOf(s, p, {}).bag, 'le strict minimum tient dans les poches : ' + P0.used + ' cases, rien au dos');
+  e.inv.log = 30; const out = K.stepPocket(s); assert(out && out.every((r) => r[0] === 'log') && pile().log === 30 - (e.inv.log | 0) && !K.pocketOf(s, p).over && e.inv.bread === 2, 'les bûches au sol, le pain gardé : ' + JSON.stringify(out));
   assert(s.events.some((q) => q.t === 'pocket' && q.idx === p) && /besace/.test(K.stepPocket.said(out)) && /Sans sac/.test(K.stepPocket.line(s, p)), 'il le dit, le sac aussi');
-  delete e.inv.log; const more = ['egg', 'milk', 'turnip', 'cheese', 'fish', 'rope', 'thread', 'herb']; for (const k of more) e.inv[k] = 1; K.stepPocket(s); const L = K.pocketOf(s, p);
-  assert(L.kinds === K.POCKET.kinds && !e.inv.rope && !e.inv.fish && e.inv.thread === 1 && e.inv.herb === 1 && e.inv.bread === 2 && e.gear.weapon === 'dagger_bronze' && e.inv.dagger_bronze === 1, 'le dernier ramassé tombe d\'abord ; menues choses et couteau gardés');
-  e.inv.satchel = 1; e.inv.log = 12; assert(K.stepPocket(s) === null && e.inv.log === 12 && K.stepPocket.line(s, p) === '' && M.carry.carryOf(s, p, {}).bag >= 1, 'une besace au dos : plus de limite'); e.inv.satchel = 0; s.combat = {}; assert(K.stepPocket(s) === null, 'en combat on serre tout'); s.combat = null; assert(K.stepPocket(s).length > 0, 'besace perdue : les mains débordent');
-  { const g = S.createWorldState(32); M.collide.installCollide(g, M.grid.getCell); const h = M.hero_start.startLife(g, { name: 'Soif' }), q = g.ext[h]; q.nosac = 1; q.inv = { dagger_bronze: 1, bread: 2, bandage: 1, log: 18, waterskin_1: 1 }; const o = K.stepPocket(g); assert(o && o.every((r) => r[0] === 'log') && q.inv.waterskin_1 === 1 && q.inv.bread === 2, 'on lâche des bûches, pas la gourde qu\'on vient de boire : ' + JSON.stringify(o));
-    const b = spawn(g, { gridX: 5, gridY: 5, faction: 1, bitFlags: FL.CIVIL }); g.ext[b] = { nosac: 1, inv: { log: 40 }, gear: { weapon: 'fists', armor: null } }; q.inv = {}; M.survival.stepSurvival(g, 1); assert(g.ext[b].inv.log * I.itemInfo('log').grams <= K.POCKET.grams, 'un miséreux sans sac suit la même règle'); }
+  delete e.inv.log; for (const k of ['egg', 'milk', 'turnip', 'cheese', 'fish', 'rope', 'thread', 'herb']) e.inv[k] = 1; const o2 = K.stepPocket(s); assert(o2[0][0] === 'herb' && !K.pocketOf(s, p).over && e.inv.bread === 2 && e.gear.weapon === 'dagger_bronze' && e.inv.dagger_bronze === 1, 'le dernier ramassé tombe d\'abord, le couteau tenu reste : ' + o2.map((q) => q[0]));
+  e.inv.satchel = 1; e.inv.log = 6; assert(K.stepPocket(s) === null && e.inv.log === 6 && K.stepPocket.line(s, p) === '' && B.bagOf(s, p) === 'satchel' && M.carry.carryOf(s, p, {}).bag >= 1, 'une besace au dos : dix-huit cases'); e.inv.satchel = 0; s.combat = {}; assert(K.stepPocket(s) === null, 'en combat on serre tout'); s.combat = null; assert(K.stepPocket(s).length > 0, 'besace perdue : les poches débordent');
+  { const g = S.createWorldState(32); M.collide.installCollide(g, M.grid.getCell); const h = M.hero_start.startLife(g, { name: 'Soif' }), q = g.ext[h]; q.nosac = 1; q.inv = { dagger_bronze: 1, bread: 2, bandage: 1, log: 40, waterskin_1: 1 }; q.bg = 1; const o = K.stepPocket(g); assert(o && o.every((r) => r[0] === 'log') && q.inv.waterskin_1 === 1 && q.inv.bread === 2, 'on lâche des bûches, pas la gourde qu\'on vient de boire : ' + JSON.stringify(o));
+    const b = spawn(g, { gridX: 5, gridY: 5, faction: 1, bitFlags: FL.CIVIL }); g.ext[b] = { nosac: 1, inv: { log: 40 }, gear: { weapon: 'fists', armor: null } }; q.inv = {}; M.survival.stepSurvival(g, 1); assert(g.ext[b].inv.log < 40 && !K.pocketOf(g, b).over, 'un miséreux sans sac suit la même règle'); }
   assert(I.itemInfo('satchel').label === 'Besace' && M.origin.known('satchel') && M.craft_book.recipeBook().some((r) => r.id === 'satchel') && M.survival.SHOP.merchant.satchel === 1, 'elle s\'achète au marchand, se coud à l\'Atelier');
   const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes); assert(bk.ext[bk.playerIdx].nosac === 1, 'gardé dans la sauvegarde');
+});
+
+await test('Sac à cases : le sac se porte comme une armure, chaque objet a sa taille, on range, une vieille partie ne perd rien', async () => {
+  for (const m of ['hero_start', 'inventory', 'collide', 'ground', 'loot', 'trade_deal']) M[m] = M[m] || await import(SRC + m + '.js');
+  const S = M.state, I = M.inventory, B = M.bag_fit, G = M.bag_grid, W = M.bags, s = S.createWorldState(31); M.collide.installCollide(s, M.grid.getCell); const p = M.hero_start.startLife(s, { name: 'Sac' }), e = s.ext[p];
+  const kinds = Object.keys(W.BAGS); assert(I.ITEM_SLOTS.includes('bag') && kinds.every((k) => I.itemInfo(k).slot === 'bag' && I.itemInfo(k).stats.Cases === W.BAGS[k].w * W.BAGS[k].h && W.BAGS[k].w <= W.GRID.w && W.BAGS[k].h <= W.GRID.h), 'chaque sac est une pièce d\'équipement et donne ses cases');
+  for (const k of ['sword_iron', 'bow_wood', 'mail_iron', 'bread', 'log', 'arrow']) { const c = G.cellsOf(k); assert(c.w >= 1 && c.w <= 3 && c.h >= 1 && c.h <= 4 && c.st >= 1, k + ' ' + JSON.stringify(c)); } assert(G.cellsOf('mail_iron').w * G.cellsOf('mail_iron').h > G.cellsOf('bread').w * G.cellsOf('bread').h, 'une cotte prend plus de place qu\'un pain');
+  // rien ne se chevauche, rien ne sort, tout est compté : cent sacs tirés au sort
+  const keys = ['sword_iron', 'bow_wood', 'mail_iron', 'bread', 'log', 'arrow', 'dagger_bronze', 'hide', 'ore_iron', 'potion_mandrake_water', 'helm_nasal', 'shield_wood'], r = M.state.createPrng(7);
+  for (let t = 0; t < 100; t++) { const L = keys.filter(() => r() < 0.5).map((k) => ({ k, n: 1 + Math.floor(r() * 6) })), b = W.BAGS[kinds[t % kinds.length]], q = G.packIn(L, b.w, b.h, null), seen = new Set(), sum = {};
+    for (const x of [...q.tiles]) { assert(x.x >= 0 && x.y >= 0 && x.x + x.w <= b.w && x.y + x.h <= b.h, 'dans le sac'); for (let yy = 0; yy < x.h; yy++) for (let xx = 0; xx < x.w; xx++) { const c = (x.y + yy) * 10 + x.x + xx; assert(!seen.has(c), 'deux objets sur une case'); seen.add(c); } }
+    for (const x of [...q.tiles, ...q.over]) sum[x.k] = (sum[x.k] | 0) + x.n; assert(L.every((x) => sum[x.k] === x.n), 'rien ne se perd en rangeant : ' + JSON.stringify(sum)); }
+  // vieille partie : tout était porté sans sac ; elle reçoit un sac où tout tient, ou rien ne tombe avant le tri
+  delete e.nosac; delete e.bg; delete e.bt; delete e.gp; e.gear = { weapon: 'sword_iron', armor: null }; e.inv = { sword_iron: 1, bread: 4, log: 6, hide: 3, helm_nasal: 1, bow_wood: 1 }; const was = { ...e.inv }; B.settleBag(s, p); assert(M.pocket.stepPocket(s) === null && Object.keys(was).every((k) => e.inv[k] === was[k]) && W.isBag(e.gear.bag) && e.inv[e.gear.bag] === 1, 'elle reçoit ' + e.gear.bag + ' et garde tout');
+  const g = S.createWorldState(33); M.collide.installCollide(g, M.grid.getCell); const h = M.hero_start.startLife(g, { name: 'Vieux' }), q = g.ext[h]; delete q.nosac; q.inv = { mail_iron: 9, log: 40, sword_iron: 5 }; const w2 = JSON.stringify(q.inv.mail_iron) + q.inv.log + q.inv.sword_iron; B.settleBag(g, h); for (let k = 0; k < 5; k++) assert(M.pocket.stepPocket(g) === null, 'trop plein d\'avant : rien ne tombe'); assert(q.bt === 1 && JSON.stringify(q.inv.mail_iron) + q.inv.log + q.inv.sword_iron === w2, 'rien de perdu'); assert(!B.fitsWith(g, h, { mail_iron: 1 }) && B.fitsWith(g, h, { log: -1 }), 'mais il ne prend plus rien de gros'); q.inv.mail_iron = 1; q.inv.log = 4; q.inv.sword_iron = 1; B.settleBag(g, h); assert(!q.bt, 'le tri fait, la règle reprend');
+  // on range : déplacer, échanger, tout ranger
+  const v = B.openBag(s, p, true), t0 = v.tiles.find((x) => x.k === 'hide'); assert(t0 && B.openBag.move(s, p, 'hide', t0.j, v.W - t0.w, v.H - t0.h) === true, 'la peau va dans le coin'); const t1 = B.openBag(s, p, true).tiles.find((x) => x.k === 'hide' && x.j === t0.j); assert(t1.x === v.W - t0.w && t1.y === v.H - t0.h, 'et il y reste'); B.openBag.tidy(s, p); assert(!B.openBag(s, p, true).over.length, 'tout ranger');
+  const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes), be = bk.ext[bk.playerIdx]; assert(be.gear.bag === e.gear.bag && B.openBag(bk, bk.playerIdx).tiles.length === B.openBag(s, p).tiles.length, 'sac porté et places gardés dans la sauvegarde');
+  // le butin laisse ce qui n'a pas de case ; ôter le sac remet aux poches
+  e.inv = { satchel: 1 }; e.gear = { weapon: 'fists', armor: null, bag: 'satchel' }; delete e.gp; const box = { items: { log: 60, copper: 5 }, took: {}, x: 0, y: 0 }, L = M.loot.takeLoot(s, p, box); assert(L.full && L.left.log > 0 && L.got.log === e.inv.log && box.items.log === L.left.log && L.got.log + L.left.log === 60 && !B.openBag(s, p).over.length, 'pris ' + L.got.log + ' bûches, laissé ' + L.left.log); assert(!B.fitsWith(s, p, { mail_iron: 1 }), 'plus de place');
+  // sans sac et poches pleines : une besace se ramasse, elle va au dos ; ôtée puis posée, la suivante aussi ; trop plein d'avant : les clés et le troc passent
+  e.nosac = 1; e.inv = { log: 24 }; e.gear = { weapon: 'fists', armor: null }; assert(!B.fitsWith(s, p, { log: 1 }) && B.fitsWith(s, p, { satchel: 1 }), 'le premier sac se prend toujours'); const sb = { items: { satchel: 1 }, took: {}, x: 0, y: 0 }; assert(M.loot.takeLoot(s, p, sb).got.satchel === 1 && B.bagOf(s, p) === 'satchel', 'au dos');
+  e.inv.log = 2; I.unequipSlot(s, p, 'bag'); assert(B.bagOf(s, p) === '' && e.gear.bag === null, 'ôté'); I.dropItem(s, p, 'satchel', 1); e.inv.hidebag = 1; assert(B.bagOf(s, p) === 'hidebag', 'le suivant va au dos');
+  q.inv = { mail_iron: 9, log: 40 }; delete q.bg; delete q.bt; delete q.gear.bag; B.settleBag(g, h); assert(q.bt === 1 && B.fitsWith(g, h, { key_4: 1 }) && B.fitsWith(g, h, { log: -12, bread: 1 }) && !B.fitsWith(g, h, { mail_iron: 1 }), 'une clé, un troc qui allège : oui ; une cotte de plus : non');
+  // la gourde de la ceinture ne prend pas de case, quel que soit son niveau ; un sac plus grand se prend sac plein et va au dos ; une bibliothèque n'est pas un papier
+  e.nosac = 1; delete e.gp; e.inv = { satchel: 1, waterskin_4: 1, log: 36 }; e.gear = { weapon: 'fists', armor: null, bag: 'satchel' }; I.setBelt(s, p, 0, 'waterskin_4'); while (!B.fitsWith(s, p)) e.inv.log--; const n0 = e.inv.log; I.useBelt(s, p, 0); assert(!e.inv.waterskin_4 && e.inv.waterskin_3 === 1 && M.pocket.stepPocket(s) === null && e.inv.log === n0 && I.beltState(s, p)[0].key === 'waterskin_3', 'boire ne fait rien tomber');
+  const pb = { items: { pack: 1 }, took: {}, x: 0, y: 0 }; assert(M.loot.takeLoot(s, p, pb).got.pack === 1 && B.bagOf(s, p) === 'pack' && M.pocket.stepPocket(s) === null, 'sac plein, le plus grand va au dos'); assert(!G.isFlat('bookshelf') && G.isFlat('key_4'), 'un meuble prend des cases');
+});
+
+await test('Jeux d\'armes : on change parmi ce qu\'on porte, héros et PNJ, rien ne se duplique ni ne se perd', async () => {
+  for (const m of ['hero_start', 'inventory', 'collide']) M[m] = M[m] || await import(SRC + m + '.js');
+  const S = M.state, Q = M.gear_sets, s = S.createWorldState(34); M.collide.installCollide(s, M.grid.getCell); const p = M.hero_start.startLife(s, { name: 'Armes' }), e = s.ext[p]; delete e.nosac;
+  e.inv = { sword_iron: 1, shield_wood: 1, bow_wood: 1, axe_steel: 1, pack: 1 }; e.gear = { weapon: 'sword_iron', off: 'shield_wood', armor: null, bag: 'pack' }; const inv = JSON.stringify(e.inv), L = Q.setsOf(s, p); assert(L.length === 3 && L.filter((x) => x.on).length === 1 && L[0].w === 'sword_iron' && L[0].off === 'shield_wood' && L.some((x) => x.w === 'bow_wood' && !x.off) && L.every((x) => x.fr), 'trois jeux : ' + L.map((x) => x.fr).join(' | '));
+  const bow = L.find((x) => x.w === 'bow_wood'); assert(Q.drawSet(s, p, bow.k).ok && e.gear.weapon === 'bow_wood' && !e.gear.off && JSON.stringify(e.inv) === inv, 'l\'arc en main, le bouclier au dos'); assert(!Q.drawSet(s, p, bow.k).ok && Q.drawSet(s, p, bow.k).why && !Q.drawSet(s, p, 'rien|').ok, 'déjà en main, ou pas sur soi : refus dit');
+  const back = Q.setsOf(s, p).find((x) => x.w === 'sword_iron'); assert(Q.drawSet(s, p, back.k).ok && e.gear.weapon === 'sword_iron' && e.gear.off === 'shield_wood', 'épée et bouclier reviennent ensemble'); assert(s.events.filter((x) => x.t === 'equip' && x.idx === p).length >= 2, 'le geste est annoncé');
+  delete e.inv.bow_wood; assert(!Q.setsOf(s, p).some((x) => x.w === 'bow_wood') && !Q.drawSet(s, p, bow.k).ok, 'l\'arc perdu ne se tire plus');
+  assert(!M.bag_fit.looseOf(s, p).some((x) => x.k === 'axe_steel' || x.k === 'sword_iron'), 'ce qui pend à la ceinture ne prend pas de case');
+  const b = spawn(s, { gridX: 5, gridY: 5, faction: 1 }); s.ext[b] = { inv: { sword_iron: 1, bow_wood: 1, arrow: 12 }, gear: { weapon: 'bow_wood', armor: null } }; const N = Q.setsOf(s, b), sw = N.find((x) => x.w === 'sword_iron'); assert(sw && !sw.on && Q.drawSet(s, b, sw.k).ok && s.ext[b].gear.weapon === 'sword_iron' && s.ext[b].inv.bow_wood === 1 && !s.ext[b].sets, 'le PNJ range l\'arc et tire l\'épée, rien de plus en sauvegarde');
+  const again = Q.setsOf(s, b).find((x) => x.w === 'bow_wood'); assert(again && Q.drawSet(s, b, again.k).ok && s.ext[b].gear.weapon === 'bow_wood', 'et reprend l\'arc');
+  // figer les rangs avant d'ôter l'arme : l'épée va au sac, l'arc et le couteau ne bougent pas
+  delete e.sets; delete e.seta; e.inv = { sword_iron: 1, bow_wood: 1, dagger_bronze: 1, pack: 1 }; e.gear = { weapon: 'sword_iron', armor: null, bag: 'pack' }; const R = Q.setsOf.all(s, p).L.map((x) => x[0]).slice(1).join(); Q.setsOf.keep(s, p); M.inventory.unequipSlot(s, p, 'weapon'); assert(Q.setsOf.all(s, p).L.map((x) => x[0]).slice(1).join() === R && M.bag_fit.looseOf(s, p).some((x) => x.k === 'sword_iron') && M.bag_fit.looseOf(s, p).length === 1, 'l\'épée au sac, le reste en place : ' + R);
 });
 await test('Sac en peau de bête : une chasse suffit, lacé à la main, porté au dos, lève la limite ; l\'habitant sans sac s\'en fait un', async () => {
   for (const m of ['hero_start', 'inventory', 'collide', 'ground', 'carry', 'locations', 'craft_book', 'origin']) M[m] = M[m] || await import(SRC + m + '.js');
@@ -4748,7 +4798,7 @@ await test('Harmonisation 74-79 : un seul cœur, un seul feu au sol, acte de pro
   const menus = await src('ui_menus'); for (const a of ['disc', 'repute', 'forge', 'alchemy', 'circle', 'almanac']) assert(new RegExp('\\b' + a + ": \\['character', \\d, \\d\\]").test(menus), 'raccourci ' + a);
   if (HAS_DOM) {
     const U = await import(SRC + 'ui_menus.js'), app = { state: s, pauseGpuForMenu() {} };
-    for (const [a, n, on] of [['disc', 3, 'Disciplines'], ['repute', 3, 'Renommée'], ['forge', 5, 'Forge'], ['alchemy', 5, 'Alchimie'], ['circle', 5, 'Cercle'], ['almanac', 4, 'Almanach'], ['legends', 4, 'Légendes'], ['zones', 4, 'Pays']]) {
+    for (const [a, n, on] of [['disc', 3, 'Compétences'], ['repute', 3, 'Renommée'], ['forge', 5, 'Forge'], ['alchemy', 5, 'Alchimie'], ['circle', 5, 'Cercle'], ['almanac', 4, 'Almanach'], ['legends', 4, 'Légendes'], ['zones', 4, 'Pays']]) {
       const win = U.openWindow(app, a), bar = win.body.querySelector('.win-pages');
       assert(bar && bar.children.length === n && bar.querySelector('.on').textContent === on && win.tabs.children.length <= 5 && win.body.querySelector('.win-page').children.length > 0, 'page ' + a);
     }
@@ -5141,9 +5191,8 @@ await test('Interface : le Sceau au glisser du pouce, le Grimoire à signets, pa
   const Se = await import(SRC + 'ui_seal.js'), s = world(77, 4); s.playerIdx = 0; s.quests = [{ done: false }, { done: true }];
   assert(/^\d+ \/ \d+ PV$/.test(Se.petalInfo(s, 'sheet')) && Se.petalInfo(s, 'quests') === '1 en cours' && /^Jour \d+$/.test(Se.petalInfo(s, 'book')) && Se.petalInfo(null, 'inv') === '', 'lignes vivantes des pétales');
   assert(Se.PETALS[0].length === 5 && Se.PETALS.flat().every(([k]) => /^(map|quests|inv|sheet|craft|book|kin|sys|photo)$/.test(k)) && /inv\|map\|craft\|book\|quests\|sheet\|kin\|sys/.test(await src('main')), 'chaque pétale s\'ouvre depuis main');
-  const B = await import(SRC + 'bag_map.js'), Gr0 = await import(SRC + 'ui_grain.js');
-  assert(B.tileOf(200).cells === 1 && B.tileOf(2400).w === 2 && B.tileOf(4000).w * B.tileOf(4000).h === 4 && B.tileOf(30000).w === 3 && B.tileOf(30000).h === 3, 'une case = un kilo, blocs lisibles');
-  const bm = B.bagMap([{ key: 'a', grams: 1200, n: 1 }, { key: 'b', grams: 3000, n: 2 }], 20); assert(bm.used === 1 + 6 && bm.max === 30 && bm.free === 23 && bm.heavyAt === 20 && bm.over === 0 && B.bagMap([{ key: 'c', grams: 40000, n: 1 }], 20).over === 10, 'charge, « chargé » au-delà, surcharge');
+  const B = await import(SRC + 'bag_grid.js'), Gr0 = await import(SRC + 'ui_grain.js');
+  assert(B.cellsOf('bread').w === 1 && B.cellsOf('mail_iron').w * B.cellsOf('mail_iron').h >= 4, 'chaque objet a sa taille au sac');
   for (const k of Gr0.GRAINS) { const a = Gr0.grainPixel(k, 0, 5), b = Gr0.grainPixel(k, 128, 5), c = Gr0.grainPixel(k, 3, 7); assert(c.length === 4 && c[3] >= 0 && c[3] <= 255 && Math.abs(a[3] - b[3]) < 1e-6, 'matière ' + k + ' sans couture'); }
   if (!HAS_DOM) return;
   const H = await import(SRC + 'ui_hud.js'), U = await import(SRC + 'ui_menus.js'), root = document.createElement('div'); document.body.appendChild(root);
@@ -5168,7 +5217,7 @@ await test('Interface : le Sceau au glisser du pouce, le Grimoire à signets, pa
   w.close.click(); assert(w.root.classList.contains('sealing') && !document.body.classList.contains('enc-fige') && app.paused === false, 'toucher le Sceau : le livre se rescelle, le monde reprend ses couleurs');
   await new Promise((ok) => setTimeout(ok, 320)); assert(w.root.classList.contains('hidden') && !w.root.classList.contains('sealing'), 'puis disparaît');
   w = U.openWindow(app, 'inv'); U.openWindow(app, null); U.openWindow(app, 'inv'); await new Promise((ok) => setTimeout(ok, 320)); assert(!w.root.classList.contains('hidden'), 'rouvrir pendant la fermeture annule');
-  const grid = w.body.querySelector('.inv-grid.kg'); assert(grid && grid.querySelectorAll('.inv-cell.empty').length > 10 && /une case = un kilo/.test(w.body.textContent), 'le Sac en kilos');
+  const grid = w.body.querySelector('.dv-grid'); assert(grid && grid.querySelectorAll('.dv-c').length === 50 && w.body.querySelectorAll('.dv-set').length === 3 && /cases/.test(w.body.textContent), 'le Sac en cases, trois jeux d\'armes');
   U.openWindow(app, null); root.remove();
   const Gr = await import(SRC + 'ui_grain.js'); Gr.weaveGrain(true); assert(Gr.GRAINS.every((k) => /^url\(data:image\/png/.test(document.documentElement.style.getPropertyValue('--tx-' + k))), 'matières tissées en variables CSS');
 });
@@ -13475,7 +13524,7 @@ await test('Refuser le héros : cadeau, vente, proposition, embauche, nouvelle ;
 await test('Lot 226 à 232 : le seul sac de qui n\'en avait pas se porte, il ne se vend pas ; le second, si', async () => {
   const { s, SK, SG, K, at } = await stlWorld(), TD = await import(SRC + 'trade_deal.js'), me = s.playerIdx, E = s.ext[me], { id, i, S } = K[0], has = (k) => TD.shelves(s, i).mine.find((r) => r.k === k);
   at(me, S.front[0]); at(i, S.back); SG.waresOf(s, id); assert(SK.tending(s, i, S) === 2, 'il sert'); E.nosac = 1; E.inv = { hidebag: 1, hide: 2 }; assert(!has('hidebag') && has('hide'), 'au dos, il ne se propose pas');
-  E.inv.satchel = 1; assert(has('hidebag') && !has('satchel'), 'il en reste toujours un : la besace, et l\'autre se vend'); E.inv = { hidebag: 2 }; assert(has('hidebag').n === 1, 'de deux sacs, il en garde un'); delete E.nosac; E.inv = { hidebag: 1 }; assert(has('hidebag'), 'qui n\'en a jamais eu besoin le vend');
+  E.inv.satchel = 1; assert(!has('hidebag') && has('satchel'), 'le plus grand reste au dos, l\'autre se vend'); E.inv = { hidebag: 2 }; assert(has('hidebag').n === 1, 'de deux sacs, il en garde un'); E.gear = { ...E.gear, bag: 'satchel' }; E.inv = { hidebag: 1, satchel: 1 }; assert(has('hidebag') && !has('satchel'), 'celui qu\'il a choisi de porter reste, même plus petit');
 });
 await test('Balance du marchand : mêmes prix que « Commercer », on prend et on donne à la fois, seule la différence se paie, rien ne se crée ni ne se perd', async () => {
   const { s, SK, SG, SH, K, at } = await stlWorld(), IN = await import(SRC + 'interact_npc.js'), TD = await import(SRC + 'trade_deal.js'), me = s.playerIdx, E = s.ext[me], { id, i, S } = K[0], X = IN.npcChoose.market, cu = (j) => getNpc(s, j, {}).copper; E.gear = { weapon: 'dagger_iron', armor: null };

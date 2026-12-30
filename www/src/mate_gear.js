@@ -8,12 +8,11 @@ import { itemInfo, listInventory, equipItem, unequipSlot, compareItem, ITEM_SLOT
 import { loadOf } from './body.js';
 import { isMate } from './squad.js';
 import { dropAt } from './ground.js';
+import { ownGear as own } from './gear_sets.js'; import { fitsWith } from './bag_fit.js';
 
 const FL = MATH_CAPS.FLAGS, A = {}, B = {}, P = {};
 export const LEND = Object.freeze({ near: 4, load: 2, hurt: 8 }); // cases entre les deux mains ; palier de charge au-delà duquel on refuse ; loyauté perdue quand on prend ce qui était à elle
 const say = (reason, text) => ({ ok: false, reason, text });
-// Une tenue de métier (outfit.js) n'est que portée, sans exemplaire au sac : on l'y met avant de l'échanger, sinon elle disparaissait à la première arme prêtée.
-function own(s, i) { const e = s.ext[i], g = (e && e.gear) || {}; e.inv = e.inv || {}; for (const q of ITEM_SLOTS) if (g[q] && g[q] !== 'fists' && listInventory.owned(s, i, g[q]) < 1) e.inv[g[q]] = 1; }
 
 // Peut-on tendre quelque chose de a à b, là, maintenant ? '' ou la raison, en clair.
 export function handWhy(s, a, b) {
@@ -26,9 +25,11 @@ export function handWhy(s, a, b) {
 }
 
 // n exemplaires de key passent de a à b (l'objet forgé garde son nom et son histoire). { ok, n, text, reason }.
-export function handOver(s, a, b, key, n = 1) {
+export function handOver(s, a, b, key, n = 1, wear = false) { // wear : porté aussitôt (dressMate), seule la pièce remplacée demande des cases
   const why = handWhy(s, a, b); if (why) return say('hand', why); own(s, a === s.playerIdx ? b : a);
   const g = itemInfo(key).grams | 0, t = getNpc(s, b, B); if (loadOf({ ...t, carryGrams: (t.carryGrams | 0) + g * n }).lvl > LEND.load) return say('load', b === s.playerIdx ? 'Tu es trop chargé.' : 'Trop lourd pour qui porte déjà tant.');
+  const sl = itemInfo(key).slot, G0 = s.ext[b].gear; if (wear && sl) s.ext[b].gear = { ...G0, [sl]: key }; const room = sl === 'bag' || fitsWith(s, b, { [key]: n }); s.ext[b].gear = G0;
+  if (!room) return say('room', b === s.playerIdx ? 'Plus de place dans ton sac.' : 'Plus de place dans son sac.');
   const from = s.ext[a], to = s.ext[b]; from.inv = from.inv || {}; to.inv = to.inv || {}; let k = 0;
   for (; k < n; k++) { const it = listInventory.take(s, a, key, true); if (!it) break; if (it === true) to.inv[key] = (to.inv[key] | 0) + 1; else { it.owner = b; s.items.push(it); } }
   if (!k) return say('missing', 'Plus aucun exemplaire.');
@@ -67,15 +68,15 @@ handOver.settle = (s) => {
 
 // Faire porter key à la recrue m : from 'me', on le lui tend d'abord (le plus beau des exemplaires) ; 'bag', elle l'a déjà. Ce qu'elle portait à cet endroit reste dans son sac.
 export function dressMate(s, m, key, from = listInventory.owned(s, m, key) > 0 ? 'bag' : 'me') {
-  own(s, m); const r = from === 'bag' ? { ok: true, text: itemInfo(key).label } : handOver(s, s.playerIdx, m, key); if (!r.ok) return r;
+  own(s, m); const r = from === 'bag' ? { ok: true, text: itemInfo(key).label } : handOver(s, s.playerIdx, m, key, 1, true); if (!r.ok) return r;
   const x = equipItem(s, m, key); return x.ok ? { ok: true, slot: x.slot, text: r.text, removed: x.removed } : say(x.reason, 'Elle ne peut pas porter ça.');
 }
 
 // Ce qu'elle pourrait porter à cet emplacement : [{ ...objet, from: 'me' | 'bag', up }], le mieux d'abord (up : gain sur ce qu'elle porte).
 export function choicesFor(s, m, slot) {
-  const main = slot === 'weapon' ? 'Dégâts' : 'Seuil', out = [], add = (idx, from) => {
+  const main = slot === 'weapon' ? 'Dégâts' : slot === 'bag' ? 'Cases' : 'Seuil', out = [], add = (idx, from) => {
     for (const r of listInventory(s, idx)) {
-      if (r.slot !== slot || (from === 'bag' && r.equipped)) continue;
+      if (r.slot !== slot || (r.equipped && (from === 'bag' || (slot === 'bag' && r.n < 2)))) continue; // le sac qu'on a au dos ne se propose pas
       const c = compareItem(s, m, r.key), x = c && c.rows.find((q) => q.k === main); out.push({ ...r, from, up: x ? x.up * Math.abs(x.d) || 0 : 0 });
     }
   };

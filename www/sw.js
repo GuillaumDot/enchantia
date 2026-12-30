@@ -12,7 +12,7 @@ MODULES.push('initiative', 'judge', 'judge_links', 'perceive', 'disposition', 'u
 MODULES.push('mind_links', 'mind_will', 'npc_quests', 'mind_trade', 'mind_go', 'mind_verbs', 'mind_goals', 'mind'); // cerveau commun des habitants
 MODULES.push('anim_lib', 'anim_graph', 'anim_flow', 'anim_touch', 'anim_live', 'gesture', 'cart_rig', 'clips_move', 'clips_life', 'clips_work', 'clips_act', 'clips_fight', 'clips_hurt'); // gestes et transitions
 MODULES.push('knack', 'ui_knack', 'knack_jobs', 'knack_body', 'knack_style', 'knack_trial'); // rangs de maîtrise
-MODULES.push('ui_flick', 'ui_seal', 'ui_book', 'bag_map', 'ui_grain'); // interface
+MODULES.push('ui_flick', 'ui_seal', 'ui_book', 'ui_grain'); // interface
 MODULES.push('kin_know', 'nemesis_lines', 'nemesis_fight', 'nemesis', 'nemesis_hunt', 'ui_plate', 'nemesis_fx', 'gfx_portrait', 'ui_bonds', 'ui_ken', 'npc_humor'); // liens
 MODULES.push('music_threat', 'music_score', 'audio_env', 'voice_mimic', 'music_inst', 'music_combat', 'audio_space', 'audio_voice', 'audio_nature', 'audio_mat', 'audio_mat_fx', 'audio_acts', 'audio_files', 'clip_foley', 'audio_clips'); // sons et musique
 MODULES.push('climb_site', 'climb', 'flight', 'climb_ai', 'climb_use', 'clips_climb', 'climb_fx', 'ui_climb'); // grimpe, souffle, chute, vol
@@ -181,6 +181,7 @@ MODULES.push('dream_core', 'gfx_dream', 'gfx_dream_omen', 'ui_dream', 'ui_dream_
 MODULES.push('frame_data', 'frame', 'works', 'plots', 'work_crew', 'work_town', 'frame_skin', 'frame_geo', 'gfx_works', 'work_use', 'raise_fx', 'work_wear', 'collapse', 'fall_fx', 'town_yard', 'yard_geo', 'gfx_yard', 'yard_use', 'plot_hero', 'lanes', 'ui_plots', 'backyard', 'court_geo', 'gfx_draft', 'site_life'); // bâtir et détruire
 MODULES.push('power', 'power_flow', 'power_need', 'power_camp', 'power_lines', 'power_tick', 'power_say', 'chief', 'clans', 'decree', 'econ_war', 'treaty', 'war', 'war_day', 'war_peace', 'hostage', 'spy', 'power_hero', 'power_talk', 'power_voice'); // guerre économique et politique
 MODULES.push('power_band'); // guerre politique
+MODULES.push('bags', 'bag_grid', 'bag_fit', 'gear_sets', 'ui_inv_grid', 'ui_inv_card', 'ui_disc_one'); // inventaire
 const ASSETS = ['./', './index.html', './ui.css', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html', './credits.html', './vendor/three.module.min.js', './vendor/GLTFLoader.js', './vendor/SkeletonUtils.js', './ui_inv.css', './ui_win.css', './ui_fight.css',
   ...MODULES.map((m) => `./src/${m}.js`)];
 ASSETS.push('./ui_prog.css', ...['disciplines', 'weapon_life', 'forge_parts', 'mastery', 'physique', 'feats', 'masters', 'taming', 'squad_bonds', 'practice', 'forge_work', 'alchemy', 'circle', 'ui_disc', 'ui_forge', 'ui_alchemy', 'progress_fx'].map((m) => `./src/${m}.js`)); // progression, forge, domptage, escouade

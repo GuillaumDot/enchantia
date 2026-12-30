@@ -62,7 +62,7 @@ function encode(s, seq) {
     const kit = kitOf.gear(s, ei); // tenue de métier (outfit.js) : déduite au chargement, seul ce qui s'en écarte est écrit (~9 Ko de moins)
     if (kit && kitOf.same(rest.gear, kit)) delete rest.gear;
     else if (rest.gear && rest.gear.weapon === 'fists' && rest.gear.armor == null && Object.keys(rest.gear).length === 2) { if (kit) rest.gw = 'fists|'; delete rest.gear; } // dépouillé : à écrire
-    else if (rest.gear && Object.keys(rest.gear).length === 2 && 'armor' in rest.gear && !/\|/.test(rest.gear.weapon + (rest.gear.armor || ''))) { rest.gw = rest.gear.weapon + '|' + (rest.gear.armor || ''); delete rest.gear; } // arme|armure : ~8 Ko de moins
+    else if (rest.gear) { const w = kitOf.pack(rest.gear); if (w) { rest.gw = w; delete rest.gear; } } // arme|armure|bouclier|coiffe|sac : ~8 Ko de moins
     for (const k of ['calm', 'rest', 'prov']) if (rest[k] <= s.tick) delete rest[k]; // délais échus : sans effet (toujours comparés à s.tick)
     if (rest.calm >= 1e12) { delete rest.calm; rest.cz = 1; } // bétail et chevaux à jamais paisibles : 1 octet au lieu de 13 (~1,5 Ko)
     for (const k in ALIAS) if (k in rest && !(ALIAS[k] in rest)) { rest[ALIAS[k]] = rest[k]; delete rest[k]; } // noms de champs courts dans le fichier
@@ -73,7 +73,7 @@ function encode(s, seq) {
   push(T.DICT, new TextEncoder().encode(dict.join('\n')));
   push(T.RAW, new Uint8Array(rv.buffer));
   const json = { ext, structures: s.structures, fields: s.fields, pens: s.pens, domains: s.domains, pins: s.pins, settings: s.settings, cut: s.cut, quests: (s.quests || []).slice(-24), soc: s.soc,
-    nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8), w: s.w, gnd: groundSave(s), kit: 1 }; // gnd : objets laissés au sol (ground.js) ; kit : tenues de métier déduites (outfit.js)
+    nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8), w: s.w, gnd: groundSave(s), kit: 2 }; // gnd : objets laissés au sol (ground.js) ; kit : tenues de métier déduites, 2 : sacs compris (outfit.js)
   push(T.JSON, new TextEncoder().encode(JSON.stringify(json))); // 5 fois plus petit une fois compressé
   push(T.FOG, s.fog); if (s.fogx && s.fogx.size) push(T.FOGX, farFog.pack(s));
   const size = 10 + parts.reduce((a, [, u]) => a + 5 + u.length, 0) + 4, out = new Uint8Array(size), dv = new DataView(out.buffer);
@@ -107,7 +107,7 @@ function decode(bytes) {
   const worn = j.kit ? j.ext.map((e) => !!e && !e.gear && !e.gw) : []; // sans tenue écrite : celle du métier (outfit.js) ; anciennes sauvegardes : tout est écrit
   s.ext = j.ext.map((e) => (e ? { perks: [], traits: [], spells: {}, points: 0, xp: 0, gear: { weapon: 'fists', armor: null }, ...e, inv: {} } : undefined));
   for (const e of s.ext) if (e) for (const k in ALIAS) if (ALIAS[k] in e) { e[k] = e[ALIAS[k]]; delete e[ALIAS[k]]; }
-  for (const e of s.ext) if (e && e.gw) { const [w, ar] = e.gw.split('|'); e.gear = { weapon: w, armor: ar || null }; delete e.gw; }
+  for (const e of s.ext) if (e && e.gw) { e.gear = kitOf.unpack(e.gw); delete e.gw; }
   s.ext.forEach((e, i) => { if (!e || e.grp === undefined || !beastAt(s, i)) return; const p = denOf(j.w, e.grp); if (e.lead === undefined) e.lead = -1; if (!e.den && p) e.den = [p[0], p[1]]; });
   for (const e of s.ext) if (e && e.den && !e.home) e.home = [e.den[0], e.den[1]];
   for (const e of s.ext) if (e && e.cz) { e.calm = 1e12; delete e.cz; }
@@ -119,6 +119,7 @@ function decode(bytes) {
   groundLoad(s, j.gnd); // objets au sol ; les tas des anciennes sauvegardes (rangés dans structures) y sont repris
   s.grid.cut = s.cut; // ressources récoltées (souches, gravats ; repousse interact_env)
   worn.forEach((w, i) => { const g = w ? kitOf.gear(s, i) : null; if (g) s.ext[i].gear = g; });
+  if ((j.kit | 0) < 2) s.ext.forEach((e, i) => { const g = e && !worn[i] && i !== s.playerIdx && e.gear.bag === undefined ? kitOf.gear(s, i) : null; if (g && g.bag) e.gear.bag = g.bag; }); // d'avant les sacs portés : chacun reprend celui de son métier
   if (j.nodes) s.savedNodes = j.nodes;
   s.fog.set(tags[T.FOG]); farFog.load(s, tags[T.FOGX]);
   return { state: s, seq: dv.getUint32(6, true) };

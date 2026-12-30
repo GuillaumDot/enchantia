@@ -36,7 +36,7 @@ export function knackBox(parent, s, idx, d, title = 'Aisance des gestes') {
     const left = w.r >= 4 ? 'sommet' : (w.pts < w.need ? `${w.pts} / ${w.need} → ${w.next}` : w.trial ? `${w.next} : l'épreuve manque` : `${w.next} : prêt`) + (w.capL ? ` · ${w.disc} ${w.capL} exigée` : '');
     h('small', 'muted', row, left); h('i', 'kn-fx', row, jobText(w.f, w.r)); more(row, s, idx, w);
   }
-  h('p', 'muted pg-hint', box, d < 0 ? 'Aucune discipline ne le borne : seules les affaires conclues comptent.' : `Chaque objet, chaque métier a son rang, gagné en s'en servant. Doué demande la discipline au niveau ${KN.cap[3]}, génie au niveau ${KN.cap[4]}. Toucher une ligne : ce que vaut chaque rang.`);
+  h('p', 'muted pg-hint', box, d < 0 ? 'Aucune discipline ne le borne : seules les affaires conclues comptent.' : `Chaque objet, chaque métier a son rang, gagné en s'en servant. Doué demande la compétence au niveau ${KN.cap[3]}, génie au niveau ${KN.cap[4]}. Toucher une ligne : ce que vaut chaque rang.`);
   return box;
 }
 

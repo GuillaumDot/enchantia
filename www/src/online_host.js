@@ -9,7 +9,7 @@ import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, dispatchIntent, hash2D } from './state.js';
 import { startLife } from './hero_start.js';
 import { interact, findInteraction } from './gameplay.js';
-import { equipItem, unequipSlot, useItem, dropItem } from './inventory.js';
+import { equipItem, unequipSlot, useItem, dropItem, setBelt, listInventory } from './inventory.js'; import { drawSet, setsOf } from './gear_sets.js'; import { openBag } from './bag_fit.js';
 import { craftRecipe } from './craft_book.js';
 import { strike } from './trade_deal.js';
 import { npcChoose } from './interact_npc.js';
@@ -95,6 +95,8 @@ const DO = {
     return { text: '', idx: t };
   },
   equip: (s, G, o) => equipItem(s, G.i, o.key), strip: (s, G, o) => unequipSlot(s, G.i, o.slot), use: (s, G, o) => useItem(s, G.i, o.key), drop: (s, G, o) => dropItem(s, G.i, o.key, Math.max(1, o.n | 0)),
+  belt: (s, G, o) => (o.j === 0 || o.j === 1) && (!o.key || listInventory.owned(s, G.i, o.key) > 0) ? setBelt(s, G.i, o.j, o.key || null) : null, tile: (s, G, o) => ({ ok: openBag.move(s, G.i, o.key, o.j | 0, o.x | 0, o.y | 0) }), // ceinture ; place dans le sac
+  set: (s, G, o) => (o.j === undefined ? (setsOf.keep(s, G.i), { ok: true }) : o.slot ? drawSet.put(s, G.i, o.j | 0, o.slot, o.key || '') : drawSet.at(s, G.i, o.j | 0)), // les trois jeux d'armes (gear_sets.js)
   perk: (s, G, o) => (learnPerk(s, G.i, o.key) ? { ok: true } : null), stitch: (s, G) => stitchWound(s, G.i), mend: (s, G) => ({ ok: mendMarks(s, G.i, s.ext[G.i].inv).n > 0 }),
   make: (s, G, o) => as(s, G.i, () => craftRecipe(s, G.i, o.id, o.vi | 0, Math.max(1, Math.min(20, o.n | 0)))),
   deal(s, G, o) { return near(s, G, o.idx) && o.B && o.B.take && o.B.give ? { ...as(s, G.i, () => strike(s, o.idx, { take: count(o.B.take), give: count(o.B.give) })), idx: o.idx } : null; },
