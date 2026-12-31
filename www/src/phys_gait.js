@@ -12,12 +12,12 @@ export const PGAIT = Object.freeze({
   sw: 0.34, swV: 0.13, runDuty: [0.2, 0.4], runTrav: 1, // part du cycle où un pied vole : marche lente, par vitesse relative v / √(g × jambe) ; en course, l'appui (bornes) balaye une jambe : le reste est en l'air
   hop: 0.036, crouch: 0.72, kick: 0.36, // course : le corps rebondit (× jambe), genou plié à mi-appui (rad), talon qui remonte derrière (× jambe, à 4 m/s)
   lift: 0.05, // hauteur du pas, pour 1 m de jambe (la semelle ; la cheville monte bien plus, talon levé)
-  err: 0.17, yaw: 0.55, idleT: 0.32, rest: 0.12, // à l'arrêt : écart toléré (m pour 1 m de jambe), lacet toléré (rad), durée d'un pas de rattrapage (s), pause entre deux
+  err: 0.17, yaw: 0.45, idleT: 0.32, rest: 0.12, // à l'arrêt : écart toléré (m pour 1 m de jambe), lacet toléré (rad), durée d'un pas de rattrapage (s), pause entre deux
   wide: 1.12, toe: 0.1, // écartement des pieds au repos (× largeur du bassin), pointe tournée en dehors (rad)
   far: 1.6, strike: 0.33, flat: 0.16, // reposés d'un coup au-delà de 1,6 jambe ; pointe relevée à l'attaque (rad), part de l'appui où le pied se met à plat
   heel: 1.12, heelMax: 1.15, off: 0.5, ease: 2.1, push: 1.2, down: 0.62, // talon au départ du pied (rad pour un appui long d'une jambe), au plus ; à partir de quelle part de l'appui il se lève, comment ; élan gardé en vol ; part du vol où il est retombé
-  reach: 0.992, land: 0.993, soft: 0.02, mov: 0.35, lag: 0.72, back: [0.52, 0.76], // jambe d'appui jamais tout à fait tendue, celle qui se pose un peu moins, sans claquer ; au-delà de ce poids de marche, la phase commande ; pied laissé à plus de 0,72 jambe : il repart
-  turn: 1, turnT: 0.24, ahead: 0.12, // il pivote (rad/s au moins) : des pas alternés sans pause (s), la pointe posée d'avance vers où il tourne (s)
+  reach: 0.98, land: 0.98, soft: 0.048, mov: 0.35, lag: 0.72, back: [0.52, 0.76], // jambe d'appui jamais tout à fait tendue, celle qui se pose un peu moins, sans claquer ; au-delà de ce poids de marche, la phase commande ; pied laissé à plus de 0,72 jambe : il repart
+  turn: 0.5, turnT: 0.22, ahead: 0.12, // il pivote (rad/s au moins) : des pas alternés sans pause (s), la pointe posée d'avance vers où il tourne (s)
   ball: 0.17, tip: 0.205, heelB: 0.09, rise: 1.15, swMax: 0.6, fore: 0.37 // pied qui roule : plante puis pointe devant la cheville, talon derrière (× jambe) ; talon levé au plus (rad) ; vol le plus long (s) ; part de l'appui devant la hanche
 });
 const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -60,7 +60,7 @@ export function kneeOf(q, k) {
   let i = 0; while (i < KN.length - 2 && q > KN[i + 1][0]) i++; const a = KN[i], b = KN[i + 1], v = a[1] + (b[1] - a[1]) * sm((q - a[0]) / (b[0] - a[0])); return 0.1 + (v - 0.1) * k;
 }
 // Longueur de jambe montrée pour une cible à d : en fin de vol elle se tend sans claquer, et le pied posé garde ce reste de souplesse 0,12 s.
-kneeOf.soft = (d, L, f) => { const s = PGAIT.soft * L * (f.sw ? 1 : Math.max(0, 1 - f.st / 0.12)), e = d - (L - s); return s > 1e-4 && e > 0 ? L - s * Math.exp(-e / s) : d; };
+kneeOf.soft = (d, L) => { const s = PGAIT.soft * L, e = d - (L - s); return e > 0 ? L - s * Math.exp(-e / s) : d; };
 
 function lift(f, T) { f.sw = 1; f.s = 0; f.on = 0; f.T = clamp(T, 0.2, PGAIT.swMax); f.fx = f.x; f.fy = f.y; f.fz = f.z; f.fyaw = f.yaw; f.p0 = f.pit; }
 
@@ -92,7 +92,7 @@ export function gaitStep(G, B, dt, ground) {
     if (pv && worst > 0.5) lift(F[k], PGAIT.turnT); else if (worst > 1) lift(F[k], (B.idleT || PGAIT.idleT) * clamp(0.75 + worst * 0.15, 0.8, 1.3));
   }
   G.sw = sw; G.mv = moving; const step = spd * cyc * (1 - sw), top = clamp(PGAIT.heel * step / L, 0.2, PGAIT.heelMax) * (B.toeK || 1), str = moving ? PGAIT.strike * Math.min(1, B.mov) * clamp(step / L, 0.2, 1) * (B.toeK || 1) * (1 - 0.6 * B.run) : 0; G.str = str; // chemin d'un appui (m) ; talon au départ, pointe à l'attaque : un petit pas roule peu
-  const ux = spd > 0.05 ? B.vx / spd : 0, uz = spd > 0.05 ? B.vz / spd : 0, hl = (moving ? PGAIT.lift + (PGAIT.kick * clamp(spd / 4, 0.5, 1) - PGAIT.lift) * B.run : PGAIT.lift * 0.6) * L * (B.lift || 1);
+  const ux = spd > 0.05 ? B.vx / spd : 0, uz = spd > 0.05 ? B.vz / spd : 0, hl = (moving ? PGAIT.lift + (PGAIT.kick * clamp(spd / 4, 0.5, 1) - PGAIT.lift) * B.run : PGAIT.lift * (pv ? 1.6 : 0.9)) * L * (B.lift || 1);
   for (let i = 0; i < 2; i++) {
     const f = F[i];
     if (!f.sw) { // posé : rien ne bouge ; il se met à plat, puis le talon se lève jusqu'à ce que la pointe quitte le sol
@@ -105,7 +105,7 @@ export function gaitStep(G, B, dt, ground) {
     neutralOf(B, f.side, NO); f.tx = NO[0]; f.tz = NO[1];
     if (moving) { const ahead = step * PGAIT.fore; f.tx += B.vx * left + ux * ahead; f.tz += B.vz * left + uz * ahead; } // là où le corps sera quand il se posera, plus la part de l'appui devant la hanche (plus loin derrière que devant : le pied de derrière roule sur sa pointe)
     f.ty = ground(f.tx, f.tz);
-    const e = sm(f.s) + (f.s - sm(f.s)) * 0.4 * B.run, arc = Math.sin(Math.PI * f.s ** 0.8) ** (1 + 0.8 * B.run), tyaw = B.yaw + f.side * PGAIT.toe + clamp(yr * (left + PGAIT.ahead), -1.2, 1.2);
+    const e = sm(f.s) + (f.s - sm(f.s)) * 0.4 * B.run, a0 = Math.sin(Math.PI * f.s), arc = a0 ** (1.6 + 0.6 * B.run), tyaw = B.yaw + f.side * PGAIT.toe + clamp(yr * (left + PGAIT.ahead), -1.2, 1.2);
     f.x = f.fx + (f.tx - f.fx) * e; f.z = f.fz + (f.tz - f.fz) * e;
     f.y = Math.max(f.fy + (f.ty - f.fy) * e, ground(f.x, f.z) + hl * 0.35 * arc) + hl * arc; // au-dessus de ce qui dépasse en chemin
     f.yaw = f.fyaw + wrap(tyaw - f.fyaw) * e;
