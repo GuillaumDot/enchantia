@@ -1,0 +1,29 @@
+[
+ {
+  "at": [
+   54,
+   43
+  ],
+  "hour": 13,
+  "wait": 14,
+  "eval": "(() => { s.combat = null; window.__I = (m) => import('./src/' + m + '.js'); window.__tp = (x, y) => __I('state').then((S) => { S.setNpc(s, s.playerIdx, { gridX: x, gridY: y }); app.move = null; app.ctx.cam.tx = undefined; app.ctx.needsResync = true; return 1; }); window.__me = () => Promise.all([__I('state'), __I('drain_water'), __I('elem_water')]).then(([S, W, E]) => { const n = S.getNpc(s, s.playerIdx, {}), A = app.drainG; let f = 0, lo = 9, hi = 0, v = 0; if (A) for (const G of A.m.values()) { for (const x of G.falls) if (x.visible) f++; if (G.wat) { const q = G.wat.m.geometry.attributes.position.array; for (let i = 1; i < q.length; i += 3) if (q[i] > 3.3) { lo = Math.min(lo, q[i]); hi = Math.max(hi, q[i]); v++; } } } return { at: [n.gridX, n.gridY], lvl: +W.levelOf(s, 0).toFixed(3), flood: W.levelOf.flood(s, 0), under: +W.drainDepth(s, n.gridX, n.gridY).toFixed(3), drag: +E.waterDrag(s, s.playerIdx).toFixed(2), falls: f, water: [v, +lo.toFixed(2), +hi.toFixed(2)], calls: app.ctx.renderer.info.render.calls, weather: s.weather }; }); s.ext[s.playerIdx].inv = { ...s.ext[s.playerIdx].inv, torch: 3 }; s.ext[s.playerIdx].lit = s.tick + 1e6; return 'prêt'; })()"
+ },
+ {
+  "eval": "Promise.all([__I('drain_folk'), __I('drain_map'), __I('state')]).then(([F, D, S]) => { const R = F.packOf(s, 0).map((i) => [s.ext[i].kind, S.getNpc(s, i, {}).gridX, S.getNpc(s, i, {}).gridY, !!s.ext[i].calm]), r = R.find((q) => q[3]) || R[0], f = r && [[2, 0], [-2, 0], [0, 2], [0, -2], [3, 0], [-3, 0], [2, 1], [-2, -1], [1, 2]].find(([a, b]) => { const k = D.drainKind(s, r[1] + a, r[2] + b); return k && k !== 2 && k !== 3 && !s.blocked(r[1] + a, r[2] + b); }); return (f ? window.__tp(r[1] + f[0], r[2] + f[1]) : Promise.resolve(0)).then(() => ({ rats: R, galerie: F.packOf(s, -1).map((i) => s.ext[i].kind), peuple: s.w.dfk })); })",
+  "wait": 1
+ },
+ {
+  "wait": 9,
+  "eval": "window.__me()",
+  "shot": "/mnt/project-files/rendu/egouts/1_rats_citerne.png"
+ },
+ {
+  "eval": "__I('drain_water').then((W) => { s.weather = 3; s.w.cl.wet = 0; for (let k = 0; k < 300; k++) { s.minute++; W.stepDrainWater(s); } return window.__me(); })",
+  "wait": 1
+ },
+ {
+  "wait": 6,
+  "eval": "(() => { s.weather = 3; return window.__me(); })()",
+  "shot": "/mnt/project-files/rendu/egouts/2_crue_orage.png"
+ }
+]

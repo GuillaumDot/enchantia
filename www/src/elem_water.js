@@ -17,11 +17,12 @@ export const WATER_PHYS = Object.freeze({
   beast: { horse: 0.95, cow: 0.85, stag: 0.85, bear: 0.8, deer: 0.65, ghoul: 0.8, bandit: 0.8, boar: 0.5, roe: 0.5, chamois: 0.5, wolf: 0.5, eel: 9, wyrm: 9, small: 0.35, ...Object.fromEntries(FAUNA_KINDS.filter((k) => FAUNA[k].look).map((k) => [k, FAUNA[k].kg[2]])) },
 });
 
-const FL = MATH_CAPS.FLAGS, W = WATER_PHYS, WILD = ['wolf', 'boar', 'bear', 'stag'], S = {}, RC = {}, FV = {};
+const DEEP = -1024, FL = MATH_CAPS.FLAGS, W = WATER_PHYS, WILD = ['wolf', 'boar', 'bear', 'stag'], S = {}, RC = {}, FV = {};
 const wet = (g, x, y) => (getCell(g, x, y) & 15) === 4, shore = (g, x, y) => !wet(g, x + 1, y) || !wet(g, x - 1, y) || !wet(g, x, y + 1) || !wet(g, x, y - 1);
 
 // Profondeur d'eau (m) en (x, y), sans tenir compte de la glace ni des ponts : 0 au sec, 0,85 au plus où un adulte a pied.
 export function waterDepthAt(s, x, y) {
+  if (x < DEEP) return waterDepthAt.under ? waterDepthAt.under(s, x, y) : 0; // sous terre : l'eau des égouts (drain_water.js)
   const g = s && s.grid; if (!g || !wet(g, x, y)) return 0;
   const { rv, e, b } = sampleBiome(s.seed, x, y, S), rc = reliefCell(g, x, y, RC), bed = rc.water > rc.ground ? rc.water - rc.ground : 0.12;
   if (rv === 2 || (e < 0.2 && fleuveAt(s.seed, x, y, FV).d < FV.w)) { // fleuve : profond partout, sauf la case au ras d'une berge quand elle n'est pas sur l'axe (une barrière sans trou, de la source au bout de l'estuaire, où son chenal reste creusé sous la mer)
@@ -46,6 +47,7 @@ export function wadeLimit(s, i) {
 export function wadeAt(s, i) {
   if (!s || !s.grid || !(i >= 0) || i >= s.npcCount) return 0;
   const o = i * 64, x = s.dv.getInt16(o + 4, true), y = s.dv.getInt16(o + 6, true), v = getCell(s.grid, x, y);
+  if (x < DEEP) return waterDepthAt(s, x, y);
   if ((v & 15) !== 4 || ((v >> 10) & 3) === 3 || iceAt(s, x, y, v) || (s.ext && s.ext[i] && s.ext[i].afloat)) return 0;
   return waterDepthAt(s, x, y);
 }
