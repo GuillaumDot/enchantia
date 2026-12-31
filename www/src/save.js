@@ -13,7 +13,7 @@ import { rcPack, rcUnpack } from './pack_rc.js'; import { colsPack, colsOpen } f
 const FL = MATH_CAPS.FLAGS, VERSION = 23, MAGIC = 0x31434e45; // 'ENC1' ; 23 : deux îles, zones à variantes (22 : bourgs nés de la graine ; une partie d'avant n'a plus son monde : écartée, boot.js fait de même)
 const GK = (M, v) => Object.keys(M).filter((k) => (M[k].v | 0) === v), GEAR_KEYS = [...GK(WEAPON_MATRIX, 0), ...GK(ARMOR_MATRIX, 0), ...GK(WEAPON_MATRIX, 2), ...GK(ARMOR_MATRIX, 2)]; // v: 2 = ajoutés après coup, à la fin : les indices des anciennes sauvegardes restent justes
 const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, JSONZ: 9, NPCZ: 10, NPCC: 11, EDITC: 12, FOGX: 13, ARMS: 21 }, ZIP = 32, RC = 64; // ZIP + n : le bloc n compressé (pack_flate.js), RC + n : plus serré (pack_rc.js, v24.5) ; NPCC, EDITC : êtres et cases par colonnes ; JSONZ, NPCZ (pack.js), NPCS, EDITS : anciennes sauvegardes, toujours lues // ARMS : pièces, nom et morts des objets forgés (4 octets chacun) ; FOGX : brouillard au loin (fog_far.js), absent tant qu'on n'est pas sorti du carré du départ
-let CRC_T = null;
+let CRC_T = null, turn = 0; // turn : rang de la dernière écriture ou remise à zéro demandée
 // Les êtres colonne par colonne (l'octet k de chacun à la suite), puis compressés (pack_flate.js) : 64 o/être -> ~9.
 const cols = (u, w, back = false) => { const n = u.length / w, o = new Uint8Array(u.length); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) if (back) o[i * w + k] = u[k * n + i]; else o[k * n + i] = u[i * w + k]; return o; };
 
@@ -153,8 +153,9 @@ async function slotIO(mode, key, val) {
 
 // calm : en cours de jeu (autosave.js). La partie est photographiée d'un coup, puis compressée gros bloc par gros bloc, la main rendue entre deux : aucune image ne porte toute l'écriture.
 export async function saveLocalTlv(s, calm = false) {
-  s.saveSeq = (s.saveSeq | 0) + 1; const seq = s.saveSeq, slot = seq & 1 ? 'A' : 'B'; let bytes;
+  s.saveSeq = (s.saveSeq | 0) + 1; const seq = s.saveSeq, slot = seq & 1 ? 'A' : 'B', my = ++turn; let bytes;
   if (!calm) bytes = encode(s, seq); else { const parts = []; for (const [t, u] of encode(s, seq, true)) { if (u.length > 4096) await new Promise((r) => setTimeout(r, 0)); parts.push(squeeze(t, u)); } bytes = seal(parts, seq); }
+  if (my !== turn) return { ok: false, stale: true, size: bytes.length, slot, bytes }; // entre-temps : partie effacée, remplacée ou réécrite d'un coup (quitter) ; cette photo plus vieille ne revient pas dessus
   if (bytes.length > MATH_CAPS.SAVE_MAX_BYTES) s.events.push({ t: 'save_oversize', size: bytes.length, tick: s.tick });
   await slotIO('put', slot, bytes);
   return { ok: true, size: bytes.length, slot, bytes };
@@ -208,7 +209,7 @@ export function resolveSafeSpawn(s, x, y) {
   return { x, y };
 }
 
-export async function resetCampaign() { await slotIO('del', 'A'); await slotIO('del', 'B'); return true; }
+export async function resetCampaign() { turn++; await slotIO('del', 'A'); await slotIO('del', 'B'); return true; }
 
 export function handleSuccession(s, deadIdx) { // héritier d'office (sans écran) : la coutume choisit, la dépouille et la tombe restent (dynasty.js)
   bury(s, deadIdx);
