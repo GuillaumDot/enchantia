@@ -36,7 +36,7 @@ function setup(app) {
   if (app.ia) return app.ia;
   const ctx = app.ctx, s = app.state;
   const I = app.ia = { props: new Map(), mk: createMark(ctx), t: 0, sync: 0, face: [], key: '', tag: null, it: null, at: null };
-  (ctx.after || (ctx.after = {})).tag = (dt) => { targetPos.tag(app); stepSlateUi(app, app.ia && app.ia.it); placeSay(app, dt); stepSolo(app); }; // l'étiquette et l'heure des commerces fermés se posent une fois l'image dessinée (render3d)
+  (ctx.after || (ctx.after = {})).tag = (dt) => { targetPos.tag(app); stepSlateUi(app, app.ia && app.ia.it); placeSay(app, dt); stepSolo(app); }; if (ctx.after.barks) { const f = ctx.after.barks; delete ctx.after.barks; ctx.after.barks = f; } // l'étiquette et l'heure des commerces fermés se posent une fois l'image dessinée (render3d)
   ctx.structSkip = (sidx) => { const st = app.state.structures[sidx - 1]; return !!(st && (PROP[st.kind] || BUILT[st.kind]) && !st.broken); }; // plus de cubes : vrais props
   if (seedStarterLoot(s)) ctx.needsResync = true;
   if (typeof document !== 'undefined') {

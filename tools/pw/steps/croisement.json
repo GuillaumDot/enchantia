@@ -1,0 +1,17 @@
+[
+ {
+  "at": [
+   40,
+   52
+  ],
+  "hour": 12,
+  "wait": 20,
+  "zoom": -3,
+  "eval": "import('./src/state.js').then((ST) => { const P = ST.getNpc(s, s.playerIdx, {}), cam = ctx.camera, fwd = new cam.position.constructor(); cam.getWorldDirection(fwd); const L = Math.hypot(fwd.x, fwd.z) || 1, rx = -fwd.z / L, rz = fwd.x / L; let a = -1, best = 1e9; for (let i = 0; i < s.npcCount; i++) { const n = ST.getNpc(s, i, {}), m = ctx.entityMeshes.get(i + 1), d = Math.abs(n.gridX - P.gridX) + Math.abs(n.gridY - P.gridY); if (i !== s.playerIdx && (n.bitFlags & 6913) === 513 && (n.ageLife & 7) === 3 && s.ext[i] && s.ext[i].follow === undefined && m && m.visible && m.userData.rig && d < best) { best = d; a = i; } } const line = (cx, cy) => { for (let k = -4; k <= 4; k++) for (let q = -1; q <= 1; q++) if (s.blocked(cx + Math.round(rx * k) + Math.round(fwd.x / L * q), cy + Math.round(rz * k) + Math.round(fwd.z / L * q))) return false; return true; }; let spot = null; for (let r = 4; r < 12 && !spot; r++) for (let dx = -r; dx <= r && !spot; dx++) for (let dy = -r; dy <= r && !spot; dy++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && line(P.gridX + dx, P.gridY + dy)) spot = [P.gridX + dx, P.gridY + dy]; if (spot) { ST.setNpc(s, s.playerIdx, { gridX: spot[0], gridY: spot[1] }); P.gridX = spot[0]; P.gridY = spot[1]; } const C = window.__c = { a, h: s.playerIdx, k: 3 }; const hold = () => { ST.setNpc(s, a, { gridX: P.gridX + Math.round(rx * C.k), gridY: P.gridY + Math.round(rz * C.k) }); if (!C.stop) requestAnimationFrame(hold); }; hold(); return [a, best, P.gridX, P.gridY, !!spot]; })"
+ },
+ {
+  "wait": 8,
+  "eval": "new Promise((res) => { const C = window.__c, t0 = performance.now(); let tw = 0, hand = 0; const c0 = ctx.time; const f = () => { C.k = Math.max(-3, 3 - (ctx.time - c0) * 0.5); const A = ctx.entityMeshes.get(C.a + 1), H = ctx.entityMeshes.get(C.h + 1), d = A && H && A.visible ? Math.hypot(A.position.x - H.position.x, A.position.z - H.position.z) : 99; if (A && A.userData.pbS) tw = Math.max(tw, Math.abs(A.userData.pbS.q)); if (A && A.userData.reach) hand = 1; if (d < 0.85 || performance.now() - t0 > 100000) { app.acc = -1e6; res([+d.toFixed(2), +tw.toFixed(2), hand, H && H.userData.pbS ? +H.userData.pbS.q.toFixed(2) : null]); } else requestAnimationFrame(f); }; f(); })",
+  "shot": "OUT/croisement.png"
+ }
+]

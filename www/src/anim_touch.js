@@ -10,7 +10,7 @@ import { ANIM_HOOKS } from './anim_blend.js';
 const NAMES = ['Spine', 'Chest', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R'];
 const vS = new THREE.Vector3(), vE = new THREE.Vector3(), vH = new THREE.Vector3(), vT = new THREE.Vector3(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), vN = new THREE.Vector3();
 const vC = new THREE.Vector3(), vF = new THREE.Vector3(), vL = new THREE.Vector3(), vR = new THREE.Vector3(), GL = { hand: 'L', p: new THREE.Vector3() }, GR = { hand: 'R', p: new THREE.Vector3() };
-const qP = new THREE.Quaternion(), qD = new THREE.Quaternion(), qM = new THREE.Quaternion(), q0 = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
+const qP = new THREE.Quaternion(), qD = new THREE.Quaternion(), qM = new THREE.Quaternion(), q0 = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const sm = (x) => x * x * (3 - 2 * x), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ARM = { L: ['UpperArm_L', 'LowerArm_L', 'Hand_L'], R: ['UpperArm_R', 'LowerArm_R', 'Hand_R'] }, JOLT = ['Spine', 'Chest'], JOLT_K = [0.45, 0.55], SIDES = ['L', 'R']; // noms prêts : aucune chaîne ni tableau créé par image
 export const TOUCH = { sound: null }; // sound(nom d'événement, mesh, clip) : branché par anim_live.js
@@ -70,8 +70,9 @@ function lean(T, L, mesh, r, w) {
 }
 
 function rigPost(R, L, u, dt, mesh) {
-  const r = u.reach, j = u.jolt, h = u.hold; if (!r && !j && !h) return;
+  const r = u.reach, j = u.jolt, h = u.hold, pb = u.pbS && Math.abs(u.pbS.q) > 0.012 ? u.pbS.q : 0; if (!r && !j && !h && !pb) return;
   const T = L.touch || init(L);
+  if (pb && T.b.Spine) for (let i = 0; i < 2; i++) if (T.b[JOLT[i]]) { qD.setFromAxisAngle(Y, pb * JOLT_K[i]); turnWorld(T, JOLT[i], qD); } // il passe de profil : l'épaule du côté de l'autre en retrait (pass_by.js)
   if (j) { // ressort amorti : raideur 130, amortissement 15
     j.vx += (-130 * j.x - 15 * j.vx) * dt; j.vz += (-130 * j.z - 15 * j.vz) * dt; j.x += j.vx * dt; j.z += j.vz * dt; j.t += dt;
     if (j.t > 1.4 || !T.b.Spine) u.jolt = null;
