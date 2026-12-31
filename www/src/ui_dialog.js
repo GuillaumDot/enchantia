@@ -51,11 +51,11 @@ function ui(app) {
   });
   return D;
 }
-// Centre de la bande libre à gauche de la colonne des réponses (et d'une fiche du regard restée en haut-gauche), en NDC : gfx_shots y place le sujet.
+// Tiers gauche de la bande libre à gauche de la colonne des réponses (et d'une fiche du regard restée en haut-gauche), en NDC : gfx_shots y place le sujet.
 function aim(app, D) {
   const W = innerWidth || 1, c = D.el.querySelector('.ch'), k = app.ken && app.ken.classList.contains('on') && !D.el.contains(app.ken) ? app.ken : null;
   const l = k ? k.offsetLeft + k.offsetWidth : 0, r = c && c.offsetWidth && c.offsetLeft > W / 2 ? c.offsetLeft : W;
-  D.x0 = Math.max(-0.4, Math.min(0.4, (l + r) / W - 1));
+  D.x0 = Math.max(-0.55, Math.min(0.4, (l + (r - l) * (r < W ? 0.34 : 0.5)) * 2 / W - 1)); // au tiers de la bande : sa réplique tient à côté de son visage (dlg_spot.js)
 }
 function toast(app, text) { if (!text || !app.hud || !app.hud.toast) return; const t = app.hud.toast; t.textContent = text; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3200); }
 const vis = (D) => [...D.el.querySelectorAll('button')].filter((b) => !b.closest('[hidden]')); // boutons à l'écran (tiroirs repliés exclus), numérotés 1-9

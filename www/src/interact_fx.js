@@ -1,6 +1,6 @@
 // www/src/interact_fx.js — Lisibilité des interactions : props animés (coffre qui s'ouvre, porte sur gonds ; objets au sol : gfx_ground.js),
 // anneau de surbrillance + étiquette flottante cliquable sur la cible, joueur et PNJ qui se font face, clips (talk, loot_chest, sit_ground).
-import { stepSlateUi } from './ui_slate.js';
+import { stepSlateUi } from './ui_slate.js'; import { placeSay } from './dlg_spot.js'; import { stepSolo } from './ui_solo.js';
 import { getNpc } from './state.js';
 import { getAssetSync } from './asset_manifest.js';
 import { playAction } from './anim3d.js';
@@ -36,7 +36,7 @@ function setup(app) {
   if (app.ia) return app.ia;
   const ctx = app.ctx, s = app.state;
   const I = app.ia = { props: new Map(), mk: createMark(ctx), t: 0, sync: 0, face: [], key: '', tag: null, it: null, at: null };
-  (ctx.after || (ctx.after = {})).tag = () => { targetPos.tag(app); stepSlateUi(app, app.ia && app.ia.it); }; // l'étiquette et l'heure des commerces fermés se posent une fois l'image dessinée (render3d)
+  (ctx.after || (ctx.after = {})).tag = (dt) => { targetPos.tag(app); stepSlateUi(app, app.ia && app.ia.it); placeSay(app, dt); stepSolo(app); }; // l'étiquette et l'heure des commerces fermés se posent une fois l'image dessinée (render3d)
   ctx.structSkip = (sidx) => { const st = app.state.structures[sidx - 1]; return !!(st && (PROP[st.kind] || BUILT[st.kind]) && !st.broken); }; // plus de cubes : vrais props
   if (seedStarterLoot(s)) ctx.needsResync = true;
   if (typeof document !== 'undefined') {
@@ -196,7 +196,7 @@ export function stepInteractFx(app, dt, it) {
   if (ctx.barks) { ctx.barks.s = s; ctx.barks.tg = I.it && I.it.idx !== undefined ? I.it.idx : -1; } // bulles : le prénom de la cible est déjà sur l'étiquette
   if (talking && app.joy && app.joy.act) app.joy.act.hidden = true; // le dialogue porte déjà les choix
   const on = !!I.it, hr = typeof document !== 'undefined' && document.getElementById('hud'), photo = !!(hr && hr.classList.contains('photo'));
-  if (I.tag) I.tag.style.display = on && !photo ? 'block' : 'none';
+  if (I.tag) I.tag.style.display = on && !photo && I.it.idx !== undefined && !(app.dlg && app.dlg.src) ? 'block' : 'none'; // un être : son prénom ; un objet : rien au-dessus, l'anneau au sol et le bouton suffisent
   if (!on) { I.at = null; stepMark(ctx, I.mk, false); return; }
   const id = I.it.kind + (I.it.idx ?? I.it.id ?? I.it.x + ',' + I.it.y), A = I.at = targetPos(app, I.it); stepMark(ctx, I.mk, !photo, id, A[4], A[1], COL[I.it.kind] || 0xf0c060, dt, I.t);
   const pl = (I.it.kind === 'talk' || I.it.kind === 'attack') && I.it.idx !== undefined ? plateOf(s, I.it.idx) : null, ic = icoOf(I.it);
