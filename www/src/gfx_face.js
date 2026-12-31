@@ -66,7 +66,7 @@ if (vFuv.y >= 0.) { float h_k = smoothstep(.15, .55, vBN.z) * step(0., vBP.z), h
     c_col *= mix(vec3(1.), uFg[3].z > .5 ? vec3(.3, .25, .24) : vec3(.42, .35, .33), f_ln * h_k);
     vec2 f_q = vec2(f_p.x - f_s * f_E.x - uFx[1].z * f_E.z * .36, f_p.y - f_E.w * (.08 + uFx[1].w * .3));
     float f_r = length(f_q) / (f_E.w * .94), f_ra = f_a * 1.06;
-    vec3 f_ey = mix(vec3(.82, .79, .75), uFx[2].yzw * (.78 + .68 * smoothstep(.45, .85, f_r)) + .02, 1. - smoothstep(.86 - f_ra, 1.02 + f_ra, f_r));
+    vec3 f_ey = mix(vec3(.82, .79, .75), uFx[2].yzw * (.66 + .5 * smoothstep(.45, .85, f_r)) + .02, 1. - smoothstep(.86 - f_ra, 1.02 + f_ra, f_r));
     f_ey = mix(f_ey, vec3(.04), 1. - smoothstep(.38 - f_ra, .48 + f_ra, f_r));
     f_ey *= .66 + .34 * smoothstep(0., .65, f_tp - f_e.y);
     f_ey = mix(f_ey, vec3(.96), (1. - smoothstep(.00088 * f_k, .00184 * f_k, length(vec2(f_q.x + f_E.w * .3, f_q.y - f_E.w * .28)))) * (1. - smoothstep(.0008, .002, f_w)));
