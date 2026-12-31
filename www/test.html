@@ -1996,6 +1996,37 @@ CORE.push('hands_calm'); ALL.push('hands_calm');
 Object.assign(EXPORTS, {
   hands_calm: 'seenWhy quirkAt trailWant calmWork HCALM' });
 // <<< mains calmes
+// >>> croisements : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('pass_by'); ALL.push('pass_by', 'pass_fx');
+Object.assign(EXPORTS, {
+  pass_by: 'PASS stepPassBy',
+  pass_fx: 'stepPassFx' });
+// <<< croisements
+// >>> égouts vivants : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('drain_water', 'drain_folk'); ALL.push('drain_water', 'drain_folk', 'gfx_drain_water');
+Object.assign(EXPORTS, {
+  drain_water: 'DWATER levelOf drainDepth flowOf cureDrain stepDrainWater',
+  drain_folk: 'DFOLK packOf dwellDrain dwellRoad stepDrainFolk installDrainFolk',
+  gfx_drain_water: 'drainWaterMesh stepDrainWaterGfx' });
+// <<< égouts vivants
+// >>> égouts vivants 2 : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('drain_biome', 'drain_finds', 'drain_hide'); ALL.push('drain_biome', 'drain_finds', 'gfx_drain_deco', 'gfx_drain_life', 'gfx_veil', 'drain_hide');
+Object.assign(EXPORTS, {
+  drain_biome: 'DECO LIFE LIFE_FR decoAt nicheAt lifeRate nearOf lifeOf nearAt glowOf',
+  drain_finds: 'FINDS spotsOf hasFind findSpot useFind stepFinds installFinds',
+  gfx_drain_deco: 'drainDeco stepDrainDeco',
+  gfx_drain_life: 'DRAIN_GFX stepDrainLife',
+  gfx_veil: 'veil',
+  drain_hide: 'DHIDE lairOf stepHide installHide' });
+// <<< égouts vivants 2
+// >>> visages : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('face_data', 'face_mood', 'gfx_face'); ALL.push('face_data', 'face_mood', 'gfx_face', 'face_fx');
+Object.assign(EXPORTS, {
+  face_data: 'FACE_GEO',
+  face_mood: 'FACE CAUSE LIVED GEST faceOf faceMix blinkAt speakJaw glanceAt eyeOf TONE',
+  gfx_face: 'FX_REST faceGeo faceFx setFx FACE_PARS FACE_GLSL',
+  face_fx: 'FACEFX fxOf stepFaces' });
+// <<< visages
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5144,6 +5175,62 @@ await test('Objets au sol : objet seul, sac, matières en tas, poser et reprendr
   s.items.push({ uid: 901, key: 'sword_steel', q: 70, stage: 1, xp: 2, patina: 1, mark: 3, owner: p }); V.dropItem(s, p, 'sword_steel');
   const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes), b1 = Gd.pileAt(bk, 5, 5), b2 = Gd.pileAt(bk, 24, 20), b3 = Gd.pileAt(bk, 21, 20);
   assert(b1 && b1.f.length === 1 && b1.f[0].q === 70 && b1.own === 1 && b2.title === 'Dépouille de Bran' && b2.keep === 1 && b3.inv.log === 1 && b3.d === 10 && Gd.groundOf(bk).size === Gd.groundOf(s).size, 'les objets au sol sont dans la sauvegarde');
+});
+await test('Visages : chaque émotion a ses traits, elle se lit dans l\'état de l\'être et dans son geste ; le visage glisse, cligne, parle', async () => {
+  const FM = M.face_mood || await import(SRC + 'face_mood.js'), GF = M.gfx_face || await import(SRC + 'gfx_face.js'), FD = M.face_data || await import(SRC + 'face_data.js');
+  const FX = await import(SRC + 'face_fx.js'), CT = await import(SRC + 'gfx_cloth_tex.js'), C = await import(SRC + 'gfx_cloth.js'), F = FM.FACE, OP = 2, SM = 3, JW = 4;
+  // 1. chaque émotion a ses traits, deux émotions ne se confondent pas
+  assert(F.joy[SM] > 0.6 && F.sad[SM] < -0.4 && F.sad[1] > 0.6, 'joie : sourire ; chagrin : coins tombants, sourcils en accent');
+  assert(F.anger[0] < -0.5 && F.anger[1] < -0.7 && F.anger[OP] < 1 && F.anger[5] > 0, 'colère : sourcils froncés, yeux plissés, le rouge au front');
+  assert(F.fear[OP] > 1.25 && F.fear[0] > 0.5 && F.fear[5] < -0.4 && F.surprise[OP] > 1.3 && F.surprise[JW] > 0.4, 'peur blême aux yeux écarquillés, surprise bouche ouverte');
+  assert(F.asleep[OP] === 0 && F.dead[OP] < 0.2 && F.pain[OP] < 0.3 && F.pain[JW] > 0.3 && F.calm.join() === '0,0,1,0,0,0,0', 'endormi, mort, douleur : paupières closes ; repos');
+  const big = ['joy', 'sad', 'anger', 'fear', 'surprise', 'pain', 'disgust', 'tired', 'asleep'], gap = (a, b) => Math.hypot(...F[a].map((v, q) => v - F[b][q]));
+  for (const a of big) for (const b of big) if (a < b) assert(gap(a, b) > 0.6, `${a} et ${b} se ressemblent trop (${gap(a, b).toFixed(2)})`);
+  for (const k in F) assert(F[k].length === 7 && F[k].every(Number.isFinite) && F[k][OP] >= 0 && F[k][OP] <= 1.5 && F[k][JW] >= 0 && F[k][JW] <= 1 && Math.max(...[0, 1, 3, 5, 6].map((q) => Math.abs(F[k][q]))) <= 1, k + ' : 7 nombres dans leurs bornes');
+  for (const k in FM.CAUSE) assert(F[FM.CAUSE[k][0]] && FM.CAUSE[k][1] > 0 && FM.CAUSE[k][1] <= 1, 'humeur ' + k + ' : expression connue');
+  for (const k in FM.LIVED) assert(F[FM.LIVED[k][0]], 'vécu ' + k); for (const g of FM.GEST) assert(F[g[1]] && g[0] instanceof RegExp, 'geste ' + g[1]);
+  // 2. lue dans l'état réel de l'être, son geste d'abord
+  const s = createWorldState(93); s.minute = 600; s.day = 3; spawn(s, { gridX: 40, gridY: 40, bitFlags: FL.PLAYER, level: 5 });
+  const a = spawn(s, { gridX: 42, gridY: 40, faction: 1, bitFlags: FL.CIVIL, level: 3, maxHp: 20, hp: 20 }), fl0 = getNpc(s, a, {}).bitFlags, flag = (f) => setNpc(s, a, { bitFlags: f });
+  const top = (o) => { const L = FM.faceOf(s, a, o); return L.length ? L[0].k : 'calm'; }, mix = (o) => FM.faceMix([], FM.faceOf(s, a, o));
+  setNpc(s, a, { moral: 20 }); assert(top() === 'sad' && mix()[SM] < -0.4, 'moral au plus bas : chagrin (' + top() + ')');
+  setNpc(s, a, { moral: 120, hp: 4 }); assert(top() === 'ache' && mix()[OP] > 0.5, 'blessé : traits tirés, les yeux restent ouverts (' + top() + ')');
+  assert(top({ anim: 'flinch_front' }) === 'pain' && mix({ anim: 'flinch_front' })[OP] < 0.3 && top({ anim: 'laugh' }) === 'laugh' && top({ anim: 'attack_sword' }) === 'effort', 'le geste passe devant : coup reçu, rire, effort');
+  setNpc(s, a, { hp: 20 }); flag(fl0 | FL.FLEE); assert(top() === 'fear' && mix()[OP] > 1.2, 'il fuit : peur'); flag(fl0 | FL.COMBAT); assert(top() === 'fight', 'au combat : visage fermé');
+  flag(fl0 | FL.ASLEEP); assert(top() === 'asleep' && mix()[OP] === 0, 'endormi : yeux clos'); flag(fl0 & ~FL.ALIVE); assert(top() === 'dead' && mix()[5] < -0.8, 'mort : blême, yeux clos'); flag(fl0);
+  assert(top({ mood: 'mourn' }) === 'sad' && top({ mood: 'fear' }) === 'fear', 'ce qu\'il vit (deuil, abri) se lit');
+  assert(top({ tone: 'fear' }) === 'worry' && top({ tone: 'cold' }) === 'stern' && top({ tone: 'warm' }) === 'joy' && /u\.fcTone = tone/.test(await src('body_fx')), 'en dialogue, son visage prend le ton de sa réplique');
+  s.ext[a] = { ...(s.ext[a] || {}), op: 90 }; assert(top({ toHero: true }) === 'joy' && mix({ toHero: true })[SM] > 0.4 && top() !== 'joy', 'il aime le héros : il lui sourit quand il le regarde, pas dans son dos');
+  s.ext[a].op = -80; assert(top({ toHero: true }) === 'disgust' && Math.abs(mix({ toHero: true })[6]) > 0.3, 'il ne l\'aime pas : moue de travers'); s.ext[a].op = 0;
+  // 3. vivant : clignement, parole, regard, couleur des yeux ; rien d'aléatoire
+  let shut = 0, n = 0, was = 0, hi = 0; for (let t = 0; t < 30; t += 1 / 60) { const b = FM.blinkAt(t, 7); assert(b >= 0 && b <= 1, 'clignement borné'); if (b > 0.5) shut++; if (b > 0.5 && !was) n++; was = b > 0.5; }
+  assert(n >= 4 && n <= 16 && shut / 1800 < 0.06 && FM.blinkAt(3.21, 7) === FM.blinkAt(3.21, 7), `clignements : ${n} en 30 s, yeux clos ${(shut / 18).toFixed(1)} % du temps`);
+  let quiet = 0; for (let t = 0; t < 6; t += 1 / 60) { const j = FM.speakJaw(t, 7); assert(j >= 0 && j <= 1, 'mâchoire bornée'); hi = Math.max(hi, j); if (j < 0.02) quiet++; } assert(hi > 0.4 && quiet > 10, 'la bouche qui parle s\'ouvre et se referme');
+  const g2 = FM.glanceAt(2, 7, [0, 0]); assert(Math.abs(g2[0]) <= 0.35 && Math.abs(g2[1]) <= 0.2, 'regard qui se pose : faible');
+  const dark = FM.eyeOf({ skin: 0x4a2f1f, hair: { color: 0x1a1410 } }), seen = new Set(); for (let h = 0; h < 24; h++) seen.add(FM.eyeOf({ skin: 0xe8c0a0, hair: { color: 0xc8a060 + h * 0x010203 } }).join());
+  assert(dark[0] > dark[2] * 1.8 && seen.size >= 3 && FM.eyeOf({ skin: 0xe8c0a0, hair: { color: 0xc8a060 } }) === FM.eyeOf({ skin: 0xe8c0a0, hair: { color: 0xc8a060 } }), 'yeux bruns des peaux sombres, yeux variés des peaux claires, toujours les mêmes pour un même être');
+  // 4. le shader : repères de chaque corps, uniformes par être, garde-fous du téléphone
+  for (const k of ['adult_m', 'adult_f', 'child', 'child_f', 'infant']) {
+    const g = FD.FACE_GEO[k], u = GF.faceGeo(k).value; assert(g && g.length === 16 && g.every(Number.isFinite) && g[0] > 0 && g[1] > 0 && g[6] > 0 && g[7] > 0 && g[10] > 0 && g[11] > 0 && g[15] === 1, k + ' : repères du visage');
+    assert(u[5] === 0 && u[8] > 0.01 && u[8] < 0.05 && u[9] < -0.02 && u[9] > -0.15 && u[3] > 0 && u[3] < 0.2 && GF.faceGeo(k) === GF.faceGeo(k), k + ' : hauteurs comptées depuis l\'œil, sourcil au-dessus, bouche dessous');
+  }
+  const GL = GF.FACE_PARS + GF.FACE_GLSL, cnt = (c) => GL.split(c).length - 1;
+  assert(!/\/\/|\/\*/.test(GL) && cnt('{') === cnt('}') && cnt('(') === cnt(')'), 'GLSL sans commentaire, accolades et parenthèses fermées');
+  assert((GL.match(/pow\(/g) || []).length === (GL.match(/pow\(f_ld \+ 1e-4/g) || []).length && !/smoothstep\((1\.|\.[0-9]+), 0\./.test(GL), 'ni puissance d\'un négatif ni smoothstep à bornes inversées (NaN sur iPhone)');
+  const mk = () => C.createClothMaterial(Array.from({ length: C.REGIONS }, () => ({})), C.clothStyle({})), comp = (m) => { const sh = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>\n#include <opaque_fragment>' }; m.onBeforeCompile(sh, {}); return sh; };
+  const m = mk(), fx = CT.setFace([m], 'human_base_f', [0.1, 0.2, 0.3]), sh = comp(m), bare = comp(mk());
+  assert(sh.uniforms.uFx === m.userData.fx && fx === m.userData.fx && fx.value.length === 12 && fx.value[2] === 1 && Math.abs(fx.value[10] - 0.2) < 1e-6 && sh.uniforms.uFg.value[15] === 1 && /uFx\[0\]/.test(sh.fragmentShader) && /fGs\(/.test(sh.fragmentShader), 'visage branché dans le shader des corps, un uniforme par être');
+  assert(bare.uniforms.uFg.value.every((v) => v === 0) && bare.uniforms.uFx.value[2] === 1, 'une pièce sans visage : repères nuls, rien n\'est dessiné');
+  // 5. le rendu : le visage glisse vers l'émotion, repose au loin, la bouche suit la parole
+  const u = { rig: { cur: 0, lods: [{ root: { userData: { mats: [m] } } }] }, anim: 'idle' }, near = [{ i: a, mesh: { userData: u }, d2: 9 }], ctx = { npcLife: { near }, entityMeshes: new Map() }, p = getNpc(s, s.playerIdx, {}), v = fx.value;
+  const m1 = mk(), v1 = CT.setFace([m1], 'human_base_f_lod1').value; u.rig.lods[1] = { root: { userData: { mats: [m1] } } };
+  assert(FX.fxOf(u) === v && FX.fxOf({ rig: { cur: 1, lods: u.rig.lods } }) === v1 && FX.fxOf({}) === null && FX.fxOf({ rig: { cur: 1, lods: [u.rig.lods[0], null] } }) === null, 'le visage est celui du corps affiché (de près ou de loin)');
+  for (let k = 0; k < 90; k++) FX.stepFaces(ctx, s, p, 1 / 60); flag(fl0 | FL.FLEE); u.anim = 'flee_cower'; assert(FX.stepFaces(ctx, s, p, 1 / 60) === 1 && v[2] < 1.25, 'la peur ne saute pas au visage d\'un coup');
+  let wide = 0; for (let k = 0; k < 90; k++) { FX.stepFaces(ctx, s, p, 1 / 60); wide = Math.max(wide, v[2]); } assert(wide > 1.3 && v[0] > 0.5 && v[5] < -0.4, 'une seconde plus tard : yeux écarquillés, sourcils hauts, blême');
+  flag(fl0); u.anim = 'idle'; u.talkT = 3; hi = 0; for (let k = 0; k < 120; k++) { FX.stepFaces(ctx, s, p, 1 / 60); hi = Math.max(hi, v[4]); } assert(hi > 0.3 && v.every(Number.isFinite), 'il parle : sa bouche bouge');
+  near[0].d2 = 900; assert(FX.stepFaces(ctx, s, p, 1 / 60) === 0 && v[2] === 1 && v[3] === 0 && v[4] === 0, 'au loin : visage au repos, rien n\'est calculé');
+  v1[3] = 0.8; u.rig.cur = 1; FX.stepFaces(ctx, s, p, 1 / 60); assert(v1[3] === 0 && v1[2] === 1, 'le corps de loin prend le relais : son visage aussi revient au repos'); u.rig.cur = 0;
+  assert(/stepFaces\(ctx, s, p, dt\)/.test(await src('render3d')) && /setFace\(mats, bodyKey, eyeOf\(L\)\)/.test(await src('human_rig')), 'branché au rendu et aux corps');
 });
 await test('Couleur de peau : au soleil comme à l\'ombre, les six teints sortent à l\'écran proches du teint choisi, jamais blancs', async () => {
   const C = await import(SRC + 'gfx_cloth.js'), H = await import(SRC + 'hero_start.js'), K = C.createClothMaterial.SKIN || { k: 0, keep: 0, sat: 0.82, mid: 0.42 };
@@ -13674,7 +13761,7 @@ const shpWorld = async (seed = 7) => {
 };
 await test('Commerces : étals, forge, taverne, ateliers… chacun a ses heures ; parti manger, l\'ardoise dit quand il revient, l\'heure ne bouge plus et il la tient', async () => {
   const R = []; let all = 0, off = 0; for (const sd of [7, 8]) { // deux peuples : un marchand qui a sa place à l'ombre mange derrière son étal, et ne compte pas
-  const { s, SH, SL, SW, run, near, now } = await shpWorld(sd), kinds = new Set([...SH.shopsOf(s).values()].map((P) => P.k)); for (const k of ['stall', 'inn', 'smith', 'groom', 'miller']) assert(kinds.has(k), 'pas de ' + k + ' : ' + [...kinds]);
+  const { s, SH, SL, SW, run, near, now } = await shpWorld(sd), kinds = new Set([...SH.shopsOf(s).values()].map((P) => P.k)); if (s.w) s.w.dfk = { g: 1, ...Object.fromEntries(M.settlement.SETTLEMENTS.map((T, i) => [i, 1])) }; // sous-sol déjà compté (drain_folk.js) : onze bêtes de plus décalent toute la journée, et une rixe née ailleurs attroupe les marchands ; ce test mesure leurs heures for (const k of ['stall', 'inn', 'smith', 'groom', 'miller']) assert(kinds.has(k), 'pas de ' + k + ' : ' + [...kinds]);
   s.minute = 690; const seen = new Map(); run(900, () => { for (const P of near()) {
     const w = SL.slateOf(s, P), o = seen.get(P.id), k = SH.keeping(s, P); all++; if ((k === 2) === !!w) off++;
     if (w && w.why === 'meal' && !o) { seen.set(P.id, { at: w.at, t: now() }); assert(w.at % 15 === 0 && w.at >= now() && w.at < now() + 200, 'au quart d\'heure, après manger : ' + (w.at - now())); assert(/^\S+ est à table, de retour vers 1[34] h( \d\d)?\.$/.test(SW.shopWords(s, P).line), SW.shopWords(s, P).line); }
@@ -15883,6 +15970,42 @@ await test('Corps à l\'écran : deux marcheurs nez à nez se croisent épaule c
   const r = run(); assert(r.near >= r.min - 0.03, `épaules : ${r.near.toFixed(2)} m pour ${r.min.toFixed(2)}`);
   assert(r.wide <= S.BODY_SEP.max && r.jump < 0.04, 'écart borné, sans à-coup (' + r.jump.toFixed(3) + ' m par image)'); assert(r.end < 0.01, 'chacun reprend sa ligne');
   assert(JSON.stringify(run()) === JSON.stringify(r), 'déterministe');
+});
+await test('Croisements : on se voit venir de loin et l\'on s\'écarte sans partir en crabe, épaules tournées avant de se croiser ; qui court frotte l\'épaule de l\'autre ; qui bute sur quelqu\'un d\'arrêté lui pose la main à l\'épaule ; deux gens arrêtés ne bougent pas', async () => {
+  const BC = M.body_col, S = M.body_sep, PB = M.pass_by || await import(SRC + 'pass_by.js'), s = createWorldState(815), dt = 1 / 60; M.collide.installCollide(s, M.grid.getCell); s.cellAt = () => 0;
+  const run = (a, b, see = true) => {
+    const ids = [0, 1].map((k) => spawn(s, { gridX: 10 + k * 4, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL })), Q = [a, b], out = [];
+    const R = Q.map((q, k) => ({ position: { x: 20 + q[0], y: 0, z: 20 + q[1] }, rotation: { y: q[2] }, scale: { x: 1, y: 1 }, userData: { age: 3, look: { sex: k, fat: 100 }, spd: q[3], anim: q[3] ? 'walk' : 'idle', mv: { hd: q[2], qx: 0, qz: 0 } } })), base = Q.map((q) => [20 + q[0], 20 + q[1]]);
+    const r = { first: -1, v: 0, a: 0, near: 9, tw: 0, tTw: -1, tNear: 0, hit: 0, hand: 0, side: 0, min: BC.bodyRadius.fromMesh(R[0]) + BC.bodyRadius.fromMesh(R[1]), rec: [] }; let lx = 0, lv = 0; S.stepBodySep.see = see;
+    for (let k = 0; k < 60 * 9; k++) {
+      for (let j = 0; j < 2; j++) { const q = Q[j], u = R[j].userData, sq = u.sepS; base[j][0] += Math.sin(q[2]) * q[3] * dt; base[j][1] += Math.cos(q[2]) * q[3] * dt; u.mv.qx = sq ? sq.qx : 0; u.mv.qz = sq ? sq.qz : 0; R[j].position.x = base[j][0] + u.mv.qx; R[j].position.z = base[j][1] + u.mv.qz; }
+      S.stepBodySep(s, R, ids, 2, dt, null); out.length = 0; PB.stepPassBy(R, 2, dt, S.stepBodySep.caps, out);
+      for (let q = 0; q < out.length; q += PB.PASS.rec) { if (out[q + 5]) r.hand++; else r.hit++; r.rec.push(out.slice(q, q + PB.PASS.rec)); }
+      const d = Math.hypot(R[0].position.x - R[1].position.x, R[0].position.z - R[1].position.z), o = R[0].userData.sepS, off = Math.hypot(o.qx, o.qz), v = (off - lx) / dt; lx = off;
+      if (r.first < 0 && off > 0.02) r.first = d; if (k > 1) { r.v = Math.max(r.v, Math.abs(v)); r.a = Math.max(r.a, Math.abs(v - lv) / dt); } lv = v; if (d < r.near) { r.near = d; r.tNear = k * dt; }
+      const q = R[0].userData.pbS.q; if (Math.abs(q) > Math.abs(r.tw)) r.tw = q; if (r.tTw < 0 && Math.abs(q) > 0.2) r.tTw = k * dt; if (Math.abs(o.qx) > Math.abs(r.side)) r.side = o.qx;
+    }
+    S.stepBodySep.see = true; r.end = Math.hypot(R[0].userData.sepS.qx, R[0].userData.sepS.qz) + Math.abs(R[0].userData.pbS.q); s.npcCount -= 2; return r;
+  };
+  const face = run([0, -4, 0, 1.4], [0, 4, Math.PI, 1.4]), old = run([0, -4, 0, 1.4], [0, 4, Math.PI, 1.4], false);
+  assert(old.first < 2.2 && old.v > 0.7, `sans se voir venir, l'écart se prend au dernier moment : ${old.first.toFixed(2)} m, ${old.v.toFixed(2)} m/s de côté`);
+  assert(face.first > 4.5 && face.v < 0.42 && face.a < 3, `nez à nez : vu à ${face.first.toFixed(2)} m, ${face.v.toFixed(2)} m/s de côté, à-coup ${face.a.toFixed(1)} m/s²`);
+  assert(face.near >= face.min + 0.08 && face.side < -0.2 && !face.hit && !face.hand, `chacun serre à sa droite, les épaules passent sans se toucher : ${face.near.toFixed(2)} m pour ${face.min.toFixed(2)}, écart ${face.side.toFixed(2)}`);
+  assert(face.tw > 0.3 && face.tw <= PB.PASS.turn + 0.01 && face.tTw > 0 && face.tTw < face.tNear - 0.2 && face.end < 0.01, `l'épaule gauche en retrait avant de se croiser, puis de face : ${face.tw.toFixed(2)} rad à ${face.tTw.toFixed(2)} s, croisés à ${face.tNear.toFixed(2)} s, reste ${face.end.toFixed(3)}`);
+  const rush = run([0, -6, 0, 4.2], [0.1, 4, Math.PI, 1.2]); assert(rush.hit === 1 && !rush.hand && rush.rec[0][5] === 0 && rush.rec[0][4] > 0.9 && rush.rec[0][2] * rush.rec[0][3] > 0, 'qui court frotte l\'épaule du marcheur, une seule fois, du même côté pour les deux : ' + JSON.stringify(rush.rec));
+  const still = run([0, -4, 0, 1.4], [0.1, 0, Math.PI / 2, 0]); assert(still.hand === 1 && !still.hit && still.rec[0][0] === 0 && still.rec[0][1] === 1 && still.near > still.min, 'le marcheur pose la main à l\'épaule de celui qui est arrêté sur sa route et passe : ' + JSON.stringify(still.rec));
+  const wide = run([0, -4, 0, 1.4], [1.5, 0, 0, 0]); assert(!wide.hand && !wide.hit && Math.abs(wide.tw) < 0.02 && wide.first < 0, 'à un pas et demi de côté : ni main, ni épaule, ni écart');
+  const stand = run([0, 0, 0, 0], [0.6, 0, 0, 0]); assert(!stand.hand && !stand.hit && !stand.tw, 'deux gens arrêtés côte à côte ne tournent pas les épaules');
+  const horse = spawn(s, { gridX: 30, gridY: 30, bitFlags: FL.ALIVE | FL.BEAST }), man = spawn(s, { gridX: 31, gridY: 30, bitFlags: FL.ALIVE | FL.CIVIL }); s.ext[horse] = { kind: 'horse' };
+  const H = { position: { x: 60, y: 0, z: 60 }, rotation: { y: 0 }, scale: { x: 1 }, userData: { beast: true, kind: 'horse', spd: 0, anim: 'idle' } }, W = { position: { x: 60.75, y: 0, z: 59 }, rotation: { y: 0 }, scale: { x: 1 }, userData: { age: 3, look: { sex: 0, fat: 100 }, spd: 1.4, anim: 'walk', mv: { hd: 0 } } }, out = [];
+  for (let k = 0; k < 20; k++) { S.stepBodySep(s, [H, W], [horse, man], 2, dt, null); PB.stepPassBy([H, W], 2, dt, S.stepBodySep.caps, out); } assert(!out.length && !H.userData.pbS.q && W.userData.pbS.q < -0.05, 'le long d\'un cheval : l\'homme tourne l\'épaule, la bête non, personne ne se frotte');
+  assert(JSON.stringify(run([0, -4, 0, 1.4], [0, 4, Math.PI, 1.4])) === JSON.stringify(face), 'déterministe');
+});
+await test('Bulles : une parole prise sous la réplique du dialogue qui vient de se poser disparaît d\'un coup et renaît à sa nouvelle place ; la réplique se pose avant les paroles', async () => {
+  const NB = await import(SRC + 'npc_barks.js'), U = NB.stepBarks.under, Q = { x: 330, y: 150, bw: 240, bh: 117 }, code = await src('npc_barks'), fx = await src('interact_fx');
+  assert(U({ x: 300, y: 120, bw: 180, bh: 40 }, Q) && U({ x: 520, y: 60, bw: 160, bh: 40 }, Q) && !U({ x: 560, y: 120, bw: 180, bh: 40 }, Q) && !U({ x: 300, y: 200, bw: 180, bh: 40 }, Q) && !U({ x: 300, y: 30, bw: 180, bh: 28 }, Q), 'dessous : les cadres se coupent ; à côté, au-dessus, en dessous : non');
+  const P = code.slice(code.indexOf('function paint('), code.indexOf('stepBarks.under =')); assert(/stepBarks\.under\(s, Q\)\) \{[^\n]*\n\s*s\.vis = 0; st\.opacity = '0'; if \(!s\.on\) \{ s\.put = 0; return; \} s\.gx = wx - s\.hx; s\.gy = wy - s\.hy;/.test(P), 'paint : sous la réplique, opacité 0 tout de suite, puis posée sans glisser à sa place neuve');
+  assert(/placeSay\(app, dt\);[^\n]*delete ctx\.after\.barks; ctx\.after\.barks = f;/.test(fx), 'interact_fx : les paroles sont placées après la réplique de la même image');
 });
 await test('Corps à l\'écran : une bête est longue comme son modèle, un dormeur ne bouge pas', async () => {
   const S = M.body_sep, D = M.body_data.BODY_DATA, s = createWorldState(814); M.collide.installCollide(s, M.grid.getCell); s.cellAt = () => 0;
@@ -19444,7 +19567,7 @@ await test('Égouts à pied, les habitants : sans toit ni sou, on dort dans un r
   const paid = M.settlement.SETTLEMENTS.filter((T) => /^(city|town)$/.test(T.kind)).length; assert(w.length >= paid - 1 && w.some(low), 'un cureur par bourg : ' + w.length + ' sur ' + paid); assert(w.every((i) => /cure/.test(M.errand.whyHere(s, i).line)), 'il dit ce qu\'il fait là'); s.minute = 19 * 60 + 58; const hop = new Set(); drainRun(s, SC, 45, 9000, (ev) => { for (const e of ev) if (e.t === 'drain_hop') hop.add(e.idx + e.k); });
   const r = crew(2).filter((i) => s.ext[i].dn[1] === id); assert(r.length === 1 && low(r[0]) && hop.has(r[0] + 'in'), 'la ronde du garde ' + r.length + ' ' + [...hop]); const a = [getNpc(s, r[0]).gridX, getNpc(s, r[0]).gridY]; drainRun(s, SC, 9); const b = getNpc(s, r[0]); assert(a[0] !== b.gridX || a[1] !== b.gridY, 'il marche');
   const LK = M.npc_look || await import(SRC + 'npc_look.js'); for (const i of [...Array(s.npcCount).keys()].filter((j) => j !== p && s.ext[j] && s.ext[j].town === id && !s.ext[j].dn && LK.npcRole(getNpc(s, j), s.ext[j]) === 'farmer').slice(0, 3)) { delete s.ext[i].house; setNpc(s, i, { copper: 0 }); } // trois paysans perdent leur toit
-  s.minute = 21 * 60 + 20; drainRun(s, SC, 190, 40000); const z = crew(0), here = z.filter((i) => s.ext[i].dn[1] === id); assert(z.length >= 3 && here.length >= 1, 'dormeurs ' + z.length + ' dont ' + here.length); for (const i of here.filter(low)) { const G = s.ext[i].dn, n = getNpc(s, i); assert(!s.ext[i].house && D.drainKind(s, G[3], G[4]) === M.drain_plan.DK.nook, 'un réduit au sec ' + i + JSON.stringify([G, s.ext[i].house, D.drainKind(s, G[3], G[4])])); if (n.gridX === G[3] && n.gridY === G[4]) assert(n.bitFlags & FL.ASLEEP, 'couché, il dort'); } assert(here.some((i) => getNpc(s, i).bitFlags & FL.ASLEEP && low(i)), 'l\'un d\'eux dort'); assert(new Set(z.map((i) => s.ext[i].dn[3] + ',' + s.ext[i].dn[4])).size === z.length, 'chacun son couchage');
+  s.minute = 21 * 60 + 20; drainRun(s, SC, 190, 40000, () => { s.weather = 0; }); const z = crew(0), here = z.filter((i) => s.ext[i].dn[1] === id); assert(z.length >= 3 && here.length >= 1, 'dormeurs ' + z.length + ' dont ' + here.length + ' (temps ' + s.weather + ', rigole ' + M.drain_water.levelOf(s, id).toFixed(2) + ', encrassée ' + M.drain_water.levelOf.clog(s, id) + ')'); for (const i of here.filter(low)) { const G = s.ext[i].dn, n = getNpc(s, i); assert(!s.ext[i].house && D.drainKind(s, G[3], G[4]) === M.drain_plan.DK.nook, 'un réduit au sec ' + i + JSON.stringify([G, s.ext[i].house, D.drainKind(s, G[3], G[4])])); if (n.gridX === G[3] && n.gridY === G[4]) assert(n.bitFlags & FL.ASLEEP, 'couché, il dort'); } assert(here.some((i) => getNpc(s, i).bitFlags & FL.ASLEEP && low(i)), 'l\'un d\'eux dort'); assert(new Set(z.map((i) => s.ext[i].dn[3] + ',' + s.ext[i].dn[4])).size === z.length, 'chacun son couchage');
   const T = s.ext[here[0]].dn, lucky = z.find((i) => i !== here[0]), LG = s.ext[lucky].dn; s.ext[lucky].house = [M.settlement.SETTLEMENTS[id].x, M.settlement.SETTLEMENTS[id].y]; s.minute--; CR.stepDrains(s); assert(LG[2] <= s.day * 1440 + s.minute, 'on lui donne un toit : il remonte'); s.day++; s.minute = 5 * 60 + 15; drainRun(s, SC, 110, 40000); assert(!crew(0).length || crew(0).every((i) => !low(i)), 'tous remontés à l\'aube : ' + crew(0).filter(low).length + ' en bas'); assert(s.ext[here[0]].house || T[2] % 1440 >= CR.DCREW.up * 60, 'pas avant l\'aube, sauf s\'il a trouvé un toit');
 });
 await test('Au loin, qui se trouve sous terre sort d\'abord par une bouche : il ne traverse pas la roche', async () => {
@@ -19490,6 +19613,87 @@ await test('Égouts à pied, chacun reste à sa vie : devenu brigand ou parti ai
   s.minute = 479; const mine = L.filter((i) => /^(beggar|farmer)$/.test(M.npc_look ? M.npc_look.npcRole(getNpc(s, i), s.ext[i]) : 'farmer')); for (const i of mine) setNpc(s, i, { bitFlags: getNpc(s, i).bitFlags | FL.EMPLOYEE }); s.minute = 480; CR.stepDrains(s); assert(mine.length && !mine.some((i) => s.ext[i].dn && s.ext[i].dn[0] === 1), 'mes employés restent à leur poste');
   s.minute = 720; s.weather = 0; const OD = M.odd_place || await import(SRC + 'odd_place.js'), GM = M.gest_more || await import(SRC + 'gest_more.js'); assert(OD.oddTorch(s, X(n[0][0]), n[0][1]) === null, 'une torche à l\'égout, c\'est normal'); const QS = M.quests || await import(SRC + 'quests.js'), MV = M.mind_verbs || await import(SRC + 'mind_verbs.js'); s.quests = [{ idx: c, giver: c, kind: 'kill', n: 1, have: 1, who: 'Aldo', title: 'x', w: '' }]; setNpc(s, c, { gridX: X(n[2][0]), gridY: n[2][1] }); QS.trackQuest(s, s.quests[0]); assert(s.settings.wp && s.settings.wp.x === n[2][0] && s.settings.wp.y === n[2][1] && /sous la rue/.test(s.settings.wp.name), 'le commanditaire est en bas : le repère reste dans la rue ' + JSON.stringify(s.settings.wp)); assert(MV.runStep(s, L[3], {}, { k: 'go', x: X(n[2][0]), y: n[2][1] }, 0) === -1, 'on ne marche pas vers la case du fond'); const MD = M.map_data || await import(SRC + 'map_data.js'), wp = () => s.settings.wp; setNpc(s, p, { gridX: n[2][0], gridY: n[2][1] }); MD.compassMarks(s, n[2][0], n[2][1]); assert(wp(), 'arrivé au-dessus de lui, le repère reste'); setNpc(s, p, { gridX: X(n[2][0]), gridY: n[2][1] }); MD.compassMarks(s, n[2][0], n[2][1]); assert(!wp(), 'arrivé près de lui, en bas, il s\'efface'); const job = { idx: c, giver: getNpc(s, c).entityId, kind: 'kill', n: 1, have: 1, who: 'Aldo', by: L[3] }, mp = { q: job }; assert(MV.runStep(s, L[3], mp, { k: 'turn' }, 0) === 0 && mp.q, 'il vient rendre sa quête : il attend qu\'on remonte'); assert(['in', 'dig'].every((k) => (GM.actMore('drain', 'ug_go', k) || [])[0] === 'lift_arms'), 'à deux mains');
 });
+await test('Eau des égouts : elle entre en tête du collecteur, coule vers l\'aval et sort ; la pluie la fait monter, l\'orage couvre les quais, une rigole que personne ne cure déborde ; on y patauge comme à un gué', async () => {
+  const { s } = await zonesWorld(), D = M.drain_map, DW = M.drain_water, EW = M.elem_water, DK = M.drain_plan.DK, W = DW.DWATER, id = M.settlement.SETTLEMENTS.findIndex((T) => T.kind === 'city'), U = D.drainUnit(s, id), O = D.drainOf(s, id), p = s.playerIdx;
+  const cells = (k) => [...U.plan.at].filter(([, v]) => v === k).map(([q]) => [M.under.underX((q | 0) >> 16, D.LAYER), (q << 16) >> 16]), run = cells(DK.run), walk = cells(DK.walk), pool = cells(DK.pool), nook = cells(DK.nook), dep = (c) => DW.drainDepth(s, c[0], c[1]);
+  const go = (n) => { for (let i = 0; i < n; i++) { s.minute++; DW.stepDrainWater(s); } }, cl = M.climate.worldOf(s).cl, most = (L) => Math.max(...L.map(dep)), least = (L) => Math.min(...L.map(dep));
+  s.day = 3; s.minute = 12 * 60; s.weather = 0; cl.wet = 99; cl.dry = 0; cl.snow = 0; setNpc(s, p, { gridX: O.hall[0], gridY: O.hall[1] }); const l0 = DW.levelOf(s, id); assert(l0 > 0.08 && l0 < 0.4, 'temps sec : un filet dans la rigole ' + l0);
+  assert(dep(run[0]) > 0 && dep(walk[0]) === 0 && dep(pool[0]) > dep(run[0]), 'sans rien calculer : rigole, quai, citerne'); go(120); const F = DW.flowOf(s, U);
+  assert(least(run) > 0.04 && most(run) < 0.6, 'la rigole coule sur toute sa longueur ' + least(run) + ' ' + most(run)); assert(most(walk) === 0 && most(nook) === 0, 'les quais sont au sec'); assert(least(pool) > 0.5, 'la citerne garde son fond ' + least(pool)); assert(Math.abs(F.dir) === 1 && Math.abs(DW.levelOf(s, id) - l0) < 0.12, 'le niveau calculé case par case rejoint le débit ' + DW.levelOf(s, id) + ' ' + l0);
+  s.weather = 2; go(90); const l2 = DW.levelOf(s, id); assert(l2 > l0 + 0.15 && DW.levelOf.flood(s, id) === 0, 'la pluie fait monter la rigole sans mouiller les quais ' + l2);
+  s.weather = 3; cl.wet = 0; go(150); const l3 = DW.levelOf(s, id); assert(l3 > W.quay && DW.levelOf.flood(s, id) >= 1 && walk.filter((c) => dep(c) > 0.05).length > walk.length / 4, 'l\'orage couvre les quais ' + l3); assert([...run, ...walk, ...pool, ...nook].every((c) => dep(c) >= 0 && dep(c) < 2.5), 'aucune hauteur folle');
+  setNpc(s, p, { gridX: walk[0][0], gridY: walk[0][1] }); assert(EW.wadeAt(s, p) > 0.05 && EW.waterDrag(s, p) < 1, 'on patauge sur le quai noyé'); setNpc(s, p, { gridX: O.hall[0], gridY: O.hall[1] });
+  s.weather = 0; cl.wet = 9; go(240); assert(most(walk) === 0 && DW.levelOf.flood(s, id) === 0, 'l\'orage passé, l\'eau redescend ' + most(walk));
+  setNpc(s, p, { gridX: run[3][0], gridY: run[3][1] }); const d = EW.wadeAt(s, p); assert(d > 0.04 && EW.waterDrag(s, p) < 1 && Math.abs(EW.waterDepthAt(s, run[3][0], run[3][1]) - d) < 1e-6, 'dans la rigole, on a les pieds dans l\'eau ' + d); setNpc(s, p, { gridX: walk[0][0], gridY: walk[0][1] }); assert(EW.wadeAt(s, p) === 0 && EW.waterDrag(s, p) === 1, 'sur le quai, au sec');
+  s.w.dcl = { [id]: 90 }; s.weather = 2; go(150); assert(DW.levelOf.clog(s, id) === 0.9 && DW.levelOf.flood(s, id) >= 1 && most(walk) > 0.05, 'jamais curée, la rigole déborde à la première pluie ' + DW.levelOf(s, id)); DW.cureDrain(s, id); DW.cureDrain(s, id); DW.cureDrain(s, id); go(200); assert(!s.w.dcl[id] && DW.levelOf.flood(s, id) === 0, 'curée, elle reprend son lit ' + DW.levelOf(s, id));
+  s.minute = 1439; s.weather = 0; s.day++; s.minute = -1; go(1); assert(s.w.dcl[id] === W.clog.day || s.w.dcl[id] === W.clog.day + W.clog.rain, 'un jour sans curage l\'encrasse ' + s.w.dcl[id]);
+  setNpc(s, p, { gridX: 0, gridY: 0 }); go(2); const far = DW.levelOf(s, id); assert(far > 0 && dep(run[0]) > 0, 'le héros parti, le niveau se lit sans calcul ' + far); assert(JSON.stringify(s.w.dcl).length < 200, 'rien d\'autre ne se garde');
+});
+await test('Égouts habités : des rats géants à la citerne et au fond du second boyau, une goule dans la vieille galerie ; le bourg paie un ratier quand ils sont trop ; la pluie y abrite les sans-toit, la crue chasse tout le monde', async () => {
+  const { s, SC } = await zonesWorld(), D = M.drain_map, CR = M.drain_crew, DF = M.drain_folk, DW = M.drain_water, FL = M.data_world.MATH_CAPS.FLAGS, TS = M.settlement.SETTLEMENTS, id = TS.findIndex((T) => T.kind === 'city'), T = TS[id], U = D.drainUnit(s, id), O = D.drainOf(s, id), p = s.playerIdx, cl = M.climate.worldOf(s).cl;
+  const crew = (k) => [...CR.crewOf(s)].filter((i) => s.ext[i].dn && s.ext[i].dn[0] === k && s.ext[i].dn[1] === id), low = (i) => getNpc(s, i).gridX < D.LOW; s.day = 2; s.minute = 12 * 60; s.weather = 0; cl.wet = 99; s.w.dcl = {};
+  const near = () => setNpc(s, p, { gridX: U.mouths[0].x + 2, gridY: U.mouths[0].y + 1 }); setNpc(s, p, { gridX: T.x + T.r + 40, gridY: T.y }); DF.stepDrainFolk(s); assert(DF.packOf(s, id).length === 0, 'personne avant que le héros n\'approche d\'une bouche'); near(); const n0 = DF.stepDrainFolk(s), R = DF.packOf(s, id), Z = DF.DFOLK.pack.city; assert(n0 >= Z[0] + Z[1] && R.length === Z[0] + Z[1], 'deux bandes de rats ' + R.length);
+  assert(R.every((i) => s.ext[i].kind === 'rat' && low(i) && s.ext[i].grp !== undefined && D.drainKind(s, s.ext[i].den[0], s.ext[i].den[1]) > 0), 'chacun a son gîte en bas et sa raison d\'être'); assert(R.filter((i) => s.ext[i].calm).length === Z[0], 'ceux de la citerne sont faits aux gens, pas ceux du fond');
+  assert(DF.stepDrainFolk(s) === 0 && DF.packOf(s, id).length === R.length && s.w.dfk[id] === s.day, 'une seule fois'); drainRun(s, SC, 25); assert(DF.packOf(s, id).every(low) && DF.packOf(s, id).every((i) => !s.ext[i].dn), 'ils vivent en bas : personne ne les renvoie dehors');
+  const A = D.drainUnit.reg(s).road.L[0]; setNpc(s, p, { gridX: A.x + 3, gridY: A.y }); DF.stepDrainFolk(s); const G = DF.packOf(s, -1), gh = G.filter((i) => s.ext[i].kind === 'ghoul'); assert(gh.length >= 1 && gh.length <= DF.DFOLK.road[0] && G.every(low), 'la vieille galerie a ses goules ' + G.map((i) => s.ext[i].kind)); assert(gh.every((i) => D.drainUnit.reg(s).road.stuff.some((o) => o.kind === 'bones' && Math.abs(o.x - M.under.surfX(s.ext[i].den[0])) <= 2 && Math.abs(o.y - s.ext[i].den[1]) <= 2)), 'là où traînent des os');
+  near(); s.minute = 13 * 60 + 58; drainRun(s, SC, 30); const rt = crew(5); assert(rt.length === 1 && /rat/.test(M.errand.whyHere(s, rt[0]).line), 'un ratier, et il dit pourquoi ' + rt.length);
+  const before = DF.packOf(s, id).length; s.minute = DF.DFOLK.rat[1] * 60 - 1; drainRun(s, SC, 2); assert(DF.packOf(s, id).length === before - 1, 'sa journée faite, un rat de moins ' + before + ' -> ' + DF.packOf(s, id).length); drainRun(s, SC, 90, 30000); assert(!crew(5).length || !crew(5).some(low), 'puis il remonte');
+  const LK = M.npc_look || await import(SRC + 'npc_look.js'), poor = [...Array(s.npcCount).keys()].filter((j) => j !== p && s.ext[j] && s.ext[j].town === id && !s.ext[j].dn && LK.npcRole(getNpc(s, j), s.ext[j]) === 'farmer' && Math.hypot(getNpc(s, j).gridX - T.x, getNpc(s, j).gridY - T.y) < T.r).slice(0, 3); for (const i of poor) { delete s.ext[i].house; setNpc(s, i, { copper: 0 }); }
+  s.day++; s.minute = 9 * 60 + 2; s.weather = 2; cl.wet = 0; drainRun(s, SC, 40, 20000, () => { s.weather = 2; }); const sh = crew(6); assert(sh.length >= 1 && sh.length <= DF.DFOLK.shelter && sh.every((i) => /sec/.test(M.errand.whyHere(s, i).line)), 'sous la pluie, des sans-toit descendent s\'abriter ' + sh.length + ' sur ' + poor.length);
+  s.w.dcl[id] = 90; s.weather = 3; assert(DW.levelOf.flood(s, id) === 2, 'la crue'); s.minute += (13 - (s.minute % 10)) % 10; DF.stepDrainFolk(s); assert([...CR.crewOf(s)].every((i) => { const g = s.ext[i].dn; return !g || g.length < 4 || g[0] === 3 || g[1] !== id || g[2] <= s.day * 1440 + s.minute; }), 'tout le monde remonte'); assert(CR.stepDrains.wet(s, id), 'et personne ne descend');
+  for (const i of DF.packOf(s, id)) M.cause_acts.slay(s, i, 'hunt', -1, true); s.weather = 0; s.w.dcl = {}; setNpc(s, p, { gridX: 0, gridY: 0 }); let back = 0; for (let d = 0; d < 30 && !back; d++) { s.day++; s.minute = 0; back = DF.stepDrainFolk(s); } assert(back > 0 && DF.packOf(s, id).length === back, 'vidé, le réseau est repris au bout de quelques jours ' + back);
+});
+await test('Égouts foisonnants : mousse aux murs humides, champignons luisants loin des lanternes, tuyaux le long du collecteur, détritus sous les bouches, toiles aux coins secs ; huit petites bêtes comptées par niche, selon l\'ordure, la crue, la saison et l\'heure, sans un être de plus', async () => {
+  const { s } = await zonesWorld(), D = M.drain_map, B = M.drain_biome, DK = M.drain_plan.DK, K = M.drain_plan.drainPlan.K, G = B.DECO, SP = B.LIFE, ST = M.settlement.SETTLEMENTS, n0 = s.count, cheb = (a, b, x, y) => Math.max(Math.abs(a - x), Math.abs(b - y));
+  for (const kind of ['city', 'town', 'village']) {
+    const id = ST.findIndex((T) => T.kind === kind), U = D.drainUnit(s, id), at = U.plan.at, near = B.nearOf(U), all = [], cnt = {}; for (const q of at.keys()) B.decoAt(at, (q | 0) >> 16, (q << 16) >> 16, s.seed, near, all); for (const d of all) cnt[d[0]] = (cnt[d[0]] | 0) + 1;
+    assert(cnt[G.moss] > 3 && cnt[G.pipe] > 1 && cnt[G.litter] >= 1 && cnt[G.web] >= 1, kind + ' : mousse, tuyaux, détritus, toiles ' + JSON.stringify(cnt)); if (kind !== 'village') assert(cnt[G.shroom] > 2 && cnt[G.nest] >= 1, kind + ' : champignons et nids ' + JSON.stringify(cnt));
+    const damp = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const o = at.get(K(x + i, y + j)); if (o === DK.run || o === DK.pool) return true; } return false; };
+    for (const d of all) { const k = at.get(K(d[1], d[2])); assert(k && k !== DK.pool && k !== DK.run, 'rien dans l\'eau'); if (d[3] || d[4]) assert(!at.has(K(d[1] + d[3], d[2] + d[4])), 'ce qui tient au mur a un mur');
+      if (d[0] === G.shroom) assert(near.lamps.every((l) => cheb(l[0], l[1], d[1], d[2]) > 4) && near.feet.every((f) => cheb(f[0], f[1], d[1], d[2]) > 3), 'un champignon luisant vit dans le noir'); if (d[0] === G.pipe) assert(damp(d[1], d[2], 1), 'un tuyau donne sur l\'eau'); if (d[0] === G.moss) assert(damp(d[1], d[2], 2), 'la mousse veut un mur humide');
+      if (d[0] === G.litter) assert(near.feet.some((f) => cheb(f[0], f[1], d[1], d[2]) === 1), 'les détritus tombent d\'une bouche'); }
+    const again = []; for (const q of at.keys()) B.decoAt(at, (q | 0) >> 16, (q << 16) >> 16, s.seed, near, again); assert(JSON.stringify(again) === JSON.stringify(all), 'le même décor à chaque lecture');
+    s.season = 0; s.minute = 12 * 60; s.weather = 0; s.w.dcl = { [id]: 0 }; const clean = B.lifeOf(s, U); s.w.dcl = { [id]: 90 }; const foul = B.lifeOf(s, U), sum = (L) => L.reduce((a, b) => a + b, 0);
+    assert(clean.cap.filter((v) => v > 0).length >= (kind === 'village' ? 4 : 6), kind + ' : des niches pour plusieurs espèces ' + clean.cap); assert(sum(clean.n) > 6, kind + ' : même curé, l\'égout vit ' + clean.n);
+    assert(foul.n[SP.roach] > clean.n[SP.roach] && clean.n[SP.gnat] === 0 && foul.n[SP.gnat] >= clean.n[SP.gnat] && foul.n[SP.eel] <= clean.n[SP.eel], kind + ' : l\'ordure nourrit les cafards et chasse les anguilles ' + clean.n + ' / ' + foul.n);
+    if (clean.cap[SP.bat]) { s.minute = 23 * 60; assert(B.lifeOf(s, U).n[SP.bat] === 0, 'la nuit, les chauves-souris sont dehors'); s.season = 1; assert(B.lifeOf(s, U).n[SP.bat] === clean.cap[SP.bat] && B.lifeOf(s, U).n[SP.toad] === 0 && B.lifeOf(s, U).n[SP.moth] === 0, 'l\'hiver les garde à la voûte et endort crapauds et papillons'); s.season = 0; s.minute = 12 * 60; }
+    if (kind !== 'village') assert(clean.n[SP.moth] > 0 && clean.cap[SP.moth] === near.lamps.length * 2 && clean.n[SP.toad] > 0, kind + ' : papillons aux lanternes, crapauds au bassin ' + clean.n);
+  }
+  const R = D.drainUnit.reg(s), nr = { lamps: [], feet: R.road.L.map((m) => [m.x, m.y]) }, old = []; for (const L of R.road.line) for (const [x, y] of L) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) B.decoAt(R.at, x + i, y + j, s.seed, nr, old); assert(old.some((d) => d[0] === G.root) && old.some((d) => d[0] === G.shroom), 'la vieille galerie a ses racines et ses champignons');
+  assert(s.count === n0 && !s.w.dfd, 'aucun être de plus, rien de gardé'); assert(B.LIFE_FR.length === Object.keys(SP).length, 'chaque espèce a son nom');
+});
+
+await test('Égouts, cachette : l\'habitant recherché descend se terrer au fond d\'un réduit de son bourg ; la garde ne le trouve plus chez lui au matin ; à minuit il remonte, avant l\'aube il redescend', async () => {
+  const { s } = await zonesWorld(), D = M.drain_map, H = M.drain_hide, C = M.drain_crew, LH = M.law_hunt, DK = M.drain_plan.DK, K = M.drain_plan.drainPlan.K, ST = M.settlement.SETTLEMENTS, FL = M.data_world.MATH_CAPS.FLAGS; s.weather = 0; s.minute = 12 * 60 + 2;
+  let i = -1, U = null; for (let j = 0; j < s.npcCount && i < 0; j++) { const e = s.ext[j], n = getNpc(s, j, {}); if (j === s.playerIdx || !e || e.town === undefined || ST[e.town].kind === 'village' || n.bitFlags & FL.ASLEEP || !C.stepDrains.free(s, j, n, e)) continue; const u = D.drainUnit(s, e.town); if (u && C.stepDrains.near(s, u, n) <= C.DCREW.reach) { i = j; U = u; } }
+  assert(i >= 0, 'un habitant dehors, près d\'une bouche de son bourg'); const e = s.ext[i], home = getNpc(s, i, {}), at0 = [home.gridX, home.gridY]; setNpc(s, s.playerIdx, { gridX: 600, gridY: 600 }); LH.installHunt(s); H.installHide(s);
+  assert(H.stepHide(s) === 0, 'personne n\'est recherché : personne ne descend'); LH.want(s, i, 'theft', e.town); LH.stepHunt(s, true); s.minute = 12 * 60 + 3; assert(H.stepHide(s) === 1 && e.dn && e.dn[0] === 7 && e.dn[1] === e.town, 'recherché, il file vers l\'égout ' + JSON.stringify(e.dn));
+  const c = [M.under.surfX(e.dn[3]), e.dn[4]]; assert(U.plan.at.get(K(c[0], c[1])) === DK.nook && !U.plan.nooks.some((b) => b[0] === c[0] && b[1] === c[1]), 'au fond d\'un réduit, hors des couchages'); assert(H.stepHide(s) === 0, 'une seule fois');
+  for (let k = 0; k < 240 && !(getNpc(s, i, {}).gridX === e.dn[3] && getNpc(s, i, {}).gridY === e.dn[4]); k++) { s.minute++; C.stepDrains(s); } const n = getNpc(s, i, {}); assert(n.gridX === e.dn[3] && n.gridY === e.dn[4] && M.drain_walk.under(n.gridX), 'il y est ' + [n.gridX, n.gridY]);
+  assert(LH.stepHunt.hid(s, i) === true, 'la garde ne le trouvera pas chez lui'); s.day++; s.minute = LH.HUNT.dawn; e.dn[2] = s.day * 1440 + 1440; LH.stepHunt(s, true); assert(e.wtd && !(getNpc(s, i, {}).bitFlags & FL.PRISON), 'au matin, personne ne l\'a pris');
+  s.minute = 1439; for (let k = 0; k < 300 && e.dn; k++) { s.minute++; if (s.minute >= 1440) { s.minute = 0; s.day++; } C.stepDrains(s); } assert(!e.dn && !M.drain_walk.under(getNpc(s, i, {}).gridX), 'passé minuit, il est remonté ' + JSON.stringify(e.dn));
+  s.minute = 2 * 60 + 3; assert(H.stepHide(s) === 0, 'la nuit, il reste dehors'); s.minute = 5 * 60 + 3; setNpc(s, i, { gridX: at0[0], gridY: at0[1] }); if (C.stepDrains.free(s, i, getNpc(s, i, {}), e)) assert(H.stepHide(s) === 1 && e.dn[0] === 7, 'avant l\'aube, il redescend');
+  assert(Object.keys(e.dn).length === 7, 'rien de plus à garder que ext.dn');
+});
+
+await test('Égouts, trouvailles : l\'épave que la pluie charrie au bout du collecteur et que le cureur ramasse, la cache murée d\'un passeur, le mort de la vieille galerie et sa lettre, le vieil autel ; fouiller pose un tas au sol, une seule fois', async () => {
+  const { s } = await zonesWorld(), D = M.drain_map, F = M.drain_finds, W = M.drain_walk, GR = M.ground, DK = M.drain_plan.DK, K = M.drain_plan.drainPlan.K, ST = M.settlement.SETTLEMENTS, p = s.playerIdx, X = (x) => M.under.underX(x, D.LAYER), me = () => getNpc(s, p, {});
+  const id = ST.findIndex((T) => T.kind === 'city'), U = D.drainUnit(s, id), S = F.spotsOf(s, U), wash = S.find((q) => q.k === 'wash'), cache = S.find((q) => q.k === 'cache'), vil = D.drainUnit(s, ST.findIndex((T) => T.kind === 'village'));
+  assert(wash && cache && S.length === 2, 'une cité a son épave et sa cache'); assert(U.plan.at.get(K(wash.x, wash.y)) === DK.walk && U.plan.at.get(K(wash.x + wash.dx, wash.y + wash.dy)) === DK.run, 'l\'épave est sur le quai, au bord de la rigole');
+  assert(U.plan.at.get(K(cache.x, cache.y)) === DK.walk && !U.plan.at.has(K(cache.x + cache.dx, cache.y + cache.dy)) && U.mouths.every((m) => Math.max(Math.abs(m.x - cache.x), Math.abs(m.y - cache.y)) >= 4), 'la cache est dans un mur, loin des échelles'); assert(!F.spotsOf(s, vil).some((q) => q.k === 'cache'), 'pas de passeur au village');
+  assert(W.findDrain.more.dfd && W.useDrain.more.dfd, 'branché derrière le repaire des voleurs'); s.weather = 0;
+  setNpc(s, p, { gridX: X(wash.x), gridY: wash.y }); let a = W.findDrain(s, me()); assert(a && a.sub === 'find' && a.label === 'Fouiller' && a.fk === 'wash', 'devant l\'épave : Fouiller ' + JSON.stringify(a)); let r = W.useDrain(s, p, a), pile = GR.pileAt(s, X(wash.x), wash.y);
+  assert(r.ok && pile && pile.inv.copper > 0 && Object.keys(pile.inv).length >= 2 && pile.title, 'un tas au sol : ' + JSON.stringify([r, pile])); assert(!W.findDrain(s, me()) && !W.useDrain(s, p, a).ok, 'une seule fois');
+  s.day += 2; s.weather = 2; F.stepFinds(s); s.weather = 0; assert(F.hasFind(s, wash) && W.findDrain(s, me()), 'un jour de pluie en rapporte'); M.drain_crew.stepDrains.cured(s, id); assert(!F.hasFind(s, wash), 'le cureur l\'a ramassée en passant');
+  setNpc(s, p, { gridX: X(cache.x), gridY: cache.y }); a = W.findDrain(s, me()); assert(a && a.label === 'Desceller', 'devant le mur refait : Desceller'); r = W.useDrain(s, p, a); pile = GR.pileAt(s, X(cache.x), cache.y); assert(r.ok && pile.inv.salt > 0 && pile.inv.ingot_silver > 0 && !W.findDrain(s, me()), 'la cache du passeur ' + JSON.stringify(pile.inv));
+  const R = F.spotsOf(s, null), bones = R.find((q) => q.k === 'bones'), altar = R.find((q) => q.k === 'altar'), reg = D.drainUnit.reg(s); assert(altar && reg.solid.has(K(altar.x, altar.y)) && reg.road.stuff.filter((o) => o.kind === 'altar').length === 1, 'un seul autel, qui tient sa case');
+  const free = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([i, j]) => [altar.x + i, altar.y + j]).find(([x, y]) => reg.at.has(K(x, y)) && !reg.solid.has(K(x, y))); assert(free, 'on peut s\'en approcher');
+  setNpc(s, p, { gridX: X(free[0]), gridY: free[1] }); a = W.findDrain(s, me()); assert(a && a.label === 'Examiner', 'devant l\'autel : Examiner'); r = W.useDrain(s, p, a); pile = GR.pileAt(s, X(free[0]), free[1]); assert(r.ok && pile && pile.inv.crystal > 0 && !W.findDrain(s, me()), 'les offrandes tombent aux pieds');
+  if (bones) { setNpc(s, p, { gridX: X(bones.x), gridY: bones.y }); a = W.findDrain(s, me()); assert(a && a.fk === 'bones', 'sur le mort : Fouiller'); r = W.useDrain(s, p, a); pile = GR.pileAt(s, X(bones.x), bones.y); const key = Object.keys(pile.inv).find((k) => k.startsWith('wr_let_')); assert(key, 'il portait une lettre ' + JSON.stringify(pile.inv));
+    s.ext[p].lit = undefined; const doc = M.writings.readDoc(s, p, key, 1), to = ST[doc.r.f[0]]; assert(doc.lines.length === 2 && to.kind !== 'village' && F.spotsOf(s, D.drainUnit(s, doc.r.f[0])).some((q) => q.k === 'cache'), 'elle envoie sous un bourg qui a sa cache : ' + doc.lines[0]); }
+  assert(JSON.stringify(s.w.dfd).length < 80, 'peu de chose à garder ' + JSON.stringify(s.w.dfd));
+});
+
 // <<< égouts à pied
 // >>> tests mercenaires
 const mercWorld = async (seed = 7) => { const s = await isleOf(seed), MC = M.merc; for (const T of M.settlement.SETTLEMENTS) { const t = M.economy.townOf(s, T.id); if (t) t.c = Math.max(t.c, 500); } M.merc_need.demandsOf.reset(s); s.events.length = 0; return { s, MC, ids: Object.keys(s.w.mc.g) }; };

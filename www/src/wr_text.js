@@ -61,6 +61,7 @@ function avis(r) {
 
 function letter(r) {
   const [to, what, v] = r.f;
+  if (what === 2) return { title: 'Lettre', lines: [`Sous ${place(to)}.`, 'Le sel et l\'argent sont derrière le mur refait, au fond du second boyau. Descends de nuit, sans lumière, et ne dis rien à l\'octroi.'], sign: r.n }; // trouvée sur le mort de la vieille galerie (drain_finds.js)
   return { title: 'Lettre', lines: [`Pour ${place(to)}.`, what === 1 ? `Envoyez-nous ${v} mesures de grain, le nôtre ne passera pas la saison.` : 'Tout va bien ici. Le chemin est sûr, venez quand vous voudrez.'], sign: r.n };
 }
 

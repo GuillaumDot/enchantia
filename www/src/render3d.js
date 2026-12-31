@@ -14,11 +14,11 @@ import { createPerfMonitor, stepPerf } from './gfx_perf.js';
 import { createFire, stepFire } from './gfx_fire.js';
 import { playAction } from './anim3d.js';
 import { upgradeHuman } from './human_anim.js';
-import { updateNpcLife } from './npc_life.js'; import { stepDecor } from './gfx_decor.js';
+import { updateNpcLife } from './npc_life.js'; import { stepDecor } from './gfx_decor.js'; import { stepFaces } from './face_fx.js';
 import { createFlora, beginFlora, addFloraCell, commitFlora, upgradeFlora } from './gfx_flora.js';
 import { preloadZone, placeLocationSets, updateSetPieces, attachGear, upgradeBeast } from './asset_manifest.js';
 import { stepLocomotion, groundSmooth } from './loco.js';
-import { stepBodySep } from './body_sep.js';
+import { stepBodySep } from './body_sep.js'; import { stepPassFx } from './pass_fx.js';
 import { stepBuild } from './gfx_build.js'; import { stepWeatherFx } from './vfx_weather.js';
 
 import { stepWorldGfx } from './gfx_world.js'; import { createTerrain, fillRelief, buildTerrain, groundMatrix } from './gfx_terrain.js';
@@ -165,7 +165,7 @@ export function renderFrame(ctx, snap, dt, s = null) {
         ctx.contact.setMatrixAt(cs++, groundMatrix(ctx, _m, mesh.position.x, mesh.position.z, 0.03, 0, mesh.scale.x)); // ombre de contact couchée sur la pente
       }
     }
-  if (sepN > 1) stepBodySep(s, _sepM, _sepI, sepN, dt, ctx.hmap.bumps); // les corps se croisent sans se traverser
+  if (sepN > 1) { stepBodySep(s, _sepM, _sepI, sepN, dt, ctx.hmap.bumps); stepPassFx(_sepM, sepN, dt); } // les corps se croisent sans se traverser, épaules tournées (pass_fx.js)
   }
   const fl = ctx.hmap && ctx.hmap.lv; if (ctx.herds && !ctx.below) for (const M of ctx.herds) for (let i = 0, U = M.userData, a = U.sh; i < U.sn && cs < SHADOWS; i++) if (!fl || a[i * 3] < fl.x0 || a[i * 3] > fl.x1 || a[i * 3 + 1] < fl.z0 || a[i * 3 + 1] > fl.z1) ctx.contact.setMatrixAt(cs++, groundMatrix(ctx, _m, a[i * 3], a[i * 3 + 1], 0.03, 0, a[i * 3 + 2])); // petite faune : posée, ou son ombre qui glisse au sol (gfx_small_kit.js)
   ctx.contact.count = cs; ctx.contact.instanceMatrix.needsUpdate = true; ctx.xrayCount = xr; ctx.xrayBits = xb;
@@ -190,7 +190,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   const q = ctx.twin && ctx.twin.on ? ctx.twin.p : p; updateSetPieces(ctx, q.gridX * 2, q.gridY * 2, dt, ctx.onIndoor); stepFire(ctx); // feux vivants : flammes, braises, fumée
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);
   stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepHeardVfx(ctx.heardVfx, dt, s); stepElemFx(ctx.elemFx, dt, s); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
-  updateNpcLife(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks
+  updateNpcLife(ctx, s, p, dt); stepFaces(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks ; visages (face_fx.js)
   stepCarryGfx(ctx, s, p, dt); // ce que chacun porte se voit : fourreau, dos, bandoulière, sac, outils ; lame tirée ou rangée (gfx_carry.js)
   stepWeatherFx(ctx, s, dt); stepBuild(ctx, s, p, dt); stepWorldGfx(ctx, s, p, dt); stepHeftGfx(ctx, s, p, dt); stepStallGfx(ctx, s, p, dt); stepSlateGfx(ctx, s, p, dt); stepDecor(ctx, dt); // modèles Bloc 5 : construction, cultures, filons, cadavres, port (gfx_build.js)
   upgradeFlora(ctx); // .glb Grok arrivés : remplacent les replis procéduraux de la végétation

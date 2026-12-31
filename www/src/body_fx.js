@@ -19,7 +19,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, P = {}, TOUGH = /^(guard|scout|hunter|bandit
 function meshOf(app, i) { return i >= 0 && i < app.state.npcCount ? app.ctx.entityMeshes.get(getNpc(app.state, i, N).entityId) : null; }
 
 function quit(B) { // fin du dialogue : chacun reprend sa vie
-  if (B.nm) { const u = B.nm.userData; u.tkT = 0; u.spk = 0; }
+  if (B.nm) { const u = B.nm.userData; u.tkT = 0; u.spk = 0; u.fcTone = ''; }
   if (B.pm && B.pm.userData.gaze === B.pg) B.pm.userData.gaze = null;
   B.idx = -1; B.nm = null; B.txt = '';
 }
@@ -39,7 +39,7 @@ export function stepTalkBody(app, dt, talking) {
   if (full !== B.txt) { // nouvelle réplique : un geste d'ouverture selon ce qu'il dit et ce qu'il pense du héros
     B.txt = full; B.sh = 0; B.spk = true;
     const tone = toneFor(s, app.talkIdx, toneOf(opinionOf(s, app.talkIdx))), h = hash2D(app.talkIdx, full.length, s.day) >>> 0;
-    chatLook.say(nm, full, tone, h);
+    chatLook.say(nm, full, tone, h); u.fcTone = tone; // et son visage prend le ton (face_fx.js)
   }
   if (sh > B.sh) { const b = beatAt(full, B.sh, sh); if (b) u.nodK = b; B.sh = sh; } // il appuie ses mots
   const spk = sh < full.length;

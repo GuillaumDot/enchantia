@@ -92,12 +92,12 @@ def habits():
         plage(f'{f} écart-type après réduction x16', {c: (Z[c] @ W).reshape(13, 16, 13, 16).mean((1, 3)).std() for c in FLOU_HABITS}, 0, FLOU_HABITS)
 def visages():
     for k in ('adult_m', 'adult_f', 'child', 'child_f', 'infant'):
-        f = f'humans/face_{k}_albedo.webp'; a = image(f, 256 if k == 'infant' else 512, 'RGBA', 12)
+        f = f'humans/face_{k}_albedo.webp'; a = image(f, 256 if k == 'infant' else 512, 'RGB', 12)
         if a is None: continue
-        b = np.ones(a.shape[:2], bool); b[12:-12, 12:-12] = False; v = a[..., :3].mean(2); peau = v[a[..., 3] < 128]; nul = v[(a[..., 3] == 0) & ~b]
-        plage(f'{f} écart à 128 sur les 12 px de bord', np.abs(a[b][:, :3] - 128).max(), 0, 3); plage(f'{f} alpha au bord', a[b][:, 3].max(), 0, 0)
+        b = np.ones(a.shape[:2], bool); b[12:-12, 12:-12] = False; v = a[..., :3].mean(2); peau = v[~b] # la peau seule, sans alpha : sourcils, yeux et bouche sont dessinés par le shader (gfx_face.js)
+        plage(f'{f} écart à 128 sur les 12 px de bord', np.abs(a[b][:, :3] - 128).max(), 0, 3)
         plage(f'{f} part de peau éclairée (> 145)', (peau > 145).mean(), .03, .35); plage(f'{f} clarté de peau au plus (99,9 %)', np.percentile(peau, 99.9), 145, 190)
-        plage(f'{f} RVB sous alpha 0 : part de noir', (nul < 20).mean(), 0, .005)
+        plage(f'{f} aucun trait peint (sourcil, œil, bouche) : clarté au moins', peau.min(), 55, 128)
 
 def decor():
     f = 'decor/atlas_decor.webp'; a = image(f, 1024, 'RGB', 2200, 'sans perte')

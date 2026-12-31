@@ -10,6 +10,7 @@ import { signUniforms, setSigns } from './gfx_signs.js';
 import { markUniforms, zoneAttr } from './gfx_marks.js';
 import { childKey, childClips } from './rig_child.js';
 import { clothTexAttrs, setFace } from './gfx_cloth_tex.js';
+import { eyeOf } from './face_mood.js';
 import { sleepWhenHidden } from './gfx_passes.js'; import { thinPiece } from './gfx_shadow.js'; import { fuseBody } from './rig_fuse.js';
 import { gearShow } from './gfx_gear_show.js'; import { gearPack } from './gear_pack.js'; // l'outil de rôle : le même modèle qu'au travail, au sol et au mur
 
@@ -142,7 +143,7 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
   return Promise.all([loadHumanGlb(bodyKey), ...keys.map((k) => loadPiece(k, sfx))]).then(([b, ...pieces]) => {
     if (!b) return null;
     const tint = humanTints(L), style = clothStyle(L), mats = humanMats(L, tint, style), morphs = humanMorphs(L), pm = {};
-    setFace(mats, bodyKey); // décal du visage selon le corps (gfx_cloth_tex.js)
+    setFace(mats, bodyKey, eyeOf(L)); // visage selon le corps, yeux à sa couleur (gfx_cloth_tex.js, face_mood.js)
     const body = cloneSkinned(b.scene), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
     body.traverse((o) => { if (o.isMesh) { dress(o, mats, morphs, 1); if (o.isSkinnedMesh) o.boundingSphere = SPHERE; if (/^Mesh_(Stump|Prosthetic)_/.test(o.name)) o.visible = false; } });
     pieces.forEach((p, i) => { pm[keys[i]] = addPiece(p, body, rig, keys[i], mats, morphs); });
@@ -179,7 +180,7 @@ export function humanClips(L) { // clips LOD0 (les clips du LOD0 jouent tels que
 
 buildRiggedHuman.infant = (L) => loadHumanGlb('human_infant').then((b) => { // nourrisson statique, teinté par _region comme un humain
   if (!b) return null;
-  const tint = humanTints(L), style = clothStyle(L), mats = humanMats(L, tint, style), m = b.scene.clone(true); setFace(mats, 'human_infant');
+  const tint = humanTints(L), style = clothStyle(L), mats = humanMats(L, tint, style), m = b.scene.clone(true); setFace(mats, 'human_infant', eyeOf(L));
   m.traverse((o) => { if (o.isMesh) dress(o, mats, {}); });
   return m;
 });
