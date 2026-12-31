@@ -14,6 +14,7 @@ import { TASK } from './clips_task.js';
 import { VARY_CLIPS } from './clips_vary.js';
 import { TRADE_CLIPS } from './clips_trade.js';
 import { TALK_CLIPS } from './clips_talk.js';
+import { quirkAt } from './hands_calm.js';
 const BY = {
   wave: (b) => (b.prof === 'old' || b.prof === 'poor' || b.tmp === 'shy' ? 'wave_low' : b.prof === 'rich' || b.tmp === 'proud' ? 'raise_hand' : b.prof === 'child' || b.tmp === 'jolly' || b.tmp === 'hot' ? 'wave_big' : b.sd < 0.35 ? 'wave_low' : null),
   nod: (b) => (b.prof === 'rich' || b.prof === 'soldier' || b.tmp === 'proud' ? 'nod_curt' : b.prof === 'old' || b.tmp === 'shy' ? 'nod_slow' : b.sd > 0.7 ? 'nod_slow' : null),
@@ -40,8 +41,8 @@ export function varyOf(name, u, has) {
   let v = tool || (BY[name] ? BY[name](b) : null);
   if (!v && FIDGET.test(name)) {
     const k = (u.vk = ((u.vk | 0) + 1) & 1023), L = PROF[b.prof], t = TEMPER[b.tmp] && b.prof !== 'old' ? TEMPER[b.tmp] : null; // le vieux ne sautille pas
-    const pick = ((k + ((b.sd * 97) | 0)) >>> 0) % 4; // une fois sur deux le sien, une fois sur quatre son tempérament
-    v = pick < 2 && L ? L[(k + ((b.sd * 13) | 0)) % L.length] : pick === 2 && t ? t : null;
+    const pick = quirkAt(k + ((b.sd * 97) | 0)); // rarement le sien, plus rarement son tempérament (hands_calm.js) : le reste du temps, les mains le long du corps
+    v = pick === 1 && L ? L[(k + ((b.sd * 13) | 0)) % L.length] : pick === 2 && t ? t : null;
   }
   return handed(v && has(v) ? v : name, b, has);
 }

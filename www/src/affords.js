@@ -12,6 +12,7 @@ import { traitsOf } from './hero_traits.js';
 import { lightAt, isDark, litOf } from './light.js';
 import { objAt } from './movables.js';
 import { getCell } from './grid.js';
+import { trailWant } from './hands_calm.js';
 
 const FL = MATH_CAPS.FLAGS, N = {};
 const HOT = /brazier|campfire|forge(?!_anvil)|hearth|oven|kiln|torch|candelabra|cauldron/, SOFT = /hay|rug|\bbed|laundry|banner|sheaf|wool/, ROUGH = /barricade|palisade|dead_tree|thorn|rubble|ruin|ore_/, FRAIL = /lantern|candelabra|alchemy|stall|loom/;
@@ -44,5 +45,5 @@ export function handPlan(w, a, h) {
   if (a.firm && h < weak) return 'lean';
   if (w.dark && !a.rough && h < 0.55) return 'feel';
   if (a.rough || a.frail) return '';
-  const want = (w.child ? 0.5 : w.easy ? 0.3 : w.stiff ? 0.04 : 0.12) + (a.soft ? 0.25 : 0); return h < want ? 'trail' : '';
+  return h < trailWant(w, a) ? 'trail' : ''; // l'adulte garde les mains le long du corps (hands_calm.js)
 }

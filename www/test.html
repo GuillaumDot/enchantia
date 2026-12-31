@@ -1974,6 +1974,11 @@ CORE.push('relief_flats'); ALL.push('relief_flats');
 Object.assign(EXPORTS, {
   relief_flats: 'GROUND DISCS natural levelOf flatsAt' });
 // <<< replats du relief
+// >>> mains calmes : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('hands_calm'); ALL.push('hands_calm');
+Object.assign(EXPORTS, {
+  hands_calm: 'seenWhy quirkAt trailWant calmWork HCALM' });
+// <<< mains calmes
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -8581,6 +8586,24 @@ await test('Gestes variés : le port selon l\'âge, le métier, la richesse, le 
   const hp = await src('human_pose'), lv = await src('anim_live'), gr = await src('anim_graph'), sm = await src('anim_sim');
   assert(/u\.bear/.test(hp) && /bearingOf\(/.test(lv) && /varyOf\(/.test(gr) && /bear\.rate/.test(sm), 'branchements');
 });
+await test('Mains calmes : les bras le long du corps en temps normal ; un geste reste s\'il a son outil, sa chose devant lui ou quelqu\'un à qui il s\'adresse', async () => {
+  const HC = M.hands_calm, GE = M.gesture, GT = M.gest_trade, A = M.affords, bench = { th: { k: 'market_stall', soil: -1 }, near: false }, bare = { th: { k: '', soil: 2 }, near: false }, R = 'idle_breath';
+  assert(HC.calmWork('arms_crossed', bench) === R && HC.calmWork('hands_hips', undefined) === R && HC.calmWork('talk', { ...bench, near: true }) === R && HC.calmWork('arms_crossed', undefined, 'guard') === 'guard', 'poses et causerie sans paroles : au repos');
+  assert(HC.calmWork('count_coins', bench) === 'count_coins' && HC.calmWork('count_coins', bare) === R && HC.calmWork('sharpen', bare) === R && HC.calmWork('write_desk@l', bare) === R && HC.calmWork('write_desk', undefined) === 'write_desk', 'geste mimé : devant une chose seulement');
+  assert(HC.calmWork('sweep', bare) === 'sweep' && HC.calmWork('forge_strike', bench) === 'forge_strike' && HC.calmWork('carry_sack', bare) === 'carry_sack' && HC.calmWork('hands_behind', bare) === 'hands_behind', 'outil, charge, mains basses : tels quels');
+  assert(HC.calmWork('beg', bare) === R && HC.calmWork('beg', { ...bare, near: true }) === 'beg' && HC.calmWork('beg', undefined) === R && HC.calmWork('bless', { ...bare, near: true }) === R && HC.calmWork('spin_wool', bench) === R && HC.calmWork('spin_wool', { th: { k: 'prop_loom' } }) === 'spin_wool', 'mendier : il faut quelqu\'un ; filer : au métier à tisser ; pas de bénédiction tenue');
+  // à l'ouvrage sans rien devant soi : ni pose ni mime, quels que soient le métier, l'être et l'heure ; mais pas tout le monde planté
+  const UP = /^(arms_crossed|hands_hips|think|talk|sharpen|count_coins|wipe_mug|spin_wool|read|write_desk|trace_rune|bless|beg|mend_net)/; let n = 0, rest = 0;
+  for (const tr in GT.TRADE_WORK) for (let i = 0; i < 6; i++) for (let m = 480; m < 600; m += 20) { const c = GE.richClip('idle', { act: 'work', arrived: true, role: 'farmer' }, i, m, '', tr, bare); n++; if (c === R) rest++; assert(!UP.test(c), tr + ' sans rien devant lui : ' + c); }
+  assert(rest > n * 0.1 && rest < n * 0.9, 'au repos ' + rest + ' fois sur ' + n);
+  for (let m = 600; m < 720; m += 5) assert(!/arms_crossed|hands_hips/.test(GE.richClip('guard', { act: 'watch', arrived: true, role: 'guard' }, 3, m, '', 'watch')), 'le garde ne croise pas les bras');
+  assert(GE.richClip('talk', { act: 'social', arrived: true }, 3, 600, '') === 'idle', 'debout à la veillée : il ne gesticule pas sans paroles');
+  for (let h = 0; h < 16; h++) { const g = GE.fidgetFor(13, '', 'farmer', h, false); assert(g === null || g === 'look_around', 'en plein jour : ' + g); }
+  const w = (o) => ({ child: 0, old: 0, tired: 0, drunk: 0, lame: 0, hurt: 0, cold: 0, dark: 0, easy: 1, stiff: 0, busy: 0, ...o }), wall = { k: 'wall', firm: 1, soft: 0, hot: 0, rough: 0, frail: 0, h: 1.12 };
+  assert(A.handPlan(w({}), wall, 0.01) === '' && A.handPlan(w({ child: 1 }), wall, 0.3) === 'trail' && A.handPlan(w({}), { ...wall, firm: 0, soft: 1 }, 0.1) === 'trail' && A.handPlan(w({ drunk: 1 }), wall, 0.3) === 'lean', 'la main qui traîne : l\'enfant ; l\'adulte sur ce qui est doux ; l\'ivrogne se tient');
+  let q = 0; for (let k = 0; k < 160; k++) if (HC.quirkAt(k)) q++; assert(q === 30, 'petits gestes du profil : 3 fois sur 16, ' + q);
+  assert(/calmWork\(/.test(await src('gesture')) && /trailWant\(/.test(await src('affords')) && /quirkAt\(/.test(await src('gest_vary')), 'branchements');
+});
 await test('Gestes de métier : meunier, maçon, pêcheur, bûcheron, mineur, palefrenier, herboriste, mage, soldat, roulier ; chacun dans son ordre, de sa main, avec son ampleur', async () => {
   const GT = M.gest_trade, CT = M.clips_trade, GV = M.gest_vary, GE = M.gesture, AL = await import(SRC + 'anim_lib.js'), AG = await import(SRC + 'anim_graph.js'), LV = M.livelihood;
   const has = (n) => !!AL.libInfo(n) || /^(guard|talk|forge_hammer|crouch)$/.test(n), all = () => true;
@@ -8593,7 +8616,8 @@ await test('Gestes de métier : meunier, maçon, pêcheur, bûcheron, mineur, pa
   assert(orders.size >= 4 && GT.TRADE_WORK.miller.every((c) => seq(5).includes(c)), 'deux meuniers, deux ordres : ' + orders.size);
   const work = (r, t, i = 3) => GE.richClip('work_homemaker', { act: 'work', arrived: true, role: r }, i, 600, '', t);
   assert(GT.TRADE_WORK.miller.includes(work('farmer', 'miller')) && GT.TRADE_WORK.fisher.includes(work('farmer', 'fisher')) && GT.TRADE_WORK.soldier.includes(work('guard', 'soldier')), 'le métier réel choisit');
-  assert(GT.ROLE_WORK.carter.includes(work('carter', 'peasant')) && GE.JOBS.scribe.includes(work('scribe', 'peasant')) && GE.JOBS.farmer.includes(work('farmer', undefined)), 'roulier, écrivain, sans métier connu');
+  const calm = (L, c) => L.includes(c) || c === 'idle_breath'; // une pose sans raison visible : bras le long du corps (hands_calm.js)
+  assert(calm(GT.ROLE_WORK.carter, work('carter', 'peasant')) && GE.JOBS.scribe.includes(work('scribe', 'peasant')) && GE.JOBS.farmer.includes(work('farmer', undefined)), 'roulier, écrivain, sans métier connu');
   // la main et l'ampleur : le gaucher salue en miroir mais garde l'outil à droite ; jamais un coup ni une chute
   const H = GV.varyOf.handed;
   assert(H('wave', { hand: 'l', amp: 'a' }, all) === 'wave@la' && H('hoe', { hand: 'l', amp: '' }, all) === 'hoe' && H('hoe', { hand: '', amp: 'r' }, all) === 'hoe@r' && H('chisel', { hand: 'l', amp: 'a' }, all) === 'chisel@a', 'gaucher, ample, retenu');
