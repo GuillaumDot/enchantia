@@ -1996,6 +1996,12 @@ CORE.push('hands_calm'); ALL.push('hands_calm');
 Object.assign(EXPORTS, {
   hands_calm: 'seenWhy quirkAt trailWant calmWork HCALM' });
 // <<< mains calmes
+// >>> croisements : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('pass_by'); ALL.push('pass_by', 'pass_fx');
+Object.assign(EXPORTS, {
+  pass_by: 'PASS stepPassBy',
+  pass_fx: 'stepPassFx' });
+// <<< croisements
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -15883,6 +15889,36 @@ await test('Corps à l\'écran : deux marcheurs nez à nez se croisent épaule c
   const r = run(); assert(r.near >= r.min - 0.03, `épaules : ${r.near.toFixed(2)} m pour ${r.min.toFixed(2)}`);
   assert(r.wide <= S.BODY_SEP.max && r.jump < 0.04, 'écart borné, sans à-coup (' + r.jump.toFixed(3) + ' m par image)'); assert(r.end < 0.01, 'chacun reprend sa ligne');
   assert(JSON.stringify(run()) === JSON.stringify(r), 'déterministe');
+});
+await test('Croisements : on se voit venir de loin et l\'on s\'écarte sans partir en crabe, épaules tournées avant de se croiser ; qui court frotte l\'épaule de l\'autre ; qui bute sur quelqu\'un d\'arrêté lui pose la main à l\'épaule ; deux gens arrêtés ne bougent pas', async () => {
+  const BC = M.body_col, S = M.body_sep, PB = M.pass_by || await import(SRC + 'pass_by.js'), s = createWorldState(815), dt = 1 / 60; M.collide.installCollide(s, M.grid.getCell); s.cellAt = () => 0;
+  const run = (a, b, see = true) => {
+    const ids = [0, 1].map((k) => spawn(s, { gridX: 10 + k * 4, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL })), Q = [a, b], out = [];
+    const R = Q.map((q, k) => ({ position: { x: 20 + q[0], y: 0, z: 20 + q[1] }, rotation: { y: q[2] }, scale: { x: 1, y: 1 }, userData: { age: 3, look: { sex: k, fat: 100 }, spd: q[3], anim: q[3] ? 'walk' : 'idle', mv: { hd: q[2], qx: 0, qz: 0 } } })), base = Q.map((q) => [20 + q[0], 20 + q[1]]);
+    const r = { first: -1, v: 0, a: 0, near: 9, tw: 0, tTw: -1, tNear: 0, hit: 0, hand: 0, side: 0, min: BC.bodyRadius.fromMesh(R[0]) + BC.bodyRadius.fromMesh(R[1]), rec: [] }; let lx = 0, lv = 0; S.stepBodySep.see = see;
+    for (let k = 0; k < 60 * 9; k++) {
+      for (let j = 0; j < 2; j++) { const q = Q[j], u = R[j].userData, sq = u.sepS; base[j][0] += Math.sin(q[2]) * q[3] * dt; base[j][1] += Math.cos(q[2]) * q[3] * dt; u.mv.qx = sq ? sq.qx : 0; u.mv.qz = sq ? sq.qz : 0; R[j].position.x = base[j][0] + u.mv.qx; R[j].position.z = base[j][1] + u.mv.qz; }
+      S.stepBodySep(s, R, ids, 2, dt, null); out.length = 0; PB.stepPassBy(R, 2, dt, S.stepBodySep.caps, out);
+      for (let q = 0; q < out.length; q += PB.PASS.rec) { if (out[q + 5]) r.hand++; else r.hit++; r.rec.push(out.slice(q, q + PB.PASS.rec)); }
+      const d = Math.hypot(R[0].position.x - R[1].position.x, R[0].position.z - R[1].position.z), o = R[0].userData.sepS, off = Math.hypot(o.qx, o.qz), v = (off - lx) / dt; lx = off;
+      if (r.first < 0 && off > 0.02) r.first = d; if (k > 1) { r.v = Math.max(r.v, Math.abs(v)); r.a = Math.max(r.a, Math.abs(v - lv) / dt); } lv = v; if (d < r.near) { r.near = d; r.tNear = k * dt; }
+      const q = R[0].userData.pbS.q; if (Math.abs(q) > Math.abs(r.tw)) r.tw = q; if (r.tTw < 0 && Math.abs(q) > 0.2) r.tTw = k * dt; if (Math.abs(o.qx) > Math.abs(r.side)) r.side = o.qx;
+    }
+    S.stepBodySep.see = true; r.end = Math.hypot(R[0].userData.sepS.qx, R[0].userData.sepS.qz) + Math.abs(R[0].userData.pbS.q); s.npcCount -= 2; return r;
+  };
+  const face = run([0, -4, 0, 1.4], [0, 4, Math.PI, 1.4]), old = run([0, -4, 0, 1.4], [0, 4, Math.PI, 1.4], false);
+  assert(old.first < 2.2 && old.v > 0.7, `sans se voir venir, l'écart se prend au dernier moment : ${old.first.toFixed(2)} m, ${old.v.toFixed(2)} m/s de côté`);
+  assert(face.first > 4.5 && face.v < 0.42 && face.a < 3, `nez à nez : vu à ${face.first.toFixed(2)} m, ${face.v.toFixed(2)} m/s de côté, à-coup ${face.a.toFixed(1)} m/s²`);
+  assert(face.near >= face.min + 0.08 && face.side < -0.2 && !face.hit && !face.hand, `chacun serre à sa droite, les épaules passent sans se toucher : ${face.near.toFixed(2)} m pour ${face.min.toFixed(2)}, écart ${face.side.toFixed(2)}`);
+  assert(face.tw > 0.3 && face.tw <= PB.PASS.turn + 0.01 && face.tTw > 0 && face.tTw < face.tNear - 0.2 && face.end < 0.01, `l'épaule gauche en retrait avant de se croiser, puis de face : ${face.tw.toFixed(2)} rad à ${face.tTw.toFixed(2)} s, croisés à ${face.tNear.toFixed(2)} s, reste ${face.end.toFixed(3)}`);
+  const rush = run([0, -6, 0, 4.2], [0.1, 4, Math.PI, 1.2]); assert(rush.hit === 1 && !rush.hand && rush.rec[0][5] === 0 && rush.rec[0][4] > 0.9 && rush.rec[0][2] * rush.rec[0][3] > 0, 'qui court frotte l\'épaule du marcheur, une seule fois, du même côté pour les deux : ' + JSON.stringify(rush.rec));
+  const still = run([0, -4, 0, 1.4], [0.1, 0, Math.PI / 2, 0]); assert(still.hand === 1 && !still.hit && still.rec[0][0] === 0 && still.rec[0][1] === 1 && still.near > still.min, 'le marcheur pose la main à l\'épaule de celui qui est arrêté sur sa route et passe : ' + JSON.stringify(still.rec));
+  const wide = run([0, -4, 0, 1.4], [1.5, 0, 0, 0]); assert(!wide.hand && !wide.hit && Math.abs(wide.tw) < 0.02 && wide.first < 0, 'à un pas et demi de côté : ni main, ni épaule, ni écart');
+  const stand = run([0, 0, 0, 0], [0.6, 0, 0, 0]); assert(!stand.hand && !stand.hit && !stand.tw, 'deux gens arrêtés côte à côte ne tournent pas les épaules');
+  const horse = spawn(s, { gridX: 30, gridY: 30, bitFlags: FL.ALIVE | FL.BEAST }), man = spawn(s, { gridX: 31, gridY: 30, bitFlags: FL.ALIVE | FL.CIVIL }); s.ext[horse] = { kind: 'horse' };
+  const H = { position: { x: 60, y: 0, z: 60 }, rotation: { y: 0 }, scale: { x: 1 }, userData: { beast: true, kind: 'horse', spd: 0, anim: 'idle' } }, W = { position: { x: 60.75, y: 0, z: 59 }, rotation: { y: 0 }, scale: { x: 1 }, userData: { age: 3, look: { sex: 0, fat: 100 }, spd: 1.4, anim: 'walk', mv: { hd: 0 } } }, out = [];
+  for (let k = 0; k < 20; k++) { S.stepBodySep(s, [H, W], [horse, man], 2, dt, null); PB.stepPassBy([H, W], 2, dt, S.stepBodySep.caps, out); } assert(!out.length && !H.userData.pbS.q && W.userData.pbS.q < -0.05, 'le long d\'un cheval : l\'homme tourne l\'épaule, la bête non, personne ne se frotte');
+  assert(JSON.stringify(run([0, -4, 0, 1.4], [0, 4, Math.PI, 1.4])) === JSON.stringify(face), 'déterministe');
 });
 await test('Corps à l\'écran : une bête est longue comme son modèle, un dormeur ne bouge pas', async () => {
   const S = M.body_sep, D = M.body_data.BODY_DATA, s = createWorldState(814); M.collide.installCollide(s, M.grid.getCell); s.cellAt = () => 0;
