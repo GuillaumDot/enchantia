@@ -111,7 +111,7 @@ function wadeOne(m, id) { // un être qui avance dans l'eau : rond + gouttes à 
   const dx = m.position.x - (u.wadeX ?? m.position.x), dz = m.position.z - (u.wadeZ ?? m.position.z); u.wadeX = m.position.x; u.wadeZ = m.position.z;
   if (dx * dx + dz * dz < 0.01) return;
   const d = wadeDepth(s, id - 1); if (!d) return;
-  const w = E.ctx.wmap ? groundSmooth.cell(E.ctx.wmap, Math.round(m.position.x / 2), Math.round(m.position.z / 2)) : NaN, y = w === w ? w : m.position.y + Math.min(d, 1); // à la surface
+  const w = E.ctx.wmap && m.position.x > -2048 ? groundSmooth.cell(E.ctx.wmap, Math.round(m.position.x / 2), Math.round(m.position.z / 2)) : NaN, y = w === w ? w : m.position.y + Math.min(d, 1); // à la surface (sous terre, l'eau des égouts : les pieds au fond, drain_water.js)
   spawnPuff.ring(E, m.position.x, y, m.position.z, 0.9 + d * 1.2); spawnPuff(E, 'drop', m.position.x, y, m.position.z, d >= LOOK.wadeStep ? 3 : 2, 0.25);
 }
 

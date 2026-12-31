@@ -62,7 +62,7 @@ function finish(s, i, e) { // ce qu'il est venu chercher, s'il l'obtient : la bo
   e.work = [e.er[3], e.er[4]]; e.home = [e.er[5], e.er[6]]; s.events.push({ t: 'errand_done', idx: i, why: kind, ok, town: T.id, tick: s.tick }); delete e.er; if (s.rt) s.rt[i] = null;
 }
 
-const DEEP = ['Pas de toit, et rien pour l\'auberge. En bas, au moins, il fait sec et personne ne me chasse.', 'Le bourg me paie pour curer la rigole. Il faut bien que quelqu\'un le fasse.', 'Je fais ma ronde dessous. On y trouve de tout, la nuit.', 'Je n\'ai rien fait. Tu ne m\'as pas vu, d\'accord ?', 'Je passe, c\'est tout. Oublie ma figure.'];
+const DEEP = ['Pas de toit, et rien pour l\'auberge. En bas, au moins, il fait sec et personne ne me chasse.', 'Le bourg me paie pour curer la rigole. Il faut bien que quelqu\'un le fasse.', 'Je fais ma ronde dessous. On y trouve de tout, la nuit.', 'Je n\'ai rien fait. Tu ne m\'as pas vu, d\'accord ?', 'Je passe, c\'est tout. Oublie ma figure.', 'Le bourg paie la queue de rat. Il y en a trop, là-dessous.', 'Dehors il tombe des cordes. Ici, au moins, je suis au sec.'];
 // Pourquoi l'habitant i est-il là ? { k: 'errand'|'trade'|'beg'|'post'|'home', why, town, to, line } (le fil des dialogues y met les mots).
 export function whyHere(s, i) {
   const e = s.ext[i] || {}, n = getNpc(s, i, N), D = drawsOf(s);

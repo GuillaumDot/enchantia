@@ -62,6 +62,7 @@ export function stepElemAudio(A, s, p, dt) {
   const on = loopTo(A, 'fire', 'amb_fire_bright', k * G[0], dt) | loopTo(A, 'ember', 'amb_fire_embers', k * G[1], dt);
   A.elemFire = !!on && k > 0; // audio.js : le crépitement de synthèse (audio_amb) se tait près d'un feu qui a ses boucles
   A.lakeK = A.indoor ? 0 : stillWater(s, p.gridX, p.gridY); loopTo(A, 'lake', 'amb_water_lake', A.lakeK * ELEM_MIX.lake * (s.weather === 2 || s.weather === 3 ? 0.6 : 1), dt);
+  loopTo(A, 'sewer', 'amb_river', A.lx < -10240 && stepElemAudio.sewer ? stepElemAudio.sewer(s, p) : 0, dt); // l'eau qui court dans l'égout (drain_fx.js)
   if (heardShown(s)) for (let i = 0; i < s.npcCount; i++) senseOne(s, i, p); else L.seen.clear();
   return A.windTier;
 }

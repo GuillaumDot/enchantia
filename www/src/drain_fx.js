@@ -6,7 +6,8 @@ import { getNpc } from './state.js';
 import { fadeTransition } from './gfx_camera.js';
 import { playAt } from './audio.js';
 import { useDrain, mouthOfAct, under } from './drain_walk.js';
-import { drainOf } from './drain_map.js';
+import { drainOf, drainUnit } from './drain_map.js';
+import { drainDepth, levelOf } from './drain_water.js'; import { stepElemAudio } from './audio_elem.js';
 import { sewerRun } from './sewer_fx.js';
 import { playGesture } from './anim_live.js';
 import { stepMineGfx } from './gfx_mine.js';
@@ -14,6 +15,9 @@ import { stepDrainGfx } from './gfx_drain.js';
 
 const N = {}, MS = 320, NEAR = 22;
 stepMineGfx.deep = stepDrainGfx; // sous les mines, c'est l'égout qui se dessine
+// Le bruit de l'eau qui court (audio_elem.js) : il porte à quelques pas de la rigole et enfle quand elle monte. FLOW : gain au plus fort.
+const FLOW = 0.2, EAR = [-4, -2, 0, 2, 4];
+stepElemAudio.sewer = (s, p) => { const U = drainUnit.at(s, p.gridX, p.gridY); if (!U) return 0; let k = 0; for (const a of EAR) for (const b of EAR) if (drainDepth(s, p.gridX + a, p.gridY + b) > 0.03) k = Math.max(k, 1 - Math.max(Math.abs(a), Math.abs(b)) / 6); return k * Math.min(1, 0.3 + levelOf(s, U.id) * 1.1) * FLOW; };
 
 export function drainFx(app, it, pm) {
   if (it.sub === 'in') return sewerRun(app, it, pm, 'ug_in'); const s = app.state; if (app.drainOn) return ''; const no = useDrain.no(s, s.playerIdx, it); if (no) { sewerRun.say(app, no); return ''; }
