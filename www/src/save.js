@@ -8,11 +8,12 @@ import { bury, heirs, succeed } from './dynasty.js'; import { keepFight } from '
 import { groundSave, groundLoad } from './ground.js';
 import { lzwUnpack } from './pack.js';
 import { flatePack, flateUnpack } from './pack_flate.js'; import { farFog } from './fog_far.js';
+import { rcPack, rcUnpack } from './pack_rc.js'; import { colsPack, colsOpen } from './pack_cols.js';
 
 const FL = MATH_CAPS.FLAGS, VERSION = 23, MAGIC = 0x31434e45; // 'ENC1' ; 23 : deux îles, zones à variantes (22 : bourgs nés de la graine ; une partie d'avant n'a plus son monde : écartée, boot.js fait de même)
 const GK = (M, v) => Object.keys(M).filter((k) => (M[k].v | 0) === v), GEAR_KEYS = [...GK(WEAPON_MATRIX, 0), ...GK(ARMOR_MATRIX, 0), ...GK(WEAPON_MATRIX, 2), ...GK(ARMOR_MATRIX, 2)]; // v: 2 = ajoutés après coup, à la fin : les indices des anciennes sauvegardes restent justes
-const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, JSONZ: 9, NPCZ: 10, NPCC: 11, EDITC: 12, FOGX: 13, ARMS: 21 }, ZIP = 32; // ZIP + n : le bloc n compressé (pack_flate.js) ; NPCC, EDITC : êtres et cases par colonnes ; JSONZ, NPCZ (pack.js), NPCS, EDITS : anciennes sauvegardes, toujours lues // ARMS : pièces, nom et morts des objets forgés (4 octets chacun) ; FOGX : brouillard au loin (fog_far.js), absent tant qu'on n'est pas sorti du carré du départ
-let CRC_T = null;
+const T = { META: 1, NPCS: 2, EDITS: 3, FORGED: 4, RAW: 5, DICT: 6, JSON: 7, FOG: 8, JSONZ: 9, NPCZ: 10, NPCC: 11, EDITC: 12, FOGX: 13, ARMS: 21 }, ZIP = 32, RC = 64; // ZIP + n : le bloc n compressé (pack_flate.js), RC + n : plus serré (pack_rc.js, v24.5) ; NPCC, EDITC : êtres et cases par colonnes ; JSONZ, NPCZ (pack.js), NPCS, EDITS : anciennes sauvegardes, toujours lues // ARMS : pièces, nom et morts des objets forgés (4 octets chacun) ; FOGX : brouillard au loin (fog_far.js), absent tant qu'on n'est pas sorti du carré du départ
+let CRC_T = null, turn = 0; // turn : rang de la dernière écriture ou remise à zéro demandée
 // Les êtres colonne par colonne (l'octet k de chacun à la suite), puis compressés (pack_flate.js) : 64 o/être -> ~9.
 const cols = (u, w, back = false) => { const n = u.length / w, o = new Uint8Array(u.length); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) if (back) o[i * w + k] = u[k * n + i]; else o[k * n + i] = u[i * w + k]; return o; };
 
@@ -26,10 +27,14 @@ export function calcCrc32(bytes, len = bytes.length) {
 // Champs d'ext les plus fréquents, écrits sous une lettre (~10 Ko de moins sur un monde habité) ; une sauvegarde sans alias se relit telle quelle.
 const ALIAS = { ageDays: 'A', hearth: 'H', house: 'U', home: 'O', work: 'W', traits: 'T', perks: 'P', spouse: 'S', town: 'N', lead: 'L', kind: 'K', points: 'Q', fam: 'F', den: 'D', grp: 'G', cls: 'C', age: 'Y', sex: 'X', wf: 'V', xp: 'Z' };
 const beastAt = (s, i) => !!(s.dv.getUint32(i * 64 + 32, true) & 256), denOf = (w, grp) => { const g = w && w.cz && w.cz.g && w.cz.g[grp]; return g && g.p ? g.p : null; }; // bête d'un groupe et gîte de sa fiche
-function encode(s, seq) {
+// Un bloc au plus petit : tel quel, deflate (petits blocs) ou pack_rc.js.
+function squeeze(tag, u8) { let t = tag, z = u8; if (u8.length <= 48) return [t, z]; const r = rcPack(u8); if (r.length < z.length) { t = tag + RC; z = r; }
+  if (u8.length < 8192) { const f = flatePack(u8); if (f.length < z.length) { t = tag + ZIP; z = f; } } return [t, z]; }
+const jsonBytes = (json) => new TextEncoder().encode(JSON.stringify(colsPack(json, ['ext']) || json)); // listes de fiches rangées par colonnes (pack_cols.js) ; l'ordre des champs d'un être n'est pas gardé (decode le change déjà)
+function encode(s, seq, hold = false) { // hold : les blocs avant compression (photo de la partie, saveLocalTlv la compresse ensuite)
   if (s.blocked) keepFight(s); // partie en cours : le combat est photographié, ou sa vieille photo effacée ; une partie importée, pas encore ouverte, garde la sienne
   const parts = [], dict = [], dIdx = new Map(), raw = [];
-  const push = (tag, u8) => { const z = u8.length > 48 ? flatePack(u8) : u8; parts.push(z.length < u8.length ? [tag + ZIP, z] : [tag, u8]); };
+  const push = (tag, u8) => parts.push(hold ? [tag, u8] : squeeze(tag, u8));
   const meta = new DataView(new ArrayBuffer(40));
   [[0, s.seed], [4, s.tick], [8, s.day], [12, s.itemUid], [16, s.cap]].forEach(([o, v]) => meta.setUint32(o, v >>> 0, true));
   meta.setUint16(20, s.minute, true); meta.setUint8(22, s.season); meta.setUint8(23, s.weather); meta.setUint16(24, s.year, true);
@@ -74,8 +79,11 @@ function encode(s, seq) {
   push(T.RAW, new Uint8Array(rv.buffer));
   const json = { ext, structures: s.structures, fields: s.fields, pens: s.pens, domains: s.domains, pins: s.pins, settings: s.settings, cut: s.cut, quests: (s.quests || []).slice(-24), soc: s.soc,
     nodes: s.nodes && s.nodes.map((n) => [n.pop, Math.round(n.food), Math.round(n.unrest), n.ashTithe]), log: (s.eventLog || []).slice(-8), w: s.w, gnd: groundSave(s), kit: 2 }; // gnd : objets laissés au sol (ground.js) ; kit : tenues de métier déduites, 2 : sacs compris (outfit.js)
-  push(T.JSON, new TextEncoder().encode(JSON.stringify(json))); // 5 fois plus petit une fois compressé
-  push(T.FOG, s.fog); if (s.fogx && s.fogx.size) push(T.FOGX, farFog.pack(s));
+  push(T.JSON, jsonBytes(json)); // 6 fois plus petit une fois rangé et compressé
+  push(T.FOG, hold ? s.fog.slice() : s.fog); if (s.fogx && s.fogx.size) push(T.FOGX, farFog.pack(s));
+  return hold ? parts : seal(parts, seq);
+}
+function seal(parts, seq) { // en-tête, blocs, CRC
   const size = 10 + parts.reduce((a, [, u]) => a + 5 + u.length, 0) + 4, out = new Uint8Array(size), dv = new DataView(out.buffer);
   dv.setUint32(0, MAGIC, true); dv.setUint16(4, VERSION, true); dv.setUint32(6, seq, true);
   let p = 10;
@@ -89,7 +97,7 @@ function decode(bytes) {
   if (bytes.length < 14 || dv.getUint32(0, true) !== MAGIC || dv.getUint16(4, true) !== VERSION) return null;
   if (calcCrc32(bytes, end) !== dv.getUint32(end, true)) return null;
   const tags = {};
-  for (let p = 10; p < end;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true); const u = bytes.subarray(p + 5, p + 5 + l); if (t < ZIP) tags[t] = u; else if (!(tags[t - ZIP] = flateUnpack(u))) return null; p += 5 + l; }
+  for (let p = 10; p < end;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true); const u = bytes.subarray(p + 5, p + 5 + l); if (t < ZIP) tags[t] = u; else if (!(tags[t & 31] = t < RC ? flateUnpack(u) : rcUnpack(u))) return null; p += 5 + l; }
   const m = new DataView(tags[T.META].slice().buffer);
   const s = createWorldState(m.getUint32(0, true), Math.max(m.getUint32(16, true), createWorldState.CAP)); // une partie d'avant (768 places) gagne les places d'aujourd'hui
   Object.assign(s, { tick: m.getUint32(4, true), day: m.getUint32(8, true), itemUid: m.getUint32(12, true), minute: m.getUint16(20, true),
@@ -103,7 +111,7 @@ function decode(bytes) {
     xp: fd.getUint8(b + 4), patina: fd.getUint8(b + 5), owner: fd.getInt16(b + 6, true), mark: fd.getUint32(b + 8, true) });
   unpackItems(s.items, tags[T.ARMS]);
   const jb = tags[T.JSONZ] ? lzwUnpack(tags[T.JSONZ]) : tags[T.JSON]; if (!jb) return null;
-  const j = JSON.parse(new TextDecoder().decode(jb));
+  const j = colsOpen(JSON.parse(new TextDecoder().decode(jb)));
   const worn = j.kit ? j.ext.map((e) => !!e && !e.gear && !e.gw) : []; // sans tenue écrite : celle du métier (outfit.js) ; anciennes sauvegardes : tout est écrit
   s.ext = j.ext.map((e) => (e ? { perks: [], traits: [], spells: {}, points: 0, xp: 0, gear: { weapon: 'fists', armor: null }, ...e, inv: {} } : undefined));
   for (const e of s.ext) if (e) for (const k in ALIAS) if (ALIAS[k] in e) { e[k] = e[ALIAS[k]]; delete e[ALIAS[k]]; }
@@ -143,17 +151,21 @@ async function slotIO(mode, key, val) {
   });
 }
 
-export async function saveLocalTlv(s) {
-  s.saveSeq = (s.saveSeq | 0) + 1;
-  const bytes = encode(s, s.saveSeq), slot = s.saveSeq & 1 ? 'A' : 'B';
+// calm : en cours de jeu (autosave.js). La partie est photographiée d'un coup, puis compressée gros bloc par gros bloc, la main rendue entre deux : aucune image ne porte toute l'écriture.
+export async function saveLocalTlv(s, calm = false) {
+  s.saveSeq = (s.saveSeq | 0) + 1; const seq = s.saveSeq, slot = seq & 1 ? 'A' : 'B', my = ++turn; let bytes;
+  if (!calm) bytes = encode(s, seq); else { const parts = []; for (const [t, u] of encode(s, seq, true)) { if (u.length > 4096) await new Promise((r) => setTimeout(r, 0)); parts.push(squeeze(t, u)); } bytes = seal(parts, seq); }
+  if (my !== turn) return { ok: false, stale: true, size: bytes.length, slot, bytes }; // entre-temps : partie effacée, remplacée ou réécrite d'un coup (quitter) ; cette photo plus vieille ne revient pas dessus
   if (bytes.length > MATH_CAPS.SAVE_MAX_BYTES) s.events.push({ t: 'save_oversize', size: bytes.length, tick: s.tick });
   await slotIO('put', slot, bytes);
   return { ok: true, size: bytes.length, slot, bytes };
 }
 // Le JSON d'une sauvegarde, en clair (tests, outils) : bloc JSON décompressé (ou JSONZ, JSON en clair des anciennes).
 saveLocalTlv.text = (bytes) => { const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  for (let p = 10; p < bytes.length - 4;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true), b = bytes.subarray(p + 5, p + 5 + l); if (t === T.JSON + ZIP || t === T.JSONZ || t === T.JSON) return new TextDecoder().decode(t === T.JSONZ ? lzwUnpack(b) : t === T.JSON ? b : flateUnpack(b)); p += 5 + l; }
+  for (let p = 10; p < bytes.length - 4;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true), b = bytes.subarray(p + 5, p + 5 + l); p += 5 + l; if (t !== T.JSONZ && (t & 31) !== T.JSON) continue;
+    const txt = new TextDecoder().decode(t === T.JSONZ ? lzwUnpack(b) : t === T.JSON ? b : t < RC ? flateUnpack(b) : rcUnpack(b)); return txt.includes('"~') ? JSON.stringify(colsOpen(JSON.parse(txt))) : txt; } // tel qu'avant le rangement par colonnes
   return ''; };
+saveLocalTlv.weigh = (json) => squeeze(T.JSON, jsonBytes(json))[1].length; // octets du bloc JSON dans le fichier (tools/savesize.mjs)
 
 export async function loadLocalTlv(bytes = null) {
   if (bytes) { const d = decode(bytes); return d ? d.state : null; }
@@ -197,7 +209,7 @@ export function resolveSafeSpawn(s, x, y) {
   return { x, y };
 }
 
-export async function resetCampaign() { await slotIO('del', 'A'); await slotIO('del', 'B'); return true; }
+export async function resetCampaign() { turn++; await slotIO('del', 'A'); await slotIO('del', 'B'); return true; }
 
 export function handleSuccession(s, deadIdx) { // héritier d'office (sans écran) : la coutume choisit, la dépouille et la tombe restent (dynasty.js)
   bury(s, deadIdx);

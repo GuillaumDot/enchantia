@@ -13,7 +13,7 @@ import { installMarket, table, fedToday } from './market_trip.js';
 import { installDine } from './tavern_meal.js'; import { installHalls, stepHalls } from './hall_life.js';
 import { innStay, stepInns, bookBeds } from './inn_stay.js'; import { stepLift } from './cart_lift.js'; import { installInns } from './inn_night.js'; import { installDen, stepDen } from './guild_night.js'; import { installDrains, stepDrains } from './drain_crew.js';
 import { linkSewer } from './guild_drain.js'; import * as drainMap from './drain_map.js'; import * as drainWalk from './drain_walk.js';
-import { stepDrainWater } from './drain_water.js'; import { installDrainFolk, stepDrainFolk } from './drain_folk.js'; import { installFinds, stepFinds } from './drain_finds.js'; import { installHide, stepHide } from './drain_hide.js'; // l'eau des égouts ; qui y vit ; ce qu'on y trouve
+import { stepDrainWater } from './drain_water.js'; import { installDrainFolk, stepDrainFolk } from './drain_folk.js'; import { installFinds, stepFinds } from './drain_finds.js'; import { installHide, stepHide } from './drain_hide.js'; import { stepBand } from './drain_band.js'; // l'eau des égouts ; qui y vit ; ce qu'on y trouve
 
 // À appeler une fois (sim_core.installSim), après installMind et installUse : sans effet la deuxième fois.
 export function installChores(s) {
@@ -24,4 +24,4 @@ export function installChores(s) {
   return s;
 }
 // Un pas du cœur : chaque minute, les grandes salles se peuplent (hall_life.js) ; la nappe rend l'eau des puits à chaque heure pleine.
-export function stepChores(s, clk) { if (clk) { stepHalls(s); stepInns(s); stepDen(s); stepDrainWater(s); stepDrainFolk(s); stepDrains(s); stepFinds(s); stepHide(s); } return clk && s.minute % 60 === 0 ? stepWellsHour(s) : 0; }
+export function stepChores(s, clk) { if (clk) { stepHalls(s); stepInns(s); stepDen(s); stepDrainWater(s); stepDrainFolk(s); stepDrains(s); stepFinds(s); stepHide(s); stepBand(s); } return clk && s.minute % 60 === 0 ? stepWellsHour(s) : 0; }

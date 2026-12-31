@@ -2027,6 +2027,17 @@ Object.assign(EXPORTS, {
   gfx_face: 'FX_REST faceGeo faceFx setFx FACE_PARS FACE_GLSL',
   face_fx: 'FACEFX fxOf stepFaces' });
 // <<< visages
+// >>> brigands des égouts : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('drain_band'); ALL.push('drain_band');
+Object.assign(EXPORTS, {
+  drain_band: 'DBAND netOf stepBand' });
+// <<< brigands des égouts
+// >>> sauvegarde allégée : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('pack_rc', 'pack_cols'); ALL.push('pack_rc', 'pack_cols');
+Object.assign(EXPORTS, {
+  pack_rc: 'rcPack rcUnpack',
+  pack_cols: 'colsPack colsOpen' });
+// <<< sauvegarde allégée
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3905,7 +3916,7 @@ await test('Réveil : couché dans la scène, besoins figés, rien de sauvegard�
   S.setNpc(s, p, { hunger: h0 + 40, thirst: 99, fatigue: 77 }); I.stepIntro.tick(app); I.stepIntro(app, 0.05); const n1 = S.getNpc(s, p); assert(n1.hunger === h0 && n1.thirst === k.thirst && n1.fatigue === k.fatigue && s.graceT > s.tick, 'besoins figés, rien ne l\'attaque les yeux fermés');
   assert(I.introEnd(app) && !app.creating && app.hint === '' && e.nosac === 1 && u.nap === null && s.graceT === s.tick + 30 && !I.introEnd(app), 'debout : la main est au joueur'); assert(e.name === 'Ysolde' && e.ori === 13 && e.status === 'vagabond' && !app.move, 'le héros du rêve, sans marche d\'entrée');
   const main = await src('main'), uc = await src('ui_create'), ud = await src('ui_dream'), wv = await src('wake_view');
-  assert(/appState\.creating \|\| appState\.leaving \|\| s\.net \? Promise\.resolve\(\) : saveLocalTlv\(s\)/.test(main) && /if \(app\.creating\) stepIntro\(app, dt\); else \{ stepMoveInput/.test(main) && /introEnd\(app\); keep\(s\);/.test(main) && /W\.pm\.userData\.nap = null; playWakeUp/.test(wv), 'yeux fermés : ni sauvegarde ni déplacement ; il se relève, puis la partie s\'écrit');
+  assert(/appState\.creating \|\| appState\.leaving \|\| s\.net \? Promise\.resolve\(\) : saveLocalTlv\(s, calm === true\)/.test(main) && /if \(app\.creating\) stepIntro\(app, dt\); else \{ stepMoveInput/.test(main) && /introEnd\(app\); keep\(s\);/.test(main) && /W\.pm\.userData\.nap = null; playWakeUp/.test(wv), 'yeux fermés : ni sauvegarde ni déplacement ; il se relève, puis la partie s\'écrit');
   assert(/if \(appState\.state\) keep\(appState\.state\)/.test(main) && /if \(!app\.creating\) handleTap/.test(main) && /if \(app\.creating \|\|/.test(await src('ui_anatomy')), 'une panne n\'écrit pas un monde à moitié né, un toucher n\'agit pas');
   assert(!/three\.module|WebGLRenderer/.test(uc + ud) && !/WebGLRenderer/.test(await src('gfx_dream')) && /app\.ctx = initRenderer/.test(main) && (main.match(/initRenderer\(/g) || []).length === 1, 'un seul moteur pour le rêve et le monde');
 });
@@ -16848,16 +16859,16 @@ await test('Sauvegarde : une partie d\'avant (LZW, ou en clair) se relit à l\'i
   for (let k = 0; k < 40; k++) s.grid.edits.set(((k * 977) << 8 | k) >>> 0, (0xf0000001 + k * 65537) >>> 0); s.ext[s.playerIdx].inv.wood = 321; Object.assign(s.ext[s.playerIdx], { ageDays: 9, traits: ['calme'], perks: ['guet'], points: 3, xp: 5 }); for (let k = 0; k < s.fog.length; k += 3) s.fog[k] = k & 255;
   const now = (await SV.saveLocalTlv(s)).bytes, same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
   const blocks = (u) => { const dv = new DataView(u.buffer, u.byteOffset, u.length), o = new Map(); for (let p = 10; p < u.length - 4;) { const l = dv.getUint32(p + 1, true); o.set(u[p], u.slice(p + 5, p + 5 + l)); p += 5 + l; } return o; };
-  const at = blocks(now), plain = (t) => at.get(t) || PF.flateUnpack(at.get(t + 32)), rows = (u, w) => { const n = u.length / w, o = new Uint8Array(u.length); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) o[i * w + k] = u[k * n + i]; return o; };
+  const at = blocks(now), plain = (t) => at.get(t) || (at.get(t + 32) ? PF.flateUnpack(at.get(t + 32)) : M.pack_rc.rcUnpack(at.get(t + 64))), old7 = new TextEncoder().encode(SV.saveLocalTlv.text(now)), rows = (u, w) => { const n = u.length / w, o = new Uint8Array(u.length); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) o[i * w + k] = u[k * n + i]; return o; };
   const file = (list) => { const n = 14 + list.reduce((a, [, u]) => a + 5 + u.length, 0), o = new Uint8Array(n), dv = new DataView(o.buffer); o.set(now.subarray(0, 10)); let p = 10; for (const [t, u] of list) { o[p] = t; dv.setUint32(p + 1, u.length, true); o.set(u, p + 5); p += 5 + u.length; } dv.setUint32(p, SV.calcCrc32(o, p), true); return o; };
-  const rest = [1, 4, 21, 6, 5, 8].map((t) => [t, plain(t)]), eds = [3, rows(plain(12), 8)], v227 = file([...rest, eds, [10, PK.lzwPack(plain(11))], [9, PK.lzwPack(plain(7))]]), clear = file([...rest, eds, [2, rows(plain(11), 64)], [7, plain(7)]]); // blocs de la v22.7.0, puis d'avant toute compression
-  assert(now.length < v227.length * 0.72, 'plus d\'un quart de moins que la v22.7.0 : ' + now.length + ' / ' + v227.length);
+  const rest = [1, 4, 21, 6, 5, 8].map((t) => [t, plain(t)]), eds = [3, rows(plain(12), 8)], v227 = file([...rest, eds, [10, PK.lzwPack(plain(11))], [9, PK.lzwPack(old7)]]), clear = file([...rest, eds, [2, rows(plain(11), 64)], [7, old7]]), v244 = file([...rest, [12, plain(12)], [43, PF.flatePack(plain(11))], [39, PF.flatePack(old7)]]); // blocs de la v22.7.0, d'avant toute compression, puis de la v24.4 (deflate, JSON fiche par fiche)
+  assert(now.length < v227.length * 0.72, 'plus d\'un quart de moins que la v22.7.0 : ' + now.length + ' / ' + v227.length); assert(now.length < v244.length * 0.82, 'près d\'un cinquième de moins que la v24.4 : ' + now.length + ' / ' + v244.length);
   const ref = await SV.loadLocalTlv(now), txt = SV.saveLocalTlv.text(now), h = SC.worldHash(s); assert(ref && SC.worldHash(ref) === h, 'relue');
-  for (const [name, u] of [['v22.7.0', v227], ['en clair', clear]]) {
+  for (const [name, u] of [['v22.7.0', v227], ['en clair', clear], ['v24.4', v244]]) {
     const b = await SV.loadLocalTlv(u); assert(b && SC.worldHash(b) === h && b.npcCount === s.npcCount, name + ' : le même monde'); assert(same(new Uint8Array(b.npcBuf), new Uint8Array(ref.npcBuf)) && same(b.fog, s.fog), name + ' : êtres et brouillard, octet pour octet');
     assert(JSON.stringify([...b.grid.edits]) === JSON.stringify([...ref.grid.edits]) && b.grid.edits.size === s.grid.edits.size && b.ext[b.playerIdx].inv.wood === 321, name + ' : cases et sacs'); assert(JSON.stringify(b.ext) === JSON.stringify(ref.ext) && JSON.stringify(b.w) === JSON.stringify(ref.w), name + ' : vies et monde'); assert(SV.saveLocalTlv.text(u) === txt, name + ' : son JSON se lit (outils)');
   }
-  for (const u of [now, v227, clear]) assert(B.bootSeed.of(u) && B.bootSeed.of(u).seed === s.seed, 'boot.js lit la graine dans l\'en-tête, avant de charger le jeu : le bloc META reste en clair');
+  for (const u of [now, v227, clear, v244]) assert(B.bootSeed.of(u) && B.bootSeed.of(u).seed === s.seed, 'boot.js lit la graine dans l\'en-tête, avant de charger le jeu : le bloc META reste en clair');
   // formats figés : le fichier « v22.7.0 » ci-dessus est refait par le code du jour, il suivrait une dérive que les vraies parties, elles, ne suivent pas
   let sd = 7; const big = new Uint8Array(300000); for (let i = 0; i < big.length; i++) { sd = (Math.imul(sd, 1103515245) + 12345) >>> 0; big[i] = (sd >>> 20) & 31; } assert(SV.calcCrc32(PK.lzwPack(big)) === 0x446c6275, 'pack.js relit les parties d\'avant la v22.8 : son format ne bouge plus');
   const FIXED = { ageDays: 'A', hearth: 'H', house: 'U', home: 'O', work: 'W', traits: 'T', perks: 'P', spouse: 'S', town: 'N', lead: 'L', kind: 'K', points: 'Q', fam: 'F', den: 'D', grp: 'G', cls: 'C', age: 'Y', sex: 'X', wf: 'V', xp: 'Z' }, seen = new Set(), js = JSON.parse(txt).ext;
@@ -16868,6 +16879,47 @@ await test('Sauvegarde : une partie d\'avant (LZW, ou en clair) se relit à l\'i
   for (let k = 11; k < now.length; k += 4001) { const u = now.slice(); u[k] ^= 4; assert(await SV.loadLocalTlv(u) === null, 'fichier abîmé : refusé, sans plantage'); } assert(await SV.loadLocalTlv(now.subarray(0, now.length >> 1)) === null, 'fichier coupé : refusé');
 });
 // <<< tests sauvegarde
+// >>> tests sauvegarde allégée
+await test('Sauvegarde allégée : fiches rangées par colonnes et compression serrée, rien de perdu, photo prise d\'un coup, formats figés', async () => {
+  const RC = M.pack_rc, PC = M.pack_cols, PF = M.pack_flate, SV = M.save, SC = await import(SRC + 'sim_core.js'), CL = await import(SRC + 'collide.js'), same = (a, b) => !!a && a.length === b.length && a.every((v, i) => v === b[i]);
+  let sd = 7; const big = new Uint8Array(300000); for (let i = 0; i < big.length; i++) { sd = (Math.imul(sd, 1103515245) + 12345) >>> 0; big[i] = (sd >>> 20) & 31; }
+  const fib = []; for (let c = 0, a = 1, b = 1; c < 22; c++, [a, b] = [b, a + b]) for (let k = 0; k < a; k++) fib.push(c);
+  const txt = new TextEncoder().encode(JSON.stringify(Array.from({ length: 300 }, (_, i) => ({ A: i * 7 % 91, O: [i % 13, i % 7], K: ['farmer', 'smith', 'guard'][i % 3], G: i >> 3 }))));
+  for (const u of [new Uint8Array(0), Uint8Array.from([7]), Uint8Array.from([7, 7]), Uint8Array.from([1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3]), new Uint8Array(70000), Uint8Array.from(fib), big, txt]) assert(same(RC.rcUnpack(RC.rcPack(u)), u), 'aller-retour sans perte : ' + u.length + ' octets');
+  const z = RC.rcPack(txt); assert(RC.rcUnpack(z.subarray(0, z.length >> 1)) === null && RC.rcUnpack(z.subarray(0, 3)) === null && RC.rcUnpack(null) === null, 'flux coupé : refusé');
+  for (let k = 9; k < z.length; k += 13) { const w = z.slice(); w[k] ^= 1 << (k & 7); const r = RC.rcUnpack(w); assert(r === null || r.length === txt.length, 'flux abîmé : jamais de plantage'); }
+  const all = new Uint8Array(big.length + fib.length + txt.length); all.set(big); all.set(fib, big.length); all.set(txt, big.length + fib.length);
+  assert(SV.calcCrc32(RC.rcPack(all)) === 0xc705449e, 'pack_rc.js relit les parties déjà écrites : son format ne bouge plus (tables en entiers : le même sur tout moteur)');
+  assert(!/Math\.(log|exp|pow|sin|cos|sqrt)/.test(await src('pack_rc')), 'aucun calcul à virgule dont le dernier bit dépend du moteur');
+  // colonnes : le même JSON au retour, ordre des champs compris
+  const doc = { ext: [0, { b: 1, a: [1, 2] }, { a: [3, 4], b: 2, c: { x: 1 } }, 0, { a: [5, 6], c: { x: 2 } }, { b: 3 }, {}, { a: [7, 8], b: 4 }],
+    w: { carts: Array.from({ length: 12 }, (_, i) => ({ id: i, ...(i % 3 ? { g: { [i]: i * 2, 10: 3 } } : {}), st: i % 4, ...(i % 5 ? {} : { o: null }), c: i * 1.25 })).concat([null]),
+      cz: { n: 4, g: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [17 + i * 3, { k: i % 4 ? 'herd' : 'pack', ...(i % 2 ? { a: [i, 1] } : {}), p: [i * 9 - 20, -i] }])) },
+      nv: { L: Array.from({ length: 8 }, (_, i) => ({ i, kn: { 0: 513, [i + 1]: 521 }, a: [i, 'charter'], sub: Array.from({ length: i % 3 ? 5 : 0 }, (_, k) => ({ q: k, r: 'x' + k })) })) },
+      few: [{ a: 1 }, { a: 2 }], mixed: [{ a: 1 }, 2, { a: 3 }, { a: 4 }, { a: 5 }], both: [0, null, { a: 1 }, { a: 2 }, { a: 3 }, { a: 4 }], sparse: [{ a: 1 }, { b: 2 }, { c: 3 }, { d: 4 }], txt: 'a"~c"b', deep: [[{ a: 1 }, { a: 2 }, { a: 3 }, { a: 4 }, { a: 5, z: [] }]] }, nodes: [[1, 2, 3, 4], [5, 6, 7, 8]], kit: 2 };
+  const ref = JSON.stringify(doc), ptxt = JSON.stringify(PC.colsPack(JSON.parse(ref))), back = PC.colsOpen(JSON.parse(ptxt));
+  assert((ptxt.match(/"~c"/g) || []).length >= 5 && ptxt.includes('"~m"') && ptxt.length < ref.length, 'listes et tables de fiches rangées par colonnes (' + ptxt.length + ' / ' + ref.length + ' caractères)');
+  assert(JSON.stringify(back) === ref, 'rendu tel quel, ordre des champs compris'); assert(ptxt.includes('"ext":[0,{"b":1'), 'des fiches dont les champs se contredisent d\'ordre restent comme elles sont');
+  const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((q) => [q, x[q]])) : x));
+  const lo = PC.colsPack(JSON.parse(ref), ['ext']), lb = PC.colsOpen(JSON.parse(JSON.stringify(lo))); assert(lo.ext['~c'] && canon(lb) === canon(doc) && lb.ext[0] === 0 && lb.ext[3] === 0 && JSON.stringify(lb.ext[6]) === '{}' && JSON.stringify(lb.w) === JSON.stringify(doc.w), 'les êtres : rangés quand même, mêmes valeurs, seul l\'ordre de leurs champs peut changer');
+  assert(PC.colsPack({ a: [{ '~c': 1 }] }) === null && PC.colsPack({ '~m': { a: 1 } }) === null, 'clé réservée déjà prise : on n\'y touche pas (JSON écrit tel quel)');
+  assert(JSON.stringify(PC.colsOpen(JSON.parse('{"L":{"~c":[5,0,[1,2,2,1],{"a":[0,[1,2,3]],"b":[[2,1,2,1],["x","y"]]}]},"M":{"~m":[["k1","k2","k3"],[3,null,[0,3],{"v":[0,[7,8,9]]}]]},"n":[1,{"z":2}]}'))) === '{"L":[0,{"a":1},{"a":2,"b":"x"},0,{"a":3,"b":"y"}],"M":{"k1":{"v":7},"k2":{"v":8},"k3":{"v":9}},"n":[1,{"z":2}]}', 'pack_cols.js relit les parties déjà écrites : sa forme ne bouge plus');
+  // la vraie partie : blocs serrés, monde relu tel quel, et une sauvegarde en cours de jeu photographie la partie d'un coup
+  const s = createWorldState(globalThis.ENCHANTIA_SEED >>> 0 || 7); CL.installCollide(s, M.grid.getCell); SC.populateWorld(s, { name: 'Veilleur' }); SC.installSim(s); for (let k = 0; k < 600; k++) SC.simTick(s);
+  const sv = await SV.saveLocalTlv(s), tags = []; { const dv = new DataView(sv.bytes.buffer); for (let p = 10; p < sv.bytes.length - 4;) { tags.push(sv.bytes[p]); p += 5 + dv.getUint32(p + 1, true); } }
+  const bk = await SV.loadLocalTlv(sv.bytes), tx = SV.saveLocalTlv.text(sv.bytes); assert(tags.includes(7 + 64) && tags.includes(11 + 64) && tags[0] === 1, 'JSON et êtres en blocs serrés, en-tête en clair : ' + tags);
+  assert(bk && SC.worldHash(bk) === SC.worldHash(s) && JSON.stringify(bk.w) === JSON.stringify(s.w) && JSON.stringify(bk.structures) === JSON.stringify(s.structures), 'monde relu tel quel, ordre des champs compris'); assert(tx.includes('"ext":[') && !tx.includes('"~c"') && JSON.parse(tx).ext.filter(Boolean).length === s.ext.filter(Boolean).length, 'le JSON lu par les outils : fiche par fiche, comme avant');
+  const h0 = SC.worldHash(s), wood = s.ext[s.playerIdx].inv.wood | 0, calm = SV.saveLocalTlv(s, true); s.ext[s.playerIdx].inv.wood = wood + 77; for (let k = 0; k < 30; k++) SC.simTick(s); // la partie continue pendant que l'écriture s'étale
+  const cb = await SV.loadLocalTlv((await calm).bytes); assert(cb && SC.worldHash(cb) === h0 && (cb.ext[cb.playerIdx].inv.wood | 0) === wood && cb.tick === bk.tick, 'sauvegarde en cours de jeu : la partie telle qu\'à l\'appel, pas un mélange de deux instants'); assert((await calm).size === sv.size && /saveLocalTlv\(s, calm === true\)/.test(await src('main')) && /stepAutosave\(app, dt, p, keep\.calm\)/.test(await src('main')), 'même fichier que l\'écriture d\'un coup ; seule la sauvegarde automatique s\'étale (quitter le jeu écrit tout de suite)');
+  { const late = SV.saveLocalTlv(s, true); await SV.resetCampaign(); const r = await late; assert(r.stale && !r.ok && (await SV.loadLocalTlv()) === null, 'partie effacée pendant qu\'une sauvegarde automatique se compressait : elle ne revient pas');
+    const l2 = SV.saveLocalTlv(s, true), now2 = await SV.saveLocalTlv(s), r2 = await l2, got = await SV.loadLocalTlv(); assert(r2.stale && now2.ok && got && got.tick === s.tick, 'écrite d\'un coup entre-temps (quitter le jeu) : c\'est celle-là qui reste'); await SV.resetCampaign(); }
+  // trouvé en pesant 100 jours : un déserteur (ext.was = 'soldier') devenu brigand puis rendu à la vie civile recevait une maison « o » et un travail « l » : la partie reprise plantait
+  const CA = await import(SRC + 'cause_acts.js'), SM = await import(SRC + 'save_mend.js'); let d = -1; for (let i = 0; i < s.npcCount && d < 0; i++) if (i !== s.playerIdx && s.ext[i] && s.ext[i].house && (getNpc(s, i, {}).bitFlags & FL.ALIVE)) d = i;
+  const pn = getNpc(s, d, {}); for (const k of ['town', 'house', 'home', 'work', 'job', 'nat']) delete s.ext[d][k]; s.ext[d].was = 'soldier'; CA.toCivil(s, d, pn.gridX, pn.gridY);
+  const ed = s.ext[d]; assert(ed.house === undefined && Array.isArray(ed.home) && typeof ed.home[0] === 'number' && Array.isArray(ed.work) && ed.job === 'beggar' && typeof ed.nat !== 'string' && ed.was === undefined, 'déserteur rendu à la vie civile : il mendie sur la place, sans maison inventée (' + JSON.stringify([ed.house, ed.home, ed.work, ed.job, ed.nat]) + ')');
+  Object.assign(ed, { house: 'o', home: ['o', null], work: 'l', job: 'i', nat: 's' }); SM.mendOldSave(s); assert(ed.house === undefined && ed.home === ed.hearth && typeof ed.home[0] === 'number' && ed.work === ed.hearth && ed.job === 'beggar' && ed.nat === undefined, 'une partie déjà abîmée est réparée à la reprise');
+});
+// <<< tests sauvegarde allégée
 // >>> tests bête frappée sans cube
 await test('Bête frappée : le corps de repli est caché et renommé à l\'arrivée du modèle, aucun coup ni aucune blessure ne le rallume (tête-cube du premier coup)', async () => {
   const T = await import('./vendor/three.module.min.js'), A = await import(SRC + 'anim3d.js'), AM = await import(SRC + 'asset_manifest.js'), CF = await import(SRC + 'combat_fx.js');
@@ -17851,7 +17903,7 @@ await test('Sauvegarde en cours de partie : toutes les deux minutes au calme, qu
   const { AUTOSAVE: C, stepAutosave } = M.autosave, app = { state: { combat: null } }, p = { gridX: 0, gridY: 0 }; let n = 0, t = 0, walk = 0; const save = () => { n++; stepAutosave.done(app); }, run = (secs) => { const n0 = n; for (let k = 0; k < secs * 10; k++) { t += 0.1; if (walk && k % 4 === 0) p.gridX++; stepAutosave(app, 0.1, p, save); } return n - n0; };
   assert(run(C.every - 2) === 0 && run(4) === 1 && run(C.every - 5) === 0 && run(6) === 1, 'à l\'arrêt : toutes les deux minutes'); walk = 1; assert(run(C.most - 4) === 0 && run(6) === 1, 'en marche : on attend une halte, quatre minutes au plus');
   run(C.every + 5); walk = 0; assert(run(2) === 1, 'dès qu\'il s\'arrête'); app.state.combat = {}; assert(run(C.most + 60) === 0, 'jamais en combat'); app.state.combat = null; assert(run(2) === 1, 'juste après'); app.creating = {}; assert(run(C.most + 60) === 0, 'jamais pendant la création'); app.creating = null; app.dead = 1; assert(run(10) === 0, 'ni devant la succession');
-  const [mn, r3] = await Promise.all(['main', 'render3d'].map(src)); assert(/stepAutosave\(app, dt, p, keep\)/.test(mn) && /stepAutosave\.done\(appState\)/.test(mn) && /onLost = \(\) => keep\(app\.state\)/.test(mn) && /ctx\.lost = true; if \(ctx\.onLost\) ctx\.onLost\(\)/.test(r3), 'branché, et l\'image perdue écrit la partie');
+  const [mn, r3] = await Promise.all(['main', 'render3d'].map(src)); assert(/stepAutosave\(app, dt, p, keep\.calm\)/.test(mn) && /stepAutosave\.done\(appState\)/.test(mn) && /onLost = \(\) => keep\(app\.state\)/.test(mn) && /ctx\.lost = true; if \(ctx\.onLost\) ctx\.onLost\(\)/.test(r3), 'branché, et l\'image perdue écrit la partie');
 });
 await test('Sons rendus : ce qui doit servir reste prêt (fin d\'un long combat, tonnerre de l\'orage, cris des bêtes en vue), l\'eau du ruisseau remplace le bruit, le vent ne se recharge pas en boucle', async () => {
   const [WA, AL, MC, VL] = await Promise.all(['audio_weather', 'audio_life', 'music_combat', 'audio_v22_life'].map((m) => import(SRC + m + '.js'))), { SOUND_MEM: C, soundStore } = M.audio_mem;
@@ -19674,6 +19726,27 @@ await test('Égouts, cachette : l\'habitant recherché descend se terrer au fond
   s.minute = 1439; for (let k = 0; k < 300 && e.dn; k++) { s.minute++; if (s.minute >= 1440) { s.minute = 0; s.day++; } C.stepDrains(s); } assert(!e.dn && !M.drain_walk.under(getNpc(s, i, {}).gridX), 'passé minuit, il est remonté ' + JSON.stringify(e.dn));
   s.minute = 2 * 60 + 3; assert(H.stepHide(s) === 0, 'la nuit, il reste dehors'); s.minute = 5 * 60 + 3; setNpc(s, i, { gridX: at0[0], gridY: at0[1] }); if (C.stepDrains.free(s, i, getNpc(s, i, {}), e)) assert(H.stepHide(s) === 1 && e.dn[0] === 7, 'avant l\'aube, il redescend');
   assert(Object.keys(e.dn).length === 7, 'rien de plus à garder que ext.dn');
+});
+await test('Égouts, bande terrée : la nuit qui suit un coup, la bande dont le camp est à portée d\'un bourg descend au fond de son égout, y reste le jour ; la ronde du soir la débusque ; une bande qui se terre y vit', async () => {
+  const { s } = await zonesWorld(), B = M.drain_band, C = M.drain_crew, CZ = M.causes, W = M.drain_walk, DK = M.drain_plan.DK, K = M.drain_plan.drainPlan.K; s.weather = 0; setNpc(s, s.playerIdx, { gridX: 600, gridY: 600 });
+  const R = s.w.cz.g; let g = null, U = null; for (const q of CZ.groupsOf(s, true).G.values()) { const r = R[q.id], u = r && r.k === 'band' && q.n >= 2 && !g ? B.netOf(s, q, r) : null; if (u) { g = q; U = u; } }
+  assert(g, 'une bande campe à portée d\'un bourg qui a des égouts'); const r = R[g.id], all = [...g.ids], low = () => all.filter((i) => s.ext[i].dn && s.ext[i].dn[0] === 8), deep = () => all.filter((i) => W.under(getNpc(s, i, {}).gridX)).length;
+  const run = (m, stop) => { for (let k = 0; k < m && !stop(); k++) { s.minute++; if (s.minute >= 1440) { s.minute = 0; s.day++; } B.stepBand(s); C.stepDrains(s); } };
+  delete r.a; delete r.dh; CZ.setState(s, g.id, 'ambush'); s.minute = 23 * 60 + 7; assert(B.stepBand(s) === 0 && !low().length, 'aucun coup récent : elle reste à son camp');
+  CZ.note(s, 'rob', g.id, {}, 1); s.minute = 12 * 60 + 7; assert(B.stepBand(s) === 0, 'de jour, elle ne traverse pas le bourg'); s.minute = 23 * 60 + 7; const k = B.stepBand(s), L = low(); assert(k >= 2 && L.length === k, 'la nuit du coup, la bande file vers l\'égout ' + k + '/' + all.length);
+  const spots = L.map((i) => s.ext[i].dn[3] + ',' + s.ext[i].dn[4]); assert(new Set(spots).size === L.length, 'chacun sa case ' + spots);
+  for (const i of L) { const G = s.ext[i].dn, q = K(M.under.surfX(G[3]), G[4]), kind = U.plan.at.get(q); assert(G[1] === U.id && (kind === DK.nook || kind === DK.walk) && !U.plan.nooks.some((b) => K(b[0], b[1]) === q), 'au fond, hors des couchages ' + kind); }
+  run(900, () => deep() === L.length); assert(deep() === L.length, 'ils y sont tous ' + deep() + '/' + L.length); for (const i of L) { const n = getNpc(s, i, {}), G = s.ext[i].dn; assert(n.gridX === G[3] && n.gridY === G[4], 'chacun à sa place'); }
+  s.day = r.a[0] + 1; s.minute = 12 * 60 + 6; run(40, () => false); assert(low().length === L.length && deep() === L.length, 'le lendemain, elle y est encore ' + deep());
+  const seen = B.stepBand.seen; B.stepBand.seen = () => true; s.minute = B.DBAND.seen - 1; run(1, () => false); B.stepBand.seen = seen; assert(r.dh === s.day + B.DBAND.away && s.events.some((e) => e.t === 'cause' && e.k === 'flush' && e.town === U.id), 'la ronde du soir l\'a vue ' + r.dh);
+  run(1200, () => !low().length); assert(!low().length && deep() === 0, 'débusquée, elle a filé ' + low().length + ' ' + deep()); CZ.note(s, 'rob', g.id, {}, 1); s.minute = 23 * 60 + 7; assert(B.stepBand(s) === 0, 'elle n\'y revient pas de sitôt');
+  delete r.dh; delete r.a; assert(B.stepBand(s) === 0, 'la route l\'a oubliée'); CZ.setState(s, g.id, 'hide'); assert(B.stepBand(s) >= 2 && low().every((i) => Object.keys(s.ext[i].dn).length === 7), 'elle se terre : l\'égout est sa cachette, rien de plus à garder que ext.dn');
+  CZ.setState(s, g.id, 'ambush'); s.minute += 10; B.stepBand(s); assert(low().every((i) => s.ext[i].dn[2] <= s.day * 1440 + s.minute), 'elle reprend la route : ils rentrent au camp');
+});
+await test('Champ du décor : une forme libérée entre deux images (lot rendu à son modèle) ne casse plus la relève des triangles', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), G = await import(SRC + 'climb_grip.js'), S = await import(SRC + 'gfx_send.js'), g = new THREE.BoxGeometry(1, 1, 1), I = new THREE.Matrix4(), box = new THREE.Box3(new THREE.Vector3(-2, -2, -2), new THREE.Vector3(2, 2, 2)); let n = 0;
+  assert(G.trisOf(g, I, box, () => { n++; return true; }) === -1 && n === 12, 'forme entière : ses 12 triangles ' + n); g.index = null; g.attributes = {}; n = 0; // ce que fait lotGeo.free
+  assert(G.trisOf(g, I, box, () => { n++; return true; }) === -1 && n === 0 && typeof S.lotGeo.free === 'function', 'forme libérée : rien à lire, on passe à la suivante');
 });
 
 await test('Égouts, trouvailles : l\'épave que la pluie charrie au bout du collecteur et que le cureur ramasse, la cache murée d\'un passeur, le mort de la vieille galerie et sa lettre, le vieil autel ; fouiller pose un tas au sol, une seule fois', async () => {
