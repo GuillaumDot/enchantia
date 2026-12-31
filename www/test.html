@@ -14281,6 +14281,27 @@ await test('Démarche : le bras est à l\'opposé de la jambe de devant, au pas 
     if (!run) { I.mov = 0; I.spd = 0; let last = 0, top = 0; for (let k = 0; k < 120; k++) { last = PBo.armStep(S, 0, P, I, dt); PBo.armStep(S, 1, P, I, dt); top = Math.max(top, Math.abs(last)); } assert(Math.abs(last) < 0.03 && top < 0.6, 'à l\'arrêt le bras revient pendre en moins de 2 s, sans se jeter' + tag); }
   }
 });
+await test('Démarche : le coude se plie de 15 à 30° devant, se tend derrière, approche 90° en course et reprend sa pose au repos', async () => {
+  const PBo = M.phys_body, dt = 1 / 60, P = PBo.bodyParams(null, null, {}), deg = 180 / Math.PI;
+  for (const [cyc, v, run] of [[0.7, 4.0, 1], [0.97, 1.4, 0], [1.0, 1.8, 0], [1.3, 1.1, 0]]) {
+    const S = new Float32Array(PBo.SLOT.n), I = { ph: 0, cyc, mov: 1, run, spd: v, acc: 0, lat: 0, slope: 0 }, front = [], back = [];
+    for (let k = 0; k < 360; k++) {
+      I.ph = (I.ph + dt / cyc) % 1;
+      for (let i = 0; i < 2; i++) {
+        const a = PBo.armStep(S, i, P, I, dt), e = PBo.elbowOf(a, run, S[(i ? PBo.SLOT.armR : PBo.SLOT.armL) + 1], I.mov) * deg;
+        if (k >= 180) { if (a > 0) front.push(e); if (a * deg < -16) back.push(e); }
+      }
+    }
+    const tag = ' (cycle ' + cyc + ' s) ' + Math.min(...front).toFixed(1) + '–' + Math.max(...front).toFixed(1) + '°';
+    assert(front.length > 0 && back.length > 0, 'bras devant et derrière' + tag);
+    if (run) assert(Math.min(...front) > 78 && Math.max(...front, ...back) < 95, 'coude de course vers 90°' + tag);
+    else {
+      assert(Math.min(...front) >= 15 && Math.max(...front) <= 30, 'coude devant entre 15 et 30°' + tag);
+      assert(Math.max(...back) < 10, 'coude presque tendu derrière' + tag);
+    }
+  }
+  assert(Math.abs(PBo.elbowOf(0, 0, 0, 0) - (PBo.PB.elbow + 0.062)) < 1e-6, 'au repos le coude garde sa pose calme');
+});
 await test('Démarche humaine et passages : opposition à 0,7 / 1,0 / 1,3 s, coude souple en retard, course sans bras de boxeur, retour au repos en 0,8 s, genou sans saut', async () => {
   const PG = M.phys_gait, PBo = M.phys_body, dt = 1 / 60, P = PBo.bodyParams(null, null, {}), flat = () => 0;
   const corr = (a, b) => { const n = a.length, ma = a.reduce((x, y) => x + y, 0) / n, mb = b.reduce((x, y) => x + y, 0) / n; let sab = 0, saa = 0, sbb = 0; for (let k = 0; k < n; k++) { sab += (a[k] - ma) * (b[k] - mb); saa += (a[k] - ma) ** 2; sbb += (b[k] - mb) ** 2; } return sab / Math.sqrt(saa * sbb || 1); };
@@ -14289,7 +14310,7 @@ await test('Démarche humaine et passages : opposition à 0,7 / 1,0 / 1,3 s, cou
     const arms = [], feet = []; let pa = 0, pe = 0, jerk = 0, ejerk = 0, meanA = 0, nA = 0;
     for (let k = 0; k < 360; k++) { // 6 s
       B.z += v * dt; B.ph = I.ph = (B.ph + dt / cyc) % 1; PG.gaitStep(G, B, dt, flat);
-      const aL = PBo.armStep(S, 0, P, I, dt), aR = PBo.armStep(S, 1, P, I, dt), eL = PBo.elbowOf(aL, run, S[PBo.SLOT.armL + 1]);
+      const aL = PBo.armStep(S, 0, P, I, dt), aR = PBo.armStep(S, 1, P, I, dt), eL = PBo.elbowOf(aL, run, S[PBo.SLOT.armL + 1], I.mov);
       if (k) { jerk = Math.max(jerk, Math.abs(aL - pa) / dt); ejerk = Math.max(ejerk, Math.abs(eL - pe) / dt); }
       pa = aL; pe = eL;
       if (k >= 180) { arms.push(aL - aR); feet.push(G.f[1].z - G.f[0].z); meanA += aL; nA++; }

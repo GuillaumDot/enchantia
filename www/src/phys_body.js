@@ -64,7 +64,12 @@ export function armStep(S, i, P, I, dt) {
   const want = (i ? 1 : -1) * Math.cos((I.ph + PB.fore * I.run) * Math.PI * 2 + lead) * amp * gain + off;
   return spring(S, i ? SLOT.armR : SLOT.armL, want, PB.armW, PB.armZ, dt, -I.acc * 0.015 * PB.armW * PB.armW); // freinage doux sans jeter les bras devant
 }
-export function elbowOf(a, run, v = 0) { const x = a - clamp(v * 0.05, -0.25, 0.25); return PB.elbow + (PB.elRun - PB.elbow) * run + softP(x) * (0.62 - 0.4 * run); } // coude en retard de 0,06 s sur l'épaule, sans cassure
+export function elbowOf(a, run, v = 0, mov = 1) {
+  const x = a - clamp(v * 0.05, -0.3, 0.3), old = softP(a - clamp(v * 0.05, -0.25, 0.25)), m = clamp(mov, 0, 1);
+  const rest = PB.elbow + old * 0.62, walk = PB.elbow + 0.01 + 0.15 * (1 + Math.tanh((x + 0.15) / 0.07));
+  const runEl = PB.elRun + old * 0.22;
+  return (rest + (walk - rest) * m) * (1 - run) + runEl * run; // coude presque tendu derrière, plié de 15 à 30° devant, en retard de 0,05 s
+}
 
 // Posture pour atteindre un point : ty hauteur au-dessus du sol (m), td distance devant le bassin (m), H hanche, T bassin -> épaule,
 // A bras (m), P réglages. o = [bassin baissé (m), buste penché (rad), distance qui manque (m)]. Le moins de contorsion qui suffit.

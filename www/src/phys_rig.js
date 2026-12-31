@@ -25,7 +25,7 @@ const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qS = new THREE.Q
 const TAU = Math.PI * 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 function stateOf(R, u) {
-  return R.phys || (R.phys = { G: gaitNew(), S: new Float32Array(SLOT.n), P: bodyParams(u.bear, u.gait, {}), w: { lo: 0, to: 0, al: 0, ar: 0 }, ok: false, f: -9, x: NaN, z: NaN, vx: 0, vz: 0, ax: 0, al: 0, yaw: 0, yr: 0, cyc: 1, pph: 0, go: 0, t: 0, py: NaN, B: {}, pk: 0 });
+  return R.phys || (R.phys = { G: gaitNew(), S: new Float32Array(SLOT.n), P: bodyParams(u.bear, u.gait, {}), w: { lo: 0, to: 0, al: 0, ar: 0 }, ok: false, f: -9, x: NaN, z: NaN, vx: 0, vz: 0, ax: 0, al: 0, yaw: 0, yr: 0, cyc: 1, pph: 0, go: 0, t: 0, py: NaN, B: {}, pk: 0, wr: new Float32Array(4) });
 }
 
 function measure(L, B, mesh) { // longueurs prises sur le squelette au repos (à l'échelle du corps), puis la pose du clip rendue
@@ -56,7 +56,7 @@ function feetPost(R, L, u, dt, mesh) {
   const ph = stateOf(R, u), F = R.flow; wrapPlay(R);
   const T = wants(R, u, ph), k = Math.min(1, dt * PRIG.rate), gap = !F || F.frame !== ph.f + 1; ph.f = F ? F.frame : 0;
   let any = 0; for (const p in ph.w) { ph.w[p] = gap ? 0 : ph.w[p] + (T[p] - ph.w[p]) * k; any = Math.max(any, ph.w[p]); }
-  if (gap) { ph.G.on = false; ph.py = NaN; ph.x = NaN; for (let k = 1; k < SLOT.n; k += 2) ph.S[k] = 0; }
+  if (gap) { ph.G.on = false; ph.py = NaN; ph.x = NaN; for (let k = 1; k < SLOT.n; k += 2) ph.S[k] = 0; ph.wr.fill(0); }
   if (any < 0.01 || !(dt > 0)) { ph.G.on = false; ph.py = NaN; ph.x = NaN; if (F && F.lc) ph.pph = F.lc.ph; if (u.pint && !ph.ok) intentDrop(u, mesh); return; }
   const B = bonesOf(L, R, mesh); if (!B.ok) return;
   let D = B.D; if (Math.abs(B.b.Hips.parent.getWorldScale(vA).y - D.sc) > 1e-3) D = measure(L, B, mesh);
@@ -122,7 +122,9 @@ function arm(B, D, ph, i, I, L, dt) { // bras i : la main sur la cible du geste,
   const dn = 0.5 * (-TI.slope + Math.sqrt(TI.slope * TI.slope + 0.04)), ao = Math.max(base + 0.02, base + 0.06 - a * (0.09 + 0.05 * TI.run) + dn * 0.18);
   turnAxis(B, nu, vF, side * ao); // main rentre un peu devant, s'écarte derrière et en descente, sans traverser le ventre
   const sp = 0.5 * (TO.pitch + Math.sqrt(TO.pitch * TO.pitch + 0.01));
-  turnAxis(B, nu, vL, -a - sp); turnAxis(B, nl, vL, -elbowOf(a, TI.run, av)); turnAxis(B, nh, vL, clamp(av * 0.055, -0.16, 0.16)); // poignet détendu en retard sur l'avant-bras
+  const wm = clamp(TI.mov, 0, 1), wi = i * 2;
+  spring(ph.wr, wi, -wm * (0.132 + 0.028 * Math.tanh((a + 0.06) / 0.25)), 16, 1, dt); // le poignet suit l'avant-bras avec retard
+  turnAxis(B, nu, vL, -a - sp + 0.042 * wm * (1 - TI.run)); turnAxis(B, nl, vL, -elbowOf(a, TI.run, av, TI.mov)); turnAxis(B, nh, vL, clamp(ph.wr[wi], -0.17, 0.17)); // poignet détendu de 5 à 10° en marche
   if (!mine) return;
   vT.copy(I.T); if (I.two) vT.addScaledVector(vL, side * 0.09); // à deux mains : côte à côte
   B.b[nu].getWorldPosition(vA); vA.subVectors(vT, vA).normalize(); vT.addScaledVector(vA, -0.075 * D.sc); // c'est la paume, pas le poignet, qui touche
