@@ -1975,9 +1975,10 @@ Object.assign(EXPORTS, {
   relief_flats: 'GROUND DISCS natural levelOf flatsAt' });
 // <<< replats du relief
 // >>> lumières : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('flame_light'); ALL.push('flame_light');
+CORE.push('flame_light', 'win_light'); ALL.push('flame_light', 'win_light');
 Object.assign(EXPORTS, {
-  flame_light: 'FLAME SLOT flicker pickFlames pickGlows' });
+  flame_light: 'FLAME SLOT flicker pickFlames pickGlows',
+  win_light: 'panesOf winGlows' });
 // <<< lumières
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -10038,7 +10039,7 @@ await test('Atlas du décor : chaque .glb du décor dit sa matière (_SURF : cas
   const sh = (o) => { const m = G.patchDarkDioramaMaterial(new THREE.MeshStandardMaterial(), o), s = { uniforms: {}, vertexShader: '#include <project_vertex>', fragmentShader: '#include <color_fragment>\n#include <normal_fragment_maps>\n#include <opaque_fragment>' }; m.onBeforeCompile(s, {}); return [s, m.customProgramCacheKey()]; };
   const [on, k1] = sh({ build: true, decor: true }), [off, k0] = sh({ build: true });
   assert(k1 !== k0 && on.uniforms.uDecorOn && /attribute vec4 _surf/.test(on.vertexShader) && /decorTap\(d_c/.test(on.fragmentShader) && !/uDecor|_surf/.test(off.fragmentShader + off.vertexShader), 'le shader lit l\'atlas quand le modèle le porte, et lui seul');
-  assert(/h21\(floor\(vDo/.test(on.fragmentShader) && !/h21\(floor\(vDo/.test(sh({ decor: true })[0].fragmentShader), 'la nuit, une maison veille ou dort ; une lanterne brûle toujours');
+  assert(/d_m = floor\(mod\(dot\(floor\(vDo/.test(on.fragmentShader) && !/floor\(vDo/.test(sh({ decor: true })[0].fragmentShader), 'la nuit, une maison veille ou dort ; une lanterne brûle toujours');
 });
 
 await test('Formes : ce qu\'on voit est ce qui bloque et ce qui se grimpe — toute case fermée porte un modèle, une arche se passe, un tronc se longe, chaque prise vient du .glb', async () => {
@@ -20344,6 +20345,32 @@ await test('Lumières : tout ce qui éclaire fait de la lumière — lanternes, 
   assert(jump < 0.06, 'vingt lanternes dans une rue, le héros marche : aucune ne s\'allume ni ne s\'éteint d\'un coup (saut ' + jump.toFixed(3) + ')');
   const fi = await src('gfx_fire'), st = /const STATIC = \{([^}]*)\}/.exec(await src('light'))[1].match(/\w+(?=: \[)/g), an = /FIRE_ANCHORS = Object\.freeze\(\{([\s\S]*?)\}\);/.exec(fi)[1];
   for (const k of st) assert(new RegExp('\\b' + k + ': \\[').test(an), 'éclaire dans les règles (light.js) mais pas à l\'écran : ' + k); assert(st.length >= 5 && /lampLight\(vWP, vWN\)/.test(await src('gfx_materials')) && /pickGlows\(/.test(await src('gfx_lighting')), 'lumière légère branchée');
+});
+await test('Lumières : une fenêtre qui veille éclaire le sol devant elle, une façade éteinte jamais', async () => {
+  const FL = M.flame_light, WL = M.win_light, W = FL.FLAME.win, fac = FL.pickGlows.facade, CARD = [[1, 0], [-1, 0], [0, 1], [0, -1]]; let lit = 0, tot = 0;
+  for (let x = -40; x < 40; x += 3) for (let z = -40; z < 40; z += 3) for (const [nx, nz] of CARD) { const h = fac(x * 2, z * 2, nx, nz); assert(h > 0 && h < 1 && h === fac(x * 2 + 0.2, z * 2 + 0.3, nx * 0.98, nz * 0.9 + 0.05), 'même pièce, même façade : même tirage'); tot++; if (h >= W.lit) lit++; }
+  assert(lit / tot > 0.5 && lit / tot < 0.68, 'six façades sur dix veillent : ' + (lit / tot).toFixed(2));
+  const dt = await src('gfx_decor_tex'); assert(dt.includes('pickGlows.facade.glsl') && !/d_h = [^\n]*h21\(/.test(dt) && /mod\(/.test(fac.glsl) && !/sin\(/.test(fac.glsl), 'le shader des vitres tire la façade par le même calcul, entier et sans sinus');
+  const P = [], N = [], S = [], attr = (A) => ({ count: A.length, getX: (i) => A[i][0], getY: (i) => A[i][1], getZ: (i) => A[i][2] }), IX = [], geo = { get index() { return attr(IX.map((i) => [i])); }, getAttribute: (k) => ({ position: attr(P), normal: attr(N), _surf: attr(S) })[k] };
+  const quad = (a0, a1, y0, y1, d, n, s = 17) => { const b = P.length; IX.push(b, b + 1, b + 2, b, b + 2, b + 3); for (const [a, y] of [[a0, y0], [a1, y0], [a1, y1], [a0, y1]]) { P.push(n[0] ? [d, y, a] : n[1] ? [a, d, y] : [a, y, d]); N.push(n); S.push([s, 40000, 0]); } };
+  quad(-2, -1.75, 1.1, 1.8, 2.9, [0, 0, 1]); quad(1.4, 2, 1.1, 1.8, 2.9, [0, 0, 1]); quad(-1.65, -1.4, 1.1, 1.8, 2.9, [0, 0, 1]); // façade sud : une fenêtre à deux carreaux, une autre à 3 m
+  quad(-0.3, 0.3, 3.6, 4.2, 2.9, [0, 0, 1]); quad(-1, 1, -1, 1, 4.9, [0, 1, 0]); quad(-2.9, 2.9, 0, 2.6, 2.9, [0, 0, 1], 3); quad(-0.3, 0.3, 1.1, 1.8, 2.9, [1, 0, 0]); // à l'étage, lucarne du toit, mur : rien ; façade est : une fenêtre
+  const L = WL.panesOf(geo), row = (i) => Array.from(L.slice(i * 6, i * 6 + 6)).map((v) => +v.toFixed(3)); assert(L.length === 18 && WL.panesOf(geo) === L, 'trois fenêtres au rez-de-chaussée, comptées une fois : ' + L.length / 6);
+  const a = row(0); assert(a[0] === -1.7 && a[1] === 1.45 && Math.abs(a[2] - (2.9 - W.back)) < 1e-3 && a[4] === 1 && a[5] > 0.25 && a[5] < W.weak, 'carreaux réunis, source derrière la vitre (le mur ne s\'éclaire pas, le sol oui) : ' + a);
+  let some = 0, none = 0; for (let k = 0; k < 60; k++) for (const turn of [0, 1]) {
+    const ox = k * 6 - 170, oz = k * 14 - 300, e = turn ? [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, ox, 3, oz, 1] : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ox, 3, oz, 1], got = [];
+    const n = WL.winGlows(geo, e, (x, y, z, f) => got.push([x, y, z, f])), south = fac(ox, oz, turn ? 1 : 0, turn ? 0 : 1) >= W.lit, east = fac(ox, oz, turn ? 0 : 1, turn ? -1 : 0) >= W.lit;
+    assert(n === got.length && n === (south ? 2 : 0) + (east ? 1 : 0), 'seules les façades que le shader allume éclairent : ' + [ox, oz, turn, n]); if (south) some++; else none++;
+    for (const g of got) assert(Math.abs(g[1] - 4.45) < 1e-6 && Math.hypot(g[0] - ox, g[2] - oz) < 3.2 && g[3] < W.weak, 'à hauteur de fenêtre, au pied de sa maison : ' + g);
+  }
+  assert(some > 20 && none > 20, 'des façades veillent, d\'autres non : ' + [some, none]);
+  const O = new Float32Array(8 * 4), G = new Float32Array(128 * 4), none3 = new Float32Array(3), S0 = new Float32Array(FL.SLOT), key = (c) => { const m = {}; for (let i = 0; i < c; i++) m[O[i * 4] + ',' + O[i * 4 + 2]] = O[i * 4 + 3]; return m; };
+  for (let j = 0; j < 8; j++) G.set([Math.cos(j + 1) * (3 + j * 0.5), 1.4, Math.sin(j + 1) * (3 + j * 0.5), 0.3], j * 4); G.set([5, 2, 0, 0.6], 32); let c = FL.pickGlows(O, 6, G, 9, none3, 0, S0, 0, 0, 0, 1), m = key(c);
+  assert(c >= 4 && m['5,0'] > 0.55, 'cinq fenêtres plus proches qu\'elle n\'éteignent pas la lanterne de la rue : ' + JSON.stringify(m));
+  for (let j = 0; j < 40; j++) G.set([j * 1.1 - 4, 1.4, 4 + (j % 2), j % 5 ? 0.3 : 0.6], j * 4); let prev = null, jump = 0;
+  for (let x = 0; x < 36; x += 0.05) { c = FL.pickGlows(O, 6, G, 40, none3, 0, S0, 0, x, 0, 1); m = key(c); if (prev) for (const k of new Set([...Object.keys(m), ...Object.keys(prev)])) jump = Math.max(jump, Math.abs((m[k] || 0) - (prev[k] || 0))); prev = m; }
+  assert(jump < 0.06, 'fenêtres et lanternes mêlées, le héros marche : rien ne s\'allume d\'un coup (saut ' + jump.toFixed(3) + ')');
+  assert(/winGlows\(/.test(await src('gfx_town')) && /gc < 128/.test(await src('gfx_fire')) && /an\[5\] \|\| 1024/.test(await src('gfx_fire')) && WL.winGlows.reach2 === 300, 'les maisons posées par lots donnent leurs fenêtres à la lumière légère');
 });
 // <<< tests lumières
 const ok = results.filter((r) => r[0]).length;

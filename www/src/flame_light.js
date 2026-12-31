@@ -11,7 +11,11 @@ export const FLAME = Object.freeze({
   lit: [23, 21], held: [10, 36], dim: [13, 29], // candelas = a + b × nuit : feu, torche en main, œil qui s'habitue (lueur froide, haute et large)
   up: 3, down: 4, // fondus (1/s) : une lampe qui change de feu s'éteint puis se rallume, jamais d'un coup
   keep: 1.5, // m : un feu qui a bougé de moins que ça entre deux images est le même (torche portée)
-  soft: 8, softR: 14 // lumière légère : sources éclairées à la fois, et m où elle finit (à 14 m il n'en reste presque rien)
+  soft: 8, softR: 14, // lumière légère : sources éclairées à la fois, et m où elle finit (à 14 m il n'en reste presque rien)
+  // fenêtres qui veillent (win_light.js) : lit = part des façades éteintes ; force = f[0] + f[1] × m² de vitre, f[2] au plus ; back : m derrière la vitre (le sol
+  // s'éclaire, le mur presque pas) ; sill : m au-dessus de l'appui ; top : plus haut, l'étage n'éclaire pas la rue ; gap : m entre deux carreaux d'une même fenêtre ;
+  // weak, yield : une source sous weak compte comme yield fois plus loin (en distance²) : elle cède sa place à la lanterne et finit plus près
+  win: Object.freeze({ lit: 0.4, f: Object.freeze([0.2, 0.25, 0.36]), back: 0.3, sill: 0.5, top: 3.2, gap: 0.6, weak: 0.38, yield: 3 })
 });
 export const SLOT = 6; // par lampe : x y z, fondu 0..1, cible 0|1, poids de distance 0..1
 
@@ -58,7 +62,7 @@ const _gd = new Float64Array(10), _gi = new Int16Array(10);
 // avant de sortir du lot (la suivante en distance, ou FLAME.far) : rien ne s'allume ni ne s'éteint d'un coup. Rend leur nombre.
 export function pickGlows(out, max, glows, gc, fires, fc, S, n, fx, fz, dusk = 1) {
   const far2 = FLAME.far * FLAME.far, keep2 = FLAME.keep * FLAME.keep; let c = 0; _gn = 0;
-  if (dusk > 0.01) for (let j = 0; j < gc; j++) gput(glows[j * 4] - fx, glows[j * 4 + 2] - fz, j, glows[j * 4 + 3] * dusk, max, far2);
+  if (dusk > 0.01) for (let j = 0; j < gc; j++) { const w = glows[j * 4 + 3]; gput(glows[j * 4] - fx, glows[j * 4 + 2] - fz, j, w * dusk, max, far2, w < FLAME.win.weak ? FLAME.win.yield : 1); }
   for (let j = 0; j < fc; j++) { // un feu : ce que sa lampe ne donne pas (elle monte, elle baisse, ou il n'en a pas)
     let f = 1; for (let i = 0; i < n; i++) { const o = i * SLOT, dx = S[o] - fires[j * 3], dy = S[o + 1] - fires[j * 3 + 1], dz = S[o + 2] - fires[j * 3 + 2]; if (S[o + 3] > 0 && dx * dx + dy * dy + dz * dz < keep2) { f = 1 - S[o + 3] * S[o + 3]; break; } }
     if (f > 0.004) gput(fires[j * 3] - fx, fires[j * 3 + 2] - fz, 256 + j, f, max, far2);
@@ -71,8 +75,14 @@ export function pickGlows(out, max, glows, gc, fires, fc, S, n, fx, fz, dusk = 1
   return c;
 }
 let _gn = 0; const _gf = new Float64Array(10);
-function gput(dx, dz, id, f, max, far2) { // garde les max + 1 plus proches, triées (la dernière donne le bord du lot)
-  const d = dx * dx + dz * dz; if (d > far2) return; if (_gn > max) { if (d >= _gd[max]) return; } else _gn++;
+function gput(dx, dz, id, f, max, far2, w = 1) { // garde les max + 1 plus proches, triées (la dernière donne le bord du lot)
+  const d = (dx * dx + dz * dz) * w; if (d > far2) return; if (_gn > max) { if (d >= _gd[max]) return; } else _gn++;
   let k = _gn - 1; while (k > 0 && _gd[k - 1] > d) { _gd[k] = _gd[k - 1]; _gi[k] = _gi[k - 1]; _gf[k] = _gf[k - 1]; k--; } _gd[k] = d; _gi[k] = id; _gf[k] = f;
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Une façade veille ou non : le même tirage que le shader des vitres (gfx_decor_tex.glow), au bit près : rien que des entiers, pas de sinus
+// (un sinus ne se refait pas hors de la carte graphique). ox, oz : pied de la pièce qui porte la vitre ; nx, nz : normale monde de la façade.
+// Rend d_h dans ]0, 1[ : veille si d_h >= FLAME.win.lit (6 façades sur 10), et d_h donne aussi sa teinte et sa force à la vitre.
+const imod = (x, y) => ((x % y) + y) % y;
+pickGlows.facade = (ox, oz, nx, nz) => { const k = imod(Math.floor(Math.fround(ox) * 2) * 37 + Math.floor(Math.fround(oz) * 2) * 61 + Math.floor(nx * 1.4 + 0.5) * 17 + Math.floor(nz * 1.4 + 0.5) * 29, 101); return (imod(k * k * 11 + k * 29 + 3, 97) + 0.5) / 97; };
+pickGlows.facade.glsl = 'float d_m = floor(mod(dot(floor(vDo * 2.), vec2(37., 61.)) + dot(floor(vWN.xz * 1.4 + .5), vec2(17., 29.)) + .5, 101.)), d_h = (floor(mod(d_m * d_m * 11. + d_m * 29. + 3.5, 97.)) + .5) / 97.;';

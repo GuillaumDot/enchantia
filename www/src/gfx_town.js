@@ -26,7 +26,7 @@ import { wallKey } from './rampart.js';
 import { wallsOf } from './gate_frame.js';
 import { heart } from './settle_halls.js';
 import { thingAt } from './thing_at.js';
-import { shadowMerge } from './gfx_shadow.js'; import { lotGeo } from './gfx_send.js'; import { sleepWhenHidden } from './gfx_passes.js';
+import { shadowMerge } from './gfx_shadow.js'; import { lotGeo } from './gfx_send.js'; import { winGlows } from './win_light.js'; import { sleepWhenHidden } from './gfx_passes.js';
 
 const C = 2;
 const SMALL = /int_|prop_|fence|tomb|wood|laundry|hay|anvil|mushroom|boat|banner|sign/;
@@ -149,9 +149,11 @@ function batch(ctx, rec, key, root) { // un groupe par voisinage, une ombre par 
     const g = new THREE.Group();
     for (const o of ms.concat(sh.fused)) {
       const im = new THREE.InstancedMesh(lotGeo(o.geometry), o.material, list.length); im.castShadow = im.receiveShadow = true;
+      const wl = ctx.fireFx && HOUSE.test(key) && o.name !== 'ombre' && o.geometry.getAttribute('_surf');
       if (!sh.own.has(o)) { im.layers.mask = o.layers.mask; if (o.name === 'ombre') { im.name = 'ombre'; im.receiveShadow = false; im.userData.noGrip = 1; } else im.castShadow = false; }
       list.forEach((p, i) => {
         im.setMatrixAt(i, footOf.mat(_m, p, p.sx, key.startsWith('pillar') ? p.sx : p.sy || 1, p.sz, o.matrixWorld)); // cisaillé : le rempart suit la pente
+        if (wl) winGlows(o.geometry, _m.elements, (x, y, z, f) => { const a = { position: { x, y, z }, rotation: { y: 0 } }; (rec.lamps || (rec.lamps = [])).push(a); ctx.fireFx.sp.push({ a, an: [0, 0, 0, 0, f, winGlows.reach2] }); }); // ses fenêtres qui veillent éclairent le sol (win_light.js)
         if (p.pi >= 0) { let e = rec.mv.get(p.pi); if (!e) rec.mv.set(p.pi, e = { a: null, parts: [], p, key }); e.parts.push({ im, i, w: o.matrixWorld }); }
         if (p.lot) { const L = ctx.lotInst || (ctx.lotInst = new Map()); let e = L.get(p.lot); if (!e) { L.set(p.lot, e = { x: p.x * C, z: p.y * C, parts: [], cut: false }); rec.lots.push(p.lot); } e.parts.push({ im, i, m: _m.clone(), k: key }); } // instance masquable (maison ouverte en coupe)
       });
