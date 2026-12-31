@@ -107,9 +107,13 @@ def add_down_shadow(h: np.ndarray, strength: float = 0.35, shifts=(1, 2, 3)) -> 
     return -strength * sh
 
 
+HEIGHTS = []
+
+
 def finalize_case(h: np.ndarray, shade_extra: np.ndarray, target_std: float, norm_strength: float) -> np.ndarray:
     """Construit une case 256x256 RGB à partir de la carte de hauteur h (208x208)."""
     h_n = (h - h.mean()) / (h.std() + 1e-9)
+    HEIGHTS.append(h_n.astype(np.float32))  # essai Nanite : relief de chaque case, pour le déplacement (scripts/nanite/build.mjs)
     # Normales exactes depuis h_n (+X droite, +Y HAUT => +dH/drow)
     dh_dx = (np.roll(h_n, -1, axis=1) - np.roll(h_n, 1, axis=1)) * 0.5
     dh_dy = (np.roll(h_n, -1, axis=0) - np.roll(h_n, 1, axis=0)) * 0.5
@@ -543,5 +547,9 @@ def build_atlas(out_path: Path) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="www/textures/decor/atlas_decor.webp")
+    ap.add_argument("--heights", default="", help="écrit aussi les 16 reliefs 208x208 (float32) dans ce fichier")
     args = ap.parse_args()
     build_atlas(Path(args.out))
+    if args.heights:
+        assert len(HEIGHTS) == 16, len(HEIGHTS)
+        np.stack(HEIGHTS).tofile(args.heights)
