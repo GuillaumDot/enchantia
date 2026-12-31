@@ -1,5 +1,5 @@
 // www/src/gfx_lighting.js — Air de chaque pays interpolé (zone_air.js : une ligne par variante), cycle 24 h à 4 clés, ACES + PMREM ciel, budget lumières fixe (1 Dir + 1 Hemi + pool 4/6 Point).
-import { FLAME, SLOT, flicker, pickFlames } from './flame_light.js';
+import { FLAME, SLOT, flicker, pickFlames, pickGlows } from './flame_light.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { stepWater22 } from './gfx_water22.js';
@@ -146,7 +146,11 @@ function stepPointLights(ctx, L, dt) { // la flamme du héros + les feux les plu
     const p = P[i], o = (i - 1) * SLOT, k = S[o + 3] * S[o + 5], sd = i * 1.7; p.color.setHex(FLAME.fire);
     if (k <= 0.002) { p.intensity = 0; continue; }
     p.position.set(S[o] + Math.sin(t * 5.1 + sd) * 0.05, S[o + 1] + FLAME.rise + Math.sin(t * 6.7 + sd * 2.1) * 0.04, S[o + 2] + Math.cos(t * 4.3 + sd) * 0.05); // la flamme danse : les ombres propres bougent avec elle
-    p.intensity = (FLAME.lit[0] + night * FLAME.lit[1]) * k * k * flicker(t, sd);
+    p.intensity = (FLAME.lit[0] + night * FLAME.lit[1]) * S[o + 5] * S[o + 3] * S[o + 3] * flicker(t, sd);
   }
+  const U = GLOBAL_UNIFORMS, Q = U.uLamp.value, O = L.glow || (L.glow = new Float32Array(8 * 4)), cd = (FLAME.lit[0] + night * FLAME.lit[1]) / Math.PI; // toutes les autres sources proches : lumière légère (gfx_materials lampLight)
+  const gn = pickGlows(O, L.tier > 0 ? FLAME.soft : FLAME.soft - 2, ctx.glows, ctx.glowCount | 0, ctx.fires, ctx.fireCount | 0, S, n - 1, f.x, f.z, U.uWindowGlow.value);
+  for (let i = 0; i < gn; i++) Q[i].set(O[i * 4], O[i * 4 + 1] + FLAME.rise * 0.4, O[i * 4 + 2], O[i * 4 + 3] * cd * flicker(t, O[i * 4] * 1.3 + O[i * 4 + 2] * 0.7, 0.07));
+  U.uLampN.value = gn; U.uLampCol.value.setHex(FLAME.fire);
   const F = ctx.flash; if (F && F.t > 0) { F.t -= dt; const p = P[n - 1], k = Math.max(0, F.t / F.d); p.position.set(F.x, F.y, F.z); p.color.setHex(F.hex); p.intensity = F.k * k * k; } // éclat bref (coup décisif, sort) : la dernière lampe, prêtée (sf_stage.flashAt)
 }

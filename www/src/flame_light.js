@@ -10,7 +10,8 @@ export const FLAME = Object.freeze({
   rise: 1, // m au-dessus du pied de la flamme : la lampe éclaire le sol autour, pas seulement les murs
   lit: [23, 21], held: [10, 36], dim: [13, 29], // candelas = a + b × nuit : feu, torche en main, œil qui s'habitue (lueur froide, haute et large)
   up: 3, down: 4, // fondus (1/s) : une lampe qui change de feu s'éteint puis se rallume, jamais d'un coup
-  keep: 1.5 // m : un feu qui a bougé de moins que ça entre deux images est le même (torche portée)
+  keep: 1.5, // m : un feu qui a bougé de moins que ça entre deux images est le même (torche portée)
+  soft: 8, softR: 14 // lumière légère : sources éclairées à la fois, et m où elle finit (à 14 m il n'en reste presque rien)
 });
 export const SLOT = 6; // par lampe : x y z, fondu 0..1, cible 0|1, poids de distance 0..1
 
@@ -49,5 +50,29 @@ export function pickFlames(S, n, fires, fc, fx, fz, dt) {
   }
   for (let i = 0; i < n; i++) { const o = i * SLOT; S[o + 3] = S[o + 4] ? Math.min(1, Math.max(S[o + 3], 1e-4) + dt * F.up) : Math.max(0, S[o + 3] - dt * F.down); if (S[o + 3] > 0) lit++; }
   return lit;
+}
+const _gd = new Float64Array(10), _gi = new Int16Array(10);
+// Lumière légère : TOUT ce qui éclaire fait de la lumière, même sans lampe du moteur (3 à 5 pour tout un bourg). out = Float32Array(max × 4)
+// [x y z force] des max sources les plus proches : les lueurs calmes (lanternes, chandeliers : glows = x y z force, × dusk, éteintes le jour)
+// et les feux, pour la part que leur lampe ne donne pas (1 - fondu² : le relais d'une lampe à l'autre ne se voit pas). Une source baisse
+// avant de sortir du lot (la suivante en distance, ou FLAME.far) : rien ne s'allume ni ne s'éteint d'un coup. Rend leur nombre.
+export function pickGlows(out, max, glows, gc, fires, fc, S, n, fx, fz, dusk = 1) {
+  const far2 = FLAME.far * FLAME.far, keep2 = FLAME.keep * FLAME.keep; let c = 0; _gn = 0;
+  if (dusk > 0.01) for (let j = 0; j < gc; j++) gput(glows[j * 4] - fx, glows[j * 4 + 2] - fz, j, glows[j * 4 + 3] * dusk, max, far2);
+  for (let j = 0; j < fc; j++) { // un feu : ce que sa lampe ne donne pas (elle monte, elle baisse, ou il n'en a pas)
+    let f = 1; for (let i = 0; i < n; i++) { const o = i * SLOT, dx = S[o] - fires[j * 3], dy = S[o + 1] - fires[j * 3 + 1], dz = S[o + 2] - fires[j * 3 + 2]; if (S[o + 3] > 0 && dx * dx + dy * dy + dz * dz < keep2) { f = 1 - S[o + 3] * S[o + 3]; break; } }
+    if (f > 0.004) gput(fires[j * 3] - fx, fires[j * 3 + 2] - fz, 256 + j, f, max, far2);
+  }
+  const edge = _gn > max ? _gd[max] : far2;
+  for (let k = 0; k < _gn && k < max; k++) {
+    const id = _gi[k], fire = id >= 256, j = fire ? (id - 256) * 3 : id * 4, A = fire ? fires : glows, f = _gf[k] * (1 - smooth(edge * 0.5, edge, _gd[k])); if (f < 0.004) continue;
+    out[c * 4] = A[j]; out[c * 4 + 1] = A[j + 1]; out[c * 4 + 2] = A[j + 2]; out[c * 4 + 3] = f; c++;
+  }
+  return c;
+}
+let _gn = 0; const _gf = new Float64Array(10);
+function gput(dx, dz, id, f, max, far2) { // garde les max + 1 plus proches, triées (la dernière donne le bord du lot)
+  const d = dx * dx + dz * dz; if (d > far2) return; if (_gn > max) { if (d >= _gd[max]) return; } else _gn++;
+  let k = _gn - 1; while (k > 0 && _gd[k - 1] > d) { _gd[k] = _gd[k - 1]; _gi[k] = _gi[k - 1]; _gf[k] = _gf[k - 1]; k--; } _gd[k] = d; _gi[k] = id; _gf[k] = f;
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

@@ -10,8 +10,9 @@ import { groundSmooth } from './loco.js';
 
 const EM = 8, PER = [5, 16, 7, 1]; // émetteurs max ; flammes, braises, fumée, halo par émetteur
 export const FIRE_ANCHORS = Object.freeze({ // point d'émission glTF (RAPPORT_ENV §9) + échelle de flamme
-  campfire_01: [0, 0.3, 0, 1], torch_wall: [0, 0.64, 0.4, 0.42], brazier_ruin: [0.02, 1.35, 0, 0.8]
-});
+  campfire_01: [0, 0.3, 0, 1], torch_wall: [0, 0.64, 0.4, 0.42], brazier_ruin: [0.02, 1.35, 0, 0.8], prop_brazier: [0, 1.02, 0, 0.7],
+  prop_lantern: [0, 0.8, 0, 0, 0.6], int_candelabra: [0, 1.7, 0, 0, 0.5] // 5e valeur : lueur calme, sans flamme dessinée (force, en part d'un feu) : lumière légère (flame_light.pickGlows)
+}); // tout décor qui éclaire dans les règles (light.js STATIC) éclaire ici : un test l'impose
 
 const VS = `uniform float uTime; uniform vec4 uEm[${EM}]; uniform float uLife[${EM}]; uniform vec2 uWindVec; attribute vec2 aC; attribute vec3 aD;
 varying vec2 vUv; varying float vK, vT, vS, vL;
@@ -118,7 +119,7 @@ export function createFire(ctx) {
   const F = { em, life: U.uLife.value, flames, smoke, sp, pool: [], cand: new Float32Array(64 * 6), used: new Uint8Array(64), nc: 0, ember: texOf('./textures/tex_ember_ash_albedo.webp') };
   const fill = (m) => { for (let i = 0; i < EM; i++) { const o = m && !m.userData.procedural ? (i ? m.clone(true) : m) : procLogs(); o.visible = false; emberize(o, F.ember); ctx.scene.add(o); F.pool.push(o); } };
   loadAsset('prop_firepit_active').then((m) => (m && !m.userData.procedural ? fill(m) : loadAsset('campfire_01').then(fill))); // foyer v22.2, sinon l'ancien modèle, sinon les bûches
-  ctx.fireFx = F;
+  ctx.fireFx = F; F.anchors = FIRE_ANCHORS;
   return F;
 }
 
@@ -134,13 +135,14 @@ function elemOne(f) { // feux du moteur hors des feux de camp (herbe, broussaill
 export function stepFire(ctx) { // après updateSetPieces (Y des décors résolu) ; 8 feux les plus proches de la caméra
   const F = ctx.fireFx; if (!F) return 0;
   const f = ctx.focus, fires = ctx.fires, base = ctx.fireBase | 0, C = F.cand, s = ctx.state;
-  const W = ctx.twin && ctx.twin.on ? null : ctx.below, off = (x, z) => W && !(x > W.x0 && x < W.x1 && z > W.z0 && z < W.z1); let n = 0, fc = base; // à la cave : aucun feu du dehors
+  const W = ctx.twin && ctx.twin.on ? null : ctx.below, off = (x, z) => W && !(x > W.x0 && x < W.x1 && z > W.z0 && z < W.z1); let n = 0, fc = base, gc = 0; const G = ctx.glows || (ctx.glows = new Float32Array(48 * 4)); // à la cave : aucun feu du dehors
   for (let j = 0; j < base && n < 64; j++, n++) { C[n * 6] = fires[j * 3]; C[n * 6 + 1] = fires[j * 3 + 1] - 0.2; C[n * 6 + 2] = fires[j * 3 + 2]; C[n * 6 + 3] = 1; C[n * 6 + 4] = 1; C[n * 6 + 5] = lifeAt(s, fires[j * 3], fires[j * 3 + 2]); if (off(fires[j * 3], fires[j * 3 + 2])) C[n * 6 + 1] = -99; }
   const wf = s && s.wt && s.wt.fires; if (wf && wf.size) { ELEM.F = F; ELEM.f = f; ELEM.h = ctx.hmap; ELEM.n = n; ELEM.base = n; wf.forEach(elemOne); n = ELEM.n; }
   for (const q of F.sp) { // q.life : un feu qu'on a laissé mourir (foyer détruit : gfx_foyer.js) ; absent : plein feu
     if (n >= 64) break; const a = q.a, an = q.an, lf = q.life ?? 1;
     const r = a.rotation.y, cs = Math.cos(r), sn = Math.sin(r), x = a.position.x + an[0] * cs + an[2] * sn, z = a.position.z - an[0] * sn + an[2] * cs, y = a.position.y + an[1];
-    if (off(x, z)) continue; C[n * 6] = x; C[n * 6 + 1] = y; C[n * 6 + 2] = z; C[n * 6 + 3] = an[3]; C[n * 6 + 4] = 0; C[n * 6 + 5] = lf; n++;
+    if (off(x, z)) continue; if (an[4]) { const dx = x - f.x, dz = z - f.z; if (gc < 48 && y > -40 && dx * dx + dz * dz < 1024) { G[gc * 4] = x; G[gc * 4 + 1] = y; G[gc * 4 + 2] = z; G[gc * 4 + 3] = an[4] * lf; gc++; } continue; }
+    C[n * 6] = x; C[n * 6 + 1] = y; C[n * 6 + 2] = z; C[n * 6 + 3] = an[3]; C[n * 6 + 4] = 0; C[n * 6 + 5] = lf; n++;
     const dx = x - f.x, dz = z - f.z; // décors allumés proches -> lumière / braises / son
     if (lf > 0.2 && fc < 32 && dx * dx + dz * dz < 1600) { fires[fc * 3] = x; fires[fc * 3 + 1] = y + 0.2; fires[fc * 3 + 2] = z; fc++; }
   }
@@ -149,7 +151,7 @@ export function stepFire(ctx) { // après updateSetPieces (Y des décors résolu
     if (off(lp[j * 4], lp[j * 4 + 2])) { n--; continue; } C[n * 6] = lp[j * 4]; C[n * 6 + 1] = lp[j * 4 + 1]; C[n * 6 + 2] = lp[j * 4 + 2]; C[n * 6 + 3] = lp[j * 4 + 3]; C[n * 6 + 4] = 0; C[n * 6 + 5] = 1;
     if ((j || !ctx.lampHero) && fc < 32) { fires[fc * 3] = lp[j * 4]; fires[fc * 3 + 1] = lp[j * 4 + 1]; fires[fc * 3 + 2] = lp[j * 4 + 2]; fc++; }
   }
-  ctx.fireCount = fc; F.nc = n;
+  ctx.fireCount = fc; ctx.glowCount = gc; F.nc = n;
   let pi = 0; F.used.fill(0); // sélection des EM plus proches (< 55 m)
   for (let i = 0; i < EM; i++) {
     let best = -1, bd = 3025;

@@ -1977,7 +1977,7 @@ Object.assign(EXPORTS, {
 // >>> lumières : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('flame_light'); ALL.push('flame_light');
 Object.assign(EXPORTS, {
-  flame_light: 'FLAME SLOT flicker pickFlames' });
+  flame_light: 'FLAME SLOT flicker pickFlames pickGlows' });
 // <<< lumières
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -20332,6 +20332,18 @@ await test('Lumières : une flamme vacille sans rythme, sa lampe ne saute pas d\
   assert(at(far) === '6,3' && dark < 0.08 && k(far) < 0.1, 'puis elle se rallume, de zéro, sur le feu qui attendait : ' + [at(far), dark, k(far)]);
   const T = new Float32Array(FL.SLOT), one = new Float32Array([26, 1, 0]); for (let i = 0; i < 20; i++) FL.pickFlames(T, 1, one, 1, 0, 0, 0.1); assert(T[3] === 1 && T[5] > 0.2 && T[5] < 0.8, 'un feu lointain baisse avant de perdre sa lampe : ' + T[5]);
   const li = await src('gfx_lighting'); assert(/pickFlames\(/.test(li) && /FLAME\.decay/.test(li) && !/PointLight\([^)]*, 14, 1\.7\)/.test(li), 'gfx_lighting éclaire par flame_light');
+});
+await test('Lumières : tout ce qui éclaire fait de la lumière — lanternes, braseros et feux sans lampe, sans rien qui s\'allume d\'un coup', async () => {
+  const FL = M.flame_light, n = 3, S = new Float32Array(n * FL.SLOT), O = new Float32Array(8 * 4), fires = new Float32Array(32 * 3), glows = new Float32Array(48 * 4), key = (c) => { const m = {}; for (let i = 0; i < c; i++) m[O[i * 4] + ',' + O[i * 4 + 2]] = O[i * 4 + 3]; return m; };
+  for (let j = 0; j < 5; j++) fires.set([3 + j * 4, 1, 0], j * 3); for (let j = 0; j < 4; j++) glows.set([-3 - j * 5, 0.8, 2, 0.4], j * 4); for (let i = 0; i < 12; i++) FL.pickFlames(S, n, fires, 5, 0, 0, 0.1);
+  let c = FL.pickGlows(O, 8, glows, 4, fires, 5, S, n, 0, 0, 1), m = key(c); assert(c === 6 && m['-3,2'] > 0.39 && m['-18,2'] > 0.39, 'les quatre lanternes éclairent : ' + JSON.stringify(m)); glows.set([-27, 0.8, 0, 0.4], 16); FL.pickGlows(O, 8, glows, 5, fires, 0, S, 0, 0, 0, 1); assert(O[4 * 4 + 3] > 0.01 && O[4 * 4 + 3] < 0.2, 'au loin elle baisse avant de s\'éteindre : ' + O[19]); c = FL.pickGlows(O, 8, glows, 4, fires, 5, S, n, 0, 0, 1); m = key(c);
+  assert(m['15,0'] > 0.9 && m['19,0'] > 0.9 && !('3,0' in m) && !('7,0' in m) && !('11,0' in m), 'un feu sans lampe du moteur éclaire quand même, un feu qui a sa lampe n\'est pas compté deux fois : ' + JSON.stringify(m));
+  assert(FL.pickGlows(O, 8, glows, 4, fires, 5, S, n, 0, 0, 0) === 2, 'de jour les lanternes sont éteintes, les feux brûlent'); const T = new Float32Array(n * FL.SLOT); FL.pickFlames(T, n, fires, 5, 0, 0, 0.1); c = FL.pickGlows(O, 8, glows, 0, fires, 5, T, n, 0, 0, 1); m = key(c);
+  assert(m['3,0'] > 0.8 && m['3,0'] < 1, 'pendant que la lampe monte, la lumière légère tient le relais : ' + m['3,0']); for (let j = 0; j < 20; j++) glows.set([2 + j * 1.2, 0.8, 5, 0.4], j * 4);
+  let prev = null, jump = 0; for (let x = 0; x < 24; x += 0.05) { c = FL.pickGlows(O, 6, glows, 20, fires, 0, S, 0, x, 0, 1); assert(c <= 6, 'jamais plus que le lot'); m = key(c); if (prev) for (const k of new Set([...Object.keys(m), ...Object.keys(prev)])) jump = Math.max(jump, Math.abs((m[k] || 0) - (prev[k] || 0))); prev = m; }
+  assert(jump < 0.06, 'vingt lanternes dans une rue, le héros marche : aucune ne s\'allume ni ne s\'éteint d\'un coup (saut ' + jump.toFixed(3) + ')');
+  const fi = await src('gfx_fire'), st = /const STATIC = \{([^}]*)\}/.exec(await src('light'))[1].match(/\w+(?=: \[)/g), an = /FIRE_ANCHORS = Object\.freeze\(\{([\s\S]*?)\}\);/.exec(fi)[1];
+  for (const k of st) assert(new RegExp('\\b' + k + ': \\[').test(an), 'éclaire dans les règles (light.js) mais pas à l\'écran : ' + k); assert(st.length >= 5 && /lampLight\(vWP, vWN\)/.test(await src('gfx_materials')) && /pickGlows\(/.test(await src('gfx_lighting')), 'lumière légère branchée');
 });
 // <<< tests lumières
 const ok = results.filter((r) => r[0]).length;
