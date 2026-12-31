@@ -138,7 +138,7 @@ body.talking #hud > :not(.hud-toast) { opacity: .15; transition: opacity .35s; }
 body.talking .joy-ctx { opacity: 0; }
 /* Rien ne se recouvre : en dialogue, les boutons et le portrait s'effacent tout à fait (la réplique se pose près d'eux) et l'annonce descend au bas de la bande
    libre (--dlg-l : bord gauche de la colonne, posé par dlg_spot.js), loin du visage où se pose la réplique ; sous les ordres à l'escouade, les boutons d'action et l'indice se retirent. */
-body.talking #hud .hud-seal, body.talking #hud .hud-cluster, body.talking #hud .hud-left, body.talking #hud .hud-hero, body.talking #hud .hud-minimap { opacity: 0; }
+body.talking #hud .hud-seal, body.talking #hud .hud-cluster, body.talking #hud .hud-left, body.talking #hud .hud-hero, body.talking #hud .hud-minimap { opacity: 0 !important; }
 body.talking #toast, body.talking .hud-toast { top: auto; bottom: calc(var(--pad-b) + 8px); left: calc(var(--dlg-l, 100vw) / 2); max-width: min(60vw, 480px, calc(var(--dlg-l, 100vw) - 190px)); }
 body.talking:has(.hud-toast.on) .dlg-say:not(.pin) { margin-bottom: 54px; }
 body:has(.sq-panel:not([hidden])) #hud .hud-cluster, body:has(.sq-panel:not([hidden])) #hud .hud-hint { visibility: hidden; }
