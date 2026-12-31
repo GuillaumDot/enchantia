@@ -50,7 +50,7 @@ export function placeSay(app, dt = 0.016) {
   const tx = b.x - b.bw / 2, ty = b.y - b.bh, d = Math.hypot(tx - S.px, ty - S.py);
   if (!S.put) { S.put = 1; S.go = 0; S.px = tx; S.py = ty; } else { if (d > PIN.dead) S.go = 1; if (S.go) { const a = Math.min(1, Math.max(0, dt) * PIN.glide); S.px += (tx - S.px) * a; S.py += (ty - S.py) * a; if (d < 0.6) S.go = 0; } }
   e.style.transform = `translate3d(${S.px.toFixed(1)}px,${S.py.toFixed(1)}px,0)`;
-  b.x = S.px + b.bw / 2; b.y = S.py + b.bh; const Q = ctx.sayBox || (ctx.sayBox = {}); Q.x = b.x; Q.y = b.y; Q.bw = b.bw; Q.bh = b.bh; // les paroles des autres ne passent pas dessous (npc_barks.js)
+  b.x = S.px + b.bw / 2; b.y = S.py + b.bh; const Q = ctx.sayBox || (ctx.sayBox = {}); Q.x = b.x; Q.y = b.y + 6; Q.bw = b.bw + 20; Q.bh = b.bh + 12; // les paroles des autres ne passent pas dessous (npc_barks.js) ; une marge : elles glissent, elle aussi
   const [ax, ay, l, an] = barkSpots.tail(b); // le trait part de la bulle telle qu'elle est posée
   S.tl.style.transform = `translate(${(ax - S.px).toFixed(1)}px,${(ay - S.py).toFixed(1)}px) rotate(${an.toFixed(2)}rad) scaleX(${(l / 10).toFixed(2)})`;
 }
