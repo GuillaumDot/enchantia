@@ -142,6 +142,12 @@ body.talking #hud .hud-seal, body.talking #hud .hud-cluster, body.talking #hud .
 body.talking #toast, body.talking .hud-toast { top: auto; bottom: calc(var(--pad-b) + 8px); left: calc(var(--dlg-l, 100vw) / 2); max-width: min(60vw, 480px, calc(var(--dlg-l, 100vw) - 190px)); }
 body.talking:has(.hud-toast.on) .dlg-say:not(.pin) { margin-bottom: 54px; }
 body:has(.sq-panel:not([hidden])) #hud .hud-cluster, body:has(.sq-panel:not([hidden])) #hud .hud-hint { visibility: hidden; }
+/* Le lieu où se tient le héros, à droite de l'heure (here.js) : un nom, sans cadre, hors du bandeau (la boussole ne bouge pas quand il change) ;
+   il s'arrête avant le Sceau. Un nom neuf s'allume un instant : c'est toute l'annonce. */
+.hud-here { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 8px; max-width: calc(50vw - 50% - var(--pad-r) - 84px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 13px/1.25 var(--fell); letter-spacing: .03em; color: #e6d6ae; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.85); pointer-events: none; }
+.hud-here:empty { display: none; } body.diorama .hud-here { margin-left: -24px; max-width: calc(50vw - 50% - var(--pad-r) - 52px); }
+@media (prefers-reduced-motion: no-preference) { .hud-here.in { animation: hereIn 2.8s ease-out; } @keyframes hereIn { 0% { opacity: 0; color: #ffe9a8; } 20%, 60% { opacity: 1; color: #ffe9a8; } } }
 .hud-portrait.live .pp-face { background-size: cover; }
 .bd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; align-content: start; }
 .bd-card { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 9px 11px; border: 1px solid rgba(201,164,92,.28); border-radius: 6px; background: var(--tx-cuir, none) 0 0 / 128px, linear-gradient(#211810, #150f0a); background-blend-mode: soft-light, normal; }
