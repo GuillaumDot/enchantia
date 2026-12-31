@@ -187,7 +187,7 @@ MODULES.push('ost', 'ost_march', 'battle', 'battle_near', 'siege', 'siege_cut', 
 MODULES.push('stake'); // annonces
 MODULES.push('rivieres', 'soil'); // terrain
 MODULES.push('relief_flats'); // replats du relief
-MODULES.push('flame_light'); // lumières
+MODULES.push('flame_light', 'win_light'); // lumières
 MODULES.push('dlg_spot', 'ui_solo'); // dialogue ancré
 MODULES.push('here'); // écran allégé
 MODULES.push('hands_calm'); // mains calmes

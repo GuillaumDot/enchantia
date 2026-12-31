@@ -1,0 +1,6 @@
+[
+ { "at": [  45,  51 ], "hour": 23.9, "wait": 20, "eval": "(() => { s.weather = 0; app.ctx.perf && (app.ctx.perf.cool = 1e9); const sp = app.ctx.fireFx.sp.filter((q) => q.an[4] && q.an[4] < 0.38); return JSON.stringify({ fenetres: sp.length, lueurs: app.ctx.glowCount, pres: sp.filter((q) => Math.hypot(q.a.position.x - app.ctx.focus.x, q.a.position.z - app.ctx.focus.z) < 14).length }); })()"
+ },
+ { "wait": 8, "shot": "/tmp/fenetres.png"
+ }
+]

@@ -135,13 +135,13 @@ function elemOne(f) { // feux du moteur hors des feux de camp (herbe, broussaill
 export function stepFire(ctx) { // après updateSetPieces (Y des décors résolu) ; 8 feux les plus proches de la caméra
   const F = ctx.fireFx; if (!F) return 0;
   const f = ctx.focus, fires = ctx.fires, base = ctx.fireBase | 0, C = F.cand, s = ctx.state;
-  const W = ctx.twin && ctx.twin.on ? null : ctx.below, off = (x, z) => W && !(x > W.x0 && x < W.x1 && z > W.z0 && z < W.z1); let n = 0, fc = base, gc = 0; const G = ctx.glows || (ctx.glows = new Float32Array(48 * 4)); // à la cave : aucun feu du dehors
+  const W = ctx.twin && ctx.twin.on ? null : ctx.below, off = (x, z) => W && !(x > W.x0 && x < W.x1 && z > W.z0 && z < W.z1); let n = 0, fc = base, gc = 0; const G = ctx.glows || (ctx.glows = new Float32Array(128 * 4)); // à la cave : aucun feu du dehors
   for (let j = 0; j < base && n < 64; j++, n++) { C[n * 6] = fires[j * 3]; C[n * 6 + 1] = fires[j * 3 + 1] - 0.2; C[n * 6 + 2] = fires[j * 3 + 2]; C[n * 6 + 3] = 1; C[n * 6 + 4] = 1; C[n * 6 + 5] = lifeAt(s, fires[j * 3], fires[j * 3 + 2]); if (off(fires[j * 3], fires[j * 3 + 2])) C[n * 6 + 1] = -99; }
   const wf = s && s.wt && s.wt.fires; if (wf && wf.size) { ELEM.F = F; ELEM.f = f; ELEM.h = ctx.hmap; ELEM.n = n; ELEM.base = n; wf.forEach(elemOne); n = ELEM.n; }
   for (const q of F.sp) { // q.life : un feu qu'on a laissé mourir (foyer détruit : gfx_foyer.js) ; absent : plein feu
     if (n >= 64) break; const a = q.a, an = q.an, lf = q.life ?? 1;
     const r = a.rotation.y, cs = Math.cos(r), sn = Math.sin(r), x = a.position.x + an[0] * cs + an[2] * sn, z = a.position.z - an[0] * sn + an[2] * cs, y = a.position.y + an[1];
-    if (off(x, z)) continue; if (an[4]) { const dx = x - f.x, dz = z - f.z; if (gc < 48 && y > -40 && dx * dx + dz * dz < 1024) { G[gc * 4] = x; G[gc * 4 + 1] = y; G[gc * 4 + 2] = z; G[gc * 4 + 3] = an[4] * lf; gc++; } continue; }
+    if (off(x, z)) continue; if (an[4]) { const dx = x - f.x, dz = z - f.z; if (gc < 128 && y > -40 && dx * dx + dz * dz < (an[5] || 1024)) { G[gc * 4] = x; G[gc * 4 + 1] = y; G[gc * 4 + 2] = z; G[gc * 4 + 3] = an[4] * lf; gc++; } continue; }
     C[n * 6] = x; C[n * 6 + 1] = y; C[n * 6 + 2] = z; C[n * 6 + 3] = an[3]; C[n * 6 + 4] = 0; C[n * 6 + 5] = lf; n++;
     const dx = x - f.x, dz = z - f.z; // décors allumés proches -> lumière / braises / son
     if (lf > 0.2 && fc < 32 && dx * dx + dz * dz < 1600) { fires[fc * 3] = x; fires[fc * 3 + 1] = y + 0.2; fires[fc * 3 + 2] = z; fc++; }

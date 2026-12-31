@@ -2,6 +2,7 @@
 // des .glb (scripts/decor/kit.mjs) : x = case + 1 (17 vitre, 18 braise, 0 rien), y et z = u et v en mètres, w = usure. Une lecture par
 // pixel, à la place du motif calculé (gfx_grade DETAIL.build, gfx_surface) ; les toits (cases 2 à 5) gardent la clarté que ce motif leur donnait. Tant que l'image n'est pas là, uDecorOn = 0 : rendu d'avant.
 import * as THREE from '../vendor/three.module.min.js';
+import { FLAME, pickGlows } from './flame_light.js';
 
 export const DECOR_TILE = [1.6, 1.2, 2, 2, 2, 2, 2.4, 1.6, 2, 1.2, 2.4, 0.8, 1, 2, 0.5, 2]; // taille (m) d'une tuile par case
 const U = { uDecor: { value: null }, uDecorOn: { value: 0 }, uDecorT: { value: DECOR_TILE }, uDecorN: { value: 1 } };
@@ -34,8 +35,8 @@ if (d_tx && uDetail > .5 && uDecorN > 0.) { vec2 d_n = (d_t.gb - .50196) * 2. * 
   vec3 d_T = d_a * d_gx.x + d_b * d_gy.x, d_B = d_a * d_gx.y + d_b * d_gy.y; float d_d = max(dot(d_T, d_T), dot(d_B, d_B)), d_s = d_d > 0. ? inversesqrt(d_d) : 0.;
   normal = normalize(normal + (d_T * d_n.x + d_B * d_n.y) * d_s); }`,
   glow: (build) => /* glsl : une pièce éclairée n'est pas un aplat : la lueur varie dans la vitre (une lampe d'un côté), prend le grain du verre, tremble à peine, et chaque façade a sa teinte et sa force (chandelle ou âtre) ; verre clair : la flamme ; vitrail (bleu, violet, rose, vert) : sa teinte, plus sombre ; maisons, 6 façades sur 10 veillent, une fenêtre haute jamais coupée en deux ; lanternes, toutes */`
-if (d_on && d_c == 17) { vec3 d_v = diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, .001)); float d_h = ${build ? 'h21(floor(vDo * 2.) + floor(vWN.xz * 1.5 + .5) * 7.)' : '.7'}, d_k = fract(d_h * 7.31);
+if (d_on && d_c == 17) { vec3 d_v = diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, .001)); ${build ? pickGlows.facade.glsl : 'float d_h = .7;'} float d_k = fract(d_h * 7.31);
   float d_g = (.56 + .44 * sin(dot(vWP, vec3(3.1, 4.3, 3.1)) + d_h * 40.)) * (d_tx ? clamp(d_t.r * 1.992, .35, 1.5) : 1.) * (1. + .07 * sin(uTime * 4.7 + d_h * 50.) * sin(uTime * 1.3 + d_h * 9.));
-  outgoingLight += (d_v.b > d_v.g * 1.4 || d_v.r < .5 ? d_v * d_v * .2 : mix(vec3(1., .5, .15), vec3(1., .68, .32), d_k) * (d_v + 1.) * (.16 + .13 * d_k)) * d_g * uWindowGlow${build ? ' * step(.4, d_h)' : ''}; }
+  outgoingLight += (d_v.b > d_v.g * 1.4 || d_v.r < .5 ? d_v * d_v * .2 : mix(vec3(1., .5, .15), vec3(1., .68, .32), d_k) * (d_v + 1.) * (.16 + .13 * d_k)) * d_g * uWindowGlow${build ? ` * step(${FLAME.win.lit}, d_h)` : ''}; }
 if (d_on && d_c == 18) outgoingLight += diffuseColor.rgb * 1.6 * (.92 + .08 * sin(uTime * 8.1 + vWP.x * 3. + vWP.z * 5.) * sin(uTime * 2.3 + vWP.z));\n`
 });
