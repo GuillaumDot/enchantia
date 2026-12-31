@@ -25,7 +25,8 @@ const sm = (x) => x * x * (3 - 2 * x);
 // Les triangles de g (placés par M) qui touchent la boîte, à partir du i0-ième sommet d'indice, max triangles au plus : fn(a, b, c),
 // vecteurs prêtés. Rend où reprendre, -1 quand tout est lu, -2 si fn a rendu faux (on arrête tout).
 export function trisOf(g, M, box, fn, i0 = 0, max = 1e9) {
-  const pos = g.attributes.position, idx = g.index, n = idx ? idx.count : pos.count, e = Math.min(n - 2, i0 + max * 3);
+  const pos = g.attributes.position; if (!pos) return -1; // libérée entre deux images (gfx_send.lotGeo.free) : plus rien à lire, on passe à la suivante
+  const idx = g.index, n = idx ? idx.count : pos.count, e = Math.min(n - 2, i0 + max * 3);
   for (let i = i0; i < e; i += 3) {
     _a.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(M); _b.fromBufferAttribute(pos, idx ? idx.getX(i + 1) : i + 1).applyMatrix4(M); _c.fromBufferAttribute(pos, idx ? idx.getX(i + 2) : i + 2).applyMatrix4(M);
     if (_t.makeEmpty().expandByPoint(_a).expandByPoint(_b).expandByPoint(_c).intersectsBox(box) && fn(_a, _b, _c) === false) return -2;
