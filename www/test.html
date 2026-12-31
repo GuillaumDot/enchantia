@@ -2000,7 +2000,7 @@ Object.assign(EXPORTS, {
 CORE.push('face_data', 'face_mood', 'gfx_face'); ALL.push('face_data', 'face_mood', 'gfx_face', 'face_fx');
 Object.assign(EXPORTS, {
   face_data: 'FACE_GEO',
-  face_mood: 'FACE CAUSE LIVED GEST faceOf faceMix blinkAt speakJaw glanceAt eyeOf',
+  face_mood: 'FACE CAUSE LIVED GEST faceOf faceMix blinkAt speakJaw glanceAt eyeOf TONE',
   gfx_face: 'FX_REST faceGeo faceFx setFx FACE_PARS FACE_GLSL',
   face_fx: 'FACEFX fxOf stepFaces' });
 // <<< visages
@@ -5176,6 +5176,7 @@ await test('Visages : chaque émotion a ses traits, elle se lit dans l\'état de
   setNpc(s, a, { hp: 20 }); flag(fl0 | FL.FLEE); assert(top() === 'fear' && mix()[OP] > 1.2, 'il fuit : peur'); flag(fl0 | FL.COMBAT); assert(top() === 'fight', 'au combat : visage fermé');
   flag(fl0 | FL.ASLEEP); assert(top() === 'asleep' && mix()[OP] === 0, 'endormi : yeux clos'); flag(fl0 & ~FL.ALIVE); assert(top() === 'dead' && mix()[5] < -0.8, 'mort : blême, yeux clos'); flag(fl0);
   assert(top({ mood: 'mourn' }) === 'sad' && top({ mood: 'fear' }) === 'fear', 'ce qu\'il vit (deuil, abri) se lit');
+  assert(top({ tone: 'fear' }) === 'worry' && top({ tone: 'cold' }) === 'stern' && top({ tone: 'warm' }) === 'joy' && /u\.fcTone = tone/.test(await src('body_fx')), 'en dialogue, son visage prend le ton de sa réplique');
   s.ext[a] = { ...(s.ext[a] || {}), op: 90 }; assert(top({ toHero: true }) === 'joy' && mix({ toHero: true })[SM] > 0.4 && top() !== 'joy', 'il aime le héros : il lui sourit quand il le regarde, pas dans son dos');
   s.ext[a].op = -80; assert(top({ toHero: true }) === 'disgust' && Math.abs(mix({ toHero: true })[6]) > 0.3, 'il ne l\'aime pas : moue de travers'); s.ext[a].op = 0;
   // 3. vivant : clignement, parole, regard, couleur des yeux ; rien d'aléatoire
@@ -5199,11 +5200,13 @@ await test('Visages : chaque émotion a ses traits, elle se lit dans l\'état de
   assert(bare.uniforms.uFg.value.every((v) => v === 0) && bare.uniforms.uFx.value[2] === 1, 'une pièce sans visage : repères nuls, rien n\'est dessiné');
   // 5. le rendu : le visage glisse vers l'émotion, repose au loin, la bouche suit la parole
   const u = { rig: { cur: 0, lods: [{ root: { userData: { mats: [m] } } }] }, anim: 'idle' }, near = [{ i: a, mesh: { userData: u }, d2: 9 }], ctx = { npcLife: { near }, entityMeshes: new Map() }, p = getNpc(s, s.playerIdx, {}), v = fx.value;
-  assert(FX.fxOf(u) === v && FX.fxOf({ rig: { cur: 1, lods: u.rig.lods } }) === null, 'le visage est celui du corps de près');
+  const m1 = mk(), v1 = CT.setFace([m1], 'human_base_f_lod1').value; u.rig.lods[1] = { root: { userData: { mats: [m1] } } };
+  assert(FX.fxOf(u) === v && FX.fxOf({ rig: { cur: 1, lods: u.rig.lods } }) === v1 && FX.fxOf({}) === null && FX.fxOf({ rig: { cur: 1, lods: [u.rig.lods[0], null] } }) === null, 'le visage est celui du corps affiché (de près ou de loin)');
   for (let k = 0; k < 90; k++) FX.stepFaces(ctx, s, p, 1 / 60); flag(fl0 | FL.FLEE); u.anim = 'flee_cower'; assert(FX.stepFaces(ctx, s, p, 1 / 60) === 1 && v[2] < 1.25, 'la peur ne saute pas au visage d\'un coup');
   let wide = 0; for (let k = 0; k < 90; k++) { FX.stepFaces(ctx, s, p, 1 / 60); wide = Math.max(wide, v[2]); } assert(wide > 1.3 && v[0] > 0.5 && v[5] < -0.4, 'une seconde plus tard : yeux écarquillés, sourcils hauts, blême');
   flag(fl0); u.anim = 'idle'; u.talkT = 3; hi = 0; for (let k = 0; k < 120; k++) { FX.stepFaces(ctx, s, p, 1 / 60); hi = Math.max(hi, v[4]); } assert(hi > 0.3 && v.every(Number.isFinite), 'il parle : sa bouche bouge');
   near[0].d2 = 900; assert(FX.stepFaces(ctx, s, p, 1 / 60) === 0 && v[2] === 1 && v[3] === 0 && v[4] === 0, 'au loin : visage au repos, rien n\'est calculé');
+  v1[3] = 0.8; u.rig.cur = 1; FX.stepFaces(ctx, s, p, 1 / 60); assert(v1[3] === 0 && v1[2] === 1, 'le corps de loin prend le relais : son visage aussi revient au repos'); u.rig.cur = 0;
   assert(/stepFaces\(ctx, s, p, dt\)/.test(await src('render3d')) && /setFace\(mats, bodyKey, eyeOf\(L\)\)/.test(await src('human_rig')), 'branché au rendu et aux corps');
 });
 await test('Couleur de peau : au soleil comme à l\'ombre, les six teints sortent à l\'écran proches du teint choisi, jamais blancs', async () => {

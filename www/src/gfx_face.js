@@ -53,7 +53,7 @@ if (vFuv.y >= 0.) { float h_k = smoothstep(.15, .55, vBN.z) * step(0., vBP.z), h
 
     float f_bx = (f_ax + .0025 * f_k * f_an - f_E.x * .98) / (f_E.z * 1.52);
     float f_ar = uFg[2].x + f_k * (.0034 * (1. + .6 * max(f_br, 0.)) * (1. - f_bx * f_bx) - .001 * f_bx + .0046 * f_br - .0038 * f_sl * f_bx);
-    float f_bt = max(.0046 * f_k * (.62 + uFg[3].x * .48) * (1. - .35 * max(f_bx, 0.)), f_w * .6);
+    float f_bt = max(.0052 * f_k * (.62 + uFg[3].x * .48) * (1. - .35 * max(f_bx, 0.)), f_w * .6);
     float f_bm = (1. - smoothstep(.86, 1.12, abs(f_bx))) * (1. - smoothstep(f_bt * .48, f_bt * 1.22, abs(f_p.y - f_ar))) * (.6 + .34 * uFg[3].x);
     c_col = mix(c_col, mix(c_col * vec3(.34, .3, .29), uTint[4] * .55 * c_occ, .5), f_bm * h_k);
 

@@ -7,7 +7,7 @@
 //   sourcils  -1 froncés bas … +1 haussés          pente  -1 colère (pointes en dedans vers le bas) … +1 chagrin (pointes en dedans vers le haut)
 //   yeux       0 clos … 1 ouverts … 1,5 écarquillés sourire -1 coins tombants … +1 sourire franc
 //   mâchoire   0 bouche close … 1 grande ouverte    teint  -1 blême … +1 rouge          travers  -1 … +1 : un côté plus haut (moue, sourcil levé)
-// API : FACE (expressions nommées), CAUSE (humeur -> expression), GEST (geste en cours -> expression), faceOf(s, i, o) -> [{ k, w }],
+// API : FACE (expressions nommées), CAUSE (humeur -> expression), LIVED, TONE, GEST (geste en cours -> expression), faceOf(s, i, o) -> [{ k, w }],
 //   faceMix(out, list) -> out[7], blinkAt(t, id, calm) -> 0..1 paupière fermée, speakJaw(t, id) -> 0..1, eyeOf(look) -> [r, v, b] de l'iris.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
@@ -36,6 +36,8 @@ export const CAUSE = Object.freeze({
 });
 // Ce que vit l'être (life_anim.lifeMood : u.mood) -> [expression, force]
 export const LIVED = Object.freeze({ fear: ['fear', 1], mourn: ['sad', 1], worry: ['worry', 1], engage: ['fight', 1], alert: ['surprise', 0.5], hurt: ['ache', 1], stalk: ['focus', 1] });
+// Le ton qu'il prend avec le héros en dialogue (npc_bonds.toneOf, repute.toneFor) -> [expression, force]
+export const TONE = Object.freeze({ fear: ['worry', 1], cold: ['stern', 0.8], warm: ['joy', 0.7] });
 // Le geste en cours (nom du clip : u.anim) -> [expression, force] ; le premier motif qui prend l'emporte.
 export const GEST = Object.freeze([
   [/^(die|death|down|prone)/, 'dead', 1], [/^sleep/, 'asleep', 1], [/^(hit|flinch|slip|fall|stagger|wince)/, 'pain', 1], [/^(attack|swing|cast|strike|slash|thrust|punch|kick|parry|forge|chop|dig|mine|saw|push|pull|haul)/, 'effort', 1],
@@ -46,7 +48,7 @@ export const GEST = Object.freeze([
 const gestOf = (name) => { if (!name) return null; for (const g of GEST) if (g[0].test(name)) return g; return null; };
 
 // Les expressions de l'être i, de la plus pressante à la moins pressante : [{ k, w, r }] (w : force 0 à 1 ; r : rang). o : ce que le rendu
-//   sait de lui { anim : clip en cours, mood : u.mood, toHero : il regarde le héros (dialogue, salut) }. Une liste vide = visage au repos.
+//   sait de lui { anim : clip en cours, mood : u.mood, toHero : il regarde le héros (dialogue, salut), tone : son ton en dialogue }. Une liste vide = visage au repos.
 export function faceOf(s, i, o = {}) {
   const n = getNpc(s, i, N), f = n.bitFlags, out = [], add = (k, w, r) => { if (FACE[k] && w > 0.02) out.push({ k, w: Math.min(1, w), r }); };
   if (!(f & FL.ALIVE)) return [{ k: 'dead', w: 1, r: 9 }];
@@ -54,6 +56,7 @@ export function faceOf(s, i, o = {}) {
   if (f & FL.ASLEEP) { add('asleep', 1, 4); return out.sort((a, b) => b.r - a.r); }
   if (f & FL.COMBAT && !(f & FL.FLEE)) add(f & FL.HOSTILE ? 'anger' : 'fight', 1, 2.5);
   const lv = LIVED[o.mood]; if (lv) add(lv[0], lv[1], 2.2);
+  const tn = TONE[o.tone]; if (tn) add(tn[0], tn[1], 1.2);
   for (const h of humorsOf(s, i)) {
     const c = CAUSE[h.k]; if (!c) continue;
     if (h.k === 'warm' || h.k === 'cool') { if (o.toHero) add(c[0], c[1] + 0.3, h.w * 3); continue; } // ce qu'il pense du héros ne se lit que lorsqu'il le regarde

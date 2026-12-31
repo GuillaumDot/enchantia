@@ -1,6 +1,6 @@
 // scripts/beings/human/face.mjs — Peinture du visage (www/textures/humans/face_<type>_albedo.webp, 512 × 512), posée sur la tête par sa
 // boîte de repos (gfx_cloth_tex.faceHead : u = 0,5 + x / largeur, v = (haut − y) / hauteur). RVB 0,5 = la peau telle quelle, plus sombre ou
-// plus clair = lumières (front, nez, pommettes, paupières, menton), ombres larges, narines, barbe naissante. Alpha plein partout (inutilisé).
+// plus clair = lumières (front, nez, pommettes, paupières, menton), ombres larges, narines, barbe naissante. Alpha plein partout : le fichier sort sans alpha.
 // Ce qui bouge avec l'émotion (sourcils, paupières, yeux, bouche) n'est PAS peint : le shader le dessine (www/src/gfx_face.js) aux repères de
 // la fiche, que faceGeo donne dans le repère de la texture (www/src/face_data.js, écrit par make_humans.mjs).
 import fs from 'node:fs';

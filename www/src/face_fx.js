@@ -1,5 +1,5 @@
 // www/src/face_fx.js — Le visage vivant, branché sur le jeu (règles dans face_mood.js, dessin dans gfx_face.js). Chaque image, pour le héros
-// et chaque habitant affiché de près (ctx.npcLife.near, corps détaillé) : l'expression voulue est relue dans son état trois fois par
+// et chaque habitant affiché à portée (ctx.npcLife.near) : l'expression voulue est relue dans son état trois fois par
 // seconde, ou tout de suite si son geste change (un coup, un rire) ; le visage y glisse (sourcils et bouche en ~0,25 s, paupières et
 // mâchoire plus vite) ; par-dessus vivent le clignement, la bouche qui parle (u.spk, u.talkT), la mastication, et le regard : les yeux
 // devancent la tête qui tourne, puis se posent çà et là. Au-delà de FACEFX.far, le visage repose : rien n'est calculé.
@@ -9,18 +9,19 @@ import { setFx } from './gfx_face.js';
 
 // far : distance (m) où l'on cesse d'animer ; read : secondes entre deux lectures de l'état ; k, fast : vitesses de glissement (1/s)
 export const FACEFX = Object.freeze({ far: 18, read: 0.33, k: 8, fast: 20, hero: 4.5 });
-const T = [0, 0, 0, 0, 0, 0, 0], G = [0, 0], O = { anim: '', mood: '', toHero: false }, OSC = { laugh: 9, chew: 5.5 };
+const T = [0, 0, 0, 0, 0, 0, 0], G = [0, 0], O = { anim: '', mood: '', toHero: false, tone: '' }, OSC = { laugh: 9, chew: 5.5 };
 
-// L'uniforme du visage d'un être : celui de son corps de près (le corps de loin n'a pas de visage).
-export function fxOf(u) { const R = u && u.rig, L = R && R.cur === 0 && R.lods[0], m = L && L.root && L.root.userData.mats, f = m && m[0] && m[0].userData.fx; return f ? f.value : null; }
+// L'uniforme du visage d'un être : celui du corps affiché (chaque niveau de détail a ses matériaux, donc le sien).
+export function fxOf(u) { const R = u && u.rig, L = R && R.lods[R.cur | 0], m = L && L.root && L.root.userData.mats, f = m && m[0] && m[0].userData.fx; return f ? f.value : null; }
 
 function one(s, i, u, d2, dt, toHero) {
   const v = fxOf(u); if (!v) return 0;
-  const F = u.fcx || (u.fcx = { e: FACE.calm.slice(), w: FACE.calm.slice(), next: 0, an: '', t: (i * 0.371) % 5, gz: 0, gx: 0, gy: 0, osc: 0, rest: 0 });
+  const F = u.fcx || (u.fcx = { e: FACE.calm.slice(), w: FACE.calm.slice(), next: 0, an: '', t: (i * 0.371) % 5, gz: 0, gx: 0, gy: 0, osc: 0, rest: 0, v: null });
+  if (F.v !== v) { F.v = v; F.rest = 0; } // le corps a changé de niveau de détail : son autre visage est resté où on l'avait laissé
   if (d2 > FACEFX.far * FACEFX.far) { if (!F.rest) { F.rest = 1; for (let q = 0; q < 7; q++) F.e[q] = FACE.calm[q]; setFx(v, F.e); } return 0; }
   F.rest = 0; F.t += dt;
   if ((F.next -= dt) <= 0 || u.anim !== F.an) { // lecture de l'état : 3 fois par seconde, ou dès que le geste change
-    F.next = FACEFX.read; F.an = u.anim; O.anim = u.anim; O.mood = u.mood; O.toHero = toHero;
+    F.next = FACEFX.read; F.an = u.anim; O.anim = u.anim; O.mood = u.mood; O.toHero = toHero; O.tone = u.tkT > 0 ? u.fcTone : '';
     const L = faceOf(s, i, O); faceMix(F.w, L); F.osc = L.length ? OSC[L[0].k] || 0 : 0;
   }
   const a = 1 - Math.exp(-FACEFX.k * dt), b = 1 - Math.exp(-FACEFX.fast * dt);
