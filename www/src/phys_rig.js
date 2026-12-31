@@ -86,7 +86,7 @@ function feetPost(R, L, u, dt, mesh) {
   HP.y = ph.py = Math.min(hy + 0.01 * D.sc, spring(ph.S, SLOT.hip, hy, PRIG.hipW, 1, dt));
   for (const n of TORSO) toRest(B, n); placeHips(B, HP, [1, 1, 1]);
   // le buste en trois blocs
-  const ti = TI; ti.spd = spd; ti.acc = clamp(ph.ax, -4, 4); ti.lat = clamp(spd * ph.yr, -9, 9); ti.ph = lc.ph; ti.mov = lc.m; ti.run = lc.run; ti.mood = MOOD[u.mood];
+  const ti = TI; ti.spd = spd; ti.acc = clamp(ph.ax, -4, 4); ti.lat = clamp(spd * ph.yr, -9, 9); ti.ph = lc.ph; ti.cyc = ph.cyc; ti.mov = lc.m; ti.run = lc.run; ti.mood = MOOD[u.mood];
   ti.slope = (ground(p.x + fx * 0.6, p.z + fz * 0.6) - ground(p.x - fx * 0.6, p.z - fz * 0.6)) / 1.2; ti.bend = I ? I.bend : 0;
   const o = torsoStep(ph.S, P, ti, ph.t, dt, TO), j = u.jolt, pitch = o.pitch - mesh.rotation.x, roll = o.roll + mesh.rotation.z;
   turnAxis(B, 'Hips', Y, o.hipYaw); turnAxis(B, 'Hips', vF, -o.hipRoll); turnAxis(B, 'Hips', vL, pitch * 0.15);
