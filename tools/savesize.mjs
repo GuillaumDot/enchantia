@@ -37,13 +37,13 @@ async function report(old = null) {
   for (let p = 10; p < b.length - 4;) { const t = dv.getUint8(p), l = dv.getUint32(p + 1, true), u = b.subarray(p + 5, p + 5 + l); blocks.push([t, l]); if (!json && u[0] === 123) try { json = JSON.parse(new TextDecoder().decode(u)); } catch (e) { /* pas le JSON */ } p += 5 + l; }
   const S = old ? await save.loadLocalTlv(old) : s; console.log(`\njour ${S.day} : ${kb(r.size)} sur ${kb(core.SIM.SAVE_MAX)} (${S.npcCount} êtres, ${S.grid.edits.size} cases retouchées)`);
   const NAMES = { 1: 'META', 2: 'NPCS (64 o/être)', 3: 'EDITS (8 o/case)', 4: 'FORGED', 5: 'RAW (inventaires, 5 o/objet)', 6: 'DICT', 7: 'JSON', 8: 'FOG', 9: 'JSON compressé', 10: 'ÊTRES compressés (colonnes)', 21: 'ARMS', 34: 'NPCS', 36: 'FORGED', 37: 'RAW (inventaires)', 38: 'DICT', 39: 'JSON compressé', 40: 'FOG', 43: 'ÊTRES compressés (colonnes)', 44: 'EDITS compressées (colonnes)', 53: 'ARMS' }; // save.js T, + 32 : compressé
-  console.log('  blocs : ' + blocks.sort((a, c) => c[1] - a[1]).filter(([, l]) => l >= 512).map(([t, l]) => `${NAMES[t] || 'bloc ' + t} ${kb(l).trim()}`).join(' · '));
+  console.log('  blocs : ' + blocks.sort((a, c) => c[1] - a[1]).filter(([, l]) => l >= 512).map(([t, l]) => `${NAMES[t] || NAMES[32 + (t & 31)] || 'bloc ' + t}${t >= 64 ? ' (serré)' : ''} ${kb(l).trim()}`).join(' · '));
   if (!json) return;
   const keys = Object.keys(json).map((k) => [k, len(json[k])]).sort((a, c) => c[1] - a[1]);
   console.log('  JSON (caractères) : ' + keys.slice(0, top).map(([k, n]) => `${k} ${kb(n).trim()}`).join(' · '));
   if (json.w) console.log('  s.w : ' + Object.keys(json.w).map((k) => [k, len(json.w[k])]).sort((a, c) => c[1] - a[1]).slice(0, top).map(([k, n]) => `${k} ${kb(n).trim()}`).join(' · '));
   if (real && json.w) {
-    const pack = (await imp('pack_flate')).flatePack, z = (j) => pack(new TextEncoder().encode(JSON.stringify(j))).length, all = z(json);
+    const z = (j) => save.saveLocalTlv.weigh(j), all = z(json);
     console.log('  s.w, compressé : ' + Object.keys(json.w).map((k) => { const w = { ...json.w }; delete w[k]; return [k, all - z({ ...json, w })]; }).sort((a, c) => c[1] - a[1]).slice(0, top).map(([k, n]) => `${k} ${kb(n).trim()}`).join(' · '));
   }
   const ext = {}; let beings = 0;
