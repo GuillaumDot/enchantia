@@ -5,7 +5,7 @@
 //   5 ratier : quand les rats sont trop nombreux, le bourg paie un homme sans le sou pour descendre l'après-midi ; il en rapporte un par jour ;
 //   6 abrité : sous la pluie, qui n'a pas de toit attend à la citerne que ça passe.
 // La crue (drain_water.js) chasse tout le monde : dormeurs, cureur, ronde, ratier, abrités remontent, et personne ne descend tant que le quai est
-// sous l'eau. Un réseau vidé est repris au bout de quelques jours, jamais sous les yeux du héros. Tout se pose quand le héros arrive au-dessus du réseau.
+// sous l'eau. Un réseau vidé est repris au bout de quelques jours, jamais sous les yeux du héros. Tout se pose quand le héros approche d'une bouche.
 // État : s.w.dfk { bourg ou 'g' (vieille galerie) : jour où l'on a peuplé } ; les bêtes ont leur gîte en bas (ext.den) ; les gens, ext.dn (drain_crew.js).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, setNpc, hash2D } from './state.js';
@@ -14,7 +14,7 @@ import { causesOn } from './causes.js';
 import { slay, inView } from './cause_acts.js';
 import { settle } from './fauna_seed.js';
 import { townWage } from './economy.js';
-import { npcRole } from './npc_look.js'; import { tradeOf } from './livelihood.js';
+import { npcRole } from './npc_look.js'; import { tradeOf } from './livelihood.js'; import { shopsOf } from './shop_hours.js';
 import { underX, surfX, UNDER } from './under.js';
 import { DK, drainPlan } from './drain_plan.js';
 import { LOW, LAYER, drainUnit } from './drain_map.js';
@@ -23,10 +23,11 @@ import { levelOf, cureDrain } from './drain_water.js';
 
 // pack : têtes [à la citerne, au fond] ; many : rats à partir desquels le bourg paie un ratier ; rat : ses heures, pay ce qu'il touche ; wait : jours avant qu'un réseau
 // vidé puisse être repris, back : une chance sur back, chaque jour ensuite ; shelter : abrités par bourg, heures, minutes
-// qu'ils restent après la pluie ; road : goules, rats de la vieille galerie ; near : cases autour d'une de ses bouches où l'on s'en occupe.
-export const DFOLK = Object.freeze({ pack: Object.freeze({ village: [2, 0], town: [2, 2], city: [3, 3] }), many: 3, rat: Object.freeze([14, 17]), pay: 3, back: 4, wait: 3, shelter: 2, day: Object.freeze([6, 21]), dry: 30, road: Object.freeze([2, 3]), near: 26 });
+// qu'ils restent après la pluie ; road : goules, rats de la vieille galerie ; near : à combien de cases d'une bouche le héros fait poser les bêtes du fond.
+export const DFOLK = Object.freeze({ pack: Object.freeze({ village: [2, 0], town: [2, 2], city: [3, 3] }), many: 3, rat: Object.freeze([14, 17]), pay: 3, back: 4, wait: 3, shelter: 2, day: Object.freeze([6, 21]), dry: 30, road: Object.freeze([2, 3]), near: 12 });
 const F = DFOLK, FL = MATH_CAPS.FLAGS, N = {}, P = {}, K = drainPlan.K, now = (s) => s.day * 1440 + s.minute, cheb = (x, y, a, b) => Math.max(Math.abs(x - a), Math.abs(y - b)), xy = (k) => [(k | 0) >> 16, (k << 16) >> 16];
 const SHOP = /^(smith|weaver|tailor|dyer|mapper|miller|groom|herbalist|merchant|innkeeper)$/;
+const keeps = (s) => { const L = new Set(); for (const q of shopsOf(s).values()) for (const i of q.who) L.add(i); return L; }; // qui tient un étal, une forge, une salle : il a une heure à tenir, il reste en haut
 
 // Les bêtes en vie dont le gîte est sous le bourg id (-1 : la vieille galerie).
 export function packOf(s, id) {
@@ -66,8 +67,8 @@ export function dwellRoad(s) {
 
 const homeless = (s, i, n, e, T) => e.town !== undefined && !e.house && !e.dn && e.grp === undefined && stepDrains.free(s, i, n, e) && !e.guet && e.unit === undefined && !/^(guard|child)$/.test(npcRole(n, e)) && cheb(T.x, T.y, n.gridX, n.gridY) <= T.r + DCREW.reach;
 function ratter(s, id, T, U) { // le plus pauvre du bourg, qui ne tient ni commerce ni poste
-  let b = -1, bc = 1e9; for (let i = 0; i < s.npcCount; i++) {
-    const e = s.ext[i]; if (!e || e.town !== id || i === s.playerIdx || e.guet || e.atel || e.unit !== undefined || e.mj !== undefined || SHOP.test(tradeOf(s, i))) continue; const n = getNpc(s, i, N), c = n.copper + (e.house ? 40 : 0);
+  let b = -1, bc = 1e9; const busy = keeps(s); for (let i = 0; i < s.npcCount; i++) {
+    const e = s.ext[i]; if (!e || e.town !== id || i === s.playerIdx || busy.has(i) || e.guet || e.atel || e.unit !== undefined || e.mj !== undefined || SHOP.test(tradeOf(s, i))) continue; const n = getNpc(s, i, N), c = n.copper + (e.house ? 40 : 0);
     if (c >= bc || !stepDrains.free(s, i, n, e) || n.bitFlags & FL.ASLEEP || !/^(beggar|farmer|hunter)$/.test(npcRole(n, e)) || cheb(T.x, T.y, n.gridX, n.gridY) > T.r + 6 || stepDrains.near(s, U, n) > DCREW.reach) continue; b = i; bc = c;
   }
   if (b < 0) return false; const w = townWage(s, id, F.pay), L = stepDrains.rounds(U); if (w <= 0 || !L.length) return false; const n = getNpc(s, b, N);
@@ -75,8 +76,8 @@ function ratter(s, id, T, U) { // le plus pauvre du bourg, qui ne tient ni comme
 }
 function shelter(s, id, T, U) { // sous la pluie, à la citerne
   const C = [...crewOf(s)].filter((j) => { const G = s.ext[j] && s.ext[j].dn; return G && G[0] === 6 && G[1] === id; }), end = now(s) + F.dry; for (const j of C) s.ext[j].dn[2] = Math.max(s.ext[j].dn[2], end);
-  for (let i = 0, k = C.length; i < s.npcCount && k < F.shelter; i++) {
-    const e = s.ext[i]; if (!e || e.town !== id || i === s.playerIdx) continue; const n = getNpc(s, i, N); if (!homeless(s, i, n, e, T) || n.bitFlags & FL.ASLEEP || stepDrains.near(s, U, n) > DCREW.reach) continue;
+  const busy = C.length < F.shelter ? keeps(s) : null; for (let i = 0, k = C.length; i < s.npcCount && k < F.shelter; i++) {
+    const e = s.ext[i]; if (!e || e.town !== id || i === s.playerIdx || busy.has(i)) continue; const n = getNpc(s, i, N); if (!homeless(s, i, n, e, T) || n.bitFlags & FL.ASLEEP || stepDrains.near(s, U, n) > DCREW.reach) continue;
     const c = spot(s, U, [DK.hall], false, [...crewOf(s)].map((j) => s.ext[j].dn).filter((G) => G && G.length > 4).map((G) => ({ x: G[3], y: G[4] }))); if (!c) return; stepDrains.send(s, i, n, 6, id, end, [c.x, c.y]); k++;
   }
 }
@@ -84,8 +85,8 @@ function shelter(s, id, T, U) { // sous la pluie, à la citerne
 // À chaque minute (chores.stepChores), avant stepDrains.
 export function stepDrainFolk(s) {
   if (!causesOn(s)) return 0; const D = drainUnit.reg(s), h = s.minute / 60, t = now(s), p = s.playerIdx >= 0 ? getNpc(s, s.playerIdx, P) : null, low = !!p && p.gridX < LOW, x = p ? (low ? surfX(p.gridX) : p.gridX) : 0; let n = 0;
-  if (p && (low || p.gridX >= UNDER.EDGE)) { // le héros arrive au-dessus d'un réseau, ou près d'une bouche de la vieille galerie
-    for (const q of D.L) if (x >= q.x0 && x <= q.x1 && p.gridY >= q.y0 && p.gridY <= q.y1) n += Math.max(0, dwellDrain(s, drainUnit(s, q.id)));
+  if (p && (low || p.gridX >= UNDER.EDGE)) { // le héros arrive près d'une bouche du réseau ou de la vieille galerie, ou s'y trouve déjà
+    for (const q of D.L) if (x >= q.x0 && x <= q.x1 && p.gridY >= q.y0 && p.gridY <= q.y1 && mark(s)[q.id] === undefined) { const U = drainUnit(s, q.id); if (U && (low || U.mouths.some((m) => cheb(m.x, m.y, x, p.gridY) <= F.near))) n += Math.max(0, dwellDrain(s, U)); }
     if (D.road.L.some((m) => cheb(m.x, m.y, x, p.gridY) <= F.near)) n += Math.max(0, dwellRoad(s));
   }
   if (s.minute % 10 === 3) { // la crue chasse ceux d'en bas ; la pluie y pousse ceux qui n'ont pas de toit
