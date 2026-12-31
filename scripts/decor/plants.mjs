@@ -215,7 +215,25 @@ export const MODELS = {
   // Céréale mûre : paille dorée à hauteur de poitrine, épis qui penchent. Souple : on fauche au travers.
   crop_stage3: { spec: { fit: [0, 0], h: [1.1, 1.32], tris: 887, nodes: ['crop_leaves'] }, build(m) { rows(m, bed(m), 11, 1.24, { uv: [0.06, 0.88, 0.1, 1], col: col42(11, 0xfff6dc), w: 0.5, bend: 0.4, seg: 2 }); } },
   // Parcelle labourée : quatre sillons frais, mottes et cailloux. Tout sous 0,12 m : on marche dessus.
-  prop_field_tilled: { spec: { fit: [0, 0], h: [0.08, 0.12], tris: 416 }, build(m) { plot(m); } },
+  prop_field_tilled: { spec: { fit: [0, 0], h: [0.08, 0.12], tris: 416 }, build(m) {
+    const rnd = lcg(5153), R = (a, b) => a + (b - a) * rnd(), q = (y, k) => [[0.82 * k, y, -0.72 * k], [0.82 * k, y, 0.72 * k], [-0.82 * k, y, 0.72 * k], [-0.82 * k, y, -0.72 * k]].reverse();
+    const T = [...loft([q(0, 1), q(0.032, 0.94)]), ...fan(q(0.032, 0.94), [0, 0.032, 0])], G = [];
+    for (let r = 0; r < 4; r++) {
+      const z = [-0.5, -0.17, 0.16, 0.49][r], x0 = R(-0.74, -0.62), x1 = R(0.6, 0.74);
+      const S = [x0, x0 + (x1 - x0) * R(0.26, 0.38), x0 + (x1 - x0) * R(0.62, 0.74), x1].map((x, i) => {
+        const j = R(-0.038, 0.038), hw = R(0.12, 0.148);
+        return [[x, 0.026, z + j - hw], [x + (i === 0 ? 0.04 : i === 3 ? -0.04 : 0), R(0.092, 0.116), z + j + R(-0.03, 0.03)], [x, 0.026, z + j + hw]];
+      });
+      for (let i = 0; i < 3; i++) T.push([S[i][0], S[i][1], S[i + 1][1]], [S[i][0], S[i + 1][1], S[i + 1][0]], [S[i][1], S[i][2], S[i + 1][2]], [S[i][1], S[i + 1][2], S[i + 1][1]]);
+      T.push(S[0], S[3]);
+    }
+    for (let i = 0; i < 12; i++) {
+      const x = R(-0.7, 0.7), z = (i % 3 ? -0.335 + 0.33 * (i % 3 - 1) + 0.33 : R(-0.6, 0.6)) + R(-0.04, 0.04), s = R(0.042, 0.068), h = R(0.035, 0.058), B = vring(4, 0.028, s, x, z, R(0, 1.5));
+      (i < 4 ? G : T).push(...fan(B, [x + R(-0.012, 0.012), 0.028 + h, z]));
+    }
+    solid(m, T.map(upT), 'soil_tilled', 0x523f2e, { ao: 0, jit: 0.14, shade: (x, y) => 0.58 + 5.4 * y });
+    solid(m, G.map(upT), 'soil_tilled', 0x8a8376, { ao: 0, jit: 0.14 });
+  } },
   // Parcelle levée : la même terre, une pousse verte tous les trente centimètres sur chaque sillon. Souple.
   prop_field_sprouts: { spec: { fit: [0, 0], h: [0.2, 0.34], tris: 776, nodes: ['crop_leaves'] }, build(m) {
     const { rnd, Z } = plot(m), R = (a, b) => a + (b - a) * rnd();

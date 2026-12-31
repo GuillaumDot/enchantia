@@ -20,7 +20,15 @@ export const MODELS = {
   } },
   // Banc : assise à 0,46 m, deux places, pieds pleins en découpe et traverse à clavettes.
   int_bench: { spec: { fit: [1.24, 0.4], h: [0.44, 0.5], tris: 240, socks: ['sit', 'sit2'] }, build(m) {
-    const q = Q(m); for (const s of [-1, 1]) q(bx(-0.6, 0.6, 0.415, 0.46, s < 0 ? -0.17 : 0.005, s < 0 ? -0.005 : 0.17), 'wood', tint(WD, m.r(0.9, 1.2))); for (const s of [-1, 1]) { q(bx(s * 0.45 - 0.025, s * 0.45 + 0.025, 0.14, 0.415, -0.14, 0.14, 'U'), 'wood_dark', DK); for (const z of [-1, 1]) q(bx(s * 0.45 - 0.025, s * 0.45 + 0.025, 0, 0.14, z * 0.105 - 0.045, z * 0.105 + 0.045, 'U'), 'wood_dark', DK); q(bx(s * 0.5 - 0.012, s * 0.5 + 0.012, 0.19, 0.31, -0.02, 0.02), 'wood', tint(WD, 1.2)); } q(bx(-0.54, 0.54, 0.22, 0.28, -0.025, 0.025), 'wood', tint(WD, 0.85));
+    const q = Q(m);
+    for (const s of [-1, 1]) q(bx(-0.6, 0.6, 0.41, 0.46, s < 0 ? -0.175 : 0.006, s < 0 ? -0.006 : 0.175), 'wood', tint(WD, s < 0 ? 1.06 : 0.94), { jit: 0.1 });
+    for (const s of [-1, 1]) {
+      q(bx(s * 0.44 - 0.03, s * 0.44 + 0.03, 0.16, 0.41, -0.145, 0.145, 'U'), 'wood_dark', DK, { jit: 0.08 });
+      for (const z of [-1, 1]) q(bx(s * 0.44 - 0.032, s * 0.44 + 0.032, 0, 0.16, z * 0.115 - 0.045, z * 0.115 + 0.045, 'UD'), 'wood_dark', tint(DK, 0.86));
+      q(bx(s * 0.44 - 0.04, s * 0.44 + 0.04, 0.365, 0.41, -0.165, 0.165, 'U'), 'wood_dark', tint(DK, 1.15)); // tasseau sous l'assise
+      q(bx(s * 0.505 - 0.014, s * 0.505 + 0.014, 0.18, 0.32, -0.022, 0.022, 'LR'), 'wood', tint(WD, 1.24)); // clavette saillante
+    }
+    q(bx(-0.555, 0.555, 0.215, 0.285, -0.028, 0.028), 'wood', tint(WD, 0.82), { jit: 0.08 });
     m.sock('sit', [-0.3, 0.46, 0.02], 0); m.sock('sit2', [0.3, 0.46, 0.02], 0);
   } },
   // Chaise : assise paillée à 0,46 m, dossier à trois traverses ; les barreaux du bas portent le pied.

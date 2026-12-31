@@ -31,3 +31,28 @@ export function mountInfant(mesh, model) { // nourrisson : modèle posé au sol 
   mesh.userData.auto = false; mesh.userData.infant = true;
   return h;
 }
+
+// Coiffures et coiffes sur la tête d'un enfant. Les pièces hm_* sont modelées sur la tête de l'homme adulte et suivent l'os Head ; le
+// crâne de l'enfant n'est ni à la même hauteur au-dessus de son os ni de la même largeur (human_child_f : os 5 cm plus bas sous le crâne,
+// les cheveux s'y enfonçaient de 3 cm ; les deux : tempes 10 % plus larges). On lit le crâne du corps (sommets liés à Head, dans le
+// repère de l'os) et l'on rend la matrice qui recale la pièce dans ce repère : même écart au sommet et aux tempes que sur l'adulte.
+// Elle se glisse devant la matrice de liaison de l'os Head (human_rig.bindPiece) ; null : adulte, ou pièce qui n'est pas de tête.
+const HEAD_REF = { top: 0.2307, half: 0.0932 }, SKULL = new WeakMap(), ONHEAD = new WeakMap(), _v = new THREE.Vector3();
+function headShare(geo, hi, each) { // part des sommets liés surtout à l'os n° hi ; each(i) pour chacun d'eux
+  const SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight; let n = 0; if (!SI || !SW || hi < 0) return 0;
+  for (let i = 0; i < SI.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (SI.getComponent(i, k) === hi) w += SW.getComponent(i, k); if (w >= 0.9) { n++; if (each) each(i); } }
+  return n / (SI.count || 1);
+}
+childKey.head = (piece, body) => {
+  if (!piece || !body || !body.userData.kid) return null;
+  const bones = piece.skeleton.bones, hi = bones.findIndex((b) => b.name === 'Head'); let on = ONHEAD.get(piece.geometry);
+  if (on === undefined) { on = headShare(piece.geometry, hi) >= 0.2; ONHEAD.set(piece.geometry, on); } // cheveux longs, capuche, voile : 25 à 47 % de leurs sommets à la tête ; mantelet : 3 %
+  if (!on) return null;
+  let sk = null; body.traverse((o) => { if (sk || !o.isSkinnedMesh) return; const g = o.geometry; sk = SKULL.get(g); if (sk) return;
+    const bi = o.skeleton.bones.findIndex((b) => b.name === 'Head'), P = g.attributes.position, M = bi < 0 ? null : o.skeleton.boneInverses[bi].clone().multiply(o.bindMatrix); let top = -9, half = 0;
+    if (M && headShare(g, bi, (i) => { _v.fromBufferAttribute(P, i).applyMatrix4(M); top = Math.max(top, _v.y); half = Math.max(half, Math.abs(_v.x)); }) > 0) { sk = { top, half }; SKULL.set(g, sk); } });
+  if (!sk) return null;
+  const dy = Math.max(-0.05, Math.min(0.1, sk.top - HEAD_REF.top)), sx = Math.max(1, Math.min(1.2, sk.half / HEAD_REF.half));
+  return new THREE.Matrix4().makeTranslation(0, dy, 0).multiply(new THREE.Matrix4().makeScale(sx, 1, 1));
+};
+

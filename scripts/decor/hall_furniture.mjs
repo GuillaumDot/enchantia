@@ -55,17 +55,33 @@ export const MODELS = {
   int_font: { spec: { fit: [0.96, 0.96], h: [0.95, 1.1], tris: 360, socks: ['use'] }, build(m) { // fonts : vasque de pierre à huit pans, eau
     const q = Q(m); q(lathe([[0.42, 0], [0.42, 0.1], [0.3, 0.16], [0.18, 0.24], [0.17, 0.62], [0.3, 0.72], [0.46, 0.84], [0.47, 1.0], [0.38, 1.0], [0.34, 0.88]], 8), 'stone_altar', ST); q(cyl(0.37, 0.37, 0.01, 8), 'water_font', 0x3a5560, { at: [0, 0.94, 0], ao: 0, jit: 0 }); m.sock('use', [0, 0, 0.9], 180);
   } },
-  int_pillar: { spec: { fit: [1.04, 1.04], h: [3.9, 4.1], tris: 260 }, build(m) { const q = Q(m); q(shaft(0.32, 4, 10), 'stone_column', ST); q(cyl(0.478, 0.478, 0.05, 10), 'stone_column', tint(ST, 1.08), { at: [0, 3.975, 0], ao: 0 }); q(bx(-0.48, 0.48, 0, 0.1, -0.48, 0.48, 'D'), 'stone_column', tint(ST, 0.85)); } }, // colonne de pierre, 4 m : mise à la hauteur de la salle (sy)
-  int_post: { spec: { fit: [0.5, 0.5], h: [2.9, 3.1], tris: 160 }, build(m) { // poteau de bois à quatre liens, 3 m
-    const q = Q(m); q(bx(-0.2, 0.2, 0, 0.16, -0.2, 0.2, 'D'), 'stone_column', tint(ST, 0.8)); q(bx(-0.11, 0.11, 0.16, 3, -0.11, 0.11, 'D'), 'wood_dark', tint(DK, 1.25)); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) q(bar([x * 0.1, 2.25, z * 0.1], [x * 0.62, 2.95, z * 0.62], 0.1), 'wood_dark', DK);
+  int_pillar: { spec: { fit: [1.04, 1.04], h: [3.9, 4.1], tris: 260 }, build(m) { // colonne romane : socle, base moulurée, fût à huit pans, astragale, chapiteau et tailloir
+    const q = Q(m);
+    q(bx(-0.48, 0.48, 0, 0.14, -0.48, 0.48, 'D'), 'stone_column', tint(ST, 0.82), { jit: 0.06 });
+    q(bx(-0.39, 0.39, 0.14, 0.28, -0.39, 0.39, 'D'), 'stone_column', tint(ST, 0.9), { jit: 0.06 });
+    q(lathe([[0.38, 0.28], [0.34, 0.36], [0.315, 0.44], [0.285, 3.48], [0.34, 3.52], [0.34, 3.60]], 8), 'stone_column', ST, { ao: 0.18, jit: 0 });
+    q(bx(-0.34, 0.34, 3.58, 3.72, -0.34, 0.34, 'UD'), 'stone_column', tint(ST, 1.04), { ao: 0, jit: 0 });
+    q(bx(-0.41, 0.41, 3.72, 3.86, -0.41, 0.41, 'U'), 'stone_column', tint(ST, 1.08), { ao: 0, jit: 0 });
+    q(bx(-0.48, 0.48, 3.84, 4.0, -0.48, 0.48, 'D'), 'stone_column', tint(ST, 1.12), { ao: 0, jit: 0.05 });
+  } },
+  int_post: { spec: { fit: [0.5, 0.5], h: [2.9, 3.1], tris: 160 }, build(m) { // poteau de bois à socle de pierre, chapeau et quatre liens, 3 m
+    const q = Q(m);
+    q(bx(-0.22, 0.22, 0, 0.22, -0.22, 0.22, 'D'), 'stone_column', tint(ST, 0.8), { jit: 0.07 });
+    q(bx(-0.12, 0.12, 0.24, 3.0, -0.12, 0.12, 'D'), 'wood_dark', tint(DK, 1.28), { jit: 0.08 });
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) q(bar([x * 0.09, 2.2, z * 0.09], [x * 0.6, 2.92, z * 0.6], 0.105), 'wood_dark', DK);
   } },
   // Lustre : roue de bois ferrée, huit cierges, trois chaînes ; accroché à Y = 0 (le plafond), la roue 1,15 m plus bas.
   int_chandelier: { spec: { h: [1.1, 1.4], minY: -1.24, tris: 760 }, build(m) {
     const q = Q(m); glow(m); for (let i = 0; i < 12; i++) { const a = (i / 12) * 2 * PI, b = ((i + 1) / 12) * 2 * PI, r = 0.62; q(bar([Math.cos(a) * r, -1.15, Math.sin(a) * r], [Math.cos(b) * r, -1.15, Math.sin(b) * r], 0.09, 0.07), 'wood_dark', tint(DK, 1.2), { ao: 0 }); } for (const a of [0, HALF]) q(bar([Math.cos(a) * 0.6, -1.15, Math.sin(a) * 0.6], [-Math.cos(a) * 0.6, -1.15, -Math.sin(a) * 0.6], 0.05), 'wood_dark', DK, { ao: 0 }); q(ball(0.07, 6, 5), 'metal_parts', IRON, { at: [0, -1.16, 0], ao: 0 });
     for (let i = 0; i < 4; i++) { const a = i * HALF; q(bar([Math.cos(a) * 0.6, -1.1, Math.sin(a) * 0.6], [0, -0.35, 0], 0.016), 'metal_parts', IRON, { ao: 0 }); } q(bar([0, -0.35, 0], [0, 0, 0], 0.03), 'metal_parts', IRON, { ao: 0 }); for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * PI + 0.2, x = Math.cos(a) * 0.62, z = Math.sin(a) * 0.62; q(cyl(0.05, 0.035, 0.03, 6), 'metal_parts', 0x6a5530, { at: [x, -1.09, z], ao: 0 }); candle(q, x, -1.075, z, 0.13); }
   } },
-  int_screen: { spec: { fit: [1.98, 0.36], h: [1.7, 1.9], tris: 200 }, build(m) { // cloison d'alcôve : cadre de bois, lattes, rideau de laine (le long de X)
-    const q = Q(m); for (const x of [-0.95, 0.95]) q(bx(x - 0.045, x + 0.045, 0, 1.82, -0.05, 0.05, 'D'), 'wood_dark', DK); for (const y of [0.06, 0.9, 1.72]) q(bx(-0.92, 0.92, y, y + 0.08, -0.035, 0.035), 'wood_dark', tint(DK, 1.2)); q(bx(-0.92, 0.92, 0.14, 0.9, -0.015, 0.015, 'UD'), 'wood', WD, { jit: 0.1 }); for (let i = 0; i < 10; i++) { const x = -0.92 + i * 0.184, z = i & 1 ? 0.02 : -0.02; q(bx(x, x + 0.184, 0.98, 1.72, z - 0.012, z + 0.012, 'UD'), 'drape_cloth', tint(0x4a3a4a, i & 1 ? 1.1 : 0.9), { ao: 0 }); }
+  int_screen: { spec: { fit: [1.98, 0.36], h: [1.7, 1.9], tris: 200 }, build(m) { // cloison d'alcôve : pieds stables, boiserie à panneaux, rideau plissé
+    const q = Q(m);
+    for (const x of [-0.95, 0.95]) { q(bx(x - 0.048, x + 0.048, 0, 1.84, -0.052, 0.052, 'D'), 'wood_dark', DK); q(bx(x - 0.042, x + 0.042, 0, 0.08, -0.17, 0.17, 'D'), 'wood_dark', tint(DK, 0.85)); }
+    q(bx(-0.032, 0.032, 0.08, 0.92, -0.032, 0.032, 'UD'), 'wood_dark', tint(DK, 1.15));
+    for (const y of [0.06, 0.9, 1.74]) q(bx(-0.92, 0.92, y, y + 0.08, -0.038, 0.038, 'LR'), 'wood_dark', tint(DK, 1.22));
+    for (const [a, b] of [[-0.91, -0.032], [0.032, 0.91]]) q(bx(a, b, 0.14, 0.9, -0.018, 0.018, 'UDLR'), 'wood', tint(WD, a < 0 ? 1.04 : 0.94), { jit: 0.12 });
+    for (let i = 0; i < 8; i++) { const x = -0.92 + i * 0.23, z = i & 1 ? 0.026 : -0.026; q(bx(x, x + 0.23, 0.98, 1.74, z - 0.014, z + 0.014, 'UD'), 'drape_cloth', tint(0x4a3a4a, i & 1 ? 1.18 : 0.78), { ao: 0, jit: 0.06 }); }
   } },
   int_weapon_rack: { spec: { fit: [1.72, 0.6], h: [1.9, 2.3], tris: 520, socks: ['use'] }, build(m) { // râtelier : lances, hallebardes, épées, deux écus
     const q = Q(m); for (const s of [-1, 1]) q(bx(s * 0.8 - 0.05, s * 0.8 + 0.05, 0, 1.5, -0.2, -0.1, 'D'), 'wood_dark', DK); for (const y of [0.5, 1.35]) q(bx(-0.84, 0.84, y, y + 0.09, -0.16, 0.0), 'wood', WD); q(bx(-0.84, 0.84, 0, 0.12, -0.24, 0.26, 'D'), 'wood_dark', DK);
@@ -82,8 +98,21 @@ export const MODELS = {
     const P = arc(w - 0.06, h - 0.12, 8), top = Math.max(...P.map((p) => p[1])); let k = 0; for (let j = 0; j < 6; j++) for (let i = 0; i < 3; i++) { const y0 = 0.1 + j * 0.4, y1 = y0 + 0.36, x0 = -w / 2 + 0.06 + i * 0.34, x1 = x0 + 0.3, mid = Math.abs((x0 + x1) / 2); if (y1 > top - 0.05 - mid * 1.5) continue; q(face([[x0, y0, 0.032], [x1, y0, 0.032], [x1, y1, 0.032], [x0, y1, 0.032]], [0, 1, -1]), 'glass_glow', cx[(k++ * 2 + j) % 5], { ao: 0, jit: 0.15 }); }
     q(face(Array.from({ length: 8 }, (_, i) => [Math.cos(i * PI / 4) * 0.17, 2.12 + Math.sin(i * PI / 4) * 0.17, 0.034]), [0, 2, -1]), 'glass_glow', cx[3], { ao: 0 }); q(bx(-w / 2 - 0.18, w / 2 + 0.18, -0.1, 0, 0, 0.12, 'B'), 'stone_altar', LN, { ao: 0 });
   } },
-  int_window: { spec: { minY: -0.08, h: [1.2, 1.5], tris: 120 }, build(m) { // fenêtre à croisée d'une salle de bois, rideaux ouverts
-    const q = Q(m); m.mat('glass_glow', { emissive: [0.5, 0.42, 0.3], rough: 0.5 }); q(bx(-0.48, 0.48, 0, 1.12, 0, 0.03, 'B'), 'wood_dark', DK, { ao: 0 }); for (const x of [-0.21, 0.21]) for (const y of [0.3, 0.8]) q(bx(x - 0.18, x + 0.18, y - 0.21, y + 0.23, 0.03, 0.036, 'BLRUD'), 'glass_glow', 0xb89a5a, { ao: 0 }); q(bx(-0.56, 0.56, -0.08, 0, 0, 0.13, 'B'), 'wood', WD, { ao: 0 }); q(bar([-0.72, 1.24, 0.07], [0.72, 1.24, 0.07], 0.03), 'metal_parts', IRON, { ao: 0 }); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) q(bx(s * (0.53 + i * 0.1) - 0.05, s * (0.53 + i * 0.1) + 0.05, 0.02, 1.22, 0.04, 0.07 + i * 0.02, 'B'), 'drape_cloth', tint(0x5a2a22, i ? 0.85 : 1.1), { ao: 0 });
+  int_window: { spec: { minY: -0.08, h: [1.2, 1.5], tris: 120 }, build(m) { // fenêtre à croisée : embrasure profonde, plombs, verre sombre, rideaux ouverts
+    const q = Q(m); m.mat('glass_glow', { emissive: [0.5, 0.42, 0.3], rough: 0.5 });
+    for (const s of [-1, 1]) q(bx(s * 0.46 - 0.05, s * 0.46 + 0.05, 0, 1.14, 0, 0.09, 'BD'), 'wood_dark', DK, { ao: 0 }); // montants d'embrasure
+    q(bx(-0.51, 0.51, 1.06, 1.16, 0, 0.1, 'B'), 'wood_dark', tint(DK, 0.9), { ao: 0 }); // linteau
+    q(bx(-0.026, 0.026, 0, 1.06, 0.015, 0.065, 'BUD'), 'wood_dark', tint(DK, 1.1), { ao: 0 }); // meneau vertical
+    q(bx(-0.41, 0.41, 0.51, 0.56, 0.015, 0.065, 'BLR'), 'wood_dark', tint(DK, 1.1), { ao: 0 }); // traverse (plombs)
+    for (const x of [-0.21, 0.21]) for (const y of [0.255, 0.81]) q(bx(x - 0.185, x + 0.185, y - 0.23, y + 0.23, 0.012, 0.02, 'BLRUD'), 'glass_glow', 0x262e34, { ao: 0 });
+    // Verre sombre du Dark Diorama : glass_glow reste lumineux (emissiveFactor contrôlé, et remplacé par GLASS dans les salles).
+    // Une vitre gris-vert sombre, non émissive, est posée juste devant les quatre carreaux, derrière les meneaux (z 0,015 à 0,065).
+    // Une bande plus claire, en diagonale, fait le reflet. 4 triangles de plus (80 -> 84, plafond 105 % de main).
+    q(face([[-0.395, 0.025, 0.022], [0.395, 0.025, 0.022], [0.395, 1.04, 0.022], [-0.395, 1.04, 0.022]], [0, 0, -1]), 'wood', 0x3d564c, { ao: 0, jit: 0.03 });
+    q(face([[-0.33, 0.025, 0.0228], [-0.20, 0.025, 0.0228], [0.06, 1.04, 0.0228], [-0.07, 1.04, 0.0228]], [0, 0, -1]), 'wood', 0x8eaa9c, { ao: 0, jit: 0 });
+    q(bx(-0.56, 0.56, -0.08, 0, 0, 0.13, 'B'), 'wood', WD, { ao: 0 }); // appui
+    q(bar([-0.72, 1.24, 0.08], [0.72, 1.24, 0.08], 0.03), 'metal_parts', IRON, { ao: 0 });
+    for (const s of [-1, 1]) q(bx(s * 0.58 - 0.1, s * 0.58 + 0.1, 0.02, 1.22, 0.04, 0.1, 'BUD'), 'drape_cloth', tint(0x5a2a22, s < 0 ? 1.05 : 0.9), { ao: 0, jit: 0.08 });
   } },
   // Lit du roi : quatre colonnes tournées, ciel de drap rouge à lambrequins, tête sculptée ; couchage à 0,55 m, tête vers -Z.
   int_bed_royal: { spec: { fit: [1.62, 2.12], h: [2.2, 2.45], tris: 620, socks: ['lie', 'use'] }, build(m) {

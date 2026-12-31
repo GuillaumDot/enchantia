@@ -15,13 +15,23 @@ const mul = (a, b) => { const r = new Array(16).fill(0); for (let c = 0; c < 4; 
 // o : { src, out, B, J, h, tris, m échelle des jointures, unit (17/18 pour la femme), bind (enfant : pose de repos -> repère de liaison), weight }
 export function buildBody(o) {
   const { B, J } = o, m = o.m || 1, unit = o.unit || 1, g = readGlb(o.src), names = g.json.skins[0].joints.map((j) => g.json.nodes[j].name);
-  const levels = [...[0, 2, 3].map((t) => border(B, 'tag', t)), ...LIMBS.map((L) => border(B, 'part', L)), border(B, 'part', 'Head')], S = skinOf(B, { h: o.h, tris: o.tris, weight: o.weight, levels });
+  const headY = m < 1 ? 0.855 : 1.54, lod0 = o.tris > 2000;
+  const h = lod0 ? Math.min(o.h, m < 1 ? 0.0025 : 0.0033) : o.h;
+  const weight = (x, y, z) => {
+    if (y > headY) {
+      if (!lod0) return z > 0.01 * m ? 5 : 3;
+      const face = z > 0.015 * m ? (m < 1 ? 26 : 16) : (Math.abs(x) > 0.062 * m && Math.abs(z) < 0.03 * m ? (m < 1 ? 13 : 9) : (m < 1 ? 6 : 4));
+      return face;
+    }
+    return o.weight ? o.weight(x, y, z) : 1;
+  };
+  const levels = [...[0, 2, 3].map((t) => border(B, 'tag', t)), ...LIMBS.map((L) => border(B, 'part', L)), border(B, 'part', 'Head')], S = skinOf(B, { h, tris: lod0 ? o.tris : Math.round(o.tris * (/human_base_m_lod1\.glb$/.test(String(o.src)) ? 0.90 : 0.96)), weight, levels });
   const W = makeWeights(B, J, m), Mo = makeMorphs(o.morphSrc ? readGlb(o.morphSrc) : g, o.bind ? 1 : unit), nt = S.tri.length / 3, part = [], reg = [];
   for (let t = 0; t < nt; t++) { const c = centre(S.pos, S.tri, t * 3), q = nearest(B, ...c); part.push(q.part); reg.push(q.tag); }
   let toBind = null, unHead = (x, y) => [x / unit, y / unit]; if (o.bind) { const Wd = worlds(g), sk = g.json.skins[0], ib = accessor(g, sk.inverseBindMatrices), P = {}; sk.joints.forEach((j, k) => { P[names[k]] = mul(Wd[j], Array.from(ib.subarray(k * 16, k * 16 + 16))); });
     toBind = (list) => { const A = new Array(16).fill(0); let s = 0; for (const [, w] of list) s += w; for (const [b, w] of list) for (let k = 0; k < 16; k++) A[k] += P[b][k] * w / s; return [A, inv4(A)]; }; const H = P.Head; unHead = (x, y) => [H[0] * x + H[4] * y + H[12], H[1] * x + H[5] * y + H[13]]; }
   const cache = new Map(), vert = (key, x, y, z, n0, list0) => { // un sommet complet : place, normale, ombre, os, corpulences
-    let v = cache.get(key); if (v) return v; const n = n0 || B.grad(x, y, z, 0.0015 * (m < 1 ? 0.7 : 1), [0, 0, 0]), list = list0 || W(x, y, z), jw = [[], []]; pack(list, names, jw[0], jw[1]);
+    let v = cache.get(key); if (v) return v; const gs = (y > headY ? 0.0024 : 0.0015) * (m < 1 ? 0.7 : 1), n = n0 || B.grad(x, y, z, gs, [0, 0, 0]), list = list0 || W(x, y, z), jw = [[], []]; pack(list, names, jw[0], jw[1]);
     let p = [x, y, z], nb = n; if (toBind) { const [A, I] = toBind(list); p = [0, 1, 2].map((c) => I[c] * x + I[4 + c] * y + I[8 + c] * z + I[12 + c]); nb = [0, 1, 2].map((c) => A[c * 4] * n[0] + A[c * 4 + 1] * n[1] + A[c * 4 + 2] * n[2]); const l = Math.hypot(...nb); nb = nb.map((q) => q / l); }
     v = { p: p.map((q) => q * unit), n: nb, c: 0.5 + 0.34 * shade(B.dist, x, y, z, n, 0.045 * m), j: jw[0], w: jw[1], d: Mo(...p, shareOf(list, y, J.Head[1])), uv: [0.5 + Math.atan2(x, z) / (2 * Math.PI), Math.max(0, Math.min(1, y / 1.8))] }; cache.set(key, v); return v;
   };
@@ -38,6 +48,7 @@ export function buildBody(o) {
       for (const [a, b, r] of lp) G.idx.push(push(G, 'c' + lp[0][0], v, r), push(G, b + '|' + r, vert('s' + b, ...at(b)), r), push(G, a + '|' + r, vert('s' + a, ...at(a)), r));
     }
   }
+  smoothNormals(out.Head, 0.5);
   const meshes = {}; for (const L of PARTS) meshes['Mesh_' + L] = out[L];
   if (!o.bind) for (const L of LIMBS) { // moignon : la boucle du tronc prolongée de 5 cm le long du membre, arrondie ; prothèse : pilon ou crochet
     const arm = L[0] === 'A', A = J[(arm ? 'UpperArm_' : 'UpperLeg_') + L[3]], E = J[(arm ? 'LowerArm_' : 'LowerLeg_') + L[3]], F = J[(arm ? 'Hand_' : 'Foot_') + L[3]], ax = [0, 1, 2].map((k) => E[k] - A[k]), al = Math.hypot(...ax), bone = [[arm ? 'Chest' : 'Hips', 1]], lp = rings[L].slice().sort((a, b) => b.length - a.length)[0], G = make();
@@ -55,6 +66,20 @@ export function buildBody(o) {
   for (const k in meshes) orient(meshes[k], k);
   const bytes = graft(o.src, o.out, meshes); let tris = 0; for (const L of PARTS) tris += out[L].idx.length / 3;
   return { bytes, tris, verts: PARTS.reduce((n, L) => n + out[L].n, 0), out, unHead };
+}
+function smoothNormals(G, mix) { // lissage léger des normales de la tête par les normales de faces pondérées par l'aire
+  const { pos: P, nor: N, idx: I, n } = G, A = new Float64Array(n * 3);
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const i of [a, b, c]) { A[i] += nx; A[i + 1] += ny; A[i + 2] += nz; }
+  }
+  for (let i = 0; i < n; i++) {
+    const o = i * 3, al = Math.hypot(A[o], A[o + 1], A[o + 2]); if (al < 1e-12) continue;
+    const x = N[o] * (1 - mix) + (A[o] / al) * mix, y = N[o + 1] * (1 - mix) + (A[o + 1] / al) * mix, z = N[o + 2] * (1 - mix) + (A[o + 2] / al) * mix, l = Math.hypot(x, y, z) || 1;
+    N[o] = x / l; N[o + 1] = y / l; N[o + 2] = z / l;
+  }
 }
 function orient(G, k) { // moignons et prothèses : faces tournées vers leurs normales
   if (!/Stump|Prosthetic/.test(k)) return; const { pos: P, nor: N, idx: I } = G;
