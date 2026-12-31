@@ -66,5 +66,5 @@ sewerRun.step = (app, dt) => {
   const C = app.sewer, s = app.state; if (!C || !s || C.on) return; if (gone(app, C)) { app.sewer = null; if (C.up) swing(app, C.q, 0); return; }
   if ((C.t -= dt) > 0) return;
   if (!C.up) { C.up = 1; C.t = 0.85; swing(app, C.q, 1); playAt('syn_gate', C.q.px * 2, 0.3, C.q.py * 2, 0.5, 1.25); return; }
-  C.on = 1; if (C.q.sew) playAt('syn_splash', C.q.px * 2, 0, C.q.py * 2, 0.25, 0.8); steps(); fadeTransition(() => pass(app, C), '#000', 420);
+  C.on = 1; if (C.q.sew) playAt('syn_splash', C.q.px * 2, 0, C.q.py * 2, 0.25, 0.8); steps(); if (sewerRun.veil) sewerRun.veil(app, () => pass(app, C)); else fadeTransition(() => pass(app, C), '#000', 420); // drain_fx.js : le noir tient jusqu'à ce que l'égout soit bâti
 };
