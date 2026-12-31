@@ -98,9 +98,9 @@ function bindPiece(src, body, rig, mats, morphs, cape, key) { // pièce skinnée
   src.traverse((o) => {
     if (!o.isSkinnedMesh) return;
     fitSkirt(key, o.geometry, o.skeleton.bones.map((b) => b.name)); // pans de tabard et de tablier qui suivent les cuisses (cloth_fit.js)
-    const m = o.clone(), bones = o.skeleton.bones.map((b) => (b.name === 'Cape' ? cape : body.getObjectByName(b.name)));
+    const m = o.clone(), bones = o.skeleton.bones.map((b) => (b.name === 'Cape' ? cape : body.getObjectByName(b.name))), kh = childKey.head(o, body); // enfant : coiffure recalée sur son crâne
     if (bones.some((b) => !b)) return;
-    m.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses.map((x) => x.clone())), new THREE.Matrix4());
+    m.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses.map((x, j) => (kh && bones[j].name === 'Head' ? kh.clone().multiply(x) : x.clone()))), new THREE.Matrix4());
     m.name = o.name; dress(m, mats, morphs); m.boundingSphere = SPHERE; if (thinPiece(key)) m.castShadow = false; rig.add(m); out.push(m);
   });
   return out;
@@ -144,7 +144,7 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
     if (!b) return null;
     const tint = humanTints(L), style = clothStyle(L), mats = humanMats(L, tint, style), morphs = humanMorphs(L), pm = {};
     setFace(mats, bodyKey, eyeOf(L)); // visage selon le corps, yeux à sa couleur (gfx_cloth_tex.js, face_mood.js)
-    const body = cloneSkinned(b.scene), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
+    const body = cloneSkinned(b.scene), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body; body.userData.kid = !!kid;
     body.traverse((o) => { if (o.isMesh) { dress(o, mats, morphs, 1); if (o.isSkinnedMesh) o.boundingSphere = SPHERE; if (/^Mesh_(Stump|Prosthetic)_/.test(o.name)) o.visible = false; } });
     pieces.forEach((p, i) => { pm[keys[i]] = addPiece(p, body, rig, keys[i], mats, morphs); });
     clothApron(pm.hm_apron, L.apron); // tablier de toile ou de cuir (harmony.js)

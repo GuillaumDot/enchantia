@@ -181,13 +181,13 @@ export const MODELS = {
   // Lanterne à main : cage de fer à quatre montants, vitres qui luisent, toit en pyramide, cheminée, anneau où passer la main.
   prop_lantern: { spec: { fit: [0.3, 0.3], h: [0.46, 0.52], tris: 719 }, build(m) {
     const I = 'iron_lantern', G = 'glass_glow'; m.mat(I, { metal: 0.85, rough: 0.5 }).mat(G, { emissive: [0.69, 0.25, 0.045], rough: 0.4 });
-    B(m, I, IRON_D, [0.2, 0.03, 0.2], [0, 0.015, 0], { ao: 0 }); B(m, I, IRON_D, [0.2, 0.02, 0.2], [0, 0.3, 0], { ao: 0 });
-    B(m, G, 0x8a5520, [0.15, 0.26, 0.15], [0, 0.16, 0], { ao: 0, jit: 0.03 });
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(m, I, IRON_D, [0.022, 0.26, 0.022], [sx * 0.079, 0.16, sz * 0.079], { ao: 0 });
-    for (const s of [-1, 1]) { B(m, I, IRON_D, [0.16, 0.014, 0.012], [0, 0.17, s * 0.079], { ao: 0 }); B(m, I, IRON_D, [0.012, 0.014, 0.16], [s * 0.079, 0.17, 0], { ao: 0 }); }
-    m.put(cyl(0.05, 0.145, 0.08, 4), I, IRON, { at: [0, 0.35, 0], rot: [0, Math.PI / 4, 0], ao: 0 });
-    m.put(cyl(0.028, 0.035, 0.04, 6), I, IRON_D, { at: [0, 0.41, 0], ao: 0 });
-    m.put(new THREE.TorusGeometry(0.034, 0.007, 4, 8), I, IRON, { at: [0, 0.462, 0], ao: 0 });
+    B(m, I, IRON_D, [0.24, 0.04, 0.24], [0, 0.02, 0], { ao: 0 }); B(m, I, IRON, [0.23, 0.026, 0.23], [0, 0.305, 0], { ao: 0 });
+    B(m, G, 0x9e6224, [0.165, 0.255, 0.165], [0, 0.168, 0], { ao: 0, jit: 0.06 });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(m, I, IRON, [0.028, 0.265, 0.028], [sx * 0.088, 0.168, sz * 0.088], { ao: 0 });
+    for (const s of [-1, 1]) { B(m, I, IRON_D, [0.18, 0.018, 0.016], [0, 0.17, s * 0.088], { ao: 0 }); B(m, I, IRON_D, [0.016, 0.018, 0.18], [s * 0.088, 0.17, 0], { ao: 0 }); }
+    m.put(cyl(0.052, 0.178, 0.095, 4), I, tint(IRON, 1.2), { at: [0, 0.365, 0], rot: [0, Math.PI / 4, 0], ao: 0 });
+    m.put(cyl(0.032, 0.042, 0.048, 6), I, IRON_D, { at: [0, 0.415, 0], ao: 0 });
+    m.put(new THREE.TorusGeometry(0.042, 0.009, 4, 8), I, tint(IRON, 1.25), { at: [0, 0.462, 0], ao: 0 });
   } },
 
   // Brasero : corbeille de fer à barreaux (les braises luisent entre les lames) sur un trépied à cerclage. On s'y chauffe par devant
@@ -195,16 +195,17 @@ export const MODELS = {
   prop_brazier: { spec: { fit: [0.86, 0.86], h: [1.0, 1.12], tris: 737, socks: ['use'] }, build(m) {
     const I = 'iron_brazier', G = 'coals_glow'; m.mat(I, { metal: 0.85, rough: 0.5, double: true }).mat(G, { emissive: [0.254, 0.042, 0.004], rough: 0.9 });
     for (const a of [30, 150, 270]) { const c = Math.cos(a * D), s = Math.sin(a * D);
-      rod(m, I, IRON_D, [c * 0.37, 0, s * 0.37], [c * 0.16, 0.64, s * 0.16], 0.026, 0.018, 4);
-      B(m, I, IRON_D, [0.1, 0.02, 0.08], [c * 0.385, 0.01, s * 0.385], { rot: [0, -a * D, 0] }); }
-    m.put(new THREE.TorusGeometry(0.285, 0.012, 3, 9).rotateX(H), I, IRON, { at: [0, 0.26, 0] });   // cerclage du trépied
-    const P = [[0.15, 0.62], [0.26, 0.72], [0.325, 0.85], [0.34, 0.95]], Q = P.map(([r, y]) => [r - 0.016, y]);
-    m.put(rev([[0, 0.62], [0.15, 0.62]], 18), I, IRON_D, { ao: 0 });
-    for (let i = 0; i < 18; i++) i & 1 ? m.put(rev(Q, 18, 0, i, i + 1), G, tint(0x64200a, m.r(0.6, 1.5)), { ao: 0, jit: 0.25 }) : m.put(rev(P, 18, 0, i, i + 1), I, tint(IRON_D, m.r(0.9, 1.15)), { ao: 0 });
-    m.put(rev([[0.34, 0.925], [0.356, 0.93], [0.356, 0.966], [0.336, 0.972]], 18), I, IRON, { ao: 0 });     // lèvre, étroite : on n'y tient pas
-    m.put(rev([[0.262, 0.7], [0.278, 0.705], [0.278, 0.738], [0.262, 0.745]], 18), I, IRON, { ao: 0 });     // frette
-    m.put(rev([[0.31, 0.86], [0.11, 1.0], [0, 1.03]], 9), G, 0x3a1408, { ao: 0, jit: 0.4 });                 // tas de braises
-    for (let k = 0; k < 5; k++) { const a = k * 1.257 + 0.5, r = k ? 0.17 : 0; m.put(new THREE.IcosahedronGeometry(m.r(0.05, 0.065), 0), G, k & 1 ? 0x1c1512 : 0x7a2a0a, { at: [Math.cos(a) * r, k ? 0.94 : 1.05, Math.sin(a) * r], rot: [a, a * 2, 0], ao: 0, jit: 0.3 }); }
+      rod(m, I, IRON_D, [c * 0.37, 0, s * 0.37], [c * 0.16, 0.64, s * 0.16], 0.028, 0.02, 4);
+      B(m, I, IRON_D, [0.11, 0.022, 0.085], [c * 0.385, 0.011, s * 0.385], { rot: [0, -a * D, 0] }); }
+    m.put(new THREE.TorusGeometry(0.285, 0.014, 3, 9).rotateX(H), I, IRON, { at: [0, 0.26, 0] });   // cerclage du trépied
+    const P = [[0.15, 0.62], [0.26, 0.72], [0.325, 0.85], [0.34, 0.95]], Q = P.map(([r, y]) => [r - 0.018, y]);
+    m.put(rev([[0, 0.62], [0.15, 0.62]], 12), I, IRON_D, { ao: 0 });
+    for (let i = 0; i < 12; i++) i & 1 ? m.put(rev(Q, 12, 0, i, i + 1), G, tint(0x4a1406, m.r(0.6, 1.4)), { ao: 0, jit: 0.28 }) : m.put(rev(P, 12, 0, i, i + 1), I, tint(IRON_D, m.r(0.9, 1.15)), { ao: 0 });
+    m.put(rev([[0.34, 0.925], [0.36, 0.93], [0.36, 0.968], [0.336, 0.974]], 12), I, IRON, { ao: 0 });       // lèvre forgée
+    m.put(rev([[0.262, 0.7], [0.28, 0.705], [0.28, 0.74], [0.262, 0.745]], 12), I, IRON, { ao: 0 });        // frette
+    for (const a of [0, 60, 120]) B(m, I, IRON_D, [0.65, 0.018, 0.022], [0, 0.945, 0], { rot: [0, a * D, 0], ao: 0 }); // grille de fer sur la vasque
+    m.put(rev([[0.31, 0.86], [0.14, 0.98], [0, 1.02]], 8), G, 0x240c06, { ao: 0, jit: 0.35 });              // lit de cendre et braise sombre
+    for (let k = 0; k < 8; k++) { const a = k * 0.92 + 0.3, r = k < 2 ? k * 0.07 : 0.14 + (k % 3) * 0.045; m.put(new THREE.IcosahedronGeometry(m.r(0.048, 0.068), 0), G, k % 3 === 0 ? 0x8f2808 : k % 3 === 1 ? 0x181210 : 0x4e1808, { at: [Math.cos(a) * r, k < 2 ? 1.04 : 0.955 + (k & 1) * 0.025, Math.sin(a) * r], rot: [a, a * 1.7, k], ao: 0, jit: 0.25 }); }
     m.sock('use', [0, 0, 0.85], 180);
   } },
 

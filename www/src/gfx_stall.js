@@ -11,7 +11,7 @@ import { stepHeftGfx } from './gfx_heft.js';
 import { buildParts, HEAPS, H } from './gfx_ground_kit.js';
 import { itemParts } from './gfx_ground_items.js';
 import { gearShow } from './gfx_gear_show.js';
-import { gearPack } from './gear_pack.js';
+import { gearPack } from './gear_pack.js'; import { itemPack } from './item_pack.js';
 
 export const STAND = Object.freeze({ far: 20, every: 0.5, cap: 48, big: 1.2 }); // cases où l'on voit la marchandise ; s entre deux relectures ; exemplaires par sorte (doublé au besoin) ; grossissement
 const CLOTH = 0xa27c4a, WOOD = 0x8f6d44, BARK = 0x6b4a2e, CUT = 0xcfa96c, ROPE = 0xd2bc8e;
@@ -33,8 +33,8 @@ const own = (m) => { let c = MT.get(m); if (!c) { c = m.clone(); c.onBeforeCompi
 
 // Une sorte d'objet : { L: [[géométrie, matière]], w, h, d, ox, oy, oz } (centrée, posée à 0, à sa taille d'étal).
 function kindOf(k) {
-  const gear = gearShow.model(k), rev = gear ? (gearPack.rev ? 2 : 1) : 0; let K = KIND.get(k); if (K && K.rev === rev) return K;
-  const o = (gear && gearShow(k, 'ground')) || (k === 'tray' ? buildParts('stall:tray', TRAY) : UNIT[k] ? buildParts('stall:' + k, UNIT[k]) : buildParts('item:' + k, () => itemParts(k))), L = [], real = !!o.isMesh; o.scale.setScalar(1); _b.setFromObject(o);
+  const gear = gearShow.model(k), rev = (gear ? (gearPack.rev ? 2 : 1) : 0) + (itemPack.rev ? 4 : 0); let K = KIND.get(k); if (K && K.rev === rev) return K;
+  const o = (gear && gearShow(k, 'ground')) || (k !== 'tray' && itemPack(k)) || (k === 'tray' ? buildParts('stall:tray', TRAY) : UNIT[k] ? buildParts('stall:' + k, UNIT[k]) : buildParts('item:' + k, () => itemParts(k))), L = [], real = !!o.isMesh; o.scale.setScalar(1); _b.setFromObject(o);
   o.traverse((q) => { if (q.isMesh) L.push([q.geometry, Array.isArray(q.material) ? q.material.map(own) : own(q.material)]); });
   const z = k === 'tray' ? 1 : real ? 1 : STAND.big; K = { rev, L, z, w: (_b.max.x - _b.min.x) * z, h: (_b.max.y - _b.min.y) * z, d: (_b.max.z - _b.min.z) * z, ox: -(_b.max.x + _b.min.x) / 2, oy: -_b.min.y, oz: -(_b.max.z + _b.min.z) / 2 };
   KIND.set(k, K); return K;
@@ -52,7 +52,7 @@ function where(ctx, ob, h) {
   const k = t.k * t.k * (3 - 2 * t.k), mix = (a, b) => (a || 0) + ((b || 0) - (a || 0)) * k, w = t.a.map((v, i) => mix(v, t.b[i])); w.tx = mix(t.a.tx, t.b.tx); w.tz = mix(t.a.tz, t.b.tz); return w;
 }
 function sync(ctx, s, p, G, moving) {
-  const S = [], hf = stepHeftGfx.H; let sig = '' + gearPack.rev;
+  const S = [], hf = stepHeftGfx.H; let sig = gearPack.rev + ':' + itemPack.rev;
   for (const o of stallsOf.all()) {
     if (Math.max(Math.abs(o.x - p.gridX), Math.abs(o.y - p.gridY)) > STAND.far) continue;
     const ob = objById(s, o.id), h = ob && hf.handle(ctx, ob); if (!h || h.gone) continue; const L = laidOut(s, o.id); if (!L.length) continue;

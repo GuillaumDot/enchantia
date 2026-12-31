@@ -1,7 +1,8 @@
 // www/src/gfx_face.js — Le visage dessiné par le shader des corps (pur : des chaînes et des tableaux, 0 DOM/Three). La texture du visage
 // (scripts/beings/human/face.mjs) ne porte plus que la peau : lumières, ombres, narines, barbe naissante. Tout ce qui bouge avec l'émotion
-// est tracé ici, aux repères du corps (face_data.js) : sourcils (hauteur, pente, couleur des cheveux), paupières (clignement, yeux plissés
-// ou écarquillés), iris (couleur propre, regard), bouche (sourire, moue, ouverture, dents), plis du front et du sourire, teint (rouge, blême).
+// est tracé ici, aux repères du corps (face_data.js) : sourcils en forme (tête épaisse, queue fine), paupières haute et basse avec épaisseur
+// et ombre portée, blanc gris clair ombré, grand iris coupé au repos, point de lumière, bouche à deux lèvres teintées, dents à l'ouverture,
+// plis associés (joues, front, nez, pattes d'oie) et teint.
 // Simple de près, lisible de loin : un trait ne fait jamais moins d'un pixel d'écran (f_w), sinon sourcils et bouche disparaissent à 10 m.
 //   uFg[4] : repères du corps (faceGeo, partagé par type de corps)       uFx[3] : [sourcils, pente, yeux, sourire] [mâchoire, teint, regard x, y]
 //   [travers, iris r, v, b] (faceFx, un par être ; écrit par face_fx.js)   FX_REST : visage au repos
@@ -9,12 +10,14 @@
 // Garde iPhone : jamais pow() d'un nombre négatif, jamais smoothstep à bornes égales ou inversées, jamais de division par un repère nul.
 import { FACE_GEO } from './face_data.js';
 
-const GEO = {}, NOGEO = { value: new Float32Array(16) }, EYE_K = 1.12; // yeux un peu plus grands que nature : c'est là que se lit l'émotion, et la tête fait 30 pixels en jeu
+const GEO = {}, NOGEO = { value: new Float32Array(16) }, EYE_K = 1.12;
 export const FX_REST = Object.freeze([0, 0, 1, 0, 0, 0, 0, 0, 0, 0.4, 0.27, 0.15]);
-// Repères d'un type de corps pour le shader : hauteurs comptées depuis l'œil (petits nombres, la précision du téléphone suffit).
+// Repères d'un type de corps pour le shader : hauteurs comptées depuis l'œil ; chez l'homme, un œil d'écart au moins entre les deux yeux.
 export function faceGeo(kind) {
   if (GEO[kind]) return GEO[kind]; const g = FACE_GEO[kind]; if (!g) return NOGEO;
-  const v = new Float32Array(g); v[3] -= g[5]; v[8] -= g[5]; v[9] -= g[5]; v[5] = 0; v[6] *= EYE_K; v[7] *= EYE_K; return (GEO[kind] = { value: v });
+  const v = new Float32Array(g); v[3] -= g[5]; v[8] -= g[5]; v[9] -= g[5]; v[5] = 0; v[6] *= EYE_K; v[7] *= EYE_K;
+  if (g[14] < 0.5 && g[11] > 1.0) v[4] = Math.max(v[4], v[6] * 2.08);
+  return (GEO[kind] = { value: v });
 }
 export function faceFx(iris) { const v = new Float32Array(FX_REST); if (iris) { v[9] = iris[0]; v[10] = iris[1]; v[11] = iris[2]; } return { value: v }; }
 // Pose une expression (7 nombres de face_mood.js) et le regard dans l'uniforme d'un être.
@@ -27,49 +30,73 @@ if (vFuv.y >= 0.) { float h_k = smoothstep(.15, .55, vBN.z) * step(0., vBP.z), h
   if (uFg[3].w > .5 && h_k > .01) {
     vec2 f_p = vec2(uFg[0].x * (vFuv.x - .5) + uFg[0].z, uFg[0].w - uFg[0].y * vFuv.y);
     float f_k = uFg[2].w, f_w = max(length(uFg[0].xy * h_fx), length(uFg[0].xy * h_fy)) + 1e-6, f_s = f_p.x < 0. ? -1. : 1., f_ax = abs(f_p.x);
-    float f_br = uFx[0].x + uFx[2].x * f_s * .6, f_sl = uFx[0].y, f_op = clamp(uFx[0].z, 0., 1.5), f_sm = clamp(uFx[0].w + uFx[2].x * f_s * .5, -1., 1.), f_jw = clamp(uFx[1].x, 0., 1.);
-    float f_an = max(-f_sl, 0.), f_sd = max(f_sl, 0.), f_up0 = max(f_sm, 0.); vec4 f_E = uFg[1];
+    float f_as = uFx[2].x, f_br = uFx[0].x + f_as * f_s * .55, f_sl = uFx[0].y, f_op = clamp(uFx[0].z, 0., 1.5);
+    float f_sm0 = clamp(uFx[0].w, -1., 1.), f_sm = clamp(f_sm0 + f_as * f_s * .45, -1., 1.), f_jw = clamp(uFx[1].x, 0., 1.);
+    float f_an = max(-f_sl, 0.), f_sd = max(f_sl, 0.), f_up0 = max(f_sm, 0.), f_dn0 = max(-f_sm, 0.), f_wd = max(f_op - 1., 0.);
+    float f_fr = clamp(f_wd * 2.2, 0., 1.) * max(-f_sm0, 0.), f_dg = clamp(abs(f_as) * 1.35, 0., 1.) * max(-f_sm0, 0.);
+    float f_pn = max(-uFx[0].x, 0.) * clamp(1. - f_op * 1.4, 0., 1.), f_ds = step(0., f_p.x * f_as) * f_dg;
+    float f_rd = f_jw * clamp(1. - f_up0 * 1.6, 0., 1.) * clamp(.6 - f_sm0 * .8, 0., 1.) * (1. - f_fr), f_ch = 1. - smoothstep(.94, 1., f_k); vec4 f_E = uFg[1];
 
-    float f_ck = fGs(f_ax - .04 * f_k, .02 * f_k) * fGs(f_p.y + .028 * f_k, .015 * f_k);
-    c_col *= mix(vec3(1.), vec3(1.14, .86, .84), clamp(uFx[1].y, 0., 1.) * (.45 + .55 * f_ck) * h_t);
-    c_col = mix(c_col, vec3(dot(c_col, vec3(.2126, .7152, .0722))) * vec3(1.06, 1.1, 1.14), .3 * clamp(-uFx[1].y, 0., 1.) * h_t);
-    c_col *= 1. - .42 * f_an * h_k * (1. - smoothstep(.0007 * f_k, .0024 * f_k, abs(f_ax - .0045 * f_k))) * fGs(f_p.y - uFg[2].x + .002 * f_k, .0065 * f_k);
+    float f_ck = fGs(f_ax - .04 * f_k, .02 * f_k) * fGs(f_p.y + (.028 - .007 * f_up0) * f_k, .015 * f_k);
+    c_col *= mix(vec3(1.), vec3(1.16, .84, .82), clamp(uFx[1].y, 0., 1.) * (.45 + .55 * f_ck) * h_t);
+    c_col = mix(c_col, vec3(dot(c_col, vec3(.2126, .7152, .0722))) * vec3(1.06, 1.1, 1.14), .34 * clamp(-uFx[1].y, 0., 1.) * h_t);
+    c_col *= 1. + vec3(.12, .09, .07) * f_up0 * f_ck * h_k;
 
-    float f_mw = uFg[2].z * (1. + .16 * f_up0 - .16 * f_jw * (1. - f_up0) - .05 * max(-f_sm, 0.)), f_lx = f_ax / f_mw, f_l2 = f_lx * f_lx, f_in = max(1. - f_l2, 0.);
-    float f_my = uFg[2].y + f_k * .0068 * f_sm * (f_l2 - .3), f_dy = f_p.y - f_my, f_o = f_jw * .013 * f_k * sqrt(f_in);
-    vec2 f_fa = vec2(f_mw * .72 + .004 * f_k, uFg[2].y + .017 * f_k), f_fb = vec2(f_mw * 1.22, uFg[2].y - .003 * f_k) - f_fa, f_fq = vec2(f_ax, f_p.y) - f_fa;
+    float f_gl = clamp(f_an + f_pn * .9, 0., 1.) * (1. - .45 * f_ch);
+    c_col *= 1. - .46 * f_gl * h_k * (1. - smoothstep(.0006 * f_k, .0022 * f_k, abs(f_ax - .0038 * f_k))) * fGs(f_p.y - uFg[2].x + .003 * f_k, .0075 * f_k);
+    c_col *= 1. - .26 * f_gl * h_k * fGs(f_ax, .0065 * f_k) * fGs(f_p.y - uFg[2].x + .009 * f_k, .002 * f_k);
+    c_col *= 1. - .18 * clamp(uFx[0].x - .2, 0., .8) * h_k * fGs(f_ax, .024 * f_k) * fGs(f_p.y - uFg[2].x - .015 * f_k, .0022 * f_k);
+    c_col *= 1. - .35 * f_ds * h_k * fGs(f_ax - .013 * f_k, .0075 * f_k) * fGs(f_p.y + .018 * f_k - (f_ax - .013 * f_k) * .55, .0032 * f_k);
+
+    float f_mw = max(uFg[2].z * (1. + .2 * f_up0 + .16 * f_fr - .28 * f_rd - .08 * f_dn0 * (1. - f_fr)), 1e-4), f_lx = f_ax / f_mw, f_l2 = f_lx * f_lx, f_in = max(1. - f_l2, 0.);
+    float f_my = uFg[2].y + f_k * (.0098 * f_sm * (f_l2 - .28) - .0055 * f_fr * (.3 + .7 * f_l2) + .0045 * f_ds * (1. - f_l2)), f_dy = f_p.y - f_my;
+    float f_o = f_jw * (.0135 + .0045 * f_fr + .003 * f_rd) * f_k * sqrt(f_in);
+    vec2 f_fa = vec2(f_mw * .7 + .004 * f_k, uFg[2].y + .018 * f_k), f_fb = vec2(f_mw * 1.24, uFg[2].y - .004 * f_k) - f_fa, f_fq = vec2(f_ax, f_p.y) - f_fa;
     float f_fd = length(f_fq - f_fb * clamp(dot(f_fq, f_fb) / dot(f_fb, f_fb), 0., 1.));
-    c_col *= 1. - .15 * f_up0 * h_k * (1. - smoothstep(.0012 * f_k, .0065 * f_k, f_fd));
-    float f_up = .0074 * f_k * f_in * (f_lx < .22 ? .88 + f_lx * .55 : 1.) * (1. - .18 * f_up0), f_lo = .0088 * f_k * f_in * (1. - .12 * f_up0);
-    float f_du = f_dy - f_o * .3, f_dl = -f_dy - f_o * .7, f_on = step(f_lx, 1.);
-    float f_lip = f_on * max(clamp(f_du / f_w + .5, 0., 1.) * (1. - smoothstep(f_up * .72, f_up * 1.15 + 1e-5, f_du)), clamp(f_dl / f_w + .5, 0., 1.) * (1. - smoothstep(f_lo * .72, f_lo * 1.15 + 1e-5, f_dl)));
-    c_col *= mix(vec3(1.), vec3(.96, .68, .67), (.46 + .44 * uFg[3].y) * f_lip * h_k);
-    c_col *= 1. + vec3(.24, .16, .13) * fGs(f_ax, f_mw * .55) * fGs(f_dl - .0042 * f_k, .0038 * f_k) * h_k;
-    float f_lt = max(.0036 * f_k, f_w * 1.1);
-    c_col *= mix(vec3(1.), vec3(.48, .34, .34), (1. - smoothstep(.88, 1.12, f_lx)) * (1. - smoothstep(f_lt * .4, f_lt, abs(f_dy + .0011 * f_k * f_l2))) * h_k);
-    float f_cv = f_on * clamp(-f_du / f_w + .5, 0., 1.) * clamp(-f_dl / f_w + .5, 0., 1.) * smoothstep(0., .0012 * f_k, f_o);
-    vec3 f_mc = mix(vec3(.05, .016, .016), vec3(.52, .49, .42), (1. - smoothstep(f_o * .34, f_o * .46 + 1e-5, -f_du)) * clamp(.25 + abs(f_sm), 0., 1.));
-    c_col = mix(c_col, f_mc * c_occ, f_cv * h_k);
+    c_col *= 1. - (.22 * f_up0 + .26 * f_ds) * (1. - .45 * f_ch) * h_k * (1. - smoothstep(.001 * f_k, .0062 * f_k, f_fd));
+    float f_pinch = clamp(f_an * .65 + f_dn0 * .35 * (1. - f_jw), 0., 1.), f_cup = 1. - .22 * fGs(f_lx, .16);
+    float f_up = .0076 * f_k * f_in * f_cup * (1. - .38 * f_pinch - .15 * f_up0 + .12 * f_rd), f_lo = .0092 * f_k * f_in * (1. - .34 * f_pinch - .1 * f_up0 + .15 * f_rd);
+    float f_du = f_dy - f_o * .32, f_dl = -f_dy - f_o * .68, f_on = step(f_lx, 1.), f_lk = .5 + .45 * uFg[3].y;
+    float f_ul = f_on * clamp(f_du / f_w + .5, 0., 1.) * (1. - smoothstep(f_up * .68, f_up * 1.12 + 1e-5, f_du));
+    float f_ll = f_on * clamp(f_dl / f_w + .5, 0., 1.) * (1. - smoothstep(f_lo * .68, f_lo * 1.12 + 1e-5, f_dl));
+    c_col *= mix(vec3(1.), vec3(.74, .5, .49), f_lk * f_ul * h_k);
+    c_col *= mix(vec3(1.), vec3(.96, .66, .64), f_lk * f_ll * h_k);
+    c_col *= 1. + vec3(.22, .15, .12) * f_ll * fGs(f_ax, f_mw * .48) * fGs(f_dl - f_lo * .45, f_lo * .42 + 1e-4) * h_k;
+    c_col *= 1. - .22 * fGs(f_ax, f_mw * .62) * fGs(f_dl - f_lo - .0038 * f_k, .0032 * f_k) * h_k;
+    float f_lt = max(.003 * f_k * (1. + .25 * f_pinch), f_w * 1.05);
+    c_col *= mix(vec3(1.), vec3(.42, .28, .28), (1. - smoothstep(.86, 1.08, f_lx)) * (1. - smoothstep(f_lt * .35, f_lt, abs(f_dy + .0008 * f_k * f_l2))) * h_k);
+    c_col *= 1. - (.24 + .18 * f_dn0) * fGs(f_ax - f_mw * .96, .0032 * f_k) * fGs(f_dy, .003 * f_k) * h_k;
+    float f_cv = f_on * clamp(-f_du / f_w + .5, 0., 1.) * clamp(-f_dl / f_w + .5, 0., 1.) * smoothstep(0., .0014 * f_k, f_o);
+    float f_th = smoothstep(.16, .34, f_jw) * (1. - smoothstep(f_o * .32, f_o * .46 + 1e-5, -f_du)) * clamp(.35 + f_up0 * .65 + f_fr * .45 - f_rd * .35, 0., 1.);
+    c_col = mix(c_col, mix(vec3(.045, .014, .015), vec3(.62, .58, .5), f_th) * c_occ, f_cv * h_k);
 
-    float f_bx = (f_ax + .0025 * f_k * f_an - f_E.x * .98) / (f_E.z * 1.52);
-    float f_ar = uFg[2].x + f_k * (.0034 * (1. + .6 * max(f_br, 0.)) * (1. - f_bx * f_bx) - .001 * f_bx + .0046 * f_br - .0038 * f_sl * f_bx);
-    float f_bt = max(.0052 * f_k * (.62 + uFg[3].x * .48) * (1. - .35 * max(f_bx, 0.)), f_w * .6);
-    float f_bm = (1. - smoothstep(.86, 1.12, abs(f_bx))) * (1. - smoothstep(f_bt * .48, f_bt * 1.22, abs(f_p.y - f_ar))) * (.6 + .34 * uFg[3].x);
-    c_col = mix(c_col, mix(c_col * vec3(.34, .3, .29), uTint[4] * .55 * c_occ, .5), f_bm * h_k);
+    float f_bx = (f_ax + .0028 * f_k * f_an - f_E.x * .96) / (f_E.z * 1.54), f_ba = f_bx - .22;
+    float f_ar = uFg[2].x + f_k * (.0038 * (1. + .55 * max(f_br, 0.)) * max(1. - f_ba * f_ba * 1.15, 0.) - .0014 * f_bx + .0056 * f_br - .0048 * f_sl * f_bx);
+    float f_btp = mix(1.24, .24, smoothstep(-.35, 1., f_bx)) * smoothstep(-1.12, -.82, f_bx);
+    float f_bt = max(.0058 * f_k * (.58 + uFg[3].x * .52) * (1. - .34 * f_ch) * f_btp, f_w * .75);
+    float f_bm = (1. - smoothstep(.88, 1.12, abs(f_bx))) * (1. - smoothstep(f_bt * .42, f_bt * 1.15 + 1e-5, abs(f_p.y - f_ar))) * (.66 + .32 * uFg[3].x) * (1. - .38 * f_ch);
+    c_col = mix(c_col, mix(c_col * vec3(.28, .24, .23), uTint[4] * .5 * c_occ, .52), f_bm * h_k);
 
     vec2 f_e = vec2((f_ax - f_E.x) / f_E.z, f_p.y / f_E.w);
-    float f_ld = max(1. - f_e.x * f_e.x, 0.), f_t0 = pow(f_ld + 1e-4, .6) * (1. - .1 * f_e.x), f_b0 = -.76 * pow(f_ld + 1e-4, .8), f_md = -.3 * f_ld, f_c = min(f_op, 1.), f_wd = max(f_op - 1., 0.);
-    float f_bo = mix(f_md, f_b0, f_c) + f_b0 * .12 * f_wd + .3 * f_up0 * f_ld * f_c;
-    float f_tp = max(mix(f_md, f_t0, f_c) + f_t0 * .32 * f_wd - (.36 * f_an * (.5 - .5 * f_e.x) + .3 * f_sd * (.5 + .5 * f_e.x)) * f_ld * f_c, f_bo);
+    float f_ld = max(1. - f_e.x * f_e.x, 0.), f_t0 = .86 * pow(f_ld + 1e-4, .58) * (1. - .08 * f_e.x), f_b0 = -.74 * pow(f_ld + 1e-4, .78), f_md = -.28 * f_ld, f_c = min(f_op, 1.);
+    float f_bo = mix(f_md, f_b0, f_c) + f_b0 * .14 * f_wd + (.34 * f_up0 + .22 * f_pn) * f_ld * f_c;
+    float f_tp = max(mix(f_md, f_t0, f_c) + f_t0 * 1.25 * f_wd - (.38 * f_an * (.5 - .5 * f_e.x) + .32 * f_sd * (.5 + .5 * f_e.x) * clamp(1. - f_wd * 2.5, 0., 1.)) * f_ld * f_c, f_bo);
     float f_a = f_w / f_E.w, f_i = clamp((f_tp - f_e.y) / f_a + .5, 0., 1.) * clamp((f_e.y - f_bo) / f_a + .5, 0., 1.) * step(1e-3, f_ld) * smoothstep(0., .1, f_tp - f_bo);
-    float f_ln = (1. - f_i) * (1. - smoothstep(1., 1.14, abs(f_e.x))) * (1. - smoothstep(.1, max(.42 + .14 * uFg[3].z, f_a * 1.3), abs(f_e.y - f_tp)));
-    c_col *= mix(vec3(1.), uFg[3].z > .5 ? vec3(.3, .25, .24) : vec3(.42, .35, .33), f_ln * h_k);
-    vec2 f_q = vec2(f_p.x - f_s * f_E.x - uFx[1].z * f_E.z * .36, f_p.y - f_E.w * (.08 + uFx[1].w * .3));
-    float f_r = length(f_q) / (f_E.w * .94), f_ra = f_a * 1.06;
-    vec3 f_ey = mix(vec3(.82, .79, .75), uFx[2].yzw * (.66 + .5 * smoothstep(.45, .85, f_r)) + .02, 1. - smoothstep(.86 - f_ra, 1.02 + f_ra, f_r));
-    f_ey = mix(f_ey, vec3(.04), 1. - smoothstep(.38 - f_ra, .48 + f_ra, f_r));
-    f_ey *= .66 + .34 * smoothstep(0., .65, f_tp - f_e.y);
-    f_ey = mix(f_ey, vec3(.96), (1. - smoothstep(.00088 * f_k, .00184 * f_k, length(vec2(f_q.x + f_E.w * .3, f_q.y - f_E.w * .28)))) * (1. - smoothstep(.0008, .002, f_w)));
+    float f_lw = max(.36 + .16 * uFg[3].z + .1 * max(f_e.x, 0.), f_a * 1.25), f_open = smoothstep(.18, .72, f_op);
+    float f_ln = (1. - f_i) * (1. - smoothstep(.98, 1.16, abs(f_e.x))) * (1. - smoothstep(.08, f_lw, abs(f_e.y - f_tp - .04)));
+    c_col *= mix(vec3(1.), uFg[3].z > .5 ? vec3(.24, .19, .19) : vec3(.34, .28, .26), f_ln * h_k);
+    c_col *= 1. + vec3(.1, .09, .08) * f_open * (1. - f_i) * (1. - smoothstep(.85, 1.05, abs(f_e.x))) * fGs(f_e.y - f_tp - .38, .22) * h_k;
+    c_col *= 1. - (.32 + .1 * clamp(1. - f_op, 0., 1.)) * (1. - .45 * f_ch) * f_open * (1. - f_i) * (1. - smoothstep(.88, 1.14, abs(f_e.x))) * fGs(f_e.y - f_tp - .74, .18 + .08 * f_a) * h_k;
+    c_col *= 1. - (.24 * f_open + .16 * f_up0 + .26 * f_pn) * (1. - f_i) * (1. - smoothstep(.9, 1.12, abs(f_e.x))) * fGs(f_e.y - f_bo + .2, .16 + .06 * f_a) * h_k;
+    c_col *= 1. - (.14 * f_open + .24 * f_up0 + .34 * f_pn) * (1. - f_i) * (1. - smoothstep(.85, 1.25, abs(f_e.x))) * fGs(f_e.y - f_bo + .62, .22) * h_k;
+    c_col *= 1. - (.18 * f_up0 + .46 * f_pn) * (1. - f_i) * fGs(f_e.x - 1.12, .28) * fGs(f_e.y - f_bo * .4, .36) * h_k;
+    vec2 f_q = vec2(f_p.x - f_s * f_E.x - uFx[1].z * f_E.z * .36, f_p.y - f_E.w * (.12 - .18 * f_wd + uFx[1].w * .28));
+    float f_ir = max(f_E.w * 1.1, f_E.z * .42), f_r = length(f_q) / f_ir, f_ra = f_w / f_ir;
+    vec3 f_ic = uFx[2].yzw * (.62 + .52 * smoothstep(.42, .82, f_r)) * (1. - .38 * smoothstep(.74, .98, f_r)) + .015;
+    vec3 f_ey = mix(vec3(.74, .72, .69) * (.82 + .18 * f_ld), f_ic, 1. - smoothstep(.88 - f_ra, 1.02 + f_ra, f_r));
+    f_ey = mix(f_ey, vec3(.035), 1. - smoothstep(.36 - f_ra, .46 + f_ra, f_r));
+    f_ey *= .46 + .54 * smoothstep(0., .72, f_tp - f_e.y);
+    f_ey = mix(f_ey, vec3(.94), (1. - smoothstep(.00095 * f_k, .00195 * f_k, length(vec2(f_q.x + f_ir * .32, f_q.y - f_ir * .28)))) * (1. - smoothstep(.0009, .0024, f_w)));
     c_col = mix(c_col, sRGBTransferEOTF(vec4(f_ey, 1.)).rgb * c_occ, f_i * h_k); h_eye = f_i * h_k;
   }
 }

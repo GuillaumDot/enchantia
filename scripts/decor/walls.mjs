@@ -189,17 +189,19 @@ export const MODELS = {
   // Battant de porte : cinq planches de chêne, trois barres et deux écharpes au revers (prises tous les 0,58 m), pentures de fer
   // et anneau côté +Z. Tout dans Pivot_Hinge, dont l'origine est l'axe des gonds (x = -0,45).
   prop_door_wood: { spec: { fit: [0.92, 0.2], h: [1.88, 1.92], tris: 664, nodes: ['Pivot_Hinge'], socks: ['use'] }, build(m) {
-    const W = 'wood_door', I = 'iron_hinge', OAK = [0x33251a, 0x2c2016, 0x3a2a1d, 0x2f2218];
+    const W = 'wood_door', I = 'iron_hinge', OAK = [0x4c3624, 0x38271a, 0x583f2b, 0x402d1e, 0x4f3926];
     m.in('Pivot_Hinge', () => {
-      for (let i = 0; i < 5; i++) { const x0 = -0.445 + i * 0.178; B(m, W, tone(pick(m, OAK), m.r(0.92, 1.1)), x0 + 0.004, x0 + 0.174, 0, i === 2 ? 1.9 : 1.9 - m.r(0, 0.012), -0.03 - m.r(0, 0.004), 0.03, { ao: 0.12, jit: 0.04 }); }
-      for (const y of [0.42, 1.0, 1.58]) B(m, W, 0x281d14, -0.41, 0.41, y - 0.11, y, -0.085, -0.03, { ao: 0 }); // barres du revers
-      for (const [y, a] of [[0.655, 0.52], [1.235, 0.52]]) m.put(box(0.86, 0.09, 0.04), W, 0x2a1e15, { at: [0, y, -0.055], rot: [0, 0, a], ao: 0 }); // écharpes
-      for (const y of [0.37, 1.53]) { // pentures à bout pointu, nœud du gond
-        B(m, I, IRON, -0.44, 0.2, y - 0.035, y + 0.035, 0.03, 0.044, { ao: 0 }); m.put(tris([[[0.2, y - 0.06, 0.044], [0.34, y, 0.044], [0.2, y + 0.06, 0.044]]]), I, IRON, { ao: 0 });
-        m.put(cyl(0.028, 0.028, 0.13, 6), I, tone(IRON, 1.15), { at: [-0.437, y, 0.05], smooth: true, ao: 0 });
-        for (const x of [-0.3, -0.1, 0.1]) m.put(spike(0.016, 0.014), I, 0x4a4640, { at: [x, y, 0.051], rot: [PI / 2, 0, 0], ao: 0 });
+      for (let i = 0; i < 5; i++) { const x0 = -0.445 + i * 0.178; B(m, W, tone(OAK[i], m.r(0.92, 1.1)), x0 + 0.006, x0 + 0.172, 0, i === 2 ? 1.9 : 1.9 - m.r(0, 0.012), -0.03 - m.r(0, 0.004), 0.03, { ao: 0.16, jit: 0.08 }); }
+      for (const y of [0.42, 1.0, 1.58]) B(m, W, 0x2c1f15, -0.41, 0.41, y - 0.11, y, -0.085, -0.03, { ao: 0 }); // barres du revers
+      for (const [y, a] of [[0.655, 0.52], [1.235, 0.52]]) m.put(box(0.86, 0.09, 0.04), W, 0x322419, { at: [0, y, -0.055], rot: [0, 0, a], ao: 0 }); // écharpes
+      for (const y of [0.37, 1.53]) { // pentures larges à bout pointu, gond et clous saillants
+        B(m, I, tone(IRON, 1.35), -0.44, 0.22, y - 0.044, y + 0.044, 0.03, 0.048, { ao: 0 }); m.put(tris([[[0.22, y - 0.072, 0.048], [0.37, y, 0.048], [0.22, y + 0.072, 0.048]]]), I, tone(IRON, 1.35), { ao: 0 });
+        m.put(cyl(0.032, 0.032, 0.14, 6), I, tone(IRON, 1.45), { at: [-0.437, y, 0.052], smooth: true, ao: 0 });
+        for (const x of [-0.32, -0.14, 0.04, 0.18]) m.put(spike(0.02, 0.018), I, 0x6c6860, { at: [x, y, 0.055], rot: [PI / 2, 0, 0], ao: 0 });
       }
-      B(m, I, IRON, 0.24, 0.36, 0.9, 1.1, 0.03, 0.04, { ao: 0 }); m.put(new THREE.TorusGeometry(0.05, 0.011, 4, 8), I, tone(IRON, 1.2), { at: [0.3, 0.97, 0.052], smooth: true, ao: 0 }); // platine, anneau
+      B(m, I, tone(IRON, 1.35), 0.23, 0.37, 0.87, 1.11, 0.03, 0.046, { ao: 0 }); // platine du heurtoir
+      m.put(new THREE.TorusGeometry(0.062, 0.015, 4, 8), I, tone(IRON, 1.55), { at: [0.3, 0.96, 0.06], smooth: true, ao: 0 }); // anneau heurtoir
+      m.put(spike(0.022, 0.018), I, 0x6c6860, { at: [0.3, 0.89, 0.054], rot: [PI / 2, 0, 0], ao: 0 }); // clou de frappe
     }, [-0.45, 0, 0]);
     m.sock('use', [0, 0, 0.55], 180);
   } },
