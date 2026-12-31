@@ -14281,6 +14281,31 @@ await test('Démarche : le bras est à l\'opposé de la jambe de devant, au pas 
     if (!run) { I.mov = 0; I.spd = 0; let last = 0, top = 0; for (let k = 0; k < 120; k++) { last = PBo.armStep(S, 0, P, I, dt); PBo.armStep(S, 1, P, I, dt); top = Math.max(top, Math.abs(last)); } assert(Math.abs(last) < 0.03 && top < 0.6, 'à l\'arrêt le bras revient pendre en moins de 2 s, sans se jeter' + tag); }
   }
 });
+await test('Démarche humaine et passages : opposition à 0,7 / 1,0 / 1,3 s, coude souple en retard, course sans bras de boxeur, retour au repos en 0,8 s, genou sans saut', async () => {
+  const PG = M.phys_gait, PBo = M.phys_body, dt = 1 / 60, P = PBo.bodyParams(null, null, {}), flat = () => 0;
+  const corr = (a, b) => { const n = a.length, ma = a.reduce((x, y) => x + y, 0) / n, mb = b.reduce((x, y) => x + y, 0) / n; let sab = 0, saa = 0, sbb = 0; for (let k = 0; k < n; k++) { sab += (a[k] - ma) * (b[k] - mb); saa += (a[k] - ma) ** 2; sbb += (b[k] - mb) ** 2; } return sab / Math.sqrt(saa * sbb || 1); };
+  for (const [cyc, v, run] of [[0.7, 4.0, 1], [1.0, 1.8, 0], [1.3, 1.1, 0]]) {
+    const G = PG.gaitNew(), S = new Float32Array(PBo.SLOT.n), B = { x: 0, z: 0, vx: 0, vz: v, yaw: 0, ph: 0, cyc, mov: 1, run, hw: 0.1, leg: 0.84, lift: 1, err: 0.17, idleT: 0.32, yr: 0 }, I = { ph: 0, cyc, mov: 1, run, spd: v, acc: 0, lat: 0, slope: 0 };
+    const arms = [], feet = []; let pa = 0, pe = 0, jerk = 0, ejerk = 0, meanA = 0, nA = 0;
+    for (let k = 0; k < 360; k++) { // 6 s
+      B.z += v * dt; B.ph = I.ph = (B.ph + dt / cyc) % 1; PG.gaitStep(G, B, dt, flat);
+      const aL = PBo.armStep(S, 0, P, I, dt), aR = PBo.armStep(S, 1, P, I, dt), eL = PBo.elbowOf(aL, run, S[PBo.SLOT.armL + 1]);
+      if (k) { jerk = Math.max(jerk, Math.abs(aL - pa) / dt); ejerk = Math.max(ejerk, Math.abs(eL - pe) / dt); }
+      pa = aL; pe = eL;
+      if (k >= 180) { arms.push(aL - aR); feet.push(G.f[1].z - G.f[0].z); meanA += aL; nA++; }
+    }
+    const tag = ' (cycle ' + cyc + ' s)';
+    assert(corr(arms, feet) > 0.85, 'opposition bras gauche / pied droit : ' + corr(arms, feet).toFixed(2) + tag);
+    assert(jerk < 12 && ejerk < 12, 'aucun saut d\'angle > 12 rad/s : épaule ' + jerk.toFixed(1) + ', coude ' + ejerk.toFixed(1) + tag);
+    if (run) assert(meanA / nA < -0.25, 'en course l\'épaule reste en arrière pour que la main ne dépasse pas 15 cm : ' + (meanA / nA).toFixed(2) + tag);
+    if (!run) {
+      I.mov = 0; I.spd = 0; I.acc = -3; let last = 0;
+      for (let k = 0; k < 48; k++) { if (k > 10) I.acc = 0; last = PBo.armStep(S, 0, P, I, dt); PBo.armStep(S, 1, P, I, dt); }
+      assert(Math.abs(last) < 0.08, 'à l\'arrêt le bras revient pendre en 0,8 s : ' + last.toFixed(3) + tag);
+    }
+  }
+  assert(Math.abs(PG.kneeOf.soft(0.83, 0.84, { sw: 0, st: 0.3 }) - PG.kneeOf.soft(0.83, 0.84, { sw: 1, s: 0 })) < 1e-9, 'kneeOf.soft continu au décollage');
+});
 await test('Rien dans le sol : corps mort couché sur une pente, points d\'appui lus sur le vrai modèle, plan du sol des habits, charrette en travers d\'une pente, anneau d\'action', async () => {
   const THREE = await import('./vendor/three.module.min.js'), AF = await import(SRC + 'anim_flow.js'), AB = await import(SRC + 'anim_blend.js'), LO = await import(SRC + 'loco.js'), GG = await import(SRC + 'ground_guard.js'), GP = await import(SRC + 'ground_pts.js'), H = AB.ANIM_HOOKS;
   const slopeZ = new Float32Array(4096), slopeX = new Float32Array(4096); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { slopeZ[(y << 6) | x] = 0.4 * (y < 32 ? y : y - 64); slopeX[(y << 6) | x] = 0.3 * (x < 32 ? x : x - 64); } // 20 % vers +z ; 15 % vers +x

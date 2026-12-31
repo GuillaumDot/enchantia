@@ -10,7 +10,7 @@ export const PHYS = { on: true }; // réglage « Corps des personnages » (ui_sy
 export const PB = Object.freeze({
   lean: 0.03, run: 0.16, slope: 0.6, inert: 0.03, turn: 0.035, // buste : par m/s, en course, par pente, retard à l'élan (par m/s²), dans le virage
   hipYaw: 0.11, hipRoll: 0.055, chest: 0.85, shift: 0.022, // bassin qui tourne et bascule à chaque pas, poitrine à l'opposé, poids d'un pied sur l'autre
-  swing: 0.34, swRun: 0.75, elbow: 0.22, elRun: 1.2, armW: 10, armZ: 0.5, fore: 0.1, // bras : ampleur, coude, pendule (rad/s, amortissement) ; en course le pied est au plus loin devant un dixième de cycle avant de se poser
+  swing: 0.36, swRun: 0.78, elbow: 0.08, elRun: 1.42, armW: 10, armZ: 0.55, fore: 0.1, // bras : ampleur, coude, pendule (rad/s, amortissement) ; en course le pied est au plus loin devant un dixième de cycle avant de se poser
   bob: 0.12, drop: 0.5, bend: 1.25 // pied qui se pose : le bassin s'enfonce (m/s) ; posture d'atteinte : bassin baissé (× jambe), buste penché au plus
 });
 const NOB = { stoop: 0, chin: 0, chest: 0, lean: 0, amp: '', prof: '', tmp: '', rate: 1, sd: 0.5 }, NOG = { m: 1, tempo: 1 };
@@ -55,13 +55,16 @@ const NO2 = [0, 0];
 // Le pied gauche se pose, donc est le plus en avant, à la phase 0 : le bras gauche y est le plus en arrière (un cosinus, pas un sinus). Le
 // ressort suit la cible avec un retard connu à la cadence du pas (I.cyc, s par cycle) : la cible prend la même avance, et son ampleur est
 // corrigée du gain du ressort. Sans cela le bras arrivait un demi-cycle trop tard : avec la jambe de son côté, à l'amble.
+const softP = (x) => 0.5 * (x + Math.sqrt(x * x + 0.04));
 export function armStep(S, i, P, I, dt) {
-  const amp = (PB.swing + (PB.swRun - PB.swing) * I.run) * P.swing * Math.min(1, I.mov * 1.2) * Math.min(1, 0.4 + I.spd * 0.5);
+  const mv = Math.min(1, I.mov * 1.2), slK = 1 + clamp(I.slope || 0, -0.4, 0.5) * 0.5, oneK = 1 + 0.15 * (I.one || 0);
+  const amp = (PB.swing + (PB.swRun - PB.swing) * I.run) * P.swing * mv * Math.min(1, 0.4 + I.spd * 0.5) * slK * oneK;
   const r = Math.PI * 2 / clamp(I.cyc || 1, 0.35, 2.4) / PB.armW, re = 1 - r * r, im = 2 * PB.armZ * r, lead = Math.atan2(im, re), gain = Math.min(1.6, Math.hypot(re, im));
-  const want = (i ? 1 : -1) * Math.cos((I.ph + PB.fore * I.run) * Math.PI * 2 + lead) * amp * gain + I.run * 0.15;
-  return spring(S, i ? SLOT.armR : SLOT.armL, want, PB.armW, PB.armZ, dt, -I.acc * 0.07 * PB.armW * PB.armW); // le corps freine : les bras filent devant
+  const off = (-0.06 * (1 - I.run) - 0.42 * I.run) * mv; // repos : pend le long du corps ; course : épaule en arrière, coude à 90°
+  const want = (i ? 1 : -1) * Math.cos((I.ph + PB.fore * I.run) * Math.PI * 2 + lead) * amp * gain + off;
+  return spring(S, i ? SLOT.armR : SLOT.armL, want, PB.armW, PB.armZ, dt, -I.acc * 0.015 * PB.armW * PB.armW); // freinage doux sans jeter les bras devant
 }
-export function elbowOf(a, run) { return PB.elbow + (PB.elRun - PB.elbow) * run + Math.max(0, a) * (0.55 - 0.35 * run); } // le coude se plie quand le bras passe devant
+export function elbowOf(a, run, v = 0) { const x = a - clamp(v * 0.05, -0.25, 0.25); return PB.elbow + (PB.elRun - PB.elbow) * run + softP(x) * (0.62 - 0.4 * run); } // coude en retard de 0,06 s sur l'épaule, sans cassure
 
 // Posture pour atteindre un point : ty hauteur au-dessus du sol (m), td distance devant le bassin (m), H hanche, T bassin -> épaule,
 // A bras (m), P réglages. o = [bassin baissé (m), buste penché (rad), distance qui manque (m)]. Le moins de contorsion qui suffit.

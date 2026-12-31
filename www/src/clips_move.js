@@ -16,14 +16,14 @@ export const MOVE = {
   // Debout, au repos : le haut du corps (le clip idle du modèle ne porte que le bassin et les jambes)
   stand: { d: 3.2, loop: 1, k: '0|ch:0 nk:0 hd:0 ua:.02,0,.05 fa:-.14 ha:0;.5|nk:-.02 hd:-.03,.04;1.1|uaL:.04,0,.06 faL:-.18 haL:.14;.6|ch:.03,.02 hd:-.015;1.6|ch:.035 hd:-.02 ua:.03,0,.06 fa:-.17;2.1|nk:.01 hd:.01,-.03;2.5|uaR:.03,0,.07 faR:-.18 haR:-.14;.9|ch:.01;2.7|ch:.025,0,.015;3.0|uaL:.02,0,.05 haL:0' },
   // Course : appui bref, genou qui monte, talon vers la fesse, coudes pliés, buste engagé, phase de vol
-  run: { d: 0.66, loop: 1, stride: 2.9, k: K(`0|hp:.1,.14,0,0,-.03 sp:.14,-.16 ch:.05,.14 hd:-.12 uaL:.75,0,.12 faL:-1.45 haL:.2 uaR:-.6,0,.1 faR:-1.7 haR:-.1 thL:-.8 shL:.4 ftL:.05 thR:.5 shR:1.3 ftR:-.5;
-    .08|hp:.1,.1,0,0,-.05 thL:-.5 shL:.65 ftL:-.34;
+  run: { d: 0.66, loop: 1, stride: 2.9, k: K(`0|hp:.1,-.14,0,0,-.03 sp:.14,.12 ch:.05,.14 hd:-.12 uaL:.75,0,.12 faL:-1.45 haL:.2 uaR:-.6,0,.1 faR:-1.7 haR:-.1 thL:-.8 shL:.4 ftL:.05 thR:.5 shR:1.3 ftR:-.5;
+    .08|hp:.1,-.1,0,0,-.05 thL:-.5 shL:.65 ftL:-.34;
     .165|hp:.1,0,0,0,-.01 sp:.14,0 ch:.05,0 uaL:.1,0,.12 faL:-1.6 uaR:.1,0,.1 faR:-1.6 thL:-.05 shL:.45 ftL:-.1 thR:-.45 shR:2 ftR:-.3;
-    .25|hp:.1,-.08,0,0,.02 thL:.35 shL:.5 ftL:-.55 thR:-.95 shR:1.2 ftR:0;
-    .33|hp:.1,-.14,0,0,-.03 sp:.14,.16 ch:.05,-.14 uaR:.75,0,.12 faR:-1.45 haR:.2 uaL:-.6,0,.1 faL:-1.7 haL:-.1 thR:-.8 shR:.4 ftR:.05 thL:.5 shL:1.3 ftL:-.5;
-    .41|hp:.1,-.1,0,0,-.05 thR:-.5 shR:.65 ftR:-.34;
+    .25|hp:.1,.08,0,0,.02 thL:.35 shL:.5 ftL:-.55 thR:-.95 shR:1.2 ftR:0;
+    .33|hp:.1,.14,0,0,-.03 sp:.14,-.12 ch:.05,-.14 uaR:.75,0,.12 faR:-1.45 haR:.2 uaL:-.6,0,.1 faL:-1.7 haL:-.1 thR:-.8 shR:.4 ftR:.05 thL:.5 shL:1.3 ftL:-.5;
+    .41|hp:.1,.1,0,0,-.05 thR:-.5 shR:.65 ftR:-.34;
     .495|hp:.1,0,0,0,-.01 sp:.14,0 ch:.05,0 uaR:.1,0,.12 faR:-1.6 uaL:.1,0,.1 faL:-1.6 thR:-.05 shR:.45 ftR:-.1 thL:-.45 shL:2 ftL:-.3;
-    .58|hp:.1,.08,0,0,.02 thR:.35 shR:.5 ftR:-.55 thL:-.95 shL:1.2 ftL:0`) },
+    .58|hp:.1,-.08,0,0,.02 thR:.35 shR:.5 ftR:-.55 thL:-.95 shL:1.2 ftL:0`) },
   // Marche accroupie : bassin bas et stable, pas courts et posés, bras en garde, regard devant
   crouch_walk: { d: 1.1, loop: 1, stride: 1.15, k: K(`0|hp:0,.1,0,0,-.345,-.1 sp:.42,-.08 ch:.14,.08 hd:-.26 uaL:-.3,0,.17 faL:-.8 haL:.15 uaR:-.75,0,.17 faR:-.95 haR:-.1 thL:-1.4 shL:1.5 ftL:-.2 thR:-.5 shR:1.75 ftR:-1.3;
     .275|hp:0,0,0,0,-.32,-.1 sp:.42,0 ch:.14,0 uaL:-.52,0,.17 faL:-.75 haL:.05 uaR:-.56,0,.17 faR:-.85 haR:.05 thL:-.92 shL:1.85 ftL:-.75 thR:-1.25 shR:2.3 ftR:-.7;
