@@ -2027,6 +2027,11 @@ Object.assign(EXPORTS, {
   gfx_face: 'FX_REST faceGeo faceFx setFx FACE_PARS FACE_GLSL',
   face_fx: 'FACEFX fxOf stepFaces' });
 // <<< visages
+// >>> brigands des égouts : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('drain_band'); ALL.push('drain_band');
+Object.assign(EXPORTS, {
+  drain_band: 'DBAND netOf stepBand' });
+// <<< brigands des égouts
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -19674,6 +19679,27 @@ await test('Égouts, cachette : l\'habitant recherché descend se terrer au fond
   s.minute = 1439; for (let k = 0; k < 300 && e.dn; k++) { s.minute++; if (s.minute >= 1440) { s.minute = 0; s.day++; } C.stepDrains(s); } assert(!e.dn && !M.drain_walk.under(getNpc(s, i, {}).gridX), 'passé minuit, il est remonté ' + JSON.stringify(e.dn));
   s.minute = 2 * 60 + 3; assert(H.stepHide(s) === 0, 'la nuit, il reste dehors'); s.minute = 5 * 60 + 3; setNpc(s, i, { gridX: at0[0], gridY: at0[1] }); if (C.stepDrains.free(s, i, getNpc(s, i, {}), e)) assert(H.stepHide(s) === 1 && e.dn[0] === 7, 'avant l\'aube, il redescend');
   assert(Object.keys(e.dn).length === 7, 'rien de plus à garder que ext.dn');
+});
+await test('Égouts, bande terrée : la nuit qui suit un coup, la bande dont le camp est à portée d\'un bourg descend au fond de son égout, y reste le jour ; la ronde du soir la débusque ; une bande qui se terre y vit', async () => {
+  const { s } = await zonesWorld(), B = M.drain_band, C = M.drain_crew, CZ = M.causes, W = M.drain_walk, DK = M.drain_plan.DK, K = M.drain_plan.drainPlan.K; s.weather = 0; setNpc(s, s.playerIdx, { gridX: 600, gridY: 600 });
+  const R = s.w.cz.g; let g = null, U = null; for (const q of CZ.groupsOf(s, true).G.values()) { const r = R[q.id], u = r && r.k === 'band' && q.n >= 2 && !g ? B.netOf(s, q, r) : null; if (u) { g = q; U = u; } }
+  assert(g, 'une bande campe à portée d\'un bourg qui a des égouts'); const r = R[g.id], all = [...g.ids], low = () => all.filter((i) => s.ext[i].dn && s.ext[i].dn[0] === 8), deep = () => all.filter((i) => W.under(getNpc(s, i, {}).gridX)).length;
+  const run = (m, stop) => { for (let k = 0; k < m && !stop(); k++) { s.minute++; if (s.minute >= 1440) { s.minute = 0; s.day++; } B.stepBand(s); C.stepDrains(s); } };
+  delete r.a; delete r.dh; CZ.setState(s, g.id, 'ambush'); s.minute = 23 * 60 + 7; assert(B.stepBand(s) === 0 && !low().length, 'aucun coup récent : elle reste à son camp');
+  CZ.note(s, 'rob', g.id, {}, 1); s.minute = 12 * 60 + 7; assert(B.stepBand(s) === 0, 'de jour, elle ne traverse pas le bourg'); s.minute = 23 * 60 + 7; const k = B.stepBand(s), L = low(); assert(k >= 2 && L.length === k, 'la nuit du coup, la bande file vers l\'égout ' + k + '/' + all.length);
+  const spots = L.map((i) => s.ext[i].dn[3] + ',' + s.ext[i].dn[4]); assert(new Set(spots).size === L.length, 'chacun sa case ' + spots);
+  for (const i of L) { const G = s.ext[i].dn, q = K(M.under.surfX(G[3]), G[4]), kind = U.plan.at.get(q); assert(G[1] === U.id && (kind === DK.nook || kind === DK.walk) && !U.plan.nooks.some((b) => K(b[0], b[1]) === q), 'au fond, hors des couchages ' + kind); }
+  run(900, () => deep() === L.length); assert(deep() === L.length, 'ils y sont tous ' + deep() + '/' + L.length); for (const i of L) { const n = getNpc(s, i, {}), G = s.ext[i].dn; assert(n.gridX === G[3] && n.gridY === G[4], 'chacun à sa place'); }
+  s.day = r.a[0] + 1; s.minute = 12 * 60 + 6; run(40, () => false); assert(low().length === L.length && deep() === L.length, 'le lendemain, elle y est encore ' + deep());
+  const seen = B.stepBand.seen; B.stepBand.seen = () => true; s.minute = B.DBAND.seen - 1; run(1, () => false); B.stepBand.seen = seen; assert(r.dh === s.day + B.DBAND.away && s.events.some((e) => e.t === 'cause' && e.k === 'flush' && e.town === U.id), 'la ronde du soir l\'a vue ' + r.dh);
+  run(1200, () => !low().length); assert(!low().length && deep() === 0, 'débusquée, elle a filé ' + low().length + ' ' + deep()); CZ.note(s, 'rob', g.id, {}, 1); s.minute = 23 * 60 + 7; assert(B.stepBand(s) === 0, 'elle n\'y revient pas de sitôt');
+  delete r.dh; delete r.a; assert(B.stepBand(s) === 0, 'la route l\'a oubliée'); CZ.setState(s, g.id, 'hide'); assert(B.stepBand(s) >= 2 && low().every((i) => Object.keys(s.ext[i].dn).length === 7), 'elle se terre : l\'égout est sa cachette, rien de plus à garder que ext.dn');
+  CZ.setState(s, g.id, 'ambush'); s.minute += 10; B.stepBand(s); assert(low().every((i) => s.ext[i].dn[2] <= s.day * 1440 + s.minute), 'elle reprend la route : ils rentrent au camp');
+});
+await test('Champ du décor : une forme libérée entre deux images (lot rendu à son modèle) ne casse plus la relève des triangles', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), G = await import(SRC + 'climb_grip.js'), S = await import(SRC + 'gfx_send.js'), g = new THREE.BoxGeometry(1, 1, 1), I = new THREE.Matrix4(), box = new THREE.Box3(new THREE.Vector3(-2, -2, -2), new THREE.Vector3(2, 2, 2)); let n = 0;
+  assert(G.trisOf(g, I, box, () => { n++; return true; }) === -1 && n === 12, 'forme entière : ses 12 triangles ' + n); g.index = null; g.attributes = {}; n = 0; // ce que fait lotGeo.free
+  assert(G.trisOf(g, I, box, () => { n++; return true; }) === -1 && n === 0 && typeof S.lotGeo.free === 'function', 'forme libérée : rien à lire, on passe à la suivante');
 });
 
 await test('Égouts, trouvailles : l\'épave que la pluie charrie au bout du collecteur et que le cureur ramasse, la cache murée d\'un passeur, le mort de la vieille galerie et sa lettre, le vieil autel ; fouiller pose un tas au sol, une seule fois', async () => {

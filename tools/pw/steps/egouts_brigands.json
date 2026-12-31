@@ -1,0 +1,31 @@
+[
+ {
+  "wait": 10,
+  "eval": "(() => { s.combat = null; window.__I = (m) => import('./src/' + m + '.js'); window.__tp = (x, y) => __I('state').then((S) => { S.setNpc(s, s.playerIdx, { gridX: x, gridY: y }); app.move = null; app.ctx.cam.tx = undefined; app.ctx.needsResync = true; return 1; });\n return Promise.all([__I('causes'), __I('drain_band'), __I('settlement')]).then(([CZ, B, ST]) => { const R = s.w.cz.g; let g = null, U = null, bd = -1; const p = s.dv, hx = p.getInt16(s.playerIdx * 64 + 4, true), hy = p.getInt16(s.playerIdx * 64 + 6, true); for (const q of CZ.groupsOf(s, true).G.values()) { const r = R[q.id], u = r && r.k === 'band' && q.n >= 2 && !q.near ? B.netOf(s, q, r) : null, T = u && ST.SETTLEMENTS[u.id], d = T ? Math.max(Math.abs(T.x - hx), Math.abs(T.y - hy)) : -1; if (u && d > bd) { g = q; U = u; bd = d; } } if (!g) return 'aucune bande à portée d\\'un égout';\n  window.__B = { gid: g.id, ids: [...g.ids], town: U.id }; delete R[g.id].dh; CZ.note(s, 'rob', g.id, {}, 1); s.minute = 5; return { bande: g.id, hommes: g.n, camp: [g.x, g.y], bourg: ST.SETTLEMENTS[U.id].name, loin: bd }; }); })()"
+ },
+ {
+  "eval": "Promise.all([__I('drain_band'), __I('drain_crew')]).then(([B, C]) => { for (let k = 0; k < 150; k++) { s.minute++; B.stepBand(s); C.stepDrains(s); } return s.minute; })",
+  "wait": 1
+ },
+ {
+  "eval": "Promise.all([__I('state'), __I('drain_walk')]).then(([S, W]) => ({ heure: [s.day, s.minute], gens: window.__B.ids.map((i) => { const n = S.getNpc(s, i, {}), e = s.ext[i], r = s.rt && s.rt[i], o = s.react && s.react[i]; return { i, at: [n.gridX, n.gridY], fond: W.under(n.gridX), dn: e.dn ? e.dn[0] : null, act: r ? r.act : '', react: o ? o.act : '' }; }), combat: !!s.combat, joy: app.joy && app.joy.it && app.joy.it.label, toast: app.hud.toast.textContent, erreur: /Erreur interceptée/.test(document.body.innerText), dessins: app.ctx.renderer.info.render.calls }))",
+  "wait": 1
+ },
+ {
+  "eval": "Promise.all([__I('drain_map'), __I('drain_walk'), __I('state')]).then(async ([D, W, S]) => { const zz = (ms) => new Promise((r) => setTimeout(r, ms)); for (const m of D.drainUnit(s, window.__B.town).mouths) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const x = m.x + a, y = m.y + b; if (s.blocked(x, y)) continue; const it = W.findDrain(s, { gridX: x, gridY: y }); if (!it || it.sub !== 'in') continue; await window.__tp(x, y); for (let k = 0; k < 8; k++) { await zz(700); if (app.joy && app.joy.it && app.joy.it.label === 'Descendre') { document.querySelector('.joy-act').click(); await zz(16000); const n = S.getNpc(s, s.playerIdx, {}); if (W.under(n.gridX)) return { bouche: [x, y], at: [n.gridX, n.gridY] }; break; } } } return 'pas descendu'; })",
+  "wait": 1
+ },
+ {
+  "eval": "Promise.all([__I('drain_map'), __I('drain_plan'), __I('state')]).then(([D, P, S]) => { const U = D.drainUnit(s, window.__B.town), K = P.drainPlan.K, L = window.__B.ids.map((i) => S.getNpc(s, i, {})).filter((n) => n.gridX < -1024), c = L[0]; if (!c) return 'personne au fond'; const cx = c.gridX + 6144; let b = null, bd = 1e9; for (const [q, k] of U.plan.at) { if (k !== P.DK.walk) continue; const x = (q | 0) >> 16, y = (q << 16) >> 16, d = Math.max(Math.abs(x - cx), Math.abs(y - c.gridY)); if (d >= 4 && d < bd && !s.blocked(x - 6144, y, s.playerIdx)) { bd = d; b = [x, y]; } } return b ? window.__tp(b[0] - 6144, b[1]).then(() => ({ heros: b, a: bd })) : 'pas de quai'; })",
+  "wait": 1
+ },
+ {
+  "wait": 8,
+  "eval": "Promise.all([__I('state'), __I('drain_walk')]).then(([S, W]) => ({ heure: [s.day, s.minute], gens: window.__B.ids.map((i) => { const n = S.getNpc(s, i, {}), e = s.ext[i], r = s.rt && s.rt[i], o = s.react && s.react[i]; return { i, at: [n.gridX, n.gridY], fond: W.under(n.gridX), dn: e.dn ? e.dn[0] : null, act: r ? r.act : '', react: o ? o.act : '' }; }), combat: !!s.combat, joy: app.joy && app.joy.it && app.joy.it.label, toast: app.hud.toast.textContent, erreur: /Erreur interceptée/.test(document.body.innerText), dessins: app.ctx.renderer.info.render.calls }))",
+  "shot": "/mnt/project-files/rendu/egouts/5_brigands_terres.png"
+ },
+ {
+  "wait": 12,
+  "eval": "Promise.all([__I('state'), __I('drain_walk')]).then(([S, W]) => ({ heure: [s.day, s.minute], gens: window.__B.ids.map((i) => { const n = S.getNpc(s, i, {}), e = s.ext[i], r = s.rt && s.rt[i], o = s.react && s.react[i]; return { i, at: [n.gridX, n.gridY], fond: W.under(n.gridX), dn: e.dn ? e.dn[0] : null, act: r ? r.act : '', react: o ? o.act : '' }; }), combat: !!s.combat, joy: app.joy && app.joy.it && app.joy.it.label, toast: app.hud.toast.textContent, erreur: /Erreur interceptée/.test(document.body.innerText), dessins: app.ctx.renderer.info.render.calls }))"
+ }
+]

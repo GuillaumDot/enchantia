@@ -2,7 +2,7 @@
 //   0 dormeur : sans toit, trop pauvre pour l'auberge ou refusé parce qu'elle est pleine, il descend au soir dans un réduit au sec et remonte à l'aube
 //   1 cureur : chaque matin la cité et le bourg paient un homme sans le sou pour curer la rigole        2 ronde : un garde descend voir, le soir
 //   3 fuyard : un voleur poursuivi plonge par la bouche la plus proche et attend que ça se calme         4 porteur : la contrebande passe vraiment sous tes pieds
-//   7 terré : l'habitant recherché se cache au fond (drain_hide.js)
+//   7 terré : l'habitant recherché se cache au fond (drain_hide.js)        8 brigand : sa bande se terre sous le bourg (drain_band.js)
 //   5 ratier, 6 abrité de la pluie : drain_folk.js, qui pose aussi les bêtes du fond ; la crue (drain_water.js) ferme les réduits et renvoie le cureur
 // Loin du héros on les pose où ils en sont (stepDrains, à la minute) ; près de lui, ils marchent (drainStep, crochet npc_routine.lodge).
 // État : ext.dn = [genre, bourg, fin (minute absolue), case du fond x, y, d'où il vient x, y]. Porteur : seulement le genre, le reste est dans s.w.zn.a.uq.
@@ -112,7 +112,7 @@ export function stepDrains(s) {
   if (h >= DCREW.from && h <= DCREW.till && s.minute % 10 === 5) evening(s); if (s.minute === DCREW.clean[0] * 60) hire(s, 1, s.day * 1440 + DCREW.clean[1] * 60); if (s.minute === DCREW.round[0] * 60) hire(s, 2, s.day * 1440 + DCREW.round[1] * 60);
   if (s.w && s.w.zn) for (const c of s.w.zn.a.uq || []) { const e = s.ext[c[1]]; if (e && e.ugq && !e.dn) { e.dn = [4]; C.add(c[1]); } }
   if (p && under(p.gridX) && s.blocked(p.gridX, p.gridY)) { const q = wayOut(s, p.gridX, p.gridY); if (q) { passDrain(s, s.playerIdx, q, 'out'); p.gridX = 0; } } // une partie sauvée au fond d'un réseau retracé depuis : il se retrouve dehors, pas dans la roche
-  if (s.minute % 10 === 0) lost(s); const used = new Set(); for (const i of [...C]) { const e = s.ext[i], G = e && e.dn, n = getNpc(s, i, N); if (!G) { C.delete(i); continue; } if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.PRISON || e.follow || e.tamed) { delete e.dn; C.delete(i); continue; } if ((G[0] < 3 || G[0] > 4) && (n.bitFlags & FL.HOSTILE || e.town !== G[1] || e.cart !== undefined)) { leaveDrain(s, i); continue; } if (!G[0] && e.house) G[2] = Math.min(G[2], now(s)); if (n.bitFlags & (FL.COMBAT | FL.FLEE) || inBubble(s, n)) continue; far(s, i, G, used); }
+  if (s.minute % 10 === 0) lost(s); const used = new Set(); for (const i of [...C]) { const e = s.ext[i], G = e && e.dn, n = getNpc(s, i, N); if (!G) { C.delete(i); continue; } if (!(n.bitFlags & FL.ALIVE) || n.bitFlags & FL.PRISON || e.follow || e.tamed) { delete e.dn; C.delete(i); continue; } if ((G[0] < 3 || G[0] > 4) && G[0] !== 8 && (n.bitFlags & FL.HOSTILE || e.town !== G[1] || e.cart !== undefined)) { leaveDrain(s, i); continue; } if (!G[0] && e.house) G[2] = Math.min(G[2], now(s)); if (n.bitFlags & (FL.COMBAT | FL.FLEE) || inBubble(s, n)) continue; far(s, i, G, used); }
   return C.size;
 }
 stepDrains.keep = null; // (s, i, e) -> true : il vit en bas, on l'y laisse (le repaire d'un autre module)
