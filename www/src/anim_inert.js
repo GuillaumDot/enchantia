@@ -11,7 +11,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { ANIM_HOOKS } from './anim_blend.js';
 
 const NAMES = ['Hips', 'Spine', 'Chest', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']; // ni cou ni tête : le regard y est posé (npc_life)
-const qI = new THREE.Quaternion(), qA = new THREE.Quaternion(), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const qI = new THREE.Quaternion(), qA = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const INERT = { jump: 0.5, rate: 20, max: 0.45, stop: 1 }; // réglages : seuil de saut (rad + rad/s), durée max du rattrapage, appuis plantés
 
 // Durée de rattrapage d'un écart de pose : plus le saut est grand, plus on prend le temps (0,12 à 0,45 s).
@@ -50,7 +50,7 @@ function plant(I, R, u, dt, mesh) { // course arrêtée net : les appuis se plan
 function rigLast(R, L, u, dt, mesh) {
   const I = L.inert || init(L), F = R.flow, h = I.b[0];
   if (F) F.inert = u.lodNear !== false; // de près : les coupes franches sont permises, le rattrapage les cache
-  if (u.lodNear === false || dt <= 0) { I.ready = false; if (F) F.pop = 0; return; }
+  if (u.lodNear === false || dt <= 0) { I.ready = false; if (F) F.pop = 0; const cw = u.lodNear === false && F && F.lc && F.lc.w ? F.lc.w.walk || 0 : 0; if (cw > 0.05 && I.b[0] && I.b[1]) { const hy = -Math.cos(F.lc.ph * Math.PI * 2) * 0.2 * cw; mark(I, 0).quaternion.multiply(qA.setFromAxisAngle(Y, hy)); mark(I, 1).quaternion.multiply(qA.setFromAxisAngle(Y, -hy)); for (const i of I.on) I.q1[i].copy(I.b[i].quaternion); } return; }
   const ask = F ? F.pop || 0 : 0; if (F) F.pop = 0;
   if (!I.ready) { for (let i = 0; i < I.b.length; i++) if (I.b[i]) { I.prev[i].copy(I.b[i].quaternion); I.raw[i].copy(I.b[i].quaternion); } if (h) I.pp.copy(h.position); I.ready = true; return; }
   const jump = jumpOf(I);

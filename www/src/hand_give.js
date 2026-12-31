@@ -8,7 +8,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { familyOf } from './ground.js';
 import { buildParts, HEAPS, TINT } from './gfx_ground_kit.js';
 import { itemParts } from './gfx_ground_items.js';
-import { gearShow } from './gfx_gear_show.js'; import { gearPack } from './gear_pack.js';
+import { gearShow } from './gfx_gear_show.js'; import { gearPack } from './gear_pack.js'; import { itemPack } from './item_pack.js';
 import './gfx_grip.js'; // ses crochets de main d'abord : l'objet se pose sur la main finie (duo_fx.js)
 
 export const HAND = Object.freeze({ up: 1.4, small: 0.3, bulk: 0.46, long: 0.7 }); // grossi au plus de `up` pour faire `small` m ; vrac ramené à `bulk` ; au-delà de `long`, tenu par le milieu
@@ -18,17 +18,18 @@ const PURSE = () => [['sph', LEATHER, 0.17, 0.15, 0.16, 0, 0.075, 0], ['tap', LE
 handItem.kind = (key) => (/^(copper|coin|coins|silver|gold)$/.test(key) ? 'purse' : familyOf(key) || 'item');
 function build(key) {
   const k = handItem.kind(key), g = new THREE.Group();
-  const o = k === 'purse' ? buildParts('hand:purse', PURSE) : k !== 'item' && HEAPS[k] ? buildParts('hand:' + key, () => HEAPS[k]({ key, n: 1, mix: { [key]: 1 } })) : gearShow.group(key, 'ground') || buildParts('item:' + key, () => itemParts(key));
+  const one = { shape: k, key, n: 1, mix: { [key]: 1 } };
+  const o = k === 'purse' ? itemPack('purse') || buildParts('hand:purse', PURSE) : k !== 'item' && HEAPS[k] ? itemPack.heap(one) || buildParts('hand:' + key, () => HEAPS[k](one)) : gearShow.group(key, 'ground') || itemPack(key) || buildParts('item:' + key, () => itemParts(key));
   o.updateMatrixWorld(true); box.setFromObject(o); box.getSize(v); const L = Math.max(v.x, v.y, v.z) || 0.3, bulk = k !== 'item' && k !== 'purse';
   const sc = k === 'purse' ? 1 : bulk ? Math.min(1, HAND.bulk / L) : L > HAND.long ? 1 : L > HAND.bulk ? HAND.bulk / L : Math.min(HAND.up, Math.max(1, HAND.small / L));
   o.scale.multiplyScalar(sc); box.getCenter(v); o.position.set(-v.x * sc, L > HAND.long ? -v.y * sc : -box.min.y * sc - 0.02, -v.z * sc); // au creux de la paume ; un long manche, par son milieu
-  g.add(o); g.userData = { hand: key, size: L * sc, sc, busy: false, rev: gearPack.rev }; g.traverse((c) => { if (c.isMesh) { c.castShadow = false; c.frustumCulled = false; } });
+  g.add(o); g.userData = { hand: key, size: L * sc, sc, busy: false, rev: gearPack.rev + ':' + itemPack.rev }; g.traverse((c) => { if (c.isMesh) { c.castShadow = false; c.frustumCulled = false; } });
   return g;
 }
 
 export function handItem(key) {
   const k = String(key || 'parcel'), L = POOL.get(k) || (POOL.set(k, []), POOL.get(k));
-  for (let i = L.length - 1; i >= 0; i--) if (!L[i].userData.busy && L[i].userData.rev !== gearPack.rev) L.splice(i, 1); // les modèles viennent d'arriver : refait avec eux
+  for (let i = L.length - 1; i >= 0; i--) if (!L[i].userData.busy && L[i].userData.rev !== gearPack.rev + ':' + itemPack.rev) L.splice(i, 1); // les modèles viennent d'arriver : refait avec eux
   let o = L.find((x) => !x.userData.busy); if (!o) { o = build(k); L.push(o); }
   o.userData.busy = true; o.visible = false; o.scale.setScalar(0.001); return o;
 }

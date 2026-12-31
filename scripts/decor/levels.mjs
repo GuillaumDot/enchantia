@@ -58,9 +58,13 @@ export const MODELS = {
   } },
   // Trappe de cave au ras du plancher : cadre, quatre planches, deux pentures, un anneau. On marche dessus.
   int_hatch: { spec: { fit: [1.02, 0.98], h: [0.03, 0.12], tris: 260, socks: ['use'] }, build(m) {
-    const q = Q(m), y = 0.03; for (const [a, b, c, d] of [[-0.48, 0.48, 0.4, 0.47], [-0.48, 0.48, -0.47, -0.4], [-0.48, -0.41, -0.4, 0.4], [0.41, 0.48, -0.4, 0.4]]) q(bx(a, b, 0, y + 0.005, c, d, 'D'), 'wood_dark', DK);
-    for (let i = 0; i < 4; i++) q(bx(-0.4 + i * 0.2 + 0.006, -0.2 + i * 0.2 - 0.006, 0, y, -0.4, 0.4, 'D'), 'wood', tint(WD, m.r(0.8, 1.15))); for (const z of [-0.24, 0.24]) q(bx(-0.46, 0.26, y, y + 0.014, z - 0.03, z + 0.03, 'D'), 'metal_parts', IRON, { ao: 0 });
-    for (let i = 0; i < 8; i++) { const a = (i * PI) / 4, b = a + PI / 4; q(bar([0.27 + Math.cos(a) * 0.07, y + 0.02, Math.sin(a) * 0.07], [0.27 + Math.cos(b) * 0.07, y + 0.02, Math.sin(b) * 0.07], 0.018), 'metal_parts', tint(IRON, 1.4), { ao: 0 }); } m.sock('use', [0, 0, 0.5], 180);
+    const q = Q(m), y = 0.032;
+    for (const [a, b, c, d] of [[-0.48, 0.48, 0.4, 0.47], [-0.48, 0.48, -0.47, -0.4], [-0.48, -0.41, -0.4, 0.4], [0.41, 0.48, -0.4, 0.4]]) q(bx(a, b, 0, y + 0.009, c, d, 'D'), 'wood_dark', DK, { jit: 0.08 });
+    for (let i = 0; i < 4; i++) q(bx(-0.4 + i * 0.2 + 0.008, -0.2 + i * 0.2 - 0.008, 0, y, -0.4, 0.4, 'D'), 'wood', tint(WD, [0.84, 1.12, 0.94, 1.06][i]), { jit: 0.1 });
+    for (const z of [-0.24, 0.24]) { q(bx(-0.46, 0.28, y, y + 0.016, z - 0.034, z + 0.034, 'D'), 'metal_parts', tint(IRON, 1.25), { ao: 0 }); q(bx(-0.47, -0.39, y, y + 0.026, z - 0.04, z + 0.04, 'D'), 'metal_parts', tint(IRON, 1.4), { ao: 0 }); }
+    q(bx(0.19, 0.23, y, y + 0.026, -0.025, 0.025, 'D'), 'metal_parts', tint(IRON, 1.8), { ao: 0 }); // attache de l'anneau
+    for (let i = 0; i < 6; i++) { const a = (i * PI) / 3, b = a + PI / 3; q(bar([0.28 + Math.cos(a) * 0.09, y + 0.024, Math.sin(a) * 0.09], [0.28 + Math.cos(b) * 0.09, y + 0.024, Math.sin(b) * 0.09], 0.018), 'metal_parts', tint(IRON, 2.2), { ao: 0 }); }
+    m.sock('use', [0, 0, 0.5], 180);
   } },
   // Étagère à provisions : quatre planches entre deux montants, bocaux, miches, meules de fromage, caissettes.
   int_shelf: { spec: { fit: [1.72, 0.52], h: [1.85, 2.1], tris: 1000, socks: ['use'] }, build(m) {

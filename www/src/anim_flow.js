@@ -174,7 +174,7 @@ export function flowStep(F, L, u, dt, mesh) {
       const N = NODES[k];
       if (k === 'fight') { const f = sm(lc.gf); guard(F, L, p, lc.g1, w * base * f, fr); if (f < 1) guard(F, L, p, lc.g0, w * base * (1 - f), fr); continue; }
       const D = def(F, p === 'lo' ? N[0] : N[1]), c = D && part(F, D, p);
-      if (c) use(L, c, w * base, N[2] ? lc.ph * D.d : lc.it % D.d, fr);
+      if (c) use(L, c, w * base, N[2] ? ((lc.ph - (k === 'walk' && p !== 'lo' ? 0.05 : 0) + 1) % 1) * D.d : lc.it % D.d, fr);
     }
   }
   for (const r of L.recs) {

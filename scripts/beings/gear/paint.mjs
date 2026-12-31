@@ -3,7 +3,7 @@
 // toile, osier tressé, coutures, rivets, usure des arêtes. Tout part du point peint c (voir build.mjs : p, n, tag, mat, ao, edge,
 // u, v, s, t) et rend une couleur sRGB [r, g, b] entre 0 et 1. Règle des pièces teintées (tint(tag) = 1 : le jeu multiplie par la
 // couleur de la matière, bronze, fer, acier…) : les peindre en gris clair neutre — steel() — le détail seul (fil plus clair,
-// gouttière plus sombre, usure, rivets) ; une pièce non teintée porte sa vraie couleur.
+// gouttière plus sombre, martelage, usure, soie) ; une pièce non teintée porte sa vraie couleur.
 import { hash3, mix, sstep, hex, noise, fbm, spots } from '../bake.mjs';
 export { hash3, mix, sstep, hex, noise, fbm, spots };
 const fr = (x) => x - Math.floor(x), cl = (x) => Math.max(0, Math.min(1, x));
@@ -15,36 +15,57 @@ const AX = { x: 0, y: 1, z: 2 };
 // Usure des arêtes : 0 au plat, 1 sur une arête vive saillante, rongée par un bruit (k : étendue).
 export const wear = (c, k = 1) => cl(sstep(0.1 / k, 0.42 / k, c.edge) * (0.55 + 0.9 * fbm(c.x * 160, c.y * 160, c.z * 160, 2)));
 
-// Acier forgé, neutre (pièce teintée). along : axe du fil de la meule ('y' pour une lame debout) ; edge : force du fil clair.
-export function steel(c, { along = 'y', edge = 1, base = 0.86 } = {}) {
+// Acier forgé, neutre (pièce teintée). along : axe du fil de la meule ('y' pour une lame debout) ; edge : force du fil clair ;
+// fuller : creux de gouttière sur le plat ; hammer : facettes de martelage.
+export function steel(c, { along = 'y', edge = 1, base = 0.82, fuller = 0, hammer = 1 } = {}) {
   const a = AX[along], p = [c.x, c.y, c.z], q = p.map((v, i) => (i === a ? v * 9 : v * 260));
   const brush = fbm(q[0], q[1], q[2], 2), cloud = fbm(c.x * 22 + 5, c.y * 22, c.z * 22, 3), pit = spots(c.x * 330, c.y * 330, c.z * 330);
-  let g = base + (brush - 0.5) * 0.1 + (cloud - 0.5) * 0.14; g -= 0.1 * sstep(0.22, 0.08, pit) * sstep(0.45, 0.7, cloud); // piqûres là où la forge a marqué
-  g += edge * 0.16 * sstep(0.3, 0.85, c.edge); return [cl(g), cl(g), cl(g * 1.012)];
+  const h1 = spots(c.x * 78, c.y * 78, c.z * 78), h2 = spots(c.x * 165 + 4.3, c.y * 165, c.z * 165);
+  let g = base + (brush - 0.5) * 0.11 + (cloud - 0.5) * 0.15;
+  g += hammer * (0.08 * sstep(0.32, 0.68, h1) - 0.1 * sstep(0.26, 0.07, h1) - 0.055 * sstep(0.22, 0.06, h2));
+  g -= 0.12 * sstep(0.22, 0.08, pit) * sstep(0.42, 0.7, cloud);
+  g -= 0.22 * (1 - c.ao); // calamine et ombre de forge dans les creux et au départ de la soie
+  if (fuller > 0) {
+    const groov = (1 - sstep(0.003, 0.013, Math.abs(c.z))) * sstep(0.55, 0.9, Math.abs(c.nx));
+    g -= fuller * 0.2 * groov * (0.7 + 0.3 * (1 - c.ao));
+  }
+  g += edge * (0.24 * sstep(0.22, 0.8, c.edge) + 0.08 * sstep(0.06, 0.26, c.edge)) + 0.11 * wear(c, 1.15);
+  return [cl(g), cl(g), cl(g * 1.012)];
 }
 // Fer battu sombre, non teinté (ferrures qui ne changent pas avec la matière de l'objet).
-export function iron(c, base = hex(0x55585e)) { const h = fbm(c.x * 60, c.y * 60, c.z * 60, 3), f = spots(c.x * 90, c.y * 90, c.z * 90); return lum(base, 0.8 + 0.3 * h + 0.14 * sstep(0.5, 0.15, f) + 0.5 * wear(c)); }
+export function iron(c, base = hex(0x55585e)) { const h = fbm(c.x * 60, c.y * 60, c.z * 60, 3), f = spots(c.x * 90, c.y * 90, c.z * 90); return lum(base, 0.78 + 0.32 * h + 0.16 * sstep(0.5, 0.15, f) + 0.55 * wear(c)); }
 // Laiton : patine brune dans les creux, jaune clair sur les arêtes frottées.
 export function brass(c, base = hex(0xb98a3e)) {
   const n = fbm(c.x * 70, c.y * 70, c.z * 70, 3), pat = cl((1 - c.ao) * 1.6 + sstep(0.55, 0.8, fbm(c.x * 30 + 9, c.y * 30, c.z * 30, 2)) * 0.5);
-  return mix(mix(lum(base, 0.86 + 0.26 * n), hex(0x5d4526), pat * 0.6), hex(0xf0cf7c), 0.6 * wear(c));
+  return mix(mix(lum(base, 0.86 + 0.26 * n), hex(0x5d4526), pat * 0.6), hex(0xf0cf7c), 0.65 * wear(c));
 }
 // Cuir : grain fin, plis, arêtes râpées plus claires.
 export function leather(c, base = hex(0x5a3a24), { rub = 0.45 } = {}) {
   const g = fbm(c.x * 300, c.y * 300, c.z * 300, 2), f = fbm(c.x * 40, c.y * 14, c.z * 40, 3), cr = sstep(0.6, 0.72, fbm(c.x * 55 + 3, c.y * 120, c.z * 55, 2));
   return mix(lum(base, 0.8 + 0.22 * g + 0.2 * f - 0.14 * cr), lum(base, 1.75), rub * wear(c, 1.3));
 }
-// Cuir enroulé d'une fusée (K.grip) : turns tours du pied au haut, lanière large de 1 / turns ; rend la couleur.
-export function wrap(c, base = hex(0x4a3020), { turns = 9 } = {}) {
-  const f = fr(c.t * turns + c.s), groove = sstep(0.16, 0.02, f) + sstep(0.9, 1, f) * 0.6, round = Math.sin(Math.min(1, f * 1.08) * Math.PI);
-  const col = leather(c, base, { rub: 0.3 }); return lum(col, (0.62 + 0.5 * round) * (1 - 0.55 * cl(groove)));
+// Cuir enroulé d'une fusée (K.grip) : turns tours du pied au haut, lanière large de 1 / turns, couture au dos.
+export function wrap(c, base = hex(0x4a3020), { turns = 9, seam = true } = {}) {
+  const f = fr(c.t * turns + c.s), groove = sstep(0.18, 0.02, f) + sstep(0.88, 1, f) * 0.65, round = Math.sin(Math.min(1, f * 1.08) * Math.PI);
+  let col = lum(leather(c, base, { rub: 0.35 }), (0.58 + 0.56 * round) * (1 - 0.62 * cl(groove)));
+  if (seam) {
+    const d = (fr(c.s + 0.5) - 0.5) * 0.075, st = stitch(c.v, d, { pitch: 0.011, len: 0.56, w: 0.0024 });
+    col = mix(col, hex(0xc6b38e), st * 0.78);
+  }
+  return col;
 }
-// Bois veiné. along : axe du fil ; rings : cernes par mètre ; rend la couleur. Les planches d'un même objet : tone différent chacune.
-export function wood(c, base = hex(0x8a6a44), { along = 'y', rings = 85, tone = 1, seed = 0 } = {}) {
+// Bois veiné. along : axe du fil ; rings : cernes par mètre ; hand : prise assombrie par la main autour de y = 0.
+export function wood(c, base = hex(0x8a6a44), { along = 'y', rings = 85, tone = 1, seed = 0, hand = false } = {}) {
   const a = AX[along], p = [c.x, c.y, c.z], l = p[a], [u, w] = p.filter((_, i) => i !== a);
-  const warp = fbm(u * 9 + seed * 7.3, l * 2.2, w * 9 + seed, 3), r = fr((u * 0.8 + w * 0.6 + warp * 0.055) * rings + seed * 0.37), late = sstep(0.55, 0.92, r) * sstep(1, 0.94, r);
-  const fine = fbm(u * 420 + seed, l * 16, w * 420, 2), knot = spots(u * 11 + seed * 3, l * 3.1 + seed, w * 11);
-  let col = lum(base, tone * (0.86 + 0.2 * fine + 0.1 * warp)); col = mix(col, lum(base, 0.58 * tone), 0.55 * late); col = mix(col, lum(base, 0.4), 0.8 * sstep(0.13, 0.05, knot));
+  const warp = fbm(u * 9 + seed * 7.3, l * 2.2, w * 9 + seed, 3), r = fr((u * 0.8 + w * 0.6 + warp * 0.055) * rings + seed * 0.37), late = sstep(0.52, 0.9, r) * sstep(1, 0.93, r);
+  const fine = fbm(u * 460 + seed, l * 14, w * 460, 2), streak = fbm(u * 180 + seed * 2, l * 4.5, w * 180, 2), knot = spots(u * 11 + seed * 3, l * 3.1 + seed, w * 11);
+  let col = lum(base, tone * (0.82 + 0.24 * fine + 0.14 * (streak - 0.5) + 0.12 * warp));
+  col = mix(col, lum(base, 0.5 * tone), 0.66 * late);
+  col = mix(col, lum(base, 0.38), 0.82 * sstep(0.13, 0.05, knot));
+  if (hand) {
+    const h = (1 - sstep(0.05, 0.18, Math.abs(c.y))) * (0.7 + 0.45 * warp);
+    col = mix(col, lum(base, 0.42 * tone), cl(h * 0.62));
+  }
   return col;
 }
 // Planches jointives le long de `along`, rangées sur `across` : rend { i (rang), f (0..1 en travers de la planche), gap (0..1 : joint

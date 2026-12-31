@@ -207,14 +207,14 @@ ore_silver: { spec: { fit: [2.1, 1.9], h: [0.95, 1.1], tris: 479, nodes: ['metal
 
   // Filon vidé : la roche en fer à cheval autour de la poche taillée au pic (faces de coupe claires), ouverte vers +Z ; le fond est une marche.
   prop_ore_vein_mined: { spec: { fit: [2.2, 2.0], h: [0.9, 1.1], tris: 392, socks: ['use'] }, build(m) {
-    const S = 'stone_rock', V = 'metal_vein_ore', cut = (ax, v, s) => (x, y, z) => ((ax ? z : x) * s >= v * s - 0.012 ? 1.5 : 1); m.mat(V, { metal: 0.8, rough: 0.34 });
-    rock(m, S, ROCK, { at: [0, -0.46], r: [0.78, 0.44], y: [0, 1.0], n: 8, top: 0.74, tcol: ROCK_T, clip: (p) => { p[2] = Math.min(p[2], -0.12); return p; }, shade: cut(1, -0.12, 1) });
-    rock(m, S, ROCK_D, { at: [-0.62, 0.14], r: [0.36, 0.56], y: [0, 0.72], top: 0.74, tcol: ROCK_T, clip: (p) => { p[0] = Math.min(p[0], -0.32); return p; }, shade: cut(0, -0.32, 1) });
-    rock(m, S, ROCK, { at: [0.62, 0.1], r: [0.34, 0.5], y: [0, 0.46], top: 0.76, tcol: ROCK_T, clip: (p) => { p[0] = Math.max(p[0], 0.32); return p; }, shade: cut(0, 0.32, -1) });
-    blk(m, S, CUT_L, -0.33, 0.33, 0, 0.2, -0.14, 0.62, { jit: 0.03 });
-    m.put(box(0.5, 0.04, 0.03), V, 0x8f9194, { at: [-0.02, 0.55, -0.11], rot: [0, 0, 0.5], ao: 0 });
-    for (const [x, y] of [[-0.2, 0.36], [0.16, 0.72], [0.24, 0.42], [-0.08, 0.8]]) lump(m, V, 0x8f9194, [x, y, -0.11], 0.05, 4, 2, [1, 1, 0.6]);
-    for (const [x, z, r] of [[-0.2, 0.02, 0.1], [0.22, 0.0, 0.08], [0.02, -0.04, 0.07]]) lump(m, S, tone(m, CUT, 0.1), [x, 0.22, z], r, 4, 2);
+    const S = 'stone_rock', V = 'metal_vein_ore', cut = (ax, v, s) => (x, y, z) => ((ax ? z : x) * s >= v * s - 0.014 ? 1.65 : 0.86); m.mat(V, { metal: 0.8, rough: 0.34 });
+    rock(m, S, ROCK_D, { at: [0, -0.46], r: [0.8, 0.45], y: [0, 1.02], n: 8, top: 0.72, tcol: ROCK_T, clip: (p) => { p[2] = Math.min(p[2], -0.12); return p; }, shade: cut(1, -0.12, 1) });
+    rock(m, S, ROCK_D, { at: [-0.62, 0.14], r: [0.38, 0.56], y: [0, 0.76], top: 0.7, tcol: ROCK_T, clip: (p) => { p[0] = Math.min(p[0], -0.32); return p; }, shade: cut(0, -0.32, 1) });
+    rock(m, S, ROCK, { at: [0.62, 0.1], r: [0.36, 0.5], y: [0, 0.5], top: 0.74, tcol: ROCK_T, clip: (p) => { p[0] = Math.max(p[0], 0.32); return p; }, shade: cut(0, 0.32, -1) });
+    blk(m, S, CUT_L, -0.34, 0.34, 0, 0.21, -0.15, 0.64, { jit: 0.05 });
+    m.put(box(0.56, 0.055, 0.04), V, 0xa2a7ad, { at: [-0.02, 0.56, -0.1], rot: [0, 0, 0.48], ao: 0 });
+    for (const [x, y] of [[-0.22, 0.38], [0.18, 0.74], [0.25, 0.42], [-0.08, 0.82]]) lump(m, V, 0x9ca2a8, [x, y, -0.1], 0.068, 4, 2, [1.1, 1, 0.65]);
+    for (const [x, z, r] of [[-0.22, 0.04, 0.12], [0.24, 0.02, 0.1], [0.02, 0.24, 0.09]]) lump(m, S, tone(m, CUT_L, 0.14), [x, 0.22, z], r, 4, 2);
     m.sock('use', [0, 0, 1.25], 180);
   } },
 

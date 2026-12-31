@@ -8,7 +8,7 @@
 //   yeux       0 clos … 1 ouverts … 1,5 écarquillés sourire -1 coins tombants … +1 sourire franc
 //   mâchoire   0 bouche close … 1 grande ouverte    teint  -1 blême … +1 rouge          travers  -1 … +1 : un côté plus haut (moue, sourcil levé)
 // API : FACE (expressions nommées), CAUSE (humeur -> expression), LIVED, TONE, GEST (geste en cours -> expression), faceOf(s, i, o) -> [{ k, w }],
-//   faceMix(out, list) -> out[7], blinkAt(t, id, calm) -> 0..1 paupière fermée, speakJaw(t, id) -> 0..1, eyeOf(look) -> [r, v, b] de l'iris.
+//   faceMix(out, list) -> out[7], blinkAt(t, id, calm) -> 0..1 paupière fermée, speakJaw(t, id) -> 0..1 (.shape -> 0/1/2), glanceAt(t, id, out), eyeOf(look).
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
 import { humorsOf } from './npc_humor.js';
@@ -16,14 +16,14 @@ import { humorsOf } from './npc_humor.js';
 const FL = MATH_CAPS.FLAGS, N = {};
 export const FACE = Object.freeze({
   calm: [0, 0, 1, 0, 0, 0, 0],
-  joy: [0.3, 0.05, 0.95, 0.9, 0.1, 0.18, 0], laugh: [0.45, 0.1, 0.6, 1, 0.7, 0.3, 0], serene: [0.12, 0.05, 0.82, 0.32, 0, 0, 0],
-  sad: [-0.1, 0.95, 0.76, -0.7, 0, -0.12, 0], worry: [0.3, 0.8, 1.08, -0.32, 0, -0.15, 0], hungry: [-0.15, 0.5, 0.84, -0.4, 0, -0.22, 0],
-  anger: [-0.8, -1, 0.78, -0.5, 0, 0.55, 0], fight: [-0.65, -0.85, 0.86, -0.4, 0.12, 0.32, 0], effort: [-0.7, -0.7, 0.6, -0.35, 0.5, 0.45, 0], stern: [-0.42, -0.5, 0.9, -0.32, 0, 0, 0],
-  fear: [0.8, 0.75, 1.42, -0.32, 0.34, -0.75, 0], surprise: [1, 0.1, 1.48, 0, 0.6, 0, 0],
-  pain: [-0.55, 0.55, 0.1, -0.55, 0.5, 0.22, 0], ache: [-0.4, 0.6, 0.72, -0.45, 0.08, -0.3, 0], sick: [-0.1, 0.5, 0.58, -0.3, 0.08, -0.8, 0],
-  disgust: [-0.4, -0.45, 0.74, -0.55, 0, 0, 0.7], sly: [0.15, -0.1, 0.85, 0.42, 0, 0, 0.8], proud: [0.3, -0.15, 0.8, -0.05, 0, 0, 0.3], curious: [0.45, 0, 1.12, 0.1, 0, 0, 0.65],
-  tired: [-0.15, 0.38, 0.52, -0.18, 0, -0.15, 0], yawn: [0.5, 0.3, 0.08, 0, 1, 0, 0], asleep: [0, 0.1, 0, 0, 0.06, 0, 0], dead: [0.1, 0.2, 0.1, -0.1, 0.3, -1, 0],
-  drunk: [0.2, 0.25, 0.58, 0.5, 0.1, 0.85, 0.25], cold: [-0.3, 0.3, 0.7, -0.38, 0, -0.4, 0], focus: [-0.36, -0.3, 0.88, -0.1, 0, 0, 0], chew: [0, 0, 0.9, 0, 0.3, 0, 0.3],
+  joy: [0.35, 0.08, 0.9, 0.92, 0.08, 0.22, 0], laugh: [0.55, 0.12, 0.55, 1, 0.78, 0.38, 0], serene: [0.18, 0.12, 0.72, 0.42, 0, 0.05, 0],
+  sad: [-0.15, 1, 0.74, -0.88, 0, -0.2, 0], worry: [0.72, 0.92, 1.26, -0.45, 0.14, -0.25, 0], hungry: [-0.25, 0.55, 0.78, -0.42, 0.24, -0.42, 0],
+  anger: [-0.95, -1, 0.75, -0.68, 0.05, 0.78, 0], fight: [-0.78, -0.9, 0.96, -0.45, 0.28, 0.42, 0], effort: [-0.85, -0.75, 0.48, -0.5, 0.65, 0.6, 0], stern: [-0.78, -0.82, 0.86, -0.38, 0, 0, 0],
+  fear: [0.92, 0.85, 1.48, -0.65, 0.48, -0.88, 0], surprise: [1, 0.05, 1.48, 0, 0.72, 0.08, 0],
+  pain: [-0.75, 0.65, 0.06, -0.72, 0.58, 0.3, 0], ache: [-0.5, 0.75, 0.62, -0.58, 0.16, -0.48, -0.35], sick: [-0.15, 0.55, 0.46, -0.35, 0.18, -0.95, 0],
+  disgust: [-0.55, -0.45, 0.62, -0.78, 0.08, -0.15, 0.95], sly: [0.25, -0.25, 0.76, 0.62, 0, 0.08, 0.9], proud: [0.42, -0.3, 0.78, 0.18, 0, 0.12, 0.35], curious: [0.65, 0.05, 1.18, 0.15, 0.12, 0, 0.78],
+  tired: [-0.35, 0.3, 0.38, -0.22, 0.05, -0.35, 0], yawn: [0.6, 0.35, 0.06, -0.1, 1, 0.1, 0], asleep: [0, 0.08, 0, 0.05, 0.06, 0, 0], dead: [0.1, 0.2, 0.08, -0.15, 0.35, -1, 0],
+  drunk: [0.3, 0.35, 0.48, 0.68, 0.18, 0.95, 0.45], cold: [-0.45, 0.45, 0.68, -0.52, 0.08, -0.62, 0], focus: [-0.48, -0.4, 0.82, -0.05, 0, 0, 0], chew: [0.05, 0, 0.88, 0.12, 0.36, 0.08, 0.45],
 });
 // Humeur (npc_humor) -> [expression, force]. Ce qui ne se lit pas sur un visage (posé, économe…) reste calme.
 export const CAUSE = Object.freeze({
@@ -52,15 +52,15 @@ const gestOf = (name) => { if (!name) return null; for (const g of GEST) if (g[0
 export function faceOf(s, i, o = {}) {
   const n = getNpc(s, i, N), f = n.bitFlags, out = [], add = (k, w, r) => { if (FACE[k] && w > 0.02) out.push({ k, w: Math.min(1, w), r }); };
   if (!(f & FL.ALIVE)) return [{ k: 'dead', w: 1, r: 9 }];
-  const g = gestOf(o.anim); if (g) add(g[1], g[2], 3); // le corps parle d'abord : on ne sourit pas sous un coup
+  const g = gestOf(o.anim); if (g) add(g[1], g[2], 3);
   if (f & FL.ASLEEP) { add('asleep', 1, 4); return out.sort((a, b) => b.r - a.r); }
   if (f & FL.COMBAT && !(f & FL.FLEE)) add(f & FL.HOSTILE ? 'anger' : 'fight', 1, 2.5);
   const lv = LIVED[o.mood]; if (lv) add(lv[0], lv[1], 2.2);
   const tn = TONE[o.tone]; if (tn) add(tn[0], tn[1], 1.2);
   for (const h of humorsOf(s, i)) {
     const c = CAUSE[h.k]; if (!c) continue;
-    if (h.k === 'warm' || h.k === 'cool') { if (o.toHero) add(c[0], c[1] + 0.3, h.w * 3); continue; } // ce qu'il pense du héros ne se lit que lorsqu'il le regarde
-    add(c[0], c[1], h.k === 'busy' ? 0.05 : h.w); // affairé : son caractère passe devant, l'ouvrage ne fait que plisser le front
+    if (h.k === 'warm' || h.k === 'cool') { if (o.toHero) add(c[0], c[1] + 0.3, h.w * 3); continue; }
+    add(c[0], c[1], h.k === 'busy' ? 0.05 : h.w);
   }
   return out.sort((a, b) => b.r - a.r);
 }
@@ -73,20 +73,39 @@ export function faceMix(out, list) {
   return out;
 }
 
-// Clignement : 0 (ouvert) à 1 (clos). Chacun son rythme (2,4 à 6 s, id), un double de temps en temps ; calm < 1 : on cligne plus (peur, fatigue).
+// Clignement irrégulier : 0 (ouvert) à 1 (clos). Chaque cycle décale son instant ; un double de temps en temps ; calm < 1 (émotion, fatigue) accélère.
+const blinkPulse = (x) => (x < 0 || x > 0.16 ? 0 : x < 0.055 ? x / 0.055 : 1 - (x - 0.055) / 0.105);
 export function blinkAt(t, id, calm = 1) {
-  const per = (2.4 + (hash2D(id | 0, 11, 77) % 360) / 100) * Math.max(0.45, calm), k = Math.floor(t / per), ph = t - k * per, two = hash2D(id | 0, k, 78) % 5 === 0;
-  const one = (x) => (x < 0 || x > 0.16 ? 0 : x < 0.06 ? x / 0.06 : 1 - (x - 0.06) / 0.1);
-  return Math.max(one(ph), two ? one(ph - 0.3) : 0);
+  const per = (2.6 + (hash2D(id | 0, 11, 77) % 260) / 100) * Math.max(0.4, calm), k = Math.floor(t / per);
+  let best = 0;
+  for (let dk = -1; dk <= 0; dk++) {
+    const ck = k + dk, h = hash2D(id | 0, ck, 76);
+    if (calm > 0.85 && h % 9 === 0) continue;
+    const st = (ck + ((h >>> 4) % 58) / 100) * per, dt = t - st, two = hash2D(id | 0, ck, 78) % 5 === 0;
+    best = Math.max(best, blinkPulse(dt), two ? blinkPulse(dt - 0.28) : 0);
+  }
+  return best;
 }
-// Bouche qui parle : syllabes à ~5 par seconde, inégales, avec des silences entre les mots (0 à 1).
+// Bouche qui parle : syllabes à ~5 par seconde, silences entre mots, et trois formes (.shape : 0 fermée, 1 ouverte, 2 arrondie).
+function sylOf(t, id) {
+  const r = 4.6 + (hash2D(id | 0, 5, 79) % 100) / 70, u = t * r, k = Math.floor(u), ph = u - k, h = hash2D(id | 0, k, 80) % 100;
+  return { ph, h };
+}
 export function speakJaw(t, id) {
-  const r = 4.6 + (hash2D(id | 0, 5, 79) % 100) / 70, k = Math.floor(t * r), ph = t * r - k, h = hash2D(id | 0, k, 80) % 100;
-  return h < 14 ? 0 : (0.3 + h / 150) * Math.sin(Math.PI * ph);
+  const { ph, h } = sylOf(t, id);
+  return h < 16 ? 0 : (0.3 + h / 145) * Math.sin(Math.PI * ph);
 }
-// Petits déplacements du regard : un point fixé 0,6 à 2,2 s, puis un autre (x, y : -1 à 1, faibles).
+speakJaw.shape = (t, id) => {
+  const { ph, h } = sylOf(t, id);
+  if (h < 16 || ph < 0.08 || ph > 0.92) return 0;
+  return h % 3 === 0 ? 2 : 1;
+};
+// Petits déplacements du regard par saccades irrégulières : un point fixé 0,55 à 2,2 s, puis saut vers un autre (x, y : -1 à 1, faibles).
 export function glanceAt(t, id, out) {
-  const k = Math.floor(t / 1.4 + (hash2D(id | 0, 3, 81) % 100) / 100), h = hash2D(id | 0, k, 82);
+  const slot = Math.floor(t / 0.55 + (hash2D(id | 0, 3, 81) % 100) / 100);
+  let k = slot;
+  for (let back = 0; back < 3; back++) { if (hash2D(id | 0, k, 84) % 3 === 0) break; k--; }
+  const h = hash2D(id | 0, k, 82);
   out[0] = ((h % 200) / 100 - 1) * 0.35; out[1] = (((h >>> 8) % 200) / 100 - 1) * 0.2; return out;
 }
 

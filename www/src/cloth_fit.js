@@ -13,8 +13,11 @@
 // le dos, entre les bras : sous l'épaule (top -> mid) le bord de devant se replie sur le flanc, puis (mid -> bot) le flanc se range
 // au bord du dos (half, edge). Aux épaules, le manteau suit à moitié le haut du bras qui se lève (arm).
 // Robe : la jupe suit la cuisse de son côté, et son bas (shin : haut, bas, part) le mollet : le talon qui recule ne sort plus du dos.
-const ROBE = { top: 0.94, bot: 0.78, w: 1, half: 0.07, shin: [0.52, 0.36, 1] }, SKIRT = { top: 0.94, bot: 0.78, w: 1, half: 0.07 };
-export const FIT = Object.freeze({ hm_tabard: SKIRT, hm_apron: SKIRT, hm_robe: ROBE, hm_robe_f: ROBE, hm_gown: ROBE, hm_habit: ROBE, hm_surcot: ROBE, hm_coat: ROBE, hm_doublet: SKIRT, hm_smock: SKIRT, hm_tunic: SKIRT, hm_gambeson: SKIRT, hm_gambeson_f: SKIRT, hm_mail: SKIRT, hm_mail_f: SKIRT, hm_vest: SKIRT, hm_rags: SKIRT, hm_leather: SKIRT, hm_hide: SKIRT, hm_scale: SKIRT, hm_brigandine: SKIRT,
+// Tunique : en course la cuisse se lève de 55° et l'ourlet (0,65 m), tout entier à la cuisse, tournait avec elle : le dos montait de
+// 12 cm, le milieu du devant de 10 (encoche en triangle), mesurés par tools/skin.mjs --run. Le devant, sur la cuisse, la suit toujours
+// en entier (sinon elle le perce) ; le dos ne la suit qu'en partie (back) et le milieu reste au bassin, pendu entre les jambes (mid).
+const ROBE = { top: 0.94, bot: 0.78, w: 1, half: 0.07, shin: [0.52, 0.36, 1] }, SKIRT = { top: 0.94, bot: 0.78, w: 1, half: 0.07 }, TUNIC = { top: 0.94, bot: 0.78, w: 1, half: 0.07, back: 0.45, mid: 0.3 };
+export const FIT = Object.freeze({ hm_tabard: SKIRT, hm_apron: SKIRT, hm_robe: ROBE, hm_robe_f: ROBE, hm_gown: ROBE, hm_habit: ROBE, hm_surcot: ROBE, hm_coat: ROBE, hm_doublet: SKIRT, hm_smock: SKIRT, hm_tunic: TUNIC, hm_gambeson: SKIRT, hm_gambeson_f: SKIRT, hm_mail: SKIRT, hm_mail_f: SKIRT, hm_vest: SKIRT, hm_rags: SKIRT, hm_leather: SKIRT, hm_hide: SKIRT, hm_scale: SKIRT, hm_brigandine: SKIRT,
   hm_cloak: { cape: 1, top: 1.34, mid: 1.23, bot: 1.12, half: 0.215, edge: -0.15, arm: 0.5 }, hm_cloak_fur: { cape: 1, top: 1.34, mid: 1.23, bot: 1.12, half: 0.215, edge: -0.15, arm: 0.5 } });
 const DONE = new WeakSet();
 const armOf = (SI, SW, i, ARM) => { let a = 0; for (let k = 0; k < 4; k++) if (ARM.has(SI.getComponent(i, k))) a += SW.getComponent(i, k); return a; }; // part de bras et de main du modèle
@@ -41,7 +44,8 @@ export function fitSkirt(key, geo, bones) {
       for (let k = 0; k < 4; k++) { const w = SW.getComponent(i, k); if (w > 0) add(SI.getComponent(i, k), w * (1 - a)); }
       add(ua, a);
     } else {
-      const t = sstep(f.top, f.bot, y) * f.w; if (t <= 0.001 || armOf(SI, SW, i, ARM) > 0.001) continue; // manche et poignet (bras ballant à hauteur des hanches) : au bras, jamais à la cuisse
+      const zf = f.back == null ? 1 : f.back + (1 - f.back) * sstep(-0.04, 0.04, P.getZ(i)), xm = f.mid == null ? 1 : f.mid + (1 - f.mid) * sstep(0, f.half, Math.abs(x));
+      const t = sstep(f.top, f.bot, y) * f.w * zf * xm; if (t <= 0.001 || armOf(SI, SW, i, ARM) > 0.001) continue; // manche et poignet (bras ballant à hauteur des hanches) : au bras, jamais à la cuisse
       const l = t * Math.max(0, Math.min(1, 0.5 + x / (2 * f.half))); // +X = gauche du corps (UpperLeg_L)
       for (let k = 0; k < 4; k++) { const w = SW.getComponent(i, k); if (w > 0) add(SI.getComponent(i, k), w * (1 - t)); }
       const sh = f.shin ? sstep(f.shin[0], f.shin[1], y) * f.shin[2] : 0, jL = sh ? B('LowerLeg_L') : -1, jR = sh ? B('LowerLeg_R') : -1, k2 = jL < 0 || jR < 0 ? 0 : sh;

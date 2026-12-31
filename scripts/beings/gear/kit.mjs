@@ -244,7 +244,7 @@ export function makeKit(node = 'arm', from = null) {
     const { len: L = 1.2, brace = 0.2, w = 0.032, t = 0.02, recurve = 0, n = 7, seg = 6, tag = 'limb', mat = 'wood' } = o, pth = [], rad = [], h = L / 2;
     for (let i = -n; i <= n; i++) { const q = i / n, a = Math.abs(q); pth.push([0, q * h, -brace * (a * a * (1 - recurve) + recurve * a ** 4) + (a > 0.9 ? recurve * 0.04 * (a - 0.9) * 10 : 0)]); rad.push(a < 0.1 ? [w * 0.42, t * 0.75] : [w / 2 * (1 - 0.55 * a), t / 2 * (1 - 0.5 * a)]); }
     const s = K.tube(pth, rad, { seg, side: [1, 0, 0], crease: 60, den: [1, 0.6], tag, mat, ...o });
-    const cord = K.tube([[0, -h, -brace], [0, 0, -brace], [0, h, -brace]], [0.0025, 0.0025, 0.0025], { seg: 3, side: [1, 0, 0], tag: 'string', mat: 'cord', den: [1, 0.3] });
+    const cord = K.tube([[0, -h, -brace], [0, 0, -brace], [0, h, -brace]], [0.0032, 0.0032, 0.0032], { seg: 4, side: [1, 0, 0], tag: 'string', mat: 'cord', den: [1, 0.3] });
     K.mark('tip', [0, h, -brace]); K.mark('butt', [0, -h, -brace]); K.mark('string', [0, 0, -brace]); return [s, cord];
   };
 

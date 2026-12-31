@@ -45,7 +45,47 @@ export function makeMorphs(g, scale = 1, sig = 0.022) {
     for (let i = 0; i < n; i++) { const d = Math.hypot(m.pos[i * 3] / scale - x, m.pos[i * 3 + 1] / scale - y, m.pos[i * 3 + 2] / scale - z); D[i] = d; if (d < best) best = d; }
     let s = 0; for (let i = 0; i < n; i++) { const e = D[i] - best; if (e > sig * 2.5) continue; const w = Math.exp(-(e * e) / (sig * sig) * 2); s += w; for (let t = 0; t < 8; t++) if (live[t] && m.morph[t]) for (let c = 0; c < 3; c++) r[t][c] += w * m.morph[t][i * 3 + c]; }
     for (const v of r) for (let c = 0; c < 3; c++) v[c] /= s; return r; };
+  const g3 = (dx, dy, dz, sx, sy, sz) => Math.exp(-((dx / sx) ** 2 + (dy / sy) ** 2 + (dz / sz) ** 2));
   return (x, y, z, share) => { // share : [['ArmL', 0.3], ['Torso', 0.7]]
-    const r = MORPHS.map(() => [0, 0, 0]); for (const [k, w] of share) { const a = at(k, x, y, z); for (let t = 0; t < 8; t++) for (let c = 0; c < 3; c++) r[t][c] += a[t][c] * w; } return r; };
+    const r = MORPHS.map(() => [0, 0, 0]); for (const [k, w] of share) { const a = at(k, x, y, z); for (let t = 0; t < 8; t++) for (let c = 0; c < 3; c++) r[t][c] += a[t][c] * w; }
+    const hw = share.reduce((s, [k, w]) => (k === 'Head' ? s + w : s), 0);
+    const ax = Math.abs(x), sx = Math.sign(x);
+    if (hw > 0.01 && y > 1.53) { // Old (7) tête : joues creuses, nez et oreilles plus marqués (lot 1.1)
+      const k = hw * scale;
+      const cheek = g3(ax - 0.048, y - 1.628, z - 0.052, 0.022, 0.024, 0.026);
+      const nose = g3(ax, y - 1.648, z - 0.11, 0.016, 0.022, 0.024);
+      const ear = g3(ax - 0.084, y - 1.672, z + 0.006, 0.016, 0.032, 0.024);
+      r[7][0] += (-0.0042 * cheek + 0.0024 * ear) * sx * k;
+      r[7][1] += (-0.0022 * nose - 0.0025 * ear) * k;
+      r[7][2] += (-0.0038 * cheek + 0.0034 * nose) * k;
+    }
+    if (y > 0.15 && y < 1.55) { // Corpulences actives sur le corps adulte (et habits via makeMorphs)
+      const tw = share.reduce((s, [k, w]) => (k === 'Torso' ? s + w : s), 0);
+      const lw = share.reduce((s, [k, w]) => (k.startsWith('Leg') ? s + w : s), 0);
+      const aw = share.reduce((s, [k, w]) => (k.startsWith('Arm') ? s + w : s), 0);
+      // Fat (3) : pas un cylindre -> on calme le haut du torse et on fait tomber un vrai ventre en avant et vers le bas + cuisses pleines
+      const upperChest = tw * ss(1.2, 1.44, y);
+      if (upperChest > 0.01) { r[3][0] *= (1 - 0.45 * upperChest); r[3][2] *= (1 - 0.45 * upperChest); }
+      const bellyFront = (tw + lw * 0.25) * g3(ax, y - 1.045, Math.max(0, 0.08 - z), 0.16, 0.13, 0.11) * ss(-0.02, 0.05, z);
+      if (bellyFront > 0.005) {
+        r[3][0] += 0.016 * sx * bellyFront * scale;
+        r[3][1] -= 0.028 * bellyFront * scale; // tombe vers le bas
+        r[3][2] += 0.052 * bellyFront * scale; // avance nettement devant la ceinture
+      }
+      const thighFat = lw * ss(0.55, 0.86, y) * (1 - ss(0.89, 0.97, y));
+      if (thighFat > 0.01) { r[3][0] += 0.014 * sx * thighFat * scale; r[3][2] += 0.012 * Math.sign(z) * thighFat * scale; }
+      // Belly (5) : bedaine tombante plus marquée aussi
+      if (bellyFront > 0.005) { r[5][1] -= 0.022 * bellyFront * scale; r[5][2] += 0.036 * bellyFront * scale; }
+      // Athletic (4) : épaules/deltoïdes et mollets plus marqués
+      const delt = (aw + tw * 0.4) * ss(1.32, 1.44, y) * (1 - ss(1.46, 1.52, y));
+      if (delt > 0.01) { r[4][0] += 0.012 * sx * delt * scale; }
+      const calfAth = lw * ss(0.28, 0.43, y) * (1 - ss(0.45, 0.52, y)) * ss(0.0, -0.02, z);
+      if (calfAth > 0.01) { r[4][2] -= 0.009 * calfAth * scale; }
+      // Old (7) : amaigrissement du torse et des membres en plus de la voûte héritée
+      const thinOld = (tw * ss(0.95, 1.38, y) + lw * ss(0.3, 0.85, y) + aw * ss(0.95, 1.4, y)) * 0.009 * scale;
+      if (thinOld > 1e-5) { r[7][0] -= sx * thinOld * (ax > 0.02 ? 1 : 0); }
+    }
+    return r;
+  };
 }
 export const shareOf = (list, y, headY) => { const r = {}; for (const [b, w] of list) { const L = LIMBS.find((k) => LIMB[k].includes(b)) || (b === 'Head' || (b === 'Neck' && y > headY) ? 'Head' : 'Torso'); r[L] = (r[L] || 0) + w; } return Object.entries(r); };
