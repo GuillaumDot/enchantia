@@ -159,12 +159,15 @@ export function combatLog(app, e) {
   if (e.t === 'intent_ai') { U.intent = e; U.tag.textContent = e.kind === 'attack' ? `⚔ ${e.hit}% → ${combatName(s, e.d)}` : e.kind === 'parley' ? `🗨 → ${combatName(s, e.d)}` : `➜ ${combatName(s, e.d)}`; }
   talkBark(app, e, (i) => app.ctx.entityMeshes.get(i + 1)); // le plus fort qui raisonne ou nargue : sa réplique au-dessus de sa tête (restraint_fx.js)
   if (!s.combat && e.t !== 'death') return false;
-  const l = line(s, e); if (!l) return false; if (s.combat && s.combat.sfm) l[1] = l[1].replace(/ : −\d+ PA$/, ''); // Le Souffle n'a pas de PA à perdre
+  if (s.combat && s.combat.sfm && !combatLog.mine(s, e)) return false; const l = line(s, e); if (!l) return false; if (s.combat && s.combat.sfm) l[1] = l[1].replace(/ : −\d+ PA$/, ''); // Le Souffle n'a pas de PA à perdre
   el('div', 'cbt-l ' + l[0], U.log, l[1]); U.logT.push(3.6);
   while (U.log.childNodes.length > 2) { U.log.firstChild.remove(); U.logT.shift(); } // deux lignes, qui s'effacent : le combat se lit sur la scène
   return true;
 }
 
+// Au Souffle tout part ensemble : le journal ne dit que ce qui arrive au héros, par lui ou sous sa main, et ce qui change le combat (mort, fuite, renfort).
+// Le reste se lit sur les corps et les chiffres au-dessus des têtes.
+combatLog.mine = (s, e) => { const me = s.playerIdx; return e.t !== 'guard' && (e.a === me || e.d === me || e.idx === me || e.by === me || /^(death|sever|rout|squad_join|relay|squad_back|sf_lead|sf_crowd|sf_away|sf_learn|sf_know|nomercy)$/.test(e.t)); };
 // Bulle d'aperçu au réticule (tap 1), deux lignes : qui, puis chances, dégâts, coût ou raison du refus. Ce que disent déjà le gros bouton (le geste)
 // et la rangée de losanges (ce qu'il restera) n'y est pas répété.
 export function showAim(app, o) {

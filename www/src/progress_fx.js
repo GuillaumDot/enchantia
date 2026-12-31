@@ -25,6 +25,7 @@ export function progressText(s, e) {
     if (!me) return e.tier ? { key: 'up' + e.idx, title: `${who(s, e.idx)} · ${e.tier}`, text: `${fr}, niveau ${e.lvl}.` } : null;
     return { key: 'up' + e.d, title: `${fr} · niveau ${e.lvl}`, text: e.tier ? `Tu es désormais ${e.tier}.` : '' };
   }
+  if (e.t === 'fumble' && s.combat && s.combat.sfm) return null; // au Souffle, le journal le dit déjà (« Vous êtes déséquilibré ») : pas de panneau au milieu de la scène
   if (e.t === 'knack_up' || e.t === 'fumble' || e.t === 'knack_trial') return knackBanner(s, e, me ? '' : who(s, e.idx)); // rangs de maîtrise (knack.js)
   if (/^(mage_|rune_cut)/.test(e.t)) return mageBanner(s, e, who(s, e.idx));
   if (e.t === 'talent' && me) return { key: 'talent', title: 'Point de talent', text: 'À dépenser dans Personnage, page Compétences.' };

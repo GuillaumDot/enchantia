@@ -1,7 +1,7 @@
 // www/src/sf_ui.js — Le Souffle, 8 : ce qu'on en voit à l'écran. Rien au-dessus des têtes : le corps parle, l'écran murmure.
-//   jetons     un par combattant, le héros d'abord ; dessous, ce qu'il a compris : « ? », « Attaque », « Fort »… en rouge s'il vient sur lui ;
-//              toucher un jeton ennemi le vise ;
-//   phrase     ce que trahit le corps de la cible (sf_read.tellOf), le temps de la lecture ;
+//   jetons     un par combattant, sauf le héros debout (son portrait et son élan le disent déjà) ; dessous, ce qu'il en a compris
+//              (« Attaque », « Fort »… en rouge s'il vient sur lui), et rien tant qu'il n'a rien compris ; toucher un jeton ennemi le vise ;
+//   phrase     ce que trahit le corps de la cible (sf_read.tellOf), le temps de la lecture, et la réponse que le héros en tire (→ Parer) ;
 //   élan       cinq losanges à la place des points d'action : or quand il monte, rouge quand il manque ; au quatrième, le coup décisif ;
 //   anneau     il se referme sur le gros bouton : toucher quand il le rejoint (appui facultatif, réglage « Appui au contact ») ;
 //   voile      les bords s'assombrissent pendant que le monde retient son souffle.
@@ -22,7 +22,7 @@ const FAM = { att: 'Attaque', def: 'Se garde', pas: 'Bouge', voix: 'Parle', soin
 const moveFr = (a) => (a.k === 'cast' && SPELLS[a.sp] ? SPELLS[a.sp].fr : MOVES[a.k].fr);
 export const readWord = (r) => (!r || r.lvl < 1 ? '?' : r.lvl > 1 ? (r.k === 'cast' && r.sp ? SPELLS[r.sp].fr : SHORT[r.k] || MOVES[r.k].fr) : FAM[r.fam] || '?');
 const CSS = `.sf-hush{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(ellipse at 50% 52%,rgba(0,0,0,0) 42%,rgba(6,4,10,.34) 74%,rgba(4,2,8,.66) 100%)}.sf-hush.on{opacity:1}
-#hud.sf .apb,#hud.sf .th-c,#hud.sf .vx-r i{display:none!important}#hud.sf.in-combat .th-far{--r:var(--r2)!important}#hud.sf.in-combat .th-all{--a:90deg}
+#hud.sf .apb,#hud.sf .th-c,#hud.sf .vx-r i,#hud.sf .th-fin{display:none!important}#hud.sf.in-combat .th-b.th-sat{width:52px!important;height:52px!important}#hud.sf.in-combat .th-all{--a:112.5deg}#hud.sf.in-combat .th-l{font-size:11.5px}
 #hud.sf .cbt-chip{padding-bottom:2px}.sf-r{display:block;font:italic 10px/1.25 Georgia,serif;color:#b8ab92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sf-r.hot{color:#ff8a70}.sf-r.sure{font-style:normal;font-weight:bold}.sf-r.sure.cold{color:#8cc0f0}
 #hud.sf .cbt-chip.foe{pointer-events:auto}#hud.sf .cbt-chip.sel{box-shadow:0 0 0 1px var(--gold-hi),0 0 9px rgba(240,192,96,.45)}
 .sf-tell{position:absolute;top:calc(var(--pad-t) + 50px);left:50%;transform:translateX(-50%);max-width:min(60vw,470px);text-align:center;font:italic 14px/1.3 Georgia,serif;color:#efe4cc;text-shadow:0 1px 2px #000,0 0 7px #000,0 0 3px #000;opacity:0;transition:opacity .3s;pointer-events:none}.sf-tell.on{opacity:.96}.cbt-banner.on~.sf-tell{opacity:0}.sf-tell b{font-style:normal;font-weight:normal;color:var(--gold-hi)}
@@ -43,10 +43,10 @@ function build(app, U) {
 // Jetons des combattants : le héros, ceux qui viennent sur lui, les autres, les siens. H : { name, side } de ui_combat.js.
 drawBreathUi.chips = (app, U, s, cb, H) => {
   const B = U.sf || build(app, U), br = cb.br, me = s.playerIdx, sel = app.tac ? app.tac.tg : -1, L = []; let key = (br && br.n) + ':' + (br && br.ph) + sel;
-  for (let k = 0; k < cb.n; k++) { const i = cb.slots[k], n = getNpc(s, i, N), up = n.bitFlags & 1; if (!up && !isDown(s, i)) continue; const r = br && br.rd && br.rd[i]; key += ',' + i + ':' + n.hp + (up ? '' : 'd') + elanOf(s, i); L.push([i === me ? 0 : H.side(s, i) === 'foe' ? (r && r.on === me ? 1 : 2) : 3, i]); }
+  for (let k = 0; k < cb.n; k++) { const i = cb.slots[k], n = getNpc(s, i, N), up = n.bitFlags & 1; if ((!up && !isDown(s, i)) || (i === me && up)) continue; const r = br && br.rd && br.rd[i]; key += ',' + i + ':' + n.hp + (up ? '' : 'd') + elanOf(s, i); L.push([i === me ? 0 : H.side(s, i) === 'foe' ? (r && r.on === me ? 1 : 2) : 3, i]); }
   if (key === B.key) return; B.key = key; L.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const more = L.length - 7; if (more > 0) L.length = 7;
-  U.init.innerHTML = L.map(([o, i]) => { const n = getNpc(s, i, N), dn = isDown(s, i), r = br && br.rd && br.rd[i], a = br && br.A && br.A[i], play = br && br.ph !== 'read', e = elanOf(s, i);
-    const w = dn ? '' : i === me ? (play && a ? moveFr(a) : elanWord(e)) : play && a && br.ph === 'play' ? (a.k === 'cast' ? moveFr(a) : SHORT[a.k]) : readWord(r), hot = r && r.on === me && isThreat(r);
+  U.init.innerHTML = L.map(([o, i]) => { const n = getNpc(s, i, N), dn = isDown(s, i), r = br && br.rd && br.rd[i], a = br && br.A && br.A[i], play = br && br.ph !== 'read';
+    const mine = r && (r.on === me || i === sel), w0 = dn || i === me ? '' : play ? (mine && a && br.ph === 'play' ? (a.k === 'cast' ? moveFr(a) : SHORT[a.k]) : '') : readWord(r), w = !w0 || w0 === '?' ? '\u00a0' : w0, hot = r && r.on === me && isThreat(r); // pendant l'action : seulement qui vient sur lui, ou sa cible
     return `<div class="cbt-chip ${H.side(s, i)}${dn ? ' down' : ''}${i === sel ? ' sel' : ''}" data-i="${i}"><b>${dn ? `À terre · ${cb.down[i]}` : H.name(s, i)}</b><i style="width:${dn ? 0 : Math.round(100 * n.hp / Math.max(1, n.maxHp))}%"></i><span class="sf-r${hot ? ' hot' : ' cold'}${r && r.lvl > 1 ? ' sure' : ''}">${w}</span></div>`; }).join('') + (more > 0 ? `<span class="cbt-round">+${more}</span>` : '');
 };
 // Couleur du cercle au sol : rouge vif, il vient sur le héros ; bleu, il se garde ; 0, rien de compris (ui_combat.drawRings).
@@ -56,8 +56,8 @@ export function drawBreathUi(app, dt, F, U, H) {
   const s = app.state, cb = s.combat, on = !!(cb && cb.sfm), B = U.sf || (on ? build(app, U) : null); if (!B) return; app.hud.root.classList.toggle('sf', on);
   const br = on && cb.br, read = !!br && br.ph === 'read' && F.phase === 'play', me = s.playerIdx; B.hush.classList.toggle('on', read);
   if ((B.popT -= dt) <= 0) B.pop.classList.remove('on'); if (!on) { B.tell.classList.remove('on'); if (B.ring) B.ring.classList.remove('on'); B.key = ''; return; }
-  const tg = app.tac ? app.tac.tg : -1, r = read && tg >= 0 ? br.rd[tg] : null, tk = r ? br.n + ':' + tg : ''; // la phrase de la cible
-  if (tk !== B.tk) { B.tk = tk; if (r) { const g = bandPlan.say(s); B.tell.innerHTML = (g ? `<b>${g}</b><br>` : '') + (r.tell ? `<b>${H.name(s, tg)}.</b> ${r.tell}` : `<b>${H.name(s, tg)}.</b> Vous n'avez rien vu venir.`); } B.tell.classList.toggle('on', !!r); }
+  const tg = app.tac ? app.tac.tg : -1, r = read && tg >= 0 ? br.rd[tg] : null, lit = r && app.tac.list && app.tac.list.find((a) => (a.lit || a.now) && !a.off), tk = r ? br.n + ':' + tg + (lit ? lit.key : '') : ''; // la phrase de la cible, et la réponse qu'elle appelle
+  if (tk !== B.tk) { B.tk = tk; if (r) { const g = bandPlan.say(s); B.tell.innerHTML = (g ? `<b>${g}</b><br>` : '') + (r.tell ? `<b>${H.name(s, tg)}.</b> ${r.tell}` : `<b>${H.name(s, tg)}.</b> Vous n'avez rien vu venir.`) + (lit ? ` <b>→\u00a0${lit.label}</b>` : ''); } B.tell.classList.toggle('on', !!r); }
   const e = elanOf(s, me), ek = String(e); if (ek !== B.ek) { B.ek = ek; B.gems.forEach((g, i) => { g.className = i < Math.abs(e) ? (e > 0 ? 'up' : 'dn') : ''; }); B.word.textContent = e >= ELAN.fin ? 'Coup décisif' : elanWord(e); B.gauge.classList.toggle('full', e >= ELAN.fin); }
   if (B.ring) { const l = s.settings.sfRing === false ? -1 : sfPress.left(app), show = l >= 0 && l < 0.75; B.ring.classList.toggle('on', show); if (show) { B.ring.style.scale = (1 + l * 1.7).toFixed(3); B.ring.classList.toggle('now', l <= 0.24); } }
 }

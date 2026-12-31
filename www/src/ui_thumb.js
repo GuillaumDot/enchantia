@@ -39,7 +39,7 @@ export function initThumb(hud, cluster, onAct) {
 
 // Par image en combat : v.actions (ui_tactics), v.ap, v.undo. Rien n'est réécrit si rien n'a changé.
 export function drawThumb(hud, T, list, ap, undo, mine = true, fast = false) {
-  const key = (list.sf ? 's' + (list.do ? list.do.k : '') : '') + list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1) + (list.sf && a.lit ? 'l' : '') + (a.hit | 0)).join() + ':' + ap + (undo ? 'u' : '') + (mine ? '' : fast ? 'f' : 'w');
+  const key = (list.sf ? 's' + (list.do ? list.do.k : '') : '') + list.map((a) => a.key + a.ap + a.label + (a.off ? 0 : 1) + (list.sf ? (a.lit ? 'l' : '') + (a.now ? 'n' : '') + (a.best ? 'b' : '') : '') + (a.hit | 0)).join() + ':' + ap + (undo ? 'u' : '') + (mine ? '' : fast ? 'f' : 'w');
   if (key === T.key) return T.P; T.key = key; T.list = list; T.ap = ap;
   const was = T.P && T.P.main.key, P = (T.P = list.sf ? pickBreath(list, ap, mine, list.do) : pickCombat(list, ap, mine, fast)); if ((was === 'fast') !== (P.main.key === 'fast')) T.swapT = performance.now(); // dans les deux sens
   face(T.main, P.main, ap); T.main.classList.toggle('wait', P.main.key === 'wait'); T.main.classList.toggle('fast', P.main.key === 'fast');

@@ -20137,6 +20137,19 @@ await test('Souffle : on apprend à lire en se battant ou en regardant ; le surv
   delete s.combat.kn; s.combat.br.n = 0; s.combat.br.ph = 'end'; s.events.length = 0; openBreath(s); assert(s.events.some((e) => e.t === 'sf_know' && e.idx === 1 && e.k === 'heavy'), 'il le dit');
   const w = await breathWorld(42, { foes: 2, us: 2 }), cb = w.combat; setNpc(w, 0, { gridX: 47, gridY: 40 }); setNpc(w, 1, { hp: 4000, maxHp: 4000 }); setNpc(w, 2, { hp: 4000, maxHp: 4000 }); cb.out = new Set([0]); const n0 = JSON.stringify(w.ext[0].sfk || {}); for (let k = 0; k < 6 && w.combat; k++) { if (cb.br && cb.br.A) delete cb.br.A[0]; runBreath(w); } assert(JSON.stringify(w.ext[0].sfk || {}) !== n0, 'regarder se battre apprend aussi');
 });
+await test('Souffle : sous le pouce, le gros bouton, Parer, Esquiver et un seul geste du moment ; le reste dans « Tout » ; le journal ne parle que du héros', async () => {
+  const P = M.sf_pick || await import(SRC + 'sf_pick.js'), s = await breathWorld(91, { foes: 1 }); M.sf_core.openBreath(s); const br = s.combat.br, o = { mine: true, ap: 6, ps: { k: 'strike', strike: 0 }, ammo: 0 };
+  const pick = (rd, ap = 6) => { br.ph = 'read'; br.rd[1] = Object.assign({ on: 0, c: 50, tell: '' }, rd); const L = P.sfList(s, 0, 1, [], Object.assign({}, o, { ap })); return P.pickBreath(L, ap, true); }, ks = (L) => L.map((a) => a.k).join();
+  let B = pick({ lvl: 0, k: 'strike', fam: 'att' }); assert(B.main.k === 'strike' && ks(B.side.slice(0, 2)) === 'guard,dodge' && B.far.length === 0 && B.side.length <= 3, 'trois ou quatre boutons : ' + ks(B.side));
+  assert(!B.side.some((a) => /^(quick|heavy|feint|shove)$/.test(a.k)), 'rien de compris : aucune variante sous le pouce'); for (const k of ['quick', 'heavy', 'feint', 'wait']) assert(B.rest.some((a) => a.k === k), k + ' dans Tout'); assert(B.more, 'Tout est offert');
+  B = pick({ lvl: 2, k: 'heavy', fam: 'att' }); const adv = P.advice(s, 0, 1); assert(adv, 'un grand coup lu appelle une réponse'); const lit = [B.main].concat(B.side).filter((a) => a.lit); assert(lit.length === 1 && lit[0].k === adv && B.side.length <= 3, 'la réponse conseillée est sous le pouce, allumée : ' + adv);
+  B = pick({ lvl: 2, k: 'guard', fam: 'def' }); assert(B.side.length === 3 && B.side[2].lit && /^(heavy|feint)$/.test(B.side[2].k) && ks(B.side.slice(0, 2)) === 'guard,dodge', 'une garde lue : le geste qui l\'ouvre prend la place du moment');
+  B = pick({ lvl: 1, k: 'guard', fam: 'def' }); assert(B.side.length === 3 && B.side[2].k === 'feint' && !B.side[2].lit, 'il se garde, sans plus : Feinter, sans l\'allumer');
+  B = pick({ lvl: 0, k: 'strike', fam: 'att' }, 1); assert(ks(B.side.slice(0, 2)) === 'guard,dodge' && B.side[1].off, 'Esquiver garde sa place, grisé');
+  const U = M.ui_combat || await import(SRC + 'ui_combat.js'), mine = U.combatLog.mine; s.combat.sfm = s.combat.sfm || 1;
+  assert(mine(s, { t: 'hit', a: 1, d: 0 }) && mine(s, { t: 'hit', a: 0, d: 1 }) && mine(s, { t: 'death', idx: 1 }) && mine(s, { t: 'rout', idx: 1 }), 'ce qui touche le héros, et ce qui change le combat');
+  assert(!mine(s, { t: 'hit', a: 1, d: 2 }) && !mine(s, { t: 'miss', a: 2, d: 1 }) && !mine(s, { t: 'guard', idx: 0 }) && !mine(s, { t: 'guard', idx: 1 }), 'ni les coups des autres entre eux, ni les gardes levées');
+});
 const downed = async (seed, o = {}) => { // le héros vient de tomber, au début d'un souffle
   const s = await breathWorld(seed, o), me = 0; M.sf_core.openBreath(s); setNpc(s, me, { hp: 1 }); M.combat_body.harm(s, 1, me, 6, 'cut'); assert(M.sf_ground.heroDown(s) && !s.events.some((e) => e.t === 'death'), 'il tombe, il ne meurt pas'); return s;
 };
