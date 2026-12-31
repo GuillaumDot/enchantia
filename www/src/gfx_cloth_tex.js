@@ -3,10 +3,12 @@
 // 24 px, zone utile 208 px) : cellule = matière (0..13 = régions de gfx_cloth, 14 paille, 15 corne). Albédo neutre à 128 (= ×1) qui se
 // multiplie sur la teinte du PNJ : la teinte reste maîtresse, motifs, crasse, signes et marques passent par-dessus. Projection
 // cylindrique dans la pose de repos (vBP) + projection du dessus selon la normale de repos (vBN) : rien ne dépend des UV des modèles.
-// Visage : décal 512² par corps (RGB modulation, A = yeux en couleur absolue) sur Mesh_Head, coordonnées tirées de sa boîte de repos.
+// Visage : décal 512² par corps (RGB modulation de la peau) sur Mesh_Head, coordonnées tirées de sa boîte de repos ; sourcils, yeux et
+// bouche sont dessinés par le shader selon l'expression de l'être (gfx_face.js).
 // Coût : 0 draw call, 0 programme de plus ; Tier 0 (uDetail 0) et au loin : albédo seul. Tant que les atlas ne sont pas chargés
 // (et sous Node), uHmOn = 0 : le rendu d'avant, à l'identique.
 import * as THREE from '../vendor/three.module.min.js';
+import { FACE_PARS, FACE_GLSL, faceGeo, faceFx, FX_REST } from './gfx_face.js';
 
 export const HM_TILE = [0.14, 0.12, 0.16, 0.14, 0.16, 0.16, 0.30, 0.20, 0.14, 0.10, 0.25, 0.12, 0.24, 0.22, 0.15, 0.12]; // taille (m) d'une tuile par cellule
 // Région 10 (couleur propre du modèle) -> cellule selon la pièce ; -1 = pas de texture (gemme du diadème, verre de la lanterne, reste).
@@ -62,7 +64,7 @@ function faceInfant(p, reg, out) { // sommets de peau (région 0) dans la boîte
 // Textures : atlas partagés par tous les PNJ (uniforms communs), un visage par type de corps. NoColorSpace (modulation linéaire),
 // flipY false (cellule 0 en haut à gauche, v = 0 en haut du visage), bords bornés, mipmaps.
 const U = { uHmAlb: { value: null }, uHmNrm: { value: null }, uHmOrm: { value: null }, uHmOn: { value: 0 }, uHmTile: { value: HM_TILE } };
-const FACE = {}, NOFACE = { tex: { value: null }, on: { value: 0 } };
+const FACE = {}, NOFACE = { tex: { value: null }, on: { value: 0 }, geo: faceGeo('') }, NOFX = { value: new Float32Array(FX_REST) };
 let asked = false, loader = null;
 const web = () => typeof document !== 'undefined';
 function load(url, done) {
@@ -76,19 +78,20 @@ export function hmUniforms() { // uniforms communs (atlas chargés au premier PN
   return U;
 }
 export function faceOf(key) { // { tex, on } partagé par type de corps ; on = 1 une fois l'image chargée
-  const k = faceKind(key); if (!k || !web()) return NOFACE;
-  if (!FACE[k]) { const f = FACE[k] = { tex: { value: null }, on: { value: 0 } }; f.tex.value = load(`./textures/humans/face_${k}_albedo.webp`, () => { f.on.value = 1; }); }
+  const k = faceKind(key); if (!k) return NOFACE;
+  if (!FACE[k]) { const f = FACE[k] = { tex: { value: null }, on: { value: 0 }, geo: faceGeo(k) }; if (web()) f.tex.value = load(`./textures/humans/face_${k}_albedo.webp`, () => { f.on.value = 1; }); }
   return FACE[k];
 }
-export function setFace(mats, bodyKey) { const f = faceOf(bodyKey); for (const m of mats) m.userData.face = f; } // avant le premier rendu (onBeforeCompile)
-export const faceUniforms = (m) => { const f = m.userData.face || NOFACE; return { uFace: f.tex, uFaceOn: f.on }; };
+// Avant le premier rendu (onBeforeCompile). iris : couleur des yeux (face_mood.eyeOf). L'expression de l'être vit dans userData.fx (face_fx.js).
+export function setFace(mats, bodyKey, iris) { const f = faceOf(bodyKey), fx = faceFx(iris); for (const m of mats) { m.userData.face = f; m.userData.fx = fx; } return fx; }
+export const faceUniforms = (m) => { const f = m.userData.face || NOFACE; return { uFace: f.tex, uFaceOn: f.on, uFg: f.geo, uFx: m.userData.fx || NOFX }; };
 
 // GLSL (aucun commentaire dans les chaînes : le navigateur casse le module). vCell = cellule de l'atlas, constante par triangle (flat).
 export const HM_VERT_PARS = 'attribute vec3 _hm;\nflat varying float vCell; varying vec2 vFuv; varying vec3 vBN;\n';
 export const HM_VERT = 'vCell = abs(_region - 10.) < .5 ? _hm.x - 1. : _region; vFuv = vec2(_hm.y, _hm.z - 1.); vBN = normal;\n';
 export const HM_PARS = /* glsl */`
 uniform sampler2D uHmAlb, uHmNrm, uHmOrm, uFace; uniform float uHmOn, uFaceOn, uHmTile[16]; uniform mat3 normalMatrix;
-flat varying float vCell; varying vec2 vFuv; varying vec3 vBN;
+` + FACE_PARS + /* glsl */`flat varying float vCell; varying vec2 vFuv; varying vec3 vBN;
 void hmTap(int c, vec2 uv, vec2 gx, vec2 gy, bool full, out vec3 al, out vec3 nr, out vec3 orm) {
   const float ATLAS = 1024.0;
   vec2 cellOrg = vec2(float(c - (c / 4) * 4), float(c / 4)) * 0.25;
@@ -119,9 +122,7 @@ if (h_on > .5) { int h_c = c_skin > .5 ? 0 : clamp(int(vCell + .5), 0, 15); floa
   if (h_w > 0.) hmTap(h_c, vBP.xz * h_t, h_tx * h_t, h_ty * h_t, h_full, h_a2, h_n2, h_o2);
   c_col *= mix(h_a1, h_a2, h_w) * 2.; h_n = mix(h_n1, h_n2, h_w); h_orm = mix(h_o1, h_o2, h_w);
   if (h_full) c_col *= mix(1., h_orm.r, .6); }
-if (uFaceOn > .5 && vFuv.y >= 0.) { vec4 h_fc = textureGrad(uFace, vFuv, h_fx, h_fy); float h_k = smoothstep(.15, .55, vBN.z) * step(0., vBP.z);
-  c_col = mix(c_col, mix(c_col * h_fc.rgb * 2., sRGBTransferEOTF(vec4(h_fc.rgb, 1.)).rgb * c_occ, h_fc.a), h_k); h_eye = step(.5, h_fc.a) * h_k; }
-`;
+` + FACE_GLSL;
 export const HM_ROUGH = 'if (h_on > .5 && h_full) roughnessFactor = mix(roughnessFactor, h_orm.g, .7);\nroughnessFactor = mix(roughnessFactor, .15, h_eye);\n';
 export const HM_METAL = 'if (h_on > .5 && h_full && (abs(vCell - 6.) < .5 || abs(vCell - 11.) < .5)) metalnessFactor = h_orm.b * .95;\n';
 export const HM_NORMAL = 'if (h_on > .5 && h_full) { vec3 h_v = h_n * 2. - 1.; normal = normalize(normal + normalMatrix * (vec3(cos(c_a), 0., -sin(c_a)) * h_v.x + vec3(0., 1., 0.) * h_v.y) * .8 * c_near); }\n';

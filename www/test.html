@@ -1996,6 +1996,14 @@ CORE.push('hands_calm'); ALL.push('hands_calm');
 Object.assign(EXPORTS, {
   hands_calm: 'seenWhy quirkAt trailWant calmWork HCALM' });
 // <<< mains calmes
+// >>> visages : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('face_data', 'face_mood', 'gfx_face'); ALL.push('face_data', 'face_mood', 'gfx_face', 'face_fx');
+Object.assign(EXPORTS, {
+  face_data: 'FACE_GEO',
+  face_mood: 'FACE CAUSE LIVED GEST faceOf faceMix blinkAt speakJaw glanceAt eyeOf',
+  gfx_face: 'FX_REST faceGeo faceFx setFx FACE_PARS FACE_GLSL',
+  face_fx: 'FACEFX fxOf stepFaces' });
+// <<< visages
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5144,6 +5152,59 @@ await test('Objets au sol : objet seul, sac, matières en tas, poser et reprendr
   s.items.push({ uid: 901, key: 'sword_steel', q: 70, stage: 1, xp: 2, patina: 1, mark: 3, owner: p }); V.dropItem(s, p, 'sword_steel');
   const sv = await M.save.saveLocalTlv(s), bk = await M.save.loadLocalTlv(sv.bytes), b1 = Gd.pileAt(bk, 5, 5), b2 = Gd.pileAt(bk, 24, 20), b3 = Gd.pileAt(bk, 21, 20);
   assert(b1 && b1.f.length === 1 && b1.f[0].q === 70 && b1.own === 1 && b2.title === 'Dépouille de Bran' && b2.keep === 1 && b3.inv.log === 1 && b3.d === 10 && Gd.groundOf(bk).size === Gd.groundOf(s).size, 'les objets au sol sont dans la sauvegarde');
+});
+await test('Visages : chaque émotion a ses traits, elle se lit dans l\'état de l\'être et dans son geste ; le visage glisse, cligne, parle', async () => {
+  const FM = M.face_mood || await import(SRC + 'face_mood.js'), GF = M.gfx_face || await import(SRC + 'gfx_face.js'), FD = M.face_data || await import(SRC + 'face_data.js');
+  const FX = await import(SRC + 'face_fx.js'), CT = await import(SRC + 'gfx_cloth_tex.js'), C = await import(SRC + 'gfx_cloth.js'), F = FM.FACE, OP = 2, SM = 3, JW = 4;
+  // 1. chaque émotion a ses traits, deux émotions ne se confondent pas
+  assert(F.joy[SM] > 0.6 && F.sad[SM] < -0.4 && F.sad[1] > 0.6, 'joie : sourire ; chagrin : coins tombants, sourcils en accent');
+  assert(F.anger[0] < -0.5 && F.anger[1] < -0.7 && F.anger[OP] < 1 && F.anger[5] > 0, 'colère : sourcils froncés, yeux plissés, le rouge au front');
+  assert(F.fear[OP] > 1.25 && F.fear[0] > 0.5 && F.fear[5] < -0.4 && F.surprise[OP] > 1.3 && F.surprise[JW] > 0.4, 'peur blême aux yeux écarquillés, surprise bouche ouverte');
+  assert(F.asleep[OP] === 0 && F.dead[OP] < 0.2 && F.pain[OP] < 0.3 && F.pain[JW] > 0.3 && F.calm.join() === '0,0,1,0,0,0,0', 'endormi, mort, douleur : paupières closes ; repos');
+  const big = ['joy', 'sad', 'anger', 'fear', 'surprise', 'pain', 'disgust', 'tired', 'asleep'], gap = (a, b) => Math.hypot(...F[a].map((v, q) => v - F[b][q]));
+  for (const a of big) for (const b of big) if (a < b) assert(gap(a, b) > 0.6, `${a} et ${b} se ressemblent trop (${gap(a, b).toFixed(2)})`);
+  for (const k in F) assert(F[k].length === 7 && F[k].every(Number.isFinite) && F[k][OP] >= 0 && F[k][OP] <= 1.5 && F[k][JW] >= 0 && F[k][JW] <= 1 && Math.max(...[0, 1, 3, 5, 6].map((q) => Math.abs(F[k][q]))) <= 1, k + ' : 7 nombres dans leurs bornes');
+  for (const k in FM.CAUSE) assert(F[FM.CAUSE[k][0]] && FM.CAUSE[k][1] > 0 && FM.CAUSE[k][1] <= 1, 'humeur ' + k + ' : expression connue');
+  for (const k in FM.LIVED) assert(F[FM.LIVED[k][0]], 'vécu ' + k); for (const g of FM.GEST) assert(F[g[1]] && g[0] instanceof RegExp, 'geste ' + g[1]);
+  // 2. lue dans l'état réel de l'être, son geste d'abord
+  const s = createWorldState(93); s.minute = 600; s.day = 3; spawn(s, { gridX: 40, gridY: 40, bitFlags: FL.PLAYER, level: 5 });
+  const a = spawn(s, { gridX: 42, gridY: 40, faction: 1, bitFlags: FL.CIVIL, level: 3, maxHp: 20, hp: 20 }), fl0 = getNpc(s, a, {}).bitFlags, flag = (f) => setNpc(s, a, { bitFlags: f });
+  const top = (o) => { const L = FM.faceOf(s, a, o); return L.length ? L[0].k : 'calm'; }, mix = (o) => FM.faceMix([], FM.faceOf(s, a, o));
+  setNpc(s, a, { moral: 20 }); assert(top() === 'sad' && mix()[SM] < -0.4, 'moral au plus bas : chagrin (' + top() + ')');
+  setNpc(s, a, { moral: 120, hp: 4 }); assert(top() === 'ache' && mix()[OP] > 0.5, 'blessé : traits tirés, les yeux restent ouverts (' + top() + ')');
+  assert(top({ anim: 'flinch_front' }) === 'pain' && mix({ anim: 'flinch_front' })[OP] < 0.3 && top({ anim: 'laugh' }) === 'laugh' && top({ anim: 'attack_sword' }) === 'effort', 'le geste passe devant : coup reçu, rire, effort');
+  setNpc(s, a, { hp: 20 }); flag(fl0 | FL.FLEE); assert(top() === 'fear' && mix()[OP] > 1.2, 'il fuit : peur'); flag(fl0 | FL.COMBAT); assert(top() === 'fight', 'au combat : visage fermé');
+  flag(fl0 | FL.ASLEEP); assert(top() === 'asleep' && mix()[OP] === 0, 'endormi : yeux clos'); flag(fl0 & ~FL.ALIVE); assert(top() === 'dead' && mix()[5] < -0.8, 'mort : blême, yeux clos'); flag(fl0);
+  assert(top({ mood: 'mourn' }) === 'sad' && top({ mood: 'fear' }) === 'fear', 'ce qu\'il vit (deuil, abri) se lit');
+  s.ext[a] = { ...(s.ext[a] || {}), op: 90 }; assert(top({ toHero: true }) === 'joy' && mix({ toHero: true })[SM] > 0.4 && top() !== 'joy', 'il aime le héros : il lui sourit quand il le regarde, pas dans son dos');
+  s.ext[a].op = -80; assert(top({ toHero: true }) === 'disgust' && Math.abs(mix({ toHero: true })[6]) > 0.3, 'il ne l\'aime pas : moue de travers'); s.ext[a].op = 0;
+  // 3. vivant : clignement, parole, regard, couleur des yeux ; rien d'aléatoire
+  let shut = 0, n = 0, was = 0, hi = 0; for (let t = 0; t < 30; t += 1 / 60) { const b = FM.blinkAt(t, 7); assert(b >= 0 && b <= 1, 'clignement borné'); if (b > 0.5) shut++; if (b > 0.5 && !was) n++; was = b > 0.5; }
+  assert(n >= 4 && n <= 16 && shut / 1800 < 0.06 && FM.blinkAt(3.21, 7) === FM.blinkAt(3.21, 7), `clignements : ${n} en 30 s, yeux clos ${(shut / 18).toFixed(1)} % du temps`);
+  let quiet = 0; for (let t = 0; t < 6; t += 1 / 60) { const j = FM.speakJaw(t, 7); assert(j >= 0 && j <= 1, 'mâchoire bornée'); hi = Math.max(hi, j); if (j < 0.02) quiet++; } assert(hi > 0.4 && quiet > 10, 'la bouche qui parle s\'ouvre et se referme');
+  const g2 = FM.glanceAt(2, 7, [0, 0]); assert(Math.abs(g2[0]) <= 0.35 && Math.abs(g2[1]) <= 0.2, 'regard qui se pose : faible');
+  const dark = FM.eyeOf({ skin: 0x4a2f1f, hair: { color: 0x1a1410 } }), seen = new Set(); for (let h = 0; h < 24; h++) seen.add(FM.eyeOf({ skin: 0xe8c0a0, hair: { color: 0xc8a060 + h * 0x010203 } }).join());
+  assert(dark[0] > dark[2] * 1.8 && seen.size >= 3 && FM.eyeOf({ skin: 0xe8c0a0, hair: { color: 0xc8a060 } }) === FM.eyeOf({ skin: 0xe8c0a0, hair: { color: 0xc8a060 } }), 'yeux bruns des peaux sombres, yeux variés des peaux claires, toujours les mêmes pour un même être');
+  // 4. le shader : repères de chaque corps, uniformes par être, garde-fous du téléphone
+  for (const k of ['adult_m', 'adult_f', 'child', 'child_f', 'infant']) {
+    const g = FD.FACE_GEO[k], u = GF.faceGeo(k).value; assert(g && g.length === 16 && g.every(Number.isFinite) && g[0] > 0 && g[1] > 0 && g[6] > 0 && g[7] > 0 && g[10] > 0 && g[11] > 0 && g[15] === 1, k + ' : repères du visage');
+    assert(u[5] === 0 && u[8] > 0.01 && u[8] < 0.05 && u[9] < -0.02 && u[9] > -0.15 && u[3] > 0 && u[3] < 0.2 && GF.faceGeo(k) === GF.faceGeo(k), k + ' : hauteurs comptées depuis l\'œil, sourcil au-dessus, bouche dessous');
+  }
+  const GL = GF.FACE_PARS + GF.FACE_GLSL, cnt = (c) => GL.split(c).length - 1;
+  assert(!/\/\/|\/\*/.test(GL) && cnt('{') === cnt('}') && cnt('(') === cnt(')'), 'GLSL sans commentaire, accolades et parenthèses fermées');
+  assert((GL.match(/pow\(/g) || []).length === (GL.match(/pow\(f_ld \+ 1e-4/g) || []).length && !/smoothstep\((1\.|\.[0-9]+), 0\./.test(GL), 'ni puissance d\'un négatif ni smoothstep à bornes inversées (NaN sur iPhone)');
+  const mk = () => C.createClothMaterial(Array.from({ length: C.REGIONS }, () => ({})), C.clothStyle({})), comp = (m) => { const sh = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>\n#include <opaque_fragment>' }; m.onBeforeCompile(sh, {}); return sh; };
+  const m = mk(), fx = CT.setFace([m], 'human_base_f', [0.1, 0.2, 0.3]), sh = comp(m), bare = comp(mk());
+  assert(sh.uniforms.uFx === m.userData.fx && fx === m.userData.fx && fx.value.length === 12 && fx.value[2] === 1 && Math.abs(fx.value[10] - 0.2) < 1e-6 && sh.uniforms.uFg.value[15] === 1 && /uFx\[0\]/.test(sh.fragmentShader) && /fGs\(/.test(sh.fragmentShader), 'visage branché dans le shader des corps, un uniforme par être');
+  assert(bare.uniforms.uFg.value.every((v) => v === 0) && bare.uniforms.uFx.value[2] === 1, 'une pièce sans visage : repères nuls, rien n\'est dessiné');
+  // 5. le rendu : le visage glisse vers l'émotion, repose au loin, la bouche suit la parole
+  const u = { rig: { cur: 0, lods: [{ root: { userData: { mats: [m] } } }] }, anim: 'idle' }, near = [{ i: a, mesh: { userData: u }, d2: 9 }], ctx = { npcLife: { near }, entityMeshes: new Map() }, p = getNpc(s, s.playerIdx, {}), v = fx.value;
+  assert(FX.fxOf(u) === v && FX.fxOf({ rig: { cur: 1, lods: u.rig.lods } }) === null, 'le visage est celui du corps de près');
+  for (let k = 0; k < 90; k++) FX.stepFaces(ctx, s, p, 1 / 60); flag(fl0 | FL.FLEE); u.anim = 'flee_cower'; assert(FX.stepFaces(ctx, s, p, 1 / 60) === 1 && v[2] < 1.25, 'la peur ne saute pas au visage d\'un coup');
+  let wide = 0; for (let k = 0; k < 90; k++) { FX.stepFaces(ctx, s, p, 1 / 60); wide = Math.max(wide, v[2]); } assert(wide > 1.3 && v[0] > 0.5 && v[5] < -0.4, 'une seconde plus tard : yeux écarquillés, sourcils hauts, blême');
+  flag(fl0); u.anim = 'idle'; u.talkT = 3; hi = 0; for (let k = 0; k < 120; k++) { FX.stepFaces(ctx, s, p, 1 / 60); hi = Math.max(hi, v[4]); } assert(hi > 0.3 && v.every(Number.isFinite), 'il parle : sa bouche bouge');
+  near[0].d2 = 900; assert(FX.stepFaces(ctx, s, p, 1 / 60) === 0 && v[2] === 1 && v[3] === 0 && v[4] === 0, 'au loin : visage au repos, rien n\'est calculé');
+  assert(/stepFaces\(ctx, s, p, dt\)/.test(await src('render3d')) && /setFace\(mats, bodyKey, eyeOf\(L\)\)/.test(await src('human_rig')), 'branché au rendu et aux corps');
 });
 await test('Couleur de peau : au soleil comme à l\'ombre, les six teints sortent à l\'écran proches du teint choisi, jamais blancs', async () => {
   const C = await import(SRC + 'gfx_cloth.js'), H = await import(SRC + 'hero_start.js'), K = C.createClothMaterial.SKIN || { k: 0, keep: 0, sat: 0.82, mid: 0.42 };
