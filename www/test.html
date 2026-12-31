@@ -2003,6 +2003,15 @@ Object.assign(EXPORTS, {
   drain_folk: 'DFOLK packOf dwellDrain dwellRoad stepDrainFolk installDrainFolk',
   gfx_drain_water: 'drainWaterMesh stepDrainWaterGfx' });
 // <<< égouts vivants
+// >>> égouts vivants 2 : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('drain_biome', 'drain_finds'); ALL.push('drain_biome', 'drain_finds', 'gfx_drain_deco', 'gfx_drain_life', 'gfx_veil');
+Object.assign(EXPORTS, {
+  drain_biome: 'DECO LIFE LIFE_FR decoAt nicheAt lifeRate nearOf lifeOf nearAt glowOf',
+  drain_finds: 'FINDS spotsOf hasFind findSpot useFind stepFinds installFinds',
+  gfx_drain_deco: 'drainDeco stepDrainDeco',
+  gfx_drain_life: 'DRAIN_GFX stepDrainLife',
+  gfx_veil: 'veil' });
+// <<< égouts vivants 2
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -19527,6 +19536,44 @@ await test('Égouts habités : des rats géants à la citerne et au fond du seco
   s.w.dcl[id] = 90; s.weather = 3; assert(DW.levelOf.flood(s, id) === 2, 'la crue'); s.minute += (13 - (s.minute % 10)) % 10; DF.stepDrainFolk(s); assert([...CR.crewOf(s)].every((i) => { const g = s.ext[i].dn; return !g || g.length < 4 || g[0] === 3 || g[1] !== id || g[2] <= s.day * 1440 + s.minute; }), 'tout le monde remonte'); assert(CR.stepDrains.wet(s, id), 'et personne ne descend');
   for (const i of DF.packOf(s, id)) M.cause_acts.slay(s, i, 'hunt', -1, true); s.weather = 0; s.w.dcl = {}; setNpc(s, p, { gridX: 0, gridY: 0 }); let back = 0; for (let d = 0; d < 30 && !back; d++) { s.day++; s.minute = 0; back = DF.stepDrainFolk(s); } assert(back > 0 && DF.packOf(s, id).length === back, 'vidé, le réseau est repris au bout de quelques jours ' + back);
 });
+await test('Égouts foisonnants : mousse aux murs humides, champignons luisants loin des lanternes, tuyaux le long du collecteur, détritus sous les bouches, toiles aux coins secs ; huit petites bêtes comptées par niche, selon l\'ordure, la crue, la saison et l\'heure, sans un être de plus', async () => {
+  const { s } = await zonesWorld(), D = M.drain_map, B = M.drain_biome, DK = M.drain_plan.DK, K = M.drain_plan.drainPlan.K, G = B.DECO, SP = B.LIFE, ST = M.settlement.SETTLEMENTS, n0 = s.count, cheb = (a, b, x, y) => Math.max(Math.abs(a - x), Math.abs(b - y));
+  for (const kind of ['city', 'town', 'village']) {
+    const id = ST.findIndex((T) => T.kind === kind), U = D.drainUnit(s, id), at = U.plan.at, near = B.nearOf(U), all = [], cnt = {}; for (const q of at.keys()) B.decoAt(at, (q | 0) >> 16, (q << 16) >> 16, s.seed, near, all); for (const d of all) cnt[d[0]] = (cnt[d[0]] | 0) + 1;
+    assert(cnt[G.moss] > 3 && cnt[G.pipe] > 1 && cnt[G.litter] >= 1 && cnt[G.web] >= 1, kind + ' : mousse, tuyaux, détritus, toiles ' + JSON.stringify(cnt)); if (kind !== 'village') assert(cnt[G.shroom] > 2 && cnt[G.nest] >= 1, kind + ' : champignons et nids ' + JSON.stringify(cnt));
+    const damp = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const o = at.get(K(x + i, y + j)); if (o === DK.run || o === DK.pool) return true; } return false; };
+    for (const d of all) { const k = at.get(K(d[1], d[2])); assert(k && k !== DK.pool && k !== DK.run, 'rien dans l\'eau'); if (d[3] || d[4]) assert(!at.has(K(d[1] + d[3], d[2] + d[4])), 'ce qui tient au mur a un mur');
+      if (d[0] === G.shroom) assert(near.lamps.every((l) => cheb(l[0], l[1], d[1], d[2]) > 4) && near.feet.every((f) => cheb(f[0], f[1], d[1], d[2]) > 3), 'un champignon luisant vit dans le noir'); if (d[0] === G.pipe) assert(damp(d[1], d[2], 1), 'un tuyau donne sur l\'eau'); if (d[0] === G.moss) assert(damp(d[1], d[2], 2), 'la mousse veut un mur humide');
+      if (d[0] === G.litter) assert(near.feet.some((f) => cheb(f[0], f[1], d[1], d[2]) === 1), 'les détritus tombent d\'une bouche'); }
+    const again = []; for (const q of at.keys()) B.decoAt(at, (q | 0) >> 16, (q << 16) >> 16, s.seed, near, again); assert(JSON.stringify(again) === JSON.stringify(all), 'le même décor à chaque lecture');
+    s.season = 0; s.minute = 12 * 60; s.weather = 0; s.w.dcl = { [id]: 0 }; const clean = B.lifeOf(s, U); s.w.dcl = { [id]: 90 }; const foul = B.lifeOf(s, U), sum = (L) => L.reduce((a, b) => a + b, 0);
+    assert(clean.cap.filter((v) => v > 0).length >= (kind === 'village' ? 4 : 6), kind + ' : des niches pour plusieurs espèces ' + clean.cap); assert(sum(clean.n) > 6, kind + ' : même curé, l\'égout vit ' + clean.n);
+    assert(foul.n[SP.roach] > clean.n[SP.roach] && clean.n[SP.gnat] === 0 && foul.n[SP.gnat] >= clean.n[SP.gnat] && foul.n[SP.eel] <= clean.n[SP.eel], kind + ' : l\'ordure nourrit les cafards et chasse les anguilles ' + clean.n + ' / ' + foul.n);
+    if (clean.cap[SP.bat]) { s.minute = 23 * 60; assert(B.lifeOf(s, U).n[SP.bat] === 0, 'la nuit, les chauves-souris sont dehors'); s.season = 1; assert(B.lifeOf(s, U).n[SP.bat] === clean.cap[SP.bat] && B.lifeOf(s, U).n[SP.toad] === 0 && B.lifeOf(s, U).n[SP.moth] === 0, 'l\'hiver les garde à la voûte et endort crapauds et papillons'); s.season = 0; s.minute = 12 * 60; }
+    if (kind !== 'village') assert(clean.n[SP.moth] > 0 && clean.cap[SP.moth] === near.lamps.length * 2 && clean.n[SP.toad] > 0, kind + ' : papillons aux lanternes, crapauds au bassin ' + clean.n);
+  }
+  const R = D.drainUnit.reg(s), nr = { lamps: [], feet: R.road.L.map((m) => [m.x, m.y]) }, old = []; for (const L of R.road.line) for (const [x, y] of L) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) B.decoAt(R.at, x + i, y + j, s.seed, nr, old); assert(old.some((d) => d[0] === G.root) && old.some((d) => d[0] === G.shroom), 'la vieille galerie a ses racines et ses champignons');
+  assert(s.count === n0 && !s.w.dfd, 'aucun être de plus, rien de gardé'); assert(B.LIFE_FR.length === Object.keys(SP).length, 'chaque espèce a son nom');
+});
+
+await test('Égouts, trouvailles : l\'épave que la pluie charrie au bout du collecteur et que le cureur ramasse, la cache murée d\'un passeur, le mort de la vieille galerie et sa lettre, le vieil autel ; fouiller pose un tas au sol, une seule fois', async () => {
+  const { s } = await zonesWorld(), D = M.drain_map, F = M.drain_finds, W = M.drain_walk, GR = M.ground, DK = M.drain_plan.DK, K = M.drain_plan.drainPlan.K, ST = M.settlement.SETTLEMENTS, p = s.playerIdx, X = (x) => M.under.underX(x, D.LAYER), me = () => getNpc(s, p, {});
+  const id = ST.findIndex((T) => T.kind === 'city'), U = D.drainUnit(s, id), S = F.spotsOf(s, U), wash = S.find((q) => q.k === 'wash'), cache = S.find((q) => q.k === 'cache'), vil = D.drainUnit(s, ST.findIndex((T) => T.kind === 'village'));
+  assert(wash && cache && S.length === 2, 'une cité a son épave et sa cache'); assert(U.plan.at.get(K(wash.x, wash.y)) === DK.walk && U.plan.at.get(K(wash.x + wash.dx, wash.y + wash.dy)) === DK.run, 'l\'épave est sur le quai, au bord de la rigole');
+  assert(U.plan.at.get(K(cache.x, cache.y)) === DK.walk && !U.plan.at.has(K(cache.x + cache.dx, cache.y + cache.dy)) && U.mouths.every((m) => Math.max(Math.abs(m.x - cache.x), Math.abs(m.y - cache.y)) >= 4), 'la cache est dans un mur, loin des échelles'); assert(!F.spotsOf(s, vil).some((q) => q.k === 'cache'), 'pas de passeur au village');
+  assert(W.findDrain.more.dfd && W.useDrain.more.dfd, 'branché derrière le repaire des voleurs'); s.weather = 0;
+  setNpc(s, p, { gridX: X(wash.x), gridY: wash.y }); let a = W.findDrain(s, me()); assert(a && a.sub === 'find' && a.label === 'Fouiller' && a.fk === 'wash', 'devant l\'épave : Fouiller ' + JSON.stringify(a)); let r = W.useDrain(s, p, a), pile = GR.pileAt(s, X(wash.x), wash.y);
+  assert(r.ok && pile && pile.inv.copper > 0 && Object.keys(pile.inv).length >= 2 && pile.title, 'un tas au sol : ' + JSON.stringify([r, pile])); assert(!W.findDrain(s, me()) && !W.useDrain(s, p, a).ok, 'une seule fois');
+  s.day += 2; s.weather = 2; F.stepFinds(s); s.weather = 0; assert(F.hasFind(s, wash) && W.findDrain(s, me()), 'un jour de pluie en rapporte'); M.drain_crew.stepDrains.cured(s, id); assert(!F.hasFind(s, wash), 'le cureur l\'a ramassée en passant');
+  setNpc(s, p, { gridX: X(cache.x), gridY: cache.y }); a = W.findDrain(s, me()); assert(a && a.label === 'Desceller', 'devant le mur refait : Desceller'); r = W.useDrain(s, p, a); pile = GR.pileAt(s, X(cache.x), cache.y); assert(r.ok && pile.inv.salt > 0 && pile.inv.ingot_silver > 0 && !W.findDrain(s, me()), 'la cache du passeur ' + JSON.stringify(pile.inv));
+  const R = F.spotsOf(s, null), bones = R.find((q) => q.k === 'bones'), altar = R.find((q) => q.k === 'altar'), reg = D.drainUnit.reg(s); assert(altar && reg.solid.has(K(altar.x, altar.y)) && reg.road.stuff.filter((o) => o.kind === 'altar').length === 1, 'un seul autel, qui tient sa case');
+  const free = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([i, j]) => [altar.x + i, altar.y + j]).find(([x, y]) => reg.at.has(K(x, y)) && !reg.solid.has(K(x, y))); assert(free, 'on peut s\'en approcher');
+  setNpc(s, p, { gridX: X(free[0]), gridY: free[1] }); a = W.findDrain(s, me()); assert(a && a.label === 'Examiner', 'devant l\'autel : Examiner'); r = W.useDrain(s, p, a); pile = GR.pileAt(s, X(free[0]), free[1]); assert(r.ok && pile && pile.inv.crystal > 0 && !W.findDrain(s, me()), 'les offrandes tombent aux pieds');
+  if (bones) { setNpc(s, p, { gridX: X(bones.x), gridY: bones.y }); a = W.findDrain(s, me()); assert(a && a.fk === 'bones', 'sur le mort : Fouiller'); r = W.useDrain(s, p, a); pile = GR.pileAt(s, X(bones.x), bones.y); const key = Object.keys(pile.inv).find((k) => k.startsWith('wr_let_')); assert(key, 'il portait une lettre ' + JSON.stringify(pile.inv));
+    s.ext[p].lit = undefined; const doc = M.writings.readDoc(s, p, key, 1), to = ST[doc.r.f[0]]; assert(doc.lines.length === 2 && to.kind !== 'village' && F.spotsOf(s, D.drainUnit(s, doc.r.f[0])).some((q) => q.k === 'cache'), 'elle envoie sous un bourg qui a sa cache : ' + doc.lines[0]); }
+  assert(JSON.stringify(s.w.dfd).length < 80, 'peu de chose à garder ' + JSON.stringify(s.w.dfd));
+});
+
 // <<< égouts à pied
 // >>> tests mercenaires
 const mercWorld = async (seed = 7) => { const s = await isleOf(seed), MC = M.merc; for (const T of M.settlement.SETTLEMENTS) { const t = M.economy.townOf(s, T.id); if (t) t.c = Math.max(t.c, 500); } M.merc_need.demandsOf.reset(s); s.events.length = 0; return { s, MC, ids: Object.keys(s.w.mc.g) }; };
