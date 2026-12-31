@@ -14,7 +14,7 @@ import { createPerfMonitor, stepPerf } from './gfx_perf.js';
 import { createFire, stepFire } from './gfx_fire.js';
 import { playAction } from './anim3d.js';
 import { upgradeHuman } from './human_anim.js';
-import { updateNpcLife } from './npc_life.js'; import { stepDecor } from './gfx_decor.js';
+import { updateNpcLife } from './npc_life.js'; import { stepDecor } from './gfx_decor.js'; import { stepFaces } from './face_fx.js';
 import { createFlora, beginFlora, addFloraCell, commitFlora, upgradeFlora } from './gfx_flora.js';
 import { preloadZone, placeLocationSets, updateSetPieces, attachGear, upgradeBeast } from './asset_manifest.js';
 import { stepLocomotion, groundSmooth } from './loco.js';
@@ -190,7 +190,7 @@ renderFrame.world = (ctx, s, p, dt, shake = 0) => {
   const q = ctx.twin && ctx.twin.on ? ctx.twin.p : p; updateSetPieces(ctx, q.gridX * 2, q.gridY * 2, dt, ctx.onIndoor); stepFire(ctx); // feux vivants : flammes, braises, fumée
   if (ctx.onAudioFrame) ctx.onAudioFrame(s, dt, p.gridX * 2, p.gridY * 2);
   stepVfx(ctx.vfx, dt, ctx.tier, s.weather, GLOBAL_UNIFORMS.uWinterFactor.value); stepHeardVfx(ctx.heardVfx, dt, s); stepElemFx(ctx.elemFx, dt, s); stepPhysicsFx(ctx.phys, dt, s.blocked); stepFloatingTexts(ctx.floatText, dt);
-  updateNpcLife(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks
+  updateNpcLife(ctx, s, p, dt); stepFaces(ctx, s, p, dt); // PNJ : routines -> clips, regard, barks ; visages (face_fx.js)
   stepCarryGfx(ctx, s, p, dt); // ce que chacun porte se voit : fourreau, dos, bandoulière, sac, outils ; lame tirée ou rangée (gfx_carry.js)
   stepWeatherFx(ctx, s, dt); stepBuild(ctx, s, p, dt); stepWorldGfx(ctx, s, p, dt); stepHeftGfx(ctx, s, p, dt); stepStallGfx(ctx, s, p, dt); stepSlateGfx(ctx, s, p, dt); stepDecor(ctx, dt); // modèles Bloc 5 : construction, cultures, filons, cadavres, port (gfx_build.js)
   upgradeFlora(ctx); // .glb Grok arrivés : remplacent les replis procéduraux de la végétation

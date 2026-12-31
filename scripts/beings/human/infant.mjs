@@ -7,7 +7,7 @@ import { ss } from './wear/base.mjs';
 import { soft, fieldOf } from './wear/cut.mjs';
 import { girdle, sheet, merge } from './wear/trim.mjs';
 import { graft } from './hglb.mjs';
-import { paintFace, FACES } from './face.mjs';
+import { paintFace, faceGeo, FACES } from './face.mjs';
 import { encodeTexture } from '../glb.mjs';
 
 const oval = (y0, w, h, z0) => (x, y, z) => Math.min((1 - Math.hypot(x / w, (y - y0) / h)) * Math.min(w, h), z - z0);
@@ -41,6 +41,6 @@ export function infant(lod = 0) {
 export const BOX = [[-0.0575, 0.442, 0], [0.0575, 0.5685, 0.08]];
 export function buildInfant(src, out, tex) {
   const o = infant(), bytes = graft(src, out, { human_infant_mesh: o }, { nodes: { human_infant_mesh: LIE } });
-  const e = encodeTexture(paintFace(FACES.infant, { w: BOX[1][0] - BOX[0][0], h: BOX[1][1] - BOX[0][1], top: BOX[1][1] }, (x, y) => [x, y], 256), 90, true); fs.writeFileSync(tex, e.bytes);
-  return { bytes, tris: o.idx.length / 3, verts: o.reg.length, box: o.box };
+  const fb = { w: BOX[1][0] - BOX[0][0], h: BOX[1][1] - BOX[0][1], top: BOX[1][1] }, un = (x, y) => [x, y], e = encodeTexture(paintFace(FACES.infant, fb, un, 256), 90, true); fs.writeFileSync(tex, e.bytes);
+  return { bytes, tris: o.idx.length / 3, verts: o.reg.length, box: o.box, geo: faceGeo(FACES.infant, fb, un) };
 }
