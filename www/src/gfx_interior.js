@@ -84,7 +84,7 @@ function open(ctx, r, s) {
   for (const it of r.items) { if (B) footBumps(B, it.k, it.x * 2, it.y * 2, it.rot, it.sc, it.sc, -1, -2); if (some.has(it)) add(it.k, (o) => {
     o.position.set(it.x * 2, y0 + 0.05, it.y * 2); o.rotation.y = it.rot; o.scale.setScalar(it.sc); if (it.sy) o.scale.y *= it.sy; if (it.stair) A.stairs.push([o, o.scale.y, 1]);
     const lid = it.use === 'chest' && o.getObjectByName('Pivot_Lid'); if (lid) (A.lids || (A.lids = [])).push({ x: it.cx, y: it.cy, o: lid, v: 0 });
-    if (it.use === 'hearth' && ctx.fireFx) ctx.fireFx.sp.push({ a: o, an: it.k === 'campfire_01' ? [0, 0.3, 0, 0.6] : [0, 0.4, 0.22, 0.5] });
+    if (it.use === 'hearth' && ctx.fireFx) ctx.fireFx.sp.push({ a: o, an: it.k === 'campfire_01' ? [0, 0.3, 0, 0.6] : [0, 0.4, 0.22, 0.5] }); else if (it.k === 'int_candelabra' && ctx.fireFx) ctx.fireFx.sp.push({ a: o, an: ctx.fireFx.anchors[it.k] }); // le chandelier éclaire sa pièce
   }); }
   for (const d of deco) { if (B && !d.wall && !(d.h > 0.2)) footBumps(B, d.k, d.x * 2, d.y * 2, d.rot, d.sc, d.sc, -1, -2); if (!hall || some.has(d) || d.g || d.tint !== null) add(d.k, (o) => { // ce que le foyer a choisi d'y mettre (decor.js) : armes au mur, autel, plantes, tonneaux, tapis teint…
     const own = o.userData.gear; o.position.set(d.x * 2, y0 + 0.05 + (own ? d.gh || o.userData.half : d.h), d.y * 2); o.rotation.set(0, d.rot, d.tilt); o.scale.setScalar(own ? 1 : d.sc); if (d.sy) o.scale.y *= d.sy; if (hall) glaze(o);

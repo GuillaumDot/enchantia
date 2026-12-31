@@ -33,7 +33,9 @@ if (d_tx) { d_t = decorTap(d_c - 1, vDt.xy, d_gx, d_gy); if (d_c > 2 && d_c < 7)
 if (d_tx && uDetail > .5 && uDecorN > 0.) { vec2 d_n = (d_t.gb - .50196) * 2. * uDecorN; vec3 d_q0 = dFdx(-vViewPosition), d_q1 = dFdy(-vViewPosition), d_a = cross(d_q1, normal), d_b = cross(normal, d_q0);
   vec3 d_T = d_a * d_gx.x + d_b * d_gy.x, d_B = d_a * d_gx.y + d_b * d_gy.y; float d_d = max(dot(d_T, d_T), dot(d_B, d_B)), d_s = d_d > 0. ? inversesqrt(d_d) : 0.;
   normal = normalize(normal + (d_T * d_n.x + d_B * d_n.y) * d_s); }`,
-  glow: (build) => /* glsl : verre clair : la flamme ; vitrail (bleu, violet, rose, vert) : sa teinte, plus sombre ; maisons, 6 façades sur 10 veillent, une fenêtre haute jamais coupée en deux ; lanternes, toutes */`
-if (d_on && d_c == 17) { vec3 d_v = diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, .001)); outgoingLight += (d_v.b > d_v.g * 1.4 || d_v.r < .5 ? d_v * d_v * .2 : vec3(1., .61, .23) * (d_v + 1.) * .25) * uWindowGlow${build ? ' * step(.4, h21(floor(vDo * 2.) + floor(vWN.xz * 1.5 + .5) * 7.))' : ''}; }
-if (d_on && d_c == 18) outgoingLight += diffuseColor.rgb * 1.6;\n`
+  glow: (build) => /* glsl : une pièce éclairée n'est pas un aplat : la lueur varie dans la vitre (une lampe d'un côté), prend le grain du verre, tremble à peine, et chaque façade a sa teinte et sa force (chandelle ou âtre) ; verre clair : la flamme ; vitrail (bleu, violet, rose, vert) : sa teinte, plus sombre ; maisons, 6 façades sur 10 veillent, une fenêtre haute jamais coupée en deux ; lanternes, toutes */`
+if (d_on && d_c == 17) { vec3 d_v = diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, .001)); float d_h = ${build ? 'h21(floor(vDo * 2.) + floor(vWN.xz * 1.5 + .5) * 7.)' : '.7'}, d_k = fract(d_h * 7.31);
+  float d_g = (.56 + .44 * sin(dot(vWP, vec3(3.1, 4.3, 3.1)) + d_h * 40.)) * (d_tx ? clamp(d_t.r * 1.992, .35, 1.5) : 1.) * (1. + .07 * sin(uTime * 4.7 + d_h * 50.) * sin(uTime * 1.3 + d_h * 9.));
+  outgoingLight += (d_v.b > d_v.g * 1.4 || d_v.r < .5 ? d_v * d_v * .2 : mix(vec3(1., .5, .15), vec3(1., .68, .32), d_k) * (d_v + 1.) * (.16 + .13 * d_k)) * d_g * uWindowGlow${build ? ' * step(.4, d_h)' : ''}; }
+if (d_on && d_c == 18) outgoingLight += diffuseColor.rgb * 1.6 * (.92 + .08 * sin(uTime * 8.1 + vWP.x * 3. + vWP.z * 5.) * sin(uTime * 2.3 + vWP.z));\n`
 });

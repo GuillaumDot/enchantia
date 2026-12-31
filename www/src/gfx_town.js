@@ -41,7 +41,9 @@ const NEAR = 58, FAR = 100; // streaming : un bourg est instancié à moins de r
 let curT = null, cur = null, lotId = 0; // lotId : pièce visitable du bâtiment en cours de pose (interiors.js) -> masqué quand on y entre
 function put(spawn, ctx, key, x, y, rot, sx = 1, sz = sx, pi = -1, sy = 1) { // pi : rang de l'objet déplaçable (movables.js), suivi par gfx_heft
   const fb = curT && footBumps(ctx.bumps || (ctx.bumps = ctx.hmap.bumps = bumpReg()), key, x * C, y * C, rot, sx, sz, pi >= 0 ? curT.id * 1024 + pi : -1, curT.id) && pi >= 0 ? [key, rot, sx, sz, curT.id] : null; // ses pleins, boîtes dures que les corps contournent (foot_bumps.js) ; fb : elles le suivent quand on le déplace (gfx_heft)
-  if (curT && (BATCH.test(key) || HOUSE.test(key))) { (cur.batch[key] || (cur.batch[key] = [])).push({ x, y, rot, sx, sy, sz, lot: lotId, pi, h: heightAt(ctx.grid, x, y), fb }); return null; } // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
+  if (curT && (BATCH.test(key) || HOUSE.test(key))) { const b = { x, y, rot, sx, sy, sz, lot: lotId, pi, h: heightAt(ctx.grid, x, y), fb }, an = FIRE_ANCHORS[key]; (cur.batch[key] || (cur.batch[key] = [])).push(b);
+    if (an && ctx.fireFx) { const a = b.lamp = new THREE.Object3D(); a.position.set(x * C, b.h, y * C); a.rotation.y = rot; (cur.lamps || (cur.lamps = [])).push(a); ctx.fireFx.sp.push({ a, an }); } return null; } // un décor dessiné par lot éclaire aussi (lanternes des rues) : b.lamp le suit quand on l'emporte (gfx_heft)
+  // maisons : 2 draw calls par modèle et par bourg, plus 2 par maison
   const a = spawn(ctx, key, x * C, y * C, rot); if (!a) return null;
   a.position.y = heightAt(ctx.grid, x, y); if (sx !== 1 || sz !== 1 || sy !== 1) a.scale.set(sx, sy, sz); // chaque pièce à l'altitude de son replat (relief.js)
   if (cur) cur.solo.push({ key, a, x, y, rot, sx, sz }); // fondations posées au chargement du modèle (found.js)
@@ -116,7 +118,7 @@ function buildTown(ctx, t) {
 
 function dropTown(ctx, rec) { // bourg trop loin : objets retirés de la scène, des décors suivis et des feux (géométries partagées conservées)
   rec.dead = true; ctx.townObjs.delete(rec.t.id); bumpReset.town(ctx.bumps, rec.t.id); // ses boîtes dures partent avec lui
-  const gone = new Set(rec.pieces);
+  const gone = new Set(rec.pieces); for (const a of rec.lamps || []) gone.add(a);
   for (const a of rec.pieces) { ctx.scene.remove(a); for (const r of a.userData.roofs || []) r.material.dispose(); }
   for (const g of rec.groups) { ctx.scene.remove(g); for (const im of g.children) { im.dispose(); lotGeo.free(im.geometry); } }
   ctx.setPieces = (ctx.setPieces || []).filter((a) => !gone.has(a));

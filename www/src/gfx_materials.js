@@ -17,6 +17,7 @@ export const GLOBAL_UNIFORMS = {
   uFocus: { value: new THREE.Vector3() }, // point regardé (caméra) : la neige, la brume, les feuilles qui tombent autour de lui (gfx_atmos.js) ; plus aucun tramage, tout est opaque
   uTime: { value: 0 }, uWindVec: { value: new THREE.Vector2(0.35, 0.12) }, uWinterFactor: { value: 0 },
   uMoisture: { value: 0 }, uNightFactor: { value: 0 }, uWindowGlow: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0) }, uDetail: { value: 1 }, // soleil (gfx_lighting) : feuillage translucide ; uDetail = 0 au Tier 0 (grain et relief coupés)
+  uLamp: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uLampCol: { value: new THREE.Color(0) }, uLampN: { value: 0 }, // lumière légère des flammes sans lampe (flame_light.pickGlows, gfx_lighting)
   uSurfMap: { value: surfTex }, uSurfOrigin: { value: new THREE.Vector2() }, uDepthMap: { value: depthTex },
   uFight: { value: 0 }, // un combat de nuit : les corps se détachent du noir (gfx_lighting.js)
   uTread: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 0, 1, 0)) } // êtres qui foulent l'herbe : x, z, rayon, force (gfx_decor.js)
@@ -40,6 +41,9 @@ const GLSL_COMMON = /* glsl */`
 uniform float uTime, uWinterFactor, uMoisture, uNightFactor, uWindowGlow, uDetail, uFight; uniform vec2 uWindVec, uSurfOrigin; uniform vec3 uFocus, uSunDir, uSunCol; uniform sampler2D uSurfMap, uDepthMap; uniform vec4 uTread[6];
 varying vec3 vWP; varying vec3 vWN; varying float vLY;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+uniform vec4 uLamp[8]; uniform vec3 uLampCol; uniform float uLampN;
+vec3 lampLight(vec3 p, vec3 n) { float a = 0.; for (int i = 0; i < 8; i++) { if (float(i) >= uLampN) break; vec3 d = uLamp[i].xyz - p; float q = dot(d, d), w = clamp(1. - q * .0051, 0., 1.);
+  a += uLamp[i].w * w * w * (max(dot(n, d) * inversesqrt(q), 0.) * .8 + .2) / (q + .5); } return uLampCol * a; }
 float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 vec4 cellAt(vec2 wxz) { vec2 c = floor(wxz * .5 + .5); return texture2D(uSurfMap, (mod(c, 64.) + .5) / 64.); }
@@ -83,6 +87,7 @@ function hook(shader, extra) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL_COMMON);
 }
 
+const LAMP = 'if (uLampN > 0.) outgoingLight += diffuseColor.rgb * lampLight(vWP, vWN);\n'; // lanternes, braseros, feux sans lampe : une lumière diffuse, sans reflet, à coût nul le jour
 export function patchDarkDioramaMaterial(material, opts = {}) {
   const { sway = false, rimLight = false, windows = false, dither = sway, build = false, grain = true, surf = null, decor = false } = opts; // dither=false : herbes basses jamais tramées ; grain=false : habits (gfx_cloth) ; surf : matière d'un .glb (gfx_surface)
   material.onBeforeCompile = (shader) => {
@@ -92,22 +97,23 @@ export function patchDarkDioramaMaterial(material, opts = {}) {
     shader.vertexShader = vs;
     let fs = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (decor ? DECOR.albedo : '') + (surf ? (decor ? SURFACE.albedo.replace('if (uDetail > .5) {', 'if (uDetail > .5 && !d_tx) {') : SURFACE.albedo) : grain ? DETAIL.grain : '') + (rimLight || sway ? '' : DETAIL.foot) + (build ? (decor ? '\nif (!d_on)' : '') + DETAIL.build : '') + F_WEATHER); // après vColor : neige visible sur les glb à couleurs de sommets
     if (fs.includes('#include <roughnessmap_fragment>')) {
-      fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${surf ? SURFACE.rough : ''}roughnessFactor = mix(roughnessFactor, ${rimLight ? '.62' : '.22'}, _wet) * (1. - _snow * .3);`); // personnages : mouillés mais jamais vitreux
+      fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${surf ? SURFACE.rough : ''}roughnessFactor = mix(roughnessFactor, ${rimLight ? '.62' : '.36'}, _wet) * (1. - _snow * .3);`); // personnages : mouillés mais jamais vitreux
     }
     // Opacité : tout reste plein, toits, murs, feuillage, mobilier (choix de Guigui, 2026-12-16) : plus de lucarne tramée autour du
     // héros. Celui qui passe derrière se voit en silhouette (gfx_passes.js, X-ray). L'option dither est gardée pour les appelants, sans effet.
-    let tail = sway ? DETAIL.leaf : '';
+    let tail = LAMP + (sway ? DETAIL.leaf : '');
     if (rimLight) tail += 'outgoingLight += (diffuseColor.rgb * .7 + vec3(.03, .045, .06)) * pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 4.) * (.14 + uNightFactor * .3) + uFight * (diffuseColor.rgb * .16 + (diffuseColor.rgb * .5 + vec3(.07, .09, .12)) * pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.2));\n'; // rim teinté par l\'albédo : contour lisible sans halo bleu « fantôme »
     if (windows) tail += `{ vec2 _f = abs(vWN.x) > .5 ? vWP.zy : vWP.xy; vec2 _g = fract(_f * vec2(.5, .6));
       float _win = step(.38, _g.x) * step(_g.x, .62) * step(.35, _g.y) * step(_g.y, .7) * step(.3, abs(vWN.x) + abs(vWN.z));
-      outgoingLight += vec3(1., .61, .23) * _win * uWindowGlow * step(.55, h21(floor(_f * .5) + floor(vWP.xz)));
+      float _wh = h21(floor(_f * .5) + floor(vWP.xz)); vec2 _q = (_g - vec2(.5, .525)) / vec2(.12, .175);
+      outgoingLight += mix(vec3(1., .5, .15), vec3(1., .68, .32), fract(_wh * 7.31)) * _win * (1. - .3 * dot(_q, _q)) * step(.1, abs(_q.x)) * step(.08, abs(_q.y)) * (.8 + .06 * sin(uTime * 4.7 + _wh * 50.)) * uWindowGlow * step(.55, _wh);
     }\n`;
     if (decor) { tail += DECOR.glow(build); fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DECOR.normal); }
     if (surf) tail += (rimLight ? SURFACE.actor : '') + SURFACE.eye;
     if (tail) fs = fs.replace('#include <opaque_fragment>', tail + '#include <opaque_fragment>');
     shader.fragmentShader = (decor ? DECOR.fpars : '') + (surf ? SURFACE.pars : '') + fs;
   };
-  material.customProgramCacheKey = () => `dd${+sway}${+rimLight}${+windows}${dither === 'hole' ? 2 : +dither}${+build}${grain ? '' : 'g'}${surf ? 's' : ''}${decor ? 't' : ''}`;
+  material.customProgramCacheKey = () => `dL${+sway}${+rimLight}${+windows}${dither === 'hole' ? 2 : +dither}${+build}${grain ? '' : 'g'}${surf ? 's' : ''}${decor ? 't' : ''}`;
   material.userData.darkDiorama = true;
   return material;
 }
@@ -152,9 +158,9 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.4, .37, .34) * mix(1., .75, _wet)
 if (uGrid.w > .01 && vWN.y > .5) { vec2 _g = abs(fract((_w + 1.) * .5) - .5) * 2.; float _ln = smoothstep(.93, .975, max(_g.x, _g.y));
   float _fd = 1. - smoothstep(uGrid.z * .55, uGrid.z, length(_w - uGrid.xy)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .55, .18), _ln * _fd * uGrid.w * .35); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(max(atlasTex(uAtlasR, _k, _w).g, .62 - uMoisture * .3), .46 + (1. - vWN.y) * 1.4, max(max(uMoisture, _wet * .35), _bank * .5)) * (1. - _snow * .3);\n' + WATER22.terrainRough) // luisant sous la pluie et au bord de l'eau ; par temps sec la boue (rugosité 0,07 par endroits) ne fait plus miroir au soleil sur les pentes douces
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DETAIL.bump);
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DETAIL.bump).replace('#include <opaque_fragment>', LAMP + '#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'ddTerrain9'; // 9 : bord de route continu (couverture filtrée), sable des plages
+  m.customProgramCacheKey = () => 'ddTerrain10'; // 9 : bord de route continu (couverture filtrée), sable des plages
   return m;
 }
 
