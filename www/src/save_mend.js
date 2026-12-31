@@ -71,6 +71,7 @@ export function mendOldSave(s) {
   for (let i = 0; i < s.npcCount; i++) {
     const e = s.ext[i]; if (!e) continue; delete e.chatDay; delete e.helpDay;
     if (e.bedAt) { delete e.bedAt; setNpc(s, i, { bitFlags: getNpc(s, i, {}).bitFlags & ~FL.ASLEEP }); }
+    if (typeof e.house === 'string') { const at = Array.isArray(e.hearth) ? e.hearth : null; delete e.house; if (typeof e.nat === 'string') delete e.nat; if (at) Object.assign(e, { home: at, work: at, job: 'beggar' }); else { delete e.home; delete e.work; } } // déserteur devenu brigand puis rendu à la vie civile avant la v24.5 : son « soldier » lu lettre à lettre (maison « o », travail « l ») plantait la reprise
   }
   const B = s.w && s.w.bld, cells = new Set(B && B.reg ? [...(B.sites || []), ...s.structures.filter((o) => o.town !== undefined)].map((o) => o.x + ',' + o.y) : []);
   sweepOldFields(s); sweepOldWorks(s); mendHouses(s); if (cells.size) mendPosts(s, cells); if (s.blocked) mendHalls(s);

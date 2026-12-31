@@ -73,7 +73,7 @@ function onEvents(app) {
   }
 }
 
-const keep = (s) => { stepAutosave.done(appState); return (appState.creating || appState.leaving || s.net ? Promise.resolve() : saveLocalTlv(s)).catch(() => {}); }; // création ou reprise ouverte, partie remplacée (import, effacement), île en ligne : la partie gardée reste intacte
+const keep = (s, calm) => { stepAutosave.done(appState); return (appState.creating || appState.leaving || s.net ? Promise.resolve() : saveLocalTlv(s, calm === true)).catch(() => {}); }; keep.calm = (s) => keep(s, true); // création ou reprise ouverte, partie remplacée (import, effacement), île en ligne : la partie gardée reste intacte
 const leave = async (job) => { appState.leaving = true; try { await job(); location.reload(); } catch (e) { appState.leaving = false; throw e; } };
 const newDay = (s) => { simDay(s); keep(s); }; // nuit dormie au feu : même passage de jour que minuit (sim_core.js)
 const simStep = (app) => { if (simTick(app.state) === 2) keep(app.state); stepIntro.tick(app); }; // un pas de 100 ms du cœur headless
@@ -99,7 +99,7 @@ function frame(t) {
   const p = getNpc(s, s.playerIdx, N), ctx = app.ctx;
   renderFrame.world(ctx, s, p, dt, s.settings.shake === false ? 0 : app.shake); app.shake *= 0.85; // caméra cinématique, lumière Z1-Z5, météo
   syncChunks(ctx, s.grid, stepTwin.x(s, p), p.gridY); // au fond d'une mine, le pays du dessus reste chargé (gfx_twin.js)
-  renderFrame(ctx, getRenderSnapshot(s), dt, s); stepReap(app, dt); stepAutosave(app, dt, p, keep); // corps lointains rendus (body_reap.js) ; partie écrite toutes les deux minutes (autosave.js)
+  renderFrame(ctx, getRenderSnapshot(s), dt, s); stepReap(app, dt); stepAutosave(app, dt, p, keep.calm); // corps lointains rendus (body_reap.js) ; partie écrite toutes les deux minutes (autosave.js)
   if ((app.lod += dt) > 2 && app.worker && !app.lodBusy) { app.lod = 0; app.lodBusy = true; const buf = s.npcBuf.slice(0), an = stepNpcRoutines.anchors(s).buffer; app.worker.postMessage({ cmd: 'stepOffscreenLod1', npcBuf: buf, count: s.npcCount, seed: s.seed, tick: s.tick, px: p.gridX, py: p.gridY, anchors: an }, [buf, an]); }
   if (app.isle) netPlay.step(app); hudView(app, p); stepLessons(app, dt); // les gestes appris un à un (lessons.js)
   stepPerf.work(ctx, performance.now() - w0);
