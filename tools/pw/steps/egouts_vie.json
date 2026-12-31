@@ -1,0 +1,57 @@
+[
+ {
+  "at": [
+   54,
+   43
+  ],
+  "hour": 13,
+  "wait": 12,
+  "eval": "(() => { s.combat = null; window.__I = (m) => import('./src/' + m + '.js'); window.__tp = (x, y) => __I('state').then((S) => { S.setNpc(s, s.playerIdx, { gridX: x, gridY: y }); app.move = null; app.ctx.cam.tx = undefined; app.ctx.needsResync = true; return 1; });\n window.__me = () => __I('state').then((S) => { const n = S.getNpc(s, s.playerIdx, {}), A = app.drainG, v = document.getElementById('veil'); let deco = 0, finds = 0; if (A) for (const G of A.m.values()) { if (G.o) G.o.traverse((c) => { if (c.isInstancedMesh && c.material.customProgramCacheKey && /drain_deco/.test(c.material.customProgramCacheKey())) deco += c.count; }); finds += (G.finds || []).length; } return { at: [n.gridX, n.gridY], joy: app.joy && app.joy.it && app.joy.it.label, toast: app.hud.toast.textContent, vie: A && A.life ? [...A.life] : null, deco, finds, todo: A && A.todo, veil: v ? v.style.opacity : null, calls: app.ctx.renderer.info.render.calls, tris: app.ctx.renderer.info.render.triangles }; });\n window.__near = (x, y, ok) => { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (ok(x + a, y + b)) return [x + a, y + b]; return null; };\n window.__line = (ms) => new Promise((res) => { const L = [], t0 = performance.now(); const f = () => { const v = document.getElementById('veil'), A = app.drainG, t = Math.round(performance.now() - t0); L.push([t, v ? +v.style.opacity : -1, A ? 1 : 0, A ? A.todo | 0 : -1, app.ctx.needsResync ? 1 : 0]); if (t < ms) setTimeout(f, 200); else res(L.filter((q, i) => !i || JSON.stringify(q.slice(1)) !== JSON.stringify(L[i - 1].slice(1)))); }; f(); });\n return 'prêt'; })()"
+ },
+ {
+  "eval": "Promise.all([__I('drain_map'), __I('drain_walk')]).then(async ([D, W]) => { const zz = (ms) => new Promise((r) => setTimeout(r, ms)); for (const m of D.drainUnit(s, 0).mouths) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const x = m.x + a, y = m.y + b; if (s.blocked(x, y)) continue; const it = W.findDrain(s, { gridX: x, gridY: y }); if (!it || it.sub !== 'in') continue; await window.__tp(x, y); await zz(3000); if (app.joy && app.joy.it && app.joy.it.label === 'Descendre') return [x, y]; } return 'pas de case'; })",
+  "wait": 1
+ },
+ {
+  "eval": "window.__me().then((m) => { document.querySelector('.joy-act').click(); return window.__line(16000).then((L) => ({ avant: m.joy, L })); })",
+  "wait": 1
+ },
+ {
+  "wait": 3,
+  "eval": "window.__me()"
+ },
+ {
+  "eval": "Promise.all([__I('drain_map'), __I('drain_plan')]).then(([D, P]) => { const U = D.drainUnit(s, 0), K = P.drainPlan.K, at = U.plan.at, c = [...at].map(([q, k]) => [(q | 0) >> 16, (q << 16) >> 16, k]).find(([x, y, k]) => k === P.DK.hall && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at.get(K(x + a, y + b)) === P.DK.pool)); return window.__tp(c[0] - 6144, c[1]); })",
+  "wait": 1
+ },
+ {
+  "wait": 9,
+  "eval": "window.__me()",
+  "shot": "/mnt/project-files/rendu/egouts/3_vie_citerne.png"
+ },
+ {
+  "eval": "Promise.all([__I('drain_map'), __I('drain_finds')]).then(([D, F]) => { const q = F.spotsOf(s, D.drainUnit(s, 0)).find((o) => o.k === 'wash'); return window.__tp(q.x - 6144, q.y); })",
+  "wait": 6
+ },
+ {
+  "eval": "window.__me().then((m) => { document.querySelector('.joy-act').click(); return new Promise((r) => setTimeout(r, 2500)).then(() => window.__me()).then((n) => ({ avant: m.joy, apres: n.joy, toast: n.toast, dfd: s.w.dfd })); })",
+  "wait": 1
+ },
+ {
+  "eval": "Promise.all([__I('drain_map'), __I('drain_finds')]).then(([D, F]) => { const q = F.spotsOf(s, D.drainUnit(s, 0)).find((o) => o.k === 'cache'); return window.__tp(q.x - 6144, q.y); })",
+  "wait": 6
+ },
+ {
+  "eval": "window.__me().then((m) => { document.querySelector('.joy-act').click(); return new Promise((r) => setTimeout(r, 2500)).then(() => window.__me()).then((n) => ({ avant: m.joy, apres: n.joy, toast: n.toast, dfd: s.w.dfd })); })",
+  "wait": 1,
+  "shot": "/mnt/project-files/rendu/egouts/4_cache_passeur.png"
+ },
+ {
+  "eval": "__I('drain_map').then((D) => { const f = D.drainOf(s, 0).mouths[1]; return window.__tp(f.bx, f.by); })",
+  "wait": 6
+ },
+ {
+  "eval": "window.__me().then((m) => { document.querySelector('.joy-act').click(); return window.__line(14000).then((L) => window.__me().then((n) => ({ avant: m.joy, L, at: n.at, vie: n.vie }))); })",
+  "wait": 1
+ }
+]

@@ -47,7 +47,7 @@ export function nicheAt(at, x, y, seed, near, out = []) {
   T.length = 0; for (const d of decoAt(at, x, y, seed, near, T)) for (const sp of FROM[d[0]] || []) if (sp !== SP.louse || d[5] < 0.6) add(sp, d[3] || d[6], d[4] || d[7]);
   if (k === DK.hall || k === DK.walk) for (const [a, b] of D4) if (at.get(K(x + a, y + b)) === DK.pool && h % 3 === 0) { add(SP.toad, a, b); break; } // au bord du bassin
   if (far(near.lamps, x, y) === 0) { add(SP.moth, 0, 0); add(SP.moth, 0, 0); } // autour de la lanterne
-  if ((k === DK.hall || k === DK.room) && h % 5 >= 2) for (const [a, b] of D4) if (!at.has(K(x + a, y + b))) { add(SP.bat, a, b); break; } // pendue en haut du mur des grandes salles
+  if ((k === DK.hall || k === DK.room) && h % 4 === 2) for (const [a, b] of D4) if (!at.has(K(x + a, y + b))) { add(SP.bat, a, b); break; } // pendue en haut du mur des grandes salles
   return out;
 }
 

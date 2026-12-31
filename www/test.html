@@ -2004,13 +2004,14 @@ Object.assign(EXPORTS, {
   gfx_drain_water: 'drainWaterMesh stepDrainWaterGfx' });
 // <<< égouts vivants
 // >>> égouts vivants 2 : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('drain_biome', 'drain_finds'); ALL.push('drain_biome', 'drain_finds', 'gfx_drain_deco', 'gfx_drain_life', 'gfx_veil');
+CORE.push('drain_biome', 'drain_finds', 'drain_hide'); ALL.push('drain_biome', 'drain_finds', 'gfx_drain_deco', 'gfx_drain_life', 'gfx_veil', 'drain_hide');
 Object.assign(EXPORTS, {
   drain_biome: 'DECO LIFE LIFE_FR decoAt nicheAt lifeRate nearOf lifeOf nearAt glowOf',
   drain_finds: 'FINDS spotsOf hasFind findSpot useFind stepFinds installFinds',
   gfx_drain_deco: 'drainDeco stepDrainDeco',
   gfx_drain_life: 'DRAIN_GFX stepDrainLife',
-  gfx_veil: 'veil' });
+  gfx_veil: 'veil',
+  drain_hide: 'DHIDE lairOf stepHide installHide' });
 // <<< égouts vivants 2
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
@@ -19554,6 +19555,19 @@ await test('Égouts foisonnants : mousse aux murs humides, champignons luisants 
   }
   const R = D.drainUnit.reg(s), nr = { lamps: [], feet: R.road.L.map((m) => [m.x, m.y]) }, old = []; for (const L of R.road.line) for (const [x, y] of L) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) B.decoAt(R.at, x + i, y + j, s.seed, nr, old); assert(old.some((d) => d[0] === G.root) && old.some((d) => d[0] === G.shroom), 'la vieille galerie a ses racines et ses champignons');
   assert(s.count === n0 && !s.w.dfd, 'aucun être de plus, rien de gardé'); assert(B.LIFE_FR.length === Object.keys(SP).length, 'chaque espèce a son nom');
+});
+
+await test('Égouts, cachette : l\'habitant recherché descend se terrer au fond d\'un réduit de son bourg ; la garde ne le trouve plus chez lui au matin ; à minuit il remonte, avant l\'aube il redescend', async () => {
+  const { s } = await zonesWorld(), D = M.drain_map, H = M.drain_hide, C = M.drain_crew, LH = M.law_hunt, DK = M.drain_plan.DK, K = M.drain_plan.drainPlan.K, ST = M.settlement.SETTLEMENTS, FL = M.data_world.MATH_CAPS.FLAGS; s.weather = 0; s.minute = 12 * 60 + 2;
+  let i = -1, U = null; for (let j = 0; j < s.npcCount && i < 0; j++) { const e = s.ext[j], n = getNpc(s, j, {}); if (j === s.playerIdx || !e || e.town === undefined || ST[e.town].kind === 'village' || n.bitFlags & FL.ASLEEP || !C.stepDrains.free(s, j, n, e)) continue; const u = D.drainUnit(s, e.town); if (u && C.stepDrains.near(s, u, n) <= C.DCREW.reach) { i = j; U = u; } }
+  assert(i >= 0, 'un habitant dehors, près d\'une bouche de son bourg'); const e = s.ext[i], home = getNpc(s, i, {}), at0 = [home.gridX, home.gridY]; setNpc(s, s.playerIdx, { gridX: 600, gridY: 600 }); LH.installHunt(s); H.installHide(s);
+  assert(H.stepHide(s) === 0, 'personne n\'est recherché : personne ne descend'); LH.want(s, i, 'theft', e.town); LH.stepHunt(s, true); s.minute = 12 * 60 + 3; assert(H.stepHide(s) === 1 && e.dn && e.dn[0] === 7 && e.dn[1] === e.town, 'recherché, il file vers l\'égout ' + JSON.stringify(e.dn));
+  const c = [M.under.surfX(e.dn[3]), e.dn[4]]; assert(U.plan.at.get(K(c[0], c[1])) === DK.nook && !U.plan.nooks.some((b) => b[0] === c[0] && b[1] === c[1]), 'au fond d\'un réduit, hors des couchages'); assert(H.stepHide(s) === 0, 'une seule fois');
+  for (let k = 0; k < 240 && !(getNpc(s, i, {}).gridX === e.dn[3] && getNpc(s, i, {}).gridY === e.dn[4]); k++) { s.minute++; C.stepDrains(s); } const n = getNpc(s, i, {}); assert(n.gridX === e.dn[3] && n.gridY === e.dn[4] && M.drain_walk.under(n.gridX), 'il y est ' + [n.gridX, n.gridY]);
+  assert(LH.stepHunt.hid(s, i) === true, 'la garde ne le trouvera pas chez lui'); s.day++; s.minute = LH.HUNT.dawn; e.dn[2] = s.day * 1440 + 1440; LH.stepHunt(s, true); assert(e.wtd && !(getNpc(s, i, {}).bitFlags & FL.PRISON), 'au matin, personne ne l\'a pris');
+  s.minute = 1439; for (let k = 0; k < 300 && e.dn; k++) { s.minute++; if (s.minute >= 1440) { s.minute = 0; s.day++; } C.stepDrains(s); } assert(!e.dn && !M.drain_walk.under(getNpc(s, i, {}).gridX), 'passé minuit, il est remonté ' + JSON.stringify(e.dn));
+  s.minute = 2 * 60 + 3; assert(H.stepHide(s) === 0, 'la nuit, il reste dehors'); s.minute = 5 * 60 + 3; setNpc(s, i, { gridX: at0[0], gridY: at0[1] }); if (C.stepDrains.free(s, i, getNpc(s, i, {}), e)) assert(H.stepHide(s) === 1 && e.dn[0] === 7, 'avant l\'aube, il redescend');
+  assert(Object.keys(e.dn).length === 7, 'rien de plus à garder que ext.dn');
 });
 
 await test('Égouts, trouvailles : l\'épave que la pluie charrie au bout du collecteur et que le cureur ramasse, la cache murée d\'un passeur, le mort de la vieille galerie et sa lettre, le vieil autel ; fouiller pose un tas au sol, une seule fois', async () => {

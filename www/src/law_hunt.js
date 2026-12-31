@@ -84,7 +84,7 @@ export function stepHunt(s, clk) {
     const g = watchNear(s, i, -1, HUNT.see); if (g >= 0 && !outlaw(n)) { k += close(s, i, g); continue; } // le brigand, lui, se bat déjà avec la garde (npc_react.js)
     if (!hour || outlaw(n)) continue;
     if (s.minute === HUNT.night && !e.peer && soulOf(s, i) <= SOUL.bad && w[2] < GALLOWS.doomed) { const was = w.slice(); escape(s, i, { i: 0, k: 'flee', t: w[1], c: w[0], l: w[2] }); s.ext[i].wtd = was; continue; }
-    if (s.minute === HUNT.dawn && s.day > w[3]) { let b = -1; for (let j = 0; j < s.npcCount && b < 0; j++) if ((s.ext[j] || {}).town === w[1] && isWatch(s, j)) b = j; if (b >= 0 || seatOf(s, w[1]) >= 0) k += arrest(s, i, b, w[1]) ? 1 : 0; } // on vient le prendre chez lui
+    if (s.minute === HUNT.dawn && s.day > w[3] && !(stepHunt.hid && stepHunt.hid(s, i))) { let b = -1; for (let j = 0; j < s.npcCount && b < 0; j++) if ((s.ext[j] || {}).town === w[1] && isWatch(s, j)) b = j; if (b >= 0 || seatOf(s, w[1]) >= 0) k += arrest(s, i, b, w[1]) ? 1 : 0; } // on vient le prendre chez lui
   }
   return k;
 }
@@ -94,4 +94,5 @@ export function stepHuntDay(s) {
   for (const i of run) { const e = s.ext[i], tn = e.town ?? 0; escape(s, i, { i: 0, k: 'flee', t: tn, c: CRIMES.indexOf('escape'), l: 2 }); list(s).add(i); }
   return run.length;
 }
+stepHunt.hid = null; // (s, i) -> true : il se terre, on ne le trouve pas chez lui (drain_hide.js)
 export function installHunt(s) { s._wt = undefined; s._cap = null; deathCrime.want = want; if (!(s.taps || (s.taps = [])).includes(captureTap)) s.taps.push(captureTap); return s; }

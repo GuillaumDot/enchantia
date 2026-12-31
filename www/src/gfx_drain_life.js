@@ -11,7 +11,7 @@ import { DWATER, drainDepth } from './drain_water.js';
 import { LIFE, nicheAt, nearAt, lifeRate } from './drain_biome.js';
 import { herd } from './gfx_small_kit.js';
 
-export const DRAIN_GFX = Object.freeze({ N: 72, R: 9, flee: Object.freeze({ roach: 1.8, toad: 1.6, bat: 3.2, eel: 1.6, spider: 2 }), size: Object.freeze([1.4, 1.3, 1.3, 1.5, 1.3, 1.6, 1.5, 1.5]) });
+export const DRAIN_GFX = Object.freeze({ N: 72, R: 9, flee: Object.freeze({ roach: 1.8, toad: 1.6, bat: 3.2, eel: 1.6, spider: 2 }), size: Object.freeze([1.9, 1.8, 1.6, 1.6, 1.4, 2.4, 2, 1.8]) });
 const K = drainPlan.K, SP = LIFE, Z = DRAIN_GFX, NO = Z.flee, FLOOR = 4, PI = Math.PI, u = (a, b, c) => (hash2D(a, b, c) >>> 0) / 4294967296, cheb = (a, b, x, y) => Math.max(Math.abs(a - x), Math.abs(b - y));
 
 function kinds() { // un peu plus gros que nature : on les voit de la caméra du jeu

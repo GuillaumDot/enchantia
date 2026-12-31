@@ -2,6 +2,7 @@
 //   0 dormeur : sans toit, trop pauvre pour l'auberge ou refusé parce qu'elle est pleine, il descend au soir dans un réduit au sec et remonte à l'aube
 //   1 cureur : chaque matin la cité et le bourg paient un homme sans le sou pour curer la rigole        2 ronde : un garde descend voir, le soir
 //   3 fuyard : un voleur poursuivi plonge par la bouche la plus proche et attend que ça se calme         4 porteur : la contrebande passe vraiment sous tes pieds
+//   7 terré : l'habitant recherché se cache au fond (drain_hide.js)
 //   5 ratier, 6 abrité de la pluie : drain_folk.js, qui pose aussi les bêtes du fond ; la crue (drain_water.js) ferme les réduits et renvoie le cureur
 // Loin du héros on les pose où ils en sont (stepDrains, à la minute) ; près de lui, ils marchent (drainStep, crochet npc_routine.lodge).
 // État : ext.dn = [genre, bourg, fin (minute absolue), case du fond x, y, d'où il vient x, y]. Porteur : seulement le genre, le reste est dans s.w.zn.a.uq.
@@ -86,7 +87,7 @@ export function drainStep(s, i, n, r, p) {
   if (o && /^(engage|hail|fray)$/.test(o.act)) { r.act = 'busy'; return true; } if (o && o.act !== 'shelter') { lie(s, i, false); if (!under(n.gridX)) leaveDrain(s, i); return false; } // une affaire qui presse
   Object.assign(r, { seen: s.tick, dv: 0, face: 0, wit: -1, in: 0, rw: null }); if (r.halt && stepNpcRoutines.halt && stepNpcRoutines.halt(s, i, n, r, o)) return true; const back = G[0] !== 4 && now(s) >= G[2], up = r.wk > s.tick;
   if (!(n.bitFlags & FL.ASLEEP) && G[0] !== 4 && G[0] !== 3 && cheb(n.gridX, n.gridY, p.gridX, p.gridY) <= 1 && !(stepNpcRoutines.pass && stepNpcRoutines.pass(s, i)) && !(stepNpcRoutines.tire && stepNpcRoutines.tire(s, i, n, r))) { r.act = 'wake'; return true; } // le héros est là : on s'arrête un instant pour lui parler
-  const here = n.gridX === c[0] && n.gridY === c[1]; if (here && !back) { r.act = G[0] ? (G[0] === 1 ? 'work' : G[0] === 6 ? 'wake' : 'patrol') : 'sleep'; if (!G[0]) lie(s, i, !up); else if (G[0] === 3) { r.act = 'wake'; stoop(s, i, 2, 40, 'thief'); } if (c.length > 2) { r.face = 1; r.fx = c[2]; r.fy = c[3]; } r.tx = c[0]; r.ty = c[1]; return true; }
+  const here = n.gridX === c[0] && n.gridY === c[1]; if (here && !back) { r.act = G[0] ? (G[0] === 1 ? 'work' : G[0] >= 6 ? 'wake' : 'patrol') : 'sleep'; if (!G[0]) lie(s, i, !up); else if (G[0] === 3 || G[0] === 7) { r.act = 'wake'; stoop(s, i, 2, 40, 'thief'); } if (c.length > 2) { r.face = 1; r.fx = c[2]; r.fy = c[3]; } r.tx = c[0]; r.ty = c[1]; return true; }
   if (back && !under(n.gridX) && cheb(n.gridX, n.gridY, c[0], c[1]) <= 1) { leaveDrain(s, i); return true; } if (up && !G[0] && under(n.gridX) && !back) return true; // réveillé : il attend, puis se recouche
   lie(s, i, false); r.act = G[0] === 2 ? 'patrol' : 'wake'; if (drainLeg(s, i, getNpc(s, i, N), r, c, p, G[0] === 3 ? 6 : 12) < 0 && (r.dnl = (r.dnl | 0) + 1) > 40) { r.dnl = 0; if (!under(n.gridX)) leaveDrain(s, i); else G[2] = Math.min(G[2], now(s)); } return true;
 }

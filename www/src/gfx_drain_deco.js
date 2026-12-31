@@ -14,15 +14,15 @@ import { spotsOf, hasFind } from './drain_finds.js';
 
 const K = drainPlan.K, BOX = new THREE.BoxGeometry(1, 1, 1), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), MAT = {}, T = [], D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const rnd = (a, b, c) => (hash2D(a, b, c) >>> 0) / 4294967296, N = 12;
-const MOSS = [[0.1, 0.2, 0.07], [0.16, 0.26, 0.08]], GLOW = [0.35, 1.9, 1.5], PALE = [0.5, 0.7, 0.6], CLAY = [0.42, 0.24, 0.16], DARK = [0.02, 0.02, 0.02], SLIME = [0.12, 0.2, 0.08], WET = [0.3, 0.4, 0.34], IRON = [0.16, 0.13, 0.11], STONE = [0.4, 0.38, 0.34];
-const WEB = [0.5, 0.5, 0.52], ROOT = [0.22, 0.15, 0.09], JUNK = [[0.24, 0.2, 0.16], [0.45, 0.4, 0.34], [0.62, 0.6, 0.5], [0.22, 0.32, 0.1], [0.3, 0.2, 0.12]], POOL = [0.07, 0.11, 0.1], TALLOW = [0.7, 0.64, 0.48], STRAW = [[0.4, 0.33, 0.16], [0.3, 0.25, 0.14]], EARTH = [0.3, 0.25, 0.2];
+const MOSS = [[0.05, 0.1, 0.035], [0.08, 0.13, 0.04]], GLOW = [0.2, 1.05, 0.85], PALE = [0.5, 0.7, 0.6], CLAY = [0.42, 0.24, 0.16], DARK = [0.02, 0.02, 0.02], SLIME = [0.12, 0.2, 0.08], WET = [0.3, 0.4, 0.34], IRON = [0.16, 0.13, 0.11], STONE = [0.4, 0.38, 0.34];
+const WEB = [0.5, 0.5, 0.52], ROOT = [0.22, 0.15, 0.09], JUNK = [[0.24, 0.2, 0.16], [0.45, 0.4, 0.34], [0.62, 0.6, 0.5], [0.22, 0.32, 0.1], [0.3, 0.2, 0.12]], POOL = [0.07, 0.11, 0.1], TALLOW = [0.7, 0.64, 0.48], STRAW = [[0.2, 0.165, 0.08], [0.15, 0.125, 0.07]], EARTH = [0.3, 0.25, 0.2];
 const NEWB = [0.5, 0.36, 0.28], GOLD = [1.5, 1.05, 0.35], CRYS = [0.8, 1.4, 1.9], HIDE = [0.3, 0.2, 0.12];
 
 function mat(wall) { // la teinte de chaque boîte éclaire un peu d'elle-même : une valeur au-dessus de 1 luit dans le noir
   const k = wall ? 'w' : 'f'; if (MAT[k]) return MAT[k]; const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
   m.onBeforeCompile = (sh) => {
     if (wall) sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmat4 wallM = modelMatrix * instanceMatrix; if (dot((wallM * vec4(0.0, 0.0, 1.0, 0.0)).xyz, cameraPosition - wallM[3].xyz) < 0.0) transformed *= 0.0;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.5;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.4;');
   };
   m.customProgramCacheKey = () => 'drain_deco_' + k; return (MAT[k] = m);
 }
@@ -40,7 +40,7 @@ function cell(s, D, wl, fl, sx, y, X, Z, g, lf, skip) {
   T.length = 0; decoAt(D.at, sx, y, s.seed, nearAt(D, sx, y), T);
   for (const d of T) {
     const kind = d[0], dx = d[3], dy = d[4], r = (i) => rnd(sx * 13 + i, y * 7 + kind, 0x9d), { yaw, tx, tz, W, F } = brush(wl, fl, X, Z, g, dx, dy, lf); if ((dx || dy) && skip === dx * 3 + dy) continue;
-    if (kind === DECO.moss) { for (let i = 0; i < 4; i++) W((r(i) - 0.5) * 1.5, 0.1 + r(i + 4) * 0.9, 0, 0.3 + r(i + 8) * 0.5, 0.12 + r(i + 12) * 0.35, 0.05, MOSS[i & 1]); F(dx * 0.74 + tx * (r(9) - 0.5), dy * 0.74 + tz * (r(9) - 0.5), 0.02, yaw, 0.7, 0.03, 0.34, MOSS[0]); }
+    if (kind === DECO.moss) { for (let i = 0; i < 4; i++) W((r(i) - 0.5) * 1.5, 0.1 + r(i + 4) * 0.9, 0, 0.3 + r(i + 8) * 0.5, 0.12 + r(i + 12) * 0.35, 0.05, MOSS[i & 1], lf, (r(i + 16) - 0.5) * 0.7); F(dx * 0.74 + tx * (r(9) - 0.5), dy * 0.74 + tz * (r(9) - 0.5), 0.02, yaw, 0.7, 0.03, 0.34, MOSS[0]); }
     else if (kind === DECO.shroom) { const n = 4 + Math.floor(d[5] * 3); for (let i = 0; i < n; i++) { const t = (r(i) - 0.5) * 1.3; if (i & 1) W(t, 0.3 + r(i + 5) * 0.9, 0.07, 0.17, 0.04, 0.14, GLOW, 1); else { const o = 0.7 - r(i + 9) * 0.25, ax = dx * o + tx * t, az = dy * o + tz * t; F(ax, az, 0.05, yaw, 0.035, 0.1, 0.035, PALE); F(ax, az, 0.115, yaw, 0.12, 0.045, 0.12, GLOW, 1); } } }
     else if (kind === DECO.pipe) { W(0, 1.2, 0.16, 0.34, 0.34, 0.36, CLAY); W(0, 1.2, 0.35, 0.2, 0.2, 0.02, DARK, 1); W(0, 0.55, 0, 0.2, 1.1, 0.03, SLIME); W(0.02, 0.6, 0.02, 0.05, 1.05, 0.03, WET); }
     else if (kind === DECO.grate) { W(0, 0.62, 0, 0.72, 0.62, 0.04, DARK, 1); for (let i = 0; i < 4; i++) W(-0.24 + i * 0.16, 0.62, 0.04, 0.04, 0.62, 0.05, IRON); W(0, 0.95, 0.03, 0.8, 0.07, 0.08, STONE); W(0, 0.29, 0.03, 0.8, 0.07, 0.08, STONE); }
@@ -70,7 +70,7 @@ function spot(D, f, X, Z, g, yOf, wl, fl, on, off) {
 export function drainDeco(ctx, s, D, G, q, L) {
   const { ox, oz, cells } = q, h = ctx.hmap, yOf = (x, z) => groundSmooth(h, x, z), wl = [], fl = [], In = new Set(cells.map((c) => K(c[0], c[1]))), skip = new Map(), F = []; G.finds = [];
   for (const U of [null, ...D.L.filter((o) => o.u).map((o) => o.u)]) for (const f of spotsOf(s, U)) if (In.has(K(f.x, f.y))) { F.push(f); if (f.k === 'cache') skip.set(K(f.x, f.y), f.dx * 3 + f.dy); }
-  for (const [sx, y] of cells) { const X = underX(sx, LAYER) * 2, Z = y * 2, c = L.get(K(sx, y)), lf = 0.5 + Math.min(1, c ? c[0] * 1.2 + c[1] * 0.6 + (c[2] || 0) * 0.5 : 0) * 0.9; cell(s, D, wl, fl, sx, y, X, Z, yOf(X, Z), lf, skip.get(K(sx, y))); }
+  for (const [sx, y] of cells) { const X = underX(sx, LAYER) * 2, Z = y * 2, c = L.get(K(sx, y)), lf = 0.45 + Math.min(1, c ? c[0] * 1.2 + c[1] * 0.6 + (c[2] || 0) * 0.5 : 0) * 0.6; cell(s, D, wl, fl, sx, y, X, Z, yOf(X, Z), lf, skip.get(K(sx, y))); }
   for (const f of F) { const X = underX(f.x, LAYER) * 2, Z = f.y * 2, on = { w: [], f: [] }, off = { w: [], f: [] }; spot(D, f, X, Z, yOf(X, Z), yOf, wl, fl, on, off); G.finds.push({ f, on: [flush(G, on.w, true, ox, oz), flush(G, on.f, false, ox, oz)].filter(Boolean), off: [flush(G, off.w, true, ox, oz), flush(G, off.f, false, ox, oz)].filter(Boolean) }); }
   flush(G, wl, true, ox, oz); flush(G, fl, false, ox, oz);
 }
