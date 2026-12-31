@@ -15920,6 +15920,12 @@ await test('Croisements : on se voit venir de loin et l\'on s\'écarte sans part
   for (let k = 0; k < 20; k++) { S.stepBodySep(s, [H, W], [horse, man], 2, dt, null); PB.stepPassBy([H, W], 2, dt, S.stepBodySep.caps, out); } assert(!out.length && !H.userData.pbS.q && W.userData.pbS.q < -0.05, 'le long d\'un cheval : l\'homme tourne l\'épaule, la bête non, personne ne se frotte');
   assert(JSON.stringify(run([0, -4, 0, 1.4], [0, 4, Math.PI, 1.4])) === JSON.stringify(face), 'déterministe');
 });
+await test('Bulles : une parole prise sous la réplique du dialogue qui vient de se poser disparaît d\'un coup et renaît à sa nouvelle place ; la réplique se pose avant les paroles', async () => {
+  const NB = await import(SRC + 'npc_barks.js'), U = NB.stepBarks.under, Q = { x: 330, y: 150, bw: 240, bh: 117 }, code = await src('npc_barks'), fx = await src('interact_fx');
+  assert(U({ x: 300, y: 120, bw: 180, bh: 40 }, Q) && U({ x: 520, y: 60, bw: 160, bh: 40 }, Q) && !U({ x: 560, y: 120, bw: 180, bh: 40 }, Q) && !U({ x: 300, y: 200, bw: 180, bh: 40 }, Q) && !U({ x: 300, y: 30, bw: 180, bh: 28 }, Q), 'dessous : les cadres se coupent ; à côté, au-dessus, en dessous : non');
+  const P = code.slice(code.indexOf('function paint('), code.indexOf('stepBarks.under =')); assert(/stepBarks\.under\(s, Q\)\) \{[^\n]*\n\s*s\.vis = 0; st\.opacity = '0'; if \(!s\.on\) \{ s\.put = 0; return; \} s\.gx = wx - s\.hx; s\.gy = wy - s\.hy;/.test(P), 'paint : sous la réplique, opacité 0 tout de suite, puis posée sans glisser à sa place neuve');
+  assert(/placeSay\(app, dt\);[^\n]*delete ctx\.after\.barks; ctx\.after\.barks = f;/.test(fx), 'interact_fx : les paroles sont placées après la réplique de la même image');
+});
 await test('Corps à l\'écran : une bête est longue comme son modèle, un dormeur ne bouge pas', async () => {
   const S = M.body_sep, D = M.body_data.BODY_DATA, s = createWorldState(814); M.collide.installCollide(s, M.grid.getCell); s.cellAt = () => 0;
   const h = spawn(s, { gridX: 10, gridY: 10, bitFlags: FL.ALIVE | FL.BEAST }); s.ext[h] = { kind: 'horse' }; const w = spawn(s, { gridX: 11, gridY: 10, bitFlags: FL.ALIVE | FL.CIVIL });

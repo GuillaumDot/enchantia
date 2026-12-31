@@ -161,12 +161,17 @@ function size(s) {
 // réplique d'un dialogue, ctx.sayBox, lue à chaque image : dlg_spot.js), elle s'efface trois fois plus vite.
 function paint(b, s, dt, w, h) {
   const st = s.d.style; s.vis = Math.max(0, Math.min(1, s.vis + (s.on && s.life > READ.out ? dt / READ.in : -dt / READ.out * (s.on ? 1 : 3))));
-  if (s.on) { const k = s.put ? 1 - Math.exp(-dt * READ.glide) : 1; if (!s.put) s.gx = s.gy = 0; s.gx += (s.x - s.hx - s.gx) * k; s.gy += (s.y - s.hy - s.gy) * k; s.put = 1; }
+  const wx = s.x, wy = s.y; if (s.on) { const k = s.put ? 1 - Math.exp(-dt * READ.glide) : 1; if (!s.put) s.gx = s.gy = 0; s.gx += (s.x - s.hx - s.gx) * k; s.gy += (s.y - s.hy - s.gy) * k; s.put = 1; }
   if (!s.on && (s.hx < -30 || s.hx > w + 30 || s.hy < -30 || s.hy > h + 30)) s.vis = 0; // il est sorti de l'écran : rien ne reste au bord
   st.opacity = s.vis.toFixed(2); if (!s.vis || !s.put) { if (!s.on) s.put = 0; return; }
-  const e = s.bw / 2; s.x = Math.max(e + b.pad[0], Math.min(w - e - b.pad[1], s.hx + s.gx)); s.y = s.hy + s.gy; st.transform = `translate3d(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-100%)`;
+  const e = s.bw / 2, Q = b.ctx.sayBox; s.x = Math.max(e + b.pad[0], Math.min(w - e - b.pad[1], s.hx + s.gx)); s.y = s.hy + s.gy;
+  if (Q && stepBarks.under(s, Q)) { // la réplique vient de se poser là (texte neuf, changement de côté) : la parole ne reste pas dessous le temps d'un fondu ni d'un glissement
+    s.vis = 0; st.opacity = '0'; if (!s.on) { s.put = 0; return; } s.gx = wx - s.hx; s.gy = wy - s.hy; s.x = Math.max(e + b.pad[0], Math.min(w - e - b.pad[1], wx)); s.y = wy; // elle renaît à sa nouvelle place
+  }
+  st.transform = `translate3d(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-100%)`;
   const [tx, ty, l, an] = barkSpots.tail(s), T = `translate(${(tx - s.x + s.bw / 2).toFixed(1)}px,${(ty - s.y + s.bh).toFixed(1)}px) rotate(${an.toFixed(2)}rad) scaleX(${(l / 10).toFixed(2)})`; if (s.lt !== T) s.l.style.transform = s.lt = T; // la pointe vers sa bouche
 }
+stepBarks.under = (s, Q) => Math.abs(s.x - Q.x) < (s.bw + Q.bw) / 2 && s.y > Q.y - Q.bh && s.y - s.bh < Q.y; // Q : { x : milieu, y : bas, bw, bh }
 // Ce que l'interface occupe déjà (portrait, Sceau, boutons du pouce, réplique et réponses d'un dialogue ouvert) : une parole ne passe pas dessous. Relu deux fois par seconde.
 stepBarks.hud = (b, dt) => {
   if (b.hb && (b.hbT -= dt) > 0) return b.hb; b.hbT = 0.5; b.hb = []; const p = getComputedStyle(b.layer); b.pad = [p.paddingLeft, p.paddingRight].map((v) => Math.max(SPOT.edge, parseFloat(v) || 0));
