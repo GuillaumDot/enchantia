@@ -5,6 +5,7 @@
 import { actMore } from './gest_more.js';
 import { waitBeat } from './duo.js';
 import { workOf, fitList } from './gest_trade.js'; // les gestes du métier réel, chacun dans son ordre
+import { calmWork, HCALM } from './hands_calm.js'; // bras le long du corps quand le geste n'a pas de raison visible
 
 // Gestes de métier qui alternent toutes les 20 min de jeu (deux voisins ne font pas le même au même moment) ; des boucles seulement
 export const JOBS = { farmer: ['hoe', 'harvest', 'sow', 'dig'], smith: ['forge_strike', 'sharpen', 'forge_hammer', 'tend_fire'], hunter: ['sharpen', 'crouch', 'hands_hips'],
@@ -40,14 +41,14 @@ export function richClip(base, a, i, minute, mood, trade, o) {
   if (act && a.use === 'chest' && base === 'loot_chest') return chest(((minute | 0) + i * 5) % 16);
   if (act === 'work' && !(o && o.job) && a.verb && waitBeat.hold(a.verb)) return waitBeat.hold(a.verb); // une course, un but à lui : le geste de la chose, ou il attend debout ; pas son métier (duo.js)
   if (act === 'work') { if (o && o.job && base) return base; // verbe « stand » : il tient un étal, il compte, pèse, vante sa marchandise (stall_life.js)
-    const w = a.verb === 'stand' ? workOf('merchant', 'merchant', i, slot, o) : trade !== undefined ? workOf(a.role, trade, i, slot, o) : null; if (w) return w; const j = JOBS[a.role]; return j ? workOf.from(o ? fitList(j, o.th) : j, slot, 1, o) : base; }
-  if (base === 'guard' && a && /^(watch|patrol)$/.test(a.act) && /^(guard|scout)$/.test(a.role || '')) return workOf(a.role, a.role === 'scout' ? 'scout' : 'watch', i, slot); // de garde le jour : il change de pose, pas une boucle de 1,2 s
+    const w = a.verb === 'stand' ? workOf('merchant', 'merchant', i, slot, o) : trade !== undefined ? workOf(a.role, trade, i, slot, o) : null; if (w) return calmWork(w, o); const j = JOBS[a.role]; return j ? calmWork(workOf.from(o ? fitList(j, o.th) : j, slot, 1, o), o) : base; } // un geste sans raison visible : bras le long du corps (hands_calm.js)
+  if (base === 'guard' && a && /^(watch|patrol)$/.test(a.act) && /^(guard|scout)$/.test(a.role || '')) return calmWork(workOf(a.role, a.role === 'scout' ? 'scout' : 'watch', i, slot), undefined, 'guard'); // de garde le jour : il change de pose, pas une boucle de 1,2 s
   if (act === 'drill') return drillClip(a.dr, minute);
   if (act === 'eat' && (a.use || base === 'sit_tavern')) return base === 'sit_tavern' ? (slot % 3 === 2 ? 'chair_drink' : 'chair_eat') : base; // sur un siège (pas en tailleur au travers), ou debout à l'âtre, au comptoir
   if ((act === 'drink' || act === 'social') && a.use === 'seat' && base === 'sit_tavern') return slot % (act === 'drink' ? 3 : 4) < (act === 'drink' ? 2 : 1) ? 'chair_drink' : base; // à la taverne, à la veillée : une chope de temps en temps
   if (act === 'eat') return slot % 3 === 2 ? 'sit_drink' : 'sit_eat';
   if (act === 'social' && base === 'sit_ground') return SEATED[slot % SEATED.length];
-  if (act === 'social' && base === 'talk') return slot % 4 === 3 ? 'arms_crossed' : 'talk';
+  if (act === 'social' && base === 'talk') return HCALM.idle; // debout à la veillée : les bras le long du corps, il parle quand il a une phrase (hands_free.talkHold)
   if (act === 'rest') return 'sit_ground';
   return base;
 }
@@ -77,12 +78,11 @@ export function fidgetFor(hour, mood, role, h, ill) {
   const k = h % 8;
   if (ill && k < 4) return 'cough';
   if (k === 7) return null;
-  if (hour >= 21 || hour < 6) return k < 4 ? 'yawn' : k < 6 ? 'stretch' : 'look_around';
-  if (hour < 8) return k < 3 ? 'stretch' : k < 5 ? 'yawn' : 'look_around';
+  if (hour >= 21 || hour < 6) return k < 3 ? 'yawn' : k < 4 ? 'stretch' : 'look_around'; // la fatigue se voit : il bâille
+  if (hour < 8) return k < 2 ? 'stretch' : k < 4 ? 'yawn' : 'look_around';
   if (mood === 'cold') return 'look_around';
-  if (role === 'guard' || role === 'scout') return k < 3 ? 'look_around' : k < 5 ? 'shade_eyes' : k < 6 ? 'stretch' : 'shrug';
-  if (hour >= 11 && hour < 16 && k < 2) return 'wipe_brow';
-  return ['look_around', 'scratch_head', 'shrug', 'stretch', 'look_around', 'scratch_head', 'yawn'][k];
+  if ((role === 'guard' || role === 'scout') && hour >= 10 && hour < 16 && k < 2) return 'shade_eyes'; // le guetteur, au grand jour
+  return k < 5 ? 'look_around' : null; // en plein jour, les mains restent le long du corps : il regarde autour de lui, ou rien (hands_calm.js)
 }
 
 // Force d'un coup reçu : 0 il encaisse sur place, 1 il recule d'un pas, 2 il est projeté (coup critique ou très lourd).

@@ -1,0 +1,5 @@
+[
+  {"at": [45, 51], "hour": 23.9, "wait": 20, "zoom": -2,
+   "eval": "(() => { const e = s.ext[s.playerIdx]; e.inv = e.inv || {}; e.inv.torch = 3; e.lit = s.tick + 18000; s.weather = 3; app.ctx.perf && (app.ctx.perf.cool = 1e9); return 1; })()"},
+  {"wait": 8, "shot": "/tmp/lumieres.png"}
+]

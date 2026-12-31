@@ -1,7 +1,8 @@
 // www/src/sf_pick.js — Le Souffle, 7 : ce que le pouce a sous la main (pur, 0 DOM). Un gros bouton (Frapper, ou le Coup décisif quand l'élan est
-// plein), trois réponses tout près (Devancer, Parer, Esquiver), deux plus loin (Frapper fort, Feinter) ; le reste (Pousser, la voix, les
-// soins, les objets) dans « Tout », ou à la place d'une réponse impossible. Ce que le héros a compris du corps d'en face allume la bonne
-// réponse : bien lire se voit, se laisser tromper aussi. Pendant l'action, le gros bouton montre le geste choisi et sert à l'appui.
+// plein), Parer et Esquiver à places fixes, et une seule place pour « le geste du moment » : celui que la lecture conseille, ou ce que
+// l'instant offre (ligoter, fuir, apaiser, un sort, une arme). Tout le reste (Devancer, Frapper fort, Feinter, Pousser, Souffler, la voix,
+// les soins, les objets) est dans « Tout ». Ce que le héros a compris du corps d'en face allume la bonne réponse : bien lire se voit, se
+// laisser tromper aussi. Pendant l'action, le gros bouton montre le geste choisi et sert à l'appui.
 //   sfList(s, me, tg, base, o)  les réponses possibles + les gestes de base qui servent encore (ui_tactics)   pickBreath(list, ap, mine)
 import { previewAction } from './combat.js';
 import { MOVES, ATT, DEF, worthOf } from './sf_moves.js';
@@ -34,7 +35,7 @@ export const SFICO = Object.freeze({
 });
 const ICON = { strike: 'ui_order_attack', guard: 'ui_order_guard', shoot: 'ui_order_attack', care: 'icon_heal_v2', wait: 'icon_wait', move: 'icon_wait', flee: 'icon_wait' };
 export const ORDER = Object.freeze(['strike', 'quick', 'guard', 'dodge', 'heavy', 'feint', 'shove']); // touches 1 à 7
-const KEEP = { voice: 1, help: 1, cling: 1, door: 1, lob: 1, use: 1, go: 1 }, FILL = ['cast', 'arm', 'help', 'cling', 'shove', 'voice', 'lob', 'use'];
+const KEEP = { voice: 1, help: 1, cling: 1, door: 1, lob: 1, use: 1, go: 1 };
 export const SF_LEGEND = () => '<b>Chacun choisit, tout part ensemble.</b> Lisez les corps, puis répondez.<br>Parer arrête un coup vif ou franc et riposte. Feinter ouvre une garde. Devancer coupe un coup fort, une feinte ou un sort. Frapper fort enfonce une garde. Esquiver laisse un coup fort dans le vide.';
 
 // La réponse que la lecture conseille : contre la cible, et contre tous ceux dont le héros sait qu'ils viennent sur lui. '' : il ne sait pas.
@@ -58,6 +59,7 @@ export function sfList(s, me, tg, base, o) {
     if (p && near && p.max > 0) x.tip = `${MOVES[k].tip} ${p.min} à ${p.max} dégâts.`; add(k, x);
   }
   if (o.mine) { const b = advice(s, me, tg, (k) => { const e = L.find((x) => x.k === k); return e && !e.off; }); for (const e of L) e.lit = e.k === b; if (el >= ELAN.fin && L[0]) L[0].lit = true; }
+  if (o.mine && tg >= 0 && !L.some((e) => e.lit)) { const br = breathOf(s), r = br && br.ph === 'read' && br.rd && br.rd[tg], e = r && !r.mate && r.lvl === 1 && r.fam === 'def' && L.find((x) => x.k === 'feint' && !x.off); if (e) e.now = true; } // il se garde, sans plus : la feinte ouvre toute garde
   if (o.mine) { const now = s.ext[me].gear, bare = !now.weapon || now.weapon === 'fists', W = armsOf(s, me).filter((a) => !a.on).slice(0, SWAP.max); for (const a of W) { const bow = !!(WEAPON_MATRIX[a.w] && WEAPON_MATRIX[a.w].ammo); L.push({ key: 'sf:swap:' + a.k, grp: 'arm', k: 'swap', label: a.fr, ap: MOVES.swap.ap, css: SFICO.swap, off: false, best: bare ? !bow || !near : bow ? !near && walk > 3 : !!ammo && near, tip: `Prendre en main${a.off ? ', bouclier au bras' : ''}. ${MOVES.swap.tip}` }); } }
   for (const b of base) if (KEEP[b.grp] && !(b.key === 'go' && !o.mine)) L.push(b.key === 'talk:yield' ? Object.assign({}, b, { grp: 'quit', label: 'Se rendre' }) : b); if (o.mine) { quits(s, me, tg, L); L.push(...spellPick(s, me, tg)); }
   L.sf = 1; return L;
@@ -71,17 +73,16 @@ function quits(s, me, tg, L) {
 }
 
 const by = (L, k) => L.find((a) => a.k === k);
-export const SOUFFLER = Object.freeze({ key: 'wait', grp: 'end', label: 'Souffler', ap: 0, icon: 'icon_wait' });
-// -> { main, side (3 au plus près), far (2), rest, more }, même forme que act_pick.pickCombat.
+export const SOUFFLER = Object.freeze({ key: 'wait', grp: 'end', label: 'Souffler', ap: 0, icon: 'icon_wait' }); const REST = Object.freeze({ key: 'wait', grp: 'sf', k: 'wait', label: 'Souffler', ap: 0, icon: 'icon_wait', tip: MOVES.wait.tip });
+// -> { main, side (Parer, Esquiver, le geste du moment), far (vide), rest, more }, même forme que act_pick.pickCombat.
 export function pickBreath(L, ap, mine, doing = null) {
   if (!mine) return { main: Object.assign({ key: 'sf:press', grp: 'end', label: doing ? doing.fr : '', ap: 0, hit: null }, doing ? { css: doing.css, icon: doing.icon } : { icon: 'icon_wait' }), side: [], far: [], rest: [], more: false };
   if (L.gr) return { main: L.find((a) => !a.off) || SOUFFLER, side: L.filter((a) => a !== L.find((b) => !b.off)), far: [], rest: [], more: false }; // à terre : quatre gestes, rien d'autre (sf_ground.js)
-  const go = L.find((a) => a.grp === 'go'), fin = by(L, 'final'), st = by(L, 'strike'), held = L.find((a) => a.held && !a.off), main = canDo(go, ap) ? go : held || (fin && !fin.off ? fin : null) || (canDo(st, ap) ? st : SOUFFLER), used = [main], out = [];
-  for (const k of ['quick', 'guard', 'dodge', 'heavy', 'feint']) {
-    let a = k === 'feint' && (['bind', 'flee', 'soothe'].map((q) => by(L, q)).find((q) => q && q.best && !q.off) || L.find((q) => q.grp === 'cast' && q.best && !used.includes(q))) || by(L, k); if (!canDo(a, ap)) { a = null; for (const g of FILL) { const b = L.find((x) => (x.grp === g || x.k === g) && !used.includes(x) && canDo(x, ap) && (!/^(voice|arm|cast)$/.test(g) || x.best)); if (b) { a = b; break; } } }
-    if (a) used.push(a); out.push(a);
-  }
-  const side = out.slice(0, 3).filter(Boolean), far = out.slice(3).filter(Boolean), rest = L.filter((a) => !used.includes(a)); return { main, side, far, rest, more: rest.some((a) => canDo(a, ap)) };
+  const go = L.find((a) => a.grp === 'go'), fin = by(L, 'final'), st = by(L, 'strike'), held = L.find((a) => a.held && !a.off), main = canDo(go, ap) ? go : held || (fin && !fin.off ? fin : null) || (canDo(st, ap) ? st : SOUFFLER);
+  const side = [by(L, 'guard'), by(L, 'dodge')].filter(Boolean), used = [main].concat(side), free = (a) => !!a && !used.includes(a) && canDo(a, ap); // les deux gardes ne changent jamais de place, grisées s'il le faut
+  const now = L.find((a) => a.lit && free(a)) || ['bind', 'flee', 'soothe'].map((k) => by(L, k)).find((a) => a && a.best && free(a)) || L.find((a) => a.now && free(a)) || L.find((a) => /^(cast|arm)$/.test(a.grp) && a.best && free(a)); // la voix reste dans « Tout » : elle a toujours un mot à proposer
+  if (now) { side.push(now); used.push(now); } const rest = L.filter((a) => !used.includes(a)); if (main !== SOUFFLER) rest.push(REST);
+  return { main, side, far: [], rest, more: rest.some((a) => canDo(a, ap)) };
 }
 // Le geste que le héros joue en ce moment, pour le gros bouton (null : il ne joue pas).
 pickBreath.doing = (s) => { const br = breathOf(s), a = br && br.ph === 'play' && (canAct(s, s.playerIdx) || heroDown(s)) && br.A[s.playerIdx]; return !a ? null : a.k === 'cast' && SPELLS[a.sp] ? { k: 'cast', fr: SPELLS[a.sp].fr, css: SPICO[a.sp], icon: 'icon_wait' } : { k: a.k, fr: MOVES[a.k].fr, css: SFICO[a.k], icon: ICON[a.k] || 'icon_wait' }; };

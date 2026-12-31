@@ -5,7 +5,7 @@ import { renderCharcoalMap } from './ui_views.js';
 import { initCompass, updateCompass, drawMiniOverlay } from './ui_compass.js'; import { attachSeal, petalInfo } from './ui_seal.js';
 import { drawAp } from './ui_ap.js'; import { initThumb, drawThumb, closeAll } from './ui_thumb.js';
 import { clockOf, workLine, workMark } from './work_clock.js'; import { updateBars } from './ui_bars.js'; import { compassMarks } from './map_data.js';
-import { dayGoal } from './job_quota.js';
+import { dayGoal } from './job_quota.js'; import { hereOf } from './here.js';
 
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; };
 const ORDERS = ['Suivre', 'Tenir', 'Attaquer', 'Repli'], ORDER_ICON = ['flank', 'guard', 'attack', 'retreat'];
@@ -40,7 +40,7 @@ export function initHud(root, h = {}) {
   hud.cmp = initCompass(top); hud.compass = hud.cmp.box; // bandeau : cap caméra + objectif + lieux proches
   hud.noise = el('div', 'hud-noise', top);
   for (let i = 0; i < 5; i++) el('i', '', hud.noise);
-  hud.clock = el('div', 'hud-clock', top); hud.ckDay = el('small', 'ck-d', hud.clock); hud.ckT = el('b', 'ck-t', hud.clock); hud.ckSky = el('i', 'ck-g', hud.clock);
+  hud.clock = el('div', 'hud-clock', top); hud.ckDay = el('small', 'ck-d', hud.clock); hud.ckT = el('b', 'ck-t', hud.clock); hud.ckSky = el('i', 'ck-g', hud.clock); hud.here = el('div', 'hud-here', top); // le lieu où il se tient, s'il le connaît (here.js)
   hud.ckWork = el('span', 'ck-w', hud.clock); hud.ckWork.hidden = true; compassMarks.more = workMark; // l'heure, puis l'ouvrage du patron (work_clock.js)
   hud.hint = el('div', 'hud-hint', root, '');
   // Haut-droite : le Sceau (menu au glisser du pouce, ui_seal.js) remplace Sac + tiroir ; mini-carte ronde en mode Guidé.
@@ -75,6 +75,7 @@ export function initHud(root, h = {}) {
 
 function clockText(hud, s, sky) { // « J3 9 h 05 ☾ », puis « Ouvrage dans 40 min » sous l'heure tant qu'on sert un patron
   const c = clockOf(s, sky), w = workLine(s); hud.ckDay.textContent = c.d; hud.ckT.textContent = c.t; hud.ckSky.textContent = c.g;
+  if (hud.here) { const h = hereOf(s), n = h ? (h.icon ? h.icon + ' ' : '') + h.name : ''; if (n !== hud.hereT) { hud.hereT = n; hud.here.textContent = n; hud.here.classList.remove('in'); if (n) { void hud.here.offsetWidth; hud.here.classList.add('in'); } } } // relu à la minute de jeu (une seconde), comme l'heure ; un nom neuf s'allume un instant
   hud.ckWork.hidden = !w; if (w) { hud.ckWork.textContent = w.t; hud.ckWork.dataset.k = w.k; }
   const g = w && dayGoal(s); initHud.updateJobGoal(hud, g ? g.done : 0, g ? g.tgt : 0, g ? g.state : 0); // objectif du jour chez le patron : la tâche, sinon les heures
 }

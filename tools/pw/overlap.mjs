@@ -1,0 +1,53 @@
+#!/usr/bin/env node
+// tools/pw/overlap.mjs — Ce qui se recouvre à l'écran, en vraie partie : paroles, étiquette de la cible, annonce, réplique et réponses du dialogue,
+// fiche du regard, boutons, fenêtres. Chaque scène est jouée dans la même partie (place de Brumeval, tout le monde parle, une annonce est affichée)
+// et relue 8 fois : par paire de cadres qui se touchent, le nombre d'images et la pire surface commune (px²).
+//   node tools/pw/overlap.mjs                         toutes les scènes : cible, dialogue, réponse longue, menu d'un objet, dialogue + fenêtre, + escouade
+//   node tools/pw/overlap.mjs --root /tmp/ancien      la même mesure sur un autre arbre (avant / après)
+//   node tools/pw/overlap.mjs --shot /tmp/cap --dpr 2 une capture par scène
+// Sortie : une ligne par paire ; « tête » = écart entre la réplique du dialogue et la tête de celui qui parle (px, 0 = elle la touche presque).
+// --why : à chaque image, la boîte de la réplique (classe, cadre) et la tête de celui qui parle.
+// Code 2 si une paire ferme se recouvre (tout sauf une parole sous un bouton, ou une seule image sur 8 : une bulle qui s'efface). Options : --at 40,52, --hour 11, --seed 7, --size 844x390, --only 'dialogue'
+import fs from 'fs';
+import { openGame, tp, hour, sleep, openEyes, shot, run } from './lib.mjs';
+const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+const at = opt('--at', '40,52').split(',').map(Number), dir = opt('--shot'), [w, h] = opt('--size', '844x390').split('x').map(Number), only = opt('--only') && new RegExp(opt('--only'));
+if (dir) fs.mkdirSync(dir, { recursive: true });
+const t0 = Date.now(), g = await openGame({ w, h, thin: 0.4, dpr: +opt('--dpr', 1), seed: +opt('--seed', 7), root: opt('--root') }), P = g.page; let bad = 0;
+await tp(P, at[0], at[1]); await hour(P, +opt('--hour', 11), 900); await sleep(9000); await openEyes(P);
+await P.evaluate(async () => {
+  const B = await import('./src/npc_barks.js'), T = await import('./vendor/three.module.min.js'), a = window.__app, V = new T.Vector3();
+  const LINE = ['Hm.', 'Les corbeaux ont encore pillé les semis, il faudra y mettre un épouvantail.', 'Pas d\'histoires dans le hameau, étranger.', 'Belle journée… pour l\'instant.'];
+  const SEL = { parole: '.enc-barks .bark', étiquette: '.ia-tag', annonce: '.hud-toast.on, #toast.on, .pg-toast', réplique: '.dlg.on .dlg-say', réponses: '.dlg.on .ch', fiche: '.ken.on', butin: '.loot', escouade: '.sq-panel', ardoise: '.slt-layer > *', lieu: '#hud .hud-here',
+    bouton: '#hud .hud-hero .pp-face, #hud .hud-seal, #hud .hud-minimap, #hud .hud-cluster > *, #hud .hud-left > *', fenêtre: '.win, .trd, .rd, .bd, .pk, .dy' };
+  const seen = (e) => { const r = e.getBoundingClientRect(); if (r.width < 9 || r.height < 9 || r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) return null; let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentNode) { const c = getComputedStyle(n); if (c.display === 'none' || c.visibility === 'hidden') return null; o *= +c.opacity; } return o > 0.1 ? r : null; };
+  window.__talk = () => { const b = a.ctx.barks, s = a.state; if (!b) return; for (const m of a.ctx.entityMeshes.values()) { const i = (m.userData.entityId | 0) - 1; if (!m.visible || i < 0 || i === s.playerIdx || m.userData.beast || i === a.talkIdx) continue; if (!b.slots.some((q) => q.mesh === m && q.life > 0) && b.slots.some((q) => q.life <= 0)) B.showBark(b, m, LINE[i % 4], false, 0, B.showBark.HEARD); }
+    const t = a.hud && a.hud.toast; if (t) { t.textContent = 'Tu as appris quelque chose : le fer se travaille rouge, jamais blanc.'; t.classList.add('on'); } };
+  window.__head = () => { const D = a.dlg, m = D && D.src && D.idx >= 0 && a.ctx.entityMeshes.get(D.idx + 1), e = document.querySelector('.dlg.on .dlg-say'); if (!m || !e) return null; const R = m.userData.rig, L = R && R.lods && R.lods[R.cur], hb = L && L.root.getObjectByName('Head'); if (hb) V.setFromMatrixPosition(hb.matrixWorld); else V.set(m.position.x, m.position.y + 1.6, m.position.z);
+    V.project(a.ctx.camera); const x = (V.x * 0.5 + 0.5) * innerWidth, y = (-V.y * 0.5 + 0.5) * innerHeight, q = e.querySelector(':scope > p') || e, r = (e.classList.contains('pin') ? e : q).getBoundingClientRect(); const sp = D.spot; window.__why = (sp ? JSON.stringify({ b: sp.b, B: sp.B, mw: sp.mw, l: sp.l, r: sp.r }, (k, v) => (typeof v === 'number' ? Math.round(v) : v)) + ' ' : '') + e.className + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round) + ' tête ' + Math.round(x) + ',' + Math.round(y); return Math.round(Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom))); };
+  window.__ov = () => { const L = []; for (const k in SEL) for (const e of document.querySelectorAll(SEL[k])) { const r = seen(e); if (r) L.push({ k, e, r, full: r.width > innerWidth * 0.9 && r.height > innerHeight * 0.9 }); }
+    const out = [], full = L.filter((b) => b.full && b.k === 'fenêtre'); if (full.length > 1) out.push(['fenêtre × fenêtre', 9999]); if (full.length && L.some((b) => b.k === 'réponses')) out.push(['fenêtre × dialogue', 9999]);
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const A = L[i], C = L[j]; if (A.full || C.full || A.e.contains(C.e) || C.e.contains(A.e) || (A.k === C.k && A.k === 'bouton')) continue; const x = Math.min(A.r.right, C.r.right) - Math.max(A.r.left, C.r.left), y = Math.min(A.r.bottom, C.r.bottom) - Math.max(A.r.top, C.r.top); if (x > 2 && y > 2 && x * y >= 30) out.push([[A.k, C.k].sort().join(' × '), Math.round(x * y)]); }
+    return { out, n: L.reduce((o, b) => (o[b.k] = (o[b.k] || 0) + 1, o), {}) }; };
+});
+const SCENES = [
+  ['cible', `(async () => { const S = await import('./src/state.js'), me = s.playerIdx, p = S.getNpc(s, me, {}), L = s.structures.filter((st) => st && !st.broken && Math.abs(st.x - p.gridX) + Math.abs(st.y - p.gridY) < 16); for (const st of L) for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { const x = st.x + dx, y = st.y + dy; if (s.blocked(x, y)) continue; for (let i = 0; i < s.npcCount; i++) { const q = S.getNpc(s, i, {}); if (i !== me && Math.abs(q.gridX - x) <= 2 && Math.abs(q.gridY - y) <= 2) S.setNpc(s, i, { gridX: q.gridX + 9, gridY: q.gridY + 9 }); } S.setNpc(s, me, { gridX: x, gridY: y }); app.ctx.needsResync = true; app.move = null; await new Promise((r) => setTimeout(r, 400)); const m = app.ctx.entityMeshes.get(S.getNpc(s, me, {}).entityId); if (m && m.userData.mv) m.userData.mv.yaw = Math.atan2(-dx, -dy); await new Promise((r) => setTimeout(r, 1100)); const it = app.ia && app.ia.it, tg = document.querySelector('.ia-tag'); if (it && it.idx === undefined) return it.kind + ' « ' + it.label + ' » en ' + st.x + ',' + st.y + ' ; panneau au-dessus : ' + (tg && getComputedStyle(tg).display !== 'none' ? 'OUI « ' + tg.textContent + ' »' : 'non') + ' ; anneau au sol : ' + (app.ia.mk && app.ia.mk.ring && app.ia.mk.ring.visible ? 'oui' : 'non') + ' ; bouton : ' + (app.joy && app.joy.act && !app.joy.act.hidden ? 'oui' : 'non'); } return 'aucun objet visé'; })()`],
+  ['dialogue', `Promise.all(['state', 'ui_dialog'].map((m) => import('./src/' + m + '.js'))).then(([S, U]) => { const p = S.getNpc(s, s.playerIdx, {}); let best = -1, bd = 1e9; for (let i = 0; i < s.npcCount; i++) { const n = S.getNpc(s, i, {}); if (i === s.playerIdx || !(n.bitFlags & 1) || n.bitFlags & 6402 || (n.ageLife & 7) < 3 || n.faction !== 1) continue; const d = Math.abs(n.gridX - p.gridX) + Math.abs(n.gridY - p.gridY); if (d && d < bd) { bd = d; best = i; } } const n = S.getNpc(s, best, {}); S.setNpc(s, s.playerIdx, { gridX: n.gridX - 1, gridY: n.gridY }); app.ctx.needsResync = true; window.__u = U; window.__n = best; return new Promise((r) => setTimeout(() => { U.openDialog(app, best); r(app.dlg.full); }, 1500)); })`],
+  ['réponse longue', `(() => { const b = [...document.querySelectorAll('.dlg button')].find((x) => /Qui es-tu|Comment me trouves/i.test(x.textContent)); if (b) b.click(); return app.dlg.full; })()`],
+  ['menu objet', `(() => { __u.closeDialog(app); const p = s.structures.find((st) => st && Math.abs(st.x - 40) + Math.abs(st.y - 52) < 14) || { x: 40, y: 52 }; __u.openDialog.sheet(app, { title: 'Caisse', sub: '', text: 'Que fais-tu ?', x: p.x, y: p.y, menu: [{ k: 'a', label: 'Ouvrir' }, { k: 'b', label: 'Pousser' }, { k: 'c', label: 'Porter' }], onPick: () => '' }); return 'menu'; })()`],
+  ['dialogue + fenêtre', `import('./src/ui_menus.js').then((M) => { __u.closeDialog(app); __u.openDialog(app, __n); M.openWindow(app, 'inventory'); return 'sac ouvert pendant un dialogue'; })`, `import('./src/ui_menus.js').then((M) => { for (const e of document.querySelectorAll('.win-close')) e.click(); })`],
+  ['dialogue + escouade', `import('./src/ui_squad.js').then((Q) => { __u.closeDialog(app); __u.openDialog(app, __n); Q.openSquad(app, true); return 'escouade ouverte pendant un dialogue'; })`],
+];
+for (const [name, js, undo] of SCENES) {
+  if (only && !only.test(name)) { if (name === 'dialogue') await run(P, js).catch(() => null); continue; } // les scènes suivantes repartent de ce dialogue
+  const said = await run(P, js).catch((e) => 'ERREUR ' + e.message.split('\n')[0]);
+  await sleep(2500); const by = {}; let n = {}, head = [];
+  for (let k = 0; k < 8; k++) { await P.evaluate(() => window.__talk()); await sleep(500); const r = await P.evaluate(() => [window.__ov(), window.__head(), window.__why]); if (argv.includes('--why') && r[1] != null) console.log('  ' + k + ' : ' + r[2] + ' · ' + r[0].out.map((o) => o[0]).join(', ')); n = r[0].n; if (r[1] != null) head.push(r[1]); for (const [p, a] of r[0].out) { const o = by[p] || (by[p] = [0, 0]); o[0]++; o[1] = Math.max(o[1], a); } }
+  console.log(`\n${name} — ${String(said).slice(0, 150)}\n  à l'écran : ${Object.entries(n).map(([k, v]) => k + ' ' + v).join(', ')}${head.length ? '\n  tête : ' + Math.max(...head) + ' px de la réplique au plus' : ''}`);
+  for (const p in by) { const soft = (/bouton/.test(p) && /parole/.test(p)) || by[p][0] < 2; if (!soft) bad++; console.log(`  ${soft ? '·' : '✗'} ${p} : ${by[p][0]}/8 images, ${by[p][1] === 9999 ? 'plein écran' : by[p][1] + ' px²'}${by[p][0] < 2 ? ' (passager)' : ''}`); }
+  if (!Object.keys(by).length) console.log('  ✓ rien ne se recouvre');
+  if (dir) await shot(P, `${dir}/${name.replace(/[^a-zé]+/g, '_')}.png`);
+  if (undo) { await run(P, undo).catch(() => null); await sleep(600); }
+}
+console.log(`\n${bad ? '✗ ' + bad + ' recouvrement(s)' : '✓ aucun recouvrement ferme'} · ${Math.round((Date.now() - t0) / 1000)} s`);
+await g.close(); process.exit(bad ? 2 : 0);

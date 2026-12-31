@@ -169,7 +169,7 @@ function paint(app, T) { // cases atteignables avec les PA restants, et ce qu'il
     for (let j = 0; j < foes.length; j += 2) { const d = Math.max(Math.abs(foes[j] - x), Math.abs(foes[j + 1] - y)); if (d <= 1) touch = true; else if (getCover(s.grid, x, y, foes[j], foes[j + 1]) >= 25) cov = true; }
     if (ctx.hmap) groundMatrix(ctx, _m, x * 2, y * 2, 0.08); else _m.makeTranslation(x * 2, 0.08, y * 2); // case couchée sur la pente
     const col = way.some((q) => q[0] === x && q[1] === y) ? TILE.path : touch && left >= strike ? TILE.hit : !act ? TILE.spent : cov ? TILE.cover : TILE.act;
-    T.mesh.setMatrixAt(c, _m.scale(_z.setScalar(col === TILE.path || col === TILE.hit ? 1 : DOT)));
+    T.mesh.setMatrixAt(c, _m.scale(_z.setScalar(col === TILE.path || (col === TILE.hit && !cb.sfm) ? 1 : DOT))); // au Souffle, seul le trajet est plein : le sol reste aux corps
     T.mesh.setColorAt(c++, _c.setHex(col));
   }
   T.mesh.count = c; T.mesh.instanceMatrix.needsUpdate = true; if (T.mesh.instanceColor) T.mesh.instanceColor.needsUpdate = true;

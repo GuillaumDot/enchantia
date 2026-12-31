@@ -117,7 +117,7 @@ body.diorama .hud-hint { left: calc(var(--pad-l) + 150px); right: auto; transfor
 .inv-grid.kg.over { border-color: var(--blood-hi); box-shadow: inset 0 0 18px rgba(216,67,44,.35); }
 .ms { text-transform: none; } /* jalons écrits en français : pas de majuscule à chaque mot */
 /* Liens : prénom sans cadre au-dessus de la tête (inconnu : l'icône seule), parole sur un fondu léger, têtes vivantes, Livre des Liens */
-body .ia-tag.np { border: 0; background: none; box-shadow: none; padding: 0 6px 2px; opacity: 1; font: 16px/1.1 var(--fell); letter-spacing: .02em; color: #f1dfb6; text-shadow: 0 1px 2px #000, 0 0 8px #000, 0 0 14px rgba(0,0,0,.6); }
+body .ia-tag.np, body .ia-tag.be { border: 0; background: none; box-shadow: none; padding: 0 6px 2px; opacity: 1; font: 16px/1.1 var(--fell); letter-spacing: .02em; color: #f1dfb6; text-shadow: 0 1px 2px #000, 0 0 8px #000, 0 0 14px rgba(0,0,0,.6); }
 body .ia-tag.np i { margin: 0; color: inherit; font-size: 18px; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.8); }
 body .ia-tag.np.foe, .bark .bk-n.foe, .bd-card.foe .bd-name { color: #f2876a; } body .ia-tag.np.ally, .bark .bk-n.ally, .bd-card.ally .bd-name { color: #bfe39a; }
 /* La bulle, discrète : pas de cadre, un voile léger aux bords fondus (il porte le texte sur la neige, il ne se voit pas de nuit), un trait fin vers la
@@ -127,15 +127,27 @@ body .ia-tag.np.foe, .bark .bk-n.foe, .bd-card.foe .bd-name { color: #f2876a; } 
 .bark.by { --bl: rgba(217,207,189,.34); } .bark.hot { --bk: rgba(48,12,8,.34); --bl: rgba(255,165,140,.6); }
 .bk-w { position: relative; }
 .bk-c { margin: 3px; padding: 1px 6px 2px; border-radius: 8px; background: var(--bk); box-shadow: 0 0 7px 3px var(--bk); text-align: center; text-shadow: 0 0 2px rgba(0,0,0,.9), 0 1px 2px rgba(0,0,0,.9); }
-.bark .bk-t { display: block; margin: 0 auto; font: 13px/1.3 Georgia, serif; color: #f3ead8; text-wrap: balance; overflow-wrap: break-word; }
+.bark .bk-t { display: block; margin: 0 auto; font: 12px/1.3 Georgia, serif; color: #f3ead8; text-wrap: balance; overflow-wrap: break-word; }
 .bark.by .bk-t { color: #d9cfbd; } .bark.hot .bk-t { color: #ffb8a2; } .bark.low .bk-t { font-style: italic; color: #c9bea9; }
-.bark .bk-n { display: block; font: 12px/1.15 var(--fell); letter-spacing: .03em; color: #d9bb7a; } .bark .bk-n:empty, .bark .bk-n[hidden] { display: none; }
+.bark .bk-n { display: block; font: 11px/1.15 var(--fell); letter-spacing: .03em; color: #d9bb7a; } .bark .bk-n:empty, .bark .bk-n[hidden] { display: none; }
 .bk-l { position: absolute; left: 0; top: -1.5px; width: 10px; height: 3px; transform-origin: 0 50%; background: var(--bl); clip-path: polygon(0 0, 100% 50%, 0 100%); } /* le trait vers celui qui parle */
 @media (prefers-reduced-motion: no-preference) { .bk-w.in { animation: bkIn .25s ease-out; } @keyframes bkIn { from { transform: translateY(3px); } } }
 .dlg-face { display: inline-block; width: 30px; height: 30px; flex: none; border-radius: 50%; background: #2a1f15 center / cover; border: 1.5px solid var(--gold, #c9a45c); box-shadow: 0 1px 6px #000; }
 /* Pendant un dialogue : l'interface s'efface, la scène et la parole restent. Rien n'est caché : un toucher la rend nette. */
 body.talking #hud > :not(.hud-toast) { opacity: .15; transition: opacity .35s; } body.talking #hud > :active { opacity: 1; }
 body.talking .joy-ctx { opacity: 0; }
+/* Rien ne se recouvre : en dialogue, les boutons et le portrait s'effacent tout à fait (la réplique se pose près d'eux) et l'annonce descend au bas de la bande
+   libre (--dlg-l : bord gauche de la colonne, posé par dlg_spot.js), loin du visage où se pose la réplique ; sous les ordres à l'escouade, les boutons d'action et l'indice se retirent. */
+body.talking #hud .hud-seal, body.talking #hud .hud-cluster, body.talking #hud .hud-left, body.talking #hud .hud-hero, body.talking #hud .hud-minimap { opacity: 0 !important; }
+body.talking #toast, body.talking .hud-toast { top: auto; bottom: calc(var(--pad-b) + 8px); left: calc(var(--dlg-l, 100vw) / 2); max-width: min(60vw, 480px, calc(var(--dlg-l, 100vw) - 190px)); }
+body.talking:has(.hud-toast.on) .dlg-say:not(.pin) { margin-bottom: 54px; }
+body:has(.sq-panel:not([hidden])) #hud .hud-cluster, body:has(.sq-panel:not([hidden])) #hud .hud-hint { visibility: hidden; }
+/* Le lieu où se tient le héros, à droite de l'heure (here.js) : un nom, sans cadre, hors du bandeau (la boussole ne bouge pas quand il change) ;
+   il s'arrête avant le Sceau. Un nom neuf s'allume un instant : c'est toute l'annonce. */
+.hud-here { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 8px; max-width: calc(50vw - 50% - var(--pad-r) - 84px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 13px/1.25 var(--fell); letter-spacing: .03em; color: #e6d6ae; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.85); pointer-events: none; }
+.hud-here:empty { display: none; } body.diorama .hud-here { margin-left: -24px; max-width: calc(50vw - 50% - var(--pad-r) - 52px); }
+@media (prefers-reduced-motion: no-preference) { .hud-here.in { animation: hereIn 2.8s ease-out; } @keyframes hereIn { 0% { opacity: 0; color: #ffe9a8; } 20%, 60% { opacity: 1; color: #ffe9a8; } } }
 .hud-portrait.live .pp-face { background-size: cover; }
 .bd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; align-content: start; }
 .bd-card { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 9px 11px; border: 1px solid rgba(201,164,92,.28); border-radius: 6px; background: var(--tx-cuir, none) 0 0 / 128px, linear-gradient(#211810, #150f0a); background-blend-mode: soft-light, normal; }

@@ -1,5 +1,6 @@
 // www/src/gfx_atmos.js — Atmosphère de chaque pays (zone_air.js) : poussière/feuilles/flocons + lucioles/braises/spores (GPU, 0 calcul CPU par particule),
 // nappes de brume au sol, puits de lumière (Tier 2). 4 draw calls max, aucune allocation par frame.
+import { FLAME } from './flame_light.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { GLOBAL_UNIFORMS } from './gfx_materials.js';
 import { airOf } from './zone_air.js';
@@ -7,13 +8,13 @@ import { airOf } from './zone_air.js';
 const COUNT = [110, 180, 260], MIST = 18, RAYS = 6, R = 22, H = 11;
 const PVS = `#include <fog_pars_vertex>
 attribute vec4 aSeed; uniform float uH, uScale, uTime, uSize, uFall, uSwirl, uDens, uGlow, uLeaf; uniform vec3 uFocus, uFires[4]; uniform vec2 uWind;
-varying float vA, vRot, vSd; varying vec3 vWP;
+varying float vA, vRot, vSd, vF; varying vec3 vWP;
 void main() {
-  vec4 s = aSeed; float on = step(s.w, uDens); vec3 p;
+  vec4 s = aSeed; vF = 0.; float on = step(s.w, uDens); vec3 p;
   if (uGlow > .5 && s.w < .22) { // braises / étincelles autour des 4 feux les plus proches
     vec3 f = uFires[int(mod(s.x * 37., 4.))]; float t = fract(s.z + uTime * (.35 + s.y * .4));
-    p = f + vec3((s.x - .5) * .7 + sin(uTime * 3. + s.y * 9.) * .25 * t, t * 3.2, (s.y - .5) * .7 + cos(uTime * 2.6 + s.x * 7.) * .25 * t);
-    on = step(.5, f.y + 50.) * (1. - t); }
+    p = f + vec3((s.x - .5) * .5 + sin(uTime * 3. + s.y * 9.) * .3 * t, .2 + t * (1.6 + s.y * 1.4), (s.y - .5) * .5 + cos(uTime * 2.6 + s.x * 7.) * .3 * t);
+    on = step(.5, f.y + 50.) * (1. - t) * (1. - t); vF = 1.; } // étincelle : petite, orange, vite éteinte (elle sortait en gros halo blanc, de la taille et de la teinte des lucioles)
   else {
     p = vec3(s.x * 2. * ${R}. - ${R}., 0., s.y * 2. * ${R}. - ${R}.);
     p.y = mod(s.z * uH - uTime * uFall, uH);
@@ -25,17 +26,17 @@ void main() {
   }
   vA = max(on, 0.); vRot = uTime * (1. + s.x * 2.) * uLeaf + s.y * 6.28; vSd = s.x; vWP = p;
   vec4 mvPosition = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mvPosition;
-  gl_PointSize = uSize * (.6 + s.y * .8) * uScale / -mvPosition.z;
+  gl_PointSize = (vF > .5 ? .07 : uSize) * (.6 + s.y * .8) * uScale / -mvPosition.z;
   #include <fog_vertex>
 }`;
-const PFS = `uniform vec3 uCol; uniform float uGlow, uLeaf, uLit, uOpacity; varying float vA, vRot, vSd; varying vec3 vWP;
+const PFS = `uniform vec3 uCol; uniform float uGlow, uLeaf, uLit, uOpacity; varying float vA, vRot, vSd, vF; varying vec3 vWP;
 #include <common>
 #include <fog_pars_fragment>
 void main() {
   vec2 d = gl_PointCoord - .5; float a;
   if (uLeaf > .5) { float c = cos(vRot), sn = sin(vRot); d = mat2(c, -sn, sn, c) * d; d.y *= 1. + .8 * abs(sin(vRot * .7)); a = smoothstep(.4, .28, length(d * vec2(1.9, 1.))); }
-  else a = smoothstep(.5, 0., length(d)); a = uGlow > .5 ? a * a * a + a * .3 : a;
-  vec3 col = uCol * (uGlow > .5 ? 4. : uLit) * (.8 + .4 * vSd);
+  else a = smoothstep(.5, 0., length(d)); a = vF > .5 ? a * a : uGlow > .5 ? a * a * a + a * .3 : a;
+  vec3 col = vF > .5 ? mix(vec3(.75, .16, .03), vec3(1., .62, .24), vA) * 1.5 : uCol * (uGlow > .5 ? 4. : uLit) * (.8 + .4 * vSd);
   gl_FragColor = vec4(col, a * vA * uOpacity);
   #include <fog_fragment>
 }`;
@@ -121,7 +122,7 @@ export function stepAtmos(ctx, s, zone, dt) { // appelé par updateLighting (0 a
   const G = zp.g, gTarget = (G[3] + (G[4] - G[3]) * night) * (wet ? 0.3 : 1) * (1 - winter * 0.7) * indoor;
   A.k.gD += (gTarget - A.k.gD) * k; gu.uDens.value = Math.max(A.k.gD, ctx.fireCount ? 0.24 : 0); // braises des feux toujours actives
   A.cg.lerp(_c.setHex(G[0]), k); gu.uCol.value.copy(A.cg); gu.uSize.value = G[1]; gu.uFall.value = -G[2]; gu.uH.value = G[2] > 0.5 ? 8 : 3.5; gu.uSwirl.value = 0.8; // lucioles basses, braises hautes
-  for (let i = 0; i < 4; i++) { const p = L && L.points[i + 1]; if (p && p.intensity > 0 && p.visible) A.fires[i].set(p.position.x, p.position.y - 1, p.position.z); else A.fires[i].set(0, -99, 0); }
+  for (let i = 0; i < 4; i++) { const p = L && L.points[i + 1]; if (p && p.intensity > 0 && p.visible) A.fires[i].set(p.position.x, p.position.y - FLAME.rise, p.position.z); else A.fires[i].set(0, -99, 0); }
   // brume au sol : marais, aube, nuit, pluie
   A.k.mist += ((zp.mist * (0.55 + dawn * 0.8 + night * 0.4) + (wet ? 0.35 : 0)) * indoor + ((L && L.mist) || 0) * 1.4 - A.k.mist) * k;
   const mu = A.mist.material.uniforms; mu.uMist.value = A.k.mist; mu.uCol.value.copy(ctx.scene.fog.color).multiplyScalar(1.3).lerp(_c.setRGB(0.55, 0.6, 0.66), 0.2 + 0.2 * night); // brume éclairée (lune la nuit)
