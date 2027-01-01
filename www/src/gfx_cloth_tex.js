@@ -111,7 +111,8 @@ void hmTap(int c, vec2 uv, vec2 gx, vec2 gy, bool full, out vec3 al, out vec3 nr
   if (full) { nr = textureGrad(uHmNrm, uvA, gx, gy).rgb; orm = textureGrad(uHmOrm, uvA, gx, gy).rgb; } else { nr = vec3(.5, .5, 1.); orm = vec3(1., .5, 0.); }
 }
 `;
-// Dans ALBEDO, juste après c_col (avant les motifs). Dérivées prises hors des branches ; la couture de l'angle (dos) est recousue.
+// Dans ALBEDO, juste après c_col (avant les motifs). h_s : grain de peau des corps sculptés, adouci (homme 0,4, femme 0,3, enfant 0,2) : entier, il dessinait une barbe de trois jours à tous.
+// Dérivées prises hors des branches ; la couture de l'angle (dos) est recousue.
 export const HM_ALBEDO = /* glsl */`
 vec2 h_b = vec2(c_a * .22, vBP.y), h_gx = dFdx(h_b), h_gy = dFdy(h_b), h_tx = dFdx(vBP.xz), h_ty = dFdy(vBP.xz), h_fx = dFdx(vFuv), h_fy = dFdy(vFuv);
 h_gx.x -= 1.3823 * sign(h_gx.x) * step(.6911, abs(h_gx.x)); h_gy.x -= 1.3823 * sign(h_gy.x) * step(.6911, abs(h_gy.x));
@@ -120,7 +121,8 @@ if (h_on > .5) { int h_c = c_skin > .5 ? 0 : clamp(int(vCell + .5), 0, 15); floa
   vec3 h_a1, h_n1, h_o1, h_a2 = vec3(.5), h_n2 = h_n, h_o2 = h_orm;
   hmTap(h_c, h_b * h_t, h_gx * h_t, h_gy * h_t, h_full, h_a1, h_n1, h_o1);
   if (h_w > 0.) hmTap(h_c, vBP.xz * h_t, h_tx * h_t, h_ty * h_t, h_full, h_a2, h_n2, h_o2);
-  c_col *= mix(h_a1, h_a2, h_w) * 2.; h_n = mix(h_n1, h_n2, h_w); h_orm = mix(h_o1, h_o2, h_w);
+  float h_s = c_skin > .5 && uFg[3].w > 1.5 ? .1 + .3 * uFg[3].x : 1.;
+  c_col *= mix(vec3(1.), mix(h_a1, h_a2, h_w) * 2., h_s); h_n = mix(vec3(.5, .5, 1.), mix(h_n1, h_n2, h_w), h_s); h_orm = mix(vec3(1., .5, 0.), mix(h_o1, h_o2, h_w), vec3(h_s, 1., 1.));
   if (h_full) c_col *= mix(1., h_orm.r, .6); }
 ` + FACE_GLSL;
 export const HM_ROUGH = 'if (h_on > .5 && h_full) roughnessFactor = mix(roughnessFactor, h_orm.g, .7);\nroughnessFactor = mix(roughnessFactor, .15, h_eye);\n';
