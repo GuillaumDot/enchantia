@@ -119,7 +119,7 @@ def played(o):
 def go(o):
     say('titre', o)
     if A.tap == 'resume': return tap(TITLE, lambda: until(lambda o: o.get('repos'), lambda o: (say('partie retrouvée', o), later(2, lambda: tap("document.getElementById('rest-go')", lambda: until(lambda o: o.get('partie'), played), A.fake)))), A.fake)
-    tap(TITLE, lambda: until(lambda o: o.get('volet'), lambda o: (say('rêve', o), later(2, lambda: tap("document.querySelector('.dr-way')", lambda: later(4, lambda: tap("document.querySelector('.dr-skip')", lambda: until(lambda o: o.get('partie'), played), A.fake)), A.fake)))), A.fake)
+    tap(TITLE, lambda: until(lambda o: o.get('volet'), lambda o: (say('rêve', o), later(2, lambda: tap("document.querySelector('.dr-go')", lambda: until(lambda o: o.get('partie'), played), A.fake)))), A.fake)
 def loaded(v, ev):
     if ev != WebKit2.LoadEvent.FINISHED or getattr(loaded, 'n', 0) >= (2 if A.tap == 'resume' else 1): return
     loaded.n = getattr(loaded, 'n', 0) + 1

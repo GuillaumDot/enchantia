@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// tools/pw/debut.mjs — Le début de partie, geste par geste, dans la vraie page (Chromium) : titre, premier toucher, rêve (façonner, visions,
+// tools/pw/debut.mjs — Le début de partie, geste par geste, dans la vraie page (Chromium) : titre, premier toucher, rêve (façonner,
 // chute), réveil couché dans la scène, puis fermeture et reprise (dormeurs, Reprendre). Une capture par étape, et des mesures : d'où vient
 // le monde (Worker ou fil principal, ms), heure, saison et temps du réveil, ce que porte le héros, heure retenue pendant la reprise.
-//   node tools/pw/debut.mjs /tmp/debut [--seed 7] [--dpr 1] [--size 844x390] [--way drift|mix|all] [--kind slum|wolf|… (lieu choisi, --way all)]
-//        [--when hiver,nuit (saison, heure choisies)] [--stop reve (s'arrêter avant la chute)] [--resume (jusqu'à la reprise)] [--save (attendre l'écriture)]
+//   node tools/pw/debut.mjs /tmp/debut [--seed 7] [--dpr 1] [--size 844x390] [--kind slum|wolf|… (réveil imposé ; sans lui, tiré au sort comme pour le joueur)]
+//        [--when 2,3 (saison 0 à 2, heure 0 à 3 imposées : dream_core SEASONS, HOURS)] [--stop reve (s'arrêter avant la chute)] [--resume (jusqu'à la reprise)] [--save (attendre l'écriture)]
 //        [--wake (rien n'est dessiné avant le réveil, tout ensuite : pour regarder un réveil en une minute ou deux)]
 //        [--nodraw (dessins comptés mais pas faits : dix fois plus vite, pour les mesures seules)] [--init "js" (posé avant le jeu)]
 //        [--eval "js" (app, s, ctx) joué juste avant de quitter]
@@ -12,7 +12,7 @@ import path from 'path';
 import { launch, serve, shot, sleep, run } from './lib.mjs';
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; }, out = argv[0] && !argv[0].startsWith('--') ? argv[0] : '/tmp/debut';
-const [w, h] = opt('--size', '844x390').split('x').map(Number), seed = +opt('--seed', 7), kind = opt('--kind', ''), when = opt('--when', '').split(',').filter(Boolean), way = opt('--way', kind || when.length ? 'all' : 'drift'); fs.mkdirSync(out, { recursive: true });
+const [w, h] = opt('--size', '844x390').split('x').map(Number), seed = +opt('--seed', 7), kind = opt('--kind', ''), when = opt('--when', '').split(',').filter(Boolean); fs.mkdirSync(out, { recursive: true });
 const g = await launch({ w, h, dpr: +opt('--dpr', 1) }), { page } = g, t0 = Date.now(), log = (k, v) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)} s  ${k}${v === undefined ? '' : ' : ' + (typeof v === 'string' ? v : JSON.stringify(v))}`);
 const snap = async (k) => log('capture', await shot(page, path.join(out, k + '.png')));
 const ready = async () => { await page.waitForFunction(() => { const t = document.getElementById('touch'); return t && !t.hidden; }, null, { timeout: 90000, polling: 50 }); await page.evaluate(() => import('./src/main.js').then((m) => { window.__app = m.appState; })); };
@@ -23,15 +23,10 @@ try {
   if (opt('--init')) await page.addInitScript(opt('--init'));
   await serve(page, opt('--root') || undefined);
   await page.goto('http://g/index.html'); await ready(); await snap('1_titre'); log('titre', await page.evaluate(() => document.getElementById('welcome').innerText.replace(/\s+/g, ' ').trim()));
-  await page.touchscreen.tap(w / 2, h * 0.7); await page.waitForFunction(() => document.querySelector('.dr-way'), null, { timeout: 120000 }); const tap = (q) => page.evaluate((q) => { const b = [...document.querySelectorAll(q)].find((x) => !x.disabled && !x.hidden); if (!b) throw new Error('bouton introuvable : ' + q); b.click(); }, q);
-  await sleep(9000); await snap('2_brume'); await tap(`.dr-way[data-way="${way}"]`);
-  if (way !== 'drift') {
-    await sleep(4000); await snap('3_facon'); for (const q of ['.dr-sw[data-k="hairCol"][data-v="5"]', '.dr-a[data-k="hair"][data-v="long"]', '.dr-s[data-s="skin"]', '.dr-sw[data-k="skin"][data-v="3"]', '.dr-dice']) await tap(q); await sleep(5000); await snap('4_visage');
-    const say = async (k, re) => { await tap(`.dr-w[data-w="${k}"]`); await page.evaluate(([k, re]) => { const b = [...document.querySelectorAll(`.dr-strip [data-k="${k}"]`)].find((x) => x.dataset.v === re || new RegExp(re, 'i').test(x.textContent)); if (!b) throw new Error('réponse introuvable : ' + re); b.click(); }, [k, re]); };
-    if (kind) await say('life', kind); if (when[0]) await say('season', when[0]); if (when[1]) await say('hour', when[1]); await sleep(1500); await snap('5_passe'); if (way === 'mix' || opt('--stop') !== 'reve') await tap('.dr-go');
-  }
-  if (way !== 'all') for (let i = 0; i < 3; i++) { await page.waitForFunction(() => document.querySelector('.dr-omen'), null, { timeout: 120000 }); await sleep(3500); await snap('6_vision' + (i + 1)); log('vision (images dessinées : ' + (await run(page, 'ctx.dream.n')) + ')', await page.evaluate(() => [...document.querySelectorAll('.dr-omen')].map((b) => b.textContent))); if (i === 2 && opt('--stop') === 'reve') break; await tap(`.dr-omen[data-o="${(seed >> i) & 1}"]`); await page.waitForFunction(() => !document.querySelector('.dr-omen'), null, { timeout: 60000 }).catch(() => {}); }
-  if (opt('--stop') === 'reve') throw 0;
+  await page.touchscreen.tap(w / 2, h * 0.7); await page.waitForFunction(() => document.querySelector('.dr-go'), null, { timeout: 120000 }); const tap = (q) => page.evaluate((q) => { const b = [...document.querySelectorAll(q)].find((x) => !x.disabled && !x.hidden); if (!b) throw new Error('bouton introuvable : ' + q); b.click(); }, q);
+  await sleep(6000); await snap('2_brume'); await page.evaluate(([kind, when]) => { const f = document.querySelector('.dr').fate; if (kind) f.life = kind; if (when[0]) f.season = +when[0]; if (when[1]) f.hour = +when[1]; }, [kind, when]);
+  for (const q of ['.dr-sw[data-k="hairCol"][data-v="5"]', '.dr-a[data-k="hair"][data-v="long"]', '.dr-s[data-s="temper"]', '.dr-a[data-k="temper"][data-v="3"]', '.dr-dice']) await tap(q); await sleep(4000); await snap('3_facon'); log('ce qui se choisit', await page.evaluate(() => [...document.querySelectorAll('.dr-s')].map((b) => b.textContent)));
+  if (opt('--stop') === 'reve') throw 0; await tap('.dr-go');
   await page.waitForFunction(() => document.querySelector('.dr.dark'), null, { timeout: 60000 }); await sleep(700); await snap('7_chute'); log('dans le noir', await page.evaluate(() => (document.querySelector('.dr-line') || {}).textContent));
   await page.waitForFunction(() => window.__app.running && document.getElementById('wake') && !document.getElementById('welcome'), null, { timeout: 240000 }); if (argv.includes('--wake')) await page.evaluate(() => { window.__draw = 1; }); log('monde', await page.evaluate(() => import('./src/world_gen.js').then((m) => m.makeWorld.last)));
   log('réveil', await run(page, '({ kind: s.start.kind, fate: s.start.fate, mark: s.start.mark, at: [s.start.x, s.start.y], h: Math.floor(s.minute / 60) + "h" + s.minute % 60, jour: s.day, saison: s.season, temps: s.weather, pnj: s.npcCount })'));
