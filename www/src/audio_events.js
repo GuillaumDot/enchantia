@@ -5,7 +5,7 @@
 // interface : fenêtre, tiroir, fouille, dialogue, annonce, refus ; nouvelle quête, changement de posture.
 import { getNpc } from './state.js';
 import { COOKING_MATRIX } from './data_gear.js';
-import { cryAt } from './audio_fx.js';
+import { cryAt } from './audio_fx.js'; import { ambTo } from './audio_ear.js';
 import { REAL } from './audio_files.js';
 
 const N = {}, HEAR2 = 26 * 26, METAL = /sword|axe|mace|dagger|spear|mail|plate|helm|shield|iron|steel|hammer|pick|sickle|knife/;
@@ -96,7 +96,7 @@ export function feedSoundEvents(app, ev, P) { // événements du cœur, après a
       case 'rout': if (near(m) && cryAt(s, e.idx, 'fear', m, 0.7, P)) k++; break;
       case 'combat_start': P.playUi('syn_sting'); k++; break;
       case 'turn': if (e.player) { P.playUi('syn_turn'); k++; } break;
-      case 'crafted': { if (e.out === 'hidebag' && e.idx !== s.playerIdx && !near(m)) break; const key = craftSound(e.out); if (key) { P.playUi(key); k++; } break; }
+      case 'crafted': { const key = craftSound(e.out); if (!key) break; if (mine || e.idx === undefined) P.playUi(key); else if (near(m)) P.playAt(key, m.position.x, 1, m.position.z, 0.7); else break; k++; break; } // l'ouvrage d'un autre : là où il est, si on est à portée
       case 'intent': if (e.ok && (e.type === 'tavern' || e.type === 'drink')) { P.playUi(e.type === 'tavern' ? 'syn_mug' : 'syn_drink'); k++; } else if (e.ok && (e.type === 'heal' || e.type === 'act')) { P.playUi('syn_bandage'); k++; } break;
       default:
     }
@@ -135,7 +135,7 @@ function pollUi(P) { // fenêtres, tiroir, fouille, dialogue : son d'ouverture /
 export function stepSoundPoll(app, P, p) { // 4 Hz (audio.js) : nouvelle quête, posture du héros, état de l'interface, répliques du dialogue
   const s = app.state, q = s.quests ? s.quests.length : 0, D = app.dlg, line = D && D.src ? D.full || '' : '';
   if (line !== U.line) { U.line = line; if (!line && P.hush && U.who >= 0) P.hush(U.who); U.who = line ? D.idx : -1; if (line && D.idx >= 0 && P.say) P.say(D.idx, line, 'auto', { cut: true }); } // chaque réplique est dite à la voix du PNJ, il se tait quand on la passe ou qu'on ferme
-  if (U.A && U.A.amb && U.A.ctx && !!line !== U.duck) { U.duck = !!line; U.A.amb.gain.setTargetAtTime(line ? 0.28 : 0.5, U.A.ctx.currentTime, 0.5); } // on baisse le monde pour écouter
+  if (U.A && U.A.ctx && !!line !== U.duck) { U.duck = !!line; ambTo(U.A, 'talk', !!line); } // on baisse le monde pour écouter
   if (U.q >= 0 && q > U.q) P.playUi('syn_quest_new');
   U.q = q;
   if (U.post >= 0 && p.posture !== U.post) P.playUi('syn_equip_cloth', 0.5);

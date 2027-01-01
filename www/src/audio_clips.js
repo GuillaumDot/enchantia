@@ -80,7 +80,7 @@ export function beastCue(st, R, a, shake, thr, now, kind) {
 const ST = new WeakMap(), BEAST = new WeakMap(), FAR2 = 28 * 28;
 export function wireClipSounds(app, A, P, step) {
   const now = () => (A.ctx ? A.ctx.currentTime : 0);
-  const near = (m) => m && m.userData.lodNear !== false && A.ctx && A.ctx.state === 'running' && (m.position.x - (A.lx || 0)) ** 2 + (m.position.z - (A.lz || 0)) ** 2 < FAR2;
+  const near = (m) => m && (m.userData.lodNear !== false || m.userData.unseen) && A.ctx && A.ctx.state === 'running' && (m.position.x - (A.lx || 0)) ** 2 + (m.position.z - (A.lz || 0)) ** 2 < FAR2;
   const wait = (m, k, cd) => { let w = ST.get(m); if (!w) ST.set(m, (w = {})); const t = now(); if (t < (w[k] || 0)) return true; w[k] = t + cd; return false; };
   let pre = false;
   TOUCH.sound = (name, m, clip) => {

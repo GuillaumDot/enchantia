@@ -101,7 +101,7 @@ const EXPORTS = {
   threat: 'SIGHT THREAT ST isThreat detectionRadius threatReach threatOf stepThreats pickAttackTarget firstStrike', threat_fx: 'feedThreatFx stepThreatFx', ui_attack: 'doAttack quickItem cycleQuick doUse initAttackUi stepAttackUi',
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
   herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
-  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey feedAudioFx wireAudioFx sayFx cryAt',
+  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience lifeAt', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey feedAudioFx wireAudioFx sayFx cryAt',
   quest_data: 'QUEST_KINDS CHAINS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey ledByAlpha', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
@@ -218,7 +218,7 @@ Object.assign(EXPORTS, {
   voice_mimic: 'VOWELS LEVELS MIMICS mimicFor babbleOf voiceFrom voiceOf EMOTE',
   music_inst: 'INST STINGS',
   music_combat: 'MUS startCombatMusic stopCombatMusic stepCombatMusic',
-  audio_space: 'SP buildIR installReverb setSpaceEnv spatialIn moveSpatial stepSpace',
+  audio_space: 'SP buildIR installReverb setSpaceEnv spatialIn moveSpatial stepSpace audible',
   audio_voice: 'speak say hush cry followVoices',
   audio_nature: 'NATURE NATURE_PLAY stepNature',
   audio_mat: 'MATS matOf surfaceOf objectSound gearRattle',
@@ -950,7 +950,7 @@ CORE.push('heard'); ALL.push('heard', 'vfx_heard', 'audio_ear');
 Object.assign(EXPORTS, {
   heard: 'HEARD heardKind heardRange heardStrength heardOut heardMix heardShown',
   vfx_heard: 'createHeardVfx onSoundHeard stepHeardVfx',
-  audio_ear: 'createEar stepEar' });
+  audio_ear: 'createEar stepEar EAR_MIX ambTo' });
 // <<< ondes sonores
 // >>> heure et ouvrage : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('work_clock'); ALL.push('work_clock');
@@ -2043,6 +2043,11 @@ ALL.push('item_pack');
 Object.assign(EXPORTS, {
   item_pack: 'itemPack' });
 // <<< objets modelés
+// >>> ouïe du héros : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('hearing'); ALL.push('hearing');
+Object.assign(EXPORTS, {
+  hearing: 'HEARING soundPath outdoors coverAt heroHears' });
+// <<< ouïe du héros
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -14842,7 +14847,7 @@ await test('Refonte v22 : matières peintes des PNJ (atlas hm_*, visages), sons 
   // clés : armes, portée, lits (les cris des bêtes et les voix : tests voix des êtres)
   assert(E5.hitOf('mace_iron') === 'hit_mace' && E5.hitOf('sword_long') === 'hit_blade' && E5.swingOf('hatchet')[0] === 'swing_axe' && E5.weaponFam('bow_long') === 'bow' && E5.hitOf('fists') === 'hit' && E5.beastBlowOf('bear')[1] === 'claw', 'armes, griffe');
   assert(E5.shapeOf('beast_bear_attack')[0] === 4 && E5.shapeOf('beast_fox_idle')[0] === 2.5 && E5.shapeOf('vo_pain_m')[0] === 2 && E5.shapeOf('step_grass')[1] === 1.3 && E5.shapeOf('hit')[0] === 2.5, 'portée par famille');
-  assert(E5.placeBed(2, true, '')[0] === 'amb_sur_night' && E5.placeBed(5, true, '')[0] === 'amb_sur_mountain' && E5.placeBed(1, false, 'tavern')[1] === 1 && E5.crowdBed('market', 1, 8)[1] === 0.25 && E5.thunderKey(1) === 'amb_thunder_near', 'lits, tonnerre');
+  assert([1, 2, 4, 5].every((z) => E5.placeBed(z, true, '') === null && E5.placeBed(z, false, '') === null) && E5.placeBed(1, false, 'tavern')[1] === 1 && E5.crowdBed('market', 1, 8)[1] === 0.18 && E5.crowdBed('market', 1, 0) === null && E5.thunderKey(1) === 'amb_thunder_near', 'lits, tonnerre');
   for (const k in E5.EAV5_LOOPS) assert(AF.LOOP_LEN[k] === 20, 'boucle ' + k);
   // lits stéréo : pas décodés -> demandés, la boucle de main continue ; décodés -> fondus, 3 au plus (la foule cède)
   const prm = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime(v) { this.value = v; }, setTargetAtTime(v) { this.value = v; }, cancelScheduledValues() {} });
@@ -14853,7 +14858,7 @@ await test('Refonte v22 : matières peintes des PNJ (atlas hm_*, visages), sons 
   assert(!got.wind && !got.rain && loads.includes('./audio/amb_wind_gusts.mp3') && loads.includes('./audio/amb_rain_downpour.mp3'), 'pas décodés : demandés ' + loads.join(' '));
   for (const u of loads) buf.set(u, { duration: 20.6 });
   got = BD.stepBeds(A, o, 0.25);
-  assert(got.wind === 'amb_wind_gusts' && got.rain === 'amb_rain_downpour' && got.place === 'amb_sur_village' && !got.crowd && A.bed === got, 'décodés : ' + JSON.stringify(got));
+  assert(got.wind === 'amb_wind_gusts' && got.rain === 'amb_rain_downpour' && !got.place && A.bed === got, 'décodés : ' + JSON.stringify(got));
   // cris : les espèces proches se chargent d'avance ; plus vue depuis 60 s, une espèce est rendue
   const B = { buf: new Map(), load: (u) => B.buf.set(u, { duration: 1 }), bsp: new Map() }, wn = (await import(SRC + 'voice_banks.js')).BEASTS.wolf;
   const wm = { position: { x: 3, z: 0 }, userData: { beast: true, kind: 'wolf' } };
@@ -16630,8 +16635,12 @@ await test('Écoute : le héros ne saisit qu\'une conversation à la fois, celle
   s.weather = 3; assert(LI.reachOf(s) < R, 'l\'orage couvre les voix'); s.weather = 0;
   const p0 = getNpc(s, s.playerIdx, {}).bitFlags; setNpc(s, s.playerIdx, { bitFlags: p0 | FL.ASLEEP }); assert(LI.reachOf(s) === 0 && LI.caught(s, a, 'Au loup !', true) === '', 'endormi : rien'); setNpc(s, s.playerIdx, { bitFlags: p0 });
   // un mur entre eux
-  at(3); s.grid = M.grid.createChunkCache(5); for (let x = 45; x <= 58; x++) for (let y = 45; y <= 56; y++) M.grid.setCell(s.grid, x, y, 0); const open = LI.clarity(s, a), put = (v) => { for (let y = 45; y <= 56; y++) M.grid.setCell(s.grid, 51, y, v); };
-  put((1 << 20) | (1 << 10)); assert(open > 0 && LI.clarity(s, a) === open, 'un étal, une clôture ne gênent pas'); put((1 << 20) | (3 << 10)); assert(LI.clarity(s, a) < open, 'le mur étouffe : ' + [open, LI.clarity(s, a)]); s.grid = null;
+  const RM = M.interiors, free = (x0, y0) => { for (let x = x0 - 5; x <= x0 + 8; x++) for (let y = y0 - 5; y <= y0 + 6; y++) if (RM.roomAt(x, y)) return false; return true; }; let ox = 50; while (!free(ox, 50)) ox++; // dehors, loin de toute maison
+  s.grid = M.grid.createChunkCache(5); for (let x = ox - 5; x <= ox + 8; x++) for (let y = 45; y <= 56; y++) M.grid.setCell(s.grid, x, y, 0); const put = (v) => { for (let y = 45; y <= 56; y++) M.grid.setCell(s.grid, ox + 1, y, v); };
+  setNpc(s, s.playerIdx, { gridX: ox, gridY: 50 }); setNpc(s, a, { gridX: ox + 3, gridY: 50 }); const open = LI.clarity(s, a);
+  put((1 << 20) | (1 << 10)); assert(open > 0 && LI.clarity(s, a) === open, 'un étal, une clôture ne gênent pas'); put((1 << 20) | (3 << 10)); assert(LI.clarity(s, a) < open, 'le mur étouffe : ' + [open, LI.clarity(s, a)]);
+  const ho = RM.ROOMS.find((q) => RM.roomAt(q.in[0] - q.d[0], q.in[1] - q.d[1]) === q), say2 = (x, y, x2, y2) => { setNpc(s, s.playerIdx, { gridX: x, gridY: y }); setNpc(s, a, { gridX: x2, gridY: y2 }); return LI.clarity(s, a); }, [dx, dy] = ho.d; // la même maison : clair ; de la rue, porte fermée : bien moins
+  assert(say2(ho.in[0], ho.in[1], ho.in[0] - dx, ho.in[1] - dy) > say2(ho.in[0], ho.in[1], ho.out[0], ho.out[1]), 'de la rue, la porte étouffe'); setNpc(s, s.playerIdx, { gridX: 50, gridY: 50 }); s.grid = null;
   // une bulle sans file : adressée au héros ou à la ronde elle lui parvient ; dite à un autre, il faut l'écouter ; un cri passe toujours
   s = mk(92); const e = civ(s, 53, 50), f = civ(s, 53, 51), look = (x, y) => LI.lendEar(s, x, y, x, y, false);
   look(-1, 0); assert(LI.caught(s, e, 'Bonjour.') === 'Bonjour.' && LI.caught(s, e, 'Tu saignes.', false, s.playerIdx) === 'Tu saignes.' && LI.caught(s, e, 'Tu saignes.', false, f) === '' && LI.caught(s, e, 'À l\'assassin', true, f), 'à lui, à la ronde, à un autre, un cri');
@@ -16641,6 +16650,34 @@ await test('Écoute : le héros ne saisit qu\'une conversation à la fois, celle
   const sf = await src('said_fx'), nb = await src('npc_barks'), sc = await src('sim_core'); assert(/stepListen\(s\)/.test(sc) && /lendEar\(s/.test(sf) && /caught\(b\.s/.test(nb), 'branché : simulation, regard, bulles');
 });
 // <<< tests écoute
+// >>> tests ouïe du héros
+await test('Ouïe du héros : un bruit s\'entend selon la distance, les murs, la porte, l\'étage, la terre et la pluie ; rien de ce qui se passe ailleurs, aucune bête qui n\'existe pas', async () => {
+  const H = M.hearing, RM = M.interiors, D = M.doors, E5 = await import(SRC + 'audio_eav5.js'), FX = await import(SRC + 'audio_fx.js'), LC = await import(SRC + 'audio_loc.js'), MC = await import(SRC + 'audio_macro.js');
+  const s = createWorldState(7); s.grid = M.grid.createChunkCache(7); s.events = []; s.minute = 720; s.weather = 0;
+  const me = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = me; const put = (x, y) => setNpc(s, me, { gridX: x, gridY: y }), gain = (...a) => H.soundPath(s, ...a).gain;
+  // le trajet : salle, porte, étage, cave, sous terre
+  const r = RM.ROOMS.find((q) => q.levels && RM.roomAt.x(q, q.x, 1) !== q.x && RM.roomAt.x(q, q.x, -1) !== q.x && RM.roomAt(q.in[0] - q.d[0], q.in[1] - q.d[1]) === q && ![1, 2, 3, 4, 5].some((k) => RM.roomAt(q.out[0] + q.d[0] * k, q.out[1] + q.d[1] * k))), [ix, iy] = r.in, ox = r.out[0] + r.d[0], oy = r.out[1] + r.d[1];
+  D.setDoor(s, r.id, false, ix, iy); const same = gain(ix, iy, ix - r.d[0], iy - r.d[1]), shut = gain(ox, oy, ix, iy); D.setDoor(s, r.id, true, ix, iy); const open = gain(ox, oy, ix, iy); D.setDoor(s, r.id, false, ix, iy);
+  const up = gain(ix, iy, RM.roomAt.x(r, r.x, 1), r.y), cave = gain(ox, oy, RM.roomAt.x(r, r.x, -1), r.y);
+  assert(same === 1 && open < same && shut < open * 0.6 && up < 0.5 && cave < 0.1, 'même salle, porte ouverte, fermée, étage, cave vue de la rue : ' + [same, open, shut, up, cave].map((v) => v.toFixed(2)));
+  assert(gain(40, 52, -1300, 300) === 0, 'sous terre et au jour : rien ne passe'); assert(H.soundPath(s, ox, oy, ix, iy).hz < 1500 && Math.abs(gain(ix, iy, ox, oy) - shut) < 0.01, 'la porte fermée mange les aigus ; même règle dans les deux sens');
+  // le dehors vu de là où il se tient
+  const air = (x, y, c) => H.outdoors(s, x, y, c, {}).gain; assert(air(ox, oy) === 1 && air(ix, iy) < 0.35 && air(RM.roomAt.x(r, r.x, -1), r.y) < 0.1 && air(-1300, 300) === 0 && air(ox, oy, true) < 1, 'pluie et vent : rue, maison, cave, souterrain, porche : ' + [air(ox, oy), air(ix, iy), air(RM.roomAt.x(r, r.x, -1), r.y), air(-1300, 300), air(ox, oy, true)]);
+  // le héros : près, loin, sous la pluie, dans la pluie vue de la maison
+  const at = (k, loud = 0.5) => H.heroHears(s, ox + r.d[0] * k, oy + r.d[1] * k, loud).k; put(ox, oy); const clear = [1, 4, 9, 40].map((k) => at(k)); s.weather = 3; const storm = [1, 4, 9, 40].map((k) => at(k)), cv = H.coverAt(s, ox, oy), ci = H.coverAt(s, ix, iy); s.weather = 0;
+  assert(clear[0] > clear[1] && clear[1] > clear[2] && clear[3] === 0, 'plus loin, moins fort, puis rien : ' + clear); assert(storm.every((v, k) => v <= clear[k]) && storm[2] === 0 && storm[0] > 0 && ci < cv * 0.5, 'l\'orage couvre les bruits faibles, moins depuis la maison : ' + storm);
+  // un évènement sans corps près de lui ne sonne pas ; le même, à trois pas, sonne là où il est
+  const beast = spawn(s, { gridX: 300, gridY: 300, bitFlags: FL.ALIVE | FL.BEAST }); s.ext[beast] = { kind: 'sheep' }; const id = getNpc(s, beast, {}).entityId, got = [], meshes = new Map(), app = { state: s, ctx: { entityMeshes: meshes } };
+  const api = { playUi: (k) => got.push('ui ' + k), playAt: (k) => got.push('at ' + k), playVariant: (k, n, x) => got.push((x === undefined ? 'ui ' : 'at ') + k) }; FX.wireAudioFx(app, { ctx: { currentTime: 5, state: 'running' }, buf: new Map(), lx: 0, lz: 0 }, api);
+  for (const e of [{ t: 'death', idx: beast, by: -1 }, { t: 'crafted', idx: beast, out: 'bread' }, { t: 'trap', idx: beast, trap: 'snare' }]) FX.feedAudioFx(app, [e]); assert(!got.length, 'à l\'autre bout de l\'île, rien : ' + got);
+  meshes.set(id, { position: { x: 3, y: 0, z: 0 }, visible: true, userData: { entityId: id, faction: 2 } }); FX.feedAudioFx(app, [{ t: 'trap', idx: beast, trap: 'snare' }]); assert(got.length && got.every((q) => q.startsWith('at ')), 'à trois pas : là où il est ' + got);
+  // les boucles d'ambiance ne portent aucune bête que le monde ne montre pas (amb_sur_village bêlait) ; un lieu vide se tait ; le corbeau est un vrai corbeau
+  assert(!Object.keys(E5.EAV5_LOOPS).some((k) => /amb_sur_(village|forest|night|ruins|mountain)/.test(k)), 'boucles à fausses bêtes'); for (const f of ['audio', 'audio_beds', 'audio_loc', 'audio_eav5', 'audio_amb']) assert(!/amb_sur_(village|forest|night|ruins|mountain)|amb_z\d/.test(await src(f)), f + ' : boucle à fausses bêtes');
+  assert(LC.lifeAt(s, 300, 300, 'stable') === 0 && LC.lifeAt(s, 300, 300, 'tavern') === 0, 'écurie sans cheval, taverne sans personne'); s.ext[beast].kind = 'horse'; assert(LC.lifeAt(s, 300, 300, 'stable') === 1, 'un cheval à l\'écurie');
+  for (const k of [...Object.keys(M.voice_banks.BEASTS), ...Object.keys(M.fauna.FAUNA)]) if (!/^(sheep|goat|lamb)$/.test(k)) for (const st of ['idle', 'alert', 'attack', 'hurt']) assert(!/sheep|goat|chamois_idle/.test(M.beast_voice.cryKey(k, st) || ''), k + ' ne bêle pas : ' + M.beast_voice.cryKey(k, st));
+  const crow = () => MC.macroSource(s, 'crow', 560, 600, {}); assert(!crow(), 'pas de corbeau : pas de croassement'); s.ext[beast].kind = 'crow'; assert(crow(), 'un corbeau à vingt pas : il croasse de là');
+});
+// <<< tests ouïe du héros
 // >>> tests zones
 await test('Zones : 3 variantes par zone tirées de la graine, les 243 combinaisons, graine 7 = pays historique au profil neutre', () => {
   const Z = M.zone_canon, V = Z.variantOf, seen = new Set(), n = Z.ZONES.map(() => [0, 0, 0]);

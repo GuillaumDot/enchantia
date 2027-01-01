@@ -10,9 +10,10 @@
 // État transitoire s._ls (jamais sauvegardé). Sans rendu (cœur headless), pas de regard : il écoute la plus proche.
 import { MATH_CAPS } from './data_world.js';
 import { getNpc, hash2D } from './state.js';
-import { getCell } from './grid.js';
 import { sensesOf } from './perceive.js';
 import { hasLineOfSight } from './npc_sense.js';
+import { soundPath } from './hearing.js';
+import { roomAt } from './interiors.js';
 
 // words : cases où une oreille ordinaire comprend chaque mot d'une voix posée ; ear : [socle, part par point d'oreille] ; floor : au moins ;
 // side : tout contre, on suit sans regarder ; cone, keep : cosinus du regard pour prendre, pour garder le fil ; body : poids du corps
@@ -46,8 +47,9 @@ export function clarity(s, i, vol = 1) {
   if (d > LISTEN.words * 2 * vol) return 0; // l'oreille la plus fine ne va pas si loin : rien d'autre à calculer
   let r = reachOf(s, vol); if (d >= r) return 0;
   if (s.grid) {
-    const here = (getCell(s.grid, px, py) >> 23) & 1; if (s.rt && s.rt[i] && s.rt[i].in && !here) return 0; // rentré chez lui, le héros est dehors
-    if (here !== ((getCell(s.grid, nx, ny) >> 23) & 1)) r *= LISTEN.door; if (d < r && !hasLineOfSight(s, px, py, nx, ny)) r *= LISTEN.wall; // un étal, un tonneau, une clôture ne gênent pas
+    const here = roomAt(px, py); if (s.rt && s.rt[i] && s.rt[i].in && !here) return 0; // rentré chez lui, le héros est dehors
+    if (here || roomAt(nx, ny)) { const g = soundPath(s, px, py, nx, ny).gain; if (g < 0.95) r *= Math.max(LISTEN.wall, Math.sqrt(g) * LISTEN.door); } // dans la même salle, rien ne gêne ; une porte, un mur, un plancher (hearing.js) : les mots se perdent plus vite que le bruit
+    else if (!hasLineOfSight(s, px, py, nx, ny)) r *= LISTEN.wall; // un étal, un tonneau, une clôture ne gênent pas
     if (d >= r) return 0;
   }
   return Math.min(1, (r - d) / (r * LISTEN.edge));
