@@ -61,7 +61,7 @@ const r = await g.page.evaluate(async ([ONLY, WHO, COLS, CELL, DIST, FRONT, SKIN
   rd.outputColorSpace = THREE.SRGBColorSpace; (await import('/src/gfx_grade.js')).installGrade(rd); rd.toneMappingExposure = 0.9;
   const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xfff0d8, 0x3a3028, 2.2)); const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(2, 4, 5); scene.add(sun);
   const base = (sex) => NL.deriveNpcLook({ entityId: 11 + sex, bitFlags: 512, faction: 1, level: 3, ageLife: 3 }, { cls: 5, town: 0, sex });
-  await H.buildRiggedHuman(base(0), 0); await H.buildRiggedHuman({ ...base(1), sex: 1 }, 0); await new Promise((ok) => setTimeout(ok, 3000)); // visages peints chargés avant la planche
+  await H.buildRiggedHuman(base(0), 0); await H.buildRiggedHuman({ ...base(1), sex: 1 }, 0); for (const w of WHO) if (w[0] === 'c') await H.buildRiggedHuman({ ...base(0), age: 1, sex: w === 'cf' ? 1 : 0 }, 0); await new Promise((ok) => setTimeout(ok, 3000)); // visages peints chargés avant la planche
   const labels = [], errs = [], bodies = {};
   for (let q = 0; q < cells.length; q++) {
     const { w, k } = cells[q], sex = w === 'f' ? 1 : 0, kid = w === 'c' || w === 'cf';

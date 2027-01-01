@@ -2,7 +2,7 @@
 // vide : la main se ferme sur ce qu'elle tient vraiment (arme, outil, hampe à deux mains), en crochet sur une prise, en poing pour frapper, à plat
 // sous une charge, ouverte quand on parle avec les mains ; sinon elle pend, à demi fermée. Les orteils plient quand le talon se lève, la clavicule
 // monte avec le bras (sous une chemise seulement : l'habit cousu à 17 os ne la suivrait pas). Aucun clip n'anime ces os : rien ne se bat pour eux.
-// Un corps sans ces os (femme, enfant, vu de loin) n'est pas touché.
+// Un corps sans ces os (vu de loin, nourrisson) n'est pas touché.
 import * as THREE from '../vendor/three.module.min.js';
 
 // Par tenue : flexion des trois phalanges (degrés), ce que chaque doigt ajoute vers l'auriculaire, et les trois du pouce. k : vitesse (1/s) ;
@@ -26,9 +26,9 @@ export function handBones(root) { // os et repos de chaque côté, cherchés une
 const GLOVE = new WeakMap();
 handBones.glove = (o, body) => {
   if (!body.getObjectByName('Index1_L')) return null; let R = GLOVE.get(o.geometry); if (R) return R;
-  const bones = o.skeleton.bones.map((b) => b.name), inv = o.skeleton.boneInverses.slice(), skin = [], g = o.geometry.clone(), P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, n = P.count, I = new Uint16Array(n * 4), W = new Float32Array(n * 4);
-  body.traverse((m) => { if (!/^Mesh_Arm[LR]$/.test(m.name) || !m.isSkinnedMesh) return; const a = m.geometry.attributes, K = m.skeleton.bones.map((b, j) => { if (!/^(Hand|LowerArm|Index|Middle|Ring|Pinky|Thumb)/.test(b.name)) return -1; let q = bones.indexOf(b.name); if (q < 0) { q = bones.push(b.name) - 1; inv.push(m.skeleton.boneInverses[j]); } return q; });
-    for (let i = 0; i < a.position.count; i++) { const w = []; for (let c = 0; c < 4; c++) { const q = K[a.skinIndex.getComponent(i, c)], v = a.skinWeight.getComponent(i, c); if (q >= 0 && v > 0) w.push([q, v]); } if (w.some(([q]) => !/^LowerArm/.test(bones[q]))) skin.push([a.position.getX(i), a.position.getY(i), a.position.getZ(i), w]); } });
+  const bones = o.skeleton.bones.map((b) => b.name), inv = o.skeleton.boneInverses.slice(), skin = [], of = (L, B, n) => B[L.findIndex((q) => q === n)], g = o.geometry.clone(), P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, n = P.count, I = new Uint16Array(n * 4), W = new Float32Array(n * 4);
+  body.traverse((m) => { if (!/^Mesh_Arm[LR]$/.test(m.name) || !m.isSkinnedMesh) return; const a = m.geometry.attributes, ids = m.skeleton.bones.map((b) => b.name), H = 'Hand_' + m.name.slice(-1), fix = of(ids, m.skeleton.boneInverses, H).clone().invert().multiply(of(bones, inv, H)), back = fix.clone().invert(), K = m.skeleton.bones.map((b, j) => { if (!/^(Hand|LowerArm|Index|Middle|Ring|Pinky|Thumb)/.test(b.name)) return -1; let q = bones.indexOf(b.name); if (q < 0) { q = bones.push(b.name) - 1; inv.push(m.skeleton.boneInverses[j].clone().multiply(fix)); } return q; });
+    for (let i = 0; i < a.position.count; i++) { const w = []; for (let c = 0; c < 4; c++) { const q = K[a.skinIndex.getComponent(i, c)], v = a.skinWeight.getComponent(i, c); if (q >= 0 && v > 0) w.push([q, v]); } if (w.some(([q]) => !/^LowerArm/.test(bones[q]))) { _v.fromBufferAttribute(a.position, i).applyMatrix4(back); skin.push([_v.x, _v.y, _v.z, w]); } } }); // la peau de la main, dans le repère où le gant est cousu (fiche d'homme)
   for (let i = 0; i < n; i++) {
     let hand = 0; for (let c = 0; c < 4; c++) { I[i * 4 + c] = SI.getComponent(i, c); W[i * 4 + c] = SW.getComponent(i, c); if (/^Hand/.test(bones[I[i * 4 + c]])) hand += W[i * 4 + c]; } if (hand < 0.5) continue;
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i), best = []; for (const q of skin) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2 + (q[2] - z) ** 2; if (best.length < 4 || d < best[3][0]) { best.push([d, q[3]]); best.sort((a, b) => a[0] - b[0]); best.length = Math.min(best.length, 4); } }
@@ -36,7 +36,7 @@ handBones.glove = (o, body) => {
   }
   g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); GLOVE.set(o.geometry, (R = { geo: g, bones, inv })); return R;
 };
-handBones.glove.in = (L) => (L && L.gloves && L.tk && L.tk[2] ? Math.min(1, 0.003 / L.tk[2]) : 0); // dans un gant, la main rentre de 3 mm : part du rentré de l'avant-bras
+handBones.glove.in = (L) => (L && L.gloves && L.tk && L.tk[2] ? Math.min(1, (L.sex ? 0.005 : 0.003) / L.tk[2]) : 0); // dans un gant, la main rentre de 3 mm (femme : 5) : part du rentré de l'avant-bras
 const bend = (o, deg) => { if (Math.abs(deg - o.a) < 0.05) return; o.a = deg; o.b.quaternion.copy(o.q).multiply(_q.setFromAxisAngle(X, deg * D)); };
 
 const onHaft = (o, k) => { if (!k) return false; const a = o.matrixWorld.elements, h = k.matrixWorld.elements, x = h[12] - a[12], y = h[13] - a[13], z = h[14] - a[14], l = Math.hypot(a[4], a[5], a[6]) || 1, t = (x * a[4] + y * a[5] + z * a[6]) / l; return x * x + y * y + z * z - t * t < 0.0049; }; // à 7 cm au plus de l'axe du manche

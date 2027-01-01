@@ -23,7 +23,7 @@ export function buildBody(o) {
     }
     return o.weight ? o.weight(...pose.rest(x, y, z)) : 1;
   };
-  const levels = [...[0, 2, 3].map((t) => border(B, 'tag', t)), ...LIMBS.map((L) => border(B, 'part', L)), border(B, 'part', 'Head')], Z = o.sculpt ? sculpted(o.sculpt, pose, J0, LIMBS) : null, S = Z || skinOf(B, { h, tris: lod0 ? o.tris : Math.round(o.tris * (/human_base_m_lod1\.glb$/.test(String(o.src)) ? 0.90 : 0.96)), weight, levels });
+  const levels = [...[0, 2, 3].map((t) => border(B, 'tag', t)), ...LIMBS.map((L) => border(B, 'part', L)), border(B, 'part', 'Head')], Z = o.sculpt ? sculpted(o.sculpt, o.skeleton, pose, J0, LIMBS, unit) : null, S = Z || skinOf(B, { h, tris: lod0 ? o.tris : Math.round(o.tris * (/human_base_m_lod1\.glb$/.test(String(o.src)) ? 0.90 : 0.96)), weight, levels });
   const Mo = makeMorphs(o.morphSrc ? readGlb(o.morphSrc) : g, o.bind ? 1 : unit), nt = S.tri.length / 3, part = [], reg = [];
   for (let t = 0; t < nt; t++) { const c = centre(S.pos, S.tri, t * 3), q = nearest(B, ...c); part.push(q.part); reg.push(Z ? Z.reg[t] : q.tag); }
   const P = { ...pose.R }, P0 = {}; let unHead = (x, y) => [x / unit, y / unit]; if (o.bind) { // enfant : pose de repos -> repère de liaison -> bras écartés

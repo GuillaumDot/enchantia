@@ -143,8 +143,7 @@ function mountTool(src, body, key, mats, morphs) { // outil rigide : origine = p
 const loadPiece = (k, sfx) => { const g = loadHumanGlb(k + sfx); return /^hm_tool_/.test(k) && gearShow.role.has(k.slice(8)) ? Promise.all([g, gearPack.load()]).then((r) => r[0]) : g; };
 
 export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps + pièces liées, prêt pour AnimationMixer
-  const kid = childKey(L), sfx = lod ? '_lod1' : '', bodyKey = kid || (L.sex ? 'human_base_f' : 'human_base_m') + sfx, keys = humanPieces(L);
-  if (kid && lod) return Promise.resolve(null); // pas de LOD1 enfant : le LOD0 (léger) sert à toute distance
+  const kid = childKey(L), sfx = lod ? '_lod1' : '', bodyKey = (kid || (L.sex ? 'human_base_f' : 'human_base_m')) + sfx, keys = humanPieces(L);
   return Promise.all([loadHumanGlb(bodyKey), ...keys.map((k) => loadPiece(k, sfx))]).then(([b, ...pieces]) => {
     if (!b) return null;
     const tint = humanTints(L), style = clothStyle(L), mats = humanMats(L, tint, style), morphs = humanMorphs(L), pm = {};

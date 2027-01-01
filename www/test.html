@@ -5240,7 +5240,7 @@ await test('Visages : chaque émotion a ses traits, elle se lit dans l\'état de
   assert(!/\/\/|\/\*/.test(GL) && cnt('{') === cnt('}') && cnt('(') === cnt(')'), 'GLSL sans commentaire, accolades et parenthèses fermées');
   assert((GL.match(/pow\(/g) || []).length === (GL.match(/pow\(f_ld \+ 1e-4/g) || []).length && !/smoothstep\((1\.|\.[0-9]+), 0\./.test(GL), 'ni puissance d\'un négatif ni smoothstep à bornes inversées (NaN sur iPhone)');
   const mk = () => C.createClothMaterial(Array.from({ length: C.REGIONS }, () => ({})), C.clothStyle({})), comp = (m) => { const sh = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>\n#include <opaque_fragment>' }; m.onBeforeCompile(sh, {}); return sh; };
-  const m = mk(), fx = CT.setFace([m], 'human_base_f', [0.1, 0.2, 0.3]), sh = comp(m), bare = comp(mk());
+  const m = mk(), fx = CT.setFace([m], 'human_base_f_lod1', [0.1, 0.2, 0.3]), sh = comp(m), bare = comp(mk());
   assert(sh.uniforms.uFx === m.userData.fx && fx === m.userData.fx && fx.value.length === 12 && fx.value[2] === 1 && Math.abs(fx.value[10] - 0.2) < 1e-6 && sh.uniforms.uFg.value[15] === 1 && /uFx\[0\]/.test(sh.fragmentShader) && /fGs\(/.test(sh.fragmentShader), 'visage branché dans le shader des corps, un uniforme par être');
   assert(bare.uniforms.uFg.value.every((v) => v === 0) && bare.uniforms.uFx.value[2] === 1, 'une pièce sans visage : repères nuls, rien n\'est dessiné');
   // 5. le rendu : le visage glisse vers l'émotion, repose au loin, la bouche suit la parole
@@ -5289,7 +5289,15 @@ await test('Corps sculpté : 74 os de près, 17 au loin ; les doigts se ferment 
   FB.poseFace(R, FM.FACE.asleep); assert(Math.abs(turn('EyelidUp_L', 0) - FB.FB.shut) < 1, 'endormi : paupières fermées (' + turn('EyelidUp_L', 0).toFixed(1) + '°)');
   FB.poseFace(R, FM.FACE.laugh, 1, 0); assert(turn('Jaw', 1) > 4 && turn('Eye_R', 2) > 10, 'rire : la mâchoire s\'ouvre ; l\'œil suit le regard'); FB.poseFace(R, FM.FACE.calm); assert([0, 1, 2].every((k) => turn(['EyelidUp_L', 'Jaw', 'Eye_R'][k], k) < 0.01), 'au calme, tout revient en place');
   const bare = new THREE.Group(); assert(FB.poseFace(bare, FM.FACE.joy) === false && HB.poseHands(bare, 'grip', 'grip') === false && HB.handBones.glove({ geometry: {} }, bare) === null, 'un corps sans ces os n\'est pas touché');
-  const g = GF.faceGeo('sculpt_m').value; assert(g[15] === 2 && g[6] > 0.01 && g[6] < 0.02 && g[10] > 0 && g[11] > 0 && g.every(Number.isFinite), 'repères du visage sculpté');
+  for (const k of ['sculpt_m', 'sculpt_f', 'sculpt_c', 'sculpt_cf']) { const g = GF.faceGeo(k).value; assert(g[15] === 2 && g[6] > 0.01 && g[6] < 0.02 && g[10] > 0 && g[11] > 0 && g.every(Number.isFinite), 'repères du visage ' + k); }
+  // femme et enfants : un os ajouté garde l'échelle de son porteur (0,944 ; tête d'enfant 0,848), sinon paupières et lèvres s'ouvrent de travers au repos
+  for (const k of ['human_base_m', 'human_base_f', 'human_child', 'human_child_f']) {
+    const b = await bin(`models/${k}.glb`), g = await head(k), nm = names(g), fn = names(await head(k + '_lod1')), up = new Map(), W = [], dv = new DataView(b.buffer, b.byteOffset, b.length), o0 = 28 + dv.getUint32(12, true), ac = g.accessors[g.skins[0].inverseBindMatrices], bv = g.bufferViews[ac.bufferView];
+    assert(nm.length === 74 && fn.length === 17, k + ' : 74 os de près, 17 au loin'); g.nodes.forEach((n, i) => (n.children || []).forEach((c) => up.set(c, i)));
+    const world = (i) => (W[i] ||= (up.has(i) ? world(up.get(i)).clone() : new THREE.Matrix4()).multiply(new THREE.Matrix4().compose(new THREE.Vector3(...(g.nodes[i].translation || [0, 0, 0])), new THREE.Quaternion(...(g.nodes[i].rotation || [0, 0, 0, 1])), new THREE.Vector3(...(g.nodes[i].scale || [1, 1, 1])))));
+    const rest = g.skins[0].joints.map((j, q) => world(j).clone().multiply(new THREE.Matrix4().fromArray(Array.from({ length: 16 }, (_, e) => dv.getFloat32(o0 + (bv.byteOffset | 0) + (ac.byteOffset | 0) + q * 64 + e * 4, true)))).elements);
+    nm.forEach((n, q) => { if (fn.includes(n)) return; const h = rest[nm.indexOf(host(n))], d = Math.max(...rest[q].map((v, e) => Math.abs(v - h[e]))); assert(d < 1e-3, `${k}, ${n} : au repos la peau ne bouge pas de celle de ${host(n)} (${d.toFixed(4)})`); });
+  }
   for (const m of GF.FACE_GLSL.matchAll(/smoothstep\((-?[\d.]+), (-?[\d.]+),/g)) assert(+m[1] < +m[2], 'smoothstep à bornes croissantes (' + m[0] + ')');
 });
 await test('Couleur de peau : au soleil comme à l\'ombre, les six teints sortent à l\'écran proches du teint choisi, jamais blancs', async () => {
@@ -5314,7 +5322,7 @@ await test('Couleur de peau : au soleil comme à l\'ombre, les six teints sorten
   assert(sh.uniforms.uSkinK === m.userData.skinK && m.userData.skinK.value === K.k && /uSkinK \* c_skin/.test(sh.fragmentShader) && /distance\(uTint\[0\], uTint\[1\]\)/.test(sh.fragmentShader) && /c_p = c_skin > \.5 \? 0\./.test(sh.fragmentShader), 'réglage de la peau branché dans le shader des habits');
   assert(/skinK\.value = 0/.test(await src('ui_inv_doll')), 'poupée du Sac : rendu sans étalonnage, peau à pleine lumière');
   // la peau est numérotée 0 dans chaque corps : un NaN à sa place passait sous Chromium (lu 0) et sortait blanc pour tous les teints sur iPhone
-  for (const k of ['human_base_m', 'human_base_m_lod1', 'human_base_f', 'human_base_f_lod1', 'human_child', 'human_child_f']) {
+  for (const k of ['human_base_m', 'human_base_m_lod1', 'human_base_f', 'human_base_f_lod1', 'human_child', 'human_child_lod1', 'human_child_f', 'human_child_f_lod1']) {
     const b = await bin(`models/${k}.glb`), dv = new DataView(b.buffer, b.byteOffset, b.length), n = dv.getUint32(12, true), g = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))), skin = {}, worn = {}, sculpted = g.nodes.some((o) => o.name === 'Index1_L');
     for (const o of g.meshes) for (const p of o.primitives) {
       const a = g.accessors[p.attributes._REGION], v = g.bufferViews[a.bufferView], at = 28 + n + (v.byteOffset || 0) + (a.byteOffset || 0); let bad = 0, s = 0;
@@ -9390,6 +9398,10 @@ await test('Couches sans traversée : chaque pièce rangée sur ou sous ses vois
   const A = man(), n = GL.fitRig(A.root, { tk: [0, 0, 0, 0, 0] }), w = A.torso.geometry, B = man(); GL.fitRig(B.root, { tk: [0, 0, 0, 0, 0] });
   assert(n === 4 && w !== A.g0 && w.userData.fit0 === A.g0 && w.index === A.g0.index && w.attributes.skinIndex === A.g0.attributes.skinIndex && w.attributes.position.getZ(0) < 0.095 - 0.008 && A.g0.attributes.position.getZ(0) > 0.0999 && A.tunic.geometry.attributes.position === A.t0.attributes.position && A.tunic.geometry.userData.fit0 === A.t0 && A.tunic.geometry.attributes._clr.count === 4 && !w.attributes._clr && w.userData.rim && w.userData.rim.length === 4 && w.userData.rim[0] > 0, `rig : ${n} sommets du corps rentrés, la tunique intacte (mêmes positions, écart aux capsules en plus), la peau couverte marquée (couture)`);
   assert(B.torso.geometry === w && GL.fitRig.cache.size >= 1, 'même tenue : même géométrie ajustée');
+  // femme : sa peau est liée à 17/18 de l'homme, ses habits dans la pose de l'homme ; l'habit se mesure dans le repère du corps (un col ne monte plus à la bouche)
+  const W = man(); for (const m of W.root.userData.pm.hm_tunic) { m.skeleton.boneInverses = m.skeleton.boneInverses.map((x) => x.clone().invert().scale(new T.Vector3(1, 1, 1)).premultiply(new T.Matrix4().makeScale(18 / 17, 18 / 17, 18 / 17)).invert()); m.geometry = m.geometry.clone(); m.geometry.scale(18 / 17, 18 / 17, 18 / 17); }
+  assert(Math.abs(GL.fitRig.scaleOf(W.tunic, W.torso) - 17 / 18) < 1e-6 && GL.fitRig.scaleOf(A.tunic, A.torso) === 1, 'échelle de l\'habit au corps'); GL.fitRig(W.root, { sex: 1, tk: [0, 0, 0, 0, 0] });
+  assert([0, 1, 2, 3].every((i) => Math.abs(W.torso.geometry.attributes.position.getZ(i) - w.attributes.position.getZ(i)) < 1e-5) && Math.abs(W.tunic.geometry.attributes.position.getZ(0) - A.t0.attributes.position.getZ(0) * 18 / 17) < 1e-5, 'même tenue à une autre échelle : la peau rentre autant, l\'habit garde sa taille');
   GL.unfitRig(A.root); assert(A.torso.geometry === A.g0 && GL.fitRig(new T.Object3D(), {}) === 0, 'rhabillage : géométrie d\'origine rendue ; rien sans pièce');
   // cape : le flanc et le bord de devant se rangent au bord du dos, le manteau des épaules suit à moitié le bras
   const geo = (pos, nb) => { const g = new T.BufferGeometry(), k = pos.length / 3; g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(k * 4), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(Float32Array.from({ length: k * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4)); return g; };
@@ -14862,7 +14874,7 @@ await test('Refonte v22 : matières peintes des PNJ (atlas hm_*, visages), sons 
   const BD = await import(SRC + 'audio_beds.js'), FX = await import(SRC + 'audio_fx.js'), LF = await import(SRC + 'audio_v22_life.js');
   // matières : cellule de l'atlas par pièce, visage par corps, attribut _hm (tout à 0 = rendu d'avant)
   assert(CT.natCell('hm_basket') === 14 && CT.natCell('hm_horned') === 15 && CT.natCell('hm_tool_hammer') === 10 && CT.natCell('hm_tool_lantern') === -1 && CT.natCell('hm_apron') === -1, 'cellules');
-  assert(CT.faceKind('human_base_f_lod1') === 'adult_f' && CT.faceKind('human_child_f') === 'child_f' && CT.faceKind('human_infant') === 'infant' && CT.faceKind('hm_pack') === null, 'visages');
+  assert(CT.faceKind('human_base_f_lod1') === 'adult_f' && CT.faceKind('human_base_f') === 'sculpt_f' && CT.faceKind('human_child_f') === 'sculpt_cf' && CT.faceKind('human_child_f_lod1') === 'child_f' && CT.faceKind('human_child') === 'sculpt_c' && CT.faceKind('human_infant') === 'infant' && CT.faceKind('hm_pack') === null, 'visages');
   const box = (name, reg) => { const g = new THREE.BoxGeometry(0.2, 0.27, 0.23); g.translate(0, 1.66, 0); g.setAttribute('_region', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(reg), 1)); const m = new THREE.Mesh(g); m.name = name; return m; };
   const sc = new THREE.Group(); sc.add(box('Mesh_Head', 0), box('Mesh_Torso', 2)); CT.clothTexAttrs('human_base_m', sc);
   const hh = sc.children[0].geometry.getAttribute('_hm'), ht = sc.children[1].geometry.getAttribute('_hm');

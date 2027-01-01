@@ -14,7 +14,7 @@ export const HM_TILE = [0.14, 0.12, 0.16, 0.14, 0.16, 0.16, 0.30, 0.20, 0.14, 0.
 // Région 10 (couleur propre du modèle) -> cellule selon la pièce ; -1 = pas de texture (gemme du diadème, verre de la lanterne, reste).
 const NAT = [[/^hm_tool_lantern/, -1], [/^hm_tool_|^hm_quiver/, 10], [/^hm_(basket|straw)/, 14], [/^hm_horned/, 15], [/^hm_(bedroll|bigpack|pack|rags)/, 1], [/^hm_vest/, 13]];
 export const natCell = (key) => { const r = NAT.find((x) => x[0].test(key)); return r ? r[1] : -1; };
-const FACE_OF = [[/^human_base_m$/, 'sculpt_m'], [/^human_base_m/, 'adult_m'], [/^human_base_f/, 'adult_f'], [/^human_child_f/, 'child_f'], [/^human_child/, 'child'], [/^human_infant/, 'infant']];
+const FACE_OF = [[/^human_base_m$/, 'sculpt_m'], [/^human_base_m/, 'adult_m'], [/^human_base_f$/, 'sculpt_f'], [/^human_base_f/, 'adult_f'], [/^human_child_f$/, 'sculpt_cf'], [/^human_child_f/, 'child_f'], [/^human_child$/, 'sculpt_c'], [/^human_child/, 'child'], [/^human_infant/, 'infant']];
 export const faceKind = (key) => { const r = FACE_OF.find((x) => x[0].test(key)); return r ? r[1] : null; };
 const INFANT = [[-0.0575, 0.442, 0], [0.0575, 0.5685, 0.08]]; // boîte du visage du nourrisson (repère du maillage, modelé debout, face vers +Z : scripts/beings/human/infant.mjs)
 

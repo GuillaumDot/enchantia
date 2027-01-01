@@ -1,42 +1,41 @@
 // scripts/beings/human/sculpt/bones.mjs — Le squelette complet d'un corps sculpté : les 17 os du jeu, et 57 os ajoutés DESSOUS (aucun os du
-// jeu ne change de parent, de place ni de numéro : clips, habits et prises restent justes). Repère du jeu, bras baissés : Y en haut, face à
-// +Z, gauche = +X. Os ajouté : { n nom, p parent, h articulation, t bout, z côté vers lequel il plie (rotation positive autour de son X) }.
-// Son poids est pris à l'os du jeu dont il descend : tant qu'il ne bouge pas, la peau est celle des 17 os.
+// jeu ne change de parent, de place ni de numéro : clips, habits et prises restent justes). Ils sont lus dans le fichier rendu par le sculpteur
+// (pose en A, vraie taille) et ramenés bras baissés dans le repère de la fiche. Un os : Y le long de l'os, Z vers le côté où il plie (rotation
+// positive autour de son X). Son poids est pris à l'os du jeu dont il descend : tant qu'il ne bouge pas, la peau est celle des 17 os.
 import fs from 'node:fs';
 import { readGlb, accessor, worlds } from '../../../../tools/lib/glb.mjs';
-import { mul4, inv4 } from '../apose.mjs';
-const sub = (a, b) => a.map((v, i) => v - b[i]), len = (v) => Math.hypot(...v), add = (p, d, k = 1) => p.map((v, i) => v + d[i] * k);
-const G = [0.294, 0.81, 0.005], X = (x, y, z) => [G[0] + x, G[1] + y, G[2] + z];
-export const EYE = { c: [0.0326, 1.6827, 0.0762], r: 0.0125, lid: 0.0024 }, TMJ = [0, 1.66, 0.004], GAPE = 14; // bouche maillée ouverte de 14°, puis refermée
-// doigts : base, longueurs des phalanges, flexion de repos (degrés), écart, rayons
-const F = { Index: [X(0.015, 0.004, 0.0315), [0.044, 0.026, 0.02], [4, 15, 26], 0.09, [0.0088, 0.0082, 0.0074, 0.0064]], Middle: [X(0.016, 0.007, 0.0105), [0.048, 0.03, 0.021], [4, 16, 28], 0.02, [0.009, 0.0084, 0.0076, 0.0066]],
-  Ring: [X(0.015, 0.002, -0.0102), [0.044, 0.028, 0.021], [5, 18, 31], -0.06, [0.0086, 0.008, 0.0072, 0.0062]], Pinky: [X(0.012, -0.006, -0.0292), [0.034, 0.021, 0.018], [7, 21, 35], -0.15, [0.0076, 0.007, 0.0062, 0.0054]] };
-const thumb = [X(0.004, 0.052, 0.025), X(-0.007, 0.019, 0.049), X(-0.015, -0.01, 0.0595), X(-0.02, -0.031, 0.0625)];
-export const FINGERS = { Thumb: { p: thumb, r: [0.0135, 0.0108, 0.0098, 0.0076] } };
-for (const k in F) { const [b, L, C, sp, r] = F[k], p = [b]; L.forEach((l, i) => { const a = C[i] * Math.PI / 180, d = [-Math.sin(a), -Math.cos(a), sp], n = len(d); p.push(add(p[i], d, l / n)); }); FINGERS[k] = { p, r }; }
-const L = [], mid = (n, p, h, t, z) => L.push({ n, p, h, t, z }), two = (n, p, h, t, z) => { for (const [S, s] of [['L', 1], ['R', -1]]) { const m = (v) => [v[0] * s, v[1], v[2]]; L.push({ n: n + '_' + S, p: /^(Head|Chest|Jaw)$/.test(p) ? p : p + '_' + S, h: m(h), t: m(t), z: m(z) }); } };
-two('Clavicle', 'Chest', [0.02, 1.455, 0.028], [0.165, 1.462, 0.002], [0, 1, 0]);
-for (const k in FINGERS) { const q = FINGERS[k].p; for (let i = 0; i < 3; i++) two(k + (i + 1), i ? k + i : 'Hand', q[i], q[i + 1], k === 'Thumb' ? [-0.75, 0, -0.66] : [-1, 0, 0]); }
-two('Toes', 'Foot', [0.102, 0.024, 0.088], [0.104, 0.02, 0.158], [0, 1, 0]);
-mid('Jaw', 'Head', TMJ, [0, 1.572, 0.08], [0, -1, 0]); const E = EYE.c, e = (a, k) => [E[0], E[1] + Math.sin(a * Math.PI / 180) * EYE.r * k, E[2] + Math.cos(a * Math.PI / 180) * EYE.r * k];
-two('Eye', 'Head', E, e(0, 2.2), [0, 1, 0]); two('EyelidUp', 'Head', E, e(25, 1.5), [0, -1, 0]); two('EyelidLow', 'Head', E, e(-22, 1.5), [0, 1, 0]);
-two('BrowIn', 'Head', [0.0125, 1.7045, 0.085], [0.028, 1.708, 0.091], [0, 1, 0]); two('BrowOut', 'Head', [0.03, 1.708, 0.089], [0.05, 1.7025, 0.072], [0, 1, 0]);
-two('Cheek', 'Head', [0.041, 1.654, 0.05], [0.047, 1.654, 0.074], [0, 1, 0]); mid('LipUp', 'Head', [0, 1.612, 0.088], [0, 1.612, 0.104], [0, 1, 0]); mid('LipLow', 'Jaw', [0, 1.5985, 0.086], [0, 1.5985, 0.102], [0, 1, 0]); two('LipCorner', 'Head', [0.0215, 1.6055, 0.07], [0.0225, 1.6055, 0.087], [0, 1, 0]);
-mid('HairFront', 'Head', [0, 1.79, 0.055], [0, 1.755, 0.105], [0, 0, 1]); two('HairSide', 'Head', [0.088, 1.73, -0.012], [0.1, 1.61, -0.012], [1, 0, 0]);
-mid('HairBack1', 'Head', [0, 1.68, -0.105], [0, 1.58, -0.115], [0, 0, -1]); mid('HairBack2', 'HairBack1', [0, 1.58, -0.115], [0, 1.48, -0.125], [0, 0, -1]); mid('HairBack3', 'HairBack2', [0, 1.48, -0.125], [0, 1.39, -0.13], [0, 0, -1]);
-export const EXTRA = L;
-const up = new Map(L.map((q) => [q.n, q.p])); export const gameBone = (n) => { while (up.has(n)) n = up.get(n); return n; }; // l'os du jeu dont il descend
-const axes = (q) => { // repère d'un os : Y le long de l'os, Z vers le côté où il plie
-  const n = (v) => { const l = len(v); return v.map((x) => x / l); }, y = n(sub(q.t, q.h)), d = y.reduce((s, v, i) => s + v * q.z[i], 0), z = n(q.z.map((v, i) => v - y[i] * d)), x = [y[1] * z[2] - y[2] * z[1], y[2] * z[0] - y[0] * z[2], y[0] * z[1] - y[1] * z[0]];
-  return [...x, 0, ...y, 0, ...z, 0, ...q.h, 1];
-};
-const quat = (m) => { const t = m[0] + m[5] + m[10]; let q; if (t > 0) { const s = Math.sqrt(t + 1) * 2; q = [(m[6] - m[9]) / s, (m[8] - m[2]) / s, (m[1] - m[4]) / s, s / 4]; } else if (m[0] > m[5] && m[0] > m[10]) { const s = Math.sqrt(1 + m[0] - m[5] - m[10]) * 2; q = [s / 4, (m[1] + m[4]) / s, (m[8] + m[2]) / s, (m[6] - m[9]) / s]; } else if (m[5] > m[10]) { const s = Math.sqrt(1 + m[5] - m[0] - m[10]) * 2; q = [(m[1] + m[4]) / s, s / 4, (m[6] + m[9]) / s, (m[8] - m[2]) / s]; } else { const s = Math.sqrt(1 + m[10] - m[0] - m[5]) * 2; q = [(m[8] + m[2]) / s, (m[6] + m[9]) / s, s / 4, (m[1] - m[4]) / s]; } return q; };
+import { mul4, inv4, DEG } from '../apose.mjs';
+import { readCloud } from './cloud.mjs';
+const LEG = 5, GAME = /^(Hips|Spine|Chest|Neck|Head|(Upper|Lower)(Arm|Leg)_[LR]|(Hand|Foot)_[LR])$/;
+// l'os du jeu dont il descend
+export const gameBone = (n) => (GAME.test(n) ? n : /^(Thumb|Index|Middle|Ring|Pinky)\d/.test(n) ? 'Hand' + n.slice(-2) : /^Toes/.test(n) ? 'Foot' + n.slice(-2) : /^Clavicle/.test(n) ? 'Chest' : 'Head');
+const turn = (deg, p) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, p[0] - c * p[0] + s * p[1], p[1] - s * p[0] - c * p[1], 0, 1]; };
+// pose en A des fichiers confiés aux sculpteurs (pieds à plat), à une hauteur près : low
+export const poseA = (J) => { const R = {}; for (const [S, s] of [['_L', 1], ['_R', -1]]) { const A = turn(DEG * s, J['UpperArm' + S]), L = turn(LEG * s, J['UpperLeg' + S]); for (const b of ['UpperArm', 'LowerArm', 'Hand']) R[b + S] = A; for (const b of ['UpperLeg', 'LowerLeg']) R[b + S] = L; R['Foot' + S] = mul4(L, turn(-LEG * s, J['Foot' + S])); } return R; };
+
+// Ce que dit le fichier rendu, dans le repère de la fiche (J : ses articulations, unit : taille du fichier sur celle de la fiche) :
+// low (sol du fichier sous celui de la fiche), bones [{ n, p parent, w matrice monde bras baissés }], eye { c, r }, mouth { x coin, y ligne, z lèvre },
+// face : repères du visage pour sa peinture et son shader (face.mjs)
+export function restBones(file, J, unit = 1) {
+  const g = readGlb(file), W = worlds(g), N = g.json.nodes, at = (n) => W[N.findIndex((q) => q.name === n)], low = J.Hips[1] - at('Hips')[13] / unit, R = poseA(J), up = new Map(), joint = new Set(g.json.skins[0].joints.map((j) => N[j].name)), bones = [], T = {};
+  N.forEach((n) => (n.children || []).forEach((c) => up.set(N[c].name, n.name)));
+  const add = (n) => { if (GAME.test(n) || T[n] || !joint.has(n)) return; add(up.get(n)); const m = Array.from(at(n)), h = R[gameBone(n)]; for (const k of [12, 13, 14]) m[k] = m[k] / unit + (k === 13 ? low : 0); T[n] = h ? mul4(inv4(h), m) : m; bones.push({ n, p: up.get(n), w: T[n] }); };
+  for (const n of joint) add(n);
+  const c = T.Eye_L.slice(12, 15), O = readCloud(file), eyes = O.Yeux.pos; let r = 0; for (let i = 0; i < eyes.length; i += 3) if (eyes[i] > 0) r = Math.max(r, Math.hypot(eyes[i] / unit - c[0], eyes[i + 1] / unit + low - c[1], eyes[i + 2] / unit - c[2]));
+  const mo = { x: T.LipCorner_L[12], y: T.LipCorner_L[13], z: T.LipUp[14] }, top = (L, test) => { let b = [0, 0, -9]; for (let i = 0; i < L.length; i += 3) { const p = [L[i] / unit, L[i + 1] / unit + low, L[i + 2] / unit]; if (test(p) && p[2] > b[2]) b = p; } return b; }; // le point le plus avancé
+  const skin = O.Corps.pos, nose = top(skin, (p) => Math.abs(p[0]) < mo.x * 0.3 && p[1] > mo.y + mo.x * 0.5 && p[1] < c[1]), B = O.Sourcils.pos; let by = 0; for (let i = 1; i < B.length; i += 3) by += (B[i] / unit + low) / (B.length / 3);
+  return { low, bones, eye: { c, r }, mouth: mo, face: { eye: [...c, r], ex: c[0], ey: c[1], my: mo.y, mw: mo.x * 1.047, lipZ: mo.z + mo.x * 0.488, ny: nose[1], by: by + mo.x * 0.2 } };
+}
+const quat = (m) => { const t = m[0] + m[5] + m[10]; let q; if (t > 0) { const s = Math.sqrt(t + 1) * 2; q = [(m[6] - m[9]) / s, (m[8] - m[2]) / s, (m[1] - m[4]) / s, s / 4]; } else if (m[0] > m[5] && m[0] > m[10]) { const s = Math.sqrt(1 + m[0] - m[5] - m[10]) * 2; q = [s / 4, (m[1] + m[4]) / s, (m[8] + m[2]) / s, (m[6] - m[9]) / s]; } else if (m[5] > m[10]) { const s = Math.sqrt(1 + m[5] - m[0] - m[10]) * 2; q = [(m[1] + m[4]) / s, s / 4, (m[6] + m[9]) / s, (m[8] - m[2]) / s]; } else { const s = Math.sqrt(1 + m[10] - m[0] - m[5]) * 2; q = [(m[8] + m[2]) / s, (m[6] + m[9]) / s, s / 4, (m[1] - m[4]) / s]; } const n = Math.hypot(...q); return q.map((v) => v / n); };
 
 // Un corps servi qui reçoit les os ajoutés : nœuds sous leur porteur, liste de la peau et matrices de liaison prolongées. Écrit `out`.
-export function withBones(file, out, extra = EXTRA) {
-  const g = readGlb(file), J = JSON.parse(JSON.stringify(g.json)), sk = J.skins[0], ib = accessor(g, sk.inverseBindMatrices), W = worlds(g), M = {}, I = []; J.nodes.forEach((n, i) => { M[n.name] = { i, w: W[i] }; });
-  for (const q of extra) { // matrice monde de l'os, puis locale sous son parent
-    const w = axes(q), l = mul4(inv4(M[q.p].w), w), i = J.nodes.length; J.nodes.push({ name: q.n, translation: l.slice(12, 15), rotation: quat(l) }); (J.nodes[M[q.p].i].children ||= []).push(i); M[q.n] = { i, w }; sk.joints.push(i); I.push(...inv4(w));
+// La liaison d'un os ajouté suit celle de son porteur (enfant : ses 17 os ne sont pas liés dans leur pose de repos).
+// Il en garde aussi l'échelle (femme 0,944, tête d'enfant 0,848) : son nœud n'est alors qu'une rotation ; sinon paupières et lèvres s'ouvrent de travers.
+export function withBones(file, out, bones, unit = 1) {
+  const g = readGlb(file), J = JSON.parse(JSON.stringify(g.json)), sk = J.skins[0], ib = accessor(g, sk.inverseBindMatrices), W = worlds(g), M = {}, I = [], B = {}; J.nodes.forEach((n, i) => { M[n.name] = { i, w: W[i] }; });
+  sk.joints.forEach((j, k) => { B[J.nodes[j].name] = mul4(W[j], Array.from(ib.subarray(k * 16, k * 16 + 16))); });
+  for (const q of bones) { // matrice monde de l'os, puis locale sous son parent
+    const h = M[gameBone(q.n)].w, s = Math.hypot(h[0], h[1], h[2]), w = q.w.map((v, k) => (k < 12 ? v * s : k < 15 ? v * unit : v)), l = mul4(inv4(M[q.p].w), w), i = J.nodes.length; J.nodes.push({ name: q.n, translation: l.slice(12, 15), rotation: quat(l) }); (J.nodes[M[q.p].i].children ||= []).push(i); M[q.n] = { i, w }; sk.joints.push(i); I.push(...mul4(inv4(w), B[gameBone(q.n)]));
   }
   const f = Buffer.from(Float32Array.from([...ib, ...I]).buffer), pad = (4 - (g.bin.length % 4)) % 4; J.bufferViews.push({ buffer: 0, byteOffset: g.bin.length + pad, byteLength: f.length });
   J.accessors.push({ bufferView: J.bufferViews.length - 1, componentType: 5126, count: sk.joints.length, type: 'MAT4' }); sk.inverseBindMatrices = J.accessors.length - 1;
