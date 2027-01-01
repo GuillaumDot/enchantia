@@ -18,7 +18,7 @@ const SAY = { spied: ['Qu\'est-ce que tu me veux, toi ?', 'Tu me suis depuis tou
 const meshOf = (app, s, i) => (i >= 0 && i < s.npcCount ? app.ctx.entityMeshes.get(getNpc(s, i, N).entityId) : null);
 const who = (s, i) => { const p = plateOf(s, i); return p && p.known ? p.name : p && p.fem ? 'cette inconnue' : 'cet inconnu'; };
 function say(app, s, i, pool, hostile = false) {
-  const m = meshOf(app, s, i); if (!m || !m.visible || !app.ctx.barks) return;
+  const m = meshOf(app, s, i); if (!m || !(m.visible || m.userData.unseen) || !app.ctx.barks) return;
   showBark(app.ctx.barks, m, pool[(i + s.tick) % pool.length], hostile); m.userData.talkT = 2;
 }
 function toast(app, msg, ms = 3600) {

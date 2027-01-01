@@ -2048,6 +2048,12 @@ Object.assign(EXPORTS, {
   face_bones: 'FB faceBones poseFace',
   hand_bones: 'HAND handBones handNow poseHands stepHands' });
 // <<< corps sculptés
+// >>> vue du héros : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('hero_view'); ALL.push('hero_view', 'view_fx');
+Object.assign(EXPORTS, {
+  hero_view: 'VIEW sightClear inField',
+  view_fx: 'VEIL viewFrame stepSeen' });
+// <<< vue du héros
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -20895,6 +20901,38 @@ await test('Écran allégé : à droite de l\'heure, le lieu où se tient le hé
   const hu = await src('ui_hud'), css = HAS_DOM ? await (await fetch('./ui_book.css')).text() : ''; assert(/hud\.here = el\('div', 'hud-here', top\)/.test(hu) && /hereOf\(s\)/.test(hu) && (!css || /\.hud-here \{ position: absolute; left: 100%/.test(css)), 'branché : posé dans le bandeau du haut, hors du flux (la boussole ne glisse pas)');
 });
 // <<< tests de l'écran allégé
+// >>> tests de la vue du héros
+await test('Vue du héros : devant lui et sur les côtés, rien derrière un mur ni dans son dos ; tout près, il sent une présence ; d\'en haut, il voit par-dessus', async () => {
+  const H = M.hero_view, G = M.grid, s = { grid: G.createChunkCache(7) }, flat = () => 0; for (let x = 0; x < 24; x++) for (let y = 0; y < 24; y++) G.setCell(s.grid, x, y, 0);
+  assert(H.inField(0, 20, 0, 1) && H.inField(20, 0, 0, 1) && !H.inField(0, -20, 0, 1), 'devant oui, de côté oui, dans le dos non');
+  assert(H.inField(0, -H.VIEW.near + 0.1, 0, 1) && !H.inField(0, -H.VIEW.near - 0.5, 0, 1), 'une présence toute proche se sent');
+  const a = 110 * Math.PI / 180, bx = Math.sin(a) * 15, bz = Math.cos(a) * 15; assert(!H.inField(bx, bz, 0, 1) && H.inField(bx, bz, 0, 1, true), 'qui est déjà vu reste en vue un peu plus loin sur le côté');
+  assert(H.inField(0, -20, 0, 1, true, true) && !H.inField(0, -20, 0, 1, false, true), 'son poursuivant, une fois vu, ne s\'oublie pas ; jamais vu, il surprend');
+  assert(H.sightClear(s, 5, 5, 1.5, 5, 15, 1.5, flat), 'champ libre'); G.setCell(s.grid, 5, 10, ((3 << 10) | (1 << 20)) >>> 0);
+  assert(!H.sightClear(s, 5, 5, 1.5, 5, 15, 1.5, flat) && H.sightClear(s, 5, 5, 1.5, 9, 15, 1.5, flat), 'un mur cache ce qu\'il a derrière, pas à côté');
+  assert(H.sightClear(s, 5, 5, 9, 5, 15, 1.5, flat), 'du haut d\'un rempart, le regard passe au-dessus'); G.setCell(s.grid, 5, 10, ((2 << 10) | (1 << 20)) >>> 0); assert(H.sightClear(s, 5, 5, 1.5, 5, 15, 1.5, flat), 'un arbre ne cache personne');
+  assert(!H.sightClear(s, 5, 5, 1.5, 5, 15, 1.5, (x, y) => (y === 9 ? 4 : 0)), 'une crête, si');
+  const I = M.interiors, w = createWorldState(7), r = I.ROOMS.find((q) => q.cells.length >= 9 && !q.cells.some((c) => q.cells.some((d) => I.furnAt.cut.line(c[0], c[1], d[0], d[1])))), [c, d] = [r.cells[0], r.cells[r.cells.length - 1]];
+  assert(H.sightClear(w, c[0], c[1], 1.5, d[0], d[1], 1.5, flat) && !H.sightClear(w, c[0], c[1], 1.5, c[0] + 14, c[1] + 3, 1.5, flat), 'dans une maison : toute la pièce, rien de la rue');
+});
+await test('Vue du héros, à l\'écran : fondu, puis ni dessiné ni animé ; ses pas sonnent encore ; les siens, qui lui parle, qui se bat ne s\'effacent pas ; debout aucune onde, accroupi oui', async () => {
+  const V = await import(SRC + 'view_fx.js'), THREE = await import('./vendor/three.module.min.js'), B = await import(SRC + 'anim_blend.js'), S = M.state, s = S.createWorldState(7), FL = M.data_world.MATH_CAPS.FLAGS;
+  const mat = new THREE.MeshStandardMaterial(), ctx = { hmap: new Float32Array(4096), entityMeshes: new Map() }; for (let x = 0; x < 40; x++) for (let y = 0; y < 40; y++) M.grid.setCell(s.grid, x, y, 0);
+  const put = (x, y, f = FL.ALIVE | FL.CIVIL) => { const i = spawn(s, { gridX: x, gridY: y, bitFlags: f }), m = new THREE.Object3D(), b = new THREE.Mesh(new THREE.BoxGeometry(), mat); b.castShadow = true; m.add(b); m.position.set(x * 2, 0, y * 2); m.userData.entityId = i + 1; m.userData.faction = 1; ctx.entityMeshes.set(i + 1, m); return { i, m, u: m.userData, b }; };
+  const h = put(20, 20, FL.ALIVE | FL.PLAYER); s.playerIdx = h.i; h.u.faction = 0; const a = put(20, 27), d = put(20, 13), f = put(21, 12); f.u.faction = 0;
+  const go = (o, sec, dt = 0.05) => { let r = true; for (let t = 0; t < sec; t += dt) { const W = V.viewFrame(ctx, s, dt); r = V.stepSeen(W, o.m, o.u, o.i, 196, dt); } return r; };
+  assert(go(a, 0.05) && a.u.seeS.a === 1 && !go(d, 0.05) && d.u.unseen === true, 'qui entre dans le cadre : devant il est là, derrière il n\'y est pas, sans fondu'); assert(go(f, 2) && !f.u.unseen, 'un des siens ne s\'efface jamais');
+  go(a, 0.5); h.m.rotation.y = Math.PI; assert(go(a, 0.5) && a.u.seeS.a === 1, 'le héros se retourne : il l\'a encore à l\'esprit'); go(a, 0.5); const k = a.u.seeS.a; assert(k > 0 && k < 1 && a.b.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender, 'puis il s\'efface en fondu ' + k);
+  a.b.onBeforeRender(null, {}, null, null, mat); assert(mat.blending === THREE.CustomBlending && mat.blendAlpha === a.u.seeS.a, 'sa matière, partagée, est réglée juste pour lui'); a.b.onAfterRender(null, {}, null, null, mat); assert(mat.blending === THREE.NormalBlending, 'et rendue aussitôt');
+  assert(!go(a, 1) && a.u.unseen && a.b.onBeforeRender === THREE.Object3D.prototype.onBeforeRender && a.b.castShadow && go(d, 0.5) && d.u.seeS.a === 1, 'effacé, rien ne traîne sur ses pièces ; l\'autre paraît');
+  const was = B.ANIM_HOOKS.footstep; let n = 0; B.ANIM_HOOKS.footstep = (m) => { if (m === a.m) n++; }; try { a.u.spd = 1.4; go(a, 3); } finally { B.ANIM_HOOKS.footstep = was; a.u.spd = 0; } assert(n >= 4 && n <= 7, 'caché, il marche : une foulée, un bruit ' + n);
+  const W = V.viewFrame(ctx, s, 0.05); V.stepSeen(W, a.m, a.u, a.i, 196, 0.05); a.u.tkT = 1; assert(go(a, 0.6), 'il lui parle : il paraît'); a.u.tkT = 0; assert(!go(a, 2.5)); a.u.call = 2.5; assert(go(a, 0.1) && go(a, 0.5) && a.u.seeS.a === 1, 'il crie dans son dos : il paraît aussitôt, le temps de sa phrase'); assert(!go(a, 4)); S.setNpc(s, a.i, { bitFlags: FL.ALIVE | FL.COMBAT }); assert(go(a, 0.6), 'il se bat : il se voit');
+  S.setNpc(s, a.i, { bitFlags: FL.ALIVE }); go(a, 2.5); S.setNpc(s, h.i, { bitFlags: FL.ALIVE | FL.PLAYER | FL.ASLEEP }); assert(go(a, 0.6), 'endormi : la règle se tait'); S.setNpc(s, h.i, { bitFlags: FL.ALIVE | FL.PLAYER });
+  V.stepSeen.gone(a.u); assert(a.u.seeS.a === -1 && !a.u.unseen && !a.u.seeS.L, 'loin : tout repart de zéro');
+  const r3 = await src('render3d'); assert(/mesh\.visible = stepSeen\(V, mesh, u,/.test(r3) && /SEEN\.push/.test(r3.slice(r3.indexOf('stepSeen(V, mesh'))), 'la boucle des corps demande la vue du héros avant de compter qui est montré');
+  const HV = await import(SRC + 'vfx_heard.js'), e = HV.createHeardVfx({ scene: new THREE.Scene(), hmap: ctx.hmap, entityMeshes: ctx.entityMeshes }); s.th = { [a.i]: { st: 3, m: '' } }; HV.stepHeardVfx(e, 0.3, s); assert(!e.on, 'debout, même traqué : aucune onde'); S.setNpc(s, h.i, { posture: 2 }); HV.stepHeardVfx(e, 0.3, s); assert(e.on, 'allongé : les bruits se voient');
+});
+// <<< tests de la vue du héros
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

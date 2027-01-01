@@ -30,7 +30,7 @@ const HERO = { fight: '⚔ On se défend : tu es chez lui.', fear: 'Il a peur de
 
 const meshOf = (app, s, i) => (i >= 0 && i < s.npcCount ? app.ctx.entityMeshes.get(getNpc(s, i, N).entityId) : null);
 function say(app, s, i, pool, hostile) {
-  const m = meshOf(app, s, i); if (!m || !m.visible || !app.ctx.barks) return false;
+  const m = meshOf(app, s, i); if (!m || !(m.visible || m.userData.unseen) || !app.ctx.barks) return false;
   showBark(app.ctx.barks, m, pool[(i + (s.tick / 10 | 0)) % pool.length], hostile); m.userData.talkT = 2; return true;
 }
 function toast(app, msg) {

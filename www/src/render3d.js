@@ -14,7 +14,7 @@ import { createPerfMonitor, stepPerf } from './gfx_perf.js';
 import { createFire, stepFire } from './gfx_fire.js';
 import { playAction } from './anim3d.js';
 import { upgradeHuman } from './human_anim.js';
-import { updateNpcLife } from './npc_life.js'; import { stepDecor } from './gfx_decor.js'; import { stepFaces } from './face_fx.js'; import { stepHands } from './hand_bones.js';
+import { updateNpcLife } from './npc_life.js'; import { viewFrame, stepSeen } from './view_fx.js'; import { stepDecor } from './gfx_decor.js'; import { stepFaces } from './face_fx.js'; import { stepHands } from './hand_bones.js';
 import { createFlora, beginFlora, addFloraCell, commitFlora, upgradeFlora } from './gfx_flora.js';
 import { preloadZone, placeLocationSets, updateSetPieces, attachGear, upgradeBeast } from './asset_manifest.js';
 import { stepLocomotion, groundSmooth } from './loco.js';
@@ -141,27 +141,28 @@ export function renderFrame(ctx, snap, dt, s = null) {
   const fx = ctx.cam ? ctx.cam.focusX : ctx.focus.x, fz = ctx.cam ? ctx.cam.focusZ : ctx.focus.z;
   const cull = (26 + 24 / ((ctx.cam && ctx.cam.zoomV) || 1.1)) * (ctx.tier === 0 ? 0.8 : 1), cull2 = cull * cull, far2 = cull2 * 1.45; ctx.cull2 = cull2; const fo = ctx.twin && ctx.twin.on ? fx + ctx.twin.dx : fx; // fo : vu de la bouche d'une mine, ceux du dehors se comptent depuis leur côté (gfx_twin.js) ; ~48 m en vue standard ; au-delà de ~58 m : au repos
   if (snap) {
-    let sepN = 0; const SEEN = ctx.seen || (ctx.seen = []); SEEN.length = 0; // les êtres montrés à cette image : qui n'a affaire qu'à eux ne parcourt plus les 900 du monde (gfx_carry, gfx_grip, gfx_decor…)
+    let sepN = 0; const SEEN = ctx.seen || (ctx.seen = []); SEEN.length = 0; const V = viewFrame(ctx, s, dt); // V : d'où et vers où le héros regarde (view_fx.js) ; SEEN : les êtres montrés à cette image : qui n'a affaire qu'à eux ne parcourt plus les 900 du monde (gfx_carry, gfx_grip, gfx_decor…)
     for (let i = 0; i < snap.count; i++) {
       const mesh = ctx.entityMeshes.get(snap.meta[i * 2]);
       if (!mesh) continue;
       const u = mesh.userData, tx = snap.pos[i * 3], tz = snap.pos[i * 3 + 2], ox = tx > -2048 ? fo : fx, ax = tx - ox, az = tz - fz;
-      if ((!mesh.visible || !u.parts) && u.keepVisible !== true && !(u.vlt && u.vlt.W && u.vlt.W.folk) && ax * ax + az * az > far2) { if (mesh.visible) sleepWhenHidden(mesh).visible = false; mesh.position.x = tx; mesh.position.z = tz; continue; } // hors champ : ni modèle riggé, ni inertie, ni animation ; dans un escalier (stair_folk.js), sa case est loin, pas lui
+      if ((!mesh.visible || !u.parts) && u.keepVisible !== true && !(u.vlt && u.vlt.W && u.vlt.W.folk) && ax * ax + az * az > far2) { if (mesh.visible || u.unseen) { sleepWhenHidden(mesh).visible = false; stepSeen.gone(u); } mesh.position.x = tx; mesh.position.z = tz; continue; } // hors champ : ni modèle riggé, ni inertie, ni animation ; dans un escalier (stair_folk.js), sa case est loin, pas lui
       const parts = u.parts || prepEntity(mesh);
-      stepLocomotion(mesh, tx, tz, dt, ctx.hmap); // vitesse réelle, inertie, rotation lissée, pieds au sol
+      if (!u.unseen) stepLocomotion(mesh, tx, tz, dt, ctx.hmap); else if ((u.vlD = (u.vlD || 0) + dt) >= stepSeen.lag) { stepLocomotion(mesh, tx, tz, u.vlD, ctx.hmap); u.vlD = 0; } // hors de la vue du héros : par pas de 50 ms ; vitesse réelle, inertie, rotation lissée, pieds au sol
       const ex = mesh.position.x - ox, ez = mesh.position.z - fz, d2 = ex * ex + ez * ez; // au-delà de la vue (zoom) ou rentré chez soi (npc_life u.hide) : pas dessiné
       mesh.visible = u.keepVisible === true || (stepLocomotion.stays(u, (snap.meta[i * 2 + 1] >>> 24) & 1) && !u.hide && d2 < cull2); // tué ce tour-ci : le corps attend l'événement de sa mort, une image plus tard
+      if (!mesh.visible) { if (u.seeS) stepSeen.gone(u); } else if (u.keepVisible !== true) mesh.visible = stepSeen(V, mesh, u, snap.meta[i * 2] - 1, d2, dt); // dans le dos du héros ou derrière un mur : il s'efface
       if (mesh.visible) SEEN.push(mesh.pair || (mesh.pair = [snap.meta[i * 2], mesh]));
       const post = Math.max((snap.meta[i * 2 + 1] >> 8) & 3, u.mood === 'stalk' && !u.beast ? 1 : 0), near = mesh.visible && d2 < BUBBLE2; // posture : couché -> prone, accroupi -> crouch (clips du prompt) ; le brigand qui guette marche accroupi (brigand_ambush)
       if (u.post !== post) { if (u.post !== undefined && u.anim !== 'die' && !(u.rig && u.rig.flow)) playAction(mesh, post === 2 ? 'prone' : post === 1 ? 'crouch' : 'idle'); u.post = post; } // humain riggé : anim_flow lit u.post (marche accroupie, reptation)
       u.lodNear = mesh.visible && d2 < (ctx.lean && !ctx.combatOn ? 100 : 225) && !u.thin; // LOD anim : < 15 m (10 m si l'appareil peine, gfx_pace.js) 60 Hz + pas, 15-22 m 1 image/2, au-delà 1/3 en marche, 1/6 au repos : personne ne glisse, jambes figées ; caché (chez soi, hors vue) : ni IK ni raycast
       if (near && !u.seat && !u.off && sepN < 64) { _sepM[sepN] = mesh; _sepI[sepN++] = snap.meta[i * 2] - 1; }
       let tk = false; if (u.tick && mesh.visible) { u.tkA = Math.min(0.2, (u.tkA || 0) + dt); if ((ctx.frame + i) % (u.lodNear ? 1 : u.thin ? 3 : d2 < 484 ? 2 : (u.spd || 0) > 0.1 ? 3 : 6) === 0) { tk = true; u.tick(u.lodNear ? Math.min(0.05, u.tkA) : u.tkA, mesh); u.tkA = 0; } } // un corps caché ne s'anime pas : sa pose reprend où elle était ; de près, jamais un pas de plus de 50 ms : les appuis au sol y partaient à l'infini (os NaN, image perdue)
-      const mask = near && xr < XRAY_MAX ? 1 | u.xrayBit : 1;
+      const mask = near && xr < XRAY_MAX && !(u.seeS && u.seeS.a < 1) ? 1 | u.xrayBit : 1;
       if (mask !== 1) { xr++; xb |= u.xrayBit; }
       if (u.mask !== mask) { u.mask = mask; if (u.thk !== undefined) u.thk = null; for (let j = 0; j < parts.length; j++) parts[j].layers.mask = mask; }
       sleepWhenHidden.crowd(mesh, u, tk, ctx.frame + i); // au fond d'une foule (npc_life.budget) : ni ombre portée, ni os recalculés entre deux poses
-      if (mesh.visible && cs < SHADOWS && ex * ex + ez * ez < 900 && !u.ghost && !(ctx.hmap.lv && mesh.position.y < groundSmooth(ctx.hmap, mesh.position.x, mesh.position.z) - 0.9)) { // un mort apparu ne fait pas d'ombre (gfx_ghost.js) ; qui est sous le plancher montré non plus
+      if (mesh.visible && cs < SHADOWS && ex * ex + ez * ez < 900 && !u.ghost && !(u.seeS && u.seeS.a < 0.5) && !(ctx.hmap.lv && mesh.position.y < groundSmooth(ctx.hmap, mesh.position.x, mesh.position.z) - 0.9)) { // un mort apparu ne fait pas d'ombre (gfx_ghost.js) ; qui est sous le plancher montré non plus
         ctx.contact.setMatrixAt(cs++, groundMatrix(ctx, _m, mesh.position.x, mesh.position.z, 0.03, 0, mesh.scale.x)); // ombre de contact couchée sur la pente
       }
     }
