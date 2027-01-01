@@ -177,7 +177,7 @@ export function updateNpcLife(ctx, s, p, dt0) {
     if (!ins) { u.out = true; if (u.offU) ctx.roomShow.free(u); } // ressorti : il quitte le siège, le lit ou l'âtre
     if (!u.hide && !u.beast && u.faction && n.bitFlags & FL.ALIVE) { const mq = s._moot && s._moot.G.get(i); u.dr = mq && (mq.role === 'speaker' || mq.role === 'accused') ? 0 : d2; u.d2 = (mq && mq.role !== 'crowd') || (ctx.ostK && s.ext[i] && s.ext[i].ost !== undefined) ? 0 : d2 < 900 && !s.combat && tending.busy(s, i) ? d2 * 0.25 : d2; u.nrD = u.d2; u.nrH = true; L.hum.push(u); } else { u.bgH = u.thin = false; u.shT = undefined; } // budget d'humains dessinés ; un étal garni montre d'abord son vendeur et son client, une assemblée celui qui parle et celui qu'on juge
     if (!u.faction) { if (u.talkT > 0) u.talkT -= dt; if (u.lsT > 0) u.lsT -= dt; } // les siens aussi finissent leur phrase (sinon, ni assis ni couchés après la première)
-    if (!mesh.visible || u.hide || !u.faction) continue;
+    if (u.unseen && u.act && !u.hide && (fr + i) % 16 === 0) { const a = npcActivity(s, i); if (!(a && a.arrived && a.act === 'work')) u.act = null; } if (!mesh.visible || u.hide || !u.faction) continue; // hors de la vue du héros : on sait seulement s'il est encore à l'ouvrage (view_fx.js)
     if (d2 > 900) { u.gaze = null; u.near = false; continue; }
     const a = npcActivity(s, i), alive = n.bitFlags & FL.ALIVE, asleep = n.bitFlags & FL.ASLEEP || downOf.lies(s, i), fight = n.bitFlags & FL.COMBAT || s.combat;
     if (u.talkT > 0) u.talkT -= dt; if (u.lsT > 0) u.lsT -= dt;
