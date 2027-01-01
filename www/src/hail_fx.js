@@ -14,7 +14,7 @@ import { hailChoices, hailChoose } from './hail_hero.js';
 const N = {}, HOT = { attack: 1, chase: 1, beat: 1, search: 1, insist: 1, strip: 1 };
 const meshOf = (app, s, i) => (i >= 0 && i < s.npcCount ? app.ctx.entityMeshes.get(getNpc(s, i, N).entityId) : null);
 function say(app, s, i, text, hostile = false, d = -1) { // d : à qui il parle
-  const m = meshOf(app, s, i); if (!m || !m.visible || !app.ctx.barks || !text) return;
+  const m = meshOf(app, s, i); if (!m || !(m.visible || m.userData.unseen) || !app.ctx.barks || !text) return;
   showBark(app.ctx.barks, m, text, hostile, 0, -1, false, d >= 0 && d !== s.playerIdx); m.userData.talkT = 2.4;
 }
 function toast(app, msg) {

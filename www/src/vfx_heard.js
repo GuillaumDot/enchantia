@@ -2,8 +2,8 @@
 // en pointillés quand le son traverse un mur, et un arc aux pieds du héros, tourné vers la source, quand elle est cachée (derrière un mur,
 // hors de l'écran). Teinte selon la famille (heard.js) : ivoire pour les pas et les gestes, rouge sombre pour le danger, or pâle pour les
 // voix. Branché sur audio_space.spatialIn (spatialIn.heard) : distance, murs et vent sont ceux du son réellement joué. Zéro allocation par
-// image : 24 ondes en deux InstancedMesh (le second voit à travers les murs), masqués quand rien ne sonne. Seulement à l'affût (heardShown :
-// accroupi, couché, à pas de loup, traqué) ; debout, rien ne se montre, le son seul dit le monde. Réglage « Ondes sonores » (s.settings.waves).
+// image : 24 ondes en deux InstancedMesh (le second voit à travers les murs), masqués quand rien ne sonne. Seulement accroupi ou allongé
+// (Guigui, 01/01) ; debout, même traqué, rien ne se montre, le son seul dit le monde. Réglage « Ondes sonores » (s.settings.waves).
 import * as THREE from '../vendor/three.module.min.js';
 import { groundMatrix } from './gfx_terrain.js';
 import { spatialIn } from './audio_space.js';
@@ -105,7 +105,7 @@ export function onSoundHeard(e, x, z, lx, lz, vol, occ = 0, kind = 0) {
   return 2;
 }
 
-// Chaque image : âge des ondes, arcs qui suivent le héros, portée de son oreille (1 fois par seconde), affût (4 fois), réglage « Ondes sonores »
+// Chaque image : âge des ondes, arcs qui suivent le héros, portée de son oreille (1 fois par seconde), posture (4 fois), réglage « Ondes sonores »
 // (coupé : tout s'efface ; le héros se relève : plus d'onde nouvelle, les dernières finissent de s'étendre).
 export function stepHeardVfx(e, dt, s) {
   if (!e) return;
@@ -113,7 +113,7 @@ export function stepHeardVfx(e, dt, s) {
   if (s) {
     e.set = !s.settings || s.settings.waves !== false;
     if ((e.t -= dt) <= 0) { e.t = 1; e.range = heardRange(s); }
-    if ((e.ts -= dt) <= 0) { e.ts = 0.25; e.shown = heardShown(s); }
+    if ((e.ts -= dt) <= 0) { e.ts = 0.25; e.shown = heardShown(s) && (getNpc(s, s.playerIdx, N).posture | 0) % 3 > 0; }
     e.on = e.set && e.shown;
     const m = s.playerIdx >= 0 && e.ctx.entityMeshes ? e.ctx.entityMeshes.get(getNpc(s, s.playerIdx, N).entityId) : null;
     e.hero = !!m; if (m) { e.hx = m.position.x; e.hy = m.position.y; e.hz = m.position.z; }

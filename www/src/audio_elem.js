@@ -17,12 +17,12 @@ export const ELEM_MIX = Object.freeze({ work_axe_wood: 0.4, work_pick_ore: 0.4, 
 const FIRE_R = 14, KEEP = 30, G = [0, 0];
 const L = { A: null, play: null, loops: {}, gustT: 0, gust: 0, cd: 0, seen: new Map(), last: {} };
 
-function loopTo(A, slot, key, gain, dt) { // boucle stéréo sur le bus Ambiance ; muette 30 s : arrêtée, tampon rendu
+function loopTo(A, slot, key, gain, dt, bus = A.amb) { // boucle stéréo sur le bus Ambiance (le dehors) ou A.loc (ce qui est là, sous le même toit) ; muette 30 s : arrêtée, tampon rendu
   let o = L.loops[slot]; const url = `./audio/${key}.mp3`;
   if (!o) {
     if (gain <= 0.001) return false;
     const b = A.buf.get(url); if (!b || !b.duration) { if (!A.buf.has(url)) A.load(url); return false; }
-    const s = A.ctx.createBufferSource(), g = A.ctx.createGain(), a = loopIt(s, b, key); g.gain.value = 0; s.connect(g); g.connect(A.amb); s.start(0, a);
+    const s = A.ctx.createBufferSource(), g = A.ctx.createGain(), a = loopIt(s, b, key); g.gain.value = 0; s.connect(g); g.connect(bus || A.amb); s.start(0, a);
     o = L.loops[slot] = { s, g, idle: 0, url };
   }
   o.g.gain.setTargetAtTime(gain, A.ctx.currentTime, 0.6);
@@ -51,7 +51,7 @@ function senseOne(s, idx, p) { // à l'affût : un habitant qui vient de vous vo
 export function stepElemAudio(A, s, p, dt) {
   if (!A || !A.ctx || A.ctx.state !== 'running' || !A.load || !s.grid) return null;
   const w = windVec(s, p.gridX, p.gridY), lv = windLevel(w.speed);
-  A.windTier = windLevel.tier(lv, A.windTier ?? -1);
+  A.windTier = windLevel.tier(lv, A.windTier ?? -1); A.windK = lv;
   L.gustT -= dt; L.cd -= dt;
   if (w.gust > 0.25 && L.gust <= 0.25 && L.gustT <= 0 && !A.indoor && s.weather <= 1 && lv > 0.3 && w.speed > 0) { // rafale qui arrive de l'amont, 8 m
     L.gustT = 4; L.play.at('el_wind_gust', A.lx - (w.vx / w.speed) * 8, 3, A.lz - (w.vz / w.speed) * 8, ELEM_MIX.el_wind_gust * (0.6 + 0.4 * lv));
@@ -59,10 +59,10 @@ export function stepElemAudio(A, s, p, dt) {
   L.gust = w.gust;
   const [d, life] = nearCamp(A.app, s, A.lx, A.lz), k = d < FIRE_R && (!A.indoor || A.lx < -10240) ? Math.pow(1 - d / FIRE_R, 1.5) * ELEM_MIX.fire : 0;
   fireLife.gains(life, G);
-  const on = loopTo(A, 'fire', 'amb_fire_bright', k * G[0], dt) | loopTo(A, 'ember', 'amb_fire_embers', k * G[1], dt);
+  const on = loopTo(A, 'fire', 'amb_fire_bright', k * G[0], dt, A.loc) | loopTo(A, 'ember', 'amb_fire_embers', k * G[1], dt, A.loc);
   A.elemFire = !!on && k > 0; // audio.js : le crépitement de synthèse (audio_amb) se tait près d'un feu qui a ses boucles
   A.lakeK = A.indoor ? 0 : stillWater(s, p.gridX, p.gridY); loopTo(A, 'lake', 'amb_water_lake', A.lakeK * ELEM_MIX.lake * (s.weather === 2 || s.weather === 3 ? 0.6 : 1), dt);
-  loopTo(A, 'sewer', 'amb_river', A.lx < -10240 && stepElemAudio.sewer ? stepElemAudio.sewer(s, p) : 0, dt); // l'eau qui court dans l'égout (drain_fx.js)
+  loopTo(A, 'sewer', 'amb_river', A.lx < -10240 && stepElemAudio.sewer ? stepElemAudio.sewer(s, p) : 0, dt, A.loc); // l'eau qui court dans l'égout (drain_fx.js)
   if (heardShown(s)) for (let i = 0; i < s.npcCount; i++) senseOne(s, i, p); else L.seen.clear();
   return A.windTier;
 }

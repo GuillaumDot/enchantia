@@ -106,12 +106,14 @@ export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1, low 
   const idx = idxOfMesh(mesh), me = b.s ? b.s.playerIdx : -1;
   if (b.hush && b.hush[3] && to !== showBark.HEARD && !(me >= 0 && (to === me || idx === me)) && !hostile && Math.hypot(mesh.position.x - b.hush[0], mesh.position.z - b.hush[1]) < b.hush[2]) return; // autour d'une assemblée, on se tait (moot_fx.js) : b.hush = [x, z, rayon] en mètres
   if (b.s && to !== showBark.HEARD) { const t = caught(b.s, idx, text, hostile, to); if (!t) return; low = t !== text; text = t; }
+  if (mesh.userData.unseen) mesh.userData.call = Math.max(2.5, readTime(text)); // on l'interpelle dans son dos : il l'entend, donc il le voit (view_fx.js)
   const q = { mesh, idx, text, hot: !!hostile && hostile !== 'cry', cry: hostile === 'cry', by: idx !== me && (by ?? (to === showBark.HEARD || (to >= 0 && to !== me))), low: !!low, at: b.t, fi: !!(b.s && b.s.combat) };
   const s = b.slots.find((x) => x.mesh === mesh && x.life > 0), turn = s ? turnOf(s, q) : 'now', z = s && s.q[s.q.length - 1];
   if (turn === 'same') { s.life = Math.max(s.life, readTime(text) * READ.keep); if (!(mesh.userData.talkT > 0)) s.said = 0; } // il se répète : sa voix aussi
   else if (turn === 'wait') { if (z && z.at === q.at) s.q.pop(); s.q.push(q); if (s.q.length > READ.queue) s.q.shift(); } else open(b, s || b.slots[takeSlot(b.slots)], q);
 }
 showBark.HEARD = -2;
+showBark.there = (m) => !!m && (m.visible || !!m.userData.unseen); // là, montré ou seulement hors de la vue du héros (view_fx.js) : à qui parle au héros ou crie, c'est l'oreille qui dit s'il est entendu (caught, hearing.js)
 
 function open(b, s, q, rest = []) {
   const pl = plateOf(b.s, q.idx), same = s.mesh === q.mesh && s.life > 0; // le prénom ne s'affiche que si le héros le connaît (kin_know.js)
@@ -139,7 +141,7 @@ export function stepBarks(b, dt) {
     if (s.q.length && turnOf(s, s.q[0]) === 'now') open(b, s, s.q[0], s.q.slice(1));
     if (s.on) s.age += dt; if (s.on || s.held >= READ.hold) s.life -= dt; else s.held += dt; // sans place à l'écran, elle n'use pas son temps tout de suite
     if (s.life <= 0 && s.q.length && s.mesh.visible) open(b, s, s.q[0], s.q.slice(1)); // sa phrase s'est usée sans être vue : la suite, elle, se dit encore
-    if (s.life <= 0 || !s.mesh.visible) { shut(s); continue; }
+    if (s.life > 0 && !s.mesh.visible && s.mesh.userData.call > 0) { s.on = 0; continue; } if (s.life <= 0 || !s.mesh.visible) { shut(s); continue; } // call : il va paraître, sa parole l'attend
     const p = s.mesh.position, H = plateOf.head(s.mesh, _h), O = s.off || (s.off = { x: H.x - p.x, y: H.y - p.y, z: H.z - p.z }), a = Math.min(1, dt * 7); // elle suit le corps au pixel, et la tête sans trembler à chaque coup de marteau
     O.x += (H.x - p.x - O.x) * a; O.y += (H.y - p.y - O.y) * a; O.z += (H.z - p.z - O.z) * a;
     _v.set(p.x + O.x, p.y + O.y, p.z + O.z).project(cam); const x = (_v.x * 0.5 + 0.5) * w, y = (-_v.y * 0.5 + 0.5) * h; if (_v.z > 1) { s.on = 0; s.put = 0; s.vis = 0; s.d.style.opacity = '0'; continue; }

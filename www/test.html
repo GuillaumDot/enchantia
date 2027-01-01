@@ -101,7 +101,7 @@ const EXPORTS = {
   threat: 'SIGHT THREAT ST isThreat detectionRadius threatReach threatOf stepThreats pickAttackTarget firstStrike', threat_fx: 'feedThreatFx stepThreatFx', ui_attack: 'doAttack quickItem cycleQuick doUse initAttackUi stepAttackUi',
   town_solid: 'townSolid', collide: 'solidAt occupantAt blockedAt installCollide swapAfterStep nudge pathTo', crowd: 'canYield sideStep swapPlaces makeWay detour politeStep',
   herd: 'HERD_KINDS beastKind beastName isBoss populateHerds', beast_still: 'patchSegWave stillDriver', rig_child: 'HIPS_K childKey ageScale childClips shrinkProcedural mountInfant', gfx_build: 'stepBuild', vfx_weather: 'stepWeatherFx spawnSparks',
-  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey feedAudioFx wireAudioFx sayFx cryAt',
+  ui_status: 'uiUrl PIN_ICONS DRUNK factionIcon repIcon statusIcons renderStatusRow renderQuestLog uiImage', quest_fx: 'questMarks stepQuestFx', audio_loc: 'locSources locGain stepLocAmbience lifeAt', audio_weather: 'windGain stepWeatherAudio playThunder', audio_fx: 'TRAP_VARIANT voiceKey feedAudioFx wireAudioFx sayFx cryAt',
   quest_data: 'QUEST_KINDS CHAINS targetName placeOf townNear stepDef rewardText goalText offerText endText questInfo',
   quests: 'MAX_QUESTS questLog questOf questHave questReady questCard questOffer acceptQuest turnInQuest abandonQuest trackQuest stepQuests questState', ui_quests: 'renderQuestJournal updateQuestTracker',
   beast_mood: 'TEMPER MOOD fireNear packSize beastTemper isPredator isPrey ledByAlpha', eco_hunt: 'HUNT strike stepEcoHunt', needs: 'NEEDS moodOf stepNeeds', npc_react: 'REACT reactOf isFighter stepReactions', relations: 'SIDE REL inParty isFeud sideOf foes joins muster draft aggress provoke noteAttack stillFighting', fight_ai: 'FIGHT fightPlan approach',
@@ -218,7 +218,7 @@ Object.assign(EXPORTS, {
   voice_mimic: 'VOWELS LEVELS MIMICS mimicFor babbleOf voiceFrom voiceOf EMOTE',
   music_inst: 'INST STINGS',
   music_combat: 'MUS startCombatMusic stopCombatMusic stepCombatMusic',
-  audio_space: 'SP buildIR installReverb setSpaceEnv spatialIn moveSpatial stepSpace',
+  audio_space: 'SP buildIR installReverb setSpaceEnv spatialIn moveSpatial stepSpace audible',
   audio_voice: 'speak say hush cry followVoices',
   audio_nature: 'NATURE NATURE_PLAY stepNature',
   audio_mat: 'MATS matOf surfaceOf objectSound gearRattle',
@@ -950,7 +950,7 @@ CORE.push('heard'); ALL.push('heard', 'vfx_heard', 'audio_ear');
 Object.assign(EXPORTS, {
   heard: 'HEARD heardKind heardRange heardStrength heardOut heardMix heardShown',
   vfx_heard: 'createHeardVfx onSoundHeard stepHeardVfx',
-  audio_ear: 'createEar stepEar' });
+  audio_ear: 'createEar stepEar EAR_MIX ambTo' });
 // <<< ondes sonores
 // >>> heure et ouvrage : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('work_clock'); ALL.push('work_clock');
@@ -1819,11 +1819,10 @@ Object.assign(EXPORTS, {
   crowd_fx: 'feedCrowdFx' });
 // <<< foule
 // >>> rêve : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
-CORE.push('dream_core', 'start_sites2', 'start_scene2', 'dream_mem', 'lessons', 'dream_back'); ALL.push('dream_core', 'gfx_dream', 'gfx_dream_omen', 'ui_dream', 'ui_dream_css', 'start_sites2', 'start_scene2', 'dream_mem', 'lessons', 'ui_lessons', 'dream_back', 'ui_dream_back');
+CORE.push('dream_core', 'start_sites2', 'start_scene2', 'dream_mem', 'lessons', 'dream_back'); ALL.push('dream_core', 'gfx_dream', 'ui_dream', 'ui_dream_css', 'start_sites2', 'start_scene2', 'dream_mem', 'lessons', 'ui_lessons', 'dream_back', 'ui_dream_back');
 Object.assign(EXPORTS, {
-  dream_core: 'LIVES lifeOf HOURS SEASONS FATE OMENS omenPair cleanFate dreamOf wakeOf dreamFace',
+  dream_core: 'LIVES lifeOf HOURS SEASONS FATE cleanFate dreamOf wakeOf dreamFace',
   gfx_dream: 'DREAM openDream',
-  gfx_dream_omen: 'omenMesh',
   ui_dream: 'dreamHero',
   ui_dream_css: 'DREAM_CSS',
   start_sites2: 'FIND2',
@@ -2043,6 +2042,23 @@ ALL.push('item_pack');
 Object.assign(EXPORTS, {
   item_pack: 'itemPack' });
 // <<< objets modelés
+// >>> corps sculptés : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('face_bones', 'hand_bones');
+Object.assign(EXPORTS, {
+  face_bones: 'FB faceBones poseFace',
+  hand_bones: 'HAND handBones handNow poseHands stepHands' });
+// <<< corps sculptés
+// >>> vue du héros : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('hero_view'); ALL.push('hero_view', 'view_fx');
+Object.assign(EXPORTS, {
+  hero_view: 'VIEW sightClear inField',
+  view_fx: 'VEIL viewFrame stepSeen' });
+// <<< vue du héros
+// >>> ouïe du héros : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('hearing'); ALL.push('hearing');
+Object.assign(EXPORTS, {
+  hearing: 'HEARING soundPath outdoors coverAt heroHears' });
+// <<< ouïe du héros
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -3925,29 +3941,30 @@ await test('Réveil : couché dans la scène, besoins figés, rien de sauvegard�
   assert(/if \(appState\.state\) keep\(appState\.state\)/.test(main) && /if \(!app\.creating\) handleTap/.test(main) && /if \(app\.creating \|\|/.test(await src('ui_anatomy')), 'une panne n\'écrit pas un monde à moitié né, un toucher n\'agit pas');
   assert(!/three\.module|WebGLRenderer/.test(uc + ud) && !/WebGLRenderer/.test(await src('gfx_dream')) && /app\.ctx = initRenderer/.test(main) && (main.match(/initRenderer\(/g) || []).length === 1, 'un seul moteur pour le rêve et le monde');
 });
-await test('Rêve : trois chemins, une seule loi ; les visions choisissent la vie, jamais un avantage ; même rêve, même réveil', async () => {
+await test('Rêve : le joueur façonne son corps et son caractère, rien d\'autre ; le réveil est tiré au sort, toujours vagabond ; même rêve, même réveil', async () => {
   const R = await import(SRC + 'dream_core.js'), H = await import(SRC + 'hero_start.js'), Q = await import(SRC + 'start_sites.js'), G = await import(SRC + 'world_gen.js'), S = M.state;
   assert(R.LIVES.length >= 5 && R.LIVES.every((l) => Q.START_KINDS.includes(l.k) && l.line && l.fr && l.cue.length === 2 && l.h.every((h) => R.HOURS[h])) && new Set(R.LIVES.map((l) => l.k)).size === R.LIVES.length, 'chaque vie a son lieu, ses heures, son bruit');
   assert(R.cleanFate(null) === null && R.cleanFate({ life: 'roi', hour: 9, season: -3, kin: '2', gold: 900 }).life === '' && R.cleanFate({ hour: 9 }).hour === -1 && !('gold' in R.cleanFate({ gold: 900 })), 'un rêve venu d\'ailleurs est borné : rien d\'autre que ses clés');
-  const got = new Set(), hero = { name: 'Edda', sex: 1, tall: 2 };
-  for (let salt = 0; salt < 60; salt++) for (let ax = 0; ax < 8; ax++) { const v = [ax & 1, (ax >> 1) & 1, ax >> 2], a = R.dreamOf(hero, salt, v), f = a.fate; got.add(f.life); assert(JSON.stringify(a) === JSON.stringify(R.dreamOf(hero, salt, v)) && f.season >= 0 && f.hour >= 0 && f.kin >= 0 && f.foe >= 0 && f.fault >= 0 && f.scar >= 0 && f.voice >= 0 && a.origin >= 0 && a.temper >= 0 && R.lifeOf(f.life).h.includes(f.hour), 'un rêve achevé ne laisse rien au hasard'); if (ax >> 2) assert(f.season > 0, 'la neige : jamais la belle saison'); const w = R.wakeOf(f); assert(w.minute >= 0 && w.minute < 1440 && [1, 16, 21].includes(w.day) && w.season === (f.season === 2 ? 1 : 0) && (w.wx === 4) <= (w.season === 1), 'l\'instant du réveil'); }
-  assert(got.size === R.LIVES.length, 'toutes les vies se rêvent : ' + [...got]);
-  const fixed = R.dreamOf({ ...hero, origin: 4, fate: { life: 'comer', hour: 3, kin: 0, voice: 2 } }, 5, [0, 0, 1]); assert(fixed.fate.life === 'comer' && fixed.fate.hour === 3 && fixed.fate.kin === 0 && fixed.fate.voice === 2 && fixed.origin === 4, 'ce que le joueur a fixé, le rêve n\'y touche pas');
-  assert(R.OMENS.length === 3 && R.OMENS.every((x) => x.length === 2 && x.every((l) => l.length >= 3)) && new Set(Array.from({ length: 40 }, (_, i) => R.omenPair(0, i).map((o) => o[0]).join())).size >= 6, 'une autre image à chaque nuit'); const om = await src('gfx_dream_omen'); assert(R.OMENS.flat(2).every((o) => new RegExp('\\b' + o[0] + ':').test(om) || o[0] === 'bread'), 'chaque image a son dessin');
+  const got = new Map(), hero = { name: 'Edda', sex: 1, tall: 2 };
+  for (let salt = 0; salt < 400; salt++) { const a = R.dreamOf(hero, salt), f = a.fate; got.set(f.life, (got.get(f.life) | 0) + 1); assert(JSON.stringify(a) === JSON.stringify(R.dreamOf(hero, salt)) && f.season >= 0 && f.hour >= 0 && f.kin >= 0 && f.foe >= 0 && f.fault >= 0 && f.scar >= 0 && f.voice >= 0 && a.origin >= 0 && a.temper >= 0 && R.lifeOf(f.life).h.includes(f.hour), 'un rêve achevé ne laisse aucun trou'); const w = R.wakeOf(f); assert(w.minute >= 0 && w.minute < 1440 && [1, 16, 21].includes(w.day) && w.season === (f.season === 2 ? 1 : 0) && (w.wx === 4) <= (w.season === 1), 'l\'instant du réveil'); }
+  assert(got.size === R.LIVES.length && Math.min(...got.values()) >= 10, 'toutes les vies se tirent, sans favorite : ' + JSON.stringify([...got]));
+  const fixed = R.dreamOf({ ...hero, origin: 4, fate: { life: 'comer', hour: 3, kin: 0, voice: 2 } }, 5); assert(fixed.fate.life === 'comer' && fixed.fate.hour === 3 && fixed.fate.kin === 0 && fixed.fate.voice === 2 && fixed.origin === 4, 'ce qui est déjà tiré (outils, autre téléphone), le rêve n\'y touche pas');
   const body = (h) => { const s = S.createWorldState(77); M.collide.installCollide(s, M.grid.getCell); const p = H.startLife(s, h), n = S.getNpc(s, p, {}), e = s.ext[p]; return JSON.stringify([n.level, n.hp, n.maxHp, n.hunger, n.copper, n.esteem, n.moral, n.bodyFat, n.bodyFitness, n.primaryDisc, e.inv, e.belt, e.gear, e.spells, e.dx, e.perks, e.traits]); };
-  const poor = body({ name: 'A' }); for (let salt = 0; salt < 12; salt++) assert(body(R.dreamOf({ ...R.dreamFace(salt), name: 'A' }, salt, [salt & 1, (salt >> 1) & 1, (salt >> 2) & 1])) === poor, 'la loi du départ : le même vagabond, quel que soit le rêve');
+  const poor = body({ name: 'A' }); for (let salt = 0; salt < 12; salt++) assert(body(R.dreamOf({ ...R.dreamFace(salt), name: 'A' }, salt)) === poor, 'la loi du départ : le même vagabond, quel que soit le rêve');
   const L = await import(SRC + 'npc_look.js'), tall = [0, 1, 2].map((k) => L.deriveNpcLook({ entityId: 1, bitFlags: 2, faction: 0 }, { ...H.heroExt({ sex: 0, tall: k }), gear: { weapon: 'fists', armor: null } }).height); assert(tall[0] < tall[1] && tall[1] < tall[2] && tall[2] / tall[0] < 1.1, 'trois tailles qui se voient, sans plus');
-  { const A = M.audio || await import(SRC + 'audio.js'), I = await import(SRC + 'voice_id.js'), V = A.wireGameAudio.voice, f0 = [[0, 0], [0, 1], [0, 2], [1, 0]].map(([sex, voice]) => { V(H.heroExt({ sex, tall: 1, fate: { voice } })); return I.voiceIdOf(V.s, 0).f0; }); assert(new Set(f0).size === 4 && f0[0] > f0[2] && f0[3] > f0[0], 'trois voix à l\'essai, et celle d\'une femme : ' + f0.map((x) => x.toFixed(0))); }
+  { const I = await import(SRC + 'voice_id.js'), f0 = [[0, 0], [0, 1], [0, 2], [1, 0]].map(([sex, voice]) => { const s = S.createWorldState(7, 4); S.dispatchIntent(s, { type: 'spawn', npc: { gridX: 0, gridY: 0, bitFlags: 3 } }); s.ext[0] = { ...H.heroExt({ sex, tall: 1, fate: { voice } }), age: 22 }; return I.voiceIdOf(s, 0).f0; }); assert(new Set(f0).size === 4 && f0[0] > f0[2] && f0[3] > f0[0], 'trois voix possibles, et celle d\'une femme : ' + f0.map((x) => x.toFixed(0))); }
   const f = R.dreamOf({ name: 'Edda', fate: { life: 'hermit', season: 2, hour: 0 } }, 8347).fate, a = G.bakeWorld(7, { name: 'Edda', fate: f }), w = R.wakeOf(f), pk = G.packWorld(a); assert(a.start.kind === 'hermit' && a.day === 21 && a.season === 1 && a.minute === w.minute && a.weather === w.wx && a.w.cl.snow > 20 && a.ext[a.playerIdx].lined > 0 && JSON.stringify(a.start.fate) === JSON.stringify(f) && pk.start.fate.life === 'hermit', 'le monde naît à l\'heure, à la saison et au lieu du rêve');
   assert(M.hearth ? true : await import(SRC + 'hearth.js')); { const b = G.bakeWorld(7, { name: 'Edda' }); assert(!b.start.fate && b.day === 1 && b.season === 0, 'sans rêve (outils, vieilles parties) : le monde d\'avant'); }
   if (!HAS_DOM) return;
-  const U = await import(SRC + 'ui_dream.js'), root = document.createElement('div'); root.id = 'welcome'; document.body.appendChild(root); const D = { yaw: 0, drag: null, at: () => [400, 200], look() {}, puff() {}, hero: async () => true, omens: async () => {}, take: async () => {}, fall: async () => {}, stop() { D.off = 1; } };
-  const play = (way) => new Promise((ok) => { D.off = 0; const el = U.dreamHero(root, { dream: D, salt: 9, back() {}, bear: (c) => ['monde', c.fate.life], begin: (c, born) => ok([c, born, el]) }, { name: '', sex: 0, skin: 1 }); el.querySelector(`[data-way="${way}"]`).click(); if (way === 'mix') { el.querySelector('.dr-s[data-s="skin"]').click(); el.querySelector('.dr-sw[data-k="skin"][data-v="4"]').click(); el.querySelector('.dr-w[data-w="hour"]').click(); [...el.querySelectorAll('.dr-a')].find((b) => b.textContent === 'Nuit').click(); el.querySelector('.dr-go').click(); } if (way === 'all') { el.querySelector('.dr-w[data-w="life"]').click(); el.querySelector('.dr-a[data-v="wolf"]').click(); el.querySelector('.dr-go').click(); } const id = setInterval(() => { if (!el.isConnected || D.off) return clearInterval(id); const o = el.querySelector('.dr-omen'); if (o) o.click(); }, 20); });
-  for (const way of ['drift', 'mix', 'all']) { const [c, born, el] = await play(way); assert(c.fate && c.fate.life && born[1] === c.fate.life && D.off, way + ' : une fiche complète, le monde déjà en route'); if (way === 'mix') assert(c.skin === 4 && c.fate.hour === 3, 'ce qui est fixé reste'); if (way === 'all') assert(c.fate.life === 'wolf', 'le lieu choisi'); el.remove(); }
-  { const got = [], el = U.dreamHero(root, { dream: D, salt: 9, back() {}, begin: () => got.push('seul'), join: (c, code, say) => { got.push([c, code]); say('Personne.'); }, code: 'ab12' }, { name: '', sex: 0, skin: 1 }), q = (x) => el.querySelector(x); assert(q('#dr-solo').classList.contains('on'), 'seul par défaut'); q('#dr-net').click(); assert(/lois/.test(q('.dr-line').textContent), 'il sait où il va'); q('[data-way="all"]').click(); assert(q('.dr-w[data-w="origin"]') && !q('.dr-w[data-w="life"]'), 'chez un ami : ni lieu ni heure, ils sont à son hôte'); q('.dr-go').click();
-    assert(q('#dr-code').value === 'ab12' && el.dataset.step === 'door' && !got.length, 'le code, au bout du rêve'); q('.dr-go').click(); assert(got.length === 1 && got[0][1] === 'ab12' && got[0][0].fate && q('.dr-line').textContent === 'Personne.' && q('.dr-go').isConnected, 'la même fiche ; île introuvable : on peut réessayer'); q('.dr-skip').click(); assert(el.dataset.step === 'ways', 'ou revenir'); el.remove(); }
-  assert(/e\.isTrusted && performance\.now\(\) - t0 < 600/.test(await src('ui_dream')), 'un double toucher sur « Tout choisir » ne décide pas de tout');
-  { const el = await new Promise((ok) => { const e = U.dreamHero(root, { dream: D, salt: 9, back() {}, bear: () => Promise.resolve({ start: { kind: 'convoy' } }), begin: () => ok(e) }, { name: '', sex: 0, skin: 1 }); e.querySelector('[data-way="all"]').click(); e.querySelector('.dr-w[data-w="life"]').click(); e.querySelector('.dr-a[data-v="mine"]').click(); e.querySelector('.dr-go').click(); }); assert(el.querySelector('.dr-line').textContent === R.lifeOf('convoy').line, 'pas de vieille mine sur cette graine : le bruit et les mots sont ceux du lieu trouvé'); el.remove(); }
+  const U = await import(SRC + 'ui_dream.js'), root = document.createElement('div'); root.id = 'welcome'; document.body.appendChild(root); const D = { yaw: 0, drag: null, at: () => [400, 200], look() {}, puff() {}, hero: async () => true, fall: async () => {}, stop() { D.off = 1; } };
+  const dream = (o = {}) => new Promise((ok) => { D.off = 0; const el = U.dreamHero(root, { dream: D, salt: 9, back() {}, bear: (c) => ['monde', c.fate.life], begin: (c, born) => ok([c, born, el]), ...o }, { name: '', sex: 0, skin: 1 }); if (o.act) o.act(el); el.querySelector('.dr-go').click(); }), all = (el, x) => [...el.querySelectorAll(x)];
+  { const keys = new Set(), [c, born, el] = await dream({ act: (e) => { for (const b of all(e, '.dr-s')) { b.hidden = false; b.click(); for (const a of all(e, '.dr-strip button')) keys.add(a.dataset.k); } assert(all(e, '.dr-s').map((b) => b.dataset.s).sort().join() === 'beard,hair,sex,skin,temper' && [...keys].sort().join() === 'beard,hair,hairCol,sex,skin,temper', 'sexe, peau, pilosité et sa couleur, caractère : rien d\'autre ne se choisit, surtout pas où l\'on s\'éveille : ' + [...keys]);
+    const pick = (s, k, v) => { e.querySelector(`.dr-s[data-s="${s}"]`).click(); e.querySelector(`.dr-strip [data-k="${k}"][data-v="${v}"]`).click(); }; pick('sex', 'sex', 0); pick('skin', 'skin', 4); pick('beard', 'beard', 'full'); pick('beard', 'hairCol', 5); pick('hair', 'hair', 'wild'); pick('temper', 'temper', 3); assert(/Fonce/.test(e.querySelector('.dr-line').textContent), 'le caractère se dit en une ligne'); } });
+    assert(c.sex === 0 && c.skin === 4 && c.beard === 'full' && c.hairCol === 5 && c.hair === 'wild' && c.temper === 3, 'ce que le joueur a façonné reste'); assert(c.fate && R.lifeOf(c.fate.life) && c.fate.hour >= 0 && c.fate.kin >= 0 && c.fate.scar >= 0 && c.fate.voice >= 0 && c.tall >= 0 && c.origin >= 0 && born[1] === c.fate.life && D.off && H.heroExt(c).status === 'vagabond', 'le rêve a tiré tout le reste, le monde est déjà en route, et c\'est un vagabond'); el.remove(); }
+  { const got = [], el = U.dreamHero(root, { dream: D, salt: 9, back() {}, begin: () => got.push('seul'), join: (c, code, say) => { got.push([c, code]); say('Personne.'); }, code: 'ab12' }, { name: '', sex: 0, skin: 1 }), q = (x) => el.querySelector(x); assert(q('#dr-solo').classList.contains('on'), 'seul par défaut'); q('#dr-net').click(); assert(/lois/.test(q('.dr-line').textContent), 'il sait où il va'); q('.dr-go').click();
+    assert(q('#dr-code').value === 'ab12' && el.dataset.step === 'door' && !got.length, 'le code, au bout du rêve'); q('.dr-go').click(); assert(got.length === 1 && got[0][1] === 'ab12' && got[0][0].fate && q('.dr-line').textContent === 'Personne.' && q('.dr-go').isConnected, 'la même fiche ; île introuvable : on peut réessayer'); q('.dr-skip').click(); assert(el.dataset.step === 'shape', 'ou revenir'); el.remove(); }
+  assert(/e\.isTrusted && performance\.now\(\) - t0 < 600/.test(await src('ui_dream')), 'un double toucher sur le titre n\'éveille pas d\'un coup');
+  { const [, , el] = await dream({ act: (e) => { e.fate.life = 'mine'; }, bear: () => Promise.resolve({ start: { kind: 'convoy' } }) }); assert(el.querySelector('.dr-line').textContent === R.lifeOf('convoy').line, 'pas de vieille mine sur cette graine : le bruit et les mots sont ceux du lieu trouvé'); el.remove(); }
   { const UC = await import(SRC + 'ui_create.js'), r = document.createElement('div'); r.id = 'welcome'; r.innerHTML = '<h1>x</h1><p id="touch" hidden>t</p><div id="choices" hidden><button id="create"></button><button id="resume" disabled></button></div>'; root.id = ''; document.body.appendChild(r); const until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((k) => setTimeout(k, 50)); return f(); };
     UC.openTitle(r, { resume: false, dream: async () => D, begin: async () => { throw new Error('graine folle'); } }); r.click(); assert(await until(() => r.querySelector('#begin')) && r.classList.contains('live'), 'le rêve est ouvert'); r.querySelector('#begin').click(); assert(await until(() => r.querySelector('.ld button')) && /graine folle/.test(r.querySelector('.ld').textContent) && !r.classList.contains('live') && !r.querySelector('.dr') && getComputedStyle(r.querySelector('.ld button')).pointerEvents !== 'none', 'le monde ne naît pas : la raison est dite et « Retour » répond au doigt'); r.remove(); }
   root.remove();
@@ -5234,12 +5251,12 @@ await test('Visages : chaque émotion a ses traits, elle se lit dans l\'état de
   assert(!/\/\/|\/\*/.test(GL) && cnt('{') === cnt('}') && cnt('(') === cnt(')'), 'GLSL sans commentaire, accolades et parenthèses fermées');
   assert((GL.match(/pow\(/g) || []).length === (GL.match(/pow\(f_ld \+ 1e-4/g) || []).length && !/smoothstep\((1\.|\.[0-9]+), 0\./.test(GL), 'ni puissance d\'un négatif ni smoothstep à bornes inversées (NaN sur iPhone)');
   const mk = () => C.createClothMaterial(Array.from({ length: C.REGIONS }, () => ({})), C.clothStyle({})), comp = (m) => { const sh = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>\n#include <opaque_fragment>' }; m.onBeforeCompile(sh, {}); return sh; };
-  const m = mk(), fx = CT.setFace([m], 'human_base_f', [0.1, 0.2, 0.3]), sh = comp(m), bare = comp(mk());
+  const m = mk(), fx = CT.setFace([m], 'human_base_f_lod1', [0.1, 0.2, 0.3]), sh = comp(m), bare = comp(mk());
   assert(sh.uniforms.uFx === m.userData.fx && fx === m.userData.fx && fx.value.length === 12 && fx.value[2] === 1 && Math.abs(fx.value[10] - 0.2) < 1e-6 && sh.uniforms.uFg.value[15] === 1 && /uFx\[0\]/.test(sh.fragmentShader) && /fGs\(/.test(sh.fragmentShader), 'visage branché dans le shader des corps, un uniforme par être');
   assert(bare.uniforms.uFg.value.every((v) => v === 0) && bare.uniforms.uFx.value[2] === 1, 'une pièce sans visage : repères nuls, rien n\'est dessiné');
   // 5. le rendu : le visage glisse vers l'émotion, repose au loin, la bouche suit la parole
-  const u = { rig: { cur: 0, lods: [{ root: { userData: { mats: [m] } } }] }, anim: 'idle' }, near = [{ i: a, mesh: { userData: u }, d2: 9 }], ctx = { npcLife: { near }, entityMeshes: new Map() }, p = getNpc(s, s.playerIdx, {}), v = fx.value;
-  const m1 = mk(), v1 = CT.setFace([m1], 'human_base_f_lod1').value; u.rig.lods[1] = { root: { userData: { mats: [m1] } } };
+  const noBone = () => undefined, u = { rig: { cur: 0, lods: [{ root: { getObjectByName: noBone, userData: { mats: [m] } } }] }, anim: 'idle' }, near = [{ i: a, mesh: { userData: u }, d2: 9 }], ctx = { npcLife: { near }, entityMeshes: new Map() }, p = getNpc(s, s.playerIdx, {}), v = fx.value;
+  const m1 = mk(), v1 = CT.setFace([m1], 'human_base_f_lod1').value; u.rig.lods[1] = { root: { getObjectByName: noBone, userData: { mats: [m1] } } };
   assert(FX.fxOf(u) === v && FX.fxOf({ rig: { cur: 1, lods: u.rig.lods } }) === v1 && FX.fxOf({}) === null && FX.fxOf({ rig: { cur: 1, lods: [u.rig.lods[0], null] } }) === null, 'le visage est celui du corps affiché (de près ou de loin)');
   for (let k = 0; k < 90; k++) FX.stepFaces(ctx, s, p, 1 / 60); flag(fl0 | FL.FLEE); u.anim = 'flee_cower'; assert(FX.stepFaces(ctx, s, p, 1 / 60) === 1 && v[2] < 1.25, 'la peur ne saute pas au visage d\'un coup');
   let wide = 0; for (let k = 0; k < 90; k++) { FX.stepFaces(ctx, s, p, 1 / 60); wide = Math.max(wide, v[2]); } assert(wide > 1.3 && v[0] > 0.5 && v[5] < -0.4, 'une seconde plus tard : yeux écarquillés, sourcils hauts, blême');
@@ -5259,6 +5276,40 @@ await test('Visages : chaque émotion a ses traits, elle se lit dans l\'état de
   assert(shSet.has(0) && shSet.has(1) && shSet.has(2), 'bouche qui parle : trois formes (fermée, ouverte, arrondie)');
   assert(FX.FACEFX.slow > 0 && FX.FACEFX.slow < FX.FACEFX.k * 0.5, 'retour au calme plus lent que la montée d\'émotion');
   assert(/stepFaces\(ctx, s, p, dt\)/.test(await src('render3d')) && /setFace\(mats, bodyKey, eyeOf\(L\)\)/.test(await src('human_rig')), 'branché au rendu et aux corps');
+});
+await test('Corps sculpté : 74 os de près, 17 au loin ; les doigts se ferment sur ce qu\'ils tiennent, le visage bouge par ses os et revient au repos', async () => {
+  const FB = await import(SRC + 'face_bones.js'), HB = await import(SRC + 'hand_bones.js'), GM = await import(SRC + 'gfx_marks.js'), FM = M.face_mood || await import(SRC + 'face_mood.js'), GF = M.gfx_face || await import(SRC + 'gfx_face.js'), THREE = await import(SRC + '../vendor/three.module.min.js');
+  const head = async (k) => { const b = await bin(`models/${k}.glb`), dv = new DataView(b.buffer, b.byteOffset, b.length); return JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + dv.getUint32(12, true)))); };
+  const near = await head('human_base_m'), far = await head('human_base_m_lod1'), names = (g) => g.skins[0].joints.map((j) => g.nodes[j].name), N = names(near), old = names(far);
+  assert(N.length === 74 && old.length === 17 && old.every((n) => N.includes(n)), `squelette complet de près (${N.length}), celui du jeu au loin (${old.length})`);
+  for (const n of old) { const a = near.nodes.find((o) => o.name === n), b = far.nodes.find((o) => o.name === n); assert((a.translation || [0, 0, 0]).every((v, q) => Math.abs(v - (b.translation || [0, 0, 0])[q]) < 1e-4), n + ' : même articulation que le corps de loin (les clips et les habits en dépendent)'); }
+  const body = () => { const O = near.nodes.map((n) => { const o = N.includes(n.name) ? new THREE.Bone() : new THREE.Object3D(); o.name = n.name || ''; if (n.translation) o.position.fromArray(n.translation); if (n.rotation) o.quaternion.fromArray(n.rotation); return o; }); near.nodes.forEach((n, i) => (n.children || []).forEach((c) => O[i].add(O[c]))); const r = new THREE.Group(); for (const i of near.scenes[0].nodes) r.add(O[i]); r.updateMatrixWorld(true); return r; };
+  const R = body(), at = (n) => R.getObjectByName(n).getWorldPosition(new THREE.Vector3()), see = () => R.updateMatrixWorld(true), host = (n) => GM.zoneOfBone.host(R.getObjectByName(n));
+  assert(host('Index3_L') === 'Hand_L' && host('EyelidUp_R') === 'Head' && host('Toes_R') === 'Foot_R' && host('Clavicle_L') === 'Chest' && host('LowerArm_R') === 'LowerArm_R', 'un os ajouté compte pour l\'os du jeu qui le porte (marques, couches, appuis)');
+  // la main : posée au repos, elle se referme sur la prise, les deux mains pareil, sans se retourner
+  const gap = (S) => at('Middle3' + S).distanceTo(at('Socket_Hand' + S.slice(1))); assert(HB.poseHands(R, 'rest', 'rest')); see(); const open = [gap('_L'), gap('_R')];
+  HB.poseHands(R, 'grip', 'grip'); see(); const shut = [gap('_L'), gap('_R')]; assert(shut[0] < open[0] * 0.75 && Math.abs(shut[0] - shut[1]) < 0.002, `bout du majeur à la prise : ${open[0].toFixed(3)} m ouvert, ${shut.map((v) => v.toFixed(3))} fermé`);
+  for (const S of ['_L', '_R']) for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) assert(Math.abs(at(f + '3' + S).x) < Math.abs(at(f + '1' + S).x), f + S + ' plie vers la paume');
+  HB.poseHands(R, 'rest', 'rest'); see(); assert(Math.abs(gap('_L') - open[0]) < 1e-4, 'la main se rouvre au même repos');
+  const box = (v) => ({ visible: v, isMesh: true, children: [] }), sock = (r, l) => ({ sock: { Socket_HandR: { children: r ? [box(r > 0)] : [] }, Socket_HandL: { children: l ? [box(true)] : [] } } }), now = (u, L) => HB.handNow(u, L, 0) + ' ' + HB.handNow(u, L, 1);
+  assert(now({ anim: 'idle' }, sock(0, 0)) === 'rest rest' && now({ anim: 'idle' }, sock(1, 0)) === 'rest grip' && now({ anim: 'idle' }, sock(-1, 1)) === 'grip rest', 'rien en main, arme à droite, lanterne à gauche, outil rangé (caché)');
+  assert(now({ anim: 'idle', fight: 1 }, sock(0, 0)) === 'fist fist' && now({ anim: 'climb_up' }, sock(0, 0)) === 'hook hook' && now({ anim: 'idle', itS: { o: {} } }, sock(0, 0)) === 'flat flat' && now({ anim: 'idle', talkT: 2 }, sock(0, 0)) === 'talk talk', 'poing pour frapper, crochet sur une prise, à plat sous une caisse, ouverte pour parler');
+  const haft = (x) => { const o = new THREE.Object3D(), k = new THREE.Object3D(); o.position.set(x, 0, 0); k.position.set(0, 0.5, 0); o.updateMatrixWorld(); k.updateMatrixWorld(); return HB.handNow({ anim: 'idle', gripS: { R: { obj: Object.assign(o, { parent: {} }), g: {} } } }, { sock: { Socket_HandR: { children: [] }, Socket_HandL: k } }, 0); }; assert(haft(0.04) === 'grip' && haft(0.2) === 'rest', 'l\'autre main ne se ferme que sur la hampe qu\'elle touche');
+  // le visage : yeux clos, bouche ouverte, puis le repos exact
+  const q0 = (n) => R.getObjectByName(n).quaternion.clone(), was = ['EyelidUp_L', 'Jaw', 'Eye_R'].map(q0), turn = (n, k) => q0(n).angleTo(was[k]) * 180 / Math.PI;
+  FB.poseFace(R, FM.FACE.asleep); assert(Math.abs(turn('EyelidUp_L', 0) - FB.FB.shut) < 1, 'endormi : paupières fermées (' + turn('EyelidUp_L', 0).toFixed(1) + '°)');
+  FB.poseFace(R, FM.FACE.laugh, 1, 0); assert(turn('Jaw', 1) > 4 && turn('Eye_R', 2) > 10, 'rire : la mâchoire s\'ouvre ; l\'œil suit le regard'); FB.poseFace(R, FM.FACE.calm); assert([0, 1, 2].every((k) => turn(['EyelidUp_L', 'Jaw', 'Eye_R'][k], k) < 0.01), 'au calme, tout revient en place');
+  const bare = new THREE.Group(); assert(FB.poseFace(bare, FM.FACE.joy) === false && HB.poseHands(bare, 'grip', 'grip') === false && HB.handBones.glove({ geometry: {} }, bare) === null, 'un corps sans ces os n\'est pas touché');
+  for (const k of ['sculpt_m', 'sculpt_f', 'sculpt_c', 'sculpt_cf']) { const g = GF.faceGeo(k).value; assert(g[15] === 2 && g[6] > 0.01 && g[6] < 0.02 && g[10] > 0 && g[11] > 0 && g.every(Number.isFinite), 'repères du visage ' + k); }
+  // femme et enfants : un os ajouté garde l'échelle de son porteur (0,944 ; tête d'enfant 0,848), sinon paupières et lèvres s'ouvrent de travers au repos
+  for (const k of ['human_base_m', 'human_base_f', 'human_child', 'human_child_f']) {
+    const b = await bin(`models/${k}.glb`), g = await head(k), nm = names(g), fn = names(await head(k + '_lod1')), up = new Map(), W = [], dv = new DataView(b.buffer, b.byteOffset, b.length), o0 = 28 + dv.getUint32(12, true), ac = g.accessors[g.skins[0].inverseBindMatrices], bv = g.bufferViews[ac.bufferView];
+    assert(nm.length === 74 && fn.length === 17, k + ' : 74 os de près, 17 au loin'); g.nodes.forEach((n, i) => (n.children || []).forEach((c) => up.set(c, i)));
+    const world = (i) => (W[i] ||= (up.has(i) ? world(up.get(i)).clone() : new THREE.Matrix4()).multiply(new THREE.Matrix4().compose(new THREE.Vector3(...(g.nodes[i].translation || [0, 0, 0])), new THREE.Quaternion(...(g.nodes[i].rotation || [0, 0, 0, 1])), new THREE.Vector3(...(g.nodes[i].scale || [1, 1, 1])))));
+    const rest = g.skins[0].joints.map((j, q) => world(j).clone().multiply(new THREE.Matrix4().fromArray(Array.from({ length: 16 }, (_, e) => dv.getFloat32(o0 + (bv.byteOffset | 0) + (ac.byteOffset | 0) + q * 64 + e * 4, true)))).elements);
+    nm.forEach((n, q) => { if (fn.includes(n)) return; const h = rest[nm.indexOf(host(n))], d = Math.max(...rest[q].map((v, e) => Math.abs(v - h[e]))); assert(d < 1e-3, `${k}, ${n} : au repos la peau ne bouge pas de celle de ${host(n)} (${d.toFixed(4)})`); });
+  }
+  for (const m of GF.FACE_GLSL.matchAll(/smoothstep\((-?[\d.]+), (-?[\d.]+),/g)) assert(+m[1] < +m[2], 'smoothstep à bornes croissantes (' + m[0] + ')');
 });
 await test('Couleur de peau : au soleil comme à l\'ombre, les six teints sortent à l\'écran proches du teint choisi, jamais blancs', async () => {
   const C = await import(SRC + 'gfx_cloth.js'), H = await import(SRC + 'hero_start.js'), K = C.createClothMaterial.SKIN || { k: 0, keep: 0, sat: 0.82, mid: 0.42 };
@@ -5282,14 +5333,15 @@ await test('Couleur de peau : au soleil comme à l\'ombre, les six teints sorten
   assert(sh.uniforms.uSkinK === m.userData.skinK && m.userData.skinK.value === K.k && /uSkinK \* c_skin/.test(sh.fragmentShader) && /distance\(uTint\[0\], uTint\[1\]\)/.test(sh.fragmentShader) && /c_p = c_skin > \.5 \? 0\./.test(sh.fragmentShader), 'réglage de la peau branché dans le shader des habits');
   assert(/skinK\.value = 0/.test(await src('ui_inv_doll')), 'poupée du Sac : rendu sans étalonnage, peau à pleine lumière');
   // la peau est numérotée 0 dans chaque corps : un NaN à sa place passait sous Chromium (lu 0) et sortait blanc pour tous les teints sur iPhone
-  for (const k of ['human_base_m', 'human_base_m_lod1', 'human_base_f', 'human_base_f_lod1', 'human_child', 'human_child_f']) {
-    const b = await bin(`models/${k}.glb`), dv = new DataView(b.buffer, b.byteOffset, b.length), n = dv.getUint32(12, true), g = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))), skin = {};
+  for (const k of ['human_base_m', 'human_base_m_lod1', 'human_base_f', 'human_base_f_lod1', 'human_child', 'human_child_lod1', 'human_child_f', 'human_child_f_lod1']) {
+    const b = await bin(`models/${k}.glb`), dv = new DataView(b.buffer, b.byteOffset, b.length), n = dv.getUint32(12, true), g = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))), skin = {}, worn = {}, sculpted = g.nodes.some((o) => o.name === 'Index1_L');
     for (const o of g.meshes) for (const p of o.primitives) {
       const a = g.accessors[p.attributes._REGION], v = g.bufferViews[a.bufferView], at = 28 + n + (v.byteOffset || 0) + (a.byteOffset || 0); let bad = 0, s = 0;
-      for (let i = 0; i < a.count; i++) { const r = dv.getFloat32(at + i * (v.byteStride || 4), true); if (!(Number.isInteger(r) && r >= 0 && r < C.REGIONS)) bad++; else if (!r) s++; }
-      assert(!bad, `${k} ${o.name} : ${bad} sommets sans numéro de matière`); skin[o.name] = s / a.count;
+      for (let i = 0; i < a.count; i++) { const r = dv.getFloat32(at + i * (v.byteStride || 4), true); if (!(Number.isInteger(r) && r >= 0 && r < C.REGIONS)) bad++; else if (!r) s++; else if (o.name === 'Mesh_Head') worn[r] = (worn[r] || 0) + 1; }
+      assert(!bad, `${k} ${o.name} : ${bad} sommets sans numéro de matière`); // corps sculpté : ses sourcils (4), ses yeux et ses dents (10) sont de vrais volumes de la tête
+      skin[o.name] = s / a.count;
     }
-    assert(skin.Mesh_Head === 1 && skin.Mesh_ArmL > 0.4 && skin.Mesh_ArmR > 0.4 && skin.Mesh_Torso > 0.05, `${k} : visage, avant-bras et cou sont de la peau`);
+    assert((sculpted ? skin.Mesh_Head > 0.8 && Object.keys(worn).join() === '4,10' : skin.Mesh_Head === 1) && skin.Mesh_ArmL > 0.4 && skin.Mesh_ArmR > 0.4 && skin.Mesh_Torso > 0.05, `${k} : visage, avant-bras et cou sont de la peau`);
   }
 });
 await test('Habits et matières : régions des pièces, motifs et livrées par PNJ, armure à la teinte de son métal, matière lue dans le nom du matériau', async () => {
@@ -9357,6 +9409,10 @@ await test('Couches sans traversée : chaque pièce rangée sur ou sous ses vois
   const A = man(), n = GL.fitRig(A.root, { tk: [0, 0, 0, 0, 0] }), w = A.torso.geometry, B = man(); GL.fitRig(B.root, { tk: [0, 0, 0, 0, 0] });
   assert(n === 4 && w !== A.g0 && w.userData.fit0 === A.g0 && w.index === A.g0.index && w.attributes.skinIndex === A.g0.attributes.skinIndex && w.attributes.position.getZ(0) < 0.095 - 0.008 && A.g0.attributes.position.getZ(0) > 0.0999 && A.tunic.geometry.attributes.position === A.t0.attributes.position && A.tunic.geometry.userData.fit0 === A.t0 && A.tunic.geometry.attributes._clr.count === 4 && !w.attributes._clr && w.userData.rim && w.userData.rim.length === 4 && w.userData.rim[0] > 0, `rig : ${n} sommets du corps rentrés, la tunique intacte (mêmes positions, écart aux capsules en plus), la peau couverte marquée (couture)`);
   assert(B.torso.geometry === w && GL.fitRig.cache.size >= 1, 'même tenue : même géométrie ajustée');
+  // femme : sa peau est liée à 17/18 de l'homme, ses habits dans la pose de l'homme ; l'habit se mesure dans le repère du corps (un col ne monte plus à la bouche)
+  const W = man(); for (const m of W.root.userData.pm.hm_tunic) { m.skeleton.boneInverses = m.skeleton.boneInverses.map((x) => x.clone().invert().scale(new T.Vector3(1, 1, 1)).premultiply(new T.Matrix4().makeScale(18 / 17, 18 / 17, 18 / 17)).invert()); m.geometry = m.geometry.clone(); m.geometry.scale(18 / 17, 18 / 17, 18 / 17); }
+  assert(Math.abs(GL.fitRig.scaleOf(W.tunic, W.torso) - 17 / 18) < 1e-6 && GL.fitRig.scaleOf(A.tunic, A.torso) === 1, 'échelle de l\'habit au corps'); GL.fitRig(W.root, { sex: 1, tk: [0, 0, 0, 0, 0] });
+  assert([0, 1, 2, 3].every((i) => Math.abs(W.torso.geometry.attributes.position.getZ(i) - w.attributes.position.getZ(i)) < 1e-5) && Math.abs(W.tunic.geometry.attributes.position.getZ(0) - A.t0.attributes.position.getZ(0) * 18 / 17) < 1e-5, 'même tenue à une autre échelle : la peau rentre autant, l\'habit garde sa taille');
   GL.unfitRig(A.root); assert(A.torso.geometry === A.g0 && GL.fitRig(new T.Object3D(), {}) === 0, 'rhabillage : géométrie d\'origine rendue ; rien sans pièce');
   // cape : le flanc et le bord de devant se rangent au bord du dos, le manteau des épaules suit à moitié le bras
   const geo = (pos, nb) => { const g = new T.BufferGeometry(), k = pos.length / 3; g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(k * 4), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(Float32Array.from({ length: k * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4)); return g; };
@@ -14829,7 +14885,7 @@ await test('Refonte v22 : matières peintes des PNJ (atlas hm_*, visages), sons 
   const BD = await import(SRC + 'audio_beds.js'), FX = await import(SRC + 'audio_fx.js'), LF = await import(SRC + 'audio_v22_life.js');
   // matières : cellule de l'atlas par pièce, visage par corps, attribut _hm (tout à 0 = rendu d'avant)
   assert(CT.natCell('hm_basket') === 14 && CT.natCell('hm_horned') === 15 && CT.natCell('hm_tool_hammer') === 10 && CT.natCell('hm_tool_lantern') === -1 && CT.natCell('hm_apron') === -1, 'cellules');
-  assert(CT.faceKind('human_base_f_lod1') === 'adult_f' && CT.faceKind('human_child_f') === 'child_f' && CT.faceKind('human_infant') === 'infant' && CT.faceKind('hm_pack') === null, 'visages');
+  assert(CT.faceKind('human_base_f_lod1') === 'adult_f' && CT.faceKind('human_base_f') === 'sculpt_f' && CT.faceKind('human_child_f') === 'sculpt_cf' && CT.faceKind('human_child_f_lod1') === 'child_f' && CT.faceKind('human_child') === 'sculpt_c' && CT.faceKind('human_infant') === 'infant' && CT.faceKind('hm_pack') === null, 'visages');
   const box = (name, reg) => { const g = new THREE.BoxGeometry(0.2, 0.27, 0.23); g.translate(0, 1.66, 0); g.setAttribute('_region', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(reg), 1)); const m = new THREE.Mesh(g); m.name = name; return m; };
   const sc = new THREE.Group(); sc.add(box('Mesh_Head', 0), box('Mesh_Torso', 2)); CT.clothTexAttrs('human_base_m', sc);
   const hh = sc.children[0].geometry.getAttribute('_hm'), ht = sc.children[1].geometry.getAttribute('_hm');
@@ -14842,7 +14898,7 @@ await test('Refonte v22 : matières peintes des PNJ (atlas hm_*, visages), sons 
   // clés : armes, portée, lits (les cris des bêtes et les voix : tests voix des êtres)
   assert(E5.hitOf('mace_iron') === 'hit_mace' && E5.hitOf('sword_long') === 'hit_blade' && E5.swingOf('hatchet')[0] === 'swing_axe' && E5.weaponFam('bow_long') === 'bow' && E5.hitOf('fists') === 'hit' && E5.beastBlowOf('bear')[1] === 'claw', 'armes, griffe');
   assert(E5.shapeOf('beast_bear_attack')[0] === 4 && E5.shapeOf('beast_fox_idle')[0] === 2.5 && E5.shapeOf('vo_pain_m')[0] === 2 && E5.shapeOf('step_grass')[1] === 1.3 && E5.shapeOf('hit')[0] === 2.5, 'portée par famille');
-  assert(E5.placeBed(2, true, '')[0] === 'amb_sur_night' && E5.placeBed(5, true, '')[0] === 'amb_sur_mountain' && E5.placeBed(1, false, 'tavern')[1] === 1 && E5.crowdBed('market', 1, 8)[1] === 0.25 && E5.thunderKey(1) === 'amb_thunder_near', 'lits, tonnerre');
+  assert([1, 2, 4, 5].every((z) => E5.placeBed(z, true, '') === null && E5.placeBed(z, false, '') === null) && E5.placeBed(1, false, 'tavern')[1] === 1 && E5.crowdBed('market', 1, 8)[1] === 0.18 && E5.crowdBed('market', 1, 0) === null && E5.thunderKey(1) === 'amb_thunder_near', 'lits, tonnerre');
   for (const k in E5.EAV5_LOOPS) assert(AF.LOOP_LEN[k] === 20, 'boucle ' + k);
   // lits stéréo : pas décodés -> demandés, la boucle de main continue ; décodés -> fondus, 3 au plus (la foule cède)
   const prm = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime(v) { this.value = v; }, setTargetAtTime(v) { this.value = v; }, cancelScheduledValues() {} });
@@ -14853,7 +14909,7 @@ await test('Refonte v22 : matières peintes des PNJ (atlas hm_*, visages), sons 
   assert(!got.wind && !got.rain && loads.includes('./audio/amb_wind_gusts.mp3') && loads.includes('./audio/amb_rain_downpour.mp3'), 'pas décodés : demandés ' + loads.join(' '));
   for (const u of loads) buf.set(u, { duration: 20.6 });
   got = BD.stepBeds(A, o, 0.25);
-  assert(got.wind === 'amb_wind_gusts' && got.rain === 'amb_rain_downpour' && got.place === 'amb_sur_village' && !got.crowd && A.bed === got, 'décodés : ' + JSON.stringify(got));
+  assert(got.wind === 'amb_wind_gusts' && got.rain === 'amb_rain_downpour' && !got.place && A.bed === got, 'décodés : ' + JSON.stringify(got));
   // cris : les espèces proches se chargent d'avance ; plus vue depuis 60 s, une espèce est rendue
   const B = { buf: new Map(), load: (u) => B.buf.set(u, { duration: 1 }), bsp: new Map() }, wn = (await import(SRC + 'voice_banks.js')).BEASTS.wolf;
   const wm = { position: { x: 3, z: 0 }, userData: { beast: true, kind: 'wolf' } };
@@ -16630,8 +16686,12 @@ await test('Écoute : le héros ne saisit qu\'une conversation à la fois, celle
   s.weather = 3; assert(LI.reachOf(s) < R, 'l\'orage couvre les voix'); s.weather = 0;
   const p0 = getNpc(s, s.playerIdx, {}).bitFlags; setNpc(s, s.playerIdx, { bitFlags: p0 | FL.ASLEEP }); assert(LI.reachOf(s) === 0 && LI.caught(s, a, 'Au loup !', true) === '', 'endormi : rien'); setNpc(s, s.playerIdx, { bitFlags: p0 });
   // un mur entre eux
-  at(3); s.grid = M.grid.createChunkCache(5); for (let x = 45; x <= 58; x++) for (let y = 45; y <= 56; y++) M.grid.setCell(s.grid, x, y, 0); const open = LI.clarity(s, a), put = (v) => { for (let y = 45; y <= 56; y++) M.grid.setCell(s.grid, 51, y, v); };
-  put((1 << 20) | (1 << 10)); assert(open > 0 && LI.clarity(s, a) === open, 'un étal, une clôture ne gênent pas'); put((1 << 20) | (3 << 10)); assert(LI.clarity(s, a) < open, 'le mur étouffe : ' + [open, LI.clarity(s, a)]); s.grid = null;
+  const RM = M.interiors, free = (x0, y0) => { for (let x = x0 - 5; x <= x0 + 8; x++) for (let y = y0 - 5; y <= y0 + 6; y++) if (RM.roomAt(x, y)) return false; return true; }; let ox = 50; while (!free(ox, 50)) ox++; // dehors, loin de toute maison
+  s.grid = M.grid.createChunkCache(5); for (let x = ox - 5; x <= ox + 8; x++) for (let y = 45; y <= 56; y++) M.grid.setCell(s.grid, x, y, 0); const put = (v) => { for (let y = 45; y <= 56; y++) M.grid.setCell(s.grid, ox + 1, y, v); };
+  setNpc(s, s.playerIdx, { gridX: ox, gridY: 50 }); setNpc(s, a, { gridX: ox + 3, gridY: 50 }); const open = LI.clarity(s, a);
+  put((1 << 20) | (1 << 10)); assert(open > 0 && LI.clarity(s, a) === open, 'un étal, une clôture ne gênent pas'); put((1 << 20) | (3 << 10)); assert(LI.clarity(s, a) < open, 'le mur étouffe : ' + [open, LI.clarity(s, a)]);
+  const ho = RM.ROOMS.find((q) => RM.roomAt(q.in[0] - q.d[0], q.in[1] - q.d[1]) === q), say2 = (x, y, x2, y2) => { setNpc(s, s.playerIdx, { gridX: x, gridY: y }); setNpc(s, a, { gridX: x2, gridY: y2 }); return LI.clarity(s, a); }, [dx, dy] = ho.d; // la même maison : clair ; de la rue, porte fermée : bien moins
+  assert(say2(ho.in[0], ho.in[1], ho.in[0] - dx, ho.in[1] - dy) > say2(ho.in[0], ho.in[1], ho.out[0], ho.out[1]), 'de la rue, la porte étouffe'); setNpc(s, s.playerIdx, { gridX: 50, gridY: 50 }); s.grid = null;
   // une bulle sans file : adressée au héros ou à la ronde elle lui parvient ; dite à un autre, il faut l'écouter ; un cri passe toujours
   s = mk(92); const e = civ(s, 53, 50), f = civ(s, 53, 51), look = (x, y) => LI.lendEar(s, x, y, x, y, false);
   look(-1, 0); assert(LI.caught(s, e, 'Bonjour.') === 'Bonjour.' && LI.caught(s, e, 'Tu saignes.', false, s.playerIdx) === 'Tu saignes.' && LI.caught(s, e, 'Tu saignes.', false, f) === '' && LI.caught(s, e, 'À l\'assassin', true, f), 'à lui, à la ronde, à un autre, un cri');
@@ -16641,6 +16701,37 @@ await test('Écoute : le héros ne saisit qu\'une conversation à la fois, celle
   const sf = await src('said_fx'), nb = await src('npc_barks'), sc = await src('sim_core'); assert(/stepListen\(s\)/.test(sc) && /lendEar\(s/.test(sf) && /caught\(b\.s/.test(nb), 'branché : simulation, regard, bulles');
 });
 // <<< tests écoute
+// >>> tests ouïe du héros
+await test('Ouïe du héros : un bruit s\'entend selon la distance, les murs, la porte, l\'étage, la terre et la pluie ; rien de ce qui se passe ailleurs, aucune bête qui n\'existe pas', async () => {
+  const H = M.hearing, RM = M.interiors, D = M.doors, E5 = await import(SRC + 'audio_eav5.js'), FX = await import(SRC + 'audio_fx.js'), LC = await import(SRC + 'audio_loc.js'), MC = await import(SRC + 'audio_macro.js');
+  const s = createWorldState(7); s.grid = M.grid.createChunkCache(7); s.events = []; s.minute = 720; s.weather = 0;
+  const me = spawn(s, { gridX: 0, gridY: 0, bitFlags: FL.PLAYER | FL.ALIVE }); s.playerIdx = me; const put = (x, y) => setNpc(s, me, { gridX: x, gridY: y }), gain = (...a) => H.soundPath(s, ...a).gain;
+  // le trajet : salle, porte, étage, cave, sous terre
+  const r = RM.ROOMS.find((q) => q.levels && RM.roomAt.x(q, q.x, 1) !== q.x && RM.roomAt.x(q, q.x, -1) !== q.x && RM.roomAt(q.in[0] - q.d[0], q.in[1] - q.d[1]) === q && ![1, 2, 3, 4, 5].some((k) => RM.roomAt(q.out[0] + q.d[0] * k, q.out[1] + q.d[1] * k))), [ix, iy] = r.in, ox = r.out[0] + r.d[0], oy = r.out[1] + r.d[1];
+  D.setDoor(s, r.id, false, ix, iy); const same = gain(ix, iy, ix - r.d[0], iy - r.d[1]), shut = gain(ox, oy, ix, iy); D.setDoor(s, r.id, true, ix, iy); const open = gain(ox, oy, ix, iy); D.setDoor(s, r.id, false, ix, iy);
+  const up = gain(ix, iy, RM.roomAt.x(r, r.x, 1), r.y), cave = gain(ox, oy, RM.roomAt.x(r, r.x, -1), r.y);
+  assert(same === 1 && open < same && shut < open * 0.6 && up < 0.5 && cave < 0.1, 'même salle, porte ouverte, fermée, étage, cave vue de la rue : ' + [same, open, shut, up, cave].map((v) => v.toFixed(2)));
+  assert(gain(40, 52, -1300, 300) === 0, 'sous terre et au jour : rien ne passe'); assert(H.soundPath(s, ox, oy, ix, iy).hz < 1500 && Math.abs(gain(ix, iy, ox, oy) - shut) < 0.01, 'la porte fermée mange les aigus ; même règle dans les deux sens');
+  // le dehors vu de là où il se tient
+  const air = (x, y, c) => H.outdoors(s, x, y, c, {}).gain; assert(air(ox, oy) === 1 && air(ix, iy) < 0.35 && air(RM.roomAt.x(r, r.x, -1), r.y) < 0.1 && air(-1300, 300) === 0 && air(ox, oy, true) < 1, 'pluie et vent : rue, maison, cave, souterrain, porche : ' + [air(ox, oy), air(ix, iy), air(RM.roomAt.x(r, r.x, -1), r.y), air(-1300, 300), air(ox, oy, true)]);
+  // le héros : près, loin, sous la pluie, dans la pluie vue de la maison
+  const at = (k, loud = 0.5) => H.heroHears(s, ox + r.d[0] * k, oy + r.d[1] * k, loud).k; put(ox, oy); const clear = [1, 4, 9, 40].map((k) => at(k)); s.weather = 3; const storm = [1, 4, 9, 40].map((k) => at(k)), cv = H.coverAt(s, ox, oy), ci = H.coverAt(s, ix, iy); s.weather = 0;
+  assert(clear[0] > clear[1] && clear[1] > clear[2] && clear[3] === 0, 'plus loin, moins fort, puis rien : ' + clear); assert(storm.every((v, k) => v <= clear[k]) && storm[2] === 0 && storm[0] > 0 && ci < cv * 0.5, 'l\'orage couvre les bruits faibles, moins depuis la maison : ' + storm);
+  // un évènement sans corps près de lui ne sonne pas ; le même, à trois pas, sonne là où il est
+  const beast = spawn(s, { gridX: 300, gridY: 300, bitFlags: FL.ALIVE | FL.BEAST }); s.ext[beast] = { kind: 'sheep' }; const id = getNpc(s, beast, {}).entityId, got = [], meshes = new Map(), app = { state: s, ctx: { entityMeshes: meshes } };
+  const api = { playUi: (k) => got.push('ui ' + k), playAt: (k) => got.push('at ' + k), playVariant: (k, n, x) => got.push((x === undefined ? 'ui ' : 'at ') + k) }; FX.wireAudioFx(app, { ctx: { currentTime: 5, state: 'running' }, buf: new Map(), lx: 0, lz: 0 }, api);
+  for (const e of [{ t: 'death', idx: beast, by: -1 }, { t: 'crafted', idx: beast, out: 'bread' }, { t: 'trap', idx: beast, trap: 'snare' }]) FX.feedAudioFx(app, [e]); assert(!got.length, 'à l\'autre bout de l\'île, rien : ' + got);
+  meshes.set(id, { position: { x: 3, y: 0, z: 0 }, visible: true, userData: { entityId: id, faction: 2 } }); FX.feedAudioFx(app, [{ t: 'trap', idx: beast, trap: 'snare' }]); assert(got.every((q) => q.startsWith('at ')) && got.some((q) => /beast_sheep/.test(q)), 'à trois pas : là où il est, et les cris lointains ne lui ont pas pris sa place ' + got);
+  // les boucles d'ambiance ne portent aucune bête que le monde ne montre pas (amb_sur_village bêlait) ; un lieu vide se tait ; le corbeau est un vrai corbeau
+  assert(!Object.keys(E5.EAV5_LOOPS).some((k) => /amb_sur_(village|forest|night|ruins|mountain)/.test(k)), 'boucles à fausses bêtes'); for (const f of ['audio', 'audio_beds', 'audio_loc', 'audio_eav5', 'audio_amb']) assert(!/amb_sur_(village|forest|night|ruins|mountain)|amb_z\d/.test(await src(f)), f + ' : boucle à fausses bêtes');
+  assert(LC.lifeAt(s, 300, 300, 'stable') === 0 && LC.lifeAt(s, 300, 300, 'tavern') === 0, 'écurie sans cheval, taverne sans personne'); s.ext[beast].kind = 'horse'; assert(LC.lifeAt(s, 300, 300, 'stable') === 1, 'un cheval à l\'écurie');
+  const tv = RM.ROOMS.find((q) => /tavern/.test(q.type) && q.levels && RM.roomAt.x(q, q.x, 1) !== q.x), folk = [0, 1, 2].map(() => spawn(s, { gridX: tv.in[0], gridY: tv.in[1], faction: 1, bitFlags: FL.ALIVE | FL.CIVIL })), life = () => LC.lifeAt(s, tv.out[0], tv.out[1], 'tavern'), hall = life();
+  RM.roomAt.show(tv, 1); for (const i of folk) setNpc(s, i, { gridX: RM.roomAt.x(tv, tv.in[0], 0) }); const above = life(), thru = LC.lifeAt.path(s, tv.in[0], tv.in[1], tv.out[0], tv.out[1]).gain; RM.roomAt.show(tv, 0); for (const i of folk) setNpc(s, i, { gridX: tv.out[0], gridY: tv.out[1] });
+  assert(hall === 1 && above === 1 && Math.abs(thru - 0.3) < 0.01 && life() === 0, 'la taverne pleine, entendue de l\'étage à travers le plancher ; les passants devant la porte n\'y comptent pas : ' + [hall, above, thru, life()]);
+  for (const k of [...Object.keys(M.voice_banks.BEASTS), ...Object.keys(M.fauna.FAUNA)]) if (!/^(sheep|goat|lamb)$/.test(k)) for (const st of ['idle', 'alert', 'attack', 'hurt']) assert(!/sheep|goat|chamois_idle/.test(M.beast_voice.cryKey(k, st) || ''), k + ' ne bêle pas : ' + M.beast_voice.cryKey(k, st));
+  const crow = () => MC.macroSource(s, 'crow', 560, 600, {}); assert(!crow(), 'pas de corbeau : pas de croassement'); s.ext[beast].kind = 'crow'; assert(crow(), 'un corbeau à vingt pas : il croasse de là');
+});
+// <<< tests ouïe du héros
 // >>> tests zones
 await test('Zones : 3 variantes par zone tirées de la graine, les 243 combinaisons, graine 7 = pays historique au profil neutre', () => {
   const Z = M.zone_canon, V = Z.variantOf, seen = new Set(), n = Z.ZONES.map(() => [0, 0, 0]);
@@ -20850,6 +20941,55 @@ await test('Écran allégé : à droite de l\'heure, le lieu où se tient le hé
   const hu = await src('ui_hud'), css = HAS_DOM ? await (await fetch('./ui_book.css')).text() : ''; assert(/hud\.here = el\('div', 'hud-here', top\)/.test(hu) && /hereOf\(s\)/.test(hu) && (!css || /\.hud-here \{ position: absolute; left: 100%/.test(css)), 'branché : posé dans le bandeau du haut, hors du flux (la boussole ne glisse pas)');
 });
 // <<< tests de l'écran allégé
+// >>> tests de la vue du héros
+await test('Vue du héros : devant lui et sur les côtés, rien derrière un mur ni dans son dos ; tout près, il sent une présence ; d\'en haut, il voit par-dessus', async () => {
+  const H = M.hero_view, G = M.grid, s = { grid: G.createChunkCache(7) }, flat = () => 0; for (let x = 0; x < 24; x++) for (let y = 0; y < 24; y++) G.setCell(s.grid, x, y, 0);
+  assert(H.inField(0, 20, 0, 1) && H.inField(20, 0, 0, 1) && !H.inField(0, -20, 0, 1), 'devant oui, de côté oui, dans le dos non');
+  assert(H.inField(0, -H.VIEW.near + 0.1, 0, 1) && !H.inField(0, -H.VIEW.near - 0.5, 0, 1), 'une présence toute proche se sent');
+  const a = 110 * Math.PI / 180, bx = Math.sin(a) * 15, bz = Math.cos(a) * 15; assert(!H.inField(bx, bz, 0, 1) && H.inField(bx, bz, 0, 1, true), 'qui est déjà vu reste en vue un peu plus loin sur le côté');
+  assert(H.inField(0, -20, 0, 1, true, true) && !H.inField(0, -20, 0, 1, false, true), 'son poursuivant, une fois vu, ne s\'oublie pas ; jamais vu, il surprend');
+  assert(H.sightClear(s, 5, 5, 1.5, 5, 15, 1.5, flat), 'champ libre'); G.setCell(s.grid, 5, 10, ((3 << 10) | (1 << 20)) >>> 0);
+  assert(!H.sightClear(s, 5, 5, 1.5, 5, 15, 1.5, flat) && H.sightClear(s, 5, 5, 1.5, 9, 15, 1.5, flat), 'un mur cache ce qu\'il a derrière, pas à côté');
+  assert(H.sightClear(s, 5, 5, 9, 5, 15, 1.5, flat), 'du haut d\'un rempart, le regard passe au-dessus'); G.setCell(s.grid, 5, 10, ((2 << 10) | (1 << 20)) >>> 0); assert(H.sightClear(s, 5, 5, 1.5, 5, 15, 1.5, flat), 'un arbre ne cache personne');
+  assert(!H.sightClear(s, 5, 5, 1.5, 5, 15, 1.5, (x, y) => (y === 9 ? 4 : 0)), 'une crête, si');
+  const I = M.interiors, w = createWorldState(7), r = I.ROOMS.find((q) => q.cells.length >= 9 && !q.cells.some((c) => q.cells.some((d) => I.furnAt.cut.line(c[0], c[1], d[0], d[1])))), [c, d] = [r.cells[0], r.cells[r.cells.length - 1]];
+  assert(H.sightClear(w, c[0], c[1], 1.5, d[0], d[1], 1.5, flat) && !H.sightClear(w, c[0], c[1], 1.5, c[0] + 14, c[1] + 3, 1.5, flat), 'dans une maison : toute la pièce, rien de la rue');
+});
+await test('Vue du héros, à l\'écran : fondu, puis ni dessiné ni animé ; ses pas sonnent encore ; les siens, qui lui parle, qui se bat ne s\'effacent pas ; debout aucune onde, accroupi oui', async () => {
+  const V = await import(SRC + 'view_fx.js'), THREE = await import('./vendor/three.module.min.js'), B = await import(SRC + 'anim_blend.js'), S = M.state, s = S.createWorldState(7), FL = M.data_world.MATH_CAPS.FLAGS;
+  const mat = new THREE.MeshStandardMaterial(), ctx = { hmap: new Float32Array(4096), entityMeshes: new Map() }; for (let x = 0; x < 40; x++) for (let y = 0; y < 40; y++) M.grid.setCell(s.grid, x, y, 0);
+  const put = (x, y, f = FL.ALIVE | FL.CIVIL) => { const i = spawn(s, { gridX: x, gridY: y, bitFlags: f }), m = new THREE.Object3D(), b = new THREE.Mesh(new THREE.BoxGeometry(), mat); b.castShadow = true; m.add(b); m.position.set(x * 2, 0, y * 2); m.userData.entityId = i + 1; m.userData.faction = 1; ctx.entityMeshes.set(i + 1, m); return { i, m, u: m.userData, b }; };
+  const h = put(20, 20, FL.ALIVE | FL.PLAYER); s.playerIdx = h.i; h.u.faction = 0; const a = put(20, 27), d = put(20, 13), f = put(21, 12); f.u.faction = 0;
+  const go = (o, sec, dt = 0.05) => { let r = true; for (let t = 0; t < sec; t += dt) { const W = V.viewFrame(ctx, s, dt); r = V.stepSeen(W, o.m, o.u, o.i, 196, dt); } return r; };
+  assert(go(a, 0.05) && a.u.seeS.a === 1 && !go(d, 0.05) && d.u.unseen === true, 'qui entre dans le cadre : devant il est là, derrière il n\'y est pas, sans fondu'); assert(go(f, 2) && !f.u.unseen, 'un des siens ne s\'efface jamais');
+  go(a, 0.5); h.m.rotation.y = Math.PI; assert(go(a, 0.5) && a.u.seeS.a === 1, 'le héros se retourne : il l\'a encore à l\'esprit'); go(a, 0.5); const k = a.u.seeS.a; assert(k > 0 && k < 1 && a.b.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender, 'puis il s\'efface en fondu ' + k);
+  a.b.onBeforeRender(null, {}, null, null, mat); assert(mat.blending === THREE.CustomBlending && mat.blendAlpha === a.u.seeS.a, 'sa matière, partagée, est réglée juste pour lui'); a.b.onAfterRender(null, {}, null, null, mat); assert(mat.blending === THREE.NormalBlending, 'et rendue aussitôt');
+  assert(!go(a, 1) && a.u.unseen && a.b.onBeforeRender === THREE.Object3D.prototype.onBeforeRender && a.b.castShadow && go(d, 0.5) && d.u.seeS.a === 1, 'effacé, rien ne traîne sur ses pièces ; l\'autre paraît');
+  const was = B.ANIM_HOOKS.footstep; let n = 0; B.ANIM_HOOKS.footstep = (m) => { if (m === a.m) n++; }; try { a.u.spd = 1.4; go(a, 3); } finally { B.ANIM_HOOKS.footstep = was; a.u.spd = 0; } assert(n >= 4 && n <= 7, 'caché, il marche : une foulée, un bruit ' + n);
+  const W = V.viewFrame(ctx, s, 0.05); V.stepSeen(W, a.m, a.u, a.i, 196, 0.05); a.u.tkT = 1; assert(go(a, 0.6), 'il lui parle : il paraît'); a.u.tkT = 0; assert(!go(a, 2.5)); a.u.call = 2.5; assert(go(a, 0.1) && go(a, 0.5) && a.u.seeS.a === 1, 'il crie dans son dos : il paraît aussitôt, le temps de sa phrase'); assert(!go(a, 4)); S.setNpc(s, a.i, { bitFlags: FL.ALIVE | FL.COMBAT }); assert(go(a, 0.6), 'il se bat : il se voit');
+  S.setNpc(s, a.i, { bitFlags: FL.ALIVE }); go(a, 2.5); S.setNpc(s, h.i, { bitFlags: FL.ALIVE | FL.PLAYER | FL.ASLEEP }); assert(go(a, 0.6), 'endormi : la règle se tait'); S.setNpc(s, h.i, { bitFlags: FL.ALIVE | FL.PLAYER });
+  V.stepSeen.gone(a.u); assert(a.u.seeS.a === -1 && !a.u.unseen && !a.u.seeS.L, 'loin : tout repart de zéro');
+  const r3 = await src('render3d'); assert(/mesh\.visible = stepSeen\(V, mesh, u,/.test(r3) && /SEEN\.push/.test(r3.slice(r3.indexOf('stepSeen(V, mesh'))), 'la boucle des corps demande la vue du héros avant de compter qui est montré');
+  const HV = await import(SRC + 'vfx_heard.js'), e = HV.createHeardVfx({ scene: new THREE.Scene(), hmap: ctx.hmap, entityMeshes: ctx.entityMeshes }); s.th = { [a.i]: { st: 3, m: '' } }; HV.stepHeardVfx(e, 0.3, s); assert(!e.on, 'debout, même traqué : aucune onde'); S.setNpc(s, h.i, { posture: 2 }); HV.stepHeardVfx(e, 0.3, s); assert(e.on, 'allongé : les bruits se voient');
+});
+await test('Vue et ouïe du héros : qui le hèle ou crie dans son dos s\'entend et paraît ; trop loin, rien ; deux habitants qui causent restent cachés', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), Bk = await import(SRC + 'npc_barks.js'), LF = await import(SRC + 'life_fx.js'), NF = await import(SRC + 'nemesis_fx.js'), SF = await import(SRC + 'said_fx.js'), S = M.state, s = S.createWorldState(7), FL = M.data_world.MATH_CAPS.FLAGS;
+  for (let x = 0; x < 60; x++) for (let y = 0; y < 60; y++) M.grid.setCell(s.grid, x, y, 0);
+  const ctx = { entityMeshes: new Map(), time: 9, camera: new THREE.PerspectiveCamera(), canvas: { clientWidth: 844, clientHeight: 390 }, hudBoxes: [] }, app = { state: s, ctx, hud: {} };
+  const put = (x, y, f) => { const i = spawn(s, { gridX: x, gridY: y, bitFlags: f }), m = new THREE.Object3D(); m.position.set(x * 2, 0, y * 2); m.visible = i === s.playerIdx; Object.assign(m.userData, { entityId: i + 1, faction: 1, unseen: true }); ctx.entityMeshes.set(i + 1, m); return { i, m, u: m.userData }; };
+  s.playerIdx = 0; const h = put(20, 20, FL.ALIVE | FL.PLAYER), a = put(20, 17, FL.ALIVE | FL.CIVIL), d = put(21, 17, FL.ALIVE | FL.CIVIL), z = put(20, 52, FL.ALIVE | FL.CIVIL); h.m.visible = true; h.u.unseen = false;
+  const el = () => ({ style: {}, dataset: {}, classList: { toggle() {}, add() {}, remove() {} } }), b = ctx.barks = { ctx, t: 0, s, slots: [0, 1, 2, 3].map(() => ({ d: el(), t: el(), n: el(), life: 0, mesh: null, q: [], off: null, at: 0 })) }; const L = { b }, heard = (o) => b.slots.some((x) => x.mesh === o.m && x.life > 0), calm = () => { for (const o of [a, d, z]) o.u.call = 0; for (const x of b.slots) { x.life = 0; x.q = []; x.mesh = null; } };
+  LF.feedLifeFx(app, [{ t: 'alarm', idx: a.i, kind: 'bandit', tick: 1 }]); assert(heard(a) && a.u.call > 0, 'l\'alarme criée dans son dos'); calm();
+  LF.feedLifeFx(app, [{ t: 'alarm', idx: z.i, kind: 'bandit', tick: 1 }]); assert(!heard(z) && !(z.u.call > 0), 'à 64 m, son oreille n\'y va pas : ni mots, ni corps'); calm();
+  NF.feedNemesisFx(app, [{ t: 'nemesis', idx: a.i, k: 'hail', line: 'Te voilà, toi !', side: -1, tick: 2 }]); assert(heard(a), 'son ennemi juré l\'interpelle'); calm();
+  s.said = []; L.said = [{ q: { i: a.i, to: h.i, text: 'Hé, l\'ami !', call: 1 }, t: 9 }]; SF.saidFx(ctx, L, s, 0.05); assert(heard(a) && a.u.call > 0, 'un habitant le hèle'); calm();
+  L.said = [{ q: { i: a.i, to: d.i, text: 'Il va pleuvoir.' }, t: 9 }]; SF.saidFx(ctx, L, s, 0.05); assert(!heard(a) && !(a.u.call > 0), 'ce qu\'ils se disent entre eux ne les fait pas paraître');
+  a.u.unseen = false; assert(!Bk.showBark.there(a.m) && !Bk.showBark.there(null), 'rentré chez lui ou loin : il n\'est pas là');
+});
+await test('Rêve et corps sculpté : doigts à demi fermés, paupières qui clignent', async () => {
+  const g = await src('gfx_dream'); assert(/poseHands\(L\.root, 'rest', 'rest', 1, t\)/.test(g) && /blinkAt\(t, 3\)/.test(g) && /poseFace\(L\.root, FACED\)/.test(g), 'le rêve a sa propre boucle : il pose lui-même doigts et visage');
+});
+// <<< tests de la vue du héros
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));
 globalThis.__RESULTS__ = { ok, total: results.length, lines };

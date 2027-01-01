@@ -23,7 +23,7 @@ const SAY = { hey: ['Hé, toi !', 'Halte !', 'Qu\'est-ce que tu fais là ?', 'H�
 
 const meshOf = (app, s, i) => (i >= 0 && i < s.npcCount ? app.ctx.entityMeshes.get(getNpc(s, i, N).entityId) : null);
 function say(app, s, i, pool, hostile = false) {
-  const m = meshOf(app, s, i); if (!m || !m.visible || !app.ctx.barks) return;
+  const m = meshOf(app, s, i); if (!m || !(m.visible || m.userData.unseen) || !app.ctx.barks) return;
   showBark(app.ctx.barks, m, pool[(i + (s.tick / 10 | 0)) % pool.length], hostile); m.userData.talkT = 2;
 }
 function toast(app, msg) {

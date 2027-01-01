@@ -9,7 +9,7 @@ import { MATH_CAPS } from './data_world.js';
 import { beastKind } from './herd.js';
 
 export const BELL_HOURS = Object.freeze([6, 12, 18]);
-export const MACRO = Object.freeze({ BELL_R: 170, HOWL: [8, 70], APEX: [8, 45], NEAR_M: 6, FAR_M: 15 }); // portées en cases (1 case = 2 m)
+export const MACRO = Object.freeze({ BELL_R: 170, HOWL: [8, 70], APEX: [8, 45], CROW: [9, 40], NEAR_M: 6, FAR_M: 15 }); // portées en cases (1 case = 2 m)
 const FL = MATH_CAPS.FLAGS, N = {};
 export const bellHour = (hour) => BELL_HOURS.some((h) => hour >= h - 0.1 && hour < h + 0.1);
 
@@ -40,8 +40,8 @@ export function macroPlace(src, px, py, range = MACRO.BELL_R, out = {}) {
   return out;
 }
 
-// Pour audio_amb : clé d'évènement ('bell', 'wolf', 'apex') + position de l'auditeur en mètres -> point d'émission, ou null.
+// Pour audio_amb : clé d'évènement ('bell', 'wolf', 'apex', 'crow') + position de l'auditeur en mètres -> point d'émission, ou null.
 export function macroSource(s, key, lx, lz, out = {}) {
-  const px = lx / 2, py = lz / 2, src = key === 'bell' ? bellSource(px, py) : key === 'wolf' ? howlSource(s, px, py) : key === 'apex' ? apexSource(s, px, py) : null;
-  return src ? macroPlace(src, px, py, key === 'bell' ? MACRO.BELL_R : key === 'wolf' ? MACRO.HOWL[1] : MACRO.APEX[1], out) : null;
+  const px = lx / 2, py = lz / 2, src = key === 'bell' ? bellSource(px, py) : key === 'wolf' ? howlSource(s, px, py) : key === 'apex' ? apexSource(s, px, py) : key === 'crow' ? beast(s, px, py, /^crow$/, MACRO.CROW[0], MACRO.CROW[1]) : null; // un corbeau croasse s'il y en a un
+  return src ? macroPlace(src, px, py, key === 'bell' ? MACRO.BELL_R : key === 'wolf' ? MACRO.HOWL[1] : key === 'crow' ? MACRO.CROW[1] : MACRO.APEX[1], out) : null;
 }

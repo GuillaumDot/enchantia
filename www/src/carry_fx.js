@@ -35,7 +35,7 @@ export function uneaseLine(k, why, seed = 0) {
 }
 
 function react(ctx, s, r) {
-  const [tick, w, i, k, why] = r, m = ctx.entityMeshes.get(w + 1), o = ctx.entityMeshes.get(i + 1); if (!m || !m.visible) return;
+  const [tick, w, i, k, why] = r, m = ctx.entityMeshes.get(w + 1), o = ctx.entityMeshes.get(i + 1); if (!(i === s.playerIdx ? showBark.there(m) : m && m.visible)) return;
   const u = m.userData;
   if (o) u.ntc = { x: o.position.x, z: o.position.z, t: 0, life: 2.6, look: 2.6, fl: false, face: k !== 'eye' }; // il se tourne vers lui (npc_life.npcPost)
   const R = u.rig; if (R && R.has) for (const g of GEST[k] || []) if (R.has(g)) { R.play(m, g); break; }

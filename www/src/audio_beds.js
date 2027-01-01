@@ -18,15 +18,15 @@ function fadeOut(A, o) { // fondu 3 s puis arrêt ; le tampon reste décodé (li
 }
 
 // Met le lit `key` (ou rien) dans l'emplacement, au gain voulu. Rend true si le lit voulu joue.
-export function bedTo(A, slot, key, gain, bus) {
+export function bedTo(A, slot, key, gain, bus, hz = 20000) { // hz : aigus gardés (la salle entendue de la rue)
   const cur = S.slot[slot], t = A.ctx.currentTime;
-  if (cur && cur.key === key && cur.bus === bus) { cur.g.gain.setTargetAtTime(gain, t, 0.8); return true; }
+  if (cur && cur.key === key && cur.bus === bus) { cur.g.gain.setTargetAtTime(gain, t, 0.8); if (cur.lp) cur.lp.frequency.setTargetAtTime(hz, t, 0.3); return true; }
   if (!key) { if (cur) { fadeOut(A, cur); S.slot[slot] = null; } return false; }
   const b = ready(A, key); if (!b) { if (!A.buf.has(url(key))) A.load(url(key)); return false; } // décodage en cours : l'ancien lit (ou la boucle de main) continue
   if (cur) fadeOut(A, cur);
-  const s = A.ctx.createBufferSource(), g = A.ctx.createGain(), a = loopIt(s, b, key);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + FADE); s.connect(g); g.connect(bus); s.start(t, a + ((S.n++ * 7.31) % 20));
-  S.slot[slot] = { key, s, g, bus };
+  const s = A.ctx.createBufferSource(), g = A.ctx.createGain(), a = loopIt(s, b, key), lp = bus === A.loc && A.ctx.createBiquadFilter ? A.ctx.createBiquadFilter() : null; if (lp) { lp.type = 'lowpass'; lp.frequency.value = hz; lp.connect(bus); }
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + FADE); s.connect(g); g.connect(lp || bus); s.start(t, a + ((S.n++ * 7.31) % 20));
+  S.slot[slot] = { key, s, g, bus, lp };
   return true;
 }
 
@@ -41,27 +41,29 @@ function freeIdle(A, dt) { // muets depuis 30 s, ou en trop : rendus au système
 }
 function touched(k) { if (k) S.idle.set(url(k), S.idle.get(url(k)) || 0); }
 
-// Habitants (pas les bêtes) à moins de 15 m de l'oreille : la densité de la foule.
-export function crowdCount(meshes, x, z) {
+// Habitants (pas les bêtes) à moins de 15 m de l'oreille : la densité de la foule. part(u, x, z) : ce qu'on entend de celui-là (0 : il dort, 1 : tout près, moins derrière un mur).
+export function crowdCount(meshes, x, z, part = null) {
   let n = 0; if (!meshes) return 0;
-  for (const m of meshes.values()) { const u = m.userData; if (!m.visible || u.beast || u.faction === 0) continue; const dx = m.position.x - x, dz = m.position.z - z; if (dx * dx + dz * dz < CROWD_R2 && ++n >= 8) break; }
+  for (const m of meshes.values()) { const u = m.userData; if ((!m.visible && !u.unseen) || u.beast || u.faction === 0) continue; const dx = m.position.x - x, dz = m.position.z - z; if (dx * dx + dz * dz < CROWD_R2 && (n += part ? part(u, m.position.x, m.position.z) : 1) >= 8) break; }
   return n;
 }
 
-// 4 Hz (audio.js) : o = { weather, zone, night, rain (0..1), loc (lieu le plus proche, audio_loc), n (foule) }. Rend les clés jouées.
+// 4 Hz (audio.js) : o = { weather, zone, night, rain (0..1), loc (lieu le plus proche, audio_loc), n (foule), life (0..1 : gens à l'ouvrage ou à table
+// dans ce lieu), path ({ gain, hz } jusqu'à lui, hearing.soundPath), water (0..1, l'eau autour) }. Rend les clés jouées.
 export function stepBeds(A, o, dt) {
   if (!A.ctx || A.ctx.state !== 'running' || !A.load) return null;
   const w = o.weather | 0, z = o.zone | 0, wg = windGain(w, z), want = [];
-  const [wk, wf] = windBed(w, z, A.windTier ?? -1), wGain = (wg > 0 ? 0.25 + 0.35 * Math.min(1, wg / 0.25) : 0.15) * wf * (A.indoor ? 0.5 : 1);
-  want.push(['wind', wk, w === 3 ? 0.6 : wGain, A.amb]);
+  const [wk, wf] = windBed(w, z, A.windTier ?? -1), wGain = (wg > 0 ? 0.2 + 0.3 * Math.min(1, wg / 0.25) : 0.05 + 0.15 * (A.windK || 0)) * wf; // par beau temps : le vent qu'il fait vraiment (audio_elem)
+  want.push(['wind', wk, w === 3 ? 0.5 : wGain, A.amb]);
   const r = rainBed(w, o.rain ?? 0.6); want.push(['rain', r && r[0], r ? r[1] : 0, A.amb]);
-  const p = placeBed(z, o.night, o.loc); want.push(['place', p && p[0], 0.3, p && p[1] && A.loc ? A.loc : A.amb]);
-  const c = crowdBed(o.loc, z, o.n | 0); want.push(['crowd', c && c[0], c ? c[1] : 0, (o.loc === 'tavern' || o.loc === 'inn') && A.loc ? A.loc : A.amb]);
+  const pub = o.loc === 'tavern' || o.loc === 'inn' || o.loc === 'tavern_port', life = o.life ?? 1, pg = o.path ? o.path.gain : 1, hz = o.path ? o.path.hz : 20000;
+  const p = placeBed(z, o.night, o.loc), pk = p ? (p[1] ? 0.3 * life * pg : 0.25 * (o.water ?? 1)) : 0; want.push(['place', pk > 0.004 ? p[0] : null, pk, p && p[1] && A.loc ? A.loc : A.amb, p && p[1] ? hz : 20000]); // personne dans la salle, pas de brouhaha
+  const c = pub && !(life > 0) ? null : crowdBed(o.loc, z, o.n || 0); want.push(['crowd', c && c[0], c ? c[1] * (pub ? pg : 1) : 0, pub && A.loc ? A.loc : A.amb, pub ? hz : 20000]);
   let on = 0; const got = {};
-  for (const [slot, key, gain, bus] of want) {
+  for (const [slot, key, gain, bus, hz] of want) {
     const k = key && on < MAX_ON ? key : null; if (k) on++;
     if (S.slot[slot] && S.slot[slot].key !== k) touched(S.slot[slot].key);
-    got[slot] = bedTo(A, slot, k, gain, bus) ? k : k && S.slot[slot] ? S.slot[slot].key : null; // le nouveau lit se décode : l'ancien joue encore, la boucle de main reste muette
+    got[slot] = bedTo(A, slot, k, gain, bus, hz) ? k : k && S.slot[slot] ? S.slot[slot].key : null; // le nouveau lit se décode : l'ancien joue encore, la boucle de main reste muette
   }
   freeIdle(A, dt);
   A.bed = got; // lu par audio_weather (vent de main), audio.js (pluie, zone), audio_loc (taverne, forge), audio_amb (grillons)

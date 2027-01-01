@@ -5,7 +5,7 @@ import { unlockAudio } from './native_bridge.js';
 import { getCell } from './grid.js';
 import { setFxHooks } from './fx_router.js';
 import { ANIM_HOOKS } from './anim_blend.js';
-import { getNpc, createWorldState, dispatchIntent } from './state.js';
+import { getNpc } from './state.js';
 import { spawnDecal } from './vfx3d.js';
 import { stepAmbience } from './audio_amb.js';
 import { stepLocAmbience } from './audio_loc.js';
@@ -15,19 +15,19 @@ import { SYNTH, playSynth } from './audio_synth.js';
 import { stepLifeAudio, footstepOf } from './audio_life.js';
 import { wireClipSounds } from './audio_clips.js';
 import { feedSoundEvents, wireSoundEvents, stepSoundPoll } from './audio_events.js';
-import { SP, spatialIn, installReverb, stepSpace } from './audio_space.js'; import { heardKind } from './heard.js';
+import { SP, spatialIn, audible, installReverb, stepSpace } from './audio_space.js'; import { heardKind } from './heard.js';
 import { sfHook } from './sf_body.js'; import { startCombatMusic, stopCombatMusic, stepCombatMusic, MUS } from './music_combat.js';
 import { windOf } from './climate.js';
 import { say as sayVoice, hush } from './audio_voice.js';
 import { stepNature } from './audio_nature.js';
 import { feedActSounds, stepRattle } from './audio_acts.js';
 import { REAL, loadAll, loopIt } from './audio_files.js';
-import { createEar, stepEar } from './audio_ear.js';
+import { createEar, stepEar, ambTo, EAR_MIX } from './audio_ear.js';
 import { wireV22, soundV22, feedV22 } from './audio_v22.js'; import { pulseV22 } from './audio_v22_life.js'; // sons EAV-5 (refonte v22)
 import { stepElemAudio, feedElemAudio, wireElemAudio, ELEM_MIX } from './audio_elem.js'; // éléments, travail, signaux (EAV-6, assets v22.2)
 import { soundStore } from './audio_mem.js'; import { mixOf } from './audio_soft.js'; // sons EAV-5 ramenés dans le mélange et adoucis
 
-const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, voices: 0, buf: soundStore(), last: new Map(), ambSrc: null, ambGain: null, zone: 0, zoneAmb: null, hb: 0, tick: 0 };
+const A = { ctx: null, master: null, amb: null, ambLp: null, sfx: null, ui: null, music: null, noise: null, voices: 0, buf: soundStore(), last: new Map(), ambSrc: null, ambGain: null, hb: 0, tick: 0 };
 const P = {};
 const API = { playAt, playUi, playVariant, setCombatMusic, say: (i, what, lvl, o) => sayVoice(A, A.game, i, what, lvl, o), hush: (i) => hush(A, i) }; // say : mimique d'un habitant (audio_voice.js)
 const SURF_STEP = ['grass', 'mud', 'stone', 'stone', 'water', 'mud', 'stone', 'snow', 'wood']; // GridCell Surface -> famille de pas
@@ -46,9 +46,8 @@ export async function unlock() { // au premier tap iOS (WKWebView exige un geste
   const g = (v, to) => { const n = ctx.createGain(); n.gain.value = v; n.connect(to); return n; };
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.25; comp.connect(ctx.destination); // plus de couches : le maître ne sature jamais
   A.master = g(0.9, comp);
-  A.ambLp = ctx.createBiquadFilter(); A.ambLp.type = 'lowpass'; A.ambLp.frequency.value = 18000; A.ambLp.connect(A.master);
-  const ear = createEar(A, A.master); // l'oreille du héros : ce qu'il entend, endormi, ivre (audio_ear.js)
-  A.amb = g(0.5, A.ambLp); A.loc = g(0.5, ear); A.sfx = g(0.62, ear); // A.loc : boucles d'intérieur, hors du passe-bas 950 Hz ; SFX plus bas : l'oreille est sur la tête du héros
+  A.ambLp = ctx.createBiquadFilter(); A.ambLp.type = 'lowpass'; A.ambLp.frequency.value = 18000; const ear = createEar(A, A.master); A.ambLp.connect(ear); // l'oreille du héros : ce qu'il entend, endormi, ivre (audio_ear.js), le dehors compris
+  A.amb = g(EAR_MIX.amb, A.ambLp); A.loc = g(EAR_MIX.loc, ear); A.sfx = g(0.62, ear); // A.loc : boucles proches (salle, feu, égout), hors de ce que le toit retient ; SFX plus bas : l'oreille est sur la tête du héros
   A.ui = g(0.6, A.master); A.music = g(0.35, A.master);
   const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = nb.getChannelData(0);
   for (let i = 0, h = 0x9e3779b9; i < d.length; i++) { h = Math.imul(h ^ (h >>> 15), 2246822519); d[i] = ((h >>> 0) / 4294967296) * 2 - 1; }
@@ -67,6 +66,7 @@ function load(url) { // fichiers Grok (fallback silencieux -> synthèse)
 
 function voice(key, dest, x, y, z, vol = 1, fv = 0, pr = 1) { // variante 1..4 non répétée (ou imposée : fv), pitch ±8 % × pr, gain ±10 %
   const c = A.ctx; if (!c || c.state !== 'running' || A.voices > 18) return;
+  if (x !== undefined && dest !== A.ui && !audible(x, z, vol)) return; // il ne lui parvient pas (distance, murs, bruit qui couvre : hearing.js)
   const at = key.indexOf('@'); if (at > 0) { pr *= +key.slice(at + 1) || 1; key = key.slice(0, at); } // 'beast_cow_idle@1.2' : hauteur imposée (chaque bête la sienne, son petit plus aigu)
   const nf = REAL[key], n = nf || 4; // vrais enregistrements (audio_files.js) : préférés à la synthèse dès qu'ils sont décodés
   let v = fv ? ((fv - 1) % n) + 1 : 1 + ((c.currentTime * 997) | 0) % n; if (!fv && n > 1 && v === A.last.get(key)) v = (v % n) + 1; A.last.set(key, v);
@@ -105,14 +105,11 @@ export function playSurfaceFootstep(mesh, grid, vol, pr) {
   return fam;
 }
 
-export function setIndoorMuffle(on) { // intérieur : passe-bas 950 Hz sur l'ambiance, dehors 18 kHz
-  if (!A.ctx) return;
-  A.indoor = on; const f = A.ambLp.frequency, t = A.ctx.currentTime; f.cancelScheduledValues(t); f.setValueAtTime(f.value, t); f.exponentialRampToValueAtTime(on ? 950 : 18000, t + 0.4);
-}
+export function setIndoorMuffle(on) { if (A.ctx) A.indoor = on; } // sous un toit : ce qui entre du dehors est réglé par l'oreille, 4 fois par seconde (audio_ear.stepEar, hearing.outdoors)
 
 export function setCombatMusic(on) { // entrée / sortie de combat (fx_router) : la musique naît et meurt avec le combat
   const s = A.game && A.game.state; if (!A.ctx || !s) return false;
-  if (on) { startCombatMusic(A, s); A.amb.gain.setTargetAtTime(0.32, A.ctx.currentTime, 0.8); } else { stopCombatMusic(A, s); A.amb.gain.setTargetAtTime(0.5, A.ctx.currentTime, 2); } // l'ambiance s'efface un peu sous la musique
+  if (on) { startCombatMusic(A, s); ambTo(A, 'fight', true, 0.8); } else { stopCombatMusic(A, s); ambTo(A, 'fight', false, 2); } // l'ambiance s'efface un peu sous la musique
   return MUS.on;
 }
 
@@ -125,18 +122,6 @@ function startAmbience() { // vent/pluie : bruit filtré en boucle sur le bus Am
   load('./audio/amb_rain.mp3').then((b) => { if (!b) return; A.rainFile = true; const r = c.createBufferSource(); r.start(0, loopIt(r, b, 'amb_rain')); r.connect(g); A.ambSrc.stop(); A.ambSrc = r; }); // vraie pluie (0 A.D.), boucle sans couture
 }
 
-const ZONE_AMB = ['', 'amb_z1_village', 'amb_z2_marches', 'amb_z3_swamp', 'amb_z4_ruins', 'amb_z5_peaks'];
-function setZoneAmbience(z) { // amb_z1..z5 (noms Grok) : fondu enchaîné 2 s entre zones, silence si fichier absent
-  if (!A.ctx || z === A.zone) return; A.zone = z;
-  const c = A.ctx, t = c.currentTime, old = A.zoneAmb;
-  if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + 2); old.s.stop(t + 2.1); A.zoneAmb = null; }
-  Promise.resolve(load(`./audio/${ZONE_AMB[z]}.mp3`)).then((b) => { // load rend le tampon déjà décodé au 2e passage dans une zone (pas une promesse)
-    if (!b || A.zone !== z) return;
-    const s = c.createBufferSource(), g = c.createGain(), n = c.currentTime; s.buffer = b; s.loop = true; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(0.35, n + 2);
-    s.connect(g); g.connect(A.amb); s.start(); A.zoneAmb = { s, g };
-  });
-}
-
 const FIRE = [0, 0, 0];
 function nearestFire(c, x, z) { // feu de camp le plus proche (tableau ctx.fires du rendu)
   if (!c || !c.fireCount) return null; let bd = 1e9;
@@ -146,7 +131,7 @@ function nearestFire(c, x, z) { // feu de camp le plus proche (tableau ctx.fires
 function playerPulse(s, dt) { // 4 Hz : zone courante (ambiance) + battement de cœur sous 25 % PV
   A.hb -= dt; A.tick -= dt; if (A.tick <= 0) { A.tick = 0.25; A.part = 1; A.buf.step(0.25); } else if (!A.part) return; // sons muets rendus (audio_mem.js)
   const k = A.part; A.part = k < 4 ? k + 1 : 0; if (!s.dv || s.playerIdx === undefined) return; // le travail d'un battement est réparti sur quatre images : d'un bloc, il faisait un à-coup quatre fois par seconde
-  const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); if (k === 1) { setZoneAmbience(z); stepElemAudio(A, s, p, 0.25); pulseV22(s, p, z, 0.25); } // lits EAV-5 d'abord : A.bed dit aux boucles de main de se taire
+  const p = getNpc(s, s.playerIdx, P), z = Math.min(5, Math.max(1, p.zone | 0)); if (k === 1) { stepElemAudio(A, s, p, 0.25); pulseV22(s, p, z, 0.25); } // lits EAV-5 d'abord : A.bed dit aux boucles de main de se taire
   if (k === 2) stepAmbience(A, A.lx, A.lz, z, s.minute / 60, s.weather, A.elemFire ? null : nearestFire(A.app, A.lx, A.lz), 0.25); // vie sonore synthétisée (audio_amb.js)
   if (k === 3) { stepEar(A, s); stepSpace(A, s.grid, A.lx, A.lz, windOf(s), 0.25); stepNature(A, s, p.gridX, p.gridY, 0.25); stepLocAmbience(A, p.gridX, p.gridY, 0.25); stepWeatherAudio(A, s.weather, z, 0.25); } // ambiances de lieux + vent (Bloc 5)
   if (k !== 4) return; if (A.game) { stepLifeAudio(A.game, A, API, 0.25); stepSoundPoll(A.game, API, p); } // bruits de la vie proche, ruisseau, quêtes, posture
@@ -173,10 +158,6 @@ export function updateListener(x, y, z, weather, winter, dt) { // appelé chaque
   A.ambGain.gain.value += (target - A.ambGain.gain.value) * Math.min(1, dt);
 }
 
-wireGameAudio.voice = (ext) => { // aperçu d'une voix pendant la création : le héros à venir (hero_start.heroExt) dit un mot, tout près (ui_dream.js)
-  const V = wireGameAudio.voice, s = V.s || (V.s = createWorldState(7, 4)), at = { position: { x: A.lx || 0, y: 0, z: A.lz || 0 } }, i = s.npcCount ? 0 : dispatchIntent(s, { type: 'spawn', npc: { gridX: 0, gridY: 0, bitFlags: 3 } }); s.ext[i] = { ...ext, age: 22 }; s._vid = null; // un autre corps, une autre voix : rien de retenu (voice_id.js)
-  return sayVoice(A, { state: s, ctx: { entityMeshes: new Map([[getNpc(s, i, {}).entityId, at]]) } }, i, 'greet', 'talk', { cut: 1, emo: 0 });
-};
 export function wireGameAudio(app) { // branche fx_router, anim (pas), toits (muffle), projectiles
   const ctx = app.ctx; A.grid = app.state.grid; A.app = ctx;
   A.game = app;

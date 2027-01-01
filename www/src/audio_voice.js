@@ -6,7 +6,7 @@
 // Vraies voix d'abord : la réplique est découpée en phrases (voice_lines.planOf), chacune dite par le comédien de l'habitant (voice_bank)
 // à travers son gosier à lui (voice_id) ; la synthèse ne sert plus qu'en repli, tant que rien n'est décodé.
 import { MIMICS, VOWELS, LEVELS, EMOTE, mimicFor, babbleOf, voiceOf } from './voice_mimic.js';
-import { spatialIn, moveSpatial, SP } from './audio_space.js';
+import { spatialIn, moveSpatial, audible, SP } from './audio_space.js';
 import { getNpc } from './state.js';
 import { roomAt } from './interiors.js';
 import { voiceIdOf, bodyVoice } from './voice_id.js';
@@ -78,8 +78,8 @@ export function say(A, app, idx, what, level = 'talk', o = {}) {
   const lvl = o.whisper ? 'whisper' : level === 'auto' ? (SHOUT.test(key) ? 'shout' : key === 'greet' || key === 'call' ? 'call' : 'talk') : level, L = { idx, end: 0, src: [], parts: [], ch: null, vol: lvl === 'whisper' ? 0.5 : lvl === 'shout' ? 1 : lvl === 'call' ? 0.9 : 0.75, m };
   for (const p of planOf(what, { emo, level: o.whisper ? 'whisper' : level, most: o.most || (o.cut ? 4 : 2) })) { const r = phraseOf(A, v, p, body); if (r) L.parts.push({ ...r, gap: p.gap * v.pause }); else if (!L.parts.length) break; }
   if (!L.parts.length && WORDLESS[key] && !MIMICS[key]) return 0; // un ronflement, une toux pas encore décodés : rien, pas de babil
-  const h = getNpc(s, s.playerIdx, H), up = idx !== s.playerIdx && roomAt.apart(n.gridX, n.gridY, h.gridX, h.gridY); if (up) L.vol *= 0.4; // un plancher entre eux : des mots sourds, sans les aigus
-  SP.key = 'vo_'; SP.cap = up ? 650 : 0; L.ch = spatialIn(A, A.sfx, m.position.x, 1.6 * (v.kid ? 0.7 : 1), m.position.z, L.vol, true, lvl === 'shout' ? 1 : 2, L.vol); // un cri d'alarme se montre en danger
+  const h = getNpc(s, s.playerIdx, H), up = idx !== s.playerIdx && roomAt.apart(n.gridX, n.gridY, h.gridX, h.gridY); if (!audible(m.position.x, m.position.z, L.vol)) return 0; // trop loin, muré, couvert par la pluie : rien à dire au téléphone
+  SP.key = 'vo_'; SP.cap = 0; if (up) SP.from = [n.gridX, n.gridY]; L.ch = spatialIn(A, A.sfx, m.position.x, 1.6 * (v.kid ? 0.7 : 1), m.position.z, L.vol, true, lvl === 'shout' ? 1 : 2, L.vol); // un plancher entre eux : des mots sourds (hearing.soundPath, case repliée) ; un cri d'alarme se montre en danger
   const d = L.parts.length ? lay(A, L.ch.in, L, now + 0.02) - now : speak(A, L.ch.in, Object.assign(VO.v, { f0: v.f0, fs: (v.sex ? 1.15 : 1) * v.fm }), key && MIMICS[key] ? MIMICS[key] : babbleOf(what, (s.seed | 0) + idx), { emo, level: lvl, whisper: o.whisper });
   L.end = now + d; LAST.set(idx, now); LIVE.push(L); if (LAST.size > 256) LAST.clear(); say.n[L.parts.length ? 0 : 1]++;
   return d;

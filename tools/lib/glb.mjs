@@ -44,12 +44,19 @@ export function worlds(g) {
   const child = new Set(N.flatMap((n) => n.children || [])); N.forEach((_, i) => { if (!child.has(i)) walk(i, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); });
   return W;
 }
+// Os du jeu de chaque articulation d'une peau : un os ajouté au corps sculpté (doigt, orteil, paupière…) compte pour celui dont il descend.
+const GAME = /^(Hips|Spine|Chest|Neck|Head|Cape|(Upper|Lower)(Arm|Leg)_[LR]|(Hand|Foot)_[LR])$/;
+export function hostBones(J, sk) {
+  if (!sk.joints.some((j) => J.nodes[j].name === 'Index1_L')) return sk.joints.map((j) => J.nodes[j].name); // bêtes, habits, corps à 17 os
+  const up = new Map(); J.nodes.forEach((n, i) => (n.children || []).forEach((c) => up.set(c, i)));
+  return sk.joints.map((j) => { let i = j; while (i !== undefined && !GAME.test(J.nodes[i].name || '')) i = up.get(i); return J.nodes[i === undefined ? j : i].name; });
+}
 // Chaque sommet dessiné au repos : fn(x, y, z, os dominant ou '', nom de matière, attributs, indice, morphs(nom) -> [dx, dy, dz])
 export function restVertices(g, fn) {
   const W = worlds(g), J = g.json;
   J.nodes.forEach((n, ni) => {
     if (n.mesh === undefined) return;
-    const m = J.meshes[n.mesh], sk = n.skin !== undefined ? J.skins[n.skin] : null, names = sk ? sk.joints.map((j) => J.nodes[j].name) : null;
+    const m = J.meshes[n.mesh], sk = n.skin !== undefined ? J.skins[n.skin] : null, names = sk ? hostBones(J, sk) : null;
     const ibm = sk ? accessor(g, sk.inverseBindMatrices) : null, M = sk ? sk.joints.map((j, k) => mul(W[j], Array.from(ibm.subarray(k * 16, k * 16 + 16)))) : null, tn = (m.extras && m.extras.targetNames) || [];
     for (const p of m.primitives) {
       const P = accessor(g, p.attributes.POSITION), Jn = sk ? accessor(g, p.attributes.JOINTS_0) : null, Wg = sk ? accessor(g, p.attributes.WEIGHTS_0) : null, mat = p.material !== undefined ? J.materials[p.material].name || '' : '';

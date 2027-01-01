@@ -16,7 +16,7 @@ const lookOf = (k) => (FAUNA[k] && FAUNA[k].look) || null, kinOf = (k) => { cons
 
 // Clé du cri : 'beast_wolf_hurt' ; null si l'espèce n'a pas cette voix (on prend le cri voisin de la même bête).
 export function cryKey(species, what) {
-  const kind = kinOf(species), B = BEASTS[kind], st = BST[what] || (BEAST_STATES.includes(what) ? what : 'idle'), L = lookOf(species); if (L && L.cry) return L.cry[BEAST_STATES.indexOf(st)]; if (!B) return null;
+  const kind = kinOf(species), B = BEASTS[kind], q = BST[what] || (BEAST_STATES.includes(what) ? what : 'idle'), st = kind === 'chamois' && q === 'idle' ? 'alert' : q, L = lookOf(species); if (L && L.cry) return L.cry[BEAST_STATES.indexOf(st)]; if (!B) return null; // au repos le chamois souffle et siffle : ses prises « idle » sont des bêlements de mouton et de chèvre
   for (const k of [st, st === 'death' ? 'hurt' : st === 'hurt' ? 'alert' : 'alert', 'idle', 'attack']) if (B[BEAST_STATES.indexOf(k)]) return `beast_${kind}_${k}`;
   return null;
 }

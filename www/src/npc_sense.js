@@ -10,10 +10,10 @@ import { heightAt } from './relief.js';
 import { sensesOf, noticeR, noiseOf, noticed, sightOf } from './perceive.js';
 import { wakeUp } from './disposition.js';
 import { transientOf } from './climate.js';
-import { windDrift, windVec } from './elem_phys.js';
+import { windDrift, windVec } from './elem_phys.js'; import { soundPath } from './hearing.js';
 
 export const NPC_SENSE = Object.freeze({
-  eyeH: 1.55, windGain: 0.45, insideAtten: 0.5, snowAtten: 0.78, asleep: 0.7,
+  eyeH: 1.55, windGain: 0.45, snowAtten: 0.78, asleep: 0.7,
   turn: 0.15, wake: 0.2, // force entendue (0..1) à partir de laquelle on tourne la tête, on se réveille
   hold: 50, glance: 15, loud: 30 // ticks (10 par seconde) : l'attention reste au bruit ; le coup d'œil de qui parle ; celui qui l'a fait s'entend de plus loin
 });
@@ -41,12 +41,11 @@ export function hasLineOfSight(s, x0, y0, x1, y1) {
 export function hearScore(s, i, snd) {
   if (!snd || i < 0 || i >= s.npcCount || i === snd.src) return 0;
   const o = getNpc(s, i, O); if (!(o.bitFlags & FL.ALIVE)) return 0;
-  const ox = realX(o.gridX), floor = ox !== o.gridX ? 0.7 : 1, d = Math.hypot(snd.x - ox, snd.y - o.gridY); if (d > (snd.power + 14) * (1 + NPC_SENSE.windGain)) return 0;
+  const ox = realX(o.gridX), d = Math.hypot(realX(snd.x) - ox, snd.y - o.gridY); if (d > (snd.power + 14) * (1 + NPC_SENSE.windGain)) return 0;
   const reach = snd.power + sensesOf(s, i).ear * 1.4; if (d > Math.max(1.5, reach * (1 + NPC_SENSE.windGain))) return 0;
   const wind = 1 + windDrift(s, snd.x, snd.y, ox, o.gridY) * Math.min(1, windVec(s, snd.x, snd.y).speed / 6) * NPC_SENSE.windGain;
-  const a = s.grid ? getCell(s.grid, ox, o.gridY) : 0, b = s.grid ? getCell(s.grid, snd.x, snd.y) : 0;
-  const wall = ((a >> 23) & 1) !== ((b >> 23) & 1) ? NPC_SENSE.insideAtten : floor < 1 || hasLineOfSight(s, snd.x, snd.y, ox, o.gridY) ? 1 : 0.72; // d'un étage à l'autre : le plancher assourdit
-  const r = Math.max(1.5, reach * wind * wall * floor * (s.weather === 4 ? NPC_SENSE.snowAtten : 1) * (o.bitFlags & FL.ASLEEP ? NPC_SENSE.asleep : 1));
+  const g = Math.sqrt(soundPath(s, o.gridX, o.gridY, snd.x, snd.y).gain), wall = g > 0.72 && !roomAt(ox, o.gridY) && !hasLineOfSight(s, snd.x, snd.y, ox, o.gridY) ? 0.72 : g; // murs, portes, planchers (hearing.js, la même règle que pour le héros) ; une crête entre les deux
+  const r = Math.max(1.5, reach * wind * wall * (s.weather === 4 ? NPC_SENSE.snowAtten : 1) * (o.bitFlags & FL.ASLEEP ? NPC_SENSE.asleep : 1));
   return d > r ? 0 : +Math.max(0, Math.min(1, 1 - d / (r + 0.5))).toFixed(3);
 }
 

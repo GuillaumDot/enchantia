@@ -26,7 +26,7 @@ export const NATURE = Object.freeze([
   ['bee', DAY, pl('open', 'town'), (c) => c.ph === 0 && c.T > 14, 1.4, [3, 8], 'bush', 0.6],
   ['grasshopper', DAY, pl('open', 'valley', 'marsh'), (c) => c.T > 18 && c.ph < 2, 2.5, [4, 12], 'bush', 0.6],
   ['screech', NIGHT, pl('open', 'town', 'ruin', 'forest'), () => true, 0.25, [25, 45], 'tree', 0.9],
-  ['fox', NIGHT, pl('forest', 'open', 'valley'), () => true, 0.18, [30, 55], 'any', 0.9],
+  ['fox', NIGHT, pl('forest', 'open', 'valley'), () => true, 0.18, [18, 55], 'fox', 0.9], // un vrai renard, là où il est
   ['nightjar', NIGHT, pl('open', 'valley', 'marsh'), (c) => c.ph === 0, 0.4, [20, 40], 'bush', 0.8],
   ['twig', NIGHT, pl('forest', 'ruin', 'open'), () => true, 0.35, [7, 14], 'beast', 1],
   ['rustle', NIGHT | DUSK, pl('forest', 'open', 'marsh'), () => true, 0.5, [5, 11], 'beast', 0.9],
@@ -65,12 +65,12 @@ function cellNear(grid, px, py, lo, hi, want) { // case d'arbre (couvert 2) ou d
   }
   return false;
 }
-function beastNear(s, px, py, lo, hi) { // la bête vivante la plus proche entre lo et hi mètres : c'est elle qui fait craquer le bois
+function beastNear(s, px, py, lo, hi, kind = '') { // la bête vivante (de cette espèce) la plus proche entre lo et hi mètres : c'est elle qui fait craquer le bois
   let bd = hi / 2, ok = false;
   for (let i = 0; i < s.npcCount; i++) {
     const f = s.dv.getUint32(i * 64 + 32, true); if ((f & (FL.ALIVE | FL.BEAST)) !== (FL.ALIVE | FL.BEAST)) continue;
     const x = s.dv.getInt16(i * 64 + 4, true), y = s.dv.getInt16(i * 64 + 6, true), d = Math.hypot(x - px, y - py);
-    if (d * 2 >= lo && d < bd) { bd = d; S.pos.x = x * 2; S.pos.z = y * 2; ok = true; }
+    if (d * 2 >= lo && d < bd && (!kind || (s.ext[i] || {}).kind === kind)) { bd = d; S.pos.x = x * 2; S.pos.z = y * 2; ok = true; }
   }
   return ok;
 }
@@ -90,9 +90,10 @@ export function stepNature(A, s, px, py, dt) {
     if (S.next[i] === 0) { S.next[i] = S.t + rnd() * 60 / rate; continue; }
     if (S.t < S.next[i] || S.gap > 0) continue;
     S.next[i] = S.t + (0.5 + rnd()) * 60 / (rate * boost);
-    const ok = src === 'beast' ? beastNear(s, px, py, dist[0], dist[1]) || cellNear(s.grid, px, py, dist[0], dist[1], 1) : cellNear(s.grid, px, py, dist[0], dist[1], src === 'tree' ? 2 : src === 'bush' ? 1 : 0);
+    const ok = src === 'beast' || src === 'fox' ? beastNear(s, px, py, dist[0], dist[1], src === 'fox' ? 'fox' : '') : // pas de bête, pas de brindille qui casse
+      cellNear(s.grid, px, py, dist[0], dist[1], src === 'tree' ? 2 : src === 'bush' ? 1 : 0);
     if (!ok) continue;
-    const y = src === 'sky' ? 14 : src === 'tree' ? 4 + rnd() * 3 : 0.4, dest = spatialIn(A, A.amb, S.pos.x, y, S.pos.z, vol * Math.min(6, (dist[0] + dist[1]) / 8)); // un merle porte loin : niveau à la source selon sa distance d'écoute
+    const y = src === 'sky' ? 14 : src === 'tree' ? 4 + rnd() * 3 : 0.4, dest = spatialIn(A, A.amb, S.pos.x, y, S.pos.z, vol * Math.min(4, (dist[0] + dist[1]) / 10)); // un merle porte loin : niveau à la source selon sa distance d'écoute
     if (!playReal(A, 'nat_' + key, dest, 0.94 + rnd() * 0.12, 0.3)) NATURE_PLAY[key](synthKit(A, dest, 1), A.ctx.currentTime + 0.05, rnd); // vrai chant enregistré, sinon synthèse
     S.log.push(key); if (S.log.length > 12) S.log.shift();
     S.gap = when === NIGHT ? 3 + rnd() * 4 : 1.2 + rnd() * 1.5; // léger le jour, longs silences la nuit

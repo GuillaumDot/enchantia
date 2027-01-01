@@ -87,7 +87,7 @@ export function stepThreatFx(app, dt) {
     for (const key in s.th) {
       if (k >= MAX) break;
       const t = s.th[key]; if (!seen(t)) continue; // ce qui l'observe en cachette ou le guette ne se trahit pas
-      const mesh = meshOf(app, s, +key); if (!mesh) continue;
+      const mesh = meshOf(app, s, +key); if (!mesh || (mesh.userData.unseen && !(t.st >= 2 && t.m !== 'watch'))) continue; // hors de sa vue (view_fx.js) : rien, sauf s'il vient pour lui
       const p = mesh.position, u = mesh.userData;
       _v.set(p.x, p.y + 2.5 * (u.look ? u.look.height || 1 : 1), p.z).project(cam);
       let x = (_v.x * 0.5 + 0.5) * w, y = (-_v.y * 0.5 + 0.5) * h; const behind = _v.z > 1;

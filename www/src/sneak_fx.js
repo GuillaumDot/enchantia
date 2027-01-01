@@ -21,7 +21,7 @@ export function feedSneakFx(app, ev) {
   const near = (i) => { if (i < 0) return false; const h = getNpc(s, H, N), x = h.gridX, y = h.gridY, n = getNpc(s, i, N); return Math.max(Math.abs(n.gridX - x), Math.abs(n.gridY - y)) <= NEAR && !roomAt.apart(x, y, n.gridX, n.gridY); };
   for (const e of ev) {
     let wait = 0; for (const [i, k, hot] of sneakSays(e, s)) { // l'un parle, l'autre répond
-      const m = near(i) && app.ctx.entityMeshes.get(getNpc(s, i, N).entityId), t = m && m.visible && B && sneakLine(s, i, k); if (t) { showBark(B, m, t, !!hot, wait); if (!wait) m.userData.talkT = 2; } wait += 1.4;
+      const m = near(i) && app.ctx.entityMeshes.get(getNpc(s, i, N).entityId), t = showBark.there(m) && B && sneakLine(s, i, k); if (t) { showBark(B, m, t, !!hot, wait); if (!wait) m.userData.talkT = 2; } wait += 1.4;
     }
     if (e.t === 'pilfer' && !e.far) {
       const n = getNpc(s, e.idx, N), what = e.item ? itemInfo(e.item).name.toLowerCase() : coins(e.n); playAt('coin', n.gridX * CELL, 1, n.gridY * CELL, 0.12, 1.2);

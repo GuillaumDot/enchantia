@@ -9,6 +9,8 @@ import { layerOf } from './layer_fit.js';
 import { fitJob } from './layer_job.js';
 import { capRadii, capClear } from './cloth_caps.js';
 import { fuseBody } from './rig_fuse.js';
+import { zoneOfBone } from './gfx_marks.js';
+import { handBones } from './hand_bones.js';
 
 const CACHE = new Map(), PLAIN = new WeakMap(), JOBS = new Map(); let WK = null, SEQ = 0; // JOBS : calculs complets en cours (layer_job.js en Worker), par numéro
 const BODY = /^Mesh_(ArmL|ArmR|LegL|LegR|Torso|Head)$/;
@@ -26,15 +28,15 @@ function morphed(m, g) { // positions de repos avec les morphs (arrondis au dixi
 function zones(m, g) { // par sommet (os dominant) : Z zone (torse, tête, bras, jambe, main) et G groupe (layer_fit.axisOf)
   const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = g.attributes.position.count, Z = new Uint8Array(n), G = new Uint8Array(n);
   if (!si || !sw || !m.skeleton) return { Z, G };
-  const nm = m.skeleton.bones.map((b) => (b && b.name) || ''), zb = nm.map(zoneOf), gb = nm.map(groupOf);
+  const nm = m.skeleton.bones.map(zoneOfBone.host), zb = nm.map(zoneOf), gb = nm.map(groupOf);
   for (let i = 0; i < n; i++) { let bw = -1, bb = 0; for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w > bw) { bw = w; bb = si.getComponent(i, c); } } Z[i] = zb[bb] || 0; G[i] = gb[bb] || 0; }
   return { Z, G };
 }
 
-function tucked(P, g, tk) { // le rentré du shader (gfx_cloth TUCK), pour mesurer le corps où il est vraiment
-  const N = g.attributes.normal, zo = g.attributes._zone, out = Float32Array.from(P); if (!tk || !N) return out;
+function tucked(P, g, tk, gl = 0) { // le rentré du shader (gfx_cloth TUCK), pour mesurer le corps où il est vraiment
+  const N = g.attributes.normal, zo = g.attributes._zone, tu = g.attributes._tuck, out = Float32Array.from(P); if (!tk || !N) return out;
   for (let i = 0; i < out.length / 3; i++) {
-    const z = zo ? zo.getX(i) : 0, y = P[i * 3 + 1], a = z < 0.5 ? tk[0] : z < 1.5 ? 0 : z < 3.5 ? (y > 1.15 ? tk[1] : tk[2]) : y > 0.55 ? tk[3] : tk[4];
+    const z = zo ? zo.getX(i) : 0, y = P[i * 3 + 1], a = (z < 0.5 ? tk[0] : z < 1.5 ? 0 : z < 3.5 ? (y > 1.15 ? tk[1] : tk[2]) : y > 0.55 ? tk[3] : tk[4]) * (tu ? Math.max(tu.getX(i), gl) : 1);
     out[i * 3] -= N.getX(i) * a; out[i * 3 + 1] -= N.getY(i) * a; out[i * 3 + 2] -= N.getZ(i) * a;
   }
   return out;
@@ -92,13 +94,19 @@ function trim() { // les tenues que plus personne ne porte : les dernières rest
   for (const [k, G] of CACHE) { if (n <= fitRig.keep) break; if (G.use || JOBS.has(G.job)) continue; n--; CACHE.delete(k); for (const w of G) if (w) free(w); }
 }
 
+// Un habit est lié dans la pose de l'homme (1,80 m) ; la peau de la femme, dans la sienne (17/18) : on mesure tout dans le repère du corps,
+// sinon un col monte jusqu'à sa bouche et y enfonce la lèvre. Rend l'échelle habit -> corps.
+const hipY = (m) => { const j = m.skeleton ? m.skeleton.bones.findIndex((b) => b && b.name === 'Hips') : -1; return j < 0 ? 0 : _v.setFromMatrixPosition(_m.copy(m.skeleton.boneInverses[j]).invert()).y; };
+function scaleOf(e, hip) { const y = e.key === 'body' || !hip ? 0 : hipY(e.m), k = y ? hip / y : 1; return Math.abs(k - 1) < 0.005 ? 1 : k; }
+const scaled = (P, k) => { if (k !== 1) for (let i = 0; i < P.length; i++) P[i] *= k; return P; };
+
 function geosOf(list, r, C) { // géométries ajustées d'un résultat de layer_job.fitJob : poussée posée sur la position, morphs compris
   const geos = []; let n = 0; // C : { parts, p (os au repos), R (rayons) } -> écart de repos de chaque sommet d'habit aux capsules (_clr, cloth_caps.js)
   list.forEach((e, j) => {
-    const g = e.m.geometry.userData.fit0 || e.m.geometry, U = r.push[j], P = morphed(e.m, g), N = r.D[j], X = r.lane[j], F = C && e.key !== 'body'; let any = shaped(e.m, g);
+    const g = e.m.geometry.userData.fit0 || e.m.geometry, U = r.push[j], k = C ? C.k[j] : 1, P = scaled(morphed(e.m, g), k), N = r.D[j], X = r.lane[j], F = C && e.key !== 'body'; let any = shaped(e.m, g);
     for (let i = 0; i < U.length; i++) if (U[i] || (X && X[i])) { any = true; n++; P[i * 3] -= N[i * 3] * U[i] - (X ? X[i] : 0); P[i * 3 + 1] -= N[i * 3 + 1] * U[i]; P[i * 3 + 2] -= N[i * 3 + 2] * U[i]; }
-    const w = any || r.rim[j] || F || g.morphAttributes.position ? wrap(g, any ? P : null, r.rim[j]) : null;
-    if (F) w.setAttribute('_clr', new THREE.BufferAttribute(capClear(P, C.p, C.R), 1));
+    const clr = F ? capClear(P, C.p, C.R) : null, w = any || r.rim[j] || F || g.morphAttributes.position ? wrap(g, any ? scaled(P, 1 / k) : null, r.rim[j]) : null;
+    if (F) w.setAttribute('_clr', new THREE.BufferAttribute(clr, 1));
     geos.push(w);
   });
   geos.n = n; geos.left = r.left; return geos;
@@ -131,8 +139,8 @@ export function fitRig(body, L) {
   if (geos) { CACHE.delete(key); CACHE.set(key, geos); } // la plus récente en dernier (trim)
   else {
     const A = skeletonAxis(list[0].m); if (!A) return 0;
-    const parts = list.map((e) => { const g = e.m.geometry.userData.fit0 || e.m.geometry, P0 = morphed(e.m, g), P = e.key === 'body' ? tucked(P0, g, L.tk) : P0, zg = zones(e.m, g); return { key: e.key, P, I: g.index ? g.index.array : null, Z: zg.Z, G: zg.G }; });
-    const job = { parts, S: A.S, SG: A.SG, yArm: A.yArm, id: ++SEQ }, w = worker(), C = { parts, p: A.p, R: capRadii(parts.filter((e) => e.key === 'body'), A.p) }; // capsules des os (gfx_caps.js)
+    const hip = hipY(list[0].m), k = list.map((e) => scaleOf(e, hip)), parts = list.map((e, j) => { const g = e.m.geometry.userData.fit0 || e.m.geometry, P0 = morphed(e.m, g), P = e.key === 'body' ? tucked(P0, g, L.tk, handBones.glove.in(L)) : scaled(P0, k[j]), zg = zones(e.m, g); return { key: e.key, P, I: g.index ? g.index.array : null, Z: zg.Z, G: zg.G }; });
+    const job = { parts, S: A.S, SG: A.SG, yArm: A.yArm, id: ++SEQ }, w = worker(), C = { parts, k, p: A.p, R: capRadii(parts.filter((e) => e.key === 'body'), A.p) }; // capsules des os (gfx_caps.js)
     if (w) { JOBS.set(job.id, { key, who: [], C }); w.postMessage(job); } // copie envoyée avant que le rangement rapide ne touche aux positions
     geos = geosOf(list, fitJob({ ...job, quick: w ? 1 : 0 }), C); geos.job = w ? job.id : 0; geos.capR = C.R; CACHE.set(key, geos);
   }
@@ -140,7 +148,7 @@ export function fitRig(body, L) {
   u.fitKey = key; u.capR = geos.capR; put(body, list, geos); trim();
   fitRig.left = geos.left; return geos.n;
 }
-fitRig.cache = CACHE;
+fitRig.cache = CACHE; fitRig.scaleOf = (m, body) => scaleOf({ key: '', m }, hipY(body));
 fitRig.keep = 24; // tenues hors d'usage gardées prêtes (qui revient ou s'habille pareil ne refait pas le calcul)
 fitRig.plain = (body) => { unfitRig(body); body.traverse((o) => { if (o.isSkinnedMesh && !o.userData.fused) o.geometry = plain(o); }); }; // enfant, corps nu : morphs figés, sans couches
 fitRig.sync = false; // vrai : tout sur place, sans Worker (outils de mesure : tools/pw/clip.mjs, rig.mjs)

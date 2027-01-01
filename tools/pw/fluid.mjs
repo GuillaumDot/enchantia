@@ -5,9 +5,10 @@
 // graphique (dessins, triangles, programmes compilés, octets) ; le temps de la carte graphique d'un iPhone reste à voir sur l'iPhone.
 //   node tools/pw/fluid.mjs --at 40,52 --secs 24 [--hour 12] [--seed 7] [--root /tmp/base] [--top 14] [--still] [--slow 10] [--json f.json]
 //   --who : à la fin, qui est dessiné (scène et ombres) : dessins et triangles par sorte d'objet
-//   --eval f.js : joué dans la page avant la mesure, pour poser une scène ; (app, s, ctx, I) avec I('module') qui rend un module du jeu
+//   --eval f.js : joué dans la page avant la mesure, pour poser une scène ; (app, s, ctx, I) avec I('module') qui rend un module du jeu ; window.__note est affiché à la fin
 //   --tier N : qualité forcée (0 = celle où tombe un iPhone qui peine) · --gl : chaque sorte d'appel WebGL par image, ceux qui ATTENDENT la carte graphique
 //     (réponse demandée : sur iPhone, un aller-retour vers le processus graphique), et les envois de textures ou de tampons au milieu d'une passe (elle est coupée)
+//   --alt module.fonction : met et ôte cette coupure (fonction.off) toutes les 5 s dans la même partie, et compare les deux moitiés (le bruit de la machine s'annule) ; ex. view_fx.viewFrame
 //   --still : le héros ne bouge pas · --slow N : seuil d'une image longue (ms) · --warm s : attente avant la mesure (10)
 import fs from 'fs';
 import { openGame, tp, hour, sleep, openEyes } from './lib.mjs';
@@ -44,6 +45,10 @@ try {
   await sleep(+opt('--warm', 10) * 1000); await openEyes(g.page);
   const cdp = await g.context.newCDPSession(g.page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); await cdp.send('Profiler.start');
   const t0 = await g.page.evaluate(() => { const t = window.__sync(); window.__fl.f.length = 0; window.__fl.on = 1; window.__gl.pass = {}; return t; });
+  await g.page.evaluate(() => { // qui est montré, et qui l'est vraiment à l'écran (4 fois par seconde)
+    const W = window.__who = { n: 0, on: 0, scr: 0, un: 0, near: 0 }; window.__whoT = setInterval(() => { const c = window.__app.ctx, cam = c.camera; W.n++;
+      for (const m of c.entityMeshes.values()) { if (m.userData.unseen) W.un++; if (!m.visible) continue; W.on++; if (m.userData.lodNear) W.near++; const v = m.position.clone(); v.y += 1; v.project(cam); if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.15) W.scr++; } }, 250); });
+  if (opt('--alt')) await g.page.evaluate(async (k) => { const [m, f] = k.split('.'), fn = (await import('/src/' + m + '.js'))[f]; window.__alt = []; const flip = () => { fn.off = !fn.off; window.__alt.push([performance.now(), fn.off]); }; flip(); window.__altT = setInterval(flip, 5000); }, opt('--alt'));
   const LAP = [['KeyW'], ['KeyD'], ['KeyS'], ['KeyA']], step = secs / 8; // un grand carré, deux fois : les mêmes cases revues au second tour
   for (let k = 0; k < 8; k++) {
     const down = has('--still') ? [] : LAP[k & 3];
@@ -59,6 +64,11 @@ try {
   console.log(`travail par image : moyenne ${f1(js.reduce((a, b) => a + b, 0) / n)} ms · médiane ${f1(pct(js, 0.5))} · p95 ${f1(pct(js, 0.95))} · p99 ${f1(pct(js, 0.99))} · pire ${f1(js[n - 1])}`);
   console.log(`écart entre images : p95 ${f1(pct(gap, 0.95))} · p99 ${f1(pct(gap, 0.99))} · pire ${f1(gap[gap.length - 1])} · plus de 25 ms : ${gap.filter((x) => x > 25).length} · plus de 50 ms : ${gap.filter((x) => x > 50).length}`);
   console.log(`carte graphique, par image : ${Math.round(sum(2) / n)} dessins · ${Math.round(sum(3) / n / 1000)} k triangles · ${Math.round(sum(5) / n / 1024)} Ko envoyés ; en tout ${sum(4)} programmes compilés, ${sum(6)} textures`);
+  if (opt('--alt')) { const A = await g.page.evaluate(() => { clearInterval(window.__altT); return window.__alt; }), R = { true: [0, 0, 0, 0, []], false: [0, 0, 0, 0, []] };
+    for (const x of fr) { let k = A.length - 1; while (k > 0 && A[k][0] > x[0]) k--; if (x[0] - A[k][0] < 2000) continue; const r = R[A[k][1]]; r[0]++; r[1] += x[1] - x[0]; r[2] += x[2]; r[3] += x[3]; r[4].push(x[1] - x[0]); } // le fondu passé
+    for (const [k, r] of Object.entries(R)) console.log(`${k === 'true' ? 'sans' : 'avec'} ${opt('--alt')} : ${f1(r[1] / r[0])} ms (médiane ${f1(pct(r[4].sort((a, b) => a - b), 0.5))}) · ${Math.round(r[2] / r[0])} dessins · ${Math.round(r[3] / r[0] / 1000)} k triangles · ${r[0]} images`); }
+  const note = await g.page.evaluate(() => window.__note && JSON.stringify(window.__note)); if (note) console.log('note : ' + note); // ce que --eval a voulu garder (window.__note)
+  const W = await g.page.evaluate(() => { clearInterval(window.__whoT); return window.__who; }); console.log(`êtres, en moyenne : ${f1(W.on / W.n)} montrés, dont ${f1(W.scr / W.n)} à l'écran et ${f1(W.near / W.n)} animés de près ; ${f1(W.un / W.n)} hors de la vue du héros`);
   for (const [k, v] of Object.entries(F.pass).sort((a, b) => b[1][1] - a[1][1])) console.log(`   ${k.padEnd(18)} ${f1(v[0] / n)} dessins · ${Math.round(v[1] / n / 1000)} k triangles`);
   if (has('--gl')) { const G = await g.page.evaluate(() => [window.__gl.k, window.__gl.cut]), S = /^(get|is|check|clientWait|readPixels|finish|fenceSync)/; const L = Object.entries(G[0]).sort((a, b) => b[1] - a[1]);
     console.log(`— appels WebGL par image : ${Math.round(L.reduce((a, x) => a + x[1], 0) / n)}`); console.log('   ' + L.slice(0, 24).map(([k, v]) => k + ' ' + f1(v / n)).join(' · '));

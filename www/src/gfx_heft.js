@@ -97,7 +97,7 @@ export function feedHeftFx(app, ev) {
     } else if (e.t === 'obj_stuck' && e.idx === s.playerIdx) { k++; lifeToast(app, (e.slip ? 'Ça t\'échappe des mains. ' : '') + stuckText(e, e.n | 0)); }
     else if (e.t === 'obj_react') {
       k++; const m = ctx.entityMeshes.get(getNpc(s, e.idx, N).entityId);
-      if (m && m.visible && ctx.barks) { showBark(ctx.barks, m, reactText(e.kind, e.k, hash2D(e.idx, e.tick, s.seed | 0)), e.kind === 'mine' || e.kind === 'mess'); m.userData.talkT = 2.4; }
+      if (showBark.there(m) && ctx.barks) { showBark(ctx.barks, m, reactText(e.kind, e.k, hash2D(e.idx, e.tick, s.seed | 0)), e.kind === 'mine' || e.kind === 'mess'); m.userData.talkT = 2.4; }
     } else if (e.t === 'force_up' && e.idx === s.playerIdx) { k++; lifeToast(app, `Tes bras forcissent : force ${e.f} (${forceWord(e.f).toLowerCase()}).`); }
   }
   return k + feedToteFx(app, ev, H); // soulevé, posé, lâché (gfx_tote.js)
