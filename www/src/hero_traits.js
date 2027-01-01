@@ -1,5 +1,5 @@
 // www/src/hero_traits.js — Origine (16) et Tempérament (16) : d'où l'on vient, comment on réagit (pur, headless).
-// Symétrie héros / PNJ : le héros choisit (ext.ori, ext.tmp), chaque PNJ a les siens, tirés par la graine sans rien stocker.
+// Symétrie héros / PNJ : le héros choisit son tempérament (ext.tmp), le rêve tire son origine (ext.ori) ; chaque PNJ a les siens, tirés par la graine sans rien stocker.
 // Une histoire, rien d'autre : ce que les gens en disent, la façon de parler et de réagir. Ni pièce, ni objet, ni force : tout le monde
 // commence les mains vides (hero_start.startLife).
 import { hash2D } from './state.js';
