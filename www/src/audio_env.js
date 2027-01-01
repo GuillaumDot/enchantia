@@ -32,14 +32,16 @@ export function envAt(grid, x, y, out = {}) {
 }
 
 // Occlusion 0..1 entre deux cases (auditeur a, source b) : murs et maisons traversés, arbres un peu, dedans contre dehors beaucoup.
-export function occlusion(grid, ax, ay, bx, by) {
+// skip(x, y) : case à ne pas compter (les murs de la pièce où l'on est : hearing.soundPath les compte à part, selon la porte) ; alors seul ce
+// qui est haut arrête le son (couvert 3 : maison, rempart, roche), jamais un étal, un tonneau, une clôture.
+export function occlusion(grid, ax, ay, bx, by, skip = null) {
   ax = Math.round(ax); ay = Math.round(ay); bx = Math.round(bx); by = Math.round(by);
   const dx = Math.abs(bx - ax), dy = Math.abs(by - ay), sx = ax < bx ? 1 : -1, sy = ay < by ? 1 : -1, ia = inside(getCell(grid, ax, ay));
-  let err = dx - dy, x = ax, y = ay, o = ia !== inside(getCell(grid, bx, by)) ? 0.5 : 0;
+  let err = dx - dy, x = ax, y = ay, o = !skip && ia !== inside(getCell(grid, bx, by)) ? 0.5 : 0; // skip : la règle d'ouïe compte elle-même les murs des maisons (hearing.soundPath)
   for (let k = 0; k < 24 && (x !== bx || y !== by); k++) {
     const e2 = err * 2; if (e2 > -dy) { err -= dy; x += sx; } if (e2 < dx) { err += dx; y += sy; }
-    if (x === bx && y === by) break;
-    const v = getCell(grid, x, y); o += cover(v) === 2 ? 0.08 : solid(v) ? (inside(v) && ia ? 0.25 : 0.6) : 0;
+    if (x === bx && y === by) break; if (skip && skip(x, y)) continue;
+    const v = getCell(grid, x, y); o += cover(v) === 2 ? 0.08 : solid(v) && (!skip || cover(v) === 3) ? (inside(v) && ia ? 0.25 : 0.6) : 0;
     if (o >= 1) return 1;
   }
   return Math.min(1, o);

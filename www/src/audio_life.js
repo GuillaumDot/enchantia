@@ -13,7 +13,7 @@ import { voiceIdOf } from './voice_id.js';
 import { seasonPhase } from './climate.js';
 import { playSynth } from './audio_synth.js';
 import { loopIt } from './audio_files.js';
-import { FAUNA, FAUNA_KINDS } from './fauna.js';
+import { FAUNA, FAUNA_KINDS } from './fauna.js'; import { audible } from './audio_space.js';
 
 const N = {}, R2 = 18 * 18, rnd = playSynth.rnd, CHAT = ['chat', 'yes', 'chat', 'laugh', 'ask', 'chat', 'chuckle', 'think', 'chat', 'no'];
 const barkOf = (ctx, m) => (ctx.barks && ctx.barks.slots && ctx.barks.slots.find((x) => x.mesh === m && x.life > 0)) || null; // sa bulle : said = sa voix est partie (une suite qui attend n'en a pas encore)
@@ -65,7 +65,7 @@ function call(s, i, k) { // cri de repos selon l'heure et la saison (beast_voice
 function answer(s, i, what, m, meshes) {
   const from = m.userData.kind; let n = 0; if (L.ans.length > 6) return;
   for (const o of meshes.values()) {
-    const u = o.userData, j = (u.entityId | 0) - 1; if (!u.beast || j === i || j < 0 || j >= s.npcCount || !o.visible || u.act === 'sleep_curled') continue;
+    const u = o.userData, j = (u.entityId | 0) - 1; if (!u.beast || j === i || j < 0 || j >= s.npcCount || (!o.visible && !u.unseen) || u.act === 'sleep_curled') continue;
     const e = s.ext[j] || {}, r = answerOf(s, from, u.kind, what, u.entityId, Math.hypot(o.position.x - m.position.x, o.position.z - m.position.z), n, e.kin === i || (s.ext[i] || {}).kin === j); if (!r) continue;
     n++; L.ans.push([L.t + r.t, j, r.what, o]); const c = call(s, j, u.kind); if (c) L.next.set(j, Math.max(L.next.get(j) || 0, L.t + r.t) + (c[3] + c[4]) / 2); // répondre lui tient lieu de cri : le troupeau ne crie pas plus, il se répond
   }
@@ -104,7 +104,7 @@ export function stepLifeAudio(app, A, play, dt) {
   for (let k = 0; k < L.ans.length && !made; k++) { const [t, j, what, m] = L.ans[k]; if (L.t < t) continue; L.ans.splice(k, 1); if (L.t - t < 2 && getNpc(s, j, N).bitFlags & 1) { cryAt(s, j, what, m, 0.6, play); made++; } break; } // une réponse à la fois
   for (let k = 0; k < cnt; k++) {
     const i = (L.from + k) % cnt; if (i === s.playerIdx) continue;
-    const m = meshes.get(i + 1); if (!m || !m.visible) continue;
+    const m = meshes.get(i + 1); if (!m || (!m.visible && !m.userData.unseen)) continue; // unseen : hors de la vue du héros, pas de son oreille
     const dx = m.position.x - px, dz = m.position.z - pz; if (dx * dx + dz * dz > R2) continue;
     const u = m.userData, n = getNpc(s, i, N);
     if (u.hide || !(n.bitFlags & 1) || n.bitFlags & 4) { L.next.delete(i); continue; } // caché, mort ou en combat
@@ -124,7 +124,7 @@ export function stepLifeAudio(app, A, play, dt) {
     const due = L.next.get(i);
     if (due === undefined) { L.next.set(i, L.t + rnd() * snd[4]); continue; } // premier passage : désynchronise le troupeau
     if (L.t < due) continue;
-    L.next.set(i, L.t + snd[3] + rnd() * (snd[4] - snd[3]));
+    L.next.set(i, L.t + snd[3] + rnd() * (snd[4] - snd[3])); if (!audible(m.position.x, m.position.z, snd[1])) continue; // il ne l'entend pas : le tour passe à un autre
     if (snd[0][0] === '#') { if (cryAt(s, i, snd[0].slice(1), m, snd[1], play)) answer(s, i, snd[0].slice(1), m, meshes); }
     else if (snd[0][0] === '@') { if (play.say) play.say(i, snd[0].slice(1) === 'chat' ? 'x'.repeat(20 + (i * 7 + (L.t | 0)) % 40) + ((L.t | 0) % 3 ? '.' : '?') : snd[0].slice(1), night(s) ? 'whisper' : 'murmur'); }
     else play.playAt(snd[0], m.position.x, 1, m.position.z, snd[1], snd[2]);

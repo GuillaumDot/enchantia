@@ -2,8 +2,10 @@
 // Fichiers : boucles amb_birds_day (0 A.D.) / amb_crickets_night (vrais grillons) / amb_frogs (Bloc 4), one-shots amb_owl / amb_wolf_howl (1..4).
 // Synthèse Web Audio en repli tant qu'un fichier est absent ou pas décodé (jamais les deux en même temps).
 // Planificateur déterministe (hash du temps), contrôlé à 4 Hz, 0 allocation hors création des nœuds audio.
+// Chaque voix a sa cause sous les yeux du héros (HERE) : des arbres pour l'oiseau, de l'eau pour la grenouille, du vent pour la rafale ; le
+// corbeau, le loup, l'ours sont de vraies bêtes (audio_macro). Sans cause, le silence.
 import { spatialIn, SP } from './audio_space.js';
-import { REAL, loopIt, LOOP_LEN } from './audio_files.js';
+import { REAL, loopIt, LOOP_LEN } from './audio_files.js'; import { seasonPhase, airTemp } from './climate.js';
 
 // [clé, zones (bits 1..5), moment : 0 jour / 1 nuit / 2 toujours, cadence par minute réelle]
 const EVENTS = [
@@ -11,8 +13,8 @@ const EVENTS = [
   ['owl', 0b000110, 1, 1.4], ['wolf', 0b111110, 1, 0.7], ['apex', 0b111110, 2, 0.45], ['frog', 0b001000, 2, 10], ['gust', 0b100100, 2, 2.2],
   ['creak', 0b010000, 2, 1.5], ['drip', 0b011000, 2, 4]
 ];
-const S = { t: 0, seed: 0x51ed, next: new Float32Array(EVENTS.length), fireT: 0, dropT: 0 }, DEEP = -10240; // DEEP : à l'ouest de là (m), les égouts (drain_map.LOW) : ça goutte de la voûte
-const LOOPS = [['bird', 'amb_birds_day', 0.2], ['crickets', 'amb_crickets_night', 0.22], ['frog', 'amb_frogs', 0.3]]; // [évènement, fichier boucle 29 s, volume] : fond léger, les voix nettes viennent d'audio_nature.js
+const S = { t: 0, seed: 0x51ed, next: new Float32Array(EVENTS.length), fireT: 0, dropT: 0, ct: 0, c: null }, DEEP = -10240; // DEEP : à l'ouest de là (m), les égouts (drain_map.LOW) : ça goutte de la voûte
+const LOOPS = [['bird', 'amb_birds_day', 0.2], ['crickets', 'amb_crickets_night', 0.13], ['frog', 'amb_frogs', 0.16]]; // [évènement, fichier boucle 29 s, volume] : fond léger, les voix nettes viennent d'audio_nature.js
 const SHOTS = { owl: 'amb_owl', wolf: 'amb_wolf_howl', crow: 'beast_crow_idle' }; // évènement -> one-shot fichier (toutes ses variantes décodées)
 const L = LOOPS.map(([key]) => ({ ev: EVENTS.find((e) => e[0] === key), s: null, g: null, on: false }));
 
@@ -21,20 +23,24 @@ function active(ev, bit, hour, night, wet) { // mêmes règles zone / heure / m�
   if (!(zones & bit) || (when === 0 && night) || (when === 1 && !night) || (wet && key !== 'gust' && key !== 'drip' && key !== 'frog')) return false;
   return key !== 'bell' || (hour >= 5.9 && hour < 6.1) || (hour >= 11.9 && hour < 12.1) || (hour >= 17.9 && hour < 18.1); // cloche du bourg : aube, midi, crépuscule
 }
+// Ce qui est là pour faire ce bruit, 0..1 : arbres et eau à 10 m (SP.info, audio_env.envAt), vent, chaleur, saison.
+const up = (v, a, b) => Math.max(0, Math.min(1, ((v || 0) - a) / (b - a))), warm = (c, a, b) => (c ? up(c.T, a, b) : 1);
+const HERE = { bird: (i, c) => up(i.trees, 1, 14) * (c && c.ph === 2 ? 0 : 1), owl: (i) => up(i.trees, 3, 8), crickets: (i, c) => warm(c, 8, 16) * (1 - up(i.walls, 10, 50) * 0.7), frog: (i, c) => up(i.water, 2, 16) * warm(c, 5, 12),
+  gust: () => (SP.wind ? up(SP.wind.f, 0, 2) : 1), creak: (i) => up(i.walls, 4, 12), drip: (i) => up(i.water, 0, 6) };
+function here(key) { const f = HERE[key], s = SP.s; if (!f || !SP.info.env) return 1; if (s && (S.ct -= 0.25) <= 0) { S.ct = 20; S.c = { T: airTemp(s), ph: s.weather === 4 ? 2 : seasonPhase(s).k }; } return f(SP.info, S.c); }
 const ready = (A, f) => { const b = A.buf && A.buf.get(`./audio/${f}.mp3`); return !!(b && b.duration); };
 const loopFile = (key) => { for (const [k, f] of LOOPS) if (k === key) return f; return null; };
 function shotReady(A, f) { for (let v = 1; v <= (REAL[f] || 4); v++) if (!ready(A, `${f}_${v}`)) return false; return true; }
 
-const BED_HAS = { crickets: 'amb_sur_night', bird: 'amb_sur_forest' };
-function stepLoops(A, bit, hour, night, wet) { // boucles : fondu 2 s à l'entrée / sortie des conditions, coupées en intérieur
+function stepLoops(A, bit, hour, night, wet, x) { // boucles : fondu 2 s à l'entrée / sortie des conditions, coupées sous terre
   for (let j = 0; j < L.length; j++) {
-    const l = L[j], f = LOOPS[j][1], on = !A.indoor && active(l.ev, bit, hour, night, wet) && !(A.bed && A.bed.place === BED_HAS[l.ev]); // le lit EAV-5 a déjà ses grillons, ses oiseaux
-    if (on === l.on) continue;
+    const l = L[j], f = LOOPS[j][1], k = A.indoor && x < -1024 ? 0 : active(l.ev, bit, hour, night, wet) ? here(l.ev[0]) : 0, on = k > 0.05; // sous un toit : l'oreille les assourdit (audio_ear)
+    if (on === l.on) { if (on && Math.abs(k - l.k) > 0.1) { l.k = k; l.g.gain.setTargetAtTime(LOOPS[j][2] * k, A.ctx.currentTime, 1.5); } continue; }
     if (on && !ready(A, f)) { if (A.load && !A.buf.has(`./audio/${f}.mp3`)) A.load(`./audio/${f}.mp3`); continue; }
     const c = A.ctx, t = c.currentTime; l.on = on;
     if (on) {
       const s = c.createBufferSource(), g = c.createGain(), b = A.buf.get(`./audio/${f}.mp3`), a = loopIt(s, b, f);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(LOOPS[j][2], t + 2); s.connect(g); g.connect(A.amb); s.start(t, a + rnd() * (LOOP_LEN[f] || b.duration - a)); l.s = s; l.g = g;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(LOOPS[j][2] * k, t + 2); l.k = k; s.connect(g); g.connect(A.amb); s.start(t, a + rnd() * (LOOP_LEN[f] || b.duration - a)); l.s = s; l.g = g;
     } else if (l.s) { const g = l.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 2); l.s.stop(t + 2.1); l.s = l.g = null; }
   }
 }
@@ -44,12 +50,12 @@ function rnd() { let h = (S.seed = (S.seed + 0x6d2b79f5) | 0); h = Math.imul(h ^
 
 function out(A, x, z, dist, vol, lpHz) { // panner + passe-bas de distance -> bus Ambiance (dist < 0 : source exactement en x, z)
   const a = rnd() * 6.283, d = dist < 0 ? 0 : dist || 8 + rnd() * 18;
-  if (!lpHz && SP.verb) return spatialIn(A, A.amb, x + Math.cos(a) * d, dist < 0 ? 0.8 : 4, z + Math.sin(a) * d, vol); // son 3D, salle, murs et vent (audio_space.js)
+  if (!lpHz && SP.verb) return spatialIn(A, A.indoor && A.loc ? A.loc : A.amb, x + Math.cos(a) * d, dist < 0 ? 0.8 : 4, z + Math.sin(a) * d, vol); // son 3D, salle, murs et vent (audio_space.js)
   const c = A.ctx, p = c.createPanner(), lp = c.createBiquadFilter(), g = c.createGain();
   p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 6; p.rolloffFactor = 0.6;
   p.positionX.value = x + Math.cos(a) * d; p.positionY.value = 4; p.positionZ.value = z + Math.sin(a) * d;
   lp.type = 'lowpass'; lp.frequency.value = lpHz || (dist < 0 ? 12000 : 9000 - d * 220); g.gain.value = vol;
-  g.connect(lp); lp.connect(p); p.connect(A.amb);
+  g.connect(lp); lp.connect(p); p.connect(A.indoor && A.loc ? A.loc : A.amb); // à l'égout : ça goutte ici, pas dehors
   return g;
 }
 
@@ -85,7 +91,7 @@ const PLAY = {
 export function stepAmbience(A, x, z, zone, hour, weather, fire, dt) { // fire = [x, y, z] du feu le plus proche ou null // appelé à 4 Hz par audio.js (playerPulse)
   if (!A.ctx || A.ctx.state !== 'running') return;
   const night = hour < 5.5 || hour >= 20.5, wet = weather === 2 || weather === 3, bit = 1 << zone;
-  stepLoops(A, bit, hour, night, wet); if (A.indoor) { if (x < DEEP && (S.dropT -= dt) <= 0) { S.dropT = 0.9 + rnd() * 4; const a = rnd() * 6.283, d = 3 + rnd() * 9; PLAY.drip(A, out(A, x + Math.cos(a) * d, z + Math.sin(a) * d, -1, 1.6), A.ctx.currentTime + 0.05); } if (x < DEEP) crackle(A, x, z, fire, dt); return; }
+  stepLoops(A, bit, hour, night, wet, x); if (A.indoor) { if (x < DEEP && (S.dropT -= dt) <= 0) { S.dropT = 0.9 + rnd() * 4; const a = rnd() * 6.283, d = 3 + rnd() * 9; PLAY.drip(A, out(A, x + Math.cos(a) * d, z + Math.sin(a) * d, -1, 1.6), A.ctx.currentTime + 0.05); } if (x < DEEP) crackle(A, x, z, fire, dt); return; }
   S.t += dt;
   for (let i = 0; i < EVENTS.length; i++) {
     const key = EVENTS[i][0], rate = EVENTS[i][3], lf = loopFile(key);
@@ -93,12 +99,12 @@ export function stepAmbience(A, x, z, zone, hour, weather, fire, dt) { // fire =
     if (S.next[i] === 0) S.next[i] = key === 'bell' ? S.t : S.t + rnd() * 60 / rate; // la cloche sonne à l'heure, pas au hasard
     if (S.t < S.next[i]) continue;
     S.next[i] = S.t + (0.4 + rnd() * 1.2) * 60 / rate * (wet && key === 'drip' ? 0.3 : 1);
-    if (A.macro && (key === 'bell' || key === 'wolf' || key === 'apex')) { // repères lointains : la vraie source, dans sa vraie direction (audio_macro.js)
+    if (A.macro && (key === 'bell' || key === 'wolf' || key === 'apex' || key === 'crow')) { // repères lointains : la vraie source, dans sa vraie direction (audio_macro.js)
       const m = A.macro(key, x, z, MAC); if (!m) continue; // ni clocher, ni meute, ni prédateur à portée : silence
       if (SHOTS[key] && A.shot && shotReady(A, SHOTS[key])) A.shot(SHOTS[key], m.x, m.z, m.vol); else { const o = out(A, m.x, m.z, -1, m.vol, m.lp), t = A.ctx.currentTime + 0.05; PLAY[key](A, o, t); if (key === 'bell') { PLAY.bell(A, o, t + 2.3); PLAY.bell(A, o, t + 4.6); } } // trois coups
       continue;
     }
-    if (key === 'apex') continue;
+    if (key === 'apex' || key === 'crow' || key === 'wolf' || here(key) < 0.15) continue;
     if (SHOTS[key] && A.shot && shotReady(A, SHOTS[key])) { const a = rnd() * 6.283, d = key === 'wolf' ? 13 + rnd() * 4 : 6 + rnd() * 6; A.shot(SHOTS[key], x + Math.cos(a) * d, z + Math.sin(a) * d, 1); continue; }
     PLAY[key](A, out(A, x, z, key === 'bell' ? 30 : key === 'wolf' ? 26 : 0, key === 'gust' ? 0.5 : 1), A.ctx.currentTime + 0.05);
   }
@@ -116,7 +122,7 @@ function roar(A, fire, d) { // souffle grave continu du feu (bruit filtré en bo
   const c = A.ctx; let r = S.roar;
   if (!r) { if (!fire || d > 14 || !A.noise) return; const s = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(), p = c.createPanner();
     s.buffer = A.noise; s.loop = true; lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0; p.panningModel = 'equalpower'; p.refDistance = 6; p.rolloffFactor = 0.6;
-    s.connect(lp); lp.connect(g); g.connect(p); p.connect(A.amb); s.start(); r = S.roar = { g, p, lp }; }
+    s.connect(lp); lp.connect(g); g.connect(p); p.connect(A.loc || A.amb); s.start(); r = S.roar = { g, p, lp }; }
   if (fire) { r.p.positionX.value = fire[0]; r.p.positionY.value = 4; r.p.positionZ.value = fire[2]; }
   r.lp.frequency.setTargetAtTime(380 + rnd() * 160, c.currentTime, 0.2); r.g.gain.setTargetAtTime(fire && d < 14 ? 0.5 * (1 - d / 14) : 0, c.currentTime, 0.6);
 }

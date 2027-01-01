@@ -40,10 +40,8 @@ function say(app, idx, kind, mesh, vol = 1, force = false) { // voix spatialisé
   const s = app.state, now = AU.ctx ? AU.ctx.currentTime : 0, key = voiceKey(s, idx, kind);
   while (LIVE.length && LIVE[0] < now) LIVE.shift();
   if (!key || (!force && (LIVE.length >= 3 || now - (LAST.get(idx) || -9) < 2))) return false;
-  LAST.set(idx, now); LIVE.push(now + 1.2); if (LAST.size > 256) LAST.clear();
-  const m = mesh || app.ctx.entityMeshes.get(getNpc(s, idx, N).entityId);
-  if (m) return cryAt(s, idx, kind, m, vol, P, key);
-  P.playUi(key); return true;
+  const m = mesh || app.ctx.entityMeshes.get(getNpc(s, idx, N).entityId); if (!m) return false; // pas de corps près du héros (une bête tuée à l'autre bout de l'île) : il n'entend rien, et cela ne compte pas dans les trois voix
+  LAST.set(idx, now); LIVE.push(now + 1.2); if (LAST.size > 256) LAST.clear(); return cryAt(s, idx, kind, m, vol, P, key);
 }
 // Le cri d'un être là où il est : un habitant par son gosier (audio_voice.cry ; pas encore décodé : rien, jamais un bip), une bête par l'une de
 // ses deux façons de crier. Sans moteur son (tests), la clé seule. Q : les fonctions de jeu d'audio.js.
@@ -70,12 +68,13 @@ export function feedAudioFx(app, ev) { // événements du cœur (drainés par ma
       if (getNpc(s, e.a, N).bitFlags & 256 ? (s.tick + e.a) % 2 === 0 : (s.tick + e.a) % 3 === 0) say(app, e.a, (s.tick >> 1) & 1 ? 'attack' : 'effort', null, 0.8); // 1 attaque sur 3 : cri d'attaque ou souffle
     } else if (e.t === 'miss') { if ((s.tick + e.a) % 3 === 0) say(app, e.a, 'effort', null, 0.7); }
     else if (e.t === 'death' && !e.late) say(app, e.idx, 'death', null, 1, true); // le dernier cri
-    else if (e.t === 'trap') { const m = app.ctx.entityMeshes.get(getNpc(s, e.idx, N).entityId); P.playVariant('trap', TRAP_VARIANT[e.trap] || 1, m ? m.position.x : undefined, 0.5, m ? m.position.z : 0); say(app, e.idx, 'pain'); }
+    else if (e.t === 'trap') { const m = app.ctx.entityMeshes.get(getNpc(s, e.idx, N).entityId); if (!m && e.idx !== s.playerIdx) continue; P.playVariant('trap', TRAP_VARIANT[e.trap] || 1, m ? m.position.x : undefined, 0.5, m ? m.position.z : 0); say(app, e.idx, 'pain'); }
     else if (e.t === 'quest_done') P.playVariant('quest_done', e.major ? 4 : 1 + (s.tick % 3)); // 4 = récompense majeure
     else if (e.t === 'coin') P.playUi('coin');
     else if (e.t === 'loot') P.playUi(e.got && e.got.copper ? 'coin' : 'loot_search');
     else if (e.t === 'loot_open') P.playUi('loot_search');
     else if (e.t === 'intent' && e.ok && e.type === 'chest') P.playUi('chest_open');
+    else if (e.t === 'crafted' && e.idx !== undefined && e.idx !== s.playerIdx) { const m = craftSound(e.out) ? null : app.ctx.entityMeshes.get(getNpc(s, e.idx, N).entityId); if (m) P.playAt('forge', m.position.x, 1, m.position.z, 0.7); } // un autre à l'ouvrage : là où il est
     else if (e.t === 'crafted' && !craftSound(e.out)) P.playVariant('forge', /ingot|sword|axe|mace|dagger|spear|mail|plate|helm|hatchet|pickaxe|sickle|hook|bolt/.test(e.out || '') ? 4 : 1 + (s.tick % 3)); // 4 = trempe (métal)
     else if (e.t === 'sleep') P.playUi('sleep');
     else if (e.t === 'guards_called') { const g = nearVoice(app); if (g >= 0 && P.say) P.say(g, 'alarm', 'shout', { cut: true }); else P.playUi('fol_horn', 0.6); } // on appelle le guet : la voix du témoin le plus proche, sinon le cor

@@ -20,7 +20,7 @@ export const EAV5_REAL = (() => {
 })();
 // Boucles de 20 s utiles (pad de 0,3 s avant et après, comme main) ; lits stéréo : jamais dans un panoramique HRTF.
 export const EAV5_LOOPS = Object.freeze(['amb_wind_breeze', 'amb_wind_gusts', 'amb_wind_cliff', 'amb_wind_blizzard', 'amb_rain_drizzle', 'amb_rain_downpour', 'amb_storm',
-  'amb_sur_forest', 'amb_sur_village', 'amb_sur_tavern', 'amb_sur_forge', 'amb_sur_ruins', 'amb_sur_swamp', 'amb_sur_mountain', 'amb_sur_night',
+  'amb_sur_tavern', 'amb_sur_forge', 'amb_sur_swamp',
   'amb_crowd_market', 'amb_crowd_tavern', 'amb_crowd_village'].reduce((o, k) => { o[k] = 20; return o; }, {}));
 
 // Armes : famille du moulinet et de l'impact. Dague et lance : moulinet d'épée plus aigu.
@@ -55,17 +55,17 @@ export function windBed(weather, zone, tier = -1) { // [clé, facteur de gain] ;
 export function rainBed(weather, k) { return weather === 2 ? [k < 0.5 ? 'amb_rain_drizzle' : 'amb_rain_downpour', k < 0.5 ? 0.35 : 0.5] : null; } // l'orage a sa pluie dans amb_storm
 export function thunderKey(v) { return (v | 0) <= 2 ? 'amb_thunder_near' : 'amb_thunder_far'; }
 
-// Lit du lieu : intérieur (taverne, forge) sur A.loc, sinon la zone (1 village, 2 bois, 3 marais, 4 ruines, 5 sommets), la nuit dehors.
-const ZONE_BED = ['', 'amb_sur_village', 'amb_sur_forest', 'amb_sur_swamp', 'amb_sur_ruins', 'amb_sur_mountain'];
+// Lit du lieu : intérieur (taverne, forge) sur A.loc ; dehors, le marais seul (eau, grenouilles, insectes). Plus de lit de village, de nuit,
+// de bois ni de ruines : leurs enregistrements tenaient des moutons, des poules, un loup, des corbeaux que personne ne voyait. Une bête que
+// le monde simule ne s'entend que là où elle est (audio_life, audio_macro).
 export function placeBed(zone, night, loc) {
   if (loc === 'tavern' || loc === 'inn' || loc === 'tavern_port') return ['amb_sur_tavern', 1];
   if (loc === 'smithy') return ['amb_sur_forge', 1];
-  if (night && zone !== 5) return ['amb_sur_night', 0];
-  return ZONE_BED[zone | 0] ? [ZONE_BED[zone | 0], 0] : null;
+  return zone === 3 ? ['amb_sur_swamp', 0] : null;
 }
-export function crowdBed(loc, zone, n) { // foule : 0,25 × densité (habitants à moins de 15 m, 8 = plein)
+export function crowdBed(loc, zone, n) { // foule : 0,18 × densité (habitants éveillés qu'on entend à moins de 15 m, 8 = plein)
   const k = loc === 'market' ? 'amb_crowd_market' : loc === 'tavern' || loc === 'inn' || loc === 'tavern_port' ? 'amb_crowd_tavern' : zone === 1 ? 'amb_crowd_village' : '';
-  return k && n > 0 ? [k, 0.25 * Math.min(1, n / 8)] : null;
+  return k && n >= 1 ? [k, 0.18 * Math.min(1, n / 8)] : null;
 }
 
 // Panoramique par famille : [distance de référence (m), atténuation] ; voix 2 m, grosses bêtes 4 m, pas et escalade 1,5 m.
