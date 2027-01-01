@@ -7,7 +7,8 @@ import { LOCATIONS } from './data_world.js';
 import { SITES } from './settle_sites.js';
 import { MATH_CAPS } from './data_world.js';
 import { soundPath } from './hearing.js';
-import { roomByOut } from './interiors.js';
+import { roomByOut, roomAt } from './interiors.js';
+import { realX } from './fold.js';
 import { npcActivity } from './npc_routine.js';
 import { SP } from './audio_space.js';
 
@@ -32,17 +33,17 @@ function bedHas(A, f) { const k = BED_OF[f], b = A.bed; return !!(k && b && (b.p
 // La vie d'un lieu (0..1) en ce moment, d'après ceux qui y sont vraiment, à 6 cases : le forgeron à l'ouvrage, le cheval à l'écurie, ailleurs
 // des gens éveillés (trois font le plein). f : la boucle (smithy, stable, tavern, market…).
 export function lifeAt(s, x, y, f = '') {
-  let n = 0;
+  const r = /^(tavern|inn|temple|prison)/.test(f) ? roomByOut(Math.round(x), Math.round(y)) : null; let n = 0; // une salle : ceux qui sont au rez-de-chaussée, même vu d'un étage, pas les passants de la rue
   for (let i = 0; i < s.npcCount && n < 3; i++) {
-    if (i === s.playerIdx) continue; const o = i * 64, b = s.dv.getUint32(o + 32, true); if (!(b & FL.ALIVE) || b & FL.ASLEEP || Math.abs(s.dv.getInt16(o + 4, true) - x) > LIFE || Math.abs(s.dv.getInt16(o + 6, true) - y) > LIFE) continue;
+    if (i === s.playerIdx) continue; const o = i * 64, b = s.dv.getUint32(o + 32, true), X = s.dv.getInt16(o + 4, true); if (!(b & FL.ALIVE) || b & FL.ASLEEP || Math.abs(realX(X) - x) > LIFE || Math.abs(s.dv.getInt16(o + 6, true) - y) > LIFE) continue;
     if (f === 'stable') { if (b & FL.BEAST && (s.ext[i] || {}).kind === 'horse') return 1; continue; }
-    if (b & FL.BEAST) continue; if (f === 'smithy') { const a = npcActivity(s, i); if (a && a.role === 'smith' && a.act === 'work' && a.arrived) return 1; continue; }
+    if (b & FL.BEAST || (r && (roomAt(X, s.dv.getInt16(o + 6, true)) !== r || roomAt.lv(r, X)))) continue; if (f === 'smithy') { const a = npcActivity(s, i); if (a && a.role === 'smith' && a.act === 'work' && a.arrived) return 1; continue; }
     n++;
   }
   return n / 3;
 }
 // Du lieu (sa porte) à l'oreille du héros : la salle derrière le seuil, sinon la case même.
-lifeAt.path = (s, px, py, x, y) => { const r = roomByOut(Math.round(x), Math.round(y)); return soundPath(s, px, py, r ? r.in[0] : x, r ? r.in[1] : y, PT); };
+lifeAt.path = (s, px, py, x, y) => { const r = roomByOut(Math.round(x), Math.round(y)); return soundPath(s, px, py, r ? roomAt.x(r, r.in[0], 0) : x, r ? r.in[1] : y, PT); };
 
 export function locGain(d) { return d <= NEAR ? 1 : d >= FAR ? 0 : (FAR - d) / (FAR - NEAR); } // d en cases
 

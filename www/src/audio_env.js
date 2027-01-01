@@ -37,7 +37,7 @@ export function envAt(grid, x, y, out = {}) {
 export function occlusion(grid, ax, ay, bx, by, skip = null) {
   ax = Math.round(ax); ay = Math.round(ay); bx = Math.round(bx); by = Math.round(by);
   const dx = Math.abs(bx - ax), dy = Math.abs(by - ay), sx = ax < bx ? 1 : -1, sy = ay < by ? 1 : -1, ia = inside(getCell(grid, ax, ay));
-  let err = dx - dy, x = ax, y = ay, o = ia !== inside(getCell(grid, bx, by)) ? 0.5 : 0;
+  let err = dx - dy, x = ax, y = ay, o = !skip && ia !== inside(getCell(grid, bx, by)) ? 0.5 : 0; // skip : la règle d'ouïe compte elle-même les murs des maisons (hearing.soundPath)
   for (let k = 0; k < 24 && (x !== bx || y !== by); k++) {
     const e2 = err * 2; if (e2 > -dy) { err -= dy; x += sx; } if (e2 < dx) { err += dx; y += sy; }
     if (x === bx && y === by) break; if (skip && skip(x, y)) continue;

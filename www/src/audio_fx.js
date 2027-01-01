@@ -40,9 +40,8 @@ function say(app, idx, kind, mesh, vol = 1, force = false) { // voix spatialisé
   const s = app.state, now = AU.ctx ? AU.ctx.currentTime : 0, key = voiceKey(s, idx, kind);
   while (LIVE.length && LIVE[0] < now) LIVE.shift();
   if (!key || (!force && (LIVE.length >= 3 || now - (LAST.get(idx) || -9) < 2))) return false;
-  LAST.set(idx, now); LIVE.push(now + 1.2); if (LAST.size > 256) LAST.clear();
-  const m = mesh || app.ctx.entityMeshes.get(getNpc(s, idx, N).entityId);
-  return m ? cryAt(s, idx, kind, m, vol, P, key) : false; // pas de corps près du héros (une bête tuée à l'autre bout de l'île) : il n'entend rien
+  const m = mesh || app.ctx.entityMeshes.get(getNpc(s, idx, N).entityId); if (!m) return false; // pas de corps près du héros (une bête tuée à l'autre bout de l'île) : il n'entend rien, et cela ne compte pas dans les trois voix
+  LAST.set(idx, now); LIVE.push(now + 1.2); if (LAST.size > 256) LAST.clear(); return cryAt(s, idx, kind, m, vol, P, key);
 }
 // Le cri d'un être là où il est : un habitant par son gosier (audio_voice.cry ; pas encore décodé : rien, jamais un bip), une bête par l'une de
 // ses deux façons de crier. Sans moteur son (tests), la clé seule. Q : les fonctions de jeu d'audio.js.

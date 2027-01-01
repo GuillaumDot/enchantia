@@ -12,7 +12,7 @@ import { getNpc } from './state.js';
 
 // amb : niveau du dehors ; loc : boucles proches (taverne, forge, feu, égout) ; talk, fight : ce qu'il en reste pendant un dialogue, un combat.
 // Mesuré par lieu avec tools/pw/fond.mjs.
-export const EAR_MIX = Object.freeze({ amb: 0.3, loc: 0.34, talk: 0.55, fight: 0.6 });
+export const EAR_MIX = Object.freeze({ amb: 0.26, loc: 0.26, talk: 0.55, fight: 0.6 });
 const P = {}, DUCK = { talk: 1, fight: 1 };
 
 // Branche l'étage oreille vers to ; rend son entrée (passe-bas -> gain -> to).
