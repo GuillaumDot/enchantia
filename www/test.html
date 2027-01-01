@@ -2043,6 +2043,12 @@ ALL.push('item_pack');
 Object.assign(EXPORTS, {
   item_pack: 'itemPack' });
 // <<< objets modelés
+// >>> corps sculptés : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+ALL.push('face_bones', 'hand_bones');
+Object.assign(EXPORTS, {
+  face_bones: 'FB faceBones poseFace',
+  hand_bones: 'HAND handBones handNow poseHands stepHands' });
+// <<< corps sculptés
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5238,8 +5244,8 @@ await test('Visages : chaque émotion a ses traits, elle se lit dans l\'état de
   assert(sh.uniforms.uFx === m.userData.fx && fx === m.userData.fx && fx.value.length === 12 && fx.value[2] === 1 && Math.abs(fx.value[10] - 0.2) < 1e-6 && sh.uniforms.uFg.value[15] === 1 && /uFx\[0\]/.test(sh.fragmentShader) && /fGs\(/.test(sh.fragmentShader), 'visage branché dans le shader des corps, un uniforme par être');
   assert(bare.uniforms.uFg.value.every((v) => v === 0) && bare.uniforms.uFx.value[2] === 1, 'une pièce sans visage : repères nuls, rien n\'est dessiné');
   // 5. le rendu : le visage glisse vers l'émotion, repose au loin, la bouche suit la parole
-  const u = { rig: { cur: 0, lods: [{ root: { userData: { mats: [m] } } }] }, anim: 'idle' }, near = [{ i: a, mesh: { userData: u }, d2: 9 }], ctx = { npcLife: { near }, entityMeshes: new Map() }, p = getNpc(s, s.playerIdx, {}), v = fx.value;
-  const m1 = mk(), v1 = CT.setFace([m1], 'human_base_f_lod1').value; u.rig.lods[1] = { root: { userData: { mats: [m1] } } };
+  const noBone = () => undefined, u = { rig: { cur: 0, lods: [{ root: { getObjectByName: noBone, userData: { mats: [m] } } }] }, anim: 'idle' }, near = [{ i: a, mesh: { userData: u }, d2: 9 }], ctx = { npcLife: { near }, entityMeshes: new Map() }, p = getNpc(s, s.playerIdx, {}), v = fx.value;
+  const m1 = mk(), v1 = CT.setFace([m1], 'human_base_f_lod1').value; u.rig.lods[1] = { root: { getObjectByName: noBone, userData: { mats: [m1] } } };
   assert(FX.fxOf(u) === v && FX.fxOf({ rig: { cur: 1, lods: u.rig.lods } }) === v1 && FX.fxOf({}) === null && FX.fxOf({ rig: { cur: 1, lods: [u.rig.lods[0], null] } }) === null, 'le visage est celui du corps affiché (de près ou de loin)');
   for (let k = 0; k < 90; k++) FX.stepFaces(ctx, s, p, 1 / 60); flag(fl0 | FL.FLEE); u.anim = 'flee_cower'; assert(FX.stepFaces(ctx, s, p, 1 / 60) === 1 && v[2] < 1.25, 'la peur ne saute pas au visage d\'un coup');
   let wide = 0; for (let k = 0; k < 90; k++) { FX.stepFaces(ctx, s, p, 1 / 60); wide = Math.max(wide, v[2]); } assert(wide > 1.3 && v[0] > 0.5 && v[5] < -0.4, 'une seconde plus tard : yeux écarquillés, sourcils hauts, blême');
@@ -5259,6 +5265,32 @@ await test('Visages : chaque émotion a ses traits, elle se lit dans l\'état de
   assert(shSet.has(0) && shSet.has(1) && shSet.has(2), 'bouche qui parle : trois formes (fermée, ouverte, arrondie)');
   assert(FX.FACEFX.slow > 0 && FX.FACEFX.slow < FX.FACEFX.k * 0.5, 'retour au calme plus lent que la montée d\'émotion');
   assert(/stepFaces\(ctx, s, p, dt\)/.test(await src('render3d')) && /setFace\(mats, bodyKey, eyeOf\(L\)\)/.test(await src('human_rig')), 'branché au rendu et aux corps');
+});
+await test('Corps sculpté : 74 os de près, 17 au loin ; les doigts se ferment sur ce qu\'ils tiennent, le visage bouge par ses os et revient au repos', async () => {
+  const FB = await import(SRC + 'face_bones.js'), HB = await import(SRC + 'hand_bones.js'), GM = await import(SRC + 'gfx_marks.js'), FM = M.face_mood || await import(SRC + 'face_mood.js'), GF = M.gfx_face || await import(SRC + 'gfx_face.js'), THREE = await import(SRC + '../vendor/three.module.min.js');
+  const head = async (k) => { const b = await bin(`models/${k}.glb`), dv = new DataView(b.buffer, b.byteOffset, b.length); return JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + dv.getUint32(12, true)))); };
+  const near = await head('human_base_m'), far = await head('human_base_m_lod1'), names = (g) => g.skins[0].joints.map((j) => g.nodes[j].name), N = names(near), old = names(far);
+  assert(N.length === 74 && old.length === 17 && old.every((n) => N.includes(n)), `squelette complet de près (${N.length}), celui du jeu au loin (${old.length})`);
+  for (const n of old) { const a = near.nodes.find((o) => o.name === n), b = far.nodes.find((o) => o.name === n); assert((a.translation || [0, 0, 0]).every((v, q) => Math.abs(v - (b.translation || [0, 0, 0])[q]) < 1e-4), n + ' : même articulation que le corps de loin (les clips et les habits en dépendent)'); }
+  const body = () => { const O = near.nodes.map((n) => { const o = N.includes(n.name) ? new THREE.Bone() : new THREE.Object3D(); o.name = n.name || ''; if (n.translation) o.position.fromArray(n.translation); if (n.rotation) o.quaternion.fromArray(n.rotation); return o; }); near.nodes.forEach((n, i) => (n.children || []).forEach((c) => O[i].add(O[c]))); const r = new THREE.Group(); for (const i of near.scenes[0].nodes) r.add(O[i]); r.updateMatrixWorld(true); return r; };
+  const R = body(), at = (n) => R.getObjectByName(n).getWorldPosition(new THREE.Vector3()), see = () => R.updateMatrixWorld(true), host = (n) => GM.zoneOfBone.host(R.getObjectByName(n));
+  assert(host('Index3_L') === 'Hand_L' && host('EyelidUp_R') === 'Head' && host('Toes_R') === 'Foot_R' && host('Clavicle_L') === 'Chest' && host('LowerArm_R') === 'LowerArm_R', 'un os ajouté compte pour l\'os du jeu qui le porte (marques, couches, appuis)');
+  // la main : posée au repos, elle se referme sur la prise, les deux mains pareil, sans se retourner
+  const gap = (S) => at('Middle3' + S).distanceTo(at('Socket_Hand' + S.slice(1))); assert(HB.poseHands(R, 'rest', 'rest')); see(); const open = [gap('_L'), gap('_R')];
+  HB.poseHands(R, 'grip', 'grip'); see(); const shut = [gap('_L'), gap('_R')]; assert(shut[0] < open[0] * 0.75 && Math.abs(shut[0] - shut[1]) < 0.002, `bout du majeur à la prise : ${open[0].toFixed(3)} m ouvert, ${shut.map((v) => v.toFixed(3))} fermé`);
+  for (const S of ['_L', '_R']) for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) assert(Math.abs(at(f + '3' + S).x) < Math.abs(at(f + '1' + S).x), f + S + ' plie vers la paume');
+  HB.poseHands(R, 'rest', 'rest'); see(); assert(Math.abs(gap('_L') - open[0]) < 1e-4, 'la main se rouvre au même repos');
+  const box = (v) => ({ visible: v, isMesh: true, children: [] }), sock = (r, l) => ({ sock: { Socket_HandR: { children: r ? [box(r > 0)] : [] }, Socket_HandL: { children: l ? [box(true)] : [] } } }), now = (u, L) => HB.handNow(u, L, 0) + ' ' + HB.handNow(u, L, 1);
+  assert(now({ anim: 'idle' }, sock(0, 0)) === 'rest rest' && now({ anim: 'idle' }, sock(1, 0)) === 'rest grip' && now({ anim: 'idle' }, sock(-1, 1)) === 'grip rest', 'rien en main, arme à droite, lanterne à gauche, outil rangé (caché)');
+  assert(now({ anim: 'idle', fight: 1 }, sock(0, 0)) === 'fist fist' && now({ anim: 'climb_up' }, sock(0, 0)) === 'hook hook' && now({ anim: 'idle', itS: { o: {} } }, sock(0, 0)) === 'flat flat' && now({ anim: 'idle', talkT: 2 }, sock(0, 0)) === 'talk talk', 'poing pour frapper, crochet sur une prise, à plat sous une caisse, ouverte pour parler');
+  const haft = (x) => { const o = new THREE.Object3D(), k = new THREE.Object3D(); o.position.set(x, 0, 0); k.position.set(0, 0.5, 0); o.updateMatrixWorld(); k.updateMatrixWorld(); return HB.handNow({ anim: 'idle', gripS: { R: { obj: Object.assign(o, { parent: {} }), g: {} } } }, { sock: { Socket_HandR: { children: [] }, Socket_HandL: k } }, 0); }; assert(haft(0.04) === 'grip' && haft(0.2) === 'rest', 'l\'autre main ne se ferme que sur la hampe qu\'elle touche');
+  // le visage : yeux clos, bouche ouverte, puis le repos exact
+  const q0 = (n) => R.getObjectByName(n).quaternion.clone(), was = ['EyelidUp_L', 'Jaw', 'Eye_R'].map(q0), turn = (n, k) => q0(n).angleTo(was[k]) * 180 / Math.PI;
+  FB.poseFace(R, FM.FACE.asleep); assert(Math.abs(turn('EyelidUp_L', 0) - FB.FB.shut) < 1, 'endormi : paupières fermées (' + turn('EyelidUp_L', 0).toFixed(1) + '°)');
+  FB.poseFace(R, FM.FACE.laugh, 1, 0); assert(turn('Jaw', 1) > 4 && turn('Eye_R', 2) > 10, 'rire : la mâchoire s\'ouvre ; l\'œil suit le regard'); FB.poseFace(R, FM.FACE.calm); assert([0, 1, 2].every((k) => turn(['EyelidUp_L', 'Jaw', 'Eye_R'][k], k) < 0.01), 'au calme, tout revient en place');
+  const bare = new THREE.Group(); assert(FB.poseFace(bare, FM.FACE.joy) === false && HB.poseHands(bare, 'grip', 'grip') === false && HB.handBones.glove({ geometry: {} }, bare) === null, 'un corps sans ces os n\'est pas touché');
+  const g = GF.faceGeo('sculpt_m').value; assert(g[15] === 2 && g[6] > 0.01 && g[6] < 0.02 && g[10] > 0 && g[11] > 0 && g.every(Number.isFinite), 'repères du visage sculpté');
+  for (const m of GF.FACE_GLSL.matchAll(/smoothstep\((-?[\d.]+), (-?[\d.]+),/g)) assert(+m[1] < +m[2], 'smoothstep à bornes croissantes (' + m[0] + ')');
 });
 await test('Couleur de peau : au soleil comme à l\'ombre, les six teints sortent à l\'écran proches du teint choisi, jamais blancs', async () => {
   const C = await import(SRC + 'gfx_cloth.js'), H = await import(SRC + 'hero_start.js'), K = C.createClothMaterial.SKIN || { k: 0, keep: 0, sat: 0.82, mid: 0.42 };
@@ -5283,13 +5315,14 @@ await test('Couleur de peau : au soleil comme à l\'ombre, les six teints sorten
   assert(/skinK\.value = 0/.test(await src('ui_inv_doll')), 'poupée du Sac : rendu sans étalonnage, peau à pleine lumière');
   // la peau est numérotée 0 dans chaque corps : un NaN à sa place passait sous Chromium (lu 0) et sortait blanc pour tous les teints sur iPhone
   for (const k of ['human_base_m', 'human_base_m_lod1', 'human_base_f', 'human_base_f_lod1', 'human_child', 'human_child_f']) {
-    const b = await bin(`models/${k}.glb`), dv = new DataView(b.buffer, b.byteOffset, b.length), n = dv.getUint32(12, true), g = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))), skin = {};
+    const b = await bin(`models/${k}.glb`), dv = new DataView(b.buffer, b.byteOffset, b.length), n = dv.getUint32(12, true), g = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))), skin = {}, worn = {}, sculpted = g.nodes.some((o) => o.name === 'Index1_L');
     for (const o of g.meshes) for (const p of o.primitives) {
       const a = g.accessors[p.attributes._REGION], v = g.bufferViews[a.bufferView], at = 28 + n + (v.byteOffset || 0) + (a.byteOffset || 0); let bad = 0, s = 0;
-      for (let i = 0; i < a.count; i++) { const r = dv.getFloat32(at + i * (v.byteStride || 4), true); if (!(Number.isInteger(r) && r >= 0 && r < C.REGIONS)) bad++; else if (!r) s++; }
-      assert(!bad, `${k} ${o.name} : ${bad} sommets sans numéro de matière`); skin[o.name] = s / a.count;
+      for (let i = 0; i < a.count; i++) { const r = dv.getFloat32(at + i * (v.byteStride || 4), true); if (!(Number.isInteger(r) && r >= 0 && r < C.REGIONS)) bad++; else if (!r) s++; else if (o.name === 'Mesh_Head') worn[r] = (worn[r] || 0) + 1; }
+      assert(!bad, `${k} ${o.name} : ${bad} sommets sans numéro de matière`); // corps sculpté : ses sourcils (4), ses yeux et ses dents (10) sont de vrais volumes de la tête
+      skin[o.name] = s / a.count;
     }
-    assert(skin.Mesh_Head === 1 && skin.Mesh_ArmL > 0.4 && skin.Mesh_ArmR > 0.4 && skin.Mesh_Torso > 0.05, `${k} : visage, avant-bras et cou sont de la peau`);
+    assert((sculpted ? skin.Mesh_Head > 0.8 && Object.keys(worn).join() === '4,10' : skin.Mesh_Head === 1) && skin.Mesh_ArmL > 0.4 && skin.Mesh_ArmR > 0.4 && skin.Mesh_Torso > 0.05, `${k} : visage, avant-bras et cou sont de la peau`);
   }
 });
 await test('Habits et matières : régions des pièces, motifs et livrées par PNJ, armure à la teinte de son métal, matière lue dans le nom du matériau', async () => {

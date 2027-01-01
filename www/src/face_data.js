@@ -2,8 +2,10 @@
 // (scripts/beings/human/face.mjs : faceGeo) : ne pas retoucher à la main. 16 nombres par corps = uFg[4] du shader (gfx_face.js) :
 //   [sx, sy, ox, oy,  ex, ey, ew, eh,  by, my, mw, k,  sourcil, lèvre, cils, 1]   fiche (m) = (sx · (u − 0,5) + ox, oy − sy · v)
 //   ex, ey : centre de l'œil ; ew, eh : ses demi-axes ; by : sourcil ; my, mw : bouche et sa demi-largeur ; k : taille du visage
+//   sculpt_* (dernier nombre 2) : ew = rayon du globe, eh = avancée des lèvres, cils = profondeur de l'œil
 export const FACE_GEO = Object.freeze({
-  "adult_m": [0.18641, 0.26019, 0, 1.80042, 0.03264, 1.6827, 0.0146, 0.0073, 1.70624, 1.60533, 0.02407, 1.07, 1, 0.55, 0, 1],
+  "adult_m": [0.18579, 0.26241, 0, 1.80131, 0.03264, 1.6827, 0.0146, 0.0073, 1.70624, 1.60533, 0.02407, 1.07, 1, 0.55, 0, 1],
+  "sculpt_m": [0.18802, 0.25619, 0, 1.80235, 0.0326, 1.6827, 0.0125, 0.0985, 1.70624, 1.60533, 0.0225, 1.07, 1, 0.55, 0.0762, 2],
   "adult_f": [0.17715, 0.25316, 0, 1.80061, 0.03202, 1.68493, 0.0152, 0.0087, 1.70803, 1.60901, 0.02363, 1.05, 0.65, 1, 1, 1],
   "child": [0.17336, 0.1893, 0, 1.04822, 0.0295, 0.9395, 0.0146, 0.0096, 0.9585, 0.894, 0.0142, 0.92, 0.3, 0.65, 0, 1],
   "child_f": [0.16603, 0.16832, 0, 1.04686, 0.0295, 0.9395, 0.015, 0.0103, 0.959, 0.894, 0.0138, 0.92, 0.25, 0.85, 1, 1],

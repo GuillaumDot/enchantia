@@ -7,7 +7,8 @@ import { createClothMaterial, clothRegions, clothStyle, clothApron, REGIONS } fr
 import { fitSkirt } from './cloth_fit.js';
 import { fitRig, unfitRig } from './gfx_layers.js';
 import { signUniforms, setSigns } from './gfx_signs.js';
-import { markUniforms, zoneAttr } from './gfx_marks.js';
+import { markUniforms, zoneAttr, zoneOfBone } from './gfx_marks.js';
+import { handBones } from './hand_bones.js';
 import { childKey, childClips } from './rig_child.js';
 import { clothTexAttrs, setFace } from './gfx_cloth_tex.js';
 import { eyeOf } from './face_mood.js';
@@ -59,12 +60,16 @@ export function humanMorphs(L) { // bodyFat / bodyFitness / âge -> influences (
 }
 
 const tintMaterial = (metal, tint, style, L, sg) => createClothMaterial(tint, style, metal, L.mk || (L.mk = markUniforms()), sg); // matières par région (gfx_cloth.js) : un seul programme partagé
-const setTuck = (m, L) => { const k = L.tk || [0, 0, 0, 0, 0]; m.userData.tk.value.set(k[0], k[1], k[2], k[3]); m.userData.tk2.value.set(k[4], childKey(L) ? 0.45 : 1); }; // corps rentré sous les habits (wear.js) ; enfant : tout le bras, genou à sa taille
+const setTuck = (m, L) => { const k = L.tk || [0, 0, 0, 0, 0]; m.userData.tk.value.set(k[0], k[1], k[2], k[3]); m.userData.tk2.value.set(k[4], childKey(L) ? 0.45 : 1, handBones.glove.in(L)); }; // corps rentré sous les habits (wear.js) ; enfant : tout le bras, genou à sa taille
 const humanMats = (L, tint, style) => { const sg = setSigns(signUniforms(), L), m = [tintMaterial(false, tint, style, L, sg), tintMaterial(true, tint, style, L, sg)]; setTuck(m[0], L); return m; }; // [étoffe et corps, métal] ; signes partagés (gfx_signs.js)
 const TK = [new WeakMap(), new WeakMap()];
+function bareHands(o, A) { // vrais doigts (corps sculpté) : une manche s'arrête au poignet, la main ne maigrit pas avec l'avant-bras
+  const B = o.skeleton && o.skeleton.bones, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!B || !SI || !B.some((b) => b && b.name === 'Index1_L')) return;
+  const h = B.map((b) => /^Hand/.test(zoneOfBone.host(b))); for (let i = 0; i < A.length; i++) { let w = 0; for (let c = 0; c < 4; c++) if (h[SI.getComponent(i, c)]) w += SW.getComponent(i, c); A[i] = Math.max(0.01, 1 - w); } // 0,01 : main nue ou gantée (uTk2.z), jamais une pièce
+}
 function tuckAttr(o, v) { // 1 : sommet du corps qui rentre sous l'étoffe ; 0 : pièce (gfx_cloth.js)
   const g = o.geometry; let a = TK[v].get(g);
-  if (!a) { a = new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(v), 1); TK[v].set(g, a); }
+  if (!a) { a = new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(v), 1); if (v) bareHands(o, a.array); TK[v].set(g, a); }
   g.setAttribute('_tuck', a);
 }
 
@@ -98,9 +103,9 @@ function bindPiece(src, body, rig, mats, morphs, cape, key) { // pièce skinnée
   src.traverse((o) => {
     if (!o.isSkinnedMesh) return;
     fitSkirt(key, o.geometry, o.skeleton.bones.map((b) => b.name)); // pans de tabard et de tablier qui suivent les cuisses (cloth_fit.js)
-    const m = o.clone(), bones = o.skeleton.bones.map((b) => (b.name === 'Cape' ? cape : body.getObjectByName(b.name))), kh = childKey.head(o, body); // enfant : coiffure recalée sur son crâne
+    const gl = key === 'hm_gloves' ? handBones.glove(o, body) : null, m = o.clone(), bones = (gl ? gl.bones : o.skeleton.bones.map((b) => b.name)).map((n) => (n === 'Cape' ? cape : body.getObjectByName(n))), kh = childKey.head(o, body); if (gl) m.geometry = gl.geo; // enfant : coiffure recalée sur son crâne
     if (bones.some((b) => !b)) return;
-    m.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses.map((x, j) => (kh && bones[j].name === 'Head' ? kh.clone().multiply(x) : x.clone()))), new THREE.Matrix4());
+    m.bind(new THREE.Skeleton(bones, (gl ? gl.inv : o.skeleton.boneInverses).map((x, j) => (kh && bones[j].name === 'Head' ? kh.clone().multiply(x) : x.clone()))), new THREE.Matrix4());
     m.name = o.name; dress(m, mats, morphs); m.boundingSphere = SPHERE; if (thinPiece(key)) m.castShadow = false; rig.add(m); out.push(m);
   });
   return out;

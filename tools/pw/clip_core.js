@@ -6,6 +6,7 @@
 // push(m, i, v) : poussée de rendu par sommet (cloth_caps.js), appliquée après la peau ; null : aucune.
 export function makeCore(THREE, CUT, { ALL = 0, SEAMS = 0, HAIR = 0, push = null } = {}) {
   const v = new THREE.Vector3(), nrm = new THREE.Vector3(), CELL = 0.04;
+  const HOST = (b) => { let o = b; const fine = (q) => /^(Hips|Spine|Chest|Neck|Head|Cape|(Upper|Lower)(Arm|Leg)_[LR]|(Hand|Foot)_[LR])$/.test(q.name); while (!fine(o) && o.parent && o.parent.isBone) o = o.parent; return (fine(o) ? o : b).name; }; // doigt -> main, paupière -> tête (gfx_marks.zoneOfBone.host)
   const GROUP = (n) => (/Head|Neck/.test(n) ? 1 : /Arm|Hand/.test(n) ? (/_L$/.test(n) ? 2 : 3) : /Leg|Foot/.test(n) ? (/_L$/.test(n) ? 4 : 5) : 0); // comme gfx_layers
   const PART = (b) => (/Head|Neck/.test(b) ? 'tête' : /Hand/.test(b) ? 'main' : /Arm/.test(b) ? 'bras' : /Leg|Foot/.test(b) ? 'jambe' : 'torse');
   const axis = (root) => { // segments du squelette posé et leur groupe : l'axe du membre, pour reconnaître les bouts des pièces
@@ -32,7 +33,7 @@ export function makeCore(THREE, CUT, { ALL = 0, SEAMS = 0, HAIR = 0, push = null
     for (const m of meshes) {
       if (!m.isMesh || !m.visible || !visibleUp(m)) continue;
       const gg = m.geometry, P = gg.attributes.position, idx = gg.index, rim = !SEAMS && gg.userData && gg.userData.rim, W = world(m, tk);
-      const n = idx ? idx.count : P.count, SI = gg.attributes.skinIndex, SWt = gg.attributes.skinWeight, bn = m.skeleton ? m.skeleton.bones.map((b) => b.name) : [];
+      const n = idx ? idx.count : P.count, SI = gg.attributes.skinIndex, SWt = gg.attributes.skinWeight, bn = m.skeleton ? m.skeleton.bones.map(HOST) : [];
       for (let k = 0; k < n; k += 3) {
         let to = T, gr = -1;
         if (SI) { const i = idx ? idx.getX(k) : k; let bw = -1, bb = 0; for (let c = 0; c < 4; c++) { const w = SWt.getComponent(i, c); if (w > bw) { bw = w; bb = SI.getComponent(i, c); } } gr = GROUP(bn[bb] || ''); if (split) { const pn = PART(bn[bb] || ''); to = split[pn] || (split[pn] = []); } }

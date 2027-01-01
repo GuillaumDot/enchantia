@@ -5,19 +5,21 @@
 // Au-delà de FACEFX.far, le visage repose : rien n'est calculé. Coût ~0,3 µs par visage et par image.
 import { FACE, faceOf, faceMix, blinkAt, speakJaw, glanceAt } from './face_mood.js';
 import { setFx } from './gfx_face.js';
+import { poseFace } from './face_bones.js';
 
 // far : distance (m) d'arrêt ; read : s entre lectures ; k, fast : glissement vers une émotion (0,2–0,4 s) ; slow : retour lent au calme (~0,9 s)
 export const FACEFX = Object.freeze({ far: 18, read: 0.33, k: 7.5, fast: 14, slow: 2.6, hero: 4.5 });
 const T = [0, 0, 0, 0, 0, 0, 0], G = [0, 0], O = { anim: '', mood: '', toHero: false, tone: '' }, OSC = { laugh: 9, chew: 5.5 };
 
 // L'uniforme du visage d'un être : celui du corps affiché (chaque niveau de détail a ses matériaux, donc le sien).
-export function fxOf(u) { const R = u && u.rig, L = R && R.lods[R.cur | 0], m = L && L.root && L.root.userData.mats, f = m && m[0] && m[0].userData.fx; return f ? f.value : null; }
+const bodyOf = (u) => { const R = u && u.rig, L = R && R.lods[R.cur | 0]; return L ? L.root : null; };
+export function fxOf(u) { const L = bodyOf(u), m = L && L.userData.mats, f = m && m[0] && m[0].userData.fx; return f ? f.value : null; }
 
 function one(s, i, u, d2, dt, toHero) {
   const v = fxOf(u); if (!v) return 0;
   const F = u.fcx || (u.fcx = { e: FACE.calm.slice(), w: FACE.calm.slice(), next: 0, an: '', t: (i * 0.371) % 5, gz: 0, gx: 0, gy: 0, osc: 0, calm: 1, rest: 0, v: null });
   if (F.v !== v) { F.v = v; F.rest = 0; }
-  if (d2 > FACEFX.far * FACEFX.far) { if (!F.rest) { F.rest = 1; for (let q = 0; q < 7; q++) F.e[q] = FACE.calm[q]; setFx(v, F.e); } return 0; }
+  if (d2 > FACEFX.far * FACEFX.far) { if (!F.rest) { F.rest = 1; for (let q = 0; q < 7; q++) F.e[q] = FACE.calm[q]; setFx(v, F.e); poseFace(bodyOf(u), F.e); } return 0; }
   F.rest = 0; F.t += dt;
   if ((F.next -= dt) <= 0 || u.anim !== F.an) {
     F.next = FACEFX.read; F.an = u.anim; O.anim = u.anim; O.mood = u.mood; O.toHero = toHero; O.tone = u.tkT > 0 ? u.fcTone : '';
@@ -43,7 +45,7 @@ function one(s, i, u, d2, dt, toHero) {
   }
   const gz = u.gz || 0, lead = Math.max(-1, Math.min(1, ((gz - F.gz) / Math.max(dt, 0.004)) * 0.3)); F.gz = gz;
   if (awake) { glanceAt(F.t, i, G); const c = Math.min(1, dt * 22); F.gx += (lead + (Math.abs(lead) < 0.15 ? G[0] : 0) - F.gx) * c; F.gy += (G[1] - F.gy) * c; }
-  setFx(v, T, F.gx, F.gy); return 1;
+  setFx(v, T, F.gx, F.gy); poseFace(bodyOf(u), T, F.gx, F.gy); return 1;
 }
 
 // Appel par image (render3d, après updateNpcLife qui remplit ctx.npcLife.near). Rend le nombre de visages animés.

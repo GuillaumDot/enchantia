@@ -10,14 +10,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './lib/repo.mjs';
-import { readGlb, accessor, worlds } from './lib/glb.mjs';
+import { readGlb, accessor, worlds, hostBones } from './lib/glb.mjs';
 
 const argv = process.argv.slice(2), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; }, DIR = path.join(opt('--root') || ROOT, 'www/models'), ONLY = opt('--only'), max = (f) => (/^human_/.test(f) ? 120 : /capelet|shawl/.test(f) ? 3000 : 800);
 const POSES = [['de côté 60°', 0, 60], ['de côté 100°', 0, 100], ['de côté 140°', 0, 140], ['devant 130°', -130, 0]], D = Math.PI / 180;
 const mul = (m, v) => [m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12], m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13], m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14]];
 const rows = [];
 for (const f of fs.readdirSync(DIR).filter((k) => /^(hm_|human_).*\.glb$/.test(k) && (!ONLY || k.includes(ONLY))).sort()) {
-  const g = readGlb(path.join(DIR, f)), sk = g.json.skins && g.json.skins[0]; if (!sk) continue; const names = sk.joints.map((j) => g.json.nodes[j].name), arm = names.map((n) => /^(UpperArm|LowerArm|Hand)_L$/.test(n)), k0 = names.indexOf('UpperArm_L'); if (k0 < 0) continue;
+  const g = readGlb(path.join(DIR, f)), sk = g.json.skins && g.json.skins[0]; if (!sk) continue; const names = hostBones(g.json, sk), arm = names.map((n) => /^(UpperArm|LowerArm|Hand)_L$/.test(n)), k0 = names.indexOf('UpperArm_L'); if (k0 < 0) continue;
   const W = worlds(g), ib = accessor(g, sk.inverseBindMatrices), B = names.map((_, k) => { const a = W[sk.joints[k]], b = ib.subarray(k * 16, k * 16 + 16), r = new Float64Array(16); for (let c = 0; c < 4; c++) for (let l = 0; l < 4; l++) for (let q = 0; q < 4; q++) r[c * 4 + l] += a[q * 4 + l] * b[c * 4 + q]; return r; }), S = Array.from(W[sk.joints[k0]]).slice(12, 15);
   let worst = { a: 0, e: 0, pose: '' };
   for (const n of g.json.nodes) {

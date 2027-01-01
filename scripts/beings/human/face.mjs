@@ -11,6 +11,7 @@ import { encodeTexture } from '../glb.mjs';
 const at = (C, k, o) => Object.fromEntries(Object.entries({ ex: 0.0305 * k, ey: C - 0.0115 * k, by: C + 0.0105 * k, my: C - 0.0838 * k, mw: 0.0225 * k, ny: C - 0.05 * k, jy: C - 0.09 * k, k, ...o }));
 export const FACES = {
   adult_m: at(1.695, 1.07, { ew: 0.0146, eh: 0.0073, brow: 1, lip: 0.55, beard: 1, iris: [0.4, 0.27, 0.15] }),
+  sculpt_m: at(1.695, 1.07, { ew: 0.0146, eh: 0.0073, brow: 1, lip: 0.55, beard: 1, eye: [0.0326, 1.6827, 0.0762, 0.0125], lipZ: 0.0985, mw: 0.0225 }), // visage sculpté : eye = centre et rayon du globe, lipZ = avancée des lèvres
   adult_f: at(1.697, 1.05, { ew: 0.0152, eh: 0.0087, brow: 0.65, lip: 1, beard: 0, lash: 1, iris: [0.32, 0.38, 0.24] }),
   child: { ex: 0.0295, ey: 0.9395, by: 0.9585, my: 0.894, mw: 0.0142, ny: 0.918, jy: 0.888, k: 0.92, ew: 0.0146, eh: 0.0096, brow: 0.3, lip: 0.65, beard: 0, iris: [0.42, 0.29, 0.17] },
   child_f: { ex: 0.0295, ey: 0.9395, by: 0.959, my: 0.894, mw: 0.0138, ny: 0.918, jy: 0.888, k: 0.92, ew: 0.015, eh: 0.0103, brow: 0.25, lip: 0.85, beard: 0, lash: 1, iris: [0.28, 0.38, 0.42] },
@@ -101,6 +102,7 @@ export function paintFace(f, box, un, S = 512) {
 export function faceGeo(f, box, un) {
   const [x0, y0] = un(0, box.top), [x1] = un(box.w, box.top), [x2, y2] = un(0, box.top - box.h), r = (v) => +v.toFixed(5);
   if (Math.abs(x2 - x0) > 0.002 || Math.abs(un(box.w, box.top)[1] - y0) > 0.002) throw new Error('tête penchée dans son repère : faceGeo suppose des axes droits');
+  if (f.eye) return [x1 - x0, y0 - y2, x0, y0, f.eye[0], f.eye[1], f.eye[3], f.lipZ, f.by, f.my, f.mw, f.k, f.brow, f.lip, f.eye[2], 2].map(r); // corps sculpté (gfx_face.js)
   return [x1 - x0, y0 - y2, x0, y0, f.ex, f.ey, f.ew, f.eh, f.by, f.my, f.mw, f.k, f.brow, f.lip, f.lash ? 1 : 0, 1].map(r);
 }
 // Peint et écrit la texture d'un corps bâti (r : retour de buildBody) ; rend les repères du visage (faceGeo).
@@ -116,10 +118,11 @@ export function saveGeo(file, kind, geo) {
 }
 function put(file, kind, geo) {
   const old = fs.existsSync(file) ? JSON.parse((fs.readFileSync(file, 'utf8').match(/FACE_GEO = Object\.freeze\((\{[^]*?\})\);/) || [0, '{}'])[1]) : {}; old[kind] = geo;
-  const rows = ['adult_m', 'adult_f', 'child', 'child_f', 'infant'].filter((k) => old[k]).map((k) => `  "${k}": [${old[k].join(', ')}]`).join(',\n');
+  const rows = ['adult_m', 'sculpt_m', 'adult_f', 'child', 'child_f', 'infant'].filter((k) => old[k]).map((k) => `  "${k}": [${old[k].join(', ')}]`).join(',\n');
   fs.writeFileSync(file, `// www/src/face_data.js — Repères du visage de chaque corps dans le repère de sa texture (pur). ÉCRIT par scripts/make_humans.mjs
 // (scripts/beings/human/face.mjs : faceGeo) : ne pas retoucher à la main. 16 nombres par corps = uFg[4] du shader (gfx_face.js) :
 //   [sx, sy, ox, oy,  ex, ey, ew, eh,  by, my, mw, k,  sourcil, lèvre, cils, 1]   fiche (m) = (sx · (u − 0,5) + ox, oy − sy · v)
 //   ex, ey : centre de l'œil ; ew, eh : ses demi-axes ; by : sourcil ; my, mw : bouche et sa demi-largeur ; k : taille du visage
+//   sculpt_* (dernier nombre 2) : ew = rayon du globe, eh = avancée des lèvres, cils = profondeur de l'œil
 export const FACE_GEO = Object.freeze({\n${rows}\n});\n`);
 }

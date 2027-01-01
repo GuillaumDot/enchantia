@@ -3,6 +3,9 @@
 // est tracé ici, aux repères du corps (face_data.js) : sourcils en forme (tête épaisse, queue fine), paupières haute et basse avec épaisseur
 // et ombre portée, blanc gris clair ombré, grand iris coupé au repos, point de lumière, bouche à deux lèvres teintées, dents à l'ouverture,
 // plis associés (joues, front, nez, pattes d'oie) et teint.
+// Corps sculpté (uFg[3].w = 2, scripts/beings/human/sculpt/) : ses yeux, paupières, lèvres et sourcils sont de vrais volumes, mus par leurs os
+// (face_bones.js) ; le shader n'y peint que l'iris, la lèvre, le creux de la bouche, le bord des paupières, le teint et les plis.
+//   repères alors dans le repère du fichier : [1].z rayon du globe, [1].w avancée des lèvres, [3].z profondeur de l'œil
 // Simple de près, lisible de loin : un trait ne fait jamais moins d'un pixel d'écran (f_w), sinon sourcils et bouche disparaissent à 10 m.
 //   uFg[4] : repères du corps (faceGeo, partagé par type de corps)       uFx[3] : [sourcils, pente, yeux, sourire] [mâchoire, teint, regard x, y]
 //   [travers, iris r, v, b] (faceFx, un par être ; écrit par face_fx.js)   FX_REST : visage au repos
@@ -15,7 +18,7 @@ export const FX_REST = Object.freeze([0, 0, 1, 0, 0, 0, 0, 0, 0, 0.4, 0.27, 0.15
 // Repères d'un type de corps pour le shader : hauteurs comptées depuis l'œil ; chez l'homme, un œil d'écart au moins entre les deux yeux.
 export function faceGeo(kind) {
   if (GEO[kind]) return GEO[kind]; const g = FACE_GEO[kind]; if (!g) return NOGEO;
-  const v = new Float32Array(g); v[3] -= g[5]; v[8] -= g[5]; v[9] -= g[5]; v[5] = 0; v[6] *= EYE_K; v[7] *= EYE_K;
+  const v = new Float32Array(g); v[3] -= g[5]; v[8] -= g[5]; v[9] -= g[5]; v[5] = 0; if (g[15] > 1) return (GEO[kind] = { value: v }); v[6] *= EYE_K; v[7] *= EYE_K;
   if (g[14] < 0.5 && g[11] > 1.0) v[4] = Math.max(v[4], v[6] * 2.08);
   return (GEO[kind] = { value: v });
 }
@@ -27,7 +30,29 @@ export const FACE_PARS = 'uniform vec4 uFg[4]; uniform vec4 uFx[3];\nfloat fGs(f
 export const FACE_GLSL = /* glsl */`
 if (vFuv.y >= 0.) { float h_k = smoothstep(.15, .55, vBN.z) * step(0., vBP.z), h_t = smoothstep(-.7, .4, vBN.z);
   if (uFaceOn > .5) c_col = mix(c_col, c_col * textureGrad(uFace, vFuv, h_fx, h_fy).rgb * 2., h_k);
-  if (uFg[3].w > .5 && h_k > .01) {
+  if (uFg[3].w > 1.5) {
+    vec2 g_p = vec2(uFg[0].x * (vFuv.x - .5) + uFg[0].z, uFg[0].w - uFg[0].y * vFuv.y); float g_x = abs(g_p.x), g_k = uFg[2].w, g_w = max(length(uFg[0].xy * h_fx), length(uFg[0].xy * h_fy)) + 1e-6, g_r = uFg[1].z;
+    vec2 g_q = vec2(g_x - uFg[1].x, g_p.y); float g_d = length(g_q) / g_r, g_a = g_w / g_r, g_e = length(vec3(g_q, vBP.z - uFg[3].z)) / g_r;
+    if (c_nat > .5 && g_d > 1.5) { c_col = vec3(.62, .57, .47) * (1. - .5 * smoothstep(.004, .0165, g_x)); h_eye = .6; }
+    else if (c_nat > .5) {
+      vec3 g_c = mix(uFx[2].yzw * (.6 + .6 * smoothstep(.2, .42, g_d)) * (1. - .5 * smoothstep(.38, .5, g_d)) + .012, vec3(.72, .7, .67) * (1. - .3 * smoothstep(.5, .95, g_d)), smoothstep(.46 - g_a, .52 + g_a, g_d));
+      g_c = mix(vec3(.025), g_c, smoothstep(.17 - g_a, .24 + g_a, g_d)); g_c *= 1. - .45 * smoothstep(.05, .62, g_q.y / g_r);
+      g_c = mix(g_c, vec3(.95), (1. - smoothstep(.07, .15, length(g_q / g_r - vec2(g_p.x < 0. ? .2 : -.2, .2)))) * (1. - smoothstep(.06, .16, g_a)));
+      c_col = sRGBTransferEOTF(vec4(g_c, 1.)).rgb; h_eye = 1.;
+    } else if (c_hair > .5) c_col *= .5;
+    else {
+      float g_n = max(-uFx[0].y, 0.), g_s = max(uFx[0].w, 0.), g_m = uFg[2].z, g_y = g_p.y - uFg[2].y, g_l = g_x / g_m, g_ck = fGs(g_x - .041 * g_k, .02 * g_k) * fGs(g_p.y + .026 * g_k, .016 * g_k);
+      c_col *= mix(vec3(1.), vec3(1.16, .84, .82), clamp(uFx[1].y, 0., 1.) * (.45 + .55 * g_ck) * h_t);
+      c_col = mix(c_col, vec3(dot(c_col, vec3(.2126, .7152, .0722))) * vec3(1.06, 1.1, 1.14), .34 * clamp(-uFx[1].y, 0., 1.) * h_t);
+      c_col *= 1. - .42 * clamp(g_n + max(-uFx[0].x, 0.) * .6, 0., 1.) * h_k * (1. - smoothstep(.0005 * g_k, .0024 * g_k, abs(g_x - .0042 * g_k))) * fGs(g_p.y - uFg[2].x + .002 * g_k, .008 * g_k);
+      c_col *= 1. - .2 * clamp(uFx[0].x - .2, 0., .8) * h_k * fGs(g_x, .024 * g_k) * fGs(g_p.y - uFg[2].x - .016 * g_k, .0022 * g_k);
+      float g_f = step(uFg[3].z * .6, vBP.z) * (1. - smoothstep(.8, 1.08, g_l)), g_h = .0085 * g_k * (1. - .62 * g_l * g_l);
+      c_col *= mix(vec3(1.), vec3(.9, .64, .62), (.45 + .5 * uFg[3].y) * g_f * (1. - smoothstep(g_h * .55, g_h, abs(g_y + .0006 * g_k))));
+      c_col *= mix(vec3(1.), vec3(.2, .07, .065), g_f * (1. - smoothstep(.0115 * g_k, .015 * g_k, abs(g_y))) * smoothstep(.0045 * g_k, .011 * g_k, uFg[1].w - .012 * g_l * g_l * g_k - vBP.z));
+      float g_u = step(uFg[3].z, vBP.z) * (1. - smoothstep(1.02, 1.2, g_e));
+      c_col *= mix(vec3(1.), vec3(.36, .28, .26), g_u * max(smoothstep(-.1, .25, g_q.y / g_r), .45));
+    }
+  } else if (uFg[3].w > .5 && h_k > .01) {
     vec2 f_p = vec2(uFg[0].x * (vFuv.x - .5) + uFg[0].z, uFg[0].w - uFg[0].y * vFuv.y);
     float f_k = uFg[2].w, f_w = max(length(uFg[0].xy * h_fx), length(uFg[0].xy * h_fy)) + 1e-6, f_s = f_p.x < 0. ? -1. : 1., f_ax = abs(f_p.x);
     float f_as = uFx[2].x, f_br = uFx[0].x + f_as * f_s * .55, f_sl = uFx[0].y, f_op = clamp(uFx[0].z, 0., 1.5);

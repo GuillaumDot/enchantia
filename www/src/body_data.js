@@ -28,7 +28,7 @@ export const BODY_DATA = Object.freeze({
   vampire: { r: 0.26, zf: 0.55, zb: 0.42, h: 1.56, eye: 1.46 },
   wolf: { r: 0.13, zf: 0.81, zb: 0.47, h: 1.07, eye: 0.91 },
   wyrm: { r: 1.21, zf: 1.36, zb: 1.95, h: 2.64, eye: 2.27 },
-  human: { r: 0.26, zf: 0.21, zb: 0.13, h: 1.8, eye: 1.67, w: 0.65, fat: 0.05 },
+  human: { r: 0.26, zf: 0.2, zb: 0.13, h: 1.81, eye: 1.67, w: 0.65, fat: 0.05 },
   human_f: { r: 0.25, zf: 0.2, zb: 0.15, h: 1.71, eye: 1.58, w: 0.61, fat: 0.04 },
   child: { r: 0.09, zf: 0.13, zb: 0.1, h: 1.05, eye: 0.97, w: 0.38, fat: 0.04 },
   child_f: { r: 0.09, zf: 0.13, zb: 0.1, h: 1.05, eye: 0.97, w: 0.38, fat: 0.03 },

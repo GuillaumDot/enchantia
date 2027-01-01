@@ -53,7 +53,7 @@ await serve(g.page, ROOT, (p) => (p === '/__face.html' ? { body: '<!doctype html
 await g.page.goto('http://g/__face.html');
 const r = await g.page.evaluate(async ([ONLY, WHO, COLS, CELL, DIST, FRONT, SKIN, HAIR, BLINK, SAY, GAZE]) => {
   const THREE = await import('./vendor/three.module.min.js'), H = await import('./src/human_rig.js'), NL = await import('./src/npc_look.js');
-  const FM = await import('./src/face_mood.js').catch(() => null), GF = await import('./src/gfx_face.js').catch(() => null); // arbre d'avant : visage peint, sans expression
+  const FM = await import('./src/face_mood.js').catch(() => null), GF = await import('./src/gfx_face.js').catch(() => null), FB = await import('./src/face_bones.js').catch(() => null); // arbre d'avant : visage peint, sans expression
   const keys = FM ? Object.keys(FM.FACE).filter((k) => !ONLY || new RegExp('^(' + ONLY + ')$').test(k)) : ['calm'], cells = [];
   for (const w of WHO) for (const k of keys) cells.push({ w, k });
   const ch = CELL + 16, rows = Math.ceil(cells.length / COLS), W = COLS * CELL, Hh = rows * ch, cv = document.getElementById('c');
@@ -74,7 +74,7 @@ const r = await g.page.evaluate(async ([ONLY, WHO, COLS, CELL, DIST, FRONT, SKIN
       const hd = root.getObjectByName('Head'), p = new THREE.Vector3(); if (hd) hd.getWorldPosition(p); bodies[w] = { root, y: p.y + (kid ? 0.075 : 0.085) };
     }
     const B = bodies[w], fx = B.root.userData.mats[0].userData.fx;
-    if (fx && GF && FM) { const e = FM.FACE[k].slice(); e[2] *= 1 - BLINK; e[4] = Math.max(e[4], SAY); GF.setFx(fx.value, e, GAZE, 0); }
+    if (fx && GF && FM) { const e = FM.FACE[k].slice(); e[2] *= 1 - BLINK; e[4] = Math.max(e[4], SAY); GF.setFx(fx.value, e, GAZE, 0); if (FB) FB.poseFace(B.root, e, GAZE, 0); }
     const cam = new THREE.PerspectiveCamera(26, 1, 0.05, 50); cam.position.set(0, B.y + 0.02 * DIST, DIST); cam.lookAt(0, B.y, 0);
     const x = (q % COLS) * CELL, y = Math.floor(q / COLS) * ch; scene.add(B.root); scene.updateMatrixWorld(true);
     rd.setViewport(x, Hh - y - CELL, CELL, CELL); rd.setScissor(x, Hh - y - CELL, CELL, CELL); rd.render(scene, cam); scene.remove(B.root);

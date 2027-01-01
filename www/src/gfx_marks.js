@@ -9,6 +9,9 @@ import { marksOf, pastScars, MARK } from './wounds.js';
 
 const ZB = [[/Head|Neck/, 1], [/(Arm|Hand)_?L/, 2], [/(Arm|Hand)_?R/, 3], [/(Leg|Foot)_?L/, 4], [/(Leg|Foot)_?R/, 5]], DONE = new WeakMap(), M = {}, N = {};
 export const zoneOfBone = (name) => { for (const [re, z] of ZB) if (re.test(name || '')) return z; return 0; };
+// Corps à 74 os : l'os du jeu dont un os ajouté descend (doigt -> Hand, lèvre -> Head). Toute lecture « par os » d'une peau passe par lui.
+const GAME = /^(Hips|Spine|Chest|Neck|Head|Cape|(Upper|Lower)(Arm|Leg)_[LR]|(Hand|Foot)_[LR])$/;
+zoneOfBone.host = (b) => { let o = b; while (o && !GAME.test(o.name) && o.parent && o.parent.isBone) o = o.parent; return o && GAME.test(o.name) ? o.name : (b && b.name) || ''; };
 
 // Attribut _zone (0-5, 6 = outil ou pièce rigide : jamais marqué) : os au plus fort poids de chaque sommet. Une fois par géométrie.
 export function zoneAttr(o) {
@@ -17,7 +20,7 @@ export function zoneAttr(o) {
   if (!a) {
     const si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), n = g.getAttribute('position').count, out = new Float32Array(n).fill(6);
     if (o.isSkinnedMesh && si && sw && o.skeleton) {
-      const z = o.skeleton.bones.map((b) => zoneOfBone(b && b.name));
+      const z = o.skeleton.bones.map((b) => zoneOfBone(zoneOfBone.host(b)));
       for (let i = 0; i < n; i++) { let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } } out[i] = z[best] ?? 0; }
     }
     a = new THREE.BufferAttribute(out, 1); DONE.set(g, a);

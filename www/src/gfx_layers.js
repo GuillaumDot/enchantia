@@ -9,6 +9,8 @@ import { layerOf } from './layer_fit.js';
 import { fitJob } from './layer_job.js';
 import { capRadii, capClear } from './cloth_caps.js';
 import { fuseBody } from './rig_fuse.js';
+import { zoneOfBone } from './gfx_marks.js';
+import { handBones } from './hand_bones.js';
 
 const CACHE = new Map(), PLAIN = new WeakMap(), JOBS = new Map(); let WK = null, SEQ = 0; // JOBS : calculs complets en cours (layer_job.js en Worker), par numéro
 const BODY = /^Mesh_(ArmL|ArmR|LegL|LegR|Torso|Head)$/;
@@ -26,15 +28,15 @@ function morphed(m, g) { // positions de repos avec les morphs (arrondis au dixi
 function zones(m, g) { // par sommet (os dominant) : Z zone (torse, tête, bras, jambe, main) et G groupe (layer_fit.axisOf)
   const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = g.attributes.position.count, Z = new Uint8Array(n), G = new Uint8Array(n);
   if (!si || !sw || !m.skeleton) return { Z, G };
-  const nm = m.skeleton.bones.map((b) => (b && b.name) || ''), zb = nm.map(zoneOf), gb = nm.map(groupOf);
+  const nm = m.skeleton.bones.map(zoneOfBone.host), zb = nm.map(zoneOf), gb = nm.map(groupOf);
   for (let i = 0; i < n; i++) { let bw = -1, bb = 0; for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w > bw) { bw = w; bb = si.getComponent(i, c); } } Z[i] = zb[bb] || 0; G[i] = gb[bb] || 0; }
   return { Z, G };
 }
 
-function tucked(P, g, tk) { // le rentré du shader (gfx_cloth TUCK), pour mesurer le corps où il est vraiment
-  const N = g.attributes.normal, zo = g.attributes._zone, out = Float32Array.from(P); if (!tk || !N) return out;
+function tucked(P, g, tk, gl = 0) { // le rentré du shader (gfx_cloth TUCK), pour mesurer le corps où il est vraiment
+  const N = g.attributes.normal, zo = g.attributes._zone, tu = g.attributes._tuck, out = Float32Array.from(P); if (!tk || !N) return out;
   for (let i = 0; i < out.length / 3; i++) {
-    const z = zo ? zo.getX(i) : 0, y = P[i * 3 + 1], a = z < 0.5 ? tk[0] : z < 1.5 ? 0 : z < 3.5 ? (y > 1.15 ? tk[1] : tk[2]) : y > 0.55 ? tk[3] : tk[4];
+    const z = zo ? zo.getX(i) : 0, y = P[i * 3 + 1], a = (z < 0.5 ? tk[0] : z < 1.5 ? 0 : z < 3.5 ? (y > 1.15 ? tk[1] : tk[2]) : y > 0.55 ? tk[3] : tk[4]) * (tu ? Math.max(tu.getX(i), gl) : 1);
     out[i * 3] -= N.getX(i) * a; out[i * 3 + 1] -= N.getY(i) * a; out[i * 3 + 2] -= N.getZ(i) * a;
   }
   return out;
@@ -131,7 +133,7 @@ export function fitRig(body, L) {
   if (geos) { CACHE.delete(key); CACHE.set(key, geos); } // la plus récente en dernier (trim)
   else {
     const A = skeletonAxis(list[0].m); if (!A) return 0;
-    const parts = list.map((e) => { const g = e.m.geometry.userData.fit0 || e.m.geometry, P0 = morphed(e.m, g), P = e.key === 'body' ? tucked(P0, g, L.tk) : P0, zg = zones(e.m, g); return { key: e.key, P, I: g.index ? g.index.array : null, Z: zg.Z, G: zg.G }; });
+    const parts = list.map((e) => { const g = e.m.geometry.userData.fit0 || e.m.geometry, P0 = morphed(e.m, g), P = e.key === 'body' ? tucked(P0, g, L.tk, handBones.glove.in(L)) : P0, zg = zones(e.m, g); return { key: e.key, P, I: g.index ? g.index.array : null, Z: zg.Z, G: zg.G }; });
     const job = { parts, S: A.S, SG: A.SG, yArm: A.yArm, id: ++SEQ }, w = worker(), C = { parts, p: A.p, R: capRadii(parts.filter((e) => e.key === 'body'), A.p) }; // capsules des os (gfx_caps.js)
     if (w) { JOBS.set(job.id, { key, who: [], C }); w.postMessage(job); } // copie envoyée avant que le rangement rapide ne touche aux positions
     geos = geosOf(list, fitJob({ ...job, quick: w ? 1 : 0 }), C); geos.job = w ? job.id : 0; geos.capR = C.R; CACHE.set(key, geos);
