@@ -37,6 +37,8 @@ errs.length ? errs.forEach((e) => fail('syntaxe : ' + e)) : ok(`syntaxe : ${file
 
 // 1 bis. Gabarit des êtres : body_data.js égal aux modèles, squelettes au contrat, harnais posé sur le cheval (tools/bodies.mjs).
 { const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'bodies.mjs'), '--check'], { encoding: 'utf8' }); if (r.status) fail('gabarits (tools/bodies.mjs) :\n' + r.stdout.trim()); else ok('gabarits : tailles des êtres mesurées sur leurs modèles'); }
+// 1 bis, suite. Voile sous l'aisselle : un corps ou un habit maillé bras baissés s'étire bras levé (tools/veil.mjs).
+{ const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'veil.mjs'), '--check'], { encoding: 'utf8' }); if (r.status) fail('aisselle (tools/veil.mjs) :\n' + (r.stdout || r.stderr).trim()); else ok('aisselle : bras levé, ni corps ni habit ne s\'étire en voile'); }
 // 1 ter. Réglage renommé par une PR, encore lu par une autre : undefined, puis NaN (tools/keys.mjs).
 { const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'keys.mjs')], { encoding: 'utf8' }); if (r.status) fail('réglages (tools/keys.mjs) :\n' + (r.stdout + r.stderr).trim()); else ok('réglages : ' + r.stdout.trim()); }
 // 1 quater. Nombre invalide (NaN, infini) dans un modèle : chaque puce le lit à sa façon (peau juste sous Chromium, blanche sur iPhone).

@@ -53,7 +53,7 @@ await serve(g.page, ROOT, (p) => (p === '/__face.html' ? { body: '<!doctype html
 await g.page.goto('http://g/__face.html');
 const r = await g.page.evaluate(async ([ONLY, WHO, COLS, CELL, DIST, FRONT, SKIN, HAIR, BLINK, SAY, GAZE]) => {
   const THREE = await import('./vendor/three.module.min.js'), H = await import('./src/human_rig.js'), NL = await import('./src/npc_look.js');
-  const FM = await import('./src/face_mood.js').catch(() => null), GF = await import('./src/gfx_face.js').catch(() => null); // arbre d'avant : visage peint, sans expression
+  const FM = await import('./src/face_mood.js').catch(() => null), GF = await import('./src/gfx_face.js').catch(() => null), FB = await import('./src/face_bones.js').catch(() => null); // arbre d'avant : visage peint, sans expression
   const keys = FM ? Object.keys(FM.FACE).filter((k) => !ONLY || new RegExp('^(' + ONLY + ')$').test(k)) : ['calm'], cells = [];
   for (const w of WHO) for (const k of keys) cells.push({ w, k });
   const ch = CELL + 16, rows = Math.ceil(cells.length / COLS), W = COLS * CELL, Hh = rows * ch, cv = document.getElementById('c');
@@ -61,20 +61,20 @@ const r = await g.page.evaluate(async ([ONLY, WHO, COLS, CELL, DIST, FRONT, SKIN
   rd.outputColorSpace = THREE.SRGBColorSpace; (await import('/src/gfx_grade.js')).installGrade(rd); rd.toneMappingExposure = 0.9;
   const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xfff0d8, 0x3a3028, 2.2)); const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(2, 4, 5); scene.add(sun);
   const base = (sex) => NL.deriveNpcLook({ entityId: 11 + sex, bitFlags: 512, faction: 1, level: 3, ageLife: 3 }, { cls: 5, town: 0, sex });
-  await H.buildRiggedHuman(base(0), 0); await H.buildRiggedHuman({ ...base(1), sex: 1 }, 0); await new Promise((ok) => setTimeout(ok, 3000)); // visages peints chargés avant la planche
+  await H.buildRiggedHuman(base(0), 0); await H.buildRiggedHuman({ ...base(1), sex: 1 }, 0); for (const w of WHO) if (w[0] === 'c') await H.buildRiggedHuman({ ...base(0), age: 1, sex: w === 'cf' ? 1 : 0 }, 0); const tx = await import('./src/gfx_cloth_tex.js'); tx.hmUniforms(); for (let n = 0; n < 60 && !(n > 11 && tx.hmUniforms().uHmOn.value); n++) await new Promise((ok) => setTimeout(ok, 250)); // visages peints et atlas (grain de peau, mèches) chargés avant la planche, comme en jeu
   const labels = [], errs = [], bodies = {};
   for (let q = 0; q < cells.length; q++) {
     const { w, k } = cells[q], sex = w === 'f' ? 1 : 0, kid = w === 'c' || w === 'cf';
     if (!bodies[w]) {
       const L = { ...base(sex), head: 'none', over: 'none', back: 'none', tool: null, cloak: 0, armor: 0, gloves: 0, beard: 'none', sex, hair: { style: sex ? 'long' : 'short', color: HAIR ? +HAIR : sex ? 0x6a3a1c : 0x3a2a1a }, skin: SKIN ? +SKIN : sex ? 0xd9a17c : 0xc68a5a };
-      if (kid) { L.age = 1; L.sex = w === 'cf' ? 1 : 0; }
+      if (kid) { L.age = 1; L.sex = w === 'cf' ? 1 : 0; if (L.sex) L.hair = { style: 'long', color: HAIR ? +HAIR : 0x6a3a1c }; }
       const root = await H.buildRiggedHuman(L, 0); if (!root) { errs.push('pas de modèle : ' + w); continue; }
       const clips = root.userData.clips || [], c = clips.find((x) => x.name === 'idle'), mixer = new THREE.AnimationMixer(root); if (c) { mixer.clipAction(c).play(); mixer.setTime(0); }
       root.rotation.y = FRONT ? 0 : -0.42; root.updateMatrixWorld(true);
-      const hd = root.getObjectByName('Head'), p = new THREE.Vector3(); if (hd) hd.getWorldPosition(p); bodies[w] = { root, y: p.y + (kid ? 0.075 : 0.085) };
+      const hd = root.getObjectByName('Head'), p = new THREE.Vector3(); if (hd) hd.getWorldPosition(p); bodies[w] = { root, y: p.y + (w === 'cf' ? 0.115 : kid ? 0.075 : 0.085) };
     }
     const B = bodies[w], fx = B.root.userData.mats[0].userData.fx;
-    if (fx && GF && FM) { const e = FM.FACE[k].slice(); e[2] *= 1 - BLINK; e[4] = Math.max(e[4], SAY); GF.setFx(fx.value, e, GAZE, 0); }
+    if (fx && GF && FM) { const e = FM.FACE[k].slice(); e[2] *= 1 - BLINK; e[4] = Math.max(e[4], SAY); GF.setFx(fx.value, e, GAZE, 0); if (FB) FB.poseFace(B.root, e, GAZE, 0); }
     const cam = new THREE.PerspectiveCamera(26, 1, 0.05, 50); cam.position.set(0, B.y + 0.02 * DIST, DIST); cam.lookAt(0, B.y, 0);
     const x = (q % COLS) * CELL, y = Math.floor(q / COLS) * ch; scene.add(B.root); scene.updateMatrixWorld(true);
     rd.setViewport(x, Hh - y - CELL, CELL, CELL); rd.setScissor(x, Hh - y - CELL, CELL, CELL); rd.render(scene, cam); scene.remove(B.root);

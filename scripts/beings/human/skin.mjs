@@ -7,8 +7,9 @@ const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
 const TRUNK = ['Hips', 'Spine', 'Chest', 'Neck', 'Head'], LIMB = { ArmL: ['UpperArm_L', 'LowerArm_L', 'Hand_L'], ArmR: ['UpperArm_R', 'LowerArm_R', 'Hand_R'], LegL: ['UpperLeg_L', 'LowerLeg_L', 'Foot_L'], LegR: ['UpperLeg_R', 'LowerLeg_R', 'Foot_R'] };
 export const LIMBS = Object.keys(LIMB);
 
-// B : chair ; J : articulations ; m : échelle (1 adulte, 0,58 enfant). Rend (x, y, z, { arms, legs }) -> [[os, poids], …]
-export function makeWeights(B, J, m = 1) {
+// B : chair ; J : articulations ; m : échelle (1 adulte, 0,58 enfant) ; apart : bras écartés du flanc (apose.mjs), l'aisselle se fond alors
+// partout où bras et flanc se valent, sans limite de distance à l'épaule. Rend (x, y, z, { arms, legs }) -> [[os, poids], …]
+export function makeWeights(B, J, m = 1, apart = false) {
   const by = {}; for (const q of B.P) if (!q.cut) (by[q.part] || (by[q.part] = [])).push(q);
   const dist = (part, x, y, z) => { let d = 1e9; for (const q of by[part] || []) d = Math.min(d, primDist(q, x, y, z)); return d; };
   const W = { Spine: 0.05, Chest: 0.06, Neck: 0.028, Head: 0.03 };
@@ -23,7 +24,7 @@ export function makeWeights(B, J, m = 1) {
     const dT = Math.min(dist('Torso', x, y, z), dist('Head', x, y, z), skirt), dL = LIMBS.map((L) => ((L[0] === 'A' ? o.arms : o.legs) === false ? 1e9 : dist(L, x, y, z))), dm = Math.min(...dL); let rest = 1;
     for (const L of LIMBS) {
       const arm = L[0] === 'A', d = dL[LIMBS.indexOf(L)]; if (d > 1e8) continue;
-      const A = J[LIMB[L][0]], e = dT - d, b = (arm ? 0.034 : 0.045) * m, far = Math.hypot(x - A[0], (y - A[1]) * (arm ? 1 : 0.8), z - A[2]) / m, near = 1 - ss(arm ? 0.11 : 0.15, arm ? 0.17 : 0.23, far);
+      const A = J[LIMB[L][0]], e = dT - d, b = (arm ? 0.034 : 0.045) * m, far = Math.hypot(x - A[0], (y - A[1]) * (arm ? 1 : 0.8), z - A[2]) / m, near = arm && apart ? 1 : 1 - ss(arm ? 0.11 : 0.15, arm ? 0.17 : 0.23, far);
       let w = near * ss(-b, b, e) + (1 - near) * (e > 0 && d === dm ? 1 : 0); if (arm && x * A[0] < 0) w = 0; if (!arm && x * A[0] < 0) w *= Math.max(0, 1 + (x * Math.sign(A[0])) / (0.03 * m)); // jamais le membre d'en face
       w = Math.min(rest, w); if (w > 1e-3) { chain(L, x, y, z, out, w); rest -= w; }
     }

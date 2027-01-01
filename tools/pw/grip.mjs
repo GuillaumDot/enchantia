@@ -6,6 +6,7 @@
 //   node tools/pw/grip.mjs planche.png --cells cells.json             [{ "t": "titre", "w": "spear_iron", "sh": "shield_wood", "clip": "guard_pole", "at": 0.5, "tool": "spade" }, …]
 //   cellule : « idle »: n images de repos avant le geste ; « rest »: n images après une garde (retour au port de repos)
 //   node tools/pw/grip.mjs planche.png --axes --dist 3 --info        (--info : positions monde des mains et des objets)                                       repères des mains (X rouge, Y vert, Z bleu)
+//   node tools/pw/grip.mjs mains.png --hand R                        gros plan de la main (R, L ; case : « hand », « eye » [x, y, z] d'où l'on regarde)
 //   node tools/pw/grip.mjs avant.png --root /tmp/mainwt               même planche sur un autre arbre (avant/après)
 // « at » : instant du clip (0-1) ; « tool » : outil de travail forcé (sinon celui que gfx_grip tire du clip) ; « look » : champs du look ;
 // « carry » : ce qui est porté en plus { "bag": 2, "long": ["pickaxe"], "belt": ["flask"], "roll": 1, "top": "wood" } ; « drawn »: 0 arme rangée ;
@@ -16,7 +17,7 @@ import { launch, serve, shot } from './lib.mjs';
 
 const argv = process.argv.slice(2), has = (k) => { const i = argv.indexOf(k); if (i < 0) return false; argv.splice(i, 1); return true; };
 const opt = (k, d) => { const i = argv.indexOf(k); if (i < 0) return d; const v = argv[i + 1]; argv.splice(i, 2); return v; };
-const RANK = +opt('--rank', 2), DIST = +opt('--dist', 4), YAW = +opt('--yaw', -0.45), DPR = +opt('--dpr', 1), COLS = +opt('--cols', 6), CELLS = opt('--cells'), ROOT = opt('--root'), SIDE = has('--side'), INFO = has('--info'), AXES = has('--axes'), BACK = has('--back');
+const RANK = +opt('--rank', 2), DIST = +opt('--dist', 4), YAW = +opt('--yaw', -0.45), DPR = +opt('--dpr', 1), COLS = +opt('--cols', 6), CELLS = opt('--cells'), ROOT = opt('--root'), SIDE = has('--side'), INFO = has('--info'), AXES = has('--axes'), HANDS = opt('--hand'), BACK = has('--back');
 const out = argv[0] || 'grip.png';
 const DEF = [
   { t: 'épée, garde', w: 'sword_iron', clip: 'guard_blade' }, { t: 'épée + bouclier', w: 'sword_iron', sh: 'shield_iron', clip: 'guard_blade' },
@@ -33,9 +34,9 @@ const cw = +opt('--cw', 240), ch = 320, rows = Math.ceil(cells.length / COLS);
 const g = await launch({ w: COLS * cw, h: rows * ch, dpr: DPR, touch: false });
 await serve(g.page, ROOT, (p) => (p === '/__grip.html' ? { body: '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#1c1612"><canvas id="c"></canvas></body>' } : null));
 await g.page.goto('http://g/__grip.html');
-const r = await g.page.evaluate(async ([cells, RANK, COLS, cw, ch, SIDE, AXES, BACK, DIST, INFO, YAW]) => {
+const r = await g.page.evaluate(async ([cells, RANK, COLS, cw, ch, SIDE, AXES, BACK, DIST, INFO, YAW, HANDS]) => {
   const THREE = await import('./vendor/three.module.min.js'), GH = await import('./src/gfx_human.js'), HA = await import('./src/human_anim.js'), NL = await import('./src/npc_look.js');
-  const GC = await import('./src/gfx_carry.js'), CA = await import('./src/carry.js'), CL = await import('./src/carry_links.js'), GG = await import('./src/gfx_grip.js'), AL = await import('./src/anim_lib.js');
+  const GC = await import('./src/gfx_carry.js'), CA = await import('./src/carry.js'), CL = await import('./src/carry_links.js'), GG = await import('./src/gfx_grip.js'), AL = await import('./src/anim_lib.js'), HB = await import('./src/hand_bones.js').catch(() => null);
   await import('./src/anim_touch.js'); await import('./src/anim_inert.js'); CL.linkCarry('arms', await import('./src/arms.js'));
   const rows = Math.ceil(cells.length / COLS), W = COLS * cw, Hh = rows * ch, cv = document.getElementById('c');
   const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true, stencil: true }); rd.setSize(W, Hh); rd.setPixelRatio(window.devicePixelRatio); rd.setClearColor(0x1c1612); rd.setScissorTest(true);
@@ -58,6 +59,8 @@ const r = await g.page.evaluate(async ([cells, RANK, COLS, cw, ch, SIDE, AXES, B
     mesh.rotation.y = SIDE ? Math.PI / 2 : BACK ? Math.PI + 0.4 : o.yaw ?? YAW; mesh.updateMatrixWorld(true);
     if (AXES) for (const nm of ['Socket_HandR', 'Socket_HandL']) { const so = R.lods[R.cur].sock[nm]; if (so) { const ax = new THREE.AxesHelper(0.25); ax.material.depthTest = false; ax.renderOrder = 9; so.add(ax); } }
     const cam = new THREE.PerspectiveCamera(30, cw / (ch - 30), 0.1, 50); cam.position.set(0, 1.25, DIST); cam.lookAt(0, 1.0, 0);
+    const Lc = R.lods[R.cur]; if (HB) HB.poseHands(Lc.root, HB.handNow(u, Lc, 0), HB.handNow(u, Lc, 1)); mesh.updateMatrixWorld(true); // doigts fermés sur ce qu'ils tiennent
+    if (HANDS) { const h = Lc.sock['Socket_Hand' + (o.hand || HANDS)], at = h.getWorldPosition(new THREE.Vector3()), out = new THREE.Vector3(...(o.eye || [(o.hand || HANDS) === 'R' ? -0.25 : 0.25, 0.1, 0.5])); cam.position.copy(at).add(out); cam.lookAt(at); cam.near = 0.02; cam.updateProjectionMatrix(); } // gros plan d'une main
     const x = (k % COLS) * cw, y = Math.floor(k / COLS) * ch; scene.add(mesh);
     rd.setViewport(x, Hh - y - ch + 30, cw, ch - 30); rd.setScissor(x, Hh - y - ch + 30, cw, ch - 30); rd.render(scene, cam); scene.remove(mesh);
     labels.push({ x, y: y + ch - 26, t: o.t + (u.gripKind ? ' · ' + u.gripKind : '') });
@@ -71,7 +74,7 @@ const r = await g.page.evaluate(async ([cells, RANK, COLS, cw, ch, SIDE, AXES, B
   }
   for (const l of labels) { const d = document.createElement('div'); d.textContent = l.t; d.style.cssText = `position:absolute;left:${l.x}px;top:${l.y}px;width:${cw}px;text-align:center;font:12px sans-serif;color:#e8dcc0`; document.body.appendChild(d); }
   return { W, Hh, n: labels.length, errs, info };
-}, [cells, RANK, COLS, cw, ch, SIDE, AXES, BACK, DIST, INFO, YAW]);
+}, [cells, RANK, COLS, cw, ch, SIDE, AXES, BACK, DIST, INFO, YAW, HANDS]);
 await g.page.setViewportSize({ width: r.W, height: r.Hh });
 console.log(await shot(g.page, out), r.n, 'cases', r.errs.length ? r.errs : '', r.info.length ? JSON.stringify(r.info) : '', g.errors.length ? g.errors : '');
 await g.close();
