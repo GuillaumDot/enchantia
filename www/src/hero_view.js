@@ -15,7 +15,7 @@ export const VIEW = Object.freeze({ cone: -0.17, keep: -0.42, near: 6, touch: 2.
 export function sightClear(s, ax, ay, ah, bx, by, bh, H) {
   if (!s || !s.grid) return true;
   const dx = bx - ax, dy = by - ay, n = Math.max(Math.abs(dx), Math.abs(dy)); if (n <= 1) return true;
-  const r = roomAt(ax, ay); if (r && r.lv && furnAt.cut.line(ax, ay, bx, by)) return false; // une cloison de l'étage
+  const r = roomAt(ax, ay); if (r && r === roomAt(bx, by)) return !furnAt.cut.line(ax, ay, bx, by); // dans la même maison : seules les cloisons cachent (au sol, toute la maison compte pour un mur)
   for (let k = 1; k < n; k++) {
     const t = k / n, x = Math.round(ax + dx * t), y = Math.round(ay + dy * t), v = getCell(s.grid, x, y), g = H(x, y), ray = ah + (bh - ah) * t;
     if (((v >> 10) & 3) === 3 && (v >> 20) & 1 ? ray < g + VIEW.wall : ray < g - VIEW.rise) return false; // mur, maison, rocher ; ou crête

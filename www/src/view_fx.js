@@ -1,7 +1,7 @@
 // www/src/view_fx.js — À l'écran, les êtres que le héros ne voit pas (hero_view.js) s'effacent en fondu : ni dessinés, ni animés, ni ombre. Le
 // décor reste, la simulation continue, et leur corps suit sa route en silence de rendu : on les retrouve là où ils sont vraiment. Un être caché
 // s'entend toujours : ses pas sonnent à chaque foulée, l'ouvrier frappe ; accroupi ou allongé, le héros en voit l'onde (vfx_heard.js).
-// Jamais effacés : les siens, qui lui parle ou qu'il écoute, les combattants, et ce qui tient à une charrette ou à une selle.
+// Jamais effacés : les siens, qui lui parle, crie ou qu'il écoute, les combattants, et ce qui tient à une charrette ou à une selle.
 // u.unseen : vrai quand c'est la vue du héros qui le cache (lu par les lumières, le son, les marqueurs). État : u.seeS. Rien n'est sauvegardé.
 import * as THREE from '../vendor/three.module.min.js';
 import { MATH_CAPS } from './data_world.js';
@@ -39,7 +39,7 @@ export function viewFrame(ctx, s, dt) {
   const a = L && L.key >= 0 ? L.key : -1; V.la = a < 0 ? -1 : Math.floor(a / 4096); V.lb = a < 0 ? -1 : a % 4096; return V; // ceux qu'il écoute parler (listen.js)
 }
 
-const held = (u) => (!!u.seat && !(u.sitS && u.seat === u.sitS.P)) || !!(u.drive && u.drive.on > 0) || !!(u.shaft && u.shaft[1] > 0) || !!u.fight || !!u.duo || !!u.tote || u.tkT > 0 || !!u.vlt; // porté (mais pas assis sur un banc), attelé, chargé d'un objet, à deux, en plein geste vers lui, en l'air au-dessus d'un muret
+const held = (u) => (!!u.seat && !(u.sitS && u.seat === u.sitS.P)) || !!(u.drive && u.drive.on > 0) || !!(u.shaft && u.shaft[1] > 0) || !!u.fight || !!u.duo || !!u.tote || u.tkT > 0 || u.call > 0 || !!u.vlt; // porté (mais pas assis sur un banc), attelé, chargé d'un objet, à deux, en plein geste vers lui, en l'air au-dessus d'un muret
 const ground = (x, y) => groundSmooth.cell(NOW.hmap, x, y), NOW = { hmap: null };
 function judge(V, mesh, u, i, was) {
   const s = V.s, dv = s.dv, e = s.ext[i], p = mesh.position, dx = p.x - V.x, dz = p.z - V.z, d2 = dx * dx + dz * dz;
@@ -52,7 +52,8 @@ function judge(V, mesh, u, i, was) {
 // Un corps qui serait montré : l'est-il vraiment ? Mène son fondu, fait sonner ses pas s'il est caché. Rend faux quand il ne se dessine pas.
 export function stepSeen(V, mesh, u, i, d2, dt) {
   const S = u.seeS || (u.seeS = { a: -1, t: -9, w: true, d: 0, L: null, sh: true });
-  if (!V.on || i === V.s.playerIdx) { S.w = true; S.t = V.t; } else if (S.a < 0 || (V.k + i) % VEIL.every === 0) { if (judge(V, mesh, u, i, S.w)) { S.w = true; S.t = V.t; } else if (S.a < 0 || V.t - S.t > VIEW.hold) S.w = false; }
+  if (u.call > 0) u.call -= dt; // il vient d'interpeller (npc_barks.showBark) : il se montre le temps de sa phrase
+  if (!V.on || i === V.s.playerIdx) { S.w = true; S.t = V.t; } else if (S.a < 0 || u.call > 0 || (V.k + i) % VEIL.every === 0) { if (judge(V, mesh, u, i, S.w)) { S.w = true; S.t = V.t; } else if (S.a < 0 || V.t - S.t > VIEW.hold) S.w = false; }
   if (S.a < 0) S.a = S.w ? 1 : 0; // il entre dans le cadre : ni fondu, ni éclair
   else if (S.w ? S.a < 1 : S.a > 0) { S.a = Math.max(0, Math.min(1, S.a + (S.w ? dt / VEIL.in : -dt / VEIL.out))); if (S.a <= 0 || S.a >= 1) unveil(S); else { if (!S.L) veil(mesh, S); shade(S, S.a > 0.5); } }
   u.unseen = S.a <= 0; if (!u.unseen) return true;
