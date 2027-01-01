@@ -8,14 +8,15 @@
 //                                                           sans blessure neuve). Ce qui se voit en trop sur le corps est signalé, code 2 : boîte du corps de
 //                                                           repli rallumée sur une bête (tête-cube), pièces dessinées en double sur un humain. Code 2 aussi si
 //                                                           les n coups n'ont pas porté sur une cible encore debout, ou si rien n'a pu être vérifié.
-// Options : --at 40,52 (départ), --hour 11, --seed 7, --dpr 1, --size 640x480, --dist 1 (facteur de recul), --wait 9 (s après la pose), --root <arbre>
+// Options : --at 40,52 (départ), --hour 11, --seed 7, --dpr 1, --size 640x480, --dist 1 (facteur de recul), --wait 9 (s après la pose), --root <arbre>, --clip cheer@0.6
+// (l'être joue ce geste, vu à cet instant en s : bras levés…)
 import fs from 'fs';
 import path from 'path';
 import { openGame, tp, hour, sleep, openEyes } from './lib.mjs';
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); if (i < 0) return d; const v = argv[i + 1]; argv.splice(i, 2); return v; };
-const at = opt('--at', '40,52').split(',').map(Number), H = +opt('--hour', 11), seed = +opt('--seed', 7), dpr = +opt('--dpr', 1), [w, h] = opt('--size', '640x480').split('x').map(Number), dist = +opt('--dist', 1), wait = +opt('--wait', 9), root = opt('--root');
+const at = opt('--at', '40,52').split(',').map(Number), H = +opt('--hour', 11), seed = +opt('--seed', 7), dpr = +opt('--dpr', 1), [w, h] = opt('--size', '640x480').split('x').map(Number), dist = +opt('--dist', 1), wait = +opt('--wait', 9), root = opt('--root'), [clip, clipT = 0.6] = opt('--clip', '').split('@');
 const hi = argv.indexOf('--hit'), hn = hi >= 0 && /^\d+$/.test(argv[hi + 1] || ''), hit = hi < 0 ? 0 : hn ? +argv[hi + 1] : 1; if (hi >= 0) argv.splice(hi, hn ? 2 : 1); // --hit [n] : n coups portés avant la vue (1 par défaut, 0 : aucun)
-const [dir, ...who] = argv; if (!dir || !who.length) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 11).join('\n')); process.exit(1); }
+const [dir, ...who] = argv; if (!dir || !who.length) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 12).join('\n')); process.exit(1); }
 fs.mkdirSync(dir, { recursive: true });
 const t0 = Date.now(), g = await openGame({ w, h, dpr, root, seed }), P = g.page; let bad = 0;
 const find = (k) => P.evaluate(async (k) => { // indice de l'être visé (et la pose qu'il faut), héros posé à deux cases
@@ -61,7 +62,8 @@ try {
     await sleep(wait * 1000); await openEyes(P);
     if (hit) { const r = await strike(i, hit); await openEyes(P); const why = !r.got ? 'aucun coup porté' + r.stuck : !r.model ? 'modèle pas arrivé' : !r.whole ? 'corps d\'un seul dessin absent, rien de vérifié' : r.out.length ? 'en trop après le coup : ' + r.out.join(' ') : r.got < hit && !r.dead ? `${r.got} coup(s) porté(s) sur ${hit}, rien en trop jusque-là` : '';
       if (why) { console.log(`✗ ${k} : ${why}`); bad++; } else console.log(`✓ ${k} : ${r.got} coup(s) porté(s)${r.dead ? ', mort' : ''}${r.swapped ? ', corps remplacé' : ''}, rien en trop sur le corps`); }
-    for (const [n, a] of [['a', 0.7], ['b', 1.75]]) { const d = await view(i, dist, a), f = path.join(dir, `${k.replace('@', '_')}_${n}.png`); if (!d) { console.log('✗ ' + k + ' : pas à l\'écran'); bad++; break; } fs.writeFileSync(f, Buffer.from(d.split(',')[1], 'base64')); console.log(f); }
+    for (const [n, a] of [['a', 0.7], ['b', 1.75]]) { if (clip) await P.evaluate(async ([i, c, t]) => { (await import('./src/anim3d.js')).playAction(window.__app.ctx.entityMeshes.get(i + 1), c); await new Promise((r) => setTimeout(r, t * 1000)); }, [i, clip, +clipT]);
+      const d = await view(i, dist, a), f = path.join(dir, `${k.replace('@', '_')}_${n}.png`); if (!d) { console.log('✗ ' + k + ' : pas à l\'écran'); bad++; break; } fs.writeFileSync(f, Buffer.from(d.split(',')[1], 'base64')); console.log(f); }
   }
 } finally { if (g.errors.length) console.log('erreurs de la page :\n  ' + g.errors.slice(0, 6).join('\n  ')); await g.close(); }
 console.log(`fait en ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(g.errors.length || bad ? 2 : 0);

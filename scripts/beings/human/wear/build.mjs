@@ -4,6 +4,7 @@ import { ADULT } from '../flesh.mjs';
 import { makeWeights, makeMorphs, shareOf } from '../skin.mjs';
 import { readGlb, graft } from '../hglb.mjs';
 import { soft, dressed } from './cut.mjs';
+import { aPose } from '../apose.mjs';
 import { BODY } from './base.mjs';
 import { merge } from './trim.mjs';
 import * as torso from './torso.mjs';
@@ -30,8 +31,10 @@ put('gown', civil.gown, { b: 'f', from: 'hm_robe_f', mat: 'gown' }); for (const 
 put('veil', hats.veil, { from: 'hm_hood', mat: 'veil' }); for (const [k, f] of [['biggin', 'cap'], ['chaperon', 'fur'], ['felt', 'straw'], ['tuque', 'cap']]) put(k, hats[k], { from: 'hm_' + f, mat: k, rigid: 'Head' });
 
 const kit = (b, lod) => ({ b, lod, n: (k) => (lod ? Math.max(3, Math.round(k * 0.6)) : k) });
-export function cutPiece(key, lod = 0) { const d = WEAR[key], r = d.make(kit(d.b, lod)); return { d, r, parts: merge(r.soft ? [r.soft].flat().map((s) => Object.assign(soft(s), { bone: s.bone })) : [], r.trim || []) }; }
 const memo = new Map(), once = (k, f) => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k); };
+// Pose de maillage bras écartés, avec les poids du corps dans cette pose ; une pièce sans bras, rigide ou portée par la cape s'en passe.
+const spread = (d, r) => { if (r.arms === false || d.rigid || r.carry) return null; const A = once('A' + d.b, () => aPose(BODY[d.b].B, ADULT)); return { ...A, list: (p, free) => A.W(...p, { arms: !free, legs: !!d.legs }) }; };
+export function cutPiece(key, lod = 0) { const d = WEAR[key], r = d.make(kit(d.b, lod)), up = spread(d, r); return { d, r, parts: merge(r.soft ? [r.soft].flat().map((s) => Object.assign(soft(s, up), { bone: s.bone })) : [], r.trim || []) }; }
 export function sewPiece(key, lod, FROM, DIR) {
   const { d, r, parts } = cutPiece(key, lod), sf = lod ? '_lod1' : '', src = path.join(FROM, d.from + sf + '.glb'), g = readGlb(src), names = g.json.skins[0].joints.map((j) => g.json.nodes[j].name), B = BODY[d.b].B, unit = d.b === 'f' ? 17 / 18 : 1;
   const W = once('W' + d.b, () => makeWeights(B, ADULT)), M0 = once('M' + d.b, () => makeMorphs(readGlb(path.join(FROM, `human_base_${d.b}.glb`)), unit)), Mo = (x, y, z, s) => { const q = M0(x, y, z, s); return unit === 1 ? q : q.map((v) => v.map((c) => c / unit)); };
