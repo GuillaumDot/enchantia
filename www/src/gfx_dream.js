@@ -10,7 +10,7 @@ import { buildEntityMesh } from './anim3d.js';
 import { upgradeHuman } from './human_anim.js';
 import { freeBody } from './body_reap.js';
 
-export const DREAM = Object.freeze({ fog: 0x6d7680, near: 5.2, far: 11, fall: 1.9, views: { body: [0, 0.84, 5.7], head: [0, 1.42, 2.4], wide: [0, 0.98, 6] } }); // brume ; chute (s) ; cadrages : x, y visés, recul
+export const DREAM = Object.freeze({ fog: 0x6d7680, near: 5.2, far: 11, fall: 1.9, views: { body: [0, 1, 5.7], head: [0, 1.42, 2.4], wide: [0, 0.98, 6] } }); // brume ; chute (s) ; cadrages : x, y visés, recul
 const NOISE = 'float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float nn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hh(i), hh(i + vec2(1., 0.)), f.x), mix(hh(i + vec2(0., 1.)), hh(i + vec2(1., 1.)), f.x), f.y); } float fb(vec2 p) { return nn(p) * .5 + nn(p * 2.03 + 3.1) * .28 + nn(p * 4.1 + 7.7) * .15 + nn(p * 8.3 + 1.3) * .07; }';
 const SKY = `uniform float uT, uFall, uAsp; varying vec2 vU; ${NOISE}
 void main() { vec2 p = (vU - .5) * vec2(uAsp, 1.); float s = 1. + uFall * 5.; vec2 q = vec2(p.x * 1.6 * (1. + uFall), p.y * 1.9 / s - uFall * uT * 3.);
@@ -23,8 +23,8 @@ void main() { vec2 q = vec2(vU.x * 3.4 + uK * 9. + uT * (.05 + uK * .03), vU.y *
   a *= smoothstep(0., .14, vU.x) * smoothstep(1., .86, vU.x) * smoothstep(0., .05, vU.y) * smoothstep(1., .82, vU.y); gl_FragColor = vec4(mix(vec3(.36, .4, .45), vec3(.66, .7, .74), f), a * .9); }`;
 const VS = 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', VSQ = 'varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 1., 1.); }';
 const Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), BONES = new WeakMap();
-// Il flotte : par-dessus sa respiration, le dos se cambre, la tête part en arrière, les bras et les jambes s'abandonnent. k : 0 debout, 1 flottant.
-const FLOAT = [['Spine', -0.12, 0, 0, 0.04, 0.5], ['Chest', -0.12, 0, 0, 0.03, 0.9], ['Head', -0.22, 0, 0.06, 0.05, 0.4], ['UpperArm_L', 0.16, 0, 0.5, 0.1, 0.62], ['UpperArm_R', 0.16, 0, -0.5, 0.1, 0.7], ['LowerArm_L', -0.3, 0, 0, 0.06, 0.8], ['LowerArm_R', -0.38, 0, 0, 0.06, 0.55],
+// Il flotte : par-dessus sa respiration, le dos se cambre, la tête part en arrière, les bras et les jambes s'abandonnent. Bras : z négatif à gauche, positif à droite = écartés du corps. k : 0 debout, 1 flottant.
+const FLOAT = [['Spine', -0.12, 0, 0, 0.04, 0.5], ['Chest', -0.12, 0, 0, 0.03, 0.9], ['Head', -0.22, 0, 0.06, 0.05, 0.4], ['UpperArm_L', 0.16, 0, -0.36, 0.1, 0.62], ['UpperArm_R', 0.16, 0, 0.36, 0.1, 0.7], ['LowerArm_L', -0.3, 0, 0, 0.06, 0.8], ['LowerArm_R', -0.38, 0, 0, 0.06, 0.55],
   ['UpperLeg_L', -0.42, 0, 0.05, 0.05, 0.5], ['UpperLeg_R', -0.08, 0, -0.05, 0.05, 0.42], ['LowerLeg_L', 0.75, 0, 0, 0.06, 0.6], ['LowerLeg_R', 0.3, 0, 0, 0.06, 0.45], ['Foot_L', 0.5, 0, 0, 0.04, 0.7], ['Foot_R', 0.45, 0, 0, 0.04, 0.6]];
 const last = ANIM_HOOKS.rigLast;
 ANIM_HOOKS.rigLast = (R, L, u, dt, m) => { if (last) last(R, L, u, dt, m); if (!u.dream) return;
