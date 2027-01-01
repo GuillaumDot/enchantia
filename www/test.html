@@ -20972,6 +20972,23 @@ await test('Vue du héros, à l\'écran : fondu, puis ni dessiné ni animé ; se
   const r3 = await src('render3d'); assert(/mesh\.visible = stepSeen\(V, mesh, u,/.test(r3) && /SEEN\.push/.test(r3.slice(r3.indexOf('stepSeen(V, mesh'))), 'la boucle des corps demande la vue du héros avant de compter qui est montré');
   const HV = await import(SRC + 'vfx_heard.js'), e = HV.createHeardVfx({ scene: new THREE.Scene(), hmap: ctx.hmap, entityMeshes: ctx.entityMeshes }); s.th = { [a.i]: { st: 3, m: '' } }; HV.stepHeardVfx(e, 0.3, s); assert(!e.on, 'debout, même traqué : aucune onde'); S.setNpc(s, h.i, { posture: 2 }); HV.stepHeardVfx(e, 0.3, s); assert(e.on, 'allongé : les bruits se voient');
 });
+await test('Vue et ouïe du héros : qui le hèle ou crie dans son dos s\'entend et paraît ; trop loin, rien ; deux habitants qui causent restent cachés', async () => {
+  const THREE = await import('./vendor/three.module.min.js'), Bk = await import(SRC + 'npc_barks.js'), LF = await import(SRC + 'life_fx.js'), NF = await import(SRC + 'nemesis_fx.js'), SF = await import(SRC + 'said_fx.js'), S = M.state, s = S.createWorldState(7), FL = M.data_world.MATH_CAPS.FLAGS;
+  for (let x = 0; x < 60; x++) for (let y = 0; y < 60; y++) M.grid.setCell(s.grid, x, y, 0);
+  const ctx = { entityMeshes: new Map(), time: 9, camera: new THREE.PerspectiveCamera(), canvas: { clientWidth: 844, clientHeight: 390 }, hudBoxes: [] }, app = { state: s, ctx, hud: {} };
+  const put = (x, y, f) => { const i = spawn(s, { gridX: x, gridY: y, bitFlags: f }), m = new THREE.Object3D(); m.position.set(x * 2, 0, y * 2); m.visible = i === s.playerIdx; Object.assign(m.userData, { entityId: i + 1, faction: 1, unseen: true }); ctx.entityMeshes.set(i + 1, m); return { i, m, u: m.userData }; };
+  s.playerIdx = 0; const h = put(20, 20, FL.ALIVE | FL.PLAYER), a = put(20, 17, FL.ALIVE | FL.CIVIL), d = put(21, 17, FL.ALIVE | FL.CIVIL), z = put(20, 52, FL.ALIVE | FL.CIVIL); h.m.visible = true; h.u.unseen = false;
+  const el = () => ({ style: {}, dataset: {}, classList: { toggle() {}, add() {}, remove() {} } }), b = ctx.barks = { ctx, t: 0, s, slots: [0, 1, 2, 3].map(() => ({ d: el(), t: el(), n: el(), life: 0, mesh: null, q: [], off: null, at: 0 })) }; const L = { b }, heard = (o) => b.slots.some((x) => x.mesh === o.m && x.life > 0), calm = () => { for (const o of [a, d, z]) o.u.call = 0; for (const x of b.slots) { x.life = 0; x.q = []; x.mesh = null; } };
+  LF.feedLifeFx(app, [{ t: 'alarm', idx: a.i, kind: 'bandit', tick: 1 }]); assert(heard(a) && a.u.call > 0, 'l\'alarme criée dans son dos'); calm();
+  LF.feedLifeFx(app, [{ t: 'alarm', idx: z.i, kind: 'bandit', tick: 1 }]); assert(!heard(z) && !(z.u.call > 0), 'à 64 m, son oreille n\'y va pas : ni mots, ni corps'); calm();
+  NF.feedNemesisFx(app, [{ t: 'nemesis', idx: a.i, k: 'hail', line: 'Te voilà, toi !', side: -1, tick: 2 }]); assert(heard(a), 'son ennemi juré l\'interpelle'); calm();
+  s.said = []; L.said = [{ q: { i: a.i, to: h.i, text: 'Hé, l\'ami !', call: 1 }, t: 9 }]; SF.saidFx(ctx, L, s, 0.05); assert(heard(a) && a.u.call > 0, 'un habitant le hèle'); calm();
+  L.said = [{ q: { i: a.i, to: d.i, text: 'Il va pleuvoir.' }, t: 9 }]; SF.saidFx(ctx, L, s, 0.05); assert(!heard(a) && !(a.u.call > 0), 'ce qu\'ils se disent entre eux ne les fait pas paraître');
+  a.u.unseen = false; assert(!Bk.showBark.there(a.m) && !Bk.showBark.there(null), 'rentré chez lui ou loin : il n\'est pas là');
+});
+await test('Rêve et corps sculpté : doigts à demi fermés, paupières qui clignent', async () => {
+  const g = await src('gfx_dream'); assert(/poseHands\(L\.root, 'rest', 'rest', 1, t\)/.test(g) && /blinkAt\(t, 3\)/.test(g) && /poseFace\(L\.root, FACED\)/.test(g), 'le rêve a sa propre boucle : il pose lui-même doigts et visage');
+});
 // <<< tests de la vue du héros
 const ok = results.filter((r) => r[0]).length;
 const lines = results.map((r) => (r[0] ? '✅ ' : '❌ ') + r[1] + (r[2] ? '\n   ' + r[2] : ''));

@@ -23,7 +23,7 @@ const WHAT = { bandit: 'des brigands', beast: 'une bête', hero: 'un rôdeur', s
 
 const meshOf = (app, s, i) => (i >= 0 && i < s.npcCount ? app.ctx.entityMeshes.get(getNpc(s, i, N).entityId) : null);
 function say(app, s, i, pool, hostile = false, by = false) {
-  const m = meshOf(app, s, i); if (!m || !m.visible || !app.ctx.barks) return;
+  const m = meshOf(app, s, i); if (!showBark.there(m) || !app.ctx.barks) return;
   showBark(app.ctx.barks, m, pool[(i + s.tick) % pool.length], hostile, 0, -1, false, by); m.userData.talkT = 2;
 }
 function toast(app, msg) {

@@ -25,7 +25,7 @@ export function saidFx(ctx, L, s, dt) {
   for (let k = 0; k < W.length; k++) {
     const w = W[k], q = w.q, m = of(q.i), o = of(q.to), hero = q.to === s.playerIdx, pair = m && o && m.visible && o.visible && !s.combat && !q.call && q.i !== s.playerIdx && (!hero || q.meet);
     if (pair && (w.t += dt) < SAID.wait && (m.userData.spd > SAID.still || (!hero && o.userData.spd > SAID.still) || dist(m, o) > SAID.near)) continue; // il finit son pas
-    W.splice(k--, 1); if (m && m.visible && q.text) say(ctx, L, s, q, m, o && o.visible ? o : null, me);
+    W.splice(k--, 1); if (m && q.text && (m.visible || (q.to === s.playerIdx && showBark.there(m)))) say(ctx, L, s, q, m, o && o.visible ? o : null, me);
   }
 }
 

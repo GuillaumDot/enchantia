@@ -9,6 +9,9 @@ import './duo_fx.js'; // il pose rigLast : on s'y enchaîne
 import { buildEntityMesh } from './anim3d.js';
 import { upgradeHuman } from './human_anim.js';
 import { freeBody } from './body_reap.js';
+import { poseHands } from './hand_bones.js';
+import { poseFace } from './face_bones.js';
+import { FACE, blinkAt } from './face_mood.js';
 
 export const DREAM = Object.freeze({ fog: 0x6d7680, near: 5.2, far: 11, fall: 1.9, views: { body: [0, 1, 5.7], head: [0, 1.42, 2.4], wide: [0, 0.98, 6] } }); // brume ; chute (s) ; cadrages : x, y visés, recul
 const NOISE = 'float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float nn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hh(i), hh(i + vec2(1., 0.)), f.x), mix(hh(i + vec2(0., 1.)), hh(i + vec2(1., 1.)), f.x), f.y); } float fb(vec2 p) { return nn(p) * .5 + nn(p * 2.03 + 3.1) * .28 + nn(p * 4.1 + 7.7) * .15 + nn(p * 8.3 + 1.3) * .07; }';
@@ -27,9 +30,11 @@ const Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3()
 const FLOAT = [['Spine', -0.12, 0, 0, 0.04, 0.5], ['Chest', -0.12, 0, 0, 0.03, 0.9], ['Head', -0.22, 0, 0.06, 0.05, 0.4], ['UpperArm_L', 0.16, 0, -0.36, 0.1, 0.62], ['UpperArm_R', 0.16, 0, 0.36, 0.1, 0.7], ['LowerArm_L', -0.3, 0, 0, 0.06, 0.8], ['LowerArm_R', -0.38, 0, 0, 0.06, 0.55],
   ['UpperLeg_L', -0.42, 0, 0.05, 0.05, 0.5], ['UpperLeg_R', -0.08, 0, -0.05, 0.05, 0.42], ['LowerLeg_L', 0.75, 0, 0, 0.06, 0.6], ['LowerLeg_R', 0.3, 0, 0, 0.06, 0.45], ['Foot_L', 0.5, 0, 0, 0.04, 0.7], ['Foot_R', 0.45, 0, 0, 0.04, 0.6]];
 const last = ANIM_HOOKS.rigLast;
+const FACED = FACE.calm.slice();
 ANIM_HOOKS.rigLast = (R, L, u, dt, m) => { if (last) last(R, L, u, dt, m); if (!u.dream) return;
   let B = BONES.get(L.root); if (!B) BONES.set(L.root, B = FLOAT.map((f) => { const b = L.root.getObjectByName(f[0]); return b && { b, q: b.quaternion.clone() }; })); const t = u.dream.t, k = u.dream.k;
-  for (let i = 0; i < FLOAT.length; i++) { const f = FLOAT[i], o = B[i]; if (o) { o.q.copy(o.b.quaternion); o.b.quaternion.multiply(Q.setFromEuler(E.set((f[1] + Math.sin(t * f[5] * 1.7 + i) * f[4]) * k, f[2] * k, (f[3] + Math.sin(t * f[5] + i * 2) * f[4]) * k))); } } };
+  for (let i = 0; i < FLOAT.length; i++) { const f = FLOAT[i], o = B[i]; if (o) { o.q.copy(o.b.quaternion); o.b.quaternion.multiply(Q.setFromEuler(E.set((f[1] + Math.sin(t * f[5] * 1.7 + i) * f[4]) * k, f[2] * k, (f[3] + Math.sin(t * f[5] + i * 2) * f[4]) * k))); } }
+  poseHands(L.root, 'rest', 'rest', 1, t); FACED[2] = FACE.calm[2] * (1 - blinkAt(t, 3)); poseFace(L.root, FACED); }; // corps sculpté : doigts à demi fermés, il cligne (le rêve ne passe pas par render3d)
 const undo = (m) => { const R = m.userData.rig, B = R && BONES.get(R.lods[R.cur].root); if (B) for (const o of B) if (o) o.b.quaternion.copy(o.q); }; // l'os revient à la pose du clip avant l'image suivante : le mixer ne réécrit pas une valeur qui n'a pas bougé
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 

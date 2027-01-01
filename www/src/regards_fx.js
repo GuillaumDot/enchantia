@@ -17,7 +17,7 @@ export const RG_GEST = Object.freeze({ bow: ['bow_curt', 'bow', 'nod'], nod: ['n
 const LOUD = { calm: 0, call: 0, bet: 1, warn: 0, retort: 0, cower: 0, thank: 0, cheer: 1, praise: 1, spit: 1, mock: 1, beg: 1, bow: 2, admire: 2, wave: 2, pity: 2 };
 
 function react(ctx, s, r) {
-  const [, w, i, k] = r, m = ctx.entityMeshes.get(w + 1), o = i >= 0 ? ctx.entityMeshes.get(i + 1) : null; if (!m || !m.visible) return null;
+  const [, w, i, k] = r, m = ctx.entityMeshes.get(w + 1), o = i >= 0 ? ctx.entityMeshes.get(i + 1) : null; if (!(i === s.playerIdx ? showBark.there(m) : m && m.visible)) return null;
   const u = m.userData;
   if (o) u.ntc = { x: o.position.x, z: o.position.z, t: 0, life: 2.4, look: 2.4, fl: false, face: k !== 'cower' }; // npc_life.npcPost : il se tourne vers lui (celui qui a peur le regarde sans lui faire face)
   const R = u.rig; if (R && R.has) for (const g of RG_GEST[k] || []) if (R.has(g)) { R.play(m, g); break; }

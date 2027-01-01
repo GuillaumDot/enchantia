@@ -95,7 +95,7 @@ export function feedWoundFx(app, ev) {
   const s = app.state, ctx = app.ctx, p = s.playerIdx; let k = 0;
   for (const e of ev) {
     if (e.t === 'noticed') {
-      const pool = LINES[e.k], mesh = ctx.entityMeshes.get(e.by + 1); if (!pool || !mesh || !mesh.visible) continue;
+      const pool = LINES[e.k], mesh = ctx.entityMeshes.get(e.by + 1); if (!pool || !(e.idx === p ? showBark.there(mesh) : mesh && mesh.visible)) continue;
       showBark(ctx.barks, mesh, lineOf(s, e, pool), e.k === 'prey', 0, e.idx); mesh.userData.talkT = 2.4; k++;
     } else if (e.t === 'mark' && e.idx === p) {
       if (e.k === 'scar') { toast(app, 'Une cicatrice ' + SCAR_FR[e.z] + ', pour toujours.'); k++; }

@@ -34,7 +34,7 @@ function voice(app, idx, kind, mesh, gap = 0.5) { // le cri de l'être lui-même
 const CALM = { mourn: 1, gift: 1, ally_heal: 1, squad_back: 1, dread: 1 }; // dit, pas crié
 function say(app, s, idx, kind, hostile) {
   const ctx = app.ctx, m = ctx.entityMeshes.get(getNpc(s, idx, N).entityId);
-  if (!m || !m.visible || !ctx.barks) return null;
+  if (!showBark.there(m) || !ctx.barks) return null;
   const child = (N.ageLife & 7) < 3 && !(N.bitFlags & 256) && (kind === 'beast' || kind === 'bandit');
   showBark(ctx.barks, m, pickBark.alarm(child ? 'child' : kind, hash2D(idx, s.tick, s.seed) >>> 0), hostile || (!CALM[kind] && 'cry')); // une alarme n'attend pas la fin d'un salut
   m.userData.talkT = 2.4;

@@ -16,7 +16,7 @@ export function feedNemesisFx(app, ev) {
   for (const e of ev) {
     if (e.t === 'nemesis') {
       const m = ctx.entityMeshes.get(getNpc(s, e.idx, N).entityId), pl = plateOf(s, e.idx), line = e.line || (callOf(s, e.idx, e.k) || {}).line;
-      if (m && m.visible && ctx.barks && line) { showBark(ctx.barks, m, line, e.side < 0); m.userData.talkT = 2.6; }
+      if (showBark.there(m) && ctx.barks && line) { showBark(ctx.barks, m, line, e.side < 0); m.userData.talkT = 2.6; }
       if (pl && e.k === 'hunt') lifeToast(app, `${full(pl)} te cherche.`);
       else if (pl && e.k === 'join') lifeToast(app, e.side > 0 ? `${full(pl)} accourt à tes côtés.` : `${full(pl)} se jette dans la mêlée.`);
       if (e.k === 'hunt' || e.k === 'join') s.events.push({ t: 'cine_focus', idx: e.idx, k: 2, tick: s.tick }); // le fil caméra (gfx_shots) en fait un plan

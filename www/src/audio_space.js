@@ -69,7 +69,7 @@ export function spatialIn(A, dest, x, y, z, vol = 1, keep = false, kind = -1, lo
   return keep ? ch : g;
 }
 
-// Le héros entend-il ce bruit ? null : pas d'état (bancs, aperçu de voix), l'ancienne occlusion suffit.
+// Le héros entend-il ce bruit ? null : pas d'état (bancs), l'ancienne occlusion suffit.
 const judge = (x, z, loud, from) => (SP.s && SP.s.grid && SP.s.grid === SP.grid ? heroHears(SP.s, from ? from[0] : x / 2, from ? from[1] : z / 2, loud, SP) : null);
 const edge = (H, loud) => { const raw = loud * H.gain * Math.min(1, 2.5 / Math.max(2.5, H.d)) * (SP.range < 0 ? 1 : 1 - (1 - HEARD.out[0]) * heardOut(H.d, SP.range)); return raw > 0 ? H.k / raw : 0; }; // 0 couvert, 1 net : il sort du fond sans surgir
 // À demander avant de jouer un bruit de force loud en (x, z) mètres : faux, rien à créer (ni nœud, ni voix prise aux bruits qu'il entend).

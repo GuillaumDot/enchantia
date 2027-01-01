@@ -113,6 +113,7 @@ export function showBark(b, mesh, text, hostile = false, wait = 0, to = -1, low 
   else if (turn === 'wait') { if (z && z.at === q.at) s.q.pop(); s.q.push(q); if (s.q.length > READ.queue) s.q.shift(); } else open(b, s || b.slots[takeSlot(b.slots)], q);
 }
 showBark.HEARD = -2;
+showBark.there = (m) => !!m && (m.visible || !!m.userData.unseen); // là, montré ou seulement hors de la vue du héros (view_fx.js) : à qui parle au héros ou crie, c'est l'oreille qui dit s'il est entendu (caught, hearing.js)
 
 function open(b, s, q, rest = []) {
   const pl = plateOf(b.s, q.idx), same = s.mesh === q.mesh && s.life > 0; // le prénom ne s'affiche que si le héros le connaît (kin_know.js)

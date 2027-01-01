@@ -28,7 +28,7 @@ function shade(S, on) { if (S.sh === on || !S.L) return; S.sh = on; for (const o
 
 // ---- par image : d'où et vers où il regarde (renderFrame, avant la boucle des corps) ; null : règle coupée, tout le monde se voit
 export function viewFrame(ctx, s, dt) {
-  const V = ctx.heroV || (ctx.heroV = { on: false, un: [], mnt: new Set(), t: 0, k: 0, at: unseenAt }), m = s && s.playerIdx >= 0 && s.dv ? ctx.entityMeshes.get(s.playerIdx + 1) : null; V.un.length = 0; V.t += dt; V.k++; V.s = s; V.ctx = ctx;
+  const V = ctx.heroV || (ctx.heroV = { on: false, mnt: new Set(), t: 0, k: 0 }), m = s && s.playerIdx >= 0 && s.dv ? ctx.entityMeshes.get(s.playerIdx + 1) : null; V.t += dt; V.k++; V.s = s; V.ctx = ctx;
   const f = m ? s.dv.getUint32(s.playerIdx * 64 + 32, true) : 0;
   V.on = !viewFrame.off && !!m && (f & FL.ALIVE) !== 0 && !(f & FL.ASLEEP); if (!V.on) return V; // mort ou endormi : rien ne s'efface, l'image a ses propres règles
   const u = m.userData, p = m.position, D = ctx.talkBody, L = s._ls;
@@ -57,7 +57,7 @@ export function stepSeen(V, mesh, u, i, d2, dt) {
   if (S.a < 0) S.a = S.w ? 1 : 0; // il entre dans le cadre : ni fondu, ni éclair
   else if (S.w ? S.a < 1 : S.a > 0) { S.a = Math.max(0, Math.min(1, S.a + (S.w ? dt / VEIL.in : -dt / VEIL.out))); if (S.a <= 0 || S.a >= 1) unveil(S); else { if (!S.L) veil(mesh, S); shade(S, S.a > 0.5); } }
   u.unseen = S.a <= 0; if (!u.unseen) return true;
-  V.un.push(mesh); if (d2 < VEIL.ear * VEIL.ear && !u.hide) noise(mesh, u, S, V, i, dt); return false;
+  if (d2 < VEIL.ear * VEIL.ear && !u.hide) noise(mesh, u, S, V, i, dt); return false;
 }
 // Il ne se voit plus, mais il vit : sa foulée sonne, et l'ouvrier près de là continue de frapper (geste joué une image sur quatre, jamais dessiné).
 function noise(mesh, u, S, V, i, dt) {
@@ -67,5 +67,3 @@ function noise(mesh, u, S, V, i, dt) {
 // Hors du cadre (loin, rentré chez lui) : l'état repart de zéro, sans laisser un corps à moitié effacé.
 stepSeen.lag = VEIL.lag;
 stepSeen.gone = (u) => { const S = u.seeS; if (S) { unveil(S); S.a = -1; S.w = true; S.t = -9; } u.unseen = false; };
-// Ce bruit en (x, z) vient-il d'un être caché ? (vfx_heard.js : lui seul laisse un signe hors de l'affût)
-function unseenAt(x, z) { if (!this.on) return false; for (const m of this.un) { const p = m.position; if (Math.abs(p.x - x) < 1.5 && Math.abs(p.z - z) < 1.5) return true; } return false; }
