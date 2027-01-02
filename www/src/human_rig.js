@@ -36,7 +36,7 @@ export function loadHumanGlb(key) { // { scene, clips } | null (404 : repli sile
 export function humanPieces(L) { // champs look (npc_look.js) -> clés hm_* (table 4.2 du brief Bloc 4)
   const f = L.sex ? '_f' : '', P = [], head = L.head && L.head !== 'none' ? L.head : null, hair = L.hair && L.hair.style, a = L.armor | 0;
   if (head) P.push('hm_' + head);
-  if (hair && hair !== 'bald' && !(head && HIDE_HAIR.test(head))) P.push('hm_hair_' + (hair === 'topknot' && /^(cap|bandana|biggin|chaperon|felt|tuque)$/.test(head) ? 'short' : hair));
+  if (hair && hair !== 'bald' && !(head && HIDE_HAIR.test(head))) P.push('hm_hair_' + (/^(topknot|curly|wild)$/.test(hair) && /^(cap|bandana|biggin|chaperon|felt|tuque)$/.test(head) ? 'short' : hair));
   if (L.beard && L.beard !== 'none' && head !== 'greathelm') P.push('hm_beard_' + L.beard);
   if (L.over && L.over !== 'none') P.push('hm_' + L.over + (L.over === 'robe' ? f : ''));
   if (L.apr && L.over !== 'apron' && !a) P.push('hm_apron'); // tablier noué par-dessus la robe ou la tunique (wardrobe.js)
@@ -59,9 +59,9 @@ export function humanMorphs(L) { // bodyFat / bodyFitness / âge -> influences (
   return { Fat: cl((fat - 110) / 120), Thin: cl((90 - fat) / 60), Athletic: cl((fit - 120) / 80), Old: L.old ? 1 : 0, Belly: cl((fat - 140) / 100) * 0.6 }; // Stocky, Shoulders, Tall : cibles cassées sur les pièces hm_* (pointes), jamais utilisées
 }
 
-const tintMaterial = (metal, tint, style, L, sg) => createClothMaterial(tint, style, metal, L.mk || (L.mk = markUniforms()), sg); // matières par région (gfx_cloth.js) : un seul programme partagé
+const tintMaterial = (metal, tint, style, L, sg, hair) => createClothMaterial(tint, style, metal, L.mk || (L.mk = markUniforms()), sg, hair); // matières par région (gfx_cloth.js) : un seul programme partagé
 const setTuck = (m, L) => { const k = L.tk || [0, 0, 0, 0, 0]; m.userData.tk.value.set(k[0], k[1], k[2], k[3]); m.userData.tk2.value.set(k[4], childKey(L) ? 0.45 : 1, handBones.glove.in(L)); }; // corps rentré sous les habits (wear.js) ; enfant : tout le bras, genou à sa taille
-const humanMats = (L, tint, style) => { const sg = setSigns(signUniforms(), L), m = [tintMaterial(false, tint, style, L, sg), tintMaterial(true, tint, style, L, sg)]; setTuck(m[0], L); return m; }; // [étoffe et corps, métal] ; signes partagés (gfx_signs.js)
+const humanMats = (L, tint, style, lod = 1) => { const sg = setSigns(signUniforms(), L), m = [tintMaterial(false, tint, style, L, sg), tintMaterial(true, tint, style, L, sg)]; if (!lod) m.push(tintMaterial(false, tint, style, L, sg, true)); setTuck(m[0], L); return m; }; // [étoffe et corps, métal, cheveux de près] ; signes partagés (gfx_signs.js)
 const TK = [new WeakMap(), new WeakMap()];
 function bareHands(o, A) { // vrais doigts (corps sculpté) : une manche s'arrête au poignet, la main ne maigrit pas avec l'avant-bras
   const B = o.skeleton && o.skeleton.bones, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!B || !SI || !B.some((b) => b && b.name === 'Index1_L')) return;
@@ -81,7 +81,7 @@ function dress(o, mats, morphs, body = 0) { // matériau teinté + morphs + ombr
     o.geometry.setAttribute('_region', a);
   }
   const src = Array.isArray(o.material) ? o.material : [o.material], path = namePath(o);
-  const pick = (m) => (!SOFT.test(path + (m && m.name)) && METAL.test((m && m.name) + ' ' + path) ? mats[1] : mats[0]);
+  const pick = (m) => (mats[2] && /hm_(hair|beard)_/.test(path) ? mats[2] : !SOFT.test(path + (m && m.name)) && METAL.test((m && m.name) + ' ' + path) ? mats[1] : mats[0]);
   o.material = Array.isArray(o.material) ? src.map(pick) : pick(src[0]);
   o.castShadow = o.receiveShadow = true; zoneAttr(o); // zone du corps par os (gfx_marks.js) : où peindre sang, bandages, cicatrices
   if (o.morphTargetDictionary && o.morphTargetInfluences) for (const k in morphs) { const i = o.morphTargetDictionary[k]; if (i !== undefined) o.morphTargetInfluences[i] = morphs[k]; }
@@ -146,7 +146,7 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
   const kid = childKey(L), sfx = lod ? '_lod1' : '', bodyKey = (kid || (L.sex ? 'human_base_f' : 'human_base_m')) + sfx, keys = humanPieces(L);
   return Promise.all([loadHumanGlb(bodyKey), ...keys.map((k) => loadPiece(k, sfx))]).then(([b, ...pieces]) => {
     if (!b) return null;
-    const tint = humanTints(L), style = clothStyle(L), mats = humanMats(L, tint, style), morphs = humanMorphs(L), pm = {};
+    const tint = humanTints(L), style = clothStyle(L), mats = humanMats(L, tint, style, lod), morphs = humanMorphs(L), pm = {};
     setFace(mats, bodyKey, eyeOf(L), L); // visage selon le corps, yeux à sa couleur, traits à lui (gfx_cloth_tex.js, face_mood.js, face_id.js)
     const body = cloneSkinned(b.scene), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body; body.userData.kid = !!kid;
     body.traverse((o) => { if (o.isMesh) { dress(o, mats, morphs, 1); if (o.isSkinnedMesh) o.boundingSphere = SPHERE; if (/^Mesh_(Stump|Prosthetic)_/.test(o.name)) o.visible = false; } });

@@ -18,7 +18,7 @@ import { pickScene } from './start_sites.js'; // cycle voulu : chacun n'appelle 
 export const HERO_OPTS = Object.freeze({
   body: ['Homme', 'Femme'],
   skin: [0xe3c0a0, 0xd2a27e, 0xb98660, 0x9a6a48, 0x7a4e32, 0x5a3824],
-  hair: [['short', 'Courts'], ['long', 'Longs'], ['pony', 'Queue'], ['bun', 'Chignon'], ['topknot', 'Nœud'], ['wild', 'Hirsutes'], ['bald', 'Chauve']],
+  hair: [['short', 'Courts'], ['crop', 'Ras'], ['curly', 'Bouclés'], ['wild', 'Hirsutes'], ['bob', 'Au carré'], ['long', 'Longs'], ['braid', 'Tresse'], ['pony', 'Queue'], ['bun', 'Chignon'], ['topknot', 'Nœud'], ['thin', 'Dégarnis'], ['bald', 'Chauve']],
   hairCol: [0x1c140e, 0x3a2616, 0x5a3a20, 0x7a5a32, 0x9a7a4a, 0x6a2a14, 0x2a2a2a, 0x8a8580, 0xb0aca6],
   beard: [['none', 'Rasé'], ['short', 'Courte'], ['full', 'Fournie'], ['mustache', 'Moustache'], ['goatee', 'Bouc']],
   tall: ['Petite taille', 'Taille moyenne', 'Grande taille']

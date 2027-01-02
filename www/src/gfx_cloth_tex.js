@@ -52,7 +52,7 @@ export function natColor(key, col, reg) {
   if (k) col.needsUpdate = true; return k;
 }
 function faceUv(p, out, uv) { for (let i = 0; i < p.count; i++) { const u = uv.getX(i), v = uv.getY(i); if (u + v > 1e-4) { out[i * 3 + 1] = u; out[i * 3 + 2] = 1 + v; } } } // tête anatomique : le modèle porte sa place dans la peau peinte ; (0, 0) : cou, hors visage
-function hairUv(uv, out) { for (let i = 0; i < uv.count; i++) { const v = uv.getY(i); if (v > 0.005) { out[i * 3 + 1] = uv.getX(i); out[i * 3 + 2] = -v; } } } // mèche : sa place en travers et en long (gfx_hair.js)
+function hairUv(uv, out) { for (let i = 0; i < uv.count; i++) { const v = uv.getY(i); const u = uv.getX(i); if (v > 0.015) { out[i * 3 + 1] = u; out[i * 3 + 2] = -v; } else if (u > 0) { out[i * 3 + 1] = u; out[i * 3 + 2] = v > 0.005 ? -0.01 : -0.004; } } } // mèche : numéro + place en travers, place en long ; calotte : distance au bord ; duvet : 2 x couche + distance au bord (gfx_hair.js)
 function faceHead(p, out) { // u = 0,5 + x / W ; v = (ymax − y) / H, boîte de repos de la tête
   let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -125,7 +125,7 @@ void hmTap(int c, vec2 uv, vec2 gx, vec2 gy, bool full, out vec3 al, out vec3 nr
   if (full) { nr = textureGrad(uHmNrm, uvA, gx, gy).rgb; orm = textureGrad(uHmOrm, uvA, gx, gy).rgb; } else { nr = vec3(.5, .5, 1.); orm = vec3(1., .5, 0.); }
 }
 `;
-// Dans ALBEDO, juste après c_col (avant les motifs). h_s : grain de peau des corps sculptés, adouci (homme 0,4, femme 0,3, enfant 0,2) : entier, il dessinait une barbe de trois jours à tous.
+// Dans ALBEDO, juste après c_col (avant les motifs). h_s : grain de peau des corps sculptés, adouci (homme 0,4, femme 0,3, enfant 0,2) : entier, il dessinait une barbe de trois jours à tous ; la tête, peinte, n'en garde presque rien (ses nuages tachaient le front).
 // Dérivées prises hors des branches ; la couture de l'angle (dos) est recousue.
 export const HM_ALBEDO = /* glsl */`
 vec2 h_b = vec2(c_a * .22, vBP.y), h_gx = dFdx(h_b), h_gy = dFdy(h_b), h_tx = dFdx(vBP.xz), h_ty = dFdy(vBP.xz), h_fx = dFdx(vFuv), h_fy = dFdy(vFuv);
@@ -135,7 +135,7 @@ if (h_on > .5) { int h_c = c_skin > .5 ? 0 : clamp(int(vCell + .5), 0, 15); floa
   vec3 h_a1, h_n1, h_o1, h_a2 = vec3(.5), h_n2 = h_n, h_o2 = h_orm;
   hmTap(h_c, h_b * h_t, h_gx * h_t, h_gy * h_t, h_full, h_a1, h_n1, h_o1);
   if (h_w > 0.) hmTap(h_c, vBP.xz * h_t, h_tx * h_t, h_ty * h_t, h_full, h_a2, h_n2, h_o2);
-  float h_s = c_hair > .5 ? 0. : c_skin > .5 && uFg[3].w > 1.5 ? .1 + .3 * uFg[3].x : 1.;
+  float h_s = c_hair > .5 ? 0. : c_skin > .5 && uFg[3].w > 1.5 ? .1 + .3 * uFg[3].x : 1.; if (uFg[3].w > 1.5) h_s *= 1. - .85 * c_skin * smoothstep(-.17, -.11, vBP.y - uFo.y - uFg[0].w);
   c_col *= mix(vec3(1.), mix(h_a1, h_a2, h_w) * 2., h_s); h_n = mix(vec3(.5, .5, 1.), mix(h_n1, h_n2, h_w), h_s); h_orm = mix(vec3(1., .5, 0.), mix(h_o1, h_o2, h_w), vec3(h_s, 1., 1.));
   if (h_full && c_hair < .5) c_col *= mix(1., h_orm.r, .6); }
 ` + FACE_GLSL;

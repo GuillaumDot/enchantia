@@ -72,8 +72,13 @@ if (_hk > 0.) for (int _i = 0; _i < 6; _i++) { vec4 _t = uTread[_i]; vec2 _d = _
 }`;
 
 // Humidité + neige d'orientation + fenêtres + rim : appliqué à la couleur diffuse et à la rugosité.
+// BEING (gfx_cloth.js) : un être ne prend que la pluie ; la case mouillée sous ses pieds lui tachait le front.
 const F_WEATHER = /* glsl */`
+#ifdef BEING
+float _wet = clamp(uMoisture, 0., 1.);
+#else
 float _wet = clamp(max(uMoisture, cellAt(vWP.xz).g * .6), 0., 1.);
+#endif
 diffuseColor.rgb *= mix(1., .72, _wet);
 float _snow = smoothstep(.35, .85, vWN.y) * uWinterFactor * (.85 + .15 * vn2(vWP.xz * 3.));
 #ifdef USE_COLOR

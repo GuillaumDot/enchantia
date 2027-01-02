@@ -39,6 +39,14 @@ function cutAt(P, tri, f) {
 const loopOf = (tri, on) => { const E = new Map(); for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) { const a = tri[t + k], b = tri[t + (k + 1) % 3]; if (!on(a) || !on(b)) continue; if (E.has(b + '_' + a)) E.delete(b + '_' + a); else E.set(a + '_' + b, [a, b]); } return [...new Set([...E.values()].flat())]; };
 const mixAt = (A3, m, d) => Array.from({ length: d }, (_, k) => m.reduce((s, [i, q]) => s + A3[i * d + k] * q, 0));
 
+// Le crâne rejoint l'ancien, sculpté à gros traits : ses creux tachaient le front. Lissage sans retrait (Taubin), au-dessus des sourcils et derrière.
+function evenSkull(P, tri, n, c) {
+  const id = new Map(), rep = Array.from({ length: n }, (_, i) => { const k = [0, 1, 2].map((d) => Math.round(P[i * 3 + d] * 2e5)).join(); if (!id.has(k)) id.set(k, i); return id.get(k); }), nb = Array.from({ length: n }, () => new Set());
+  for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) { const a = rep[tri[t + k]], b = rep[tri[t + (k + 1) % 3]]; if (a !== b) { nb[a].add(b); nb[b].add(a); } }
+  const w = Array.from({ length: n }, (_, i) => { const x = P[i * 3], y = P[i * 3 + 1] - c[1], z = P[i * 3 + 2]; return Math.max(ss(0.03, 0.05, y), ss(0.0, -0.04, z) * ss(-0.07, -0.04, y)) * (1 - ss(0.064, 0.072, Math.abs(x)) * ss(0.045, 0.03, Math.abs(y + 0.02))); });
+  for (let e = 0; e < 60; e++) { const k = e & 1 ? -0.52 : 0.5, Q = P.slice(); for (let i = 0; i < n; i++) if (rep[i] === i && w[i] > 0.01 && nb[i].size > 2) for (let d = 0; d < 3; d++) { let s = 0; for (const j of nb[i]) s += Q[j * 3 + d]; P[i * 3 + d] += k * w[i] * (s / nb[i].size - Q[i * 3 + d]); } }
+  for (let i = 0; i < n; i++) if (rep[i] !== i) for (let d = 0; d < 3; d++) P[i * 3 + d] = P[rep[i] * 3 + d];
+}
 // B : { pos, tri, full (poids), reg } corps entier, ramené à la pose de maillage ; F : bones.restBones passé par moveBones ; o : { m échelle (0,58 enfant), cut hauteur du cou }
 export function graftHead(B, F, o) {
   const A_ = heads(), L = A_.low, H = A_.kind[F.kind], c = [0, F.eye.c[1], F.eye.c[2]], m = o.m, mk = marks(F.kind), plane = (x, y, z) => y - o.cut + 0.3 * z, n = L.n;
@@ -50,6 +58,7 @@ export function graftHead(B, F, o) {
     const p = P.slice(i * 3, i * 3 + 3), y = p[1] - c[1], z = p[2], f = plane(...p), ear = ss(0.066, 0.074, Math.abs(p[0])) * ss(0.045, 0.03, Math.abs(y + 0.02)); let w = Math.max(ss(0.045, 0.085, y), ss(0.0, -0.05, z) * ss(-0.075, -0.03, y)) * (1 - ear); if (L.ile[0] === undefined) w = 0;
     const nk = ss(0.05 * m, 0.006 * m, f) * ss(0.055, 0.02, z - 0.02 * m) * (1 - ss(0.25, 0.6, L.jaw[i])); pull[i] = nk; const q = nk > 0.01 ? on(neck(p)) : w > 0.01 ? on(skull(p)) : null; if (q) for (let k = 0; k < 3; k++) P[i * 3 + k] += (q[k] - (nk > 0.01 ? 0 : (q[k] - [0, c[1] + 0.02, -0.01][k]) * 0.012) - p[k]) * Math.max(nk, w);
   }
+  evenSkull(P, L.tri, n, c);
   // 3. la tête au-dessus de la coupe (un doigt plus haut), cousue au corps
   const gap = 0.006 * m, D = cutAt(P, L.tri, (x, y, z) => plane(x, y, z) - gap), pos = [...bp.flat()], nb = bp.length, hp = D.mix.map((q) => mixAt(P, q, 3)); pos.push(...hp.flat());
   const tri = [...C.tri], reg = C.src.map((t) => B.reg[t]), head = reg.map(() => 0), dark = []; for (let t = 0; t < D.tri.length; t += 3) { tri.push(D.tri[t] + nb, D.tri[t + 1] + nb, D.tri[t + 2] + nb); reg.push(0); head.push(1); if (L.ile[D.src[t / 3]] === 2) for (let k = 0; k < 3; k++) dark[D.tri[t + k] + nb] = 1; }

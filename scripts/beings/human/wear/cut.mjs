@@ -56,6 +56,7 @@ export function soft(d0, pose = null) {
     const w = [e[1] * na[2] - e[2] * na[1], e[2] * na[0] - e[0] * na[2], e[0] * na[1] - e[1] * na[0]], l = Math.hypot(...w) || 1, wn = (n) => { const s = n.map((v, k) => v * 0.35 + w[k] / l), m2 = Math.hypot(...s); return s.map((v) => v / m2); };
     const A = put('r' + a + '|' + g, pa, wn(na), g, ao(a) * 0.9), B = put('r' + b + '|' + g, pb, wn(nb), g, ao(b) * 0.9), C = put('i' + a + '|' + g, q(a), wn(na), g, 0.42), D = put('i' + b + '|' + g, q(b), wn(nb), g, 0.42); O.idx.push(B, A, D, D, A, C);
   }
+  if (d.uvOf) O.uv = O.reg.flatMap((_, i) => d.uvOf(...O.pos.slice(i * 3, i * 3 + 3))); // calotte de cheveux : distance au bord
   // sous la taille, ce qui n'est pas une manche ne suit jamais le bras (la main pend contre la jupe)
   O.hung = O.reg.map((_, i) => { const p = O.pos.slice(i * 3, i * 3 + 3); return p[1] < 1.04 && !/^Arm/.test(nearest(G, ...p).part); });
   if (up) { O.lists = O.reg.map((_, i) => up.list(O.pos.slice(i * 3, i * 3 + 3), O.hung[i])); O.lists.forEach((l, i) => { const [A, I] = blend(up.R, l); [at4(I, O.pos.slice(i * 3, i * 3 + 3)), normalBack(A, O.nor.slice(i * 3, i * 3 + 3))].forEach((v, k) => v.forEach((q, c) => { (k ? O.nor : O.pos)[i * 3 + c] = q; })); }); }

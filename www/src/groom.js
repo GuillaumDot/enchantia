@@ -13,7 +13,7 @@ export const HABIT = Object.freeze({ king: [21, 2], merchant: [21, 2], priest: [
 const BLADE = /^(knife|dagger|seax|razor)(_|$)/; // couteau d'outil (knife) ou forgé (knife_iron)
 
 // Ce que devient une coupe, une barbe, après d jours sans lame.
-export const hairNow = (base, d) => (base === 'short' ? (d < 60 ? 'short' : d < 150 ? 'wild' : 'long') : base === 'wild' ? (d < 120 ? 'wild' : 'long') : base);
+export const hairNow = (base, d) => (base === 'crop' ? (d < 24 ? 'crop' : d < 80 ? 'short' : d < 160 ? 'wild' : 'long') : base === 'bob' ? (d < 120 ? 'bob' : 'long') : base === 'short' ? (d < 60 ? 'short' : d < 150 ? 'wild' : 'long') : base === 'wild' ? (d < 120 ? 'wild' : 'long') : base);
 export const beardNow = (base, d) => (base === 'none' ? (d < 6 ? 'none' : d < 30 ? 'short' : 'full') : base === 'mustache' || base === 'goatee' ? (d < 20 ? base : d < 45 ? 'short' : 'full')
   : base === 'short' ? (d < 40 ? 'short' : 'full') : base);
 

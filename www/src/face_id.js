@@ -3,7 +3,7 @@
 // sourcils, rougeur, taches de rousseur. Les traits suivent le teint (un peuple à peau sombre n'a pas les traits d'un peuple à peau claire).
 // Le maillage ne change pas : le shader des corps déplace les sommets d'après une table (textures/humans/face_*_id.webp, FACE_ID), huit traits au plus.
 // Une barbe ou un casque couvrent le bas du visage : ces traits-là s'y réduisent, sinon le menton perce la barbe.
-//   faceId(L, kind) -> { w: Float32Array(16) [ligne du pavé, mètres] x 8, n: Float32Array(8) normale par mètre, skin: [barbe, sourcils, rougeur, rousseur] }   faceId.of(L, kind) -> [[trait, poids]…]
+//   faceId(L, kind) -> { w: Float32Array(16) [ligne du pavé, mètres] x 8, n: Float32Array(8) normale par mètre, skin: [barbe + 2 x crâne (scalp), sourcils, rougeur, rousseur] }   faceId.of(L, kind) -> [[trait, poids]…]
 import { hash2D } from './state.js';
 import { FACE_ID } from './face_data.js';
 
@@ -22,10 +22,12 @@ function of(L, kind) {
   });
   return out.sort((a, b) => Math.abs(b[1]) * T.size[b[0]] - Math.abs(a[1]) * T.size[a[0]]).slice(0, MAX);
 }
+// ce qui se voit du cuir chevelu peint : 0 tout (sous une coiffure), 1 rasé, 2 chauve, 3 le dessus nu
+const scalp = (L) => { const h = L && L.hair && L.hair.style; return h === 'bald' ? (L.old ? 2 : 1) : h === 'thin' ? 3 : 0; };
 export function faceId(L, kind) {
   const T = FACE_ID[kind], w = new Float32Array(MAX * 2), n = new Float32Array(MAX), s = (L && L.seed) | 0, names = T ? Object.keys(T.size) : [], hr = ((L && L.hair && L.hair.color) | 0), red = ((hr >> 16) & 255) > 1.55 * ((hr >> 8) & 255) && lum(hr) > 0.16 ? 1 : 0;
   if (T) of(L, kind).forEach(([k, v], i) => { w[i * 2] = names.indexOf(k) * 2 * T.rows; w[i * 2 + 1] = v * T.size[k]; n[i] = NOR / T.size[k]; });
   const kid = /_c/.test(kind || ''), man = !(L && L.sex) && !kid;
-  return { w, n, skin: [man ? (L && L.beard && L.beard !== 'none' ? 1.5 : 0.12 + 0.6 * roll(s, 4) ** 1.5) : 0, (kid ? 0.7 : man ? 0.85 : 0.75) + 0.35 * roll(s, 5), 0.9 * tri(s, 6), lum((L && L.skin) | 0) > 0.55 && roll(s, 7) < (red ? 0.8 : 0.16) ? 0.4 + 0.6 * roll(s, 8) : 0] };
+  return { w, n, skin: [(man ? (L && L.beard && L.beard !== 'none' ? 1.5 : 0.12 + 0.6 * roll(s, 4) ** 1.5) : 0) + 2 * scalp(L), (kid ? 0.7 : man ? 0.85 : 0.75) + 0.35 * roll(s, 5), 0.9 * tri(s, 6), lum((L && L.skin) | 0) > 0.55 && roll(s, 7) < (red ? 0.8 : 0.16) ? 0.4 + 0.6 * roll(s, 8) : 0] };
 }
 faceId.of = of; faceId.MAX = MAX;

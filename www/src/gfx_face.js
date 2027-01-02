@@ -52,8 +52,8 @@ const HEAD_GLSL = /* glsl */`
     c_col *= max(mix(vec3(g_lu), g_t.rgb, 1. + .45 * uFx[3].z), 0.) * 2.;
     float g_fr = step(0., g_o.z), g_bd = 1. - smoothstep(-.008 * g_k, .004 * g_k, g_p.y - uFg[2].y - .028 * g_k), g_bw = g_fr * (1. - smoothstep(.052 * g_k, .058 * g_k, g_x)) * (1. - smoothstep(.044 * g_k, .052 * g_k, g_p.y)) * smoothstep(0., .008 * g_k, g_p.y);
     vec2 g_f2 = g_p * 310. / g_k + 2.6 * vec2(vn2(g_p * 95. / g_k), vn2(g_p * 95. / g_k + 17.)), g_f1 = floor(g_f2); float g_rr = h21(g_f1), g_fk = step(.55, g_rr) * (.45 + .55 * fract(g_rr * 31.3)) * (1. - smoothstep(.03 + .12 * fract(g_rr * 9.7), .27, length(fract(g_f2) - .27 - .46 * vec2(fract(g_rr * 7.3), fract(g_rr * 23.7)))));
-    float g_h = clamp((1. - g_t.a) * mix(mix(1., uFx[3].y, g_bw), uFx[3].x, g_bd), 0., 1.);
-    c_col = mix(c_col, uTint[4] * mix(.55, mix(.5, .82, smoothstep(.25, .6, dot(uTint[4], vec3(.333)))), g_bw) * c_occ, g_h * mix(1., .9, g_bw));
+    float g_hk = floor(uFx[3].x * .5), g_hs = g_hk < .5 ? 1. : g_hk < 1.5 ? .5 : g_hk < 2.5 ? .1 : 1. - .92 * max(smoothstep(.03 * g_k, .046 * g_k, g_p.y), smoothstep(-.005, .012, vBP.z - uFo.z)), g_h = clamp((1. - g_t.a) * mix(mix(g_hs, uFx[3].y, g_bw), uFx[3].x - 2. * g_hk, g_bd), 0., 1.);
+    c_col = mix(c_col, uTint[4] * mix(mix(.55, .8, smoothstep(.15, .5, dot(uTint[4], vec3(.333)))), mix(.5, .82, smoothstep(.25, .6, dot(uTint[4], vec3(.333)))), g_bw) * c_occ, g_h * mix(1., .9, g_bw));
     c_col *= 1. - .34 * uFx[3].w * g_fk * max(fGs(g_x - .03 * g_k, .024 * g_k) * fGs(g_p.y + .022 * g_k, .02 * g_k), .7 * fGs(g_x, .014 * g_k) * fGs(g_p.y + .02 * g_k, .02 * g_k)) * g_fr;
     h_gl = (1. - g_h) * max(.75 * fGs(g_x, uFg[2].z * .8) * fGs(g_y, .0085 * g_k) * step(uFg[3].z, g_o.z), .35 * max(fGs(g_x, .01 * g_k) * fGs(g_p.y + .034 * g_k, .02 * g_k), .35 * fGs(g_x, .026 * g_k) * fGs(g_p.y - .046 * g_k, .014 * g_k)) * step(0., g_o.z));
     c_col *= mix(vec3(1.), vec3(1.16, .84, .82), clamp(uFx[1].y, 0., 1.) * (.45 + .55 * g_ck) * h_t);
@@ -61,6 +61,21 @@ const HEAD_GLSL = /* glsl */`
     c_col *= 1. - .42 * clamp(g_n + max(-uFx[0].x, 0.) * .6, 0., 1.) * h_k * (1. - smoothstep(.0005 * g_k, .0024 * g_k, abs(g_x - .0042 * g_k))) * fGs(g_p.y - uFg[2].x + .002 * g_k, .008 * g_k);
     float g_z = g_p.y - uFg[2].x - .021 * g_k + .05 * g_x * g_x / g_k;
     c_col *= 1. - clamp(uFx[0].x - .2, 0., .8) * h_k * fGs(g_x, .026 * g_k) * (.22 * fGs(g_z, .0016 * g_k) + .18 * fGs(g_z - .0075 * g_k, .0016 * g_k));
+    if (dot(uFo, uFo) > 1e-6 && g_o.z > 0.) {
+      float o_w = .0009 * g_k + g_w, o_x = g_x / g_k, o_y = g_p.y / g_k, o_b = uFg[2].x / g_k, o_m = uFg[2].y / g_k, o_c = uFg[2].z / g_k, o_n = vn2(g_o.xy * 160. + uStyle.w * 40.) - .5, o_l = 0., o_s = 0.; o_w /= g_k;
+      float o_f = o_y - o_b - .016 + .9 * o_x * o_x - .0014 * sin(g_o.x * 95. + uStyle.w * 20.) - .0034 * o_n;
+      for (int o_i = 0; o_i < 4; o_i++) { float o_d = o_f - .0078 * float(o_i); o_l += fGs(o_d, o_w * 1.15) * (1. - smoothstep(.022, .044 - .004 * float(o_i), o_x + .012 * o_n)) * (o_i == 3 ? .25 : .55 + .5 * vn2(vec2(g_o.x * 60. + uStyle.w * 30., float(o_i) * 7.))); }
+      o_l += .34 * fGs(o_x - .0058 - .12 * (o_y - o_b), o_w * 1.2) * smoothstep(-.007, .0, o_y - o_b) * (1. - smoothstep(.008, .018, o_y - o_b));
+      vec2 o_q = vec2(o_x - uFg[1].x / g_k - .0165, o_y - .0005); float o_r = length(o_q), o_t = atan(o_q.y, max(o_q.x, 1e-5));
+      o_l += .6 * step(0., o_q.x) * smoothstep(.001, .004, o_r) * (1. - smoothstep(.007, .021, o_r + .012 * o_n)) * (fGs((o_t - .55) * o_r, o_w) + fGs((o_t - .08) * o_r, o_w) + fGs((o_t + .42) * o_r, o_w));
+      vec2 o_e = vec2(o_x - uFg[1].x / g_k + .002, o_y + .0125); float o_g = o_e.y - 26. * o_e.x * o_e.x; o_l += .7 * fGs(o_g, o_w * 1.2) * (1. - smoothstep(.009, .015, abs(o_e.x))); o_s += .5 * fGs(o_g - .0042, .0032) * (1. - smoothstep(.008, .015, abs(o_e.x)));
+      float o_v = clamp((o_m + .027 - o_y) / .034, 0., 1.), o_k = o_x - mix(.0175, o_c + .009, mix(o_v, sqrt(o_v), .5)); o_l += 1.1 * fGs(o_k, o_w * 1.5) * smoothstep(0., .12, o_v) * (1. - smoothstep(.78, 1., o_v)); o_s += .55 * fGs(o_k + .0035, .0042) * smoothstep(0., .2, o_v) * (1. - smoothstep(.7, 1., o_v));
+      float o_u = o_m - .003 - o_y; o_l += .8 * fGs(o_x - o_c - .0025 - .12 * o_u, o_w * 1.3) * smoothstep(0., .004, o_u) * (1. - smoothstep(.014, .024, o_u));
+      o_l += .3 * smoothstep(.1, .6, sin(g_o.x * 2300. / g_k + 3. * o_n)) * fGs(o_y - o_m - .0105, .0035) * (1. - smoothstep(.7 * o_c, o_c, o_x)) * (1. - smoothstep(.0006, .0014, g_w));
+      o_l += .28 * smoothstep(.5, .8, vn2(vec2(g_o.x * 420. + g_o.y * 110., g_o.y * 60.))) * fGs(o_x - .042, .013) * fGs(o_y - o_m * .6, .02);
+      vec2 o_p = g_p * 75. / g_k + uStyle.w * 30. + 1.7 * vec2(vn2(g_p * 60.), vn2(g_p * 60. + 9.)); float o_z = h21(floor(o_p)), o_h = fract(o_z * 37.); o_s += (.2 + .25 * o_h) * step(.86, o_z) * (1. - smoothstep(.02 + .12 * o_h, .3, length(fract(o_p) - .35 - .3 * vec2(o_h, fract(o_z * 91.))) + .35 * o_n)) * smoothstep(.03, .045, o_x + max(o_y - o_b, 0.)) * (1. - g_h);
+      o_l = min(o_l, 1.3) * g_v * (1. - g_h); h_bp -= .8 * o_l; c_col *= mix(vec3(1.), vec3(.72, .6, .56), min(.5 * o_l, .7)) * mix(vec3(1.), vec3(.78, .67, .6), min(o_s, .8) * g_v);
+    }
   }
 `;
 export const FACE_GLSL = /* glsl */`float h_gl = 0., h_bp = 0.;

@@ -97,7 +97,7 @@ float c_ro = c_skin * .56 + c_lea * (.44 + .2 * c_gl) + c_hair * .66 + c_fur * .
 roughnessFactor = mix(c_ro, roughnessFactor, c_nat);
 ` + HM_ROUGH + SIGN_ROUGH + MARK_GLSL.rough;
 const METAL = /* glsl */`metalnessFactor = mix(c_met * (c_mail > .5 ? .8 : .94), metalnessFactor, c_nat);\n` + HM_METAL;
-const NORMAL = /* glsl */`if (c_fa > 0.) normal = normalize(normal - cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, normal) * c_fd * c_fa * .34);\n` + HM_NORMAL;
+const NORMAL = /* glsl */`if (c_fa > 0.) normal = normalize(normal - cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, normal) * c_fd * c_fa * .34);\n` + HM_NORMAL + `#ifdef HAIRCARD\nnormal *= faceDirection;\n#endif\n`;
 // Avant opaque_fragment : rebond du sol et du ciel (le côté à l'ombre n'est plus noir), duvet des étoffes, peau traversée par la lumière.
 const LIGHT = /* glsl */`
 { float c_f = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), c_f3 = c_f * c_f * c_f; vec3 c_al = diffuseColor.rgb * (1. - c_met * .85);
@@ -114,7 +114,7 @@ const LIGHT = /* glsl */`
 // qui alternent sur un même squelette étirent les pièces dans swiftshader).
 const TUCK = 'float tkA = _zone < .5 ? uTk.x : _zone < 1.5 ? 0. : _zone < 3.5 ? (position.y > 1.15 * uTk2.y ? uTk.y : uTk.z) : (position.y > .55 * uTk2.y ? uTk.w : uTk2.x);\ntransformed -= normal * (tkA * max(_tuck, uTk2.z * step(.005, _tuck)));\n';
 
-export function createClothMaterial(tint, style, metal = false, mk = markUniforms(), sg = signUniforms()) { // matériau par PNJ : uTint[14] + uStyle + marques, programme partagé par tous
+export function createClothMaterial(tint, style, metal = false, mk = markUniforms(), sg = signUniforms(), hair = false) { // matériau par PNJ : uTint[14] + uStyle + marques, programme partagé par tous
   const m = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: metal ? 0.42 : 0.88, metalness: metal ? 0.85 : 0.12 }), { rimLight: true, grain: false });
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), tk = { value: new THREE.Vector4() }, tk2 = { value: new THREE.Vector3(0, 1, 0) }, cap = { value: new Float32Array(CAP_N * 8 + 8) }, capK = { value: metal ? 0 : 1 }, capS = { value: 1 }, skinK = { value: SKIN.k }; // capsules (gfx_caps.js) : rayons à 0 tant que le corps n'est pas proche ; plaques rigides
   m.onBeforeCompile = (sh, r) => {
@@ -125,7 +125,8 @@ export function createClothMaterial(tint, style, metal = false, mk = markUniform
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + ROUGH).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + METAL)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL).replace('#include <opaque_fragment>', LIGHT + '#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'cloth' + key;
+  m.defines = { ...m.defines, BEING: 1 }; if (hair) { m.defines.HAIRCARD = 1; m.side = THREE.DoubleSide; m.alphaToCoverage = true; } // cheveux et barbes de près : cartes découpées (gfx_hair.js)
+  m.customProgramCacheKey = () => (hair ? 'clothhair' : 'cloth') + key;
   m.userData.tint = tint; m.userData.style = style; m.userData.tk = tk; m.userData.tk2 = tk2; m.userData.sg = sg; m.userData.cap = cap; m.userData.capK = capK; m.userData.capS = capS; m.userData.skinK = skinK; // uTk : de combien le corps rentre (seuls les sommets _tuck = 1 bougent)
   return m;
 }
