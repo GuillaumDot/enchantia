@@ -147,7 +147,7 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
   return Promise.all([loadHumanGlb(bodyKey), ...keys.map((k) => loadPiece(k, sfx))]).then(([b, ...pieces]) => {
     if (!b) return null;
     const tint = humanTints(L), style = clothStyle(L), mats = humanMats(L, tint, style), morphs = humanMorphs(L), pm = {};
-    setFace(mats, bodyKey, eyeOf(L)); // visage selon le corps, yeux à sa couleur (gfx_cloth_tex.js, face_mood.js)
+    setFace(mats, bodyKey, eyeOf(L), L); // visage selon le corps, yeux à sa couleur, traits à lui (gfx_cloth_tex.js, face_mood.js, face_id.js)
     const body = cloneSkinned(b.scene), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body; body.userData.kid = !!kid;
     body.traverse((o) => { if (o.isMesh) { dress(o, mats, morphs, 1); if (o.isSkinnedMesh) o.boundingSphere = SPHERE; if (/^Mesh_(Stump|Prosthetic)_/.test(o.name)) o.visible = false; } });
     pieces.forEach((p, i) => { pm[keys[i]] = addPiece(p, body, rig, keys[i], mats, morphs); });
@@ -166,7 +166,7 @@ export function buildRiggedHuman(L, lod) { // Promise<Object3D | null> : corps +
 buildRiggedHuman.redress = (body, L) => {
   const u = body.userData, sfx = u.lod ? '_lod1' : '', keys = humanPieces(L), pm = u.pm || (u.pm = {}), hips = body.getObjectByName('Hips'), rig = hips ? hips.parent : body;
   const tint = humanTints(L), morphs = humanMorphs(L);
-  u.mats[0].userData.tint.forEach((c, k) => c.copy(tint[k])); for (const m of u.mats) m.userData.style.copy(clothStyle(L)); setTuck(u.mats[0], L); setSigns(u.mats[0].userData.sg, L);
+  u.mats[0].userData.tint.forEach((c, k) => c.copy(tint[k])); for (const m of u.mats) m.userData.style.copy(clothStyle(L)); setTuck(u.mats[0], L); setSigns(u.mats[0].userData.sg, L); setFace.again(u.mats, (childKey(L) || (L.sex ? 'human_base_f' : 'human_base_m')) + sfx, L);
   for (const k in pm) if (!keys.includes(k)) { for (const o of pm[k]) o.removeFromParent(); delete pm[k]; }
   const add = keys.filter((k) => !pm[k]);
   return Promise.all(add.map((k) => loadPiece(k, sfx))).then((ps) => {

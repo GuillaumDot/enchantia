@@ -31,8 +31,10 @@ function tidy({ pos, tri }) { const map = new Map(), P = [], T = []; for (const 
 // Une pièce à manches ou à mantelet (volumes du bras ET du buste) se maille bras écartés (pose : apose.mjs), ses fonctions lues bras
 // baissés, puis revient au repos. Rend { pos, nor, idx, reg, ao, lists poids si la pose a servi } : la partie souple.
 const lower = (d, rest) => { const f = (q) => q && ((x, y, z) => q(...rest(x, y, z))); return { ...d, relief: f(d.relief), line: f(d.line), weight: f(d.weight), open: d.open && d.open.map(f), marks: d.marks && d.marks.map(([q, r]) => [f(q), r]) }; };
+// champ libre (chevelure : distance à la vraie tête) : lu en chaque point de la grille, sans passer par les volumes
+function dense(G, h) { const bb = G.bounds(h * 3), n = [0, 1, 2].map((i) => Math.ceil((bb.max[i] - bb.min[i]) / h) + 1), D = new Float32Array(n[0] * n[1] * n[2]); let e = 0; for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) D[e++] = G.dist(bb.min[0] + i * h, bb.min[1] + j * h, bb.min[2] + k * h); return { G: D, n, h, o: bb.min }; }
 export function soft(d0, pose = null) {
-  const up = pose && reachesShoulder(d0.G) ? pose : null, d = up ? { ...lower(d0, up.rest), G: up.flesh(d0.G) } : d0, { G } = d, h = d.h || 0.005, f = fieldOf(G, d.relief), S = sample(G, h), open = d.open || [];
+  const up = pose && reachesShoulder(d0.G) ? pose : null, d = up ? { ...lower(d0, up.rest), G: up.flesh(d0.G) } : d0, { G } = d, h = d.h || 0.005, f = fieldOf(G, d.relief), S = G.dense ? dense(G, h) : sample(G, h), open = d.open || [];
   if (d.relief) { const [nx, ny, nz] = S.n; for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const e = i + nx * (j + ny * k); if (Math.abs(S.G[e]) < 0.04) S.G[e] -= d.relief(S.o[0] + i * h, S.o[1] + j * h, S.o[2] + k * h); } }
   let m = surfaceNets(S); if (!d.all) m = mainPiece(m); for (const q of open) m = keepSide(m, q); // coupé d'abord, allégé ensuite : les bords gardent leur tracé
   let r = decimate(crumbs(m, d.crumb ?? 60), d.tris, { weight: d.weight, rim: open.length ? 4 : 0 });
@@ -69,7 +71,7 @@ export function dressed(parts, K) {
     for (let i = 0; i < m.reg.length; i++) {
       const p = [m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]], free = m.hung ? m.hung[i] : p[1] < 1.04 && !K.hands, key = p.map((v) => v.toFixed(5)).join() + (m.bone || '') + (m.lists ? m.lists[i].join() : free ? '-' : '');
       let s = memo.get(key); if (!s) { const list = m.bone ? [[m.bone, 1]] : K.rigid ? [[K.rigid, 1]] : K.carry ? K.carry(...p).list : m.lists ? m.lists[i] : K.W(...p, { arms: K.arms && !free, legs: K.legs }), j = [], w = []; pack(list, K.names, j, w); s = { j, w, d: K.carry ? K.carry(...p).morph : K.Mo(...(K.anchor || p), shareOf(list, p[1], K.headY)) }; memo.set(key, s); }
-      O.pos.push(...p); O.nor.push(m.nor[i * 3], m.nor[i * 3 + 1], m.nor[i * 3 + 2]); O.uv.push(0.5 + Math.atan2(p[0], p[2]) / (2 * Math.PI), Math.max(0, Math.min(1, p[1] / 1.8))); const a = m.ao ? m.ao[i] : 0.8; O.col.push(...(m.rgb ? m.rgb.map((v) => Math.min(1, v * a / 0.8)) : [a, a, a])); O.reg.push(m.reg[i]); O.jnt.push(...s.j); O.wgt.push(...s.w); s.d.forEach((v, k) => O.morph[k].push(...v));
+      O.pos.push(...p); O.nor.push(m.nor[i * 3], m.nor[i * 3 + 1], m.nor[i * 3 + 2]); if (m.uv) O.uv.push(m.uv[i * 2], m.uv[i * 2 + 1]); else if (K.hair) O.uv.push(0, 0); else O.uv.push(0.5 + Math.atan2(p[0], p[2]) / (2 * Math.PI), Math.max(0, Math.min(1, p[1] / 1.8))); const a = m.ao ? m.ao[i] : 0.8; O.col.push(...(m.rgb ? m.rgb.map((v) => Math.min(1, v * a / 0.8)) : [a, a, a])); O.reg.push(m.reg[i]); O.jnt.push(...s.j); O.wgt.push(...s.w); s.d.forEach((v, k) => O.morph[k].push(...v));
     }
     for (const i of m.idx) O.idx.push(b0 + i);
   }

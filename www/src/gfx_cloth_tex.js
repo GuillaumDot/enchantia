@@ -8,6 +8,8 @@
 // Coût : 0 draw call, 0 programme de plus ; Tier 0 (uDetail 0) et au loin : albédo seul. Tant que les atlas ne sont pas chargés
 // (et sous Node), uHmOn = 0 : le rendu d'avant, à l'identique.
 import * as THREE from '../vendor/three.module.min.js';
+import { FACE_ID } from './face_data.js';
+import { faceId } from './face_id.js';
 import { FACE_PARS, FACE_GLSL, faceGeo, faceFx, FX_REST } from './gfx_face.js';
 
 export const HM_TILE = [0.14, 0.12, 0.16, 0.14, 0.16, 0.16, 0.30, 0.20, 0.14, 0.10, 0.25, 0.12, 0.24, 0.22, 0.15, 0.12]; // taille (m) d'une tuile par cellule
@@ -30,7 +32,9 @@ export function clothTexAttrs(key, scene) {
     for (let i = 0; i < n; i++) out[i * 3] = nat;
     if (reg && g.getAttribute('color')) natColor(key, g.getAttribute('color'), reg);
     if (face === 'infant') faceInfant(p, reg, out);
-    else if (face && o.name === 'Mesh_Head') faceHead(p, out);
+    else if (face && o.name === 'Mesh_Head') (/^sculpt/.test(face) && g.attributes.uv ? faceUv : faceHead)(p, out, g.attributes.uv);
+    if (/^hm_(hair|beard)_/.test(key) && g.attributes.uv) hairUv(g.attributes.uv, out);
+    const row = g.getAttribute('_row'); if (row) { for (let i = 0; i < n; i++) if (!reg || Math.round(reg.getX(i)) !== 10) out[i * 3] = row.getX(i); g.deleteAttribute('_row'); } // tête : rang du sommet dans la table des traits (face_id.js) ; les yeux n'en ont pas
     g.setAttribute('_hm', new THREE.BufferAttribute(out, 3));
   });
   return scene;
@@ -47,6 +51,8 @@ export function natColor(key, col, reg) {
   }
   if (k) col.needsUpdate = true; return k;
 }
+function faceUv(p, out, uv) { for (let i = 0; i < p.count; i++) { const u = uv.getX(i), v = uv.getY(i); if (u + v > 1e-4) { out[i * 3 + 1] = u; out[i * 3 + 2] = 1 + v; } } } // tête anatomique : le modèle porte sa place dans la peau peinte ; (0, 0) : cou, hors visage
+function hairUv(uv, out) { for (let i = 0; i < uv.count; i++) { const v = uv.getY(i); if (v > 0.005) { out[i * 3 + 1] = uv.getX(i); out[i * 3 + 2] = -v; } } } // mèche : sa place en travers et en long (gfx_hair.js)
 function faceHead(p, out) { // u = 0,5 + x / W ; v = (ymax − y) / H, boîte de repos de la tête
   let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -64,7 +70,7 @@ function faceInfant(p, reg, out) { // sommets de peau (région 0) dans la boîte
 // Textures : atlas partagés par tous les PNJ (uniforms communs), un visage par type de corps. NoColorSpace (modulation linéaire),
 // flipY false (cellule 0 en haut à gauche, v = 0 en haut du visage), bords bornés, mipmaps.
 const U = { uHmAlb: { value: null }, uHmNrm: { value: null }, uHmOrm: { value: null }, uHmOn: { value: 0 }, uHmTile: { value: HM_TILE } };
-const FACE = {}, NOFACE = { tex: { value: null }, on: { value: 0 }, geo: faceGeo('') }, NOFX = { value: new Float32Array(FX_REST) };
+const FACE = {}, NOFACE = { tex: { value: null }, on: { value: 0 }, geo: faceGeo('') }, NOFX = { value: new Float32Array(FX_REST) }, NOID = { value: new Float32Array(faceId.MAX * 2) };
 let asked = false, loader = null;
 const web = () => typeof document !== 'undefined';
 function load(url, done) {
@@ -79,14 +85,22 @@ export function hmUniforms() { // uniforms communs (atlas chargés au premier PN
 }
 export function faceOf(key) { // { tex, on } partagé par type de corps ; on = 1 une fois l'image chargée
   const k = faceKind(key); if (!k) return NOFACE;
-  if (!FACE[k]) { const f = FACE[k] = { tex: { value: null }, on: { value: 0 }, geo: faceGeo(k) }; if (web()) f.tex.value = load(`./textures/humans/face_${k}_albedo.webp`, () => { f.on.value = 1; }); }
+  if (!FACE[k]) { const f = FACE[k] = { tex: { value: null }, on: { value: 0 }, geo: faceGeo(k), id: { value: null }, rows: { value: 0 } }; if (web() && FACE_ID[k]) { const t = load(`./textures/humans/face_${k}_id.webp`, () => { f.id.value = t; f.rows.value = FACE_ID[k].rows; }); t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.NearestFilter; t.anisotropy = 1; } if (web()) f.tex.value = load(`./textures/humans/face_${k}_albedo.webp`, () => { f.on.value = 1; }); }
   return FACE[k];
 }
 // Avant le premier rendu (onBeforeCompile). iris : couleur des yeux (face_mood.eyeOf). L'expression de l'être vit dans userData.fx (face_fx.js).
-export function setFace(mats, bodyKey, iris) { const f = faceOf(bodyKey), fx = faceFx(iris); for (const m of mats) { m.userData.face = f; m.userData.fx = fx; } return fx; }
-export const faceUniforms = (m) => { const f = m.userData.face || NOFACE; return { uFace: f.tex, uFaceOn: f.on, uFg: f.geo, uFx: m.userData.fx || NOFX }; };
+// L (npc_look) : son visage à lui, traits et peau (face_id.js).
+export function setFace(mats, bodyKey, iris, L = null) { const f = faceOf(bodyKey), fx = faceFx(iris), id = L && f !== NOFACE ? faceId(L, faceKind(bodyKey)) : null, w = id ? { value: id.w } : NOID, kn = id ? { value: id.n } : NOK; if (id) fx.value.set(id.skin, 12); const fo = { value: headShift(bodyKey, L, new THREE.Vector3()) }; for (const m of mats) { m.userData.face = f; m.userData.fx = fx; m.userData.id = w; m.userData.idk = kn; m.userData.fo = fo; } return fx; }
+const headShift = (bodyKey, L, v) => { const T = FACE_ID[faceKind(bodyKey)]; return L && L.old && T && T.old ? v.fromArray(T.old) : v.set(0, 0, 0); }; // un vieux tient la tête en avant : la forme Old du corps
+setFace.again = (mats, bodyKey, L) => { const m = mats[0], id = faceId(L, faceKind(bodyKey)); if (!m || !m.userData.fx || !m.userData.id || m.userData.id === NOID) return; m.userData.fx.value.set(id.skin, 12); m.userData.id.value.set(id.w); m.userData.idk.value.set(id.n); headShift(bodyKey, L, m.userData.fo.value); }; // rasé, casqué : mêmes traits, autres retenues
+export const faceUniforms = (m) => { const f = m.userData.face || NOFACE; return { uFace: f.tex, uFaceOn: f.on, uFg: f.geo, uFx: m.userData.fx || NOFX, uIdT: f.id || NOTEX, uIdR: f.rows || ZERO, uIdW: m.userData.id || NOID, uIdK: m.userData.idk || NOK, uFo: m.userData.fo || NOFO }; };
+const NOFO = { value: new THREE.Vector3() }, NOTEX = { value: null }, ZERO = { value: 0 }, NOK = { value: new Float32Array(faceId.MAX) };
 
 // GLSL (aucun commentaire dans les chaînes : le navigateur casse le module). vCell = cellule de l'atlas, constante par triangle (flat).
+// Traits de l'être (face_id.js) : place et normale du sommet déplacées avant morphs et squelette ; huit lectures au plus, sur la tête seule, et rien tant que la table n'est pas là (image de 1 texel).
+export const HM_ID_PARS = `uniform highp sampler2D uIdT; uniform vec2 uIdW[${faceId.MAX}]; uniform float uIdR, uIdK[${faceId.MAX}]; vec3 h_idp;\n`;
+export const HM_ID = `h_idp = vec3(0.); if (_hm.x > .5 && _hm.y + _hm.z > 0. && uIdR > .5) { int h_i = int(_hm.x - .5); for (int q = 0; q < ${faceId.MAX}; q++) { if (uIdW[q].y == 0.) break; ivec2 h_c = ivec2(h_i & 255, (h_i >> 8) + int(uIdW[q].x + .5));
+  h_idp += (texelFetch(uIdT, h_c, 0).rgb * 255. - 128.) / 127. * uIdW[q].y; objectNormal += (texelFetch(uIdT, h_c + ivec2(0, int(uIdR)), 0).rgb * 255. - 128.) / 127. * uIdW[q].y * uIdK[q]; } }\n`;
 export const HM_VERT_PARS = 'attribute vec3 _hm;\nflat varying float vCell; varying vec2 vFuv; varying vec3 vBN;\n';
 export const HM_VERT = 'vCell = abs(_region - 10.) < .5 ? _hm.x - 1. : _region; vFuv = vec2(_hm.y, _hm.z - 1.); vBN = normal;\n';
 export const HM_PARS = /* glsl */`
@@ -121,10 +135,11 @@ if (h_on > .5) { int h_c = c_skin > .5 ? 0 : clamp(int(vCell + .5), 0, 15); floa
   vec3 h_a1, h_n1, h_o1, h_a2 = vec3(.5), h_n2 = h_n, h_o2 = h_orm;
   hmTap(h_c, h_b * h_t, h_gx * h_t, h_gy * h_t, h_full, h_a1, h_n1, h_o1);
   if (h_w > 0.) hmTap(h_c, vBP.xz * h_t, h_tx * h_t, h_ty * h_t, h_full, h_a2, h_n2, h_o2);
-  float h_s = c_skin > .5 && uFg[3].w > 1.5 ? .1 + .3 * uFg[3].x : 1.;
+  float h_s = c_hair > .5 ? 0. : c_skin > .5 && uFg[3].w > 1.5 ? .1 + .3 * uFg[3].x : 1.;
   c_col *= mix(vec3(1.), mix(h_a1, h_a2, h_w) * 2., h_s); h_n = mix(vec3(.5, .5, 1.), mix(h_n1, h_n2, h_w), h_s); h_orm = mix(vec3(1., .5, 0.), mix(h_o1, h_o2, h_w), vec3(h_s, 1., 1.));
-  if (h_full) c_col *= mix(1., h_orm.r, .6); }
+  if (h_full && c_hair < .5) c_col *= mix(1., h_orm.r, .6); }
 ` + FACE_GLSL;
-export const HM_ROUGH = 'if (h_on > .5 && h_full) roughnessFactor = mix(roughnessFactor, h_orm.g, .7);\nroughnessFactor = mix(roughnessFactor, .15, h_eye);\n';
+export const HM_ROUGH = 'if (h_on > .5 && h_full && c_hair < .5) roughnessFactor = mix(roughnessFactor, h_orm.g, .7);\nroughnessFactor = mix(roughnessFactor - .24 * h_gl, .12, h_eye);\n';
 export const HM_METAL = 'if (h_on > .5 && h_full && (abs(vCell - 6.) < .5 || abs(vCell - 11.) < .5)) metalnessFactor = h_orm.b * .95;\n';
-export const HM_NORMAL = 'if (h_on > .5 && h_full) { vec3 h_v = h_n * 2. - 1.; normal = normalize(normal + normalMatrix * (vec3(cos(c_a), 0., -sin(c_a)) * h_v.x + vec3(0., 1., 0.) * h_v.y) * .8 * c_near); }\n';
+export const HM_NORMAL = 'if (abs(h_bp) + fwidth(h_bp) > 0. && c_near > 0.) { vec3 h_sx = dFdx(-vViewPosition), h_sy = dFdy(-vViewPosition), h_r1 = cross(h_sy, normal), h_r2 = cross(normal, h_sx); float h_dt = dot(h_sx, h_r1); normal = normalize((abs(h_dt) + 1e-12) * normal - sign(h_dt) * (dFdx(h_bp) * h_r1 + dFdy(h_bp) * h_r2) * .0011 * c_near); }\n' +
+  'if (h_on > .5 && h_full) { vec3 h_v = h_n * 2. - 1.; normal = normalize(normal + normalMatrix * (vec3(cos(c_a), 0., -sin(c_a)) * h_v.x + vec3(0., 1., 0.) * h_v.y) * .8 * c_near); }\n';
