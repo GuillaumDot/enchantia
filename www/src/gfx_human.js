@@ -99,9 +99,9 @@ function headParts(L, k) { // tête locale (centre du crâne) : visage, cheveux,
   if (k.scar) P(L, BOX(), 0xa05a50, -0.06, -0.03, 0.12, 0.01, 0.07, 0.01, 0, 0, 0.3);
   const covered = /hood|cowl|kettle|nasal|horned|skullcap|fur/.test(g), st = k.hair.style;
   if (!covered && st !== 'bald') {
-    P(L, SPH(10, 6, 0, 2 * PI, 0, PI * (st === 'topknot' ? 0.35 : 0.55)), hc, 0, 0.012, -0.012, 0.142 * (st === 'wild' ? 1.12 : 1), 0.163, 0.154);
-    if (st === 'long') P(L, SPH(8, 6), hc, 0, -0.08, -0.08, 0.13, 0.2, 0.075);
-    if (st === 'pony') P(L, CAP(0.03, 0.18), hc, 0, -0.1, -0.17, 1, 1, 1, 0.4);
+    P(L, SPH(10, 6, 0, 2 * PI, 0, PI * (st === 'topknot' ? 0.35 : 0.55)), hc, 0, 0.012, -0.012, 0.142 * (st === 'wild' || st === 'curly' ? 1.12 : 1), 0.163, 0.154);
+    if (st === 'long' || st === 'bob') P(L, SPH(8, 6), hc, 0, -0.08, -0.08, 0.13, 0.2, 0.075);
+    if (st === 'pony' || st === 'braid') P(L, CAP(0.03, 0.18), hc, 0, -0.1, -0.17, 1, 1, 1, 0.4);
     if (st === 'bun' || st === 'topknot') P(L, SPH(7, 5), hc, 0, st === 'bun' ? 0.07 : 0.16, st === 'bun' ? -0.14 : -0.03, 0.06, 0.055, 0.06);
   }
   if (k.beard === 'full' || k.beard === 'short') { const f = k.beard === 'full' ? 1 : 0.8; P(L, SPH(), hc, 0, -0.09 - 0.02 * f, 0.07, 0.11 * f, 0.1 * f, 0.08 * f); }

@@ -39,7 +39,7 @@ export const SIGN_ALBEDO = /* glsl */`
     float g_za = step(.17, abs(vBP.x)) * smoothstep(1.15, 1., vBP.y) * smoothstep(.66, .76, vBP.y), g_zl = smoothstep(.3, .44, vBP.y) * smoothstep(.76, .62, vBP.y);
     float g_z = dot(uSgZ, vec4(g_zf, g_za, g_zl, 1.)), g_n1 = vn2(vBP.xy * 9. + vBP.z * 7. + c_sd), g_n2 = vn2(vBP.xy * 31. + vBP.z * 23. - c_sd);
     float g_s = uSg.z > .5 ? g_z * (.35 + .75 * g_n1) * (.75 + .3 * g_n2) : g_z * 1.3 * smoothstep(.56, .64, g_n1 * .7 + g_n2 * .45);
-    c_col = mix(c_col, uSgC[2] * (.62 + .38 * c_ao), clamp(g_s, 0., .9) * (1. - c_hair) * (1. - c_met * .5)); }               // taches du métier
+    c_col = mix(c_col, uSgC[2] * (.62 + .38 * c_ao), clamp(g_s, 0., .9) * (1. - .8 * c_skin * step(.0005, vFuv.y) * step(1.5, uFg[3].w)) * (1. - c_hair) * (1. - c_met * .5)); }               // taches du métier ; à peine sur un visage sculpté, où elles faisaient des plaques
 }
 `;
 // Après le détail : trous et fils tirés des étoffes pauvres.

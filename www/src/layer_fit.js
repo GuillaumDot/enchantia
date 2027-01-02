@@ -8,7 +8,7 @@
 // sommet) ; sortie : un Float32Array par part (poussée vers l'axe, négative = dehors), .rim, .cov, .left. layer_job.js appelle.
 import { cutGrid, seenAt, deepOf } from './layer_cut.js';
 
-const GAP = 0.006, CELL = 0.04, IN = 0.05, COVER = 0.12, RHO = 0.02;
+const GAP = 0.006, CELL = 0.04, IN = 0.05, COVER = 0.12;
 const SOFT_CLOSED = /^(mail|gambeson|tunic|vest|robe|gown|surcot|doublet|smock|habit|rags|leather|hide|scale|brigandine)$/, RIGID = /^(plate|pauldrons_leather|pauldrons_plate|greaves|kettle|nasal|horned|bascinet|greathelm|skullcap)$/;
 const LAYER = { body: 0, mail: 1, gambeson: 1, plate: 1, leather: 1, hide: 1, scale: 1, brigandine: 1, greaves: 1.5, gloves: 1.5, pauldrons_leather: 2.5, pauldrons_plate: 2.5,
   tunic: 2, vest: 2, robe: 2, rags: 2, gown: 2, surcot: 2, coat: 2, doublet: 2, smock: 2, habit: 2, apron: 2.2, tabard: 2, cloak: 3, cloak_fur: 3, shawl: 3, capelet: 3, hood: 3.5, cowl: 3.5, bandana: 3.5, cap: 3.5,
@@ -85,7 +85,7 @@ function probe(B, ox, oy, oz, nx, ny, nz, r, dir, m, out, gm) {
   return R;
 }
 
-function spread(P, need) { // max sur RHO autour de chaque sommet : les deux parois d'une pièce bougent d'un bloc
+function spread(P, need, RHO = 0.02) { // max sur RHO autour de chaque sommet : les deux parois d'une pièce bougent d'un bloc
   const G = new Map(), k = (x, y, z) => (Math.floor(x / RHO) + 512) * 1048576 + (Math.floor(y / RHO) + 512) * 1024 + (Math.floor(z / RHO) + 512), out = Float32Array.from(need);
   for (let i = 0; i < need.length; i++) if (need[i] > 0) { const c = k(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); let l = G.get(c); if (!l) G.set(c, (l = [])); l.push(i); }
   if (!G.size) return out;
@@ -135,7 +135,7 @@ export function fitLayers(parts, yArm = 9, quick = 0) {
   const IX = parts.map((p) => p.I), grid = (j) => grids[j] || (grids[j] = gridOf(cur[j], IX[j], parts[j].G));
   const move = (j, need, sgn, raw) => { // applique (sgn +1 : vers l'axe), lissé sur une pièce (sauf raw), et invalide la grille de la part
     const N = parts[j].D, C = cur[j], Pu = push[j];
-    if (L[j].k !== 'body' && !raw) need = spread(C, need);
+    if (L[j].k !== 'body' && !raw) need = spread(C, need, L[j].k === 'hair_braid' ? 0.045 : 0.02); // la tresse : d'un bloc sur toute son épaisseur
     for (let i = 0; i < need.length; i++) if (need[i] > 0) { const a = need[i] * sgn; Pu[i] += a; C[i * 3] -= N[i * 3] * a; C[i * 3 + 1] -= N[i * 3 + 1] * a; C[i * 3 + 2] -= N[i * 3 + 2] * a; }
     grids[j] = null;
   };

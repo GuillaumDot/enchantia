@@ -22,7 +22,7 @@ const FL = MATH_CAPS.FLAGS, N = {}, P = {};
 export const WANTED = Object.freeze({ see: 7, every: 10, ok: 0.75, min: 6, dark: 0.35, night: 0.85, near: 2, far: 4 }); // cases : en face (on parle), de loin (plus de visage)
 // Traits : [sexe, coiffure, teinte, barbe, coiffe, vêtement, couleur, cape, arme, marque au visage, taille, couleurs d'un bourg] ; poids.
 const W = [3, 2, 2, 2, 1, 2, 1, 1, 1, 2, 1, 1], NAMED = 12, SIL = new Set([0, 4, 5, 8, 10]); // sg[12] : nom su ; silhouette de nuit
-const STYLE = ['short', 'long', 'pony', 'bun', 'topknot', 'wild', 'bald'], STYLE_FR = ['courts', 'longs', 'noués en queue', 'en chignon', 'noués sur le crâne', 'hirsutes', ''];
+const STYLE = ['short', 'long', 'pony', 'bun', 'topknot', 'wild', 'bald', 'crop', 'curly', 'thin', 'bob', 'braid'], STYLE_FR = ['courts', 'longs', 'noués en queue', 'en chignon', 'noués sur le crâne', 'hirsutes', '', 'ras', 'bouclés', 'clairsemés', 'au carré', 'en tresse'];
 const BEARD = ['none', 'full', 'short', 'mustache', 'goatee'], BEARD_FR = ['', 'une barbe fournie', 'une barbe courte', 'une moustache', 'un bouc'];
 const HEAD = ['none', 'hood', 'cowl', 'kettle', 'nasal', 'horned', 'skullcap', 'fur', 'cap', 'straw', 'circlet', 'bandana', 'coif', 'bascinet', 'greathelm', 'veil', 'biggin', 'chaperon', 'felt', 'tuque'];
 const HEAD_FR = ['tête nue', 'une capuche', 'un capuchon', 'un chapel de fer', 'un casque à nasal', 'un casque à cornes', 'une calotte', 'un bonnet de fourrure', 'un bonnet', 'un chapeau de paille', 'un cercle d\'or', 'un bandeau', 'un camail', 'un bassinet', 'un heaume', 'un voile', 'un béguin', 'un chaperon', 'un chapeau de feutre', 'un bonnet de laine'];

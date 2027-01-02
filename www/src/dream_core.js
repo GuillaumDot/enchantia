@@ -72,5 +72,5 @@ export function wakeOf(f) {
 // Le visage de l'inconnu qui flotte là avant qu'on y touche : toute la fiche, sans rien qui avantage.
 export function dreamFace(salt) {
   const r = (k, n) => Math.floor(u(salt, 80 + k) * n), sex = r(0, 2);
-  return { name: '', sex, skin: r(1, 6), hair: ['short', 'long', 'pony', 'bun', 'topknot', 'wild', 'bald'][r(2, sex ? 6 : 7)], hairCol: r(3, 7), beard: sex ? 'none' : ['none', 'short', 'full', 'mustache', 'goatee'][r(4, 5)], tall: r(5, 3), origin: -1, temper: -1 };
+  return { name: '', sex, skin: r(1, 6), hair: ['short', 'long', 'pony', 'bun', 'topknot', 'wild', 'curly', 'braid', 'bob', 'crop', 'bald'][r(2, sex ? 9 : 11)], hairCol: r(3, 7), beard: sex ? 'none' : ['none', 'short', 'full', 'mustache', 'goatee'][r(4, 5)], tall: r(5, 3), origin: -1, temper: -1 };
 }

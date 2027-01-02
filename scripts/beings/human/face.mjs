@@ -104,28 +104,32 @@ export function paintFace(f, box, un, S = 512) {
 export function faceGeo(f, box, un) {
   const [x0, y0] = un(0, box.top), [x1] = un(box.w, box.top), [x2, y2] = un(0, box.top - box.h), r = (v) => +v.toFixed(5);
   if (Math.abs(x2 - x0) > 0.002 || Math.abs(un(box.w, box.top)[1] - y0) > 0.002) throw new Error('tête penchée dans son repère : faceGeo suppose des axes droits');
-  if (f.eye) { const s = (x1 - x0) / box.w, o = un(0, 0)[1], Y = (y) => (y - o) / s; return [box.w, box.h, 0, box.top, f.eye[0] / s, Y(f.eye[1]), f.eye[3] / s, f.lipZ / s, Y(f.by), Y(f.my), f.mw / s, f.k / s, f.brow, f.lip, f.eye[2] / s, 2].map(r); } // corps sculpté : dans le repère du fichier, où le shader lit la profondeur (gfx_face.js)
+  if (f.eye) { const s = (x1 - x0) / box.w, o = un(0, 0)[1], Y = (y) => (y - o) / s; return [...(f.cut ? [Y(f.cut), f.fade / s, f.iris, Y(f.eye[1])] : [box.w, box.h, 0, box.top]), f.eye[0] / s, Y(f.eye[1]), f.eye[3] / s, f.lipZ / s, Y(f.by), Y(f.my), f.mw / s, f.k / s, f.brow, f.lip, f.eye[2] / s, 2].map(r); } // corps sculpté : dans le repère du fichier, où le shader lit la profondeur (gfx_face.js)
   return [x1 - x0, y0 - y2, x0, y0, f.ex, f.ey, f.ew, f.eh, f.by, f.my, f.mw, f.k, f.brow, f.lip, f.lash ? 1 : 0, 1].map(r);
 }
 // Peint et écrit la texture d'un corps bâti (r : retour de buildBody) ; rend les repères du visage (faceGeo).
-export function writeFace(kind, r, file, seen = null) { // seen : repères lus sur un corps sculpté
+export function writeFace(kind, r, file, seen = null, skin = null) { // seen : repères lus sur un corps sculpté ; skin : tête anatomique, sa peau est peinte par sculpt/peau.mjs
   const f = { ...FACES[kind], ...seen };
   const P = r.out.Head.pos, mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let i = 0; i < P.length; i++) if (i % 3 < 2) { mn[i % 3] = Math.min(mn[i % 3], P[i]); mx[i % 3] = Math.max(mx[i % 3], P[i]); }
-  const box = { w: mx[0] - mn[0], h: mx[1] - mn[1], top: mx[1] }, e = encodeTexture(paintFace(f, box, r.unHead), 90, true); fs.writeFileSync(file, e.bytes); return faceGeo(f, box, r.unHead);
+  const box = { w: mx[0] - mn[0], h: mx[1] - mn[1], top: mx[1] }, e = skin ? null : encodeTexture(paintFace(f, box, r.unHead), 90, true); if (skin) skin(file); else fs.writeFileSync(file, e.bytes); return faceGeo(f, box, r.unHead);
 }
 // Range les repères d'un visage dans www/src/face_data.js (les autres visages y restent).
-export function saveGeo(file, kind, geo) {
+export function saveGeo(file, kind, geo, id = null) { // id : table des traits d'une tête anatomique (sculpt/identite.mjs)
   const lock = file + '.lock'; fs.mkdirSync(file.replace(/[^/\\]+$/, ''), { recursive: true }); // --jobs : plusieurs processus écrivent le même fichier, chacun son tour
   for (let i = 0; ; i++) { try { fs.mkdirSync(lock); break; } catch (e) { if (i > 400) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25); } }
-  try { put(file, kind, geo); } finally { fs.rmdirSync(lock); }
+  try { put(file, kind, geo, id); } finally { fs.rmdirSync(lock); }
 }
-function put(file, kind, geo) {
-  const old = fs.existsSync(file) ? JSON.parse((fs.readFileSync(file, 'utf8').match(/FACE_GEO = Object\.freeze\((\{[^]*?\})\);/) || [0, '{}'])[1]) : {}; old[kind] = geo;
+function put(file, kind, geo, id) {
+  const was = (n) => (fs.existsSync(file) ? JSON.parse((fs.readFileSync(file, 'utf8').match(new RegExp(n + ' = Object\\.freeze\\((\\{[^]*?\\})\\);')) || [0, '{}'])[1]) : {}), old = was('FACE_GEO'), ids = was('FACE_ID'); old[kind] = geo; if (id) ids[kind] = id;
   const rows = ['adult_m', 'sculpt_m', 'adult_f', 'sculpt_f', 'child', 'sculpt_c', 'child_f', 'sculpt_cf', 'infant'].filter((k) => old[k]).map((k) => `  "${k}": [${old[k].join(', ')}]`).join(',\n');
   fs.writeFileSync(file, `// www/src/face_data.js — Repères du visage de chaque corps dans le repère de sa texture (pur). ÉCRIT par scripts/make_humans.mjs
 // (scripts/beings/human/face.mjs : faceGeo) : ne pas retoucher à la main. 16 nombres par corps = uFg[4] du shader (gfx_face.js) :
 //   [sx, sy, ox, oy,  ex, ey, ew, eh,  by, my, mw, k,  sourcil, lèvre, cils, 1]   fiche (m) = (sx · (u − 0,5) + ox, oy − sy · v)
 //   ex, ey : centre de l'œil ; ew, eh : ses demi-axes ; by : sourcil ; my, mw : bouche et sa demi-largeur ; k : taille du visage
-//   sculpt_* (dernier nombre 2) : ew = rayon du globe, eh = avancée des lèvres, cils = profondeur de l'œil
-export const FACE_GEO = Object.freeze({\n${rows}\n});\n`);
+//   sculpt_* (dernier nombre 2) : les quatre premiers = hauteur du cou où la peau peinte s'efface, sur combien, rayon de l'iris (part du globe),
+//   hauteur de l'œil ; ew = rayon du globe, eh = avancée des lèvres, cils = profondeur de l'œil
+export const FACE_GEO = Object.freeze({\n${rows}\n});
+// Table des traits d'une tête anatomique (textures/humans/face_*_id.webp, scripts/beings/human/sculpt/identite.mjs) : rows = lignes d'un pavé,
+// size = mètres (du modèle) que vaut un trait à fond, dans l'ordre des pavés ; old = de combien se tasse la tête d'un vieux ; lue par face_id.js et gfx_cloth_tex.js.
+export const FACE_ID = Object.freeze({\n${['sculpt_m', 'sculpt_f', 'sculpt_c', 'sculpt_cf'].filter((k) => ids[k]).map((k) => `  "${k}": ${JSON.stringify(ids[k])}`).join(',\n')}\n});\n`);
 }

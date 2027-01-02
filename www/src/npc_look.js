@@ -14,6 +14,8 @@ const CLS = ['warrior', 'ranger', 'mage', 'priest', 'smith', 'farmer', 'hunter',
 const SKIN = [0xe3c0a0, 0xd2a27e, 0xb98660, 0x9a6a48, 0x7a4e32, 0x5a3824];
 const HAIR = [0x1c140e, 0x3a2616, 0x5a3a20, 0x7a5a32, 0x9a7a4a, 0x2a2a2a, 0x6a2a14];
 const GREY = [0x8a8580, 0xb0aca6];
+// coupes selon le sexe, l'âge et la peau (cheveux crépus des peaux sombres) ; un vieux se dégarnit, un garçon n'est ni chauve ni noué
+const CUTS = { m: ['short', 'short', 'crop', 'wild', 'curly', 'topknot', 'long', 'short', 'bald', 'crop'], dark: ['crop', 'curly', 'curly', 'short', 'bald', 'topknot', 'crop', 'wild'], elder: ['thin', 'thin', 'bald', 'short', 'thin', 'long', 'crop'], boy: ['short', 'crop', 'wild', 'curly', 'short'], f: ['long', 'bob', 'pony', 'bun', 'braid', 'long', 'curly', 'braid'], dame: ['bun', 'braid', 'bun', 'bob', 'long'] };
 const EARTH = [0x5a4632, 0x6a5a40, 0x4a3a2a, 0x3e4a32, 0x4a5058, 0x6a4a3a, 0x7a6a50, 0x52463e, 0x3a3a46];
 const DYE = [0x6a2a24, 0x2e3e5a, 0x3a5a3a, 0x6a5a2a, 0x4a2e4a, 0x7a4a24, 0x35555a, 0x5a2a36, 0x6a6248, 0x2e4034, 0x7a6a50, 0x44485c]; // garance, guède, gaude, lie-de-vin, laine écrue…
 const TRIM = [0xb0a890, 0x9a7a3a, 0x5a1c1c, 0x24304a, 0x2a2420, 0x8a8468]; // galons
@@ -76,7 +78,7 @@ export function deriveNpcLook(npc, ext, day = 0, s = null) { // day : jour du mo
     role, sex, idle: R.idle, poor, fat, fit, old: old ? 1 : 0, // fat/fit/old : morphs des humains riggés (human_rig.js)
     build: { sh: (sex ? 0.88 : 1) * (0.92 + Math.min(fit, 200) / 1250), belly: Math.max(0, (fat - 110) / 120), hip: sex ? 1.12 : 1, thick: 0.9 + Math.min(fat + fit, 360) / 1800 },
     skin: pick(SKIN, hk(2)), eye: 0x1a1410,
-    hair: { style: sex ? pick(['long', 'pony', 'bun', 'long'], h(3)) : pick(['short', 'short', 'bald', 'wild', 'topknot', 'long'], h(3)), color: old ? pick(GREY, h(4)) : pick(HAIR, hk(4)) },
+    hair: { style: pick(CUTS[sex ? (old ? 'dame' : 'f') : role === 'child' ? 'boy' : old ? 'elder' : (hk(2) % SKIN.length) > 3 ? 'dark' : 'm'], h(3)), color: old ? pick(GREY, h(4)) : pick(HAIR, hk(4)) },
     beard: sex || role === 'child' ? 'none' : pick(['full', 'short', 'none', 'mustache', 'goatee', 'full'], h(5)),
     head: pick(R.head, h(6)),
     shirt: pick(EARTH, h(7)), pants: pick(EARTH, h(8) + 3), boots: pick(LEATHER, h(9)), belt: pick(LEATHER, h(10) + 1),

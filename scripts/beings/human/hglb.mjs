@@ -7,7 +7,7 @@ export const MORPHS = ['Thin', 'Stocky', 'Tall', 'Fat', 'Athletic', 'Belly', 'Sh
 const SZ = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }, NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 
 // src : fichier modèle ; meshes : { nom du nœud: geo | null (retiré) } ; un nœud absent de meshes garde son maillage.
-// geo : { pos, nor, uv, col (gris 0..1 ou RVB), jnt, wgt, reg, morph [8 × Float32Array | null], idx, mat } ; rename : { ancien: nouveau } (nœuds, mailles, matières)
+// geo : { pos, nor, uv, col (gris 0..1 ou RVB), jnt, wgt, reg, morph [8 × Float32Array | null], idx, mat, small (forme ignorée sous ce déplacement) } ; rename : { ancien: nouveau } (nœuds, mailles, matières)
 export function graft(src, out, meshes, { rename = {}, extras = null, mats = null, nodes = {} } = {}) {
   const g = readGlb(src), J = JSON.parse(JSON.stringify(g.json)), A = [], V = [], bufs = []; let len = 0;
   const put = (buf, target) => { const p = (4 - (len % 4)) % 4; if (p) { bufs.push(Buffer.alloc(p)); len += p; } V.push({ buffer: 0, byteOffset: len, byteLength: buf.length, ...(target ? { target } : {}) }); bufs.push(buf); len += buf.length; return V.length - 1; };
@@ -25,9 +25,9 @@ export function graft(src, out, meshes, { rename = {}, extras = null, mats = nul
     const col = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const c = o.col.length === n ? [o.col[i], o.col[i], o.col[i]] : [o.col[i * 3], o.col[i * 3 + 1], o.col[i * 3 + 2]]; col.set([...c, 1], i * 4); }
     const pos = Float32Array.from(o.pos), at = { POSITION: add(pos, 'VEC3', 5126, box(pos)), NORMAL: add(Float32Array.from(o.nor), 'VEC3', 5126), TEXCOORD_0: add(Float32Array.from(o.uv || new Float32Array(n * 2)), 'VEC2', 5126), COLOR_0: add(u8(col, 255), 'VEC4', 5121, { normalized: true }) };
     if (o.jnt) { at.JOINTS_0 = add(Uint8Array.from(o.jnt), 'VEC4', 5121); at.WEIGHTS_0 = add(Uint8Array.from(o.wgt), 'VEC4', 5121, { normalized: true }); }
-    at._REGION = add(Float32Array.from(o.reg), 'SCALAR', 5126);
+    at._REGION = add(Float32Array.from(o.reg), 'SCALAR', 5126); if (o.row && o.row.some((v) => v)) at._ROW = add(Float32Array.from(o.row), 'SCALAR', 5126);
     const p = { attributes: at, indices: add(n < 65536 ? Uint16Array.from(o.idx) : Uint32Array.from(o.idx), 'SCALAR', n < 65536 ? 5123 : 5125, { target: 34963 }), material: o.mat || 0 };
-    if (o.morph) p.targets = o.morph.map((d) => { const f = d && Float32Array.from(d); return { POSITION: f && f.some((v) => Math.abs(v) > 1e-5) ? add(f, 'VEC3', 5126, box(f)) : zero(n) }; });
+    if (o.morph) p.targets = o.morph.map((d) => { const f = d && Float32Array.from(d); return { POSITION: f && f.some((v) => Math.abs(v) > (o.small || 1e-5)) ? add(f, 'VEC3', 5126, box(f)) : zero(n) }; });
     return p;
   };
   const drop = new Set();

@@ -4,6 +4,7 @@
 // temps du rendu dans la scène du portrait puis revient. Sans WebGL (Node) : null, l'interface garde le portrait peint.
 import * as THREE from '../vendor/three.module.min.js';
 import { getNpc } from './state.js';
+import { createClothMaterial } from './gfx_cloth.js';
 
 const SZ = 160, OUT = 96, GAP = 400, N = {}, _h = new THREE.Vector3(), _b = new THREE.Box3(), WIDE = /^(straw|hat)/; // bord large : recul
 let R = null, lastShot = -1e9, _hb = null, _far = 1, _yaw = null; const BEAST = [0.38, 0.3, 1.1]; // tête d'une bête : en avant, au-dessus de l'encolure (x sa hauteur), recul
@@ -42,19 +43,19 @@ export function headShot(ctx, mesh) {
   P.cam.position.set(h.x + fx * dist, h.y + (wide ? -0.06 : 0.01), h.z + fz * dist); P.cam.lookAt(h.x, h.y + (wide ? 0.01 : -0.02), h.z); P.cam.updateMatrixWorld(); // à hauteur d'yeux ; chapeau large : un peu dessous
   P.key.position.set(h.x + Math.sin(yaw + 0.8) * 2, h.y + 1.6, h.z + Math.cos(yaw + 0.8) * 2); P.key.target.position.copy(h);
   P.rim.position.set(h.x - fx * 2, h.y + 0.9, h.z - fz * 2); P.rim.target.position.copy(h);
-  const prev = r.getRenderTarget(), ca = r.getClearAlpha(), auto = r.autoClear; r.getClearColor(P.clear);
-  P.sc.add(mesh);
+  const prev = r.getRenderTarget(), ca = r.getClearAlpha(), auto = r.autoClear, C = createClothMaterial.cut, c0 = C.value; r.getClearColor(P.clear);
+  P.sc.add(mesh); C.value = 0.5; // un poil est là ou pas : la cible n'a qu'un point par pixel
   try {
     r.setRenderTarget(P.rt); r.setClearColor(0x000000, 0); r.autoClear = true; r.clear(); r.render(P.sc, P.cam);
     r.readRenderTargetPixels(P.rt, 0, 0, SZ, SZ, P.buf);
   } finally {
-    r.setRenderTarget(prev); r.setClearColor(P.clear, ca); r.autoClear = auto;
+    C.value = c0; r.setRenderTarget(prev); r.setClearColor(P.clear, ca); r.autoClear = auto;
     parent.add(mesh); mesh.visible = vis;
   }
   const d = P.img.data, b = P.buf, L = P.lut; let any = 0;
   for (let y = 0; y < SZ; y++) { // la cible est à l'envers (origine en bas)
     const src = (SZ - 1 - y) * SZ * 4, dst = y * SZ * 4;
-    for (let x = 0; x < SZ * 4; x += 4) { const a = b[src + x + 3]; d[dst + x] = L[b[src + x]]; d[dst + x + 1] = L[b[src + x + 1]]; d[dst + x + 2] = L[b[src + x + 2]]; d[dst + x + 3] = a; any |= a; }
+    for (let x = 0; x < SZ * 4; x += 4) { const a = b[src + x + 3] ? 255 : 0; d[dst + x] = L[b[src + x]]; d[dst + x + 1] = L[b[src + x + 1]]; d[dst + x + 2] = L[b[src + x + 2]]; d[dst + x + 3] = a; any |= a; }
   }
   if (!any) return null;
   P.tc.putImageData(P.img, 0, 0); P.oc.clearRect(0, 0, OUT, OUT); P.oc.imageSmoothingQuality = 'high'; P.oc.drawImage(P.tmp, 0, 0, OUT, OUT);

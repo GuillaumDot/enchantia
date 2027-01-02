@@ -960,7 +960,7 @@ Object.assign(EXPORTS, {
 // >>> refonte v22 : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('audio_eav5'); ALL.push('gfx_cloth_tex', 'audio_eav5', 'audio_beds', 'audio_v22', 'audio_v22_life');
 Object.assign(EXPORTS, {
-  gfx_cloth_tex: 'HM_TILE natCell faceKind clothTexAttrs hmUniforms faceOf setFace faceUniforms HM_VERT_PARS HM_VERT HM_PARS HM_ALBEDO HM_ROUGH HM_METAL HM_NORMAL natColor',
+  gfx_cloth_tex: 'HM_TILE natCell faceKind clothTexAttrs hmUniforms faceOf setFace faceUniforms HM_VERT_PARS HM_VERT HM_PARS HM_ALBEDO HM_ROUGH HM_METAL HM_NORMAL natColor HM_ID_PARS HM_ID',
   audio_eav5: 'EAV5_REAL EAV5_LOOPS weaponFam swingOf hitOf beastBlowOf BIG_BEAST WORK windBed rainBed thunderKey placeBed crowdBed shapeOf',
   audio_beds: 'bedTo crowdCount stepBeds',
   audio_v22: 'ready soundV22 feedV22 wireV22',
@@ -2021,7 +2021,7 @@ Object.assign(EXPORTS, {
 // >>> visages : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
 CORE.push('face_data', 'face_mood', 'gfx_face'); ALL.push('face_data', 'face_mood', 'gfx_face', 'face_fx');
 Object.assign(EXPORTS, {
-  face_data: 'FACE_GEO',
+  face_data: 'FACE_GEO FACE_ID',
   face_mood: 'FACE CAUSE LIVED GEST faceOf faceMix blinkAt speakJaw glanceAt eyeOf TONE',
   gfx_face: 'FX_REST faceGeo faceFx setFx FACE_PARS FACE_GLSL',
   face_fx: 'FACEFX fxOf stepFaces' });
@@ -2059,6 +2059,12 @@ CORE.push('hearing'); ALL.push('hearing');
 Object.assign(EXPORTS, {
   hearing: 'HEARING soundPath outdoors coverAt heroHears' });
 // <<< ouïe du héros
+// >>> visages expressifs : listes ajoutées à part, pour ne pas heurter les lignes partagées (tools/addmod.mjs)
+CORE.push('face_id'); ALL.push('gfx_hair', 'face_id');
+Object.assign(EXPORTS, {
+  gfx_hair: 'HAIR_ALBEDO HAIR_LIGHT',
+  face_id: 'faceId' });
+// <<< visages expressifs
 const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
 async function test(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e && (e.stack || e.message) || String(e)]); } }
 const src = (m) => (globalThis.__readSrc ? globalThis.__readSrc(m) : fetch(SRC + m + '.js').then((r) => r.text()));
@@ -5252,7 +5258,7 @@ await test('Visages : chaque émotion a ses traits, elle se lit dans l\'état de
   assert((GL.match(/pow\(/g) || []).length === (GL.match(/pow\(f_ld \+ 1e-4/g) || []).length && !/smoothstep\((1\.|\.[0-9]+), 0\./.test(GL), 'ni puissance d\'un négatif ni smoothstep à bornes inversées (NaN sur iPhone)');
   const mk = () => C.createClothMaterial(Array.from({ length: C.REGIONS }, () => ({})), C.clothStyle({})), comp = (m) => { const sh = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>\n#include <opaque_fragment>' }; m.onBeforeCompile(sh, {}); return sh; };
   const m = mk(), fx = CT.setFace([m], 'human_base_f_lod1', [0.1, 0.2, 0.3]), sh = comp(m), bare = comp(mk());
-  assert(sh.uniforms.uFx === m.userData.fx && fx === m.userData.fx && fx.value.length === 12 && fx.value[2] === 1 && Math.abs(fx.value[10] - 0.2) < 1e-6 && sh.uniforms.uFg.value[15] === 1 && /uFx\[0\]/.test(sh.fragmentShader) && /fGs\(/.test(sh.fragmentShader), 'visage branché dans le shader des corps, un uniforme par être');
+  assert(sh.uniforms.uFx === m.userData.fx && fx === m.userData.fx && fx.value.length === 16 && fx.value[2] === 1 && Math.abs(fx.value[10] - 0.2) < 1e-6 && sh.uniforms.uFg.value[15] === 1 && /uFx\[0\]/.test(sh.fragmentShader) && /fGs\(/.test(sh.fragmentShader), 'visage branché dans le shader des corps, un uniforme par être');
   assert(bare.uniforms.uFg.value.every((v) => v === 0) && bare.uniforms.uFx.value[2] === 1, 'une pièce sans visage : repères nuls, rien n\'est dessiné');
   // 5. le rendu : le visage glisse vers l'émotion, repose au loin, la bouche suit la parole
   const noBone = () => undefined, u = { rig: { cur: 0, lods: [{ root: { getObjectByName: noBone, userData: { mats: [m] } } }] }, anim: 'idle' }, near = [{ i: a, mesh: { userData: u }, d2: 9 }], ctx = { npcLife: { near }, entityMeshes: new Map() }, p = getNpc(s, s.playerIdx, {}), v = fx.value;
@@ -5275,7 +5281,47 @@ await test('Visages : chaque émotion a ses traits, elle se lit dans l\'état de
   const shSet = new Set(); for (let t = 0; t < 4; t += 1 / 60) shSet.add(FM.speakJaw.shape(t, 7));
   assert(shSet.has(0) && shSet.has(1) && shSet.has(2), 'bouche qui parle : trois formes (fermée, ouverte, arrondie)');
   assert(FX.FACEFX.slow > 0 && FX.FACEFX.slow < FX.FACEFX.k * 0.5, 'retour au calme plus lent que la montée d\'émotion');
-  assert(/stepFaces\(ctx, s, p, dt\)/.test(await src('render3d')) && /setFace\(mats, bodyKey, eyeOf\(L\)\)/.test(await src('human_rig')), 'branché au rendu et aux corps');
+  assert(/stepFaces\(ctx, s, p, dt\)/.test(await src('render3d')) && /setFace\(mats, bodyKey, eyeOf\(L\), L\)/.test(await src('human_rig')), 'branché au rendu et aux corps');
+});
+await test('À chacun son visage : des traits tirés de sa graine, toujours les mêmes, retenus sous une barbe ; cheveux en mèches', async () => {
+  const ID = M.face_id || await import(SRC + 'face_id.js'), FD = M.face_data || await import(SRC + 'face_data.js'), CT = M.gfx_cloth_tex || await import(SRC + 'gfx_cloth_tex.js'), C = M.gfx_cloth || await import(SRC + 'gfx_cloth.js'), GH = M.gfx_hair || await import(SRC + 'gfx_hair.js');
+  const look = (seed, o = {}) => ({ seed, sex: 0, skin: 0xd9a17c, hair: { style: 'short', color: 0x3a2a1a }, beard: 'none', head: 'none', ...o }), K = Object.keys(FD.FACE_ID);
+  assert(K.join() === 'sculpt_m,sculpt_f,sculpt_c,sculpt_cf', 'une table de traits par tête anatomique');
+  for (const k of K) {
+    const T = FD.FACE_ID[k], n = Object.keys(T.size).length, all = new Set(); assert(T.rows > 0 && n >= 12 && Object.values(T.size).every((v) => v > 0 && v < 0.03), k + ' : traits de quelques millimètres');
+    for (let q = 0; q < 60; q++) { const f = ID.faceId(look(q), k); assert(f.w.length === 16 && f.w.every(Number.isFinite) && f.n.every(Number.isFinite) && f.skin.length === 4 && f.skin.every(Number.isFinite), 'nombres valides'); for (let i = 0; i < 8; i++) assert(f.w[i * 2] % (2 * T.rows) === 0 && f.w[i * 2] < 2 * T.rows * n && Math.abs(f.w[i * 2 + 1]) < 0.02, 'pavé de la table, déplacement borné'); all.add(f.w.join()); }
+    assert(all.size >= 58, k + ' : soixante habitants, soixante visages (' + all.size + ')');
+  }
+  assert(ID.faceId(look(7), 'sculpt_m').w.join() === ID.faceId(look(7, { armor: 3, dirt: 1 }), 'sculpt_m').w.join(), 'le même être garde son visage quand il se rhabille');
+  const sum = (o) => { let s = 0; for (let q = 0; q < 40; q++) for (const [k, w] of ID.faceId.of(look(q, o), 'sculpt_m')) if (/^(jaw|chin|round|square)$/.test(k)) s += Math.abs(w); return s; }; assert(sum({ beard: 'full' }) < sum({}) * 0.5, 'sous une barbe, la mâchoire reste sage (sinon elle la perce)');
+  const afr = (skin) => { let s = 0; for (let q = 0; q < 30; q++) for (const [k, w] of ID.faceId.of(look(q, { skin }), 'sculpt_f')) if (k === 'afr') s += w; return s; }; assert(afr(0x4a2f1f) > 8 && afr(0xe8c0a0) < 0.01, 'les traits suivent le teint');
+  const ro = (o, k) => ID.faceId(look(5, o), k).skin; assert(ro({ beard: 'short' }, 'sculpt_m')[0] > 1 && ro({}, 'sculpt_m')[0] < 1 && ro({ sex: 1 }, 'sculpt_f')[0] === 0 && ro({}, 'sculpt_c')[0] === 0, 'barbe du jour : les hommes seulement');
+  assert(ID.faceId(look(3), 'adult_m').w.every((v) => v === 0), 'corps de loin : pas de table, rien ne bouge');
+  const m = C.createClothMaterial(Array.from({ length: C.REGIONS }, () => ({})), C.clothStyle({})); CT.setFace([m], 'human_base_m', [0.3, 0.2, 0.1], look(9)); const sh = { uniforms: {}, vertexShader: '#include <beginnormal_vertex>\n#include <begin_vertex>', fragmentShader: '#include <color_fragment>\n#include <opaque_fragment>' }; m.onBeforeCompile(sh, {});
+  assert(sh.uniforms.uIdW.value.some((v) => v) && !!sh.uniforms.uIdR.value === !!sh.uniforms.uIdT.value && /texelFetch\(uIdT/.test(sh.vertexShader) && /if \(_hm\.x < -\.5 && uIdR > \.5\)/.test(sh.vertexShader) && /transformed \+= h_idp/.test(sh.vertexShader) && /objectNormal \+=/.test(sh.vertexShader), 'le shader déplace la tête d\'après la table, et rien tant qu\'elle n\'est pas chargée');
+  CT.setFace.again([m], 'human_base_m', look(9, { beard: 'full' })); assert(sh.uniforms.uFx.value[12] > 1, 'la barbe pousse : sa peau suit');
+  const GL = GH.HAIR_ALBEDO + GH.HAIR_LIGHT; assert(!/\/\/|\/\*/.test(GL) && GL.split('{').length === GL.split('}').length && GL.split('(').length === GL.split(')').length && (GL.match(/pow\(/g) || []).length === (GL.match(/pow\(a_s,/g) || []).length, 'cheveux : GLSL sans commentaire ni puissance d\'un négatif');
+  const mesh = async (k, want) => { const b = await bin(`models/${k}.glb`), dv = new DataView(b.buffer, b.byteOffset, b.length), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + jl))), p = J.meshes[J.nodes.find((n) => n.mesh !== undefined && (!want || n.name === want)).mesh].primitives[0], rd = (a) => { const A = J.accessors[a], v = J.bufferViews[A.bufferView], n = A.count * { SCALAR: 1, VEC2: 2, VEC3: 3 }[A.type]; return new Float32Array(b.slice(28 + jl + (v.byteOffset || 0) + (A.byteOffset || 0)).buffer, 0, n); }; return { p, rd }; };
+  for (const [k, id] of [['human_base_m', 'sculpt_m'], ['human_base_f', 'sculpt_f'], ['human_child', 'sculpt_c'], ['human_child_f', 'sculpt_cf']]) { const { p, rd } = await mesh(k, 'Mesh_Head'), R = rd(p.attributes._ROW); let hi = 0, n = 0; for (const v of R) { hi = Math.max(hi, v); if (v) n++; } assert(n > R.length * 0.5 && hi <= FD.FACE_ID[id].rows * 256, k + ' : chaque sommet de la tête a son rang dans la table'); const P = rd(p.attributes.POSITION), G = rd(p.attributes._REGION), tw = new Map(); for (let i = 0; i < R.length; i++) { if (Math.round(G[i]) === 10) continue; const q = [0, 1, 2].map((c) => Math.round(P[i * 3 + c] * 1e5)).join(), o = tw.get(q); assert(o === undefined || (o > 0) === (R[i] > 0), k + ' : deux sommets à la même place suivent les mêmes traits, sinon la peau se fend'); tw.set(q, R[i]); }; }
+  for (const k of ['hair_short', 'hair_crop', 'hair_curly', 'hair_thin', 'hair_bob', 'hair_braid', 'hair_wild', 'hair_long', 'hair_pony', 'hair_bun', 'hair_topknot', 'beard_full', 'beard_short', 'beard_goatee', 'beard_mustache']) { const { p, rd } = await mesh('hm_' + k), U = rd(p.attributes.TEXCOORD_0); let lk = 0; for (let i = 1; i < U.length; i += 2) { assert(U[i] >= 0 && U[i] <= 1, k + ' : place le long de la mèche'); if (U[i] > 0.005) lk++; } assert(lk > U.length / 2 * 0.25, k + ' : des mèches, pas un casque (' + lk + ')'); }
+});
+await test('Coupes et barbes poil par poil : chaque coupe a son modèle, selon l\'âge, le sexe et la peau ; cartes de près, volume plein de loin', async () => {
+  const L = M.npc_look || await import(SRC + 'npc_look.js'), G = M.groom || await import(SRC + 'groom.js'), ID = M.face_id || await import(SRC + 'face_id.js'), H = M.hero_start || await import(SRC + 'hero_start.js'), D = M.dream_core || await import(SRC + 'dream_core.js'), C = M.gfx_cloth || await import(SRC + 'gfx_cloth.js'), T = await import('./vendor/three.module.min.js'), AM = M.asset_manifest || await import(SRC + 'asset_manifest.js');
+  const all = JSON.stringify(Object.values(AM)), known = (k) => k === 'bald' || all.includes('hm_hair_' + k), seen = { m: new Set(), f: new Set(), kid: new Set(), old: new Set() };
+  const base = { bitFlags: 4, bodyFat: 100, bodyFitness: 100, faction: 0, classId: 0, ageLife: 0 }; for (let i = 1; i < 900; i++) { const old = i % 5 === 0, a = L.deriveNpcLook({ ...base, entityId: i * 7 }, { cls: i % 8, age: old ? 60 : 30 }); assert(known(a.hair.style), 'coupe sans modèle : ' + a.hair.style); (a.role === 'child' ? seen.kid : a.sex ? seen.f : old ? seen.old : seen.m).add(a.hair.style); }
+  assert(seen.old.has('thin') && !seen.m.has('thin') && !seen.f.has('bald') && !seen.f.has('thin') && ['bob', 'braid', 'curly'].every((k) => seen.f.has(k)) && ['crop', 'curly', 'bald'].every((k) => seen.m.has(k)), 'dégarni seulement vieux, chauve seulement homme, coupes neuves portées');
+  for (const [k] of H.HERO_OPTS.hair) assert(known(k), 'création : ' + k); assert(D && G.hairNow('crop', 5) === 'crop' && G.hairNow('crop', 50) === 'short' && G.hairNow('crop', 400) === 'long' && G.hairNow('bob', 10) === 'bob' && G.hairNow('thin', 400) === 'thin' && G.hairNow('braid', 400) === 'braid', 'pousse');
+  const sk = (style, old) => Math.floor(ID.faceId({ seed: 5, skin: 0xd2a27e, hair: { style }, beard: 'none', old }, 'sculpt_m').skin[0] / 2); assert(sk('short', 0) === 0 && sk('bald', 0) === 1 && sk('bald', 1) === 2 && sk('thin', 1) === 3, 'cuir chevelu peint : couvert, rasé, chauve, dessus nu');
+  const tint = Array.from({ length: 14 }, () => new T.Color()), sty = new T.Vector4(), hm = C.createClothMaterial(tint, sty, false, undefined, undefined, true), cm = C.createClothMaterial(tint, sty); assert(/ALPHA_TO_COVERAGE/.test((M.gfx_hair || await import(SRC + 'gfx_hair.js')).HAIR_LIGHT) && hm.alphaToCoverage && hm.side === T.DoubleSide && hm.defines.HAIRCARD === 1 && !cm.alphaToCoverage && !(cm.defines || {}).HAIRCARD && hm.customProgramCacheKey() !== cm.customProgramCacheKey(), 'matière des cheveux de près : découpée, à deux faces ; celle du corps reste pleine');
+  const read = async (k) => { const b = await bin(`models/${k}.glb`), dv = new DataView(b.buffer, b.byteOffset, b.length), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + jl))), p = J.meshes[J.nodes.find((n) => n.mesh !== undefined).mesh].primitives[0], A = J.accessors[p.attributes.TEXCOORD_0], v = J.bufferViews[A.bufferView]; return { tri: J.accessors[p.indices].count / 3, U: new Float32Array(b.slice(28 + jl + (v.byteOffset || 0) + (A.byteOffset || 0)).buffer, 0, A.count * 2) }; };
+  for (const k of ['hair_short', 'hair_crop', 'hair_curly', 'hair_thin', 'hair_bob', 'hair_braid', 'hair_wild', 'hair_long', 'hair_pony', 'hair_bun', 'hair_topknot', 'beard_full', 'beard_short', 'beard_goatee', 'beard_mustache']) {
+    const a = await read('hm_' + k), b = await read('hm_' + k + '_lod1'), ids = new Set(); for (let i = 0; i < a.U.length; i += 2) if (a.U[i + 1] > 0.015) { const x = a.U[i] % 1; assert(x > 0.005 && x < 0.995, k + ' : une carte ne déborde pas sur sa voisine'); ids.add(Math.floor(a.U[i])); }
+    assert(ids.size >= 40 && a.tri < 6500 && b.tri < 300, k + ' : ' + ids.size + ' mèches, ' + a.tri + ' triangles de près, ' + b.tri + ' de loin'); for (let i = 1; i < b.U.length; i += 2) assert(b.U[i] === 0, k + ' : de loin, aucune carte');
+  }
+  for (const k of ['hm_hair_braid', 'hm_hair_long', 'hm_hair_braid_lod1', 'hm_hair_long_lod1']) { // tresse et cheveux longs : jamais à un bras (l'épaule les déchirait), et une mèche garde son travers
+    const b = await bin(`models/${k}.glb`), dv = new DataView(b.buffer, b.byteOffset, b.length), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + jl))), p = J.meshes[J.nodes.find((n) => n.mesh !== undefined).mesh].primitives[0], N = J.skins[0].joints.map((j) => J.nodes[j].name), at = (q) => { const A = J.accessors[q], V = J.bufferViews[A.bufferView]; return (i, c) => b[28 + jl + (V.byteOffset || 0) + (A.byteOffset || 0) + i * (V.byteStride || 4) + c]; }, jn = at(p.attributes.JOINTS_0), wg = at(p.attributes.WEIGHTS_0), n = J.accessors[p.attributes.JOINTS_0].count, used = new Set();
+    for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) if (wg(i, c) > 2) used.add(N[jn(i, c)]); assert(![...used].some((o) => /Arm|Hand|Leg|Foot/.test(o)) && used.has('Head') && used.has('Chest'), k + ' suit la tête et le tronc : ' + [...used]); assert(J.accessors[p.attributes.POSITION].min[1] < 1.3, k + ' : descend sur la poitrine, de loin aussi');
+  }
 });
 await test('Corps sculpté : 74 os de près, 17 au loin ; les doigts se ferment sur ce qu\'ils tiennent, le visage bouge par ses os et revient au repos', async () => {
   const FB = await import(SRC + 'face_bones.js'), HB = await import(SRC + 'hand_bones.js'), GM = await import(SRC + 'gfx_marks.js'), FM = M.face_mood || await import(SRC + 'face_mood.js'), GF = M.gfx_face || await import(SRC + 'gfx_face.js'), THREE = await import(SRC + '../vendor/three.module.min.js');
@@ -5299,6 +5345,12 @@ await test('Corps sculpté : 74 os de près, 17 au loin ; les doigts se ferment 
   const q0 = (n) => R.getObjectByName(n).quaternion.clone(), was = ['EyelidUp_L', 'Jaw', 'Eye_R'].map(q0), turn = (n, k) => q0(n).angleTo(was[k]) * 180 / Math.PI;
   FB.poseFace(R, FM.FACE.asleep); assert(Math.abs(turn('EyelidUp_L', 0) - FB.FB.shut) < 1, 'endormi : paupières fermées (' + turn('EyelidUp_L', 0).toFixed(1) + '°)');
   FB.poseFace(R, FM.FACE.laugh, 1, 0); assert(turn('Jaw', 1) > 4 && turn('Eye_R', 2) > 10, 'rire : la mâchoire s\'ouvre ; l\'œil suit le regard'); FB.poseFace(R, FM.FACE.calm); assert([0, 1, 2].every((k) => turn(['EyelidUp_L', 'Jaw', 'Eye_R'][k], k) < 0.01), 'au calme, tout revient en place');
+  { // un vieux tient la tête en avant par la forme Old du corps : ses paupières tournent autour de son œil déplacé, pas autour de l'os
+    const V = body(), sh = new THREE.Vector3(0, -0.038, 0.032), B = []; V.updateMatrixWorld(true); V.traverse((o) => { if (o.isBone) B.push(o); }); const sk = new THREE.Skeleton(B), sm = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()); V.add(sm); sm.bind(sk, new THREE.Matrix4()); V.userData.mats = [{ userData: { fo: { value: sh } } }];
+    const stay = (n) => { const b = V.getObjectByName(n), i = B.indexOf(b), c = new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).add(sh), m = new THREE.Matrix4().multiplyMatrices(b.matrixWorld, sk.boneInverses[i]); return c.clone().applyMatrix4(m).distanceTo(c); };
+    FB.poseFace(V, FM.FACE.asleep); V.updateMatrixWorld(true); const far = ['EyelidUp_L', 'EyelidLow_R', 'Jaw'].map(stay); FB.poseFace(V, FM.FACE.laugh, 1, 1); V.updateMatrixWorld(true); far.push(stay('Eye_L'), stay('Jaw'));
+    assert(far.every((d) => d < 1e-5), 'vieux : paupières, yeux et mâchoire tournent sur place (' + far.map((d) => (d * 1000).toFixed(2)) + ' mm)'); sh.set(0, 0, 0); FB.poseFace(V, FM.FACE.calm); assert(V.getObjectByName('EyelidUp_L').position.distanceTo(R.getObjectByName('EyelidUp_L').position) < 1e-9, 'rajeuni : chaque os revient à sa place');
+  }
   const bare = new THREE.Group(); assert(FB.poseFace(bare, FM.FACE.joy) === false && HB.poseHands(bare, 'grip', 'grip') === false && HB.handBones.glove({ geometry: {} }, bare) === null, 'un corps sans ces os n\'est pas touché');
   for (const k of ['sculpt_m', 'sculpt_f', 'sculpt_c', 'sculpt_cf']) { const g = GF.faceGeo(k).value; assert(g[15] === 2 && g[6] > 0.01 && g[6] < 0.02 && g[10] > 0 && g[11] > 0 && g.every(Number.isFinite), 'repères du visage ' + k); }
   // femme et enfants : un os ajouté garde l'échelle de son porteur (0,944 ; tête d'enfant 0,848), sinon paupières et lèvres s'ouvrent de travers au repos
@@ -9265,6 +9317,7 @@ await test('Habits sans conflit, corps sous l\'étoffe, cheveux et barbe qui pou
   assert(r.ok && he.hg.b === 40 && he.hg.bs === 'none' && sv.events.slice(ev0).some((x) => x.t === 'groom' && x.idx === h), 'rasé de près, événement');
   assert(L.deriveNpcLook(getNpc(sv, h, {}), he, 40).beard === 'none' && L.deriveNpcLook(getNpc(sv, h, {}), he, 50).beard === 'short', 'la barbe revient');
   assert(E.fireMenu(sv, h, { sidx: 0 }).some((o) => o.k === 'groom_cut'), 'au feu de camp : se couper les cheveux');
+  { const g0 = he.hg, l0 = he.look, d0 = sv.day; he.look = { ...(l0 || {}), hair: 'crop' }; delete he.hg; sv.day += 45; assert(GR.groomAct(sv, h, 'groom_cut').ok && he.hg.hs === 'crop' && GR.hairNow(he.hg.hs, 0) === 'crop', 'ras depuis le départ, repoussé : la lame le remet ras'); he.hg = g0; he.look = l0; sv.day = d0; if (!g0) delete he.hg; if (!l0) delete he.look; }
 });
 // <<< tests armes, armures et tenues
 // >>> tests signes des habits
@@ -9356,14 +9409,14 @@ await test('Modelage branché : tunique dont le dos et le milieu ne tournent plu
   assert(f.back < 0.6 && f.mid < 0.5 && eq(W(tu, 0, 1), f.w) && eq(W(tu, 1, 1), f.w * f.back) && W(tu, 1, 1) < W(tu, 0, 1) * 0.6, 'tunique : le dos suit la cuisse bien moins que le devant (il ne monte plus quand la cuisse se lève)');
   assert(eq(W(tu, 2, 1), W(tu, 2, 2)) && eq(W(tu, 2, 0), 1 - f.w * f.mid) && W(tu, 2, 0) > 0.6 && W(tu, 3, 0) === 1, 'tunique : le milieu du devant reste au bassin et pend entre les jambes');
   assert(eq(W(ta, 1, 1), 1) && eq(W(ta, 2, 1), 0.5), 'les autres pans gardent leur réglage');
-  // enfant : crâne lu sur le corps (sommet 0,2855 au-dessus de l'os, tempe à 0,1037), coiffure liée à Head recalée
+  // enfant : crâne lu sur le corps (sommet 0,2855 au-dessus de l'os ; entre 2 et 6 cm plus bas, tempe à 0,083 et front à 0,086 ; l'oreille, plus basse, ne compte pas), coiffure liée à Head recalée
   const rig = (pos, idx, name) => { const hips = new T.Bone(), head = new T.Bone(); hips.name = 'Hips'; head.name = 'Head'; head.position.y = 1; hips.add(head); hips.updateMatrixWorld(true);
     const g = new T.BufferGeometry(), n = pos.length / 3, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); for (let i = 0; i < n; i++) { si[i * 4] = idx; sw[i * 4] = 1; }
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(sw, 4));
     const m = new T.SkinnedMesh(g, new T.MeshBasicMaterial()); m.name = name; m.add(hips); m.bind(new T.Skeleton([hips, head])); return m; };
-  const kidBody = new T.Group(), skull = rig([0, 1.2855, 0, 0.1037, 1.1, 0, -0.05, 1.05, 0.05], 1, 'Body'); kidBody.add(skull); kidBody.userData.kid = true;
+  const kidBody = new T.Group(), skull = rig([0, 1.2855, 0, 0.083, 1.25, 0, 0, 1.25, 0.086, 0.1037, 1.15, 0], 1, 'Body'); kidBody.add(skull); kidBody.userData.kid = true;
   const hair = rig([0, 1.24, 0, 0.1, 1.1, 0], 1, 'Hair'), shirt = rig([0, 0.6, 0, 0.1, 0.5, 0], 0, 'Shirt'), k = RC.childKey.head(hair, kidBody);
-  assert(k && eq(k.elements[13], 0.2855 - 0.2307) && eq(k.elements[0], 0.1037 / 0.0932) && k.elements[5] === 1 && k.elements[10] === 1, 'coiffure : remontée au sommet du crâne de l\'enfant, élargie à ses tempes');
+  assert(k && eq(k.elements[13], 0.2855 - 0.2307) && eq(k.elements[0], 0.083 / 0.0761 * 1.015) && eq(k.elements[5], 1.01) && eq(k.elements[10], 0.086 / 0.0822 * 1.015), 'coiffure : remontée au sommet du crâne de l\'enfant, élargie à ses tempes et à son front');
   assert(RC.childKey.head(shirt, kidBody) === null, 'un habit du corps n\'est pas recalé'); kidBody.userData.kid = false; assert(RC.childKey.head(hair, kidBody) === null, 'adulte : rien');
   // pack d'objets : rien sous Node tant que le fichier n'est pas lu ; puis objets teintés et tas
   IP.itemPack.use(null); assert(IP.itemPack('bread') === null && IP.itemPack.heap({ shape: 'ore', key: 'ore_iron', n: 2, mix: {} }) === null, 'sans fichier : null, les volumes simples restent');
@@ -14887,7 +14940,9 @@ await test('Refonte v22 : matières peintes des PNJ (atlas hm_*, visages), sons 
   assert(CT.natCell('hm_basket') === 14 && CT.natCell('hm_horned') === 15 && CT.natCell('hm_tool_hammer') === 10 && CT.natCell('hm_tool_lantern') === -1 && CT.natCell('hm_apron') === -1, 'cellules');
   assert(CT.faceKind('human_base_f_lod1') === 'adult_f' && CT.faceKind('human_base_f') === 'sculpt_f' && CT.faceKind('human_child_f') === 'sculpt_cf' && CT.faceKind('human_child_f_lod1') === 'child_f' && CT.faceKind('human_child') === 'sculpt_c' && CT.faceKind('human_infant') === 'infant' && CT.faceKind('hm_pack') === null, 'visages');
   const box = (name, reg) => { const g = new THREE.BoxGeometry(0.2, 0.27, 0.23); g.translate(0, 1.66, 0); g.setAttribute('_region', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(reg), 1)); const m = new THREE.Mesh(g); m.name = name; return m; };
-  const sc = new THREE.Group(); sc.add(box('Mesh_Head', 0), box('Mesh_Torso', 2)); CT.clothTexAttrs('human_base_m', sc);
+  const sc = new THREE.Group(); sc.add(box('Mesh_Head', 0), box('Mesh_Torso', 2)); CT.clothTexAttrs('human_base_m_lod1', sc);
+  const sn = new THREE.Group(); sn.add(box('Mesh_Head', 0)); CT.clothTexAttrs('human_base_m', sn); const hn = sn.children[0].geometry, un = hn.attributes.uv, qn = hn.getAttribute('_hm'); let near = true; for (let i = 0; i < un.count; i++) near = near && (un.getX(i) + un.getY(i) > 0 ? Math.abs(qn.getY(i) - un.getX(i)) < 1e-6 && Math.abs(qn.getZ(i) - 1 - un.getY(i)) < 1e-6 : qn.getZ(i) === 0);
+  assert(near, 'tête anatomique : sa place dans la peau peinte vient du modèle ; (0, 0) = cou, hors visage');
   const hh = sc.children[0].geometry.getAttribute('_hm'), ht = sc.children[1].geometry.getAttribute('_hm');
   let ok = true; for (let i = 0; i < hh.count; i++) ok = ok && hh.getX(i) === 0 && hh.getY(i) >= -0.01 && hh.getY(i) <= 1.01 && hh.getZ(i) >= 0.99 && hh.getZ(i) <= 2.01;
   assert(ok && ht.getZ(0) === 0 && ht.getX(0) === 0, 'tête : coordonnées du visage ; buste : rien');
