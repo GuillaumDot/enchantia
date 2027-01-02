@@ -24,8 +24,8 @@ export function shell(thick, open, extra = null, o = {}) {
   return { P: [...box.P, ...P], bounds: (p) => { const b = makeBody(H); b.P.push(...box.P, ...P); return b.bounds(p); }, dist, dense: true };
 }
 // K.lod : volume plein ; sinon calotte mince (0,42 de l'épaisseur) et mèches. inner : volumes gardés de près (cœur d'un chignon)
-export function cut(K, { thick, open, extra = null, inner = null, cap = 0.42, tris = 420, far = 170, edge, hair, line, weight, k, rim, more = [] }) {
-  const fade = near(rim || open); if (K.lod) return { soft: { G: shell(thick, open, extra, { edge, k }), h: 0.006, tris: far, open, rim: 0, weight, ao: 0.02, crumb: 30, e: 0.006, split: false }, trim: [] };
+export function cut(K, { thick, open, extra = null, inner = null, cap = 0.42, tris = 420, far = 170, edge, hair, line, weight, k, rim, tail = 0, more = [] }) { // tail : queue ou tresse, que le bord de la nuque ne coupe pas de loin
+  const fade = near(rim || open); if (K.lod) return { soft: { G: shell(thick, open, extra, { edge, k }), h: 0.006, tris: far, open: tail ? open.map((f) => (x, y, z) => Math.min(f(x, y, z), extra.dist(x, y, z) - 0.004)) : open, rim: 0, weight, ao: 0.02, crumb: 30, e: 0.006, split: false }, trim: [] };
   return { soft: [{ G: shell((x, y, z) => Math.min(cap > 0.5 ? 1 : 0.0055, thick(x, y, z) * cap), open, inner, { edge, k: 0.006 }), h: 0.004, tris, open, rim: 0, weight, line, ao: 0.02, crumb: 30, e: 0.006, split: false, uvOf: (x, y, z) => [Math.max(0.001, Math.min(1, -fade(x, y, z) / 0.02)), 0] }, ...more], trim: [weave(hair())] };
 }
 // duvet : deux couches minces l'une sur l'autre, percées poil par poil par le shader (cheveux ras, barbe courte) ; h : hauteur
@@ -95,7 +95,7 @@ const wrap = (T, ax, R, n, seed, w = 0.006) => { const a = V.norm(V.cross(ax, [0
 const disc = (T, ax, R, n, seed) => { const a = V.norm(V.cross(ax, [0.3, 1, 0.2])), b = V.cross(ax, a); return Array.from({ length: n }, (_, i) => { const k = Math.sqrt((i + 0.5) / n) * R, q = i * 2.4 + rnd(seed + i); return V.add(V.add(T, a, k * Math.cos(q)), b, k * Math.sin(q)); }); };
 export function pony(K) { // queue
   const T = [0, 1.75, -0.122], open = TIGHT(1.757, 0.01), X = makeBody(H), I = makeBody(H); X.chain([[0, 1.752, -0.118], [0, 1.735, -0.168], [0, 1.63, -0.18], [0.006, 1.52, -0.165], [0, 1.43, -0.148]], [0.017, 0.025, 0.027, 0.021, 0.006], { k: 0.014 }); I.chain([[0, 1.752, -0.116], [0, 1.742, -0.155], [0, 1.69, -0.172]], [0.011, 0.014, 0.004], { k: 0.01 });
-  return cut(K, { thick: (x, y) => 0.006 + 0.004 * ss(1.73, 1.79, y), open, extra: X, inner: I, far: 210, hair: () => [drawn(open, T, 140, 81), wrap([0, 1.751, -0.134], V.norm([0, -0.12, -1]), 0.0135, 2, 82), baby(open, toward(T), 50, 83, 0.02),
+  return cut(K, { thick: (x, y) => 0.006 + 0.004 * ss(1.73, 1.79, y), open, extra: X, inner: I, tail: 1, far: 210, hair: () => [drawn(open, T, 140, 81), wrap([0, 1.751, -0.134], V.norm([0, -0.12, -1]), 0.0135, 2, 82), baby(open, toward(T), 50, 83, 0.02),
     grow((x, y, z) => Math.min(body(x, y, z) - 0.006, 1), { free: 1, norm: (p, t, q) => V.norm([q[0] * 90, (q[1] - 1.75) * 70 * (1 - t), -0.45 - 0.5 * t]), roots: disc([0, 1.75, -0.136], V.norm([0, -0.1, -1]), 0.012, 34, 84), flow: (p, t, q) => V.add([(q[0]) * 14, (q[1] - 1.75) * 12, -1.1 * (1 - ss(0, 0.28, t))], [0, -1, 0], 1.5 * ss(0.04, 0.3, t)), len: (q, r) => 0.33 * (0.8 + 0.3 * r(1)), clear: () => 0, w: (q, r) => 0.0105 + 0.003 * r(3), seg: 9, stiff: 0.7, grav: 0.2, curl: [0.003, 0.15] }, 84)] });
 }
 export function bun(K) { // chignon
@@ -117,6 +117,6 @@ export function braid(K) { // tresse ramenée sur l'épaule
   let W = Array.from({ length: 41 }, (_, i) => at(i / 40)); const push = (p) => { for (let e = 0; e < 3; e++) p = V.add(p, gradOf(body, p), Math.max(0, 0.016 - body(...p))); return p; };
   for (let e = 0; e < 24; e++) { W = W.map(push); W = W.map((p, i) => (i && i < 40 ? [0, 1, 2].map((c) => p[c] * 0.4 + (W[i - 1][c] + W[i + 1][c]) * 0.3) : p)); } const NW = W.map((p) => gradOf(body, p, 0.02)), lerp = (L, t) => { const u = Math.min(39.999, Math.max(0, t) * 40), i = u | 0; return [0, 1, 2].map((c) => L[i][c] + (L[i + 1][c] - L[i][c]) * (u - i)); }; let N1 = NW; for (let e = 0; e < 10; e++) N1 = N1.map((v, i) => V.norm(V.add(V.add(v, N1[Math.max(0, i - 1)]), N1[Math.min(40, i + 1)])));
   const path = (t) => ({ p: lerp(W, t), n: V.norm(lerp(N1, t)) }); if (K.lod) X.chain(Array.from({ length: 8 }, (_, i) => path(i / 7).p), [0.018, 0.018, 0.017, 0.016, 0.015, 0.014, 0.012, 0.006], { k: 0.012 });
-  return cut(K, { thick: (x, y) => 0.006 + 0.004 * ss(1.73, 1.79, y), open, extra: K.lod ? X : null, far: 230, hair: () => [drawn(open, T, 140, 111), baby(open, toward(T), 50, 112, 0.02), plait(path, 0.52, { r: 0.0092, k: (t) => (0.75 + 0.35 * ss(0, 0.12, t)) * (1 - 0.35 * t) }),
+  return cut(K, { thick: (x, y) => 0.006 + 0.004 * ss(1.73, 1.79, y), open, extra: K.lod ? X : null, tail: 1, far: 230, hair: () => [drawn(open, T, 140, 111), baby(open, toward(T), 50, 112, 0.02), plait(path, 0.52, { r: 0.0092, k: (t) => (0.75 + 0.35 * ss(0, 0.12, t)) * (1 - 0.35 * t) }),
     grow(() => 1, { free: 1, norm: (p, t, q) => V.norm(V.add(V.sub(q, path(0.985).p), path(0.985).n, 0.006)), roots: disc(path(0.985).p, [0, -1, 0], 0.007, 9, 113), flow: () => [0, -1, 0.05], len: (q, r) => 0.05 * (0.7 + 0.5 * r(1)), clear: () => 0, w: () => 0.006, seg: 3, curl: [0.002, 0.08] }, 113)] });
 }

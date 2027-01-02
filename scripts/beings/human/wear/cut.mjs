@@ -70,8 +70,8 @@ export function dressed(parts, K) {
   for (const m of parts) {
     if (!m || !m.reg.length) continue; const b0 = O.reg.length;
     for (let i = 0; i < m.reg.length; i++) {
-      const p = [m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]], free = m.hung ? m.hung[i] : p[1] < 1.04 && !K.hands, key = p.map((v) => v.toFixed(5)).join() + (m.bone || '') + (m.lists ? m.lists[i].join() : free ? '-' : '');
-      let s = memo.get(key); if (!s) { const list = m.bone ? [[m.bone, 1]] : K.rigid ? [[K.rigid, 1]] : K.carry ? K.carry(...p).list : m.lists ? m.lists[i] : K.W(...p, { arms: K.arms && !free, legs: K.legs }), j = [], w = []; pack(list, K.names, j, w); s = { j, w, d: K.carry ? K.carry(...p).morph : K.Mo(...(K.anchor || p), shareOf(list, p[1], K.headY)) }; memo.set(key, s); }
+      const p = [m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]], q = m.at ? m.at[i] : p, free = m.hung ? m.hung[i] : p[1] < 1.04 && !K.hands, key = q.map((v) => v.toFixed(5)).join() + (m.bone || '') + (m.lists ? m.lists[i].join() : free ? '-' : '');
+      let s = memo.get(key); if (!s) { const list = m.bone ? [[m.bone, 1]] : K.rigid ? [[K.rigid, 1]] : K.carry ? K.carry(...p).list : m.lists ? m.lists[i] : K.W(...q, { arms: K.arms && !free, legs: K.legs }), j = [], w = []; pack(list, K.names, j, w); s = { j, w, d: K.carry ? K.carry(...p).morph : K.Mo(...(K.anchor || q), shareOf(list, q[1], K.headY)) }; memo.set(key, s); }
       O.pos.push(...p); O.nor.push(m.nor[i * 3], m.nor[i * 3 + 1], m.nor[i * 3 + 2]); if (m.uv) O.uv.push(m.uv[i * 2], m.uv[i * 2 + 1]); else if (K.hair) O.uv.push(0, 0); else O.uv.push(0.5 + Math.atan2(p[0], p[2]) / (2 * Math.PI), Math.max(0, Math.min(1, p[1] / 1.8))); const a = m.ao ? m.ao[i] : 0.8; O.col.push(...(m.rgb ? m.rgb.map((v) => Math.min(1, v * a / 0.8)) : [a, a, a])); O.reg.push(m.reg[i]); O.jnt.push(...s.j); O.wgt.push(...s.w); s.d.forEach((v, k) => O.morph[k].push(...v));
     }
     for (const i of m.idx) O.idx.push(b0 + i);

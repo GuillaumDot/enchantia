@@ -11,7 +11,7 @@ import { armLane } from './layer_cut.js';
 
 export function fitJob(job) {
   const parts = job.parts, lane = armLane(parts, job.yArm);
-  for (const p of parts) Object.assign(p, axisOf(p.P, job.S, job.SG, p.G));
+  for (const p of parts) Object.assign(p, axisOf(p.P, job.S, job.SG, /hair_/.test(p.key) ? null : p.G));
   const push = fitLayers(parts, job.yArm, job.quick ? 1 : 0);
   return { push: Array.from(push), lane, D: parts.map((p) => p.D), rim: push.rim.map((r) => (r.some((v) => v) ? r : null)), left: push.left };
 }
