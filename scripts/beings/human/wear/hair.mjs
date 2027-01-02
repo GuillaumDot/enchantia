@@ -56,7 +56,7 @@ export function crop(K) { // ras : deux centimètres sur le dessus, cinq millim�
 }
 export function wild(K) { // hirsutes : rien n'est peigné
   const open = [front(1.752, 0.036, -0.015, 0.005), ear(0.026), nape(1.606), burn(1.674)], flow = (p, t, q, r) => V.add(V.add(away([0.012, 1.782, -0.05], 0.75)(p), flick(r || (() => 0.5), 0.5)), [0, 0, 0.25 * top(p)]);
-  const own = (spec, seed) => grow(round, { ...spec, flow: (p, t, q) => V.add(flow(p, t, q), [0.9 * (rnd(Math.round(q[0] * 1e5) + seed) - 0.5), 0.5 * (rnd(Math.round(q[1] * 1e5) + seed) - 0.5), 0.7 * (rnd(Math.round(q[2] * 1e5) + seed) - 0.5)]) }, seed);
+  const own = (spec, seed) => grow(round, { veto: (p) => FACE(p) || (p[2] > 0.052 && p[1] < 1.742), ...spec, flow: (p, t, q) => V.add(flow(p, t, q), [0.9 * (rnd(Math.round(q[0] * 1e5) + seed) - 0.5), 0.5 * (rnd(Math.round(q[1] * 1e5) + seed) - 0.5), 0.7 * (rnd(Math.round(q[2] * 1e5) + seed) - 0.5)]) }, seed);
   return cut(K, { thick: (x, y, z) => 0.011 + 0.01 * ss(1.72, 1.79, y) + 0.005 * ss(-0.02, -0.09, z), open, far: 180, hair: () => [
     own({ roots: sown(open, 96, 31, (x, y) => y < 1.75), len: (q, r) => 0.05 * (0.7 + 0.6 * r(1)) * (1 - 0.6 * patte(q)), clear: (t, q, r) => 0.002 + (0.007 + 0.006 * r(2)) * t * (1 - 0.6 * patte(q)), w: (q, r) => (0.0085 + 0.002 * r(3)) * (1 - 0.5 * patte(q)), seg: 4, stiff: 0.7, curl: [0.0022, 0.06] }, 31),
     own({ roots: sown(open, 120, 32, (x, y) => y >= 1.735), len: (q, r) => 0.075 * (0.7 + 0.6 * r(1)), clear: (t, q, r) => 0.003 + (0.013 + 0.009 * r(2)) * Math.min(1, t * 1.8), w: (q, r) => 0.0085 + 0.003 * r(3), seg: 6, stiff: 0.74, grav: 0.12, curl: [0.003, 0.055] }, 32)] });

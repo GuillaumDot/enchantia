@@ -26,9 +26,9 @@ function beard(K, { thick, open, X = null, far = 150, edge = 0.014, hair, more =
 }
 export function beardFull(K) { // longue
   const X = makeBody({ ...H, k: 0.02 }); X.chain([[0, 1.578, 0.072], [0, 1.545, 0.082], [0, 1.5, 0.086]], [0.03, 0.03, 0.01], { k: 0.022, s: [1.25, 1, 0.8] }); for (const s of [1, -1]) X.cone([0.04 * s, 1.575, 0.05], [0.022 * s, 1.52, 0.074], 0.02, 0.008, { k: 0.02 });
-  const open = [cheek(1.624, 0.036), lips(0.029, 0.0125), back(-0.004), throat(1.535)];
+  const open = [cheek(1.624, 0.036), lips(0.029, 0.0125), back(-0.004), throat(1.535)], top = cheek(1.611, 0.03), thin = (q) => 0.45 + 0.55 * ss(0.001, 0.016, -top(...q)); // vers le haut des joues, mèches plus courtes et plus fines
   return beard(K, { thick: (x, y) => 0.006 + 0.004 * ss(1.6, 1.56, y), open: [cheek(1.624, 0.036), lips(0.029, 0.0125), back(-0.004), throat(1.49)], X, far: 200, hair: () => [
-    stubble([open[0], ...open.slice(1), (x, y, z) => 1.585 - y], 190, 17), grow(F, { roots: sown([cheek(1.611, 0.03), ...open.slice(1)], 340, 7, 0.014), flow: (p, t, q) => V.add(hang(p, t, q), [-p[0] * 9 * t, 0, 0]), len: (q, r) => (0.018 + 0.05 * ss(1.61, 1.56, q[1]) * ss(0.0, 0.05, q[2])) * (0.75 + 0.5 * r(1)), clear: (t, q, r) => 0.0012 + (0.005 + 0.007 * ss(1.61, 1.565, q[1]) + 0.004 * r(2)) * Math.min(1, t * 2), w: (q, r) => 0.0062 + 0.002 * r(3), seg: 4, stiff: 0.55, grav: 0.35, curl: [0.0018, 0.045], tent: 0, root: 0.68 }, 7), tash(44, 0.028, 8, { drop: 0.35 })] });
+    stubble([open[0], ...open.slice(1), (x, y, z) => 1.585 - y], 190, 17), grow(F, { roots: sown([top, ...open.slice(1)], 360, 7, 0.014), flow: (p, t, q) => V.add(hang(p, t, q), [-p[0] * 9 * t, 0, 0]), len: (q, r) => (0.018 + 0.05 * ss(1.61, 1.56, q[1]) * ss(0.0, 0.05, q[2])) * (0.75 + 0.5 * r(1)) * thin(q), clear: (t, q, r) => 0.0012 + thin(q) * (0.005 + 0.007 * ss(1.61, 1.565, q[1]) + 0.004 * r(2)) * Math.min(1, t * 2), w: (q, r) => (0.0062 + 0.002 * r(3)) * thin(q), seg: 4, stiff: 0.55, grav: 0.35, curl: [0.0018, 0.045], tent: 0, root: 0.68 }, 7), tash(44, 0.028, 8, { drop: 0.35 })] });
 }
 export function beardShort(K) { // taillée, un centimètre
   const open = [cheek(1.621, 0.032, 0.034), lips(0.029, 0.0125), back(0.004), throat(1.546)];
