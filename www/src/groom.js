@@ -48,12 +48,12 @@ export function groomMenu(s, i) {
   return out;
 }
 
-// Passe la lame : rasé de près, barbe gardée telle qu'elle est, ou cheveux recoupés courts (les longs gardent leur longueur).
+// Passe la lame : rasé de près, barbe gardée telle qu'elle est, ou cheveux recoupés courts (ras et carré reviennent tels quels, les longs d'une femme gardent leur longueur).
 export function groomAct(s, i, opt) {
   const c = now(s, i), e = c.e;
   if (!blade(e)) return { ok: false, text: 'Il te faut une lame : un couteau ou une dague.' };
   const g = e.hg || (e.hg = { h: 1, b: 1, hs: (e.look && e.look.hair) || 'short', bs: (e.look && e.look.beard) || 'none' });
-  if (opt === 'groom_shave') { g.b = s.day; g.bs = 'none'; } else if (opt === 'groom_trim') { g.b = s.day; g.bs = c.beard; } else if (opt === 'groom_cut') { g.h = s.day; g.hs = /^(wild|long)$/.test(c.hair) && !(e.sex & 1) ? 'short' : c.hair; } else return { ok: false, text: '' };
+  if (opt === 'groom_shave') { g.b = s.day; g.bs = 'none'; } else if (opt === 'groom_trim') { g.b = s.day; g.bs = c.beard; } else if (opt === 'groom_cut') { g.h = s.day; g.hs = /^(crop|bob)$/.test(g.hs) ? g.hs : /^(wild|long)$/.test(c.hair) && !(e.sex & 1) ? 'short' : c.hair; } else return { ok: false, text: '' };
   s.events.push({ t: 'groom', idx: i, what: opt.slice(6), tick: s.tick });
   return { ok: true, text: opt === 'groom_shave' ? 'Rasé de près, à la lame.' : opt === 'groom_trim' ? 'Barbe taillée.' : 'Cheveux recoupés.', clip: 'drink_potion' };
 }

@@ -42,7 +42,7 @@ export function clothStyle(L) { // look (npc_look.js) -> motif de la surcouche, 
   return new THREE.Vector4(+L.pat || 0, L.pat1 | 0, Math.max(0, Math.min(1, L.dirt ?? 0.2)), ((L.seed | 0) % 997) / 997);
 }
 
-const PARS = /* glsl */`uniform vec3 uTint[${REGIONS}]; uniform vec4 uStyle; uniform float uSkinK; varying float vReg; varying vec3 vBP;\n` + SIGN_PARS;
+const PARS = /* glsl */`uniform vec3 uTint[${REGIONS}]; uniform vec4 uStyle; uniform float uSkinK, uHC; varying float vReg; varying vec3 vBP;\n` + SIGN_PARS;
 
 // La peau est bien plus claire que les étoffes et le décor (albédos sombres), sur lesquels le jour est exposé : au soleil elle sortait
 // presque blanche quel que soit le teint. E = lumière reçue ; la peau en rend E × (1 + keep × k) / (1 + k × E) : un peu plus à l'ombre et la nuit,
@@ -97,7 +97,7 @@ float c_ro = c_skin * .56 + c_lea * (.44 + .2 * c_gl) + c_hair * .66 + c_fur * .
 roughnessFactor = mix(c_ro, roughnessFactor, c_nat);
 ` + HM_ROUGH + SIGN_ROUGH + MARK_GLSL.rough;
 const METAL = /* glsl */`metalnessFactor = mix(c_met * (c_mail > .5 ? .8 : .94), metalnessFactor, c_nat);\n` + HM_METAL;
-const NORMAL = /* glsl */`if (c_fa > 0.) normal = normalize(normal - cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, normal) * c_fd * c_fa * .34);\n` + HM_NORMAL + `#ifdef HAIRCARD\nnormal *= faceDirection;\n#endif\n`;
+const NORMAL = /* glsl */`if (c_fa > 0.) normal = normalize(normal - cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, normal) * c_fd * c_fa * .34);\n` + HM_NORMAL + `#ifdef HAIRCARD\nnormal *= faceDirection; { vec3 h_up = viewMatrix[1].xyz; normal = normalize(normal + h_up * max(0., .15 - dot(normal, h_up)) * .8); }\n#endif\n`;
 // Avant opaque_fragment : rebond du sol et du ciel (le côté à l'ombre n'est plus noir), duvet des étoffes, peau traversée par la lumière.
 const LIGHT = /* glsl */`
 { float c_f = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), c_f3 = c_f * c_f * c_f; vec3 c_al = diffuseColor.rgb * (1. - c_met * .85);
@@ -118,7 +118,7 @@ export function createClothMaterial(tint, style, metal = false, mk = markUniform
   const m = patchDarkDioramaMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: metal ? 0.42 : 0.88, metalness: metal ? 0.85 : 0.12 }), { rimLight: true, grain: false });
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), tk = { value: new THREE.Vector4() }, tk2 = { value: new THREE.Vector3(0, 1, 0) }, cap = { value: new Float32Array(CAP_N * 8 + 8) }, capK = { value: metal ? 0 : 1 }, capS = { value: 1 }, skinK = { value: SKIN.k }; // capsules (gfx_caps.js) : rayons à 0 tant que le corps n'est pas proche ; plaques rigides
   m.onBeforeCompile = (sh, r) => {
-    prev(sh, r); sh.uniforms.uTint = { value: tint }; sh.uniforms.uStyle = { value: style }; sh.uniforms.uMk = mk.uMk; sh.uniforms.uMk0 = mk.uMk0; sh.uniforms.uTk = tk; sh.uniforms.uTk2 = tk2; sh.uniforms.uCap = cap; sh.uniforms.uCapK = capK; sh.uniforms.uCapS = capS; sh.uniforms.uSkinK = skinK; Object.assign(sh.uniforms, sg, hmUniforms(), faceUniforms(m));
+    prev(sh, r); sh.uniforms.uTint = { value: tint }; sh.uniforms.uStyle = { value: style }; sh.uniforms.uMk = mk.uMk; sh.uniforms.uMk0 = mk.uMk0; sh.uniforms.uTk = tk; sh.uniforms.uTk2 = tk2; sh.uniforms.uCap = cap; sh.uniforms.uCapK = capK; sh.uniforms.uCapS = capS; sh.uniforms.uSkinK = skinK; sh.uniforms.uHC = createClothMaterial.cut; Object.assign(sh.uniforms, sg, hmUniforms(), faceUniforms(m));
     sh.vertexShader = HM_VERT_PARS + HM_ID_PARS + 'attribute float _region; attribute float _tuck;\nvarying float vReg; varying vec3 vBP;\nuniform vec4 uTk; uniform vec3 uTk2;\n' + CAPS_GLSL.pars + MARK_GLSL.vert + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + HM_ID).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += h_idp; vReg = _region; vBP = position; ' + HM_VERT + MARK_GLSL.vbody + TUCK)
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + CAPS_GLSL.vert);
     sh.fragmentShader = PARS + HM_PARS + MARK_GLSL.pars + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + ALBEDO)
@@ -130,4 +130,5 @@ export function createClothMaterial(tint, style, metal = false, mk = markUniform
   m.userData.tint = tint; m.userData.style = style; m.userData.tk = tk; m.userData.tk2 = tk2; m.userData.sg = sg; m.userData.cap = cap; m.userData.capK = capK; m.userData.capS = capS; m.userData.skinK = skinK; // uTk : de combien le corps rentre (seuls les sommets _tuck = 1 bougent)
   return m;
 }
+createClothMaterial.cut = { value: 0.02 }; // en dessous, le poil n'est pas dessiné ; 0,5 dans une cible sans anticrénelage (gfx_portrait.js)
 createClothMaterial.SKIN = SKIN;

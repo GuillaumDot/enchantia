@@ -10,7 +10,7 @@ export const HAIR_ALBEDO = /* glsl */`
 {
   float k_0 = floor(vFuv.x), k_x = clamp((vFuv.x - k_0 - .01) / .98, 0., 1.), k_v = -1. - vFuv.y, k_s = k_x * 14., k_c = floor(k_s), k_h = h21(vec2(k_c, k_0)), k_g = h21(vec2(k_c + 37., k_0)), k_e = 1. - abs(2. * k_x - 1.), k_q = 14. * max(abs(h_fx.x), abs(h_fy.x)), k_y0 = k_0 > 999.5 ? 1. : 0., k_m = mix(.13, .36, k_y0);
   float k_l = (.55 + .45 * k_g) * (.62 + .38 * smoothstep(0., .7, k_e)), k_w = (k_0 > 1999.5 ? .32 : mix(.68, .5, k_y0)) * (1. - smoothstep(k_l - .42, k_l, k_v)) * smoothstep(k_m * k_h * .8, k_m * (.25 + k_h), k_v - .015) * smoothstep(0., .3, k_e + .22 * k_h - .05), k_d = abs(k_s - k_c - .5), k_n = smoothstep(.2, .6, k_q);
-  float k_f = mix(1. - smoothstep(k_w - .5 * k_q - .03, k_w + .5 * k_q + .03, k_d), clamp(k_w * (k_0 > 1999.5 ? 1.7 : 2.3), 0., 1.), k_n);
+  float k_f = mix(1. - smoothstep(k_w - .5 * k_q - .03, k_w + .5 * k_q + .03, k_d), clamp(k_w * (k_0 > 1999.5 ? 1.7 : 2.3), 0., 1.), k_n); if (k_0 > 2999.5) k_f = 1.;
   float k_a;
   if (vFuv.y > -1.007) { float k_z = c_a * 115.; k_n = smoothstep(.35, .9, 115. * max(abs(h_gx.x), abs(h_gy.x)) / .22); k_n = max(k_n, smoothstep(.55, .8, abs(vBN.x)) * step(0., vBP.z - uFo.z)); k_f = vFuv.x - .62 * h21(vec2(floor(k_z), 5.)) * (1. - .5 * abs(fract(k_z) - .5)); k_f = mix(smoothstep(0., .22, k_f), smoothstep(.06, .74, vFuv.x + .5 * (vn2(vec2(k_z * 1.3, vBP.y * 55.)) - .5)), k_n); }
   else if (vFuv.y > -1.013) {
@@ -45,6 +45,10 @@ if (c_hair > .5 && vFuv.y < 0.) {
   outgoingLight /= 1. + 1.5 * max(dot(outgoingLight, vec3(.2126, .7152, .0722)) - .1, 0.);
 }
 #ifdef HAIRCARD
-if (diffuseColor.a < .02) discard;
+#ifdef ALPHA_TO_COVERAGE
+if (diffuseColor.a < uHC) discard;
+#else
+if (diffuseColor.a < .5) discard;
+#endif
 #endif
 `;
