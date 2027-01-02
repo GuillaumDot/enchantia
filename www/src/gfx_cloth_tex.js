@@ -34,7 +34,7 @@ export function clothTexAttrs(key, scene) {
     if (face === 'infant') faceInfant(p, reg, out);
     else if (face && o.name === 'Mesh_Head') (/^sculpt/.test(face) && g.attributes.uv ? faceUv : faceHead)(p, out, g.attributes.uv);
     if (/^hm_(hair|beard)_/.test(key) && g.attributes.uv) hairUv(g.attributes.uv, out);
-    const row = g.getAttribute('_row'); if (row) { for (let i = 0; i < n; i++) if (!reg || Math.round(reg.getX(i)) !== 10) out[i * 3] = row.getX(i); g.deleteAttribute('_row'); } // tête : rang du sommet dans la table des traits (face_id.js) ; les yeux n'en ont pas
+    const row = g.getAttribute('_row'); if (row) { for (let i = 0; i < n; i++) if (!reg || Math.round(reg.getX(i)) !== 10) out[i * 3] = -row.getX(i); g.deleteAttribute('_row'); } // tête : rang du sommet dans la table des traits (face_id.js), en négatif (une cellule est positive) ; tout le contour suit, cou compris, sinon la peau se fend sous la mâchoire ; les yeux n'en ont pas
     g.setAttribute('_hm', new THREE.BufferAttribute(out, 3));
   });
   return scene;
@@ -99,7 +99,7 @@ const NOFO = { value: new THREE.Vector3() }, NOTEX = { value: null }, ZERO = { v
 // GLSL (aucun commentaire dans les chaînes : le navigateur casse le module). vCell = cellule de l'atlas, constante par triangle (flat).
 // Traits de l'être (face_id.js) : place et normale du sommet déplacées avant morphs et squelette ; huit lectures au plus, sur la tête seule, et rien tant que la table n'est pas là (image de 1 texel).
 export const HM_ID_PARS = `uniform highp sampler2D uIdT; uniform vec2 uIdW[${faceId.MAX}]; uniform float uIdR, uIdK[${faceId.MAX}]; vec3 h_idp;\n`;
-export const HM_ID = `h_idp = vec3(0.); if (_hm.x > .5 && _hm.y + _hm.z > 0. && uIdR > .5) { int h_i = int(_hm.x - .5); for (int q = 0; q < ${faceId.MAX}; q++) { if (uIdW[q].y == 0.) break; ivec2 h_c = ivec2(h_i & 255, (h_i >> 8) + int(uIdW[q].x + .5));
+export const HM_ID = `h_idp = vec3(0.); if (_hm.x < -.5 && uIdR > .5) { int h_i = int(-_hm.x - .5); for (int q = 0; q < ${faceId.MAX}; q++) { if (uIdW[q].y == 0.) break; ivec2 h_c = ivec2(h_i & 255, (h_i >> 8) + int(uIdW[q].x + .5));
   h_idp += (texelFetch(uIdT, h_c, 0).rgb * 255. - 128.) / 127. * uIdW[q].y; objectNormal += (texelFetch(uIdT, h_c + ivec2(0, int(uIdR)), 0).rgb * 255. - 128.) / 127. * uIdW[q].y * uIdK[q]; } }\n`;
 export const HM_VERT_PARS = 'attribute vec3 _hm;\nflat varying float vCell; varying vec2 vFuv; varying vec3 vBN;\n';
 export const HM_VERT = 'vCell = abs(_region - 10.) < .5 ? _hm.x - 1. : _region; vFuv = vec2(_hm.y, _hm.z - 1.); vBN = normal;\n';

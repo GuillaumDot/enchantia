@@ -4,6 +4,7 @@
 //   clés : human_base_m …, hm_tunic … (les deux niveaux de détail), ou les mots corps, habits
 // Le squelette, les prises et les clips viennent du fichier déjà servi (hglb.graft) ; seule la peau est refaite. Modules : scripts/beings/human/.
 // `sculpt` : un corps sculpté à la main (Blender), vu de près avec son squelette complet ; de loin, celui des volumes.
+import { crane } from './beings/human/sculpt/crane.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -27,12 +28,13 @@ const BODY = {
   human_child: { sheet: () => child(), tris: 5200, kid: 1, face: 'sculpt_c', sculpt: 'enfant.glb', head: 'c', cut: 0.847 }, human_child_f: { sheet: () => child(true), tris: 5200, kid: 1, face: 'sculpt_cf', sculpt: 'enfant.glb', head: 'cf', cut: 0.847 },
   human_child_lod1: { src: 'human_child', sheet: () => child(), tris: 2300, kid: 1, face: 'child' }, human_child_f_lod1: { src: 'human_child_f', sheet: () => child(true), tris: 2300, kid: 1, face: 'child_f' }, human_infant: { infant: 1 },
 };
+crane.dir = DIR;
 const GEO = path.join(DIR, '../src/face_data.js'); // repères des visages, à côté des modèles servis (un essai dans un autre --dir n'y touche pas)
 const JOBS = +opt('--jobs', 0) || 0, words = argv.filter((a) => a[0] !== '-'), all = [...Object.keys(BODY), ...Object.keys(WEAR)], want = words.length ? all.filter((k) => words.includes(k) || words.includes(k in BODY ? 'corps' : 'habits')) : all;
 for (const w of words) if (!/^(corps|habits)$/.test(w) && !all.includes(w)) { console.error('clé inconnue : ' + w); process.exit(1); }
 if (JOBS > 1) { // autant de processus que demandé, chacun ses pièces
-  const L = Array.from({ length: JOBS }, () => []); want.forEach((k, i) => L[i % JOBS].push(k));
-  const codes = await Promise.all(L.filter((l) => l.length).map((l) => new Promise((res) => spawn(process.execPath, [fileURLToPath(import.meta.url), ...l, '--dir', DIR, '--from', FROM, ...(argv.includes('--no-skin') ? ['--no-skin'] : [])], { stdio: 'inherit' }).on('exit', res)))); process.exit(codes.some((c) => c) ? 1 : 0);
+  const codes = [], skull = (k) => /^human_base_[mf]$/.test(k); // les deux têtes d'abord : cheveux et barbes se posent dessus (sculpt/crane.mjs)
+  for (const set of [want.filter(skull), want.filter((k) => !skull(k))]) { const L = Array.from({ length: JOBS }, () => []); set.forEach((k, i) => L[i % JOBS].push(k)); codes.push(...await Promise.all(L.filter((l) => l.length).map((l) => new Promise((res) => spawn(process.execPath, [fileURLToPath(import.meta.url), ...l, '--dir', DIR, '--from', FROM, ...(argv.includes('--no-skin') ? ['--no-skin'] : [])], { stdio: 'inherit' }).on('exit', res))))); } process.exit(codes.some((c) => c) ? 1 : 0);
 }
 for (const k of want) {
   const t = Date.now(), said = (r, n) => console.log(`${n} : ${r.tris} triangles, ${r.verts} sommets, ${(r.bytes / 1024).toFixed(0)} Ko, ${((Date.now() - t) / 1000).toFixed(1)} s`);
